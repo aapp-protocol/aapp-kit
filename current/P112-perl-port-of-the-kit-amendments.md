@@ -148,6 +148,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R61** 2026-10-28 · P-136 · `t/core/test_engine.t` · P-136 engine tests: its Out of Bounds t/core/*.t line also matches this Target File — refused: plan has been refined
 - **R62** 2026-10-28 · P-136 · `t/core/test_repo.t` · P-136 TestRepo tests: its Out of Bounds t/core/*.t line also matches this Target File — refused: plan has been refined
 - **R63** 2026-10-28 · P-136 · — refused: plan has been refined
+- **R64** 2026-10-28 · P-136 · `lib/AAPP/Config.pm` · P-136: issue-state registry (Planned, Incubated) beside the plan states, with issue_status_render, so the seed writes issue rows from it; P-117 extends it — pending
 
 ## Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
