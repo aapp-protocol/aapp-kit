@@ -8,8 +8,9 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** 📝 Refining
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `1124058` (feature/perl-port-of-the-kit)
+* **Worktree:** .workspace/P136 (plan/P136-perl-test-engine-and-mock-repo)
 * **Group:** P-111
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -135,6 +136,7 @@ Ports and isolates repository fixture synthesis from `lib/AAPP/Tests.pm`:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-10-28:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-10-28:** Aligned with the consolidated schema (37 seeded plans, `aapp.planId = 34`) and `R63`: setup runs the sandbox kit's `aapp init` and `aapp matrix`.
 * **2026-10-28:** Out of Bounds `t/core/*.t` line removed: it matched this plan's own test files; files outside Target Files stay refused anyway.
 * **2026-10-28:** Plan frozen and activated into ⚡ In Development via freeze-start.
