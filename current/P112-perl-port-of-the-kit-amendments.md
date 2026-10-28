@@ -152,6 +152,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R65** 2026-10-28 · P-136 · § 3. Members & Order · the %LIBRARIES switch moved from P-136 to P-135: P-136's line drops it, P-135's names it — approved (Lorand Veres)
 - **R66** 2026-10-28 · P-136 · — · deviation in P-136: entry is setup_shared_repo($tests, $root, @pools); TestRepo runs its commands through the harness (ok_cmd, in_dir, lib_call, enable_log) — pending
 - **R67** 2026-10-28 · P-136 · — · deviation in P-136: one pool-aware seed (@POOLS, @PLANS, @ISSUES; setup_shared_repo takes the pools) instead of seed_pool_l..seed_pool_k exports — pending
+- **R68** 2026-10-28 · P-136 · — · deviation in P-136: the seed clears the template's example Roadmap rows that aapp init leaves in state_matrix.md — pending
 
 ## Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
