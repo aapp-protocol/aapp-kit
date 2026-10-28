@@ -26,7 +26,6 @@ This document is the central dashboard for all active blueprints, drafts, ready 
 - 🟣 **P-131**: [`P131-lifecycle-governance-and-review-gates.md`](current/P131-lifecycle-governance-and-review-gates.md) — Lifecycle Governance And Review Gates
 - 🟣 **P-134**: [`P134-perl-lifecycle-verb-tests.md`](current/P134-perl-lifecycle-verb-tests.md) — Perl Lifecycle Verb Tests
 - 🟣 **P-135**: [`P135-perl-core-tests-redesign.md`](current/P135-perl-core-tests-redesign.md) — Perl Core Tests Redesign
-- 🟣 **P-136**: [`P136-perl-test-engine-and-mock-repo.md`](current/P136-perl-test-engine-and-mock-repo.md) — Perl Test Engine And Mock Repository Builder
 - 🟣 **P-137**: [`P137-perl-port-documentation-and-manuals.md`](current/P137-perl-port-documentation-and-manuals.md) — Perl Port Documentation And Manuals Overhaul
 - 🟣 **P-142**: [`P142-pickup-commands.md`](current/P142-pickup-commands.md) — Pickup Commands
 - 🟣 **P-145**: [`P145-plan-restore.md`](current/P145-plan-restore.md) — Plan Restore
@@ -42,6 +41,7 @@ This document is the central dashboard for all active blueprints, drafts, ready 
 
 - ⚡ **P-111**: [`P111-perl-port-of-the-kit.md`](current/P111-perl-port-of-the-kit.md) — 🧩 Group Plan P-111: Perl Port Of The Kit
 - ⚡ **P-112**: [`P112-perl-port-of-the-kit-amendments.md`](current/P112-perl-port-of-the-kit-amendments.md) — Perl Port Of The Kit Amendments
+- ⚡ **P-136**: [`P136-perl-test-engine-and-mock-repo.md`](current/P136-perl-test-engine-and-mock-repo.md) — Perl Test Engine And Mock Repository Builder
 
 ---
 

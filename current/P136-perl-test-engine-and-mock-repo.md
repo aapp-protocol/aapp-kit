@@ -8,8 +8,9 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** 🟣 Under Review
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `1124058` (feature/perl-port-of-the-kit)
+* **Worktree:** .workspace/P136 (plan/P136-perl-test-engine-and-mock-repo)
 * **Group:** P-111
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -136,6 +137,7 @@ Ports and isolates repository fixture synthesis from `lib/AAPP/Tests.pm`:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-10-28:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-10-28:** Fitted to its place after `P-138` (`R51`): no verb calls in setup (matrix written from the seed), action registry and replay as mechanisms, `%LIBRARIES` left to the plans that rewrite its tests, engine tests in `t/core/test_engine.t`.
 * **2026-10-24:** Drafted per RFC Decision `D8` to update `lib/AAPP/Tests.pm` and create separate mock repository builder `lib/AAPP/TestRepo.pm` before test suite implementation (`P-135`, `P-134`, `P-125`).
 * **2026-10-24:** Refined to align seeded pools (7 pools L, S, C, G, I, D, K + Shared Docs, mock files `l01`..`d16`, `k01`..`k12`, plans `P-1`..`P-35`, `P-1L`, `P-2L`, `P-290`, `P-50`..`P-62`, issues `#1`..`#8`, remotes `comp-*`), multi-repo log slicing, epoch replay, and `%LIBRARIES` switch off bash.
