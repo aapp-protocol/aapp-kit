@@ -64,6 +64,7 @@ In bash, `cmd_issue` spawns multiple `awk`/`sed` passes across `.plans/ISSUES.md
 Provides reusable issue domain primitives shared across `AAPP::Runner::Issue::*`, `AAPP::Runner::Plan::*` (`draft`, `done`, `abort`), and `AAPP::Runner::Status`:
 - **Counter & ID allocation**: `next_issue_id()` queries the `aapp-issue-tracker` plugin (`create`) when enabled, or reads/increments `git config aapp.issueId` seeded on first use from the highest `#<num>` across `.plans/ISSUES.md` and `.plans/done/000-issues-archive.md`.
 - **Row construction & validation**: `build_issue_row(%args)`, `validate_symptom($text)`, `parse_location_files($loc_cell)`, and `format_archive_row($row, $resolution_summary)` for `.plans/ISSUES.md` (`| #<id> | <Sev> | <Type> | <YYYY-MM-DD> | <Location> | <Symptom> | <Target Plan / Fix> | <Status> |`), with severities `Critical`, `High`, `Medium`, `Low`, uppercase `Type` (`^[A-Z0-9_-]+$`), single-line symptom `<= 250` chars, and statuses `` 🟡 `Incubated` ``, `` 🔵 `Planned` ``, `` 🟠 `In Progress` ``.
+- **Issue-state registry (`AAPP::Config`)**: the issue statuses live in one list beside the plan states (`@DEFAULT_STATES`): slug, glyph and name each, rendered by `issue_status_render($slug)` (as `plan_status_render`). Every writer of a Status cell renders through it; readers match the name only, the glyph being decoration. `AAPP::TestRepo` (`P-136`) writes the seeded issue rows through it, replacing the names-only rows it writes until then.
 - **Road-map queue manipulation**: `add_roadmap_blocker`, `add_roadmap_queued`, and `prune_roadmap_entry` over `.plans/issues_road_map.md` (`## 🧱 Plan Blockers` and `## 📋 Queued` with `### 🔺 Urgent`, `### Normal`, `### Low`), preserving human ordering.
 - **External description & notes store (`issues-data.md`)**: `issue_data_path()`, `issue_note_append($id, $kind, $text)`, and `issue_notes_print($id)` storing descriptions and notes outside Git in `${AAPP_STATE_DIR:-~/.local/state}/aapp/<key>/issues-data.md`, running optional `aapp-issue-note-filter` plugin inspection (`log` / `note` / `show`), and printing the non-instruction framing banner.
 - **External tracker bridge**: `issue_provider()`, `issue_sync()`, `aapp-issue-tracker` plugin (`get`, `create`, `status`, `close`), and `.plans/.tracker-sync` cache TTL (`aapp.issueSyncTtl`).
@@ -114,6 +115,7 @@ The issue noun fires one event pair across **every** issue word (`log`, `hotfix`
 
 ### Phase 1: Issue Domain Module (`AAPP::Issue`)
 - [ ] Task 1.1: Implement `lib/AAPP/Issue.pm` with `aapp.issueId` / `aapp-issue-tracker` ID allocation, ledger manipulation, external `issues-data.md` reader/writer, and plan-unblocking helpers.
+- [ ] Task 1.2: Add the issue-state registry and `issue_status_render` to `lib/AAPP/Config.pm`, and write the seeded issue rows of `lib/AAPP/TestRepo.pm` through it (`t/core/test_repo.t` matches by name and passes unchanged).
 
 ### Phase 2: `AAPP::Runner::Issue` & Word Modules with Event Telemetry
 - [ ] Task 2.1: Implement `lib/AAPP/Runner/Issue.pm` router and word modules: `Log.pm`, `Hotfix.pm`, `Fix.pm`, `Queue.pm`, `Close.pm`, `Abort.pm`, `List.pm`.
@@ -146,6 +148,8 @@ The issue noun fires one event pair across **every** issue word (`log`, `hotfix`
 - [ ] `NEW FILE` -> `lib/AAPP/Runner/Issue/Branch.pm` -> `aapp issue branch` word runner (absorbed from P-144).
 - [ ] `NEW FILE` -> `lib/AAPP/Runner/Issue/Note.pm` -> `aapp issue note` word runner (absorbed from P-144).
 - [ ] `NEW FILE` -> `lib/AAPP/Runner/Offline.pm` -> `aapp offline` command runner.
+- [ ] `lib/AAPP/Config.pm` -> Issue-state registry beside the plan states, with `issue_status_render`.
+- [ ] `lib/AAPP/TestRepo.pm` -> Seeded issue rows written through the issue-state registry.
 - [ ] `aapp` -> Dispatch `issue` and `offline` verbs directly to `AAPP::Runner::Issue` and `AAPP::Runner::Offline`.
 - [ ] `lib/cmd_issue.sh` -> Transitional shim delegating remaining bash helper calls to `AAPP::Issue` until `P-122` deletes `lib/*.sh`.
 - [ ] `lib/cmd_offline.sh` -> Transitional shim delegating remaining bash helper calls to `AAPP::Runner::Offline` until `P-122` deletes `lib/*.sh`.
@@ -162,6 +166,7 @@ The issue noun fires one event pair across **every** issue word (`log`, `hotfix`
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-10-28:** Takes the issue-state registry in `AAPP::Config` (`issue_status_render`) and switches `AAPP::TestRepo`'s seeded issue rows to it; both files added to Target Files.
 * **2026-10-28:** Absorbed P-144 (Issue Ledger Words: `commit`, `branch`, `note`); restructured commands under `lib/AAPP/Runner/Issue/` and `lib/AAPP/Runner/Offline.pm` with clean-break noun-first syntax.
 * **2026-10-24:** Aligned technical blueprint, logging telemetry (`post-issue-*`, `post-offline-*`), and execution steps with `.plans/pickup/perl-port-logging-events-spec.md` and `.plans/pickup/perl-port-test-matrix-tabular-check.md`.
 * **2026-10-19:** Plan initialized from `pickup.md` and `.plans/pickup/perl-port-rfc.md`.
