@@ -101,11 +101,11 @@ Ports and isolates repository fixture synthesis from `lib/AAPP/Tests.pm`:
 - [ ] Task 1.3: Author core contract `lib/docs/core/test_repo.md`.
 
 ### Phase 2: Test Engine Enhancements (`AAPP::Tests`)
-- [ ] Task 2.1: Add multi-repo byte-offset event log slicing to `lib/AAPP/Tests.pm` in `lib_call` and `run_aapp`.
-- [ ] Task 2.2: Add assertion helpers `event_or_die`, `no_event_or_die`, and `log_match_or_die` to `lib/AAPP/Tests.pm`.
-- [ ] Task 2.3: Add `run_action`, state snapshot capture, and epoch replay for partial verb runs to `lib/AAPP/Tests.pm`.
-- [ ] Task 2.4: Generalize worktree pointer rewrite in `copy_fixture`.
-- [ ] Task 2.5: Author `t/core/test_engine.t` (log slicing, the three assertion helpers, `run_action`, replay, pointer rewrite) and its core contract `lib/docs/core/test_engine.md`.
+- [x] Task 2.1: Add multi-repo byte-offset event log slicing to `lib/AAPP/Tests.pm` in `lib_call` and `run_aapp`.
+- [x] Task 2.2: Add assertion helpers `event_or_die`, `no_event_or_die`, and `log_match_or_die` to `lib/AAPP/Tests.pm`.
+- [x] Task 2.3: Add `run_action`, state snapshot capture, and epoch replay for partial verb runs to `lib/AAPP/Tests.pm`.
+- [x] Task 2.4: Generalize worktree pointer rewrite in `copy_fixture`.
+- [x] Task 2.5: Author `t/core/test_engine.t` (log slicing, the three assertion helpers, `run_action`, replay, pointer rewrite) and its core contract `lib/docs/core/test_engine.md`.
 
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: Run `t/test-run strict quiet` and `./aapp test strict quiet` to confirm zero regressions across all existing suites.
