@@ -126,7 +126,6 @@ Ports and isolates repository fixture synthesis from `lib/AAPP/Tests.pm`:
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `t/verb/` -> Verb test suites are implemented in `P-134` and `P-125`.
-- [ ] `t/core/*.t` (except `test_repo.t`, `test_engine.t`) -> Redesigned in `P-135`.
 
 ---
 
@@ -136,6 +135,7 @@ Ports and isolates repository fixture synthesis from `lib/AAPP/Tests.pm`:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-10-28:** Out of Bounds `t/core/*.t` line removed: it matched this plan's own test files; files outside Target Files stay refused anyway.
 * **2026-10-28:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-10-28:** Fitted to its place after `P-138` (`R51`): no verb calls in setup (matrix written from the seed), action registry and replay as mechanisms, `%LIBRARIES` left to the plans that rewrite its tests, engine tests in `t/core/test_engine.t`.
 * **2026-10-24:** Drafted per RFC Decision `D8` to update `lib/AAPP/Tests.pm` and create separate mock repository builder `lib/AAPP/TestRepo.pm` before test suite implementation (`P-135`, `P-134`, `P-125`).
