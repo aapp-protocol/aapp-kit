@@ -153,7 +153,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R66** 2026-10-28 · P-136 · — approved (Lorand Veres)
 - **R67** 2026-10-28 · P-136 · — approved (Lorand Veres)
 - **R68** 2026-10-28 · P-136 · — approved (Lorand Veres)
-- **R69** 2026-10-28 · P-136 · — · deviation in P-136: P-14 lists its members P-18, P-15 (amendments member last), where the schema writes P-15, P-18 — pending
+- **R69** 2026-10-28 · P-136 · — approved (Lorand Veres)
 
 ## Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
