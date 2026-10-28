@@ -18,8 +18,11 @@ use POSIX          ();
 use Storable       ();
 use Time::HiRes    ();
 
+use Fcntl qw(:flock SEEK_SET);
+
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR TEST_WATCHDOG_SECONDS TEST_STOP_GRACE_SECONDS
-    TEST_JOBS_STEP TEST_SANDBOX_PREFIX TEST_GIT_NAME TEST_GIT_EMAIL TEST_DEFAULT_BRANCH TEST_RECAP_LINES);
+    TEST_JOBS_STEP TEST_SANDBOX_PREFIX TEST_GIT_NAME TEST_GIT_EMAIL TEST_DEFAULT_BRANCH TEST_RECAP_LINES LOG_KEY);
+use AAPP::JSON   ();
 use AAPP::Logger ();
 use AAPP::Paths  ();
 use AAPP::Runner ();
@@ -55,11 +58,18 @@ our $BASH_BASE_LIBRARY = 'lib/aapp-lib.sh';
 # Kit parts installed into a sandbox kit, next to the aapp executable: what an install ships (no tests).
 our @KIT_PARTS = qw(lib templates examples);
 
-# The worktree pointer files a fixture copy rewrites to its own root.
-our @POINTER_FILES = (
-    '.git/worktrees/-plans/gitdir', '.git/worktrees/-agents/gitdir', '.git/worktrees/-githooks/gitdir',
-    '.plans/.git',                  '.agents/.git',                  '.githooks/.git',
-);
+# The log file name a test repository gets (aapp.perlLogFile, in its common git dir); calls slice it.
+our $LOG_FILE_NAME = 'aapp.log';
+
+# The folder of a sandbox holding one snapshot per action run, A<nnn>.json.
+our $STATE_DIR_NAME = 'state';
+
+# The epochs of the prepared repository, in their order: an action depends only on actions of its
+# epoch or an earlier one.
+our @EPOCHS = qw(E0 E1 E2 E3 E4 E5 E6 E7);
+
+# Registered actions: id => { epoch, depends, code }. Test modules register theirs when loaded.
+our %ACTIONS;
 
 # Environment a test never inherits from its caller (a git hook, an aapp run).
 our @ENV_DROP_PREFIXES = qw(GIT_ AAPP_);
@@ -916,20 +926,46 @@ sub cpu_count
 }
 
 # Usage     : copy_fixture($from, $to)
-# Purpose   : Copies a module's fixture into a test's directory and points its worktree files at the copy.
+# Purpose   : Copies a module's fixture into a test's directory and points its worktree files at the
+#             copy: every .git/worktrees/*/gitdir and every file named .git that holds a 'gitdir:' line.
 # Returns   : 1; dies when the copy fails.
 sub copy_fixture
 {
     my ( $from, $to ) = @_;
     copy_tree( $from, $to );
-    foreach my $rel (@POINTER_FILES) {
-        my $file = "$to/$rel";
-        next if !-f $file;
+    foreach my $file ( pointer_files($to) ) {
         my $text = read_text($file);
         $text =~ s/\Q$from\E/$to/g;
         write_text( $file, $text );
     }
     return 1;
+}
+
+# Usage     : my @files = pointer_files($root)
+# Purpose   : The worktree pointer files under a directory: a repository's .git/worktrees/*/gitdir, and
+#             each linked worktree's .git file (a file, not a folder, starting 'gitdir:').
+# Returns   : The absolute paths.
+sub pointer_files
+{
+    my ($root) = @_;
+    my @files;
+    File::Find::find(
+        {
+            no_chdir => 1,
+            wanted   => sub {
+                my $name = $_;
+                my $base = File::Basename::basename($name);
+                if ( $base eq '.git' && -d $name ) {
+                    push @files, grep { -f } glob("\Q$name\E/worktrees/*/gitdir");
+                    $File::Find::prune = 1;
+                } elsif ( $base eq '.git' && -f $name && read_text($name) =~ /^gitdir:/ ) {
+                    push @files, $name;
+                }
+            },
+        },
+        $root
+    );
+    return @files;
 }
 
 # Usage     : copy_tree($from, $to)
@@ -1005,7 +1041,8 @@ sub where
 
 # Usage     : my $r = $self->run_cmd([{ stdin => $text },] @command)
 # Purpose   : Runs a command in the test's directory (in the test's process group), stdin empty unless given.
-# Returns   : { exit, out, err }: the exit code (128 + signal when killed) and the decoded output.
+# Returns   : { exit, out, err, events, log_lines }: the exit code (128 + signal when killed), the
+#             decoded output, and what the call (its hooks included) wrote to the sliced logs.
 sub run_cmd
 {
     my ( $self, @cmd ) = @_;
@@ -1014,7 +1051,8 @@ sub run_cmd
     my $n       = ++$self->{counter};
     my ( $in, $out, $err ) = map { "$scratch/cmd.$$.$n.$_" } qw(in out err);
     write_text( $in, $opt->{stdin} // '' );
-    my $pid = fork();
+    my $marks = $self->log_marks();
+    my $pid   = fork();
     die where() . ": cannot fork for '$cmd[0]': $!\n" if !defined $pid;
     if ( $pid == 0 ) {
         open( STDIN,  '<', $in )  or POSIX::_exit(126);
@@ -1028,12 +1066,103 @@ sub run_cmd
     my $status = $?;
     my %r = ( exit => $status & 127 ? 128 + ( $status & 127 ) : $status >> 8, out => read_text($out), err => read_text($err) );
     unlink( $in, $out, $err );
+    @r{qw(events log_lines)} = $self->log_slice( $marks, [] );
     return \%r;
+}
+
+# Usage     : my $path = $self->enable_log($dir)
+# Purpose   : Turns the kit's log on in the repository at $dir (aapp.perlLogFile = $LOG_FILE_NAME, in its
+#             common git dir) and watches that log, so every later call of this test slices it too,
+#             from whichever directory the call runs in.
+# Returns   : The log file's absolute path; dies when $dir is not in a git repository.
+sub enable_log
+{
+    my ( $self, $dir ) = @_;
+    my $common = common_dir_of($dir) // die where() . ": enable_log: $dir is not in a git repository\n";
+    $self->ok_cmd( 'git', '-C', $dir, 'config', LOG_KEY, $LOG_FILE_NAME );
+    my $path = "$common/$LOG_FILE_NAME";
+    push @{ $self->{logs} }, $path if !grep { $_ eq $path } @{ $self->{logs} // [] };
+    return $path;
+}
+
+# Usage     : my $common = common_dir_of($dir)
+# Purpose   : The common git dir of the repository holding $dir, found on disk without running git: the
+#             nearest .git folder, or a linked worktree's .git file followed to its commondir.
+# Returns   : The absolute path, or undef when $dir is in no repository.
+sub common_dir_of
+{
+    my ($dir) = @_;
+    my $at = Cwd::abs_path($dir) // return;
+    while (1) {
+        my $git = "$at/.git";
+        return $git if -d $git;
+        if ( -f $git ) {
+            my ($gitdir) = read_text($git) =~ /^gitdir:\s*(.+?)\s*$/m;
+            return if !defined $gitdir;
+            $gitdir = "$at/$gitdir" if $gitdir !~ m{^/};
+            my ($common) = read_text("$gitdir/commondir") =~ /^(.+?)\s*$/;
+            return Cwd::abs_path($gitdir) if !defined $common;
+            return Cwd::abs_path( $common =~ m{^/} ? $common : "$gitdir/$common" );
+        }
+        return if $at eq '/';
+        $at = File::Basename::dirname($at);
+    }
+}
+
+# Usage     : my @paths = $self->log_paths()
+# Purpose   : The logs a call is sliced against: the log of the repository holding the working
+#             directory, and every log enable_log watches.
+# Returns   : Absolute paths, each once.
+sub log_paths
+{
+    my ($self) = @_;
+    my @paths = @{ $self->{logs} // [] };
+    my $common = common_dir_of('.');
+    unshift @paths, "$common/$LOG_FILE_NAME" if defined $common;
+    my %seen;
+    return grep { !$seen{$_}++ } @paths;
+}
+
+# Usage     : my $marks = $self->log_marks()
+# Purpose   : Each log's size before a call, so the call's own lines can be read after it.
+# Returns   : { path => byte size } (0 for a log not written yet).
+sub log_marks
+{
+    my ($self) = @_;
+    return { map { ( $_ => ( -s $_ ) // 0 ) } $self->log_paths() };
+}
+
+# Usage     : my ($events, $lines) = $self->log_slice($marks, \@in_memory_events)
+# Purpose   : Reads what each log gained since log_marks: [EVENT] lines decoded into events, every
+#             line kept as written. Events a forked call returned in memory are added when the log
+#             does not hold them already (same pid and seq).
+# Returns   : (\@events, \@log_lines); dies naming the log when an [EVENT] line is not valid JSON.
+sub log_slice
+{
+    my ( $self, $marks, $memory ) = @_;
+    my ( @events, @lines, %seen );
+    foreach my $path ( sort keys %{$marks} ) {
+        next if !-f $path;
+        open( my $fh, '<:raw', $path ) or die where() . ": cannot read $path: $!\n";
+        seek( $fh, $marks->{$path}, SEEK_SET ) or die where() . ": cannot seek in $path: $!\n";
+        my $bytes = do { local $/; <$fh> } // '';
+        close($fh);
+        foreach my $line ( split( /\n/, Encode::decode( 'UTF-8', $bytes ) ) ) {
+            push @lines, $line;
+            next if $line !~ /^\S+ \[EVENT\] (.*)$/;
+            my ( $rc, $event, $why ) = AAPP::JSON::decode($1);
+            die where() . ": $path: an [EVENT] line is not valid JSON ($why): $line\n" if $rc != RETURN_OK;
+            $seen{"$event->{pid}:$event->{seq}"} = 1;
+            push @events, $event;
+        }
+    }
+    push @events, grep { !$seen{"$_->{pid}:$_->{seq}"} } @{$memory};
+    return ( \@events, \@lines );
 }
 
 # Usage     : my $r = $self->run_aapp(@args)
 # Purpose   : Runs the sandbox's aapp with the arguments.
-# Returns   : { exit, out, err }.
+# Returns   : { exit, out, err, events, log_lines }, as run_cmd.
 sub run_aapp
 {
     my ( $self, @args ) = @_;
@@ -1105,6 +1234,179 @@ sub file_exists_or_die
     return 1;
 }
 
+# Usage     : my $data = $self->event_or_die($r, 'commits', 'plans', subject => qr/^plan/, paths => ['a.md'])
+# Purpose   : Finds the last event of a call with that command and event and checks each expected data
+#             key: a string is compared as text, a qr// must match, a list must hold as many items,
+#             each compared the same way. Dies naming the test line and listing the call's events.
+# Returns   : The event's data hashref.
+sub event_or_die
+{
+    my ( $self, $r, $command, $event, %want ) = @_;
+    my @hits = grep { $_->{command} eq $command && $_->{event} eq $event } @{ $r->{events} // [] };
+    die where() . ": no event $command.$event\n" . events_text($r) if !@hits;
+    my $data = $hits[-1]{data} // {};
+    foreach my $key ( sort keys %want ) {
+        my $why = data_mismatch( $data->{$key}, $want{$key} );
+        die where() . ": event $command.$event: data '$key' $why\n" . events_text($r) if defined $why;
+    }
+    return $data;
+}
+
+# Usage     : $self->no_event_or_die($r, 'commits', 'plans')
+# Purpose   : Dies naming the test line and the event's data when the call recorded an event with that
+#             command and event (a refused call that must not have reached it).
+# Returns   : 1
+sub no_event_or_die
+{
+    my ( $self, $r, $command, $event ) = @_;
+    my ($hit) = grep { $_->{command} eq $command && $_->{event} eq $event } @{ $r->{events} // [] };
+    die where() . ": event $command.$event was recorded: " . AAPP::JSON::encode( $hit->{data} ) . "\n" if defined $hit;
+    return 1;
+}
+
+# Usage     : $self->log_match_or_die($r, 'ERROR', qr/aapp\.pickupTitleMax/, 'the refusal is logged')
+# Purpose   : Dies naming the test line, the label and the call's log lines when no line it logged
+#             under that tag ('[ERROR] ...') has text matching the pattern.
+# Returns   : 1
+sub log_match_or_die
+{
+    my ( $self, $r, $tag, $re, $label ) = @_;
+    my @lines = @{ $r->{log_lines} // [] };
+    return 1 if grep { /^.*? \[\Q$tag\E\] (.*)$/ && $1 =~ $re } @lines;
+    splice( @lines, 0, @lines - TEST_RECAP_LINES ) if @lines > TEST_RECAP_LINES;
+    my $text = @lines ? join( '', map { "  $_\n" } @lines ) : "  (none)\n";
+    die where() . ": $label: no [$tag] line matches $re\nlog lines:\n$text";
+}
+
+# Usage     : my $why = data_mismatch($got, $want)
+# Purpose   : Compares one event data value with what a test expects (text, qr//, or a list of those).
+# Returns   : undef when it holds, else the reason.
+sub data_mismatch
+{
+    my ( $got, $want ) = @_;
+    my $shown = defined $got ? ( ref($got) && ref($got) ne 'AAPP::JSON::Boolean' ? AAPP::JSON::encode($got) : "$got" ) : '(undef)';
+    if ( ref($want) eq 'ARRAY' ) {
+        return "is [$shown], not a list" if ref($got) ne 'ARRAY';
+        return "has " . scalar( @{$got} ) . ' items, want ' . scalar( @{$want} ) . " [$shown]" if @{$got} != @{$want};
+        foreach my $i ( 0 .. $#{$want} ) {
+            my $why = data_mismatch( $got->[$i], $want->[$i] );
+            return "item $i $why" if defined $why;
+        }
+        return;
+    }
+    return "is [$shown], not text" if !defined $got || ( ref($got) && ref($got) ne 'AAPP::JSON::Boolean' );
+    if ( ref($want) eq 'Regexp' ) {
+        return "[$shown] does not match $want" if "$got" !~ $want;
+        return;
+    }
+    return "want [$want] got [$shown]" if "$got" ne $want;
+    return;
+}
+
+# Usage     : my $text = events_text($r)
+# Purpose   : A call's events for a failure message, one 'command.event data' line each, at most
+#             TEST_RECAP_LINES.
+# Returns   : The text, ending with a newline.
+sub events_text
+{
+    my ($r) = @_;
+    my @events = @{ $r->{events} // [] };
+    return "recorded events: (none)\n" if !@events;
+    splice( @events, 0, @events - TEST_RECAP_LINES ) if @events > TEST_RECAP_LINES;
+    return "recorded events:\n" . join( '', map { "  $_->{command}.$_->{event} " . AAPP::JSON::encode( $_->{data} ) . "\n" } @events );
+}
+
+# Usage     : AAPP::Tests::register_action('A010', epoch => 'E1', depends => ['A005'], code => sub { my ($self) = @_; ... })
+# Purpose   : Declares an action of the prepared repository: its epoch, the actions it needs first (of
+#             its epoch or an earlier one) and the code that makes its one change, returning a call's
+#             result. A test module registers its actions when it is loaded.
+# Returns   : 1; dies on a malformed or repeated declaration.
+sub register_action
+{
+    my ( $id, %spec ) = @_;
+    my $what = 'register_action(' . ( $id // '' ) . ')';
+    die "$what: an action id is A<nnn>\n"                       if !defined $id || $id !~ /^A[0-9]{3,}$/;
+    die "$what: already registered\n"                           if exists $ACTIONS{$id};
+    die "$what: epoch must be one of @EPOCHS\n"                 if !defined $spec{epoch} || !grep { $_ eq $spec{epoch} } @EPOCHS;
+    die "$what: code must be a sub\n"                           if ref( $spec{code} ) ne 'CODE';
+    die "$what: depends must be a list of action ids\n"         if defined $spec{depends} && ref( $spec{depends} ) ne 'ARRAY';
+    die "$what: unknown key(s) " . join( ', ', sort grep { !/^(?:epoch|depends|code)$/ } keys %spec ) . "\n"
+        if grep { !/^(?:epoch|depends|code)$/ } keys %spec;
+    $ACTIONS{$id} = { epoch => $spec{epoch}, depends => [ @{ $spec{depends} // [] } ], code => $spec{code} };
+    return 1;
+}
+
+# Usage     : my $r = $self->action('A010')
+# Purpose   : The result of a registered action in this sandbox: its prerequisites first, in their
+#             order, then the action itself, each run once (a later call reads its snapshot instead).
+#             A partial run so replays only the chain its checks depend on. Runs under the sandbox's
+#             action lock, so two workers never change the repository at once.
+# Returns   : The action's result ({ exit, out, err, ret, events, log_lines }); dies when an action is
+#             unknown, depends on a later epoch or on itself, or its code fails.
+sub action
+{
+    my ( $self, $id ) = @_;
+    my $dir = $self->state_dir();
+    open( my $lock, '>>', "$dir/.lock" ) or die where() . ": cannot open the action lock in $dir: $!\n";
+    flock( $lock, LOCK_EX ) or die where() . ": cannot take the action lock in $dir: $!\n";
+    my $r = eval { $self->replay( $id, {} ) };
+    my $error = $@;
+    close($lock);
+    die $error if $error;
+    return $r;
+}
+
+# Usage     : my $r = $self->replay($id, \%visiting)
+# Purpose   : action's walk: runs an action's prerequisites, then the action, unless its snapshot exists.
+# Returns   : The action's result; dies as action does.
+sub replay
+{
+    my ( $self, $id, $visiting ) = @_;
+    my $spec = $ACTIONS{$id} // die where() . ": action $id is not registered\n";
+    die where() . ": action $id depends on itself\n" if $visiting->{$id};
+    local $visiting->{$id} = 1;
+    my %rank = map { ( $EPOCHS[$_] => $_ ) } 0 .. $#EPOCHS;
+    foreach my $need ( @{ $spec->{depends} } ) {
+        my $before = $ACTIONS{$need} // die where() . ": action $id depends on $need, which is not registered\n";
+        die where() . ": action $id ($spec->{epoch}) depends on $need of the later epoch $before->{epoch}\n"
+            if $rank{ $before->{epoch} } > $rank{ $spec->{epoch} };
+        $self->replay( $need, $visiting );
+    }
+    my $file = $self->state_dir() . "/$id.json";
+    if ( -f $file ) {
+        my ( $rc, $data, $why ) = AAPP::JSON::decode_file($file);
+        die where() . ": action $id: cannot read its snapshot $file: $why\n" if $rc != RETURN_OK;
+        return $data;
+    }
+    return $self->run_action( $id, $spec->{code} );
+}
+
+# Usage     : my $r = $self->run_action('A010', sub { my ($self) = @_; return $self->lib_call(...) })
+# Purpose   : Runs an action's code and writes its result as the snapshot $sandbox/state/<id>.json:
+#             id, exit, out, err, ret, events and log_lines.
+# Returns   : The result; dies when the code returns no call result.
+sub run_action
+{
+    my ( $self, $id, $code ) = @_;
+    my $r = $code->($self);
+    die where() . ": action $id returned no call result\n" if ref($r) ne 'HASH' || !exists $r->{exit};
+    my %snapshot = ( id => $id, map { ( $_ => $r->{$_} ) } grep { exists $r->{$_} } qw(exit out err ret events log_lines) );
+    my $json = AAPP::JSON::json_obj( map { ( $_ => AAPP::JSON::encode( $snapshot{$_} ) ) } grep { exists $snapshot{$_} } qw(id exit out err ret events log_lines) );
+    write_text( $self->state_dir() . "/$id.json", AAPP::JSON::pretty($json) );
+    return $r;
+}
+
+# Usage     : my $dir = $self->state_dir()
+# Purpose   : The sandbox's folder of action snapshots, made when missing.
+# Returns   : Its absolute path.
+sub state_dir
+{
+    my ($self) = @_;
+    my $dir = "$self->{sandbox}/$STATE_DIR_NAME";
+    File::Path::make_path($dir) if !-d $dir;
+    return $dir;
+}
+
 # Usage     : return $self->skip('why this test cannot run here')
 # Purpose   : Marks the test as skipped, printed as 'ok N - <description> # SKIP <reason>'.
 # Returns   : A reference to the reason.
@@ -1135,8 +1437,8 @@ sub in_dir
 # Purpose   : Calls a kit library function the way %LIBRARIES says: a Perl module's function in a fork of
 #             the test process (fresh caches, as in a new aapp run), a bash library's through bash; stdin
 #             is empty unless given.
-# Returns   : { exit, out, err, ret }: ret holds a Perl function's return list, or a bash function's
-#             stdout lines. Dies when the library is unknown or the Perl function dies.
+# Returns   : { exit, out, err, ret, events, log_lines }: ret holds a Perl function's return list, or a
+#             bash function's stdout lines. Dies when the library is unknown or the Perl function dies.
 sub lib_call
 {
     my ( $self, @call ) = @_;
@@ -1155,15 +1457,17 @@ sub lib_call
 
 # Usage     : my $r = $self->perl_call({ stdin => $text }, 'AAPP::Text', 'out_wrap', @args)
 # Purpose   : lib_call's Perl side: the function runs in a forked child with its output captured and
-#             its stdin read from the given text as UTF-8 (as 'perl -CSA' gives an aapp run).
-# Returns   : { exit, out, err, ret }; dies when the function does not exist or dies.
+#             its stdin read from the given text as UTF-8 (as 'perl -CSA' gives an aapp run). The
+#             events it records in memory join those the sliced logs gained.
+# Returns   : { exit, out, err, ret, events, log_lines }; dies when the function does not exist or dies.
 sub perl_call
 {
     my ( $self, $opt, $package, $function, @args ) = @_;
     my $n = ++$self->{counter};
     my ( $in, $out, $err, $ret ) = map { "$self->{scratch}/call.$$.$n.$_" } qw(in out err ret);
     write_text( $in, $opt->{stdin} // '' );
-    my $pid = fork();
+    my $marks = $self->log_marks();
+    my $pid   = fork();
     die where() . ": cannot fork for ${package}::$function: $!\n" if !defined $pid;
     if ( $pid == 0 ) {
         open( STDIN,  '<:encoding(UTF-8)', $in ) or POSIX::_exit(126);
@@ -1171,13 +1475,15 @@ sub perl_call
         open( STDERR, '>', $err )                or POSIX::_exit(126);
         binmode( $_, ':encoding(UTF-8)' ) for \*STDOUT, \*STDERR;
         my %r;
+        AAPP::Logger::clear_events();
         my $done = eval {
             require( ( $package =~ s{::}{/}gr ) . '.pm' );
             my $code = $package->can($function) or die "${package}::$function does not exist\n";
             $r{ret} = [ $code->(@args) ];
             1;
         };
-        $r{died} = $@ if !$done;
+        $r{died}   = $@ if !$done;
+        $r{events} = [@AAPP::Logger::EVENTS];
         STDOUT->flush();
         STDERR->flush();
         Storable::nstore( \%r, $ret );
@@ -1190,6 +1496,7 @@ sub perl_call
     unlink( $in, $out, $err, $ret );
     die where() . ": ${package}::$function died: $got->{died}" if defined $got->{died};
     $r{ret} = $got->{ret} // [];
+    @r{qw(events log_lines)} = $self->log_slice( $marks, $got->{events} // [] );
     return \%r;
 }
 
@@ -1201,6 +1508,19 @@ sub init_repo
     my ($self) = @_;
     $self->ok_cmd( 'git', 'init', '-q', '.' );
     return 1;
+}
+
+# Usage     : my $repo = $self->setup_shared_repo([$root [, @pools]])
+# Purpose   : Builds the prepared repository (AAPP::TestRepo) under $root, the sandbox by default, with
+#             the pools named ('D', 'I', ...; all when none is), and records it as the run's shared
+#             repository.
+# Returns   : The repository's absolute path; dies when a step fails.
+sub setup_shared_repo
+{
+    my ( $self, $root, @pools ) = @_;
+    require AAPP::TestRepo;
+    $self->{shared_repo} = AAPP::TestRepo::setup_shared_repo( $self, $root // $self->{sandbox}, @pools );
+    return $self->{shared_repo};
 }
 
 # Usage     : $self->init_project()
