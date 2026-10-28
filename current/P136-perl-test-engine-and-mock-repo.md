@@ -40,10 +40,10 @@
 ---
 
 ## 1. Context & Architectural Goal
-Plan `P-136` is the sixteenth member of group `P-111` (*Perl Port Of The Kit*). It executes immediately after `P-121` (once all core modules, hooks, and CLI verbs are in Perl and emitting structured telemetry) and **before** the test suites are implemented (`P-135` core tests redesign, `P-134` lifecycle verb tests, `P-125` remaining verb tests).
+Plan `P-136` is a member of group `P-111` (*Perl Port Of The Kit*). It executes right after `P-138` (`R51`, `D15`) and before `P-135` (core tests redesign) and the verb ports (`P-117`–`P-121`, `P-131`, `P-130`). At that point only the core modules, the hooks (`P-116`) and the `review` runner (`P-138`) are in Perl: this plan builds the engine mechanisms and the seeded repository without calling any verb, and each later port registers its own actions on them.
 
 Per Decision **`D8`** in `.plans/pickup/perl-port-test-salvage-rfc.md`:
-1. `lib/AAPP/Tests.pm` (currently ~1,240 lines) must be enhanced with the capabilities required by the single prepared repository schema and event telemetry spec: multi-repo byte-offset event slicing of `.git/aapp.log`, event assertions (`event_or_die`, `no_event_or_die`, `log_match_or_die`), action runner (`run_action` writing `$sandbox/state/A<nnn>.json` and epoch replay), universal worktree pointer rewriting, and switching `%LIBRARIES` off legacy bash onto Perl modules.
+1. `lib/AAPP/Tests.pm` (currently ~1,240 lines) must be enhanced with the capabilities required by the single prepared repository schema and event telemetry spec: multi-repo byte-offset event slicing of `.git/aapp.log`, event assertions (`event_or_die`, `no_event_or_die`, `log_match_or_die`), action runner (`run_action` writing `$sandbox/state/A<nnn>.json` and epoch replay), and universal worktree pointer rewriting.
 2. The creation of the mock repository and all that includes creations in it (pre-seeding the 7 verb pools: Pools L, S, C, G, I, D, K and Shared Docs with disjoint mock source files `src/l01.py`..`src/d16.py` and `src/k01.py`..`src/k12.py`, pre-seeded plans `P-1`..`P-35`, `P-1L`, `P-2L`, `P-290`, and Pool K's `P-50`..`P-62`, issues `#1`..`#8` with `aapp.issueId` set to 9, branches `develop`, `module/auth`, `third/other`, and bare remotes `$sandbox/origin.git`, `$sandbox/comp-non-aapp`, and `$sandbox/comp-aapp`) is split into a **separate module**: `lib/AAPP/TestRepo.pm` (`AAPP::TestRepo`) to cleanly isolate test repository provisioning logic from test harness orchestration (`lib/AAPP/Tests.pm`).
 
 **Strict Implementation References (`D7`, `D8`):**
@@ -66,7 +66,7 @@ Ports and isolates repository fixture synthesis from `lib/AAPP/Tests.pm`:
   - Pre-seeds issues `#1`..`#8` in `.plans/ISSUES.md` and `.plans/issues_road_map.md` with `aapp.issueId` set to `9` per `perl-port-single-repo-schema.md` §2.4.
   - Provisions branches: `develop`, `module/auth`, `third/other`, `remote-only/dev`.
   - Seeds disposable edge sandboxes in `$sandbox/edges/` for bootstrap edge-cases (missing ledgers or no `.git`).
-  - Runs `AAPP::Cmd::Matrix->run()` at the end of setup so `state_matrix.md` is 100% in sync at `E0`.
+  - Writes `.plans/state_matrix.md` from the seeded plans and their statuses before the final `.plans` commit, so it is in sync at `E0`; no verb is called during setup. `t/core/test_repo.t` audits it with the sandbox kit's `aapp matrix check`.
   - Exportable helper methods: `seed_pool_l`, `seed_pool_s`, `seed_pool_c`, `seed_pool_g`, `seed_pool_i`, `seed_pool_d`, `seed_pool_k`, `seed_shared_docs`, `seed_plans`, `seed_issues`.
 
 ### 2.2 `AAPP::Tests` (`lib/AAPP/Tests.pm`) — Test Harness Enhancements
@@ -80,12 +80,11 @@ Ports and isolates repository fixture synthesis from `lib/AAPP/Tests.pm`:
   - `no_event_or_die($r, $command, $event)`: asserts that no event with command/event was emitted.
   - `log_match_or_die($r, $tag, $regex, $desc)`: asserts a line with tag matching regex exists in log lines.
 - **Action Execution, State Capture & Epoch Replay**:
-  - `run_action($action_id, $code_sub)`: executes action via `lib_call` or `run_aapp`, captures `{ rc, ret, out, err, events, log_lines }`, writes state snapshot to `$sandbox/state/$action_id.json`.
-  - Supports replaying prerequisite action chains (`A001`..`A<nnn>`) across Epochs `E0`..`E7`, enabling partial verb runs (`aapp test verb <name>`) to run against only their pool's prerequisite action DAG.
+  - `run_action($action_id, $code_sub)`: runs the code block (which calls `lib_call` or `run_aapp`), captures `{ rc, ret, out, err, events, log_lines }`, writes state snapshot to `$sandbox/state/$action_id.json`.
+  - Actions are registered with their epoch (`E0`..`E7`) and prerequisites; a partial verb run (`aapp test verb <name>`) replays only the registered prerequisite chain of its pool. This plan ships the registry and replay mechanism, exercised by its own test actions; each port registers its verb's actions, called through `AAPP::Runner::<Noun>->run(@args)` (`P-138`; the schema's `AAPP::Cmd::<Verb>` names read as these).
 - **Universal Worktree Pointer Rewrite in `copy_fixture`**:
   - Adapts existing `copy_fixture` pointer rewriting by scanning `.git/worktrees/*/gitdir` and any file named `.git` containing `gitdir:`, rewriting the source fixture prefix to the destination directory.
-- **Test Library Map Switch off Bash**:
-  - Switches `%LIBRARIES` in `lib/AAPP/Tests.pm` off legacy bash files to Perl modules (`AAPP::HookDispatcher`, `AAPP::Attribution`, `AAPP::Adoption`, `AAPP::GroupDocs`, `AAPP::Issue`), retiring `$BASH_BASE_LIBRARY`.
+- **Test Library Map (`%LIBRARIES`) unchanged**: its bash lines (`attribution`, `hook_dispatcher`, `adoption`, `group_docs`, `aapp_lib`) stay; each switches to Perl together with the tests that call it (`P-135` and the ports), and `$BASH_BASE_LIBRARY` goes with `aapp_lib`.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default).
@@ -97,15 +96,15 @@ Ports and isolates repository fixture synthesis from `lib/AAPP/Tests.pm`:
 
 ### Phase 1: Separate Mock Repository Builder (`AAPP::TestRepo`)
 - [ ] Task 1.1: Author `lib/AAPP/TestRepo.pm` with `setup_shared_repo($sandbox)` provisioning `$sandbox/repo`, `$sandbox/origin.git`, `$sandbox/comp-non-aapp`, `$sandbox/comp-aapp`, the 7 source pools (L, S, C, G, I, D, K) and Shared Docs, plans `P-1`..`P-35`, `P-1L`, `P-2L`, `P-290`, `P-50`..`P-62`, and issues `#1`..`#8` (`aapp.issueId = 9`).
-- [ ] Task 1.2: Author unit contract test `t/core/test_repo.t` verifying that `AAPP::TestRepo` produces a valid, in-sync repository topology (bringing total core test files to 26).
+- [ ] Task 1.2: Author unit contract test `t/core/test_repo.t` verifying that `AAPP::TestRepo` produces a valid, in-sync repository topology.
 - [ ] Task 1.3: Author core contract `lib/docs/core/test_repo.md`.
 
 ### Phase 2: Test Engine Enhancements (`AAPP::Tests`)
 - [ ] Task 2.1: Add multi-repo byte-offset event log slicing to `lib/AAPP/Tests.pm` in `lib_call` and `run_aapp`.
 - [ ] Task 2.2: Add assertion helpers `event_or_die`, `no_event_or_die`, and `log_match_or_die` to `lib/AAPP/Tests.pm`.
 - [ ] Task 2.3: Add `run_action`, state snapshot capture, and epoch replay for partial verb runs to `lib/AAPP/Tests.pm`.
-- [ ] Task 2.4: Generalize worktree pointer rewrite in `copy_fixture` and switch `%LIBRARIES` in `lib/AAPP/Tests.pm` off bash to Perl modules (`AAPP::HookDispatcher`, `AAPP::Attribution`, `AAPP::Adoption`, `AAPP::GroupDocs`, `AAPP::Issue`).
-- [ ] Task 2.5: Update core contract `lib/docs/core/tests.md`.
+- [ ] Task 2.4: Generalize worktree pointer rewrite in `copy_fixture`.
+- [ ] Task 2.5: Author `t/core/test_engine.t` (log slicing, the three assertion helpers, `run_action`, replay, pointer rewrite) and its core contract `lib/docs/core/test_engine.md`.
 
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: Run `t/test-run strict quiet` and `./aapp test strict quiet` to confirm zero regressions across all existing suites.
@@ -119,14 +118,15 @@ Ports and isolates repository fixture synthesis from `lib/AAPP/Tests.pm`:
 ### 📂 Target Files (Modifications & Additions)
 > **Rule for Execution Agent:** You are strictly confined to the files listed under `### 📂 Target Files`.
 - [ ] `NEW FILE` -> `lib/AAPP/TestRepo.pm` -> Single prepared repository builder (`setup_shared_repo`), provisioning pools L, S, C, G, I, D, K, mock files, branches, plans, issues.
-- [ ] `lib/AAPP/Tests.pm` -> Add multi-repo log slicing, assertion helpers (`event_or_die`, `no_event_or_die`, `log_match_or_die`), `run_action`, state capture, epoch replay, and switch `%LIBRARIES` to Perl.
-- [ ] `NEW FILE` -> `t/core/test_repo.t` -> Unit contract test for `AAPP::TestRepo` (26th core test file).
+- [ ] `lib/AAPP/Tests.pm` -> Add multi-repo log slicing, assertion helpers (`event_or_die`, `no_event_or_die`, `log_match_or_die`), `run_action`, state capture, epoch replay, pointer rewrite.
+- [ ] `NEW FILE` -> `t/core/test_repo.t` -> Unit contract test for `AAPP::TestRepo`.
 - [ ] `NEW FILE` -> `lib/docs/core/test_repo.md` -> Core contract for `AAPP::TestRepo`.
-- [ ] `lib/docs/core/tests.md` -> Update contract for `AAPP::Tests` log assertions.
+- [ ] `NEW FILE` -> `t/core/test_engine.t` -> Tests for the `AAPP::Tests` additions.
+- [ ] `NEW FILE` -> `lib/docs/core/test_engine.md` -> Core contract for `t/core/test_engine.t`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `t/verb/` -> Verb test suites are implemented in `P-134` and `P-125`.
-- [ ] `t/core/*.t` (except `test_repo.t`) -> Redesigned in `P-135`.
+- [ ] `t/core/*.t` (except `test_repo.t`, `test_engine.t`) -> Redesigned in `P-135`.
 
 ---
 
@@ -136,5 +136,6 @@ Ports and isolates repository fixture synthesis from `lib/AAPP/Tests.pm`:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-10-28:** Fitted to its place after `P-138` (`R51`): no verb calls in setup (matrix written from the seed), action registry and replay as mechanisms, `%LIBRARIES` left to the plans that rewrite its tests, engine tests in `t/core/test_engine.t`.
 * **2026-10-24:** Drafted per RFC Decision `D8` to update `lib/AAPP/Tests.pm` and create separate mock repository builder `lib/AAPP/TestRepo.pm` before test suite implementation (`P-135`, `P-134`, `P-125`).
 * **2026-10-24:** Refined to align seeded pools (7 pools L, S, C, G, I, D, K + Shared Docs, mock files `l01`..`d16`, `k01`..`k12`, plans `P-1`..`P-35`, `P-1L`, `P-2L`, `P-290`, `P-50`..`P-62`, issues `#1`..`#8`, remotes `comp-*`), multi-repo log slicing, epoch replay, and `%LIBRARIES` switch off bash.
