@@ -8,9 +8,8 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** ⚡ In Development
-* **Base:** `1124058` (feature/perl-port-of-the-kit)
-* **Worktree:** .workspace/P136 (plan/P136-perl-test-engine-and-mock-repo)
+* **Status:** 📝 Refining
+* **Base:** none
 * **Group:** P-111
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
