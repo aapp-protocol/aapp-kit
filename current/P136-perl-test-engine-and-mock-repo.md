@@ -96,9 +96,9 @@ Ports and isolates repository fixture synthesis from `lib/AAPP/Tests.pm`:
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Separate Mock Repository Builder (`AAPP::TestRepo`)
-- [ ] Task 1.1: Author `lib/AAPP/TestRepo.pm` with `setup_shared_repo($sandbox)` provisioning `$sandbox/repo`, `$sandbox/origin.git`, `$sandbox/comp-non-aapp`, `$sandbox/comp-aapp`, the 7 source pools (L, S, C, G, I, D, K) and Shared Docs, the 37 seeded plans of schema §2.3 (`aapp.planId = 34`), and issues `#1`..`#8` (`aapp.issueId = 9`).
-- [ ] Task 1.2: Author unit contract test `t/core/test_repo.t` verifying that `AAPP::TestRepo` produces a valid, in-sync repository topology.
-- [ ] Task 1.3: Author core contract `lib/docs/core/test_repo.md`.
+- [x] Task 1.1: Author `lib/AAPP/TestRepo.pm` with `setup_shared_repo($sandbox)` provisioning `$sandbox/repo`, `$sandbox/origin.git`, `$sandbox/comp-non-aapp`, `$sandbox/comp-aapp`, the 7 source pools (L, S, C, G, I, D, K) and Shared Docs, the 37 seeded plans of schema §2.3 (`aapp.planId = 34`), and issues `#1`..`#8` (`aapp.issueId = 9`).
+- [x] Task 1.2: Author unit contract test `t/core/test_repo.t` verifying that `AAPP::TestRepo` produces a valid, in-sync repository topology.
+- [x] Task 1.3: Author core contract `lib/docs/core/test_repo.md`.
 
 ### Phase 2: Test Engine Enhancements (`AAPP::Tests`)
 - [x] Task 2.1: Add multi-repo byte-offset event log slicing to `lib/AAPP/Tests.pm` in `lib_call` and `run_aapp`.
@@ -108,8 +108,8 @@ Ports and isolates repository fixture synthesis from `lib/AAPP/Tests.pm`:
 - [x] Task 2.5: Author `t/core/test_engine.t` (log slicing, the three assertion helpers, `run_action`, replay, pointer rewrite) and its core contract `lib/docs/core/test_engine.md`.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run `t/test-run strict quiet` and `./aapp test strict quiet` to confirm zero regressions across all existing suites.
-- [ ] Task 3.2: Verify `CHANGELOG.md` updates and run `perl -c lib/AAPP/TestRepo.pm` and `perl -c lib/AAPP/Tests.pm`.
+- [x] Task 3.1: Run `t/test-run strict quiet` and `./aapp test strict quiet` to confirm zero regressions across all existing suites.
+- [x] Task 3.2: Verify `CHANGELOG.md` updates and run `perl -c lib/AAPP/TestRepo.pm` and `perl -c lib/AAPP/Tests.pm`.
 - [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
