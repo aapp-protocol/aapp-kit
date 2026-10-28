@@ -101,6 +101,8 @@ Every redesigned file's wall time, CPU time, and process count are measured and 
 ### Phase 3: Group (c) Remaining Scenario Suites (`output_json.t`, `adoption.t`, `template_sync.t`, `notes.t`, `ai_attribution.t`, `release.t`, `kit_release_hook.t`, `sync.t`)
 - [ ] Task 3.1: Refactor `t/core/output_json.t` (15 tests), `t/core/adoption.t` (13 tests), `t/core/template_sync.t` (14 tests), `t/core/notes.t` (5 tests), `t/core/ai_attribution.t` (16 tests), `t/core/release.t` (6 tests), `t/core/kit_release_hook.t` (4 tests), and `t/core/sync.t` (3 tests) per `.plans/pickup/perl-port-test-matrix-tabular-check.md` §4 Group (c).
 
+- [ ] Task 3.2: Switch each bash line of `%LIBRARIES` in `lib/AAPP/Tests.pm` whose module is ported (`attribution` → `AAPP::Attribution`, `hook_dispatcher` → `AAPP::HookDispatcher`) together with the suites that call it (`notes.t`, `ai_attribution.t`, `plugin_protocol.t`).
+
 ### Phase 4: Verification & Measurements
 - [ ] Task 4.1: Run `t/test-run strict quiet` and `./aapp test strict quiet`; verify all 25 `t/core/*.t` suites (323 tests) pass and record wall time, CPU time, and process counts in §6.
 - [ ] Task 4.2: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
@@ -128,10 +130,11 @@ Every redesigned file's wall time, CPU time, and process count are measured and 
 - [ ] `t/core/release.t` -> Group (c) `AAPP::Runner::Release` + `hook.dispatch` (`on-release`) assertions (6 tests).
 - [ ] `t/core/kit_release_hook.t` -> Group (c) `hook.dispatch` (`post-release`) assertions (4 tests).
 - [ ] `t/core/sync.t` -> Group (c) `post-sync` worktree coordination assertions (3 tests).
+- [ ] `lib/AAPP/Tests.pm` -> `%LIBRARIES`: switch the ported libraries' lines to Perl.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/docs/core/` -> All 323 core contract test names and descriptions remain locked.
-- [ ] `lib/AAPP/` -> Runtime modules are untouched; test harness helpers and mock repository builder are delivered by `P-136` before this plan starts.
+- [ ] `lib/AAPP/` (except `Tests.pm`'s `%LIBRARIES`) -> Runtime modules are untouched; test harness helpers and mock repository builder are delivered by `P-136` before this plan starts.
 
 ---
 
@@ -141,6 +144,7 @@ Every redesigned file's wall time, CPU time, and process count are measured and 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-10-28:** Takes the `%LIBRARIES` switch of `attribution` and `hook_dispatcher` from `P-136`; `lib/AAPP/Tests.pm` added to Target Files.
 * **2026-10-28:** Aligned module references with `lib/AAPP/Runner/`.
 * **2026-10-24:** Drafted as member `P-135` of group `P-111` per Decisions `D6` and `D7` (`.plans/pickup/perl-port-test-salvage-rfc.md`): moves the 16 Group (b) and Group (c) `t/core/*.t` suites to the prepared-repository and structured event-logging design after `P-121`.
 * **2026-10-24:** Refined execution sequencing to run after `P-136`, corrected module reference to `AAPP::Cmd::Install`, and clarified `event_telemetry.t` adopter hook scope and `post-sync` event name.
