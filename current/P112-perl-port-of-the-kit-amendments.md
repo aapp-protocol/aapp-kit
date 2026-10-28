@@ -152,7 +152,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R65** 2026-10-28 · P-136 · § 3. Members & Order · the %LIBRARIES switch moved from P-136 to P-135: P-136's line drops it, P-135's names it — approved (Lorand Veres)
 - **R66** 2026-10-28 · P-136 · — approved (Lorand Veres)
 - **R67** 2026-10-28 · P-136 · — approved (Lorand Veres)
-- **R68** 2026-10-28 · P-136 · — · deviation in P-136: the seed clears the template's example Roadmap rows that aapp init leaves in state_matrix.md — pending
+- **R68** 2026-10-28 · P-136 · — approved (Lorand Veres)
 - **R69** 2026-10-28 · P-136 · — · deviation in P-136: P-14 lists its members P-18, P-15 (amendments member last), where the schema writes P-15, P-18 — pending
 
 ## Decisions
