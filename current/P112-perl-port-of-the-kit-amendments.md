@@ -147,6 +147,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R60** 2026-10-28 · P-138 · `t/core/hooks.t` · the reserved-plugin example in test_plugin_registry_listing uses aapp-adversarial-review, the renamed P-15 plugin — closed · landed `1124058`
 - **R61** 2026-10-28 · P-136 · `t/core/test_engine.t` · P-136 engine tests: its Out of Bounds t/core/*.t line also matches this Target File — pending
 - **R62** 2026-10-28 · P-136 · `t/core/test_repo.t` · P-136 TestRepo tests: its Out of Bounds t/core/*.t line also matches this Target File — pending
+- **R63** 2026-10-28 · P-136 · — · deviation in P-136: setup_shared_repo seeds 37 plans per consolidated schema and uses bash aapp init / matrix for setup — pending
 
 ## Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
