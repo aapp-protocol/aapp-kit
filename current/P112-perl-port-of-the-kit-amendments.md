@@ -149,7 +149,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R62** 2026-10-28 · P-136 · `t/core/test_repo.t` · P-136 TestRepo tests: its Out of Bounds t/core/*.t line also matches this Target File — refused: plan has been refined
 - **R63** 2026-10-28 · P-136 · — refused: plan has been refined
 - **R64** 2026-10-28 · P-136 · `lib/AAPP/Config.pm` · P-136: issue-state registry (Planned, Incubated) beside the plan states, with issue_status_render, so the seed writes issue rows from it; P-117 extends it — refused: decision moved to plan 117
-- **R65** 2026-10-28 · P-136 · § 3. Members & Order · the %LIBRARIES switch moved from P-136 to P-135: P-136's line drops it, P-135's names it — pending
+- **R65** 2026-10-28 · P-136 · § 3. Members & Order · the %LIBRARIES switch moved from P-136 to P-135: P-136's line drops it, P-135's names it — approved (Lorand Veres)
 
 ## Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
