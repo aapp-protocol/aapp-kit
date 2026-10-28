@@ -44,7 +44,7 @@ Plan `P-136` is a member of group `P-111` (*Perl Port Of The Kit*). It executes 
 
 Per Decision **`D8`** in `.plans/pickup/perl-port-test-salvage-rfc.md`:
 1. `lib/AAPP/Tests.pm` (currently ~1,240 lines) must be enhanced with the capabilities required by the single prepared repository schema and event telemetry spec: multi-repo byte-offset event slicing of `.git/aapp.log`, event assertions (`event_or_die`, `no_event_or_die`, `log_match_or_die`), action runner (`run_action` writing `$sandbox/state/A<nnn>.json` and epoch replay), and universal worktree pointer rewriting.
-2. The creation of the mock repository and all that includes creations in it (pre-seeding the 7 verb pools: Pools L, S, C, G, I, D, K and Shared Docs with disjoint mock source files `src/l01.py`..`src/d16.py` and `src/k01.py`..`src/k12.py`, pre-seeded plans `P-1`..`P-35`, `P-1L`, `P-2L`, `P-290`, and Pool K's `P-50`..`P-62`, issues `#1`..`#8` with `aapp.issueId` set to 9, branches `develop`, `module/auth`, `third/other`, and bare remotes `$sandbox/origin.git`, `$sandbox/comp-non-aapp`, and `$sandbox/comp-aapp`) is split into a **separate module**: `lib/AAPP/TestRepo.pm` (`AAPP::TestRepo`) to cleanly isolate test repository provisioning logic from test harness orchestration (`lib/AAPP/Tests.pm`).
+2. The creation of the mock repository and all that includes creations in it (pre-seeding the 7 verb pools: Pools L, S, C, G, I, D, K and Shared Docs with disjoint mock source files `src/l01.py`..`src/d16.py` and `src/k01.py`..`src/k12.py`, the 37 seeded plans of Pools S, C, G, I, D and K (Pool L has none; `aapp.planId` set to 34), issues `#1`..`#8` with `aapp.issueId` set to 9, branches `develop`, `module/auth`, `third/other`, and bare remotes `$sandbox/origin.git`, `$sandbox/comp-non-aapp`, and `$sandbox/comp-aapp`) is split into a **separate module**: `lib/AAPP/TestRepo.pm` (`AAPP::TestRepo`) to cleanly isolate test repository provisioning logic from test harness orchestration (`lib/AAPP/Tests.pm`).
 
 **Strict Implementation References (`D7`, `D8`):**
 - **Test Salvage RFC (Decisions `D2`, `D3`, `D6`, `D7`, `D8`):** `.plans/pickup/perl-port-test-salvage-rfc.md`
@@ -59,14 +59,14 @@ Per Decision **`D8`** in `.plans/pickup/perl-port-test-salvage-rfc.md`:
 ### 2.1 `AAPP::TestRepo` (`lib/AAPP/TestRepo.pm`) — Single Prepared Repository Builder
 Ports and isolates repository fixture synthesis from `lib/AAPP/Tests.pm`:
 - **`setup_shared_repo($sandbox)`**:
-  - Initializes `$sandbox/repo` on branch `develop` (initial commit `C0`), configures `aapp.perlLogFile` to `aapp.log` (`$sandbox/repo/.git/aapp.log`), disables GPG signing, and configures test committer identity.
+  - Initializes `$sandbox/repo` on branch `develop` (initial commit `C0`) and runs the sandbox kit's `aapp init` in it (as `init_project` does), configures `aapp.perlLogFile` to `aapp.log` (`$sandbox/repo/.git/aapp.log`), disables GPG signing, and configures test committer identity.
   - Provisions bare remotes: `$sandbox/origin.git`, `$sandbox/comp-non-aapp`, and `$sandbox/comp-aapp`.
   - Provisions 7 disjoint source file pools (`Pool L`: `src/l01.py`..`src/l08.py`, `Pool S`: `src/s01.py`..`src/s08.py`, `Pool C`: `src/c01.py`..`src/c06.py`, `Pool G`: `src/g01.py`..`src/g08.py`, `Pool I`: `src/i01.py`..`src/i12.py`, `Pool D`: `src/d01.py`..`src/d16.py`, `Pool K`: `src/k01.py`..`src/k12.py`) and `Shared Docs` (`README.md`, `CHANGELOG.md`, `ARCHITECTURE.md`, `.agents/CODEMAP.md`) per `perl-port-single-repo-schema.md` §2.2.
-  - Pre-seeds plans `P-1`..`P-35`, `P-1L`, `P-2L`, `P-290` across Pools L, S, C, G, I, D, and Pool K's `P-50`..`P-62` with headers, §3 required tests, §4 Target Files, and initial status glyphs per `perl-port-single-repo-schema.md` §2.3 and §5.3.
+  - Pre-seeds the 37 plans of `perl-port-single-repo-schema.md` §2.3 (Pools S, C, G, I, D and K; Pool L none) with headers, §3 required tests, §4 Target Files and initial statuses, and sets `aapp.planId` to `34` for the drafts of `E1`.
   - Pre-seeds issues `#1`..`#8` in `.plans/ISSUES.md` and `.plans/issues_road_map.md` with `aapp.issueId` set to `9` per `perl-port-single-repo-schema.md` §2.4.
   - Provisions branches: `develop`, `module/auth`, `third/other`, `remote-only/dev`.
   - Seeds disposable edge sandboxes in `$sandbox/edges/` for bootstrap edge-cases (missing ledgers or no `.git`).
-  - Writes `.plans/state_matrix.md` from the seeded plans and their statuses before the final `.plans` commit, so it is in sync at `E0`; no verb is called during setup. `t/core/test_repo.t` audits it with the sandbox kit's `aapp matrix check`.
+  - Runs the sandbox kit's `aapp matrix` before the final `.plans` commit, so `.plans/state_matrix.md` is in sync at `E0` (the Perl `AAPP::Runner::Plan::Matrix` once `P-119` ports it). `t/core/test_repo.t` audits it with `aapp matrix check`.
   - Exportable helper methods: `seed_pool_l`, `seed_pool_s`, `seed_pool_c`, `seed_pool_g`, `seed_pool_i`, `seed_pool_d`, `seed_pool_k`, `seed_shared_docs`, `seed_plans`, `seed_issues`.
 
 ### 2.2 `AAPP::Tests` (`lib/AAPP/Tests.pm`) — Test Harness Enhancements
@@ -95,7 +95,7 @@ Ports and isolates repository fixture synthesis from `lib/AAPP/Tests.pm`:
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Separate Mock Repository Builder (`AAPP::TestRepo`)
-- [ ] Task 1.1: Author `lib/AAPP/TestRepo.pm` with `setup_shared_repo($sandbox)` provisioning `$sandbox/repo`, `$sandbox/origin.git`, `$sandbox/comp-non-aapp`, `$sandbox/comp-aapp`, the 7 source pools (L, S, C, G, I, D, K) and Shared Docs, plans `P-1`..`P-35`, `P-1L`, `P-2L`, `P-290`, `P-50`..`P-62`, and issues `#1`..`#8` (`aapp.issueId = 9`).
+- [ ] Task 1.1: Author `lib/AAPP/TestRepo.pm` with `setup_shared_repo($sandbox)` provisioning `$sandbox/repo`, `$sandbox/origin.git`, `$sandbox/comp-non-aapp`, `$sandbox/comp-aapp`, the 7 source pools (L, S, C, G, I, D, K) and Shared Docs, the 37 seeded plans of schema §2.3 (`aapp.planId = 34`), and issues `#1`..`#8` (`aapp.issueId = 9`).
 - [ ] Task 1.2: Author unit contract test `t/core/test_repo.t` verifying that `AAPP::TestRepo` produces a valid, in-sync repository topology.
 - [ ] Task 1.3: Author core contract `lib/docs/core/test_repo.md`.
 
@@ -135,6 +135,7 @@ Ports and isolates repository fixture synthesis from `lib/AAPP/Tests.pm`:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-10-28:** Aligned with the consolidated schema (37 seeded plans, `aapp.planId = 34`) and `R63`: setup runs the sandbox kit's `aapp init` and `aapp matrix`.
 * **2026-10-28:** Out of Bounds `t/core/*.t` line removed: it matched this plan's own test files; files outside Target Files stay refused anyway.
 * **2026-10-28:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-10-28:** Fitted to its place after `P-138` (`R51`): no verb calls in setup (matrix written from the seed), action registry and replay as mechanisms, `%LIBRARIES` left to the plans that rewrite its tests, engine tests in `t/core/test_engine.t`.
