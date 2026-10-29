@@ -8,8 +8,9 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** 🟣 Under Review
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `5550d18` (feature/perl-port-of-the-kit)
+* **Worktree:** .workspace/P135 (plan/P135-perl-core-tests-redesign)
 * **Group:** P-111
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -189,6 +190,7 @@ The contract test names in `lib/docs/core/` and `lib/docs/verbs/` stay as they a
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-10-29:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-10-29:** Fitted to its place after `P-136`: tests written once behind the `@BASH_VERBS` switch (removed by `P-122`); runner settings `aapp.testMode` / `aapp.testWorkers`, the core on its own worker, `%POOLS` with one build per run; `t/verb/review.t` added; Pool K plans per the consolidated schema; Out of Bounds lines that matched Target Files dropped.
 * **2026-10-28:** Takes the `%LIBRARIES` switch of `attribution` and `hook_dispatcher` from `P-136`; `lib/AAPP/Tests.pm` added to Target Files.
 * **2026-10-28:** Aligned module references with `lib/AAPP/Runner/`.
