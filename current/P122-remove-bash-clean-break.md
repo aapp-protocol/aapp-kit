@@ -59,7 +59,7 @@ Plan `P-122` is the twenty-first member of group `P-111` (*Perl Port Of The Kit*
 ### 2.1 Pure-Perl `./aapp` Entry Point (`aapp`)
 Replaces the transitional hybrid dispatcher in `./aapp` with the final `#!/usr/bin/env perl` entry point (`use v5.26; use strict; use warnings;`):
 - Resolves its own symlink/real path via `Cwd::abs_path(__FILE__)` and `File::Basename::dirname` to locate `<kit-root>/lib` (`use lib ...`) and `$ENV{AAPP_DIR}` / `$AAPP_VERSION`. Where the installed kit is comes from `AAPP::Paths::kit_dir()` (the one answer, OS-aware); the bash dispatcher's own lookup (`$XDG_DATA_HOME/aapp-kit`, `$HOME/.local/share/aapp-kit`) is not carried over as a copy (decided 2026-10-21 in P-115).
-- Dispatches all commands directly through the noun-first hierarchy in `lib/AAPP/Runner/` (`AAPP::Runner::Plan`, `Issue`, `Pickup`, `Review`, `Status`, `Help`, `Commit`, `Note`, `AI`, `Init`, `Install`, `Upgrade`, `Uninstall`, `Develop`, `Sync`, `Release`, `Companion`, `Hook`, `Pause`, `Test`).
+- Dispatches all commands directly through the noun-first hierarchy in `lib/AAPP/Runner/` (`AAPP::Runner::Plan`, `Issue`, `Pickup`, `Review`, `Status`, `Help`, `Commit`, `Note`, `AI`, `Init`, `Install`, `Upgrade`, `Uninstall`, `Develop`, `Sync`, `Release`, `Companion`, `Hook`, `Pause`, `Test`, `Version`).
 - Preserves the action-plugin fallthrough (`aapp` lines 225–245): when an unknown `$verb` matches `^[a-z0-9][a-z0-9_-]*$` and `.agents/skills/$verb` exists in the target repository (and `$ENV{AAPP_PLUGIN_STEP}` is not set), sets `$ENV{AAPP_PLUGIN_STEP} = 1` and dispatches via `AAPP::HookDispatcher::run_action_plugin($verb, @ARGV)`.
 - **Config Key Clean Break:** Formally renames `aapp.perlLogFile` to `aapp.logFile` (unset by default; logging remains inactive unless explicitly configured in git config). Updates the config allowlist in `lib/AAPP/Config.pm` to permit `aapp.logFile` and drop `aapp.perlLogFile`. With bash removed, the Perl logging sink is the sole telemetry channel.
 
@@ -83,6 +83,7 @@ Removes every bash library file from `lib/` and `templates/` via `git rm` with z
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Pure-Perl `./aapp` & Legacy Bash Removal
+- [ ] Task 1.0: Port `aapp version` (`-v`, `--version`: the installed kit's version) to `lib/AAPP/Runner/Version.pm` and take `version` off `@BASH_VERBS` in `lib/AAPP/Tests.pm`; no other plan ports it.
 - [ ] Task 1.1: Convert `./aapp` to a pure `#!/usr/bin/env perl` script dispatching all commands to `AAPP::Runner::*` and preserving the `.agents/skills/$CMD` action-plugin fallthrough.
 - [ ] Task 1.2: Delete all 30 `lib/*.sh` files and `templates/aapp-lib.sh` via `git rm`.
 - [ ] Task 1.3: Rename logger key `aapp.perlLogFile` to `aapp.logFile` in `lib/AAPP/Constants.pm` (`LOG_KEY`) and update the allowlist in `lib/AAPP/Config.pm`; logging remains disabled by default when unset.
@@ -94,6 +95,7 @@ Removes every bash library file from `lib/` and `templates/` via `git rm` with z
 - [ ] Task 3.1: Run the complete `./aapp test` suite and verify 100% pass rate with zero `lib/*.sh` files present.
 - [ ] Task 3.2: Verify `CHANGELOG.md` updates and run `perl -c aapp` and `perl -c` across all `lib/AAPP/**/*.pm` files.
 - [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 3.4: Remove from `lib/AAPP/Tests.pm` the bash paths of the port (`P-135`): `@BASH_VERBS` (empty by then), `verb_call`'s bash path, `ported_events` (its checks run plain), the bash lines of `%LIBRARIES` and `$BASH_BASE_LIBRARY`.
 
 ---
 
@@ -103,6 +105,7 @@ Removes every bash library file from `lib/` and `templates/` via `git rm` with z
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Version.pm` -> `aapp version` (`-v`, `--version`).
 - [ ] `aapp` -> Final pure-Perl CLI entry point (`#!/usr/bin/env perl`) with action-plugin fallthrough and zero bash sourcing.
 - [ ] `templates/aapp-lib.sh` -> Delete legacy symlink to `lib/aapp-lib.sh`.
 - [ ] `lib/AAPP/Constants.pm` -> `LOG_KEY` becomes `aapp.logFile`.
@@ -139,9 +142,9 @@ Removes every bash library file from `lib/` and `templates/` via `git rm` with z
 - [ ] `lib/planning_health.sh` -> Delete legacy bash planning health module.
 - [ ] `README.md` -> Update runtime requirements (`perl >= 5.26`, core modules only).
 - [ ] `MANUAL.md` -> Update runtime requirements and hook architecture notes.
+- [ ] `lib/AAPP/Tests.pm` -> Remove `@BASH_VERBS`, `verb_call`'s bash path, `ported_events`, the bash lines of `%LIBRARIES` and `$BASH_BASE_LIBRARY`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `lib/AAPP/Tests.pm` -> The test engine (P-126) and every test file in `t/` stay out of bounds during code plans.
 - [ ] `lib/docs/` -> Spec contracts in `lib/docs/verbs/*.md` stay out of bounds during code plans.
 
 ---
@@ -152,6 +155,7 @@ Removes every bash library file from `lib/` and `templates/` via `git rm` with z
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-10-29:** Removes the test engine's bash paths (`@BASH_VERBS`, `verb_call`'s bash path, `ported_events`, bash `%LIBRARIES` lines, `$BASH_BASE_LIBRARY`, `P-135`); `lib/AAPP/Tests.pm` moves from Out of Bounds to Target Files. Ports `aapp version`, which no other plan ports (`lib/AAPP/Runner/Version.pm`).
 * **2026-10-19:** Plan initialized from `pickup.md` and `.plans/pickup/perl-port-rfc.md`.
 * **2026-10-19:** Refined technical blueprint and blast radius per `§5.1.4` to list all 30 real `lib/*.sh` files, `templates/aapp-lib.sh`, and action-plugin fallthrough in `aapp`.
 * **2026-10-28:** Aligned CLI dispatcher with noun-first `lib/AAPP/Runner/` hierarchy.
