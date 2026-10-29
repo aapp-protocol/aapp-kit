@@ -126,6 +126,7 @@ The issue noun fires one event pair across **every** issue word (`log`, `hotfix`
 ### Phase 3: Verification & Clean Break
 - [ ] Task 3.1: Run `prove -l` and syntax check `perl -c` across all new `lib/AAPP/Runner/Issue/*.pm` modules.
 - [ ] Task 3.2: Verify `CHANGELOG.md` updates.
+- [ ] Task 3.3: Take `issue` and `offline` off `@BASH_VERBS` in `lib/AAPP/Tests.pm` (`P-135`); the event checks waiting for them in `ported_events` must then pass.
 
 ---
 
@@ -153,9 +154,9 @@ The issue noun fires one event pair across **every** issue word (`log`, `hotfix`
 - [ ] `aapp` -> Dispatch `issue` and `offline` verbs directly to `AAPP::Runner::Issue` and `AAPP::Runner::Offline`.
 - [ ] `lib/cmd_issue.sh` -> Transitional shim delegating remaining bash helper calls to `AAPP::Issue` until `P-122` deletes `lib/*.sh`.
 - [ ] `lib/cmd_offline.sh` -> Transitional shim delegating remaining bash helper calls to `AAPP::Runner::Offline` until `P-122` deletes `lib/*.sh`.
+- [ ] `lib/AAPP/Tests.pm` -> `@BASH_VERBS` only: take `issue` and `offline` off the list.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `lib/AAPP/Tests.pm` -> The test engine (P-126) and every test file in `t/` stay out of bounds during code plans.
 - [ ] `lib/docs/` -> Spec contracts in `lib/docs/verbs/*.md` remain out of bounds during code port.
 
 ---
@@ -166,6 +167,7 @@ The issue noun fires one event pair across **every** issue word (`log`, `hotfix`
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-10-29:** Takes `issue` and `offline` off `@BASH_VERBS` (`P-135`); `lib/AAPP/Tests.pm` moves from Out of Bounds to Target Files for that line.
 * **2026-10-28:** Takes the issue-state registry in `AAPP::Config` (`issue_status_render`) and switches `AAPP::TestRepo`'s seeded issue rows to it; both files added to Target Files.
 * **2026-10-28:** Absorbed P-144 (Issue Ledger Words: `commit`, `branch`, `note`); restructured commands under `lib/AAPP/Runner/Issue/` and `lib/AAPP/Runner/Offline.pm` with clean-break noun-first syntax.
 * **2026-10-24:** Aligned technical blueprint, logging telemetry (`post-issue-*`, `post-offline-*`), and execution steps with `.plans/pickup/perl-port-logging-events-spec.md` and `.plans/pickup/perl-port-test-matrix-tabular-check.md`.
