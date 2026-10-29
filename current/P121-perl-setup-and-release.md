@@ -121,6 +121,7 @@ Every verb emits structured JSONL telemetry via `AAPP::Logger::log_event`:
 - [ ] Task 3.1: `./aapp test strict quiet` (the bash suites, `tests/verbs/companion.sh` and `test.sh` among them) and `t/test-run strict quiet` (`t/core`, with `install.t`, `sync.t`, `release.t`, `hooks.t`) green.
 - [ ] Task 3.2: Verify `CHANGELOG.md` updates, verify structured telemetry in `.git/aapp.log`, and run `perl -c` syntax checks on all new `.pm` files.
 - [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 3.4: Take `init`, `install`, `upgrade`, `uninstall`, `develop`, `companion`, `test`, `release`, `push`, `pull`, `sync`, `pause`, `resume`, `hooks`, `hook-test`, `hook-run`, `hook-hash` and `plugins` off `@BASH_VERBS` in `lib/AAPP/Tests.pm` (`P-135`); the event checks waiting for them in `ported_events` must then pass. `aapp test` reads `aapp.testMode` and `aapp.testWorkers` as `t/test-run` does.
 
 ---
 
@@ -153,9 +154,9 @@ Every verb emits structured JSONL telemetry via `AAPP::Logger::log_event`:
 - [ ] `lib/cmd_hook.sh` -> Transitional shim delegating to `AAPP::Runner::Hook` until `P-122`.
 - [ ] `lib/cmd_pause.sh` -> Transitional shim delegating to `AAPP::Runner::Pause` until `P-122`.
 - [ ] `lib/cmd_test.sh` -> Transitional shim delegating to `AAPP::Runner::Test` until `P-122`.
+- [ ] `lib/AAPP/Tests.pm` -> `@BASH_VERBS` only: take the setup and release verbs off the list.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `lib/AAPP/Tests.pm` -> The test engine (P-126) and every test file in `t/` stay out of bounds during code plans.
 - [ ] `lib/docs/` -> Spec contracts in `lib/docs/verbs/*.md` stay out of bounds during code plans.
 
 ---
@@ -166,6 +167,7 @@ Every verb emits structured JSONL telemetry via `AAPP::Logger::log_event`:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-10-29:** Takes the setup and release verbs off `@BASH_VERBS` (`P-135`) and reads `aapp.testMode` / `aapp.testWorkers` in `aapp test`; `lib/AAPP/Tests.pm` moves from Out of Bounds to Target Files for that line.
 * **2026-10-28:** Aligned module layout with noun-first CLI hierarchy under `lib/AAPP/Runner/`.
 * **2026-10-19:** Plan initialized from `pickup.md` and `.plans/pickup/perl-port-rfc.md`.
 * **2026-10-19:** Refined technical blueprint and blast radius per `§5.1.4` to include all 11 setup/sync/hook/release bash modules and exact subverbs.
