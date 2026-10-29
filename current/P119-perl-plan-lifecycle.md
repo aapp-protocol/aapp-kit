@@ -94,6 +94,7 @@ Each word module implements a single public `sub run`:
 - Every word listed in §2.2 (including `restore` delivered in `P-145`) is reserved following `aapp plan`.
 - The plan resolver refuses a slug matching any reserved word (`a plan named like a plan word is named by its id: P-<n>`), ensuring `aapp plan status` is never parsed as a plan titled `status`.
 - Disambiguation between `aapp plan commit` (plan text commit, prefix `plan(refine):`) and `aapp commit` (workspace code commit) is enforced in command parsing and error messages.
+- On a frozen or in-development plan, `plan commit` takes only task ticks and Change Log lines; any other change is refused, naming the section.
 
 ### 2.4 Shared Core Engines in `lib/AAPP/`
 - **`AAPP::Plan` (`lib/AAPP/Plan.pm`):**
