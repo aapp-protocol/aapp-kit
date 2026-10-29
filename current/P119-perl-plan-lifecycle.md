@@ -134,6 +134,7 @@ One single contract for the noun and all its words, `lib/docs/verbs/plan.md` (as
 - [ ] Task 3.2: Verify `./aapp plan status` and `./aapp plan matrix` report cleanly over current repository state.
 - [ ] Task 3.3: Consolidate individual lifecycle verb contracts into `lib/docs/verbs/plan.md`.
 - [ ] Task 3.4: Verify `CHANGELOG.md` updates.
+- [ ] Task 3.5: Take `draft`, `refine`, `tdd`, `plan`, `plan-status`, `matrix`, `freeze`, `start`, `freeze-start`, `done` and `active` off `@BASH_VERBS` in `lib/AAPP/Tests.pm` (`P-135`); the event checks waiting for them in `ported_events` must then pass.
 
 ---
 
@@ -171,9 +172,9 @@ One single contract for the noun and all its words, `lib/docs/verbs/plan.md` (as
 - [ ] `lib/group_docs.sh` -> Transitional shim delegating to `AAPP::GroupDocs` until `P-122`.
 - [ ] `lib/docs/verbs/plan.md` -> Consolidated specification contract for `aapp plan` and all its lifecycle words.
 - [ ] `t/core/group_docs.t` -> Switch from bash `source` wrappers to direct `AAPP::GroupDocs` calls.
+- [ ] `lib/AAPP/Tests.pm` -> `@BASH_VERBS` only: take the plan lifecycle verbs off the list.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `lib/AAPP/Tests.pm` -> The test engine and test files in `t/` (except declared target `t/core/group_docs.t`) stay out of bounds during code plans.
 - [ ] `lib/docs/` -> Other spec contracts in `lib/docs/verbs/*.md` outside declared target `plan.md` remain out of bounds during code port.
 
 ---
@@ -184,6 +185,7 @@ One single contract for the noun and all its words, `lib/docs/verbs/plan.md` (as
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-10-29:** Takes the plan lifecycle verbs off `@BASH_VERBS` (`P-135`); `lib/AAPP/Tests.pm` moves from Out of Bounds to Target Files for that line.
 * **2026-10-28:** Absorbed P-139 (Plan Noun) into P-119; restructured CLI implementation directly under `lib/AAPP/Runner/Plan.pm` and `lib/AAPP/Runner/Plan/<Word>.pm` with clean-break noun-first syntax.
 * **2026-10-24:** Aligned technical blueprint, logging telemetry (`post-*` lifecycle events, `group.docs`), and execution checklist with `.plans/pickup/perl-port-logging-events-spec.md` and `.plans/pickup/perl-port-test-matrix-tabular-check.md`.
 * **2026-10-19:** Plan initialized from `pickup.md` and `.plans/pickup/perl-port-rfc.md`.
