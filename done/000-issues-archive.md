@@ -2,6 +2,7 @@
 
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #203 | `Medium` | `CORE` | 2026-10-29 | 2026-10-29 | `aborted` | Aborted: belongs to P-119 |  |
 | #201 | `Medium` | `HOOK` | 2026-10-28 | 2026-10-28 | `aborted` | Aborted: not a defect: P-136 plan text error |  |
 | #195 | `Low` | `DOCS` | 2026-10-25 | 2026-10-25 | `c13ee7a` | the plan and amendments templates name aapp issue log, not aapp refine issues, for logging non-blocking findings |  |
 | #190 | `High` | `CLI` | 2026-10-22 | 2026-10-22 | `b6a0c50` | refine approve no longer refuses a file the amendments member's own Target Files list |  |
