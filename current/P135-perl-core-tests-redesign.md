@@ -123,8 +123,8 @@ Every redesigned file's wall time, CPU time, and process count are measured and 
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 0: The Runner (`lib/AAPP/Tests.pm`)
-- [ ] Task 0.1: `aapp.testMode` and `aapp.testWorkers` (keys in `lib/AAPP/Constants.pm`, documented in `docs/reference/03-configuration-matrix.md` and `t/test-run help`).
-- [ ] Task 0.2: The core on its own worker; a run selecting other files runs the core too.
+- [x] Task 0.1: `aapp.testMode` and `aapp.testWorkers` (keys in `lib/AAPP/Constants.pm`, documented in `docs/reference/03-configuration-matrix.md` and `t/test-run help`).
+- [x] Task 0.2: The core on its own worker; a run selecting other files runs the core too.
 - [ ] Task 0.3: `%POOLS`, checked at load; one build per run of the selected pools; a copy per file with its own origin and notes.
 - [ ] Task 0.4: `@BASH_VERBS`, `verb_call` and `ported_events`.
 - [ ] Task 0.5: Tests of 0.1–0.4 in `t/core/test_engine.t` and `lib/docs/core/test_engine.md`.
