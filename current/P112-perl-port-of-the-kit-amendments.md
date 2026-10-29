@@ -155,7 +155,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R68** 2026-10-28 · P-136 · — approved (Lorand Veres)
 - **R69** 2026-10-28 · P-136 · — approved (Lorand Veres)
 - **R70** 2026-10-29 · P-135 · `lib/AAPP/TestRepo.pm` · the seed writes no issue notes; tests of notes seed and check their own — approved (Lorand Veres)
-- **R71** 2026-10-29 · P-135 · `t/core/test_repo.t` · the seed writes no issue notes; tests of notes seed and check their own — pending
+- **R71** 2026-10-29 · P-135 · `t/core/test_repo.t` · the seed writes no issue notes; tests of notes seed and check their own — approved (Lorand Veres)
 - **R72** 2026-10-29 · P-135 · `lib/docs/core/test_repo.md` · the seed writes no issue notes; tests of notes seed and check their own — pending
 
 ## Decisions
