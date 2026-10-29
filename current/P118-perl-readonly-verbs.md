@@ -96,6 +96,7 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.4:
 - [ ] Task 3.1: Run `prove -l t/core/adoption.t` and syntax check `perl -c` across new `lib/AAPP/Runner/*.pm` modules.
 - [ ] Task 3.2: Verify `./aapp status` and `./aapp help` display correctly.
 - [ ] Task 3.3: Verify `CHANGELOG.md` updates.
+- [ ] Task 3.4: Take `status` and `help` off `@BASH_VERBS` in `lib/AAPP/Tests.pm` (`P-135`); the event checks waiting for them in `ported_events` must then pass.
 
 ---
 
@@ -113,9 +114,9 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.4:
 - [ ] `lib/cmd_status.sh` -> Transitional shim delegating to `AAPP::Runner::Status` until `P-122`.
 - [ ] `lib/cmd_help.sh` -> Transitional shim delegating to `AAPP::Runner::Help` until `P-122`.
 - [ ] `t/core/adoption.t` -> Switch from bash `source` wrappers to direct `AAPP::Adoption` calls.
+- [ ] `lib/AAPP/Tests.pm` -> `@BASH_VERBS` only: take `status` and `help` off the list.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `lib/AAPP/Tests.pm` -> The test engine and other test files in `t/` (except declared target `t/core/adoption.t`) stay out of bounds during code plans.
 - [ ] `lib/docs/` -> Spec contracts in `lib/docs/verbs/*.md` remain out of bounds during code port.
 
 ---
@@ -126,6 +127,7 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.4:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-10-29:** Takes `status` and `help` off `@BASH_VERBS` (`P-135`); `lib/AAPP/Tests.pm` moves from Out of Bounds to Target Files for that line.
 * **2026-10-28:** Aligned with noun-first CLI architecture (`lib/AAPP/Runner/`); moved `matrix` and `plan-status` to `P-119` (`aapp plan matrix`, `aapp plan status`); added `AAPP::Runner::Pickup`.
 * **2026-10-24:** Aligned technical blueprint, logging telemetry (`post-status`, `post-help`), and execution checklist with `.plans/pickup/perl-port-logging-events-spec.md` and `.plans/pickup/perl-port-test-matrix-tabular-check.md`.
 * **2026-10-19:** Plan initialized from `pickup.md` and `.plans/pickup/perl-port-rfc.md`.
