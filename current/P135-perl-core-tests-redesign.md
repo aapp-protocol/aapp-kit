@@ -2,7 +2,7 @@
 * **Created:** 2026-10-24 | **Last Refined:** 2026-10-28
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-135
-* **Changelog:** Changed: move the setup-isolated and scenario core test suites (`t/core/*.t`) to the prepared-repository and structured event-logging design
+* **Changelog:** Changed: core test suites and `t/verb/review.t` run on the prepared repository with event checks; the test runner takes `aapp.testMode` and `aapp.testWorkers`, runs the core on its own worker and builds only the pools the selected files need
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
@@ -42,7 +42,11 @@
 ## 1. Context & Architectural Goal
 Plan `P-123` ported the 25 core test suites (`t/core/*.t`, 323 contract tests in `lib/docs/core/*.md`) to Perl while `P-116`–`P-121` were still bash. Because 16 of those 25 files invoke CLI verbs and Git hooks per test (spawning ~1,200 bash/git subprocesses across `t/core`, with `t/core/integrate.t` alone taking `112.1 s` wall time and `t/core/install.t`, `pre-commit.t`, `write-guard.t`, `worktree_hooks.t`, `hooks.t` taking `25–51 s` each), the core suite became the primary wall-clock bottleneck (~380 s total CPU).
 
-Per Decisions **`D6`** (*Core tests in their own plan*) and **`D7`** (*The matrix is the reference at implementation*) in `.plans/pickup/perl-port-test-salvage-rfc.md`, this plan runs immediately after `P-136` (once the test engine `AAPP::Tests` and mock repository builder `AAPP::TestRepo` are updated and emit/slice structured events) and before `P-134` and `P-125`. It moves the Group (b) and Group (c) core test suites to the prepared-repository and structured event-logging design while keeping all 323 `lib/docs/core/*.md` contract test names and order unchanged.
+Per Decisions **`D6`** (*Core tests in their own plan*), **`D7`** (*The matrix is the reference at implementation*) and `R51`, this plan runs right after `P-136` and before the verb ports (`P-117`–`P-121`, `P-131`, `P-130`). It moves every existing test that runs git under the hood (the 16 Group (b) and Group (c) files of `t/core/`, and `t/verb/review.t`) onto the engine they keep: the prepared repository of `AAPP::TestRepo` and the event checks of `AAPP::Tests`. Contract test names and order stay unchanged.
+
+At this point only the core, the hooks (`P-116`) and `review` (`P-138`) are in Perl. Tests are written once, in their final form: a verb the bash kit still runs is called through a switch in `AAPP::Tests` (`@BASH_VERBS`), and its event checks run once its port takes it off the list. `P-122` removes the switch.
+
+The plan also fits the runner for daily use: linear or parallel by setting, fewer workers than CPUs, the core on a worker of its own, and the prepared repository built once per run with only the pools the selected files need.
 
 **Strict Implementation References (`D7`):**
 - **Tabular Verification Matrix (§4 Core Suites):** `.plans/pickup/perl-port-test-matrix-tabular-check.md`
@@ -53,49 +57,82 @@ Per Decisions **`D6`** (*Core tests in their own plan*) and **`D7`** (*The matri
 
 ## 2. Technical Blueprint
 
+### 2.0 The Runner
+1. **Settings (`aapp.testMode`, `aapp.testWorkers`):**
+   - `aapp.testMode` = `parallel` (default) | `linear`; `linear` runs every file on one worker, the core first.
+   - `aapp.testWorkers` = the workers of `parallel` mode, a whole number of 2 or more; unset, the CPU count rounded down to a multiple of `TEST_JOBS_STEP` (as today).
+   - The `jobs <n>` token of `t/test-run` wins for one run. Any other value of either key is refused naming the key, and nothing runs.
+   - The key names live in `AAPP::Constants` and are read through `AAPP::Config`; documented in `docs/reference/03-configuration-matrix.md` and `t/test-run help`. `P-121` reads the same keys for `aapp test`.
+2. **The core on its own worker:** the core files (`t/core/*.t`) run on one worker, one after another; the other files share the remaining workers. A full run runs the core once. A run selecting other files (`verb <verb>`, a file, a test) runs every core file too (`D9`).
+3. **Pools per file (`%POOLS`) and one build per run:**
+   - `%POOLS` in `lib/AAPP/Tests.pm`, next to `%LIBRARIES`: a test file (`core/integrate`) and the pools it needs (`['K']`). A file not listed keeps its own fixture.
+   - Checked when the tests load: an entry naming a test file that does not exist, or an unknown pool, is an `[ ERROR ]` and nothing runs.
+   - Before the workers start, the runner builds the prepared repository once with the union of the selected files' pools (`setup_shared_repo`). Each listed file's fixture is a copy of it (`copy_fixture`), with its own `origin.git`, its remote URL rewritten and the seeded notes under the copy's note-store key.
+4. **Verbs still run by bash (`@BASH_VERBS`):**
+   - `@BASH_VERBS` in `lib/AAPP/Tests.pm`: the verbs the bash kit still runs when this plan starts.
+   - `verb_call($verb, @args)`: a listed verb runs as `aapp <verb> …` (`run_aapp`), any other as `AAPP::Runner::<Verb>->run(@args)` (`lib_call`); an unknown verb dies.
+   - `ported_events($verb, sub { … })`: runs the event checks inside once the verb is off the list; until then it prints `# events pending: <verb> is still bash`.
+   - Each port (`P-117`–`P-121`, `P-131`, `P-130`) takes its verbs off the list; `P-122` removes the list, the bash path of `verb_call` and `ported_events`.
+5. **Tests of the runner:** `t/core/test_engine.t` and its contract `lib/docs/core/test_engine.md` gain the settings, the core worker, `%POOLS` and the switch.
+
 ### 2.1 Group (a): Pure Library, AST & Schema Unit Tests (9 Files, 90 Tests — Unchanged, Zero Lifecycle Events)
 Per `.plans/pickup/perl-port-test-matrix-tabular-check.md` §4 Group (a) and `.plans/pickup/perl-port-logging-events-spec.md` §2 Invariant 3, the 9 pure library/AST unit test files (`t/core/plan_states.t`, `t/core/plan_resolver.t`, `t/core/aapp_lib.t`, `t/core/issue_id.t`, `t/core/issue_ledger.t`, `t/core/matrix.t`, `t/core/group_docs.t`, `t/core/output.t`, `t/core/doc_links.t`) call pure in-memory Perl functions, emit zero lifecycle events, and already run in `1.9–5.3 s` each; their `lib_call` switches to `AAPP::*` in `P-116`–`P-119`, so they are not rewritten here.
 
 ### 2.2 Group (b): Setup-Isolated Suites (3 Files, 89 Tests — Built Once Per File + Ordered Actions)
 Per `.plans/pickup/perl-port-test-matrix-tabular-check.md` §4 Group (b) and `.plans/pickup/perl-port-single-repo-schema.md` §5.2:
-1. **`t/core/install.t` (37 tests — `AAPP::Cmd::Init` & `AAPP::Cmd::Install`, `P-121`):**
-   - Provisions one isolated workspace (`$sandbox/core-install`) and `$HOME` (`~/.local/bin/aapp`) once at file startup instead of per test; executes the 37 `init` and `install` contract checks as ordered, self-restoring actions via `lib_call('AAPP::Cmd::Init', ...)` / `lib_call('AAPP::Cmd::Install', ...)` (with a thin CLI layer for `--help`/exit codes), asserting `file_exists_or_die` and `read_text`.
+1. **`t/core/install.t` (37 tests — `AAPP::Runner::Init` & `AAPP::Runner::Install`, `P-121`):**
+   - Provisions one isolated workspace (`$sandbox/core-install`) and `$HOME` (`~/.local/bin/aapp`) once at file startup instead of per test; executes the 37 `init` and `install` contract checks as ordered, self-restoring actions via `lib_call('AAPP::Runner::Init', ...)` / `lib_call('AAPP::Runner::Install', ...)` (with a thin CLI layer for `--help`/exit codes), asserting `file_exists_or_die` and `read_text`.
 2. **`t/core/pre-commit.t` (34 tests — `AAPP::Hooks::PreCommit` & `AAPP::Health`, `P-115`/`P-116`/`P-131`):**
    - Provisions one repository (`$sandbox/core-pre-commit`) with `git config aapp.perlLogFile aapp.log` and hooks wired once; each test stages its Pair 1–8 / self-protection / governance / changelog / portability case, invokes `AAPP::Hooks::PreCommit` / `AAPP::Health`, asserts `event_or_die($r, 'health', 'veto', pair => ...)` or `event_or_die($r, 'commits', 'plans', ...)`, and resets the index cleanly before the next action.
 3. **`t/core/write-guard.t` (18 tests — `AAPP::Hooks::WriteGuard`, `P-116`):**
    - Provisions one repository (`$sandbox/core-write-guard`) with `aapp.perlLogFile = aapp.log`; feeds tool JSON payloads (`Write`, `Edit`, `MultiEdit`, `NotebookEdit`) directly to `AAPP::Hooks::WriteGuard` in-process, asserting `RETURN_OK` (`0`) vs `RETURN_DENY` (`-2`) and `event_or_die($r, 'guard', 'check', decision => 'allow'|'deny', reason => ...)`.
 
+Each of the three builds its sandbox once in its fixture; a verb it runs goes through `verb_call`. `pre-commit.t` and `write-guard.t` check events their Perl modules emit today; `install.t`'s `init`/`install` checks wait behind the switch.
+
 ### 2.3 Group (c): Scenario & Lifecycle Suites (13 Files, 144 Tests — Shared `Pool K` + Event Logging)
-Per `.plans/pickup/perl-port-test-matrix-tabular-check.md` §4 Group (c) and `.plans/pickup/perl-port-single-repo-schema.md` §5.3, these 13 suites execute against the prepared repository design (`Pool K`: `src/k01.py` .. `src/k12.py`, plans `P-50` .. `P-62`) and replace shell `run_aapp` + external `git` inspection queries with `lib_call` + `event_or_die` / `no_event_or_die` / `log_match_or_die` + `read_text`:
-1. **`t/core/integrate.t` (24 tests — 112.1 s baseline):** Calls `AAPP::Cmd::Plan` / `AAPP::Plan` in-process and asserts `post-done` (`integrate => 'squash'|'ff'|'manual'`, `parent_branch`, `worktree_removed`), `hook.dispatch` (`pre-done`, `on-integrate`), and `group.docs` (`action => 'apply'`).
-2. **`t/core/output_json.t` (15 tests):** Calls `AAPP::Cmd::Status` and `AAPP::Cmd::Issue` (`json`) in-process and validates JSON envelopes and `error_document` codes via `AAPP::JSON::decode`.
+Per `.plans/pickup/perl-port-test-matrix-tabular-check.md` §4 Group (c) and `.plans/pickup/perl-port-single-repo-schema.md` §5.3, these 13 suites execute against the prepared repository (`Pool K`: `src/k01.py` .. `src/k12.py`, plans `P-50`–`P-53`, `P-55`–`P-58`, `P-61`), calling verbs through `verb_call` and asserting with `event_or_die` / `no_event_or_die` / `log_match_or_die` + `read_text`. The events of the hooks and of `AAPP::HookDispatcher` / `AAPP::Attribution` are checked now (`hooks.t`, `plugin_protocol.t`, `event_telemetry.t`, `notes.t`, `ai_attribution.t`); the verb events (`post-*`, `group.docs`) sit inside `ported_events` until their ports land (`integrate.t`, `worktree_hooks.t`, `output_json.t`, `adoption.t`, `template_sync.t`, `release.t`, `kit_release_hook.t`, `sync.t`). Module names below are the targets of the ports (`AAPP::Runner::…`):
+1. **`t/core/integrate.t` (24 tests — 112.1 s baseline):** Calls `AAPP::Runner::Plan` / `AAPP::Plan` in-process and asserts `post-done` (`integrate => 'squash'|'ff'|'manual'`, `parent_branch`, `worktree_removed`), `hook.dispatch` (`pre-done`, `on-integrate`), and `group.docs` (`action => 'apply'`).
+2. **`t/core/output_json.t` (15 tests):** Calls `AAPP::Runner::Status` and `AAPP::Runner::Issue` (`json`) in-process and validates JSON envelopes and `error_document` codes via `AAPP::JSON::decode`.
 3. **`t/core/worktree_hooks.t` (8 tests):** Asserts `post-start` (`worktree`, `branch`), relative symlinks, and per-worktree `guard.check` (`active_plan`).
 4. **`t/core/hooks.t` (22 tests):** Asserts `event_or_die($r, 'hook', 'dispatch', kind => 'hook', name => ..., status => 'ok'|'veto'|'timeout', payload_keys => [...])`.
 5. **`t/core/plugin_protocol.t` (10 tests):** Asserts `event_or_die($r, 'hook', 'dispatch', kind => 'plugin', name => ..., skip_reason => 'in_step'|'sync_window'|'offline_only', response => {...})` with zero external spy files.
 6. **`t/core/event_telemetry.t` (4 tests):** Verifies that observer and adopter hooks receive expected event telemetry dispatch and `post-*` payloads across adopter hooks (checking hook dispatch rather than asserting log lines alone).
-7. **`t/core/adoption.t` (13 tests):** Calls `AAPP::Adoption` and `AAPP::Cmd::Status` in-process on prepared states and asserts `read_text` on `.plans/adoption.md` plus `post-status` (`open_adoption_tasks`).
-8. **`t/core/template_sync.t` (14 tests):** Calls `AAPP::Cmd::Init` / `AAPP::Cmd::Install` in-process and verifies `AAPP-PROTOCOL` block synchronization and `health.veto` via `read_text` and `event_or_die`.
+7. **`t/core/adoption.t` (13 tests):** Calls `AAPP::Adoption` and `AAPP::Runner::Status` in-process on prepared states and asserts `read_text` on `.plans/adoption.md` plus `post-status` (`open_adoption_tasks`).
+8. **`t/core/template_sync.t` (14 tests):** Calls `AAPP::Runner::Init` / `AAPP::Runner::Install` in-process and verifies `AAPP-PROTOCOL` block synchronization and `health.veto` via `read_text` and `event_or_die`.
 9. **`t/core/notes.t` (5 tests):** Asserts `event_or_die($r, 'notes', 'attach', action => 'add'|'rewrite', ref => 'refs/notes/commits')` and `post-note-stage`.
 10. **`t/core/ai_attribution.t` (16 tests):** Asserts `event_or_die($r, 'commits', 'decorate', mode => 'none'|'lax'|'strict'|'notes', trailers_added => 0|1, status => ...)` and `notes.attach` (`ref => 'refs/notes/ai'`).
-11. **`t/core/release.t` (6 tests) & `t/core/kit_release_hook.t` (4 tests):** Calls `AAPP::Cmd::Release` in-process and asserts `CHANGELOG.md` rollup, `.plans/release/<tag>/` bundles, and `hook.dispatch` (`on-release`, `post-release`).
-12. **`t/core/sync.t` (3 tests):** Calls `AAPP::Cmd::Sync` in-process and asserts `post-sync` via `event_or_die($r, 'sync', 'sync', action => 'pull_push'|'pull'|'push', worktrees => [...])`.
+11. **`t/core/release.t` (6 tests) & `t/core/kit_release_hook.t` (4 tests):** Calls `AAPP::Runner::Release` in-process and asserts `CHANGELOG.md` rollup, `.plans/release/<tag>/` bundles, and `hook.dispatch` (`on-release`, `post-release`).
+12. **`t/core/sync.t` (3 tests):** Calls `AAPP::Runner::Sync` in-process and asserts `post-sync` via `event_or_die($r, 'sync', 'sync', action => 'pull_push'|'pull'|'push', worktrees => [...])`.
 
-### 2.4 Recorded Measurements
+### 2.4 `t/verb/review.t`
+Moves onto the prepared repository with the pools its tests need (`%POOLS`); `review` is Perl already, so its events are checked now.
+
+### 2.5 Library map
+`attribution` and `hook_dispatcher` in `%LIBRARIES` switch to `AAPP::Attribution` and `AAPP::HookDispatcher` together with the suites that call them (`notes.t`, `ai_attribution.t`, `plugin_protocol.t`).
+
+### 2.6 Recorded Measurements
 Every redesigned file's wall time, CPU time, and process count are measured and recorded in §6 against the `P-123` baseline (~380 s total CPU, 112.1 s wall for `integrate.t`).
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
-- **Fallback Inventory**: `None (Clean Break)`
+- **Fallback Inventory**: one, `@BASH_VERBS`: `verb_call`'s bash path and `ported_events`'s pending note, while verbs are still bash. Each port takes its verbs off the list; `P-122` removes the list and both.
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 
+### Phase 0: The Runner (`lib/AAPP/Tests.pm`)
+- [ ] Task 0.1: `aapp.testMode` and `aapp.testWorkers` (keys in `lib/AAPP/Constants.pm`, documented in `docs/reference/03-configuration-matrix.md` and `t/test-run help`).
+- [ ] Task 0.2: The core on its own worker; a run selecting other files runs the core too.
+- [ ] Task 0.3: `%POOLS`, checked at load; one build per run of the selected pools; a copy per file with its own origin and notes.
+- [ ] Task 0.4: `@BASH_VERBS`, `verb_call` and `ported_events`.
+- [ ] Task 0.5: Tests of 0.1–0.4 in `t/core/test_engine.t` and `lib/docs/core/test_engine.md`.
+
 ### Phase 1: Group (b) Setup-Isolated Suites (`install.t`, `pre-commit.t`, `write-guard.t`)
 - [ ] Task 1.1: Refactor `t/core/install.t` (37 tests), `t/core/pre-commit.t` (34 tests), and `t/core/write-guard.t` (18 tests) to build their sandbox once per file and assert `health.veto`, `commits.plans`, and `guard.check` via `event_or_die` per `.plans/pickup/perl-port-test-matrix-tabular-check.md` §4 Group (b).
 
 ### Phase 2: Group (c) Primary Lifecycle & Hook Suites (`integrate.t`, `worktree_hooks.t`, `hooks.t`, `plugin_protocol.t`, `event_telemetry.t`)
-- [ ] Task 2.1: Refactor `t/core/integrate.t` (24 tests) and `t/core/worktree_hooks.t` (8 tests) onto `Pool K` with in-process `AAPP::Cmd::Plan` calls and `post-done`, `post-start`, `hook.dispatch`, `group.docs`, and `guard.check` assertions.
+- [ ] Task 2.1: Refactor `t/core/integrate.t` (24 tests) and `t/core/worktree_hooks.t` (8 tests) onto `Pool K` through `verb_call`, with `hook.dispatch` and `guard.check` checks now and `post-done`, `post-start`, `group.docs` inside `ported_events`.
 - [ ] Task 2.2: Refactor `t/core/hooks.t` (22 tests), `t/core/plugin_protocol.t` (10 tests), and `t/core/event_telemetry.t` (4 tests) onto `hook.dispatch`, adopter hook invocation, and Layer 2 `post-*` event assertions.
 
 ### Phase 3: Group (c) Remaining Scenario Suites (`output_json.t`, `adoption.t`, `template_sync.t`, `notes.t`, `ai_attribution.t`, `release.t`, `kit_release_hook.t`, `sync.t`)
@@ -103,8 +140,10 @@ Every redesigned file's wall time, CPU time, and process count are measured and 
 
 - [ ] Task 3.2: Switch each bash line of `%LIBRARIES` in `lib/AAPP/Tests.pm` whose module is ported (`attribution` → `AAPP::Attribution`, `hook_dispatcher` → `AAPP::HookDispatcher`) together with the suites that call it (`notes.t`, `ai_attribution.t`, `plugin_protocol.t`).
 
+- [ ] Task 3.3: Move `t/verb/review.t` onto the prepared repository (its pools in `%POOLS`).
+
 ### Phase 4: Verification & Measurements
-- [ ] Task 4.1: Run `t/test-run strict quiet` and `./aapp test strict quiet`; verify all 25 `t/core/*.t` suites (323 tests) pass and record wall time, CPU time, and process counts in §6.
+- [ ] Task 4.1: Run `t/test-run strict quiet` and `./aapp test strict quiet`; verify every `t/core/*.t` file and `t/verb/review.t` pass and record wall time, CPU time, and process counts in §6.
 - [ ] Task 4.2: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
@@ -130,11 +169,17 @@ Every redesigned file's wall time, CPU time, and process count are measured and 
 - [ ] `t/core/release.t` -> Group (c) `AAPP::Runner::Release` + `hook.dispatch` (`on-release`) assertions (6 tests).
 - [ ] `t/core/kit_release_hook.t` -> Group (c) `hook.dispatch` (`post-release`) assertions (4 tests).
 - [ ] `t/core/sync.t` -> Group (c) `post-sync` worktree coordination assertions (3 tests).
-- [ ] `lib/AAPP/Tests.pm` -> `%LIBRARIES`: switch the ported libraries' lines to Perl.
+- [ ] `t/verb/review.t` -> Onto the prepared repository.
+- [ ] `t/core/test_engine.t` -> Tests of the runner settings, the core worker, `%POOLS` and the switch.
+- [ ] `lib/docs/core/test_engine.md` -> Contract lines for those tests.
+- [ ] `lib/AAPP/Tests.pm` -> The runner (settings, core worker, `%POOLS`, one build per run), `@BASH_VERBS` with `verb_call` and `ported_events`, and the ported libraries' `%LIBRARIES` lines.
+- [ ] `lib/AAPP/Constants.pm` -> The names of `aapp.testMode` and `aapp.testWorkers`.
+- [ ] `docs/reference/03-configuration-matrix.md` -> `aapp.testMode` and `aapp.testWorkers`.
+
+The contract test names in `lib/docs/core/` and `lib/docs/verbs/` stay as they are; only `test_engine.md` gains lines. Runtime modules in `lib/AAPP/` other than `Tests.pm` and `Constants.pm` are not touched.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `lib/docs/core/` -> All 323 core contract test names and descriptions remain locked.
-- [ ] `lib/AAPP/` (except `Tests.pm`'s `%LIBRARIES`) -> Runtime modules are untouched; test harness helpers and mock repository builder are delivered by `P-136` before this plan starts.
+- [ ] `lib/docs/verbs/` -> Verb contracts stay as they are.
 
 ---
 
@@ -144,7 +189,8 @@ Every redesigned file's wall time, CPU time, and process count are measured and 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-10-29:** Fitted to its place after `P-136`: tests written once behind the `@BASH_VERBS` switch (removed by `P-122`); runner settings `aapp.testMode` / `aapp.testWorkers`, the core on its own worker, `%POOLS` with one build per run; `t/verb/review.t` added; Pool K plans per the consolidated schema; Out of Bounds lines that matched Target Files dropped.
 * **2026-10-28:** Takes the `%LIBRARIES` switch of `attribution` and `hook_dispatcher` from `P-136`; `lib/AAPP/Tests.pm` added to Target Files.
 * **2026-10-28:** Aligned module references with `lib/AAPP/Runner/`.
 * **2026-10-24:** Drafted as member `P-135` of group `P-111` per Decisions `D6` and `D7` (`.plans/pickup/perl-port-test-salvage-rfc.md`): moves the 16 Group (b) and Group (c) `t/core/*.t` suites to the prepared-repository and structured event-logging design after `P-121`.
-* **2026-10-24:** Refined execution sequencing to run after `P-136`, corrected module reference to `AAPP::Cmd::Install`, and clarified `event_telemetry.t` adopter hook scope and `post-sync` event name.
+* **2026-10-24:** Refined execution sequencing to run after `P-136`, corrected module reference to `AAPP::Runner::Install`, and clarified `event_telemetry.t` adopter hook scope and `post-sync` event name.
