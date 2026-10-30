@@ -160,6 +160,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R73** 2026-10-30 · P-135 · `lib/AAPP/TestRepo.pm` · Pool K seeds every integrate/worktree_hooks case: P-52 and P-61 get a second target (src/k05.py, src/k12.py); group P-56 gets ARCHITECTURE.md and CODEMAP.md sections and a second member P-59 (src/k09.py) — committed
 - **R74** 2026-10-30 · P-135 · `t/core/test_repo.t` · Pool K seeds every integrate/worktree_hooks case: P-52 and P-61 get a second target (src/k05.py, src/k12.py); group P-56 gets ARCHITECTURE.md and CODEMAP.md sections and a second member P-59 (src/k09.py) — committed
 - **R75** 2026-10-30 · P-135 · `lib/docs/core/test_repo.md` · Pool K seeds every integrate/worktree_hooks case: P-52 and P-61 get a second target (src/k05.py, src/k12.py); group P-56 gets ARCHITECTURE.md and CODEMAP.md sections and a second member P-59 (src/k09.py) — committed
+- **R76** 2026-10-30 · P-135 · `lib/AAPP/TestRepo.pm` · Pool K seeds P-54 (src/k10.py) and P-60 (src/k13.py; 13 files) for the integrate action chains, and empty_roadmap keeps its $1; see .plans/pickup/test-condensing/P135-core-tests.md — pending
 
 ## Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
