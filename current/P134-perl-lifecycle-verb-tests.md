@@ -53,14 +53,14 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 ---
 
 ## 2. Technical Blueprint
-1. **Scope:** `status` (`t/verb/status.t`), `help` (`t/verb/help.t`), and the `plan` noun covering all lifecycle and query words (`t/verb/plan.t`: `draft`, `tdd`, `freeze`, `start`, `freeze-start`, `done`, `active`, `status`, `matrix`, `commit`, `rename`, `block`, `unblock`, `closes`, `join`, `leave`, `amend`, `abort`, `conflict-check`, `conflict-free`), package `AAPP::T::Verb::<Name>`, one `test_*` sub per contract line, identifiers `t/verb/<verb>.t::test_<name>`.
+1. **Scope:** `status` (`t/verb/status.t`), `help` (`t/verb/help.t`), and the `plan` noun with one file per word, `t/verb/plan/<word>.t`, for `draft`, `tdd`, `freeze`, `start`, `freeze-start`, `done`, `active`, `status`, `matrix`, `commit`, `rename`, `block`, `unblock`, `closes`, `join`, `leave`, `amend`, `abort`, `conflict-check` and `conflict-free`, as P-119 has one module per word. Packages `AAPP::T::Verb::<Name>` and `AAPP::T::Verb::Plan::<Word>`, one `test_*` sub per contract line, identifiers `t/verb/<verb>.t::test_<name>` and `t/verb/plan/<word>.t::test_<name>`. The noun keeps its one contract, `lib/docs/verbs/plan.md` (P-119). The runner finds `t/verb/plan/*.t`: `verb plan` runs every word, `verb plan/<word>` one word.
 2. **Verb calls through Perl functions with Byte-Offset Slicing:** a test calls the command's `AAPP::Runner::*` function with `lib_call` (a fork of the test: no new program, fresh state per call). `lib_call` records byte offsets into `.git/aapp.log` before and after invocation, parsing the emitted slice into `$res->{events}` (structured JSON objects) and `$res->{log_lines}`. Tests assert results via `event_or_die`, `no_event_or_die`, and `log_match_or_die` in `< 0.01ms`.
 3. **Dual-Channel Verification:** `event_or_die` proves the verb logic, dispatch, and parameters occurred; `read_text` / `match_or_die` / `file_exists_or_die` prove the durable state effect on disk without spawning shell subprocesses.
 4. **Single Prepared Repository Architecture:** suites execute against the single prepared repository (`$sandbox/repo`) provisioned by `P-136` per `perl-port-single-repo-schema.md`. Ordered test actions advance through Pools L, S, C, G, D across Epochs E0–E4 and E6, asserting structured telemetry and disk state with zero per-file repository builds and zero per-test copies.
 5. **Few processes in checks:** facts come from files (`.git/aapp_active_plan`, `.git/config`, plan files, ledgers); the remaining git queries are batched (`git rev-parse A B C`, `git log -1 --format=…`); setup commits that do not test the hooks use `--no-verify`.
 6. **Salvage:** each test of `ref/p124-cli-tests` splits into *state* (→ the fixture), *action* (→ the function call, or `run_aapp` in the CLI layer) and *checks* (→ shared `check_*` subs reading files and the result record). Exit-code checks become return-number checks (`AAPP::Constants`). A salvage inventory per verb (test → state → action → checks), kept in `.plans/pickup/`, decides the fixtures before code is written. `start` and `status` carry P-133's wording.
 7. **Measured:** each file's wall time, CPU time and process count, recorded in §6 against the bash suites it replaces.
-8. **P-130's checks:** the amendments ledger (P-130 §2.0–2.5, §2.7, §2.9; P-130 §2.8 writes no tests) is tested here, in `refine.t`, `done.t`, `start.t`, `freeze-start.t`, `plan-status.t` and `draft.t`, with their contracts' `## Tests` lines; the checks P-130 recorded by hand in its §6 (concurrent requests, a claim across two groups, a start refused by an approval) become tests.
+8. **P-130's checks:** the amendments ledger (P-130 §2.0–2.5, §2.7, §2.9; P-130 §2.8 writes no tests) is tested here, in `t/verb/plan/amend.t`, `done.t`, `start.t`, `freeze-start.t`, `status.t` and `draft.t`, with their lines in `lib/docs/verbs/plan.md`; the checks P-130 recorded by hand in its §6 (concurrent requests, a claim across two groups, a start refused by an approval) become tests.
 9. **Delivered by P-136:** all test engine enhancements (`lib/AAPP/Tests.pm`, `t/core/test_repo.t`) and the mock repository builder (`lib/AAPP/TestRepo.pm`) are delivered by P-136 prior to P-134 execution.
 
 
@@ -99,10 +99,29 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 *Every file is named on its own line, no patterns (#194).*
 - [ ] `NEW FILE` -> `t/verb/status.t` -> Tests of `lib/docs/verbs/status.md`.
 - [ ] `NEW FILE` -> `t/verb/help.t` -> Tests of `lib/docs/verbs/help.md`.
-- [ ] `NEW FILE` -> `t/verb/plan.t` -> Tests of `lib/docs/verbs/plan.md` covering all `aapp plan <word>` commands.
+- [ ] `NEW FILE` -> `t/verb/plan/draft.t` -> Tests of `aapp plan draft`.
+- [ ] `NEW FILE` -> `t/verb/plan/tdd.t` -> Tests of `aapp plan tdd`.
+- [ ] `NEW FILE` -> `t/verb/plan/freeze.t` -> Tests of `aapp plan freeze`.
+- [ ] `NEW FILE` -> `t/verb/plan/start.t` -> Tests of `aapp plan start`.
+- [ ] `NEW FILE` -> `t/verb/plan/freeze-start.t` -> Tests of `aapp plan freeze-start`.
+- [ ] `NEW FILE` -> `t/verb/plan/done.t` -> Tests of `aapp plan done`.
+- [ ] `NEW FILE` -> `t/verb/plan/active.t` -> Tests of `aapp plan active`.
+- [ ] `NEW FILE` -> `t/verb/plan/status.t` -> Tests of `aapp plan status`.
+- [ ] `NEW FILE` -> `t/verb/plan/matrix.t` -> Tests of `aapp plan matrix`.
+- [ ] `NEW FILE` -> `t/verb/plan/commit.t` -> Tests of `aapp plan commit`.
+- [ ] `NEW FILE` -> `t/verb/plan/rename.t` -> Tests of `aapp plan rename`.
+- [ ] `NEW FILE` -> `t/verb/plan/block.t` -> Tests of `aapp plan block`.
+- [ ] `NEW FILE` -> `t/verb/plan/unblock.t` -> Tests of `aapp plan unblock`.
+- [ ] `NEW FILE` -> `t/verb/plan/closes.t` -> Tests of `aapp plan closes`.
+- [ ] `NEW FILE` -> `t/verb/plan/join.t` -> Tests of `aapp plan join`.
+- [ ] `NEW FILE` -> `t/verb/plan/leave.t` -> Tests of `aapp plan leave`.
+- [ ] `NEW FILE` -> `t/verb/plan/amend.t` -> Tests of `aapp plan amend`.
+- [ ] `NEW FILE` -> `t/verb/plan/abort.t` -> Tests of `aapp plan abort`.
+- [ ] `NEW FILE` -> `t/verb/plan/conflict-check.t` -> Tests of `aapp plan conflict-check`.
+- [ ] `NEW FILE` -> `t/verb/plan/conflict-free.t` -> Tests of `aapp plan conflict-free`.
 - [ ] `lib/docs/verbs/status.md` -> Test identifiers point at `t/verb/status.t`.
 - [ ] `lib/docs/verbs/help.md` -> Test identifiers point at `t/verb/help.t`.
-- [ ] `lib/docs/verbs/plan.md` -> Test identifiers point at `t/verb/plan.t`.
+- [ ] `lib/docs/verbs/plan.md` -> Test identifiers point at `t/verb/plan/<word>.t`.
 - [ ] `DELETE` -> `tests/verbs/status.sh` -> Ported.
 - [ ] `DELETE` -> `tests/verbs/matrix.sh` -> Ported.
 - [ ] `DELETE` -> `tests/verbs/plan-status.sh` -> Ported.
@@ -140,6 +159,7 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-10-30:** One test file per plan word, `t/verb/plan/<word>.t`; one contract, `lib/docs/verbs/plan.md`.
 * **2026-10-28:** Aligned tests with noun-first CLI: consolidated plan lifecycle tests under `t/verb/plan.t` executing `AAPP::Runner::Plan::*` over prepared repository.
 * **2026-10-24:** Drafted as the redraft of P-124 (aborted): verb tests through Perl functions on fixtures built once, design from `.plans/pickup/perl-port-test-salvage-rfc.md`, checks salvaged from `ref/p124-cli-tests`.
 * **2026-10-24:** Refined technical blueprint, D7 references, and checklist with single-repo schema fixture pools, byte-offset event slicing, and dual-channel test assertion helpers per salvage RFC and matrix.
