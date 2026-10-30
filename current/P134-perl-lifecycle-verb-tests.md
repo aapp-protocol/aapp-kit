@@ -61,7 +61,10 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 6. **Salvage:** each test of `ref/p124-cli-tests` splits into *state* (→ the fixture), *action* (→ the function call, or `run_aapp` in the CLI layer) and *checks* (→ shared `check_*` subs reading files and the result record). Exit-code checks become return-number checks (`AAPP::Constants`). A salvage inventory per verb (test → state → action → checks), kept in `.plans/pickup/`, decides the fixtures before code is written. `start` and `status` carry P-133's wording.
 7. **Measured:** each file's wall time, CPU time and process count, recorded in §6 against the bash suites it replaces.
 8. **P-130's checks:** the amendments ledger (P-130 §2.0–2.5, §2.7, §2.9; P-130 §2.8 writes no tests) is tested here, in `t/verb/plan/amend.t`, `done.t`, `start.t`, `freeze-start.t`, `status.t` and `draft.t`, with their lines in `lib/docs/verbs/plan.md`; the checks P-130 recorded by hand in its §6 (concurrent requests, a claim across two groups, a start refused by an approval) become tests.
-9. **Delivered by P-136:** all test engine enhancements (`lib/AAPP/Tests.pm`, `t/core/test_repo.t`) and the mock repository builder (`lib/AAPP/TestRepo.pm`) are delivered by P-136 prior to P-134 execution.
+9. **Engine parts already delivered:** P-136 delivered the mock repository builder (`lib/AAPP/TestRepo.pm`) and the actions (`register_action`, `action()`, snapshots). P-135 adds what one file needs: a pooled file runs its tests in one copy, snapshots per file, a failure marker that stops an action's dependants, `facts` in a snapshot, and named results for an action of several calls.
+10. **The cross-file scheduler (built here):** `lib/AAPP/Tests.pm` runs every verb file against one `$sandbox/repo`: the epochs in order, each check wave `W<n>` between `E<n>` and `E<n+1>`, and a wave's checks in parallel across workers, by wave, not by file. Settings change only at epoch boundaries. A partial run (`verb plan/done`) replays only the actions its checks need. P-125 uses the same scheduler.
+11. **Actions apart from checks:** the actions live in one module per epoch, `t/actions/E<n>.pm` (package `AAPP::T::Actions::E<n>`), loaded by every verb file, since one action can serve checks of several plans (`A051` serves `start.t` and P-125's `issue.t`). This plan writes E0–E4 and E6; P-125 adds E5. Test files hold only checks. Each check reads either a fact its action recorded, or live state that no later action changes; the inventory (§2.6) says which.
+12. **Analysis:** `.plans/pickup/test-condensing/P134-lifecycle-verb-tests.md` and its `README.md`.
 
 
 ### 🔄 Migration & Compatibility Strategy
@@ -72,8 +75,11 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 
+### Phase 0: Scheduler
+- [ ] Task 0.1: The cross-file scheduler (§2.10), the `t/verb/plan/*.t` selection (§2.1) and the action modules' loading (§2.11), with their tests in `t/core/test_engine.t` and lines in `lib/docs/core/test_engine.md`.
+
 ### Phase 1: Salvage inventory
-- [ ] Task 1.1: The salvage inventory per verb from `ref/p124-cli-tests` (§2.5), reviewed by the user before any test file.
+- [ ] Task 1.1: The salvage inventory per verb from `ref/p124-cli-tests` (§2.6), reviewed by the user before any test file; per check, the action that makes its state and whether it reads a fact or live state.
 
 ### Phase 2: Read-only verbs
 - [ ] Task 2.1: `status`, `matrix`, `plan-status`, `help`; one verb per commit; each file measured.
@@ -119,6 +125,15 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 - [ ] `NEW FILE` -> `t/verb/plan/abort.t` -> Tests of `aapp plan abort`.
 - [ ] `NEW FILE` -> `t/verb/plan/conflict-check.t` -> Tests of `aapp plan conflict-check`.
 - [ ] `NEW FILE` -> `t/verb/plan/conflict-free.t` -> Tests of `aapp plan conflict-free`.
+- [ ] `lib/AAPP/Tests.pm` -> The cross-file scheduler and the `t/verb/plan/*.t` selection.
+- [ ] `t/core/test_engine.t` -> Tests of the scheduler.
+- [ ] `lib/docs/core/test_engine.md` -> The scheduler's contract lines.
+- [ ] `NEW FILE` -> `t/actions/E0.pm` -> Epoch E0 actions.
+- [ ] `NEW FILE` -> `t/actions/E1.pm` -> Epoch E1 actions.
+- [ ] `NEW FILE` -> `t/actions/E2.pm` -> Epoch E2 actions.
+- [ ] `NEW FILE` -> `t/actions/E3.pm` -> Epoch E3 actions.
+- [ ] `NEW FILE` -> `t/actions/E4.pm` -> Epoch E4 actions.
+- [ ] `NEW FILE` -> `t/actions/E6.pm` -> Epoch E6 actions.
 - [ ] `lib/docs/verbs/status.md` -> Test identifiers point at `t/verb/status.t`.
 - [ ] `lib/docs/verbs/help.md` -> Test identifiers point at `t/verb/help.t`.
 - [ ] `lib/docs/verbs/plan.md` -> Test identifiers point at `t/verb/plan/<word>.t`.
@@ -143,7 +158,6 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 - [ ] `DELETE` -> `tests/verbs/plan.abort.sh` -> Ported.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `lib/AAPP/Tests.pm` -> Delivered by P-136; out of bounds for P-134.
 - [ ] `tests/verb_contracts_test.sh` -> The bash contract checker stays until P-125.
 - [ ] `tests/test_helpers.sh` -> Still used by the remaining bash suites.
 - [ ] `lib/cmd_test.sh` -> `aapp test` switches in P-125 only.
@@ -159,6 +173,7 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-10-30:** Builds the cross-file scheduler and the epoch action modules `t/actions/E<n>.pm`; checks read recorded facts.
 * **2026-10-30:** One test file per plan word, `t/verb/plan/<word>.t`; one contract, `lib/docs/verbs/plan.md`.
 * **2026-10-28:** Aligned tests with noun-first CLI: consolidated plan lifecycle tests under `t/verb/plan.t` executing `AAPP::Runner::Plan::*` over prepared repository.
 * **2026-10-24:** Drafted as the redraft of P-124 (aborted): verb tests through Perl functions on fixtures built once, design from `.plans/pickup/perl-port-test-salvage-rfc.md`, checks salvaged from `ref/p124-cli-tests`.
