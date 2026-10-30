@@ -163,7 +163,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R76** 2026-10-30 · P-135 · `lib/AAPP/TestRepo.pm` · Pool K seeds P-54 (src/k10.py) and P-60 (src/k13.py; 13 files) for the integrate action chains, and empty_roadmap keeps its $1; see .plans/pickup/test-condensing/P135-core-tests.md — committed
 - **R77** 2026-10-30 · P-135 · `t/core/test_repo.t` · Pool K seeds P-54 (src/k10.py) and P-60 (src/k13.py; 13 files) for the integrate action chains, and empty_roadmap keeps its $1; see .plans/pickup/test-condensing/P135-core-tests.md — committed
 - **R78** 2026-10-30 · P-135 · `lib/docs/core/test_repo.md` · Pool K seeds P-54 (src/k10.py) and P-60 (src/k13.py; 13 files) for the integrate action chains, and empty_roadmap keeps its $1; see .plans/pickup/test-condensing/P135-core-tests.md — committed
-- **R79** 2026-10-30 · P-135 · `lib/AAPP/TestRepo.pm` · Pool K declares 13 source files, so src/k13.py (P-60's target) is seeded; R76 left it at 12 — pending
+- **R79** 2026-10-30 · P-135 · `lib/AAPP/TestRepo.pm` · Pool K declares 13 source files, so src/k13.py (P-60's target) is seeded; R76 left it at 12 — refused: not needed: no test reads src/k13.py, and a plan may target a file not yet written
 
 ## Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
