@@ -103,7 +103,7 @@ aapp plan restore <id> [reason "<text>"] [group <group-id>]
 
 ### Phase 3: Contract & Test Suite
 - [ ] Task 3.1: Update `lib/docs/verbs/plan.md` documenting `aapp plan restore` syntax, preflight refusals, and side effects.
-- [ ] Task 3.2: Add unit and integration tests in `t/verb/plan.t` verifying clean restoration, collision refusals, issue re-linking, and ledger updates.
+- [ ] Task 3.2: Author `t/verb/plan/restore.t` verifying clean restoration, collision refusals, issue re-linking, and ledger updates.
 
 ---
 
@@ -117,7 +117,7 @@ aapp plan restore <id> [reason "<text>"] [group <group-id>]
 - [ ] `lib/AAPP/Plan.pm` -> Core `plan_restore` engine (preflight collision check, file move, matrix re-entry, ledger sync).
 - [ ] `lib/AAPP/Runner/Plan.pm` -> Word dispatch and reserved words table registration.
 - [ ] `lib/docs/verbs/plan.md` -> Contract specification for `aapp plan restore`.
-- [ ] `t/verb/plan.t` -> Test suite coverage for `aapp plan restore`.
+- [ ] `NEW FILE` -> `t/verb/plan/restore.t` -> Test suite coverage for `aapp plan restore`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Tests.pm` -> The test engine remains untouched.
@@ -131,4 +131,5 @@ aapp plan restore <id> [reason "<text>"] [group <group-id>]
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-10-30:** Refined test target to `NEW FILE t/verb/plan/restore.t` matching the per-word test layout of Group P-111 and P-134.
 * **2026-10-28:** Drafted blueprint P-145 for canonical `aapp plan restore` command under `lib/AAPP/Runner/Plan/Restore.pm` in Group P-111.
