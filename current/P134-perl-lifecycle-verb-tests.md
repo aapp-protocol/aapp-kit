@@ -62,7 +62,7 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 7. **Measured:** each file's wall time, CPU time and process count, recorded in §6 against the bash suites it replaces.
 8. **P-130's checks:** the amendments ledger (P-130 §2.0–2.5, §2.7, §2.9; P-130 §2.8 writes no tests) is tested here, in `t/verb/plan/amend.t`, `done.t`, `start.t`, `freeze-start.t`, `status.t` and `draft.t`, with their lines in `lib/docs/verbs/plan.md`; the checks P-130 recorded by hand in its §6 (concurrent requests, a claim across two groups, a start refused by an approval) become tests.
 9. **Engine parts already delivered:** P-136 delivered the mock repository builder (`lib/AAPP/TestRepo.pm`) and the actions (`register_action`, `action()`, snapshots). P-135 adds what one file needs: a pooled file runs its tests in one copy, snapshots per file, a failure marker that stops an action's dependants, `facts` in a snapshot, and named results for an action of several calls.
-10. **The cross-file scheduler (built here):** `lib/AAPP/Tests.pm` runs every verb file against one `$sandbox/repo`: the epochs in order, each check wave `W<n>` between `E<n>` and `E<n+1>`, and a wave's checks in parallel across workers, by wave, not by file. Settings change only at epoch boundaries. A partial run (`verb plan/done`) replays only the actions its checks need. P-125 uses the same scheduler.
+10. **The cross-file scheduler (built here):** `lib/AAPP/Tests.pm` runs every verb file against one `$sandbox/repo`: the epochs in order, each check wave `W<n>` between `E<n>` and `E<n+1>`, and a wave's checks in parallel across workers, by wave, not by file. Settings change only at epoch boundaries. A partial run (`verb plan/done`) replays only the actions its checks need. An epoch may branch into sub-epochs: after its first part, the scheduler copies the repository once per further sub-epoch (`copy_fixture`, `origin` rewritten) and runs them in parallel, each with its own actions and checks in its own copy. The next epoch continues on the first part's repository, untouched. P-125 uses the same scheduler and branches E5.
 11. **Actions apart from checks:** the actions live in one module per epoch, `t/actions/E<n>.pm` (package `AAPP::T::Actions::E<n>`), loaded by every verb file, since one action can serve checks of several plans (`A051` serves `start.t` and P-125's `issue.t`). This plan writes E0–E4 and E6; P-125 adds E5. Test files hold only checks. Each check reads either a fact its action recorded, or live state that no later action changes; the inventory (§2.6) says which.
 12. **Analysis:** `.plans/pickup/test-condensing/P134-lifecycle-verb-tests.md` and its `README.md`.
 
@@ -173,6 +173,7 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-10-30:** The scheduler branches an epoch into sub-epochs, each in its own copy, in parallel.
 * **2026-10-30:** Builds the cross-file scheduler and the epoch action modules `t/actions/E<n>.pm`; checks read recorded facts.
 * **2026-10-30:** One test file per plan word, `t/verb/plan/<word>.t`; one contract, `lib/docs/verbs/plan.md`.
 * **2026-10-28:** Aligned tests with noun-first CLI: consolidated plan lifecycle tests under `t/verb/plan.t` executing `AAPP::Runner::Plan::*` over prepared repository.
