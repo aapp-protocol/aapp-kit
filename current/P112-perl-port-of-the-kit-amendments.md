@@ -157,7 +157,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R70** 2026-10-29 · P-135 · `lib/AAPP/TestRepo.pm` · the seed writes no issue notes; tests of notes seed and check their own — committed
 - **R71** 2026-10-29 · P-135 · `t/core/test_repo.t` · the seed writes no issue notes; tests of notes seed and check their own — committed
 - **R72** 2026-10-29 · P-135 · `lib/docs/core/test_repo.md` · the seed writes no issue notes; tests of notes seed and check their own — committed
-- **R73** 2026-10-30 · P-135 · `lib/AAPP/TestRepo.pm` · Pool K seeds every integrate/worktree_hooks case: P-52 and P-61 get a second target (src/k05.py, src/k12.py); group P-56 gets ARCHITECTURE.md and CODEMAP.md sections and a second member P-59 (src/k09.py) — approved (Lorand Veres)
+- **R73** 2026-10-30 · P-135 · `lib/AAPP/TestRepo.pm` · Pool K seeds every integrate/worktree_hooks case: P-52 and P-61 get a second target (src/k05.py, src/k12.py); group P-56 gets ARCHITECTURE.md and CODEMAP.md sections and a second member P-59 (src/k09.py) — committed
 - **R74** 2026-10-30 · P-135 · `t/core/test_repo.t` · Pool K seeds every integrate/worktree_hooks case: P-52 and P-61 get a second target (src/k05.py, src/k12.py); group P-56 gets ARCHITECTURE.md and CODEMAP.md sections and a second member P-59 (src/k09.py) — approved (Lorand Veres)
 - **R75** 2026-10-30 · P-135 · `lib/docs/core/test_repo.md` · Pool K seeds every integrate/worktree_hooks case: P-52 and P-61 get a second target (src/k05.py, src/k12.py); group P-56 gets ARCHITECTURE.md and CODEMAP.md sections and a second member P-59 (src/k09.py) — approved (Lorand Veres)
 
