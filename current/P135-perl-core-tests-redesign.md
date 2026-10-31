@@ -130,11 +130,11 @@ Every redesigned file's wall time, CPU time, and process count are measured and 
 - [x] Task 0.5: Tests of 0.1–0.4 in `t/core/test_engine.t` and `lib/docs/core/test_engine.md`.
 
 ### Phase 1: Group (b) Setup-Isolated Suites (`install.t`, `pre-commit.t`, `write-guard.t`)
-- [ ] Task 1.1: Refactor `t/core/install.t` (37 tests), `t/core/pre-commit.t` (34 tests), and `t/core/write-guard.t` (18 tests) to build their sandbox once per file and assert `health.veto`, `commits.plans`, and `guard.check` via `event_or_die` per `.plans/pickup/perl-port-test-matrix-tabular-check.md` §4 Group (b).
+- [x] Task 1.1: Refactor `t/core/install.t` (37 tests), `t/core/pre-commit.t` (34 tests), and `t/core/write-guard.t` (18 tests) to build their sandbox once per file and assert `health.veto`, `commits.plans`, and `guard.check` via `event_or_die` per `.plans/pickup/perl-port-test-matrix-tabular-check.md` §4 Group (b).
 
 ### Phase 2: Group (c) Primary Lifecycle & Hook Suites (`integrate.t`, `worktree_hooks.t`, `hooks.t`, `plugin_protocol.t`, `event_telemetry.t`)
-- [ ] Task 2.1: Refactor `t/core/integrate.t` (24 tests) and `t/core/worktree_hooks.t` (8 tests) onto `Pool K` through `verb_call`, with `hook.dispatch` and `guard.check` checks now and `post-done`, `post-start`, `group.docs` inside `ported_events`.
-- [ ] Task 2.2: Refactor `t/core/hooks.t` (22 tests), `t/core/plugin_protocol.t` (10 tests), and `t/core/event_telemetry.t` (4 tests) onto `hook.dispatch`, adopter hook invocation, and Layer 2 `post-*` event assertions.
+- [x] Task 2.1: Refactor `t/core/integrate.t` (24 tests) and `t/core/worktree_hooks.t` (8 tests) onto `Pool K` through `verb_call`, with `hook.dispatch` and `guard.check` checks now and `post-done`, `post-start`, `group.docs` inside `ported_events`.
+- [x] Task 2.2: Refactor `t/core/hooks.t` (22 tests), `t/core/plugin_protocol.t` (10 tests), and `t/core/event_telemetry.t` (4 tests) onto `hook.dispatch`, adopter hook invocation, and Layer 2 `post-*` event assertions.
 
 ### Phase 3: Group (c) Remaining Scenario Suites (`output_json.t`, `adoption.t`, `template_sync.t`, `notes.t`, `ai_attribution.t`, `release.t`, `kit_release_hook.t`, `sync.t`)
 - [ ] Task 3.1: Refactor `t/core/output_json.t` (15 tests), `t/core/adoption.t` (13 tests), `t/core/template_sync.t` (14 tests), `t/core/notes.t` (5 tests), `t/core/ai_attribution.t` (16 tests), `t/core/release.t` (6 tests), `t/core/kit_release_hook.t` (4 tests), and `t/core/sync.t` (3 tests) per `.plans/pickup/perl-port-test-matrix-tabular-check.md` §4 Group (c).
