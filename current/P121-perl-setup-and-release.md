@@ -1,5 +1,5 @@
 # 🗺️ Plan P-121: Perl Setup And Release
-* **Created:** 2026-10-19 | **Last Refined:** 2026-10-28
+* **Created:** 2026-10-19 | **Last Refined:** 2026-10-31
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-121
 * **Changelog:** Changed: Port setup, release, companion, hook, pause/resume, and test runner verbs (`init`, `install`, `upgrade`, `uninstall`, `develop`, `sync`, `release`, `companion`, `hook`, `pause`, `resume`, `test`) to `lib/AAPP/Runner/` modules with structured telemetry per spec, retiring the last `python3` calls in `cmd_init.sh` and `cmd_pause.sh`
@@ -75,6 +75,7 @@ Each module preserves the exact behavior, arguments, failure modes, and side eff
   - Wires hook entrypoints in `.githooks/`; no Perl modules or `.sh` libraries are copied into `.githooks/` (hooks load Perl modules from the installed kit).
   - Merges `PreToolUse` (`blast-radius-guard`) into `.claude/settings.json` using `AAPP::JSON` (`decode` + `pretty`) with zero `python3` dependency.
   - Calls `AAPP::Adoption` (`P-118`) for adoption seeding/sync.
+  - Seeds the plans queue `.plans/plans_road_map.md` from `templates/plans_road_map.md` (`P-119` §2.7) beside `.plans/issues_road_map.md`; seeds no `state_matrix.md` (`.plans/pickup/perl-port-rfc.md` §3, 2026-10-31).
 - **`lib/AAPP/Cmd/Install.pm` (`lib/cmd_install.sh`, 187 lines; `lib/docs/verbs/install.md`):** Ports `cmd_install`. The install folder comes from `AAPP::Paths::kit_dir()` (the one answer to where the kit is, OS-aware, defaults in `AAPP::Constants`); the bash rule `${XDG_DATA_HOME:-$HOME/.local/share}/aapp-kit` is not carried over as a copy (decided 2026-10-21 in P-115). The install ships no tests: neither `tests/` nor `t/` is copied (the bash install copies `tests/`); the kit's tests run from a kit checkout, and `aapp test` names the checkout when the kit it runs from has no `t/` (P-125, which switches `aapp test` to the engine after this plan). The install contract and its tests change with it, by amendment requests (P-129) when this member runs (decided 2026-10-23 in P-126).
 - **`lib/AAPP/Cmd/Upgrade.pm` (`lib/cmd_upgrade.sh`, 44 lines; `lib/docs/verbs/upgrade.md`):** Ports `cmd_upgrade`.
 - **`lib/AAPP/Cmd/Uninstall.pm` (`lib/cmd_uninstall.sh`, 55 lines; `lib/docs/verbs/uninstall.md`):** Ports `cmd_uninstall`.
@@ -167,6 +168,7 @@ Every verb emits structured JSONL telemetry via `AAPP::Logger::log_event`:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-10-31:** `init` seeds `.plans/plans_road_map.md` and no `state_matrix.md` (`perl-port-rfc.md` §3).
 * **2026-10-29:** Takes the setup and release verbs off `@BASH_VERBS` (`P-135`) and reads `aapp.testMode` / `aapp.testWorkers` in `aapp test`; `lib/AAPP/Tests.pm` moves from Out of Bounds to Target Files for that line.
 * **2026-10-28:** Aligned module layout with noun-first CLI hierarchy under `lib/AAPP/Runner/`.
 * **2026-10-19:** Plan initialized from `pickup.md` and `.plans/pickup/perl-port-rfc.md`.
