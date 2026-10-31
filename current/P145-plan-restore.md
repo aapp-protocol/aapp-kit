@@ -44,6 +44,8 @@ A member of group P-111 (*Perl Port Of The Kit*). Today, `aapp plan abort <id>` 
 
 This plan introduces `aapp plan restore` as a first-class lifecycle word under `lib/AAPP/Runner/Plan/Restore.pm` and `AAPP::Plan::plan_restore`, providing a deterministic, validated recovery pipeline before bash decoupling (`P-122`).
 
+- **Port Findings:** `.plans/pickup/perl-port-findings.md`. Check it for rows this plan owns, before start and before done.
+
 ---
 
 ## 2. Technical Blueprint
