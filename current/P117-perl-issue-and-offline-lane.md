@@ -49,6 +49,8 @@ In bash, `cmd_issue` spawns multiple `awk`/`sed` passes across `.plans/ISSUES.md
 - `aapp refine issues "<msg>" branch <num> <name>` → `aapp issue branch <num> <name>` (`Branch.pm`)
 - `aapp refine issues "<msg>" note <num> "<text>"` → `aapp issue note <num> "<text>"` (`Note.pm`)
 
+The three words land complete here: their forms and effects in `lib/docs/verbs/issue.md`, the `aapp-fix` skill and the `t/core/output_json.t` fixture name them instead of `aapp refine issues`. Their verb tests come with `P-125`, the user docs with `P-137`. The bash `refine issues` forms keep working until `P-122` removes bash.
+
 **Strict Tests-vs-Code Boundary:** This plan touches **only** kit code (`lib/AAPP/Issue.pm`, `lib/AAPP/Runner/Issue.pm`, `lib/AAPP/Runner/Issue/*.pm`, `lib/AAPP/Runner/Offline.pm`, `lib/cmd_issue.sh`, `lib/cmd_offline.sh`, `aapp`). `tests/`, `t/` and `lib/docs/verbs/*.md` are out of bounds and must pass unchanged, except the lines Target Files names.
 
 **Strict Implementation References (`D7`):**
@@ -122,6 +124,7 @@ The issue noun fires one event pair across **every** issue word (`log`, `hotfix`
 ### Phase 2: `AAPP::Runner::Issue` & Word Modules with Event Telemetry
 - [ ] Task 2.1: Implement `lib/AAPP/Runner/Issue.pm` router and word modules: `Log.pm`, `Hotfix.pm`, `Fix.pm`, `Queue.pm`, `Close.pm`, `Abort.pm`, `List.pm`.
 - [ ] Task 2.2: Implement ledger words (absorbing P-144): `Commit.pm`, `Branch.pm`, `Note.pm`.
+- [ ] Task 2.5: Name the three ledger words in `lib/docs/verbs/issue.md` (forms and effects; its test lines stay), in `templates/skills/aapp-fix/SKILL.md`, and in the `t/core/output_json.t` fixture (`aapp issue note` for `aapp refine issues … note`).
 - [ ] Task 2.3: Implement `lib/AAPP/Runner/Offline.pm` covering `mount`, `unmount`, `on`, `off`, `status`, and `sync` over `.offline/`.
 - [ ] Task 2.4: Route `issue` and `offline` in `./aapp` to `AAPP::Runner::Issue` and `AAPP::Runner::Offline`.
 
@@ -159,9 +162,12 @@ The issue noun fires one event pair across **every** issue word (`log`, `hotfix`
 - [ ] `lib/cmd_offline.sh` -> Transitional shim delegating remaining bash helper calls to `AAPP::Runner::Offline` until `P-122` deletes `lib/*.sh`.
 - [ ] `lib/AAPP/Tests.pm` -> `@BASH_VERBS` only: take `issue` and `offline` off the list.
 - [ ] `t/core/event_telemetry.t` -> The issue abort check only: `abort` for `withdraw`.
+- [ ] `lib/docs/verbs/issue.md` -> Forms and effects of `issue commit`, `branch`, `note` in place of `aapp refine issues`; test lines unchanged.
+- [ ] `templates/skills/aapp-fix/SKILL.md` -> `aapp issue branch` in place of `aapp refine issues … branch`.
+- [ ] `t/core/output_json.t` -> Fixture only: `aapp issue note` in place of `aapp refine issues … note`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `lib/docs/` -> Spec contracts in `lib/docs/verbs/*.md` remain out of bounds during code port.
+- [ ] `lib/docs/core/` -> Core contracts stay as they are; of `lib/docs/verbs/` only `issue.md` changes.
 
 ---
 
@@ -171,6 +177,7 @@ The issue noun fires one event pair across **every** issue word (`log`, `hotfix`
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-10-31:** The ledger words land complete: `issue.md`, the `aapp-fix` skill and the `output_json.t` fixture name them; tests with `P-125`, user docs with `P-137` (F15).
 * **2026-10-31:** Takes the `withdraw` check of `t/core/event_telemetry.t`, renamed `abort` with the event (F14).
 * **2026-10-31:** No issue or offline word writes a plan board; `state_matrix.md` leaves the kit (`perl-port-rfc.md` §3).
 * **2026-10-29:** Takes `issue` and `offline` off `@BASH_VERBS` (`P-135`); `lib/AAPP/Tests.pm` moves from Out of Bounds to Target Files for that line.
