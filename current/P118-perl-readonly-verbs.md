@@ -52,6 +52,7 @@ In bash, `aapp status` re-derives and rewrites `state_matrix.md` (leaving a diff
 - **Logging Events Spec (§4.4 `status`, `help`):** `.plans/pickup/perl-port-logging-events-spec.md`
 - **Tabular Verification Matrix (Epochs E0 & E1 `status`, `help`):** `.plans/pickup/perl-port-test-matrix-tabular-check.md`
 - **Single Prepared Repository Schema (Epochs E0 & E1, Actions A001–A004, A034):** `.plans/pickup/perl-port-single-repo-schema.md`
+- **Port Findings:** `.plans/pickup/perl-port-findings.md`. Check it for rows this plan owns, before start and before done.
 
 ---
 
