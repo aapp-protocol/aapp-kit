@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #210 | `Medium` | `CORE` | 2026-10-31 | `lib/AAPP/HookDispatcher.pm` | Perl execute_with_watchdog writes a plugin's stdin payload raw, not UTF-8: non-ASCII text (é) reaches the plugin as a broken byte |  | 🟡 `Incubated` |  |
 | #209 | `Low` | `HOOK` | 2026-10-31 | `lib/AAPP/Hooks/CommitMsg.pm:261` | Perl commit-msg hook runs git stripspace through a shell (backticks with a redirect), starting sh on every commit |  | 🟡 `Incubated` |  |
 | #208 | `Low` | `HOOK` | 2026-10-31 | `lib/AAPP/Hooks/CommitMsg.pm` | Perl commit-msg hook refuses a message without any event; the spec has no event for it and wrongly ties commits.decorate to its tests |  | 🟡 `Incubated` |  |
 | #207 | `Low` | `HOOK` | 2026-10-31 | `lib/AAPP/Hooks/WriteGuard.pm` | Perl WriteGuard allows at seven exits without a guard.check event (spec: every check, allow or deny, logs one) |  | 🟡 `Incubated` |  |
