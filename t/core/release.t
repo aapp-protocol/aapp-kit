@@ -5,6 +5,7 @@ use warnings;
 use utf8;
 use 5.026;
 
+use Cwd ();
 use Digest::SHA ();
 use File::Path ();
 use AAPP::Tests ();
@@ -39,7 +40,8 @@ sub fixture
 sub release
 {
     my ( $self, @args ) = @_;
-    my $r = $self->run_cmd( 'aapp', 'release', @args );
+    $self->enable_log( Cwd::getcwd() ) if !@{ $self->{logs} // [] };
+    my $r = $self->verb_call( 'release', @args );
     $r->{all} = $r->{out} . $r->{err};
     return $r;
 }
@@ -151,7 +153,10 @@ sub test_rollback_on_hook_failure
     my $sha = Digest::SHA->new(256)->addfile( 'fail_hook.sh', 'b' )->hexdigest;
     AAPP::Tests::write_text( '.agents/skills/aapp-hooks/registry.tsv', "on-release\tfail_hook.sh\tsha256:$sha\t10\tgate\n" );
     AAPP::Tests::write_text( '.plans/done/P20-test.md', "# 🗺️ Plan P-20: Test\n* **Plan ID:** P-20\n* **Commits:** none\n* **Status:** ✅ Done\n" );
-    $self->eq_or_die( release( $self, '1.0.0', 'yes' )->{exit}, 1, 'the release aborts' );
+    my $r = release( $self, '1.0.0', 'yes' );
+    $self->eq_or_die( $r->{exit}, 1, 'the release aborts' );
+    $self->ported_events( 'release',
+        sub { $self->event_or_die( $r, 'hook', 'dispatch', kind => 'hook', name => 'fail_hook.sh', step => 'on-release', called => 1, status => 'failed' ) } );
     $self->eq_or_die( tag_of( $self, 'v1.0.0' ), '', 'no tag is left' );
     $self->true_or_die( !-d '.plans/release/v1.0.0', 'no bundle is left' );
     return 1;

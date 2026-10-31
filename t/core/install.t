@@ -32,6 +32,20 @@ our %TIMEOUT = map { ( $_ => 240 ) } qw(test_install_keeps_folders_it_must_not_c
 # Returns   : 1
 sub own_sandbox { return 1; }
 
+# The project the fixture initializes once; each test gets its own copy.
+our $PROJECT = 'proj';
+
+# Usage     : fixture($self)
+# Purpose   : A repository in ./proj with main.py committed and aapp init run in it.
+# Returns   : 1; dies when init fails.
+sub fixture
+{
+    my ($self) = @_;
+    my $r = init_in( $self, project( $self, $PROJECT ) );
+    die "the fixture's aapp init failed: $r->{all}\n" if $r->{exit} != 0;
+    return 1;
+}
+
 # Usage     : my $text = trim($text)
 # Purpose   : Output without its final whitespace.
 # Returns   : The text.
@@ -125,7 +139,18 @@ sub new_home { my ($name) = @_; my $home = here($name); File::Path::make_path($h
 # Usage     : my $r = init_in($self, $dir)
 # Purpose   : Runs aapp init in a folder.
 # Returns   : { exit, out, err, all }.
-sub init_in { my ( $self, $dir ) = @_; return run_in( $self, $dir, {}, 'aapp', 'init' ); }
+sub init_in
+{
+    my ( $self, $dir ) = @_;
+    my $r = $self->in_dir( $dir, sub { $self->verb_call('init') } );
+    $r->{all} = $r->{out} . $r->{err};
+    return $r;
+}
+
+# Usage     : my $dir = initialized()
+# Purpose   : The test's copy of the project the fixture initialized.
+# Returns   : Its absolute path.
+sub initialized { return here($PROJECT); }
 
 # Usage     : orphan_branch($self, $dir, $branch, \%files)
 # Purpose   : Commits the files on a new orphan branch of the project, then returns to main.
@@ -266,8 +291,7 @@ sub test_init_installs_hook_engines
 sub test_claude_settings_merged
 {
     my ($self) = @_;
-    my $p12 = project( $self, 't12_proj' );
-    init_in( $self, $p12 );
+    my $p12 = initialized();
     $self->match_or_die( text("$p12/.claude/settings.json"), qr/blast-radius-guard/, 'a fresh init writes the guard' );
     my $p13 = project( $self, 't13_proj' );
     File::Path::make_path("$p13/.claude");
@@ -447,8 +471,7 @@ sub test_uninstall_leaves_no_trace
 sub test_status_prints_four_pillars
 {
     my ($self) = @_;
-    my $p = project( $self, 't31_proj' );
-    init_in( $self, $p );
+    my $p   = initialized();
     my $out = run_in( $self, $p, {}, 'aapp', 'status' )->{all};
     $self->match_or_die( $out, qr/\Q$_\E/, "the $_ pillar" ) for 'SHIPPED', 'ISSUES', 'PLANS', 'PICKUP QUEUE';
     return 1;
@@ -467,8 +490,7 @@ sub test_install_keeps_develop_kit_folder
 sub test_unclosed_protocol_marker_preserves_file
 {
     my ($self) = @_;
-    my $p = project( $self, 't33_proj' );
-    init_in( $self, $p );
+    my $p = initialized();
     AAPP::Tests::write_text( "$p/.agents/AGENTS.md",
         "# Custom Header\n<!-- AAPP-PROTOCOL:START v1.0.0 -->\nSome content that was not closed properly\n# Important custom notes that must not be deleted\n" );
     my $out = init_in( $self, $p )->{all};
@@ -546,8 +568,7 @@ sub test_uninstall_cleans_dangling_links
 sub test_claude_settings_decoupled
 {
     my ($self) = @_;
-    my $p = project( $self, 't37_proj' );
-    init_in( $self, $p );
+    my $p    = initialized();
     my $link = "$p/.claude/settings.json";
     $self->true_or_die( -l $link && readlink($link) eq '../.agents/claude/settings.json' && -f "$p/.agents/claude/settings.json", 'the settings link to .agents/claude' );
     $self->match_or_die( text($link), qr/blast-radius-guard/, 'holding the guard' );
@@ -558,8 +579,7 @@ sub test_claude_settings_decoupled
 sub test_skills_installed_and_bridged
 {
     my ($self) = @_;
-    my $p = project( $self, 't39_proj' );
-    init_in( $self, $p );
+    my $p = initialized();
     foreach my $skill (@SKILLS) {
         my $link = "$p/.claude/skills/$skill";
         $self->true_or_die( -f "$p/.agents/skills/$skill/SKILL.md" && -l $link && readlink($link) eq "../../.agents/skills/$skill" && -s "$link/SKILL.md",
@@ -572,8 +592,7 @@ sub test_skills_installed_and_bridged
     init_in( $self, $p40 );
     $self->true_or_die( !-l "$p40/.claude/skills/custom-deploy" && text("$p40/.claude/skills/custom-deploy/SKILL.md") =~ /Custom Deploy/, "a user's skill is kept" );
     $self->match_or_die( text("$p40/.claude/settings.local.json"), qr/localSecret/, 'local settings are kept' );
-    my $p41 = project( $self, 't41_proj' );
-    init_in( $self, $p41 );
+    my $p41 = initialized();
     AAPP::Tests::write_text( "$p41/.agents/skills/aapp-status/stale-old-file.txt", '' );
     init_in( $self, $p41 );
     $self->true_or_die( !-e "$p41/.agents/skills/aapp-status/stale-old-file.txt" && -f "$p41/.agents/skills/aapp-status/SKILL.md", 'stale files go on resync' );
@@ -601,8 +620,7 @@ sub test_skill_frontmatter
 sub test_init_issue_ledgers
 {
     my ($self) = @_;
-    my $p = project( $self, 't43_proj' );
-    init_in( $self, $p );
+    my $p = initialized();
     my $archive = text("$p/.plans/done/000-issues-archive.md");
     $self->true_or_die( $archive =~ /Master Issue Archive Ledger/ && index( $archive, '| Date Opened | Date Resolved |' ) >= 0, 'init provides the issue archive' );
     my $p44 = project( $self, 't44_proj' );
@@ -645,8 +663,7 @@ sub test_skill_sync_and_pruning
     $self->true_or_die( -f "$p/.agents/skills/aapp-pause/SKILL.md" && -e "$p/.claude/skills/aapp-pause/SKILL.md", 'aapp-pause is installed and bridged' );
     my $pause = text("$self->{kit}/templates/skills/aapp-pause/SKILL.md");
     $self->true_or_die( $pause =~ /^name: aapp-pause/m && $pause =~ /^argument-hint:/m, 'its skill has its frontmatter' );
-    my $p52 = project( $self, 't52_proj' );
-    init_in( $self, $p52 );
+    my $p52 = initialized();
     foreach my $retired (qw(aapp-freeze-start aapp-active)) {
         put( "$p52/$_/$retired/SKILL.md", '' ) for '.agents/skills', '.claude/skills';
     }
@@ -719,8 +736,7 @@ sub test_install_copies_examples_and_docs
 sub test_init_installs_no_samples
 {
     my ($self) = @_;
-    my $p = project( $self, 't62_proj' );
-    init_in( $self, $p );
+    my $p = initialized();
     $self->true_or_die( !-d "$p/.agents/skills/$_", "no $_" ) for qw(hello-tool aapp-planid);
     $self->true_or_die( !glob("$p/.agents/skills/*.sample"), 'no sample file' );
     return 1;
@@ -758,8 +774,7 @@ sub test_init_seeds_settings_only_when_absent
     my $config = sub { my ( $dir, $key ) = @_; return trim( run_in( $self, $dir, {}, 'git', 'config', $key )->{out} ); };
     my $set    = sub { my ( $dir, @kv ) = @_; run_in( $self, $dir, {}, 'git', 'config', @kv ); };
 
-    my $fresh = project( $self, 't69d_proj' );
-    init_in( $self, $fresh );
+    my $fresh = initialized();
     my %seeded = (
         'aapp.aiAttribution' => 'none', 'aapp.changelogMode' => 'plan', 'aapp.issueFixWait' => '5', 'aapp.maxEmergencyHotfixes' => '2',
         'aapp.commitMode' => 'atomic', 'aapp.planWorktrees' => 'off', 'aapp.planBranch' => 'plan/{id}-{slug}', 'aapp.planWorktreePath' => '.workspace/{id}',
@@ -787,12 +802,9 @@ sub test_init_seeds_settings_only_when_absent
 sub test_init_installs_and_wires_post_rewrite
 {
     my ($self) = @_;
-    my $fresh = project( $self, 't69d_proj' );
-    init_in( $self, $fresh );
-    $self->true_or_die( -x "$fresh/.githooks/post-rewrite" && text("$fresh/.githooks/post-rewrite") =~ /aapp-post-rewrite/, 'the post-rewrite master is installed' );
-    $self->true_or_die( -x "$fresh/.githooks/aapp-post-rewrite" && -f "$fresh/.githooks/commit_engine.sh", 'with its engine and the commit engine' );
-    my $p = project( $self, 't69h_proj' );
-    init_in( $self, $p );
+    my $p = initialized();
+    $self->true_or_die( -x "$p/.githooks/post-rewrite" && text("$p/.githooks/post-rewrite") =~ /aapp-post-rewrite/, 'the post-rewrite master is installed' );
+    $self->true_or_die( -x "$p/.githooks/aapp-post-rewrite" && -f "$p/.githooks/commit_engine.sh", 'with its engine and the commit engine' );
     AAPP::Tests::write_text( "$p/.githooks/post-rewrite", "#!/bin/sh\necho custom-rewrite\n" );
     chmod( 0755, "$p/.githooks/post-rewrite" ) or die "cannot chmod: $!\n";
     init_in( $self, $p );
@@ -804,8 +816,7 @@ sub test_init_installs_and_wires_post_rewrite
 sub test_init_seeds_plan_counter_past_release_bundles
 {
     my ($self) = @_;
-    my $p = project( $self, 'tseed_proj' );
-    init_in( $self, $p );
+    my $p = initialized();
     put( "$p/.plans/release/v1.0.0/plans/P99-release-test.md", "# Plan P-99: Release Test\n* **Plan ID:** P-99\n* **Status:** ✅ Done\n" );
     run_in( $self, $p, {}, 'git', 'config', '--unset', 'aapp.planId' );
     init_in( $self, $p );

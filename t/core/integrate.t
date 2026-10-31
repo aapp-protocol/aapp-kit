@@ -6,31 +6,50 @@ use utf8;
 use 5.026;
 
 use Cwd ();
+use File::Basename ();
 use File::Path ();
 use POSIX ();
 use Time::HiRes ();
 use AAPP::Tests ();
+use AAPP::TestRepo ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/integrate.md. Run alone: prove -l t/core/integrate.t
+# The tests share one copy of the prepared repository (Pool K). Each scenario is a chain of actions on its
+# own seeded plan, run once; a test calls the actions it checks, which run their chain first. An action
+# sets the settings it needs, restores what a refusal changed, and records as facts what its checks read,
+# so a check never reads state a later action changes:
+#   M  manual (P-54)            A500-A502    SQ1 squash (P-50)         A505-A509
+#   SQ2 module parent (P-51)    A510-A513    SQ3 hotfix cap (P-53)     A515-A518
+#   SQ4 no-integrate (P-55)     A520-A522    NW  no worktree (P-60)    A525
+#   HK  hook strategy (P-61)    A530-A534    FF  ff and rebase (P-52)  A535-A542
+#   G   group P-56 (members P-57, P-59, amendments P-58) on module/auth  A545-A559
 
-our $HOOKS = '.agents/skills/aapp-hooks';
+our $HOOKS    = '.agents/skills/aapp-hooks';
+our $REGISTRY = "$HOOKS/registry.tsv";
+our $GROUP    = 'P-56';
+our $AMEND    = 'P-58';
+our $MODULE   = 'module/auth';
 
-# Usage     : fixture($self)
-# Purpose   : An initialized project with its init files tracked, .env ignored, a develop branch, plan
-#             worktrees on, microcommits, and no wait for issue fixes.
-# Returns   : 1
-sub fixture
+# A test that runs alone replays its whole chain first: the ff and group chains run up to fourteen verbs.
+our %TIMEOUT = map { ( $_ => 240 ) } qw(test_ff_keeps_microcommits_and_deletes_branch test_group_done_gates_merges_and_writes_docs
+    test_group_done_commits_nothing_before_every_check_passed test_group_done_conflict_refuses_unchanged
+    test_group_done_refuses_open_member test_auto_rebase_setting_refuses_or_rebases test_auto_rebase_conflict_aborts_cleanly
+    test_concurrent_integrations_different_parents_proceed test_parent_lock_contended_wait_and_integration
+    test_archive_failure_rolls_back_cas_and_preserves_active_buffer test_hook_strategy_refuses_without_handler_then_delegates);
+
+# Usage     : my $root = repo($self)
+# Purpose   : Moves the test into the file's copy of the prepared repository and watches its log; plan
+#             worktrees and microcommits on.
+# Returns   : The repository's path.
+sub repo
 {
     my ($self) = @_;
-    $self->init_project();
-    AAPP::Tests::write_text( '.gitignore', AAPP::Tests::read_text('.gitignore') . ".env\n" );
-    $self->ok_cmd( 'git', 'add', '-A' );
-    $self->ok_cmd( 'git', 'commit', '-qm', 'track init files', '--no-verify' );
-    $self->ok_cmd( 'git', 'branch', 'develop' );
+    my $root = $self->prepared_repo();
+    chdir($root) or die "cannot enter $root: $!\n";
+    $self->enable_log($root);
     $self->ok_cmd( 'git', 'config', 'aapp.planWorktrees', 'on' );
     $self->ok_cmd( 'git', 'config', 'aapp.commitMode',    'microcommits' );
-    $self->ok_cmd( 'git', 'config', 'aapp.issueFixWait',  '0' );
-    return 1;
+    return $root;
 }
 
 # Usage     : my $text = trim($text)
@@ -38,10 +57,20 @@ sub fixture
 # Returns   : The text.
 sub trim { my ($text) = @_; return $text =~ s/\s+\z//r; }
 
+# Usage     : my $text = all($r)
+# Purpose   : A call's output and error output together.
+# Returns   : The text.
+sub all { my ($r) = @_; return ( $r->{out} // '' ) . ( $r->{err} // '' ); }
+
 # Usage     : my $sha = rev($self, $ref)
 # Purpose   : What a ref points at.
 # Returns   : The SHA, or '' when it does not exist.
 sub rev { my ( $self, $ref ) = @_; my $r = $self->run_cmd( 'git', 'rev-parse', '--verify', '-q', $ref ); return $r->{exit} == 0 ? trim( $r->{out} ) : ''; }
+
+# Usage     : my $text = show($self, $ref, $path)
+# Purpose   : A file as a commit holds it.
+# Returns   : Its text, or '' when the commit does not hold it.
+sub show { my ( $self, $ref, $path ) = @_; my $r = $self->run_cmd( 'git', 'show', "$ref:$path" ); return $r->{exit} == 0 ? $r->{out} : ''; }
 
 # Usage     : my $yes = has_file($self, $ref, $path)
 # Purpose   : Whether a commit holds a file.
@@ -52,6 +81,11 @@ sub has_file { my ( $self, $ref, $path ) = @_; return $self->run_cmd( 'git', 'ca
 # Purpose   : The checked-out branch.
 # Returns   : Its name.
 sub current { my ($self) = @_; return trim( $self->ok_cmd( 'git', 'rev-parse', '--abbrev-ref', 'HEAD' )->{out} ); }
+
+# Usage     : my $text = status_of($self, $dir)
+# Purpose   : A checkout's short status.
+# Returns   : The text ('' when clean).
+sub status_of { my ( $self, $dir ) = @_; return $self->run_cmd( 'git', '-C', $dir, 'status', '--porcelain' )->{out}; }
 
 # Usage     : my $path = pfile($id)
 # Purpose   : A plan's file, current or archived.
@@ -64,48 +98,96 @@ sub pfile
     return $file;
 }
 
+# Usage     : my $where = where_is($id)
+# Purpose   : Whether a plan is current or archived.
+# Returns   : 'current', 'done' or ''.
+sub where_is { my ($id) = @_; my $file = pfile($id) // ''; return $file =~ m{/(current|done)/} ? $1 : ''; }
+
+# Usage     : my $branch = branch_of($id)
+# Purpose   : A plan's branch (plan/<file name>).
+# Returns   : The name.
+sub branch_of { my ($id) = @_; return 'plan/' . File::Basename::basename( pfile($id), '.md' ); }
+
+# Usage     : my $branch = feature_of($id)
+# Purpose   : A group's feature branch (feature/<slug>).
+# Returns   : The name.
+sub feature_of { my ($id) = @_; return 'feature/' . ( File::Basename::basename( pfile($id), '.md' ) =~ s/^P[0-9]+-//r ); }
+
+# Usage     : my $path = target_of($id [, $i])
+# Purpose   : A seeded plan's Target File (the first, or the $i-th).
+# Returns   : The path.
+sub target_of
+{
+    my ( $id, $i ) = @_;
+    my ($n) = $id =~ /([0-9]+)/;
+    my ($seed) = grep { $_->[0] == $n } @AAPP::TestRepo::PLANS;
+    die "P-$n is no seeded plan\n" if !$seed;
+    return $seed->[3][ $i // 0 ];
+}
+
 # Usage     : my $wt = wt_of($id)
 # Purpose   : A plan's worktree path.
 # Returns   : The absolute path.
 sub wt_of { my ($id) = @_; my ($n) = $id =~ /([0-9]+)/; return Cwd::getcwd() . "/.workspace/P$n"; }
 
-# Usage     : my $r = done($self, @args)
-# Purpose   : Runs aapp done.
-# Returns   : { exit, out, err, all }.
-sub done
-{
-    my ( $self, @args ) = @_;
-    my $r = $self->run_cmd( 'aapp', 'done', @args );
-    $r->{all} = $r->{out} . $r->{err};
-    return $r;
-}
-
-# Usage     : prep($self, $file, $target, $second)
-# Purpose   : Points the drafted plan's example targets at src/<target> (the second one at $second, or
-#             dropped when undef), ticks its questions, and commits the plans worktree.
+# Usage     : set($self, 'aapp.integrate' => 'squash', 'aapp.autoRebase' => undef)
+# Purpose   : Sets repository settings; undef unsets one.
 # Returns   : 1
-sub prep
+sub set
 {
-    my ( $self, $file, $target, $second ) = @_;
-    my $text = AAPP::Tests::read_text($file);
-    $text =~ s{src/path/to/file\.ext}{src/$target}g;
-    if ( defined $second ) {
-        $text =~ s{src/path/to/new_file\.ext}{src/$second}g;
-    } else {
-        $text =~ s{^.*src/path/to/new_file\.ext.*\n}{}mg;
+    my ( $self, @pairs ) = @_;
+    while ( my ( $key, $value ) = splice( @pairs, 0, 2 ) ) {
+        if ( defined $value ) {
+            $self->ok_cmd( 'git', 'config', $key, $value );
+        } else {
+            $self->run_cmd( 'git', 'config', '--unset', $key );
+        }
     }
-    $text =~ s/^\* \[ \] \*\*Question/* [x] **Question/mg;
-    AAPP::Tests::write_text( $file, $text );
-    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "prep $file" );
     return 1;
 }
 
+# Usage     : my $r = verb_ok($self, 'start', 'P-50')
+# Purpose   : Runs a verb that must succeed.
+# Returns   : The call result; dies naming the verb and its output when it fails.
+sub verb_ok
+{
+    my ( $self, @args ) = @_;
+    my $r = $self->verb_call(@args);
+    $self->true_or_die( $r->{exit} == 0, "aapp @args exits 0", "exit $r->{exit}: " . all($r) );
+    return $r;
+}
+
+# Usage     : my $r = done($self, @args)
+# Purpose   : Runs aapp done.
+# Returns   : The call result.
+sub done { my ( $self, @args ) = @_; return $self->verb_call( 'done', @args ); }
+
+# Usage     : my $r = done_ok($self, @args)
+# Purpose   : Runs aapp done, which must succeed.
+# Returns   : The call result; dies naming the output when it fails.
+sub done_ok { my ( $self, @args ) = @_; return verb_ok( $self, 'done', @args ); }
+
+# Usage     : done_events($self, $r, %want)
+# Purpose   : The post-done event of a done call, with the data wanted, once done is ported.
+# Returns   : 1
+sub done_events
+{
+    my ( $self, $r, %want ) = @_;
+    return $self->ported_events( 'done', sub { $self->event_or_die( $r, 'done', 'done', %want ) } );
+}
+
+# Usage     : my $r = with_facts($r, name => $value, ...)
+# Purpose   : An action's result: the call result with the facts its checks read.
+# Returns   : The result.
+sub with_facts { my ( $r, %facts ) = @_; return { %{$r}, facts => \%facts }; }
+
 # Usage     : commit_in($self, $dir, $file, $text, $message)
 # Purpose   : Writes a file in a checkout and commits it with aapp commit there.
-# Returns   : 1
+# Returns   : The commit's call result.
 sub commit_in
 {
     my ( $self, $dir, $file, $text, $message ) = @_;
+    my $r;
     $self->in_dir(
         $dir,
         sub {
@@ -113,40 +195,127 @@ sub commit_in
             File::Path::make_path($folder) if defined $folder;
             AAPP::Tests::write_text( $file, $text );
             $self->ok_cmd( 'git', 'add', $file );
-            $self->ok_cmd( 'aapp', 'commit', $message );
+            $r = verb_ok( $self, 'commit', $message );
+            $self->ported_events( 'commit', sub { $self->event_or_die( $r, 'commits', 'plans', status => 'ok' ) } );
         }
     );
-    return 1;
+    return $r;
 }
 
-# Usage     : my $id = wt_plan($self, $name)
-# Purpose   : A plan frozen and started into its worktree with src/<name>.sh committed there.
-# Returns   : Its id.
+# Usage     : my $r = wt_plan($self, $n)
+# Purpose   : Seeded plan P-<n> started into its worktree with its first target committed there.
+# Returns   : The start's call result.
 sub wt_plan
 {
-    my ( $self, $name ) = @_;
-    my $id = 'P-' . trim( $self->ok_cmd( 'git', 'config', 'aapp.planId' )->{out} );
-    $self->ok_cmd( 'aapp', 'draft', $name );
-    prep( $self, pfile($id), "$name.sh", "${name}_b.sh" );
-    $self->ok_cmd( 'aapp', 'freeze-start', $id );
-    commit_in( $self, wt_of($id), "src/$name.sh", "v=1\n", "feat: $name" );
-    return $id;
+    my ( $self, $n ) = @_;
+    my $id = "P-$n";
+    my $r  = verb_ok( $self, 'start', $id );
+    $self->ported_events( 'start', sub { $self->event_or_die( $r, 'start', 'start', id => $id, worktree => ".workspace/P$n" ) } );
+    commit_in( $self, wt_of($id), target_of($id), "v=1\n", "feat: $id" );
+    return $r;
 }
 
-# Usage     : on_branch($self, $branch, $file, $text, $message)
-# Purpose   : Commits a file on another branch from the main checkout, then returns to its branch.
-# Returns   : 1
+# Usage     : my $sha = on_branch($self, $branch, $file, $text, $message)
+# Purpose   : Commits a file on a branch through a temporary worktree (the branch is checked out nowhere
+#             else), so the main checkout stays as it is.
+# Returns   : The new commit.
 sub on_branch
 {
     my ( $self, $branch, $file, $text, $message ) = @_;
-    my $back = current($self);
-    $self->ok_cmd( 'git', 'checkout', '-q', $branch );
-    my ($folder) = $file =~ m{^(.*)/};
-    File::Path::make_path($folder) if defined $folder;
-    AAPP::Tests::write_text( $file, $text );
-    $self->ok_cmd( 'git', 'add', $file );
-    $self->ok_cmd( 'git', 'commit', '-qm', $message, '--no-verify' );
-    $self->ok_cmd( 'git', 'checkout', '-q', $back );
+    return in_temp_worktree(
+        $self, $branch,
+        sub {
+            my ($tmp) = @_;
+            my ($folder) = $file =~ m{^(.*)/};
+            File::Path::make_path("$tmp/$folder") if defined $folder;
+            AAPP::Tests::write_text( "$tmp/$file", $text );
+            $self->ok_cmd( 'git', '-C', $tmp, 'add', $file );
+            $self->ok_cmd( 'git', '-C', $tmp, 'commit', '-qm', $message, '--no-verify' );
+        }
+    );
+}
+
+# Usage     : my $sha = undo_on($self, $branch, $sha, $path)
+# Purpose   : Puts a file on a branch back as it was before the given commit, in a new commit.
+# Returns   : The new commit.
+sub undo_on
+{
+    my ( $self, $branch, $sha, $path ) = @_;
+    my $existed = has_file( $self, "$sha~1", $path );
+    return in_temp_worktree(
+        $self, $branch,
+        sub {
+            my ($tmp) = @_;
+            if ($existed) {
+                $self->ok_cmd( 'git', '-C', $tmp, 'checkout', "$sha~1", '--', $path );
+            } else {
+                $self->ok_cmd( 'git', '-C', $tmp, 'rm', '-q', $path );
+            }
+            $self->ok_cmd( 'git', '-C', $tmp, 'commit', '-qm', "undo $path", '--no-verify' );
+        }
+    );
+}
+
+# Usage     : my $sha = in_temp_worktree($self, $branch, sub { my ($dir) = @_; ... })
+# Purpose   : Runs code in the checkout of the branch: where it is checked out, else in a temporary
+#             worktree, removed afterwards.
+# Returns   : The branch's commit afterwards.
+sub in_temp_worktree
+{
+    my ( $self, $branch, $code ) = @_;
+    my $list = $self->ok_cmd( 'git', 'worktree', 'list', '--porcelain' )->{out};
+    my ($there) = $list =~ /^worktree (.+)\nHEAD [0-9a-f]+\nbranch refs\/heads\/\Q$branch\E$/m;
+    if ( defined $there ) {
+        $code->($there);
+        return rev( $self, $branch );
+    }
+    my $tmp = Cwd::getcwd() . '/.git/tmp-wt';
+    $self->ok_cmd( 'git', 'worktree', 'add', '-q', $tmp, $branch );
+    my $ok    = eval { $code->($tmp); 1 };
+    my $error = $@;
+    $self->ok_cmd( 'git', 'worktree', 'remove', '--force', $tmp );
+    die $error if !$ok;
+    return rev( $self, $branch );
+}
+
+# Usage     : module_on_develop($self)
+# Purpose   : Moves module/auth (cut from C0, before the kit's files) to develop, as a module parent, while
+#             it holds no commit of its own.
+# Returns   : 1
+sub module_on_develop
+{
+    my ($self) = @_;
+    if ( $self->run_cmd( 'git', 'merge-base', '--is-ancestor', $MODULE, 'develop' )->{exit} == 0 ) {
+        $self->ok_cmd( 'git', 'branch', '-f', $MODULE, 'develop' );
+    }
+    return 1;
+}
+
+# Usage     : my $r = register_hook($self, $name, $script, $event, $priority)
+# Purpose   : Writes a hook handler and adds its registry line (other handlers stay).
+# Returns   : The hook-hash call result.
+sub register_hook
+{
+    my ( $self, $name, $script, $event, $priority ) = @_;
+    File::Path::make_path($HOOKS);
+    AAPP::Tests::write_text( "$HOOKS/$name", $script );
+    chmod( 0755, "$HOOKS/$name" ) or die "cannot chmod $name: $!\n";
+    my $r     = verb_ok( $self, 'hook-hash', "$HOOKS/$name", $event, $priority, 'gate' );
+    my @lines = grep {/^\Q$event\E\t/} split( /\n/, $r->{out} );
+    my $kept  = -f $REGISTRY ? AAPP::Tests::read_text($REGISTRY) : '';
+    AAPP::Tests::write_text( $REGISTRY, $kept . join( '', map {"$_\n"} @lines ) );
+    return $r;
+}
+
+# Usage     : unregister_hook($self, $name)
+# Purpose   : Removes a handler's registry lines and its script.
+# Returns   : 1
+sub unregister_hook
+{
+    my ( $self, $name ) = @_;
+    my @kept = grep { index( $_, "$HOOKS/$name" ) < 0 } split( /\n/, AAPP::Tests::read_text($REGISTRY) );
+    AAPP::Tests::write_text( $REGISTRY, join( '', map {"$_\n"} @kept ) );
+    unlink("$HOOKS/$name") or die "cannot remove $name: $!\n";
     return 1;
 }
 
@@ -167,216 +336,365 @@ sub hold_lock
     return $lock;
 }
 
-sub test_manual_default_archives_without_integrating
+# Usage     : act($id, [$after], sub { my ($self) = @_; ... })
+# Purpose   : Registers one step of a chain: it needs the steps named, and runs in the repository.
+# Returns   : 1
+sub act
 {
-    my ($self) = @_;
-    my $id  = wt_plan( $self, 'alpha' );
-    my $dev = rev( $self, 'develop' );
-    my $r   = done( $self, $id );
-    $self->eq_or_die( $r->{exit}, 0, 'done succeeds', $r->{all} );
-    $self->eq_or_die( trim( $self->ok_cmd( 'git', 'config', 'aapp.integrate' )->{out} ), 'manual', 'the seeded setting is manual' );
-    $self->eq_or_die( rev( $self, 'develop' ), $dev, 'nothing is integrated' );
-    $self->true_or_die( -d wt_of($id), 'the worktree stays' );
-    $self->true_or_die( pfile($id) =~ m{/done/}, 'the plan is archived' );
-    $self->true_or_die( index( $r->{all}, "aapp done $id integrate" ) >= 0, 'the integrate advice is printed', $r->{all} );
-    return 1;
+    my ( $id, $after, $code ) = @_;
+    return AAPP::Tests::register_action( $id, epoch => 'E0', depends => $after, code => $code );
 }
 
-sub test_squash_integrates_with_trailers_and_cleans_up
-{
-    my ($self) = @_;
-    my $prim = current($self);
-    $self->ok_cmd( 'git', 'config', 'aapp.integrate', 'squash' );
-    my $id = wt_plan( $self, 'sq' );
-    my ($n) = $id =~ /([0-9]+)/;
-    my $r = done( $self, $id );
-    $self->eq_or_die( $r->{exit}, 0, 'done succeeds', $r->{all} );
-    $self->true_or_die( has_file( $self, 'develop', 'src/sq.sh' ), 'the work is on develop' );
-    my $msg = $self->ok_cmd( 'git', 'log', '-1', '--format=%B', 'develop' )->{out};
-    $self->match_or_die( $msg, qr/^Plan-ID: \Q$id\E$/m,     'the Plan-ID trailer' );
-    $self->match_or_die( $msg, qr/^Plan-Parent: develop$/m, 'the Plan-Parent trailer' );
-    $self->true_or_die( !-d wt_of($id), 'the worktree is removed' );
-    $self->eq_or_die( rev( $self, "plan/P$n-sq" ), '', 'the branch is removed' );
-    $self->eq_or_die( current($self), $prim, 'the main checkout is back on its branch' );
-    $self->eq_or_die( $self->ok_cmd( 'git', 'status', '--porcelain', '--untracked-files=no' )->{out}, '', 'and clean' );
-    return 1;
-}
+# M: manual, the kit default (P-54).
+act( 'A500', [], sub { wt_plan( $_[0], 54 ) } );
+act(
+    'A502',
+    ['A500'],
+    sub {
+        my ($self) = @_;
+        set( $self, 'aapp.integrate' => undef );
+        my $dev = rev( $self, 'develop' );
+        my $r   = done( $self, 'P-54' );
+        return with_facts(
+            $r,
+            unset    => $self->run_cmd( 'git', 'config', 'aapp.integrate' )->{exit},
+            dev_kept => rev( $self, 'develop' ) eq $dev ? 1 : 0,
+            wt       => -d wt_of('P-54') ? 1 : 0,
+            where    => where_is('P-54'),
+        );
+    }
+);
 
-sub test_integrates_into_module_parent_not_develop
-{
-    my ($self) = @_;
-    $self->ok_cmd( 'git', 'config', 'aapp.integrate', 'squash' );
-    $self->ok_cmd( 'git', 'branch', 'module/auth', 'develop' );
-    $self->ok_cmd( 'git', 'config', 'aapp.devBranch', 'module/auth' );
-    my $id = wt_plan( $self, 'mod' );
-    $self->ok_cmd( 'git', 'config', 'aapp.devBranch', 'develop' );
-    my $dev = rev( $self, 'develop' );
-    my $r   = done( $self, $id );
-    $self->eq_or_die( $r->{exit}, 0, 'done succeeds', $r->{all} );
-    $self->true_or_die( has_file( $self, 'module/auth', 'src/mod.sh' ), 'the work lands on module/auth' );
-    $self->eq_or_die( rev( $self, 'develop' ), $dev, 'not on develop' );
-    $self->match_or_die( $self->ok_cmd( 'git', 'log', '-1', '--format=%B', 'module/auth' )->{out}, qr/^Plan-Parent: module\/auth$/m, 'naming its parent' );
-    return 1;
-}
+# SQ1: squash (P-50), refused while develop moved, then rebased and integrated.
+act( 'A505', [], sub { set( $_[0], 'aapp.integrate' => 'squash' ); wt_plan( $_[0], 50 ) } );
+act(
+    'A507',
+    ['A505'],
+    sub {
+        my ($self) = @_;
+        set( $self, 'aapp.integrate' => 'squash' );
+        my $plans =trim( $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out} );
+        on_branch( $self, 'develop', 'moved.txt', "d=1\n", 'develop moves' );
+        my $r = done( $self, 'P-50' );
+        return with_facts(
+            $r,
+            plans_kept => trim( $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out} ) eq $plans ? 1 : 0,
+            where      => where_is('P-50'),
+        );
+    }
+);
+act( 'A508', ['A507'], sub { $_[0]->ok_cmd( 'git', '-C', wt_of('P-50'), 'rebase', '-q', 'develop' ) } );
+act(
+    'A509',
+    ['A508'],
+    sub {
+        my ($self) = @_;
+        set( $self, 'aapp.integrate' => 'squash' );
+        my $prim   = current($self);
+        my $branch = branch_of('P-50');
+        my $r      = done( $self, 'P-50' );
+        return with_facts(
+            $r,
+            work    => show( $self, 'develop', target_of('P-50') ),
+            message => $self->ok_cmd( 'git', 'log', '-1', '--format=%B', 'develop' )->{out},
+            wt      => -d wt_of('P-50') ? 1 : 0,
+            branch  => rev( $self, $branch ),
+            back    => current($self) eq $prim ? 1 : 0,
+            status  => $self->ok_cmd( 'git', 'status', '--porcelain', '--untracked-files=no' )->{out},
+        );
+    }
+);
 
-sub test_ff_keeps_microcommits_and_deletes_branch
-{
-    my ($self) = @_;
-    $self->ok_cmd( 'git', 'config', 'aapp.integrate', 'ff' );
-    my $id = wt_plan( $self, 'ffp' );
-    my ($n) = $id =~ /([0-9]+)/;
-    commit_in( $self, wt_of($id), 'src/ffp_b.sh', "w=1\n", 'feat: ffp two' );
-    my $tip = rev( $self, "plan/P$n-ffp" );
-    my $r   = done( $self, $id );
-    $self->eq_or_die( $r->{exit}, 0, 'done succeeds', $r->{all} );
-    $self->eq_or_die( rev( $self, 'develop' ), $tip, 'develop is the plan tip' );
-    $self->eq_or_die( rev( $self, "plan/P$n-ffp" ), '', 'the branch is deleted' );
-    $self->true_or_die( !-d wt_of($id), 'the worktree is removed' );
-    return 1;
-}
+# SQ2: squash into the module parent (P-51), an ignored file kept, then quarantined.
+act(
+    'A510',
+    [],
+    sub {
+        my ($self) = @_;
+        set( $self, 'aapp.integrate' => 'squash' );
+        module_on_develop($self);
+        my $ignore = show( $self, $MODULE, '.gitignore' );
+        on_branch( $self, $MODULE, '.gitignore', $ignore . ".env\n", 'ignore .env' ) if $ignore !~ /^\.env$/m;
+        set( $self, 'aapp.devBranch' => $MODULE );
+        my $r = eval { wt_plan( $self, 51 ) };
+        my $error = $@;
+        set( $self, 'aapp.devBranch' => 'develop' );
+        die $error if !$r;
+        return $r;
+    }
+);
+act(
+    'A512',
+    ['A510'],
+    sub {
+        my ($self) = @_;
+        set( $self, 'aapp.integrate' => 'squash' );
+        my $dev = rev( $self, 'develop' );
+        AAPP::Tests::write_text( wt_of('P-51') . '/.env', "SECRET=1\n" );
+        my $r = done( $self, 'P-51' );
+        return with_facts(
+            $r,
+            work     => show( $self, $MODULE, target_of('P-51') ),
+            message  => $self->ok_cmd( 'git', 'log', '-1', '--format=%B', $MODULE )->{out},
+            dev_kept => rev( $self, 'develop' ) eq $dev ? 1 : 0,
+            env      => -f wt_of('P-51') . '/.env' ? 1 : 0,
+        );
+    }
+);
+act(
+    'A513',
+    ['A512'],
+    sub {
+        my ($self) = @_;
+        set( $self, 'aapp.integrate' => 'squash', 'aapp.quarantineIgnored' => 'true' );
+        my $mod = rev( $self, $MODULE );
+        my $r   = done( $self, 'P-51', 'integrate' );
+        set( $self, 'aapp.quarantineIgnored' => undef );
+        my $common = trim( $self->ok_cmd( 'git', 'rev-parse', '--git-common-dir' )->{out} );
+        my $kept   = "$common/aapp_quarantine/P-51/.env";
+        return with_facts(
+            $r,
+            mod_kept   => rev( $self, $MODULE ) eq $mod ? 1 : 0,
+            wt         => -d wt_of('P-51') ? 1 : 0,
+            quarantine => -f $kept ? AAPP::Tests::read_text($kept) : '',
+        );
+    }
+);
 
-sub test_preflight_failure_archives_nothing
-{
-    my ($self) = @_;
-    $self->ok_cmd( 'git', 'config', 'aapp.integrate', 'squash' );
-    my $id   = wt_plan( $self, 'behind' );
-    my $file = pfile($id);
-    my $head = trim( $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out} );
-    on_branch( $self, 'develop', 'moved.txt', "d=1\n", 'develop moves' );
-    my $r = done( $self, $id );
-    $self->true_or_die( $r->{exit} != 0, 'done is refused' );
-    $self->match_or_die( $r->{all}, qr/rebase/i, 'asking for a rebase' );
-    $self->file_exists_or_die($file);
-    $self->eq_or_die( trim( $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out} ), $head, 'nothing is committed' );
-    return 1;
-}
+# SQ3: the hotfix cap (P-53, seeded with #11, #12, #13).
+act( 'A515', [], sub { set( $_[0], 'aapp.integrate' => 'squash' ); wt_plan( $_[0], 53 ) } );
+act(
+    'A517',
+    ['A515'],
+    sub {
+        my ($self) = @_;
+        set( $self, 'aapp.integrate' => 'squash' );
+        my $text = AAPP::Tests::read_text( pfile('P-53') );
+        my $r    = done( $self, 'P-53' );
+        return with_facts( $r, hotfixes => $text =~ /^\* \*\*Emergency Hotfixes:\*\* #11, #12, #13$/m ? 1 : 0 );
+    }
+);
+act(
+    'A518',
+    ['A517'],
+    sub {
+        my ($self) = @_;
+        set( $self, 'aapp.integrate' => 'squash' );
+        my $r = done( $self, 'P-53', 'integrate', 'override-hotfix-cap' );
+        return with_facts( $r, work => show( $self, 'develop', target_of('P-53') ) );
+    }
+);
 
-sub test_hotfix_cap_vetoes_without_override
-{
-    my ($self) = @_;
-    $self->ok_cmd( 'git', 'config', 'aapp.integrate', 'squash' );
-    my $id   = wt_plan( $self, 'behind' );
-    my $file = pfile($id);
-    AAPP::Tests::write_text( $file, AAPP::Tests::read_text($file) =~ s/^(\* \*\*Status:\*\* ⚡ In Development)$/$1\n* **Emergency Hotfixes:** #1, #2, #3/mr );
-    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'three hotfixes' );
-    my $r = done( $self, $id );
-    $self->true_or_die( $r->{exit} != 0, 'done is refused past the cap' );
-    $self->true_or_die( index( $r->{all}, 'override-hotfix-cap' ) >= 0, 'naming the override', $r->{all} );
-    $r = done( $self, $id, 'integrate', 'override-hotfix-cap' );
-    $self->eq_or_die( $r->{exit}, 0, 'the override integrates', $r->{all} );
-    $self->true_or_die( has_file( $self, 'develop', 'src/behind.sh' ), 'the work is on develop' );
-    return 1;
-}
+# SQ4: no-integrate (P-55).
+act( 'A520', [], sub { set( $_[0], 'aapp.integrate' => 'squash' ); wt_plan( $_[0], 55 ) } );
+act(
+    'A522',
+    ['A520'],
+    sub {
+        my ($self) = @_;
+        set( $self, 'aapp.integrate' => 'squash' );
+        my $dev = rev( $self, 'develop' );
+        my $r   = done( $self, 'P-55', 'no-integrate' );
+        return with_facts( $r, dev_kept => rev( $self, 'develop' ) eq $dev ? 1 : 0, wt => -d wt_of('P-55') ? 1 : 0 );
+    }
+);
 
-sub test_ignored_files_refuse_cleanup_then_quarantine
-{
-    my ($self) = @_;
-    $self->ok_cmd( 'git', 'config', 'aapp.integrate', 'squash' );
-    my $id = wt_plan( $self, 'envp' );
-    my $wt = wt_of($id);
-    AAPP::Tests::write_text( "$wt/.env", "SECRET=1\n" );
-    my $r = done( $self, $id );
-    $self->eq_or_die( $r->{exit}, 0, 'done integrates', $r->{all} );
-    $self->true_or_die( has_file( $self, 'develop', 'src/envp.sh' ), 'the work is on develop' );
-    $self->true_or_die( -f "$wt/.env", 'the worktree is kept' );
-    $self->true_or_die( index( $r->{all}, '.env' ) >= 0 && index( $r->{all}, 'force-cleanup' ) >= 0, 'naming the file and force-cleanup', $r->{all} );
-    $self->ok_cmd( 'git', 'config', 'aapp.quarantineIgnored', 'true' );
-    my $dev = rev( $self, 'develop' );
-    $r = done( $self, $id, 'integrate' );
-    $self->eq_or_die( $r->{exit}, 0, 'the retry succeeds', $r->{all} );
-    $self->eq_or_die( rev( $self, 'develop' ), $dev, 'without merging again' );
-    $self->true_or_die( !-d $wt, 'the worktree is cleaned up' );
-    my $common = trim( $self->ok_cmd( 'git', 'rev-parse', '--git-common-dir' )->{out} );
-    $self->eq_or_die( AAPP::Tests::read_text("$common/aapp_quarantine/$id/.env"), "SECRET=1\n", 'the file is in quarantine' );
-    return 1;
-}
+# NW: a plan started without a worktree (P-60), worked in the main checkout on develop.
+act(
+    'A525',
+    [],
+    sub {
+        my ($self) = @_;
+        my $root = Cwd::getcwd();
+        my $prim = current($self);
+        set( $self, 'aapp.integrate' => 'squash', 'aapp.planWorktrees' => 'off' );
+        my $r = eval {
+            verb_ok( $self, 'start', 'P-60' );
+            $self->ok_cmd( 'git', 'checkout', '-q', 'develop' );
+            commit_in( $self, $root, target_of('P-60'), "p=1\n", 'feat: plain' );
+            my ( $dev, $head ) = ( rev( $self, 'develop' ), rev( $self, 'HEAD' ) );
+            my $done = done( $self, 'P-60' );
+            with_facts(
+                $done,
+                dev_kept  => rev( $self, 'develop' ) eq $dev  ? 1 : 0,
+                head_kept => rev( $self, 'HEAD' ) eq $head    ? 1 : 0,
+                integrat  => all($done) =~ s/\Q$root\E//gr =~ /integrat/i ? 1 : 0,
+            );
+        };
+        my $error = $@;
+        $self->run_cmd( 'git', 'checkout', '-q', $prim );
+        set( $self, 'aapp.planWorktrees' => 'on' );
+        die $error if !$r;
+        return $r;
+    }
+);
 
-sub test_no_integrate_token_archives_only
-{
-    my ($self) = @_;
-    $self->ok_cmd( 'git', 'config', 'aapp.integrate', 'squash' );
-    my $id  = wt_plan( $self, 'noint' );
-    my $dev = rev( $self, 'develop' );
-    my $r   = done( $self, $id, 'no-integrate' );
-    $self->eq_or_die( $r->{exit}, 0, 'done succeeds', $r->{all} );
-    $self->eq_or_die( rev( $self, 'develop' ), $dev, 'the parent is left' );
-    $self->true_or_die( -d wt_of($id), 'and the worktree' );
-    return 1;
-}
+# HK: the hook strategy (P-61): refused without a handler, a failing handler, then delegated.
+act( 'A530', [], sub { wt_plan( $_[0], 61 ) } );
+act(
+    'A532',
+    ['A530'],
+    sub {
+        my ($self) = @_;
+        set( $self, 'aapp.integrate' => 'hook' );
+        my $r = done( $self, 'P-61' );
+        return with_facts( $r, where => where_is('P-61') );
+    }
+);
+act(
+    'A533',
+    ['A532'],
+    sub {
+        my ($self) = @_;
+        my $root = Cwd::getcwd();
+        set( $self, 'aapp.integrate' => 'hook' );
+        register_hook( $self, 'integ.sh',
+            "#!/usr/bin/env bash\np=\"\$(cat)\"\n[ -f \"\$AAPP_HOOK_FAIL\" ] && exit 1\nprintf \"%s\\n\" \"\$p\" > \"\$AAPP_HOOK_OUT\"\nexit 0\n",
+            'on-integrate', '10' );
+        local $ENV{AAPP_HOOK_OUT}  = "$root/.git/integ.json";
+        local $ENV{AAPP_HOOK_FAIL} = "$root/.git/integ.fail";
+        AAPP::Tests::write_text( $ENV{AAPP_HOOK_FAIL}, '' );
+        my $r = done( $self, 'P-61' );
+        unlink( $ENV{AAPP_HOOK_FAIL} ) or die "cannot remove the fail flag: $!\n";
+        return with_facts( $r, where => where_is('P-61') );
+    }
+);
+act(
+    'A534',
+    ['A533'],
+    sub {
+        my ($self) = @_;
+        my $root = Cwd::getcwd();
+        set( $self, 'aapp.integrate' => 'hook' );
+        local $ENV{AAPP_HOOK_OUT}  = "$root/.git/integ.json";
+        local $ENV{AAPP_HOOK_FAIL} = "$root/.git/integ.fail";
+        my $dev = rev( $self, 'develop' );
+        my $r   = done( $self, 'P-61', 'integrate' );
+        unregister_hook( $self, 'integ.sh' );
+        return with_facts(
+            $r,
+            payload  => -f $ENV{AAPP_HOOK_OUT} ? AAPP::Tests::read_text( $ENV{AAPP_HOOK_OUT} ) : '',
+            dev_kept => rev( $self, 'develop' ) eq $dev ? 1 : 0,
+            wt       => -d wt_of('P-61') ? 1 : 0,
+            branch   => branch_of('P-61'),
+        );
+    }
+);
 
-sub test_plan_without_worktree_never_integrated
-{
-    my ($self) = @_;
-    my $prim = current($self);
-    $self->ok_cmd( 'git', 'config', 'aapp.integrate',     'squash' );
-    $self->ok_cmd( 'git', 'config', 'aapp.planWorktrees', 'off' );
-    my $id = 'P-' . trim( $self->ok_cmd( 'git', 'config', 'aapp.planId' )->{out} );
-    $self->ok_cmd( 'aapp', 'draft', 'plain' );
-    prep( $self, pfile($id), 'plain.sh', undef );
-    $self->ok_cmd( 'aapp', 'freeze-start', $id );
-    $self->ok_cmd( 'git', 'checkout', '-q', 'develop' );
-    commit_in( $self, Cwd::getcwd(), 'src/plain.sh', "p=1\n", 'feat: plain' );
-    my ( $dev, $head ) = ( rev( $self, 'develop' ), rev( $self, 'HEAD' ) );
-    my $root = Cwd::getcwd();
-    my $r    = done( $self, $id );
-    $r->{all} =~ s/\Q$root\E//g;
-    my $after = rev( $self, 'HEAD' );
-    $self->ok_cmd( 'git', 'checkout', '-q', $prim );
-    $self->eq_or_die( $r->{exit}, 0, 'done succeeds', $r->{all} );
-    $self->eq_or_die( rev( $self, 'develop' ), $dev, 'develop is unchanged' );
-    $self->eq_or_die( $after, $head, 'HEAD is unchanged' );
-    $self->true_or_die( $r->{all} !~ /integrat/i, 'no integration is mentioned', $r->{all} );
-    return 1;
-}
+# FF: ff with two commits (P-52): a failed archive rolls back, a conflicting rebase aborts, aapp.autoRebase
+# refuses or rebases, and the parent's lock is waited for.
+act(
+    'A535',
+    [],
+    sub {
+        my ($self) = @_;
+        set( $self, 'aapp.integrate' => 'ff' );
+        my $r = wt_plan( $self, 52 );
+        commit_in( $self, wt_of('P-52'), target_of( 'P-52', 1 ), "w=1\n", 'feat: P-52 two' );
+        return $r;
+    }
+);
+act(
+    'A538',
+    ['A535'],
+    sub {
+        my ($self) = @_;
+        set( $self, 'aapp.integrate' => 'ff', 'aapp.autoRebase' => undef );
+        my $dev = rev( $self, 'develop' );
+        my $wt  = wt_of('P-52');
+        my $buf = trim( $self->ok_cmd( 'git', '-C', $wt, 'rev-parse', '--git-path', 'aapp_active_plan' )->{out} );
+        $buf = "$wt/$buf" if $buf !~ m{^/};
+        chmod( 0555, '.plans' ) or die "cannot lock .plans: $!\n";
+        my $r = eval { done( $self, 'P-52' ) };
+        my $error = $@;
+        chmod( 0755, '.plans' ) or die "cannot unlock .plans: $!\n";
+        die $error if !$r;
+        return with_facts(
+            $r,
+            dev_kept => rev( $self, 'develop' ) eq $dev ? 1 : 0,
+            bound    => trim( AAPP::Tests::read_text($buf) ),
+            where    => where_is('P-52'),
+        );
+    }
+);
+act(
+    'A539',
+    ['A538'],
+    sub {
+        my ($self) = @_;
+        set( $self, 'aapp.integrate' => 'ff', 'aapp.autoRebase' => 'true' );
+        my $sha = on_branch( $self, 'develop', target_of('P-52'), "conflict=1\n", 'conflict advance' );
+        my $r   = done( $self, 'P-52' );
+        set( $self, 'aapp.autoRebase' => undef );
+        return with_facts( $r, conflict => $sha, wt => -d wt_of('P-52') ? 1 : 0, status => status_of( $self, wt_of('P-52') ), where => where_is('P-52') );
+    }
+);
+act(
+    'A540',
+    ['A539'],
+    sub {
+        my ($self) = @_;
+        my $sha = $self->action('A539')->{facts}{conflict};
+        undo_on( $self, 'develop', $sha, target_of('P-52') );
+        return $self->ok_cmd( 'git', 'rev-parse', 'develop' );
+    }
+);
+act(
+    'A541',
+    ['A540'],
+    sub {
+        my ($self) = @_;
+        set( $self, 'aapp.integrate' => 'ff', 'aapp.autoRebase' => 'false' );
+        my $r = done( $self, 'P-52' );
+        set( $self, 'aapp.autoRebase' => undef );
+        return with_facts( $r, wt => -d wt_of('P-52') ? 1 : 0 );
+    }
+);
+act(
+    'A542',
+    ['A541'],
+    sub {
+        my ($self) = @_;
+        set( $self, 'aapp.integrate' => 'ff', 'aapp.autoRebase' => 'true' );
+        my $branch = branch_of('P-52');
+        my $other  = hold_lock( $self, "integrate/$MODULE", $$ );
+        my $lock   = lock_path( $self, 'integrate/develop' );
+        my $pid    = fork();
+        die "cannot fork the lock holder: $!\n" if !defined $pid;
+        if ( $pid == 0 ) {
+            File::Path::make_path($lock);
+            AAPP::Tests::write_text( "$lock/pid", "$$\n" );
+            sleep 3;
+            File::Path::remove_tree($lock);
+            POSIX::_exit(0);
+        }
+        Time::HiRes::sleep(0.5);
+        my $r = done( $self, 'P-52' );
+        waitpid( $pid, 0 );
+        File::Path::remove_tree($other);
+        set( $self, 'aapp.autoRebase' => undef );
+        return with_facts(
+            $r,
+            subjects => $self->ok_cmd( 'git', 'log', '-2', '--format=%s', 'develop' )->{out},
+            work     => show( $self, 'develop', target_of('P-52') ) . show( $self, 'develop', target_of( 'P-52', 1 ) ),
+            branch   => rev( $self, $branch ),
+            wt       => -d wt_of('P-52') ? 1 : 0,
+        );
+    }
+);
 
-sub test_hook_strategy_refuses_without_handler_then_delegates
-{
-    my ($self) = @_;
-    $self->ok_cmd( 'git', 'config', 'aapp.integrate', 'hook' );
-    my $id   = wt_plan( $self, 'hk' );
-    my ($n)  = $id =~ /([0-9]+)/;
-    my $file = pfile($id);
-    my $r    = done( $self, $id );
-    $self->true_or_die( $r->{exit} != 0 && index( $r->{all}, 'on-integrate' ) >= 0, 'without a handler done is refused', $r->{all} );
-    $self->file_exists_or_die($file);
-    File::Path::make_path($HOOKS);
-    AAPP::Tests::write_text( "$HOOKS/integ.sh",
-        "#!/usr/bin/env bash\np=\"\$(cat)\"\n[ -f \"\$AAPP_HOOK_FAIL\" ] && exit 1\nprintf \"%s\\n\" \"\$p\" > \"\$AAPP_HOOK_OUT\"\nexit 0\n" );
-    chmod( 0755, "$HOOKS/integ.sh" ) or die "cannot chmod the handler: $!\n";
-    my $line = $self->ok_cmd( 'aapp', 'hook-hash', "$HOOKS/integ.sh", 'on-integrate', '10', 'gate' )->{out};
-    AAPP::Tests::write_text( "$HOOKS/registry.tsv", join( '', map {"$_\n"} grep {/^on-integrate\t/} split( /\n/, $line ) ) );
-    local $ENV{AAPP_HOOK_OUT}  = Cwd::getcwd() . '/.git/integ.json';
-    local $ENV{AAPP_HOOK_FAIL} = Cwd::getcwd() . '/.git/integ.fail';
-    AAPP::Tests::write_text( $ENV{AAPP_HOOK_FAIL}, '' );
-    my $dev = rev( $self, 'develop' );
-    $r = done( $self, $id );
-    $self->true_or_die( $r->{exit} != 0, 'a failing handler fails done', $r->{all} );
-    $self->true_or_die( pfile($id) =~ m{/done/}, 'after archiving' );
-    unlink( $ENV{AAPP_HOOK_FAIL} ) or die "cannot remove the fail flag: $!\n";
-    $r = done( $self, $id, 'integrate' );
-    $self->eq_or_die( $r->{exit}, 0, 'the retry with integrate succeeds', $r->{all} );
-    my $json = AAPP::Tests::read_text( $ENV{AAPP_HOOK_OUT} );
-    $self->true_or_die( index( $json, qq{"plan_branch": "plan/P$n-hk"} ) >= 0, 'the handler gets the plan branch', $json );
-    $self->true_or_die( index( $json, '"target_branch": "develop"' ) >= 0,     'and the target branch',            $json );
-    $self->eq_or_die( rev( $self, 'develop' ), $dev, 'the kit merges nothing itself' );
-    $self->true_or_die( -d wt_of($id), 'and keeps the worktree' );
-    return 1;
-}
-
-# Usage     : my $flags = group_setup($self)
-# Purpose   : The group tests' project: module/m beside develop, ff integration, and a pre-done recorder
-#             that, for the group named in <flags>/gi-group, writes what the gate saw to <flags>/gi-gate
-#             and vetoes while <flags>/gi-veto exists.
-# Returns   : The flags folder.
-sub group_setup
-{
-    my ($self) = @_;
-    my $flags = Cwd::getcwd() . '/.git';
-    my $root  = Cwd::getcwd();
-    $self->ok_cmd( 'git', 'branch', 'module/m' );
-    $self->ok_cmd( 'git', 'config', 'aapp.integrate', 'ff' );
-    File::Path::make_path($HOOKS);
-    AAPP::Tests::write_text( "$HOOKS/rec.sh", <<"EOF" );
+# G: group P-56 on module/auth, with a pre-done recorder that, for P-56, writes what the gate saw to
+# .git/gi-gate and vetoes while .git/gi-veto exists.
+act(
+    'A545',
+    [],
+    sub {
+        my ($self) = @_;
+        my $root = Cwd::getcwd();
+        my $flags = "$root/.git";
+        module_on_develop($self);
+        AAPP::Tests::write_text( "$flags/gi-group", "$GROUP\n" );
+        return register_hook( $self, 'rec.sh', <<"EOF", 'pre-done', '30' );
 #!/usr/bin/env bash
 p="\$(cat)"
 id="\$(printf '%s' "\$p" | sed -nE 's/.*"plan_id": *"([^"]*)".*/\\1/p' | head -1)"
@@ -384,251 +702,469 @@ wt="\$(printf '%s' "\$p" | sed -nE 's/.*"worktree": *"([^"]*)".*/\\1/p' | head -
 ch="\$(printf '%s' "\$p" | sed -nE 's/.*"commit_hash": *"([^"]*)".*/\\1/p' | head -1)"
 [ "\$id" = "\$(cat "$flags/gi-group" 2>/dev/null)" ] || exit 0
 { echo "wt=\$wt"
-  grep -q GROUP-ARCH "\$wt/ARCHITECTURE.md" 2>/dev/null && echo arch=yes || echo arch=no
-  grep -q GROUP-MAP "$root/.agents/CODEMAP.md" && echo map=yes || echo map=no
+  grep -q 'Seed K 56 Architecture' "\$wt/ARCHITECTURE.md" 2>/dev/null && echo arch=yes || echo arch=no
+  grep -q 'Seed K 56 Codemap' "$root/.agents/CODEMAP.md" && echo map=yes || echo map=no
   [ -f "\$wt/src/moved.sh" ] && echo moved=yes || echo moved=no
   echo "ch=\$ch"; echo "head=\$(git -C "\$wt" rev-parse HEAD 2>/dev/null)"; } > "$flags/gi-gate"
 [ ! -f "$flags/gi-veto" ]
 EOF
-    chmod( 0755, "$HOOKS/rec.sh" ) or die "cannot chmod the recorder: $!\n";
-    my $line = $self->ok_cmd( 'aapp', 'hook-hash', "$HOOKS/rec.sh", 'pre-done', '30', 'gate' )->{out};
-    AAPP::Tests::write_text( "$HOOKS/registry.tsv", join( '', map {"$_\n"} grep {/^pre-done\t/} split( /\n/, $line ) ) );
-    return $flags;
-}
-
-# Usage     : my $id = g_plan($self, $flags, $slug, $parent)
-# Purpose   : A started group with one ARCHITECTURE.md and one CODEMAP.md section and its changelog line,
-#             named as the recorder's group.
-# Returns   : Its id.
-sub g_plan
-{
-    my ( $self, $flags, $slug, $parent ) = @_;
-    my $id = 'P-' . trim( $self->ok_cmd( 'git', 'config', 'aapp.planId' )->{out} );
-    $self->ok_cmd( 'aapp', 'draft', $slug, 'group' );
-    my $file = pfile($id);
-    my $sections = "### ARCHITECTURE.md\n````markdown\n## Group Arch $slug\nGROUP-ARCH\n````\n### .agents/CODEMAP.md\n````markdown\n## Group Map $slug\nGROUP-MAP\n````\n";
-    my ( @out, $skip );
-    foreach my $line ( split( /\n/, AAPP::Tests::read_text($file) ) ) {
-        if ( $line =~ /^## Architecture & Codemap/ ) {
-            push @out, $line, split( /\n/, $sections );
-            $skip = 1;
-            next;
-        }
-        $skip = 0 if $line =~ /^## /;
-        push @out, $line if !$skip;
     }
-    my $text = join( "\n", @out ) . "\n";
-    $text =~ s/^\* \*\*Changelog:\*\*.*$/* **Changelog:** Added: umbrella $slug/m;
-    $text =~ s/^\* \[ \] \*\*Question/* [x] **Question/mg;
-    AAPP::Tests::write_text( $file, $text );
-    $self->ok_cmd( 'aapp', 'refine', $id, 'sections' );
-    $self->ok_cmd( 'aapp', 'freeze', $id );
-    $self->ok_cmd( 'aapp', 'start', $id, 'base', $parent );
-    AAPP::Tests::write_text( "$flags/gi-group", "$id\n" );
-    return $id;
-}
+);
+act(
+    'A546',
+    ['A545'],
+    sub {
+        my ($self) = @_;
+        my $r = verb_ok( $self, 'start', $GROUP, 'base', $MODULE );
+        $self->ported_events( 'start', sub { $self->event_or_die( $r, 'start', 'start', id => $GROUP, kind => 'group', base_branch => $MODULE ) } );
+        return $r;
+    }
+);
+act(
+    'A547',
+    ['A546'],
+    sub {
+        my ($self) = @_;
+        my $r = verb_ok( $self, 'start', 'P-57' );
+        $self->ported_events( 'start', sub { $self->event_or_die( $r, 'start', 'start', id => 'P-57', group => $GROUP ) } );
+        commit_in( $self, wt_of('P-57'), target_of('P-57'), "v=1\n", 'feat: P-57' );
+        return $r;
+    }
+);
+act(
+    'A549',
+    ['A547'],
+    sub {
+        my ($self) = @_;
+        set( $self, 'aapp.integrate' => 'ff' );
+        my $r = done( $self, 'P-57' );
+        return with_facts( $r, feature => show( $self, feature_of($GROUP), target_of('P-57') ), parent => show( $self, $MODULE, target_of('P-57') ) );
+    }
+);
+act(
+    'A550',
+    ['A549'],
+    sub {
+        my ($self) = @_;
+        my $r = verb_ok( $self, 'start', 'P-59' );
+        commit_in( $self, wt_of('P-59'), target_of('P-59'), "v=1\n", 'feat: P-59' );
+        return $r;
+    }
+);
+act(
+    'A552',
+    ['A550'],
+    sub {
+        my ($self) = @_;
+        set( $self, 'aapp.integrate' => 'ff' );
+        my ( $mod, $fb ) = ( rev( $self, $MODULE ), rev( $self, feature_of($GROUP) ) );
+        my $r = done( $self, $GROUP );
+        return with_facts(
+            $r,
+            mod_kept => rev( $self, $MODULE ) eq $mod ? 1 : 0,
+            fb_kept  => rev( $self, feature_of($GROUP) ) eq $fb ? 1 : 0,
+            where    => where_is($GROUP),
+        );
+    }
+);
+act( 'A553', ['A552'], sub { set( $_[0], 'aapp.integrate' => 'ff' ); done_ok( $_[0], 'P-59' ) } );
+act( 'A554', ['A553'], sub { done_ok( $_[0], $AMEND, 'integrate', 'ff' ) } );
+act(
+    'A555',
+    ['A554'],
+    sub {
+        my ($self) = @_;
+        set( $self, 'aapp.integrate' => 'ff' );
+        my $prim = current($self);
+        my $sha  = on_branch( $self, $MODULE, target_of('P-57'), "conflict=1\n", 'conflicting' );
+        my $fb   = rev( $self, feature_of($GROUP) );
+        my $r    = done( $self, $GROUP );
+        return with_facts(
+            $r,
+            conflict => $sha,
+            mod_kept => rev( $self, $MODULE ) eq $sha ? 1 : 0,
+            fb_kept  => rev( $self, feature_of($GROUP) ) eq $fb ? 1 : 0,
+            where    => where_is($GROUP),
+            back     => current($self) eq $prim ? 1 : 0,
+            map      => AAPP::Tests::read_text('.agents/CODEMAP.md') =~ /Seed K 56 Codemap/ ? 1 : 0,
+        );
+    }
+);
+act(
+    'A556',
+    ['A555'],
+    sub {
+        my ($self) = @_;
+        my $sha = $self->action('A555')->{facts}{conflict};
 
-# Usage     : my $id = g_member($self, $slug, $group)
-# Purpose   : A member started into the group with src/<slug>.sh committed.
-# Returns   : Its id.
-sub g_member
-{
-    my ( $self, $slug, $group ) = @_;
-    my $id = 'P-' . trim( $self->ok_cmd( 'git', 'config', 'aapp.planId' )->{out} );
-    $self->ok_cmd( 'aapp', 'draft', $slug, 'group', $group );
-    prep( $self, pfile($id), "$slug.sh", undef );
-    $self->ok_cmd( 'aapp', 'freeze-start', $id );
-    commit_in( $self, wt_of($id), "src/$slug.sh", "v=1\n", "feat: $slug" );
-    return $id;
-}
+        # Put back, not undone by a new commit: a moved parent would be merged into the feature branch
+        # before the gate, and A557's veto must find the feature branch as the members left it.
+        if ( rev( $self, $MODULE ) eq $sha ) {
+            $self->ok_cmd( 'git', 'branch', '-f', $MODULE, "$sha~1" );
+        } else {
+            undo_on( $self, $MODULE, $sha, target_of('P-57') );
+        }
+        return $self->ok_cmd( 'git', 'rev-parse', $MODULE );
+    }
+);
+act(
+    'A557',
+    ['A556'],
+    sub {
+        my ($self) = @_;
+        set( $self, 'aapp.integrate' => 'ff' );
+        my $veto = Cwd::getcwd() . '/.git/gi-veto';
+        my $fb   = rev( $self, feature_of($GROUP) );
+        AAPP::Tests::write_text( $veto, '' );
+        my $r = eval { done( $self, $GROUP ) };
+        my $error = $@;
+        unlink($veto) or die "cannot remove the veto: $!\n";
+        die $error if !$r;
+        return with_facts( $r, fb_kept => rev( $self, feature_of($GROUP) ) eq $fb ? 1 : 0, where => where_is($GROUP), status => status_of( $self, wt_of($GROUP) ) );
+    }
+);
+act(
+    'A558',
+    ['A557'],
+    sub {
+        my ($self) = @_;
+        set( $self, 'aapp.integrate' => 'ff' );
+        my $hook = AAPP::Tests::read_text('.githooks/pre-commit');
+        AAPP::Tests::write_text( '.githooks/pre-commit', "#!/usr/bin/env bash\nexit 1\n" );
+        my $r = eval { done( $self, $GROUP ) };
+        my $error = $@;
+        AAPP::Tests::write_text( '.githooks/pre-commit', $hook );
+        die $error if !$r;
+        return with_facts( $r, status => status_of( $self, wt_of($GROUP) ) );
+    }
+);
+act(
+    'A559',
+    ['A558'],
+    sub {
+        my ($self) = @_;
+        set( $self, 'aapp.integrate' => 'ff' );
+        on_branch( $self, $MODULE, 'src/moved.sh', "m=1\n", 'parent moved' );
+        my $text = AAPP::Tests::read_text( pfile('P-57') );
+        my ($asha) = $text =~ /^- `([0-9a-f]+)`/m;
+        ($asha) = $text =~ /Commits:\*\* `([0-9a-f]+)`/ if !defined $asha;
+        my $r = done( $self, $GROUP );
+        return with_facts(
+            $r,
+            members   => show( $self, $MODULE, target_of('P-57') ) . show( $self, $MODULE, target_of('P-59') ),
+            feature   => rev( $self, feature_of($GROUP) ),
+            in_parent => defined $asha && $self->run_cmd( 'git', 'merge-base', '--is-ancestor', $asha, $MODULE )->{exit} == 0 ? 1 : 0,
+            where     => where_is($GROUP),
+            gate      => AAPP::Tests::read_text('.git/gi-gate'),
+            root      => Cwd::getcwd(),
+            moved     => has_file( $self, $MODULE, 'src/moved.sh' ),
+            arch      => show( $self, $MODULE, 'ARCHITECTURE.md' ),
+            map       => AAPP::Tests::read_text('.agents/CODEMAP.md'),
+            map_state => $self->ok_cmd( 'git', '-C', '.agents', 'status', '--porcelain', 'CODEMAP.md' )->{out},
+            changelog => show( $self, $MODULE, 'CHANGELOG.md' ),
+        );
+    }
+);
 
-# Usage     : g_amend_done($self, $group)
-# Purpose   : Archives the group's amendments member (drafted and started with the group, empty here).
-# Returns   : 1
-sub g_amend_done
+sub test_manual_default_archives_without_integrating
 {
-    my ( $self, $group ) = @_;
-    my ($n) = $group =~ /([0-9]+)/;
-    my $r = done( $self, 'P-' . ( $n + 1 ), 'integrate', 'ff' );
-    $self->eq_or_die( $r->{exit}, 0, 'the amendments member is archived', $r->{all} );
+    my ($self) = @_;
+    repo($self);
+    my $r = $self->action('A502');
+    my $f = $r->{facts};
+    $self->eq_or_die( $r->{exit}, 0, 'done succeeds', all($r) );
+    $self->eq_or_die( $f->{unset},    1,      'no setting: the kit default, manual' );
+    $self->eq_or_die( $f->{dev_kept}, 1,      'nothing is integrated' );
+    $self->eq_or_die( $f->{wt},       1,      'the worktree stays' );
+    $self->eq_or_die( $f->{where},    'done', 'the plan is archived' );
+    $self->true_or_die( index( all($r), 'aapp done P-54 integrate' ) >= 0, 'the integrate advice is printed', all($r) );
+    done_events( $self, $r, id => 'P-54', integrate => 'manual', worktree_removed => 0 );
     return 1;
 }
 
-# Usage     : on_worktree($self, $branch, $file, $text, $message)
-# Purpose   : Commits a file on a branch through a temporary worktree.
-# Returns   : 1
-sub on_worktree
+sub test_squash_integrates_with_trailers_and_cleans_up
 {
-    my ( $self, $branch, $file, $text, $message ) = @_;
-    my $tmp = Cwd::getcwd() . '/.git/tmp-wt';
-    $self->ok_cmd( 'git', 'worktree', 'add', '-q', $tmp, $branch );
-    File::Path::make_path("$tmp/src");
-    AAPP::Tests::write_text( "$tmp/$file", $text );
-    $self->ok_cmd( 'git', '-C', $tmp, 'add', $file );
-    $self->ok_cmd( 'git', '-C', $tmp, 'commit', '-qm', $message, '--no-verify' );
-    $self->ok_cmd( 'git', 'worktree', 'remove', $tmp );
+    my ($self) = @_;
+    repo($self);
+    my $r = $self->action('A509');
+    my $f = $r->{facts};
+    $self->eq_or_die( $r->{exit}, 0, 'done succeeds after the rebase', all($r) );
+    $self->match_or_die( $f->{work},    qr/^v=1$/m,               'the work is on develop' );
+    $self->match_or_die( $f->{message}, qr/^Plan-ID: P-50$/m,     'the Plan-ID trailer' );
+    $self->match_or_die( $f->{message}, qr/^Plan-Parent: develop$/m, 'the Plan-Parent trailer' );
+    $self->eq_or_die( $f->{wt},     0,  'the worktree is removed' );
+    $self->eq_or_die( $f->{branch}, '', 'the branch is removed' );
+    $self->eq_or_die( $f->{back},   1,  'the main checkout is back on its branch' );
+    $self->eq_or_die( $f->{status}, '', 'and clean' );
+    done_events( $self, $r, id => 'P-50', integrate => 'squash', parent_branch => 'develop', worktree_removed => 1 );
+    return 1;
+}
+
+sub test_integrates_into_module_parent_not_develop
+{
+    my ($self) = @_;
+    repo($self);
+    my $r = $self->action('A512');
+    my $f = $r->{facts};
+    $self->eq_or_die( $r->{exit}, 0, 'done succeeds', all($r) );
+    $self->match_or_die( $f->{work}, qr/^v=1$/m, 'the work lands on module/auth' );
+    $self->eq_or_die( $f->{dev_kept}, 1, 'not on develop' );
+    $self->match_or_die( $f->{message}, qr/^Plan-Parent: module\/auth$/m, 'naming its parent' );
+    done_events( $self, $r, id => 'P-51', integrate => 'squash', parent_branch => $MODULE );
+    return 1;
+}
+
+sub test_ff_keeps_microcommits_and_deletes_branch
+{
+    my ($self) = @_;
+    repo($self);
+    my $r = $self->action('A542');
+    my $f = $r->{facts};
+    $self->eq_or_die( $r->{exit}, 0, 'done succeeds', all($r) );
+    $self->eq_or_die( $f->{subjects}, "feat: P-52 two\nfeat: P-52\n", 'both commits are kept on develop' );
+    $self->eq_or_die( $f->{branch},   '',                             'the branch is deleted' );
+    $self->eq_or_die( $f->{wt},       0,                              'the worktree is removed' );
+    done_events( $self, $r, id => 'P-52', integrate => 'ff', parent_branch => 'develop', worktree_removed => 1 );
+    return 1;
+}
+
+sub test_preflight_failure_archives_nothing
+{
+    my ($self) = @_;
+    repo($self);
+    my $r = $self->action('A507');
+    $self->true_or_die( $r->{exit} != 0, 'done is refused' );
+    $self->match_or_die( all($r), qr/rebase/i, 'asking for a rebase' );
+    $self->eq_or_die( $r->{facts}{where},      'current', 'the plan stays current' );
+    $self->eq_or_die( $r->{facts}{plans_kept}, 1,         'nothing is committed' );
+    $self->ported_events( 'done', sub { $self->no_event_or_die( $r, 'done', 'done' ) } );
+    return 1;
+}
+
+sub test_hotfix_cap_vetoes_without_override
+{
+    my ($self) = @_;
+    repo($self);
+    my $refused = $self->action('A517');
+    $self->eq_or_die( $refused->{facts}{hotfixes}, 1, 'the plan has three hotfixes' );
+    $self->true_or_die( $refused->{exit} != 0, 'done is refused past the cap' );
+    $self->true_or_die( index( all($refused), 'override-hotfix-cap' ) >= 0, 'naming the override', all($refused) );
+    $self->ported_events(
+        'done',
+        sub {
+            $self->event_or_die( $refused, 'health', 'veto', pair => 'hotfix_cap', file => qr{P53-} );
+            $self->no_event_or_die( $refused, 'done', 'done' );
+        }
+    );
+    my $r = $self->action('A518');
+    $self->eq_or_die( $r->{exit}, 0, 'the override integrates', all($r) );
+    $self->match_or_die( $r->{facts}{work}, qr/^v=1$/m, 'the work is on develop' );
+    done_events( $self, $r, id => 'P-53', integrate => 'squash' );
+    return 1;
+}
+
+sub test_ignored_files_refuse_cleanup_then_quarantine
+{
+    my ($self) = @_;
+    repo($self);
+    my $r = $self->action('A512');
+    $self->eq_or_die( $r->{exit}, 0, 'done integrates', all($r) );
+    $self->match_or_die( $r->{facts}{work}, qr/^v=1$/m, 'the work is on module/auth' );
+    $self->eq_or_die( $r->{facts}{env}, 1, 'the worktree is kept' );
+    $self->true_or_die( index( all($r), '.env' ) >= 0 && index( all($r), 'force-cleanup' ) >= 0, 'naming the file and force-cleanup', all($r) );
+    done_events( $self, $r, id => 'P-51', integrate => 'squash', worktree_removed => 0 );
+    my $retry = $self->action('A513');
+    my $f     = $retry->{facts};
+    $self->eq_or_die( $retry->{exit}, 0, 'the retry succeeds', all($retry) );
+    $self->eq_or_die( $f->{mod_kept},   1,             'without merging again' );
+    $self->eq_or_die( $f->{wt},         0,             'the worktree is cleaned up' );
+    $self->eq_or_die( $f->{quarantine}, "SECRET=1\n",  'the file is in quarantine' );
+    done_events( $self, $retry, id => 'P-51', worktree_removed => 1 );
+    return 1;
+}
+
+sub test_no_integrate_token_archives_only
+{
+    my ($self) = @_;
+    repo($self);
+    my $r = $self->action('A522');
+    $self->eq_or_die( $r->{exit}, 0, 'done succeeds', all($r) );
+    $self->eq_or_die( $r->{facts}{dev_kept}, 1, 'the parent is left' );
+    $self->eq_or_die( $r->{facts}{wt},       1, 'and the worktree' );
+    done_events( $self, $r, id => 'P-55', worktree_removed => 0 );
+    return 1;
+}
+
+sub test_plan_without_worktree_never_integrated
+{
+    my ($self) = @_;
+    repo($self);
+    my $r = $self->action('A525');
+    my $f = $r->{facts};
+    $self->eq_or_die( $r->{exit}, 0, 'done succeeds', all($r) );
+    $self->eq_or_die( $f->{dev_kept},  1, 'develop is unchanged' );
+    $self->eq_or_die( $f->{head_kept}, 1, 'HEAD is unchanged' );
+    $self->eq_or_die( $f->{integrat},  0, 'no integration is mentioned' );
+    done_events( $self, $r, id => 'P-60', worktree_removed => 0 );
+    return 1;
+}
+
+sub test_hook_strategy_refuses_without_handler_then_delegates
+{
+    my ($self) = @_;
+    repo($self);
+    my $r = $self->action('A532');
+    $self->true_or_die( $r->{exit} != 0 && index( all($r), 'on-integrate' ) >= 0, 'without a handler done is refused', all($r) );
+    $self->eq_or_die( $r->{facts}{where}, 'current', 'the plan stays current' );
+    $r = $self->action('A533');
+    $self->true_or_die( $r->{exit} != 0, 'a failing handler fails done', all($r) );
+    $self->eq_or_die( $r->{facts}{where}, 'done', 'after archiving' );
+    $self->ported_events( 'done', sub { $self->event_or_die( $r, 'hook', 'dispatch', name => 'on-integrate', called => 1, status => 'failed' ) } );
+    $r = $self->action('A534');
+    my $f = $r->{facts};
+    $self->eq_or_die( $r->{exit}, 0, 'the retry with integrate succeeds', all($r) );
+    $self->true_or_die( AAPP::Tests::json_holds( $f->{payload}, qq{"plan_branch": "$f->{branch}"} ), 'the handler gets the plan branch', $f->{payload} );
+    $self->true_or_die( AAPP::Tests::json_holds( $f->{payload}, '"target_branch": "develop"' ),      'and the target branch',            $f->{payload} );
+    $self->eq_or_die( $f->{dev_kept}, 1, 'the kit merges nothing itself' );
+    $self->eq_or_die( $f->{wt},       1, 'and keeps the worktree' );
+    $self->ported_events( 'done', sub { $self->event_or_die( $r, 'hook', 'dispatch', name => 'on-integrate', called => 1, status => 'ok' ) } );
+    done_events( $self, $r, id => 'P-61', integrate => 'hook', worktree_removed => 0 );
     return 1;
 }
 
 sub test_member_integrates_into_feature_branch
 {
     my ($self) = @_;
-    my $flags = group_setup($self);
-    my $g     = g_plan( $self, $flags, 'grp', 'module/m' );
-    my $a     = g_member( $self, 'mem-a', $g );
-    my $r     = done( $self, $a );
-    $self->eq_or_die( $r->{exit}, 0, 'the member is done', $r->{all} );
-    $self->true_or_die( has_file( $self, 'feature/grp', 'src/mem-a.sh' ), 'its work is on the feature branch' );
-    $self->true_or_die( !has_file( $self, 'module/m', 'src/mem-a.sh' ),  'not on the parent' );
+    repo($self);
+    my $r = $self->action('A549');
+    $self->eq_or_die( $r->{exit}, 0, 'the member is done', all($r) );
+    $self->match_or_die( $r->{facts}{feature}, qr/^v=1$/m, 'its work is on the feature branch' );
+    $self->true_or_die( $r->{facts}{parent} !~ /^v=1$/m, 'not on the parent' );
+    done_events( $self, $r, id => 'P-57', parent_branch => feature_of($GROUP) );
     return 1;
 }
 
 sub test_group_done_refuses_open_member
 {
     my ($self) = @_;
-    my $flags = group_setup($self);
-    my $g     = g_plan( $self, $flags, 'grp', 'module/m' );
-    my $a     = g_member( $self, 'mem-a', $g );
-    $self->eq_or_die( done( $self, $a )->{exit}, 0, 'the first member is done' );
-    my $b = g_member( $self, 'mem-b', $g );
-    my ( $mod, $fb ) = ( rev( $self, 'module/m' ), rev( $self, 'feature/grp' ) );
-    my $r = done( $self, $g );
-    $self->true_or_die( $r->{exit} != 0 && index( $r->{all}, $b ) >= 0, 'the group is refused, naming the open member', $r->{all} );
-    $self->eq_or_die( rev( $self, 'module/m' ),    $mod, 'the parent is unchanged' );
-    $self->eq_or_die( rev( $self, 'feature/grp' ), $fb,  'the feature branch is unchanged' );
-    $self->true_or_die( pfile($g) =~ m{/current/}, 'the group stays current' );
+    repo($self);
+    my $r = $self->action('A552');
+    my $f = $r->{facts};
+    $self->true_or_die( $r->{exit} != 0 && index( all($r), 'P-59' ) >= 0, 'the group is refused, naming the open member', all($r) );
+    $self->eq_or_die( $f->{mod_kept}, 1,         'the parent is unchanged' );
+    $self->eq_or_die( $f->{fb_kept},  1,         'the feature branch is unchanged' );
+    $self->eq_or_die( $f->{where},    'current', 'the group stays current' );
+    $self->ported_events( 'done', sub { $self->no_event_or_die( $r, 'group', 'docs' ) } );
     return 1;
 }
 
 sub test_group_done_gates_merges_and_writes_docs
 {
     my ($self) = @_;
-    my $flags = group_setup($self);
-    my $g     = g_plan( $self, $flags, 'grp', 'module/m' );
-    my $a     = g_member( $self, 'mem-a', $g );
-    $self->eq_or_die( done( $self, $a )->{exit}, 0, 'member a is done' );
-    my $b = g_member( $self, 'mem-b', $g );
-    $self->eq_or_die( done( $self, $b )->{exit}, 0, 'member b is done' );
-    on_worktree( $self, 'module/m', 'src/moved.sh', "m=1\n", 'parent moved' );
-    my $text = AAPP::Tests::read_text( pfile($a) );
-    my ($asha) = $text =~ /^- `([0-9a-f]+)`/m;
-    ($asha) = $text =~ /Commits:\*\* `([0-9a-f]+)`/ if !defined $asha;
-    g_amend_done( $self, $g );
-    my $r    = done( $self, $g );
-    my $gate = AAPP::Tests::read_text("$flags/gi-gate");
-    $self->eq_or_die( $r->{exit}, 0, 'the group is done', $r->{all} );
-    $self->true_or_die( has_file( $self, 'module/m', 'src/mem-a.sh' ) && has_file( $self, 'module/m', 'src/mem-b.sh' ), 'both members are on the parent' );
-    $self->eq_or_die( rev( $self, 'feature/grp' ), '', 'the feature branch is gone' );
-    $self->true_or_die( defined $asha && $self->run_cmd( 'git', 'merge-base', '--is-ancestor', $asha, 'module/m' )->{exit} == 0, "member a's commit is in the parent" );
-    $self->true_or_die( pfile($g) =~ m{/done/}, 'the group is archived' );
-    my $root = Cwd::getcwd();
-    $self->match_or_die( $gate, qr/^wt=\Q$root\E\//m, 'the gate ran in the project' );
-    $self->true_or_die( $gate =~ /^moved=yes$/m && has_file( $self, 'module/m', 'src/moved.sh' ), 'the moved parent was merged in before the gate', $gate );
+    repo($self);
+    my $r    = $self->action('A559');
+    my $f    = $r->{facts};
+    my $gate = $f->{gate};
+    $self->eq_or_die( $r->{exit}, 0, 'the group is done', all($r) );
+    $self->eq_or_die( $f->{members}, "v=1\nv=1\n", 'both members are on the parent' );
+    $self->eq_or_die( $f->{feature},   '',     'the feature branch is gone' );
+    $self->eq_or_die( $f->{in_parent}, 1,      "member P-57's commit is in the parent" );
+    $self->eq_or_die( $f->{where},     'done', 'the group is archived' );
+    $self->match_or_die( $gate, qr/^wt=\Q$f->{root}\E\//m, 'the gate ran in the project' );
+    $self->true_or_die( $gate =~ /^moved=yes$/m && $f->{moved}, 'the moved parent was merged in before the gate', $gate );
     $self->true_or_die( $gate =~ /^arch=no$/m && $gate =~ /^map=no$/m, 'the docs come after the gate', $gate );
     my ($gch)   = $gate =~ /^ch=(.*)$/m;
     my ($ghead) = $gate =~ /^head=(.*)$/m;
     $self->true_or_die( defined $gch && $gch ne '' && index( $ghead // '', $gch ) == 0, 'the gate ran on the head it names', $gate );
-    $self->match_or_die( $self->ok_cmd( 'git', 'show', 'module/m:ARCHITECTURE.md' )->{out}, qr/GROUP-ARCH/, 'the ARCHITECTURE.md section is committed' );
-    $self->match_or_die( AAPP::Tests::read_text('.agents/CODEMAP.md'), qr/GROUP-MAP/, 'the CODEMAP.md section is written' );
-    $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.agents', 'status', '--porcelain', 'CODEMAP.md' )->{out}, '', 'and committed' );
-    my @lines = split( /\n/, $r->{all} );
+    $self->match_or_die( $f->{arch}, qr/^## Seed K 56 Architecture$/m, 'the ARCHITECTURE.md section is committed' );
+    $self->match_or_die( $f->{map},  qr/^## Seed K 56 Codemap$/m,      'the CODEMAP.md section is written' );
+    $self->eq_or_die( $f->{map_state}, '', 'and committed' );
+    my @lines = split( /\n/, all($r) );
     my ($map_at)   = grep { $lines[$_] =~ /CODEMAP\.md/ } 0 .. $#lines;
     my ($clean_at) = grep { $lines[$_] =~ /\[Cleanup\]/ } 0 .. $#lines;
-    $self->true_or_die( defined $map_at && defined $clean_at && $map_at < $clean_at && $lines[-1] =~ /\[Cleanup\]/, 'cleanup comes last', $r->{all} );
-    my $changelog = $self->ok_cmd( 'git', 'show', 'module/m:CHANGELOG.md' )->{out};
-    $self->true_or_die( index( $changelog, "umbrella grp (`$g`)" ) >= 0 && index( $changelog, "(`$a`)" ) >= 0, 'the umbrella changelog entry', $changelog );
+    $self->true_or_die( defined $map_at && defined $clean_at && $map_at < $clean_at && $lines[-1] =~ /\[Cleanup\]/, 'cleanup comes last', all($r) );
+    $self->true_or_die( index( $f->{changelog}, "Seed K 56 (`$GROUP`)" ) >= 0 && index( $f->{changelog}, '(`P-57`)' ) >= 0, 'the umbrella changelog entry', $f->{changelog} );
+    $self->ported_events(
+        'done',
+        sub {
+            $self->event_or_die( $r, 'hook',  'dispatch', name => 'pre-done', called => 1, status => 'ok' );
+            $self->event_or_die( $r, 'group', 'docs', group_id => $GROUP, action => 'apply' );
+            $self->event_or_die( $r, 'done',  'done', id => $GROUP, kind => 'group', parent_branch => $MODULE, worktree_removed => 1 );
+        }
+    );
     return 1;
 }
 
 sub test_group_done_conflict_refuses_unchanged
 {
     my ($self) = @_;
-    my $prim  = current($self);
-    my $flags = group_setup($self);
-    my $g     = g_plan( $self, $flags, 'grp-two', 'develop' );
-    my $c     = g_member( $self, 'mem-c', $g );
-    $self->eq_or_die( done( $self, $c )->{exit}, 0, 'the member is done' );
-    g_amend_done( $self, $g );
-    on_worktree( $self, 'develop', 'src/mem-c.sh', "conflict=1\n", 'conflicting' );
-    my ( $dev, $fb ) = ( rev( $self, 'develop' ), rev( $self, 'feature/grp-two' ) );
-    my $r = done( $self, $g );
-    $self->true_or_die( $r->{exit} != 0, 'the group is refused', $r->{all} );
-    $self->eq_or_die( rev( $self, 'develop' ),         $dev, 'the parent is unchanged' );
-    $self->eq_or_die( rev( $self, 'feature/grp-two' ), $fb,  'the feature branch is unchanged' );
-    $self->true_or_die( pfile($g) =~ m{/current/}, 'the group stays current' );
-    $self->eq_or_die( current($self), $prim, 'the main checkout is on its branch' );
-    $self->true_or_die( AAPP::Tests::read_text('.agents/CODEMAP.md') !~ /Group Map grp-two/, 'no CODEMAP.md section is written' );
+    repo($self);
+    my $r = $self->action('A555');
+    my $f = $r->{facts};
+    $self->true_or_die( $r->{exit} != 0, 'the group is refused', all($r) );
+    $self->eq_or_die( $f->{mod_kept}, 1,         'the parent is unchanged' );
+    $self->eq_or_die( $f->{fb_kept},  1,         'the feature branch is unchanged' );
+    $self->eq_or_die( $f->{where},    'current', 'the group stays current' );
+    $self->eq_or_die( $f->{back},     1,         'the main checkout is on its branch' );
+    $self->eq_or_die( $f->{map},      0,         'no CODEMAP.md section is written' );
+    $self->ported_events( 'done', sub { $self->no_event_or_die( $r, 'group', 'docs' ) } );
     return 1;
 }
 
 sub test_group_done_commits_nothing_before_every_check_passed
 {
     my ($self) = @_;
-    my $flags = group_setup($self);
-    my $g     = g_plan( $self, $flags, 'grp-three', 'module/m' );
-    my $d     = g_member( $self, 'mem-d', $g );
-    $self->eq_or_die( done( $self, $d )->{exit}, 0, 'the member is done' );
-    g_amend_done( $self, $g );
-    my $gwt = wt_of($g);
-    AAPP::Tests::write_text( "$flags/gi-veto", '' );
-    my $fb = rev( $self, 'feature/grp-three' );
-    my $r  = done( $self, $g );
-    unlink("$flags/gi-veto") or die "cannot remove the veto: $!\n";
-    $self->true_or_die( $r->{exit} != 0, 'a gate veto refuses', $r->{all} );
-    $self->eq_or_die( rev( $self, 'feature/grp-three' ), $fb, 'the feature branch is unchanged' );
-    $self->true_or_die( pfile($g) =~ m{/current/}, 'the group stays current' );
-    $self->eq_or_die( $self->run_cmd( 'git', '-C', $gwt, 'status', '--porcelain' )->{out}, '', 'its worktree is clean' );
-    my $hook = AAPP::Tests::read_text('.githooks/pre-commit');
-    AAPP::Tests::write_text( '.githooks/pre-commit', "#!/usr/bin/env bash\nexit 1\n" );
-    $r = done( $self, $g );
-    AAPP::Tests::write_text( '.githooks/pre-commit', $hook );
-    my $dirty = $self->run_cmd( 'git', '-C', $gwt, 'status', '--porcelain' )->{out};
-    $self->true_or_die( $r->{exit} != 0 && index( $r->{all}, "Could not commit the group's ARCHITECTURE.md" ) >= 0, 'a refused docs commit refuses', $r->{all} );
-    $self->eq_or_die( $dirty, '', 'leaving the worktree clean' );
-    $r = done( $self, $g );
-    $self->eq_or_die( $r->{exit}, 0, 'the next run lands it', $r->{all} );
-    $self->match_or_die( $self->ok_cmd( 'git', 'show', 'module/m:ARCHITECTURE.md' )->{out}, qr/Group Arch grp-three/, 'with its section' );
+    repo($self);
+    my $r = $self->action('A557');
+    $self->true_or_die( $r->{exit} != 0, 'a gate veto refuses', all($r) );
+    $self->eq_or_die( $r->{facts}{fb_kept}, 1,         'the feature branch is unchanged' );
+    $self->eq_or_die( $r->{facts}{where},   'current', 'the group stays current' );
+    $self->eq_or_die( $r->{facts}{status},  '',        'its worktree is clean' );
+    $self->ported_events( 'done', sub { $self->event_or_die( $r, 'hook', 'dispatch', name => 'pre-done', status => 'veto' ) } );
+    $r = $self->action('A558');
+    $self->true_or_die( $r->{exit} != 0 && index( all($r), "Could not commit the group's ARCHITECTURE.md" ) >= 0, 'a refused docs commit refuses', all($r) );
+    $self->eq_or_die( $r->{facts}{status}, '', 'leaving the worktree clean' );
+    $r = $self->action('A559');
+    $self->eq_or_die( $r->{exit}, 0, 'the next run lands it', all($r) );
+    $self->match_or_die( $r->{facts}{arch}, qr/^## Seed K 56 Architecture$/m, 'with its section' );
+    $self->ported_events( 'done', sub { $self->event_or_die( $r, 'group', 'docs', group_id => $GROUP, action => 'apply' ) } );
     return 1;
 }
 
 sub test_auto_rebase_setting_refuses_or_rebases
 {
     my ($self) = @_;
-    $self->ok_cmd( 'git', 'config', 'aapp.autoRebase', 'false' );
-    $self->ok_cmd( 'git', 'config', 'aapp.integrate',  'ff' );
-    my $id = wt_plan( $self, 'arb_optout' );
-    on_branch( $self, 'develop', 'dev_adv.txt', "dev_adv=1\n", 'dev advances' );
-    my $r = done( $self, $id );
-    $self->true_or_die( $r->{exit} != 0 && $r->{all} =~ /rebase it first/i, 'aapp.autoRebase false refuses', $r->{all} );
-    $self->true_or_die( -d wt_of($id), 'the worktree stays' );
-    $self->ok_cmd( 'git', 'config', 'aapp.autoRebase', 'true' );
-    $r = done( $self, $id );
-    $self->eq_or_die( $r->{exit}, 0, 'aapp.autoRebase true integrates', $r->{all} );
-    $self->true_or_die( !-d wt_of($id), 'the worktree is cleaned up' );
-    $self->true_or_die( has_file( $self, 'develop', 'src/arb_optout.sh' ), 'the work is on develop' );
-    $self->true_or_die( index( $r->{all}, 'Successfully rebased' ) >= 0, 'after a rebase', $r->{all} );
+    repo($self);
+    my $r = $self->action('A541');
+    $self->true_or_die( $r->{exit} != 0 && all($r) =~ /rebase it first/i, 'aapp.autoRebase false refuses', all($r) );
+    $self->eq_or_die( $r->{facts}{wt}, 1, 'the worktree stays' );
+    $r = $self->action('A542');
+    $self->eq_or_die( $r->{exit}, 0, 'aapp.autoRebase true integrates', all($r) );
+    $self->eq_or_die( $r->{facts}{wt}, 0, 'the worktree is cleaned up' );
+    $self->match_or_die( $r->{facts}{work}, qr/^v=1\nw=1$/m, 'the work is on develop' );
+    $self->true_or_die( index( all($r), 'Successfully rebased' ) >= 0, 'after a rebase', all($r) );
+    done_events( $self, $r, id => 'P-52', integrate => 'ff', worktree_removed => 1 );
     return 1;
 }
 
 sub test_auto_rebase_conflict_aborts_cleanly
 {
     my ($self) = @_;
-    $self->ok_cmd( 'git', 'config', 'aapp.autoRebase', 'true' );
-    $self->ok_cmd( 'git', 'config', 'aapp.integrate',  'ff' );
-    my $id = wt_plan( $self, 'arb_conflict' );
-    my $wt = wt_of($id);
-    on_branch( $self, 'develop', 'src/arb_conflict.sh', "conflict=1\n", 'conflict advance' );
-    my $r = done( $self, $id );
-    $self->true_or_die( $r->{exit} != 0 && $r->{all} =~ /Automated rebase encountered merge conflicts/i, 'the conflicting rebase aborts', $r->{all} );
-    $self->true_or_die( -d $wt, 'the worktree stays' );
-    $self->eq_or_die( $self->run_cmd( 'git', '-C', $wt, 'status', '--porcelain' )->{out}, '', 'clean' );
-    $self->true_or_die( pfile($id) =~ m{/current/}, 'the plan stays open' );
+    repo($self);
+    my $r = $self->action('A539');
+    my $f = $r->{facts};
+    $self->true_or_die( $r->{exit} != 0 && all($r) =~ /Automated rebase encountered merge conflicts/i, 'the conflicting rebase aborts', all($r) );
+    $self->eq_or_die( $f->{wt},     1,         'the worktree stays' );
+    $self->eq_or_die( $f->{status}, '',        'clean' );
+    $self->eq_or_die( $f->{where},  'current', 'the plan stays open' );
+    $self->ported_events( 'done', sub { $self->no_event_or_die( $r, 'done', 'done' ) } );
     return 1;
 }
 
 sub test_named_lock_acquire_and_release
 {
     my ($self) = @_;
+    repo($self);
     my $script = <<'EOF';
 aapp_lock_acquire "test/foo" 2 "Test Lock" || exit 1
 [ -d "$(aapp_lock_path "test/foo")" ] || exit 2
@@ -643,6 +1179,7 @@ EOF
 sub test_named_lock_reentrancy
 {
     my ($self) = @_;
+    repo($self);
     my $script = "aapp_lock_acquire \"test/reentrant\" 2 || exit 1\naapp_lock_acquire \"test/reentrant\" 2 || exit 2\naapp_lock_release \"test/reentrant\"\n";
     $self->eq_or_die( $self->lib_call( 'aapp_lib', 'eval', $script )->{exit}, 0, 'the holder acquires its lock again' );
     return 1;
@@ -651,29 +1188,29 @@ sub test_named_lock_reentrancy
 sub test_named_lock_stale_pid_takeover
 {
     my ($self) = @_;
+    repo($self);
     hold_lock( $self, 'test/stale', 999999 );
     my $r = $self->lib_call( 'aapp_lib', 'eval', "aapp_lock_acquire \"test/stale\" 2 \"Stale Lock\"; rc=\$?; aapp_lock_release \"test/stale\"; exit \$rc\n" );
     $self->eq_or_die( $r->{exit}, 0, 'a dead holder is taken over' );
-    $self->match_or_die( $r->{out} . $r->{err}, qr/Taking over stale/, 'with a notice' );
+    $self->match_or_die( all($r), qr/Taking over stale/, 'with a notice' );
     return 1;
 }
 
 sub test_concurrent_integrations_different_parents_proceed
 {
     my ($self) = @_;
-    $self->ok_cmd( 'git', 'config', 'aapp.integrate', 'ff' );
-    my $lock = hold_lock( $self, 'integrate/module/auth', $$ );
-    my $id   = wt_plan( $self, 'iso' );
-    my $r    = done( $self, $id );
-    File::Path::remove_tree($lock);
-    $self->eq_or_die( $r->{exit}, 0, 'done integrates', $r->{all} );
-    $self->true_or_die( has_file( $self, 'develop', 'src/iso.sh' ), 'into develop' );
+    repo($self);
+    my $r = $self->action('A542');
+    $self->eq_or_die( $r->{exit}, 0, 'done integrates while module/auth is locked', all($r) );
+    $self->match_or_die( $r->{facts}{work}, qr/^v=1$/m, 'into develop' );
+    done_events( $self, $r, id => 'P-52', integrate => 'ff', parent_branch => 'develop' );
     return 1;
 }
 
 sub test_precommit_rejects_raw_commit_on_locked_parent
 {
     my ($self) = @_;
+    repo($self);
     my $prim = current($self);
     $self->ok_cmd( 'git', 'checkout', '-q', 'develop' );
     my $lock = hold_lock( $self, 'integrate/develop', $$ );
@@ -685,51 +1222,33 @@ sub test_precommit_rejects_raw_commit_on_locked_parent
     unlink('raw_test.txt');
     $self->ok_cmd( 'git', 'checkout', '-q', $prim );
     $self->true_or_die( $r->{exit} != 0, 'the raw commit is refused' );
-    $self->match_or_die( $r->{out} . $r->{err}, qr/is currently locked for integration/, 'naming the lock' );
+    $self->match_or_die( all($r), qr/is currently locked for integration/, 'naming the lock' );
     return 1;
 }
 
 sub test_parent_lock_contended_wait_and_integration
 {
     my ($self) = @_;
-    $self->ok_cmd( 'git', 'config', 'aapp.integrate', 'ff' );
-    my $id   = wt_plan( $self, 'pwait' );
-    my $lock = lock_path( $self, 'integrate/develop' );
-    my $pid  = fork();
-    die "cannot fork the lock holder: $!\n" if !defined $pid;
-    if ( $pid == 0 ) {
-        File::Path::make_path($lock);
-        AAPP::Tests::write_text( "$lock/pid", "$$\n" );
-        sleep 3;
-        File::Path::remove_tree($lock);
-        POSIX::_exit(0);
-    }
-    Time::HiRes::sleep(0.5);
-    my $r = done( $self, $id );
-    waitpid( $pid, 0 );
-    $self->eq_or_die( $r->{exit}, 0, 'done integrates once the lock is free', $r->{all} );
-    $self->true_or_die( index( $r->{all}, 'lock held by PID' ) >= 0, 'saying it waits', $r->{all} );
-    $self->true_or_die( has_file( $self, 'develop', 'src/pwait.sh' ), 'the work is on develop' );
+    repo($self);
+    my $r = $self->action('A542');
+    $self->eq_or_die( $r->{exit}, 0, 'done integrates once the lock is free', all($r) );
+    $self->true_or_die( index( all($r), 'lock held by PID' ) >= 0, 'saying it waits', all($r) );
+    $self->match_or_die( $r->{facts}{work}, qr/^v=1$/m, 'the work is on develop' );
+    done_events( $self, $r, id => 'P-52', integrate => 'ff' );
     return 1;
 }
 
 sub test_archive_failure_rolls_back_cas_and_preserves_active_buffer
 {
     my ($self) = @_;
-    $self->ok_cmd( 'git', 'config', 'aapp.integrate', 'ff' );
-    my $id  = wt_plan( $self, 'rollb' );
-    my ($n) = $id =~ /([0-9]+)/;
-    my $dev = rev( $self, 'develop' );
-    my $wt  = wt_of($id);
-    my $buf = trim( $self->ok_cmd( 'git', '-C', $wt, 'rev-parse', '--git-path', 'aapp_active_plan' )->{out} );
-    $buf = "$wt/$buf" if $buf !~ m{^/};
-    chmod( 0555, '.plans' ) or die "cannot lock .plans: $!\n";
-    my $r = done( $self, $id );
-    chmod( 0755, '.plans' ) or die "cannot unlock .plans: $!\n";
-    $self->true_or_die( $r->{exit} != 0, 'the archive fails', $r->{all} );
-    $self->eq_or_die( rev( $self, 'develop' ), $dev, 'the parent is put back' );
-    $self->eq_or_die( trim( AAPP::Tests::read_text($buf) ), $id, 'the plan stays bound' );
-    $self->file_exists_or_die(".plans/current/P$n-rollb.md");
+    repo($self);
+    my $r = $self->action('A538');
+    my $f = $r->{facts};
+    $self->true_or_die( $r->{exit} != 0, 'the archive fails', all($r) );
+    $self->eq_or_die( $f->{dev_kept}, 1,         'the parent is put back' );
+    $self->eq_or_die( $f->{bound},    'P-52',    'the plan stays bound' );
+    $self->eq_or_die( $f->{where},    'current', 'the plan stays current' );
+    $self->ported_events( 'done', sub { $self->no_event_or_die( $r, 'done', 'done' ) } );
     return 1;
 }
 

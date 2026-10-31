@@ -5,6 +5,7 @@ use warnings;
 use utf8;
 use 5.026;
 
+use Cwd ();
 use File::Copy ();
 use File::Path ();
 use AAPP::Tests ();
@@ -86,7 +87,10 @@ sub test_release_runs_kit_hook
     $self->ok_cmd( 'git', 'config', 'aapp.hook.on-release', 'scripts/kit-on-release.sh' );
     $self->ok_cmd( 'git', 'config', 'aapp.testCommand',     'true' );
     $self->ok_cmd( 'git', 'branch', '-M', 'main' );
-    $self->ok_cmd( 'aapp', 'release', '1.5.0', 'yes' );
+    $self->enable_log( Cwd::getcwd() );
+    my $r = $self->verb_call( 'release', '1.5.0', 'yes' );
+    $self->eq_or_die( $r->{exit}, 0, 'the release runs', $r->{out} . $r->{err} );
+    $self->ported_events( 'release', sub { $self->event_or_die( $r, 'hook', 'dispatch', kind => 'hook', step => 'on-release', called => 1, status => 'ok' ) } );
     bumped( $self, '1.5.0' );
     return 1;
 }

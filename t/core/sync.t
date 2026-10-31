@@ -31,14 +31,24 @@ sub remotes
     return @paths;
 }
 
-# Usage     : my $all = aapp_all($self, $ok, @args)
-# Purpose   : Runs aapp; with $ok it must succeed, with 0 it must fail, with undef either.
+# Usage     : my $all = aapp_all($self, $ok, $verb, @args)
+# Purpose   : Runs a sync verb (push, pull, sync); with $ok it must succeed, with 0 it must fail, with
+#             undef either. Once the verb is ported, a known outcome logs its sync event: the action
+#             (pull_push for sync), the remote when one is named, and ok or failed.
 # Returns   : Its two streams together.
 sub aapp_all
 {
-    my ( $self, $ok, @args ) = @_;
-    my $r = !defined $ok ? $self->run_cmd( 'aapp', @args ) : $ok ? $self->ok_cmd( 'aapp', @args ) : $self->fail_cmd( 'aapp', @args );
-    return $r->{out} . $r->{err};
+    my ( $self, $ok, $verb, @args ) = @_;
+    $self->enable_log( Cwd::getcwd() ) if !@{ $self->{logs} // [] };
+    my $r   = $self->verb_call( $verb, @args );
+    my $all = $r->{out} . $r->{err};
+    if ( defined $ok ) {
+        $self->true_or_die( ( $r->{exit} == 0 ) == ( $ok ? 1 : 0 ), "aapp $verb @args " . ( $ok ? 'succeeds' : 'fails' ), "exit $r->{exit}: $all" );
+        my %want = ( action => $verb eq 'sync' ? 'pull_push' : $verb, status => $ok ? 'ok' : 'failed' );
+        $want{remote} = $args[0] if @args && $args[0] ne 'hook';
+        $self->ported_events( $verb, sub { $self->event_or_die( $r, 'sync', 'sync', %want ) } );
+    }
+    return $all;
 }
 
 # Usage     : commit_in($self, $dir, $file, $text, $message)
@@ -120,9 +130,13 @@ sub test_hook_strategy_and_precedence
     my $sha = Digest::SHA->new(256)->addfile( $hook, 'b' )->hexdigest;
     AAPP::Tests::write_text( '.agents/skills/aapp-hooks/registry.tsv', "on-sync\t$hook\tsha256:$sha\t10\tgate\n" );
     $self->ok_cmd( 'git', 'config', '--unset', 'aapp.syncStrategy' );
-    my $out = aapp_all( $self, 1, 'push' );
+    $self->enable_log( Cwd::getcwd() ) if !@{ $self->{logs} // [] };
+    my $r   = $self->verb_call('push');
+    my $out = $r->{out} . $r->{err};
+    $self->true_or_die( $r->{exit} == 0, 'push through the hook succeeds', $out );
+    $self->ported_events( 'push', sub { $self->event_or_die( $r, 'hook', 'dispatch', name => $hook, step => 'on-sync', called => 1, status => 'ok' ) } );
     $self->match_or_die( $out, qr/HOOK_INVOKED: action=push remote=origin event=on-sync/, 'the registered handler gets the action' );
-    $self->true_or_die( $out =~ /"action": "push"/ && $out =~ /"worktrees":/, 'and the envelope', $out );
+    $self->true_or_die( AAPP::Tests::json_holds( $out, '"action": "push"' ) && $out =~ /"worktrees":/, 'and the envelope', $out );
     $self->ok_cmd( 'git', 'config', 'aapp.syncStrategy', 'builtin' );
     $out = aapp_all( $self, undef, 'push' );
     $self->true_or_die( $out !~ /HOOK_INVOKED/ && $out =~ /All AAPP worktrees pushed successfully/, 'git config overrides the registry', $out );

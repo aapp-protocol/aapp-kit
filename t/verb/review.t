@@ -16,6 +16,8 @@ our $WIDGET       = '.plans/current/P5-widget.md';
 our $ELSEWHERE    = '.plans/current/P6-elsewhere.md';
 our $MEMBER       = '.plans/current/P7-member.md';
 our $AMENDMENTS   = '.plans/current/P2-group-amendments.md';
+our $P3_RFC       = '.plans/pickup/p3-draft-me-rfc.md';
+our $TOPIC_RFC    = '.plans/pickup/review-topic-rfc.md';
 
 # Usage     : my $text = plan_text($id, $slug, $status, %field)
 # Purpose   : A small plan file: header (with any extra '* **<Field>:**' lines), §2, Target Files, §6.
@@ -60,13 +62,13 @@ sub fixture
 }
 
 # Usage     : my $r = review($self, @args)
-# Purpose   : Runs 'aapp review' with a fixed reviewer identity.
-# Returns   : { exit, out, err, all }.
+# Purpose   : Runs 'aapp review' (in-process, through AAPP::Runner::Review) with a fixed reviewer identity.
+# Returns   : { exit, out, err, events, all }.
 sub review
 {
     my ( $self, @args ) = @_;
     local $ENV{AAPP_AGENT_NAME} = 'TestAgent';
-    my $r = $self->run_aapp( 'review', @args );
+    my $r = $self->verb_call( 'review', @args );
     $r->{all} = $r->{out} . $r->{err};
     return $r;
 }
@@ -93,6 +95,97 @@ sub refused
     return 1;
 }
 
+# Usage     : my $snap = chain($self, $file, [$name, @review_args], { name => $name, args => [...], commit => 1 }, ...)
+# Purpose   : Runs review steps one after another and records, per step, its call and the facts its checks
+#             read: the plans HEAD before and after, the file's text before and after, and for a step
+#             marked commit the last plans commit's subject and files.
+# Returns   : { results => { name => call }, facts => { name => { ... } } }.
+sub chain
+{
+    my ( $self, $file, @steps ) = @_;
+    my ( %results, %facts );
+    foreach my $step (@steps) {
+        my ( $name, $args, $commit ) = ref($step) eq 'HASH' ? @{$step}{qw(name args commit)} : ( $step->[0], [ @{$step}[ 1 .. $#{$step} ] ], 0 );
+        my %f = ( head_before => plans_head($self), before => AAPP::Tests::read_text($file) );
+        $results{$name} = review( $self, @{$args} );
+        @f{qw(head_after after)} = ( plans_head($self), AAPP::Tests::read_text($file) );
+        if ($commit) {
+            $f{subject} = $self->ok_cmd( 'git', '-C', '.plans', 'log', '-1', '--format=%s' )->{out};
+            $f{files}   = $self->ok_cmd( 'git', '-C', '.plans', 'show', '--name-only', '--format=', 'HEAD' )->{out};
+        }
+        $facts{$name} = \%f;
+    }
+    return { results => \%results, facts => \%facts };
+}
+
+# Usage     : my ($r, $f) = step($self, $action, $name)
+# Purpose   : One step of a chain action: its call (with its whole output as all) and its facts.
+# Returns   : (call, facts).
+sub step
+{
+    my ( $self, $action, $name ) = @_;
+    my $snap = $self->action($action);
+    my $r    = $snap->{results}{$name} // die "action $action has no step $name\n";
+    return ( { %{$r}, all => ( $r->{out} // '' ) . ( $r->{err} // '' ) }, $snap->{facts}{$name} );
+}
+
+# Usage     : refused_step($self, $action, $name, qr/why/, 'what was refused')
+# Purpose   : A chain step that was refused: exit 1 with the reason, no plans commit, the file unchanged.
+# Returns   : 1
+sub refused_step
+{
+    my ( $self, $action, $name, $why, $what ) = @_;
+    my ( $r, $f ) = step( $self, $action, $name );
+    $self->eq_or_die( $r->{exit}, 1, "$what exits 1" );
+    $self->match_or_die( $r->{all}, $why, "$what names the reason" );
+    $self->eq_or_die( $f->{head_after}, $f->{head_before}, "$what commits nothing" );
+    $self->eq_or_die( $f->{after},      $f->{before},      "$what leaves the file unchanged" );
+    return 1;
+}
+
+# A610: the drafts. P-3 by id, then the three refusals (the RFC exists, an empty slug, a ⚡ plan), then
+# the pickup topic by slug.
+AAPP::Tests::register_action(
+    'A610',
+    epoch => 'E0',
+    code  => sub {
+        my ($self) = @_;
+        my $snap = chain( $self, $P3_RFC, [ 'draft', 'draft', 'P-3' ], [ 'again', 'draft', 'P-3' ], [ 'empty', 'draft', '!!!' ], [ 'dev', 'draft', 'P-5' ] );
+        $snap->{facts}{dev}{widget_rfc} = -e '.plans/pickup/p5-widget-rfc.md' ? 1 : 0;
+        my $topic = chain( $self, $TOPIC_RFC, [ 'topic', 'draft', 'review-topic' ] );
+        $snap->{results}{topic} = $topic->{results}{topic};
+        $snap->{facts}{topic}   = $topic->{facts}{topic};
+        return $snap;
+    }
+);
+
+# A611: one review of P-5 from its owning checkout. F1 (no file), F2 (inside the targets), F3 (outside);
+# a task for F1 and the refusals on the wrong states; then F1 done, F2 and F3 declined. check runs
+# before, midway and at the end.
+AAPP::Tests::register_action(
+    'A611',
+    epoch => 'E0',
+    code  => sub {
+        my ($self) = @_;
+        return chain(
+            $self, $WIDGET,
+            [ 'check0', 'check', 'P-5' ],
+            { name => 'flag1', args => [ 'flag', 'P-5', 'the widget leaks a handle' ], commit => 1 },
+            [ 'flag2',         'flag', 'P-5', 'first',  'file', 'src/widget.py' ],
+            [ 'flag3',         'flag', 'P-5', 'second', 'file', 'lib/other.py' ],
+            [ 'fix1',          'fix', 'P-5', 'F1', 'close the handle in finally' ],
+            [ 'again',         'fix', 'P-5', 'F1', 'again' ],
+            [ 'done_open',     'fix', 'done', 'P-5', 'F2' ],
+            [ 'decline_empty', 'fix', 'decline', 'P-5', 'F2', '' ],
+            [ 'check1',        'check', 'P-5' ],
+            [ 'done1',         'fix', 'done', 'P-5', 'F1' ],
+            [ 'decline2',      'fix', 'decline', 'P-5', 'F2', 'by design' ],
+            [ 'decline3',      'fix', 'decline', 'P-5', 'F3', 'not needed' ],
+            [ 'check2',        'check', 'P-5' ],
+        );
+    }
+);
+
 sub test_bare_lists_words
 {
     my ($self) = @_;
@@ -108,28 +201,24 @@ sub test_bare_lists_words
 sub test_draft_by_id_writes_rfc
 {
     my ($self) = @_;
-    my $head = plans_head($self);
-    my $r    = review( $self, 'draft', 'P-3' );
+    my ( $r, $f ) = step( $self, 'A610', 'draft' );
     $self->eq_or_die( $r->{exit}, 0, 'draft <id> exits 0' );
-    my $rfc = '.plans/pickup/p3-draft-me-rfc.md';
-    $self->file_exists_or_die($rfc);
-    my $text = AAPP::Tests::read_text($rfc);
-    $self->match_or_die( $text, qr/P-3/, 'the RFC names the plan' );
-    $self->match_or_die( $text, qr/^## 1\. Scope & Question.*^## 2\. Current State.*^## 3\. Findings Log.*^## 4\. User Decisions.*^## 5\. Carried Into Plans/ms,
+    $self->true_or_die( $f->{after} ne '', 'the RFC is written' );
+    $self->match_or_die( $f->{after}, qr/P-3/, 'the RFC names the plan' );
+    $self->match_or_die( $f->{after}, qr/^## 1\. Scope & Question.*^## 2\. Current State.*^## 3\. Findings Log.*^## 4\. User Decisions.*^## 5\. Carried Into Plans/ms,
         'the RFC has the template sections' );
     $self->match_or_die( $r->{out}, qr/p3-draft-me-rfc\.md/, 'stdout names the RFC' );
-    $self->eq_or_die( plans_head($self), $head, 'draft commits nothing' );
+    $self->eq_or_die( $f->{head_after}, $f->{head_before}, 'draft commits nothing' );
     return 1;
 }
 
 sub test_draft_by_slug_quotes_pickup_line
 {
     my ($self) = @_;
-    my $r = review( $self, 'draft', 'review-topic' );
+    my ( $r, $f ) = step( $self, 'A610', 'topic' );
     $self->eq_or_die( $r->{exit}, 0, 'draft <slug> exits 0' );
-    my $rfc = '.plans/pickup/review-topic-rfc.md';
-    $self->file_exists_or_die($rfc);
-    my ($scope) = AAPP::Tests::read_text($rfc) =~ /^## 1\. Scope & Question\n(.*?)^## 2\./ms;
+    $self->true_or_die( $f->{after} ne '', 'the RFC is written' );
+    my ($scope) = $f->{after} =~ /^## 1\. Scope & Question\n(.*?)^## 2\./ms;
     $self->match_or_die( $scope // '', qr/whether the topic needs its own plan/, '§1 quotes the pickup line' );
     return 1;
 }
@@ -137,39 +226,33 @@ sub test_draft_by_slug_quotes_pickup_line
 sub test_draft_refusals
 {
     my ($self) = @_;
-    my $head = plans_head($self);
-    $self->eq_or_die( review( $self, 'draft', 'P-3' )->{exit}, 0, 'the first draft passes' );
-    my $rfc    = '.plans/pickup/p3-draft-me-rfc.md';
-    my $before = AAPP::Tests::read_text($rfc);
-    refused( $self, review( $self, 'draft', 'P-3' ), qr/p3-draft-me-rfc\.md/, 'an existing RFC', $head, $rfc, $before );
-    refused( $self, review( $self, 'draft', '!!!' ), qr/slug/i, 'an empty slug', $head );
-    refused( $self, review( $self, 'draft', 'P-5' ), qr/In Development/, 'draft of a ⚡ plan', $head );
-    $self->true_or_die( !-e '.plans/pickup/p5-widget-rfc.md', 'no RFC for the ⚡ plan' );
+    $self->eq_or_die( ( step( $self, 'A610', 'draft' ) )[0]{exit}, 0, 'the first draft passes' );
+    refused_step( $self, 'A610', 'again', qr/p3-draft-me-rfc\.md/, 'an existing RFC' );
+    refused_step( $self, 'A610', 'empty', qr/slug/i,               'an empty slug' );
+    refused_step( $self, 'A610', 'dev',   qr/In Development/,      'draft of a ⚡ plan' );
+    $self->eq_or_die( ( step( $self, 'A610', 'dev' ) )[1]{widget_rfc}, 0, 'no RFC for the ⚡ plan' );
     return 1;
 }
 
 sub test_flag_appends_signed_finding
 {
     my ($self) = @_;
-    my $r = review( $self, 'flag', 'P-5', 'the widget leaks a handle' );
+    my ( $r, $f ) = step( $self, 'A611', 'flag1' );
     $self->eq_or_die( $r->{exit}, 0, 'flag exits 0' );
-    my $text = AAPP::Tests::read_text($WIDGET);
-    $self->match_or_die( $text, qr/^## 🔍 7\. Implementation Review$/m, '§7 heading written' );
-    $self->match_or_die( $text, qr/^- \*\*F1\*\* \d{4}-\d\d-\d\d · TestAgent · the widget leaks a handle — open$/m, 'F1 is signed and open' );
-    $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'log', '-1', '--format=%s' )->{out}, "plan(review): P-5 F1 flagged\n", 'one plans commit' );
-    $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'show', '--name-only', '--format=', 'HEAD' )->{out}, "current/P5-widget.md\n",
-        'the commit holds the plan file only' );
+    $self->match_or_die( $f->{after}, qr/^## 🔍 7\. Implementation Review$/m, '§7 heading written' );
+    $self->match_or_die( $f->{after}, qr/^- \*\*F1\*\* \d{4}-\d\d-\d\d · TestAgent · the widget leaks a handle — open$/m, 'F1 is signed and open' );
+    $self->eq_or_die( $f->{subject}, "plan(review): P-5 F1 flagged\n", 'one plans commit' );
+    $self->eq_or_die( $f->{files},   "current/P5-widget.md\n",          'the commit holds the plan file only' );
     return 1;
 }
 
 sub test_flag_numbers_and_marks_outside_targets
 {
     my ($self) = @_;
-    $self->eq_or_die( review( $self, 'flag', 'P-5', 'first', 'file', 'src/widget.py' )->{exit}, 0, 'F1 inside targets' );
-    $self->eq_or_die( review( $self, 'flag', 'P-5', 'second', 'file', 'lib/other.py' )->{exit}, 0, 'F2 outside targets' );
-    my $text = AAPP::Tests::read_text($WIDGET);
-    $self->match_or_die( $text, qr/^- \*\*F1\*\* .* · `src\/widget\.py` · first — open$/m, 'a file inside the targets is named plainly' );
-    $self->match_or_die( $text, qr/^- \*\*F2\*\* .* · `lib\/other\.py` \(outside targets: needs an amendment\) · second — open$/m,
+    $self->eq_or_die( ( step( $self, 'A611', $_ ) )[0]{exit}, 0, "$_ exits 0" ) for qw(flag2 flag3);
+    my $text = ( step( $self, 'A611', 'flag3' ) )[1]{after};
+    $self->match_or_die( $text, qr/^- \*\*F2\*\* .* · `src\/widget\.py` · first — open$/m, 'the second finding is F2; a file inside the targets is named plainly' );
+    $self->match_or_die( $text, qr/^- \*\*F3\*\* .* · `lib\/other\.py` \(outside targets: needs an amendment\) · second — open$/m,
         'a file outside the targets needs an amendment' );
     return 1;
 }
@@ -190,13 +273,11 @@ sub test_flag_and_fix_refuse_by_status
 sub test_fix_task_plans_finding
 {
     my ($self) = @_;
-    review( $self, 'flag', 'P-5', 'the widget leaks a handle' );
-    my $r = review( $self, 'fix', 'P-5', 'F1', 'close the handle in finally' );
+    my ( $r, $f ) = step( $self, 'A611', 'fix1' );
     $self->eq_or_die( $r->{exit}, 0, 'fix exits 0' );
-    my $text = AAPP::Tests::read_text($WIDGET);
-    $self->match_or_die( $text, qr/^## 🧩 8\. Review Fixes$/m, '§8 heading written' );
-    $self->match_or_die( $text, qr/^- \[ \] F1: close the handle in finally$/m, 'the task is written' );
-    $self->match_or_die( $text, qr/^- \*\*F1\*\* .* — planned$/m, 'F1 is planned' );
+    $self->match_or_die( $f->{after}, qr/^## 🧩 8\. Review Fixes$/m,                  '§8 heading written' );
+    $self->match_or_die( $f->{after}, qr/^- \[ \] F1: close the handle in finally$/m, 'the task is written' );
+    $self->match_or_die( $f->{after}, qr/^- \*\*F1\*\* .* — planned$/m,               'F1 is planned' );
     return 1;
 }
 
@@ -214,22 +295,15 @@ sub test_fix_refuses_non_owner
 sub test_fix_done_and_decline
 {
     my ($self) = @_;
-    review( $self, 'flag', 'P-5', 'one' );
-    review( $self, 'flag', 'P-5', 'two' );
-    my $head   = plans_head($self);
-    my $before = AAPP::Tests::read_text($WIDGET);
-    refused( $self, review( $self, 'fix', 'done', 'P-5', 'F1' ), qr/F1 is open/, 'fix done on an open finding', $head, $WIDGET, $before );
-    refused( $self, review( $self, 'fix', 'decline', 'P-5', 'F1', '' ), qr/reason/, 'fix decline without a reason', $head, $WIDGET, $before );
-    $self->eq_or_die( review( $self, 'fix', 'P-5', 'F1', 'do one' )->{exit}, 0, 'F1 planned' );
-    $head   = plans_head($self);
-    $before = AAPP::Tests::read_text($WIDGET);
-    refused( $self, review( $self, 'fix', 'P-5', 'F1', 'again' ), qr/F1 is planned/, 'a second task for a planned finding', $head, $WIDGET, $before );
-    $self->eq_or_die( review( $self, 'fix', 'done', 'P-5', 'F1' )->{exit}, 0, 'fix done exits 0' );
-    $self->eq_or_die( review( $self, 'fix', 'decline', 'P-5', 'F2', 'by design' )->{exit}, 0, 'fix decline exits 0' );
-    my $text = AAPP::Tests::read_text($WIDGET);
-    $self->match_or_die( $text, qr/^- \[x\] F1: do one$/m, 'the task is ticked' );
-    $self->match_or_die( $text, qr/^- \*\*F1\*\* .* — done$/m, 'F1 is done' );
-    $self->match_or_die( $text, qr/^- \*\*F2\*\* .* — declined: by design$/m, 'F2 is declined with its reason' );
+    refused_step( $self, 'A611', 'done_open',     qr/F2 is open/,    'fix done on an open finding' );
+    refused_step( $self, 'A611', 'decline_empty', qr/reason/,        'fix decline without a reason' );
+    refused_step( $self, 'A611', 'again',         qr/F1 is planned/, 'a second task for a planned finding' );
+    $self->eq_or_die( ( step( $self, 'A611', 'done1' ) )[0]{exit},    0, 'fix done exits 0' );
+    $self->eq_or_die( ( step( $self, 'A611', 'decline2' ) )[0]{exit}, 0, 'fix decline exits 0' );
+    my $text = ( step( $self, 'A611', 'decline2' ) )[1]{after};
+    $self->match_or_die( $text, qr/^- \[x\] F1: close the handle in finally$/m, 'the task is ticked' );
+    $self->match_or_die( $text, qr/^- \*\*F1\*\* .* — done$/m,                   'F1 is done' );
+    $self->match_or_die( $text, qr/^- \*\*F2\*\* .* — declined: by design$/m,    'F2 is declined with its reason' );
     $self->true_or_die( $text !~ /F2:/, 'a declined finding has no task' );
     return 1;
 }
@@ -256,18 +330,12 @@ sub test_fix_done_waits_for_amendment
 sub test_check_reports_open_items
 {
     my ($self) = @_;
-    my $r = review( $self, 'check', 'P-5' );
-    $self->eq_or_die( $r->{exit}, 0, 'no §7: clear' );
-    review( $self, 'flag', 'P-5', 'one' );
-    review( $self, 'flag', 'P-5', 'two' );
-    review( $self, 'fix', 'P-5', 'F2', 'do two' );
-    $r = review( $self, 'check', 'P-5' );
+    $self->eq_or_die( ( step( $self, 'A611', 'check0' ) )[0]{exit}, 0, 'no §7: clear' );
+    my ($r) = step( $self, 'A611', 'check1' );
     $self->eq_or_die( $r->{exit}, 1, 'open items: exit 1' );
-    $self->match_or_die( $r->{all}, qr/F1.*one/s, 'the open finding is listed' );
-    $self->match_or_die( $r->{all}, qr/F2: do two/, 'the unticked task is listed' );
-    review( $self, 'fix', 'decline', 'P-5', 'F1', 'not needed' );
-    review( $self, 'fix', 'done', 'P-5', 'F2' );
-    $r = review( $self, 'check', 'P-5' );
+    $self->match_or_die( $r->{all}, qr/F2.*first/s,                     'the open finding is listed' );
+    $self->match_or_die( $r->{all}, qr/F1: close the handle in finally/, 'the unticked task is listed' );
+    ($r) = step( $self, 'A611', 'check2' );
     $self->eq_or_die( $r->{exit}, 0, 'every finding answered: exit 0' );
     $self->match_or_die( $r->{out}, qr/P-5 clear/, 'check says clear' );
     return 1;
@@ -276,14 +344,12 @@ sub test_check_reports_open_items
 sub test_events_are_logged
 {
     my ($self) = @_;
-    review( $self, 'draft', 'P-3' );
-    review( $self, 'flag', 'P-5', 'one', 'file', 'lib/other.py' );
-    review( $self, 'fix', 'P-5', 'F1', 'do it' );
-    my $log = AAPP::Tests::read_text('.git/aapp.log');
-    $self->match_or_die( $log, qr/"command":"review".*"event":"draft".*p3-draft-me-rfc\.md/, 'review.draft logged with its file' );
-    $self->match_or_die( $log, qr/"command":"review".*"event":"flag".*"finding":"F1".*"outside_targets":true/, 'review.flag logged with its fields' );
-    $self->match_or_die( $log, qr/"command":"review".*"event":"fix".*"action":"task"/, 'review.fix logged with its action' );
+    $self->event_or_die( ( step( $self, 'A610', 'draft' ) )[0], 'review', 'draft', target => 'P-3', file => qr/p3-draft-me-rfc\.md$/ );
+    $self->event_or_die( ( step( $self, 'A611', 'flag3' ) )[0], 'review', 'flag', plan_id => 'P-5', finding => 'F3', file => 'lib/other.py', outside_targets => 'true' );
+    $self->event_or_die( ( step( $self, 'A611', 'fix1' ) )[0],  'review', 'fix',  plan_id => 'P-5', finding => 'F1', action => 'task' );
     return 1;
 }
+
+AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

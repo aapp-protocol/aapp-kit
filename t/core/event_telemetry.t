@@ -48,14 +48,15 @@ sub fixture
 sub log_file { return Cwd::getcwd() . '/.git/events.jsonl'; }
 
 # Usage     : last_has($self, $step, @texts)
-# Purpose   : The last envelope the logger recorded holds every text.
+# Purpose   : The last envelope the logger recorded holds every text, whether or not the envelope has a
+#             space after its colons.
 # Returns   : 1; dies naming the step and the missing text.
 sub last_has
 {
     my ( $self, $step, @texts ) = @_;
     my @lines = split( /\n/, AAPP::Tests::read_text( log_file() ) );
     my $last  = $lines[-1] // '';
-    $self->true_or_die( index( $last, $_ ) >= 0, "$step: the envelope holds $_", $last ) for @texts;
+    $self->true_or_die( AAPP::Tests::json_holds( $last, $_ ), "$step: the envelope holds $_", $last ) for @texts;
     return 1;
 }
 
@@ -84,35 +85,50 @@ sub ready_to_freeze
     return 1;
 }
 
+# Usage     : my $r = posted($self, $step, @verb_args)
+# Purpose   : Runs a verb that must succeed and dispatch the step to the logger: once the verb is ported,
+#             its hook.dispatch event names the logger, the step and an ok status.
+# Returns   : The call result; dies naming the verb and its output when it fails.
+sub posted
+{
+    my ( $self, $step, @args ) = @_;
+    $self->enable_log( Cwd::getcwd() ) if !@{ $self->{logs} // [] };
+    my $r = $self->verb_call(@args);
+    $self->true_or_die( $r->{exit} == 0, "aapp @args exits 0", "exit $r->{exit}: $r->{out}$r->{err}" );
+    $self->ported_events( $args[0],
+        sub { $self->event_or_die( $r, 'hook', 'dispatch', kind => 'hook', name => $LOGGER, step => $step, called => 1, status => 'ok' ) } );
+    return $r;
+}
+
 sub test_plan_lifecycle_events
 {
     my ($self) = @_;
     local $ENV{AAPP_LOG_FILE} = log_file();
-    $self->ok_cmd( 'aapp', 'draft', 'telemetry-feature' );
+    posted( $self, 'post-draft', 'draft', 'telemetry-feature' );
     last_has( $self, 'draft', '"event": "post-draft"', '"command": "plan"', '"event": "draft"' );
     my ( $id, $file ) = drafted('telemetry-feature');
-    $self->ok_cmd( 'aapp', 'active', $id );
+    posted( $self, 'post-active', 'active', $id );
     last_has( $self, 'active set', '"event": "post-active"', '"command": "plan"', '"action": "set"' );
-    $self->ok_cmd( 'aapp', 'active', 'clear' );
+    posted( $self, 'post-active', 'active', 'clear' );
     last_has( $self, 'active clear', '"action": "clear"' );
-    $self->ok_cmd( 'aapp', 'draft', 'tdd-feature' );
+    posted( $self, 'post-draft', 'draft', 'tdd-feature' );
     my ($tdd) = drafted('tdd-feature');
-    $self->ok_cmd( 'aapp', 'tdd', $tdd );
+    posted( $self, 'post-tdd', 'tdd', $tdd );
     last_has( $self, 'tdd', '"event": "post-tdd"', '"command": "plan"', '"event": "tdd"' );
-    $self->ok_cmd( 'aapp', 'plan', 'abort', $tdd, 'reason', 'tdd check complete', 'confirm' );
+    posted( $self, 'post-abort', 'plan', 'abort', $tdd, 'reason', 'tdd check complete', 'confirm' );
     last_has( $self, 'abort', '"event": "post-abort"', '"command": "plan"', '"event": "abort"' );
     ready_to_freeze($file);
-    $self->ok_cmd( 'aapp', 'refine', $id, 'resolve questions and targets' );
+    posted( $self, 'post-refine', 'refine', $id, 'resolve questions and targets' );
     last_has( $self, 'refine', '"event": "post-refine"', '"command": "plan"', '"event": "refine"' );
-    $self->ok_cmd( 'aapp', 'freeze', $id );
+    posted( $self, 'post-freeze', 'freeze', $id );
     last_has( $self, 'freeze', '"event": "post-freeze"', '"command": "plan"', '"event": "freeze"' );
-    $self->ok_cmd( 'aapp', 'start', $id );
+    posted( $self, 'post-start', 'start', $id );
     last_has( $self, 'start', '"event": "post-start"', '"command": "plan"', '"event": "start"' );
     AAPP::Tests::write_text( 'main.py', AAPP::Tests::read_text('main.py') . "# app update\n" );
     $self->ok_cmd( 'git', 'add', 'main.py' );
-    $self->ok_cmd( 'aapp', 'commit', 'feat: update main', 'agent', 'Antigravity', 'vendor', 'Google', 'model', 'gemini-3.8-flash' );
+    posted( $self, 'post-commit', 'commit', 'feat: update main', 'agent', 'Antigravity', 'vendor', 'Google', 'model', 'gemini-3.8-flash' );
     last_has( $self, 'commit', '"event": "post-commit"', '"command": "commit"', '"agent": "Antigravity"' );
-    $self->ok_cmd( 'aapp', 'done', $id );
+    posted( $self, 'post-done', 'done', $id );
     last_has( $self, 'done', '"event": "post-done"', '"command": "plan"', '"event": "done"' );
     return 1;
 }
@@ -125,14 +141,14 @@ sub test_issue_lifecycle_events
     AAPP::Tests::write_text( 'src/issue1.txt', '' );
     $self->ok_cmd( 'git', 'add', 'src/issue1.txt' );
     $self->ok_cmd( 'git', 'commit', '-qm', 'feat: add issue1 file', '--no-verify' );
-    $self->ok_cmd( 'aapp', 'issue', 'log', 'Medium', 'CLI', 'Telemetry issue symptom', 'file', 'src/issue1.txt' );
+    posted( $self, 'post-issue', 'issue', 'log', 'Medium', 'CLI', 'Telemetry issue symptom', 'file', 'src/issue1.txt' );
     last_has( $self, 'log', '"event": "post-issue"', '"command": "issue"', '"event": "log"' );
-    $self->ok_cmd( 'aapp', 'issue', 'queue', '1', 'urgent' );
+    posted( $self, 'post-issue', 'issue', 'queue', '1', 'urgent' );
     last_has( $self, 'queue', '"command": "issue"', '"event": "queue"', '"level": "urgent"' );
-    $self->ok_cmd( 'aapp', 'issue', 'queue', '1', 'remove' );
+    posted( $self, 'post-issue', 'issue', 'queue', '1', 'remove' );
     last_has( $self, 'unqueue', '"command": "issue"', '"event": "unqueue"' );
     $self->ok_cmd( 'aapp', 'issue', 'queue', '1' );
-    $self->ok_cmd( 'aapp', 'issue', 'fix', '1' );
+    posted( $self, 'post-issue', 'issue', 'fix', '1' );
     last_has( $self, 'fix', '"command": "issue"', '"event": "fix"' );
     $self->in_dir(
         '.workspace/fix-1',
@@ -142,10 +158,10 @@ sub test_issue_lifecycle_events
             $self->ok_cmd( 'aapp', 'commit', 'fix: fix issue 1', 'changelog', 'fixed telemetry issue' );
         }
     );
-    $self->ok_cmd( 'aapp', 'issue', 'close', '1' );
+    posted( $self, 'post-issue', 'issue', 'close', '1' );
     last_has( $self, 'close', '"command": "issue"', '"event": "close"' );
     $self->ok_cmd( 'aapp', 'issue', 'log', 'Low', 'CLI', 'Withdrawn issue symptom' );
-    $self->ok_cmd( 'aapp', 'issue', 'abort', '2', 'reason', 'Not needed', 'confirm' );
+    posted( $self, 'post-issue', 'issue', 'abort', '2', 'reason', 'Not needed', 'confirm' );
     last_has( $self, 'withdraw', '"command": "issue"', '"event": "withdraw"' );
     return 1;
 }
@@ -154,9 +170,9 @@ sub test_pause_resume_events
 {
     my ($self) = @_;
     local $ENV{AAPP_LOG_FILE} = log_file();
-    $self->ok_cmd( 'aapp', 'pause', 'switching tasks' );
+    posted( $self, 'post-pause', 'pause', 'switching tasks' );
     last_has( $self, 'pause', '"event": "post-pause"', '"command": "pause"', '"event": "pause"' );
-    $self->ok_cmd( 'aapp', 'resume' );
+    posted( $self, 'post-resume', 'resume' );
     last_has( $self, 'resume', '"event": "post-resume"', '"command": "pause"', '"event": "resume"' );
     return 1;
 }
@@ -173,7 +189,7 @@ sub test_sync_event
         $self->ok_cmd( 'git', '-C', $wt, 'push', '-q', '-u', 'origin', 'HEAD' );
     }
     $self->ok_cmd( 'git', 'push', '-q', '-u', 'origin', 'HEAD' );
-    $self->ok_cmd( 'aapp', 'sync', 'origin' );
+    posted( $self, 'post-sync', 'sync', 'origin' );
     last_has( $self, 'sync', '"event": "post-sync"', '"command": "sync"', '"event": "sync"' );
     return 1;
 }

@@ -8,6 +8,7 @@ use 5.026;
 use Cwd ();
 use File::Path ();
 use AAPP::Tests ();
+use AAPP::HookDispatcher ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/plugin_protocol.md. Run alone: prove -l t/core/plugin_protocol.t
 
@@ -76,45 +77,72 @@ sub archived { my ($id) = @_; return AAPP::Tests::read_text($ARCHIVE) =~ /^\| #\
 # Returns   : The absolute path.
 sub here { my ($name) = @_; return Cwd::getcwd() . "/.git/$name"; }
 
-# Usage     : my ($facts, @list) = lib_step($self, @plugin_lines)
-# Purpose   : Installs the plugin, runs one issue.log step through plugin_step in one shell, and reads
-#             what it left: its exit, PLUGIN_STATUS, whether 'note' and 'id' are handled, the list lines.
-# Returns   : ('rc=<n> status=<s> note=<yes|no> id=<yes|no> list=<n>', list lines).
+# Usage     : my ($facts, $r, @list) = lib_step($self, @plugin_lines)
+# Purpose   : Installs the plugin, runs one issue.log step through AAPP::HookDispatcher::plugin_step with
+#             the log watched, and reads what it gave: its exit, status, whether 'note' and 'id' are
+#             handled, the list lines.
+# Returns   : ('rc=<n> status=<s> note=<yes|no> id=<yes|no> list=<n>', the call result, list lines).
 sub lib_step
 {
     my ( $self, @lines ) = @_;
     plugin(@lines);
-    my $root   = Cwd::getcwd();
-    my $script = <<'EOF';
-set +e
-plugin_step "$STEP_RUN" "$REPO_ROOT" log issue.log '{"symptom": "x"}' >/dev/null 2>"$STEP_ERR"; rc=$?
-h_note=no; plugin_handled note && h_note=yes
-h_id=no; plugin_handled id && h_id=yes
-echo "rc=$rc status=${PLUGIN_STATUS:-} note=$h_note id=$h_id list=$(plugin_list_lines 2>/dev/null | wc -l | tr -d ' ')"
-plugin_list_lines 2>/dev/null | sed 's/^/L:/'
-EOF
-    local $ENV{REPO_ROOT} = $root;
-    local $ENV{STEP_RUN}  = "$root/$PDIR/run";
-    local $ENV{STEP_ERR}  = here('step.err');
-    my @out = @{ $self->lib_call( 'hook_dispatcher', 'eval', $script )->{ret} };
-    my $facts = shift(@out) // '';
-    return ( $facts, map { s/^L://r } @out );
+    my $root = Cwd::getcwd();
+    $self->enable_log($root) if !@{ $self->{logs} // [] };
+    my $r = $self->lib_call( 'hook_dispatcher', 'plugin_step', "$root/$PDIR/run", $root, 'log', 'issue.log', '{"symptom": "x"}' );
+    my ( $rc, $res ) = @{ $r->{ret} };
+    my $handled = $res->{handled} // '';
+    my $yes     = sub { AAPP::HookDispatcher::plugin_handled( $_[0], $handled ) ? 'yes' : 'no' };
+    my @list    = @{ $res->{list_lines} // [] };
+    my $facts   = sprintf( 'rc=%d status=%s note=%s id=%s list=%d', $rc, $res->{status} // '', $yes->('note'), $yes->('id'), scalar(@list) );
+    return ( $facts, $r, @list );
+}
+
+# Usage     : stepped($self, $r, %want)
+# Purpose   : The plugin's hook.dispatch event of a step, with the data wanted.
+# Returns   : 1
+sub stepped
+{
+    my ( $self, $r, %want ) = @_;
+    $self->event_or_die( $r, 'hook', 'dispatch', kind => 'plugin', name => 'aapp-issue-tracker', called => 1, %want );
+    return 1;
+}
+
+# Usage     : my $r = issue_close($self, $num)
+# Purpose   : Closes issue #<num> with the HEAD as its fix (aapp issue close).
+# Returns   : The call result; dies naming its output when it fails.
+sub issue_close
+{
+    my ( $self, $num ) = @_;
+    my $r = $self->verb_call( 'issue', 'close', $num, 'sha', short_head($self), 'summary', 'Fixed.' );
+    $self->true_or_die( $r->{exit} == 0, "aapp issue close $num exits 0", "exit $r->{exit}: $r->{out}$r->{err}" );
+    return $r;
+}
+
+# Usage     : closed_events($self, $r, %want)
+# Purpose   : The tracker's hook.dispatch event of an issue close, once the issue verb is ported.
+# Returns   : 1
+sub closed_events
+{
+    my ( $self, $r, %want ) = @_;
+    return $self->ported_events( 'issue', sub { stepped( $self, $r, step => 'issue.close', %want ) } );
 }
 
 sub test_message_is_shown
 {
     my ($self) = @_;
     plugin( 'cat >/dev/null', 'echo \'{"status": "ok", "message": "Ticket 10 closed on the tracker"}\'' );
-    my $r = $self->ok_cmd( 'aapp', 'issue', 'close', '10', 'sha', short_head($self), 'summary', 'Fixed.' );
+    my $r = issue_close( $self, 10 );
     $self->match_or_die( $r->{out} . $r->{err}, qr/Ticket 10 closed on the tracker/, 'the message is shown' );
+    closed_events( $self, $r, status => 'ok' );
     return 1;
 }
 
 sub test_unnamed_part_left_to_kit
 {
     my ($self) = @_;
-    my ($named) = lib_step( $self, 'cat >/dev/null', 'echo \'{"status": "ok", "handled": "id", "id": "PROJ-1"}\'' );
+    my ( $named, $r ) = lib_step( $self, 'cat >/dev/null', 'echo \'{"status": "ok", "handled": "id", "id": "PROJ-1"}\'' );
     $self->eq_or_die( $named, 'rc=0 status=ok note=no id=yes list=0', 'only the named part is taken over' );
+    stepped( $self, $r, step => 'issue.log', status => 'ok', payload_keys => ['symptom'] );
     my ($bare) = lib_step( $self, 'cat >/dev/null', 'echo \'{"id": "PROJ-1"}\'' );
     $self->eq_or_die( $bare, 'rc=0 status=ok note=no id=no list=0', 'without handled all is left to the kit' );
     return 1;
@@ -123,8 +151,9 @@ sub test_unnamed_part_left_to_kit
 sub test_declined_leaves_all_to_kit
 {
     my ($self) = @_;
-    my ($facts) = lib_step( $self, 'cat >/dev/null', 'echo \'{"status": "declined", "handled": "id, note"}\'' );
+    my ( $facts, $r ) = lib_step( $self, 'cat >/dev/null', 'echo \'{"status": "declined", "handled": "id, note"}\'' );
     $self->eq_or_die( $facts, 'rc=0 status=declined note=no id=no list=0', 'declined leaves every part' );
+    stepped( $self, $r, step => 'issue.log', status => 'declined' );
     return 1;
 }
 
@@ -142,11 +171,12 @@ sub test_newer_version_refused
 sub test_list_file_read_per_line
 {
     my ($self) = @_;
-    my ( $facts, @list ) = lib_step( $self, 'cat >/dev/null',
+    my ( $facts, $r, @list ) = lib_step( $self, 'cat >/dev/null',
         'printf "%s\n" \'{"id": "#7", "symptom": "one"}\' \'{"id": "#8", "symptom": "two"}\' > "$AAPP_PLUGIN_LIST"',
         'echo \'{"status": "ok", "handled": "list"}\'' );
     $self->match_or_die( $facts, qr/list=2/, 'two list lines' );
     $self->eq_or_die( "@list", '{"id": "#7", "symptom": "one"} {"id": "#8", "symptom": "two"}', 'each line one item' );
+    stepped( $self, $r, step => 'issue.log', status => 'ok' );
     return 1;
 }
 
@@ -158,7 +188,7 @@ sub test_do_list_runs_accepted_commands_in_order
     plugin( 'cat >/dev/null', qq{echo call >> "$calls"},
         q{printf "%s\n" 'issue close 12 summary "closed on the tracker"' 'draft sneaky-plan' 'issue abort 13 reason "won'"'"'t fix: superseded"' > "$AAPP_PLUGIN_DO"},
         'echo \'{"status": "ok"}\'' );
-    my $r   = $self->ok_cmd( 'aapp', 'issue', 'close', '11', 'sha', short_head($self), 'summary', 'Fixed.' );
+    my $r   = issue_close( $self, 11 );
     my @out = split( /\n/, $r->{out} . $r->{err} );
     my %at;
     foreach my $i ( 0 .. $#out ) {
@@ -174,6 +204,7 @@ sub test_do_list_runs_accepted_commands_in_order
     $self->true_or_die( index( $text, 'draft sneaky-plan' ) >= 0 && $text =~ /not an accepted/i, 'the unlisted command is refused by name', $text );
     $self->true_or_die( !glob('.plans/current/*sneaky*'), 'the unlisted command did not run' );
     $self->eq_or_die( scalar( split( /\n/, AAPP::Tests::read_text($calls) ) ), 1, 'the plugin is called once' );
+    closed_events( $self, $r, status => 'ok' );
     return 1;
 }
 
@@ -209,11 +240,12 @@ sub test_timeout_ends_plugin
     $self->ok_cmd( 'git', 'config', 'aapp.pluginTimeout', '1' );
     plugin( 'cat >/dev/null', 'sleep 5', 'echo \'{"status": "ok"}\'' );
     my $t0 = time();
-    my $r  = $self->ok_cmd( 'aapp', 'issue', 'close', '14', 'sha', short_head($self), 'summary', 'Fixed.' );
+    my $r  = issue_close( $self, 14 );
     my $secs = time() - $t0;
     $self->true_or_die( archived(14), 'the step completes' );
     $self->true_or_die( $secs < 5,    'the plugin is stopped', "$secs s" );
     $self->match_or_die( $r->{out} . $r->{err}, qr/aapp-issue-tracker failed/, 'it is reported as failed' );
+    closed_events( $self, $r, status => 'timeout' );
     return 1;
 }
 
@@ -224,7 +256,7 @@ sub test_envelope_carries_no_secret
     $self->ok_cmd( 'git', 'remote', 'add', 'origin', 'https://bot:s3cret@example.com/acme/app.git' );
     lib_step( $self, qq{cat > "$stdin"; env > "$vars"}, 'echo \'{"status": "ok"}\'' );
     my ( $in, $env ) = ( AAPP::Tests::read_text($stdin), AAPP::Tests::read_text($vars) );
-    $self->match_or_die( $in, qr{"url": "https://example\.com/acme/app\.git"}, 'the envelope names the remote without credentials' );
+    $self->true_or_die( AAPP::Tests::json_holds( $in, '"url": "https://example.com/acme/app.git"' ), 'the envelope names the remote without credentials', $in );
     $self->true_or_die( index( $in,  's3cret' ) < 0, 'no secret in the envelope' );
     $self->true_or_die( index( $env, 's3cret' ) < 0, 'no secret in the environment' );
     $self->match_or_die( $env, qr/^AAPP_PLUGIN_DO=/m,   'the do file path' );

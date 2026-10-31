@@ -25,7 +25,6 @@ our $REMOTE_ONLY    = 'remote-only/dev';
 our $DEV_BRANCH     = 'develop';
 our $NEXT_PLAN_ID   = 34;
 our $NEXT_ISSUE_ID  = 9;
-our $SEED_AUTHOR    = 'seed';
 
 # Repository settings at E0 (schema §3, Epoch E0).
 our @CONFIG = (
@@ -43,10 +42,11 @@ our @CONFIG = (
 # renders the Status text.
 our %STATUS = ( review => 'under-review', refining => 'refining', frozen => 'frozen', blocked => 'blocked' );
 
-# The 37 seeded plans (schema §2.3): number, pool, status, Target Files, and what else the header holds:
+# The 38 seeded plans (schema §2.3): number, pool, status, Target Files, and what else the header holds:
 # kind (group | amendments), group, members (a group's, amendments member last), issue (Target Issue),
 # closes (Also Closes), blocked_on, hotfixes (Emergency Hotfixes), tdd (a required test file),
-# no_arch (a group without its Architecture & Codemap section).
+# no_arch (a group without its Architecture & Codemap section), docs (a group with one new section
+# for ARCHITECTURE.md and one for .agents/CODEMAP.md).
 our @PLANS = (
     [ 1,   'S', 'frozen',   [ 'src/s01.py', 'README.md' ] ],
     [ 3,   'S', 'frozen',   ['src/s01.py'] ],
@@ -78,21 +78,24 @@ our @PLANS = (
     [ 33,  'D', 'frozen',   ['src/d11.py'] ],
     [ 50,  'K', 'frozen',   ['src/k01.py'] ],
     [ 51,  'K', 'frozen',   ['src/k02.py'] ],
-    [ 52,  'K', 'frozen',   ['src/k03.py'] ],
+    [ 52,  'K', 'frozen',   [ 'src/k03.py', 'src/k05.py' ] ],
     [ 53,  'K', 'frozen',   ['src/k04.py'], { hotfixes => [ 11, 12, 13 ] } ],
+    [ 54,  'K', 'frozen',   ['src/k10.py'] ],
     [ 55,  'K', 'frozen',   ['src/k06.py'] ],
-    [ 56,  'K', 'frozen',   [], { kind => 'group', members => [ 57, 58 ] } ],
+    [ 56,  'K', 'frozen',   [], { kind => 'group', members => [ 57, 59, 58 ], docs => 1 } ],
     [ 57,  'K', 'frozen',   ['src/k07.py'], { group => 56 } ],
     [ 58,  'K', 'frozen',   ['src/k08.py'], { kind => 'amendments', group => 56 } ],
-    [ 61,  'K', 'frozen',   ['src/k11.py'] ],
+    [ 59,  'K', 'frozen',   ['src/k09.py'], { group => 56 } ],
+    [ 60,  'K', 'frozen',   ['src/k13.py'] ],
+    [ 61, 'K', 'frozen',   [ 'src/k11.py', 'src/k12.py' ] ],
 );
 
 # The seeded issues (schema §2.4): number, pool, severity, type, Location, status, plan (Target Plan /
-# Fix), branch, notes in the kit's store, and where the work queue lists it (normal | blocks <plan>).
+# Fix), branch, and where the work queue lists it (normal | blocks <plan>).
 # #1, archived and resolved by C0, belongs to every repository.
 our @ISSUES = (
-    { n => 2, pool => 'D', sev => 'High',   type => 'CORE', at => 'src/d01.py',       status => 'Planned',   plan => 23, notes => 1, queue => 'normal' },
-    { n => 3, pool => 'I', sev => 'High',   type => 'CORE', at => 'src/i01.py:10-20', status => 'Incubated', notes => 2, queue => 'blocks 21' },
+    { n => 2, pool => 'D', sev => 'High',   type => 'CORE', at => 'src/d01.py',       status => 'Planned',   plan => 23, queue => 'normal' },
+    { n => 3, pool => 'I', sev => 'High',   type => 'CORE', at => 'src/i01.py:10-20', status => 'Incubated', queue => 'blocks 21' },
     { n => 4, pool => 'D', sev => 'Medium', type => 'CORE', at => 'src/d09.py',       status => 'Planned',   plan => 31 },
     { n => 5, pool => 'D', sev => 'Medium', type => 'CORE', at => 'src/d03.py',       status => 'Incubated' },
     { n => 6, pool => 'D', sev => 'Medium', type => 'CORE', at => 'src/d03.py',       status => 'Incubated', branch => 'third/other' },
@@ -168,7 +171,7 @@ sub seed_pools
 
 # Usage     : seed_plans_and_issues($tests, $root, \%pools)
 # Purpose   : In the repository folder: writes the plans and issues of the pools named (#1 always),
-#             their notes, derives the matrix and commits the plans worktree through its hooks.
+#             derives the matrix and commits the plans worktree through its hooks.
 # Returns   : 1; dies when a step fails.
 sub seed_plans_and_issues
 {
@@ -185,12 +188,6 @@ sub seed_plans_and_issues
     AAPP::Tests::write_text( '.plans/ISSUES.md', issues_text( AAPP::Tests::read_text('.plans/ISSUES.md'), $day, \%file, @issues ) );
     AAPP::Tests::write_text( '.plans/done/000-issues-archive.md', archive_text( AAPP::Tests::read_text('.plans/done/000-issues-archive.md'), $day, $c0 ) );
     AAPP::Tests::write_text( '.plans/issues_road_map.md', roadmap_text( AAPP::Tests::read_text('.plans/issues_road_map.md'), $day, @issues ) );
-    foreach my $issue ( grep { $_->{notes} } @issues ) {
-        foreach my $k ( 1 .. $issue->{notes} ) {
-            my $r = $t->lib_call( 'aapp_lib', 'issue_text_add', $issue->{n}, 'note', "Seeded note $k of #$issue->{n}.", $SEED_AUTHOR );
-            die "seed: the note store refused a note of #$issue->{n}: $r->{err}\n" if $r->{exit} != 0;
-        }
-    }
     AAPP::Tests::write_text( '.plans/state_matrix.md', empty_roadmap( AAPP::Tests::read_text('.plans/state_matrix.md') ) );
     $t->ok_cmd( 'aapp', 'matrix' );
     $t->ok_cmd( 'git', '-C', '.plans', 'add', '-A' );
@@ -235,6 +232,7 @@ sub plan_text
     $text =~ s/^- \[ \] `src\/(?:core\/critical_module\.ext|auth\/)`.*\n//mg;
     $text =~ s/^\* \[ \] \*\*Question 1:\*\*.*$/*(None — design is fully specified)*/m;
     $text = drop_section( $text, 'Architecture & Codemap' ) if $extra->{no_arch};
+    $text = group_docs( $text, $title ) if $extra->{docs};
     $text = tdd_sections( $text, $extra->{tdd} ) if $extra->{tdd};
     return $text;
 }
@@ -272,6 +270,22 @@ sub drop_section
 {
     my ( $text, $heading ) = @_;
     $text =~ s/^## \Q$heading\E\n.*?(?=^## )//ms;
+    return $text;
+}
+
+# Usage     : my $text = group_docs($text, 'Seed K 56')
+# Purpose   : Writes a new section under each file of a group's Architecture & Codemap section
+#             ('## <title> Architecture', '## <title> Codemap'), with the base line 'aapp refine' stamps
+#             on a section the file does not have yet.
+# Returns   : The text; dies when the template has no 'No changes.' under a file.
+sub group_docs
+{
+    my ( $text, $title ) = @_;
+    my %part = ( 'ARCHITECTURE.md' => 'Architecture', '.agents/CODEMAP.md' => 'Codemap' );
+    foreach my $file ( sort keys %part ) {
+        my $fence = "<!-- aapp-base: new -->\n````markdown\n## $title $part{$file}\nSeeded section of $title.\n````";
+        $text =~ s/^(### \Q$file\E\n)No changes\.$/$1$fence/m or die "seed: no '$file' section to write\n";
+    }
     return $text;
 }
 
@@ -351,8 +365,12 @@ sub roadmap_text
 sub empty_roadmap
 {
     my ($matrix) = @_;
-    $matrix =~ s/^(## 🚦 Recommended Implementation Roadmap\n)(.*?)(?=^---|^## )/$1 . ( $2 =~ s{^[0-9]+\. .*\n}{}mgr )/mse
+    my ( $start, $length, $heading, $body );
+    $matrix =~ /^(## 🚦 Recommended Implementation Roadmap\n)(.*?)(?=^---|^## )/ms
         or die "seed: the state matrix has no Roadmap heading\n";
+    ( $start, $length, $heading, $body ) = ( $-[0], $+[0] - $-[0], $1, $2 );
+    $body =~ s/^[0-9]+\. .*\n//mg;
+    substr( $matrix, $start, $length ) = $heading . $body;
     return $matrix;
 }
 

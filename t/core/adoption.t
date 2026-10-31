@@ -40,7 +40,13 @@ sub ticked   { my ( $text, $task ) = @_; return $text =~ /^- \[x\] `\[\Q$task\E\
 # Usage     : init($self)
 # Purpose   : Reruns aapp init in the test's copy.
 # Returns   : 1
-sub init { my ($self) = @_; $self->ok_cmd( 'aapp', 'init' ); return 1; }
+sub init
+{
+    my ($self) = @_;
+    my $r = $self->verb_call('init');
+    $self->true_or_die( $r->{exit} == 0, 'aapp init exits 0', "$r->{out}$r->{err}" );
+    return 1;
+}
 
 sub test_seeded_and_untracked
 {

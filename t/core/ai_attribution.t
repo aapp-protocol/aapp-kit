@@ -8,6 +8,7 @@ use 5.026;
 use Cwd ();
 use Digest::SHA ();
 use Encode ();
+use AAPP::Attribution ();
 use AAPP::Tests ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/ai_attribution.md. Run alone: prove -l t/core/ai_attribution.t
@@ -41,6 +42,23 @@ sub fixture
     return 1;
 }
 
+# Usage     : my $r = attribution($self, $function, @args)
+# Purpose   : Calls an AAPP::Attribution function; its return value is the identity text of
+#             resolve_ai_identity (as out) and the exit of any other function.
+# Returns   : The call result.
+sub attribution
+{
+    my ( $self, $function, @args ) = @_;
+    my $r     = $self->lib_call( 'attribution', $function, @args );
+    my $value = $r->{ret}[0];
+    if ( $function eq 'resolve_ai_identity' ) {
+        $r->{out} = $value // '';
+    } else {
+        $r->{exit} = $value;
+    }
+    return $r;
+}
+
 # Usage     : my $path = msg($name, $text)
 # Purpose   : Writes a commit message file inside the Git data.
 # Returns   : Its absolute path.
@@ -60,6 +78,32 @@ sub hook_says
     my ( $self, $file ) = @_;
     return $self->run_cmd( Cwd::getcwd() . '/.githooks/aapp-commit-msg', $file )->{exit} == 0 ? 'PASS' : 'BLOCK';
 }
+
+# Usage     : logged($self)
+# Purpose   : Turns on the event log of the repository the test runs in, once.
+# Returns   : 1
+sub logged
+{
+    my ($self) = @_;
+    $self->enable_log( Cwd::getcwd() ) if !@{ $self->{logs} // [] };
+    return 1;
+}
+
+# Usage     : my $r = verb($self, @args)
+# Purpose   : Runs an aapp verb that must succeed.
+# Returns   : The call result; dies naming the output when it fails.
+sub verb
+{
+    my ( $self, @args ) = @_;
+    my $r = $self->verb_call(@args);
+    $self->true_or_die( $r->{exit} == 0, "aapp @args exits 0", "$r->{out}$r->{err}" );
+    return $r;
+}
+
+# Usage     : my $sha = head($self)
+# Purpose   : HEAD's full SHA.
+# Returns   : The SHA.
+sub head { my ($self) = @_; return $self->ok_cmd( 'git', 'rev-parse', 'HEAD' )->{out} =~ s/\s+\z//r; }
 
 # Usage     : my $text = lines_of($n)
 # Purpose   : n body lines 'Line 1' .. 'Line n'.
@@ -133,7 +177,11 @@ sub test_init_defaults_and_hooks
 sub test_ai_notes_leaves_remote_refspecs
 {
     my ($self) = @_;
-    $self->ok_cmd( 'aapp', 'ai', 'notes' ) for 1 .. 2;
+    logged($self);
+    foreach ( 1 .. 2 ) {
+        my $r = verb( $self, 'ai', 'notes' );
+        $self->ported_events( 'ai', sub { $self->event_or_die( $r, 'ai', 'notes' ) } );
+    }
     $self->eq_or_die( $self->run_cmd( 'git', 'config', '--get-all', 'remote.origin.push' )->{out},  '', 'no push refspec' );
     $self->eq_or_die( $self->run_cmd( 'git', 'config', '--get-all', 'remote.origin.fetch' )->{out}, '', 'no fetch refspec' );
     return 1;
@@ -216,20 +264,25 @@ sub test_staged_note_attaches_to_its_commit
 {
     my ($self) = @_;
     plain_hooks( $self, 'notes' );
-    commit_file( $self, 'c1', 'chore: commit without staged note' );
+    logged($self);
+    my $r = commit_file( $self, 'c1', 'chore: commit without staged note' );
     $self->eq_or_die( $self->run_cmd( 'git', 'notes', '--ref=refs/notes/commits', 'list', 'HEAD' )->{out}, '', 'no staged note, no note' );
+    $self->no_event_or_die( $r, 'notes', 'attach' );
     my $m = 'feat: implement feature with staged note';
-    $self->ok_cmd( 'aapp', 'note', 'stage', 'msg', $m, 'agent', 'Antigravity', 'vendor', 'Google', 'model', 'gemini-1.5-pro' );
+    my $stage = verb( $self, 'note', 'stage', 'msg', $m, 'agent', 'Antigravity', 'vendor', 'Google', 'model', 'gemini-1.5-pro' );
+    $self->ported_events( 'note', sub { $self->event_or_die( $stage, 'note', 'stage', ref => 'refs/notes/ai' ) } );
     $self->file_exists_or_die( buffer_of( $self, $m ) );
-    commit_file( $self, 'c2', $m );
+    $r = commit_file( $self, 'c2', $m );
+    $self->event_or_die( $r, 'notes', 'attach', sha => head($self), ref => 'refs/notes/ai', action => 'add' );
     my $note = note_on( $self, 'ai' );
     $self->match_or_die( $note, qr/AI-Agent: Antigravity/,    'the note names the agent' );
     $self->match_or_die( $note, qr/AI-Model: gemini-1\.5-pro/, 'and the model' );
     $self->true_or_die( !-e buffer_of( $self, $m ), 'the buffer is unlinked' );
     $m = 'feat: commit with custom note body';
-    $self->ok_cmd( 'aapp', 'note', 'stage', 'Custom Benchmarking Payload: benchmark_id=42', 'msg', $m );
-    commit_file( $self, 'c3', $m );
+    verb( $self, 'note', 'stage', 'Custom Benchmarking Payload: benchmark_id=42', 'msg', $m );
+    $r = commit_file( $self, 'c3', $m );
     $self->eq_or_die( note_on( $self, 'commits' ), 'Custom Benchmarking Payload: benchmark_id=42', 'the note is verbatim' );
+    $self->event_or_die( $r, 'notes', 'attach', sha => head($self), ref => 'refs/notes/commits', action => 'add' );
     AAPP::Tests::write_text( 'c3.txt', "c3\namended\n" );
     $self->ok_cmd( 'git', 'add', 'c3.txt' );
     $self->ok_cmd( 'git', 'commit', '-q', '--amend', '--no-edit' );
@@ -242,12 +295,14 @@ sub test_staged_note_kept_when_attaching_fails
     my ($self) = @_;
     plain_hooks( $self, 'notes' );
     my $m = 'feat: intentional attachment failure test';
-    $self->ok_cmd( 'aapp', 'note', 'stage', 'msg', $m, 'agent', 'Claude' );
+    logged($self);
+    verb( $self, 'note', 'stage', 'msg', $m, 'agent', 'Claude' );
     my $lock = $self->ok_cmd( 'git', 'rev-parse', '--git-path', 'refs/notes/ai.lock' )->{out} =~ s/\s+\z//r;
     $self->ok_cmd( 'mkdir', '-p', $lock );
-    commit_file( $self, 'fail', $m );
+    my $r = commit_file( $self, 'fail', $m );
     rmdir($lock) or die "cannot remove $lock: $!\n";
     $self->file_exists_or_die( buffer_of( $self, $m ) );
+    $self->no_event_or_die( $r, 'notes', 'attach' );
     return 1;
 }
 
@@ -256,7 +311,7 @@ sub test_stale_note_buffer_reaped
     my ($self) = @_;
     plain_hooks( $self, 'notes' );
     my $m = 'feat: uncommitted idea that aged out';
-    $self->ok_cmd( 'aapp', 'note', 'stage', 'msg', $m, 'agent', 'StaleAgent' );
+    verb( $self, 'note', 'stage', 'msg', $m, 'agent', 'StaleAgent' );
     my $buffer = buffer_of( $self, $m );
     my $old    = time() - 2 * 24 * 3600;
     utime( $old, $old, $buffer ) or die "cannot age $buffer: $!\n";
@@ -283,14 +338,17 @@ sub test_credits_follow_mode_and_history
     AAPP::Tests::write_text( 'code.txt', "code\n" );
     $self->ok_cmd( 'git', 'add', 'code.txt' );
     $self->ok_cmd( 'git', 'commit', '-qm', "feat: first agent commit\n\nAI-Agent: Antigravity\nAI-Vendor: Google\nAI-Model: gemini-1.5-pro" );
-    $self->ok_cmd( 'aapp', 'ai', 'credits' );
+    logged($self);
+    my $r = verb( $self, 'ai', 'credits' );
+    $self->ported_events( 'ai', sub { $self->event_or_die( $r, 'ai', 'credits', credits_updated => 1 ) } );
     my $text = AAPP::Tests::read_text('README.md');
     $self->true_or_die( index( $text, '- Antigravity (Google)' ) >= 0 && index( $text, '- Claude (Anthropic)' ) >= 0, 'the roster is the union of block and history' );
     my ($first) = $text =~ /^\s*- (.*)$/m;
     $self->eq_or_die( $first // '', 'Antigravity (Google)', 'listed in byte order' );
     $before = readme_sum();
-    $self->ok_cmd( 'aapp', 'ai', 'credits' );
+    $r = verb( $self, 'ai', 'credits' );
     $self->eq_or_die( readme_sum(), $before, 'regeneration is stable' );
+    $self->ported_events( 'ai', sub { $self->event_or_die( $r, 'ai', 'credits', credits_updated => 0 ) } );
     $self->ok_cmd( 'aapp', 'ai', 'none' );
     $before = readme_sum();
     $self->run_cmd( 'aapp', 'ai', 'credits' );
@@ -324,7 +382,7 @@ sub test_credits_alias_map
 sub test_identity_precedence
 {
     my ($self) = @_;
-    my $resolve = sub { $self->lib_call( 'attribution', 'resolve_ai_identity', @_ )->{out} };
+    my $resolve = sub { attribution( $self, 'resolve_ai_identity', @_ )->{out} };
     $self->ok_cmd( 'git', 'config', "aapp.$_->[0]", $_->[1] ) for [ aiAgent => 'RepoAgent' ], [ aiVendor => 'RepoVendor' ], [ aiModel => 'RepoModel' ];
     $self->eq_or_die( $resolve->( '', '', '', '' ), '', 'the repository config is ignored' );
     $self->ok_cmd( 'git', 'config', 'extensions.worktreeConfig', 'true' );
@@ -342,7 +400,7 @@ sub test_coauthor_converted_with_warning
 {
     my ($self) = @_;
     my $co = msg( 'coauthor', "feat: test subject\n\nCo-authored-by: Claude <noreply.anthropic.com>" );
-    my $r  = $self->lib_call( 'attribution', 'resolve_ai_identity', '', '', '', $co );
+    my $r  = attribution( $self, 'resolve_ai_identity', '', '', '', $co );
     $self->match_or_die( $r->{err}, qr/warning/i, 'a warning' );
     $self->match_or_die( $r->{out}, qr/Claude/,   'the co-author becomes the identity' );
     return 1;
@@ -352,7 +410,9 @@ sub test_strict_decorate_without_identity_refused
 {
     my ($self) = @_;
     $self->ok_cmd( 'git', 'config', 'aapp.aiAttribution', 'strict' );
-    $self->true_or_die( $self->lib_call( 'attribution', 'attribution_decorate', msg( 'decorate', $OK_MSG ), '' )->{exit} != 0, 'decorating without an identity fails' );
+    my $r = attribution( $self, 'attribution_decorate', msg( 'decorate', $OK_MSG ), '' );
+    $self->true_or_die( $r->{exit} != 0, 'decorating without an identity fails' );
+    $self->event_or_die( $r, 'commits', 'decorate', mode => 'strict', status => 'missing_identity' );
     return 1;
 }
 
@@ -362,9 +422,10 @@ sub test_note_text_without_identity_refused
     plain_hooks( $self, 'notes' );
     commit_file( $self, 'base', 'chore: a commit to note' );
     my $head = $self->ok_cmd( 'git', 'rev-parse', 'HEAD' )->{out} =~ s/\s+\z//r;
-    my $r    = $self->lib_call( 'attribution', 'attribution_note', $head, '', 'some text' );
+    my $r    = attribution( $self, 'attribution_note', $head, '', 'some text' );
     $self->true_or_die( $r->{exit} != 0, 'note text without an identity fails' );
     $self->true_or_die( $r->{err} ne '', 'and says why' );
+    $self->no_event_or_die( $r, 'notes', 'attach' );
     return 1;
 }
 
@@ -374,7 +435,9 @@ sub test_note_identity_only_passes
     plain_hooks( $self, 'notes' );
     commit_file( $self, 'base', 'chore: a commit to note' );
     my $head = $self->ok_cmd( 'git', 'rev-parse', 'HEAD' )->{out} =~ s/\s+\z//r;
-    $self->eq_or_die( $self->lib_call( 'attribution', 'attribution_note', $head, 'Claude (Anthropic)', '' )->{exit}, 0, 'an identity-only note is written' );
+    my $r    = attribution( $self, 'attribution_note', $head, 'Claude (Anthropic)', '' );
+    $self->eq_or_die( $r->{exit}, 0, 'an identity-only note is written' );
+    $self->event_or_die( $r, 'notes', 'attach', sha => $head, ref => 'refs/notes/ai', action => 'add' );
     return 1;
 }
 

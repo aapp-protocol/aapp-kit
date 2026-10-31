@@ -10,6 +10,7 @@ use File::Copy ();
 use File::Path ();
 use AAPP::JSON ();
 use AAPP::Tests ();
+use AAPP::Hooks::WriteGuard ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/write-guard.md. Run alone: prove -l t/core/write-guard.t
 
@@ -35,9 +36,31 @@ sub fixture
 }
 
 # Usage     : my $guard = guard_path($self)
-# Purpose   : The kit's guard template, run as the bash suite ran it.
+# Purpose   : The kit's guard hook entry, run as an agent runs it.
 # Returns   : The path.
 sub guard_path { my ($self) = @_; return "$self->{kit}/templates/blast-radius-guard.sh"; }
+
+# Usage     : my $r = guard_call($self, [{ stdin => $json },] @args)
+# Purpose   : Runs AAPP::Hooks::WriteGuard in a fork, with the test's log watched.
+# Returns   : The call result: exit 0 allows, 2 denies; events hold its guard.check.
+sub guard_call
+{
+    my ( $self, @args ) = @_;
+    my $opt = ref( $args[0] ) eq 'HASH' ? shift(@args) : {};
+    $self->enable_log('.') if !@{ $self->{logs} // [] };
+    return $self->perl_call( $opt, 'AAPP::Hooks::WriteGuard', 'run', 'AAPP::Hooks::WriteGuard', @args );
+}
+
+# Usage     : verb_ok($self, 'active', 'P-20')
+# Purpose   : Runs a verb that must succeed.
+# Returns   : The call result; dies naming the verb and its output when it fails.
+sub verb_ok
+{
+    my ( $self, @args ) = @_;
+    my $r = $self->verb_call(@args);
+    $self->true_or_die( $r->{exit} == 0, "aapp @args exits 0", "exit $r->{exit}: $r->{out}$r->{err}" );
+    return $r;
+}
 
 # Usage     : plan($name, $body)
 # Purpose   : Writes a plan from a §4 body: its leading '* **Field:**' lines go above the §4 heading, as a header.
@@ -71,18 +94,27 @@ sub payload
 # Usage     : my $rc = json_rc($self, $tool, $path)
 # Purpose   : The guard's exit for a JSON payload.
 # Returns   : The exit code.
-sub json_rc { my ( $self, $tool, $path ) = @_; return $self->run_cmd( { stdin => payload( $tool, $path ) }, guard_path($self) )->{exit}; }
+sub json_rc { my ( $self, $tool, $path ) = @_; return guard_call( $self, { stdin => payload( $tool, $path ) } )->{exit}; }
 
-# Usage     : decision($self, $label, 'ALLOW'|'DENY', $path)
-# Purpose   : The guard decides the same for the path by command line and by an Edit payload with the absolute path.
-# Returns   : 1; dies naming both decisions when either differs.
+# Usage     : decision($self, $label, 'ALLOW'|'DENY', $path [, $reason])
+# Purpose   : The guard decides the same for the path by command line and by an Edit payload with the absolute
+#             path. A denial records guard.check deny (with the reason, when given); an allowance records no
+#             denial, and its reason when given.
+# Returns   : 1; dies naming both decisions, or the event, when either differs.
 sub decision
 {
-    my ( $self, $label, $want, $path ) = @_;
-    my $cli  = $self->run_cmd( guard_path($self), $path )->{exit} == 0 ? 'ALLOW' : 'DENY';
-    my $abs  = $path =~ m{^/} ? $path : Cwd::getcwd() . "/$path";
-    my $json = json_rc( $self, 'Edit', $abs ) == 0 ? 'ALLOW' : 'DENY';
-    $self->true_or_die( $cli eq $want && $json eq $want, "$label: want $want", "cli=$cli json=$json" );
+    my ( $self, $label, $want, $path, $reason ) = @_;
+    my $abs = $path =~ m{^/} ? $path : Cwd::getcwd() . "/$path";
+    foreach my $r ( guard_call( $self, $path ), guard_call( $self, { stdin => payload( 'Edit', $abs ) } ) ) {
+        my $got = $r->{exit} == 0 ? 'ALLOW' : $r->{exit} == 2 ? 'DENY' : "exit $r->{exit}";
+        $self->true_or_die( $got eq $want, "$label: want $want", "got $got: $r->{err}" );
+        my @checks = grep { $_->{command} eq 'guard' && $_->{event} eq 'check' } @{ $r->{events} };
+        if ( $want eq 'DENY' || defined $reason ) {
+            $self->event_or_die( $r, 'guard', 'check', decision => lc($want), ( defined $reason ? ( reason => $reason ) : () ) );
+        } else {
+            $self->true_or_die( !grep( { $_->{data}{decision} ne 'allow' } @checks ), "$label: no guard.check denial", AAPP::JSON::encode( [ map { $_->{data} } @checks ] ) );
+        }
+    }
     return 1;
 }
 
@@ -136,10 +168,10 @@ sub test_targets_and_shared_docs_decide
     simple_plan();
     decisions(
         $self,
-        [ 'declared target',                    'ALLOW', 'src/a.py' ],
+        [ 'declared target',                    'ALLOW', 'src/a.py', 'target' ],
         [ 'backticked new target',              'ALLOW', 'src/new_mod.py' ],
         [ 'file no plan targets',               'DENY',  'src/untracked.py' ],
-        [ 'out of bounds',                      'DENY',  'src/secret.py' ],
+        [ 'out of bounds',                      'DENY',  'src/secret.py', 'out_of_bounds' ],
         [ 'path named only in prose',           'DENY',  'src/prose.py' ],
         [ 'agent may write plans',              'ALLOW', '.plans/current/new.md' ],
         [ 'agent may write its rules',          'ALLOW', '.agents/AGENTS.md' ],
@@ -159,7 +191,7 @@ sub test_self_protection
     simple_plan();
     decisions(
         $self,
-        [ 'settings that wire up the hook',      'DENY',  '.claude/settings.json' ],
+        [ 'settings that wire up the hook',      'DENY',  '.claude/settings.json', 'self_protection' ],
         [ 'local settings override',             'DENY',  '.claude/settings.local.json' ],
         [ 'canonical claude settings',           'DENY',  '.agents/claude/settings.json' ],
         [ 'canonical aapp governance skill',     'DENY',  '.agents/skills/aapp-freeze/SKILL.md' ],
@@ -169,7 +201,7 @@ sub test_self_protection
         [ 'user custom skill allowed',           'ALLOW', '.agents/skills/custom-deploy/SKILL.md' ],
         [ 'the commit-time hook',                'DENY',  '.githooks/pre-commit' ],
         [ 'the namespaced commit-time hook',     'DENY',  '.githooks/aapp-pre-commit' ],
-        [ 'the guard itself',                    'DENY',  '.githooks/blast-radius-guard' ],
+        [ 'the guard itself',                    'DENY',  '.githooks/blast-radius-guard', 'self_protection' ],
         [ 'raw git hooks dir',                   'DENY',  '.git/hooks/pre-commit' ],
         [ "another agent's rule file",           'DENY',  '.cursor/rules/aapp.mdc' ],
         [ 'plans still writable',                'ALLOW', '.plans/state_matrix.md' ],
@@ -190,7 +222,7 @@ sub test_active_buffer_picks_the_plan
     decision( $self, 'P-1 bound: its target allowed',      'ALLOW', 'src/a.py' );
     decision( $self, 'P-1 bound: its exclusion enforced', 'DENY',  'src/b.py' );
     unlink('.git/aapp_active_plan') or die "cannot remove the buffer: $!\n";
-    decision( $self, 'two plans in development, no binding', 'DENY', 'src/b.py' );
+    decision( $self, 'two plans in development, no binding', 'DENY', 'src/b.py', 'multiple_dev' );
     return 1;
 }
 
@@ -205,7 +237,7 @@ sub test_blocked_plan_grants_nothing
 ### 🛑 Out of Bounds (Do Not Touch)
 ## end
 EOF
-    decision( $self, 'own target refused while blocked', 'DENY', 'src/blocked_target.py' );
+    decision( $self, 'own target refused while blocked', 'DENY', 'src/blocked_target.py', 'blocked' );
     return 1;
 }
 
@@ -241,13 +273,12 @@ sub test_fails_open_on_bad_input
     my ($self) = @_;
     decision( $self, 'no active plans',                       'ALLOW', 'src/any.py' );
     decision( $self, 'self-protection holds with no plans',  'DENY',  '.githooks/blast-radius-guard' );
-    my $guard = guard_path($self);
     foreach my $input ( [ 'garbage stdin', "garbage json\n" ], [ 'empty object', "{}\n" ],
         [ 'non-file tool', qq({"tool_name":"Read","tool_input":{"file_path":"a.py"}}\n) ], [ 'empty stdin', '' ] ) {
-        $self->eq_or_die( $self->run_cmd( { stdin => $input->[1] }, $guard )->{exit}, 0, "$input->[0] is allowed" );
+        $self->eq_or_die( guard_call( $self, { stdin => $input->[1] } )->{exit}, 0, "$input->[0] is allowed" );
     }
     local $ENV{SKIP_BLAST_RADIUS} = 1;
-    $self->eq_or_die( $self->run_cmd( $guard, 'src/forbidden.py' )->{exit}, 0, 'SKIP_BLAST_RADIUS=1 lets the write through' );
+    $self->eq_or_die( guard_call( $self, 'src/forbidden.py' )->{exit}, 0, 'SKIP_BLAST_RADIUS=1 lets the write through' );
     return 1;
 }
 
@@ -255,7 +286,9 @@ sub test_deny_payload_schema
 {
     my ($self) = @_;
     forbidden_plan();
+    $self->enable_log('.');
     my $r = $self->run_cmd( { stdin => payload( 'Write', Cwd::getcwd() . '/src/forbidden.py' ) }, guard_path($self) );
+    $self->event_or_die( $r, 'guard', 'check', decision => 'deny', path => 'src/forbidden.py', reason => 'out_of_bounds' );
     my ( $rc, $d, $why ) = AAPP::JSON::decode( $r->{out} );
     $self->true_or_die( defined $d && ref($d) eq 'HASH', 'the decision is a JSON object', $why // $r->{out} );
     my $hso = $d->{hookSpecificOutput} // {};
@@ -272,8 +305,9 @@ sub test_large_payload_denied
 {
     my ($self) = @_;
     forbidden_plan();
-    my $r = $self->run_cmd( { stdin => payload( 'Write', Cwd::getcwd() . '/src/forbidden.py', 'x' x 350000 ) }, guard_path($self) );
+    my $r = guard_call( $self, { stdin => payload( 'Write', Cwd::getcwd() . '/src/forbidden.py', 'x' x 350000 ) } );
     $self->eq_or_die( $r->{exit}, 2, 'a payload over 300 KB is denied' );
+    $self->event_or_die( $r, 'guard', 'check', decision => 'deny', path => 'src/forbidden.py', reason => 'out_of_bounds' );
     return 1;
 }
 
@@ -296,9 +330,9 @@ EOF
         $self,
         [ 'claude memory path allowlisted',       'ALLOW', "$home/.claude/projects/test/memory/note.md" ],
         [ 'antigravity brain path allowlisted',   'ALLOW', "$home/.gemini/antigravity-ide/brain/test.md" ],
-        [ 'temp scratchpad allowlisted',          'ALLOW', '/tmp/scratchpad_aapp_test.txt' ],
-        [ 'aapp.allowPath',                       'ALLOW', "$custom/notes.md" ],
-        [ 'external path without allowlist entry', 'DENY', '/var/data/arbitrary/file.txt' ],
+        [ 'temp scratchpad allowlisted',          'ALLOW', '/tmp/scratchpad_aapp_test.txt', 'external_allow' ],
+        [ 'aapp.allowPath',                       'ALLOW', "$custom/notes.md", 'external_allow' ],
+        [ 'external path without allowlist entry', 'DENY', '/var/data/arbitrary/file.txt', 'out_of_bounds' ],
         [ 'claude settings win over the allowlist',   'DENY', "$home/.claude/settings.json" ],
         [ 'governance skill wins over the allowlist', 'DENY', "$home/.claude/skills/aapp-done/SKILL.md" ],
         [ 'git config wins over the allowlist',       'DENY', "$repo/.git/config" ],
@@ -306,7 +340,7 @@ EOF
     $self->ok_cmd( 'git', 'config', '--add', 'aapp.allowPath', $home );
     decisions(
         $self,
-        [ 'ssh keys denied with HOME allowed',  'DENY', "$home/.ssh/authorized_keys" ],
+        [ 'ssh keys denied with HOME allowed',  'DENY', "$home/.ssh/authorized_keys", 'hard_deny' ],
         [ 'shell rc denied with HOME allowed',  'DENY', "$home/.bashrc" ],
         [ 'local bin denied with HOME allowed', 'DENY', "$home/.local/bin/evil_script" ],
         [ 'traversal into the repository closed', 'DENY', "/tmp/..$repo/src/forbidden.py" ],
@@ -407,16 +441,16 @@ sub test_active_verb_switches_plan
     my ($self) = @_;
     dev_plan( 'p1.md', 'P-20', 'src/p1_target.py' );
     dev_plan( 'p2.md', 'P-21', 'src/p2_target.py' );
-    $self->ok_cmd( 'aapp', 'active', 'P-20' );
+    verb_ok( $self, 'active', 'P-20' );
     decision( $self, 'P-20 bound: its target allowed',    'ALLOW', 'src/p1_target.py' );
     decision( $self, "P-20 bound: P-21's target denied", 'DENY',  'src/p2_target.py' );
-    $self->ok_cmd( 'aapp', 'active', 'P-21' );
+    verb_ok( $self, 'active', 'P-21' );
     decision( $self, 'P-21 bound: its target allowed',    'ALLOW', 'src/p2_target.py' );
     decision( $self, "P-21 bound: P-20's target denied", 'DENY',  'src/p1_target.py' );
-    $self->ok_cmd( 'aapp', 'active', 'swap' );
+    verb_ok( $self, 'active', 'swap' );
     decision( $self, 'swap returns to P-20',             'ALLOW', 'src/p1_target.py' );
     decision( $self, "swap: P-21's target denied again", 'DENY',  'src/p2_target.py' );
-    $self->ok_cmd( 'aapp', 'active', 'clear' );
+    verb_ok( $self, 'active', 'clear' );
     decision( $self, 'clear: two plans in development, no binding', 'DENY', 'src/p1_target.py' );
     return 1;
 }
@@ -435,7 +469,7 @@ sub test_freeze_start_grants_at_once
 * [x] Question 1 resolved
 ## 📦 6. Change Log
 EOF
-    $self->ok_cmd( 'aapp', 'freeze-start', 'P-30' );
+    verb_ok( $self, 'freeze-start', 'P-30' );
     decision( $self, 'its target is allowed at once', 'ALLOW', 'src/fast_feature.py' );
     decision( $self, 'an undeclared file is denied',  'DENY',  'src/other.py' );
     return 1;
@@ -452,13 +486,13 @@ sub test_linked_worktree_and_held_plans
     $self->in_dir(
         $other,
         sub {
-            $self->ok_cmd( 'aapp', 'plan', 'P-40' );
+            verb_ok( $self, 'plan', 'P-40' );
             decision( $self, "a linked worktree reads the primary's plans", 'ALLOW', 'src/wt_target.py' );
             decision( $self, 'and denies an undeclared file',               'DENY',  'src/secret_wt.py' );
-            $self->ok_cmd( 'aapp', 'active', 'P-40' );
+            verb_ok( $self, 'active', 'P-40' );
         }
     );
-    decision( $self, 'an unbound checkout refuses a plan held elsewhere', 'DENY',  'src/wt_target.py' );
+    decision( $self, 'an unbound checkout refuses a plan held elsewhere', 'DENY',  'src/wt_target.py', 'held' );
     decision( $self, 'and does not adopt it',                             'ALLOW', 'src/free_main.py' );
     $self->ok_cmd( 'git', 'worktree', 'remove', '--force', $other );
     return 1;
@@ -520,12 +554,12 @@ sub test_pause_blocks_code_writes
 - [ ] `src/paused_target.py` -> target file
 ### 🛑 Out of Bounds (Do Not Touch)
 EOF
-    $self->ok_cmd( 'aapp', 'active', 'P-50' );
+    verb_ok( $self, 'active', 'P-50' );
     decision( $self, 'before pause: the target', 'ALLOW', 'src/paused_target.py' );
-    $self->ok_cmd( 'aapp', 'pause', 'away on vacation' );
+    verb_ok( $self, 'pause', 'away on vacation' );
     decisions(
         $self,
-        [ 'paused: the target',               'DENY',  'src/paused_target.py' ],
+        [ 'paused: the target',               'DENY',  'src/paused_target.py', 'circuit_breaker' ],
         [ 'paused: an untracked file',        'DENY',  'src/random.py' ],
         [ 'paused: README.md',                'DENY',  'README.md' ],
         [ 'paused: ISSUES.md',                'ALLOW', '.plans/ISSUES.md' ],
@@ -539,7 +573,7 @@ EOF
         [ 'paused: the codemap',              'DENY',  '.agents/CODEMAP.md' ],
         [ 'paused: an external scratch file', 'ALLOW', '/tmp/scratch.txt' ],
     );
-    $self->ok_cmd( 'aapp', 'resume' );
+    verb_ok( $self, 'resume' );
     decision( $self, 'after resume: the target', 'ALLOW', 'src/paused_target.py' );
     return 1;
 }

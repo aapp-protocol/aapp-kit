@@ -376,6 +376,17 @@ Command · default none · read by `aapp release`
 - Unset: `release` runs no tests.
 - `<command>`: run as the release's test gate; a failure refuses the release. (Tests on `aapp done` are a `pre-done` gate hook: [04](04-plugin-and-hook-engine.md).)
 
+### `aapp.testMode`
+Word · default `parallel` · read by `t/test-run` (the kit's Perl tests)
+- `parallel`: several test files at once, as many as `aapp.testWorkers` says.
+- `linear`: one file at a time, the core first.
+- The `jobs <n>` token sets the number for one run and wins over both settings. Another word is refused, naming the key; nothing runs.
+- With core files and others selected, the core runs on one worker of its own, a file at a time; a run selecting a file outside the core runs the whole core too.
+
+### `aapp.testWorkers`
+Number, 2 or more · default the CPU count rounded down to a multiple of 4 · read by `t/test-run` in `parallel` mode
+- The test files run at once; set it below the CPU count to keep threads free for other work. A number below 2 is refused, naming the key; nothing runs.
+
 ### `aapp.templateSync`
 Enum · default `safe` · read by `aapp init`, `aapp upgrade`
 In every mode a missing file is created from its template, and project data files (ledgers, state matrix) are never overwritten ([11. Document Governance](11-document-governance.md)).

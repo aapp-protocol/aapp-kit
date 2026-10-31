@@ -14,23 +14,45 @@ use AAPP::Tests ();
 use AAPP::HookDispatcher ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/hooks.md. Run alone: prove -l t/core/hooks.t
+# The tests share one copy of the prepared repository (Pool K). Each test restores the registry, the settings
+# and the files it changes; the hook scripts it registers live in the scratch folder. The plan steps are
+# actions, each run once and recording as facts what its checks read:
+#   A580  the refine hooks and a drafted plan        A583-A585  the refine vetoed, failed, then committed
+#   A581  P-55's start vetoed, then started and its target committed
+#   A582  P-55's done refused by a pre-done veto and by the test gate four ways
+#   A586  P-55 archived through the test gate
 
 our $REGISTRY = '.agents/skills/aapp-hooks/registry.tsv';
 our $DELIM    = '==========================';
+our ( $PLAN, $TARGET ) = ( 'P-55', 'src/k06.py' );
 
-# Usage     : fixture($self)
-# Purpose   : An initialized project with the hook registry's folder.
-# Returns   : 1
-sub fixture
+# Usage     : my $root = repo($self)
+# Purpose   : Moves the test into the file's copy of the prepared repository and watches its log.
+# Returns   : The repository's path.
+sub repo
 {
     my ($self) = @_;
-    $self->init_project();
-    File::Path::make_path('.agents/skills/aapp-hooks');
-    return 1;
+    my $root = $self->prepared_repo();
+    chdir($root) or die "cannot enter $root: $!\n";
+    $self->enable_log($root) if !@{ $self->{logs} // [] };
+    return $root;
+}
+
+# Usage     : my $value = undoing(sub { ... }, sub { ... })
+# Purpose   : Runs the code, then the undo step, also when the code dies.
+# Returns   : What the code returns; dies with its error after the undo.
+sub undoing
+{
+    my ( $code, $undo ) = @_;
+    my @r     = eval { $code->() };
+    my $error = $@;
+    $undo->();
+    die $error if $error ne '';
+    return $r[0];
 }
 
 # Usage     : my $path = script($name, $body, $dir)
-# Purpose   : Writes an executable script (in $dir, default the project) from its body.
+# Purpose   : Writes an executable script (in $dir, default the cwd) from its body.
 # Returns   : The absolute path.
 sub script
 {
@@ -46,48 +68,87 @@ sub script
 # Returns   : The hex digest.
 sub sha_of { my ($path) = @_; return Digest::SHA->new(256)->addfile( $path, 'b' )->hexdigest; }
 
-# Usage     : register([$event, $path, $timeout, $mode, @extra], ...)
-# Purpose   : Writes the registry: one line per hook, its hash taken from the file now.
-# Returns   : 1
-sub register
+# Usage     : my $text = rows([$event, $path, $timeout, $mode, @extra], ...)
+# Purpose   : Registry lines, each hash taken from the file now.
+# Returns   : The text.
+sub rows
 {
     my (@rows) = @_;
-    my $text = '';
-    foreach my $row (@rows) {
-        my ( $event, $path, $timeout, $mode, @extra ) = @{$row};
-        $text .= join( "\t", $event, $path, 'sha256:' . sha_of($path), $timeout, $mode, @extra ) . "\n";
-    }
-    AAPP::Tests::write_text( $REGISTRY, $text );
-    return 1;
+    return join( '', map { my ( $event, $path, $timeout, $mode, @extra ) = @{$_}; join( "\t", $event, $path, 'sha256:' . sha_of($path), $timeout, $mode, @extra ) . "\n" } @rows );
 }
 
-# Usage     : my $r = hook_test($self, @args)
-# Purpose   : Runs aapp hook-test.
-# Returns   : { exit, out, err, all } with all the two streams together.
-sub hook_test { my ( $self, @args ) = @_; return both( $self->run_cmd( 'aapp', 'hook-test', @args ) ); }
+# Usage     : my $value = registered($text, sub { ... })
+# Purpose   : Runs the code with the registry holding the text (or the rows given as array refs), then
+#             puts the registry back as it was.
+# Returns   : What the code returns.
+sub registered
+{
+    my ( $lines, $code ) = @_;
+    my $text = ref($lines) eq 'ARRAY' ? rows( @{$lines} ) : $lines;
+    my $kept = -f $REGISTRY ? AAPP::Tests::read_text($REGISTRY) : undef;
+    File::Path::make_path( $REGISTRY =~ s{/[^/]+\z}{}r );
+    AAPP::Tests::write_text( $REGISTRY, $text );
+    return undoing( $code, sub { defined $kept ? AAPP::Tests::write_text( $REGISTRY, $kept ) : unlink($REGISTRY) } );
+}
+
+# Usage     : my $value = installed($self, [$dir, ...], sub { ... })
+# Purpose   : Runs the code, then removes the folders it installs (plugins, samples).
+# Returns   : What the code returns.
+sub installed { my ( $dirs, $code ) = @_; return undoing( $code, sub { File::Path::remove_tree( @{$dirs} ) } ); }
 
 # Usage     : my $r = both($r)
 # Purpose   : Adds 'all': stdout and stderr together.
 # Returns   : The result.
 sub both { my ($r) = @_; $r->{all} = $r->{out} . $r->{err}; return $r; }
 
-# Usage     : my $all = aapp_all($self, @args)
-# Purpose   : Runs aapp and gives its two streams together.
+# Usage     : my $r = hook_test($self, @args)
+# Purpose   : Runs aapp hook-test.
+# Returns   : The call result, with 'all'.
+sub hook_test { my ( $self, @args ) = @_; return both( $self->verb_call( 'hook-test', @args ) ); }
+
+# Usage     : my $all = verb_all($self, @args)
+# Purpose   : Runs a verb and gives its two streams together.
 # Returns   : The text.
-sub aapp_all { my ( $self, @args ) = @_; return both( $self->run_cmd( 'aapp', @args ) )->{all}; }
+sub verb_all { my ( $self, @args ) = @_; return both( $self->verb_call(@args) )->{all}; }
 
-# The hooks the exit-code tests register.
-sub pass_hook { return script( 'hook_pass.sh', "#!/bin/sh\nINPUT=\"\$(cat)\"\necho \"PASS_HOOK: event=\$AAPP_EVENT mode=\$AAPP_MODE plan=\$AAPP_PLAN_ID\"\necho \"PAYLOAD: \$INPUT\"\nexit 0\n" ); }
-sub fail_hook { return script( 'hook_fail.sh', "#!/bin/sh\necho \"Quality gate rejected transition: unlisted fallback detected\" >&2\nexit 1\n" ); }
-sub warn_hook { return script( 'hook_warn.sh', "#!/bin/sh\necho \"Advisory warning from hook\" >&2\nexit 2\n" ); }
-sub slow_hook { return script( 'hook_slow.sh', "#!/bin/sh\nsleep 5\nexit 0\n" ); }
-sub veto_hook { return script( 'hook_veto.sh', "#!/bin/sh\necho \"Pre-mutation gate veto: quality policy violation\" >&2\nexit 1\n" ); }
+# Usage     : my $all = plugin_all($self, @args)
+# Purpose   : Runs aapp with a word that is no verb (a plugin) and gives its two streams together.
+# Returns   : The text.
+sub plugin_all { my ( $self, @args ) = @_; return both( $self->run_cmd( 'aapp', @args ) )->{all}; }
 
-# Usage     : tools()
-# Purpose   : Two action plugins: tool-bin (extensionless run, with help and SKILL.md) and tool-pl (a Perl script).
+# Usage     : my $r = verb_ok($self, 'start', 'P-50')
+# Purpose   : Runs a verb that must succeed.
+# Returns   : The call result; dies naming the verb and its output when it fails.
+sub verb_ok
+{
+    my ( $self, @args ) = @_;
+    my $r = both( $self->verb_call(@args) );
+    $self->true_or_die( $r->{exit} == 0, "aapp @args exits 0", "exit $r->{exit}: $r->{all}" );
+    return $r;
+}
+
+# Usage     : dispatched($self, $r, %want)
+# Purpose   : The hook.dispatch event of a hook-test call, with the data wanted, once hook-test is ported.
 # Returns   : 1
+sub dispatched
+{
+    my ( $self, $r, %want ) = @_;
+    return $self->ported_events( 'hook-test', sub { $self->event_or_die( $r, 'hook', 'dispatch', kind => 'hook', %want ) } );
+}
+
+# The hooks the exit-code tests register, in the scratch folder.
+sub pass_hook { my ($self) = @_; return script( 'hook_pass.sh', "#!/bin/sh\nINPUT=\"\$(cat)\"\necho \"PASS_HOOK: event=\$AAPP_EVENT mode=\$AAPP_MODE plan=\$AAPP_PLAN_ID\"\necho \"PAYLOAD: \$INPUT\"\nexit 0\n", $self->{scratch} ); }
+sub fail_hook { my ($self) = @_; return script( 'hook_fail.sh', "#!/bin/sh\necho \"Quality gate rejected transition: unlisted fallback detected\" >&2\nexit 1\n", $self->{scratch} ); }
+sub warn_hook { my ($self) = @_; return script( 'hook_warn.sh', "#!/bin/sh\necho \"Advisory warning from hook\" >&2\nexit 2\n", $self->{scratch} ); }
+sub slow_hook { my ($self) = @_; return script( 'hook_slow.sh', "#!/bin/sh\nsleep 5\nexit 0\n", $self->{scratch} ); }
+sub veto_hook { my ($self) = @_; return script( 'hook_veto.sh', "#!/bin/sh\necho \"Pre-mutation gate veto: quality policy violation\" >&2\nexit 1\n", $self->{scratch} ); }
+
+# Usage     : my @dirs = tools()
+# Purpose   : Two action plugins: tool-bin (extensionless run, with help and SKILL.md) and tool-pl (a Perl script).
+# Returns   : Their folders.
 sub tools
 {
+    my @dirs = ( '.agents/skills/tool-bin', '.agents/skills/tool-pl' );
     File::Path::make_path( '.agents/skills/tool-bin', '.agents/skills/tool-pl/scripts' );
     script( 'run', <<'EOF', Cwd::getcwd() . '/.agents/skills/tool-bin' );
 #!/bin/sh
@@ -101,117 +162,311 @@ EOF
     AAPP::Tests::write_text( '.agents/skills/tool-bin/SKILL.md',
         "---\nname: tool-bin\ndescription: Binary execution tool for unit tests.\n---\n# Tool Bin\nFull documentation for tool-bin.\n" );
     script( 'tool-pl.pl', "#!/usr/bin/env perl\nprint 'EXEC_TOOL_PL: args=' . join( ' ', \@ARGV ) . \"\\n\";\n", Cwd::getcwd() . '/.agents/skills/tool-pl/scripts' );
+    return @dirs;
+}
+
+# Usage     : my $text = tg_lines($self, $command, $timeout)
+# Purpose   : The sample test gate as test-gate.sh in the scratch folder, running $command.
+# Returns   : Its pre-done registry line.
+sub tg_lines
+{
+    my ( $self, $command, $timeout ) = @_;
+    my $sample = AAPP::Tests::read_text("$self->{kit}/examples/hooks/test-gate.sh.sample");
+    $sample =~ s/^TEST_CMD=.*$/TEST_CMD='$command'/m;
+    my $gate = script( 'test-gate.sh', $sample, $self->{scratch} );
+    my $out  = verb_ok( $self, 'hook-hash', $gate, 'pre-done', $timeout // 20, 'gate' )->{out};
+    return join( '', map {"$_\n"} grep {/^pre-done\t/} split( /\n/, $out ) );
+}
+
+# Usage     : my $r = commit_target($self, $file, $text)
+# Purpose   : Writes a plan's target file and commits it with aapp commit.
+# Returns   : The commit's call result.
+sub commit_target
+{
+    my ( $self, $file, $text ) = @_;
+    AAPP::Tests::write_text( $file, $text );
+    $self->ok_cmd( 'git', 'add', $file );
+    return verb_ok( $self, 'commit', "feat: $file" );
+}
+
+# Usage     : my $file = archived($id)
+# Purpose   : The plan's file in .plans/done/, if it is there.
+# Returns   : The path, or undef.
+sub archived { my ($id) = @_; my ($n) = $id =~ /([0-9]+)/; my ($file) = glob(".plans/done/P$n-*.md"); return $file; }
+
+# Usage     : my $file = current($id)
+# Purpose   : The plan's file in .plans/current/, if it is there.
+# Returns   : The path, or undef.
+sub current { my ($id) = @_; my ($n) = $id =~ /([0-9]+)/; my ($file) = glob(".plans/current/P$n-*.md"); return $file; }
+
+# Usage     : my $head = plans_head($self)
+# Purpose   : The plans worktree's HEAD.
+# Returns   : The SHA.
+sub plans_head { my ($self) = @_; return $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out} =~ s/\s+\z//r; }
+
+# Usage     : agents_commit($self, $message)
+# Purpose   : Commits the registry in the .agents worktree, past its hooks (a test's setup, not a change under test).
+# Returns   : 1
+sub agents_commit
+{
+    my ( $self, $message ) = @_;
+    my $path = $REGISTRY =~ s{^\.agents/}{}r;
+    $self->ok_cmd( 'git', '-C', '.agents', 'add', $path );
+    return 1 if $self->run_cmd( 'git', '-C', '.agents', 'diff', '--cached', '--quiet' )->{exit} == 0;
+    $self->ok_cmd( 'git', '-C', '.agents', 'commit', '-qm', $message, '--no-verify' );
     return 1;
 }
+
+# Usage     : act($id, [$after], sub { my ($self) = @_; ... })
+# Purpose   : Registers one plan step; it needs the steps named, and runs in the repository.
+# Returns   : 1
+sub act { my ( $id, $after, $code ) = @_; return AAPP::Tests::register_action( $id, epoch => 'E0', depends => $after, code => $code ); }
+
+# A581: P-55's start vetoed by pre-start, then started without a worktree and its target committed.
+act(
+    'A581',
+    [],
+    sub {
+        my ($self) = @_;
+        $self->ok_cmd( 'git', 'config', 'aapp.planWorktrees', 'off' );
+        my $buffer = sub { -f '.git/aapp_active_plan' ? AAPP::Tests::read_text('.git/aapp_active_plan') : '' };
+        my $before = $buffer->();
+        my $veto   = registered( [ [ 'pre-start', veto_hook($self), 10, 'gate' ] ], sub { both( $self->verb_call( 'start', $PLAN ) ) } );
+        my %facts  = ( bound_kept => $buffer->() eq $before ? 1 : 0, frozen => AAPP::Tests::read_text( current($PLAN) ) =~ /Status.*🔷 Frozen/ ? 1 : 0 );
+        my $start  = verb_ok( $self, 'start', $PLAN );
+        my $commit = commit_target( $self, $TARGET, "v=1\n" );
+        return { results => { veto => $veto, start => $start, commit => $commit }, facts => \%facts };
+    }
+);
+
+# A582: P-55's done refused by a vetoing pre-done hook and by the test gate (a failing command, a dirty
+# tracked file, an unset command, a timeout); each refusal leaves the plan in current.
+act(
+    'A582',
+    ['A581'],
+    sub {
+        my ($self) = @_;
+        my ( %results, %facts );
+        my $refused = sub {
+            my ( $name, $lines, $before ) = @_;
+            $results{$name} = registered( $lines, sub { $before->() if $before; both( $self->verb_call( 'done', $PLAN ) ) } );
+            $facts{"kept_$name"} = current($PLAN) && !archived($PLAN) ? 1 : 0;
+        };
+        $refused->( 'veto', rows( [ 'pre-done', veto_hook($self), 10, 'gate' ] ) );
+        $refused->( 'failing', tg_lines( $self, 'echo boom-output; exit 3' ) );
+        undoing( sub { $refused->( 'dirty', tg_lines( $self, 'true' ), sub { AAPP::Tests::write_text( $TARGET, "v=2\n" ) } ) },
+            sub { $self->ok_cmd( 'git', 'checkout', '-q', '--', $TARGET ) } );
+        $refused->( 'unset',   tg_lines( $self, '' ) );
+        $refused->( 'timeout', tg_lines( $self, 'sleep 4', 1 ) );
+        return { results => \%results, facts => \%facts };
+    }
+);
+
+# A586: P-55 archived through the test gate with a passing command, after its refusals.
+act(
+    'A586',
+    ['A582'],
+    sub {
+        my ($self) = @_;
+        my $done = registered( tg_lines( $self, 'true' ), sub { both( $self->verb_call( 'done', $PLAN ) ) } );
+        return { %{$done}, facts => { archived => archived($PLAN) ? 1 : 0 } };
+    }
+);
+
+# A580: pre-refine, on-refine and post-refine hooks (the first two fail while .git/rf-veto or .git/rf-fail
+# exists, the third copies its envelope to .git/rf-post.json) and a drafted plan with an uncommitted note.
+act(
+    'A580',
+    [],
+    sub {
+        my ($self) = @_;
+        my $flags = Cwd::getcwd() . '/.git';
+        my $dir   = $self->{scratch};
+        script( 'rf-pre.sh',  "#!/usr/bin/env bash\ncat > /dev/null\n[ ! -f \"$flags/rf-veto\" ]\n", $dir );
+        script( 'rf-on.sh',   "#!/usr/bin/env bash\ncat > /dev/null\n[ ! -f \"$flags/rf-fail\" ]\n", $dir );
+        script( 'rf-post.sh', "#!/usr/bin/env bash\ncat > \"$flags/rf-post.json\"\n", $dir );
+        my $lines = '';
+        foreach my $h ( [ 'rf-pre.sh', 'pre-refine', 'gate' ], [ 'rf-on.sh', 'on-refine', 'gate' ], [ 'rf-post.sh', 'post-refine', 'notify' ] ) {
+            my $out = verb_ok( $self, 'hook-hash', "$dir/$h->[0]", $h->[1], '10', $h->[2] )->{out};
+            $lines .= join( '', map {"$_\n"} grep {/^\Q$h->[1]\E\t/} split( /\n/, $out ) );
+        }
+        my $num   = $self->ok_cmd( 'git', 'config', 'aapp.planId' )->{out} =~ s/\s+\z//r;
+        my $draft = verb_ok( $self, 'draft', 'rf-plan' );
+        my ($file) = glob(".plans/current/P$num-*.md");
+        AAPP::Tests::write_text( $file, AAPP::Tests::read_text($file) . "* note one\n" );
+        return { %{$draft}, facts => { id => "P-$num", lines => $lines } };
+    }
+);
+
+# Usage     : my $r = refine_with($self, $flag, sub { ... })
+# Purpose   : An action's refine: the refine hooks registered and the flag set (rf-veto, rf-fail or none).
+# Returns   : The refine's result, with the plans HEAD before and after as facts.
+sub refine_with
+{
+    my ( $self, $flag ) = @_;
+    my $setup = $self->action('A580');
+    my $flagf = Cwd::getcwd() . "/.git/$flag";
+    AAPP::Tests::write_text( $flagf, '' ) if $flag ne '';
+    my $before = plans_head($self);
+    my $r      = undoing( sub { registered( $setup->{facts}{lines}, sub { both( $self->verb_call( 'refine', $setup->{facts}{id}, 'note one' ) ) } ) }, sub { unlink($flagf) if $flag ne '' } );
+    return { %{$r}, facts => { id => $setup->{facts}{id}, before => $before, after => plans_head($self) } };
+}
+
+act( 'A583', ['A580'], sub { refine_with( $_[0], 'rf-veto' ) } );
+act( 'A584', ['A583'], sub { refine_with( $_[0], 'rf-fail' ) } );
+act(
+    'A585',
+    ['A584'],
+    sub {
+        my ($self) = @_;
+        my $r = refine_with( $self, '' );
+        $r->{facts}{commit} = $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', '--short', 'HEAD' )->{out} =~ s/\s+\z//r;
+        $r->{facts}{post}   = AAPP::Tests::read_text('.git/rf-post.json');
+        return $r;
+    }
+);
 
 sub test_hook_hash_formats_registry_line
 {
     my ($self) = @_;
+    repo($self);
     my $file = script( 'test_script.sh', "echo \"hello\"\n" );
-    my $sha  = AAPP::HookDispatcher::compute_file_sha256($file) =~ s/\s+\z//r;
-    $self->match_or_die( $sha, qr/^[0-9a-f]{64}$/, 'compute_file_sha256 gives a 64-character hash' );
-    $self->eq_or_die( $sha, sha_of($file), 'the SHA-256 of the file' );
-    my $out = aapp_all( $self, 'hook-hash', 'test_script.sh', 'pre-freeze', '25', 'gate' );
-    $self->match_or_die( $out, qr/^pre-freeze\ttest_script\.sh\tsha256:\Q$sha\E\t25\tgate$/m, 'hook-hash prints the five-column line' );
+    undoing(
+        sub {
+            my $sha = AAPP::HookDispatcher::compute_file_sha256($file) =~ s/\s+\z//r;
+            $self->match_or_die( $sha, qr/^[0-9a-f]{64}$/, 'compute_file_sha256 gives a 64-character hash' );
+            $self->eq_or_die( $sha, sha_of($file), 'the SHA-256 of the file' );
+            my $out = verb_all( $self, 'hook-hash', 'test_script.sh', 'pre-freeze', '25', 'gate' );
+            $self->match_or_die( $out, qr/^pre-freeze\ttest_script\.sh\tsha256:\Q$sha\E\t25\tgate$/m, 'hook-hash prints the five-column line' );
+        },
+        sub { unlink($file) }
+    );
     return 1;
 }
 
 sub test_gate_hook_receives_envelope_and_environment
 {
     my ($self) = @_;
-    register( [ 'pre-freeze', pass_hook(), 10, 'gate' ] );
-    my $r = hook_test( $self, 'pre-freeze', 'P-99' );
+    repo($self);
+    my $hook = pass_hook($self);
+    my $r    = registered( [ [ 'pre-freeze', $hook, 10, 'gate' ] ], sub { hook_test( $self, 'pre-freeze', 'P-99' ) } );
     $self->eq_or_die( $r->{exit}, 0, 'the step proceeds' );
     $self->match_or_die( $r->{all}, qr/PASS_HOOK: event=pre-freeze mode=gate plan=P-99/, 'the event is in the environment' );
     $self->match_or_die( $r->{all}, qr/PAYLOAD: \{/,                                     'the envelope arrives on stdin' );
+    dispatched( $self, $r, name => $hook, step => 'pre-freeze', called => 1, status => 'ok' );
     return 1;
 }
 
 sub test_tampered_hook_aborts
 {
     my ($self) = @_;
-    my $hook = pass_hook();
-    register( [ 'pre-freeze', $hook, 10, 'gate' ] );
-    AAPP::Tests::write_text( $hook, AAPP::Tests::read_text($hook) . "echo \"tampered\"\n" );
-    my $r = hook_test( $self, 'pre-freeze' );
+    repo($self);
+    my $hook = pass_hook($self);
+    my $r    = registered(
+        [ [ 'pre-freeze', $hook, 10, 'gate' ] ],
+        sub {
+            AAPP::Tests::write_text( $hook, AAPP::Tests::read_text($hook) . "echo \"tampered\"\n" );
+            hook_test( $self, 'pre-freeze' );
+        }
+    );
     $self->true_or_die( $r->{exit} != 0, 'the step aborts' );
     $self->match_or_die( $r->{all}, qr/SHA256 mismatch/, 'naming the integrity violation' );
+    dispatched( $self, $r, name => $hook, step => 'pre-freeze', called => 1, status => 'failed' );
     return 1;
 }
 
 sub test_gate_hook_failure_halts
 {
     my ($self) = @_;
-    register( [ 'pre-freeze', fail_hook(), 10, 'gate' ] );
-    my $r = hook_test( $self, 'pre-freeze' );
+    repo($self);
+    my $hook = fail_hook($self);
+    my $r    = registered( [ [ 'pre-freeze', $hook, 10, 'gate' ] ], sub { hook_test( $self, 'pre-freeze' ) } );
     $self->true_or_die( $r->{exit} != 0, 'the step halts' );
     $self->match_or_die( $r->{all}, qr/Quality gate rejected transition/, "the hook's stderr is shown" );
+    dispatched( $self, $r, name => $hook, step => 'pre-freeze', called => 1, status => 'veto' );
     return 1;
 }
 
 sub test_notify_hook_failure_warns
 {
     my ($self) = @_;
-    register( [ 'pre-freeze', fail_hook(), 10, 'notify' ] );
-    my $r = hook_test( $self, 'pre-freeze' );
+    repo($self);
+    my $hook = fail_hook($self);
+    my $r    = registered( [ [ 'pre-freeze', $hook, 10, 'notify' ] ], sub { hook_test( $self, 'pre-freeze' ) } );
     $self->eq_or_die( $r->{exit}, 0, 'the step proceeds' );
     $self->match_or_die( $r->{all}, qr/Quality gate rejected transition/, 'with the warning' );
+    dispatched( $self, $r, name => $hook, step => 'pre-freeze', called => 1, status => 'failed' );
     return 1;
 }
 
 sub test_exit_two_warns_in_gate_mode
 {
     my ($self) = @_;
-    register( [ 'pre-freeze', warn_hook(), 10, 'gate' ] );
-    my $r = hook_test( $self, 'pre-freeze' );
+    repo($self);
+    my $hook = warn_hook($self);
+    my $r    = registered( [ [ 'pre-freeze', $hook, 10, 'gate' ] ], sub { hook_test( $self, 'pre-freeze' ) } );
     $self->eq_or_die( $r->{exit}, 0, 'the step proceeds' );
     $self->match_or_die( $r->{all}, qr/Advisory warning from hook/, 'with the warning' );
+    dispatched( $self, $r, name => $hook, step => 'pre-freeze', called => 1, status => 'ok' );
     return 1;
 }
 
 sub test_watchdog_timeout
 {
     my ($self) = @_;
-    my $slow = slow_hook();
-    register( [ 'pre-freeze', $slow, 1, 'gate' ] );
-    my $r = hook_test( $self, 'pre-freeze' );
+    repo($self);
+    my $slow = slow_hook($self);
+    my $r    = registered( [ [ 'pre-freeze', $slow, 1, 'gate' ] ], sub { hook_test( $self, 'pre-freeze' ) } );
     $self->true_or_die( $r->{exit} != 0, 'a gate past its timeout halts' );
     $self->match_or_die( $r->{all}, qr/exceeded timeout/, 'naming the timeout' );
-    register( [ 'pre-freeze', $slow, 1, 'notify' ] );
-    $r = hook_test( $self, 'pre-freeze' );
+    dispatched( $self, $r, name => $slow, step => 'pre-freeze', called => 1, status => 'timeout' );
+    $r = registered( [ [ 'pre-freeze', $slow, 1, 'notify' ] ], sub { hook_test( $self, 'pre-freeze' ) } );
     $self->eq_or_die( $r->{exit}, 0, 'a notify hook past its timeout warns' );
     $self->match_or_die( $r->{all}, qr/exceeded timeout/, 'naming the timeout' );
+    dispatched( $self, $r, name => $slow, step => 'pre-freeze', called => 1, status => 'timeout' );
     return 1;
 }
 
 sub test_malformed_registry_line_refused
 {
     my ($self) = @_;
-    register( [ 'pre-freeze', warn_hook(), 10, 'gate', 'unexpected_6th_field' ] );
-    my $r = hook_test( $self, 'pre-freeze' );
+    repo($self);
+    my $r = registered( [ [ 'pre-freeze', warn_hook($self), 10, 'gate', 'unexpected_6th_field' ] ], sub { hook_test( $self, 'pre-freeze' ) } );
     $self->true_or_die( $r->{exit} != 0, 'the line is refused' );
     $self->match_or_die( $r->{all}, qr/unexpected 6th field/, 'naming the sixth field' );
+    dispatched( $self, $r, name => 'registry', step => 'pre-freeze', called => 0, status => 'failed' );
     return 1;
 }
 
 sub test_local_config_hooks
 {
     my ($self) = @_;
-    AAPP::Tests::write_text( $REGISTRY, "\n" );
-    $self->ok_cmd( 'git', 'config', '--add', 'aapp.hook.post-done', fail_hook() );
-    my $r = hook_test( $self, 'post-done' );
-    $self->eq_or_die( $r->{exit}, 0, 'a local hook cannot gate' );
-    $self->match_or_die( $r->{all}, qr/Quality gate rejected transition/, 'but runs, in notify mode' );
-    $self->ok_cmd( 'git', 'config', 'aapp.allowLocalHooks', 'false' );
-    $self->true_or_die( hook_test( $self, 'post-done' )->{all} !~ /Quality gate rejected transition/, 'aapp.allowLocalHooks false turns them off' );
+    repo($self);
+    my $hook = fail_hook($self);
+    registered(
+        "\n",
+        sub {
+            undoing(
+                sub {
+                    $self->ok_cmd( 'git', 'config', '--add', 'aapp.hook.post-done', $hook );
+                    my $r = hook_test( $self, 'post-done' );
+                    $self->eq_or_die( $r->{exit}, 0, 'a local hook cannot gate' );
+                    $self->match_or_die( $r->{all}, qr/Quality gate rejected transition/, 'but runs, in notify mode' );
+                    $self->ok_cmd( 'git', 'config', 'aapp.allowLocalHooks', 'false' );
+                    $self->true_or_die( hook_test( $self, 'post-done' )->{all} !~ /Quality gate rejected transition/, 'aapp.allowLocalHooks false turns them off' );
+                },
+                sub { $self->run_cmd( 'git', 'config', '--unset-all', $_ ) for qw(aapp.hook.post-done aapp.allowLocalHooks) }
+            );
+        }
+    );
     return 1;
 }
 
 sub test_hooks_inspector_audits_hashes
 {
     my ($self) = @_;
-    register( [ 'pre-freeze', pass_hook(), 10, 'gate' ] );
-    my $out = aapp_all( $self, 'hooks' );
+    repo($self);
+    my $out = registered( [ [ 'pre-freeze', pass_hook($self), 10, 'gate' ] ], sub { verb_all( $self, 'hooks' ) } );
     $self->match_or_die( $out, qr/pre-freeze/, 'the hook is listed' );
     $self->match_or_die( $out, qr/VALID/,      'with its hash check' );
     return 1;
@@ -220,8 +475,8 @@ sub test_hooks_inspector_audits_hashes
 sub test_plugins_inspector_discovers_plugins
 {
     my ($self) = @_;
-    tools();
-    my $out = aapp_all( $self, 'plugins' );
+    repo($self);
+    my $out = installed( [ tools() ], sub { verb_all( $self, 'plugins' ) } );
     $self->match_or_die( $out, qr/tool-bin/, 'the extensionless plugin' );
     $self->match_or_die( $out, qr/tool-pl/,  'the Perl plugin' );
     return 1;
@@ -230,40 +485,49 @@ sub test_plugins_inspector_discovers_plugins
 sub test_action_plugin_fallthrough
 {
     my ($self) = @_;
-    tools();
-    my $root = Cwd::getcwd();
-    $self->match_or_die( aapp_all( $self, 'tool-bin', 'foo', 'bar' ), qr/EXEC_TOOL_BIN: args=foo bar root=\Q$root\E/, 'aapp <plugin> runs it with AAPP_REPO_ROOT' );
-    my $help = aapp_all( $self, 'help', 'tool-bin' );
-    $self->match_or_die( $help, qr/Usage: aapp tool-bin \[options\]/,             'aapp help <plugin> shows its help' );
-    $self->match_or_die( $help, qr/Full skill documentation: aapp help tool-bin full/, 'and points to the full text' );
-    $self->match_or_die( aapp_all( $self, 'tool-bin', 'help' ), qr/Usage: aapp tool-bin \[options\]/, 'aapp <plugin> help shows its help' );
-    $self->match_or_die( aapp_all( $self, 'help', 'tool-bin', 'full' ), qr/Full documentation for tool-bin/, 'help <plugin> full shows SKILL.md' );
-    $self->match_or_die( aapp_all( $self, 'tool-pl', 'alpha', 'beta' ), qr/EXEC_TOOL_PL: args=alpha beta/, 'a plugin in another language runs' );
+    my $root = repo($self);
+    installed(
+        [ tools() ],
+        sub {
+            $self->match_or_die( plugin_all( $self, 'tool-bin', 'foo', 'bar' ), qr/EXEC_TOOL_BIN: args=foo bar root=\Q$root\E/, 'aapp <plugin> runs it with AAPP_REPO_ROOT' );
+            my $help = verb_all( $self, 'help', 'tool-bin' );
+            $self->match_or_die( $help, qr/Usage: aapp tool-bin \[options\]/,             'aapp help <plugin> shows its help' );
+            $self->match_or_die( $help, qr/Full skill documentation: aapp help tool-bin full/, 'and points to the full text' );
+            $self->match_or_die( plugin_all( $self, 'tool-bin', 'help' ), qr/Usage: aapp tool-bin \[options\]/, 'aapp <plugin> help shows its help' );
+            $self->match_or_die( verb_all( $self, 'help', 'tool-bin', 'full' ), qr/Full documentation for tool-bin/, 'help <plugin> full shows SKILL.md' );
+            $self->match_or_die( plugin_all( $self, 'tool-pl', 'alpha', 'beta' ), qr/EXEC_TOOL_PL: args=alpha beta/, 'a plugin in another language runs' );
+        }
+    );
     return 1;
 }
 
 sub test_sample_plugins_never_run
 {
     my ($self) = @_;
-    File::Path::make_path('.agents/skills/sample-tool');
+    repo($self);
     my $dir = Cwd::getcwd() . '/.agents/skills/sample-tool';
-    script( 'run.sample', "#!/bin/sh\necho \"SAMPLE_TOOL_SHOULD_NOT_RUN\"\n", $dir );
-    $self->eq_or_die( AAPP::HookDispatcher::resolve_plugin_entrypoint( $dir, 'sample-tool' ) // '', '', 'run.sample is no entry point' );
-    my $out = aapp_all( $self, 'sample-tool' );
-    $self->true_or_die( $out !~ /SAMPLE_TOOL_SHOULD_NOT_RUN/, 'the sample does not run', $out );
-    $self->match_or_die( $out, qr/Unknown command/, 'aapp refuses it' );
+    installed(
+        [$dir],
+        sub {
+            File::Path::make_path($dir);
+            script( 'run.sample', "#!/bin/sh\necho \"SAMPLE_TOOL_SHOULD_NOT_RUN\"\n", $dir );
+            $self->eq_or_die( AAPP::HookDispatcher::resolve_plugin_entrypoint( $dir, 'sample-tool' ) // '', '', 'run.sample is no entry point' );
+            my $out = plugin_all( $self, 'sample-tool' );
+            $self->true_or_die( $out !~ /SAMPLE_TOOL_SHOULD_NOT_RUN/, 'the sample does not run', $out );
+            $self->match_or_die( $out, qr/Unknown command/, 'aapp refuses it' );
+        }
+    );
     return 1;
 }
 
 sub test_inspectors_show_samples
 {
     my ($self) = @_;
-    AAPP::Tests::write_text( $REGISTRY,
-        join( "\t", 'pre-freeze', 'examples/hooks/fallback-ratchet.sh.sample', 'sha256:' . ( '0' x 64 ), '10', 'gate' ) . "\n" );
-    my $hooks = aapp_all( $self, 'hooks' );
-    $self->match_or_die( $hooks, qr/INERT SAMPLE/,                     'a registered sample is marked inert' );
-    $self->match_or_die( $hooks, qr/Hook Samples|Reference Samples/,  'aapp hooks shows the samples available' );
-    my $plugins = aapp_all( $self, 'plugins' );
+    repo($self);
+    my $hooks = registered( join( "\t", 'pre-freeze', 'examples/hooks/fallback-ratchet.sh.sample', 'sha256:' . ( '0' x 64 ), '10', 'gate' ) . "\n", sub { verb_all( $self, 'hooks' ) } );
+    $self->match_or_die( $hooks, qr/INERT SAMPLE/,                    'a registered sample is marked inert' );
+    $self->match_or_die( $hooks, qr/Hook Samples|Reference Samples/, 'aapp hooks shows the samples available' );
+    my $plugins = verb_all( $self, 'plugins' );
     $self->match_or_die( $plugins, qr/Kit Plugins/, 'aapp plugins shows the extension points' );
     $self->match_or_die( $plugins, qr/aapp-planid/, 'and the plugins available' );
     return 1;
@@ -272,10 +536,16 @@ sub test_inspectors_show_samples
 sub test_plugin_registry_listing
 {
     my ($self) = @_;
+    repo($self);
     my @names = map { ( split(/\t/) )[0] } grep { !/^#/ && /\S/ } split( /\n/, AAPP::Tests::read_text("$self->{kit}/lib/plugins.tsv") );
-    File::Path::make_path('.agents/skills/aapp-deploy');
-    script( 'run', "#!/bin/sh\necho deploy\n", Cwd::getcwd() . '/.agents/skills/aapp-deploy' );
-    my $out   = aapp_all( $self, 'plugins' );
+    my $out   = installed(
+        ['.agents/skills/aapp-deploy'],
+        sub {
+            File::Path::make_path('.agents/skills/aapp-deploy');
+            script( 'run', "#!/bin/sh\necho deploy\n", Cwd::getcwd() . '/.agents/skills/aapp-deploy' );
+            verb_all( $self, 'plugins' );
+        }
+    );
     my @lines = split( /\n/, $out );
     my ($kit_n)   = grep { $lines[$_] =~ /Kit Plugins/ } 0 .. $#lines;
     my ($delim_n) = grep { $lines[$_] eq $DELIM } 0 .. $#lines;
@@ -293,27 +563,29 @@ sub test_plugin_registry_listing
     $self->match_or_die( $review // '', qr/RESERVED \(planned, P-15\)/, 'a planned row is RESERVED' );
     $self->match_or_die( $your_part, qr/aapp-deploy uses the reserved aapp- prefix/, 'an unregistered aapp-* plugin is warned about' );
     $self->eq_or_die( scalar( () = $out =~ /uses the reserved aapp- prefix/g ), 1, 'kit skills without an entry point are not' );
-    File::Path::remove_tree('.agents/skills/aapp-deploy');
 
-    File::Path::make_path('.agents/skills/aapp-adversarial-review');
-    script( 'run', "#!/bin/sh\nexit 0\n", Cwd::getcwd() . '/.agents/skills/aapp-adversarial-review' );
-    ($review) = grep { index( $_, '• aapp-adversarial-review ' ) >= 0 } split( /\n/, aapp_all( $self, 'plugins' ) );
+    my $early = installed(
+        ['.agents/skills/aapp-adversarial-review'],
+        sub {
+            File::Path::make_path('.agents/skills/aapp-adversarial-review');
+            script( 'run', "#!/bin/sh\nexit 0\n", Cwd::getcwd() . '/.agents/skills/aapp-adversarial-review' );
+            verb_all( $self, 'plugins' );
+        }
+    );
+    ($review) = grep { index( $_, '• aapp-adversarial-review ' ) >= 0 } split( /\n/, $early );
     $self->match_or_die( $review // '', qr/ACTIVE.*reserved for P-15/, 'a reserved name installed early shows its state' );
-    File::Path::remove_tree('.agents/skills/aapp-adversarial-review');
 
-    my $empty = Cwd::getcwd() . '/proj-no-plugins';
-    File::Path::make_path($empty);
-    my $empty_out = $self->in_dir( $empty, sub { $self->init_project(); aapp_all( $self, 'plugins' ) } );
+    my $empty_out = verb_all( $self, 'plugins' );
     $self->true_or_die( grep( { $_ eq $DELIM } split( /\n/, $empty_out ) ) && $empty_out =~ /No plugins of your own installed/,
         'with no plugins of your own: the delimiter and the empty note', $empty_out );
 
-    my $clone = Cwd::getcwd() . '/kit-no-registry';
+    my $clone = "$self->{scratch}/kit-no-registry";
     File::Path::make_path($clone);
     File::Copy::copy( "$self->{kit}/aapp", "$clone/aapp" ) or die "cannot copy aapp: $!\n";
     chmod( 0755, "$clone/aapp" ) or die "cannot chmod the clone's aapp: $!\n";
     AAPP::Tests::copy_tree( "$self->{kit}/$_", "$clone/$_" ) for qw(lib templates examples);
     unlink("$clone/lib/plugins.tsv") or die "cannot remove the registry: $!\n";
-    my $r = $self->in_dir( $empty, sub { both( $self->run_cmd( "$clone/aapp", 'plugins' ) ) } );
+    my $r = both( $self->run_cmd( "$clone/aapp", 'plugins' ) );
     $self->true_or_die( $r->{exit} != 0, 'a missing plugins.tsv fails closed' );
     $self->match_or_die( $r->{all}, qr/plugins\.tsv/, 'naming the file' );
     return 1;
@@ -322,7 +594,7 @@ sub test_plugin_registry_listing
 sub test_event_envelope
 {
     my ($self) = @_;
-    my $repo = Cwd::getcwd() . '/envelope-repo';
+    my $repo = "$self->{scratch}/envelope-repo";
     File::Path::make_path($repo);
     $self->ok_cmd( 'git', 'init', '-q', $repo );
     $self->ok_cmd( 'git', '-C', $repo, 'remote', 'add', 'origin', 'https://bot:s3cret@example.com/acme/app.git' );
@@ -355,10 +627,13 @@ sub test_event_envelope
 sub test_pre_hooks_abort_with_no_change
 {
     my ($self) = @_;
-    my $veto = veto_hook();
+    repo($self);
+    my $veto = veto_hook($self);
     my $plan = '.plans/current/P90-pre-gate.md';
-    File::Path::make_path('.plans/current');
-    AAPP::Tests::write_text( $plan, <<'EOF' );
+    my $base = plans_head($self);
+    undoing(
+        sub {
+            AAPP::Tests::write_text( $plan, <<'EOF' );
 # 🗺️ Plan P-90: Pre Gate Test
 * **Plan ID:** P-90
 * **Status:** 🟣 Under Review
@@ -380,187 +655,98 @@ Design details.
 
 ## 📦 6. Change Log
 EOF
-    $self->ok_cmd( 'git', '-C', '.plans', 'add', 'current/P90-pre-gate.md' );
-    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'add P-90' );
-    my $head = sub { $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out} };
-    my $before = $head->();
-    register( [ 'pre-freeze', $veto, 10, 'gate' ] );
-    $self->true_or_die( $self->run_cmd( 'aapp', 'freeze', 'P-90' )->{exit} != 0, 'pre-freeze stops the freeze' );
-    $self->eq_or_die( $head->(), $before, 'no plans commit' );
-    $self->match_or_die( AAPP::Tests::read_text($plan), qr/Status.*🟣 Under Review/, 'the plan is unchanged' );
+            $self->ok_cmd( 'git', '-C', '.plans', 'add', 'current/P90-pre-gate.md' );
+            $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'add P-90' );
+            my $before = plans_head($self);
+            my $r      = registered( [ [ 'pre-freeze', $veto, 10, 'gate' ] ], sub { $self->verb_call( 'freeze', 'P-90' ) } );
+            $self->true_or_die( $r->{exit} != 0, 'pre-freeze stops the freeze' );
+            $self->eq_or_die( plans_head($self), $before, 'no plans commit' );
+            $self->match_or_die( AAPP::Tests::read_text($plan), qr/Status.*🟣 Under Review/, 'the plan is unchanged' );
+        },
+        sub { $self->ok_cmd( 'git', '-C', '.plans', 'reset', '-q', '--hard', $base ) }
+    );
 
-    AAPP::Tests::write_text( $plan, AAPP::Tests::read_text($plan) =~ s/🟣 Under Review/🔷 Frozen/r );
-    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'freeze P-90' );
-    unlink('.git/aapp_active_plan');
-    $self->ok_cmd( 'git', 'config', 'aapp.planWorktrees', 'off' );
-    register( [ 'pre-start', $veto, 10, 'gate' ] );
-    $self->true_or_die( $self->run_cmd( 'aapp', 'start', 'P-90' )->{exit} != 0, 'pre-start stops the start' );
-    $self->true_or_die( !-e '.git/aapp_active_plan', 'no plan is bound' );
-    $self->match_or_die( AAPP::Tests::read_text($plan), qr/Status.*🔷 Frozen/, 'the plan stays frozen' );
+    my $started = $self->action('A581');
+    $self->true_or_die( $started->{results}{veto}{exit} != 0, 'pre-start stops the start' );
+    $self->true_or_die( $started->{facts}{bound_kept}, 'no plan is bound' );
+    $self->true_or_die( $started->{facts}{frozen},     'the plan stays frozen' );
 
-    AAPP::Tests::write_text( $REGISTRY, "\n" );
-    $self->ok_cmd( 'aapp', 'start', 'P-90' );
-    AAPP::Tests::write_text( 'main.py',      AAPP::Tests::read_text('main.py') . "# test\n" );
-    AAPP::Tests::write_text( 'CHANGELOG.md', AAPP::Tests::read_text('CHANGELOG.md') . "- Added: test line\n" );
-    $self->ok_cmd( 'git', 'add', 'main.py', 'CHANGELOG.md' );
-    $self->ok_cmd( 'git', 'commit', '-qm', 'code update' );
-    my $sha = $self->ok_cmd( 'git', 'rev-parse', '--short', 'HEAD' )->{out} =~ s/\s+\z//r;
-    AAPP::Tests::write_text( $plan, AAPP::Tests::read_text($plan) =~ s/Commits:.*/Commits: `$sha` (main)/r );
-    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'record commit' );
-    register( [ 'pre-done', $veto, 10, 'gate' ] );
-    $self->true_or_die( $self->run_cmd( 'aapp', 'done', 'P-90' )->{exit} != 0, 'pre-done stops done' );
-    $self->file_exists_or_die($plan);
-    $self->true_or_die( !-e '.plans/done/P90-pre-gate.md', 'nothing is archived' );
+    my $refused = $self->action('A582');
+    $self->true_or_die( $refused->{results}{veto}{exit} != 0, 'pre-done stops done' );
+    $self->true_or_die( $refused->{facts}{kept_veto}, 'nothing is archived' );
 
-    $self->ok_cmd( 'git', 'remote', 'add', 'origin', 'https://example.com/repo.git' );
-    register( [ 'pre-sync', $veto, 10, 'gate' ] );
-    $self->ok_cmd( 'git', '-C', '.agents', 'add', '-A' );
-    $self->ok_cmd( 'git', '-C', '.agents', 'commit', '-qm', 'register pre-sync' );
-    my $r = both( $self->run_cmd( 'aapp', 'sync', 'origin' ) );
-    $self->true_or_die( $r->{exit} != 0, 'pre-sync stops the sync' );
-    $self->match_or_die( $r->{all}, qr/pre-sync/, 'naming the hook' );
+    my $kept = AAPP::Tests::read_text($REGISTRY);
+    my $sync = undoing(
+        sub {
+            AAPP::Tests::write_text( $REGISTRY, rows( [ 'pre-sync', $veto, 10, 'gate' ] ) );
+            agents_commit( $self, 'register pre-sync' );
+            both( $self->verb_call( 'sync', 'origin' ) );
+        },
+        sub { AAPP::Tests::write_text( $REGISTRY, $kept ); agents_commit( $self, 'unregister pre-sync' ) }
+    );
+    $self->true_or_die( $sync->{exit} != 0, 'pre-sync stops the sync' );
+    $self->match_or_die( $sync->{all}, qr/pre-sync/, 'naming the hook' );
     return 1;
-}
-
-# Usage     : tg_install($self, $command, $timeout)
-# Purpose   : The sample test gate as the project's pre-done gate, running $command.
-# Returns   : 1
-sub tg_install
-{
-    my ( $self, $command, $timeout ) = @_;
-    File::Path::make_path('.agents/hooks');
-    my $sample = AAPP::Tests::read_text("$self->{kit}/examples/hooks/test-gate.sh.sample");
-    $sample =~ s/^TEST_CMD=.*$/TEST_CMD='$command'/m;
-    script( 'test-gate.sh', $sample, Cwd::getcwd() . '/.agents/hooks' );
-    my $out = $self->ok_cmd( 'aapp', 'hook-hash', '.agents/hooks/test-gate.sh', 'pre-done', $timeout // 20, 'gate' )->{out};
-    AAPP::Tests::write_text( $REGISTRY, join( '', map {"$_\n"} grep {/^pre-done\t/} split( /\n/, $out ) ) );
-    return 1;
-}
-
-# Usage     : my $id = tg_plan($self, $name)
-# Purpose   : A started plan with one recorded commit (src/<name>.sh).
-# Returns   : Its id.
-sub tg_plan
-{
-    my ( $self, $name ) = @_;
-    my $num = $self->ok_cmd( 'git', 'config', 'aapp.planId' )->{out} =~ s/\s+\z//r;
-    $self->ok_cmd( 'aapp', 'draft', $name );
-    my ($file) = glob(".plans/current/P$num-*.md");
-    my $text = AAPP::Tests::read_text($file);
-    $text =~ s{src/path/to/file\.ext}{src/$name.sh}g;
-    $text =~ s{^.*src/path/to/new_file\.ext.*\n}{}mg;
-    $text =~ s/^\* \[ \] \*\*Question/* [x] **Question/mg;
-    AAPP::Tests::write_text( $file, $text );
-    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "prep P-$num" );
-    $self->ok_cmd( 'aapp', 'freeze-start', "P-$num" );
-    File::Path::make_path('src');
-    AAPP::Tests::write_text( "src/$name.sh", "v=1\n" );
-    $self->ok_cmd( 'git', 'add', "src/$name.sh" );
-    $self->ok_cmd( 'aapp', 'commit', "feat: $name" );
-    return "P-$num";
 }
 
 sub test_pre_done_test_gate_sample
 {
     my ($self) = @_;
-    $self->ok_cmd( 'git', 'add', '-A' );
-    $self->ok_cmd( 'git', 'commit', '-qm', 'track init files', '--no-verify' );
-    my $archived = sub { my ($id) = @_; my ($n) = $id =~ /([0-9]+)/; return scalar glob(".plans/done/P$n-*.md"); };
-    tg_install( $self, 'true' );
-    my $id = tg_plan( $self, 'green' );
-    my $r  = both( $self->run_cmd( 'aapp', 'done', $id ) );
-    $self->true_or_die( $r->{exit} == 0 && $archived->($id), 'a passing command lets done archive', $r->{all} );
-    $self->match_or_die( $r->{all}, qr/tests green/, 'saying so' );
+    repo($self);
+    my $refused = $self->action('A582');
+    my $case    = sub {
+        my ( $name, $label ) = @_;
+        my $r = $refused->{results}{$name};
+        my $all = $r->{out} . $r->{err};
+        $self->true_or_die( $r->{exit} != 0 && $refused->{facts}{"kept_$name"}, $label, $all );
+        return $all;
+    };
+    my $all = $case->( 'failing', 'a failing command refuses' );
+    $self->match_or_die( $all, qr/boom-output/, 'with the output tail' );
+    $self->match_or_die( $all, qr/exit 3/,      'and the status' );
+    $self->match_or_die( $case->( 'dirty', 'a dirty tracked file refuses' ), qr/uncommitted/i, 'naming it' );
+    $self->match_or_die( $case->( 'unset', 'an unset command refuses' ),     qr/TEST_CMD/,     'with the instruction' );
+    $case->( 'timeout', 'a timeout refuses' );
 
-    tg_install( $self, 'echo boom-output; exit 3' );
-    $id = tg_plan( $self, 'red' );
-    $r  = both( $self->run_cmd( 'aapp', 'done', $id ) );
-    $self->true_or_die( $r->{exit} != 0 && !$archived->($id), 'a failing command refuses', $r->{all} );
-    $self->match_or_die( $r->{all}, qr/boom-output/, 'with the output tail' );
-    $self->match_or_die( $r->{all}, qr/exit 3/,      'and the status' );
-
-    AAPP::Tests::write_text( 'src/red.sh', "v=2\n" );
-    tg_install( $self, 'true' );
-    $r = both( $self->run_cmd( 'aapp', 'done', $id ) );
-    $self->ok_cmd( 'git', 'checkout', '-q', '--', 'src/red.sh' );
-    $self->true_or_die( $r->{exit} != 0 && !$archived->($id), 'a dirty tracked file refuses', $r->{all} );
-    $self->match_or_die( $r->{all}, qr/uncommitted/i, 'naming it' );
-
-    tg_install( $self, '' );
-    $r = both( $self->run_cmd( 'aapp', 'done', $id ) );
-    $self->true_or_die( $r->{exit} != 0 && !$archived->($id), 'an unset command refuses', $r->{all} );
-    $self->match_or_die( $r->{all}, qr/TEST_CMD/, 'with the instruction' );
-
-    tg_install( $self, 'sleep 6', 2 );
-    $r = both( $self->run_cmd( 'aapp', 'done', $id ) );
-    $self->true_or_die( $r->{exit} != 0 && !$archived->($id), 'a timeout refuses', $r->{all} );
+    my $done = $self->action('A586');
+    $all = $done->{out} . $done->{err};
+    $self->true_or_die( $done->{exit} == 0 && $done->{facts}{archived}, 'a passing command lets done archive', $all );
+    $self->match_or_die( $all, qr/tests green/, 'saying so' );
     return 1;
-}
-
-# Usage     : my ($id, $file, $flags) = refine_setup($self)
-# Purpose   : A drafted plan, and pre-refine, on-refine and post-refine hooks: the first two fail while
-#             <flags>/rf-veto or <flags>/rf-fail exists, the third copies its envelope to <flags>/rf-post.json.
-# Returns   : (plan id, plan file, flags directory).
-sub refine_setup
-{
-    my ($self) = @_;
-    $self->ok_cmd( 'git', 'add', '-A' );
-    $self->ok_cmd( 'git', 'commit', '-qm', 'track init files', '--no-verify' );
-    my $flags = Cwd::getcwd() . '/.git';
-    my $dir   = Cwd::getcwd() . '/.agents/hooks';
-    File::Path::make_path($dir);
-    script( 'rf-pre.sh',  "#!/usr/bin/env bash\ncat > /dev/null\n[ ! -f \"$flags/rf-veto\" ]\n", $dir );
-    script( 'rf-on.sh',   "#!/usr/bin/env bash\ncat > /dev/null\n[ ! -f \"$flags/rf-fail\" ]\n", $dir );
-    script( 'rf-post.sh', "#!/usr/bin/env bash\ncat > \"$flags/rf-post.json\"\n", $dir );
-    my $lines = '';
-    foreach my $h ( [ 'rf-pre.sh', 'pre-refine', 'gate' ], [ 'rf-on.sh', 'on-refine', 'gate' ], [ 'rf-post.sh', 'post-refine', 'notify' ] ) {
-        my $out = $self->ok_cmd( 'aapp', 'hook-hash', ".agents/hooks/$h->[0]", $h->[1], '10', $h->[2] )->{out};
-        $lines .= join( '', map {"$_\n"} grep {/^\Q$h->[1]\E\t/} split( /\n/, $out ) );
-    }
-    AAPP::Tests::write_text( $REGISTRY, $lines );
-    my $num = $self->ok_cmd( 'git', 'config', 'aapp.planId' )->{out} =~ s/\s+\z//r;
-    $self->ok_cmd( 'aapp', 'draft', 'rf-plan' );
-    my ($file) = glob(".plans/current/P$num-*.md");
-    AAPP::Tests::write_text( $file, AAPP::Tests::read_text($file) . "* note one\n" );
-    return ( "P-$num", $file, $flags );
 }
 
 sub test_pre_refine_gate_vetoes_the_refine
 {
     my ($self) = @_;
-    my ( $id, $file, $flags ) = refine_setup($self);
-    my $head = $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out};
-    AAPP::Tests::write_text( "$flags/rf-veto", '' );
-    my $r = both( $self->run_cmd( 'aapp', 'refine', $id, 'note one' ) );
+    repo($self);
+    my $r = $self->action('A583');
     $self->true_or_die( $r->{exit} != 0, 'the refine is stopped' );
-    $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out}, $head, 'nothing is committed' );
-    $self->match_or_die( $r->{all}, qr/pre-refine/, 'naming the hook' );
+    $self->eq_or_die( $r->{facts}{after}, $r->{facts}{before}, 'nothing is committed' );
+    $self->match_or_die( $r->{out} . $r->{err}, qr/pre-refine/, 'naming the hook' );
     return 1;
 }
 
 sub test_on_refine_failure_commits_nothing
 {
     my ($self) = @_;
-    my ( $id, $file, $flags ) = refine_setup($self);
-    my $head = $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out};
-    AAPP::Tests::write_text( "$flags/rf-fail", '' );
-    my $r = both( $self->run_cmd( 'aapp', 'refine', $id, 'note one' ) );
+    repo($self);
+    my $r = $self->action('A584');
     $self->true_or_die( $r->{exit} != 0, 'the refine fails' );
-    $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out}, $head, 'nothing is committed' );
-    $self->match_or_die( $r->{all}, qr/on-refine/, 'naming the handler' );
+    $self->eq_or_die( $r->{facts}{after}, $r->{facts}{before}, 'nothing is committed' );
+    $self->match_or_die( $r->{out} . $r->{err}, qr/on-refine/, 'naming the handler' );
     return 1;
 }
 
 sub test_post_refine_receives_kind_and_commit
 {
     my ($self) = @_;
-    my ( $id, $file, $flags ) = refine_setup($self);
-    $self->ok_cmd( 'aapp', 'refine', $id, 'note one' );
-    my $sha = $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', '--short', 'HEAD' )->{out} =~ s/\s+\z//r;
-    my $pj  = AAPP::Tests::read_text("$flags/rf-post.json");
-    $self->true_or_die( index( $pj, qq{"plan_id": "$id"} ) >= 0, 'the plan id', $pj );
-    $self->true_or_die( index( $pj, '"kind": "message"' ) >= 0,  'the kind',    $pj );
-    $self->true_or_die( index( $pj, qq{"commit": "$sha"} ) >= 0, 'the commit',  $pj );
+    repo($self);
+    my $r = $self->action('A585');
+    $self->eq_or_die( $r->{exit}, 0, 'the refine commits' );
+    my ( $id, $sha, $pj ) = @{ $r->{facts} }{qw(id commit post)};
+    $self->true_or_die( AAPP::Tests::json_holds( $pj, qq{"plan_id": "$id"} ), 'the plan id', $pj );
+    $self->true_or_die( AAPP::Tests::json_holds( $pj, '"kind": "message"' ),  'the kind',    $pj );
+    $self->true_or_die( AAPP::Tests::json_holds( $pj, qq{"commit": "$sha"} ), 'the commit',  $pj );
     $self->true_or_die( index( $pj, '"note one"' ) >= 0,         'the notes',   $pj );
     return 1;
 }
@@ -568,26 +754,34 @@ sub test_post_refine_receives_kind_and_commit
 sub test_event_logger_sample
 {
     my ($self) = @_;
-    $self->ok_cmd( 'git', 'add', '-A' );
-    $self->ok_cmd( 'git', 'commit', '-qm', 'init project', '--no-verify' );
+    repo($self);
     File::Path::make_path('.agents/hooks');
     File::Copy::copy( "$self->{kit}/examples/hooks/event-logger.sample", '.agents/hooks/event-logger' ) or die "cannot copy the logger: $!\n";
     chmod( 0755, '.agents/hooks/event-logger' ) or die "cannot chmod the logger: $!\n";
-    my ($line) = grep {/^post-freeze\t/} split( /\n/, $self->ok_cmd( 'aapp', 'hook-hash', '.agents/hooks/event-logger', 'post-freeze', '10', 'notify' )->{out} );
+    my ($line) = grep {/^post-freeze\t/} split( /\n/, verb_ok( $self, 'hook-hash', '.agents/hooks/event-logger', 'post-freeze', '10', 'notify' )->{out} );
     $self->match_or_die( $line // '', qr/^post-freeze\s+\.agents\/hooks\/event-logger\s+sha256:[0-9a-f]{64}\s+10\s+notify$/, 'the registration line' );
-    AAPP::Tests::write_text( $REGISTRY, "$line\n" );
     my $log = $self->ok_cmd( 'git', 'rev-parse', '--git-path', 'aapp_events.jsonl' )->{out} =~ s/\s+\z//r;
-    unlink($log);
-    $self->run_cmd( 'aapp', 'hook-test', 'post-freeze', 'P-999' );
-    my @lines = split( /\n/, AAPP::Tests::read_text($log) );
-    $self->eq_or_die( scalar(@lines), 1, 'one line in the git dir by default' );
-    my ( $rc, $event ) = AAPP::JSON::decode( $lines[0] // '' );
-    $self->eq_or_die( ref($event) eq 'HASH' ? $event->{event} // '' : '', 'post-freeze', 'a JSON line naming the event' );
-    $self->true_or_die( index( $lines[0], '"plan_id": "P-999"' ) >= 0, 'and the plan', $lines[0] // '' );
     my $custom = Cwd::getcwd() . '/.git/custom_events.jsonl';
-    $self->ok_cmd( 'git', 'config', 'aapp.logFile', $custom );
-    $self->run_cmd( 'aapp', 'hook-test', 'post-freeze', 'P-888' );
-    $self->true_or_die( index( AAPP::Tests::read_text($custom), '"plan_id": "P-888"' ) >= 0, 'aapp.logFile names the destination' );
+    registered(
+        "$line\n",
+        sub {
+            undoing(
+                sub {
+                    unlink($log);
+                    hook_test( $self, 'post-freeze', 'P-999' );
+                    my @lines = split( /\n/, AAPP::Tests::read_text($log) );
+                    $self->eq_or_die( scalar(@lines), 1, 'one line in the git dir by default' );
+                    my ( $rc, $event ) = AAPP::JSON::decode( $lines[0] // '' );
+                    $self->eq_or_die( ref($event) eq 'HASH' ? $event->{event} // '' : '', 'post-freeze', 'a JSON line naming the event' );
+                    $self->true_or_die( AAPP::Tests::json_holds( $lines[0], '"plan_id": "P-999"' ), 'and the plan', $lines[0] // '' );
+                    $self->ok_cmd( 'git', 'config', 'aapp.logFile', $custom );
+                    hook_test( $self, 'post-freeze', 'P-888' );
+                    $self->true_or_die( AAPP::Tests::json_holds( AAPP::Tests::read_text($custom), '"plan_id": "P-888"' ), 'aapp.logFile names the destination' );
+                },
+                sub { $self->run_cmd( 'git', 'config', '--unset', 'aapp.logFile' ); unlink( '.agents/hooks/event-logger', $custom ) }
+            );
+        }
+    );
     return 1;
 }
 

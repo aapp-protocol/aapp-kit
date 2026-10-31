@@ -21,7 +21,8 @@ use Time::HiRes    ();
 use Fcntl qw(:flock SEEK_SET);
 
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR TEST_WATCHDOG_SECONDS TEST_STOP_GRACE_SECONDS
-    TEST_JOBS_STEP TEST_SANDBOX_PREFIX TEST_GIT_NAME TEST_GIT_EMAIL TEST_DEFAULT_BRANCH TEST_RECAP_LINES LOG_KEY);
+    TEST_JOBS_STEP TEST_SANDBOX_PREFIX TEST_GIT_NAME TEST_GIT_EMAIL TEST_DEFAULT_BRANCH TEST_RECAP_LINES LOG_KEY
+    TEST_MODE_KEY TEST_WORKERS_KEY DEFAULT_TEST_MODE TEST_MIN_WORKERS %EXIT_FOR);
 use AAPP::JSON   ();
 use AAPP::Logger ();
 use AAPP::Paths  ();
@@ -46,11 +47,17 @@ our %LIBRARIES = (
     commit_engine   => 'AAPP::CommitEngine',
     health          => 'AAPP::Health',
     aapp_lib        => 'lib/aapp-lib.sh',
-    hook_dispatcher => 'lib/hook_dispatcher.sh',
-    attribution     => 'lib/attribution.sh',
+    hook_dispatcher => 'AAPP::HookDispatcher',
+    attribution     => 'AAPP::Attribution',
     adoption        => 'lib/adoption.sh',
     group_docs      => 'lib/group_docs.sh',
 );
+
+# Verbs the bash kit still runs: verb_call runs them as 'aapp <verb>', and ported_events holds their
+# event checks back. A port takes its verbs off the list; P-122 removes it.
+our @BASH_VERBS = qw(init install develop upgrade update uninstall status ai commit note issue companion offline
+    draft refine freeze-start start freeze done plan active plan-status tdd matrix test pause resume unpause
+    push pull sync hooks hook-status plugins plugin-status hook-test hook-run hook-hash release version help);
 
 # The bash library sourced before any bash library a test calls.
 our $BASH_BASE_LIBRARY = 'lib/aapp-lib.sh';
@@ -64,6 +71,12 @@ our $LOG_FILE_NAME = 'aapp.log';
 # The folder of a sandbox holding one snapshot per action run, A<nnn>.json.
 our $STATE_DIR_NAME = 'state';
 
+# The folder of a pooled file's copy of the prepared repository holding that copy's action snapshots.
+our $POOL_STATE_DIR_NAME = '.state';
+
+# The parts of a call result an action snapshot keeps.
+our @SNAPSHOT_CALL_KEYS = qw(exit out err ret events log_lines);
+
 # The epochs of the prepared repository, in their order: an action depends only on actions of its
 # epoch or an earlier one.
 our @EPOCHS = qw(E0 E1 E2 E3 E4 E5 E6 E7);
@@ -71,11 +84,27 @@ our @EPOCHS = qw(E0 E1 E2 E3 E4 E5 E6 E7);
 # Registered actions: id => { epoch, depends, code }. Test modules register theirs when loaded.
 our %ACTIONS;
 
+# The pools of the prepared repository (AAPP::TestRepo) each test file needs, by '<area>/<file>'. The
+# run builds the union of the selected files' pools once; each listed file starts from a copy of it
+# (prepared_repo), which all its tests share. A file not listed keeps its own fixture. Checked when the
+# tests load.
+our %POOLS = (
+    'core/hooks'          => ['K'],
+    'core/integrate'      => ['K'],
+    'core/worktree_hooks' => ['K'],
+);
+
+# The folder of a sandbox holding the run's prepared repository (repo/, origin.git, comp-*, edges/).
+our $PREPARED_DIR_NAME = 'prepared';
+
 # Environment a test never inherits from its caller (a git hook, an aapp run).
 our @ENV_DROP_PREFIXES = qw(GIT_ AAPP_);
 
 # Kit variables outside those prefixes that the bash libraries read before the current directory.
 our @ENV_DROP_NAMES = qw(REPO_ROOT PLANS_DIR);
+
+# The words aapp.testMode takes: parallel runs files on several workers, linear on one.
+our @TEST_MODES = qw(parallel linear);
 
 # Bare-word modifiers of t/test-run.
 our @MODIFIERS = qw(strict quiet bail list help);
@@ -231,9 +260,17 @@ Modifiers:
   quiet              one line per file instead of one per test
   bail               start nothing more after the first failure
   list               list the selected tests without running them
-  jobs <n>           run up to <n> files at once (default: the CPU count
-                     rounded down to a multiple of 4)
+  jobs <n>           run up to <n> files at once for this run
   help               this text
+
+Settings (git config):
+  aapp.testMode      parallel (default) or linear (one file at a time,
+                     the core first)
+  aapp.testWorkers   files at once in parallel mode, 2 or more (default:
+                     the CPU count rounded down to a multiple of 4)
+
+A selection holding a file outside the core runs the whole core too. With
+both waiting, the core runs on one worker of its own, a file at a time.
 EOF
     return 1;
 }
@@ -303,6 +340,7 @@ sub load_tests
         $test->{key}     = $key;
         $test->{file}    = "$self->{kit}/$TEST_DIR/$key.t";
     }
+    push @errors, pool_errors( \%package_of );
     if (@errors) {
         AAPP::Logger::print_msg( 'ERROR', $_ ) for @errors;
         AAPP::Logger::print_msg( 'ERROR', 'Contracts and test files disagree; nothing was run.' );
@@ -313,6 +351,49 @@ sub load_tests
     $_->{index} = ++$n for @ordered;
     $self->{tests} = \@ordered;
     return 1;
+}
+
+# Usage     : my @errors = pool_errors(\%package_of)
+# Purpose   : Checks %POOLS: each entry names a test file that exists ('<area>/<file>') and only pools
+#             AAPP::TestRepo knows.
+# Returns   : One line per fault.
+sub pool_errors
+{
+    my ($package_of) = @_;
+    return if !%POOLS;
+    require AAPP::TestRepo;
+    my %known = map { ( $_->[0] => 1 ) } @AAPP::TestRepo::POOLS;
+    my $names = join( ' ', map { $_->[0] } @AAPP::TestRepo::POOLS );
+    my @errors;
+    foreach my $key ( sort keys %POOLS ) {
+        if ( !$package_of->{$key} ) {
+            push @errors, "AAPP::Tests %POOLS: '$key' names $TEST_DIR/$key.t, which does not exist";
+            next;
+        }
+        my $pools = $POOLS{$key};
+        if ( $package_of->{$key}->can('own_sandbox') ) {
+            push @errors, "AAPP::Tests %POOLS: '$key' asks for its own sandbox; a prepared repository is copied from the run's sandbox";
+            next;
+        }
+        if ( ref($pools) ne 'ARRAY' || !@{$pools} ) {
+            push @errors, "AAPP::Tests %POOLS: '$key' must name its pools in a list (pools are $names)";
+            next;
+        }
+        push @errors, map {"AAPP::Tests %POOLS: '$key' names pool '$_'; pools are $names"} grep { !$known{$_} } @{$pools};
+    }
+    return @errors;
+}
+
+# Usage     : my @pools = pools_for(@modules)
+# Purpose   : The pools the given test modules need together (%POOLS), each once, in AAPP::TestRepo order.
+# Returns   : The pool letters; empty when none of them is listed.
+sub pools_for
+{
+    my (@modules) = @_;
+    my %need = map { ( $_ => 1 ) } map { @{ $POOLS{ $_->{key} } // [] } } @modules;
+    return if !%need;
+    require AAPP::TestRepo;
+    return grep { $need{$_} } map { $_->[0] } @AAPP::TestRepo::POOLS;
 }
 
 # Usage     : my $package = test_package('core', 'pre-commit')
@@ -374,7 +455,8 @@ sub package_stash
 
 # Usage     : my @tests = $tests->select_tests($opt)
 # Purpose   : The tests the selectors name, in list order: an area, a module, a list number, or text
-#             in a test's name or description; or the verb modules 'verb' names.
+#             in a test's name or description; or the verb modules 'verb' names. A selection holding
+#             any test outside the core holds every core test too.
 # Returns   : The selected tests; empty after an [ ERROR ] line.
 sub select_tests
 {
@@ -414,6 +496,10 @@ sub select_tests
             return;
         }
         $picked{ $_->{index} } = 1 for @match;
+    }
+    # Other files test code the core tests share: a run of any of them runs the whole core too (D9).
+    if ( grep { $picked{ $_->{index} } && $_->{area} ne 'core' } @all ) {
+        $picked{ $_->{index} } = 1 for grep { $_->{area} eq 'core' } @all;
     }
     my @selected = grep { $picked{ $_->{index} } } @all;
     if ( !@selected ) {
@@ -477,13 +563,17 @@ sub run_tests
     my $wall0   = Time::HiRes::time();
     my @cpu0    = times();
 
+    # Read before the sandbox replaces HOME: the developer's own settings choose the workers.
+    my ( $rc, $jobs, $mode ) = $self->run_workers($opt);
+    return RETURN_FAIL if $rc != RETURN_OK;
     push @AAPP::Runner::cleanups, sub { $self->stop_live(); $self->remove_sandbox(); };
     $self->make_sandbox() or return RETURN_ERROR;
     if ( $opt->{strict} ) {
         $ENV{AAPP_TEST_SANDBOX_STRICT} = 1;
     }
-    my $jobs = $opt->{jobs} // $self->default_jobs();
+    $jobs //= $self->default_jobs();
     $jobs = @modules if $jobs > @modules;
+    $self->build_prepared(@modules) or return RETURN_FAIL;
 
     if ( $self->{tap} ) {
         print '1..' . scalar(@tests) . "\n";
@@ -492,17 +582,20 @@ sub run_tests
     print "$RULE\n";
     print "  AAPP Perl Test Engine\n";
     print "  Kit tests: $self->{kit}/$TEST_DIR\n";
-    printf "  Execution: %d tests in %d files | Jobs: %d | Sandbox Strict: %s\n", scalar(@tests), scalar(@modules), $jobs,
-        $opt->{strict} ? 'ON' : 'OFF';
+    printf "  Execution: %d tests in %d files | Workers: %d (%s) | Sandbox Strict: %s\n", scalar(@tests), scalar(@modules), $jobs,
+        $mode, $opt->{strict} ? 'ON' : 'OFF';
     print "$RULE\n";
 
-    my @queue = @modules;
+    my %queue = ( core => [ grep { is_core($_) } @modules ], rest => [ grep { !is_core($_) } @modules ] );
     my ( %running, @rows, @failed );
     my %count = ( pass => 0, fail => 0, skip => 0 );
     my ( $modules_passed, $stop ) = ( 0, 0 );
-    while ( @queue || %running ) {
-        while ( !$stop && @queue && keys %running < $jobs ) {
-            my $module = shift @queue;
+    while ( @{ $queue{core} } || @{ $queue{rest} } || %running ) {
+        while ( !$stop ) {
+            my %busy = ( core => scalar( grep { is_core($_) } values %running ) );
+            $busy{rest} = keys(%running) - $busy{core};
+            my $lane = next_lane( \%queue, \%busy, $jobs ) // last;
+            my $module = shift @{ $queue{$lane} };
             my $pid    = $self->start_worker( $module, $opt );
             if ( !defined $pid ) {
                 $stop = 1;
@@ -569,6 +662,120 @@ sub run_tests
     return RETURN_FAIL;
 }
 
+# Usage     : $tests->build_prepared(@modules) or return RETURN_FAIL
+# Purpose   : Before the workers start: builds the prepared repository once, in the sandbox's
+#             $PREPARED_DIR_NAME folder, with the pools the modules need together; in a child under
+#             the watchdog, so no cache of the build reaches the workers.
+# Returns   : 1 (also when no module needs one), or 0 after an [ ERROR ] line.
+sub build_prepared
+{
+    my ( $self, @modules ) = @_;
+    my @pools = pools_for(@modules) or return 1;
+    my $root    = "$self->{sandbox}/$PREPARED_DIR_NAME";
+    my $scratch = "$self->{sandbox}/run";
+    File::Path::make_path( $root, $scratch );
+    my $r = $self->run_isolated( sub { $_[0]->setup_shared_repo( $root, @pools ); 1 }, $root, $scratch, TEST_WATCHDOG_SECONDS );
+    if ( $r->{status} ne 'pass' ) {
+        AAPP::Logger::print_msg( 'ERROR', "The prepared repository (pools @pools) could not be built: " . ( $r->{error} // 'no result' ) );
+        return 0;
+    }
+    $self->{prepared} = $root;
+    return 1;
+}
+
+# Usage     : my $repo = $self->prepared_repo()
+# Purpose   : In a test of a file listed in %POOLS: the prepared repository in the file's one copy, which
+#             all its tests share.
+# Returns   : Its absolute path; dies naming the test line when the file has no prepared repository.
+sub prepared_repo
+{
+    my ($self) = @_;
+    my $key = $self->{test}{key} // '';
+    die where() . ": $key has no prepared repository: list its pools in \%AAPP::Tests::POOLS\n" if !$POOLS{$key};
+    return "$self->{dir}/repo";
+}
+
+# Usage     : my ($rc, $workers, $mode) = $tests->run_workers($opt)
+# Purpose   : How many files run at once: the 'jobs <n>' token, else aapp.testMode (linear: one) and
+#             aapp.testWorkers. Unset, the caller takes default_jobs (it needs the sandbox).
+# Returns   : (RETURN_OK, $workers or undef, $mode), or (RETURN_FAIL) after an [ ERROR ] line naming the key.
+sub run_workers
+{
+    my ( $self, $opt ) = @_;
+    return ( RETURN_OK, $opt->{jobs}, 'jobs' ) if defined $opt->{jobs};
+    my $set = $self->read_settings() // return (RETURN_FAIL);
+    my $mode = $set->{mode} // DEFAULT_TEST_MODE;
+    if ( !grep { $_ eq $mode } @TEST_MODES ) {
+        AAPP::Logger::print_msg( 'ERROR', TEST_MODE_KEY . " is '$mode'; it must be one of: @TEST_MODES." );
+        return (RETURN_FAIL);
+    }
+    return ( RETURN_OK, 1, $mode ) if $mode eq 'linear';
+    return ( RETURN_OK, $set->{workers}, $mode );
+}
+
+# Usage     : my $set = $tests->read_settings()
+# Purpose   : Reads aapp.testMode and aapp.testWorkers through AAPP::Config in a forked child, so
+#             the runner keeps no configuration or path cache for its test processes to inherit.
+# Returns   : { mode, workers } (undef when unset), or undef after the child's [ ERROR ] line.
+sub read_settings
+{
+    my ($self) = @_;
+    my ( $fh, $file ) = File::Temp::tempfile( TEST_SANDBOX_PREFIX . '-settings-XXXXXX', TMPDIR => 1, UNLINK => 1 );
+    close($fh);
+    my $pid = fork();
+    if ( !defined $pid ) {
+        AAPP::Logger::print_msg( 'ERROR', "Cannot fork to read the test settings: $!" );
+        return;
+    }
+    if ( $pid == 0 ) {
+        my %r;
+        my $read = eval {
+            require AAPP::Config;
+            $r{mode} = AAPP::Config::get(TEST_MODE_KEY);
+            my ( $rc, $workers ) = AAPP::Config::get_int( TEST_WORKERS_KEY, undef, TEST_MIN_WORKERS );
+            $r{ok}      = $rc == RETURN_OK;
+            $r{workers} = $workers;
+            1;
+        };
+        AAPP::Logger::print_msg( 'ERROR', "Cannot read the test settings: $@" ) if !$read;
+        Storable::nstore( \%r, $file );
+        POSIX::_exit(0);
+    }
+    waitpid( $pid, 0 );
+    my $r = eval { Storable::retrieve($file) } // {};
+    unlink($file);
+    return $r->{ok} ? $r : undef;
+}
+
+# Usage     : my $yes = is_core($module)
+# Purpose   : Whether a test module is one of the core files (t/core/).
+# Returns   : 1 or ''.
+sub is_core
+{
+    my ($module) = @_;
+    return index( $module->{key}, 'core/' ) == 0 ? 1 : '';
+}
+
+# Usage     : my $lane = next_lane(\%queue, \%busy, $workers)
+# Purpose   : Which queue ('core' or 'rest') starts the next file. With files of both waiting or
+#             running, the core keeps one worker of its own, one file after another, and the other
+#             files share the rest; alone, either uses every worker. One worker runs the core first.
+# Returns   : 'core', 'rest', or undef when nothing may start now.
+sub next_lane
+{
+    my ( $queue, $busy, $workers ) = @_;
+    my $running = $busy->{core} + $busy->{rest};
+    return if $running >= $workers;
+    my %left  = map { ( $_ => scalar( @{ $queue->{$_} } ) ) } qw(core rest);
+    my $split = $workers > 1 && ( $left{core} || $busy->{core} ) && ( $left{rest} || $busy->{rest} );
+    if ( !$split ) {
+        return $left{core} ? 'core' : $left{rest} ? 'rest' : undef;
+    }
+    return 'core' if $left{core} && !$busy->{core};
+    return 'rest' if $left{rest} && $busy->{rest} < $workers - 1;
+    return;
+}
+
 # Usage     : print tap_line($result)
 # Purpose   : One test's result as a TAP line, an error indented below it.
 # Returns   : The text, ending with a newline.
@@ -577,7 +784,7 @@ sub tap_line
     my ($r) = @_;
     my $where = "$r->{key}::$r->{name}";
     if ( $r->{status} eq 'pass' ) {
-        return "ok $r->{index} - $r->{desc}\n";
+        return "ok $r->{index} - $r->{desc}\n" . join( '', map {"# events pending: $_ is still bash\n"} @{ $r->{pending} // [] } );
     }
     if ( $r->{status} eq 'skip' ) {
         return "ok $r->{index} - $r->{desc} # SKIP $r->{reason}\n";
@@ -651,7 +858,9 @@ sub result_of
 
 # Usage     : my $result = $tests->run_module($module, $opt)
 # Purpose   : In the worker: builds the module's fixture once (in its own sandbox when the module asks for
-#             one), then runs each test in a fresh copy of it under the watchdog.
+#             one; from a copy of the run's prepared repository when %POOLS lists it), then runs each
+#             test under the watchdog: a pooled module's tests one after another in that one copy (its
+#             actions run once and share their snapshots), any other module's each in a fresh copy.
 # Returns   : { tests => [...], secs, error }.
 sub run_module
 {
@@ -668,7 +877,13 @@ sub run_module
     File::Path::make_path($fixture);
     my @results;
     my $fixture_error;
-    if ( $package->can('fixture') ) {
+    my $pooled = $POOLS{ $module->{key} } ? 1 : 0;
+    $self->{scratch} = "$base/scratch";
+    if ($pooled) {
+        my $copied = eval { copy_fixture( $self->{prepared}, $fixture ); 1 };
+        $fixture_error = "prepared repository copy failed: $@" if !$copied;
+    }
+    if ( !defined $fixture_error && $package->can('fixture') ) {
         my $r = $self->run_isolated( $package->can('fixture'), $fixture, "$base/scratch", TEST_WATCHDOG_SECONDS );
         $fixture_error = "fixture failed: $r->{error}" if $r->{status} ne 'pass';
     }
@@ -677,17 +892,19 @@ sub run_module
             push @results, result_of( $test, 'fail', error => $fixture_error );
             next;
         }
-        my $dir = "$base/t$test->{index}";
-        my $copied = eval { copy_fixture( $fixture, $dir ); 1 };
-        if ( !$copied ) {
-            push @results, result_of( $test, 'fail', error => "fixture copy failed: $@" );
-            next;
+        my $dir = $pooled ? $fixture : "$base/t$test->{index}";
+        if ( !$pooled ) {
+            my $copied = eval { copy_fixture( $fixture, $dir ); 1 };
+            if ( !$copied ) {
+                push @results, result_of( $test, 'fail', error => "fixture copy failed: $@" );
+                next;
+            }
         }
         my $timeout = test_timeout( $package, $test->{name} );
         $self->{test} = $test;
         my $r = $self->run_isolated( $package->can( $test->{name} ), $dir, "$base/scratch", $timeout );
-        push @results, result_of( $test, $r->{status}, error => $r->{error}, reason => $r->{reason} );
-        File::Path::remove_tree($dir);
+        push @results, result_of( $test, $r->{status}, error => $r->{error}, reason => $r->{reason}, pending => $r->{pending} );
+        File::Path::remove_tree($dir) if !$pooled;
         last if $opt->{bail} && $r->{status} eq 'fail';
     }
     if ( $self->{shared_sandbox} ) {
@@ -732,6 +949,7 @@ sub run_isolated
         STDERR->autoflush(1);
         $self->{dir}     = $dir;
         $self->{scratch} = $scratch;
+        $self->{pending} = [];
         my %r;
         if ( !chdir($dir) ) {
             %r = ( status => 'fail', error => "cannot enter $dir: $!" );
@@ -748,6 +966,7 @@ sub run_isolated
                 %r = ( status => 'fail', error => 'the test returned ' . ( defined $ret ? "'$ret'" : 'nothing' ) . ' instead of 1' );
             }
         }
+        $r{pending} = $self->{pending} if @{ $self->{pending} };
         Storable::nstore( \%r, $result_file );
         exit 0;
     }
@@ -927,7 +1146,8 @@ sub cpu_count
 
 # Usage     : copy_fixture($from, $to)
 # Purpose   : Copies a module's fixture into a test's directory and points its worktree files at the
-#             copy: every .git/worktrees/*/gitdir and every file named .git that holds a 'gitdir:' line.
+#             copy: every .git/worktrees/*/gitdir, every file named .git that holds a 'gitdir:' line,
+#             and every repository's .git/config (a remote such as origin.git beside it).
 # Returns   : 1; dies when the copy fails.
 sub copy_fixture
 {
@@ -942,8 +1162,9 @@ sub copy_fixture
 }
 
 # Usage     : my @files = pointer_files($root)
-# Purpose   : The worktree pointer files under a directory: a repository's .git/worktrees/*/gitdir, and
-#             each linked worktree's .git file (a file, not a folder, starting 'gitdir:').
+# Purpose   : The files under a directory that may name its absolute path: a repository's
+#             .git/config and .git/worktrees/*/gitdir, and each linked worktree's .git file (a file,
+#             not a folder, starting 'gitdir:').
 # Returns   : The absolute paths.
 sub pointer_files
 {
@@ -956,7 +1177,7 @@ sub pointer_files
                 my $name = $_;
                 my $base = File::Basename::basename($name);
                 if ( $base eq '.git' && -d $name ) {
-                    push @files, grep { -f } glob("\Q$name\E/worktrees/*/gitdir");
+                    push @files, grep { -f } "$name/config", glob("\Q$name\E/worktrees/*/gitdir");
                     $File::Find::prune = 1;
                 } elsif ( $base eq '.git' && -f $name && read_text($name) =~ /^gitdir:/ ) {
                     push @files, $name;
@@ -995,6 +1216,16 @@ sub copy_tree
         $from
     );
     return 1;
+}
+
+# Usage     : if (json_holds($json, '"kind": "message"')) { ... }
+# Purpose   : Whether JSON text holds a fragment, pretty or compact: both are compared without the space
+#             after a key's colon.
+# Returns   : 1 or 0.
+sub json_holds
+{
+    my ( $json, $fragment ) = @_;
+    return index( ( $json // '' ) =~ s/":\s+/":/gr, $fragment =~ s/":\s+/":/gr ) >= 0 ? 1 : 0;
 }
 
 # Usage     : my $text = read_text($file)
@@ -1170,6 +1401,42 @@ sub run_aapp
     return $self->run_cmd( $opt, 'aapp', @args );
 }
 
+# Usage     : my $r = $self->verb_call([{ stdin => $text },] $verb, @args)
+# Purpose   : Runs a verb the way the kit does today: one in @BASH_VERBS as 'aapp <verb> ...', any other
+#             through its module, AAPP::Runner::<Verb>->run(@args), in a fork. A verb that is neither dies.
+# Returns   : { exit, out, err, events, log_lines }; a module's return value gives the exit.
+sub verb_call
+{
+    my ( $self, @call ) = @_;
+    my $opt = ref( $call[0] ) eq 'HASH' ? shift(@call) : {};
+    my ( $verb, @args ) = @call;
+    die where() . ": verb_call: no verb given\n" if !defined $verb;
+    return $self->run_aapp( $opt, $verb, @args ) if grep { $_ eq $verb } @BASH_VERBS;
+    my $module = $verb =~ /^[a-z][a-z0-9-]*$/ ? 'AAPP::Runner::' . join( '', map {ucfirst} split( /-/, $verb ) ) : '';
+    my $found  = $module ne '' && grep { -f "$_/" . ( $module =~ s{::}{/}gr ) . '.pm' } @INC;
+    die where() . ": verb_call: unknown verb '$verb': neither in \@AAPP::Tests::BASH_VERBS nor a module of AAPP::Runner\n" if !$found;
+    my $r = $self->perl_call( $opt, $module, 'run', $module, @args );
+    my $rc = $r->{ret}[0];
+    die where() . ": verb_call: $module->run returned an undeclared value\n" if !defined $rc || !exists $EXIT_FOR{$rc};
+    $r->{exit} = $EXIT_FOR{$rc};
+    return $r;
+}
+
+# Usage     : $self->ported_events($verb, sub { ... })
+# Purpose   : A verb's event checks: they run once its port takes the verb off @BASH_VERBS; until then the
+#             test's TAP line is followed by '# events pending: <verb> is still bash'.
+# Returns   : What the checks return; 1 while they wait.
+sub ported_events
+{
+    my ( $self, $verb, $checks ) = @_;
+    die where() . ": ported_events: no checks given for '" . ( $verb // '' ) . "'\n" if ref($checks) ne 'CODE';
+    if ( grep { $_ eq $verb } @BASH_VERBS ) {
+        push @{ $self->{pending} }, $verb if !grep { $_ eq $verb } @{ $self->{pending} // [] };
+        return 1;
+    }
+    return $checks->();
+}
+
 # Usage     : my $r = $self->ok_cmd(@command)
 # Purpose   : Runs a command that must succeed; dies naming the test line, the command, its exit and output.
 # Returns   : { exit, out, err }.
@@ -1339,16 +1606,19 @@ sub register_action
 # Usage     : my $r = $self->action('A010')
 # Purpose   : The result of a registered action in this sandbox: its prerequisites first, in their
 #             order, then the action itself, each run once (a later call reads its snapshot instead).
-#             A partial run so replays only the chain its checks depend on. Runs under the sandbox's
-#             action lock, so two workers never change the repository at once.
-# Returns   : The action's result ({ exit, out, err, ret, events, log_lines }); dies when an action is
-#             unknown, depends on a later epoch or on itself, or its code fails.
+#             A partial run so replays only the chain its checks depend on. Runs under the state
+#             folder's action lock, so two workers never change the repository at once; called from
+#             an action's code, it runs under the lock already held.
+# Returns   : The action's result (see run_action); dies when an action is unknown, depends on a later
+#             epoch or on itself, or its code failed, now or earlier.
 sub action
 {
     my ( $self, $id ) = @_;
+    return $self->replay( $id, {} ) if $self->{action_lock};
     my $dir = $self->state_dir();
     open( my $lock, '>>', "$dir/.lock" ) or die where() . ": cannot open the action lock in $dir: $!\n";
     flock( $lock, LOCK_EX ) or die where() . ": cannot take the action lock in $dir: $!\n";
+    local $self->{action_lock} = 1;
     my $r = eval { $self->replay( $id, {} ) };
     my $error = $@;
     close($lock);
@@ -1376,33 +1646,69 @@ sub replay
     if ( -f $file ) {
         my ( $rc, $data, $why ) = AAPP::JSON::decode_file($file);
         die where() . ": action $id: cannot read its snapshot $file: $why\n" if $rc != RETURN_OK;
+        die "action $id failed earlier: $data->{failed}\n" if defined $data->{failed};
         return $data;
     }
     return $self->run_action( $id, $spec->{code} );
 }
 
 # Usage     : my $r = $self->run_action('A010', sub { my ($self) = @_; return $self->lib_call(...) })
-# Purpose   : Runs an action's code and writes its result as the snapshot $sandbox/state/<id>.json:
-#             id, exit, out, err, ret, events and log_lines.
-# Returns   : The result; dies when the code returns no call result.
+# Purpose   : Runs an action's code and writes its snapshot <state_dir>/<id>.json. The code returns a
+#             call result, or { results => { name => call result, ... } } for several calls; either
+#             may carry facts => { ... }, what its checks read, taken right after the calls.
+# Returns   : The result; dies when the code dies or returns neither form, after writing a failure
+#             snapshot ({ id, failed }) that stops every later call of the action and its dependants.
 sub run_action
 {
     my ( $self, $id, $code ) = @_;
-    my $r = $code->($self);
-    die where() . ": action $id returned no call result\n" if ref($r) ne 'HASH' || !exists $r->{exit};
-    my %snapshot = ( id => $id, map { ( $_ => $r->{$_} ) } grep { exists $r->{$_} } qw(exit out err ret events log_lines) );
-    my $json = AAPP::JSON::json_obj( map { ( $_ => AAPP::JSON::encode( $snapshot{$_} ) ) } grep { exists $snapshot{$_} } qw(id exit out err ret events log_lines) );
-    write_text( $self->state_dir() . "/$id.json", AAPP::JSON::pretty($json) );
+    my $r = eval { $code->($self) };
+    my $error = $@ ne '' ? $@ =~ s/\s+$//r : action_result_error( $id, $r );
+    my $file = $self->state_dir() . "/$id.json";
+    if ( $error ne '' ) {
+        write_text( $file, AAPP::JSON::json_obj( id => AAPP::JSON::json_str($id), failed => AAPP::JSON::json_str($error) ) );
+        die "$error\n";
+    }
+    my @parts = ( id => AAPP::JSON::json_str($id) );
+    push @parts, map { ( $_ => AAPP::JSON::encode( $r->{$_} ) ) } grep { exists $r->{$_} } @SNAPSHOT_CALL_KEYS;
+    if ( exists $r->{results} ) {
+        my %results;
+        foreach my $name ( keys %{ $r->{results} } ) {
+            my $call = $r->{results}{$name};
+            $results{$name} = { map { ( $_ => $call->{$_} ) } grep { exists $call->{$_} } @SNAPSHOT_CALL_KEYS };
+        }
+        push @parts, results => AAPP::JSON::encode( \%results );
+    }
+    push @parts, facts => AAPP::JSON::encode( $r->{facts} ) if exists $r->{facts};
+    write_text( $file, AAPP::JSON::json_obj(@parts) );
     return $r;
 }
 
+# Usage     : my $error = action_result_error($id, $r)
+# Purpose   : run_action's check of what an action's code returned: a call result (exit) or named call
+#             results (results), with facts, when given, as a hash.
+# Returns   : '' when the form is right, else the error text.
+sub action_result_error
+{
+    my ( $id, $r ) = @_;
+    my $at = where() . ": action $id";
+    return "$at returned no call result" if ref($r) ne 'HASH' || ( !exists $r->{exit} && !exists $r->{results} );
+    if ( exists $r->{results} ) {
+        return "$at: results must be a hash of call results" if ref( $r->{results} ) ne 'HASH';
+        my @bad = grep { ref( $r->{results}{$_} ) ne 'HASH' || !exists $r->{results}{$_}{exit} } sort keys %{ $r->{results} };
+        return "$at: result(s) " . join( ', ', @bad ) . ' hold no call result' if @bad;
+    }
+    return "$at: facts must be a hash" if exists $r->{facts} && ref( $r->{facts} ) ne 'HASH';
+    return '';
+}
+
 # Usage     : my $dir = $self->state_dir()
-# Purpose   : The sandbox's folder of action snapshots, made when missing.
+# Purpose   : The folder of action snapshots, made when missing: in a test of a file listed in %POOLS,
+#             its copy of the prepared repository's ($POOL_STATE_DIR_NAME), else the sandbox's.
 # Returns   : Its absolute path.
 sub state_dir
 {
     my ($self) = @_;
-    my $dir = "$self->{sandbox}/$STATE_DIR_NAME";
+    my $dir = $POOLS{ $self->{test}{key} // '' } ? "$self->{dir}/$POOL_STATE_DIR_NAME" : "$self->{sandbox}/$STATE_DIR_NAME";
     File::Path::make_path($dir) if !-d $dir;
     return $dir;
 }

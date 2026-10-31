@@ -9,6 +9,7 @@ use Cwd ();
 use File::Copy ();
 use File::Path ();
 use AAPP::Tests ();
+use AAPP::Hooks::PreCommit ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/pre-commit.md. Run alone: prove -l t/core/pre-commit.t
 
@@ -40,6 +41,52 @@ sub build_repo
     File::Copy::copy( "$self->{kit}/templates/aapp-pre-commit", '.git/hooks/pre-commit' ) or die "cannot copy the hook: $!\n";
     chmod( 0755, '.git/hooks/pre-commit' ) or die "cannot chmod the hook: $!\n";
     return 1;
+}
+
+# Usage     : my $r = hook_call($self)
+# Purpose   : Runs AAPP::Hooks::PreCommit on what is staged, in a fork, as git runs the hook before a
+#             commit, with the repository's log watched.
+# Returns   : The call result; exit is the hook's return value.
+sub hook_call
+{
+    my ($self) = @_;
+    watch_log($self);
+    my $r = $self->perl_call( {}, 'AAPP::Hooks::PreCommit', 'run', 'AAPP::Hooks::PreCommit' );
+    $r->{exit} = $r->{ret}[0] // 1;
+    return $r;
+}
+
+# Usage     : watch_log($self)
+# Purpose   : Watches the log of the repository the test is in, turning it on there the first time.
+# Returns   : 1
+sub watch_log
+{
+    my ($self) = @_;
+    my $log = ( AAPP::Tests::common_dir_of('.') // '' ) . "/$AAPP::Tests::LOG_FILE_NAME";
+    $self->enable_log('.') if !grep { $_ eq $log } @{ $self->{logs} // [] };
+    return 1;
+}
+
+# Usage     : verb_ok($self, 'active', 'P-20')
+# Purpose   : Runs a verb that must succeed.
+# Returns   : The call result; dies naming the verb and its output when it fails.
+sub verb_ok
+{
+    my ( $self, @args ) = @_;
+    my $r = $self->verb_call(@args);
+    $self->true_or_die( $r->{exit} == 0, "aapp @args exits 0", "exit $r->{exit}: $r->{out}$r->{err}" );
+    return $r;
+}
+
+# Usage     : verb_fails($self, 'resume')
+# Purpose   : Runs a verb that must fail.
+# Returns   : The call result; dies naming the verb when it succeeds.
+sub verb_fails
+{
+    my ( $self, @args ) = @_;
+    my $r = $self->verb_call(@args);
+    $self->true_or_die( $r->{exit} != 0, "aapp @args fails", $r->{out} . $r->{err} );
+    return $r;
 }
 
 # Usage     : fresh($self, $name, sub { ... })
@@ -125,6 +172,7 @@ sub bump { $STAMP++; return append( 'CHANGELOG.md', "- bump $$ $STAMP\n" ); }
 sub commit_says
 {
     my ( $self, $label, $want, $message, $pattern ) = @_;
+    watch_log($self);
     my $r = $self->run_cmd( 'git', 'commit', '-m', $message );
     $r->{all} = $r->{out} . $r->{err};
     my $got = $r->{exit} == 0 ? 'PASS' : 'BLOCK';
@@ -145,12 +193,12 @@ sub clean
     return 1;
 }
 
-# Usage     : check($self, $label, 'PASS'|'BLOCK', @files)
-# Purpose   : Commits changes to the files (created when missing) with a changelog line, then cleans up.
-# Returns   : 1; dies when the outcome differs.
-sub check
+# Usage     : stage($self, @files)
+# Purpose   : Stages changes to the files (created when missing) with a changelog line.
+# Returns   : 1
+sub stage
 {
-    my ( $self, $label, $want, @files ) = @_;
+    my ( $self, @files ) = @_;
     bump();
     foreach my $file (@files) {
         $STAMP++;
@@ -161,11 +209,21 @@ sub check
         }
     }
     $self->run_cmd( 'git', 'add', 'CHANGELOG.md', @files );
-    my $r   = $self->run_cmd( 'git', 'commit', '-m', 't' );
+    return 1;
+}
+
+# Usage     : my $r = check($self, $label, 'PASS'|'BLOCK', @files)
+# Purpose   : Stages changes to the files with a changelog line, runs the hook on them, then cleans up.
+# Returns   : The hook's call result; dies when the outcome differs.
+sub check
+{
+    my ( $self, $label, $want, @files ) = @_;
+    stage( $self, @files );
+    my $r   = hook_call($self);
     my $got = $r->{exit} == 0 ? 'PASS' : 'BLOCK';
     clean($self);
     $self->true_or_die( $got eq $want, "$label: want $want", "got $got\n" . join( "\n", grep {/❌|Staged file/} split( /\n/, $r->{out} . $r->{err} ) ) );
-    return 1;
+    return $r;
 }
 
 sub test_spaced_target_path
@@ -208,7 +266,8 @@ sub test_concurrent_plans_and_shared_docs
     check( $self, 'docs/ is shared',            'PASS', 'docs/concepts/arch.md' );
     AAPP::Tests::write_text( '.git/aapp_active_plan', "b\n" );
     check( $self, "plan b's target despite plan a's Out of Bounds", 'PASS',  'src/b.py' );
-    check( $self, 'a file in no plan',                            'BLOCK', 'src/c.py' );
+    my $r = check( $self, 'a file in no plan', 'BLOCK', 'src/c.py' );
+    $self->event_or_die( $r, 'guard', 'check', decision => 'deny', path => 'src/c.py', reason => 'undeclared_target' );
     unlink('.git/aapp_active_plan') or die "cannot remove the buffer: $!\n";
     check( $self, 'two plans in development, no binding', 'BLOCK', 'src/b.py' );
     return 1;
@@ -218,8 +277,10 @@ sub test_own_out_of_bounds_wins
 {
     my ($self) = @_;
     simple_plan( 'src/', 'src/secret.py' );
-    check( $self, 'own Out of Bounds over a broad target', 'BLOCK', 'src/secret.py' );
-    check( $self, 'another file under the target',        'PASS',  'src/ok.py' );
+    my $r = check( $self, 'own Out of Bounds over a broad target', 'BLOCK', 'src/secret.py' );
+    $self->event_or_die( $r, 'guard', 'check', decision => 'deny', path => 'src/secret.py', reason => 'out_of_bounds' );
+    $r = check( $self, 'another file under the target', 'PASS', 'src/ok.py' );
+    $self->event_or_die( $r, 'guard', 'check', decision => 'allow', path => 'src/ok.py', reason => 'target' );
     return 1;
 }
 
@@ -227,8 +288,10 @@ sub test_out_of_bounds_only_plan
 {
     my ($self) = @_;
     plan( 'p.md', "### 📂 Target Files (Modifications & Additions)\n### 🛑 Out of Bounds (Do Not Touch)\n- [ ] `src/danger.py` -> strictly excluded\n## end\n" );
-    check( $self, 'Out of Bounds without targets', 'BLOCK', 'src/danger.py' );
-    check( $self, 'an unrelated file',             'PASS',  'src/unrelated.py' );
+    my $r = check( $self, 'Out of Bounds without targets', 'BLOCK', 'src/danger.py' );
+    $self->event_or_die( $r, 'guard', 'check', decision => 'deny', path => 'src/danger.py', reason => 'out_of_bounds' );
+    $r = check( $self, 'an unrelated file', 'PASS', 'src/unrelated.py' );
+    $self->event_or_die( $r, 'guard', 'check', decision => 'allow', path => 'src/unrelated.py', reason => 'oob_only' );
     return 1;
 }
 
@@ -243,7 +306,8 @@ sub test_blocked_plan_refused
 ### 🛑 Out of Bounds (Do Not Touch)
 ## end
 EOF
-    check( $self, "a blocked plan's own target", 'BLOCK', 'src/blocked_target.py' );
+    my $r = check( $self, "a blocked plan's own target", 'BLOCK', 'src/blocked_target.py' );
+    $self->event_or_die( $r, 'guard', 'check', decision => 'deny', reason => 'blocked' );
     return 1;
 }
 
@@ -408,7 +472,8 @@ EOF
     AAPP::Tests::write_text( 'src/a.py', "x=22\n" );
     bump();
     $self->ok_cmd( 'git', 'add', 'src/a.py', 'CHANGELOG.md' );
-    commit_says( $self, 'a resolved row in the active ledger', 'BLOCK', 'commit with resolved issue in ISSUES.md', 'Found resolved issue in active' );
+    my $r = commit_says( $self, 'a resolved row in the active ledger', 'BLOCK', 'commit with resolved issue in ISSUES.md', 'Found resolved issue in active' );
+    $self->event_or_die( $r, 'health', 'veto', pair => 'pair8', reason => 'resolved_row_in_active_ledger' );
     return 1;
 }
 
@@ -495,11 +560,11 @@ sub plans_commit
         $files{$path} = 1;
     }
     $self->ok_cmd( 'git', 'add', sort keys %files );
-    my $r   = $self->run_cmd( 'git', 'commit', '-m', 'update plans' );
+    my $r   = hook_call($self);
     my $got = $r->{exit} == 0 ? 'PASS' : 'BLOCK';
     $self->ok_cmd( 'git', 'reset', '-q', '--hard', $base );
     $self->true_or_die( $got eq $want, "$label: want $want", "got $got\n" . join( "\n", grep {/❌|Violation/} split( /\n/, $r->{out} . $r->{err} ) ) );
-    return 1;
+    return $r;
 }
 
 sub test_frozen_design_lock
@@ -509,7 +574,8 @@ sub test_frozen_design_lock
     plans_commit( $self, $base, 'a tick on a frozen plan',            'PASS', [ 'p.md', qr/- \[ \] Task 1\.1/, '- [x] Task 1.1' ] );
     plans_commit( $self, $base, 'a change log line on a frozen plan', 'PASS', [ 'p.md', undef, "* 2026-09-17: Verified phase 1.\n" ] );
     plans_commit( $self, $base, 'an answered question',               'PASS', [ 'p.md', qr/\* \[ \] Question 1/, '* [x] Question 1: answered' ] );
-    plans_commit( $self, $base, 'a §2 edit on a frozen plan',         'BLOCK', [ 'p.md', qr/Original technical blueprint architecture\./, 'Tampered architecture.' ] );
+    my $r = plans_commit( $self, $base, 'a §2 edit on a frozen plan', 'BLOCK', [ 'p.md', qr/Original technical blueprint architecture\./, 'Tampered architecture.' ] );
+    $self->event_or_die( $r, 'health', 'veto', pair => 'pair1', file => '.plans/current/p.md', reason => 'frozen_design_lock' );
     plans_commit( $self, $base, 'a §4 edit on a frozen plan',         'BLOCK', [ 'p.md', qr{src/a\.py}, 'src/extra.py' ] );
     plans_commit( $self, $base, 'an unfreeze with the design unchanged', 'PASS', [ 'p.md', qr/🔷 Frozen/, '📝 Refining' ] );
     plans_commit( $self, $base, 'a §2 edit smuggled into an unfreeze', 'BLOCK',
@@ -592,16 +658,16 @@ sub test_active_plan_buffer
     check( $self, 'a kit repository without .plans/current', 'BLOCK', 'src/a.py' );
     plan( 'p17.md', "* **Plan ID:** P-17\n* **Status:** 🔷 Frozen\n### 📂 Target Files (Modifications & Additions)\n- [ ] `src/p17.py` -> plan 17 target\n### 🛑 Out of Bounds (Do Not Touch)\n## end\n" );
     check( $self, 'a frozen plan restricts nothing', 'PASS', 'src/p17.py' );
-    $self->run_cmd( 'aapp', 'start', '17' );
+    $self->verb_call( 'start', '17' );
     check( $self, 'the started plan commits', 'PASS', 'src/p17.py' );
-    $self->ok_cmd( 'aapp', 'active', 'clear' );
+    verb_ok( $self, 'active', 'clear' );
     check( $self, 'one plan in development is found without a binding', 'PASS', 'src/p17.py' );
     dev_plan( 'p18.md', 'P-18', 'src/p18.py' );
     check( $self, 'two plans in development, no binding', 'BLOCK', 'src/p18.py' );
-    $self->ok_cmd( 'aapp', 'active', '18' );
+    verb_ok( $self, 'active', '18' );
     check( $self, 'bound to P-18: its target',     'PASS',  'src/p18.py' );
     check( $self, "bound to P-18: P-17's target", 'BLOCK', 'src/p17.py' );
-    $self->ok_cmd( 'aapp', 'active', 'swap' );
+    verb_ok( $self, 'active', 'swap' );
     check( $self, 'swapped to P-17: its target',     'PASS',  'src/p17.py' );
     check( $self, "swapped to P-17: P-18's target", 'BLOCK', 'src/p18.py' );
     return 1;
@@ -612,7 +678,7 @@ sub test_portability_paths
     my ($self) = @_;
     plan( 'p_port.md',
         "* **Plan ID:** P-30\n* **Status:** ⚡ In Development\n### 📂 Target Files (Modifications & Additions)\n- [ ] `doc.md` -> doc target\n- [ ] `README.md` -> readme target\n### 🛑 Out of Bounds (Do Not Touch)\n## end\n" );
-    $self->ok_cmd( 'aapp', 'active', '30' );
+    verb_ok( $self, 'active', '30' );
     foreach my $case (
         [ 'a file:/// URI',          'BLOCK', 'See [doc](file:///home/user/repo/doc.md)' ],
         [ 'a /home/ link',           'BLOCK', 'See [doc](/home/user/repo/doc.md)' ],
@@ -636,7 +702,7 @@ sub test_pause_blocks_code_commits
     bump();
     $self->ok_cmd( 'git', 'add', 'src/pause_code.py', 'CHANGELOG.md', '.plans' );
     commit_says( $self, 'before pause', 'PASS', 'feat: add pause target' );
-    $self->ok_cmd( 'aapp', 'pause', 'focusing on another project' );
+    verb_ok( $self, 'pause', 'focusing on another project' );
     append( 'src/pause_code.py', "def f2(): pass\n" );
     bump();
     $self->ok_cmd( 'git', 'add', 'src/pause_code.py', 'CHANGELOG.md' );
@@ -656,10 +722,10 @@ sub test_pause_blocks_code_commits
     commit_says( $self, '.plans/done while paused', 'BLOCK', 'chore(plans): archive while paused', 'Project Circuit Breaker' );
     $self->run_cmd( 'git', 'reset', '-q', '.plans/done/P01.md' );
     File::Path::remove_tree('.plans/done');
-    $self->ok_cmd( 'aapp', 'resume' );
+    verb_ok( $self, 'resume' );
     my $merge = $self->ok_cmd( 'git', 'rev-parse', '--git-path', 'MERGE_HEAD' )->{out} =~ s/\s+\z//r;
     AAPP::Tests::write_text( $merge, '' );
-    $self->fail_cmd( 'aapp', 'pause', 'in-flight test' );
+    verb_fails( $self, 'pause', 'in-flight test' );
     unlink($merge) or die "cannot remove $merge: $!\n";
     append( 'src/pause_code.py', "def f3(): pass\n" );
     bump();
@@ -675,10 +741,10 @@ sub test_pause_quarantines_every_worktree
     $self->ok_cmd( 'git', 'worktree', 'add', '-q', $other, '-b', 'branch2' );
     AAPP::Tests::write_text( 'src/dirty_dev.txt',       "dirty develop\n" );
     AAPP::Tests::write_text( "$other/src/dirty_wt.txt", "dirty wt2\n" );
-    $self->ok_cmd( 'aapp', 'pause', 'quarantine multi-worktree' );
+    verb_ok( $self, 'pause', 'quarantine multi-worktree' );
     $self->eq_or_die( $self->ok_cmd( 'git', 'status', '--porcelain' )->{out},                 '', 'the main checkout is clean' );
     $self->eq_or_die( $self->ok_cmd( 'git', '-C', $other, 'status', '--porcelain' )->{out}, '', 'the second worktree is clean' );
-    $self->ok_cmd( 'aapp', 'resume' );
+    verb_ok( $self, 'resume' );
     $self->file_exists_or_die('src/dirty_dev.txt');
     $self->file_exists_or_die("$other/src/dirty_wt.txt");
     $self->ok_cmd( 'git', 'worktree', 'remove', '--force', $other );
@@ -692,10 +758,10 @@ sub test_resume_conflict_loses_nothing
     $self->ok_cmd( 'git', 'add', 'src/conflict.txt' );
     $self->ok_cmd( 'git', 'commit', '-qm', 'add conflict base', '--no-verify' );
     AAPP::Tests::write_text( 'src/conflict.txt', "modified for stash\n" );
-    $self->ok_cmd( 'aapp', 'pause', 'conflict test' );
+    verb_ok( $self, 'pause', 'conflict test' );
     AAPP::Tests::write_text( 'src/conflict.txt', "conflicting change while away\n" );
     $self->ok_cmd( 'git', 'commit', '--no-verify', '-qam', 'upstream conflicting commit' );
-    $self->fail_cmd( 'aapp', 'resume' );
+    verb_fails( $self, 'resume' );
     my $common = $self->ok_cmd( 'git', 'rev-parse', '--git-common-dir' )->{out} =~ s/\s+\z//r;
     $self->file_exists_or_die("$common/aapp_paused");
     $self->true_or_die( $self->ok_cmd( 'git', 'stash', 'list' )->{out} ne '', 'the stash is kept' );
@@ -777,7 +843,9 @@ sub test_missing_library_refuses_commit
         sub {
             local $ENV{AAPP_LIB} = '/tmp/nonexistent_aapp_lib';
             plan( 'p.md', "### 📂 Target Files (Modifications & Additions)\n- [ ] `src/a.py` -> allowed\n## end\n" );
-            check( $self, 'missing perl core', 'BLOCK', 'src/a.py' );
+            stage( $self, 'src/a.py' );
+            commit_says( $self, 'missing perl core', 'BLOCK', 't' );
+            clean($self);
             my $r = $self->fail_cmd( 'git', 'commit', '--allow-empty', '-m', 't' );
             $self->match_or_die( $r->{out} . $r->{err}, qr/Perl core missing/, 'missing perl core: the refusal names it' );
         }
@@ -806,19 +874,20 @@ sub test_failure_test_declaration
     check( $self, 'a plan without required tests', 'PASS', 'src/a.py' );
     my $tests = sub { AAPP::Tests::write_text( $_, '' ) for @_ };
     foreach my $case (
-        [ 's3-not-s4', 'a §3 test not in §4', 'BLOCK', '⚡ In Development', [ 'tests/b_test.py', 'tests/a_test.py' ], [ 'tests/a_test.py', 'tests/b_test.py' ] ],
-        [ 's4-not-s3', 'a §4 file not in §3', 'BLOCK', '⚡ In Development', [ 'tests/a_test.py', 'tests/a_test.py', 'tests/b_test.py' ], [ 'tests/a_test.py', 'tests/b_test.py' ] ],
+        [ 's3-not-s4', 'a §3 test not in §4', 'BLOCK', '⚡ In Development', [ 'tests/b_test.py', 'tests/a_test.py' ], [ 'tests/a_test.py', 'tests/b_test.py' ], 'tdd_correspondence' ],
+        [ 's4-not-s3', 'a §4 file not in §3', 'BLOCK', '⚡ In Development', [ 'tests/a_test.py', 'tests/a_test.py', 'tests/b_test.py' ], [ 'tests/a_test.py', 'tests/b_test.py' ], 'tdd_correspondence' ],
         [ 'refining', 'a refining plan with unwritten tests', 'PASS', '📝 Refining', [ 'tests/a_test.py', 'tests/a_test.py' ], [] ],
-        [ 'missing', 'in development with a missing test file', 'BLOCK', '⚡ In Development', [ 'tests/a_test.py', 'tests/a_test.py' ], [] ] )
+        [ 'missing', 'in development with a missing test file', 'BLOCK', '⚡ In Development', [ 'tests/a_test.py', 'tests/a_test.py' ], [], 'missing_test_file' ] )
     {
-        my ( $dir, $label, $want, $status, $plan, $written ) = @{$case};
+        my ( $dir, $label, $want, $status, $plan, $written, $reason ) = @{$case};
         fresh(
             $self, $dir,
             sub {
                 tdd_plan( $status, @{$plan} );
                 File::Path::make_path('tests');
                 $tests->( @{$written} );
-                check( $self, $label, $want, 'src/a.py' );
+                my $r = check( $self, $label, $want, 'src/a.py' );
+                $self->event_or_die( $r, 'guard', 'check', decision => 'deny', reason => $reason ) if defined $reason;
             }
         );
     }
@@ -920,7 +989,7 @@ sub test_plans_held_by_another_worktree
     $self->ok_cmd( 'git', 'commit', '-qm', 'add p60', '--no-verify' );
     my $other = Cwd::getcwd() . '-wt-held';
     $self->ok_cmd( 'git', 'worktree', 'add', '-q', $other, 'HEAD' );
-    $self->in_dir( $other, sub { $self->ok_cmd( 'aapp', 'active', 'P-60' ) } );
+    $self->in_dir( $other, sub { verb_ok( $self, 'active', 'P-60' ) } );
     check( $self, "a held plan's file from an unbound checkout", 'BLOCK', 'src/held.py' );
     check( $self, 'another file from an unbound checkout',      'PASS',  'src/free.py' );
     $self->ok_cmd( 'git', 'worktree', 'remove', '--force', $other );

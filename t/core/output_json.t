@@ -74,16 +74,29 @@ sub fixture
     return 1;
 }
 
-# Usage     : my $r = save($self, $file, @aapp_args)
-# Purpose   : Runs aapp and keeps its stdout in $file (and its exit in $file.exit).
-# Returns   : { exit, out, err }.
+# Usage     : my $r = save($self, $file, @verb_args)
+# Purpose   : Runs a verb and keeps its stdout in $file, its exit in $file.exit and the events it logged
+#             in $file.events.
+# Returns   : { exit, out, err, events }.
 sub save
 {
     my ( $self, $file, @args ) = @_;
-    my $r = $self->run_aapp(@args);
-    AAPP::Tests::write_text( $file,        $r->{out} );
-    AAPP::Tests::write_text( "$file.exit", "$r->{exit}\n" );
+    $self->enable_log( Cwd::getcwd() ) if !@{ $self->{logs} // [] };
+    my $r = $self->verb_call(@args);
+    AAPP::Tests::write_text( $file,          $r->{out} );
+    AAPP::Tests::write_text( "$file.exit",   "$r->{exit}\n" );
+    AAPP::Tests::write_text( "$file.events", AAPP::JSON::encode( $r->{events} // [] ) );
     return $r;
+}
+
+# Usage     : my $r = saved($file)
+# Purpose   : The call save() kept for a document, as event checks read one.
+# Returns   : { exit, events }.
+sub saved
+{
+    my ($file) = @_;
+    my ( $rc, $events ) = AAPP::JSON::decode_file("$file.events");
+    return { exit => exit_of($file), events => $rc == RETURN_OK && ref($events) eq 'ARRAY' ? $events : [] };
 }
 
 # Usage     : my $data = doc($self, $file_or_text)
@@ -113,6 +126,7 @@ sub test_status_json_parses
     $self->eq_or_die( exit_of('status.json'), 0, 'status json exits 0' );
     $self->eq_or_die( doc( $self, 'status.json' )->{command}, 'status', 'the command' );
     $self->true_or_die( index( AAPP::Tests::read_text('status.json'), 'Context Recovery Briefing' ) < 0, 'no terminal briefing' );
+    $self->ported_events( 'status', sub { $self->event_or_die( saved('status.json'), 'status', 'briefing' ) } );
     return 1;
 }
 

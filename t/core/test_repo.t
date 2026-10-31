@@ -76,7 +76,7 @@ sub test_seeds_the_plans
     my ($self) = @_;
     my @files = glob('repo/.plans/current/*.md');
     $self->eq_or_die( scalar(@files), scalar(@AAPP::TestRepo::PLANS), 'one file per seeded plan, nothing else' );
-    $self->eq_or_die( scalar(@AAPP::TestRepo::PLANS), 37, '37 seeded plans' );
+    $self->eq_or_die( scalar(@AAPP::TestRepo::PLANS), 40, '40 seeded plans' );
     foreach my $seed (@AAPP::TestRepo::PLANS) {
         my ( $n, $pool, $status, $targets ) = @{$seed};
         my $text = plan($n);
@@ -94,10 +94,15 @@ sub test_seeds_the_plans
     $self->match_or_die( plan(53), qr/^\* \*\*Emergency Hotfixes:\*\* #11, #12, #13$/m, 'recorded hotfixes' );
     $self->true_or_die( plan(16) !~ /^## Architecture & Codemap/m, 'P-16 lacks its Architecture & Codemap section' );
     $self->match_or_die( plan(9), qr/^## Architecture & Codemap/m, 'another group keeps it' );
+    $self->match_or_die( plan(56), qr/^\* \*\*Members:\*\* P-57, P-59, P-58$/m, 'P-56 has two code members' );
+    foreach my $part ( [ 'ARCHITECTURE.md', 'Architecture' ], [ '.agents/CODEMAP.md', 'Codemap' ] ) {
+        $self->match_or_die( plan(56), qr/^### \Q$part->[0]\E\n<!-- aapp-base: new -->\n````markdown\n## Seed K 56 $part->[1]\n/m,
+            "P-56 adds a section to $part->[0]" );
+    }
     return 1;
 }
 
-sub test_seeds_issues_queue_and_notes
+sub test_seeds_issues_and_queue
 {
     my ($self) = @_;
     my $ledger = AAPP::Tests::read_text('repo/.plans/ISSUES.md');
@@ -111,8 +116,6 @@ sub test_seeds_issues_queue_and_notes
     $self->match_or_die( $queue, qr/^### Normal\n- \[ \] #2 -> .* \(queued [0-9-]+\)$/m, '#2 is queued at Normal' );
     $self->eq_or_die( git_out( $self, 'config', 'aapp.issueId' ), 9, 'the next issue is #9' );
     $self->eq_or_die( git_out( $self, 'config', 'aapp.planId' ),  34, 'the next plan is P-34' );
-    my $counts = $self->in_dir( 'repo', sub { $self->lib_call( 'aapp_lib', 'issue_text_counts' )->{out} } );
-    $self->eq_or_die( join( ' ', sort split( /\n/, $counts ) ), "#2\t1 #3\t2", 'notes: one of #2, two of #3' );
     return 1;
 }
 
