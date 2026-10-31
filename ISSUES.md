@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #204 | `Medium` | `HOOK` | 2026-10-31 | `lib/AAPP/Hooks/PreCommit.pm` | Perl pre-commit refuses at 20 points without a health.veto event; only Pair 1 and Pair 8 log one (spec: every Pair 1-8 refusal) |  | 🟡 `Incubated` |  |
 | #202 | `Medium` | `CLI` | 2026-10-28 | `lib/cmd_plan.sh` | refine <amend> request ... heading takes any group-plan heading, but decision refuses every change outside ## Architecture & Codemap, so a request on another section (R65, § 3) can never become applied |  | 🟡 `Incubated` |  |
 | #200 | `Medium` | `CORE` | 2026-10-28 | `lib/AAPP/Util.pm`, `lib/AAPP/State.pm` | AAPP::Util::plan_number refuses a bare number ('128') although plan IDs are accepted with or without 'P-'; AAPP::State::resolve_plan_path repeats the matching instead of reusing it |  | 🟡 `Incubated` |  |
 | #199 | `Medium` | `HOOK` | 2026-10-28 | `templates/blast-radius-guard.sh` | write guard refuses a plan's Target File under .agents/ when edited from its plan worktree: the .agents link resolves outside the worktree and the path is judged out of scope |  | 🟡 `Incubated` |  |
