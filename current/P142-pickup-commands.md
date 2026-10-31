@@ -42,6 +42,8 @@
 ## 1. Context & Architectural Goal
 A member of group P-111 (Perl Port Of The Kit). Pickup ideas have no noun today: `aapp status` lists the first five, the rest are read in `.plans/pickup.md`, ideas are added by hand and committed with `aapp refine pickup`. A web view and agents need to list every idea and edit one by a stable key. This plan gives pickup its own noun, `aapp pickup`, and one line format that splits without guessing.
 
+- **Port Findings:** `.plans/pickup/perl-port-findings.md`. Check it for rows this plan owns, before start and before done.
+
 ---
 
 ## 2. Technical Blueprint
