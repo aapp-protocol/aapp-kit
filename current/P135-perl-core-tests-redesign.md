@@ -141,7 +141,7 @@ Every redesigned file's wall time, CPU time, and process count are measured and 
 
 - [x] Task 3.2: Switch each bash line of `%LIBRARIES` in `lib/AAPP/Tests.pm` whose module is ported (`attribution` → `AAPP::Attribution`, `hook_dispatcher` → `AAPP::HookDispatcher`) together with the suites that call it (`notes.t`, `ai_attribution.t`, `plugin_protocol.t`).
 
-- [ ] Task 3.3: Move `t/verb/review.t` onto the prepared repository (its pools in `%POOLS`).
+- [x] Task 3.3: Move `t/verb/review.t` onto the prepared repository (its pools in `%POOLS`).
 
 ### Phase 4: Verification & Measurements
 - [ ] Task 4.1: Run `t/test-run strict quiet` and `./aapp test strict quiet`; verify every `t/core/*.t` file and `t/verb/review.t` pass and record wall time, CPU time, and process counts in §6.
