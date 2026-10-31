@@ -8,8 +8,9 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** 🟣 Under Review
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `2569dc2` (feature/perl-port-of-the-kit)
+* **Worktree:** .workspace/P117 (plan/P117-perl-issue-and-offline-lane)
 * **Group:** P-111
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v1.0.0 -->
@@ -177,6 +178,7 @@ The issue noun fires one event pair across **every** issue word (`log`, `hotfix`
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-10-31:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-10-31:** The ledger words land complete: `issue.md`, the `aapp-fix` skill and the `output_json.t` fixture name them; tests with `P-125`, user docs with `P-137` (F15).
 * **2026-10-31:** Takes the `withdraw` check of `t/core/event_telemetry.t`, renamed `abort` with the event (F14).
 * **2026-10-31:** No issue or offline word writes a plan board; `state_matrix.md` leaves the kit (`perl-port-rfc.md` §3).
