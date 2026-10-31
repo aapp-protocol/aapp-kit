@@ -52,6 +52,7 @@ In bash, `aapp commit` and `aapp note stage` shell out to `shasum`/`sha256sum` a
 - **Logging Events Spec (§4.6 `commit`, `note`, `ai` verbs, §3 Layer 1 `commits.plans`, `commits.decorate`, `notes.attach`):** `.plans/pickup/perl-port-logging-events-spec.md`
 - **Tabular Verification Matrix (Epoch E3 `commit`, `note`, `ai` verbs):** `.plans/pickup/perl-port-test-matrix-tabular-check.md`
 - **Single Prepared Repository Schema (Epoch E3, `Pool C` & `Pool S`, Actions A026–A033):** `.plans/pickup/perl-port-single-repo-schema.md`
+- **Port Findings:** `.plans/pickup/perl-port-findings.md`. Check it for rows this plan owns, before start and before done.
 
 ---
 
