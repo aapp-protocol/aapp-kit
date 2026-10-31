@@ -75,6 +75,7 @@ This plan delivers a unified, comprehensive architecture for **Lifecycle Governa
 - **Logging Events Spec (§3.5 Layer 1 `governance.check` telemetry):** `.plans/pickup/perl-port-logging-events-spec.md`
 - **Tabular Verification Matrix (§3.5 lifecycle gates & `t/core/pre-commit.t`):** `.plans/pickup/perl-port-test-matrix-tabular-check.md`
 - **Single Prepared Repository Schema (Epoch E4 Group Plan Amendments):** `.plans/pickup/perl-port-single-repo-schema.md`
+- **Port Findings:** `.plans/pickup/perl-port-findings.md`. Check it for rows this plan owns, before start and before done.
 
 
 ---
