@@ -144,8 +144,8 @@ Every redesigned file's wall time, CPU time, and process count are measured and 
 - [x] Task 3.3: Move `t/verb/review.t` onto the prepared repository (its pools in `%POOLS`).
 
 ### Phase 4: Verification & Measurements
-- [ ] Task 4.1: Run `t/test-run strict quiet` and `./aapp test strict quiet`; verify every `t/core/*.t` file and `t/verb/review.t` pass and record wall time, CPU time, and process counts in §6.
-- [ ] Task 4.2: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 4.1: Run `t/test-run strict quiet` and `./aapp test strict quiet`; verify every `t/core/*.t` file and `t/verb/review.t` pass and record wall time, CPU time, and process counts in §6.
+- [x] Task 4.2: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -191,6 +191,7 @@ The contract test names in `lib/docs/core/` and `lib/docs/verbs/` stay as they a
 
 ## 📦 6. Change Log & Refinement History
 * **2026-10-31:** Measured (same machine, same day): `t/test-run strict quiet` 377 tests, 84.7 s wall, 300.9 s CPU, 62,846 process starts (git 13,037, bash 772); at base `5550d18` 363 tests, 135.6 s wall, 457.2 s CPU, 110,045 (git 19,917, bash 9,194). `./aapp test strict quiet`: 38 suites, 538 tests, 161.8 s.
+* **2026-10-31:** Time inside bash verbs (traced run, shares): `init` 36% (72 calls), `done` 11%, `start` 11%, `commit` 8%, `issue` 7%, `status` 6%, the rest 21%; `t/core/integrate.t` spends 84.2 s of its 84.9 s in `done`, `start` and `commit`.
 * **2026-10-31:** Deviations: Task 0.3's seed writes no notes; Tasks 1.1 and 2.1 check the events of verbs still in bash inside `ported_events`; Task 3.3 keeps `t/verb/review.t` on its own fixture (faster than a pool build). Findings: `.plans/pickup/perl-port-findings.md`.
 * **2026-10-29:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-10-29:** Fitted to its place after `P-136`: tests written once behind the `@BASH_VERBS` switch (removed by `P-122`); runner settings `aapp.testMode` / `aapp.testWorkers`, the core on its own worker, `%POOLS` with one build per run; `t/verb/review.t` added; Pool K plans per the consolidated schema; Out of Bounds lines that matched Target Files dropped.
