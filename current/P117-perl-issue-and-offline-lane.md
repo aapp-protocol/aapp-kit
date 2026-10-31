@@ -49,7 +49,7 @@ In bash, `cmd_issue` spawns multiple `awk`/`sed` passes across `.plans/ISSUES.md
 - `aapp refine issues "<msg>" branch <num> <name>` → `aapp issue branch <num> <name>` (`Branch.pm`)
 - `aapp refine issues "<msg>" note <num> "<text>"` → `aapp issue note <num> "<text>"` (`Note.pm`)
 
-**Strict Tests-vs-Code Boundary:** This plan touches **only** kit code (`lib/AAPP/Issue.pm`, `lib/AAPP/Runner/Issue.pm`, `lib/AAPP/Runner/Issue/*.pm`, `lib/AAPP/Runner/Offline.pm`, `lib/cmd_issue.sh`, `lib/cmd_offline.sh`, `aapp`). `tests/`, `t/` and `lib/docs/verbs/*.md` are out of bounds and must pass unchanged.
+**Strict Tests-vs-Code Boundary:** This plan touches **only** kit code (`lib/AAPP/Issue.pm`, `lib/AAPP/Runner/Issue.pm`, `lib/AAPP/Runner/Issue/*.pm`, `lib/AAPP/Runner/Offline.pm`, `lib/cmd_issue.sh`, `lib/cmd_offline.sh`, `aapp`). `tests/`, `t/` and `lib/docs/verbs/*.md` are out of bounds and must pass unchanged, except the lines Target Files names.
 
 **Strict Implementation References (`D7`):**
 - **Logging Events Spec (§4.2 `issue`, §4.3 `offline`):** `.plans/pickup/perl-port-logging-events-spec.md`
@@ -100,7 +100,7 @@ The issue noun fires one event pair across **every** issue word (`log`, `hotfix`
   - Both events carry: `command => 'issue'`, `event => $word`, `args => \@args`.
   - `post-issue` adds produced fields: `log` (`issue_id`, `sev`, `type`, `symptom`, `files`), `queue`/`unqueue` (`issue_id`, `level`), `fix` (`issue_id`, `worktree`, `branch`), `close` (`issue_id`, `commit_sha`, `summary`), `hotfix` (`issue_id`, `blocked_plan`, `files`), `abort` (`issue_id`, `reason`); `list` (`shown`, `total`), `commit` (`issue_ids`, `commit_sha`), `branch` (`issue_id`, `branch`, `commit_sha`), `note` (`issue_id`, `author`, `date`).
   - **Privacy Invariant:** Note text is strictly excluded from `post-issue` payload so live sensitive data from external systems is never leaked to event logs or observers.
-  - The payload action formerly called `withdraw` is cleanly renamed to `abort`.
+  - The payload action formerly called `withdraw` is cleanly renamed to `abort`; `t/core/event_telemetry.t` checks `abort`.
   - `pre-refine` / `on-refine` / `post-refine` no longer fire for issue-ledger edits.
 - Structured logging telemetry (`AAPP::Logger::log_event`) records `post-issue-<action>` and `post-offline-<action>` to `.git/aapp.log`.
 
@@ -129,6 +129,7 @@ The issue noun fires one event pair across **every** issue word (`log`, `hotfix`
 - [ ] Task 3.1: Run `prove -l` and syntax check `perl -c` across all new `lib/AAPP/Runner/Issue/*.pm` modules.
 - [ ] Task 3.2: Verify `CHANGELOG.md` updates.
 - [ ] Task 3.3: Take `issue` and `offline` off `@BASH_VERBS` in `lib/AAPP/Tests.pm` (`P-135`); the event checks waiting for them in `ported_events` must then pass.
+- [ ] Task 3.4: `t/core/event_telemetry.t` checks the `abort` event where it checked `withdraw`.
 
 ---
 
@@ -157,6 +158,7 @@ The issue noun fires one event pair across **every** issue word (`log`, `hotfix`
 - [ ] `lib/cmd_issue.sh` -> Transitional shim delegating remaining bash helper calls to `AAPP::Issue` until `P-122` deletes `lib/*.sh`.
 - [ ] `lib/cmd_offline.sh` -> Transitional shim delegating remaining bash helper calls to `AAPP::Runner::Offline` until `P-122` deletes `lib/*.sh`.
 - [ ] `lib/AAPP/Tests.pm` -> `@BASH_VERBS` only: take `issue` and `offline` off the list.
+- [ ] `t/core/event_telemetry.t` -> The issue abort check only: `abort` for `withdraw`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/docs/` -> Spec contracts in `lib/docs/verbs/*.md` remain out of bounds during code port.
@@ -169,6 +171,7 @@ The issue noun fires one event pair across **every** issue word (`log`, `hotfix`
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-10-31:** Takes the `withdraw` check of `t/core/event_telemetry.t`, renamed `abort` with the event (F14).
 * **2026-10-31:** No issue or offline word writes a plan board; `state_matrix.md` leaves the kit (`perl-port-rfc.md` §3).
 * **2026-10-29:** Takes `issue` and `offline` off `@BASH_VERBS` (`P-135`); `lib/AAPP/Tests.pm` moves from Out of Bounds to Target Files for that line.
 * **2026-10-28:** Takes the issue-state registry in `AAPP::Config` (`issue_status_render`) and switches `AAPP::TestRepo`'s seeded issue rows to it; both files added to Target Files.
