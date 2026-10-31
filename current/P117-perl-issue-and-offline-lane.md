@@ -71,8 +71,8 @@ Provides reusable issue domain primitives shared across `AAPP::Runner::Issue::*`
 - **External tracker bridge**: `issue_provider()`, `issue_sync()`, `aapp-issue-tracker` plugin (`get`, `create`, `status`, `close`), and `.plans/.tracker-sync` cache TTL (`aapp.issueSyncTtl`).
 - **Cross-lane plan-unblocking & fix helpers**:
   - `issue_unblock_plans($id, $fix_sha, $plans_wt)` and `issue_unblock_landed($plans_wt)`: scan `.plans/current/P*.md` for `* **Blocked On:**` containing `#<id>`, remove `#<id>`, and restore pre-block status when no blockers remain.
-- **No plan board:** no issue or offline word writes or stages a board (bash `sync_state_matrix` in `hotfix`, the unblock and `offline sync`); the board is built only by `aapp status` (`P-118`, `.plans/pickup/perl-port-rfc.md` §3, 2026-10-31).
   - `issue_bring_fix_to_groups($fix_sha)`: cherry-pick or merge the landed fix commit into active group integration branches waiting on the blocker.
+- **No plan board:** no issue or offline word writes or stages a board (bash `sync_state_matrix` in `hotfix`, the unblock and `offline sync`); the board is built only by `aapp status` (`P-118`, `.plans/pickup/perl-port-rfc.md` §3, 2026-10-31).
 
 ### 2.2 `AAPP::Runner::Issue` (`lib/AAPP/Runner/Issue.pm`) & Word Modules
 Dispatches subcommands to `lib/AAPP/Runner/Issue/<Word>.pm`:
