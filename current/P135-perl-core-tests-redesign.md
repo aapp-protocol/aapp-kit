@@ -191,6 +191,27 @@ The contract test names in `lib/docs/core/` and `lib/docs/verbs/` stay as they a
 
 ## 📦 6. Change Log & Refinement History
 * **2026-10-31:** Measured (same machine, same day): `t/test-run strict quiet` 377 tests, 84.7 s wall, 300.9 s CPU, 62,846 process starts (git 13,037, bash 772); at base `5550d18` 363 tests, 135.6 s wall, 457.2 s CPU, 110,045 (git 19,917, bash 9,194). `./aapp test strict quiet`: 38 suites, 538 tests, 161.8 s.
+* **2026-10-31:** Per redesigned file, run alone (wall s / CPU s / processes), now against `5550d18`; `review.t` runs with the core, so its CPU and processes are the difference to a core-only run:
+
+  | File | Now | At `5550d18` |
+  | :--- | :--- | :--- |
+  | `integrate.t` | 54.0 / 55.5 / 11,563 | 115.0 / 116.2 / 31,794 |
+  | `install.t` | 28.7 / 30.1 / 13,372 | 37.7 / 39.4 / 19,299 |
+  | `output_json.t` | 17.4 / 21.3 / 4,720 | 18.1 / 21.9 / 5,032 |
+  | `pre-commit.t` | 15.0 / 15.9 / 3,578 | 24.0 / 25.1 / 5,849 |
+  | `hooks.t` | 14.3 / 15.4 / 3,659 | 23.4 / 20.7 / 5,128 |
+  | `event_telemetry.t` | 14.3 / 15.6 / 3,376 | 18.1 / 19.6 / 4,441 |
+  | `adoption.t` | 10.3 / 11.0 / 4,020 | 11.6 / 12.3 / 4,353 |
+  | `worktree_hooks.t` | 10.2 / 13.9 / 3,094 | 26.5 / 27.9 / 7,144 |
+  | `review.t` | 9.6 / 7.7 / 1,258 | 16.6 / 17.3 / 3,998 |
+  | `write-guard.t` | 7.7 / 8.3 / 1,502 | 25.1 / 26.2 / 5,671 |
+  | `plugin_protocol.t` | 7.2 / 6.9 / 1,481 | 9.3 / 9.1 / 2,027 |
+  | `template_sync.t` | 6.6 / 7.6 / 2,455 | 10.7 / 11.9 / 3,946 |
+  | `notes.t` | 5.6 / 6.1 / 1,820 | 9.7 / 10.3 / 3,205 |
+  | `release.t` | 5.0 / 6.0 / 1,405 | 4.4 / 5.3 / 1,396 |
+  | `ai_attribution.t` | 5.0 / 5.3 / 1,054 | 6.3 / 6.6 / 1,723 |
+  | `sync.t` | 2.9 / 3.3 / 1,087 | 4.2 / 4.7 / 1,258 |
+  | `kit_release_hook.t` | 0.4 / 0.7 / 195 | 0.7 / 1.0 / 191 |
 * **2026-10-31:** Time inside bash verbs (traced run, shares): `init` 36% (72 calls), `done` 11%, `start` 11%, `commit` 8%, `issue` 7%, `status` 6%, the rest 21%; `t/core/integrate.t` spends 84.2 s of its 84.9 s in `done`, `start` and `commit`.
 * **2026-10-31:** Deviations: Task 0.3's seed writes no notes; Tasks 1.1 and 2.1 check the events of verbs still in bash inside `ported_events`; Task 3.3 keeps `t/verb/review.t` on its own fixture (faster than a pool build). Findings: `.plans/pickup/perl-port-findings.md`.
 * **2026-10-29:** Plan frozen and activated into ⚡ In Development via freeze-start.
