@@ -154,15 +154,15 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R67** 2026-10-28 · P-136 · — approved (Lorand Veres)
 - **R68** 2026-10-28 · P-136 · — approved (Lorand Veres)
 - **R69** 2026-10-28 · P-136 · — approved (Lorand Veres)
-- **R70** 2026-10-29 · P-135 · `lib/AAPP/TestRepo.pm` · the seed writes no issue notes; tests of notes seed and check their own — committed
-- **R71** 2026-10-29 · P-135 · `t/core/test_repo.t` · the seed writes no issue notes; tests of notes seed and check their own — committed
-- **R72** 2026-10-29 · P-135 · `lib/docs/core/test_repo.md` · the seed writes no issue notes; tests of notes seed and check their own — committed
-- **R73** 2026-10-30 · P-135 · `lib/AAPP/TestRepo.pm` · Pool K seeds every integrate/worktree_hooks case: P-52 and P-61 get a second target (src/k05.py, src/k12.py); group P-56 gets ARCHITECTURE.md and CODEMAP.md sections and a second member P-59 (src/k09.py) — committed
-- **R74** 2026-10-30 · P-135 · `t/core/test_repo.t` · Pool K seeds every integrate/worktree_hooks case: P-52 and P-61 get a second target (src/k05.py, src/k12.py); group P-56 gets ARCHITECTURE.md and CODEMAP.md sections and a second member P-59 (src/k09.py) — committed
-- **R75** 2026-10-30 · P-135 · `lib/docs/core/test_repo.md` · Pool K seeds every integrate/worktree_hooks case: P-52 and P-61 get a second target (src/k05.py, src/k12.py); group P-56 gets ARCHITECTURE.md and CODEMAP.md sections and a second member P-59 (src/k09.py) — committed
-- **R76** 2026-10-30 · P-135 · `lib/AAPP/TestRepo.pm` · Pool K seeds P-54 (src/k10.py) and P-60 (src/k13.py; 13 files) for the integrate action chains, and empty_roadmap keeps its $1; see .plans/pickup/test-condensing/P135-core-tests.md — committed
-- **R77** 2026-10-30 · P-135 · `t/core/test_repo.t` · Pool K seeds P-54 (src/k10.py) and P-60 (src/k13.py; 13 files) for the integrate action chains, and empty_roadmap keeps its $1; see .plans/pickup/test-condensing/P135-core-tests.md — committed
-- **R78** 2026-10-30 · P-135 · `lib/docs/core/test_repo.md` · Pool K seeds P-54 (src/k10.py) and P-60 (src/k13.py; 13 files) for the integrate action chains, and empty_roadmap keeps its $1; see .plans/pickup/test-condensing/P135-core-tests.md — committed
+- **R70** 2026-10-29 · P-135 · `lib/AAPP/TestRepo.pm` · the seed writes no issue notes; tests of notes seed and check their own — closed · landed `2569dc2`
+- **R71** 2026-10-29 · P-135 · `t/core/test_repo.t` · the seed writes no issue notes; tests of notes seed and check their own — closed · landed `2569dc2`
+- **R72** 2026-10-29 · P-135 · `lib/docs/core/test_repo.md` · the seed writes no issue notes; tests of notes seed and check their own — closed · landed `2569dc2`
+- **R73** 2026-10-30 · P-135 · `lib/AAPP/TestRepo.pm` · Pool K seeds every integrate/worktree_hooks case: P-52 and P-61 get a second target (src/k05.py, src/k12.py); group P-56 gets ARCHITECTURE.md and CODEMAP.md sections and a second member P-59 (src/k09.py) — closed · landed `2569dc2`
+- **R74** 2026-10-30 · P-135 · `t/core/test_repo.t` · Pool K seeds every integrate/worktree_hooks case: P-52 and P-61 get a second target (src/k05.py, src/k12.py); group P-56 gets ARCHITECTURE.md and CODEMAP.md sections and a second member P-59 (src/k09.py) — closed · landed `2569dc2`
+- **R75** 2026-10-30 · P-135 · `lib/docs/core/test_repo.md` · Pool K seeds every integrate/worktree_hooks case: P-52 and P-61 get a second target (src/k05.py, src/k12.py); group P-56 gets ARCHITECTURE.md and CODEMAP.md sections and a second member P-59 (src/k09.py) — closed · landed `2569dc2`
+- **R76** 2026-10-30 · P-135 · `lib/AAPP/TestRepo.pm` · Pool K seeds P-54 (src/k10.py) and P-60 (src/k13.py; 13 files) for the integrate action chains, and empty_roadmap keeps its $1; see .plans/pickup/test-condensing/P135-core-tests.md — closed · landed `2569dc2`
+- **R77** 2026-10-30 · P-135 · `t/core/test_repo.t` · Pool K seeds P-54 (src/k10.py) and P-60 (src/k13.py; 13 files) for the integrate action chains, and empty_roadmap keeps its $1; see .plans/pickup/test-condensing/P135-core-tests.md — closed · landed `2569dc2`
+- **R78** 2026-10-30 · P-135 · `lib/docs/core/test_repo.md` · Pool K seeds P-54 (src/k10.py) and P-60 (src/k13.py; 13 files) for the integrate action chains, and empty_roadmap keeps its $1; see .plans/pickup/test-condensing/P135-core-tests.md — closed · landed `2569dc2`
 - **R79** 2026-10-30 · P-135 · `lib/AAPP/TestRepo.pm` · Pool K declares 13 source files, so src/k13.py (P-60's target) is seeded; R76 left it at 12 — refused: not needed: no test reads src/k13.py, and a plan may target a file not yet written
 
 ## Decisions

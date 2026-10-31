@@ -8,11 +8,11 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `5550d18` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P135 (plan/P135-perl-core-tests-redesign)
 * **Group:** P-111
-* **Commits:** `f86d0c2` (plan/P135-perl-core-tests-redesign), `b866258` (plan/P135-perl-core-tests-redesign), `5d7705b` (plan/P135-perl-core-tests-redesign), `f7b4391` (plan/P135-perl-core-tests-redesign), `774c816` (plan/P135-perl-core-tests-redesign), `307741e` (plan/P135-perl-core-tests-redesign), `ffc0dce` (plan/P135-perl-core-tests-redesign), `c2de4fb` (plan/P135-perl-core-tests-redesign), `2fc9a8b` (plan/P135-perl-core-tests-redesign), `e7872c0` (plan/P135-perl-core-tests-redesign), `b29c53a` (plan/P135-perl-core-tests-redesign), `9c77c16` (plan/P135-perl-core-tests-redesign), `d791560` (plan/P135-perl-core-tests-redesign), `74a0fbb` (plan/P135-perl-core-tests-redesign), `b4202e9` (plan/P135-perl-core-tests-redesign), `8d9baa5` (plan/P135-perl-core-tests-redesign), `2abf7bb` (plan/P135-perl-core-tests-redesign), `00a2e08` (plan/P135-perl-core-tests-redesign), `32e240f` (plan/P135-perl-core-tests-redesign), `ccf5ced` (plan/P135-perl-core-tests-redesign), `3b9dfd3` (plan/P135-perl-core-tests-redesign), `c8753e0` (plan/P135-perl-core-tests-redesign), `0ea1a0e` (plan/P135-perl-core-tests-redesign)
+* **Commits:** `2569dc2` (feature/perl-port-of-the-kit)
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -178,9 +178,29 @@ Every redesigned file's wall time, CPU time, and process count are measured and 
 - [ ] `docs/reference/03-configuration-matrix.md` -> `aapp.testMode` and `aapp.testWorkers`.
 
 The contract test names in `lib/docs/core/` and `lib/docs/verbs/` stay as they are; only `test_engine.md` gains lines. Runtime modules in `lib/AAPP/` other than `Tests.pm` and `Constants.pm` are not touched.
+- [x] `lib/AAPP/TestRepo.pm` -> R70 (by P-135)
+- [x] `t/core/test_repo.t` -> R71 (by P-135)
+- [x] `lib/docs/core/test_repo.md` -> R72 (by P-135)
+- [x] `lib/AAPP/TestRepo.pm` -> R73 (by P-135)
+- [x] `t/core/test_repo.t` -> R74 (by P-135)
+- [x] `lib/docs/core/test_repo.md` -> R75 (by P-135)
+- [x] `lib/AAPP/TestRepo.pm` -> R76 (by P-135)
+- [x] `t/core/test_repo.t` -> R77 (by P-135)
+- [x] `lib/docs/core/test_repo.md` -> R78 (by P-135)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/docs/verbs/` -> Verb contracts stay as they are.
+
+### Amendments
+- R70 2026-10-31 · `lib/AAPP/TestRepo.pm` · the seed writes no issue notes; tests of notes seed and check their own (by P-135, landed `2569dc2`)
+- R71 2026-10-31 · `t/core/test_repo.t` · the seed writes no issue notes; tests of notes seed and check their own (by P-135, landed `2569dc2`)
+- R72 2026-10-31 · `lib/docs/core/test_repo.md` · the seed writes no issue notes; tests of notes seed and check their own (by P-135, landed `2569dc2`)
+- R73 2026-10-31 · `lib/AAPP/TestRepo.pm` · Pool K seeds every integrate/worktree_hooks case: P-52 and P-61 get a second target (src/k05.py, src/k12.py); group P-56 gets ARCHITECTURE.md and CODEMAP.md sections and a second member P-59 (src/k09.py) (by P-135, landed `2569dc2`)
+- R74 2026-10-31 · `t/core/test_repo.t` · Pool K seeds every integrate/worktree_hooks case: P-52 and P-61 get a second target (src/k05.py, src/k12.py); group P-56 gets ARCHITECTURE.md and CODEMAP.md sections and a second member P-59 (src/k09.py) (by P-135, landed `2569dc2`)
+- R75 2026-10-31 · `lib/docs/core/test_repo.md` · Pool K seeds every integrate/worktree_hooks case: P-52 and P-61 get a second target (src/k05.py, src/k12.py); group P-56 gets ARCHITECTURE.md and CODEMAP.md sections and a second member P-59 (src/k09.py) (by P-135, landed `2569dc2`)
+- R76 2026-10-31 · `lib/AAPP/TestRepo.pm` · Pool K seeds P-54 (src/k10.py) and P-60 (src/k13.py; 13 files) for the integrate action chains, and empty_roadmap keeps its $1; see .plans/pickup/test-condensing/P135-core-tests.md (by P-135, landed `2569dc2`)
+- R77 2026-10-31 · `t/core/test_repo.t` · Pool K seeds P-54 (src/k10.py) and P-60 (src/k13.py; 13 files) for the integrate action chains, and empty_roadmap keeps its $1; see .plans/pickup/test-condensing/P135-core-tests.md (by P-135, landed `2569dc2`)
+- R78 2026-10-31 · `lib/docs/core/test_repo.md` · Pool K seeds P-54 (src/k10.py) and P-60 (src/k13.py; 13 files) for the integrate action chains, and empty_roadmap keeps its $1; see .plans/pickup/test-condensing/P135-core-tests.md (by P-135, landed `2569dc2`)
 
 ---
 
@@ -190,6 +210,7 @@ The contract test names in `lib/docs/core/` and `lib/docs/verbs/` stay as they a
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-10-31:** Plan implementation completed and archived to done/.
 * **2026-10-31:** Measured (same machine, same day): `t/test-run strict quiet` 377 tests, 84.7 s wall, 300.9 s CPU, 62,846 process starts (git 13,037, bash 772); at base `5550d18` 363 tests, 135.6 s wall, 457.2 s CPU, 110,045 (git 19,917, bash 9,194). `./aapp test strict quiet`: 38 suites, 538 tests, 161.8 s.
 * **2026-10-31:** Per redesigned file, run alone (wall s / CPU s / processes), now against `5550d18`:
 

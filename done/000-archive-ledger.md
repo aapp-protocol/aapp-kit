@@ -3,6 +3,7 @@
 ## 🏷️ Shipped Releases
 | Release | Release Date | Tag Ledger | Plans | Issues | Verification Commit | Impact Summary |
 | :--- | :--- | :--- | :---: | :---: | :--- | :--- |
+| 2026-10-31 | `P-135` | [`P135-perl-core-tests-redesign.md`](P135-perl-core-tests-redesign.md) | none | `2569dc2` | Perl Core Tests Redesign |
 | 2026-10-28 | `P-136` | [`P136-perl-test-engine-and-mock-repo.md`](P136-perl-test-engine-and-mock-repo.md) | none | `5550d18` | Perl Test Engine And Mock Repository Builder |
 | 2026-10-28 | `P-138` | [`P138-review-verb-and-skill.md`](P138-review-verb-and-skill.md) | none | `1124058` | Review Verb And Skill |
 | 2026-10-28 | `P-116` | [`P116-perl-hooks-and-write-guard.md`](P116-perl-hooks-and-write-guard.md) | none | `0b6c95b` | Perl Hooks And Write Guard |
