@@ -1,5 +1,5 @@
 # 🗺️ Plan P-118: Perl Readonly Verbs
-* **Created:** 2026-10-19 | **Last Refined:** 2026-10-28
+* **Created:** 2026-10-19 | **Last Refined:** 2026-10-31
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-118
 * **Changelog:** Changed: Port workspace recovery and discovery verbs (`status`, `help`, `pickup commit`) and `AAPP::Adoption` to `lib/AAPP/Runner/` over `AAPP::State` with structured log event telemetry
@@ -42,9 +42,9 @@
 ## 1. Context & Architectural Goal
 Plan `P-118` is the thirteenth member of group `P-111` (*Perl Port Of The Kit*). It ports the project adoption scanner (`lib/adoption.sh`, 503 lines), workspace status briefing (`status`, `lib/cmd_status.sh`, 937 lines), and contract-backed help (`help`, `lib/cmd_help.sh`, 176 lines) into the noun-first command hierarchy under `lib/AAPP/Runner/Status.pm`, `lib/AAPP/Runner/Help.pm`, and `lib/AAPP/Adoption.pm`.
 
-Plan-specific queries (`matrix` and `plan-status`) are moved under the `aapp plan` noun (`aapp plan matrix` and `aapp plan status`) owned by `P-119`. The `pickup` commands are owned by restored member `P-142`.
+`plan-status` moves under the `aapp plan` noun (`aapp plan status`), owned by `P-119`. `matrix` leaves the kit with no successor word: the plan board is built only here, by `aapp status` (`.plans/pickup/perl-port-rfc.md` §3, 2026-10-31). The `pickup` commands are owned by restored member `P-142`.
 
-In bash, `aapp status` re-parses `state_matrix.md`, `ISSUES.md`, `issues_road_map.md`, `pickup.md`, and every `.plans/current/P*.md` file through separate `awk` processes and spawns per-worktree `git` invocations. In Perl, `AAPP::Runner::Status` reads from the in-memory `AAPP::State` object in a single process, rendering human output, `short` output, and `json` payloads (`AAPP::Output` + `AAPP::JSON`).
+In bash, `aapp status` re-derives and rewrites `state_matrix.md` (leaving a diff in `.plans`), re-parses `ISSUES.md`, `issues_road_map.md`, `pickup.md`, and every `.plans/current/P*.md` file through separate `awk` processes, and spawns per-worktree `git` invocations. In Perl, `AAPP::Runner::Status` reads from the in-memory `AAPP::State` object in a single process, writes nothing, and renders human output, `short` output, the plan board (`plans`), and `json` payloads (`AAPP::Output` + `AAPP::JSON`).
 
 **Strict Tests-vs-Code Boundary:** This plan touches **only** kit code (`lib/AAPP/Adoption.pm`, `lib/AAPP/Runner/Status.pm`, `lib/AAPP/Runner/Help.pm`, `lib/adoption.sh`, `lib/cmd_status.sh`, `lib/cmd_help.sh`, `aapp`) plus switching `t/core/adoption.t` from bash `source` wrappers to direct `AAPP::Adoption` calls per `P-111`'s core-wrapper rule.
 
@@ -65,6 +65,9 @@ Ports `lib/adoption.sh` into `lib/AAPP/Adoption.pm`:
 Ports `cmd_status` from `lib/cmd_status.sh`:
 - Authoritative syntax, flags, failure modes, and effects: `aapp help status full` and `lib/docs/verbs/status.md`.
 - Scans the 4 workspace pillars (Shipped, Issues, Plans, Pickup) from `AAPP::State`, `AAPP::Health`, `AAPP::Adoption`, `AAPP::Issue`, and `AAPP::Runner::Offline`, rendering terminal (`AAPP::Output`) and `json` (`AAPP::JSON`) output.
+- **The plan board, its one implementation:** the Plans pillar is built from the plan files (`AAPP::State`, the plan-state registry in `AAPP::Config`), ordered by the plans queue `.plans/plans_road_map.md` (written by `aapp plan queue`, `P-119`). Nothing writes the board: no `state_matrix.md`, no other module or verb renders it.
+- `aapp status plans` (bare token, beside `short` and `json`; not with them) prints the board alone, for a terminal or a `post-*` hook redirecting it to a file.
+- A queued plan ID that is not in `.plans/current/` is a notice in the briefing.
 
 ### 2.3 `AAPP::Runner::Help` (`lib/AAPP/Runner/Help.pm`) — `aapp help` (`lib/cmd_help.sh`, 176 lines)
 Ports `cmd_help` from `lib/cmd_help.sh`:
@@ -88,9 +91,10 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.4:
 - [ ] Task 1.1: Implement `lib/AAPP/Adoption.pm` (`lib/adoption.sh`) and switch `t/core/adoption.t` to call `AAPP::Adoption` directly without bash `source` wrappers.
 
 ### Phase 2: Status & Help (`AAPP::Runner::Status`, `Help`)
-- [ ] Task 2.1: Implement `lib/AAPP/Runner/Status.pm` (`aapp status [short | json]` with `post-status`).
+- [ ] Task 2.1: Implement `lib/AAPP/Runner/Status.pm` (`aapp status [short | json | plans]` with `post-status`), building the plan board from the plan files in `.plans/plans_road_map.md` order and writing nothing.
 - [ ] Task 2.2: Implement `lib/AAPP/Runner/Help.pm` (`aapp help [<verb> [full]]` with `post-help`).
 - [ ] Task 2.3: Wire `status`, `help`, `--help`, `-h`, `--version`, and `-v` in `./aapp` to `AAPP::Runner::*`.
+- [ ] Task 2.4: Add the `plans` token and the queue notice to `lib/docs/verbs/status.md`; drop its `state_matrix.md` read and rewrite.
 
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: Run `prove -l t/core/adoption.t` and syntax check `perl -c` across new `lib/AAPP/Runner/*.pm` modules.
@@ -107,7 +111,8 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.4:
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
 - [ ] `NEW FILE` -> `lib/AAPP/Adoption.pm` -> Project adoption detection, drift warnings, and seed/sync helpers.
-- [ ] `NEW FILE` -> `lib/AAPP/Runner/Status.pm` -> `aapp status [short | json]` implementation with `post-status` telemetry over `AAPP::State` and `AAPP::Output`.
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Status.pm` -> `aapp status [short | json | plans]` implementation, the one plan board, with `post-status` telemetry over `AAPP::State` and `AAPP::Output`.
+- [ ] `lib/docs/verbs/status.md` -> The `plans` token, the queue notice, no `state_matrix.md`.
 - [ ] `NEW FILE` -> `lib/AAPP/Runner/Help.pm` -> `aapp help [<verb> [full]]` and version display with `post-help` telemetry over `lib/verbs.tsv` and `lib/docs/verbs/*.md`.
 - [ ] `aapp` -> Dispatch `status`, `help`, `--help`, `-h`, `--version`, and `-v` directly to `AAPP::Runner::*`.
 - [ ] `lib/adoption.sh` -> Transitional shim delegating to `AAPP::Adoption` until `P-121`/`P-122`.
@@ -117,7 +122,7 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.4:
 - [ ] `lib/AAPP/Tests.pm` -> `@BASH_VERBS` only: take `status` and `help` off the list.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `lib/docs/` -> Spec contracts in `lib/docs/verbs/*.md` remain out of bounds during code port.
+- [ ] `lib/docs/` -> Other spec contracts in `lib/docs/verbs/*.md` outside declared target `status.md` remain out of bounds during code port.
 
 ---
 
@@ -127,6 +132,7 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.4:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-10-31:** `status` holds the one plan board (`plans` token, queue notice) and writes nothing; `matrix` leaves the kit (`perl-port-rfc.md` §3); `lib/docs/verbs/status.md` added to Target Files.
 * **2026-10-29:** Takes `status` and `help` off `@BASH_VERBS` (`P-135`); `lib/AAPP/Tests.pm` moves from Out of Bounds to Target Files for that line.
 * **2026-10-28:** Aligned with noun-first CLI architecture (`lib/AAPP/Runner/`); moved `matrix` and `plan-status` to `P-119` (`aapp plan matrix`, `aapp plan status`); added `AAPP::Runner::Pickup`.
 * **2026-10-24:** Aligned technical blueprint, logging telemetry (`post-status`, `post-help`), and execution checklist with `.plans/pickup/perl-port-logging-events-spec.md` and `.plans/pickup/perl-port-test-matrix-tabular-check.md`.
