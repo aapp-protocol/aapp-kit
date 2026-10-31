@@ -1,5 +1,5 @@
 # 🗺️ Plan P-122: Remove Bash Clean Break
-* **Created:** 2026-10-19 | **Last Refined:** 2026-10-28
+* **Created:** 2026-10-19 | **Last Refined:** 2026-10-31
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-122
 * **Changelog:** Changed: Complete the Perl port clean break by converting `./aapp` to a pure `#!/usr/bin/env perl` entry point, migrating config key to `aapp.logFile`, and deleting all 30 legacy `lib/*.sh` bash modules.
@@ -69,6 +69,7 @@ Removes every bash library file from `lib/` and `templates/` via `git rm` with z
 - Core & shared libraries (9 files): `lib/aapp-lib.sh`, `lib/output.sh`, `lib/plan_states.sh`, `lib/plan_resolver.sh`, `lib/planning_health.sh`, `lib/commit_engine.sh`, `lib/hook_dispatcher.sh`, `lib/attribution.sh`, `lib/group_docs.sh`
 - Adoption & verb modules (21 files): `lib/adoption.sh`, `lib/cmd_ai.sh`, `lib/cmd_commit.sh`, `lib/cmd_companion.sh`, `lib/cmd_develop.sh`, `lib/cmd_help.sh`, `lib/cmd_hook.sh`, `lib/cmd_init.sh`, `lib/cmd_install.sh`, `lib/cmd_issue.sh`, `lib/cmd_matrix.sh`, `lib/cmd_note.sh`, `lib/cmd_offline.sh`, `lib/cmd_pause.sh`, `lib/cmd_plan.sh`, `lib/cmd_release.sh`, `lib/cmd_status.sh`, `lib/cmd_sync.sh`, `lib/cmd_test.sh`, `lib/cmd_uninstall.sh`, `lib/cmd_upgrade.sh`
 - Symlink (1 file): `templates/aapp-lib.sh`
+- Template (1 file): `templates/state_matrix.md`, which nothing seeds or reads once `init` seeds the plans queue (`P-121`) and `status` builds the board (`P-118`); the kit's own `.plans/state_matrix.md` is removed once by hand (`.plans/pickup/perl-port-rfc.md` §3, 2026-10-31).
 
 ### 2.3 User Documentation Sync (`README.md`, `MANUAL.md`)
 - Updates system requirements in `README.md` and `MANUAL.md` to state that AAPP requires `git` and `perl` (`>= 5.26`, core modules only).
@@ -108,6 +109,7 @@ Removes every bash library file from `lib/` and `templates/` via `git rm` with z
 - [ ] `NEW FILE` -> `lib/AAPP/Runner/Version.pm` -> `aapp version` (`-v`, `--version`).
 - [ ] `aapp` -> Final pure-Perl CLI entry point (`#!/usr/bin/env perl`) with action-plugin fallthrough and zero bash sourcing.
 - [ ] `templates/aapp-lib.sh` -> Delete legacy symlink to `lib/aapp-lib.sh`.
+- [ ] `templates/state_matrix.md` -> Delete the state matrix template.
 - [ ] `lib/AAPP/Constants.pm` -> `LOG_KEY` becomes `aapp.logFile`.
 - [ ] `lib/AAPP/Config.pm` -> Update config allowlist from `aapp.perlLogFile` to `aapp.logFile`.
 - [ ] `lib/aapp-lib.sh` -> Delete legacy bash core library.
@@ -155,6 +157,7 @@ Removes every bash library file from `lib/` and `templates/` via `git rm` with z
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-10-31:** Deletes `templates/state_matrix.md` (`perl-port-rfc.md` §3).
 * **2026-10-29:** Removes the test engine's bash paths (`@BASH_VERBS`, `verb_call`'s bash path, `ported_events`, bash `%LIBRARIES` lines, `$BASH_BASE_LIBRARY`, `P-135`); `lib/AAPP/Tests.pm` moves from Out of Bounds to Target Files. Ports `aapp version`, which no other plan ports (`lib/AAPP/Runner/Version.pm`).
 * **2026-10-19:** Plan initialized from `pickup.md` and `.plans/pickup/perl-port-rfc.md`.
 * **2026-10-19:** Refined technical blueprint and blast radius per `§5.1.4` to list all 30 real `lib/*.sh` files, `templates/aapp-lib.sh`, and action-plugin fallthrough in `aapp`.
