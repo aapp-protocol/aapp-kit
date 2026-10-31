@@ -53,6 +53,8 @@ Throughout the Perl port, significant architectural advancements, subsystems, an
 
 Existing user manuals and guides (`README.md`, `MANUAL.md`, `CHEATSHEET.md`) still reference legacy bash concepts, outdated installation assumptions, and lack documentation for these new subsystems. Plan `P-137` executes a comprehensive documentation overhaul, serving as the definitive, holistic fact-check across the entire ported kit.
 
+- **Port Findings:** `.plans/pickup/perl-port-findings.md`. Check it for rows this plan owns, before start and before done.
+
 ---
 
 ## 2. Technical Blueprint
