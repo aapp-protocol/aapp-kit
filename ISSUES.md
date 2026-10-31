@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #208 | `Low` | `HOOK` | 2026-10-31 | `lib/AAPP/Hooks/CommitMsg.pm` | Perl commit-msg hook refuses a message without any event; the spec has no event for it and wrongly ties commits.decorate to its tests |  | 🟡 `Incubated` |  |
 | #207 | `Low` | `HOOK` | 2026-10-31 | `lib/AAPP/Hooks/WriteGuard.pm` | Perl WriteGuard allows at seven exits without a guard.check event (spec: every check, allow or deny, logs one) |  | 🟡 `Incubated` |  |
 | #206 | `Low` | `HOOK` | 2026-10-31 | `lib/AAPP/HookDispatcher.pm` | Perl HookDispatcher pretty-prints the hook and plugin envelope; hooks need compact JSON, and pretty is slow on large payloads |  | 🟡 `Incubated` |  |
 | #205 | `Low` | `HOOK` | 2026-10-31 | `lib/AAPP/HookDispatcher.pm` | Perl plugin_step logs no hook.dispatch event when it refuses a plugin's newer protocol version (spec: every evaluation logs one) |  | 🟡 `Incubated` |  |
