@@ -77,6 +77,7 @@ Overhaul `MANUAL.md` into an exhaustive technical reference:
 ### 2.3 Cheatsheet Synchronization (`CHEATSHEET.md`)
 Update `CHEATSHEET.md` with modern command syntax:
 - Document all noun-first commands (`aapp plan ...`, `aapp issue ...`, `aapp pickup ...`, `aapp review ...`).
+- Document `aapp issue commit "<msg>"`, `aapp issue branch <num> <name>` and `aapp issue note <num> "<text>"` (`P-117`), which replace the `aapp refine issues` forms.
 - Document `aapp plan amend <group-id> request|approve|decision`.
 - Document `aapp plan status <group-id> amends [json]`.
 - Document governance configuration flags (`git config aapp.governance*`).
