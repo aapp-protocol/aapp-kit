@@ -116,11 +116,11 @@ The issue noun fires one event pair across **every** issue word (`log`, `hotfix`
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 0: One ID Counter Writer (amendment for P-115)
-- [ ] Task 0.1: Ensure ID allocation uses `AAPP::State::allocate_plan_id` / `next_issue_id` backed by repository git config (`--local`).
+- [x] Task 0.1: Ensure ID allocation uses `AAPP::State::allocate_plan_id` / `next_issue_id` backed by repository git config (`--local`).
 
 ### Phase 1: Issue Domain Module (`AAPP::Issue`)
-- [ ] Task 1.1: Implement `lib/AAPP/Issue.pm` with `aapp.issueId` / `aapp-issue-tracker` ID allocation, ledger manipulation, external `issues-data.md` reader/writer, and plan-unblocking helpers.
-- [ ] Task 1.2: Add the issue-state registry and `issue_status_render` to `lib/AAPP/Config.pm`, and write the seeded issue rows of `lib/AAPP/TestRepo.pm` through it (`t/core/test_repo.t` matches by name and passes unchanged).
+- [x] Task 1.1: Implement `lib/AAPP/Issue.pm` with `aapp.issueId` / `aapp-issue-tracker` ID allocation, ledger manipulation, external `issues-data.md` reader/writer, and plan-unblocking helpers.
+- [x] Task 1.2: Add the issue-state registry and `issue_status_render` to `lib/AAPP/Config.pm`, and write the seeded issue rows of `lib/AAPP/TestRepo.pm` through it (`t/core/test_repo.t` matches by name and passes unchanged).
 
 ### Phase 2: `AAPP::Runner::Issue` & Word Modules with Event Telemetry
 - [ ] Task 2.1: Implement `lib/AAPP/Runner/Issue.pm` router and word modules: `Log.pm`, `Hotfix.pm`, `Fix.pm`, `Queue.pm`, `Close.pm`, `Abort.pm`, `List.pm`.
