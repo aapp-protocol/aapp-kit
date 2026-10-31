@@ -1,5 +1,5 @@
 # 🗺️ Plan P-137: Perl Port Documentation And Manuals Overhaul
-* **Created:** 2026-10-24 | **Last Refined:** 2026-10-28
+* **Created:** 2026-10-24 | **Last Refined:** 2026-10-31
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-137
 * **Changelog:** Changed: overhaul README.md, MANUAL.md and CHEATSHEET.md to document pure Perl 5.26+ runtime, noun-first CLI hierarchy, layered configuration, lifecycle governance, and group amendments
@@ -79,6 +79,7 @@ Update `CHEATSHEET.md` with modern command syntax:
 - Document `aapp plan status <group-id> amends [json]`.
 - Document governance configuration flags (`git config aapp.governance*`).
 - Clarify pure-Perl test execution via `aapp test` and `prove -l t/`.
+- The plan board and queue (`.plans/pickup/perl-port-rfc.md` §3, 2026-10-31): `aapp status plans` prints the board; `aapp plan queue <id> [top | normal | low | before <id> | remove]` orders `.plans/plans_road_map.md`; `aapp matrix` and `state_matrix.md` are gone, and no verb "registers in matrix" (`P-118`, `P-119`).
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default).
@@ -129,5 +130,6 @@ Update `CHEATSHEET.md` with modern command syntax:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-10-31:** `CHEATSHEET.md` documents `aapp status plans` and `aapp plan queue`, and drops `aapp matrix` and `state_matrix.md` (`perl-port-rfc.md` §3).
 * **2026-10-28:** Aligned documentation scope with noun-first CLI command hierarchy (`aapp plan`, `aapp issue`, `aapp pickup`, `aapp review`).
 * **2026-10-24:** Drafted as a dedicated documentation and manuals overhaul plan (`P-137`) in Group `P-111`, serving as the comprehensive fact-check of all ported Perl subsystems and kit corrections.
