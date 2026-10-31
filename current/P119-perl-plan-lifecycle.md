@@ -1,5 +1,5 @@
 # 🗺️ Plan P-119: Perl Plan Lifecycle
-* **Created:** 2026-10-19 | **Last Refined:** 2026-10-28
+* **Created:** 2026-10-19 | **Last Refined:** 2026-10-31
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-119
 * **Changelog:** Changed: Port plan lifecycle and query commands directly under noun-first 'aapp plan' (lib/AAPP/Runner/Plan/) with reserved words, one module per word, and structured log event telemetry, absorbing P-139
@@ -42,11 +42,11 @@
 ## 1. Context & Architectural Goal
 Plan `P-119` is the fourteenth member of group `P-111` (*Perl Port Of The Kit*), absorbing `P-139` (*Plan Noun*). It ports the entire Plan Lane (`lib/cmd_plan.sh`, 4,495 lines — the largest file in the repository) and group documentation stamper/applier (`lib/group_docs.sh`, 139 lines) directly into the noun-first CLI command hierarchy under `lib/AAPP/Runner/Plan.pm` and `lib/AAPP/Runner/Plan/<Word>.pm`, supported by core modules `lib/AAPP/Plan.pm` and `lib/AAPP/GroupDocs.pm`.
 
-In bash, every lifecycle transition (`draft -> refine -> tdd -> freeze -> start -> done`) re-runs multi-pass `awk` over `state_matrix.md`, `ISSUES.md`, and every `.plans/current/P*.md` file, and `cmd_plan.sh` embeds the entire worktree (`_wt_*`), squash (`_sq_*`), and lock-based parent branch integration (`_ig_*`) engines. In Perl, `AAPP::GroupDocs`, `AAPP::Plan`, and `AAPP::Runner::Plan::*` mutate the parsed plan AST and `state_matrix.md` rows in memory via `AAPP::State`, run `AAPP::Health` in-process, and commit `.plans` atomically via `AAPP::CommitEngine`.
+In bash, every lifecycle transition (`draft -> refine -> tdd -> freeze -> start -> done`) re-runs multi-pass `awk` over `state_matrix.md`, `ISSUES.md`, and every `.plans/current/P*.md` file, and `cmd_plan.sh` embeds the entire worktree (`_wt_*`), squash (`_sq_*`), and lock-based parent branch integration (`_ig_*`) engines. In Perl, `AAPP::GroupDocs`, `AAPP::Plan`, and `AAPP::Runner::Plan::*` mutate the parsed plan AST in memory via `AAPP::State`, run `AAPP::Health` in-process, and commit `.plans` atomically via `AAPP::CommitEngine`. No word writes a plan board: `state_matrix.md` leaves the kit, the board is built only by `aapp status` (`P-118`), and the human priority order is the plans queue `.plans/plans_road_map.md` (§2.7; `.plans/pickup/perl-port-rfc.md` §3, 2026-10-31).
 
-**Strict Noun-First Clean Break:** All legacy top-level verbs (`aapp draft`, `aapp tdd`, `aapp freeze`, `aapp start`, `aapp freeze-start`, `aapp done`, `aapp active`, `aapp plan-status`, `aapp matrix`) and plan-editing forms of `aapp refine` leave the kit; each command is ported directly as `aapp plan <word>` under `lib/AAPP/Runner/Plan/<Word>.pm` with a single public `run` method.
+**Strict Noun-First Clean Break:** All legacy top-level verbs (`aapp draft`, `aapp tdd`, `aapp freeze`, `aapp start`, `aapp freeze-start`, `aapp done`, `aapp active`, `aapp plan-status`) and plan-editing forms of `aapp refine` leave the kit; each command is ported directly as `aapp plan <word>` under `lib/AAPP/Runner/Plan/<Word>.pm` with a single public `run` method. `aapp matrix` leaves with no successor word (`aapp status plans` prints the board).
 
-**Strict Tests-vs-Code Boundary:** This plan touches **only** kit code (`lib/AAPP/GroupDocs.pm`, `lib/AAPP/Plan.pm`, `lib/AAPP/Runner/Plan.pm`, `lib/AAPP/Runner/Plan/*.pm`, `lib/cmd_plan.sh`, `lib/group_docs.sh`, `aapp`) plus switching `t/core/group_docs.t` from bash `source` wrappers to direct `AAPP::GroupDocs` calls per `P-111`'s core-wrapper rule. (`t/core/integrate.t` redesign is owned exclusively by `P-135`).
+**Strict Tests-vs-Code Boundary:** This plan touches **only** kit code (`lib/AAPP/GroupDocs.pm`, `lib/AAPP/Plan.pm`, `lib/AAPP/Runner/Plan.pm`, `lib/AAPP/Runner/Plan/*.pm`, `lib/cmd_plan.sh`, `lib/group_docs.sh`, `aapp`, the plans queue and board texts in `templates/`) plus `AAPP::TestRepo`'s seed of the plans queue, and switching `t/core/group_docs.t` from bash `source` wrappers to direct `AAPP::GroupDocs` calls per `P-111`'s core-wrapper rule. (`t/core/integrate.t` redesign is owned exclusively by `P-135`).
 
 **Strict Implementation References (`D7`):**
 - **Logging Events Spec (§4.5 `plan` lifecycle verbs):** `.plans/pickup/perl-port-logging-events-spec.md`
@@ -68,15 +68,15 @@ Each word module implements a single public `sub run`:
 
 | Word | Syntax | Module (`lib/AAPP/Runner/Plan/…`) | Purpose |
 |---|---|---|---|
-| `draft` | `aapp plan draft [slug] [issue <num> \| group [<id>]]` | `Draft.pm` | Scaffolds plan/group/member, registers in `state_matrix.md`, commits `plan(draft):`. |
+| `draft` | `aapp plan draft [slug] [issue <num> \| group [<id>]]` | `Draft.pm` | Scaffolds plan/group/member, commits `plan(draft):`. |
 | `tdd` | `aapp plan tdd <id>` | `Tdd.pm` | Failure-first tests validation (§3 IDs, §4 files) and `plan(tdd):` commit. |
 | `freeze` | `aapp plan freeze <id>` | `Freeze.pm` | Locks blast radius, validates §5, moves to Greenlight Zone, commits `plan(freeze):`. |
 | `start` | `aapp plan start <id> [worktree <path> [branch <name>]] \| <group> [base <branch>]` | `Start.pm` | Provisions worktree/branch, binds `aapp_active_plan`, sets `⚡ In Development`. |
 | `freeze-start` | `aapp plan freeze-start <id> [worktree <path> [branch <name>]]` | `FreezeStart.pm` | Atomic freeze and start combination. |
-| `done` | `aapp plan done <id> [integrate … \| no-integrate]` | `Done.pm` | Verifies checklist, squashes, CAS fast-forward merges, archives to `done/`, cleans matrix. |
+| `done` | `aapp plan done <id> [integrate … \| no-integrate]` | `Done.pm` | Verifies checklist, squashes, CAS fast-forward merges, archives to `done/`, removes the plan from `plans_road_map.md` in the same commit. |
 | `active` | `aapp plan active [<id> \| swap \| clear]` | `Active.pm` | Inspects, sets, swaps, or clears the active plan buffer. |
 | `status` | `aapp plan status [<id>]` | `Status.pm` | Detailed plan inspection (formerly top-level `plan-status`). |
-| `matrix` | `aapp plan matrix [check]` | `Matrix.pm` | State matrix rendering and integrity check (formerly top-level `matrix`). |
+| `queue` | `aapp plan queue <id> [top \| normal \| low \| before <id> \| remove]` | `Queue.pm` | Places or removes a plan in the plans queue `.plans/plans_road_map.md` and commits `roadmap: queue <id>` (§2.7). |
 | `commit` | `aapp plan commit <id> "<what changed>"` | `Commit.pm` | Commits plan text edits with `plan(refine): <id> <what changed>` (distinguished from `aapp commit`). |
 | `rename` | `aapp plan rename <id> <new-slug>` | `Rename.pm` | Renames plan slug and updates all cross-references in ledgers. |
 | `block` | `aapp plan block <id> <num>` | `Block.pm` | Marks plan blocked on issue `#<num>`. |
@@ -85,7 +85,7 @@ Each word module implements a single public `sub run`:
 | `join` | `aapp plan join <id> <group>` | `Join.pm` | Enrolls plan into group's `* **Members:**`. |
 | `leave` | `aapp plan leave <id>` | `Leave.pm` | Removes plan from its group. |
 | `amend` | `aapp plan amend <request\|approve\|refuse\|decision> <amend-id> …` | `Amend.pm` | Group amendment ledger management. |
-| `abort` | `aapp plan abort <id> [reason "<text>"] [keep-branch] [force] [force-cleanup] [confirm]` | `Abort.pm` | Abandons plan, moves to `aborted/`, logs to `000-aborted-ledger.md`. |
+| `abort` | `aapp plan abort <id> [reason "<text>"] [keep-branch] [force] [force-cleanup] [confirm]` | `Abort.pm` | Abandons plan, moves to `aborted/`, logs to `000-aborted-ledger.md`, removes the plan from `plans_road_map.md` in the same commit. |
 | `restore` | `aapp plan restore <id> [reason "<text>"] [group <group-id>]` | `Restore.pm` | Recovers aborted plan back to `current/` (delivered in `P-145`). |
 | `conflict-check` | `aapp plan conflict-check <id> <id>… [json]` | `ConflictCheck.pm` | Detects pairwise Target Files overlaps across plans. |
 | `conflict-free` | `aapp plan conflict-free [<id> \| <group>] [json]` | `ConflictFree.pm` | Computes conflict-free execution waves. |
@@ -109,7 +109,14 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.5, all plan lifecycle a
 - `post-draft`, `post-refine`, `post-tdd`, `post-freeze`, `post-start`, `post-done`, `post-active`, `post-abort`, `group.docs`.
 
 ### 2.6 Contract Consolidation (`lib/docs/verbs/plan.md`)
-One single contract for the noun and all its words, `lib/docs/verbs/plan.md` (as P-138 does for `review`). Today's individual `lib/docs/verbs/<verb>.md` contracts for each moved verb (`draft.md`, `tdd.md`, `freeze.md`, `start.md`, `freeze-start.md`, `done.md`, `active.md`, `plan-status.md`, `matrix.md`, and plan forms of `refine.md`) are consolidated into `lib/docs/verbs/plan.md`.
+One single contract for the noun and all its words, `lib/docs/verbs/plan.md` (as P-138 does for `review`). Today's individual `lib/docs/verbs/<verb>.md` contracts for each moved verb (`draft.md`, `tdd.md`, `freeze.md`, `start.md`, `freeze-start.md`, `done.md`, `active.md`, `plan-status.md`, and plan forms of `refine.md`) are consolidated into `lib/docs/verbs/plan.md`. `matrix.md` is deleted: `matrix` has no successor word.
+
+### 2.7 The Plans Queue (`.plans/plans_road_map.md`)
+The human priority order of plans, mirroring the issue work queue `.plans/issues_road_map.md`:
+- **Written by verbs only.** `aapp plan queue <id> [top | normal | low | before <id> | remove]` (a person's decision) places or removes a plan and commits the file alone (`roadmap: queue <id>`); `aapp plan done` and `aapp plan abort` remove their plan's line in their own commit. No hand edits, so the queue never holds a plan that left `current/`.
+- **Read by** `aapp status` (`P-118`), which orders the board by it and notes a queued ID missing from `current/`.
+- **Seeded** from `templates/plans_road_map.md` (by `aapp init`, `P-121`), which states the rule for agents: never queue a plan yourself.
+- `templates/AGENTS.md` and the skill templates name `aapp status` for the board and the plans queue for the order, in place of `state_matrix.md` and `aapp matrix`.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
@@ -125,14 +132,15 @@ One single contract for the noun and all its words, `lib/docs/verbs/plan.md` (as
 
 ### Phase 2: Noun Runner & Word Modules (`lib/AAPP/Runner/Plan/`)
 - [ ] Task 2.1: Implement `lib/AAPP/Runner/Plan.pm` (bare switchboard, word dispatch, reserved-word guard).
-- [ ] Task 2.2: Implement read-only words: `Status.pm`, `Matrix.pm`, `ConflictCheck.pm`, `ConflictFree.pm`.
+- [ ] Task 2.2: Implement read-only words: `Status.pm`, `ConflictCheck.pm`, `ConflictFree.pm`.
 - [ ] Task 2.3: Implement lifecycle words: `Draft.pm`, `Tdd.pm`, `Freeze.pm`, `Start.pm`, `FreezeStart.pm`, `Done.pm`, `Active.pm`, `Abort.pm`.
-- [ ] Task 2.4: Implement plan-editing words: `Commit.pm`, `Rename.pm`, `Block.pm`, `Unblock.pm`, `Closes.pm`, `Join.pm`, `Leave.pm`, `Amend.pm`.
+- [ ] Task 2.4: Implement plan-editing words: `Commit.pm`, `Rename.pm`, `Block.pm`, `Unblock.pm`, `Closes.pm`, `Join.pm`, `Leave.pm`, `Amend.pm`, `Queue.pm`.
 - [ ] Task 2.5: Wire `aapp plan` in CLI entrypoint `./aapp`.
+- [ ] Task 2.6: The plans queue (§2.7): `templates/plans_road_map.md`, `done`/`abort` removing their line, `templates/AGENTS.md` and the skill templates naming `aapp status` and the queue; `AAPP::TestRepo` seeds `plans_road_map.md` in place of `state_matrix.md` and its `aapp matrix` call.
 
 ### Phase 3: Verification, Contract & Clean Break
 - [ ] Task 3.1: Run `prove -l t/core/group_docs.t` and syntax check `perl -c` across all new `lib/AAPP/Runner/Plan/*.pm` modules.
-- [ ] Task 3.2: Verify `./aapp plan status` and `./aapp plan matrix` report cleanly over current repository state.
+- [ ] Task 3.2: Verify `./aapp plan status` and `./aapp plan queue` over current repository state.
 - [ ] Task 3.3: Consolidate individual lifecycle verb contracts into `lib/docs/verbs/plan.md`.
 - [ ] Task 3.4: Verify `CHANGELOG.md` updates.
 - [ ] Task 3.5: Take `draft`, `refine`, `tdd`, `plan`, `plan-status`, `matrix`, `freeze`, `start`, `freeze-start`, `done` and `active` off `@BASH_VERBS` in `lib/AAPP/Tests.pm` (`P-135`); the event checks waiting for them in `ported_events` must then pass.
@@ -156,7 +164,7 @@ One single contract for the noun and all its words, `lib/docs/verbs/plan.md` (as
 - [ ] `NEW FILE` -> `lib/AAPP/Runner/Plan/Done.pm` -> `aapp plan done` word runner.
 - [ ] `NEW FILE` -> `lib/AAPP/Runner/Plan/Active.pm` -> `aapp plan active` word runner.
 - [ ] `NEW FILE` -> `lib/AAPP/Runner/Plan/Status.pm` -> `aapp plan status` word runner.
-- [ ] `NEW FILE` -> `lib/AAPP/Runner/Plan/Matrix.pm` -> `aapp plan matrix` word runner.
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Plan/Queue.pm` -> `aapp plan queue` word runner.
 - [ ] `NEW FILE` -> `lib/AAPP/Runner/Plan/Commit.pm` -> `aapp plan commit` word runner.
 - [ ] `NEW FILE` -> `lib/AAPP/Runner/Plan/Rename.pm` -> `aapp plan rename` word runner.
 - [ ] `NEW FILE` -> `lib/AAPP/Runner/Plan/Block.pm` -> `aapp plan block` word runner.
@@ -172,6 +180,16 @@ One single contract for the noun and all its words, `lib/docs/verbs/plan.md` (as
 - [ ] `lib/cmd_plan.sh` -> Retained for remaining callers until `P-120` or delegated to `AAPP::Plan` until `P-122`.
 - [ ] `lib/group_docs.sh` -> Transitional shim delegating to `AAPP::GroupDocs` until `P-122`.
 - [ ] `lib/docs/verbs/plan.md` -> Consolidated specification contract for `aapp plan` and all its lifecycle words.
+- [ ] `lib/docs/verbs/matrix.md` -> Delete: `matrix` has no successor word.
+- [ ] `NEW FILE` -> `templates/plans_road_map.md` -> The plans queue seed: levels and the rule for agents.
+- [ ] `templates/AGENTS.md` -> Name `aapp status` for the board and the plans queue for the order (no `state_matrix.md`, no `aapp matrix`).
+- [ ] `templates/skills/aapp-plan/SKILL.md` -> Read the board from `aapp status`, not `state_matrix.md`.
+- [ ] `templates/skills/aapp-status/SKILL.md` -> Plan Lane from `aapp status`, not `state_matrix.md`.
+- [ ] `templates/skills/aapp-start/SKILL.md` -> Drop "updated `state_matrix.md`" from the exit text.
+- [ ] `templates/skills/aapp-freeze/SKILL.md` -> Drop the matrix move from the exit text.
+- [ ] `templates/skills/aapp-done/SKILL.md` -> The plans queue line removed in place of the matrix update.
+- [ ] `templates/skills/aapp-digest/SKILL.md` -> Drop the matrix registration from the draft text.
+- [ ] `lib/AAPP/TestRepo.pm` -> Seed `.plans/plans_road_map.md` in place of `state_matrix.md` and its `aapp matrix` call.
 - [ ] `t/core/group_docs.t` -> Switch from bash `source` wrappers to direct `AAPP::GroupDocs` calls.
 - [ ] `lib/AAPP/Tests.pm` -> `@BASH_VERBS` only: take the plan lifecycle verbs off the list.
 
@@ -186,6 +204,7 @@ One single contract for the noun and all its words, `lib/docs/verbs/plan.md` (as
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-10-31:** No word writes a plan board; `matrix` and `Matrix.pm` go without successor; `aapp plan queue` and `.plans/plans_road_map.md`, pruned by `done`/`abort` (§2.7, `perl-port-rfc.md` §3); templates, skills and `AAPP::TestRepo` added to Target Files.
 * **2026-10-29:** Takes the plan lifecycle verbs off `@BASH_VERBS` (`P-135`); `lib/AAPP/Tests.pm` moves from Out of Bounds to Target Files for that line.
 * **2026-10-28:** Absorbed P-139 (Plan Noun) into P-119; restructured CLI implementation directly under `lib/AAPP/Runner/Plan.pm` and `lib/AAPP/Runner/Plan/<Word>.pm` with clean-break noun-first syntax.
 * **2026-10-24:** Aligned technical blueprint, logging telemetry (`post-*` lifecycle events, `group.docs`), and execution checklist with `.plans/pickup/perl-port-logging-events-spec.md` and `.plans/pickup/perl-port-test-matrix-tabular-check.md`.
