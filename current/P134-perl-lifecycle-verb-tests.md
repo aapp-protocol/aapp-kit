@@ -49,6 +49,7 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 - **Tabular Verification Matrix (§3 Lifecycle & Read-Only Verb Suites, 13 files, 248+ tests):** `.plans/pickup/perl-port-test-matrix-tabular-check.md`
 - **Single Prepared Repository Schema (Epochs E0–E4, E6):** `.plans/pickup/perl-port-single-repo-schema.md`
 - **Logging Events Spec (§4.4 & §4.5):** `.plans/pickup/perl-port-logging-events-spec.md`
+- **Port Findings:** `.plans/pickup/perl-port-findings.md`. Check it for rows this plan owns, before start and before done.
 
 ---
 
