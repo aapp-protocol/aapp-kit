@@ -63,6 +63,7 @@ This plan also eliminates the remaining `python3` invocations in the kit's own C
 - **Logging Events Spec (§4.7 setup, companion, sync, test, hook, and release verbs, §3 Layer 1 `hook.dispatch`):** `.plans/pickup/perl-port-logging-events-spec.md`
 - **Tabular Verification Matrix (§3.7 setup and release verbs):** `.plans/pickup/perl-port-test-matrix-tabular-check.md`
 - **Single Prepared Repository Schema (Epoch E7 Companion & Test Runner, and §5.2 Group (b)):** `.plans/pickup/perl-port-single-repo-schema.md`
+- **Port Findings:** `.plans/pickup/perl-port-findings.md`. Check it for rows this plan owns, before start and before done.
 
 ---
 
