@@ -190,6 +190,8 @@ The contract test names in `lib/docs/core/` and `lib/docs/verbs/` stay as they a
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-10-31:** Measured (same machine, same day): `t/test-run strict quiet` 377 tests, 84.7 s wall, 300.9 s CPU, 62,846 process starts (git 13,037, bash 772); at base `5550d18` 363 tests, 135.6 s wall, 457.2 s CPU, 110,045 (git 19,917, bash 9,194). `./aapp test strict quiet`: 38 suites, 538 tests, 161.8 s.
+* **2026-10-31:** Deviations: Task 0.3's seed writes no notes; Tasks 1.1 and 2.1 check the events of verbs still in bash inside `ported_events`; Task 3.3 keeps `t/verb/review.t` on its own fixture (faster than a pool build). Findings: `.plans/pickup/perl-port-findings.md`.
 * **2026-10-29:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-10-29:** Fitted to its place after `P-136`: tests written once behind the `@BASH_VERBS` switch (removed by `P-122`); runner settings `aapp.testMode` / `aapp.testWorkers`, the core on its own worker, `%POOLS` with one build per run; `t/verb/review.t` added; Pool K plans per the consolidated schema; Out of Bounds lines that matched Target Files dropped.
 * **2026-10-28:** Takes the `%LIBRARIES` switch of `attribution` and `hook_dispatcher` from `P-136`; `lib/AAPP/Tests.pm` added to Target Files.
