@@ -191,7 +191,7 @@ The contract test names in `lib/docs/core/` and `lib/docs/verbs/` stay as they a
 
 ## 📦 6. Change Log & Refinement History
 * **2026-10-31:** Measured (same machine, same day): `t/test-run strict quiet` 377 tests, 84.7 s wall, 300.9 s CPU, 62,846 process starts (git 13,037, bash 772); at base `5550d18` 363 tests, 135.6 s wall, 457.2 s CPU, 110,045 (git 19,917, bash 9,194). `./aapp test strict quiet`: 38 suites, 538 tests, 161.8 s.
-* **2026-10-31:** Per redesigned file, run alone (wall s / CPU s / processes), now against `5550d18`; `review.t` runs with the core, so its CPU and processes are the difference to a core-only run:
+* **2026-10-31:** Per redesigned file, run alone (wall s / CPU s / processes), now against `5550d18`:
 
   | File | Now | At `5550d18` |
   | :--- | :--- | :--- |
@@ -203,7 +203,7 @@ The contract test names in `lib/docs/core/` and `lib/docs/verbs/` stay as they a
   | `event_telemetry.t` | 14.3 / 15.6 / 3,376 | 18.1 / 19.6 / 4,441 |
   | `adoption.t` | 10.3 / 11.0 / 4,020 | 11.6 / 12.3 / 4,353 |
   | `worktree_hooks.t` | 10.2 / 13.9 / 3,094 | 26.5 / 27.9 / 7,144 |
-  | `review.t` | 9.6 / 7.7 / 1,258 | 16.6 / 17.3 / 3,998 |
+  | `review.t` | 6.6 / 6.7 / 1,287 | 16.6 / 17.3 / 3,998 |
   | `write-guard.t` | 7.7 / 8.3 / 1,502 | 25.1 / 26.2 / 5,671 |
   | `plugin_protocol.t` | 7.2 / 6.9 / 1,481 | 9.3 / 9.1 / 2,027 |
   | `template_sync.t` | 6.6 / 7.6 / 2,455 | 10.7 / 11.9 / 3,946 |
