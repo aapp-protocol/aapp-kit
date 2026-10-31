@@ -137,7 +137,7 @@ Every redesigned file's wall time, CPU time, and process count are measured and 
 - [x] Task 2.2: Refactor `t/core/hooks.t` (22 tests), `t/core/plugin_protocol.t` (10 tests), and `t/core/event_telemetry.t` (4 tests) onto `hook.dispatch`, adopter hook invocation, and Layer 2 `post-*` event assertions.
 
 ### Phase 3: Group (c) Remaining Scenario Suites (`output_json.t`, `adoption.t`, `template_sync.t`, `notes.t`, `ai_attribution.t`, `release.t`, `kit_release_hook.t`, `sync.t`)
-- [ ] Task 3.1: Refactor `t/core/output_json.t` (15 tests), `t/core/adoption.t` (13 tests), `t/core/template_sync.t` (14 tests), `t/core/notes.t` (5 tests), `t/core/ai_attribution.t` (16 tests), `t/core/release.t` (6 tests), `t/core/kit_release_hook.t` (4 tests), and `t/core/sync.t` (3 tests) per `.plans/pickup/perl-port-test-matrix-tabular-check.md` §4 Group (c).
+- [x] Task 3.1: Refactor `t/core/output_json.t` (15 tests), `t/core/adoption.t` (13 tests), `t/core/template_sync.t` (14 tests), `t/core/notes.t` (5 tests), `t/core/ai_attribution.t` (16 tests), `t/core/release.t` (6 tests), `t/core/kit_release_hook.t` (4 tests), and `t/core/sync.t` (3 tests) per `.plans/pickup/perl-port-test-matrix-tabular-check.md` §4 Group (c).
 
 - [x] Task 3.2: Switch each bash line of `%LIBRARIES` in `lib/AAPP/Tests.pm` whose module is ported (`attribution` → `AAPP::Attribution`, `hook_dispatcher` → `AAPP::HookDispatcher`) together with the suites that call it (`notes.t`, `ai_attribution.t`, `plugin_protocol.t`).
 
