@@ -48,6 +48,7 @@ P-129 gave the bash kit the route (the requester makes an approved change in one
 - **Logging Events Spec (§4.5 `draft`, `refine`, `start`, `done`, `abort` amendment telemetry):** `.plans/pickup/perl-port-logging-events-spec.md`
 - **Tabular Verification Matrix (§3.5 Lifecycle Verbs & Amendments):** `.plans/pickup/perl-port-test-matrix-tabular-check.md`
 - **Single Prepared Repository Schema (Epoch E4 Actions A072–A081, Pool G):** `.plans/pickup/perl-port-single-repo-schema.md`
+- **Port Findings:** `.plans/pickup/perl-port-findings.md`. Check it for rows this plan owns, before start and before done.
 
 ---
 
