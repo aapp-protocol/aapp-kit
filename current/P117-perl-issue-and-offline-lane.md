@@ -1,5 +1,5 @@
 # 🗺️ Plan P-117: Perl Issue And Offline Lane
-* **Created:** 2026-10-19 | **Last Refined:** 2026-10-28
+* **Created:** 2026-10-19 | **Last Refined:** 2026-10-31
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-117
 * **Changelog:** Changed: port `aapp issue` and `aapp offline` to `lib/AAPP/Runner/Issue/` (absorbing P-144 ledger words commit, branch, note) and `lib/AAPP/Runner/Offline.pm` with structured log event telemetry
@@ -69,7 +69,8 @@ Provides reusable issue domain primitives shared across `AAPP::Runner::Issue::*`
 - **External description & notes store (`issues-data.md`)**: `issue_data_path()`, `issue_note_append($id, $kind, $text)`, and `issue_notes_print($id)` storing descriptions and notes outside Git in `${AAPP_STATE_DIR:-~/.local/state}/aapp/<key>/issues-data.md`, running optional `aapp-issue-note-filter` plugin inspection (`log` / `note` / `show`), and printing the non-instruction framing banner.
 - **External tracker bridge**: `issue_provider()`, `issue_sync()`, `aapp-issue-tracker` plugin (`get`, `create`, `status`, `close`), and `.plans/.tracker-sync` cache TTL (`aapp.issueSyncTtl`).
 - **Cross-lane plan-unblocking & fix helpers**:
-  - `issue_unblock_plans($id, $fix_sha, $plans_wt)` and `issue_unblock_landed($plans_wt)`: scan `.plans/current/P*.md` for `* **Blocked On:**` containing `#<id>`, remove `#<id>`, restore pre-block status when no blockers remain, and clear `.plans/state_matrix.md` blocker annotations.
+  - `issue_unblock_plans($id, $fix_sha, $plans_wt)` and `issue_unblock_landed($plans_wt)`: scan `.plans/current/P*.md` for `* **Blocked On:**` containing `#<id>`, remove `#<id>`, and restore pre-block status when no blockers remain.
+- **No plan board:** no issue or offline word writes or stages a board (bash `sync_state_matrix` in `hotfix`, the unblock and `offline sync`); the board is built only by `aapp status` (`P-118`, `.plans/pickup/perl-port-rfc.md` §3, 2026-10-31).
   - `issue_bring_fix_to_groups($fix_sha)`: cherry-pick or merge the landed fix commit into active group integration branches waiting on the blocker.
 
 ### 2.2 `AAPP::Runner::Issue` (`lib/AAPP/Runner/Issue.pm`) & Word Modules
@@ -167,6 +168,7 @@ The issue noun fires one event pair across **every** issue word (`log`, `hotfix`
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-10-31:** No issue or offline word writes a plan board; `state_matrix.md` leaves the kit (`perl-port-rfc.md` §3).
 * **2026-10-29:** Takes `issue` and `offline` off `@BASH_VERBS` (`P-135`); `lib/AAPP/Tests.pm` moves from Out of Bounds to Target Files for that line.
 * **2026-10-28:** Takes the issue-state registry in `AAPP::Config` (`issue_status_render`) and switches `AAPP::TestRepo`'s seeded issue rows to it; both files added to Target Files.
 * **2026-10-28:** Absorbed P-144 (Issue Ledger Words: `commit`, `branch`, `note`); restructured commands under `lib/AAPP/Runner/Issue/` and `lib/AAPP/Runner/Offline.pm` with clean-break noun-first syntax.
