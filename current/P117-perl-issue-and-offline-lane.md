@@ -12,7 +12,7 @@
 * **Base:** `2569dc2` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P117 (plan/P117-perl-issue-and-offline-lane)
 * **Group:** P-111
-* **Commits:** `9050676` (plan/P117-perl-issue-and-offline-lane), `52eff73` (plan/P117-perl-issue-and-offline-lane), `de56d1b` (plan/P117-perl-issue-and-offline-lane), `8c93485` (plan/P117-perl-issue-and-offline-lane), `77939f6` (plan/P117-perl-issue-and-offline-lane)
+* **Commits:** `9050676` (plan/P117-perl-issue-and-offline-lane), `52eff73` (plan/P117-perl-issue-and-offline-lane), `de56d1b` (plan/P117-perl-issue-and-offline-lane), `8c93485` (plan/P117-perl-issue-and-offline-lane), `77939f6` (plan/P117-perl-issue-and-offline-lane), `22ad30b` (plan/P117-perl-issue-and-offline-lane)
 <!-- AAPP-PROTOCOL:START v1.0.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
