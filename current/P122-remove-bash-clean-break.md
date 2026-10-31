@@ -51,6 +51,7 @@ Plan `P-122` is the twenty-first member of group `P-111` (*Perl Port Of The Kit*
 - **Logging Events Spec (§2 Unified Telemetry Sink):** `.plans/pickup/perl-port-logging-events-spec.md`
 - **Tabular Verification Matrix:** `.plans/pickup/perl-port-test-matrix-tabular-check.md`
 - **Single Prepared Repository Schema (Clean Break after Epoch E7):** `.plans/pickup/perl-port-single-repo-schema.md`
+- **Port Findings (gate):** `.plans/pickup/perl-port-findings.md`. Bash is removed only when no row marked *before removal* is open; check it for rows this plan owns, before start and before done.
 
 ---
 
