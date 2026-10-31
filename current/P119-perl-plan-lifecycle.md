@@ -52,6 +52,7 @@ In bash, every lifecycle transition (`draft -> refine -> tdd -> freeze -> start 
 - **Logging Events Spec (§4.5 `plan` lifecycle verbs):** `.plans/pickup/perl-port-logging-events-spec.md`
 - **Tabular Verification Matrix (Epochs E1, E2, E4, E6 lifecycle verbs):** `.plans/pickup/perl-port-test-matrix-tabular-check.md`
 - **Single Prepared Repository Schema (Epochs E1, E2, E4, E6, Actions A010–A039, A051–A084):** `.plans/pickup/perl-port-single-repo-schema.md`
+- **Port Findings:** `.plans/pickup/perl-port-findings.md`. Check it for rows this plan owns, before start and before done.
 
 ---
 
