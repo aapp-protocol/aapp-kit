@@ -12,5 +12,6 @@
 
 ## 📋 Queued
 ### 🔺 Urgent
+- [ ] #211 -> Perl id allocation reads the counter from the config cache loaded at process start: two processes taking turns under a lock get the same id (queued 2026-11-01)
 ### Normal
 ### Low
