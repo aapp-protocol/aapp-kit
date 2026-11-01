@@ -2,6 +2,7 @@
 
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #212 | `High` | `CORE` | 2026-11-01 | 2026-11-01 | `772eb40` | aapp test is listed under setup, not as a daily verb; the rules-file check finds skills in the CLI Reference table; unblocks P-117 |  |
 | #211 | `High` | `CORE` | 2026-10-31 | 2026-11-01 | `9baf4ab` | Perl id allocation no longer gives two processes the same id; unblocks P-117 |  |
 | #203 | `Medium` | `CORE` | 2026-10-29 | 2026-10-29 | `aborted` | Aborted: belongs to P-119 |  |
 | #201 | `Medium` | `HOOK` | 2026-10-28 | 2026-10-28 | `aborted` | Aborted: not a defect: P-136 plan text error |  |
