@@ -26,6 +26,7 @@ This document is the central dashboard for all active blueprints, drafts, ready 
 - 🟣 **P-137**: [`P137-perl-port-documentation-and-manuals.md`](current/P137-perl-port-documentation-and-manuals.md) — Perl Port Documentation And Manuals Overhaul
 - 🟣 **P-142**: [`P142-pickup-commands.md`](current/P142-pickup-commands.md) — Pickup Commands
 - 🟣 **P-145**: [`P145-plan-restore.md`](current/P145-plan-restore.md) — Plan Restore
+- 🟣 **P-146**: [`P146-rebase-onto-parent-with-a-named-stash.md`](current/P146-rebase-onto-parent-with-a-named-stash.md) — Rebase Onto Parent With A Named Stash
 - 🟣 **P-15**: [`P15-adversarial-review-plugin.md`](current/P15-adversarial-review-plugin.md) — ✏️ **SKETCH — do not refine** — Adversarial Review Packet, Layer 6 Agent Egress Boundary & reference review plugin. Settled ground only; blocked on `#64`, `#57`, `#56`.
 
 ---
