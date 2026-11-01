@@ -94,14 +94,14 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.4:
 ### Phase 2: Status & Help (`AAPP::Runner::Status`, `Help`)
 - [ ] Task 2.1: Implement `lib/AAPP/Runner/Status.pm` (`aapp status [short | json | plans]` with `post-status`), building the plan board from the plan files in `.plans/plans_road_map.md` order and writing nothing.
 - [ ] Task 2.2: Implement `lib/AAPP/Runner/Help.pm` (`aapp help [<verb> [full]]` with `post-help`).
-- [ ] Task 2.3: Wire `status`, `help`, `--help`, `-h`, `--version`, and `-v` in `./aapp` to `AAPP::Runner::*`.
+- [ ] Task 2.3: Wire `status`, `help`, `--help`, `-h`, `--version`, and `-v` in `./aapp` to `AAPP::Runner::*` (status dispatches automatically via dynamic runner; any `./aapp` edit via P-112 amendment).
 - [ ] Task 2.4: Add the `plans` token and the queue notice to `lib/docs/verbs/status.md`; drop its `state_matrix.md` read and rewrite.
 
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: Run `prove -l t/core/adoption.t` and syntax check `perl -c` across new `lib/AAPP/Runner/*.pm` modules.
 - [ ] Task 3.2: Verify `./aapp status` and `./aapp help` display correctly.
 - [ ] Task 3.3: Verify `CHANGELOG.md` updates.
-- [ ] Task 3.4: Take `status` and `help` off `@BASH_VERBS` in `lib/AAPP/Tests.pm` (`P-135`); the event checks waiting for them in `ported_events` must then pass.
+- [ ] Task 3.4: Take `status` and `help` off `@BASH_VERBS` in `lib/AAPP/Tests.pm` via P-112 amendment (`P-135`); the event checks waiting for them in `ported_events` must then pass.
 
 ---
 
@@ -115,14 +115,14 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.4:
 - [ ] `NEW FILE` -> `lib/AAPP/Runner/Status.pm` -> `aapp status [short | json | plans]` implementation, the one plan board, with `post-status` telemetry over `AAPP::State` and `AAPP::Output`.
 - [ ] `lib/docs/verbs/status.md` -> The `plans` token, the queue notice, no `state_matrix.md`.
 - [ ] `NEW FILE` -> `lib/AAPP/Runner/Help.pm` -> `aapp help [<verb> [full]]` and version display with `post-help` telemetry over `lib/verbs.tsv` and `lib/docs/verbs/*.md`.
-- [ ] `aapp` -> Dispatch `status`, `help`, `--help`, `-h`, `--version`, and `-v` directly to `AAPP::Runner::*`.
 - [ ] `lib/adoption.sh` -> Transitional shim delegating to `AAPP::Adoption` until `P-121`/`P-122`.
 - [ ] `lib/cmd_status.sh` -> Transitional shim delegating to `AAPP::Runner::Status` until `P-122`.
 - [ ] `lib/cmd_help.sh` -> Transitional shim delegating to `AAPP::Runner::Help` until `P-122`.
 - [ ] `t/core/adoption.t` -> Switch from bash `source` wrappers to direct `AAPP::Adoption` calls.
-- [ ] `lib/AAPP/Tests.pm` -> `@BASH_VERBS` only: take `status` and `help` off the list.
 
 ### 🛑 Out of Bounds (Do Not Touch)
+- [ ] `aapp` -> Kept out of bounds to allow parallel execution with P-117; status dispatches automatically via dynamic runner, any edits via P-112 amendment.
+- [ ] `lib/AAPP/Tests.pm` -> Kept out of bounds to allow parallel execution with P-117; Task 3.4 updates `@BASH_VERBS` via P-112 amendment.
 - [ ] `lib/docs/` -> Other spec contracts in `lib/docs/verbs/*.md` outside declared target `status.md` remain out of bounds during code port.
 
 ---
@@ -133,6 +133,7 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.4:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-01:** Removes `aapp` and `lib/AAPP/Tests.pm` from Target Files to eliminate collision with P-117, enabling parallel execution; Tasks 2.3 and 3.4 use P-112 amendments.
 * **2026-10-31:** `status` holds the one plan board (`plans` token, queue notice) and writes nothing; `matrix` leaves the kit (`perl-port-rfc.md` §3); `lib/docs/verbs/status.md` added to Target Files.
 * **2026-10-29:** Takes `status` and `help` off `@BASH_VERBS` (`P-135`); `lib/AAPP/Tests.pm` moves from Out of Bounds to Target Files for that line.
 * **2026-10-28:** Aligned with noun-first CLI architecture (`lib/AAPP/Runner/`); moved `matrix` and `plan-status` to `P-119` (`aapp plan matrix`, `aapp plan status`); added `AAPP::Runner::Pickup`.
