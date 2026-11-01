@@ -92,6 +92,7 @@ Removes every bash library file from `lib/` and `templates/` via `git rm` with z
 
 ### Phase 2: Documentation Sync
 - [ ] Task 2.1: Update `README.md` and `MANUAL.md` where runtime dependencies (`perl >= 5.26`) are documented.
+- [ ] Task 2.2: Retire `state_matrix.md` and `aapp matrix` references in `templates/AGENTS.md` and documentation, pointing instead to `aapp status [plans]` and `.plans/plans_road_map.md`.
 
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: Run the complete `./aapp test` suite and verify 100% pass rate with zero `lib/*.sh` files present.
@@ -111,6 +112,7 @@ Removes every bash library file from `lib/` and `templates/` via `git rm` with z
 - [ ] `aapp` -> Final pure-Perl CLI entry point (`#!/usr/bin/env perl`) with action-plugin fallthrough and zero bash sourcing.
 - [ ] `templates/aapp-lib.sh` -> Delete legacy symlink to `lib/aapp-lib.sh`.
 - [ ] `templates/state_matrix.md` -> Delete the state matrix template.
+- [ ] `templates/AGENTS.md` -> Remove `state_matrix.md` and `aapp matrix` references once bash is cleanly removed.
 - [ ] `lib/AAPP/Constants.pm` -> `LOG_KEY` becomes `aapp.logFile`.
 - [ ] `lib/AAPP/Config.pm` -> Update config allowlist from `aapp.perlLogFile` to `aapp.logFile`.
 - [ ] `lib/aapp-lib.sh` -> Delete legacy bash core library.
@@ -158,6 +160,7 @@ Removes every bash library file from `lib/` and `templates/` via `git rm` with z
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-01:** Adds Task 2.2 and `templates/AGENTS.md` to Target Files to remove `state_matrix.md` and `aapp matrix` references upon clean break.
 * **2026-10-31:** Deletes `templates/state_matrix.md` (`perl-port-rfc.md` §3).
 * **2026-10-29:** Removes the test engine's bash paths (`@BASH_VERBS`, `verb_call`'s bash path, `ported_events`, bash `%LIBRARIES` lines, `$BASH_BASE_LIBRARY`, `P-135`); `lib/AAPP/Tests.pm` moves from Out of Bounds to Target Files. Ports `aapp version`, which no other plan ports (`lib/AAPP/Runner/Version.pm`).
 * **2026-10-19:** Plan initialized from `pickup.md` and `.plans/pickup/perl-port-rfc.md`.
