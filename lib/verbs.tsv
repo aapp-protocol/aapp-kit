@@ -17,7 +17,7 @@ note	daily	yes	Inspect, stage, push, or pull general and AI Git notes	lib/docs/v
 issue	daily	yes	Log, fix, close, withdraw and list issues	lib/docs/verbs/issue.md
 offline	daily	yes	Stage issues and draft plans in .offline while the provider is unreachable; publish them	lib/docs/verbs/offline.md
 companion	daily	yes	Manage companion repositories for cross-repo co-development	lib/docs/verbs/companion.md
-test	daily	yes	Run automated test suites across all kit components with aggregation	lib/docs/verbs/test.md
+test	setup	yes	Run automated test suites across all kit components with aggregation	lib/docs/verbs/test.md
 init	setup	yes	Initialize or update AAPP worktrees in current repository
 install	setup	yes	Install AAPP globally into ~/.local/bin and configure PATH
 upgrade	setup	yes	Upgrade global AAPP binaries & templates from upstream

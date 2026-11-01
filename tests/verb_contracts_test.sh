@@ -20,13 +20,12 @@ refs=""
 while IFS="$TAB" read -r verb tier standalone desc contract rest || [ -n "$verb" ]; do
   [ -z "$verb" ] && continue
   [ "${verb#\#}" != "$verb" ] && continue
-  [ "$tier" = "daily" ] || continue
   if [ -z "$contract" ]; then
-    errors="$errors
+    [ "$tier" = "daily" ] && errors="$errors
 daily verb '$verb' has no contract column"
   elif [ ! -f "$KIT/$contract" ]; then
     errors="$errors
-daily verb '$verb' names missing contract '$contract'"
+verb '$verb' names missing contract '$contract'"
   else
     refs="$refs
 $contract"
@@ -208,8 +207,8 @@ the skill index does not name .agents/skills/<name>/SKILL.md"
 for d in "$KIT"/templates/skills/*/; do
   [ -f "${d}SKILL.md" ] || continue
   s="${d%/}"; s="${s##*/}"
-  grep -qE "^\| \`/$s\` \|" "$AGENTS_TEMPLATE" || errors="$errors
-skill '$s' has no row in the rules file's skill index"
+  printf '%s\n' "$reference" | grep -E '^\|' | grep -qF "\`/$s\`" || errors="$errors
+skill '$s' is named by no row of the rules file's CLI Reference"
 done
 if [ -z "$errors" ]; then ok "test_every_skill_in_rules_index"; else bad "test_every_skill_in_rules_index" "${errors#
 }"; fi

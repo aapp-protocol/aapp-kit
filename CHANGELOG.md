@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Perl 5.26+ foundation modules (`AAPP::Constants`, `AAPP::Paths`, `AAPP::Config`, `AAPP::Logger`, `AAPP::Runner`) with declared return numbers, signal and crash handling, and an optional log file (`aapp.perlLogFile`) (P-127) (`P-127`)
 
 ### Fixed
+- aapp test is listed under setup, not as a daily verb; the rules-file check finds skills in the CLI Reference table (`#212`)
 - Perl id allocation no longer gives two processes the same id (`#211`)
 - the user docs cover every verb form, every setting the kit reads and the sections lost when MANUAL.md was split; duplicate reference pages are merged and settings that do not exist removed (`P-143`)
 - the plan and amendments templates name aapp issue log, not aapp refine issues, for logging non-blocking findings (`#195`)
