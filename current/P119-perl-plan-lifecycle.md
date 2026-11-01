@@ -85,7 +85,7 @@ Each word module implements a single public `sub run`:
 | `closes` | `aapp plan closes add <id> <num>` / `closes remove <id> <num>` | `Closes.pm` | Adds or removes secondary closed issues (`* **Also Closes:**`). |
 | `join` | `aapp plan join <id> <group>` | `Join.pm` | Enrolls plan into group's `* **Members:**`. |
 | `leave` | `aapp plan leave <id>` | `Leave.pm` | Removes plan from its group. |
-| `amend` | `aapp plan amend <request\|approve\|refuse\|decision> <amend-id> …` | `Amend.pm` | Group amendment ledger management. |
+| `amend` | `aapp plan amend <request\|approve\|refuse\|decision> <amend-id> …` | `Amend.pm` | Group amendment ledger management (delivered in `P-130`). |
 | `abort` | `aapp plan abort <id> [reason "<text>"] [keep-branch] [force] [force-cleanup] [confirm]` | `Abort.pm` | Abandons plan, moves to `aborted/`, logs to `000-aborted-ledger.md`, removes the plan from `plans_road_map.md` in the same commit. |
 | `restore` | `aapp plan restore <id> [reason "<text>"] [group <group-id>]` | `Restore.pm` | Recovers aborted plan back to `current/` (delivered in `P-145`). |
 | `conflict-check` | `aapp plan conflict-check <id> <id>… [json]` | `ConflictCheck.pm` | Detects pairwise Target Files overlaps across plans. |
@@ -135,7 +135,7 @@ The human priority order of plans, mirroring the issue work queue `.plans/issues
 - [ ] Task 2.1: Implement `lib/AAPP/Runner/Plan.pm` (bare switchboard, word dispatch, reserved-word guard).
 - [ ] Task 2.2: Implement read-only words: `Status.pm`, `ConflictCheck.pm`, `ConflictFree.pm`.
 - [ ] Task 2.3: Implement lifecycle words: `Draft.pm`, `Tdd.pm`, `Freeze.pm`, `Start.pm`, `FreezeStart.pm`, `Done.pm`, `Active.pm`, `Abort.pm`.
-- [ ] Task 2.4: Implement plan-editing words: `Commit.pm`, `Rename.pm`, `Block.pm`, `Unblock.pm`, `Closes.pm`, `Join.pm`, `Leave.pm`, `Amend.pm`, `Queue.pm`.
+- [ ] Task 2.4: Implement plan-editing words: `Commit.pm`, `Rename.pm`, `Block.pm`, `Unblock.pm`, `Closes.pm`, `Join.pm`, `Leave.pm`, `Queue.pm` (`Amend.pm` delivered in `P-130`).
 - [ ] Task 2.5: Wire `aapp plan` in CLI entrypoint `./aapp`.
 - [ ] Task 2.6: The plans queue (§2.7): `templates/plans_road_map.md`, `done`/`abort` removing their line, `templates/AGENTS.md` and the skill templates naming `aapp status` and the queue; `AAPP::TestRepo` seeds `plans_road_map.md` in place of `state_matrix.md` and its `aapp matrix` call.
 
@@ -155,7 +155,7 @@ The human priority order of plans, mirroring the issue work queue `.plans/issues
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
 - [ ] `NEW FILE` -> `lib/AAPP/GroupDocs.pm` -> Group `ARCHITECTURE.md` and `CODEMAP.md` base hash stamping, checking, and replacement with `group.docs` telemetry.
-- [ ] `NEW FILE` -> `lib/AAPP/Plan.pm` -> Shared plan scaffolding, worktree (`_wt_*`), squash (`_sq_*`), parent-locked integration (`_ig_*`), and conflict analysis engine.
+- [ ] `lib/AAPP/Plan.pm` -> Extend shared plan scaffolding, worktree (`_wt_*`), squash (`_sq_*`), parent-locked integration (`_ig_*`), and conflict analysis engine.
 - [ ] `NEW FILE` -> `lib/AAPP/Runner/Plan.pm` -> Noun dispatcher, bare switchboard, and reserved words guard.
 - [ ] `NEW FILE` -> `lib/AAPP/Runner/Plan/Draft.pm` -> `aapp plan draft` word runner.
 - [ ] `NEW FILE` -> `lib/AAPP/Runner/Plan/Tdd.pm` -> `aapp plan tdd` word runner.
@@ -173,7 +173,6 @@ The human priority order of plans, mirroring the issue work queue `.plans/issues
 - [ ] `NEW FILE` -> `lib/AAPP/Runner/Plan/Closes.pm` -> `aapp plan closes` word runner.
 - [ ] `NEW FILE` -> `lib/AAPP/Runner/Plan/Join.pm` -> `aapp plan join` word runner.
 - [ ] `NEW FILE` -> `lib/AAPP/Runner/Plan/Leave.pm` -> `aapp plan leave` word runner.
-- [ ] `NEW FILE` -> `lib/AAPP/Runner/Plan/Amend.pm` -> `aapp plan amend` word runner.
 - [ ] `NEW FILE` -> `lib/AAPP/Runner/Plan/Abort.pm` -> `aapp plan abort` word runner.
 - [ ] `NEW FILE` -> `lib/AAPP/Runner/Plan/ConflictCheck.pm` -> `aapp plan conflict-check` word runner.
 - [ ] `NEW FILE` -> `lib/AAPP/Runner/Plan/ConflictFree.pm` -> `aapp plan conflict-free` word runner.
@@ -195,6 +194,8 @@ The human priority order of plans, mirroring the issue work queue `.plans/issues
 - [ ] `lib/AAPP/Tests.pm` -> `@BASH_VERBS` only: take the plan lifecycle verbs off the list.
 
 ### 🛑 Out of Bounds (Do Not Touch)
+- [ ] `lib/AAPP/Runner/Plan/Amend.pm` -> Delivered in P-130 (*Perl Amendments Ledger*).
+- [ ] `tests/verbs/refine.sh` -> Amendment assertions (lines 421–504) adapted in P-130.
 - [ ] `lib/docs/` -> Other spec contracts in `lib/docs/verbs/*.md` outside declared target `plan.md` remain out of bounds during code port.
 
 ---
@@ -205,6 +206,7 @@ The human priority order of plans, mirroring the issue work queue `.plans/issues
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-01:** Moved `Amend.pm` and amendment test suite adaptation to P-130; updated `lib/AAPP/Plan.pm` target from new file to extension.
 * **2026-10-31:** No word writes a plan board; `matrix` and `Matrix.pm` go without successor; `aapp plan queue` and `.plans/plans_road_map.md`, pruned by `done`/`abort` (§2.7, `perl-port-rfc.md` §3); templates, skills and `AAPP::TestRepo` added to Target Files.
 * **2026-10-29:** Takes the plan lifecycle verbs off `@BASH_VERBS` (`P-135`); `lib/AAPP/Tests.pm` moves from Out of Bounds to Target Files for that line.
 * **2026-10-28:** Absorbed P-139 (Plan Noun) into P-119; restructured CLI implementation directly under `lib/AAPP/Runner/Plan.pm` and `lib/AAPP/Runner/Plan/<Word>.pm` with clean-break noun-first syntax.
