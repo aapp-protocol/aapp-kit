@@ -40,9 +40,15 @@
 ---
 
 ## 1. Context & Architectural Goal
-A group's amendments member is the group's central ledger: every change to the group's planning after it was drafted (a file a member needs, a re-scope, a missing dependency, a shortcoming, a correction of the group's text) is requested, decided and recorded there, in one file an orchestrator (a person, an agent, a web view) reads and acts on. The plan the change belongs to keeps the same record under `### Amendments`, so its logic stays with it, archived or not.
+Amendments provide deterministic change governance across two distinct architectural scopes:
+1. **Plan-Level Amendments (`aapp plan amend <plan-id>`):** Serves as the immutable **Decision Bank** audit trail for individual blueprints (both standalone plans and group members). When implementation constraints force an implementer to diverge from Section 2's approved design within declared Target Files, `deviation "<why>"` records the exact reasoning directly into the plan's own `### Amendments` section. This prevents toxic "silent drift" without requiring disruptive plan unfreezing.
+2. **Group-Level Amendments (`aapp plan amend group <group-id>`):** Coordinates cross-cutting changes, file claims, and architecture modifications across concurrent plans in a group.
 
-P-129 gave the bash kit the route (the requester makes an approved change in one commit; for another owner it lands at once on the parent and the owner records it; the requester's `done` closes its requests). What it lacks is built here once, in Perl, on the modules P-116 (hooks), P-119 (`refine`, `start`, `done`, `plan abort`) and P-120 (`commit`) port: the owner is enforced from the group's own records, every request says why, every claim on a file is checked across plans and ledgers, and the ledger needs no worktree. The bash kit keeps P-129's behaviour unchanged.
+**Embedded Group Ledger (Retiring the Pseudo-Plan):**
+Previously, every group drafted a separate pseudo-plan (`P<N>-<slug>-amendments.md`) that burned a Plan ID, required boilerplate template headers, and mounted an idle phantom worktree. In this plan, the group amendments ledger is embedded directly inside the group plan (`.plans/current/P<group>-<slug>.md`) under `## 📋 Amendments Ledger`. A group has zero separate amendment branches and zero phantom worktrees.
+
+**Neutral Transport Layer & Safe Propagation (P-146):**
+The parent branch (`feature/<slug>`) serves as the neutral shared trunk for the group. Approved cross-plan amendment commits land on the parent branch tip under the `integrate/<parent>` lock (`aapp commit amendment <n>`). Sibling active plans pick up those upstream updates safely via `aapp plan sync` using P-146's named-stash rebase routine (`aapp-rebase-<timestamp>`), eliminating uncommitted work collision risks.
 
 **Strict Implementation References (`D7`):**
 - **Logging Events Spec (§4.5 `draft`, `refine`, `start`, `done`, `abort` amendment telemetry):** `.plans/pickup/perl-port-logging-events-spec.md`
@@ -54,72 +60,98 @@ P-129 gave the bash kit the route (the requester makes an approved change in one
 
 ## 2. Technical Blueprint
 
+### 2.0 Dual-Scope Command Hierarchy (`lib/AAPP/Runner/Plan/Amend.pm`)
+Commands are unified under `aapp plan amend` with explicit scope routing:
 
-### 2.0 The ledger is addressed by its group
-Every group has one amendments member, so the ledger is reached through the group's ID, which people and orchestrators know; with several groups active it names the one meant. The amendments commands live under `aapp plan amend` (`lib/AAPP/Runner/Plan/Amend.pm`):
+```text
+# 1. Plan-Level Scope (Local Decision Bank audit trail; standalone or member plans)
+aapp plan amend <plan-id> deviation "<why>" file <path>
+aapp plan amend <plan-id> note "<why>"
+
+# 2. Group-Level Scope (Cross-plan claims & group architecture coordination)
+aapp plan amend group <group-id> request "<why>" file <path> [for <owner-id>]
+aapp plan amend group <group-id> request "<why>" heading "<heading>"
+aapp plan amend group <group-id> approve <n|range|all>
+aapp plan amend group <group-id> refuse <n> "<reason>"
+aapp plan amend group <group-id> decision <n> "<reason>"
+aapp plan amend group <group-id> status [json]
 ```
-aapp plan amend request <group-id> "<why>" file <path> [for <owner-id>]
-aapp plan amend request <group-id> "<why>" heading "<heading>"
-aapp plan amend deviation <group-id> "<why>" file <path>
-aapp plan amend approve <group-id> <n>
-aapp plan amend refuse <group-id> <n> "<reason>"
-aapp plan amend decision <group-id> <n> "<reason>"
-aapp plan status <group-id> amends [json]
+
+**Tolerant Parsing & Batch Approvals:**
+- Request identifiers accept `73`, `R73`, or `r73` interchangeably.
+- Group approvals support single numbers, ranges, and `all` (e.g. `approve <group-id> 73..78 80..92` or `approve <group-id> all`), executing all approvals in a single atomic plans commit.
+- The legacy bash forms (`aapp refine <amend-id> ...`) leave the kit entirely (clean break).
+
+### 2.1 Plan-Level Deviation as the Decision Bank Audit Trail
+1. A deviation records an implementation departure from Section 2's approved design on a file the requesting plan already declares in §4:
+   ```bash
+   aapp plan amend <plan-id> deviation "<why>" file <path>
+   ```
+2. It requires no cross-member approval because it creates no new file claims. However, the `"<why>"` parameter is strictly mandatory.
+3. The entry is recorded directly in `.plans/current/P<plan-id>.md` under `### Amendments`:
+   ```markdown
+   ### Amendments
+   - **DEV-1** 2026-11-01 · `lib/AAPP/Config.pm` · switched from in-memory cache to atomic flock buffer because child workers lost memory state
+   ```
+4. When the plan archives via `aapp plan done`, this audit record is permanently preserved in `.plans/done/` as part of the immutable Decision Bank.
+
+### 2.2 Group-Level Requests & Claim Enforcement
+1. `aapp plan amend group <group-id> request "<why>" file <path> [for <owner-id>]`:
+   - Requires a checkout bound to a member of `<group-id>`.
+   - Mandatory `"<why>"` explaining why the file is needed.
+   - The owner is enforced from group records:
+     - If one plan declares the path in §4, that plan is the owner (`for` is optional and auto-filled; contradictory `for` is refused).
+     - If multiple plans declare it (shared document), `for` is required.
+     - If no plan declares it (new file), owner is the requester unless `for` names another group member.
+     - If a plan outside the group declares it, the request is refused.
+2. The next `R<n>` number is allocated inside the plans commit lock, ensuring deterministic numbering under concurrent multi-agent requests.
+3. Entries are recorded under `## 📋 Amendments Ledger` in `.plans/current/P<group>-<slug>.md`.
+
+### 2.3 One Reader of Claims (`AAPP::State`)
+`AAPP::State` exposes a single authoritative method (`claims_for_path($path)`):
+- Queries design targets (§4) of all active plans across all worktrees.
+- Queries all approved, uncommitted requests in `## 📋 Amendments Ledger` of all active group plans in `current/`.
+- `approve`, `start` / `freeze-start` (disjointness gate), `WriteGuard`, and `PreCommit` all consult this single reader. An approved request holds a file against every other plan and group until committed.
+
+### 2.4 Landing on Parent Branch & Safe Rebase via P-146
+1. **Requester is Owner:** The commit stays on the member branch and lands with `aapp plan done`.
+2. **Owner is Another Plan / Group:** The requester implements the change and commits via `aapp commit "<msg>" amendment <n>`:
+   - Uses low-level git plumbing to construct an atomic commit on the parent branch (`feature/<slug>`) under the `integrate/<parent>` lock.
+   - Fast-forwards the parent branch ref and copies Git notes (`refs/notes/commits`, `refs/notes/ai`).
+   - Updates the group plan's `## 📋 Amendments Ledger` (state becomes `landed \`<sha>\``) and appends to the owner's `### Amendments` in one plans commit.
+3. **Safe Downstream Propagation:** Sibling active plans in parallel worktrees pull upstream parent commits via `aapp plan sync`. The sync engine invokes P-146's named-stash rebase routine (`aapp-rebase-<timestamp>`), ensuring dirty uncommitted work is quarantined safely without merge conflicts.
+
+### 2.5 Embedded Group Ledger & Retirement of Pseudo-Plans
+1. The group plan (`group-template.md`) seeds `## 📋 Amendments Ledger` with sections for `### Scope Requests` and `### Decisions`.
+2. `templates/amendments-template.md` is retired and deleted.
+3. `aapp plan start <group-id>` provisions branches and worktrees for code-writing members only. The group plan and its amendments require zero worktrees.
+
+### 2.6 Group Decisions Across Sections
+1. `aapp plan amend group <group-id> decision <n> "<reason>"` applies an approved heading request to any section of the group plan except §4 (which remains governed by file requests).
+2. The design lock (`AAPP::Hooks::PreCommit`) permits changes to the group plan when accompanied by its matching `D<k>` decision record in the same commit.
+3. When `aapp.governanceHandler` is configured (`P-131`), external governance tokens are verified; otherwise, verified via human ledger approval.
+
+### 2.7 Recording Members Joining a Group in Development
+`aapp plan draft <slug> group <id>` or `aapp plan join <plan-id> <group-id>` for a group in development appends an R-line to `## 📋 Amendments Ledger` in the same commit:
+```markdown
+- **R<n>** 2026-11-01 · <group-id> · — · new member <plan-id> (<title>): <why> — applied
 ```
-The legacy form `aapp refine <amend-id> request|approve|refuse|decision …` leaves the kit (clean break).
+A mandatory `why "<text>"` token is enforced.
 
-### 2.1 A request carries its details
-1. `aapp refine amends <group-id> request "<why>" file <path> [for <owner-id>]`, from the requester's checkout: the requester and its plan ID come from the checkout's bound plan; the why is required and is the line copied into the owner's `### Amendments`.
-2. The owner is enforced from the group's records, the §4 Target Files of the group plan and every member, in `current/` and `done/`, earlier amendment lines included:
-   - one plan lists the path: that plan is the owner; `for` may be omitted and is filled in; a different `for` is refused, naming the owner;
-   - several plans list it (a shared document): `for` is required and names one of them;
-   - no plan of the group lists it (a new file): the owner is the requester, unless `for` names another plan of the group;
-   - a plan outside the group lists it: refused, naming that plan.
-3. A deviation, `aapp refine amends <group-id> deviation "<why>" file <path>`, records an implementation change on a file the requesting plan already declares (a changed approach, a missing dependency, a shortcoming of the planning): it is no claim, so it needs no approval; the why is required; it is made only by the plan whose §4 declares the file (any other file is refused, naming its owner: that is a `request`); it is recorded in the ledger as `deviation` and copied at once into the plan's own `### Amendments`.
-4. The next R number is taken inside the plans commit's lock, so two agents requesting at once never share a number.
+### 2.8 Unified Status Inspection
+`aapp plan amend group <group-id> status [json]` outputs a complete audit ledger of all requests, owners, reasons, states, and landed commit SHAs.
 
-### 2.2 One reader of claims
-`AAPP::State` answers, for a path, every claim on it: the design targets (§4) of every plan in development, and every approved, not yet committed request in every amendments member in `current/`; an owner's amendment record lines (`-> R<n> (by …)`) and an amendments member's own Target Files are no claims. `approve`, `start` / `freeze-start` (the disjointness gate), the write guard and the pre-commit hook all ask it, so an approval holds a file against every plan and every group until its commit.
-
-### 2.3 Who makes the change, and the record
-1. The owner is another plan: the requester's one commit (`aapp commit "<msg>" amendment <n>`) lands at once on its parent branch, built on the tip under the `integrate/<parent>` lock and refused when the file moved there; the requester is rebased; the owner's Target Files line and `### Amendments` line (the why, the requester, the landed commit) are written in the same plans commit.
-2. The requester owns it: the commit stays on its branch and lands with its `done`, which writes its own record.
-3. The amendments member makes no change itself: what it would land would land late for the rest of the group.
-4. A re-scope of a member in development goes through the ledger, one request per file with its why, never through an unfreeze of its §2 and §4.
-
-### 2.4 The amendments member has no worktree
-It never commits code: the group's `start` gives it no branch and no worktree; `decision` runs from a checkout bound to a plan of the group; its `done` integrates nothing and records `none`; its §4 stays empty.
-
-### 2.5 The ledger is readable as one record
-`aapp plan-status <group-id> amends [json]` lists every entry (request for a file or a heading, deviation, decision) with its requester, owner, why, state and commit, so an orchestrator collects the group's whole picture with one command.
-
-### 2.7 A member joining a group in development is recorded
-1. `aapp draft <slug> group <id>` and `aapp refine <plan-id> group <id>` into a group in development (its amendments member exists) write an R line in the same plans commit: `R<n> <date> · <group-id> · — · new member <plan-id> (<title>): <why> — applied`, its number taken inside the plans lock (§2.1.4).
-2. The why is required there: `why "<text>"` (a bare token); without it the verb is refused, naming the token, and nothing is drafted or moved.
-3. A group not yet started has no ledger: adding a member is drafting, and nothing is written.
-
-### 2.6 Port notes
-P-116, P-119 and P-120 port P-129's bash behaviour; this member changes their Perl code as §2.1–2.5 say. The contracts (`refine`, `commit`, `done`, `start`, `freeze-start`, `plan-status`) and the amendments template follow.
-
-### 2.9 A decision may correct any section of the group plan except §4
-Today a heading `decision` may change only `## Architecture & Codemap`: §1–§3 of a group in development (§2 design-locked) have no recorded route, and a heading request for them never reaches `applied`. Here `decision <n> "<reason>"` applies an approved heading request to any section of the group plan but §4; the design lock (`AAPP::Hooks::PreCommit`) accepts a change to the named section when its D-line is in the same commit.
-
-When `aapp.governanceHandler` is configured (`P-131`), the external authority or script (web UI, SSH, or CI runner) approves the amendment and issues an authorization token (`token <TOKEN>`). When `git commit` is invoked, `AAPP::Hooks::PreCommit` queries the governance handler with `action: "verify_amendment"` to verify the token for decision `<n>`; if verified, the commit passes cleanly without requiring `--no-verify`. If no governance handler is configured, `PreCommit` falls back to verifying that the human developer committed `aapp refine amends <group-id> approve <n>` in the ledger. §4 changes stay file requests (§2.1–2.3).
-
-### 2.8 Tests come with the Perl verb tests
-This plan writes no tests: its checks go into the Perl verb files when they are written, P-134 (`refine`, `done`, `start`, `freeze-start`, `plan-status`, `draft`) and P-125 (`commit`), with their contracts' `## Tests` lines (the engine refuses a contract naming a test file that does not exist). Until then the bash suites stay the safety net: they run against the Perl verbs, so an assertion this plan's behaviour contradicts (the `<amend-id>` form, a request without its why, the amendments member's worktree) is adapted to the new behaviour in the same commit as the change; no bash test is added. What no test covers until P-134 and P-125 (concurrent requests, a claim across two groups, a start refused by an approval) is checked by hand and recorded in §6.
-
-### 2.10 Structured Logging Telemetry (`perl-port-logging-events-spec.md` §4.5)
+### 2.9 Structured Logging Telemetry (`perl-port-logging-events-spec.md` §4.5)
 Amendments actions emit structured telemetry:
 - `post-draft`: `amend_id`, `r_num`, `why`.
-- `post-refine`: `target => "amends"`, `subaction => "request"|"deviation"|"approve"|"refuse"|"decision"`, `r_num`, `owner`, `why`, `file`.
+- `post-amend`: `scope => "plan"|"group"`, `subaction => "deviation"|"request"|"approve"|"refuse"|"decision"`, `target_id`, `r_num`, `owner`, `why`, `file`.
 - `post-done`: `closed_requests`.
 - `post-abort`: `withdrawn_requests`.
 - `post-commit`: `amendment_num`, `owner_id`, `landed_on`.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
-- **Fallback Inventory**: `None (Clean Break)`: a request without a why, or with an owner the records contradict, is refused; the amendments member's worktree goes.
+- **Fallback Inventory**: `None (Clean Break)`: a request or deviation without a why, or with an owner the records contradict, is refused; separate amendments pseudo-plans and worktrees are retired.
 
 ---
 
@@ -128,19 +160,20 @@ Amendments actions emit structured telemetry:
 ### Phase 1: The safety net
 - [ ] Task 1.1: Run the bash suites against the ported Perl verbs and list the assertions §2.0–2.7 contradict; each is adapted in the commit of the change that contradicts it (§2.8), no test added.
 
-### Phase 2: Requests and claims
-- [ ] Task 2.0: `refine amends <group-id> …` and `plan-status <group-id> amends` (§2.0); the `<amend-id>` form removed.
-- [ ] Task 2.1: The request's why and the owner's enforcement (§2.1.1–2); deviations (§2.1.3); the R number inside the lock (§2.1.4).
-- [ ] Task 2.2: The one reader of claims in `AAPP::State`, asked by `approve`, `start`/`freeze-start`, the write guard and the pre-commit hook (§2.2).
+### Phase 2: Dual-Scope Runner & Claims
+- [ ] Task 2.0: Implement `aapp plan amend` CLI router in `lib/AAPP/Runner/Plan/Amend.pm` supporting both `aapp plan amend <plan-id>` (plan scope) and `aapp plan amend group <group-id>` (group scope) with tolerant ID parsing (`73`, `R73`, `r73`) and batch approvals (`73..78`, `all`).
+- [ ] Task 2.1: Plan-level deviations (`deviation "<why>"`) and group-level requests (`request "<why>"`); mandatory why enforcement (§2.1, §2.2).
+- [ ] Task 2.2: The one reader of claims in `AAPP::State` (`claims_for_path`), consulted by `approve`, `start`/`freeze-start`, `WriteGuard`, and `PreCommit` (§2.3).
 
-### Phase 3: The ledger
-- [ ] Task 3.1: A re-scope through the ledger (§2.3.4); the amendments member without a worktree (§2.4); `plan-status` of the ledger, terminal and JSON (§2.5).
-- [ ] Task 3.2: A member drafted or moved into a group in development writes its R line with its why; a group not yet started writes none (§2.7).
-- [ ] Task 3.3: `decision` corrects any section of the group plan but §4, accepted by the design lock with its D-line (§2.9).
+### Phase 3: Embedded Group Ledger & Parent Rebase
+- [ ] Task 3.1: Embed `## 📋 Amendments Ledger` into `templates/group-template.md` and retire `templates/amendments-template.md`; zero worktrees provisioned for the group plan or its amendments (§2.5).
+- [ ] Task 3.2: A member drafted or moved into a group in development writes its R line with its why into the group plan's ledger (§2.7).
+- [ ] Task 3.3: `decision` applies approved group plan corrections to any section except §4, verified by the design lock (`PreCommit`) with its matching D-line (§2.6).
+- [ ] Task 3.4: Rebase downstream active worktrees onto updated parent branch using P-146 named-stash rebase routine (§2.4).
 
 ### Phase 4: Verification & Documentation
-- [ ] Task 4.1: `./aapp test strict quiet` and `t/test-run strict quiet` green; concurrent requests, a claim across two groups and a start refused by an approval checked by hand and recorded in §6 (their tests come with P-134 and P-125).
-- [ ] Task 4.2: Contracts, the amendments template and `templates/AGENTS.md`; the group's `## Architecture & Codemap` by a request to P-112.
+- [ ] Task 4.1: `./aapp test strict quiet` and `t/test-run strict quiet` green; adapt bash assertions in `tests/verbs/refine.sh` (lines 421–504) and `tests/verbs/done.sh`.
+- [ ] Task 4.2: Contracts (`lib/docs/verbs/plan.md`, `commit.md`), `templates/group-template.md`, and `templates/AGENTS.md`.
 - [ ] Task 4.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
@@ -148,26 +181,27 @@ Amendments actions emit structured telemetry:
 ## 💥 4. Blast Radius & System Boundaries
 
 ### 📂 Target Files (Modifications & Additions)
-- [ ] `lib/AAPP/State.pm` -> The one reader of claims; request line readers (owner, why).
-- [ ] `lib/AAPP/Plan.pm` -> `start`/`freeze-start` disjointness by claims; the amendments member without a worktree.
-- [ ] `lib/AAPP/Runner/Plan/Amend.pm` -> `aapp plan amend request|approve|decision`, `done`, `plan abort`, `plan status` of the ledger; `plan draft … group` and `plan join` record a new member (§2.7).
-- [ ] `lib/AAPP/Runner/Commit.pm` -> `commit … amendment <n>` over the claims reader.
+- [ ] `lib/AAPP/State.pm` -> The one reader of claims (`claims_for_path`); request line and deviation readers (owner, why).
+- [ ] `lib/AAPP/Plan.pm` -> `start`/`freeze-start` disjointness by claims; group start provisions zero amendments worktrees.
+- [ ] `lib/AAPP/Runner/Plan/Amend.pm` -> `aapp plan amend` router for `<plan-id>` (deviation) and `group <group-id>` (request, approve, refuse, decision, status).
+- [ ] `lib/AAPP/Runner/Commit.pm` -> `commit … amendment <n>` over the claims reader and parent-landing engine.
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Claims from the one reader.
-- [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Claims from the one reader; the owner's amendment lines accepted by the design lock.
-- [ ] `templates/amendments-template.md` -> The ledger's role; no Target Files, no worktree.
-- [ ] `templates/AGENTS.md` -> Plan groups: the request's why and owner; re-scope through the ledger.
-- [ ] `lib/docs/verbs/plan.md` -> Contract for plan amend.
-- [ ] `lib/docs/verbs/commit.md` -> Contract.
+- [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Claims from the one reader; owner's amendment lines and D-line decision accepted by the design lock.
+- [ ] `templates/group-template.md` -> Seed `## 📋 Amendments Ledger` heading (`### Scope Requests`, `### Decisions`).
+- [ ] `templates/amendments-template.md` -> Delete/retire: group ledger embedded in group plan.
+- [ ] `templates/AGENTS.md` -> Plan-level deviations and group-level amendments protocol.
+- [ ] `lib/docs/verbs/plan.md` -> Contract for `plan amend` (both plan and group scopes).
+- [ ] `lib/docs/verbs/commit.md` -> Contract for `commit ... amendment <n>`.
 - [ ] `lib/docs/verbs/done.md` -> Contract.
 - [ ] `lib/docs/verbs/start.md` -> Contract.
 - [ ] `lib/docs/verbs/freeze-start.md` -> Contract.
-- [ ] `tests/verbs/refine.sh` -> Assertions §2.0–2.3 contradict, adapted; no test added.
+- [ ] `tests/verbs/refine.sh` -> Adapt amendment assertions (lines 421–504) to `aapp plan amend`; no test added.
 - [ ] `tests/verbs/done.sh` -> Assertions §2.3 contradicts, adapted; no test added.
 - [ ] `tests/verbs/status.sh` -> Assertions §2.0 contradicts (the request form), adapted; no test added.
 - [ ] `tests/verbs/start.group.sh` -> Assertions §2.4 contradicts (the amendments member's worktree), adapted; no test added.
 - [ ] `tests/verbs/commit.sh` -> Assertions §2.3 contradicts, adapted; no test added.
 - [ ] `tests/verbs/draft.sh` -> Assertions §2.7 contradicts, adapted; no test added.
-- [ ] `CHEATSHEET.md` -> The `refine amends <group-id>` and `plan-status <group-id> amends` forms.
+- [ ] `CHEATSHEET.md` -> Dual-scope `plan amend` forms.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/*.sh` -> The bash kit keeps P-129's behaviour; P-122 removes it.
@@ -177,14 +211,15 @@ Amendments actions emit structured telemetry:
 ## ❓ 5. Open Questions (Optional / Gate)
 * [x] **Question 1:** A deviation is an implementation change on files the plan already declares: its own word, `deviation`, no approval, why required, copied at once into the plan's `### Amendments` (§2.1.3). Decided 2026-10-23.
 * [x] **Question 2:** After P-120, before P-121. Decided 2026-10-23.
+* [x] **Question 3:** Group amendments ledger embedded directly in group plan (`group-template.md`), eliminating separate pseudo-plan and phantom worktrees; safe propagation to active worktrees via P-146 named-stash rebase. Decided 2026-11-01.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-01:** Established dual-scope amendments: plan-level deviation (immutable Decision Bank audit trail) and group-level coordination; embedded group ledger in group plan, retiring pseudo-plan and phantom worktrees; parent branch rebase via P-146.
 * **2026-10-28:** Aligned syntax and modules with noun-first CLI: `aapp plan amend` under `lib/AAPP/Runner/Plan/Amend.pm`.
 * **2026-10-24:** Refined technical blueprint, D7 references, and checklist with exact structured logging telemetry for amendments actions per logging events spec (§4.5).
 * **2026-10-24:** No tests of its own (§2.8, with the developer): its checks go into P-134 and P-125's Perl verb files; the bash assertions it contradicts are adapted; its place stays after P-120, before P-121.
-
 * **2026-10-24:** §2.7 added with the developer: a member drafted or moved into a group in development writes its own R line with a required why (P-131 and P-132 were recorded by hand as R39 and R40); before the group starts nothing is written.
 * **2026-10-23:** The ledger is addressed by its group (`refine amends <group-id> …`, `plan-status <group-id> amends`); deviation defined; both questions decided with the developer.
 * **2026-10-23:** Drafted from the review of P-129 with the developer: the owner enforced, the why required, claims checked across plans and ledgers, the ledger without a worktree, built in Perl only.
