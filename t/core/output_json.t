@@ -45,7 +45,8 @@ sub fixture
     $self->ok_cmd( 'git', 'config', 'aapp.issueId', '10' );
     my $common = $self->ok_cmd( 'git', 'rev-parse', '--git-common-dir' )->{out} =~ s/\s+$//r;
     AAPP::Tests::write_text( "$common/aapp_issue_meta", "#1\tjira\thttps://t.example/1\t2.1\n" );
-    $self->ok_cmd( 'aapp', 'refine', 'issues', 'notes', 'note', '1', 'secret first note', 'note', '1', 'secret second note' );
+    $self->ok_cmd( 'aapp', 'issue', 'note', '1', 'secret first note' );
+    $self->ok_cmd( 'aapp', 'issue', 'note', '1', 'secret second note' );
     my %id;
     foreach my $draft ( [ 'gid', 'json-group', 'group' ], [ 'mid', 'json-member', 'group', 'GID' ], [ 'pid', 'json-plan' ] ) {
         my ( $key, $slug, @rest ) = @{$draft};

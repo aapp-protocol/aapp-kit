@@ -61,6 +61,13 @@ my @DEFAULT_STATES = (
     [ 'blocked',        '🟥', 'BLOCKED',        '🟥 Blocked (Halted on an Issue)',                    40 ],
 );
 
+# The issue statuses of an active ledger row: slug, glyph, name. The glyph is decoration; readers match the name.
+my @ISSUE_STATES = (
+    [ 'incubated',   '🟡', 'Incubated' ],
+    [ 'planned',     '🔵', 'Planned' ],
+    [ 'in-progress', '🟠', 'In Progress' ],
+);
+
 # Usage     : my $k = canonical_key('aapp.planState.Review')
 # Purpose   : Writes a key as git does: section and name lowercased, a subsection kept as written.
 # Returns   : The canonical key.
@@ -427,18 +434,31 @@ sub get_bool
 }
 
 # Usage     : my $rc = AAPP::Config::set('aapp.planId', 128)
-# Purpose   : Writes a repository setting with git config and updates the values read by load.
+# Purpose   : Writes a repository setting into the repository's own config (--local, never a user or
+#             system level) and updates the values read by load.
 # Returns   : RETURN_OK, or RETURN_ERROR after an [ ERROR ] line when git config refuses.
 sub set
 {
     my ( $key, $value ) = @_;
-    my $status = system( 'git', 'config', $key, $value );
+    my $status = system( 'git', 'config', '--local', $key, $value );
     if ( $status != 0 ) {
         AAPP::Logger::print_msg( 'ERROR', "Cannot write $key with git config." );
         return RETURN_ERROR;
     }
     load();
     $config{ canonical_key($key) } = [$value];
+    return RETURN_OK;
+}
+
+# Usage     : my $rc = AAPP::Config::unset('aapp.offlineOnly')
+# Purpose   : Removes a repository setting from the repository's own config (--local); unset already is fine.
+# Returns   : RETURN_OK.
+sub unset
+{
+    my ($key) = @_;
+    my ( undef, undef ) = AAPP::Paths::git_capture( 'config', '--local', '--unset', $key );
+    load();
+    delete $config{ canonical_key($key) };
     return RETURN_OK;
 }
 
@@ -664,6 +684,33 @@ sub plan_status_render
         return;
     }
     return "$emoji $name";
+}
+
+# Usage     : my $text = issue_status_render('planned')
+# Purpose   : An issue's Status cell as the ledger writes it: '<glyph> `<name>`'.
+# Returns   : The text, or undef for an unknown slug.
+sub issue_status_render
+{
+    my ($slug) = @_;
+    my ($state) = grep { $_->[0] eq ( $slug // '' ) } @ISSUE_STATES;
+    if ( !defined $state ) {
+        return;
+    }
+    return "$state->[1] `$state->[2]`";
+}
+
+# Usage     : my $slug = issue_state_for_cell($cell)
+# Purpose   : Resolves an issue's Status cell to a slug by the status name, never the glyph.
+# Returns   : The slug, or undef when the cell names no known status.
+sub issue_state_for_cell
+{
+    my ($cell) = @_;
+    foreach my $state (@ISSUE_STATES) {
+        if ( ( $cell // '' ) =~ /(?:^|[\s`])\Q$state->[2]\E(?:[\s`]|\z)/ ) {
+            return $state->[0];
+        }
+    }
+    return;
 }
 
 # Usage     : my $rc = plan_set_status($file, 'in-development')

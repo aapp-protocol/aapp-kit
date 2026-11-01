@@ -146,7 +146,7 @@ sub _envelope_remote
 
 # Usage     : my $json = build_event_envelope($event, $data_json, $root)
 # Purpose   : Generates the canonical JSON event envelope for lifecycle hooks and plugins.
-# Returns   : Serialized JSON event envelope string, or undef outside a repository.
+# Returns   : The envelope as one line of JSON, or undef outside a repository.
 sub build_event_envelope
 {
     my ( $event, $data_json, $root ) = @_;
@@ -163,23 +163,14 @@ sub build_event_envelope
     my $remote = _envelope_remote($root);
 
     my ( $d_ok, $decoded_data ) = AAPP::JSON::decode($data_json);
-    $decoded_data = {} unless $d_ok && ref($decoded_data) eq 'HASH';
+    my $data = $d_ok && ref($decoded_data) eq 'HASH' ? $data_json : '{}';
 
-    my %envelope = (
-        version    => $PROTOCOL_VERSION,
-        event      => $event,
-        timestamp  => $timestamp,
-        actor      => $actor,
-        repository => {
-            root   => $root,
-            branch => $branch,
-            remote => $remote,
-        },
-        data       => $decoded_data,
-        extra      => {},
-    );
-
-    return AAPP::JSON::pretty( AAPP::JSON::encode(\%envelope) );
+    # One line, in the protocol's order; the data as the verb wrote it.
+    return '{"version": ' . AAPP::JSON::json_str($PROTOCOL_VERSION) . ', "event": ' . AAPP::JSON::json_str($event)
+        . ', "timestamp": ' . AAPP::JSON::json_str($timestamp) . ', "actor": ' . AAPP::JSON::json_str($actor)
+        . ', "repository": {"root": ' . AAPP::JSON::json_str($root) . ', "branch": ' . AAPP::JSON::json_str($branch)
+        . ', "remote": ' . ( defined $remote ? '{"name": ' . AAPP::JSON::json_str( $remote->{name} ) . ', "url": ' . AAPP::JSON::json_str( $remote->{url} ) . '}' : 'null' )
+        . '}, "data": ' . $data . ', "extra": {}}';
 }
 
 # Usage     : my $path = resolve_plugin_entrypoint($pdir, $name)
@@ -450,7 +441,8 @@ sub run_action_plugin
 }
 
 # Usage     : my ($rc, $res) = plugin_step($entry, $root, $action, $event, $data_json, %extra_env)
-# Purpose   : Evaluates one step of the plugin protocol (P-77).
+# Purpose   : Evaluates one step of the plugin protocol (P-77). An ok answer's `do` list is
+#             left in do_file for the caller to run with plugin_run_do after its own work.
 # Returns   : List of ($status_code, $result_hash_ref).
 sub plugin_step
 {
@@ -531,11 +523,9 @@ sub plugin_step
         }
     }
 
-    if ( -f $do_f && -s $do_f ) {
-        plugin_run_do( $event =~ s/\..*//r, $pname, $do_f, $root );
-    }
-
-    unlink( $list_f, $do_f );
+    unlink($list_f);
+    my $keep_do = ( $status ne 'declined' && $status ne 'failed' && -s $do_f ) ? $do_f : '';
+    unlink($do_f) if $keep_do eq '';
 
     AAPP::Logger::log_event( 'hook', 'dispatch', {
         kind         => 'plugin',
@@ -561,6 +551,7 @@ sub plugin_step
         out        => $stdout,
         response   => $out_obj,
         list_lines => \@list_lines,
+        do_file    => $keep_do,
     } );
 }
 
@@ -575,13 +566,33 @@ sub plugin_handled
     return $set{$part} ? 1 : 0;
 }
 
+# Usage     : my $bin = aapp_command()
+# Purpose   : The aapp to run another verb through: the one running now (AAPP_SCRIPT_DIR), else the
+#             kit's, else the one on PATH.
+# Returns   : The path or command name.
+sub aapp_command
+{
+    foreach my $dir ( $ENV{AAPP_SCRIPT_DIR}, AAPP::Paths::kit_dir() ) {
+        if ( defined $dir && $dir ne '' && -x "$dir/aapp" ) {
+            return "$dir/aapp";
+        }
+    }
+    return 'aapp';
+}
+
 # Usage     : plugin_run_do($subject, $plugin_name, $do_file, $root)
-# Purpose   : Runs allowlisted commands from lib/plugin_do.tsv.
+# Purpose   : Runs a step's `do` list (its result's do_file) after the word's own work; only
+#             commands listed for $subject in lib/plugin_do.tsv run. Removes the file.
 # Returns   : Void (nothing returned).
 sub plugin_run_do
 {
     my ( $subject, $name, $do_file, $root ) = @_;
-    return unless defined $do_file && -s $do_file;
+    return unless defined $do_file && $do_file ne '';
+    if ( !-s $do_file ) {
+        unlink($do_file);
+        return;
+    }
+    $root //= AAPP::Paths::resolve()->{root};
 
     my $kit = AAPP::Paths::kit_dir();
     my $tsv_file = ( defined $kit && -f "$kit/lib/plugin_do.tsv" ) ? "$kit/lib/plugin_do.tsv" : "$root/lib/plugin_do.tsv";
@@ -603,6 +614,7 @@ sub plugin_run_do
     open( my $dfh, '<:encoding(UTF-8)', $do_file ) or return;
     my @lines = <$dfh>;
     close($dfh);
+    unlink($do_file);
 
     foreach my $line (@lines) {
         $line =~ s/\r?\n\z//;
@@ -631,11 +643,12 @@ sub plugin_run_do
         }
 
         print STDOUT "▶️  [Plugin] do: $line\n";
-        my $bin = ( defined $kit && -x "$kit/aapp" ) ? "$kit/aapp" : "$root/aapp";
         local $ENV{AAPP_PLUGIN_MUTED} = $name;
         # Execute plugin action directly via array exec without invoking shell
-        my $rc = system( $bin, @args );
-        if ( $rc != 0 ) {
+        my $rc = system( aapp_command(), @args );
+        if ( $rc == -1 ) {
+            print STDERR "⚠️  [Plugin] do: '$line' could not be run ($!).\n";
+        } elsif ( $rc != 0 ) {
             my $code = $rc >> 8;
             print STDERR "⚠️  [Plugin] do: '$line' was refused (exit $code).\n";
         }

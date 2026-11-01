@@ -55,7 +55,7 @@ our %LIBRARIES = (
 
 # Verbs the bash kit still runs: verb_call runs them as 'aapp <verb>', and ported_events holds their
 # event checks back. A port takes its verbs off the list; P-122 removes it.
-our @BASH_VERBS = qw(init install develop upgrade update uninstall status ai commit note issue companion offline
+our @BASH_VERBS = qw(init install develop upgrade update uninstall status ai commit note companion
     draft refine freeze-start start freeze done plan active plan-status tdd matrix test pause resume unpause
     push pull sync hooks hook-status plugins plugin-status hook-test hook-run hook-hash release version help);
 
@@ -1502,15 +1502,21 @@ sub file_exists_or_die
 }
 
 # Usage     : my $data = $self->event_or_die($r, 'commits', 'plans', subject => qr/^plan/, paths => ['a.md'])
-# Purpose   : Finds the last event of a call with that command and event and checks each expected data
-#             key: a string is compared as text, a qr// must match, a list must hold as many items,
-#             each compared the same way. Dies naming the test line and listing the call's events.
+# Purpose   : Finds the call's last event with that command and event whose data holds every key expected:
+#             a string compared as text, a qr// matched, a list as many items each compared the same way.
+#             None: dies naming the test line, the last one's first mismatch and the call's events.
 # Returns   : The event's data hashref.
 sub event_or_die
 {
     my ( $self, $r, $command, $event, %want ) = @_;
     my @hits = grep { $_->{command} eq $command && $_->{event} eq $event } @{ $r->{events} // [] };
     die where() . ": no event $command.$event\n" . events_text($r) if !@hits;
+    # A call may record several such events (a plugin's step, then a hook): the last one that holds
+    # every field wanted is the one; when none does, the last one's first mismatch is named.
+    foreach my $hit ( reverse @hits ) {
+        my $data = $hit->{data} // {};
+        return $data if !grep { defined data_mismatch( $data->{$_}, $want{$_} ) } keys %want;
+    }
     my $data = $hits[-1]{data} // {};
     foreach my $key ( sort keys %want ) {
         my $why = data_mismatch( $data->{$key}, $want{$key} );

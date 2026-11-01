@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - streamline agent instructions for external repositories and prune redundant sections in AGENTS.md
+- port `aapp issue` and `aapp offline` to `lib/AAPP/Runner/Issue/` (absorbing P-144 ledger words commit, branch, note) and `lib/AAPP/Runner/Offline.pm` with structured log event telemetry (`P-117`)
 - core test suites and `t/verb/review.t` run on the prepared repository with event checks; the test runner takes `aapp.testMode` and `aapp.testWorkers`, runs the core on its own worker and builds only the pools the selected files need (`P-135`)
 - port `aapp-pre-commit`, `aapp-commit-msg`, `aapp-post-commit`, `aapp-post-rewrite`, `blast-radius-guard` and `AAPP::HookDispatcher` to Perl 5.26+ over `AAPP::State` with structured log event telemetry (`P-116`)
 - a group member's start, its status line, the rules and the group template point agents to the whole group plan (goal, shared decisions, architecture) before work on a member (`P-133`)

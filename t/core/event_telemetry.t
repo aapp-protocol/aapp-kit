@@ -162,7 +162,7 @@ sub test_issue_lifecycle_events
     last_has( $self, 'close', '"command": "issue"', '"event": "close"' );
     $self->ok_cmd( 'aapp', 'issue', 'log', 'Low', 'CLI', 'Withdrawn issue symptom' );
     posted( $self, 'post-issue', 'issue', 'abort', '2', 'reason', 'Not needed', 'confirm' );
-    last_has( $self, 'withdraw', '"command": "issue"', '"event": "withdraw"' );
+    last_has( $self, 'abort', '"command": "issue"', '"event": "abort"' );
     return 1;
 }
 

@@ -90,17 +90,17 @@ our @PLANS = (
     [ 61, 'K', 'frozen',   [ 'src/k11.py', 'src/k12.py' ] ],
 );
 
-# The seeded issues (schema §2.4): number, pool, severity, type, Location, status, plan (Target Plan /
-# Fix), branch, and where the work queue lists it (normal | blocks <plan>).
-# #1, archived and resolved by C0, belongs to every repository.
+# The seeded issues (schema §2.4): number, pool, severity, type, Location, status (a slug of the
+# issue-state registry, AAPP::Config), plan (Target Plan / Fix), branch, and where the work queue lists
+# it (normal | blocks <plan>). #1, archived and resolved by C0, belongs to every repository.
 our @ISSUES = (
-    { n => 2, pool => 'D', sev => 'High',   type => 'CORE', at => 'src/d01.py',       status => 'Planned',   plan => 23, queue => 'normal' },
-    { n => 3, pool => 'I', sev => 'High',   type => 'CORE', at => 'src/i01.py:10-20', status => 'Incubated', queue => 'blocks 21' },
-    { n => 4, pool => 'D', sev => 'Medium', type => 'CORE', at => 'src/d09.py',       status => 'Planned',   plan => 31 },
-    { n => 5, pool => 'D', sev => 'Medium', type => 'CORE', at => 'src/d03.py',       status => 'Incubated' },
-    { n => 6, pool => 'D', sev => 'Medium', type => 'CORE', at => 'src/d03.py',       status => 'Incubated', branch => 'third/other' },
-    { n => 7, pool => 'D', sev => 'Medium', type => 'CORE', at => 'src/d05.py',       status => 'Planned',   plan => 27 },
-    { n => 8, pool => 'I', sev => 'Low',    type => 'CORE', at => 'src/i03.py',       status => 'Incubated' },
+    { n => 2, pool => 'D', sev => 'High',   type => 'CORE', at => 'src/d01.py',       status => 'planned',   plan => 23, queue => 'normal' },
+    { n => 3, pool => 'I', sev => 'High',   type => 'CORE', at => 'src/i01.py:10-20', status => 'incubated', queue => 'blocks 21' },
+    { n => 4, pool => 'D', sev => 'Medium', type => 'CORE', at => 'src/d09.py',       status => 'planned',   plan => 31 },
+    { n => 5, pool => 'D', sev => 'Medium', type => 'CORE', at => 'src/d03.py',       status => 'incubated' },
+    { n => 6, pool => 'D', sev => 'Medium', type => 'CORE', at => 'src/d03.py',       status => 'incubated', branch => 'third/other' },
+    { n => 7, pool => 'D', sev => 'Medium', type => 'CORE', at => 'src/d05.py',       status => 'planned',   plan => 27 },
+    { n => 8, pool => 'I', sev => 'Low',    type => 'CORE', at => 'src/i03.py',       status => 'incubated' },
 );
 
 # Throwaway folders for the bootstrap edge cases: one outside any repository, one repository without ledgers.
@@ -305,16 +305,17 @@ sub tdd_sections
 }
 
 # Usage     : my $text = issues_text($ledger, $day, \%plan_file, @issues)
-# Purpose   : The kit's ISSUES.md with its example rows replaced by the given seeded issues. A Status
-#             cell holds the name only until the issue-state registry exists (P-117).
-# Returns   : The text.
+# Purpose   : The kit's ISSUES.md with its example rows replaced by the given seeded issues, each Status
+#             cell written by the issue-state registry.
+# Returns   : The text; dies on a status the registry does not know.
 sub issues_text
 {
     my ( $ledger, $day, $file, @issues ) = @_;
     my @rows;
     foreach my $i (@issues) {
-        my $fix = $i->{plan} ? "[P-$i->{plan}](current/$file->{ $i->{plan} })" : '';
-        push @rows, "| #$i->{n} | `$i->{sev}` | `$i->{type}` | $day | `$i->{at}` | Seeded issue #$i->{n}. | $fix | `$i->{status}` | " . ( $i->{branch} // '' ) . ' |';
+        my $fix    = $i->{plan} ? "[P-$i->{plan}](current/$file->{ $i->{plan} })" : '';
+        my $status = AAPP::Config::issue_status_render( $i->{status} ) // die "seed: the issue-state registry has no '$i->{status}'\n";
+        push @rows, "| #$i->{n} | `$i->{sev}` | `$i->{type}` | $day | `$i->{at}` | Seeded issue #$i->{n}. | $fix | $status | " . ( $i->{branch} // '' ) . ' |';
     }
     return replace_rows( $ledger, @rows );
 }

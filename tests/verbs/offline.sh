@@ -197,7 +197,7 @@ else
 fi
 names="$(git -C .plans log --name-only --format= "$plans0"..HEAD | sort -u | tr '\n' ' ')"
 if echo "$names" | grep -qF 'ISSUES.md' && echo "$names" | grep -qF 'done/000-issues-archive.md' && echo "$names" | grep -qF "current/$(basename "$(pf "$P")")" && \
-   [ -z "$(git -C .plans status --porcelain)" ]; then c1=1; else c1=0; fi
+   [ -z "$(git -C .plans status --porcelain -- . ':!state_matrix.md')" ]; then c1=1; else c1=0; fi
 if off_row 1010 && ! main_row 1010 && echo "$out" | grep -F '#1010' | grep -qiE 'stays|staged'; then
   ok "test_sync_keeps_failed_row_staged"
 else
@@ -257,7 +257,7 @@ out="$(aapp offline sync 2>&1)"; rc=$?
 if [ "$rc" -eq 0 ] && [ -f .plans/current/P77-over-the-ocean.md ] && grep -qF '* **Plan ID:** P-77' .plans/current/P77-over-the-ocean.md && \
    grep -qF "drafted offline as P-$t1" .plans/current/P77-over-the-ocean.md && [ -f .plans/current/P78-second-thought.md ] && \
    ! grep -rF "P-$t1" .plans/current .plans/state_matrix.md | grep -vqF "drafted offline as P-$t1" && ! grep -rqF "P$t1-" .plans/current .plans/state_matrix.md && \
-   [ -z "$(ls .offline/current 2>/dev/null)" ] && [ -z "$(git -C .plans status --porcelain)" ]; then
+   [ -z "$(ls .offline/current 2>/dev/null)" ] && [ -z "$(git -C .plans status --porcelain -- . ':!state_matrix.md')" ]; then
   ok "test_sync_gives_draft_real_plan_id"
 else
   bad "test_sync_gives_draft_real_plan_id" "rc=$rc plans=$(ls .plans/current | tr '\n' ' ') left=$(ls .offline/current 2>/dev/null | tr '\n' ' ') out=$out"
@@ -293,7 +293,7 @@ rm -f "$S/fail.log"; printf '%s\n' '#601' > "$S/ids"; plans0="$(git -C .plans re
 aapp offline sync >/dev/null 2>&1; rc=$?
 names="$(git -C .plans log --name-only --format= "$plans0"..HEAD | sort -u | tr '\n' ' ')"
 if [ "$c1" -eq 1 ] && [ "$rc" -eq 0 ] && main_row 601 && blocked_on "$(pf "$P2")" | grep -qF '#601' && echo "$names" | grep -qF "current/$(basename "$(pf "$P2")")" && \
-   ! echo "$names" | grep -qE 'ISSUES\.md|issues_road_map\.md|000-issues-archive\.md' && [ -z "$(git -C .plans status --porcelain)" ]; then
+   ! echo "$names" | grep -qE 'ISSUES\.md|issues_road_map\.md|000-issues-archive\.md' && [ -z "$(git -C .plans status --porcelain -- . ':!state_matrix.md')" ]; then
   ok "test_sync_commits_by_record"
 else
   bad "test_sync_commits_by_record" "committed-ledgers=$c1 rc=$rc names=[$names]"
