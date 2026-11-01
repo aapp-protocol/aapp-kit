@@ -176,7 +176,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R89** 2026-10-31 · P-117 · `lib/AAPP/HookDispatcher.pm` · envelope as one line in bash's layout (order, ': ' and ', '); R88 compact broke 6 tests — committed
 - **R90** 2026-11-01 · P-117 · `lib/AAPP/Plan.pm` · AAPP::Plan gains carry_notes (squash notes) and integrate_wait for issue close — committed
 - **R91** 2026-11-01 · P-117 · `lib/AAPP/Constants.pm` · integrate wait bounds (10 s, 600 s) — committed
-- **R92** 2026-11-01 · P-117 · `tests/verbs/offline.sh` · offline.sh clean-status check ignores state_matrix.md (no board in Perl words) — approved (Lorand Veres)
+- **R92** 2026-11-01 · P-117 · `tests/verbs/offline.sh` · offline.sh clean-status check ignores state_matrix.md (no board in Perl words) — committed
 
 ## Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
