@@ -174,7 +174,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R87** 2026-10-31 · P-117 · `lib/AAPP/Constants.pm` · fix limits (3 files, 25 lines) and fixCollision (notice) defaults — committed
 - **R88** 2026-10-31 · P-117 · `lib/AAPP/HookDispatcher.pm` · plugin and hook envelopes sent as compact JSON (#206) — committed
 - **R89** 2026-10-31 · P-117 · `lib/AAPP/HookDispatcher.pm` · envelope as one line in bash's layout (order, ': ' and ', '); R88 compact broke 6 tests — committed
-- **R90** 2026-11-01 · P-117 · `lib/AAPP/Plan.pm` · AAPP::Plan gains carry_notes (squash notes) and integrate_wait for issue close — pending
+- **R90** 2026-11-01 · P-117 · `lib/AAPP/Plan.pm` · AAPP::Plan gains carry_notes (squash notes) and integrate_wait for issue close — approved (Lorand Veres)
 - **R91** 2026-11-01 · P-117 · `lib/AAPP/Constants.pm` · integrate wait bounds (10 s, 600 s) — pending
 
 ## Decisions
