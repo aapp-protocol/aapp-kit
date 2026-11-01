@@ -8,7 +8,8 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** ⚡ In Development
+* **Status:** 🟥 BLOCKED
+* **Blocked On:** #211 (was ⚡ In Development)
 * **Base:** `2569dc2` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P117 (plan/P117-perl-issue-and-offline-lane)
 * **Group:** P-111
