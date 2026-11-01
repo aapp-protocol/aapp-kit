@@ -123,17 +123,17 @@ The issue noun fires one event pair across **every** issue word (`log`, `hotfix`
 - [x] Task 1.2: Add the issue-state registry and `issue_status_render` to `lib/AAPP/Config.pm`, and write the seeded issue rows of `lib/AAPP/TestRepo.pm` through it (`t/core/test_repo.t` matches by name and passes unchanged).
 
 ### Phase 2: `AAPP::Runner::Issue` & Word Modules with Event Telemetry
-- [ ] Task 2.1: Implement `lib/AAPP/Runner/Issue.pm` router and word modules: `Log.pm`, `Hotfix.pm`, `Fix.pm`, `Queue.pm`, `Close.pm`, `Abort.pm`, `List.pm`.
-- [ ] Task 2.2: Implement ledger words (absorbing P-144): `Commit.pm`, `Branch.pm`, `Note.pm`.
-- [ ] Task 2.5: Name the three ledger words in `lib/docs/verbs/issue.md` (forms and effects; its test lines stay), in `templates/skills/aapp-fix/SKILL.md`, and in the `t/core/output_json.t` fixture (`aapp issue note` for `aapp refine issues … note`).
-- [ ] Task 2.3: Implement `lib/AAPP/Runner/Offline.pm` covering `mount`, `unmount`, `on`, `off`, `status`, and `sync` over `.offline/`.
-- [ ] Task 2.4: Route `issue` and `offline` in `./aapp` to `AAPP::Runner::Issue` and `AAPP::Runner::Offline`.
+- [x] Task 2.1: Implement `lib/AAPP/Runner/Issue.pm` router and word modules: `Log.pm`, `Hotfix.pm`, `Fix.pm`, `Queue.pm`, `Close.pm`, `Abort.pm`, `List.pm`.
+- [x] Task 2.2: Implement ledger words (absorbing P-144): `Commit.pm`, `Branch.pm`, `Note.pm`.
+- [x] Task 2.5: Name the three ledger words in `lib/docs/verbs/issue.md` (forms and effects; its test lines stay), in `templates/skills/aapp-fix/SKILL.md`, and in the `t/core/output_json.t` fixture (`aapp issue note` for `aapp refine issues … note`).
+- [x] Task 2.3: Implement `lib/AAPP/Runner/Offline.pm` covering `mount`, `unmount`, `on`, `off`, `status`, and `sync` over `.offline/`.
+- [x] Task 2.4: Route `issue` and `offline` in `./aapp` to `AAPP::Runner::Issue` and `AAPP::Runner::Offline`.
 
 ### Phase 3: Verification & Clean Break
-- [ ] Task 3.1: Run `prove -l` and syntax check `perl -c` across all new `lib/AAPP/Runner/Issue/*.pm` modules.
-- [ ] Task 3.2: Verify `CHANGELOG.md` updates.
-- [ ] Task 3.3: Take `issue` and `offline` off `@BASH_VERBS` in `lib/AAPP/Tests.pm` (`P-135`); the event checks waiting for them in `ported_events` must then pass.
-- [ ] Task 3.4: `t/core/event_telemetry.t` checks the `abort` event where it checked `withdraw`.
+- [x] Task 3.1: Run `prove -l` and syntax check `perl -c` across all new `lib/AAPP/Runner/Issue/*.pm` modules.
+- [x] Task 3.2: Verify `CHANGELOG.md` updates.
+- [x] Task 3.3: Take `issue` and `offline` off `@BASH_VERBS` in `lib/AAPP/Tests.pm` (`P-135`); the event checks waiting for them in `ported_events` must then pass.
+- [x] Task 3.4: `t/core/event_telemetry.t` checks the `abort` event where it checked `withdraw`.
 
 ---
 
