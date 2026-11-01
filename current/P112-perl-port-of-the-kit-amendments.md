@@ -177,6 +177,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R90** 2026-11-01 · P-117 · `lib/AAPP/Plan.pm` · AAPP::Plan gains carry_notes (squash notes) and integrate_wait for issue close — committed
 - **R91** 2026-11-01 · P-117 · `lib/AAPP/Constants.pm` · integrate wait bounds (10 s, 600 s) — committed
 - **R92** 2026-11-01 · P-117 · `tests/verbs/offline.sh` · offline.sh clean-status check ignores state_matrix.md (no board in Perl words) — committed
+- **R93** 2026-11-01 · P-117 · `lib/AAPP/Tests.pm` · event_or_die picks the last event matching every wanted field (a call dispatches several) — pending
 
 ## Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
