@@ -164,19 +164,19 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R77** 2026-10-30 · P-135 · `t/core/test_repo.t` · Pool K seeds P-54 (src/k10.py) and P-60 (src/k13.py; 13 files) for the integrate action chains, and empty_roadmap keeps its $1; see .plans/pickup/test-condensing/P135-core-tests.md — closed · landed `2569dc2`
 - **R78** 2026-10-30 · P-135 · `lib/docs/core/test_repo.md` · Pool K seeds P-54 (src/k10.py) and P-60 (src/k13.py; 13 files) for the integrate action chains, and empty_roadmap keeps its $1; see .plans/pickup/test-condensing/P135-core-tests.md — closed · landed `2569dc2`
 - **R79** 2026-10-30 · P-135 · `lib/AAPP/TestRepo.pm` · Pool K declares 13 source files, so src/k13.py (P-60's target) is seeded; R76 left it at 12 — refused: not needed: no test reads src/k13.py, and a plan may target a file not yet written
-- **R80** 2026-10-31 · P-117 · `lib/AAPP/Constants.pm` · issue lane defaults: symptom 250 chars, text 100 lines, issueFixWait 5 min, maxEmergencyHotfixes 2 — committed
-- **R81** 2026-10-31 · P-117 · `lib/AAPP/HookDispatcher.pm` · plugin_step leaves the do list to its caller, run after the word's work — committed
-- **R82** 2026-10-31 · P-117 · `lib/AAPP/Constants.pm` · DEFAULT_OFFLINE_ID_OFFSET (1000) for offline issue and plan ids — committed
-- **R83** 2026-10-31 · P-117 · `lib/AAPP/Plan.pm` · AAPP::Plan with group_merge_parent for issue close; P-119 extends it — committed
-- **R84** 2026-10-31 · P-117 · `lib/AAPP/Constants.pm` · issue sync window (15), cache max (200), list cap (20) defaults — committed
-- **R85** 2026-10-31 · P-117 · `lib/AAPP/HookDispatcher.pm` · plugin_run_do runs the running aapp (AAPP_SCRIPT_DIR), says when it cannot start — committed
-- **R86** 2026-10-31 · P-117 · `lib/AAPP/Plan.pm` · AAPP::Plan gains link_kit, write_plan_field, write_active_buffer for issue fix — committed
-- **R87** 2026-10-31 · P-117 · `lib/AAPP/Constants.pm` · fix limits (3 files, 25 lines) and fixCollision (notice) defaults — committed
-- **R88** 2026-10-31 · P-117 · `lib/AAPP/HookDispatcher.pm` · plugin and hook envelopes sent as compact JSON (#206) — committed
-- **R89** 2026-10-31 · P-117 · `lib/AAPP/HookDispatcher.pm` · envelope as one line in bash's layout (order, ': ' and ', '); R88 compact broke 6 tests — committed
-- **R90** 2026-11-01 · P-117 · `lib/AAPP/Plan.pm` · AAPP::Plan gains carry_notes (squash notes) and integrate_wait for issue close — committed
-- **R91** 2026-11-01 · P-117 · `lib/AAPP/Constants.pm` · integrate wait bounds (10 s, 600 s) — committed
-- **R92** 2026-11-01 · P-117 · `tests/verbs/offline.sh` · offline.sh clean-status check ignores state_matrix.md (no board in Perl words) — committed
+- **R80** 2026-10-31 · P-117 · `lib/AAPP/Constants.pm` · issue lane defaults: symptom 250 chars, text 100 lines, issueFixWait 5 min, maxEmergencyHotfixes 2 — closed · landed `ff35dbb`
+- **R81** 2026-10-31 · P-117 · `lib/AAPP/HookDispatcher.pm` · plugin_step leaves the do list to its caller, run after the word's work — closed · landed `ff35dbb`
+- **R82** 2026-10-31 · P-117 · `lib/AAPP/Constants.pm` · DEFAULT_OFFLINE_ID_OFFSET (1000) for offline issue and plan ids — closed · landed `ff35dbb`
+- **R83** 2026-10-31 · P-117 · `lib/AAPP/Plan.pm` · AAPP::Plan with group_merge_parent for issue close; P-119 extends it — closed · landed `ff35dbb`
+- **R84** 2026-10-31 · P-117 · `lib/AAPP/Constants.pm` · issue sync window (15), cache max (200), list cap (20) defaults — closed · landed `ff35dbb`
+- **R85** 2026-10-31 · P-117 · `lib/AAPP/HookDispatcher.pm` · plugin_run_do runs the running aapp (AAPP_SCRIPT_DIR), says when it cannot start — closed · landed `ff35dbb`
+- **R86** 2026-10-31 · P-117 · `lib/AAPP/Plan.pm` · AAPP::Plan gains link_kit, write_plan_field, write_active_buffer for issue fix — closed · landed `ff35dbb`
+- **R87** 2026-10-31 · P-117 · `lib/AAPP/Constants.pm` · fix limits (3 files, 25 lines) and fixCollision (notice) defaults — closed · landed `ff35dbb`
+- **R88** 2026-10-31 · P-117 · `lib/AAPP/HookDispatcher.pm` · plugin and hook envelopes sent as compact JSON (#206) — closed · landed `ff35dbb`
+- **R89** 2026-10-31 · P-117 · `lib/AAPP/HookDispatcher.pm` · envelope as one line in bash's layout (order, ': ' and ', '); R88 compact broke 6 tests — closed · landed `ff35dbb`
+- **R90** 2026-11-01 · P-117 · `lib/AAPP/Plan.pm` · AAPP::Plan gains carry_notes (squash notes) and integrate_wait for issue close — closed · landed `ff35dbb`
+- **R91** 2026-11-01 · P-117 · `lib/AAPP/Constants.pm` · integrate wait bounds (10 s, 600 s) — closed · landed `ff35dbb`
+- **R92** 2026-11-01 · P-117 · `tests/verbs/offline.sh` · offline.sh clean-status check ignores state_matrix.md (no board in Perl words) — closed · landed `ff35dbb`
 - **R93** 2026-11-01 · P-117 · `lib/AAPP/Tests.pm` · event_or_die picks the last event matching every wanted field (a call dispatches several) — refused: file alredy in the plan
 
 ## Decisions

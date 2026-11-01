@@ -8,12 +8,12 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Emergency Hotfixes:** #212
 * **Base:** `2569dc2` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P117 (plan/P117-perl-issue-and-offline-lane)
 * **Group:** P-111
-* **Commits:** `107f4e0` (plan/P117-perl-issue-and-offline-lane), `aa96695` (plan/P117-perl-issue-and-offline-lane), `9628d51` (plan/P117-perl-issue-and-offline-lane), `87d4cea` (plan/P117-perl-issue-and-offline-lane), `71d8dc8` (plan/P117-perl-issue-and-offline-lane), `db80aa3` (plan/P117-perl-issue-and-offline-lane), `aa44a7a` (plan/P117-perl-issue-and-offline-lane), `a50afda` (plan/P117-perl-issue-and-offline-lane), `1f4f89c` (plan/P117-perl-issue-and-offline-lane), `4f9a7d4` (plan/P117-perl-issue-and-offline-lane), `e3fd020` (plan/P117-perl-issue-and-offline-lane), `842cb48` (plan/P117-perl-issue-and-offline-lane), `e3db1aa` (plan/P117-perl-issue-and-offline-lane), `d01f603` (plan/P117-perl-issue-and-offline-lane), `9352dc5` (plan/P117-perl-issue-and-offline-lane), `86e8f1f` (plan/P117-perl-issue-and-offline-lane), `19e67a1` (plan/P117-perl-issue-and-offline-lane)
+* **Commits:** `ff35dbb` (feature/perl-port-of-the-kit)
 <!-- AAPP-PROTOCOL:START v1.0.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -167,9 +167,37 @@ The issue noun fires one event pair across **every** issue word (`log`, `hotfix`
 - [ ] `lib/docs/verbs/issue.md` -> Forms and effects of `issue commit`, `branch`, `note` in place of `aapp refine issues`; test lines unchanged.
 - [ ] `templates/skills/aapp-fix/SKILL.md` -> `aapp issue branch` in place of `aapp refine issues … branch`.
 - [ ] `t/core/output_json.t` -> Fixture only: `aapp issue note` in place of `aapp refine issues … note`.
+- [x] `lib/AAPP/Constants.pm` -> R80 (by P-117)
+- [x] `lib/AAPP/HookDispatcher.pm` -> R81 (by P-117)
+- [x] `lib/AAPP/Constants.pm` -> R82 (by P-117)
+- [x] `lib/AAPP/Plan.pm` -> R83 (by P-117)
+- [x] `lib/AAPP/Constants.pm` -> R84 (by P-117)
+- [x] `lib/AAPP/HookDispatcher.pm` -> R85 (by P-117)
+- [x] `lib/AAPP/Plan.pm` -> R86 (by P-117)
+- [x] `lib/AAPP/Constants.pm` -> R87 (by P-117)
+- [x] `lib/AAPP/HookDispatcher.pm` -> R88 (by P-117)
+- [x] `lib/AAPP/HookDispatcher.pm` -> R89 (by P-117)
+- [x] `lib/AAPP/Plan.pm` -> R90 (by P-117)
+- [x] `lib/AAPP/Constants.pm` -> R91 (by P-117)
+- [x] `tests/verbs/offline.sh` -> R92 (by P-117)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/docs/core/` -> Core contracts stay as they are; of `lib/docs/verbs/` only `issue.md` changes.
+
+### Amendments
+- R80 2026-11-01 · `lib/AAPP/Constants.pm` · issue lane defaults: symptom 250 chars, text 100 lines, issueFixWait 5 min, maxEmergencyHotfixes 2 (by P-117, landed `ff35dbb`)
+- R81 2026-11-01 · `lib/AAPP/HookDispatcher.pm` · plugin_step leaves the do list to its caller, run after the word's work (by P-117, landed `ff35dbb`)
+- R82 2026-11-01 · `lib/AAPP/Constants.pm` · DEFAULT_OFFLINE_ID_OFFSET (1000) for offline issue and plan ids (by P-117, landed `ff35dbb`)
+- R83 2026-11-01 · `lib/AAPP/Plan.pm` · AAPP::Plan with group_merge_parent for issue close; P-119 extends it (by P-117, landed `ff35dbb`)
+- R84 2026-11-01 · `lib/AAPP/Constants.pm` · issue sync window (15), cache max (200), list cap (20) defaults (by P-117, landed `ff35dbb`)
+- R85 2026-11-01 · `lib/AAPP/HookDispatcher.pm` · plugin_run_do runs the running aapp (AAPP_SCRIPT_DIR), says when it cannot start (by P-117, landed `ff35dbb`)
+- R86 2026-11-01 · `lib/AAPP/Plan.pm` · AAPP::Plan gains link_kit, write_plan_field, write_active_buffer for issue fix (by P-117, landed `ff35dbb`)
+- R87 2026-11-01 · `lib/AAPP/Constants.pm` · fix limits (3 files, 25 lines) and fixCollision (notice) defaults (by P-117, landed `ff35dbb`)
+- R88 2026-11-01 · `lib/AAPP/HookDispatcher.pm` · plugin and hook envelopes sent as compact JSON (#206) (by P-117, landed `ff35dbb`)
+- R89 2026-11-01 · `lib/AAPP/HookDispatcher.pm` · envelope as one line in bash's layout (order, ': ' and ', '); R88 compact broke 6 tests (by P-117, landed `ff35dbb`)
+- R90 2026-11-01 · `lib/AAPP/Plan.pm` · AAPP::Plan gains carry_notes (squash notes) and integrate_wait for issue close (by P-117, landed `ff35dbb`)
+- R91 2026-11-01 · `lib/AAPP/Constants.pm` · integrate wait bounds (10 s, 600 s) (by P-117, landed `ff35dbb`)
+- R92 2026-11-01 · `tests/verbs/offline.sh` · offline.sh clean-status check ignores state_matrix.md (no board in Perl words) (by P-117, landed `ff35dbb`)
 
 ---
 
@@ -179,6 +207,7 @@ The issue noun fires one event pair across **every** issue word (`log`, `hotfix`
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-01:** Plan implementation completed and archived to done/.
 * **2026-11-01:** Deviation: `lib/AAPP/Tests.pm` also changes `event_or_die`: it picks the last event holding every field wanted, as `issue close` dispatches the tracker's step, then the `post-issue` hook.
 * **2026-11-01:** Deviation: `aapp` is not edited; it routes `issue` and `offline` to `lib/AAPP/Runner/<Verb>.pm` once the file exists.
 * **2026-11-01:** Deviation: `lib/cmd_issue.sh` and `lib/cmd_offline.sh` stay as they are; the bash verbs still calling them use their own functions until `P-122`.
