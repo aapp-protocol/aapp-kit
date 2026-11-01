@@ -8,8 +8,9 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** 🔷 Frozen
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `9baf4ab` (feature/perl-port-of-the-kit)
+* **Worktree:** .workspace/P118 (plan/P118-perl-readonly-verbs)
 * **Group:** P-111
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v1.0.0 -->
@@ -164,6 +165,7 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.4:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-01:** Plan activated into ⚡ In Development via start.
 * **2026-11-01:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-01:** Refined §2.3 Help Engine design: top documentation hint, 4 balanced tiers, 6 core examples, and clean ingress filtering for per-verb CLI help.
 * **2026-11-01:** Removes `aapp` and `lib/AAPP/Tests.pm` from Target Files to eliminate collision with P-117, enabling parallel execution; Tasks 2.3 and 3.4 use P-112 amendments.
