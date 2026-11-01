@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #212 | `High` | `CORE` | 2026-11-01 | `lib/verbs.tsv`, `tests/verb_contracts_test.sh` | aapp test is tiered daily and the skill-index check wants one row per skill; both fail on the streamlined AGENTS.md | blocks [P-117](current/P117-perl-issue-and-offline-lane.md) | 🟡 `Incubated` |  |
 | #210 | `Medium` | `CORE` | 2026-10-31 | `lib/AAPP/HookDispatcher.pm` | Perl execute_with_watchdog writes a plugin's stdin payload raw, not UTF-8: non-ASCII text (é) reaches the plugin as a broken byte |  | 🟡 `Incubated` |  |
 | #209 | `Low` | `HOOK` | 2026-10-31 | `lib/AAPP/Hooks/CommitMsg.pm:261` | Perl commit-msg hook runs git stripspace through a shell (backticks with a redirect), starting sh on every commit |  | 🟡 `Incubated` |  |
 | #208 | `Low` | `HOOK` | 2026-10-31 | `lib/AAPP/Hooks/CommitMsg.pm` | Perl commit-msg hook refuses a message without any event; the spec has no event for it and wrongly ties commits.decorate to its tests |  | 🟡 `Incubated` |  |

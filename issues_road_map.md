@@ -9,6 +9,7 @@
 ---
 
 ## 🧱 Plan Blockers
+- [ ] #212 -> aapp test is tiered daily and the skill-index check wants one row per skill; both fail on the streamlined AGENTS.md (blocks P-117)
 
 ## 📋 Queued
 ### 🔺 Urgent
