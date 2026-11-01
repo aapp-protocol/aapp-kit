@@ -2104,13 +2104,24 @@ sub _seed_issue_counter
     return ( RETURN_OK, $next );
 }
 
+# Usage     : my $value = _counter_setting('aapp.issueId')
+# Purpose   : A counter's setting as git holds it now: another process may have moved it since this one
+#             read its settings, so it is never taken from AAPP::Config's cache.
+# Returns   : The value, or undef when unset.
+sub _counter_setting
+{
+    my ($key) = @_;
+    my ( $ok, $out ) = AAPP::Paths::git_capture( 'config', '--get', $key );
+    return $ok ? $out =~ s/\s+\z//r : undef;
+}
+
 # Usage     : my ($rc, $current) = _counter($key, $label, $seeder)
 # Purpose   : A counter's current value: the setting, the seeder's answer when unset (1 without one).
 # Returns   : (RETURN_OK, $n), or (RETURN_ERROR) after an [ ERROR ] line when the setting is not a whole number.
 sub _counter
 {
     my ( $key, $label, $seeder ) = @_;
-    my $cur = AAPP::Config::get($key);
+    my $cur = _counter_setting($key);
     if ( !defined $cur || $cur eq '' ) {
         if ( defined $seeder ) {
             return $seeder->();
@@ -2169,7 +2180,7 @@ sub _allocate_id
             # Ratchet the local counter past the issued id so the fallback never regresses
             my $issued = $norm_id =~ s/^\Q$prefix\E//r;
             if ( $issued =~ /^[0-9]+$/ ) {
-                my $cur = AAPP::Config::get($key);
+                my $cur = _counter_setting($key);
                 $cur = 0 if !defined $cur || $cur !~ /^[0-9]+$/;
                 if ( $issued >= $cur ) {
                     AAPP::Config::set( $key, $issued + 1 );
