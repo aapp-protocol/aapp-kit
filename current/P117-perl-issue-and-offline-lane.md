@@ -178,6 +178,8 @@ The issue noun fires one event pair across **every** issue word (`log`, `hotfix`
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-01:** Deviation: `aapp` is not edited; it routes `issue` and `offline` to `lib/AAPP/Runner/<Verb>.pm` once the file exists.
+* **2026-11-01:** Deviation: `lib/cmd_issue.sh` and `lib/cmd_offline.sh` stay as they are; the bash verbs still calling them use their own functions until `P-122`.
 * **2026-10-31:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-10-31:** The ledger words land complete: `issue.md`, the `aapp-fix` skill and the `output_json.t` fixture name them; tests with `P-125`, user docs with `P-137` (F15).
 * **2026-10-31:** Takes the `withdraw` check of `t/core/event_telemetry.t`, renamed `abort` with the event (F14).
