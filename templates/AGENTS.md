@@ -1,6 +1,9 @@
-# Project Rules: [Project Name]
+# Agent Instructions: Asymmetric Planning Protocol (AAPP)
 
-See `.agents/CODEMAP.md` (or `CODEMAP.md` at the repo root) before assuming where a concern lives -- it names the canonical owner for path resolution, configuration parsing, and module boundaries.
+These instructions govern how AI agents plan, implement, and commit changes using the AAPP workflow.
+
+- **Project Rules, Build & Tests**: See [`.agents/PROJECT.MD`](PROJECT.MD) (or `PROJECT.MD` at repo root) for how this specific project is built, formatted, and tested.
+- **Module Boundaries & Architecture**: See [`.agents/CODEMAP.md`](CODEMAP.md) (or `CODEMAP.md` at repo root) before assuming where a concern lives -- it names the canonical owner for path resolution, configuration parsing, and module boundaries.
 
 ---
 
@@ -20,7 +23,7 @@ See `.agents/CODEMAP.md` (or `CODEMAP.md` at the repo root) before assuming wher
   - **No active plan (a direct fix), or `aapp.changelogMode = commit`:** the commit itself must change `CHANGELOG.md`.
 - **Commit mode (`aapp.commitMode`):** `atomic` (default) means a plan is **one commit**: after the first `aapp commit`, fold further changes in with `aapp commit amend` (a second commit is refused). `microcommits` allows several. The plan header records both modes; never edit those fields by hand.
   - **Never leave a change out to keep the changelog short:** in `plan` mode one entry covers all of a plan's commits; in `commit` mode and for direct fixes each code commit adds its own line. Condensing is done at release time.
-- **For Code Changes:** You MUST run syntax checks, build steps, and automated tests BEFORE updating `CHANGELOG.md`.
+- **For Code Changes:** You MUST run syntax checks, build steps, and automated tests (as specified in `.agents/PROJECT.MD`) BEFORE updating `CHANGELOG.md`.
 - **For Rules & Internal Config (`.agents/*`):** Do NOT update `CHANGELOG.md`.
 - **Changelog Single-Line Bullet Invariant**: When updating `CHANGELOG.md`, follow Keep a Changelog format: place entries under `## [Unreleased]` or version headers, categorize by `### Added`, `### Changed`, `### Fixed`, etc. Every entry MUST be a concise, single-line bullet starting with `- ` (strictly <= 300 characters, configurable via `git config aapp.changelogMaxLen`). Unbulleted continuation lines and multi-line indented paragraphs are strictly prohibited.
 
@@ -44,12 +47,6 @@ Attribution mode is governed by repository configuration (`git config aapp.aiAtt
 | `strict` | `aapp ai strict` | **Autonomous agent trace.** Every commit must carry valid emailless semantic trailers. Notes attach in parallel when provided or when `aapp.aiNotes=true`. |
 | `notes` | `aapp ai notes` | **Private-first attribution.** Leaves commit messages pristine and human-only; records attribution metadata in `refs/notes/ai`. |
 
-#### 📝 Parallel Git Notes (Hand-in-Hand or Independent)
-Git notes are out-of-band metadata (`refs/notes/ai` for AI audit traces and `refs/notes/commits` for review/developer context) that operate orthogonally to commit message trailers:
-- **Hand-in-Hand**: Run `aapp ai strict` (or `lax`) and enable parallel notes via `aapp ai notes on` (or pass `note "<text>"` to `aapp commit`). Commits receive public trailers AND an immutable audit trace in `refs/notes/ai`.
-- **Private Compliance**: Run `aapp ai none` with `aapp ai notes on`. Commit messages remain 100% human and clean, while internal audit traces are recorded in `refs/notes/ai`.
-- **Independent Context**: Any commit across all modes can attach developer review notes via `aapp commit ... note "<text>"` or `aapp note stage`.
-
 #### 🏷️ Semantic Trailer Standard (`lax` and `strict` modes)
 When operating with public semantic trailers (`lax` or `strict`), AI commits MUST carry semantic, emailless trailers. **Synthetic or fake email addresses (`Co-authored-by: Agent <email>`) are strictly forbidden** to prevent GitHub account hijacking and spoofing:
 
@@ -64,6 +61,8 @@ AI-Model: <Model ID>
 | Claude Code | `AI-Agent: Claude`<br>`AI-Vendor: Anthropic`<br>`AI-Model: claude-3-5-sonnet-20241022` |
 | Antigravity | `AI-Agent: Antigravity`<br>`AI-Vendor: Google`<br>`AI-Model: gemini-1.5-pro` |
 
+- **Notes Mode (`notes`)**: When operating with `aapp.aiAttribution` set to `notes`, commit messages remain 100% human-authored; private audit traces are recorded in `refs/notes/ai`.
+
 #### 📏 Numeric Commit Conciseness & Structure Invariant
 - **Subject Length**: Commit subject lines must not exceed `72` characters (configurable via `git config aapp.subjectMaxLen`).
 - **Imperative Mood**: Write subject lines in the imperative mood (e.g. `feat: add ...`, `fix: handle ...`).
@@ -71,15 +70,6 @@ AI-Model: <Model ID>
 - **Line Width**: No individual line in the commit body may exceed `100` characters (configurable via `git config aapp.commitLineMaxLen`), with exceptions for lines containing unbroken URLs.
 - **Body Volume**: Total commit body volume must not exceed `1,200` characters (configurable via `git config aapp.bodyMaxLen`) and `20` lines (configurable via `git config aapp.maxBodyLines`), excluding trailing metadata/trailers.
 - **Concise Scope**: Explain *why* and *what*, leaving detailed architectural design to `.plans/current/<plan>.md`.
-
-#### ⚖️ Commit vs. Notes Asymmetry
-- **Trailers are primary**: They become immutable parts of the commit object, survive `git cherry-pick`, `git rebase`, and display natively on GitHub/GitLab without requiring special push refspecs.
-- **Notes are opt-in and local-first**: Notes keep commit messages pristine for internal or private benchmarking. Notes require explicit push refspecs (`+refs/notes/*:refs/notes/*`), merge strategies (`cat_sort_uniq`), and `notes.rewriteRef=refs/notes/commits` to persist across amends and rebases.
-
-#### 📝 Staged Note Protocol (`notes` mode)
-When operating in `notes` mode, an agent or developer customizes attribution by pre-staging a note buffer before `git commit`:
-- Note buffer path: `$(git rev-parse --git-path aapp_pending_note).<message-sha256>`
-- `aapp-post-commit` automatically matches the commit body hash, attaches the note via `git notes add -f -F`, and unlinks the buffer on success (`&&`).
 
 ### 🎯 Plan-Bound Commit Helper (`aapp commit`)
 When executing an active plan (`⚡ In Development`), autonomous agents should use the plan-bound commit helper (`aapp commit "<msg>" [agent <A> vendor <V> model <M>] [note "<text>"]`) rather than raw `git commit`. The helper commits staged code, completes required attribution trailers, records `sha (branch)` in the active plan's header, and commits the plan file alone. If a raw `git commit` is made, agents can repair the record with `aapp commit adopt <sha>...`.
@@ -159,32 +149,16 @@ The workspace tracks two separate phases. Routing an item into the wrong lane co
 - **Pair 5 Self-Protection Rule**: When declaring `### 📂 Target Files`, never list files matching Guard Section 2 self-protection (`.githooks/*`, `.agents/skills/aapp-*`, `.claude/settings*`, `.cursor/rules/*`). Pair 5 of the planning-health engine mechanically blocks any blueprint violating this rule.
 
 ---
-### ⬆️ Promotion: an Issue becoming a Plan is a normal path
-The lanes are separate, **not sealed**. A fix too large to simply *do* deserves a proper blueprint. This is not an exception or an escalation — it is ordinary engineering, and for a wide code touch it is the **expected** path, because a locked Blast Radius is exactly what you want around a big refactor.
+### ⬆️ Promotion: Promoting an Issue to a Plan
+A fix too large or complex for a direct patch is promoted to a canonical blueprint:
+- **When to promote**: The fix touches several modules, needs a locked Blast Radius, carries architectural design decisions, spans multiple sessions, or is a refactor rather than a patch.
+- **When NOT to promote**: Small, obvious bug fixes remain direct fixes via `/aapp-fix #<num>` (`aapp issue fix <num>`). Mid-execution blockers use `aapp issue hotfix`.
+- **How promotion works**:
+  1. The issue is never deleted from `ISSUES.md`: run `aapp draft <slug> issue <num>` (never edit ledger tables by hand). It scaffolds the blueprint, links the issue, and marks the issue 🔵 `Planned`.
+  2. The issue stays open until the fix is verified and the plan is archived via `aapp done` (which relocates the issue row to `done/000-issues-archive.md` and prunes `issues_road_map.md` automatically).
+  3. For plans that also sort secondary issues, register them before completion via `aapp refine <plan-id> closes <num>`.
+- **Visibility & Execution Gate**: Report plainly: *"Promoted #<num> to draft plan P-<id> due to multi-module scope."* Drafting is free and confers no commit rights; **`freeze` is the gate** where the design is locked and code execution begins.
 
-**Take this path when it fits. Do not ask permission to draft.** Drafting is free: the blueprint lands in the Incubator unfrozen, carrying Open Questions, conferring no execution rights. The human reviews it there, and nothing reaches the code until `freeze`. Asking before drafting just asks twice.
-
-- **Promote when the fix** touches several modules, needs a locked Blast Radius, carries real design decisions, spans more than one session, or is a refactor rather than a patch.
-- **Do not promote** a small, obvious fix: one that meets none of the criteria above, however many lines it changes. Just make it with `/aapp-fix #<num>` (`aapp issue fix <num>`): a temporary mini plan that confines and records the fix (`aapp commit "<msg>" changelog "<what the fix changed>"`, which writes its changelog entry at the first commit, then `aapp issue close <num>`). Its files come from the issue's Location; `file <path>` only adds one the log does not name. Every fix is made in its own worktree, `.workspace/fix-<num>`, and `close` lands it as one commit. Fixes go one at a time: `fix` waits (printing each wait) while another is open, up to `aapp.issueFixWait` minutes, so run it with a tool timeout longer than that.
-- A *blocking* bug hit mid-execution is a different case — use `aapp issue hotfix` (see *Issue Escape Triage*), not a promotion.
-
-**How promotion works:**
-1. The issue is **never deleted or moved out of `.plans/ISSUES.md`**. It stays the record of *what is wrong*; the plan becomes the record of *how it will be fixed*.
-2. Run `aapp draft <slug> issue <num>` (the id without the `#`: a number or a tracker's key). In its one commit it scaffolds the blueprint, puts `#<num>` in the plan's `**Target Issue / Milestone:**` field, links the blueprint in the issue's *Target Plan / Fix* cell and sets the issue's status to 🔵 `Planned`. Never make these edits by hand.
-3. **The issue stays open** in `ISSUES.md` until the fix ships; if it was queued, its line stays on the work queue.
-4. `aapp draft` registers the plan in `state_matrix.md` like any other. Renaming a plan later (`aapp refine <id> slug <new-slug>`) and archiving it (`aapp done`) repair the issue links that point at it.
-5. Close the issue only when the fix is verified and the plan is archived via `done`. `aapp done` relocates the Target Issue row to `.plans/done/000-issues-archive.md` and prunes `issues_road_map.md` in the same commit. For a direct fix with no plan, run `aapp issue close <num> [sha <sha>] [summary "<text>"]` instead of editing the tables by hand.
-6. **A plan that also sorts other issues says so before `done`:** `aapp refine <plan-id> closes <num>` for each one (`remove` takes it off). `aapp done` then closes them with the plan's commit. Never close such an issue by hand after the plan lands, and never make it the plan's `Target Issue`: that is for the issue the plan was made for.
-
-**Visibility, not permission.** Promote when it fits, then **say plainly what you did and why** — "ISSUE-004 touches four modules and the parser contract, so I promoted it to a draft blueprint." The human can refine, abort, or ignore it; a draft costs nothing. What you must never do is promote *silently*.
-
-**Promotion does not touch the queue.** Promoting changes *how* an issue gets fixed, never *whether* it is cleared for work: that stays the human's call.
-
-**Ask only when the size is genuinely ambiguous** — a fix that could reasonably go either way. Default to proceeding.
-
-**One hard exception — blocking bugs.** If the bug halts work already in flight *and* the fix is substantial, promotion is **never** automatic: stop, block the in-flight plan, and ask. See *Issue Escape Triage*.
-
-> **Where the real gates are:** drafting is free, **`freeze` is the gate** — that is where a plan becomes executable and the pre-commit hook starts enforcing its Blast Radius. Likewise, amending an *already frozen* plan needs explicit approval, because that changes what the hook permits in the working tree. Gate what becomes executable, not what gets written down.
 
 
 ## 🤖 Asymmetric Planning Protocol (AAPP) & Universal Skills
@@ -198,68 +172,42 @@ All planning and architectural tracking operates in the isolated `.plans/` workt
 
 `/aapp` starts a session: it reads this file in full and runs the status briefing; run it again after the conversation was summarised. A verb's syntax comes from `aapp help <verb>`, at the moment of use.
 
-### 🧭 Skill Index
-Each workflow below is a skill. Its instructions are in `.agents/skills/<name>/SKILL.md`; when running the workflow, follow that file, whether or not your tool lists skills.
+## 🧰 CLI Reference & Skill Index
+Every chore has a verb; use it instead of editing ledgers or running git on `.plans` by hand. **Never run raw `git` in the plans worktree**: lifecycle verbs commit their own changes, and plan edits are committed with `aapp refine`. Follow skill instructions in `.agents/skills/<name>/SKILL.md` when executing multi-step workflows.
 
-| Slash Command | When to use it |
-| :--- | :--- |
-| `/aapp` | At the start of a session: full rules and status briefing |
-| `/aapp-status` | Later in a session: the four-pillar briefing alone |
-| `/aapp-digest` | Work one idea or issue toward a blueprint |
-| `/aapp-plan` | Plan a feature or change as a canonical blueprint; inspect a plan |
-| `/plan` | The same as `/aapp-plan` |
-| `/aapp-tdd` | Declare a plan's failing tests before freeze |
-| `/aapp-review` | Review a plan: its RFC in design, signed findings in development |
-| `/aapp-freeze` | Lock a plan's design and Blast Radius |
-| `/aapp-start` | Activate a frozen plan and begin its §3 |
-| `/aapp-done` | Archive an implemented plan |
-| `/aapp-fix` | Fix one logged issue through a mini plan |
-| `/aapp-pause` | Emergency brake, and resume |
-| `/aapp-release` | Release pre-flight verification |
-
-After `aapp start` or `aapp freeze-start` succeeds, begin the plan's §3 at once, failing tests first when the plan declares them; do not ask for a second confirmation.
-
----
-
-## 🧰 CLI Reference
-Every chore has a verb; use it instead of editing ledgers or running git on `.plans` by hand. **Never run raw `git` in the plans worktree**: lifecycle verbs commit their own changes, and plan edits are committed with `aapp refine`.
-
-| Verb | Purpose |
-| :--- | :--- |
-| `aapp help` | The catalog of verbs. `aapp help <verb>` prints one verb's arguments; run it before a verb's first use in a session |
-| `aapp status` | Four-pillar briefing (Shipped, Issues, Plans, Pickup) |
-| `aapp draft` | Claim a Plan ID, scaffold the blueprint, register and commit it; can promote an issue |
-| `aapp refine` | Commit an edit to an active plan. Also: rename a plan (`slug`), block it on an issue or unblock it by hand (`blocked`, `unblocked`), move it into a group (`group`), commit a hand-made edit of `pickup.md` (`aapp refine pickup`) or of existing issue rows (`aapp refine issues`), and with `aapp refine issues` name an issue's branch (`branch`) or add a note kept outside Git (`note`) |
-| `aapp tdd` | Inject failure-test sections into a plan before freeze |
-| `aapp plan` | Planning switchboard. `aapp plan abort` abandons a plan: archived to `aborted/`, its worktree and branch removed, its issue stays open (🟡 `Incubated`); run it from the main checkout, only when the human asks |
-| `aapp plan-status` | Read-only plan matrix or one plan's details |
-| `aapp review` | A plan's review. In design: `aapp review draft <id>` writes its RFC (local). In development: `aapp review flag` signs a finding into §7; the implementer answers from the plan's checkout with `aapp review fix` (a task in §8), `fix done` or `fix decline "<reason>"`; `aapp review check` lists what is open (exit 1, for a `pre-done` gate) |
-| `aapp matrix` | Re-derive (or audit) `state_matrix.md` from plan Status lines |
-| `aapp freeze` | Lock design and Blast Radius |
-| `aapp start` | Activate a frozen plan for implementation; with `aapp.planWorktrees = on`, in its own branch and worktree |
-| `aapp freeze-start` | Freeze and start in one step |
-| `aapp done` | Archive an implemented plan; closes its Target Issue |
-| `aapp commit` | Plan-bound code commit with attribution; records the SHA in the plan and writes its declared changelog entry |
-| `aapp active` | Show or set the active plan buffer |
-| `aapp note` | Stage, inspect, push or pull git notes |
-| `aapp issue` | The issue lane. `aapp issue log` logs an issue: the id and the row in `ISSUES.md`, in one commit (no road-map line; a person clears it for work with `aapp issue queue <num>`). `aapp issue list` lists the open ones; `aapp issue list note` shows one with its description and notes. `aapp issue queue` clears an issue for work: a person's command, never run it yourself. `aapp issue hotfix`, from a plan's worktree, logs a blocking bug, queues it and blocks the plan. `aapp issue fix`, run from the main checkout, opens (or drops), for a queued issue or a plan blocker only, a temporary mini plan for one fix, one at a time, in its own worktree `.workspace/fix-<num>` (skill: `/aapp-fix`); files beyond Location require a reason (`file <path> "<why>"`), and fixes are held to size limits (at most 3 files, `aapp.fixMaxFiles`, and 25 lines, `aapp.fixMaxLines`). `aapp issue close` closes a fixed issue. `aapp issue abort` withdraws an issue that is wrong or unwanted, with its plan or open mini plan: never use `issue close` for this (it records a fix); only when the human asks |
-| `aapp offline` | What is staged in `.offline` while the team's provider is unreachable (issues and draft plans under temporary ids); `aapp offline sync` publishes it. When `aapp issue log` or `aapp draft` says an item was staged offline, carry on with the temporary id and report it; never edit files under `.offline/` by hand |
-| `aapp companion` | Cross-repository companion bridge across 3 topologies (`checkout`, `worktree`, `clone`); delegates write guards per G1; bounded push & offline status |
-| `aapp test` | Run the kit's test suites |
-| `aapp ai` | Inspect or switch the attribution mode |
+| Verb | Skill / Shortcut | Purpose |
+| :--- | :--- | :--- |
+| `aapp help` | — | The catalog of verbs. `aapp help <verb>` prints arguments and effects. |
+| `aapp status` | `/aapp`, `/aapp-status` | Four-pillar briefing (Shipped, Issues, Plans, Pickup). `/aapp` runs briefing at session start. |
+| `aapp draft` | `/aapp-digest` | Claim a Plan ID, scaffold blueprint, register and commit it; can promote an issue. |
+| `aapp refine` | — | Commit an edit to an active plan (`slug`, `blocked`, `unblocked`, `group`, `closes`, `pickup`, `issues`). |
+| `aapp tdd` | `/aapp-tdd` | Inject failure-test sections into an incubator blueprint before freeze. |
+| `aapp plan` | `/aapp-plan`, `/plan` | Planning switchboard. `aapp plan abort` abandons a plan (archived to `aborted/`). |
+| `aapp plan-status` | — | Read-only plan matrix or one plan's details. |
+| `aapp review` | `/aapp-review` | Plan review: `draft` writes RFC; `flag` signs finding; `fix` addresses tasks; `check` audits. |
+| `aapp matrix` | — | Re-derive (or audit) `state_matrix.md` from plan Status lines (retires in P-122). |
+| `aapp freeze` | `/aapp-freeze` | Lock design and Blast Radius. |
+| `aapp start` | `/aapp-start` | Activate a frozen plan for implementation in its own worktree. Begin §3 immediately upon success. |
+| `aapp freeze-start` | — | Freeze and start in one step. Begin implementation immediately upon success. |
+| `aapp done` | `/aapp-done` | Archive an implemented plan and close its Target Issue. |
+| `aapp commit` | — | Plan-bound code commit with attribution trailers; writes declared changelog entry. |
+| `aapp active` | — | Show or set the active plan buffer. |
+| `aapp note` | — | Stage, inspect, push, or pull git notes. |
+| `aapp issue` | `/aapp-fix` | Issue lane: `log` records an issue; `list` shows open issues; `queue` clears for work (human only); `hotfix` logs a blocker; `fix` opens mini plan in `.workspace/fix-<num>`; `close` closes fixed issue. |
+| `aapp offline` | — | Inspect or sync items staged in `.offline` while remote provider is unreachable. |
+| `aapp pause` | `/aapp-pause` | Emergency brake: `on` quarantines work into stashes; `off` (or `resume`) unpauses. |
+| `aapp release` | `/aapp-release` | Milestone release verification and changelog rollup. |
+| `aapp companion` | — | Cross-repository companion bridge across checkout/worktree/clone topologies. |
+| `aapp ai` | — | Inspect or switch the attribution mode (`none`, `lax`, `strict`, `notes`). |
 
 Arguments of a verb: `aapp help <verb>` (the same as `aapp <verb> help`). Its refusals and effects too: `aapp help <verb> full`. Full catalog: `aapp help`.
 
 ---
 
-## 🛑 Master Emergency Brake & Hibernate/Wake Protocol ("Hibernate & Wake")
-When switching focus across projects, stepping away from the desk, or preventing accidental cross-window collisions:
-- **Zero Daily Friction**: Zero overhead during normal active development.
-- **Dynamic Multi-Worktree Stash Quarantine**: In-flight code across all mounted worktrees (`git worktree list --porcelain`) is quarantined into named, SHA-addressed stashes (`aapp-pause-<timestamp>:<branch>`), leaving all working trees clean.
-- **State Buffer Scope**: Defaults to `$(git rev-parse --git-common-dir)/aapp_paused` (uncommitted, shared across all linked worktrees). Optional `shared` commits `.plans/PAUSED.md` for remote team freeze.
-- **Cross-Medium Hook Realism ("Uncommittable, Not Untouchable")**: For sessions rooted in this repository, Layer 1 (`blast-radius-guard`) intercepts write tools before disk touches. For external or companion chat sessions rooted elsewhere, Layer 2 (`pre-commit`) serves as the strict, inescapable gate that rejects any commit touching codebase files.
-- **Permitted Paths While Paused**: Only `.plans/` reflections (`pickup*`, `ISSUES.md`, `issues*`, `current/*`) are permitted. All writes to codebase files, `.agents/*` control plane, templates, or hooks are strictly blocked.
-- **Emergency Escape Hatches**: `SKIP_BLAST_RADIUS=1` bypasses Layer 1 and Layer 2; `git commit --no-verify` bypasses Layer 2. Stashes are recoverable manually via `git stash list` and `git stash apply <sha>`.
+## 🛑 Master Emergency Brake & Hibernate Protocol
+- **Repository Paused Invariant**: When paused (`.plans/PAUSED.md` or git paused buffer exists), all edits to codebase files, `.agents/*`, and hooks are strictly blocked. Only `.plans/` reflections (`pickup*`, `ISSUES.md`, `current/*`) are readable.
+- **Agent Behavior**: Never attempt to work around a pause or bypass hooks with `--no-verify`. Report paused status and wait for `/aapp-pause resume` (`aapp pause off`).
+- **Quarantined Work**: In-flight uncommitted work across mounted worktrees is quarantined into stashes automatically during pause and restored on resume.
 
 ---
 
