@@ -178,6 +178,7 @@ The issue noun fires one event pair across **every** issue word (`log`, `hotfix`
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-01:** Deviation: `lib/AAPP/Tests.pm` also changes `event_or_die`: it picks the last event holding every field wanted, as `issue close` dispatches the tracker's step, then the `post-issue` hook.
 * **2026-11-01:** Deviation: `aapp` is not edited; it routes `issue` and `offline` to `lib/AAPP/Runner/<Verb>.pm` once the file exists.
 * **2026-11-01:** Deviation: `lib/cmd_issue.sh` and `lib/cmd_offline.sh` stay as they are; the bash verbs still calling them use their own functions until `P-122`.
 * **2026-10-31:** Plan frozen and activated into ⚡ In Development via freeze-start.
