@@ -71,9 +71,40 @@ Ports `cmd_status` from `lib/cmd_status.sh`:
 - A queued plan ID that is not in `.plans/current/` is a notice in the briefing.
 
 ### 2.3 `AAPP::Runner::Help` (`lib/AAPP/Runner/Help.pm`) — `aapp help` (`lib/cmd_help.sh`, 176 lines)
-Ports `cmd_help` from `lib/cmd_help.sh`:
+Ports `cmd_help` from `lib/cmd_help.sh` into `lib/AAPP/Runner/Help.pm`:
 - Authoritative syntax, flags, failure modes, and effects: `aapp help help full` and `lib/docs/verbs/help.md`.
-- Renders top-level and per-verb help from `lib/verbs.tsv` and `lib/docs/verbs/<verb>.md` (`<!-- FULL -->` split), plus version output.
+- **Top-Level Catalog (`aapp help`):**
+  - Upfront usage and discovery hint line:
+    ```text
+    Usage: aapp <command> [arguments...]
+
+    Run 'aapp help <command>' for command options (or 'full' for complete contract spec).
+    ```
+  - Renders 4 balanced visual tiers dynamically populated from `lib/verbs.tsv` with fixed column alignment (`%-14s %s`):
+    1. `Daily Working Loop (Core)` (`daily`)
+    2. `Team Sync & Emergency Controls` (`sync`)
+    3. `Extensibility & Automation` (`hooks`)
+    4. `Setup & Maintenance` (`setup`)
+  - 6 canonical workflow examples (concise and non-cluttered):
+    ```text
+    Examples:
+      aapp status                     # Quick context recovery and next recommended step
+      aapp issue log sev2 bug "..."   # Record an issue with sanitized symptom
+      aapp plan draft my-feature      # Scaffold a new blueprint in .plans/current/
+      aapp plan freeze P-12           # Lock design and verify open questions
+      aapp plan start P-12            # Activate execution branch and worktree
+      aapp commit "feat: ..."         # Plan-bound commit with semantic attribution
+    ```
+- **Per-Verb Help (`aapp help <verb>`):**
+  - Resolves contract from `lib/verbs.tsv` (`lib/docs/verbs/<verb>.md`).
+  - Synopsis: prints `aapp <synopsis>` from line 1 of contract.
+  - Arguments & Options: prints `## Ingress` section, filtering out internal harness plumbing (`- reads:`, `- reads config:`, `- reads env:`) so CLI output stays clean and readable.
+  - Tail notice: `Refusals, effects and tests: aapp help <verb> full`.
+  - Fallback: discovers action plugins or skills in `.agents/skills/<verb>` (runs `--help`, `help`, or prints `SKILL.md` description).
+- **Full Spec (`aapp help <verb> full`):**
+  - Streams complete markdown contract from `lib/docs/verbs/<verb>.md` (or plugin `SKILL.md`).
+- **Version Display:**
+  - Handles `-v`, `--version`, and `version` displaying `AAPP v<version>`.
 
 ### 2.4 Logging Telemetry (`AAPP::Logger::log_event`)
 Per `.plans/pickup/perl-port-logging-events-spec.md` §4.4:
@@ -133,6 +164,7 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.4:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-01:** Refined §2.3 Help Engine design: top documentation hint, 4 balanced tiers, 6 core examples, and clean ingress filtering for per-verb CLI help.
 * **2026-11-01:** Removes `aapp` and `lib/AAPP/Tests.pm` from Target Files to eliminate collision with P-117, enabling parallel execution; Tasks 2.3 and 3.4 use P-112 amendments.
 * **2026-10-31:** `status` holds the one plan board (`plans` token, queue notice) and writes nothing; `matrix` leaves the kit (`perl-port-rfc.md` §3); `lib/docs/verbs/status.md` added to Target Files.
 * **2026-10-29:** Takes `status` and `help` off `@BASH_VERBS` (`P-135`); `lib/AAPP/Tests.pm` moves from Out of Bounds to Target Files for that line.
