@@ -2,6 +2,7 @@
 
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #211 | `High` | `CORE` | 2026-10-31 | 2026-11-01 | `9baf4ab` | Perl id allocation no longer gives two processes the same id; unblocks P-117 |  |
 | #203 | `Medium` | `CORE` | 2026-10-29 | 2026-10-29 | `aborted` | Aborted: belongs to P-119 |  |
 | #201 | `Medium` | `HOOK` | 2026-10-28 | 2026-10-28 | `aborted` | Aborted: not a defect: P-136 plan text error |  |
 | #195 | `Low` | `DOCS` | 2026-10-25 | 2026-10-25 | `c13ee7a` | the plan and amendments templates name aapp issue log, not aapp refine issues, for logging non-blocking findings |  |
