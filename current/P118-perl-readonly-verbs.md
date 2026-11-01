@@ -8,7 +8,7 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Group:** P-111
 * **Commits:** none
@@ -164,6 +164,7 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.4:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-01:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-01:** Refined §2.3 Help Engine design: top documentation hint, 4 balanced tiers, 6 core examples, and clean ingress filtering for per-verb CLI help.
 * **2026-11-01:** Removes `aapp` and `lib/AAPP/Tests.pm` from Target Files to eliminate collision with P-117, enabling parallel execution; Tasks 2.3 and 3.4 use P-112 amendments.
 * **2026-10-31:** `status` holds the one plan board (`plans` token, queue notice) and writes nothing; `matrix` leaves the kit (`perl-port-rfc.md` §3); `lib/docs/verbs/status.md` added to Target Files.
