@@ -1,8 +1,8 @@
 # 🗺️ Plan P-142: Pickup Commands
-* **Created:** 2026-10-27 | **Last Refined:** 2026-10-28
+* **Created:** 2026-10-27 | **Last Refined:** 2026-11-02
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-142
-* **Changelog:** Added: `aapp pickup list | add | edit | delete | commit`, a three-field pickup line (`Title : file : description`) and `pre-pickup` / `post-pickup` events, so ideas can be listed, edited and synced from the CLI, a web view or a hook
+* **Changelog:** Added: `aapp pickup` CLI suite with a 4-field ledger line (`Date : Title : file : description`), dynamic category discovery under `sort/`, flagless `stdin` JSON ingress, age sorting/triage, and atomic `draft` promotion bridge
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
@@ -40,7 +40,13 @@
 ---
 
 ## 1. Context & Architectural Goal
-A member of group P-111 (Perl Port Of The Kit). Pickup ideas have no noun today: `aapp status` lists the first five, the rest are read in `.plans/pickup.md`, ideas are added by hand and committed with `aapp refine pickup`. A web view and agents need to list every idea and edit one by a stable key. This plan gives pickup its own noun, `aapp pickup`, and one line format that splits without guessing.
+A member of group P-111 (Perl Port Of The Kit). Pickup ideas have no dedicated CLI noun today: `aapp status` lists only the first five, the rest must be inspected in `.plans/pickup.md`, and ideas are added by hand and committed with `aapp refine pickup`. Furthermore, ideas accumulate without timestamps, making it impossible to identify stale ideas in long-lived projects.
+
+This plan gives pickup its own noun, `aapp pickup`, with:
+1. **Date-First Ledger Line**: A 4-field line (`Date : Title : file : description`) that auto-stamps creation dates, aligns visually in markdown, and enables age-based triage.
+2. **Flexible Subfolder Taxonomy (`sort/<category>/`)**: Dynamically discovers categories under `.plans/pickup/sort/` without hardcoded enums, keeping top-level RFCs clean.
+3. **Flagless `stdin` JSON Ingress**: `aapp pickup add stdin` accepts single or batch JSON, allowing atomic creation of the detail file (`"content"`) and pickup line in one shot.
+4. **Addressing & Promotion Bridge**: Support both title and 1-based positional index keys; `aapp pickup draft` promotes ideas directly into plans or issues.
 
 - **Port Findings:** `.plans/pickup/perl-port-findings.md`. Check it for rows this plan owns, before start and before done.
 
@@ -48,95 +54,148 @@ A member of group P-111 (Perl Port Of The Kit). Pickup ideas have no noun today:
 
 ## 2. Technical Blueprint
 
-### 2.1 The line
+### 2.1 The Line Format (Date-First Cell)
+```markdown
+- [ ] <Date> : <Title> : <file> : <description>
 ```
-- [ ] <Title> : <file> : <description>
+- Exactly four fields, split on the first three colons by position (`index` / `substr`, no complex regex); spaces around each field are trimmed.
+- **Date:** Fixed-width ISO 8601 date (`YYYY-MM-DD`). Automatically stamped with today's UTC date on `add`. Enables visual alignment across lines and age calculations (`older-than <N>d`).
+- **Title:** Required, no colons, unique in `pickup.md` (serves as the primary key alongside 1-based index); maximum length capped at `aapp.pickupTitleMax` characters (default 72).
+- **File:** Relative path inside `.plans/pickup/`. Either a top-level note (`note.md`) or a categorized file under `sort/<category>/<file>`. Empty when there is no detail file (`- [ ] 2026-11-02 : Title :  : description`). Traversal (`..` or leading `/`) is strictly rejected. `list` marks missing files as `file_missing` without failing.
+- **Description:** Free text, required, single line (no newlines). Everything after the third colon is preserved verbatim (may contain colons, URLs, or markdown formatting).
+- Parser module `AAPP::Pickup` serves all readers: CLI verbs, `status`, `health`, and `draft`.
+
+### 2.1a Dynamic Category Taxonomy (`sort/<category>/`)
+1. The `.plans/pickup/sort/` directory houses categorized notes. Any folder existing or created under `sort/` (e.g. `sort/auth/`, `sort/cli/`, `sort/features/`, `sort/issues/`) is recognized dynamically.
+2. The kit ships with optional starter directories (`sort/feature/`, `sort/issue/`, `sort/improvement/`, `sort/idea/`), but projects are free to delete, rename, or structure by module/domain (`sort/auth/`, `sort/billing/`).
+3. `aapp pickup categories`: Scans `sort/` and outputs discovered categories and their associated idea counts.
+4. When `aapp pickup add` receives a path in `sort/<category>/`, it automatically creates the category folder if it does not yet exist.
+
+### 2.1b Flagless `stdin` Ingress & JSON Schema
+`aapp pickup add stdin` reads from standard input without double-dash flags. It auto-detects structured JSON:
+
+```json
+{
+  "title": "OAuth Token Refresh",
+  "category": "auth",
+  "file": "token-refresh.md",
+  "description": "Rotate refresh tokens with grace period",
+  "content": "# OAuth Token Refresh\n\nFull detailed RFC markdown text..."
+}
 ```
-- Three fields, split on the first two colons by position (`index` / `substr`, no regex); spaces around a field are trimmed. Everything after the second colon is the description, kept as written: it may hold colons, URLs and repository paths.
-- **Title:** required, no colon, unique in the file (it is the key for `edit`); at most `aapp.pickupTitleMax` characters.
-- **File:** a plain file name in `.plans/pickup/` (no `/`, no colon) holding more detail, which may link to any further files; at most one per idea and never shared: no two ideas name the same file; empty when there is none (`- [ ] Title :  : description`). `pickup/` is local and ignored: `add` / `edit` check the file exists; `list` shows a missing one as `file_missing`, never refuses.
-- **Description:** free text, required, one line: no line breaks (an idea is exactly one line of `pickup.md`; longer detail goes in its file).
-- One parser (`AAPP::Pickup`) serves every reader: the pickup words, `status`, `draft`, the health checks.
+- **`title`** *(required)*: Idea title.
+- **`description`** *(required)*: One-line summary.
+- **`date`** *(optional)*: Defaults to current UTC `YYYY-MM-DD`.
+- **`category`** *(optional)*: Resolves to `.plans/pickup/sort/<category>/`.
+- **`file`** *(optional)*: File name. If category is given, resolved under that category.
+- **`content`** *(optional)*: If supplied, `aapp pickup` automatically writes this markdown text to `.plans/pickup/sort/<category>/<file>`.
+- **Batch Import**: Also accepts a JSON array of objects `[ {...}, {...} ]`, writing all files, appending all lines, and committing atomically.
+- **Plain Text Fallback**: If input does not begin with `{` or `[`, line 1 is Title, line 2 is optional File/Category, and line 3+ is Description.
 
-### 2.1a Modules (one per word, group P-140 §2)
-The CLI hierarchy (`AAPP::Runner`, built by P-138) reads `pickup` and calls `AAPP::Runner::Pickup` (`lib/AAPP/Runner/Pickup.pm`), which reads the word and calls `lib/AAPP/Runner/Pickup/List.pm`, `Add.pm`, `Edit.pm`, `Delete.pm` or `Commit.pm`; bare `aapp pickup` lists the words. Each has one public sub, `run`. The single module `lib/AAPP/Pickup.pm` (`AAPP::Pickup`) holds what they share: parse and write a line, the checks of §2.1, find a line by title, delete an idea's file.
+### 2.2 Commands & Addressing
+Addressing accepts either the `<Title>` (case-insensitive substring/exact match) or the 1-based index `<n>` from the latest listing:
 
-### 2.2 Commands
 | Command | Effect |
 |---|---|
-| `aapp pickup list [<n> | all] [json]` | open ideas in file order: title, file (`file_missing` when absent), description. At most 20 by default, as `aapp issue list`, through the same cap reader and default (one implementation, shared): a bare `<n>` sets the cap, `all` removes it; the output ends with how many were shown of how many (`json`: `shown`, `total`) |
-| `aapp pickup add "<title>" "<file>" "<description>"` | writes the line and commits it; arguments in the line's order; `""` as file: no file |
-| `aapp pickup edit "<title>" "<new title>" "<file>" "<description>"` | changes that line and commits; arguments in the line's order after the key; `""` keeps a field as it is; `none` as file removes it from the line and deletes it from `.plans/pickup/`; a new file name in place of an old one deletes the old file; each deleted file is named in the output |
-| `aapp pickup delete "<title>"` | removes that line and commits, and deletes its file from `.plans/pickup/`, naming it (the folder is not in Git: the file cannot be recovered) |
-| `aapp pickup commit "<msg>"` | commits a hand edit of `pickup.md` after checking every line (`aapp refine pickup` leaves the kit) |
+| `aapp pickup list [<n> \| all] [category <cat>] [older-than <N>d] [sort age] [json]` | Lists open ideas. Displays relative age (e.g. `today`, `14d ago`). Filter by category or age; default cap 20. |
+| `aapp pickup categories [json]` | Scans `.plans/pickup/sort/` and lists discovered categories and idea counts. |
+| `aapp pickup add "<title>" "<file>" "<description>"` | Prepend today's date, writes the line, and commits. `""` as file: no detail file. |
+| `aapp pickup add stdin [json]` | Ingests idea(s) via standard input. Writes optional `"content"` file, appends line(s), and commits atomically. |
+| `aapp pickup edit "<key>" "<new title>" "<file>" "<description>"` | Edits idea by title or 1-based index. `""` keeps existing field; `none` removes and unlinks file; commits changes. |
+| `aapp pickup delete "<key>"` | Removes idea by title or 1-based index, deletes associated file if present, and commits. |
+| `aapp pickup draft "<key>" [plan <slug> \| issue <sev> <type>]` | **Promotion Bridge:** Scaffolds a new plan or issue from the idea, copies detail file to plan/issue context, and removes the pickup line in one atomic commit. |
+| `aapp pickup commit "<msg>"` | Validates manual edits to `.plans/pickup.md` (all 4 cells valid) and commits. |
 
-Refusals (exit 1, nothing written): `add` with an empty title or an empty description (both mandatory; the file may be `""`); `edit` with every field `""` (at least one field must change); a title with a colon, too long or already used; a file name with `/` or a colon, not in `.plans/pickup/`, or already named by another idea; a line break in any field; `edit` or `delete` of a title that is not there; `add` or `edit` without all its arguments; `commit` with a malformed line (each named); `list` with a cap that is not a whole number of at least 1.
+### 2.2a Event Telemetry
+Pickup actions emit `pre-pickup` and `post-pickup` events with command telemetry:
+- `pre-pickup`: `data.command = "pickup"`, `data.event = <word>`, `data.args = [...]`. Registered as a gate, can refuse the action.
+- `post-pickup`: Emits payload with affected idea (`date`, `title`, `file`, `description`), `commit` SHA, `shown`/`total` for list.
 
-### 2.2a Events
-Each pickup word fires one event pair, with the payload shape of the issue lane (`pre-issue` / `post-issue`, P-144; group P-140 §2): `data.command` `"pickup"`, `data.event` the word:
-
-| Event | When | Payload (`data`) |
-|---|---|---|
-| `pre-pickup` | before the word reads or writes anything; for `list`, before `pickup.md` is read | `command` (`"pickup"`), `event` (`list`, `add`, `edit`, `delete`, `commit`), `args` (the arguments after the word) |
-| `post-pickup` | after the plans commit (for `list`, after the listing) | `command`, `event`, `args`, for `list` `shown` and `total`, the idea as written (`title`, `file`, `description`; for `edit` also the old title; for `delete` the removed idea), `commit` (empty for `list`) |
-
-- `pre-pickup` registered as a `gate` refuses the word (exit 1, nothing written); registered as `notify`, or as a local `aapp.hook.pre-pickup`, it only acts.
-- Handlers may do anything with the payload: a `pre-pickup` handler can pull ideas from a server and add them with `aapp pickup add` before the listing; a `post-pickup` handler can push the idea and its `.plans/pickup/` file to one. What a handler does, and with which credentials, is its own; the kit only ignores its result.
-- **No loop guard.** The kit cannot see what a handler starts (another process, a pipe, a socket, a server calling back later), so it does not try. The data stops the kit side: a title is unique and `add` refuses one that exists, so an idea pulled back after being pushed is refused, not added twice. What a server does with a push of an idea it already has is the handler's responsibility, and the docs say so.
-- The `.plans/pickup/` air gap stays a kit rule: the kit itself never sends a pickup file to a Git remote; a handler that sends one elsewhere is the adopter's choice.
-- A sample ships as `examples/hooks/pickup-sync.sh.sample`: on `pre-pickup` with `event` `list` it pulls new ideas from a folder or server set in the script and adds them; on `post-pickup` it pushes the idea and its file.
-
-### 2.3 Conversion
-`.plans/pickup.md` is converted once to the three-field line (title, file named in today's text when it is one in `pickup/`, else empty, description); the old `<title>: <text>` form leaves every parser. `templates/pickup.md`, `templates/AGENTS.md` (the pickup rule) and the digest skill show the new line.
+### 2.3 Migration & Conversion
+1. Existing entries in `.plans/pickup.md` are converted to the 4-field format:
+   - Date is extracted from Git history (`git log -S "<title>" --format='%as'`) or defaulted to current date.
+   - Any referenced detail files are kept in place; new categories go into `sort/`.
+2. `templates/pickup.md`, `templates/AGENTS.md`, and the `aapp-digest` skill are updated to the 4-field date-first format.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break`
 - **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Core Library & Parser (`lib/AAPP/Pickup.pm`)
+- [ ] Task 1.1: Add `AAPP_PICKUP_SORT_DIR` (`sort/`) and date validation regex to `lib/AAPP/Constants.pm`.
+- [ ] Task 1.2: Implement `lib/AAPP/Pickup.pm`:
+  - 4-field parser (`parse_line`, `format_line`) split on first 3 colons.
+  - Safe file resolution inside `.plans/pickup/` rejecting `..` and leading `/`.
+  - Dynamic category discovery under `.plans/pickup/sort/`.
+  - Date stamping (`YYYY-MM-DD`) and relative age calculation.
+- [ ] Task 1.3: Unit tests in `t/core/pickup.t`: parse valid 4-field lines; reject malformed lines; category discovery; path traversal guard; date calculations.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: CLI Runner Modules (`lib/AAPP/Runner/Pickup/`)
+- [ ] Task 2.1: Router in `lib/AAPP/Runner/Pickup.pm`.
+- [ ] Task 2.2: Implement `List.pm` with cap, `category <cat>`, `older-than <N>d`, `sort age`, and JSON output.
+- [ ] Task 2.3: Implement `Add.pm` with positional args and flagless `stdin` JSON/batch parser (auto-writing `"content"` to file).
+- [ ] Task 2.4: Implement `Edit.pm` and `Delete.pm` supporting both Title and 1-based index addressing.
+- [ ] Task 2.5: Implement `Categories.pm` for discovered category inspection.
+- [ ] Task 2.6: Implement `Commit.pm` for validated manual pickup edits.
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 3: Promotion Bridge & Event Telemetry
+- [ ] Task 3.1: Implement `Draft.pm` (`aapp pickup draft <key> [plan <slug> | issue <sev> <type>]`) connecting pickup directly to plan drafting and issue logging.
+- [ ] Task 3.2: Integrate `pre-pickup` and `post-pickup` event dispatching with payload telemetry.
+- [ ] Task 3.3: Integration tests in `t/verb/pickup.t`: add via CLI and stdin; edit by index; delete with file unlink; draft promotion; event emissions.
+
+### Phase 4: Migration, Templates & Documentation
+- [ ] Task 4.1: Convert existing `.plans/pickup.md` lines to 4-field format with historical dates.
+- [ ] Task 4.2: Update `templates/pickup.md` and `templates/AGENTS.md` pickup rules.
+- [ ] Task 4.3: Update `lib/AAPP/Health.pm` and `lib/AAPP/Text.pm` to parse 4-field pickup lines.
+- [ ] Task 4.4: Update contract documentation in `lib/docs/verbs/pickup.md` and `docs/reference/`.
+- [ ] Task 4.5: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` via group P-111's architecture section.
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
-> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-*(Details come in refinement. Today's readers of the line: `lib/AAPP/Text.pm`, `lib/AAPP/Health.pm`, and in bash `lib/aapp-lib.sh`, `lib/cmd_plan.sh`, `lib/cmd_status.sh`, `lib/planning_health.sh`; contracts `lib/docs/verbs/draft.md`, `lib/docs/verbs/refine.md`, `lib/docs/core/aapp_lib.md`; `templates/pickup.md`, `templates/AGENTS.md`. For the events: the event catalog in `lib/cmd_hook.sh` and its Perl successor, `docs/reference/04-plugin-and-hook-engine.md` §5, `docs/reference/09-event-telemetry.md`, and the new sample `examples/hooks/pickup-sync.sh.sample`.)*
+> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose.
+- [ ] `lib/AAPP/Constants.pm` -> Add pickup sort directory and date constants.
+- [ ] `lib/AAPP/Pickup.pm` -> Core parser, validator, category scanner, and file resolver.
+- [ ] `lib/AAPP/Runner/Pickup.pm` -> CLI verb router.
+- [ ] `lib/AAPP/Runner/Pickup/List.pm` -> Listing with age filters and category grouping.
+- [ ] `lib/AAPP/Runner/Pickup/Add.pm` -> CLI and flagless stdin JSON ingress.
+- [ ] `lib/AAPP/Runner/Pickup/Edit.pm` -> Field editing with Title/index addressing.
+- [ ] `lib/AAPP/Runner/Pickup/Delete.pm` -> Deletion with detail file unlink.
+- [ ] `lib/AAPP/Runner/Pickup/Categories.pm` -> Category scanner and report.
+- [ ] `lib/AAPP/Runner/Pickup/Draft.pm` -> Promotion bridge to plan draft or issue log.
+- [ ] `lib/AAPP/Runner/Pickup/Commit.pm` -> Validation and commit for manual edits.
+- [ ] `lib/AAPP/Text.pm` -> Update pickup line parsing in status briefings.
+- [ ] `lib/AAPP/Health.pm` -> Update planning health checks for 4-field pickup lines.
+- [ ] `templates/pickup.md` -> Seed header and 4-field line template.
+- [ ] `templates/AGENTS.md` -> Update pickup rules and syntax.
+- [ ] `lib/docs/verbs/pickup.md` -> Contract documentation for `aapp pickup`.
+- [ ] `examples/hooks/pickup-sync.sh.sample` -> Sample hook for pre/post-pickup sync.
+- [ ] `t/core/pickup.t` -> Unit tests for `AAPP::Pickup`.
+- [ ] `t/verb/pickup.t` -> Integration tests for `aapp pickup` verbs.
 
 ### 🛑 Out of Bounds (Do Not Touch)
+- [ ] `lib/*.sh` -> Bash kit legacy commands retire with P-122; not changed here.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-*(None yet — details come in refinement.)*
+* [x] **Question 1:** Line format and date position? Decided: 4-field line with Date first (`Date : Title : file : description`). Date is ISO `YYYY-MM-DD`, auto-stamped on creation.
+* [x] **Question 2:** Category taxonomy structure? Decided: Dynamic subfolders under `.plans/pickup/sort/<category>/`. Any subfolder is recognized; no hardcoded enums.
+* [x] **Question 3:** Stdin ingress convention? Decided: Bare-word `stdin` (no double dashes: `aapp pickup add stdin`). Ingests JSON (single or batch) with optional inlined markdown `"content"` to write detail files automatically.
+* [x] **Question 4:** Addressing mechanism? Decided: Support both `<Title>` and 1-based index `<n>` from recent listing.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
-* **2026-10-28:** Plan aborted: Group P-140 aborted: Absorbed into group P-111
 *Tracks how the plan evolved across sessions.*
+* **2026-11-02:** Refined blueprint with 4-field date-first line format (`Date : Title : file : description`), dynamic category discovery under `sort/<category>/`, flagless `stdin` JSON ingress with automatic detail file creation, age triage filters, and atomic `draft` promotion bridge; resolved Questions 1–4; established execution checklist and blast radius target files.
+* **2026-10-28:** Plan absorbed into group P-111 from P-140.
 * **2026-10-27:** Drafted as the pickup member of P-140; line format and commands settled in chat.
