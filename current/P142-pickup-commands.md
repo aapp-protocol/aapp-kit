@@ -117,6 +117,18 @@ Pickup actions emit `pre-pickup` and `post-pickup` events with command telemetry
    - Any referenced detail files are kept in place; new categories go into `sort/`.
 2. `templates/pickup.md`, `templates/AGENTS.md`, and the `aapp-digest` skill are updated to the 4-field date-first format.
 
+### 2.4 Test Engine Integration & Pool Assignment (Pool L)
+1. **Harness Registration (`lib/AAPP/Tests.pm`)**:
+   - `pickup => 'AAPP::Pickup'` is added to `%LIBRARIES` for sandboxed `lib_call` execution.
+   - `'verb/pickup' => ['L']` is registered in `%POOLS` to assign the verb suite to **Pool L** (the Incubator and Planning Lifecycle pool).
+   - `pickup` is a 100% native Perl verb and is omitted from `@BASH_VERBS`.
+2. **Prepared Repository Epoch Actions (`Single Repo Schema`)**:
+   - `t/verb/pickup.t` executes in **Epoch E1** alongside `draft.t` and `refine.t`.
+   - Actions `A018a`–`A018f` execute mutations (`add`, `add stdin`, `edit`, `delete`, `draft`, `categories`) against `$sandbox/repo/.plans/pickup.md` and capture structured telemetry and event logs (`pre-pickup`, `post-pickup`).
+   - Self-restoring invariant: refusal checks restore `.plans/pickup.md` state within the same action.
+3. **Core Unit Isolation**:
+   - `t/core/pickup.t` tests pure functions (`parse_line`, `format_line`, `calculate_age`, `scan_categories`, traversal protection) without requiring the prepared repo fixture, running in sub-second core isolation.
+
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break`
 - **Fallback Inventory**: `None (Clean Break)`
@@ -132,7 +144,7 @@ Pickup actions emit `pre-pickup` and `post-pickup` events with command telemetry
   - Safe file resolution inside `.plans/pickup/` rejecting `..` and leading `/`.
   - Dynamic category discovery under `.plans/pickup/sort/`.
   - Date stamping (`YYYY-MM-DD`) and relative age calculation.
-- [ ] Task 1.3: Unit tests in `t/core/pickup.t`: parse valid 4-field lines; reject malformed lines; category discovery; path traversal guard; date calculations.
+- [ ] Task 1.3: Contract lines in `lib/docs/core/pickup.md` and unit tests in `t/core/pickup.t`: parse valid 4-field lines; reject malformed lines; category discovery; path traversal guard; date calculations.
 
 ### Phase 2: CLI Runner Modules (`lib/AAPP/Runner/Pickup/`)
 - [ ] Task 2.1: Router in `lib/AAPP/Runner/Pickup.pm`.
@@ -145,13 +157,13 @@ Pickup actions emit `pre-pickup` and `post-pickup` events with command telemetry
 ### Phase 3: Promotion Bridge & Event Telemetry
 - [ ] Task 3.1: Implement `Draft.pm` (`aapp pickup draft <key> [plan <slug> | issue <sev> <type>]`) connecting pickup directly to plan drafting and issue logging.
 - [ ] Task 3.2: Integrate `pre-pickup` and `post-pickup` event dispatching with payload telemetry.
-- [ ] Task 3.3: Integration tests in `t/verb/pickup.t`: add via CLI and stdin; edit by index; delete with file unlink; draft promotion; event emissions.
+- [ ] Task 3.3: Contract lines in `lib/docs/verbs/pickup.md` and integration tests in `t/verb/pickup.t` under Pool L (Epoch E1): add via CLI and stdin; edit by index; delete with file unlink; draft promotion; event emissions.
 
 ### Phase 4: Migration, Templates & Documentation
 - [ ] Task 4.1: Convert existing `.plans/pickup.md` lines to 4-field format with historical dates.
 - [ ] Task 4.2: Update `templates/pickup.md` and `templates/AGENTS.md` pickup rules.
 - [ ] Task 4.3: Update `lib/AAPP/Health.pm` and `lib/AAPP/Text.pm` to parse 4-field pickup lines.
-- [ ] Task 4.4: Update contract documentation in `lib/docs/verbs/pickup.md` and `docs/reference/`.
+- [ ] Task 4.4: Register `pickup` in `lib/AAPP/Tests.pm` (`%LIBRARIES` and `%POOLS` mapping `'verb/pickup' => ['L']`).
 - [ ] Task 4.5: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` via group P-111's architecture section.
 
 ---
@@ -172,14 +184,16 @@ Pickup actions emit `pre-pickup` and `post-pickup` events with command telemetry
 - [ ] `lib/AAPP/Runner/Pickup/Categories.pm` -> Category scanner and report.
 - [ ] `lib/AAPP/Runner/Pickup/Draft.pm` -> Promotion bridge to plan draft or issue log.
 - [ ] `lib/AAPP/Runner/Pickup/Commit.pm` -> Validation and commit for manual edits.
+- [ ] `lib/AAPP/Tests.pm` -> Register pickup in %LIBRARIES and map verb/pickup => ['L'] in %POOLS.
 - [ ] `lib/AAPP/Text.pm` -> Update pickup line parsing in status briefings.
 - [ ] `lib/AAPP/Health.pm` -> Update planning health checks for 4-field pickup lines.
 - [ ] `templates/pickup.md` -> Seed header and 4-field line template.
 - [ ] `templates/AGENTS.md` -> Update pickup rules and syntax.
-- [ ] `lib/docs/verbs/pickup.md` -> Contract documentation for `aapp pickup`.
+- [ ] `lib/docs/core/pickup.md` -> Contract documentation for AAPP::Pickup core library.
+- [ ] `lib/docs/verbs/pickup.md` -> Contract documentation for aapp pickup.
 - [ ] `examples/hooks/pickup-sync.sh.sample` -> Sample hook for pre/post-pickup sync.
-- [ ] `t/core/pickup.t` -> Unit tests for `AAPP::Pickup`.
-- [ ] `t/verb/pickup.t` -> Integration tests for `aapp pickup` verbs.
+- [ ] `t/core/pickup.t` -> Unit tests for AAPP::Pickup.
+- [ ] `t/verb/pickup.t` -> Integration tests for aapp pickup verbs (Pool L).
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/*.sh` -> Bash kit legacy commands retire with P-122; not changed here.
@@ -191,11 +205,13 @@ Pickup actions emit `pre-pickup` and `post-pickup` events with command telemetry
 * [x] **Question 2:** Category taxonomy structure? Decided: Dynamic subfolders under `.plans/pickup/sort/<category>/`. Any subfolder is recognized; no hardcoded enums.
 * [x] **Question 3:** Stdin ingress convention? Decided: Bare-word `stdin` (no double dashes: `aapp pickup add stdin`). Ingests JSON (single or batch) with optional inlined markdown `"content"` to write detail files automatically.
 * [x] **Question 4:** Addressing mechanism? Decided: Support both `<Title>` and 1-based index `<n>` from recent listing.
+* [x] **Question 5:** Test engine integration and pool assignment? Decided: Assigned to **Pool L** (`'verb/pickup' => ['L']` in `lib/AAPP/Tests.pm`, Epoch E1 actions in single-repo schema); `t/core/pickup.t` executes in fixture-free core isolation.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
+* **2026-11-02:** Integrated test engine mapping: assigned `verb/pickup` to Pool L in `lib/AAPP/Tests.pm` and Epoch E1 in single-repo schema; added `t/core/pickup.t` contract and updated Target Files.
 * **2026-11-02:** Refined blueprint with 4-field date-first line format (`Date : Title : file : description`), dynamic category discovery under `sort/<category>/`, flagless `stdin` JSON ingress with automatic detail file creation, age triage filters, and atomic `draft` promotion bridge; resolved Questions 1–4; established execution checklist and blast radius target files.
 * **2026-10-28:** Plan absorbed into group P-111 from P-140.
 * **2026-10-27:** Drafted as the pickup member of P-140; line format and commands settled in chat.
