@@ -42,12 +42,14 @@
 ## 1. Context & Architectural Goal
 A plan branch takes fixes from its parent branch by rebase only. Today the kit hands that step to the person: about fifteen places print or document `git rebase --autostash <parent>` (`issue close`'s "Next:" line, commit's amendment landing, `plan` integrate, `AGENTS.md`, the `aapp-start` and `aapp-done` skills, `docs/reference/`).
 
-For a novice this is unsafe:
+For a novice and for autonomous multi-plan agents, this is unsafe:
 - `--autostash` leaves untracked files out.
-- When the stashed work does not re-apply, git stores it in the stash list shared by every worktree and session, under the generic name `autostash`; nothing says which plan it belongs to.
-- The user is given a bare git command, against "one command per user action".
+- Git's stash stack (`refs/stash`) is repository-global, shared across all active worktrees. When multiple active plans rebase concurrently, uncoordinated stashes risk `.git/refs/stash.lock` contention, index shifting, or cross-worktree stash contamination.
+- When an autostash does not re-apply cleanly, Git drops it into the global stash list under the generic name `autostash`; nothing identifies which plan it belongs to, and external commands like `git stash clear` or `git stash pop` in another worktree can destroy it.
+- `--index` restore is fragile and fails completely when rebased code collides with staged entries, even if working-tree changes would apply cleanly.
+- The user is given a bare git command, violating the "one command per user action" principle.
 
-Goal: one kit routine does the rebase. It sets the work aside as a named stash, rebases, puts the stash back by its exact id and removes it only once it applied. Every caller (the resume command, `done`'s integrate, commit's amendment landing) uses it, and every hint names the kit command.
+Goal: one robust kit routine (`AAPP::Plan::rebase_onto_parent`) performs the rebase. It performs pre-flight checks, skips stashing if clean, sets dirty work aside as a named stash protected by a dedicated kit ref (`refs/aapp/stash/<plan-id>`), rebases, restores work with an `--index` fallback, preserves conflict markers for agent/developer resolution, and cleans up only after successful application. Every caller (resume, integrate, amendment landing) uses it, and every hint names the kit command.
 
 This plan works on the Perl side only. It runs after P-119 (`aapp plan` words) and P-120 (`commit`), whose modules it changes; the bash sites go with P-122.
 
@@ -56,22 +58,64 @@ This plan works on the Perl side only. It runs after P-119 (`aapp plan` words) a
 ## 2. Technical Blueprint
 
 ### The routine: `AAPP::Plan::rebase_onto_parent($worktree, $parent, $plan_id)`
-1. **Nothing to do:** the branch already contains the parent's tip → `RETURN_OK`, nothing touched.
-2. **Set aside:** with uncommitted or untracked work, `git stash push -u -m "<prefix>-<plan_id>-<UTC stamp>"` in the worktree. The prefix (`aapp-rebase`) is a constant in `AAPP::Constants`. The new entry's commit id is read at once (`git stash list --format='%H %gs'`, the line with that exact message) and kept. The kit's own links (`@KIT_LINKS`) are in `info/exclude`, so `-u` leaves them alone; a test proves it.
-3. **Rebase:** `git rebase <parent>`, without `--autostash`. A rebase that stops is aborted (`git rebase --abort`), so the branch is as it was, and the routine goes on to step 4 and reports the conflict.
-4. **Put back:** `git stash apply --index <id>`, by the kept id, never by `stash@{n}`.
-5. **Remove:** only after a clean apply. The entry's current `stash@{n}` is looked up again by its id (other sessions may have pushed or dropped entries meanwhile), then dropped.
-6. **Apply conflict:** the stash is kept; the work in conflict is reset to the rebased tip, so the worktree holds no conflict markers. The kit names the stash and the one kit command that recovers it (§5 Q2). Returns `RETURN_FAIL`.
 
-One implementation: the three callers below call it, and nothing else in the kit runs `git rebase` or `git stash` on a plan worktree.
+1. **Pre-Flight Checks:**
+   - **Interrupted Rebase Detection:** Check if `.git/rebase-merge` or `.git/rebase-apply` exists in `$worktree` (or `$worktree/.git/` in linked worktrees). If so, fail closed with diagnostic: an unfinished rebase is in progress; return `RETURN_FAIL`.
+   - **Ancestry Check:** Test `git merge-base --is-ancestor <parent> HEAD`. If true, the branch already contains the parent's tip → return `RETURN_OK`, nothing touched.
+
+2. **Dirty Tree Detection & Dedicated Ref Pinning:**
+   - Run `git status --porcelain` in `$worktree`. If completely clean (no unstaged, staged, or untracked changes), record `$stashed = 0` and proceed directly to Step 3.
+   - If dirty:
+     - Push stash with lock-retry loop on `.git/refs/stash.lock` (up to 5 attempts with exponential backoff 0.1s..0.5s):
+       ```bash
+       git stash push -u -m "<prefix>-<plan_id>-<UTC stamp>"
+       ```
+       The prefix (`aapp-rebase`) is defined in `AAPP::Constants`.
+     - Read the new stash commit SHA immediately (`git stash list --format='%H %gs'`, matching the exact message).
+     - Pin the commit SHA to a dedicated Git ref:
+       ```bash
+       git update-ref refs/aapp/stash/<plan_id> <commit-sha>
+       ```
+       This dedicated ref ensures the commit object is immutable, immune to `git stash clear` or global stash pops from other sessions, and requires zero list scanning.
+     - The kit's own symlinks (`@KIT_LINKS`) are in `.git/info/exclude`, so `-u` leaves them untouched (verified by test). Record `$stashed = 1`.
+
+3. **Rebase Execution:**
+   - Run `git rebase <parent>` (no `--autostash`).
+   - If the rebase stops on a conflict:
+     - Abort the rebase: `git rebase --abort`. The plan branch is restored to its exact pre-rebase tip.
+     - If `$stashed`: restore the stash via Step 4 so uncommitted work remains intact.
+     - Report the rebase conflict loudly with the conflicting commits and target files.
+     - Return `RETURN_FAIL`.
+
+4. **Put Back with `--index` Fallback:**
+   - If `$stashed == 0`, proceed to Step 5.
+   - If `$stashed == 1`:
+     - Attempt restoration with index state: `git stash apply --index <commit-sha>`.
+     - If `--index` fails due to index conflict but the working tree is clean, fallback to standard apply: `git stash apply <commit-sha>`.
+     - If apply succeeds cleanly, proceed to Step 5.
+     - If apply conflicts, proceed to Step 6.
+
+5. **Clean Removal:**
+   - Once the stash has applied cleanly:
+     - Delete the dedicated ref: `git update-ref -d refs/aapp/stash/<plan_id>`.
+     - Look up `<commit-sha>` in `git stash list` to identify its current `stash@{n}` index (safely accounting for concurrent pushes/drops in other worktrees) and drop it: `git stash drop stash@{n}`.
+   - Return `RETURN_OK`.
+
+6. **Apply Conflict Handling:**
+   - Do **NOT** wipe or reset the worktree. Leave the conflict markers in place in `$worktree` so the developer or autonomous agent can inspect and resolve them directly in their declared Target Files.
+   - Keep the dedicated ref `refs/aapp/stash/<plan_id>` active as an emergency backup.
+   - Emit a clear diagnostic naming the conflicting files, the preserved stash ref, and the command to finalize recovery once conflicts are resolved.
+   - Return `RETURN_FAIL`.
+
+---
 
 ### Callers
-- **Resume:** the user-facing command (§5 Q1, default `aapp plan start <id>` on a plan in `⚡ In Development`) rebases its worktree onto the plan's `* **Base:**` parent through the routine.
-- **Integrate:** `done` with `aapp.autoRebase true` rebases through the routine; with `false` its refusal names the resume command, not git.
-- **Amendment landing:** commit's landing of R<n> on the parent rebases the requester's branch through the routine; the "must rebase" lines for other members name the resume command.
+- **Resume:** `aapp plan resume <id>` (and default `aapp plan start <id>` on an active plan in `⚡ In Development`) rebases its worktree onto the plan's `* **Base:**` parent through `rebase_onto_parent`.
+- **Integrate:** `aapp done` with `aapp.autoRebase true` rebases through `rebase_onto_parent`; with `false` its refusal names the resume command, not raw git.
+- **Amendment Landing:** `aapp commit ... amendment <n>` landing an approved amendment on the parent branch rebases the requester's worktree through `rebase_onto_parent`; notification lines for sibling members instruct them to run the resume command.
 
 ### Hints and documents
-`AAPP::Issue::report_unblocked` ("Next: … rebase the plan branch …"), the integrate and commit refusals, `templates/AGENTS.md`, `templates/skills/aapp-start/SKILL.md`, `templates/skills/aapp-done/SKILL.md`, `docs/reference/10-integration-and-rebase.md` and `docs/reference/03-configuration-matrix.md` name the kit command only.
+`AAPP::Issue::report_unblocked` ("Next: … rebase the plan branch …"), integrate and commit refusals, `templates/AGENTS.md`, `templates/skills/aapp-start/SKILL.md`, `templates/skills/aapp-done/SKILL.md`, `docs/reference/10-integration-and-rebase.md` and `docs/reference/03-configuration-matrix.md` name the kit command only.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break`
@@ -81,23 +125,37 @@ One implementation: the three callers below call it, and nothing else in the kit
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 
-### Phase 1: The routine
-- [ ] Task 1.1: Add the stash prefix constant to `lib/AAPP/Constants.pm`.
-- [ ] Task 1.2: Implement `rebase_onto_parent` in `lib/AAPP/Plan.pm` (steps 1–6 of §2).
-- [ ] Task 1.3: Contract lines in `lib/docs/core/integrate.md` and tests in `t/core/integrate.t`: clean rebase; untracked file carried over; kit links not stashed; rebase conflict leaves the branch and the work as they were; apply conflict keeps the named stash and leaves no conflict markers; another session's stash pushed meanwhile is neither applied nor dropped.
+### Phase 1: The Routine
+- [ ] Task 1.1: Add `AAPP_REBASE_PREFIX` and `AAPP_STASH_REF_PREFIX` (`refs/aapp/stash/`) constants to `lib/AAPP/Constants.pm`.
+- [ ] Task 1.2: Implement `rebase_onto_parent` in `lib/AAPP/Plan.pm` (Steps 1–6 of §2):
+  - Pre-flight interrupted rebase check and ancestry no-op.
+  - Clean tree detection (no-op stashing when working tree has no uncommitted changes).
+  - Lock-retry loop for `git stash push -u` against `.git/refs/stash.lock`.
+  - Dedicated ref pinning via `git update-ref refs/aapp/stash/<plan_id>`.
+  - Rebase execution with clean abort on conflict.
+  - Stash restore with `--index` fallback to standard apply.
+  - Safe drop and ref deletion on clean apply; preserve conflict markers and backup ref on apply conflict.
+- [ ] Task 1.3: Contract lines in `lib/docs/core/integrate.md` and tests in `t/core/integrate.t`:
+  - Clean rebase with no uncommitted work (no stash pushed, no ref created).
+  - Rebase carrying dirty unstaged and untracked files.
+  - Multi-worktree concurrent stash push lock-retry.
+  - Kit symlinks (`@KIT_LINKS`) excluded from stash.
+  - Rebase conflict clean abort restoring original branch state.
+  - `--index` fallback test when staged changes conflict.
+  - Apply conflict preserves conflict markers on disk and leaves backup ref intact.
 
-### Phase 2: Callers and hints
-- [ ] Task 2.1: The resume command runs the routine (§5 Q1).
-- [ ] Task 2.2: `done`'s integrate (`aapp.autoRebase`) and its refusal use the routine and the resume command.
-- [ ] Task 2.3: Commit's amendment landing and its "must rebase" lines use the routine and the resume command.
+### Phase 2: Callers and Hints
+- [ ] Task 2.1: The resume command (`aapp plan resume <id>` and `aapp plan start <id>` on active plan) executes `rebase_onto_parent`.
+- [ ] Task 2.2: `done` integrate (`aapp.autoRebase`) and refusal messages use the routine and resume command.
+- [ ] Task 2.3: `commit ... amendment <n>` landing and member notification lines use the routine and resume command.
 - [ ] Task 2.4: `AAPP::Issue::report_unblocked` names the resume command.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run the full suites (`aapp test strict`, `t/test-run strict`) and `perl -c` on every changed module.
-- [ ] Task 3.2: `templates/AGENTS.md`, both skills and the two `docs/reference/` pages name the resume command; no `git rebase --autostash` is left in them.
+- [ ] Task 3.1: Run full test suites (`aapp test strict`, `t/test-run strict`) and `perl -c` on every changed module.
+- [ ] Task 3.2: `templates/AGENTS.md`, `aapp-start`, `aapp-done` skills, and `docs/reference/` pages name the resume command; eliminate all remaining references to `git rebase --autostash`.
 - [ ] Task 3.3: `ARCHITECTURE.md` and `.agents/CODEMAP.md` changes go into P-111's `## Architecture & Codemap` section.
 - [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 3.5: Log every finding outside Target Files as an issue (`aapp issue log`).
 
 ---
 
@@ -106,22 +164,22 @@ One implementation: the three callers below call it, and nothing else in the kit
 ### 📂 Target Files (Modifications & Additions)
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
-> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `lib/AAPP/Constants.pm` -> The rebase stash prefix.
-- [ ] `lib/AAPP/Plan.pm` -> `rebase_onto_parent`.
+> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose.
+- [ ] `lib/AAPP/Constants.pm` -> The rebase stash prefix and dedicated ref prefix constants.
+- [ ] `lib/AAPP/Plan.pm` -> `rebase_onto_parent` implementation.
 - [ ] `lib/AAPP/Issue.pm` -> `report_unblocked` names the resume command.
-- [ ] `lib/AAPP/Runner/Plan/Start.pm` -> The resume command (P-119's module; §5 Q1).
-- [ ] `lib/AAPP/Runner/Plan/Done.pm` -> Integrate's rebase and refusal (P-119's module).
-- [ ] `lib/AAPP/Runner/Commit.pm` -> Amendment landing's rebase and "must rebase" lines (P-120's module).
-- [ ] `lib/docs/core/integrate.md` -> Contract lines for the routine.
-- [ ] `t/core/integrate.t` -> Tests for the routine.
-- [ ] `lib/docs/verbs/plan.md` -> The resume command's form and effects (P-119's contract).
-- [ ] `lib/docs/verbs/commit.md` -> Landing names the resume command.
-- [ ] `templates/AGENTS.md` -> Rebase lines name the resume command.
-- [ ] `templates/skills/aapp-start/SKILL.md` -> Resume step names the resume command.
-- [ ] `templates/skills/aapp-done/SKILL.md` -> Pre-done rebase names the resume command.
-- [ ] `docs/reference/10-integration-and-rebase.md` -> Examples use the resume command.
-- [ ] `docs/reference/03-configuration-matrix.md` -> `aapp.integrate` / `aapp.autoRebase` text.
+- [ ] `lib/AAPP/Runner/Plan/Start.pm` -> Resume command handling (`resume` and `start` on active plan).
+- [ ] `lib/AAPP/Runner/Plan/Done.pm` -> Integrate's rebase and refusal using routine.
+- [ ] `lib/AAPP/Runner/Commit.pm` -> Amendment landing's rebase and notification lines.
+- [ ] `lib/docs/core/integrate.md` -> Contract lines for `rebase_onto_parent`.
+- [ ] `t/core/integrate.t` -> Unit and integration tests for `rebase_onto_parent`.
+- [ ] `lib/docs/verbs/plan.md` -> Resume command contract.
+- [ ] `lib/docs/verbs/commit.md` -> Landing contract naming the resume command.
+- [ ] `templates/AGENTS.md` -> Rebase instructions naming the resume command.
+- [ ] `templates/skills/aapp-start/SKILL.md` -> Resume step naming the resume command.
+- [ ] `templates/skills/aapp-done/SKILL.md` -> Pre-done rebase naming the resume command.
+- [ ] `docs/reference/10-integration-and-rebase.md` -> Documentation and examples.
+- [ ] `docs/reference/03-configuration-matrix.md` -> `aapp.integrate` / `aapp.autoRebase` configuration text.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/*.sh` -> The bash sites retire with P-122; not changed here.
@@ -129,14 +187,15 @@ One implementation: the three callers below call it, and nothing else in the kit
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Question 1:** Which command resumes a plan with the rebase? Default: `aapp plan start <id>` on a plan in `⚡ In Development` (a bare token on an existing word, no new word). Alternative: a `rebase` word under `aapp plan`.
-* [ ] **Question 2:** How is a kept stash recovered after an apply conflict? Default: `aapp plan start <id> stash` applies the plan's kept named stash by id, leaves the conflict for the person to resolve, and drops the entry once applied.
-* [ ] **Question 3:** A rebase that stops on a conflict is aborted and reported (as `done`'s automated rebase does today). Should the resume command instead leave the rebase stopped for the agent to resolve the plan's own lines?
+* [x] **Question 1:** Which command resumes a plan with the rebase? Decided: `aapp plan resume <id>` with `aapp plan start <id>` on an active plan as an alias.
+* [x] **Question 2:** How is a kept stash recovered after an apply conflict? Decided: Working tree preserves conflict markers directly for immediate resolution; dedicated ref `refs/aapp/stash/<plan-id>` is preserved as an emergency backup until conflict resolution is finalized.
+* [x] **Question 3:** Rebase conflict behavior? Decided: Rebase aborts cleanly (`git rebase --abort`) restoring the branch to its initial pre-rebase tip and re-applying any stashed local work, reporting conflicting commits and files loudly.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
+* **2026-11-02:** Refined blueprint: added clean worktree no-op, lock-retry for concurrent multi-worktree stashes, dedicated ref pinning (`refs/aapp/stash/<id>`), index fallback on apply, and preserved conflict markers on apply conflict; resolved Open Questions 1–3.
 * **2026-11-01:** Drafted: one kit routine rebases a plan branch with a named stash; hints name the kit command.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
