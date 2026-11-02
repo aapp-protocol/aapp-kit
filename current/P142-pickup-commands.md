@@ -49,6 +49,7 @@ This plan gives pickup its own noun, `aapp pickup`, with:
 4. **Addressing & Promotion Bridge**: Support both title and 1-based positional index keys; `aapp pickup draft` promotes ideas directly into plans or issues.
 
 - **Port Findings:** `.plans/pickup/perl-port-findings.md`. Check it for rows this plan owns, before start and before done.
+- **Execution Order:** Runs after P-119 (Plan Lifecycle) and P-145 (Plan Restore), so the promotion bridge (`aapp pickup draft`) delegates directly to the native Perl `AAPP::Runner::Plan::Draft` and `AAPP::Runner::Issue::Log` engines with zero bash bridging.
 
 ---
 
