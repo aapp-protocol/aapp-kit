@@ -18,6 +18,7 @@
 - [ ] Off-machine copy of group work: a group's feature branch and the `plans` branch exist only on the developer's machine until pushed; a disk failure or an unclean shutdown can cost a whole group. Push both to the remote after each member's `done` (and the amendments member's `land`): a `post-done` hook does it today; a kit setting would make it the default. Durability on the machine itself is `git config core.fsync committed` (an adoption advisory candidate).
 - [ ] Update a handler's registry hash in one command: `aapp hook-hash <file> update` rewrites the SHA-256 on every `.agents/skills/aapp-hooks/registry.tsv` line naming that handler, keeping its event, timeout and mode; today the developer copies the printed hash into the self-protected registry by hand. It asks for confirmation on a terminal and refuses without one, so an agent cannot bless a handler it changed; committing `.agents` stays the developer's step.
 - [ ] General IPC Module for Watchdog Execution: Replace file-based scratch execution in HookDispatcher (execute_with_watchdog) with an in-memory IPC::Open3 and non-blocking IO::Select general module after the Perl port completes, eliminating disk scratchpads and temporary files.
+- [ ] Pause Worktree Stash Port (P-121): pause uses AAPP::Rebase (stash_push/stash_apply) across discovered worktrees rather than custom stash scripts.
 
 
 
