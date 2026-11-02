@@ -70,7 +70,7 @@ Design & measurements: `.plans/pickup/perl-port-rfc.md` (settled 2026-10-19) and
 16. **P-142** (`P142-pickup-commands.md`): port pickup commands and unworked ideas queue under `lib/AAPP/Runner/Pickup/` with dynamic categories (`sort/<category>/`), date-first ledger line, flagless `stdin` JSON ingress, age triage, and atomic `draft` promotion bridge.
 17. **P-131** (`P131-lifecycle-governance-and-review-gates.md`): lifecycle governance: external gate for `plan freeze`, `plan start`, `plan done`, `plan abort`.
 18. **P-120** (`P120-perl-commit-and-integration.md`): port `commit` (code commit, distinguished from `plan commit`), `note`, and `ai` under `lib/AAPP/Runner/`.
-19. **P-146** (`P146-rebase-onto-parent-with-a-named-stash.md`): plan branches rebased onto parent via named stash routine, lock-retry on stash lock, and dedicated ref pinning (`refs/aapp/stash/`).
+19. **P-146** (`P146-rebase-onto-parent-with-a-named-stash.md`): dedicated `AAPP::Rebase` module manages named stash quarantine (`refs/aapp/stash/<id>`) and parent rebase for plans and issue lane (`hotfix`, `close_fix`).
 20. **P-130** (`P130-perl-amendments-ledger.md`): amendments ledger under `aapp plan amend` (plan deviation and group scope) embedded directly into group plan.
 21. **P-121** (`P121-perl-setup-and-release.md`): port `init`, `install`, `upgrade`, `uninstall`, `develop`, `sync`, `release`, `companion`, `hook`, `pause`/`resume`, and `test` under `lib/AAPP/Runner/`.
 22. **P-134** (`P134-perl-lifecycle-verb-tests.md`): lifecycle verb suites in `t/verb/plan.t` testing all `aapp plan <word>` commands over the prepared repository and event assertions.
