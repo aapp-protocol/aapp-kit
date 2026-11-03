@@ -95,7 +95,7 @@ In this plan, the issue lane:
 - **Hotfix in a single checkout:** `hotfix` sets the named files aside with `set_aside` (id `hotfix-<n>`); `close` puts them back with `put_back`, and names `aapp issue close <n>` again as the finishing command after an apply conflict. The `aapp_hotfix_stash` buffer and `AAPP::Issue::reapply_stash` go.
 
 Written against the module by later members:
-- **P-119:** `aapp plan resume <id>` and `done`'s automatic rebase and refusals; the hints and documents that name `aapp plan resume`.
+- **P-119:** `aapp plan rebase <id>` and `done`'s automatic rebase and refusals; the hints and documents that name `aapp plan rebase`.
 - **P-120:** commit's amendment landing and its "must rebase" lines.
 - **P-121:** `pause` and `resume` set work aside with `set_aside` and `put_back`.
 
@@ -164,7 +164,7 @@ Written against the module by later members:
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [x] **Question 1:** Which command resumes a plan with the rebase? Decided: P-119 owns it (its §5 Question 1).
+* [x] **Question 1:** Which command rebases a plan onto its parent? Decided: P-119 owns it (its §5 Question 1).
 * [x] **Question 2:** How is a kept stash recovered after an apply conflict? Decided: the worktree keeps the conflict markers for resolution; `refs/aapp/stash/<id>` stays as a backup until the caller's command, run again, finishes (`put_back`, §2.4).
 * [x] **Question 3:** Rebase conflict behavior? Decided: the rebase aborts (`git rebase --abort`), the branch returns to its tip, the work set aside is put back, and the conflicting commits and files are reported.
 * [x] **Question 4:** Where does the routine live? Decided: its own module, `AAPP::Rebase`, used by the plan and issue lanes alike; no wrapper in `AAPP::Plan`.
@@ -173,7 +173,7 @@ Written against the module by later members:
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-11-03:** Runs before P-119 and P-120: keeps the module and the issue-lane callers; the resume command, `done`'s automatic rebase, the amendment landing and the plan-lane hints go to P-119 and P-120; `put_back` finishes a kept stash.
+* **2026-11-03:** Runs before P-119 and P-120: keeps the module and the issue-lane callers; `aapp plan rebase`, `done`'s automatic rebase, the amendment landing and the plan-lane hints go to P-119 and P-120; `put_back` finishes a kept stash.
 * **2026-11-02:** Reshaped as a P-111 member: `AAPP::Rebase` module (`set_aside`, `put_back`, `rebase_onto`, `in_progress`); issue fix landing and single-checkout hotfix as callers; test engine integration (Pool K); execution order before P-121.
 * **2026-11-02:** Refined blueprint: clean worktree no-op, lock for concurrent stashes, dedicated ref (`refs/aapp/stash/<id>`), index fallback on apply, conflict markers kept on apply conflict; resolved Questions 1–3.
 * **2026-11-01:** Drafted: one kit routine rebases a plan branch with a named stash; hints name the kit command.
