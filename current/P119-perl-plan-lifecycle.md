@@ -156,7 +156,7 @@ The human priority order of plans, mirroring the issue work queue `.plans/issues
 - [ ] Task 3.2: Verify `./aapp plan status` and `./aapp plan queue` over current repository state.
 - [ ] Task 3.3: Consolidate individual lifecycle verb contracts into `lib/docs/verbs/plan.md`.
 - [ ] Task 3.4: Verify `CHANGELOG.md` updates.
-- [ ] Task 3.5: Take `draft`, `refine`, `tdd`, `plan`, `plan-status`, `matrix`, `freeze`, `start`, `freeze-start`, `done` and `active` off `@BASH_VERBS` in `lib/AAPP/Tests.pm` (`P-135`); the event checks waiting for them in `ported_events` must then pass.
+- [ ] Task 3.5: Take `draft`, `refine`, `tdd`, `plan`, `plan-status`, `matrix`, `freeze`, `start`, `freeze-start`, `done` and `active` off `@BASH_VERBS` in `lib/AAPP/Tests.pm` (`P-135`) via P-112 amendment (`aapp refine P-112 request … file lib/AAPP/Tests.pm`); the event checks waiting for them in `ported_events` must then pass.
 
 ---
 
@@ -203,13 +203,13 @@ The human priority order of plans, mirroring the issue work queue `.plans/issues
 - [ ] `templates/skills/aapp-digest/SKILL.md` -> Drop the matrix registration from the draft text.
 - [ ] `lib/AAPP/TestRepo.pm` -> Seed `.plans/plans_road_map.md` in place of `state_matrix.md` and its `aapp matrix` call.
 - [ ] `t/core/group_docs.t` -> Switch from bash `source` wrappers to direct `AAPP::GroupDocs` calls.
-- [ ] `lib/AAPP/Tests.pm` -> `@BASH_VERBS` only: take the plan lifecycle verbs off the list.
 - [ ] `NEW FILE` -> `lib/AAPP/Runner/Plan/Rebase.pm` -> `aapp plan rebase` word runner (§2.8).
 - [ ] `lib/AAPP/Issue.pm` -> `report_unblocked` names `aapp plan rebase` (§2.8).
 - [ ] `docs/reference/10-integration-and-rebase.md` -> Examples use `aapp plan rebase` (§2.8).
 - [ ] `docs/reference/03-configuration-matrix.md` -> `aapp.autoRebase` text names `aapp plan rebase` (§2.8).
 
 ### 🛑 Out of Bounds (Do Not Touch)
+- [ ] `lib/AAPP/Tests.pm` -> Kept out of bounds so the plans of P-111 do not collide on it; Task 3.5 takes the plan lifecycle verbs off `@BASH_VERBS` via P-112 amendment.
 - [ ] `lib/AAPP/Runner/Plan/Amend.pm` -> Delivered in P-130 (*Perl Amendments Ledger*).
 - [ ] `tests/verbs/refine.sh` -> Amendment assertions (lines 421–504) adapted in P-130.
 - [ ] `lib/docs/` -> Other spec contracts in `lib/docs/verbs/*.md` outside declared target `plan.md` remain out of bounds during code port.
@@ -222,6 +222,7 @@ The human priority order of plans, mirroring the issue work queue `.plans/issues
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-03:** `lib/AAPP/Tests.pm` moves from Target Files to Out of Bounds; its change goes through a P-112 amendment.
 * **2026-11-03:** `abort` drops a blocked plan's kept hotfix refs (§2.8).
 * **2026-11-03:** `* **Commits:**` records keep `` `<sha>` (<branch>) `` (§2.4).
 * **2026-11-03:** Runs after P-146: `aapp plan rebase` (`Rebase.pm`) and `done`'s automatic rebase use `AAPP::Rebase` (§2.8); `AAPP::Plan` runs no `git rebase` or `git stash`; hints and docs name `aapp plan rebase`; `Rebase.pm`, `Issue.pm` and two `docs/reference/` pages added to Target Files; Question 1 decided.
