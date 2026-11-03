@@ -1,5 +1,5 @@
 # 🗺️ Plan P-121: Perl Setup And Release
-* **Created:** 2026-10-19 | **Last Refined:** 2026-10-31
+* **Created:** 2026-10-19 | **Last Refined:** 2026-11-03
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-121
 * **Changelog:** Changed: Port setup, release, companion, hook, pause/resume, and test runner verbs (`init`, `install`, `upgrade`, `uninstall`, `develop`, `sync`, `release`, `companion`, `hook`, `pause`, `resume`, `test`) to `lib/AAPP/Runner/` modules with structured telemetry per spec, retiring the last `python3` calls in `cmd_init.sh` and `cmd_pause.sh`
@@ -64,6 +64,7 @@ This plan also eliminates the remaining `python3` invocations in the kit's own C
 - **Tabular Verification Matrix (§3.7 setup and release verbs):** `.plans/pickup/perl-port-test-matrix-tabular-check.md`
 - **Single Prepared Repository Schema (Epoch E7 Companion & Test Runner, and §5.2 Group (b)):** `.plans/pickup/perl-port-single-repo-schema.md`
 - **Port Findings:** `.plans/pickup/perl-port-findings.md`. Check it for rows this plan owns, before start and before done.
+- **Execution Order:** Runs after P-146 (`AAPP::Rebase`): `pause` and `resume` set work aside and put it back through that module from the start (§2.3).
 
 ---
 
@@ -90,6 +91,8 @@ Each module preserves the exact behavior, arguments, failure modes, and side eff
 ### 2.3 Hook, Pause & Test Modules (`Hook`, `Pause`, `Test`)
 - **`lib/AAPP/Cmd/Hook.pm` (`lib/cmd_hook.sh`, 402 lines; `lib/docs/verbs/hooks.md`, `plugins.md`):** Ports `hooks`, `hook-status`, `plugins`, `plugin-status`, `hook-test`, `hook-run`, and `hook-hash` (`aapp help hooks full`, `aapp help plugins full`) over `AAPP::HookDispatcher` and `Digest::SHA`.
 - **`lib/AAPP/Cmd/Pause.pm` (`lib/cmd_pause.sh`, 584 lines; `lib/docs/verbs/pause.md`, `resume.md`):** Ports `pause`, `resume`, and `unpause` (`aapp help pause full`, `aapp help resume full`), serializing and reading the pause snapshot via `AAPP::JSON` (zero `python3`).
+  - **Setting work aside (`AAPP::Rebase`, P-146):** `pause` sets each worktree's uncommitted work aside with `AAPP::Rebase::set_aside($worktree, "pause-<branch>")` (a named stash pinned by `refs/aapp/stash/<id>`), and `resume` puts it back with `AAPP::Rebase::put_back`, by id. The snapshot records the ids. No `git stash` runs in `Pause.pm`.
+  - **Rollback and conflicts:** a failed `pause` puts back what it already set aside (bash's `stash apply … || true` rollback is not carried over); a `resume` whose put-back conflicts keeps the conflict markers, the stash and the pause buffer, and names `aapp resume` again as the finishing step.
 - **`lib/AAPP/Cmd/Test.pm` (`lib/cmd_test.sh`, 397 lines; `lib/docs/verbs/test.md`):** Ports `test` (`aapp help test full`) keeping what it runs today: the bash suites in `tests/`, the safety net of the ports (`t/` runs through `t/test-run` and the gate's second command). P-125, after this plan, switches `aapp test` to the test engine `lib/AAPP/Tests.pm` (P-126) alone.
 
 ### 2.4 Structured Logging Telemetry (`perl-port-logging-events-spec.md` §3 & §4.7)
@@ -116,7 +119,7 @@ Every verb emits structured JSONL telemetry via `AAPP::Logger::log_event`:
 
 ### Phase 2: Sync, Release, Companion, Hook, Pause & Test (`Sync`, `Release`, `Companion`, `Hook`, `Pause`, `Test`)
 - [ ] Task 2.1: Implement `lib/AAPP/Cmd/Sync.pm` (`push`, `pull`, `sync`, emitting `post-sync`), `lib/AAPP/Cmd/Release.pm` (dispatching `on-release` and `post-release` hooks via `AAPP::HookDispatcher`), and `lib/AAPP/Cmd/Companion.pm` (emitting `post-companion-*`).
-- [ ] Task 2.2: Implement `lib/AAPP/Cmd/Hook.pm` (`hooks`, `hook-status`, `plugins`, `plugin-status`, `hook-test`, `hook-run`, `hook-hash`), `lib/AAPP/Cmd/Pause.pm` (`pause`, `resume`, `unpause` via `AAPP::JSON`, emitting `post-pause`/`post-resume`), and `lib/AAPP/Cmd/Test.pm` (emitting `post-test`).
+- [ ] Task 2.2: Implement `lib/AAPP/Cmd/Hook.pm` (`hooks`, `hook-status`, `plugins`, `plugin-status`, `hook-test`, `hook-run`, `hook-hash`), `lib/AAPP/Cmd/Pause.pm` (`pause`, `resume`, `unpause` via `AAPP::JSON`, setting work aside through `AAPP::Rebase`, emitting `post-pause`/`post-resume`), and `lib/AAPP/Cmd/Test.pm` (emitting `post-test`).
 - [ ] Task 2.3: Route all remaining verbs in `./aapp` to `AAPP::Cmd::*`.
 
 ### Phase 3: Verification & Documentation
@@ -169,6 +172,7 @@ Every verb emits structured JSONL telemetry via `AAPP::Logger::log_event`:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-03:** Runs after P-146: `pause` and `resume` set work aside and put it back through `AAPP::Rebase` (§2.3); no `git stash` in `Pause.pm`.
 * **2026-10-31:** `init` seeds `.plans/plans_road_map.md` and no `state_matrix.md` (`perl-port-rfc.md` §3).
 * **2026-10-29:** Takes the setup and release verbs off `@BASH_VERBS` (`P-135`) and reads `aapp.testMode` / `aapp.testWorkers` in `aapp test`; `lib/AAPP/Tests.pm` moves from Out of Bounds to Target Files for that line.
 * **2026-10-28:** Aligned module layout with noun-first CLI hierarchy under `lib/AAPP/Runner/`.
