@@ -53,7 +53,7 @@ In bash, `aapp commit` and `aapp note stage` shell out to `shasum`/`sha256sum` a
 - **Tabular Verification Matrix (Epoch E3 `commit`, `note`, `ai` verbs):** `.plans/pickup/perl-port-test-matrix-tabular-check.md`
 - **Single Prepared Repository Schema (Epoch E3, `Pool C` & `Pool S`, Actions A026–A033):** `.plans/pickup/perl-port-single-repo-schema.md`
 - **Port Findings:** `.plans/pickup/perl-port-findings.md`. Check it for rows this plan owns, before start and before done.
-- **Execution Order:** Runs after P-146 (`AAPP::Rebase`) and P-119 (`aapp plan resume`): the amendment landing is written against both from the start (§2.5).
+- **Execution Order:** Runs after P-146 (`AAPP::Rebase`) and P-119 (`aapp plan rebase`): the amendment landing is written against both from the start (§2.5).
 
 ---
 
@@ -81,9 +81,9 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.6:
 - `AAPP::Runner::AI`: emits `post-ai` (`mode`, `notes_enabled => 0|1`).
 
 ### 2.5 Amendment Landing Rebase (`AAPP::Rebase`, P-146)
-- **Requester's rebase:** after R<n> lands on the parent, `aapp commit … amendment <n>` rebases the requester's worktree with `AAPP::Rebase::rebase_onto($worktree, $parent, $plan_id)` (work set aside as a named stash pinned by `refs/aapp/stash/<id>`, put back by id), in place of `git rebase -q --autostash`. A rebase that stops is aborted by the module; R<n> stays landed, and the message names `aapp plan resume <id>`, not `git rebase --continue`.
-- **Refusals:** "`<path>` changed on `<parent>` … rebase onto `<parent>` first" ends with `aapp plan resume <id>`, never `git rebase --autostash`.
-- **Other members:** the "`<id>` must rebase" lines name `aapp plan resume <id>`.
+- **Requester's rebase:** after R<n> lands on the parent, `aapp commit … amendment <n>` rebases the requester's worktree with `AAPP::Rebase::rebase_onto($worktree, $parent, $plan_id)` (work set aside as a named stash pinned by `refs/aapp/stash/<id>`, put back by id), in place of `git rebase -q --autostash`. A rebase that stops is aborted by the module; R<n> stays landed, and the message names `aapp plan rebase <id>`, not `git rebase --continue`.
+- **Refusals:** "`<path>` changed on `<parent>` … rebase onto `<parent>` first" ends with `aapp plan rebase <id>`, never `git rebase --autostash`.
+- **Other members:** the "`<id>` must rebase" lines name `aapp plan rebase <id>`.
 - No `git rebase` or `git stash` runs in `AAPP::Runner::Commit`.
 
 ### 🔄 Migration & Compatibility Strategy
@@ -99,7 +99,7 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.6:
 - [ ] Task 1.2: Implement `lib/AAPP/Runner/Note.pm` (`lib/cmd_note.sh`) with `post-note` telemetry.
 - [ ] Task 1.3: Implement `lib/AAPP/Runner/AI.pm` (`lib/cmd_ai.sh`) with `post-ai` telemetry.
 - [ ] Task 1.4: Wire `commit`, `note`, and `ai` in `./aapp` to `AAPP::Runner::*`.
-- [ ] Task 1.5: The amendment landing rebases through `AAPP::Rebase`; its refusals and "must rebase" lines name `aapp plan resume <id>`, and `lib/docs/verbs/commit.md` says so (§2.5).
+- [ ] Task 1.5: The amendment landing rebases through `AAPP::Rebase`; its refusals and "must rebase" lines name `aapp plan rebase <id>`, and `lib/docs/verbs/commit.md` says so (§2.5).
 
 ### Phase 2: Verification & Documentation
 - [ ] Task 2.1: Run `prove -l` and syntax check `perl -c` across new `lib/AAPP/Runner/*.pm` modules.
@@ -136,7 +136,7 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.6:
 ---
 
 ## 📦 6. Change Log & Refinement History
-* **2026-11-03:** Runs after P-146 and P-119: the amendment landing rebases through `AAPP::Rebase` and names `aapp plan resume` (§2.5); `lib/docs/verbs/commit.md` added to Target Files for those lines.
+* **2026-11-03:** Runs after P-146 and P-119: the amendment landing rebases through `AAPP::Rebase` and names `aapp plan rebase` (§2.5); `lib/docs/verbs/commit.md` added to Target Files for those lines.
 * **2026-10-29:** Takes `commit`, `note` and `ai` off `@BASH_VERBS` (`P-135`); `lib/AAPP/Tests.pm` moves from Out of Bounds to Target Files for that line.
 * **2026-10-28:** Aligned module layout with `lib/AAPP/Runner/` (`Commit.pm`, `Note.pm`, `AI.pm`) and documented explicit disambiguation from `aapp plan commit`.
 * **2026-10-24:** Refined technical blueprint, implementation references (D7), and execution checklist with exact structured logging telemetry per logging events spec (§4.6) and test matrix (§3.6).
