@@ -1,5 +1,5 @@
 # 🧩 Group Plan P-111: Perl Port Of The Kit
-* **Created:** 2026-10-19 | **Last Refined:** 2026-10-28
+* **Created:** 2026-10-19 | **Last Refined:** 2026-11-03
 * **Plan ID:** P-111
 * **Changelog:** Changed: port the kit runtime, hooks and test harness from bash to Perl 5.26+ with a single-pass workspace state model, decorative-only emojis and a built-in JSON engine
 * **Commit Mode:** microcommits
@@ -65,12 +65,12 @@ Design & measurements: `.plans/pickup/perl-port-rfc.md` (settled 2026-10-19) and
 11. **P-135** (`P135-perl-core-tests-redesign.md`): redesign the 16 non-pure `t/core/*.t` suites (323 contract tests across 25 core files) and sweep existing tests (`t/core/*.t`, `t/verb/review.t`) over the prepared repository, switching each ported library's `%LIBRARIES` line to Perl with the suites that call it.
 12. **P-117** (`P117-perl-issue-and-offline-lane.md`): port `aapp issue` (`log`, `hotfix`, `fix`, `queue`, `close`, `abort`, `list`, plus ledger words `commit`, `branch`, `note`, absorbing P-144) and `offline` under `lib/AAPP/Runner/Issue/` and `Offline.pm`.
 13. **P-118** (`P118-perl-readonly-verbs.md`): port `status`, `help`, and `AAPP::Adoption` under `lib/AAPP/Runner/` (`matrix` and `plan-status` move under `aapp plan` in P-119).
-14. **P-119** (`P119-perl-plan-lifecycle.md`): port all plan lifecycle and query commands directly under the `aapp plan` noun (`lib/AAPP/Runner/Plan/`, absorbing P-139): `draft`, `tdd`, `freeze`, `start`, `freeze-start`, `done`, `active`, `status`, `matrix`, `commit`, `rename`, `block`, `unblock`, `closes`, `join`, `leave`, `abort`, `conflict-check`, `conflict-free`, and `AAPP::GroupDocs`.
-15. **P-145** (`P145-plan-restore.md`): port `aapp plan restore` (`lib/AAPP/Runner/Plan/Restore.pm` and `AAPP::Plan::plan_restore`) recovering aborted blueprints back to `.plans/current/` with state matrix re-entry and ledger accounting.
-16. **P-142** (`P142-pickup-commands.md`): port pickup commands and unworked ideas queue under `lib/AAPP/Runner/Pickup/` with dynamic categories (`sort/<category>/`), date-first ledger line, flagless `stdin` JSON ingress, age triage, and atomic `draft` promotion bridge.
-17. **P-131** (`P131-lifecycle-governance-and-review-gates.md`): lifecycle governance: external gate for `plan freeze`, `plan start`, `plan done`, `plan abort`.
-18. **P-120** (`P120-perl-commit-and-integration.md`): port `commit` (code commit, distinguished from `plan commit`), `note`, and `ai` under `lib/AAPP/Runner/`.
-19. **P-146** (`P146-rebase-onto-parent-with-a-named-stash.md`): dedicated `AAPP::Rebase` module manages named stash quarantine (`refs/aapp/stash/<id>`) and parent rebase for plans and issue lane (`hotfix`, `close_fix`).
+14. **P-146** (`P146-rebase-onto-parent-with-a-named-stash.md`): dedicated `AAPP::Rebase` module: named stash pinned by `refs/aapp/stash/<id>`, put back by id, and rebase onto a parent; moves the issue lane (`hotfix`, `close`, fix landing) onto it. P-119, P-120 and P-121 write their callers against it.
+15. **P-119** (`P119-perl-plan-lifecycle.md`): port all plan lifecycle and query commands directly under the `aapp plan` noun (`lib/AAPP/Runner/Plan/`, absorbing P-139): `draft`, `tdd`, `freeze`, `start`, `freeze-start`, `done`, `active`, `status`, `matrix`, `commit`, `rename`, `block`, `unblock`, `closes`, `join`, `leave`, `abort`, `conflict-check`, `conflict-free`, `resume`, and `AAPP::GroupDocs`.
+16. **P-145** (`P145-plan-restore.md`): port `aapp plan restore` (`lib/AAPP/Runner/Plan/Restore.pm` and `AAPP::Plan::plan_restore`) recovering aborted blueprints back to `.plans/current/` with state matrix re-entry and ledger accounting.
+17. **P-142** (`P142-pickup-commands.md`): port pickup commands and unworked ideas queue under `lib/AAPP/Runner/Pickup/` with dynamic categories (`sort/<category>/`), date-first ledger line, flagless `stdin` JSON ingress, age triage, and atomic `draft` promotion bridge.
+18. **P-131** (`P131-lifecycle-governance-and-review-gates.md`): lifecycle governance: external gate for `plan freeze`, `plan start`, `plan done`, `plan abort`.
+19. **P-120** (`P120-perl-commit-and-integration.md`): port `commit` (code commit, distinguished from `plan commit`), `note`, and `ai` under `lib/AAPP/Runner/`; the amendment landing rebases through `AAPP::Rebase`.
 20. **P-130** (`P130-perl-amendments-ledger.md`): amendments ledger under `aapp plan amend` (plan deviation and group scope) embedded directly into group plan.
 21. **P-121** (`P121-perl-setup-and-release.md`): port `init`, `install`, `upgrade`, `uninstall`, `develop`, `sync`, `release`, `companion`, `hook`, `pause`/`resume`, and `test` under `lib/AAPP/Runner/`.
 22. **P-134** (`P134-perl-lifecycle-verb-tests.md`): lifecycle verb suites in `t/verb/plan.t` testing all `aapp plan <word>` commands over the prepared repository and event assertions.
@@ -288,6 +288,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-03:** P-146 (`AAPP::Rebase`) moves before P-119; P-119 adds `aapp plan resume`; P-120's amendment landing rebases through `AAPP::Rebase`.
 * **2026-10-28:** Adopted noun-first CLI architecture (lib/AAPP/Runner/) directly into Perl port, absorbing Group P-140 into P-119 (plan noun), P-117 (issue words), and P-130 (plan amend); updated codemap and member ordering.
 * **2026-10-24:** Aligned log_event 3-arg signature, AAPP::Cmd::<Verb>->run(@args) class method entrypoint, P-136 %LIBRARIES switch off bash, and single-repo schema disjoint pools (L, S, C, G, I, D, K + Shared Docs, mock files `l01`..`d16`, `k01`..`k12`, plans `P-1`..`P-35`, `P-1L`, `P-2L`, `P-290`, `P-50`..`P-62`, issues `#1`..`#8`, remotes `comp-*`).
 * **2026-10-24:** Added P-137 (Perl port documentation and manuals overhaul) as #21 after P-122.
