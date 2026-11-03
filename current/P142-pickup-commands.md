@@ -205,7 +205,6 @@ Pickup actions emit `pre-pickup` and `post-pickup` events with command telemetry
 - [ ] `t/verb/pickup.t` -> Integration tests for aapp pickup verbs (Pool L).
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `lib/AAPP/Tests.pm` -> Kept out of bounds so the plans of P-111 do not collide on it; Task 4.4 registers `pickup` in `%LIBRARIES` and `%POOLS` via P-112 amendment.
 - [ ] `lib/*.sh` -> Bash kit legacy commands retire with P-122; not changed here.
 
 ---
@@ -221,6 +220,7 @@ Pickup actions emit `pre-pickup` and `post-pickup` events with command telemetry
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-03:** `lib/AAPP/Tests.pm` leaves Out of Bounds (the guard vetoes an out-of-bounds file before an approved request); it is in neither list, and its change goes through a P-112 amendment.
 * **2026-11-03:** `lib/AAPP/Tests.pm` moves from Target Files to Out of Bounds; its change goes through a P-112 amendment.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-03:** Refined blueprint: added content fingerprint guard for index addressing, restricted title search fragments to list, established strict JSON ingress for stdin, delegated Health/Text/Status parsers to AAPP::Pickup, and added Status.pm and event telemetry documentation targets.
