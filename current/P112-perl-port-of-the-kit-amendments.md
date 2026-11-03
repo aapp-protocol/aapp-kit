@@ -187,7 +187,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R97** 2026-11-03 · P-146 · `tests/verbs/issue.sh` · hotfix set-aside checks the kept ref, not the buffer — committed
 - **R98** 2026-11-03 · P-146 · `tests/verbs/plan.abort.sh` · abort keeps the hotfix stash and its ref — committed
 - **R99** 2026-11-03 · P-146 · § 📂 3. Global Structural Mapping · Rebase.pm in the lib/AAPP tree — applied
-- **R100** 2026-11-03 · P-146 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · AAPP::Rebase module entry; issue lane rebases through it — approved (Lorand Veres)
+- **R100** 2026-11-03 · P-146 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · AAPP::Rebase module entry; issue lane rebases through it — applied
 
 ## Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
@@ -210,5 +210,6 @@ Each request is implemented as its approval describes; corrections of the group'
 - **D18** 2026-10-28 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · R53 · Codemap lists lib/AAPP/Runner/ layout with noun sub-namespaces and single-parameter delegation
 - **D19** 2026-10-28 · § Test Harness Sandbox Confinement · R53 · Verb and scenario tests call AAPP::Runner::* in-process via lib_call
 - **D20** 2026-11-03 · § 📂 3. Global Structural Mapping · R99 · Rebase.pm joins the lib/AAPP tree (P-146)
+- **D21** 2026-11-03 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · R100 · AAPP::Rebase entry; issue lane rebases through it (P-146)
 
 ## Follow-ups
