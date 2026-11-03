@@ -188,6 +188,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R98** 2026-11-03 · P-146 · `tests/verbs/plan.abort.sh` · abort keeps the hotfix stash and its ref — closed · landed `96ee51b`
 - **R99** 2026-11-03 · P-146 · § 📂 3. Global Structural Mapping · Rebase.pm in the lib/AAPP tree — applied
 - **R100** 2026-11-03 · P-146 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · AAPP::Rebase module entry; issue lane rebases through it — applied
+- **R101** 2026-11-03 · P-119 · `lib/AAPP/Tests.pm` · %LIBRARIES group_docs names AAPP::GroupDocs — pending
 
 ## Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
