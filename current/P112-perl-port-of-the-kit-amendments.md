@@ -182,7 +182,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R92** 2026-11-01 · P-117 · `tests/verbs/offline.sh` · offline.sh clean-status check ignores state_matrix.md (no board in Perl words) — closed · landed `ff35dbb`
 - **R93** 2026-11-01 · P-117 · `lib/AAPP/Tests.pm` · event_or_die picks the last event matching every wanted field (a call dispatches several) — refused: file alredy in the plan
 - **R94** 2026-11-03 · P-118 · `lib/docs/verbs/status.md` · status verb ingress and effects contract update — refused: already in P-118 Target Files
-- **R95** 2026-11-03 · P-118 · `lib/AAPP/Tests.pm` · take status and help off @BASH_VERBS in lib/AAPP/Tests.pm · for P-135 — pending
+- **R95** 2026-11-03 · P-118 · `lib/AAPP/Tests.pm` · take status and help off @BASH_VERBS in lib/AAPP/Tests.pm · for P-135 — approved (Lorand Veres)
 - **R96** 2026-11-03 · P-146 · `lib/AAPP/Runner/Issue/Close.pm` · close again finishes a kept hotfix put-back — closed · landed `96ee51b`
 - **R97** 2026-11-03 · P-146 · `tests/verbs/issue.sh` · hotfix set-aside checks the kept ref, not the buffer — closed · landed `96ee51b`
 - **R98** 2026-11-03 · P-146 · `tests/verbs/plan.abort.sh` · abort keeps the hotfix stash and its ref — closed · landed `96ee51b`
