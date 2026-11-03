@@ -1,5 +1,5 @@
 # 🗺️ Plan P-119: Perl Plan Lifecycle
-* **Created:** 2026-10-19 | **Last Refined:** 2026-10-31
+* **Created:** 2026-10-19 | **Last Refined:** 2026-11-03
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-119
 * **Changelog:** Changed: Port plan lifecycle and query commands directly under noun-first 'aapp plan' (lib/AAPP/Runner/Plan/) with reserved words, one module per word, and structured log event telemetry, absorbing P-139
@@ -53,6 +53,7 @@ In bash, every lifecycle transition (`draft -> refine -> tdd -> freeze -> start 
 - **Tabular Verification Matrix (Epochs E1, E2, E4, E6 lifecycle verbs):** `.plans/pickup/perl-port-test-matrix-tabular-check.md`
 - **Single Prepared Repository Schema (Epochs E1, E2, E4, E6, Actions A010–A039, A051–A084):** `.plans/pickup/perl-port-single-repo-schema.md`
 - **Port Findings:** `.plans/pickup/perl-port-findings.md`. Check it for rows this plan owns, before start and before done.
+- **Execution Order:** Runs after P-146 (`AAPP::Rebase`): the resume command and `done`'s automatic rebase are written against that module from the start (§2.8).
 
 ---
 
@@ -102,6 +103,7 @@ Each word module implements a single public `sub run`:
   - Plan ID allocation & scaffolding via `AAPP::State::allocate_plan_id`.
   - Worktree management (`_wt_*`), squashing (`_sq_*`), CAS headless parent-locked integration (`_ig_*`).
   - Target files conflict calculation.
+  - No `git rebase` or `git stash`: integrate rebases through `AAPP::Rebase` (§2.8).
 - **`AAPP::GroupDocs` (`lib/AAPP/GroupDocs.pm`):**
   - Section hashing (`Digest::SHA::sha256_hex`), stamping `<!-- aapp-base: <sha256> -->`, verification on freeze, and section replacement on group completion.
 
@@ -118,6 +120,12 @@ The human priority order of plans, mirroring the issue work queue `.plans/issues
 - **Read by** `aapp status` (`P-118`), which orders the board by it and notes a queued ID missing from `current/`.
 - **Seeded** from `templates/plans_road_map.md` (by `aapp init`, `P-121`), which states the rule for agents: never queue a plan yourself.
 - `templates/AGENTS.md` and the skill templates name `aapp status` for the board and the plans queue for the order, in place of `state_matrix.md` and `aapp matrix`.
+
+### 2.8 Rebase and Resume (`AAPP::Rebase`, P-146)
+- **Resume:** the resume command (§5 Q1) rebases a plan in `⚡ In Development` onto its `* **Base:**` parent with `AAPP::Rebase::rebase_onto` (work set aside as a named stash pinned by `refs/aapp/stash/<id>`, put back by id). Run again after an apply conflict was resolved, it finishes with `AAPP::Rebase::put_back`, which drops the kept stash and its ref.
+- **Integrate:** `done` with `aapp.autoRebase true` rebases with `rebase_onto`. A plan behind its parent with `false`, or a rebase that stops, is refused with "rebase it first" and the resume command, never a git command.
+- **Recorded commits:** the `post-rewrite` hook (P-116) updates the plan's `* **Commits:**` after the rebase; `done` adds no commit of its own for it (bash's `plan(rebase): … --no-verify … || true` is not carried over).
+- **Hints:** `AAPP::Issue::report_unblocked` ("Next: …"), `templates/AGENTS.md`, the `aapp-start` and `aapp-done` skills, `docs/reference/10-integration-and-rebase.md` and `docs/reference/03-configuration-matrix.md` name the resume command; no `git rebase --autostash` is left in them.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
@@ -138,6 +146,7 @@ The human priority order of plans, mirroring the issue work queue `.plans/issues
 - [ ] Task 2.4: Implement plan-editing words: `Commit.pm`, `Rename.pm`, `Block.pm`, `Unblock.pm`, `Closes.pm`, `Join.pm`, `Leave.pm`, `Queue.pm` (`Amend.pm` delivered in `P-130`).
 - [ ] Task 2.5: Wire `aapp plan` in CLI entrypoint `./aapp`.
 - [ ] Task 2.6: The plans queue (§2.7): `templates/plans_road_map.md`, `done`/`abort` removing their line, `templates/AGENTS.md` and the skill templates naming `aapp status` and the queue; `AAPP::TestRepo` seeds `plans_road_map.md` in place of `state_matrix.md` and its `aapp matrix` call.
+- [ ] Task 2.7: Rebase and resume (§2.8): the resume command, `done`'s automatic rebase and refusals through `AAPP::Rebase`; the hints and documents name the resume command.
 
 ### Phase 3: Verification, Contract & Clean Break
 - [ ] Task 3.1: Run `prove -l t/core/group_docs.t` and syntax check `perl -c` across all new `lib/AAPP/Runner/Plan/*.pm` modules.
@@ -192,6 +201,9 @@ The human priority order of plans, mirroring the issue work queue `.plans/issues
 - [ ] `lib/AAPP/TestRepo.pm` -> Seed `.plans/plans_road_map.md` in place of `state_matrix.md` and its `aapp matrix` call.
 - [ ] `t/core/group_docs.t` -> Switch from bash `source` wrappers to direct `AAPP::GroupDocs` calls.
 - [ ] `lib/AAPP/Tests.pm` -> `@BASH_VERBS` only: take the plan lifecycle verbs off the list.
+- [ ] `lib/AAPP/Issue.pm` -> `report_unblocked` names the resume command (§2.8).
+- [ ] `docs/reference/10-integration-and-rebase.md` -> Examples use the resume command (§2.8).
+- [ ] `docs/reference/03-configuration-matrix.md` -> `aapp.autoRebase` text names the resume command (§2.8).
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Runner/Plan/Amend.pm` -> Delivered in P-130 (*Perl Amendments Ledger*).
@@ -201,11 +213,12 @@ The human priority order of plans, mirroring the issue work queue `.plans/issues
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*(None — design is fully specified)*
+* [ ] **Question 1:** Which command resumes a plan with the rebase (§2.8)? Options: a `resume` word (`aapp plan resume <id>`, `Resume.pm`, reserved in §2.3), or `aapp plan start <id>` on a plan in `⚡ In Development`. One form only, no alias.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-03:** Runs after P-146: the resume command and `done`'s automatic rebase use `AAPP::Rebase` (§2.8); `AAPP::Plan` runs no `git rebase` or `git stash`; hints and docs name the resume command; `Issue.pm` and two `docs/reference/` pages added to Target Files; Question 1 opened.
 * **2026-11-01:** Moved `Amend.pm` and amendment test suite adaptation to P-130; updated `lib/AAPP/Plan.pm` target from new file to extension.
 * **2026-10-31:** No word writes a plan board; `matrix` and `Matrix.pm` go without successor; `aapp plan queue` and `.plans/plans_road_map.md`, pruned by `done`/`abort` (§2.7, `perl-port-rfc.md` §3); templates, skills and `AAPP::TestRepo` added to Target Files.
 * **2026-10-29:** Takes the plan lifecycle verbs off `@BASH_VERBS` (`P-135`); `lib/AAPP/Tests.pm` moves from Out of Bounds to Target Files for that line.
