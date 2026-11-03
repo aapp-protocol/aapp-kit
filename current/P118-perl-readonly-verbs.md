@@ -165,6 +165,7 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.4:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-03:** Plan activated into ⚡ In Development via start.
 * **2026-11-03:** Refined Section 1 and Task 2.1: clarified status renders up to 5 pickup ideas pointing to aapp pickup list; removed pickup commit from changelog (owned by P-142).
 * **2026-11-01:** Plan activated into ⚡ In Development via start.
 * **2026-11-01:** Plan locked and frozen into 🔷 Frozen via freeze.
