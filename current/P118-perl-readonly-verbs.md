@@ -1,8 +1,8 @@
 # 🗺️ Plan P-118: Perl Readonly Verbs
-* **Created:** 2026-10-19 | **Last Refined:** 2026-10-31
+* **Created:** 2026-10-19 | **Last Refined:** 2026-11-03
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-118
-* **Changelog:** Changed: Port workspace recovery and discovery verbs (`status`, `help`, `pickup commit`) and `AAPP::Adoption` to `lib/AAPP/Runner/` over `AAPP::State` with structured log event telemetry
+* **Changelog:** Changed: Port workspace recovery and discovery verbs (`status`, `help`) and `AAPP::Adoption` to `lib/AAPP/Runner/` over `AAPP::State` with structured log event telemetry
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
@@ -43,7 +43,7 @@
 ## 1. Context & Architectural Goal
 Plan `P-118` is the thirteenth member of group `P-111` (*Perl Port Of The Kit*). It ports the project adoption scanner (`lib/adoption.sh`, 503 lines), workspace status briefing (`status`, `lib/cmd_status.sh`, 937 lines), and contract-backed help (`help`, `lib/cmd_help.sh`, 176 lines) into the noun-first command hierarchy under `lib/AAPP/Runner/Status.pm`, `lib/AAPP/Runner/Help.pm`, and `lib/AAPP/Adoption.pm`.
 
-`plan-status` moves under the `aapp plan` noun (`aapp plan status`), owned by `P-119`. `matrix` leaves the kit with no successor word: the plan board is built only here, by `aapp status` (`.plans/pickup/perl-port-rfc.md` §3, 2026-10-31). The `pickup` commands are owned by restored member `P-142`.
+`plan-status` moves under the `aapp plan` noun (`aapp plan status`), owned by `P-119`. `matrix` leaves the kit with no successor word: the plan board is built only here, by `aapp status` (`.plans/pickup/perl-port-rfc.md` §3, 2026-10-31). The `pickup` commands (`aapp pickup`) are owned by restored member `P-142`. In `status`, the Pickup pillar renders up to the first 5 open ideas from `.plans/pickup.md`, pointing to `aapp pickup list` when more ideas exist or for age/category filtering.
 
 In bash, `aapp status` re-derives and rewrites `state_matrix.md` (leaving a diff in `.plans`), re-parses `ISSUES.md`, `issues_road_map.md`, `pickup.md`, and every `.plans/current/P*.md` file through separate `awk` processes, and spawns per-worktree `git` invocations. In Perl, `AAPP::Runner::Status` reads from the in-memory `AAPP::State` object in a single process, writes nothing, and renders human output, `short` output, the plan board (`plans`), and `json` payloads (`AAPP::Output` + `AAPP::JSON`).
 
@@ -124,7 +124,7 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.4:
 - [ ] Task 1.1: Implement `lib/AAPP/Adoption.pm` (`lib/adoption.sh`) and switch `t/core/adoption.t` to call `AAPP::Adoption` directly without bash `source` wrappers.
 
 ### Phase 2: Status & Help (`AAPP::Runner::Status`, `Help`)
-- [ ] Task 2.1: Implement `lib/AAPP/Runner/Status.pm` (`aapp status [short | json | plans]` with `post-status`), building the plan board from the plan files in `.plans/plans_road_map.md` order and writing nothing.
+- [ ] Task 2.1: Implement `lib/AAPP/Runner/Status.pm` (`aapp status [short | json | plans]` with `post-status`), building the plan board from the plan files in `.plans/plans_road_map.md` order, rendering up to 5 pickup ideas with `aapp pickup list` pointer, and writing nothing.
 - [ ] Task 2.2: Implement `lib/AAPP/Runner/Help.pm` (`aapp help [<verb> [full]]` with `post-help`).
 - [ ] Task 2.3: Wire `status`, `help`, `--help`, `-h`, `--version`, and `-v` in `./aapp` to `AAPP::Runner::*` (status dispatches automatically via dynamic runner; any `./aapp` edit via P-112 amendment).
 - [ ] Task 2.4: Add the `plans` token and the queue notice to `lib/docs/verbs/status.md`; drop its `state_matrix.md` read and rewrite.
@@ -165,6 +165,7 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.4:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-03:** Refined Section 1 and Task 2.1: clarified status renders up to 5 pickup ideas pointing to aapp pickup list; removed pickup commit from changelog (owned by P-142).
 * **2026-11-01:** Plan activated into ⚡ In Development via start.
 * **2026-11-01:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-01:** Refined §2.3 Help Engine design: top documentation hint, 4 balanced tiers, 6 core examples, and clean ingress filtering for per-verb CLI help.
