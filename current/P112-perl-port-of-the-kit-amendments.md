@@ -186,7 +186,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R96** 2026-11-03 · P-146 · `lib/AAPP/Runner/Issue/Close.pm` · close again finishes a kept hotfix put-back — committed
 - **R97** 2026-11-03 · P-146 · `tests/verbs/issue.sh` · hotfix set-aside checks the kept ref, not the buffer — committed
 - **R98** 2026-11-03 · P-146 · `tests/verbs/plan.abort.sh` · abort keeps the hotfix stash and its ref — committed
-- **R99** 2026-11-03 · P-146 · § 📂 3. Global Structural Mapping · Rebase.pm in the lib/AAPP tree — pending
+- **R99** 2026-11-03 · P-146 · § 📂 3. Global Structural Mapping · Rebase.pm in the lib/AAPP tree — approved (Lorand Veres)
 - **R100** 2026-11-03 · P-146 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · AAPP::Rebase module entry; issue lane rebases through it — pending
 
 ## Decisions
