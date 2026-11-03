@@ -105,6 +105,7 @@ Each word module implements a single public `sub run`:
   - Worktree management (`_wt_*`), squashing (`_sq_*`), CAS headless parent-locked integration (`_ig_*`).
   - Target files conflict calculation.
   - No `git rebase` or `git stash`: integrate rebases through `AAPP::Rebase` (§2.8).
+  - `* **Commits:**` keeps its form, each record `` `<sha>` (<branch>) `` as the bash kit writes it: the squash records `` `<sha>` (<target branch>) ``, a rebase keeps the plan branch (`post-rewrite`, P-116). No writer drops the branch; readers take the hash (`AAPP::State::plan_commits`).
 - **`AAPP::GroupDocs` (`lib/AAPP/GroupDocs.pm`):**
   - Section hashing (`Digest::SHA::sha256_hex`), stamping `<!-- aapp-base: <sha256> -->`, verification on freeze, and section replacement on group completion.
 
@@ -220,6 +221,7 @@ The human priority order of plans, mirroring the issue work queue `.plans/issues
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-03:** `* **Commits:**` records keep `` `<sha>` (<branch>) `` (§2.4).
 * **2026-11-03:** Runs after P-146: `aapp plan resume` (`Resume.pm`) and `done`'s automatic rebase use `AAPP::Rebase` (§2.8); `AAPP::Plan` runs no `git rebase` or `git stash`; hints and docs name `aapp plan resume`; `Resume.pm`, `Issue.pm` and two `docs/reference/` pages added to Target Files; Question 1 decided.
 * **2026-11-01:** Moved `Amend.pm` and amendment test suite adaptation to P-130; updated `lib/AAPP/Plan.pm` target from new file to extension.
 * **2026-10-31:** No word writes a plan board; `matrix` and `Matrix.pm` go without successor; `aapp plan queue` and `.plans/plans_road_map.md`, pruned by `done`/`abort` (§2.7, `perl-port-rfc.md` §3); templates, skills and `AAPP::TestRepo` added to Target Files.
