@@ -8,8 +8,9 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** 🟣 Under Review
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `e04770b` (feature/perl-port-of-the-kit)
+* **Worktree:** .workspace/P119 (plan/P119-perl-plan-lifecycle)
 * **Group:** P-111
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v1.0.0 -->
@@ -222,6 +223,7 @@ The human priority order of plans, mirroring the issue work queue `.plans/issues
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-03:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-11-03:** `lib/AAPP/Tests.pm` moves from Target Files to Out of Bounds; its change goes through a P-112 amendment.
 * **2026-11-03:** `abort` drops a blocked plan's kept hotfix refs (§2.8).
 * **2026-11-03:** `* **Commits:**` records keep `` `<sha>` (<branch>) `` (§2.4).
