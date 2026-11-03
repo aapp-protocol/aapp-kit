@@ -8,8 +8,9 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** 🟣 Under Review
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `ff35dbb` (feature/perl-port-of-the-kit)
+* **Worktree:** .workspace/P146 (plan/P146-rebase-onto-parent-with-a-named-stash)
 * **Group:** P-111
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -172,6 +173,7 @@ Written against the module by later members:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-03:** Plan frozen and activated into ⚡ In Development via freeze-start.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-03:** Runs before P-119 and P-120: keeps the module and the issue-lane callers; `aapp plan rebase`, `done`'s automatic rebase, the amendment landing and the plan-lane hints go to P-119 and P-120; `put_back` finishes a kept stash.
 * **2026-11-02:** Reshaped as a P-111 member: `AAPP::Rebase` module (`set_aside`, `put_back`, `rebase_onto`, `in_progress`); issue fix landing and single-checkout hotfix as callers; test engine integration (Pool K); execution order before P-121.

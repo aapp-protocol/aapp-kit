@@ -26,7 +26,6 @@ This document is the central dashboard for all active blueprints, drafts, ready 
 - 🟣 **P-137**: [`P137-perl-port-documentation-and-manuals.md`](current/P137-perl-port-documentation-and-manuals.md) — Perl Port Documentation And Manuals Overhaul
 - 🟣 **P-142**: [`P142-pickup-commands.md`](current/P142-pickup-commands.md) — Pickup Commands
 - 🟣 **P-145**: [`P145-plan-restore.md`](current/P145-plan-restore.md) — Plan Restore
-- 🟣 **P-146**: [`P146-rebase-onto-parent-with-a-named-stash.md`](current/P146-rebase-onto-parent-with-a-named-stash.md) — Rebase Onto Parent With A Named Stash
 - 🟣 **P-15**: [`P15-adversarial-review-plugin.md`](current/P15-adversarial-review-plugin.md) — ✏️ **SKETCH — do not refine** — Adversarial Review Packet, Layer 6 Agent Egress Boundary & reference review plugin. Settled ground only; blocked on `#64`, `#57`, `#56`.
 
 ---
@@ -40,6 +39,7 @@ This document is the central dashboard for all active blueprints, drafts, ready 
 - ⚡ **P-111**: [`P111-perl-port-of-the-kit.md`](current/P111-perl-port-of-the-kit.md) — 🧩 Group Plan P-111: Perl Port Of The Kit
 - ⚡ **P-112**: [`P112-perl-port-of-the-kit-amendments.md`](current/P112-perl-port-of-the-kit-amendments.md) — Perl Port Of The Kit Amendments
 - ⚡ **P-118**: [`P118-perl-readonly-verbs.md`](current/P118-perl-readonly-verbs.md) — Perl Readonly Verbs
+- ⚡ **P-146**: [`P146-rebase-onto-parent-with-a-named-stash.md`](current/P146-rebase-onto-parent-with-a-named-stash.md) — Rebase Onto Parent With A Named Stash
 
 ---
 
