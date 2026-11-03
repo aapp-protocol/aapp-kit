@@ -135,11 +135,11 @@ Written against the module by later members:
 - [x] Task 2.2: `hotfix` and `close` use `set_aside` and `put_back`; the hotfix buffer and `reapply_stash` go.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run the full suites (`aapp test strict`, `t/test-run strict`) and `perl -c` on every changed module.
-- [ ] Task 3.2: `lib/docs/verbs/issue.md` describes the set-aside and put-back.
-- [ ] Task 3.3: `ARCHITECTURE.md` and `.agents/CODEMAP.md` changes go into P-111's `## Architecture & Codemap` section.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`).
+- [x] Task 3.1: Run the full suites (`aapp test strict`, `t/test-run strict`) and `perl -c` on every changed module.
+- [x] Task 3.2: `lib/docs/verbs/issue.md` describes the set-aside and put-back.
+- [x] Task 3.3: `ARCHITECTURE.md` and `.agents/CODEMAP.md` changes go into P-111's `## Architecture & Codemap` section.
+- [x] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
+- [x] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
 
