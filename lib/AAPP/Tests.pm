@@ -56,9 +56,9 @@ our %LIBRARIES = (
 
 # Verbs the bash kit still runs: verb_call runs them as 'aapp <verb>', and ported_events holds their
 # event checks back. A port takes its verbs off the list; P-122 removes it.
-our @BASH_VERBS = qw(init install develop upgrade update uninstall status ai commit note companion
+our @BASH_VERBS = qw(init install develop upgrade update uninstall ai commit note companion
     draft refine freeze-start start freeze done plan active plan-status tdd matrix test pause resume unpause
-    push pull sync hooks hook-status plugins plugin-status hook-test hook-run hook-hash release version help);
+    push pull sync hooks hook-status plugins plugin-status hook-test hook-run hook-hash release version);
 
 # The bash library sourced before any bash library a test calls.
 our $BASH_BASE_LIBRARY = 'lib/aapp-lib.sh';
