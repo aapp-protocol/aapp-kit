@@ -154,7 +154,6 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.4:
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `aapp` -> Kept out of bounds to allow parallel execution with P-117; status dispatches automatically via dynamic runner, any edits via P-112 amendment.
-- [ ] `lib/AAPP/Tests.pm` -> Kept out of bounds to allow parallel execution with P-117; Task 3.4 updates `@BASH_VERBS` via P-112 amendment.
 
 ---
 
