@@ -133,7 +133,7 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.4:
 - [x] Task 3.1: Run `prove -l t/core/adoption.t` and syntax check `perl -c` across new `lib/AAPP/Runner/*.pm` modules.
 - [x] Task 3.2: Verify `./aapp status` and `./aapp help` display correctly.
 - [x] Task 3.3: Verify `CHANGELOG.md` updates.
-- [ ] Task 3.4: Take `status` and `help` off `@BASH_VERBS` in `lib/AAPP/Tests.pm` via P-112 amendment (`P-135`); the event checks waiting for them in `ported_events` must then pass.
+- [x] Task 3.4: Take `status` and `help` off `@BASH_VERBS` in `lib/AAPP/Tests.pm` via P-112 amendment (`P-135`); the event checks waiting for them in `ported_events` must then pass.
 
 ---
 
