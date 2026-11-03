@@ -105,7 +105,7 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.6:
 - [ ] Task 2.1: Run `prove -l` and syntax check `perl -c` across new `lib/AAPP/Runner/*.pm` modules.
 - [ ] Task 2.2: Verify `CHANGELOG.md` updates and telemetry emission.
 - [ ] Task 2.3: Log every finding outside the Target Files as an issue (`aapp issue log`).
-- [ ] Task 2.4: Take `commit`, `note` and `ai` off `@BASH_VERBS` in `lib/AAPP/Tests.pm` (`P-135`); the event checks waiting for them in `ported_events` must then pass.
+- [ ] Task 2.4: Take `commit`, `note` and `ai` off `@BASH_VERBS` in `lib/AAPP/Tests.pm` (`P-135`) via P-112 amendment (`aapp refine P-112 request … file lib/AAPP/Tests.pm`); the event checks waiting for them in `ported_events` must then pass.
 
 ---
 
@@ -122,10 +122,10 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.6:
 - [ ] `lib/cmd_commit.sh` -> Transitional shim delegating to `AAPP::Runner::Commit` until `P-122`.
 - [ ] `lib/cmd_note.sh` -> Transitional shim delegating to `AAPP::Runner::Note` until `P-122`.
 - [ ] `lib/cmd_ai.sh` -> Transitional shim delegating to `AAPP::Runner::AI` until `P-122`.
-- [ ] `lib/AAPP/Tests.pm` -> `@BASH_VERBS` only: take `commit`, `note` and `ai` off the list.
 - [ ] `lib/docs/verbs/commit.md` -> The amendment landing's rebase and messages only (§2.5); its test lines stay.
 
 ### 🛑 Out of Bounds (Do Not Touch)
+- [ ] `lib/AAPP/Tests.pm` -> Kept out of bounds so the plans of P-111 do not collide on it; Task 2.4 takes `commit`, `note` and `ai` off `@BASH_VERBS` via P-112 amendment.
 - [ ] `lib/docs/` -> Spec contracts in `lib/docs/verbs/*.md` other than `commit.md`'s landing lines remain out of bounds during code port.
 
 ---
@@ -136,6 +136,7 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.6:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-03:** `lib/AAPP/Tests.pm` moves from Target Files to Out of Bounds; its change goes through a P-112 amendment.
 * **2026-11-03:** Runs after P-146 and P-119: the amendment landing rebases through `AAPP::Rebase` and names `aapp plan rebase` (§2.5); `lib/docs/verbs/commit.md` added to Target Files for those lines.
 * **2026-10-29:** Takes `commit`, `note` and `ai` off `@BASH_VERBS` (`P-135`); `lib/AAPP/Tests.pm` moves from Out of Bounds to Target Files for that line.
 * **2026-10-28:** Aligned module layout with `lib/AAPP/Runner/` (`Commit.pm`, `Note.pm`, `AI.pm`) and documented explicit disambiguation from `aapp plan commit`.
