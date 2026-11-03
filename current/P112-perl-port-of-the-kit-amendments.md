@@ -67,6 +67,7 @@ Each request is implemented as its approval describes; corrections of the group'
 
 ### 📂 Target Files (Modifications & Additions)
 <!-- Empty: an approved file is changed by its requester and recorded in the plan that owns it (P-129). -->
+- [ ] `lib/AAPP/Runner/Issue/Close.pm` -> R96 close again finishes a kept hotfix put-back
 
 ### 🛑 Out of Bounds (Do Not Touch)
 
@@ -180,7 +181,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R93** 2026-11-01 · P-117 · `lib/AAPP/Tests.pm` · event_or_die picks the last event matching every wanted field (a call dispatches several) — refused: file alredy in the plan
 - **R94** 2026-11-03 · P-118 · `lib/docs/verbs/status.md` · status verb ingress and effects contract update — refused: already in P-118 Target Files
 - **R95** 2026-11-03 · P-118 · `lib/AAPP/Tests.pm` · take status and help off @BASH_VERBS in lib/AAPP/Tests.pm · for P-135 — pending
-- **R96** 2026-11-03 · P-146 · `lib/AAPP/Runner/Issue/Close.pm` · close again finishes a kept hotfix put-back — pending
+- **R96** 2026-11-03 · P-146 · `lib/AAPP/Runner/Issue/Close.pm` · close again finishes a kept hotfix put-back — approved (Lorand Veres)
 - **R97** 2026-11-03 · P-146 · `tests/verbs/issue.sh` · hotfix set-aside checks the kept ref, not the buffer — pending
 - **R98** 2026-11-03 · P-146 · `tests/verbs/plan.abort.sh` · abort keeps the hotfix stash and its ref — pending
 
