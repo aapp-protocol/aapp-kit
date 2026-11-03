@@ -125,7 +125,6 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.6:
 - [ ] `lib/docs/verbs/commit.md` -> The amendment landing's rebase and messages only (§2.5); its test lines stay.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `lib/AAPP/Tests.pm` -> Kept out of bounds so the plans of P-111 do not collide on it; Task 2.4 takes `commit`, `note` and `ai` off `@BASH_VERBS` via P-112 amendment.
 - [ ] `lib/docs/` -> Spec contracts in `lib/docs/verbs/*.md` other than `commit.md`'s landing lines remain out of bounds during code port.
 
 ---
@@ -136,6 +135,7 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.6:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-03:** `lib/AAPP/Tests.pm` leaves Out of Bounds (the guard vetoes an out-of-bounds file before an approved request); it is in neither list, and its change goes through a P-112 amendment.
 * **2026-11-03:** `lib/AAPP/Tests.pm` moves from Target Files to Out of Bounds; its change goes through a P-112 amendment.
 * **2026-11-03:** Runs after P-146 and P-119: the amendment landing rebases through `AAPP::Rebase` and names `aapp plan rebase` (§2.5); `lib/docs/verbs/commit.md` added to Target Files for those lines.
 * **2026-10-29:** Takes `commit`, `note` and `ai` off `@BASH_VERBS` (`P-135`); `lib/AAPP/Tests.pm` moves from Out of Bounds to Target Files for that line.
