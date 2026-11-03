@@ -161,7 +161,6 @@ Every verb emits structured JSONL telemetry via `AAPP::Logger::log_event`:
 - [ ] `lib/cmd_test.sh` -> Transitional shim delegating to `AAPP::Runner::Test` until `P-122`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `lib/AAPP/Tests.pm` -> Kept out of bounds so the plans of P-111 do not collide on it; Task 3.4 takes the setup and release verbs off `@BASH_VERBS` via P-112 amendment.
 - [ ] `lib/docs/` -> Spec contracts in `lib/docs/verbs/*.md` stay out of bounds during code plans.
 
 ---
@@ -172,6 +171,7 @@ Every verb emits structured JSONL telemetry via `AAPP::Logger::log_event`:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-03:** `lib/AAPP/Tests.pm` leaves Out of Bounds (the guard vetoes an out-of-bounds file before an approved request); it is in neither list, and its change goes through a P-112 amendment.
 * **2026-11-03:** `lib/AAPP/Tests.pm` moves from Target Files to Out of Bounds; its change goes through a P-112 amendment.
 * **2026-11-03:** Runs after P-146: `pause` and `resume` set work aside and put it back through `AAPP::Rebase` (§2.3); no `git stash` in `Pause.pm`.
 * **2026-10-31:** `init` seeds `.plans/plans_road_map.md` and no `state_matrix.md` (`perl-port-rfc.md` §3).
