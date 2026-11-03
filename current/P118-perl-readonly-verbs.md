@@ -121,7 +121,7 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.4:
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Adoption (`AAPP::Adoption`)
-- [ ] Task 1.1: Implement `lib/AAPP/Adoption.pm` (`lib/adoption.sh`) and switch `t/core/adoption.t` to call `AAPP::Adoption` directly without bash `source` wrappers.
+- [x] Task 1.1: Implement `lib/AAPP/Adoption.pm` (`lib/adoption.sh`) and switch `t/core/adoption.t` to call `AAPP::Adoption` directly without bash `source` wrappers.
 
 ### Phase 2: Status & Help (`AAPP::Runner::Status`, `Help`)
 - [ ] Task 2.1: Implement `lib/AAPP/Runner/Status.pm` (`aapp status [short | json | plans]` with `post-status`), building the plan board from the plan files in `.plans/plans_road_map.md` order, rendering up to 5 pickup ideas with `aapp pickup list` pointer, and writing nothing.
