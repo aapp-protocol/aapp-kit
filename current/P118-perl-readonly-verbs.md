@@ -124,15 +124,15 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.4:
 - [x] Task 1.1: Implement `lib/AAPP/Adoption.pm` (`lib/adoption.sh`) and switch `t/core/adoption.t` to call `AAPP::Adoption` directly without bash `source` wrappers.
 
 ### Phase 2: Status & Help (`AAPP::Runner::Status`, `Help`)
-- [ ] Task 2.1: Implement `lib/AAPP/Runner/Status.pm` (`aapp status [short | json | plans]` with `post-status`), building the plan board from the plan files in `.plans/plans_road_map.md` order, rendering up to 5 pickup ideas with `aapp pickup list` pointer, and writing nothing.
-- [ ] Task 2.2: Implement `lib/AAPP/Runner/Help.pm` (`aapp help [<verb> [full]]` with `post-help`).
-- [ ] Task 2.3: Wire `status`, `help`, `--help`, `-h`, `--version`, and `-v` in `./aapp` to `AAPP::Runner::*` (status dispatches automatically via dynamic runner; any `./aapp` edit via P-112 amendment).
+- [x] Task 2.1: Implement `lib/AAPP/Runner/Status.pm` (`aapp status [short | json | plans]` with `post-status`), building the plan board from the plan files in `.plans/plans_road_map.md` order, rendering up to 5 pickup ideas with `aapp pickup list` pointer, and writing nothing.
+- [x] Task 2.2: Implement `lib/AAPP/Runner/Help.pm` (`aapp help [<verb> [full]]` with `post-help`).
+- [x] Task 2.3: Wire `status`, `help`, `--help`, `-h`, `--version`, and `-v` in `./aapp` to `AAPP::Runner::*` (status dispatches automatically via dynamic runner; any `./aapp` edit via P-112 amendment).
 - [ ] Task 2.4: Add the `plans` token and the queue notice to `lib/docs/verbs/status.md`; drop its `state_matrix.md` read and rewrite.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run `prove -l t/core/adoption.t` and syntax check `perl -c` across new `lib/AAPP/Runner/*.pm` modules.
-- [ ] Task 3.2: Verify `./aapp status` and `./aapp help` display correctly.
-- [ ] Task 3.3: Verify `CHANGELOG.md` updates.
+- [x] Task 3.1: Run `prove -l t/core/adoption.t` and syntax check `perl -c` across new `lib/AAPP/Runner/*.pm` modules.
+- [x] Task 3.2: Verify `./aapp status` and `./aapp help` display correctly.
+- [x] Task 3.3: Verify `CHANGELOG.md` updates.
 - [ ] Task 3.4: Take `status` and `help` off `@BASH_VERBS` in `lib/AAPP/Tests.pm` via P-112 amendment (`P-135`); the event checks waiting for them in `ported_events` must then pass.
 
 ---
