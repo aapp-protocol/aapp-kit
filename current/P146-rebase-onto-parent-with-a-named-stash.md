@@ -95,7 +95,7 @@ In this plan, the issue lane:
 - **Hotfix in a single checkout:** `hotfix` sets the named files aside with `set_aside` (id `hotfix-<n>`); `close` puts them back with `put_back`, and names `aapp issue close <n>` again as the finishing command after an apply conflict. The `aapp_hotfix_stash` buffer and `AAPP::Issue::reapply_stash` go.
 
 Written against the module by later members:
-- **P-119:** the resume command and `done`'s automatic rebase and refusals; the hints and documents that name the resume command.
+- **P-119:** `aapp plan resume <id>` and `done`'s automatic rebase and refusals; the hints and documents that name `aapp plan resume`.
 - **P-120:** commit's amendment landing and its "must rebase" lines.
 - **P-121:** `pause` and `resume` set work aside with `set_aside` and `put_back`.
 
