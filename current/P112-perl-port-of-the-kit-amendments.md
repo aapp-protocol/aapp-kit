@@ -178,6 +178,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R91** 2026-11-01 · P-117 · `lib/AAPP/Constants.pm` · integrate wait bounds (10 s, 600 s) — closed · landed `ff35dbb`
 - **R92** 2026-11-01 · P-117 · `tests/verbs/offline.sh` · offline.sh clean-status check ignores state_matrix.md (no board in Perl words) — closed · landed `ff35dbb`
 - **R93** 2026-11-01 · P-117 · `lib/AAPP/Tests.pm` · event_or_die picks the last event matching every wanted field (a call dispatches several) — refused: file alredy in the plan
+- **R94** 2026-11-03 · P-118 · `lib/docs/verbs/status.md` · status verb ingress and effects contract update — pending
 
 ## Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
