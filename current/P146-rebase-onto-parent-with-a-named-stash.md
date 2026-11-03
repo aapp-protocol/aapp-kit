@@ -117,9 +117,9 @@ Written against the module by later members:
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: The Module (`lib/AAPP/Rebase.pm`)
-- [ ] Task 1.1: Add the stash prefix (`aapp-rebase`) and ref prefix (`refs/aapp/stash/`) to `lib/AAPP/Constants.pm`.
-- [ ] Task 1.2: Implement `set_aside`, `put_back`, `rebase_onto` and `in_progress` in `lib/AAPP/Rebase.pm` (§2.1–2.4).
-- [ ] Task 1.3: Contract lines in `lib/docs/core/rebase.md` and tests in `t/core/rebase.t`; register in `lib/AAPP/Tests.pm` (§2.7):
+- [x] Task 1.1: Add the stash prefix (`aapp-rebase`) and ref prefix (`refs/aapp/stash/`) to `lib/AAPP/Constants.pm`.
+- [x] Task 1.2: Implement `set_aside`, `put_back`, `rebase_onto` and `in_progress` in `lib/AAPP/Rebase.pm` (§2.1–2.4).
+- [x] Task 1.3: Contract lines in `lib/docs/core/rebase.md` and tests in `t/core/rebase.t`; register in `lib/AAPP/Tests.pm` (§2.7):
   - clean worktree: no stash, no ref;
   - unstaged and untracked work carried over;
   - kit links not stashed;
@@ -131,8 +131,8 @@ Written against the module by later members:
   - apply conflict: markers on disk, ref kept; the next `put_back` after resolving drops both.
 
 ### Phase 2: Issue-Lane Callers
-- [ ] Task 2.1: `land_fix` rebases with `rebase_onto`.
-- [ ] Task 2.2: `hotfix` and `close` use `set_aside` and `put_back`; the hotfix buffer and `reapply_stash` go.
+- [x] Task 2.1: `land_fix` rebases with `rebase_onto`.
+- [x] Task 2.2: `hotfix` and `close` use `set_aside` and `put_back`; the hotfix buffer and `reapply_stash` go.
 
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: Run the full suites (`aapp test strict`, `t/test-run strict`) and `perl -c` on every changed module.
