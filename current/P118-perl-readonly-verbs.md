@@ -9,7 +9,7 @@
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ⚡ In Development
-* **Base:** `9baf4ab` (feature/perl-port-of-the-kit)
+* **Base:** `ff35dbb` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P118 (plan/P118-perl-readonly-verbs)
 * **Group:** P-111
 * **Commits:** none
