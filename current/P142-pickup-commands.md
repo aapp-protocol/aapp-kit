@@ -61,10 +61,10 @@ This plan gives pickup its own noun, `aapp pickup`, with:
 ```
 - Exactly four fields, split on the first three colons by position (`index` / `substr`, no complex regex); spaces around each field are trimmed.
 - **Date:** Fixed-width ISO 8601 date (`YYYY-MM-DD`). Automatically stamped with today's UTC date on `add`. Enables visual alignment across lines and age calculations (`older-than <N>d`).
-- **Title:** Required, no colons, unique in `pickup.md` (serves as the primary key alongside 1-based index); maximum length capped at `aapp.pickupTitleMax` characters (default 72).
+- **Title:** Required, no colons, unique in `pickup.md` (serves as the primary key alongside fingerprint-guarded 1-based index); maximum length capped at `aapp.pickupTitleMax` characters (default 72).
 - **File:** Relative path inside `.plans/pickup/`. Either a top-level note (`note.md`) or a categorized file under `sort/<category>/<file>`. Empty when there is no detail file (`- [ ] 2026-11-02 : Title :  : description`). Traversal (`..` or leading `/`) is strictly rejected. `list` marks missing files as `file_missing` without failing.
 - **Description:** Free text, required, single line (no newlines). Everything after the third colon is preserved verbatim (may contain colons, URLs, or markdown formatting).
-- Parser module `AAPP::Pickup` serves all readers: CLI verbs, `status`, `health`, and `draft`.
+- **Single Canonical Parser:** Parser module `AAPP::Pickup` serves all readers: CLI verbs, `status` (`AAPP::Runner::Status`), `health` (`AAPP::Health`), and `draft`. `Health.pm`, `Text.pm`, and `Status.pm` delegate directly to `AAPP::Pickup::parse_line($line)` rather than maintaining duplicate parsing regexes.
 
 ### 2.1a Dynamic Category Taxonomy (`sort/<category>/`)
 1. The `.plans/pickup/sort/` directory houses categorized notes. Any folder existing or created under `sort/` (e.g. `sort/auth/`, `sort/cli/`, `sort/features/`, `sort/issues/`) is recognized dynamically.
@@ -72,8 +72,8 @@ This plan gives pickup its own noun, `aapp pickup`, with:
 3. `aapp pickup categories`: Scans `sort/` and outputs discovered categories and their associated idea counts.
 4. When `aapp pickup add` receives a path in `sort/<category>/`, it automatically creates the category folder if it does not yet exist.
 
-### 2.1b Flagless `stdin` Ingress & JSON Schema
-`aapp pickup add stdin` reads from standard input without double-dash flags. It auto-detects structured JSON:
+### 2.1b Flagless `stdin` Ingress & Strict JSON Schema
+`aapp pickup add stdin` reads from standard input without double-dash flags. It parses structured JSON exclusively:
 
 ```json
 {
@@ -91,26 +91,33 @@ This plan gives pickup its own noun, `aapp pickup`, with:
 - **`file`** *(optional)*: File name. If category is given, resolved under that category.
 - **`content`** *(optional)*: If supplied, `aapp pickup` automatically writes this markdown text to `.plans/pickup/sort/<category>/<file>`.
 - **Batch Import**: Also accepts a JSON array of objects `[ {...}, {...} ]`, writing all files, appending all lines, and committing atomically.
-- **Plain Text Fallback**: If input does not begin with `{` or `[`, line 1 is Title, line 2 is optional File/Category, and line 3+ is Description.
+- **Strict JSON Ingress (Clean Break)**: In accordance with the kit's clean-break and fail-closed invariants, `add stdin` strictly parses JSON via `AAPP::JSON`. Non-JSON input fails closed with a clear diagnostic (`RETURN_FAIL`). Heuristic plain-text fallback parsing is completely omitted.
 
 ### 2.2 Commands & Addressing
-Addressing accepts either the `<Title>` (case-insensitive substring/exact match) or the 1-based index `<n>` from the latest listing:
+
+#### Addressing & Content Fingerprint Guard
+Addressing for mutating commands (`edit`, `delete`, `draft`) accepts an exact `<Title>` (case-insensitive) or a 1-based index `<n>` from the latest listing:
+- **Index Addressing Guarded by Fingerprint**: `aapp pickup list` records the Git blob SHA of `.plans/pickup.md` in the checkout buffer `$(git rev-parse --git-path aapp_pickup_fingerprint)`. When an index `<n>` is passed to `edit`, `delete`, or `draft`, the command compares the current content SHA of `pickup.md` against this recorded fingerprint. If the file has changed since the listing, the command refuses (`RETURN_FAIL`) and prints the fresh listing so the user or agent can re-run with the correct index.
+- **Exact Title Addressing**: The full title must match exactly (case-insensitive). Titles do not shift on edits, so title addressing skips the fingerprint check. If no idea matches the full title, the command refuses.
+- **Search vs Mutation Boundary**: Substring/fragment matching is strictly reserved for search and filtering in `aapp pickup list`. Mutating commands (`edit`, `delete`, `draft`) never guess on partial title matches.
+- **Sole Commit Command (`aapp pickup commit`)**: In alignment with P-111 §2 clean break, `refine` is eliminated across the kit; `aapp pickup commit` is the sole command for committing manual pickup edits, validating all 4 fields before committing.
 
 | Command | Effect |
 |---|---|
-| `aapp pickup list [<n> \| all] [category <cat>] [older-than <N>d] [sort age] [json]` | Lists open ideas. Displays relative age (e.g. `today`, `14d ago`). Filter by category or age; default cap 20. |
+| `aapp pickup list [<n> \| all] [category <cat>] [older-than <N>d] [sort age] [json]` | Lists open ideas. Displays relative age (e.g. `today`, `14d ago`). Filter by category, fragment, or age; records content fingerprint; default cap 20. |
 | `aapp pickup categories [json]` | Scans `.plans/pickup/sort/` and lists discovered categories and idea counts. |
 | `aapp pickup add "<title>" "<file>" "<description>"` | Prepend today's date, writes the line, and commits. `""` as file: no detail file. |
-| `aapp pickup add stdin [json]` | Ingests idea(s) via standard input. Writes optional `"content"` file, appends line(s), and commits atomically. |
-| `aapp pickup edit "<key>" "<new title>" "<file>" "<description>"` | Edits idea by title or 1-based index. `""` keeps existing field; `none` removes and unlinks file; commits changes. |
-| `aapp pickup delete "<key>"` | Removes idea by title or 1-based index, deletes associated file if present, and commits. |
-| `aapp pickup draft "<key>" [plan <slug> \| issue <sev> <type>]` | **Promotion Bridge:** Scaffolds a new plan or issue from the idea, copies detail file to plan/issue context, and removes the pickup line in one atomic commit. |
-| `aapp pickup commit "<msg>"` | Validates manual edits to `.plans/pickup.md` (all 4 cells valid) and commits. |
+| `aapp pickup add stdin [json]` | Ingests idea(s) via standard input (strict JSON). Writes optional `"content"` file, appends line(s), and commits atomically. |
+| `aapp pickup edit "<key>" "<new title>" "<file>" "<description>"` | Edits idea by exact title or fingerprint-guarded 1-based index. `""` keeps existing field; `none` removes and unlinks file; commits changes. |
+| `aapp pickup delete "<key>"` | Removes idea by exact title or fingerprint-guarded 1-based index, deletes associated file if present, and commits. |
+| `aapp pickup draft "<key>" [plan <slug> \| issue <sev> <type>]` | **Promotion Bridge:** Scaffolds a new plan or issue from the idea (exact title or guarded index), copies detail file, and removes the pickup line in one atomic commit. |
+| `aapp pickup commit "<msg>"` | Validates manual edits to `.plans/pickup.md` (all 4 cells valid) and commits. Sole successor to legacy `refine pickup`. |
 
 ### 2.2a Event Telemetry
 Pickup actions emit `pre-pickup` and `post-pickup` events with command telemetry:
 - `pre-pickup`: `data.command = "pickup"`, `data.event = <word>`, `data.args = [...]`. Registered as a gate, can refuse the action.
 - `post-pickup`: Emits payload with affected idea (`date`, `title`, `file`, `description`), `commit` SHA, `shown`/`total` for list.
+- Event schemas and payloads are formally documented in `docs/reference/09-event-telemetry.md`.
 
 ### 2.3 Migration & Conversion
 1. Existing entries in `.plans/pickup.md` are converted to the 4-field format:
@@ -149,23 +156,23 @@ Pickup actions emit `pre-pickup` and `post-pickup` events with command telemetry
 
 ### Phase 2: CLI Runner Modules (`lib/AAPP/Runner/Pickup/`)
 - [ ] Task 2.1: Router in `lib/AAPP/Runner/Pickup.pm`.
-- [ ] Task 2.2: Implement `List.pm` with cap, `category <cat>`, `older-than <N>d`, `sort age`, and JSON output.
-- [ ] Task 2.3: Implement `Add.pm` with positional args and flagless `stdin` JSON/batch parser (auto-writing `"content"` to file).
-- [ ] Task 2.4: Implement `Edit.pm` and `Delete.pm` supporting both Title and 1-based index addressing.
+- [ ] Task 2.2: Implement `List.pm` with cap, `category <cat>`, `older-than <N>d`, `sort age`, content fingerprint recording, and JSON output.
+- [ ] Task 2.3: Implement `Add.pm` with positional args and flagless `stdin` JSON/batch parser (strict JSON via `AAPP::JSON`, auto-writing `"content"` to file).
+- [ ] Task 2.4: Implement `Edit.pm` and `Delete.pm` supporting exact Title and fingerprint-guarded 1-based index addressing.
 - [ ] Task 2.5: Implement `Categories.pm` for discovered category inspection.
 - [ ] Task 2.6: Implement `Commit.pm` for validated manual pickup edits.
 
 ### Phase 3: Promotion Bridge & Event Telemetry
-- [ ] Task 3.1: Implement `Draft.pm` (`aapp pickup draft <key> [plan <slug> | issue <sev> <type>]`) connecting pickup directly to plan drafting and issue logging.
+- [ ] Task 3.1: Implement `Draft.pm` (`aapp pickup draft <key> [plan <slug> | issue <sev> <type>]`) connecting pickup directly to plan drafting and issue logging with exact Title or fingerprint-guarded index addressing.
 - [ ] Task 3.2: Integrate `pre-pickup` and `post-pickup` event dispatching with payload telemetry.
 - [ ] Task 3.3: Contract lines in `lib/docs/verbs/pickup.md` and integration tests in `t/verb/pickup.t` under Pool L (Epoch E1): add via CLI and stdin; edit by index; delete with file unlink; draft promotion; event emissions.
 
 ### Phase 4: Migration, Templates & Documentation
 - [ ] Task 4.1: Convert existing `.plans/pickup.md` lines to 4-field format with historical dates.
 - [ ] Task 4.2: Update `templates/pickup.md` and `templates/AGENTS.md` pickup rules.
-- [ ] Task 4.3: Update `lib/AAPP/Health.pm` and `lib/AAPP/Text.pm` to parse 4-field pickup lines.
+- [ ] Task 4.3: Update `lib/AAPP/Health.pm`, `lib/AAPP/Text.pm`, and `lib/AAPP/Runner/Status.pm` to delegate line parsing to `AAPP::Pickup::parse_line`; update status to render relative age.
 - [ ] Task 4.4: Register `pickup` in `lib/AAPP/Tests.pm` (`%LIBRARIES` and `%POOLS` mapping `'verb/pickup' => ['L']`).
-- [ ] Task 4.5: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` via group P-111's architecture section.
+- [ ] Task 4.5: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` via group P-111's architecture section; document `pre-pickup` and `post-pickup` in `docs/reference/09-event-telemetry.md`.
 
 ---
 
@@ -178,20 +185,22 @@ Pickup actions emit `pre-pickup` and `post-pickup` events with command telemetry
 - [ ] `lib/AAPP/Constants.pm` -> Add pickup sort directory and date constants.
 - [ ] `lib/AAPP/Pickup.pm` -> Core parser, validator, category scanner, and file resolver.
 - [ ] `lib/AAPP/Runner/Pickup.pm` -> CLI verb router.
-- [ ] `lib/AAPP/Runner/Pickup/List.pm` -> Listing with age filters and category grouping.
-- [ ] `lib/AAPP/Runner/Pickup/Add.pm` -> CLI and flagless stdin JSON ingress.
-- [ ] `lib/AAPP/Runner/Pickup/Edit.pm` -> Field editing with Title/index addressing.
-- [ ] `lib/AAPP/Runner/Pickup/Delete.pm` -> Deletion with detail file unlink.
+- [ ] `lib/AAPP/Runner/Pickup/List.pm` -> Listing with age filters, category grouping, and fingerprint recording.
+- [ ] `lib/AAPP/Runner/Pickup/Add.pm` -> CLI and flagless strict JSON stdin ingress.
+- [ ] `lib/AAPP/Runner/Pickup/Edit.pm` -> Field editing with exact Title and fingerprint-guarded index addressing.
+- [ ] `lib/AAPP/Runner/Pickup/Delete.pm` -> Deletion with detail file unlink and fingerprint guard.
 - [ ] `lib/AAPP/Runner/Pickup/Categories.pm` -> Category scanner and report.
 - [ ] `lib/AAPP/Runner/Pickup/Draft.pm` -> Promotion bridge to plan draft or issue log.
-- [ ] `lib/AAPP/Runner/Pickup/Commit.pm` -> Validation and commit for manual edits.
+- [ ] `lib/AAPP/Runner/Pickup/Commit.pm` -> Validation and commit for manual edits (sole successor to refine pickup).
+- [ ] `lib/AAPP/Runner/Status.pm` -> Status briefing renders pickup pillar via AAPP::Pickup with relative age.
 - [ ] `lib/AAPP/Tests.pm` -> Register pickup in %LIBRARIES and map verb/pickup => ['L'] in %POOLS.
-- [ ] `lib/AAPP/Text.pm` -> Update pickup line parsing in status briefings.
-- [ ] `lib/AAPP/Health.pm` -> Update planning health checks for 4-field pickup lines.
+- [ ] `lib/AAPP/Text.pm` -> Delegate pickup line parsing to AAPP::Pickup.
+- [ ] `lib/AAPP/Health.pm` -> Planning health checks delegating to AAPP::Pickup.
 - [ ] `templates/pickup.md` -> Seed header and 4-field line template.
 - [ ] `templates/AGENTS.md` -> Update pickup rules and syntax.
 - [ ] `lib/docs/core/pickup.md` -> Contract documentation for AAPP::Pickup core library.
 - [ ] `lib/docs/verbs/pickup.md` -> Contract documentation for aapp pickup.
+- [ ] `docs/reference/09-event-telemetry.md` -> Specifications for pre-pickup and post-pickup hook events.
 - [ ] `examples/hooks/pickup-sync.sh.sample` -> Sample hook for pre/post-pickup sync.
 - [ ] `t/core/pickup.t` -> Unit tests for AAPP::Pickup.
 - [ ] `t/verb/pickup.t` -> Integration tests for aapp pickup verbs (Pool L).
@@ -205,13 +214,15 @@ Pickup actions emit `pre-pickup` and `post-pickup` events with command telemetry
 * [x] **Question 1:** Line format and date position? Decided: 4-field line with Date first (`Date : Title : file : description`). Date is ISO `YYYY-MM-DD`, auto-stamped on creation.
 * [x] **Question 2:** Category taxonomy structure? Decided: Dynamic subfolders under `.plans/pickup/sort/<category>/`. Any subfolder is recognized; no hardcoded enums.
 * [x] **Question 3:** Stdin ingress convention? Decided: Bare-word `stdin` (no double dashes: `aapp pickup add stdin`). Ingests JSON (single or batch) with optional inlined markdown `"content"` to write detail files automatically.
-* [x] **Question 4:** Addressing mechanism? Decided: Support both `<Title>` and 1-based index `<n>` from recent listing.
+* [x] **Question 4:** Addressing mechanism? Decided: Exact `<Title>` (case-insensitive) or 1-based index `<n>`. Index addressing is guarded by content fingerprinting (git blob hash recorded on list; mutation refuses if `pickup.md` changed); fragments are strictly for search in `list`.
 * [x] **Question 5:** Test engine integration and pool assignment? Decided: Assigned to **Pool L** (`'verb/pickup' => ['L']` in `lib/AAPP/Tests.pm`, Epoch E1 actions in single-repo schema); `t/core/pickup.t` executes in fixture-free core isolation.
+* [x] **Question 6:** Stdin plain-text fallback vs strict JSON? Decided: Strict JSON only via `AAPP::JSON` (fail closed). Plain-text fallback dropped per clean-break invariant.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
+* **2026-11-03:** Refined blueprint: added content fingerprint guard for index addressing, restricted title search fragments to list, established strict JSON ingress for stdin, delegated Health/Text/Status parsers to AAPP::Pickup, and added Status.pm and event telemetry documentation targets.
 * **2026-11-02:** Integrated test engine mapping: assigned `verb/pickup` to Pool L in `lib/AAPP/Tests.pm` and Epoch E1 in single-repo schema; added `t/core/pickup.t` contract and updated Target Files.
 * **2026-11-02:** Refined blueprint with 4-field date-first line format (`Date : Title : file : description`), dynamic category discovery under `sort/<category>/`, flagless `stdin` JSON ingress with automatic detail file creation, age triage filters, and atomic `draft` promotion bridge; resolved Questions 1–4; established execution checklist and blast radius target files.
 * **2026-10-28:** Plan absorbed into group P-111 from P-140.
