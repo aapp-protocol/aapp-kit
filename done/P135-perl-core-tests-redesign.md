@@ -187,6 +187,7 @@ The contract test names in `lib/docs/core/` and `lib/docs/verbs/` stay as they a
 - [x] `lib/AAPP/TestRepo.pm` -> R76 (by P-135)
 - [x] `t/core/test_repo.t` -> R77 (by P-135)
 - [x] `lib/docs/core/test_repo.md` -> R78 (by P-135)
+- [x] `lib/AAPP/Tests.pm` -> R95 (by P-118)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/docs/verbs/` -> Verb contracts stay as they are.
@@ -201,6 +202,7 @@ The contract test names in `lib/docs/core/` and `lib/docs/verbs/` stay as they a
 - R76 2026-10-31 · `lib/AAPP/TestRepo.pm` · Pool K seeds P-54 (src/k10.py) and P-60 (src/k13.py; 13 files) for the integrate action chains, and empty_roadmap keeps its $1; see .plans/pickup/test-condensing/P135-core-tests.md (by P-135, landed `2569dc2`)
 - R77 2026-10-31 · `t/core/test_repo.t` · Pool K seeds P-54 (src/k10.py) and P-60 (src/k13.py; 13 files) for the integrate action chains, and empty_roadmap keeps its $1; see .plans/pickup/test-condensing/P135-core-tests.md (by P-135, landed `2569dc2`)
 - R78 2026-10-31 · `lib/docs/core/test_repo.md` · Pool K seeds P-54 (src/k10.py) and P-60 (src/k13.py; 13 files) for the integrate action chains, and empty_roadmap keeps its $1; see .plans/pickup/test-condensing/P135-core-tests.md (by P-135, landed `2569dc2`)
+- R95 2026-11-03 · `lib/AAPP/Tests.pm` · take status and help off @BASH_VERBS in lib/AAPP/Tests.pm (by P-118, landed `e04770b`)
 
 ---
 
