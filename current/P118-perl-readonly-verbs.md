@@ -12,7 +12,7 @@
 * **Base:** `ff35dbb` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P118 (plan/P118-perl-readonly-verbs)
 * **Group:** P-111
-* **Commits:** none
+* **Commits:** `4683fce` (plan/P118-perl-readonly-verbs)
 <!-- AAPP-PROTOCOL:START v1.0.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
