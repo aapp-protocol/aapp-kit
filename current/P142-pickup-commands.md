@@ -171,7 +171,7 @@ Pickup actions emit `pre-pickup` and `post-pickup` events with command telemetry
 - [ ] Task 4.1: Convert existing `.plans/pickup.md` lines to 4-field format with historical dates.
 - [ ] Task 4.2: Update `templates/pickup.md` and `templates/AGENTS.md` pickup rules.
 - [ ] Task 4.3: Update `lib/AAPP/Health.pm`, `lib/AAPP/Text.pm`, and `lib/AAPP/Runner/Status.pm` to delegate line parsing to `AAPP::Pickup::parse_line`; update status to render relative age.
-- [ ] Task 4.4: Register `pickup` in `lib/AAPP/Tests.pm` (`%LIBRARIES` and `%POOLS` mapping `'verb/pickup' => ['L']`).
+- [ ] Task 4.4: Register `pickup` in `lib/AAPP/Tests.pm` (`%LIBRARIES` and `%POOLS` mapping `'verb/pickup' => ['L']`) via P-112 amendment (`aapp refine P-112 request … file lib/AAPP/Tests.pm`).
 - [ ] Task 4.5: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` via group P-111's architecture section; document `pre-pickup` and `post-pickup` in `docs/reference/09-event-telemetry.md`.
 
 ---
@@ -193,7 +193,6 @@ Pickup actions emit `pre-pickup` and `post-pickup` events with command telemetry
 - [ ] `lib/AAPP/Runner/Pickup/Draft.pm` -> Promotion bridge to plan draft or issue log.
 - [ ] `lib/AAPP/Runner/Pickup/Commit.pm` -> Validation and commit for manual edits (sole successor to refine pickup).
 - [ ] `lib/AAPP/Runner/Status.pm` -> Status briefing renders pickup pillar via AAPP::Pickup with relative age.
-- [ ] `lib/AAPP/Tests.pm` -> Register pickup in %LIBRARIES and map verb/pickup => ['L'] in %POOLS.
 - [ ] `lib/AAPP/Text.pm` -> Delegate pickup line parsing to AAPP::Pickup.
 - [ ] `lib/AAPP/Health.pm` -> Planning health checks delegating to AAPP::Pickup.
 - [ ] `templates/pickup.md` -> Seed header and 4-field line template.
@@ -206,6 +205,7 @@ Pickup actions emit `pre-pickup` and `post-pickup` events with command telemetry
 - [ ] `t/verb/pickup.t` -> Integration tests for aapp pickup verbs (Pool L).
 
 ### 🛑 Out of Bounds (Do Not Touch)
+- [ ] `lib/AAPP/Tests.pm` -> Kept out of bounds so the plans of P-111 do not collide on it; Task 4.4 registers `pickup` in `%LIBRARIES` and `%POOLS` via P-112 amendment.
 - [ ] `lib/*.sh` -> Bash kit legacy commands retire with P-122; not changed here.
 
 ---
@@ -221,6 +221,7 @@ Pickup actions emit `pre-pickup` and `post-pickup` events with command telemetry
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-03:** `lib/AAPP/Tests.pm` moves from Target Files to Out of Bounds; its change goes through a P-112 amendment.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-03:** Refined blueprint: added content fingerprint guard for index addressing, restricted title search fragments to list, established strict JSON ingress for stdin, delegated Health/Text/Status parsers to AAPP::Pickup, and added Status.pm and event telemetry documentation targets.
 * **2026-11-02:** Integrated test engine mapping: assigned `verb/pickup` to Pool L in `lib/AAPP/Tests.pm` and Epoch E1 in single-repo schema; added `t/core/pickup.t` contract and updated Target Files.
