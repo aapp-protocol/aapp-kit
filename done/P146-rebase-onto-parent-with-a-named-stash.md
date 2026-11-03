@@ -8,11 +8,11 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `ff35dbb` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P146 (plan/P146-rebase-onto-parent-with-a-named-stash)
 * **Group:** P-111
-* **Commits:** `3c0fc08` (plan/P146-rebase-onto-parent-with-a-named-stash), `8138497` (plan/P146-rebase-onto-parent-with-a-named-stash), `30edc47` (plan/P146-rebase-onto-parent-with-a-named-stash), `c5654f9` (plan/P146-rebase-onto-parent-with-a-named-stash)
+* **Commits:** `96ee51b` (feature/perl-port-of-the-kit)
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -157,10 +157,18 @@ Written against the module by later members:
 - [ ] `NEW FILE` -> `lib/docs/core/rebase.md` -> Contract for `AAPP::Rebase`.
 - [ ] `NEW FILE` -> `t/core/rebase.t` -> Tests for `AAPP::Rebase` (Pool K).
 - [ ] `lib/docs/verbs/issue.md` -> `hotfix` and `close` set-aside and put-back effects.
+- [x] `lib/AAPP/Runner/Issue/Close.pm` -> R96 (by P-146)
+- [x] `tests/verbs/issue.sh` -> R97 (by P-146)
+- [x] `tests/verbs/plan.abort.sh` -> R98 (by P-146)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/*.sh` -> The bash sites retire with P-122; not changed here.
 - [ ] `lib/AAPP/Plan.pm` -> Plan governance only; the rebase lives in `AAPP::Rebase`.
+
+### Amendments
+- R96 2026-11-03 · `lib/AAPP/Runner/Issue/Close.pm` · close again finishes a kept hotfix put-back (by P-146, landed `96ee51b`)
+- R97 2026-11-03 · `tests/verbs/issue.sh` · hotfix set-aside checks the kept ref, not the buffer (by P-146, landed `96ee51b`)
+- R98 2026-11-03 · `tests/verbs/plan.abort.sh` · abort keeps the hotfix stash and its ref (by P-146, landed `96ee51b`)
 
 ---
 
@@ -173,6 +181,7 @@ Written against the module by later members:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-03:** Plan implementation completed and archived to done/.
 * **2026-11-03:** Plan frozen and activated into ⚡ In Development via freeze-start.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-03:** Runs before P-119 and P-120: keeps the module and the issue-lane callers; `aapp plan rebase`, `done`'s automatic rebase, the amendment landing and the plan-lane hints go to P-119 and P-120; `put_back` finishes a kept stash.
