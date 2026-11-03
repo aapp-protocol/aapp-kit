@@ -1,0 +1,326 @@
+package AAPP::T::Core::Rebase;
+
+use strict;
+use warnings;
+use utf8;
+use 5.026;
+
+use AAPP::Tests ();
+
+# Each test_<name> sub is described by its line in lib/docs/core/rebase.md. Run alone: prove -l t/core/rebase.t
+# The tests share one copy of the prepared repository (Pool K). Each makes its own pair: a parent branch
+# rb/<name>-parent and a branch rb/<name> cut from it, checked out in .workspace/rb-<name> (the parent
+# in .workspace/rb-<name>-p), with one commit each; nothing seeded is touched.
+
+# Usage     : my $p = pair($self, 'clean')
+# Purpose   : In the test's copy (the cwd): a branch behind its parent, each in its own worktree, the
+#             branch holding one commit of rb-<name>.txt and the parent one commit of rb-<name>-p.txt.
+# Returns   : Hash ref: wt, pwt (the parent's worktree), parent, branch, id, file (rb-<name>.txt).
+sub pair
+{
+    my ( $self, $name ) = @_;
+    my $repo = $self->prepared_repo();
+    my %p    = ( wt => "$repo/.workspace/rb-$name", pwt => "$repo/.workspace/rb-$name-p", parent => "rb/$name-parent",
+        branch => "rb/$name", id => "rb-$name", file => "rb-$name.txt" );
+    $self->ok_cmd( 'git', 'branch', $p{parent}, 'HEAD' );
+    $self->ok_cmd( 'git', 'worktree', 'add', '-q', $p{pwt}, $p{parent} );
+    $self->ok_cmd( 'git', 'worktree', 'add', '-q', '-b', $p{branch}, $p{wt}, $p{parent} );
+    commit_in( $self, $p{wt}, $p{file}, "one\ntwo\nthree\n", "branch work for $name" );
+    commit_in( $self, $p{pwt}, "rb-$name-p.txt", "parent\n", "parent moves for $name" );
+    return \%p;
+}
+
+# Usage     : commit_in($self, $worktree, 'rb-x.txt', $text, 'message')
+# Purpose   : Writes a file in a worktree and commits it, the kit's hooks left out.
+# Returns   : 1
+sub commit_in
+{
+    my ( $self, $wt, $file, $text, $message ) = @_;
+    AAPP::Tests::write_text( "$wt/$file", $text );
+    $self->ok_cmd( 'git', '-C', $wt, 'add', $file );
+    $self->ok_cmd( 'git', '-c', 'core.hooksPath=/dev/null', '-C', $wt, 'commit', '-qm', $message );
+    return 1;
+}
+
+# Usage     : my $r = rebase($self, $p)
+# Purpose   : AAPP::Rebase::rebase_onto on the pair's worktree, onto its parent.
+# Returns   : The lib_call result.
+sub rebase
+{
+    my ( $self, $p ) = @_;
+    return $self->lib_call( 'rebase', 'rebase_onto', $p->{wt}, $p->{parent}, $p->{id}, "again $p->{id}" );
+}
+
+# Usage     : my @refs = kit_refs($self, 'rb-clean')
+# Purpose   : The refs the module keeps for one id (refs/aapp/stash/<id>, refs/aapp/applied/<id>).
+# Returns   : List of ref names.
+sub kit_refs
+{
+    my ( $self, $id ) = @_;
+    return grep { m{/\Q$id\E\z} } split( /\n/, $self->ok_cmd( 'git', 'for-each-ref', '--format=%(refname)', 'refs/aapp/stash', 'refs/aapp/applied' )->{out} );
+}
+
+# Usage     : my $list = stash_list($self)
+# Purpose   : The stash list, one '<sha> <subject>' line per entry.
+# Returns   : The text.
+sub stash_list
+{
+    my ($self) = @_;
+    return $self->ok_cmd( 'git', 'stash', 'list', '--format=%H %gs' )->{out};
+}
+
+# Usage     : my $short = head_of($self, $worktree)
+# Purpose   : A worktree's HEAD commit.
+# Returns   : The full commit id.
+sub head_of
+{
+    my ( $self, $wt ) = @_;
+    return $self->ok_cmd( 'git', '-C', $wt, 'rev-parse', 'HEAD' )->{out} =~ s/\s+\z//r;
+}
+
+# Usage     : on_parent($self, $p)
+# Purpose   : Checks the branch now holds the parent's tip.
+# Returns   : 1
+sub on_parent
+{
+    my ( $self, $p ) = @_;
+    $self->ok_cmd( 'git', '-C', $p->{wt}, 'merge-base', '--is-ancestor', $p->{parent}, 'HEAD' );
+    return 1;
+}
+
+# Usage     : my $r = in_repo($self, sub { ... })
+# Purpose   : Runs the code in the test's copy of the prepared repository.
+# Returns   : What the code returns.
+sub in_repo
+{
+    my ( $self, $code ) = @_;
+    return $self->in_dir( $self->prepared_repo(), $code );
+}
+
+sub test_clean_worktree_sets_nothing_aside
+{
+    my ($self) = @_;
+    in_repo(
+        $self,
+        sub {
+            my $p      = pair( $self, 'clean' );
+            my $before = stash_list($self);
+            my $r      = rebase( $self, $p );
+            $self->eq_or_die( $r->{ret}[0], 1, 'a clean worktree rebases' );
+            on_parent( $self, $p );
+            $self->eq_or_die( stash_list($self), $before, 'no stash is pushed' );
+            $self->eq_or_die( scalar( kit_refs( $self, $p->{id} ) ), 0, 'no ref is kept' );
+        }
+    );
+    return 1;
+}
+
+sub test_carries_unstaged_and_untracked_work
+{
+    my ($self) = @_;
+    in_repo(
+        $self,
+        sub {
+            my $p = pair( $self, 'carry' );
+            AAPP::Tests::write_text( "$p->{wt}/$p->{file}", "one\ntwo\nthree\nlocal\n" );
+            AAPP::Tests::write_text( "$p->{wt}/rb-carry-new.txt", "new\n" );
+            my $r = rebase( $self, $p );
+            $self->eq_or_die( $r->{ret}[0], 1, 'the rebase succeeds' );
+            on_parent( $self, $p );
+            $self->eq_or_die( AAPP::Tests::read_text("$p->{wt}/$p->{file}"), "one\ntwo\nthree\nlocal\n", 'the unstaged change is back' );
+            $self->eq_or_die( AAPP::Tests::read_text("$p->{wt}/rb-carry-new.txt"), "new\n", 'the untracked file is back' );
+            $self->true_or_die( stash_list($self) !~ /aapp-rebase-rb-carry-/, 'the stash is dropped', stash_list($self) );
+            $self->eq_or_die( scalar( kit_refs( $self, $p->{id} ) ), 0, 'no ref is kept' );
+        }
+    );
+    return 1;
+}
+
+sub test_kit_links_are_not_stashed
+{
+    my ($self) = @_;
+    in_repo(
+        $self,
+        sub {
+            my $p       = pair( $self, 'links' );
+            my $exclude = $self->ok_cmd( 'git', 'rev-parse', '--git-common-dir' )->{out} =~ s/\s+\z//r;
+            $exclude = "$exclude/info/exclude";
+            my $saved = -f $exclude ? AAPP::Tests::read_text($exclude) : undef;
+            AAPP::Tests::write_text( $exclude, ( $saved // '' ) . "/.plans\n" ) if ( $saved // '' ) !~ m{^/\.plans$}m;
+            symlink( '../../.plans', "$p->{wt}/.plans" ) or die "cannot link .plans: $!\n";
+            AAPP::Tests::write_text( "$p->{wt}/$p->{file}", "changed\n" );
+            my $r = $self->lib_call( 'rebase', 'set_aside', $p->{wt}, $p->{id} );
+            $self->eq_or_die( $r->{ret}[0], 1, 'the work is set aside' );
+            $self->true_or_die( -l "$p->{wt}/.plans", 'the .plans link stays in the worktree' );
+            $self->eq_or_die( $self->lib_call( 'rebase', 'put_back', $p->{wt}, $p->{id} )->{ret}[0], 1, 'the work is put back' );
+            unlink("$p->{wt}/.plans");
+            if ( defined $saved ) {
+                AAPP::Tests::write_text( $exclude, $saved );
+            } else {
+                unlink($exclude);
+            }
+        }
+    );
+    return 1;
+}
+
+sub test_other_sessions_stash_untouched
+{
+    my ($self) = @_;
+    in_repo(
+        $self,
+        sub {
+            my $p = pair( $self, 'other' );
+            AAPP::Tests::write_text( 'rb-other-session.txt', "another session\n" );
+            $self->ok_cmd( 'git', 'stash', 'push', '-q', '-u', '-m', 'another session', '--', 'rb-other-session.txt' );
+            my ($theirs) = stash_list($self) =~ /^(\S+) .*: another session$/m;
+            AAPP::Tests::write_text( "$p->{wt}/$p->{file}", "mine\n" );
+            my $r = rebase( $self, $p );
+            $self->eq_or_die( $r->{ret}[0], 1, 'the rebase succeeds' );
+            my ($kept) = stash_list($self) =~ /^(\S+) .*: another session$/m;
+            $self->eq_or_die( $kept, $theirs, "the other session's stash is still in the list" );
+            $self->true_or_die( !-e 'rb-other-session.txt', "the other session's work was not applied here" );
+            my ($entry) = $self->ok_cmd( 'git', 'stash', 'list', '--format=%gd %gs' )->{out} =~ /^(\S+) .*: another session$/m;
+            $self->ok_cmd( 'git', 'stash', 'drop', '-q', $entry );
+        }
+    );
+    return 1;
+}
+
+sub test_kept_id_refuses_set_aside
+{
+    my ($self) = @_;
+    in_repo(
+        $self,
+        sub {
+            my $p = pair( $self, 'kept' );
+            $self->ok_cmd( 'git', 'update-ref', "refs/aapp/stash/$p->{id}", 'HEAD' );
+            AAPP::Tests::write_text( "$p->{wt}/$p->{file}", "mine\n" );
+            my $r = $self->lib_call( 'rebase', 'set_aside', $p->{wt}, $p->{id} );
+            $self->eq_or_die( $r->{ret}[0], 0, 'a second set-aside for a kept id refuses' );
+            $self->match_or_die( $r->{out} . $r->{err}, qr{still kept as refs/aapp/stash/rb-kept}, 'the refusal names the ref' );
+            $self->eq_or_die( AAPP::Tests::read_text("$p->{wt}/$p->{file}"), "mine\n", 'the work stays in the worktree' );
+            $self->ok_cmd( 'git', 'update-ref', '-d', "refs/aapp/stash/$p->{id}" );
+            $self->ok_cmd( 'git', '-C', $p->{wt}, 'checkout', '-q', '--', $p->{file} );
+        }
+    );
+    return 1;
+}
+
+sub test_rebase_conflict_leaves_branch_and_work
+{
+    my ($self) = @_;
+    in_repo(
+        $self,
+        sub {
+            my $p = pair( $self, 'stop' );
+            commit_in( $self, $p->{pwt}, $p->{file}, "parent's own\n", 'the parent writes the same file' );
+            AAPP::Tests::write_text( "$p->{wt}/rb-stop-local.txt", "local\n" );
+            my $tip = head_of( $self, $p->{wt} );
+            my $r   = rebase( $self, $p );
+            $self->eq_or_die( $r->{ret}[0], 0, 'a rebase that stops fails' );
+            $self->match_or_die( $r->{out} . $r->{err}, qr{stops at \S+ branch work for stop with conflicts in rb-stop\.txt; it was undone}, 'the commit and the files are named' );
+            $self->eq_or_die( head_of( $self, $p->{wt} ), $tip, 'the branch is at its tip' );
+            $self->eq_or_die( AAPP::Tests::read_text("$p->{wt}/rb-stop-local.txt"), "local\n", 'the work is back' );
+            $self->eq_or_die( $self->lib_call( 'rebase', 'in_progress', $p->{wt} )->{ret}[0], 0, 'no rebase is left in progress' );
+            $self->eq_or_die( scalar( kit_refs( $self, $p->{id} ) ), 0, 'no ref is kept' );
+            unlink("$p->{wt}/rb-stop-local.txt");
+        }
+    );
+    return 1;
+}
+
+sub test_unfinished_rebase_refused
+{
+    my ($self) = @_;
+    in_repo(
+        $self,
+        sub {
+            my $p = pair( $self, 'unfinished' );
+            commit_in( $self, $p->{pwt}, $p->{file}, "parent's own\n", 'the parent writes the same file' );
+            $self->fail_cmd( 'git', '-c', 'core.hooksPath=/dev/null', '-C', $p->{wt}, 'rebase', '-q', $p->{parent} );
+            $self->eq_or_die( $self->lib_call( 'rebase', 'in_progress', $p->{wt} )->{ret}[0], 1, 'a stopped rebase is seen' );
+            my $r = rebase( $self, $p );
+            $self->eq_or_die( $r->{ret}[0], 0, 'rebase_onto refuses' );
+            $self->match_or_die( $r->{out} . $r->{err}, qr{An unfinished rebase is in}, 'the refusal says why' );
+            $self->ok_cmd( 'git', '-C', $p->{wt}, 'rebase', '--abort' );
+        }
+    );
+    return 1;
+}
+
+sub test_index_falls_back_to_plain_apply
+{
+    my ($self) = @_;
+    in_repo(
+        $self,
+        sub {
+            my $p     = pair( $self, 'index' );
+            my $lines = join( '', map {"$_\n"} 1 .. 10 );
+            commit_in( $self, $p->{pwt}, 'rb-index-shared.txt', $lines, 'the shared file' );
+            $self->ok_cmd( 'git', '-c', 'core.hooksPath=/dev/null', '-C', $p->{wt}, 'rebase', '-q', $p->{parent} );
+            commit_in( $self, $p->{pwt}, 'rb-index-shared.txt', $lines =~ s/^2$/TWO/mr, 'the parent changes line 2' );
+            AAPP::Tests::write_text( "$p->{wt}/rb-index-shared.txt", $lines =~ s/^5$/FIVE/mr );
+            $self->ok_cmd( 'git', '-C', $p->{wt}, 'add', 'rb-index-shared.txt' );
+            my $r = rebase( $self, $p );
+            $self->eq_or_die( $r->{ret}[0], 1, 'the rebase succeeds' );
+            my $text = AAPP::Tests::read_text("$p->{wt}/rb-index-shared.txt");
+            $self->true_or_die( $text =~ /^TWO$/m && $text =~ /^FIVE$/m, 'the staged change is back on the rebased file', $text );
+            $self->eq_or_die( scalar( kit_refs( $self, $p->{id} ) ), 0, 'no ref is kept' );
+            $self->ok_cmd( 'git', '-C', $p->{wt}, 'checkout', '-q', 'HEAD', '--', 'rb-index-shared.txt' );
+        }
+    );
+    return 1;
+}
+
+sub test_apply_conflict_keeps_markers_and_ref
+{
+    my ($self) = @_;
+    in_repo(
+        $self,
+        sub {
+            my $p = pair( $self, 'apply' );
+            commit_in( $self, $p->{pwt}, 'rb-apply-shared.txt', "parent\n", 'the parent adds the shared file' );
+            AAPP::Tests::write_text( "$p->{wt}/rb-apply-shared.txt", "mine\n" );
+            $self->ok_cmd( 'git', '-C', $p->{wt}, 'add', 'rb-apply-shared.txt' );
+            my $r = rebase( $self, $p );
+            $self->eq_or_die( $r->{ret}[0], 0, 'a conflicting put-back fails' );
+            on_parent( $self, $p );
+            $self->match_or_die( $r->{out} . $r->{err}, qr{conflicts in rb-apply-shared\.txt.*kept as refs/aapp/stash/rb-apply.*'again rb-apply' again}s, 'the files, the ref and the command are named' );
+            $self->match_or_die( AAPP::Tests::read_text("$p->{wt}/rb-apply-shared.txt"), qr/^<{7}/m, 'the conflict markers are on disk' );
+            $self->true_or_die( ( grep { $_ eq 'refs/aapp/stash/rb-apply' } kit_refs( $self, $p->{id} ) ) ? 1 : 0, 'the ref is kept' );
+            AAPP::Tests::write_text( "$p->{wt}/rb-apply-shared.txt", "resolved\n" );
+            $self->eq_or_die( $self->lib_call( 'rebase', 'put_back', $p->{wt}, $p->{id} )->{ret}[0], 1, 'clean-up finishes' );
+        }
+    );
+    return 1;
+}
+
+sub test_put_back_after_resolving_finishes
+{
+    my ($self) = @_;
+    in_repo(
+        $self,
+        sub {
+            my $p = pair( $self, 'finish' );
+            commit_in( $self, $p->{pwt}, 'rb-finish-shared.txt', "parent\n", 'the parent adds the shared file' );
+            AAPP::Tests::write_text( "$p->{wt}/rb-finish-shared.txt", "mine\n" );
+            $self->ok_cmd( 'git', '-C', $p->{wt}, 'add', 'rb-finish-shared.txt' );
+            rebase( $self, $p );
+            my $r = $self->lib_call( 'rebase', 'put_back', $p->{wt}, $p->{id}, "again $p->{id}" );
+            $self->eq_or_die( $r->{ret}[0], 0, 'a put-back with markers left refuses' );
+            $self->match_or_die( $r->{out} . $r->{err}, qr{Conflict markers remain in rb-finish-shared\.txt}, 'the file is named' );
+            AAPP::Tests::write_text( "$p->{wt}/rb-finish-shared.txt", "resolved\n" );
+            $self->eq_or_die( $self->lib_call( 'rebase', 'put_back', $p->{wt}, $p->{id} )->{ret}[0], 1, 'once resolved, put_back finishes' );
+            $self->eq_or_die( AAPP::Tests::read_text("$p->{wt}/rb-finish-shared.txt"), "resolved\n", 'the resolution is kept' );
+            $self->eq_or_die( $self->ok_cmd( 'git', '-C', $p->{wt}, 'diff', '--name-only', '--diff-filter=U' )->{out}, '', 'no file is left in conflict' );
+            $self->true_or_die( stash_list($self) !~ /aapp-rebase-rb-finish-/, 'the stash is dropped', stash_list($self) );
+            $self->eq_or_die( scalar( kit_refs( $self, $p->{id} ) ), 0, 'both refs are gone' );
+        }
+    );
+    return 1;
+}
+
+AAPP::Tests::run_file(__FILE__) unless caller;
+
+1;

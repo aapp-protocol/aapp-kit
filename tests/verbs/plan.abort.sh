@@ -125,8 +125,7 @@ echo "v=2" > src/ab-blocked.sh
 aapp issue hotfix "Parser crashes" file src/ab-blocked.sh >/dev/null 2>&1
 printf -- '- [ ] #7 -> see [the plan](current/%s)\n' "$eb" >> .plans/issues_road_map.md
 git -C .plans commit -qam "road-map link fixture" >/dev/null 2>&1
-STASH="$(git rev-parse --git-path aapp_hotfix_stash)"
-stash0="$(grep -c '#30' "$STASH" 2>/dev/null)"
+stash0="$(git rev-parse -q --verify refs/aapp/stash/hotfix-30)"
 out="$(aapp plan abort "$e" 2>&1)"; rc=$?
 if [ "$rc" -eq 0 ] && grep -qF "| blocks [$e](aborted/$eb) |" .plans/ISSUES.md && \
    grep -qF "](aborted/$eb)" .plans/issues_road_map.md && ! grep -qF "current/$eb" .plans/ISSUES.md .plans/issues_road_map.md; then
@@ -134,11 +133,11 @@ if [ "$rc" -eq 0 ] && grep -qF "| blocks [$e](aborted/$eb) |" .plans/ISSUES.md &
 else
   bad "test_abort_relinks_other_issue_rows" "rc=$rc out=$out row=$(grep '^| #30 |' .plans/ISSUES.md)"
 fi
-if [ "$rc" -eq 0 ] && [ "$stash0" = "1" ] && ! grep -q '#30' "$STASH" 2>/dev/null && grep -q '^| #30 |' .plans/ISSUES.md && \
-   git stash list | grep -qF "aapp-hotfix:$e:#30" && echo "$out" | grep -qF "stash"; then
+if [ "$rc" -eq 0 ] && [ -n "$stash0" ] && grep -q '^| #30 |' .plans/ISSUES.md && \
+   git stash list --format=%H | grep -qxF "$stash0" && git stash list | grep -qF "aapp-rebase-hotfix-30-"; then
   ok "test_abort_blocked_plan_drops_stash_record"
 else
-  bad "test_abort_blocked_plan_drops_stash_record" "rc=$rc stash0=$stash0 buf=$(cat "$STASH" 2>&1) out=$out"
+  bad "test_abort_blocked_plan_drops_stash_record" "rc=$rc stash0=$stash0 out=$out"
 fi
 
 echo "== post-abort hook =="

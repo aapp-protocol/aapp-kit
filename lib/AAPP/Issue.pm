@@ -23,6 +23,7 @@ use AAPP::JSON           ();
 use AAPP::Logger         ();
 use AAPP::Paths          ();
 use AAPP::Plan           ();
+use AAPP::Rebase         ();
 use AAPP::State          ();
 
 # The shared issue domain: the one writer of the issue ledgers, the work queue, the archive and the
@@ -2730,9 +2731,7 @@ sub _land_locked
             return (RETURN_FAIL);
         }
     }
-    my ($ahead) = AAPP::Paths::git_capture( 'merge-base', '--is-ancestor', $ref, $br );
-    if ( !$ahead && !( AAPP::Paths::git_capture( '-C', $wt, 'rebase', '-q', $ref ) )[0] ) {
-        AAPP::Paths::git_capture( '-C', $wt, 'rebase', '--abort' );
+    if ( AAPP::Rebase::rebase_onto( $wt, $ref, "fix-$n", "aapp issue close $n" ) != RETURN_OK ) {
         AAPP::Logger::print_msg( 'ERROR', "fix/$n does not rebase cleanly onto $fb; resolve it in .workspace/fix-$n, then close again." );
         return (RETURN_FAIL);
     }
@@ -2753,40 +2752,6 @@ sub _land_locked
     drop_fix_worktree( $wt, $br );
     AAPP::Logger::print_msg( 'NOTICE', "#$n landed on $fb ($sha)." );
     return ( RETURN_OK, $sha );
-}
-
-# Usage     : reapply_stash('12')
-# Purpose   : Single checkout: re-applies the plan's work `hotfix` set aside for #<n> on top of the fix;
-#             a conflict keeps the stash and says so.
-# Returns   : RETURN_OK.
-sub reapply_stash
-{
-    my ($n) = @_;
-    my ( $ok, $buf ) = AAPP::Paths::git_capture( 'rev-parse', '--git-path', 'aapp_hotfix_stash' );
-    chomp $buf;
-    my ( $rc, $lines ) = $ok ? _read($buf) : (RETURN_NOT_FOUND);
-    if ( $rc != RETURN_OK ) {
-        return RETURN_OK;
-    }
-    my ($line) = grep { ( split( / /, $_ ) )[1] eq "#$n" } grep { / / } @{$lines};
-    if ( !defined $line ) {
-        return RETURN_OK;
-    }
-    my $sha = ( split( / /, $line ) )[0];
-    my ( undef, $list ) = AAPP::Paths::git_capture( 'stash', 'list', '--format=%gd %H' );
-    my ($ref) = map { ( split( / /, $_ ) )[0] } grep { ( split( / /, $_ ) )[1] eq $sha } grep { / / } split( /\n/, $list // '' );
-    if ( !defined $ref ) {
-        AAPP::Logger::print_msg( 'WARN', "The work set aside for #$n ($sha) is no longer in the stash list." );
-    } elsif ( ( AAPP::Paths::git_capture( 'stash', 'apply', '-q', $ref ) )[0] ) {
-        if ( !( AAPP::Paths::git_capture( 'stash', 'drop', '-q', $ref ) )[0] ) {
-            AAPP::Logger::print_msg( 'WARN', "Applied, but could not drop $ref; drop it by hand." );
-        }
-        AAPP::Logger::print_msg( 'NOTICE', "Re-applied the plan's work set aside for #$n on top of the fix." );
-    } else {
-        AAPP::Logger::print_msg( 'WARN', "Re-applying the work set aside for #$n conflicts; it is kept as $ref ($sha). Resolve, then 'git stash drop $ref'." );
-        return RETURN_OK;
-    }
-    return _write( $buf, [ grep { $_ ne $line } @{$lines} ] );
 }
 
 # Usage     : my @paths = unblock_plans('12', $sha)
@@ -2840,7 +2805,7 @@ sub archive_active
         unlink($mp);
         push @paths, "current/fix-$n.md";
     }
-    reapply_stash($n);
+    AAPP::Rebase::put_back( AAPP::Paths::resolve()->{root}, "hotfix-$n", "aapp issue close $n" );
     if ( @paths && AAPP::CommitEngine::plans_commit( $subject, @paths ) != RETURN_OK ) {
         return (RETURN_ERROR);
     }

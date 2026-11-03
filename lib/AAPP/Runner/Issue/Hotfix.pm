@@ -14,6 +14,7 @@ use AAPP::Issue          ();
 use AAPP::JSON           ();
 use AAPP::Logger         ();
 use AAPP::Paths          ();
+use AAPP::Rebase         ();
 use AAPP::State          ();
 
 our $USAGE = 'aapp issue hotfix "<text>" [file <path>]… [branch <name>] [note "<text>"] [plan]';
@@ -158,28 +159,18 @@ sub _options
 
 # Usage     : my $rc = _set_aside($pid, $n, @files)
 # Purpose   : Single checkout: the fix will share this working copy, so the plan's uncommitted work in
-#             the files named (only those) goes to a stash that 'aapp issue close' re-applies.
+#             the files named (only those) is set aside as hotfix-<n>, which 'aapp issue close' puts back.
 # Returns   : RETURN_OK (also when there is nothing to set aside); RETURN_ERROR after an [ ERROR ] line.
 sub _set_aside
 {
     my ( $pid, $n, @files ) = @_;
-    my ( $ok, $changed ) = AAPP::Paths::git_capture( 'status', '--porcelain', '--', @files );
-    if ( !$ok || $changed eq '' ) {
-        return RETURN_OK;
-    }
-    my ($stashed) = AAPP::Paths::git_capture( 'stash', 'push', '--include-untracked', '-q', '-m', "aapp-hotfix:$pid:#$n", '--', @files );
-    if ( !$stashed ) {
-        AAPP::Logger::print_msg( 'ERROR', "Could not stash the uncommitted work in @files." );
+    my ( $rc, $sha ) = AAPP::Rebase::set_aside( AAPP::Paths::resolve()->{root}, "hotfix-$n", @files );
+    if ( $rc != RETURN_OK ) {
         return RETURN_ERROR;
     }
-    my ( $s_ok, $sha ) = AAPP::Paths::git_capture( 'rev-parse', 'stash@{0}' );
-    my ( $p_ok, $buf ) = AAPP::Paths::git_capture( 'rev-parse', '--git-path', 'aapp_hotfix_stash' );
-    chomp( $sha, $buf );
-    if ( $s_ok && $p_ok && open( my $fh, '>>', $buf ) ) {
-        print {$fh} "$sha #$n\n";
-        close($fh);
+    if ( defined $sha ) {
+        AAPP::Logger::print_msg( 'NOTICE', "Set aside ${pid}'s uncommitted work in @files; 'aapp issue close $n' puts it back." );
     }
-    AAPP::Logger::print_msg( 'NOTICE', "Set aside ${pid}'s uncommitted work in @files; 'aapp issue close $n' re-applies it." );
     return RETURN_OK;
 }
 

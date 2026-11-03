@@ -478,9 +478,8 @@ git add src CHANGELOG.md && git commit -qm "base files" --no-verify >/dev/null 2
 aapp freeze-start "$sid" >/dev/null 2>&1
 sed -i 's/^a5 = 5$/a5 = 50/' src/host.py; echo "o=2" > src/other.py
 out="$(aapp issue hotfix "Bug in host" file src/host.py 2>&1)"; rc=$?
-sbuf="$(git rev-parse --git-path aapp_hotfix_stash)"
 if [ "$rc" -eq 0 ] && [ -z "$(git status --porcelain -- src/host.py)" ] && [ -n "$(git status --porcelain -- src/other.py)" ] && \
-   [ -s "$sbuf" ] && git stash list | grep -qF "aapp-hotfix:$sid:#20"; then
+   git rev-parse -q --verify refs/aapp/stash/hotfix-20 >/dev/null && git stash list | grep -qF "aapp-rebase-hotfix-20-"; then
   ok "test_hotfix_own_file_stashes_only_its_files"
 else
   bad "test_hotfix_own_file_stashes_only_its_files" "rc=$rc out=$out status=$(git status --porcelain | tr '\n' ' ')"
@@ -496,7 +495,7 @@ cout="$(cd .workspace/fix-20 && sed -i 's/^a1 = 1$/a1 = 10/' src/host.py && git 
 out="$(aapp issue close 20 2>&1)"; rc=$?
 [ "$rc_c" -eq 0 ] || echo "       commit: $(echo "$cout" | grep -E '❌|Staged|plan' | head -3 | tr '\n' ' ')"
 if [ "$rc_c" -eq 0 ] && [ "$rc" -eq 0 ] && grep -qx 'a1 = 10' src/host.py && grep -qx 'a5 = 50' src/host.py && \
-   [ ! -s "$sbuf" ] && ! git stash list | grep -qF "aapp-hotfix:" && grep -qxF "* **Status:** ⚡ In Development" "$sf"; then
+   ! git rev-parse -q --verify refs/aapp/stash/hotfix-20 >/dev/null && ! git stash list | grep -qF "aapp-rebase-hotfix-20-" && grep -qxF "* **Status:** ⚡ In Development" "$sf"; then
   ok "test_close_reapplies_stash_on_top_of_fix"
 else
   bad "test_close_reapplies_stash_on_top_of_fix" "rc=$rc_c/$rc out=$out host=$(tr '\n' '|' < src/host.py)"

@@ -9,6 +9,7 @@ use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR RETURN_NOT_FOUND);
 use AAPP::Issue  ();
 use AAPP::Logger ();
 use AAPP::Paths  ();
+use AAPP::Rebase ();
 use AAPP::State  ();
 
 our $USAGE = 'aapp issue close <id> [sha <sha>] [summary "<text>"]';
@@ -50,6 +51,9 @@ sub run
         return RETURN_FAIL;
     }
     if ( $where eq 'archive' ) {
+        if ( AAPP::Rebase::put_back( AAPP::Paths::resolve()->{root}, "hotfix-$n", "aapp issue close $n" ) != RETURN_OK ) {
+            return RETURN_FAIL;
+        }
         AAPP::Logger::print_msg( 'INFO', "#$n is already archived; re-notifying the aapp-issue-tracker plugin only." );
         return AAPP::Issue::issue_notify_close( $n, $sha eq '' ? _head('HEAD') : $sha, $summary, undef, undef );
     }

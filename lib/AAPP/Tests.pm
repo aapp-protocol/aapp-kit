@@ -45,6 +45,7 @@ our %LIBRARIES = (
     output          => 'AAPP::Output',
     state           => 'AAPP::State',
     commit_engine   => 'AAPP::CommitEngine',
+    rebase          => 'AAPP::Rebase',
     health          => 'AAPP::Health',
     aapp_lib        => 'lib/aapp-lib.sh',
     hook_dispatcher => 'AAPP::HookDispatcher',
@@ -91,6 +92,7 @@ our %ACTIONS;
 our %POOLS = (
     'core/hooks'          => ['K'],
     'core/integrate'      => ['K'],
+    'core/rebase'         => ['K'],
     'core/worktree_hooks' => ['K'],
 );
 
