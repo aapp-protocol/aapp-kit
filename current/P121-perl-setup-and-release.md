@@ -126,7 +126,7 @@ Every verb emits structured JSONL telemetry via `AAPP::Logger::log_event`:
 - [ ] Task 3.1: `./aapp test strict quiet` (the bash suites, `tests/verbs/companion.sh` and `test.sh` among them) and `t/test-run strict quiet` (`t/core`, with `install.t`, `sync.t`, `release.t`, `hooks.t`) green.
 - [ ] Task 3.2: Verify `CHANGELOG.md` updates, verify structured telemetry in `.git/aapp.log`, and run `perl -c` syntax checks on all new `.pm` files.
 - [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
-- [ ] Task 3.4: Take `init`, `install`, `upgrade`, `uninstall`, `develop`, `companion`, `test`, `release`, `push`, `pull`, `sync`, `pause`, `resume`, `hooks`, `hook-test`, `hook-run`, `hook-hash` and `plugins` off `@BASH_VERBS` in `lib/AAPP/Tests.pm` (`P-135`); the event checks waiting for them in `ported_events` must then pass. `aapp test` reads `aapp.testMode` and `aapp.testWorkers` as `t/test-run` does.
+- [ ] Task 3.4: Take `init`, `install`, `upgrade`, `uninstall`, `develop`, `companion`, `test`, `release`, `push`, `pull`, `sync`, `pause`, `resume`, `hooks`, `hook-test`, `hook-run`, `hook-hash` and `plugins` off `@BASH_VERBS` in `lib/AAPP/Tests.pm` (`P-135`) via P-112 amendment (`aapp refine P-112 request … file lib/AAPP/Tests.pm`); the event checks waiting for them in `ported_events` must then pass. `aapp test` reads `aapp.testMode` and `aapp.testWorkers` as `t/test-run` does.
 
 ---
 
@@ -159,9 +159,9 @@ Every verb emits structured JSONL telemetry via `AAPP::Logger::log_event`:
 - [ ] `lib/cmd_hook.sh` -> Transitional shim delegating to `AAPP::Runner::Hook` until `P-122`.
 - [ ] `lib/cmd_pause.sh` -> Transitional shim delegating to `AAPP::Runner::Pause` until `P-122`.
 - [ ] `lib/cmd_test.sh` -> Transitional shim delegating to `AAPP::Runner::Test` until `P-122`.
-- [ ] `lib/AAPP/Tests.pm` -> `@BASH_VERBS` only: take the setup and release verbs off the list.
 
 ### 🛑 Out of Bounds (Do Not Touch)
+- [ ] `lib/AAPP/Tests.pm` -> Kept out of bounds so the plans of P-111 do not collide on it; Task 3.4 takes the setup and release verbs off `@BASH_VERBS` via P-112 amendment.
 - [ ] `lib/docs/` -> Spec contracts in `lib/docs/verbs/*.md` stay out of bounds during code plans.
 
 ---
@@ -172,6 +172,7 @@ Every verb emits structured JSONL telemetry via `AAPP::Logger::log_event`:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-03:** `lib/AAPP/Tests.pm` moves from Target Files to Out of Bounds; its change goes through a P-112 amendment.
 * **2026-11-03:** Runs after P-146: `pause` and `resume` set work aside and put it back through `AAPP::Rebase` (§2.3); no `git stash` in `Pause.pm`.
 * **2026-10-31:** `init` seeds `.plans/plans_road_map.md` and no `state_matrix.md` (`perl-port-rfc.md` §3).
 * **2026-10-29:** Takes the setup and release verbs off `@BASH_VERBS` (`P-135`) and reads `aapp.testMode` / `aapp.testWorkers` in `aapp test`; `lib/AAPP/Tests.pm` moves from Out of Bounds to Target Files for that line.
