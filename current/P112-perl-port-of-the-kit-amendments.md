@@ -69,6 +69,7 @@ Each request is implemented as its approval describes; corrections of the group'
 <!-- Empty: an approved file is changed by its requester and recorded in the plan that owns it (P-129). -->
 - [ ] `lib/AAPP/Runner/Issue/Close.pm` -> R96 close again finishes a kept hotfix put-back
 - [ ] `tests/verbs/issue.sh` -> R97 hotfix set-aside checks the kept ref, not the buffer
+- [ ] `tests/verbs/plan.abort.sh` -> R98 abort keeps the hotfix stash and its ref
 
 ### 🛑 Out of Bounds (Do Not Touch)
 
@@ -184,7 +185,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R95** 2026-11-03 · P-118 · `lib/AAPP/Tests.pm` · take status and help off @BASH_VERBS in lib/AAPP/Tests.pm · for P-135 — pending
 - **R96** 2026-11-03 · P-146 · `lib/AAPP/Runner/Issue/Close.pm` · close again finishes a kept hotfix put-back — approved (Lorand Veres)
 - **R97** 2026-11-03 · P-146 · `tests/verbs/issue.sh` · hotfix set-aside checks the kept ref, not the buffer — approved (Lorand Veres)
-- **R98** 2026-11-03 · P-146 · `tests/verbs/plan.abort.sh` · abort keeps the hotfix stash and its ref — pending
+- **R98** 2026-11-03 · P-146 · `tests/verbs/plan.abort.sh` · abort keeps the hotfix stash and its ref — approved (Lorand Veres)
 
 ## Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
