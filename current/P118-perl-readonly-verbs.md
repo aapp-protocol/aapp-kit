@@ -127,7 +127,7 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.4:
 - [x] Task 2.1: Implement `lib/AAPP/Runner/Status.pm` (`aapp status [short | json | plans]` with `post-status`), building the plan board from the plan files in `.plans/plans_road_map.md` order, rendering up to 5 pickup ideas with `aapp pickup list` pointer, and writing nothing.
 - [x] Task 2.2: Implement `lib/AAPP/Runner/Help.pm` (`aapp help [<verb> [full]]` with `post-help`).
 - [x] Task 2.3: Wire `status`, `help`, `--help`, `-h`, `--version`, and `-v` in `./aapp` to `AAPP::Runner::*` (status dispatches automatically via dynamic runner; any `./aapp` edit via P-112 amendment).
-- [ ] Task 2.4: Add the `plans` token and the queue notice to `lib/docs/verbs/status.md`; drop its `state_matrix.md` read and rewrite.
+- [x] Task 2.4: Add the `plans` token and the queue notice to `lib/docs/verbs/status.md`; drop its `state_matrix.md` read and rewrite.
 
 ### Phase 3: Verification & Documentation
 - [x] Task 3.1: Run `prove -l t/core/adoption.t` and syntax check `perl -c` across new `lib/AAPP/Runner/*.pm` modules.
