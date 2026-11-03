@@ -128,6 +128,7 @@ The human priority order of plans, mirroring the issue work queue `.plans/issues
 - **Integrate:** `done` with `aapp.autoRebase true` rebases with `rebase_onto`. A plan behind its parent with `false`, or a rebase that stops, is refused with "rebase it first: aapp plan rebase <id>", never a git command.
 - **Recorded commits:** the `post-rewrite` hook (P-116) updates the plan's `* **Commits:**` after the rebase; `done` adds no commit of its own for it (bash's `plan(rebase): … --no-verify … || true` is not carried over).
 - **Hints:** `AAPP::Issue::report_unblocked` ("Next: …"), `templates/AGENTS.md`, the `aapp-start` and `aapp-done` skills, `docs/reference/10-integration-and-rebase.md` and `docs/reference/03-configuration-matrix.md` name `aapp plan rebase <id>`; no `git rebase --autostash` is left in them.
+- **Abort:** `abort` of a plan blocked by hotfixes deletes `refs/aapp/stash/hotfix-<n>` for each of them; the stash stays in the list, and `aapp issue close <n>` no longer puts it back. `lib/docs/verbs/plan.md` says so in place of the `aapp_hotfix_stash` line.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
@@ -221,6 +222,7 @@ The human priority order of plans, mirroring the issue work queue `.plans/issues
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-03:** `abort` drops a blocked plan's kept hotfix refs (§2.8).
 * **2026-11-03:** `* **Commits:**` records keep `` `<sha>` (<branch>) `` (§2.4).
 * **2026-11-03:** Runs after P-146: `aapp plan rebase` (`Rebase.pm`) and `done`'s automatic rebase use `AAPP::Rebase` (§2.8); `AAPP::Plan` runs no `git rebase` or `git stash`; hints and docs name `aapp plan rebase`; `Rebase.pm`, `Issue.pm` and two `docs/reference/` pages added to Target Files; Question 1 decided.
 * **2026-11-01:** Moved `Amend.pm` and amendment test suite adaptation to P-130; updated `lib/AAPP/Plan.pm` target from new file to extension.
