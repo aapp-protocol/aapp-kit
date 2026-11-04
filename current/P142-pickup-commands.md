@@ -12,7 +12,7 @@
 * **Base:** `6c2a05c` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P142 (plan/P142-pickup-commands)
 * **Group:** P-111
-* **Commits:** `1c605c6` (plan/P142-pickup-commands), `195109d` (plan/P142-pickup-commands), `0d42e13` (plan/P142-pickup-commands), `07d9195` (plan/P142-pickup-commands), `6e53add` (plan/P142-pickup-commands), `05b82d6` (plan/P142-pickup-commands), `80dc445` (plan/P142-pickup-commands), `14c0b1f` (plan/P142-pickup-commands), `c3e7237` (plan/P142-pickup-commands), `a13bb3d` (plan/P142-pickup-commands), `60fcabc` (plan/P142-pickup-commands), `e319cc8` (plan/P142-pickup-commands)
+* **Commits:** `1c605c6` (plan/P142-pickup-commands), `195109d` (plan/P142-pickup-commands), `0d42e13` (plan/P142-pickup-commands), `07d9195` (plan/P142-pickup-commands), `6e53add` (plan/P142-pickup-commands), `05b82d6` (plan/P142-pickup-commands), `80dc445` (plan/P142-pickup-commands), `14c0b1f` (plan/P142-pickup-commands), `c3e7237` (plan/P142-pickup-commands), `a13bb3d` (plan/P142-pickup-commands), `60fcabc` (plan/P142-pickup-commands), `e319cc8` (plan/P142-pickup-commands), `1b00960` (plan/P142-pickup-commands)
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -171,7 +171,7 @@ Pickup actions emit `pre-pickup` and `post-pickup` events with command telemetry
 ### Phase 4: Migration, Templates & Documentation
 - [x] Task 4.1: Convert existing `.plans/pickup.md` lines to 4-field format with historical dates.
 - [x] Task 4.2: Update `templates/pickup.md` pickup rules; update `templates/AGENTS.md` via P-112 amendment.
-- [ ] Task 4.3: Update `lib/AAPP/Health.pm`, `lib/AAPP/Text.pm`, and `lib/AAPP/Runner/Status.pm` to delegate line parsing to `AAPP::Pickup::parse_line`; update status to render relative age.
+- [x] Task 4.3: Update `lib/AAPP/Health.pm`, `lib/AAPP/Text.pm`, and `lib/AAPP/Runner/Status.pm` to delegate line parsing to `AAPP::Pickup::parse_line`; update status to render relative age.
 - [ ] Task 4.4: Register `pickup` in `lib/AAPP/Tests.pm` (`%LIBRARIES` and `%POOLS` mapping `'verb/pickup' => ['L']`) via P-112 amendment (`aapp refine P-112 request … file lib/AAPP/Tests.pm`).
 - [ ] Task 4.5: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` via group P-111's architecture section; document `pre-pickup` and `post-pickup` in `docs/reference/09-event-telemetry.md`.
 
