@@ -1,11 +1,12 @@
-# status [short | json]
+# status [short | json | plans]
 
 ## Ingress
 - `short` (positional, optional; alias `summary`): print the one-line pulse instead of the briefing
-- `json` (bare token, optional, P-94): print the briefing's records as one JSON document instead of the terminal layout; its fields: `docs/reference/08-output-json.md`. With `short` -> refused
+- `json` (bare token, optional, P-94): print the briefing's records as one JSON document instead of the terminal layout; its fields: `docs/reference/08-output-json.md`. With `short` or `plans` -> refused
+- `plans` (bare token, optional, P-118): print the plan board alone, for a terminal or a `post-*` hook redirecting it to a file. With `short` or `json` -> refused
     constraints: any other value is refused
     ⚠️ Divergence: any other argument is ignored silently and the full briefing prints.
-- reads: `.plans/ISSUES.md`, `.plans/issues_road_map.md`, `.plans/current/`, `.plans/state_matrix.md`, `.plans/pickup.md`, `.plans/adoption.md`, `CHANGELOG.md` (or `.plans/CHANGELOG.md`), `.plans/PAUSED.md`, the active buffer
+- reads: `.plans/ISSUES.md`, `.plans/issues_road_map.md`, `.plans/current/`, `.plans/plans_road_map.md`, `.plans/pickup.md`, `.plans/adoption.md`, `CHANGELOG.md` (or `.plans/CHANGELOG.md`), `.plans/PAUSED.md`, the active buffer
 - reads config: `aapp.planState.*` (plan lane bucketing), `aapp.devBranch` (the branch of an issue that names none), `aapp.issueSyncWindow`, `aapp.issueCacheMax`, `aapp.statusOutputWidth` (the briefing's width, default 85, P-92), `aapp.statusItemsMax` (Shipped entries and pickup ideas listed, default 5, P-88), `aapp.statusTextMax` (the characters of an item's text shown, default 220, P-88), `aapp.jsonLocalPath` (`json`: write the checkout's path, default `true`, P-94)
 - reads: the Git history of the changelog (`git log -n 15 --first-parent -m -p --unified=0`; of the plans worktree for `.plans/CHANGELOG.md`, P-88)
 - reads: the branches, here and on the remotes, and whether a fix commit is reachable from a plan's parent branch (P-78)
@@ -18,11 +19,13 @@
 - a missing pillar file -> no failure: the pillar reports it as absent
 - `aapp.statusOutputWidth` not a whole number of at least 40 -> exit 1, stderr names the key; `short` is not affected (P-92)
 - `aapp.statusItemsMax` or `aapp.statusTextMax` not a whole number of at least 1 -> exit 1, stderr names the key; `short` is not affected (P-88)
-- `short json` -> exit 1, usage on stderr, and on stdout the error document with `error.code` `usage` (P-94, P-100)
+- `short json`, `short plans`, or `json plans` -> exit 1, usage on stderr, and on stdout the error document with `error.code` `usage` (P-94, P-100)
 - `json`: any failure -> exit non-zero; stdout holds the error document (`error.code`: `usage`, `invalid-setting` with `aapp_config`, `confirm-needed`, `sync-failed`, `failed`) and stderr the message (P-100); `aapp.jsonLocalPath` other than `true` or `false` -> `invalid-setting`, `repository` `null`. `aapp.statusOutputWidth` and `aapp.statusTextMax` are the terminal's and are not read (P-94)
 
 ## Effects (happy path)
-- `.plans/state_matrix.md` is re-derived from the plans before it is read, so the briefing reports the real board; the write is not committed
+- the plan board is built from the plan files (`AAPP::State`, the plan-state registry in `AAPP::Config`), ordered by the plans queue `.plans/plans_road_map.md`. Nothing writes the board: no `state_matrix.md`, no other module or verb renders it
+- a queued plan ID that is not in `.plans/current/` is a notice in the briefing
+- `plans`: stdout carries the plan board alone, for a terminal or redirection to a file
 - `short`: stdout is exactly one line beginning `📊 Overview:` with issue, plan and pickup counts; appends ` | <N> adoption` when `.plans/adoption.md` has open tasks (P-63)
 - no argument: stdout carries the four pillars (Shipped, Issues, Plans, Pickup), open adoption tasks after pickup when present (`📋 Adoption: <N> open task(s) in .plans/adoption.md`), and one `➡️  Next Action:` line
 - a group's amendments member (P-101), under its group in Plans: `<k> request(s) wait for approval: aapp plan-status <id>` (only with `aapp.amendmentApprovalRequired` `true`), and `<m> landed; <members> must rebase onto <feature branch>` for the members in development whose branch lacks its tip; JSON `requests` and `must_rebase` (`docs/reference/08-output-json.md`). Requests waiting for approval come first in Next Action (kind `approve`, after `paused` and `init`)

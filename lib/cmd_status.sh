@@ -1,20 +1,18 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# AAPP Command: `status`
+# AAPP Command: `status` (Plan P-118)
 #
-# Context Recovery briefing across all 4 pillars:
-# 1. Shipped   (CHANGELOG.md ## [Unreleased] / recent code)
-# 2. Issues    (ISSUES.md and .plans/issues_road_map.md)
-# 3. Plans     (.plans/state_matrix.md active plans)
-# 4. Pickup    (.plans/pickup.md unprocessed ideas)
-#
-# Every section is collected into records first (tab-separated lines, raw
-# values); a renderer prints them and computes nothing (P-91, P-92).
-#
-# An observer of the code: it never touches a working tree. On the plans branch
-# it re-derives the state matrix and unblocks the plans whose fix has reached
-# their parent branch (P-78).
+# Transitional bash shim delegating to AAPP::Runner::Status.
 # ==============================================================================
+
+AAPP_BASE="${AAPP_BASE:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd)}"
+AAPP_LIB="${AAPP_LIB:-$AAPP_BASE/lib}"
+
+if [ -z "${AAPP_STATUS_LIB_ONLY:-}" ]; then
+    perl -CSA -I"$AAPP_LIB" -MAAPP::Runner -e 'AAPP::Runner::run(@ARGV)' -- "status" "$@"
+    exit $?
+fi
+
 set -e
 
 # REPO_ROOT is exported by the `aapp` dispatcher (P-33).
@@ -816,119 +814,3 @@ if [ -n "${AAPP_STATUS_LIB_ONLY:-}" ]; then
     return 0 2>/dev/null || exit 0
 fi
 
-# The tokens: `short` (alias `summary`) for the one-line pulse, `json` for the
-# JSON document (P-94); the two do not combine.
-STATUS_SHORT=0; STATUS_JSON=0
-for STATUS_ARG in "$@"; do
-    case "$STATUS_ARG" in
-        short|summary) STATUS_SHORT=1 ;;
-        json) STATUS_JSON=1 ;;
-    esac
-done
-# P-100: a JSON run prints one JSON object whatever happens. Its stderr is
-# kept; at the exit, a run that did not print its document prints the error
-# document from what it said instead.
-STATUS_JSON_DONE=0
-if [ "$STATUS_JSON" -eq 1 ]; then
-    STATUS_ERRF="$(mktemp)"
-    exec 3>&2 2>"$STATUS_ERRF"
-    status_json_exit() {
-        local rc="$1"
-        exec 2>&3
-        if [ "$STATUS_JSON_DONE" -ne 1 ]; then
-            out_json_error status "$(cat "$STATUS_ERRF" 2>/dev/null)"
-            [ "$rc" -ne 0 ] || rc=1
-        fi
-        rm -f "$STATUS_ERRF"
-        exit "$rc"
-    }
-    trap 'status_json_exit $?' EXIT
-fi
-if [ "$STATUS_SHORT" -eq 1 ] && [ "$STATUS_JSON" -eq 1 ]; then
-    echo "❌ [Status] Usage: aapp status [short | json]; the overview is the JSON's \`overview\`." >&2
-    return 1 2>/dev/null || exit 1
-fi
-
-STATUS_OVERVIEW="$(status_records_overview)"
-if [ "$STATUS_SHORT" -eq 1 ]; then
-    status_overview_line
-    return 0 2>/dev/null || exit 0
-fi
-
-# The width and the text limit are the terminal's; the item cap is both outputs'.
-if [ "$STATUS_JSON" -eq 0 ]; then
-    STATUS_WIDTH="$(out_width)" || { return 1 2>/dev/null || exit 1; }
-    STATUS_TEXT_MAX="$(status_text_max)" || { return 1 2>/dev/null || exit 1; }
-fi
-STATUS_ITEMS="$(status_items_max)" || { return 1 2>/dev/null || exit 1; }
-
-# P-74: where a tracker keeps the issues, the briefing brings them up to date
-# first, at most once per aapp.issueSyncWindow minutes (counted from the last
-# attempt, so an unreachable tracker does not slow every briefing). Not while a
-# plugin step runs.
-STATUS_SYNC_OUT=""
-if [ -z "${AAPP_PLUGIN_STEP:-}" ] && [ -n "${AAPP_LIB:-}" ] && [ -f "$AAPP_LIB/cmd_issue.sh" ] && [ -d ".agents/skills/aapp-issue-tracker" ]; then
-    STATUS_SYNC_OUT="$(
-        # shellcheck source=/dev/null
-        . "$AAPP_LIB/cmd_issue.sh" 2>/dev/null || exit 0
-        # A JSON run never waits for an answer (P-100).
-        if [ "$STATUS_JSON" -eq 1 ]; then issue_sync </dev/null 2>&1 || true; else issue_sync 2>&1 || true; fi
-    )"
-fi
-
-# P-78: a plan left blocked on a closed issue resumes once the fix commit is in
-# its parent branch. The briefing is where that is noticed: the plan is
-# unblocked (one commit on the plans branch) and the lines are shown under
-# Plans. Not while a plugin step runs.
-STATUS_UNBLOCK_OUT=""
-if [ -z "${AAPP_PLUGIN_STEP:-}" ] && [ -n "${AAPP_LIB:-}" ] && [ -f "$AAPP_LIB/cmd_issue.sh" ] && \
-   grep -qs '^\* \*\*Blocked On:\*\*' .plans/current/*.md; then
-    STATUS_UNBLOCK_OUT="$(
-        # shellcheck source=/dev/null
-        . "$AAPP_LIB/cmd_issue.sh" 2>/dev/null || exit 0
-        issue_unblock_landed 2>&1 || true
-    )"
-fi
-
-# Re-derive the matrix before anything reads it, so the briefing reports the
-# real board rather than a stale cache (P-30 §2.10). While paused this still
-# writes: the uncommittable diff is the visible record of what reflection
-# changed, and the notice says the commit waits for 'aapp resume'.
-STATUS_MATRIX_OUT=""
-if [ -n "${AAPP_LIB:-}" ] && [ -f "$AAPP_LIB/cmd_matrix.sh" ] && [ -d ".plans/current" ]; then
-    STATUS_MATRIX_OUT="$(
-        AAPP_MATRIX_LIB_ONLY=1
-        export AAPP_MATRIX_LIB_ONLY
-        # shellcheck source=/dev/null
-        . "$AAPP_LIB/cmd_matrix.sh" 2>/dev/null || exit 0
-        cmd_matrix 2>/dev/null || true
-    )"
-fi
-
-# The records, collected once, after the steps above changed what they read.
-STATUS_OVERVIEW="$(status_records_overview)"
-STATUS_TEMPLATES="$(status_records_templates)"
-STATUS_PAUSE="$(status_records_pause)"
-STATUS_SHIPPED="$(status_records_shipped)"
-STATUS_ISSUES="$(status_records_issues)"
-STATUS_UNQUEUED="$(status_unqueued_count)"
-STATUS_BRANCHES="$(status_issue_branches)"
-STATUS_PLANS="$(status_records_plans)"
-STATUS_PICKUP="$(status_records_pickup)"
-STATUS_ADOPTION="$(status_records_adoption)"
-STATUS_OFFLINE="$(status_records_offline)"
-STATUS_NEXT="$(status_records_next)"
-STATUS_NOTICES="$(status_notices)"
-
-if [ "$STATUS_JSON" -eq 1 ]; then
-    # What the run said on stderr on the way, not a pillar's notice, is a
-    # notice of the run itself (P-100).
-    STATUS_NOTICES="$(printf '%s\n' "$STATUS_NOTICES"; out_json_remarks status < "$STATUS_ERRF" | awk -F'\t' -v OFS='\t' '{ print $1, $2, "after", $3 }')"
-    : > "$STATUS_ERRF"
-    # Built whole first: a failure on the way prints the error document instead.
-    STATUS_DOC="$(status_render_json)" || { return 1 2>/dev/null || exit 1; }
-    printf '%s\n' "$STATUS_DOC"
-    STATUS_JSON_DONE=1
-else
-    status_render_terminal
-fi

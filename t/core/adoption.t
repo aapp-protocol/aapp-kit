@@ -8,6 +8,7 @@ use 5.026;
 use Digest::SHA ();
 use Encode ();
 use AAPP::Tests ();
+use AAPP::Adoption ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/adoption.md. Run alone: prove -l t/core/adoption.t
 
@@ -169,7 +170,7 @@ sub test_user_edits_survive
 sub test_docs_targets_exist
 {
     my ($self) = @_;
-    my @targets = @{ $self->lib_call( 'adoption', 'get_all_adoption_doc_targets' )->{ret} };
+    my @targets = AAPP::Adoption::get_all_adoption_doc_targets();
     $self->true_or_die( scalar(@targets), 'the catalogue names documentation targets' );
     my @missing = grep { $_ ne '' && !-f "$self->{kit}/$_" } @targets;
     $self->true_or_die( !@missing, 'every documentation target is a file in the kit', join( ', ', @missing ) );

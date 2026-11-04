@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - one module, `AAPP::Rebase`, sets uncommitted work aside as a named stash pinned by a kit ref and rebases plan and fix branches onto their parent; hints name the kit command, never `git rebase --autostash` (`P-146`)
+- Port workspace recovery and discovery verbs (`status`, `help`) and `AAPP::Adoption` to `lib/AAPP/Runner/` over `AAPP::State` with structured log event telemetry (`P-118`)
 - streamline agent instructions for external repositories and prune redundant sections in AGENTS.md
 - port `aapp issue` and `aapp offline` to `lib/AAPP/Runner/Issue/` (absorbing P-144 ledger words commit, branch, note) and `lib/AAPP/Runner/Offline.pm` with structured log event telemetry (`P-117`)
 - core test suites and `t/verb/review.t` run on the prepared repository with event checks; the test runner takes `aapp.testMode` and `aapp.testWorkers`, runs the core on its own worker and builds only the pools the selected files need (`P-135`)
