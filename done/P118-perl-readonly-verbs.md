@@ -8,11 +8,11 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `ff35dbb` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P118 (plan/P118-perl-readonly-verbs)
 * **Group:** P-111
-* **Commits:** `c987d66` (plan/P118-perl-readonly-verbs), `2db56cf` (plan/P118-perl-readonly-verbs), `67d5d83` (plan/P118-perl-readonly-verbs), `7a19e54` (plan/P118-perl-readonly-verbs), `06dc593` (plan/P118-perl-readonly-verbs), `b9ebd8e` (plan/P118-perl-readonly-verbs)
+* **Commits:** `6c2a05c` (feature/perl-port-of-the-kit)
 <!-- AAPP-PROTOCOL:START v1.0.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -163,6 +163,7 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.4:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-04:** Plan implementation completed and archived to done/.
 * **2026-11-03:** Plan activated into ⚡ In Development via start.
 * **2026-11-03:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-03:** Plan activated into ⚡ In Development via start.

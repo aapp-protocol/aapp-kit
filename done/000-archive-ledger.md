@@ -3,6 +3,7 @@
 ## 🏷️ Shipped Releases
 | Release | Release Date | Tag Ledger | Plans | Issues | Verification Commit | Impact Summary |
 | :--- | :--- | :--- | :---: | :---: | :--- | :--- |
+| 2026-11-04 | `P-118` | [`P118-perl-readonly-verbs.md`](P118-perl-readonly-verbs.md) | none | `6c2a05c` | Perl Readonly Verbs |
 | 2026-11-03 | `P-146` | [`P146-rebase-onto-parent-with-a-named-stash.md`](P146-rebase-onto-parent-with-a-named-stash.md) | P-111 (Perl port of the kit) | `96ee51b` | Rebase Onto Parent With A Named Stash |
 | 2026-11-01 | `P-117` | [`P117-perl-issue-and-offline-lane.md`](P117-perl-issue-and-offline-lane.md) | none | `ff35dbb` | Perl Issue And Offline Lane |
 | 2026-10-31 | `P-135` | [`P135-perl-core-tests-redesign.md`](P135-perl-core-tests-redesign.md) | none | `2569dc2` | Perl Core Tests Redesign |

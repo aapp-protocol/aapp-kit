@@ -37,7 +37,6 @@ This document is the central dashboard for all active blueprints, drafts, ready 
 
 - ⚡ **P-111**: [`P111-perl-port-of-the-kit.md`](current/P111-perl-port-of-the-kit.md) — 🧩 Group Plan P-111: Perl Port Of The Kit
 - ⚡ **P-112**: [`P112-perl-port-of-the-kit-amendments.md`](current/P112-perl-port-of-the-kit-amendments.md) — Perl Port Of The Kit Amendments
-- ⚡ **P-118**: [`P118-perl-readonly-verbs.md`](current/P118-perl-readonly-verbs.md) — Perl Readonly Verbs
 - ⚡ **P-119**: [`P119-perl-plan-lifecycle.md`](current/P119-perl-plan-lifecycle.md) — Perl Plan Lifecycle
 
 ---
