@@ -156,7 +156,7 @@ The human priority order of plans, mirroring the issue work queue `.plans/issues
 - [x] Task 3.1: Run `prove -l t/core/group_docs.t` and syntax check `perl -c` across all new `lib/AAPP/Runner/Plan/*.pm` modules.
 - [x] Task 3.2: Verify `./aapp plan status` and `./aapp plan queue` over current repository state.
 - [x] Task 3.3: Consolidate individual lifecycle verb contracts into `lib/docs/verbs/plan.md`.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates.
+- [x] Task 3.4: Verify `CHANGELOG.md` updates.
 - [ ] Task 3.5: Take `draft`, `refine`, `tdd`, `plan`, `plan-status`, `matrix`, `freeze`, `start`, `freeze-start`, `done` and `active` off `@BASH_VERBS` in `lib/AAPP/Tests.pm` (`P-135`) via P-112 amendment (`aapp refine P-112 request … file lib/AAPP/Tests.pm`); the event checks waiting for them in `ported_events` must then pass.
 
 ---
