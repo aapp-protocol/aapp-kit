@@ -193,7 +193,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R102** 2026-11-04 · P-119 · `lib/AAPP/Constants.pm` · P-119 plan defaults: plan branch and worktree templates, integrate mode, slug cap — committed
 - **R103** 2026-11-04 · P-119 · `t/core/integrate.t` · integrate.t A538: a read-only .plans/done fails the archive (bash and Perl) — committed
 - **R104** 2026-11-04 · P-119 · `t/core/test_repo.t` · test_repo.t: the prepared repository seeds the plans queue, not a board (P-119 Task 2.6) — committed
-- **R105** 2026-11-04 · P-119 · `t/core/test_repo.t` · test_repo.t pool D: no matrix check; a seeded plans queue holds no plan (P-119 Task 2.6) — pending
+- **R105** 2026-11-04 · P-119 · `t/core/test_repo.t` · test_repo.t pool D: no matrix check; a seeded plans queue holds no plan (P-119 Task 2.6) — approved (Lorand Veres)
 
 ## Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
