@@ -30,8 +30,6 @@ This document is the central dashboard for all active blueprints, drafts, ready 
 
 ## 🔷 Frozen & Ready for Coding (The Greenlight Zone)
 
-- 🔷 **P-142**: [`P142-pickup-commands.md`](current/P142-pickup-commands.md) — Pickup Commands
-
 ---
 
 ## ⚡ In Development (Active Implementation Context)
@@ -39,6 +37,7 @@ This document is the central dashboard for all active blueprints, drafts, ready 
 - ⚡ **P-111**: [`P111-perl-port-of-the-kit.md`](current/P111-perl-port-of-the-kit.md) — 🧩 Group Plan P-111: Perl Port Of The Kit
 - ⚡ **P-112**: [`P112-perl-port-of-the-kit-amendments.md`](current/P112-perl-port-of-the-kit-amendments.md) — Perl Port Of The Kit Amendments
 - ⚡ **P-119**: [`P119-perl-plan-lifecycle.md`](current/P119-perl-plan-lifecycle.md) — Perl Plan Lifecycle
+- ⚡ **P-142**: [`P142-pickup-commands.md`](current/P142-pickup-commands.md) — Pickup Commands
 
 ---
 

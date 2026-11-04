@@ -8,8 +8,9 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** 🔷 Frozen
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `6c2a05c` (feature/perl-port-of-the-kit)
+* **Worktree:** .workspace/P142 (plan/P142-pickup-commands)
 * **Group:** P-111
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -219,6 +220,7 @@ Pickup actions emit `pre-pickup` and `post-pickup` events with command telemetry
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-04:** Plan activated into ⚡ In Development via start.
 * **2026-11-04:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-04:** Deferred templates/AGENTS.md to P-112 amendment to resolve activation gate collision with in-flight P-119.
 * **2026-11-03:** `lib/AAPP/Tests.pm` leaves Out of Bounds (the guard vetoes an out-of-bounds file before an approved request); it is in neither list, and its change goes through a P-112 amendment.
