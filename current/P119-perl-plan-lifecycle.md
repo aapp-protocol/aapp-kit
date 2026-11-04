@@ -140,8 +140,8 @@ The human priority order of plans, mirroring the issue work queue `.plans/issues
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: GroupDocs & Shared Plan Engine (`AAPP::GroupDocs`, `AAPP::Plan`)
-- [ ] Task 1.1: Implement `lib/AAPP/GroupDocs.pm` (`lib/group_docs.sh`) with `group.docs` event telemetry, and switch `t/core/group_docs.t` to direct `AAPP::GroupDocs` calls.
-- [ ] Task 1.2: Implement `lib/AAPP/Plan.pm` covering template rendering (`plan-template.md`, `group-template.md`, `amendments-template.md`), `_wt_*` worktree management, `_sq_*` branch squashing, `_ig_*` parent-locked integration, and conflict analysis.
+- [x] Task 1.1: Implement `lib/AAPP/GroupDocs.pm` (`lib/group_docs.sh`) with `group.docs` event telemetry, and switch `t/core/group_docs.t` to direct `AAPP::GroupDocs` calls.
+- [x] Task 1.2: Implement `lib/AAPP/Plan.pm` covering template rendering (`plan-template.md`, `group-template.md`, `amendments-template.md`), `_wt_*` worktree management, `_sq_*` branch squashing, `_ig_*` parent-locked integration, and conflict analysis.
 
 ### Phase 2: Noun Runner & Word Modules (`lib/AAPP/Runner/Plan/`)
 - [ ] Task 2.1: Implement `lib/AAPP/Runner/Plan.pm` (bare switchboard, word dispatch, reserved-word guard).
