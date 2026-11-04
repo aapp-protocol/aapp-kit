@@ -210,6 +210,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R113** 2026-11-04 · P-119 · `lib/AAPP/Tests.pm` · verb_call runs a plan short form (draft, tdd, freeze, start, freeze-start, done, active, plan-status) through AAPP::Runner::Plan; they and plan leave @BASH_VERBS — committed
 - **R114** 2026-11-04 · P-119 · `t/core/integrate.t` · integrate.t hook.dispatch checks name the event as step, not name (name is the handler) — committed
 - **R115** 2026-11-04 · P-119 · `lib/AAPP/HookDispatcher.pm` · hook.dispatch status: a failing gate handler is veto for pre-* and failed for on-* (the handler did the step and failed) — committed
+- **R116** 2026-11-04 · P-142 · `lib/verbs.tsv` · register pickup verb in verbs.tsv — pending
 
 ## Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
