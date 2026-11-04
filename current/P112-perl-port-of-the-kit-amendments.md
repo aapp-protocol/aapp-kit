@@ -75,6 +75,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - [ ] `tests/verbs/draft.sh` -> R107 draft test drops the state_matrix.md check; no plan word writes a board
 - [ ] `tests/verbs/freeze.sh` -> R108 freeze tests drop the state_matrix.md check; the uncommitted-edit hint may name aapp plan commit
 - [ ] `tests/verbs/freeze-start.sh` -> R109 freeze-start test: the uncommitted-edit hint may name aapp plan commit
+- [ ] `tests/verbs/done.sh` -> R110 done test: the matrix-row check leaves; done prunes the plans queue instead
 
 ### 🛑 Out of Bounds (Do Not Touch)
 
@@ -202,7 +203,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R107** 2026-11-04 · P-119 · `tests/verbs/draft.sh` · draft test drops the state_matrix.md check; no plan word writes a board — approved (Lorand Veres)
 - **R108** 2026-11-04 · P-119 · `tests/verbs/freeze.sh` · freeze tests drop the state_matrix.md check; the uncommitted-edit hint may name aapp plan commit — approved (Lorand Veres)
 - **R109** 2026-11-04 · P-119 · `tests/verbs/freeze-start.sh` · freeze-start test: the uncommitted-edit hint may name aapp plan commit — approved (Lorand Veres)
-- **R110** 2026-11-04 · P-119 · `tests/verbs/done.sh` · done test: the matrix-row check leaves; done prunes the plans queue instead — pending
+- **R110** 2026-11-04 · P-119 · `tests/verbs/done.sh` · done test: the matrix-row check leaves; done prunes the plans queue instead — approved (Lorand Veres)
 - **R111** 2026-11-04 · P-119 · `t/core/integrate.t` · integrate tests accept 'aapp plan done P-54 integrate' and match 'held by PID' — pending
 
 ## Decisions
