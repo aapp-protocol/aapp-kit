@@ -207,7 +207,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R110** 2026-11-04 · P-119 · `tests/verbs/done.sh` · done test: the matrix-row check leaves; done prunes the plans queue instead — committed
 - **R111** 2026-11-04 · P-119 · `t/core/integrate.t` · integrate tests accept 'aapp plan done P-54 integrate' and match 'held by PID' — committed
 - **R112** 2026-11-04 · P-119 · § 3. Members & Order · Members & Order: P-147 (leftover cleanup) runs after P-125, P-130, P-142 and before P-122 — approved (Lorand Veres)
-- **R113** 2026-11-04 · P-119 · `lib/AAPP/Tests.pm` · verb_call runs a plan short form (draft, tdd, freeze, start, freeze-start, done, active, plan-status) through AAPP::Runner::Plan; they and plan leave @BASH_VERBS — pending
+- **R113** 2026-11-04 · P-119 · `lib/AAPP/Tests.pm` · verb_call runs a plan short form (draft, tdd, freeze, start, freeze-start, done, active, plan-status) through AAPP::Runner::Plan; they and plan leave @BASH_VERBS — approved (Lorand Veres)
 
 ## Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
