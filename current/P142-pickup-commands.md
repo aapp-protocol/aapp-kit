@@ -12,7 +12,7 @@
 * **Base:** `6c2a05c` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P142 (plan/P142-pickup-commands)
 * **Group:** P-111
-* **Commits:** `1c605c6` (plan/P142-pickup-commands), `195109d` (plan/P142-pickup-commands)
+* **Commits:** `1c605c6` (plan/P142-pickup-commands), `195109d` (plan/P142-pickup-commands), `0d42e13` (plan/P142-pickup-commands)
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -153,7 +153,7 @@ Pickup actions emit `pre-pickup` and `post-pickup` events with command telemetry
   - Safe file resolution inside `.plans/pickup/` rejecting `..` and leading `/`.
   - Dynamic category discovery under `.plans/pickup/sort/`.
   - Date stamping (`YYYY-MM-DD`) and relative age calculation.
-- [ ] Task 1.3: Contract lines in `lib/docs/core/pickup.md` and unit tests in `t/core/pickup.t`: parse valid 4-field lines; reject malformed lines; category discovery; path traversal guard; date calculations.
+- [x] Task 1.3: Contract lines in `lib/docs/core/pickup.md` and unit tests in `t/core/pickup.t`: parse valid 4-field lines; reject malformed lines; category discovery; path traversal guard; date calculations.
 
 ### Phase 2: CLI Runner Modules (`lib/AAPP/Runner/Pickup/`)
 - [ ] Task 2.1: Router in `lib/AAPP/Runner/Pickup.pm`.
