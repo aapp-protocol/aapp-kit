@@ -12,7 +12,7 @@
 * **Base:** `6c2a05c` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P142 (plan/P142-pickup-commands)
 * **Group:** P-111
-* **Commits:** `1c605c6` (plan/P142-pickup-commands), `195109d` (plan/P142-pickup-commands), `0d42e13` (plan/P142-pickup-commands), `07d9195` (plan/P142-pickup-commands), `6e53add` (plan/P142-pickup-commands), `05b82d6` (plan/P142-pickup-commands), `80dc445` (plan/P142-pickup-commands), `14c0b1f` (plan/P142-pickup-commands)
+* **Commits:** `1c605c6` (plan/P142-pickup-commands), `195109d` (plan/P142-pickup-commands), `0d42e13` (plan/P142-pickup-commands), `07d9195` (plan/P142-pickup-commands), `6e53add` (plan/P142-pickup-commands), `05b82d6` (plan/P142-pickup-commands), `80dc445` (plan/P142-pickup-commands), `14c0b1f` (plan/P142-pickup-commands), `c3e7237` (plan/P142-pickup-commands)
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -161,7 +161,7 @@ Pickup actions emit `pre-pickup` and `post-pickup` events with command telemetry
 - [x] Task 2.3: Implement `Add.pm` with positional args and flagless `stdin` JSON/batch parser (strict JSON via `AAPP::JSON`, auto-writing `"content"` to file).
 - [x] Task 2.4: Implement `Edit.pm` and `Delete.pm` supporting exact Title and fingerprint-guarded 1-based index addressing.
 - [x] Task 2.5: Implement `Categories.pm` for discovered category inspection.
-- [ ] Task 2.6: Implement `Commit.pm` for validated manual pickup edits.
+- [x] Task 2.6: Implement `Commit.pm` for validated manual pickup edits.
 
 ### Phase 3: Promotion Bridge & Event Telemetry
 - [ ] Task 3.1: Implement `Draft.pm` (`aapp pickup draft <key> [plan <slug> | issue <sev> <type>]`) connecting pickup directly to plan drafting and issue logging with exact Title or fingerprint-guarded index addressing.
