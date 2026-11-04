@@ -12,7 +12,7 @@
 * **Base:** `6c2a05c` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P142 (plan/P142-pickup-commands)
 * **Group:** P-111
-* **Commits:** none
+* **Commits:** `1c605c6` (plan/P142-pickup-commands)
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -147,7 +147,7 @@ Pickup actions emit `pre-pickup` and `post-pickup` events with command telemetry
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Core Library & Parser (`lib/AAPP/Pickup.pm`)
-- [ ] Task 1.1: Add `AAPP_PICKUP_SORT_DIR` (`sort/`) and date validation regex to `lib/AAPP/Constants.pm`.
+- [x] Task 1.1: Add `AAPP_PICKUP_SORT_DIR` (`sort/`) and date validation regex to `lib/AAPP/Constants.pm`.
 - [ ] Task 1.2: Implement `lib/AAPP/Pickup.pm`:
   - 4-field parser (`parse_line`, `format_line`) split on first 3 colons.
   - Safe file resolution inside `.plans/pickup/` rejecting `..` and leading `/`.
