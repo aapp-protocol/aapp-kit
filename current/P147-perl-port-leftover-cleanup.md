@@ -90,12 +90,12 @@ It is the port's one leftover list: a leftover found while working another membe
 - [ ] Task 2.2: `refine` and `matrix` off `@BASH_VERBS` (§2.2).
 
 ### Phase 3: Contracts and short forms
-- [ ] Task 3.0: The moved verbs' contracts merged into `plan.md`, `matrix.md` deleted (§2.1, §2.3); the short-form list noted for P-122 (§2.4).
+- [ ] Task 3.1: The moved verbs' contracts merged into `plan.md`, `matrix.md` deleted (§2.1, §2.3); the short-form list noted for P-122 (§2.4).
 
 ### Phase 4: Verification
-- [ ] Task 3.1: `./aapp test strict quiet` and `t/test-run strict quiet` green; no `state_matrix`, `aapp matrix` or `aapp refine` is left outside `lib/*.sh`, user docs and `CHANGELOG.md`.
-- [ ] Task 3.2: Verify `CHANGELOG.md` updates.
-- [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 4.1: `./aapp test strict quiet` and `t/test-run strict quiet` green; no `state_matrix`, `aapp matrix` or `aapp refine` is left outside `lib/*.sh`, user docs and `CHANGELOG.md`.
+- [ ] Task 4.2: Verify `CHANGELOG.md` updates.
+- [ ] Task 4.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
