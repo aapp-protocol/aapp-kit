@@ -57,6 +57,14 @@ It is the port's one leftover list: a leftover found while working another membe
 - `t/core/matrix.t` and `lib/docs/core/matrix.md`: deleted.
 - `t/core/test_engine.t`: `test_ported_events_wait_for_the_port` uses `matrix` as its bash verb; it takes a verb still in `@BASH_VERBS`.
 - `t/core/test_repo.t`: `test_matrix_in_sync_and_plans_committed` is renamed to what it checks, with its line in `lib/docs/core/test_repo.md`.
+- `lib/docs/verbs/matrix.md`: deleted, with its `lib/verbs.tsv` row.
+
+### 2.3 Plan contracts
+- `lib/docs/verbs/plan.md` takes the contracts of the moved verbs (`draft.md`, `tdd.md`, `freeze.md`, `start.md`, `freeze-start.md`, `done.md`, `active.md`, `plan-status.md`), once their bash suites are gone (P-125); the eight files and their `lib/verbs.tsv` rows are deleted (P-119 §2.6).
+- `tests/verbs/done.sh::test_matrix_row_removed_exactly` checks the archive, not the board; its line leaves with the suite.
+
+### 2.4 Short forms
+- `aapp` maps the short forms (`draft`, `tdd`, `freeze`, `start`, `freeze-start`, `done`, `active`, `plan-status`) to plan words in a bash `case`, a second copy of `%AAPP::Runner::Plan::SHORT_FORMS`; P-122's Perl `aapp` reads `AAPP::Runner::Plan::short_form`.
 
 ### 2.2 `refine`
 - `lib/AAPP/Tests.pm`: `refine` and `matrix` leave `@BASH_VERBS`.
@@ -81,7 +89,10 @@ It is the port's one leftover list: a leftover found while working another membe
 - [ ] Task 2.1: `hooks.t` and `event_telemetry.t` on the successor words (§2.2).
 - [ ] Task 2.2: `refine` and `matrix` off `@BASH_VERBS` (§2.2).
 
-### Phase 3: Verification
+### Phase 3: Contracts and short forms
+- [ ] Task 3.0: The moved verbs' contracts merged into `plan.md`, `matrix.md` deleted (§2.1, §2.3); the short-form list noted for P-122 (§2.4).
+
+### Phase 4: Verification
 - [ ] Task 3.1: `./aapp test strict quiet` and `t/test-run strict quiet` green; no `state_matrix`, `aapp matrix` or `aapp refine` is left outside `lib/*.sh`, user docs and `CHANGELOG.md`.
 - [ ] Task 3.2: Verify `CHANGELOG.md` updates.
 - [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
@@ -110,6 +121,17 @@ It is the port's one leftover list: a leftover found while working another membe
 - [ ] `t/core/event_telemetry.t` -> Successor words for `refine`.
 - [ ] `lib/docs/core/event_telemetry.md` -> Its lines follow.
 - [ ] `lib/AAPP/Tests.pm` -> `refine` and `matrix` off `@BASH_VERBS`.
+- [ ] `lib/docs/verbs/matrix.md` -> Delete.
+- [ ] `lib/docs/verbs/plan.md` -> Takes the moved verbs' contracts.
+- [ ] `lib/docs/verbs/draft.md` -> Delete, merged into plan.md.
+- [ ] `lib/docs/verbs/tdd.md` -> Delete, merged into plan.md.
+- [ ] `lib/docs/verbs/freeze.md` -> Delete, merged into plan.md.
+- [ ] `lib/docs/verbs/start.md` -> Delete, merged into plan.md.
+- [ ] `lib/docs/verbs/freeze-start.md` -> Delete, merged into plan.md.
+- [ ] `lib/docs/verbs/done.md` -> Delete, merged into plan.md.
+- [ ] `lib/docs/verbs/active.md` -> Delete, merged into plan.md.
+- [ ] `lib/docs/verbs/plan-status.md` -> Delete, merged into plan.md.
+- [ ] `lib/verbs.tsv` -> The rows of the deleted contracts go.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/*.sh` -> Deleted by P-122.
