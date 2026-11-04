@@ -212,7 +212,15 @@ The human priority order of plans, mirroring the issue work queue `.plans/issues
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Runner/Plan/Amend.pm` -> Delivered in P-130 (*Perl Amendments Ledger*).
 - [ ] `tests/verbs/refine.sh` -> Amendment assertions (lines 421–504) adapted in P-130.
-- [ ] `lib/docs/` -> Other spec contracts in `lib/docs/verbs/*.md` outside declared target `plan.md` remain out of bounds during code port.
+- [ ] `lib/docs/verbs/draft.md` -> Merged into plan.md by P-147.
+- [ ] `lib/docs/verbs/tdd.md` -> Merged into plan.md by P-147.
+- [ ] `lib/docs/verbs/freeze.md` -> Merged into plan.md by P-147.
+- [ ] `lib/docs/verbs/start.md` -> Merged into plan.md by P-147.
+- [ ] `lib/docs/verbs/freeze-start.md` -> Merged into plan.md by P-147.
+- [ ] `lib/docs/verbs/done.md` -> Merged into plan.md by P-147.
+- [ ] `lib/docs/verbs/active.md` -> Merged into plan.md by P-147.
+- [ ] `lib/docs/verbs/plan-status.md` -> Merged into plan.md by P-147.
+- [ ] `lib/docs/verbs/refine.md` -> Leaves with refine (P-147).
 
 ---
 
