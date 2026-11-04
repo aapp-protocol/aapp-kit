@@ -197,6 +197,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R106** 2026-11-04 · P-119 · `tests/verbs/plan.sh` · switchboard test accepts the noun-first names (aapp plan status, aapp plan active) — pending
 - **R107** 2026-11-04 · P-119 · `tests/verbs/draft.sh` · draft test drops the state_matrix.md check; no plan word writes a board — pending
 - **R108** 2026-11-04 · P-119 · `tests/verbs/freeze.sh` · freeze tests drop the state_matrix.md check; the uncommitted-edit hint may name aapp plan commit — pending
+- **R109** 2026-11-04 · P-119 · `tests/verbs/freeze-start.sh` · freeze-start test: the uncommitted-edit hint may name aapp plan commit — pending
 
 ## Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
