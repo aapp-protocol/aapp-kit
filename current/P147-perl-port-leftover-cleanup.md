@@ -1,8 +1,8 @@
 # 🗺️ Plan P-147: Perl Port Leftover Cleanup
 * **Created:** 2026-11-04 | **Last Refined:** 2026-11-04
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue / Milestone:** P-111 (Perl Port Of The Kit)
 * **Plan ID:** P-147
-* **Changelog:** Changed: Perl Port Leftover Cleanup
+* **Changelog:** Changed: the plan board and refine leave the code and tests
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
@@ -40,12 +40,27 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+A member of group P-111 (Perl Port Of The Kit). The port leaves code, tests and templates that name what it retired: the plan board (`state_matrix.md`, `aapp matrix`; P-118, P-119) and `aapp refine` (P-111 §2: replaced by `aapp plan <word>`, `aapp plan amend`, `aapp issue commit|branch|note` and `aapp pickup commit`). This plan removes them, after P-130 and P-142 (the last successor words) and P-125 (bash suites removed), and before P-122, whose `t/*` must pass unchanged once bash is gone.
+
+It is the port's one leftover list: a leftover found while working another member is added to §2 here, not fixed in place. Bash files (`lib/*.sh`) and user docs are not listed: P-122 deletes the first, P-137 rewrites the second.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 Plan board
+- `lib/AAPP/Runner/Status.pm`: the roadmap read falls back to `state_matrix.md`; the fallback goes.
+- `lib/AAPP/TestRepo.pm`: the `unlink` of `.plans/state_matrix.md` goes.
+- `templates/AGENTS.md`: the legacy `aapp matrix` row goes; the `plan status` row stops naming `aapp plan-status`.
+- `templates/architecture.md`: the `state_matrix.md` line goes.
+- `t/core/write-guard.t`: the two `.plans/state_matrix.md` cases use another `.plans` file.
+- `t/core/matrix.t` and `lib/docs/core/matrix.md`: deleted.
+- `t/core/test_engine.t`: `test_ported_events_wait_for_the_port` uses `matrix` as its bash verb; it takes a verb still in `@BASH_VERBS`.
+- `t/core/test_repo.t`: `test_matrix_in_sync_and_plans_committed` is renamed to what it checks, with its line in `lib/docs/core/test_repo.md`.
+
+### 2.2 `refine`
+- `lib/AAPP/Tests.pm`: `refine` and `matrix` leave `@BASH_VERBS`.
+- `t/core/hooks.t` and `t/core/event_telemetry.t`: their `refine` calls use the successor words, with their lines in `lib/docs/core/hooks.md` and `lib/docs/core/event_telemetry.md`.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
@@ -57,20 +72,19 @@
 ## 🔨 3. Implementation Steps & Execution Checklist
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Plan board
+- [ ] Task 1.1: `Status.pm` and `TestRepo.pm` (§2.1).
+- [ ] Task 1.2: `templates/AGENTS.md` and `templates/architecture.md` (§2.1).
+- [ ] Task 1.3: The tests and contracts of §2.1.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: `refine`
+- [ ] Task 2.1: `hooks.t` and `event_telemetry.t` on the successor words (§2.2).
+- [ ] Task 2.2: `refine` and `matrix` off `@BASH_VERBS` (§2.2).
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 3: Verification
+- [ ] Task 3.1: `./aapp test strict quiet` and `t/test-run strict quiet` green; no `state_matrix`, `aapp matrix` or `aapp refine` is left outside `lib/*.sh`, user docs and `CHANGELOG.md`.
+- [ ] Task 3.2: Verify `CHANGELOG.md` updates.
+- [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -81,26 +95,38 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/Runner/Status.pm` -> No `state_matrix.md` fallback.
+- [ ] `lib/AAPP/TestRepo.pm` -> No `state_matrix.md` unlink.
+- [ ] `templates/AGENTS.md` -> No `aapp matrix` row, no `aapp plan-status`.
+- [ ] `templates/architecture.md` -> No `state_matrix.md` line.
+- [ ] `t/core/write-guard.t` -> Cases on another `.plans` file.
+- [ ] `t/core/matrix.t` -> Delete.
+- [ ] `lib/docs/core/matrix.md` -> Delete.
+- [ ] `t/core/test_engine.t` -> A bash verb other than `matrix`.
+- [ ] `t/core/test_repo.t` -> Test renamed.
+- [ ] `lib/docs/core/test_repo.md` -> Its line renamed.
+- [ ] `t/core/hooks.t` -> Successor words for `refine`.
+- [ ] `lib/docs/core/hooks.md` -> Its lines follow.
+- [ ] `t/core/event_telemetry.t` -> Successor words for `refine`.
+- [ ] `lib/docs/core/event_telemetry.md` -> Its lines follow.
+- [ ] `lib/AAPP/Tests.pm` -> `refine` and `matrix` off `@BASH_VERBS`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/*.sh` -> Deleted by P-122.
+- [ ] `CHANGELOG.md` -> Past entries stay.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-11-04:** Plan initialized from `pickup.md`.
-* **2026-11-04:** Refined blast radius and locked module boundaries.
+* **2026-11-04:** Port leftovers: the plan board and `refine` (§2.1, §2.2); runs after P-125, P-130 and P-142, before P-122.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
