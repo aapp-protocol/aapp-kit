@@ -72,6 +72,8 @@ Each request is implemented as its approval describes; corrections of the group'
 - [ ] `tests/verbs/plan.abort.sh` -> R98 abort keeps the hotfix stash and its ref
 - [ ] `lib/AAPP/Tests.pm` -> R101 %LIBRARIES group_docs names AAPP::GroupDocs
 - [ ] `tests/verbs/plan.sh` -> R106 switchboard test accepts the noun-first names (aapp plan status, aapp plan active)
+- [ ] `tests/verbs/draft.sh` -> R107 draft test drops the state_matrix.md check; no plan word writes a board
+- [ ] `tests/verbs/freeze.sh` -> R108 freeze tests drop the state_matrix.md check; the uncommitted-edit hint may name aapp plan commit
 
 ### 🛑 Out of Bounds (Do Not Touch)
 
@@ -196,8 +198,8 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R104** 2026-11-04 · P-119 · `t/core/test_repo.t` · test_repo.t: the prepared repository seeds the plans queue, not a board (P-119 Task 2.6) — committed
 - **R105** 2026-11-04 · P-119 · `t/core/test_repo.t` · test_repo.t pool D: no matrix check; a seeded plans queue holds no plan (P-119 Task 2.6) — committed
 - **R106** 2026-11-04 · P-119 · `tests/verbs/plan.sh` · switchboard test accepts the noun-first names (aapp plan status, aapp plan active) — approved (Lorand Veres)
-- **R107** 2026-11-04 · P-119 · `tests/verbs/draft.sh` · draft test drops the state_matrix.md check; no plan word writes a board — pending
-- **R108** 2026-11-04 · P-119 · `tests/verbs/freeze.sh` · freeze tests drop the state_matrix.md check; the uncommitted-edit hint may name aapp plan commit — pending
+- **R107** 2026-11-04 · P-119 · `tests/verbs/draft.sh` · draft test drops the state_matrix.md check; no plan word writes a board — approved (Lorand Veres)
+- **R108** 2026-11-04 · P-119 · `tests/verbs/freeze.sh` · freeze tests drop the state_matrix.md check; the uncommitted-edit hint may name aapp plan commit — approved (Lorand Veres)
 - **R109** 2026-11-04 · P-119 · `tests/verbs/freeze-start.sh` · freeze-start test: the uncommitted-edit hint may name aapp plan commit — pending
 - **R110** 2026-11-04 · P-119 · `tests/verbs/done.sh` · done test: the matrix-row check leaves; done prunes the plans queue instead — pending
 - **R111** 2026-11-04 · P-119 · `t/core/integrate.t` · integrate tests accept 'aapp plan done P-54 integrate' and match 'held by PID' — pending
