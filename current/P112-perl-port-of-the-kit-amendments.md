@@ -190,7 +190,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R99** 2026-11-03 · P-146 · § 📂 3. Global Structural Mapping · Rebase.pm in the lib/AAPP tree — applied
 - **R100** 2026-11-03 · P-146 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · AAPP::Rebase module entry; issue lane rebases through it — applied
 - **R101** 2026-11-03 · P-119 · `lib/AAPP/Tests.pm` · %LIBRARIES group_docs names AAPP::GroupDocs — committed
-- **R102** 2026-11-04 · P-119 · `lib/AAPP/Constants.pm` · P-119 plan defaults: plan branch and worktree templates, integrate mode, slug cap — pending
+- **R102** 2026-11-04 · P-119 · `lib/AAPP/Constants.pm` · P-119 plan defaults: plan branch and worktree templates, integrate mode, slug cap — approved (Lorand Veres)
 
 ## Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
