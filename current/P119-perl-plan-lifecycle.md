@@ -230,6 +230,9 @@ The human priority order of plans, mirroring the issue work queue `.plans/issues
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-04:** Deviation (§2.6, Task 3.3): `lib/docs/verbs/plan.md` covers the new words; the moved verbs' contracts merge into it and `matrix.md` goes in P-147, once their bash suites are gone (`tests/verb_contracts_test.sh` ties each suite to its own contract).
+* **2026-11-04:** Deviation (Task 3.5): `refine` and `matrix` stay on `@BASH_VERBS` until P-147; `refine` is never ported (P-111 §2: plan words here, `plan amend` P-130, `issue` words P-117, `pickup commit` P-142). `verb_call` runs the short forms through `AAPP::Runner::Plan` (R113).
+* **2026-11-04:** Deviation: `done` and `abort` call the bash amendments ledger until P-130; the archive subject is `plan(done): archive <id> to done/`; the retry `done <id> integrate` logs `done.done`; `AAPP::TestRepo` deletes `state_matrix.md` (P-147).
 * **2026-11-03:** `lib/AAPP/Tests.pm` leaves Out of Bounds (the guard vetoes an out-of-bounds file before an approved request); it is in neither list, and its change goes through a P-112 amendment.
 * **2026-11-03:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-11-03:** `lib/AAPP/Tests.pm` moves from Target Files to Out of Bounds; its change goes through a P-112 amendment.
