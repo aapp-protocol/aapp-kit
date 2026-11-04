@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #214 | `Medium` | `BUG` | 2026-11-04 | `lib/AAPP/Runner/Status.pm` | aapp status ignores queued group members: plans_road_map.md order is skipped for members nested under their group, and the Overview Roadmap shows the first three plans in file order |  | 🟡 `Incubated` |  |
 | #213 | `Medium` | `CORE` | 2026-11-03 | `lib/cmd_plan.sh` | refine refused by the pre-commit design lock leaves the plan file staged in .plans; a later plans commit can carry the refused edit |  | 🟡 `Incubated` |  |
 | #210 | `Medium` | `CORE` | 2026-10-31 | `lib/AAPP/HookDispatcher.pm` | Perl execute_with_watchdog writes a plugin's stdin payload raw, not UTF-8: non-ASCII text (é) reaches the plugin as a broken byte |  | 🟡 `Incubated` |  |
 | #209 | `Low` | `HOOK` | 2026-10-31 | `lib/AAPP/Hooks/CommitMsg.pm:261` | Perl commit-msg hook runs git stripspace through a shell (backticks with a redirect), starting sh on every commit |  | 🟡 `Incubated` |  |
