@@ -123,7 +123,7 @@ Pickup actions emit `pre-pickup` and `post-pickup` events with command telemetry
 1. Existing entries in `.plans/pickup.md` are converted to the 4-field format:
    - Date is extracted from Git history (`git log -S "<title>" --format='%as'`) or defaulted to current date.
    - Any referenced detail files are kept in place; new categories go into `sort/`.
-2. `templates/pickup.md`, `templates/AGENTS.md`, and the `aapp-digest` skill are updated to the 4-field date-first format.
+2. `templates/pickup.md` and the `aapp-digest` skill are updated to the 4-field date-first format; `templates/AGENTS.md` is updated via P-112 amendment once in-flight P-119 completes or releases its lease.
 
 ### 2.4 Test Engine Integration & Pool Assignment (Pool L)
 1. **Harness Registration (`lib/AAPP/Tests.pm`)**:
@@ -169,7 +169,7 @@ Pickup actions emit `pre-pickup` and `post-pickup` events with command telemetry
 
 ### Phase 4: Migration, Templates & Documentation
 - [ ] Task 4.1: Convert existing `.plans/pickup.md` lines to 4-field format with historical dates.
-- [ ] Task 4.2: Update `templates/pickup.md` and `templates/AGENTS.md` pickup rules.
+- [ ] Task 4.2: Update `templates/pickup.md` pickup rules; update `templates/AGENTS.md` via P-112 amendment.
 - [ ] Task 4.3: Update `lib/AAPP/Health.pm`, `lib/AAPP/Text.pm`, and `lib/AAPP/Runner/Status.pm` to delegate line parsing to `AAPP::Pickup::parse_line`; update status to render relative age.
 - [ ] Task 4.4: Register `pickup` in `lib/AAPP/Tests.pm` (`%LIBRARIES` and `%POOLS` mapping `'verb/pickup' => ['L']`) via P-112 amendment (`aapp refine P-112 request … file lib/AAPP/Tests.pm`).
 - [ ] Task 4.5: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` via group P-111's architecture section; document `pre-pickup` and `post-pickup` in `docs/reference/09-event-telemetry.md`.
@@ -196,7 +196,6 @@ Pickup actions emit `pre-pickup` and `post-pickup` events with command telemetry
 - [ ] `lib/AAPP/Text.pm` -> Delegate pickup line parsing to AAPP::Pickup.
 - [ ] `lib/AAPP/Health.pm` -> Planning health checks delegating to AAPP::Pickup.
 - [ ] `templates/pickup.md` -> Seed header and 4-field line template.
-- [ ] `templates/AGENTS.md` -> Update pickup rules and syntax.
 - [ ] `lib/docs/core/pickup.md` -> Contract documentation for AAPP::Pickup core library.
 - [ ] `lib/docs/verbs/pickup.md` -> Contract documentation for aapp pickup.
 - [ ] `docs/reference/09-event-telemetry.md` -> Specifications for pre-pickup and post-pickup hook events.
@@ -220,7 +219,7 @@ Pickup actions emit `pre-pickup` and `post-pickup` events with command telemetry
 ---
 
 ## 📦 6. Change Log & Refinement History
-* **2026-11-04:** Plan locked and frozen into 🔷 Frozen via freeze.
+* **2026-11-04:** Deferred templates/AGENTS.md to P-112 amendment to resolve activation gate collision with in-flight P-119.
 * **2026-11-03:** `lib/AAPP/Tests.pm` leaves Out of Bounds (the guard vetoes an out-of-bounds file before an approved request); it is in neither list, and its change goes through a P-112 amendment.
 * **2026-11-03:** `lib/AAPP/Tests.pm` moves from Target Files to Out of Bounds; its change goes through a P-112 amendment.
 *Tracks how the plan evolved across sessions.*
