@@ -12,7 +12,7 @@
 * **Base:** `6c2a05c` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P142 (plan/P142-pickup-commands)
 * **Group:** P-111
-* **Commits:** `1c605c6` (plan/P142-pickup-commands), `195109d` (plan/P142-pickup-commands), `0d42e13` (plan/P142-pickup-commands), `07d9195` (plan/P142-pickup-commands), `6e53add` (plan/P142-pickup-commands), `05b82d6` (plan/P142-pickup-commands), `80dc445` (plan/P142-pickup-commands), `14c0b1f` (plan/P142-pickup-commands), `c3e7237` (plan/P142-pickup-commands), `a13bb3d` (plan/P142-pickup-commands)
+* **Commits:** `1c605c6` (plan/P142-pickup-commands), `195109d` (plan/P142-pickup-commands), `0d42e13` (plan/P142-pickup-commands), `07d9195` (plan/P142-pickup-commands), `6e53add` (plan/P142-pickup-commands), `05b82d6` (plan/P142-pickup-commands), `80dc445` (plan/P142-pickup-commands), `14c0b1f` (plan/P142-pickup-commands), `c3e7237` (plan/P142-pickup-commands), `a13bb3d` (plan/P142-pickup-commands), `60fcabc` (plan/P142-pickup-commands)
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -166,7 +166,7 @@ Pickup actions emit `pre-pickup` and `post-pickup` events with command telemetry
 ### Phase 3: Promotion Bridge & Event Telemetry
 - [x] Task 3.1: Implement `Draft.pm` (`aapp pickup draft <key> [plan <slug> | issue <sev> <type>]`) connecting pickup directly to plan drafting and issue logging with exact Title or fingerprint-guarded index addressing.
 - [x] Task 3.2: Integrate `pre-pickup` and `post-pickup` event dispatching with payload telemetry.
-- [ ] Task 3.3: Contract lines in `lib/docs/verbs/pickup.md` and integration tests in `t/verb/pickup.t` under Pool L (Epoch E1): add via CLI and stdin; edit by index; delete with file unlink; draft promotion; event emissions.
+- [x] Task 3.3: Contract lines in `lib/docs/verbs/pickup.md` and integration tests in `t/verb/pickup.t` under Pool L (Epoch E1): add via CLI and stdin; edit by index; delete with file unlink; draft promotion; event emissions.
 
 ### Phase 4: Migration, Templates & Documentation
 - [ ] Task 4.1: Convert existing `.plans/pickup.md` lines to 4-field format with historical dates.
