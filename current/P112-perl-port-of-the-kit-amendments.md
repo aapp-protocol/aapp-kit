@@ -71,6 +71,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - [ ] `tests/verbs/issue.sh` -> R97 hotfix set-aside checks the kept ref, not the buffer
 - [ ] `tests/verbs/plan.abort.sh` -> R98 abort keeps the hotfix stash and its ref
 - [ ] `lib/AAPP/Tests.pm` -> R101 %LIBRARIES group_docs names AAPP::GroupDocs
+- [ ] `tests/verbs/plan.sh` -> R106 switchboard test accepts the noun-first names (aapp plan status, aapp plan active)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 
@@ -194,7 +195,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R103** 2026-11-04 · P-119 · `t/core/integrate.t` · integrate.t A538: a read-only .plans/done fails the archive (bash and Perl) — committed
 - **R104** 2026-11-04 · P-119 · `t/core/test_repo.t` · test_repo.t: the prepared repository seeds the plans queue, not a board (P-119 Task 2.6) — committed
 - **R105** 2026-11-04 · P-119 · `t/core/test_repo.t` · test_repo.t pool D: no matrix check; a seeded plans queue holds no plan (P-119 Task 2.6) — committed
-- **R106** 2026-11-04 · P-119 · `tests/verbs/plan.sh` · switchboard test accepts the noun-first names (aapp plan status, aapp plan active) — pending
+- **R106** 2026-11-04 · P-119 · `tests/verbs/plan.sh` · switchboard test accepts the noun-first names (aapp plan status, aapp plan active) — approved (Lorand Veres)
 - **R107** 2026-11-04 · P-119 · `tests/verbs/draft.sh` · draft test drops the state_matrix.md check; no plan word writes a board — pending
 - **R108** 2026-11-04 · P-119 · `tests/verbs/freeze.sh` · freeze tests drop the state_matrix.md check; the uncommitted-edit hint may name aapp plan commit — pending
 - **R109** 2026-11-04 · P-119 · `tests/verbs/freeze-start.sh` · freeze-start test: the uncommitted-edit hint may name aapp plan commit — pending
