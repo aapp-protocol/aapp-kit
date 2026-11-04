@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #215 | `Medium` | `BUG` | 2026-11-04 | `lib/cmd_plan.sh` | refine approve from a worktree refuses a file the amendments member lists: _amend_check_file compares plan paths as strings, so the member's own file is not skipped; approve from the main checkout works |  | 🟡 `Incubated` |  |
 | #214 | `Medium` | `BUG` | 2026-11-04 | `lib/AAPP/Runner/Status.pm` | aapp status ignores queued group members: plans_road_map.md order is skipped for members nested under their group, and the Overview Roadmap shows the first three plans in file order |  | 🟡 `Incubated` |  |
 | #213 | `Medium` | `CORE` | 2026-11-03 | `lib/cmd_plan.sh` | refine refused by the pre-commit design lock leaves the plan file staged in .plans; a later plans commit can carry the refused edit |  | 🟡 `Incubated` |  |
 | #210 | `Medium` | `CORE` | 2026-10-31 | `lib/AAPP/HookDispatcher.pm` | Perl execute_with_watchdog writes a plugin's stdin payload raw, not UTF-8: non-ASCII text (é) reaches the plugin as a broken byte |  | 🟡 `Incubated` |  |
