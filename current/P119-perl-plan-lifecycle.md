@@ -153,7 +153,7 @@ The human priority order of plans, mirroring the issue work queue `.plans/issues
 - [x] Task 2.7: The rebase word (§2.8): `Rebase.pm`, `done`'s automatic rebase and refusals through `AAPP::Rebase`; the hints and documents name `aapp plan rebase`.
 
 ### Phase 3: Verification, Contract & Clean Break
-- [ ] Task 3.1: Run `prove -l t/core/group_docs.t` and syntax check `perl -c` across all new `lib/AAPP/Runner/Plan/*.pm` modules.
+- [x] Task 3.1: Run `prove -l t/core/group_docs.t` and syntax check `perl -c` across all new `lib/AAPP/Runner/Plan/*.pm` modules.
 - [ ] Task 3.2: Verify `./aapp plan status` and `./aapp plan queue` over current repository state.
 - [ ] Task 3.3: Consolidate individual lifecycle verb contracts into `lib/docs/verbs/plan.md`.
 - [ ] Task 3.4: Verify `CHANGELOG.md` updates.
