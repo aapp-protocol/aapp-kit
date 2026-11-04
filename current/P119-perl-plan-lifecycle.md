@@ -210,7 +210,6 @@ The human priority order of plans, mirroring the issue work queue `.plans/issues
 - [ ] `docs/reference/03-configuration-matrix.md` -> `aapp.autoRebase` text names `aapp plan rebase` (§2.8).
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `lib/AAPP/Tests.pm` -> Kept out of bounds so the plans of P-111 do not collide on it; Task 3.5 takes the plan lifecycle verbs off `@BASH_VERBS` via P-112 amendment.
 - [ ] `lib/AAPP/Runner/Plan/Amend.pm` -> Delivered in P-130 (*Perl Amendments Ledger*).
 - [ ] `tests/verbs/refine.sh` -> Amendment assertions (lines 421–504) adapted in P-130.
 - [ ] `lib/docs/` -> Other spec contracts in `lib/docs/verbs/*.md` outside declared target `plan.md` remain out of bounds during code port.
@@ -223,6 +222,7 @@ The human priority order of plans, mirroring the issue work queue `.plans/issues
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-03:** `lib/AAPP/Tests.pm` leaves Out of Bounds (the guard vetoes an out-of-bounds file before an approved request); it is in neither list, and its change goes through a P-112 amendment.
 * **2026-11-03:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-11-03:** `lib/AAPP/Tests.pm` moves from Target Files to Out of Bounds; its change goes through a P-112 amendment.
 * **2026-11-03:** `abort` drops a blocked plan's kept hotfix refs (§2.8).
