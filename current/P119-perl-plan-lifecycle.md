@@ -150,7 +150,7 @@ The human priority order of plans, mirroring the issue work queue `.plans/issues
 - [x] Task 2.4: Implement plan-editing words: `Commit.pm`, `Rename.pm`, `Block.pm`, `Unblock.pm`, `Closes.pm`, `Join.pm`, `Leave.pm`, `Queue.pm` (`Amend.pm` delivered in `P-130`).
 - [ ] Task 2.5: Wire `aapp plan` in CLI entrypoint `./aapp`.
 - [ ] Task 2.6: The plans queue (§2.7): `templates/plans_road_map.md`, `done`/`abort` removing their line, `templates/AGENTS.md` and the skill templates naming `aapp status` and the queue; `AAPP::TestRepo` seeds `plans_road_map.md` in place of `state_matrix.md` and its `aapp matrix` call.
-- [ ] Task 2.7: The rebase word (§2.8): `Rebase.pm`, `done`'s automatic rebase and refusals through `AAPP::Rebase`; the hints and documents name `aapp plan rebase`.
+- [x] Task 2.7: The rebase word (§2.8): `Rebase.pm`, `done`'s automatic rebase and refusals through `AAPP::Rebase`; the hints and documents name `aapp plan rebase`.
 
 ### Phase 3: Verification, Contract & Clean Break
 - [ ] Task 3.1: Run `prove -l t/core/group_docs.t` and syntax check `perl -c` across all new `lib/AAPP/Runner/Plan/*.pm` modules.
