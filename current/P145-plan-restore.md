@@ -98,7 +98,7 @@ aapp plan restore <id> [reason "<text>"] [group <group-id>]
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Core Engine (`AAPP::Plan::plan_restore`)
-- [ ] Task 1.1: Implement `plan_restore` in `lib/AAPP/Plan.pm` with preflight collision checks, header mutation, matrix re-entry, and ledger accounting.
+- [x] Task 1.1: Implement `plan_restore` in `lib/AAPP/Plan.pm` with preflight collision checks, header mutation, matrix re-entry, and ledger accounting.
 
 ### Phase 2: Word Runner (`AAPP::Runner::Plan::Restore`)
 - [ ] Task 2.1: Implement `lib/AAPP/Runner/Plan/Restore.pm` with CLI argument parsing, diagnostics, and structured `post-restore` telemetry.
