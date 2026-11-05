@@ -2,7 +2,7 @@
 * **Created:** 2026-11-05 | **Last Refined:** 2026-11-05
 * **Target Issue / Milestone:** Milestone: after the Perl port (P-111)
 * **Plan ID:** P-148
-* **Changelog:** Added: `aapp.requireSigning` refuses commits that would not be signed and reports unsigned ones
+* **Changelog:** Added: `aapp.requireGpgSigning` refuses commits that would not be signed and reports unsigned ones
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
@@ -57,14 +57,14 @@
 ### 2.1 Setting
 | Key | Values | Default | Where |
 | :--- | :--- | :--- | :--- |
-| `aapp.requireSigning` | boolean | `false` | User or system `main.conf` (`[aapp] requireSigning = true`, or a `[aapp "repo:<path>"]` block); also honoured from the repository level, where it can add the requirement but never remove one set above it |
+| `aapp.requireGpgSigning` | boolean | `false` | User or system `main.conf` (`[aapp] requireGpgSigning = true`, or a `[aapp "repo:<path>"]` block); also honoured from the repository level, where it can add the requirement but never remove one set above it |
 
 - Added to `%UPPER_ALLOWLIST` in `AAPP::Config`; the default lives in `AAPP::Constants`.
 - Read through `AAPP::Config::get_bool`, so precedence is P-132's (system > user > repository).
 
 ### 2.2 One module: `AAPP::Signing`
 Every check below calls this module; no hook keeps its own copy (one implementation, reused).
-- `required()` — the effective `aapp.requireSigning`.
+- `required()` — the effective `aapp.requireGpgSigning`.
 - `will_sign($dir)` — whether a commit made in `$dir` would be signed: git's effective `commit.gpgsign` (as `git config --show-scope --show-origin --get` resolves it, so `-c` values in `GIT_CONFIG_PARAMETERS` count) is true and a signing key resolves (`user.signingkey`, or the default key for `gpg.format`). Returns the answer plus the scope and file of the value that decided it.
 - `is_signed($sha)` — the commit object carries a `gpgsig` (or `gpgsig-sha256`) header. Presence only: key trust and validity are the deployment's concern, not the kit's.
 - `unsigned_local($dir)` — commits on local branches not reachable from any remote-tracking ref (`git rev-list --branches --not --remotes`) that are not signed, grouped by branch. One `git cat-file --batch` pass.
@@ -86,7 +86,7 @@ Every check below calls this module; no hook keeps its own copy (one implementat
 - `signing.unsigned` — post-commit or post-rewrite: `sha`, `hook`.
 
 ### 2.5 Test sandbox
-- The kit sandbox writes `commit.gpgsign = false` into its own `$HOME/.gitconfig` and points `AAPP_USER_CONF_DIR`/`AAPP_SYS_CONF_DIR` inside the sandbox, so the developer's `requireSigning = true` never reaches kit tests. Tests that need the requirement set it in the sandbox `main.conf`.
+- The kit sandbox writes `commit.gpgsign = false` into its own `$HOME/.gitconfig` and points `AAPP_USER_CONF_DIR`/`AAPP_SYS_CONF_DIR` inside the sandbox, so the developer's `requireGpgSigning = true` never reaches kit tests. Tests that need the requirement set it in the sandbox `main.conf`.
 - Signing tests use a fake signer: `gpg.program` pointing at a sandbox script that writes a dummy signature, so no real key is needed.
 
 ### 🔄 Migration & Compatibility Strategy
@@ -98,14 +98,14 @@ Every check below calls this module; no hook keeps its own copy (one implementat
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Setting & Module
-- [ ] Task 1.1: Add `aapp.requireSigning` to `%UPPER_ALLOWLIST` (`AAPP::Config`) and its default to `AAPP::Constants`.
+- [ ] Task 1.1: Add `aapp.requireGpgSigning` to `%UPPER_ALLOWLIST` (`AAPP::Config`) and its default to `AAPP::Constants`.
 - [ ] Task 1.2: Author `AAPP::Signing` (`required`, `will_sign`, `is_signed`, `unsigned_local`) and `t/core/signing.t` failure-first: repo-local `false` under a global `true`, `-c commit.gpgsign=false`, missing key, signed and unsigned objects, local-only scan.
 
 ### Phase 2: Gates
 - [ ] Task 2.1: Pre-commit refusals (`gpgsign_off`, `no_key`, `head_unsigned`) with `signing.veto`.
 - [ ] Task 2.2: Post-commit and post-rewrite reports with `signing.unsigned`.
 - [ ] Task 2.3: `aapp status` warning lines from `will_sign` and `unsigned_local`.
-- [ ] Task 2.4: Sandbox keeps the developer's `requireSigning` out (§2.5); fake `gpg.program` helper for the signing tests.
+- [ ] Task 2.4: Sandbox keeps the developer's `requireGpgSigning` out (§2.5); fake `gpg.program` helper for the signing tests.
 
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: Run automated test suites and verify edge cases.
@@ -126,8 +126,8 @@ Every check below calls this module; no hook keeps its own copy (one implementat
 - [ ] `NEW FILE` -> `lib/AAPP/Signing.pm` -> Signing requirement, effective git setting, signed check, local unsigned scan.
 - [ ] `NEW FILE` -> `t/core/signing.t` -> Signing module and gate tests.
 - [ ] `NEW FILE` -> `lib/docs/core/signing.md` -> Contract for the signing checks.
-- [ ] `lib/AAPP/Config.pm` -> `aapp.requireSigning` on the upper-level allow-list.
-- [ ] `lib/AAPP/Constants.pm` -> `aapp.requireSigning` default.
+- [ ] `lib/AAPP/Config.pm` -> `aapp.requireGpgSigning` on the upper-level allow-list.
+- [ ] `lib/AAPP/Constants.pm` -> `aapp.requireGpgSigning` default.
 - [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Refusals when the commit would not be signed or HEAD is unsigned.
 - [ ] `lib/AAPP/Hooks/PostCommit.pm` -> Report an unsigned new commit.
 - [ ] `lib/AAPP/Hooks/PostRewrite.pm` -> Report unsigned rewritten commits.
@@ -152,7 +152,7 @@ Every check below calls this module; no hook keeps its own copy (one implementat
 ---
 
 ## 📦 6. Change Log & Refinement History
-* **2026-11-05:** Drafted: `aapp.requireSigning` in `main.conf`, pre-commit refusal, post-commit and post-rewrite reports, status warning.
+* **2026-11-05:** Drafted: `aapp.requireGpgSigning` in `main.conf`, pre-commit refusal, post-commit and post-rewrite reports, status warning.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
