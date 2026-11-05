@@ -101,8 +101,8 @@ aapp plan restore <id> [reason "<text>"] [group <group-id>]
 - [x] Task 1.1: Implement `plan_restore` in `lib/AAPP/Plan.pm` with preflight collision checks, header mutation, matrix re-entry, and ledger accounting.
 
 ### Phase 2: Word Runner (`AAPP::Runner::Plan::Restore`)
-- [ ] Task 2.1: Implement `lib/AAPP/Runner/Plan/Restore.pm` with CLI argument parsing, diagnostics, and structured `post-restore` telemetry.
-- [ ] Task 2.2: Register `restore` in `lib/AAPP/Runner/Plan.pm` reserved words and word dispatch table.
+- [x] Task 2.1: Implement `lib/AAPP/Runner/Plan/Restore.pm` with CLI argument parsing, diagnostics, and structured `post-restore` telemetry.
+- [x] Task 2.2: Register `restore` in `lib/AAPP/Runner/Plan.pm` reserved words and word dispatch table.
 
 ### Phase 3: Contract & Test Suite
 - [ ] Task 3.1: Update `lib/docs/verbs/plan.md` documenting `aapp plan restore` syntax, preflight refusals, and side effects.
