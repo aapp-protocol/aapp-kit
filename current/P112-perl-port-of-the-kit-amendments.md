@@ -217,7 +217,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R120** 2026-11-05 · P-142 · `templates/AGENTS.md` · pickup CLI reference in templates/AGENTS.md — refused: deferred until P-119 finishes
 - **R121** 2026-11-05 · P-142 · `t/core/install.t` · update pickup template expectations to 4-field format — committed
 - **R122** 2026-11-05 · P-142 · `t/core/template_sync.t` · match onboarding item in 4-field format — committed
-- **R123** 2026-11-05 · P-142 · `templates/AGENTS.md` · pickup CLI reference in templates/AGENTS.md — pending
+- **R123** 2026-11-05 · P-142 · `templates/AGENTS.md` · pickup CLI reference in templates/AGENTS.md — approved (Lorand Veres)
 
 ## Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
