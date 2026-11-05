@@ -2802,6 +2802,180 @@ sub branch_worktree
     return;
 }
 
+# ------------------------------------------------------------------------------
+# Restore: an aborted plan back to the Incubator
+# ------------------------------------------------------------------------------
+
+our $ABORTED_LEDGER = 'aborted/000-aborted-ledger.md';
+
+# Usage     : my $file = aborted_file('P-12')
+# Purpose   : The plan in aborted/ a query names: its id (P-12 or 12), its file name, or a slug part
+#             matching one file.
+# Returns   : The path; undef after an [ ERROR ] line.
+sub aborted_file
+{
+    my ($query) = @_;
+    my $dir = AAPP::State::plans_root() . '/aborted';
+    my $q   = $query =~ s/\.md$//r;
+    my @hit;
+    if ( $q =~ /^(?:P-)?([0-9]+)$/ ) {
+        @hit = glob("$dir/P$1-*.md");
+    } else {
+        @hit = grep { File::Basename::basename( $_, '.md' ) eq $q } glob("$dir/P*.md");
+        @hit = grep { index( File::Basename::basename( $_, '.md' ), $q ) >= 0 } glob("$dir/P*.md") if !@hit;
+    }
+    if ( @hit == 1 ) {
+        return $hit[0];
+    }
+    my $why = @hit ? 'matches ' . join( ', ', map { File::Basename::basename($_) } @hit ) . '; name one by its id' : 'not found in aborted/';
+    AAPP::Logger::print_msg( 'ERROR', "[Restore Refusal] '$query' $why." );
+    return;
+}
+
+# Usage     : my ($rc, $r) = plan_restore('P-12', 'needed after all', 'P-9' | 'none' | undef)
+# Purpose   : Moves an aborted plan back to current/ as Under Review, rejoins its group, relinks its
+#             issue and drops its aborted ledger row, in one plans commit; every refusal comes first.
+# Returns   : (RETURN_OK, {id, file, from, group, issue}); (RETURN_FAIL) after an [ ERROR ] line.
+sub plan_restore
+{
+    my ( $query, $reason, $group ) = @_;
+    my $plans = AAPP::State::plans_root();
+    my $af    = aborted_file($query);
+    if ( !defined $af ) {
+        return (RETURN_FAIL);
+    }
+    my $bname = File::Basename::basename($af);
+    my $pid   = id_of($af);
+    my ($slug) = $bname =~ /^P[0-9]+-(.+)\.md$/;
+    $slug //= $bname;
+    my @busy = grep { id_of($_) eq $pid || File::Basename::basename($_) =~ /^P[0-9]+-\Q$slug\E\.md$/ } current_files();
+    if (@busy) {
+        AAPP::Logger::print_msg( 'ERROR', "[Restore Refusal] $pid cannot come back: current/" . File::Basename::basename( $busy[0] ) . ' has its id or slug.' );
+        return (RETURN_FAIL);
+    }
+    if ( AAPP::State::is_group_plan($af) ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Restore Refusal] $pid is a group plan; its members were aborted with it. Restore them one by one." );
+        return (RETURN_FAIL);
+    }
+    my ( $gf, $gid ) = _restore_group( $af, $pid, $group );
+    if ( !defined $gid ) {
+        return (RETURN_FAIL);
+    }
+    require AAPP::Issue;
+    my $issue = target_issue($af);
+    $issue = undef if defined $issue && index( AAPP::State::ledger_row($issue) // '', "](aborted/$bname)" ) < 0;
+    my @paths = ( "aborted/$bname", "current/$bname", $ABORTED_LEDGER );
+    push @paths, AAPP::State::ledger_commit_paths( 'issues', 'roadmap' ) if defined $issue;
+    push @paths, 'current/' . File::Basename::basename($gf) if defined $gf;
+    my $dirty = git_out( '-C', $plans, 'status', '--porcelain', '--', @paths );
+    if ( $dirty ne '' ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Restore Refusal] Uncommitted changes in files the restore writes:\n$dirty" );
+        return (RETURN_FAIL);
+    }
+    my %snap = map { $_ => snapshot("$plans/$_") } grep { -f "$plans/$_" } @paths;
+    my $undo = sub {
+        unlink("$plans/current/$bname");
+        restore_file( "$plans/$_", $snap{$_} ) foreach keys %snap;
+        git_ok( '-C', $plans, 'reset', '-q', '--', @paths );
+        return (RETURN_FAIL);
+    };
+    my $cf = "$plans/current/$bname";
+    if ( !rename( $af, $cf ) ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Restore] Cannot move aborted/$bname to current/: $!" );
+        return (RETURN_FAIL);
+    }
+    AAPP::State::forget($af);
+    if ( _restore_edits( $cf, $pid, $reason, $gf, $gid ) != RETURN_OK
+        || _aborted_ledger_drop( "$plans/$ABORTED_LEDGER", $pid ) != RETURN_OK
+        || ( defined $issue && ( !defined ledger_relink( "aborted/$bname", "current/$bname" ) || AAPP::Issue::mark_planned( $issue, "[$pid](current/$bname)" ) != RETURN_OK ) ) )
+    {
+        AAPP::Logger::print_msg( 'ERROR', '[Restore] Writing the restore failed; nothing changed.' );
+        return $undo->();
+    }
+    my @changed = grep { git_out( '-C', $plans, 'status', '--porcelain', '--', $_ ) ne '' } @paths;
+    require AAPP::CommitEngine;
+    if ( AAPP::CommitEngine::plans_commit( "plan(restore): restore $pid from aborted/", @changed ) != RETURN_OK ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Restore] The restore commit failed; the plan is back in aborted/. Run 'aapp plan restore $pid' again." );
+        return $undo->();
+    }
+    return ( RETURN_OK, { id => $pid, file => "current/$bname", from => "aborted/$bname", group => $gid, issue => $issue } );
+}
+
+# Usage     : my ($gf, $gid) = _restore_group($aborted_file, 'P-12', 'P-9' | 'none' | undef)
+# Purpose   : The group a restored plan joins: the one given, none, or its own when that group is active.
+# Returns   : (group file or undef, group id or ''); (undef, undef) after an [ ERROR ] line.
+sub _restore_group
+{
+    my ( $af, $pid, $group ) = @_;
+    if ( defined $group && $group eq 'none' ) {
+        return ( undef, '' );
+    }
+    if ( defined $group ) {
+        my $gf = group_file( $group, 'Restore Refusal' );
+        return defined $gf ? ( $gf, id_of($gf) ) : ( undef, undef );
+    }
+    my $own = AAPP::State::plan_field( $af, 'Group' ) // '';
+    if ( $own eq '' ) {
+        return ( undef, '' );
+    }
+    my $gf = member_file($own);
+    if ( defined $gf && AAPP::State::is_group_plan($gf) ) {
+        return ( $gf, id_of($gf) );
+    }
+    AAPP::Logger::print_msg( 'ERROR', "[Restore Refusal] $pid belongs to group $own, which is not active. Add 'group <id>' to join another, or 'group none'." );
+    return ( undef, undef );
+}
+
+# Usage     : my $rc = _restore_edits($plan_file, 'P-12', $reason, $group_file, $group_id)
+# Purpose   : The restored plan's header and change log, and its group's Members.
+# Returns   : RETURN_OK, or RETURN_ERROR.
+sub _restore_edits
+{
+    my ( $cf, $pid, $reason, $gf, $gid ) = @_;
+    my $lines  = read_lines($cf);
+    my $status = AAPP::Config::plan_status_render('under-review');
+    if ( !defined $lines || !defined $status ) {
+        return RETURN_ERROR;
+    }
+    my $today = today();
+    my $head  = 1;
+    foreach my $line ( @{$lines} ) {
+        $head = 0 if $line =~ /^##\s/;
+        if ($head) {
+            $line =~ s/^\s*\*\s*\*\*Status:\*\*.*/* **Status:** $status/;
+            $line =~ s/(\*\*Last Refined:\*\*\s*)[0-9-]+/$1$today/;
+        }
+    }
+    if ( write_lines( $cf, $lines ) != RETURN_OK
+        || write_plan_field( $cf, 'Aborted', '' ) != RETURN_OK
+        || write_plan_field( $cf, 'Group', $gid, 'Base' ) != RETURN_OK
+        || change_log_add( $cf, "Plan restored: $reason" ) != RETURN_OK )
+    {
+        return RETURN_ERROR;
+    }
+    if ( defined $gf && set_member( $gf, $pid, 'add' ) != RETURN_OK ) {
+        return RETURN_ERROR;
+    }
+    return RETURN_OK;
+}
+
+# Usage     : my $rc = _aborted_ledger_drop($ledger_file, 'P-12')
+# Purpose   : Removes the plan's rows from the aborted ledger; their links name a file that moved.
+# Returns   : RETURN_OK (also without a ledger or a row), or RETURN_ERROR.
+sub _aborted_ledger_drop
+{
+    my ( $led, $pid ) = @_;
+    if ( !-f $led ) {
+        return RETURN_OK;
+    }
+    my $lines = read_lines($led);
+    if ( !defined $lines ) {
+        return RETURN_ERROR;
+    }
+    my @keep = grep { $_ !~ /^\|[^|]*\|\s*`\Q$pid\E`\s*\|/ } @{$lines};
+    return @keep == @{$lines} ? RETURN_OK : write_lines( $led, \@keep );
+}
+
 # Usage     : my $rc = _merge_in($worktree, $ref)
 # Purpose   : Merges a ref in a worktree, no hooks, no editor; a conflict is aborted.
 # Returns   : RETURN_OK, or RETURN_FAIL with nothing changed.

@@ -85,6 +85,7 @@ sub switchboard
         '',
         'To abandon a plan:',
         "  aapp plan abort <id> [reason \"<text>\"]  Archive it to aborted/; its worktree and branch go, its issue stays",
+        "  aapp plan restore <id> [reason \"<text>\"] Bring it back from aborted/ as Under Review",
         '',
         'To draft or execute blueprints:',
         "  Use '/plan <idea>' or '/aapp-plan <idea>' in your AI agent chat.";

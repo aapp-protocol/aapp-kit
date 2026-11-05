@@ -1,4 +1,4 @@
-# plan [query] | plan <word> … (conflict-check, conflict-free, abort, commit, rename, block, unblock, closes, join, leave, queue, rebase; the moved verbs keep their own contracts)
+# plan [query] | plan <word> … (conflict-check, conflict-free, abort, restore, commit, rename, block, unblock, closes, join, leave, queue, rebase; the moved verbs keep their own contracts)
 
 ## Ingress
 - `<word>` (positional): a plan word; the words are reserved after `aapp plan`, and a plan named like one is named by its id. `draft`, `tdd`, `freeze`, `start`, `freeze-start`, `done`, `active` and `status` are words too; `aapp <short>` (and `aapp plan-status`) runs `aapp plan <word>` (P-119)
@@ -17,6 +17,9 @@
     - `force`: uncommitted work in the plan's worktree is discarded
     - `force-cleanup`: sensitive ignored files in the plan's worktree are deleted with it
     - `confirm`: a group plan's abort proceeds without the terminal prompt
+- `restore <id>` (P-145): bring an aborted plan back from `.plans/aborted/` (`P-47`, `47`, slug or filename)
+    - `reason "<text>"`: one line (default `Restored from aborted archive`)
+    - `group <group-id>` / `group none`: the group it rejoins, or none; without it, the plan's own `* **Group:**` when that group is active
 - `commit <id> "<what changed>"` (P-119): commits a hand edit of the plan's text
 - `rename <id> <new-slug>` (P-119): the plan file becomes `P<n>-<new-slug>.md` (slug normalised as `draft` does)
 - `block <id> <num>` / `unblock <id> <num>` (P-119): the plan waits for active issue `#<num>`, or stops waiting for a closed one
@@ -45,6 +48,14 @@
     - a Target Issue found in neither `ISSUES.md` nor the issues archive
     - a group plan without `confirm` and without a terminal, or a prompt answered anything but `y` -> lists what it would remove, `Nothing changed`
 - `abort`: the plans commit fails -> exit 1; the plan, ledgers and queue are restored; no worktree or branch is removed
+- `restore`, every refusal before any change (exit 1):
+    - an unknown token, or `reason` / `group` without a value -> the usage line
+    - no plan in `aborted/` matches -> `not found in aborted/`
+    - a plan in `current/` has its id or slug -> names it
+    - a group plan -> its members were aborted with it; restore them one by one
+    - `group <id>` names no active group, or the plan's own group is not active and no `group` is given -> names `group <id>` and `group none`
+    - a file it writes (the plan, the aborted ledger, the issue ledgers, the group plan) has uncommitted changes -> lists them
+- `restore`: the plans commit fails -> exit 1; the plan goes back to `aborted/` and the ledgers are restored
 - the editing words (`commit`, `rename`, `block`, `unblock`, `closes`, `join`, `leave`), every refusal before any change (exit 1):
     - a missing argument -> the usage line
     - run outside the plan's owning checkout -> names it
@@ -75,6 +86,13 @@
 - `abort` of a plan without a worktree: its commits and `CHANGELOG.md` entry stay, nothing is reverted; the commits are listed. A blocked plan's hotfix issues stay open; `refs/aapp/stash/hotfix-<n>` is deleted for each, the stash stays in the list, and `aapp issue close <n>` no longer puts it back
 - `abort` of a group plan: every member in `current/` is aborted with it (reason `Group <id> aborted: <reason>`) in one commit `plan(abort): archive group <id> to aborted/`; member worktrees and branches and the feature branch go; archived members stay in `done/` and are listed
 - `abort` dispatches `post-abort` (`plan_id`, `plan_file`, `reason`, `worktree`, `branch`, `commits`) once per aborted plan
+- `restore`: one commit in the plans worktree, `plan(restore): restore <id> from aborted/`:
+    - the plan moves back to `current/` as `* **Status:** 🟣 Under Review`, its `* **Aborted:**` line removed, `Last Refined` today and a change log line `Plan restored: <reason>`
+    - its row in `aborted/000-aborted-ledger.md` is removed
+    - the group it rejoins lists it in `* **Members:**`; `group none` removes its `* **Group:**`
+    - a Target Issue whose row links `aborted/<file>` links `[P-<id>](current/<file>)` again and is 🔵 `Planned`; road-map lines linking it are repointed
+    - not queued: queueing stays a person's decision
+- `restore` dispatches `post-restore` (`plan_id`, `plan_file`, `reason`, `group`) and logs `plan.restore` (`id`, `slug`, `restored_from`, `reason`, `group`)
 - the editing words: one plans commit each, the plan file and the files the change touches; `pre-refine`, `on-refine` and `post-refine` are dispatched and a `refine.refine` event is logged (`target` `plan`, `id`, `subaction`, `file`):
     - `commit`: `plan(refine): <id> <what changed>`; a group plan's new `## Architecture & Codemap` sections get their base lines first
     - `rename`: `plan(refine): <id> renamed to <file>`; the `ISSUES.md` and road-map links to the plan and a buffer naming it follow
@@ -126,3 +144,7 @@ Run: `aapp test verb plan`
 - `tests/verbs/plan.abort.sh::test_abort_group_aborts_open_members` -> group and open members in one commit, a ledger row each (P-69)
 - `tests/verbs/plan.abort.sh::test_abort_group_lists_archived_members` -> archived members stay in `done/` and are named (P-69)
 - `tests/verbs/plan.abort.sh::test_abort_group_removes_feature_branch` -> feature and member branches go, or stay with `keep-branch` (P-69)
+- `t/verb/plan_restore.t::test_restore_returns_plan_to_incubator` -> an aborted plan is back in `current/` as Under Review with its reason logged, its ledger row gone, in one `plan(restore)` commit (P-145)
+- `t/verb/plan_restore.t::test_restore_refusals` -> an id not in `aborted/`, a slug taken in `current/` again and an unknown token are refused with nothing committed (P-145)
+- `t/verb/plan_restore.t::test_restore_relinks_issue` -> the Target Issue links the plan in `current/` again and is Planned (P-145)
+- `t/verb/plan_restore.t::test_restore_group_membership` -> a member rejoins its active group; an aborted group plan, and a member of a group not active without `group`, are refused; `group none` restores it outside any group (P-145)
