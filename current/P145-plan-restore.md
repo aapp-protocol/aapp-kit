@@ -105,8 +105,8 @@ aapp plan restore <id> [reason "<text>"] [group <group-id>]
 - [x] Task 2.2: Register `restore` in `lib/AAPP/Runner/Plan.pm` reserved words and word dispatch table.
 
 ### Phase 3: Contract & Test Suite
-- [ ] Task 3.1: Update `lib/docs/verbs/plan.md` documenting `aapp plan restore` syntax, preflight refusals, and side effects.
-- [ ] Task 3.2: Author `t/verb/plan_restore.t` verifying clean restoration, collision refusals, issue re-linking, and ledger updates.
+- [x] Task 3.1: Update `lib/docs/verbs/plan.md` documenting `aapp plan restore` syntax, preflight refusals, and side effects.
+- [x] Task 3.2: Author `t/verb/plan_restore.t` verifying clean restoration, collision refusals, issue re-linking, and ledger updates.
 
 ---
 
@@ -134,6 +134,7 @@ aapp plan restore <id> [reason "<text>"] [group <group-id>]
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-05:** Deviation: the Changelog header line was reworded in development (no board re-entry); it reached the plan through the engine's record commit (#219).
 * **2026-11-05:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-11-05:** Aligned with P-119: no board write, test file `t/verb/plan_restore.t` (the loader reads `t/verb/*.t` only), ledger row removed, issue relink and telemetry as abort's inverse, own-files dirty check, group plans refused, `group none`.
 * **2026-10-30:** Refined test target to `NEW FILE t/verb/plan/restore.t` matching the per-word test layout of Group P-111 and P-134.
