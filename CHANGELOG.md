@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Port commit, branch integration, note, and AI attribution verbs (`commit`, `note`, `ai`) to `lib/AAPP/Runner/` (`Commit.pm`, `Note.pm`, `Ai.pm`) with structured telemetry per spec (`P-120`)
 - Port plan lifecycle and query commands directly under noun-first 'aapp plan' (lib/AAPP/Runner/Plan/) with reserved words, one module per word, and structured log event telemetry, absorbing P-139 (`P-119`)
 - one module, `AAPP::Rebase`, sets uncommitted work aside as a named stash pinned by a kit ref and rebases plan and fix branches onto their parent; hints name the kit command, never `git rebase --autostash` (`P-146`)
 - Port workspace recovery and discovery verbs (`status`, `help`) and `AAPP::Adoption` to `lib/AAPP/Runner/` over `AAPP::State` with structured log event telemetry (`P-118`)
