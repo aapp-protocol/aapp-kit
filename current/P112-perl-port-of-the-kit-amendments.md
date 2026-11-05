@@ -218,6 +218,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R121** 2026-11-05 · P-142 · `t/core/install.t` · update pickup template expectations to 4-field format — closed · landed `7175d68`
 - **R122** 2026-11-05 · P-142 · `t/core/template_sync.t` · match onboarding item in 4-field format — closed · landed `7175d68`
 - **R123** 2026-11-05 · P-142 · `templates/AGENTS.md` · pickup CLI reference in templates/AGENTS.md — closed · landed `7175d68`
+- **R124** 2026-11-05 · P-120 · `lib/AAPP/Runner/Ai.pm` · the ai runner under the name the dispatcher derives (ai -> Ai), in place of AI.pm — pending
 
 ## Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
