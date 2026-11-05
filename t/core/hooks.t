@@ -411,6 +411,18 @@ sub test_exit_two_warns_in_gate_mode
     return 1;
 }
 
+sub test_handler_output_prints_once_encoded
+{
+    my ($self) = @_;
+    repo($self);
+    my $hook = script( 'hook_utf8.sh', "#!/bin/sh\necho \"✅ out\"\n", $self->{scratch} );
+    my $call = 'exit( ( AAPP::HookDispatcher::dispatch_single_handler( "pre-done", $ARGV[0], "", 10, "gate", "local", "{}", $ARGV[1] ) )[0] )';
+    my $r    = $self->run_cmd( $^X, '-CSA', "-I$self->{kit}/lib", '-MAAPP::HookDispatcher', '-e', $call, $hook, Cwd::getcwd() );
+    $self->eq_or_die( $r->{exit}, 0,          'the handler passes' );
+    $self->eq_or_die( $r->{out},  "✅ out\n", 'its output on a UTF-8 STDOUT is encoded once' );
+    return 1;
+}
+
 sub test_watchdog_timeout
 {
     my ($self) = @_;

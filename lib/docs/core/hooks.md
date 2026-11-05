@@ -8,6 +8,7 @@ Run: `t/test-run hooks`
 - `t/core/hooks.t::test_tampered_hook_aborts` -> a hook whose file no longer matches its registered hash aborts the step with an integrity violation
 - `t/core/hooks.t::test_gate_hook_failure_halts` -> a gate hook exiting 1 halts the step and shows its stderr
 - `t/core/hooks.t::test_notify_hook_failure_warns` -> a notify hook exiting 1 warns and the step proceeds
+- `t/core/hooks.t::test_handler_output_prints_once_encoded` -> a handler's UTF-8 output prints on a UTF-8 STDOUT encoded once
 - `t/core/hooks.t::test_exit_two_warns_in_gate_mode` -> a gate hook exiting 2 warns and the step proceeds
 - `t/core/hooks.t::test_watchdog_timeout` -> a hook past its timeout halts the step in gate mode and warns in notify mode
 - `t/core/hooks.t::test_malformed_registry_line_refused` -> a registry line with a sixth field is refused

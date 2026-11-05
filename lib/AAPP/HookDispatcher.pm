@@ -6,6 +6,7 @@ use utf8;
 use 5.026;
 
 use Digest::SHA ();
+use Encode ();
 use File::Spec ();
 use File::Path ();
 use File::Basename ();
@@ -274,6 +275,10 @@ sub dispatch_single_handler
     );
 
     my ( $rc, $out, $err ) = execute_with_watchdog( $timeout, $handler_path, [], $payload, \%env );
+    # The handler prints UTF-8 bytes: on a handle that encodes UTF-8 itself they are printed decoded,
+    # so they are not encoded twice; bytes that are not UTF-8 show as U+FFFD.
+    $out = Encode::decode( 'UTF-8', $out ) if grep { $_ eq 'utf8' } PerlIO::get_layers(*STDOUT);
+    $err = Encode::decode( 'UTF-8', $err ) if grep { $_ eq 'utf8' } PerlIO::get_layers(*STDERR);
 
     if ( $rc == 0 ) {
         print STDERR $err if defined $err && $err ne '';
