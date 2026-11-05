@@ -8,8 +8,9 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** 🟣 Under Review
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `e22627b` (feature/perl-port-of-the-kit)
+* **Worktree:** .workspace/P120 (plan/P120-perl-commit-and-integration)
 * **Group:** P-111
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v1.0.0 -->
@@ -135,6 +136,7 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.6:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-05:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-11-03:** `lib/AAPP/Tests.pm` leaves Out of Bounds (the guard vetoes an out-of-bounds file before an approved request); it is in neither list, and its change goes through a P-112 amendment.
 * **2026-11-03:** `lib/AAPP/Tests.pm` moves from Target Files to Out of Bounds; its change goes through a P-112 amendment.
 * **2026-11-03:** Runs after P-146 and P-119: the amendment landing rebases through `AAPP::Rebase` and names `aapp plan rebase` (§2.5); `lib/docs/verbs/commit.md` added to Target Files for those lines.
