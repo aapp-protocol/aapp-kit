@@ -8,11 +8,11 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `e22627b` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P145 (plan/P145-plan-restore)
 * **Group:** P-111
-* **Commits:** `2afaa1c` (plan/P145-plan-restore), `06e43fe` (plan/P145-plan-restore), `298cf8e` (plan/P145-plan-restore)
+* **Commits:** `c1ac5d7` (feature/perl-port-of-the-kit)
 <!-- AAPP-PROTOCOL:START v1.0.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -134,6 +134,7 @@ aapp plan restore <id> [reason "<text>"] [group <group-id>]
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-05:** Plan implementation completed and archived to done/.
 * **2026-11-05:** Deviation: the Changelog header line was reworded in development (no board re-entry); it reached the plan through the engine's record commit (#219).
 * **2026-11-05:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-11-05:** Aligned with P-119: no board write, test file `t/verb/plan_restore.t` (the loader reads `t/verb/*.t` only), ledger row removed, issue relink and telemetry as abort's inverse, own-files dirty check, group plans refused, `group none`.
