@@ -97,7 +97,7 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.6:
 
 ### Phase 1: Port Commit, Note & AI into `lib/AAPP/Runner/`
 - [ ] Task 1.1: Implement `lib/AAPP/Runner/Commit.pm` (`lib/cmd_commit.sh`) with `post-commit` telemetry.
-- [ ] Task 1.2: Implement `lib/AAPP/Runner/Note.pm` (`lib/cmd_note.sh`) with `post-note` telemetry.
+- [x] Task 1.2: Implement `lib/AAPP/Runner/Note.pm` (`lib/cmd_note.sh`) with `post-note` telemetry.
 - [ ] Task 1.3: Implement `lib/AAPP/Runner/AI.pm` (`lib/cmd_ai.sh`) with `post-ai` telemetry.
 - [ ] Task 1.4: Wire `commit`, `note`, and `ai` in `./aapp` to `AAPP::Runner::*`.
 - [ ] Task 1.5: The amendment landing rebases through `AAPP::Rebase`; its refusals and "must rebase" lines name `aapp plan rebase <id>`, and `lib/docs/verbs/commit.md` says so (§2.5).
