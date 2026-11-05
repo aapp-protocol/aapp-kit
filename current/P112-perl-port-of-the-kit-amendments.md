@@ -219,8 +219,8 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R121** 2026-11-05 · P-142 · `t/core/install.t` · update pickup template expectations to 4-field format — closed · landed `7175d68`
 - **R122** 2026-11-05 · P-142 · `t/core/template_sync.t` · match onboarding item in 4-field format — closed · landed `7175d68`
 - **R123** 2026-11-05 · P-142 · `templates/AGENTS.md` · pickup CLI reference in templates/AGENTS.md — closed · landed `7175d68`
-- **R124** 2026-11-05 · P-120 · `lib/AAPP/Runner/Ai.pm` · the ai runner under the name the dispatcher derives (ai -> Ai), in place of AI.pm — committed
-- **R125** 2026-11-05 · P-120 · `lib/AAPP/Tests.pm` · take commit, note and ai off @BASH_VERBS (Task 2.4) — committed
+- **R124** 2026-11-05 · P-120 · `lib/AAPP/Runner/Ai.pm` · the ai runner under the name the dispatcher derives (ai -> Ai), in place of AI.pm — closed · landed `cde7c50`
+- **R125** 2026-11-05 · P-120 · `lib/AAPP/Tests.pm` · take commit, note and ai off @BASH_VERBS (Task 2.4) — closed · landed `cde7c50`
 - **R126** 2026-11-05 · P-131 · `lib/AAPP/Runner/Issue/Close.pm` · governance yield guidance in issue close limit refusals — approved (Lorand Veres)
 - **R127** 2026-11-05 · P-131 · `lib/AAPP/Runner/Plan/Draft.pm` · post-draft governance yield guidance — approved (Lorand Veres)
 - **R128** 2026-11-05 · P-131 · `lib/AAPP/Tests.pm` · governance gate assertions — refused: withdrawn

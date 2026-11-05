@@ -8,11 +8,11 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `e22627b` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P120 (plan/P120-perl-commit-and-integration)
 * **Group:** P-111
-* **Commits:** `b3cd793` (plan/P120-perl-commit-and-integration), `a41f453` (plan/P120-perl-commit-and-integration), `8d15ca0` (plan/P120-perl-commit-and-integration), `216c1f1` (plan/P120-perl-commit-and-integration), `f4b8f02` (plan/P120-perl-commit-and-integration), `b72858c` (plan/P120-perl-commit-and-integration), `41a4acc` (plan/P120-perl-commit-and-integration)
+* **Commits:** `cde7c50` (feature/perl-port-of-the-kit)
 <!-- AAPP-PROTOCOL:START v1.0.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -124,11 +124,17 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.6:
 - [ ] `lib/cmd_note.sh` -> Transitional shim delegating to `AAPP::Runner::Note` until `P-122`.
 - [ ] `lib/cmd_ai.sh` -> Transitional shim delegating to `AAPP::Runner::AI` until `P-122`.
 - [ ] `lib/docs/verbs/commit.md` -> The amendment landing's rebase and messages only (§2.5); its test lines stay.
+- [x] `lib/AAPP/Runner/Ai.pm` -> R124 (by P-120)
+- [x] `lib/AAPP/Tests.pm` -> R125 (by P-120)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/docs/core/` -> Core contracts stay as they are.
 - [ ] `lib/docs/verbs/note.md` -> The note contract stays as it is.
 - [ ] `lib/docs/verbs/ai.md` -> The ai contract stays as it is
+
+### Amendments
+- R124 2026-11-05 · `lib/AAPP/Runner/Ai.pm` · the ai runner under the name the dispatcher derives (ai -> Ai), in place of AI.pm (by P-120, landed `cde7c50`)
+- R125 2026-11-05 · `lib/AAPP/Tests.pm` · take commit, note and ai off @BASH_VERBS (Task 2.4) (by P-120, landed `cde7c50`)
 
 ---
 
@@ -138,6 +144,7 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.6:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-05:** Plan implementation completed and archived to done/.
 * **2026-11-05:** Deviation: the ai runner is `lib/AAPP/Runner/Ai.pm` (R124), the name `aapp` derives from `ai`; `aapp` needs no edit, as it runs a verb in Perl once its runner exists.
 * **2026-11-05:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-11-03:** `lib/AAPP/Tests.pm` leaves Out of Bounds (the guard vetoes an out-of-bounds file before an approved request); it is in neither list, and its change goes through a P-112 amendment.
