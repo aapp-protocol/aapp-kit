@@ -255,26 +255,26 @@ On every lifecycle transition check (`freeze`, `start`, `done`, `abort`, `verify
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Core Governance Architecture & Module (`AAPP::Governance`)
-- [ ] Task 1.1: Author `lib/AAPP/Governance.pm` core module reading configuration via `AAPP::Config` (`P-132`) for `aapp.governance`, `aapp.governanceHandler`, `aapp.governanceTimeout`.
-- [ ] Task 1.2: Implement deterministic IPC execution of external handlers with JSON payload serialization over STDIN, fail-closed timeout guards, and structured telemetry emission (`governance.check`).
-- [ ] Task 1.3: Author governance unit and pre-commit verification tests in `t/core/pre-commit.t` validating all four modes (`hitl`, `strict`, `lax`, `autonomous`).
+- [x] Task 1.1: Author `lib/AAPP/Governance.pm` core module reading configuration via `AAPP::Config` (`P-132`) for `aapp.governance`, `aapp.governanceHandler`, `aapp.governanceTimeout`.
+- [x] Task 1.2: Implement deterministic IPC execution of external handlers with JSON payload serialization over STDIN, fail-closed timeout guards, and structured telemetry emission (`governance.check`).
+- [x] Task 1.3: Author governance unit and pre-commit verification tests in `t/core/pre-commit.t` validating all four modes (`hitl`, `strict`, `lax`, `autonomous`).
 
 ### Phase 2: Dynamic CLI Prompt Steering (`AAPP::Output` & Diagnostics)
-- [ ] Task 2.1: Extend `lib/AAPP/Output.pm` with governance-aware message formatting (`yield_notice`, `gate_refusal_banner`).
-- [ ] Task 2.2: Update `lib/AAPP/Runner/Plan/` and `lib/AAPP/Runner/Issue/` (and transitional `lib/cmd_plan.sh`) to inject dynamic yield instructions into `draft` and `issue close` limit abort/promote diagnostics; `lib/AAPP/Runner/Issue/Close.pm` updated via P-112 amendment to resolve activation gate collision.
-- [ ] Task 2.3: Integrate `AAPP::Governance::check_gate` into lifecycle verbs: `freeze`, `start`, `done`, and `abort`.
+- [x] Task 2.1: Extend `lib/AAPP/Output.pm` with governance-aware message formatting (`yield_notice`, `gate_refusal_banner`).
+- [x] Task 2.2: Update `lib/AAPP/Runner/Plan/` and `lib/AAPP/Runner/Issue/` (and transitional `lib/cmd_plan.sh`) to inject dynamic yield instructions into `draft` and `issue close` limit abort/promote diagnostics; `lib/AAPP/Runner/Issue/Close.pm` updated via P-112 amendment to resolve activation gate collision.
+- [x] Task 2.3: Integrate `AAPP::Governance::check_gate` into lifecycle verbs: `freeze`, `start`, `done`, and `abort`.
 
 ### Phase 3: Skill File Invariants & Rule Updates
-- [ ] Task 3.1: Update `templates/skills/aapp-plan/SKILL.md` and `templates/skills/aapp-digest/SKILL.md` with the post-draft Yield Invariant.
-- [ ] Task 3.2: Update `templates/skills/aapp-freeze/SKILL.md` with the Delegation Invariant.
-- [ ] Task 3.3: Update `templates/skills/aapp-start/SKILL.md` adding the completion yield rule after Section 3 commits.
-- [ ] Task 3.4: Update `templates/skills/aapp-done/SKILL.md` with explicit delegation requirements.
-- [ ] Task 3.5: Synchronize behavioral rules in `templates/AGENTS.md`.
+- [x] Task 3.1: Update `templates/skills/aapp-plan/SKILL.md` and `templates/skills/aapp-digest/SKILL.md` with the post-draft Yield Invariant.
+- [x] Task 3.2: Update `templates/skills/aapp-freeze/SKILL.md` with the Delegation Invariant.
+- [x] Task 3.3: Update `templates/skills/aapp-start/SKILL.md` adding the completion yield rule after Section 3 commits.
+- [x] Task 3.4: Update `templates/skills/aapp-done/SKILL.md` with explicit delegation requirements.
+- [x] Task 3.5: Synchronize behavioral rules in `templates/AGENTS.md`.
 
 ### Phase 4: Verification & Documentation
-- [ ] Task 4.1: Run full test suite (`aapp test`) confirming zero regressions across existing verbs and hooks, and verifying telemetry in `.git/aapp.log`.
-- [ ] Task 4.2: Author documentation contract in `lib/docs/core/governance.md` and user guide in `MANUAL.md`.
-- [ ] Task 4.3: Verify single-pass workspace state compatibility with `AAPP::State`.
+- [x] Task 4.1: Run full test suite (`aapp test`) confirming zero regressions across existing verbs and hooks, and verifying telemetry in `.git/aapp.log`.
+- [x] Task 4.2: Author documentation contract in `lib/docs/core/governance.md` and user guide in `MANUAL.md`.
+- [x] Task 4.3: Verify single-pass workspace state compatibility with `AAPP::State`.
 
 ---
 
