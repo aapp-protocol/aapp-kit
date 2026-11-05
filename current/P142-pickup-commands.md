@@ -173,7 +173,7 @@ Pickup actions emit `pre-pickup` and `post-pickup` events with command telemetry
 - [x] Task 4.2: Update `templates/pickup.md` pickup rules; update `templates/AGENTS.md` via P-112 amendment.
 - [x] Task 4.3: Update `lib/AAPP/Health.pm`, `lib/AAPP/Text.pm`, and `lib/AAPP/Runner/Status.pm` to delegate line parsing to `AAPP::Pickup::parse_line`; update status to render relative age.
 - [x] Task 4.4: Register `pickup` in `lib/AAPP/Tests.pm` (`%LIBRARIES` and `%POOLS` mapping `'verb/pickup' => ['L']`) via P-112 amendment (`aapp refine P-112 request … file lib/AAPP/Tests.pm`).
-- [ ] Task 4.5: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` via group P-111's architecture section; document `pre-pickup` and `post-pickup` in `docs/reference/09-event-telemetry.md`.
+- [x] Task 4.5: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` via group P-111's architecture section; document `pre-pickup` and `post-pickup` in `docs/reference/09-event-telemetry.md`.
 
 ---
 
