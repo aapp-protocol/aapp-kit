@@ -2,7 +2,7 @@
 * **Created:** 2026-10-28 | **Last Refined:** 2026-10-28
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-145
-* **Changelog:** Added: `aapp plan restore <id> [reason "<text>"] [group <group-id>]` to recover aborted plans back to `.plans/current/` with state matrix re-entry and ledger accounting
+* **Changelog:** Added: `aapp plan restore <id> [reason "<text>"] [group <group-id> | group none]` brings an aborted plan back to `.plans/current/` as Under Review, in its group, its issue Planned again
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
@@ -12,7 +12,7 @@
 * **Base:** `e22627b` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P145 (plan/P145-plan-restore)
 * **Group:** P-111
-* **Commits:** none
+* **Commits:** `2afaa1c` (plan/P145-plan-restore)
 <!-- AAPP-PROTOCOL:START v1.0.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
