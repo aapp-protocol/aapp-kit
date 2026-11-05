@@ -12,7 +12,7 @@
 * **Base:** `e22627b` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P120 (plan/P120-perl-commit-and-integration)
 * **Group:** P-111
-* **Commits:** none
+* **Commits:** `658d301` (plan/P120-perl-commit-and-integration)
 <!-- AAPP-PROTOCOL:START v1.0.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
