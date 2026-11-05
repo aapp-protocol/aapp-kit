@@ -39,33 +39,25 @@ If the parent branch moved forward while the plan was in development, the branch
 - **Opt-in**: `git config aapp.autoRebase true`
 
 ### Execution Flow:
-1. **Divergence Detection**: `_ig_preflight` checks whether `IG_TARGET_BR` is an ancestor of `IG_PLAN_BR`.
+1. **Divergence Detection**: `done` checks, under the parent's integration lock, whether the plan branch holds the parent's tip.
 2. **Opt-In Check**:
-   - If `aapp.autoRebase` is `false` (default): Integration immediately halts with a refusal message directing the developer or agent to rebase manually:
+   - If `aapp.autoRebase` is `false` (default): Integration halts with a refusal that names the command to run:
      ```text
-     ❌ [Done Refusal] 'plan/P-B' does not contain 'develop'; rebase it first:
-        git -C .workspace/P-B rebase --autostash develop
+     [ ERROR  ] [Done Refusal] 'plan/P-B' does not contain 'develop'; rebase it first: aapp plan rebase P-B
      ```
-   - If `aapp.autoRebase` is `true`: The engine attempts non-interactive automated rebase:
-     ```bash
-     git -C "$IG_WT" rebase --autostash "$IG_TARGET_BR"
-     ```
+   - If `aapp.autoRebase` is `true`: `done` rebases the branch itself, as `aapp plan rebase` does (`AAPP::Rebase`): the worktree's uncommitted work is set aside as a named stash pinned by `refs/aapp/stash/<id>` and put back by id after.
 3. **Success Path (0 Conflicts)**:
-   - Rebase cleanly reapplies the plan's commits on top of the parent branch.
-   - Commit SHAs rewritten during rebase are discovered via `git log --reverse --format="%h" "$IG_TARGET_BR..$IG_PLAN_BR"`.
-   - The plan's `* **Commits:**` header line in the blueprint is updated with the new commit SHAs.
+   - The rebase reapplies the plan's commits on top of the parent branch.
+   - The `post-rewrite` hook updates the plan's `* **Commits:**` header line with the new commit SHAs; `done` adds no commit of its own for it.
    - Integration proceeds directly to fast-forward without requiring manual intervention.
 4. **Fail-Closed Circuit Breaker (Conflict Encountered)**:
-   - If git encounters any conflict during rebase (e.g. concurrent documentation edits), the engine **immediately aborts** the rebase:
-     ```bash
-     git -C "$IG_WT" rebase --abort
-     ```
+   - A rebase that stops on a conflict is aborted at once, so the branch is at its tip again, and the conflicting commit and files are named.
    - The worktree is restored to its exact pre-integration state without leaving detached heads, unmerged files, or index conflicts.
    - Integration halts with a diagnostic refusal message:
      ```text
-     ❌ [Done Refusal] Automated rebase encountered merge conflicts; resolve manually:
-        git -C .workspace/P-B rebase --autostash develop
+     [ ERROR  ] [Done Refusal] Automated rebase encountered merge conflicts; rebase it first: aapp plan rebase P-B
      ```
+   - `aapp plan rebase P-B` rebases in the plan's worktree; when putting the uncommitted work back conflicts, the markers stay and the work is kept; once they are resolved, `aapp plan rebase P-B` again finishes and drops the kept work.
 
 ---
 

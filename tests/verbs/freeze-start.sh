@@ -108,7 +108,7 @@ sed -i -E "s|src/path/to/file\.ext|src/fs_u.py|g; /src\/path\/to\/new_file\.ext/
 sed -i -E 's/^\* \[ \] \*\*Question/* [x] **Question/' "$f_u"
 before="$(cksum < "$f_u")"; head0="$(git -C .plans rev-parse HEAD)"
 out="$(aapp freeze-start "$id_u" 2>&1)"; rc=$?
-if [ "$rc" -eq 1 ] && echo "$out" | grep -qF "aapp refine" && [ "$(cksum < "$f_u")" = "$before" ] && \
+if [ "$rc" -eq 1 ] && echo "$out" | grep -qE "aapp (refine|plan commit)" && [ "$(cksum < "$f_u")" = "$before" ] && \
    [ "$(git -C .plans rev-parse HEAD)" = "$head0" ] && status_of "$f_u" | grep -q '🟣 Under Review'; then
   ok "test_refuses_uncommitted_plan_edits"
 else

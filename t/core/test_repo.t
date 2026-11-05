@@ -122,12 +122,11 @@ sub test_seeds_issues_and_queue
 sub test_matrix_in_sync_and_plans_committed
 {
     my ($self) = @_;
-    my $r = $self->in_dir( 'repo', sub { $self->run_aapp( 'matrix', 'check' ) } );
-    $self->eq_or_die( $r->{exit}, 0, 'aapp matrix check finds the matrix in sync' . AAPP::Tests::output_text($r) );
-    my $matrix = AAPP::Tests::read_text('repo/.plans/state_matrix.md');
-    $self->true_or_die( $matrix =~ /^## 🚦 Recommended Implementation Roadmap\n(.*?)^(?:---|## )/ms && $1 !~ /^[0-9]+\. /m, 'the Roadmap is empty' );
-    my @linked = $matrix =~ m{\]\(current/([^)]+)\)}g;
-    $self->true_or_die( -f "repo/.plans/current/$_", "the matrix links $_, a seeded plan" ) for @linked;
+    # No board is seeded: the plans queue, where there is one, holds no plan (the schema queues none).
+    my $queue = 'repo/.plans/plans_road_map.md';
+    if ( -f $queue ) {
+        $self->true_or_die( AAPP::Tests::read_text($queue) !~ /^- `P-[0-9]+`/m, 'the plans queue is empty' );
+    }
     $self->eq_or_die( git_out( $self, '-C', '.plans', 'status', '--porcelain' ), '', 'the plans worktree is committed' );
     $self->match_or_die( git_out( $self, '-C', '.plans', 'log', '-1', '--format=%s' ), qr/^seed: plans and issues/, 'in one seed commit' );
     return 1;
@@ -160,8 +159,9 @@ sub test_seeds_one_pool_only
     $self->match_or_die( AAPP::Tests::read_text("$repo/.plans/done/000-issues-archive.md"), qr/^\| #1 \|/m, '#1 is archived in every repository' );
     my $queue = AAPP::Tests::read_text("$repo/.plans/issues_road_map.md");
     $self->true_or_die( $queue !~ /#3 ->/ && $queue =~ /^- \[ \] #2 -> /m, 'the queue holds #2, not the Pool I blocker #3' );
-    my $r = $self->in_dir( $repo, sub { $self->run_aapp( 'matrix', 'check' ) } );
-    $self->eq_or_die( $r->{exit}, 0, 'the matrix is in sync' . AAPP::Tests::output_text($r) );
+    if ( -f "$repo/.plans/plans_road_map.md" ) {
+        $self->true_or_die( AAPP::Tests::read_text("$repo/.plans/plans_road_map.md") !~ /^- `P-[0-9]+`/m, 'the plans queue holds no plan' );
+    }
     my $bad = eval { AAPP::TestRepo::setup_shared_repo( $self, "$self->{scratch}/none.$$", 'X' ); 1 } ? '' : $@;
     $self->match_or_die( $bad, qr/unknown pool\(s\) X; pools are C D G I K L S/, 'an unknown pool is refused, naming the pools' );
     File::Path::remove_tree($root);

@@ -1,0 +1,334 @@
+package AAPP::GroupDocs;
+
+use strict;
+use warnings;
+use utf8;
+use 5.026;
+
+use Digest::SHA ();
+use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
+use AAPP::Logger ();
+use AAPP::State  ();
+
+# A group plan's '## Architecture & Codemap' holds whole sections of ARCHITECTURE.md and
+# .agents/CODEMAP.md, one ```` fence each, under '### <file>'. At the group's 'done' each section
+# replaces the file's section with the same heading (up to the next heading of the same or a higher
+# level), or is added at the end. A base line above each fence, '<!-- aapp-base: <sha256> | new -->',
+# records the file's section when the plan took it over; group_docs_apply refuses a section the file
+# changed since.
+
+my $ARCH_HEADING = '## Architecture & Codemap';
+my $BASE_RE      = qr/^<!-- aapp-base: (.*) -->\s*$/;
+my $FENCE_RE     = qr/^````/;
+
+# Usage     : my $rc = group_docs_stamp($group_plan, 'ARCHITECTURE.md', $doc)
+# Purpose   : Gives each section under '### <key>' without a base line one, from $doc as it is now
+#             (its checksum, or 'new' when $doc lacks the heading). Existing base lines are kept.
+# Returns   : RETURN_OK; RETURN_ERROR after an [ ERROR ] line when a file cannot be read or written.
+sub group_docs_stamp
+{
+    my ( $plan, $key, $doc ) = @_;
+    my $lines = _read_lines($plan) // return _cannot( 'read', $plan );
+    my $text  = -e $doc ? ( _read_text($doc) // return _cannot( 'read', $doc ) ) : '';
+    my @sections = _split( $lines, $key );
+    my %insert;
+    foreach my $i ( 0 .. $#sections ) {
+        my $s = $sections[$i];
+        if ( $s->{base} ne '' ) {
+            next;
+        }
+        my $cur = _section( $text, $s->{heading} );
+        $insert{ $s->{fence} } = '<!-- aapp-base: ' . ( defined $cur ? checksum($cur) : 'new' ) . ' -->';
+    }
+    AAPP::Logger::log_event( 'group', 'docs', { group_id => _group_id($plan), action => 'stamp', files => [$key], sections => [ map { $_->{heading} } @sections ] } );
+    if ( !%insert ) {
+        return RETURN_OK;
+    }
+    my @out = map { ( exists $insert{$_} ? $insert{$_} : () ), $lines->[$_] } 0 .. $#{$lines};
+    return _write_lines( $plan, \@out );
+}
+
+# Usage     : my $rc = group_docs_check($group_plan, 'ARCHITECTURE.md', $doc)
+# Purpose   : The checks of group_docs_apply alone: $doc is not written and no section counts as applied.
+# Returns   : RETURN_OK; RETURN_FAIL after the [ ERROR ] lines; RETURN_ERROR when a file cannot be read.
+sub group_docs_check
+{
+    my ( $plan, $key, $doc ) = @_;
+    my ($rc) = group_docs_apply( $plan, $key, $doc, 1 );
+    return $rc;
+}
+
+# Usage     : my ($rc, \@report) = group_docs_apply($group_plan, '.agents/CODEMAP.md', $doc)
+# Purpose   : Checks every section under '### <key>' against its base line, then applies them all to
+#             $doc (created when absent). Any mismatch refuses, each named, with $doc unchanged.
+# Returns   : (RETURN_OK, ['replaced: <heading>' | 'added: <heading>' | 'unchanged: <heading>', ...]);
+#             (RETURN_FAIL, []) after the [ ERROR ] lines; (RETURN_ERROR, []) when a file cannot be read or written.
+sub group_docs_apply
+{
+    my ( $plan, $key, $doc, $check_only ) = @_;
+    my $lines = _read_lines($plan) // return ( _cannot( 'read', $plan ), [] );
+    my @sections = _split( $lines, $key );
+    if ( !@sections ) {
+        return ( RETURN_OK, [] );
+    }
+    my $text = -e $doc ? ( _read_text($doc) // return ( _cannot( 'read', $doc ), [] ) ) : '';
+    my $gid  = _group_id($plan);
+    my @bad;
+    foreach my $s (@sections) {
+        my ( $h, $base ) = @{$s}{qw(heading base)};
+        my $cur = _section( $text, $h );
+        if ( defined $cur ) {
+            # Already applied (a 'done' retried after a refused gate): nothing to check.
+            if ( _trim($cur) eq _trim( $s->{body} ) ) {
+            } elsif ( $base eq 'new' ) {
+                push @bad, "$key: '$h' is new in the plan but now exists in the file; merge it into the plan's section and clear its base line.";
+            } elsif ( checksum($cur) ne $base ) {
+                push @bad, "$key: '$h' changed in the file since the plan took it over; update the plan's section and clear its base line.";
+            }
+        } elsif ( $base ne 'new' ) {
+            push @bad, "$key: '$h' is no longer in the file; update the plan's section and clear its base line.";
+        }
+        if ( $base eq '' ) {
+            push @bad, "$key: '$h' has no base line; run 'aapp refine' on the group first.";
+        }
+    }
+    if (@bad) {
+        AAPP::Logger::print_msg( 'ERROR', $_ ) foreach @bad;
+        AAPP::Logger::log_event( 'group', 'docs', { group_id => $gid, action => 'drift_refused', files => [$key], sections => [ map { $_->{heading} } @sections ] } );
+        return ( RETURN_FAIL, [] );
+    }
+    if ($check_only) {
+        return ( RETURN_OK, [] );
+    }
+    my @report;
+    foreach my $s (@sections) {
+        my $cur = _section( $text, $s->{heading} );
+        if ( defined $cur && _trim($cur) eq _trim( $s->{body} ) ) {
+            push @report, "unchanged: $s->{heading}";
+        } elsif ( defined $cur ) {
+            $text = _replace( $text, $s->{heading}, $s->{body} );
+            push @report, "replaced: $s->{heading}";
+        } else {
+            $text .= $s->{body};
+            push @report, "added: $s->{heading}";
+        }
+    }
+    if ( _write_text( $doc, $text ) != RETURN_OK ) {
+        return ( RETURN_ERROR, [] );
+    }
+    AAPP::Logger::log_event( 'group', 'docs', { group_id => $gid, action => 'apply', files => [$key], sections => [ map { $_->{heading} } @sections ] } );
+    return ( RETURN_OK, \@report );
+}
+
+# Usage     : my $sum = checksum($section_text)
+# Purpose   : The base-line checksum of a section: sha256 of its UTF-8 bytes, trailing newlines cut to one.
+# Returns   : The hex digest.
+sub checksum
+{
+    my ($text) = @_;
+    my $bytes = _trim($text) . "\n";
+    utf8::encode($bytes);
+    return Digest::SHA::sha256_hex($bytes);
+}
+
+# Usage     : my @sections = _split(\@plan_lines, $key)
+# Purpose   : The fenced sections under '### <key>' in the plan's '## Architecture & Codemap'.
+# Returns   : ({ heading, body, base, fence }, ...): body is the fence's lines, each ended by a newline;
+#             base the base line's value ('' when none); fence the index of the opening fence line.
+sub _split
+{
+    my ( $lines, $key ) = @_;
+    my ( $in_arch, $in_fence, $mine, $cur_key, $pending ) = ( 0, 0, 0, '', '' );
+    my @sections;
+    foreach my $i ( 0 .. $#{$lines} ) {
+        my $l = $lines->[$i];
+        if ($in_fence) {
+            if ( $l =~ $FENCE_RE ) {
+                $in_fence = 0;
+            } elsif ($mine) {
+                $sections[-1]{body} .= "$l\n";
+            }
+            next;
+        }
+        if ( index( $l, $ARCH_HEADING ) == 0 ) {
+            $in_arch = 1;
+            next;
+        }
+        if ( $l =~ /^## / ) {
+            ( $in_arch, $cur_key ) = ( 0, '' );
+            next;
+        }
+        if ( !$in_arch ) {
+            next;
+        }
+        if ( $l =~ /^### (.*)/ ) {
+            ( $cur_key, $pending ) = ( $1, '' );
+        } elsif ( $l =~ $BASE_RE ) {
+            $pending = $1;
+        } elsif ( $l =~ $FENCE_RE ) {
+            $in_fence = 1;
+            $mine     = $cur_key eq $key;
+            if ($mine) {
+                push @sections, { body => '', base => $pending, fence => $i };
+            }
+            $pending = '';
+        }
+    }
+    foreach my $s (@sections) {
+        $s->{heading} = ( split( /\n/, $s->{body} ) )[0] // '';
+    }
+    return @sections;
+}
+
+# Usage     : my $text = _section($doc_text, '## Modules')
+# Purpose   : The doc's section under that exact heading (outside ``` fences), up to the next heading of
+#             the same or a higher level.
+# Returns   : The section's lines, each ended by a newline; undef when the heading is absent.
+sub _section
+{
+    my ( $text, $h ) = @_;
+    my ($lvl) = map {length} $h =~ /^(#+)/;
+    $lvl //= 0;
+    my ( $fence, $on, $out ) = ( 0, 0, undef );
+    foreach my $l ( _lines($text) ) {
+        if ( $l =~ /^\s*```/ ) {
+            $fence = !$fence;
+        }
+        if ( !$fence && $l =~ /^(#+) / ) {
+            if ( $on && length($1) <= $lvl ) {
+                last;
+            }
+            if ( $l eq $h ) {
+                ( $on, $out ) = ( 1, '' );
+            }
+        }
+        if ($on) {
+            $out .= "$l\n";
+        }
+    }
+    return $out;
+}
+
+# Usage     : my $text = _replace($doc_text, '## Modules', $body)
+# Purpose   : The doc with the first section under that heading replaced by $body.
+# Returns   : The new text.
+sub _replace
+{
+    my ( $text, $h, $body ) = @_;
+    my ($lvl) = map {length} $h =~ /^(#+)/;
+    $lvl //= 0;
+    my ( $fence, $on, $done, $out ) = ( 0, 0, 0, '' );
+    foreach my $l ( _lines($text) ) {
+        if ( !$on && $l =~ /^\s*```/ ) {
+            $fence = !$fence;
+        }
+        if ( !$fence && $l =~ /^(#+) / ) {
+            if ( $on && length($1) <= $lvl ) {
+                $on = 0;
+            } elsif ( !$done && $l eq $h ) {
+                $out .= $body;
+                ( $on, $done ) = ( 1, 1 );
+                next;
+            }
+        }
+        if ( !$on ) {
+            $out .= "$l\n";
+        }
+    }
+    return $out;
+}
+
+# Usage     : my $gid = _group_id($group_plan)
+# Purpose   : The group plan's id, for the group.docs event.
+# Returns   : 'P-<n>', or '' when the plan names none.
+sub _group_id
+{
+    my ($plan) = @_;
+    return ( AAPP::State::plan_field( $plan, 'Plan ID' ) // '' ) =~ s/\s.*//r;
+}
+
+# Usage     : my $t = _trim($text)
+# Purpose   : The text without its trailing newlines, as a shell's $(...) reads it.
+# Returns   : The trimmed text.
+sub _trim
+{
+    my ($text) = @_;
+    return $text =~ s/\n+\z//r;
+}
+
+# Usage     : my $lines = _read_lines($file)
+# Purpose   : A file's lines, without their newlines.
+# Returns   : An array ref, or undef when the file cannot be read.
+sub _read_lines
+{
+    my ($file) = @_;
+    my $text = _read_text($file) // return;
+    return [ _lines($text) ];
+}
+
+# Usage     : my @lines = _lines($text)
+# Purpose   : The text's lines without their newlines, blank lines kept (also at the end); a last line
+#             without a newline counts as a line.
+# Returns   : The lines.
+sub _lines
+{
+    my ($text) = @_;
+    my @lines = split( /\n/, $text, -1 );
+    if ( @lines && $lines[-1] eq '' ) {
+        pop @lines;
+    }
+    return @lines;
+}
+
+# Usage     : my $text = _read_text($file)
+# Purpose   : A UTF-8 file's whole text.
+# Returns   : The text, or undef when the file cannot be read.
+sub _read_text
+{
+    my ($file) = @_;
+    open( my $fh, '<:encoding(UTF-8)', $file ) or return;
+    local $/;
+    my $text = <$fh> // '';
+    close($fh);
+    return $text;
+}
+
+# Usage     : my $rc = _write_lines($file, \@lines)
+# Purpose   : Writes the lines, each ended by a newline, through _write_text.
+# Returns   : RETURN_OK; RETURN_ERROR after an [ ERROR ] line.
+sub _write_lines
+{
+    my ( $file, $lines ) = @_;
+    return _write_text( $file, join( '', map {"$_\n"} @{$lines} ) );
+}
+
+# Usage     : my $rc = _write_text($file, $text)
+# Purpose   : Replaces the file through a temporary file next to it, so a failed write leaves it as it was.
+# Returns   : RETURN_OK; RETURN_ERROR after an [ ERROR ] line.
+sub _write_text
+{
+    my ( $file, $text ) = @_;
+    my $tmp = "$file.aapp-gd.$$";
+    if ( !open( my $fh, '>:encoding(UTF-8)', $tmp ) ) {
+        return _cannot( 'write', $file );
+    } else {
+        print {$fh} $text;
+        if ( !close($fh) || !rename( $tmp, $file ) ) {
+            unlink($tmp);
+            return _cannot( 'write', $file );
+        }
+    }
+    return RETURN_OK;
+}
+
+# Usage     : return _cannot('read', $file)
+# Purpose   : The one message for a file the module cannot read or write.
+# Returns   : RETURN_ERROR.
+sub _cannot
+{
+    my ( $what, $file ) = @_;
+    AAPP::Logger::print_msg( 'ERROR', "Cannot $what $file." );
+    return RETURN_ERROR;
+}
+
+1;

@@ -179,7 +179,12 @@ fi
 #
 # A command with a Perl module (lib/AAPP/Runner/<Name>.pm, `plan-status` -> PlanStatus)
 # runs in Perl through AAPP::Runner; every other verb runs in bash below.
+# The plan lifecycle verbs are words of the plan noun (P-119): `aapp plan <word>`.
 # ------------------------------------------------------------------------------
+case "$CMD" in
+    plan-status) CMD=plan; set -- status "$@" ;;
+    draft|tdd|freeze|start|freeze-start|done|active) set -- "$CMD" "$@"; CMD=plan ;;
+esac
 case "$CMD" in
     [a-z]*)
         case "$CMD" in

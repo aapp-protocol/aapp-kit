@@ -5,6 +5,7 @@ use warnings;
 use utf8;
 use 5.026;
 
+use AAPP::Constants qw(RETURN_OK);
 use AAPP::Tests ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/group_docs.md. Run alone: prove -l t/core/group_docs.t
@@ -51,27 +52,37 @@ sub files
     return 1;
 }
 
-# Usage     : my $r = docs($self, $function, @args)
-# Purpose   : A lib/group_docs.sh function on the test's files.
-# Returns   : { exit, out, err, ret }.
-sub docs
+# Usage     : my $r = stamp($self, $key, $doc)
+# Purpose   : AAPP::GroupDocs::group_docs_stamp on the test's group plan.
+# Returns   : { exit, out, err, ret }: ret->[0] the return number.
+sub stamp
 {
-    my ( $self, $function, @args ) = @_;
-    return $self->lib_call( 'group_docs', $function, @args );
+    my ( $self, $key, $doc ) = @_;
+    return $self->lib_call( 'group_docs', 'group_docs_stamp', 'group.md', $key, $doc );
+}
+
+# Usage     : my ($rc, \@report, $r) = apply($self, $key, $doc)
+# Purpose   : AAPP::GroupDocs::group_docs_apply on the test's group plan.
+# Returns   : The return number, the report lines and the whole call result.
+sub apply
+{
+    my ( $self, $key, $doc ) = @_;
+    my $r = $self->lib_call( 'group_docs', 'group_docs_apply', 'group.md', $key, $doc );
+    return ( $r->{ret}[0], $r->{ret}[1] // [], $r );
 }
 
 sub test_base_lines_recorded_for_new_sections
 {
     my ($self) = @_;
     files($self);
-    my $r   = docs( $self, 'group_docs_stamp', 'group.md', 'ARCHITECTURE.md', 'ARCH.md' );
-    my $sum = $self->lib_call( { stdin => "## Modules\nold\n### Old Sub\nold sub\n" }, 'group_docs', 'group_docs_sum' )->{out} =~ s/\s+$//r;
+    my $r   = stamp( $self, 'ARCHITECTURE.md', 'ARCH.md' );
+    my $sum = $self->lib_call( 'group_docs', 'checksum', "## Modules\nold\n### Old Sub\nold sub\n" )->{ret}[0];
     my @bases = grep {/aapp-base:/} split( /\n/, AAPP::Tests::read_text('group.md') );
-    $self->eq_or_die( $r->{exit}, 0, 'stamp exit' );
+    $self->eq_or_die( $r->{ret}[0], RETURN_OK, 'stamp returns OK' );
     $self->eq_or_die( $bases[0], "<!-- aapp-base: $sum -->", 'the replacing fence carries the section checksum' );
     $self->eq_or_die( $bases[1], '<!-- aapp-base: new -->',  'the added fence carries new' );
     my $stamped = AAPP::Tests::read_text('group.md');
-    docs( $self, 'group_docs_stamp', 'group.md', 'ARCHITECTURE.md', 'ARCH.md' );
+    stamp( $self, 'ARCHITECTURE.md', 'ARCH.md' );
     $self->eq_or_die( AAPP::Tests::read_text('group.md'), $stamped, 'stamping again changes nothing' );
     return 1;
 }
@@ -80,20 +91,16 @@ sub test_apply_replaces_adds_and_reports
 {
     my ($self) = @_;
     files($self);
-    docs( $self, 'group_docs_stamp', 'group.md', 'ARCHITECTURE.md', 'ARCH.md' );
+    stamp( $self, 'ARCHITECTURE.md', 'ARCH.md' );
     my $want = "# Arch\n## Intro\nintro\n## Modules\nnew modules\n### New Sub\nnew sub\n## Tail\ntail\n## Brand New\nadded\n";
-    my $r    = docs( $self, 'group_docs_apply', 'group.md', 'ARCHITECTURE.md', 'ARCH.md' );
-    my $all  = $r->{out} . $r->{err};
-    $self->eq_or_die( $r->{exit}, 0, 'apply exit' );
+    my ( $rc, $report ) = apply( $self, 'ARCHITECTURE.md', 'ARCH.md' );
+    $self->eq_or_die( $rc, RETURN_OK, 'apply returns OK' );
     $self->eq_or_die( AAPP::Tests::read_text('ARCH.md'), $want, 'the applied file' );
-    $self->match_or_die( $all, qr/^replaced: ## Modules$/m, 'the replaced section is reported' );
-    $self->match_or_die( $all, qr/^added: ## Brand New$/m,  'the added section is reported' );
-    $r   = docs( $self, 'group_docs_apply', 'group.md', 'ARCHITECTURE.md', 'ARCH.md' );
-    $all = $r->{out} . $r->{err};
-    $self->eq_or_die( $r->{exit}, 0, 'reapply exit' );
+    $self->eq_or_die( join( '|', @{$report} ), 'replaced: ## Modules|added: ## Brand New', 'the replaced and the added section are reported' );
+    ( $rc, $report ) = apply( $self, 'ARCHITECTURE.md', 'ARCH.md' );
+    $self->eq_or_die( $rc, RETURN_OK, 'reapply returns OK' );
     $self->eq_or_die( AAPP::Tests::read_text('ARCH.md'), $want, 'the file after applying again' );
-    $self->match_or_die( $all, qr/^unchanged: ## Modules$/m,   'an applied section is reported unchanged' );
-    $self->match_or_die( $all, qr/^unchanged: ## Brand New$/m, 'an added section is reported unchanged' );
+    $self->eq_or_die( join( '|', @{$report} ), 'unchanged: ## Modules|unchanged: ## Brand New', 'applied sections are reported unchanged' );
     return 1;
 }
 
@@ -102,10 +109,10 @@ sub test_no_changes_leaves_files_untouched
     my ($self) = @_;
     files($self);
     AAPP::Tests::write_text( 'MAP.md', "# Map\n## A\na\n" );
-    my $r = docs( $self, 'group_docs_apply', 'group.md', '.agents/CODEMAP.md', 'MAP.md' );
-    $self->eq_or_die( $r->{exit}, 0, 'apply exit' );
+    my ( $rc, $report, $r ) = apply( $self, '.agents/CODEMAP.md', 'MAP.md' );
+    $self->eq_or_die( $rc, RETURN_OK, 'apply returns OK' );
     $self->eq_or_die( AAPP::Tests::read_text('MAP.md'), "# Map\n## A\na\n", 'the file is untouched' );
-    $self->eq_or_die( $r->{out} . $r->{err}, '', 'nothing is reported' );
+    $self->eq_or_die( join( '|', @{$report} ) . $r->{out} . $r->{err}, '', 'nothing is reported' );
     return 1;
 }
 
@@ -113,22 +120,22 @@ sub test_changed_section_refuses
 {
     my ($self) = @_;
     files($self);
-    docs( $self, 'group_docs_stamp', 'group.md', 'ARCHITECTURE.md', 'ARCH.md' );
+    stamp( $self, 'ARCHITECTURE.md', 'ARCH.md' );
     AAPP::Tests::write_text( 'ARCH.md', AAPP::Tests::read_text('ARCH.md') =~ s/^old$/old, edited meanwhile/mr );
     my $before = AAPP::Tests::read_text('ARCH.md');
-    my $r      = docs( $self, 'group_docs_apply', 'group.md', 'ARCHITECTURE.md', 'ARCH.md' );
-    $self->true_or_die( $r->{exit} != 0, 'a section changed since its base line is refused' );
+    my ( $rc, undef, $r ) = apply( $self, 'ARCHITECTURE.md', 'ARCH.md' );
+    $self->true_or_die( $rc != RETURN_OK, 'a section changed since its base line is refused' );
     $self->eq_or_die( AAPP::Tests::read_text('ARCH.md'), $before, 'the file is left as it was' );
-    $self->match_or_die( $r->{out} . $r->{err}, qr/## Modules/, 'the refusal names the section' );
+    $self->match_or_die( $r->{err}, qr/## Modules/, 'the refusal names the section' );
 
     files($self);
-    docs( $self, 'group_docs_stamp', 'group.md', 'ARCHITECTURE.md', 'ARCH.md' );
+    stamp( $self, 'ARCHITECTURE.md', 'ARCH.md' );
     AAPP::Tests::write_text( 'ARCH.md', AAPP::Tests::read_text('ARCH.md') . "## Brand New\nsomeone else\n" );
     $before = AAPP::Tests::read_text('ARCH.md');
-    $r      = docs( $self, 'group_docs_apply', 'group.md', 'ARCHITECTURE.md', 'ARCH.md' );
-    $self->true_or_die( $r->{exit} != 0, 'an added heading someone else wrote is refused' );
+    ( $rc, undef, $r ) = apply( $self, 'ARCHITECTURE.md', 'ARCH.md' );
+    $self->true_or_die( $rc != RETURN_OK, 'an added heading someone else wrote is refused' );
     $self->eq_or_die( AAPP::Tests::read_text('ARCH.md'), $before, 'the file is left as it was' );
-    $self->match_or_die( $r->{out} . $r->{err}, qr/## Brand New/, 'the refusal names the heading' );
+    $self->match_or_die( $r->{err}, qr/## Brand New/, 'the refusal names the heading' );
     return 1;
 }
 

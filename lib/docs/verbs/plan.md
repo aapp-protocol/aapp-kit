@@ -1,8 +1,9 @@
-# plan [query] | plan conflict-check <id> <id>… [json] | plan conflict-free [<id> | <group>] [json] | plan abort <id> [reason "<text>"] [keep-branch] [force] [force-cleanup] [confirm]
+# plan [query] | plan <word> … (conflict-check, conflict-free, abort, commit, rename, block, unblock, closes, join, leave, queue, rebase; the moved verbs keep their own contracts)
 
 ## Ingress
-- `query` (positional, optional): a plan the user is asking about
-    effect when given: the switchboard adds the exact `plan-status` and `active` commands for it
+- `<word>` (positional): a plan word; the words are reserved after `aapp plan`, and a plan named like one is named by its id. `draft`, `tdd`, `freeze`, `start`, `freeze-start`, `done`, `active` and `status` are words too; `aapp <short>` (and `aapp plan-status`) runs `aapp plan <word>` (P-119)
+- `query` (positional, optional): any other first parameter, a plan the user is asking about
+    effect when given: the switchboard adds the exact `plan status` and `plan active` commands for it
     constraints: none; the query is echoed into hints, not resolved
     ⚠️ Divergence: an unknown plan still produces hints; nothing tells the user it does not exist.
 - `conflict-check <id> <id>…` (P-65): two or more plans, any status; a group plan ID expands to its members in `current/`
@@ -16,6 +17,13 @@
     - `force`: uncommitted work in the plan's worktree is discarded
     - `force-cleanup`: sensitive ignored files in the plan's worktree are deleted with it
     - `confirm`: a group plan's abort proceeds without the terminal prompt
+- `commit <id> "<what changed>"` (P-119): commits a hand edit of the plan's text
+- `rename <id> <new-slug>` (P-119): the plan file becomes `P<n>-<new-slug>.md` (slug normalised as `draft` does)
+- `block <id> <num>` / `unblock <id> <num>` (P-119): the plan waits for active issue `#<num>`, or stops waiting for a closed one
+- `closes add <id> <num>` / `closes remove <id> <num>` (P-119): the plan's `* **Also Closes:**` list
+- `join <id> <group>` / `leave <id>` (P-119): a plan not started yet enters a group, or leaves its group
+- `queue <id> [top | normal | low | before <id> | remove]` (P-119): the plans queue `.plans/plans_road_map.md`, a person's decision; Normal by default
+- `rebase <id>` (P-119): a plan in development onto its parent branch, in its worktree
 - reads: the switchboard nothing; the audits each plan's Status and §4 Target Files, and a group's `* **Members:**`
 - `abort` reads: the plan's header (`Worktree`, `Commits`, `Target Issue`, `Group`, `Blocked On`, a group's `Members` and `Feature Branch`), `ISSUES.md`, the worktree's `git status`
 - `abort` reads config: `aapp.quarantineIgnored`; the lifecycle hook registry for `post-abort`
@@ -36,10 +44,23 @@
     - the plan's worktree holds sensitive ignored files, without `force-cleanup` or `aapp.quarantineIgnored true` -> lists them
     - a Target Issue found in neither `ISSUES.md` nor the issues archive
     - a group plan without `confirm` and without a terminal, or a prompt answered anything but `y` -> lists what it would remove, `Nothing changed`
-- `abort`: the plans commit fails -> exit 1; the plan, ledgers and matrix are restored; no worktree or branch is removed
+- `abort`: the plans commit fails -> exit 1; the plan, ledgers and queue are restored; no worktree or branch is removed
+- the editing words (`commit`, `rename`, `block`, `unblock`, `closes`, `join`, `leave`), every refusal before any change (exit 1):
+    - a missing argument -> the usage line
+    - run outside the plan's owning checkout -> names it
+    - a vetoing `pre-refine` handler
+    - a commit subject longer than `aapp.subjectMaxLen`
+- `commit`: no change to the plan -> `Nothing to commit`; a frozen or in-development plan changed outside task ticks and Change Log lines -> names the section
+- `rename`: an empty slug after normalisation, a plan word, the same name, an existing file, or uncommitted edits to the plan
+- `block` / `closes add`: `#<num>` is not an active issue; `closes add` of the plan's own Target Issue
+- `unblock`: `#<num>` is still open, or the plan is not blocked on it
+- `closes remove`: the plan does not list `#<num>`
+- `join` / `leave`: the plan is a group plan (groups do not nest), or already started
+- `queue`: an unknown token, `before` without a plan, `remove` of a plan not queued, `before` a plan not queued or itself, a plan already at that level; the queue cannot be written or seeded
+- `rebase`: the plan is not ⚡ In Development, has no plan worktree, or names no parent branch; a conflicting rebase or put-back stops with the commands to finish (exit 1)
 
 ## Effects (happy path)
-- switchboard: stdout prints the planning switchboard: how to inspect plans (`plan-status`), manage the buffer (`active`), and draft via the `/plan` skill
+- switchboard: stdout prints the planning switchboard: how to inspect plans (`plan status`), manage the buffer (`plan active`), plan concurrent work, abandon a plan, and draft via the `/plan` skill
 - targets compare exactly, as the activation gate does; shared docs (`CHANGELOG.md`, `MANUAL.md`, … per P-48) never collide
 - `conflict-check`: disjoint -> `✔ Plans <ids> are disjoint …` plus `ℹ️  [Shared Doc] <file>` for docs two plans share; else one `✘ Collision between <a> and <b>: <file>` per colliding file. JSON: `{"clean", "plans", "collisions": [{plan_a, plan_b, target}], "shared_docs"}`
 - `conflict-free` / `conflict-free <id>`: two lists, conflict-free (or compatible) IDs, and conflicting ones as `<id>: <file> with <other>`. JSON: `{"conflict_free": [...], "conflicting": [{plan, collides_with, target}]}`
@@ -49,19 +70,28 @@
     - the plan moves to `aborted/` with `* **Status:** ❌ Aborted`, `* **Aborted:** <date> | **Reason:** <reason>` and a change log line
     - `aborted/000-aborted-ledger.md` (created when missing) gains `| Date Aborted | Plan ID | Plan File | Target Issue / Milestone | Reason | Commits |`
     - its Target Issue is **not closed**: the row goes back to 🟡 `Incubated`, its *Target Plan / Fix* cell `[P-<id>](aborted/<file>)`; other rows and road-map lines linking the plan are repointed to `aborted/`
-    - a group member leaves its group's `* **Members:**`; the matrix row is gone
+    - a group member leaves its group's `* **Members:**`; its plans queue line is gone
 - `abort`, after the commit: buffers naming the plan are cleared; the plan's worktree is removed (ignored files quarantined when configured) and its branch deleted with a warning naming its SHA (`keep-branch` keeps it). A failure here warns with the command to run; the abort stands
-- `abort` of a plan without a worktree: its commits and `CHANGELOG.md` entry stay, nothing is reverted; the commits are listed. A blocked plan's hotfix issues stay open; their lines leave `aapp_hotfix_stash`, the stashes stay
+- `abort` of a plan without a worktree: its commits and `CHANGELOG.md` entry stay, nothing is reverted; the commits are listed. A blocked plan's hotfix issues stay open; `refs/aapp/stash/hotfix-<n>` is deleted for each, the stash stays in the list, and `aapp issue close <n>` no longer puts it back
 - `abort` of a group plan: every member in `current/` is aborted with it (reason `Group <id> aborted: <reason>`) in one commit `plan(abort): archive group <id> to aborted/`; member worktrees and branches and the feature branch go; archived members stay in `done/` and are listed
 - `abort` dispatches `post-abort` (`plan_id`, `plan_file`, `reason`, `worktree`, `branch`, `commits`) once per aborted plan
+- the editing words: one plans commit each, the plan file and the files the change touches; `pre-refine`, `on-refine` and `post-refine` are dispatched and a `refine.refine` event is logged (`target` `plan`, `id`, `subaction`, `file`):
+    - `commit`: `plan(refine): <id> <what changed>`; a group plan's new `## Architecture & Codemap` sections get their base lines first
+    - `rename`: `plan(refine): <id> renamed to <file>`; the `ISSUES.md` and road-map links to the plan and a buffer naming it follow
+    - `block`: Status `🟥 BLOCKED`, `#<num>` joins `* **Blocked On:**` (the status it had kept there), `plan(refine): <id> blocked on #<num>`; already blocked on it -> exit 0, nothing changes
+    - `unblock`: `#<num>` leaves `* **Blocked On:**`, the kept status comes back when it was the last and the block is not permanent, `plan(refine): <id> unblocked from #<num>`
+    - `closes`: `#<num>` is added to or taken off `* **Also Closes:**`, the issue row untouched; `done` closes the listed issues with the plan's commit
+    - `join` / `leave`: the plan's `* **Group:**` and the groups' `* **Members:**`, `plan(refine): <id> joins group <g>` / `leaves group <g>`; already there -> exit 0
+- `queue`: the plan's line `` - `<id>` <title> (queued <date>) `` under `### 🔺 Top`, `### Normal` or `### Low` of `## 📋 Queued` (moved when queued elsewhere; `before <id>` takes that plan's level and goes just above it), or taken off with `remove`; a missing queue is seeded from `templates/plans_road_map.md`; one plans commit `roadmap: queue <id>` (`… removed`). `done` and `abort` take their plan's line off
+- `rebase`: the worktree's uncommitted work is set aside under `refs/aapp/stash/<id>`, the plan branch is rebased onto its `* **Base:**` branch, the work is put back by id; run again after a conflicting put-back was resolved, it finishes and drops the kept work (`AAPP::Rebase`, P-146)
 
 ## Exit
-- 0, except `conflict-check` with a collision -> 1, and an `abort` refusal or failed archive commit -> 1
+- 0, except `conflict-check` with a collision -> 1, a refusal of any word -> 1, and a failed commit -> 1
 
 ## Tests
 Run: `aapp test verb plan`
 
-- `tests/verbs/plan.sh::test_prints_switchboard` -> the switchboard names `plan-status` and `active`, exit 0
+- `tests/verbs/plan.sh::test_prints_switchboard` -> the switchboard names `plan status` and `plan active`, exit 0
 - `tests/verbs/plan.sh::test_changes_nothing` -> the working trees and the plans worktree are byte-identical afterwards
 - `tests/verbs/plan.sh::test_conflict_check_disjoint_plans_exit_zero` -> two disjoint plans: exit 0 (P-65)
 - `tests/verbs/plan.sh::test_conflict_check_overlapping_plans_exit_one_and_names_target` -> an overlap: exit 1 naming the file and both plans (P-65)

@@ -13,7 +13,7 @@ init_sandbox_project "$R/p"
 cd "$R/p" || exit 1
 
 out="$(aapp plan 2>&1)"; rc=$?
-if [ "$rc" -eq 0 ] && printf '%s' "$out" | grep -q 'aapp plan-status' && printf '%s' "$out" | grep -q 'aapp active'; then
+if [ "$rc" -eq 0 ] && printf '%s' "$out" | grep -qE 'aapp plan[- ]status' && printf '%s' "$out" | grep -qE 'aapp (plan )?active'; then
   ok "test_prints_switchboard"
 else
   bad "test_prints_switchboard" "rc=$rc"

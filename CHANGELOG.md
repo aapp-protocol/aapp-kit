@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Port plan lifecycle and query commands directly under noun-first 'aapp plan' (lib/AAPP/Runner/Plan/) with reserved words, one module per word, and structured log event telemetry, absorbing P-139 (`P-119`)
 - one module, `AAPP::Rebase`, sets uncommitted work aside as a named stash pinned by a kit ref and rebases plan and fix branches onto their parent; hints name the kit command, never `git rebase --autostash` (`P-146`)
 - Port workspace recovery and discovery verbs (`status`, `help`) and `AAPP::Adoption` to `lib/AAPP/Runner/` over `AAPP::State` with structured log event telemetry (`P-118`)
 - streamline agent instructions for external repositories and prune redundant sections in AGENTS.md

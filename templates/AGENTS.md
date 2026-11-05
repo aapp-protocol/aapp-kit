@@ -82,7 +82,7 @@ When committing changes inside the `.plans/`, `.agents/`, or `.githooks/` worktr
 | **Plan Draft** | `plan(draft):` | `plan(draft): scaffold <plan-name> from pickup` |
 | **Plan Refinement** | `plan(refine):` | `plan(refine): <plan-id> resolve open questions` (written by `aapp refine`) |
 | **Plan Freeze** | `plan(freeze):` | `plan(freeze): lock blast radius and greenlight <plan-name>` |
-| **Plan Archival** | `plan(done):` | `plan(done): archive <plan-name> to done/ and update state matrix` |
+| **Plan Archival** | `plan(done):` | `plan(done): archive <plan-id> to done/` |
 | **Issue Triage** | `issue(triage):` | `issue(triage): log #<num> in .plans/ISSUES.md` |
 | **Agent Rules** | `rules(agents):` | `rules(agents): update behavioral guidelines in .agents/AGENTS.md` |
 | **Git Hooks** | `feat(hooks):` | `feat(hooks): update blast radius enforcement engine` |
@@ -122,13 +122,14 @@ The workspace tracks two separate phases. Routing an item into the wrong lane co
 | :--- | :--- | :--- |
 | **Describes** | Something that exists and behaves wrongly | Something that does not exist yet |
 | **Canonical record** | `.plans/ISSUES.md` (or repo root) | `.plans/current/<plan>.md` |
-| **Cleared for work** | `.plans/issues_road_map.md` (the work queue) | `.plans/state_matrix.md` (frozen plans) |
+| **Cleared for work** | `.plans/issues_road_map.md` (the work queue) | frozen plans, in the order of `.plans/plans_road_map.md` (the plans queue); `aapp status` shows the board |
 | **Holds** | Bugs, regressions, edge-case gaps | Features, refactors, new capabilities |
 | **Blast Radius?** | No — fixed in place | Yes — locked before execution |
 
-- **Routing rule:** If it is wrong behaviour in code that already ships, it is an **issue** — and it is recorded in `.plans/ISSUES.md` (or root `ISSUES.md`) first, always. If it is something not yet built, it is a **plan**. Never file a raw feature request in `issues_road_map.md`, and never drop a raw bug into `state_matrix.md` — what legitimately appears there is a *fix plan* carrying the issue's ID (see **Promotion** below).
+- **Routing rule:** If it is wrong behaviour in code that already ships, it is an **issue** — and it is recorded in `.plans/ISSUES.md` (or root `ISSUES.md`) first, always. If it is something not yet built, it is a **plan**. Never file a raw feature request in `issues_road_map.md`, and never turn a raw bug into a plan — what legitimately appears in the Plan Lane is a *fix plan* carrying the issue's ID (see **Promotion** below).
 - **Work queue rule:** `.plans/issues_road_map.md` holds only the issues cleared for work: `## 🧱 Plan Blockers` (written by `aapp issue hotfix`) and `## 📋 Queued` (written by `aapp issue queue <num> [urgent | low]`, in three levels: Urgent, Normal, Low). `aapp issue fix` opens only an issue listed there. **Queueing is a person's decision: never run `aapp issue queue` yourself**, and never edit the file by hand. Every other issue stays in `ISSUES.md`, listed by `aapp issue list` in the order it was recorded.
-- **Ordering rule:** `state_matrix.md` and the work queue are ordered by **human judgement** — appetite, dependency, and available context, not a severity calculation. Read the order as given and report it as given. Do **not** re-sort, re-rank, or "optimize" either unless the user explicitly asks you to.
+- **Plans queue rule:** `.plans/plans_road_map.md` holds the person's order of plans (written by `aapp plan queue <id> [top | normal | low | before <id> | remove]`; `aapp plan done` and `aapp plan abort` remove their plan's line). **Queueing is a person's decision: never run `aapp plan queue` yourself**, and never edit the file by hand. `aapp status` shows the plan board in that order; no file holds the board.
+- **Ordering rule:** the plans queue and the work queue are ordered by **human judgement** — appetite, dependency, and available context, not a severity calculation. Read the order as given and report it as given. Do **not** re-sort, re-rank, or "optimize" either unless the user explicitly asks you to.
 
 ### 📏 Issue Conciseness Invariant (2–3 Lines Maximum)
 - **Table entries in `ISSUES.md` must never be long transcripts or essays.** State the location, the exact symptom, and the 1-line fix direction in **2–3 concise sentences maximum**.
@@ -167,7 +168,7 @@ All planning and architectural tracking operates in the isolated `.plans/` workt
 ### 📋 Canonical Planning Invariant (AAPP Blueprints Over IDE Ephemeral Artifacts)
 - **Universal Blueprint Standard**: When asked to plan, architect, or scaffold an implementation (in natural language or via `/plan` / `/aapp-plan`), the agent MUST NEVER generate internal IDE scratchpads (such as `implementation_plan.md` in IDE cache directories).
 - **Two-Lane Routing**: Evaluate whether the request describes a bug in existing code (route to `.plans/ISSUES.md` first) or a new capability (scaffold in `.plans/current/`).
-- **Single Source of Truth**: All implementation plans MUST be authored as canonical AAPP blueprints in `.plans/current/P<num>-<slug>.md` using `templates/plan-template.md` and registered in `.plans/state_matrix.md`.
+- **Single Source of Truth**: All implementation plans MUST be authored as canonical AAPP blueprints in `.plans/current/P<num>-<slug>.md` using `templates/plan-template.md`, scaffolded and committed by `aapp plan draft`.
 - **Visible Artifact Standard**: Canonical planning always leaves a committed or staged file in `.plans/current/' that is visible in 'aapp status'.
 
 `/aapp` starts a session: it reads this file in full and runs the status briefing; run it again after the conversation was summarised. A verb's syntax comes from `aapp help <verb>`, at the moment of use.
@@ -183,9 +184,9 @@ Every chore has a verb; use it instead of editing ledgers or running git on `.pl
 | `aapp refine` | — | Commit an edit to an active plan (`slug`, `blocked`, `unblocked`, `group`, `closes`, `pickup`, `issues`). |
 | `aapp tdd` | `/aapp-tdd` | Inject failure-test sections into an incubator blueprint before freeze. |
 | `aapp plan` | `/aapp-plan`, `/plan` | Planning switchboard. `aapp plan abort` abandons a plan (archived to `aborted/`). |
-| `aapp plan-status` | — | Read-only plan matrix or one plan's details. |
+| `aapp plan status` | — | Read-only plan lane by status, or one plan's details (also `aapp plan-status`). `aapp status plans` prints the board. |
 | `aapp review` | `/aapp-review` | Plan review: `draft` writes RFC; `flag` signs finding; `fix` addresses tasks; `check` audits. |
-| `aapp matrix` | — | Re-derive (or audit) `state_matrix.md` from plan Status lines (retires in P-122). |
+| `aapp matrix` | — | Re-derive (or audit) the legacy `state_matrix.md`; no plan word writes it, and `aapp status` shows the board (retires in P-122). |
 | `aapp freeze` | `/aapp-freeze` | Lock design and Blast Radius. |
 | `aapp start` | `/aapp-start` | Activate a frozen plan for implementation in its own worktree. Begin §3 immediately upon success. |
 | `aapp freeze-start` | — | Freeze and start in one step. Begin implementation immediately upon success. |
@@ -212,10 +213,10 @@ Arguments of a verb: `aapp help <verb>` (the same as `aapp <verb> help`). Its re
 ---
 
 ## 🐛 Issue Escape Triage (Mid-Execution Bugs)
-If you discover an unexpected bug while executing a plan inside a locked Blast Radius, take one of these paths. **Plan work vs hotfix is decided by scope, not by file:** a bug the plan's change causes, or code the plan must rewrite anyway, is plan work: fix it in the plan. A bug **unrelated to the plan's change** is a hotfix, even when it sits in one of your own Target Files. Everything below is about bugs that are not plan work. In single-checkout mode `hotfix` sets aside your uncommitted work in the files it names (a stash) and `aapp issue close` re-applies it; in a plan worktree your work stays put and you resume with `git rebase --autostash <devBranch>`.
+If you discover an unexpected bug while executing a plan inside a locked Blast Radius, take one of these paths. **Plan work vs hotfix is decided by scope, not by file:** a bug the plan's change causes, or code the plan must rewrite anyway, is plan work: fix it in the plan. A bug **unrelated to the plan's change** is a hotfix, even when it sits in one of your own Target Files. Everything below is about bugs that are not plan work. In single-checkout mode `hotfix` sets aside your uncommitted work in the files it names (a stash) and `aapp issue close` re-applies it; in a plan worktree your work stays put and you resume with `aapp plan rebase <plan-id>`.
 
 - **Caused by your plan's change, or left undone by it** (even outside your Target Files)**:** this is plan work, not an issue. Stop, tell the human, and amend the plan with their OK; then do the work inside the plan.
-- **Non-blocking and unrelated to your change** (a bug, gap or stale text)**:** Do not fix it, and do not leave it in chat only. Log it with `aapp issue log <sev> <type> "<symptom>" file <path>…` (it numbers the issue, writes the row, and commits), and continue the assigned plan. Do not add it to `state_matrix.md`, and do not queue it: the human decides whether it is worked on.
+- **Non-blocking and unrelated to your change** (a bug, gap or stale text)**:** Do not fix it, and do not leave it in chat only. Log it with `aapp issue log <sev> <type> "<symptom>" file <path>…` (it numbers the issue, writes the row, and commits), and continue the assigned plan. Do not draft a plan for it, and do not queue it: the human decides whether it is worked on.
 
 - **Blocking:** The bug halts the plan. Run **one command** and stop: `aapp issue hotfix "<text>" file <path>…`. It allocates the issue number, logs the row, queues it under 🧱 Plan Blockers, records it in the plan's `* **Emergency Hotfixes:**` and blocks the plan (`🟥 BLOCKED`, `* **Blocked On:** #<num>`), in one commit. **A blocked plan is not executable** — the guard and hook refuse its work until the fix is closed. The fix is started from the main checkout and made in its own worktree (`aapp issue fix next-blocker` → `aapp commit` in `.workspace/fix-<num>` → `aapp issue close <num>`); closing it unblocks the plan. A plan that takes more than `aapp.maxEmergencyHotfixes` hotfixes (default 2) stays blocked until the human re-scopes it.
 
@@ -223,7 +224,7 @@ If you discover an unexpected bug while executing a plan inside a locked Blast R
 
 - **Fix size limits and declared files (P-82).** An issue fix is small by measure: at most 3 files (`aapp.fixMaxFiles`, default 3) and at most 25 changed lines (`aapp.fixMaxLines`, default 25; added + deleted lines across fix files, excluding CHANGELOG.md; `0` disables). Every file touched in a fix is declared beforehand: files outside the issue's Location require a reason (`aapp issue fix <n> file <path> "<why>"`), recorded in the mini plan and mirrored to the issue as a note. A fix that outgrows these limits is aborted and promoted to a plan (`aapp issue fix <n> abort` then `aapp draft <slug> issue <n>`), never split across multiple issues.
 
-- **Where work happens (plan worktrees).** With `aapp.planWorktrees = on`, `aapp start` gives each plan its own branch and worktree (recorded as `* **Worktree:**`): plan work happens there. A plan made for an issue (`aapp draft <slug> issue <num>`) gets its own branch and worktree whatever that setting says, and `aapp done` lands it as one commit: work in the worktree `start` names, and never squash or rewrite its commits yourself. Issue fixes are started from the main checkout and made in `.workspace/fix-<num>`, which `aapp issue fix` creates from the issue's branch (its `Branch` cell; none named means the development branch); `aapp issue close` lands a fix as one commit: never squash its commits yourself. `aapp issue fix` is refused inside a plan worktree, because a fix on a plan branch would vanish in the plan's squash. Plan branches take fixes by `git rebase --autostash <parent branch>` only (the branch in the plan's `* **Base:**`), never by merge.
+- **Where work happens (plan worktrees).** With `aapp.planWorktrees = on`, `aapp start` gives each plan its own branch and worktree (recorded as `* **Worktree:**`): plan work happens there. A plan made for an issue (`aapp draft <slug> issue <num>`) gets its own branch and worktree whatever that setting says, and `aapp done` lands it as one commit: work in the worktree `start` names, and never squash or rewrite its commits yourself. Issue fixes are started from the main checkout and made in `.workspace/fix-<num>`, which `aapp issue fix` creates from the issue's branch (its `Branch` cell; none named means the development branch); `aapp issue close` lands a fix as one commit: never squash its commits yourself. `aapp issue fix` is refused inside a plan worktree, because a fix on a plan branch would vanish in the plan's squash. Plan branches take fixes by `aapp plan rebase <plan-id>` only (onto the branch in the plan's `* **Base:**`), never by merge.
 - **A blocked plan resumes when the fix is in its parent branch.** `aapp issue close` unblocks the plans whose parent branch holds the fix commit; for the others `aapp status` does it once the branches are merged. For a group's member waiting on a fix that landed on the group's parent branch, the kit merges that parent into the feature branch itself at `close`; rebase the member onto the feature branch afterwards. When `status` says a plan still waits for a commit, report it: do not merge code branches yourself, and use `aapp refine <plan-id> unblocked <num>` only when the human confirms the fix arrived as another commit (squash, cherry-pick, rebase).
 
 - **Plan groups.** A feature that needs several plans gets a group plan (`aapp draft <slug> group`): the shared goal and decisions, and the whole `ARCHITECTURE.md` / `.agents/CODEMAP.md` sections the group changes. Members (`aapp draft <slug> group <id>`, or `aapp refine <id> group <id>`) read those sections as the target architecture and never edit either file. `aapp start <group> [base <branch>]` cuts the feature branch from its parent; members start from it, and each member's `done` integrates into it. The group's `aapp done` runs the gate on the feature branch and merges it into the parent: never merge a feature branch by hand. A hotfix a member raises on its own Target Files targets the feature branch, and its fix lands there; a hotfix on any other file names no branch, and its fix lands where the team's `aapp-issue-branch` plugin says, or on the development branch. Do not add `branch <name>` to a hotfix unless you know the owning branch. An issue logged elsewhere that the group's work caused is retargeted with `aapp issue fix <num> group <id>`; any other bug is fixed on its own branch.
@@ -231,7 +232,7 @@ If you discover an unexpected bug while executing a plan inside a locked Blast R
 
 - **Fixes in another plan's files.** A fix may change a file that an active plan also lists.
   - *The fixer* never commits or stashes another plan's work. The fix has its own worktree, so that work is no reason to wait; but `close` refuses while the issue's branch is checked out somewhere with uncommitted changes in the fixed files, and names them: report them and stop. When they belong to the plan bound in your own checkout, set that work aside from the plan with `aapp issue hotfix`.
-  - *Every plan in a worktree* rebases with `git rebase --autostash <devBranch>` when it resumes and before `aapp done`: fixes to its files may have landed. Conflicts in its own lines are its to resolve. `aapp issue close` names the plans that list a fixed file.
+  - *Every plan in a worktree* rebases with `aapp plan rebase <plan-id>` when it resumes and before `aapp done`: fixes to its files may have landed. Conflicts in its own lines are its to resolve. `aapp issue close` names the plans that list a fixed file.
   - *A start refused for a pending fix* (a queued 🧱 Plan Blocker names one of the plan's Target Files) means: fix it first (`/aapp-fix`), or start another plan.
 
 > **Why the design waits for the human.** Everywhere else drafting is free, because a draft sits harmlessly *beside* your work. A blocking bug is different: the human's actual plan is stalled, so anything you fast-forward arrives while they are under pressure to accept it just to get moving again. That is the worst possible moment to hand someone a finished design and a set of decisions already made. The `plan` token gives them an empty draft linked to the issue; its design is the human's call, made unhurried.
@@ -239,7 +240,7 @@ If you discover an unexpected bug while executing a plan inside a locked Blast R
 ---
 
 ## 🧹 Token Efficiency, Prerequisite Resolution & Archival Scoping
-- **Active Focus Only:** When inspecting `.plans/state_matrix.md`, focus strictly on active sections (`Roadmap`, `1. The Incubator`, and `2. The Greenlight Zone`).
+- **Active Focus Only:** When reading the plan board (`aapp status plans`), focus strictly on the plans still to do: in development, frozen, and the incubator, in the plans queue's order.
 - **Archival Authoritative Invariant (Ledger is Terminal):** Any plan listed in `.plans/done/000-archive-ledger.md` or residing in `.plans/done/` is definitively **COMPLETE and SHIPPED**. When evaluating prerequisites, dependencies, or prior art:
   1. Presence in `000-archive-ledger.md` or `.plans/done/` is terminal proof of completion.
   2. Agents MUST NOT re-verify, re-read, or second-guess an archived plan's implementation status.

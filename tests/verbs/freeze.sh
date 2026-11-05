@@ -46,7 +46,6 @@ resolve_questions "$f"
 aapp freeze "$id" >/dev/null 2>&1; rc=$?
 if [ "$rc" -eq 0 ] && status_of "$f" | grep -q '🔷 Frozen' && \
    grep -q "Plan locked and frozen into 🔷 Frozen via freeze." "$f" && \
-   awk '/^## /{s=$0} s ~ /Frozen/ && /ready-plan/ {found=1} END{exit !found}' .plans/state_matrix.md && \
    git -C .plans log -1 --format=%s | grep -qF "plan(freeze): lock blast radius and greenlight $id" && \
    [ -z "$(git -C .plans status --porcelain)" ]; then
   ok "test_freezes_and_commits"
@@ -135,7 +134,7 @@ resolve_questions "$f"
 echo "<!-- design edit not yet committed -->" >> "$f"
 before="$(cksum < "$f")"; head0="$(git -C .plans rev-parse HEAD)"
 out="$(aapp freeze "$id" 2>&1)"; rc=$?
-if [ "$rc" -eq 1 ] && echo "$out" | grep -qF "aapp refine" && [ "$(cksum < "$f")" = "$before" ] && \
+if [ "$rc" -eq 1 ] && echo "$out" | grep -qE "aapp (refine|plan commit)" && [ "$(cksum < "$f")" = "$before" ] && \
    [ "$(git -C .plans rev-parse HEAD)" = "$head0" ] && ! status_of "$f" | grep -q '🔷 Frozen'; then
   ok "test_refuses_uncommitted_plan_edits"
 else

@@ -41,7 +41,7 @@ Scan `.plans/current/*.md` before drafting:
    aapp draft <slug>                # an idea
    aapp draft <slug> issue <num>    # promoting issue #<num> (bare number)
    ```
-   With `issue <num>`, the same commit puts `#<num>` in the plan's Target Issue field, links the plan in the issue row and marks it 🔵 `Planned`; never edit those cells by hand. `aapp draft` deterministically allocates the next Plan ID from the sequence counter, generates `.plans/current/P<num>-<slug>.md` from `templates/plan-template.md`, registers the plan in `.plans/state_matrix.md`, and commits the addition cleanly.
+   With `issue <num>`, the same commit puts `#<num>` in the plan's Target Issue field, links the plan in the issue row and marks it 🔵 `Planned`; never edit those cells by hand. `aapp draft` deterministically allocates the next Plan ID from the sequence counter, generates `.plans/current/P<num>-<slug>.md` from `templates/plan-template.md`, and commits the addition cleanly.
 2. Cross-reference `.agents/CODEMAP.md` and `ARCHITECTURE.md` to ensure the design extends existing modules rather than adding duplicate helpers.
 3. Open and author `.plans/current/P<num>-<slug>.md`:
    - Detail *Context & Architectural Goal* and *Technical Blueprint*.
@@ -57,7 +57,7 @@ Scan `.plans/current/*.md` before drafting:
 ### Step 4b: AMEND Existing Plan
 1. Fold the new requirements into the appropriate sections (*Technical Blueprint*, *Implementation Steps*, *Open Questions*, or *Blast Radius*).
 2. Append a dated entry to `## 📦 6. Change Log & Refinement History` detailing what changed and why.
-3. *If the plan was already frozen:* Changing its design or Blast Radius invalidates execution safety. Stop and obtain explicit human approval. Then set its Status to `📝 Refining` with §2/§4 untouched and commit that alone (`aapp refine <plan-id> "back to Refining for <reason>"`), make the change, and re-freeze. The state matrix re-derives itself.
+3. *If the plan was already frozen:* Changing its design or Blast Radius invalidates execution safety. Stop and obtain explicit human approval. Then set its Status to `📝 Refining` with §2/§4 untouched and commit that alone (`aapp refine <plan-id> "back to Refining for <reason>"`), make the change, and re-freeze. `aapp status` shows the board from the plan files.
 4. Commit the refinement (never raw git on the plans worktree):
    ```bash
    aapp refine <plan-id> "amend with <idea>"

@@ -51,13 +51,13 @@ our %LIBRARIES = (
     hook_dispatcher => 'AAPP::HookDispatcher',
     attribution     => 'AAPP::Attribution',
     adoption        => 'lib/adoption.sh',
-    group_docs      => 'lib/group_docs.sh',
+    group_docs      => 'AAPP::GroupDocs',
 );
 
 # Verbs the bash kit still runs: verb_call runs them as 'aapp <verb>', and ported_events holds their
 # event checks back. A port takes its verbs off the list; P-122 removes it.
 our @BASH_VERBS = qw(init install develop upgrade update uninstall ai commit note companion
-    draft refine freeze-start start freeze done plan active plan-status tdd matrix test pause resume unpause
+    refine matrix test pause resume unpause
     push pull sync hooks hook-status plugins plugin-status hook-test hook-run hook-hash release version);
 
 # The bash library sourced before any bash library a test calls.
@@ -1414,6 +1414,10 @@ sub verb_call
     my ( $verb, @args ) = @call;
     die where() . ": verb_call: no verb given\n" if !defined $verb;
     return $self->run_aapp( $opt, $verb, @args ) if grep { $_ eq $verb } @BASH_VERBS;
+    require AAPP::Runner::Plan;
+    if ( my $word = AAPP::Runner::Plan::short_form($verb) ) {
+        ( $verb, @args ) = ( 'plan', $word, @args );
+    }
     my $module = $verb =~ /^[a-z][a-z0-9-]*$/ ? 'AAPP::Runner::' . join( '', map {ucfirst} split( /-/, $verb ) ) : '';
     my $found  = $module ne '' && grep { -f "$_/" . ( $module =~ s{::}{/}gr ) . '.pm' } @INC;
     die where() . ": verb_call: unknown verb '$verb': neither in \@AAPP::Tests::BASH_VERBS nor a module of AAPP::Runner\n" if !$found;

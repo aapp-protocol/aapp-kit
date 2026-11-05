@@ -298,7 +298,8 @@ sub dispatch_single_handler
         if ( $mode eq 'gate' ) {
             print STDERR "❌ [Hook Gate Refusal] Handler '$handler_rel' rejected event '$event' (exit $rc):\n";
             print STDERR $err if defined $err && $err ne '';
-            return ( 1, 'veto' );
+            # A pre-* handler refuses the step; an on-* handler did the step and failed.
+            return ( 1, $event =~ /^pre-/ ? 'veto' : 'failed' );
         } else {
             print STDERR "⚠️  [Hook Warning] Handler '$handler_rel' failed for event '$event' (exit $rc, notify mode):\n";
             print STDERR $err if defined $err && $err ne '';

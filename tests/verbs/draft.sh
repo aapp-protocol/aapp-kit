@@ -22,7 +22,7 @@ out="$(aapp draft fix-the-parser 2>&1)"; rc=$?
 f=".plans/current/P${id_before}-fix-the-parser.md"
 if [ "$rc" -eq 0 ] && [ -f "$f" ] && grep -q "^# 🗺️ Plan P-${id_before}: Fix The Parser$" "$f" && \
    grep -q "Created:\*\* $(date +%Y-%m-%d)" "$f" && [ -z "$(placeholders_left "$f")" ] && \
-   [ "$(git config --get aapp.planId)" -gt "$id_before" ] && grep -q "fix-the-parser.md" .plans/state_matrix.md && \
+   [ "$(git config --get aapp.planId)" -gt "$id_before" ] && \
    [ -z "$(git -C .plans status --porcelain)" ] && \
    git -C .plans log -1 --format=%s | grep -q "^plan(draft): scaffold P-${id_before} fix-the-parser$"; then
   ok "test_named_draft_scaffolds_and_commits"

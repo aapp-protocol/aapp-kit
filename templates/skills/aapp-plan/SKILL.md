@@ -11,7 +11,7 @@ Author durable, version-controlled architecture blueprints in `.plans/current/` 
 
 > ### 📋 Canonical Planning Invariant
 > - **Universal Blueprint Standard**: When asked to plan, architect, or scaffold an implementation (via `/plan`, `/aapp-plan`, or in natural language), the agent **MUST NEVER** generate internal IDE scratchpads (such as `implementation_plan.md` in IDE cache directories).
-> - **Single Source of Truth**: All implementation plans **MUST** be authored as canonical blueprints in `.plans/current/P<num>-<slug>.md` using `templates/plan-template.md` and registered in `.plans/state_matrix.md`.
+> - **Single Source of Truth**: All implementation plans **MUST** be authored as canonical blueprints in `.plans/current/P<num>-<slug>.md` using `templates/plan-template.md`, scaffolded and committed by `aapp plan draft`.
 > - **Visible Artifact Standard**: Canonical planning always leaves a committed or staged file in `.plans/current/` that is visible in `aapp status`.
 
 ---
@@ -20,7 +20,7 @@ Author durable, version-controlled architecture blueprints in `.plans/current/` 
 
 ### Scenario 0: Bare Invocation (`/aapp-plan` without arguments)
 If invoked without arguments:
-1. Check `.plans/state_matrix.md` for active incubator blueprints in review (max 10 candidates with overflow summary).
+1. Read the plan board (`aapp status plans`) for incubator blueprints in review (max 10 candidates with overflow summary).
 2. Prompt the user: *"What feature, capability, or architectural refactor would you like to plan? (Or specify an existing plan like P-XX to inspect)"*
 3. Never dead-end or emit empty output.
 

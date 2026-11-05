@@ -203,7 +203,7 @@ Enum · default `manual` · read by `aapp done`
 - `hook`: an `on-integrate` handler does the merge; refused when none is registered.
 - Any other value is refused, naming the key.
 
-Only a plan with its own worktree integrates; a plan worked in the main checkout has its commits on the development branch already. In every mode, a branch that does not contain the target's tip is refused with the rebase command to run, unless `aapp.autoRebase` is on.
+Only a plan with its own worktree integrates; a plan worked in the main checkout has its commits on the development branch already. In every mode, a branch that does not contain the target's tip is refused, naming `aapp plan rebase <id>`, unless `aapp.autoRebase` is on.
 
 ### `aapp.integrateTarget`
 Enum or branch · default `parent` · read by `aapp done`
@@ -222,8 +222,8 @@ Seconds · default `15` · read by `aapp done`, `aapp issue close`
 
 ### `aapp.autoRebase`
 Boolean · default `false` · read by `aapp done`
-- `true`: a plan branch that does not contain its target's tip is rebased onto it (`git rebase --autostash`) before integrating, and the plan's recorded commits are updated; a rebase with conflicts is undone and stops `done`.
-- `false`: such a branch is refused with the rebase command to run.
+- `true`: a plan branch that does not contain its target's tip is rebased onto it before integrating, as `aapp plan rebase <id>` does, and the plan's recorded commits are updated; a rebase with conflicts is undone and stops `done`.
+- `false`: such a branch is refused, naming `aapp plan rebase <id>`.
 
 ### `aapp.quarantineIgnored`
 Boolean · default `false` · read by `aapp done`, `aapp plan abort` · allowed in system and user files

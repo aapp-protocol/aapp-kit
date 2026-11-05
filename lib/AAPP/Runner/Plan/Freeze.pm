@@ -1,0 +1,107 @@
+package AAPP::Runner::Plan::Freeze;
+
+use strict;
+use warnings;
+use utf8;
+use 5.026;
+
+use File::Basename ();
+use AAPP::CommitEngine ();
+use AAPP::Config ();
+use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
+use AAPP::JSON   ();
+use AAPP::Logger ();
+use AAPP::Plan   ();
+use AAPP::State  ();
+
+# Usage     : AAPP::Runner::Plan::Freeze->run($id)
+# Purpose   : 'aapp plan freeze': locks an incubator plan's design as 🔷 Frozen, once its questions are
+#             answered, its Target Files declared, its tests and changelog entry valid; one commit.
+# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+sub run
+{
+    my ( $class, $query ) = @_;
+    my $pf = AAPP::Plan::plan_file( $query, 'freeze' );
+    if ( !defined $pf ) {
+        return RETURN_FAIL;
+    }
+    my $pid = AAPP::Plan::id_of($pf);
+    if ( AAPP::Plan::refuse_unless_incubator( $pf, 'Freeze' ) != RETURN_OK || AAPP::Plan::refuse_uncommitted( $pf, 'Freeze' ) != RETURN_OK ) {
+        return RETURN_FAIL;
+    }
+    if ( checks( $pf, 'Freeze' ) != RETURN_OK || group_check( $pf, 'Freeze Refusal' ) != RETURN_OK ) {
+        return RETURN_FAIL;
+    }
+    if ( AAPP::Plan::hook( 'pre-freeze', AAPP::Plan::gate_data( $pf, $pid ) ) != RETURN_OK ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Freeze Refusal] pre-freeze hook vetoed freezing of plan '$pid'." );
+        return RETURN_FAIL;
+    }
+    if ( AAPP::Plan::set_status( $pf, 'frozen' ) != RETURN_OK ) {
+        return RETURN_ERROR;
+    }
+    AAPP::Plan::lock_marked($pf);
+    AAPP::Plan::change_log_add( $pf, 'Plan locked and frozen into 🔷 Frozen via freeze.' );
+    my $rel = 'current/' . File::Basename::basename($pf);
+    if ( AAPP::CommitEngine::plans_commit( "plan(freeze): lock blast radius and greenlight $pid", $rel ) != RETURN_OK ) {
+        return RETURN_ERROR;
+    }
+    observe( $pf, $pid );
+    AAPP::Logger::print_msg( 'NOTICE', "🔷 [Freeze] Plan '$pid' locked and transitioned to 🔷 Frozen." );
+    AAPP::Plan::say_line("   Blueprint    : $pf");
+    return RETURN_OK;
+}
+
+# Usage     : my $rc = checks($plan_file, 'Freeze')
+# Purpose   : What freezing needs: every §5 question checked off, Target Files, the declared tests
+#             matching, a valid changelog entry.
+# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+sub checks
+{
+    my ( $pf, $label ) = @_;
+    my $verb = lc($label);
+    my @open = AAPP::Plan::open_questions($pf);
+    if (@open) {
+        AAPP::Logger::print_msg( 'ERROR', "[$label Refusal] Plan has unresolved open questions in ## ❓ 5. Open Questions:" );
+        AAPP::Logger::print_msg( 'ERROR', "     $_" ) foreach @open;
+        AAPP::Logger::print_msg( 'ERROR', "   All open questions must be resolved and checked off ([x]) before $verb." );
+        return RETURN_FAIL;
+    }
+    if ( !AAPP::State::plan_target_paths($pf) ) {
+        AAPP::Logger::print_msg( 'ERROR', "[$label Refusal] Plan declares no Target Files under '### 📂 Target Files'." );
+        return RETURN_FAIL;
+    }
+    if ( AAPP::State::plan_tdd_correspondence( $pf, "$label Refusal" ) != RETURN_OK ) {
+        return RETURN_FAIL;
+    }
+    return AAPP::Plan::changelog_check( $pf, "$label Refusal" );
+}
+
+# Usage     : my $rc = group_check($plan_file, 'Freeze Refusal')
+# Purpose   : A group plan keeps its '## Architecture & Codemap' section.
+# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+sub group_check
+{
+    my ( $pf, $label ) = @_;
+    if ( !AAPP::State::is_group_plan($pf) || grep {/^## Architecture & Codemap/} @{ AAPP::Plan::read_lines($pf) // [] } ) {
+        return RETURN_OK;
+    }
+    AAPP::Logger::print_msg( 'ERROR', "[$label] Group plan " . File::Basename::basename( $pf, '.md' )
+            . " has no '## Architecture & Codemap' section; write the changed sections, or 'No changes.' under each file." );
+    return RETURN_FAIL;
+}
+
+# Usage     : observe($plan_file, 'P-12')
+# Purpose   : The post-freeze hook and its event.
+# Returns   : RETURN_OK.
+sub observe
+{
+    my ( $pf, $pid ) = @_;
+    my $rel = 'current/' . File::Basename::basename($pf);
+    AAPP::Plan::hook( 'post-freeze', AAPP::Plan::hook_data( command => '"plan"', event => '"freeze"', plan_id => AAPP::JSON::json_str($pid), plan_file => AAPP::JSON::json_str($rel) ) );
+    my ( undef, $cl ) = AAPP::State::plan_changelog_decl($pf);
+    AAPP::Logger::log_event( 'freeze', 'freeze', {
+        id => $pid, kind => AAPP::State::is_group_plan($pf) ? 'group' : 'plan', target_files => [ AAPP::State::plan_target_paths($pf) ], changelog => $cl // '' } );
+    return RETURN_OK;
+}
+
+1;

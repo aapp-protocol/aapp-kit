@@ -31,14 +31,14 @@ Parse and explain the exact CLI diagnostic:
 - **Pending Fix** (`<file> has a pending fix (#<num>)`): a queued 🧱 Plan Blocker is about to change one of the plan's Target Files. Fix it first (`/aapp-fix #<num>`), or start another plan.
 
 ### Step 3: Begin Implementation Immediately (Continuous Execution)
-On exit 0, `aapp start` has updated the plan status to `⚡ In Development`, recorded the base commit, updated `state_matrix.md`, and bound the local worktree buffer.
+On exit 0, `aapp start` has updated the plan status to `⚡ In Development`, recorded the base commit, and bound the local worktree buffer.
 
 **Plan worktree?** With `aapp.planWorktrees = on` (or `worktree <path>`), `aapp start` created the plan's own branch and worktree and bound the plan **there**, printing its path. Continue in that path (`cd <path>`); the primary checkout stays on the development branch, where issue fixes are started. `aapp issue fix` is refused inside a plan worktree.
 
 **Group member?** A plan with `* **Group:** <id>` starts from that group's feature branch (the group must be started first: `aapp start <group>`). It never edits `ARCHITECTURE.md` or `.agents/CODEMAP.md`: read the whole group plan (§1 Goal, §2 Shared Decisions, `## Architecture & Codemap` as the target architecture), and ask for changes there.
 
 **Do NOT pause to ask for redundant confirmation.** Immediately proceed to execute Section 3 of the blueprint:
-0. **Resuming a plan in a worktree?** Rebase first: `git rebase --autostash <devBranch>`. Fixes to its files may have landed; conflicts in its own lines are its to resolve. Take fixes by rebase only, never by merge (the hook refuses a merge's foreign files); the `post-rewrite` hook keeps the plan's recorded commits right.
+0. **Resuming a plan in a worktree?** Rebase first: `aapp plan rebase <plan-id>`. Fixes to its files may have landed; conflicts in its own lines are its to resolve. Take fixes by rebase only, never by merge (the hook refuses a merge's foreign files); the `post-rewrite` hook keeps the plan's recorded commits right.
 1. Verify / author failure tests (confirming Red 🔴) if TDD sections are declared.
 2. Begin Phase 1 implementation tasks within the declared `### 📂 Target Files`.
 3. **Plan work vs issues:** A bug or fallout caused by your plan's change, or left undone by it (even outside Target Files), is plan work: stop, tell the human, and amend the plan with their OK. An unrelated blocking bug (even in one of your Target Files) is a hotfix: run `aapp issue hotfix "<text>" file <path>…` (add `plan` when it clearly needs its own plan) and stop: it logs and queues the issue and blocks this plan in one commit; the fix is made in its own worktree, `.workspace/fix-<num>`, and lands as one commit.

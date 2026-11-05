@@ -2829,9 +2829,9 @@ sub report_unblocked
             print STDOUT "   $name is still blocked: " . ( AAPP::State::plan_field( $pf, 'Blocked On' ) // '' ) . "\n";
             next;
         }
-        my $wt = AAPP::State::plan_field( $pf, 'Worktree' );
-        print STDOUT "   $name is unblocked."
-            . ( defined $wt ? " Next: in $wt, rebase the plan branch onto its parent branch '" . ( issue_plan_parent($pf) // '' ) . "'." : '' ) . "\n";
+        my $wt  = AAPP::State::plan_field( $pf, 'Worktree' );
+        my $pid = AAPP::State::plan_id($pf) // $name;
+        print STDOUT "   $name is unblocked." . ( defined $wt ? " Next: aapp plan rebase $pid (onto its parent branch '" . ( issue_plan_parent($pf) // '' ) . "')." : '' ) . "\n";
     }
     return RETURN_OK;
 }

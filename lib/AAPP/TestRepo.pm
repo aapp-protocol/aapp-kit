@@ -5,6 +5,7 @@ use warnings;
 use utf8;
 use 5.026;
 
+use File::Copy ();
 use File::Path ();
 use POSIX      ();
 
@@ -108,7 +109,7 @@ our @EDGES = qw(non_repo empty_ledgers);
 
 # Usage     : my $repo = AAPP::TestRepo::setup_shared_repo($tests, $root [, @pools])
 # Purpose   : Builds the prepared repository under $root: repo/ (develop at C0, the kit initialized,
-#             the shared docs, the matrix in sync, the log on, #1 archived) with the source files,
+#             the shared docs, the plans queue, the log on, #1 archived) with the source files,
 #             plans and issues of the pools named ('D', 'I', ...; all seven when none is), the
 #             remotes origin.git, comp-non-aapp and comp-aapp, and edges/.
 # Returns   : The repository's absolute path; dies on an unknown pool or naming the step that failed.
@@ -171,7 +172,7 @@ sub seed_pools
 
 # Usage     : seed_plans_and_issues($tests, $root, \%pools)
 # Purpose   : In the repository folder: writes the plans and issues of the pools named (#1 always),
-#             derives the matrix and commits the plans worktree through its hooks.
+#             seeds the empty plans queue in place of a board and commits the plans worktree through its hooks.
 # Returns   : 1; dies when a step fails.
 sub seed_plans_and_issues
 {
@@ -188,8 +189,9 @@ sub seed_plans_and_issues
     AAPP::Tests::write_text( '.plans/ISSUES.md', issues_text( AAPP::Tests::read_text('.plans/ISSUES.md'), $day, \%file, @issues ) );
     AAPP::Tests::write_text( '.plans/done/000-issues-archive.md', archive_text( AAPP::Tests::read_text('.plans/done/000-issues-archive.md'), $day, $c0 ) );
     AAPP::Tests::write_text( '.plans/issues_road_map.md', roadmap_text( AAPP::Tests::read_text('.plans/issues_road_map.md'), $day, @issues ) );
-    AAPP::Tests::write_text( '.plans/state_matrix.md', empty_roadmap( AAPP::Tests::read_text('.plans/state_matrix.md') ) );
-    $t->ok_cmd( 'aapp', 'matrix' );
+    # No board: the plans queue, holding no plan (the schema queues none).
+    unlink('.plans/state_matrix.md');
+    File::Copy::copy( "$kit/plans_road_map.md", '.plans/plans_road_map.md' ) or die "seed: cannot copy the plans queue: $!\n";
     $t->ok_cmd( 'git', '-C', '.plans', 'add', '-A' );
     $t->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'seed: plans and issues of the prepared repository' );
     return 1;
@@ -357,22 +359,6 @@ sub roadmap_text
         }
     }
     return $roadmap;
-}
-
-# Usage     : my $text = empty_roadmap($matrix)
-# Purpose   : The kit's state matrix without the template's example Roadmap entries (the schema sets
-#             no Roadmap; aapp matrix keeps that section as the person wrote it).
-# Returns   : The text; dies when the matrix has no Roadmap heading.
-sub empty_roadmap
-{
-    my ($matrix) = @_;
-    my ( $start, $length, $heading, $body );
-    $matrix =~ /^(## 🚦 Recommended Implementation Roadmap\n)(.*?)(?=^---|^## )/ms
-        or die "seed: the state matrix has no Roadmap heading\n";
-    ( $start, $length, $heading, $body ) = ( $-[0], $+[0] - $-[0], $1, $2 );
-    $body =~ s/^[0-9]+\. .*\n//mg;
-    substr( $matrix, $start, $length ) = $heading . $body;
-    return $matrix;
 }
 
 # Usage     : seed_companions($tests, $root)

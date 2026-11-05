@@ -604,10 +604,10 @@ act(
         my $wt  = wt_of('P-52');
         my $buf = trim( $self->ok_cmd( 'git', '-C', $wt, 'rev-parse', '--git-path', 'aapp_active_plan' )->{out} );
         $buf = "$wt/$buf" if $buf !~ m{^/};
-        chmod( 0555, '.plans' ) or die "cannot lock .plans: $!\n";
+        chmod( 0555, '.plans/done' ) or die "cannot lock .plans/done: $!\n";
         my $r = eval { done( $self, 'P-52' ) };
         my $error = $@;
-        chmod( 0755, '.plans' ) or die "cannot unlock .plans: $!\n";
+        chmod( 0755, '.plans/done' ) or die "cannot unlock .plans/done: $!\n";
         die $error if !$r;
         return with_facts(
             $r,
@@ -877,7 +877,7 @@ sub test_manual_default_archives_without_integrating
     $self->eq_or_die( $f->{dev_kept}, 1,      'nothing is integrated' );
     $self->eq_or_die( $f->{wt},       1,      'the worktree stays' );
     $self->eq_or_die( $f->{where},    'done', 'the plan is archived' );
-    $self->true_or_die( index( all($r), 'aapp done P-54 integrate' ) >= 0, 'the integrate advice is printed', all($r) );
+    $self->true_or_die( index( all($r), 'done P-54 integrate' ) >= 0, 'the integrate advice is printed', all($r) );
     done_events( $self, $r, id => 'P-54', integrate => 'manual', worktree_removed => 0 );
     return 1;
 }
@@ -1019,7 +1019,7 @@ sub test_hook_strategy_refuses_without_handler_then_delegates
     $r = $self->action('A533');
     $self->true_or_die( $r->{exit} != 0, 'a failing handler fails done', all($r) );
     $self->eq_or_die( $r->{facts}{where}, 'done', 'after archiving' );
-    $self->ported_events( 'done', sub { $self->event_or_die( $r, 'hook', 'dispatch', name => 'on-integrate', called => 1, status => 'failed' ) } );
+    $self->ported_events( 'done', sub { $self->event_or_die( $r, 'hook', 'dispatch', step => 'on-integrate', called => 1, status => 'failed' ) } );
     $r = $self->action('A534');
     my $f = $r->{facts};
     $self->eq_or_die( $r->{exit}, 0, 'the retry with integrate succeeds', all($r) );
@@ -1027,7 +1027,7 @@ sub test_hook_strategy_refuses_without_handler_then_delegates
     $self->true_or_die( AAPP::Tests::json_holds( $f->{payload}, '"target_branch": "develop"' ),      'and the target branch',            $f->{payload} );
     $self->eq_or_die( $f->{dev_kept}, 1, 'the kit merges nothing itself' );
     $self->eq_or_die( $f->{wt},       1, 'and keeps the worktree' );
-    $self->ported_events( 'done', sub { $self->event_or_die( $r, 'hook', 'dispatch', name => 'on-integrate', called => 1, status => 'ok' ) } );
+    $self->ported_events( 'done', sub { $self->event_or_die( $r, 'hook', 'dispatch', step => 'on-integrate', called => 1, status => 'ok' ) } );
     done_events( $self, $r, id => 'P-61', integrate => 'hook', worktree_removed => 0 );
     return 1;
 }
@@ -1087,7 +1087,7 @@ sub test_group_done_gates_merges_and_writes_docs
     $self->ported_events(
         'done',
         sub {
-            $self->event_or_die( $r, 'hook',  'dispatch', name => 'pre-done', called => 1, status => 'ok' );
+            $self->event_or_die( $r, 'hook',  'dispatch', step => 'pre-done', called => 1, status => 'ok' );
             $self->event_or_die( $r, 'group', 'docs', group_id => $GROUP, action => 'apply' );
             $self->event_or_die( $r, 'done',  'done', id => $GROUP, kind => 'group', parent_branch => $MODULE, worktree_removed => 1 );
         }
@@ -1120,7 +1120,7 @@ sub test_group_done_commits_nothing_before_every_check_passed
     $self->eq_or_die( $r->{facts}{fb_kept}, 1,         'the feature branch is unchanged' );
     $self->eq_or_die( $r->{facts}{where},   'current', 'the group stays current' );
     $self->eq_or_die( $r->{facts}{status},  '',        'its worktree is clean' );
-    $self->ported_events( 'done', sub { $self->event_or_die( $r, 'hook', 'dispatch', name => 'pre-done', status => 'veto' ) } );
+    $self->ported_events( 'done', sub { $self->event_or_die( $r, 'hook', 'dispatch', step => 'pre-done', status => 'veto' ) } );
     $r = $self->action('A558');
     $self->true_or_die( $r->{exit} != 0 && index( all($r), "Could not commit the group's ARCHITECTURE.md" ) >= 0, 'a refused docs commit refuses', all($r) );
     $self->eq_or_die( $r->{facts}{status}, '', 'leaving the worktree clean' );
@@ -1232,7 +1232,7 @@ sub test_parent_lock_contended_wait_and_integration
     repo($self);
     my $r = $self->action('A542');
     $self->eq_or_die( $r->{exit}, 0, 'done integrates once the lock is free', all($r) );
-    $self->true_or_die( index( all($r), 'lock held by PID' ) >= 0, 'saying it waits', all($r) );
+    $self->true_or_die( index( all($r), 'held by PID' ) >= 0, 'saying it waits', all($r) );
     $self->match_or_die( $r->{facts}{work}, qr/^v=1$/m, 'the work is on develop' );
     done_events( $self, $r, id => 'P-52', integrate => 'ff' );
     return 1;
