@@ -131,6 +131,7 @@ Design & measurements: `.plans/pickup/perl-port-rfc.md` (settled 2026-10-19) and
 │       ├── State.pm       # Single-pass workspace state model (buffers, plans, claims, ledgers, note store)
 │       ├── CommitEngine.pm# Unified .plans worktree commit engine (plans_commit)
 │       ├── Health.pm      # 8-pair mechanical planning health validator
+│       ├── Pickup.pm      # 4-field entry parser, safe path resolver, relative age & dynamic categories
 │       ├── Governance.pm  # Pluggable external lifecycle governance protocol (`aapp.governance*`, HITL/strict/lax/autonomous)
 │       ├── HookDispatcher.pm # Lifecycle hook & action plugin dispatcher (SHA-256 + watchdog)
 │       ├── Attribution.pm # AI identity resolution, trailer decorator & staged note writer

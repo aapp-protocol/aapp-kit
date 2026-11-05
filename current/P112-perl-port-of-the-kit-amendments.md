@@ -213,7 +213,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R116** 2026-11-04 · P-142 · `lib/verbs.tsv` · register pickup verb in verbs.tsv — committed
 - **R117** 2026-11-04 · P-142 · `lib/AAPP/Tests.pm` · register pickup in Tests.pm libraries and pools — committed
 - **R118** 2026-11-05 · P-142 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · Pickup.pm and Runner/Pickup in CODEMAP — applied
-- **R119** 2026-11-05 · P-142 · § 📂 3. Global Structural Mapping · lib/AAPP/Pickup.pm in the structural map — approved (Lorand Veres)
+- **R119** 2026-11-05 · P-142 · § 📂 3. Global Structural Mapping · lib/AAPP/Pickup.pm in the structural map — applied
 
 ## Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
@@ -238,5 +238,6 @@ Each request is implemented as its approval describes; corrections of the group'
 - **D20** 2026-11-03 · § 📂 3. Global Structural Mapping · R99 · Rebase.pm joins the lib/AAPP tree (P-146)
 - **D21** 2026-11-03 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · R100 · AAPP::Rebase entry; issue lane rebases through it (P-146)
 - **D22** 2026-11-05 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · R118 · Pickup.pm and Runner/Pickup in CODEMAP
+- **D23** 2026-11-05 · § 📂 3. Global Structural Mapping · R119 · lib/AAPP/Pickup.pm in the structural map
 
 ## Follow-ups
