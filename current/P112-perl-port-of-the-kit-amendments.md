@@ -212,7 +212,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R115** 2026-11-04 · P-119 · `lib/AAPP/HookDispatcher.pm` · hook.dispatch status: a failing gate handler is veto for pre-* and failed for on-* (the handler did the step and failed) — committed
 - **R116** 2026-11-04 · P-142 · `lib/verbs.tsv` · register pickup verb in verbs.tsv — committed
 - **R117** 2026-11-04 · P-142 · `lib/AAPP/Tests.pm` · register pickup in Tests.pm libraries and pools — committed
-- **R118** 2026-11-05 · P-142 · § ⚙️ 2. Operational Modules & Command Libraries (lib/) · Pickup.pm and Runner/Pickup in CODEMAP — pending
+- **R118** 2026-11-05 · P-142 · § ⚙️ 2. Operational Modules & Command Libraries (lib/) · Pickup.pm and Runner/Pickup in CODEMAP — approved (Lorand Veres)
 - **R119** 2026-11-05 · P-142 · § 📂 3. Global Structural Mapping · lib/AAPP/Pickup.pm in the structural map — pending
 
 ## Decisions
