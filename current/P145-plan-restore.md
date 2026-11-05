@@ -8,8 +8,9 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** 🟣 Under Review
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `e22627b` (feature/perl-port-of-the-kit)
+* **Worktree:** .workspace/P145 (plan/P145-plan-restore)
 * **Group:** P-111
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v1.0.0 -->
@@ -133,6 +134,7 @@ aapp plan restore <id> [reason "<text>"] [group <group-id>]
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-05:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-11-05:** Aligned with P-119: no board write, test file `t/verb/plan_restore.t` (the loader reads `t/verb/*.t` only), ledger row removed, issue relink and telemetry as abort's inverse, own-files dirty check, group plans refused, `group none`.
 * **2026-10-30:** Refined test target to `NEW FILE t/verb/plan/restore.t` matching the per-word test layout of Group P-111 and P-134.
 * **2026-10-28:** Drafted blueprint P-145 for canonical `aapp plan restore` command under `lib/AAPP/Runner/Plan/Restore.pm` in Group P-111.
