@@ -220,7 +220,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R122** 2026-11-05 · P-142 · `t/core/template_sync.t` · match onboarding item in 4-field format — closed · landed `7175d68`
 - **R123** 2026-11-05 · P-142 · `templates/AGENTS.md` · pickup CLI reference in templates/AGENTS.md — closed · landed `7175d68`
 - **R124** 2026-11-05 · P-120 · `lib/AAPP/Runner/Ai.pm` · the ai runner under the name the dispatcher derives (ai -> Ai), in place of AI.pm — approved (Lorand Veres)
-- **R125** 2026-11-05 · P-120 · `lib/AAPP/Tests.pm` · take commit, note and ai off @BASH_VERBS (Task 2.4) — pending
+- **R125** 2026-11-05 · P-120 · `lib/AAPP/Tests.pm` · take commit, note and ai off @BASH_VERBS (Task 2.4) — approved (Lorand Veres)
 - **R126** 2026-11-05 · P-131 · `lib/AAPP/Runner/Issue/Close.pm` · governance yield guidance in issue close limit refusals — approved (Lorand Veres)
 
 ## Decisions
