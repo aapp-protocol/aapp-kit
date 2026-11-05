@@ -2,7 +2,7 @@
 * **Created:** 2026-10-19 | **Last Refined:** 2026-11-03
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-120
-* **Changelog:** Changed: Port commit, branch integration, note, and AI attribution verbs (`commit`, `note`, `ai`) to `lib/AAPP/Runner/` (`Commit.pm`, `Note.pm`, `AI.pm`) with structured telemetry per spec
+* **Changelog:** Changed: Port commit, branch integration, note, and AI attribution verbs (`commit`, `note`, `ai`) to `lib/AAPP/Runner/` (`Commit.pm`, `Note.pm`, `Ai.pm`) with structured telemetry per spec
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
@@ -41,7 +41,7 @@
 ---
 
 ## 1. Context & Architectural Goal
-Plan `P-120` is the sixteenth member of group `P-111` (*Perl Port Of The Kit*). It ports the plan-bound commit helper (`lib/cmd_commit.sh`, 567 lines), developer/AI Git notes manager (`lib/cmd_note.sh`, 386 lines), and AI attribution switchboard (`lib/cmd_ai.sh`, 374 lines) into the noun-first command hierarchy under `lib/AAPP/Runner/Commit.pm`, `lib/AAPP/Runner/Note.pm`, and `lib/AAPP/Runner/AI.pm`.
+Plan `P-120` is the sixteenth member of group `P-111` (*Perl Port Of The Kit*). It ports the plan-bound commit helper (`lib/cmd_commit.sh`, 567 lines), developer/AI Git notes manager (`lib/cmd_note.sh`, 386 lines), and AI attribution switchboard (`lib/cmd_ai.sh`, 374 lines) into the noun-first command hierarchy under `lib/AAPP/Runner/Commit.pm`, `lib/AAPP/Runner/Note.pm`, and `lib/AAPP/Runner/Ai.pm`.
 
 **Disambiguation Contract:** `aapp commit` is the workspace code commit helper, binding staged application changes to the active plan and recording attribution trailers/notes. It is strictly distinguished from `aapp plan commit`, which commits modifications made to plan specification files alone under `plan(refine):`.
 
@@ -70,7 +70,7 @@ Ports `cmd_note` from `lib/cmd_note.sh`:
 - Authoritative syntax, flags, failure modes, and effects: `aapp help note full` and `lib/docs/verbs/note.md` (`status`, `stage`, `push`, `pull`, `sync`).
 - Stages out-of-band developer notes and manages `refs/notes/commits` and `refs/notes/ai`.
 
-### 2.3 `AAPP::Runner::AI` (`lib/AAPP/Runner/AI.pm`) — `aapp ai` (`lib/cmd_ai.sh`, 374 lines)
+### 2.3 `AAPP::Runner::Ai` (`lib/AAPP/Runner/AI.pm`) — `aapp ai` (`lib/cmd_ai.sh`, 374 lines)
 Ports `cmd_ai` from `lib/cmd_ai.sh`:
 - Authoritative syntax, flags, failure modes, and effects: `aapp help ai full` and `lib/docs/verbs/ai.md` (`status`, `none`, `lax`, `strict`, `notes`, `credits`).
 - Configures repository attribution mode and verifies trailer/notes consistency.
@@ -98,7 +98,7 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.6:
 ### Phase 1: Port Commit, Note & AI into `lib/AAPP/Runner/`
 - [x] Task 1.1: Implement `lib/AAPP/Runner/Commit.pm` (`lib/cmd_commit.sh`) with `post-commit` telemetry.
 - [x] Task 1.2: Implement `lib/AAPP/Runner/Note.pm` (`lib/cmd_note.sh`) with `post-note` telemetry.
-- [x] Task 1.3: Implement `lib/AAPP/Runner/AI.pm` (`lib/cmd_ai.sh`) with `post-ai` telemetry.
+- [x] Task 1.3: Implement `lib/AAPP/Runner/Ai.pm` (`lib/cmd_ai.sh`) with `post-ai` telemetry.
 - [x] Task 1.4: Wire `commit`, `note`, and `ai` in `./aapp` to `AAPP::Runner::*`.
 - [x] Task 1.5: The amendment landing rebases through `AAPP::Rebase`; its refusals and "must rebase" lines name `aapp plan rebase <id>`, and `lib/docs/verbs/commit.md` says so (§2.5).
 
@@ -118,7 +118,7 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.6:
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
 - [ ] `NEW FILE` -> `lib/AAPP/Runner/Commit.pm` -> `aapp commit` (`amend`, `adopt`, changelog splice, trailers, staged notes).
 - [ ] `NEW FILE` -> `lib/AAPP/Runner/Note.pm` -> `aapp note` (`status`, `stage`, `push`, `pull`) developer and AI Git notes management.
-- [ ] `NEW FILE` -> `lib/AAPP/Runner/AI.pm` -> `aapp ai` (`status`, `none`, `lax`, `strict`, `notes`, `credits`) attribution switchboard.
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Ai.pm` -> `aapp ai` (`status`, `none`, `lax`, `strict`, `notes`, `credits`) attribution switchboard.
 - [ ] `aapp` -> Dispatch `commit`, `note`, and `ai` directly to `AAPP::Runner::*`.
 - [ ] `lib/cmd_commit.sh` -> Transitional shim delegating to `AAPP::Runner::Commit` until `P-122`.
 - [ ] `lib/cmd_note.sh` -> Transitional shim delegating to `AAPP::Runner::Note` until `P-122`.
