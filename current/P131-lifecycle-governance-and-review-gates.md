@@ -5,8 +5,9 @@
 * **Changelog:** Added: pluggable external governance protocol, configurable HITL lifecycle enforcement, and dynamic CLI prompt steering with structured telemetry
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🔷 Frozen
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `e22627b` (feature/perl-port-of-the-kit)
+* **Worktree:** .workspace/P131 (plan/P131-lifecycle-governance-and-review-gates)
 * **Group:** P-111
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -313,6 +314,7 @@ On every lifecycle transition check (`freeze`, `start`, `done`, `abort`, `verify
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-05:** Plan activated into ⚡ In Development via start.
 * **2026-11-05:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-05:** Deferred `lib/AAPP/Runner/Issue/Close.pm` to P-112 amendment to resolve activation gate collision with in-flight P-112.
 * **2026-11-05:** Plan locked and frozen into 🔷 Frozen via freeze.
