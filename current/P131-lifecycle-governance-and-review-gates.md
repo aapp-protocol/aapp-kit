@@ -260,7 +260,7 @@ On every lifecycle transition check (`freeze`, `start`, `done`, `abort`, `verify
 
 ### Phase 2: Dynamic CLI Prompt Steering (`AAPP::Output` & Diagnostics)
 - [ ] Task 2.1: Extend `lib/AAPP/Output.pm` with governance-aware message formatting (`yield_notice`, `gate_refusal_banner`).
-- [ ] Task 2.2: Update `lib/AAPP/Runner/Plan/` and `lib/AAPP/Runner/Issue/` (and transitional `lib/cmd_plan.sh`) to inject dynamic yield instructions into `draft` and `issue close` limit abort/promote diagnostics.
+- [ ] Task 2.2: Update `lib/AAPP/Runner/Plan/` and `lib/AAPP/Runner/Issue/` (and transitional `lib/cmd_plan.sh`) to inject dynamic yield instructions into `draft` and `issue close` limit abort/promote diagnostics; `lib/AAPP/Runner/Issue/Close.pm` updated via P-112 amendment to resolve activation gate collision.
 - [ ] Task 2.3: Integrate `AAPP::Governance::check_gate` into lifecycle verbs: `freeze`, `start`, `done`, and `abort`.
 
 ### Phase 3: Skill File Invariants & Rule Updates
@@ -289,7 +289,6 @@ On every lifecycle transition check (`freeze`, `start`, `done`, `abort`, `verify
 - [ ] `lib/AAPP/Runner/Plan/Start.pm` -> Governance gate check in plan start.
 - [ ] `lib/AAPP/Runner/Plan/Done.pm` -> Governance gate check in plan done.
 - [ ] `lib/AAPP/Runner/Plan/Abort.pm` -> Governance gate check in plan abort.
-- [ ] `lib/AAPP/Runner/Issue/Close.pm` -> Governance yield guidance in issue close limit refusals.
 - [ ] `lib/cmd_plan.sh` -> Transitional bash lifecycle gate checks during porting.
 - [ ] `t/core/pre-commit.t` -> Pre-commit governance gate and amendment token verification tests.
 - [ ] `templates/skills/aapp-plan/SKILL.md` -> Post-draft Yield Invariant template.
@@ -314,6 +313,7 @@ On every lifecycle transition check (`freeze`, `start`, `done`, `abort`, `verify
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-05:** Deferred `lib/AAPP/Runner/Issue/Close.pm` to P-112 amendment to resolve activation gate collision with in-flight P-112.
 * **2026-11-05:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-10-28:** Aligned target files and checklist with noun-first CLI: `lib/AAPP/Runner/Plan/{Freeze,Start,Done,Abort}.pm` and `lib/AAPP/Runner/Issue/Close.pm`.
 * **2026-10-23:** Plan drafted as dedicated Group P-111 member to consolidate external governance, HITL lifecycle enforcement, and dynamic CLI steering into a single historical record.
