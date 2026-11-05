@@ -223,6 +223,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R125** 2026-11-05 · P-120 · `lib/AAPP/Tests.pm` · take commit, note and ai off @BASH_VERBS (Task 2.4) — committed
 - **R126** 2026-11-05 · P-131 · `lib/AAPP/Runner/Issue/Close.pm` · governance yield guidance in issue close limit refusals — approved (Lorand Veres)
 - **R127** 2026-11-05 · P-131 · `lib/AAPP/Runner/Plan/Draft.pm` · post-draft governance yield guidance — approved (Lorand Veres)
+- **R128** 2026-11-05 · P-131 · `lib/AAPP/Tests.pm` · governance gate assertions — pending
 
 ## Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
