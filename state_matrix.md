@@ -25,6 +25,7 @@ This document is the central dashboard for all active blueprints, drafts, ready 
 - 🟣 **P-137**: [`P137-perl-port-documentation-and-manuals.md`](current/P137-perl-port-documentation-and-manuals.md) — Perl Port Documentation And Manuals Overhaul
 - 🟣 **P-145**: [`P145-plan-restore.md`](current/P145-plan-restore.md) — Plan Restore
 - 🟣 **P-147**: [`P147-perl-port-leftover-cleanup.md`](current/P147-perl-port-leftover-cleanup.md) — Perl Port Leftover Cleanup
+- 🟣 **P-148**: [`P148-gpg-signing-required.md`](current/P148-gpg-signing-required.md) — Gpg Signing Required
 - 🟣 **P-15**: [`P15-adversarial-review-plugin.md`](current/P15-adversarial-review-plugin.md) — ✏️ **SKETCH — do not refine** — Adversarial Review Packet, Layer 6 Agent Egress Boundary & reference review plugin. Settled ground only; blocked on `#64`, `#57`, `#56`.
 
 ---
