@@ -212,7 +212,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R115** 2026-11-04 · P-119 · `lib/AAPP/HookDispatcher.pm` · hook.dispatch status: a failing gate handler is veto for pre-* and failed for on-* (the handler did the step and failed) — committed
 - **R116** 2026-11-04 · P-142 · `lib/verbs.tsv` · register pickup verb in verbs.tsv — committed
 - **R117** 2026-11-04 · P-142 · `lib/AAPP/Tests.pm` · register pickup in Tests.pm libraries and pools — committed
-- **R118** 2026-11-05 · P-142 · § ⚙️ 2. Operational Modules & Command Libraries (lib/) · Pickup.pm and Runner/Pickup in CODEMAP — approved (Lorand Veres)
+- **R118** 2026-11-05 · P-142 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · Pickup.pm and Runner/Pickup in CODEMAP — applied
 - **R119** 2026-11-05 · P-142 · § 📂 3. Global Structural Mapping · lib/AAPP/Pickup.pm in the structural map — approved (Lorand Veres)
 
 ## Decisions
@@ -237,5 +237,6 @@ Each request is implemented as its approval describes; corrections of the group'
 - **D19** 2026-10-28 · § Test Harness Sandbox Confinement · R53 · Verb and scenario tests call AAPP::Runner::* in-process via lib_call
 - **D20** 2026-11-03 · § 📂 3. Global Structural Mapping · R99 · Rebase.pm joins the lib/AAPP tree (P-146)
 - **D21** 2026-11-03 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · R100 · AAPP::Rebase entry; issue lane rebases through it (P-146)
+- **D22** 2026-11-05 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · R118 · Pickup.pm and Runner/Pickup in CODEMAP
 
 ## Follow-ups
