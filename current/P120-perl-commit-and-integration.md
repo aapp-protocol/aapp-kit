@@ -126,7 +126,9 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.6:
 - [ ] `lib/docs/verbs/commit.md` -> The amendment landing's rebase and messages only (§2.5); its test lines stay.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `lib/docs/` -> Spec contracts in `lib/docs/verbs/*.md` other than `commit.md`'s landing lines remain out of bounds during code port.
+- [ ] `lib/docs/core/` -> Core contracts stay as they are.
+- [ ] `lib/docs/verbs/note.md` -> The note contract stays as it is.
+- [ ] `lib/docs/verbs/ai.md` -> The ai contract stays as it is
 
 ---
 
