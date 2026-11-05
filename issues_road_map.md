@@ -13,4 +13,5 @@
 ## 📋 Queued
 ### 🔺 Urgent
 ### Normal
+- [ ] #217 -> hook output is double-encoded: HookDispatcher reads handler stdout/stderr as raw bytes and prints them on the -CSA UTF-8 STDOUT/STDERR, so emoji in a hook's output print as mojibake (queued 2026-11-05)
 ### Low
