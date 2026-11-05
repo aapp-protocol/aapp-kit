@@ -104,7 +104,7 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.6:
 
 ### Phase 2: Verification & Documentation
 - [x] Task 2.1: Run `prove -l` and syntax check `perl -c` across new `lib/AAPP/Runner/*.pm` modules.
-- [ ] Task 2.2: Verify `CHANGELOG.md` updates and telemetry emission.
+- [x] Task 2.2: Verify `CHANGELOG.md` updates and telemetry emission.
 - [x] Task 2.3: Log every finding outside the Target Files as an issue (`aapp issue log`).
 - [x] Task 2.4: Take `commit`, `note` and `ai` off `@BASH_VERBS` in `lib/AAPP/Tests.pm` (`P-135`) via P-112 amendment (`aapp refine P-112 request … file lib/AAPP/Tests.pm`); the event checks waiting for them in `ported_events` must then pass.
 
