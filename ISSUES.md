@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #218 | `Medium` | `BUG` | 2026-11-05 | `lib/aapp-lib.sh` | LEDGER_RESOLVED_ROW_RE matches the check-mark glyph or the status word anywhere in an issue row, so a symptom or note naming them refuses the commit; the status should match by the Status cell's name only |  | 🟡 `Incubated` |  |
 | #217 | `Medium` | `BUG` | 2026-11-05 | `lib/AAPP/HookDispatcher.pm` | hook output is double-encoded: HookDispatcher reads handler stdout/stderr as raw bytes and prints them on the -CSA UTF-8 STDOUT/STDERR, so emoji in a hook's output print as mojibake |  | 🟡 `Incubated` |  |
 | #216 | `Medium` | `GAP` | 2026-11-04 | — | a plan may list a Target File inside a folder its Out of Bounds names; the write guard then refuses the file. Refine/freeze should refuse a Target File whose parent folder is Out of Bounds |  | 🟡 `Incubated` |  |
 | #215 | `Medium` | `BUG` | 2026-11-04 | `lib/cmd_plan.sh` | refine approve from a worktree refuses a file the amendments member lists: _amend_check_file compares plan paths as strings, so the member's own file is not skipped; approve from the main checkout works |  | 🟡 `Incubated` |  |
