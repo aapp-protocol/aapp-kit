@@ -98,15 +98,15 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.6:
 ### Phase 1: Port Commit, Note & AI into `lib/AAPP/Runner/`
 - [x] Task 1.1: Implement `lib/AAPP/Runner/Commit.pm` (`lib/cmd_commit.sh`) with `post-commit` telemetry.
 - [x] Task 1.2: Implement `lib/AAPP/Runner/Note.pm` (`lib/cmd_note.sh`) with `post-note` telemetry.
-- [ ] Task 1.3: Implement `lib/AAPP/Runner/AI.pm` (`lib/cmd_ai.sh`) with `post-ai` telemetry.
-- [ ] Task 1.4: Wire `commit`, `note`, and `ai` in `./aapp` to `AAPP::Runner::*`.
-- [ ] Task 1.5: The amendment landing rebases through `AAPP::Rebase`; its refusals and "must rebase" lines name `aapp plan rebase <id>`, and `lib/docs/verbs/commit.md` says so (§2.5).
+- [x] Task 1.3: Implement `lib/AAPP/Runner/AI.pm` (`lib/cmd_ai.sh`) with `post-ai` telemetry.
+- [x] Task 1.4: Wire `commit`, `note`, and `ai` in `./aapp` to `AAPP::Runner::*`.
+- [x] Task 1.5: The amendment landing rebases through `AAPP::Rebase`; its refusals and "must rebase" lines name `aapp plan rebase <id>`, and `lib/docs/verbs/commit.md` says so (§2.5).
 
 ### Phase 2: Verification & Documentation
-- [ ] Task 2.1: Run `prove -l` and syntax check `perl -c` across new `lib/AAPP/Runner/*.pm` modules.
+- [x] Task 2.1: Run `prove -l` and syntax check `perl -c` across new `lib/AAPP/Runner/*.pm` modules.
 - [ ] Task 2.2: Verify `CHANGELOG.md` updates and telemetry emission.
-- [ ] Task 2.3: Log every finding outside the Target Files as an issue (`aapp issue log`).
-- [ ] Task 2.4: Take `commit`, `note` and `ai` off `@BASH_VERBS` in `lib/AAPP/Tests.pm` (`P-135`) via P-112 amendment (`aapp refine P-112 request … file lib/AAPP/Tests.pm`); the event checks waiting for them in `ported_events` must then pass.
+- [x] Task 2.3: Log every finding outside the Target Files as an issue (`aapp issue log`).
+- [x] Task 2.4: Take `commit`, `note` and `ai` off `@BASH_VERBS` in `lib/AAPP/Tests.pm` (`P-135`) via P-112 amendment (`aapp refine P-112 request … file lib/AAPP/Tests.pm`); the event checks waiting for them in `ported_events` must then pass.
 
 ---
 
@@ -138,6 +138,7 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.6:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-05:** Deviation: the ai runner is `lib/AAPP/Runner/Ai.pm` (R124), the name `aapp` derives from `ai`; `aapp` needs no edit, as it runs a verb in Perl once its runner exists.
 * **2026-11-05:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-11-03:** `lib/AAPP/Tests.pm` leaves Out of Bounds (the guard vetoes an out-of-bounds file before an approved request); it is in neither list, and its change goes through a P-112 amendment.
 * **2026-11-03:** `lib/AAPP/Tests.pm` moves from Target Files to Out of Bounds; its change goes through a P-112 amendment.
