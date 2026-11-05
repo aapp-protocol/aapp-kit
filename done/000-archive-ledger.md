@@ -3,6 +3,7 @@
 ## 🏷️ Shipped Releases
 | Release | Release Date | Tag Ledger | Plans | Issues | Verification Commit | Impact Summary |
 | :--- | :--- | :--- | :---: | :---: | :--- | :--- |
+| 2026-11-05 | `P-142` | [`P142-pickup-commands.md`](P142-pickup-commands.md) | none | `7175d68` | Pickup Commands |
 | 2026-11-05 | `P-119` | [`P119-perl-plan-lifecycle.md`](P119-perl-plan-lifecycle.md) | none | `f6cf3eb` | Perl Plan Lifecycle |
 | 2026-11-04 | `P-118` | [`P118-perl-readonly-verbs.md`](P118-perl-readonly-verbs.md) | none | `6c2a05c` | Perl Readonly Verbs |
 | 2026-11-03 | `P-146` | [`P146-rebase-onto-parent-with-a-named-stash.md`](P146-rebase-onto-parent-with-a-named-stash.md) | P-111 (Perl port of the kit) | `96ee51b` | Rebase Onto Parent With A Named Stash |

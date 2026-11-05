@@ -8,11 +8,11 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `6c2a05c` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P142 (plan/P142-pickup-commands)
 * **Group:** P-111
-* **Commits:** `8a041dc` (plan/P142-pickup-commands), `f56da31` (plan/P142-pickup-commands), `560f827` (plan/P142-pickup-commands), `9351825` (plan/P142-pickup-commands), `f59c39d` (plan/P142-pickup-commands), `1c291c8` (plan/P142-pickup-commands), `3c75ed9` (plan/P142-pickup-commands), `c82e6d1` (plan/P142-pickup-commands), `0f75e32` (plan/P142-pickup-commands), `3017d07` (plan/P142-pickup-commands), `973f837` (plan/P142-pickup-commands), `8dbe912` (plan/P142-pickup-commands), `0fe233a` (plan/P142-pickup-commands)
+* **Commits:** `7175d68` (feature/perl-port-of-the-kit)
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -203,9 +203,21 @@ Pickup actions emit `pre-pickup` and `post-pickup` events with command telemetry
 - [ ] `examples/hooks/pickup-sync.sh.sample` -> Sample hook for pre/post-pickup sync.
 - [ ] `t/core/pickup.t` -> Unit tests for AAPP::Pickup.
 - [ ] `t/verb/pickup.t` -> Integration tests for aapp pickup verbs (Pool L).
+- [x] `lib/verbs.tsv` -> R116 (by P-142)
+- [x] `lib/AAPP/Tests.pm` -> R117 (by P-142)
+- [x] `t/core/install.t` -> R121 (by P-142)
+- [x] `t/core/template_sync.t` -> R122 (by P-142)
+- [x] `templates/AGENTS.md` -> R123 (by P-142)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/*.sh` -> Bash kit legacy commands retire with P-122; not changed here.
+
+### Amendments
+- R116 2026-11-05 · `lib/verbs.tsv` · register pickup verb in verbs.tsv (by P-142, landed `7175d68`)
+- R117 2026-11-05 · `lib/AAPP/Tests.pm` · register pickup in Tests.pm libraries and pools (by P-142, landed `7175d68`)
+- R121 2026-11-05 · `t/core/install.t` · update pickup template expectations to 4-field format (by P-142, landed `7175d68`)
+- R122 2026-11-05 · `t/core/template_sync.t` · match onboarding item in 4-field format (by P-142, landed `7175d68`)
+- R123 2026-11-05 · `templates/AGENTS.md` · pickup CLI reference in templates/AGENTS.md (by P-142, landed `7175d68`)
 
 ---
 
@@ -220,6 +232,7 @@ Pickup actions emit `pre-pickup` and `post-pickup` events with command telemetry
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-05:** Plan implementation completed and archived to done/.
 * **2026-11-04:** Plan activated into ⚡ In Development via start.
 * **2026-11-04:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-04:** Deferred templates/AGENTS.md to P-112 amendment to resolve activation gate collision with in-flight P-119.

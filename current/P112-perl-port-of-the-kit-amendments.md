@@ -210,14 +210,14 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R113** 2026-11-04 · P-119 · `lib/AAPP/Tests.pm` · verb_call runs a plan short form (draft, tdd, freeze, start, freeze-start, done, active, plan-status) through AAPP::Runner::Plan; they and plan leave @BASH_VERBS — closed · landed `f6cf3eb`
 - **R114** 2026-11-04 · P-119 · `t/core/integrate.t` · integrate.t hook.dispatch checks name the event as step, not name (name is the handler) — closed · landed `f6cf3eb`
 - **R115** 2026-11-04 · P-119 · `lib/AAPP/HookDispatcher.pm` · hook.dispatch status: a failing gate handler is veto for pre-* and failed for on-* (the handler did the step and failed) — closed · landed `f6cf3eb`
-- **R116** 2026-11-04 · P-142 · `lib/verbs.tsv` · register pickup verb in verbs.tsv — committed
-- **R117** 2026-11-04 · P-142 · `lib/AAPP/Tests.pm` · register pickup in Tests.pm libraries and pools — committed
+- **R116** 2026-11-04 · P-142 · `lib/verbs.tsv` · register pickup verb in verbs.tsv — closed · landed `7175d68`
+- **R117** 2026-11-04 · P-142 · `lib/AAPP/Tests.pm` · register pickup in Tests.pm libraries and pools — closed · landed `7175d68`
 - **R118** 2026-11-05 · P-142 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · Pickup.pm and Runner/Pickup in CODEMAP — applied
 - **R119** 2026-11-05 · P-142 · § 📂 3. Global Structural Mapping · lib/AAPP/Pickup.pm in the structural map — applied
 - **R120** 2026-11-05 · P-142 · `templates/AGENTS.md` · pickup CLI reference in templates/AGENTS.md — refused: deferred until P-119 finishes
-- **R121** 2026-11-05 · P-142 · `t/core/install.t` · update pickup template expectations to 4-field format — committed
-- **R122** 2026-11-05 · P-142 · `t/core/template_sync.t` · match onboarding item in 4-field format — committed
-- **R123** 2026-11-05 · P-142 · `templates/AGENTS.md` · pickup CLI reference in templates/AGENTS.md — committed
+- **R121** 2026-11-05 · P-142 · `t/core/install.t` · update pickup template expectations to 4-field format — closed · landed `7175d68`
+- **R122** 2026-11-05 · P-142 · `t/core/template_sync.t` · match onboarding item in 4-field format — closed · landed `7175d68`
+- **R123** 2026-11-05 · P-142 · `templates/AGENTS.md` · pickup CLI reference in templates/AGENTS.md — closed · landed `7175d68`
 
 ## Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
