@@ -215,7 +215,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R118** 2026-11-05 · P-142 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · Pickup.pm and Runner/Pickup in CODEMAP — applied
 - **R119** 2026-11-05 · P-142 · § 📂 3. Global Structural Mapping · lib/AAPP/Pickup.pm in the structural map — applied
 - **R120** 2026-11-05 · P-142 · `templates/AGENTS.md` · pickup CLI reference in templates/AGENTS.md — refused: deferred until P-119 finishes
-- **R121** 2026-11-05 · P-142 · `t/core/install.t` · update pickup template expectations to 4-field format — approved (Lorand Veres)
+- **R121** 2026-11-05 · P-142 · `t/core/install.t` · update pickup template expectations to 4-field format — committed
 - **R122** 2026-11-05 · P-142 · `t/core/template_sync.t` · match onboarding item in 4-field format — approved (Lorand Veres)
 
 ## Decisions
