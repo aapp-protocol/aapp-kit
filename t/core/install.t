@@ -643,7 +643,7 @@ sub test_template_shapes
     $self->match_or_die( text("$t/plan-template.md"),     qr/\* \*\*Plan ID:\*\* P-XX/, 'the plan template has its Plan ID' );
     $self->match_or_die( text("$t/000-archive-ledger.md"), qr/\| Plan ID \|/,           'the archive ledger its Plan ID column' );
     $self->match_or_die( text("$t/pickup.md"),
-        qr/- \[ \] Onboarding: Inspect repository codebase to populate \.agents\/CODEMAP\.md, ARCHITECTURE\.md, and \.agents\/PROJECT\.MD/, 'the pickup template its onboarding item' );
+        qr/- \[ \] \d{4}-\d{2}-\d{2} : Onboarding :  : Inspect repository codebase to populate \.agents\/CODEMAP\.md, ARCHITECTURE\.md, and \.agents\/PROJECT\.MD/, 'the pickup template its onboarding item' );
     return 1;
 }
 

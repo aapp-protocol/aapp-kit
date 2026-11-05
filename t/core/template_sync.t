@@ -255,7 +255,7 @@ sub test_init_installs_start_skill_and_onboarding
     my ($self) = @_;
     $self->file_exists_or_die('.agents/skills/aapp/SKILL.md');
     $self->true_or_die( -e '.claude/skills/aapp/SKILL.md', 'the skill is linked for Claude' );
-    my ($item) = grep { index( $_, 'Onboarding:' ) >= 0 } split( /\n/, text('.plans/pickup.md') );
+    my ($item) = grep { index( $_, 'Onboarding' ) >= 0 } split( /\n/, text('.plans/pickup.md') );
     $item //= '';
     $self->true_or_die( index( lc($item), lc($_) ) >= 0, "the onboarding item names $_", $item )
         for '.agents/CODEMAP.md', 'ARCHITECTURE.md', '.agents/PROJECT.MD', 'placeholder', 'entry point';

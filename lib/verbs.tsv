@@ -15,6 +15,7 @@ commit	daily	yes	Plan-bound commit helper: commit code, add attribution, record 
 active	daily	yes	Display or manage active execution plan buffer (swap, clear)	lib/docs/verbs/active.md
 note	daily	yes	Inspect, stage, push, or pull general and AI Git notes	lib/docs/verbs/note.md
 issue	daily	yes	Log, fix, close, withdraw and list issues	lib/docs/verbs/issue.md
+pickup	daily	yes	Manage pickup queue ideas with triage, dynamic categories, and promotion	lib/docs/verbs/pickup.md
 offline	daily	yes	Stage issues and draft plans in .offline while the provider is unreachable; publish them	lib/docs/verbs/offline.md
 companion	daily	yes	Manage companion repositories for cross-repo co-development	lib/docs/verbs/companion.md
 test	setup	yes	Run automated test suites across all kit components with aggregation	lib/docs/verbs/test.md

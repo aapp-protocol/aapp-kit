@@ -714,7 +714,17 @@ sub _collect_pickup
         next if $content =~ /\[Feature or Problem Title\]/ || $content =~ /\[[xX]\]/;
         $total++;
 
-        my ( $title, $text ) = AAPP::Text::pickup_entry_split($line);
+        require AAPP::Pickup;
+        my $p = AAPP::Pickup::parse_line($line, "$ctx->{plans_dir}/pickup");
+        my ( $title, $text, $age );
+        if ($p) {
+            $title = $p->{title};
+            $text  = $p->{description};
+            $age   = AAPP::Pickup::calculate_age($p->{date});
+        } else {
+            ( $title, $text ) = AAPP::Text::pickup_entry_split($line);
+            $title = undef if defined $title && $title eq "";
+        }
         $title = undef if defined $title && $title eq '';
 
         # Files mentioned
@@ -736,7 +746,7 @@ sub _collect_pickup
             push @items, {
                 title => $title,
                 text  => $text,
-                files => \@files,
+                files => \@files, age => $age,
             };
         }
     }
@@ -1025,6 +1035,9 @@ sub _render_terminal
                     foreach my $l ( AAPP::Text::out_wrap( "- [ ] $cut_txt", 2, 8, $width ) ) {
                         print "$l\n";
                     }
+                }
+                if ( defined $item->{age} && $item->{age} ne "" ) {
+                    print "        age: $item->{age}\n";
                 }
                 foreach my $f ( @{ $item->{files} } ) {
                     print "        files: $f\n";

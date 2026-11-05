@@ -109,6 +109,10 @@ sub out_cut
 sub pickup_entry_split
 {
     my ($line) = @_;
+    require AAPP::Pickup;
+    if ( my $p = AAPP::Pickup::parse_line($line) ) {
+        return ( $p->{title}, $p->{description} );
+    }
     chomp($line);
     $line =~ s/^\s*[-*+]\s+\[[ xX]?\]\s*//;
     $line =~ s/\s+$//;
@@ -149,6 +153,15 @@ sub pickup_title_max
 sub pickup_entry_files
 {
     my ($text) = @_;
+    require AAPP::Pickup;
+    if ( my $p = AAPP::Pickup::parse_line($text) ) {
+        if ( $p->{file} ne "" ) {
+            my $f = $p->{file};
+            $f = ".plans/pickup/$f" unless $f =~ m{^\.plans/pickup/};
+            return ($f);
+        }
+        $text = $p->{description};
+    }
     my @files;
     while ( $text =~ m{(\.plans/pickup/[^\]\[\s`'"(),;<>]+)}g ) {
         my $path = $1;

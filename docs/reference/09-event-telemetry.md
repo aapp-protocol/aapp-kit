@@ -220,6 +220,31 @@ Dispatched after worktree synchronization completes with remote.
 | `remote` | string | remote repository name |
 | `worktrees` | list | list of worktrees synchronized |
 
+### 15. `pre-pickup` and `post-pickup`
+Observer and gate lifecycle hooks dispatched across pickup operations (`list`, `categories`, `add`, `edit`, `delete`, `draft`, `commit`).
+
+#### `pre-pickup` (Gate)
+Dispatched before mutating operations (`add`, `edit`, `delete`, `draft`, `commit`). Non-zero exit vetoes the operation.
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `command` | string | `"pickup"` |
+| `event` | string | action name (`"add"`, `"edit"`, `"delete"`, `"draft"`, `"commit"`) |
+| `args` | list | command line arguments passed to the action |
+
+#### `post-pickup` (Observer)
+Dispatched after any pickup operation completes.
+
+| Operation | `event` | Additional Fields in `data` |
+| :--- | :--- | :--- |
+| List | `"list"` | `shown` (number), `total` (number) |
+| Categories | `"categories"` | `total_categories` (number) |
+| Add | `"add"` | `commit` (string SHA), `idea` (object: `date`, `title`, `file`, `description`) |
+| Edit | `"edit"` | `commit` (string SHA), `idea` (object) |
+| Delete | `"delete"` | `commit` (string SHA), `idea` (object) |
+| Draft | `"draft"` | `target` (string: `"plan"` or `"issue"`), `commit` (string SHA), `plan_id` or `issue_id` |
+| Commit | `"commit"` | `commit` (string SHA), `message` (string) |
+
 **Settings on this page:** [Hooks & Plugins](03-configuration-matrix.md#hooks--plugins)
 
 ---

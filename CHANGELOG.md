@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - slim the test suites to verb behaviour and core wrappers, fold `#nnn` regressions into behaviour tests, and add `lib/docs/core/` contracts (P-113) (`P-113`)
 
 ### Added
+- `aapp pickup` CLI suite with a 4-field ledger line (`Date : Title : file : description`), dynamic category discovery under `sort/`, flagless `stdin` JSON ingress, age sorting/triage, and atomic `draft` promotion bridge (`P-142`)
 - update test engine `AAPP::Tests` with event log byte-offset slicing, assertion helpers, and action execution; create `AAPP::TestRepo` to build the single prepared repository (`P-136`)
 - `aapp review` verb and `/aapp-review` skill: an RFC drafted from a template, signed implementation findings in a plan's §7 and their follow-up fixes in §8 (`P-138`)
 - a reference page for group amendments: requests, approval, the amendment commit and request states (`docs/reference/20-group-amendments.md`)

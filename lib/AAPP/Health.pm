@@ -604,7 +604,15 @@ sub check_pickup_entries
         if ( $line !~ /^- \[ \] / ) {
             next;
         }
-        my ( $title, $text ) = AAPP::Text::pickup_entry_split($line);
+        require AAPP::Pickup;
+        my $p = AAPP::Pickup::parse_line($line, "$dir/pickup");
+        my ( $title, $text );
+        if ($p) {
+            $title = $p->{title};
+            $text  = $p->{description};
+        } else {
+            ( $title, $text ) = AAPP::Text::pickup_entry_split($line);
+        }
         if ( $title eq '' ) {
             AAPP::Logger::print_msg( 'ERROR', "[Pickup] Line $n has no title; write it as $form: $line" );
             $bad++;

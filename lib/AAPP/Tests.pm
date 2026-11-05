@@ -47,6 +47,7 @@ our %LIBRARIES = (
     commit_engine   => 'AAPP::CommitEngine',
     rebase          => 'AAPP::Rebase',
     health          => 'AAPP::Health',
+    pickup          => 'AAPP::Pickup',
     aapp_lib        => 'lib/aapp-lib.sh',
     hook_dispatcher => 'AAPP::HookDispatcher',
     attribution     => 'AAPP::Attribution',
@@ -94,6 +95,7 @@ our %POOLS = (
     'core/integrate'      => ['K'],
     'core/rebase'         => ['K'],
     'core/worktree_hooks' => ['K'],
+    'verb/pickup'         => ['L'],
 );
 
 # The folder of a sandbox holding the run's prepared repository (repo/, origin.git, comp-*, edges/).

@@ -195,6 +195,7 @@ Every chore has a verb; use it instead of editing ledgers or running git on `.pl
 | `aapp active` | — | Show or set the active plan buffer. |
 | `aapp note` | — | Stage, inspect, push, or pull git notes. |
 | `aapp issue` | `/aapp-fix` | Issue lane: `log` records an issue; `list` shows open issues; `queue` clears for work (human only); `hotfix` logs a blocker; `fix` opens mini plan in `.workspace/fix-<num>`; `close` closes fixed issue. |
+| `aapp pickup` | — | Manage pickup ideas queue: `list`, `add`, `edit`, `delete`, `categories`, `draft`, `commit`. |
 | `aapp offline` | — | Inspect or sync items staged in `.offline` while remote provider is unreachable. |
 | `aapp pause` | `/aapp-pause` | Emergency brake: `on` quarantines work into stashes; `off` (or `resume`) unpauses. |
 | `aapp release` | `/aapp-release` | Milestone release verification and changelog rollup. |
