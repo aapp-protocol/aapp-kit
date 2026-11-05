@@ -5,7 +5,7 @@
 * **Changelog:** Added: pluggable external governance protocol, configurable HITL lifecycle enforcement, and dynamic CLI prompt steering with structured telemetry
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🔷 Frozen
+* **Status:** 📝 Refining
 * **Base:** none
 * **Group:** P-111
 * **Commits:** none
