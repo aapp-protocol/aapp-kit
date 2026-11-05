@@ -8,11 +8,11 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `e04770b` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P119 (plan/P119-perl-plan-lifecycle)
 * **Group:** P-111
-* **Commits:** `d0c46a5` (plan/P119-perl-plan-lifecycle), `0974d26` (plan/P119-perl-plan-lifecycle), `8448d7f` (plan/P119-perl-plan-lifecycle), `b1ec134` (plan/P119-perl-plan-lifecycle), `3bcb6af` (plan/P119-perl-plan-lifecycle), `1e1a883` (plan/P119-perl-plan-lifecycle), `b2dc2d7` (plan/P119-perl-plan-lifecycle), `8d622a2` (plan/P119-perl-plan-lifecycle), `8a6cdd2` (plan/P119-perl-plan-lifecycle), `ed58d20` (plan/P119-perl-plan-lifecycle)
+* **Commits:** `f6cf3eb` (feature/perl-port-of-the-kit)
 <!-- AAPP-PROTOCOL:START v1.0.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -208,6 +208,20 @@ The human priority order of plans, mirroring the issue work queue `.plans/issues
 - [ ] `lib/AAPP/Issue.pm` -> `report_unblocked` names `aapp plan rebase` (§2.8).
 - [ ] `docs/reference/10-integration-and-rebase.md` -> Examples use `aapp plan rebase` (§2.8).
 - [ ] `docs/reference/03-configuration-matrix.md` -> `aapp.autoRebase` text names `aapp plan rebase` (§2.8).
+- [x] `lib/AAPP/Tests.pm` -> R101 (by P-119)
+- [x] `lib/AAPP/Constants.pm` -> R102 (by P-119)
+- [x] `t/core/integrate.t` -> R103 (by P-119)
+- [x] `t/core/test_repo.t` -> R104 (by P-119)
+- [x] `t/core/test_repo.t` -> R105 (by P-119)
+- [x] `tests/verbs/plan.sh` -> R106 (by P-119)
+- [x] `tests/verbs/draft.sh` -> R107 (by P-119)
+- [x] `tests/verbs/freeze.sh` -> R108 (by P-119)
+- [x] `tests/verbs/freeze-start.sh` -> R109 (by P-119)
+- [x] `tests/verbs/done.sh` -> R110 (by P-119)
+- [x] `t/core/integrate.t` -> R111 (by P-119)
+- [x] `lib/AAPP/Tests.pm` -> R113 (by P-119)
+- [x] `t/core/integrate.t` -> R114 (by P-119)
+- [x] `lib/AAPP/HookDispatcher.pm` -> R115 (by P-119)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Runner/Plan/Amend.pm` -> Delivered in P-130 (*Perl Amendments Ledger*).
@@ -222,6 +236,22 @@ The human priority order of plans, mirroring the issue work queue `.plans/issues
 - [ ] `lib/docs/verbs/plan-status.md` -> Merged into plan.md by P-147.
 - [ ] `lib/docs/verbs/refine.md` -> Leaves with refine (P-147).
 
+### Amendments
+- R101 2026-11-05 · `lib/AAPP/Tests.pm` · %LIBRARIES group_docs names AAPP::GroupDocs (by P-119, landed `f6cf3eb`)
+- R102 2026-11-05 · `lib/AAPP/Constants.pm` · P-119 plan defaults: plan branch and worktree templates, integrate mode, slug cap (by P-119, landed `f6cf3eb`)
+- R103 2026-11-05 · `t/core/integrate.t` · integrate.t A538: a read-only .plans/done fails the archive (bash and Perl) (by P-119, landed `f6cf3eb`)
+- R104 2026-11-05 · `t/core/test_repo.t` · test_repo.t: the prepared repository seeds the plans queue, not a board (P-119 Task 2.6) (by P-119, landed `f6cf3eb`)
+- R105 2026-11-05 · `t/core/test_repo.t` · test_repo.t pool D: no matrix check; a seeded plans queue holds no plan (P-119 Task 2.6) (by P-119, landed `f6cf3eb`)
+- R106 2026-11-05 · `tests/verbs/plan.sh` · switchboard test accepts the noun-first names (aapp plan status, aapp plan active) (by P-119, landed `f6cf3eb`)
+- R107 2026-11-05 · `tests/verbs/draft.sh` · draft test drops the state_matrix.md check; no plan word writes a board (by P-119, landed `f6cf3eb`)
+- R108 2026-11-05 · `tests/verbs/freeze.sh` · freeze tests drop the state_matrix.md check; the uncommitted-edit hint may name aapp plan commit (by P-119, landed `f6cf3eb`)
+- R109 2026-11-05 · `tests/verbs/freeze-start.sh` · freeze-start test: the uncommitted-edit hint may name aapp plan commit (by P-119, landed `f6cf3eb`)
+- R110 2026-11-05 · `tests/verbs/done.sh` · done test: the matrix-row check leaves; done prunes the plans queue instead (by P-119, landed `f6cf3eb`)
+- R111 2026-11-05 · `t/core/integrate.t` · integrate tests accept 'aapp plan done P-54 integrate' and match 'held by PID' (by P-119, landed `f6cf3eb`)
+- R113 2026-11-05 · `lib/AAPP/Tests.pm` · verb_call runs a plan short form (draft, tdd, freeze, start, freeze-start, done, active, plan-status) through AAPP::Runner::Plan; they and plan leave @BASH_VERBS (by P-119, landed `f6cf3eb`)
+- R114 2026-11-05 · `t/core/integrate.t` · integrate.t hook.dispatch checks name the event as step, not name (name is the handler) (by P-119, landed `f6cf3eb`)
+- R115 2026-11-05 · `lib/AAPP/HookDispatcher.pm` · hook.dispatch status: a failing gate handler is veto for pre-* and failed for on-* (the handler did the step and failed) (by P-119, landed `f6cf3eb`)
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
@@ -230,6 +260,7 @@ The human priority order of plans, mirroring the issue work queue `.plans/issues
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-05:** Plan implementation completed and archived to done/.
 * **2026-11-04:** Deviation (§2.6, Task 3.3): `lib/docs/verbs/plan.md` covers the new words; the moved verbs' contracts merge into it and `matrix.md` goes in P-147, once their bash suites are gone (`tests/verb_contracts_test.sh` ties each suite to its own contract).
 * **2026-11-04:** Deviation (Task 3.5): `refine` and `matrix` stay on `@BASH_VERBS` until P-147; `refine` is never ported (P-111 §2: plan words here, `plan amend` P-130, `issue` words P-117, `pickup commit` P-142). `verb_call` runs the short forms through `AAPP::Runner::Plan` (R113).
 * **2026-11-04:** Deviation: `done` and `abort` call the bash amendments ledger until P-130; the archive subject is `plan(done): archive <id> to done/`; the retry `done <id> integrate` logs `done.done`; `AAPP::TestRepo` deletes `state_matrix.md` (P-147).
