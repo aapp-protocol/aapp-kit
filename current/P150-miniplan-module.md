@@ -8,8 +8,9 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** 🔷 Frozen
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `c8ba698` (feature/perl-port-of-the-kit)
+* **Worktree:** .workspace/P150 (plan/P150-miniplan-module)
 * **Group:** P-111
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -136,6 +137,7 @@ Several mini plans may be open together, each with its own worktree: one issue f
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-06:** Plan activated into ⚡ In Development via start.
 * **2026-11-06:** Plan locked and frozen into 🔷 Frozen via freeze.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-06:** Drafted with the developer from the P-130 review: the mini plan shared by the issue lane and `land now` amendments, several at once, named by issue or request.
