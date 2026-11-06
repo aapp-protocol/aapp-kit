@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #222 | `Low` | `CORE` | 2026-11-06 | `lib/AAPP/Runner/Issue/Fix.pm` | Fix.pm opens its fix mini plan inline instead of AAPP::MiniPlan::open_plan |  | 🟡 `Incubated` |  |
 | #220 | `Medium` | `BUG` | 2026-11-06 | `lib/AAPP/Runner/Plan/Commit.pm` | aapp plan commit refuses an edit of a group's Members & Order list while the group is in development; the order list has no gate (the bash refine allows it) |  | 🟡 `Incubated` |  |
 | #219 | `Medium` | `GAP` | 2026-11-05 | `lib/cmd_commit.sh` | aapp commit's plan(record) commit stages the whole plan file, so an uncommitted header edit of a plan in development lands with it although plan commit refuses that edit |  | 🟡 `Incubated` |  |
 | #218 | `Medium` | `BUG` | 2026-11-05 | `lib/aapp-lib.sh` | LEDGER_RESOLVED_ROW_RE matches the check-mark glyph or the status word anywhere in an issue row, so a symptom or note naming them refuses the commit; the status should match by the Status cell's name only | [P-149](current/P149-ledger-status-by-name.md) | 🔵 `Planned` |  |
