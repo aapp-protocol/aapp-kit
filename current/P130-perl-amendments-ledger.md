@@ -167,27 +167,27 @@ The amendment words of the bash `refine` (`request`, `approve`, `refuse`, `decis
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: The safety net
-- [ ] Task 1.1: Run the bash suites against the ported Perl verbs and list the assertions §2.0–2.7 contradict; each is adapted in the commit of the change that contradicts it (§2.8), no test added.
+- [x] Task 1.1: Run the bash suites against the ported Perl verbs and list the assertions §2.0–2.7 contradict; each is adapted in the commit of the change that contradicts it (§2.8), no test added.
 
 ### Phase 2: Dual-Scope Runner & Claims
-- [ ] Task 2.0: Implement `aapp plan amend` CLI router in `lib/AAPP/Runner/Plan/Amend.pm` supporting both `aapp plan amend <plan-id>` (plan scope) and `aapp plan amend group <group-id>` (group scope) with tolerant ID parsing (`73`, `R73`, `r73`) and batch approvals (`73..78`, `all`).
-- [ ] Task 2.1: Plan-level deviations (`deviation "<why>" [file <path>]`), group-level requests, and the file requests of a plan in no group in its own `### Amendments`; mandatory why enforcement (§2.1, §2.2).
-- [ ] Task 2.2: The one reader of claims in `AAPP::State` (`claims_for_path`), consulted by `approve`, `start`/`freeze-start`, `WriteGuard`, and `PreCommit` (§2.3).
-- [ ] Task 2.3: `commit … amendment <n>` in `AAPP::Runner::Commit` with no `bash_call`: `with done` on the requester's branch, `land now` through an amendment mini plan (`AAPP::MiniPlan`); P-129's replay path leaves (§2.4).
-- [ ] Task 2.5: A request for a held file waits, named in `aapp status`; the freeing `done` or landing tells the lowest waiting R (§2.4.4).
-- [ ] Task 2.4: The bash `refine` amendment words and `plan-status <amend-id>` leave `lib/cmd_plan.sh` (§2.10).
+- [x] Task 2.0: Implement `aapp plan amend` CLI router in `lib/AAPP/Runner/Plan/Amend.pm` supporting both `aapp plan amend <plan-id>` (plan scope) and `aapp plan amend group <group-id>` (group scope) with tolerant ID parsing (`73`, `R73`, `r73`) and batch approvals (`73..78`, `all`).
+- [x] Task 2.1: Plan-level deviations (`deviation "<why>" [file <path>]`), group-level requests, and the file requests of a plan in no group in its own `### Amendments`; mandatory why enforcement (§2.1, §2.2).
+- [x] Task 2.2: The one reader of claims in `AAPP::State` (`claims_for_path`), consulted by `approve`, `start`/`freeze-start`, `WriteGuard`, and `PreCommit` (§2.3).
+- [x] Task 2.3: `commit … amendment <n>` in `AAPP::Runner::Commit` with no `bash_call`: `with done` on the requester's branch, `land now` through an amendment mini plan (`AAPP::MiniPlan`); P-129's replay path leaves (§2.4).
+- [x] Task 2.5: A request for a held file waits, named in `aapp status`; the freeing `done` or landing tells the lowest waiting R (§2.4.4).
+- [x] Task 2.4: The bash `refine` amendment words and `plan-status <amend-id>` leave `lib/cmd_plan.sh` (§2.10).
 
 ### Phase 3: Embedded Group Ledger & Parent Rebase
-- [ ] Task 3.1: Embed `## 📋 Amendments Ledger` into `templates/group-template.md` and retire `templates/amendments-template.md`; zero worktrees provisioned for the group plan or its amendments (§2.5).
+- [x] Task 3.1: Embed `## 📋 Amendments Ledger` into `templates/group-template.md` and retire `templates/amendments-template.md`; zero worktrees provisioned for the group plan or its amendments (§2.5).
 - [ ] Task 3.2: A member drafted or moved into a group in development writes its R line with its why into the group plan's ledger (§2.7).
-- [ ] Task 3.3: `decision` applies approved group plan corrections to any section except §4, verified by the design lock (`PreCommit`) with its matching D-line (§2.6).
+- [x] Task 3.3: `decision` applies approved group plan corrections to any section except §4, verified by the design lock (`PreCommit`) with its matching D-line (§2.6).
 - [ ] Task 3.4: The kit's readers of the amendments member read the group plan's ledger (§2.5.5).
-- [ ] Task 3.5: Governance through P-131's `check_gate` (`verify_amendment`); the strict-mode join R-line (§2.6.3, §2.7).
+- [x] Task 3.5: Governance through P-131's `check_gate` (`verify_amendment`); the strict-mode join R-line (§2.6.3, §2.7).
 - [ ] Task 3.6: Last: P-112's rows move into P-111's ledger in one plans commit, and P-112 is archived (§2.5.4). Rows still `approved` for plans already done (R26–R38, R57–R58, R65–R69, R112) are settled first, closed or refused with the developer, so no stale claim moves.
 
 ### Phase 4: Verification & Documentation
 - [ ] Task 4.1: `./aapp test strict quiet` and `t/test-run strict quiet` green; adapt bash assertions in `tests/verbs/refine.sh` (lines 421–504) and `tests/verbs/done.sh`.
-- [ ] Task 4.2: Contracts (`lib/docs/verbs/plan.md`, `commit.md`), `templates/group-template.md`, and `templates/AGENTS.md`.
+- [x] Task 4.2: Contracts (`lib/docs/verbs/plan.md`, `commit.md`), `templates/group-template.md`, and `templates/AGENTS.md`.
 - [ ] Task 4.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
