@@ -116,11 +116,11 @@ aapp plan amend group <group-id> status [json]
 `AAPP::State` exposes a single authoritative method (`claims_for_path($path)`). It replaces the four copies of the check: the inline scans in `AAPP::Hooks::WriteGuard` and `AAPP::Hooks::PreCommit`, the bash `_amend_check_file`, and the `start` / `freeze-start` disjointness gate. It:
 - Queries design targets (§4) of all active plans across all worktrees.
 - Queries all approved, uncommitted requests in `## 📋 Amendments Ledger` of all active group plans in `current/`, and in the `### Amendments` of every plan in no group.
-- `approve`, `start` / `freeze-start` (disjointness gate), `WriteGuard`, and `PreCommit` all consult this single reader. An approved request holds a file against every other plan and group until it lands (§2.4).
+- `approve`, `start` / `freeze-start` (disjointness gate), `WriteGuard`, and `PreCommit` all consult this single reader. A request holds its file against every other plan and group until it is `closed` (§2.4); while held, the requester's own plan may request the file again. Claims are read from the ledger states (`approved`, `committed`, `landed`), never from Target Files lines.
 
 ### 2.4 A File Request Is a One-Time Lease
-1. **`with done` (the default):** the requester's one commit `aapp commit "<msg>" amendment <n>` stays on its branch and lands with `aapp plan done`. The file is held from approval until then.
-2. **`land now` (deliberate):** chosen by the developer, an orchestrator, or agents that agree. The requester may ask for it (`request … land now`); only the approval sets it (`approve <n> land now`; under `strict`, through the handler). The change is made in an amendment mini plan (`AAPP::MiniPlan`, P-150): its worktree `.workspace/amend-<group>-R<n>`, cut from the parent's tip, R<n>'s file its only declared file. Its one commit lands on the parent under the `integrate/<parent>` lock; the ledger marks R<n> `landed \`<sha>\`` and the owner's `### Amendments` gains its line in one plans commit; the requester is rebased through `AAPP::Rebase`, and the members whose branch lacks the new tip are named with `aapp plan rebase <id>`. The file is free again. Made from the parent's tip, the change can only depend on what the parent has.
+1. **`with done` (the default):** the requester's one commit `aapp commit "<msg>" amendment <n>` stays on its branch (`committed`) and lands with `aapp plan done`, which closes R<n> (`closed · landed \`<sha>\``). The file is held from approval until then.
+2. **`land now` (deliberate):** chosen by the developer, an orchestrator, or agents that agree. The requester may ask for it (`request … land now`); only the approval sets it (`approve <n> land now`; under `strict`, through the handler). The change is made in an amendment mini plan (`AAPP::MiniPlan`, P-150): its worktree `.workspace/amend-<group>-R<n>`, cut from the parent's tip, R<n>'s file its only declared file. Its one commit lands on the parent under the `integrate/<parent>` lock; the mini plan closes R<n> (`closed · landed \`<sha>\``) and the owner's `### Amendments` gains its line in one plans commit; the requester is rebased through `AAPP::Rebase`, and the members whose branch lacks the new tip are named with `aapp plan rebase <id>`. The file is free again. Made from the parent's tip, the change can only depend on what the parent has.
 3. **One landing path:** P-129's replay of the requester's commit onto the parent leaves; every landing on the parent goes through `AAPP::MiniPlan`.
 4. **A held file:** a request for it is recorded pending and names its holder (`waits for R<n> (P-<id>)`); `aapp status` shows it to both plans and the developer. When the holder's `done` or landing frees the file, the waiting request with the lowest R number is told it can be approved.
 5. No word lands a held `with done` change early.
@@ -182,7 +182,7 @@ The amendment words of the bash `refine` (`request`, `approve`, `refuse`, `decis
 - [ ] Task 3.3: `decision` applies approved group plan corrections to any section except §4, verified by the design lock (`PreCommit`) with its matching D-line (§2.6).
 - [ ] Task 3.4: The kit's readers of the amendments member read the group plan's ledger (§2.5.5).
 - [ ] Task 3.5: Governance through P-131's `check_gate` (`verify_amendment`); the strict-mode join R-line (§2.6.3, §2.7).
-- [ ] Task 3.6: Last: P-112's rows move into P-111's ledger in one plans commit, and P-112 is archived (§2.5.4).
+- [ ] Task 3.6: Last: P-112's rows move into P-111's ledger in one plans commit, and P-112 is archived (§2.5.4). Rows still `approved` for plans already done (R26–R38, R57–R58, R65–R69, R112) are settled first, closed or refused with the developer, so no stale claim moves.
 
 ### Phase 4: Verification & Documentation
 - [ ] Task 4.1: `./aapp test strict quiet` and `t/test-run strict quiet` green; adapt bash assertions in `tests/verbs/refine.sh` (lines 421–504) and `tests/verbs/done.sh`.
@@ -244,6 +244,7 @@ The amendment words of the bash `refine` (`request`, `approve`, `refuse`, `decis
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-06:** With the developer: a claim lasts until `closed` (the requester's `done`, or the `land now` mini plan's landing), read from ledger states.
 * **2026-11-06:** With the developer: a plan in no group requests files in its own ledger; `deviation` logs a departure without rewriting §2, its file optional.
 * **2026-11-06:** Q4 decided with the developer: file requests are leases, `land now` through P-150's mini plan.
 * **2026-11-06:** Aligned with P-119, P-120 and P-146; scope, governance and join rule settled with the developer; Q4 open.
