@@ -15,6 +15,7 @@ use AAPP::Paths ();
 use AAPP::Config ();
 use AAPP::JSON ();
 use AAPP::Logger ();
+use AAPP::MiniPlan ();
 use AAPP::State ();
 
 # Usage     : my $canon = canonicalize_path($path)
@@ -429,11 +430,10 @@ sub run
     }
 
     my @mini_targets;
-    if ( $mini_id =~ /^#/ ) {
-        my $fix_num = $mini_id =~ s/^#//r;
-        my $fix_file = "$plans_dir/current/fix-$fix_num.md";
-        if ( -f $fix_file ) {
-            @mini_targets = AAPP::State::plan_target_paths($fix_file);
+    if ( $mini_id =~ /^#/ || AAPP::MiniPlan::is_mini($mini_id) ) {
+        my $mini_file = AAPP::MiniPlan::binding_file( $plans_dir, $mini_id );
+        if ( defined $mini_file ) {
+            @mini_targets = AAPP::State::plan_target_paths($mini_file);
         }
     }
 

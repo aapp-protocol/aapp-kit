@@ -13,6 +13,7 @@ use AAPP::HookDispatcher ();
 use AAPP::Issue          ();
 use AAPP::JSON           ();
 use AAPP::Logger         ();
+use AAPP::MiniPlan       ();
 use AAPP::Paths          ();
 use AAPP::Rebase         ();
 use AAPP::State          ();
@@ -54,8 +55,14 @@ sub run
         AAPP::Logger::print_msg( 'ERROR', "No plan is bound in this worktree; a hotfix is raised from the plan it blocks ('aapp active <id>')." );
         return RETURN_FAIL;
     }
-    if ( $bound =~ /^#(.*)$/ ) {
-        AAPP::Logger::print_msg( 'ERROR', "A mini plan (#$1) is bound here; raise the hotfix from the plan it blocks." );
+    my $mini;
+    if ( $bound =~ /^#/ ) {
+        $mini = $bound;
+    } elsif ( AAPP::MiniPlan::is_mini($bound) ) {
+        $mini = AAPP::MiniPlan::of_name($bound)->{label};
+    }
+    if ( defined $mini ) {
+        AAPP::Logger::print_msg( 'ERROR', "A mini plan ($mini) is bound here; raise the hotfix from the plan it blocks." );
         return RETURN_FAIL;
     }
     my $pf = AAPP::Issue::plan_file_for( $plans, $bound );

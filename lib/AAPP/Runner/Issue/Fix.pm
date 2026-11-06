@@ -13,6 +13,7 @@ use AAPP::HookDispatcher ();
 use AAPP::Issue          ();
 use AAPP::JSON           ();
 use AAPP::Logger         ();
+use AAPP::MiniPlan       ();
 use AAPP::Paths          ();
 use AAPP::Plan           ();
 use AAPP::State          ();
@@ -70,7 +71,7 @@ sub run
             return RETURN_FAIL;
         }
     }
-    if ( defined $n && -f "$plans/current/fix-$n.md" ) {
+    if ( defined $n && -f "$plans/" . AAPP::MiniPlan::mini( 'issue', $n )->{file_rel} ) {
         return _add_files( $plans, $n, $opt );
     }
     if ( defined $n && !grep { $_ eq $n } AAPP::State::roadmap_blockers(), AAPP::State::roadmap_queued() ) {
@@ -177,8 +178,9 @@ sub _add_files
         || AAPP::Issue::check_collisions( $plans, $n, $opt->{force}, map { $_->[0] } @files ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
-    my $mp      = "$plans/current/fix-$n.md";
-    my @entries = AAPP::Issue::mini_entries($mp);
+    my $m       = AAPP::MiniPlan::mini( 'issue', $n );
+    my $mp      = "$plans/$m->{file_rel}";
+    my @entries = AAPP::MiniPlan::entries($mp);
     my %have    = map { ( split( /\t/, $_ ) )[0] => 1 } @entries;
     foreach my $f (@files) {
         if ( !$have{ $f->[0] }++ ) {
@@ -197,7 +199,7 @@ sub _add_files
     AAPP::Plan::write_plan_field( $mp, 'Base', $keep{Base}, 'Status' )         if defined $keep{Base};
     AAPP::Plan::write_plan_field( $mp, 'Worktree', $keep{Worktree}, defined $keep{Base} ? 'Base' : 'Status' ) if defined $keep{Worktree};
     AAPP::Plan::write_plan_field( $mp, 'Group', $keep{Group}, 'Worktree' )     if defined $keep{Group};
-    if ( AAPP::CommitEngine::plans_commit( "fix(files): #$n", "current/fix-$n.md" ) != RETURN_OK ) {
+    if ( AAPP::CommitEngine::plans_commit( "fix(files): #$n", $m->{file_rel} ) != RETURN_OK ) {
         return RETURN_ERROR;
     }
     AAPP::Logger::print_msg( 'NOTICE', "#$n: files added (" . join( ' ', map { $_->[0] } @files ) . ').' );
@@ -340,7 +342,8 @@ sub _next
 sub _start
 {
     my ( $plans, $n, $fixbr, $gone, $gfile, $gbr, $asked_branch, $entries, $bare ) = @_;
-    my $gwt = AAPP::Issue::fix_worktree( $n, $fixbr );
+    my $m   = AAPP::MiniPlan::mini( 'issue', $n );
+    my $gwt = AAPP::MiniPlan::worktree( $m, $fixbr, 'Issue' );
     if ( !defined $gwt ) {
         AAPP::Issue::issue_unlock();
         return RETURN_ERROR;
@@ -356,17 +359,17 @@ sub _start
         AAPP::Issue::issue_unlock();
         return RETURN_ERROR;
     }
-    my @paths = ("current/fix-$n.md");
+    my @paths = ( $m->{file_rel} );
     foreach my $lp ( AAPP::State::ledger_commit_paths('issues') ) {
         my ( undef, $st ) = AAPP::Paths::git_capture( '-C', $plans, 'status', '--porcelain', '--', $lp );
         push @paths, $lp if $st ne '';
     }
-    my $mp = "$plans/current/fix-$n.md";
+    my $mp = "$plans/$m->{file_rel}";
     AAPP::Issue::write_mini( $plans, $n, '', @{$entries} );
-    my ( undef, $short ) = AAPP::Paths::git_capture( 'rev-parse', '--short', "fix/$n" );
+    my ( undef, $short ) = AAPP::Paths::git_capture( 'rev-parse', '--short', $m->{branch} );
     chomp $short;
     AAPP::Plan::write_plan_field( $mp, 'Base', "`$short` ($fixbr)", 'Status' );
-    AAPP::Plan::write_plan_field( $mp, 'Worktree', ".workspace/fix-$n (fix/$n)", 'Base' );
+    AAPP::Plan::write_plan_field( $mp, 'Worktree', "$m->{wt_rel} ($m->{branch})", 'Base' );
     my $owner = '';
     if ( defined $gfile ) {
         $owner = AAPP::State::plan_field( $gfile, 'Plan ID' ) // '';
@@ -386,10 +389,10 @@ sub _start
     }
     AAPP::Issue::issue_unlock();
     AAPP::Logger::print_msg( 'NOTICE', "Fixing #$n" . ( $owner ne '' ? " for group $owner" : '' )
-        . " in .workspace/fix-$n (fix/$n from $fixbr, files: @{$bare}). Work and 'aapp commit' there; 'aapp issue close $n' lands it on $fixbr as one commit." );
+        . " in $m->{wt_rel} ($m->{branch} from $fixbr, files: @{$bare}). Work and 'aapp commit' there; '$m->{retry}' lands it on $fixbr as one commit." );
     AAPP::Issue::group_hint( $plans, @{$bare} ) if $owner eq '';
     AAPP::HookDispatcher::dispatch_hook( 'post-issue', '{"command": "issue", "event": "fix", "issue_id": ' . AAPP::JSON::json_str("#$n")
-        . ', "worktree": ' . AAPP::JSON::json_str($gwt) . ', "branch": ' . AAPP::JSON::json_str("fix/$n") . '}' );
+        . ', "worktree": ' . AAPP::JSON::json_str($gwt) . ', "branch": ' . AAPP::JSON::json_str( $m->{branch} ) . '}' );
     AAPP::Issue::fix_handover($n);
     return RETURN_OK;
 }

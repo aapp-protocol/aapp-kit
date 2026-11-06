@@ -16,6 +16,7 @@ use AAPP::Config ();
 use AAPP::Text ();
 use AAPP::JSON ();
 use AAPP::Logger ();
+use AAPP::MiniPlan ();
 use AAPP::State ();
 use AAPP::Health ();
 
@@ -482,7 +483,7 @@ sub run
         # Query plans held across other worktrees (fail closed on failure, no eval swallow)
         my @held = AAPP::State::held_plans();
         opendir( my $dh, "$plans_dir/current" );
-        my @pfs = sort grep { /\.md$/ && !/^(?:000-|fix-)/ } readdir($dh);
+        my @pfs = sort grep { /\.md$/ && !/^000-/ && !AAPP::MiniPlan::is_mini($_) } readdir($dh);
         closedir($dh);
 
         my @dev_plans;
@@ -674,9 +675,12 @@ sub run
         # Check mini plan exemption
         my @mini_targets;
         if ( $designated_id ne '' ) {
-            my $mini_id = $designated_id;
-            if ( $mini_id =~ /^#([0-9]+)$/ && -f "$plans_dir/current/fix-$1.md" ) {
-                @mini_targets = AAPP::State::plan_target_paths("$plans_dir/current/fix-$1.md");
+            my $mini_file;
+            if ( $designated_id =~ /^#[0-9]+$/ || AAPP::MiniPlan::is_mini($designated_id) ) {
+                $mini_file = AAPP::MiniPlan::binding_file( $plans_dir, $designated_id );
+            }
+            if ( defined $mini_file ) {
+                @mini_targets = AAPP::State::plan_target_paths($mini_file);
             }
         }
 
@@ -821,7 +825,7 @@ sub run
     foreach my $staged (@staged_files) {
         next unless $staged =~ m{^\.plans/(?:current|done)/([^/]+)\.md$};
         my $stem = $1;
-        next if $stem =~ /^(?:000-|fix-)/;
+        next if $stem =~ /^000-/ || AAPP::MiniPlan::is_mini($stem);
 
         # Query HEAD content of staged plan file safely via git show
         my ( $h_ok, $head_content ) = AAPP::Paths::git_capture('show', "HEAD:$staged");

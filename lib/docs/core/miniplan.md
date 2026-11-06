@@ -1,0 +1,30 @@
+# miniplan
+
+`AAPP::MiniPlan` (`lib/AAPP/MiniPlan.pm`): a mini plan is a temporary plan in `current/` with its own worktree, cut from the branch it lands on, that ends as one commit on that branch. Several may be open at once, each with its own names. Kinds: an issue fix (key: the issue's id body, `221`) and an amendment (key: the ledger owner and the request, `P111-R125`). The issue lane keeps its own rules (one fix at a time, the fix limits) and calls this module for the rest.
+
+- `mini($kind, $key)`: the names, all derived from kind and key:
+
+  | Kind | Mini plan | Worktree | Branch | Label | Binding |
+  |---|---|---|---|---|---|
+  | `issue` | `current/fix-<n>.md` | `.workspace/fix-<n>` | `fix/<n>` | `#<n>` | `#<n>` |
+  | `amendment` | `current/amend-<owner>-R<n>.md` | `.workspace/amend-<owner>-R<n>` | `amend/<owner>-R<n>` | `R<n> (P-<owner>)` | `amend-<owner>-R<n>` |
+
+  An unknown kind or an empty key gives undef.
+- `of_name($name_or_path)`: the mini plan a file name stands for; undef for any other name. `is_mini($name_or_path)`: the one matcher, of any kind.
+- `open_keys($plans_dir[, $kind])`: the keys of the open mini plans of a kind (all kinds without one), in name order.
+- `binding_file($plans_dir, $binding)`: the mini plan a worktree's binding names, when its file is in `current/`.
+- `write_file($file, \@head, $note, @entries)` / `entries($mini_plan)`: writes a mini plan (head lines, In Development, no commits, the note, the Target Files `'<path>'` or `"<path>\t<why>"`) through a temporary file; reads its Target Files back from disk.
+- `worktree($m, $from_branch, $label)` / `drop_worktree($worktree, $branch)`: the worktree on its branch, cut from the branch it lands on, with the kit links; removed with its links and branch.
+- `discard($plans_dir, $m, $subject)`: its worktree and branch when recorded, and its file, dropped in one plans commit.
+- `changes($mini_plan, $target)` / `undeclared($mini_plan, $target, @also_known)`: the files it changed since it left its target (`CHANGELOG.md` not counted); those neither its Target Files nor `@also_known` name.
+- `squash(...)` / `land($m, $mini_plan, $target, $subject, $entry)`: under the target's integration lock, its branch is rebased when the target moved (`AAPP::Rebase`), squashed into one commit with the subject given, the target fast-forwarded, the worktree and branch dropped. A refusal leaves both unchanged and names `$m`'s label, branch, worktree and retry command.
+
+The hooks read mini plans on every call; `AAPP::Plan`, `AAPP::Rebase` and `AAPP::CommitEngine` are loaded only by the subs that land or commit.
+
+## Tests
+Run: `t/test-run miniplan`
+
+- `t/core/miniplan.t::test_names_per_kind` -> an issue and an amendment get their file, worktree, branch, label and binding; a name maps back to its mini plan; an unknown kind or an empty key gives none
+- `t/core/miniplan.t::test_matcher_knows_mini_plans_only` -> fix and amendment names match, with or without a folder; plan, register and look-alike names do not
+- `t/core/miniplan.t::test_two_kinds_open_at_once` -> an issue fix and an amendment are open together, each in its own worktree on its own branch; each kind lists its own key and each binding finds its file
+- `t/core/miniplan.t::test_discard_drops_worktree_branch_and_file` -> discarding one mini plan removes its worktree, its branch and its file in one plans commit and leaves the other open

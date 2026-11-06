@@ -12,6 +12,7 @@ use AAPP::Constants qw(RETURN_OK RETURN_ERROR RETURN_FAIL);
 use AAPP::Paths ();
 use AAPP::Config ();
 use AAPP::Logger ();
+use AAPP::MiniPlan ();
 use AAPP::State ();
 use AAPP::CommitEngine ();
 
@@ -59,9 +60,8 @@ sub run
     return 0 unless defined $plans_dir && -d "$plans_dir/current";
 
     my $plan_file = '';
-    if ( $bound =~ /^#([0-9]+)$/ ) {
-        my $num = $1;
-        $plan_file = "$plans_dir/current/fix-$num.md" if -f "$plans_dir/current/fix-$num.md";
+    if ( $bound =~ /^#[0-9]+$/ || AAPP::MiniPlan::is_mini($bound) ) {
+        $plan_file = AAPP::MiniPlan::binding_file( $plans_dir, $bound ) // '';
     } else {
         opendir( my $dh, "$plans_dir/current" ) or return 0;
         my @files = sort readdir($dh);
@@ -69,7 +69,7 @@ sub run
 
         foreach my $f (@files) {
             next unless $f =~ /\.md$/;
-            next if $f =~ /^(?:000-|fix-)/;
+            next if $f =~ /^000-/ || AAPP::MiniPlan::is_mini($f);
             my $pf = "$plans_dir/current/$f";
             my $b = File::Basename::basename( $pf, '.md' );
             my $pid = AAPP::State::plan_id($pf) // '';

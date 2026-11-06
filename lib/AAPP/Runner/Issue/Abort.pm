@@ -10,6 +10,7 @@ use AAPP::HookDispatcher ();
 use AAPP::Issue          ();
 use AAPP::JSON           ();
 use AAPP::Logger         ();
+use AAPP::MiniPlan       ();
 use AAPP::State          ();
 
 our $USAGE = 'aapp issue abort <num> [reason "<text>"] [keep-branch] [force] [force-cleanup] [confirm]';
@@ -60,7 +61,7 @@ sub run
         return RETURN_FAIL;
     }
     my $plans = AAPP::State::plans_root();
-    my $mp    = "$plans/current/fix-$n.md";
+    my $mp    = "$plans/" . AAPP::MiniPlan::mini( 'issue', $n )->{file_rel};
     if ( -f $mp && AAPP::State::plan_commits($mp) ) {
         AAPP::Logger::print_msg( 'ERROR', "#${n}'s fix has recorded commits: the fix is made. Close the issue with 'aapp issue close $n'." );
         return RETURN_FAIL;

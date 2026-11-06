@@ -9,6 +9,7 @@ use IPC::Open2 ();
 use AAPP::Constants qw(RETURN_OK);
 use AAPP::Config ();
 use AAPP::Logger ();
+use AAPP::MiniPlan ();
 use AAPP::Paths ();
 use AAPP::State ();
 use AAPP::Text ();
@@ -252,12 +253,12 @@ sub check_taxonomy_and_schema
 }
 
 # Usage     : my @plans = _plans_in($dir, $skip_fix)
-# Purpose   : The plan files directly in a folder (not 000- registers; not fix- mini plans when asked), sorted.
+# Purpose   : The plan files directly in a folder (not 000- registers; not mini plans when asked), sorted.
 # Returns   : List of paths.
 sub _plans_in
 {
     my ( $dir, $skip_fix ) = @_;
-    my @plans = AAPP::Util::plan_sort( grep { -f $_ && $_ !~ m{/000-[^/]*$} && !( $skip_fix && $_ =~ m{/fix-[^/]*$} ) } glob("\Q$dir\E/*.md") );
+    my @plans = AAPP::Util::plan_sort( grep { -f $_ && $_ !~ m{/000-[^/]*$} && !( $skip_fix && AAPP::MiniPlan::is_mini($_) ) } glob("\Q$dir\E/*.md") );
     return @plans;
 }
 

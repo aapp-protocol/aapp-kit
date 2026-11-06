@@ -8,6 +8,7 @@ use 5.026;
 use File::Basename ();
 use AAPP::Config ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::MiniPlan ();
 use AAPP::Plan  ();
 use AAPP::State ();
 
@@ -72,7 +73,7 @@ sub lane_report
     my %bucket = map { $_ => [] } qw(dev frozen incubator unknown);
     foreach my $pf ( AAPP::Plan::current_files() ) {
         my $name = File::Basename::basename($pf);
-        if ( $name =~ /^(?:000-|fix-)/ || $name eq 'plan-template.md' ) {
+        if ( $name =~ /^000-/ || AAPP::MiniPlan::is_mini($name) || $name eq 'plan-template.md' ) {
             next;
         }
         my $entry = AAPP::Plan::id_of($pf) . " ($name)";

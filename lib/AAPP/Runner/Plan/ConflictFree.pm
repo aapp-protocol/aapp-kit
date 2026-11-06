@@ -8,6 +8,7 @@ use 5.026;
 use File::Basename ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 use AAPP::JSON  ();
+use AAPP::MiniPlan ();
 use AAPP::Plan   ();
 use AAPP::Runner ();
 use AAPP::State  ();
@@ -57,7 +58,7 @@ sub run
 # Returns   : List of paths.
 sub _plans
 {
-    return grep { File::Basename::basename($_) !~ /^fix-/ && !AAPP::State::is_group_plan($_) } AAPP::Plan::current_files();
+    return grep { !AAPP::MiniPlan::is_mini($_) && !AAPP::State::is_group_plan($_) } AAPP::Plan::current_files();
 }
 
 # Usage     : my $id = _id($file)

@@ -21,6 +21,7 @@ use AAPP::Health         ();
 use AAPP::HookDispatcher ();
 use AAPP::JSON           ();
 use AAPP::Logger         ();
+use AAPP::MiniPlan       ();
 use AAPP::Paths          ();
 use AAPP::Plan           ();
 use AAPP::Rebase         ();
@@ -1332,9 +1333,9 @@ sub dependent_ids
     my ($plans) = @_;
     my ( @ids, %seen );
     foreach my $pf ( _current_plans($plans) ) {
-        my $base = File::Basename::basename($pf);
-        if ( $base =~ /^fix-/ ) {
-            push @ids, AAPP::State::issue_fix_id($pf);
+        my $m = AAPP::MiniPlan::of_name($pf);
+        if ( defined $m ) {
+            push @ids, AAPP::State::issue_fix_id($pf) if $m->{kind} eq 'issue';
             next;
         }
         push @ids, plan_blocked_ids($pf);
@@ -1493,7 +1494,7 @@ sub _sync_apply
         ledger_drop_row($n);
         $count--;
     }
-    foreach my $pf ( grep { File::Basename::basename($_) !~ /^fix-/ } _current_plans($plans) ) {
+    foreach my $pf ( grep { !AAPP::MiniPlan::is_mini($_) } _current_plans($plans) ) {
         my $t = AAPP::State::issue_id_at_start( AAPP::State::plan_field( $pf, 'Target Issue / Milestone' ) // '' );
         if ( !defined $t || ( AAPP::State::ledger_locate($t) // '' ) ne 'active' ) {
             next;
@@ -2195,7 +2196,7 @@ sub check_collisions
     my ( $plans, $n, $force, @paths ) = @_;
     my $setting = AAPP::Config::get('aapp.fixCollision') // DEFAULT_FIX_COLLISION;
     my @hits;
-    foreach my $pf ( grep { File::Basename::basename($_) !~ /^fix-/ } _current_plans($plans) ) {
+    foreach my $pf ( grep { !AAPP::MiniPlan::is_mini($_) } _current_plans($plans) ) {
         if ( ( AAPP::Config::plan_status_slug($pf) // '' ) ne 'in-development' || AAPP::Config::plan_status_is( $pf, 'blocked' )
             || grep { $_ eq "#$n" } plan_blocked_ids($pf) ) {
             next;
@@ -2222,8 +2223,8 @@ sub check_collisions
 sub open_mini
 {
     my ($plans) = @_;
-    my ($mp) = grep { File::Basename::basename($_) =~ /^fix-/ } _current_plans($plans);
-    return defined $mp ? File::Basename::basename( $mp, '.md' ) =~ s/^fix-//r : undef;
+    my ($n) = AAPP::MiniPlan::open_keys( $plans, 'issue' );
+    return $n;
 }
 
 # Usage     : my @ids = queued_blockers()   /   my @ids = queued_work()
@@ -2249,87 +2250,12 @@ sub _fixable
 sub write_mini
 {
     my ( $plans, $n, $text, @entries ) = @_;
-    my @lines = (
+    my @head = (
         "# 🩹 Issue Fix #$n", "* **Plan ID:** #$n", "* **Target Issue / Milestone:** #$n",
         '* **Changelog:** Fixed:' . ( defined $text && $text ne '' ? " $text" : '' ),
-        '* **Status:** ' . AAPP::Config::plan_status_render('in-development'), '* **Commits:** none', '',
-        "Temporary mini plan (P-52): deleted by `aapp issue close $n`; the issue row is the record.", '',
-        '## 💥 4. Blast Radius & System Boundaries', '', '### 📂 Target Files (Modifications & Additions)',
-        ( map { my ( $p, $why ) = split( /\t/, $_, 2 ); defined $why ? "- [ ] `$p` -> $why" : "- [ ] `$p`" } @entries ),
-        '', '### 🛑 Out of Bounds (Do Not Touch)',
     );
-    return _write( "$plans/current/fix-$n.md", \@lines );
-}
-
-# Usage     : my @entries = mini_entries($mini_plan)
-# Purpose   : The Target Files of a mini plan, as write_mini takes them ('<path>' or "<path>\t<why>").
-# Returns   : List of entries.
-sub mini_entries
-{
-    my ($mp) = @_;
-    my ( $rc, $lines ) = _read($mp);
-    if ( $rc != RETURN_OK ) {
-        return ();
-    }
-    my ( $in, @out ) = (0);
-    foreach my $line ( @{$lines} ) {
-        if ( $line =~ /^###\s*📂\s*Target\s*Files/ ) {
-            $in = 1;
-        } elsif ( $line =~ /^###\s*🛑\s*Out/ ) {
-            $in = 0;
-        } elsif ( $in && $line =~ /^-\s*\[\s*\]\s*`([^`]+)`(?:\s*->\s*(.*))?/ ) {
-            push @out, defined $2 && $2 ne '' ? "$1\t$2" : $1;
-        }
-    }
-    return @out;
-}
-
-# Usage     : my $wt = fix_worktree('12', 'develop')
-# Purpose   : .workspace/fix-<n> on fix/<n>, cut from the branch the fix lands on, with the kit links.
-# Returns   : The worktree path, or undef after an [ ERROR ] line.
-sub fix_worktree
-{
-    my ( $n, $branch ) = @_;
-    my $ref = AAPP::State::branch_ref($branch);
-    if ( !defined $ref ) {
-        AAPP::Logger::print_msg( 'ERROR', "Branch '$branch' does not exist." );
-        return;
-    }
-    my $wt = AAPP::Paths::resolve()->{primary_root} . "/.workspace/fix-$n";
-    my ($has) = AAPP::Paths::git_capture( 'show-ref', '--verify', '--quiet', "refs/heads/fix/$n" );
-    if ( -e $wt || $has ) {
-        AAPP::Logger::print_msg( 'ERROR', ".workspace/fix-$n or branch fix/$n already exists." );
-        return;
-    }
-    my ($added) = AAPP::Paths::git_capture( 'worktree', 'add', '-q', '--no-track', '-b', "fix/$n", $wt, $ref );
-    if ( !$added ) {
-        AAPP::Logger::print_msg( 'ERROR', "Could not add .workspace/fix-$n on fix/$n." );
-        return;
-    }
-    if ( AAPP::Plan::link_kit( $wt, 'Issue', $branch ) != RETURN_OK ) {
-        AAPP::Paths::git_capture( 'worktree', 'remove', '--force', $wt );
-        AAPP::Paths::git_capture( 'branch', '-D', "fix/$n" );
-        return;
-    }
-    return $wt;
-}
-
-# Usage     : drop_fix_worktree($worktree, $branch)
-# Purpose   : Removes a fix's worktree, its kit links and its branch.
-# Returns   : RETURN_OK.
-sub drop_fix_worktree
-{
-    my ( $wt, $branch ) = @_;
-    foreach my $l (qw(.githooks .agents .plans .claude)) {
-        unlink("$wt/$l") if -l "$wt/$l";
-    }
-    if ( !( AAPP::Paths::git_capture( 'worktree', 'remove', '--force', $wt ) )[0] ) {
-        AAPP::Logger::print_msg( 'WARN', "Could not remove $wt; remove it with 'git worktree remove --force $wt'." );
-    }
-    if ( !( AAPP::Paths::git_capture( 'branch', '-D', $branch ) )[0] ) {
-        AAPP::Logger::print_msg( 'WARN', "Could not delete $branch; delete it with 'git branch -D $branch'." );
-    }
-    return RETURN_OK;
+    my $note = "Temporary mini plan (P-52): deleted by `aapp issue close $n`; the issue row is the record.";
+    return AAPP::MiniPlan::write_file( "$plans/" . AAPP::MiniPlan::mini( 'issue', $n )->{file_rel}, \@head, $note, @entries );
 }
 
 # Usage     : my $rc = fix_abort($plans_dir, '12', $force)
@@ -2339,7 +2265,7 @@ sub drop_fix_worktree
 sub fix_abort
 {
     my ( $plans, $n, $force ) = @_;
-    my $mp = "$plans/current/fix-$n.md";
+    my $mp = "$plans/" . AAPP::MiniPlan::mini( 'issue', $n )->{file_rel};
     if ( !-f $mp ) {
         AAPP::Logger::print_msg( 'ERROR', "#$n has no open fix." );
         return RETURN_FAIL;
@@ -2348,12 +2274,7 @@ sub fix_abort
         AAPP::Logger::print_msg( 'ERROR', "#${n}'s fix has recorded commits; close it with 'aapp issue close $n'." );
         return RETURN_FAIL;
     }
-    my ( $rel, $br ) = AAPP::State::plan_worktree($mp);
-    if ( defined $rel ) {
-        drop_fix_worktree( AAPP::Paths::abs_path( $rel, AAPP::Paths::resolve()->{primary_root} ), $br );
-    }
-    unlink($mp);
-    if ( AAPP::CommitEngine::plans_commit( "fix(abort): #$n", "current/fix-$n.md" ) != RETURN_OK ) {
+    if ( AAPP::MiniPlan::discard( $plans, AAPP::MiniPlan::mini( 'issue', $n ), "fix(abort): #$n" ) != RETURN_OK ) {
         return RETURN_ERROR;
     }
     AAPP::Logger::print_msg( 'NOTICE', "#${n}'s fix abandoned; the issue stays open." );
@@ -2371,22 +2292,7 @@ sub fix_abort
 sub fix_changes
 {
     my ($mp) = @_;
-    my ( $rel, $br ) = AAPP::State::plan_worktree($mp);
-    if ( !defined $rel ) {
-        return ();
-    }
-    my $wt   = AAPP::Paths::abs_path( $rel, AAPP::Paths::resolve()->{primary_root} );
-    my $bref = AAPP::State::branch_ref( fix_target_branch($mp) // '' );
-    if ( !defined $bref || !-d $wt ) {
-        return ();
-    }
-    my ( $ok, $mb ) = AAPP::Paths::git_capture( 'merge-base', $bref, $br );
-    if ( !$ok ) {
-        return ();
-    }
-    chomp $mb;
-    my ( undef, $names ) = AAPP::Paths::git_capture( 'diff', '--name-only', $mb, $br );
-    return ( $wt, $br, $mb, grep { $_ ne '' && !m{(?:^|/)CHANGELOG\.md$} } split( /\n/, $names ) );
+    return AAPP::MiniPlan::changes( $mp, fix_target_branch($mp) );
 }
 
 # Usage     : my $branch = fix_target_branch($mini_plan)
@@ -2452,13 +2358,8 @@ sub fix_over_limits
 sub fix_has_undeclared
 {
     my ($mp) = @_;
-    my ( $wt, $br, $mb, @changed ) = fix_changes($mp);
-    if ( !defined $wt ) {
-        return 0;
-    }
     my $n = ( AAPP::State::plan_field( $mp, 'Plan ID' ) // '' ) =~ tr/#//dr;
-    my %known = map { $_ => 1 } AAPP::State::plan_target_paths($mp), location_paths( AAPP::State::ledger_row($n) );
-    return ( grep { !$known{$_} } @changed ) ? 1 : 0;
+    return AAPP::MiniPlan::undeclared( $mp, fix_target_branch($mp), location_paths( AAPP::State::ledger_row($n) ) ) ? 1 : 0;
 }
 
 # Usage     : my $pf = plan_of_this_worktree($plans_dir, $with_fixes)
@@ -2473,7 +2374,7 @@ sub plan_of_this_worktree
     if ( !defined $plans || !defined $here || !defined $prim || Cwd::realpath($here) eq Cwd::realpath($prim) ) {
         return;
     }
-    foreach my $pf ( grep { $with_fixes || File::Basename::basename($_) !~ /^fix-/ } _current_plans($plans) ) {
+    foreach my $pf ( grep { $with_fixes || !AAPP::MiniPlan::is_mini($_) } _current_plans($plans) ) {
         my ($rel) = AAPP::State::plan_worktree($pf);
         if ( !defined $rel ) {
             next;
@@ -2643,115 +2544,16 @@ sub fix_subject
     return "fix: $entry (#$n)";
 }
 
-# Usage     : my ($rc, $old_tip) = squash_fix('12', $mini_plan, $worktree, $branch, $base_ref)
-# Purpose   : A fix of several commits becomes one on its branch: subject from its changelog entry, the
-#             entry and the replaced subjects in the body, the attribution trailers and git notes of its
-#             last commit. A fix of one commit is left as it is ($old_tip undef).
-# Returns   : (RETURN_OK, $old_tip); (RETURN_FAIL) after an [ ERROR ] line, the branch as it was.
-sub squash_fix
-{
-    my ( $n, $mp, $wt, $br, $ref ) = @_;
-    my ( undef, $count ) = AAPP::Paths::git_capture( 'rev-list', '--count', "$ref..$br" );
-    if ( ( $count // 0 ) <= 1 ) {
-        return ( RETURN_OK, undef );
-    }
-    my ( undef, $entry ) = AAPP::State::plan_changelog_decl($mp);
-    $entry //= 'fixed';
-    my ( undef, $tip )   = AAPP::Paths::git_capture( 'rev-parse', $br );
-    my ( undef, $base )  = AAPP::Paths::git_capture( 'rev-parse', $ref );
-    my ( undef, $subs )  = AAPP::Paths::git_capture( 'log', '--reverse', '--format=- %s', "$ref..$br" );
-    my ( undef, $body )  = AAPP::Paths::git_capture( 'log', '-1', '--format=%B', $br );
-    chomp( $tip, $base );
-    my @trailers = grep {/^AI-(?:Agent|Vendor|Model):/} split( /\n/, $body );
-    my $msg = File::Temp->new();
-    binmode( $msg, ':encoding(UTF-8)' );
-    print {$msg} fix_subject( $n, $entry ) . "\n\n$entry\n\n$subs\n" . join( '', map {"$_\n"} @trailers );
-    close($msg);
-    my ( undef, $sign ) = AAPP::Paths::git_capture( 'config', '--type=bool', '--get', 'commit.gpgsign' );
-    my ( $ok, $new ) = AAPP::Paths::git_capture( 'commit-tree', ( ( $sign // '' ) =~ /true/ ? '-S' : () ), "$tip^{tree}", '-p', $base, '-F', $msg->filename );
-    chomp($new);
-    if ( !$ok || $new eq '' || !( AAPP::Paths::git_capture( '-C', $wt, 'reset', '-q', '--soft', $new ) )[0] ) {
-        AAPP::Paths::git_capture( '-C', $wt, 'reset', '-q', '--soft', $tip );
-        AAPP::Logger::print_msg( 'ERROR', "#${n}'s fix could not be squashed into one commit; fix/$n is as it was and #$n stays open." );
-        return (RETURN_FAIL);
-    }
-    AAPP::Plan::carry_notes( $tip, $base, $new );
-    my ( undef, $short ) = AAPP::Paths::git_capture( 'rev-parse', '--short', $new );
-    chomp $short;
-    AAPP::Logger::print_msg( 'NOTICE', "#${n}'s fix is one commit now ($short)." );
-    return ( RETURN_OK, $tip );
-}
-
 # Usage     : my ($rc, $sha) = land_fix('12', $mini_plan)
-# Purpose   : A fix made in its own worktree lands on the branch it was cut from: under that branch's
-#             integration lock, fix/<n> is rebased when the branch moved, squashed to one commit, and the
-#             branch fast-forwarded to it; then the worktree and fix/<n> go. Refuses with both unchanged.
+# Purpose   : A fix lands on the branch it was cut from as one commit (AAPP::MiniPlan::land), its
+#             subject 'fix: <entry> (#<n>)' from its changelog entry.
 # Returns   : (RETURN_OK, $short_sha of the branch); (RETURN_FAIL) after an [ ERROR ] line.
 sub land_fix
 {
     my ( $n, $mp ) = @_;
-    my ( $rel, $br ) = AAPP::State::plan_worktree($mp);
-    my $wt  = AAPP::Paths::abs_path( $rel, AAPP::Paths::resolve()->{primary_root} );
-    my $fb  = fix_target_branch($mp) // '';
-    my $ref = AAPP::State::branch_ref($fb);
-    if ( !defined $ref ) {
-        AAPP::Logger::print_msg( 'ERROR', "'$fb', the branch #${n}'s fix was cut from, no longer exists; the fix stays on $br in .workspace/fix-$n." );
-        return (RETURN_FAIL);
-    }
-    my ( undef, $dirty ) = AAPP::Paths::git_capture( '-C', $wt, 'status', '--porcelain', '--untracked-files=no' );
-    if ( ( $dirty // '' ) ne '' ) {
-        AAPP::Logger::print_msg( 'ERROR', ".workspace/fix-$n has uncommitted changes; commit them with 'aapp commit' there first." );
-        return (RETURN_FAIL);
-    }
-    if ( AAPP::Paths::lock_acquire( "integrate/$fb", AAPP::Plan::integrate_wait(), "Parent branch '$fb'" ) != RETURN_OK ) {
-        return (RETURN_FAIL);
-    }
-    my ( $rc, $sha ) = _land_locked( $n, $mp, $wt, $br, $fb, $ref );
-    AAPP::Paths::lock_release("integrate/$fb");
-    return ( $rc, $sha );
-}
-
-# Usage     : my ($rc, $sha) = _land_locked($n, $mp, $wt, $br, $fb, $ref)
-# Purpose   : land_fix's work under the integration lock.
-# Returns   : As land_fix.
-sub _land_locked
-{
-    my ( $n, $mp, $wt, $br, $fb, $ref ) = @_;
-    my $holder = AAPP::Plan::branch_worktree($fb);
-    if ( defined $holder ) {
-        my ( undef, $mb )    = AAPP::Paths::git_capture( 'merge-base', $ref, $br );
-        chomp $mb;
-        my ( undef, $fixed ) = AAPP::Paths::git_capture( 'diff', '--name-only', $mb, $br );
-        my @fixed = grep { $_ ne '' } split( /\n/, $fixed );
-        my ( undef, $busy )  = @fixed ? AAPP::Paths::git_capture( '-C', $holder, 'status', '--porcelain', '--', @fixed ) : ( 0, '' );
-        my @busy = map { substr( $_, 3 ) } grep { $_ ne '' } split( /\n/, $busy // '' );
-        if (@busy) {
-            AAPP::Logger::print_msg( 'ERROR', "@busy has uncommitted changes in $holder, where $fb is checked out; #${n}'s fix cannot land there. "
-                . "Commit or set that work aside, then 'aapp issue close $n' again. The fix stays in .workspace/fix-$n." );
-            return (RETURN_FAIL);
-        }
-    }
-    if ( AAPP::Rebase::rebase_onto( $wt, $ref, "fix-$n", "aapp issue close $n" ) != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'ERROR', "fix/$n does not rebase cleanly onto $fb; resolve it in .workspace/fix-$n, then close again." );
-        return (RETURN_FAIL);
-    }
-    my ( $s_rc, $old ) = squash_fix( $n, $mp, $wt, $br, $ref );
-    if ( $s_rc != RETURN_OK ) {
-        return (RETURN_FAIL);
-    }
-    my ($moved) = defined $holder
-        ? AAPP::Paths::git_capture( '-C', $holder, 'merge', '-q', '--ff-only', $br )
-        : AAPP::Paths::git_capture( 'fetch', '-q', '.', "$br:$fb" );
-    if ( !$moved ) {
-        AAPP::Paths::git_capture( '-C', $wt, 'reset', '-q', '--soft', $old ) if defined $old;
-        AAPP::Logger::print_msg( 'ERROR', "Could not fast-forward $fb to fix/$n" . ( defined $holder ? " in $holder." : '.' ) );
-        return (RETURN_FAIL);
-    }
-    my ( undef, $sha ) = AAPP::Paths::git_capture( 'rev-parse', '--short', $fb );
-    chomp $sha;
-    drop_fix_worktree( $wt, $br );
-    AAPP::Logger::print_msg( 'NOTICE', "#$n landed on $fb ($sha)." );
-    return ( RETURN_OK, $sha );
+    my ( undef, $entry ) = AAPP::State::plan_changelog_decl($mp);
+    $entry //= 'fixed';
+    return AAPP::MiniPlan::land( AAPP::MiniPlan::mini( 'issue', $n ), $mp, fix_target_branch($mp), fix_subject( $n, $entry ), $entry );
 }
 
 # Usage     : my @paths = unblock_plans('12', $sha)
@@ -2764,7 +2566,7 @@ sub unblock_plans
     my ( $n, $sha ) = @_;
     my $plans = AAPP::State::plans_root();
     my @paths;
-    foreach my $pf ( grep { File::Basename::basename($_) !~ /^fix-/ } _current_plans($plans) ) {
+    foreach my $pf ( grep { !AAPP::MiniPlan::is_mini($_) } _current_plans($plans) ) {
         if ( !grep { $_ eq "#$n" } plan_blocked_ids($pf) ) {
             next;
         }
@@ -2803,7 +2605,7 @@ sub archive_active
     my @paths = ( AAPP::State::ledger_commit_paths(), @touched );
     if ( defined $mp ) {
         unlink($mp);
-        push @paths, "current/fix-$n.md";
+        push @paths, AAPP::MiniPlan::mini( 'issue', $n )->{file_rel};
     }
     AAPP::Rebase::put_back( AAPP::Paths::resolve()->{root}, "hotfix-$n", "aapp issue close $n" );
     if ( @paths && AAPP::CommitEngine::plans_commit( $subject, @paths ) != RETURN_OK ) {
@@ -2844,7 +2646,7 @@ sub notice_listing_plans
 {
     my (@files) = @_;
     my %fixed = map { $_ => 1 } @files;
-    foreach my $pf ( grep { File::Basename::basename($_) !~ /^fix-/ } _current_plans( AAPP::State::plans_root() ) ) {
+    foreach my $pf ( grep { !AAPP::MiniPlan::is_mini($_) } _current_plans( AAPP::State::plans_root() ) ) {
         if ( !AAPP::Config::plan_status_is( $pf, 'in-development', 'blocked' ) ) {
             next;
         }
@@ -3050,7 +2852,7 @@ sub plan_file_for
 {
     my ( $plans, $want ) = @_;
     my $num = $want =~ s/^P-//r;
-    foreach my $pf ( grep { File::Basename::basename($_) !~ /^fix-/ } _current_plans($plans) ) {
+    foreach my $pf ( grep { !AAPP::MiniPlan::is_mini($_) } _current_plans($plans) ) {
         my $base = File::Basename::basename( $pf, '.md' );
         my $pid  = ( AAPP::State::plan_field( $pf, 'Plan ID' ) // '' ) =~ s/\s.*//r;
         if ( $pid eq $want || $pid eq "P-$want" || $base eq $want || index( $base, "$want-" ) == 0 || index( $base, "P$num-" ) == 0 ) {
@@ -3088,7 +2890,7 @@ sub issue_bring_fix_to_groups
     }
     my @current = _current_plans($plans);
     my %seen;
-    foreach my $pf ( grep { File::Basename::basename($_) !~ /^fix-/ } @current ) {
+    foreach my $pf ( grep { !AAPP::MiniPlan::is_mini($_) } @current ) {
         if ( !grep { $_ eq "#$n" } plan_blocked_ids($pf) ) {
             next;
         }
@@ -3150,7 +2952,7 @@ sub issue_unblock_landed
         return RETURN_ERROR;
     }
     my @paths;
-    foreach my $pf ( grep { File::Basename::basename($_) !~ /^fix-/ } _current_plans($plans) ) {
+    foreach my $pf ( grep { !AAPP::MiniPlan::is_mini($_) } _current_plans($plans) ) {
         my $pid = AAPP::State::plan_field( $pf, 'Plan ID' ) // File::Basename::basename( $pf, '.md' );
         $pid =~ s/\s.*//;
         foreach my $id ( plan_blocked_ids($pf) ) {

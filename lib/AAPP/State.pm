@@ -12,6 +12,7 @@ use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR RETURN_NOT_FOUND DEFAU
 use AAPP::Config ();
 use AAPP::Util ();
 use AAPP::Logger ();
+use AAPP::MiniPlan ();
 use AAPP::Paths ();
 use AAPP::Text ();
 
@@ -1027,24 +1028,22 @@ sub _id_sort_key
 }
 
 # Usage     : my $name = issue_fix_name('#46')
-# Purpose   : The file name of an issue's mini plan.
+# Purpose   : The file name of an issue's mini plan (AAPP::MiniPlan names it).
 # Returns   : 'fix-<body>.md'.
 sub issue_fix_name
 {
     my ($id) = @_;
-    my $body = $id =~ s/^#//r;
-    return "fix-$body.md";
+    return AAPP::MiniPlan::mini( 'issue', $id =~ s/^#//r )->{name} . '.md';
 }
 
 # Usage     : my $id = issue_fix_id('current/fix-46.md')
-# Purpose   : The id a mini plan's file name stands for.
+# Purpose   : The id an issue's mini plan file name stands for.
 # Returns   : '#<body>', or undef after an [ ERROR ] line.
 sub issue_fix_id
 {
     my ($name) = @_;
-    my $body = $name =~ s{.*/}{}r;
-    $body =~ s/^fix-//;
-    $body =~ s/\.md$//;
+    my $m = AAPP::MiniPlan::of_name($name);
+    my $body = defined $m && $m->{kind} eq 'issue' ? $m->{key} : $name =~ s{.*/}{}r =~ s/\.md$//r;
     return issue_id_normalize($body);
 }
 
@@ -2270,7 +2269,7 @@ sub _scope_files
                 no_chdir => 1,
                 wanted   => sub {
                     my $name = $_ =~ s{.*/}{}r;
-                    if ( -f $_ && $name =~ /\.md$/ && $name !~ /^000-/ && $name !~ /^fix-/ ) {
+                    if ( -f $_ && $name =~ /\.md$/ && $name !~ /^000-/ && !AAPP::MiniPlan::is_mini($name) ) {
                         push @found, $_;
                     }
                 },

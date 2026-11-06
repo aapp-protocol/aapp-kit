@@ -13,8 +13,9 @@ use AAPP::Config ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR STASH_REF_PREFIX);
 use AAPP::Issue  ();
 use AAPP::JSON   ();
-use AAPP::Logger ();
-use AAPP::Paths  ();
+use AAPP::Logger   ();
+use AAPP::MiniPlan ();
+use AAPP::Paths    ();
 use AAPP::Plan   ();
 use AAPP::Rebase ();
 use AAPP::State  ();
@@ -58,8 +59,13 @@ sub run
         return RETURN_FAIL;
     }
     my $n = $query =~ s/\.md$//r;
-    if ( $n =~ /^fix-/ && defined AAPP::Plan::silently( sub { return AAPP::State::issue_fix_id($n) } ) ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Abort Refusal] $n is an issue's mini plan; drop it with 'aapp issue fix " . ( $n =~ s/^fix-//r ) . " abort'." );
+    my $mini = AAPP::MiniPlan::of_name($n);
+    if ( defined $mini && $mini->{kind} eq 'issue' && defined AAPP::Plan::silently( sub { return AAPP::State::issue_fix_id($n) } ) ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Abort Refusal] $n is an issue's mini plan; drop it with 'aapp issue fix $mini->{key} abort'." );
+        return RETURN_FAIL;
+    }
+    if ( defined $mini && $mini->{kind} ne 'issue' ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Abort Refusal] $n is the mini plan of $mini->{label}; a plan abort does not drop it." );
         return RETURN_FAIL;
     }
     my $pf = AAPP::Plan::plan_file( $query, 'abort' );
