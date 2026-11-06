@@ -3,6 +3,7 @@
 ## 🏷️ Shipped Releases
 | Release | Release Date | Tag Ledger | Plans | Issues | Verification Commit | Impact Summary |
 | :--- | :--- | :--- | :---: | :---: | :--- | :--- |
+| 2026-11-06 | `P-150` | [`P150-miniplan-module.md`](P150-miniplan-module.md) | none | `5ca2cbb` | Miniplan Module |
 | 2026-11-06 | `P-131` | [`P131-lifecycle-governance-and-review-gates.md`](P131-lifecycle-governance-and-review-gates.md) | Milestone: v0.10.0 | `fbd7160d` | Lifecycle Governance And Review Gates |
 | 2026-11-05 | `P-120` | [`P120-perl-commit-and-integration.md`](P120-perl-commit-and-integration.md) | none | `cde7c50` | Perl Commit And Integration |
 | 2026-11-05 | `P-145` | [`P145-plan-restore.md`](P145-plan-restore.md) | none | `c1ac5d7` | Plan Restore |

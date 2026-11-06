@@ -8,11 +8,11 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `c8ba698` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P150 (plan/P150-miniplan-module)
 * **Group:** P-111
-* **Commits:** `c75cbb8` (plan/P150-miniplan-module), `7184e3c` (plan/P150-miniplan-module), `8da509f` (plan/P150-miniplan-module)
+* **Commits:** `5ca2cbb` (feature/perl-port-of-the-kit)
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -137,6 +137,7 @@ Several mini plans may be open together, each with its own worktree: one issue f
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-06:** Plan implementation completed and archived to done/.
 * **2026-11-06:** Deviation: Task 3.2 is not needed; `t/core/miniplan.t` calls `AAPP::MiniPlan` with `perl_call`, as `pre-commit.t` does, so `lib/AAPP/Tests.pm` is unchanged (R129 refused).
 * **2026-11-06:** Deviation: `issue_fix_name` and `issue_fix_id` stay in `AAPP::State`, where `t/core/issue_id.t` tests them, and take their names from `AAPP::MiniPlan`.
 * **2026-11-06:** Plan activated into ⚡ In Development via start.
