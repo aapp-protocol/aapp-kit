@@ -14,4 +14,5 @@
 ### 🔺 Urgent
 ### Normal
 - [ ] #218 -> LEDGER_RESOLVED_ROW_RE matches the check-mark glyph or the status word anywhere in an issue row, so a symptom or note naming them refuses the commit; the status should match by the Status cell's name only (queued 2026-11-05)
+- [ ] #221 -> plan start counts an amendments member's Target Files lines as claims even when their request is closed, so finished amendments block a start (P-150 on Close.pm, R96) (queued 2026-11-06)
 ### Low
