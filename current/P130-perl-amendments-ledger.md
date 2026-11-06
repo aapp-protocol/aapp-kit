@@ -8,7 +8,7 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Group:** P-111
 * **Commits:** none
@@ -247,6 +247,7 @@ The amendment words of the bash `refine` (`request`, `approve`, `refuse`, `decis
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-06:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-06:** With the developer: a claim lasts until `closed` (the requester's `done`, or the `land now` mini plan's landing), read from ledger states.
 * **2026-11-06:** With the developer: a plan in no group requests files in its own ledger; `deviation` logs a departure without rewriting §2, its file optional.
 * **2026-11-06:** Q4 decided with the developer: file requests are leases, `land now` through P-150's mini plan.
