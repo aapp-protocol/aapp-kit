@@ -93,7 +93,7 @@ Several mini plans may be open together, each with its own worktree: one issue f
 ### Phase 3: Verification & Documentation
 - [x] Task 3.1: `./aapp test strict quiet` and `t/test-run strict quiet` green; the issue suites pass unchanged.
 - [ ] Task 3.2: `t/core/miniplan.t` registered in `lib/AAPP/Tests.pm` through a group amendment request.
-- [ ] Task 3.3: `AAPP::MiniPlan` in P-111's `## Architecture & Codemap` section, through a group amendment request.
+- [x] Task 3.3: `AAPP::MiniPlan` in P-111's `## Architecture & Codemap` section, through a group amendment request.
 - [x] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
