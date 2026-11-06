@@ -1,8 +1,8 @@
 # 🗺️ Plan P-151: Governance Path Scope Analysis
 * **Created:** 2026-11-06 | **Last Refined:** 2026-11-06
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue / Milestone:** none
 * **Plan ID:** P-151
-* **Changelog:** Changed: Governance Path Scope Analysis
+* **Changelog:** Added: governance path scope analyzer and terminal lease reconciliation step in plan done
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
@@ -18,9 +18,6 @@
      specification. A ⚡ In Development plan enforces the locked blast radius during implementation.
      A plan whose Status says BLOCKED grants no commit rights at all. A ✅ Done plan is archived in
      .plans/done/ and records terminal completion in the archive ledger. -->
-<!-- * **Blocked On:** #<num>        <- written by verbs: 'aapp issue hotfix' or 'aapp refine <id> blocked <num>' adds it; 'aapp issue close' removes it -->
-<!-- * **Emergency Hotfixes:** #<num> <- append-only, written by 'aapp issue hotfix'; more than aapp.maxEmergencyHotfixes blocks the plan for good -->
-<!-- * **Also Closes:** #<n>, #<m>  <- written by 'aapp refine <id> closes <num> [remove]': further issues this plan sorts; 'aapp done' closes them with the plan's commit -->
 
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
 > 1. **Blast Radius Lock**: You are strictly confined to the files listed under `### 📂 Target Files`. If write-guard refuses an edit, **do NOT bypass it** with shell scripts or sed — ask the user to add the file to Target Files first.
@@ -39,69 +36,141 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+
+### 📜 Background & Problem Statement
+External governance authorities (remote dashboards, web-based review consoles, CI gatekeepers, or daemon scripts invoked via `aapp.governanceHandler`) do not author code, nor do they clone or inspect raw repository source diffs. Their authoritative domain is **blast radius governance, file ownership, and lease tracking**:
+1. *Has this agent modified only the paths it was authorized to touch?*
+2. *Are file leases held by this plan released when the plan finishes?*
+
+Currently, Plan 131 established the IPC conduit and lifecycle gates (`freeze`, `start`, `done`, `abort`, `verify_amendment`), but lacked path fingerprinting. Plan 130 settles group amendments and file leases, but avoids entangling complex path-hashing lifecycle mechanics into its own deliverable.
+
+### 🎯 Architectural Goal
+This plan introduces a dedicated, standalone module—`AAPP::Governance::Scope`—responsible for canonical path normalization, deterministic scope fingerprinting (`scope_hash`), and terminal scope reconciliation:
+- **Fast-Path Performance Invariant**: If `aapp.governanceHandler` is not configured, AAPP skips all path hashing and external IPC completely. Zero performance overhead for standard local developer runs.
+- **Pre-Commit Enforcement**: When the governance handler is set, `pre-commit` evaluates staged paths against the allowed scope, computes the `scope_hash`, and passes it in the verification payload.
+- **Done Step Reconciliation & Lease Release**: Right before a plan archives in `aapp plan done`, the module performs a terminal scope audit across all commits recorded by the plan and sends a `scope_released` notification to the external handler, freeing any held leases.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 The Scope Engine (`lib/AAPP/Governance/Scope.pm`)
+`AAPP::Governance::Scope` encapsulates all path analysis and hashing logic:
+
+1. **Activation Guard (`is_active()`)**:
+   - Returns true **only** if `AAPP::Governance::governance_handler()` is set and non-empty.
+   - If false, all calling hooks immediately return without computing hashes or inspecting diffs.
+
+2. **Path Normalization (`normalize_paths(@paths)`)**:
+   - Strips leading `./` and redundant slashes.
+   - Normalizes repository-relative paths.
+   - Drops duplicate paths.
+   - Sorts byte-for-byte in standard ASCII order.
+
+3. **Deterministic Fingerprint (`scope_hash(@paths)`)**:
+   - Takes a list of normalized paths.
+   - Computes hex-encoded SHA-256 over paths joined by newlines:
+     ```perl
+     my $data = join("\n", @sorted_normalized_paths);
+     return Digest::SHA::sha256_hex($data);
+     ```
+   - Language-agnostic: an external handler in Go, Python, Node, or Bash computes the identical hash.
+
+4. **Staged Scope Analysis (`analyze_staged_scope($plan_file)`)**:
+   - Reads declared Target Files (§4) from the plan file.
+   - Gathers currently staged files via `git diff --cached --name-only`.
+   - Computes:
+     - `staged_paths`: sorted list of staged paths.
+     - `declared_paths`: sorted list of allowed target paths.
+     - `scope_hash`: hash of the plan's authorized scope.
+     - `staged_hash`: hash of currently staged files.
+
+5. **Terminal Scope Reconciliation (`reconcile_done_scope($plan_id, $plan_file)`)**:
+   - Queries all commits recorded in the plan header (`* **Commits:**`).
+   - Collects the union of all files committed by those commits (`git diff-tree --no-commit-id --name-only -r <sha>`).
+   - Compares the committed union against the plan's declared Target Files (and approved amendment leases).
+   - If `aapp.governanceHandler` is configured, invokes the handler with action `scope_released`:
+     ```json
+     {
+       "protocol_version": "1.0",
+       "event": "lifecycle_gate",
+       "action": "scope_released",
+       "plan_id": "P-XX",
+       "scope_hash": "...",
+       "committed_files": ["lib/Foo.pm", "t/foo.t"],
+       "repo_root": "/path/to/repo"
+     }
+     ```
+   - Handler exit `0` confirms terminal reconciliation and lease release.
+
+### 2.2 Hook & Verb Wiring
+
+#### A. Pre-Commit Integration (`lib/AAPP/Hooks/PreCommit.pm`)
+- At the start of pre-commit governance validation:
+  ```perl
+  return RETURN_OK unless AAPP::Governance::Scope::is_active();
+  my $analysis = AAPP::Governance::Scope::analyze_staged_scope($plan_file);
+  ```
+- Injects `scope_hash` and `staged_paths` into the `amendment_gate` / `verify_amendment` payload.
+
+#### B. Done Verb Integration (`lib/AAPP/Runner/Plan/Done.pm`)
+- During the pre-flight checks of `aapp plan done <id>`:
+  ```perl
+  if ( AAPP::Governance::Scope::is_active() ) {
+      my $ok = AAPP::Governance::Scope::reconcile_done_scope($pid, $pf);
+      return RETURN_FAIL unless $ok;
+  }
+  ```
+- Notifies the external handler that all file leases held by `$pid` are now released.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
-- **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
+- **Compatibility Mode**: `Clean Break` (Default).
+- **Fallback Inventory**: `None`. If `aapp.governanceHandler` is not configured, the module is inert and does not execute.
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Core Engine (`AAPP::Governance::Scope`)
+- [ ] Task 1.1: Author `lib/AAPP/Governance/Scope.pm` with `is_active`, `normalize_paths`, and deterministic `scope_hash`.
+- [ ] Task 1.2: Implement `analyze_staged_scope` computing staged vs declared path sets.
+- [ ] Task 1.3: Implement `reconcile_done_scope` gathering plan commit unions and dispatching `scope_released` IPC.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: Hook & Verb Integration
+- [ ] Task 2.1: Wire `AAPP::Governance::Scope` into `lib/AAPP/Hooks/PreCommit.pm` (fast exit when no handler).
+- [ ] Task 2.2: Wire `reconcile_done_scope` into `lib/AAPP/Runner/Plan/Done.pm` prior to archival.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 3.1: Author dedicated test suite `t/core/governance_scope.t` testing normalization, hash determinism, and fast-exit bypass when handler is unset.
+- [ ] Task 3.2: Author documentation contract in `lib/docs/core/governance_scope.md`.
+- [ ] Task 3.3: Update `MANUAL.md` documenting the `scope_hash` recipe and `scope_released` event for external handler authors.
+- [ ] Task 3.4: Run full kit test suite (`aapp test`) confirming zero regressions.
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
-> **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
->
-> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+> **Rule for Execution Agent:** You are strictly confined to the files listed under `### 📂 Target Files`.
+- [ ] `NEW FILE` -> `lib/AAPP/Governance/Scope.pm` -> Scope normalization, hashing, and reconciliation engine.
+- [ ] `NEW FILE` -> `lib/docs/core/governance_scope.md` -> Core test contract for scope analysis.
+- [ ] `NEW FILE` -> `t/core/governance_scope.t` -> Unit tests for path normalization, hashing, and reconciliation.
+- [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Integrate scope hash evaluation on commit when handler is configured.
+- [ ] `lib/AAPP/Runner/Plan/Done.pm` -> Invoke terminal scope reconciliation and lease release on plan done.
+- [ ] `MANUAL.md` -> External authority documentation for scope hashing and lease release lifecycle.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/JSON.pm` -> Core JSON parser is complete.
+- [ ] `lib/AAPP/Text.pm` -> Text normalizer is locked.
+- [ ] `.githooks/blast-radius-guard` -> Tool-use interceptor remains unchanged.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [ ] **Question 1 (Telemetry Payload vs IPC)**: Should `scope_released` also be emitted as structured telemetry in `.git/aapp.log` (`command => "governance", event => "scope_release"`), or is stdio IPC to `aapp.governanceHandler` sufficient? *(Recommended: Both, ensuring remote handlers get IPC while local offline audits find it in the log).*
+* [ ] **Question 2 (Group Placement)**: Should P-151 be absorbed as a member of Group P-111 (since it touches `PreCommit.pm` and `Done.pm` during the Perl port), or remain a standalone plan executed post-P-111? *(Recommended: Standalone plan executed after Group P-111, keeping the current port scope clean).*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
-*Tracks how the plan evolved across sessions.*
-* **2026-11-06:** Plan initialized from `pickup.md`.
-* **2026-11-06:** Refined blast radius and locked module boundaries.
-<!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
-     `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
-     Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
-     `pre-done` gate can refuse a plan with open findings or unticked fixes. -->
-
+* **2026-11-06:** Initial draft scaffolded per user architectural brief: standalone `AAPP::Governance::Scope` module with fast bypass when no handler is configured, pre-commit scope hashing, and terminal lease release in `done`.
