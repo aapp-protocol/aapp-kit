@@ -5,11 +5,11 @@
 * **Changelog:** Added: pluggable external governance protocol, configurable HITL lifecycle enforcement, and dynamic CLI prompt steering with structured telemetry
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `e22627b` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P131 (plan/P131-lifecycle-governance-and-review-gates)
 * **Group:** P-111
-* **Commits:** `0f3c62f` (plan/P131-lifecycle-governance-and-review-gates)
+* **Commits:** `fbd7160d` (feature/perl-port-of-the-kit)
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 
@@ -299,12 +299,18 @@ On every lifecycle transition check (`freeze`, `start`, `done`, `abort`, `verify
 - [ ] `templates/skills/aapp-done/SKILL.md` -> Archival Delegation Invariant template.
 - [ ] `templates/AGENTS.md` -> Protocol rule updates for governance and HITL gates.
 - [ ] `MANUAL.md` -> Adopter documentation for external governance configuration and web UI integration.
+- [x] `lib/AAPP/Runner/Issue/Close.pm` -> R126 (by P-131)
+- [x] `lib/AAPP/Runner/Plan/Draft.pm` -> R127 (by P-131)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/JSON.pm` -> JSON parser/formatter core is complete and locked.
 - [ ] `lib/AAPP/Text.pm` -> Emoji normalizer is locked.
 - [ ] `.githooks/blast-radius-guard` -> Write-time interception mechanism remains untouched.
 - [ ] `.plans/current/P111-perl-port-of-the-kit.md` -> Group architecture applied at group done.
+
+### Amendments
+- R126 2026-11-06 · `lib/AAPP/Runner/Issue/Close.pm` · governance yield guidance in issue close limit refusals (by P-131, landed `fbd7160d`)
+- R127 2026-11-06 · `lib/AAPP/Runner/Plan/Draft.pm` · post-draft governance yield guidance (by P-131, landed `fbd7160d`)
 
 ---
 
@@ -314,6 +320,7 @@ On every lifecycle transition check (`freeze`, `start`, `done`, `abort`, `verify
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-06:** Plan implementation completed and archived to done/.
 * **2026-11-05:** Plan activated into ⚡ In Development via start.
 * **2026-11-05:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-05:** Deferred `lib/AAPP/Runner/Issue/Close.pm` to P-112 amendment to resolve activation gate collision with in-flight P-112.
