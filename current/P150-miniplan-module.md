@@ -1,8 +1,8 @@
 # 🗺️ Plan P-150: Miniplan Module
 * **Created:** 2026-11-06 | **Last Refined:** 2026-11-06
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue / Milestone:** none
 * **Plan ID:** P-150
-* **Changelog:** Changed: Miniplan Module
+* **Changelog:** Changed: the issue lane's mini plan lives in `AAPP::MiniPlan`, one module for every mini plan and its worktree, several open at once
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
@@ -40,37 +40,60 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+The issue lane's mini plan (P-52) is a temporary plan with its own worktree, cut from the branch it lands on, that ends as one commit on that branch under the `integrate/<branch>` lock. Its code sits in `AAPP::Issue` and the `AAPP::Runner::Issue::*` words, and about ten modules recognise a mini plan by the `fix-` prefix.
+
+P-130's `land now` amendment needs the same mechanism. This plan moves it into one module, `AAPP::MiniPlan`, that both share, with behaviour unchanged for the issue lane. It runs before P-130, which only reuses it.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 `AAPP::MiniPlan` (`lib/AAPP/MiniPlan.pm`)
+A mini plan has a kind and a key. The module owns:
+- its names: the mini plan file in `current/`, its worktree under `.workspace/`, and its branch, all derived from the kind and key, so each is unique and distinct;
+- writing and reading it: header, Target Files (today's `write_mini`, `mini_entries`);
+- its worktree: cut from the branch it lands on, with the kit links, and dropped again (today's `fix_worktree`, `drop_fix_worktree`);
+- its changes and its one commit: what it changed, whether it touched an undeclared file, the squash into one commit (today's `fix_changes`, `fix_has_undeclared`, `squash_fix`);
+- the landing under the `integrate/<branch>` lock (today's `land_fix` and `_land_locked`, without the issue's ledger steps);
+- abort: the mini plan, its worktree and its branch dropped;
+- one matcher, `is_mini($file)`, and `open_minis($kind)`, used by every module that skips or finds mini plans today.
+
+### 2.2 Names
+| Kind | Mini plan | Worktree | Branch |
+|---|---|---|---|
+| issue | `current/fix-<n>.md` | `.workspace/fix-<n>` | `fix/<n>` |
+| amendment | `current/amend-<group>-R<n>.md` | `.workspace/amend-<group>-R<n>` | `amend/<group>-R<n>` |
+
+The issue names stay as they are. The amendment kind is defined and tested here; P-130 is its first caller.
+
+### 2.3 Several at once
+Several mini plans may be open together, each with its own worktree: one issue fix and any number of amendments. The issue lane keeps its one-fix-at-a-time rule as its own check in `AAPP::Runner::Issue::Fix`, not in the module.
+
+### 2.4 What stays with the issue lane
+`AAPP::Issue` keeps what is the issue's own: the fix limits (`fix_size`, `fix_over_limits`, the lines changed), the issue row and archive, the tracker notice, unblocking the plans waiting on it, and bringing the fix to groups. It calls `AAPP::MiniPlan` for everything in §2.1.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
-- **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
+- **Compatibility Mode**: `Clean Break` (Default)
+- **Fallback Inventory**: `None (Clean Break)`: the issue lane's names and behaviour are unchanged; the old helpers leave `AAPP::Issue` and `AAPP::State`, with no alias.
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: The module
+- [ ] Task 1.1: `lib/docs/core/miniplan.md` and `t/core/miniplan.t`: names per kind, two kinds open at once, the matcher, abort (§2.1–2.3).
+- [ ] Task 1.2: `lib/AAPP/MiniPlan.pm` with the primitives of §2.1, moved from `AAPP::Issue` and `AAPP::State`.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: The callers
+- [ ] Task 2.1: The issue lane (`AAPP::Issue`, `fix`, `close`, `abort`, `hotfix`) calls `AAPP::MiniPlan`; its one-fix-at-a-time rule stays in `fix` (§2.3, §2.4).
+- [ ] Task 2.2: Every `fix-` prefix check uses `is_mini` / `open_minis` (§2.1).
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 3.1: `./aapp test strict quiet` and `t/test-run strict quiet` green; the issue suites pass unchanged.
+- [ ] Task 3.2: `t/core/miniplan.t` registered in `lib/AAPP/Tests.pm` through a group amendment request.
+- [ ] Task 3.3: `AAPP::MiniPlan` in P-111's `## Architecture & Codemap` section, through a group amendment request.
+- [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -81,26 +104,40 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `NEW FILE` -> `lib/AAPP/MiniPlan.pm` -> The mini plan module (§2.1).
+- [ ] `NEW FILE` -> `lib/docs/core/miniplan.md` -> Its contract and test lines.
+- [ ] `NEW FILE` -> `t/core/miniplan.t` -> Its tests.
+- [ ] `lib/AAPP/Issue.pm` -> The mini plan primitives leave; the issue's own steps call the module (§2.4).
+- [ ] `lib/AAPP/State.pm` -> `issue_fix_file` / `issue_fix_id` move to the module.
+- [ ] `lib/AAPP/Runner/Issue/Fix.pm` -> Calls the module; keeps one fix at a time.
+- [ ] `lib/AAPP/Runner/Issue/Close.pm` -> Calls the module.
+- [ ] `lib/AAPP/Runner/Issue/Abort.pm` -> Calls the module.
+- [ ] `lib/AAPP/Runner/Issue/Hotfix.pm` -> The bound mini plan check through the module.
+- [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Mini plan checks through the module.
+- [ ] `lib/AAPP/Hooks/PostRewrite.pm` -> Mini plan checks through the module.
+- [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Mini plan checks through the module.
+- [ ] `lib/AAPP/Health.pm` -> Mini plan checks through the module.
+- [ ] `lib/AAPP/Plan.pm` -> Mini plan checks through the module.
+- [ ] `lib/AAPP/Runner/Plan/Status.pm` -> Mini plan checks through the module.
+- [ ] `lib/AAPP/Runner/Plan/ConflictFree.pm` -> Mini plan checks through the module.
+- [ ] `lib/AAPP/Runner/Plan/Abort.pm` -> Mini plan checks through the module.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/cmd_issue.sh` -> The bash issue lane stays until P-122.
+- [ ] `tests/verbs/` -> The issue suites pass unchanged.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [ ] **Question 1:** R numbers count per group, so the amendment names carry the group (`amend-P111-R125`), not the R number alone. Confirm.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-11-06:** Plan initialized from `pickup.md`.
-* **2026-11-06:** Refined blast radius and locked module boundaries.
+* **2026-11-06:** Drafted with the developer from the P-130 review: the mini plan shared by the issue lane and `land now` amendments, several at once, named by issue or request.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
