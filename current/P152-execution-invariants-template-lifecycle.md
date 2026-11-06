@@ -1,8 +1,8 @@
 # 🗺️ Plan P-152: Execution Invariants Template Lifecycle
 * **Created:** 2026-11-06 | **Last Refined:** 2026-11-06
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue / Milestone:** none
 * **Plan ID:** P-152
-* **Changelog:** Changed: Execution Invariants Template Lifecycle
+* **Changelog:** Added: just-in-time execution invariants template in .agents/templates, injection at start, and ADR stripping at done
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
@@ -18,9 +18,6 @@
      specification. A ⚡ In Development plan enforces the locked blast radius during implementation.
      A plan whose Status says BLOCKED grants no commit rights at all. A ✅ Done plan is archived in
      .plans/done/ and records terminal completion in the archive ledger. -->
-<!-- * **Blocked On:** #<num>        <- written by verbs: 'aapp issue hotfix' or 'aapp refine <id> blocked <num>' adds it; 'aapp issue close' removes it -->
-<!-- * **Emergency Hotfixes:** #<num> <- append-only, written by 'aapp issue hotfix'; more than aapp.maxEmergencyHotfixes blocks the plan for good -->
-<!-- * **Also Closes:** #<n>, #<m>  <- written by 'aapp refine <id> closes <num> [remove]': further issues this plan sorts; 'aapp done' closes them with the plan's commit -->
 
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
 > 1. **Blast Radius Lock**: You are strictly confined to the files listed under `### 📂 Target Files`. If write-guard refuses an edit, **do NOT bypass it** with shell scripts or sed — ask the user to add the file to Target Files first.
@@ -39,69 +36,126 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+
+### 📜 Background & Problem Statement
+Currently, `templates/plan-template.md` contains an embedded 25-line block:
+`> ### ⚡ Critical Execution Invariants (Read Before Writing Code)`
+wrapped in `<!-- AAPP-PROTOCOL:START --> ... <!-- AAPP-PROTOCOL:END -->`.
+
+This creates three architectural drawbacks:
+1. **Refinement Phase Token & Attention Waste**: While a plan is drafted and refined (`🟣 Under Review` / `📝 Refining`), human reviewers and agents discuss requirements, architecture, and open questions. Having 25 lines of execution instructions (*"If write-guard refuses an edit..."*, *"Changelog requirement..."*) is irrelevant noise that consumes context tokens on every turn.
+2. **Archived ADR Bloat**: Once a plan is completed and archived to `.plans/done/`, it becomes an immutable Architectural Decision Record (ADR). Retaining ephemeral execution reminders inside permanent ADRs serves no historical purpose and clutters the archive.
+3. **Lack of Per-Project Customization**: Different projects require project-specific execution rules (e.g. mandatory test runners, Bazel build verification, specific linter checks, or custom safety policies). Embedding a static block in `plan-template.md` makes it impossible for adopters to customize execution rules without creating template drift against upstream AAPP updates.
+
+### 🎯 Architectural Goal
+This plan modernizes the execution invariants lifecycle into a **Just-In-Time (JIT) Template System**:
+1. **Clean Plan Template**: `templates/plan-template.md` contains only the architectural blueprint structure, free of execution noise.
+2. **Project-Customizable Template in `.agents/templates/`**: Execution invariants move to `templates/execution-invariants.md`, seeded to `.agents/templates/execution-invariants.md` on `aapp init`. Projects can freely edit their execution invariants.
+3. **Safe, Non-Destructive Upgrades (`*.new` & `[TEMPLATE-DRIFT]`)**: `aapp init` and `upgrade` never overwrite an existing `.agents/templates/execution-invariants.md`. If an upstream kit version introduces changes, it writes `<file>.new` and triggers the existing `[TEMPLATE-DRIFT]` check in `.plans/adoption.md`.
+4. **Just-In-Time (JIT) Injection at `start`**: When `aapp plan start <id>` moves a plan into `⚡ In Development`, it reads `.agents/templates/execution-invariants.md` (or kit fallback) and injects the protocol block directly below the plan header in the working plan.
+5. **Clean Archival Stripping at `done`**: When `aapp plan done <id>` finishes and archives the plan, it strips the `<!-- AAPP-PROTOCOL:START --> ... <!-- AAPP-PROTOCOL:END -->` block, leaving the final ADR in `.plans/done/` pristine and focused purely on design and history.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 Template Separation
+1. **`templates/plan-template.md`**:
+   - The entire `<!-- AAPP-PROTOCOL:START --> ... <!-- AAPP-PROTOCOL:END -->` block and its contained prose are removed.
+   - Newly scaffolded blueprints (`aapp draft <slug>`) start lean: Header metadata, Goal, Technical Blueprint, Tasks Checklist, Target Files, and Open Questions.
+2. **`templates/execution-invariants.md`**:
+   - Houses the canonical execution invariants block with the `<!-- AAPP-PROTOCOL:START v<version> -->` and `<!-- AAPP-PROTOCOL:END -->` delimiters.
+   - Contains standard execution directives: Blast Radius Lock, Changelog Requirement, Attribution Trailer, Plan-Bound Commits, Mid-Execution Bugs, User Documentation Sync, Architecture Sync, and Fail-Closed Invariant.
+
+### 2.2 Project Seeding & Adoption Drift Protection
+1. **Location**: `.agents/templates/execution-invariants.md`.
+2. **`aapp init` Behavior**:
+   - If `.agents/templates/execution-invariants.md` does not exist, `aapp init` seeds it from `templates/execution-invariants.md`.
+   - If it already exists, `aapp init` does **not** touch or overwrite it.
+3. **Upgrade & Drift Detection (`lib/AAPP/Adoption.pm`)**:
+   - If the upstream kit version of `execution-invariants.md` differs from the local file:
+     - Writes `.agents/templates/execution-invariants.md.new`.
+     - `Adoption.pm`'s `_trig_template_drift` detects the `.new` file and flags `[TEMPLATE-DRIFT]` in `.plans/adoption.md`:
+       `"Merge each *.new file into its original and delete it."`
+   - The user/team decides whether to merge new upstream guidelines without risking silent overwrites of local project rules.
+
+### 2.3 Just-In-Time (JIT) Injection in `aapp plan start`
+When executing `aapp plan start <id>` (`lib/AAPP/Runner/Plan/Start.pm`):
+1. The runner resolves the invariants template in priority order:
+   - Primary: `.agents/templates/execution-invariants.md` (project-customized).
+   - Fallback: Installed kit template `$AAPP_TEMPLATES/execution-invariants.md`.
+2. If found, reads the template content and injects it immediately after the plan header metadata block (after `* **Commits:** none` and before Section 1).
+3. The plan file is committed with the injected invariants as it enters `⚡ In Development` in `.workspace/<id>`.
+4. Execution agents opening the plan in `.workspace/<id>` immediately see their required project rules.
+
+### 2.4 Automatic Archival Stripping in `aapp plan done`
+When executing `aapp plan done <id>` (`lib/AAPP/Runner/Plan/Done.pm`):
+1. Before committing the plan to `.plans/done/`:
+   - Scans the plan content for the protocol delimiter pattern:
+     ```perl
+     $content =~ s/^[ \t]*<!-- AAPP-PROTOCOL:START.*?<!-- AAPP-PROTOCOL:END -->\n*//ms;
+     ```
+   - Normalizes any resulting extra blank lines.
+2. Writes the cleaned plan to `.plans/done/P<id>-<slug>.md`.
+3. The permanently committed ADR in `.plans/done/` is clean, concise, and contains zero execution noise.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
-- **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
+- **Compatibility Mode**: `Clean Break` (Default).
+- **Existing Plans**:
+  - Plans already in `⚡ In Development` retain their existing blocks until `aapp plan done` archives and strips them.
+  - Plans already in `.plans/done/` are historical immutable records and remain untouched.
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Templates & Adoption Wiring
+- [ ] Task 1.1: Author `templates/execution-invariants.md` and clean `templates/plan-template.md`.
+- [ ] Task 1.2: Update `lib/AAPP/Init.pm` (and transitional `lib/cmd_init.sh`) to seed `.agents/templates/execution-invariants.md` without overwriting existing files.
+- [ ] Task 1.3: Update `lib/AAPP/Adoption.pm` to include `.agents/templates/*.new` in `[TEMPLATE-DRIFT]` tracking.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: Start & Done Lifecycle Wiring
+- [ ] Task 2.1: Implement JIT invariants injection in `lib/AAPP/Runner/Plan/Start.pm` reading `.agents/templates/execution-invariants.md` with kit fallback.
+- [ ] Task 2.2: Implement archival block stripping in `lib/AAPP/Runner/Plan/Done.pm` prior to moving to `done/`.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 3.1: Author test suite in `t/core/template_invariants.t` verifying:
+  - Fresh draft has no invariants block.
+  - Start injects `.agents/templates/execution-invariants.md`.
+  - Custom project rules in `.agents/templates/` are respected.
+  - Init/upgrade writes `.new` on drift and triggers adoption ledger.
+  - Done strips the block cleanly before moving to `done/`.
+- [ ] Task 3.2: Author documentation contract in `lib/docs/core/template_invariants.md`.
+- [ ] Task 3.3: Update `MANUAL.md` documenting per-project execution invariants in `.agents/templates/`.
+- [ ] Task 3.4: Run full test suite (`aapp test`) confirming zero regressions across lifecycle verbs.
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
-> **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
->
-> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+> **Rule for Execution Agent:** You are strictly confined to the files listed under `### 📂 Target Files`.
+- [ ] `NEW FILE` -> `templates/execution-invariants.md` -> Canonical template for execution invariants.
+- [ ] `NEW FILE` -> `lib/docs/core/template_invariants.md` -> Core test contract for template invariants lifecycle.
+- [ ] `NEW FILE` -> `t/core/template_invariants.t` -> Unit and integration tests for JIT injection, drift, and stripping.
+- [ ] `templates/plan-template.md` -> Remove static execution invariants block.
+- [ ] `lib/AAPP/Runner/Plan/Start.pm` -> JIT injection of execution invariants at plan start.
+- [ ] `lib/AAPP/Runner/Plan/Done.pm` -> Clean stripping of protocol block before archiving to done/.
+- [ ] `lib/AAPP/Adoption.pm` -> Ensure `.agents/templates/` drift triggers `[TEMPLATE-DRIFT]`.
+- [ ] `MANUAL.md` -> Document project-level execution invariant customization in `.agents/templates/`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `.plans/done/*` -> Historical archived plans remain immutable.
+- [ ] `lib/AAPP/JSON.pm` -> Core JSON parsing is locked.
+- [ ] `.githooks/blast-radius-guard` -> Interceptor mechanics remain untouched.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [x] **Question 1 (Location)**: Decided with developer (2026-11-06): Located in `.agents/templates/execution-invariants.md`, keeping `.plans/` strictly reserved for planning deliverables while `.agents/` owns agent behavioral rules and templates.
+* [x] **Question 2 (Upgrade Safety)**: Decided with developer (2026-11-06): Non-destructive update writing `<file>.new` on drift and triggering `[TEMPLATE-DRIFT]` in `.plans/adoption.md`.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
-*Tracks how the plan evolved across sessions.*
-* **2026-11-06:** Plan initialized from `pickup.md`.
-* **2026-11-06:** Refined blast radius and locked module boundaries.
-<!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
-     `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
-     Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
-     `pre-done` gate can refuse a plan with open findings or unticked fixes. -->
-
+* **2026-11-06:** Initial blueprint drafted per developer directive: JIT injection of execution invariants at `start` from `.agents/templates/execution-invariants.md`, non-destructive `*.new` drift handling, and automatic ADR stripping at `done`.
