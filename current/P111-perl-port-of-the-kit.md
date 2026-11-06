@@ -71,15 +71,16 @@ Design & measurements: `.plans/pickup/perl-port-rfc.md` (settled 2026-10-19) and
 17. **P-142** (`P142-pickup-commands.md`): port pickup commands and unworked ideas queue under `lib/AAPP/Runner/Pickup/` with dynamic categories (`sort/<category>/`), date-first ledger line, flagless `stdin` JSON ingress, age triage, and atomic `draft` promotion bridge.
 18. **P-131** (`P131-lifecycle-governance-and-review-gates.md`): lifecycle governance: external gate for `plan freeze`, `plan start`, `plan done`, `plan abort`.
 19. **P-120** (`P120-perl-commit-and-integration.md`): port `commit` (code commit, distinguished from `plan commit`), `note`, and `ai` under `lib/AAPP/Runner/`; the amendment landing rebases through `AAPP::Rebase`.
-20. **P-130** (`P130-perl-amendments-ledger.md`): amendments ledger under `aapp plan amend` (plan deviation and group scope) embedded directly into group plan.
-21. **P-121** (`P121-perl-setup-and-release.md`): port `init`, `install`, `upgrade`, `uninstall`, `develop`, `sync`, `release`, `companion`, `hook`, `pause`/`resume`, and `test` under `lib/AAPP/Runner/`.
-22. **P-134** (`P134-perl-lifecycle-verb-tests.md`): lifecycle verb suites in `t/verb/plan.t` testing all `aapp plan <word>` commands over the prepared repository and event assertions.
-23. **P-125** (`P125-perl-remaining-verb-tests-and-switch.md`): remaining verb suites (`issue`, `pickup`, `status`, `commit`, etc.) in `t/verb/*.t`; `aapp test` switches to `AAPP::Tests`; bash suites removed.
-24. **P-147** (`P147-perl-port-leftover-cleanup.md`): the port's leftover list: the plan board and `refine` leave code, tests and templates, after P-130 and P-142 and before P-122.
-25. **P-149** (`P149-ledger-status-by-name.md`): an issue row's status read from its Status cell by name, a work-queue line done only when ticked; one accessor each in `AAPP::State` (#218).
-26. **P-122** (`P122-remove-bash-clean-break.md`): convert `aapp` to pure Perl, rename `aapp.perlLogFile` to `aapp.logFile`, clean break removing legacy `.sh` files and top-level verbs.
-27. **P-137** (`P137-perl-port-documentation-and-manuals.md`): comprehensive user documentation overhaul (`README.md`, `MANUAL.md`, `CHEATSHEET.md`) documenting the pure Perl 5.26+ runtime with noun-first CLI.
-28. **P-112** (`P112-perl-port-of-the-kit-amendments.md`): group amendments member (started with the group, archived last).
+20. **P-150** (`P150-miniplan-module.md`): `AAPP::MiniPlan`, the issue lane's mini plan and its worktree in one module shared with `land now` amendments, several open at once, named by issue or by group and request.
+21. **P-130** (`P130-perl-amendments-ledger.md`): amendments ledger under `aapp plan amend` (plan deviation and group scope) embedded directly into group plan.
+22. **P-121** (`P121-perl-setup-and-release.md`): port `init`, `install`, `upgrade`, `uninstall`, `develop`, `sync`, `release`, `companion`, `hook`, `pause`/`resume`, and `test` under `lib/AAPP/Runner/`.
+23. **P-134** (`P134-perl-lifecycle-verb-tests.md`): lifecycle verb suites in `t/verb/plan.t` testing all `aapp plan <word>` commands over the prepared repository and event assertions.
+24. **P-125** (`P125-perl-remaining-verb-tests-and-switch.md`): remaining verb suites (`issue`, `pickup`, `status`, `commit`, etc.) in `t/verb/*.t`; `aapp test` switches to `AAPP::Tests`; bash suites removed.
+25. **P-147** (`P147-perl-port-leftover-cleanup.md`): the port's leftover list: the plan board and `refine` leave code, tests and templates, after P-130 and P-142 and before P-122.
+26. **P-149** (`P149-ledger-status-by-name.md`): an issue row's status read from its Status cell by name, a work-queue line done only when ticked; one accessor each in `AAPP::State` (#218).
+27. **P-122** (`P122-remove-bash-clean-break.md`): convert `aapp` to pure Perl, rename `aapp.perlLogFile` to `aapp.logFile`, clean break removing legacy `.sh` files and top-level verbs.
+28. **P-137** (`P137-perl-port-documentation-and-manuals.md`): comprehensive user documentation overhaul (`README.md`, `MANUAL.md`, `CHEATSHEET.md`) documenting the pure Perl 5.26+ runtime with noun-first CLI.
+29. **P-112** (`P112-perl-port-of-the-kit-amendments.md`): group amendments member (started with the group, archived last).
 
 ## Architecture & Codemap
 *Every changed section of `ARCHITECTURE.md` and `.agents/CODEMAP.md`, written out whole in a ```` fence, under the exact heading it has (or will have) in the file. Members do not edit these files; read the sections here as the target architecture. At the group's `done` a section replaces the file's section with the same heading, or is added at the end. `aapp refine` records a base line above each fence: `done` refuses a section the file changed meanwhile. Write `No changes.` under a file that keeps its content.*
