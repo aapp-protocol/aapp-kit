@@ -124,6 +124,27 @@ This plan introduces a dedicated, standalone moduleâ€”`AAPP::Governance::Scope`â
   ```
 - Notifies the external handler that all file leases held by `$pid` are now released.
 
+### 2.3 Governance Core Protocol Updates (`lib/AAPP/Governance.pm`)
+This plan also updates `lib/AAPP/Governance.pm` to resolve two protocol gaps identified during real-world usage:
+1. **Lifecycle Mode Parity for `verify_amendment`**:
+   Currently, `verify_amendment` allows in every mode when no handler is set. It must follow the exact same mode rules as `check_gate`:
+   - `autonomous`: Approves automatically with `decision => 'allow'`.
+   - `strict` (with no handler): Refuses fail-closed (`RETURN_FAIL`) and prints `AAPP::Output::gate_refusal_banner`.
+   - `lax` (with no handler): Emits `AAPP::Output::gate_warning_banner` and permits execution (`decision => 'warn'`).
+   - `hitl` (with no handler): Falls back to ledger verification.
+2. **Comprehensive Payload Fields**:
+   Instead of conflating `id`, `plan_id`, and `group_id` to the group ID, `verify_amendment` accepts and passes:
+   - `subaction`: `approve`, `decision`, `deviation`, or `join`.
+   - `scope`: `group` or `plan`.
+   - `plan_id`: The requester or standalone plan's ID.
+   - `group_id`: The group plan's ID (or empty string for standalone plan scope).
+   - `r_num`: The request number if applicable.
+   - `file`: Path associated with the request or deviation.
+   - `why`: The mandatory rationale string.
+   - `land_now`: Boolean indicating immediate landing via mini-plan vs landing with `done`.
+   - `governance_mode`: The active mode string (`hitl`, `strict`, `lax`, `autonomous`).
+   - `scope_hash`: The deterministic SHA-256 fingerprint of the plan's authorized paths.
+
 ### ðŸ”„ Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default).
 - **Fallback Inventory**: `None`. If `aapp.governanceHandler` is not configured, the module is inert and does not execute.
@@ -132,10 +153,11 @@ This plan introduces a dedicated, standalone moduleâ€”`AAPP::Governance::Scope`â
 
 ## ðŸ”¨ 3. Implementation Steps & Execution Checklist
 
-### Phase 1: Core Engine (`AAPP::Governance::Scope`)
+### Phase 1: Core Engine (`AAPP::Governance::Scope` & Protocol Updates)
 - [ ] Task 1.1: Author `lib/AAPP/Governance/Scope.pm` with `is_active`, `normalize_paths`, and deterministic `scope_hash`.
 - [ ] Task 1.2: Implement `analyze_staged_scope` computing staged vs declared path sets.
 - [ ] Task 1.3: Implement `reconcile_done_scope` gathering plan commit unions and dispatching `scope_released` IPC.
+- [ ] Task 1.4: Update `lib/AAPP/Governance.pm` to align `verify_amendment` with lifecycle mode rules (strict fails closed without handler, lax warns, autonomous approves) and expand payload fields (`subaction`, `scope`, `plan_id`, `group_id`, `r_num`, `file`, `why`, `land_now`, `governance_mode`, `scope_hash`).
 
 ### Phase 2: Hook & Verb Integration
 - [ ] Task 2.1: Wire `AAPP::Governance::Scope` into `lib/AAPP/Hooks/PreCommit.pm` (fast exit when no handler).
@@ -144,7 +166,7 @@ This plan introduces a dedicated, standalone moduleâ€”`AAPP::Governance::Scope`â
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: Author dedicated test suite `t/core/governance_scope.t` testing normalization, hash determinism, and fast-exit bypass when handler is unset.
 - [ ] Task 3.2: Author documentation contract in `lib/docs/core/governance_scope.md`.
-- [ ] Task 3.3: Update `MANUAL.md` documenting the `scope_hash` recipe and `scope_released` event for external handler authors.
+- [ ] Task 3.3: Update `MANUAL.md` documenting the `scope_hash` recipe, payload schemas, and `scope_released` event for external handler authors.
 - [ ] Task 3.4: Run full kit test suite (`aapp test`) confirming zero regressions.
 
 ---
@@ -156,6 +178,7 @@ This plan introduces a dedicated, standalone moduleâ€”`AAPP::Governance::Scope`â
 - [ ] `NEW FILE` -> `lib/AAPP/Governance/Scope.pm` -> Scope normalization, hashing, and reconciliation engine.
 - [ ] `NEW FILE` -> `lib/docs/core/governance_scope.md` -> Core test contract for scope analysis.
 - [ ] `NEW FILE` -> `t/core/governance_scope.t` -> Unit tests for path normalization, hashing, and reconciliation.
+- [ ] `lib/AAPP/Governance.pm` -> Mode rules parity and comprehensive payload fields for verify_amendment.
 - [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Integrate scope hash evaluation on commit when handler is configured.
 - [ ] `lib/AAPP/Runner/Plan/Done.pm` -> Invoke terminal scope reconciliation and lease release on plan done.
 - [ ] `MANUAL.md` -> External authority documentation for scope hashing and lease release lifecycle.
@@ -174,5 +197,6 @@ This plan introduces a dedicated, standalone moduleâ€”`AAPP::Governance::Scope`â
 ---
 
 ## ðŸ“¦ 6. Change Log & Refinement History
+* **2026-11-06:** Added Governance.pm updates: verify_amendment mode rule parity with check_gate, and rich payload fields (subaction, scope, plan_id, group_id, r_num, file, why, land_now, governance_mode).
 * **2026-11-06:** Refined with developer: Q1 decided (both stdio IPC and structured telemetry for fault tracing) and Q2 decided (standalone plan executed post-P-111).
 * **2026-11-06:** Initial draft scaffolded per user architectural brief: standalone `AAPP::Governance::Scope` module with fast bypass when no handler is configured, pre-commit scope hashing, and terminal lease release in `done`.
