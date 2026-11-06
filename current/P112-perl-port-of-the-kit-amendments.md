@@ -237,6 +237,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R139** 2026-11-06 · P-130 · `lib/docs/verbs/status.md` · the waiting-requests line names the group ledger (P-130) — committed
 - **R140** 2026-11-06 · P-130 · `lib/docs/verbs/draft.md` · a group is drafted with its ledger, no amendments member (P-130) — committed
 - **R141** 2026-11-06 · P-130 · `t/core/integrate.t` · the group done fixture drops its amendments member step (P-130) — pending
+- **R142** 2026-11-06 · P-130 · `lib/docs/core/test_repo.md` · test_repo contract: 36 seeded plans, groups carry their ledger (P-130) — pending
 
 ## Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
