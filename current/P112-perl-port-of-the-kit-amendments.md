@@ -224,7 +224,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R126** 2026-11-05 · P-131 · `lib/AAPP/Runner/Issue/Close.pm` · governance yield guidance in issue close limit refusals — closed · landed `fbd7160d`
 - **R127** 2026-11-05 · P-131 · `lib/AAPP/Runner/Plan/Draft.pm` · post-draft governance yield guidance — closed · landed `fbd7160d`
 - **R128** 2026-11-05 · P-131 · `lib/AAPP/Tests.pm` · governance gate assertions — refused: withdrawn
-- **R129** 2026-11-06 · P-150 · `lib/AAPP/Tests.pm` · register miniplan in %LIBRARIES and %POOLS for t/core/miniplan.t (P-150 Task 3.2) — pending
+- **R129** 2026-11-06 · P-150 · `lib/AAPP/Tests.pm` · register miniplan in %LIBRARIES and %POOLS for t/core/miniplan.t (P-150 Task 3.2) — refused: not needed: the tests use perl_call
 - **R130** 2026-11-06 · P-150 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · AAPP::MiniPlan module entry in the lib/ module list (P-150 Task 3.3) — pending
 
 ## Decisions
