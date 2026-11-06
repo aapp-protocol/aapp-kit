@@ -207,6 +207,9 @@ The amendment words of the bash `refine` (`request`, `approve`, `refuse`, `decis
 - [ ] `lib/cmd_plan.sh` -> Only the `refine` amendment words and `plan-status <amend-id>` leave (§2.10).
 - [ ] `lib/AAPP/Runner/Plan/Amend.pm` -> `aapp plan amend` router for `<plan-id>` (deviation) and `group <group-id>` (request, approve, refuse, decision, status).
 - [ ] `lib/AAPP/Runner/Commit.pm` -> `commit … amendment <n>` over the claims reader and parent-landing engine.
+- [ ] `lib/AAPP/MiniPlan.pm` -> The amendment kind's landing for `land now`, where P-150's module needs it.
+- [ ] `lib/docs/core/miniplan.md` -> The amendment kind's contract lines, when the module changes.
+- [ ] `t/core/miniplan.t` -> The amendment kind's tests, when the module changes.
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Claims from the one reader.
 - [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Claims from the one reader; owner's amendment lines and D-line decision accepted by the design lock.
 - [ ] `templates/group-template.md` -> Seed `## 📋 Amendments Ledger` heading (`### Scope Requests`, `### Decisions`).
