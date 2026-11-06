@@ -227,6 +227,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R129** 2026-11-06 · P-150 · `lib/AAPP/Tests.pm` · register miniplan in %LIBRARIES and %POOLS for t/core/miniplan.t (P-150 Task 3.2) — refused: not needed: the tests use perl_call
 - **R130** 2026-11-06 · P-150 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · AAPP::MiniPlan module entry in the lib/ module list (P-150 Task 3.3) — applied
 - **R131** 2026-11-06 · P-130 · `t/core/pre-commit.t` · the lock test's decision line moves into the group ledger (P-130) — pending
+- **R132** 2026-11-06 · P-130 · `t/core/output_json.t` · a group lists its members without an amendments member (P-130) — pending
 
 ## Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
