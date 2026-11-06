@@ -248,6 +248,8 @@ The amendment words of the bash `refine` (`request`, `approve`, `refuse`, `decis
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-06:** Deviation: `aapp plan amend <plan-id> note` is dropped; `deviation` without a file covers a design note.
+* **2026-11-06:** Deviation: a waiting request stays `pending`; its holder is worked out when read, not written into the line.
 * **2026-11-06:** Plan activated into ⚡ In Development via start.
 * **2026-11-06:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-06:** With the developer: a claim lasts until `closed` (the requester's `done`, or the `land now` mini plan's landing), read from ledger states.
