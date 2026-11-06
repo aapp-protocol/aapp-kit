@@ -83,18 +83,18 @@ Several mini plans may be open together, each with its own worktree: one issue f
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
 ### Phase 1: The module
-- [ ] Task 1.1: `lib/docs/core/miniplan.md` and `t/core/miniplan.t`: names per kind, two kinds open at once, the matcher, abort (§2.1–2.3).
-- [ ] Task 1.2: `lib/AAPP/MiniPlan.pm` with the primitives of §2.1, moved from `AAPP::Issue` and `AAPP::State`.
+- [x] Task 1.1: `lib/docs/core/miniplan.md` and `t/core/miniplan.t`: names per kind, two kinds open at once, the matcher, abort (§2.1–2.3).
+- [x] Task 1.2: `lib/AAPP/MiniPlan.pm` with the primitives of §2.1, moved from `AAPP::Issue` and `AAPP::State`.
 
 ### Phase 2: The callers
-- [ ] Task 2.1: The issue lane (`AAPP::Issue`, `fix`, `close`, `abort`, `hotfix`) calls `AAPP::MiniPlan`; its one-fix-at-a-time rule stays in `fix` (§2.3, §2.4).
-- [ ] Task 2.2: Every `fix-` prefix check uses `is_mini` / `open_minis` (§2.1).
+- [x] Task 2.1: The issue lane (`AAPP::Issue`, `fix`, `close`, `abort`, `hotfix`) calls `AAPP::MiniPlan`; its one-fix-at-a-time rule stays in `fix` (§2.3, §2.4).
+- [x] Task 2.2: Every `fix-` prefix check uses `is_mini` / `open_minis` (§2.1).
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: `./aapp test strict quiet` and `t/test-run strict quiet` green; the issue suites pass unchanged.
+- [x] Task 3.1: `./aapp test strict quiet` and `t/test-run strict quiet` green; the issue suites pass unchanged.
 - [ ] Task 3.2: `t/core/miniplan.t` registered in `lib/AAPP/Tests.pm` through a group amendment request.
 - [ ] Task 3.3: `AAPP::MiniPlan` in P-111's `## Architecture & Codemap` section, through a group amendment request.
-- [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
