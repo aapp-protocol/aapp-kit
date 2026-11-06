@@ -131,7 +131,7 @@ Several mini plans may be open together, each with its own worktree: one issue f
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** R numbers count per group, so the amendment names carry the group (`amend-P111-R125`), not the R number alone. Confirm.
+* [x] **Question 1:** R numbers count per group and several groups may be open at once, so the amendment names carry the group (`amend-P111-R125`). Decided 2026-11-06.
 
 ---
 
