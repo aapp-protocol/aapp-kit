@@ -137,6 +137,8 @@ Several mini plans may be open together, each with its own worktree: one issue f
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-06:** Deviation: Task 3.2 is not needed; `t/core/miniplan.t` calls `AAPP::MiniPlan` with `perl_call`, as `pre-commit.t` does, so `lib/AAPP/Tests.pm` is unchanged (R129 refused).
+* **2026-11-06:** Deviation: `issue_fix_name` and `issue_fix_id` stay in `AAPP::State`, where `t/core/issue_id.t` tests them, and take their names from `AAPP::MiniPlan`.
 * **2026-11-06:** Plan activated into ⚡ In Development via start.
 * **2026-11-06:** Plan locked and frozen into 🔷 Frozen via freeze.
 *Tracks how the plan evolved across sessions.*
