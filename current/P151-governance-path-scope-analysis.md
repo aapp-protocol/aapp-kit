@@ -102,6 +102,7 @@ This plan introduces a dedicated, standalone module—`AAPP::Governance::Scope`�
      }
      ```
    - Handler exit `0` confirms terminal reconciliation and lease release.
+   - Emits structured logging telemetry via `AAPP::Logger::log_event('governance', 'scope_release', {...})` recording `plan_id`, `scope_hash`, `delivery` status (`sent`|`failed`|`timeout`), handler exit code, and fault-tracing diagnostics in `.git/aapp.log`.
 
 ### 2.2 Hook & Verb Wiring
 
@@ -167,10 +168,11 @@ This plan introduces a dedicated, standalone module—`AAPP::Governance::Scope`�
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Question 1 (Telemetry Payload vs IPC)**: Should `scope_released` also be emitted as structured telemetry in `.git/aapp.log` (`command => "governance", event => "scope_release"`), or is stdio IPC to `aapp.governanceHandler` sufficient? *(Recommended: Both, ensuring remote handlers get IPC while local offline audits find it in the log).*
-* [ ] **Question 2 (Group Placement)**: Should P-151 be absorbed as a member of Group P-111 (since it touches `PreCommit.pm` and `Done.pm` during the Perl port), or remain a standalone plan executed post-P-111? *(Recommended: Standalone plan executed after Group P-111, keeping the current port scope clean).*
+* [x] **Question 1 (Telemetry Payload vs IPC)**: Decided with developer (2026-11-06): Both stdio IPC and structured telemetry (`command => "governance", event => "scope_release"`), capturing delivery status, handler response, and failure diagnostics for offline fault tracing.
+* [x] **Question 2 (Group Placement)**: Decided with developer (2026-11-06): Standalone plan executed after Group P-111, preserving the focus of the main Perl port.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-06:** Refined with developer: Q1 decided (both stdio IPC and structured telemetry for fault tracing) and Q2 decided (standalone plan executed post-P-111).
 * **2026-11-06:** Initial draft scaffolded per user architectural brief: standalone `AAPP::Governance::Scope` module with fast bypass when no handler is configured, pre-commit scope hashing, and terminal lease release in `done`.
