@@ -231,7 +231,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R133** 2026-11-06 · P-130 · `lib/docs/core/output_json.md` · test line: a group's members without an amendments member (P-130) — approved (Lorand Veres)
 - **R134** 2026-11-06 · P-130 · `t/core/test_repo.t` · the fixture group carries its ledger, no amendments member (P-130) — approved (Lorand Veres)
 - **R135** 2026-11-06 · P-130 · `t/verb/review.t` · fix done reads the group ledger's requests (P-130) — approved (Lorand Veres)
-- **R136** 2026-11-06 · P-130 · `lib/docs/verbs/review.md` · fix done reads the group ledger (P-130) — pending
+- **R136** 2026-11-06 · P-130 · `lib/docs/verbs/review.md` · fix done reads the group ledger (P-130) — approved (Lorand Veres)
 - **R137** 2026-11-06 · P-130 · `tests/verbs/plan-status.sh` · plan-status <amend-id> leaves; requests via plan amend group status (P-130) — pending
 - **R138** 2026-11-06 · P-130 · `tests/verbs/issue.branch.sh` · a group has no amendments member to archive (P-130) — pending
 - **R139** 2026-11-06 · P-130 · `lib/docs/verbs/status.md` · the waiting-requests line names the group ledger (P-130) — pending
