@@ -226,7 +226,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R128** 2026-11-05 · P-131 · `lib/AAPP/Tests.pm` · governance gate assertions — refused: withdrawn
 - **R129** 2026-11-06 · P-150 · `lib/AAPP/Tests.pm` · register miniplan in %LIBRARIES and %POOLS for t/core/miniplan.t (P-150 Task 3.2) — refused: not needed: the tests use perl_call
 - **R130** 2026-11-06 · P-150 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · AAPP::MiniPlan module entry in the lib/ module list (P-150 Task 3.3) — applied
-- **R131** 2026-11-06 · P-130 · `t/core/pre-commit.t` · the lock test's decision line moves into the group ledger (P-130) — pending
+- **R131** 2026-11-06 · P-130 · `t/core/pre-commit.t` · the lock test's decision line moves into the group ledger (P-130) — approved (Lorand Veres)
 - **R132** 2026-11-06 · P-130 · `t/core/output_json.t` · a group lists its members without an amendments member (P-130) — pending
 - **R133** 2026-11-06 · P-130 · `lib/docs/core/output_json.md` · test line: a group's members without an amendments member (P-130) — pending
 - **R134** 2026-11-06 · P-130 · `t/core/test_repo.t` · the fixture group carries its ledger, no amendments member (P-130) — pending
