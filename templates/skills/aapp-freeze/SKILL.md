@@ -31,6 +31,10 @@ Parse and explain the exact CLI diagnostic:
 ### Step 3: Success Confirmation
 On exit 0, `aapp freeze` has locked the blast radius and technical blueprint, and updated the plan header status to `🔷 Frozen`; `aapp status` shows it in the Greenlight Zone.
 
+> ### 🛑 Delegation Invariant (HITL Governance)
+> - Freezing requires explicit instruction from the immediate user turn.
+> - **Chaining Prohibited**: Freezing a plan does NOT grant permission to automatically invoke `aapp start` or write code. Yield control to the user after freezing.
+
 Confirm the freeze with the user and offer:
 - Begin implementation immediately via `aapp start [target]`.
 

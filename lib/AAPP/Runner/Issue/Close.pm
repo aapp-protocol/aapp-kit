@@ -151,8 +151,14 @@ sub _within_limits
     }
     if ( AAPP::Issue::fix_over_limits($mp) ) {
         my ( $files, $lines, $max_files, $max_lines ) = AAPP::Issue::fix_size($mp);
-        AAPP::Logger::print_msg( 'ERROR', "#$n changed $files files (limit: $max_files) and $lines lines (limit: $max_lines); #$n stays open. "
-            . "Abort it and promote to a plan: 'aapp issue fix $n abort', then 'aapp draft <slug> issue $n'." );
+        my $advice = "#$n changed $files files (limit: $max_files) and $lines lines (limit: $max_lines); #$n stays open. "
+            . "Abort it and promote to a plan: 'aapp issue fix $n abort', then 'aapp draft <slug> issue $n'.";
+        require AAPP::Governance;
+        my $mode = AAPP::Governance::governance_mode();
+        if ( $mode ne 'autonomous' ) {
+            $advice .= "\n   🛑 STOP: Once drafted, present the plan to the user. Do not implement without review.";
+        }
+        AAPP::Logger::print_msg( 'ERROR', $advice );
         return RETURN_FAIL;
     }
     return RETURN_OK;

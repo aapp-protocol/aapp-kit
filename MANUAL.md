@@ -87,6 +87,36 @@ Authoritative, exhaustive specifications, schemas, tables, and lookup dictionari
 
 ---
 
+## 🚦 4. Lifecycle Governance & Review Gates
+
+AAPP provides pluggable governance policies to prevent autonomous AI agents from unilaterally chaining lifecycle transitions (`draft` → `freeze` → `start` → `done`) without human review.
+
+### Governance Modes (`aapp.governance`)
+
+- **`hitl` (Human-in-the-Loop, default)**: Standard collaborative development. Enforces skill turn-yield boundaries between lifecycle phases. If `aapp.governanceHandler` is configured, lifecycle gates query the external authority; if unconfigured, human review is enforced via turn yields.
+- **`strict`**: Mandatory gatekeeping for production or sensitive repositories. Transition verbs (`freeze`, `start`, `done`, `abort`) fail closed unless an external program (`aapp.governanceHandler`) returns Exit 0.
+- **`lax`**: Low-risk prototyping. Dynamic warnings are emitted, but hard refusals are relaxed.
+- **`autonomous`**: Headless batch runners (`/goal`, CI/CD, overnight daemons). Gates auto-approve as long as internal invariants (blast radius, green tests, zero open questions) pass.
+
+### External Authority Contract (`aapp.governanceHandler`)
+
+External authorities (web consoles, orchestrators, daemons) communicate with AAPP via stdio JSON IPC:
+- **Ingress**: AAPP passes a JSON payload detailing the requested transition (`action`, `plan_id`, `plan_title`, `current_status`, `target_status`, `target_files`, `unresolved_open_questions`) to the handler's STDIN.
+- **Egress**: Exit 0 signals approval. Exit non-zero signals refusal, with optional JSON on STDOUT providing structured diagnostics (`reason`, `review_url`, `prompt_instruction`).
+- **Configuration**:
+  - `git config aapp.governance <mode>`
+  - `git config aapp.governanceHandler <path-or-command>`
+  - `git config aapp.governanceTimeout <seconds>` (default: 10s)
+
+### Group Amendment Verification Protocol (`verify_amendment`)
+
+When refining design-locked sections of a group plan in development, `AAPP::Hooks::PreCommit` queries the governance handler for authorization tokens:
+- External authority signs off on amendment decision `R<n>` and issues a verification `token`.
+- Pre-commit hook invokes the governance handler with action `verify_amendment`, exempting authorized changes from the design lock without requiring `git commit --no-verify`.
+- Falls back to manual CLI approval (`aapp plan amend approve <n>`) when no handler is configured.
+
+---
+
 ## 🧭 Continuous Navigation
 - 🍳 [Cookbook Catalog](COOKBOOK.md)
 - ⚡ [Daily Cheatsheet](CHEATSHEET.md)

@@ -59,6 +59,14 @@ elif [ -f "$REPO_ROOT/lib/plan_resolver.sh" ]; then
     source "$REPO_ROOT/lib/plan_resolver.sh"
 fi
 
+check_governance_gate() {
+    local action="$1"
+    local pid="$2"
+    local pf="$3"
+    local lib_dir="$(dirname "${BASH_SOURCE[0]}")"
+    perl -I"$lib_dir" -MAAPP::Governance -e 'exit(AAPP::Governance::check_gate($ARGV[0], $ARGV[1], $ARGV[2]) == 1 ? 0 : 1)' "$action" "$pid" "$pf" || exit 1
+}
+
 # Re-derive state_matrix.md from the plan files before a lifecycle commit, so
 # the commit records a correct board (P-30). Replaces per-verb in-place sed,
 # which could rewrite a row's emoji but never relocate it between sections.
@@ -1678,6 +1686,19 @@ Notes from pickup:${p_files}"
         echo "   Amendments member: .plans/$amend_rel (started with the group; takes what development finds)"
     fi
 
+    local gov_mode
+    gov_mode="$(git config aapp.governance || echo "hitl")"
+    if [ "$gov_mode" = "autonomous" ]; then
+        echo "   (Autonomous Mode: Proceeding to open question verification and freeze checks.)"
+    else
+        echo ""
+        echo "🛑 YIELD NOTICE (Human-In-The-Loop):"
+        echo "   Your turn is OVER. Present the blueprint summary, target files, and open questions"
+        echo "   to the user. You are strictly forbidden from calling 'aapp freeze' or 'aapp start'"
+        echo "   until the human explicitly instructs you to do so."
+        echo ""
+    fi
+
     # Conditional editor launch
     if [ -t 0 ] && [ -n "$EDITOR" ]; then
         printf "Open in \$EDITOR (%s)? [Y/n] " "$EDITOR"
@@ -1995,6 +2016,8 @@ cmd_freeze() {
     plan_id="$(sed -nE 's/^[[:space:]]*\*[[:space:]]*\*\*Plan ID:\*\*[[:space:]]*([^[:space:]]+).*/\1/p' "$plan_file" 2>/dev/null || true)"
     [ -z "$plan_id" ] && plan_id="$(basename "$plan_file" .md)"
 
+    check_governance_gate "freeze" "$plan_id" "$plan_file"
+
     # Dispatch pre-freeze gating hook (pre-mutation quality gate)
     local freeze_data=""
     if [ -f "$AAPP_HOOK_DISPATCHER" ]; then
@@ -2097,6 +2120,8 @@ cmd_start() {
         echo "   Resume it there: cd $holding_wt && aapp start $plan_id" >&2
         exit 1
     fi
+
+    check_governance_gate "start" "$plan_id" "$plan_file"
 
     # Dispatch pre-start gating hook (pre-mutation quality gate)
     local start_data=""
@@ -2376,6 +2401,8 @@ cmd_done() {
             exit 1
         fi
     done
+
+    check_governance_gate "done" "$plan_id" "$plan_file"
 
     # Dispatch pre-done lifecycle event (veto capability)
     local commits_json=""
@@ -3479,6 +3506,8 @@ cmd_plan_abort() {
         _ab_check_worktree "$mf" "$(_ab_plan_id "$mf")" || exit 1
         _ab_check_issue "$mf" || exit 1
     done
+
+    check_governance_gate "abort" "$pid" "$plan_file"
 
     if [ "$is_group" -eq 1 ]; then
         local shas ans

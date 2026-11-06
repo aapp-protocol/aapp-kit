@@ -49,9 +49,15 @@ If the argument is an idea, feature description, or instruction:
    - Reword the header's `* **Changelog:**` line into the plan's single release note (`Added:`, `Changed:` or `Fixed:` + one line); `aapp commit` writes it into `CHANGELOG.md`.
    - Commit the authored content with `aapp refine P-<num> "author context and blueprint"`.
 
-4. **Step 4: Report to User**:
+4. **Step 4: Report to User & Yield**:
    - Confirm blueprint creation path in `.plans/current/`.
    - Highlight key Open Questions for the user to review.
+
+> ### 🛑 Post-Draft Turn Yield Invariant (HITL Governance)
+> Immediately after authoring and refining the initial blueprint:
+> - **STOP calling tools and YIELD control to the user.**
+> - Present the draft blueprint path, declared Target Files, and unresolved Open Questions.
+> - **Strictly forbidden**: Unilaterally invoking `aapp freeze`, `aapp start`, or proceeding into execution in the same turn without explicit user instructions.
 
 ---
 *Canonical Specification: Refer to `.agents/AGENTS.md` for full protocol governance.*

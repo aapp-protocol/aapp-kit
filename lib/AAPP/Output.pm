@@ -138,4 +138,51 @@ sub issue_render_json
     return AAPP::JSON::json_list(@items);
 }
 
+# Usage     : yield_notice($mode)
+# Purpose   : Prints dynamic turn yield guidance based on active governance mode.
+sub yield_notice
+{
+    my ($mode) = @_;
+    $mode //= 'hitl';
+    if ( $mode eq 'autonomous' ) {
+        print STDOUT "   (Autonomous Mode: Proceeding to open question verification and freeze checks.)\n";
+    } else {
+        print STDOUT "\n🛑 YIELD NOTICE (Human-In-The-Loop):\n";
+        print STDOUT "   Your turn is OVER. Present the blueprint summary, target files, and open questions\n";
+        print STDOUT "   to the user. You are strictly forbidden from calling 'aapp freeze' or 'aapp start'\n";
+        print STDOUT "   until the human explicitly instructs you to do so.\n\n";
+    }
+}
+
+# Usage     : gate_refusal_banner($action, $pid, $mode, $reason, $review_url, $prompt_instruction)
+# Purpose   : Prints authoritative lifecycle gate refusal banner with external guidance.
+sub gate_refusal_banner
+{
+    my ( $action, $pid, $mode, $reason, $review_url, $prompt_instruction ) = @_;
+    print STDERR "\n🛑 [Governance Gate Refusal] Action '$action' for $pid refused by governance policy ($mode)\n";
+    print STDERR "   Reason: $reason\n" if defined $reason && $reason ne '';
+    print STDERR "   Review: $review_url\n" if defined $review_url && $review_url ne '';
+    if ( defined $prompt_instruction && $prompt_instruction ne '' ) {
+        print STDERR "\n   👉 Directive:\n";
+        foreach my $line ( split( /\r?\n/, $prompt_instruction ) ) {
+            print STDERR "      $line\n";
+        }
+    }
+    print STDERR "\n";
+}
+
+# Usage     : gate_warning_banner($action, $pid, $mode, $reason, $review_url, $prompt_instruction)
+# Purpose   : Prints advisory lifecycle gate warning in lax mode.
+sub gate_warning_banner
+{
+    my ( $action, $pid, $mode, $reason, $review_url, $prompt_instruction ) = @_;
+    print STDERR "\n⚠️  [Governance Gate Warning] Action '$action' for $pid advisory check ($mode)\n";
+    print STDERR "   Reason: $reason\n" if defined $reason && $reason ne '';
+    print STDERR "   Review: $review_url\n" if defined $review_url && $review_url ne '';
+    if ( defined $prompt_instruction && $prompt_instruction ne '' ) {
+        print STDERR "   Note  : $prompt_instruction\n";
+    }
+    print STDERR "\n";
+}
+
 1;

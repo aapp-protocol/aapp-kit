@@ -49,6 +49,10 @@ sub run
     if ( held_elsewhere( $pid, 'Start Refusal', 'start' ) ) {
         return RETURN_FAIL;
     }
+    require AAPP::Governance;
+    if ( AAPP::Governance::check_gate( 'start', $pid, $pf ) != RETURN_OK ) {
+        return RETURN_FAIL;
+    }
     my $data = AAPP::Plan::gate_data( $pf, $pid );
     if ( AAPP::Plan::hook( 'pre-start', $data ) != RETURN_OK ) {
         AAPP::Logger::print_msg( 'ERROR', "[Start Refusal] pre-start hook vetoed activation of plan '$pid'." );

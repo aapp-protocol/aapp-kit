@@ -106,6 +106,19 @@ Once a blueprint is frozen (`🔷 Ready for Execution`), its **design** is locke
 - **Unfreezing**: To modify a frozen blueprint or blast radius, the plan must be explicitly unfrozen first by reverting status to `📝 Refining` (with §2 and §4 untouched in that unfreeze commit).
 - **Never amend a plan in development from another checkout**: a plan in development, and every plan of a group in development, started or not, is amended only by the session working it, in its own checkout. If you see something it should change, do not change it: tell the developer, who instructs that session, or log an issue (`aapp issue log`) or add a pickup line. `aapp refine` refuses such an edit, and two sessions sharing one checkout are on their honour.
 
+### 🚦 Lifecycle Governance & Turn-Yield Invariant (`aapp.governance`)
+Collaborative AI development operates under Human-in-the-Loop (`hitl`) governance by default:
+- **Turn-Yield Boundary**: Chaining lifecycle state transitions (`draft` → `freeze` → `start` → `done`) within a single autonomous turn is strictly prohibited.
+  - After `aapp draft`: yield to the user with the summary and open questions; do not call `aapp freeze`.
+  - After `aapp freeze`: yield to the user; do not call `aapp start`.
+  - After `aapp commit` of Section 3 tasks: yield verification results to the user; do not call `aapp done`.
+- **Governance Policies**:
+  - `hitl` (default): Enforces skill-level yields; queries `aapp.governanceHandler` if configured; allows internal pairing when unconfigured.
+  - `strict`: Gates (`freeze`, `start`, `done`, `abort`) fail closed unless an external `aapp.governanceHandler` returns Exit 0.
+  - `lax`: Advisory check; emits warnings but allows transitions.
+  - `autonomous`: Headless batch execution (`/goal`, CI); auto-approves provided internal invariants pass.
+- **Group Amendment Token Protocol**: When modifying locked sections of a group plan, external governance handlers provide authorization tokens validated by pre-commit without `--no-verify`.
+
 ### 🔄 Clean Break Invariant & Fallback Governance
 In refactors, schema migrations, and API updates, **clean breaks are the mandatory default**:
 - **Zero Un-named Fallbacks**: Autonomous coding agents must NEVER unilaterally introduce backwards-compatibility fallbacks, legacy shim wrappers, duplicate aliases, or dual-syntax parser regexes.

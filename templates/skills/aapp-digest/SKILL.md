@@ -69,6 +69,12 @@ If `<idea>` originated from `.plans/pickup.md`, remove **only** the digested ent
 ### Step 6: Report & Next Actions
 State plainly which path was taken (NEW, AMEND, or routed to `ISSUES.md`). Name the file written or modified, and explicitly list the Open Questions the user must review next.
 
+> ### 🛑 Post-Digest Turn Yield Invariant (HITL Governance)
+> Immediately after authoring and refining the incubator draft:
+> - **STOP calling tools and YIELD control to the user.**
+> - Present the draft summary, declared target files, and open questions.
+> - **Strictly forbidden**: Unilaterally calling `aapp freeze` or `aapp start` within the same turn.
+
 > **Note:** `digest` produces an incubator draft, never an executable green light. Only `aapp freeze` locks the design and makes a plan executable.
 
 ---

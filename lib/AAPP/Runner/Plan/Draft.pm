@@ -316,6 +316,10 @@ sub scaffold
     AAPP::Logger::print_msg( 'NOTICE', "🚀 Blueprint scaffolded: .plans/$rel" );
     AAPP::Plan::say_line( "   Plan ID: $pid", '   Status : 🟣 Under Review (Incubator)' );
     AAPP::Plan::say_line("   Amendments member: .plans/$amend_rel (started with the group; takes what development finds)") if $amend_rel ne '';
+    require AAPP::Governance;
+    require AAPP::Output;
+    my $mode = AAPP::Governance::governance_mode();
+    AAPP::Output::yield_notice($mode);
     editor($file);
     return RETURN_OK;
 }

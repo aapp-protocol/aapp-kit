@@ -44,5 +44,10 @@ On exit 0, `aapp start` has updated the plan status to `⚡ In Development`, rec
 3. **Plan work vs issues:** A bug or fallout caused by your plan's change, or left undone by it (even outside Target Files), is plan work: stop, tell the human, and amend the plan with their OK. An unrelated blocking bug (even in one of your Target Files) is a hotfix: run `aapp issue hotfix "<text>" file <path>…` (add `plan` when it clearly needs its own plan) and stop: it logs and queues the issue and blocks this plan in one commit; the fix is made in its own worktree, `.workspace/fix-<num>`, and lands as one commit.
 4. Use plan-bound commits (`aapp commit`) to record execution progress. In `aapp.commitMode = atomic` (default) the plan is one commit: after the first, fold changes in with `aapp commit amend`. The first one writes the plan's declared `**Changelog:**` entry into `CHANGELOG.md`; later commits need no changelog edit. Never edit `CHANGELOG.md` by hand for the plan: to change the wording, edit the plan's `**Changelog:**` line and commit it with `aapp refine`.
 
+> ### 🛑 Post-Implementation Yield Invariant (HITL Governance)
+> Once Section 3 implementation tasks and plan-bound commits (`aapp commit`) are complete:
+> - **STOP and YIELD control to the user.** Present the verification test results and commit log.
+> - **Strictly forbidden**: Unilaterally calling `aapp done` to archive the plan without explicit user confirmation.
+
 ---
 *Canonical Specification: Refer to `.agents/AGENTS.md` for full protocol governance.*

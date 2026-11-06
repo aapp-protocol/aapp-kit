@@ -71,6 +71,10 @@ sub run
     if ( gather( \%ab ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
+    require AAPP::Governance;
+    if ( AAPP::Governance::check_gate( 'abort', $ab{pid}, $pf ) != RETURN_OK ) {
+        return RETURN_FAIL;
+    }
     return archive( \%ab );
 }
 

@@ -67,6 +67,10 @@ sub run
     if ( tdd_gate( \%d ) != RETURN_OK || commits_gate( \%d ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
+    require AAPP::Governance;
+    if ( AAPP::Governance::check_gate( 'done', $d{pid}, $pf ) != RETURN_OK ) {
+        return RETURN_FAIL;
+    }
     if ( AAPP::Plan::ig_decide( $pf, $ig ) != RETURN_OK ) {
         return RETURN_FAIL;
     }

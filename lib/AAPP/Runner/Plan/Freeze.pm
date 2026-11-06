@@ -32,6 +32,10 @@ sub run
     if ( checks( $pf, 'Freeze' ) != RETURN_OK || group_check( $pf, 'Freeze Refusal' ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
+    require AAPP::Governance;
+    if ( AAPP::Governance::check_gate( 'freeze', $pid, $pf ) != RETURN_OK ) {
+        return RETURN_FAIL;
+    }
     if ( AAPP::Plan::hook( 'pre-freeze', AAPP::Plan::gate_data( $pf, $pid ) ) != RETURN_OK ) {
         AAPP::Logger::print_msg( 'ERROR', "[Freeze Refusal] pre-freeze hook vetoed freezing of plan '$pid'." );
         return RETURN_FAIL;
