@@ -225,7 +225,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R127** 2026-11-05 · P-131 · `lib/AAPP/Runner/Plan/Draft.pm` · post-draft governance yield guidance — closed · landed `fbd7160d`
 - **R128** 2026-11-05 · P-131 · `lib/AAPP/Tests.pm` · governance gate assertions — refused: withdrawn
 - **R129** 2026-11-06 · P-150 · `lib/AAPP/Tests.pm` · register miniplan in %LIBRARIES and %POOLS for t/core/miniplan.t (P-150 Task 3.2) — refused: not needed: the tests use perl_call
-- **R130** 2026-11-06 · P-150 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · AAPP::MiniPlan module entry in the lib/ module list (P-150 Task 3.3) — approved (Lorand Veres)
+- **R130** 2026-11-06 · P-150 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · AAPP::MiniPlan module entry in the lib/ module list (P-150 Task 3.3) — applied
 
 ## Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
@@ -251,5 +251,6 @@ Each request is implemented as its approval describes; corrections of the group'
 - **D21** 2026-11-03 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · R100 · AAPP::Rebase entry; issue lane rebases through it (P-146)
 - **D22** 2026-11-05 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · R118 · Pickup.pm and Runner/Pickup in CODEMAP
 - **D23** 2026-11-05 · § 📂 3. Global Structural Mapping · R119 · lib/AAPP/Pickup.pm in the structural map
+- **D24** 2026-11-06 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · R130 · AAPP::MiniPlan module entry (P-150)
 
 ## Follow-ups
