@@ -41,7 +41,7 @@
 
 ## 1. Context & Architectural Goal
 Amendments provide deterministic change governance across two distinct architectural scopes:
-1. **Plan-Level Amendments (`aapp plan amend <plan-id>`):** Serves as the immutable **Decision Bank** audit trail for individual blueprints (both standalone plans and group members). When implementation constraints force an implementer to diverge from Section 2's approved design within declared Target Files, `deviation "<why>"` records the exact reasoning directly into the plan's own `### Amendments` section. This prevents toxic "silent drift" without requiring disruptive plan unfreezing.
+1. **Plan-Level Amendments (`aapp plan amend <plan-id>`):** Serves as the immutable **Decision Bank** audit trail for individual blueprints (both standalone plans and group members). When implementation constraints force an implementer to diverge from Section 2's approved design within declared Target Files, `deviation "<why>"` records the exact reasoning directly into the plan's own `### Amendments` section. This prevents toxic "silent drift" without requiring disruptive plan unfreezing. A plan in no group also requests files outside its Target Files here, in its own ledger (§2.2.4).
 2. **Group-Level Amendments (`aapp plan amend group <group-id>`):** Coordinates cross-cutting changes, file claims, and architecture modifications across concurrent plans in a group.
 
 **Embedded Group Ledger (Retiring the Pseudo-Plan):**
@@ -65,8 +65,12 @@ Commands are unified under `aapp plan amend` with explicit scope routing:
 
 ```text
 # 1. Plan-Level Scope (Local Decision Bank audit trail; standalone or member plans)
-aapp plan amend <plan-id> deviation "<why>" file <path>
+aapp plan amend <plan-id> deviation "<why>" [file <path>]
 aapp plan amend <plan-id> note "<why>"
+# A plan in no group: its own file requests (§2.2.4)
+aapp plan amend <plan-id> request "<why>" file <path> [land now]
+aapp plan amend <plan-id> approve <n|range|all> [land now]
+aapp plan amend <plan-id> refuse <n> "<reason>"
 
 # 2. Group-Level Scope (Cross-plan claims & group architecture coordination)
 aapp plan amend group <group-id> request "<why>" file <path> [for <owner-id>] [land now]
@@ -83,11 +87,11 @@ aapp plan amend group <group-id> status [json]
 - The legacy bash forms (`aapp refine <amend-id> ...`) leave the kit entirely (clean break).
 
 ### 2.1 Plan-Level Deviation as the Decision Bank Audit Trail
-1. A deviation records an implementation departure from Section 2's approved design on a file the requesting plan already declares in §4:
+1. A deviation records, while the plan is in development, an implementation departure from Section 2's approved design: when and why, without rewriting §2. It may name a file, which must be one of the plan's Target Files; a design departure names none:
    ```bash
-   aapp plan amend <plan-id> deviation "<why>" file <path>
+   aapp plan amend <plan-id> deviation "<why>" [file <path>]
    ```
-2. It requires no cross-member approval because it creates no new file claims. However, the `"<why>"` parameter is strictly mandatory.
+2. It creates no file claim, so it needs no approval under `hitl`, `lax` and `autonomous`; under `strict` it goes through `AAPP::Governance::check_gate` (`verify_amendment`, §2.6.3). The `"<why>"` is required.
 3. The entry is recorded directly in `.plans/current/P<plan-id>.md` under `### Amendments`:
    ```markdown
    ### Amendments
@@ -106,11 +110,12 @@ aapp plan amend group <group-id> status [json]
      - If a plan outside the group declares it, the request is refused.
 2. The next `R<n>` number is allocated inside the plans commit lock, ensuring deterministic numbering under concurrent multi-agent requests.
 3. Entries are recorded under `## 📋 Amendments Ledger` in `.plans/current/P<group>-<slug>.md`.
+4. **A plan in no group** requests a file at plan scope (`aapp plan amend <plan-id> request "<why>" file <path> [land now]`, `approve`, `refuse`). Its R lines go in its own `### Amendments`, numbered per plan, beside its deviations. The lease rules of §2.4 apply, with its `* **Base:**` branch as the parent; a `land now` mini plan is keyed by the plan (`amend-P<plan>-R<n>`). A group member requests at group scope; a plan-scope request from a member is refused. `heading` and `decision` are group words only: a plan in no group changes its §2 by unfreezing, and logs a departure as a deviation.
 
 ### 2.3 One Reader of Claims (`AAPP::State`)
 `AAPP::State` exposes a single authoritative method (`claims_for_path($path)`). It replaces the four copies of the check: the inline scans in `AAPP::Hooks::WriteGuard` and `AAPP::Hooks::PreCommit`, the bash `_amend_check_file`, and the `start` / `freeze-start` disjointness gate. It:
 - Queries design targets (§4) of all active plans across all worktrees.
-- Queries all approved, uncommitted requests in `## 📋 Amendments Ledger` of all active group plans in `current/`.
+- Queries all approved, uncommitted requests in `## 📋 Amendments Ledger` of all active group plans in `current/`, and in the `### Amendments` of every plan in no group.
 - `approve`, `start` / `freeze-start` (disjointness gate), `WriteGuard`, and `PreCommit` all consult this single reader. An approved request holds a file against every other plan and group until it lands (§2.4).
 
 ### 2.4 A File Request Is a One-Time Lease
@@ -165,7 +170,7 @@ The amendment words of the bash `refine` (`request`, `approve`, `refuse`, `decis
 
 ### Phase 2: Dual-Scope Runner & Claims
 - [ ] Task 2.0: Implement `aapp plan amend` CLI router in `lib/AAPP/Runner/Plan/Amend.pm` supporting both `aapp plan amend <plan-id>` (plan scope) and `aapp plan amend group <group-id>` (group scope) with tolerant ID parsing (`73`, `R73`, `r73`) and batch approvals (`73..78`, `all`).
-- [ ] Task 2.1: Plan-level deviations (`deviation "<why>"`) and group-level requests (`request "<why>"`); mandatory why enforcement (§2.1, §2.2).
+- [ ] Task 2.1: Plan-level deviations (`deviation "<why>" [file <path>]`), group-level requests, and the file requests of a plan in no group in its own `### Amendments`; mandatory why enforcement (§2.1, §2.2).
 - [ ] Task 2.2: The one reader of claims in `AAPP::State` (`claims_for_path`), consulted by `approve`, `start`/`freeze-start`, `WriteGuard`, and `PreCommit` (§2.3).
 - [ ] Task 2.3: `commit … amendment <n>` in `AAPP::Runner::Commit` with no `bash_call`: `with done` on the requester's branch, `land now` through an amendment mini plan (`AAPP::MiniPlan`); P-129's replay path leaves (§2.4).
 - [ ] Task 2.5: A request for a held file waits, named in `aapp status`; the freeing `done` or landing tells the lowest waiting R (§2.4.4).
@@ -239,6 +244,7 @@ The amendment words of the bash `refine` (`request`, `approve`, `refuse`, `decis
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-06:** With the developer: a plan in no group requests files in its own ledger; `deviation` logs a departure without rewriting §2, its file optional.
 * **2026-11-06:** Q4 decided with the developer: file requests are leases, `land now` through P-150's mini plan.
 * **2026-11-06:** Aligned with P-119, P-120 and P-146; scope, governance and join rule settled with the developer; Q4 open.
 * **2026-11-01:** Established dual-scope amendments: plan-level deviation (immutable Decision Bank audit trail) and group-level coordination; embedded group ledger in group plan, retiring pseudo-plan and phantom worktrees; parent branch rebase via P-146.
