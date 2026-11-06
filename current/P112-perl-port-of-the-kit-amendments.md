@@ -233,6 +233,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R135** 2026-11-06 · P-130 · `t/verb/review.t` · fix done reads the group ledger's requests (P-130) — pending
 - **R136** 2026-11-06 · P-130 · `lib/docs/verbs/review.md` · fix done reads the group ledger (P-130) — pending
 - **R137** 2026-11-06 · P-130 · `tests/verbs/plan-status.sh` · plan-status <amend-id> leaves; requests via plan amend group status (P-130) — pending
+- **R138** 2026-11-06 · P-130 · `tests/verbs/issue.branch.sh` · a group has no amendments member to archive (P-130) — pending
 
 ## Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
