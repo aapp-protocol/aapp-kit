@@ -279,6 +279,20 @@ sub refuse_planning_worktree
     return RETURN_OK;
 }
 
+# Usage     : my @paths = held_targets($plan_file)
+# Purpose   : The Target Files a plan in development holds; an amendments member's line whose
+#             request is closed is history, not a claim.
+# Returns   : List of paths.
+sub held_targets
+{
+    my ($pf) = @_;
+    my @paths = AAPP::State::plan_target_paths($pf);
+    return @paths if ( AAPP::State::plan_field( $pf, 'Kind' ) // '' ) ne 'amendments';
+    my $text   = join( "\n", @{ AAPP::State::file_lines($pf) // [] } );
+    my %closed = map { $_ => 1 } $text =~ /^- \*\*R([0-9]+)\*\* .* — closed\b/mg;
+    return grep { !( $text =~ /^- \[.\] `\Q$_\E` -> R([0-9]+)/m && $closed{$1} ) } @paths;
+}
+
 # Usage     : my $rc = activation_gate($plan_file)
 # Purpose   : A plan does not start on a Target File an in-flight plan holds (shared docs only noted),
 #             nor, on a first start, on a file a queued plan blocker is about to change.
@@ -295,7 +309,7 @@ sub activation_gate
         if ( same_file( $other, $pf ) || ( AAPP::Config::plan_status_slug($other) // '' ) ne 'in-development' ) {
             next;
         }
-        my %theirs = map { $_ => 1 } AAPP::State::plan_target_paths($other);
+        my %theirs = map { $_ => 1 } held_targets($other);
         my $name   = File::Basename::basename( $other, '.md' );
         foreach my $t ( grep { $theirs{$_} } @mine ) {
             if ( AAPP::State::is_shared_doc($t) ) {
