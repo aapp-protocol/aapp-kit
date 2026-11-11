@@ -8,7 +8,7 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** ⚡ In Development
+* **Status:** 📝 Refining
 * **Base:** `abf3003` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P154 (plan/P154-fix-mini-plan-via-open-plan)
 * **Commits:** `aff9fcb` (plan/P154-fix-mini-plan-via-open-plan), `3a50250` (plan/P154-fix-mini-plan-via-open-plan)
