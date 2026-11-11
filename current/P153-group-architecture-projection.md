@@ -1,8 +1,8 @@
-# 🗺️ Plan P-153: Group Architecture Projection
+# 🗺️ Plan P-153: Group Architecture Projection & Context Boundary
 * **Created:** 2026-11-11 | **Last Refined:** 2026-11-11
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue / Milestone:** none
 * **Plan ID:** P-153
-* **Changelog:** Changed: Group Architecture Projection
+* **Changelog:** Added: aapp plan arch and delimiter for bounded group architecture context extraction
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
@@ -39,69 +39,141 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+With the completion of P-130, groups embed their `## 📋 Amendments Ledger` directly inside `P<group>-<slug>.md`, eliminating phantom worktrees and pseudo-plans. However, in large groups spanning many members (e.g. P-111 with 140+ amendment rows), the group blueprint accumulates extensive transaction history.
+
+When autonomous or human-led coding agents activate or resume a member plan, instructions require them to read the group's architectural guidance: §1 Goal, §2 Shared Decisions, and `## Architecture & Codemap`. Because the group file contains both the durable architectural contract and the high-churn scope lease ledger, agents currently ingest the entire file, consuming valuable context tokens and risking attention distraction from closed/historical `R<n>` rows.
+
+**Goal:** Establish an explicit context boundary and a CLI extraction helper so agents can reliably consume only the group's architectural specification without reading the amendments transaction log:
+1. **Explicit Parsing Delimiter**: Establish a deterministic marker line (`<!-- AAPP-ARCH-SPEC:END -->`) in `templates/group-template.md` that cleanly demarcates the end of the durable architectural specification and the beginning of execution/ledger sections.
+2. **CLI Extraction Command**: Provide `aapp plan arch <group-id>` (or `aapp plan status <group-id> arch`) to extract and print only the group's target specification (§1, §2, `Architecture & Codemap`, and active `Decisions`), suppressing all file lease request lines (`R<n>`).
+3. **Agent Guideline Alignment**: Update `templates/AGENTS.md` and `.agents/skills/aapp-start/SKILL.md` to instruct member agents to read target architecture via `aapp plan arch <group-id>` or up to the delimiter line.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
 
-### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
-- **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
+### 2.1 The Delimiter Contract (`templates/group-template.md`)
+In `templates/group-template.md`, the specification boundary is marked with an explicit HTML comment delimiter immediately after the `## Architecture & Codemap` section:
 
----
+```markdown
+## Architecture & Codemap
+*Every changed section of `ARCHITECTURE.md` and `.agents/CODEMAP.md`...*
 
-## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
+### ARCHITECTURE.md
+No changes.
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### .agents/CODEMAP.md
+No changes.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
-
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+<!-- AAPP-ARCH-SPEC:END -->
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
+...
+## 📋 Amendments Ledger
+...
+```
+
+- **Upstream of Delimiter**: Contains the immutable intent, shared constraints, order, and codemap fences that member plans must read and obey.
+- **Downstream of Delimiter**: Contains execution boundaries (§4), open questions (§5), the dynamic lease ledger (`## 📋 Amendments Ledger`), and change log (§6).
+- **Tool Reading Target**: When an agent reads the group plan directly via file tools (`read_file` or `cat`), the delimiter serves as the unambiguous stop line.
+
+### 2.2 CLI Architecture Projection (`aapp plan arch <group-id>`)
+Provide a first-class projection verb under `aapp plan` (registered in `AAPP::Runner::Plan` or routed via `AAPP::Runner::Plan::Status`):
+
+```bash
+aapp plan arch <group-id> [json]
+# or:
+aapp plan status <group-id> arch [json]
+```
+
+#### Behavior & Output:
+1. **Validation**: Verifies that `<group-id>` resolves to a group plan in `.plans/current/` (refuses individual plans with an informative message).
+2. **Text Projection (Default)**:
+   - Prints the plan header (ID, title, feature branch).
+   - Prints `## 1. Goal`.
+   - Prints `## 2. Shared Decisions`.
+   - Prints `## Architecture & Codemap` with all contained code fences intact.
+   - Appends `## Approved Decisions` extracted from `### Decisions` (`- **D<k>** ...`), if any exist.
+   - **Strictly suppresses**: `### Scope Requests` (`R<n>` transaction rows) and the change log.
+3. **JSON Projection (`json` token)**:
+   Emits structured JSON:
+   ```json
+   {
+     "id": "P-111",
+     "title": "Perl Port of the Kit",
+     "feature_branch": "feature/perl-port-of-the-kit",
+     "goal": "...",
+     "shared_decisions": "...",
+     "architecture": {
+       "architecture_md": "...",
+       "codemap_md": "..."
+     },
+     "decisions": [
+       { "k": 1, "heading": "...", "reason": "..." }
+     ]
+   }
+   ```
+
+### 2.3 Guideline & Agent Protocol Sync
+1. **`templates/AGENTS.md`**: Update Section "Plan groups":
+   - Replace *"read its §1 Goal, §2 Shared Decisions and `## Architecture & Codemap`"* with:
+     *"Use `aapp plan arch <group-id>` to inspect the target architecture, or read `.plans/current/P<group>-<slug>.md` strictly up to `<!-- AAPP-ARCH-SPEC:END -->`."*
+2. **`.agents/skills/aapp-start/SKILL.md`**:
+   - Instruct the agent to run `aapp plan arch <group-id>` immediately after starting a group member.
+
+### 🔄 Migration & Compatibility Strategy
+- **Compatibility Mode**: `Clean Break` (Default)
+- **Fallback Inventory**: `None (Clean Break)`: If a legacy group plan lacks `<!-- AAPP-ARCH-SPEC:END -->`, the CLI parser falls back cleanly to slicing before `## 💥 4. Blast Radius` or `## 📋 Amendments Ledger`.
+
+---
+
+## 🔨 3. Implementation Steps & Execution Checklist
+
+### Phase 1: Template Delimiter & Parser
+- [ ] Task 1.1: Insert `<!-- AAPP-ARCH-SPEC:END -->` in `templates/group-template.md` immediately following `## Architecture & Codemap`.
+- [ ] Task 1.2: Add parser routine in `lib/AAPP/Plan.pm` (`group_architecture_spec($file)`) that slices content up to `<!-- AAPP-ARCH-SPEC:END -->` (with fallback to `## 💥 4.` or `## 📋 Amendments Ledger`).
+
+### Phase 2: CLI Projection Verb
+- [ ] Task 2.1: Add `arch` word to `AAPP::Runner::Plan` (or `status <id> arch` in `AAPP::Runner::Plan::Status`) supporting text and JSON output.
+- [ ] Task 2.2: Extract `### Decisions` (`D<k>` lines) from the group's `## 📋 Amendments Ledger` and present them as active design updates.
+
+### Phase 3: Documentation & Contracts
+- [ ] Task 3.1: Document the verb in `lib/docs/verbs/plan.md` (or `plan-status.md`) and `CHEATSHEET.md`.
+- [ ] Task 3.2: Update `templates/AGENTS.md` and `.agents/skills/aapp-start/SKILL.md` with explicit bounded reading instructions.
+
+### Phase 4: Automated Verification
+- [ ] Task 4.1: Author unit test in `t/verb/plan_arch.t` verifying delimiter slicing, R-line suppression, D-line inclusion, and JSON output.
+- [ ] Task 4.2: Verify `./aapp test strict quiet` passes.
+
+---
+
+## 💥 4. Blast Radius & System Boundaries
 
 ### 📂 Target Files (Modifications & Additions)
-> **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
->
-> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `templates/group-template.md` -> Add `<!-- AAPP-ARCH-SPEC:END -->` delimiter.
+- [ ] `templates/AGENTS.md` -> Update group reading instructions with delimiter and CLI projection.
+- [ ] `.agents/skills/aapp-start/SKILL.md` -> Update member start workflow to recommend `aapp plan arch`.
+- [ ] `lib/AAPP/Plan.pm` -> Add `group_architecture_spec` parser.
+- [ ] `lib/AAPP/Runner/Plan.pm` -> Register `arch` plan word (or routing in Status.pm).
+- [ ] `lib/AAPP/Runner/Plan/Status.pm` -> Implement architecture extraction formatting and JSON serialization.
+- [ ] `lib/docs/verbs/plan.md` -> Document `aapp plan arch` CLI syntax and contracts.
+- [ ] `CHEATSHEET.md` -> Add cheatsheet entry for `aapp plan arch <group-id>`.
+- [ ] `t/verb/plan_arch.t` -> Automated unit tests for architecture extraction.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Pre-commit hook remains untouched.
+- [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Write guard remains untouched.
+- [ ] `lib/AAPP/State.pm` -> State claims checking remains untouched.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [ ] **Question 1:** Should the CLI invocation be a direct word `aapp plan arch <group-id>` or a sub-action of status `aapp plan status <group-id> arch` (or both)? Leaning toward `aapp plan arch <group-id>` for conciseness.
+* [ ] **Question 2:** Should `<!-- AAPP-ARCH-SPEC:END -->` sit immediately after `## Architecture & Codemap` (excluding §4 and §5), or right before `## 📋 Amendments Ledger` (including §4 Blast Radius and §5 Open Questions)? Leaning toward placing it right after `## Architecture & Codemap` since member plans have their own §4 and §5.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
-*Tracks how the plan evolved across sessions.*
-* **2026-11-11:** Plan initialized from `pickup.md`.
-* **2026-11-11:** Refined blast radius and locked module boundaries.
-<!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
-     `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
-     Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
-     `pre-done` gate can refuse a plan with open findings or unticked fixes. -->
-
+* **2026-11-11:** Blueprint authored: established `<!-- AAPP-ARCH-SPEC:END -->` delimiter and `aapp plan arch` projection command for bounded context management.
