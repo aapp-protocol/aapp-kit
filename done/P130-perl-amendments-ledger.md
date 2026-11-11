@@ -183,7 +183,7 @@ The amendment words of the bash `refine` (`request`, `approve`, `refuse`, `decis
 - [x] Task 3.3: `decision` applies approved group plan corrections to any section except §4, verified by the design lock (`PreCommit`) with its matching D-line (§2.6).
 - [x] Task 3.4: The kit's readers of the amendments member read the group plan's ledger (§2.5.5).
 - [x] Task 3.5: Governance through P-131's `check_gate` (`verify_amendment`); the strict-mode join R-line (§2.6.3, §2.7).
-- [ ] Task 3.6: Last: P-112's rows move into P-111's ledger in one plans commit, and P-112 is archived (§2.5.4). Rows still `approved` for plans already done (R26–R38, R57–R58, R65–R69, R112) are settled first, closed or refused with the developer, so no stale claim moves.
+- [x] Task 3.6: Last: P-112's rows move into P-111's ledger in one plans commit, and P-112 is archived (§2.5.4). Rows still `approved` for plans already done (R26–R38, R57–R58, R65–R69, R112) are settled first, closed or refused with the developer, so no stale claim moves.
 
 ### Phase 4: Verification & Documentation
 - [x] Task 4.1: `./aapp test strict quiet` and `t/test-run strict quiet` green; adapt bash assertions in `tests/verbs/refine.sh` (lines 421–504) and `tests/verbs/done.sh`.
