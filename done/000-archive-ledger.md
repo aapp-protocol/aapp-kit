@@ -3,6 +3,7 @@
 ## 🏷️ Shipped Releases
 | Release | Release Date | Tag Ledger | Plans | Issues | Verification Commit | Impact Summary |
 | :--- | :--- | :--- | :---: | :---: | :--- | :--- |
+| 2026-11-11 | `P-112` | [`P112-perl-port-of-the-kit-amendments.md`](P112-perl-port-of-the-kit-amendments.md) | none | `6649edb` | Perl Port Of The Kit Amendments (retired by P-130) |
 | 2026-11-11 | `P-130` | [`P130-perl-amendments-ledger.md`](P130-perl-amendments-ledger.md) | none | `3590970` | Perl Amendments Ledger |
 | 2026-11-06 | `P-150` | [`P150-miniplan-module.md`](P150-miniplan-module.md) | none | `5ca2cbb` | Miniplan Module |
 | 2026-11-06 | `P-131` | [`P131-lifecycle-governance-and-review-gates.md`](P131-lifecycle-governance-and-review-gates.md) | Milestone: v0.10.0 | `fbd7160d` | Lifecycle Governance And Review Gates |
