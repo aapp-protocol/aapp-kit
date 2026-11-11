@@ -23,7 +23,7 @@ our $OFFER_MAX = 10;
 
 # Usage     : AAPP::Runner::Plan::Draft->run([$slug], [group [<id>] | issue <num>])
 # Purpose   : 'aapp plan draft': claims the next Plan ID and scaffolds .plans/current/P<n>-<slug>.md from
-#             its template (a group gets its amendments member; a member joins its group; an issue's plan
+#             its template (a group carries its Amendments Ledger; a member joins its group; an issue's plan
 #             marks the issue Planned), one commit. Without a slug, offers a pickup note or an issue.
 # Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
 sub run
@@ -40,6 +40,12 @@ sub run
                 return RETURN_FAIL;
             }
             $d{group} = AAPP::Plan::id_of( $d{gfile} );
+            if ( ( $rest[2] // '' ) eq 'why' ) {
+                $d{why} = $rest[3];
+            }
+            if ( AAPP::Plan::join_why_check( $d{gfile}, 'the new plan', $d{why} ) != RETURN_OK ) {
+                return RETURN_FAIL;
+            }
         }
     } elsif ( $kind eq 'issue' ) {
         my $n = AAPP::State::issue_id_body( $rest[1] // '' );
@@ -237,10 +243,6 @@ sub scaffold
             AAPP::Logger::print_msg( 'ERROR', "[Draft Refusal] The plan-id provider is unreachable: a plan drafted offline cannot be linked to an issue or a group until 'aapp offline sync' has published it." );
             return RETURN_FAIL;
         }
-        if ( $d->{tpl} eq 'group-template.md' ) {
-            AAPP::Logger::print_msg( 'ERROR', '[Draft Refusal] The plan-id provider is unreachable: a group drafted offline could not get its amendments member; draft the group once the provider answers.' );
-            return RETURN_FAIL;
-        }
         if ( AAPP::Issue::offline_mount(1) != RETURN_OK ) {
             return RETURN_FAIL;
         }
@@ -262,13 +264,6 @@ sub scaffold
     if ( AAPP::Plan::render_plan( $tpl, $file, $num, $today, $title, $d->{text} ) != RETURN_OK ) {
         return RETURN_ERROR;
     }
-    my ( $amend_rel, $amend_id ) = ( '', '' );
-    if ( $d->{tpl} eq 'group-template.md' ) {
-        ( $amend_rel, $amend_id ) = amendments_member( $file, $pid, $slug, $title, $today, $dir );
-        if ( !defined $amend_rel ) {
-            return RETURN_ERROR;
-        }
-    }
     if ( $d->{issue} ne '' ) {
         my $lines = AAPP::Plan::read_lines($file);
         s/^\* \*\*Target Issue \/ Milestone:\*\*.*$/* **Target Issue \/ Milestone:** #$d->{issue}/ foreach @{$lines};
@@ -278,6 +273,12 @@ sub scaffold
         }
     }
     if ( $d->{group} ne '' ) {
+        my $jrc;
+        ( $jrc, $d->{r_num} ) = AAPP::Plan::join_record( $d->{gfile}, $pid, $title, $d->{why} );
+        if ( $jrc != RETURN_OK ) {
+            unlink($file);
+            return RETURN_FAIL;
+        }
         if ( AAPP::Plan::write_plan_field( $file, 'Group', $d->{group}, 'Base' ) != RETURN_OK || AAPP::Plan::set_member( $d->{gfile}, $pid, 'add' ) != RETURN_OK ) {
             AAPP::Logger::print_msg( 'ERROR', "[Draft Refusal] Could not record $pid in group $d->{group}." );
             return RETURN_ERROR;
@@ -292,30 +293,30 @@ sub scaffold
     my @paths = ($rel);
     push @paths, AAPP::State::ledger_commit_paths('issues') if $d->{issue} ne '';
     push @paths, 'current/' . File::Basename::basename( $d->{gfile} ) if $d->{group} ne '';
-    push @paths, $amend_rel if $amend_rel ne '';
     if ( AAPP::CommitEngine::plans_commit( subject( $num, $slug ), @paths ) != RETURN_OK ) {
         return RETURN_ERROR;
     }
     AAPP::Issue::issue_send_refine( $d->{issue} ) if $d->{issue} ne '';
     AAPP::Plan::hook( 'post-draft', AAPP::Plan::hook_data( command => '"plan"', event => '"draft"', plan_id => AAPP::JSON::json_str($pid),
-        slug => AAPP::JSON::json_str($slug), plan_file => AAPP::JSON::json_str($rel), group => AAPP::JSON::json_str( $d->{group} ne '' ? $d->{group} : 'none' ) ) );
+        slug => AAPP::JSON::json_str($slug), plan_file => AAPP::JSON::json_str($rel), group => AAPP::JSON::json_str( $d->{group} ne '' ? $d->{group} : 'none' ),
+        r_num => AAPP::JSON::json_str( defined $d->{r_num} ? "R$d->{r_num}" : '' ), why => AAPP::JSON::json_str( defined $d->{r_num} ? $d->{why} : '' ) ) );
     my ( undef, $cl ) = AAPP::State::plan_changelog_decl($file);
     AAPP::Logger::log_event( 'draft', 'draft', {
         id             => $pid,
         slug           => $slug,
         title          => $title,
         kind           => $d->{tpl} eq 'group-template.md' ? 'group' : 'plan',
-        amend_id       => $amend_id,
         group          => $d->{group},
         source         => $d->{source},
         issue_id       => $d->{issue} ne '' ? "#$d->{issue}" : '',
         commit_mode    => AAPP::State::plan_commit_mode($file),
         changelog_mode => AAPP::State::changelog_mode(),
         changelog      => $cl // '',
+        r_num          => defined $d->{r_num} ? "R$d->{r_num}" : '',
+        why            => defined $d->{r_num} ? $d->{why} : '',
     } );
     AAPP::Logger::print_msg( 'NOTICE', "🚀 Blueprint scaffolded: .plans/$rel" );
     AAPP::Plan::say_line( "   Plan ID: $pid", '   Status : 🟣 Under Review (Incubator)' );
-    AAPP::Plan::say_line("   Amendments member: .plans/$amend_rel (started with the group; takes what development finds)") if $amend_rel ne '';
     require AAPP::Governance;
     require AAPP::Output;
     my $mode = AAPP::Governance::governance_mode();
@@ -339,33 +340,6 @@ sub subject
         $subject = $prefix . $fit;
     }
     return $subject;
-}
-
-# Usage     : my ($rel, $id) = amendments_member($group_file, 'P-9', $slug, $title, $today, $dir)
-# Purpose   : Drafts '<slug>-amendments' from templates/amendments-template.md as the group's last member.
-# Returns   : (its path relative to the plans worktree, its ID); (undef) after an [ ERROR ] line.
-sub amendments_member
-{
-    my ( $gf, $gid, $slug, $title, $today, $dir ) = @_;
-    my $tpl = AAPP::Plan::template_path('amendments-template.md');
-    if ( !defined $tpl ) {
-        return (undef);
-    }
-    my ( $rc, $aid ) = AAPP::State::allocate_plan_id();
-    if ( $rc != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Draft Refusal] Failed to allocate the amendments member's Plan ID." );
-        return (undef);
-    }
-    my $anum = $aid =~ s/^P-//r;
-    my $rel  = "current/P$anum-$slug-amendments.md";
-    if ( AAPP::Plan::render_plan( $tpl, "$dir/$rel", $anum, $today, "$title Amendments", '' ) != RETURN_OK ) {
-        return (undef);
-    }
-    if ( AAPP::Plan::write_plan_field( "$dir/$rel", 'Group', $gid, 'Base' ) != RETURN_OK || AAPP::Plan::set_member( $gf, $aid, 'add' ) != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Draft Refusal] Could not record $aid in group $gid." );
-        return (undef);
-    }
-    return ( $rel, $aid );
 }
 
 # Usage     : editor($file)

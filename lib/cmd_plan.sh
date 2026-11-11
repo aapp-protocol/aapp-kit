@@ -2945,18 +2945,6 @@ cmd_plan_status() {
         else
             echo "     (none declared)"
         fi
-        # P-101: an amendments member's requests and decisions, as recorded.
-        if [ "$(parse_plan_field "$plan_file" Kind)" = "amendments" ]; then
-            local reqs decs
-            reqs="$(amend_request_lines "$plan_file")"
-            decs="$(amend_section_lines "$plan_file" "Decisions" D)"
-            echo "   Requests:"
-            if [ -n "$reqs" ]; then printf '%s\n' "$reqs" | sed -E 's/^- \*\*(R[0-9]+)\*\* /     • \1 /'; else echo "     (none)"; fi
-            if [ -n "$decs" ]; then
-                echo "   Decisions:"
-                printf '%s\n' "$decs" | sed -E 's/^- \*\*(D[0-9]+)\*\* /     • \1 /'
-            fi
-        fi
         return 0
     fi
 
@@ -4103,8 +4091,8 @@ _refine_closes() {
 }
 
 # ------------------------------------------------------------------------------
-# The amendments member (P-101): the refine kinds that write request lines. The
-# line format and its readers are in lib/aapp-lib.sh (amend_*); these are the writers.
+# The amendments member (P-101): the request-state writer the bash done and abort still
+# use. The refine words that wrote requests are 'aapp plan amend' now (P-130).
 # ------------------------------------------------------------------------------
 
 # amend_request_set_state <plan_file> <n> <state>: rewrites R<n>'s state.
@@ -4114,26 +4102,6 @@ amend_request_set_state() {
         /^## Scope Requests$/ { f = 1 } /^## / && !/^## Scope Requests$/ { f = 0 }
         f && index($0, "- **R" ENVIRON["AAPP_RN"] "** ") == 1 { sub(/ — .*$/, ""); $0 = $0 " — " ENVIRON["AAPP_RS"] }
         { print }' "$1" > "$tmp" && mv "$tmp" "$1"
-}
-
-# _amend_append <plan_file> <section> <line>: the line at the end of `## <section>`.
-_amend_append() {
-    local tmp="$1.aapp-req.$$"
-    AAPP_SEC="## $2" AAPP_LINE="$3" awk '
-        function flush() { print ENVIRON["AAPP_LINE"]; for (i = 0; i < nb; i++) print ""; nb = 0; done = 1 }
-        $0 == ENVIRON["AAPP_SEC"] { print; f = 1; next }
-        f && /^## / { flush(); f = 0; print; next }
-        f && $0 == "" { nb++; next }
-        f { for (i = 0; i < nb; i++) print ""; nb = 0; print; next }
-        { print }
-        END { if (f && !done) flush() }' "$1" > "$tmp" && mv "$tmp" "$1"
-}
-
-# _amend_next <plan_file> <section> <letter>: the next number of R or D lines.
-_amend_next() {
-    local n
-    n="$(amend_section_lines "$1" "$2" | sed -nE "s/^- \*\*$3([0-9]+)\*\* .*/\1/p" | sort -n | tail -n 1)"
-    echo $(( ${n:-0} + 1 ))
 }
 
 # _amend_close_requests <plan_file> <plan_id> done|abort [<squash-sha>] [<branch>]
@@ -4178,177 +4146,6 @@ _amend_close_requests() {
     done
     if [ "$changed" -eq 1 ]; then echo "current/$(basename "$af")"; fi
     return 0
-}
-
-# _amend_check_file <amendments_file> <path> <n>: a file may be approved for R<n>
-# (P-129) when no plan in development lists it and no other approved request not
-# yet committed holds it; the refusal names which.
-_amend_check_file() {
-    local pf="$1" p="$2" n="$3" other l
-    for other in "$PLANS_DIR"/current/*.md; do
-        # The amendments member's own Target Files predate P-129: no claim.
-        [ "$other" = "$pf" ] && continue
-        [ "$(plan_status_slug "$other")" = "in-development" ] || continue
-        # An owner's record of a landed amendment (`-> R<n> (by …)`) is history, not a claim.
-        grep -qF -- "- [x] \`$p\` -> R" "$other" && continue
-        if parse_plan_target_paths "$other" | grep -qxF -- "$p"; then
-            echo "❌ [Refine] \`$p\` is a Target File of $(parse_plan_field "$other" "Plan ID"), which is in development; it cannot be approved." >&2
-            return 1
-        fi
-    done
-    while IFS= read -r l; do
-        [ "$(amend_request_number "$l")" = "$n" ] && continue
-        [ "$(amend_request_path "$l")" = "$p" ] || continue
-        case "$(amend_request_state "$l")" in approved*)
-            echo "❌ [Refine] \`$p\` is held by R$(amend_request_number "$l"), approved for $(amend_request_requester "$l") and not committed yet." >&2
-            return 1 ;;
-        esac
-    done < <(amend_request_lines "$pf")
-}
-
-# _amend_outside_group_section: a group plan on stdin without its
-# `## Architecture & Codemap` (fenced headings inside it do not end it).
-_amend_outside_group_section() {
-    awk '
-        /^````/ && sec { infence = !infence; next }
-        infence { next }
-        /^## Architecture & Codemap/ { sec = 1; next }
-        /^## / { sec = 0 }
-        !sec'
-}
-
-# _amend_approver: who approves: the agent identity when given, else git's user.
-_amend_approver() {
-    if [ -n "${AAPP_AGENT_NAME:-}" ]; then echo "$AAPP_AGENT_NAME"; else git config --get user.name 2>/dev/null || echo "unknown"; fi
-}
-
-# _refine_amend <kind> <query> <args…>: request | approve | refuse | decision
-# on a group's amendments member (P-101). Each is one plans commit.
-_refine_amend() {
-    local kind="$1" query="$2" pf aid gid gf rel n l req bound target summary p reason heading k today af_rel gf_rel
-    shift 2
-    pf="$(resolve_plan_file "$query" "refine")" || exit 1
-    aid="$(parse_plan_field "$pf" "Plan ID")"; rel="current/$(basename "$pf")"
-    if [ "$(parse_plan_field "$pf" Kind)" != "amendments" ]; then
-        echo "❌ [Refine] '$kind' is for a group's amendments member; $aid is not one." >&2; exit 1
-    fi
-    if [ "$(plan_status_slug "$pf")" != "in-development" ]; then
-        echo "❌ [Refine] $aid is not ⚡ In Development; its group's 'aapp start' starts it." >&2; exit 1
-    fi
-    gid="$(parse_plan_field "$pf" Group)"; gf="$(resolve_plan_file "$gid" "refine")" || exit 1
-    today="$(date +%Y-%m-%d)"
-    case "$kind" in
-        request)
-            local owner="" for_txt="" state="pending" path=""
-            summary="${1:-}"; shift || true
-            [ -n "$summary" ] || { echo "❌ [Refine] Usage: aapp refine <amend-id> request \"<summary>\" [file <path> [for <plan-id>] | heading \"<heading>\"]" >&2; exit 1; }
-            case "${1:-}" in
-                file)    [ -n "${2:-}" ] || { echo "❌ [Refine] 'file' needs a path." >&2; exit 1; }; path="$2"; target="\`$2\`"
-                         case "${3:-}" in
-                             for) [ -n "${4:-}" ] || { echo "❌ [Refine] 'for' needs a plan id." >&2; exit 1; }; owner="$4" ;;
-                             "")  ;;
-                             *)   echo "❌ [Refine] Unknown token '$3' after the file; use for <plan-id>." >&2; exit 1 ;;
-                         esac ;;
-                heading) [ -n "${2:-}" ] || { echo "❌ [Refine] 'heading' needs the heading's text." >&2; exit 1; }; target="§ $2" ;;
-                "")      target="—" ;;
-                *)       echo "❌ [Refine] Unknown token '$1'; use file <path> or heading \"<heading>\"." >&2; exit 1 ;;
-            esac
-            bound="$(head -n 1 "$ACTIVE_FILE" 2>/dev/null | tr -d '[:space:]')"
-            if [ -z "$bound" ] || [ "$bound" = "$aid" ] || ! group_members "$gf" | grep -qxF "$bound"; then
-                echo "❌ [Refine] A request comes from the checkout of a member of group $gid, for itself; this checkout is bound to ${bound:-no plan}." >&2; exit 1
-            fi
-            # P-129: the owner is the group plan or a plan of the group, current or archived.
-            if [ -n "$owner" ]; then
-                owner="P-${owner#P-}"
-                if [ "$owner" != "$gid" ] && ! group_members "$gf" | grep -qxF "$owner"; then
-                    echo "❌ [Refine] $owner is not a plan of group $gid; the owner is the group plan or one of its members." >&2; exit 1
-                fi
-                [ "$owner" = "$bound" ] || for_txt=" · for $owner"
-            fi
-            aapp_amendment_approval_required >/dev/null || exit 1
-            n="$(_amend_next "$pf" "Scope Requests" R)"
-            if [ -n "$path" ] && [ "$(aapp_amendment_approval_required)" = "false" ]; then
-                _amend_check_file "$pf" "$path" "" || exit 1
-                state="approved (auto)"
-            fi
-            _amend_append "$pf" "Scope Requests" "- **R$n** $today · $bound · $target · $summary$for_txt — $state"
-            _refine_commit "plan(refine): $aid request R$n from $bound" "$rel"
-            if [ "$state" != "pending" ]; then
-                echo "📝 [Refine] R$n recorded in $aid and approved: make it from your worktree in one commit, 'aapp commit \"<msg>\" amendment $n'."
-            elif [ "$(aapp_amendment_approval_required)" = "true" ] && [ "$target" != "—" ]; then
-                echo "📝 [Refine] R$n recorded in $aid, waiting for approval. Do not implement ${target#§ }; continue with your own Target Files, or stop. Check: aapp plan-status $aid"
-            else
-                echo "📝 [Refine] R$n recorded in $aid."
-            fi
-            ;;
-        approve|refuse)
-            n="${1:-}"; reason="${2:-}"
-            [[ "$n" =~ ^[0-9]+$ ]] || { echo "❌ [Refine] Usage: aapp refine <amend-id> $kind <n>$([ "$kind" = refuse ] && echo ' "<reason>"')" >&2; exit 1; }
-            l="$(amend_request_line "$pf" "$n")" || { echo "❌ [Refine] $aid has no request R$n." >&2; exit 1; }
-            [ "$(amend_request_state "$l")" = "pending" ] || { echo "❌ [Refine] R$n is not pending ($(amend_request_state "$l"))." >&2; exit 1; }
-            if [ "$kind" = refuse ]; then
-                [ -n "$reason" ] || { echo "❌ [Refine] Usage: aapp refine <amend-id> refuse <n> \"<reason>\"" >&2; exit 1; }
-                amend_request_set_state "$pf" "$n" "refused: $reason"
-                _refine_commit "plan(refine): $aid refuse R$n" "$rel"
-                echo "📝 [Refine] R$n refused: $reason"
-                return 0
-            fi
-            if [ "$(aapp_amendment_approval_required)" != "true" ]; then
-                echo "❌ [Refine] aapp.amendmentApprovalRequired is false: a file request is approved when it is made." >&2; exit 1
-            fi
-            p="$(amend_request_path "$l")"
-            if [ -n "$p" ]; then
-                _amend_check_file "$pf" "$p" "$n" || exit 1
-            fi
-            amend_request_set_state "$pf" "$n" "approved ($(_amend_approver))"
-            _refine_commit "plan(refine): $aid approve R$n" "$rel"
-            if [ -n "$p" ]; then
-                local req req_wt
-                req="$(amend_request_requester "$l")"
-                req_wt="$(parse_plan_worktree "$(resolve_plan_file "$req" "refine" 2>/dev/null)" 2>/dev/null | cut -f1)"
-                echo "📝 [Refine] R$n approved: $req makes it${req_wt:+ in $req_wt}, in one commit: aapp commit \"<msg>\" amendment $n"
-            else
-                echo "📝 [Refine] R$n approved; $aid's owner applies it ('decision $n')."
-            fi
-            ;;
-        decision)
-            _refine_owner_check "$pf" "$aid"
-            if [[ "${1:-}" =~ ^[0-9]+$ ]]; then
-                n="$1"; reason="${2:-}"
-                l="$(amend_request_line "$pf" "$n")" || { echo "❌ [Refine] $aid has no request R$n." >&2; exit 1; }
-                heading="$(amend_request_heading "$l")"
-                [ -n "$heading" ] || { echo "❌ [Refine] R$n names no heading of the group's text." >&2; exit 1; }
-                case "$(amend_request_state "$l")" in approved*) ;; *)
-                    echo "❌ [Refine] R$n is not approved ($(amend_request_state "$l"))." >&2; exit 1 ;; esac
-            else
-                heading="${1:-}"; reason="${2:-}"; n=""
-                if [ "$(aapp_amendment_approval_required)" = "true" ]; then
-                    echo "❌ [Refine] Approval is required: request it with 'heading', approve it, then 'aapp refine $aid decision <n> \"<reason>\"'." >&2; exit 1
-                fi
-            fi
-            [ -n "$heading" ] && [ -n "$reason" ] || { echo "❌ [Refine] Usage: aapp refine <amend-id> decision <n> \"<reason>\" | decision \"<heading>\" \"<reason>\"" >&2; exit 1; }
-            gf_rel="current/$(basename "$gf")"; af_rel="$rel"
-            if [ -z "$(git -C "$PLANS_DIR" status --porcelain -- "$gf_rel")" ]; then
-                echo "❌ [Refine] Write the corrected section into $gf_rel first; it has no changes." >&2; exit 1
-            fi
-            # Only the group's `## Architecture & Codemap` may change; the pre-commit
-            # lock checks that each changed section is the one named (P-99).
-            if ! diff -q <(git -C "$PLANS_DIR" show "HEAD:$gf_rel" | _amend_outside_group_section) \
-                         <(_amend_outside_group_section < "$gf") >/dev/null; then
-                echo "❌ [Refine] $gf_rel changed outside its ## Architecture & Codemap; a decision changes that section only." >&2; exit 1
-            fi
-            k="$(_amend_next "$pf" "Decisions" D)"
-            _amend_append "$pf" "Decisions" "- **D$k** $today · § $heading · ${n:+R$n · }$reason"
-            [ -n "$n" ] && amend_request_set_state "$pf" "$n" "applied"
-            if ! ( _refine_commit "plan(refine): $aid decision D$k on group $gid" "$gf_rel" "$af_rel" ); then
-                git -C "$PLANS_DIR" reset -q -- "$gf_rel" "$af_rel" 2>/dev/null
-                git -C "$PLANS_DIR" checkout -q -- "$af_rel" 2>/dev/null
-                echo "❌ [Refine] Nothing committed; the group plan keeps your edit. The lock accepts a change to the section named '$heading' only." >&2
-                exit 1
-            fi
-            echo "📝 [Refine] D$k: group $gid's section '$heading' corrected; members re-read it at their next start or session start."
-            ;;
-    esac
 }
 
 # _amend_done_check <plan_file>: an amendments member is archived last, with no
@@ -4456,7 +4253,7 @@ cmd_refine() {
         pickup|issues) REFINE_KIND="$query" ;;
         *)
             REFINE_KIND=message
-            case "$msg" in unblocked|closes|slug|group|blocked|request|approve|refuse|decision) [ $# -ge 3 ] && REFINE_KIND="$msg" ;; esac
+            case "$msg" in unblocked|closes|slug|group|blocked) [ $# -ge 3 ] && REFINE_KIND="$msg" ;; esac
             plan_file="$(resolve_plan_file "$query" "refine")" || exit 1
             REFINE_PID="$(sed -nE 's/^[[:space:]]*\*[[:space:]]*\*\*Plan ID:\*\*[[:space:]]*([^[:space:]]+).*/\1/p' "$plan_file" | head -n 1)"
             [ -n "$REFINE_PID" ] || REFINE_PID="$query"
@@ -4468,9 +4265,6 @@ cmd_refine() {
     # (the resolver's file-name match would send `pickup` to a plan named *pickup*).
     case "$query" in
         pickup|issues) _refine_ledger "$query" "$msg" "${@:3}"; return ;;
-    esac
-    case "$msg" in request|approve|refuse|decision)
-        if [ $# -ge 3 ]; then _refine_amend "$msg" "$query" "${@:3}"; return; fi ;;
     esac
     if [ "$msg" = "unblocked" ] && [ $# -ge 3 ]; then
         _refine_unblocked "$query" "$3"

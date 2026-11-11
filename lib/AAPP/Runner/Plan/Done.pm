@@ -46,18 +46,18 @@ sub run
         AAPP::Logger::print_msg( 'ERROR', "   Start it with 'aapp plan start $query' and implement it before archiving." );
         return RETURN_FAIL;
     }
-    my %d = ( pf => $pf, pid => AAPP::Plan::id_of($pf), ig => $ig, group => AAPP::State::is_group_plan($pf) ? 1 : 0, amend => 0 );
+    my %d = ( pf => $pf, pid => AAPP::Plan::id_of($pf), ig => $ig, group => AAPP::State::is_group_plan($pf) ? 1 : 0 );
     if ( $d{group} ) {
+        my @open = AAPP::Plan::open_requests($pf);
+        if (@open) {
+            AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Requests still open in $d{pid}'s Amendments Ledger; refuse each, or let its requester's 'done' close it:" );
+            AAPP::Logger::print_msg( 'ERROR', "   $_" ) foreach @open;
+            return RETURN_FAIL;
+        }
         if ( AAPP::Plan::group_done_prepare( $pf, $d{pid} ) != RETURN_OK ) {
             return RETURN_FAIL;
         }
         AAPP::State::forget($pf);
-    } elsif ( ( AAPP::State::plan_field( $pf, 'Kind' ) // '' ) eq 'amendments' ) {
-        $d{amend} = 1;
-        my ($ok) = AAPP::Plan::bash_call( 'plan', '_amend_done_check', $pf );
-        if ( $ok != RETURN_OK ) {
-            return RETURN_FAIL;
-        }
     }
     @d{qw(wt wt_br wt_rel)} = AAPP::Plan::worktree_abs($pf);
     if ( defined $d{wt} && -d $d{wt} && AAPP::Plan::git_out( '-C', $d{wt}, 'status', '--porcelain' ) ne '' ) {
@@ -165,15 +165,14 @@ sub required_ticks
 }
 
 # Usage     : read_commits(\%d)
-# Purpose   : The recorded commits and the one the archive names (the last; 'none' for an amendments
-#             member without one; else HEAD).
+# Purpose   : The recorded commits and the one the archive names (the last; else HEAD).
 # Returns   : 1.
 sub read_commits
 {
     my ($d) = @_;
     my @shas = AAPP::State::plan_commits( $d->{pf} );
     $d->{commits} = \@shas;
-    $d->{sha}     = @shas ? $shas[-1] : $d->{amend} ? 'none' : AAPP::Plan::git_out( 'rev-parse', '--short=7', 'HEAD' ) || '0000000';
+    $d->{sha}     = @shas ? $shas[-1] : AAPP::Plan::git_out( 'rev-parse', '--short=7', 'HEAD' ) || '0000000';
     if ( $d->{group} ) {
         my $tip = AAPP::Plan::git_out( '-C', $d->{wt}, 'rev-parse', '--short=7', 'HEAD' );
         $d->{sha}     = $tip;
@@ -183,7 +182,7 @@ sub read_commits
 }
 
 # Usage     : my $rc = commits_gate(\%d)
-# Purpose   : A plan (not a group, not an amendments member) records its commits, and each is in a branch
+# Purpose   : A plan (not a group) records its commits, and each is in a branch
 #             or a tag; without any, the commits touching its Target Files are offered.
 # Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
 sub commits_gate
@@ -192,7 +191,7 @@ sub commits_gate
     my $root = AAPP::Paths::resolve()->{root};
     read_commits($d);
     my @shas = AAPP::State::plan_commits( $d->{pf} );
-    if ( !@shas && !$d->{group} && !$d->{amend} ) {
+    if ( !@shas && !$d->{group} ) {
         AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Plan '$d->{pid}' has no recorded commits under '* **Commits:**'." );
         my @targets = AAPP::State::plan_target_paths( $d->{pf} );
         if (@targets) {
@@ -295,11 +294,12 @@ sub archive
     AAPP::Plan::write_lines( $done, $lines );
     AAPP::Plan::write_plan_commits( $done, $recorded ) if defined $recorded;
     my $br = $d->{wt_br} // AAPP::Plan::git_out( 'rev-parse', '--abbrev-ref', 'HEAD' );
-    my ( $arc, $amend_rel ) = AAPP::Plan::bash_call( 'plan', '_amend_close_requests', $done, $pid, 'done', $sq->{do} ? $sq->{new} : '', $br );
+    my ( $arc, @amend_rels ) = AAPP::Plan::close_requests( $done, $pid, 'done', $sq->{do} ? $sq->{new} : '', $br );
     if ( $arc != RETURN_OK ) {
         return $undo->();
     }
-    $amend_rel =~ s/\s+\z//;
+    my $own_ledger   = AAPP::State::ledger_file($done);
+    my @own_requests = defined $own_ledger ? grep { $_->{requester} eq $pid && $_->{path} ne '' } AAPP::State::amend_requests($own_ledger) : ();
     AAPP::State::forget($done);
     AAPP::Plan::change_log_add( $done, 'Plan implementation completed and archived to done/.' );
     my $ledger = "$plans/done/000-archive-ledger.md";
@@ -348,7 +348,7 @@ sub archive
         return $undo->();
     }
     my @paths = ( "current/$bname", "done/$bname" );
-    push @paths, $amend_rel if $amend_rel ne '';
+    push @paths, @amend_rels;
     push @paths, 'done/000-archive-ledger.md' if -f $ledger;
     if ( $where eq 'active' || @closed ) {
         push @paths, AAPP::State::ledger_commit_paths(), @unblocked;
@@ -388,10 +388,12 @@ sub archive
             skipped_issues   => [@skipped],
             unblocked_plans  => [@unblocked],
             tdd_badge        => $d->{badge},
+            closed_requests  => [ map {"R$_->{n}"} grep { $_->{state} =~ /^closed\b/ } @own_requests ],
         } );
     };
     AAPP::Logger::print_msg( 'NOTICE', "🏛️  [Done] Plan '$pid' archived to done/$bname." );
     AAPP::Plan::say_line( "   Commit SHA   : $d->{sha}", "   Ledger       : $ledger" );
+    AAPP::Plan::freed_notice( AAPP::State::plan_target_paths($done), map { $_->{path} } @own_requests );
     if ( $ig->{do} ) {
         my $ran = AAPP::Plan::ig_run( $done, $pid, $ig );
         $event->();

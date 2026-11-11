@@ -610,42 +610,57 @@ text one
 - [ ] `ARCHITECTURE.md`
 ### 🛑 Out of Bounds
 
+## 📋 Amendments Ledger
+### Scope Requests
+- **R1** 2026-10-17 · P-3 · `src/x.py` · reason — approved (Dev)
+### Decisions
+
 ## 📦 6. Change Log & Refinement History
 * 2026-10-17: Initial entry.
 EOF
-    plan_full( 'a.md', <<'EOF' );
-# 🗺️ Plan P-3: Grp Amendments
-* **Plan ID:** P-3
-* **Kind:** amendments
-* **Group:** P-2
+    plan_full( 'p.md', <<'EOF' );
+# 🗺️ Plan P-4: Solo
+* **Plan ID:** P-4
 * **Status:** ⚡ In Development
 
 ## 2. Technical Blueprint
-Amendments.
+Solo design.
 
 ## 💥 4. Blast Radius & System Boundaries
 ### 📂 Target Files
-- [ ] `src/x.py` -> approved R1
+- [ ] `src/p.py`
 ### 🛑 Out of Bounds
+
+### Amendments
+- **DEV-1** 2026-10-17 · `src/p.py` · cache moved to a file
 
 ## 📦 6. Change Log & Refinement History
 * 2026-10-17: Initial entry.
-
-## Decisions
 EOF
-    $self->ok_cmd( 'git', 'add', '.plans/current/g.md', '.plans/current/a.md' );
-    $self->ok_cmd( 'git', 'commit', '-qm', 'group and amendments' );
-    my $base    = $self->ok_cmd( 'git', 'rev-parse', 'HEAD' )->{out} =~ s/\s+\z//r;
-    my $section = [ 'g.md', qr/^text one$/m, 'text two' ];
+    $self->ok_cmd( 'git', 'add', '.plans/current/g.md', '.plans/current/p.md' );
+    $self->ok_cmd( 'git', 'commit', '-qm', 'group and solo plan' );
+    my $base     = $self->ok_cmd( 'git', 'rev-parse', 'HEAD' )->{out} =~ s/\s+\z//r;
+    my $section  = [ 'g.md', qr/^text one$/m, 'text two' ];
+    my $decision = sub { [ 'g.md', qr/^### Decisions$/m, "### Decisions\n- **D1** 2026-10-17 · § $_[0] · R1 · reason" ] };
+    my $oob      = qr/^### 🛑 Out of Bounds$/m;
+    my $amends   = qr/^### Amendments$/m;
     plans_commit( $self, $base, 'a group section change alone', 'BLOCK', $section );
-    plans_commit( $self, $base, 'a group section change with its decision', 'PASS', $section, [ 'a.md', undef, "- **D1** 2026-10-17 · § Sec One · R1 · reason\n" ] );
-    plans_commit( $self, $base, 'a decision for another heading', 'BLOCK', $section, [ 'a.md', undef, "- **D1** 2026-10-17 · § Other Sec · R1 · reason\n" ] );
+    plans_commit( $self, $base, 'a group section change with its decision', 'PASS', $section, $decision->('Sec One') );
+    plans_commit( $self, $base, 'a decision for another heading', 'BLOCK', $section, $decision->('Other Sec') );
     plans_commit( $self, $base, 'group text outside the section', 'PASS', [ 'g.md', qr/^Group goal\.$/m, 'Group goal, reworded.' ] );
-    plans_commit( $self, $base, 'an amendments target added', 'PASS', [ 'a.md', qr/^### 🛑 Out of Bounds$/m, "- [ ] `src/y.py` -> approved R2\n### 🛑 Out of Bounds" ] );
-    plans_commit( $self, $base, 'an amendments target changed', 'BLOCK', [ 'a.md', qr{src/x\.py}, 'src/z.py' ] );
-    plans_commit( $self, $base, 'the amendments blueprint changed', 'BLOCK', [ 'a.md', qr/^Amendments\.$/m, 'Amendments, reworded.' ] );
-    plans_commit( $self, $base, 'a target added to another plan in development', 'BLOCK',
-        [ 'g.md', qr/^### 🛑 Out of Bounds$/m, "- [ ] `ARCHITECTURE2.md`\n### 🛑 Out of Bounds" ] );
+    plans_commit( $self, $base, 'a request added to the group ledger', 'PASS',
+        [ 'g.md', qr/^### Decisions$/m, "- **R2** 2026-10-17 · P-3 · `src/y.py` · reason — pending\n### Decisions" ] );
+    plans_commit( $self, $base, 'a group request state changed', 'PASS', [ 'g.md', qr/— approved \(Dev\)$/m, '— closed · withdrawn' ] );
+    plans_commit( $self, $base, 'a target added to another plan in development', 'BLOCK', [ 'g.md', $oob, "- [ ] `ARCHITECTURE2.md`\n### 🛑 Out of Bounds" ] );
+    plans_commit( $self, $base, 'a deviation added', 'PASS', [ 'p.md', $amends, "### Amendments\n- **DEV-2** 2026-10-17 · a design note" ] );
+    plans_commit( $self, $base, 'a plan-scope request added', 'PASS', [ 'p.md', $amends, "### Amendments\n- **R1** 2026-10-17 · P-4 · `src/q.py` · reason — pending" ] );
+    plans_commit( $self, $base, 'a deviation taken away', 'BLOCK', [ 'p.md', qr/^- \*\*DEV-1\*\* .*\n/m, '' ] );
+    plans_commit( $self, $base, "an owner's landed record", 'PASS',
+        [ 'p.md', $oob,    "- [x] `src/x.py` -> R1 (by P-3)\n### 🛑 Out of Bounds" ],
+        [ 'p.md', $amends, "### Amendments\n- R1 2026-10-17 · `src/x.py` · reason (by P-3, landed `abc1234`)" ] );
+    plans_commit( $self, $base, 'a landed target without its record', 'BLOCK', [ 'p.md', $oob, "- [x] `src/x.py` -> R1 (by P-3)\n### 🛑 Out of Bounds" ] );
+    plans_commit( $self, $base, 'a plain target added', 'BLOCK', [ 'p.md', $oob, "- [ ] `src/z.py`\n### 🛑 Out of Bounds" ] );
+    plans_commit( $self, $base, 'the blueprint changed', 'BLOCK', [ 'p.md', qr/^Solo design\.$/m, 'Solo design, reworded.' ] );
     return 1;
 }
 

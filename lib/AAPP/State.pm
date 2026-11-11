@@ -5,7 +5,8 @@ use warnings;
 use utf8;
 use 5.026;
 
-use File::Find ();
+use File::Basename ();
+use File::Find     ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR RETURN_NOT_FOUND DEFAULT_COMMIT_MODE
     DEFAULT_CHANGELOG_MODE DEFAULT_SUBJECT_MAX_LEN MIN_SUBJECT_MAX_LEN DEFAULT_DEV_BRANCHES
     DEFAULT_INTEGRATE_TARGET DEFAULT_REMOTE STATE_HOME_DEFAULT);
@@ -333,6 +334,203 @@ sub group_members
         }
     }
     return @members;
+}
+
+# ------------------------------------------------------------------------------
+# Amendments (P-130): a group plan keeps its ledger under '## 📋 Amendments Ledger'
+# ('### Scope Requests', '### Decisions'); every plan keeps its deviations, and a plan
+# in no group its own file requests, under '### Amendments' at the end of its §4.
+# ------------------------------------------------------------------------------
+
+our $LEDGER_HEADING    = '## 📋 Amendments Ledger';
+our $REQUESTS_HEADING  = '### Scope Requests';
+our $DECISIONS_HEADING = '### Decisions';
+our $AMENDS_HEADING    = '### Amendments';
+
+# A request state that holds its file against every other plan.
+our $HOLDING_STATE = qr/^(?:approved\b|committed$|landed\b)/;
+
+# Usage     : my $ledger = ledger_file($plan_file)
+# Purpose   : Where a plan's file requests are kept: its group plan's ledger (a group plan keeps its
+#             own), or, for a plan in no group, the plan itself.
+# Returns   : The ledger's plan file, or undef when the plan's group is not in current/.
+sub ledger_file
+{
+    my ($pf) = @_;
+    if ( is_group_plan($pf) ) {
+        return $pf;
+    }
+    my $gid = plan_field( $pf, 'Group' ) // '';
+    if ( $gid !~ /^P-([0-9]+)$/ ) {
+        return $pf;
+    }
+    my $root = plans_root();
+    my ($gf) = defined $root ? sort glob("$root/current/P$1-*.md") : ();
+    return $gf;
+}
+
+# Usage     : my @lines = _subsection_lines($file, $h2, $h3)
+# Purpose   : The lines under a '###' heading, inside the '##' section named (or anywhere when $h2 is
+#             undef), up to the next heading of the same or a higher level; fenced blocks are skipped.
+# Returns   : List of lines.
+sub _subsection_lines
+{
+    my ( $file, $h2, $h3 ) = @_;
+    my ( $in2, $in3, $fence, @out ) = ( defined $h2 ? 0 : 1, 0, 0 );
+    foreach my $line ( @{ file_lines($file) // [] } ) {
+        if ( $line =~ /^\s*(?:```|````)/ ) {
+            $fence = !$fence;
+            next;
+        }
+        next if $fence;
+        if ( $line =~ /^## / ) {
+            $in2 = defined $h2 ? ( $line =~ s/\s+$//r ) eq $h2 : 1;
+            $in3 = 0;
+            next;
+        }
+        if ( $line =~ /^### / ) {
+            $in3 = $in2 && ( $line =~ s/\s+$//r ) eq $h3 ? 1 : 0;
+            next;
+        }
+        push @out, $line if $in3;
+    }
+    return @out;
+}
+
+# Usage     : my $r = parse_request($line)
+# Purpose   : A request line: '- **R<n>** <date> · <requester> · <target> · <summary>[ · for <owner>]
+#             [ · land now] — <state>'; the target is `<path>`, § <heading>, or —.
+# Returns   : Hash ref (n, date, requester, path, heading, summary, owner, land_now, state, line), or
+#             undef for any other line.
+sub parse_request
+{
+    my ($line) = @_;
+    my ( $body, $state ) = ( $line // '' ) =~ /^(.*) — (.+?)\s*$/;
+    if ( !defined $body || $body !~ /^- \*\*R([0-9]+)\*\* (\S+) · (\S+) · (`[^`]+`|§ [^·]+?|—) · (.*)$/ ) {
+        return;
+    }
+    my %r = ( n => $1, date => $2, requester => $3, summary => $5, state => $state, line => $line, path => '', heading => '', land_now => 0 );
+    my $target = $4;
+    $r{path}    = $1 if $target =~ /^`([^`]+)`$/;
+    $r{heading} = $1 if $target =~ /^§ (.+)$/;
+    $r{land_now} = 1 if $r{summary} =~ s/ · land now$//;
+    $r{owner} = $r{summary} =~ s/ · for (P-[0-9]+)$// ? $1 : $r{requester};
+    return \%r;
+}
+
+# Usage     : my @requests = amend_requests($ledger_file)
+# Purpose   : The file and heading requests a ledger keeps, in order: a group plan's '### Scope
+#             Requests', a plan's own R lines under '### Amendments'.
+# Returns   : List of hash refs (as parse_request).
+sub amend_requests
+{
+    my ($lf) = @_;
+    my @lines = is_group_plan($lf) ? _subsection_lines( $lf, $LEDGER_HEADING, $REQUESTS_HEADING ) : _subsection_lines( $lf, undef, $AMENDS_HEADING );
+    return grep {defined} map { parse_request($_) } @lines;
+}
+
+# Usage     : my @decisions = amend_decisions($group_file)
+# Purpose   : A group ledger's decisions: '- **D<k>** <date> · § <heading> · [R<n> · ]<reason>'.
+# Returns   : List of hash refs (k, date, heading, r, reason, line).
+sub amend_decisions
+{
+    my ($gf) = @_;
+    my @out;
+    foreach my $line ( _subsection_lines( $gf, $LEDGER_HEADING, $DECISIONS_HEADING ) ) {
+        if ( $line =~ /^- \*\*D([0-9]+)\*\* (\S+) · § (.+?) · (?:R([0-9]+) · )?(.*)$/ ) {
+            push @out, { k => $1, date => $2, heading => $3, r => $4 // '', reason => $5, line => $line };
+        }
+    }
+    return @out;
+}
+
+# Usage     : my @deviations = amend_deviations($plan_file)
+# Purpose   : A plan's deviations: '- **DEV-<n>** <date> · [`<path>` · ]<why>' under '### Amendments'.
+# Returns   : List of hash refs (n, date, path, why, line).
+sub amend_deviations
+{
+    my ($pf) = @_;
+    my @out;
+    foreach my $line ( _subsection_lines( $pf, undef, $AMENDS_HEADING ) ) {
+        if ( $line =~ /^- \*\*DEV-([0-9]+)\*\* (\S+) · (?:`([^`]+)` · )?(.*)$/ ) {
+            push @out, { n => $1, date => $2, path => $3 // '', why => $4, line => $line };
+        }
+    }
+    return @out;
+}
+
+# Usage     : my @ledgers = open_ledgers()
+# Purpose   : Every ledger that can hold a file now: the group plans and the plans in no group in
+#             current/ (registers and mini plans left out).
+# Returns   : List of plan files.
+sub open_ledgers
+{
+    my $root = plans_root();
+    if ( !defined $root ) {
+        return ();
+    }
+    my @files = grep { File::Basename::basename($_) !~ /^000-/ && !AAPP::MiniPlan::is_mini($_) } sort glob("$root/current/*.md");
+    return grep { is_group_plan($_) || ( plan_field( $_, 'Group' ) // '' ) eq '' } @files;
+}
+
+# Usage     : my @claims = claims_for_path($path)
+# Purpose   : The one reader of claims: who holds a file. A plan in development (mini plans too) holds
+#             its Target Files (an owner's record of a landed amendment, '-> R<n> (by …)', is history);
+#             a request holds its file for its requester while it is approved, committed or landed, until
+#             it is closed. Read from ledger states, never from a ledger's Target Files lines.
+# Returns   : List of hash refs (plan, via 'target' | 'request', n, state, ledger).
+sub claims_for_path
+{
+    my ($path) = @_;
+    my $root = plans_root();
+    if ( !defined $root || !defined $path || $path eq '' ) {
+        return ();
+    }
+    my @claims;
+    foreach my $pf ( grep { File::Basename::basename($_) !~ /^000-/ } sort glob("$root/current/*.md") ) {
+        if ( is_group_plan($pf) || ( AAPP::Config::plan_status_slug($pf) // '' ) ne 'in-development' ) {
+            next;
+        }
+        my $text = join( "\n", @{ file_lines($pf) // [] } );
+        if ( grep { $_ eq $path } plan_target_paths($pf) and $text !~ /^- \[x\] `\Q$path\E` -> R[0-9]+ \(by /m ) {
+            my $id = plan_field( $pf, 'Plan ID' ) // File::Basename::basename( $pf, '.md' );
+            push @claims, { plan => $id, via => 'target', n => '', state => '', ledger => '' };
+        }
+    }
+    foreach my $lf ( open_ledgers() ) {
+        foreach my $r ( grep { $_->{path} eq $path && $_->{state} =~ $HOLDING_STATE } amend_requests($lf) ) {
+            push @claims, { plan => $r->{requester}, via => 'request', n => $r->{n}, state => $r->{state}, ledger => $lf };
+        }
+    }
+    return @claims;
+}
+
+# Usage     : my @holders = request_holders($request)
+# Purpose   : Who holds a request's file now, apart from its requester: plans in development that
+#             declare it and other requests not closed. Read when shown, never written into the line.
+# Returns   : List of texts ('R<n> (P-<id>)' or 'P-<id>').
+sub request_holders
+{
+    my ($r) = @_;
+    if ( ( $r->{path} // '' ) eq '' ) {
+        return ();
+    }
+    return map { $_->{via} eq 'request' ? "R$_->{n} ($_->{plan})" : $_->{plan} } grep { $_->{plan} ne $r->{requester} } claims_for_path( $r->{path} );
+}
+
+# Usage     : my @paths = granted_paths($plan_file)
+# Purpose   : The files a plan may write by its approved requests not yet committed (one commit each);
+#             a 'land now' request is made in its own mini plan, never in the requester's checkout.
+# Returns   : List of paths.
+sub granted_paths
+{
+    my ($pf) = @_;
+    my $id = plan_field( $pf, 'Plan ID' ) // '';
+    my $lf = ledger_file($pf);
+    if ( $id eq '' || !defined $lf ) {
+        return ();
+    }
+    return map { $_->{path} } grep { $_->{requester} eq $id && $_->{path} ne '' && !$_->{land_now} && $_->{state} =~ /^approved\b/ } amend_requests($lf);
 }
 
 # Usage     : my ($section, $text) = plan_changelog_decl($plan_file)
@@ -669,15 +867,10 @@ sub commit_mode
 }
 
 # Usage     : my $mode = plan_commit_mode($plan_file)
-# Purpose   : The commit mode a plan is built under: 'microcommits' for a group's amendments member, else commit_mode().
+# Purpose   : The commit mode a plan is built under: commit_mode() (one setting for every plan).
 # Returns   : The mode.
 sub plan_commit_mode
 {
-    my ($file) = @_;
-    my $kind = plan_field( $file, 'Kind' ) // '';
-    if ( $kind eq 'amendments' ) {
-        return 'microcommits';
-    }
     return commit_mode();
 }
 

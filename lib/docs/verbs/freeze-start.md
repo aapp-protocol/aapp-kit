@@ -14,7 +14,7 @@
 - Invoked from a code worktree (refuses when cwd is inside `.plans/`, `.agents/`, or `.githooks/`)
 - The plan is in the incubator (`🟣 Under Review`, `📝 Refining`, or a custom status from `aapp.planState.*`)
 - No other worktree holds this plan in its active buffer
-- No other `⚡ In Development` plan declares an identical Target File
+- No other `⚡ In Development` plan declares an identical Target File, and no other plan's request holds it (`approved`, `committed` or `landed`, until `closed`; P-130); an owner's record of a landed amendment (`-> R<n> (by P-<id>)`) holds nothing
 - No queued Plan Blocker (active, not `Planned`) names a Target File in its Location; shared docs excepted (P-48)
 
 ## Failure modes
@@ -26,7 +26,7 @@
 - the plan file has uncommitted edits in `.plans` -> exit 1, stderr names `aapp refine`; the plan is unchanged (#107)
 - an unchecked `* [ ]` item under `## ❓ 5. Open Questions` -> exit 1, stderr `[Freeze-Start Refusal]` lists each unresolved question; the plan is unchanged
 - no path under `### 📂 Target Files` in §4 -> exit 1, stderr `[Freeze-Start Refusal] Plan declares no Target Files`; the plan is unchanged
-- a Target File is shared with another `⚡ In Development` plan -> exit 1, stderr `[Activation Gate]`; the plan is unchanged
+- a Target File is shared with another `⚡ In Development` plan, or held by another plan's open request -> exit 1, stderr `[Activation Gate]`; the plan is unchanged
 - a Target File is in a queued Plan Blocker's Location -> exit 1, stderr `[Activation Gate] <file> has a pending fix (#<n>)`; the plan is unchanged. A plan with a recorded `Base:` (started before, re-scoped) is not gated by this (P-58, #103)
 - a `pre-freeze` or `pre-start` hook vetoes (exit != 0, except 2) -> exit 1; pre-mutation quality gates halt with zero disk modifications, zero buffer writes, and zero commits (P-23)
 - in-transaction `on-start` action delegate fails -> exit 1, rolls back all mutations (worktree, branch, plan file, active buffer)

@@ -43,8 +43,8 @@ our @CONFIG = (
 # renders the Status text.
 our %STATUS = ( review => 'under-review', refining => 'refining', frozen => 'frozen', blocked => 'blocked' );
 
-# The 38 seeded plans (schema §2.3): number, pool, status, Target Files, and what else the header holds:
-# kind (group | amendments), group, members (a group's, amendments member last), issue (Target Issue),
+# The seeded plans (schema §2.3): number, pool, status, Target Files, and what else the header holds:
+# kind (group), group, members (a group's), issue (Target Issue),
 # closes (Also Closes), blocked_on, hotfixes (Emergency Hotfixes), tdd (a required test file),
 # no_arch (a group without its Architecture & Codemap section), docs (a group with one new section
 # for ARCHITECTURE.md and one for .agents/CODEMAP.md).
@@ -56,17 +56,14 @@ our @PLANS = (
     [ 6,   'S', 'refining', ['src/s05.py'] ],
     [ 7,   'C', 'frozen',   [ 'src/c01.py', 'src/c02.py' ] ],
     [ 8,   'C', 'frozen',   ['src/c03.py'] ],
-    [ 9,   'G', 'frozen',   [], { kind => 'group', members => [ 11, 12, 13, 10 ] } ],
-    [ 10,  'G', 'frozen',   [], { kind => 'amendments', group => 9 } ],
+    [ 9,   'G', 'frozen',   [], { kind => 'group', members => [ 11, 12, 13 ] } ],
     [ 11,  'G', 'frozen',   ['src/g01.py'], { group => 9 } ],
     [ 12,  'G', 'frozen',   ['src/g02.py'], { group => 9 } ],
     [ 13,  'G', 'frozen',   ['src/g05.py'], { group => 9 } ],
-    [ 14,  'G', 'frozen',   [], { kind => 'group', members => [ 18, 15 ] } ],
-    [ 15,  'G', 'frozen',   [], { kind => 'amendments', group => 14 } ],
-    [ 16,  'G', 'refining', [], { kind => 'group', members => [ 17, 19 ], no_arch => 1 } ],
+    [ 14,  'G', 'frozen',   [], { kind => 'group', members => [18] } ],
+    [ 16,  'G', 'refining', [], { kind => 'group', members => [17], no_arch => 1 } ],
     [ 17,  'G', 'frozen',   ['src/g06.py'], { group => 16 } ],
     [ 18,  'G', 'frozen',   ['src/g07.py'], { group => 14 } ],
-    [ 19,  'G', 'refining', [], { kind => 'amendments', group => 16 } ],
     [ 21,  'I', 'blocked',  ['src/i01.py'], { blocked_on => 3 } ],
     [ 22,  'I', 'frozen',   ['src/i02.py'] ],
     [ 23,  'D', 'frozen',   ['src/d01.py'], { issue => 2 } ],
@@ -83,9 +80,8 @@ our @PLANS = (
     [ 53,  'K', 'frozen',   ['src/k04.py'], { hotfixes => [ 11, 12, 13 ] } ],
     [ 54,  'K', 'frozen',   ['src/k10.py'] ],
     [ 55,  'K', 'frozen',   ['src/k06.py'] ],
-    [ 56,  'K', 'frozen',   [], { kind => 'group', members => [ 57, 59, 58 ], docs => 1 } ],
+    [ 56,  'K', 'frozen',   [], { kind => 'group', members => [ 57, 59 ], docs => 1 } ],
     [ 57,  'K', 'frozen',   ['src/k07.py'], { group => 56 } ],
-    [ 58,  'K', 'frozen',   ['src/k08.py'], { kind => 'amendments', group => 56 } ],
     [ 59,  'K', 'frozen',   ['src/k09.py'], { group => 56 } ],
     [ 60,  'K', 'frozen',   ['src/k13.py'] ],
     [ 61, 'K', 'frozen',   [ 'src/k11.py', 'src/k12.py' ] ],
@@ -207,15 +203,15 @@ sub plan_file
 }
 
 # Usage     : my $text = plan_text($templates, $day, $n, $pool, $status, \@targets, \%extra)
-# Purpose   : A seeded plan written from the kit's own template for its kind (plan, group or
-#             amendments member): its id, title, status, header fields, Target Files and no open question.
+# Purpose   : A seeded plan written from the kit's own template for its kind (plan or group): its id,
+#             title, status, header fields, Target Files and no open question.
 # Returns   : The file's text; dies on an unknown status.
 sub plan_text
 {
     my ( $templates, $day, $n, $pool, $status, $targets, $extra ) = @_;
     $extra //= {};
     my $kind     = $extra->{kind} // 'plan';
-    my $template = { plan => 'plan-template.md', group => 'group-template.md', amendments => 'amendments-template.md' }->{$kind};
+    my $template = { plan => 'plan-template.md', group => 'group-template.md' }->{$kind};
     my $slug     = $STATUS{$status} // die "seed: P-$n has the unknown status '$status'\n";
     my $glyph    = AAPP::Config::plan_status_render($slug) // die "seed: the plan-state registry has no '$slug'\n";
     my $title    = "Seed $pool $n";

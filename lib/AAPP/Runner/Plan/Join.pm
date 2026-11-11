@@ -12,26 +12,33 @@ use AAPP::Logger ();
 use AAPP::Plan   ();
 use AAPP::State  ();
 
-# Usage     : AAPP::Runner::Plan::Join->run($id, $group)
+# Usage     : AAPP::Runner::Plan::Join->run($id, $group, [why => "<text>"])
 # Purpose   : 'aapp plan join': a plan not started yet joins a group (leaving the one it was in); the plan
-#             and the groups change in one commit.
+#             and the groups change in one commit. Into a group in development under 'strict' governance
+#             the why is required and the group's ledger records the join (P-130).
 # Returns   : RETURN_OK (also when already in it); RETURN_FAIL after an [ ERROR ] line.
 sub run
 {
     my ( $class, $query, $group, @rest ) = @_;
-    if ( !defined $group || $group eq '' || @rest ) {
-        AAPP::Logger::print_msg( 'ERROR', '[Plan] Usage: aapp plan join <id> <group>' );
+    my $why;
+    if ( @rest == 2 && $rest[0] eq 'why' ) {
+        $why = $rest[1];
+    } elsif (@rest) {
+        $group = undef;
+    }
+    if ( !defined $group || $group eq '' ) {
+        AAPP::Logger::print_msg( 'ERROR', '[Plan] Usage: aapp plan join <id> <group> [why "<text>"]' );
         return RETURN_FAIL;
     }
-    return regroup( $query, $group );
+    return regroup( $query, $group, $why );
 }
 
-# Usage     : my $rc = regroup($id, $group | undef)
+# Usage     : my $rc = regroup($id, $group | undef, [$why])
 # Purpose   : Moves a plan into a group, or (undef) out of its group, until it is started.
 # Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
 sub regroup
 {
-    my ( $query, $group ) = @_;
+    my ( $query, $group, $why ) = @_;
     my $pf = AAPP::Plan::plan_file( $query, defined $group ? 'join' : 'leave' );
     if ( !defined $pf ) {
         return RETURN_FAIL;
@@ -62,6 +69,9 @@ sub regroup
     if ( $cur eq $gid ) {
         AAPP::Logger::print_msg( 'INFO', "[Plan] $pid is already " . ( $gid ne '' ? "in $gid" : 'in no group' ) . '; nothing changed.' );
         return RETURN_OK;
+    }
+    if ( defined $gf && ( AAPP::Plan::join_record( $gf, $pid, AAPP::Plan::title_of($pf), $why ) )[0] != RETURN_OK ) {
+        return RETURN_FAIL;
     }
     my @paths = ( 'current/' . File::Basename::basename($pf) );
     if ( $cur ne '' ) {

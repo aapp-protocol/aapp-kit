@@ -167,33 +167,52 @@ cd "$(fresh groups)" || exit 1
 gid="$(git config --get aapp.planId)"
 out="$(aapp draft auth-rework group 2>&1)"; rc=$?
 gf=".plans/current/P${gid}-auth-rework.md"
-aid=$((gid + 1)); af=".plans/current/P${aid}-auth-rework-amendments.md"
 if [ "$rc" -eq 0 ] && [ -f "$gf" ] && grep -q "^# 🧩 Group Plan P-${gid}: Auth Rework$" "$gf" && \
-   grep -qx '\* \*\*Feature Branch:\*\* none' "$gf" && grep -qx "\* \*\*Members:\*\* P-$aid" "$gf" && \
+   grep -qx '\* \*\*Feature Branch:\*\* none' "$gf" && grep -qx "\* \*\*Members:\*\* none" "$gf" && \
    grep -q '^## Architecture & Codemap' "$gf" && [ -z "$(placeholders_left "$gf")" ] && \
-   [ "$(git config --get aapp.planId)" -gt "$aid" ] && [ -z "$(git -C .plans status --porcelain)" ]; then
+   [ "$(git config --get aapp.planId)" -eq $((gid + 1)) ] && [ -z "$(git -C .plans status --porcelain)" ]; then
   ok "test_draft_group_scaffolds_group_plan"
 else
   bad "test_draft_group_scaffolds_group_plan" "rc=$rc out=$out"
 fi
-if [ -f "$af" ] && grep -qx '\* \*\*Kind:\*\* amendments' "$af" && grep -qx "\* \*\*Group:\*\* P-$gid" "$af" && \
-   grep -qx '\* \*\*Commit Mode:\*\* microcommits' "$af" && \
-   ! sed -n '/^### 📂 Target Files/,/^### 🛑/p' "$af" | grep -q '^- \[' && \
-   git -C .plans show --name-only --format= HEAD | grep -qx "current/$(basename "$af")" && \
-   awk '/^## 📦 6\./ { s = 1 } s && /^## Scope Requests$/ { r = 1 } END { exit !r }' "$af"; then
-  ok "test_draft_group_drafts_amendments_member"
+if awk '/^## 📋 Amendments Ledger$/ { l = 1 } l && /^### Scope Requests$/ { r = 1 } l && r && /^### Decisions$/ { d = 1 } /^## 📦 6\./ { exit !(l && r && d) }' "$gf" && \
+   [ -z "$(ls .plans/current/ | grep -- '-amendments\.md$')" ] && \
+   [ "$(git -C .plans show --name-only --format= HEAD)" = "current/$(basename "$gf")" ]; then
+  ok "test_draft_group_carries_its_ledger"
 else
-  bad "test_draft_group_drafts_amendments_member" "af=$af out=$out"
+  bad "test_draft_group_carries_its_ledger" "gf=$gf out=$out"
 fi
 mid="$(git config --get aapp.planId)"
 out="$(aapp draft login-form group "P-$gid" 2>&1)"; rc=$?
 mf=".plans/current/P${mid}-login-form.md"
 if [ "$rc" -eq 0 ] && grep -qx "\* \*\*Group:\*\* P-$gid" "$mf" && \
-   grep -qx "\* \*\*Members:\*\* P-$mid, P-$aid" "$gf" && grep -q '🟣 Under Review' "$gf" && \
+   grep -qx "\* \*\*Members:\*\* P-$mid" "$gf" && grep -q '🟣 Under Review' "$gf" && \
    [ -z "$(git -C .plans status --porcelain)" ]; then
   ok "test_draft_member_joins_group"
 else
   bad "test_draft_member_joins_group" "rc=$rc out=$out members=$(grep 'Members:' "$gf")"
+fi
+
+echo "== joining a group in development under strict governance (P-130) =="
+cd "$(fresh strict_join)" || exit 1
+git add -A >/dev/null 2>&1; git commit -qm "track init files" --no-verify >/dev/null 2>&1
+sgid="P-$(git config --get aapp.planId)"; aapp draft sj group >/dev/null 2>&1; sgf="$(ls .plans/current/P"${sgid#P-}"-sj.md)"
+sed -i -E 's/^\* \[ \] \*\*Question/* [x] **Question/' "$sgf"; git -C .plans commit -qam "prep $sgid" >/dev/null 2>&1
+aapp freeze "$sgid" >/dev/null 2>&1; aapp start "$sgid" base "$(git rev-parse --abbrev-ref HEAD)" >/dev/null 2>&1
+git config aapp.governance strict
+before="$(git config --get aapp.planId)"
+r1=0; out1="$(aapp draft sj-a group "$sgid" 2>&1)" || r1=$?
+after="$(git config --get aapp.planId)"
+sid="P-$after"; r2=0; out2="$(aapp draft sj-b group "$sgid" why "the parser needs a member of its own" 2>&1)" || r2=$?
+git config --unset aapp.governance
+fid="P-$(git config --get aapp.planId)"; r3=0; out3="$(aapp draft sj-c group "$sgid" 2>&1)" || r3=$?
+if [ "$r1" -ne 0 ] && echo "$out1" | grep -qF 'why "<text>"' && [ "$before" = "$after" ] && \
+   [ "$r2" -eq 0 ] && grep -qF -- "· $sgid · — · new member $sid (Sj B): the parser needs a member of its own — applied" "$sgf" && \
+   git -C .plans show --name-only --format= HEAD~1 | grep -qx "current/$(basename "$sgf")" && \
+   [ "$r3" -eq 0 ] && ! grep -qF "new member $fid" "$sgf" && grep -qF "$fid" <(grep 'Members:' "$sgf"); then
+  ok "test_draft_strict_join_records_its_why"
+else
+  bad "test_draft_strict_join_records_its_why" "r1=$r1 out1=$out1 ids=$before/$after r2=$r2 out2=$out2 r3=$r3 out3=$out3"
 fi
 
 echo "== draft from pickup title & bounding (P-97) =="

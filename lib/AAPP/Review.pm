@@ -242,8 +242,8 @@ sub tick
 }
 
 # Usage     : my ($ok, $why) = AAPP::Review::amendment_landed($plan, $finding, $task)
-# Purpose   : The amendment a fix needs: every '(R<n>)' its task names has landed in the group's
-#             amendments member, and a finding outside the Target Files names at least one.
+# Purpose   : The amendment a fix needs: every '(R<n>)' its task names has landed in the plan's ledger,
+#             and a finding outside the Target Files names at least one.
 # Returns   : (1) when the fix may be ticked; (0, the reason) otherwise.
 sub amendment_landed
 {
@@ -258,7 +258,7 @@ sub amendment_landed
     my %state = requests($plan);
     foreach my $r (@named) {
         if ( !exists $state{$r} ) {
-            return ( 0, "R$r is not a request of this plan's group" );
+            return ( 0, "R$r is not a request of this plan's ledger" );
         }
         if ( $state{$r} !~ $LANDED_STATE ) {
             return ( 0, "R$r has not landed (it is $state{$r})" );
@@ -268,36 +268,14 @@ sub amendment_landed
 }
 
 # Usage     : my %state = AAPP::Review::requests($plan)
-# Purpose   : The request states of the plan's group amendments member ('## Scope Requests').
-# Returns   : Map of request number to state; empty when the plan is in no group.
+# Purpose   : The request states of the plan's ledger: its group plan's Amendments Ledger, or, for a
+#             plan in no group, its own '### Amendments' (P-130).
+# Returns   : Map of request number to state; empty when the ledger is not in current/.
 sub requests
 {
     my ($plan) = @_;
-    my $group = AAPP::State::plan_field( $plan->{file}, 'Group' ) // '';
-    if ( $group !~ /^P-[0-9]+$/ ) {
-        return ();
-    }
-    my $root = AAPP::Paths::resolve()->{root};
-    my ( $rc, $rel ) = AAPP::State::resolve_plan_path( $group, 'review', 'current', $root );
-    if ( $rc != RETURN_OK ) {
-        return ();
-    }
-    my %state;
-    foreach my $member ( AAPP::State::group_members("$root/$rel") ) {
-        my ( $mrc, $mrel ) = AAPP::State::resolve_plan_path( $member, 'review', 'current', $root );
-        if ( $mrc != RETURN_OK || ( AAPP::State::plan_field( "$root/$mrel", 'Kind' ) // '' ) ne 'amendments' ) {
-            next;
-        }
-        my $in = 0;
-        foreach my $line ( @{ AAPP::State::file_lines("$root/$mrel") // [] } ) {
-            if ( $line =~ /^## / ) {
-                $in = $line =~ /^## Scope Requests\s*$/ ? 1 : 0;
-            } elsif ( $in && $line =~ /^- \*\*R([0-9]+)\*\* .* — (.+?)\s*$/ ) {
-                $state{$1} = $2;
-            }
-        }
-    }
-    return %state;
+    my $lf = AAPP::State::ledger_file( $plan->{file} );
+    return defined $lf ? map { $_->{n} => $_->{state} } AAPP::State::amend_requests($lf) : ();
 }
 
 # Usage     : my ($done, $total) = AAPP::Review::counts($file)

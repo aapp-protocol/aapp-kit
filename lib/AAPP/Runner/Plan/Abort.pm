@@ -219,14 +219,16 @@ sub archive
         AAPP::Plan::restore_file( "$plans/$_", $snap{$_} ) foreach keys %snap;
         return RETURN_FAIL;
     };
-    my $amend_rel = '';
+    my @amend_rels;
+    my $own_ledger = AAPP::State::ledger_file($pf);
+    $ab->{freed} = [ AAPP::State::plan_target_paths($pf), map { $_->{path} } grep { $_->{requester} eq $pid && $_->{path} ne '' } defined $own_ledger ? AAPP::State::amend_requests($own_ledger) : () ];
     if ( !$ab->{group} ) {
         my $rc;
-        ( $rc, $amend_rel ) = AAPP::Plan::bash_call( 'plan', '_amend_close_requests', $pf, $pid, 'abort' );
+        ( $rc, @amend_rels ) = AAPP::Plan::close_requests( $pf, $pid, 'abort' );
         if ( $rc != RETURN_OK ) {
             return $undo->();
         }
-        $amend_rel =~ s/\s+\z//;
+        $ab->{withdrawn} = [ map {"R$_->{n}"} grep { $_->{requester} eq $pid && $_->{state} eq 'closed · withdrawn' } defined $own_ledger ? AAPP::State::amend_requests($own_ledger) : () ];
     }
     foreach my $mf ( @{ $ab->{open} } ) {
         if ( archive_one( $mf, "Group $pid aborted: $ab->{reason}", 1, $ab ) != RETURN_OK ) {
@@ -244,7 +246,7 @@ sub archive
     foreach my $f ( $LEDGER, AAPP::State::ledger_commit_paths( 'issues', 'roadmap' ), $AAPP::Plan::QUEUE_FILE ) {
         push @{ $ab->{paths} }, $f if AAPP::Plan::git_out( '-C', $plans, 'status', '--porcelain', '--', $f ) ne '';
     }
-    push @{ $ab->{paths} }, $amend_rel if $amend_rel ne '';
+    push @{ $ab->{paths} }, @amend_rels;
     my %seen;
     my @paths   = grep { !$seen{$_}++ } @{ $ab->{paths} };
     my $subject = $ab->{group} ? "plan(abort): archive group $pid to aborted/" : "plan(abort): archive $pid to aborted/";
@@ -256,6 +258,7 @@ sub archive
     my $bname = File::Basename::basename($pf);
     AAPP::Logger::print_msg( 'NOTICE', "🗑️  [Abort] Plan '$pid' archived to aborted/$bname." );
     AAPP::Plan::say_line( "   Reason       : $ab->{reason}", "   Ledger       : $plans/$LEDGER" );
+    AAPP::Plan::freed_notice( @{ $ab->{freed} } );
     if ( @{ $ab->{issues} } ) {
         AAPP::Plan::say_line( '   Issue        :' . join( '', map {" #$_"} @{ $ab->{issues} } ) . ' back to 🟡 Incubated (not closed)' );
         AAPP::Issue::issue_send_refine($_) foreach @{ $ab->{issues} };
@@ -464,6 +467,7 @@ sub observe
         keep_branch      => $ab->{keep},
         worktree_removed => ( grep { $_ eq $pid } @{$removed} ) ? 1 : 0,
         aborted_members  => [ map { AAPP::Plan::id_of($_) } @{ $ab->{open} } ],
+        withdrawn_requests => $ab->{withdrawn} // [],
     } );
     return RETURN_OK;
 }

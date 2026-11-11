@@ -74,6 +74,8 @@ sub test_names_per_kind
         'current/amend-P111-R125.md|.workspace/amend-P111-R125|amend/P111-R125|R125 (P-111)|amend-P111-R125', 'amendment names' );
     my ($back) = call( $self, 'of_name', 'current/amend-P111-R125.md' );
     $self->eq_or_die( "$back->{kind} $back->{key}", 'amendment P111-R125', 'a name maps back to its mini plan' );
+    my ($of) = call( $self, 'amendment', 'P-111', 125 );
+    $self->eq_or_die( $of->{name}, 'amend-P111-R125', "a ledger's request names its mini plan" );
     my ($none) = call( $self, 'mini', 'review', '1' );
     my ($empty) = call( $self, 'mini', 'issue', '' );
     $self->true_or_die( !defined $none && !defined $empty, 'an unknown kind or an empty key gives none' );
@@ -106,6 +108,24 @@ sub test_two_kinds_open_at_once
         $self->eq_or_die( $file // '', "$plans/$m->{file_rel}", "binding $m->{binding} finds its file" );
         $self->eq_or_die( branch_exists( $self, $m->{branch} ), 1, "$m->{branch} exists" );
     }
+    return 1;
+}
+
+sub test_open_plan_writes_and_binds
+{
+    my ($self) = @_;
+    my ($m)    = call( $self, 'amendment', 'P-7', 3 );
+    my $from   = $self->ok_cmd( 'git', 'rev-parse', '--abbrev-ref', 'HEAD' )->{out} =~ s/\s+\z//r;
+    my $plans  = plans_dir($self);
+    my ($wt)   = call( $self, 'open_plan', $plans, $m, $from, 'Test', [ "# Mini $m->{label}", "* **Plan ID:** $m->{binding}" ], 'A test mini plan.', "src/x.txt\tR3" );
+    $self->true_or_die( defined $wt && -d $wt, "$m->{wt_rel} is cut", 'open_plan gave ' . ( $wt // 'undef' ) );
+    my $text = AAPP::Tests::read_text("$plans/$m->{file_rel}");
+    $self->match_or_die( $text, qr/^\* \*\*Base:\*\* `[0-9a-f]+` \(\Q$from\E\)$/m, 'its Base names the branch it lands on' );
+    $self->match_or_die( $text, qr/^\* \*\*Worktree:\*\* \Q$m->{wt_rel}\E \(\Q$m->{branch}\E\)$/m, 'its Worktree is recorded' );
+    $self->match_or_die( $text, qr/^- \[ \] `src\/x\.txt` -> R3$/m, 'its one Target File' );
+    my $buf = $self->ok_cmd( 'git', '-C', $wt, 'rev-parse', '--git-path', 'aapp_active_plan' )->{out} =~ s/\s+\z//r;
+    $buf = "$wt/$buf" if $buf !~ m{^/};
+    $self->eq_or_die( AAPP::Tests::read_text($buf) =~ s/\s+\z//r, $m->{binding}, 'the worktree is bound to it' );
     return 1;
 }
 

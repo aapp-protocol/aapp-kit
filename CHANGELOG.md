@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- the amendments ledger enforces each request's owner plan and reason, checks every claim on a file across plans and ledgers, emits structured telemetry, and keeps no worktree of its own (`P-130`)
 - the issue lane's mini plan lives in `AAPP::MiniPlan`, one module for every mini plan and its worktree, several open at once (`P-150`)
 - Port commit, branch integration, note, and AI attribution verbs (`commit`, `note`, `ai`) to `lib/AAPP/Runner/` (`Commit.pm`, `Note.pm`, `Ai.pm`) with structured telemetry per spec (`P-120`)
 - Port plan lifecycle and query commands directly under noun-first 'aapp plan' (lib/AAPP/Runner/Plan/) with reserved words, one module per word, and structured log event telemetry, absorbing P-139 (`P-119`)

@@ -15,7 +15,6 @@ our $FROZEN       = '.plans/current/P4-frozen-one.md';
 our $WIDGET       = '.plans/current/P5-widget.md';
 our $ELSEWHERE    = '.plans/current/P6-elsewhere.md';
 our $MEMBER       = '.plans/current/P7-member.md';
-our $AMENDMENTS   = '.plans/current/P2-group-amendments.md';
 our $P3_RFC       = '.plans/pickup/p3-draft-me-rfc.md';
 our $TOPIC_RFC    = '.plans/pickup/review-topic-rfc.md';
 
@@ -33,8 +32,8 @@ sub plan_text
 }
 
 # Usage     : fixture($self)
-# Purpose   : An initialized project with plans in every Status the verb meets, a group with its amendments
-#             member and two requests, a pickup topic, P-5 bound to this checkout and an event log.
+# Purpose   : An initialized project with plans in every Status the verb meets, a group whose ledger
+#             holds two requests, a pickup topic, P-5 bound to this checkout and an event log.
 # Returns   : 1
 sub fixture
 {
@@ -47,12 +46,10 @@ sub fixture
         plan_text( 6, 'Elsewhere', '⚡ In Development', 'src/elsewhere.py', [ 'Worktree', '.workspace/P6 (plan/P6-elsewhere)' ] ) );
     AAPP::Tests::write_text( $MEMBER, plan_text( 7, 'Member', '⚡ In Development', 'src/member.py', [ 'Group', 'P-1' ] ) );
     AAPP::Tests::write_text( '.plans/current/P1-group.md',
-        "# 🧩 Group Plan P-1: Group\n* **Plan ID:** P-1\n* **Status:** ⚡ In Development\n* **Members:** P-7, P-2\n\n## 1. Goal\nFixture group.\n" );
-    AAPP::Tests::write_text( $AMENDMENTS,
-        "# 🗺️ Plan P-2: Group Amendments\n* **Plan ID:** P-2\n* **Kind:** amendments\n* **Group:** P-1\n* **Status:** ⚡ In Development\n\n"
-            . "## 1. Context & Architectural Goal\nFixture ledger.\n\n## Scope Requests\n"
+        "# 🧩 Group Plan P-1: Group\n* **Plan ID:** P-1\n* **Status:** ⚡ In Development\n* **Members:** P-7\n\n## 1. Goal\nFixture group.\n\n"
+            . "## 📋 Amendments Ledger\n\n### Scope Requests\n"
             . "- **R1** 2026-10-28 · P-7 · `lib/pending.py` · needs pending — pending\n"
-            . "- **R2** 2026-10-28 · P-7 · `lib/landed.py` · needs landed — committed\n\n## Decisions\n\n## Follow-ups\n" );
+            . "- **R2** 2026-10-28 · P-7 · `lib/landed.py` · needs landed — committed\n\n### Decisions\n" );
     AAPP::Tests::write_text( '.plans/pickup.md', AAPP::Tests::read_text('.plans/pickup.md') . "- [ ] Review Topic: whether the topic needs its own plan\n" );
     $self->ok_cmd( 'git', '-C', '.plans', 'add', '-A' );
     $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'fixture plans', '--no-verify' );

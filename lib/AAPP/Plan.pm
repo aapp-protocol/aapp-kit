@@ -279,23 +279,9 @@ sub refuse_planning_worktree
     return RETURN_OK;
 }
 
-# Usage     : my @paths = held_targets($plan_file)
-# Purpose   : The Target Files a plan in development holds; an amendments member's line whose
-#             request is closed is history, not a claim.
-# Returns   : List of paths.
-sub held_targets
-{
-    my ($pf) = @_;
-    my @paths = AAPP::State::plan_target_paths($pf);
-    return @paths if ( AAPP::State::plan_field( $pf, 'Kind' ) // '' ) ne 'amendments';
-    my $text   = join( "\n", @{ AAPP::State::file_lines($pf) // [] } );
-    my %closed = map { $_ => 1 } $text =~ /^- \*\*R([0-9]+)\*\* .* — closed\b/mg;
-    return grep { !( $text =~ /^- \[.\] `\Q$_\E` -> R([0-9]+)/m && $closed{$1} ) } @paths;
-}
-
 # Usage     : my $rc = activation_gate($plan_file)
-# Purpose   : A plan does not start on a Target File an in-flight plan holds (shared docs only noted),
-#             nor, on a first start, on a file a queued plan blocker is about to change.
+# Purpose   : A plan does not start on a Target File another plan or an open request holds (shared docs
+#             only noted), nor, on a first start, on a file a queued plan blocker is about to change.
 # Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
 sub activation_gate
 {
@@ -304,21 +290,18 @@ sub activation_gate
     if ( !@mine ) {
         return RETURN_OK;
     }
-    my $me = File::Basename::basename( $pf, '.md' );
-    foreach my $other ( current_files() ) {
-        if ( same_file( $other, $pf ) || ( AAPP::Config::plan_status_slug($other) // '' ) ne 'in-development' ) {
-            next;
-        }
-        my %theirs = map { $_ => 1 } held_targets($other);
-        my $name   = File::Basename::basename( $other, '.md' );
-        foreach my $t ( grep { $theirs{$_} } @mine ) {
+    my $me    = File::Basename::basename( $pf, '.md' );
+    my $me_id = AAPP::State::plan_field( $pf, 'Plan ID' ) // $me;
+    foreach my $t (@mine) {
+        foreach my $c ( grep { $_->{plan} ne $me_id } AAPP::State::claims_for_path($t) ) {
+            my $holder = $c->{via} eq 'request' ? "R$c->{n} of $c->{plan}" : "in-flight plan '$c->{plan}'";
             if ( AAPP::State::is_shared_doc($t) ) {
-                AAPP::Logger::print_msg( 'INFO', "ℹ️  [Shared Doc] $me and $name both update '$t' (shared docs never block; see union merge)." );
+                AAPP::Logger::print_msg( 'INFO', "ℹ️  [Shared Doc] $me and $c->{plan} both update '$t' (shared docs never block; see union merge)." );
                 next;
             }
             AAPP::Logger::print_msg( 'ERROR', "[Activation Gate] Cannot activate $me:" );
-            AAPP::Logger::print_msg( 'ERROR', "   Shares Target File '$t' with in-flight plan '$name'!" );
-            AAPP::Logger::print_msg( 'ERROR', "   Finish '$name' first or isolate on a separate git worktree/branch." );
+            AAPP::Logger::print_msg( 'ERROR', "   Shares Target File '$t' with $holder!" );
+            AAPP::Logger::print_msg( 'ERROR', "   Finish $c->{plan} first or isolate on a separate git worktree/branch." );
             return RETURN_FAIL;
         }
     }
@@ -889,34 +872,331 @@ sub member_file
     return $f;
 }
 
-# Usage     : my $af = amendments_member($group_file)
-# Purpose   : The group's amendments member ('* **Kind:** amendments') in current/.
-# Returns   : The path, or undef.
-sub amendments_member
+# Usage     : my ($start, $end) = _ledger_bounds(\@lines, $h2, $h3)
+# Purpose   : Where a '###' subsection sits: inside the '##' section named ($h2 undef: anywhere), from
+#             its heading to the next heading of the same or a higher level (fenced blocks skipped).
+# Returns   : (heading index, end index exclusive), or () when absent.
+sub _ledger_bounds
 {
-    my ($gf) = @_;
-    foreach my $m ( AAPP::State::group_members($gf) ) {
-        my $mf = member_file($m);
-        if ( defined $mf && ( AAPP::State::plan_field( $mf, 'Kind' ) // '' ) eq 'amendments' ) {
-            return $mf;
+    my ( $lines, $h2, $h3 ) = @_;
+    my ( $in2, $fence, $start ) = ( defined $h2 ? 0 : 1, 0, undef );
+    foreach my $i ( 0 .. $#{$lines} ) {
+        my $line = $lines->[$i];
+        if ( $line =~ /^\s*(?:```|````)/ ) {
+            $fence = !$fence;
+            next;
+        }
+        next if $fence;
+        if ( $line =~ /^##? / || $line =~ /^### / || $line =~ /^---\s*$/ ) {
+            return ( $start, $i ) if defined $start;
+            if ( $line =~ /^## / ) {
+                $in2 = defined $h2 ? ( $line =~ s/\s+$//r ) eq $h2 : 1;
+            } elsif ( $line =~ /^### / && $in2 && ( $line =~ s/\s+$//r ) eq $h3 ) {
+                $start = $i;
+            }
         }
     }
-    return;
+    return defined $start ? ( $start, scalar @{$lines} ) : ();
+}
+
+# Usage     : my $rc = ledger_ensure($ledger_file, ['amends'])
+# Purpose   : A ledger has its sections: a group plan '## 📋 Amendments Ledger' with '### Scope Requests'
+#             and '### Decisions' (before its Change Log, else at the end); with 'amends', or for any
+#             other plan, '### Amendments' at the end of its §4. Nothing changes when they are there.
+# Returns   : RETURN_OK, or RETURN_ERROR.
+sub ledger_ensure
+{
+    my ( $lf, $which ) = @_;
+    my $lines = read_lines($lf) // return RETURN_ERROR;
+    if ( ( $which // '' ) ne 'amends' && AAPP::State::is_group_plan($lf) ) {
+        my @missing = grep { !_ledger_bounds( $lines, $AAPP::State::LEDGER_HEADING, $_ ) } ( $AAPP::State::REQUESTS_HEADING, $AAPP::State::DECISIONS_HEADING );
+        if ( !@missing ) {
+            return RETURN_OK;
+        }
+        my ($h2) = grep { ( $lines->[$_] =~ s/\s+$//r ) eq $AAPP::State::LEDGER_HEADING } 0 .. $#{$lines};
+        my @add = map { ( $_, '' ) } @missing;
+        if ( !defined $h2 ) {
+            my ($cl) = grep { $lines->[$_] =~ $CHANGE_LOG_RE } 0 .. $#{$lines};
+            my @block = ( $AAPP::State::LEDGER_HEADING, '', @add, '---', '' );
+            splice( @{$lines}, $cl // scalar @{$lines}, 0, @block );
+        } else {
+            my $end = $h2 + 1;
+            $end++ while $end <= $#{$lines} && $lines->[$end] !~ /^## / && $lines->[$end] !~ /^---\s*$/;
+            splice( @{$lines}, $end, 0, @add );
+        }
+        return write_lines( $lf, $lines );
+    }
+    if ( _ledger_bounds( $lines, undef, $AAPP::State::AMENDS_HEADING ) ) {
+        return RETURN_OK;
+    }
+    my ( $in4, $at ) = ( 0, undef );
+    foreach my $i ( 0 .. $#{$lines} ) {
+        if ( $lines->[$i] =~ /^## / ) {
+            last if $in4;
+            $in4 = $lines->[$i] =~ /^## ([^0-9]*\s)?4\./ ? 1 : 0;
+        }
+        $at = $i if $in4 && $lines->[$i] !~ /^\s*$/ && $lines->[$i] !~ /^---\s*$/;
+    }
+    if ( !defined $at ) {
+        return RETURN_ERROR;
+    }
+    splice( @{$lines}, $at + 1, 0, '', $AAPP::State::AMENDS_HEADING );
+    return write_lines( $lf, $lines );
+}
+
+# Usage     : my $rc = ledger_append($ledger_file, 'requests' | 'decisions' | 'amends', $line)
+# Purpose   : Adds a line at the end of a ledger section, the section made first when missing.
+# Returns   : RETURN_OK, or RETURN_ERROR.
+sub ledger_append
+{
+    my ( $lf, $which, $line ) = @_;
+    if ( ledger_ensure( $lf, $which ) != RETURN_OK ) {
+        return RETURN_ERROR;
+    }
+    my $lines = read_lines($lf) // return RETURN_ERROR;
+    my %h3 = ( requests => $AAPP::State::REQUESTS_HEADING, decisions => $AAPP::State::DECISIONS_HEADING, amends => $AAPP::State::AMENDS_HEADING );
+    my $h2 = $which eq 'amends' ? undef : $AAPP::State::LEDGER_HEADING;
+    my ( $start, $end ) = _ledger_bounds( $lines, $h2, $h3{$which} );
+    if ( !defined $start ) {
+        return RETURN_ERROR;
+    }
+    my $at = $start;
+    foreach my $i ( $start + 1 .. $end - 1 ) {
+        $at = $i if $lines->[$i] !~ /^\s*$/;
+    }
+    splice( @{$lines}, $at + 1, 0, $line );
+    return write_lines( $lf, $lines );
+}
+
+# Usage     : my $n = ledger_next($ledger_file, 'R' | 'D' | 'DEV')
+# Purpose   : The next number of a ledger's requests, decisions or deviations.
+# Returns   : The number.
+sub ledger_next
+{
+    my ( $lf, $kind ) = @_;
+    my @nums = $kind eq 'R' ? map { $_->{n} } AAPP::State::amend_requests($lf)
+        : $kind eq 'D' ? map { $_->{k} } AAPP::State::amend_decisions($lf)
+        :                map { $_->{n} } AAPP::State::amend_deviations($lf);
+    my ($max) = sort { $b <=> $a } @nums;
+    return ( $max // 0 ) + 1;
+}
+
+# Usage     : my $rc = request_set_state($ledger_file, 125, 'committed')
+# Purpose   : Rewrites R<n>'s state, the text after its last ' — '.
+# Returns   : RETURN_OK, or RETURN_ERROR when R<n> is not in the ledger.
+sub request_set_state
+{
+    my ( $lf, $n, $state ) = @_;
+    my ($r) = grep { $_->{n} == $n } AAPP::State::amend_requests($lf);
+    my $lines = read_lines($lf);
+    if ( !defined $r || !defined $lines ) {
+        return RETURN_ERROR;
+    }
+    my ($i) = grep { $lines->[$_] eq $r->{line} } 0 .. $#{$lines};
+    if ( !defined $i ) {
+        return RETURN_ERROR;
+    }
+    $lines->[$i] =~ s/ — [^—]*$/ — $state/;
+    return write_lines( $lf, $lines );
+}
+
+# Usage     : my $rc = target_line_add($plan_file, '- [x] `a.pm` -> R3 (by P-12)')
+# Purpose   : Adds a line to §4's '### 📂 Target Files', after its last entry.
+# Returns   : RETURN_OK; RETURN_ERROR when the plan has no such list.
+sub target_line_add
+{
+    my ( $pf, $entry ) = @_;
+    my $lines = read_lines($pf) // return RETURN_ERROR;
+    my ( $in4, $region, $at ) = ( 0, 0, undef );
+    foreach my $i ( 0 .. $#{$lines} ) {
+        my $line = $lines->[$i];
+        if ( $line =~ /^#+\s/ ) {
+            last if $region;
+            $in4 = $line =~ /^## ([^0-9]*\s)?4\./ ? 1 : 0 if $line =~ /^##?\s/;
+            if ( $in4 && $line =~ /^###\s*📂\s*Target Files/ ) {
+                ( $region, $at ) = ( 1, $i );
+            }
+            next;
+        }
+        $at = $i if $region && $line !~ /^\s*$/;
+    }
+    if ( !defined $at ) {
+        return RETURN_ERROR;
+    }
+    splice( @{$lines}, $at + 1, 0, $entry );
+    return write_lines( $pf, $lines );
+}
+
+# Usage     : my $rc = record_in_owner($owner_file, $r, $sha)
+# Purpose   : The owner's record of a landed amendment: '- [x] `<path>` -> R<n> (by <requester>)' in its
+#             Target Files, and '- R<n> <date> · `<path>` · <summary> (by <requester>, landed `<sha>`)'
+#             under its '### Amendments'. An archived owner is written the same way.
+# Returns   : RETURN_OK, or RETURN_ERROR.
+sub record_in_owner
+{
+    my ( $of, $r, $sha ) = @_;
+    if ( target_line_add( $of, "- [x] `$r->{path}` -> R$r->{n} (by $r->{requester})" ) != RETURN_OK ) {
+        return RETURN_ERROR;
+    }
+    return ledger_append( $of, 'amends', "- R$r->{n} " . today() . " · `$r->{path}` · $r->{summary} (by $r->{requester}, landed `$sha`)" );
+}
+
+# Usage     : my ($rc, @rels) = close_requests($plan_file, 'P-12', 'done' | 'abort', $squash_sha, $branch)
+# Purpose   : Closes the file requests a plan made, as its done or abort ends their lease: landed ones
+#             stay landed; pending ones are withdrawn; approved ones unused (withdrawn at abort), their
+#             'land now' mini plan removed; at done a committed one is found by its 'Amendment: R<n>'
+#             trailer on $branch since the plan's Base (or is $squash_sha) and recorded in its owner.
+# Returns   : (RETURN_OK, the plans paths changed besides $plan_file); (RETURN_FAIL) after an [ ERROR ] line.
+sub close_requests
+{
+    my ( $pf, $pid, $how, $sq, $br ) = @_;
+    my $lf = AAPP::State::ledger_file($pf);
+    if ( !defined $lf ) {
+        return (RETURN_OK);
+    }
+    require AAPP::MiniPlan;
+    my $plans = AAPP::State::plans_root();
+    my %rels;
+    foreach my $r ( grep { $_->{requester} eq $pid && $_->{path} ne '' } AAPP::State::amend_requests($lf) ) {
+        my $st = $r->{state};
+        my $new;
+        if ( $st =~ /^landed\b/ ) {
+            $new = "closed · $st";
+        } elsif ( $st eq 'pending' ) {
+            $new = 'closed · withdrawn';
+        } elsif ( $st =~ /^approved\b/ ) {
+            $new = $how eq 'abort' ? 'closed · withdrawn' : 'closed · unused';
+            if ( $r->{land_now} ) {
+                my $m  = AAPP::MiniPlan::amendment( id_of($lf), $r->{n} );
+                my $mp = "$plans/$m->{file_rel}";
+                if ( -f $mp ) {
+                    my ( $wt, $mbr ) = worktree_abs($mp);
+                    AAPP::MiniPlan::drop_worktree( $wt, $mbr ) if defined $wt;
+                    unlink($mp);
+                    $rels{ $m->{file_rel} } = 1;
+                }
+            }
+        } elsif ( $st eq 'committed' && $how eq 'abort' ) {
+            $new = 'closed · withdrawn';
+        } elsif ( $st eq 'committed' ) {
+            my $sha = $sq // '';
+            if ( $sha eq '' ) {
+                my $base  = AAPP::State::plan_base($pf);
+                my $range = defined $base && git_ok( 'cat-file', '-e', "$base^{commit}" ) ? "$base..$br" : $br;
+                ($sha) = split( /\n/, git_out( 'log', '--format=%h', "--grep=^Amendment: R$r->{n}\$", $range ) );
+            }
+            if ( ( $sha // '' ) eq '' ) {
+                AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] R$r->{n} is committed, but no commit with 'Amendment: R$r->{n}' is on '$br'." );
+                return (RETURN_FAIL);
+            }
+            my $of = $r->{owner} eq $pid ? $pf : member_file( $r->{owner} ) // member_file( $r->{owner}, 'done' );
+            if ( !defined $of || record_in_owner( $of, $r, $sha ) != RETURN_OK ) {
+                AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] R$r->{n}'s owner $r->{owner} could not record it." );
+                return (RETURN_FAIL);
+            }
+            $rels{ File::Spec->abs2rel( $of, $plans ) } = 1 if !same_file( $of, $pf );
+            $new = "closed · landed `$sha`";
+        } else {
+            next;
+        }
+        if ( request_set_state( $lf, $r->{n}, $new ) != RETURN_OK ) {
+            AAPP::Logger::print_msg( 'ERROR', "[Plan] R$r->{n} could not be closed in " . File::Basename::basename($lf) . '.' );
+            return (RETURN_FAIL);
+        }
+        $rels{ File::Spec->abs2rel( $lf, $plans ) } = 1 if !same_file( $lf, $pf );
+    }
+    return ( RETURN_OK, sort keys %rels );
+}
+
+# Usage     : if ( join_recorded($group_file) ) { ... }
+# Purpose   : Whether joining the group writes its R line: 'strict' governance and the group in development.
+# Returns   : 1 or 0.
+sub join_recorded
+{
+    my ($gf) = @_;
+    require AAPP::Governance;
+    return AAPP::Governance::governance_mode() eq 'strict' && ( AAPP::Config::plan_status_slug($gf) // '' ) eq 'in-development' ? 1 : 0;
+}
+
+# Usage     : my $rc = join_why_check($group_file, 'P-12', $why)
+# Purpose   : A recorded join's why: one line, given (checked before anything is allocated or written).
+# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+sub join_why_check
+{
+    my ( $gf, $pid, $why ) = @_;
+    if ( !join_recorded($gf) || ( defined $why && $why !~ /^\s*$/ && $why !~ /[\n\r]/ && $why !~ / — / ) ) {
+        return RETURN_OK;
+    }
+    AAPP::Logger::print_msg( 'ERROR', '[Plan] Group ' . id_of($gf) . " is in development and governance is strict: say why $pid joins it, in one line: why \"<text>\"." );
+    return RETURN_FAIL;
+}
+
+# Usage     : my ($rc, $n) = join_record($group_file, 'P-12', $title, $why)
+# Purpose   : A plan joining a group in development under 'strict' governance (P-130): its why is required
+#             and passes verify_amendment, and the group's ledger gains
+#             '- **R<n>** <date> · <group> · — · new member <id> (<title>): <why> — applied'. Under any
+#             other mode, or for a group not started, the join is free and nothing is written.
+# Returns   : (RETURN_OK, R number or undef); (RETURN_FAIL) after an [ ERROR ] line.
+sub join_record
+{
+    my ( $gf, $pid, $title, $why ) = @_;
+    my $rc = join_why_check( $gf, $pid, $why );
+    if ( $rc != RETURN_OK || !join_recorded($gf) ) {
+        return ($rc);
+    }
+    my $gid = id_of($gf);
+    my $n   = ledger_next( $gf, 'R' );
+    if ( AAPP::Governance::check_gate( 'verify_amendment', $gid, $gf, decision_num => $n, token => 'join', heading => '' ) != RETURN_OK ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Plan] The governance handler refused $pid joining $gid; nothing changed." );
+        return (RETURN_FAIL);
+    }
+    my $line = "- **R$n** " . today() . " · $gid · — · new member $pid ($title): " . ( $why =~ s/^\s+|\s+$//gr ) . ' — applied';
+    if ( ledger_append( $gf, 'requests', $line ) != RETURN_OK ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Plan] Could not write ${gid}'s Amendments Ledger." );
+        return (RETURN_FAIL);
+    }
+    return ( RETURN_OK, $n );
+}
+
+# Usage     : freed_notice(@paths)
+# Purpose   : After a done, an abort or a landing frees files: for each file no longer held, the pending
+#             request for it with the lowest R number, in any open ledger, is named as approvable (§2.4.4).
+# Returns   : 1.
+sub freed_notice
+{
+    my (@paths) = @_;
+    my %seen;
+    foreach my $path ( grep { $_ ne '' && !$seen{$_}++ } @paths ) {
+        next if AAPP::State::claims_for_path($path);
+        foreach my $lf ( AAPP::State::open_ledgers() ) {
+            my ($w) = sort { $a->{n} <=> $b->{n} } grep { $_->{path} eq $path && $_->{state} eq 'pending' } AAPP::State::amend_requests($lf);
+            next if !defined $w;
+            my $id    = id_of($lf);
+            my $scope = AAPP::State::is_group_plan($lf) ? "group $id" : $id;
+            AAPP::Logger::print_msg( 'NOTICE', "🔓 [Amend] `$path` is free: R$w->{n} ($w->{requester}) can be approved now: aapp plan amend $scope approve $w->{n}" );
+            last;
+        }
+    }
+    return 1;
+}
+
+# Usage     : my @lines = open_requests($ledger_file)
+# Purpose   : The requests still open: pending, approved, or committed and not landed.
+# Returns   : List of request lines.
+sub open_requests
+{
+    my ($lf) = @_;
+    return map { $_->{line} } grep { $_->{state} eq 'pending' || $_->{state} eq 'committed' || $_->{state} =~ /^approved\b/ } AAPP::State::amend_requests($lf);
 }
 
 # Usage     : my $rc = set_member($group_file, 'P-12', 'add' | 'remove')
-# Purpose   : Adds a plan to the group's '* **Members:**' or takes it off; the amendments member stays last.
+# Purpose   : Adds a plan to the group's '* **Members:**' or takes it off.
 # Returns   : RETURN_OK, or RETURN_ERROR.
 sub set_member
 {
     my ( $gf, $id, $how ) = @_;
     my @list = grep { $_ ne $id } AAPP::State::group_members($gf);
-    my $af   = amendments_member($gf);
-    my $last = defined $af ? AAPP::State::plan_field( $af, 'Plan ID' ) // '' : '';
-    $last = '' if $last eq $id;
-    @list = grep { $_ ne $last } @list if $last ne '';
-    push @list, $id   if $how eq 'add';
-    push @list, $last if $last ne '';
+    push @list, $id if $how eq 'add';
     return write_plan_field( $gf, 'Members', @list ? join( ', ', @list ) : 'none' );
 }
 
@@ -1857,16 +2137,10 @@ sub group_start
         return RETURN_FAIL;
     }
     change_log_add( $gf, "Group started: `$fb` from `$parent`." );
-    my @paths = ( 'current/' . File::Basename::basename($gf) );
-    my $af    = amendments_member($gf);
-    my $aid;
-    if ( defined $af ) {
-        $aid = id_of($af);
-        if ( set_status( $af, 'frozen' ) != RETURN_OK ) {
-            return RETURN_FAIL;
-        }
-        push @paths, 'current/' . File::Basename::basename($af);
+    if ( ledger_ensure($gf) != RETURN_OK ) {
+        return RETURN_FAIL;
     }
+    my @paths = ( 'current/' . File::Basename::basename($gf) );
     require AAPP::CommitEngine;
     if ( AAPP::CommitEngine::plans_commit( "plan(start): start group $gid on $fb", @paths ) != RETURN_OK ) {
         git_ok( 'branch', '-D', $fb );
@@ -1875,17 +2149,7 @@ sub group_start
     AAPP::Logger::print_msg( 'NOTICE', "🧩 [Start] Group $gid started: $fb from $parent ($sha)." );
     say_line("   Members start from $fb; 'aapp plan done $gid' merges it into $parent.");
     AAPP::Logger::log_event( 'start', 'start', { id => $gid, kind => 'group', worktree => '', branch => $fb, base_sha => $sha, base_branch => $parent,
-        group => '', amend_id => $aid // '', restarted => 0 } );
-    if ( defined $aid ) {
-        # Its own worktree whatever aapp.planWorktrees says, as a plan made for an issue.
-        my @tok = ( AAPP::Config::get('aapp.planWorktrees') // '' ) eq 'on' ? () : ( 'worktree', '.workspace/P' . ( $aid =~ s/^P-//r ) );
-        require AAPP::HookDispatcher;
-        my $rc = system( AAPP::HookDispatcher::aapp_command(), 'plan', 'start', $aid, @tok );
-        if ( $rc != 0 ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Start] Group $gid is started, but its amendments member $aid is not; start it with 'aapp plan start $aid @tok'." );
-            return RETURN_FAIL;
-        }
-    }
+        group => '', restarted => 0 } );
     return RETURN_OK;
 }
 

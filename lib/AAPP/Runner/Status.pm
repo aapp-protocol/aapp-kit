@@ -621,9 +621,7 @@ sub _build_plan_record
         close $fh;
     }
 
-    my $kind = AAPP::State::is_group_plan($pf) ? 'group'
-        : ( AAPP::State::plan_field( $pf, 'Kind' ) // '' ) eq 'amendments' ? 'amendments'
-        : 'plan';
+    my $kind = AAPP::State::is_group_plan($pf) ? 'group' : 'plan';
 
     my $slug        = AAPP::Config::plan_status_slug($pf) // 'active';
     my $label       = AAPP::Config::plan_status_text($pf) // 'Active';
@@ -648,32 +646,28 @@ sub _build_plan_record
         $progress = { done => $done, total => $total, unit => $unit };
     }
 
-    # Amendments requests
-    my ( $requests, $must_rebase, $rebase_onto );
-    if ( $kind eq 'amendments' ) {
-        # Parse requests counts from § Scope Requests
-        my ( $p_req, $a_req, $r_req, $l_req, $ap_req ) = ( 0, 0, 0, 0, 0 );
-        if ( open my $fh, '<:encoding(UTF-8)', $pf ) {
-            while ( my $line = <$fh> ) {
-                if ( $line =~ /-\s+\*\*R\d+\*\*.*?—\s*(pending|approved|refused|landed|applied)/i ) {
-                    my $st = lc($1);
-                    if    ( $st eq 'pending' )  { $p_req++; }
-                    elsif ( $st eq 'approved' ) { $a_req++; }
-                    elsif ( $st eq 'refused' )  { $r_req++; }
-                    elsif ( $st eq 'landed' )   { $l_req++; }
-                    elsif ( $st eq 'applied' )  { $ap_req++; }
-                }
-            }
-            close $fh;
+    # The requests of a ledger: a group plan's, or a plan in no group's own (P-130)
+    my ( $requests, $must_rebase );
+    my @reqs = ( $kind eq 'group' || !defined $grp || $grp eq '' || $grp eq 'none' ) ? AAPP::State::amend_requests($pf) : ();
+    if ( $kind eq 'group' || @reqs ) {
+        my %n = map { $_ => 0 } qw(pending approved refused landed applied);
+        foreach my $st ( map { $_->{state} } @reqs ) {
+            my $k = $st eq 'pending' ? 'pending'
+                : $st =~ /^(?:approved\b|committed$)/ ? 'approved'
+                : $st =~ /^refused\b/ ? 'refused'
+                : $st =~ /^(?:closed · )?landed\b/ ? 'landed'
+                : $st eq 'applied' ? 'applied'
+                : '';
+            $n{$k}++ if $k ne '';
         }
-        $requests = {
-            pending  => $p_req,
-            approved => $a_req,
-            refused  => $r_req,
-            landed   => $l_req,
-            applied  => $ap_req,
-        };
+        $requests    = \%n;
         $must_rebase = [];
+    }
+    # A pending file request a held file keeps waiting, with its holder (read now, never written; P-130)
+    my @waits;
+    foreach my $r ( grep { $_->{state} eq 'pending' && $_->{path} ne '' } @reqs ) {
+        my @held = AAPP::State::request_holders($r);
+        push @waits, "R$r->{n} ($r->{requester}) waits for " . join( ', ', @held ) . ": `$r->{path}`" if @held;
     }
 
     return {
@@ -693,6 +687,7 @@ sub _build_plan_record
         members        => [],
         requests       => $requests,
         must_rebase    => $must_rebase,
+        waits          => \@waits,
         progress       => $progress,
     };
 }
@@ -822,13 +817,12 @@ sub _determine_next_action
     # Amendments pending approval
     foreach my $p ( @{ $plans->{items} } ) {
         if ( defined $p->{requests} && ( $p->{requests}{pending} // 0 ) > 0 ) {
-            my $cnt = $p->{requests}{pending};
-            my $grp = $p->{group} // 'group';
-            my $id  = $p->{id} // 'amends';
+            my $cnt   = $p->{requests}{pending};
+            my $scope = $p->{kind} eq 'group' ? "group $p->{id}" : $p->{id};
             return {
                 kind    => 'approve',
-                text    => "$cnt amendment request(s) wait for approval in group $grp: review them with 'aapp plan-status $id', then 'aapp refine $id approve <n>' or 'refuse <n> \"<reason>\"'.",
-                command => "aapp plan-status $id",
+                text    => "$cnt amendment request(s) wait for approval in $p->{id}: review them with 'aapp plan amend $scope status', then 'aapp plan amend $scope approve <n>' or 'refuse <n> \"<reason>\"'.",
+                command => "aapp plan amend $scope status",
             };
         }
     }
@@ -1137,12 +1131,16 @@ sub _render_plan_board_lines
             }
         }
 
-        if ( $p->{kind} eq 'amendments' && defined $p->{requests} ) {
-            my $req = $p->{requests};
+        if ( defined $p->{requests} ) {
+            my $req   = $p->{requests};
+            my $scope = $p->{kind} eq 'group' ? "group $p->{id}" : $p->{id};
             if ( ( $req->{pending} // 0 ) > 0 ) {
-                foreach my $l ( AAPP::Text::out_wrap( "$req->{pending} request(s) wait for approval: aapp plan-status $p->{id}", 10, 12, $width ) ) {
+                foreach my $l ( AAPP::Text::out_wrap( "$req->{pending} request(s) wait for approval: aapp plan amend $scope status", 10, 12, $width ) ) {
                     print "$l\n";
                 }
+            }
+            foreach my $w ( @{ $p->{waits} // [] } ) {
+                print "$_\n" foreach AAPP::Text::out_wrap( $w, 10, 12, $width );
             }
         }
     }
@@ -1331,7 +1329,7 @@ sub _plan_to_json
     }
 
     my $must_rebase = 'null';
-    if ( $p->{kind} eq 'amendments' ) {
+    if ( defined $p->{must_rebase} ) {
         $must_rebase = AAPP::JSON::json_strlist( @{ $p->{must_rebase} // [] } );
     }
 

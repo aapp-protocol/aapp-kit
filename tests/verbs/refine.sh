@@ -334,13 +334,13 @@ echo "== group membership (P-64) =="
 init_sandbox_project "$R/g"
 cd "$R/g" || exit 1
 gid="P-$(git config aapp.planId)"; aapp draft grp group >/dev/null 2>&1
-gf="$(ls .plans/current/P"${gid#P-}"-grp.md)"; aid="P-$(( ${gid#P-} + 1 ))"
+gf="$(ls .plans/current/P"${gid#P-}"-grp.md)"
 pid="P-$(git config aapp.planId)"; aapp draft member-a >/dev/null 2>&1
 pf="$(ls .plans/current/P"${pid#P-}"-*.md)"
 aapp refine "$pid" group "$gid" >/dev/null 2>&1; r1=$?
-joined=0; grep -qx "\* \*\*Group:\*\* $gid" "$pf" && grep -qx "\* \*\*Members:\*\* $pid, $aid" "$gf" && joined=1
+joined=0; grep -qx "\* \*\*Group:\*\* $gid" "$pf" && grep -qx "\* \*\*Members:\*\* $pid" "$gf" && joined=1
 aapp refine "$pid" group none >/dev/null 2>&1; r2=$?
-left=0; ! grep -q '^\* \*\*Group:\*\*' "$pf" && grep -qx "\* \*\*Members:\*\* $aid" "$gf" && left=1
+left=0; ! grep -q '^\* \*\*Group:\*\*' "$pf" && grep -qx "\* \*\*Members:\*\* none" "$gf" && left=1
 aapp refine "$pid" group "$gid" >/dev/null 2>&1
 # Fixture: the member as started (the status the verbs would have written).
 sed -i -E 's/^\* \*\*Status:\*\*.*/* **Status:** ⚡ In Development/' "$pf"
@@ -402,12 +402,12 @@ else
   bad "test_refine_group_plans_only_from_the_group" "r1=$r1 out1=$out1 r2=$r2 out2=$out2"
 fi
 
-echo "== the amendments member (P-101) =="
-# amend_group <slug>: a started group (with its amendments member) and one member
-# freeze-started into its worktree; prints "<group> <amendments> <member>".
+echo "== the amendments ledger (P-130) =="
+# amend_group <slug>: a started group and one member freeze-started into its worktree;
+# prints "<group> <member>".
 amend_group() {
-  local gid aid mid g m
-  gid="P-$(git config aapp.planId)"; aapp draft "$1" group >/dev/null 2>&1; aid="P-$(( ${gid#P-} + 1 ))"
+  local gid mid g m
+  gid="P-$(git config aapp.planId)"; aapp draft "$1" group >/dev/null 2>&1
   g="$(ls .plans/current/P"${gid#P-}"-"$1".md)"
   sed -i -E 's/^\* \[ \] \*\*Question/* [x] **Question/' "$g"; git -C .plans commit -qam "prep $gid" >/dev/null 2>&1
   aapp freeze "$gid" >/dev/null 2>&1; aapp start "$gid" base "$(git rev-parse --abbrev-ref HEAD)" >/dev/null 2>&1
@@ -416,12 +416,12 @@ amend_group() {
   sed -i -E "s|src/path/to/file\.ext|src/$1-m.sh|g; /src\/path\/to\/new_file\.ext/d; s/^\* \[ \] \*\*Question/* [x] **Question/" "$m"
   git -C .plans commit -qam "prep $mid" >/dev/null 2>&1
   aapp freeze-start "$mid" worktree ".workspace/P${mid#P-}" >/dev/null 2>&1
-  echo "$gid $aid $mid"
+  echo "$gid $mid"
 }
-read -r ag aa am <<< "$(amend_group amg)"
-af="$(ls .plans/current/P"${aa#P-}"-*.md)"; mwt="$PWD/.workspace/P${am#P-}"; awt="$PWD/.workspace/P${aa#P-}"
-r1=0; out1="$(cd "$mwt" && aapp refine "$aa" request "needs a helper" file src/helper.sh 2>&1)" || r1=$?
-r2=0; out2="$(aapp refine "$aa" request "from outside" file src/x.sh 2>&1)" || r2=$?
+read -r ag am <<< "$(amend_group amg)"
+af="$(ls .plans/current/P"${ag#P-}"-amg.md)"; mwt="$PWD/.workspace/P${am#P-}"
+r1=0; out1="$(cd "$mwt" && aapp plan amend group "$ag" request "needs a helper" file src/helper.sh 2>&1)" || r1=$?
+r2=0; out2="$(aapp plan amend group "$ag" request "from outside" file src/x.sh 2>&1)" || r2=$?
 if [ "$r1" -eq 0 ] && echo "$out1" | grep -qF "R1 recorded" && echo "$out1" | grep -qF "Do not implement" && \
    grep -qF -- "- **R1** $(date +%Y-%m-%d) · $am · \`src/helper.sh\` · needs a helper — pending" "$af" && \
    [ "$r2" -ne 0 ] && echo "$out2" | grep -qF "for itself"; then
@@ -429,21 +429,18 @@ if [ "$r1" -eq 0 ] && echo "$out1" | grep -qF "R1 recorded" && echo "$out1" | gr
 else
   bad "test_amend_request_from_member_only" "r1=$r1 out1=$out1 r2=$r2 out2=$out2"
 fi
-# P-129: the owner is the group plan or a plan of the group; any other plan is refused.
+# The owner is the group plan or a plan of the group; any other plan is refused.
 op="P-$(git config aapp.planId)"; aapp draft outsider >/dev/null 2>&1
-r1=0; out1="$(cd "$mwt" && aapp refine "$aa" request "for the group" file src/g.sh for "$ag" 2>&1)" || r1=$?
-r2=0; out2="$(cd "$mwt" && aapp refine "$aa" request "unknown" file src/u.sh for P-9999 2>&1)" || r2=$?
-r3=0; out3="$(cd "$mwt" && aapp refine "$aa" request "outside" file src/o.sh for "$op" 2>&1)" || r3=$?
+r1=0; out1="$(cd "$mwt" && aapp plan amend group "$ag" request "for the group" file src/g.sh for "$ag" 2>&1)" || r1=$?
+r2=0; out2="$(cd "$mwt" && aapp plan amend group "$ag" request "unknown" file src/u.sh for P-9999 2>&1)" || r2=$?
+r3=0; out3="$(cd "$mwt" && aapp plan amend group "$ag" request "outside" file src/o.sh for "$op" 2>&1)" || r3=$?
 if [ "$r1" -eq 0 ] && grep -qF -- "- **R2** $(date +%Y-%m-%d) · $am · \`src/g.sh\` · for the group · for $ag — pending" "$af" && \
    [ "$r2" -ne 0 ] && [ "$r3" -ne 0 ] && echo "$out3" | grep -qF "group $ag" && ! grep -qF "src/u.sh" "$af" && ! grep -qF "src/o.sh" "$af"; then
   ok "test_amend_request_names_its_owner"
 else
   bad "test_amend_request_names_its_owner" "r1=$r1 out1=$out1 r2=$r2 out2=$out2 r3=$r3 out3=$out3"
 fi
-# A Target Files line the amendments member kept from before P-129 is no claim (#190).
-awk '/^### 📂 Target Files/ { print; print "- [ ] `src/helper.sh` -> R0 old route"; next } { print }' "$af" > "$af.t" && mv "$af.t" "$af"
-git -C .plans commit -qam "fixture: old-route target" --no-verify >/dev/null 2>&1
-out="$(aapp refine "$aa" approve 1 2>&1)"; rc=$?
+out="$(aapp plan amend group "$ag" approve R1 2>&1)"; rc=$?
 g1=0; ( cd "$mwt" && bash .githooks/blast-radius-guard src/helper.sh >/dev/null 2>&1 ) || g1=$?
 g2=0; ( cd "$mwt" && bash .githooks/blast-radius-guard src/unlisted.sh >/dev/null 2>&1 ) || g2=$?
 if [ "$rc" -eq 0 ] && grep -q '· needs a helper — approved (' "$af" && ! grep -qF '`src/helper.sh` -> R1' "$af" && \
@@ -452,21 +449,25 @@ if [ "$rc" -eq 0 ] && grep -q '· needs a helper — approved (' "$af" && ! grep
 else
   bad "test_amend_approve_lets_the_requester_write" "rc=$rc out=$out guard=$g1/$g2"
 fi
-( cd "$mwt" && aapp refine "$aa" request "taken" file "src/amg-m.sh" >/dev/null 2>&1 )
-r3=0; out3="$(aapp refine "$aa" approve 3 2>&1)" || r3=$?
-r4=0; out4="$(aapp refine "$aa" refuse 3 "a member's own file" 2>&1)" || r4=$?
-( cd "$mwt" && aapp refine "$aa" request "again" file "src/helper.sh" >/dev/null 2>&1 )
-r5=0; out5="$(aapp refine "$aa" approve 4 2>&1)" || r5=$?
-if [ "$r3" -ne 0 ] && echo "$out3" | grep -qF "Target File of $am" && [ "$r4" -eq 0 ] && \
-   grep -q "— refused: a member's own file$" "$af" && [ "$r5" -ne 0 ] && echo "$out5" | grep -qF "R1" && grep -q "· again — pending$" "$af"; then
-  ok "test_amend_approve_refuses_active_member_file_and_refuse"
+r0=0; out0="$(cd "$mwt" && aapp plan amend group "$ag" request "own target" file "src/amg-m.sh" 2>&1)" || r0=$?
+an="P-$(git config aapp.planId)"; aapp draft amg-n group "$ag" >/dev/null 2>&1; nf="$(ls .plans/current/P"${an#P-}"-amg-n.md)"
+sed -i -E "s|src/path/to/file\.ext|src/amg-n.sh|g; /src\/path\/to\/new_file\.ext/d; s/^\* \[ \] \*\*Question/* [x] **Question/" "$nf"
+git -C .plans commit -qam "prep $an" >/dev/null 2>&1; aapp freeze-start "$an" worktree ".workspace/P${an#P-}" >/dev/null 2>&1
+r1=0; out1="$(cd "$PWD/.workspace/P${an#P-}" && aapp plan amend group "$ag" request "again" file "src/helper.sh" 2>&1)" || r1=$?
+r5=0; out5="$(aapp plan amend group "$ag" approve 3 2>&1)" || r5=$?
+st="$(cd "$mwt" && aapp plan amend group "$ag" status 2>&1)"
+r4=0; out4="$(aapp plan amend group "$ag" refuse 3 "a held file" 2>&1)" || r4=$?
+if [ "$r0" -ne 0 ] && echo "$out0" | grep -qF "already one of $am" && ! grep -qF "own target" "$af" && \
+   [ "$r1" -eq 0 ] && echo "$out1" | grep -qF "waits for R1 ($am)" && echo "$st" | grep -qF "again — pending (waits for R1 ($am))" && \
+   [ "$r5" -ne 0 ] && echo "$out5" | grep -qF "held by R1 ($am)" && [ "$r4" -eq 0 ] && grep -q "· again — refused: a held file$" "$af"; then
+  ok "test_amend_approve_refuses_held_file_and_refuse"
 else
-  bad "test_amend_approve_refuses_active_member_file_and_refuse" "r3=$r3 out3=$out3 r4=$r4 out4=$out4 r5=$r5 out5=$out5"
+  bad "test_amend_approve_refuses_held_file_and_refuse" "r0=$r0 out0=$out0 r1=$r1 out1=$out1 st=$st r5=$r5 out5=$out5 r4=$r4 out4=$out4"
 fi
 git config aapp.amendmentApprovalRequired false
-r6=0; out6="$(cd "$mwt" && aapp refine "$aa" request "auto" file src/auto.sh 2>&1)" || r6=$?
+r6=0; out6="$(cd "$mwt" && aapp plan amend group "$ag" request "auto" file src/auto.sh 2>&1)" || r6=$?
 git config aapp.amendmentApprovalRequired maybe
-r8=0; out8="$(cd "$mwt" && aapp refine "$aa" request "any" 2>&1)" || r8=$?
+r8=0; out8="$(cd "$mwt" && aapp plan amend group "$ag" request "any" file src/any.sh 2>&1)" || r8=$?
 git config --unset aapp.amendmentApprovalRequired
 if [ "$r6" -eq 0 ] && grep -qF "· auto — approved (auto)" "$af" && [ "$r8" -ne 0 ] && echo "$out8" | grep -qF "aapp.amendmentApprovalRequired"; then
   ok "test_amend_auto_approved_when_not_required"
@@ -474,33 +475,57 @@ else
   bad "test_amend_auto_approved_when_not_required" "r6=$r6 out6=$out6 r8=$r8 out8=$out8"
 fi
 # A correction of the group's text: requested by heading, approved, written into the group plan.
-gfa="$(ls .plans/current/P"${ag#P-}"-amg.md)"
-awk '/^### ARCHITECTURE.md/ { print; print "````markdown"; print "## Amg Lifecycle"; print "first text"; print "````"; next } { print }' "$gfa" > "$gfa.t" && mv "$gfa.t" "$gfa"
+awk '/^### ARCHITECTURE.md/ { print; print "````markdown"; print "## Amg Lifecycle"; print "first text"; print "````"; next } { print }' "$af" > "$af.t" && mv "$af.t" "$af"
 git -C .plans commit -qam "fixture: group section" --no-verify >/dev/null 2>&1
-( cd "$mwt" && aapp refine "$aa" request "landing changed" heading "Amg Lifecycle" >/dev/null 2>&1 )
-aapp refine "$aa" approve 6 >/dev/null 2>&1
-sed -i 's/^first text$/corrected text/' "$gfa"
-r9=0; out9="$(cd "$awt" && aapp refine "$aa" decision 6 "landing changed" 2>&1)" || r9=$?
+( cd "$mwt" && aapp plan amend group "$ag" request "landing changed" heading "Amg Lifecycle" >/dev/null 2>&1 )
+aapp plan amend group "$ag" approve 5 >/dev/null 2>&1
+sed -i 's/^first text$/corrected text/' "$af"
+r9=0; out9="$(cd "$mwt" && aapp plan amend group "$ag" decision 5 "landing changed" 2>&1)" || r9=$?
 files9="$(git -C .plans show --name-only --format= HEAD)"
-sed -i 's/^Group goal.*$//' "$gfa"; echo "* stray" >> "$gfa"
-r10=0; out10="$(cd "$awt" && aapp refine "$aa" decision 6 "again" 2>&1)" || r10=$?
-git -C .plans checkout -q -- "current/$(basename "$gfa")"
-if [ "$r9" -eq 0 ] && grep -qx "corrected text" "$gfa" && grep -qF -- "· § Amg Lifecycle · R6 · landing changed" "$af" && \
-   grep -q "· landing changed — applied$" "$af" && echo "$files9" | grep -qx "current/$(basename "$gfa")" && \
-   echo "$files9" | grep -qx "current/$(basename "$af")" && [ "$r10" -ne 0 ]; then
+sed -i 's/^corrected text$/stray text/' "$af"
+r10=0; out10="$(cd "$mwt" && aapp plan amend group "$ag" decision 5 "again" 2>&1)" || r10=$?
+git -C .plans checkout -q -- "current/$(basename "$af")"
+if [ "$r9" -eq 0 ] && grep -qx "corrected text" "$af" && grep -qF -- "· § Amg Lifecycle · R5 · landing changed" "$af" && \
+   grep -q "· landing changed — applied$" "$af" && [ "$files9" = "current/$(basename "$af")" ] && [ "$r10" -ne 0 ]; then
   ok "test_amend_decision_corrects_group_text_with_record"
 else
   bad "test_amend_decision_corrects_group_text_with_record" "r9=$r9 out9=$out9 files=$files9 r10=$r10 out10=$out10"
 fi
-# P-129: an aborted requester's open requests are closed as withdrawn; refused and applied ones stay.
+# A correction of the group's §2: its Decisions line names the section's heading.
+( cd "$mwt" && aapp plan amend group "$ag" request "a shared rule" heading "Shared Decisions" >/dev/null 2>&1 )
+n2="$(grep -c '^- \*\*R[0-9]' "$af")"; aapp plan amend group "$ag" approve "$n2" >/dev/null 2>&1
+awk '/^## 2\. Shared Decisions$/ { print; print "- a shared rule added"; next } { print }' "$af" > "$af.t" && mv "$af.t" "$af"
+r15=0; out15="$(cd "$mwt" && aapp plan amend group "$ag" decision "$n2" "rule added" 2>&1)" || r15=$?
+if [ "$r15" -eq 0 ] && grep -qx -- "- a shared rule added" "$af" && grep -qF -- "· § Shared Decisions · R$n2 · rule added" "$af" && \
+   [ -z "$(git -C .plans status --porcelain -- "current/$(basename "$af")")" ]; then
+  ok "test_amend_decision_corrects_group_shared_decisions"
+else
+  bad "test_amend_decision_corrects_group_shared_decisions" "r15=$r15 out15=$out15"
+fi
+# A deviation: logged in the plan's own ### Amendments, from its worktree; a file must be its own.
+r12=0; out12="$(cd "$mwt" && aapp plan amend "$am" deviation "cache moved to a file" file src/amg-m.sh 2>&1)" || r12=$?
+r13=0; out13="$(cd "$mwt" && aapp plan amend "$am" deviation "not mine" file src/other.sh 2>&1)" || r13=$?
+r14=0; out14="$(aapp plan amend "$am" deviation "from elsewhere" 2>&1)" || r14=$?
+mf="$(ls .plans/current/P"${am#P-}"-*.md)"
+if [ "$r12" -eq 0 ] && grep -qF -- "- **DEV-1** $(date +%Y-%m-%d) · \`src/amg-m.sh\` · cache moved to a file" "$mf" && \
+   [ "$r13" -ne 0 ] && [ "$r14" -ne 0 ] && echo "$out14" | grep -qF "amends it"; then
+  ok "test_amend_deviation_logs_in_the_plan"
+else
+  bad "test_amend_deviation_logs_in_the_plan" "r12=$r12 out12=$out12 r13=$r13 r14=$r14 out14=$out14"
+fi
+# An aborted requester's open requests are closed as withdrawn; refused and applied ones stay; the
+# lowest request waiting for a freed file is named.
+( cd "$PWD/.workspace/P${an#P-}" && aapp plan amend group "$ag" request "later" file src/helper.sh >/dev/null 2>&1 )
+nl="$(grep -c '^- \*\*R[0-9]' "$af")"
 r11=0; out11="$(aapp plan abort "$am" reason "dropped" 2>&1)" || r11=$?
-if [ "$r11" -eq 0 ] && grep -qF "· needs a helper — closed · withdrawn" "$af" && grep -qF "· for $ag — closed · withdrawn" "$af" && \
-   grep -qF "· again — closed · withdrawn" "$af" && grep -qF "· auto — closed · withdrawn" "$af" && \
-   grep -q "— refused: a member's own file$" "$af" && grep -q "· landing changed — applied$" "$af" && \
+if [ "$r11" -eq 0 ] && echo "$out11" | grep -qF "\`src/helper.sh\` is free: R$nl ($an) can be approved now" && \
+   grep -qF "· needs a helper — closed · withdrawn" "$af" && grep -qF "· for $ag — closed · withdrawn" "$af" && \
+   grep -qF "· auto — closed · withdrawn" "$af" && \
+   grep -q "· again — refused: a held file$" "$af" && grep -q "· landing changed — applied$" "$af" && \
    git -C .plans show --name-only --format= HEAD | grep -qx "current/$(basename "$af")"; then
   ok "test_amend_abort_withdraws_requests"
 else
-  bad "test_amend_abort_withdraws_requests" "r11=$r11 out11=$out11"
+  bad "test_amend_abort_withdraws_requests" "r11=$r11 out11=$out11 ledger=$(grep '^- \*\*R' "$af") commit=$(git -C .plans show --name-only --format= HEAD | tr '\n' ' ')"
 fi
 
 print_test_summary "$PASS" "$FAIL"

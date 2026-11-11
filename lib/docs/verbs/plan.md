@@ -1,4 +1,4 @@
-# plan [query] | plan <word> … (conflict-check, conflict-free, abort, restore, commit, rename, block, unblock, closes, join, leave, queue, rebase; the moved verbs keep their own contracts)
+# plan [query] | plan <word> … (conflict-check, conflict-free, abort, restore, commit, rename, block, unblock, closes, join, leave, amend, queue, rebase; the moved verbs keep their own contracts)
 
 ## Ingress
 - `<word>` (positional): a plan word; the words are reserved after `aapp plan`, and a plan named like one is named by its id. `draft`, `tdd`, `freeze`, `start`, `freeze-start`, `done`, `active` and `status` are words too; `aapp <short>` (and `aapp plan-status`) runs `aapp plan <word>` (P-119)
@@ -24,7 +24,12 @@
 - `rename <id> <new-slug>` (P-119): the plan file becomes `P<n>-<new-slug>.md` (slug normalised as `draft` does)
 - `block <id> <num>` / `unblock <id> <num>` (P-119): the plan waits for active issue `#<num>`, or stops waiting for a closed one
 - `closes add <id> <num>` / `closes remove <id> <num>` (P-119): the plan's `* **Also Closes:**` list
-- `join <id> <group>` / `leave <id>` (P-119): a plan not started yet enters a group, or leaves its group
+- `join <id> <group> [why "<text>"]` / `leave <id>` (P-119): a plan not started yet enters a group, or leaves its group; `why` is required into a group in development under `aapp.governance` `strict` (P-130)
+- `amend` (P-130): amendments, one plans commit each. A request number is `73`, `R73` or `r73`; `approve` takes several, ranges (`73..78`) and `all` (every pending one)
+    - `amend <plan-id> deviation "<why>" [file <path>]`: a departure from the plan's §2, logged with its date; a file is one of its Target Files. Any plan in development, from its own checkout
+    - `amend <plan-id> request "<why>" file <path> [land now]`, `approve <n>… [land now]`, `refuse <n> "<reason>"`, `status [json]`: the file requests of a plan in no group, in its own `### Amendments`
+    - `amend group <group-id> request "<why>" file <path> [for <owner-id>] [land now]`, `request "<why>" heading "<heading>"`, `approve <n>… [land now]`, `refuse <n> "<reason>"`, `decision <n> "<reason>"`, `status [json]`: a group's requests and decisions, in its `## 📋 Amendments Ledger`; a request comes from the checkout of a member, for itself
+    - reads config: `aapp.amendmentApprovalRequired` (`true` by default; `false` approves a free file request when it is made), `aapp.governance` and `aapp.governanceHandler` (P-131's `verify_amendment` at `approve`, `decision`, and under `strict` at `deviation`)
 - `queue <id> [top | normal | low | before <id> | remove]` (P-119): the plans queue `.plans/plans_road_map.md`, a person's decision; Normal by default
 - `rebase <id>` (P-119): a plan in development onto its parent branch, in its worktree
 - reads: the switchboard nothing; the audits each plan's Status and §4 Target Files, and a group's `* **Members:**`
@@ -66,7 +71,15 @@
 - `block` / `closes add`: `#<num>` is not an active issue; `closes add` of the plan's own Target Issue
 - `unblock`: `#<num>` is still open, or the plan is not blocked on it
 - `closes remove`: the plan does not list `#<num>`
-- `join` / `leave`: the plan is a group plan (groups do not nest), or already started
+- `join` / `leave`: the plan is a group plan (groups do not nest), or already started; `join` into a group in development under `strict` governance without a one-line `why`, or refused by the governance handler
+- `amend`, every refusal before any change (exit 1):
+    - an unknown word for its scope, an unknown token, a missing or multi-line why or reason -> the usage lines
+    - the plan is not ⚡ In Development (`status` aside); `group` names a plan that is no group plan, or the plan scope names a group plan; a plan-scope `request`, `approve` or `refuse` on a member of a group -> names `aapp plan amend group <group-id>`
+    - `deviation` with a file outside the plan's Target Files, or from another checkout than the plan's own
+    - `request` from a checkout not bound to a member of the group (or, at plan scope, not the plan's own); naming no file or heading; a file already in the requester's Target Files; `for` naming a plan outside the group, or contradicting the one plan that declares the file, or missing when several do; a file a plan outside the group in development declares; `heading` with `for` or `land now`
+    - `approve` / `refuse` of an unknown or non-pending request; `approve` while `aapp.amendmentApprovalRequired` is `false`; a file another plan or open request holds (named); two requests of one approval for the same file; `land now` for a heading request, or with no parent branch; the governance handler refusing
+    - `decision` of a request not approved or naming no heading, by heading while approval is required, from a checkout not bound to a plan of the group, with the group plan unchanged; the design lock refusing a change outside the section named (the group plan keeps the edit)
+    - `aapp.amendmentApprovalRequired` neither `true` nor `false` -> names the key
 - `queue`: an unknown token, `before` without a plan, `remove` of a plan not queued, `before` a plan not queued or itself, a plan already at that level; the queue cannot be written or seeded
 - `rebase`: the plan is not ⚡ In Development, has no plan worktree, or names no parent branch; a conflicting rebase or put-back stops with the commands to finish (exit 1)
 
@@ -99,7 +112,17 @@
     - `block`: Status `🟥 BLOCKED`, `#<num>` joins `* **Blocked On:**` (the status it had kept there), `plan(refine): <id> blocked on #<num>`; already blocked on it -> exit 0, nothing changes
     - `unblock`: `#<num>` leaves `* **Blocked On:**`, the kept status comes back when it was the last and the block is not permanent, `plan(refine): <id> unblocked from #<num>`
     - `closes`: `#<num>` is added to or taken off `* **Also Closes:**`, the issue row untouched; `done` closes the listed issues with the plan's commit
-    - `join` / `leave`: the plan's `* **Group:**` and the groups' `* **Members:**`, `plan(refine): <id> joins group <g>` / `leaves group <g>`; already there -> exit 0
+    - `join` / `leave`: the plan's `* **Group:**` and the groups' `* **Members:**`, `plan(refine): <id> joins group <g>` / `leaves group <g>`; already there -> exit 0. Into a group in development under `strict` governance the group's ledger also gains `- **R<n>** <date> · <group> · — · new member <id> (<title>): <why> — applied` (so does `draft <slug> group <id> why "<text>"`)
+- `amend` (P-130), under the ledger's lock (`amend/<plan>`), one plans commit `plan(amend): <id> <action>`, then `post-amend` (`scope`, `subaction`, `target_id`, `r_num`, `owner`, `why`, `file`, `commit`) and a `plan.amend` event with the same fields:
+    - the line formats: a request `- **R<n>** <date> · <requester> · <target> · <why>[ · for <owner>][ · land now] — <state>` (target `` `<path>` ``, `§ <heading>` or `—`); a decision `- **D<k>** <date> · § <heading> · [R<n> · ]<reason>`; a deviation `- **DEV-<n>** <date> · [`<path>` · ]<why>`; numbers allocated under the lock
+    - `deviation`: its line under the plan's `### Amendments` (made at the end of §4 when missing)
+    - `request`: `pending` (or `approved (auto)` for a free file with approval not required); a file another plan or open request holds is recorded too, and is shown waiting for that holder (worked out when shown, not written); prints not to implement it yet
+    - `approve`: `approved (<approver>)` (the agent identity, else `user.name`); a file is a one-time lease: the requester's write guard and pre-commit allow it until its one `aapp commit "<msg>" amendment <n>`, and it holds the file against every other plan until it is `closed`. With `land now` the line carries `· land now` and R<n>'s amendment mini plan opens in the same commit: `.workspace/amend-P<ledger>-R<n>` on `amend/P<ledger>-R<n>`, cut from the parent (the group's feature branch, or the plan's Base branch), R<n>'s file its only Target File; approving a request that asked for `land now` without it drops the mark and says so
+    - `refuse`: `refused: <reason>`
+    - `decision`: the group plan's edit, `- **D<k>** …` under `### Decisions` and R<n> `applied`, in one commit; the design lock accepts a change to the section named only (an Architecture & Codemap section, or §2 by its heading)
+    - `status`: every request (with whom a pending file request waits for) and every decision; `json`: `{"id", "requests": [{date, requester, owner, path, heading, summary, state, n, land_now, waits_for}], "decisions": [{k, date, heading, r, reason}]}`
+    - a freed file: when a `done`, an `abort` or a `land now` landing frees a file, the pending request for it with the lowest R number, in any open ledger, is named: `` `<path>` is free: R<n> (<id>) can be approved now: aapp plan amend … approve <n> ``
+    - a request's states: `pending` → `approved (<approver>)` | `refused: <reason>`; an approved file → `committed` (`with done`) → `closed · landed \`<sha>\`` at the requester's `done`; `land now` → `closed · landed \`<sha>\`` at its landing; at the requester's `done` an approved one never used `closed · unused`, a pending one `closed · withdrawn`; at its `abort` every open one `closed · withdrawn`. A heading request ends `applied`
 - `queue`: the plan's line `` - `<id>` <title> (queued <date>) `` under `### 🔺 Top`, `### Normal` or `### Low` of `## 📋 Queued` (moved when queued elsewhere; `before <id>` takes that plan's level and goes just above it), or taken off with `remove`; a missing queue is seeded from `templates/plans_road_map.md`; one plans commit `roadmap: queue <id>` (`… removed`). `done` and `abort` take their plan's line off
 - `rebase`: the worktree's uncommitted work is set aside under `refs/aapp/stash/<id>`, the plan branch is rebased onto its `* **Base:**` branch, the work is put back by id; run again after a conflicting put-back was resolved, it finishes and drops the kept work (`AAPP::Rebase`, P-146)
 

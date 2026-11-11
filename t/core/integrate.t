@@ -22,12 +22,11 @@ use AAPP::TestRepo ();
 #   SQ2 module parent (P-51)    A510-A513    SQ3 hotfix cap (P-53)     A515-A518
 #   SQ4 no-integrate (P-55)     A520-A522    NW  no worktree (P-60)    A525
 #   HK  hook strategy (P-61)    A530-A534    FF  ff and rebase (P-52)  A535-A542
-#   G   group P-56 (members P-57, P-59, amendments P-58) on module/auth  A545-A559
+#   G   group P-56 (members P-57, P-59) on module/auth  A545-A559
 
 our $HOOKS    = '.agents/skills/aapp-hooks';
 our $REGISTRY = "$HOOKS/registry.tsv";
 our $GROUP    = 'P-56';
-our $AMEND    = 'P-58';
 our $MODULE   = 'module/auth';
 
 # A test that runs alone replays its whole chain first: the ff and group chains run up to fourteen verbs.
@@ -768,10 +767,9 @@ act(
     }
 );
 act( 'A553', ['A552'], sub { set( $_[0], 'aapp.integrate' => 'ff' ); done_ok( $_[0], 'P-59' ) } );
-act( 'A554', ['A553'], sub { done_ok( $_[0], $AMEND, 'integrate', 'ff' ) } );
 act(
     'A555',
-    ['A554'],
+    ['A553'],
     sub {
         my ($self) = @_;
         set( $self, 'aapp.integrate' => 'ff' );

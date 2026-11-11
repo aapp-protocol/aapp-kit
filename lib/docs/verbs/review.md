@@ -17,7 +17,7 @@
     - `F<n>` continues from the highest number in §7; findings are never renumbered
 - `<reviewer>`: the agent identity (`AAPP::Attribution::resolve_ai_identity`: agent tokens, `AAPP_AGENT_*`, the worktree's `aapp.aiAgent`), else `git config user.name`
 - an amendment a fix needs: the request number written in the task as `(R<n>)`; a finding about a file outside the Target Files needs one
-- reads: the plan file, its group's amendments member (`## Scope Requests`) for `fix done`, `templates/rfc-template.md`, `.plans/pickup.md`, the active buffer and the other worktrees' buffers (the owner rule)
+- reads: the plan file, its ledger for `fix done` (its group plan's `## 📋 Amendments Ledger` `### Scope Requests`, or a plan in no group's own `### Amendments`, P-130), `templates/rfc-template.md`, `.plans/pickup.md`, the active buffer and the other worktrees' buffers (the owner rule)
 - reads config: `user.name`, `aapp.aiAgent` (per worktree), `aapp.perlLogFile`
 
 ## Preconditions

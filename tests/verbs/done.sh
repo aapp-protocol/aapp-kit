@@ -260,11 +260,11 @@ init_sandbox_project "$R/ga"
 cd "$R/ga" || exit 1
 git add -A && git commit -qm "track init files" --no-verify
 git config aapp.planWorktrees on; git config aapp.commitMode microcommits
-gid="P-$(git config aapp.planId)"; aapp draft ga group >/dev/null 2>&1; aid="P-$(( ${gid#P-} + 1 ))"
+gid="P-$(git config aapp.planId)"; aapp draft ga group >/dev/null 2>&1
 gfile="$(ls .plans/current/P"${gid#P-}"-ga.md)"; sed -i -E 's/^\* \[ \] \*\*Question/* [x] **Question/' "$gfile"
 git -C .plans commit -qam "prep $gid" >/dev/null 2>&1
 aapp freeze "$gid" >/dev/null 2>&1; aapp start "$gid" base "$(git rev-parse --abbrev-ref HEAD)" >/dev/null 2>&1
-af="$(ls .plans/current/P"${aid#P-}"-*.md)"; fb="feature/ga"
+af="$gfile"; fb="feature/ga"
 # ga_member <slug>: a member freeze-started into its worktree, its own file committed; prints its id.
 ga_member() {
   local id f; id="P-$(git config aapp.planId)"; aapp draft "$1" group "$gid" >/dev/null 2>&1
@@ -277,8 +277,8 @@ ga_member() {
 # ga_amend <member> <n> <file> <summary> [for <owner>]: requested, approved; committed as R<n> unless <n> is '-'.
 ga_amend() {
   local m="$1" n="$2" p="$3" s="$4"; shift 4
-  ( cd "$R/ga/.workspace/P${m#P-}" && aapp refine "$aid" request "$s" file "$p" "$@" >/dev/null 2>&1 )
-  aapp refine "$aid" approve "$(grep -c '^- \*\*R[0-9]' "$af")" >/dev/null 2>&1
+  ( cd "$R/ga/.workspace/P${m#P-}" && aapp plan amend group "$gid" request "$s" file "$p" "$@" >/dev/null 2>&1 )
+  aapp plan amend group "$gid" approve "$(grep -c '^- \*\*R[0-9]' "$af")" >/dev/null 2>&1
   [ "$n" = "-" ] && return 0
   ( cd "$R/ga/.workspace/P${m#P-}" && echo "a=$n" > "$p" && git add "$p" && aapp commit "feat: $s" amendment "$n" >/dev/null 2>&1 )
 }
@@ -286,8 +286,7 @@ m1="$(ga_member ga-one)"
 ga_amend "$m1" 1 src/own.sh "own helper"
 ga_amend "$m1" - src/unused.sh "never used"
 ga_amend "$m1" 3 src/shared.sh "shared" for "$gid"
-( cd "$R/ga/.workspace/P${m1#P-}" && aapp refine "$aid" request "still pending" file src/pend.sh >/dev/null 2>&1 \
-  && git rebase -q --autostash "$fb" >/dev/null 2>&1 )
+( cd "$R/ga/.workspace/P${m1#P-}" && aapp plan amend group "$gid" request "still pending" file src/pend.sh >/dev/null 2>&1 )
 r1=0; out1="$(aapp done "$m1" integrate ff 2>&1)" || r1=$?
 s1="$(git log --format=%h --grep='^Amendment: R1$' "$fb" | head -n 1)"; s3="$(git log --format=%h --grep='^Amendment: R3$' "$fb" | head -n 1)"
 d1="$(ls .plans/done/P"${m1#P-}"-*.md)"

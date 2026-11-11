@@ -13,8 +13,9 @@ use AAPP::Plan  ();
 use AAPP::State ();
 
 # Usage     : AAPP::Runner::Plan::Status->run([$id])
-# Purpose   : 'aapp plan status': one plan's status, open questions and targets (an amendments member
-#             also its requests and decisions); without an id, the plans in current/ by status. Read-only.
+# Purpose   : 'aapp plan status': one plan's status, open questions and targets, with its amendments (a
+#             group its requests and decisions, a plan its deviations and own requests); without an id,
+#             the plans in current/ by status. Read-only.
 # Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line for an unknown plan.
 sub run
 {
@@ -46,14 +47,13 @@ sub plan_report
     push @out, '   Declared Targets:';
     my @targets = AAPP::State::plan_target_paths($pf);
     push @out, @targets ? map {"     • $_"} @targets : '     (none declared)';
-    if ( ( AAPP::State::plan_field( $pf, 'Kind' ) // '' ) eq 'amendments' ) {
-        my ( undef, $reqs ) = AAPP::Plan::bash_call( 'plan', 'amend_request_lines', $pf );
-        my ( undef, $decs ) = AAPP::Plan::bash_call( 'plan', 'amend_section_lines', $pf, 'Decisions', 'D' );
-        my @r = grep { $_ ne '' } split( /\n/, $reqs );
-        my @d = grep { $_ ne '' } split( /\n/, $decs );
-        push @out, '   Requests:', @r ? map { '     • ' . s/^- \*\*(R[0-9]+)\*\* /$1 /r } @r : '     (none)';
-        push @out, '   Decisions:', map { '     • ' . s/^- \*\*(D[0-9]+)\*\* /$1 /r } @d if @d;
-    }
+    my $is_group = AAPP::State::is_group_plan($pf);
+    my @r = ( $is_group || ( AAPP::State::plan_field( $pf, 'Group' ) // '' ) eq '' ) ? AAPP::State::amend_requests($pf) : ();
+    my @d = $is_group ? AAPP::State::amend_decisions($pf) : ();
+    my @v = AAPP::State::amend_deviations($pf);
+    push @out, '   Requests:', @r ? map { '     • ' . $_->{line} =~ s/^- \*\*(R[0-9]+)\*\* /$1 /r } @r : '     (none)' if $is_group || @r;
+    push @out, '   Decisions:',  map { '     • ' . $_->{line} =~ s/^- \*\*(D[0-9]+)\*\* /$1 /r } @d if @d;
+    push @out, '   Deviations:', map { '     • ' . $_->{line} =~ s/^- \*\*(DEV-[0-9]+)\*\* /$1 /r } @v if @v;
     AAPP::Plan::say_line(@out);
     return RETURN_OK;
 }

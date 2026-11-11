@@ -440,12 +440,12 @@ else
   bad "test_mini_plan_commit_refuses_changelog_after_first_commit" "rc=$rc out=$out"
 fi
 
-echo "== amendments: one commit by the requester (P-129) =="
+echo "== amendments: one commit by the requester (P-130) =="
 init_sandbox_project "$R/am"
 cd "$R/am" || exit 1
 printf '%s\n' '.env' >> .gitignore; git add -A && git commit -qm "track init files" --no-verify
 git config aapp.planWorktrees on; git config aapp.commitMode atomic; git config aapp.integrate ff
-gid="P-$(git config aapp.planId)"; aapp draft amg group >/dev/null 2>&1; aid="P-$(( ${gid#P-} + 1 ))"
+gid="P-$(git config aapp.planId)"; aapp draft amg group >/dev/null 2>&1
 g="$(ls .plans/current/P"${gid#P-}"-amg.md)"; sed -i -E 's/^\* \[ \] \*\*Question/* [x] **Question/' "$g"
 git -C .plans commit -qam "prep $gid" >/dev/null 2>&1
 aapp freeze "$gid" >/dev/null 2>&1; aapp start "$gid" base "$(git rev-parse --abbrev-ref HEAD)" >/dev/null 2>&1
@@ -463,10 +463,10 @@ old="$(amg_member amg-old)"
 ( cd "$R/am/.workspace/P${old#P-}" && mkdir -p src && echo "o=1" > src/amg-old.sh && git add src/amg-old.sh && aapp commit "feat: old" >/dev/null 2>&1 )
 aapp done "$old" integrate ff >/dev/null 2>&1
 mid="$(amg_member amg-m)"
-af="$(ls .plans/current/P"${aid#P-}"-*.md)"; mf="$(ls .plans/current/P"${mid#P-}"-*.md)"; mwt="$R/am/.workspace/P${mid#P-}"
-r0=0; out0="$(aapp done "$aid" integrate ff 2>&1)" || r0=$?
+af="$g"; mf="$(ls .plans/current/P"${mid#P-}"-*.md)"; mwt="$R/am/.workspace/P${mid#P-}"
+amend() { aapp plan amend group "$gid" "$@"; }
 # R1: for the requester itself; its commit stays on the requester's branch.
-( cd "$mwt" && aapp refine "$aid" request "helper" file src/helper.sh >/dev/null 2>&1 ); aapp refine "$aid" approve 1 >/dev/null 2>&1
+( cd "$mwt" && amend request "helper" file src/helper.sh >/dev/null 2>&1 ); amend approve 1 >/dev/null 2>&1
 r1=0; out1="$(cd "$mwt" && mkdir -p src && echo "h=1" > src/helper.sh && git add src/helper.sh && aapp commit "feat: helper" amendment 1 2>&1)" || r1=$?
 r1b=0; out1b="$(cd "$mwt" && echo "m=1" > src/amg-m.sh && git add src/amg-m.sh && aapp commit "feat: m" 2>&1)" || r1b=$?
 if [ "$r1" -eq 0 ] && git -C "$mwt" log -1 --format=%B HEAD~1 | grep -qx "Amendment: R1" && \
@@ -477,7 +477,7 @@ else
   bad "test_amend_commit_for_itself" "r1=$r1 out1=$out1 r1b=$r1b out1b=$out1b commits=$(grep -m1 'Commits:' "$mf")"
 fi
 # R2: only its own file; R1's file is closed to further changes.
-( cd "$mwt" && aapp refine "$aid" request "second" file src/h2.sh >/dev/null 2>&1 ); aapp refine "$aid" approve 2 >/dev/null 2>&1
+( cd "$mwt" && amend request "second" file src/h2.sh >/dev/null 2>&1 ); amend approve 2 >/dev/null 2>&1
 r2=0; out2="$(cd "$mwt" && echo "x=1" > src/h2.sh && echo "m=2" > src/amg-m.sh && git add src/h2.sh src/amg-m.sh && aapp commit "feat: both" amendment 2 2>&1)" || r2=$?
 ( cd "$mwt" && git reset -q && git checkout -q -- src/amg-m.sh && rm -f src/h2.sh )
 r3=0; out3="$(cd "$mwt" && echo "h=2" > src/helper.sh && git add src/helper.sh && aapp commit "feat: again" amendment 1 2>&1)" || r3=$?
@@ -489,57 +489,51 @@ if [ "$r2" -ne 0 ] && echo "$out2" | grep -qF "src/amg-m.sh" && [ "$r3" -ne 0 ] 
 else
   bad "test_amend_commit_takes_its_file_once" "r2=$r2 out2=$out2 r3=$r3 out3=$out3 guard=$g3"
 fi
-# R3: for the group plan; lands at once on the feature branch, checked out in a worktree.
-git worktree add -q "$R/am-fb" "$fb"
-( cd "$mwt" && aapp refine "$aid" request "shared" file src/shared.sh for "$gid" >/dev/null 2>&1 ); aapp refine "$aid" approve 3 >/dev/null 2>&1
+# R3: for the group plan, 'with done': its commit stays on the requester's branch until its done.
+( cd "$mwt" && amend request "shared" file src/shared.sh for "$gid" >/dev/null 2>&1 ); amend approve 3 >/dev/null 2>&1
+fb3="$(git rev-parse "$fb")"
 r4=0; out4="$(cd "$mwt" && echo "s=1" > src/shared.sh && git add src/shared.sh && aapp commit "feat: shared" amendment 3 2>&1)" || r4=$?
-s4="$(git log -1 --format=%h "$fb")"
-if [ "$r4" -eq 0 ] && git log -1 --format=%B "$fb" | grep -qx "Amendment: R3" && [ "$(git show --name-only --format= "$fb")" = "src/shared.sh" ] && \
-   grep -qF "· for $gid — landed \`$s4\`" "$af" && grep -qF -- "- [x] \`src/shared.sh\` -> R3 (by $mid)" "$g" && \
-   grep -qF "· \`src/shared.sh\` · shared (by $mid, landed \`$s4\`)" "$g" && [ "$(git -C "$R/am-fb" rev-parse HEAD)" = "$(git rev-parse "$fb")" ] && \
-   [ -f "$R/am-fb/src/shared.sh" ] && [ -z "$(git -C "$R/am-fb" status --porcelain)" ] && git -C "$mwt" merge-base --is-ancestor "$fb" HEAD && \
-   [ -z "$(git -C "$mwt" log --format=%h "$fb..HEAD" -- src/shared.sh)" ]; then
-  ok "test_amend_commit_for_another_plan_lands_at_once"
+if [ "$r4" -eq 0 ] && git -C "$mwt" log -1 --format=%B HEAD | grep -qx "Amendment: R3" && [ "$(git rev-parse "$fb")" = "$fb3" ] && \
+   grep -q "· shared · for $gid — committed$" "$af" && ! grep -qF -- "-> R3 (by" "$g"; then
+  ok "test_amend_commit_for_another_plan_waits_for_done"
 else
-  bad "test_amend_commit_for_another_plan_lands_at_once" "r4=$r4 out4=$out4"
+  bad "test_amend_commit_for_another_plan_waits_for_done" "r4=$r4 out4=$out4"
 fi
-# R4: the file changed on the feature branch meanwhile: refused, nothing landed.
-( cd "$mwt" && aapp refine "$aid" request "shared again" file src/shared.sh for "$gid" >/dev/null 2>&1 ); aapp refine "$aid" approve 4 >/dev/null 2>&1
-( cd "$R/am-fb" && echo "s=2" > src/shared.sh && git add src/shared.sh && git commit -qm "elsewhere" --no-verify )
-fb4="$(git rev-parse "$fb")"; h4="$(git -C "$mwt" rev-parse HEAD)"
-r5=0; out5="$(cd "$mwt" && echo "s=3" > src/shared.sh && git add src/shared.sh && aapp commit "feat: shared two" amendment 4 2>&1)" || r5=$?
-( cd "$mwt" && git reset -q && git checkout -q -- src/shared.sh )
-if [ "$r5" -ne 0 ] && echo "$out5" | grep -qF "rebase onto $fb first" && [ "$(git rev-parse "$fb")" = "$fb4" ] && \
-   [ "$(git -C "$mwt" rev-parse HEAD)" = "$h4" ] && grep -q "· shared again · for $gid — approved (" "$af"; then
-  ok "test_amend_commit_refuses_when_the_file_moved_on_the_parent"
+# R4: 'land now', set at approval: made in its own mini plan, it lands on the feature branch at once.
+git worktree add -q "$R/am-fb" "$fb"
+( cd "$mwt" && amend request "now" file src/now.sh for "$gid" land now >/dev/null 2>&1 )
+r5a=0; out5a="$(amend approve 4 land now 2>&1)" || r5a=$?
+nwt="$R/am/.workspace/amend-P${gid#P-}-R4"
+r5b=0; out5b="$(cd "$mwt" && echo "n=0" > src/now.sh && git add src/now.sh && aapp commit "feat: now here" amendment 4 2>&1)" || r5b=$?
+( cd "$mwt" && git reset -q && rm -f src/now.sh )
+r5=0; out5="$(cd "$nwt" && mkdir -p src && echo "n=1" > src/now.sh && git add src/now.sh && aapp commit "feat: now" amendment 4 2>&1)" || r5=$?
+s5="$(git rev-parse --short "$fb")"
+if [ "$r5a" -eq 0 ] && echo "$out5a" | grep -qF ".workspace/amend-P${gid#P-}-R4" && [ "$r5b" -ne 0 ] && echo "$out5b" | grep -qF "lands now" && \
+   [ "$r5" -eq 0 ] && git log -1 --format=%B "$fb" | grep -qx "Amendment: R4" && [ "$(git show --name-only --format= "$fb")" = "src/now.sh" ] && \
+   grep -qF "· now · for $gid · land now — closed · landed \`$s5\`" "$af" && grep -qF -- "- [x] \`src/now.sh\` -> R4 (by $mid)" "$g" && \
+   grep -qF "· \`src/now.sh\` · now (by $mid, landed \`$s5\`)" "$g" && [ ! -d "$nwt" ] && [ ! -f ".plans/current/amend-P${gid#P-}-R4.md" ] && \
+   [ "$(git -C "$R/am-fb" rev-parse HEAD)" = "$(git rev-parse "$fb")" ] && git -C "$mwt" merge-base --is-ancestor "$fb" HEAD; then
+  ok "test_amend_land_now_lands_through_its_mini_plan"
 else
-  bad "test_amend_commit_refuses_when_the_file_moved_on_the_parent" "r5=$r5 out5=$out5"
+  bad "test_amend_land_now_lands_through_its_mini_plan" "r5a=$r5a out5a=$out5a r5b=$r5b out5b=$out5b r5=$r5 out5=$out5"
 fi
-# R5: for the archived member; its plan in done/ gets the record appended.
-( cd "$mwt" && git rebase -q --autostash "$fb" >/dev/null 2>&1 && aapp refine "$aid" request "old fix" file src/amg-old.sh for "$old" >/dev/null 2>&1 )
-aapp refine "$aid" approve 5 >/dev/null 2>&1
+# R5: for the archived member; its plan in done/ gets the record at the requester's done.
+( cd "$mwt" && amend request "old fix" file src/amg-old.sh for "$old" >/dev/null 2>&1 ); amend approve 5 >/dev/null 2>&1
 r6=0; out6="$(cd "$mwt" && echo "o=2" > src/amg-old.sh && git add src/amg-old.sh && aapp commit "fix: old" amendment 5 2>&1)" || r6=$?
-s6="$(git log -1 --format=%h "$fb")"; odone="$(ls .plans/done/P"${old#P-}"-*.md)"
-if [ "$r6" -eq 0 ] && grep -qF -- "- [x] \`src/amg-old.sh\` -> R5 (by $mid)" "$odone" && grep -qF "· old fix (by $mid, landed \`$s6\`)" "$odone" && \
-   grep -q '^\* \*\*Status:\*\* ✅ Done' "$odone" && git show "$fb:src/amg-old.sh" | grep -qx "o=2"; then
+r7=0; out7="$(aapp done "$mid" integrate ff 2>&1)" || r7=$?
+odone="$(ls .plans/done/P"${old#P-}"-*.md)"; mdone="$(ls .plans/done/P"${mid#P-}"-*.md 2>/dev/null)"
+s6="$(git log --format=%h --grep='^Amendment: R5$' "$fb" | head -n 1)"; s3="$(git log --format=%h --grep='^Amendment: R3$' "$fb" | head -n 1)"
+if [ "$r6" -eq 0 ] && [ "$r7" -eq 0 ] && [ -n "$s6" ] && grep -qF -- "- [x] \`src/amg-old.sh\` -> R5 (by $mid)" "$odone" && \
+   grep -qF "· old fix (by $mid, landed \`$s6\`)" "$odone" && grep -q '^\* \*\*Status:\*\* ✅ Done' "$odone" && \
+   grep -qF "· old fix · for $old — closed · landed \`$s6\`" "$af" && grep -qF "· shared · for $gid — closed · landed \`$s3\`" "$af" && \
+   grep -qF -- "- [x] \`src/shared.sh\` -> R3 (by $mid)" "$g" && grep -qF -- "- [x] \`src/helper.sh\` -> R1 (by $mid)" "$mdone" && \
+   git show "$fb:src/amg-old.sh" | grep -qx "o=2"; then
   ok "test_amend_commit_for_an_archived_plan"
 else
-  bad "test_amend_commit_for_an_archived_plan" "r6=$r6 out6=$out6"
+  bad "test_amend_commit_for_an_archived_plan" "r6=$r6 out6=$out6 r7=$r7 out7=$out7"
 fi
-if [ "$r0" -ne 0 ] && echo "$out0" | grep -qF "archived last" && echo "$out0" | grep -qF "$mid"; then
-  ok "test_amend_done_refuses_open_members"
-else
-  bad "test_amend_done_refuses_open_members" "r0=$r0 out0=$out0"
-fi
-( cd "$mwt" && git rebase -q --autostash "$fb" >/dev/null 2>&1 ); aapp done "$mid" integrate ff >/dev/null 2>&1
-r5=0; out5="$(aapp done "$aid" integrate ff 2>&1)" || r5=$?
-if [ "$r5" -eq 0 ] && ls .plans/done/P"${aid#P-}"-*.md >/dev/null 2>&1; then
-  ok "test_amend_done_archives_last"
-else
-  bad "test_amend_done_archives_last" "r5=$r5 out5=$out5"
-fi
-# An empty amendments member: archived with `none`, never the checked-out commit.
-gid2="P-$(git config aapp.planId)"; aapp draft emp group >/dev/null 2>&1; aid2="P-$(( ${gid2#P-} + 1 ))"
+# A group's done refuses while its ledger holds an open request.
+gid2="P-$(git config aapp.planId)"; aapp draft emp group >/dev/null 2>&1
 g2="$(ls .plans/current/P"${gid2#P-}"-emp.md)"; sed -i -E 's/^\* \[ \] \*\*Question/* [x] **Question/' "$g2"
 git -C .plans commit -qam "prep $gid2" >/dev/null 2>&1
 aapp freeze "$gid2" >/dev/null 2>&1; aapp start "$gid2" base "$(git rev-parse --abbrev-ref HEAD)" >/dev/null 2>&1
@@ -547,21 +541,18 @@ mid2="P-$(git config aapp.planId)"; aapp draft emp-m group "$gid2" >/dev/null 2>
 m2="$(ls .plans/current/P"${mid2#P-}"-emp-m.md)"
 sed -i -E "s|src/path/to/file\.ext|src/emp-m.sh|g; /src\/path\/to\/new_file\.ext/d; s/^\* \[ \] \*\*Question/* [x] **Question/" "$m2"
 git -C .plans commit -qam "prep $mid2" >/dev/null 2>&1; aapp freeze-start "$mid2" >/dev/null 2>&1
-( cd "$R/am/.workspace/P${mid2#P-}" && aapp refine "$aid2" request "pending one" file src/p.sh >/dev/null 2>&1 \
+( cd "$R/am/.workspace/P${mid2#P-}" && aapp plan amend group "$gid2" request "pending one" file src/p.sh >/dev/null 2>&1 \
   && mkdir -p src && echo "e=1" > src/emp-m.sh && git add src/emp-m.sh && aapp commit "feat: e" >/dev/null 2>&1 )
 aapp done "$mid2" integrate ff >/dev/null 2>&1
-# The member's done closed its request; a line left open by hand still refuses.
-af2="$(ls .plans/current/P"${aid2#P-}"-*.md)"; closed2="$(grep -c "· pending one — closed · withdrawn$" "$af2")"
-sed -i 's/· pending one — closed · withdrawn$/· pending one — pending/' "$af2"; git -C .plans commit -qam "fixture: open request" --no-verify >/dev/null 2>&1
-r6=0; out6="$(aapp done "$aid2" integrate ff 2>&1)" || r6=$?
-aapp refine "$aid2" refuse 1 "not needed" >/dev/null 2>&1
-r7=0; out7="$(aapp done "$aid2" integrate ff 2>&1)" || r7=$?
-lline="$(grep -F "\`$aid2\`" .plans/done/000-archive-ledger.md)"
-if [ "$closed2" -eq 1 ] && [ "$r6" -ne 0 ] && echo "$out6" | grep -qF "Requests still open" && echo "$out6" | grep -qF "pending one" && \
-   [ "$r7" -eq 0 ] && echo "$lline" | grep -qF '| `none` |'; then
-  ok "test_amend_done_refuses_open_requests_and_archives_empty_with_none"
+# The member's done closed its request; a line left open by hand refuses the group's done.
+closed2="$(grep -c "· pending one — closed · withdrawn$" "$g2")"
+sed -i 's/· pending one — closed · withdrawn$/· pending one — pending/' "$g2"; git -C .plans commit -qam "fixture: open request" --no-verify >/dev/null 2>&1
+r8=0; out8="$(aapp done "$gid2" 2>&1)" || r8=$?
+if [ "$closed2" -eq 1 ] && [ "$r8" -ne 0 ] && echo "$out8" | grep -qF "Requests still open" && echo "$out8" | grep -qF "pending one" && \
+   [ -f "$g2" ]; then
+  ok "test_amend_group_done_refuses_open_requests"
 else
-  bad "test_amend_done_refuses_open_requests_and_archives_empty_with_none" "r6=$r6 out6=$out6 r7=$r7 out7=$out7 ledger=$lline"
+  bad "test_amend_group_done_refuses_open_requests" "closed=$closed2 r8=$r8 out8=$out8"
 fi
 cd "$R/p" || exit 1
 

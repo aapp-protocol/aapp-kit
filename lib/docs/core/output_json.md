@@ -11,7 +11,7 @@ Run: `t/test-run output_json`
 - `t/core/output_json.t::test_issue_notes_count` -> an issue carries its note count, never a note's text
 - `t/core/output_json.t::test_repository_remote` -> the remote's URL is printed without its credentials; without a remote it is `null`
 - `t/core/output_json.t::test_local_path_setting` -> `aapp.jsonLocalPath false` prints `repository.root` as `null` and no local path anywhere
-- `t/core/output_json.t::test_group_nests_members` -> a group lists its members, amendments member last, and members are not listed again at the top
+- `t/core/output_json.t::test_group_nests_members` -> a group lists its members and counts its ledger's requests, and members are not listed again at the top
 - `t/core/output_json.t::test_pickup_objects` -> a pickup item is `{title, text, files}` with existing files only; a missing one is a notice
 - `t/core/output_json.t::test_same_items_as_terminal` -> the queue, plans and pickup items are those of the terminal briefing, in its order
 - `t/core/output_json.t::test_failure_is_error_document` -> a failing run prints the error document, its message also on stderr

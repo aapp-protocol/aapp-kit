@@ -519,38 +519,8 @@ sub run
     my @targets = AAPP::State::plan_target_paths($active_plan_path);
     my @oob     = AAPP::State::plan_oob_paths($active_plan_path);
 
-    # Approved amendments (P-129)
-    my $group = AAPP::State::plan_field( $active_plan_path, 'Group' );
-    my $norm_active = $active_id =~ s/^[pP]-?//r;
-    my $is_grp = AAPP::State::is_group_plan($active_plan_path);
-    if ( ( defined $group && $group ne '' ) || $is_grp ) {
-        my $target_group = ( defined $group && $group ne '' ) ? $group : $active_id;
-        my $norm_group   = $target_group =~ s/^[pP]-?//r;
-        my @cand = glob("$plans_dir/current/*.md");
-        foreach my $cand_file (@cand) {
-            next if $cand_file =~ m{/000-};
-            my $af_kind = AAPP::State::plan_field( $cand_file, 'Kind' ) // '';
-            next unless $af_kind eq 'amendments' || $cand_file =~ /-amendments\.md$/;
-            my $af_group = AAPP::State::plan_field( $cand_file, 'Group' ) // '';
-            my $norm_afg = $af_group =~ s/^[pP]-?//r;
-            if ( $af_group eq $target_group || ( $norm_afg ne '' && $norm_afg eq $norm_group ) ) {
-                if ( open( my $afh, '<:encoding(UTF-8)', $cand_file ) ) {
-                    while ( my $l = <$afh> ) {
-                        # - **R<n>** <date> · <req_id> · `<path>` · <summary> — approved ...
-                        if ( $l =~ /^\s*-\s*\*\*R[0-9]+\*\*\s+[^·]+·\s*([^·]+)·\s*`([^`]+)`\s*·.*?—\s*approved/i ) {
-                            my ( $req, $p ) = ( $1, $2 );
-                            $req =~ s/^\s+|\s+$//g;
-                            my $norm_req = $req =~ s/^[pP]-?//r;
-                            if ( $req eq $active_id || ( $norm_req ne '' && $norm_req eq $norm_active ) ) {
-                                push @targets, $p;
-                            }
-                        }
-                    }
-                    close($afh);
-                }
-            }
-        }
-    }
+    # The files the plan's approved requests grant (P-130: the one reader)
+    push @targets, AAPP::State::granted_paths($active_plan_path);
 
     # 1. Out of Bounds veto
     if ( @oob && AAPP::Paths::match_pattern_list( $target_file, @oob ) ) {

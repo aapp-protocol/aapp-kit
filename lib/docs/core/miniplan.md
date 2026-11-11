@@ -10,11 +10,13 @@
   | `amendment` | `current/amend-<owner>-R<n>.md` | `.workspace/amend-<owner>-R<n>` | `amend/<owner>-R<n>` | `R<n> (P-<owner>)` | `amend-<owner>-R<n>` |
 
   An unknown kind or an empty key gives undef.
+- `amendment($ledger_id, $n)`: the mini plan of request R<n> of a ledger (`amendment('P-111', 125)` is `amend-P111-R125`), the one place its key is made (P-130).
 - `of_name($name_or_path)`: the mini plan a file name stands for; undef for any other name. `is_mini($name_or_path)`: the one matcher, of any kind.
 - `open_keys($plans_dir[, $kind])`: the keys of the open mini plans of a kind (all kinds without one), in name order.
 - `binding_file($plans_dir, $binding)`: the mini plan a worktree's binding names, when its file is in `current/`.
 - `write_file($file, \@head, $note, @entries)` / `entries($mini_plan)`: writes a mini plan (head lines, In Development, no commits, the note, the Target Files `'<path>'` or `"<path>\t<why>"`) through a temporary file; reads its Target Files back from disk.
 - `worktree($m, $from_branch, $label)` / `drop_worktree($worktree, $branch)`: the worktree on its branch, cut from the branch it lands on, with the kit links; removed with its links and branch.
+- `open_plan($plans_dir, $m, $from_branch, $label, \@head, $note, @entries)`: opens a mini plan: its worktree cut from the branch it lands on, its file with `Base` and `Worktree` recorded, and its binding in the worktree; the caller commits the file. A failure leaves nothing behind (P-130, the `land now` amendment).
 - `discard($plans_dir, $m, $subject)`: its worktree and branch when recorded, and its file, dropped in one plans commit.
 - `changes($mini_plan, $target)` / `undeclared($mini_plan, $target, @also_known)`: the files it changed since it left its target (`CHANGELOG.md` not counted); those neither its Target Files nor `@also_known` name.
 - `squash(...)` / `land($m, $mini_plan, $target, $subject, $entry)`: under the target's integration lock, its branch is rebased when the target moved (`AAPP::Rebase`), squashed into one commit with the subject given, the target fast-forwarded, the worktree and branch dropped. A refusal leaves both unchanged and names `$m`'s label, branch, worktree and retry command.
@@ -27,4 +29,5 @@ Run: `t/test-run miniplan`
 - `t/core/miniplan.t::test_names_per_kind` -> an issue and an amendment get their file, worktree, branch, label and binding; a name maps back to its mini plan; an unknown kind or an empty key gives none
 - `t/core/miniplan.t::test_matcher_knows_mini_plans_only` -> fix and amendment names match, with or without a folder; plan, register and look-alike names do not
 - `t/core/miniplan.t::test_two_kinds_open_at_once` -> an issue fix and an amendment are open together, each in its own worktree on its own branch; each kind lists its own key and each binding finds its file
+- `t/core/miniplan.t::test_open_plan_writes_and_binds` -> `open_plan` cuts the worktree from the branch it lands on, writes the file with its Base, Worktree and Target File, and binds the worktree to it (P-130)
 - `t/core/miniplan.t::test_discard_drops_worktree_branch_and_file` -> discarding one mini plan removes its worktree, its branch and its file in one plans commit and leaves the other open

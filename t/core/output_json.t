@@ -299,13 +299,12 @@ sub test_group_nests_members
 {
     my ($self) = @_;
     my ( $gid, $mid ) = split( ' ', AAPP::Tests::read_text('ids.txt') );
-    my $aid   = 'P-' . ( ( $gid =~ s/^P-//r ) + 1 );
     my $items = doc( $self, 'status.json' )->{plans}{items};
     my ($g)   = grep { $_->{id} eq $gid } @{$items};
     $self->eq_or_die( $g->{kind}, 'group', 'the group' );
-    $self->eq_or_die( join( ',', map { $_->{id} } @{ $g->{members} } ), "$mid,$aid", 'its members, the amendments member last' );
-    $self->eq_or_die( $g->{members}[0]{group}, $gid,         'a member names its group' );
-    $self->eq_or_die( $g->{members}[1]{kind},  'amendments', 'the amendments member' );
+    $self->eq_or_die( join( ',', map { $_->{id} } @{ $g->{members} } ), $mid, 'its members' );
+    $self->eq_or_die( $g->{members}[0]{group}, $gid, 'a member names its group' );
+    $self->eq_or_die( $g->{requests}{pending}, 0, "the group's ledger counts its requests" );
     $self->true_or_die( !grep( { $_->{id} eq $mid } @{$items} ), 'members are not listed again at the top' );
     return 1;
 }

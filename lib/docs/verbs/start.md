@@ -19,7 +19,7 @@
 - Invoked from a code worktree (refuses when cwd is inside `.plans/`, `.agents/`, or `.githooks/`)
 - The plan is `🔷 Frozen` (or already `⚡ In Development`, which re-activates it)
 - No other worktree holds this plan in its active buffer
-- No other `⚡ In Development` plan declares an identical Target File
+- No other `⚡ In Development` plan declares an identical Target File, and no other plan's request holds it (`approved`, `committed` or `landed`, until `closed`; P-130); an owner's record of a landed amendment (`-> R<n> (by P-<id>)`) holds nothing
 - No queued Plan Blocker (active, not `Planned`) names a Target File in its Location; shared docs excepted (P-48)
 - A plan made for an issue (its `Target Issue` names `#<n>`, and `#<n>`'s ledger row is `Planned` and links the plan) gets its own branch and worktree at its first start whatever `aapp.planWorktrees` says, so `done` can land it as one commit (P-84); `freeze-start` likewise
 - Plan worktree (P-54): the rendered branch and path do not exist; a base branch resolves (the first `aapp.devBranch` candidate present locally or on a remote, else the default branch: `origin/HEAD`, `main` or `master`)
@@ -31,7 +31,7 @@
 - invoked from a planning worktree -> exit 1, stderr `Run start from a code worktree`
 - plan bound in another worktree's active buffer -> exit 1, stderr naming holding worktree
 - the plan is neither `🔷 Frozen` nor `⚡ In Development` -> exit 1, stderr `[Start Refusal] Plan is not frozen`, with the `freeze` / `freeze-start` hint; the plan is unchanged
-- a Target File is shared with another `⚡ In Development` plan -> exit 1, stderr `[Activation Gate]` names the file and the other plan; the plan is unchanged
+- a Target File is shared with another `⚡ In Development` plan -> exit 1, stderr `[Activation Gate]` names the file and the other plan; the plan is unchanged. A file another plan's open request holds -> exit 1, stderr `[Activation Gate]` names the file and `R<n> of P-<id>`
 - a Target File is in a queued Plan Blocker's Location -> exit 1, stderr `[Activation Gate] <file> has a pending fix (#<n>); fix it first ('aapp issue fix next-blocker') or start another plan.`; nothing changed. A plan with a recorded `Base:` was started before (a `⚡` re-run, or re-frozen after a re-scope) and is not gated by this (P-58, #103)
 - a `pre-start` hook vetoes (exit != 0, except 2) -> exit 1; pre-mutation quality gate halts with zero disk modifications, zero buffer writes, and zero commits (P-23)
 - plan worktree (P-54): the branch or path already exists (`never reuses`), or no base branch (`No base branch`) -> exit 1; nothing changed. `worktree <path>` on a plan started before -> exit 1 (its worktree is chosen at its first start)
@@ -41,7 +41,7 @@
 - group member (P-64): its group not `⚡ In Development`, or no plan worktree -> exit 1, stderr names the group; nothing changed
 
 ## Effects (happy path)
-- group plan (P-64): `feature/<slug>` is created (no upstream) at the parent; the header records `Base: \`<sha>\` (<parent>)` and `* **Feature Branch:** feature/<slug>`; Status `⚡ In Development`; no worktree, no buffer, no hooks; one commit `plan(start): start group <id> on feature/<slug>`. The group's amendments member (P-101), never frozen by hand, is set `🔷 Frozen` in that commit and then started like a member, in its own worktree whatever `aapp.planWorktrees` says (`worktree .workspace/P<n>` when it is off); a failure to start it is reported with the command, the group stays started
+- group plan (P-64): `feature/<slug>` is created (no upstream) at the parent; the header records `Base: \`<sha>\` (<parent>)` and `* **Feature Branch:** feature/<slug>`; Status `⚡ In Development`; no worktree, no buffer, no hooks; one commit `plan(start): start group <id> on feature/<slug>`. The group plan keeps its `## 📋 Amendments Ledger` (added in that commit when missing); no other plan or worktree is started with it (P-130)
 - group member (P-64, P-101): the start output adds `Guide        : member of group <id>: read the whole group plan (§1 Goal, §2 Shared Decisions, ## Architecture & Codemap) in .plans/current/<file> before coding.`
 - group member (P-64): the plan worktree branches from the group's feature branch and `Base:` names it; otherwise as a plan worktree below
 - the `pre-start` gating hook executes before any mutation (payload carries plan ID, plan file, and Target Files)
@@ -94,10 +94,10 @@ Run: `aapp test verb start`
 - `tests/verbs/start.worktree.sh::test_worktree_base_remote_only_no_track` -> a remote-only development branch is the base; the plan branch tracks nothing (P-54)
 - `tests/verbs/start.worktree.sh::test_worktree_base_falls_back_to_default_branch` -> no `aapp.devBranch` candidate: the default branch is the base (P-54)
 - `tests/verbs/start.worktree.sh::test_worktree_refuses_without_base_branch` -> no candidate and no default branch: exit 1, plan unchanged (P-54)
-- `tests/verbs/start.group.sh::test_group_start_cuts_feature_branch_from_parent` -> the feature branch at the development branch, or at `base <branch>`; Base names the parent; no worktree for the group, none bound in the main checkout; one worktree per group for its amendments member (P-64, P-101)
+- `tests/verbs/start.group.sh::test_group_start_cuts_feature_branch_from_parent` -> the feature branch at the development branch, or at `base <branch>`; Base names the parent; no worktree for the group, none bound in the main checkout (P-64, P-130)
 - `tests/verbs/start.group.sh::test_group_start_refuses_missing_branch` -> `base` naming no branch: exit 1, nothing created (P-64)
 - `tests/verbs/start.group.sh::test_member_start_branches_from_feature_branch` -> a member's plain `start` branches from the group's feature branch (P-64)
 - `tests/verbs/start.group.sh::test_member_start_refuses_unstarted_group` -> a member of an unstarted group: exit 1, nothing changed (P-64)
 - `tests/verbs/start.group.sh::test_groups_do_not_nest` -> a group started from another group's feature branch, or a group plan joining a group: refused (P-64)
-- `tests/verbs/start.group.sh::test_group_start_starts_amendments_member` -> the group's start puts its amendments member ⚡ In Development in its own worktree (P-101)
+- `tests/verbs/start.group.sh::test_group_start_provisions_no_worktree` -> the group's start makes no worktree and no amendments member; the group plan carries `## 📋 Amendments Ledger` (P-130)
 - `tests/verbs/start.group.sh::test_member_start_points_at_group_guide` -> a member's start names the whole group plan (§1 Goal, §2 Shared Decisions, ## Architecture & Codemap) to read (P-101, P-133)

@@ -68,7 +68,7 @@ sub _extract_plan_section
             push @res, $line;
             next;
         }
-        if ( $on && $line =~ /^## (?:[^0-9]*\s)?[0-9]+\./ ) {
+        if ( $on && ( $line =~ /^## (?:[^0-9]*\s)?[0-9]+\./ || ( $line =~ s/\s+$//r ) eq $AAPP::State::LEDGER_HEADING ) ) {
             $on = 0;
         }
         if ($on) {
@@ -124,104 +124,58 @@ sub _changelog_plan_matches
     return 0;
 }
 
-# Usage     : my $valid = _lock_only_added_targets($head_sec4, $index_sec4)
-# Purpose   : Verifies that staged Section 4 edits only append target file lines without changing existing ones.
-# Returns   : 1 if edits are append-only target file checkboxes, 0 otherwise.
-sub _lock_only_added_targets
+# An owner's record of a landed amendment under '### Amendments', and its Target Files line.
+our $OWNER_RECORD_RE = qr/^- R([0-9]+) \S+ · `([^`]+)` · .*\(by (P-[0-9]+), landed `[0-9a-fA-F]+`\)$/;
+our $OWNER_TARGET_RE = qr/^-\s*\[x\]\s*`([^`]+)`\s*->\s*R([0-9]+)\s*\(by\s+(P-[0-9]+)\)$/;
+
+# Usage     : my ($rest, @amends) = _split_amendments($section_text)
+# Purpose   : A §4 text apart from its '### Amendments' subsection (up to the next heading or rule).
+# Returns   : (the other lines joined, the subsection's lines).
+sub _split_amendments
 {
-    my ( $head_sec4, $idx_sec4 ) = @_;
-    my @h_lines = split /\r?\n/, $head_sec4;
-    my @i_lines = split /\r?\n/, $idx_sec4;
-    my $h_idx = 0;
-    my @added;
-    foreach my $line (@i_lines) {
-        if ( $h_idx < scalar(@h_lines) && $line eq $h_lines[$h_idx] ) {
-            $h_idx++;
-        } else {
-            push @added, $line;
+    my ($text) = @_;
+    my ( $in, @rest, @am ) = (0);
+    foreach my $line ( split( /\r?\n/, $text ) ) {
+        if ( $line =~ /^###? / || $line =~ /^---\s*$/ ) {
+            $in = ( $line =~ s/\s+$//r ) eq $AAPP::State::AMENDS_HEADING ? 1 : 0;
+            next if $in;
         }
+        push @{ $in ? \@am : \@rest }, $line;
     }
-    return 0 unless $h_idx == scalar(@h_lines) && @added;
-    foreach my $l (@added) {
-        return 0 unless $l =~ /^\s*-\s*\[[ xX]\]\s*`([^`]+)`/;
-    }
-    return 1;
+    return ( join( "\n", @rest ), @am );
 }
 
-# Usage     : my $valid = _lock_only_amendment_lines($head_sec4, $idx_sec4, $staged, $idx_content, \@staged_files)
-# Purpose   : Verifies that Section 4 changes only add landed amendment lines to an owner plan (P-129).
-# Returns   : 1 if all added lines are valid landed amendment records verified against staged amendments member, 0 otherwise.
-sub _lock_only_amendment_lines
+# Usage     : my $valid = _lock_amendments_only($head_sec4, $idx_sec4)
+# Purpose   : §4 changed by amendment records only (P-130): entries under '### Amendments' (deviations,
+#             a plan's own requests and their states, an owner's landed records), and Target Files lines
+#             '- [x] `<path>` -> R<n> (by P-<id>)' whose record is there too. No deviation or record is
+#             taken away; the rest of §4 is as it was.
+# Returns   : 1 or 0.
+sub _lock_amendments_only
 {
-    my ( $head_sec4, $idx_sec4, $staged, $idx_content, $staged_files ) = @_;
-    my @h_lines = split /\r?\n/, $head_sec4;
-    my @i_lines = split /\r?\n/, $idx_sec4;
-    my $h_idx = 0;
-    my @added;
-    foreach my $line (@i_lines) {
-        if ( $h_idx < scalar(@h_lines) && $line eq $h_lines[$h_idx] ) {
-            $h_idx++;
+    my ( $head_sec4, $idx_sec4 ) = @_;
+    my ( $h_rest, @h_am ) = _split_amendments($head_sec4);
+    my ( $i_rest, @i_am ) = _split_amendments($idx_sec4);
+    my @h = split( /\n/, $h_rest );
+    my ( $hi, @added ) = (0);
+    foreach my $line ( split( /\n/, $i_rest ) ) {
+        if ( $hi < @h && $line eq $h[$hi] ) {
+            $hi++;
         } else {
             push @added, $line;
         }
     }
-    return 0 unless $h_idx == scalar(@h_lines) && @added;
-
-    my $pid = '';
-    if ( $idx_content =~ /^\*\s+\*\*Plan ID:\*\*\s*(P-[0-9]+)/m ) {
-        $pid = $1;
+    return 0 if $hi != @h;
+    my %record = map { $_ =~ $OWNER_RECORD_RE ? ( "$1|$2|$3" => 1 ) : () } @i_am;
+    foreach my $line ( grep { $_ !~ /^\s*$/ } @added ) {
+        return 0 if $line !~ $OWNER_TARGET_RE || !$record{"$2|$1|$3"};
     }
-    my $gid = '';
-    if ( $idx_content =~ /^#\s+.*?Group\s+Plan/m ) {
-        $gid = $pid;
-    } elsif ( $idx_content =~ /^\*\s+\*\*Group:\*\*\s*(P-[0-9]+)/m ) {
-        $gid = $1;
+    foreach my $line ( grep { $_ !~ /^\s*$/ } @i_am ) {
+        return 0 if $line !~ /^- \*\*DEV-[0-9]+\*\* / && !defined AAPP::State::parse_request($line) && $line !~ $OWNER_RECORD_RE;
     }
-    return 0 unless $pid ne '' && $gid ne '';
-
-    my $ac = '';
-    foreach my $f (@$staged_files) {
-        next if $f eq $staged;
-        my ( $ok, $ic ) = AAPP::Paths::git_capture( 'show', ":$f" );
-        next unless $ok && defined $ic && $ic ne '';
-        if ( $ic =~ /^\*\s+\*\*Kind:\*\*\s+amendments\b/m && $ic =~ /^\*\s+\*\*Group:\*\*\s*\Q$gid\E\b/m ) {
-            $ac = $ic;
-            last;
-        }
-    }
-    return 0 unless $ac ne '';
-
-    foreach my $l (@added) {
-        $l =~ s/^\s+|\s+$//g;
-        next if $l eq '' || $l eq '### Amendments';
-        my ( $req_n, $req_path ) = ( '', '' );
-        if ( $l =~ /^-\s*\[x\]\s*`([^`]+)`\s*->\s*R([0-9]+)\s*\(by\s+P-[0-9]+\)$/ ) {
-            ( $req_path, $req_n ) = ( $1, $2 );
-        } elsif ( $l =~ /^-\s*R([0-9]+)\s+[0-9-]+\s*·\s*`([^`]+)`\s*·.*\(by\s+P-[0-9]+,\s*landed\s*`[0-9a-fA-F]+`\)$/ ) {
-            ( $req_n, $req_path ) = ( $1, $2 );
-        } else {
-            return 0;
-        }
-        return 0 unless $req_n ne '' && $req_path ne '';
-
-        my $found = 0;
-        foreach my $aline ( split( /\n/, $ac ) ) {
-            if ( $aline =~ /^-\s*\*\*R\Q$req_n\E\*\*\s+.*?—\s*landed\s*`[0-9a-fA-F]+`/ ) {
-                if ( $aline =~ /`\Q$req_path\E`/ ) {
-                    my $owner = '';
-                    if ( $aline =~ /·\s*for\s*(P-[0-9]+)/ ) {
-                        $owner = $1;
-                    } elsif ( $aline =~ /^-\s*\*\*R[0-9]+\*\*\s+[^·]+·\s*(P-[0-9]+)/ ) {
-                        $owner = $1;
-                    }
-                    if ( $owner eq $pid ) {
-                        $found = 1;
-                        last;
-                    }
-                }
-            }
-        }
-        return 0 unless $found;
+    my %now = map { $_ => 1 } @i_am;
+    foreach my $line ( grep { $_ !~ /^\s*$/ && !defined AAPP::State::parse_request($_) } @h_am ) {
+        return 0 if !$now{$line};
     }
     return 1;
 }
@@ -746,40 +700,8 @@ sub run
             my @targets = AAPP::State::plan_target_paths($active_plan_path);
             my @oob     = AAPP::State::plan_oob_paths($active_plan_path);
 
-            # Approved amendments (P-129)
-            my $group = AAPP::State::plan_field( $active_plan_path, 'Group' );
-            my $norm_active = $active_id =~ s/^[pP]-?//r;
-            my $is_grp = AAPP::State::is_group_plan($active_plan_path);
-            if ( ( defined $group && $group ne '' ) || $is_grp ) {
-                my $target_group = ( defined $group && $group ne '' ) ? $group : $active_id;
-                my $norm_group   = $target_group =~ s/^[pP]-?//r;
-                if ( opendir( my $dh_amend, "$plans_dir/current" ) ) {
-                    my @cand = sort grep { /\.md$/ && !/^000-/ } readdir($dh_amend);
-                    closedir($dh_amend);
-                    foreach my $cand_file (@cand) {
-                        my $af = "$plans_dir/current/$cand_file";
-                        my $af_kind = AAPP::State::plan_field( $af, 'Kind' ) // '';
-                        next unless $af_kind eq 'amendments' || $cand_file =~ /-amendments\.md$/;
-                        my $af_group = AAPP::State::plan_field( $af, 'Group' ) // '';
-                        my $norm_afg = $af_group =~ s/^[pP]-?//r;
-                        if ( $af_group eq $target_group || ( $norm_afg ne '' && $norm_afg eq $norm_group ) ) {
-                            if ( open( my $afh, '<:encoding(UTF-8)', $af ) ) {
-                                while ( my $l = <$afh> ) {
-                                    if ( $l =~ /^\s*-\s*\*\*R[0-9]+\*\*\s+[^·]+·\s*([^·]+)·\s*`([^`]+)`\s*·.*?—\s*approved/i ) {
-                                        my ( $req, $p ) = ( $1, $2 );
-                                        $req =~ s/^\s+|\s+$//g;
-                                        my $norm_req = $req =~ s/^[pP]-?//r;
-                                        if ( $req eq $active_id || $norm_req eq $norm_active ) {
-                                            push @targets, $p;
-                                        }
-                                    }
-                                }
-                                close($afh);
-                            }
-                        }
-                    }
-                }
-            }
+            # The files the plan's approved requests grant (P-130: the one reader)
+            push @targets, AAPP::State::granted_paths($active_plan_path);
 
             # Boundary checks on staged files
             foreach my $staged (@staged_files) {
@@ -846,25 +768,32 @@ sub run
         my $head_sec4 = _extract_plan_section( $head_content, 4 );
         my $idx_sec4  = _extract_plan_section( $idx_content,  4 );
 
+        # The Decisions lines this commit adds to a group plan's own ledger (P-130)
+        my $is_group = $head_content =~ /^#\s+.*?Group\s+Plan/m ? 1 : 0;
+        my %h_lines  = map { $_ => 1 } split( /\r?\n/, $head_content );
+        my @added_d  = $is_group ? grep { !$h_lines{$_} && /^- \*\*D[0-9]+\*\* / } split( /\r?\n/, $idx_content ) : ();
+
+        # A group plan's §2 changes with a Decisions line naming its heading
+        my $sec2_ok = $head_sec2 eq $idx_sec2;
+        if ( !$sec2_ok && $is_group ) {
+            my ($h2) = $idx_sec2 =~ /^## (?:[^0-9\n]*\s)?2\.\s*(.+?)\s*$/m;
+            $sec2_ok = defined $h2 && grep { /· § (?:2\.\s*)?\Q$h2\E ·/ } @added_d;
+        }
         my $design_violation = '';
-        if ( $head_sec2 ne $idx_sec2 ) {
+        if ( !$sec2_ok ) {
             $design_violation = 'Section 2 (Technical Blueprint)';
         }
         if ( $head_sec4 ne $idx_sec4 ) {
             $design_violation = $design_violation ne '' ? "$design_violation and Section 4 (Blast Radius & System Boundaries)" : 'Section 4 (Blast Radius & System Boundaries)';
         }
 
-        # Amendment lines and added targets exemptions
-        if ( $head_sec4 ne $idx_sec4 && $head_sec2 eq $idx_sec2 ) {
-            if ( $idx_content =~ /^\*\s+\*\*Kind:\*\*\s+amendments\b/m && _lock_only_added_targets( $head_sec4, $idx_sec4 ) ) {
-                $design_violation = '';
-            } elsif ( _lock_only_amendment_lines( $head_sec4, $idx_sec4, $staged, $idx_content, \@staged_files ) ) {
-                $design_violation = '';
-            }
+        # Amendment records are not design (P-130)
+        if ( $head_sec4 ne $idx_sec4 && $sec2_ok && _lock_amendments_only( $head_sec4, $idx_sec4 ) ) {
+            $design_violation = '';
         }
 
         # Group plan Architecture & Codemap check
-        if ( $head_content =~ /^#\s+.*?Group\s+Plan/m ) {
+        if ($is_group) {
             my ( $h_fences, $h_out ) = _lock_group_fences($head_content);
             my ( $i_fences, $i_out ) = _lock_group_fences($idx_content);
             if ( $h_out ne $i_out ) {
@@ -878,23 +807,8 @@ sub run
                     }
                 }
                 if (@changed_sec) {
-                    # Check if Decisions lines exist in staged amendments member
-                    my $gid = _with_temp_plan( $head_content, sub { AAPP::State::plan_id($_[0]) // '' } );
-                    my $approved_decisions = '';
-                    foreach my $other (@staged_files) {
-                        next if $other eq $staged;
-                        # Query staged index content of other candidate member
-                        my ( $other_i_ok, $ic ) = AAPP::Paths::git_capture('show', ":$other");
-                        next unless $other_i_ok && defined $ic && $ic =~ /^\*\s+\*\*Kind:\*\*\s+amendments\b/m;
-                        my $og = _with_temp_plan( $ic, sub { AAPP::State::plan_field( $_[0], 'Group' ) // '' } );
-                        next unless $og eq $gid;
-                        # Query HEAD content of other candidate member
-                        my ( $other_h_ok, $head_other ) = AAPP::Paths::git_capture('show', "HEAD:$other");
-                        $head_other //= '';
-                        my %h_lines    = map { $_ => 1 } split( /\r?\n/, $head_other );
-                        my @added      = grep { !$h_lines{$_} } split( /\r?\n/, $ic );
-                        $approved_decisions .= join( "\n", @added ) . "\n";
-                    }
+                    # Each changed section needs its Decisions line added to the group's own ledger (P-130)
+                    my $approved_decisions = join( "\n", @added_d ) . "\n";
                     my @missing;
                     foreach my $cs (@changed_sec) {
                         my $clean_cs = $cs =~ s/^#+\s*//r;
@@ -903,7 +817,7 @@ sub run
                         }
                     }
                     if (@missing) {
-                        $design_violation = ( $design_violation ne '' ? "$design_violation and " : '' ) . "the group's ## Architecture & Codemap (no Decisions line in its amendments member for: " . join( ', ', @missing ) . ")";
+                        $design_violation = ( $design_violation ne '' ? "$design_violation and " : '' ) . "the group's ## Architecture & Codemap (no Decisions line in its Amendments Ledger for: " . join( ', ', @missing ) . ")";
                     }
                 }
             }

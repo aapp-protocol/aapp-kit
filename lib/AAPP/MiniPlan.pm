@@ -60,6 +60,15 @@ sub mini
     return \%m;
 }
 
+# Usage     : my $m = amendment('P-111', 125)
+# Purpose   : The mini plan of request R<n> of a ledger (the group plan, or a plan in no group).
+# Returns   : As mini.
+sub amendment
+{
+    my ( $ledger_id, $n ) = @_;
+    return mini( 'amendment', ( $ledger_id =~ s/^P-/P/r ) . "-R$n" );
+}
+
 # Usage     : my $m = of_name('fix-221.md')   /   of_name('current/amend-P111-R125.md')
 # Purpose   : The mini plan a file name (or path) stands for.
 # Returns   : As mini, or undef when the name is no mini plan's.
@@ -197,6 +206,36 @@ sub worktree
     if ( AAPP::Plan::link_kit( $wt, $label, $from ) != RETURN_OK ) {
         AAPP::Paths::git_capture( 'worktree', 'remove', '--force', $wt );
         AAPP::Paths::git_capture( 'branch', '-D', $m->{branch} );
+        return;
+    }
+    return $wt;
+}
+
+# Usage     : my $wt = open_plan($plans_dir, $m, 'feature/x', 'Amendment', \@head, $note, @entries)
+# Purpose   : Opens a mini plan: its worktree cut from the branch it lands on, its file in current/ with
+#             Base and Worktree recorded, and its binding in the worktree. The caller commits the file.
+# Returns   : The worktree path, or undef after an [ ERROR ] line, nothing left behind.
+sub open_plan
+{
+    my ( $plans, $m, $from, $label, $head, $note, @entries ) = @_;
+    require AAPP::Plan;
+    my $wt = worktree( $m, $from, $label );
+    if ( !defined $wt ) {
+        return;
+    }
+    my $mp = "$plans/$m->{file_rel}";
+    my ( undef, $short ) = AAPP::Paths::git_capture( 'rev-parse', '--short', $m->{branch} );
+    my ( undef, $buf )   = AAPP::Paths::git_capture( '-C', $wt, 'rev-parse', '--git-path', 'aapp_active_plan' );
+    chomp( $short, $buf );
+    $buf = "$wt/$buf" if $buf !~ m{^/};
+    my $ok = write_file( $mp, $head, $note, @entries ) == RETURN_OK
+        && AAPP::Plan::write_plan_field( $mp, 'Base', "`$short` ($from)", 'Status' ) == RETURN_OK
+        && AAPP::Plan::write_plan_field( $mp, 'Worktree', "$m->{wt_rel} ($m->{branch})", 'Base' ) == RETURN_OK
+        && AAPP::Plan::write_active_buffer( $m->{binding}, $buf ) == RETURN_OK;
+    if ( !$ok ) {
+        unlink($mp);
+        drop_worktree( $wt, $m->{branch} );
+        AAPP::Logger::print_msg( 'ERROR', "$m->{label}'s mini plan could not be written; $m->{wt_rel} is removed." );
         return;
     }
     return $wt;

@@ -45,19 +45,18 @@ g2="$(draft_group g-two)"; g2f="$(plan_file "$g2")"; mod="$(git rev-parse --shor
 out2="$(aapp start "$g2" base module/x 2>&1)"; rc2=$?
 if [ "$rc" -eq 0 ] && [ "$(fb_of "$g1")" = "feature/g-one" ] && [ "$(git rev-parse --short feature/g-one)" = "$dev" ] && \
    grep -qxF "* **Base:** \`$dev\` (develop)" "$g1f" && status_of "$g1f" | grep -q '⚡ In Development' && \
-   [ "$(git worktree list | wc -l)" = "$((nwt + 2))" ] && [ -z "$(buffer)" ] && \
+   [ "$(git worktree list | wc -l)" = "$nwt" ] && [ -z "$(buffer)" ] && \
    [ "$rc2" -eq 0 ] && [ "$(git rev-parse --short feature/g-two)" = "$mod" ] && grep -qxF "* **Base:** \`$mod\` (module/x)" "$g2f"; then
   ok "test_group_start_cuts_feature_branch_from_parent"
 else
   bad "test_group_start_cuts_feature_branch_from_parent" "rc=$rc/$rc2 out=$out | $out2"
 fi
-# P-101: the group's start greenlights and starts its amendments member, in its own worktree.
-a1f="$(ls .plans/current/P*-g-one-amendments.md 2>/dev/null | head -n 1)"
-if [ -n "$a1f" ] && status_of "$a1f" | grep -q '⚡ In Development' && grep -q '^\* \*\*Worktree:\*\* ' "$a1f" && \
-   git worktree list | grep -q "g-one-amendments" && echo "$out" | grep -qF "in its own worktree"; then
-  ok "test_group_start_starts_amendments_member"
+# P-130: the group's start provisions no worktree; the group plan carries its ledger.
+if [ -z "$(ls .plans/current/ | grep -- '-amendments\.md$')" ] && ! git worktree list | grep -q "amendments" && \
+   grep -qx '## 📋 Amendments Ledger' "$g1f" && grep -qx '### Scope Requests' "$g1f"; then
+  ok "test_group_start_provisions_no_worktree"
 else
-  bad "test_group_start_starts_amendments_member" "a1f=$a1f out=$out"
+  bad "test_group_start_provisions_no_worktree" "out=$out worktrees=$(git worktree list | tr '\n' ' ')"
 fi
 
 g3="$(draft_group g-three)"; g3f="$(plan_file "$g3")"; before="$(cksum < "$g3f")"
