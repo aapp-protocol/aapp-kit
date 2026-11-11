@@ -8,7 +8,7 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** 📝 Refining
+* **Status:** 🔷 Frozen
 * **Base:** `abf3003` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P154 (plan/P154-fix-mini-plan-via-open-plan)
 * **Commits:** `aff9fcb` (plan/P154-fix-mini-plan-via-open-plan), `3a50250` (plan/P154-fix-mini-plan-via-open-plan)
@@ -107,6 +107,7 @@ Side effect fixed on the way: when the issue-row update fails after the worktree
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-11:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-11:** Plan frozen and activated into ⚡ In Development via freeze-start.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-11:** Plan initialized from `pickup.md`.
