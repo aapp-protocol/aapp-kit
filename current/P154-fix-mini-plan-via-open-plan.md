@@ -11,7 +11,7 @@
 * **Status:** ⚡ In Development
 * **Base:** `abf3003` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P154 (plan/P154-fix-mini-plan-via-open-plan)
-* **Commits:** `aff9fcb` (plan/P154-fix-mini-plan-via-open-plan), `3a50250` (plan/P154-fix-mini-plan-via-open-plan)
+* **Commits:** `aff9fcb` (plan/P154-fix-mini-plan-via-open-plan), `3a50250` (plan/P154-fix-mini-plan-via-open-plan), `95527f8` (plan/P154-fix-mini-plan-via-open-plan)
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
