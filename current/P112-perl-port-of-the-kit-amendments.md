@@ -121,19 +121,19 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R23** 2026-10-23 · P-126 · — · P-116 to P-125 name t/core/<name>.t, t/verb/<verb>.t and lib/AAPP/Tests.pm instead of tests/AAPP/, because of the P-126 re-scope (R19–R21); P-121 adds that the install ships no tests, as tests run from a kit checkout; P-111 §3 member lines follow (its Architecture & Codemap: D4–D7) — applied
 - **R24** 2026-10-23 · P-111 · — · new member P-130 (amendments ledger in Perl), after P-120: the review of P-129 found the owner of a request unenforced, its why optional, approvals invisible to start and to other groups' ledgers, and the ledger's worktree unneeded; built once in Perl, the bash kit keeps P-129 — applied
 - **R25** 2026-10-23 · P-123 · `lib/AAPP/Tests.pm` · lib_call passes { stdin => text } to a Perl function too (its fork reads /dev/null): plan_states tests read a Status line from stdin ('-'), as the bash suite does · for P-126 — closed · landed `0b972a4`
-- **R26** 2026-10-23 · P-123 · — approved (Lorand Veres)
-- **R27** 2026-10-23 · P-123 · — approved (Lorand Veres)
-- **R28** 2026-10-23 · P-123 · — approved (Lorand Veres)
+- **R26** 2026-10-23 · P-123 · — closed · unused
+- **R27** 2026-10-23 · P-123 · — closed · unused
+- **R28** 2026-10-23 · P-123 · — closed · unused
 - **R29** 2026-10-23 · P-123 · `lib/AAPP/Tests.pm` · %LIBRARIES gains aapp_lib => lib/aapp-lib.sh: the issue_ledger writers (ledger_set_cell, ledger_archive_row, ledger_set_archive_commit, ledger_relink, roadmap_prune) are still bash until P-117 ports the issue lane; their tests call them through lib_call's bash route, as P-126 §2.1.9 foresees · for P-126 — closed · landed `3330ff2`
 - **R30** 2026-10-23 · P-123 · `lib/docs/verbs/draft.md` · lib/docs/verbs/draft.md names tests/aapp_lib_test.sh::test_subject_max_len, which P-123 deleted: the line points at t/core/aapp_lib.t and says a value that is not a number is refused (R27) — closed · landed `c282704`
 - **R31** 2026-10-23 · P-123 · `lib/docs/verbs/draft.md` · lib/docs/verbs/draft.md drops the test_subject_max_len line R30 repointed: a verb contract names t/verb/ files only (the engine refuses t/core/ there), and lib/docs/core/aapp_lib.md already names t/core/aapp_lib.t::test_subject_max_len — closed · landed `5fd4f62`
-- **R32** 2026-10-23 · P-123 · — approved (Lorand Veres)
+- **R32** 2026-10-23 · P-123 · — closed · unused
 - **R33** 2026-10-23 · P-123 · `lib/AAPP/Tests.pm` · AAPP::Tests gains in_dir($dir, $code): runs test code with another directory as cwd and returns to the test's own, dying with the code's error; Phase 2 suites (notes, integrate, install, sync, release) run aapp and git in a second clone or remote, and issue_ledger.t's private copy moves there (one helper, reused) · for P-126 — closed · landed `92293ab`
-- **R34** 2026-10-23 · P-123 · — approved (Lorand Veres)
+- **R34** 2026-10-23 · P-123 · — closed · unused
 - **R35** 2026-10-23 · P-123 · `lib/docs/verbs/refine.md` · lib/docs/verbs/refine.md drops its three tests/hooks_test.sh lines (pre-refine veto, on-refine failure, post-refine payload): P-123 deleted that suite, a verb contract names t/verb/ files only, and lib/docs/core/hooks.md names the same three tests in t/core/hooks.t — closed · landed `5e2fe63`
 - **R36** 2026-10-23 · P-123 · `lib/docs/verbs/matrix.md` · lib/docs/verbs/matrix.md line 'Broader coverage ... tests/matrix_test.sh' points at t/core/matrix.t: P-123 ported and deleted that suite — closed · landed `1984a0a`
 - **R37** 2026-10-23 · P-123 · `lib/docs/verbs/done.md` · lib/docs/verbs/done.md drops its nine tests/integrate_test.sh lines (integration on done): P-123 ported and deleted that suite, a verb contract names t/verb/ files only, and lib/docs/core/integrate.md names the same tests in t/core/integrate.t — closed · landed `ec6839d`
-- **R38** 2026-10-23 · P-123 · — approved (Lorand Veres)
+- **R38** 2026-10-23 · P-123 · — closed · unused
 - **R39** 2026-10-24 · P-111 · — · new member P-131 (lifecycle governance: an outside program approves freeze, start, done and abort per aapp.governance mode, mode-aware CLI messages, yield rules in the lifecycle skills), 13th after P-119: the twiat run showed an agent chaining draft, freeze, start and done without yielding to the developer; P-119 creates the AAPP::Cmd::Plan it extends — applied
 - **R40** 2026-10-24 · P-111 · — · new member P-132 (layered configuration: system and user main.conf above the repository's git config, a higher level always winning, allow-listed administrative keys only, read and never written by the kit), 6th after P-123 and before P-131: settings that bind the agent, such as P-131's governance mode and handler, need a place the agent cannot change; decided with the developer in the P-131 review — applied
 - **R41** 2026-10-24 · P-123 · `lib/AAPP/Tests.pm` · the test sandbox also drops REPO_ROOT and PLANS_DIR: aapp exports REPO_ROOT to the hooks it runs, so under the pre-done gate the bash ledger writers in t/core/issue_ledger.t acted on the real project's .plans ledgers instead of the fixture (7 failures; nothing written only because the ids did not match). The sandbox keeps dropping GIT_* and AAPP_* and adds these two exact names · for P-126 — closed · landed `e83d584`
@@ -152,19 +152,19 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R54** 2026-10-28 · P-138 · `tests/verb_contracts_test.sh` · verb contract shape check accepts a Perl-tested verb: Run line `t/test-run verb <verb>` as well as `aapp test verb <verb>` (review is the first verb tested only in t/verb/) — closed · landed `1124058`
 - **R55** 2026-10-28 · P-138 · § 3. Members & Order · member scope lines from P-138: P-118 status shows 'fixes <done>/<total>' for a plan with review fixes (AAPP::Review::counts); P-119 done refuses open review items through AAPP::Review::gate (then the review line leaves .agents/hooks/test-gate.sh) and plan draft records a plan drafted from a topic RFC with AAPP::Rfc::link_plan — refused: replaced by R57
 - **R56** 2026-10-28 · P-138 · `docs/reference/14-agent-skills-and-slash-commands.md` · the /aapp-review skill row in the skills page: P-138 names docs/reference/19-skills-and-slash-commands.md, which P-143 merged into page 14 — closed · landed `1124058`
-- **R57** 2026-10-28 · P-138 · § 3. Members & Order · replaces R55: P-118 status shows 'fixes <done>/<total>' for a plan with review fixes (AAPP::Review::counts); P-119 done refuses open review items through AAPP::Review::gate, and the review line then leaves .agents/hooks/test-gate.sh — approved (Lorand Veres)
-- **R58** 2026-10-28 · P-138 · § Architecture & Codemap · Architecture & Codemap for P-138: CODEMAP lists lib/AAPP/Review.pm (a plan's review §7/§8: findings, fixes, the owner rule, the amendment check, counts, gate) and lib/AAPP/Runner/Review.pm with its words Draft (writes the RFC from templates/rfc-template.md), Flag, Fix, Check; ARCHITECTURE names the review: design through a local RFC, implementation through signed findings in §7 answered in §8, checked before done — approved (Lorand Veres)
+- **R57** 2026-10-28 · P-138 · § 3. Members & Order · replaces R55: P-118 status shows 'fixes <done>/<total>' for a plan with review fixes (AAPP::Review::counts); P-119 done refuses open review items through AAPP::Review::gate, and the review line then leaves .agents/hooks/test-gate.sh — closed · unused
+- **R58** 2026-10-28 · P-138 · § Architecture & Codemap · Architecture & Codemap for P-138: CODEMAP lists lib/AAPP/Review.pm (a plan's review §7/§8: findings, fixes, the owner rule, the amendment check, counts, gate) and lib/AAPP/Runner/Review.pm with its words Draft (writes the RFC from templates/rfc-template.md), Flag, Fix, Check; ARCHITECTURE names the review: design through a local RFC, implementation through signed findings in §7 answered in §8, checked before done — closed · unused
 - **R59** 2026-10-28 · P-138 · `lib/plugins.tsv` · P-15's reserved plugin is renamed aapp-adversarial-review: aapp-review is the /aapp-review skill of the review verb (P-138) — closed · landed `1124058`
 - **R60** 2026-10-28 · P-138 · `t/core/hooks.t` · the reserved-plugin example in test_plugin_registry_listing uses aapp-adversarial-review, the renamed P-15 plugin — closed · landed `1124058`
 - **R61** 2026-10-28 · P-136 · `t/core/test_engine.t` · P-136 engine tests: its Out of Bounds t/core/*.t line also matches this Target File — refused: plan has been refined
 - **R62** 2026-10-28 · P-136 · `t/core/test_repo.t` · P-136 TestRepo tests: its Out of Bounds t/core/*.t line also matches this Target File — refused: plan has been refined
 - **R63** 2026-10-28 · P-136 · — refused: plan has been refined
 - **R64** 2026-10-28 · P-136 · `lib/AAPP/Config.pm` · P-136: issue-state registry (Planned, Incubated) beside the plan states, with issue_status_render, so the seed writes issue rows from it; P-117 extends it — refused: decision moved to plan 117
-- **R65** 2026-10-28 · P-136 · § 3. Members & Order · the %LIBRARIES switch moved from P-136 to P-135: P-136's line drops it, P-135's names it — approved (Lorand Veres)
-- **R66** 2026-10-28 · P-136 · — approved (Lorand Veres)
-- **R67** 2026-10-28 · P-136 · — approved (Lorand Veres)
-- **R68** 2026-10-28 · P-136 · — approved (Lorand Veres)
-- **R69** 2026-10-28 · P-136 · — approved (Lorand Veres)
+- **R65** 2026-10-28 · P-136 · § 3. Members & Order · the %LIBRARIES switch moved from P-136 to P-135: P-136's line drops it, P-135's names it — closed · unused
+- **R66** 2026-10-28 · P-136 · — closed · unused
+- **R67** 2026-10-28 · P-136 · — closed · unused
+- **R68** 2026-10-28 · P-136 · — closed · unused
+- **R69** 2026-10-28 · P-136 · — closed · unused
 - **R70** 2026-10-29 · P-135 · `lib/AAPP/TestRepo.pm` · the seed writes no issue notes; tests of notes seed and check their own — closed · landed `2569dc2`
 - **R71** 2026-10-29 · P-135 · `t/core/test_repo.t` · the seed writes no issue notes; tests of notes seed and check their own — closed · landed `2569dc2`
 - **R72** 2026-10-29 · P-135 · `lib/docs/core/test_repo.md` · the seed writes no issue notes; tests of notes seed and check their own — closed · landed `2569dc2`
@@ -207,7 +207,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R109** 2026-11-04 · P-119 · `tests/verbs/freeze-start.sh` · freeze-start test: the uncommitted-edit hint may name aapp plan commit — closed · landed `f6cf3eb`
 - **R110** 2026-11-04 · P-119 · `tests/verbs/done.sh` · done test: the matrix-row check leaves; done prunes the plans queue instead — closed · landed `f6cf3eb`
 - **R111** 2026-11-04 · P-119 · `t/core/integrate.t` · integrate tests accept 'aapp plan done P-54 integrate' and match 'held by PID' — closed · landed `f6cf3eb`
-- **R112** 2026-11-04 · P-119 · § 3. Members & Order · Members & Order: P-147 (leftover cleanup) runs after P-125, P-130, P-142 and before P-122 — approved (Lorand Veres)
+- **R112** 2026-11-04 · P-119 · § 3. Members & Order · Members & Order: P-147 (leftover cleanup) runs after P-125, P-130, P-142 and before P-122 — closed · unused
 - **R113** 2026-11-04 · P-119 · `lib/AAPP/Tests.pm` · verb_call runs a plan short form (draft, tdd, freeze, start, freeze-start, done, active, plan-status) through AAPP::Runner::Plan; they and plan leave @BASH_VERBS — closed · landed `f6cf3eb`
 - **R114** 2026-11-04 · P-119 · `t/core/integrate.t` · integrate.t hook.dispatch checks name the event as step, not name (name is the handler) — closed · landed `f6cf3eb`
 - **R115** 2026-11-04 · P-119 · `lib/AAPP/HookDispatcher.pm` · hook.dispatch status: a failing gate handler is veto for pre-* and failed for on-* (the handler did the step and failed) — closed · landed `f6cf3eb`
