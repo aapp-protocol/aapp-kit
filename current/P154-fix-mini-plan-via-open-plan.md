@@ -90,6 +90,7 @@ Side effect fixed on the way: when the issue-row update fails after the worktree
 - [ ] `lib/AAPP/Issue.pm` -> `mini_head`; `write_mini` uses it.
 - [ ] `lib/AAPP/Runner/Issue/Fix.pm` -> `_start` through `open_plan`; cleanup on failure.
 - [ ] `tests/verbs/issue.fixes.sh` -> failed-start cleanup case.
+- [ ] `lib/docs/verbs/issue.md` -> names the failed-start cleanup test.
 - [ ] `.agents/CODEMAP.md` -> `mini_head`.
 - [ ] `ARCHITECTURE.md` -> fix lane opens via `open_plan`, if it names the inline steps.
 
