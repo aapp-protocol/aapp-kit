@@ -440,6 +440,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R142** 2026-11-06 · P-130 · `lib/docs/core/test_repo.md` · test_repo contract: 36 seeded plans, groups carry their ledger (P-130) — closed · landed `3590970`
 - **R143** 2026-11-06 · P-130 · `lib/docs/verbs/draft.md` · draft contract: the strict-mode join test line (P-130) — closed · landed `3590970`
 - **R144** 2026-11-06 · P-130 · § 📂 3. Global Structural Mapping · the retired amendments template leaves the structural map (P-130) — applied
+- **R145** 2026-11-11 · P-121 · `lib/docs/verbs/pause.md` · pause, resume and unpause verb contract, written before the port (P-121 Task 0.1) — pending
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
