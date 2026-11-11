@@ -2,6 +2,7 @@
 
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #223 | `Low` | `CORE` | 2026-11-11 | 2026-11-11 | `abf3003` | the aapp.amendmentApprovalRequired default is declared in AAPP::Constants |  |
 | #221 | `Medium` | `BUG` | 2026-11-06 | 2026-11-06 | `c8ba698` | plan start ignores an amendments member's Target Files line whose request is closed |  |
 | #217 | `Medium` | `BUG` | 2026-11-05 | 2026-11-05 | `e22627b` | the hook dispatcher decodes a handler's output before printing it on a UTF-8 stream |  |
 | #212 | `High` | `CORE` | 2026-11-01 | 2026-11-01 | `772eb40` | aapp test is listed under setup, not as a daily verb; the rules-file check finds skills in the CLI Reference table; unblocks P-117 |  |
