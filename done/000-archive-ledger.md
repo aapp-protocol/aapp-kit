@@ -3,6 +3,7 @@
 ## 🏷️ Shipped Releases
 | Release | Release Date | Tag Ledger | Plans | Issues | Verification Commit | Impact Summary |
 | :--- | :--- | :--- | :---: | :---: | :--- | :--- |
+| 2026-11-11 | `P-154` | [`P154-fix-mini-plan-via-open-plan.md`](P154-fix-mini-plan-via-open-plan.md) | #222 | `964e0fb` | Fix Mini Plan Via Open Plan |
 | 2026-11-11 | `P-112` | [`P112-perl-port-of-the-kit-amendments.md`](P112-perl-port-of-the-kit-amendments.md) | none | `6649edb` | Perl Port Of The Kit Amendments (retired by P-130) |
 | 2026-11-11 | `P-130` | [`P130-perl-amendments-ledger.md`](P130-perl-amendments-ledger.md) | none | `3590970` | Perl Amendments Ledger |
 | 2026-11-06 | `P-150` | [`P150-miniplan-module.md`](P150-miniplan-module.md) | none | `5ca2cbb` | Miniplan Module |

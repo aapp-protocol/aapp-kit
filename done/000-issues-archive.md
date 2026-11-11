@@ -2,6 +2,7 @@
 
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #222 | `Low` | `CORE` | 2026-11-06 | 2026-11-11 | `964e0fb` | [P-154](P154-fix-mini-plan-via-open-plan.md) - Fix Mini Plan Via Open Plan |  |
 | #223 | `Low` | `CORE` | 2026-11-11 | 2026-11-11 | `abf3003` | the aapp.amendmentApprovalRequired default is declared in AAPP::Constants |  |
 | #221 | `Medium` | `BUG` | 2026-11-06 | 2026-11-06 | `c8ba698` | plan start ignores an amendments member's Target Files line whose request is closed |  |
 | #217 | `Medium` | `BUG` | 2026-11-05 | 2026-11-05 | `e22627b` | the hook dispatcher decodes a handler's output before printing it on a UTF-8 stream |  |
