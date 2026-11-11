@@ -2,7 +2,7 @@
 * **Created:** 2026-11-11 | **Last Refined:** 2026-11-11
 * **Target Issue / Milestone:** #222
 * **Plan ID:** P-154
-* **Changelog:** Changed: Fix Mini Plan Via Open Plan
+* **Changelog:** Changed: issue fixes open their mini plan through AAPP::MiniPlan::open_plan
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
@@ -39,12 +39,17 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+`Fix::_start` opens its mini plan inline: worktree, file, Base and Worktree fields, active buffer. `AAPP::MiniPlan::open_plan` (P-150) does the same steps, so the fix lane keeps a second copy. This plan routes the fix lane through `open_plan` (one implementation, reused).
+
+Side effect fixed on the way: when the issue-row update fails after the worktree is made, `_start` leaves the worktree behind; the new path removes it.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+- `AAPP::Issue::mini_head($n, $text)`: returns `([head lines], note)` for the fix mini plan; `write_mini` uses it.
+- `Fix::_start`: `open_plan($plans, $m, $fixbr, 'Issue', mini_head($n, ''), @entries)` replaces `worktree()`, `write_mini`, the Base/Worktree writes and the buffer write. The Group field is still written after it.
+- On a failed issue-row update: `unlink` the mini plan file and `drop_worktree($gwt, $m->{branch})` before unlocking.
+- Draft diff: 32 changed lines (Issue.pm +11/−6, Fix.pm +4/−11), kept outside the repo.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
@@ -57,12 +62,13 @@
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
 ### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+- [ ] Task 1.1: Add `mini_head` to `AAPP::Issue`; `write_mini` uses it.
 
 ### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+- [ ] Task 2.1: `Fix::_start` opens the mini plan through `AAPP::MiniPlan::open_plan`; drop the inline steps.
+- [ ] Task 2.2: On a failed issue-row update, remove the mini plan file and its worktree.
+- [ ] Task 2.3: Update `_start`'s header comment.
+- [ ] Task 2.4: Test: a failed issue-row update leaves no `.workspace/fix-<n>` and no `fix/<n>` branch.
 
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: Run automated test suites and verify edge cases.
@@ -80,19 +86,21 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/Issue.pm` -> `mini_head`; `write_mini` uses it.
+- [ ] `lib/AAPP/Runner/Issue/Fix.pm` -> `_start` through `open_plan`; cleanup on failure.
+- [ ] `tests/verbs/issue.fixes.sh` -> failed-start cleanup case.
+- [ ] `.agents/CODEMAP.md` -> `mini_head`.
+- [ ] `ARCHITECTURE.md` -> fix lane opens via `open_plan`, if it names the inline steps.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/MiniPlan.pm` -> `open_plan` is used as it is.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
