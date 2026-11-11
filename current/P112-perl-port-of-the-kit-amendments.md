@@ -226,19 +226,19 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R128** 2026-11-05 · P-131 · `lib/AAPP/Tests.pm` · governance gate assertions — refused: withdrawn
 - **R129** 2026-11-06 · P-150 · `lib/AAPP/Tests.pm` · register miniplan in %LIBRARIES and %POOLS for t/core/miniplan.t (P-150 Task 3.2) — refused: not needed: the tests use perl_call
 - **R130** 2026-11-06 · P-150 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · AAPP::MiniPlan module entry in the lib/ module list (P-150 Task 3.3) — applied
-- **R131** 2026-11-06 · P-130 · `t/core/pre-commit.t` · the lock test's decision line moves into the group ledger (P-130) — committed
-- **R132** 2026-11-06 · P-130 · `t/core/output_json.t` · a group lists its members without an amendments member (P-130) — committed
-- **R133** 2026-11-06 · P-130 · `lib/docs/core/output_json.md` · test line: a group's members without an amendments member (P-130) — committed
-- **R134** 2026-11-06 · P-130 · `t/core/test_repo.t` · the fixture group carries its ledger, no amendments member (P-130) — committed
-- **R135** 2026-11-06 · P-130 · `t/verb/review.t` · fix done reads the group ledger's requests (P-130) — committed
-- **R136** 2026-11-06 · P-130 · `lib/docs/verbs/review.md` · fix done reads the group ledger (P-130) — committed
-- **R137** 2026-11-06 · P-130 · `tests/verbs/plan-status.sh` · plan-status <amend-id> leaves; requests via plan amend group status (P-130) — committed
-- **R138** 2026-11-06 · P-130 · `tests/verbs/issue.branch.sh` · a group has no amendments member to archive (P-130) — approved (Lorand Veres)
-- **R139** 2026-11-06 · P-130 · `lib/docs/verbs/status.md` · the waiting-requests line names the group ledger (P-130) — committed
-- **R140** 2026-11-06 · P-130 · `lib/docs/verbs/draft.md` · a group is drafted with its ledger, no amendments member (P-130) — committed
-- **R141** 2026-11-06 · P-130 · `t/core/integrate.t` · the group done fixture drops its amendments member step (P-130) — committed
-- **R142** 2026-11-06 · P-130 · `lib/docs/core/test_repo.md` · test_repo contract: 36 seeded plans, groups carry their ledger (P-130) — committed
-- **R143** 2026-11-06 · P-130 · `lib/docs/verbs/draft.md` · draft contract: the strict-mode join test line (P-130) — committed
+- **R131** 2026-11-06 · P-130 · `t/core/pre-commit.t` · the lock test's decision line moves into the group ledger (P-130) — closed · landed `3590970`
+- **R132** 2026-11-06 · P-130 · `t/core/output_json.t` · a group lists its members without an amendments member (P-130) — closed · landed `3590970`
+- **R133** 2026-11-06 · P-130 · `lib/docs/core/output_json.md` · test line: a group's members without an amendments member (P-130) — closed · landed `3590970`
+- **R134** 2026-11-06 · P-130 · `t/core/test_repo.t` · the fixture group carries its ledger, no amendments member (P-130) — closed · landed `3590970`
+- **R135** 2026-11-06 · P-130 · `t/verb/review.t` · fix done reads the group ledger's requests (P-130) — closed · landed `3590970`
+- **R136** 2026-11-06 · P-130 · `lib/docs/verbs/review.md` · fix done reads the group ledger (P-130) — closed · landed `3590970`
+- **R137** 2026-11-06 · P-130 · `tests/verbs/plan-status.sh` · plan-status <amend-id> leaves; requests via plan amend group status (P-130) — closed · landed `3590970`
+- **R138** 2026-11-06 · P-130 · `tests/verbs/issue.branch.sh` · a group has no amendments member to archive (P-130) — closed · unused
+- **R139** 2026-11-06 · P-130 · `lib/docs/verbs/status.md` · the waiting-requests line names the group ledger (P-130) — closed · landed `3590970`
+- **R140** 2026-11-06 · P-130 · `lib/docs/verbs/draft.md` · a group is drafted with its ledger, no amendments member (P-130) — closed · landed `3590970`
+- **R141** 2026-11-06 · P-130 · `t/core/integrate.t` · the group done fixture drops its amendments member step (P-130) — closed · landed `3590970`
+- **R142** 2026-11-06 · P-130 · `lib/docs/core/test_repo.md` · test_repo contract: 36 seeded plans, groups carry their ledger (P-130) — closed · landed `3590970`
+- **R143** 2026-11-06 · P-130 · `lib/docs/verbs/draft.md` · draft contract: the strict-mode join test line (P-130) — closed · landed `3590970`
 - **R144** 2026-11-06 · P-130 · § 📂 3. Global Structural Mapping · the retired amendments template leaves the structural map (P-130) — applied
 
 ## Decisions

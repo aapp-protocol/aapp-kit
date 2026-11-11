@@ -8,11 +8,11 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `5ca2cbb` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P130 (plan/P130-perl-amendments-ledger)
 * **Group:** P-111
-* **Commits:** `a1b5b7f` (plan/P130-perl-amendments-ledger), `709b4db` (plan/P130-perl-amendments-ledger), `e7d787d` (plan/P130-perl-amendments-ledger), `ae25427` (plan/P130-perl-amendments-ledger), `3f69a8c` (plan/P130-perl-amendments-ledger), `185aacb` (plan/P130-perl-amendments-ledger), `4f3ee3c` (plan/P130-perl-amendments-ledger), `09ad7a7` (plan/P130-perl-amendments-ledger), `b6f409d` (plan/P130-perl-amendments-ledger), `369520c` (plan/P130-perl-amendments-ledger), `568e664` (plan/P130-perl-amendments-ledger), `9b0ccfd` (plan/P130-perl-amendments-ledger), `be9f15c` (plan/P130-perl-amendments-ledger), `b56d299` (plan/P130-perl-amendments-ledger), `88e2e0b` (plan/P130-perl-amendments-ledger), `7bb222f` (plan/P130-perl-amendments-ledger), `9d44079` (plan/P130-perl-amendments-ledger), `1099c8d` (plan/P130-perl-amendments-ledger)
+* **Commits:** `3590970` (feature/perl-port-of-the-kit)
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -232,10 +232,36 @@ The amendment words of the bash `refine` (`request`, `approve`, `refuse`, `decis
 - [ ] `tests/verbs/commit.sh` -> Assertions §2.3 contradicts, adapted; no test added.
 - [ ] `tests/verbs/draft.sh` -> Assertions §2.7 contradicts, adapted; no test added.
 - [ ] `CHEATSHEET.md` -> Dual-scope `plan amend` forms.
+- [x] `t/core/pre-commit.t` -> R131 (by P-130)
+- [x] `t/core/output_json.t` -> R132 (by P-130)
+- [x] `lib/docs/core/output_json.md` -> R133 (by P-130)
+- [x] `t/core/test_repo.t` -> R134 (by P-130)
+- [x] `t/verb/review.t` -> R135 (by P-130)
+- [x] `lib/docs/verbs/review.md` -> R136 (by P-130)
+- [x] `tests/verbs/plan-status.sh` -> R137 (by P-130)
+- [x] `lib/docs/verbs/status.md` -> R139 (by P-130)
+- [x] `lib/docs/verbs/draft.md` -> R140 (by P-130)
+- [x] `t/core/integrate.t` -> R141 (by P-130)
+- [x] `lib/docs/core/test_repo.md` -> R142 (by P-130)
+- [x] `lib/docs/verbs/draft.md` -> R143 (by P-130)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/cmd_commit.sh` -> Its bash amendment functions stay unused until P-122 removes them.
 - [ ] `lib/aapp-lib.sh` -> The bash ledger helpers stay until P-122.
+
+### Amendments
+- R131 2026-11-11 · `t/core/pre-commit.t` · the lock test's decision line moves into the group ledger (P-130) (by P-130, landed `3590970`)
+- R132 2026-11-11 · `t/core/output_json.t` · a group lists its members without an amendments member (P-130) (by P-130, landed `3590970`)
+- R133 2026-11-11 · `lib/docs/core/output_json.md` · test line: a group's members without an amendments member (P-130) (by P-130, landed `3590970`)
+- R134 2026-11-11 · `t/core/test_repo.t` · the fixture group carries its ledger, no amendments member (P-130) (by P-130, landed `3590970`)
+- R135 2026-11-11 · `t/verb/review.t` · fix done reads the group ledger's requests (P-130) (by P-130, landed `3590970`)
+- R136 2026-11-11 · `lib/docs/verbs/review.md` · fix done reads the group ledger (P-130) (by P-130, landed `3590970`)
+- R137 2026-11-11 · `tests/verbs/plan-status.sh` · plan-status <amend-id> leaves; requests via plan amend group status (P-130) (by P-130, landed `3590970`)
+- R139 2026-11-11 · `lib/docs/verbs/status.md` · the waiting-requests line names the group ledger (P-130) (by P-130, landed `3590970`)
+- R140 2026-11-11 · `lib/docs/verbs/draft.md` · a group is drafted with its ledger, no amendments member (P-130) (by P-130, landed `3590970`)
+- R141 2026-11-11 · `t/core/integrate.t` · the group done fixture drops its amendments member step (P-130) (by P-130, landed `3590970`)
+- R142 2026-11-11 · `lib/docs/core/test_repo.md` · test_repo contract: 36 seeded plans, groups carry their ledger (P-130) (by P-130, landed `3590970`)
+- R143 2026-11-11 · `lib/docs/verbs/draft.md` · draft contract: the strict-mode join test line (P-130) (by P-130, landed `3590970`)
 
 ---
 
@@ -248,6 +274,7 @@ The amendment words of the bash `refine` (`request`, `approve`, `refuse`, `decis
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-11:** Plan implementation completed and archived to done/.
 * **2026-11-11:** Deviations, with the developer: `aapp.amendmentApprovalRequired` kept (its default in `Amend.pm`, moving to `AAPP::Constants` later); a request for the requester's own Target File refused at request; "outside the group" counts plans in development; a group drafts offline; an unused `land now` closes with its mini plan removed; the waiting line is `aapp status` text only.
 * **2026-11-06:** Deviation: `aapp plan amend <plan-id> note` is dropped; `deviation` without a file covers a design note.
 * **2026-11-06:** Deviation: a waiting request stays `pending`; its holder is worked out when read, not written into the line.
