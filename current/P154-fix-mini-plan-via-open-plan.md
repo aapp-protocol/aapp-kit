@@ -63,20 +63,20 @@ Side effect fixed on the way: when the issue-row update fails after the worktree
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
 ### Phase 1: Foundation & Setup
-- [ ] Task 1.1: Add `mini_head` to `AAPP::Issue`; `write_mini` uses it.
+- [x] Task 1.1: Add `mini_head` to `AAPP::Issue`; `write_mini` uses it.
 
 ### Phase 2: Core Implementation
-- [ ] Task 2.1: `Fix::_start` opens the mini plan through `AAPP::MiniPlan::open_plan`; drop the inline steps.
-- [ ] Task 2.2: On a failed issue-row update, remove the mini plan file and its worktree.
-- [ ] Task 2.3: Update `_start`'s header comment.
-- [ ] Task 2.4: Test: a failed issue-row update leaves no `.workspace/fix-<n>` and no `fix/<n>` branch.
+- [x] Task 2.1: `Fix::_start` opens the mini plan through `AAPP::MiniPlan::open_plan`; drop the inline steps.
+- [x] Task 2.2: On a failed issue-row update, remove the mini plan file and its worktree.
+- [x] Task 2.3: Update `_start`'s header comment.
+- [x] Task 2.4: Test: a failed issue-row update leaves no `.workspace/fix-<n>` and no `fix/<n>` branch.
 
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: Run automated test suites and verify edge cases.
 - [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
 - [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
+- [x] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
