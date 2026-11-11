@@ -6,7 +6,7 @@ use utf8;
 use 5.026;
 
 use File::Basename ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::Constants qw(RETURN_OK RETURN_FAIL DEFAULT_AMENDMENT_APPROVAL);
 use AAPP::CommitEngine ();
 use AAPP::Config       ();
 use AAPP::Governance   ();
@@ -37,15 +37,14 @@ our %WORDS = (
 our $LOCK_PREFIX = 'amend';
 
 # aapp.amendmentApprovalRequired: 'false' approves a free file request when it is made.
-our $APPROVAL_KEY     = 'aapp.amendmentApprovalRequired';
-our $APPROVAL_DEFAULT = 'true';
+our $APPROVAL_KEY = 'aapp.amendmentApprovalRequired';
 
 # Usage     : my $required = approval_required()
 # Purpose   : Whether a file request waits for an approval (aapp.amendmentApprovalRequired).
 # Returns   : 1 or 0; undef after an [ ERROR ] line for a value other than true or false.
 sub approval_required
 {
-    my $v = AAPP::Config::get($APPROVAL_KEY) // $APPROVAL_DEFAULT;
+    my $v = AAPP::Config::get($APPROVAL_KEY) // DEFAULT_AMENDMENT_APPROVAL;
     if ( $v ne 'true' && $v ne 'false' ) {
         _refuse("$APPROVAL_KEY is '$v'; use true or false.");
         return;
