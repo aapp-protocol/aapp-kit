@@ -154,8 +154,7 @@ Design & measurements: `.plans/pickup/perl-port-rfc.md` (settled 2026-10-19) and
 │   ├── aapp-post-commit   # Post-commit Option C staged note attacher Perl entrypoint
 │   ├── aapp-post-rewrite  # Post-rewrite commit SHA mapper Perl entrypoint
 │   ├── plan-template.md   # ADR-style blueprint template
-│   ├── group-template.md  # Group plan blueprint template
-│   ├── amendments-template.md # Group amendments member template
+│   ├── group-template.md  # Group plan blueprint template (with its Amendments Ledger)
 │   ├── adoption.md        # Starter adoption checklist template (P-63)
 │   ├── state_matrix.md    # Active plan lane & incubator brain
 │   ├── issues.md          # Active flat defect table template

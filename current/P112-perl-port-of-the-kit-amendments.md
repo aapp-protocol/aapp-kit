@@ -239,7 +239,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R141** 2026-11-06 · P-130 · `t/core/integrate.t` · the group done fixture drops its amendments member step (P-130) — committed
 - **R142** 2026-11-06 · P-130 · `lib/docs/core/test_repo.md` · test_repo contract: 36 seeded plans, groups carry their ledger (P-130) — committed
 - **R143** 2026-11-06 · P-130 · `lib/docs/verbs/draft.md` · draft contract: the strict-mode join test line (P-130) — committed
-- **R144** 2026-11-06 · P-130 · § 📂 3. Global Structural Mapping · the retired amendments template leaves the structural map (P-130) — approved (Lorand Veres)
+- **R144** 2026-11-06 · P-130 · § 📂 3. Global Structural Mapping · the retired amendments template leaves the structural map (P-130) — applied
 
 ## Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
@@ -266,5 +266,6 @@ Each request is implemented as its approval describes; corrections of the group'
 - **D22** 2026-11-05 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · R118 · Pickup.pm and Runner/Pickup in CODEMAP
 - **D23** 2026-11-05 · § 📂 3. Global Structural Mapping · R119 · lib/AAPP/Pickup.pm in the structural map
 - **D24** 2026-11-06 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · R130 · AAPP::MiniPlan module entry (P-150)
+- **D25** 2026-11-11 · § 📂 3. Global Structural Mapping · R144 · the amendments template is retired; the group plan carries its ledger (P-130)
 
 ## Follow-ups
