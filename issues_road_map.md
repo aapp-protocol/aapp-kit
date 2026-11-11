@@ -15,4 +15,5 @@
 ### Normal
 - [ ] #218 -> LEDGER_RESOLVED_ROW_RE matches the check-mark glyph or the status word anywhere in an issue row, so a symptom or note naming them refuses the commit; the status should match by the Status cell's name only (queued 2026-11-05)
 - [ ] #223 -> aapp.amendmentApprovalRequired default lives in Runner/Plan/Amend.pm, not AAPP::Constants (queued 2026-11-11)
+- [ ] #222 -> Fix.pm opens its fix mini plan inline instead of AAPP::MiniPlan::open_plan (queued 2026-11-11)
 ### Low
