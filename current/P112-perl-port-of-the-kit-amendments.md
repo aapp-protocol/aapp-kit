@@ -238,7 +238,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **R140** 2026-11-06 · P-130 · `lib/docs/verbs/draft.md` · a group is drafted with its ledger, no amendments member (P-130) — committed
 - **R141** 2026-11-06 · P-130 · `t/core/integrate.t` · the group done fixture drops its amendments member step (P-130) — committed
 - **R142** 2026-11-06 · P-130 · `lib/docs/core/test_repo.md` · test_repo contract: 36 seeded plans, groups carry their ledger (P-130) — committed
-- **R143** 2026-11-06 · P-130 · `lib/docs/verbs/draft.md` · draft contract: the strict-mode join test line (P-130) — approved (Lorand Veres)
+- **R143** 2026-11-06 · P-130 · `lib/docs/verbs/draft.md` · draft contract: the strict-mode join test line (P-130) — committed
 - **R144** 2026-11-06 · P-130 · § 📂 3. Global Structural Mapping · the retired amendments template leaves the structural map (P-130) — approved (Lorand Veres)
 
 ## Decisions
