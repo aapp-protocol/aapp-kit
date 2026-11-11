@@ -444,6 +444,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R146** 2026-11-11 · P-121 · `t/verb/pause.t` · pause, resume and unpause tests, green against bash before the port (P-121 Task 0.1) — pending
 - **R147** 2026-11-11 · P-121 · `lib/docs/core/install.md` · install contract: no tests/ in the installed kit (P-121 Task 0.3) — pending
 - **R148** 2026-11-11 · P-121 · `lib/verbs.tsv` · verbs.tsv names lib/docs/verbs/pause.md for pause and resume (P-121 Task 0.1) · for P-138 — pending
+- **R149** 2026-11-11 · P-121 · `lib/AAPP/Constants.pm` · setup, sync, hook and pause defaults as constants (P-121 Task 0.2) · for P-127 — pending
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
