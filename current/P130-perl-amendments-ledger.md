@@ -248,6 +248,7 @@ The amendment words of the bash `refine` (`request`, `approve`, `refuse`, `decis
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-11:** Deviations, with the developer: `aapp.amendmentApprovalRequired` kept (its default in `Amend.pm`, moving to `AAPP::Constants` later); a request for the requester's own Target File refused at request; "outside the group" counts plans in development; a group drafts offline; an unused `land now` closes with its mini plan removed; the waiting line is `aapp status` text only.
 * **2026-11-06:** Deviation: `aapp plan amend <plan-id> note` is dropped; `deviation` without a file covers a design note.
 * **2026-11-06:** Deviation: a waiting request stays `pending`; its holder is worked out when read, not written into the line.
 * **2026-11-06:** Plan activated into ⚡ In Development via start.
