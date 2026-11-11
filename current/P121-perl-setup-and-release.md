@@ -71,26 +71,26 @@ JSON is read and written through `AAPP::JSON`: `init`'s `.claude/settings.json` 
 ## 2. Technical Blueprint
 
 ### 2.1 Setup & Lifecycle Modules (`Init`, `Install`, `Upgrade`, `Uninstall`, `Develop`)
-Each module preserves the exact behavior, arguments, failure modes, and side effects specified in `aapp help <verb> full` and `lib/docs/verbs/<verb>.md` under the unchanged bash verb suites (`tests/verbs/*.sh`; their Perl files come after the ports, P-125):
-- **`lib/AAPP/Runner/Init.pm` (`lib/cmd_init.sh`, 1,072 lines; `lib/docs/verbs/init.md`):**
+Each module preserves the exact behavior, arguments, failure modes, and side effects of its bash module and of the contract named below (most are core contracts in `lib/docs/core/`, tested by `t/core/*.t`; only `companion` and `test` have verb contracts today):
+- **`lib/AAPP/Runner/Init.pm` (`lib/cmd_init.sh`, 1,072 lines; `lib/docs/core/template_sync.md`, `adoption.md`, `worktree_hooks.md`, `ai_attribution.md`):**
   - Scaffolds or upgrades `.plans`, `.agents` (`AGENTS.md` managed `<!-- AAPP-PROTOCOL:START -->` block, `PROJECT.MD`, `CODEMAP.md`, `.agents/skills/aapp*`, `.agents/hooks/`), and `.githooks/`.
   - Wires hook entrypoints in `.githooks/`; no Perl modules or `.sh` libraries are copied into `.githooks/` (hooks load Perl modules from the installed kit).
   - Merges `PreToolUse` (`blast-radius-guard`) into `.claude/settings.json` using `AAPP::JSON` (`decode` + `pretty`).
   - Calls `AAPP::Adoption` (`P-118`) for adoption seeding/sync.
   - Seeds the plans queue `.plans/plans_road_map.md` from `templates/plans_road_map.md` (`P-119` §2.7) beside `.plans/issues_road_map.md`; seeds no `state_matrix.md` (`.plans/pickup/perl-port-rfc.md` §3, 2026-10-31).
-- **`lib/AAPP/Runner/Install.pm` (`lib/cmd_install.sh`, 187 lines; `lib/docs/verbs/install.md`):** Ports `cmd_install`. The install folder comes from `AAPP::Paths::kit_dir()` (the one answer to where the kit is, OS-aware, defaults in `AAPP::Constants`); the bash rule `${XDG_DATA_HOME:-$HOME/.local/share}/aapp-kit` is not carried over as a copy (decided 2026-10-21 in P-115). The install ships no tests: neither `tests/` nor `t/` is copied (the bash install copies `tests/`); the kit's tests run from a kit checkout, and `aapp test` names the checkout when the kit it runs from has no `t/` (P-125, which switches `aapp test` to the engine after this plan). The install contract and its tests change with it, by amendment requests in P-111's ledger when this member runs (decided 2026-10-23 in P-126).
-- **`lib/AAPP/Runner/Upgrade.pm` (`lib/cmd_upgrade.sh`, 44 lines; `lib/docs/verbs/upgrade.md`):** Ports `cmd_upgrade`; `update` stays its alias (`aapp` rewrites it to `upgrade`).
-- **`lib/AAPP/Runner/Uninstall.pm` (`lib/cmd_uninstall.sh`, 55 lines; `lib/docs/verbs/uninstall.md`):** Ports `cmd_uninstall`.
-- **`lib/AAPP/Runner/Develop.pm` (`lib/cmd_develop.sh`, 123 lines; `lib/docs/verbs/develop.md`):** Ports `cmd_develop`.
+- **`lib/AAPP/Runner/Install.pm` (`lib/cmd_install.sh`, 187 lines; `lib/docs/core/install.md`):** Ports `cmd_install`. The install folder comes from `AAPP::Paths::kit_dir()` (the one answer to where the kit is, OS-aware, defaults in `AAPP::Constants`); the bash rule `${XDG_DATA_HOME:-$HOME/.local/share}/aapp-kit` is not carried over as a copy (decided 2026-10-21 in P-115). The install ships no tests: neither `tests/` nor `t/` is copied (the bash install copies `tests/`); the kit's tests run from a kit checkout, and `aapp test` names the checkout when the kit it runs from has no `t/` (P-125, which switches `aapp test` to the engine after this plan). The install contract and its tests change with it, by amendment requests in P-111's ledger when this member runs (decided 2026-10-23 in P-126).
+- **`lib/AAPP/Runner/Upgrade.pm` (`lib/cmd_upgrade.sh`, 44 lines; no contract):** Ports `cmd_upgrade`; `update` stays its alias (`aapp` rewrites it to `upgrade`).
+- **`lib/AAPP/Runner/Uninstall.pm` (`lib/cmd_uninstall.sh`, 55 lines; `lib/docs/core/install.md`):** Ports `cmd_uninstall`.
+- **`lib/AAPP/Runner/Develop.pm` (`lib/cmd_develop.sh`, 123 lines; `lib/docs/core/install.md`):** Ports `cmd_develop`.
 
 ### 2.2 Synchronization & Release Modules (`Sync`, `Release`, `Companion`)
-- **`lib/AAPP/Sync.pm` + `lib/AAPP/Runner/{Push,Pull,Sync}.pm` (`lib/cmd_sync.sh`, 429 lines; `lib/docs/verbs/sync.md`, `push.md`, `pull.md`):** Ports `push`, `pull`, and `sync` (`aapp help push full`, `aapp help pull full`, `aapp help sync full`).
-- **`lib/AAPP/Runner/Release.pm` (`lib/cmd_release.sh`, 896 lines; `lib/docs/verbs/release.md`):** Ports `release` (`aapp help release full`).
+- **`lib/AAPP/Sync.pm` + `lib/AAPP/Runner/{Push,Pull,Sync}.pm` (`lib/cmd_sync.sh`, 429 lines; `lib/docs/core/sync.md`):** Ports `push`, `pull`, and `sync` (`aapp help push full`, `aapp help pull full`, `aapp help sync full`).
+- **`lib/AAPP/Runner/Release.pm` (`lib/cmd_release.sh`, 896 lines; `lib/docs/core/release.md`, `kit_release_hook.md`):** Ports `release` (`aapp help release full`).
 - **`lib/AAPP/Runner/Companion.pm` (`lib/cmd_companion.sh`, 337 lines; `lib/docs/verbs/companion.md`):** Ports `companion` (`aapp help companion full`).
 
 ### 2.3 Hook, Pause & Test Modules (`Hook`, `Pause`, `Test`)
-- **`lib/AAPP/Hook.pm` + `lib/AAPP/Runner/{Hooks,HookStatus,Plugins,PluginStatus,HookTest,HookRun,HookHash}.pm` (`lib/cmd_hook.sh`, 402 lines; `lib/docs/verbs/hooks.md`, `plugins.md`):** Ports `hooks`, `hook-status`, `plugins`, `plugin-status`, `hook-test`, `hook-run`, and `hook-hash` (`aapp help hooks full`, `aapp help plugins full`) over `AAPP::HookDispatcher` and `Digest::SHA`.
-- **`lib/AAPP/Pause.pm` + `lib/AAPP/Runner/{Pause,Resume,Unpause}.pm` (`lib/cmd_pause.sh`, 584 lines; `lib/docs/verbs/pause.md`, `resume.md`):** Ports `pause`, `resume`, and `unpause` (`aapp help pause full`, `aapp help resume full`), serializing and reading the pause snapshot via `AAPP::JSON`.
+- **`lib/AAPP/Hook.pm` + `lib/AAPP/Runner/{Hooks,HookStatus,Plugins,PluginStatus,HookTest,HookRun,HookHash}.pm` (`lib/cmd_hook.sh`, 402 lines; `lib/docs/core/hooks.md`; `hook-status` and `plugin-status` have no contract):** Ports `hooks`, `hook-status`, `plugins`, `plugin-status`, `hook-test`, `hook-run`, and `hook-hash` (`aapp help hooks full`, `aapp help plugins full`) over `AAPP::HookDispatcher` and `Digest::SHA`.
+- **`lib/AAPP/Pause.pm` + `lib/AAPP/Runner/{Pause,Resume,Unpause}.pm` (`lib/cmd_pause.sh`, 584 lines; `lib/docs/verbs/pause.md`, written first by Task 0.1):** Ports `pause`, `resume`, and `unpause` (`aapp help pause full`, `aapp help resume full`), serializing and reading the pause snapshot via `AAPP::JSON`.
   - **Setting work aside (`AAPP::Rebase`, P-146):** `pause` sets each worktree's uncommitted work aside with `AAPP::Rebase::set_aside($worktree, "pause-<branch>")` (a named stash pinned by `refs/aapp/stash/<id>`), and `resume` puts it back with `AAPP::Rebase::put_back`, by id. The snapshot records the ids. No `git stash` runs in `AAPP::Pause`.
   - **Rollback and conflicts:** a failed `pause` puts back what it already set aside (bash's `stash apply … || true` rollback is not carried over); a `resume` whose put-back conflicts keeps the conflict markers, the stash and the pause buffer, and names `aapp resume` again as the finishing step.
 - **`lib/AAPP/Runner/Test.pm` (`lib/cmd_test.sh`, 397 lines; `lib/docs/verbs/test.md`):** Ports `test` (`aapp help test full`) keeping what it runs today: the bash suites in `tests/`, the safety net of the ports (`t/` runs through `t/test-run` and the gate's second command). P-125, after this plan, switches `aapp test` to the test engine `lib/AAPP/Tests.pm` (P-126) alone.
@@ -107,12 +107,26 @@ Every verb emits structured JSONL telemetry via `AAPP::Logger::log_event`:
   `kind` (`"hook"`|`"plugin"`), `name`, `step`, `called` (`1`|`0`), `skip_reason`, `status`, `payload_keys` (`[...]`), `response` (`{...}`).
 - **`AAPP::Pause` (`post-pause`, `post-resume`)**: Emits structured pause/resume events. `Release` dispatches `on-release` and `post-release` hooks via `AAPP::HookDispatcher` (`hook.dispatch`).
 
+### 2.5 Pause Contract First
+`pause`, `resume` and `unpause` have no contract and no test. Before the port, Task 0.1 writes `lib/docs/verbs/pause.md` (the three verbs: Ingress, Effects, Tests) and `t/verb/pause.t`, green against the bash verbs, with `verbs.tsv` naming the contract for `pause` and `resume`. All three files go through P-111 amendment requests. The Perl port must then pass the same test unchanged.
+
+### 2.6 Defaults in `AAPP::Constants`
+The bash defaults these modules hard-code become constants in `lib/AAPP/Constants.pm` (by a P-111 amendment request), each read through it: `aapp.protectedBranches` (`main master production`), `aapp.templateSync` (`safe`), `aapp.syncStrategy` (`builtin`), `aapp.syncWorktrees` (`plans agents githooks`), `aapp.aiAttribution` (`none`), the first `aapp.planId` (`1`), the hook timeout (`10`) and the pause reason (`developer paused project`). `lib/AAPP/HookDispatcher.pm` reads the same hook-timeout constant (amendment request), so there is one copy.
+
+### 2.7 Group Architecture & Codemap
+The runners and the shared modules `AAPP::Sync`, `AAPP::Hook`, `AAPP::Pause` go into P-111's `## Architecture & Codemap` by section requests (`aapp plan amend group P-111 request "<why>" heading "<heading>"`): the CODEMAP heading `📊 Read-Only, Review, Pickup, Commit, Note, AI, Setup & Release Modules`, the CODEMAP heading `🧱 Core State, Config, Paths, Text & JSON (lib/AAPP/)`, and the `lib/AAPP/` tree under `ARCHITECTURE.md`.
+
 ### 🔄 Migration & Compatibility Strategy
 - **Transitional Coexistence (`P-121` → `P-122`):** All 11 `lib/cmd_*.sh` files are slimmed to thin shims (or retained unused once `aapp` routes every verb to `AAPP::Runner::*`) until `P-122` deletes all 30 `lib/*.sh` files in one clean break.
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
+
+### Phase 0: Contract, Tests & Requests
+- [ ] Task 0.1: Request and write `lib/docs/verbs/pause.md`, `t/verb/pause.t` and the `lib/verbs.tsv` contract column for `pause`/`resume` (§2.5); the test passes against the bash verbs before any port.
+- [ ] Task 0.2: Request `lib/AAPP/Constants.pm` (the defaults of §2.6) and `lib/AAPP/HookDispatcher.pm` (the hook-timeout constant).
+- [ ] Task 0.3: Request `t/core/install.t` and `lib/docs/core/install.md`: the installed kit holds no `tests/` (§2.1).
 
 ### Phase 1: Setup & Lifecycle (`Init`, `Install`, `Upgrade`, `Uninstall`, `Develop`)
 - [ ] Task 1.1: Implement `lib/AAPP/Runner/Init.pm`, `Install.pm`, `Upgrade.pm`, `Uninstall.pm`, and `Develop.pm`, using `AAPP::JSON` for `.claude/settings.json` merging; no Perl modules are copied into `.githooks/` (hooks load them from the installed kit, P-116 item 5), and no legacy `.sh` copies.
@@ -127,6 +141,7 @@ Every verb emits structured JSONL telemetry via `AAPP::Logger::log_event`:
 - [ ] Task 3.2: Verify `CHANGELOG.md` updates, verify structured telemetry in `.git/aapp.log`, and run `perl -c` syntax checks on all new `.pm` files.
 - [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 - [ ] Task 3.4: Take `init`, `install`, `upgrade`, `uninstall`, `develop`, `companion`, `test`, `release`, `push`, `pull`, `sync`, `pause`, `resume`, `unpause`, `update`, `hooks`, `hook-status`, `hook-test`, `hook-run`, `hook-hash`, `plugins` and `plugin-status` off `@BASH_VERBS` in `lib/AAPP/Tests.pm` (`P-135`) via a P-111 amendment (`aapp plan amend group P-111 request "<why>" file lib/AAPP/Tests.pm`); the event checks waiting for them in `ported_events` must then pass. `aapp test` reads `aapp.testMode` and `aapp.testWorkers` as `t/test-run` does.
+- [ ] Task 3.5: Section requests for P-111's `## Architecture & Codemap` (§2.7).
 
 ---
 
@@ -184,6 +199,7 @@ Every verb emits structured JSONL telemetry via `AAPP::Logger::log_event`:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-11:** Contracts named as they exist; pause contract and test first (§2.5); defaults to `AAPP::Constants` (§2.6); install test and contract requests; group Architecture & Codemap requests (§2.7).
 * **2026-11-11:** One runner per verb over shared `AAPP::Sync`, `AAPP::Hook`, `AAPP::Pause`; `lib/docs/` leaves Out of Bounds; amendments through P-111's ledger; no `python3` left to retire.
 * **2026-11-03:** `lib/AAPP/Tests.pm` leaves Out of Bounds (the guard vetoes an out-of-bounds file before an approved request); it is in neither list, and its change goes through a P-112 amendment.
 * **2026-11-03:** `lib/AAPP/Tests.pm` moves from Target Files to Out of Bounds; its change goes through a P-112 amendment.
