@@ -2250,12 +2250,20 @@ sub _fixable
 sub write_mini
 {
     my ( $plans, $n, $text, @entries ) = @_;
+    return AAPP::MiniPlan::write_file( "$plans/" . AAPP::MiniPlan::mini( 'issue', $n )->{file_rel}, mini_head( $n, $text ), @entries );
+}
+
+# Usage     : my ($head, $note) = mini_head('12', $changelog_text)
+# Purpose   : The fix mini plan's head lines and note, for write_mini and AAPP::MiniPlan::open_plan.
+# Returns   : (array ref of lines, note).
+sub mini_head
+{
+    my ( $n, $text ) = @_;
     my @head = (
         "# 🩹 Issue Fix #$n", "* **Plan ID:** #$n", "* **Target Issue / Milestone:** #$n",
-        '* **Changelog:** Fixed:' . ( defined $text && $text ne '' ? " $text" : '' ),
+        '* **Changelog:** Fixed:' . ( ( $text // '' ) ne '' ? " $text" : '' ),
     );
-    my $note = "Temporary mini plan (P-52): deleted by `aapp issue close $n`; the issue row is the record.";
-    return AAPP::MiniPlan::write_file( "$plans/" . AAPP::MiniPlan::mini( 'issue', $n )->{file_rel}, \@head, $note, @entries );
+    return ( \@head, "Temporary mini plan (P-52): deleted by `aapp issue close $n`; the issue row is the record." );
 }
 
 # Usage     : my $rc = fix_abort($plans_dir, '12', $force)

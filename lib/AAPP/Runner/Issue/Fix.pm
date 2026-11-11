@@ -336,14 +336,15 @@ sub _next
 }
 
 # Usage     : my $rc = _start($plans, $n, $fixbr, $gone, $gfile, $gbr, $asked_branch, \@entries, \@bare)
-# Purpose   : Cuts the fix's worktree, records the branch in the row when it changed, writes the mini
-#             plan (Base, Worktree, Group), binds it in the worktree, commits, and hands the issue over.
-# Returns   : RETURN_OK; RETURN_ERROR after an [ ERROR ] line. Releases the issue lock.
+# Purpose   : Opens the fix's mini plan (AAPP::MiniPlan::open_plan), records the branch in the row when
+#             it changed, adds the Group field, commits, and hands the issue over.
+# Returns   : RETURN_OK; RETURN_ERROR after an [ ERROR ] line, the worktree removed. Releases the issue lock.
 sub _start
 {
     my ( $plans, $n, $fixbr, $gone, $gfile, $gbr, $asked_branch, $entries, $bare ) = @_;
     my $m   = AAPP::MiniPlan::mini( 'issue', $n );
-    my $gwt = AAPP::MiniPlan::worktree( $m, $fixbr, 'Issue' );
+    my $mp  = "$plans/$m->{file_rel}";
+    my $gwt = AAPP::MiniPlan::open_plan( $plans, $m, $fixbr, 'Issue', AAPP::Issue::mini_head( $n, '' ), @{$entries} );
     if ( !defined $gwt ) {
         AAPP::Issue::issue_unlock();
         return RETURN_ERROR;
@@ -356,6 +357,8 @@ sub _start
         $ok = AAPP::Issue::ledger_set_cell( $n, 'branch', AAPP::Issue::issue_branch_cell($asked_branch) ) == RETURN_OK;
     }
     if ( !$ok ) {
+        unlink($mp);
+        AAPP::MiniPlan::drop_worktree( $gwt, $m->{branch} );
         AAPP::Issue::issue_unlock();
         return RETURN_ERROR;
     }
@@ -364,12 +367,6 @@ sub _start
         my ( undef, $st ) = AAPP::Paths::git_capture( '-C', $plans, 'status', '--porcelain', '--', $lp );
         push @paths, $lp if $st ne '';
     }
-    my $mp = "$plans/$m->{file_rel}";
-    AAPP::Issue::write_mini( $plans, $n, '', @{$entries} );
-    my ( undef, $short ) = AAPP::Paths::git_capture( 'rev-parse', '--short', $m->{branch} );
-    chomp $short;
-    AAPP::Plan::write_plan_field( $mp, 'Base', "`$short` ($fixbr)", 'Status' );
-    AAPP::Plan::write_plan_field( $mp, 'Worktree', "$m->{wt_rel} ($m->{branch})", 'Base' );
     my $owner = '';
     if ( defined $gfile ) {
         $owner = AAPP::State::plan_field( $gfile, 'Plan ID' ) // '';
@@ -379,10 +376,6 @@ sub _start
         $owner = defined $gf ? AAPP::State::plan_field( $gf, 'Plan ID' ) // '' : '';
     }
     AAPP::Plan::write_plan_field( $mp, 'Group', $owner, 'Worktree' ) if $owner ne '';
-    my ( undef, $gbuf ) = AAPP::Paths::git_capture( '-C', $gwt, 'rev-parse', '--git-path', 'aapp_active_plan' );
-    chomp $gbuf;
-    $gbuf = "$gwt/$gbuf" if $gbuf !~ m{^/};
-    AAPP::Plan::write_active_buffer( "#$n", $gbuf );
     if ( AAPP::CommitEngine::plans_commit( "fix(start): #$n", @paths ) != RETURN_OK ) {
         AAPP::Issue::issue_unlock();
         return RETURN_ERROR;

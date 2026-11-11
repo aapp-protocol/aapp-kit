@@ -65,6 +65,21 @@ else
   bad "test_fix_refused_inside_plan_worktree" "rc=$rc out=$out"
 fi
 
+echo "== a fix that fails to start leaves nothing behind (#222) =="
+git branch tmp-gone >/dev/null 2>&1
+aapp refine issues "12 on tmp-gone" branch 12 tmp-gone >/dev/null 2>&1
+git branch -D tmp-gone >/dev/null 2>&1
+# The row update writes next to ISSUES.md; a read-only .plans root makes it fail after the worktree is cut.
+chmod a-w .plans/
+out="$(aapp issue fix 12 2>&1)"; rc=$?
+chmod u+w .plans/
+if [ "$rc" -ne 0 ] && [ ! -e .workspace/fix-12 ] && [ ! -f .plans/current/fix-12.md ] && \
+   ! git rev-parse --verify -q fix/12 >/dev/null; then
+  ok "test_fix_start_failure_removes_worktree"
+else
+  bad "test_fix_start_failure_removes_worktree" "rc=$rc left=$(ls .workspace) out=$out"
+fi
+
 echo "== fixes and groups (P-64) =="
 init_sandbox_project "$R/gx"
 cd "$R/gx" || exit 1

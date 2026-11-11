@@ -194,6 +194,7 @@ Run: `aapp test verb issue`
 - `tests/verbs/issue.onecommit.sh::test_close_refuses_over_uncommitted_work` -> `close` refuses, naming the files, while the checkout of the issue's branch has uncommitted changes in them; nothing changes (P-85)
 - `tests/verbs/issue.onecommit.sh::test_hotfix_stash_reapplied` -> work a hotfix set aside in a single checkout is put back on top of the landed fix (P-85)
 - `tests/verbs/issue.fixes.sh::test_fix_refused_inside_plan_worktree` -> `fix` inside a plan worktree: exit 1 with the primary path, nothing written (P-54)
+- `tests/verbs/issue.fixes.sh::test_fix_start_failure_removes_worktree` -> the row update fails after the worktree is cut: exit 1, no worktree, branch or mini plan left (#222)
 - `tests/verbs/issue.fixes.sh::test_fix_group_opens_worktree_and_close_integrates` -> `group`: the fix worktree on the feature branch; `close` lands it there only, worktree and branch gone, issue archived (P-64)
 - `tests/verbs/issue.sh::test_fix_opens_with_empty_changelog` -> the mini plan's `Changelog:` carries no text from the row (P-66)
 - `tests/verbs/issue.sh::test_close_refuses_without_fix_entry` -> `close` before the fix wrote its entry: exit 1, nothing archived (P-66)
