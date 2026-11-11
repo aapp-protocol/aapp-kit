@@ -8,8 +8,9 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** 🟣 Under Review
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `964e0fb` (feature/perl-port-of-the-kit)
+* **Worktree:** .workspace/P121 (plan/P121-perl-setup-and-release)
 * **Group:** P-111
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v1.0.0 -->
@@ -199,6 +200,7 @@ The runners and the shared modules `AAPP::Sync`, `AAPP::Hook`, `AAPP::Pause` go 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-11:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-11-11:** Contracts named as they exist; pause contract and test first (§2.5); defaults to `AAPP::Constants` (§2.6); install test and contract requests; group Architecture & Codemap requests (§2.7).
 * **2026-11-11:** One runner per verb over shared `AAPP::Sync`, `AAPP::Hook`, `AAPP::Pause`; `lib/docs/` leaves Out of Bounds; amendments through P-111's ledger; no `python3` left to retire.
 * **2026-11-03:** `lib/AAPP/Tests.pm` leaves Out of Bounds (the guard vetoes an out-of-bounds file before an approved request); it is in neither list, and its change goes through a P-112 amendment.
