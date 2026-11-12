@@ -153,6 +153,7 @@ The findings are rows F23–F33 of `.plans/pickup/perl-port-findings.md` (owner 
 - **DEV-2** 2026-11-12 · `lib/AAPP/Config.pm` · §2.1/§2.2 settings: AAPP::Config also gets git_get/git_get_all (git's layer, no main.conf) for init's seeding, notes.*, core.* and aapp.hook.*, and add (git config --add keeping the cache current)
 - **DEV-3** 2026-11-12 · `lib/AAPP/Runner/Note.pm` · #209: one Perl stripspace (AAPP::Runner::Note::stripspace_bytes, strip_hash_bytes), byte-identical to git's; the commit-msg hook and ai note's strip_hash use it, so ai note's own git stripspace goes too
 - **DEV-4** 2026-11-12 · `lib/AAPP/State.pm` · §2.2/§2.3: State::ref_exists (refs_present for one ref) for single show-ref sites; Paths::git_show_many is the one cat-file --batch reader; .plans' changelog check reads git diff HEAD (staged and unstaged) in one call
+- **DEV-5** 2026-11-12 · `t/core/git_calls.t` · §2.4: git_calls.t checks how a run asks git, not a ceiling: no question an accessor answers, no read-only question twice, no call per file; a new feature may add calls (user's choice); it caught adoption's repeated init-files status, now asked once per sync
 
 ---
 
