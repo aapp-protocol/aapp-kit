@@ -2,7 +2,7 @@
 * **Created:** 2026-11-11 | **Last Refined:** 2026-11-12
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-153
-* **Changelog:** Added: aapp group noun with pipeline board, ordering, check audit, chapter parser, and spec projection
+* **Changelog:** Added: aapp group noun with pipeline board, ordering, chapter parser, spec projection, and kit-wide CLI grammar matrix
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
@@ -47,8 +47,9 @@ However, in large initiatives (such as P-111 with 140+ amendment rows and dozens
 2. **Missing Pipeline Visibility & Manual Order Surgery**: Understanding where a group stands requires tedious manual surgery: scanning `* **Members:**` or §3, cross-referencing `.plans/current/` for active worktrees, and checking `.plans/done/` or release bundles for completed members. Furthermore, adding a member (`plan join`) only tacks the ID onto the header, leaving Section 3 (`## 3. Members & Order`) to be maintained by hand.
 3. **Monolithic Document Slicing**: Group plans are currently manipulated via ad-hoc, brittle regexes across various tools. A modular chapter parser/writer model provides high text plasticity, allowing distinct sections (Goal, Decisions, Members, Codemap, Ledger) to be parsed, edited, or projected independently.
 4. **Scattered CLI Ergonomics**: Group-specific operations are nested deep under `aapp plan` (e.g. `aapp plan amend group <gid> request ...`, `aapp plan join <plan-id> <gid>`, `aapp draft <slug> group <gid>`).
+5. **Irregular CLI Grammar Across Subsystems**: Across the kit, command parameters follow inconsistent sequencing. Free text appears in different slots (sometimes first, middle, or last), keywords compete with free text (e.g. `aapp pause <reason>` vs `aapp pause status`), actions sometimes follow IDs (`aapp issue fix <num> abort`), and positional parameters create rigid slot dependencies (`aapp issue log <sev> <type> "<symptom>"`).
 
-**Goal:** Establish an explicit context delimiter, a modular chapter parser/writer model, and elevate group operations into a first-class `aapp group` CLI noun:
+**Goal:** Establish an explicit context delimiter, a modular chapter parser/writer model, elevate group operations into a first-class `aapp group` CLI noun, and codify the kit-wide unified command grammar:
 1. **The Delimiter Boundary**: Introduce `<!-- AAPP-GROUP-SPEC:END -->` in `templates/group-template.md` immediately following `## Architecture & Codemap`. Everything above is the immutable architectural specification; everything below is execution tracking and ledger accounting.
 2. **Modular Chapter Reader & Writer (`GroupDoc.pm`)**: Implement a structured document model for group plans that decomposes the markdown blueprint into distinct chapters (Header, Goal, Shared Decisions, Members & Order, Architecture & Codemap, Blast Radius, Open Questions, Ledger, Change Log), each with its own parser/writer.
 3. **Pipeline Order Management**: Support deterministic positioning and descriptions when adding or reordering members (`aapp group add ... [before <id> | after <id>] [desc "<text>"]`, `aapp group order ...`), automatically synchronizing both header `* **Members:**` and Section 3.
@@ -62,6 +63,7 @@ However, in large initiatives (such as P-111 with 140+ amendment rows and dozens
    - **Streamlined Amendments**: `aapp group request`, `approve`, `refuse`, `decision`.
    - **Streamlined Membership & Lifecycle**: `aapp group add`, `remove`, `order`, `draft`, `start`, `done`.
 5. **Agent Protocol Sync**: Update `templates/AGENTS.md` and `.agents/skills/aapp-start/SKILL.md` to instruct member agents to read target group architecture via `aapp group spec <group-id>` or strictly up to `<!-- AAPP-GROUP-SPEC:END -->`.
+6. **Kit-Wide CLI Grammar Alignment**: Catalog and establish the kit-wide unified command grammar standard (`aapp <noun> <action> <target> [<keyword> <value>]... ["free text"]`), eliminating positional collisions, keyword ambiguities, and irregular word ordering across all CLI subsystems.
 
 ---
 
@@ -223,6 +225,47 @@ A diagnostic check that verifies:
 2. **`.agents/skills/aapp-start/SKILL.md`**:
    - Instruct member agents to run `aapp group spec <group-id>` immediately upon start/resume.
 
+### 2.9 Kit-Wide CLI Grammar Correction Matrix
+To eliminate CLI confusion and irregular parameter ordering across the kit, all commands conform to a single deterministic grammar:
+```text
+aapp <noun> <action> <target> [<keyword> <value>]... ["free text"]
+```
+- **Rule 1 (Action strictly follows Noun)**: The action subcommand immediately identifies the operational intent without intermediate helper words (e.g. `issue abort <num>` instead of `issue fix <num> abort`).
+- **Rule 2 (Target strictly follows Action)**: The subject of the operation (`<id>`, `<num>`, `<slug>`, `<path>`) directly follows the action verb.
+- **Rule 3 (Options and keywords anywhere)**: Flag options and `keyword value` pairs are order-independent.
+- **Rule 4 (Free text strictly last)**: Bare positional free text (commit messages, reasons, lease rationales, symptoms, titles) is placed strictly at the end of the argument string, preventing collisions between positional strings and subsequent keywords or subcommands.
+
+#### Comparative Grammar Matrix
+
+| Domain | Current Command | Corrected Unified Command | Grammar Defect & Correction |
+| :--- | :--- | :--- | :--- |
+| **Group Leases** | `aapp group request <gid> "<why>" file <path> [for <owner>]` | `aapp group request <gid> file <path> [for <owner>] [land now] "<why>"` | **Free text in middle**: `"<why>"` separated target from options; moved strictly to end. |
+| **Group Headings** | `aapp group request <gid> "<why>" heading "<heading>"` | `aapp group request <gid> heading "<heading>" "<why>"` | **Free text collision**: Heading string collided with rationale; `"<why>"` moved strictly to end. |
+| **Group Refusals** | `aapp group refuse <gid> <n> "<reason>"` | `aapp group refuse <gid> <n> "<reason>"` | **Conforms**: Target `<gid>`, item `<n>`, free text reason last. |
+| **Group Decisions** | `aapp group decision <gid> <n> "<reason>"` | `aapp group decision <gid> <n> "<reason>"` | **Conforms**: Target `<gid>`, item `<n>`, free text decision reason last. |
+| **Group Membership** | `aapp plan join <pid> <gid> [why "<text>"]` | `aapp group add <gid> <pid> [before <id> \| after <id> \| top \| last] [desc "<text>"] [why "<text>"]` | **Scattered noun**: Group membership moved from `plan join` to primary `group` noun with positional ordering. |
+| **Group Ordering** | *(manual surgery in §3)* | `aapp group order <gid> <pid> (before <id> \| after <id> \| top \| last)` | **Missing verb**: Reordering members previously required manual file editing; codified into dedicated action. |
+| **Group Next** | *(manual scan)* | `aapp group next <gid>` | **Missing verb**: Next actionable unblocked member queried deterministically. |
+| **Group Integrity** | *(manual audit)* | `aapp group check <gid>` | **Missing verb**: Lints header vs §3 synchronization, orphan claims, and dangling leases. |
+| **Issue Fix Abort** | `aapp issue fix <num> abort` | `aapp issue abort <num>` | **Inverted action & redundancy**: `abort` was trailing behind `<num>` under redundant `fix`. Restored to `<noun> <action> <target>`. |
+| **Issue Withdrawal** | `aapp issue abort <num>` *(archived issue)* | `aapp issue withdraw <num> ["<reason>"]` | **Ambiguous dual semantics**: Clarified `abort` (drops open fix, keeps issue queued) vs `withdraw` (retires/archives issue). |
+| **Issue Logging** | `aapp issue log <sev> <type> "<symptom>" [file <path>]... [note "<text>"]` | `aapp issue log [sev <sev>] [type <type>] [file <path>]... [note "<text>"] "<symptom>"` | **Rigid positional chain**: `<sev>` and `<type>` slots preceded free text; made keyword-optional with symptom strictly last. |
+| **Issue Hotfix** | `aapp issue hotfix "<text>" [plan] [file <path>]...` | `aapp issue hotfix [plan] [file <path>]... "<text>"` | **Free text first**: Symptom string preceded options; moved strictly to end. |
+| **Issue Closing** | `aapp issue close <num> [why "<text>"]` | `aapp issue close <num> ["<why>"]` | **Conforms**: Target `<num>`, free text reason optionally bare at end. |
+| **Issue Queueing** | `aapp issue queue <num> [urgent \| normal \| low \| top \| before <id> \| remove]` | `aapp issue queue <num> [urgent \| normal \| low \| top \| before <id> \| remove]` | **Conforms**: Target `<num>`, options follow. |
+| **Issue Notes** | `aapp issue note <num> "<text>"` | `aapp issue note <num> "<text>"` | **Conforms**: Target `<num>`, free text note last. |
+| **Plan Drafting** | `aapp draft <slug> [issue <num>] [group <gid>] [why "<text>"]` | `aapp plan draft <slug> [issue <num>] [group <gid>] [why "<text>"]` | **Noun elevation**: Consolidated standalone lifecycle verb under `plan` noun hierarchy (`aapp plan draft`). |
+| **Plan Abort** | `aapp plan abort <id> [reason "<text>"] [force] [keep-branch]` | `aapp plan abort <id> [force] [force-cleanup] [keep-branch] [confirm] ["<reason>"]` | **Keyword vs bare text**: Allows bare free text reason strictly at end without requiring `reason` keyword. |
+| **Plan Restore** | `aapp plan restore <id> [group <gid>] [reason "<text>"]` | `aapp plan restore <id> [group <gid>] ["<reason>"]` | **Free text last**: Allows bare free text reason strictly at end. |
+| **Plan Commit** | `aapp plan commit <id> "<what changed>"` | `aapp plan commit <id> "<what changed>"` | **Conforms**: Target `<id>`, free text message last. |
+| **Plan Closes** | `aapp plan closes add <id> <num>` | `aapp plan closes <id> (add \| remove) <num>` | **Target placement**: Target `<id>` moved before action token. |
+| **Code Commit** | `aapp commit "<msg>" [agent <A>] [note "<text>"]` / `aapp commit amendment <n> "<msg>"` | `aapp commit [amendment <n>] [agent <A>] [vendor <V>] [model <M>] [note "<text>"] "<msg>"` | **Variable text position**: Message slot varied between index 0 and 2; free text `"<msg>"` placed strictly at end. |
+| **Pickup Add** | `aapp pickup add "<title>: <text>" [cat <category>]` | `aapp pickup add [cat <category>] "<title>: <text>"` | **Free text before options**: Category option previously followed message; options moved before free text. |
+| **Pickup Edit** | `aapp pickup edit <id> "<title>: <text>"` | `aapp pickup edit <id> [cat <category>] "<title>: <text>"` | **Conforms**: Target `<id>`, options, free text last. |
+| **Pause Circuit** | `aapp pause "<reason>"` vs `aapp pause status` | `aapp pause hold ["<reason>"]` / `aapp pause status` / `aapp pause resume` | **Keyword/subcommand collision**: Bare reason `"status"` collided with status subcommand; disambiguated with explicit `hold`. |
+| **Review Finding** | `aapp review flag <id> file <path> line <n> "<finding>"` | `aapp review flag <id> file <path> line <n> "<finding>"` | **Conforms**: Target `<id>`, keywords, free text finding last. |
+| **Review Fix** | `aapp review fix <id> <n> "<fix>"` | `aapp review fix <id> <n> "<fix>"` | **Conforms**: Target `<id>`, item `<n>`, free text fix last. |
+
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Backwards Compatible`
 - **Fallback Inventory**:
@@ -251,6 +294,7 @@ A diagnostic check that verifies:
 - [ ] Task 3.2: Author comprehensive contract in `lib/docs/verbs/group.md` (`NEW FILE`) and add cheatsheet entries in `CHEATSHEET.md`.
 - [ ] Task 3.3: Update `lib/docs/verbs/plan.md` cross-referencing group noun.
 - [ ] Task 3.4: Update `templates/AGENTS.md` and `.agents/skills/aapp-start/SKILL.md` with bounded group reading and pipeline instructions.
+- [ ] Task 3.5: Author comprehensive CLI grammar specification in `lib/docs/core/cli-grammar.md` (`NEW FILE`) detailing the unified grammar rules, sub-parser patterns, and comparative command matrix.
 
 ### Phase 4: Automated Verification
 - [ ] Task 4.1: Author unit test `t/verb/group.t` (`NEW FILE`) covering `group <group-id>` pipeline board, text status parsing, description inclusion, `group add` positioning, `group order`, `group next`, `group check`, `group spec`, delimiter slicing, R-line suppression, D-line inclusion, JSON output, `group list all`, and subcommand delegations.
@@ -264,6 +308,7 @@ A diagnostic check that verifies:
 - [ ] `NEW FILE` -> `lib/AAPP/Plan/GroupDoc.pm` -> Modular chapter parser and writer for group blueprints.
 - [ ] `NEW FILE` -> `lib/AAPP/Runner/Group.pm` -> Implement `AAPP::Runner::Group` pipeline board, spec extractor, list, order, check, next, and delegations.
 - [ ] `NEW FILE` -> `lib/docs/verbs/group.md` -> Author comprehensive contract for the `group` noun.
+- [ ] `NEW FILE` -> `lib/docs/core/cli-grammar.md` -> Kit-wide CLI grammar standard specification and migration reference.
 - [ ] `NEW FILE` -> `t/verb/group.t` -> Unit and integration tests for `aapp group` commands.
 - [ ] `lib/verbs.tsv` -> Register `group` verb and contract path.
 - [ ] `templates/group-template.md` -> Add `<!-- AAPP-GROUP-SPEC:END -->` delimiter.
@@ -291,6 +336,7 @@ A diagnostic check that verifies:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-12:** Plan refined: added comprehensive kit-wide CLI grammar correction matrix across all command domains, addressing parameter ordering, free-text placement, and subcommand collisions.
 * **2026-11-12:** Plan refined: adopted strict kit-wide command grammar standard (aapp <noun> <action> <target> [<keyword> <value>]... ["free text"]), moving free text to the end across all group commands.
 * **2026-11-12:** Plan refined: added positional `aapp group add`, `aapp group order`, `aapp group next`, and `aapp group check`; explicitly declared `NEW FILE` targets, `lib/verbs.tsv`, and `lib/AAPP/Hooks/PreCommit.pm` delimiter allowance.
 * **2026-11-12:** Plan refined: added member order index and description paragraph to member pipeline record; introduced modular chapter reader/writer (`GroupDoc.pm`) for high text plasticity.
