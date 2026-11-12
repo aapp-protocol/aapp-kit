@@ -3,7 +3,7 @@
 * **Target Issue / Milestone:** none
 * **Also Closes:** #226
 * **Plan ID:** P-121
-* **Changelog:** Changed: Port setup, sync, release, companion, hook, pause and test verbs (`init`, `install`, `upgrade`, `uninstall`, `develop`, `push`, `pull`, `sync`, `release`, `companion`, `hooks`, `plugins`, `pause`, `test`) to Perl; `pause` takes the words `status` and `resume`; the `resume` and `unpause` verbs go
+* **Changelog:** Changed: Port `init`, `install`, `upgrade`, `uninstall`, `develop`, `push`, `pull`, `sync`, `release`, `companion`, the hook and plugin verbs, `pause` and `test` to Perl; `pause` takes the words `status` and `resume`; the `resume` and `unpause` verbs go
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
