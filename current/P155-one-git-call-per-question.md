@@ -138,8 +138,8 @@ The findings are rows F23–F33 of `.plans/pickup/perl-port-findings.md` (owner 
 - [ ] `NEW FILE` -> `lib/docs/core/git_calls.md` -> Their contract lines.
 - [ ] `lib/docs/core/config.md` -> Lines for `remote_url`, `remotes`, `override`.
 - [ ] `t/core/config.t` -> Their tests.
-- [ ] `lib/docs/core/plan_resolver.md` -> Lines for the `AAPP::Paths` and `AAPP::State` accessors.
-- [ ] `t/core/plan_resolver.t` -> Their tests.
+- [ ] `NEW FILE` -> `lib/docs/core/paths.md` -> Contract lines for the `AAPP::Paths` and `AAPP::State` accessors (§2.2).
+- [ ] `NEW FILE` -> `t/core/paths.t` -> Their tests.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `.githooks/pre-commit` -> Bash wrapper; goes with P-122.
@@ -150,7 +150,8 @@ The findings are rows F23–F33 of `.plans/pickup/perl-port-findings.md` (owner 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Question 1:** The contracts of the new accessors: `plan_resolver.md`/`.t` (the core file closest to paths and refs), or a contract of their own (`paths.md`, `t/core/paths.t`)?
+* [x] **Question 1:** The contracts of the new accessors: `plan_resolver.md`/`.t` (the core file closest to paths and refs), or a contract of their own (`paths.md`, `t/core/paths.t`)?
+  * **Answer:** Their own: `lib/docs/core/paths.md` and `t/core/paths.t`; `plan_resolver` stays about plan ids.
 
 ---
 
@@ -158,6 +159,7 @@ The findings are rows F23–F33 of `.plans/pickup/perl-port-findings.md` (owner 
 *Tracks how the plan evolved across sessions.*
 * **2026-11-12:** Drafted from a traced core run: F23–F33 and #209, one accessor per question, ceilings per hook.
 * **2026-11-12:** Settings in tests without git: `Config::override` and `perl_call`'s `config` option (§2.6).
+* **2026-11-12:** Question 1 answered: the accessors' contract in `paths.md` and `t/core/paths.t`.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
