@@ -139,10 +139,10 @@ The runners and the shared modules `AAPP::Sync`, `AAPP::Hook`, `AAPP::Pause` go 
 - [x] Task 2.3: `aapp` routes a verb to Perl once its runner exists; add the one name left, `update` -> `upgrade`, and drop the bash `case` arms of the ported verbs.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: `./aapp test strict quiet` (the bash suites, `tests/verbs/companion.sh` and `test.sh` among them) and `t/test-run strict quiet` (`t/core`, with `install.t`, `sync.t`, `release.t`, `hooks.t`) green.
-- [ ] Task 3.2: Verify `CHANGELOG.md` updates, verify structured telemetry in `.git/aapp.log`, and run `perl -c` syntax checks on all new `.pm` files.
-- [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
-- [ ] Task 3.4: Take `init`, `install`, `upgrade`, `uninstall`, `develop`, `companion`, `test`, `release`, `push`, `pull`, `sync`, `pause`, `resume`, `unpause`, `update`, `hooks`, `hook-status`, `hook-test`, `hook-run`, `hook-hash`, `plugins` and `plugin-status` off `@BASH_VERBS` in `lib/AAPP/Tests.pm` (`P-135`) via a P-111 amendment (`aapp plan amend group P-111 request "<why>" file lib/AAPP/Tests.pm`); the event checks waiting for them in `ported_events` must then pass. `aapp test` reads `aapp.testMode` and `aapp.testWorkers` as `t/test-run` does.
+- [x] Task 3.1: `./aapp test strict quiet` (the bash suites, `tests/verbs/companion.sh` and `test.sh` among them) and `t/test-run strict quiet` (`t/core`, with `install.t`, `sync.t`, `release.t`, `hooks.t`) green.
+- [x] Task 3.2: Verify `CHANGELOG.md` updates, verify structured telemetry in `.git/aapp.log`, and run `perl -c` syntax checks on all new `.pm` files.
+- [x] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 3.4: Take `init`, `install`, `upgrade`, `uninstall`, `develop`, `companion`, `test`, `release`, `push`, `pull`, `sync`, `pause`, `resume`, `unpause`, `update`, `hooks`, `hook-status`, `hook-test`, `hook-run`, `hook-hash`, `plugins` and `plugin-status` off `@BASH_VERBS` in `lib/AAPP/Tests.pm` (`P-135`) via a P-111 amendment (`aapp plan amend group P-111 request "<why>" file lib/AAPP/Tests.pm`); the event checks waiting for them in `ported_events` must then pass. `aapp test` reads `aapp.testMode` and `aapp.testWorkers` as `t/test-run` does.
 - [ ] Task 3.5: Section requests for P-111's `## Architecture & Codemap` (§2.7).
 
 ---
