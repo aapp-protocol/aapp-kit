@@ -12,7 +12,7 @@
 * **Base:** `964e0fb` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P121 (plan/P121-perl-setup-and-release)
 * **Group:** P-111
-* **Commits:** none
+* **Commits:** `f32ee81` (plan/P121-perl-setup-and-release)
 <!-- AAPP-PROTOCOL:START v1.0.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
