@@ -133,7 +133,7 @@ The runners and the shared modules `AAPP::Sync`, `AAPP::Hook`, `AAPP::Pause` go 
 - [x] Task 1.1: Implement `lib/AAPP/Runner/Init.pm`, `Install.pm`, `Upgrade.pm`, `Uninstall.pm`, and `Develop.pm`, using `AAPP::JSON` for `.claude/settings.json` merging; no Perl modules are copied into `.githooks/` (hooks load them from the installed kit, P-116 item 5), and no legacy `.sh` copies.
 
 ### Phase 2: Sync, Release, Companion, Hook, Pause & Test (`Sync`, `Release`, `Companion`, `Hook`, `Pause`, `Test`)
-- [ ] Task 2.1: Implement `lib/AAPP/Sync.pm` with its runners `Push.pm`, `Pull.pm`, `Sync.pm` (emitting `post-sync`), `lib/AAPP/Runner/Release.pm` (dispatching `on-release` and `post-release` hooks via `AAPP::HookDispatcher`), and `lib/AAPP/Runner/Companion.pm` (emitting `post-companion-*`).
+- [x] Task 2.1: Implement `lib/AAPP/Sync.pm` with its runners `Push.pm`, `Pull.pm`, `Sync.pm` (emitting `post-sync`), `lib/AAPP/Runner/Release.pm` (dispatching `on-release` and `post-release` hooks via `AAPP::HookDispatcher`), and `lib/AAPP/Runner/Companion.pm` (emitting `post-companion-*`).
 - [ ] Task 2.2: Implement `lib/AAPP/Hook.pm` with its runners `Hooks.pm`, `HookStatus.pm`, `Plugins.pm`, `PluginStatus.pm`, `HookTest.pm`, `HookRun.pm`, `HookHash.pm`; `lib/AAPP/Pause.pm` with `Pause.pm`, `Resume.pm`, `Unpause.pm` (snapshot via `AAPP::JSON`, work set aside through `AAPP::Rebase`, emitting `post-pause`/`post-resume`); and `lib/AAPP/Runner/Test.pm` (emitting `post-test`).
 - [ ] Task 2.3: `aapp` routes a verb to Perl once its runner exists; add the one name left, `update` -> `upgrade`, and drop the bash `case` arms of the ported verbs.
 
