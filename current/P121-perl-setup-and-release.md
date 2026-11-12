@@ -195,6 +195,7 @@ The runners and the shared modules `AAPP::Sync`, `AAPP::Hook`, `AAPP::Pause` go 
 ### Amendments
 - **DEV-1** 2026-11-12 · `lib/AAPP/Runner/Init.pm` · init replaces a kit-made hook wrapper with its template, keeping the project's own checks and the develop block; a foreign hook is left alone with the wiring line (stale wrappers broke the Perl engines)
 - **DEV-2** 2026-11-12 · `lib/AAPP/Runner/Install.pm` · install and uninstall find the share folder through AAPP::Paths::install_dir (the data-home part of kit_dir), not kit_dir: under the dispatcher kit_dir is the running kit
+- **DEV-3** 2026-11-12 · `lib/AAPP/Pause.pm` · resume runs the planning health check (AAPP::Health, output hidden, one warning line on violations) in every project; bash ran it only where the project holds lib/planning_health.sh, which P-122 deletes
 
 ---
 
