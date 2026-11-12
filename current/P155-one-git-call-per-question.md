@@ -91,7 +91,7 @@ The findings are rows F23–F33 of `.plans/pickup/perl-port-findings.md` (owner 
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
 ### Phase 0: Baseline
-- [ ] Task 0.1: Trace a core run (git starts per call site, as F23–F33 were found) and measure wall, CPU and processes; record in §6.
+- [x] Task 0.1: Trace a core run (git starts per call site, as F23–F33 were found) and measure wall, CPU and processes; record in §6.
 
 ### Phase 1: Accessors
 - [ ] Task 1.1: `AAPP::Paths` (`buffer_path`, `git_dir_of`, `exclude_path`, `current_branch`), `AAPP::Config` (`remote_url`, `remotes`, `override`), `perl_call`'s `config` option (§2.6), `AAPP::State` (`refs_present`, the one worktree reader), with their contract lines and tests (§2.2).
@@ -162,6 +162,7 @@ The findings are rows F23–F33 of `.plans/pickup/perl-port-findings.md` (owner 
 * **2026-11-12:** Drafted from a traced core run: F23–F33 and #209, one accessor per question, ceilings per hook.
 * **2026-11-12:** Settings in tests without git: `Config::override` and `perl_call`'s `config` option (§2.6).
 * **2026-11-12:** Question 1 answered: the accessors' contract in `paths.md` and `t/core/paths.t`.
+* **Baseline (before, `e73cb7d`):** core run 387 tests, 24.3 s wall, 137.3 s CPU, 30.2k processes; git starts 15.9k (shim on `PATH`): `config` 5.4k (775 `--list`, the rest one key each), `rev-parse` 3.7k, `show-ref` 1.7k, `add` 722, `worktree` 600, `remote` 593, `commit` 541, `diff` 499, `status` 296. Slowest files: `integrate` 23.5 s, `install` 20.6 s, `pre-commit` 15.7 s, `event_telemetry` 11.1 s, `hooks` 10.2 s.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
