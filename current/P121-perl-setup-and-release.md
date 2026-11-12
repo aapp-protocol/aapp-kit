@@ -13,7 +13,7 @@
 * **Base:** `964e0fb` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P121 (plan/P121-perl-setup-and-release)
 * **Group:** P-111
-* **Commits:** `f32ee81` (plan/P121-perl-setup-and-release), `914f6a4` (plan/P121-perl-setup-and-release), `631d723` (plan/P121-perl-setup-and-release), `fadaab9` (plan/P121-perl-setup-and-release), `de6ff25` (plan/P121-perl-setup-and-release), `3a3a035` (plan/P121-perl-setup-and-release), `562291f` (plan/P121-perl-setup-and-release), `ff32a32` (plan/P121-perl-setup-and-release), `1937be1` (plan/P121-perl-setup-and-release), `3b246ad` (plan/P121-perl-setup-and-release)
+* **Commits:** `f32ee81` (plan/P121-perl-setup-and-release), `914f6a4` (plan/P121-perl-setup-and-release), `631d723` (plan/P121-perl-setup-and-release), `fadaab9` (plan/P121-perl-setup-and-release), `de6ff25` (plan/P121-perl-setup-and-release), `3a3a035` (plan/P121-perl-setup-and-release), `562291f` (plan/P121-perl-setup-and-release), `ff32a32` (plan/P121-perl-setup-and-release), `1937be1` (plan/P121-perl-setup-and-release), `3b246ad` (plan/P121-perl-setup-and-release), `ab11a2e` (plan/P121-perl-setup-and-release)
 <!-- AAPP-PROTOCOL:START v1.0.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
