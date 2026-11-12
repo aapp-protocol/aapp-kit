@@ -256,7 +256,9 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 ### 📊 Read-Only, Review, Pickup, Commit, Note, AI, Setup & Release Modules (`lib/AAPP/Runner/*.pm`)
 * **`AAPP::Runner::Status`, `AAPP::Runner::Help`, `AAPP::Runner::Review`, `AAPP::Runner::Pickup`:** 4-pillar recovery briefing (`aapp status [short | json]`), contract-backed help (`aapp help [<verb> [full]]`), review noun with RFC/findings/fixes (`aapp review ...`), and pickup noun (`aapp pickup [list | add | edit | delete | categories | draft | commit]`).
 * **`AAPP::Runner::Commit`, `AAPP::Runner::Note`, `AAPP::Runner::Ai`:** Plan-bound code commit helper (`commit`, `amend`, `adopt`, `land`, distinguished from `plan commit`), Git notes manager (`note [status | stage | push | pull]`), and AI attribution switchboard (`ai [status | none | lax | strict | notes | credits]`).
-* **`AAPP::Runner::Init`, `Install`, `Upgrade`, `Uninstall`, `Develop`, `Sync`, `Release`, `Companion`, `Hook`, `Pause`, `Test`:** Workspace initializer (merging `.claude/settings.json` via `AAPP::JSON`; it copies no Perl modules), global installer, worktree sync (`push`, `pull`, `sync`), milestone release engine (`release`), companion repo manager (`companion`), hook/plugin inspector (`hooks`, `plugins`, `hook-test`, `hook-run`, `hook-hash`), emergency brake (`pause`, `resume`), and test runner entry (`test` -> `lib/AAPP/Tests.pm` over `t/`, from a kit checkout).
+* **`AAPP::Runner::Init`, `Install`, `Upgrade`, `Uninstall`, `Develop`:** Workspace initializer (merging `.claude/settings.json` via `AAPP::JSON`; it copies no Perl modules or shell libraries into `.githooks/`), global installer (no tests in the installed kit), upgrade from the upstream clone, uninstaller, and live develop links.
+* **`AAPP::Runner::Push`, `Pull`, `Sync`, `Release`, `Companion`, `Test`:** Worktree transport over `AAPP::Sync`, milestone release engine (`release`), companion repo manager (`companion`), and test runner (`test`: the kit's bash suites in `tests/`, in parallel; P-125 moves it to `lib/AAPP/Tests.pm` over `t/`).
+* **`AAPP::Runner::Hooks`, `HookStatus`, `Plugins`, `PluginStatus`, `HookTest`, `HookRun`, `HookHash`, `Pause` (`Pause::Status`, `Pause::Resume`):** Thin runners over `AAPP::Hook` and `AAPP::Pause`; `pause` is a noun whose words `status` and `resume` take no arguments.
 
 ---
 ````
@@ -485,7 +487,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R184** 2026-11-12 · P-121 · `lib/AAPP/Tests.pm` · P-121 ports init, install, develop, upgrade, uninstall, companion, test, pause, push, pull, sync, the hook and plugin verbs and release: they leave @BASH_VERBS (update, resume and unpause are no verbs any more), so their event checks run (P-121 Task 3.4) · for P-135 — committed
 - **R185** 2026-11-12 · P-121 · § 🚀 1. Executive Summary & Philosophy · the pause brake reads aapp pause, aapp pause status and aapp pause resume (P-121) — applied
 - **R186** 2026-11-12 · P-121 · § 📂 3. Global Structural Mapping · lib/AAPP tree: Sync.pm, Hook.pm and Pause.pm, the shared modules of P-121's runners (P-121 §2.7) — applied
-- **R187** 2026-11-12 · P-121 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · CODEMAP: AAPP::Sync, AAPP::Hook and AAPP::Pause entries; the setup, sync, release, companion, hook, pause and test runners as built (P-121 §2.7) — approved (Lorand Veres)
+- **R187** 2026-11-12 · P-121 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · CODEMAP: AAPP::Sync, AAPP::Hook and AAPP::Pause entries; the setup, sync, release, companion, hook, pause and test runners as built (P-121 §2.7) — applied
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
@@ -515,6 +517,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **D25** 2026-11-11 · § 📂 3. Global Structural Mapping · R144 · the amendments template is retired; the group plan carries its ledger (P-130)
 - **D26** 2026-11-12 · § 🚀 1. Executive Summary & Philosophy · R185 · the brake reads aapp pause, aapp pause status and aapp pause resume
 - **D27** 2026-11-12 · § 📂 3. Global Structural Mapping · R186 · Sync.pm, Hook.pm and Pause.pm join the lib/AAPP tree (P-121)
+- **D28** 2026-11-12 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · R187 · AAPP::Sync, AAPP::Hook and AAPP::Pause entries; P-121's runners as built
 
 ---
 
