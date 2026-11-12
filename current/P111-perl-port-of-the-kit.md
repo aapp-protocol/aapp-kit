@@ -453,7 +453,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R155** 2026-11-12 · P-121 · `t/core/install.t` · init copies no .sh library into .githooks; a kit without its hook engine templates fails loudly naming the OS (P-121 §2.1) · for P-135 — committed
 - **R156** 2026-11-12 · P-121 · `lib/docs/core/install.md` · install contract: init copies no .sh library; a kit without its hook engines fails loudly (P-121 §2.1) — committed
 - **R157** 2026-11-12 · P-121 · `lib/AAPP/Constants.pm` · init seed defaults: aiCredits, pullStrategy, planWorktrees, integrateCleanup, quarantineIgnored (P-121) · for P-127 — committed
-- **R158** 2026-11-12 · P-121 · `lib/docs/verbs/pause.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) — approved (Lorand Veres)
+- **R158** 2026-11-12 · P-121 · `lib/docs/verbs/pause.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) — committed
 - **R159** 2026-11-12 · P-121 · `t/verb/pause.t` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) — approved (Lorand Veres)
 - **R160** 2026-11-12 · P-121 · `lib/docs/core/matrix.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-147 — approved (Lorand Veres)
 - **R161** 2026-11-12 · P-121 · `t/core/matrix.t` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-147 — approved (Lorand Veres)
