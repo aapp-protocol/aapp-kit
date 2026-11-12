@@ -127,10 +127,10 @@ The runners and the shared modules `AAPP::Sync`, `AAPP::Hook`, `AAPP::Pause` go 
 ### Phase 0: Contract, Tests & Requests
 - [x] Task 0.1: Request and write `lib/docs/verbs/pause.md`, `t/verb/pause.t` and the `lib/verbs.tsv` contract column for `pause`/`resume` (§2.5); the test passes against the bash verbs before any port.
 - [x] Task 0.2: Request `lib/AAPP/Constants.pm` (the defaults of §2.6) and `lib/AAPP/HookDispatcher.pm` (the hook-timeout constant).
-- [ ] Task 0.3: Request `t/core/install.t` and `lib/docs/core/install.md`: the installed kit holds no `tests/` (§2.1).
+- [x] Task 0.3: Request `t/core/install.t` and `lib/docs/core/install.md`: the installed kit holds no `tests/` (§2.1).
 
 ### Phase 1: Setup & Lifecycle (`Init`, `Install`, `Upgrade`, `Uninstall`, `Develop`)
-- [ ] Task 1.1: Implement `lib/AAPP/Runner/Init.pm`, `Install.pm`, `Upgrade.pm`, `Uninstall.pm`, and `Develop.pm`, using `AAPP::JSON` for `.claude/settings.json` merging; no Perl modules are copied into `.githooks/` (hooks load them from the installed kit, P-116 item 5), and no legacy `.sh` copies.
+- [x] Task 1.1: Implement `lib/AAPP/Runner/Init.pm`, `Install.pm`, `Upgrade.pm`, `Uninstall.pm`, and `Develop.pm`, using `AAPP::JSON` for `.claude/settings.json` merging; no Perl modules are copied into `.githooks/` (hooks load them from the installed kit, P-116 item 5), and no legacy `.sh` copies.
 
 ### Phase 2: Sync, Release, Companion, Hook, Pause & Test (`Sync`, `Release`, `Companion`, `Hook`, `Pause`, `Test`)
 - [ ] Task 2.1: Implement `lib/AAPP/Sync.pm` with its runners `Push.pm`, `Pull.pm`, `Sync.pm` (emitting `post-sync`), `lib/AAPP/Runner/Release.pm` (dispatching `on-release` and `post-release` hooks via `AAPP::HookDispatcher`), and `lib/AAPP/Runner/Companion.pm` (emitting `post-companion-*`).
