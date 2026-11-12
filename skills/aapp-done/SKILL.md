@@ -1,6 +1,6 @@
 ---
 name: aapp-done
-description: Complete lifecycle and archive an implemented blueprint. Moves plan to done/, appends to archive ledger, and cleans active state matrix.
+description: Complete lifecycle and archive an implemented blueprint. Moves plan to done/, appends to archive ledger, and takes it off the plans queue.
 disable-model-invocation: false
 argument-hint: "[plan-id or plan-name]"
 ---
@@ -12,7 +12,12 @@ Complete the implementation lifecycle and archive a finished blueprint via the a
 ## Execution Procedure
 
 ### Step 1: Execute Authoritative CLI Verb
-**Plan in a worktree?** Rebase it onto its parent branch first (the branch in its `* **Base:**`; the development branch unless the plan is a group's member): `git rebase --autostash <parent branch>`. Fixes to its files may have landed since it started; resolve any conflict in its own lines, re-run its tests, then archive.
+
+> ### 🛑 Archival Delegation Invariant (HITL Governance)
+> - Archiving requires explicit instruction from the user.
+> - An agent must never unilaterally invoke `aapp done` after finishing commits without presenting verification results and receiving confirmation to archive.
+
+**Plan in a worktree?** Rebase it onto its parent branch first (the branch in its `* **Base:**`; the development branch unless the plan is a group's member): `aapp plan rebase <plan-id>`. Fixes to its files may have landed since it started; resolve any conflict in its own lines, re-run its tests, then archive.
 
 Invoke the deterministic archival verb:
 ```bash
@@ -46,7 +51,7 @@ Parse and explain the exact CLI diagnostic:
 - **Dangling Target Issue**: `Target issue #N is in neither ISSUES.md nor done/000-issues-archive.md` means the plan header names an issue that does not exist. Report it to the user; do not invent a ledger row.
 
 ### Step 3: Success Confirmation
-On exit 0, `aapp done` has moved the plan to `.plans/done/`, updated the plan header status, appended to `.plans/done/000-archive-ledger.md`, and updated `.plans/state_matrix.md`. If the plan's Target Issue was still open, the same commit moved its row to `.plans/done/000-issues-archive.md` and pruned `issues_road_map.md`: never relocate it again by hand.
+On exit 0, `aapp done` has moved the plan to `.plans/done/`, updated the plan header status, appended to `.plans/done/000-archive-ledger.md`, and removed the plan's line from the plans queue `.plans/plans_road_map.md`. If the plan's Target Issue was still open, the same commit moved its row to `.plans/done/000-issues-archive.md` and pruned `issues_road_map.md`: never relocate it again by hand.
 
 Report the structured completion record (Plan ID, verification SHA, and archive summary) to the user.
 

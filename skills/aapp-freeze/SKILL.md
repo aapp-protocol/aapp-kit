@@ -20,7 +20,7 @@ aapp freeze [target]
 
 ### Step 2: Deterministic Failure Branch (Fail Closed)
 If `aapp freeze` exits non-zero, **STOP immediately**.
-**Do NOT attempt manual header editing, state matrix table surgery, or raw git commits on the plans worktree.**
+**Do NOT attempt manual header editing or raw git commits on the plans worktree.**
 
 Parse and explain the exact CLI diagnostic:
 - **Unresolved Open Questions**: If `## ❓ 5. Open Questions` contains unresolved (`- [ ]`) questions, review and resolve them with the user before freezing.
@@ -29,7 +29,11 @@ Parse and explain the exact CLI diagnostic:
 - **Invalid Blast Radius**: Ensure `### 📂 Target Files` conforms to the protocol syntax.
 
 ### Step 3: Success Confirmation
-On exit 0, `aapp freeze` has locked the blast radius and technical blueprint, updated the plan header status to `🔷 Frozen`, and transitioned the plan into the Greenlight Zone in `state_matrix.md`.
+On exit 0, `aapp freeze` has locked the blast radius and technical blueprint, and updated the plan header status to `🔷 Frozen`; `aapp status` shows it in the Greenlight Zone.
+
+> ### 🛑 Delegation Invariant (HITL Governance)
+> - Freezing requires explicit instruction from the immediate user turn.
+> - **Chaining Prohibited**: Freezing a plan does NOT grant permission to automatically invoke `aapp start` or write code. Yield control to the user after freezing.
 
 Confirm the freeze with the user and offer:
 - Begin implementation immediately via `aapp start [target]`.
