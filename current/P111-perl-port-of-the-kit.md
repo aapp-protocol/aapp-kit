@@ -471,7 +471,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R173** 2026-11-12 · P-121 · `lib/AAPP/Runner/Status.pm` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-118 — committed
 - **R174** 2026-11-12 · P-121 · `CHEATSHEET.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-138 — committed
 - **R175** 2026-11-12 · P-121 · `README.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-137 — committed
-- **R176** 2026-11-12 · P-121 · `templates/AGENTS.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-119 — approved (Lorand Veres)
+- **R176** 2026-11-12 · P-121 · `templates/AGENTS.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-119 — committed
 - **R177** 2026-11-12 · P-121 · `lib/AAPP/Runner/Pause/Status.pm` · pause CLI: pause becomes a noun with the words status and resume, each its own runner (P-121) — committed
 - **R178** 2026-11-12 · P-121 · `lib/AAPP/Runner/Pause/Resume.pm` · pause CLI: pause becomes a noun with the words status and resume, each its own runner (P-121) — committed
 - **R179** 2026-11-12 · P-121 · `t/core/event_telemetry.t` · pause CLI: tests call aapp pause resume; the resume verb goes (P-121) · for P-135 — pending
