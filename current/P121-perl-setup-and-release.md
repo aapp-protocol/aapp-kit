@@ -192,6 +192,9 @@ The runners and the shared modules `AAPP::Sync`, `AAPP::Hook`, `AAPP::Pause` go 
 ### 🛑 Out of Bounds (Do Not Touch)
 *(None — contracts and tests change only by amendment requests in P-111's ledger.)*
 
+### Amendments
+- **DEV-1** 2026-11-12 · `lib/AAPP/Runner/Init.pm` · init replaces a kit-made hook wrapper with its template, keeping the project's own checks and the develop block; a foreign hook is left alone with the wiring line (stale wrappers broke the Perl engines)
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
