@@ -453,27 +453,27 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R155** 2026-11-12 · P-121 · `t/core/install.t` · init copies no .sh library into .githooks; a kit without its hook engine templates fails loudly naming the OS (P-121 §2.1) · for P-135 — committed
 - **R156** 2026-11-12 · P-121 · `lib/docs/core/install.md` · install contract: init copies no .sh library; a kit without its hook engines fails loudly (P-121 §2.1) — committed
 - **R157** 2026-11-12 · P-121 · `lib/AAPP/Constants.pm` · init seed defaults: aiCredits, pullStrategy, planWorktrees, integrateCleanup, quarantineIgnored (P-121) · for P-127 — committed
-- **R158** 2026-11-12 · P-121 · `lib/docs/verbs/pause.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) — pending
-- **R159** 2026-11-12 · P-121 · `t/verb/pause.t` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) — pending
-- **R160** 2026-11-12 · P-121 · `lib/docs/core/matrix.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-147 — pending
-- **R161** 2026-11-12 · P-121 · `t/core/matrix.t` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-147 — pending
-- **R162** 2026-11-12 · P-121 · `lib/cmd_matrix.sh` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-122 — pending
-- **R163** 2026-11-12 · P-121 · `templates/skills/aapp-pause/SKILL.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) — pending
-- **R164** 2026-11-12 · P-121 · `docs/reference/01-lifecycle-state-machine.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) — pending
-- **R165** 2026-11-12 · P-121 · `docs/reference/02-cli-commands-and-verbs.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-138 — pending
-- **R166** 2026-11-12 · P-121 · `docs/reference/09-event-telemetry.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-142 — pending
-- **R167** 2026-11-12 · P-121 · `docs/reference/13-planning-health-engine.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) — pending
-- **R168** 2026-11-12 · P-121 · `docs/reference/14-agent-skills-and-slash-commands.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-138 — pending
-- **R169** 2026-11-12 · P-121 · `lib/verbs.tsv` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-138 — pending
-- **R170** 2026-11-12 · P-121 · `lib/docs/verbs/matrix.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-119 — pending
-- **R171** 2026-11-12 · P-121 · `lib/AAPP/Hooks/PreCommit.pm` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-116 — pending
-- **R172** 2026-11-12 · P-121 · `lib/AAPP/Hooks/WriteGuard.pm` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-116 — pending
-- **R173** 2026-11-12 · P-121 · `lib/AAPP/Runner/Status.pm` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-118 — pending
-- **R174** 2026-11-12 · P-121 · `CHEATSHEET.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-138 — pending
-- **R175** 2026-11-12 · P-121 · `README.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-137 — pending
-- **R176** 2026-11-12 · P-121 · `templates/AGENTS.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-119 — pending
-- **R177** 2026-11-12 · P-121 · `lib/AAPP/Runner/Pause/Status.pm` · pause CLI: pause becomes a noun with the words status and resume, each its own runner (P-121) — pending
-- **R178** 2026-11-12 · P-121 · `lib/AAPP/Runner/Pause/Resume.pm` · pause CLI: pause becomes a noun with the words status and resume, each its own runner (P-121) — pending
+- **R158** 2026-11-12 · P-121 · `lib/docs/verbs/pause.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) — approved (Lorand Veres)
+- **R159** 2026-11-12 · P-121 · `t/verb/pause.t` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) — approved (Lorand Veres)
+- **R160** 2026-11-12 · P-121 · `lib/docs/core/matrix.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-147 — approved (Lorand Veres)
+- **R161** 2026-11-12 · P-121 · `t/core/matrix.t` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-147 — approved (Lorand Veres)
+- **R162** 2026-11-12 · P-121 · `lib/cmd_matrix.sh` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-122 — approved (Lorand Veres)
+- **R163** 2026-11-12 · P-121 · `templates/skills/aapp-pause/SKILL.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) — approved (Lorand Veres)
+- **R164** 2026-11-12 · P-121 · `docs/reference/01-lifecycle-state-machine.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) — approved (Lorand Veres)
+- **R165** 2026-11-12 · P-121 · `docs/reference/02-cli-commands-and-verbs.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-138 — approved (Lorand Veres)
+- **R166** 2026-11-12 · P-121 · `docs/reference/09-event-telemetry.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-142 — approved (Lorand Veres)
+- **R167** 2026-11-12 · P-121 · `docs/reference/13-planning-health-engine.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) — approved (Lorand Veres)
+- **R168** 2026-11-12 · P-121 · `docs/reference/14-agent-skills-and-slash-commands.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-138 — approved (Lorand Veres)
+- **R169** 2026-11-12 · P-121 · `lib/verbs.tsv` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-138 — approved (Lorand Veres)
+- **R170** 2026-11-12 · P-121 · `lib/docs/verbs/matrix.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-119 — approved (Lorand Veres)
+- **R171** 2026-11-12 · P-121 · `lib/AAPP/Hooks/PreCommit.pm` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-116 — approved (Lorand Veres)
+- **R172** 2026-11-12 · P-121 · `lib/AAPP/Hooks/WriteGuard.pm` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-116 — approved (Lorand Veres)
+- **R173** 2026-11-12 · P-121 · `lib/AAPP/Runner/Status.pm` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-118 — approved (Lorand Veres)
+- **R174** 2026-11-12 · P-121 · `CHEATSHEET.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-138 — approved (Lorand Veres)
+- **R175** 2026-11-12 · P-121 · `README.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-137 — approved (Lorand Veres)
+- **R176** 2026-11-12 · P-121 · `templates/AGENTS.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-119 — approved (Lorand Veres)
+- **R177** 2026-11-12 · P-121 · `lib/AAPP/Runner/Pause/Status.pm` · pause CLI: pause becomes a noun with the words status and resume, each its own runner (P-121) — approved (Lorand Veres)
+- **R178** 2026-11-12 · P-121 · `lib/AAPP/Runner/Pause/Resume.pm` · pause CLI: pause becomes a noun with the words status and resume, each its own runner (P-121) — approved (Lorand Veres)
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
