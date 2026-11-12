@@ -41,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Perl 5.26+ foundation modules (`AAPP::Constants`, `AAPP::Paths`, `AAPP::Config`, `AAPP::Logger`, `AAPP::Runner`) with declared return numbers, signal and crash handling, and an optional log file (`aapp.perlLogFile`) (P-127) (`P-127`)
 
 ### Fixed
+- t/core/miniplan.t ends with the run_file line, so it runs alone (`#227`)
 - the aapp.amendmentApprovalRequired default is declared in AAPP::Constants (`#223`)
 - plan start ignores an amendments member's Target Files line whose request is closed (`#221`)
 - the hook dispatcher decodes a handler's output before printing it on a UTF-8 stream (`#217`)

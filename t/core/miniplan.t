@@ -147,4 +147,4 @@ sub test_discard_drops_worktree_branch_and_file
     return 1;
 }
 
-1;
+AAPP::Tests::run_file(__FILE__) unless caller;
