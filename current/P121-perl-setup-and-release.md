@@ -125,8 +125,8 @@ The runners and the shared modules `AAPP::Sync`, `AAPP::Hook`, `AAPP::Pause` go 
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 0: Contract, Tests & Requests
-- [ ] Task 0.1: Request and write `lib/docs/verbs/pause.md`, `t/verb/pause.t` and the `lib/verbs.tsv` contract column for `pause`/`resume` (§2.5); the test passes against the bash verbs before any port.
-- [ ] Task 0.2: Request `lib/AAPP/Constants.pm` (the defaults of §2.6) and `lib/AAPP/HookDispatcher.pm` (the hook-timeout constant).
+- [x] Task 0.1: Request and write `lib/docs/verbs/pause.md`, `t/verb/pause.t` and the `lib/verbs.tsv` contract column for `pause`/`resume` (§2.5); the test passes against the bash verbs before any port.
+- [x] Task 0.2: Request `lib/AAPP/Constants.pm` (the defaults of §2.6) and `lib/AAPP/HookDispatcher.pm` (the hook-timeout constant).
 - [ ] Task 0.3: Request `t/core/install.t` and `lib/docs/core/install.md`: the installed kit holds no `tests/` (§2.1).
 
 ### Phase 1: Setup & Lifecycle (`Init`, `Install`, `Upgrade`, `Uninstall`, `Develop`)
