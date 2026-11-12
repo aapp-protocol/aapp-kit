@@ -134,8 +134,8 @@ The runners and the shared modules `AAPP::Sync`, `AAPP::Hook`, `AAPP::Pause` go 
 
 ### Phase 2: Sync, Release, Companion, Hook, Pause & Test (`Sync`, `Release`, `Companion`, `Hook`, `Pause`, `Test`)
 - [x] Task 2.1: Implement `lib/AAPP/Sync.pm` with its runners `Push.pm`, `Pull.pm`, `Sync.pm` (emitting `post-sync`), `lib/AAPP/Runner/Release.pm` (dispatching `on-release` and `post-release` hooks via `AAPP::HookDispatcher`), and `lib/AAPP/Runner/Companion.pm` (emitting `post-companion-*`).
-- [ ] Task 2.2: Implement `lib/AAPP/Hook.pm` with its runners `Hooks.pm`, `HookStatus.pm`, `Plugins.pm`, `PluginStatus.pm`, `HookTest.pm`, `HookRun.pm`, `HookHash.pm`; `lib/AAPP/Pause.pm` with `Pause.pm`, `Resume.pm`, `Unpause.pm` (snapshot via `AAPP::JSON`, work set aside through `AAPP::Rebase`, emitting `post-pause`/`post-resume`); and `lib/AAPP/Runner/Test.pm` (emitting `post-test`).
-- [ ] Task 2.3: `aapp` routes a verb to Perl once its runner exists; add the one name left, `update` -> `upgrade`, and drop the bash `case` arms of the ported verbs.
+- [x] Task 2.2: Implement `lib/AAPP/Hook.pm` with its runners `Hooks.pm`, `HookStatus.pm`, `Plugins.pm`, `PluginStatus.pm`, `HookTest.pm`, `HookRun.pm`, `HookHash.pm`; `lib/AAPP/Pause.pm` with `Pause.pm`, `Resume.pm`, `Unpause.pm` (snapshot via `AAPP::JSON`, work set aside through `AAPP::Rebase`, emitting `post-pause`/`post-resume`); and `lib/AAPP/Runner/Test.pm` (emitting `post-test`).
+- [x] Task 2.3: `aapp` routes a verb to Perl once its runner exists; add the one name left, `update` -> `upgrade`, and drop the bash `case` arms of the ported verbs.
 
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: `./aapp test strict quiet` (the bash suites, `tests/verbs/companion.sh` and `test.sh` among them) and `t/test-run strict quiet` (`t/core`, with `install.t`, `sync.t`, `release.t`, `hooks.t`) green.
