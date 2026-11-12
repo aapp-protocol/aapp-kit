@@ -73,7 +73,12 @@ The findings are rows F23–F33 of `.plans/pickup/perl-port-findings.md` (owner 
    - **#209:** `CommitMsg.pm` strips comments in Perl (`core.commentChar` from `Config`), no `git stripspace` through `sh`.
 4. **Budget tests:** `t/core/git_calls.t` runs each hook and `init` with a `git` shim first on `PATH` that counts its starts, and checks a ceiling per run: `pre-commit`, `commit-msg`, `post-commit`, the write guard, `init`. A ceiling is the measured count after this plan, so a new needless call fails a test. Contract: `lib/docs/core/git_calls.md`.
 5. **Measured:** the core run and each file, wall, CPU, processes and git starts, before and after, in §6, against P-134's baseline (§6 there).
-6. **Not in scope:** the bash hook wrappers (`.githooks/pre-commit`, `commit-msg`, `post-commit`) and `lib/*.sh` (P-122); `init`'s seeded `git config` writes (one per absent key; writing `.git/config` directly is not the kit's job); test code (`Tests.pm`, `TestRepo.pm`).
+6. **Settings in tests without git:**
+   - `AAPP::Config::override(%pairs)` sets values in the loaded cache only: no `git config`, no write. The one entry point for this; tests never touch `%config`.
+   - `perl_call` (so `lib_call` and `verb_call`) takes `config => { key => value, … }` beside `env`, and applies it with `override` in the forked child before the function runs. The change ends with the child: the test process and `.git/config` never see it, so nothing is reset.
+   - Only the in-process call sees it. A setting a hook or a child `git`/`aapp` process must read, or one a later action keeps, is still written with `git config`. The id counters cannot be overridden (they read fresh, F20).
+   - Tests written from now on use it; existing `git config` writes in tests are not swept here.
+7. **Not in scope:** the bash hook wrappers (`.githooks/pre-commit`, `commit-msg`, `post-commit`) and `lib/*.sh` (P-122); `init`'s seeded `git config` writes (one per absent key; writing `.git/config` directly is not the kit's job); the rest of the test code (`TestRepo.pm`, the fixtures and `enable_log`).
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
@@ -88,7 +93,7 @@ The findings are rows F23–F33 of `.plans/pickup/perl-port-findings.md` (owner 
 - [ ] Task 0.1: Trace a core run (git starts per call site, as F23–F33 were found) and measure wall, CPU and processes; record in §6.
 
 ### Phase 1: Accessors
-- [ ] Task 1.1: `AAPP::Paths` (`buffer_path`, `git_dir_of`, `exclude_path`, `current_branch`), `AAPP::Config` (`remote_url`, `remotes`), `AAPP::State` (`refs_present`, the one worktree reader), with their contract lines and tests (§2.2).
+- [ ] Task 1.1: `AAPP::Paths` (`buffer_path`, `git_dir_of`, `exclude_path`, `current_branch`), `AAPP::Config` (`remote_url`, `remotes`, `override`), `perl_call`'s `config` option (§2.6), `AAPP::State` (`refs_present`, the one worktree reader), with their contract lines and tests (§2.2).
 
 ### Phase 2: Sites
 - [ ] Task 2.1: The hooks: F24–F27, F30 and #209 in `PreCommit.pm`, `WriteGuard.pm`, `CommitMsg.pm`, `HookDispatcher.pm`.
@@ -112,7 +117,10 @@ The findings are rows F23–F33 of `.plans/pickup/perl-port-findings.md` (owner 
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
 *Every file is named on its own line, no patterns (#194).*
 - [ ] `lib/AAPP/Paths.pm` -> `buffer_path`, `git_dir_of`, `exclude_path`, `current_branch`; `resolve` reads the branch in its one `rev-parse`.
-- [ ] `lib/AAPP/Config.pm` -> `remote_url`, `remotes`.
+- [ ] `lib/AAPP/Config.pm` -> `remote_url`, `remotes`, `override`.
+- [ ] `lib/AAPP/Tests.pm` -> `perl_call`'s `config` option (§2.6).
+- [ ] `lib/docs/core/test_engine.md` -> Its line.
+- [ ] `t/core/test_engine.t` -> Its test.
 - [ ] `lib/AAPP/State.pm` -> `refs_present`, the one worktree reader; its own sites (F23, F24, F26, F31).
 - [ ] `lib/AAPP/Plan.pm` -> F24, F26, F31.
 - [ ] `lib/AAPP/Hooks/PreCommit.pm` -> F24–F27.
@@ -128,7 +136,7 @@ The findings are rows F23–F33 of `.plans/pickup/perl-port-findings.md` (owner 
 - [ ] `lib/AAPP/CommitEngine.pm` -> F33.
 - [ ] `NEW FILE` -> `t/core/git_calls.t` -> The ceilings per hook and `init` (§2.4).
 - [ ] `NEW FILE` -> `lib/docs/core/git_calls.md` -> Their contract lines.
-- [ ] `lib/docs/core/config.md` -> Lines for `remote_url`, `remotes`.
+- [ ] `lib/docs/core/config.md` -> Lines for `remote_url`, `remotes`, `override`.
 - [ ] `t/core/config.t` -> Their tests.
 - [ ] `lib/docs/core/plan_resolver.md` -> Lines for the `AAPP::Paths` and `AAPP::State` accessors.
 - [ ] `t/core/plan_resolver.t` -> Their tests.
@@ -137,7 +145,6 @@ The findings are rows F23–F33 of `.plans/pickup/perl-port-findings.md` (owner 
 - [ ] `.githooks/pre-commit` -> Bash wrapper; goes with P-122.
 - [ ] `.githooks/commit-msg` -> Bash wrapper; goes with P-122.
 - [ ] `.githooks/post-commit` -> Bash wrapper; goes with P-122.
-- [ ] `lib/AAPP/Tests.pm` -> Test engine: measured, not changed here.
 - [ ] `lib/AAPP/TestRepo.pm` -> Test repository builder: not changed here.
 
 ---
@@ -150,6 +157,7 @@ The findings are rows F23–F33 of `.plans/pickup/perl-port-findings.md` (owner 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
 * **2026-11-12:** Drafted from a traced core run: F23–F33 and #209, one accessor per question, ceilings per hook.
+* **2026-11-12:** Settings in tests without git: `Config::override` and `perl_call`'s `config` option (§2.6).
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
