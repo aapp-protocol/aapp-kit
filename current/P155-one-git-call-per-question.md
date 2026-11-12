@@ -103,7 +103,7 @@ The findings are rows F23–F33 of `.plans/pickup/perl-port-findings.md` (owner 
 
 ### Phase 3: Verification
 - [x] Task 3.1: `t/core/git_calls.t` with its ceilings and `lib/docs/core/git_calls.md` (§2.4).
-- [ ] Task 3.2: `t/test-run strict quiet` and `./aapp test strict quiet` green; the trace and measurements repeated and compared in §6; F23–F33 marked done in the findings list.
+- [x] Task 3.2: `t/test-run strict quiet` and `./aapp test strict quiet` green; the trace and measurements repeated and compared in §6; F23–F33 marked done in the findings list.
 - [x] Task 3.3: Section request for P-111's `## Architecture & Codemap` naming the new accessors (§2.2).
 - [x] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
