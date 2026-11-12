@@ -236,6 +236,9 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 * **`lib/AAPP/State.pm`:** Single-pass workspace state loader reading `aapp_active_plan`, held plans across worktrees, `.plans/current/*.md` blueprints (headers, Status slugs, §3 required tests, §4 Target Files / Required Test Files / Out of Bounds), cross-plan/cross-ledger file claims (`claims_for_path`), and the issue/archive/roadmap/offline ledgers (`ISSUES.md`, `done/000-issues-archive.md`, `issues_road_map.md`, `.offline/`) plus the external issue text store (`~/.local/state/aapp/<key>/issues-data.md`).
 * **`lib/AAPP/CommitEngine.pm`:** Authoritative `.plans` worktree commit engine (`plans_commit`), enforcing explicit pathspecs, lock retry, and attribution decoration.
 * **`lib/AAPP/Rebase.pm`:** The one place that runs `git stash` and `git rebase` on a worktree (`set_aside`, `put_back`, `rebase_onto`, `in_progress`): work set aside as stash `aapp-rebase-<id>-<UTC stamp>` under the named lock `stash`, pinned by `refs/aapp/stash/<id>` and put back by its commit id; a conflicting put-back keeps the markers and adds `refs/aapp/applied/<id>`; a rebase that stops is aborted. Knows nothing of plans or issues.
+* **`lib/AAPP/Sync.pm`:** Kit worktree transport for `push`, `pull` and `sync`: remote, worktrees and strategy (`aapp.remote`, `aapp.syncWorktrees`, `aapp.syncStrategy`, `aapp.pullStrategy`), the `pre-sync` gate, core git or the `on-sync` handler, the notes refs through `AAPP::Runner::Note`, the `sync.sync` event and `post-sync`.
+* **`lib/AAPP/Hook.pm`:** The lifecycle events catalog (one list), the hooks registry and `aapp.hook.*` audit with each handler's SHA state, the kit's and the project's plugins (`lib/plugins.tsv`), `hook-test` and `hook-hash`.
+* **`lib/AAPP/Pause.pm`:** The emergency brake: the in-flight guard, each worktree's work set aside through `AAPP::Rebase` (`pause-<branch>`), the snapshot `<git-common-dir>/aapp_paused` through `AAPP::JSON`, `.plans/PAUSED.md`, `status`, and `resume` with drift, put-back and planning health.
 * **`lib/AAPP/MiniPlan.pm`:** Mini plans (issue fixes, `land now` amendments): names per kind and key (`fix-<n>`, `amend-<owner>-R<n>`), one matcher (`is_mini`), worktree, one-commit landing under the integration lock; several open at once.
 * **`lib/AAPP/Health.pm`:** 8-pair mechanical integrity engine (`Pairs 1–8`, `check_fix_cells`, `check_issues_table_shape`, `check_ledger_issues`, `check_pickup_entries`).
 * **`lib/AAPP/Pickup.pm`:** 4-field line parser, relative age calculator, path traversal guard (`.plans/pickup/`), and dynamic category scanner (`sort/<category>/`).
@@ -488,7 +491,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R185** 2026-11-12 · P-121 · § 🚀 1. Executive Summary & Philosophy · the pause brake reads aapp pause, aapp pause status and aapp pause resume (P-121) — applied
 - **R186** 2026-11-12 · P-121 · § 📂 3. Global Structural Mapping · lib/AAPP tree: Sync.pm, Hook.pm and Pause.pm, the shared modules of P-121's runners (P-121 §2.7) — applied
 - **R187** 2026-11-12 · P-121 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · CODEMAP: AAPP::Sync, AAPP::Hook and AAPP::Pause entries; the setup, sync, release, companion, hook, pause and test runners as built (P-121 §2.7) — applied
-- **R188** 2026-11-12 · P-121 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · CODEMAP: the AAPP::Sync, AAPP::Hook and AAPP::Pause entries, left out of D28 (P-121 §2.7) — approved (Lorand Veres)
+- **R188** 2026-11-12 · P-121 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · CODEMAP: the AAPP::Sync, AAPP::Hook and AAPP::Pause entries, left out of D28 (P-121 §2.7) — applied
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
@@ -519,6 +522,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **D26** 2026-11-12 · § 🚀 1. Executive Summary & Philosophy · R185 · the brake reads aapp pause, aapp pause status and aapp pause resume
 - **D27** 2026-11-12 · § 📂 3. Global Structural Mapping · R186 · Sync.pm, Hook.pm and Pause.pm join the lib/AAPP tree (P-121)
 - **D28** 2026-11-12 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · R187 · AAPP::Sync, AAPP::Hook and AAPP::Pause entries; P-121's runners as built
+- **D29** 2026-11-12 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · R188 · Module entries for AAPP::Sync, AAPP::Hook and AAPP::Pause, missed by D28
 
 ---
 
