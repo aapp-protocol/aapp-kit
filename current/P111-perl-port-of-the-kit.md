@@ -446,7 +446,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R148** 2026-11-11 · P-121 · `lib/verbs.tsv` · verbs.tsv names lib/docs/verbs/pause.md for pause and resume (P-121 Task 0.1) · for P-138 — committed
 - **R149** 2026-11-11 · P-121 · `lib/AAPP/Constants.pm` · setup, sync, hook and pause defaults as constants (P-121 Task 0.2) · for P-127 — committed
 - **R150** 2026-11-11 · P-121 · `lib/AAPP/HookDispatcher.pm` · hook timeout default read from AAPP::Constants, one copy (P-121 Task 0.2) · for P-116 — committed
-- **R151** 2026-11-11 · P-121 · `t/core/install.t` · the installed kit holds no tests/ (P-121 Task 0.3) · for P-135 — approved (Lorand Veres)
+- **R151** 2026-11-11 · P-121 · `t/core/install.t` · the installed kit holds no tests/ (P-121 Task 0.3) · for P-135 — committed
 - **R152** 2026-11-12 · P-121 · `lib/AAPP/Paths.pm` · install_dir(): the data-home kit folder, split out of kit_dir, which reuses it (P-121 deviation) · for P-115 — committed
 - **R153** 2026-11-12 · P-121 · `lib/AAPP/Constants.pm` · BIN_HOME_DEFAULT .local/bin for install, develop and uninstall (P-121) · for P-127 — committed
 - **R154** 2026-11-12 · P-121 · `lib/AAPP/Constants.pm` · DEFAULT_UPSTREAM_URL for aapp upgrade (P-121) · for P-127 — pending
