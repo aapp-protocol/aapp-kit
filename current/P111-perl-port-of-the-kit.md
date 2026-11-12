@@ -451,7 +451,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R153** 2026-11-12 · P-121 · `lib/AAPP/Constants.pm` · BIN_HOME_DEFAULT .local/bin for install, develop and uninstall (P-121) · for P-127 — committed
 - **R154** 2026-11-12 · P-121 · `lib/AAPP/Constants.pm` · DEFAULT_UPSTREAM_URL for aapp upgrade (P-121) · for P-127 — approved (Lorand Veres)
 - **R155** 2026-11-12 · P-121 · `t/core/install.t` · init copies no .sh library into .githooks; a kit without its hook engine templates fails loudly naming the OS (P-121 §2.1) · for P-135 — approved (Lorand Veres)
-- **R156** 2026-11-12 · P-121 · `lib/docs/core/install.md` · install contract: init copies no .sh library; a kit without its hook engines fails loudly (P-121 §2.1) — pending
+- **R156** 2026-11-12 · P-121 · `lib/docs/core/install.md` · install contract: init copies no .sh library; a kit without its hook engines fails loudly (P-121 §2.1) — approved (Lorand Veres)
 - **R157** 2026-11-12 · P-121 · `lib/AAPP/Constants.pm` · init seed defaults: aiCredits, pullStrategy, planWorktrees, integrateCleanup, quarantineIgnored (P-121) · for P-127 — pending
 
 ### Decisions
