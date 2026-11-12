@@ -449,6 +449,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R151** 2026-11-11 · P-121 · `t/core/install.t` · the installed kit holds no tests/ (P-121 Task 0.3) · for P-135 — approved (Lorand Veres)
 - **R152** 2026-11-12 · P-121 · `lib/AAPP/Paths.pm` · install_dir(): the data-home kit folder, split out of kit_dir, which reuses it (P-121 deviation) · for P-115 — committed
 - **R153** 2026-11-12 · P-121 · `lib/AAPP/Constants.pm` · BIN_HOME_DEFAULT .local/bin for install, develop and uninstall (P-121) · for P-127 — committed
+- **R154** 2026-11-12 · P-121 · `lib/AAPP/Constants.pm` · DEFAULT_UPSTREAM_URL for aapp upgrade (P-121) · for P-127 — pending
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
