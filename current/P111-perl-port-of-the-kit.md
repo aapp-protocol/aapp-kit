@@ -463,6 +463,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R165** 2026-11-12 · P-121 · `docs/reference/02-cli-commands-and-verbs.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-138 — pending
 - **R166** 2026-11-12 · P-121 · `docs/reference/09-event-telemetry.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-142 — pending
 - **R167** 2026-11-12 · P-121 · `docs/reference/13-planning-health-engine.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) — pending
+- **R168** 2026-11-12 · P-121 · `docs/reference/14-agent-skills-and-slash-commands.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-138 — pending
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
