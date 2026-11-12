@@ -141,6 +141,9 @@ Design & measurements: `.plans/pickup/perl-port-rfc.md` (settled 2026-10-19) and
 │       ├── Issue.pm       # Issue domain helpers, provider exchange, outbox & fix-worktree engine
 │       ├── Plan.pm        # Plan lifecycle, worktree (_wt_*), squash (_sq_*) & integration (_ig_*)
 │       ├── Rebase.pm      # Named stash set-aside/put-back (refs/aapp/stash/<id>) & rebase onto a parent
+│       ├── Sync.pm        # Kit worktree push, pull & sync (core git or the on-sync handler)
+│       ├── Hook.pm        # Lifecycle events catalog, hook registry & plugin audit, hook-test, hook-hash
+│       ├── Pause.pm       # Emergency brake: snapshot, work set aside through Rebase, status & resume
 │       ├── TestRepo.pm    # Single prepared mock repository builder (setup_shared_repo, pools L, S, C, G, I, D)
 │       ├── Tests.pm       # Test engine (`aapp test`): shared repo (`setup_shared_repo`), log-event slicing, fixture copies, watchdog, parallel workers, recap
 │       ├── Hooks/         # Hook implementation modules (PreCommit, CommitMsg, PostCommit, PostRewrite, WriteGuard, PreCommitDevelop)
@@ -481,7 +484,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R183** 2026-11-12 · P-121 · `lib/cmd_matrix.sh` · pause CLI: the matrix advice names aapp pause resume, missed by its first request (P-121) · for P-122 — refused: matrix is retired; P-122 removes it
 - **R184** 2026-11-12 · P-121 · `lib/AAPP/Tests.pm` · P-121 ports init, install, develop, upgrade, uninstall, companion, test, pause, push, pull, sync, the hook and plugin verbs and release: they leave @BASH_VERBS (update, resume and unpause are no verbs any more), so their event checks run (P-121 Task 3.4) · for P-135 — committed
 - **R185** 2026-11-12 · P-121 · § 🚀 1. Executive Summary & Philosophy · the pause brake reads aapp pause, aapp pause status and aapp pause resume (P-121) — applied
-- **R186** 2026-11-12 · P-121 · § 📂 3. Global Structural Mapping · lib/AAPP tree: Sync.pm, Hook.pm and Pause.pm, the shared modules of P-121's runners (P-121 §2.7) — approved (Lorand Veres)
+- **R186** 2026-11-12 · P-121 · § 📂 3. Global Structural Mapping · lib/AAPP tree: Sync.pm, Hook.pm and Pause.pm, the shared modules of P-121's runners (P-121 §2.7) — applied
 - **R187** 2026-11-12 · P-121 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · CODEMAP: AAPP::Sync, AAPP::Hook and AAPP::Pause entries; the setup, sync, release, companion, hook, pause and test runners as built (P-121 §2.7) — approved (Lorand Veres)
 
 ### Decisions
@@ -511,6 +514,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **D24** 2026-11-06 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · R130 · AAPP::MiniPlan module entry (P-150)
 - **D25** 2026-11-11 · § 📂 3. Global Structural Mapping · R144 · the amendments template is retired; the group plan carries its ledger (P-130)
 - **D26** 2026-11-12 · § 🚀 1. Executive Summary & Philosophy · R185 · the brake reads aapp pause, aapp pause status and aapp pause resume
+- **D27** 2026-11-12 · § 📂 3. Global Structural Mapping · R186 · Sync.pm, Hook.pm and Pause.pm join the lib/AAPP tree (P-121)
 
 ---
 
