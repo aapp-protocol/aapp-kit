@@ -14,4 +14,5 @@
 ### 🔺 Urgent
 ### Normal
 - [ ] #218 -> LEDGER_RESOLVED_ROW_RE matches the check-mark glyph or the status word anywhere in an issue row, so a symptom or note naming them refuses the commit; the status should match by the Status cell's name only (queued 2026-11-05)
+- [ ] #227 -> t/core/miniplan.t lacks the run_file line, so run alone it runs no test (queued 2026-11-12)
 ### Low
