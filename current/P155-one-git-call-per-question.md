@@ -102,10 +102,10 @@ The findings are rows F23–F33 of `.plans/pickup/perl-port-findings.md` (owner 
 - [x] Task 2.3: The rest: F28, F31–F33 in `Adoption.pm`, `Plan.pm`, `Sync.pm`, `CommitEngine.pm`.
 
 ### Phase 3: Verification
-- [ ] Task 3.1: `t/core/git_calls.t` with its ceilings and `lib/docs/core/git_calls.md` (§2.4).
+- [x] Task 3.1: `t/core/git_calls.t` with its ceilings and `lib/docs/core/git_calls.md` (§2.4).
 - [ ] Task 3.2: `t/test-run strict quiet` and `./aapp test strict quiet` green; the trace and measurements repeated and compared in §6; F23–F33 marked done in the findings list.
-- [ ] Task 3.3: Section request for P-111's `## Architecture & Codemap` naming the new accessors (§2.2).
-- [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 3.3: Section request for P-111's `## Architecture & Codemap` naming the new accessors (§2.2).
+- [x] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -169,6 +169,7 @@ The findings are rows F23–F33 of `.plans/pickup/perl-port-findings.md` (owner 
 * **2026-11-12:** Settings in tests without git: `Config::override` and `perl_call`'s `config` option (§2.6).
 * **2026-11-12:** Question 1 answered: the accessors' contract in `paths.md` and `t/core/paths.t`.
 * **Baseline (before, `e73cb7d`):** core run 387 tests, 24.3 s wall, 137.3 s CPU, 30.2k processes; git starts 15.9k (shim on `PATH`): `config` 5.4k (775 `--list`, the rest one key each), `rev-parse` 3.7k, `show-ref` 1.7k, `add` 722, `worktree` 600, `remote` 593, `commit` 541, `diff` 499, `status` 296. Slowest files: `integrate` 23.5 s, `install` 20.6 s, `pre-commit` 15.7 s, `event_telemetry` 11.1 s, `hooks` 10.2 s.
+* **After (`git_calls.t` included):** core run 401 tests, 22.5 s wall, 119.6 s CPU, 21.6k processes (−29%); git starts 9.0k (−43%): `config` 2.4k (792 `--list`, the rest `init`'s seeded writes and the tests' own), `rev-parse` 2.1k, `add` 731, `commit` 636, `for-each-ref` 596, `worktree` 520, `diff` 343, `status` 292, `show-ref` none. Per run: pre-commit 5 git starts (about 15 before), commit-msg 2, post-commit 1, write guard 1, `init` 42 (19 of them seeded writes). Slowest files: `integrate` 21.6 s, `install` 16.6 s, `pre-commit` 12.2 s, `event_telemetry` 9.9 s, `hooks` 9.4 s. Sites outside the Target Files: #229.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
