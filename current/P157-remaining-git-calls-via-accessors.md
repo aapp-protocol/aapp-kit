@@ -8,8 +8,9 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** 🟣 Under Review
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `6b42dc3` (feature/perl-port-of-the-kit)
+* **Worktree:** .workspace/P157 (plan/P157-remaining-git-calls-via-accessors)
 * **Group:** P-111
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -115,6 +116,7 @@ P-155 gave each git question one accessor and moved its own Target Files onto th
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-12:** Plan frozen and activated into ⚡ In Development via freeze-start.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-12:** Drafted from #229: the sites outside P-155 onto its accessors, and a source scan for every module.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
