@@ -177,6 +177,11 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-12 baseline (Task 0.0, before the engine change; 12 CPUs, default workers; processes = `/proc/stat` forks):**
+  - Full run (`t/test-run quiet`, 423 tests, 35 files): 34.1–39.7 s wall, 200–214 s CPU, 34.3k processes.
+  - Core (`core`, 387 tests, 31 files): 24.0 s wall, 136 s CPU, 30.2k processes.
+  - `verb` (4 verb files + core, 423 tests): 28.7 s wall, 151 s CPU, 34.3k processes.
+  - Each file alone (`perl -I$PWD/lib t/<area>/<file>.t`), wall / CPU / processes: `core/install` 18.5 / 19.3 / 5572; `core/integrate` 19.3 / 14.2 / 4309; `core/pre-commit` 10.6 / 10.9 / 3491; `core/hooks` 8.4 / 5.3 / 1704; `core/event_telemetry` 6.1 / 6.2 / 1874; `core/worktree_hooks` 5.7 / 5.9 / 1563; `core/write-guard` 4.5 / 4.6 / 1457; `verb/pickup` 4.1 / 4.2 / 1308; `verb/review` 4.0 / 4.1 / 1202; `verb/plan_restore` 3.8 / 3.9 / 1105; `verb/pause` 3.0 / 3.1 / 964; the other 24 core files 0.1–3.9 s each, 17–1241 processes.
 * **2026-11-12:** Actions once, then checks (§2.10) replaces the wave scheduler; checks read facts only; baseline measured before the engine change.
 * **2026-11-12:** Scope: `refine` and `matrix` out (retired), `queue` and `rebase` in; group words stay under `plan`; inventories need no review.
 * **2026-10-30:** The scheduler branches an epoch into sub-epochs, each in its own copy, in parallel.
