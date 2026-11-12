@@ -1,8 +1,8 @@
 # 🗺️ Plan P-155: One Git Call Per Question
 * **Created:** 2026-11-12 | **Last Refined:** 2026-11-12
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue / Milestone:** none
 * **Plan ID:** P-155
-* **Changelog:** Changed: One Git Call Per Question
+* **Changelog:** Changed: the kit's commands and hooks ask git once per question: settings from the config cache, paths derived from the repository's directories, branches, staged files and file states in one call each; plans commits decorate in Perl
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
@@ -40,37 +40,65 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+A member of group P-111. The group exists to cut process starts (P-111 §1). The ports copied bash's logic closely, and with it bash's habit of asking git for each fact where it is needed: one `git config --get` per key, one `show-ref` per ref name, one `rev-parse` per path. A traced core test run (2026-11-12, 387 tests) started 30.1k processes; 19.4k were git, 15.1k of those from kit Perl code, and about 9k of these asked something already known in the process or answerable in one call. This plan removes them, in the kit's code, so every `aapp` command and every commit gets cheaper, not only the tests.
+
+The findings are rows F23–F33 of `.plans/pickup/perl-port-findings.md` (owner P-155), with their call sites and counts. It runs before P-134, so P-134's measurements start from the lean kit.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+1. **Rules (one per kind of fact):**
+   - **Fixed for the process** (top level, git dir, common dir, primary root): `AAPP::Paths::resolve`, once per process, as today.
+   - **Settings:** `AAPP::Config` (`get`, `get_all`, `keys_with_prefix`), loaded once from one `git config --list`; `Config::set` keeps the cache current. No module runs `git config --get` itself. The id counters (`aapp.issueId`, `aapp.planId`) keep reading fresh under their lock (F20).
+   - **Paths git can be asked for but need not be:** derived from `resolve`: a worktree's active-plan buffer is `<git_dir>/aapp_active_plan`; another worktree's git dir is read from its `.git` file; `info/exclude` is `<common_dir>/info/exclude`. One accessor each, in `AAPP::Paths`.
+   - **Facts that can change in a process** (branches, refs, worktrees, file states): asked when needed, but once per question with every name in one call: `for-each-ref` over all candidate refs, `rev-parse` with all its arguments, `status --porcelain -- <all files>`, one `diff --cached` naming all paths, staged contents through one `git cat-file --batch`. A command that changes them asks again after the change; nothing caches them across it.
+2. **One accessor per question (one implementation, reused):**
+   - `AAPP::Paths`: `buffer_path([$worktree])`, `git_dir_of($worktree)`, `exclude_path()`, and `current_branch()` (the branch read by `resolve`'s one `rev-parse`, which adds `--abbrev-ref HEAD`; `current_branch(fresh)` asks again after a checkout).
+   - `AAPP::State::branch_ref` and a `refs_present(@refs)` beside it: one `for-each-ref` answers which of several refs exist. Every `show-ref --verify` site uses them.
+   - `AAPP::Config`: `remote_url($name)` and `remotes()` from the cached `remote.<name>.url` keys, replacing `git remote` and `git remote get-url`.
+   - `worktree list --porcelain`: one reader (`AAPP::State`), which `AAPP::Plan` reuses.
+3. **Sites (F23–F33):**
+   - **F23 settings:** `Init.pm` (`_git_config`, its double read per seeded key, `sync_mode`, `core.hooksPath`, `aapp.allowPath`), `HookDispatcher.pm` (`aapp.hook.<event>`), `Note.pm`, `Attribution.pm` (its three `--worktree` keys in one `config --worktree --get-regexp`, since `Config` merges the levels), `Adoption.pm`, `Release.pm` (`tag.gpgSign`), `State.pm:2306`.
+   - **F24 ref existence:** `PreCommit.pm` dev-branch search (3 names × 3 refs → one call), `Init.pm` (dual-branch report, kit branch mount), `State.pm`, `Release.pm::_ref_exists`, `Plan.pm`'s helper.
+   - **F25 pre-commit content:** staged files through one `cat-file --batch`; the changelog diffs (`CHANGELOG.md`, `.plans/CHANGELOG.md`, the `.plans` fallback) in one call per worktree.
+   - **F26 buffer path:** `PreCommit.pm`, `State.pm::_buffer_path`, `WriteGuard.pm`, `Plan.pm::buffer_of` → `Paths::buffer_path`.
+   - **F27 current branch:** `PreCommit.pm`, `HookDispatcher.pm::build_event_envelope`, `Init.pm`, `Adoption.pm`, `Release.pm`, `Sync.pm` → `Paths::current_branch`.
+   - **F28 remotes:** `HookDispatcher.pm::_envelope_remote` (once per event), `Adoption.pm`, `Init.pm` → `Config::remote_url`/`remotes`.
+   - **F29 init plumbing:** `_commit_worktree` in two calls (`add`, `commit`; "nothing to commit" is an answer); the `--orphan` probe once per process; git dir, common dir and `info/exclude` from `resolve`.
+   - **F30 write guard:** a target inside the current repository needs no git; otherwise one `rev-parse --git-common-dir --show-toplevel`.
+   - **F31 worktree list:** `State.pm::held_plans`, `Plan.pm` (two readers) → the one reader.
+   - **F32 adoption:** `status --porcelain` once for the four files.
+   - **F33 plans commit:** `CommitEngine::decorate_message` uses `AAPP::Attribution`, not `bash -c` with `attribution.sh`.
+   - **#209:** `CommitMsg.pm` strips comments in Perl (`core.commentChar` from `Config`), no `git stripspace` through `sh`.
+4. **Budget tests:** `t/core/git_calls.t` runs each hook and `init` with a `git` shim first on `PATH` that counts its starts, and checks a ceiling per run: `pre-commit`, `commit-msg`, `post-commit`, the write guard, `init`. A ceiling is the measured count after this plan, so a new needless call fails a test. Contract: `lib/docs/core/git_calls.md`.
+5. **Measured:** the core run and each file, wall, CPU, processes and git starts, before and after, in §6, against P-134's baseline (§6 there).
+6. **Not in scope:** the bash hook wrappers (`.githooks/pre-commit`, `commit-msg`, `post-commit`) and `lib/*.sh` (P-122); `init`'s seeded `git config` writes (one per absent key; writing `.git/config` directly is not the kit's job); test code (`Tests.pm`, `TestRepo.pm`).
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break` (Default)
 - **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 0: Baseline
+- [ ] Task 0.1: Trace a core run (git starts per call site, as F23–F33 were found) and measure wall, CPU and processes; record in §6.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 1: Accessors
+- [ ] Task 1.1: `AAPP::Paths` (`buffer_path`, `git_dir_of`, `exclude_path`, `current_branch`), `AAPP::Config` (`remote_url`, `remotes`), `AAPP::State` (`refs_present`, the one worktree reader), with their contract lines and tests (§2.2).
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 2: Sites
+- [ ] Task 2.1: The hooks: F24–F27, F30 and #209 in `PreCommit.pm`, `WriteGuard.pm`, `CommitMsg.pm`, `HookDispatcher.pm`.
+- [ ] Task 2.2: `init` and settings: F23, F29 in `Init.pm`, `Note.pm`, `Attribution.pm`, `Release.pm`, `State.pm`.
+- [ ] Task 2.3: The rest: F28, F31–F33 in `Adoption.pm`, `Plan.pm`, `Sync.pm`, `CommitEngine.pm`.
+
+### Phase 3: Verification
+- [ ] Task 3.1: `t/core/git_calls.t` with its ceilings and `lib/docs/core/git_calls.md` (§2.4).
+- [ ] Task 3.2: `t/test-run strict quiet` and `./aapp test strict quiet` green; the trace and measurements repeated and compared in §6; F23–F33 marked done in the findings list.
+- [ ] Task 3.3: Section request for P-111's `## Architecture & Codemap` naming the new accessors (§2.2).
+- [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -81,26 +109,46 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+*Every file is named on its own line, no patterns (#194).*
+- [ ] `lib/AAPP/Paths.pm` -> `buffer_path`, `git_dir_of`, `exclude_path`, `current_branch`; `resolve` reads the branch in its one `rev-parse`.
+- [ ] `lib/AAPP/Config.pm` -> `remote_url`, `remotes`.
+- [ ] `lib/AAPP/State.pm` -> `refs_present`, the one worktree reader; its own sites (F23, F24, F26, F31).
+- [ ] `lib/AAPP/Plan.pm` -> F24, F26, F31.
+- [ ] `lib/AAPP/Hooks/PreCommit.pm` -> F24–F27.
+- [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> F26, F30.
+- [ ] `lib/AAPP/Hooks/CommitMsg.pm` -> #209.
+- [ ] `lib/AAPP/HookDispatcher.pm` -> F23, F27, F28.
+- [ ] `lib/AAPP/Runner/Init.pm` -> F23, F24, F27–F29.
+- [ ] `lib/AAPP/Adoption.pm` -> F23, F27, F28, F32.
+- [ ] `lib/AAPP/Runner/Note.pm` -> F23.
+- [ ] `lib/AAPP/Attribution.pm` -> F23.
+- [ ] `lib/AAPP/Runner/Release.pm` -> F23, F24, F27.
+- [ ] `lib/AAPP/Sync.pm` -> F27.
+- [ ] `lib/AAPP/CommitEngine.pm` -> F33.
+- [ ] `NEW FILE` -> `t/core/git_calls.t` -> The ceilings per hook and `init` (§2.4).
+- [ ] `NEW FILE` -> `lib/docs/core/git_calls.md` -> Their contract lines.
+- [ ] `lib/docs/core/config.md` -> Lines for `remote_url`, `remotes`.
+- [ ] `t/core/config.t` -> Their tests.
+- [ ] `lib/docs/core/plan_resolver.md` -> Lines for the `AAPP::Paths` and `AAPP::State` accessors.
+- [ ] `t/core/plan_resolver.t` -> Their tests.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `.githooks/pre-commit` -> Bash wrapper; goes with P-122.
+- [ ] `.githooks/commit-msg` -> Bash wrapper; goes with P-122.
+- [ ] `.githooks/post-commit` -> Bash wrapper; goes with P-122.
+- [ ] `lib/AAPP/Tests.pm` -> Test engine: measured, not changed here.
+- [ ] `lib/AAPP/TestRepo.pm` -> Test repository builder: not changed here.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [ ] **Question 1:** The contracts of the new accessors: `plan_resolver.md`/`.t` (the core file closest to paths and refs), or a contract of their own (`paths.md`, `t/core/paths.t`)?
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-11-12:** Plan initialized from `pickup.md`.
-* **2026-11-12:** Refined blast radius and locked module boundaries.
+* **2026-11-12:** Drafted from a traced core run: F23–F33 and #209, one accessor per question, ceilings per hook.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
