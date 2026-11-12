@@ -150,6 +150,7 @@ The findings are rows F23–F33 of `.plans/pickup/perl-port-findings.md` (owner 
 
 ### Amendments
 - **DEV-1** 2026-11-12 · `lib/AAPP/Paths.pm` · §2.2 current_branch: read from the worktree's HEAD file (branch_of for any worktree), not added to resolve's rev-parse: --abbrev-ref HEAD fails on an unborn branch and would empty resolve; always current, so no 'fresh'
+- **DEV-2** 2026-11-12 · `lib/AAPP/Config.pm` · §2.1/§2.2 settings: AAPP::Config also gets git_get/git_get_all (git's layer, no main.conf) for init's seeding, notes.*, core.* and aapp.hook.*, and add (git config --add keeping the cache current)
 
 ---
 
