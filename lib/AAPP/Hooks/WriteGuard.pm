@@ -38,6 +38,26 @@ sub canonicalize_path
     return '/' . join( '/', @segs );
 }
 
+# Usage     : if ( _in_this_checkout($target, $target_dir, $repo_root) ) { ... }
+# Purpose   : Whether a target lies in this checkout's own files, so git need not be asked: under the
+#             checkout's root, not in its .git, and with no nested worktree (a .git entry) between.
+# Returns   : 1 or 0.
+sub _in_this_checkout
+{
+    my ( $target, $dir, $root ) = @_;
+    if ( !defined $root || $root eq '' || ( $target ne $root && index( $target, "$root/" ) != 0 ) ) {
+        return 0;
+    }
+    if ( $target =~ m{^\Q$root\E/\.git(?:/|$)} ) {
+        return 0;
+    }
+    while ( defined $dir && $dir ne $root && index( $dir, "$root/" ) == 0 ) {
+        return 0 if -e "$dir/.git";
+        $dir = File::Basename::dirname($dir);
+    }
+    return defined $dir && $dir eq $root ? 1 : 0;
+}
+
 # Usage     : deny_action($reason, $tool_name, $decision_reason, $path, $active_plan)
 # Purpose   : Emits guard.check deny telemetry, prints formatted refusal, and exits 2.
 # Returns   : Never returns (exits process with code 2).
@@ -215,24 +235,24 @@ sub run
 
     my $target_common = '';
     my $target_wt_root = '';
-    if ( -d $target_dir ) {
-        # Query target common directory safely via array exec git capture
-        my ( $ok, $tc ) = AAPP::Paths::git_capture( '-C', $target_dir, 'rev-parse', '--git-common-dir' );
-        if ( $ok && defined $tc && $tc ne '' ) {
-            $tc =~ s/\s+\z//;
+    my $twr = '';
+    if ( _in_this_checkout( $canonical_target, $target_dir, $repo_root ) ) {
+        $target_common = $git_common;
+        $twr           = $repo_root;
+    } elsif ( -d $target_dir ) {
+        # One git call for a target in another checkout: its common dir, then its top level
+        my ( undef, $out ) = AAPP::Paths::git_capture( '-C', $target_dir, 'rev-parse', '--git-common-dir', '--show-toplevel' );
+        my ( $tc, $top ) = split( /\n/, $out // '' );
+        if ( defined $tc && $tc ne '' ) {
             $target_common = canonicalize_path( $tc =~ m{^/} ? $tc : "$target_dir/$tc" );
         }
+        $twr = $top // '';
     }
 
     my $is_same_repo = 0;
     if ( $target_common ne '' && $target_common eq $git_common ) {
         $is_same_repo = 1;
-        # Query target worktree toplevel safely via array exec git capture
-        my ( $ok, $twr ) = AAPP::Paths::git_capture( '-C', $target_dir, 'rev-parse', '--show-toplevel' );
-        if ( $ok && defined $twr && $twr ne '' ) {
-            $twr =~ s/\s+\z//;
-            $target_wt_root = canonicalize_path($twr);
-        }
+        $target_wt_root = canonicalize_path($twr) if $twr ne '';
     } elsif ( $target_common eq '' ) {
         if ( $canonical_target eq $repo_root || index( $canonical_target, "$repo_root/" ) == 0 ) {
             $is_same_repo   = 1;
@@ -293,9 +313,9 @@ sub run
     # 2c. External Path Allowlist
     if ( !$is_same_repo ) {
         # Check companion repositories (G1 delegation)
-        # Query companion repositories safely via array exec git capture
-        my ( $ok_comp, $companions ) = AAPP::Paths::git_capture( 'config', '--get-regexp', '^aapp\\.companion\\..*\\.path$' );
-        $companions //= '';
+        my $companions = join( "\n",
+            map { my $k = $_; map {"$k $_"} AAPP::Config::git_get_all($k) }
+            grep {/\.path$/} AAPP::Config::keys_with_prefix('aapp.companion.') );
         foreach my $c_entry ( split( /\n/, $companions ) ) {
             $c_entry =~ s/^\s+|\s+$//g;
             next if $c_entry eq '';
@@ -416,12 +436,10 @@ sub run
 
     my $active_buf = '';
     if ( $target_wt_root ne '' ) {
-        my ( $ok, $buf ) = AAPP::Paths::git_capture( '-C', $target_wt_root, 'rev-parse', '--git-path', 'aapp_active_plan' );
-        $active_buf = ( $ok && defined $buf && $buf ne '' ) ? ( $buf =~ s/\s+\z//r ) : "$target_wt_root/.git/aapp_active_plan";
-        $active_buf = "$target_wt_root/$active_buf" if $active_buf !~ m{^/};
+        $active_buf = AAPP::Paths::buffer_path( $target_wt_root eq $repo_root ? undef : $target_wt_root )
+            // "$target_wt_root/.git/aapp_active_plan";
     } else {
-        my ( $ok, $buf ) = AAPP::Paths::git_capture( 'rev-parse', '--git-path', 'aapp_active_plan' );
-        $active_buf = ( $ok && defined $buf && $buf ne '' ) ? ( $buf =~ s/\s+\z//r ) : ".git/aapp_active_plan";
+        $active_buf = AAPP::Paths::buffer_path() // ".git/aapp_active_plan";
     }
 
     my $mini_id = '';

@@ -11,3 +11,7 @@ Run: `t/test-run config`
 - `t/core/config.t::test_multivalued_highest_level_wins` -> multi-valued keys take their entire set from the highest defining authority level
 - `t/core/config.t::test_disallowed_key_refusal` -> monotonic state counters and unlisted keys in upper-level main.conf are refused fail-closed with file, line, and key
 - `t/core/config.t::test_malformed_syntax_refusal` -> malformed syntax in main.conf fails closed with file and line diagnostics
+- `t/core/config.t::test_git_layer_apart_from_main_conf` -> `git_get` and `git_get_all` read what git alone holds (any git level, no main.conf), every value in config order; `get` still lets main.conf win
+- `t/core/config.t::test_writes_keep_the_cache_current` -> `set`, `add` (one more value) and `unset` write the repository's config and the loaded values, so the same process reads them back at once
+- `t/core/config.t::test_override_stays_in_memory` -> `override` sets values in the loaded settings only, for every reader (`get`, `git_get`, `source`, `remotes`); git's config never sees them
+- `t/core/config.t::test_remotes_and_their_urls` -> `remotes` lists the remotes from the `remote.<name>.url` settings, sorted as `git remote` lists them; `remote_url` gives what `git remote get-url` gives (the longest `url.<base>.insteadOf` rewritten), undef for an unknown remote

@@ -628,6 +628,7 @@ sub test_event_envelope
     $self->true_or_die( ref($d1->{extra}) eq 'HASH' && !keys %{$d1->{extra}}, 'the reserved extra' );
 
     $self->ok_cmd( 'git', '-C', $repo, 'remote', 'remove', 'origin' );
+    AAPP::Config::reset();    # the settings as a new process reads them
     $e = $envelope->('post-done');
     my ( $rc2, $d2 ) = AAPP::JSON::decode($e);
     $self->true_or_die( $rc2 && ref($d2) eq 'HASH', 'the envelope decodes as valid JSON without remote', $e );

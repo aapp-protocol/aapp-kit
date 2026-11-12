@@ -8,7 +8,6 @@ use 5.026;
 use Digest::SHA ();
 use Encode      ();
 use File::Path  ();
-use IPC::Open2  ();
 use AAPP::Config ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
 use AAPP::JSON   ();
@@ -51,8 +50,7 @@ sub say_lines { print map {"$_\n"} @_; return 1; }
 sub git_config_all
 {
     my ($key) = @_;
-    my ( $ok, $out ) = AAPP::Paths::git_capture( 'config', '--get-all', $key );
-    return $ok ? grep { $_ ne '' } split( /\n/, $out ) : ();
+    return grep { $_ ne '' } AAPP::Config::git_get_all($key);
 }
 
 # Usage     : my $value = git_config('notes.ai.mergeStrategy')
@@ -97,16 +95,16 @@ sub ensure_setup
 {
     my %rewrite = map { $_ => 1 } git_config_all('notes.rewriteRef');
     foreach my $ref (@REFS) {
-        AAPP::Paths::git_capture( 'config', '--add', 'notes.rewriteRef', $ref ) if !$rewrite{$ref};
+        AAPP::Config::add( 'notes.rewriteRef', $ref ) if !$rewrite{$ref};
     }
     if ( !grep { $_ eq 'refs/notes/ai' } git_config_all('notes.displayRef') ) {
-        AAPP::Paths::git_capture( 'config', '--add', 'notes.displayRef', 'refs/notes/ai' );
+        AAPP::Config::add( 'notes.displayRef', 'refs/notes/ai' );
     }
     if ( !defined git_config('notes.ai.mergeStrategy') ) {
-        AAPP::Paths::git_capture( 'config', 'notes.ai.mergeStrategy', 'union' );
+        AAPP::Config::set( 'notes.ai.mergeStrategy', 'union' );
     }
     if ( guard() eq 'enforce' && ( git_config('notes.rewriteMode') // '' ) ne 'concatenate' ) {
-        AAPP::Paths::git_capture( 'config', 'notes.rewriteMode', 'concatenate' );
+        AAPP::Config::set( 'notes.rewriteMode', 'concatenate' );
     }
     return 1;
 }
@@ -249,29 +247,58 @@ sub stage
 # Usage     : my $hash = strip_hash($message)
 # Purpose   : The key of a staged note: the SHA-256 of the message as git stores it (comments and
 #             surrounding blank lines stripped), as the commit-msg and post-commit hooks compute it.
-# Returns   : The hex digest, or '' when git fails.
+# Returns   : The hex digest.
 sub strip_hash
 {
     my ($message) = @_;
-    my ( $out, $in );
-    my $pid = eval { IPC::Open2::open2( $out, $in, 'git', 'stripspace', '--strip-comments' ) };
-    if ( !$pid ) {
-        return '';
+    return strip_hash_bytes( Encode::encode( 'UTF-8', "$message\n" ) );
+}
+
+# Usage     : my $hash = strip_hash_bytes($raw_message_file_bytes)
+# Purpose   : strip_hash for a message as bytes (a commit message file): the SHA-256 of
+#             stripspace_bytes' result.
+# Returns   : The hex digest.
+sub strip_hash_bytes
+{
+    my ($bytes) = @_;
+    return Digest::SHA::sha256_hex( stripspace_bytes($bytes) );
+}
+
+# Usage     : my $clean = stripspace_bytes($bytes)
+# Purpose   : What 'git stripspace --strip-comments' prints, in Perl: lines starting with the comment
+#             string (core.commentString, else core.commentChar, else '#'; 'auto' is '#') dropped,
+#             trailing whitespace cut, blank runs made one, leading and trailing blank lines dropped.
+# Returns   : The bytes, each kept line ending in a newline.
+sub stripspace_bytes
+{
+    my ($bytes) = @_;
+    my $comment = AAPP::Config::git_get('core.commentString') // AAPP::Config::git_get('core.commentChar') // '#';
+    $comment = '#' if $comment eq '' || $comment eq 'auto';
+    $comment = Encode::encode( 'UTF-8', $comment );
+    my ( $clean, $blanks ) = ( '', 0 );
+    foreach my $line ( split( /\n/, $bytes // '', -1 ) ) {
+        next if index( $line, $comment ) == 0;
+        $line =~ s/[ \t\r\n]+\z//;
+        if ( $line eq '' ) {
+            $blanks++;
+            next;
+        }
+        $clean .= "\n" if $blanks && $clean ne '';
+        $clean .= "$line\n";
+        $blanks = 0;
     }
-    binmode( $in, ':raw' );
-    binmode( $out, ':raw' );
-    print {$in} Encode::encode( 'UTF-8', "$message\n" );
-    close($in);
-    my $bytes = do { local $/; <$out> } // '';
-    close($out);
-    waitpid( $pid, 0 );
-    return $? == 0 ? Digest::SHA::sha256_hex($bytes) : '';
+    return $clean;
 }
 
 # Usage     : my @refs = local_refs()
 # Purpose   : The notes refs that exist here.
 # Returns   : The list, in @REFS order.
-sub local_refs { return grep { ( AAPP::Paths::git_capture( 'rev-parse', '--verify', '--quiet', $_ ) )[0] } @REFS; }
+sub local_refs
+{
+    require AAPP::State;
+    my $found = AAPP::State::refs_present(@REFS);
+    return grep { $found->{$_} } @REFS;
+}
 
 # Usage     : push_notes([remote])
 # Purpose   : Pushes the notes refs to the notes remote, never forced.

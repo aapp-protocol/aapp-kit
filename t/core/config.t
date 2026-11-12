@@ -201,6 +201,88 @@ sub test_malformed_syntax_refusal
     return 1;
 }
 
+sub test_git_layer_apart_from_main_conf
+{
+    my ($self) = @_;
+    my $sys_dir  = "$self->{scratch}/sys_git_layer";
+    my $user_dir = "$self->{scratch}/user_git_layer";
+    File::Path::make_path($user_dir);
+    write_conf( $sys_dir, "[aapp]\naiAttribution = strict\n" );
+    $self->ok_cmd( 'git', 'config', 'aapp.aiAttribution', 'lax' );
+    $self->ok_cmd( 'git', 'config', '--add', 'notes.rewriteRef', 'refs/notes/commits' );
+    $self->ok_cmd( 'git', 'config', '--add', 'notes.rewriteRef', 'refs/notes/ai' );
+
+    local $ENV{AAPP_SYS_CONF_DIR}  = $sys_dir;
+    local $ENV{AAPP_USER_CONF_DIR} = $user_dir;
+
+    $self->eq_or_die( $self->lib_call( 'config', 'get', 'aapp.aiAttribution' )->{ret}[0], 'strict', 'get reads main.conf first' );
+    $self->eq_or_die( $self->lib_call( 'config', 'git_get', 'aapp.aiAttribution' )->{ret}[0], 'lax', 'git_get reads what git holds' );
+    $self->eq_or_die( join( ' ', @{ $self->lib_call( 'config', 'git_get_all', 'notes.rewriteRef' )->{ret} } ),
+        'refs/notes/commits refs/notes/ai', 'git_get_all keeps every value in order' );
+    $self->true_or_die( !defined $self->lib_call( 'config', 'git_get', 'aapp.unsetKey' )->{ret}[0], 'an unset key is undef' );
+    return 1;
+}
+
+sub test_writes_keep_the_cache_current
+{
+    my ($self) = @_;
+    my @seen = $self->in_dir(
+        '.',
+        sub {
+            AAPP::Config::reset();
+            AAPP::Config::add( 'notes.displayRef', 'refs/notes/ai' );
+            AAPP::Config::add( 'notes.displayRef', 'refs/notes/x' );
+            AAPP::Config::set( 'aapp.integrate', 'ff' );
+            my @r = ( join( ' ', AAPP::Config::git_get_all('notes.displayRef') ), AAPP::Config::get('aapp.integrate') );
+            AAPP::Config::unset('aapp.integrate');
+            push @r, AAPP::Config::git_get('aapp.integrate') // 'unset';
+            AAPP::Config::reset();
+            return @r;
+        }
+    );
+    $self->eq_or_die( $seen[0], 'refs/notes/ai refs/notes/x', 'add appends in the cache' );
+    $self->eq_or_die( $seen[1], 'ff', 'set is read back at once' );
+    $self->eq_or_die( $seen[2], 'unset', 'unset leaves it out' );
+    $self->eq_or_die( $self->ok_cmd( 'git', 'config', '--get-all', 'notes.displayRef' )->{out}, "refs/notes/ai\nrefs/notes/x\n", 'and git holds the same' );
+    return 1;
+}
+
+sub test_override_stays_in_memory
+{
+    my ($self) = @_;
+    my @seen = $self->in_dir(
+        '.',
+        sub {
+            AAPP::Config::reset();
+            AAPP::Config::override( 'aapp.docs' => 'false', 'remote.mirror.url' => '/srv/mirror.git' );
+            my @r = ( AAPP::Config::get('aapp.docs'), AAPP::Config::git_get('aapp.docs'), AAPP::Config::source('aapp.docs'),
+                join( ' ', AAPP::Config::remotes() ) );
+            AAPP::Config::reset();
+            return @r;
+        }
+    );
+    $self->eq_or_die( join( '|', @seen ), 'false|false|repository|mirror', 'every reader sees the value' );
+    $self->fail_cmd( 'git', 'config', '--get', 'aapp.docs' );
+    $self->fail_cmd( 'git', 'config', '--get', 'remote.mirror.url' );
+    return 1;
+}
+
+sub test_remotes_and_their_urls
+{
+    my ($self) = @_;
+    $self->ok_cmd( 'git', 'remote', 'add', 'zeta', 'gh:acme/zeta.git' );
+    $self->ok_cmd( 'git', 'remote', 'add', 'alpha', 'https://example.com/acme/alpha.git' );
+    $self->ok_cmd( 'git', 'config', 'url.https://github.com/.insteadOf', 'gh:' );
+    $self->ok_cmd( 'git', 'config', '--add', 'url.ssh://git@github.com/.insteadOf', 'gh:ac' );
+    $self->eq_or_die( join( ' ', @{ $self->lib_call( 'config', 'remotes' )->{ret} } ), 'alpha zeta', 'remotes sorted as git remote lists them' );
+    for my $name (qw(zeta alpha)) {
+        my $want = $self->ok_cmd( 'git', 'remote', 'get-url', $name )->{out} =~ s/\n\z//r;
+        $self->eq_or_die( $self->lib_call( 'config', 'remote_url', $name )->{ret}[0], $want, "remote_url of $name as git remote get-url" );
+    }
+    $self->true_or_die( !defined $self->lib_call( 'config', 'remote_url', 'none' )->{ret}[0], 'an unknown remote has no URL' );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

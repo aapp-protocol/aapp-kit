@@ -38,6 +38,30 @@ sub _read_text
     return $content;
 }
 
+# Usage     : my %diffs = _changelog_diffs()
+# Purpose   : The added changelog lines to check: CHANGELOG.md and .plans/CHANGELOG.md as staged here,
+#             in one git diff; without a staged .plans/CHANGELOG.md, the .plans checkout's own changes
+#             to it (staged or not) in one more.
+# Returns   : Hash: 'CHANGELOG.md' and '.plans/CHANGELOG.md' => its -U0 diff text ('' when unchanged).
+sub _changelog_diffs
+{
+    my %diffs = ( 'CHANGELOG.md' => '', '.plans/CHANGELOG.md' => '' );
+    my ( undef, $out ) = AAPP::Paths::git_capture( 'diff', '--cached', '-U0', '--', 'CHANGELOG.md', '.plans/CHANGELOG.md' );
+    my $name;
+    foreach my $line ( split( /\n/, $out // '' ) ) {
+        if ( $line =~ m{^diff --git a/(.+) b/} ) {
+            $name = $1;
+            next;
+        }
+        $diffs{$name} .= "$line\n" if defined $name && exists $diffs{$name};
+    }
+    if ( $diffs{'.plans/CHANGELOG.md'} eq '' && -d '.plans' ) {
+        my ( $ok, $p_diff ) = AAPP::Paths::git_capture( '-C', '.plans', 'diff', 'HEAD', '-U0', '--', 'CHANGELOG.md' );
+        $diffs{'.plans/CHANGELOG.md'} = $p_diff if $ok && defined $p_diff;
+    }
+    return %diffs;
+}
+
 # Usage     : my $section_text = _extract_plan_section($content, $section_num)
 # Purpose   : Extracts the markdown content of a numbered plan section (e.g. 2, 4).
 #             Properly handles code block fences so nested headings are preserved.
@@ -281,9 +305,7 @@ sub run
     my @staged_files = grep { defined $_ && $_ ne '' } split( /\0/, $diff_null );
     return 0 unless @staged_files;
 
-    # Query current branch via git rev-parse
-    my ( $br_ok, $br_out ) = AAPP::Paths::git_capture('rev-parse', '--abbrev-ref', 'HEAD');
-    my $cur_branch = ( $br_ok && defined $br_out ) ? ( $br_out =~ s/\s+\z//r ) : '';
+    my $cur_branch = AAPP::Paths::current_branch() // '';
 
     # P-75: offline worktree protection
     if ( $cur_branch ne 'offline' ) {
@@ -303,18 +325,10 @@ sub run
         if ( $protect_stable ne 'false' && $cur_branch ne '' ) {
             my %protected = map { $_ => 1 } split( /\s+/, AAPP::Config::get('aapp.protectedBranches') // 'main master production' );
             if ( $protected{$cur_branch} ) {
-                my @dev_candidates = split( /\s+/, AAPP::Config::get('aapp.devBranch') // 'develop dev development' );
-                my $dev_found = '';
-                foreach my $db (@dev_candidates) {
-                    # Verify branch ref existence via git show-ref
-                    my ( $r1 ) = AAPP::Paths::git_capture('show-ref', '--verify', '--quiet', "refs/heads/$db");
-                    my ( $r2 ) = $r1 ? 0 : ( AAPP::Paths::git_capture('show-ref', '--verify', '--quiet', "refs/remotes/origin/$db") )[0];
-                    my ( $r3 ) = ( $r1 || $r2 ) ? 0 : ( AAPP::Paths::git_capture('show-ref', '--quiet', '--', "refs/remotes/*/$db") )[0];
-                    if ( $r1 || $r2 || $r3 ) {
-                        $dev_found = $db;
-                        last;
-                    }
-                }
+                my @dev_candidates = grep { $_ ne '' } split( /\s+/, AAPP::Config::get('aapp.devBranch') // 'develop dev development' );
+                my $found = AAPP::State::refs_present( map { ( "refs/heads/$_", "refs/remotes/*/$_" ) } @dev_candidates );
+                my ($dev_found) = grep { $found->{"refs/heads/$_"} || @{ $found->{"refs/remotes/*/$_"} } } @dev_candidates;
+                $dev_found //= '';
                 if ( $dev_found ne '' ) {
                     print STDOUT "\n❌ [AAPP Branch Protection] Direct commits to '$cur_branch' are prohibited!\n";
                     print STDOUT "   A development branch ('$dev_found') exists for active engineering.\n\n";
@@ -399,10 +413,7 @@ sub run
         $non_bypass_count++;
     }
 
-    # Active plan buffer pointer resolution via git rev-parse
-    my ( $buf_ok, $buf_out ) = AAPP::Paths::git_capture('rev-parse', '--git-path', 'aapp_active_plan');
-    my $active_buf = ( $buf_ok && defined $buf_out && $buf_out ne '' ) ? ( $buf_out =~ s/\s+\z//r ) : '.git/aapp_active_plan';
-    $active_buf = "$repo_root/$active_buf" unless $active_buf =~ m{^/};
+    my $active_buf = AAPP::Paths::buffer_path() // "$repo_root/.git/aapp_active_plan";
 
     my $designated_id = '';
     if ( -f $active_buf ) {
@@ -516,10 +527,9 @@ sub run
             my $cl_mode = AAPP::Config::get('aapp.changelogMode') // 'plan';
             if ( $cl_mode eq 'plan' ) {
                 # Read staged CHANGELOG.md; fallback to .plans/CHANGELOG.md when not present
-                my ( $cl_ok, $staged_cl ) = AAPP::Paths::git_capture('show', ':CHANGELOG.md');
-                if ( !$cl_ok || !defined $staged_cl || $staged_cl eq '' ) {
-                    ( $cl_ok, $staged_cl ) = AAPP::Paths::git_capture('show', ':.plans/CHANGELOG.md');
-                }
+                my $cl_blobs  = AAPP::Paths::git_show_many( ':CHANGELOG.md', ':.plans/CHANGELOG.md' );
+                my $staged_cl = $cl_blobs->{':CHANGELOG.md'};
+                $staged_cl = $cl_blobs->{':.plans/CHANGELOG.md'} if !defined $staged_cl || $staged_cl eq '';
                 $staged_cl //= '';
                 if ( $active_id ne '' && _changelog_plan_matches( $staged_cl, $active_id ) ) {
                     $changelog_updated = 1;
@@ -549,18 +559,9 @@ sub run
     # CHANGELOG conciseness and single-line bullet invariant
     my ( undef, $max_cl_len ) = AAPP::Config::get_int( 'aapp.changelogMaxLen', DEFAULT_CHANGELOG_MAX_LEN );
     $max_cl_len //= DEFAULT_CHANGELOG_MAX_LEN;
+    my %cl_diffs = _changelog_diffs();
     foreach my $cl_name ( 'CHANGELOG.md', '.plans/CHANGELOG.md' ) {
-        # Query cached diff for changelog entry
-        my ( $cd_ok, $cl_diff ) = AAPP::Paths::git_capture('diff', '--cached', '-U0', '--', $cl_name);
-        $cl_diff //= '';
-        if ( $cl_diff eq '' && $cl_name eq '.plans/CHANGELOG.md' && -d '.plans' ) {
-            # Query diff in .plans worktree checkout
-            my ( $pd_ok, $p_diff ) = AAPP::Paths::git_capture('-C', '.plans', 'diff', '--cached', '-U0', '--', 'CHANGELOG.md');
-            if ( !$pd_ok || !defined $p_diff || $p_diff eq '' ) {
-                ( $pd_ok, $p_diff ) = AAPP::Paths::git_capture('-C', '.plans', 'diff', '-U0', '--', 'CHANGELOG.md');
-            }
-            $cl_diff = $p_diff if $pd_ok && defined $p_diff && $p_diff ne '';
-        }
+        my $cl_diff = $cl_diffs{$cl_name} // '';
         next if $cl_diff eq '';
 
         foreach my $raw_line ( split( /\n/, $cl_diff ) ) {
@@ -593,14 +594,15 @@ sub run
     }
 
     # Portability check
-    foreach my $f (@staged_files) {
-        next unless -f $f;
-        next if $f =~ m{(?:tests/|test/|spec/|.*/tests/|.*pre[-_]?commit.*|\.githooks/)}i;
-        next if $f =~ m{(?:_test\.|\.test\.|test_)};
-
-        # Query staged file content safely via git show without shell interpolation
-        my ( $show_ok, $content ) = AAPP::Paths::git_capture('show', ":$f");
-        next unless $show_ok && defined $content && $content ne '';
+    my @port_files = grep {
+        -f $_
+            && $_ !~ m{(?:tests/|test/|spec/|.*/tests/|.*pre[-_]?commit.*|\.githooks/)}i
+            && $_ !~ m{(?:_test\.|\.test\.|test_)}
+    } @staged_files;
+    my $staged_blobs = AAPP::Paths::git_show_many( map {":$_"} @port_files );
+    foreach my $f (@port_files) {
+        my $content = $staged_blobs->{":$f"};
+        next unless defined $content && $content ne '';
         my @match_lines;
         my $ln = 0;
         foreach my $line ( split /\r?\n/, $content ) {
@@ -744,24 +746,23 @@ sub run
     }
 
     # Frozen plan design lock & group plan Architecture & Codemap check
+    my @lock_files;
     foreach my $staged (@staged_files) {
         next unless $staged =~ m{^\.plans/(?:current|done)/([^/]+)\.md$};
         my $stem = $1;
-        next if $stem =~ /^000-/ || AAPP::MiniPlan::is_mini($stem);
-
-        # Query HEAD content of staged plan file safely via git show
-        my ( $h_ok, $head_content ) = AAPP::Paths::git_capture('show', "HEAD:$staged");
-        next unless $h_ok && defined $head_content && $head_content ne '';
-        utf8::decode($head_content);
+        push @lock_files, $staged if $stem !~ /^000-/ && !AAPP::MiniPlan::is_mini($stem);
+    }
+    my $plan_blobs = AAPP::Paths::git_show_many( map { ( "HEAD:$_", ":$_" ) } @lock_files );
+    foreach my $staged (@lock_files) {
+        my $head_content = $plan_blobs->{"HEAD:$staged"};
+        next unless defined $head_content && $head_content ne '';
 
         my $head_line = AAPP::Config::status_line_of_lines( split( /\n/, $head_content ) );
         my $head_st   = defined $head_line ? ( AAPP::Config::plan_state_for_status_line($head_line) // '' ) : '';
         next unless $head_st eq 'frozen' || $head_st eq 'in-development' || $head_st eq 'done';
 
-        # Query staged index content of plan file safely via git show
-        my ( $i_ok, $idx_content ) = AAPP::Paths::git_capture('show', ":$staged");
-        next unless $i_ok && defined $idx_content && $idx_content ne '';
-        utf8::decode($idx_content);
+        my $idx_content = $plan_blobs->{":$staged"};
+        next unless defined $idx_content && $idx_content ne '';
 
         my $head_sec2 = _extract_plan_section( $head_content, 2 );
         my $idx_sec2  = _extract_plan_section( $idx_content,  2 );

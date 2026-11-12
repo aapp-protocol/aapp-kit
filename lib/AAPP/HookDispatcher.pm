@@ -130,10 +130,8 @@ sub _envelope_remote
     my $name = AAPP::Config::get('aapp.remote') // 'origin';
     $name = 'origin' if $name eq '';
 
-    # Query remote URL safely via array exec git capture
-    my ( $ok, $url ) = AAPP::Paths::git_capture( '-C', $root, 'remote', 'get-url', $name );
-    return undef if !$ok || !defined $url || $url eq '';
-    $url =~ s/\s+\z//;
+    my $url = AAPP::Config::remote_url($name);
+    return undef if !defined $url || $url eq '';
 
     # Strip credentials: http://user:secret@host -> http://host, etc.
     $url =~ s{^(https?://)[^/@]*@}{$1};
@@ -157,9 +155,7 @@ sub build_event_envelope
 
     my $actor     = $ENV{AAPP_ACTOR} // 'developer';
     my $timestamp = AAPP::JSON::utc_now();
-    # Query current branch safely via array exec git capture
-    my ( $b_ok, $branch_out ) = AAPP::Paths::git_capture( '-C', $root, 'rev-parse', '--abbrev-ref', 'HEAD' );
-    my $branch = ( $b_ok && defined $branch_out && $branch_out ne '' ) ? ( $branch_out =~ s/\s+\z//r ) : 'unknown';
+    my $branch = AAPP::Paths::branch_of($root) // 'unknown';
 
     my $remote = _envelope_remote($root);
 
@@ -384,9 +380,7 @@ sub dispatch_hook
     my $allow_local = AAPP::Config::get('aapp.allowLocalHooks') // 'true';
     $allow_local = 'true' if $allow_local eq '';
     if ( $allow_local ne 'false' ) {
-        # Query configured local hooks safely via array exec git capture
-        my ( $ok, $local_raw ) = AAPP::Paths::git_capture( '-C', $root, 'config', '--get-all', "aapp.hook.$event" );
-        $local_raw //= '';
+        my $local_raw = join( "\n", AAPP::Config::git_get_all("aapp.hook.$event") );
         my $timeout = AAPP::Config::get('aapp.hookTimeout') // DEFAULT_HOOK_TIMEOUT;
         $timeout = DEFAULT_HOOK_TIMEOUT if $timeout !~ /^[0-9]+$/;
 

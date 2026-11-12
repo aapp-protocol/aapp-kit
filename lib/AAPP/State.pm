@@ -900,16 +900,70 @@ sub branch_ref
     if ( !defined $name || $name eq '' ) {
         return;
     }
-    my ($local) = AAPP::Paths::git_capture( 'show-ref', '--verify', '--quiet', "refs/heads/$name" );
-    if ($local) {
+    my $found = refs_present( "refs/heads/$name", "refs/remotes/*/$name" );
+    if ( $found->{"refs/heads/$name"} ) {
         return $name;
     }
-    my ( $ok, $out ) = AAPP::Paths::git_capture( 'for-each-ref', '--format=%(refname:short)', "refs/remotes/*/$name" );
-    my ($remote) = split( /\n/, $out );
-    if ( $ok && defined $remote && $remote ne '' ) {
-        return $remote;
+    my ($remote) = @{ $found->{"refs/remotes/*/$name"} };
+    return defined $remote ? $remote =~ s{^refs/remotes/}{}r : undef;
+}
+
+# Usage     : my $found = refs_present('refs/heads/develop', 'refs/remotes/*/develop')
+# Purpose   : Which of several full refs exist, through one git for-each-ref; a '*' stands for one
+#             path part (a remote's name).
+# Returns   : Hash ref: each ref asked => 1 or 0; a ref with '*' => array ref of the matching refs, in
+#             git's order (empty when none).
+sub refs_present
+{
+    my (@refs) = @_;
+    my %found;
+    if ( !@refs ) {
+        return \%found;
     }
-    return;
+    my ( undef, $out ) = AAPP::Paths::git_capture( 'for-each-ref', '--format=%(refname)', @refs );
+    my @have = grep { $_ ne '' } split( /\n/, $out // '' );
+    my %have = map { $_ => 1 } @have;
+    foreach my $ref (@refs) {
+        if ( index( $ref, '*' ) < 0 ) {
+            $found{$ref} = $have{$ref} ? 1 : 0;
+            next;
+        }
+        my $re = join( '[^/]+', map {quotemeta} split( /\*/, $ref, -1 ) );
+        $found{$ref} = [ grep {/^$re\z/} @have ];
+    }
+    return \%found;
+}
+
+# Usage     : if ( ref_exists('refs/heads/develop') ) { ... }
+# Purpose   : Whether one full ref exists (refs_present for a single ref).
+# Returns   : 1 or 0.
+sub ref_exists
+{
+    my ($ref) = @_;
+    return refs_present($ref)->{$ref} ? 1 : 0;
+}
+
+# Usage     : my @wts = worktrees()
+# Purpose   : The repository's worktrees, through one git worktree list --porcelain.
+# Returns   : List of hash refs { path, head, branch (short name; '' when detached or bare) }, in git's
+#             order; empty when git cannot list them.
+sub worktrees
+{
+    my ( $ok, $out ) = AAPP::Paths::git_capture( 'worktree', 'list', '--porcelain' );
+    if ( !$ok ) {
+        return ();
+    }
+    my @wts;
+    foreach my $line ( split( /\n/, $out ) ) {
+        if ( $line =~ /^worktree (.*)$/ ) {
+            push @wts, { path => $1, head => '', branch => '' };
+        } elsif ( @wts && $line =~ /^HEAD (\S+)$/ ) {
+            $wts[-1]{head} = $1;
+        } elsif ( @wts && $line =~ m{^branch refs/heads/(.+)$} ) {
+            $wts[-1]{branch} = $1;
+        }
+    }
+    return @wts;
 }
 
 # Usage     : my $branch = dev_branch()
@@ -968,23 +1022,6 @@ sub is_shared_doc
 # Active plan buffers
 # ------------------------------------------------------------------------------
 
-# Usage     : my $path = _buffer_path($worktree)
-# Purpose   : Where a worktree keeps its active-plan buffer.
-# Returns   : The absolute path, or undef when git cannot say.
-sub _buffer_path
-{
-    my ($worktree) = @_;
-    my ( $ok, $out ) = AAPP::Paths::git_capture( '-C', $worktree, 'rev-parse', '--git-path', 'aapp_active_plan' );
-    chomp($out);
-    if ( !$ok || $out eq '' ) {
-        return;
-    }
-    if ( $out !~ m{^/} ) {
-        $out = "$worktree/$out";
-    }
-    return $out;
-}
-
 # Usage     : my $id = _read_buffer($path)
 # Purpose   : The plan a buffer file names, whitespace removed.
 # Returns   : The text, or undef when the file is absent or empty.
@@ -1009,11 +1046,7 @@ sub _read_buffer
 # Returns   : The path (it may not exist), or undef outside a repository.
 sub active_buffer_file
 {
-    my $root = AAPP::Paths::resolve()->{root};
-    if ( !defined $root ) {
-        return;
-    }
-    return _buffer_path($root);
+    return AAPP::Paths::buffer_path();
 }
 
 # Usage     : my $id = active_plan_id()
@@ -1034,20 +1067,13 @@ sub held_plans
     if ( !defined $root ) {
         return ();
     }
-    my ( $ok, $out ) = AAPP::Paths::git_capture( 'worktree', 'list', '--porcelain' );
-    if ( !$ok ) {
-        return ();
-    }
     my @held;
-    foreach my $line ( split( /\n/, $out ) ) {
-        if ( $line !~ /^worktree (.+)$/ ) {
-            next;
-        }
-        my $path = $1;
+    foreach my $wt ( worktrees() ) {
+        my $path = $wt->{path};
         if ( $path eq $root || $path =~ m{/\.(?:plans|agents|githooks)$} || !-d $path ) {
             next;
         }
-        my $id = _read_buffer( _buffer_path($path) );
+        my $id = _read_buffer( AAPP::Paths::buffer_path($path) );
         if ( defined $id ) {
             push @held, [ $id, $path ];
         }
@@ -2007,10 +2033,9 @@ sub issue_text_file
 {
     my $base = $ENV{AAPP_STATE_DIR} // $ENV{XDG_STATE_HOME} // ( ( $ENV{HOME} // '' ) . '/' . STATE_HOME_DEFAULT );
     my $name = AAPP::Config::get('aapp.remote') // DEFAULT_REMOTE;
-    my ( $ok, $url ) = AAPP::Paths::git_capture( 'remote', 'get-url', $name );
-    chomp($url);
+    my $url = AAPP::Config::remote_url($name) // '';
     my $key;
-    if ( $ok && $url ne '' ) {
+    if ( $url ne '' ) {
         $key = $url;
         $key =~ s{^[a-z+]+://}{};
         $key =~ s{^[^/@]*@}{};

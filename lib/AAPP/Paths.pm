@@ -94,6 +94,134 @@ sub _worktree_dir
     return;
 }
 
+# Usage     : my $dir = git_dir_of($worktree)
+# Purpose   : A worktree's own git dir, read from its .git entry (a folder, or a file naming the folder);
+#             the current checkout's comes from resolve.
+# Returns   : The absolute path, or undef when the folder has no .git entry.
+sub git_dir_of
+{
+    my ($worktree) = @_;
+    my $p = resolve();
+    if ( !defined $worktree || ( defined $p->{root} && $worktree eq $p->{root} ) ) {
+        return $p->{git_dir};
+    }
+    my $entry = "$worktree/.git";
+    if ( -d $entry ) {
+        return $entry;
+    }
+    my $fh;
+    if ( !-f $entry || !open( $fh, '<', $entry ) ) {
+        return;
+    }
+    my $line = <$fh> // '';
+    close($fh);
+    if ( $line !~ /^gitdir:\s*(.+?)\s*$/ ) {
+        return;
+    }
+    my $dir = $1;
+    return $dir =~ m{^/} || $dir =~ m{^[A-Za-z]:[/\\]} ? $dir : "$worktree/$dir";
+}
+
+# Usage     : my $file = buffer_path([$worktree])
+# Purpose   : A worktree's active-plan buffer: aapp_active_plan in its git dir (this checkout's by default).
+# Returns   : The absolute path (it may not exist), or undef when the git dir is unknown.
+sub buffer_path
+{
+    my ($worktree) = @_;
+    my $dir = git_dir_of($worktree);
+    return defined $dir ? "$dir/aapp_active_plan" : undef;
+}
+
+# Usage     : my $file = exclude_path()
+# Purpose   : The repository's info/exclude file, which every worktree shares.
+# Returns   : The absolute path (it may not exist), or undef outside a repository.
+sub exclude_path
+{
+    my $common = resolve()->{common_dir};
+    return defined $common ? "$common/info/exclude" : undef;
+}
+
+# Usage     : my $branch = branch_of($worktree)
+# Purpose   : The branch a worktree has checked out, read from its HEAD file, named as
+#             'git rev-parse --abbrev-ref HEAD' names it: 'HEAD' when detached. A repository whose
+#             HEAD file holds no branch (reftable) is asked with one git symbolic-ref.
+# Returns   : The branch, 'HEAD' when detached, or undef when the worktree has no git dir.
+sub branch_of
+{
+    my ($worktree) = @_;
+    my $dir = git_dir_of($worktree);
+    my $fh;
+    if ( !defined $dir || !open( $fh, '<', "$dir/HEAD" ) ) {
+        return;
+    }
+    my $head = <$fh> // '';
+    close($fh);
+    $head =~ s/\s+\z//;
+    if ( $head =~ m{^ref:\s*refs/heads/(.+)$} && $1 ne '.invalid' ) {
+        return $1;
+    }
+    if ( $head !~ /^ref:/ ) {
+        return 'HEAD';
+    }
+    my ( $ok, $out ) = git_capture( defined $worktree ? ( '-C', $worktree ) : (), 'symbolic-ref', '--short', '-q', 'HEAD' );
+    $out =~ s/\s+\z//;
+    return $ok && $out ne '' ? $out : 'HEAD';
+}
+
+# Usage     : my $branch = current_branch()
+# Purpose   : The branch this checkout has checked out, read now (a checkout earlier in the process shows).
+# Returns   : The branch, 'HEAD' when detached, or undef outside a repository.
+sub current_branch
+{
+    return branch_of( resolve()->{root} );
+}
+
+# Usage     : my $blobs = git_show_many(':CHANGELOG.md', 'HEAD:README.md')
+# Purpose   : The contents of several objects ('<rev>:<path>', ':<path>' for the index) through one
+#             git cat-file --batch, read as UTF-8.
+# Returns   : Hash ref: object name => text; a name git cannot find is left out.
+sub git_show_many
+{
+    my (@names) = @_;
+    my %blobs;
+    if ( !@names ) {
+        return \%blobs;
+    }
+    require IPC::Open2;
+    require Encode;
+    my ( $out, $in );
+    my $pid = eval { IPC::Open2::open2( $out, $in, 'git', 'cat-file', '--batch' ) };
+    if ( !$pid ) {
+        return \%blobs;
+    }
+    binmode( $_, ':raw' ) for $in, $out;
+    foreach my $name (@names) {
+        if ( $name =~ /\n/ ) {
+            next;
+        }
+        print {$in} Encode::encode( 'UTF-8', $name ) . "\n";
+        $in->flush();
+        my $header = <$out>;
+        if ( !defined $header ) {
+            last;
+        }
+        if ( $header !~ /^\S+ \S+ (\d+)\n\z/ ) {
+            next;
+        }
+        my $size  = $1;
+        my $bytes = '';
+        while ( length($bytes) < $size + 1 ) {
+            my $n = read( $out, $bytes, $size + 1 - length($bytes), length($bytes) );
+            last if !$n;
+        }
+        $blobs{$name} = Encode::decode( 'UTF-8', substr( $bytes, 0, $size ) );
+    }
+    close($in);
+    close($out);
+    waitpid( $pid, 0 );
+    return \%blobs;
+}
+
 # Usage     : my $p = native_path('/c/Users/me/x')
 # Purpose   : Writes a Git Bash path ('/c/...') as this Perl can open it: unchanged everywhere except
 #             under a native Windows Perl, which gets 'C:/...'.

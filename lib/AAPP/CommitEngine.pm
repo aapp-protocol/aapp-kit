@@ -5,8 +5,6 @@ use warnings;
 use utf8;
 use 5.026;
 
-use File::Basename ();
-use File::Spec ();
 use File::Temp ();
 use POSIX ();
 use Time::HiRes ();
@@ -125,20 +123,15 @@ sub plans_commit
 }
 
 # Usage     : my $rc = decorate_message($file)
-# Purpose   : Adds the AI-Agent/AI-Vendor/AI-Model trailers to a message file as aapp.aiAttribution asks.
-#             Runs the kit's attribution.sh beside this module until AAPP::Attribution exists (P-116).
+# Purpose   : Adds the AI-Agent/AI-Vendor/AI-Model trailers to a message file as aapp.aiAttribution asks
+#             (AAPP::Attribution, the identity from AAPP_AGENT_NAME/VENDOR/MODEL or the worktree's keys).
 # Returns   : RETURN_OK, or RETURN_FAIL when strict mode finds no identity.
 sub decorate_message
 {
     my ($file) = @_;
-    my $lib    = File::Basename::dirname( File::Basename::dirname( File::Spec->rel2abs(__FILE__) ) );
-    my $script = <<'SH';
-. "$1/attribution.sh" || exit 3
-id="$(resolve_ai_identity "${AAPP_AGENT_NAME:-}" "${AAPP_AGENT_VENDOR:-}" "${AAPP_AGENT_MODEL:-}")"
-attribution_decorate "$2" "$id"
-SH
-    my $status = system( 'bash', '-c', $script, 'aapp-attribution', $lib, $file );
-    if ( $status != 0 ) {
+    require AAPP::Attribution;
+    my $identity = AAPP::Attribution::resolve_ai_identity( $ENV{AAPP_AGENT_NAME}, $ENV{AAPP_AGENT_VENDOR}, $ENV{AAPP_AGENT_MODEL} );
+    if ( AAPP::Attribution::attribution_decorate( $file, $identity ) != 0 ) {
         return RETURN_FAIL;
     }
     return RETURN_OK;

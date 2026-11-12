@@ -462,6 +462,19 @@ sub test_verb_call_runs_bash_or_perl
     return 1;
 }
 
+sub test_call_config_is_for_that_call
+{
+    my ($self) = @_;
+    my $set = $self->lib_call( { config => { 'aapp.integrate' => 'ff', 'remote.backup.url' => '/srv/backup.git' } }, 'config', 'get', 'aapp.integrate' );
+    $self->eq_or_die( $set->{ret}[0], 'ff', 'the call reads the setting it was given' );
+    my $remotes = $self->lib_call( { config => { 'remote.backup.url' => '/srv/backup.git' } }, 'config', 'remotes' );
+    $self->eq_or_die( join( ' ', @{ $remotes->{ret} } ), 'backup', 'every reader of the settings sees it' );
+    my $after = $self->lib_call( 'config', 'get', 'aapp.integrate' );
+    $self->true_or_die( !defined $after->{ret}[0], 'the next call does not', $after->{ret}[0] );
+    $self->fail_cmd( 'git', 'config', '--get', 'aapp.integrate' );
+    return 1;
+}
+
 sub test_ported_events_wait_for_the_port
 {
     my ($self) = @_;

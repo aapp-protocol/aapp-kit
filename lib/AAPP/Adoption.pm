@@ -117,9 +117,8 @@ sub _trig_stable_branch
         chomp $sym if defined $sym;
         $sym =~ s{^origin/}{} if defined $sym;
         if ( !defined $sym || $sym eq '' ) {
-            my ( $b_ok, $curr ) = AAPP::Paths::git_capture( '-C', $root, 'branch', '--show-current' );
-            chomp $curr if defined $curr;
-            $sym = $curr;
+            my $curr = AAPP::Paths::branch_of($root) // '';
+            $sym = $curr eq 'HEAD' ? '' : $curr;
         }
         $sym = 'main' if !defined $sym || $sym eq '';
         if ( $sym =~ /^(?:main|master|production)$/ ) {
@@ -140,18 +139,14 @@ sub _chk_stable_branch
 sub _trig_remote
 {
     my ($root) = @_;
-    my $rmt = AAPP::Config::get('aapp.remote') || 'origin';
-    my ( $ok, $remotes ) = AAPP::Paths::git_capture( '-C', $root, 'remote' );
-    my %found = map { $_ => 1 } split( /\n/, $remotes // '' );
-    return $found{$rmt} ? 0 : 1;
+    return _chk_remote($root) ? 0 : 1;
 }
 
 sub _chk_remote
 {
     my ($root) = @_;
     my $rmt = AAPP::Config::get('aapp.remote') || 'origin';
-    my ( $ok, $remotes ) = AAPP::Paths::git_capture( '-C', $root, 'remote' );
-    my %found = map { $_ => 1 } split( /\n/, $remotes // '' );
+    my %found = map { $_ => 1 } AAPP::Config::remotes();
     return $found{$rmt} ? 1 : 0;
 }
 
@@ -159,28 +154,28 @@ sub _trig_first_push
 {
     my ($root) = @_;
     return 0 if !_chk_remote($root);
-    my $rmt = AAPP::Config::get('aapp.remote') || 'origin';
-    my $sync_wts = AAPP::Config::get('aapp.syncWorktrees') || 'plans agents githooks';
-    my @branches = split( /\s+/, $sync_wts );
-    for my $br (@branches) {
-        my ($ok) = AAPP::Paths::git_capture( '-C', $root, 'rev-parse', '--verify', '--quiet', "refs/remotes/$rmt/$br" );
-        return 1 if !$ok;
-    }
-    return 0;
+    return _first_push_done($root) ? 0 : 1;
 }
 
 sub _chk_first_push
 {
     my ($root) = @_;
     return 0 if !_chk_remote($root);
-    my $rmt = AAPP::Config::get('aapp.remote') || 'origin';
+    return _first_push_done($root);
+}
+
+# Usage     : if ( _first_push_done($root) ) { ... }
+# Purpose   : Whether the remote has every kit worktree branch (aapp.syncWorktrees), asked in one git call.
+# Returns   : 1 or 0.
+sub _first_push_done
+{
+    my ($root) = @_;
+    my $rmt      = AAPP::Config::get('aapp.remote') || 'origin';
     my $sync_wts = AAPP::Config::get('aapp.syncWorktrees') || 'plans agents githooks';
-    my @branches = split( /\s+/, $sync_wts );
-    for my $br (@branches) {
-        my ($ok) = AAPP::Paths::git_capture( '-C', $root, 'rev-parse', '--verify', '--quiet', "refs/remotes/$rmt/$br" );
-        return 0 if !$ok;
-    }
-    return 1;
+    my @refs     = map {"refs/remotes/$rmt/$_"} grep { $_ ne '' } split( /\s+/, $sync_wts );
+    require AAPP::State;
+    my $found = AAPP::State::refs_present(@refs);
+    return ( grep { !$found->{$_} } @refs ) ? 0 : 1;
 }
 
 sub _chk_plan_id_provider
@@ -192,25 +187,30 @@ sub _chk_plan_id_provider
 sub _trig_init_files
 {
     my ($root) = @_;
-    for my $f (qw(.gitignore .gitattributes CHANGELOG.md ARCHITECTURE.md)) {
-        if ( -e "$root/$f" ) {
-            my ( $ok, $status ) = AAPP::Paths::git_capture( '-C', $root, 'status', '--porcelain', '--', $f );
-            return 1 if defined $status && $status =~ /\S/;
-        }
-    }
-    return 0;
+    return _init_files_changed($root) ? 1 : 0;
 }
 
 sub _chk_init_files
 {
     my ($root) = @_;
-    for my $f (qw(.gitignore .gitattributes CHANGELOG.md ARCHITECTURE.md)) {
-        if ( -e "$root/$f" ) {
-            my ( $ok, $status ) = AAPP::Paths::git_capture( '-C', $root, 'status', '--porcelain', '--', $f );
-            return 0 if defined $status && $status =~ /\S/;
-        }
+    return _init_files_changed($root) ? 0 : 1;
+}
+
+# Usage     : if ( _init_files_changed($root) ) { ... }
+# Purpose   : Whether init's root files that exist (.gitignore, .gitattributes, CHANGELOG.md,
+#             ARCHITECTURE.md) have uncommitted changes, asked in one git status per checklist sync.
+# Returns   : 1 or 0.
+our %init_files_changed;
+
+sub _init_files_changed
+{
+    my ($root) = @_;
+    if ( !exists $init_files_changed{$root} ) {
+        my @files = grep { -e "$root/$_" } qw(.gitignore .gitattributes CHANGELOG.md ARCHITECTURE.md);
+        my ( undef, $status ) = @files ? AAPP::Paths::git_capture( '-C', $root, 'status', '--porcelain', '--', @files ) : ( 1, '' );
+        $init_files_changed{$root} = defined $status && $status =~ /\S/ ? 1 : 0;
     }
-    return 1;
+    return $init_files_changed{$root};
 }
 
 sub _trig_project_rules
@@ -480,8 +480,7 @@ sub _chk_event_log
         }
         close $fh;
     }
-    my ( $ok, $out ) = AAPP::Paths::git_capture( '-C', $root, 'config', '--get-regexp', '^aapp\.hook\.' );
-    return ( $ok && defined $out && $out =~ /\S/ ) ? 1 : 0;
+    return ( grep { AAPP::Config::git_get_all($_) } AAPP::Config::keys_with_prefix('aapp.hook.') ) ? 1 : 0;
 }
 
 sub _trig_mono_nx
@@ -671,6 +670,7 @@ sub sync_adoption_checklist
     $root //= $ENV{REPO_ROOT} // Cwd::getcwd();
     $plans_dir //= File::Spec->catdir( $root, '.plans' );
     my $adoption_file = File::Spec->catfile( $plans_dir, 'adoption.md' );
+    %init_files_changed = ();
 
     # Ensure adoption.md exists
     if ( !-f $adoption_file ) {

@@ -16,6 +16,7 @@ use AAPP::Paths ();
 
 our %config;
 our %config_source;
+our %git_config;
 our $loaded = 0;
 
 our @PLAN_STATES;
@@ -284,6 +285,7 @@ sub load
         }
         close($fh);
     }
+    %git_config = map { $_ => [ @{ $repo_git{$_} } ] } keys %repo_git;
 
     # 5. Merge with Inverted Precedence:
     # 1. system:repo
@@ -351,6 +353,7 @@ sub reset
 {
     %config        = ();
     %config_source = ();
+    %git_config    = ();
     $loaded        = 0;
     @PLAN_STATES   = ();
     $states_loaded = 0;
@@ -446,7 +449,27 @@ sub set
         return RETURN_ERROR;
     }
     load();
-    $config{ canonical_key($key) } = [$value];
+    my $ckey = canonical_key($key);
+    $git_config{$ckey} = [$value];
+    $config{$ckey}     = [$value];
+    return RETURN_OK;
+}
+
+# Usage     : my $rc = AAPP::Config::add('notes.rewriteRef', 'refs/notes/ai')
+# Purpose   : Adds one more value to a multi-valued repository setting (--local) and to the values read by load.
+# Returns   : RETURN_OK, or RETURN_ERROR after an [ ERROR ] line when git config refuses.
+sub add
+{
+    my ( $key, $value ) = @_;
+    load();
+    my $status = system( 'git', 'config', '--local', '--add', $key, $value );
+    if ( $status != 0 ) {
+        AAPP::Logger::print_msg( 'ERROR', "Cannot add to $key with git config." );
+        return RETURN_ERROR;
+    }
+    my $ckey = canonical_key($key);
+    push @{ $git_config{$ckey} }, $value;
+    $config{$ckey} = [ @{ $git_config{$ckey} } ] if ( $config_source{$ckey} // 'repository' ) eq 'repository';
     return RETURN_OK;
 }
 
@@ -458,8 +481,85 @@ sub unset
     my ($key) = @_;
     my ( undef, undef ) = AAPP::Paths::git_capture( 'config', '--local', '--unset', $key );
     load();
-    delete $config{ canonical_key($key) };
+    my $ckey = canonical_key($key);
+    delete $git_config{$ckey};
+    delete $config{$ckey};
     return RETURN_OK;
+}
+
+# Usage     : my $v = AAPP::Config::git_get('core.hooksPath')
+# Purpose   : A setting as git alone holds it (git config --get: any git level, no main.conf), for keys
+#             git or a seeding step reads as git does.
+# Returns   : The last value ('' for a key without a value), or undef when unset.
+sub git_get
+{
+    my ($key) = @_;
+    my @all = git_get_all($key);
+    return @all ? $all[-1] : undef;
+}
+
+# Usage     : my @v = AAPP::Config::git_get_all('aapp.hook.post-done')
+# Purpose   : Every value git holds for a key (git config --get-all), in config order, no main.conf.
+# Returns   : List of values; empty when unset.
+sub git_get_all
+{
+    my ($key) = @_;
+    load();
+    my $all = $git_config{ canonical_key($key) };
+    return defined $all ? map { $_ // '' } @{$all} : ();
+}
+
+# Usage     : AAPP::Config::override('aapp.integrate' => 'ff', 'aapp.docs' => 'false')
+# Purpose   : Sets values in the loaded settings only, for this process: no git config, no write.
+#             For tests (Tests.pm's config option), which run each call in its own process.
+# Returns   : RETURN_OK
+sub override
+{
+    my (%pairs) = @_;
+    load();
+    foreach my $key ( keys %pairs ) {
+        my $ckey = canonical_key($key);
+        $git_config{$ckey}    = [ $pairs{$key} ];
+        $config{$ckey}        = [ $pairs{$key} ];
+        $config_source{$ckey} = 'repository';
+    }
+    return RETURN_OK;
+}
+
+# Usage     : my @names = AAPP::Config::remotes()
+# Purpose   : The repository's remotes, from the remote.<name>.url settings.
+# Returns   : The names, sorted as 'git remote' lists them.
+sub remotes
+{
+    load();
+    my @names = sort map { /^remote\.(.+)\.url$/ ? $1 : () } keys %git_config;
+    return @names;
+}
+
+# Usage     : my $url = AAPP::Config::remote_url('origin')
+# Purpose   : A remote's URL as 'git remote get-url' gives it: remote.<name>.url with the longest
+#             url.<base>.insteadOf prefix rewritten.
+# Returns   : The URL, or undef when the remote has none.
+sub remote_url
+{
+    my ($name) = @_;
+    my $url = git_get("remote.$name.url");
+    if ( !defined $url || $url eq '' ) {
+        return;
+    }
+    my ( $best, $base ) = ( '', undef );
+    foreach my $ckey ( keys %git_config ) {
+        if ( $ckey !~ /^url\.(.+)\.insteadof$/ ) {
+            next;
+        }
+        my $to = $1;
+        foreach my $from ( @{ $git_config{$ckey} } ) {
+            if ( defined $from && length($from) > length($best) && index( $url, $from ) == 0 ) {
+                ( $best, $base ) = ( $from, $to );
+            }
+        }
+    }
+    return defined $base ? $base . substr( $url, length($best) ) : $url;
 }
 
 # Usage     : my @keys = AAPP::Config::keys_with_prefix('aapp.planState.')

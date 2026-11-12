@@ -147,23 +147,20 @@ sub _context
         $bump = 'explicit';
     }
     my $tag = "$prefix$raw";
-    if ( ( AAPP::Paths::git_capture( 'rev-parse', '--verify', '--quiet', "refs/tags/$tag" ) )[0] ) {
+    my @protected = split( ' ', AAPP::Config::get('aapp.protectedBranches') // DEFAULT_PROTECTED_BRANCHES );
+    my $found = AAPP::State::refs_present( "refs/tags/$tag", map { ( "refs/heads/$_", "refs/remotes/origin/$_" ) } @protected );
+    if ( $found->{"refs/tags/$tag"} ) {
         print STDERR "❌ [Release Refusal] Tag '$tag' already exists in the repository.\n";
         return;
     }
-    my ( undef, $current ) = AAPP::Paths::git_capture( 'rev-parse', '--abbrev-ref', 'HEAD' );
-    $current = ( $current // '' ) =~ s/\s+\z//r || 'HEAD';
+    my $current = AAPP::Paths::current_branch() || 'HEAD';
     my $dev     = AAPP::State::dev_branch() // '';
     my $release = AAPP::Config::get('aapp.releaseBranch') // '';
     if ( $release eq '' ) {
-        foreach my $name ( split( ' ', AAPP::Config::get('aapp.protectedBranches') // DEFAULT_PROTECTED_BRANCHES ) ) {
-            next if !_ref_exists("refs/heads/$name") && !_ref_exists("refs/remotes/origin/$name");
-            $release = $name;
-            last;
-        }
-        $release = 'main' if $release eq '';
+        ($release) = grep { $found->{"refs/heads/$_"} || $found->{"refs/remotes/origin/$_"} } @protected;
+        $release //= 'main';
     }
-    my $gpg = ( AAPP::Paths::git_capture( 'config', '--bool', 'tag.gpgSign' ) )[1] // '';
+    my ( undef, $gpg_on ) = AAPP::Config::get_bool( 'tag.gpgSign', 0 );
     my $key = AAPP::Config::get('user.signingkey') // '';
     my ( undef, $head ) = AAPP::Paths::git_capture( 'rev-parse', '--short', 'HEAD' );
     $head = ( $head // '' ) =~ s/\s+\z//r || '0000000';
@@ -181,7 +178,7 @@ sub _context
         dev       => $dev,
         release   => $release,
         multi     => ( $dev ne '' && $dev ne $release && _ref_exists("refs/heads/$dev") ) ? 1 : 0,
-        signed    => ( $gpg =~ /^true/ || $key ne '' ) ? 1 : 0,
+        signed    => ( $gpg_on || $key ne '' ) ? 1 : 0,
         head      => $head,
         date      => POSIX::strftime( '%Y-%m-%dT%H:%M:%SZ', gmtime() ),
         day       => POSIX::strftime( '%Y-%m-%d', localtime() ),
@@ -574,7 +571,7 @@ sub _tracked { my ( $dir, $path ) = @_; return ( AAPP::Paths::git_capture( '-C',
 # Usage     : if ( _ref_exists($ref) ) { ... }
 # Purpose   : Whether a full ref exists.
 # Returns   : 1 or 0.
-sub _ref_exists { return ( AAPP::Paths::git_capture( 'show-ref', '--verify', '--quiet', $_[0] ) )[0] ? 1 : 0; }
+sub _ref_exists { return AAPP::State::ref_exists( $_[0] ); }
 
 # Usage     : _say($r, $line)
 # Purpose   : Prints a progress line, except for a JSON run.

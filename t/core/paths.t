@@ -1,0 +1,138 @@
+package AAPP::T::Core::Paths;
+
+use strict;
+use warnings;
+use utf8;
+use 5.026;
+
+use Cwd            ();
+use File::Basename ();
+use AAPP::Tests    ();
+
+# Each test_<name> sub is described by its line in lib/docs/core/paths.md. Run alone: prove -l t/core/paths.t
+
+# Usage     : fixture($self)
+# Purpose   : A repository on main with one commit and a develop branch.
+# Returns   : 1
+sub fixture
+{
+    my ($self) = @_;
+    $self->init_repo();
+    $self->ok_cmd( 'git', 'branch', '-M', 'main' );
+    AAPP::Tests::write_text( 'a.txt', "one\n" );
+    $self->ok_cmd( 'git', 'add', 'a.txt' );
+    $self->ok_cmd( 'git', 'commit', '-qm', 'initial commit' );
+    $self->ok_cmd( 'git', 'branch', 'develop' );
+    return 1;
+}
+
+# Usage     : my $wt = side_worktree($self)
+# Purpose   : A linked worktree of the test's repository on a new branch 'side', in the scratch folder.
+# Returns   : Its path.
+sub side_worktree
+{
+    my ($self) = @_;
+    my $wt = "$self->{scratch}/wt-" . File::Basename::basename( Cwd::getcwd() );
+    $self->ok_cmd( 'git', 'worktree', 'add', '-q', '-b', 'side', $wt );
+    return $wt;
+}
+
+# Usage     : my $path = git_path($self, $dir, @args)
+# Purpose   : What git rev-parse answers in a folder, as a real path.
+# Returns   : The path.
+sub git_path
+{
+    my ( $self, $dir, @args ) = @_;
+    my $out = $self->ok_cmd( 'git', '-C', $dir, 'rev-parse', '--path-format=absolute', @args )->{out} =~ s/\n\z//r;
+    return Cwd::realpath($out) // $out;
+}
+
+# Usage     : my $path = real($path)
+# Purpose   : A path with its links resolved; a file that does not exist yet keeps its folder resolved.
+# Returns   : The path.
+sub real
+{
+    my ($path) = @_;
+    return '' if !defined $path;
+    return Cwd::realpath($path) // ( ( Cwd::realpath( $path =~ s{/[^/]+\z}{}r ) // '' ) . ( $path =~ m{(/[^/]+)\z} )[0] );
+}
+
+sub test_paths_derived_without_git
+{
+    my ($self) = @_;
+    my $wt   = side_worktree($self);
+    my $here = Cwd::getcwd();
+    $self->eq_or_die( real( $self->lib_call( 'paths', 'git_dir_of', $wt )->{ret}[0] ), git_path( $self, $wt, '--git-dir' ), 'a linked worktree\'s git dir' );
+    $self->eq_or_die( real( $self->lib_call( 'paths', 'git_dir_of', $here )->{ret}[0] ), git_path( $self, $here, '--git-dir' ), 'this checkout\'s git dir' );
+    $self->eq_or_die( real( $self->lib_call( 'paths', 'buffer_path', $wt )->{ret}[0] ), real( git_path( $self, $wt, '--git-path', 'aapp_active_plan' ) ),
+        'a worktree\'s buffer is where git puts it' );
+    $self->eq_or_die( real( $self->lib_call( 'paths', 'buffer_path' )->{ret}[0] ), real( git_path( $self, $here, '--git-path', 'aapp_active_plan' ) ),
+        'this checkout\'s buffer by default' );
+    $self->eq_or_die( real( $self->lib_call( 'paths', 'exclude_path' )->{ret}[0] ), real( git_path( $self, $wt, '--git-path', 'info/exclude' ) ),
+        'info/exclude is the shared one' );
+    $self->true_or_die( !defined $self->lib_call( 'paths', 'git_dir_of', $self->{scratch} )->{ret}[0], 'a folder without .git has none' );
+    return 1;
+}
+
+sub test_branch_read_from_head
+{
+    my ($self) = @_;
+    my $wt = side_worktree($self);
+    $self->eq_or_die( $self->lib_call( 'paths', 'current_branch' )->{ret}[0], 'main', 'this checkout\'s branch' );
+    $self->eq_or_die( $self->lib_call( 'paths', 'branch_of', $wt )->{ret}[0], 'side', 'another worktree\'s branch' );
+    $self->ok_cmd( 'git', '-C', $wt, 'checkout', '-q', '--detach' );
+    $self->eq_or_die( $self->lib_call( 'paths', 'branch_of', $wt )->{ret}[0], 'HEAD', 'a detached worktree reads HEAD' );
+    my $unborn = "$self->{scratch}/unborn";
+    $self->ok_cmd( 'git', 'init', '-q', $unborn );
+    $self->ok_cmd( 'git', '-C', $unborn, 'symbolic-ref', 'HEAD', 'refs/heads/trunk' );
+    my $r = $self->in_dir( $unborn, sub { $self->lib_call( 'paths', 'current_branch' ) } );
+    $self->eq_or_die( $r->{ret}[0], 'trunk', 'a branch without commits still has its name' );
+    return 1;
+}
+
+sub test_refs_present_in_one_call
+{
+    my ($self) = @_;
+    $self->ok_cmd( 'git', 'update-ref', 'refs/remotes/origin/develop', 'HEAD' );
+    $self->ok_cmd( 'git', 'update-ref', 'refs/remotes/up/release', 'HEAD' );
+    $self->ok_cmd( 'git', 'update-ref', 'refs/remotes/up/release-2', 'HEAD' );
+    my @asked = ( 'refs/heads/develop', 'refs/heads/dev', 'refs/heads/main', 'refs/remotes/*/release', 'refs/remotes/*/nothing' );
+    my $found = $self->lib_call( 'state', 'refs_present', @asked )->{ret}[0];
+    $self->eq_or_die( join( ' ', map { $found->{$_} } @asked[ 0 .. 2 ] ), '1 0 1', 'each full ref, a prefix of another is not one' );
+    $self->eq_or_die( join( ' ', @{ $found->{'refs/remotes/*/release'} } ), 'refs/remotes/up/release', 'a * stands for one remote' );
+    $self->eq_or_die( scalar @{ $found->{'refs/remotes/*/nothing'} }, 0, 'and finds none when none matches' );
+    $self->eq_or_die( $self->lib_call( 'state', 'ref_exists', 'refs/remotes/origin/develop' )->{ret}[0], 1, 'ref_exists for one ref' );
+    $self->eq_or_die( $self->lib_call( 'state', 'branch_ref', 'release' )->{ret}[0], 'up/release', 'branch_ref falls back to a remote one' );
+    return 1;
+}
+
+sub test_worktrees_listed_once
+{
+    my ($self) = @_;
+    $self->ok_cmd( 'git', '-C', side_worktree($self), 'checkout', '-q', '--detach' );
+    my @wts = @{ $self->lib_call( 'state', 'worktrees' )->{ret} };
+    $self->eq_or_die( scalar @wts, 2, 'both worktrees' );
+    $self->eq_or_die( real( $wts[0]{path} ), real( Cwd::getcwd() ), 'the main one first' );
+    $self->eq_or_die( $wts[0]{branch}, 'main', 'with its branch' );
+    $self->eq_or_die( $wts[1]{branch}, '', 'a detached one has none' );
+    $self->match_or_die( $wts[1]{head}, qr/^[0-9a-f]{40}$/, 'but its commit' );
+    return 1;
+}
+
+sub test_git_show_many_reads_objects
+{
+    my ($self) = @_;
+    AAPP::Tests::write_text( 'a.txt', "two é\n" );
+    AAPP::Tests::write_text( 'b c.txt', "spaced\n" );
+    $self->ok_cmd( 'git', 'add', 'a.txt', 'b c.txt' );
+    my $blobs = $self->lib_call( 'paths', 'git_show_many', ':a.txt', 'HEAD:a.txt', ':b c.txt', ':missing.txt' )->{ret}[0];
+    $self->eq_or_die( $blobs->{':a.txt'}, "two é\n", 'the staged text, as UTF-8' );
+    $self->eq_or_die( $blobs->{'HEAD:a.txt'}, "one\n", 'the committed text' );
+    $self->eq_or_die( $blobs->{':b c.txt'}, "spaced\n", 'a name with a space' );
+    $self->true_or_die( !exists $blobs->{':missing.txt'}, 'an object git cannot find is left out' );
+    return 1;
+}
+
+AAPP::Tests::run_file(__FILE__) unless caller;
+
+1;

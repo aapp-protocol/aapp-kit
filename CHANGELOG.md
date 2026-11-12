@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- the kit's commands and hooks ask git once per question: settings from the config cache, paths derived from the repository's directories, branches, staged files and file states in one call each; plans commits decorate in Perl (`P-155`)
 - Port `init`, `install`, `upgrade`, `uninstall`, `develop`, `push`, `pull`, `sync`, `release`, `companion`, the hook and plugin verbs, `pause` and `test` to Perl; `pause` takes the words `status` and `resume`; the `resume` and `unpause` verbs go (`P-121`)
 - issue fixes open their mini plan through AAPP::MiniPlan::open_plan (`P-154`)
 - the amendments ledger enforces each request's owner plan and reason, checks every claim on a file across plans and ledgers, emits structured telemetry, and keeps no worktree of its own (`P-130`)

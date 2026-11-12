@@ -631,15 +631,8 @@ sub holding_worktree
         return;
     }
     my $here = AAPP::Paths::resolve()->{root} // '';
-    my ( $ok, $out ) = AAPP::Paths::git_capture( 'worktree', 'list', '--porcelain' );
-    if ( !$ok ) {
-        return;
-    }
-    foreach my $line ( split( /\n/, $out ) ) {
-        if ( $line !~ /^worktree (.*)$/ ) {
-            next;
-        }
-        my $wt = $1;
+    foreach my $entry ( AAPP::State::worktrees() ) {
+        my $wt = $entry->{path};
         if ( $wt eq $here || $wt =~ $KIT_WORKTREE_RE ) {
             next;
         }
@@ -657,19 +650,11 @@ sub holding_worktree
 
 # Usage     : my $file = buffer_of($worktree)
 # Purpose   : The worktree's active-plan buffer file.
-# Returns   : The absolute path, or undef when git cannot say.
+# Returns   : The absolute path, or undef when the worktree has no git dir.
 sub buffer_of
 {
     my ($wt) = @_;
-    my ( $ok, $buf ) = AAPP::Paths::git_capture( '-C', $wt, 'rev-parse', '--git-path', 'aapp_active_plan' );
-    if ( !$ok ) {
-        return;
-    }
-    chomp $buf;
-    if ( $buf eq '' ) {
-        return;
-    }
-    return $buf =~ m{^/} ? $buf : "$wt/$buf";
+    return AAPP::Paths::buffer_path($wt);
 }
 
 # Usage     : my $id = buffer_value($file)
@@ -1757,7 +1742,7 @@ sub wt_prepare
         AAPP::Logger::print_msg( 'ERROR', "[$label] '$wt->{branch}' is not a valid branch name (aapp.planBranch or 'branch')." );
         return RETURN_FAIL;
     }
-    if ( ( AAPP::Paths::git_capture( 'show-ref', '--verify', '--quiet', "refs/heads/$wt->{branch}" ) )[0] ) {
+    if ( AAPP::State::ref_exists("refs/heads/$wt->{branch}") ) {
         AAPP::Logger::print_msg( 'ERROR', "[$label] Branch '$wt->{branch}' already exists; a plan worktree never reuses a branch." );
         return RETURN_FAIL;
     }
@@ -1873,17 +1858,12 @@ sub wt_locate
     if ( !defined $holder ) {
         return RETURN_FAIL;
     }
-    my ( $ok, $out ) = AAPP::Paths::git_capture( 'worktree', 'list', '--porcelain' );
-    my $cur = '';
-    foreach my $line ( split( /\n/, $out // '' ) ) {
-        if ( $line =~ /^worktree (.*)$/ ) {
-            $cur = $1;
-        } elsif ( $line =~ m{^branch refs/heads/(.*)$} && $cur eq $holder ) {
-            ( $wt->{path}, $wt->{branch} ) = ( $holder, $1 );
-            return RETURN_OK;
-        }
+    my ($entry) = grep { $_->{path} eq $holder && $_->{branch} ne '' } AAPP::State::worktrees();
+    if ( !defined $entry ) {
+        return RETURN_FAIL;
     }
-    return RETURN_FAIL;
+    ( $wt->{path}, $wt->{branch} ) = ( $holder, $entry->{branch} );
+    return RETURN_OK;
 }
 
 # Usage     : my $rc = wt_fail('Start', 'an on-start hook refused', $wt)
@@ -2123,7 +2103,7 @@ sub group_start
     my $num  = $gid =~ s/^P-//r;
     my $slug = File::Basename::basename( $gf, '.md' ) =~ s/^P\Q$num\E-//r;
     my $fb   = "feature/$slug";
-    if ( git_ok( 'show-ref', '--verify', '--quiet', "refs/heads/$fb" ) ) {
+    if ( AAPP::State::ref_exists("refs/heads/$fb") ) {
         AAPP::Logger::print_msg( 'ERROR', "[Start Refusal] Branch '$fb' already exists; a group never reuses a branch." );
         return RETURN_FAIL;
     }
@@ -2195,7 +2175,7 @@ sub group_done_prepare
     my $fb     = AAPP::State::plan_field( $gf, 'Feature Branch' ) // '';
     my $parent = AAPP::State::integrate_target($gf);
     my $pref   = defined $parent ? AAPP::State::branch_ref($parent) : undef;
-    if ( $fb eq '' || !git_ok( 'show-ref', '--verify', '--quiet', "refs/heads/$fb" ) || !defined $pref ) {
+    if ( $fb eq '' || !AAPP::State::ref_exists("refs/heads/$fb") || !defined $pref ) {
         AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Group $gid: feature branch '$fb' or parent '" . ( $parent // '?' ) . "' not found." );
         return RETURN_FAIL;
     }
@@ -2214,7 +2194,7 @@ sub group_done_prepare
     my $wt_rel = '.workspace/P' . ( $gid =~ s/^P-//r );
     my $wt     = "$prim/$wt_rel";
     if ( -d $wt ) {
-        if ( git_out( '-C', $wt, 'rev-parse', '--abbrev-ref', 'HEAD' ) ne $fb ) {
+        if ( ( AAPP::Paths::branch_of($wt) // '' ) ne $fb ) {
             AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] $wt_rel exists and is not on '$fb'." );
             return RETURN_FAIL;
         }
@@ -2422,7 +2402,7 @@ sub ig_hook_registered
     if ( -f $reg && grep {/^on-integrate\t/} @{ read_lines($reg) // [] } ) {
         return 1;
     }
-    return git_out( 'config', '--get-all', 'aapp.hook.on-integrate' ) ne '' ? 1 : 0;
+    return ( grep { $_ ne '' } AAPP::Config::git_get_all('aapp.hook.on-integrate') ) ? 1 : 0;
 }
 
 # Usage     : my $rc = ig_preflight($plan_file, 'P-12', $ig)
@@ -2435,7 +2415,7 @@ sub ig_preflight
     my ( $pf, $pid, $ig ) = @_;
     my ( $wt, $br ) = worktree_abs($pf);
     @{$ig}{qw(wt plan_br already auto_rebased)} = ( $wt, $br, 0, 0 );
-    if ( !git_ok( 'show-ref', '--verify', '--quiet', "refs/heads/$br" ) ) {
+    if ( !AAPP::State::ref_exists("refs/heads/$br") ) {
         AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Plan branch '$br' not found; integrate it by hand or archive with 'no-integrate'." );
         return RETURN_FAIL;
     }
@@ -2445,7 +2425,7 @@ sub ig_preflight
         return RETURN_FAIL;
     }
     $ig->{target_br} = $t;
-    if ( !git_ok( 'show-ref', '--verify', '--quiet', "refs/heads/$t" ) ) {
+    if ( !AAPP::State::ref_exists("refs/heads/$t") ) {
         AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Integration target '$t' is not a local branch; create or fetch it first." );
         return RETURN_FAIL;
     }
@@ -2557,7 +2537,7 @@ sub sq_decide
         return \%sq;
     }
     my ( $wt, $br ) = worktree_abs($pf);
-    if ( !defined $br || !git_ok( 'show-ref', '--verify', '--quiet', "refs/heads/$br" ) ) {
+    if ( !defined $br || !AAPP::State::ref_exists("refs/heads/$br") ) {
         return \%sq;
     }
     @sq{qw(br wt)} = ( $br, $wt );
@@ -2568,7 +2548,7 @@ sub sq_decide
         return \%sq;
     }
     my $t = $ig->{target_br} // AAPP::State::integrate_target($pf);
-    if ( !defined $t || !git_ok( 'show-ref', '--verify', '--quiet', "refs/heads/$t" ) ) {
+    if ( !defined $t || !AAPP::State::ref_exists("refs/heads/$t") ) {
         return \%sq;
     }
     my $base = git_out( 'merge-base', $t, $br );
@@ -3028,7 +3008,7 @@ sub group_merge_parent
     my ($gf) = @_;
     my $fb     = AAPP::State::plan_field( $gf, 'Feature Branch' ) // '';
     my $parent = AAPP::State::plan_base_branch($gf);
-    my ($has)  = $fb ne '' ? AAPP::Paths::git_capture( 'show-ref', '--verify', '--quiet', "refs/heads/$fb" ) : (0);
+    my $has    = $fb ne '' ? AAPP::State::ref_exists("refs/heads/$fb") : 0;
     my $pref   = defined $parent ? AAPP::State::branch_ref($parent) : undef;
     if ( !$has || !defined $pref ) {
         return RETURN_FAIL;
@@ -3065,19 +3045,8 @@ sub group_merge_parent
 sub branch_worktree
 {
     my ($branch) = @_;
-    my ( $ok, $out ) = AAPP::Paths::git_capture( 'worktree', 'list', '--porcelain' );
-    if ( !$ok ) {
-        return;
-    }
-    my $path;
-    foreach my $line ( split( /\n/, $out ) ) {
-        if ( $line =~ /^worktree (.*)$/ ) {
-            $path = $1;
-        } elsif ( $line eq "branch refs/heads/$branch" ) {
-            return $path;
-        }
-    }
-    return;
+    my ($entry) = grep { $_->{branch} eq $branch } AAPP::State::worktrees();
+    return defined $entry ? $entry->{path} : undef;
 }
 
 # ------------------------------------------------------------------------------

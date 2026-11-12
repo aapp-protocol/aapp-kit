@@ -1,0 +1,10 @@
+# paths
+
+## Tests
+Run: `t/test-run paths`
+
+- `t/core/paths.t::test_paths_derived_without_git` -> `git_dir_of` reads a worktree's git dir from its `.git` entry (this checkout's from `resolve`); `buffer_path` is `aapp_active_plan` in it, where `git rev-parse --git-path` puts it; `exclude_path` is the shared `info/exclude`; a folder without `.git` has none
+- `t/core/paths.t::test_branch_read_from_head` -> `current_branch` and `branch_of` read the branch from the worktree's `HEAD` file as `git rev-parse --abbrev-ref HEAD` names it: `HEAD` when detached, and the branch's name before its first commit
+- `t/core/paths.t::test_refs_present_in_one_call` -> `refs_present` answers for several full refs in one `git for-each-ref`, a ref that only prefixes another not counting; a `*` stands for one remote and gives the matching refs; `ref_exists` and `branch_ref` use it
+- `t/core/paths.t::test_worktrees_listed_once` -> `worktrees` lists every worktree from one `git worktree list --porcelain`, the main one first, with its path, commit and branch (empty when detached)
+- `t/core/paths.t::test_git_show_many_reads_objects` -> `git_show_many` reads several objects (`:<path>` from the index, `<rev>:<path>`) through one `git cat-file --batch`, as UTF-8; a name git cannot find is left out

@@ -5,7 +5,6 @@ use warnings;
 use utf8;
 use 5.026;
 
-use Digest::SHA ();
 use File::Spec ();
 use File::Basename ();
 
@@ -258,8 +257,13 @@ sub run
     # Message-Hash Sync (G1)
     my $git_dir = AAPP::Paths::resolve()->{git_dir};
     if ( defined $git_dir && -d $git_dir ) {
-        my $stripped = `git stripspace --strip-comments < "$msg_file" 2>/dev/null` // '';
-        my $final_hash = Digest::SHA::sha256_hex($stripped);
+        require AAPP::Runner::Note;
+        my $raw = '';
+        if ( open( my $fh, '<:raw', $msg_file ) ) {
+            $raw = do { local $/; <$fh> } // '';
+            close($fh);
+        }
+        my $final_hash = AAPP::Runner::Note::strip_hash_bytes($raw);
         if ( $final_hash ne '' && !-f "$git_dir/aapp_pending_note.$final_hash" ) {
             my @pending = glob("$git_dir/aapp_pending_note.*");
             if ( scalar(@pending) == 1 ) {

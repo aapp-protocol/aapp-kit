@@ -1794,10 +1794,11 @@ sub lib_call
     return $r;
 }
 
-# Usage     : my $r = $self->perl_call({ stdin => $text }, 'AAPP::Text', 'out_wrap', @args)
+# Usage     : my $r = $self->perl_call({ stdin => $text, config => { 'aapp.docs' => 'false' } }, 'AAPP::Text', 'out_wrap', @args)
 # Purpose   : lib_call's Perl side: the function runs in a forked child with its output captured and
-#             its stdin read from the given text as UTF-8 (as 'perl -CSA' gives an aapp run). The
-#             events it records in memory join those the sliced logs gained.
+#             its stdin read from the given text as UTF-8 (as 'perl -CSA' gives an aapp run); config
+#             sets settings for that call only (AAPP::Config::override, no git). The events it records
+#             in memory join those the sliced logs gained.
 # Returns   : { exit, out, err, ret, events, log_lines }; dies when the function does not exist or dies.
 sub perl_call
 {
@@ -1823,6 +1824,7 @@ sub perl_call
             }
             require( ( $package =~ s{::}{/}gr ) . '.pm' );
             my $code = $package->can($function) or die "${package}::$function does not exist\n";
+            AAPP::Config::override( %{ $opt->{config} } ) if $opt->{config};
             $r{ret} = [ $code->(@args) ];
             1;
         };

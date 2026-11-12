@@ -97,20 +97,17 @@ sub resolve_ai_identity
     }
 
     # 3. Per-worktree git config (never plain repo config)
-    if ( $agent eq '' ) {
-        # Query worktree aiAgent via safe git_capture
-        my ( $ok, $val ) = AAPP::Paths::git_capture( 'config', '--worktree', 'aapp.aiAgent' );
-        $agent = $val =~ s/^\s+|\s+$//gr if $ok && defined $val && $val ne '';
-    }
-    if ( $vendor eq '' ) {
-        # Query worktree aiVendor via safe git_capture
-        my ( $ok, $val ) = AAPP::Paths::git_capture( 'config', '--worktree', 'aapp.aiVendor' );
-        $vendor = $val =~ s/^\s+|\s+$//gr if $ok && defined $val && $val ne '';
-    }
-    if ( $model eq '' ) {
-        # Query worktree aiModel via safe git_capture
-        my ( $ok, $val ) = AAPP::Paths::git_capture( 'config', '--worktree', 'aapp.aiModel' );
-        $model = $val =~ s/^\s+|\s+$//gr if $ok && defined $val && $val ne '';
+    if ( $agent eq '' || $vendor eq '' || $model eq '' ) {
+        # The three worktree keys in one git call (AAPP::Config merges the levels; these are --worktree only)
+        my ( undef, $out ) = AAPP::Paths::git_capture( 'config', '--worktree', '--get-regexp', '^aapp\.ai(agent|vendor|model)$' );
+        my %wt;
+        foreach my $line ( split( /\n/, $out // '' ) ) {
+            my ( $key, $val ) = split( / /, $line, 2 );
+            $wt{ lc $key } = ( $val // '' ) =~ s/^\s+|\s+$//gr;
+        }
+        $agent  = $wt{'aapp.aiagent'}  if $agent eq ''  && ( $wt{'aapp.aiagent'}  // '' ) ne '';
+        $vendor = $wt{'aapp.aivendor'} if $vendor eq '' && ( $wt{'aapp.aivendor'} // '' ) ne '';
+        $model  = $wt{'aapp.aimodel'}  if $model eq ''  && ( $wt{'aapp.aimodel'}  // '' ) ne '';
     }
 
     # 4. Vendor Co-Authored-By in commit message file

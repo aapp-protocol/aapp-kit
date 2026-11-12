@@ -56,8 +56,8 @@ sub _run
     my ( $s, @args ) = @_;
     my ( $remote, $strategy ) = parse_args( $s, @args );
     return RETURN_FAIL if !defined $remote;
-    $s->{remote} = $remote eq '' ? default_remote( $s->{root} ) : $remote;
-    if ( !grep { $_ eq $s->{remote} } remotes( $s->{root} ) ) {
+    $s->{remote} = $remote eq '' ? default_remote() : $remote;
+    if ( !grep { $_ eq $s->{remote} } AAPP::Config::remotes() ) {
         print STDERR "❌ Error: Git remote '$s->{remote}' does not exist.\n   Configure a remote using 'git remote add $s->{remote} <url>'.\n";
         return RETURN_FAIL;
     }
@@ -113,7 +113,7 @@ sub parse_args
     my ( $remote, $strategy ) = ( '', '' );
     foreach my $arg (@args) {
         if ( grep { $_ eq $arg } @STRATEGIES ) {
-            if ( $remote eq '' && grep { $_ eq $arg } remotes( $s->{root} ) ) {
+            if ( $remote eq '' && grep { $_ eq $arg } AAPP::Config::remotes() ) {
                 $remote = $arg;
             } else {
                 $strategy = $arg;
@@ -130,25 +130,14 @@ sub parse_args
     return ( $remote, $strategy );
 }
 
-# Usage     : my $remote = default_remote($root)
+# Usage     : my $remote = default_remote()
 # Purpose   : aapp.remote, else the repository's first remote, else the default remote.
 # Returns   : The remote name.
 sub default_remote
 {
-    my ($root) = @_;
     my $remote = AAPP::Config::get('aapp.remote') // '';
     return $remote if $remote ne '';
-    return ( remotes($root) )[0] // DEFAULT_REMOTE;
-}
-
-# Usage     : my @names = remotes($root)
-# Purpose   : The repository's git remotes.
-# Returns   : The names, in git's order.
-sub remotes
-{
-    my ($root) = @_;
-    my ( undef, $out ) = AAPP::Paths::git_capture( '-C', $root, 'remote' );
-    return split( ' ', $out // '' );
+    return ( AAPP::Config::remotes() )[0] // DEFAULT_REMOTE;
 }
 
 # Usage     : my $strategy = resolve_strategy($root, $given)
@@ -292,8 +281,7 @@ sub _head
 sub _branch
 {
     my ( $s, $wt ) = @_;
-    my ( $ok, $branch ) = AAPP::Paths::git_capture( '-C', "$s->{root}/$wt", 'rev-parse', '--abbrev-ref', 'HEAD' );
-    $branch = $ok ? ( $branch // '' ) =~ s/\s+\z//r : '';
+    my $branch = AAPP::Paths::branch_of("$s->{root}/$wt") // '';
     return $branch if $branch ne '';
     print "    • $wt/    --> (skip: no active branch)\n";
     return;

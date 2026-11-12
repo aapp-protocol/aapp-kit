@@ -10,6 +10,7 @@ use File::Basename ();
 use File::Copy     ();
 use File::Path     ();
 use AAPP::Adoption ();
+use AAPP::Config   ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL DEFAULT_TEMPLATE_SYNC DEFAULT_AI_ATTRIBUTION DEFAULT_AI_CREDITS
     DEFAULT_REMOTE DEFAULT_SYNC_WORKTREES DEFAULT_PULL_STRATEGY DEFAULT_SYNC_STRATEGY DEFAULT_CHANGELOG_MODE
     DEFAULT_COMMIT_MODE DEFAULT_ISSUE_FIX_WAIT DEFAULT_MAX_EMERGENCY_HOTFIXES DEFAULT_PLAN_WORKTREES
@@ -105,9 +106,7 @@ sub _context
 {
     my $root = $ENV{REPO_ROOT};
     if ( !defined $root || $root eq '' ) {
-        my ( $ok, $top ) = AAPP::Paths::git_capture( 'rev-parse', '--show-toplevel' );
-        chomp $top;
-        $root = $ok ? $top : '';
+        $root = AAPP::Paths::resolve()->{root} // '';
     }
     my $base = $ENV{AAPP_BASE} // AAPP::Paths::kit_dir() // '';
     my $phys_base = Cwd::realpath($base);
@@ -124,15 +123,19 @@ sub _context
         print STDERR "❌ Error: AAPP must be installed globally before initializing projects.\n   Run: ./aapp install\n";
         return;
     }
-    my ( undef, $git_dir ) = AAPP::Paths::git_capture( '-C', $root, 'rev-parse', '--absolute-git-dir' );
-    my ( undef, $common )  = AAPP::Paths::git_capture( '-C', $root, 'rev-parse', '--path-format=absolute', '--git-common-dir' );
-    chomp( $git_dir, $common );
+    my $p = AAPP::Paths::resolve();
+    my ( $git_dir, $common ) = ( $p->{git_dir} // '', $p->{common_dir} // '' );
+    if ( !defined $p->{root} || ( Cwd::realpath( $p->{root} ) // '' ) ne $phys_root ) {
+        ( undef, $git_dir ) = AAPP::Paths::git_capture( '-C', $root, 'rev-parse', '--absolute-git-dir', '--path-format=absolute', '--git-common-dir' );
+        ( $git_dir, $common ) = split( /\n/, $git_dir // '' );
+        ( $git_dir, $common ) = ( $git_dir // '', $common // '' );
+    }
     if ( $git_dir ne '' && $common ne '' && Cwd::realpath($git_dir) ne Cwd::realpath($common) ) {
         print "❌ Error: '$root' is a linked worktree, not the main working tree.\n   Run this script from the main working tree root.\n";
         return;
     }
-    my ( undef, $branch ) = AAPP::Paths::git_capture( '-C', $root, 'branch', '--show-current' );
-    chomp $branch;
+    my $branch = AAPP::Paths::branch_of($root) // '';
+    $branch = '' if $branch eq 'HEAD';
     if ( $branch eq '' ) {
         print "❌ Error: HEAD is detached. Check out a branch before initializing AAPP.\n";
         return;
@@ -273,10 +276,12 @@ sub mount_worktree
         return 0;
     }
     my @add;
-    if ( ( AAPP::Paths::git_capture( 'show-ref', '--quiet', "refs/heads/$branch" ) )[0] ) {
+    require AAPP::State;
+    my $found = AAPP::State::refs_present( "refs/heads/$branch", "refs/remotes/origin/$branch" );
+    if ( $found->{"refs/heads/$branch"} ) {
         print "ℹ️  Local branch '$branch' exists. Mounting worktree at '$dir'...\n";
         @add = ( $dir, $branch );
-    } elsif ( ( AAPP::Paths::git_capture( 'show-ref', '--quiet', "refs/remotes/origin/$branch" ) )[0] ) {
+    } elsif ( $found->{"refs/remotes/origin/$branch"} ) {
         print "🌐 Remote branch 'origin/$branch' detected. Mounting and tracking at '$dir'...\n";
         @add = ( '--track', '-b', $branch, $dir, "origin/$branch" );
     } else {
@@ -303,10 +308,15 @@ sub mount_worktree
 # Usage     : if ( _git_has_orphan_worktrees() ) { ... }
 # Purpose   : Tells whether this git's 'worktree add' takes --orphan (git 2.42 and later).
 # Returns   : 1 or 0.
+my $has_orphan_worktrees;
+
 sub _git_has_orphan_worktrees
 {
-    my $help = `git worktree add -h 2>&1` // '';
-    return index( $help, '--orphan' ) >= 0 ? 1 : 0;
+    if ( !defined $has_orphan_worktrees ) {
+        my ( undef, $help ) = AAPP::Paths::git_capture( 'worktree', 'add', '-h' );
+        $has_orphan_worktrees = index( $help, '--orphan' ) >= 0 ? 1 : 0;
+    }
+    return $has_orphan_worktrees;
 }
 
 # Usage     : _commit_worktree($dir, $message)
@@ -317,10 +327,9 @@ sub _commit_worktree
 {
     my ( $dir, $message ) = @_;
     AAPP::Paths::git_capture( '-C', $dir, 'add', '.' );
-    my $has_head = ( AAPP::Paths::git_capture( '-C', $dir, 'rev-parse', '--verify', 'HEAD' ) )[0];
-    my $changed  = !$has_head || system( 'git', '-C', $dir, 'diff-index', '--quiet', 'HEAD', '--' ) != 0;
-    return 1 if !$changed;
-    if ( !( AAPP::Paths::git_capture( '-C', $dir, 'commit', '-m', $message, '--no-verify', '--quiet' ) )[0] ) {
+    local $ENV{LC_ALL} = 'C';    # "nothing to commit" is read in English
+    my ( $ok, $out ) = AAPP::Paths::git_capture( '-C', $dir, 'commit', '-m', $message, '--no-verify', '--quiet' );
+    if ( !$ok && ( $out // '' ) !~ /^nothing to commit/m ) {
         print STDERR "⚠️  [Init] Could not commit '$dir' ($message); commit it by hand.\n";
     }
     return 1;
@@ -335,9 +344,8 @@ sub _commit_worktree
 # Returns   : The mode.
 sub sync_mode
 {
-    my ( $ok, $mode ) = AAPP::Paths::git_capture( 'config', '--get', 'aapp.templateSync' );
-    chomp $mode;
-    return ( $ok && grep { $_ eq $mode } @SYNC_MODES ) ? $mode : DEFAULT_TEMPLATE_SYNC;
+    my $mode = AAPP::Config::git_get('aapp.templateSync') // '';
+    return ( grep { $_ eq $mode } @SYNC_MODES ) ? $mode : DEFAULT_TEMPLATE_SYNC;
 }
 
 # Usage     : my ($start, $end) = block_marks($text)
@@ -613,11 +621,10 @@ sub refreshed_wrapper
 sub _wire_hooks_path
 {
     my ($c) = @_;
-    my ( undef, $path ) = AAPP::Paths::git_capture( 'config', '--get', 'core.hooksPath' );
-    chomp $path;
+    my $path = AAPP::Config::git_get('core.hooksPath') // '';
     $c->{hooks_path} = $path;
     if ( $path eq '' && !-x '.git/hooks/pre-commit' ) {
-        AAPP::Paths::git_capture( 'config', 'core.hooksPath', '.githooks' );
+        AAPP::Config::set( 'core.hooksPath', '.githooks' );
         $c->{notice} = 1 if $c->{non_shell};
     } elsif ( $path eq '.githooks' ) {
         $c->{notice} = 1 if $c->{non_shell};
@@ -637,9 +644,7 @@ sub _wire_hooks_path
 sub _git_config
 {
     my ($key) = @_;
-    my ( $ok, $value ) = AAPP::Paths::git_capture( 'config', '--get', $key );
-    chomp $value;
-    return $ok ? $value : undef;
+    return AAPP::Config::git_get($key);
 }
 
 # Usage     : _seed_settings($c)
@@ -649,8 +654,7 @@ sub _git_config
 sub _seed_settings
 {
     my ($c) = @_;
-    my ( undef, $remotes ) = AAPP::Paths::git_capture( 'remote' );
-    my ($first_remote) = grep { $_ ne '' } split( /\n/, $remotes // '' );
+    my ($first_remote) = AAPP::Config::remotes();
     my $registry = '.agents/skills/aapp-hooks/registry.tsv';
     my $on_sync  = -f $registry && ( read_file($registry) // '' ) =~ /^[ \t]*on-sync(?:[ \t]|$)/m;
     my @seeds = (
@@ -674,11 +678,10 @@ sub _seed_settings
     );
     foreach my $seed (@seeds) {
         my ( $key, $value ) = @{$seed};
-        next if defined _git_config($key) && _git_config($key) ne '';
-        AAPP::Paths::git_capture( 'config', $key, $value );
+        next if ( _git_config($key) // '' ) ne '';
+        AAPP::Config::set( $key, $value );
     }
-    my ( undef, $exclude ) = AAPP::Paths::git_capture( 'rev-parse', '--git-path', 'info/exclude' );
-    chomp $exclude;
+    my $exclude = AAPP::Paths::exclude_path() // '';
     if ( $exclude ne '' && -d File::Basename::dirname($exclude) && ( read_file($exclude) // '' ) !~ m{^/\.workspace$}m ) {
         _append_line( $exclude, '/.workspace' );
     }
@@ -687,7 +690,7 @@ sub _seed_settings
         print "ℹ️  Added 'CHANGELOG.md merge=union' to .gitattributes (keeps both sides of changelog merges).\n";
     }
     my $plan_id = _git_config('aapp.planId') // '';
-    AAPP::Paths::git_capture( 'config', 'aapp.planId', seed_plan_id('.plans') ) if $plan_id !~ /^[0-9]+$/;
+    AAPP::Config::set( 'aapp.planId', seed_plan_id('.plans') ) if $plan_id !~ /^[0-9]+$/;
     return 1;
 }
 
@@ -912,7 +915,7 @@ sub _report
         print "   add this subprocess call to your pre-commit script:\n\n";
         print "     \"\$(cd \"\$(git rev-parse --git-common-dir 2>/dev/null || echo .git)/..\" && pwd)/.githooks/aapp-pre-commit\" || exit 1\n\n";
     }
-    my @allow = grep { $_ ne '' } split( /\n/, ( AAPP::Paths::git_capture( 'config', '--get-all', 'aapp.allowPath' ) )[1] // '' );
+    my @allow = grep { $_ ne '' } AAPP::Config::git_get_all('aapp.allowPath');
     print "\n✨ Multi-Orphan Worktree Setup Complete!\n";
     print "➡️  Planning workspace:   .plans/    (branch: 'plans')\n";
     print "➡️  Agent rules & ctx:    .agents/   (branch: 'agents')\n";
@@ -930,10 +933,10 @@ sub _report
     print "➡️  Next plan ID:       P-" . ( _git_config('aapp.planId') // DEFAULT_FIRST_PLAN_ID ) . " (aapp.planId)\n";
     my $issue = _git_config('aapp.issueId');
     print defined $issue ? "➡️  Next issue ID:      #$issue (aapp.issueId)\n" : "➡️  Next issue ID:      seeded from the ledgers on first 'aapp issue log'\n";
-    my $dual = grep {
-        ( AAPP::Paths::git_capture( 'show-ref', '--verify', '--quiet', "refs/heads/$_" ) )[0]
-            || ( AAPP::Paths::git_capture( 'show-ref', '--verify', '--quiet', "refs/remotes/origin/$_" ) )[0]
-    } split( ' ', DEFAULT_DEV_BRANCHES );
+    require AAPP::State;
+    my @dev   = split( ' ', DEFAULT_DEV_BRANCHES );
+    my $found = AAPP::State::refs_present( map { ( "refs/heads/$_", "refs/remotes/origin/$_" ) } @dev );
+    my $dual  = grep { $found->{"refs/heads/$_"} || $found->{"refs/remotes/origin/$_"} } @dev;
     print $dual ? "➡️  Branch topology:     Dual-Branch (Stable/Edge guard active)\n" : "➡️  Branch topology:     Trunk-based ($c->{branch})\n";
     print "\n🚀 Next Steps — Experience Your First AAPP Loop:\n";
     print "   1. Open your AI agent (Claude Code, Antigravity, Cursor).\n";
