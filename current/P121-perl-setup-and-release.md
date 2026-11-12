@@ -1,6 +1,7 @@
 # 🗺️ Plan P-121: Perl Setup And Release
 * **Created:** 2026-10-19 | **Last Refined:** 2026-11-11
 * **Target Issue / Milestone:** none
+* **Also Closes:** #226
 * **Plan ID:** P-121
 * **Changelog:** Changed: Port setup, release, companion, hook, pause/resume, and test runner verbs (`init`, `install`, `upgrade`, `uninstall`, `develop`, `sync`, `release`, `companion`, `hook`, `pause`, `resume`, `test`) to `lib/AAPP/Runner/` modules with structured telemetry per spec
 * **Commit Mode:** microcommits
