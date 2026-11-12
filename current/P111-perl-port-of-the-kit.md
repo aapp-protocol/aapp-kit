@@ -473,6 +473,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R175** 2026-11-12 · P-121 · `README.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-137 — pending
 - **R176** 2026-11-12 · P-121 · `templates/AGENTS.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-119 — pending
 - **R177** 2026-11-12 · P-121 · `lib/AAPP/Runner/Pause/Status.pm` · pause CLI: pause becomes a noun with the words status and resume, each its own runner (P-121) — pending
+- **R178** 2026-11-12 · P-121 · `lib/AAPP/Runner/Pause/Resume.pm` · pause CLI: pause becomes a noun with the words status and resume, each its own runner (P-121) — pending
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
