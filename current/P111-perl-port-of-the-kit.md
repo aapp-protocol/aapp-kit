@@ -488,6 +488,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R185** 2026-11-12 · P-121 · § 🚀 1. Executive Summary & Philosophy · the pause brake reads aapp pause, aapp pause status and aapp pause resume (P-121) — applied
 - **R186** 2026-11-12 · P-121 · § 📂 3. Global Structural Mapping · lib/AAPP tree: Sync.pm, Hook.pm and Pause.pm, the shared modules of P-121's runners (P-121 §2.7) — applied
 - **R187** 2026-11-12 · P-121 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · CODEMAP: AAPP::Sync, AAPP::Hook and AAPP::Pause entries; the setup, sync, release, companion, hook, pause and test runners as built (P-121 §2.7) — applied
+- **R188** 2026-11-12 · P-121 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · CODEMAP: the AAPP::Sync, AAPP::Hook and AAPP::Pause entries, left out of D28 (P-121 §2.7) — pending
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
