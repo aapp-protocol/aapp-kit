@@ -2,7 +2,7 @@
 * **Created:** 2026-11-12 | **Last Refined:** 2026-11-12
 * **Target Issue / Milestone:** #229
 * **Plan ID:** P-157
-* **Changelog:** Changed: Remaining Git Calls Via Accessors
+* **Changelog:** Changed: the rest of the kit asks git through the kit's accessors: settings, refs, branches, remotes and worktree paths without a git call each
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
@@ -40,37 +40,42 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+P-155 gave each git question one accessor and moved its own Target Files onto them. About 25 sites in other modules still ask git once per site (#229). This plan moves them onto the same accessors, adds none, and makes the rule hold for every module: `t/core/git_calls.t` scans `lib/AAPP/` for the banned git forms.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+1. **Accessors (P-155, unchanged):** `AAPP::Config` (`get`, `git_get`, `git_get_all`, `keys_with_prefix`, `set`, `add`, `unset`, `remotes`, `remote_url`), `AAPP::State` (`refs_present`, `ref_exists`, `worktrees`), `AAPP::Paths` (`current_branch`, `branch_of`, `git_dir_of`, `buffer_path`).
+2. **Sites (#229):**
+   - **Settings:** `Hook.pm` (`aapp.hook.*` audit, a fallback counter), `Companion.pm` (`names`, `git_config`, `_unregister`; its writes through `Config::set`/`add`/`unset` so the cache stays current), `Issue.pm::issue_author` (`user.name`).
+   - **Refs:** `Issue.pm` (`offline` branch, `main`/`master` in one call, group feature branches in one call), `Issue/Fix.pm`, `MiniPlan.pm`, `Plan/Abort.pm` (two sites).
+   - **Branch:** `Runner/Commit.pm::branch_name`, `Issue.pm` (two), `Issue/Fix.pm`, `PostRewrite.pm`, `Plan/Start.pm`, `Plan/Done.pm`, `Companion.pm::metrics`, `Pause.pm`.
+   - **Paths:** `MiniPlan.pm` (a fix worktree's buffer), `Pause.pm::in_flight` (the stopped operation's file in the worktree's git dir, from `git_dir_of`, not one `rev-parse --git-path` per operation and worktree).
+   - **Worktrees and remotes:** `Pause.pm::worktrees` → `State::worktrees`; `JSON.pm::remote_json` → `Config::remote_url`.
+3. **Every module (guard):** `t/core/git_calls.t` gets a source scan: no `.pm` under `lib/AAPP/` runs a banned form (`config --get`, `show-ref`, `stripspace`, the buffer's `--git-path`, `--abbrev-ref HEAD`, `branch --show-current`, `remote` / `remote get-url`). The one listed exception: `State::_counter_setting`, the id counters read fresh under their lock (F20).
+4. **Behaviour:** unchanged; detached HEAD keeps each site's own word (`detached`, `HEAD`, undef) as today.
+5. **Not in scope:** `lib/*.sh` (P-122), `Tests.pm` and `TestRepo.pm`.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break` (Default)
 - **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Guard
+- [ ] Task 1.1: The source scan in `t/core/git_calls.t` and its contract line (§2.3); it fails on today's sites.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: Sites
+- [ ] Task 2.1: Settings and remotes: `Hook.pm`, `Companion.pm`, `Issue.pm::issue_author`, `JSON.pm` (§2.2).
+- [ ] Task 2.2: Refs and branches: `Issue.pm`, `Issue/Fix.pm`, `MiniPlan.pm`, `Runner/Commit.pm`, `PostRewrite.pm`, `Plan/Start.pm`, `Plan/Done.pm`, `Plan/Abort.pm` (§2.2).
+- [ ] Task 2.3: `Pause.pm`: worktrees, branch and in-flight paths (§2.2).
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 3: Verification
+- [ ] Task 3.1: `t/test-run strict quiet` and `./aapp test strict quiet` green; the scan passes; git starts of a core run measured against P-155's §6.
+- [ ] Task 3.2: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -81,26 +86,37 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/Hook.pm` -> Settings from `AAPP::Config`.
+- [ ] `lib/AAPP/Runner/Companion.pm` -> Settings, writes and branch through the accessors.
+- [ ] `lib/AAPP/Issue.pm` -> `user.name`, refs, branch.
+- [ ] `lib/AAPP/Runner/Issue/Fix.pm` -> Ref and branch.
+- [ ] `lib/AAPP/MiniPlan.pm` -> Ref and buffer path.
+- [ ] `lib/AAPP/Pause.pm` -> Worktrees, branch, in-flight paths.
+- [ ] `lib/AAPP/Hooks/PostRewrite.pm` -> Branch.
+- [ ] `lib/AAPP/JSON.pm` -> `remote_json` through `Config::remote_url`.
+- [ ] `lib/AAPP/Runner/Commit.pm` -> `branch_name`.
+- [ ] `lib/AAPP/Runner/Plan/Start.pm` -> Branch.
+- [ ] `lib/AAPP/Runner/Plan/Done.pm` -> Branch.
+- [ ] `lib/AAPP/Runner/Plan/Abort.pm` -> Refs.
+- [ ] `t/core/git_calls.t` -> The source scan (§2.3).
+- [ ] `lib/docs/core/git_calls.md` -> Its contract line.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/Tests.pm` -> Test engine: P-134's.
+- [ ] `lib/AAPP/TestRepo.pm` -> Test repository builder.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-11-12:** Plan initialized from `pickup.md`.
-* **2026-11-12:** Refined blast radius and locked module boundaries.
+* **2026-11-12:** Drafted from #229: the sites outside P-155 onto its accessors, and a source scan for every module.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
