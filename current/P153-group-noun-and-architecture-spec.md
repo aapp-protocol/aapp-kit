@@ -69,6 +69,16 @@ However, in large initiatives (such as P-111 with 140+ amendment rows and dozens
 ### 2.0 Command Architecture (`lib/AAPP/Runner/Group.pm`)
 The `group` noun is registered as a primary CLI dispatcher in `aapp` alongside `plan` and `issue`, cataloged in `lib/verbs.tsv`.
 
+#### 📐 Strict CLI Grammar Invariant
+Group commands strictly follow the kit-wide unified command grammar:
+```text
+aapp <noun> <action> <target> [<keyword> <value>]... ["free text"]
+```
+- **Action follows noun**: `group <action>` immediately identifies the operation.
+- **Target follows action**: `<group-id>` (with secondary target `<pid>` or request `<n>` where applicable).
+- **Options and keyword/value pairs**: Parsed in any order (e.g. `file <path>`, `for <owner>`, `land now`, `before <id>`, `desc "<text>"`).
+- **Free text strictly last**: Bare positional free text (such as `"<why>"` or `"<reason>"`) is placed at the very end of the argument list, completely eliminating parser collisions between text strings and subsequent keywords.
+
 ```text
 # 1. Pipeline Status & Specification
 aapp group <group-id>                   # Member Execution Pipeline board (default action)
@@ -84,12 +94,12 @@ aapp group order <gid> <pid> (before <id> | after <id> | top | last)
 aapp group remove <gid> <pid>
 
 # 3. Group Amendments Ledger & Leases
-aapp group ledger <group-id> [json]     # Inspect the ## 📋 Amendments Ledger
-aapp group request <group-id> "<why>" file <path> [for <owner-id>] [land now]
-aapp group request <group-id> "<why>" heading "<heading>"
-aapp group approve <group-id> <n|range|all> [land now]
-aapp group refuse <group-id> <n> "<reason>"
-aapp group decision <group-id> <n> "<reason>"
+aapp group ledger <group-id> [json]                                           # Inspect the ## 📋 Amendments Ledger
+aapp group request <group-id> file <path> [for <owner-id>] [land now] "<why>" # Lease request (free text last)
+aapp group request <group-id> heading "<heading>" "<why>"                     # Heading claim (free text last)
+aapp group approve <group-id> <n|range|all> [land now]                        # Approve amendment
+aapp group refuse <group-id> <n> "<reason>"                                   # Refuse amendment (free text last)
+aapp group decision <group-id> <n> "<reason>"                                 # Record decision (free text last)
 
 # 4. Lifecycle
 aapp group draft <slug>                             # Draft a new group plan
@@ -199,7 +209,7 @@ A diagnostic check that verifies:
 
 ### 2.7 Subsystem Delegations
 `AAPP::Runner::Group` delegates operational tasks directly to tested Perl runners:
-- `request`, `approve`, `refuse`, `decision`, `ledger` -> delegates to `AAPP::Runner::Plan::Amend`.
+- `request`, `approve`, `refuse`, `decision`, `ledger` -> delegates to `AAPP::Runner::Plan::Amend`. For `request`, `Runner::Group` normalizes the free-text-last CLI syntax (`group request <gid> file <path> ... "<why>"`) before delegating.
 - `add`, `remove`, `order` -> delegates to `AAPP::Runner::Plan::Join` & `GroupDoc`.
 - `draft` -> delegates to `AAPP::Runner::Plan::Draft`.
 - `start` -> delegates to `AAPP::Runner::Plan::Start`.
@@ -280,6 +290,7 @@ A diagnostic check that verifies:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-12:** Plan refined: adopted strict kit-wide command grammar standard (aapp <noun> <action> <target> [<keyword> <value>]... ["free text"]), moving free text to the end across all group commands.
 * **2026-11-12:** Plan refined: added positional `aapp group add`, `aapp group order`, `aapp group next`, and `aapp group check`; explicitly declared `NEW FILE` targets, `lib/verbs.tsv`, and `lib/AAPP/Hooks/PreCommit.pm` delimiter allowance.
 * **2026-11-12:** Plan refined: added member order index and description paragraph to member pipeline record; introduced modular chapter reader/writer (`GroupDoc.pm`) for high text plasticity.
 * **2026-11-12:** Plan refined: established bare `aapp group <group-id>` Member Execution Pipeline board with text-based status parsing and tails; resolved Q1 and Q2.
