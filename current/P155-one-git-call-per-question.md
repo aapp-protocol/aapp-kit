@@ -1,6 +1,7 @@
 # 🗺️ Plan P-155: One Git Call Per Question
 * **Created:** 2026-11-12 | **Last Refined:** 2026-11-12
 * **Target Issue / Milestone:** none
+* **Also Closes:** #209
 * **Plan ID:** P-155
 * **Changelog:** Changed: the kit's commands and hooks ask git once per question: settings from the config cache, paths derived from the repository's directories, branches, staged files and file states in one call each; plans commits decorate in Perl
 * **Commit Mode:** microcommits
