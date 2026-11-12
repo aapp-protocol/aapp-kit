@@ -176,4 +176,5 @@ aapp plan status <group-id> arch [json]
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-12:** File renamed from P153-group-architecture-projection.md to P153-group-noun-and-architecture-spec.md.
 * **2026-11-11:** Blueprint authored: established `<!-- AAPP-ARCH-SPEC:END -->` delimiter and `aapp plan arch` projection command for bounded context management.
