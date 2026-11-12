@@ -54,12 +54,12 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 ---
 
 ## 2. Technical Blueprint
-1. **Scope:** `status` (`t/verb/status.t`), `help` (`t/verb/help.t`), and the `plan` noun with one file per word, `t/verb/plan/<word>.t`, for `draft`, `tdd`, `freeze`, `start`, `freeze-start`, `done`, `active`, `status`, `matrix`, `commit`, `rename`, `block`, `unblock`, `closes`, `join`, `leave`, `amend`, `abort`, `conflict-check` and `conflict-free`, as P-119 has one module per word. Packages `AAPP::T::Verb::<Name>` and `AAPP::T::Verb::Plan::<Word>`, one `test_*` sub per contract line, identifiers `t/verb/<verb>.t::test_<name>` and `t/verb/plan/<word>.t::test_<name>`. The noun keeps its one contract, `lib/docs/verbs/plan.md` (P-119). The runner finds `t/verb/plan/*.t`: `verb plan` runs every word, `verb plan/<word>` one word.
+1. **Scope:** `status` (`t/verb/status.t`), `help` (`t/verb/help.t`), and the `plan` noun with one file per word, `t/verb/plan/<word>.t`, for `draft`, `tdd`, `freeze`, `start`, `freeze-start`, `done`, `active`, `status`, `commit`, `rename`, `block`, `unblock`, `closes`, `join`, `leave`, `amend`, `abort`, `conflict-check`, `conflict-free`, `queue` and `rebase`, as P-119 has one module per word. `restore` is tested in `t/verb/plan_restore.t` (P-145). `refine` and `matrix` are retired (P-147) and get no Perl tests; their bash suites stay. The group words (`join`, `leave`, `amend group`, `conflict-free <group>`) are tested under `plan`; the checks call their functions, so a later move to another noun changes only the call. Packages `AAPP::T::Verb::<Name>` and `AAPP::T::Verb::Plan::<Word>`, one `test_*` sub per contract line, identifiers `t/verb/<verb>.t::test_<name>` and `t/verb/plan/<word>.t::test_<name>`. The noun keeps its one contract, `lib/docs/verbs/plan.md` (P-119). The runner finds `t/verb/plan/*.t`: `verb plan` runs every word, `verb plan/<word>` one word.
 2. **Verb calls through Perl functions with Byte-Offset Slicing:** a test calls the command's `AAPP::Runner::*` function with `lib_call` (a fork of the test: no new program, fresh state per call). `lib_call` records byte offsets into `.git/aapp.log` before and after invocation, parsing the emitted slice into `$res->{events}` (structured JSON objects) and `$res->{log_lines}`. Tests assert results via `event_or_die`, `no_event_or_die`, and `log_match_or_die` in `< 0.01ms`.
 3. **Dual-Channel Verification:** `event_or_die` proves the verb logic, dispatch, and parameters occurred; `read_text` / `match_or_die` / `file_exists_or_die` prove the durable state effect on disk without spawning shell subprocesses.
 4. **Single Prepared Repository Architecture:** suites execute against the single prepared repository (`$sandbox/repo`) provisioned by `P-136` per `perl-port-single-repo-schema.md`. Ordered test actions advance through Pools L, S, C, G, D across Epochs E0–E4 and E6, asserting structured telemetry and disk state with zero per-file repository builds and zero per-test copies.
 5. **Few processes in checks:** facts come from files (`.git/aapp_active_plan`, `.git/config`, plan files, ledgers); the remaining git queries are batched (`git rev-parse A B C`, `git log -1 --format=…`); setup commits that do not test the hooks use `--no-verify`.
-6. **Salvage:** each test of `ref/p124-cli-tests` splits into *state* (→ the fixture), *action* (→ the function call, or `run_aapp` in the CLI layer) and *checks* (→ shared `check_*` subs reading files and the result record). Exit-code checks become return-number checks (`AAPP::Constants`). A salvage inventory per verb (test → state → action → checks), kept in `.plans/pickup/`, decides the fixtures before code is written. `start` and `status` carry P-133's wording.
+6. **Salvage:** each test of `ref/p124-cli-tests` splits into *state* (→ the fixture), *action* (→ the function call, or `run_aapp` in the CLI layer) and *checks* (→ shared `check_*` subs reading files and the result record). Exit-code checks become return-number checks (`AAPP::Constants`). A salvage inventory per verb (test → state → action → checks), kept in `.plans/pickup/`, written before that verb's test file, decides its fixtures; it is no review gate, and a missed check is added later. `start` and `status` carry P-133's wording.
 7. **Measured:** each file's wall time, CPU time and process count, recorded in §6 against the bash suites it replaces.
 8. **P-130's checks:** the amendments ledger (P-130 §2.0–2.5, §2.7, §2.9; P-130 §2.8 writes no tests) is tested here, in `t/verb/plan/amend.t`, `done.t`, `start.t`, `freeze-start.t`, `status.t` and `draft.t`, with their lines in `lib/docs/verbs/plan.md`; the checks P-130 recorded by hand in its §6 (concurrent requests, a claim across two groups, a start refused by an approval) become tests.
 9. **Engine parts already delivered:** P-136 delivered the mock repository builder (`lib/AAPP/TestRepo.pm`) and the actions (`register_action`, `action()`, snapshots). P-135 adds what one file needs: a pooled file runs its tests in one copy, snapshots per file, a failure marker that stops an action's dependants, `facts` in a snapshot, and named results for an action of several calls.
@@ -80,15 +80,16 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 - [ ] Task 0.1: The cross-file scheduler (§2.10), the `t/verb/plan/*.t` selection (§2.1) and the action modules' loading (§2.11), with their tests in `t/core/test_engine.t` and lines in `lib/docs/core/test_engine.md`.
 
 ### Phase 1: Salvage inventory
-- [ ] Task 1.1: The salvage inventory per verb from `ref/p124-cli-tests` (§2.6), reviewed by the user before any test file; per check, the action that makes its state and whether it reads a fact or live state.
+- [ ] Task 1.1: The salvage inventory per verb from `ref/p124-cli-tests` (§2.6), each before its verb's test file; per check, the action that makes its state and whether it reads a fact or live state.
 
 ### Phase 2: Read-only verbs
-- [ ] Task 2.1: `status`, `matrix`, `plan-status`, `help`; one verb per commit; each file measured.
+- [ ] Task 2.1: `status`, `help`, `plan status`; one verb per commit; each file measured.
 
 ### Phase 3: Plan lifecycle verbs
-- [ ] Task 3.1: `draft`, `refine`, `tdd`, `freeze`, `freeze-start`, `active`.
-- [ ] Task 3.2: `start`, `done`, `plan` with their parts.
-- [ ] Task 3.3: P-130's checks (§2.7) in their verb files, with their contract lines.
+- [ ] Task 3.1: `draft`, `tdd`, `freeze`, `freeze-start`, `active`.
+- [ ] Task 3.2: `start`, `done`.
+- [ ] Task 3.3: `commit`, `rename`, `block`, `unblock`, `closes`, `join`, `leave`, `amend`, `abort`, `conflict-check`, `conflict-free`, `queue`, `rebase`.
+- [ ] Task 3.4: P-130's checks (§2.7) in their verb files, with their contract lines.
 
 ### Phase 4: Verification
 - [ ] Task 4.1: `t/test-run strict quiet` and `./aapp test strict quiet` green; none of these verbs' `.sh` suites left; wall, CPU and process counts recorded.
@@ -114,7 +115,6 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 - [ ] `NEW FILE` -> `t/verb/plan/done.t` -> Tests of `aapp plan done`.
 - [ ] `NEW FILE` -> `t/verb/plan/active.t` -> Tests of `aapp plan active`.
 - [ ] `NEW FILE` -> `t/verb/plan/status.t` -> Tests of `aapp plan status`.
-- [ ] `NEW FILE` -> `t/verb/plan/matrix.t` -> Tests of `aapp plan matrix`.
 - [ ] `NEW FILE` -> `t/verb/plan/commit.t` -> Tests of `aapp plan commit`.
 - [ ] `NEW FILE` -> `t/verb/plan/rename.t` -> Tests of `aapp plan rename`.
 - [ ] `NEW FILE` -> `t/verb/plan/block.t` -> Tests of `aapp plan block`.
@@ -126,6 +126,8 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 - [ ] `NEW FILE` -> `t/verb/plan/abort.t` -> Tests of `aapp plan abort`.
 - [ ] `NEW FILE` -> `t/verb/plan/conflict-check.t` -> Tests of `aapp plan conflict-check`.
 - [ ] `NEW FILE` -> `t/verb/plan/conflict-free.t` -> Tests of `aapp plan conflict-free`.
+- [ ] `NEW FILE` -> `t/verb/plan/queue.t` -> Tests of `aapp plan queue`.
+- [ ] `NEW FILE` -> `t/verb/plan/rebase.t` -> Tests of `aapp plan rebase`.
 - [ ] `lib/AAPP/Tests.pm` -> The cross-file scheduler and the `t/verb/plan/*.t` selection.
 - [ ] `t/core/test_engine.t` -> Tests of the scheduler.
 - [ ] `lib/docs/core/test_engine.md` -> The scheduler's contract lines.
@@ -139,11 +141,9 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 - [ ] `lib/docs/verbs/help.md` -> Test identifiers point at `t/verb/help.t`.
 - [ ] `lib/docs/verbs/plan.md` -> Test identifiers point at `t/verb/plan/<word>.t`.
 - [ ] `DELETE` -> `tests/verbs/status.sh` -> Ported.
-- [ ] `DELETE` -> `tests/verbs/matrix.sh` -> Ported.
 - [ ] `DELETE` -> `tests/verbs/plan-status.sh` -> Ported.
 - [ ] `DELETE` -> `tests/verbs/help.sh` -> Ported.
 - [ ] `DELETE` -> `tests/verbs/draft.sh` -> Ported.
-- [ ] `DELETE` -> `tests/verbs/refine.sh` -> Ported.
 - [ ] `DELETE` -> `tests/verbs/tdd.sh` -> Ported.
 - [ ] `DELETE` -> `tests/verbs/freeze.sh` -> Ported.
 - [ ] `DELETE` -> `tests/verbs/freeze-start.sh` -> Ported.
@@ -162,6 +162,8 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 - [ ] `tests/verb_contracts_test.sh` -> The bash contract checker stays until P-125.
 - [ ] `tests/test_helpers.sh` -> Still used by the remaining bash suites.
 - [ ] `lib/cmd_test.sh` -> `aapp test` switches in P-125 only.
+- [ ] `tests/verbs/refine.sh` -> `refine` is retired, not ported (P-147).
+- [ ] `tests/verbs/matrix.sh` -> `matrix` is retired, not ported (P-147).
 
 ---
 
@@ -174,6 +176,7 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-12:** Scope: `refine` and `matrix` out (retired), `queue` and `rebase` in; group words stay under `plan`; inventories need no review.
 * **2026-10-30:** The scheduler branches an epoch into sub-epochs, each in its own copy, in parallel.
 * **2026-10-30:** Builds the cross-file scheduler and the epoch action modules `t/actions/E<n>.pm`; checks read recorded facts.
 * **2026-10-30:** One test file per plan word, `t/verb/plan/<word>.t`; one contract, `lib/docs/verbs/plan.md`.
