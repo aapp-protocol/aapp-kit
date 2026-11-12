@@ -474,9 +474,9 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R176** 2026-11-12 · P-121 · `templates/AGENTS.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-119 — committed
 - **R177** 2026-11-12 · P-121 · `lib/AAPP/Runner/Pause/Status.pm` · pause CLI: pause becomes a noun with the words status and resume, each its own runner (P-121) — committed
 - **R178** 2026-11-12 · P-121 · `lib/AAPP/Runner/Pause/Resume.pm` · pause CLI: pause becomes a noun with the words status and resume, each its own runner (P-121) — committed
-- **R179** 2026-11-12 · P-121 · `t/core/event_telemetry.t` · pause CLI: tests call aapp pause resume; the resume verb goes (P-121) · for P-135 — pending
-- **R180** 2026-11-12 · P-121 · `t/core/pre-commit.t` · pause CLI: tests call aapp pause resume; the resume verb goes (P-121) · for P-135 — pending
-- **R181** 2026-11-12 · P-121 · `t/core/write-guard.t` · pause CLI: tests call aapp pause resume; the resume verb goes (P-121) · for P-135 — pending
+- **R179** 2026-11-12 · P-121 · `t/core/event_telemetry.t` · pause CLI: tests call aapp pause resume; the resume verb goes (P-121) · for P-135 — approved (Lorand Veres)
+- **R180** 2026-11-12 · P-121 · `t/core/pre-commit.t` · pause CLI: tests call aapp pause resume; the resume verb goes (P-121) · for P-135 — approved (Lorand Veres)
+- **R181** 2026-11-12 · P-121 · `t/core/write-guard.t` · pause CLI: tests call aapp pause resume; the resume verb goes (P-121) · for P-135 — approved (Lorand Veres)
 - **R182** 2026-11-12 · P-121 · `docs/reference/02-cli-commands-and-verbs.md` · pause CLI: the matrix advice names aapp pause resume, missed by its first request (P-121) · for P-138 — refused: matrix is retired; P-122 removes it
 - **R183** 2026-11-12 · P-121 · `lib/cmd_matrix.sh` · pause CLI: the matrix advice names aapp pause resume, missed by its first request (P-121) · for P-122 — refused: matrix is retired; P-122 removes it
 
