@@ -222,6 +222,8 @@ The human priority order of plans, mirroring the issue work queue `.plans/issues
 - [x] `lib/AAPP/Tests.pm` -> R113 (by P-119)
 - [x] `t/core/integrate.t` -> R114 (by P-119)
 - [x] `lib/AAPP/HookDispatcher.pm` -> R115 (by P-119)
+- [x] `lib/docs/verbs/matrix.md` -> R170 (by P-121)
+- [x] `templates/AGENTS.md` -> R176 (by P-121)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Runner/Plan/Amend.pm` -> Delivered in P-130 (*Perl Amendments Ledger*).
@@ -251,6 +253,8 @@ The human priority order of plans, mirroring the issue work queue `.plans/issues
 - R113 2026-11-05 · `lib/AAPP/Tests.pm` · verb_call runs a plan short form (draft, tdd, freeze, start, freeze-start, done, active, plan-status) through AAPP::Runner::Plan; they and plan leave @BASH_VERBS (by P-119, landed `f6cf3eb`)
 - R114 2026-11-05 · `t/core/integrate.t` · integrate.t hook.dispatch checks name the event as step, not name (name is the handler) (by P-119, landed `f6cf3eb`)
 - R115 2026-11-05 · `lib/AAPP/HookDispatcher.pm` · hook.dispatch status: a failing gate handler is veto for pre-* and failed for on-* (the handler did the step and failed) (by P-119, landed `f6cf3eb`)
+- R170 2026-11-12 · `lib/docs/verbs/matrix.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) (by P-121, landed `c8963ae`)
+- R176 2026-11-12 · `templates/AGENTS.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) (by P-121, landed `c8963ae`)
 
 ---
 

@@ -111,12 +111,14 @@ Needs P-127 (foundation: Constants, Paths, Config, Logger, Runner) done; runs be
 - [ ] `templates/blast-radius-guard.sh` -> Replace `python3` JSON parsing/output with `AAPP::JSON`.
 - [ ] `templates/aapp-pre-commit` -> Replace `python3` pause reason read with `AAPP::JSON` (leaving adopter Python check untouched for `#159`).
 - [x] `lib/AAPP/State.pm` -> R48 (by P-116)
+- [x] `lib/AAPP/Paths.pm` -> R152 (by P-121)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `tests/*` -> Tests change in P-126 and the test migration members only.
 
 ### Amendments
 - R48 2026-10-26 · `lib/AAPP/State.pm` · implement provider exchange in State::_allocate_id for aapp-planid provider (by P-116, landed `850223a`)
+- R152 2026-11-12 · `lib/AAPP/Paths.pm` · install_dir(): the data-home kit folder, split out of kit_dir, which reuses it (P-121 deviation) (by P-121, landed `c8963ae`)
 
 ---
 

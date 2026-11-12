@@ -174,6 +174,11 @@ Every CLI command lives under `lib/AAPP/Runner/`, every other module stays a sin
 - [x] `docs/reference/14-agent-skills-and-slash-commands.md` -> R56 (by P-138)
 - [x] `lib/plugins.tsv` -> R59 (by P-138)
 - [x] `t/core/hooks.t` -> R60 (by P-138)
+- [x] `lib/verbs.tsv` -> R148 (by P-121)
+- [x] `docs/reference/02-cli-commands-and-verbs.md` -> R165 (by P-121)
+- [x] `docs/reference/14-agent-skills-and-slash-commands.md` -> R168 (by P-121)
+- [x] `lib/verbs.tsv` -> R169 (by P-121)
+- [x] `CHEATSHEET.md` -> R174 (by P-121)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/State.pm` -> Read through its accessors only; a missing accessor is an amendment request.
@@ -186,6 +191,11 @@ Every CLI command lives under `lib/AAPP/Runner/`, every other module stays a sin
 - R56 2026-10-28 · `docs/reference/14-agent-skills-and-slash-commands.md` · the /aapp-review skill row in the skills page: P-138 names docs/reference/19-skills-and-slash-commands.md, which P-143 merged into page 14 (by P-138, landed `1124058`)
 - R59 2026-10-28 · `lib/plugins.tsv` · P-15's reserved plugin is renamed aapp-adversarial-review: aapp-review is the /aapp-review skill of the review verb (P-138) (by P-138, landed `1124058`)
 - R60 2026-10-28 · `t/core/hooks.t` · the reserved-plugin example in test_plugin_registry_listing uses aapp-adversarial-review, the renamed P-15 plugin (by P-138, landed `1124058`)
+- R148 2026-11-12 · `lib/verbs.tsv` · verbs.tsv names lib/docs/verbs/pause.md for pause and resume (P-121 Task 0.1) (by P-121, landed `c8963ae`)
+- R165 2026-11-12 · `docs/reference/02-cli-commands-and-verbs.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) (by P-121, landed `c8963ae`)
+- R168 2026-11-12 · `docs/reference/14-agent-skills-and-slash-commands.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) (by P-121, landed `c8963ae`)
+- R169 2026-11-12 · `lib/verbs.tsv` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) (by P-121, landed `c8963ae`)
+- R174 2026-11-12 · `CHEATSHEET.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) (by P-121, landed `c8963ae`)
 
 ---
 

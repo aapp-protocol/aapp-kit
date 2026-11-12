@@ -132,10 +132,16 @@ It is the port's one leftover list: a leftover found while working another membe
 - [ ] `lib/docs/verbs/active.md` -> Delete, merged into plan.md.
 - [ ] `lib/docs/verbs/plan-status.md` -> Delete, merged into plan.md.
 - [ ] `lib/verbs.tsv` -> The rows of the deleted contracts go.
+- [x] `lib/docs/core/matrix.md` -> R160 (by P-121)
+- [x] `t/core/matrix.t` -> R161 (by P-121)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/*.sh` -> Deleted by P-122.
 - [ ] `CHANGELOG.md` -> Past entries stay.
+
+### Amendments
+- R160 2026-11-12 · `lib/docs/core/matrix.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) (by P-121, landed `c8963ae`)
+- R161 2026-11-12 · `t/core/matrix.t` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) (by P-121, landed `c8963ae`)
 
 ---
 

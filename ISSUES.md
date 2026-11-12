@@ -4,7 +4,6 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| #226 | `Low` | `CORE` | 2026-11-12 | `lib/AAPP/Hooks/PreCommit.pm` | Pause refusals advise 'aapp pause status' and 'aapp pause resume', but pause takes those words as the reason; the verbs are 'aapp pause' (shows the pause when paused) and 'aapp resume'. |  | 🟡 `Incubated` |  |
 | #225 | `Low` | `CORE` | 2026-11-12 | `lib/AAPP/Attribution.pm`, `lib/AAPP/Adoption.pm`, `lib/AAPP/Runner/Ai.pm` | aapp.aiAttribution, aapp.syncWorktrees and aapp.protectedBranches defaults are literals outside AAPP::Constants |  | 🟡 `Incubated` |  |
 | #224 | `Medium` | `CORE` | 2026-11-11 | `.githooks/aapp-pre-commit` | bash pre-commit design lock refuses 'plan amend <id> request\|deviation' on a plan in no group: only owner records pass §4 |  | 🟡 `Incubated` |  |
 | #220 | `Medium` | `BUG` | 2026-11-06 | `lib/AAPP/Runner/Plan/Commit.pm` | aapp plan commit refuses an edit of a group's Members & Order list while the group is in development; the order list has no gate (the bash refine allows it) |  | 🟡 `Incubated` |  |

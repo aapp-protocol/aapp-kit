@@ -188,6 +188,12 @@ The contract test names in `lib/docs/core/` and `lib/docs/verbs/` stay as they a
 - [x] `t/core/test_repo.t` -> R77 (by P-135)
 - [x] `lib/docs/core/test_repo.md` -> R78 (by P-135)
 - [x] `lib/AAPP/Tests.pm` -> R95 (by P-118)
+- [x] `t/core/install.t` -> R151 (by P-121)
+- [x] `t/core/install.t` -> R155 (by P-121)
+- [x] `t/core/event_telemetry.t` -> R179 (by P-121)
+- [x] `t/core/pre-commit.t` -> R180 (by P-121)
+- [x] `t/core/write-guard.t` -> R181 (by P-121)
+- [x] `lib/AAPP/Tests.pm` -> R184 (by P-121)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/docs/verbs/` -> Verb contracts stay as they are.
@@ -203,6 +209,12 @@ The contract test names in `lib/docs/core/` and `lib/docs/verbs/` stay as they a
 - R77 2026-10-31 · `t/core/test_repo.t` · Pool K seeds P-54 (src/k10.py) and P-60 (src/k13.py; 13 files) for the integrate action chains, and empty_roadmap keeps its $1; see .plans/pickup/test-condensing/P135-core-tests.md (by P-135, landed `2569dc2`)
 - R78 2026-10-31 · `lib/docs/core/test_repo.md` · Pool K seeds P-54 (src/k10.py) and P-60 (src/k13.py; 13 files) for the integrate action chains, and empty_roadmap keeps its $1; see .plans/pickup/test-condensing/P135-core-tests.md (by P-135, landed `2569dc2`)
 - R95 2026-11-03 · `lib/AAPP/Tests.pm` · take status and help off @BASH_VERBS in lib/AAPP/Tests.pm (by P-118, landed `e04770b`)
+- R151 2026-11-12 · `t/core/install.t` · the installed kit holds no tests/ (P-121 Task 0.3) (by P-121, landed `c8963ae`)
+- R155 2026-11-12 · `t/core/install.t` · init copies no .sh library into .githooks; a kit without its hook engine templates fails loudly naming the OS (P-121 §2.1) (by P-121, landed `c8963ae`)
+- R179 2026-11-12 · `t/core/event_telemetry.t` · pause CLI: tests call aapp pause resume; the resume verb goes (P-121) (by P-121, landed `c8963ae`)
+- R180 2026-11-12 · `t/core/pre-commit.t` · pause CLI: tests call aapp pause resume; the resume verb goes (P-121) (by P-121, landed `c8963ae`)
+- R181 2026-11-12 · `t/core/write-guard.t` · pause CLI: tests call aapp pause resume; the resume verb goes (P-121) (by P-121, landed `c8963ae`)
+- R184 2026-11-12 · `lib/AAPP/Tests.pm` · P-121 ports init, install, develop, upgrade, uninstall, companion, test, pause, push, pull, sync, the hook and plugin verbs and release: they leave @BASH_VERBS (update, resume and unpause are no verbs any more), so their event checks run (P-121 Task 3.4) (by P-121, landed `c8963ae`)
 
 ---
 

@@ -495,6 +495,10 @@ Notes:
 - [ ] `NEW FILE` -> `lib/AAPP/Runner.pm` -> Entry, signals, crash handling, exit codes.
 - [ ] `.agents/PROJECT.MD` -> The comment rule.
 - [x] `lib/AAPP/Constants.pm` -> R49 (by P-116)
+- [x] `lib/AAPP/Constants.pm` -> R149 (by P-121)
+- [x] `lib/AAPP/Constants.pm` -> R153 (by P-121)
+- [x] `lib/AAPP/Constants.pm` -> R154 (by P-121)
+- [x] `lib/AAPP/Constants.pm` -> R157 (by P-121)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `aapp` -> Routing to Perl is P-115's.
@@ -504,6 +508,10 @@ Notes:
 
 ### Amendments
 - R49 2026-10-27 · `lib/AAPP/Constants.pm` · add commit limits and note TTL defaults to Constants (by P-116, landed `07e14ef`)
+- R149 2026-11-12 · `lib/AAPP/Constants.pm` · setup, sync, hook and pause defaults as constants (P-121 Task 0.2) (by P-121, landed `c8963ae`)
+- R153 2026-11-12 · `lib/AAPP/Constants.pm` · BIN_HOME_DEFAULT .local/bin for install, develop and uninstall (P-121) (by P-121, landed `c8963ae`)
+- R154 2026-11-12 · `lib/AAPP/Constants.pm` · DEFAULT_UPSTREAM_URL for aapp upgrade (P-121) (by P-121, landed `c8963ae`)
+- R157 2026-11-12 · `lib/AAPP/Constants.pm` · init seed defaults: aiCredits, pullStrategy, planWorktrees, integrateCleanup, quarantineIgnored (P-121) (by P-121, landed `c8963ae`)
 
 ---
 

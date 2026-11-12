@@ -119,11 +119,15 @@ Update `CHEATSHEET.md` with modern command syntax:
 - [ ] `README.md` -> Front-door project overview, prerequisites, and quick-start guide.
 - [ ] `MANUAL.md` -> Comprehensive reference manual covering runtime, config, governance, and ledgers.
 - [ ] `CHEATSHEET.md` -> Quick-reference card updated with amendments and governance commands.
+- [x] `README.md` -> R175 (by P-121)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/` -> Code modifications are out of bounds; documentation reflects already-shipped Perl code.
 - [ ] `t/` -> Test files remain untouched.
 - [ ] `ARCHITECTURE.md` & `.agents/CODEMAP.md` -> Managed by group plan `P-111` applied on group done.
+
+### Amendments
+- R175 2026-11-12 · `README.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) (by P-121, landed `c8963ae`)
 
 ---
 

@@ -148,9 +148,13 @@ Removes every bash library file from `lib/` and `templates/` via `git rm` with z
 - [ ] `README.md` -> Update runtime requirements (`perl >= 5.26`, core modules only).
 - [ ] `MANUAL.md` -> Update runtime requirements and hook architecture notes.
 - [ ] `lib/AAPP/Tests.pm` -> Remove `@BASH_VERBS`, `verb_call`'s bash path, `ported_events`, the bash lines of `%LIBRARIES` and `$BASH_BASE_LIBRARY`.
+- [x] `lib/cmd_matrix.sh` -> R162 (by P-121)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/docs/` -> Spec contracts in `lib/docs/verbs/*.md` stay out of bounds during code plans.
+
+### Amendments
+- R162 2026-11-12 · `lib/cmd_matrix.sh` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) (by P-121, landed `c8963ae`)
 
 ---
 

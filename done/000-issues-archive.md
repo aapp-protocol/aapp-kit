@@ -2,6 +2,7 @@
 
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #226 | `Low` | `CORE` | 2026-11-12 | 2026-11-12 | `c8963ae` | [P-121](P121-perl-setup-and-release.md) - Perl Setup And Release |  |
 | #222 | `Low` | `CORE` | 2026-11-06 | 2026-11-11 | `964e0fb` | [P-154](P154-fix-mini-plan-via-open-plan.md) - Fix Mini Plan Via Open Plan |  |
 | #223 | `Low` | `CORE` | 2026-11-11 | 2026-11-11 | `abf3003` | the aapp.amendmentApprovalRequired default is declared in AAPP::Constants |  |
 | #221 | `Medium` | `BUG` | 2026-11-06 | 2026-11-06 | `c8ba698` | plan start ignores an amendments member's Target Files line whose request is closed |  |

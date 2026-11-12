@@ -448,46 +448,46 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R142** 2026-11-06 · P-130 · `lib/docs/core/test_repo.md` · test_repo contract: 36 seeded plans, groups carry their ledger (P-130) — closed · landed `3590970`
 - **R143** 2026-11-06 · P-130 · `lib/docs/verbs/draft.md` · draft contract: the strict-mode join test line (P-130) — closed · landed `3590970`
 - **R144** 2026-11-06 · P-130 · § 📂 3. Global Structural Mapping · the retired amendments template leaves the structural map (P-130) — applied
-- **R145** 2026-11-11 · P-121 · `lib/docs/verbs/pause.md` · pause, resume and unpause verb contract, written before the port (P-121 Task 0.1) — committed
-- **R146** 2026-11-11 · P-121 · `t/verb/pause.t` · pause, resume and unpause tests, green against bash before the port (P-121 Task 0.1) — committed
-- **R147** 2026-11-11 · P-121 · `lib/docs/core/install.md` · install contract: no tests/ in the installed kit (P-121 Task 0.3) — committed
-- **R148** 2026-11-11 · P-121 · `lib/verbs.tsv` · verbs.tsv names lib/docs/verbs/pause.md for pause and resume (P-121 Task 0.1) · for P-138 — committed
-- **R149** 2026-11-11 · P-121 · `lib/AAPP/Constants.pm` · setup, sync, hook and pause defaults as constants (P-121 Task 0.2) · for P-127 — committed
-- **R150** 2026-11-11 · P-121 · `lib/AAPP/HookDispatcher.pm` · hook timeout default read from AAPP::Constants, one copy (P-121 Task 0.2) · for P-116 — committed
-- **R151** 2026-11-11 · P-121 · `t/core/install.t` · the installed kit holds no tests/ (P-121 Task 0.3) · for P-135 — committed
-- **R152** 2026-11-12 · P-121 · `lib/AAPP/Paths.pm` · install_dir(): the data-home kit folder, split out of kit_dir, which reuses it (P-121 deviation) · for P-115 — committed
-- **R153** 2026-11-12 · P-121 · `lib/AAPP/Constants.pm` · BIN_HOME_DEFAULT .local/bin for install, develop and uninstall (P-121) · for P-127 — committed
-- **R154** 2026-11-12 · P-121 · `lib/AAPP/Constants.pm` · DEFAULT_UPSTREAM_URL for aapp upgrade (P-121) · for P-127 — committed
-- **R155** 2026-11-12 · P-121 · `t/core/install.t` · init copies no .sh library into .githooks; a kit without its hook engine templates fails loudly naming the OS (P-121 §2.1) · for P-135 — committed
-- **R156** 2026-11-12 · P-121 · `lib/docs/core/install.md` · install contract: init copies no .sh library; a kit without its hook engines fails loudly (P-121 §2.1) — committed
-- **R157** 2026-11-12 · P-121 · `lib/AAPP/Constants.pm` · init seed defaults: aiCredits, pullStrategy, planWorktrees, integrateCleanup, quarantineIgnored (P-121) · for P-127 — committed
-- **R158** 2026-11-12 · P-121 · `lib/docs/verbs/pause.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) — committed
-- **R159** 2026-11-12 · P-121 · `t/verb/pause.t` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) — committed
-- **R160** 2026-11-12 · P-121 · `lib/docs/core/matrix.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-147 — committed
-- **R161** 2026-11-12 · P-121 · `t/core/matrix.t` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-147 — committed
-- **R162** 2026-11-12 · P-121 · `lib/cmd_matrix.sh` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-122 — committed
-- **R163** 2026-11-12 · P-121 · `templates/skills/aapp-pause/SKILL.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) — committed
-- **R164** 2026-11-12 · P-121 · `docs/reference/01-lifecycle-state-machine.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) — committed
-- **R165** 2026-11-12 · P-121 · `docs/reference/02-cli-commands-and-verbs.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-138 — committed
-- **R166** 2026-11-12 · P-121 · `docs/reference/09-event-telemetry.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-142 — committed
-- **R167** 2026-11-12 · P-121 · `docs/reference/13-planning-health-engine.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) — committed
-- **R168** 2026-11-12 · P-121 · `docs/reference/14-agent-skills-and-slash-commands.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-138 — committed
-- **R169** 2026-11-12 · P-121 · `lib/verbs.tsv` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-138 — committed
-- **R170** 2026-11-12 · P-121 · `lib/docs/verbs/matrix.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-119 — committed
-- **R171** 2026-11-12 · P-121 · `lib/AAPP/Hooks/PreCommit.pm` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-116 — approved (Lorand Veres)
-- **R172** 2026-11-12 · P-121 · `lib/AAPP/Hooks/WriteGuard.pm` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-116 — committed
-- **R173** 2026-11-12 · P-121 · `lib/AAPP/Runner/Status.pm` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-118 — committed
-- **R174** 2026-11-12 · P-121 · `CHEATSHEET.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-138 — committed
-- **R175** 2026-11-12 · P-121 · `README.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-137 — committed
-- **R176** 2026-11-12 · P-121 · `templates/AGENTS.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-119 — committed
-- **R177** 2026-11-12 · P-121 · `lib/AAPP/Runner/Pause/Status.pm` · pause CLI: pause becomes a noun with the words status and resume, each its own runner (P-121) — committed
-- **R178** 2026-11-12 · P-121 · `lib/AAPP/Runner/Pause/Resume.pm` · pause CLI: pause becomes a noun with the words status and resume, each its own runner (P-121) — committed
-- **R179** 2026-11-12 · P-121 · `t/core/event_telemetry.t` · pause CLI: tests call aapp pause resume; the resume verb goes (P-121) · for P-135 — committed
-- **R180** 2026-11-12 · P-121 · `t/core/pre-commit.t` · pause CLI: tests call aapp pause resume; the resume verb goes (P-121) · for P-135 — committed
-- **R181** 2026-11-12 · P-121 · `t/core/write-guard.t` · pause CLI: tests call aapp pause resume; the resume verb goes (P-121) · for P-135 — committed
+- **R145** 2026-11-11 · P-121 · `lib/docs/verbs/pause.md` · pause, resume and unpause verb contract, written before the port (P-121 Task 0.1) — closed · landed `c8963ae`
+- **R146** 2026-11-11 · P-121 · `t/verb/pause.t` · pause, resume and unpause tests, green against bash before the port (P-121 Task 0.1) — closed · landed `c8963ae`
+- **R147** 2026-11-11 · P-121 · `lib/docs/core/install.md` · install contract: no tests/ in the installed kit (P-121 Task 0.3) — closed · landed `c8963ae`
+- **R148** 2026-11-11 · P-121 · `lib/verbs.tsv` · verbs.tsv names lib/docs/verbs/pause.md for pause and resume (P-121 Task 0.1) · for P-138 — closed · landed `c8963ae`
+- **R149** 2026-11-11 · P-121 · `lib/AAPP/Constants.pm` · setup, sync, hook and pause defaults as constants (P-121 Task 0.2) · for P-127 — closed · landed `c8963ae`
+- **R150** 2026-11-11 · P-121 · `lib/AAPP/HookDispatcher.pm` · hook timeout default read from AAPP::Constants, one copy (P-121 Task 0.2) · for P-116 — closed · landed `c8963ae`
+- **R151** 2026-11-11 · P-121 · `t/core/install.t` · the installed kit holds no tests/ (P-121 Task 0.3) · for P-135 — closed · landed `c8963ae`
+- **R152** 2026-11-12 · P-121 · `lib/AAPP/Paths.pm` · install_dir(): the data-home kit folder, split out of kit_dir, which reuses it (P-121 deviation) · for P-115 — closed · landed `c8963ae`
+- **R153** 2026-11-12 · P-121 · `lib/AAPP/Constants.pm` · BIN_HOME_DEFAULT .local/bin for install, develop and uninstall (P-121) · for P-127 — closed · landed `c8963ae`
+- **R154** 2026-11-12 · P-121 · `lib/AAPP/Constants.pm` · DEFAULT_UPSTREAM_URL for aapp upgrade (P-121) · for P-127 — closed · landed `c8963ae`
+- **R155** 2026-11-12 · P-121 · `t/core/install.t` · init copies no .sh library into .githooks; a kit without its hook engine templates fails loudly naming the OS (P-121 §2.1) · for P-135 — closed · landed `c8963ae`
+- **R156** 2026-11-12 · P-121 · `lib/docs/core/install.md` · install contract: init copies no .sh library; a kit without its hook engines fails loudly (P-121 §2.1) — closed · landed `c8963ae`
+- **R157** 2026-11-12 · P-121 · `lib/AAPP/Constants.pm` · init seed defaults: aiCredits, pullStrategy, planWorktrees, integrateCleanup, quarantineIgnored (P-121) · for P-127 — closed · landed `c8963ae`
+- **R158** 2026-11-12 · P-121 · `lib/docs/verbs/pause.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) — closed · landed `c8963ae`
+- **R159** 2026-11-12 · P-121 · `t/verb/pause.t` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) — closed · landed `c8963ae`
+- **R160** 2026-11-12 · P-121 · `lib/docs/core/matrix.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-147 — closed · landed `c8963ae`
+- **R161** 2026-11-12 · P-121 · `t/core/matrix.t` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-147 — closed · landed `c8963ae`
+- **R162** 2026-11-12 · P-121 · `lib/cmd_matrix.sh` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-122 — closed · landed `c8963ae`
+- **R163** 2026-11-12 · P-121 · `templates/skills/aapp-pause/SKILL.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) — closed · landed `c8963ae`
+- **R164** 2026-11-12 · P-121 · `docs/reference/01-lifecycle-state-machine.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) — closed · landed `c8963ae`
+- **R165** 2026-11-12 · P-121 · `docs/reference/02-cli-commands-and-verbs.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-138 — closed · landed `c8963ae`
+- **R166** 2026-11-12 · P-121 · `docs/reference/09-event-telemetry.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-142 — closed · landed `c8963ae`
+- **R167** 2026-11-12 · P-121 · `docs/reference/13-planning-health-engine.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) — closed · landed `c8963ae`
+- **R168** 2026-11-12 · P-121 · `docs/reference/14-agent-skills-and-slash-commands.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-138 — closed · landed `c8963ae`
+- **R169** 2026-11-12 · P-121 · `lib/verbs.tsv` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-138 — closed · landed `c8963ae`
+- **R170** 2026-11-12 · P-121 · `lib/docs/verbs/matrix.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-119 — closed · landed `c8963ae`
+- **R171** 2026-11-12 · P-121 · `lib/AAPP/Hooks/PreCommit.pm` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-116 — closed · unused
+- **R172** 2026-11-12 · P-121 · `lib/AAPP/Hooks/WriteGuard.pm` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-116 — closed · landed `c8963ae`
+- **R173** 2026-11-12 · P-121 · `lib/AAPP/Runner/Status.pm` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-118 — closed · landed `c8963ae`
+- **R174** 2026-11-12 · P-121 · `CHEATSHEET.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-138 — closed · landed `c8963ae`
+- **R175** 2026-11-12 · P-121 · `README.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-137 — closed · landed `c8963ae`
+- **R176** 2026-11-12 · P-121 · `templates/AGENTS.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-119 — closed · landed `c8963ae`
+- **R177** 2026-11-12 · P-121 · `lib/AAPP/Runner/Pause/Status.pm` · pause CLI: pause becomes a noun with the words status and resume, each its own runner (P-121) — closed · landed `c8963ae`
+- **R178** 2026-11-12 · P-121 · `lib/AAPP/Runner/Pause/Resume.pm` · pause CLI: pause becomes a noun with the words status and resume, each its own runner (P-121) — closed · landed `c8963ae`
+- **R179** 2026-11-12 · P-121 · `t/core/event_telemetry.t` · pause CLI: tests call aapp pause resume; the resume verb goes (P-121) · for P-135 — closed · landed `c8963ae`
+- **R180** 2026-11-12 · P-121 · `t/core/pre-commit.t` · pause CLI: tests call aapp pause resume; the resume verb goes (P-121) · for P-135 — closed · landed `c8963ae`
+- **R181** 2026-11-12 · P-121 · `t/core/write-guard.t` · pause CLI: tests call aapp pause resume; the resume verb goes (P-121) · for P-135 — closed · landed `c8963ae`
 - **R182** 2026-11-12 · P-121 · `docs/reference/02-cli-commands-and-verbs.md` · pause CLI: the matrix advice names aapp pause resume, missed by its first request (P-121) · for P-138 — refused: matrix is retired; P-122 removes it
 - **R183** 2026-11-12 · P-121 · `lib/cmd_matrix.sh` · pause CLI: the matrix advice names aapp pause resume, missed by its first request (P-121) · for P-122 — refused: matrix is retired; P-122 removes it
-- **R184** 2026-11-12 · P-121 · `lib/AAPP/Tests.pm` · P-121 ports init, install, develop, upgrade, uninstall, companion, test, pause, push, pull, sync, the hook and plugin verbs and release: they leave @BASH_VERBS (update, resume and unpause are no verbs any more), so their event checks run (P-121 Task 3.4) · for P-135 — committed
+- **R184** 2026-11-12 · P-121 · `lib/AAPP/Tests.pm` · P-121 ports init, install, develop, upgrade, uninstall, companion, test, pause, push, pull, sync, the hook and plugin verbs and release: they leave @BASH_VERBS (update, resume and unpause are no verbs any more), so their event checks run (P-121 Task 3.4) · for P-135 — closed · landed `c8963ae`
 - **R185** 2026-11-12 · P-121 · § 🚀 1. Executive Summary & Philosophy · the pause brake reads aapp pause, aapp pause status and aapp pause resume (P-121) — applied
 - **R186** 2026-11-12 · P-121 · § 📂 3. Global Structural Mapping · lib/AAPP tree: Sync.pm, Hook.pm and Pause.pm, the shared modules of P-121's runners (P-121 §2.7) — applied
 - **R187** 2026-11-12 · P-121 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · CODEMAP: AAPP::Sync, AAPP::Hook and AAPP::Pause entries; the setup, sync, release, companion, hook, pause and test runners as built (P-121 §2.7) — applied

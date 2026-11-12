@@ -123,10 +123,16 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §2–§4, all ported hook 
 - [ ] `t/core/hooks.t` -> Switch core wrapper calls to `AAPP::HookDispatcher`.
 - [ ] `t/core/write-guard.t` -> Switch core wrapper calls to `AAPP::Hooks::WriteGuard`.
 - [ ] `t/core/pre-commit.t` -> Switch core wrapper calls to `AAPP::Hooks::PreCommit`.
+- [x] `lib/AAPP/HookDispatcher.pm` -> R150 (by P-121)
+- [x] `lib/AAPP/Hooks/WriteGuard.pm` -> R172 (by P-121)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Tests.pm` -> Test harness runner is untouched.
 - [ ] `tests/verbs/` -> The bash verb suites are untouched: they are the check during the ports (their Perl files come after, P-134, P-125).
+
+### Amendments
+- R150 2026-11-12 · `lib/AAPP/HookDispatcher.pm` · hook timeout default read from AAPP::Constants, one copy (P-121 Task 0.2) (by P-121, landed `c8963ae`)
+- R172 2026-11-12 · `lib/AAPP/Hooks/WriteGuard.pm` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) (by P-121, landed `c8963ae`)
 
 ---
 

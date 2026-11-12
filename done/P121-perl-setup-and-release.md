@@ -9,11 +9,11 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `964e0fb` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P121 (plan/P121-perl-setup-and-release)
 * **Group:** P-111
-* **Commits:** `f32ee81` (plan/P121-perl-setup-and-release), `914f6a4` (plan/P121-perl-setup-and-release), `631d723` (plan/P121-perl-setup-and-release), `fadaab9` (plan/P121-perl-setup-and-release), `de6ff25` (plan/P121-perl-setup-and-release), `3a3a035` (plan/P121-perl-setup-and-release), `562291f` (plan/P121-perl-setup-and-release), `ff32a32` (plan/P121-perl-setup-and-release), `1937be1` (plan/P121-perl-setup-and-release), `3b246ad` (plan/P121-perl-setup-and-release), `ab11a2e` (plan/P121-perl-setup-and-release), `787e8e0` (plan/P121-perl-setup-and-release)
+* **Commits:** `c8963ae` (feature/perl-port-of-the-kit)
 <!-- AAPP-PROTOCOL:START v1.0.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -189,6 +189,17 @@ The runners and the shared modules `AAPP::Sync`, `AAPP::Hook`, `AAPP::Pause` go 
 - [ ] `lib/cmd_hook.sh` -> Transitional shim delegating to `AAPP::Hook` until `P-122`.
 - [ ] `lib/cmd_pause.sh` -> Transitional shim delegating to `AAPP::Pause` until `P-122`.
 - [ ] `lib/cmd_test.sh` -> Transitional shim delegating to `AAPP::Runner::Test` until `P-122`.
+- [x] `lib/docs/verbs/pause.md` -> R145 (by P-121)
+- [x] `t/verb/pause.t` -> R146 (by P-121)
+- [x] `lib/docs/core/install.md` -> R147 (by P-121)
+- [x] `lib/docs/core/install.md` -> R156 (by P-121)
+- [x] `lib/docs/verbs/pause.md` -> R158 (by P-121)
+- [x] `t/verb/pause.t` -> R159 (by P-121)
+- [x] `templates/skills/aapp-pause/SKILL.md` -> R163 (by P-121)
+- [x] `docs/reference/01-lifecycle-state-machine.md` -> R164 (by P-121)
+- [x] `docs/reference/13-planning-health-engine.md` -> R167 (by P-121)
+- [x] `lib/AAPP/Runner/Pause/Status.pm` -> R177 (by P-121)
+- [x] `lib/AAPP/Runner/Pause/Resume.pm` -> R178 (by P-121)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 *(None — contracts and tests change only by amendment requests in P-111's ledger.)*
@@ -197,6 +208,17 @@ The runners and the shared modules `AAPP::Sync`, `AAPP::Hook`, `AAPP::Pause` go 
 - **DEV-1** 2026-11-12 · `lib/AAPP/Runner/Init.pm` · init replaces a kit-made hook wrapper with its template, keeping the project's own checks and the develop block; a foreign hook is left alone with the wiring line (stale wrappers broke the Perl engines)
 - **DEV-2** 2026-11-12 · `lib/AAPP/Runner/Install.pm` · install and uninstall find the share folder through AAPP::Paths::install_dir (the data-home part of kit_dir), not kit_dir: under the dispatcher kit_dir is the running kit
 - **DEV-3** 2026-11-12 · `lib/AAPP/Pause.pm` · resume runs the planning health check (AAPP::Health, output hidden, one warning line on violations) in every project; bash ran it only where the project holds lib/planning_health.sh, which P-122 deletes
+- R145 2026-11-12 · `lib/docs/verbs/pause.md` · pause, resume and unpause verb contract, written before the port (P-121 Task 0.1) (by P-121, landed `c8963ae`)
+- R146 2026-11-12 · `t/verb/pause.t` · pause, resume and unpause tests, green against bash before the port (P-121 Task 0.1) (by P-121, landed `c8963ae`)
+- R147 2026-11-12 · `lib/docs/core/install.md` · install contract: no tests/ in the installed kit (P-121 Task 0.3) (by P-121, landed `c8963ae`)
+- R156 2026-11-12 · `lib/docs/core/install.md` · install contract: init copies no .sh library; a kit without its hook engines fails loudly (P-121 §2.1) (by P-121, landed `c8963ae`)
+- R158 2026-11-12 · `lib/docs/verbs/pause.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) (by P-121, landed `c8963ae`)
+- R159 2026-11-12 · `t/verb/pause.t` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) (by P-121, landed `c8963ae`)
+- R163 2026-11-12 · `templates/skills/aapp-pause/SKILL.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) (by P-121, landed `c8963ae`)
+- R164 2026-11-12 · `docs/reference/01-lifecycle-state-machine.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) (by P-121, landed `c8963ae`)
+- R167 2026-11-12 · `docs/reference/13-planning-health-engine.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) (by P-121, landed `c8963ae`)
+- R177 2026-11-12 · `lib/AAPP/Runner/Pause/Status.pm` · pause CLI: pause becomes a noun with the words status and resume, each its own runner (P-121) (by P-121, landed `c8963ae`)
+- R178 2026-11-12 · `lib/AAPP/Runner/Pause/Resume.pm` · pause CLI: pause becomes a noun with the words status and resume, each its own runner (P-121) (by P-121, landed `c8963ae`)
 
 ---
 
@@ -206,6 +228,7 @@ The runners and the shared modules `AAPP::Sync`, `AAPP::Hook`, `AAPP::Pause` go 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-12:** Plan implementation completed and archived to done/.
 * **2026-11-11:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-11-11:** Contracts named as they exist; pause contract and test first (§2.5); defaults to `AAPP::Constants` (§2.6); install test and contract requests; group Architecture & Codemap requests (§2.7).
 * **2026-11-11:** One runner per verb over shared `AAPP::Sync`, `AAPP::Hook`, `AAPP::Pause`; `lib/docs/` leaves Out of Bounds; amendments through P-111's ledger; no `python3` left to retire.

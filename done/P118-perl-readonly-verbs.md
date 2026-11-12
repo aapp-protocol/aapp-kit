@@ -151,9 +151,13 @@ Per `.plans/pickup/perl-port-logging-events-spec.md` §4.4:
 - [ ] `lib/cmd_status.sh` -> Transitional shim delegating to `AAPP::Runner::Status` until `P-122`.
 - [ ] `lib/cmd_help.sh` -> Transitional shim delegating to `AAPP::Runner::Help` until `P-122`.
 - [ ] `t/core/adoption.t` -> Switch from bash `source` wrappers to direct `AAPP::Adoption` calls.
+- [x] `lib/AAPP/Runner/Status.pm` -> R173 (by P-121)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `aapp` -> Kept out of bounds to allow parallel execution with P-117; status dispatches automatically via dynamic runner, any edits via P-112 amendment.
+
+### Amendments
+- R173 2026-11-12 · `lib/AAPP/Runner/Status.pm` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) (by P-121, landed `c8963ae`)
 
 ---
 
