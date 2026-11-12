@@ -67,16 +67,16 @@ P-155 gave each git question one accessor and moved its own Target Files onto th
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
 ### Phase 1: Guard
-- [ ] Task 1.1: The source scan in `t/core/git_calls.t` and its contract line (§2.3); it fails on today's sites.
+- [x] Task 1.1: The source scan in `t/core/git_calls.t` and its contract line (§2.3); it fails on today's sites.
 
 ### Phase 2: Sites
-- [ ] Task 2.1: Settings and remotes: `Hook.pm`, `Companion.pm`, `Issue.pm::issue_author`, `JSON.pm` (§2.2).
-- [ ] Task 2.2: Refs and branches: `Issue.pm`, `Issue/Fix.pm`, `MiniPlan.pm`, `Runner/Commit.pm`, `PostRewrite.pm`, `Plan/Start.pm`, `Plan/Done.pm`, `Plan/Abort.pm` (§2.2).
-- [ ] Task 2.3: `Pause.pm`: worktrees, branch and in-flight paths (§2.2).
+- [x] Task 2.1: Settings and remotes: `Hook.pm`, `Companion.pm`, `Issue.pm::issue_author`, `JSON.pm` (§2.2).
+- [x] Task 2.2: Refs and branches: `Issue.pm`, `Issue/Fix.pm`, `MiniPlan.pm`, `Runner/Commit.pm`, `PostRewrite.pm`, `Plan/Start.pm`, `Plan/Done.pm`, `Plan/Abort.pm` (§2.2).
+- [x] Task 2.3: `Pause.pm`: worktrees, branch and in-flight paths (§2.2).
 
 ### Phase 3: Verification
-- [ ] Task 3.1: `t/test-run strict quiet` and `./aapp test strict quiet` green; the scan passes; git starts of a core run measured against P-155's §6.
-- [ ] Task 3.2: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 3.1: `t/test-run strict quiet` and `./aapp test strict quiet` green; the scan passes; git starts of a core run measured against P-155's §6.
+- [x] Task 3.2: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -119,6 +119,7 @@ P-155 gave each git question one accessor and moved its own Target Files onto th
 * **2026-11-12:** Plan frozen and activated into ⚡ In Development via freeze-start.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-12:** Drafted from #229: the sites outside P-155 onto its accessors, and a source scan for every module.
+* **Result:** the source scan finds no banned form; core run 402 tests, git starts 9.0k → 8.8k (the core runs few of these modules; the verb suites run most); suites green strict (438 Perl, 540 bash). `Companion.pm::_unregister` keeps its `--unset-all` writes: `Config::unset` refuses a multi-valued key (#230).
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
