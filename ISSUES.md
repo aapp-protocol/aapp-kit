@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #229 | `Low` | `PERF` | 2026-11-12 | `lib/AAPP/Hook.pm`, `lib/AAPP/Runner/Companion.pm`, `lib/AAPP/Issue.pm`, `lib/AAPP/Runner/Issue/Fix.pm`, `lib/AAPP/MiniPlan.pm`, `lib/AAPP/Pause.pm`, `lib/AAPP/Hooks/PostRewrite.pm`, `lib/AAPP/JSON.pm`, `lib/AAPP/Runner/Commit.pm`, `lib/AAPP/Runner/Plan/Start.pm`, `lib/AAPP/Runner/Plan/Done.pm`, `lib/AAPP/Runner/Plan/Abort.pm` | Modules outside P-155 still ask git once per site: config --get, show-ref, rev-parse --abbrev-ref HEAD, --git-path aapp_active_plan, worktree list, remote get-url |  | 🟡 `Incubated` |  |
 | #225 | `Low` | `CORE` | 2026-11-12 | `lib/AAPP/Attribution.pm`, `lib/AAPP/Adoption.pm`, `lib/AAPP/Runner/Ai.pm` | aapp.aiAttribution, aapp.syncWorktrees and aapp.protectedBranches defaults are literals outside AAPP::Constants |  | 🟡 `Incubated` |  |
 | #224 | `Medium` | `CORE` | 2026-11-11 | `.githooks/aapp-pre-commit` | bash pre-commit design lock refuses 'plan amend <id> request\|deviation' on a plan in no group: only owner records pass §4 |  | 🟡 `Incubated` |  |
 | #220 | `Medium` | `BUG` | 2026-11-06 | `lib/AAPP/Runner/Plan/Commit.pm` | aapp plan commit refuses an edit of a group's Members & Order list while the group is in development; the order list has no gate (the bash refine allows it) |  | 🟡 `Incubated` |  |
