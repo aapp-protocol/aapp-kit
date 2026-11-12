@@ -9,11 +9,11 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `e73cb7d` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P155 (plan/P155-one-git-call-per-question)
 * **Group:** P-111
-* **Commits:** `b7c74c6` (plan/P155-one-git-call-per-question), `8ac3454` (plan/P155-one-git-call-per-question), `5c2630e` (plan/P155-one-git-call-per-question), `623ebd9` (plan/P155-one-git-call-per-question), `142c7b7` (plan/P155-one-git-call-per-question), `4199c8e` (plan/P155-one-git-call-per-question), `881f6a5` (plan/P155-one-git-call-per-question)
+* **Commits:** `6b42dc3` (feature/perl-port-of-the-kit)
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -164,6 +164,7 @@ The findings are rows F23–F33 of `.plans/pickup/perl-port-findings.md` (owner 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-12:** Plan implementation completed and archived to done/.
 * **2026-11-12:** Plan frozen and activated into ⚡ In Development via freeze-start.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-12:** Drafted from a traced core run: F23–F33 and #209, one accessor per question, ceilings per hook.

@@ -495,7 +495,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R186** 2026-11-12 · P-121 · § 📂 3. Global Structural Mapping · lib/AAPP tree: Sync.pm, Hook.pm and Pause.pm, the shared modules of P-121's runners (P-121 §2.7) — applied
 - **R187** 2026-11-12 · P-121 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · CODEMAP: AAPP::Sync, AAPP::Hook and AAPP::Pause entries; the setup, sync, release, companion, hook, pause and test runners as built (P-121 §2.7) — applied
 - **R188** 2026-11-12 · P-121 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · CODEMAP: the AAPP::Sync, AAPP::Hook and AAPP::Pause entries, left out of D28 (P-121 §2.7) — applied
-- **R189** 2026-11-12 · P-155 · `t/core/hooks.t` · P-155 fallout: test_event_envelope removes a remote in-process; Config's cache keeps it, so the test resets Config as a new process would · for P-147 — committed
+- **R189** 2026-11-12 · P-155 · `t/core/hooks.t` · P-155 fallout: test_event_envelope removes a remote in-process; Config's cache keeps it, so the test resets Config as a new process would · for P-147 — closed · landed `6b42dc3`
 - **R190** 2026-11-12 · P-155 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · CODEMAP: AAPP::Paths (git_dir_of, buffer_path, exclude_path, current_branch, branch_of, git_show_many), AAPP::Config (git_get, git_get_all, add, override, remotes, remote_url) and AAPP::State (refs_present, ref_exists, worktrees): one accessor per git question (P-155 §2.2) — applied
 
 ### Decisions
