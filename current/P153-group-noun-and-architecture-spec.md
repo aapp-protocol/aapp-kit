@@ -2,7 +2,7 @@
 * **Created:** 2026-11-11 | **Last Refined:** 2026-11-12
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-153
-* **Changelog:** Added: aapp group noun with member pipeline board, modular chapter parser, spec projection, and streamlined group operations
+* **Changelog:** Added: aapp group noun with pipeline board, ordering, check audit, chapter parser, and spec projection
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
@@ -41,39 +41,49 @@
 ## 1. Context & Architectural Goal
 Groups coordinate multi-plan initiatives across concurrent branches and worktrees. Following P-130's clean break, groups embed their `## 📋 Amendments Ledger` directly into `P<group>-<slug>.md`, successfully retiring phantom worktrees and pseudo-plans.
 
-However, in large initiatives (such as P-111 with 140+ amendment rows and dozens of decisions), this creates three distinct friction points:
+However, in large initiatives (such as P-111 with 140+ amendment rows and dozens of decisions), managing and reading groups currently suffers from four systemic deficiencies:
 1. **Context Window Contamination**: When an agent begins or resumes work on a member plan, protocol requires reading the group's architectural contract: §1 Goal, §2 Shared Decisions, and `## Architecture & Codemap`. Because the group file contains both the immutable architectural specification and the dynamic file-lease ledger, agents currently ingest hundreds of lines of closed historical scope requests (`R<n>`), wasting token budget and risking distraction on irrelevant transaction history.
-2. **Missing Group Pipeline Visibility**: Understanding where a group stands requires tedious manual surgery: scanning `* **Members:**` or §3, cross-referencing `.plans/current/` for active worktrees, and checking `.plans/done/` or release bundles for completed members. There is no automated, ordered pipeline view for groups.
+2. **Missing Pipeline Visibility & Manual Order Surgery**: Understanding where a group stands requires tedious manual surgery: scanning `* **Members:**` or §3, cross-referencing `.plans/current/` for active worktrees, and checking `.plans/done/` or release bundles for completed members. Furthermore, adding a member (`plan join`) only tacks the ID onto the header, leaving Section 3 (`## 3. Members & Order`) to be maintained by hand.
 3. **Monolithic Document Slicing**: Group plans are currently manipulated via ad-hoc, brittle regexes across various tools. A modular chapter parser/writer model provides high text plasticity, allowing distinct sections (Goal, Decisions, Members, Codemap, Ledger) to be parsed, edited, or projected independently.
 4. **Scattered CLI Ergonomics**: Group-specific operations are nested deep under `aapp plan` (e.g. `aapp plan amend group <gid> request ...`, `aapp plan join <plan-id> <gid>`, `aapp draft <slug> group <gid>`).
 
 **Goal:** Establish an explicit context delimiter, a modular chapter parser/writer model, and elevate group operations into a first-class `aapp group` CLI noun:
 1. **The Delimiter Boundary**: Introduce `<!-- AAPP-GROUP-SPEC:END -->` in `templates/group-template.md` immediately following `## Architecture & Codemap`. Everything above is the immutable architectural specification; everything below is execution tracking and ledger accounting.
-2. **Modular Chapter Reader & Writer**: Implement a structured document model for group plans that decomposes the markdown blueprint into distinct chapters (Header, Goal, Shared Decisions, Members & Order, Architecture & Codemap, Blast Radius, Open Questions, Ledger, Change Log), each with its own parser/writer.
-3. **First-Class `aapp group` Noun**: Introduce `lib/AAPP/Runner/Group.pm` providing:
-   - **`aapp group <group-id>` (or `info <group-id>`)**: Resolves the member sequence, reads member position and descriptions from §3, looks up each member across `current/`, `done/`, and release bundles, and renders the live **Member Execution Pipeline** board.
+2. **Modular Chapter Reader & Writer (`GroupDoc.pm`)**: Implement a structured document model for group plans that decomposes the markdown blueprint into distinct chapters (Header, Goal, Shared Decisions, Members & Order, Architecture & Codemap, Blast Radius, Open Questions, Ledger, Change Log), each with its own parser/writer.
+3. **Pipeline Order Management**: Support deterministic positioning and descriptions when adding or reordering members (`aapp group add ... [before <id> | after <id>] [desc "<text>"]`, `aapp group order ...`), automatically synchronizing both header `* **Members:**` and Section 3.
+4. **First-Class `aapp group` Noun**: Introduce `lib/AAPP/Runner/Group.pm` providing:
+   - **`aapp group <group-id>` (or `info <group-id>`)**: Resolves the member sequence, reads member position and descriptions from §3, looks up each member across `current/`, `done/`, and release bundles, and renders the live **Member Execution Pipeline** board with progress statistics.
+   - **`aapp group next <group-id>`**: Identifies the next eligible unstarted/unblocked member in the pipeline.
+   - **`aapp group check <group-id>`**: Validates group integrity (synchronization between header and §3, orphan members, dangling ledger claims).
    - **`aapp group spec <group-id> [json]`**: Extracts and projects the target specification (§1, §2, Members, and Codemap fences up to the delimiter) along with active `Decisions` (`D<k>`), completely suppressing `### Scope Requests` (`R<n>`).
    - **`aapp group list [all]`**: Lists active groups in `.plans/current/` (with `--all`, includes `.plans/done/` and release archives `release/*/plans`).
    - **`aapp group ledger <group-id> [json]`**: Inspects the amendments ledger.
    - **Streamlined Amendments**: `aapp group request`, `approve`, `refuse`, `decision`.
-   - **Streamlined Membership & Lifecycle**: `aapp group add`, `remove`, `draft`, `start`, `done`.
-4. **Agent Protocol Sync**: Update `templates/AGENTS.md` and `.agents/skills/aapp-start/SKILL.md` to instruct member agents to read target group architecture via `aapp group spec <group-id>` or strictly up to `<!-- AAPP-GROUP-SPEC:END -->`.
+   - **Streamlined Membership & Lifecycle**: `aapp group add`, `remove`, `order`, `draft`, `start`, `done`.
+5. **Agent Protocol Sync**: Update `templates/AGENTS.md` and `.agents/skills/aapp-start/SKILL.md` to instruct member agents to read target group architecture via `aapp group spec <group-id>` or strictly up to `<!-- AAPP-GROUP-SPEC:END -->`.
 
 ---
 
 ## 2. Technical Blueprint
 
 ### 2.0 Command Architecture (`lib/AAPP/Runner/Group.pm`)
-The `group` noun is registered as a primary CLI dispatcher in `aapp` alongside `plan` and `issue`.
+The `group` noun is registered as a primary CLI dispatcher in `aapp` alongside `plan` and `issue`, cataloged in `lib/verbs.tsv`.
 
 ```text
 # 1. Pipeline Status & Specification
 aapp group <group-id>                   # Member Execution Pipeline board (default action)
 aapp group info <group-id>              # Same as bare group <group-id>
+aapp group next <group-id>              # Identity and status of next unstarted member
+aapp group check <group-id>             # Lint group integrity: header vs §3, orphans, claims
 aapp group spec <group-id> [json]       # Output specification up to delimiter + D-lines
 aapp group list [all]                   # List active groups (all includes done & release/*)
 
-# 2. Group Amendments Ledger & Leases
+# 2. Pipeline Membership & Sequencing
+aapp group add <gid> <pid> [before <id> | after <id> | top | last] [desc "<text>"] [why "<text>"]
+aapp group order <gid> <pid> (before <id> | after <id> | top | last)
+aapp group remove <gid> <pid>
+
+# 3. Group Amendments Ledger & Leases
 aapp group ledger <group-id> [json]     # Inspect the ## 📋 Amendments Ledger
 aapp group request <group-id> "<why>" file <path> [for <owner-id>] [land now]
 aapp group request <group-id> "<why>" heading "<heading>"
@@ -81,12 +91,8 @@ aapp group approve <group-id> <n|range|all> [land now]
 aapp group refuse <group-id> <n> "<reason>"
 aapp group decision <group-id> <n> "<reason>"
 
-# 3. Membership
-aapp group add <group-id> <plan-id> [why "<text>"]   # Move an unstarted plan into group
-aapp group remove <group-id> <plan-id>              # Remove an unstarted plan from group
-aapp group draft <slug>                             # Draft a new group plan
-
 # 4. Lifecycle
+aapp group draft <slug>                             # Draft a new group plan
 aapp group start <group-id> [base <branch>]         # Cut feature branch; zero worktrees
 aapp group done <group-id>                          # Verify members, apply codemaps, merge branch
 ```
@@ -117,6 +123,7 @@ No changes.
 - **Specification Zone (Lines 1 to Delimiter)**: Contains `# 🧩 Group Plan`, `## 1. Goal`, `## 2. Shared Decisions`, `## 3. Members & Order`, and `## Architecture & Codemap`.
 - **Accounting Zone (Below Delimiter)**: Contains §4 Blast Radius, §5 Open Questions, `## 📋 Amendments Ledger`, and §6 Change Log.
 - **Direct Tool Read Boundary**: Agents using file-reading tools (`read_file`, `cat`) are instructed to stop reading when encountering `<!-- AAPP-GROUP-SPEC:END -->`.
+- **Pre-Commit Hook Invariant**: `lib/AAPP/Hooks/PreCommit.pm` line 205 (`_lock_group_fences`) recognizes `<!-- AAPP-GROUP-SPEC:END -->` alongside `<!-- aapp-base:`, ensuring the delimiter does not register as arbitrary text outside fences in frozen plans.
 
 ### 2.2 Modular Chapter Parser & Writer (`AAPP::Plan::GroupDoc`)
 To replace monolithic document regexes with high text plasticity, group plans are handled via a modular chapter architecture (`lib/AAPP/Plan/GroupDoc.pm`):
@@ -124,16 +131,17 @@ To replace monolithic document regexes with high text plasticity, group plans ar
   - `header`: Plan ID, title, dates, feature branch, member list.
   - `goal`: `## 1. Goal`
   - `decisions`: `## 2. Shared Decisions`
-  - `members_order`: `## 3. Members & Order`
-  - `architecture_codemap`: `## Architecture & Codemap`
+  - `members_order`: `## 3. Members & Order` (parsed into structured member records with `order`, `id`, `slug`, `description`)
+  - `architecture_codemap`: `## Architecture & Codemap` (target code fences)
   - `blast_radius`: `## 💥 4. Blast Radius & System Boundaries`
   - `open_questions`: `## ❓ 5. Open Questions`
   - `ledger`: `## 📋 Amendments Ledger` (`requests` and `decisions` sub-parsers)
   - `change_log`: `## 📦 6. Change Log & Refinement History`
-- **Benefits**:
-  - Each chapter can be read, updated, or rewritten independently without disturbing other sections.
-  - The specification projection (`group spec`) renders by joining the specification chapters (`header`, `goal`, `decisions`, `members_order`, `architecture_codemap`) and appending active `decisions` from the `ledger` chapter.
-  - Applying an amendment decision (`group decision`) edits only the target chapter and the ledger's decision table.
+- **Operations**:
+  - `render_spec()`: Joins specification chapters (`header`, `goal`, `decisions`, `members_order`, `architecture_codemap`) and appends active `decisions` from the ledger chapter.
+  - `sync_members()`: Synchronizes `* **Members:**` line in the header with the numbered entries in `## 3. Members & Order`.
+  - `add_member($pid, %opts)`: Inserts member into §3 with optional position (`before`, `after`, `top`, `last`) and description paragraph, then calls `sync_members()`.
+  - `reorder_member($pid, %opts)`: Moves an existing member to a new position in §3 and renumbers sequence.
 
 ### 2.3 Member Execution Pipeline Board (`aapp group <group-id>`)
 When invoked as `aapp group <group-id>` or `aapp group info <group-id>`:
@@ -166,8 +174,16 @@ When invoked as `aapp group <group-id>` or `aapp group info <group-id>`:
 5. **Output Presentation**:
    - Displays group header, feature branch, overall progress metrics (`X/Y members completed (Z%)`).
    - Formats the member pipeline table ordered by `order`. With `--verbose` / `-v`, includes the member description paragraph.
+   - Concludes with `➡️  Next in pipeline:` pointing to the first unstarted member.
 
-### 2.4 Specification Projection (`aapp group spec <group-id>`)
+### 2.4 Group Integrity Audit (`aapp group check <group-id>`)
+A diagnostic check that verifies:
+1. **Member Synchronization**: Header `* **Members:**` matches `## 3. Members & Order` one-to-one in sequence and count.
+2. **Orphan Detection**: Scans `.plans/current/*.md` to ensure any plan claiming `* **Group:** <id>` is present in the group's roster, and every member points back to the group.
+3. **Lease Cleanliness**: Audits `## 📋 Amendments Ledger` to ensure no archived member left dangling uncommitted file leases.
+4. **Pre-Done Readiness**: Checks if all members are `✅ Done` and whether target architecture fences match upstream cleanly.
+
+### 2.5 Specification Projection (`aapp group spec <group-id>`)
 1. **Target Slicing**:
    - Reads content from line 1 up to `<!-- AAPP-GROUP-SPEC:END -->` (with fallback to slicing before `## 💥 4.` / `## 📋 Amendments Ledger` if the delimiter is missing).
 2. **Decision Appending**:
@@ -175,37 +191,21 @@ When invoked as `aapp group <group-id>` or `aapp group info <group-id>`:
    - Appends an `## Approved Decisions` section with the `- **D<k>** ...` lines.
    - **Strictly suppresses**: `### Scope Requests` (`R<n>` file lease transaction rows) and the Change Log.
 3. **Structured JSON Mode (`json`)**:
-   Outputs a compact, machine-readable envelope:
-   ```json
-   {
-     "id": "P-111",
-     "title": "Perl Port of the Kit",
-     "feature_branch": "feature/perl-port-of-the-kit",
-     "goal": "...",
-     "shared_decisions": "...",
-     "members": [
-       { "order": 1, "id": "P-116", "title": "...", "status": "Done", "description": "..." }
-     ],
-     "architecture_and_codemap": "...",
-     "decisions": [
-       { "k": 1, "date": "2026-10-21", "heading": "...", "reason": "..." }
-     ]
-   }
-   ```
+   Outputs a compact, machine-readable envelope with `goal`, `shared_decisions`, `members`, `architecture_and_codemap`, and `decisions`.
 
-### 2.5 Group Listing (`aapp group list [all]`)
+### 2.6 Group Listing (`aapp group list [all]`)
 - **`aapp group list` (Default)**: Scans `.plans/current/*.md` and lists all active groups, showing lifecycle status and member progress.
 - **`aapp group list all` (or `--all`)**: Searches `.plans/current/`, `.plans/done/`, and all release bundles (`.plans/release/*/plans/`), displaying archived and released groups with their release tags.
 
-### 2.6 Delegation to Existing Engine Subsystems
+### 2.7 Subsystem Delegations
 `AAPP::Runner::Group` delegates operational tasks directly to tested Perl runners:
 - `request`, `approve`, `refuse`, `decision`, `ledger` -> delegates to `AAPP::Runner::Plan::Amend`.
-- `add`, `remove` -> delegates to `AAPP::Runner::Plan::Join`.
+- `add`, `remove`, `order` -> delegates to `AAPP::Runner::Plan::Join` & `GroupDoc`.
 - `draft` -> delegates to `AAPP::Runner::Plan::Draft`.
 - `start` -> delegates to `AAPP::Runner::Plan::Start`.
 - `done` -> delegates to `AAPP::Runner::Plan::Done`.
 
-### 2.7 Guideline & Agent Protocol Sync
+### 2.8 Guideline & Agent Protocol Sync
 1. **`templates/AGENTS.md`**: Update Section "Plan groups":
    - Replace *"read its §1 Goal, §2 Shared Decisions and `## Architecture & Codemap`"* with:
      *"Use `aapp group spec <group-id>` to inspect the target architecture, or read `.plans/current/P<group>-<slug>.md` strictly up to `<!-- AAPP-GROUP-SPEC:END -->`. Run `aapp group <group-id>` to inspect the group pipeline."*
@@ -224,20 +224,25 @@ When invoked as `aapp group <group-id>` or `aapp group info <group-id>`:
 
 ### Phase 1: Delimiter & Modular Chapter Model
 - [ ] Task 1.1: Insert `<!-- AAPP-GROUP-SPEC:END -->` in `templates/group-template.md` immediately following `## Architecture & Codemap`.
-- [ ] Task 1.2: Implement `lib/AAPP/Plan/GroupDoc.pm` providing chapter-based parsing/writing for group blueprints and specification projection up to the delimiter.
+- [ ] Task 1.2: Implement `lib/AAPP/Plan/GroupDoc.pm` (`NEW FILE`) providing chapter-based parsing/writing for group blueprints and specification projection up to the delimiter.
+- [ ] Task 1.3: Update `lib/AAPP/Hooks/PreCommit.pm` line 205 to recognize `<!-- AAPP-GROUP-SPEC:END -->`.
 
-### Phase 2: `AAPP::Runner::Group` Pipeline & Dispatcher
-- [ ] Task 2.1: Implement `lib/AAPP/Runner/Group.pm` with default `aapp group <group-id>` Member Execution Pipeline board (parsing member sequence, order index, text-based status parsing, paragraph descriptions, tail formatting with worktrees/SHAs, and progress metrics).
-- [ ] Task 2.2: Implement `spec <group-id> [json]` and `list [all]` (scanning `current/`, `done/`, and `release/*/plans`).
-- [ ] Task 2.3: Add delegation in `AAPP::Runner::Group` for amendments (`ledger`, `request`, `approve`, `refuse`, `decision`), membership (`add`, `remove`), and lifecycle (`draft`, `start`, `done`).
-- [ ] Task 2.4: Wire the `group` noun into `aapp` executable dispatcher (`case "$CMD"`).
+### Phase 2: Pipeline Order & Group Runner
+- [ ] Task 2.1: Implement `lib/AAPP/Runner/Group.pm` (`NEW FILE`) with default `aapp group <group-id>` Member Execution Pipeline board (parsing member sequence, order index, text-based status parsing, paragraph descriptions, tail formatting with worktrees/SHAs, and progress metrics).
+- [ ] Task 2.2: Implement positional `aapp group add` and `aapp group order` in `AAPP::Runner::Plan::Join` and `GroupDoc.pm` to update both header `* **Members:**` and Section 3.
+- [ ] Task 2.3: Implement `aapp group next` and `aapp group check` for pipeline guidance and integrity auditing.
+- [ ] Task 2.4: Implement `spec <group-id> [json]` and `list [all]` (scanning `current/`, `done/`, and `release/*/plans`).
+- [ ] Task 2.5: Add delegation in `AAPP::Runner::Group` for amendments (`ledger`, `request`, `approve`, `refuse`, `decision`) and lifecycle (`draft`, `start`, `done`).
+- [ ] Task 2.6: Wire the `group` noun into `aapp` executable dispatcher (`case "$CMD"`).
 
-### Phase 3: Guidelines & Contracts
-- [ ] Task 3.1: Document the `group` noun in `lib/docs/verbs/group.md` and add aliases to `CHEATSHEET.md`.
-- [ ] Task 3.2: Update `templates/AGENTS.md` and `.agents/skills/aapp-start/SKILL.md` with bounded group reading and pipeline instructions.
+### Phase 3: Guidelines, Registry & Contracts
+- [ ] Task 3.1: Register `group` in `lib/verbs.tsv`.
+- [ ] Task 3.2: Author comprehensive contract in `lib/docs/verbs/group.md` (`NEW FILE`) and add cheatsheet entries in `CHEATSHEET.md`.
+- [ ] Task 3.3: Update `lib/docs/verbs/plan.md` cross-referencing group noun.
+- [ ] Task 3.4: Update `templates/AGENTS.md` and `.agents/skills/aapp-start/SKILL.md` with bounded group reading and pipeline instructions.
 
 ### Phase 4: Automated Verification
-- [ ] Task 4.1: Author unit test `t/verb/group.t` covering `group <group-id>` pipeline board, text status parsing, description inclusion, `group spec`, delimiter slicing, R-line suppression, D-line inclusion, JSON output, `group list all`, and subcommand delegations.
+- [ ] Task 4.1: Author unit test `t/verb/group.t` (`NEW FILE`) covering `group <group-id>` pipeline board, text status parsing, description inclusion, `group add` positioning, `group order`, `group next`, `group check`, `group spec`, delimiter slicing, R-line suppression, D-line inclusion, JSON output, `group list all`, and subcommand delegations.
 - [ ] Task 4.2: Verify `./aapp test strict quiet` passes.
 
 ---
@@ -245,32 +250,37 @@ When invoked as `aapp group <group-id>` or `aapp group info <group-id>`:
 ## 💥 4. Blast Radius & System Boundaries
 
 ### 📂 Target Files (Modifications & Additions)
+- [ ] `NEW FILE` -> `lib/AAPP/Plan/GroupDoc.pm` -> Modular chapter parser and writer for group blueprints.
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Group.pm` -> Implement `AAPP::Runner::Group` pipeline board, spec extractor, list, order, check, next, and delegations.
+- [ ] `NEW FILE` -> `lib/docs/verbs/group.md` -> Author comprehensive contract for the `group` noun.
+- [ ] `NEW FILE` -> `t/verb/group.t` -> Unit and integration tests for `aapp group` commands.
+- [ ] `lib/verbs.tsv` -> Register `group` verb and contract path.
 - [ ] `templates/group-template.md` -> Add `<!-- AAPP-GROUP-SPEC:END -->` delimiter.
-- [ ] `templates/AGENTS.md` -> Update group reading instructions with delimiter, `aapp group spec`, and `aapp group <id>`.
+- [ ] `templates/AGENTS.md` -> Update group reading and pipeline commands.
 - [ ] `.agents/skills/aapp-start/SKILL.md` -> Update member start workflow to recommend `aapp group spec`.
-- [ ] `aapp` -> Wire `group` into primary CLI noun dispatcher.
-- [ ] `lib/AAPP/Plan/GroupDoc.pm` -> Modular chapter parser and writer for group blueprints.
+- [ ] `aapp` -> Ensure primary CLI dispatcher routes `group` noun cleanly.
 - [ ] `lib/AAPP/Plan.pm` -> Add integration with GroupDoc chapter parser.
-- [ ] `lib/AAPP/Runner/Group.pm` -> Implement `AAPP::Runner::Group` pipeline board, spec extractor, list, and delegations.
-- [ ] `lib/docs/verbs/group.md` -> Author comprehensive contract for the `group` noun.
+- [ ] `lib/AAPP/Runner/Plan/Join.pm` -> Positional member addition and reordering in header and Section 3.
+- [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Allow `<!-- AAPP-GROUP-SPEC:END -->` delimiter in `_lock_group_fences`.
 - [ ] `lib/docs/verbs/plan.md` -> Update plan documentation cross-referencing group noun.
 - [ ] `CHEATSHEET.md` -> Add cheatsheet section for `aapp group`.
-- [ ] `t/verb/group.t` -> Unit tests for `aapp group` commands.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Pre-commit hook remains untouched.
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Write guard remains untouched.
 - [ ] `lib/AAPP/State.pm` -> State claims checking remains untouched.
+- [ ] `lib/AAPP/Runner/Commit.pm` -> Commit engine remains untouched.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
 * [x] **Question 1 (Bare Invocation):** Bare `aapp group <group-id>` renders the Member Execution Pipeline board, displaying the ordered member sequence with order index, text-parsed statuses, member descriptions, worktree/commit tails, and progress metrics. `aapp group spec <group-id>` is preserved as the dedicated architectural specification projection command. Decided 2026-11-12.
 * [x] **Question 2 (Archived Scope):** `aapp group list` scans `.plans/current/` by default. `aapp group list all` searches `.plans/current/`, `.plans/done/`, and all release bundles (`.plans/release/*/plans/`), tagging bundled releases (e.g. `[v0.9.0]`). Decided 2026-11-12.
+* [x] **Question 3 (Pipeline Positioning):** `aapp group add` and `aapp group order` manage Section 3 (`## 3. Members & Order`) and the `* **Members:**` header atomically via `GroupDoc.pm`, supporting `before <id>`, `after <id>`, `top`, and `last` positioning. Decided 2026-11-12.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-12:** Plan refined: added positional `aapp group add`, `aapp group order`, `aapp group next`, and `aapp group check`; explicitly declared `NEW FILE` targets, `lib/verbs.tsv`, and `lib/AAPP/Hooks/PreCommit.pm` delimiter allowance.
 * **2026-11-12:** Plan refined: added member order index and description paragraph to member pipeline record; introduced modular chapter reader/writer (`GroupDoc.pm`) for high text plasticity.
 * **2026-11-12:** Plan refined: established bare `aapp group <group-id>` Member Execution Pipeline board with text-based status parsing and tails; resolved Q1 and Q2.
 * **2026-11-12:** Expanded from single-purpose extraction to comprehensive `aapp group` noun, introducing `spec`, `info`, `ledger`, and streamlined amendment/membership delegations.
