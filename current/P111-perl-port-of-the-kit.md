@@ -454,6 +454,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R156** 2026-11-12 · P-121 · `lib/docs/core/install.md` · install contract: init copies no .sh library; a kit without its hook engines fails loudly (P-121 §2.1) — committed
 - **R157** 2026-11-12 · P-121 · `lib/AAPP/Constants.pm` · init seed defaults: aiCredits, pullStrategy, planWorktrees, integrateCleanup, quarantineIgnored (P-121) · for P-127 — committed
 - **R158** 2026-11-12 · P-121 · `lib/docs/verbs/pause.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) — pending
+- **R159** 2026-11-12 · P-121 · `t/verb/pause.t` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) — pending
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
