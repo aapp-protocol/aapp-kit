@@ -478,6 +478,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R180** 2026-11-12 · P-121 · `t/core/pre-commit.t` · pause CLI: tests call aapp pause resume; the resume verb goes (P-121) · for P-135 — pending
 - **R181** 2026-11-12 · P-121 · `t/core/write-guard.t` · pause CLI: tests call aapp pause resume; the resume verb goes (P-121) · for P-135 — pending
 - **R182** 2026-11-12 · P-121 · `docs/reference/02-cli-commands-and-verbs.md` · pause CLI: the matrix advice names aapp pause resume, missed by its first request (P-121) · for P-138 — pending
+- **R183** 2026-11-12 · P-121 · `lib/cmd_matrix.sh` · pause CLI: the matrix advice names aapp pause resume, missed by its first request (P-121) · for P-122 — pending
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
