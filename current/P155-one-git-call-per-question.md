@@ -94,12 +94,12 @@ The findings are rows F23–F33 of `.plans/pickup/perl-port-findings.md` (owner 
 - [x] Task 0.1: Trace a core run (git starts per call site, as F23–F33 were found) and measure wall, CPU and processes; record in §6.
 
 ### Phase 1: Accessors
-- [ ] Task 1.1: `AAPP::Paths` (`buffer_path`, `git_dir_of`, `exclude_path`, `current_branch`), `AAPP::Config` (`remote_url`, `remotes`, `override`), `perl_call`'s `config` option (§2.6), `AAPP::State` (`refs_present`, the one worktree reader), with their contract lines and tests (§2.2).
+- [x] Task 1.1: `AAPP::Paths` (`buffer_path`, `git_dir_of`, `exclude_path`, `current_branch`), `AAPP::Config` (`remote_url`, `remotes`, `override`), `perl_call`'s `config` option (§2.6), `AAPP::State` (`refs_present`, the one worktree reader), with their contract lines and tests (§2.2).
 
 ### Phase 2: Sites
-- [ ] Task 2.1: The hooks: F24–F27, F30 and #209 in `PreCommit.pm`, `WriteGuard.pm`, `CommitMsg.pm`, `HookDispatcher.pm`.
-- [ ] Task 2.2: `init` and settings: F23, F29 in `Init.pm`, `Note.pm`, `Attribution.pm`, `Release.pm`, `State.pm`.
-- [ ] Task 2.3: The rest: F28, F31–F33 in `Adoption.pm`, `Plan.pm`, `Sync.pm`, `CommitEngine.pm`.
+- [x] Task 2.1: The hooks: F24–F27, F30 and #209 in `PreCommit.pm`, `WriteGuard.pm`, `CommitMsg.pm`, `HookDispatcher.pm`.
+- [x] Task 2.2: `init` and settings: F23, F29 in `Init.pm`, `Note.pm`, `Attribution.pm`, `Release.pm`, `State.pm`.
+- [x] Task 2.3: The rest: F28, F31–F33 in `Adoption.pm`, `Plan.pm`, `Sync.pm`, `CommitEngine.pm`.
 
 ### Phase 3: Verification
 - [ ] Task 3.1: `t/core/git_calls.t` with its ceilings and `lib/docs/core/git_calls.md` (§2.4).
