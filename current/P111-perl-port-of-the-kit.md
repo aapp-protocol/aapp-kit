@@ -467,6 +467,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R169** 2026-11-12 · P-121 · `lib/verbs.tsv` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-138 — pending
 - **R170** 2026-11-12 · P-121 · `lib/docs/verbs/matrix.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-119 — pending
 - **R171** 2026-11-12 · P-121 · `lib/AAPP/Hooks/PreCommit.pm` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-116 — pending
+- **R172** 2026-11-12 · P-121 · `lib/AAPP/Hooks/WriteGuard.pm` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) · for P-116 — pending
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
