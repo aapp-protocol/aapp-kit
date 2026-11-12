@@ -318,7 +318,7 @@ cmd_matrix() {
     if matrix_is_paused; then
         echo ""
         echo "⏸️  [Matrix] Project is PAUSED. state_matrix.md was updated on disk but"
-        echo "   CANNOT be committed until you run 'aapp resume' -- the pause allowlist"
+        echo "   CANNOT be committed until you run 'aapp pause resume' -- the pause allowlist"
         echo "   covers only .plans/ pickup, issues, and current/ files."
     fi
 

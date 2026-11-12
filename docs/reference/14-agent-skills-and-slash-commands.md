@@ -49,7 +49,7 @@ An agent that supports skills exposes each one as a slash command. The skill the
 | `/aapp-start <id>` | `aapp-start` | `aapp start <id>` |
 | `/aapp-fix [#<num>]` | `aapp-fix` | `aapp issue fix <num>` (or `next-blocker`), `aapp commit`, `aapp issue close <num>` |
 | `/aapp-done <id>` | `aapp-done` | `aapp done <id>` |
-| `/aapp-pause [reason]` | `aapp-pause` | `aapp pause [shared] [reason]`, `aapp resume` |
+| `/aapp-pause [status \| resume \| reason]` | `aapp-pause` | `aapp pause [shared] [reason]`, `aapp pause status`, `aapp pause resume` |
 | `/aapp-release <ver>` | `aapp-release` | `aapp release <version-or-bump>` |
 
 The agent rules (`.agents/AGENTS.md`) list the same workflows under *Skill Index*: an agent whose tool has no skills follows `.agents/skills/<name>/SKILL.md` by hand.

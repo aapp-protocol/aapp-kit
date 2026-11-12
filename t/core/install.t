@@ -273,18 +273,18 @@ sub test_init_installs_hook_engines
     $self->true_or_die( -x "$p/.githooks/$_", "$_ is executable" ) for qw(aapp-pre-commit blast-radius-guard pre-commit);
     my $hook = text("$p/.githooks/pre-commit");
     $self->true_or_die( $hook =~ /custom check/ && $hook =~ /aapp-pre-commit/, 'the custom pre-commit is kept and wired', $hook );
-    my $installed = "$ENV{XDG_DATA_HOME}/aapp-kit/lib/aapp-lib.sh";
-    $self->true_or_die( -f "$p/.githooks/aapp-lib.sh" && !-l "$p/.githooks/aapp-lib.sh" && File::Compare::compare( "$p/.githooks/aapp-lib.sh", $installed ) == 0,
-        'the library is installed as a real file' );
+    my @libraries = grep { -e "$p/.githooks/$_" } qw(aapp-lib.sh plan_states.sh commit_engine.sh attribution.sh);
+    $self->true_or_die( !@libraries, 'no shell library is copied into .githooks', "@libraries" );
 
-    my $p2   = project( $self, 't11b_proj' );
-    my $away = here('aapp-lib.sh.away');
-    rename( $installed, $away ) or die "cannot move the library aside: $!\n";
+    my $p2       = project( $self, 't11b_proj' );
+    my $template = "$ENV{XDG_DATA_HOME}/aapp-kit/templates/aapp-pre-commit";
+    my $away     = here('aapp-pre-commit.away');
+    rename( $template, $away ) or die "cannot move the engine template aside: $!\n";
     my $r = eval { init_in( $self, $p2 ) };
     my $error = $@;
-    rename( $away, $installed ) or die "cannot put the library back: $!\n";
+    rename( $away, $template ) or die "cannot put the engine template back: $!\n";
     die $error if $error;
-    $self->true_or_die( $r->{exit} != 0 && $r->{all} =~ /aapp-lib\.sh/ && $r->{all} =~ /Detected OS/, 'a kit without the library fails loudly', $r->{all} );
+    $self->true_or_die( $r->{exit} != 0 && $r->{all} =~ /aapp-pre-commit/ && $r->{all} =~ /Detected OS/, 'a kit without a hook engine fails loudly', $r->{all} );
     return 1;
 }
 
@@ -432,7 +432,7 @@ sub test_installed_kit_runs_from_path
     my ( $home, $r ) = install_into( $self, 't26' );
     $self->eq_or_die( $r->{exit}, 0, 'install succeeds', $r->{all} );
     my $share = "$home/.local/share/aapp-kit";
-    $self->true_or_die( -d "$share/tests" && -f "$share/lib/cmd_status.sh", 'the installed kit holds lib/ and tests/' );
+    $self->true_or_die( -f "$share/lib/AAPP/JSON.pm" && !-e "$share/tests" && !-e "$share/t", 'the installed kit holds lib/ and no tests' );
     my $p   = project( $self, 't27_proj' );
     my %env = home_env( $home, "$home/.local/bin:$ENV{PATH}" );
     $r = run_in( $self, $p, \%env, 'aapp', 'init' );
@@ -804,7 +804,7 @@ sub test_init_installs_and_wires_post_rewrite
     my ($self) = @_;
     my $p = initialized();
     $self->true_or_die( -x "$p/.githooks/post-rewrite" && text("$p/.githooks/post-rewrite") =~ /aapp-post-rewrite/, 'the post-rewrite master is installed' );
-    $self->true_or_die( -x "$p/.githooks/aapp-post-rewrite" && -f "$p/.githooks/commit_engine.sh", 'with its engine and the commit engine' );
+    $self->true_or_die( -x "$p/.githooks/aapp-post-rewrite", 'with its engine' );
     AAPP::Tests::write_text( "$p/.githooks/post-rewrite", "#!/bin/sh\necho custom-rewrite\n" );
     chmod( 0755, "$p/.githooks/post-rewrite" ) or die "cannot chmod: $!\n";
     init_in( $self, $p );

@@ -16,7 +16,7 @@ The planning health engine (`lib/planning_health.sh`) checks that the planning r
 | `aapp refine issues "<msg>"` | Issue table shape, fix cells, Pair 1, Pair 8, Pair 2 and the work queue's sections; a row added by hand is refused. Nothing is committed on a failure. |
 | `aapp refine pickup "<msg>"` | Every line of `pickup.md` |
 | `aapp status` | Pair 2: a work-queue entry with no issue row is reported as drift |
-| `aapp resume` | The full set; a failure is reported as a warning and the resume goes on |
+| `aapp pause resume` | The full set; a failure is reported as a warning and the resume goes on |
 | By hand | The full set: `bash "${XDG_DATA_HOME:-$HOME/.local/share}/aapp-kit/lib/planning_health.sh" [<repo>]` (in the kit's own clone, `bash lib/planning_health.sh`). Exit 0 when every check passes, 1 otherwise. |
 
 ---

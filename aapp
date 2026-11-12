@@ -183,6 +183,7 @@ fi
 # ------------------------------------------------------------------------------
 case "$CMD" in
     plan-status) CMD=plan; set -- status "$@" ;;
+    update) CMD=upgrade ;;
     draft|tdd|freeze|start|freeze-start|done|active) set -- "$CMD" "$@"; CMD=plan ;;
 esac
 case "$CMD" in
@@ -200,21 +201,6 @@ case "$CMD" in
 esac
 
 case "$CMD" in
-    init)
-        source "$AAPP_LIB/cmd_init.sh" "$@"
-        ;;
-    install)
-        source "$AAPP_LIB/cmd_install.sh" "$@"
-        ;;
-    develop)
-        source "$AAPP_LIB/cmd_develop.sh" "$@"
-        ;;
-    upgrade|update)
-        source "$AAPP_LIB/cmd_upgrade.sh" "$@"
-        ;;
-    uninstall)
-        source "$AAPP_LIB/cmd_uninstall.sh" "$@"
-        ;;
     status)
         source "$AAPP_LIB/cmd_status.sh" "$@"
         ;;
@@ -233,10 +219,6 @@ case "$CMD" in
         source "$AAPP_LIB/cmd_issue.sh"
         cmd_issue "$@"
         ;;
-    companion)
-        source "$AAPP_LIB/cmd_companion.sh"
-        cmd_companion "$@"
-        ;;
     offline)
         source "$AAPP_LIB/cmd_offline.sh"
         cmd_offline "$@"
@@ -246,23 +228,6 @@ case "$CMD" in
         ;;
     matrix)
         source "$AAPP_LIB/cmd_matrix.sh" "$@"
-        ;;
-    test)
-        source "$AAPP_LIB/cmd_test.sh"
-        cmd_test "$@"
-        ;;
-    pause|resume|unpause)
-        source "$AAPP_LIB/cmd_pause.sh" "$CMD" "$@"
-        ;;
-    push|pull|sync)
-        source "$AAPP_LIB/cmd_sync.sh" "$CMD" "$@"
-        ;;
-    hooks|hook-status|plugins|plugin-status|hook-test|hook-run|hook-hash)
-        source "$AAPP_LIB/cmd_hook.sh" "$CMD" "$@"
-        ;;
-    release)
-        source "$AAPP_LIB/cmd_release.sh"
-        cmd_release "$@"
         ;;
     version|-v|--version)
         echo "aapp version $AAPP_VERSION"

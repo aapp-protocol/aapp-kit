@@ -78,7 +78,7 @@ sub verb_ok
     return $r;
 }
 
-# Usage     : verb_fails($self, 'resume')
+# Usage     : verb_fails($self, 'pause', 'resume')
 # Purpose   : Runs a verb that must fail.
 # Returns   : The call result; dies naming the verb when it succeeds.
 sub verb_fails
@@ -737,7 +737,7 @@ sub test_pause_blocks_code_commits
     commit_says( $self, '.plans/done while paused', 'BLOCK', 'chore(plans): archive while paused', 'Project Circuit Breaker' );
     $self->run_cmd( 'git', 'reset', '-q', '.plans/done/P01.md' );
     File::Path::remove_tree('.plans/done');
-    verb_ok( $self, 'resume' );
+    verb_ok( $self, 'pause', 'resume' );
     my $merge = $self->ok_cmd( 'git', 'rev-parse', '--git-path', 'MERGE_HEAD' )->{out} =~ s/\s+\z//r;
     AAPP::Tests::write_text( $merge, '' );
     verb_fails( $self, 'pause', 'in-flight test' );
@@ -759,7 +759,7 @@ sub test_pause_quarantines_every_worktree
     verb_ok( $self, 'pause', 'quarantine multi-worktree' );
     $self->eq_or_die( $self->ok_cmd( 'git', 'status', '--porcelain' )->{out},                 '', 'the main checkout is clean' );
     $self->eq_or_die( $self->ok_cmd( 'git', '-C', $other, 'status', '--porcelain' )->{out}, '', 'the second worktree is clean' );
-    verb_ok( $self, 'resume' );
+    verb_ok( $self, 'pause', 'resume' );
     $self->file_exists_or_die('src/dirty_dev.txt');
     $self->file_exists_or_die("$other/src/dirty_wt.txt");
     $self->ok_cmd( 'git', 'worktree', 'remove', '--force', $other );
@@ -776,7 +776,7 @@ sub test_resume_conflict_loses_nothing
     verb_ok( $self, 'pause', 'conflict test' );
     AAPP::Tests::write_text( 'src/conflict.txt', "conflicting change while away\n" );
     $self->ok_cmd( 'git', 'commit', '--no-verify', '-qam', 'upstream conflicting commit' );
-    verb_fails( $self, 'resume' );
+    verb_fails( $self, 'pause', 'resume' );
     my $common = $self->ok_cmd( 'git', 'rev-parse', '--git-common-dir' )->{out} =~ s/\s+\z//r;
     $self->file_exists_or_die("$common/aapp_paused");
     $self->true_or_die( $self->ok_cmd( 'git', 'stash', 'list' )->{out} ne '', 'the stash is kept' );

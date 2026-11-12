@@ -12,7 +12,7 @@ BEGIN {
 use Cwd ();
 use POSIX ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR DEFAULT_LOCK_WAIT LOCK_STALE_SECONDS LOCK_FIRST_STEP
-    KIT_DIR_NAME DATA_HOME_DEFAULT SYS_CONF_DIR_DEFAULT USER_CONF_DIR_DEFAULT);
+    KIT_DIR_NAME DATA_HOME_DEFAULT BIN_HOME_DEFAULT SYS_CONF_DIR_DEFAULT USER_CONF_DIR_DEFAULT);
 use AAPP::Logger ();
 
 our %paths;
@@ -120,22 +120,46 @@ sub kit_dir
             return $lib =~ s{/+lib/*$}{}r;
         }
     }
-    my $data = $ENV{XDG_DATA_HOME};
-    if ( !defined $data || $data eq '' ) {
-        my $home = $ENV{HOME};
-        if ( ( !defined $home || $home eq '' ) && $^O eq 'MSWin32' ) {
-            $home = $ENV{USERPROFILE};
-        }
-        if ( !defined $home || $home eq '' ) {
-            return;
-        }
-        $data = "$home/" . DATA_HOME_DEFAULT;
-    }
-    my $kit = native_path($data) . '/' . KIT_DIR_NAME;
-    if ( !-r "$kit/lib/AAPP/JSON.pm" ) {
+    my $kit = install_dir();
+    if ( !defined $kit || !-r "$kit/lib/AAPP/JSON.pm" ) {
         return;
     }
     return $kit;
+}
+
+# Usage     : my $home = home_dir()
+# Purpose   : The user's home: $HOME, else %USERPROFILE% on Windows.
+# Returns   : The folder, or undef when neither is set.
+sub home_dir
+{
+    my $home = $ENV{HOME};
+    if ( ( !defined $home || $home eq '' ) && $^O eq 'MSWin32' ) {
+        $home = $ENV{USERPROFILE};
+    }
+    return ( defined $home && $home ne '' ) ? native_path($home) : undef;
+}
+
+# Usage     : my $dir = install_dir()
+# Purpose   : Where 'aapp install' puts the kit: <data home>/aapp-kit, the data home being
+#             $XDG_DATA_HOME, else <home>/.local/share. Whether a kit is there is not checked.
+# Returns   : The folder, or undef when no home is known.
+sub install_dir
+{
+    my $data = $ENV{XDG_DATA_HOME};
+    if ( !defined $data || $data eq '' ) {
+        my $home = home_dir() // return;
+        $data = "$home/" . DATA_HOME_DEFAULT;
+    }
+    return native_path($data) . '/' . KIT_DIR_NAME;
+}
+
+# Usage     : my $dir = bin_dir()
+# Purpose   : Where 'aapp install' puts the aapp executable: <home>/.local/bin.
+# Returns   : The folder, or undef when no home is known.
+sub bin_dir
+{
+    my $home = home_dir() // return;
+    return "$home/" . BIN_HOME_DEFAULT;
 }
 
 # Usage     : my $dir = sys_conf_dir([$os])

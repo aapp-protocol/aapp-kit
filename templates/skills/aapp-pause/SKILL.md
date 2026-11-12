@@ -2,7 +2,7 @@
 name: aapp-pause
 description: Engage the project emergency brake, quarantine in-flight work per-worktree into stashes, inspect pause state, or resume normal velocity.
 disable-model-invocation: false
-argument-hint: "[resume | inspect | <reason>]"
+argument-hint: "[status | resume | [shared] <reason>]"
 ---
 
 # AAPP Pause & Resume (Project Circuit Breaker)
@@ -15,8 +15,10 @@ Engage or disengage the Master Emergency Brake & Multi-Worktree State Preserver 
 | :--- | :--- | :--- |
 | **Engage Brake (Repo-Wide)** | `/aapp-pause [reason]` (or `aapp pause [reason]`) | Quarantines uncommitted code per-worktree into SHA-addressed stashes (`aapp-pause-<timestamp>:<branch>`) and locks codebase modifications. |
 | **Engage Brake (Team-Wide)** | `/aapp-pause shared [reason]` (or `aapp pause shared [reason]`) | Freezes repo and commits pause marker to `.plans/PAUSED.md` for team-wide synchronization across clones. |
-| **Inspect Pause State** | `/aapp-pause` (or `aapp pause` when paused) | Display active pause reason, duration, quarantined stashes, and snapshot details without modifying state. |
-| **Disengage Brake (Resume)** | `/aapp-pause resume` (or `aapp resume`) | Detects commit drift, restores stashes by commit SHA, runs planning health checks, and clears pause buffer. |
+| **Inspect Pause State** | `/aapp-pause status` (or `aapp pause status`) | Display whether the project is paused and, when it is, the reason, time, quarantined stashes and snapshot details, without modifying state. |
+| **Disengage Brake (Resume)** | `/aapp-pause resume` (or `aapp pause resume`) | Detects commit drift, restores stashes by commit SHA, runs planning health checks, and clears pause buffer. |
+
+`status` and `resume` take no arguments; only `aapp pause [shared] [reason]` reads a reason. `aapp pause` while already paused prints one line (since when, why) and changes nothing.
 
 ## Invariants & Guarantees
 

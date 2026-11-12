@@ -200,7 +200,7 @@ Dispatched after the master emergency brake pauses the project.
 | `shared` | boolean | `true` if paused with shared lock file |
 
 ### 13. `post-resume`
-Dispatched after normal velocity is restored by `aapp resume`.
+Dispatched after normal velocity is restored by `aapp pause resume`.
 
 | Field | Type | Holds |
 | :--- | :--- | :--- |

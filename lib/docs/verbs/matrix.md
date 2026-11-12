@@ -20,7 +20,7 @@
 - in sync: `✅ [Matrix] state_matrix.md is in sync`, no write
 - drifted, no flag: `state_matrix.md` is rewritten from the plans' Status lines, keeping the Roadmap and per-row annotations and deleting orphan rows; stdout `🔄 [Matrix] Re-derived`
 - a plan whose Status matches no registry entry is listed under an Unrecognized heading and named on stdout
-- while the project is paused, the rewrite still lands on disk and stdout says it cannot be committed until `aapp resume`
+- while the project is paused, the rewrite still lands on disk and stdout says it cannot be committed until `aapp pause resume`
 - never commits
 - a second run after a rewrite reports in sync (idempotent)
 

@@ -573,7 +573,7 @@ EOF
         [ 'paused: the codemap',              'DENY',  '.agents/CODEMAP.md' ],
         [ 'paused: an external scratch file', 'ALLOW', '/tmp/scratch.txt' ],
     );
-    verb_ok( $self, 'resume' );
+    verb_ok( $self, 'pause', 'resume' );
     decision( $self, 'after resume: the target', 'ALLOW', 'src/paused_target.py' );
     return 1;
 }

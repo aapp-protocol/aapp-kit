@@ -22,7 +22,7 @@ use Fcntl qw(:flock SEEK_SET);
 
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR TEST_WATCHDOG_SECONDS TEST_STOP_GRACE_SECONDS
     TEST_JOBS_STEP TEST_SANDBOX_PREFIX TEST_GIT_NAME TEST_GIT_EMAIL TEST_DEFAULT_BRANCH TEST_RECAP_LINES LOG_KEY
-    TEST_MODE_KEY TEST_WORKERS_KEY DEFAULT_TEST_MODE TEST_MIN_WORKERS %EXIT_FOR);
+    TEST_MODE_KEY TEST_WORKERS_KEY DEFAULT_TEST_MODE TEST_MIN_WORKERS KIT_DIR_NAME %EXIT_FOR);
 use AAPP::JSON   ();
 use AAPP::Logger ();
 use AAPP::Paths  ();
@@ -57,9 +57,7 @@ our %LIBRARIES = (
 
 # Verbs the bash kit still runs: verb_call runs them as 'aapp <verb>', and ported_events holds their
 # event checks back. A port takes its verbs off the list; P-122 removes it.
-our @BASH_VERBS = qw(init install develop upgrade update uninstall companion
-    refine matrix test pause resume unpause
-    push pull sync hooks hook-status plugins plugin-status hook-test hook-run hook-hash release version);
+our @BASH_VERBS = qw(refine matrix version);
 
 # The bash library sourced before any bash library a test calls.
 our $BASH_BASE_LIBRARY = 'lib/aapp-lib.sh';
@@ -1395,6 +1393,27 @@ sub log_slice
     return ( \@events, \@lines );
 }
 
+# Usage     : my $env = $self->verb_env()
+# Purpose   : What the dispatcher exports for a verb of the sandbox's installed kit (its base, lib and
+#             templates, the installed runtime, the version in its aapp and the folder of that aapp), so a
+#             verb run through its module sees what 'aapp <verb>' sees; REPO_ROOT is set at the call.
+# Returns   : Hash ref of environment variables.
+sub verb_env
+{
+    my ($self) = @_;
+    my $base    = ( $ENV{XDG_DATA_HOME} // '' ) . '/' . KIT_DIR_NAME;
+    my $aapp    = which('aapp') // "$self->{kit}/aapp";
+    my $version = read_text("$self->{kit}/aapp") =~ /^AAPP_VERSION="([^"]*)"$/m ? $1 : '';
+    return {
+        AAPP_BASE       => $base,
+        AAPP_LIB        => "$base/lib",
+        AAPP_TEMPLATES  => "$base/templates",
+        AAPP_RUNTIME    => 'installed',
+        AAPP_VERSION    => $version,
+        AAPP_SCRIPT_DIR => File::Basename::dirname($aapp),
+    };
+}
+
 # Usage     : my $r = $self->run_aapp(@args)
 # Purpose   : Runs the sandbox's aapp with the arguments.
 # Returns   : { exit, out, err, events, log_lines }, as run_cmd.
@@ -1423,7 +1442,7 @@ sub verb_call
     my $module = $verb =~ /^[a-z][a-z0-9-]*$/ ? 'AAPP::Runner::' . join( '', map {ucfirst} split( /-/, $verb ) ) : '';
     my $found  = $module ne '' && grep { -f "$_/" . ( $module =~ s{::}{/}gr ) . '.pm' } @INC;
     die where() . ": verb_call: unknown verb '$verb': neither in \@AAPP::Tests::BASH_VERBS nor a module of AAPP::Runner\n" if !$found;
-    my $r = $self->perl_call( $opt, $module, 'run', $module, @args );
+    my $r = $self->perl_call( { %$opt, env => $self->verb_env() }, $module, 'run', $module, @args );
     my $rc = $r->{ret}[0];
     die where() . ": verb_call: $module->run returned an undeclared value\n" if !defined $rc || !exists $EXIT_FOR{$rc};
     $r->{exit} = $EXIT_FOR{$rc};
@@ -1797,6 +1816,11 @@ sub perl_call
         my %r;
         AAPP::Logger::clear_events();
         my $done = eval {
+            if ( $opt->{env} ) {
+                @ENV{ keys %{ $opt->{env} } } = values %{ $opt->{env} };
+                my ( $ok, $top ) = AAPP::Paths::git_capture( 'rev-parse', '--show-toplevel' );
+                $ENV{REPO_ROOT} = $top =~ s/\s+\z//r if $ok;
+            }
             require( ( $package =~ s{::}{/}gr ) . '.pm' );
             my $code = $package->can($function) or die "${package}::$function does not exist\n";
             $r{ret} = [ $code->(@args) ];

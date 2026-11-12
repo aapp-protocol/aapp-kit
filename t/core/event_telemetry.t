@@ -172,7 +172,7 @@ sub test_pause_resume_events
     local $ENV{AAPP_LOG_FILE} = log_file();
     posted( $self, 'post-pause', 'pause', 'switching tasks' );
     last_has( $self, 'pause', '"event": "post-pause"', '"command": "pause"', '"event": "pause"' );
-    posted( $self, 'post-resume', 'resume' );
+    posted( $self, 'post-resume', 'pause', 'resume' );
     last_has( $self, 'resume', '"event": "post-resume"', '"command": "pause"', '"event": "resume"' );
     return 1;
 }

@@ -171,7 +171,7 @@ sub test_paused_sync_advisory
     set_status( '.plans/current/P50-pausey.md', '🔷 Frozen' );
     my $out = run_matrix($self)->{all};
     $self->match_or_die( $out, qr/PAUSED/,      'an advisory while paused' );
-    $self->match_or_die( $out, qr/aapp resume/, 'naming aapp resume' );
+    $self->match_or_die( $out, qr/aapp pause resume/, 'naming aapp pause resume' );
     $self->eq_or_die( count(qr/🔷 \*\*P-50\*\*/), 1, 'the matrix is written' );
     $self->true_or_die( run_matrix($self)->{all} !~ /PAUSED/, 'a no-op stays silent' );
     unlink('.git/aapp_paused') or die "cannot remove the pause buffer: $!\n";

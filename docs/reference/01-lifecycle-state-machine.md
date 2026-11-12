@@ -38,7 +38,7 @@ Every blueprint in `.plans/current/` records its exact lifecycle state in its he
 | `🔷 Ready for Execution` | Backlog (Frozen) | Task checkbox updates (`[ ]` → `[x]`), status transitions | **LOCKED** (Design & files immutable) |
 | `🔷 Frozen` | Backlog (Frozen) | Alias for Ready for Execution | **LOCKED** |
 | `⚡ In Development` | Active Implementation | Task checklist ticks, git commits within target files | **LOCKED** (Pre-commit enforced) |
-| `⏸️ Paused` | Emergency Brake / Pause | Inspection, unpause, status transition | **LOCKED** |
+| `⏸️ Paused` | Emergency Brake / Pause | `aapp pause status`, `aapp pause resume` | **LOCKED** |
 | `🟥 BLOCKED` | Blocked on Issue / Dep | Issue resolution, unblocking via `aapp refine` | **LOCKED** (Zero tool writes allowed) |
 | `❌ Aborted` | Abandoned | Read-only historical audit in `.plans/aborted/` | Sealed |
 | `✅ Done` | Archived Milestone | Read-only historical audit in `.plans/done/` or `release/` | Sealed |

@@ -6,13 +6,13 @@ Run: `t/test-run install`
 - `t/core/install.t::test_version_and_help` -> `aapp version`, `-v` and `--version` print the kit's version; `aapp help` prints the catalog
 - `t/core/install.t::test_init_confinement` -> an uninstalled kit clone initializes itself, refuses another project, and `init` outside a repository fails at the front door
 - `t/core/install.t::test_agents_protocol_block_adopt_upgrade_migrate` -> `init` appends the protocol block to an unmanaged `AGENTS.md`, upgrades an old block in place keeping the rules around it, moves a root `AGENTS.md` into `.agents/`, and keeps root anchors
-- `t/core/install.t::test_init_installs_hook_engines` -> `init` installs the kit's hooks beside a custom `pre-commit`, wiring it in; the shared library is installed as a real file, and a kit without it fails loudly naming the OS
+- `t/core/install.t::test_init_installs_hook_engines` -> `init` installs the kit's hooks beside a custom `pre-commit`, wiring it in; no shell library is copied into `.githooks/`, and a kit missing a hook engine fails loudly naming the OS
 - `t/core/install.t::test_claude_settings_merged` -> `init` writes the guard into `.claude/settings.json`, merging into existing settings without duplicates
 - `t/core/install.t::test_hooks_path_interop` -> an unset or kit `core.hooksPath` is set quietly; a foreign hooks path or an executable `.git/hooks/pre-commit` is left alone with the wiring line printed; a custom hook with that line enforces the blast radius
 - `t/core/install.t::test_init_collisions_and_restore` -> a project's own `templates/` is kept, a plain `.plans/` folder is refused, and a clone with remote kit branches mounts them
 - `t/core/install.t::test_install_creates_and_consumes` -> `aapp install` creates `~/.local/bin` and the share directory, keeps the template library link, and removes the installer clone
 - `t/core/install.t::test_install_keeps_folders_it_must_not_consume` -> `install` refuses `--keep` and keeps an installer folder holding extra files, uncommitted changes or a linked worktree
-- `t/core/install.t::test_installed_kit_runs_from_path` -> the installed kit holds `lib/` and `tests/`, `aapp init` runs from the path, and a bin directory already on the path is reported, not edited
+- `t/core/install.t::test_installed_kit_runs_from_path` -> the installed kit holds `lib/` and no tests (`tests/`, `t/`), `aapp init` runs from the path, and a bin directory already on the path is reported, not edited
 - `t/core/install.t::test_install_fresh_bin_advises_relogin` -> a freshly created bin directory gets advice to log in again, and no rc file is edited
 - `t/core/install.t::test_uninstall_leaves_no_trace` -> `aapp uninstall` removes the binary and the share directory, keeping the shared directories and rc files
 - `t/core/install.t::test_status_prints_four_pillars` -> `aapp status` prints the four pillars

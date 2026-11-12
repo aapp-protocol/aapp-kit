@@ -382,7 +382,7 @@ sub run
                      "   Stashes: In-flight changes quarantined across worktrees\n" .
                      "   Only .plans/ (pickup, issues, current) reflections may be modified while paused.\n" .
                      "   All other modifications (codebase, .agents/, templates, hooks) are strictly refused.\n" .
-                     "   To resume modifications, run 'aapp resume'.", $tool_name, 'circuit_breaker', $target_file );
+                     "   To inspect the pause, run 'aapp pause status'; to resume modifications, 'aapp pause resume'.", $tool_name, 'circuit_breaker', $target_file );
     }
 
     # 3. Always-Allowed Invariants

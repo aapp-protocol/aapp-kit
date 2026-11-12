@@ -1,0 +1,245 @@
+package AAPP::Runner::Install;
+
+use strict;
+use warnings;
+use utf8;
+use 5.026;
+
+use File::Basename ();
+use File::Copy     ();
+use File::Find     ();
+use File::Path     ();
+use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::Paths ();
+
+# What an install copies from the kit into the share folder: folders, then files. No tests (P-126).
+our @KIT_FOLDERS = qw(lib templates examples docs);
+our @KIT_FILES   = qw(COOKBOOK.md MANUAL.md);
+
+# Folders an installer clone may hold and still be consumed: the kit's own and its tools'.
+our @CONSUMABLE_NAMES = qw(aapp lib templates tests t examples scripts docs .agents .plans .githooks
+    .claude .cursor .gemini .github .workspace);
+our @CONSUMABLE_PREFIXES = qw(README MANUAL CHEATSHEET COOKBOOK CHANGELOG LICENSE COPYING CODEMAP ARCHITECTURE .git);
+
+# Folder names that are development workspaces, never consumed.
+our @DEVELOP_NAMES = qw(aapp-develop-kit agent-planning-kit);
+
+# Usage     : AAPP::Runner::Install->run()
+# Purpose   : 'aapp install': copies the kit next to this aapp (lib, templates, examples, docs and the
+#             manuals) into the share folder and the executable into the bin folder, replacing links a
+#             develop install left; advises on PATH; removes the installer clone when it holds only the
+#             kit and no changes.
+# Returns   : RETURN_OK; RETURN_FAIL for an argument, a source without templates, or a failed copy.
+sub run
+{
+    my ( $class, @args ) = @_;
+    if (@args) {
+        print "❌ Error: Unknown option '$args[0]'.\nUsage: aapp install\n";
+        return RETURN_FAIL;
+    }
+    my $src   = $ENV{AAPP_SCRIPT_DIR} // '';
+    my $share = AAPP::Paths::install_dir();
+    my $bin   = AAPP::Paths::bin_dir();
+    if ( $src eq '' || !-d "$src/templates" || !-f "$src/templates/pre-commit" ) {
+        print "❌ Error: templates/ not found next to this script ($src).\n   Re-clone the full AAPP repository and run 'aapp install' from inside it.\n";
+        return RETURN_FAIL;
+    }
+    if ( !defined $share || !defined $bin ) {
+        print STDERR "❌ Error: No home folder is known (HOME is not set); nothing was installed.\n";
+        return RETURN_FAIL;
+    }
+    print "🚀 Installing Asymmetric Agent Planning Protocol (AAPP v" . ( $ENV{AAPP_VERSION} // '' ) . ")...\n";
+    my $bin_created = -d $bin ? 0 : 1;
+    unlink($share)      if -l $share;
+    unlink("$bin/aapp") if -l "$bin/aapp";
+    foreach my $dir ( $share, $bin ) {
+        next if -d $dir;
+        File::Path::make_path($dir);
+        if ( !-d $dir ) {
+            print STDERR "❌ Error: Cannot create $dir.\n";
+            return RETURN_FAIL;
+        }
+    }
+    print "📦 Copying libraries and templates to $share...\n";
+    File::Path::remove_tree("$share/$_") foreach ( @KIT_FOLDERS, 'tests' );
+    foreach my $dir (@KIT_FOLDERS) {
+        next if !-d "$src/$dir";
+        if ( !copy_tree( "$src/$dir", "$share/$dir" ) ) {
+            print STDERR "❌ Error: Cannot copy $src/$dir to $share/$dir.\n";
+            return RETURN_FAIL;
+        }
+    }
+    foreach my $file (@KIT_FILES) {
+        next if !-f "$src/$file";
+        if ( !File::Copy::copy( "$src/$file", "$share/$file" ) ) {
+            print STDERR "❌ Error: Cannot copy $src/$file: $!\n";
+            return RETURN_FAIL;
+        }
+    }
+    chmod( 0755, grep {-f} ( glob("$share/templates/*"), glob("$share/lib/*.sh") ) );
+    print "🔧 Installing binary into $bin...\n";
+    if ( !File::Copy::copy( "$src/aapp", "$bin/aapp" ) || !chmod( 0755, "$bin/aapp" ) ) {
+        print STDERR "❌ Error: Cannot install $bin/aapp: $!\n";
+        return RETURN_FAIL;
+    }
+    path_advice( $bin, $bin_created );
+    _consume($src) if !$ENV{AAPP_IS_UPGRADE};
+    print "\n✨ AAPP successfully installed!\n➡️  Binary:   $bin/aapp\n➡️  Share:    $share\n\n";
+    print "To initialize any git project with AAPP, run from your project root:\n  aapp init\n";
+    return RETURN_OK;
+}
+
+# Usage     : my $ok = copy_tree($from, $to)
+# Purpose   : Copies a folder recursively, keeping file modes and symbolic links as links.
+# Returns   : 1, or 0 when a file could not be copied.
+sub copy_tree
+{
+    my ( $from, $to ) = @_;
+    my $ok = 1;
+    File::Find::find( {
+            no_chdir => 1,
+            wanted   => sub {
+                my $rel  = substr( $File::Find::name, length($from) );
+                my $dest = "$to$rel";
+                if ( -l $File::Find::name ) {
+                    $ok = 0 if !symlink( readlink($File::Find::name), $dest );
+                } elsif ( -d $File::Find::name ) {
+                    File::Path::make_path($dest);
+                    $ok = 0 if !-d $dest;
+                } elsif ( !File::Copy::copy( $File::Find::name, $dest ) || !chmod( ( stat($File::Find::name) )[2] & 07777, $dest ) ) {
+                    $ok = 0;
+                }
+            },
+        },
+        $from );
+    return $ok;
+}
+
+# Usage     : path_advice($bin, $bin_created)
+# Purpose   : Says whether the bin folder is on PATH and, when not, how to put it there; asks before
+#             adding the export line to the shell's rc file, and only on a terminal.
+# Returns   : 1
+sub path_advice
+{
+    my ( $bin, $created ) = @_;
+    my $export = 'export PATH="$HOME/.local/bin:$PATH"';
+    if ( grep { $_ eq $bin } split( /:/, $ENV{PATH} // '' ) ) {
+        print "✅ '$bin' is already in your PATH.\n";
+        return 1;
+    }
+    if ($created) {
+        print "ℹ️  Created '$bin'. On many systems (Debian/Ubuntu/macOS), logging out and\n   back in will automatically add it to your PATH.\n";
+        return 1;
+    }
+    my $home  = AAPP::Paths::home_dir() // '';
+    my $shell = File::Basename::basename( $ENV{SHELL} // 'bash' );
+    my $rc = $shell eq 'zsh' ? "$home/.zshrc" : $shell eq 'fish' ? "$home/.config/fish/config.fish" : "$home/.bashrc";
+    if ( _mentions_local_bin($rc) || _mentions_local_bin("$home/.profile") ) {
+        print "ℹ️  '$bin' is referenced in your profile/rc file.\n   Restart your shell or run: source $rc\n";
+    } elsif ( $shell eq 'fish' ) {
+        print "ℹ️  To add to PATH in fish shell, run:\n     fish_add_path ~/.local/bin\n";
+    } elsif ( -t STDIN ) {
+        print "❓ Add '$bin' to PATH in $rc? [y/N] ";
+        my $reply = <STDIN> // '';
+        if ( $reply =~ /^\s*y(?:es)?\s*$/i ) {
+            if ( open( my $fh, '>>', $rc ) ) {
+                print {$fh} "\n# Added by AAPP installer\n$export\n";
+                close($fh);
+                print "📝 Added export to $rc. Run: source $rc\n";
+            } else {
+                print "⚠️  Cannot write $rc ($!). Add it manually:\n     $export\n";
+            }
+        } else {
+            print "ℹ️  Skipped rc edit. You can add it manually:\n     $export\n";
+        }
+    } else {
+        print "ℹ️  To use 'aapp' globally, ensure '$bin' is in your PATH:\n     $export\n";
+    }
+    return 1;
+}
+
+# Usage     : if ( _mentions_local_bin($file) ) { ... }
+# Purpose   : Tells whether a shell rc file names .local/bin.
+# Returns   : 1 or 0.
+sub _mentions_local_bin
+{
+    my ($file) = @_;
+    open( my $fh, '<', $file ) or return 0;
+    my $hit = grep {m{\.local/bin}} <$fh>;
+    close($fh);
+    return $hit ? 1 : 0;
+}
+
+# Usage     : _consume($src)
+# Purpose   : Removes the installer clone when it is safe to (is_consumable); says when it is kept.
+# Returns   : 1
+sub _consume
+{
+    my ($src) = @_;
+    if ( is_consumable($src) ) {
+        # File::Path refuses to remove the folder the process stands in; the clone is often that.
+        chdir( File::Basename::dirname($src) );
+        File::Path::remove_tree( $src, { error => \my $errors } );
+        if ( @{$errors} ) {
+            my ( $path, $why ) = %{ $errors->[0] };
+            print STDERR "⚠️  Could not remove the installer directory '$src' ($path: $why); remove it by hand.\n";
+        } else {
+            print "\n🧹 Consumed installer directory '$src'.\n";
+        }
+    } elsif ( !_is_develop_folder($src) && !-f "$src/.git" ) {
+        print "\nℹ️  Preserved installer directory '$src' (contains files or modifications beyond kit signature).\n";
+    }
+    return 1;
+}
+
+# Usage     : if ( is_consumable($dir) ) { ... }
+# Purpose   : An installer clone may be removed when it is a kit (has_kit_signature), not a linked
+#             worktree (#113) nor a development workspace, holds only the kit's own entries, and has
+#             no uncommitted change.
+# Returns   : 1 or 0.
+sub is_consumable
+{
+    my ($dir) = @_;
+    return 0 if !-d $dir || -f "$dir/.git" || _is_develop_folder($dir) || !has_kit_signature($dir);
+    opendir( my $dh, $dir ) or return 0;
+    my @entries = grep { $_ ne '.' && $_ ne '..' } readdir($dh);
+    closedir($dh);
+    foreach my $name (@entries) {
+        next if grep { $_ eq $name } @CONSUMABLE_NAMES;
+        next if grep { index( $name, $_ ) == 0 } @CONSUMABLE_PREFIXES;
+        return 0;
+    }
+    my ( $ok, $status ) = AAPP::Paths::git_capture( '-C', $dir, 'status', '--porcelain' );
+    return 0 if $ok && $status ne '';
+    return 1;
+}
+
+# Usage     : if ( has_kit_signature($dir) ) { ... }
+# Purpose   : Tells whether a folder holds a kit: templates/pre-commit, templates/AGENTS.md and lib/.
+# Returns   : 1 or 0.
+sub has_kit_signature
+{
+    my ($dir) = @_;
+    return ( -f "$dir/templates/pre-commit" && -f "$dir/templates/AGENTS.md" && -d "$dir/lib" ) ? 1 : 0;
+}
+
+# Usage     : if ( _is_develop_folder($dir) ) { ... }
+# Purpose   : Tells whether a folder, or the primary checkout of its repository, is a development
+#             workspace by name.
+# Returns   : 1 or 0.
+sub _is_develop_folder
+{
+    my ($dir) = @_;
+    my @names = ( File::Basename::basename($dir) );
+    my ( $ok, $common ) = AAPP::Paths::git_capture( '-C', $dir, 'rev-parse', '--path-format=absolute', '--git-common-dir' );
+    if ($ok) {
+        chomp $common;
+        push @names, File::Basename::basename( $common =~ s{/[^/]+/*$}{}r );
+    }
+    foreach my $name (@names) {
+        return 1 if grep { $_ eq $name } @DEVELOP_NAMES;
+    }
+    return 0;
+}
+
+1;

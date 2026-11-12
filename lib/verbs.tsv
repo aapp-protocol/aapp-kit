@@ -30,8 +30,7 @@ help	daily	yes	Catalog of verbs; 'help <verb>' prints one verb's arguments (-h, 
 push	sync	yes	Push active worktrees (.plans, .agents, .githooks) to remote
 pull	sync	yes	Pull remote updates for active worktrees with non-negotiable --ff-only
 sync	sync	yes	Bi-directional sync: pull updates followed by push
-pause	sync	yes	Emergency brake: quarantine in-flight changes into stashes
-resume	sync	yes	Disengage brake, verify commit drift, and restore stashes
+pause	sync	yes	Emergency brake: quarantine in-flight changes into stashes; status shows it, resume lifts it	lib/docs/verbs/pause.md
 hooks	hooks	yes	Audit lifecycle hook registry and verify SHA256 integrity
 hook-test	hooks	yes	Dry-run test an event trigger with mock payload
 hook-run	hooks	yes	Execute a registered hook handler with specified payload

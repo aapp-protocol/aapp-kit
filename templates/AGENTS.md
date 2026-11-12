@@ -210,7 +210,7 @@ Every chore has a verb; use it instead of editing ledgers or running git on `.pl
 | `aapp issue` | `/aapp-fix` | Issue lane: `log` records an issue; `list` shows open issues; `queue` clears for work (human only); `hotfix` logs a blocker; `fix` opens mini plan in `.workspace/fix-<num>`; `close` closes fixed issue. |
 | `aapp pickup` | — | Manage pickup ideas queue: `list`, `add`, `edit`, `delete`, `categories`, `draft`, `commit`. |
 | `aapp offline` | — | Inspect or sync items staged in `.offline` while remote provider is unreachable. |
-| `aapp pause` | `/aapp-pause` | Emergency brake: `on` quarantines work into stashes; `off` (or `resume`) unpauses. |
+| `aapp pause` | `/aapp-pause` | Emergency brake: `aapp pause [shared] [reason]` quarantines work into stashes; `aapp pause status` shows it; `aapp pause resume` lifts it. |
 | `aapp release` | `/aapp-release` | Milestone release verification and changelog rollup. |
 | `aapp companion` | — | Cross-repository companion bridge across checkout/worktree/clone topologies. |
 | `aapp ai` | — | Inspect or switch the attribution mode (`none`, `lax`, `strict`, `notes`). |
@@ -221,7 +221,7 @@ Arguments of a verb: `aapp help <verb>` (the same as `aapp <verb> help`). Its re
 
 ## 🛑 Master Emergency Brake & Hibernate Protocol
 - **Repository Paused Invariant**: When paused (`.plans/PAUSED.md` or git paused buffer exists), all edits to codebase files, `.agents/*`, and hooks are strictly blocked. Only `.plans/` reflections (`pickup*`, `ISSUES.md`, `current/*`) are readable.
-- **Agent Behavior**: Never attempt to work around a pause or bypass hooks with `--no-verify`. Report paused status and wait for `/aapp-pause resume` (`aapp pause off`).
+- **Agent Behavior**: Never attempt to work around a pause or bypass hooks with `--no-verify`. Report paused status and wait for `/aapp-pause resume` (`aapp pause resume`).
 - **Quarantined Work**: In-flight uncommitted work across mounted worktrees is quarantined into stashes automatically during pause and restored on resume.
 
 ---

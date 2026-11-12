@@ -801,8 +801,8 @@ sub _determine_next_action
     if ( defined $pause ) {
         return {
             kind    => 'paused',
-            text    => "Project is PAUSED. Run 'aapp resume' to wake, or refine notes in .plans/ (pickup, issues, current).",
-            command => 'aapp resume',
+            text    => "Project is PAUSED. Run 'aapp pause resume' to wake, or refine notes in .plans/ (pickup, issues, current).",
+            command => 'aapp pause resume',
         };
     }
 
@@ -936,7 +936,7 @@ sub _render_terminal
             }
         }
         print "   Notice : All codebase modifications and commits are strictly refused.\n";
-        print "   To resume: aapp resume\n";
+        print "   To resume: aapp pause resume\n";
     }
 
     # Pillar 1: Shipped

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Port `init`, `install`, `upgrade`, `uninstall`, `develop`, `push`, `pull`, `sync`, `release`, `companion`, the hook and plugin verbs, `pause` and `test` to Perl; `pause` takes the words `status` and `resume`; the `resume` and `unpause` verbs go (`P-121`)
 - issue fixes open their mini plan through AAPP::MiniPlan::open_plan (`P-154`)
 - the amendments ledger enforces each request's owner plan and reason, checks every claim on a file across plans and ledgers, emits structured telemetry, and keeps no worktree of its own (`P-130`)
 - the issue lane's mini plan lives in `AAPP::MiniPlan`, one module for every mini plan and its worktree, several open at once (`P-150`)

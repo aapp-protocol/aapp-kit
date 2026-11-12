@@ -13,7 +13,7 @@ use File::Basename ();
 use POSIX qw(:sys_wait_h);
 use Time::HiRes qw(sleep);
 
-use AAPP::Constants qw(RETURN_OK RETURN_ERROR RETURN_FAIL RETURN_NOT_FOUND);
+use AAPP::Constants qw(RETURN_OK RETURN_ERROR RETURN_FAIL RETURN_NOT_FOUND DEFAULT_HOOK_TIMEOUT);
 use AAPP::Paths ();
 use AAPP::Config ();
 use AAPP::JSON ();
@@ -44,7 +44,7 @@ sub execute_with_watchdog
     $args      //= [];
     $stdin_str //= '';
     $env       //= {};
-    $max_time  = 10 unless defined $max_time && $max_time =~ /^[0-9]+$/ && $max_time > 0;
+    $max_time  = DEFAULT_HOOK_TIMEOUT unless defined $max_time && $max_time =~ /^[0-9]+$/ && $max_time > 0;
 
     my $scratch = AAPP::Paths::resolve()->{git_dir} // File::Spec->tmpdir();
     my $cmd_name = File::Basename::basename($cmd) =~ s{[^\w.-]}{_}gr;
@@ -354,7 +354,7 @@ sub dispatch_hook
                 }
                 my ( $ev, $hp, $expected_hash, $to, $md ) = @cols;
                 if ( defined $ev && $ev eq $event ) {
-                    $to = 10 if !defined $to || $to eq '';
+                    $to = DEFAULT_HOOK_TIMEOUT if !defined $to || $to eq '';
                     if ( !defined $md || $md eq '' ) {
                         $md = $ev =~ /^post-/ ? 'notify' : 'gate';
                     }
@@ -387,8 +387,8 @@ sub dispatch_hook
         # Query configured local hooks safely via array exec git capture
         my ( $ok, $local_raw ) = AAPP::Paths::git_capture( '-C', $root, 'config', '--get-all', "aapp.hook.$event" );
         $local_raw //= '';
-        my $timeout = AAPP::Config::get('aapp.hookTimeout') // 10;
-        $timeout = 10 if $timeout !~ /^[0-9]+$/;
+        my $timeout = AAPP::Config::get('aapp.hookTimeout') // DEFAULT_HOOK_TIMEOUT;
+        $timeout = DEFAULT_HOOK_TIMEOUT if $timeout !~ /^[0-9]+$/;
 
         foreach my $hp ( split( /\n/, $local_raw ) ) {
             $hp =~ s/^\s+|\s+$//g;
@@ -432,8 +432,8 @@ sub run_action_plugin
     my ( $entry, $root, $action, $event, $data_json, %extra_env ) = @_;
     $root //= AAPP::Paths::resolve()->{root};
     return ( 1, '', 'Repository root not found' ) if !defined $root || $root eq '';
-    my $timeout = AAPP::Config::get('aapp.pluginTimeout') // 10;
-    $timeout = 10 if $timeout !~ /^[0-9]+$/;
+    my $timeout = AAPP::Config::get('aapp.pluginTimeout') // DEFAULT_HOOK_TIMEOUT;
+    $timeout = DEFAULT_HOOK_TIMEOUT if $timeout !~ /^[0-9]+$/;
 
     my $payload = build_event_envelope( $event, $data_json, $root );
     my %env = (
@@ -478,8 +478,8 @@ sub plugin_step
             $msg = $parsed->{error};
         }
         if ( $rc == 124 ) {
-            my $timeout = AAPP::Config::get('aapp.pluginTimeout') // 10;
-            $timeout = 10 if $timeout !~ /^[0-9]+$/;
+            my $timeout = AAPP::Config::get('aapp.pluginTimeout') // DEFAULT_HOOK_TIMEOUT;
+            $timeout = DEFAULT_HOOK_TIMEOUT if $timeout !~ /^[0-9]+$/;
             $msg = "no answer within ${timeout}s";
         }
         unlink( $list_f, $do_f );
