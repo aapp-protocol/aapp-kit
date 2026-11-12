@@ -2,6 +2,7 @@
 
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #228 | `Medium` | `PLAN` | 2026-11-12 | 2026-11-12 | `aborted` | Aborted: duplicate of #220 |  |
 | #227 | `Low` | `TEST` | 2026-11-12 | 2026-11-12 | `e73cb7d` | t/core/miniplan.t ends with the run_file line, so it runs alone |  |
 | #226 | `Low` | `CORE` | 2026-11-12 | 2026-11-12 | `c8963ae` | [P-121](P121-perl-setup-and-release.md) - Perl Setup And Release |  |
 | #222 | `Low` | `CORE` | 2026-11-06 | 2026-11-11 | `964e0fb` | [P-154](P154-fix-mini-plan-via-open-plan.md) - Fix Mini Plan Via Open Plan |  |
