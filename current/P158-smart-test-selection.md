@@ -1,8 +1,8 @@
 # 🗺️ Plan P-158: Smart Test Selection
 * **Created:** 2026-11-13 | **Last Refined:** 2026-11-13
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue / Milestone:** Post-`P-111` (Perl port of the kit)
 * **Plan ID:** P-158
-* **Changelog:** Changed: Smart Test Selection
+* **Changelog:** Added: Smart test selection engine (`--plan`, `--changed`, `--task`) using a pre-mapped file-to-test registry and plan/git change tracking
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
@@ -39,60 +39,93 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+**Dependency:** Scheduled **after Group `P-111`** (`P111-perl-port-of-the-kit.md`) completes, so the kit and test suite (`t/core/*.t`, `t/verb/*.t`) are pure Perl without legacy bash-verb split paths.
+
+A full `t/test-run` execution spawns a large number of child processes (Perl workers, `git`, `verb_call`/`lib_call` forks, and `AAPP::TestRepo` pool setup), making inner-loop verification slow during plan execution.
+
+**Goal:** Build a smart test-selection engine in `AAPP::Tests` / `t/test-run` (and `aapp test`) that identifies the minimal set of `.t` files to run based on:
+1. A **pre-mapped file-to-test registry** (`source_file -> [test_selectors]`) as the initial deterministic source of truth.
+2. **Plan-level & task-level file tracking** from the active blueprint (`§4 Target Files`, approved amendments, and task-level new-file declarations).
+3. **Git worktree/branch tracking** (staged, unstaged, and plan-branch commits).
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 Pre-Mapped File-to-Test Registry
+- Maintain an explicit, versioned mapping (e.g. `t/test-map.json` or `lib/AAPP/TestMap.pm`) from repository paths to `t/test-run` selectors (`core/<name>`, `verb/<name>`):
+  - Direct test files (`t/<area>/<name>.t`) implicitly map to `<area>/<name>`.
+  - Library modules (`lib/AAPP/*.pm`, `lib/AAPP/Runner/*.pm`), templates (`templates/*`), and hook modules (`lib/AAPP/Hooks/*.pm`) map to the `.t` files that exercise them.
+  - Special tag `@all` (or `hub: true`) marks core hub files (e.g. `lib/AAPP/Constants.pm`, `lib/AAPP/Paths.pm`, `lib/AAPP/Tests.pm`) that trigger a full suite run.
+- Provide a validation/audit subcommand (`t/test-run --check-map` or `aapp test check-map`) to detect unmapped source files or stale test selectors.
+
+### 2.2 Change-Set Collection Modes
+The engine resolves a deduplicated list of modified/added files from two complementary sources:
+1. **Working Tree & Branch (`--changed`)**:
+   - Unstaged + staged changes in the active checkout (`git diff --name-only`, `git diff --cached --name-only`).
+   - Plan-branch commits since `Base` (`git diff --name-only <base>..HEAD` when in a plan worktree/branch).
+2. **Plan & Amendment Tracking (`--plan <id>`)**:
+   - Parse `§4 ### 📂 Target Files` from `.plans/current/P<num>-<slug>.md`.
+   - Parse approved **amendment requests** (`### Amendments` on standalone plans, or `## 📋 Amendments Ledger` for the plan's member ID in group plans) so newly approved files are included automatically.
+   - Union with `--changed` git files in the plan's worktree.
+3. **Task-Level Selection (`--task <task-id>` or `--task`)**:
+   - Tasks in `§3` that introduce **new files** pre-declare them at the task level (e.g. `[files: path/a, path/b]` or task-scoped target bullets) and register their test mappings in the pre-mapped list before implementation begins.
+   - Running `t/test-run --task <id>` (or `t/test-run --changed` on the task's uncommitted diff) runs only the tests mapped to that task's files, enabling fast per-task verification.
+
+### 2.3 Selection, Pool Pruning & Safety Rules
+- **Resolution:** Map each collected file path through the pre-mapped registry, deduplicate `<area>/<name>` selectors, and pass only those selectors to `AAPP::Tests`—which naturally prunes `AAPP::TestRepo` pool/epoch setup to the union required by the selected tests.
+- **Transparency (`--explain` / `--dry-run`):** Print each selected `.t` file and the exact source file / plan rule that triggered it.
+- **Fail-Closed Fallbacks:**
+  - If any modified file has **no entry** in the pre-mapped registry (and isn't docs-only), warn clearly and either include a configured fallback or require `--allow-unmapped` / fall back to `@all` (configurable).
+  - `aapp done` / release gates continue to require a full test run.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break` (Default)
 - **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Pre-Mapped Registry & Validation
+- [ ] Task 1.1: Define the pre-mapped file-to-test schema (`t/test-map.json`) covering `lib/AAPP/**/*.pm`, `templates/**`, and `t/**/*.t`.
+- [ ] Task 1.2: Implement `AAPP::TestMap` loader, path-to-selector resolver, and `--check-map` audit (detecting unmapped source files or missing `.t` selectors).
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: Plan, Amendment & Git Change Collectors
+- [ ] Task 2.1: Implement Git collector (`git diff` staged, unstaged, and `<base>..HEAD` commits).
+- [ ] Task 2.2: Implement Plan & Amendment collector (parse `§4 Target Files`, approved amendments, and `§3` task-level new-file declarations).
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 3: Runner Integration & Per-Task Workflow
+- [ ] Task 3.1: Add `--changed`, `--plan <id>`, `--task <id>`, and `--explain` flags to `t/test-run` / `AAPP::Tests` and `AAPP::Runner::Test`.
+- [ ] Task 3.2: Enforce unmapped-file / hub-file fallback behavior and verify `AAPP::TestRepo` pool pruning on subset runs.
+
+### Phase 4: Verification & Documentation
+- [ ] Task 4.1: Add unit/integration tests in `t/core/test_map.t` and run full `t/test-run`.
+- [ ] Task 4.2: Update `MANUAL.md`, `CHEATSHEET.md`, `ARCHITECTURE.md`, and `.agents/CODEMAP.md` with smart test selection flags and `t/test-map.json` ownership.
+- [ ] Task 4.3: Verify `CHANGELOG.md` updates and log any out-of-scope findings as issues.
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
-> **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
->
-> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `NEW FILE` -> `t/test-map.json` -> Pre-mapped file-to-test registry mapping kit files to `t/` selectors.
+- [ ] `NEW FILE` -> `lib/AAPP/TestMap.pm` -> Registry loader, plan/amendment/git file collectors, and selector resolver.
+- [ ] `lib/AAPP/Tests.pm` -> Integrate `--changed`, `--plan`, `--task`, `--explain`, and `--check-map` selectors.
+- [ ] `lib/AAPP/Runner/Test.pm` -> Expose smart test selection options through `aapp test`.
+- [ ] `t/test-run` -> Document and pass through new smart selection flags.
+- [ ] `NEW FILE` -> `t/core/test_map.t` -> Tests for registry loading, amendment/task/git collection, and fallback rules.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `.githooks/` -> Hook enforcement logic is out of scope (Pair 5 self-protection).
+- [ ] `lib/AAPP/TestRepo.pm` -> Pool/epoch internals remain unchanged; pruning happens via existing selector filtering.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [ ] **Question 1 (Unmapped File Policy):** When a modified code file is missing from `t/test-map.json`, should smart mode fall back to a full run by default, or fail closed and prompt to add it to `t/test-map.json`?
+* [ ] **Question 2 (Task-Level Declaration Syntax):** Should task-level new files in `§3` use an inline tag (e.g. `[files: path/a, path/b]`) or a structured sub-bullet under the task?
+* [ ] **Question 3 (Registry Format):** Prefer a standalone `t/test-map.json` file or a Perl module (`lib/AAPP/TestMapData.pm`)? (JSON is easy to inspect/edit; a Perl hash avoids JSON parsing overhead in `t/test-run`.)
 
 ---
 
