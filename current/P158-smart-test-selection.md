@@ -76,7 +76,14 @@ Selectors follow `t/test-run`'s bareword modifier/selector style (no `--` flags)
 4. **`explain <selector>`** (dry-run):
    - Prints each selected `.t` file and the exact modified/staged/plan file that triggered it.
 
-### 2.3 Selection, Core Isolation & Fail-Closed Rules
+### 2.3 Traditional vs. Smart Switch (Kit-Repo Local)
+Because `t/test-run` tests the kit itself (not shipped to adopter repos), the mode switch is scoped to this repository:
+- **Repo-local config (`git config aapp.testSelection`):** `traditional` (default) | `smart` (same local pattern as `aapp.testMode` and `aapp.testWorkers`).
+  - `traditional`: `t/test-run` runs the full suite (or manual selectors with the existing "non-core runs all `core`" rule).
+  - `smart`: `t/test-run` without manual selectors defaults to smart selection (`changed`), bypasses automatic `core` escalation, and enforces the fail-closed map check.
+- **CLI bareword overrides:** `smart` (or `staged` / `changed` / `plan [<id>]`) runs smart mode regardless of config; `full` forces a traditional full run regardless of config (used by `aapp done`, CI, or manual verification).
+
+### 2.4 Selection, Core Isolation & Fail-Closed Rules
 - **No `core` escalation in smart mode:** Unlike manual selectors, `staged`, `changed`, and `plan` run **only** the mapped `.t` files (`core/` or `verb/`), bypassing the default "any non-core selection runs all `core` tests" rule.
 - **Pool pruning:** `AAPP::Tests` builds only the `AAPP::TestRepo` epochs/pools required by the selected `.t` files.
 - **Fail-closed on unmapped or missing tests:**
@@ -101,7 +108,7 @@ Selectors follow `t/test-run`'s bareword modifier/selector style (no `--` flags)
 - [ ] Task 2.2: Implement Plan & Amendment collector for `plan [<id>]` (`§4 Target Files` + approved amendments).
 
 ### Phase 3: Runner Integration & Fail-Closed Enforcement
-- [ ] Task 3.1: Add bareword `staged`, `changed`, `plan [<id>]`, `explain`, and `check-map` tokens to `t/test-run` / `AAPP::Tests` and `AAPP::Runner::Test`, bypassing automatic `core` escalation in smart mode.
+- [ ] Task 3.1: Add repo-local `aapp.testSelection` (`traditional` | `smart`) switch and bareword `smart`, `full`, `staged`, `changed`, `plan [<id>]`, `explain`, and `check-map` tokens to `t/test-run` / `AAPP::Tests`, bypassing automatic `core` escalation in smart mode.
 - [ ] Task 3.2: Enforce fail-closed exit on unmapped code/contract files or missing `.t` targets, naming the offending file(s), and verify `AAPP::TestRepo` pool pruning on subset runs.
 
 ### Phase 4: Verification & Documentation
