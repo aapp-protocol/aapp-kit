@@ -8,11 +8,11 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `6b42dc3` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P157 (plan/P157-remaining-git-calls-via-accessors)
 * **Group:** P-111
-* **Commits:** `fed089e` (plan/P157-remaining-git-calls-via-accessors), `c304ae8` (plan/P157-remaining-git-calls-via-accessors), `2c6fa7f` (plan/P157-remaining-git-calls-via-accessors), `e289031` (plan/P157-remaining-git-calls-via-accessors)
+* **Commits:** `9b45018` (feature/perl-port-of-the-kit)
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -116,6 +116,7 @@ P-155 gave each git question one accessor and moved its own Target Files onto th
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-13:** Plan implementation completed and archived to done/.
 * **2026-11-12:** Plan frozen and activated into ⚡ In Development via freeze-start.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-12:** Drafted from #229: the sites outside P-155 onto its accessors, and a source scan for every module.

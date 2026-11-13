@@ -2,6 +2,7 @@
 
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #229 | `Low` | `PERF` | 2026-11-12 | 2026-11-13 | `9b45018` | [P-157](P157-remaining-git-calls-via-accessors.md) - Remaining Git Calls Via Accessors |  |
 | #209 | `Low` | `HOOK` | 2026-10-31 | 2026-11-12 | `6b42dc3` | [P-155](P155-one-git-call-per-question.md) - One Git Call Per Question |  |
 | #228 | `Medium` | `PLAN` | 2026-11-12 | 2026-11-12 | `aborted` | Aborted: duplicate of #220 |  |
 | #227 | `Low` | `TEST` | 2026-11-12 | 2026-11-12 | `e73cb7d` | t/core/miniplan.t ends with the run_file line, so it runs alone |  |

@@ -3,6 +3,7 @@
 ## 🏷️ Shipped Releases
 | Release | Release Date | Tag Ledger | Plans | Issues | Verification Commit | Impact Summary |
 | :--- | :--- | :--- | :---: | :---: | :--- | :--- |
+| 2026-11-13 | `P-157` | [`P157-remaining-git-calls-via-accessors.md`](P157-remaining-git-calls-via-accessors.md) | #229 | `9b45018` | Remaining Git Calls Via Accessors |
 | 2026-11-12 | `P-155` | [`P155-one-git-call-per-question.md`](P155-one-git-call-per-question.md) | none | `6b42dc3` | One Git Call Per Question |
 | 2026-11-12 | `P-121` | [`P121-perl-setup-and-release.md`](P121-perl-setup-and-release.md) | none | `c8963ae` | Perl Setup And Release |
 | 2026-11-11 | `P-154` | [`P154-fix-mini-plan-via-open-plan.md`](P154-fix-mini-plan-via-open-plan.md) | #222 | `964e0fb` | Fix Mini Plan Via Open Plan |
