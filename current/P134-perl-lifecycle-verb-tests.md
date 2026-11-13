@@ -78,7 +78,7 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 0: Engine
-- [ ] Task 0.0: Baseline: wall, CPU and process count of the full run, the core, `verb` and each existing file, before any engine change (§2.7), in §6; taken again on the kit after P-155 and P-157, and the before and after engines compared on the same kit commit.
+- [x] Task 0.0: Baseline: wall, CPU and process count of the full run, the core, `verb` and each existing file, before any engine change (§2.7), in §6; taken again on the kit after P-155 and P-157, and the before and after engines compared on the same kit commit.
 - [ ] Task 0.1: The action worker, checks waiting for snapshots and `%NEEDS` (§2.10), the `t/verb/plan/*.t` selection (§2.1), the action modules' loading (§2.11) and a file run alone with `perl -Ilib` (§2.10), with their tests in `t/core/test_engine.t` and lines in `lib/docs/core/test_engine.md`; the baseline measured again and compared in §6.
 
 ### Phase 1: Salvage inventory
@@ -179,6 +179,7 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 
 ## 📦 6. Change Log & Refinement History
 * **2026-11-13:** Plan frozen and activated into ⚡ In Development via freeze-start.
+* **2026-11-13 baseline on the lean kit (Task 0.0, `9b45018`, after P-155 and P-157, before the engine change):** full run 438 tests, 30.4 s wall, 159 s CPU, 24.1k processes; core 402 tests, 24.5 s, 143 s, 21.4k; `verb` 29.4 s, 157 s, 24.1k; each file alone (wall / CPU / processes): `core/integrate` 18.0 / 12.9 / 3216, `core/install` 13.5 / 13.9 / 4039, `core/hooks` 7.9 / 4.8 / 1479, `core/pre-commit` 7.8 / 8.0 / 2014, `core/event_telemetry` 5.8 / 6.0 / 1447, `core/worktree_hooks` 5.5 / 5.6 / 1149, `verb/review` 3.9 / 4.0 / 811, `verb/pickup` 3.7 / 3.7 / 875, `verb/plan_restore` 3.6 / 3.7 / 771, the other 28 files 0.1–3.8 s each.
 * **2026-11-12 baseline (Task 0.0, before the engine change; 12 CPUs, default workers; processes = `/proc/stat` forks):**
   - Full run (`t/test-run quiet`, 423 tests, 35 files): 34.1–39.7 s wall, 200–214 s CPU, 34.3k processes.
   - Core (`core`, 387 tests, 31 files): 24.0 s wall, 136 s CPU, 30.2k processes.
