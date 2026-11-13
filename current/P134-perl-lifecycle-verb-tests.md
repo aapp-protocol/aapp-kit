@@ -88,8 +88,8 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 - [x] Task 2.1: `status`, `help`, `plan status`; one verb per commit; each file measured.
 
 ### Phase 3: Plan lifecycle verbs
-- [ ] Task 3.1: `draft`, `tdd`, `freeze`, `freeze-start`, `active`.
-- [ ] Task 3.2: `start`, `done`.
+- [x] Task 3.1: `draft`, `tdd`, `freeze`, `freeze-start`, `active`.
+- [x] Task 3.2: `start`, `done`.
 - [ ] Task 3.3: `commit`, `rename`, `block`, `unblock`, `closes`, `join`, `leave`, `amend`, `abort`, `conflict-check`, `conflict-free`, `queue`, `rebase`.
 - [ ] Task 3.4: P-130's checks (§2.7) in their verb files, with their contract lines.
 
@@ -191,6 +191,8 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 * **2026-11-13 `tdd` (`38f0f09`):** `t/verb/plan/tdd.t` 9 checks over A020–A025: alone 2.5 s wall, 2.6 s CPU, 571 processes, against the whole `tests/verbs/tdd.sh` 3.9 s, 4.0 s, 2178; its 4 `done` gates stay in `tdd.sh` (2.9 s, 1650) until `done`'s E6 chain.
 * **2026-11-13 `freeze` (`340d379`):** `t/verb/plan/freeze.t` 11 checks over A037–A039, A041: alone 5.8 s wall, 6.0 s CPU, 1273 processes, against `tests/verbs/freeze.sh` 5.9 s, 6.0 s, 3246. E1 drafts take IDs above every plan present (Pool K seeds P-50–P-61).
 * **2026-11-13 `freeze-start`, `active` (`76ba59e`):** E2 actions A049, A050: `freeze-start.t` 7 checks alone 2.9 s, 2.9 s, 659 against 4.5 s, 4.6 s, 2619; `active.t` 6 checks alone 1.6 s, 1.6 s, 428 against 2.1 s, 2.2 s, 1149. Full runs: Perl 45 files 535 tests 43.6 s wall; bash 31 suites 448 tests.
+* **2026-11-13 `start` (`71cec28`):** `t/verb/plan/start.t` 32 checks over E2 A045–A048, A052, A053 (seeded P-1, P-3, P-4), E3 A060, A082, A083 and E4 A070–A072 (seeded groups): alone 14.8 s wall, 15.3 s CPU, 2929 processes, against `start.sh`, `start.worktree.sh`, `start.group.sh` 37.0 s, 37.9 s, 19833.
+* **2026-11-13 `done` (`9f7f958`, `a615201`, `d9f1f4f`):** `t/verb/plan/done.t` 45 checks and `tdd.t`'s 4 done gates over E6 A100–A102, A105–A113: `done.t` alone 53.1 s wall, 54.8 s CPU, 10418 processes, against the four `done*.sh` 87.6 s, 89.8 s, 49329. Full runs: Perl 47 files 616 tests 102.0 s wall, 207.9 s CPU, the action chain (66 actions, one worker) 101.0 s of it; bash 23 suites 367 tests 45 s. The serial chain is now the run's critical path (Task 4.1).
 * **2026-11-12 baseline (Task 0.0, before the engine change; 12 CPUs, default workers; processes = `/proc/stat` forks):**
   - Full run (`t/test-run quiet`, 423 tests, 35 files): 34.1–39.7 s wall, 200–214 s CPU, 34.3k processes.
   - Core (`core`, 387 tests, 31 files): 24.0 s wall, 136 s CPU, 30.2k processes.
