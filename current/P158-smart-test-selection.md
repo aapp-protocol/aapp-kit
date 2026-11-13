@@ -2,7 +2,7 @@
 * **Created:** 2026-11-13 | **Last Refined:** 2026-11-13
 * **Target Issue / Milestone:** Post-`P-111` (Perl port of the kit)
 * **Plan ID:** P-158
-* **Changelog:** Added: Smart test selection engine (`--plan`, `--changed`, `--task`) using a pre-mapped file-to-test registry and plan/git change tracking
+* **Changelog:** Added: Smart test selection (`staged`, `changed`, `plan`) using a pre-mapped file-to-test registry, `use` cross-check, and plan/git tracking
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
@@ -43,40 +43,45 @@
 
 A full `t/test-run` execution spawns a large number of child processes (Perl workers, `git`, `verb_call`/`lib_call` forks, and `AAPP::TestRepo` pool setup), making inner-loop verification slow during plan execution.
 
-**Goal:** Build a smart test-selection engine in `AAPP::Tests` / `t/test-run` (and `aapp test`) that identifies the minimal set of `.t` files to run based on:
-1. A **pre-mapped file-to-test registry** (`source_file -> [test_selectors]`) as the initial deterministic source of truth.
-2. **Plan-level & task-level file tracking** from the active blueprint (`§4 Target Files`, approved amendments, and task-level new-file declarations).
-3. **Git worktree/branch tracking** (staged, unstaged, and plan-branch commits).
+**Goal:** Build a smart test-selection engine in `AAPP::Tests` / `t/test-run` (and `aapp test`) using the kit's bareword CLI grammar (no `--` flags) that identifies the minimal set of `.t` files to run based on:
+1. A **pre-mapped file-to-test registry** (`source_file -> [test_selectors]`) covering modules, contracts (`lib/docs/core`, `lib/docs/verbs`), templates, and hooks, paired with a `use AAPP::...` static cross-check to prevent drift.
+2. **Plan & amendment tracking** from the active blueprint (`§4 Target Files` and approved amendment requests).
+3. **Git worktree/branch tracking** (`staged` for per-task `microcommits`, `changed` for working tree + branch commits).
 
 ---
 
 ## 2. Technical Blueprint
 
-### 2.1 Pre-Mapped File-to-Test Registry
-- Maintain an explicit, versioned mapping (e.g. `t/test-map.json` or `lib/AAPP/TestMap.pm`) from repository paths to `t/test-run` selectors (`core/<name>`, `verb/<name>`):
+### 2.1 Pre-Mapped File-to-Test Registry & `use` Cross-Check
+- Maintain an explicit, versioned mapping (e.g. `t/test-map.json` or `lib/AAPP/TestMapData.pm`) from repository paths to `t/test-run` selectors (`core/<name>`, `verb/<name>`):
   - Direct test files (`t/<area>/<name>.t`) implicitly map to `<area>/<name>`.
-  - Library modules (`lib/AAPP/*.pm`, `lib/AAPP/Runner/*.pm`), templates (`templates/*`), and hook modules (`lib/AAPP/Hooks/*.pm`) map to the `.t` files that exercise them.
-  - Special tag `@all` (or `hub: true`) marks core hub files (e.g. `lib/AAPP/Constants.pm`, `lib/AAPP/Paths.pm`, `lib/AAPP/Tests.pm`) that trigger a full suite run.
-- Provide a validation/audit subcommand (`t/test-run --check-map` or `aapp test check-map`) to detect unmapped source files or stale test selectors.
+  - Library modules (`lib/AAPP/*.pm`, `lib/AAPP/Runner/*.pm`, `lib/AAPP/Hooks/*.pm`) and `templates/*` map to the `.t` files that exercise them.
+  - **Contract files (`lib/docs/core/*`, `lib/docs/verbs/*`)** map to all tests derived from that contract, so any contract change automatically pulls in downstream tests.
+  - Special tag `@all` marks core hub files (e.g. `lib/AAPP/Constants.pm`, `lib/AAPP/Paths.pm`, `lib/AAPP/Tests.pm`) that trigger a full suite run.
+- **`check-map` audit (`t/test-run check-map`):**
+  - Verifies every `.pm`, contract, and template file has a map entry and every mapped selector points to an existing `.t` file.
+  - Cross-checks `use AAPP::...` / `require AAPP::...` imports in `lib/AAPP/**/*.pm` and `t/**/*.t` against the registry to flag missing transitive mappings (drift detection).
 
-### 2.2 Change-Set Collection Modes
-The engine resolves a deduplicated list of modified/added files from two complementary sources:
-1. **Working Tree & Branch (`--changed`)**:
-   - Unstaged + staged changes in the active checkout (`git diff --name-only`, `git diff --cached --name-only`).
-   - Plan-branch commits since `Base` (`git diff --name-only <base>..HEAD` when in a plan worktree/branch).
-2. **Plan & Amendment Tracking (`--plan <id>`)**:
-   - Parse `§4 ### 📂 Target Files` from `.plans/current/P<num>-<slug>.md`.
-   - Parse approved **amendment requests** (`### Amendments` on standalone plans, or `## 📋 Amendments Ledger` for the plan's member ID in group plans) so newly approved files are included automatically.
-   - Union with `--changed` git files in the plan's worktree.
-3. **Task-Level Selection (`--task <task-id>` or `--task`)**:
-   - Tasks in `§3` that introduce **new files** pre-declare them at the task level (e.g. `[files: path/a, path/b]` or task-scoped target bullets) and register their test mappings in the pre-mapped list before implementation begins.
-   - Running `t/test-run --task <id>` (or `t/test-run --changed` on the task's uncommitted diff) runs only the tests mapped to that task's files, enabling fast per-task verification.
+### 2.2 Change-Set Collection Modes (Bareword Grammar)
+Selectors follow `t/test-run`'s bareword modifier/selector style (no `--` flags):
+1. **`staged`** (per-task `microcommits` inner loop):
+   - Reads `git diff --cached --name-only` (including newly staged files).
+   - Runs only the tests mapped to staged files—giving exact per-task scoping without extra `§3` task-tag syntax.
+2. **`changed`** (working tree + branch):
+   - Reads unstaged + staged changes (`git diff --name-only`, `git diff --cached --name-only`) plus plan-branch commits since `Base` (`git diff --name-only <base>..HEAD`).
+3. **`plan [<id>]`** (full plan blast radius):
+   - Parses `§4 ### 📂 Target Files` from `.plans/current/P<num>-<slug>.md`.
+   - Parses approved **amendment requests** (`### Amendments` on standalone plans, or `## 📋 Amendments Ledger` for the plan's member ID in group plans) so newly approved files are included automatically.
+   - Unions with `changed` git files in the plan's worktree.
+4. **`explain <selector>`** (dry-run):
+   - Prints each selected `.t` file and the exact modified/staged/plan file that triggered it.
 
-### 2.3 Selection, Pool Pruning & Safety Rules
-- **Resolution:** Map each collected file path through the pre-mapped registry, deduplicate `<area>/<name>` selectors, and pass only those selectors to `AAPP::Tests`—which naturally prunes `AAPP::TestRepo` pool/epoch setup to the union required by the selected tests.
-- **Transparency (`--explain` / `--dry-run`):** Print each selected `.t` file and the exact source file / plan rule that triggered it.
-- **Fail-Closed Fallbacks:**
-  - If any modified file has **no entry** in the pre-mapped registry (and isn't docs-only), warn clearly and either include a configured fallback or require `--allow-unmapped` / fall back to `@all` (configurable).
+### 2.3 Selection, Core Isolation & Fail-Closed Rules
+- **No `core` escalation in smart mode:** Unlike manual selectors, `staged`, `changed`, and `plan` run **only** the mapped `.t` files (`core/` or `verb/`), bypassing the default "any non-core selection runs all `core` tests" rule.
+- **Pool pruning:** `AAPP::Tests` builds only the `AAPP::TestRepo` epochs/pools required by the selected `.t` files.
+- **Fail-closed on unmapped or missing tests:**
+  - If any staged/modified `.pm`, contract, or code file has **no entry** in the registry—or if a mapped `.t` file does not exist on disk—`t/test-run` **exits with a failure** and names the exact unmapped/missing file(s) so drift and untested new modules are caught immediately.
+  - Non-code docs outside `lib/docs/` (e.g. `README.md`, `CHANGELOG.md`, `.plans/*`) are ignored by the code-coverage requirement.
   - `aapp done` / release gates continue to require a full test run.
 
 ### 🔄 Migration & Compatibility Strategy
@@ -87,21 +92,21 @@ The engine resolves a deduplicated list of modified/added files from two complem
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 
-### Phase 1: Pre-Mapped Registry & Validation
-- [ ] Task 1.1: Define the pre-mapped file-to-test schema (`t/test-map.json`) covering `lib/AAPP/**/*.pm`, `templates/**`, and `t/**/*.t`.
-- [ ] Task 1.2: Implement `AAPP::TestMap` loader, path-to-selector resolver, and `--check-map` audit (detecting unmapped source files or missing `.t` selectors).
+### Phase 1: Pre-Mapped Registry & `use` Cross-Check
+- [ ] Task 1.1: Define the pre-mapped file-to-test registry covering `lib/AAPP/**/*.pm`, `lib/docs/**`, `templates/**`, and `t/**/*.t`.
+- [ ] Task 1.2: Implement `AAPP::TestMap` loader, path-to-selector resolver, and `check-map` audit (unmapped files, stale selectors, and `use AAPP::...` import cross-check).
 
 ### Phase 2: Plan, Amendment & Git Change Collectors
-- [ ] Task 2.1: Implement Git collector (`git diff` staged, unstaged, and `<base>..HEAD` commits).
-- [ ] Task 2.2: Implement Plan & Amendment collector (parse `§4 Target Files`, approved amendments, and `§3` task-level new-file declarations).
+- [ ] Task 2.1: Implement Git collectors for `staged` (`git diff --cached --name-only`) and `changed` (unstaged, staged, and `<base>..HEAD` commits).
+- [ ] Task 2.2: Implement Plan & Amendment collector for `plan [<id>]` (`§4 Target Files` + approved amendments).
 
-### Phase 3: Runner Integration & Per-Task Workflow
-- [ ] Task 3.1: Add `--changed`, `--plan <id>`, `--task <id>`, and `--explain` flags to `t/test-run` / `AAPP::Tests` and `AAPP::Runner::Test`.
-- [ ] Task 3.2: Enforce unmapped-file / hub-file fallback behavior and verify `AAPP::TestRepo` pool pruning on subset runs.
+### Phase 3: Runner Integration & Fail-Closed Enforcement
+- [ ] Task 3.1: Add bareword `staged`, `changed`, `plan [<id>]`, `explain`, and `check-map` tokens to `t/test-run` / `AAPP::Tests` and `AAPP::Runner::Test`, bypassing automatic `core` escalation in smart mode.
+- [ ] Task 3.2: Enforce fail-closed exit on unmapped code/contract files or missing `.t` targets, naming the offending file(s), and verify `AAPP::TestRepo` pool pruning on subset runs.
 
 ### Phase 4: Verification & Documentation
 - [ ] Task 4.1: Add unit/integration tests in `t/core/test_map.t` and run full `t/test-run`.
-- [ ] Task 4.2: Update `MANUAL.md`, `CHEATSHEET.md`, `ARCHITECTURE.md`, and `.agents/CODEMAP.md` with smart test selection flags and `t/test-map.json` ownership.
+- [ ] Task 4.2: Update `MANUAL.md`, `CHEATSHEET.md`, `ARCHITECTURE.md`, and `.agents/CODEMAP.md` with smart test selection barewords and registry ownership.
 - [ ] Task 4.3: Verify `CHANGELOG.md` updates and log any out-of-scope findings as issues.
 
 ---
@@ -109,12 +114,12 @@ The engine resolves a deduplicated list of modified/added files from two complem
 ## 💥 4. Blast Radius & System Boundaries
 
 ### 📂 Target Files (Modifications & Additions)
-- [ ] `NEW FILE` -> `t/test-map.json` -> Pre-mapped file-to-test registry mapping kit files to `t/` selectors.
-- [ ] `NEW FILE` -> `lib/AAPP/TestMap.pm` -> Registry loader, plan/amendment/git file collectors, and selector resolver.
-- [ ] `lib/AAPP/Tests.pm` -> Integrate `--changed`, `--plan`, `--task`, `--explain`, and `--check-map` selectors.
-- [ ] `lib/AAPP/Runner/Test.pm` -> Expose smart test selection options through `aapp test`.
-- [ ] `t/test-run` -> Document and pass through new smart selection flags.
-- [ ] `NEW FILE` -> `t/core/test_map.t` -> Tests for registry loading, amendment/task/git collection, and fallback rules.
+- [ ] `NEW FILE` -> `t/test-map.json` -> Pre-mapped file-to-test registry mapping kit files and contracts to `t/` selectors.
+- [ ] `NEW FILE` -> `lib/AAPP/TestMap.pm` -> Registry loader, `use AAPP::...` cross-check, `staged`/`changed`/`plan` collectors, and resolver.
+- [ ] `lib/AAPP/Tests.pm` -> Integrate `staged`, `changed`, `plan`, `explain`, and `check-map` barewords and disable `core` escalation in smart mode.
+- [ ] `lib/AAPP/Runner/Test.pm` -> Expose smart test selection barewords through `aapp test`.
+- [ ] `t/test-run` -> Document and pass through new bareword selectors.
+- [ ] `NEW FILE` -> `t/core/test_map.t` -> Tests for registry loading, `use` cross-check, `staged`/`changed`/`plan` collection, and fail-closed unmapped exits.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `.githooks/` -> Hook enforcement logic is out of scope (Pair 5 self-protection).
@@ -123,9 +128,7 @@ The engine resolves a deduplicated list of modified/added files from two complem
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Question 1 (Unmapped File Policy):** When a modified code file is missing from `t/test-map.json`, should smart mode fall back to a full run by default, or fail closed and prompt to add it to `t/test-map.json`?
-* [ ] **Question 2 (Task-Level Declaration Syntax):** Should task-level new files in `§3` use an inline tag (e.g. `[files: path/a, path/b]`) or a structured sub-bullet under the task?
-* [ ] **Question 3 (Registry Format):** Prefer a standalone `t/test-map.json` file or a Perl module (`lib/AAPP/TestMapData.pm`)? (JSON is easy to inspect/edit; a Perl hash avoids JSON parsing overhead in `t/test-run`.)
+* [ ] **Question 1 (Registry Format):** Prefer a standalone `t/test-map.json` file or a Perl module (`lib/AAPP/TestMapData.pm`)? (JSON is easy to inspect/edit; a Perl hash avoids JSON parsing overhead in `t/test-run`.)
 
 ---
 
