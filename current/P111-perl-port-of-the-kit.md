@@ -506,7 +506,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R196** 2026-11-13 · P-134 · `lib/docs/verbs/done.md` · P-134 deletes tests/verbs/done*.sh: the contract's test lines point at t/verb/plan/<word>.t instead (P-147 merges them into plan.md later) · for P-147 — approved (Lorand Veres)
 - **R197** 2026-11-13 · P-134 · `lib/docs/verbs/active.md` · P-134 deletes tests/verbs/active*.sh: the contract's test lines point at t/verb/plan/<word>.t instead (P-147 merges them into plan.md later) · for P-147 — approved (Lorand Veres)
 - **R198** 2026-11-13 · P-134 · `lib/docs/verbs/plan-status.md` · P-134 deletes tests/verbs/plan-status*.sh: the contract's test lines point at t/verb/plan/<word>.t instead (P-147 merges them into plan.md later) · for P-147 — approved (Lorand Veres)
-- **R199** 2026-11-13 · P-134 · `t/verb/plan.t` · the bare plan switchboard's two checks move from tests/verbs/plan.sh to their own file — pending
+- **R199** 2026-11-13 · P-134 · `t/verb/plan.t` · the bare plan switchboard's two checks move from tests/verbs/plan.sh to their own file — approved (Lorand Veres)
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
