@@ -500,6 +500,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R190** 2026-11-12 · P-155 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · CODEMAP: AAPP::Paths (git_dir_of, buffer_path, exclude_path, current_branch, branch_of, git_show_many), AAPP::Config (git_get, git_get_all, add, override, remotes, remote_url) and AAPP::State (refs_present, ref_exists, worktrees): one accessor per git question (P-155 §2.2) — applied
 - **R191** 2026-11-13 · P-134 · `lib/docs/verbs/draft.md` · P-134 deletes tests/verbs/draft*.sh: the contract's test lines point at t/verb/plan/<word>.t instead (P-147 merges them into plan.md later) · for P-147 — pending
 - **R192** 2026-11-13 · P-134 · `lib/docs/verbs/tdd.md` · P-134 deletes tests/verbs/tdd*.sh: the contract's test lines point at t/verb/plan/<word>.t instead (P-147 merges them into plan.md later) · for P-147 — pending
+- **R193** 2026-11-13 · P-134 · `lib/docs/verbs/freeze.md` · P-134 deletes tests/verbs/freeze*.sh: the contract's test lines point at t/verb/plan/<word>.t instead (P-147 merges them into plan.md later) · for P-147 — pending
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
