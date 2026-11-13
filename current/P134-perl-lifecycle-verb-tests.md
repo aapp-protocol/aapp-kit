@@ -188,6 +188,9 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 * **2026-11-13 `help` (`be7108d`):** `t/verb/help.t` 7 checks over one CLI capture (A004): alone 1.4 s wall, 349 processes, against `tests/verbs/help.sh` 2.1 s, 1594.
 * **2026-11-13 `plan status` (`4450ff9`):** `t/verb/plan/status.t` 4 checks over A002: alone 1.9 s wall, 1.9 s CPU, 393 processes, against `tests/verbs/plan-status.sh` 2.4 s, 2.4 s, 1337.
 * **2026-11-13 `draft` (`a78d522`):** `t/verb/plan/draft.t` 19 checks over 8 E1 actions on the prepared repository (Pool L, I): alone 4.6 s wall, 4.9 s CPU, 992 processes (the prepared repository's build included), against `tests/verbs/draft.sh` 13.9 s, 14.2 s, 8070.
+* **2026-11-13 `tdd` (`38f0f09`):** `t/verb/plan/tdd.t` 9 checks over A020–A025: alone 2.5 s wall, 2.6 s CPU, 571 processes, against the whole `tests/verbs/tdd.sh` 3.9 s, 4.0 s, 2178; its 4 `done` gates stay in `tdd.sh` (2.9 s, 1650) until `done`'s E6 chain.
+* **2026-11-13 `freeze` (`340d379`):** `t/verb/plan/freeze.t` 11 checks over A037–A039, A041: alone 5.8 s wall, 6.0 s CPU, 1273 processes, against `tests/verbs/freeze.sh` 5.9 s, 6.0 s, 3246. E1 drafts take IDs above every plan present (Pool K seeds P-50–P-61).
+* **2026-11-13 `freeze-start`, `active` (`76ba59e`):** E2 actions A049, A050: `freeze-start.t` 7 checks alone 2.9 s, 2.9 s, 659 against 4.5 s, 4.6 s, 2619; `active.t` 6 checks alone 1.6 s, 1.6 s, 428 against 2.1 s, 2.2 s, 1149. Full runs: Perl 45 files 535 tests 43.6 s wall; bash 31 suites 448 tests.
 * **2026-11-12 baseline (Task 0.0, before the engine change; 12 CPUs, default workers; processes = `/proc/stat` forks):**
   - Full run (`t/test-run quiet`, 423 tests, 35 files): 34.1–39.7 s wall, 200–214 s CPU, 34.3k processes.
   - Core (`core`, 387 tests, 31 files): 24.0 s wall, 136 s CPU, 30.2k processes.
