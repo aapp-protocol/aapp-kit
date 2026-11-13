@@ -77,7 +77,7 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 0: Engine
-- [ ] Task 0.0: Baseline: wall, CPU and process count of the full run, the core, `verb` and each existing file, before any engine change (§2.7), in §6.
+- [ ] Task 0.0: Baseline: wall, CPU and process count of the full run, the core, `verb` and each existing file, before any engine change (§2.7), in §6; taken again on the kit after P-155 and P-157, and the before and after engines compared on the same kit commit.
 - [ ] Task 0.1: The action worker, checks waiting for snapshots and `%NEEDS` (§2.10), the `t/verb/plan/*.t` selection (§2.1), the action modules' loading (§2.11) and a file run alone with `perl -Ilib` (§2.10), with their tests in `t/core/test_engine.t` and lines in `lib/docs/core/test_engine.md`; the baseline measured again and compared in §6.
 
 ### Phase 1: Salvage inventory
