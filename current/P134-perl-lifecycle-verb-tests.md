@@ -187,6 +187,7 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 * **2026-11-13 `status` (`974ff56`):** `t/verb/status.t` 29 checks over 20 E0 actions (one `aapp init`, 19 edge scenarios, DEV-1): alone 6.1 s wall, 6.3 s CPU, 1160 processes, against `tests/verbs/status.sh` 13.5 s, 14.0 s, 7523; the action chain runs in 6–9 s.
 * **2026-11-13 `help` (`be7108d`):** `t/verb/help.t` 7 checks over one CLI capture (A004): alone 1.4 s wall, 349 processes, against `tests/verbs/help.sh` 2.1 s, 1594.
 * **2026-11-13 `plan status` (`4450ff9`):** `t/verb/plan/status.t` 4 checks over A002: alone 1.9 s wall, 1.9 s CPU, 393 processes, against `tests/verbs/plan-status.sh` 2.4 s, 2.4 s, 1337.
+* **2026-11-13 `draft` (`a78d522`):** `t/verb/plan/draft.t` 19 checks over 8 E1 actions on the prepared repository (Pool L, I): alone 4.6 s wall, 4.9 s CPU, 992 processes (the prepared repository's build included), against `tests/verbs/draft.sh` 13.9 s, 14.2 s, 8070.
 * **2026-11-12 baseline (Task 0.0, before the engine change; 12 CPUs, default workers; processes = `/proc/stat` forks):**
   - Full run (`t/test-run quiet`, 423 tests, 35 files): 34.1–39.7 s wall, 200–214 s CPU, 34.3k processes.
   - Core (`core`, 387 tests, 31 files): 24.0 s wall, 136 s CPU, 30.2k processes.
