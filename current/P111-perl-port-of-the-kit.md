@@ -503,6 +503,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R193** 2026-11-13 · P-134 · `lib/docs/verbs/freeze.md` · P-134 deletes tests/verbs/freeze*.sh: the contract's test lines point at t/verb/plan/<word>.t instead (P-147 merges them into plan.md later) · for P-147 — pending
 - **R194** 2026-11-13 · P-134 · `lib/docs/verbs/freeze-start.md` · P-134 deletes tests/verbs/freeze-start*.sh: the contract's test lines point at t/verb/plan/<word>.t instead (P-147 merges them into plan.md later) · for P-147 — pending
 - **R195** 2026-11-13 · P-134 · `lib/docs/verbs/start.md` · P-134 deletes tests/verbs/start*.sh: the contract's test lines point at t/verb/plan/<word>.t instead (P-147 merges them into plan.md later) · for P-147 — pending
+- **R196** 2026-11-13 · P-134 · `lib/docs/verbs/done.md` · P-134 deletes tests/verbs/done*.sh: the contract's test lines point at t/verb/plan/<word>.t instead (P-147 merges them into plan.md later) · for P-147 — pending
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
