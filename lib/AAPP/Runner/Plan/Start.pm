@@ -114,7 +114,7 @@ sub in_place
         return RETURN_ERROR;
     }
     my $sha = AAPP::Plan::short_sha('HEAD') // 'none';
-    my $br  = AAPP::Plan::git_out( 'rev-parse', '--abbrev-ref', 'HEAD' );
+    my $br  = AAPP::Paths::current_branch() // '';
     $br = 'detached' if $br eq '' || $br eq 'HEAD';
     AAPP::Plan::write_plan_base( $pf, "`$sha` ($br)" );
     if ( AAPP::Plan::set_status( $pf, 'in-development' ) != RETURN_OK ) {

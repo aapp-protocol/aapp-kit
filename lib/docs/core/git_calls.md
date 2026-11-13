@@ -8,4 +8,5 @@ Run: `t/test-run git_calls`
 - `t/core/git_calls.t::test_pre_commit_asks_once_per_question` -> the pre-commit hook asks no banned question and no read-only one twice, and starts as many git processes for five staged files as for one
 - `t/core/git_calls.t::test_commit_msg_and_post_commit` -> the commit-msg hook (comments stripped in Perl, no `git stripspace`) and the post-commit hook ask no banned question and no read-only one twice
 - `t/core/git_calls.t::test_write_guard_inside_the_checkout` -> the write guard checks a file of the current checkout without a banned or repeated question, and with no `rev-parse` for the target
+- `t/core/git_calls.t::test_no_module_asks_banned_questions` -> no module under `lib/AAPP/` runs a banned git form in its source; the one exception is `AAPP::State`'s id counters, read fresh under their lock (F20)
 - `t/core/git_calls.t::test_init_of_a_new_repository` -> `init` of a new repository asks no banned question and no read-only one twice

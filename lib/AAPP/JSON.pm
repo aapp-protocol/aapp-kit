@@ -601,13 +601,10 @@ sub json_local_path
 sub remote_json
 {
     my $name = AAPP::Config::get('aapp.remote') // DEFAULT_REMOTE;
-    my $root = AAPP::Paths::resolve()->{root};
-    my @at   = defined $root ? ( '-C', $root ) : ();
-    my ( $ok, $url ) = AAPP::Paths::git_capture( @at, 'remote', 'get-url', $name );
-    if ( !$ok || $url eq '' ) {
+    my $url = AAPP::Config::remote_url($name) // '';
+    if ( $url eq '' ) {
         return 'null';
     }
-    chomp($url);
     if ( $url =~ m{^https?://[^/]*\@} ) {
         $url =~ s{^(https?://)[^/@]*\@}{$1};
     } elsif ( $url =~ m{://[^/]*:[^/]*\@} ) {
@@ -626,14 +623,8 @@ sub repository_json
         return ( RETURN_ERROR, undef );
     }
     my $root   = AAPP::Paths::resolve()->{root};
-    my $branch = '';
-    if ( defined $root ) {
-        my ( $ok, $out ) = AAPP::Paths::git_capture( '-C', $root, 'symbolic-ref', '--short', '-q', 'HEAD' );
-        if ($ok) {
-            $branch = $out;
-            chomp($branch);
-        }
-    }
+    my $branch = AAPP::Paths::current_branch() // '';
+    $branch = '' if $branch eq 'HEAD';
     my $root_json = $local ? json_strn($root) : 'null';
     return ( RETURN_OK, json_obj( remote => remote_json(), branch => json_strn($branch), root => $root_json ) );
 }

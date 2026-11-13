@@ -83,8 +83,7 @@ sub run
     }
     return 0 if $plan_file eq '' || !-f $plan_file;
 
-    my ( $b_ok, $cur_branch_raw ) = AAPP::Paths::git_capture( 'rev-parse', '--abbrev-ref', 'HEAD' );
-    my $cur_branch = ( $b_ok && defined $cur_branch_raw ) ? ( $cur_branch_raw =~ s/\s+\z//r ) : '';
+    my $cur_branch = AAPP::Paths::current_branch() // '';
 
     # Parse current commits line
     my $content = do {

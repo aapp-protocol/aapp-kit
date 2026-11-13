@@ -109,8 +109,7 @@ sub hooks
         }
         close($fh);
     }
-    my ( undef, $local ) = AAPP::Paths::git_capture( '-C', $root, 'config', '--get-regexp', '^aapp\.hook\.' );
-    my @local = grep { $_ ne '' } split( /\n/, $local // '' );
+    my @local = map { my $key = $_; map {"$key $_"} AAPP::Config::git_get_all($key) } AAPP::Config::keys_with_prefix('aapp.hook.');
     if (@local) {
         print "\n🔧 Local Clone Overrides (git config aapp.hook.*, mode=notify)\n";
         if ( ( AAPP::Config::get('aapp.allowLocalHooks') // 'true' ) eq 'false' ) {
@@ -167,8 +166,7 @@ sub plugins
         my $note = ( defined $planned && -d $dir ) ? " — reserved for $planned; may be replaced" : '';
         printf( "    • %-18s %-24s -> %s%s\n", $name, "[$role]", $status, $note );
         if ( $status !~ /\(ACTIVE\)$|^RESERVED/ && $counter ne '-' && $counter ne '' ) {
-            my ( $ok, $value ) = AAPP::Paths::git_capture( 'config', '--get', $counter );
-            printf( "      %-18s (Fallback Active: local git config %s = %s)\n", '', $counter, $ok ? $value =~ s/\s+\z//r : 'unset' );
+            printf( "      %-18s (Fallback Active: local git config %s = %s)\n", '', $counter, AAPP::Config::git_get($counter) // 'unset' );
         }
     }
     close($fh);

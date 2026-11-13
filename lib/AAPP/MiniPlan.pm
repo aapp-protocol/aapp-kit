@@ -193,8 +193,7 @@ sub worktree
         return;
     }
     my $wt = AAPP::Paths::resolve()->{primary_root} . "/$m->{wt_rel}";
-    my ($has) = AAPP::Paths::git_capture( 'show-ref', '--verify', '--quiet', "refs/heads/$m->{branch}" );
-    if ( -e $wt || $has ) {
+    if ( -e $wt || AAPP::State::ref_exists("refs/heads/$m->{branch}") ) {
         AAPP::Logger::print_msg( 'ERROR', "$m->{wt_rel} or branch $m->{branch} already exists." );
         return;
     }
@@ -225,9 +224,8 @@ sub open_plan
     }
     my $mp = "$plans/$m->{file_rel}";
     my ( undef, $short ) = AAPP::Paths::git_capture( 'rev-parse', '--short', $m->{branch} );
-    my ( undef, $buf )   = AAPP::Paths::git_capture( '-C', $wt, 'rev-parse', '--git-path', 'aapp_active_plan' );
-    chomp( $short, $buf );
-    $buf = "$wt/$buf" if $buf !~ m{^/};
+    chomp($short);
+    my $buf = AAPP::Paths::buffer_path($wt) // "$wt/.git/aapp_active_plan";
     my $ok = write_file( $mp, $head, $note, @entries ) == RETURN_OK
         && AAPP::Plan::write_plan_field( $mp, 'Base', "`$short` ($from)", 'Status' ) == RETURN_OK
         && AAPP::Plan::write_plan_field( $mp, 'Worktree', "$m->{wt_rel} ($m->{branch})", 'Base' ) == RETURN_OK

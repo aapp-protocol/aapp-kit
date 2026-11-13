@@ -791,8 +791,7 @@ sub offline_mount
 # Returns   : RETURN_OK, or RETURN_ERROR when git fails.
 sub _offline_branch
 {
-    my ($has) = AAPP::Paths::git_capture( 'show-ref', '--verify', '--quiet', 'refs/heads/offline' );
-    if ($has) {
+    if ( AAPP::State::ref_exists('refs/heads/offline') ) {
         return RETURN_OK;
     }
     my ( $t_ok, $tree ) = AAPP::Paths::git_capture( 'hash-object', '-t', 'tree', File::Spec->devnull );
@@ -1668,8 +1667,7 @@ sub issue_author
 {
     my $name = $ENV{AAPP_AGENT_NAME} // '';
     if ( $name eq '' ) {
-        my ( $ok, $out ) = AAPP::Paths::git_capture( 'config', '--get', 'user.name' );
-        $name = $ok ? $out =~ s/\s+\z//r : '';
+        $name = ( AAPP::Config::git_get('user.name') // '' ) =~ s/\s+\z//r;
     }
     return $name ne '' ? $name : 'unknown';
 }
@@ -1968,13 +1966,9 @@ sub issue_dev_branch
     if ($ok) {
         return $out =~ s/\s+\z//r =~ s{^origin/}{}r;
     }
-    foreach my $name (qw(main master)) {
-        my ($has) = AAPP::Paths::git_capture( 'show-ref', '--verify', '--quiet', "refs/heads/$name" );
-        if ($has) {
-            return $name;
-        }
-    }
-    return;
+    my $found = AAPP::State::refs_present( 'refs/heads/main', 'refs/heads/master' );
+    my ($name) = grep { $found->{"refs/heads/$_"} } qw(main master);
+    return $name;
 }
 
 # Usage     : my $branch = issue_branch('12')
@@ -2017,9 +2011,8 @@ sub issue_view_branch
     if ( defined $pf ) {
         return issue_plan_parent($pf);
     }
-    my ( $ok, $b ) = AAPP::Paths::git_capture( 'rev-parse', '--abbrev-ref', 'HEAD' );
-    $b =~ s/\s+\z//;
-    return $ok && $b ne 'HEAD' ? $b : undef;
+    my $b = AAPP::Paths::current_branch();
+    return defined $b && $b ne 'HEAD' ? $b : undef;
 }
 
 # Usage     : my @files = _current_plans($plans_dir)
@@ -2319,10 +2312,7 @@ sub fix_target_branch
         }
     }
     $b //= issue_dev_branch();
-    if ( !defined $b ) {
-        my ( $ok, $cur ) = AAPP::Paths::git_capture( 'rev-parse', '--abbrev-ref', 'HEAD' );
-        $b = $ok ? $cur =~ s/\s+\z//r : undef;
-    }
+    $b //= AAPP::Paths::current_branch();
     return $b;
 }
 
@@ -2406,9 +2396,12 @@ sub group_hint
     if ( !defined $dev ) {
         return RETURN_OK;
     }
-    foreach my $pf ( grep { AAPP::State::is_group_plan($_) } _current_plans($plans) ) {
-        my $fb = AAPP::State::plan_field( $pf, 'Feature Branch' ) // '';
-        my ($has) = $fb ne '' ? AAPP::Paths::git_capture( 'show-ref', '--verify', '--quiet', "refs/heads/$fb" ) : (0);
+    my @groups = grep { AAPP::State::is_group_plan($_) } _current_plans($plans);
+    my %fb     = map { $_ => AAPP::State::plan_field( $_, 'Feature Branch' ) // '' } @groups;
+    my $found  = AAPP::State::refs_present( map {"refs/heads/$_"} grep { $_ ne '' } values %fb );
+    foreach my $pf (@groups) {
+        my $fb  = $fb{$pf};
+        my $has = $fb ne '' && $found->{"refs/heads/$fb"};
         if ( ( AAPP::Config::plan_status_slug($pf) // '' ) ne 'in-development' || !$has ) {
             next;
         }

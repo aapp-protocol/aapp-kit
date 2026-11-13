@@ -138,6 +138,42 @@ sub test_init_of_a_new_repository
     return 1;
 }
 
+# The banned forms as they are written in Perl source: argument lists and command strings.
+our @BANNED_SOURCE = (
+    qr/'config',\s*'--(?:get|bool)/,
+    qr/'show-ref'/,
+    qr/'stripspace'/,
+    qr/'--git-path',\s*'aapp_active_plan'/,
+    qr/'--abbrev-ref',\s*'HEAD'/,
+    qr/'branch',\s*'--show-current'/,
+    qr/'remote',\s*'get-url'/,
+    qr/'remote'\s*\)/,
+    qr/\bgit (?:config --get|show-ref|stripspace)\b/,
+);
+
+# The one module allowed a banned form, and why: the id counters read fresh under their lock (F20).
+our %BANNED_SOURCE_EXCEPTION = ( 'lib/AAPP/State.pm' => qr/'config',\s*'--get',\s*\$key/ );
+
+sub test_no_module_asks_banned_questions
+{
+    my ($self) = @_;
+    my @found;
+    my @files = sort glob("$self->{kit}/lib/AAPP/*.pm"), glob("$self->{kit}/lib/AAPP/*/*.pm"), glob("$self->{kit}/lib/AAPP/*/*/*.pm");
+    foreach my $file (@files) {
+        my $rel = $file =~ s{^\Q$self->{kit}\E/}{}r;
+        my $n   = 0;
+        foreach my $line ( split( /\n/, AAPP::Tests::read_text($file) ) ) {
+            $n++;
+            next if $line =~ /^\s*#/;
+            next if !grep { $line =~ $_ } @BANNED_SOURCE;
+            next if $BANNED_SOURCE_EXCEPTION{$rel} && $line =~ $BANNED_SOURCE_EXCEPTION{$rel};
+            push @found, "$rel:$n: " . ( $line =~ s/^\s+//r );
+        }
+    }
+    $self->true_or_die( !@found, scalar(@found) . ' line(s) ask git what an accessor answers', join( "\n", @found ) );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

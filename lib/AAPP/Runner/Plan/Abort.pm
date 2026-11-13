@@ -104,7 +104,7 @@ sub gather
             }
         }
         my $fb = AAPP::State::plan_field( $pf, 'Feature Branch' ) // '';
-        $ab->{fb}        = $fb ne '' && AAPP::Plan::git_ok( 'show-ref', '--verify', '--quiet', "refs/heads/$fb" ) ? $fb : '';
+        $ab->{fb}        = $fb ne '' && AAPP::State::ref_exists("refs/heads/$fb") ? $fb : '';
         $ab->{fb_parent} = AAPP::State::plan_base_branch($pf) // '';
     }
     foreach my $mf ( @{ $ab->{open} }, $pf ) {
@@ -428,7 +428,7 @@ sub teardown
 sub drop_branch
 {
     my ( $br, $note, $parent, $ab ) = @_;
-    if ( !defined $br || !AAPP::Plan::git_ok( 'show-ref', '--verify', '--quiet', "refs/heads/$br" ) ) {
+    if ( !defined $br || !AAPP::State::ref_exists("refs/heads/$br") ) {
         return RETURN_OK;
     }
     if ( $ab->{keep} ) {

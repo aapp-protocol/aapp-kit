@@ -98,7 +98,7 @@ sub add
     }
     AAPP::Config::set( "aapp.companion.$name.path", $path );
     AAPP::Config::set( "aapp.companion.$name.mode", $mode );
-    system( 'git', 'config', '--local', '--add', 'aapp.allowPath', $path );
+    AAPP::Config::add( 'aapp.allowPath', $path );
     my %said = ( checkout => "🔗 [Companion] Registered '$name' (checkout) at $path.", worktree => "🌳 [Companion] Created worktree for '$name' at $path.", clone => "📦 [Companion] Cloned '$name' into $path." );
     print "$said{$mode}\n";
     return observed( 'add', $name, $mode, $path );
@@ -221,11 +221,10 @@ sub help
 
 # Usage     : my @names = names()
 # Purpose   : The registered companions, from aapp.companion.<name>.path.
-# Returns   : The names, in config order.
+# Returns   : The names, sorted.
 sub names
 {
-    my ( undef, $out ) = AAPP::Paths::git_capture( 'config', '--get-regexp', '^aapp\.companion\..*\.path$' );
-    return map { /^aapp\.companion\.([^.]+)\.path/ ? $1 : () } split( /\n/, $out // '' );
+    return map { /^aapp\.companion\.([^.]+)\.path$/ && AAPP::Config::git_get_all($_) ? $1 : () } AAPP::Config::keys_with_prefix('aapp.companion.');
 }
 
 # Usage     : my $m = metrics($path)
@@ -235,7 +234,7 @@ sub names
 sub metrics
 {
     my ($path) = @_;
-    my ( $ok, $branch ) = AAPP::Paths::git_capture( '-C', $path, 'rev-parse', '--abbrev-ref', 'HEAD' );
+    my $branch = AAPP::Paths::branch_of($path);
     my ( undef, $status ) = AAPP::Paths::git_capture( '-C', $path, 'status', '--porcelain' );
     my ($upstream) = AAPP::Paths::git_capture( '-C', $path, 'rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}' );
     my ( $ahead, $behind ) = ( 0, 0 );
@@ -244,7 +243,7 @@ sub metrics
         ( $ahead, $behind ) = ( ( $counts // '' ) =~ /(\d+)\s+(\d+)/ ) ? ( $1, $2 ) : ( 0, 0 );
     }
     return {
-        branch   => $ok ? $branch =~ s/\s+\z//r : 'HEAD',
+        branch   => $branch // 'HEAD',
         dirty    => scalar( grep { $_ ne '' } split( /\n/, $status // '' ) ),
         upstream => $upstream ? 1 : 0,
         ahead    => $ahead,
@@ -253,13 +252,12 @@ sub metrics
 }
 
 # Usage     : my $value = git_config($key)
-# Purpose   : A setting read from git config directly, so a value written in this process is seen.
+# Purpose   : A setting as git holds it (AAPP::Config's writes keep it current in this process).
 # Returns   : The value, or ''.
 sub git_config
 {
     my ($key) = @_;
-    my ( undef, $value ) = AAPP::Paths::git_capture( 'config', '--get', $key );
-    return ( $value // '' ) =~ s/\s+\z//r;
+    return ( AAPP::Config::git_get($key) // '' ) =~ s/\s+\z//r;
 }
 
 # Usage     : observed($action, $name, $mode, $path [, $metrics])
@@ -289,8 +287,7 @@ sub observed
 sub _unregister
 {
     my ( $name, $path ) = @_;
-    my ( undef, $out ) = AAPP::Paths::git_capture( 'config', '--get-all', 'aapp.allowPath' );
-    my @keep = grep { $_ ne '' && $_ ne $path } split( /\n/, $out // '' );
+    my @keep = grep { $_ ne '' && $_ ne $path } AAPP::Config::git_get_all('aapp.allowPath');
     AAPP::Paths::git_capture( 'config', '--local', '--unset-all', 'aapp.allowPath' );
     system( 'git', 'config', '--local', '--add', 'aapp.allowPath', $_ ) foreach @keep;
     AAPP::Paths::git_capture( 'config', '--local', '--unset-all', "aapp.companion.$name.$_" ) foreach qw(path mode);

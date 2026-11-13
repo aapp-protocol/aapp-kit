@@ -209,7 +209,7 @@ sub record_plan
 # Returns   : The name, or 'detached'.
 sub branch_name
 {
-    my $b = AAPP::Plan::git_out( 'rev-parse', '--abbrev-ref', 'HEAD' );
+    my $b = AAPP::Paths::current_branch() // '';
     return $b eq '' || $b eq 'HEAD' ? 'detached' : $b;
 }
 

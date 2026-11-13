@@ -130,7 +130,7 @@ sub _group_branch
         return ();
     }
     my $fb = AAPP::State::plan_field( $gf, 'Feature Branch' ) // '';
-    my ($has) = $fb ne '' ? AAPP::Paths::git_capture( 'show-ref', '--verify', '--quiet', "refs/heads/$fb" ) : (0);
+    my $has = $fb ne '' ? AAPP::State::ref_exists("refs/heads/$fb") : 0;
     if ( ( AAPP::Config::plan_status_slug($gf) // '' ) ne 'in-development' || !$has ) {
         AAPP::Logger::print_msg( 'ERROR', 'Group ' . ( AAPP::State::plan_field( $gf, 'Plan ID' ) // '' ) . ' is not ⚡ In Development with a feature branch.' );
         return ();
@@ -298,8 +298,7 @@ sub _open
             $fixbr = AAPP::Issue::issue_dev_branch();
         }
         if ( ( $fixbr // '' ) eq '' ) {
-            my ( $h_ok, $head ) = AAPP::Paths::git_capture( 'rev-parse', '--abbrev-ref', 'HEAD' );
-            $fixbr = $h_ok ? $head =~ s/\s+\z//r : '';
+            $fixbr = AAPP::Paths::current_branch() // '';
         }
         last;
     }

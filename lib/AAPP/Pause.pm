@@ -73,7 +73,8 @@ sub pause
     }
     my ( @state, @stashes );
     foreach my $wt (@trees) {
-        my $branch = _git1( $wt, 'branch', '--show-current' ) || 'detached';
+        my $branch = AAPP::Paths::branch_of($wt) // '';
+        $branch = 'detached' if $branch eq '' || $branch eq 'HEAD';
         push @state, {
             name     => _name( $p, $wt ),
             path     => $wt,
@@ -298,9 +299,9 @@ sub is_paused
 sub worktrees
 {
     my ($p) = @_;
-    my ( undef, $out ) = AAPP::Paths::git_capture( 'worktree', 'list', '--porcelain' );
+    require AAPP::State;
     my %seen;
-    my @dirs = grep { -d $_ && !$seen{$_}++ } map { /^worktree\s+(.*)$/ ? $1 : () } split( /\n/, $out // '' );
+    my @dirs = grep { -d $_ && !$seen{$_}++ } map { $_->{path} } AAPP::State::worktrees();
     return @dirs ? sort(@dirs) : ( $p->{root} );
 }
 
@@ -310,10 +311,9 @@ sub worktrees
 sub in_flight
 {
     my ($wt) = @_;
+    my $dir = AAPP::Paths::git_dir_of($wt) // return;
     foreach my $op (@IN_FLIGHT) {
-        my $path = _git1( $wt, 'rev-parse', '--git-path', $op->[0] );
-        next if $path eq '';
-        $path = "$wt/$path" if $path !~ m{^/};
+        my $path = "$dir/$op->[0]";
         return $op->[2] if $op->[1] ? -d $path : -f $path;
     }
     return;

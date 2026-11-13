@@ -293,7 +293,7 @@ sub archive
     s/^\s*\*\s*\*\*Status:\*\*.*/* **Status:** ✅ Done/ foreach @{$lines};
     AAPP::Plan::write_lines( $done, $lines );
     AAPP::Plan::write_plan_commits( $done, $recorded ) if defined $recorded;
-    my $br = $d->{wt_br} // AAPP::Plan::git_out( 'rev-parse', '--abbrev-ref', 'HEAD' );
+    my $br = $d->{wt_br} // AAPP::Paths::current_branch() // '';
     my ( $arc, @amend_rels ) = AAPP::Plan::close_requests( $done, $pid, 'done', $sq->{do} ? $sq->{new} : '', $br );
     if ( $arc != RETURN_OK ) {
         return $undo->();
