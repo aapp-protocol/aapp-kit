@@ -1,8 +1,8 @@
 # 🗺️ Plan P-125: Perl Remaining Verb Tests And Switch
-* **Created:** 2026-10-19 | **Last Refined:** 2026-10-28
+* **Created:** 2026-10-19 | **Last Refined:** 2026-11-14
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-125
-* **Changelog:** Changed: `aapp test` runs the Perl test engine (`AAPP::Tests`) over `t/` with file, verb, index and name selection; remaining verb suites verified via event telemetry and byte-offset slicing; bash test suites and `tests/` removed
+* **Changelog:** Changed: the remaining tests move from bash to Perl, checking the kit's logic in-process; `aapp test` runs the Perl test engine; bash test suites and `tests/` removed
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
@@ -40,28 +40,33 @@
 ---
 
 ## 1. Context & Architectural Goal
-Part 4 of the test migration split from P-114. Ports the remaining verb suites to `t/verb/*.t`, then switches `aapp test` to the test engine (`lib/AAPP/Tests.pm`) and removes everything temporary: the bash suites, `tests/test_helpers.sh`, the bash contract checker, `t/test-run`, and the two-runner gate command; the `tests/` folder is gone and every test lives in `t/`.
-
-The group exists to cut process starts (P-111 §1: ~45k processes in one verb suite, `sys > user` 2:1); these tests serve that goal as P-134's do. The plan runs after the verbs it tests are ported (P-117 issue and offline, P-120 commit, note and ai, P-121 companion and test) and after P-134, whose design it follows (`.plans/pickup/perl-port-test-salvage-rfc.md`, D2–D3). Kit runtime code stays untouched except the `test` verb (`lib/AAPP/Runner/Test.pm`).
-
-**Strict Implementation References (`D7`):**
-- **Test Salvage RFC:** `.plans/pickup/perl-port-test-salvage-rfc.md`
-- **Tabular Verification Matrix (§3 Remaining Verb Suites, 7 files, 278 tests):** `.plans/pickup/perl-port-test-matrix-tabular-check.md`
-- **Single Prepared Repository Schema (Pool C, Pool I, and Epoch E7):** `.plans/pickup/perl-port-single-repo-schema.md`
-- **Logging Events Spec (§4.6, §4.7 & §3 Layer 1):** `.plans/pickup/perl-port-logging-events-spec.md`
-- **Port Findings:** `.plans/pickup/perl-port-findings.md`. Check it for rows this plan owns, before start and before done.
+- **Scope:** every test still in bash, written straight into the reshaped form; then `aapp test` runs the Perl engine and the bash suites leave the kit. After this plan no kit test is bash.
+- **Bash left (`tests/verbs/`):** `issue` and its eleven part suites, `offline`, `commit`, `note`, `ai`, `companion`, `test`, and the contract checker `tests/verb_contracts_test.sh`. Plus the ten plan words P-134 left (DEV-3): `commit`, `rename`, `block`, `unblock`, `closes`, `join`, `leave`, `amend`, `queue`, `rebase`, written from their `lib/docs/verbs/plan.md` lines.
+- **Why reshaped:** the kit's work is reading, changing and computing files; P-160 puts every git call behind `AAPP::Git`. Tests check what the kit does, not git: a full Perl run today costs 214 s wall, 379 s CPU, 45.6k processes (P-134 §6); the aim is a couple of thousand processes.
+- **Order:** after P-160 (`AAPP::Git`, logic taking text and paths, git contract in `t/core/git.t`). The already-ported Perl tests are reshaped after P-111 (P-159).
+- **Reference:** each test's idea is its contract line (`lib/docs/verbs/*.md`, `lib/docs/core/*.md`); `.plans/pickup/test-condensing/git-vs-text.md` classes every line (text, git state, commit, git, plugin). Port findings: `.plans/pickup/perl-port-findings.md` (rows this plan owns, before start and before done).
 
 ---
 
 ## 2. Technical Blueprint
-1. **Remaining verbs:** `issue` (with its parts: `abort`, `branchplugin`, `branch`, `fixes`, `keyid`, `limits`, `notefilter`, `onecommit`, `provider`, `queue`, `tracker`; and the ledger words `commit`, `branch`, `note` of `P-117`, with their test lines in `lib/docs/verbs/issue.md`), `offline`, `commit`, `note`, `ai`, `companion`, `test`; one file per verb, `t/verb/<verb>.t`, one `test_*` sub per contract line.
-2. **The design of P-134 §2.2–2.6 with Byte-Offset Slicing:** verbs called as Perl functions through `lib_call` with a thin CLI layer. `lib_call` captures `.git/aapp.log` byte slices into `$res->{events}` and `$res->{log_lines}`, asserted via `event_or_die`, `no_event_or_die`, and `log_match_or_die` in `< 0.01ms`; suites execute against the single prepared repository (`$sandbox/repo`) provisioned by `P-136` per `perl-port-single-repo-schema.md` (`Pool C` for `commit`, `note`, `ai`; `Pool I` for `issue` and `offline`; Epoch `E7` for `companion`, `test`, and contract checker), with zero per-file repository builds and zero per-test copies; facts read from files (`read_text`, `match_or_die`, `file_exists_or_die`), git queries batched, setup commits `--no-verify`; checks carried over from the bash suites as shared `check_*` subs; each file's wall, CPU and process count recorded.
-3. **P-130's `commit` checks:** `commit … amendment <n>` over the claims reader (P-130 §2.3; P-130 §2.8 writes no tests) is tested in `t/verb/commit.t`, with the contract's `## Tests` lines.
-4. **Contract checker in Perl:** the checks of `tests/verb_contracts_test.sh` move to `t/core/verb_contracts.t` (registry <-> contracts, contract shape, core contracts per test file, every test named both ways, daily verbs in the agent reference, rules-file and skill-index checks, `aapp help` of an unknown verb); its contract `lib/docs/core/verb_contracts.md` follows. Its reads come from files in-process, with no process per check.
-5. **The switch (clean break):** `lib/AAPP/Runner/Test.pm` (ported by P-121, running the bash suites until here) runs `AAPP::Tests` over `t/` with the runner's selection forms (P-126 §2.1.6) and `strict`, `quiet`, `bail`, `list`, `jobs <n>`; `t/test-run` is deleted and nothing names it. `lib/docs/verbs/test.md` (Ingress, Effects, Tests) and `CHEATSHEET.md` document the forms. The `test` verb file tests the new runner.
-6. **Scheduler and actions from P-134:** the files run under P-134's cross-file scheduler (P-134 §2.10) and load its epoch action modules (§2.11); this plan adds `t/actions/E5.pm`. E5 branches (P-134 §2.10): E5a runs on the shared repository; E5b–E5e, each installing its repository-wide plugin (`issue-provider`, `issue-note-filter`, `issue-branch`, the tracker), run in parallel in their own copies, so no plugin is uninstalled or restored and E6 continues on E5a's repository. These four copies are the only copies. Each check reads a fact its action recorded or live state no later action changes. `companion.t`, `test.t` and `verb_contracts.t` (E7) use their own repositories or read files, and run as ordinary files outside the scheduler. Analysis: `.plans/pickup/test-condensing/P125-remaining-verb-tests.md`.
-7. **Gate back to one command:** `.agents/hooks/test-gate.sh` `TEST_CMD` returns to `./aapp test strict quiet`; the developer re-registers it with `./aapp hook-hash .agents/hooks/test-gate.sh` before `aapp done`.
 
+### 2.1 Three kinds of test
+1. **Kit logic (most tests):** in-process, no repository, no git. Fixture text (plans, ledgers, issue rows, pickup, config values) goes in; the module function is called; the returned value, the written text, the output lines and the logged event are checked. Refusals, renders, ledger rows, parsers, guard and hook decisions (staged paths and plan text in), attribution rules (message in).
+2. **Git contract:** none added here; `AAPP::Git` is tested once in `t/core/git.t` (P-160). A test needing a git answer takes it as input.
+3. **End-to-end flows (few):** the full cycle with real hooks, one chain per lane, proving the pieces join: the issue lane (log, queue, fix, close), offline (queue, flush), a code commit with an amendment (P-130's checks), plan words that move branches (`rebase`, `join` of a started member). Each flow runs once; its steps' checks read its recorded facts.
+
+### 2.2 Plugins
+- A plugin test runs the handler with the JSON it would receive and checks its answer and the kit's reaction (provider, tracker, branch plugin, note filter, gates); no repository unless the flow is end to end.
+
+### 2.3 Files
+- One file per verb, `t/verb/<verb>.t`, and `t/verb/plan/<word>.t` for the ten words; one `test_*` sub per contract line.
+- Contract test lines repointed from `tests/verbs/*.sh` to the new files.
+- The contract checker moves to `t/core/verb_contracts.t`, reading files in-process (registry and contracts, contract shape, every test named both ways, daily verbs in the agent reference, rules-file and skill-index checks, `aapp help` of an unknown verb); its contract `lib/docs/core/verb_contracts.md` follows.
+
+### 2.4 The switch (clean break)
+- `lib/AAPP/Runner/Test.pm` runs `AAPP::Tests` over `t/` with the runner's selection forms (P-126 §2.1.6) and `strict`, `quiet`, `bail`, `list`, `jobs <n>`; `lib/docs/verbs/test.md` and `CHEATSHEET.md` document them.
+- `t/test-run`, `tests/test_helpers.sh`, `tests/verb_contracts_test.sh` and the bash suites are deleted; nothing names them.
+- `.agents/hooks/test-gate.sh` `TEST_CMD` returns to `./aapp test strict quiet`; the developer re-registers it with `./aapp hook-hash .agents/hooks/test-gate.sh` before `aapp done`.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
@@ -71,20 +76,23 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 
-### Phase 1: Salvage inventory
-- [ ] Task 1.1: The inventory per verb of the remaining bash suites (test → state → action → checks, as P-134 §2.5), kept in `.plans/pickup/`, reviewed by the user before any test file.
+### Phase 1: Inventory
+- [ ] Task 1.1: Per bash suite and per plan word: each contract line, its kind (§2.1), its fixture text or flow step; kept in `.plans/pickup/`, reviewed by the user before any test file.
 
-### Phase 2: Remaining Verb Files
-- [ ] Task 2.1: `issue` and its parts; each file measured.
-- [ ] Task 2.2: `offline`, `commit` (with P-130's checks, §2.3), `note`, `ai`, `companion`; each file measured.
+### Phase 2: Tests
+- [ ] Task 2.1: The ten plan words (`t/verb/plan/<word>.t`).
+- [ ] Task 2.2: `issue` and its parts.
+- [ ] Task 2.3: `offline`, `commit` (with P-130's checks), `note`, `ai`, `companion`.
+- [ ] Task 2.4: The end-to-end flows (§2.1.3).
+- [ ] Task 2.5: Each bash suite deleted once its tests pass; each file measured (wall, CPU, processes).
 
 ### Phase 3: The Switch
-- [ ] Task 3.1: `tests/verb_contracts_test.sh` to `t/core/verb_contracts.t`.
-- [ ] Task 3.2: `aapp test` runs the test engine in `lib/AAPP/Cmd/Test.pm`; the `test` verb file against it; `lib/docs/verbs/test.md` and `CHEATSHEET.md`.
-- [ ] Task 3.3: Delete `t/test-run`, `tests/test_helpers.sh`, `tests/verb_contracts_test.sh` and the remaining bash verb suites; reset the gate's `TEST_CMD` and ask the user to re-register it.
+- [ ] Task 3.1: `t/core/verb_contracts.t`.
+- [ ] Task 3.2: `aapp test` runs the engine; `t/verb/test.t`; `lib/docs/verbs/test.md`, `CHEATSHEET.md`.
+- [ ] Task 3.3: Delete `t/test-run`, `tests/test_helpers.sh`, `tests/verb_contracts_test.sh`; reset the gate's `TEST_CMD` and ask the user to re-register it.
 
 ### Phase 4: Verification
-- [ ] Task 4.1: `./aapp test strict quiet` green with every test file; single-test, single-verb and parallel runs; wall, CPU and process counts recorded against the P-113 baseline (856 tests, 163 s wall, 1,477 s CPU).
+- [ ] Task 4.1: `./aapp test strict quiet` green; wall, CPU and processes recorded per kind, against P-134's baseline.
 - [ ] Task 4.2: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
@@ -93,7 +101,16 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 
 ### 📂 Target Files (Modifications & Additions)
 *Every file is named on its own line, no patterns (#194).*
-- [ ] `NEW FILE` -> `t/actions/E5.pm` -> Epoch E5 actions, under P-134's scheduler.
+- [ ] `NEW FILE` -> `t/verb/plan/commit.t` -> `plan commit` tests.
+- [ ] `NEW FILE` -> `t/verb/plan/rename.t` -> `plan rename` tests.
+- [ ] `NEW FILE` -> `t/verb/plan/block.t` -> `plan block` tests.
+- [ ] `NEW FILE` -> `t/verb/plan/unblock.t` -> `plan unblock` tests.
+- [ ] `NEW FILE` -> `t/verb/plan/closes.t` -> `plan closes` tests.
+- [ ] `NEW FILE` -> `t/verb/plan/join.t` -> `plan join` tests.
+- [ ] `NEW FILE` -> `t/verb/plan/leave.t` -> `plan leave` tests.
+- [ ] `NEW FILE` -> `t/verb/plan/amend.t` -> `plan amend` tests.
+- [ ] `NEW FILE` -> `t/verb/plan/queue.t` -> `plan queue` tests.
+- [ ] `NEW FILE` -> `t/verb/plan/rebase.t` -> `plan rebase` tests.
 - [ ] `NEW FILE` -> `t/verb/issue.t` -> Tests of `lib/docs/verbs/issue.md`, with its parts.
 - [ ] `NEW FILE` -> `t/verb/offline.t` -> Tests of `lib/docs/verbs/offline.md`.
 - [ ] `NEW FILE` -> `t/verb/commit.t` -> Tests of `lib/docs/verbs/commit.md`.
@@ -103,14 +120,15 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 - [ ] `NEW FILE` -> `t/verb/test.t` -> Tests of `lib/docs/verbs/test.md`.
 - [ ] `NEW FILE` -> `t/core/verb_contracts.t` -> The contract checker in Perl.
 - [ ] `lib/AAPP/Runner/Test.pm` -> `aapp test` runs the test engine over `t/`.
-- [ ] `lib/docs/verbs/issue.md` -> Test identifiers point at `t/verb/issue.t`.
-- [ ] `lib/docs/verbs/offline.md` -> Test identifiers point at `t/verb/offline.t`.
-- [ ] `lib/docs/verbs/commit.md` -> Test identifiers point at `t/verb/commit.t`.
-- [ ] `lib/docs/verbs/note.md` -> Test identifiers point at `t/verb/note.t`.
-- [ ] `lib/docs/verbs/ai.md` -> Test identifiers point at `t/verb/ai.t`.
-- [ ] `lib/docs/verbs/companion.md` -> Test identifiers point at `t/verb/companion.t`.
-- [ ] `lib/docs/verbs/test.md` -> Test identifiers; the selection forms.
-- [ ] `lib/docs/core/verb_contracts.md` -> Identifiers point at `t/core/verb_contracts.t`.
+- [ ] `lib/docs/verbs/plan.md` -> Test lines of the ten words.
+- [ ] `lib/docs/verbs/issue.md` -> Test lines point at `t/verb/issue.t`.
+- [ ] `lib/docs/verbs/offline.md` -> Test lines point at `t/verb/offline.t`.
+- [ ] `lib/docs/verbs/commit.md` -> Test lines point at `t/verb/commit.t`.
+- [ ] `lib/docs/verbs/note.md` -> Test lines point at `t/verb/note.t`.
+- [ ] `lib/docs/verbs/ai.md` -> Test lines point at `t/verb/ai.t`.
+- [ ] `lib/docs/verbs/companion.md` -> Test lines point at `t/verb/companion.t`.
+- [ ] `lib/docs/verbs/test.md` -> Test lines; the selection forms.
+- [ ] `lib/docs/core/verb_contracts.md` -> Test lines point at `t/core/verb_contracts.t`.
 - [ ] `CHEATSHEET.md` -> `aapp test` selection forms.
 - [ ] `.agents/hooks/test-gate.sh` -> `TEST_CMD` back to `./aapp test strict quiet`.
 - [ ] `DELETE` -> `tests/verbs/issue.sh` -> Ported.
@@ -136,18 +154,20 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 - [ ] `DELETE` -> `t/test-run` -> `aapp test` runs the test engine.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `lib/aapp-lib.sh` -> Kit runtime stays untouched.
-- [ ] `lib/AAPP/Tests.pm` -> Test engine delivered by P-136, P-135 and P-134 (the scheduler).
+- [ ] `lib/AAPP/Git.pm` -> P-160's; a missing git operation is an amendment request to it.
 - [ ] `templates/aapp-pre-commit` -> Hook templates stay untouched.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*(None — shared choices are settled in RFC §5 and single-repo schema: 2 CLI smoke tests per verb, single prepared repository with zero per-test copies, test engine and mock repo delivered by P-136).*
+* [ ] **Question 1 (`refine.sh`, `matrix.sh`):** P-147 removes `refine` and the plan board after P-125, but `tests/test_helpers.sh` goes here. Delete both suites here (their verbs are retired), or move P-147 before P-125?
+* [ ] **Question 2 (Test engine):** in-process kit-logic tests may need small helpers in `lib/AAPP/Tests.pm` (fixture text into a temp folder, a call with fed answers). Add them here, or in P-160?
+* [ ] **Question 3 (Flows):** the end-to-end flows of §2.1.3: this list, or fewer?
 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-14:** Redrafted: every bash test in the reshaped form (kit logic in-process, git contract in P-160, few end-to-end flows), the ten plan words included; after P-160.
 * **2026-10-30:** E5b–E5e run in parallel copies of the repository; no plugin restore.
 * **2026-10-30:** Runs under P-134's cross-file scheduler; adds `t/actions/E5.pm`; E7 files run outside it.
 * **2026-10-28:** Aligned module reference for test verb with `lib/AAPP/Runner/Test.pm`.
