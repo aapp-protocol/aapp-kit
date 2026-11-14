@@ -88,6 +88,21 @@
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
+- [ ] `t/core/git.t::test_commit_lands_paths_and_message` -> a commit holds exactly the given paths and message, and returns its SHA
+- [ ] `t/core/git.t::test_commit_without_hooks` -> a commit with hooks off runs no hook
+- [ ] `t/core/git.t::test_config_round_trip` -> set, get, get all and unset of a key read back what was written; an unset key is no answer, not an error
+- [ ] `t/core/git.t::test_paths_in_checkout_and_worktree` -> top level, git dir and common dir are right in the main checkout and in a linked worktree
+- [ ] `t/core/git.t::test_refs_and_branches` -> current branch, ref exists, refs present, merge base and ancestry answer as git does
+- [ ] `t/core/git.t::test_staged_and_changed_paths` -> staged and changed paths are listed in one call each, renames and deletions included
+- [ ] `t/core/git.t::test_branch_create_and_delete` -> a branch is created at the given base and deleted
+- [ ] `t/core/git.t::test_worktree_add_list_remove` -> a worktree is added on its branch, listed, and removed
+- [ ] `t/core/git.t::test_stash_by_id` -> a named stash is pushed and applied back by its id, not by position
+- [ ] `t/core/git.t::test_squash_merge_rebase` -> squash, merge and rebase land the expected commits; a conflict returns failure and leaves no operation in progress
+- [ ] `t/core/git.t::test_notes_add` -> a note is written to the given ref and read back
+- [ ] `t/core/git.t::test_failure_is_an_answer` -> outside a repository or on a missing ref the sub returns failure, never dies
+- [ ] `t/core/git_calls.t::test_git_only_in_git_module` -> no file under `lib/` but `AAPP::Git` starts git (no `git_capture`, `system`, `exec` or pipe to git)
+- [ ] `t/core/git_calls.t::test_no_git_in_bash` -> `aapp` and the hook wrappers in `templates/` run no git
+- [ ] `t/core/pre-commit.t::test_decides_from_text` -> the pre-commit decision, given plan text and staged paths, refuses and grants with no repository
 
 ### Phase 1: The module
 - [ ] Task 1.1: Inventory every git call site in `lib/` (module, operation, arguments); settle the exported sub list.
@@ -124,6 +139,9 @@
 - [ ] `NEW FILE` -> `lib/docs/core/git.md` -> Contract of the exported subs.
 - [ ] `NEW FILE` -> `t/core/git.t` -> Git contract tests.
 - [ ] `t/core/git_calls.t` -> Source scan: git only in `AAPP::Git`.
+- [ ] `lib/docs/core/git_calls.md` -> Its test lines.
+- [ ] `t/core/pre-commit.t` -> The decision tested from text.
+- [ ] `lib/docs/core/pre-commit.md` -> Its test line.
 - [ ] `lib/AAPP/Hooks/CommitMsg.pm` -> Decides from the message; git through `AAPP::Git`.
 - [ ] `lib/AAPP/Adoption.pm` -> git calls through `AAPP::Git`
 - [ ] `lib/AAPP/Attribution.pm` -> git calls through `AAPP::Git`
@@ -239,6 +257,9 @@
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
+- [ ] `t/core/git.t` -> The git contract.
+- [ ] `t/core/git_calls.t` -> Git only in `AAPP::Git`.
+- [ ] `t/core/pre-commit.t` -> A decision from text.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `scripts/scrub-attribution.sh` -> Standalone script, no kit function calls it; outside the git scan.
@@ -263,6 +284,7 @@
 * **2026-11-14:** Q4 answered: the scrub script stays as it is.
 * **2026-11-14:** Takes from P-122 the Perl entry, `version` and the `AAPP::Tests` bash paths; from P-147 `refine`, `matrix` and their test callers.
 * **2026-11-14:** `ARCHITECTURE.md` and `CODEMAP.md` go through P-111's `## Architecture & Codemap` (Task 3.3).
+* **2026-11-14:** Required tests: the git contract, the source scan, one pre-commit decision from text.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
