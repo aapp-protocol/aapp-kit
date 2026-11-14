@@ -323,6 +323,7 @@
 - **DEV-3** 2026-11-14 · `lib/AAPP/Runner/Init.pm` · The line init wires into a project's own .githooks hook runs the engine beside it ("$(dirname "$0")/<engine>") and the line init prints for a hook elsewhere runs ./.githooks/aapp-pre-commit; both called git rev-parse --git-common-dir, bash running git (§2.3). Docs showing them follow (Task 3.2)
 - **DEV-4** 2026-11-14 · `t/core/integrate.t` · Tests that sourced bash call the Perl functions instead of leaving: the suite checks (issue.queue health, issue.branch issue_branch_of, offline lib), integrate.t's lock checks (AAPP::Paths locks) and issue_ledger.t's writer checks (AAPP::Issue, AAPP::Plan); coverage and contract names stay
 - **DEV-5** 2026-11-14 · `lib/AAPP/Paths.pm` · Accessors that start no git stay: Paths git_dir_of, branch_of, buffer_path, exclude_path, current_branch (read the .git files), State branch_ref and dev_branch (kit policy on Git::Refs), Config git_get and git_get_all (Config's view of Git::Config's list, carrying override and set/add/unset); what started git or duplicated the family moved
+- **DEV-6** 2026-11-14 · `lib/AAPP/Tests.pm` · The Perl test engine puts the folder of the perl running the tests first on the sandbox PATH, so tests skip a version manager's shim (plenv: dozens of processes per perl start); shipped files keep #!/usr/bin/env perl; tests/test_helpers.sh is not a target, so the bash suites keep the shim until P-125
 
 ---
 
