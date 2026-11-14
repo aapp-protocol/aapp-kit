@@ -3,6 +3,7 @@
 ## 🏷️ Shipped Releases
 | Release | Release Date | Tag Ledger | Plans | Issues | Verification Commit | Impact Summary |
 | :--- | :--- | :--- | :---: | :---: | :--- | :--- |
+| 2026-11-14 | `P-134` | [`P134-perl-lifecycle-verb-tests.md`](P134-perl-lifecycle-verb-tests.md) | none | `c9bed98` | Perl Lifecycle Verb Tests |
 | 2026-11-13 | `P-157` | [`P157-remaining-git-calls-via-accessors.md`](P157-remaining-git-calls-via-accessors.md) | #229 | `9b45018` | Remaining Git Calls Via Accessors |
 | 2026-11-12 | `P-155` | [`P155-one-git-call-per-question.md`](P155-one-git-call-per-question.md) | none | `6b42dc3` | One Git Call Per Question |
 | 2026-11-12 | `P-121` | [`P121-perl-setup-and-release.md`](P121-perl-setup-and-release.md) | none | `c8963ae` | Perl Setup And Release |

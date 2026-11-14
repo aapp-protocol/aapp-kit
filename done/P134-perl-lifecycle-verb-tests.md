@@ -8,11 +8,11 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `9b45018` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P134 (plan/P134-perl-lifecycle-verb-tests)
 * **Group:** P-111
-* **Commits:** `2fbc41e` (plan/P134-perl-lifecycle-verb-tests), `974ff56` (plan/P134-perl-lifecycle-verb-tests), `be7108d` (plan/P134-perl-lifecycle-verb-tests), `4450ff9` (plan/P134-perl-lifecycle-verb-tests), `a78d522` (plan/P134-perl-lifecycle-verb-tests), `38f0f09` (plan/P134-perl-lifecycle-verb-tests), `340d379` (plan/P134-perl-lifecycle-verb-tests), `76ba59e` (plan/P134-perl-lifecycle-verb-tests), `71cec28` (plan/P134-perl-lifecycle-verb-tests), `9f7f958` (plan/P134-perl-lifecycle-verb-tests), `a615201` (plan/P134-perl-lifecycle-verb-tests), `d9f1f4f` (plan/P134-perl-lifecycle-verb-tests), `eec65bd` (plan/P134-perl-lifecycle-verb-tests), `40a888e` (plan/P134-perl-lifecycle-verb-tests), `13d332c` (plan/P134-perl-lifecycle-verb-tests)
+* **Commits:** `c9bed98` (feature/perl-port-of-the-kit)
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -184,6 +184,7 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-14:** Plan implementation completed and archived to done/.
 * **2026-11-13:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-11-13 baseline on the lean kit (Task 0.0, `9b45018`, after P-155 and P-157, before the engine change):** full run 438 tests, 30.4 s wall, 159 s CPU, 24.1k processes; core 402 tests, 24.5 s, 143 s, 21.4k; `verb` 29.4 s, 157 s, 24.1k; each file alone (wall / CPU / processes): `core/integrate` 18.0 / 12.9 / 3216, `core/install` 13.5 / 13.9 / 4039, `core/hooks` 7.9 / 4.8 / 1479, `core/pre-commit` 7.8 / 8.0 / 2014, `core/event_telemetry` 5.8 / 6.0 / 1447, `core/worktree_hooks` 5.5 / 5.6 / 1149, `verb/review` 3.9 / 4.0 / 811, `verb/pickup` 3.7 / 3.7 / 875, `verb/plan_restore` 3.6 / 3.7 / 771, the other 28 files 0.1–3.8 s each.
 * **2026-11-13 after the engine change (Task 0.1, `2fbc41e`, same kit code):** full run 443 tests, 30.1 s wall, 160 s CPU, 24.2k processes; core 407 tests, 25.9 s, 151 s, 21.5k; `verb` 30.9 s, 165 s, 24.2k: unchanged within noise, as no file declares `%NEEDS` yet; the five new engine tests add 0.5 s to `test_engine`.
