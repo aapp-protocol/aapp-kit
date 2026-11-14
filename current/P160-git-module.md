@@ -310,6 +310,9 @@
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `scripts/scrub-attribution.sh` -> Standalone script, no kit function calls it; outside the git scan.
 
+### Amendments
+- **DEV-1** 2026-11-14 · `lib/AAPP/Hooks/PreCommit.pm` · The pre-commit design lock matches plan files staged inside the .plans worktree (current/<plan>.md) again, as the bash hook did; the port kept only the .plans/current/ form, so the lock never fired for plans-worktree commits. Fixed in Task 2.1 with a pre-commit.t check
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
