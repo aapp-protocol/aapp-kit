@@ -94,7 +94,7 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 - [ ] Task 3.4: P-130's checks (§2.7) in their verb files, with their contract lines.
 
 ### Phase 4: Verification
-- [ ] Task 4.1: `t/test-run strict quiet` and `./aapp test strict quiet` green; none of these verbs' `.sh` suites left; wall, CPU and process counts recorded.
+- [x] Task 4.1: `t/test-run strict quiet` and `./aapp test strict quiet` green; none of these verbs' `.sh` suites left; wall, CPU and process counts recorded.
 - [ ] Task 4.2: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
@@ -196,6 +196,7 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 * **2026-11-13 `freeze-start`, `active` (`76ba59e`):** E2 actions A049, A050: `freeze-start.t` 7 checks alone 2.9 s, 2.9 s, 659 against 4.5 s, 4.6 s, 2619; `active.t` 6 checks alone 1.6 s, 1.6 s, 428 against 2.1 s, 2.2 s, 1149. Full runs: Perl 45 files 535 tests 43.6 s wall; bash 31 suites 448 tests.
 * **2026-11-13 `start` (`71cec28`):** `t/verb/plan/start.t` 32 checks over E2 A045–A048, A052, A053 (seeded P-1, P-3, P-4), E3 A060, A082, A083 and E4 A070–A072 (seeded groups): alone 14.8 s wall, 15.3 s CPU, 2929 processes, against `start.sh`, `start.worktree.sh`, `start.group.sh` 37.0 s, 37.9 s, 19833.
 * **2026-11-13 `done` (`9f7f958`, `a615201`, `d9f1f4f`):** `t/verb/plan/done.t` 45 checks and `tdd.t`'s 4 done gates over E6 A100–A102, A105–A113: `done.t` alone 53.1 s wall, 54.8 s CPU, 10418 processes, against the four `done*.sh` 87.6 s, 89.8 s, 49329. Full runs: Perl 47 files 616 tests 102.0 s wall, 207.9 s CPU, the action chain (66 actions, one worker) 101.0 s of it; bash 23 suites 367 tests 45 s. The serial chain is now the run's critical path (Task 4.1).
+* **2026-11-14 final (Task 4.1, `13d332c`, nothing else running):** Perl 51 files 651 tests, 208.7 s wall, 369.2 s CPU, 45.9k processes; bash 21 suites 332 tests, 60.0 s wall, 440.8 s CPU, 60.3k processes. The baseline P-160 and P-125 measure against.
 * **2026-11-12 baseline (Task 0.0, before the engine change; 12 CPUs, default workers; processes = `/proc/stat` forks):**
   - Full run (`t/test-run quiet`, 423 tests, 35 files): 34.1–39.7 s wall, 200–214 s CPU, 34.3k processes.
   - Core (`core`, 387 tests, 31 files): 24.0 s wall, 136 s CPU, 30.2k processes.
