@@ -105,23 +105,23 @@
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
-- [ ] `t/core/git/index.t::test_commit_lands_paths_and_message` -> a commit holds exactly the given paths and message, and returns its SHA
-- [ ] `t/core/git/index.t::test_commit_without_hooks` -> a commit with hooks off runs no hook
-- [ ] `t/core/git/config.t::test_config_round_trip` -> set, get, get all and unset of a key read back what was written; an unset key is no answer, not an error
-- [ ] `t/core/git/repo.t::test_paths_in_checkout_and_worktree` -> top level, git dir and common dir are right in the main checkout and in a linked worktree
-- [ ] `t/core/git/refs.t::test_refs_and_branches` -> current branch, ref exists, refs present, merge base and ancestry answer as git does
-- [ ] `t/core/git/index.t::test_staged_and_changed_paths` -> staged and changed paths are listed in one call each, renames and deletions included
-- [ ] `t/core/git/refs.t::test_branch_create_and_delete` -> a branch is created at the given base and deleted
-- [ ] `t/core/git/worktree.t::test_worktree_add_list_remove` -> a worktree is added on its branch, listed, and removed
-- [ ] `t/core/git/worktree.t::test_kit_mounts_apart` -> `mount_orphan` creates and mounts an orphan branch on both git paths; `worktree_remove` refuses a kit mount; `mount_orphan` refuses a code branch; `worktree_list` tells the two kinds apart
-- [ ] `t/core/git/tree.t::test_stash_by_id` -> a named stash is pushed and applied back by its id, not by position
-- [ ] `t/core/git/tree.t::test_squash_merge_rebase` -> squash, merge and rebase land the expected commits; a conflict returns failure and leaves no operation in progress
-- [ ] `t/core/git/history.t::test_notes_add` -> a note is written to the given ref and read back
-- [ ] `t/core/git/repo.t::test_failure_is_an_answer` -> outside a repository or on a missing ref the sub returns failure, never dies
-- [ ] `t/core/git/remote.t::test_push_and_fetch` -> a commit pushed to a bare remote is fetched back into a clone; a refused push returns failure
+- [x] `t/core/git/index.t::test_commit_lands_paths_and_message` -> a commit holds exactly the given paths and message, and returns its SHA
+- [x] `t/core/git/index.t::test_commit_without_hooks` -> a commit with hooks off runs no hook
+- [x] `t/core/git/config.t::test_config_round_trip` -> set, get, get all and unset of a key read back what was written; an unset key is no answer, not an error
+- [x] `t/core/git/repo.t::test_paths_in_checkout_and_worktree` -> top level, git dir and common dir are right in the main checkout and in a linked worktree
+- [x] `t/core/git/refs.t::test_refs_and_branches` -> current branch, ref exists, refs present, merge base and ancestry answer as git does
+- [x] `t/core/git/index.t::test_staged_and_changed_paths` -> staged and changed paths are listed in one call each, renames and deletions included
+- [x] `t/core/git/refs.t::test_branch_create_and_delete` -> a branch is created at the given base and deleted
+- [x] `t/core/git/worktree.t::test_worktree_add_list_remove` -> a worktree is added on its branch, listed, and removed
+- [x] `t/core/git/worktree.t::test_kit_mounts_apart` -> `mount_orphan` creates and mounts an orphan branch on both git paths; `worktree_remove` refuses a kit mount; `mount_orphan` refuses a code branch; `worktree_list` tells the two kinds apart
+- [x] `t/core/git/tree.t::test_stash_by_id` -> a named stash is pushed and applied back by its id, not by position
+- [x] `t/core/git/tree.t::test_squash_merge_rebase` -> squash, merge and rebase land the expected commits; a conflict returns failure and leaves no operation in progress
+- [x] `t/core/git/history.t::test_notes_add` -> a note is written to the given ref and read back
+- [x] `t/core/git/repo.t::test_failure_is_an_answer` -> outside a repository or on a missing ref the sub returns failure, never dies
+- [x] `t/core/git/remote.t::test_push_and_fetch` -> a commit pushed to a bare remote is fetched back into a clone; a refused push returns failure
 - [ ] `t/core/git_calls.t::test_git_only_in_git_module` -> no file under `lib/` but `lib/AAPP/Git.pm` and `lib/AAPP/Git/*.pm` starts git (no `git_capture`, `system`, `exec` or pipe to git)
 - [ ] `t/core/git_calls.t::test_no_git_in_bash` -> `aapp` and the hook wrappers in `templates/` run no git
-- [ ] `t/core/pre-commit.t::test_decides_from_text` -> the pre-commit decision, given plan text and staged paths, refuses and grants with no repository
+- [x] `t/core/pre-commit.t::test_decides_from_text` -> the pre-commit decision, given plan text and staged paths, refuses and grants with no repository
 
 ### Phase 1: The module
 - [x] Task 1.1: Inventory every git call site in `lib/` (module, operation, arguments); settle the exported sub list.
@@ -129,7 +129,7 @@
 - [x] Task 1.3: `t/core/git/*.t` contract tests, one file per module.
 
 ### Phase 2: Callers
-- [ ] Task 2.1: Hooks and attribution onto `AAPP::Git`; decisions take text and paths (§2.2).
+- [x] Task 2.1: Hooks and attribution onto `AAPP::Git`; decisions take text and paths (§2.2).
 - [ ] Task 2.2: Plan verbs, `AAPP::Plan`, `AAPP::MiniPlan`, `AAPP::Rebase`, `AAPP::Review`.
 - [ ] Task 2.3: Issue lane, pickup, pause, commit, note, ai, offline.
 - [ ] Task 2.4: Setup verbs (init, install, develop, upgrade, uninstall, companion, sync, release); `AAPP::Tests` and `AAPP::TestRepo`.
