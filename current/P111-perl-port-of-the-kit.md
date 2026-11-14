@@ -513,7 +513,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R202** 2026-11-14 · P-160 · `lib/AAPP/Git/History.pm` · P-160 DEV-1 git module family: AAPP::Git::History (log, trailers, show, ancestry, counts, notes) — refused: superseded: P-160 refined
 - **R203** 2026-11-14 · P-160 · `lib/AAPP/Git/Index.pm` · P-160 DEV-1 git module family: AAPP::Git::Index (status, staged and changed paths, stage, commit) — refused: superseded: P-160 refined
 - **R204** 2026-11-14 · P-160 · `lib/AAPP/Git/Tree.pm` · P-160 DEV-1 git module family: AAPP::Git::Tree (checkout, reset, merge, rebase, stash) — refused: superseded: P-160 refined
-- **R205** 2026-11-14 · P-160 · `lib/AAPP/Git/Worktree.pm` · P-160 DEV-1 git module family: AAPP::Git::Worktree (work worktrees and kit mounts apart) — pending
+- **R205** 2026-11-14 · P-160 · `lib/AAPP/Git/Worktree.pm` · P-160 DEV-1 git module family: AAPP::Git::Worktree (work worktrees and kit mounts apart) — refused: superseded: P-160 refined
 - **R206** 2026-11-14 · P-160 · `lib/AAPP/Git/Remote.pm` · P-160 DEV-1 git module family: AAPP::Git::Remote (fetch, pull, push, clone) — pending
 
 ### Decisions
