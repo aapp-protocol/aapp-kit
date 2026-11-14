@@ -516,6 +516,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R205** 2026-11-14 · P-160 · `lib/AAPP/Git/Worktree.pm` · P-160 DEV-1 git module family: AAPP::Git::Worktree (work worktrees and kit mounts apart) — refused: superseded: P-160 refined
 - **R206** 2026-11-14 · P-160 · `lib/AAPP/Git/Remote.pm` · P-160 DEV-1 git module family: AAPP::Git::Remote (fetch, pull, push, clone) — refused: superseded: P-160 refined
 - **R207** 2026-11-14 · P-160 · § ## ⚙️ 2. Technology Stack & Runtime · P-160: add a line: Git is started only by the AAPP::Git family (one runner: fork, pipes, non-blocking stdin; every sub returns ($rc, $value)); the only kit bash is the four hook wrappers (no git) and blast-radius-guard.sh — pending
+- **R208** 2026-11-14 · P-160 · § ## 📂 3. Global Structural Mapping · P-160: in lib/AAPP/ add Git.pm (the one git runner, caches, repository paths) and Git/ (Config, Refs, History, Index, Tree, Worktree, Remote); under templates/ list pre-commit, commit-msg, post-commit, post-rewrite: wrappers that find their AAPP hook beside them and run no git — pending
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
