@@ -41,7 +41,7 @@
 
 ## 1. Context & Architectural Goal
 - **Scope:** every test still in bash, written straight into the reshaped form; then `aapp test` runs the Perl engine and the bash suites leave the kit. After this plan no kit test is bash.
-- **Bash left (`tests/verbs/`):** `issue` and its eleven part suites, `offline`, `commit`, `note`, `ai`, `companion`, `test`, and the contract checker `tests/verb_contracts_test.sh`. Plus the ten plan words P-134 left (DEV-3): `commit`, `rename`, `block`, `unblock`, `closes`, `join`, `leave`, `amend`, `queue`, `rebase`, written from their `lib/docs/verbs/plan.md` lines.
+- **Bash left (`tests/verbs/`):** `issue` and its eleven part suites, `offline`, `commit`, `note`, `ai`, `companion`, `test`, and the contract checker `tests/verb_contracts_test.sh`. Plus the ten plan words P-134 left (DEV-3): `commit`, `rename`, `block`, `unblock`, `closes`, `join`, `leave`, `amend`, `queue`, `rebase`, written from their `lib/docs/verbs/plan.md` lines. P-160 drops three checks that sourced a bash library (`issue.queue.sh` health, `issue.branch.sh` `issue_branch_of`, `offline.sh` `lib`); their contract lines are written here like the rest.
 - **Why reshaped:** the kit's work is reading, changing and computing files; P-160 puts every git call behind `AAPP::Git`. Tests check what the kit does, not git: a full Perl run today costs 214 s wall, 379 s CPU, 45.6k processes (P-134 §6); the aim is a couple of thousand processes.
 - **Order:** after P-160 (`AAPP::Git`, logic taking text and paths, git contract in `t/core/git.t`). The already-ported Perl tests are reshaped after P-111 (P-159).
 - **Reference:** each test's idea is its contract line (`lib/docs/verbs/*.md`, `lib/docs/core/*.md`); `.plans/pickup/test-condensing/git-vs-text.md` classes every line (text, git state, commit, git, plugin). Port findings: `.plans/pickup/perl-port-findings.md` (rows this plan owns, before start and before done).
@@ -160,13 +160,14 @@
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Question 1 (`refine.sh`, `matrix.sh`):** P-147 removes `refine` and the plan board after P-125, but `tests/test_helpers.sh` goes here. Delete both suites here (their verbs are retired), or move P-147 before P-125?
+* [x] **Question 1 (`refine.sh`, `matrix.sh`):** P-147 removes `refine` and the plan board after P-125, but `tests/test_helpers.sh` goes here. **Answer:** P-160 deletes both suites with their verbs, before P-125.
 * [ ] **Question 2 (Test engine):** in-process kit-logic tests may need small helpers in `lib/AAPP/Tests.pm` (fixture text into a temp folder, a call with fed answers). Add them here, or in P-160?
 * [ ] **Question 3 (Flows):** the end-to-end flows of §2.1.3: this list, or fewer?
 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-14:** Q1 answered (P-160 deletes `refine.sh`, `matrix.sh`); takes the three bash-sourcing checks P-160 drops.
 * **2026-11-14:** Redrafted: every bash test in the reshaped form (kit logic in-process, git contract in P-160, few end-to-end flows), the ten plan words included; after P-160.
 * **2026-10-30:** E5b–E5e run in parallel copies of the repository; no plugin restore.
 * **2026-10-30:** Runs under P-134's cross-file scheduler; adds `t/actions/E5.pm`; E7 files run outside it.
