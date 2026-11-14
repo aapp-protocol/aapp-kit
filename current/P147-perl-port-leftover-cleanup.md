@@ -60,6 +60,7 @@ It is the port's one leftover list: a leftover found while working another membe
 ### 2.3 Plan contracts
 - `lib/docs/verbs/plan.md` takes the contracts of the moved verbs (`draft.md`, `tdd.md`, `freeze.md`, `start.md`, `freeze-start.md`, `done.md`, `active.md`, `plan-status.md`), once their bash suites are gone (P-125); the eight files and their `lib/verbs.tsv` rows are deleted (P-119 §2.6).
 - `tests/verbs/done.sh::test_matrix_row_removed_exactly` checks the archive, not the board; its line leaves with the suite.
+- Contract lines that name retired bash words: `lib/docs/core/integrate.md` (`test_named_lock_acquire_and_release` checks `AAPP::Paths::lock_acquire` and `lock_release`, not `aapp_lock_acquire`), `lib/docs/verbs/issue.md` (the plugin-failure line and `test_refine_sets_branch` name `aapp issue branch <num> <name>`).
 
 ### 2.2 `refine` in messages
 - Messages that tell the user to run `aapp refine` name its successor word instead: `lib/AAPP/GroupDocs.pm`, `lib/AAPP/Hooks/PostRewrite.pm`, `lib/AAPP/Issue.pm`, `lib/AAPP/Runner/Issue/Close.pm`, `lib/AAPP/Plan.pm`; comments in `lib/AAPP/Health.pm` and `lib/AAPP/TestRepo.pm` follow.
@@ -84,6 +85,7 @@ It is the port's one leftover list: a leftover found while working another membe
 
 ### Phase 3: Contracts
 - [ ] Task 3.1: The moved verbs' contracts merged into `plan.md` (§2.3).
+- [ ] Task 3.2: The contract lines naming retired bash words (§2.3).
 
 ### Phase 4: Verification
 - [ ] Task 4.1: `./aapp test strict quiet` and `t/test-run strict quiet` green; no `state_matrix`, `aapp matrix` or `aapp refine` is left outside user docs and `CHANGELOG.md`.
@@ -126,6 +128,8 @@ It is the port's one leftover list: a leftover found while working another membe
 - [x] `lib/docs/core/matrix.md` -> R160 (by P-121)
 - [x] `t/core/matrix.t` -> R161 (by P-121)
 - [x] `t/core/hooks.t` -> R189 (by P-155)
+- [ ] `lib/docs/core/integrate.md` -> The lock test line names the Perl lock.
+- [ ] `lib/docs/verbs/issue.md` -> Lines naming `refine issues … branch` name `aapp issue branch`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/*.sh` -> Deleted by P-160.
