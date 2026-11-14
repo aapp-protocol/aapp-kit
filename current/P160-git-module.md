@@ -98,7 +98,7 @@
 - [ ] Task 2.5: The hook wrappers hand off to Perl with no git (§2.3).
 - [ ] Task 2.6: The `aapp` entry in Perl (`version`, unknown-command help, action plugins).
 - [ ] Task 2.7: The bash kit deleted: `lib/*.sh`, `refine`, `matrix`, their suites and contracts; the tests that called bash adjusted (§2.3).
-- [ ] Task 2.8: `t/core/git_calls.t` allows git only in `AAPP::Git`, Perl and bash alike.
+- [ ] Task 2.8: `t/core/git_calls.t` allows git only in `AAPP::Git`, Perl and bash alike (kit code: `lib/`, `aapp`, `templates/`).
 
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: Full run green; measure (wall, CPU, processes) against P-134's baseline.
@@ -213,13 +213,12 @@
 - [ ] `tests/verbs/issue.queue.sh` -> Check sourcing bash dropped.
 - [ ] `tests/verbs/issue.branch.sh` -> Check sourcing bash dropped.
 - [ ] `tests/verbs/offline.sh` -> Checks sourcing bash dropped.
-- [ ] `scripts/scrub-attribution.sh` -> Deleted or onto `AAPP::Git` (Question 4).
 - [ ] `lib/docs/core/` -> Contracts naming moved accessors.
 - [ ] `ARCHITECTURE.md` -> `AAPP::Git`.
 - [ ] `.agents/CODEMAP.md` -> `AAPP::Git`; accessors moved.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-*(None.)*
+- [ ] `scripts/scrub-attribution.sh` -> Standalone script, no kit function calls it; outside the git scan.
 
 ---
 
@@ -229,7 +228,7 @@
 * [x] **Question 1 (Logic apart from git):** does P-160 separate every decision from its git question (§2.2), or only the hooks, leaving the rest to P-125 as it writes each test? **Answer:** every decision, in P-160.
 * [x] **Question 2 (Accessor home):** do the P-155/P-157 accessors move into `AAPP::Git` (one roof), or do `AAPP::Paths`/`Config`/`State` keep them as thin callers of `AAPP::Git`? **Answer:** they move into `AAPP::Git`: all git under one roof, accessors included.
 * [x] **Question 3 (Hook wrappers):** the bash `.githooks/` wrappers call git too; left to P-122, or ported here? **Answer:** ported here: bash runs no git of its own (§2.3).
-* [ ] **Question 4 (Scrub script):** `scripts/scrub-attribution.sh` is the one-off P-14 trailer migration. Delete it (no adopters yet), or port it onto `AAPP::Git`?
+* [x] **Question 4 (Scrub script):** `scripts/scrub-attribution.sh` is the one-off P-14 trailer migration. Delete it (no adopters yet), or port it onto `AAPP::Git`? **Answer:** left as it is: a standalone script no kit function calls.
 
 ---
 
@@ -238,6 +237,7 @@
 * **2026-11-14:** Drafted: `AAPP::Git` the only git caller, logic apart from git, git contract tests.
 * **2026-11-14:** Q2, Q3 answered: accessors and bash git calls under `AAPP::Git`.
 * **2026-11-14:** Q1 answered (every decision); full scope: the `aapp` entry in Perl, the bash kit, `refine` and `matrix` leave here.
+* **2026-11-14:** Q4 answered: the scrub script stays as it is.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
