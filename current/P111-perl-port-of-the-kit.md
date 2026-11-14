@@ -132,6 +132,8 @@ Design & measurements: `.plans/pickup/perl-port-rfc.md` (settled 2026-10-19) and
 │       ├── Runner.pm      # CLI entry, signals, crash handling, exit codes
 │       ├── Config.pm      # Multi-level INI (`main.conf`) & single-pass git config reader, plan status registry (`aapp.planState.*`)
 │       ├── Paths.pm       # Single-pass repository/worktree path resolver, kit locator (kit_dir), globs, OS & named locks
+│       ├── Git.pm         # The one git runner (fork, pipes, non-blocking stdin), caches & repository paths
+│       ├── Git/           # One module per git action: Config, Refs, History, Index, Tree, Worktree, Remote
 │       ├── Text.pm        # Decorative-only emoji normalizer, UTF-8 char length, wrap & cut
 │       ├── JSON.pm        # Deterministic ordered JSON builder, pretty-printer, envelope & reader
 │       ├── Output.pm      # Shared terminal & JSON record renderers
@@ -155,6 +157,7 @@ Design & measurements: `.plans/pickup/perl-port-rfc.md` (settled 2026-10-19) and
 │       ├── Hooks/         # Hook implementation modules (PreCommit, CommitMsg, PostCommit, PostRewrite, WriteGuard, PreCommitDevelop)
 │       └── Runner/        # Universal CLI command hierarchy (single-parameter dispatch; top-level verbs & nouns Plan/, Issue/, Pickup/, Review/)
 ├── templates/             # Version-controlled hook entrypoints and starter blueprints
+│   ├── pre-commit, commit-msg, post-commit, post-rewrite # Hook wrappers git runs: find their AAPP hook beside them, run no git
 │   ├── blast-radius-guard.sh # Layer 1 PreToolUse write-guard Perl entrypoint
 │   ├── aapp-pre-commit    # Layer 2 Authoritative pre-commit Perl entrypoint
 │   ├── aapp-pre-commit-develop # Develop-only contract correspondence hook entrypoint
@@ -517,7 +520,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R205** 2026-11-14 · P-160 · `lib/AAPP/Git/Worktree.pm` · P-160 DEV-1 git module family: AAPP::Git::Worktree (work worktrees and kit mounts apart) — refused: superseded: P-160 refined
 - **R206** 2026-11-14 · P-160 · `lib/AAPP/Git/Remote.pm` · P-160 DEV-1 git module family: AAPP::Git::Remote (fetch, pull, push, clone) — refused: superseded: P-160 refined
 - **R207** 2026-11-14 · P-160 · § ## ⚙️ 2. Technology Stack & Runtime · P-160: add a line: Git is started only by the AAPP::Git family (one runner: fork, pipes, non-blocking stdin; every sub returns ($rc, $value)); the only kit bash is the four hook wrappers (no git) and blast-radius-guard.sh — applied
-- **R208** 2026-11-14 · P-160 · § ## 📂 3. Global Structural Mapping · P-160: in lib/AAPP/ add Git.pm (the one git runner, caches, repository paths) and Git/ (Config, Refs, History, Index, Tree, Worktree, Remote); under templates/ list pre-commit, commit-msg, post-commit, post-rewrite: wrappers that find their AAPP hook beside them and run no git — approved (Lorand Veres)
+- **R208** 2026-11-14 · P-160 · § ## 📂 3. Global Structural Mapping · P-160: in lib/AAPP/ add Git.pm (the one git runner, caches, repository paths) and Git/ (Config, Refs, History, Index, Tree, Worktree, Remote); under templates/ list pre-commit, commit-msg, post-commit, post-rewrite: wrappers that find their AAPP hook beside them and run no git — applied
 - **R209** 2026-11-14 · P-160 · § ## 🏗️ 1. Core Executables & CLI Switchboard · P-160: the aapp entry is Perl: find_kit (start folder, installed kit, real path), help for <verb> help, repository check, plugin-step gate, short forms via AAPP::Runner::Plan::short_form, Runner modules, action plugins; version in a __DATA__ AAPP_VERSION line, printed by AAPP::Runner::Version; drop has_kit_signature and is_safe_to_consume_kit_dir — approved (Lorand Veres)
 - **R210** 2026-11-14 · P-160 · § ## ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · P-160: add AAPP::Git and lib/AAPP/Git/*.pm (subs per git action, ($rc, $value), dies outside list context; contract lib/docs/core/git.md, tests t/core/git/*.t); Paths resolves through AAPP::Git::repo_paths and starts no git; Config reads AAPP::Git::Config's list; State asks Git::Refs and Git::Worktree; Rebase works through Git::Tree; drop matrix from the plan words — approved (Lorand Veres)
 - **R211** 2026-11-14 · P-160 · § ## 🔒 3. Enforcement Engines & Hook Templates (`templates/`) · P-160: add a line for the hook wrappers templates/pre-commit, commit-msg, post-commit, post-rewrite: each finds its AAPP hook beside it (or the main checkout's .githooks, or ./.githooks) with no process and no git, then runs it — approved (Lorand Veres)
@@ -554,6 +557,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **D29** 2026-11-12 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · R188 · Module entries for AAPP::Sync, AAPP::Hook and AAPP::Pause, missed by D28
 - **D30** 2026-11-12 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · R190 · AAPP::Config, AAPP::Paths and AAPP::State entries name P-155's accessors
 - **D31** 2026-11-14 · § ## ⚙️ 2. Technology Stack & Runtime · R207 · Git access line from P-160
+- **D32** 2026-11-14 · § ## 📂 3. Global Structural Mapping · R208 · Git family and hook wrappers in the tree, from P-160
 
 ---
 
