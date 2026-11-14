@@ -141,7 +141,7 @@
 ### Phase 3: Verification & Documentation
 - [x] Task 3.1: Full run green; measure (wall, CPU, processes) against P-134's baseline.
 - [x] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Request P-111's `## Architecture & Codemap` lines (`aapp plan amend group P-111 request "<why>" heading "Architecture & Codemap"`): `AAPP::Git` and its subs, the accessors moved from `AAPP::Paths`/`Config`/`State`, the Perl `aapp` entry, `AAPP::Runner::Version`, the bash kit gone.
+- [x] Task 3.3: Request P-111's `## Architecture & Codemap` lines (`aapp plan amend group P-111 request "<why>" heading "Architecture & Codemap"`): `AAPP::Git` and its subs, the accessors moved from `AAPP::Paths`/`Config`/`State`, the Perl `aapp` entry, `AAPP::Runner::Version`, the bash kit gone.
 - [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
 - [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
