@@ -40,7 +40,7 @@
 ---
 
 ## 1. Context & Architectural Goal
-- **Today:** 42 modules call git: 183 raw `AAPP::Paths::git_capture(...)` calls in 35 files, helpers of their own (`Plan::git_ok`/`git_out`, `Pause::_git1`, `Note`/`Companion`/`Init` `git_config`, `CommitEngine::_git_with_output`), about 30 direct `system`/`exec` calls; P-155/P-157 accessors sit in `AAPP::Paths`, `AAPP::Config` and `AAPP::State`.
+- **Today:** 42 modules call git: 183 raw `AAPP::Paths::git_capture(...)` calls in 35 files, helpers of their own (`Plan::git_ok`/`git_out`, `Pause::_git1`, `Note`/`Companion`/`Init` `git_config`, `CommitEngine::_git_with_output`), about 30 direct `system`/`exec` calls; P-155/P-157 accessors sit in `AAPP::Paths`, `AAPP::Config` and `AAPP::State`. Bash: the `aapp` entry script (5 git calls; sources `cmd_help.sh`, `cmd_plan.sh`, `cmd_matrix.sh`, `hook_dispatcher.sh`), 30 legacy `lib/*.sh` files serving only `refine`, `matrix` and `version`, the four hook wrappers, `scripts/scrub-attribution.sh` (23 git calls).
 - **Why:** the kit's work is reading, changing and computing plan files. Git is a store it asks and writes to. With git behind one module:
   - the kit's logic takes text and paths and is tested in-process, with no repository (P-125);
   - git itself is tested once: each exported sub delivers what the kit expects;
@@ -60,13 +60,16 @@
 - Names and the final list come from Task 1.1's inventory of the call sites.
 
 ### 2.2 Logic apart from git
-- A function that decides from plan text takes that text and the paths as arguments; the git question is asked by its caller.
-- First: the hooks (`PreCommit` decides from the staged paths and the plan text, `CommitMsg`/`Attribution` from the message), then the plan verbs, issue lane, pickup, the rest.
+- Every function that decides from plan text takes that text and the paths as arguments; the git question is asked by its caller.
+- In task order: the hooks (`PreCommit` decides from the staged paths and the plan text, `CommitMsg`/`Attribution` from the message), the plan verbs, the issue lane, pickup, the rest.
 - This makes P-125's in-process tests possible; P-160 changes no behaviour.
 
 ### 2.3 Bash
 - The hook wrappers (`templates/pre-commit`, `commit-msg`, `post-commit`, `post-rewrite`) run no git: each hands off to its Perl hook at once, and the Perl hook asks `AAPP::Git` for the common directory and the top level. The installed `.githooks/` copies follow through `aapp sync`/`install`.
-- Every other bash git call left in the kit goes through `AAPP::Git` too, or leaves with its file.
+- **The `aapp` entry becomes Perl:** it finds the kit by a Perl file, runs every verb through `AAPP::Runner`, and moves `version`, the help for an unknown command and the action-plugin fallthrough (`AAPP::HookDispatcher`) to Perl.
+- **The bash kit leaves:** the 30 `lib/*.sh` files and the `templates/aapp-lib.sh` link are deleted; `refine` and `matrix` leave with their suites (`tests/verbs/refine.sh`, `matrix.sh`, `t/core/matrix.t`) and contracts; `AAPP::Tests` loses `@BASH_VERBS`, `$BASH_BASE_LIBRARY` and the bash `%LIBRARIES` lines.
+- **Tests that called bash:** the bash lock and ledger-writer checks in `t/core/integrate.t` and `t/core/issue_ledger.t` leave (no bash writer remains); `t/core/install.t` stops expecting `.githooks/*.sh` libraries and `lib/cmd_init.sh`; the few bash-suite checks that source a bash library (`issue.queue.sh` health, `issue.branch.sh` `issue_branch_of`, `offline.sh` `lib`) are dropped and listed for P-125.
+- After P-160 the only kit bash is the four hook wrappers (no git), `templates/blast-radius-guard.sh` and `scripts/kit-on-release.sh` (no git), and the bash suites P-125 replaces.
 
 ### 2.4 Tests
 - `t/core/git.t`: the git contract. Each exported sub on a small repository: it delivers what the kit expects (commit lands with its paths and message, config round trip, worktree and branch create and delete, stash by id, squash, rebase, notes).
@@ -93,7 +96,9 @@
 - [ ] Task 2.3: Issue lane, pickup, pause, commit, note, ai, offline.
 - [ ] Task 2.4: Setup verbs (init, install, develop, upgrade, uninstall, companion, sync, release); `AAPP::Tests` and `AAPP::TestRepo`.
 - [ ] Task 2.5: The hook wrappers hand off to Perl with no git (§2.3).
-- [ ] Task 2.6: `t/core/git_calls.t` allows git only in `AAPP::Git`.
+- [ ] Task 2.6: The `aapp` entry in Perl (`version`, unknown-command help, action plugins).
+- [ ] Task 2.7: The bash kit deleted: `lib/*.sh`, `refine`, `matrix`, their suites and contracts; the tests that called bash adjusted (§2.3).
+- [ ] Task 2.8: `t/core/git_calls.t` allows git only in `AAPP::Git`, Perl and bash alike.
 
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: Full run green; measure (wall, CPU, processes) against P-134's baseline.
@@ -164,6 +169,51 @@
 - [ ] `templates/commit-msg` -> Hands off to Perl; no git.
 - [ ] `templates/post-commit` -> Hands off to Perl; no git.
 - [ ] `templates/post-rewrite` -> Hands off to Perl; no git.
+- [ ] `aapp` -> The entry in Perl.
+- [ ] `DELETE` -> `lib/aapp-lib.sh` -> The bash kit leaves.
+- [ ] `DELETE` -> `lib/adoption.sh` -> The bash kit leaves.
+- [ ] `DELETE` -> `lib/attribution.sh` -> The bash kit leaves.
+- [ ] `DELETE` -> `lib/cmd_ai.sh` -> The bash kit leaves.
+- [ ] `DELETE` -> `lib/cmd_commit.sh` -> The bash kit leaves.
+- [ ] `DELETE` -> `lib/cmd_companion.sh` -> The bash kit leaves.
+- [ ] `DELETE` -> `lib/cmd_develop.sh` -> The bash kit leaves.
+- [ ] `DELETE` -> `lib/cmd_help.sh` -> The bash kit leaves.
+- [ ] `DELETE` -> `lib/cmd_hook.sh` -> The bash kit leaves.
+- [ ] `DELETE` -> `lib/cmd_init.sh` -> The bash kit leaves.
+- [ ] `DELETE` -> `lib/cmd_install.sh` -> The bash kit leaves.
+- [ ] `DELETE` -> `lib/cmd_issue.sh` -> The bash kit leaves.
+- [ ] `DELETE` -> `lib/cmd_matrix.sh` -> The bash kit leaves.
+- [ ] `DELETE` -> `lib/cmd_note.sh` -> The bash kit leaves.
+- [ ] `DELETE` -> `lib/cmd_offline.sh` -> The bash kit leaves.
+- [ ] `DELETE` -> `lib/cmd_pause.sh` -> The bash kit leaves.
+- [ ] `DELETE` -> `lib/cmd_plan.sh` -> The bash kit leaves.
+- [ ] `DELETE` -> `lib/cmd_release.sh` -> The bash kit leaves.
+- [ ] `DELETE` -> `lib/cmd_status.sh` -> The bash kit leaves.
+- [ ] `DELETE` -> `lib/cmd_sync.sh` -> The bash kit leaves.
+- [ ] `DELETE` -> `lib/cmd_test.sh` -> The bash kit leaves.
+- [ ] `DELETE` -> `lib/cmd_uninstall.sh` -> The bash kit leaves.
+- [ ] `DELETE` -> `lib/cmd_upgrade.sh` -> The bash kit leaves.
+- [ ] `DELETE` -> `lib/commit_engine.sh` -> The bash kit leaves.
+- [ ] `DELETE` -> `lib/group_docs.sh` -> The bash kit leaves.
+- [ ] `DELETE` -> `lib/hook_dispatcher.sh` -> The bash kit leaves.
+- [ ] `DELETE` -> `lib/output.sh` -> The bash kit leaves.
+- [ ] `DELETE` -> `lib/planning_health.sh` -> The bash kit leaves.
+- [ ] `DELETE` -> `lib/plan_resolver.sh` -> The bash kit leaves.
+- [ ] `DELETE` -> `lib/plan_states.sh` -> The bash kit leaves.
+- [ ] `DELETE` -> `templates/aapp-lib.sh` -> Link to a deleted file.
+- [ ] `DELETE` -> `tests/verbs/refine.sh` -> `refine` leaves.
+- [ ] `DELETE` -> `tests/verbs/matrix.sh` -> `matrix` leaves.
+- [ ] `DELETE` -> `t/core/matrix.t` -> `matrix` leaves.
+- [ ] `DELETE` -> `lib/docs/verbs/refine.md` -> `refine` leaves.
+- [ ] `DELETE` -> `lib/docs/verbs/matrix.md` -> `matrix` leaves.
+- [ ] `DELETE` -> `lib/docs/core/matrix.md` -> `matrix` leaves.
+- [ ] `t/core/integrate.t` -> Bash lock checks leave.
+- [ ] `t/core/issue_ledger.t` -> Bash writer checks leave.
+- [ ] `t/core/install.t` -> No bash libraries expected.
+- [ ] `tests/verbs/issue.queue.sh` -> Check sourcing bash dropped.
+- [ ] `tests/verbs/issue.branch.sh` -> Check sourcing bash dropped.
+- [ ] `tests/verbs/offline.sh` -> Checks sourcing bash dropped.
+- [ ] `scripts/scrub-attribution.sh` -> Deleted or onto `AAPP::Git` (Question 4).
 - [ ] `lib/docs/core/` -> Contracts naming moved accessors.
 - [ ] `ARCHITECTURE.md` -> `AAPP::Git`.
 - [ ] `.agents/CODEMAP.md` -> `AAPP::Git`; accessors moved.
@@ -176,9 +226,10 @@
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1 (Logic apart from git):** does P-160 separate every decision from its git question (§2.2), or only the hooks, leaving the rest to P-125 as it writes each test?
+* [x] **Question 1 (Logic apart from git):** does P-160 separate every decision from its git question (§2.2), or only the hooks, leaving the rest to P-125 as it writes each test? **Answer:** every decision, in P-160.
 * [x] **Question 2 (Accessor home):** do the P-155/P-157 accessors move into `AAPP::Git` (one roof), or do `AAPP::Paths`/`Config`/`State` keep them as thin callers of `AAPP::Git`? **Answer:** they move into `AAPP::Git`: all git under one roof, accessors included.
 * [x] **Question 3 (Hook wrappers):** the bash `.githooks/` wrappers call git too; left to P-122, or ported here? **Answer:** ported here: bash runs no git of its own (§2.3).
+* [ ] **Question 4 (Scrub script):** `scripts/scrub-attribution.sh` is the one-off P-14 trailer migration. Delete it (no adopters yet), or port it onto `AAPP::Git`?
 
 ---
 
@@ -186,6 +237,7 @@
 *Tracks how the plan evolved across sessions.*
 * **2026-11-14:** Drafted: `AAPP::Git` the only git caller, logic apart from git, git contract tests.
 * **2026-11-14:** Q2, Q3 answered: accessors and bash git calls under `AAPP::Git`.
+* **2026-11-14:** Q1 answered (every decision); full scope: the `aapp` entry in Perl, the bash kit, `refine` and `matrix` leave here.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
