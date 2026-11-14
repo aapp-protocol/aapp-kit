@@ -1,8 +1,8 @@
 # 🗺️ Plan P-160: Git Module
 * **Created:** 2026-11-14 | **Last Refined:** 2026-11-14
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue / Milestone:** Group `P-111` (Perl port of the kit); after `P-134`, before `P-125`
 * **Plan ID:** P-160
-* **Changelog:** Changed: Git Module
+* **Changelog:** Changed: Every git call of the kit goes through one module, `AAPP::Git`
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
@@ -40,33 +40,58 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+- **Today:** 42 modules call git: 183 raw `AAPP::Paths::git_capture(...)` calls in 35 files, helpers of their own (`Plan::git_ok`/`git_out`, `Pause::_git1`, `Note`/`Companion`/`Init` `git_config`, `CommitEngine::_git_with_output`), about 30 direct `system`/`exec` calls; P-155/P-157 accessors sit in `AAPP::Paths`, `AAPP::Config` and `AAPP::State`.
+- **Why:** the kit's work is reading, changing and computing plan files. Git is a store it asks and writes to. With git behind one module:
+  - the kit's logic takes text and paths and is tested in-process, with no repository (P-125);
+  - git itself is tested once: each exported sub delivers what the kit expects;
+  - a full test run aims at a couple of thousand processes, not 45.6k (P-134 §6).
+- **Goal:** `AAPP::Git` is the only code that runs git. It exports one sub per git operation the kit needs; every module, the plan verbs and the hooks included, imports the subs it uses.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 `AAPP::Git`
+- One runner inside the module starts git; nothing else in `lib/` does (no `git_capture`, no `system`/`exec`/pipe to git).
+- Exported subs, one per operation the kit needs, grouped:
+  - **ask:** settings (`config_get`, `config_all`), paths (`toplevel`, `git_dir`, `common_dir`), refs and branches (`current_branch`, `ref_exists`, `refs_present`, `merge_base`, `is_ancestor`), files (`staged_paths`, `changed_paths`, `status`, `show_many`), log and notes;
+  - **write:** `commit` (message, paths, hooks on or off), `config_set`/`config_unset`, `branch_create`/`branch_delete`, `worktree_add`/`worktree_remove`/`worktree_list`, `stash_push`/`stash_apply`, `merge`/`squash`/`rebase`, `notes_add`, `push`/`fetch`.
+- The P-155/P-157 accessors move in from `AAPP::Paths`, `AAPP::Config` and `AAPP::State` (one accessor per question stays the rule); their caches move with them.
+- Names and the final list come from Task 1.1's inventory of the call sites.
+
+### 2.2 Logic apart from git
+- A function that decides from plan text takes that text and the paths as arguments; the git question is asked by its caller.
+- First: the hooks (`PreCommit` decides from the staged paths and the plan text, `CommitMsg`/`Attribution` from the message), then the plan verbs, issue lane, pickup, the rest.
+- This makes P-125's in-process tests possible; P-160 changes no behaviour.
+
+### 2.3 Tests
+- `t/core/git.t`: the git contract. Each exported sub on a small repository: it delivers what the kit expects (commit lands with its paths and message, config round trip, worktree and branch create and delete, stash by id, squash, rebase, notes).
+- `t/core/git_calls.t`: the source scan allows git only in `AAPP::Git` (replaces today's banned-form list).
+- Existing suites stay green; they are the safety net.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break` (Default)
 - **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: The module
+- [ ] Task 1.1: Inventory every git call site in `lib/` (module, operation, arguments); settle the exported sub list.
+- [ ] Task 1.2: `AAPP::Git` with its runner and exported subs; the P-155/P-157 accessors moved in; `lib/docs/core/git.md` contract.
+- [ ] Task 1.3: `t/core/git.t` contract tests.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: Callers
+- [ ] Task 2.1: Hooks and attribution onto `AAPP::Git`; decisions take text and paths (§2.2).
+- [ ] Task 2.2: Plan verbs, `AAPP::Plan`, `AAPP::MiniPlan`, `AAPP::Rebase`, `AAPP::Review`.
+- [ ] Task 2.3: Issue lane, pickup, pause, commit, note, ai, offline.
+- [ ] Task 2.4: Setup verbs (init, install, develop, upgrade, uninstall, companion, sync, release); `AAPP::Tests` and `AAPP::TestRepo`.
+- [ ] Task 2.5: `t/core/git_calls.t` allows git only in `AAPP::Git`.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
+- [ ] Task 3.1: Full run green; measure (wall, CPU, processes) against P-134's baseline.
 - [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
 - [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
 - [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
@@ -81,26 +106,76 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `NEW FILE` -> `lib/AAPP/Git.pm` -> The only code that runs git; one exported sub per operation.
+- [ ] `NEW FILE` -> `lib/docs/core/git.md` -> Contract of the exported subs.
+- [ ] `NEW FILE` -> `t/core/git.t` -> Git contract tests.
+- [ ] `t/core/git_calls.t` -> Source scan: git only in `AAPP::Git`.
+- [ ] `lib/AAPP/Hooks/CommitMsg.pm` -> Decides from the message; git through `AAPP::Git`.
+- [ ] `lib/AAPP/Adoption.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Attribution.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/CommitEngine.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Config.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Health.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/HookDispatcher.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Hook.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Hooks/PostCommit.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Hooks/PostRewrite.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Hooks/PreCommitDevelop.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Hooks/PreCommit.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Issue.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/MiniPlan.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Paths.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Pause.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Pickup.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Plan.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Rebase.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Review.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Runner/Ai.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Runner/Commit.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Runner/Companion.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Runner/Develop.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Runner/Init.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Runner/Install.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Runner/Issue/Close.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Runner/Issue/Fix.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Runner/Note.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Runner/Offline.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Runner/Pickup/Commit.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Runner/Pickup/List.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Runner/Plan/Abort.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Runner/Plan/Amend.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Runner/Plan/Commit.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Runner/Plan/Done.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Runner/Plan/Rename.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Runner/Release.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Runner/Uninstall.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Runner/Upgrade.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/State.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Sync.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Tests.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/TestRepo.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/docs/core/` -> Contracts naming moved accessors.
+- [ ] `ARCHITECTURE.md` -> `AAPP::Git`.
+- [ ] `.agents/CODEMAP.md` -> `AAPP::Git`; accessors moved.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `.githooks/` -> Bash wrappers; they leave at P-122.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [ ] **Question 1 (Logic apart from git):** does P-160 separate every decision from its git question (§2.2), or only the hooks, leaving the rest to P-125 as it writes each test?
+* [ ] **Question 2 (Accessor home):** do the P-155/P-157 accessors move into `AAPP::Git` (one roof), or do `AAPP::Paths`/`Config`/`State` keep them as thin callers of `AAPP::Git`?
+* [ ] **Question 3 (Hook wrappers):** the bash `.githooks/` wrappers call git too; left to P-122, or ported here?
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-11-14:** Plan initialized from `pickup.md`.
-* **2026-11-14:** Refined blast radius and locked module boundaries.
+* **2026-11-14:** Drafted: `AAPP::Git` the only git caller, logic apart from git, git contract tests.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
