@@ -280,6 +280,9 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 ````markdown
 ## 🔒 3. Enforcement Engines & Hook Templates (`templates/`)
 
+### 🪝 Hook Wrappers (`templates/pre-commit`, `commit-msg`, `post-commit`, `post-rewrite`)
+* **Purpose:** What git runs. Each finds its AAPP hook beside it (`.githooks`), else in the main checkout's `.githooks` (a wrapper in `.git/hooks`), else in `./.githooks`, worked out in the shell with no process and no git, then runs it; the hook asks `AAPP::Git` itself. `pre-commit` also runs the develop engine when seeded, then the project's own checks below its marked line.
+
 ### 🛡️ Layer 1 Write-Time Interceptor (`templates/blast-radius-guard.sh`, `lib/AAPP/Hooks/WriteGuard.pm`)
 * **Purpose:** PreToolUse hook intercepting file-writing tools (`Write`, `Edit`, `MultiEdit`, `NotebookEdit`) in Perl via `AAPP::State` and `AAPP::JSON` before disk touches (Sections 1–5: canonicalization, self-protection, external hard-deny/allowlist, G1 companion delegation, circuit breaker, workspace invariants, and active/held plan Target Files).
 
@@ -525,7 +528,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R208** 2026-11-14 · P-160 · § ## 📂 3. Global Structural Mapping · P-160: in lib/AAPP/ add Git.pm (the one git runner, caches, repository paths) and Git/ (Config, Refs, History, Index, Tree, Worktree, Remote); under templates/ list pre-commit, commit-msg, post-commit, post-rewrite: wrappers that find their AAPP hook beside them and run no git — applied
 - **R209** 2026-11-14 · P-160 · § ## 🏗️ 1. Core Executables & CLI Switchboard · P-160: the aapp entry is Perl: find_kit (start folder, installed kit, real path), help for <verb> help, repository check, plugin-step gate, short forms via AAPP::Runner::Plan::short_form, Runner modules, action plugins; version in a __DATA__ AAPP_VERSION line, printed by AAPP::Runner::Version; drop has_kit_signature and is_safe_to_consume_kit_dir — applied
 - **R210** 2026-11-14 · P-160 · § ## ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · P-160: add AAPP::Git and lib/AAPP/Git/*.pm (subs per git action, ($rc, $value), dies outside list context; contract lib/docs/core/git.md, tests t/core/git/*.t); Paths resolves through AAPP::Git::repo_paths and starts no git; Config reads AAPP::Git::Config's list; State asks Git::Refs and Git::Worktree; Rebase works through Git::Tree; drop matrix from the plan words — applied
-- **R211** 2026-11-14 · P-160 · § ## 🔒 3. Enforcement Engines & Hook Templates (`templates/`) · P-160: add a line for the hook wrappers templates/pre-commit, commit-msg, post-commit, post-rewrite: each finds its AAPP hook beside it (or the main checkout's .githooks, or ./.githooks) with no process and no git, then runs it — approved (Lorand Veres)
+- **R211** 2026-11-14 · P-160 · § ## 🔒 3. Enforcement Engines & Hook Templates (`templates/`) · P-160: add a line for the hook wrappers templates/pre-commit, commit-msg, post-commit, post-rewrite: each finds its AAPP hook beside it (or the main checkout's .githooks, or ./.githooks) with no process and no git, then runs it — applied
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
@@ -562,6 +565,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **D32** 2026-11-14 · § ## 📂 3. Global Structural Mapping · R208 · Git family and hook wrappers in the tree, from P-160
 - **D33** 2026-11-14 · § ## 🏗️ 1. Core Executables & CLI Switchboard · R209 · Perl aapp entry, from P-160
 - **D34** 2026-11-14 · § ## ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · R210 · Git family and the modules asking it, from P-160
+- **D35** 2026-11-14 · § ## 🔒 3. Enforcement Engines & Hook Templates (`templates/`) · R211 · Hook wrappers entry, from P-160
 
 ---
 
