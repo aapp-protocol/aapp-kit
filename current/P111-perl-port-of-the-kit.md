@@ -110,6 +110,7 @@ Design & measurements: `.plans/pickup/perl-port-rfc.md` (settled 2026-10-19) and
 * **Core Language Runtime:** Perl (5.26+, `use 5.026; use strict; use warnings; use utf8;`) and Git (2.20+).
 * **Dependencies:** Zero external CPAN, npm, pip, or Python packages. Core Perl modules only (`Digest::SHA`, `File::Spec`, `File::Path`, `File::Basename`, `File::Copy`, `POSIX`, `Time::HiRes`, `Cwd`).
 * **Attribution Engine:** Git semantic commit trailers (`AI-Agent:`, `AI-Vendor:`, `AI-Model:`) and native git notes across two fixed namespaces: `refs/notes/commits` (developer notes) and `refs/notes/ai` (AI traces).
+* **Git Access:** Git is started only by the `AAPP::Git` family: one runner (fork, pipes, non-blocking stdin), every sub returning `($rc, $value)`. The only kit bash is the four hook wrappers (no git) and `templates/blast-radius-guard.sh`.
 
 ---
 ````
@@ -515,7 +516,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R204** 2026-11-14 · P-160 · `lib/AAPP/Git/Tree.pm` · P-160 DEV-1 git module family: AAPP::Git::Tree (checkout, reset, merge, rebase, stash) — refused: superseded: P-160 refined
 - **R205** 2026-11-14 · P-160 · `lib/AAPP/Git/Worktree.pm` · P-160 DEV-1 git module family: AAPP::Git::Worktree (work worktrees and kit mounts apart) — refused: superseded: P-160 refined
 - **R206** 2026-11-14 · P-160 · `lib/AAPP/Git/Remote.pm` · P-160 DEV-1 git module family: AAPP::Git::Remote (fetch, pull, push, clone) — refused: superseded: P-160 refined
-- **R207** 2026-11-14 · P-160 · § ## ⚙️ 2. Technology Stack & Runtime · P-160: add a line: Git is started only by the AAPP::Git family (one runner: fork, pipes, non-blocking stdin; every sub returns ($rc, $value)); the only kit bash is the four hook wrappers (no git) and blast-radius-guard.sh — approved (Lorand Veres)
+- **R207** 2026-11-14 · P-160 · § ## ⚙️ 2. Technology Stack & Runtime · P-160: add a line: Git is started only by the AAPP::Git family (one runner: fork, pipes, non-blocking stdin; every sub returns ($rc, $value)); the only kit bash is the four hook wrappers (no git) and blast-radius-guard.sh — applied
 - **R208** 2026-11-14 · P-160 · § ## 📂 3. Global Structural Mapping · P-160: in lib/AAPP/ add Git.pm (the one git runner, caches, repository paths) and Git/ (Config, Refs, History, Index, Tree, Worktree, Remote); under templates/ list pre-commit, commit-msg, post-commit, post-rewrite: wrappers that find their AAPP hook beside them and run no git — approved (Lorand Veres)
 - **R209** 2026-11-14 · P-160 · § ## 🏗️ 1. Core Executables & CLI Switchboard · P-160: the aapp entry is Perl: find_kit (start folder, installed kit, real path), help for <verb> help, repository check, plugin-step gate, short forms via AAPP::Runner::Plan::short_form, Runner modules, action plugins; version in a __DATA__ AAPP_VERSION line, printed by AAPP::Runner::Version; drop has_kit_signature and is_safe_to_consume_kit_dir — approved (Lorand Veres)
 - **R210** 2026-11-14 · P-160 · § ## ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · P-160: add AAPP::Git and lib/AAPP/Git/*.pm (subs per git action, ($rc, $value), dies outside list context; contract lib/docs/core/git.md, tests t/core/git/*.t); Paths resolves through AAPP::Git::repo_paths and starts no git; Config reads AAPP::Git::Config's list; State asks Git::Refs and Git::Worktree; Rebase works through Git::Tree; drop matrix from the plan words — approved (Lorand Veres)
@@ -552,6 +553,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **D28** 2026-11-12 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · R187 · AAPP::Sync, AAPP::Hook and AAPP::Pause entries; P-121's runners as built
 - **D29** 2026-11-12 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · R188 · Module entries for AAPP::Sync, AAPP::Hook and AAPP::Pause, missed by D28
 - **D30** 2026-11-12 · § ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · R190 · AAPP::Config, AAPP::Paths and AAPP::State entries name P-155's accessors
+- **D31** 2026-11-14 · § ## ⚙️ 2. Technology Stack & Runtime · R207 · Git access line from P-160
 
 ---
 
