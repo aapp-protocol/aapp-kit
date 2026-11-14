@@ -55,8 +55,12 @@
 - One runner inside the module starts git; nothing else in `lib/` does (no `git_capture`, no `system`/`exec`/pipe to git).
 - Exported subs, one per operation the kit needs, grouped:
   - **ask:** settings (`config_get`, `config_all`), paths (`toplevel`, `git_dir`, `common_dir`), refs and branches (`current_branch`, `ref_exists`, `refs_present`, `merge_base`, `is_ancestor`), files (`staged_paths`, `changed_paths`, `status`, `show_many`), log and notes;
-  - **write:** `commit` (message, paths, hooks on or off), `config_set`/`config_unset`, `branch_create`/`branch_delete`, `worktree_add`/`worktree_remove`/`worktree_list`, `stash_push`/`stash_apply`, `merge`/`squash`/`rebase`, `notes_add`, `push`/`fetch`.
+  - **write:** `commit` (message, paths, hooks on or off), `config_set`/`config_unset`, `branch_create`/`branch_delete`, `worktree_add`/`worktree_remove` (work worktrees), `mount_orphan`/`unmount_orphan` (kit mounts), `worktree_list`, `stash_push`/`stash_apply`, `merge`/`squash`/`rebase`, `notes_add`, `push`/`fetch`.
 - The P-155/P-157 accessors move in from `AAPP::Paths`, `AAPP::Config` and `AAPP::State` (one accessor per question stays the rule); their caches move with them.
+- **Two kinds of worktree, never mixed:**
+  - **work worktrees** (`.workspace/P<n>`, `.workspace/fix-<n>`, amendment and companion worktrees): a code branch cut from a base; `worktree_add` creates branch and worktree, `worktree_remove` removes them when the work ends (refusing uncommitted work unless forced);
+  - **kit mounts** (`.plans`, `.agents`, `.githooks`, `.offline`) on the kit's orphan branches: `mount_orphan` creates the orphan branch when missing (`--orphan` on git 2.42+, else one empty commit through `commit-tree`) and mounts it; only `unmount_orphan` (uninstall) takes one down.
+  - `worktree_remove` refuses a kit mount; `mount_orphan` refuses a branch with a code history; `worktree_list` says which kind each entry is.
 - Names and the final list come from Task 1.1's inventory of the call sites.
 
 ### 2.2 Logic apart from git
@@ -96,6 +100,7 @@
 - [ ] `t/core/git.t::test_staged_and_changed_paths` -> staged and changed paths are listed in one call each, renames and deletions included
 - [ ] `t/core/git.t::test_branch_create_and_delete` -> a branch is created at the given base and deleted
 - [ ] `t/core/git.t::test_worktree_add_list_remove` -> a worktree is added on its branch, listed, and removed
+- [ ] `t/core/git.t::test_kit_mounts_apart` -> `mount_orphan` creates and mounts an orphan branch on both git paths; `worktree_remove` refuses a kit mount; `mount_orphan` refuses a code branch; `worktree_list` tells the two kinds apart
 - [ ] `t/core/git.t::test_stash_by_id` -> a named stash is pushed and applied back by its id, not by position
 - [ ] `t/core/git.t::test_squash_merge_rebase` -> squash, merge and rebase land the expected commits; a conflict returns failure and leaves no operation in progress
 - [ ] `t/core/git.t::test_notes_add` -> a note is written to the given ref and read back
@@ -285,6 +290,7 @@
 * **2026-11-14:** Takes from P-122 the Perl entry, `version` and the `AAPP::Tests` bash paths; from P-147 `refine`, `matrix` and their test callers.
 * **2026-11-14:** `ARCHITECTURE.md` and `CODEMAP.md` go through P-111's `## Architecture & Codemap` (Task 3.3).
 * **2026-11-14:** Required tests: the git contract, the source scan, one pre-commit decision from text.
+* **2026-11-14:** Work worktrees and kit mounts (orphan branches) are separate operations.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
