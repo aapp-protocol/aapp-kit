@@ -86,6 +86,9 @@
 ## 🔨 3. Implementation Steps & Execution Checklist
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
+### 🧪 Required Tests (Failure & Boundary Assertions)
+> Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
+
 ### Phase 1: The module
 - [ ] Task 1.1: Inventory every git call site in `lib/` (module, operation, arguments); settle the exported sub list.
 - [ ] Task 1.2: `AAPP::Git` with its runner and exported subs; the P-155/P-157 accessors moved in; `lib/docs/core/git.md` contract.
@@ -233,6 +236,9 @@
 - [ ] `t/core/ai_attribution.t` -> `ported_events` checks run plain.
 - [ ] `t/core/template_sync.t` -> `ported_events` checks run plain.
 - [ ] `lib/docs/core/` -> Contracts naming moved accessors.
+
+### 🧪 Required Test Files
+> Test files that must prove this plan's failure cases. Frozen with the blast radius.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `scripts/scrub-attribution.sh` -> Standalone script, no kit function calls it; outside the git scan.
