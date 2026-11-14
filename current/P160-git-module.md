@@ -119,13 +119,13 @@
 - [x] `t/core/git/history.t::test_notes_add` -> a note is written to the given ref and read back
 - [x] `t/core/git/repo.t::test_failure_is_an_answer` -> outside a repository or on a missing ref the sub returns failure, never dies
 - [x] `t/core/git/remote.t::test_push_and_fetch` -> a commit pushed to a bare remote is fetched back into a clone; a refused push returns failure
-- [ ] `t/core/git_calls.t::test_git_only_in_git_module` -> no file under `lib/` but `lib/AAPP/Git.pm` and `lib/AAPP/Git/*.pm` starts git (no `git_capture`, `system`, `exec` or pipe to git)
-- [ ] `t/core/git_calls.t::test_no_git_in_bash` -> `aapp` and the hook wrappers in `templates/` run no git
+- [x] `t/core/git_calls.t::test_git_only_in_git_module` -> no file under `lib/` but `lib/AAPP/Git.pm` and `lib/AAPP/Git/*.pm` starts git (no `git_capture`, `system`, `exec` or pipe to git)
+- [x] `t/core/git_calls.t::test_no_git_in_bash` -> `aapp` and the hook wrappers in `templates/` run no git
 - [x] `t/core/pre-commit.t::test_decides_from_text` -> the pre-commit decision, given plan text and staged paths, refuses and grants with no repository
 
 ### Phase 1: The module
 - [x] Task 1.1: Inventory every git call site in `lib/` (module, operation, arguments); settle the exported sub list.
-- [ ] Task 1.2: `AAPP::Git` and its submodules (§2.1) with the runner and exported subs; the P-155/P-157 accessors moved in; `lib/docs/core/git.md` contract.
+- [x] Task 1.2: `AAPP::Git` and its submodules (§2.1) with the runner and exported subs; the P-155/P-157 accessors moved in; `lib/docs/core/git.md` contract.
 - [x] Task 1.3: `t/core/git/*.t` contract tests, one file per module.
 
 ### Phase 2: Callers
@@ -136,7 +136,7 @@
 - [x] Task 2.5: The hook wrappers hand off to Perl with no git (§2.3).
 - [x] Task 2.6: The `aapp` entry in Perl (`version`, unknown-command help, action plugins).
 - [x] Task 2.7: The bash kit deleted: `lib/*.sh`, `refine`, `matrix`, their suites and contracts; the tests that called bash adjusted; the protocol and skills name the successor words (§2.3).
-- [ ] Task 2.8: `t/core/git_calls.t` allows git only in the `AAPP::Git` family, Perl and bash alike (kit code: `lib/`, `aapp`, `templates/`).
+- [x] Task 2.8: `t/core/git_calls.t` allows git only in the `AAPP::Git` family, Perl and bash alike (kit code: `lib/`, `aapp`, `templates/`).
 
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: Full run green; measure (wall, CPU, processes) against P-134's baseline.
