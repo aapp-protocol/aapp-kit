@@ -261,7 +261,8 @@
 - [ ] `t/core/template_sync.t` -> `ported_events` checks run plain.
 - [ ] `t/core/paths.t` -> Its accessor checks call `AAPP::Git` (or move to `t/core/git.t`).
 - [ ] `t/core/config.t` -> Its git-read checks call `AAPP::Git`.
-- [ ] `lib/docs/core/` -> Contracts naming moved accessors.
+- [ ] `lib/docs/core/paths.md` -> Accessor lines follow `AAPP::Git`.
+- [ ] `lib/docs/core/config.md` -> Git-read lines follow `AAPP::Git`.
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
