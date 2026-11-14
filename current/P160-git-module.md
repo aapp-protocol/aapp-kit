@@ -104,7 +104,7 @@
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: Full run green; measure (wall, CPU, processes) against P-134's baseline.
 - [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
+- [ ] Task 3.3: Request P-111's `## Architecture & Codemap` lines (`aapp plan amend group P-111 request "<why>" heading "Architecture & Codemap"`): `AAPP::Git` and its subs, the accessors moved from `AAPP::Paths`/`Config`/`State`, the Perl `aapp` entry, `AAPP::Runner::Version`, the bash kit gone.
 - [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
 - [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
@@ -233,8 +233,6 @@
 - [ ] `t/core/ai_attribution.t` -> `ported_events` checks run plain.
 - [ ] `t/core/template_sync.t` -> `ported_events` checks run plain.
 - [ ] `lib/docs/core/` -> Contracts naming moved accessors.
-- [ ] `ARCHITECTURE.md` -> `AAPP::Git`.
-- [ ] `.agents/CODEMAP.md` -> `AAPP::Git`; accessors moved.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `scripts/scrub-attribution.sh` -> Standalone script, no kit function calls it; outside the git scan.
@@ -258,6 +256,7 @@
 * **2026-11-14:** Q1 answered (every decision); full scope: the `aapp` entry in Perl, the bash kit, `refine` and `matrix` leave here.
 * **2026-11-14:** Q4 answered: the scrub script stays as it is.
 * **2026-11-14:** Takes from P-122 the Perl entry, `version` and the `AAPP::Tests` bash paths; from P-147 `refine`, `matrix` and their test callers.
+* **2026-11-14:** `ARCHITECTURE.md` and `CODEMAP.md` go through P-111's `## Architecture & Codemap` (Task 3.3).
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
