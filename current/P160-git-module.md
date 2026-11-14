@@ -64,7 +64,11 @@
 - First: the hooks (`PreCommit` decides from the staged paths and the plan text, `CommitMsg`/`Attribution` from the message), then the plan verbs, issue lane, pickup, the rest.
 - This makes P-125's in-process tests possible; P-160 changes no behaviour.
 
-### 2.3 Tests
+### 2.3 Bash
+- The hook wrappers (`templates/pre-commit`, `commit-msg`, `post-commit`, `post-rewrite`) run no git: each hands off to its Perl hook at once, and the Perl hook asks `AAPP::Git` for the common directory and the top level. The installed `.githooks/` copies follow through `aapp sync`/`install`.
+- Every other bash git call left in the kit goes through `AAPP::Git` too, or leaves with its file.
+
+### 2.4 Tests
 - `t/core/git.t`: the git contract. Each exported sub on a small repository: it delivers what the kit expects (commit lands with its paths and message, config round trip, worktree and branch create and delete, stash by id, squash, rebase, notes).
 - `t/core/git_calls.t`: the source scan allows git only in `AAPP::Git` (replaces today's banned-form list).
 - Existing suites stay green; they are the safety net.
@@ -88,7 +92,8 @@
 - [ ] Task 2.2: Plan verbs, `AAPP::Plan`, `AAPP::MiniPlan`, `AAPP::Rebase`, `AAPP::Review`.
 - [ ] Task 2.3: Issue lane, pickup, pause, commit, note, ai, offline.
 - [ ] Task 2.4: Setup verbs (init, install, develop, upgrade, uninstall, companion, sync, release); `AAPP::Tests` and `AAPP::TestRepo`.
-- [ ] Task 2.5: `t/core/git_calls.t` allows git only in `AAPP::Git`.
+- [ ] Task 2.5: The hook wrappers hand off to Perl with no git (§2.3).
+- [ ] Task 2.6: `t/core/git_calls.t` allows git only in `AAPP::Git`.
 
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: Full run green; measure (wall, CPU, processes) against P-134's baseline.
@@ -155,12 +160,16 @@
 - [ ] `lib/AAPP/Sync.pm` -> git calls through `AAPP::Git`
 - [ ] `lib/AAPP/Tests.pm` -> git calls through `AAPP::Git`
 - [ ] `lib/AAPP/TestRepo.pm` -> git calls through `AAPP::Git`
+- [ ] `templates/pre-commit` -> Hands off to Perl; no git.
+- [ ] `templates/commit-msg` -> Hands off to Perl; no git.
+- [ ] `templates/post-commit` -> Hands off to Perl; no git.
+- [ ] `templates/post-rewrite` -> Hands off to Perl; no git.
 - [ ] `lib/docs/core/` -> Contracts naming moved accessors.
 - [ ] `ARCHITECTURE.md` -> `AAPP::Git`.
 - [ ] `.agents/CODEMAP.md` -> `AAPP::Git`; accessors moved.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `.githooks/` -> Bash wrappers; they leave at P-122.
+*(None.)*
 
 ---
 
@@ -168,14 +177,15 @@
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
 * [ ] **Question 1 (Logic apart from git):** does P-160 separate every decision from its git question (§2.2), or only the hooks, leaving the rest to P-125 as it writes each test?
-* [ ] **Question 2 (Accessor home):** do the P-155/P-157 accessors move into `AAPP::Git` (one roof), or do `AAPP::Paths`/`Config`/`State` keep them as thin callers of `AAPP::Git`?
-* [ ] **Question 3 (Hook wrappers):** the bash `.githooks/` wrappers call git too; left to P-122, or ported here?
+* [x] **Question 2 (Accessor home):** do the P-155/P-157 accessors move into `AAPP::Git` (one roof), or do `AAPP::Paths`/`Config`/`State` keep them as thin callers of `AAPP::Git`? **Answer:** they move into `AAPP::Git`: all git under one roof, accessors included.
+* [x] **Question 3 (Hook wrappers):** the bash `.githooks/` wrappers call git too; left to P-122, or ported here? **Answer:** ported here: bash runs no git of its own (§2.3).
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
 * **2026-11-14:** Drafted: `AAPP::Git` the only git caller, logic apart from git, git contract tests.
+* **2026-11-14:** Q2, Q3 answered: accessors and bash git calls under `AAPP::Git`.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
