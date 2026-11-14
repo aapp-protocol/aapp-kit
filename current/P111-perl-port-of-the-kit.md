@@ -509,6 +509,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R198** 2026-11-13 · P-134 · `lib/docs/verbs/plan-status.md` · P-134 deletes tests/verbs/plan-status*.sh: the contract's test lines point at t/verb/plan/<word>.t instead (P-147 merges them into plan.md later) · for P-147 — closed · unused
 - **R199** 2026-11-13 · P-134 · `t/verb/plan.t` · the bare plan switchboard's two checks move from tests/verbs/plan.sh to their own file — closed · landed `13d332c`
 - **R200** 2026-11-14 · P-160 · `lib/AAPP/Git/Config.pm` · P-160 DEV-1 git module family: AAPP::Git::Config (config list and its answers, remotes) — pending
+- **R201** 2026-11-14 · P-160 · `lib/AAPP/Git/Refs.pm` · P-160 DEV-1 git module family: AAPP::Git::Refs (revisions, refs, branches, tags) — pending
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
