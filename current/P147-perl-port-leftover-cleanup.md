@@ -2,7 +2,7 @@
 * **Created:** 2026-11-04 | **Last Refined:** 2026-11-04
 * **Target Issue / Milestone:** P-111 (Perl Port Of The Kit)
 * **Plan ID:** P-147
-* **Changelog:** Changed: the plan board and refine leave the code and tests
+* **Changelog:** Changed: the plan board leaves the code, and messages name the successor words of `refine`
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
@@ -40,9 +40,9 @@
 ---
 
 ## 1. Context & Architectural Goal
-A member of group P-111 (Perl Port Of The Kit). The port leaves code, tests and templates that name what it retired: the plan board (`state_matrix.md`, `aapp matrix`; P-118, P-119) and `aapp refine` (P-111 §2: replaced by `aapp plan <word>`, `aapp plan amend`, `aapp issue commit|branch|note` and `aapp pickup commit`). This plan removes them, after P-130 and P-142 (the last successor words) and P-125 (bash suites removed), and before P-122, whose `t/*` must pass unchanged once bash is gone.
+A member of group P-111 (Perl Port Of The Kit). The port leaves code, tests and templates that name what it retired: the plan board (`state_matrix.md`, `aapp matrix`; P-118, P-119) and `aapp refine` (P-111 §2: replaced by `aapp plan <word>`, `aapp plan amend`, `aapp issue commit|branch|note` and `aapp pickup commit`). This plan removes them, after P-130 and P-142 (the last successor words) and P-125 (bash suites removed), and before P-122.
 
-It is the port's one leftover list: a leftover found while working another member is added to §2 here, not fixed in place. Bash files (`lib/*.sh`) and user docs are not listed: P-122 deletes the first, P-137 rewrites the second.
+It is the port's one leftover list: a leftover found while working another member is added to §2 here, not fixed in place. Bash files (`lib/*.sh`), `refine`, `matrix` and their tests are not listed: P-160 deletes them; user docs are P-137's.
 
 ---
 
@@ -54,21 +54,15 @@ It is the port's one leftover list: a leftover found while working another membe
 - `templates/AGENTS.md`: the legacy `aapp matrix` row goes; the `plan status` row stops naming `aapp plan-status`.
 - `templates/architecture.md`: the `state_matrix.md` line goes.
 - `t/core/write-guard.t`: the two `.plans/state_matrix.md` cases use another `.plans` file.
-- `t/core/matrix.t` and `lib/docs/core/matrix.md`: deleted.
-- `t/core/test_engine.t`: `test_ported_events_wait_for_the_port` uses `matrix` as its bash verb; it takes a verb still in `@BASH_VERBS`.
 - `t/core/test_repo.t`: `test_matrix_in_sync_and_plans_committed` is renamed to what it checks, with its line in `lib/docs/core/test_repo.md`.
-- `lib/docs/verbs/matrix.md`: deleted, with its `lib/verbs.tsv` row.
+- `templates/state_matrix.md`: deleted; nothing seeds or reads it (the kit's own `.plans/state_matrix.md` is removed once by hand).
 
 ### 2.3 Plan contracts
 - `lib/docs/verbs/plan.md` takes the contracts of the moved verbs (`draft.md`, `tdd.md`, `freeze.md`, `start.md`, `freeze-start.md`, `done.md`, `active.md`, `plan-status.md`), once their bash suites are gone (P-125); the eight files and their `lib/verbs.tsv` rows are deleted (P-119 §2.6).
 - `tests/verbs/done.sh::test_matrix_row_removed_exactly` checks the archive, not the board; its line leaves with the suite.
 
-### 2.4 Short forms
-- `aapp` maps the short forms (`draft`, `tdd`, `freeze`, `start`, `freeze-start`, `done`, `active`, `plan-status`) to plan words in a bash `case`, a second copy of `%AAPP::Runner::Plan::SHORT_FORMS`; P-122's Perl `aapp` reads `AAPP::Runner::Plan::short_form`.
-
-### 2.2 `refine`
-- `lib/AAPP/Tests.pm`: `refine` and `matrix` leave `@BASH_VERBS`.
-- `t/core/hooks.t` and `t/core/event_telemetry.t`: their `refine` calls use the successor words, with their lines in `lib/docs/core/hooks.md` and `lib/docs/core/event_telemetry.md`.
+### 2.2 `refine` in messages
+- Messages that tell the user to run `aapp refine` name its successor word instead: `lib/AAPP/GroupDocs.pm`, `lib/AAPP/Hooks/PostRewrite.pm`, `lib/AAPP/Issue.pm`, `lib/AAPP/Runner/Issue/Close.pm`, `lib/AAPP/Plan.pm`; comments in `lib/AAPP/Health.pm` and `lib/AAPP/TestRepo.pm` follow.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
@@ -85,15 +79,14 @@ It is the port's one leftover list: a leftover found while working another membe
 - [ ] Task 1.2: `templates/AGENTS.md` and `templates/architecture.md` (§2.1).
 - [ ] Task 1.3: The tests and contracts of §2.1.
 
-### Phase 2: `refine`
-- [ ] Task 2.1: `hooks.t` and `event_telemetry.t` on the successor words (§2.2).
-- [ ] Task 2.2: `refine` and `matrix` off `@BASH_VERBS` (§2.2).
+### Phase 2: `refine` in messages
+- [ ] Task 2.1: Messages and comments name the successor words (§2.2).
 
-### Phase 3: Contracts and short forms
-- [ ] Task 3.1: The moved verbs' contracts merged into `plan.md`, `matrix.md` deleted (§2.1, §2.3); the short-form list noted for P-122 (§2.4).
+### Phase 3: Contracts
+- [ ] Task 3.1: The moved verbs' contracts merged into `plan.md` (§2.3).
 
 ### Phase 4: Verification
-- [ ] Task 4.1: `./aapp test strict quiet` and `t/test-run strict quiet` green; no `state_matrix`, `aapp matrix` or `aapp refine` is left outside `lib/*.sh`, user docs and `CHANGELOG.md`.
+- [ ] Task 4.1: `./aapp test strict quiet` and `t/test-run strict quiet` green; no `state_matrix`, `aapp matrix` or `aapp refine` is left outside user docs and `CHANGELOG.md`.
 - [ ] Task 4.2: Verify `CHANGELOG.md` updates.
 - [ ] Task 4.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
@@ -111,17 +104,8 @@ It is the port's one leftover list: a leftover found while working another membe
 - [ ] `templates/AGENTS.md` -> No `aapp matrix` row, no `aapp plan-status`.
 - [ ] `templates/architecture.md` -> No `state_matrix.md` line.
 - [ ] `t/core/write-guard.t` -> Cases on another `.plans` file.
-- [ ] `t/core/matrix.t` -> Delete.
-- [ ] `lib/docs/core/matrix.md` -> Delete.
-- [ ] `t/core/test_engine.t` -> A bash verb other than `matrix`.
 - [ ] `t/core/test_repo.t` -> Test renamed.
 - [ ] `lib/docs/core/test_repo.md` -> Its line renamed.
-- [ ] `t/core/hooks.t` -> Successor words for `refine`.
-- [ ] `lib/docs/core/hooks.md` -> Its lines follow.
-- [ ] `t/core/event_telemetry.t` -> Successor words for `refine`.
-- [ ] `lib/docs/core/event_telemetry.md` -> Its lines follow.
-- [ ] `lib/AAPP/Tests.pm` -> `refine` and `matrix` off `@BASH_VERBS`.
-- [ ] `lib/docs/verbs/matrix.md` -> Delete.
 - [ ] `lib/docs/verbs/plan.md` -> Takes the moved verbs' contracts.
 - [ ] `lib/docs/verbs/draft.md` -> Delete, merged into plan.md.
 - [ ] `lib/docs/verbs/tdd.md` -> Delete, merged into plan.md.
@@ -132,12 +116,19 @@ It is the port's one leftover list: a leftover found while working another membe
 - [ ] `lib/docs/verbs/active.md` -> Delete, merged into plan.md.
 - [ ] `lib/docs/verbs/plan-status.md` -> Delete, merged into plan.md.
 - [ ] `lib/verbs.tsv` -> The rows of the deleted contracts go.
+- [ ] `templates/state_matrix.md` -> Delete.
+- [ ] `lib/AAPP/GroupDocs.pm` -> Message names the successor word.
+- [ ] `lib/AAPP/Hooks/PostRewrite.pm` -> Message names the successor word.
+- [ ] `lib/AAPP/Issue.pm` -> Messages name the successor words.
+- [ ] `lib/AAPP/Runner/Issue/Close.pm` -> Message names the successor word.
+- [ ] `lib/AAPP/Plan.pm` -> Messages name the successor words.
+- [ ] `lib/AAPP/Health.pm` -> Comment follows.
 - [x] `lib/docs/core/matrix.md` -> R160 (by P-121)
 - [x] `t/core/matrix.t` -> R161 (by P-121)
 - [x] `t/core/hooks.t` -> R189 (by P-155)
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `lib/*.sh` -> Deleted by P-122.
+- [ ] `lib/*.sh` -> Deleted by P-160.
 - [ ] `CHANGELOG.md` -> Past entries stay.
 
 ### Amendments
@@ -156,6 +147,7 @@ It is the port's one leftover list: a leftover found while working another membe
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
+* **2026-11-14:** `refine`, `matrix`, their tests and the short forms move to P-160; `templates/state_matrix.md` comes from P-122; messages naming `aapp refine` added.
 * **2026-11-04:** Port leftovers: the plan board and `refine` (§2.1, §2.2); runs after P-125, P-130 and P-142, before P-122.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
