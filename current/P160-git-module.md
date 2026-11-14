@@ -12,7 +12,7 @@
 * **Base:** `c9bed988` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P160 (plan/P160-git-module)
 * **Group:** P-111
-* **Commits:** `fd452136` (plan/P160-git-module), `6a81dca8` (plan/P160-git-module)
+* **Commits:** `fd452136` (plan/P160-git-module), `6a81dca8` (plan/P160-git-module), `38953bb2` (plan/P160-git-module)
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -66,7 +66,7 @@
 - **Return convention:** every sub returns the list `($rc, $value)`:
   - `$rc` is `RETURN_OK` or `RETURN_FAIL`; `RETURN_FAIL` means git failed, its message from `last_error()`;
   - `$value` is always defined and of its documented type: a string (`''` when none), an array ref (`[]` when none), `1`/`0` for a yes/no question, what a write produced (`commit`: the SHA) or `''`;
-  - called in scalar context a sub dies naming its caller (a programming error, not a git failure).
+  - called in scalar or void context a sub dies naming its caller: a failure must always be seen (a programming error, not a git failure).
 - `status` returns parsed records (`xy`, `path`, `orig`), never porcelain text; callers keep to kit logic.
 - The P-155/P-157 accessors move in from `AAPP::Paths`, `AAPP::Config` and `AAPP::State` (one accessor per question stays the rule); their caches move with them. `AAPP::Config` keeps `get`/`get_int` (defaults, levels, rules) over `AAPP::Git::Config`'s list; their callers do not change.
 - **Two kinds of worktree, never mixed:**
