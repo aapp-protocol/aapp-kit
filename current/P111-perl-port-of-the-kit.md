@@ -512,6 +512,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R201** 2026-11-14 · P-160 · `lib/AAPP/Git/Refs.pm` · P-160 DEV-1 git module family: AAPP::Git::Refs (revisions, refs, branches, tags) — pending
 - **R202** 2026-11-14 · P-160 · `lib/AAPP/Git/History.pm` · P-160 DEV-1 git module family: AAPP::Git::History (log, trailers, show, ancestry, counts, notes) — pending
 - **R203** 2026-11-14 · P-160 · `lib/AAPP/Git/Index.pm` · P-160 DEV-1 git module family: AAPP::Git::Index (status, staged and changed paths, stage, commit) — pending
+- **R204** 2026-11-14 · P-160 · `lib/AAPP/Git/Tree.pm` · P-160 DEV-1 git module family: AAPP::Git::Tree (checkout, reset, merge, rebase, stash) — pending
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
