@@ -126,7 +126,7 @@
 ### Phase 1: The module
 - [x] Task 1.1: Inventory every git call site in `lib/` (module, operation, arguments); settle the exported sub list.
 - [ ] Task 1.2: `AAPP::Git` and its submodules (§2.1) with the runner and exported subs; the P-155/P-157 accessors moved in; `lib/docs/core/git.md` contract.
-- [ ] Task 1.3: `t/core/git/*.t` contract tests, one file per module.
+- [x] Task 1.3: `t/core/git/*.t` contract tests, one file per module.
 
 ### Phase 2: Callers
 - [ ] Task 2.1: Hooks and attribution onto `AAPP::Git`; decisions take text and paths (§2.2).
