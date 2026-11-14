@@ -170,6 +170,7 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 ### Amendments
 - **DEV-1** 2026-11-13 · `t/verb/status.t` · §2.4: status checks read edge scenarios, not the prepared repository: one action runs aapp init once in an edge folder, each scenario action copies it, sets its content (changelog history, pickup, adoption, issues, progress plans), runs status and records facts; the prepared repository cannot hold these states at once (user's choice)
 - **DEV-2** 2026-11-13 · `lib/AAPP/Tests.pm` · a check's watchdog starts once its snapshots exist; the wait is not counted (each action has its own watchdog)
+- **DEV-3** 2026-11-14 · Tasks 3.3 (the ten plan words) and 3.4 (P-130's checks) move to P-125, written in the reshaped form (kit logic in-process, git contract, few end-to-end flows) after the git module member; porting them in this plan's form would be rewritten (user's choice)
 
 ---
 
