@@ -274,6 +274,9 @@
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `scripts/scrub-attribution.sh` -> Standalone script, no kit function calls it; outside the git scan.
 
+### Amendments
+- **DEV-1** 2026-11-14 · AAPP::Git is a module family split by git action: AAPP::Git holds the runner, caches, last_error and repository paths; Config, Refs, History, Index, Tree, Worktree and Remote submodules call its runner; callers import from the submodule; git.t and git.md keep one section per submodule; git_calls.t allows lib/AAPP/Git.pm and lib/AAPP/Git/*.pm
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
