@@ -66,8 +66,9 @@
 
 ### 2.3 Bash
 - The hook wrappers (`templates/pre-commit`, `commit-msg`, `post-commit`, `post-rewrite`) run no git: each hands off to its Perl hook at once, and the Perl hook asks `AAPP::Git` for the common directory and the top level. The installed `.githooks/` copies follow through `aapp sync`/`install`.
-- **The `aapp` entry becomes Perl:** it finds the kit by a Perl file, runs every verb through `AAPP::Runner`, and moves `version`, the help for an unknown command and the action-plugin fallthrough (`AAPP::HookDispatcher`) to Perl.
-- **The bash kit leaves:** the 30 `lib/*.sh` files and the `templates/aapp-lib.sh` link are deleted; `refine` and `matrix` leave with their suites (`tests/verbs/refine.sh`, `matrix.sh`, `t/core/matrix.t`) and contracts; `AAPP::Tests` loses `@BASH_VERBS`, `$BASH_BASE_LIBRARY` and the bash `%LIBRARIES` lines.
+- **The `aapp` entry becomes Perl:** `#!/usr/bin/env perl`, `use v5.26`; it finds its `lib/` from its real path and the installed kit from `AAPP::Paths::kit_dir()`, runs every verb through `AAPP::Runner`, maps the short forms through `AAPP::Runner::Plan::short_form` (no second copy), and keeps the action-plugin fallthrough (`AAPP::HookDispatcher`, guarded by `AAPP_PLUGIN_STEP`) and the help for an unknown command. `aapp version` (`-v`, `--version`) moves to `lib/AAPP/Runner/Version.pm`.
+- **Findings gate:** bash is removed only when no row of `.plans/pickup/perl-port-findings.md` marked *before removal* is open.
+- **The bash kit leaves:** the 30 `lib/*.sh` files and the `templates/aapp-lib.sh` link are deleted; `refine` and `matrix` leave with their suites (`tests/verbs/refine.sh`, `matrix.sh`, `t/core/matrix.t`) and contracts; their `lib/verbs.tsv` rows go. `AAPP::Tests` loses `@BASH_VERBS`, `verb_call`'s bash path, `ported_events` (its callers run their checks plain), `$BASH_BASE_LIBRARY` and the bash `%LIBRARIES` lines; `t/core/test_engine.t`'s bash-verb checks leave with their `test_engine.md` lines; `t/core/hooks.t` and `t/core/event_telemetry.t` call the successor words where they call `refine`.
 - **Tests that called bash:** the bash lock and ledger-writer checks in `t/core/integrate.t` and `t/core/issue_ledger.t` leave (no bash writer remains); `t/core/install.t` stops expecting `.githooks/*.sh` libraries and `lib/cmd_init.sh`; the few bash-suite checks that source a bash library (`issue.queue.sh` health, `issue.branch.sh` `issue_branch_of`, `offline.sh` `lib`) are dropped and listed for P-125.
 - After P-160 the only kit bash is the four hook wrappers (no git), `templates/blast-radius-guard.sh` and `scripts/kit-on-release.sh` (no git), and the bash suites P-125 replaces.
 
@@ -207,12 +208,30 @@
 - [ ] `DELETE` -> `lib/docs/verbs/refine.md` -> `refine` leaves.
 - [ ] `DELETE` -> `lib/docs/verbs/matrix.md` -> `matrix` leaves.
 - [ ] `DELETE` -> `lib/docs/core/matrix.md` -> `matrix` leaves.
-- [ ] `t/core/integrate.t` -> Bash lock checks leave.
+- [ ] `t/core/integrate.t` -> Bash lock checks leave; `ported_events` checks run plain.
 - [ ] `t/core/issue_ledger.t` -> Bash writer checks leave.
 - [ ] `t/core/install.t` -> No bash libraries expected.
 - [ ] `tests/verbs/issue.queue.sh` -> Check sourcing bash dropped.
 - [ ] `tests/verbs/issue.branch.sh` -> Check sourcing bash dropped.
 - [ ] `tests/verbs/offline.sh` -> Checks sourcing bash dropped.
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Version.pm` -> `aapp version` (`-v`, `--version`).
+- [ ] `lib/verbs.tsv` -> The `refine` and `matrix` rows go.
+- [ ] `t/core/test_engine.t` -> Bash-verb checks leave.
+- [ ] `lib/docs/core/test_engine.md` -> Their lines leave.
+- [ ] `t/core/hooks.t` -> Successor words for `refine`; checks plain.
+- [ ] `lib/docs/core/hooks.md` -> Its lines follow.
+- [ ] `t/core/event_telemetry.t` -> Successor words for `refine`; checks plain.
+- [ ] `lib/docs/core/event_telemetry.md` -> Its lines follow.
+- [ ] `t/core/output_json.t` -> `ported_events` checks run plain.
+- [ ] `t/core/kit_release_hook.t` -> `ported_events` checks run plain.
+- [ ] `t/core/plugin_protocol.t` -> `ported_events` checks run plain.
+- [ ] `t/verb/pause.t` -> `ported_events` checks run plain.
+- [ ] `t/core/worktree_hooks.t` -> `ported_events` checks run plain.
+- [ ] `t/core/sync.t` -> `ported_events` checks run plain.
+- [ ] `t/core/notes.t` -> `ported_events` checks run plain.
+- [ ] `t/core/release.t` -> `ported_events` checks run plain.
+- [ ] `t/core/ai_attribution.t` -> `ported_events` checks run plain.
+- [ ] `t/core/template_sync.t` -> `ported_events` checks run plain.
 - [ ] `lib/docs/core/` -> Contracts naming moved accessors.
 - [ ] `ARCHITECTURE.md` -> `AAPP::Git`.
 - [ ] `.agents/CODEMAP.md` -> `AAPP::Git`; accessors moved.
@@ -238,6 +257,7 @@
 * **2026-11-14:** Q2, Q3 answered: accessors and bash git calls under `AAPP::Git`.
 * **2026-11-14:** Q1 answered (every decision); full scope: the `aapp` entry in Perl, the bash kit, `refine` and `matrix` leave here.
 * **2026-11-14:** Q4 answered: the scrub script stays as it is.
+* **2026-11-14:** Takes from P-122 the Perl entry, `version` and the `AAPP::Tests` bash paths; from P-147 `refine`, `matrix` and their test callers.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
