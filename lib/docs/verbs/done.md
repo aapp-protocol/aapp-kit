@@ -76,48 +76,48 @@
 ## Tests
 Run: `aapp test verb done`
 
-- `tests/verbs/done.sh::test_archives_and_commits` -> move, `✅ Done`, buffer cleared, one commit
-- `tests/verbs/done.sh::test_ledger_row_populated` -> the row carries the header's Target Issue and a non-empty Impact Summary (D2)
-- `tests/verbs/done.sh::test_refuses_unknown_plan` -> an unresolvable `id`: exit 1, nothing moves
-- `tests/verbs/done.sh::test_refuses_plan_not_in_development` -> a `🟣 Under Review` plan: exit 1, nothing moves (#89)
-- `tests/verbs/done.sh::test_matrix_row_removed_exactly` -> archiving `P-3` leaves `P-30`'s matrix row in place (#88)
-- `tests/verbs/done.sh::test_ledger_uses_recorded_commit` -> an unrelated later commit is not recorded; the ledger takes the last recorded SHA
-- `tests/verbs/done.sh::test_refuses_empty_commit_list` -> no recorded commits: exit 1, candidates and the repair command printed, nothing moves
-- `tests/verbs/done.sh::test_refuses_unreachable_commit` -> a recorded SHA amended away: exit 1 naming it, although the object still exists
-- `tests/verbs/done.sh::test_accepts_commit_on_deleted_branch` -> recorded branch deleted, SHA contained by another branch: accepted
-- `tests/verbs/done.sh::test_detached_commit_needs_a_branch` -> a `(detached)` SHA no branch contains: exit 1; once a branch contains it: accepted
-- `tests/verbs/done.sh::test_commit_takes_only_its_paths` -> the archive commit contains only the move, ledger and matrix
-- `tests/verbs/done.sh::test_pre_done_veto_blocks_archive` -> a `pre-done` handler exiting non-zero: `done` exits 1, nothing moves; payload carries recorded commits
-- `tests/verbs/done.sh::test_done_repairs_issue_links` -> another open issue linking the plan points at `done/` after `aapp done`, in the archive commit (P-50)
-- `tests/verbs/done.sh::test_failed_archive_commit_restores_and_retry_archives` -> a failing archive commit leaves plan, ledgers, matrix and the plans index as before; a retry archives (#121)
-- `tests/verbs/done.sh::test_done_closes_the_requests` -> a member's `done` (ff): its own amendment `closed · landed` with its commit and recorded in its archived plan (not in `Commits:`), the one landed for the group closed with its hash, an unused approval `closed · unused`, a pending one `closed · withdrawn` (P-129)
-- `tests/verbs/done.sh::test_done_records_own_amendment_in_the_squash` -> with `integrate squash` the member's own amendment is recorded with the squash commit (P-129)
-- `tests/verbs/done.worktree.sh::test_done_refuses_dirty_plan_worktree` -> uncommitted changes in the plan's worktree: exit 1, nothing moves (P-54)
-- `tests/verbs/done.worktree.sh::test_done_from_primary_clears_holding_buffer_and_advises` -> run from the primary: the worktree's buffer is cleared, the worktree kept, removal and branch-deletion advice printed (P-54)
-- `tests/verbs/done.worktree.sh::test_done_from_plan_worktree_archives` -> `done` run inside the plan worktree archives (P-54)
-- `tests/verbs/done.worktree.sh::test_done_finds_test_files_in_plan_worktree` -> a TDD plan with a worktree, `done` from the primary: its required test files are found in the worktree (#119)
-- `tests/verbs/done.worktree.sh::test_pre_done_payload_names_plan_worktree` -> the `pre-done` payload's `worktree` is the plan worktree; the test gate runs its command there (P-60)
-- `tests/verbs/done.worktree.sh::test_pre_done_payload_worktree_empty_in_single_checkout` -> no worktree: `worktree` is empty; the test gate runs in the repository root (P-60)
-- `tests/verbs/done.squash.sh::test_recorded_commit_is_on_parent` -> squash setup: the plan's ledger line and its `Commits:` name the commit at the tip of the parent (P-84)
-- `tests/verbs/done.squash.sh::test_one_commit_fast_forwarded` -> the parent gains exactly one commit, with the squash message; the plan branch and worktree are gone (P-84)
-- `tests/verbs/done.squash.sh::test_issue_row_names_parent_commit` -> the archived row of the issue the plan closes names a commit on the parent (P-84)
-- `tests/verbs/done.squash.sh::test_provider_gets_parent_commit` -> `issue.close` carries that same commit (P-84)
-- `tests/verbs/done.squash.sh::test_waiting_plan_is_unblocked` -> a plan blocked on the closed issue is unblocked by the `done` (P-84)
-- `tests/verbs/done.squash.sh::test_attribution_is_the_last_commit` -> the squashed commit carries the trailers of the plan's last commit, not the runner's; none when that commit has none (P-84)
-- `tests/verbs/done.squash.sh::test_notes_follow_the_squash` -> `notes` attribution: the squashed commit has the last commit's `refs/notes/ai` note and every replaced commit's `refs/notes/commits` note (#149)
-- `tests/verbs/done.squash.sh::test_failed_squash_restores_branch` -> a commit that cannot be made: exit 1, the plan branch at its former tip, nothing archived (P-84)
-- `tests/verbs/done.squash.sh::test_ff_mode_keeps_every_commit` -> `ff`: a plan that closes no issue lands with every commit and SHA (P-84)
-- `tests/verbs/done.squash.sh::test_issue_plan_squashed_in_ff_mode` -> `ff`: a plan made for an issue lands as one commit, which the issue's archived row names (P-84)
-- `tests/verbs/done.squash.sh::test_issue_plan_needs_both_sides` -> a `Target Issue` the ledger does not link to the plan: not squashed in `ff` (P-84)
-- `tests/verbs/done.squash.sh::test_issue_plan_squashed_under_manual` -> `manual`: a plan made for an issue is archived with one commit on its kept branch, which the records name (P-84)
-- `tests/verbs/done.squash.sh::test_later_integration_corrects_records` -> `done <id> integrate squash` on an archived plan squashes, fast-forwards and corrects the plan's ledger line, its `Commits:` and the issue's archived row in one commit on the plans branch (P-84)
-- `tests/verbs/done.squash.sh::test_issue_plan_gets_its_own_branch` -> `aapp.planWorktrees off`: `freeze-start` of a plan made for an issue creates its branch and worktree and names the path; another plan gets none (P-84)
-- `tests/verbs/done.closes.sh::test_refine_closes_lists_the_issue` -> `refine <plan> closes <num>` writes `Also Closes: #<num>` in a commit holding only the plan; a second issue is appended (P-86)
-- `tests/verbs/done.closes.sh::test_refine_closes_refusals` -> an unknown or archived issue and the plan's own Target Issue are refused, the plan unchanged; an issue already listed commits nothing (P-86)
-- `tests/verbs/done.closes.sh::test_refine_closes_remove` -> `remove` takes the issue off, the line goes with the last one; an issue not listed is refused (P-86)
-- `tests/verbs/done.closes.sh::test_listed_row_is_untouched` -> the listed issue's row keeps its status and link (P-86)
-- `tests/verbs/done.closes.sh::test_done_archives_listed_issues` -> `done` archives each listed issue with the plan's recorded commit and a summary linking the plan, in the plan's archive commit (P-86)
-- `tests/verbs/done.closes.sh::test_done_unblocks_and_notifies` -> a plan blocked on a listed issue resumes; `issue.close` is sent for each listed issue with that commit (P-86)
-- `tests/verbs/done.closes.sh::test_plan_not_squashed_for_listed_issue` -> `ff`: a plan with listed issues lands with every commit and SHA (P-86)
-- `tests/verbs/done.closes.sh::test_already_archived_is_skipped` -> a listed issue closed meanwhile is skipped with a line; `done` completes (P-86)
-- `tests/verbs/done.closes.sh::test_issue_on_another_branch_stays_open` -> a listed issue whose branch does not get the commit stays open with a line naming the branch (P-86)
+- `t/verb/plan/done.t::test_archives_and_commits` -> move, `✅ Done`, buffer cleared, one commit
+- `t/verb/plan/done.t::test_ledger_row_populated` -> the row carries the header's Target Issue and a non-empty Impact Summary (D2)
+- `t/verb/plan/done.t::test_refuses_unknown_plan` -> an unresolvable `id`: exit 1, nothing moves
+- `t/verb/plan/done.t::test_refuses_plan_not_in_development` -> a `🟣 Under Review` plan: exit 1, nothing moves (#89)
+- `t/verb/plan/done.t::test_matrix_row_removed_exactly` -> archiving `P-3` leaves `P-30`'s matrix row in place (#88)
+- `t/verb/plan/done.t::test_ledger_uses_recorded_commit` -> an unrelated later commit is not recorded; the ledger takes the last recorded SHA
+- `t/verb/plan/done.t::test_refuses_empty_commit_list` -> no recorded commits: exit 1, candidates and the repair command printed, nothing moves
+- `t/verb/plan/done.t::test_refuses_unreachable_commit` -> a recorded SHA amended away: exit 1 naming it, although the object still exists
+- `t/verb/plan/done.t::test_accepts_commit_on_deleted_branch` -> recorded branch deleted, SHA contained by another branch: accepted
+- `t/verb/plan/done.t::test_detached_commit_needs_a_branch` -> a `(detached)` SHA no branch contains: exit 1; once a branch contains it: accepted
+- `t/verb/plan/done.t::test_commit_takes_only_its_paths` -> the archive commit contains only the move, ledger and matrix
+- `t/verb/plan/done.t::test_pre_done_veto_blocks_archive` -> a `pre-done` handler exiting non-zero: `done` exits 1, nothing moves; payload carries recorded commits
+- `t/verb/plan/done.t::test_done_repairs_issue_links` -> another open issue linking the plan points at `done/` after `aapp done`, in the archive commit (P-50)
+- `t/verb/plan/done.t::test_failed_archive_commit_restores_and_retry_archives` -> a failing archive commit leaves plan, ledgers, matrix and the plans index as before; a retry archives (#121)
+- `t/verb/plan/done.t::test_done_closes_the_requests` -> a member's `done` (ff): its own amendment `closed · landed` with its commit and recorded in its archived plan (not in `Commits:`), the one landed for the group closed with its hash, an unused approval `closed · unused`, a pending one `closed · withdrawn` (P-129)
+- `t/verb/plan/done.t::test_done_records_own_amendment_in_the_squash` -> with `integrate squash` the member's own amendment is recorded with the squash commit (P-129)
+- `t/verb/plan/done.t::test_done_refuses_dirty_plan_worktree` -> uncommitted changes in the plan's worktree: exit 1, nothing moves (P-54)
+- `t/verb/plan/done.t::test_done_from_primary_clears_holding_buffer_and_advises` -> run from the primary: the worktree's buffer is cleared, the worktree kept, removal and branch-deletion advice printed (P-54)
+- `t/verb/plan/done.t::test_done_from_plan_worktree_archives` -> `done` run inside the plan worktree archives (P-54)
+- `t/verb/plan/done.t::test_done_finds_test_files_in_plan_worktree` -> a TDD plan with a worktree, `done` from the primary: its required test files are found in the worktree (#119)
+- `t/verb/plan/done.t::test_pre_done_payload_names_plan_worktree` -> the `pre-done` payload's `worktree` is the plan worktree; the test gate runs its command there (P-60)
+- `t/verb/plan/done.t::test_pre_done_payload_worktree_empty_in_single_checkout` -> no worktree: `worktree` is empty; the test gate runs in the repository root (P-60)
+- `t/verb/plan/done.t::test_recorded_commit_is_on_parent` -> squash setup: the plan's ledger line and its `Commits:` name the commit at the tip of the parent (P-84)
+- `t/verb/plan/done.t::test_one_commit_fast_forwarded` -> the parent gains exactly one commit, with the squash message; the plan branch and worktree are gone (P-84)
+- `t/verb/plan/done.t::test_issue_row_names_parent_commit` -> the archived row of the issue the plan closes names a commit on the parent (P-84)
+- `t/verb/plan/done.t::test_provider_gets_parent_commit` -> `issue.close` carries that same commit (P-84)
+- `t/verb/plan/done.t::test_waiting_plan_is_unblocked` -> a plan blocked on the closed issue is unblocked by the `done` (P-84)
+- `t/verb/plan/done.t::test_attribution_is_the_last_commit` -> the squashed commit carries the trailers of the plan's last commit, not the runner's; none when that commit has none (P-84)
+- `t/verb/plan/done.t::test_notes_follow_the_squash` -> `notes` attribution: the squashed commit has the last commit's `refs/notes/ai` note and every replaced commit's `refs/notes/commits` note (#149)
+- `t/verb/plan/done.t::test_failed_squash_restores_branch` -> a commit that cannot be made: exit 1, the plan branch at its former tip, nothing archived (P-84)
+- `t/verb/plan/done.t::test_ff_mode_keeps_every_commit` -> `ff`: a plan that closes no issue lands with every commit and SHA (P-84)
+- `t/verb/plan/done.t::test_issue_plan_squashed_in_ff_mode` -> `ff`: a plan made for an issue lands as one commit, which the issue's archived row names (P-84)
+- `t/verb/plan/done.t::test_issue_plan_needs_both_sides` -> a `Target Issue` the ledger does not link to the plan: not squashed in `ff` (P-84)
+- `t/verb/plan/done.t::test_issue_plan_squashed_under_manual` -> `manual`: a plan made for an issue is archived with one commit on its kept branch, which the records name (P-84)
+- `t/verb/plan/done.t::test_later_integration_corrects_records` -> `done <id> integrate squash` on an archived plan squashes, fast-forwards and corrects the plan's ledger line, its `Commits:` and the issue's archived row in one commit on the plans branch (P-84)
+- `t/verb/plan/done.t::test_issue_plan_gets_its_own_branch` -> `aapp.planWorktrees off`: `freeze-start` of a plan made for an issue creates its branch and worktree and names the path; another plan gets none (P-84)
+- `t/verb/plan/done.t::test_refine_closes_lists_the_issue` -> `refine <plan> closes <num>` writes `Also Closes: #<num>` in a commit holding only the plan; a second issue is appended (P-86)
+- `t/verb/plan/done.t::test_refine_closes_refusals` -> an unknown or archived issue and the plan's own Target Issue are refused, the plan unchanged; an issue already listed commits nothing (P-86)
+- `t/verb/plan/done.t::test_refine_closes_remove` -> `remove` takes the issue off, the line goes with the last one; an issue not listed is refused (P-86)
+- `t/verb/plan/done.t::test_listed_row_is_untouched` -> the listed issue's row keeps its status and link (P-86)
+- `t/verb/plan/done.t::test_done_archives_listed_issues` -> `done` archives each listed issue with the plan's recorded commit and a summary linking the plan, in the plan's archive commit (P-86)
+- `t/verb/plan/done.t::test_done_unblocks_and_notifies` -> a plan blocked on a listed issue resumes; `issue.close` is sent for each listed issue with that commit (P-86)
+- `t/verb/plan/done.t::test_plan_not_squashed_for_listed_issue` -> `ff`: a plan with listed issues lands with every commit and SHA (P-86)
+- `t/verb/plan/done.t::test_already_archived_is_skipped` -> a listed issue closed meanwhile is skipped with a line; `done` completes (P-86)
+- `t/verb/plan/done.t::test_issue_on_another_branch_stays_open` -> a listed issue whose branch does not get the commit stays open with a line naming the branch (P-86)

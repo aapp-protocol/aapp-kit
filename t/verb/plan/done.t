@@ -1,0 +1,554 @@
+package AAPP::T::Verb::Plan::Done;
+
+use strict;
+use warnings;
+use utf8;
+use 5.026;
+
+use AAPP::Tests ();
+
+# Each test_<name> sub is described by its line in lib/docs/verbs/done.md. Run alone: perl -Ilib t/verb/plan/done.t
+# Checks only: each reads the snapshot of its action (t/actions/E6.pm; inventory .plans/pickup/salvage/done.md).
+
+our %NEEDS = (
+    ( map { ( $_ => ['A100'] ) } qw(test_refuses_unknown_plan test_refuses_plan_not_in_development test_refuses_empty_commit_list
+          test_refuses_unreachable_commit test_detached_commit_needs_a_branch test_pre_done_veto_blocks_archive
+          test_failed_archive_commit_restores_and_retry_archives) ),
+    ( map { ( $_ => ['A101'] ) } qw(test_archives_and_commits test_ledger_row_populated test_done_repairs_issue_links) ),
+    ( map { ( $_ => ['A102'] ) } qw(test_matrix_row_removed_exactly test_ledger_uses_recorded_commit test_commit_takes_only_its_paths) ),
+    test_accepts_commit_on_deleted_branch => ['A105'],
+    ( map { ( $_ => ['A106'] ) } qw(test_done_closes_the_requests test_done_records_own_amendment_in_the_squash) ),
+    ( map { ( $_ => ['A107'] ) } qw(test_done_refuses_dirty_plan_worktree test_done_from_primary_clears_holding_buffer_and_advises
+          test_done_from_plan_worktree_archives test_done_finds_test_files_in_plan_worktree test_pre_done_payload_names_plan_worktree
+          test_pre_done_payload_worktree_empty_in_single_checkout) ),
+    ( map { ( $_ => ['A108'] ) } qw(test_recorded_commit_is_on_parent test_one_commit_fast_forwarded test_issue_row_names_parent_commit
+          test_provider_gets_parent_commit test_waiting_plan_is_unblocked) ),
+    ( map { ( $_ => ['A109'] ) } qw(test_attribution_is_the_last_commit test_notes_follow_the_squash test_failed_squash_restores_branch) ),
+    ( map { ( $_ => ['A110'] ) } qw(test_ff_mode_keeps_every_commit test_issue_plan_squashed_in_ff_mode test_issue_plan_needs_both_sides) ),
+    ( map { ( $_ => ['A111'] ) } qw(test_issue_plan_squashed_under_manual test_later_integration_corrects_records) ),
+    test_issue_plan_gets_its_own_branch => ['A112'],
+    ( map { ( $_ => ['A113'] ) } qw(test_refine_closes_lists_the_issue test_refine_closes_refusals test_refine_closes_remove test_listed_row_is_untouched
+          test_done_archives_listed_issues test_done_unblocks_and_notifies test_plan_not_squashed_for_listed_issue test_already_archived_is_skipped
+          test_issue_on_another_branch_stays_open) ),
+);
+
+# Usage     : ok_exit($self, $case)
+# Purpose   : The case's call exited 0.
+# Returns   : 1; dies naming its output otherwise.
+sub ok_exit { my ( $self, $c ) = @_; $self->true_or_die( $c->{exit} == 0, "$c->{id}: exit 0", $c->{all} ); return 1; }
+
+# Usage     : my @lines = lines($text)
+# Purpose   : A text's lines.
+# Returns   : The list.
+sub lines { my ($text) = @_; return split( /\n/, $text // '' ); }
+
+# Usage     : my $c = case($self, 'A100', 'empty')
+# Purpose   : One done case of an action: its facts, with the call's exit and output (all = stdout and stderr).
+# Returns   : The facts hash with exit and all.
+sub case
+{
+    my ( $self, $id, $name ) = @_;
+    my $snap = $self->action($id);
+    my $r    = $snap->{results}{$name} // die AAPP::Tests::where() . ": $id has no call '$name'\n";
+    return { %{ $snap->{facts}{$name} // {} }, exit => $r->{exit}, all => ( $r->{out} // '' ) . ( $r->{err} // '' ) };
+}
+
+# Usage     : my $yes = has($text, $part)
+# Purpose   : Whether the text holds the part literally.
+# Returns   : 1 or ''.
+sub has { my ( $text, $part ) = @_; return index( $text // '', $part ) >= 0 ? 1 : ''; }
+
+# Usage     : archived($self, $case)
+# Purpose   : A done that succeeded: exit 0, the plan in done/ and gone from current/.
+# Returns   : 1; dies on the first miss.
+sub archived
+{
+    my ( $self, $c ) = @_;
+    $self->true_or_die( $c->{exit} == 0, "$c->{id}: exit 0", $c->{all} );
+    $self->true_or_die( $c->{archived}, "$c->{id}: in done/" );
+    $self->true_or_die( !$c->{current}, "$c->{id}: gone from current/" );
+    return 1;
+}
+
+# Usage     : kept($self, $case)
+# Purpose   : A done refused with exit 1, the plan still in current/ and not archived.
+# Returns   : 1; dies on the first miss.
+sub kept
+{
+    my ( $self, $c ) = @_;
+    $self->true_or_die( $c->{exit} == 1, "$c->{id}: exit 1", $c->{all} );
+    $self->true_or_die( $c->{current},   "$c->{id}: still in current/" );
+    $self->true_or_die( !$c->{archived}, "$c->{id}: not archived" );
+    return 1;
+}
+
+sub test_archives_and_commits
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A101', 'done' );
+    archived( $self, $c );
+    $self->true_or_die( $c->{done_text} =~ /^\* \*\*Status:\*\* ✅ Done/m, 'Done' );
+    $self->true_or_die( !defined $c->{buffer}, 'the buffer cleared' );
+    $self->true_or_die( index( $c->{subject}, "plan(done): archive $c->{id} " ) == 0, 'the commit subject', $c->{subject} );
+    $self->eq_or_die( $c->{porcelain}, '', 'committed' );
+    return 1;
+}
+
+sub test_ledger_row_populated
+{
+    my ($self) = @_;
+    my @col = map { s/^\s+|\s+$//gr } split( /\|/, case( $self, 'A101', 'done' )->{row} );
+    $self->eq_or_die( $col[4], '#42', 'the Target Issue' );
+    $self->true_or_die( ( $col[6] // '' ) ne '', 'an Impact Summary' );
+    return 1;
+}
+
+sub test_refuses_unknown_plan
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A100', 'unknown' );
+    $self->eq_or_die( $c->{exit},  1, 'exit' );
+    $self->eq_or_die( $c->{moved}, 0, 'nothing moves' );
+    return 1;
+}
+
+sub test_refuses_plan_not_in_development { my ($self) = @_; return kept( $self, case( $self, 'A100', 'not_started' ) ); }
+
+sub test_matrix_row_removed_exactly
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A102', 'done' );
+    archived( $self, $c );
+    $self->eq_or_die( $c->{long_current}, 1, 'P-280 untouched' );
+    return 1;
+}
+
+sub test_ledger_uses_recorded_commit
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A102', 'done' );
+    $self->true_or_die( has( $c->{row}, "`$c->{sha}`" ), 'the recorded commit', $c->{row} );
+    return 1;
+}
+
+sub test_refuses_empty_commit_list
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A100', 'empty' );
+    kept( $self, $c );
+    $self->true_or_die( $c->{all} =~ /No commits|adopt/i, 'the candidates and the repair command', $c->{all} );
+    return 1;
+}
+
+sub test_refuses_unreachable_commit
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A100', 'unreachable' );
+    kept( $self, $c );
+    $self->true_or_die( has( $c->{all}, $c->{sha} ), 'naming the commit', $c->{all} );
+    return 1;
+}
+
+sub test_accepts_commit_on_deleted_branch { my ($self) = @_; return archived( $self, case( $self, 'A105', 'deleted' ) ); }
+
+sub test_detached_commit_needs_a_branch
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A100', 'detached' );
+    kept( $self, $c );
+    $self->true_or_die( has( $c->{all}, $c->{sha} ), 'naming the commit', $c->{all} );
+    return archived( $self, case( $self, 'A100', 'contained' ) );
+}
+
+sub test_commit_takes_only_its_paths
+{
+    my ($self) = @_;
+    $self->eq_or_die( case( $self, 'A102', 'done' )->{staged}, 'staged_outside.txt', 'the other staged file left staged' );
+    return 1;
+}
+
+sub test_pre_done_veto_blocks_archive
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A100', 'veto' );
+    kept( $self, $c );
+    $self->true_or_die( $c->{all} =~ /pre-done/, 'refused by the pre-done handler', $c->{all} );
+    return 1;
+}
+
+sub test_done_repairs_issue_links
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A101', 'done' );
+    $self->true_or_die( has( $c->{issue_row}, "| [$c->{id}](done/$c->{base}) |" ), 'the link points at done/', $c->{issue_row} );
+    $self->true_or_die( !has( $c->{issue_row}, "](current/$c->{base})" ), 'no link to current/' );
+    $self->true_or_die( ( grep { $_ eq 'ISSUES.md' } @{ $c->{files} } ), 'in the archive commit', "@{ $c->{files} }" );
+    return 1;
+}
+
+sub test_failed_archive_commit_restores_and_retry_archives
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A100', 'locked' );
+    $self->true_or_die( $c->{exit} != 0, 'the locked commit fails' );
+    $self->true_or_die( $c->{restored},    'plan, ledger and issues as before' );
+    $self->true_or_die( $c->{status_same}, 'the plans index as before' );
+    $self->true_or_die( !$c->{archived},   'not archived' );
+    my $retry = case( $self, 'A100', 'retry' );
+    archived( $self, $retry );
+    $self->true_or_die( index( $retry->{subject}, "plan(done): archive $retry->{id} " ) == 0, 'the retry commits', $retry->{subject} );
+    return 1;
+}
+
+sub test_done_closes_the_requests
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A106', 'ff' );
+    $self->true_or_die( $c->{exit} == 0, 'exit 0', $c->{all} );
+    $self->true_or_die( $c->{s1} ne '', 'R1 committed on the feature branch' );
+    $self->true_or_die( has( $c->{ledger}, "· own helper — closed · landed `$c->{s1}`" ),     'its own: landed with its commit', $c->{ledger} );
+    $self->true_or_die( has( $c->{ledger}, '· never used — closed · unused' ),               'unused approval' );
+    $self->true_or_die( has( $c->{ledger}, "· for $c->{group} — closed · landed `$c->{s3}`" ), 'the group one: landed' );
+    $self->true_or_die( has( $c->{ledger}, '· still pending — closed · withdrawn' ),          'pending: withdrawn' );
+    $self->true_or_die( has( $c->{done_text}, "- [x] `src/own.sh` -> R1 (by $c->{id})" ),     'recorded in the archived plan' );
+    $self->true_or_die( has( $c->{done_text}, "· `src/own.sh` · own helper (by $c->{id}, landed `$c->{s1}`)" ), 'its amendment line' );
+    $self->true_or_die( !has( $c->{done_text}, 'src/shared.sh' ), 'the group one not in the plan' );
+    my ($commits) = $c->{done_text} =~ /^(\* \*\*Commits:\*\*.*)$/m;
+    $self->true_or_die( !has( $commits, $c->{s1} ), 'not in Commits:', $commits );
+    return 1;
+}
+
+sub test_done_records_own_amendment_in_the_squash
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A106', 'squash' );
+    $self->true_or_die( $c->{exit} == 0, 'exit 0', $c->{all} );
+    $self->true_or_die( has( $c->{ledger}, "· own two — closed · landed `$c->{s2}`" ), 'landed with the squash commit', $c->{ledger} );
+    $self->true_or_die( has( $c->{done_text}, "· own two (by $c->{id}, landed `$c->{s2}`)" ), 'recorded in the archived plan' );
+    $self->true_or_die( ( grep { $_ eq 'src/own2.sh' } split( /\n/, $c->{files} ) ), 'in the squash commit', $c->{files} );
+    return 1;
+}
+
+sub test_done_refuses_dirty_plan_worktree
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A107', 'dirty' );
+    $self->true_or_die( $c->{exit} != 0, 'refused' );
+    $self->true_or_die( $c->{all} =~ /uncommitted/i, 'naming the uncommitted changes', $c->{all} );
+    $self->true_or_die( $c->{current}, 'still in current/' );
+    return 1;
+}
+
+sub test_done_from_primary_clears_holding_buffer_and_advises
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A107', 'primary' );
+    archived( $self, $c );
+    $self->true_or_die( $c->{done_text} =~ /^\* \*\*Worktree:\*\* \.workspace\/P$c->{n} \(plan\/P$c->{n}-dwa\)$/m, 'the Worktree line kept' );
+    $self->eq_or_die( $c->{wt_buffer}, '', "the worktree's buffer cleared" );
+    $self->true_or_die( $c->{wt_kept}, 'the worktree kept' );
+    $self->true_or_die( has( $c->{all}, "git worktree remove .workspace/P$c->{n}" ), 'the removal advice', $c->{all} );
+    $self->true_or_die( $c->{all} =~ /ignored files/i,                              'the ignored-files note' );
+    $self->true_or_die( has( $c->{all}, "git branch -D plan/P$c->{n}-dwa" ),        'the branch advice' );
+    return 1;
+}
+
+sub test_done_from_plan_worktree_archives { my ($self) = @_; return archived( $self, case( $self, 'A107', 'inside' ) ); }
+
+sub test_done_finds_test_files_in_plan_worktree
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A107', 'wt_tdd' );
+    archived( $self, $c );
+    $self->true_or_die( !$c->{in_primary}, 'the test file only in the worktree' );
+    return 1;
+}
+
+sub test_pre_done_payload_names_plan_worktree
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A107', 'payload' );
+    archived( $self, $c );
+    $self->eq_or_die( $c->{payload}, "\"worktree\": \"$c->{wt_abs}\"", 'the payload' );
+    $self->eq_or_die( $c->{cwd},     $c->{wt_abs},                   'the test gate ran there' );
+    return 1;
+}
+
+sub test_pre_done_payload_worktree_empty_in_single_checkout
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A107', 'single' );
+    archived( $self, $c );
+    $self->eq_or_die( $c->{payload}, '"worktree": ""', 'the payload' );
+    $self->eq_or_die( $c->{cwd},     $c->{root},      'the test gate ran in the repository root' );
+    return 1;
+}
+
+sub test_recorded_commit_is_on_parent
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A108', 'alpha' );
+    ok_exit( $self, $c );
+    $self->eq_or_die( $c->{ledger},  $c->{tip},                'the ledger line names the parent tip' );
+    $self->eq_or_die( $c->{commits}, "`$c->{tip}` (develop)", 'Commits: names it' );
+    return 1;
+}
+
+sub test_one_commit_fast_forwarded
+{
+    my ($self) = @_;
+    my $c   = case( $self, 'A108', 'alpha' );
+    my @msg = lines( $c->{msg} );
+    $self->eq_or_die( $c->{count}, 1, 'one commit on the parent' );
+    $self->true_or_die( ( grep { $_ eq "Plan-ID: $c->{id}" } @msg ), 'the squash message names the plan', $c->{msg} );
+    $self->true_or_die( ( grep { $_ eq 'Plan-Parent: develop' } @msg ), 'and its parent' );
+    $self->true_or_die( $c->{branch} ne '' && $c->{branch_gone}, 'the plan branch gone' );
+    $self->true_or_die( $c->{wt_gone}, 'the worktree gone' );
+    $self->eq_or_die( $c->{content}, 'v=2',     'the last content landed' );
+    $self->eq_or_die( $c->{head},    'develop', 'the checkout on its branch' );
+    return 1;
+}
+
+sub test_issue_row_names_parent_commit
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A108', 'beta' );
+    ok_exit( $self, $c );
+    $self->eq_or_die( $c->{row}, $c->{tip}, 'the archived row names the parent tip' );
+    $self->true_or_die( $c->{row_on_dev}, 'on the parent' );
+    return 1;
+}
+
+sub test_provider_gets_parent_commit
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A108', 'beta' );
+    $self->true_or_die( has( $c->{sent}, "\"commit\": \"$c->{tip}\"" ), 'issue.close carries the commit', $c->{sent} );
+    return 1;
+}
+
+sub test_waiting_plan_is_unblocked
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A108', 'beta' );
+    $self->eq_or_die( $c->{blocked0}, 1, 'the plan waited' );
+    $self->true_or_die( $c->{waiter_text} !~ /^\* \*\*Blocked On/m, 'no longer waiting' );
+    $self->true_or_die( $c->{waiter_text} =~ /^\* \*\*Status:\*\* ⚡ In Development/m, 'in development again' );
+    return 1;
+}
+
+sub test_attribution_is_the_last_commit
+{
+    my ($self) = @_;
+    my $c   = case( $self, 'A109', 'gamma' );
+    my @msg = lines( $c->{msg} );
+    ok_exit( $self, $c );
+    $self->true_or_die( ( grep { $_ eq 'AI-Agent: Last Bot' } @msg ), "the last commit's agent", $c->{msg} );
+    $self->true_or_die( ( grep { $_ eq 'AI-Model: two' } @msg ), "the last commit's model" );
+    $self->eq_or_die( scalar( grep {/^AI-Agent:/} @msg ), 1, 'one agent' );
+    $self->true_or_die( !has( $c->{msg}, 'Runner' ), "not the runner's" );
+    my $d = case( $self, 'A109', 'delta' );
+    ok_exit( $self, $d );
+    $self->true_or_die( ( grep { $_ eq "Plan-ID: $d->{id}" } lines( $d->{msg} ) ), 'the squash commit', $d->{msg} );
+    $self->true_or_die( !grep( {/^AI-/} lines( $d->{msg} ) ), 'no trailers when the last commit has none' );
+    return 1;
+}
+
+sub test_notes_follow_the_squash
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A109', 'omicron' );
+    ok_exit( $self, $c );
+    $self->true_or_die( ( grep { $_ eq "Plan-ID: $c->{id}" } lines( $c->{msg} ) ), 'the squash commit', $c->{msg} );
+    $self->true_or_die( has( $c->{ai}, 'Last Bot' ) && !has( $c->{ai}, 'First Bot' ), "the last commit's ai note", $c->{ai} );
+    $self->true_or_die( has( $c->{commits}, 'first audit' ) && has( $c->{commits}, 'second audit' ), "every commit's note", $c->{commits} );
+    return 1;
+}
+
+sub test_failed_squash_restores_branch
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A109', 'failed' );
+    $self->true_or_die( $c->{exit} != 0, 'refused' );
+    $self->true_or_die( $c->{tip_same},   'the plan branch at its tip' );
+    $self->true_or_die( $c->{dev_same},   'the parent unchanged' );
+    $self->true_or_die( $c->{current},    'not archived' );
+    $self->true_or_die( $c->{plans_same}, 'no plans commit' );
+    $self->eq_or_die( $c->{wt_status}, '', 'the worktree clean' );
+    return 1;
+}
+
+sub test_ff_mode_keeps_every_commit
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A110', 'zeta' );
+    ok_exit( $self, $c );
+    $self->true_or_die( $c->{f1_on_dev} && $c->{dev_is_f2}, 'both commits on the parent, the same SHAs' );
+    $self->eq_or_die( $c->{count},  2,        'two commits' );
+    $self->eq_or_die( $c->{ledger}, $c->{f2}, 'the ledger names the last' );
+    return 1;
+}
+
+sub test_issue_plan_squashed_in_ff_mode
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A110', 'eta' );
+    ok_exit( $self, $c );
+    $self->eq_or_die( $c->{count},  1,         'one commit' );
+    $self->eq_or_die( $c->{row},    $c->{tip}, 'the issue row names it' );
+    $self->eq_or_die( $c->{ledger}, $c->{tip}, 'the ledger names it' );
+    $self->true_or_die( ( grep { $_ eq "Plan-ID: $c->{id}" } lines( $c->{msg} ) ), 'the squash message' );
+    return 1;
+}
+
+sub test_issue_plan_needs_both_sides
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A110', 'theta' );
+    ok_exit( $self, $c );
+    $self->eq_or_die( $c->{count}, 2, 'not squashed' );
+    $self->true_or_die( $c->{dev_is_h2}, 'the same SHAs' );
+    $self->eq_or_die( $c->{row}, $c->{h2}, 'the issue row names the last' );
+    return 1;
+}
+
+sub test_issue_plan_squashed_under_manual
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A111', 'iota' );
+    ok_exit( $self, $c );
+    $self->true_or_die( $c->{dev_same}, 'the parent unchanged' );
+    $self->eq_or_die( $c->{count},  1,         'one commit on the kept branch' );
+    $self->eq_or_die( $c->{row},    $c->{tip}, 'the issue row names it' );
+    $self->eq_or_die( $c->{ledger}, $c->{tip}, 'the ledger names it' );
+    $self->true_or_die( $c->{wt_kept}, 'the worktree kept' );
+    $self->true_or_die( ( grep { $_ eq "Plan-ID: $c->{id}" } lines( $c->{msg} ) ), 'the squash message' );
+    return 1;
+}
+
+sub test_later_integration_corrects_records
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A111', 'later' );
+    ok_exit( $self, $c );
+    $self->eq_or_die( $c->{old_row},     $c->{k2},                'before: the branch tip' );
+    $self->eq_or_die( $c->{count},       1,                       'one commit on the parent' );
+    $self->eq_or_die( $c->{ledger},      $c->{tip},               'the ledger corrected' );
+    $self->eq_or_die( $c->{row},         $c->{tip},               'the issue row corrected' );
+    $self->eq_or_die( $c->{commits},     "`$c->{tip}` (develop)", 'Commits: corrected' );
+    $self->eq_or_die( $c->{plans_count}, 1,                       'one plans commit' );
+    $self->eq_or_die( $c->{porcelain},   '',                      'committed' );
+    return 1;
+}
+
+sub test_issue_plan_gets_its_own_branch
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A112', 'issue_plan' );
+    ok_exit( $self, $c );
+    $self->true_or_die( $c->{wt} && $c->{branch} ne '', 'its worktree and branch' );
+    $self->true_or_die( has( $c->{all}, $c->{wt_abs} ), 'the path named', $c->{all} );
+    $self->true_or_die( $c->{text} =~ /^\* \*\*Worktree:\*\*/m, 'the Worktree field' );
+    my $o = case( $self, 'A112', 'other' );
+    ok_exit( $self, $o );
+    $self->true_or_die( !$o->{wt} && $o->{branch} eq '', 'another plan gets none' );
+    return 1;
+}
+
+sub test_refine_closes_lists_the_issue
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A113', 'add' );
+    ok_exit( $self, $c );
+    $self->eq_or_die( $c->{files}, "current/$c->{base}", 'a commit holding only the plan' );
+    my $d = case( $self, 'A113', 'add2' );
+    ok_exit( $self, $d );
+    $self->eq_or_die( $d->{also}, "#$d->{n1}, #$d->{n2}", 'the second appended' );
+    return 1;
+}
+
+sub test_refine_closes_refusals
+{
+    my ($self) = @_;
+    $self->true_or_die( case( $self, 'A113', $_ )->{exit} != 0, "$_: refused" ) for qw(unknown archived own);
+    my $c = case( $self, 'A113', 'listed' );
+    $self->true_or_die( $c->{head_after_refusals}, 'the refusals commit nothing' );
+    $self->true_or_die( $c->{also_same},           'the list unchanged' );
+    $self->eq_or_die( $c->{q_also}, '', 'the own Target Issue not listed' );
+    ok_exit( $self, $c );
+    $self->true_or_die( $c->{head_same}, 'an issue already listed commits nothing' );
+    return 1;
+}
+
+sub test_refine_closes_remove
+{
+    my ($self) = @_;
+    $self->eq_or_die( case( $self, 'A113', 'remove' )->{also}, '#' . case( $self, 'A113', 'remove' )->{n1}, 'one taken off' );
+    $self->true_or_die( case( $self, 'A113', 'remove_last' )->{line_gone}, 'the line goes with the last' );
+    $self->true_or_die( case( $self, 'A113', 'remove_none' )->{exit} != 0, 'an issue not listed: refused' );
+    return 1;
+}
+
+sub test_listed_row_is_untouched
+{
+    my ($self) = @_;
+    $self->true_or_die( case( $self, 'A113', 'remove_none' )->{row_same}, "the row's status and link kept" );
+    return 1;
+}
+
+sub test_done_archives_listed_issues
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A113', 'done' );
+    ok_exit( $self, $c );
+    $self->eq_or_die( $c->{a1}, $c->{tip}, 'the first archived with the commit' );
+    $self->eq_or_die( $c->{a2}, $c->{tip}, 'the second archived with the commit' );
+    $self->true_or_die( has( $c->{a1_row}, "[$c->{id}](" ), 'the summary links the plan', $c->{a1_row} );
+    $self->true_or_die( $c->{row1} eq '' && $c->{row2} eq '', 'gone from the ledger' );
+    $self->true_or_die( has( $c->{archived_in}, "plan(done): archive $c->{id}" ), "in the plan's archive commit", $c->{archived_in} );
+    return 1;
+}
+
+sub test_done_unblocks_and_notifies
+{
+    my ($self) = @_;
+    my $c    = case( $self, 'A113', 'done' );
+    my @sent = @{ $c->{sent} };
+    $self->true_or_die( $c->{waiter_text} !~ /^\* \*\*Blocked On:\*\*/m, 'the waiting plan resumes' );
+    $self->true_or_die( scalar( grep { has( $_, "\"commit\": \"$c->{tip}\"" ) } @sent ) >= 2, 'issue.close with the commit for each', join( "\n", @sent ) );
+    $self->true_or_die( ( grep { has( $_, "\"id\": \"#$c->{n1}\"" ) } @sent ), 'the first sent' );
+    $self->true_or_die( ( grep { has( $_, "\"id\": \"#$c->{n2}\"" ) } @sent ), 'the second sent' );
+    return 1;
+}
+
+sub test_plan_not_squashed_for_listed_issue
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A113', 'done' );
+    $self->eq_or_die( $c->{count}, 2, 'every commit' );
+    $self->true_or_die( $c->{c1_on_dev} && $c->{dev_is_c2}, 'the same SHAs' );
+    return 1;
+}
+
+sub test_already_archived_is_skipped
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A113', 'left' );
+    ok_exit( $self, $c );
+    $self->true_or_die( ( grep { has( $_, "#$c->{n5}" ) && /archived/i } lines( $c->{all} ) ), 'a line skipping it', $c->{all} );
+    return 1;
+}
+
+sub test_issue_on_another_branch_stays_open
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A113', 'left' );
+    ok_exit( $self, $c );
+    $self->true_or_die( $c->{row6} ne '', 'still open' );
+    $self->true_or_die( ( grep { has( $_, "#$c->{n6}" ) && has( $_, 'core' ) } lines( $c->{all} ) ), 'a line naming the branch', $c->{all} );
+    return 1;
+}
+
+AAPP::Tests::run_file(__FILE__) unless caller;
+
+1;

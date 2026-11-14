@@ -1,0 +1,366 @@
+package AAPP::T::Actions::E2;
+
+use strict;
+use warnings;
+use utf8;
+use 5.026;
+
+use POSIX        ();
+use AAPP::Config ();
+use AAPP::Tests  ();
+
+# Epoch E2: activation in the single checkout (planWorktrees off), on the action worker's one copy of the
+# prepared repository. Inventories: .plans/pickup/salvage/freeze-start.md, active.md.
+
+# Usage     : my $text = buffer($self [, $dir])
+# Purpose   : The active buffer of the checkout (or of the worktree at $dir).
+# Returns   : Its value; undef when the file is missing.
+sub buffer
+{
+    my ( $self, $dir, $name ) = @_;
+    my $path = AAPP::T::Actions::E1::git_out( $self, ( defined $dir ? ( '-C', $dir ) : () ), 'rev-parse', '--path-format=absolute', '--git-path', $name // 'aapp_active_plan' );
+    return -f $path ? AAPP::Tests::read_text($path) =~ s/\s+\z//r : undef;
+}
+
+# Usage     : my $p = ready_plan($self, 'fs-base', 'l02.py' [, commit => 0])
+# Purpose   : Drafts a plan targeting src/<target>, its questions ticked, committed unless commit is 0.
+# Returns   : { id, file }.
+sub ready_plan
+{
+    my ( $self, $slug, $target, %opt ) = @_;
+    my $id   = AAPP::T::Actions::E0::draft( $self, $slug );
+    my $file = AAPP::T::Actions::E0::plan_file($id);
+    if ( $opt{commit} // 1 ) {
+        AAPP::T::Actions::E0::prep( $self, $id, $target );
+    } else {
+        my $text = AAPP::Tests::read_text($file);
+        $text =~ s{src/path/to/file\.ext}{src/$target}g;
+        $text =~ s{^.*src/path/to/new_file\.ext.*\n}{}mg;
+        $text =~ s/^\* \[ \] \*\*Question/* [x] **Question/mg;
+        AAPP::Tests::write_text( $file, $text );
+    }
+    return { id => $id, file => $file };
+}
+
+# Usage     : my $status = status_of($text)
+# Purpose   : A plan's Status field.
+# Returns   : The text after '* **Status:** ', or ''.
+sub status_of { my ($text) = @_; return ( $text =~ /^\* \*\*Status:\*\* (.*)$/m )[0] // ''; }
+
+# Start in the single checkout (inventory .plans/pickup/salvage/start.md), on the seeded Pool S plans:
+# P-1 (src/s01.py, README.md), P-3 (src/s01.py), P-4 (src/s03.py, README.md).
+
+# Usage     : my $c = start_case($self, 'P-3' [, $dir])
+# Purpose   : Starts a plan (from $dir when given) and records what the start changed.
+# Returns   : { call, id, text, same (the file unchanged), head_same (no plans commit), buffer (after), buffer_same }.
+sub start_case
+{
+    my ( $self, $id, $dir ) = @_;
+    my $file   = AAPP::T::Actions::E0::plan_file($id);
+    my $before = AAPP::Tests::read_text($file);
+    my $head   = AAPP::T::Actions::E1::git_out( $self, '-C', '.plans', 'rev-parse', 'HEAD' );
+    my $buf    = buffer($self) // '';
+    my $call   = defined $dir ? $self->in_dir( $dir, sub { $self->verb_call( 'start', $id ) } ) : $self->verb_call( 'start', $id );
+    my $text   = AAPP::Tests::read_text($file);
+    my $after  = buffer($self);
+    return {
+        call        => $call,
+        id          => $id,
+        text        => $text,
+        same        => $text eq $before ? 1 : 0,
+        head_same   => AAPP::T::Actions::E1::git_out( $self, '-C', '.plans', 'rev-parse', 'HEAD' ) eq $head ? 1 : 0,
+        buffer      => $after,
+        buffer_same => ( $after // '' ) eq $buf ? 1 : 0,
+    };
+}
+
+# Usage     : my ($results, $facts) = cases(%cases)
+# Purpose   : Cases as an action's named calls and their facts (each case less its call).
+# Returns   : (\%results, \%facts).
+sub cases { my (%c) = @_; return AAPP::T::Actions::E1::split_cases(%c); }
+
+# Usage     : my $id = frozen_plan($self, 'still-draft', [@targets] [, freeze => 0])
+# Purpose   : Drafts a plan whose Target Files are the paths given, its questions ticked, frozen unless
+#             freeze is 0.
+# Returns   : The Plan ID.
+sub frozen_plan
+{
+    my ( $self, $slug, $targets, %opt ) = @_;
+    my $id   = AAPP::T::Actions::E0::draft( $self, $slug );
+    my $file = AAPP::T::Actions::E0::plan_file($id);
+    my $text = AAPP::Tests::read_text($file);
+    my $rows = join( '', map {"- [ ] `$_` -> Target.\n"} @{$targets} );
+    $text =~ s{^- \[ \] `src/path/to/file\.ext`.*\n}{$rows}m;
+    $text =~ s{^.*src/path/to/new_file\.ext.*\n}{}mg;
+    $text =~ s/^\* \[ \] \*\*Question/* [x] **Question/mg;
+    AAPP::Tests::write_text( $file, $text );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "prep $id" );
+    AAPP::T::Actions::E0::verb_ok( $self, 'freeze', $id ) if $opt{freeze} // 1;
+    return $id;
+}
+
+AAPP::Tests::register_action(
+    'A045',
+    epoch => 'E2',
+    pools => [ 'L', 'S' ],
+    code  => sub {
+        my ($self) = @_;
+        return AAPP::T::Actions::E1::in_repo(
+            $self,
+            sub {
+                my %c = (
+                    unfrozen => start_case( $self, frozen_plan( $self, 'still-draft', ['src/l06.py'], freeze => 0 ) ),
+                    planning => start_case( $self, 'P-3', '.plans' ),
+                );
+                my ( $r, $f ) = cases(%c);
+                return { results => $r, facts => $f };
+            }
+        );
+    }
+);
+
+AAPP::Tests::register_action(
+    'A046',
+    epoch => 'E2',
+    pools => ['S'],
+    code  => sub {
+        my ($self) = @_;
+        return AAPP::T::Actions::E1::in_repo(
+            $self,
+            sub {
+                my $sha = AAPP::T::Actions::E1::git_out( $self, 'rev-parse', '--short', 'HEAD' );
+                my $br  = AAPP::T::Actions::E1::git_out( $self, 'rev-parse', '--abbrev-ref', 'HEAD' );
+                $self->ok_cmd( 'git', 'config', 'aapp.planWorktrees', 'off' );
+                my $count = sub { return scalar( () = AAPP::T::Actions::E1::git_out( $self, 'worktree', 'list', '--porcelain' ) =~ /^worktree /mg ); };
+                my $before = $count->();
+                my ( $r, $f ) = cases( start => start_case( $self, 'P-1' ) );
+                $f->{start} = { %{ $f->{start} }, %{ AAPP::T::Actions::E1::plans_head($self) }, sha => $sha, branch => $br, workspace => -e '.workspace/P1' ? 1 : 0,
+                    worktrees_before => $before, worktrees => $count->(), setting => AAPP::T::Actions::E1::git_out( $self, 'config', 'aapp.planWorktrees' ) };
+                return { results => $r, facts => $f };
+            }
+        );
+    }
+);
+
+# HEAD advances (a commit to P-1's src/s01.py), then P-1 is started again.
+AAPP::Tests::register_action(
+    'A047',
+    epoch   => 'E2',
+    depends => ['A046'],
+    pools   => ['S'],
+    code    => sub {
+        my ($self) = @_;
+        return AAPP::T::Actions::E1::in_repo(
+            $self,
+            sub {
+                AAPP::T::Actions::E0::append( 'src/s01.py', '# advance head' );
+                $self->ok_cmd( 'git', 'commit', '-qam', 'advance head', '--no-verify' );
+                my ( $r, $f ) = cases( restart => start_case( $self, 'P-1' ) );
+                return { results => $r, facts => $f };
+            }
+        );
+    }
+);
+
+# Overlap with P-1 in development: P-3 shares the code file src/s01.py; P-4 shares only README.md.
+AAPP::Tests::register_action(
+    'A048',
+    epoch   => 'E2',
+    depends => ['A046'],
+    pools   => ['S'],
+    code    => sub {
+        my ($self) = @_;
+        return AAPP::T::Actions::E1::in_repo(
+            $self,
+            sub {
+                my %c = ( shared_code => start_case( $self, 'P-3' ) );
+                $c{shared_doc} = start_case( $self, 'P-4' );
+                AAPP::T::Actions::E0::verb_ok( $self, 'active', 'P-1' );
+                my ( $r, $f ) = cases(%c);
+                return { results => $r, facts => $f };
+            }
+        );
+    }
+);
+
+# Pending fixes (P-58, #103): two hand-written blockers, #80 on a plan's code file and #81 on CHANGELOG.md,
+# queued, then #80 promoted, the plan started, sent back to Refining, re-frozen, #80 requeued and the plan
+# started again. The ledgers are set back after.
+AAPP::Tests::register_action(
+    'A052',
+    epoch => 'E2',
+    pools => ['L'],
+    code  => sub {
+        my ($self) = @_;
+        return AAPP::T::Actions::E1::in_repo(
+            $self,
+            sub {
+                my $day      = POSIX::strftime( '%Y-%m-%d', localtime );
+                my $issues   = AAPP::Tests::read_text('.plans/ISSUES.md');
+                my $roadmap  = AAPP::Tests::read_text('.plans/issues_road_map.md');
+                my $incub    = AAPP::Config::issue_status_render('incubated');
+                my $planned  = AAPP::Config::issue_status_render('planned');
+                my @rows     = ( "| #80 | `High` | `CORE` | $day | `src/l05.py` | Q breaks. |  | $incub |  |", "| #81 | `High` | `CORE` | $day | `CHANGELOG.md` | Log breaks. |  | $incub |  |" );
+                my $ledger   = $issues =~ s/(\n\| :---[^\n]*\n)/$1 . join( "\n", @rows ) . "\n"/er;
+                my $queue    = $roadmap =~ s/^(## 🧱 Plan Blockers\n)/$1- [ ] #80 -> Q breaks. (blocks P-1)\n- [ ] #81 -> Log breaks. (blocks P-1)\n/mr;
+                AAPP::Tests::write_text( '.plans/ISSUES.md', $ledger );
+                AAPP::Tests::write_text( '.plans/issues_road_map.md', $queue );
+                $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'fixture: blockers #80 #81' );
+                my $id = frozen_plan( $self, 'queued-a', [ 'src/l05.py', 'CHANGELOG.md', '.agents/CODEMAP.md' ] );
+                my %c  = ( pending => start_case( $self, $id ) );
+
+                AAPP::Tests::write_text( '.plans/ISSUES.md', $ledger =~ s/^(\| #80 .*)\Q$incub\E/$1$planned/mr );
+                $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'promote #80' );
+                $c{promoted} = start_case( $self, $id );
+
+                AAPP::T::Actions::E0::verb_ok( $self, 'active', 'clear' );
+                my $file = AAPP::T::Actions::E0::plan_file($id);
+                AAPP::Tests::write_text( $file, AAPP::Tests::read_text($file) =~ s/^\* \*\*Status:\*\* .*$/* **Status:** 📝 Refining/mr );
+                $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "re-scope $id" );
+                AAPP::T::Actions::E0::verb_ok( $self, 'freeze', $id );
+                AAPP::Tests::write_text( '.plans/ISSUES.md', $ledger );
+                $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'requeue #80' );
+                $c{restart} = start_case( $self, $id );
+
+                AAPP::Tests::write_text( '.plans/ISSUES.md', $issues );
+                AAPP::Tests::write_text( '.plans/issues_road_map.md', $roadmap );
+                $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'fixture: blockers #80 #81 removed' );
+                AAPP::T::Actions::E0::verb_ok( $self, 'active', 'P-1' );
+                my ( $r, $f ) = cases(%c);
+                return { results => $r, facts => $f };
+            }
+        );
+    }
+);
+
+# A linked worktree holds P-1 (removed after; P-1 bound here again).
+AAPP::Tests::register_action(
+    'A053',
+    epoch   => 'E2',
+    depends => ['A046'],
+    pools   => ['S'],
+    code    => sub {
+        my ($self) = @_;
+        return AAPP::T::Actions::E1::in_repo(
+            $self,
+            sub {
+                my $wt = "$self->{dir}/start_wt";
+                $self->ok_cmd( 'git', 'worktree', 'add', '-q', '-b', 'feat/start-wt', $wt );
+                AAPP::T::Actions::E0::verb_ok( $self, 'active', 'clear' );
+                $self->in_dir( $wt, sub { AAPP::T::Actions::E0::verb_ok( $self, 'active', 'P-1' ) } );
+                my ( $r, $f ) = cases( elsewhere => start_case( $self, 'P-1' ) );
+                $self->ok_cmd( 'git', 'worktree', 'remove', '--force', $wt );
+                $self->ok_cmd( 'git', 'branch', '-D', 'feat/start-wt' );
+                AAPP::T::Actions::E0::verb_ok( $self, 'active', 'P-1' );
+                return { results => $r, facts => $f };
+            }
+        );
+    }
+);
+
+AAPP::Tests::register_action(
+    'A049',
+    epoch => 'E2',
+    pools => [ 'L', 'I' ],
+    code  => sub {
+        my ($self) = @_;
+        return AAPP::T::Actions::E1::in_repo(
+            $self,
+            sub {
+                my ( %r, %f );
+                # An open question: refused, the plan and the buffer untouched.
+                my $open = AAPP::T::Actions::E0::draft( $self, 'open-questions' );
+                my $of   = AAPP::T::Actions::E0::plan_file($open);
+                my ( $text, $buf ) = ( AAPP::Tests::read_text($of), buffer($self) );
+                $r{open} = $self->verb_call( 'freeze-start', $open );
+                $f{open} = { same => AAPP::Tests::read_text($of) eq $text ? 1 : 0, buffer_same => ( buffer($self) // '' ) eq ( $buf // '' ) ? 1 : 0 };
+
+                # The happy path, its Base recorded from the checkout's HEAD.
+                my $ready = ready_plan( $self, 'ready-plan', 'l01.py' );
+                my $sha   = AAPP::T::Actions::E1::git_out( $self, 'rev-parse', '--short', 'HEAD' );
+                my $br    = AAPP::T::Actions::E1::git_out( $self, 'rev-parse', '--abbrev-ref', 'HEAD' );
+                $r{ready} = $self->verb_call( 'freeze-start', $ready->{id} );
+                $text     = AAPP::Tests::read_text( $ready->{file} );
+                $f{ready} = { id => $ready->{id}, text => $text, buffer => buffer($self), sha => $sha, branch => $br, %{ AAPP::T::Actions::E1::plans_head($self) } };
+
+                # The same plan again, now in development.
+                $r{again} = $self->verb_call( 'freeze-start', $ready->{id} );
+                $f{again} = { same => AAPP::Tests::read_text( $ready->{file} ) eq $text ? 1 : 0 };
+
+                # A Target File in a queued Plan Blocker (#3 on src/i01.py, Pool I).
+                my $queued = ready_plan( $self, 'fs-queued', 'i01.py' );
+                $text = AAPP::Tests::read_text( $queued->{file} );
+                $r{queued} = $self->verb_call( 'freeze-start', $queued->{id} );
+                $f{queued} = { same => AAPP::Tests::read_text( $queued->{file} ) eq $text ? 1 : 0 };
+
+                # Uncommitted plan edits: refused, nothing committed; the edit is dropped after.
+                my $unc  = ready_plan( $self, 'fs-uncommitted', 'l04.py', commit => 0 );
+                my $head = AAPP::T::Actions::E1::git_out( $self, '-C', '.plans', 'rev-parse', 'HEAD' );
+                $text = AAPP::Tests::read_text( $unc->{file} );
+                $r{uncommitted} = $self->verb_call( 'freeze-start', $unc->{id} );
+                my $after = AAPP::Tests::read_text( $unc->{file} );
+                $f{uncommitted} = { same => $after eq $text ? 1 : 0, head_same => AAPP::T::Actions::E1::git_out( $self, '-C', '.plans', 'rev-parse', 'HEAD' ) eq $head ? 1 : 0, status => status_of($after) };
+                $self->ok_cmd( 'git', '-C', '.plans', 'checkout', '-q', '--', '.' );
+
+                # With plan worktrees on (set back after): the worktree, its links, Worktree and Base.
+                $self->ok_cmd( 'git', 'config', 'aapp.planWorktrees', 'on' );
+                my $wt = ready_plan( $self, 'fs-worktree', 'l03.py' );
+                $r{worktree} = $self->verb_call( 'freeze-start', $wt->{id} );
+                $self->ok_cmd( 'git', 'config', 'aapp.planWorktrees', 'off' );
+                my $dir = '.workspace/P' . AAPP::T::Actions::E1::num( $wt->{id} );
+                $f{worktree} = { id => $wt->{id}, slug => $wt->{file} =~ s{.*/P[0-9]+-}{}r =~ s/\.md\z//r, text => AAPP::Tests::read_text( $wt->{file} ), link => -l "$dir/.plans" ? 1 : 0, buffer => -d $dir ? buffer( $self, $dir ) : undef };
+                return { results => \%r, facts => \%f };
+            }
+        );
+    }
+);
+
+AAPP::Tests::register_action(
+    'A050',
+    epoch => 'E2',
+    pools => ['L'],
+    code  => sub {
+        my ($self) = @_;
+        return AAPP::T::Actions::E1::in_repo(
+            $self,
+            sub {
+                my $pa = AAPP::T::Actions::E0::draft( $self, 'plan-a' );
+                my $pb = AAPP::T::Actions::E0::draft( $self, 'plan-b' );
+                my ( %r, %f );
+                $r{bind} = $self->verb_call( 'active', $pa );
+                $r{show} = $self->verb_call('active');
+                $f{bound} = buffer($self);
+                $self->verb_call( 'active', $pb );
+                $r{swap} = $self->verb_call( 'active', 'swap' );
+                $f{swap}  = { buffer => buffer($self), prev => buffer( $self, undef, 'aapp_active_plan.prev' ) };
+                $r{clear} = $self->verb_call( 'active', 'clear' );
+                $f{clear} = { buffer => buffer($self), prev => buffer( $self, undef, 'aapp_active_plan.prev' ) };
+                $self->verb_call( 'active', $pa );
+                $r{unknown} = $self->verb_call( 'active', 'P-999' );
+                $f{unknown} = buffer($self);
+
+                # A linked worktree holds plan A (the worktree is removed after).
+                my $wt = "$self->{dir}/active_wt";
+                $self->ok_cmd( 'git', 'worktree', 'add', '-q', '-b', 'feat/active-wt', $wt );
+                $self->verb_call( 'active', 'clear' );
+                my $held = $self->in_dir( $wt, sub { $self->verb_call( 'active', $pa ) } );
+                $self->verb_call( 'active', 'clear' );
+                $r{elsewhere} = $self->verb_call( 'active', $pa );
+                $f{elsewhere} = { held => $held->{exit}, buffer => buffer($self) };
+
+                # Plan A in development but held there: not auto-discovered here.
+                my $af = AAPP::T::Actions::E0::plan_file($pa);
+                AAPP::Tests::write_text( $af, AAPP::Tests::read_text($af) =~ s/^\* \*\*Status:\*\* .*$/* **Status:** ⚡ In Development/mr );
+                $r{discover} = $self->verb_call('active');
+                $self->ok_cmd( 'git', '-C', '.plans', 'checkout', '-q', '--', '.' );
+                $self->ok_cmd( 'git', 'worktree', 'remove', '--force', $wt );
+                $self->ok_cmd( 'git', 'branch', '-D', 'feat/active-wt' );
+                $f{a} = $pa;
+                $f{b} = $pb;
+                return { results => \%r, facts => \%f };
+            }
+        );
+    }
+);
+
+1;

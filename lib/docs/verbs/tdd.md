@@ -29,16 +29,16 @@
 ## Tests
 Run: `aapp test verb tdd`
 
-- `tests/verbs/tdd.sh::test_auto_scaffolds_new_slug` -> new slug automatically drafts and injects TDD sections
-- `tests/verbs/tdd.sh::test_refuses_unknown_plan` -> unknown plan ID exits 1
-- `tests/verbs/tdd.sh::test_refuses_outside_repo` -> running outside a Git repository exits non-zero
-- `tests/verbs/tdd.sh::test_injects_tdd_sections` -> injects §3 and §4 sections and commits to .plans
-- `tests/verbs/tdd.sh::test_refuses_already_injected` -> second invocation on same plan is refused with no file changes
-- `tests/verbs/tdd.sh::test_injection_commit_accepted_while_refining` -> commit is accepted and working tree clean
-- `tests/verbs/tdd.sh::test_freeze_refuses_empty_tdd_sections` -> freeze refuses when sections are empty
-- `tests/verbs/tdd.sh::test_freeze_refuses_mismatch` -> freeze refuses correspondence mismatch
-- `tests/verbs/tdd.sh::test_freeze_tolerates_unwritten_matching_tests` -> freeze tolerates unwritten declared test files on disk
-- `tests/verbs/tdd.sh::test_done_refuses_unticked_tests` -> done refuses when unticked test assertions remain
-- `tests/verbs/tdd.sh::test_done_refuses_missing_test_file_on_disk` -> done refuses when declared test file is missing from disk
-- `tests/verbs/tdd.sh::test_done_refuses_untracked_test_file` -> done refuses when declared test file is not tracked in Git
-- `tests/verbs/tdd.sh::test_done_succeeds_and_records_ledger_badge` -> done succeeds when all tests verified and records tdd (N/N)
+- `t/verb/plan/tdd.t::test_auto_scaffolds_new_slug` -> new slug automatically drafts and injects TDD sections
+- `t/verb/plan/tdd.t::test_refuses_unknown_plan` -> unknown plan ID exits 1
+- `t/verb/plan/tdd.t::test_refuses_outside_repo` -> running outside a Git repository exits non-zero
+- `t/verb/plan/tdd.t::test_injects_tdd_sections` -> injects §3 and §4 sections and commits to .plans
+- `t/verb/plan/tdd.t::test_refuses_already_injected` -> second invocation on same plan is refused with no file changes
+- `t/verb/plan/tdd.t::test_injection_commit_accepted_while_refining` -> commit is accepted and working tree clean
+- `t/verb/plan/tdd.t::test_freeze_refuses_empty_tdd_sections` -> freeze refuses when sections are empty
+- `t/verb/plan/tdd.t::test_freeze_refuses_mismatch` -> freeze refuses correspondence mismatch
+- `t/verb/plan/tdd.t::test_freeze_tolerates_unwritten_matching_tests` -> freeze tolerates unwritten declared test files on disk
+- `t/verb/plan/tdd.t::test_done_refuses_unticked_tests` -> done refuses when unticked test assertions remain
+- `t/verb/plan/tdd.t::test_done_refuses_missing_test_file_on_disk` -> done refuses when declared test file is missing from disk
+- `t/verb/plan/tdd.t::test_done_refuses_untracked_test_file` -> done refuses when declared test file is not tracked in Git
+- `t/verb/plan/tdd.t::test_done_succeeds_and_records_ledger_badge` -> done succeeds when all tests verified and records tdd (N/N)

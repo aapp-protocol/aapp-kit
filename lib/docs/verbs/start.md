@@ -69,35 +69,35 @@
 ## Tests
 Run: `aapp test verb start`
 
-- `tests/verbs/start.sh::test_activates_frozen_plan` -> status, buffer, matrix and one commit
-- `tests/verbs/start.sh::test_refuses_unfrozen_plan` -> a `🟣 Under Review` plan: exit 1, plan unchanged
-- `tests/verbs/start.sh::test_refuses_shared_target` -> a Target File shared with an in-flight plan: exit 1
-- `tests/verbs/start.sh::test_records_base_sha_and_branch` -> start fills `* **Base:**` with the worktree's `HEAD` and branch
-- `tests/verbs/start.sh::test_refuses_from_planning_worktree` -> start run inside `.plans/`: exit 1, no buffer bound, plan unchanged
-- `tests/verbs/start.sh::test_restart_keeps_first_base` -> re-running start on a `⚡` plan leaves Base unchanged
-- `tests/verbs/start.sh::test_refuses_plan_bound_in_other_worktree` -> start on a plan bound elsewhere: exit 1, plan and buffer unchanged
-- `tests/verbs/start.sh::test_refuses_target_with_pending_fix` -> a Target File in a queued Plan Blocker: exit 1, nothing changed (P-58)
-- `tests/verbs/start.sh::test_starts_once_blocker_promoted_shared_docs_never_gate` -> a promoted blocker no longer gates; a queued blocker on a shared doc never does (P-58)
-- `tests/verbs/start.sh::test_restart_of_started_plan_not_gated_by_blocker` -> a started plan sent back to Refining and re-frozen starts despite a blocker on its file (#103)
-- `tests/verbs/start.sh::test_shared_docs_do_not_block_start` -> a second plan sharing only shared docs with an active plan starts, with a `Shared Doc` notice (P-48)
-- `tests/verbs/start.sh::test_shared_code_file_still_blocks_start` -> a plan sharing a code file with an active plan: exit 1 at the Activation Gate, naming the file (P-48)
-- `tests/verbs/start.worktree.sh::test_worktree_start_creates_branch_links_and_records` -> templated branch from develop without upstream, four relative links and excludes, clean status, bound there only, Worktree and Base recorded (P-54)
-- `tests/verbs/start.worktree.sh::test_worktree_start_refuses_existing_branch_or_path` -> existing branch or path: exit 1, nothing changed (P-54)
-- `tests/verbs/start.worktree.sh::test_worktree_start_dirty_primary_only_notice` -> a dirty primary only prints a notice (P-54)
-- `tests/verbs/start.worktree.sh::test_worktree_tokens_override_templates` -> `worktree`/`branch` tokens win, also with the config `off` (P-54)
-- `tests/verbs/start.worktree.sh::test_worktree_off_changes_nothing` -> with `off` and no token, start is unchanged (P-54)
-- `tests/verbs/start.worktree.sh::test_worktree_on_start_rename_is_recorded` -> an `on-start` hook that renames the branch and moves the worktree is reflected in the record and output (P-54)
-- `tests/verbs/start.worktree.sh::test_worktree_failing_on_start_rolls_back` -> a refusing `on-start` leaves no worktree, branch, commit or plan change; prior uncommitted plan edits kept (P-54)
-- `tests/verbs/start.worktree.sh::test_worktree_failing_link_or_commit_rolls_back` -> a link that cannot be made, or a failing start commit, rolls back the same way (P-54)
-- `tests/verbs/start.worktree.sh::test_worktree_session_runs_detached_with_placeholders` -> `aapp.planSession` runs in the background with quoted placeholders and the environment (P-54)
-- `tests/verbs/start.worktree.sh::test_worktree_session_failure_only_warns` -> a session command that cannot launch warns; the start stands (P-54)
-- `tests/verbs/start.worktree.sh::test_worktree_base_remote_only_no_track` -> a remote-only development branch is the base; the plan branch tracks nothing (P-54)
-- `tests/verbs/start.worktree.sh::test_worktree_base_falls_back_to_default_branch` -> no `aapp.devBranch` candidate: the default branch is the base (P-54)
-- `tests/verbs/start.worktree.sh::test_worktree_refuses_without_base_branch` -> no candidate and no default branch: exit 1, plan unchanged (P-54)
-- `tests/verbs/start.group.sh::test_group_start_cuts_feature_branch_from_parent` -> the feature branch at the development branch, or at `base <branch>`; Base names the parent; no worktree for the group, none bound in the main checkout (P-64, P-130)
-- `tests/verbs/start.group.sh::test_group_start_refuses_missing_branch` -> `base` naming no branch: exit 1, nothing created (P-64)
-- `tests/verbs/start.group.sh::test_member_start_branches_from_feature_branch` -> a member's plain `start` branches from the group's feature branch (P-64)
-- `tests/verbs/start.group.sh::test_member_start_refuses_unstarted_group` -> a member of an unstarted group: exit 1, nothing changed (P-64)
-- `tests/verbs/start.group.sh::test_groups_do_not_nest` -> a group started from another group's feature branch, or a group plan joining a group: refused (P-64)
-- `tests/verbs/start.group.sh::test_group_start_provisions_no_worktree` -> the group's start makes no worktree and no amendments member; the group plan carries `## 📋 Amendments Ledger` (P-130)
-- `tests/verbs/start.group.sh::test_member_start_points_at_group_guide` -> a member's start names the whole group plan (§1 Goal, §2 Shared Decisions, ## Architecture & Codemap) to read (P-101, P-133)
+- `t/verb/plan/start.t::test_activates_frozen_plan` -> status, buffer, matrix and one commit
+- `t/verb/plan/start.t::test_refuses_unfrozen_plan` -> a `🟣 Under Review` plan: exit 1, plan unchanged
+- `t/verb/plan/start.t::test_refuses_shared_target` -> a Target File shared with an in-flight plan: exit 1
+- `t/verb/plan/start.t::test_records_base_sha_and_branch` -> start fills `* **Base:**` with the worktree's `HEAD` and branch
+- `t/verb/plan/start.t::test_refuses_from_planning_worktree` -> start run inside `.plans/`: exit 1, no buffer bound, plan unchanged
+- `t/verb/plan/start.t::test_restart_keeps_first_base` -> re-running start on a `⚡` plan leaves Base unchanged
+- `t/verb/plan/start.t::test_refuses_plan_bound_in_other_worktree` -> start on a plan bound elsewhere: exit 1, plan and buffer unchanged
+- `t/verb/plan/start.t::test_refuses_target_with_pending_fix` -> a Target File in a queued Plan Blocker: exit 1, nothing changed (P-58)
+- `t/verb/plan/start.t::test_starts_once_blocker_promoted_shared_docs_never_gate` -> a promoted blocker no longer gates; a queued blocker on a shared doc never does (P-58)
+- `t/verb/plan/start.t::test_restart_of_started_plan_not_gated_by_blocker` -> a started plan sent back to Refining and re-frozen starts despite a blocker on its file (#103)
+- `t/verb/plan/start.t::test_shared_docs_do_not_block_start` -> a second plan sharing only shared docs with an active plan starts, with a `Shared Doc` notice (P-48)
+- `t/verb/plan/start.t::test_shared_code_file_still_blocks_start` -> a plan sharing a code file with an active plan: exit 1 at the Activation Gate, naming the file (P-48)
+- `t/verb/plan/start.t::test_worktree_start_creates_branch_links_and_records` -> templated branch from develop without upstream, four relative links and excludes, clean status, bound there only, Worktree and Base recorded (P-54)
+- `t/verb/plan/start.t::test_worktree_start_refuses_existing_branch_or_path` -> existing branch or path: exit 1, nothing changed (P-54)
+- `t/verb/plan/start.t::test_worktree_start_dirty_primary_only_notice` -> a dirty primary only prints a notice (P-54)
+- `t/verb/plan/start.t::test_worktree_tokens_override_templates` -> `worktree`/`branch` tokens win, also with the config `off` (P-54)
+- `t/verb/plan/start.t::test_worktree_off_changes_nothing` -> with `off` and no token, start is unchanged (P-54)
+- `t/verb/plan/start.t::test_worktree_on_start_rename_is_recorded` -> an `on-start` hook that renames the branch and moves the worktree is reflected in the record and output (P-54)
+- `t/verb/plan/start.t::test_worktree_failing_on_start_rolls_back` -> a refusing `on-start` leaves no worktree, branch, commit or plan change; prior uncommitted plan edits kept (P-54)
+- `t/verb/plan/start.t::test_worktree_failing_link_or_commit_rolls_back` -> a link that cannot be made, or a failing start commit, rolls back the same way (P-54)
+- `t/verb/plan/start.t::test_worktree_session_runs_detached_with_placeholders` -> `aapp.planSession` runs in the background with quoted placeholders and the environment (P-54)
+- `t/verb/plan/start.t::test_worktree_session_failure_only_warns` -> a session command that cannot launch warns; the start stands (P-54)
+- `t/verb/plan/start.t::test_worktree_base_remote_only_no_track` -> a remote-only development branch is the base; the plan branch tracks nothing (P-54)
+- `t/verb/plan/start.t::test_worktree_base_falls_back_to_default_branch` -> no `aapp.devBranch` candidate: the default branch is the base (P-54)
+- `t/verb/plan/start.t::test_worktree_refuses_without_base_branch` -> no candidate and no default branch: exit 1, plan unchanged (P-54)
+- `t/verb/plan/start.t::test_group_start_cuts_feature_branch_from_parent` -> the feature branch at the development branch, or at `base <branch>`; Base names the parent; no worktree for the group, none bound in the main checkout (P-64, P-130)
+- `t/verb/plan/start.t::test_group_start_refuses_missing_branch` -> `base` naming no branch: exit 1, nothing created (P-64)
+- `t/verb/plan/start.t::test_member_start_branches_from_feature_branch` -> a member's plain `start` branches from the group's feature branch (P-64)
+- `t/verb/plan/start.t::test_member_start_refuses_unstarted_group` -> a member of an unstarted group: exit 1, nothing changed (P-64)
+- `t/verb/plan/start.t::test_groups_do_not_nest` -> a group started from another group's feature branch, or a group plan joining a group: refused (P-64)
+- `t/verb/plan/start.t::test_group_start_provisions_no_worktree` -> the group's start makes no worktree and no amendments member; the group plan carries `## 📋 Amendments Ledger` (P-130)
+- `t/verb/plan/start.t::test_member_start_points_at_group_guide` -> a member's start names the whole group plan (§1 Goal, §2 Shared Decisions, ## Architecture & Codemap) to read (P-101, P-133)

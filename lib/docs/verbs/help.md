@@ -30,10 +30,10 @@
 ## Tests
 Run: `aapp test verb help`
 
-- `tests/verbs/help.sh::test_help_verb_is_short` -> `aapp help commit` prints the synopsis and the Ingress lines, and no `## Failure modes` or `## Tests`
-- `tests/verbs/help.sh::test_help_names_full` -> the short form's last line names `aapp help commit full`
-- `tests/verbs/help.sh::test_help_verb_full` -> `aapp help commit full` prints the whole contract
-- `tests/verbs/help.sh::test_help_flag_full` -> `aapp commit --help full` prints the whole contract
-- `tests/verbs/help.sh::test_help_after_verb` -> `aapp tdd help`, `aapp draft help`, `aapp commit -h` and `aapp issue --help` print the verb's help, exit 0, and leave `.plans` without a new plan or commit
-- `tests/verbs/help.sh::test_help_after_verb_without_contract` -> `aapp pause help` prints the verb's description and does not pause
-- `tests/verbs/help.sh::test_help_unknown_verb` -> `aapp help nosuch` exits 1 naming `aapp help`
+- `t/verb/help.t::test_help_verb_is_short` -> `aapp help commit` prints the synopsis and the Ingress lines, and no `## Failure modes` or `## Tests`
+- `t/verb/help.t::test_help_names_full` -> the short form's last line names `aapp help commit full`
+- `t/verb/help.t::test_help_verb_full` -> `aapp help commit full` prints the whole contract
+- `t/verb/help.t::test_help_flag_full` -> `aapp commit --help full` prints the whole contract
+- `t/verb/help.t::test_help_after_verb` -> `aapp tdd help`, `aapp draft help`, `aapp commit -h` and `aapp issue --help` print the verb's help, exit 0, and leave `.plans` without a new plan or commit
+- `t/verb/help.t::test_help_after_verb_without_contract` -> `aapp pause help` prints the verb's description and does not pause
+- `t/verb/help.t::test_help_unknown_verb` -> `aapp help nosuch` exits 1 naming `aapp help`

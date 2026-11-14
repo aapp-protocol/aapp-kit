@@ -26,7 +26,7 @@
 ## Tests
 Run: `aapp test verb plan-status`
 
-- `tests/verbs/plan-status.sh::test_overview_buckets_by_status` -> each lane counts the plans carrying its Status
-- `tests/verbs/plan-status.sh::test_single_plan_lists_targets` -> a plan's detail lists its Target Files and no blockquote prose
-- `tests/verbs/plan-status.sh::test_refuses_unknown_plan` -> an unresolvable `id`: exit 1
-- `tests/verbs/plan-status.sh::test_plan_status_lists_requests` -> a group's detail lists its ledger's requests with their states, and its decisions; a plan's detail lists its deviations (P-130)
+- `t/verb/plan/status.t::test_overview_buckets_by_status` -> each lane counts the plans carrying its Status
+- `t/verb/plan/status.t::test_single_plan_lists_targets` -> a plan's detail lists its Target Files and no blockquote prose
+- `t/verb/plan/status.t::test_refuses_unknown_plan` -> an unresolvable `id`: exit 1
+- `t/verb/plan/status.t::test_plan_status_lists_requests` -> a group's detail lists its ledger's requests with their states, and its decisions; a plan's detail lists its deviations (P-130)

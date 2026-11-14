@@ -1,0 +1,292 @@
+package AAPP::T::Verb::Plan::Draft;
+
+use strict;
+use warnings;
+use utf8;
+use 5.026;
+
+use AAPP::Tests ();
+
+# Each test_<name> sub is described by its line in lib/docs/verbs/draft.md. Run alone: perl -Ilib t/verb/plan/draft.t
+# Checks only: each reads the snapshot of its action (t/actions/E1.pm; inventory .plans/pickup/salvage/draft.md).
+
+our %NEEDS = (
+    ( map { ( $_ => ['A010'] ) } qw(test_named_draft_scaffolds_and_commits test_draft_prefills_changelog_entry test_draft_records_modes test_commit_takes_only_its_paths) ),
+    ( map { ( $_ => ['A011'] ) } qw(test_title_with_slash test_title_with_ampersand test_no_placeholders_survive) ),
+    ( map { ( $_ => ['A012'] ) } qw(test_bare_draft_commits test_bare_draft_takes_title_only test_bare_draft_slug_bounded test_bare_draft_copies_text test_draft_subject_fits_limit) ),
+    test_bare_draft_without_notes_refuses => ['A013'],
+    ( map { ( $_ => ['A014'] ) } qw(test_draft_issue_promotes test_draft_issue_refuses_archived_or_unknown) ),
+    ( map { ( $_ => ['A015'] ) } qw(test_draft_group_scaffolds_group_plan test_draft_group_carries_its_ledger) ),
+    test_draft_member_joins_group          => ['A016'],
+    test_draft_strict_join_records_its_why => ['A043'],
+);
+
+# Usage     : my $f = facts($self, 'A010')
+# Purpose   : An action's facts.
+# Returns   : The facts hash.
+sub facts { my ( $self, $id ) = @_; return $self->action($id)->{facts}; }
+
+# Usage     : my $r = call($self, 'A012', 'draft')
+# Purpose   : One named call of an action; 'all' holds stdout and stderr.
+# Returns   : { exit, out, err, all }.
+sub call
+{
+    my ( $self, $id, $name ) = @_;
+    my $r = $self->action($id)->{results}{$name} // die AAPP::Tests::where() . ": $id has no call '$name'\n";
+    return { %{$r}, all => ( $r->{out} // '' ) . ( $r->{err} // '' ) };
+}
+
+# Usage     : my @left = placeholders($text)
+# Purpose   : The template placeholders a drafted plan still holds.
+# Returns   : The lines holding one.
+sub placeholders { my ($text) = @_; return grep {/P-XX|\[YYYY-MM-DD\]|\[Feature or Refactor Name\]/} split( /\n/, $text ); }
+
+# Usage     : my $yes = has_line($text, $line)
+# Purpose   : Whether the text holds the line, whole.
+# Returns   : 1 or ''.
+sub has_line { my ( $text, $line ) = @_; return ( grep { $_ eq $line } split( /\n/, $text ) ) ? 1 : ''; }
+
+# Usage     : my $yes = has($text, $part)
+# Purpose   : Whether the text holds the part literally.
+# Returns   : 1 or ''.
+sub has { my ( $text, $part ) = @_; return index( $text, $part ) >= 0 ? 1 : ''; }
+
+# Usage     : my $n = num('P-34')
+# Purpose   : A Plan ID's number.
+# Returns   : The number.
+sub num { my ($id) = @_; return ( $id =~ /([0-9]+)/ )[0]; }
+
+sub test_named_draft_scaffolds_and_commits
+{
+    my ($self) = @_;
+    my $f = facts( $self, 'A010' );
+    my $n = num( $f->{id} );
+    $self->eq_or_die( call( $self, 'A010', 'draft' )->{exit}, 0, 'exit' );
+    $self->eq_or_die( $f->{file}, "P$n-fix-the-parser.md", 'the file' );
+    $self->true_or_die( has_line( $f->{text}, "# 🗺️ Plan P-$n: Fix The Parser" ), 'the title line' );
+    $self->true_or_die( has( $f->{text}, "Created:** $f->{today}" ), 'today as the date' );
+    $self->eq_or_die( join( "\n", placeholders( $f->{text} ) ), '', 'no placeholder' );
+    $self->true_or_die( num( $f->{next} ) > $n, 'the Plan ID advanced' );
+    $self->eq_or_die( $f->{porcelain}, 'A  staged_canary.md', 'nothing uncommitted but the canary' );
+    $self->eq_or_die( $f->{subject}, "plan(draft): scaffold P-$n fix-the-parser", 'the commit subject' );
+    return 1;
+}
+
+sub test_draft_prefills_changelog_entry
+{
+    my ($self) = @_;
+    $self->true_or_die( has_line( facts( $self, 'A010' )->{text}, '* **Changelog:** Changed: Fix The Parser' ), 'the Changelog line' );
+    return 1;
+}
+
+sub test_draft_records_modes
+{
+    my ($self) = @_;
+    my $text = facts( $self, 'A010' )->{text};
+    $self->true_or_die( has_line( $text, '* **Commit Mode:** microcommits' ), 'the commit mode' );
+    $self->true_or_die( has_line( $text, '* **Changelog Mode:** commit' ),    'the changelog mode' );
+    return 1;
+}
+
+sub test_commit_takes_only_its_paths
+{
+    my ($self) = @_;
+    $self->eq_or_die( facts( $self, 'A010' )->{staged}, 'staged_canary.md', 'the canary is still staged, alone' );
+    return 1;
+}
+
+sub test_title_with_slash
+{
+    my ($self) = @_;
+    my $t = facts( $self, 'A011' )->{titles}{'fix/the-parser'};
+    my $n = num( $t->{id} );
+    $self->eq_or_die( $t->{exit}, 0, 'exit' );
+    $self->true_or_die( has( $t->{text}, "Plan P-$n: Fix/the Parser" ), 'the title', $t->{text} =~ s/\n.*//sr );
+    $self->eq_or_die( join( "\n", placeholders( $t->{text} ) ), '', 'no placeholder' );
+    $self->eq_or_die( $t->{porcelain}, '', 'committed' );
+    return 1;
+}
+
+sub test_title_with_ampersand
+{
+    my ($self) = @_;
+    my $t = facts( $self, 'A011' )->{titles}{'salt-&-pepper'};
+    my $n = num( $t->{id} );
+    $self->eq_or_die( $t->{exit}, 0, 'exit' );
+    $self->true_or_die( has( $t->{text}, "Plan P-$n: Salt & Pepper" ), 'the title', $t->{text} =~ s/\n.*//sr );
+    $self->true_or_die( !has( $t->{text}, 'Plan P-XX' ), 'no P-XX' );
+    return 1;
+}
+
+sub test_no_placeholders_survive
+{
+    my ($self) = @_;
+    my $titles = facts( $self, 'A011' )->{titles};
+    my %frag   = ( 'path/to-thing' => 'Path/to Thing', 'back\\slash' => 'Back\\slash', 'brackets-[x]' => '[x]', 'star-*-glob' => '*', 'dollar-$HOME' => '$home' );
+    foreach my $title ( sort keys %frag ) {
+        my $t = $titles->{$title};
+        $self->eq_or_die( $t->{exit}, 0, "'$title' exit" );
+        $self->eq_or_die( join( "\n", placeholders( $t->{text} ) ), '', "'$title' leaves no placeholder" );
+        my ($line) = grep {/^# /} split( /\n/, $t->{text} );
+        $self->true_or_die( has( $line // '', $frag{$title} ), "'$title' keeps '$frag{$title}'", $line );
+    }
+    return 1;
+}
+
+sub test_bare_draft_commits
+{
+    my ($self) = @_;
+    my $f = facts( $self, 'A012' );
+    $self->eq_or_die( call( $self, 'A012', 'draft' )->{exit}, 0, 'exit' );
+    $self->true_or_die( $f->{file} ne '', 'a plan file' );
+    $self->eq_or_die( join( "\n", placeholders( $f->{text} ) ), '', 'no placeholder' );
+    $self->eq_or_die( $f->{porcelain}, '', 'nothing uncommitted' );
+    return 1;
+}
+
+sub test_bare_draft_takes_title_only
+{
+    my ($self) = @_;
+    my $f = facts( $self, 'A012' );
+    my ($line) = grep {/^# 🗺️ Plan/} split( /\n/, $f->{text} );
+    $self->eq_or_die( $line, "# 🗺️ Plan P-" . num( $f->{id} ) . ": $f->{title}", 'the title alone' );
+    $self->true_or_die( !has( $f->{file}, 'a-text' ), 'no text in the slug', $f->{file} );
+    return 1;
+}
+
+sub test_bare_draft_slug_bounded
+{
+    my ($self) = @_;
+    my $f    = facts( $self, 'A012' );
+    my $n    = num( $f->{id} );
+    my $slug = $f->{file} =~ s/^P$n-//r =~ s/\.md\z//r;
+    $self->true_or_die( length($slug) <= 60, 'the slug within 60 characters', $slug );
+    $self->true_or_die( $slug !~ /-\z/ && lc( $f->{title} ) =~ s/\s+/-/gr =~ /^\Q$slug\E-/, 'cut at a dash', $slug );
+    return 1;
+}
+
+sub test_bare_draft_copies_text
+{
+    my ($self) = @_;
+    my $f = facts( $self, 'A012' );
+    $self->true_or_die( has( $f->{text}, $f->{text_line} ), 'the note text in the plan' );
+    $self->true_or_die( !has( $f->{text}, '*Provide a concise summary of WHAT is being built' ), 'the template prose replaced' );
+    $self->true_or_die( has( $f->{text}, 'Notes from pickup:' ),       'the pickup files heading' );
+    $self->true_or_die( has( $f->{text}, '- `.plans/pickup/x.md`' ), 'the pickup file' );
+    return 1;
+}
+
+sub test_draft_subject_fits_limit
+{
+    my ($self) = @_;
+    my $f = facts( $self, 'A012' );
+    $self->true_or_die( length( $f->{subject} ) <= 50, 'within aapp.subjectMaxLen', $f->{subject} );
+    $self->true_or_die( index( $f->{subject}, "plan(draft): scaffold $f->{id} " ) == 0, 'the draft subject', $f->{subject} );
+    return 1;
+}
+
+sub test_bare_draft_without_notes_refuses
+{
+    my ($self) = @_;
+    my $f = facts( $self, 'A013' );
+    $self->eq_or_die( call( $self, 'A013', 'draft' )->{exit}, 1, 'exit' );
+    $self->eq_or_die( $f->{after}, $f->{before}, 'no file written' );
+    return 1;
+}
+
+sub test_draft_issue_promotes
+{
+    my ($self) = @_;
+    my $f = facts( $self, 'A014' );
+    my $n = num( $f->{id} );
+    $self->eq_or_die( call( $self, 'A014', 'draft' )->{exit}, 0, 'exit' );
+    $self->true_or_die( has_line( $f->{text}, '* **Target Issue / Milestone:** #8' ), 'the Target Issue' );
+    $self->true_or_die( has( $f->{row}, "| [P-$n](current/P$n-promote-me.md) | 🔵 `Planned` |" ), 'the row Planned, linked', $f->{row} );
+    $self->true_or_die( $f->{roadmap_same}, 'the road map untouched' );
+    $self->eq_or_die( $f->{porcelain}, '', 'committed' );
+    $self->eq_or_die( $f->{subject}, "plan(draft): scaffold P-$n promote-me", 'the commit subject' );
+    $self->true_or_die( ( grep { $_ eq 'ISSUES.md' } @{ $f->{files} } ), 'ISSUES.md in the one commit', "@{ $f->{files} }" );
+    return 1;
+}
+
+sub test_draft_issue_refuses_archived_or_unknown
+{
+    my ($self) = @_;
+    my $f = facts( $self, 'A014' );
+    $self->true_or_die( call( $self, 'A014', 'archived' )->{exit} != 0, 'an archived issue refused' );
+    $self->true_or_die( call( $self, 'A014', 'unknown' )->{exit} != 0,  'an unknown issue refused' );
+    $self->eq_or_die( $f->{id_after},      $f->{id_before}, 'no Plan ID spent' );
+    $self->eq_or_die( $f->{refused_files}, 0,               'no file' );
+    return 1;
+}
+
+sub test_draft_group_scaffolds_group_plan
+{
+    my ($self) = @_;
+    my $f = facts( $self, 'A015' );
+    my $n = num( $f->{id} );
+    $self->eq_or_die( call( $self, 'A015', 'draft' )->{exit}, 0, 'exit' );
+    $self->true_or_die( has_line( $f->{text}, "# 🧩 Group Plan P-$n: Auth Rework" ), 'the group heading' );
+    $self->true_or_die( has_line( $f->{text}, '* **Feature Branch:** none' ), 'no feature branch' );
+    $self->true_or_die( has_line( $f->{text}, '* **Members:** none' ),        'no members' );
+    $self->true_or_die( ( grep {/^## Architecture & Codemap/} split( /\n/, $f->{text} ) ), 'the Architecture & Codemap section' );
+    $self->eq_or_die( join( "\n", placeholders( $f->{text} ) ), '', 'no placeholder' );
+    $self->eq_or_die( num( $f->{next} ), $n + 1, 'one Plan ID taken' );
+    $self->eq_or_die( $f->{porcelain}, '', 'committed' );
+    return 1;
+}
+
+sub test_draft_group_carries_its_ledger
+{
+    my ($self) = @_;
+    my $f = facts( $self, 'A015' );
+    my ( $ledger, $requests, $decisions, $order ) = ( 0, 0, 0, 0 );
+    foreach my $line ( split( /\n/, $f->{text} ) ) {
+        $ledger    = 1 if $line eq '## 📋 Amendments Ledger';
+        $requests  = 1 if $ledger && $line eq '### Scope Requests';
+        $decisions = 1 if $requests && $line eq '### Decisions';
+        if ( $line =~ /^## 📦 6\./ ) {
+            $order = $decisions;
+            last;
+        }
+    }
+    $self->true_or_die( $order, 'the ledger with requests and decisions before §6' );
+    $self->eq_or_die( $f->{amendments_files}, 0, 'no amendments member' );
+    $self->eq_or_die( join( ' ', @{ $f->{files} } ), "current/$f->{file}", 'the commit holds the group plan alone' );
+    return 1;
+}
+
+sub test_draft_member_joins_group
+{
+    my ($self) = @_;
+    my $f = facts( $self, 'A016' );
+    $self->eq_or_die( call( $self, 'A016', 'draft' )->{exit}, 0, 'exit' );
+    $self->true_or_die( has_line( $f->{text},       "* **Group:** $f->{group}" ), 'Group: in the member' );
+    $self->true_or_die( has_line( $f->{group_text}, "* **Members:** $f->{id}" ),  'listed in the group' );
+    $self->true_or_die( has( $f->{group_text}, '🟣 Under Review' ), 'the group not started' );
+    $self->eq_or_die( $f->{porcelain}, '', 'committed' );
+    return 1;
+}
+
+sub test_draft_strict_join_records_its_why
+{
+    my ($self) = @_;
+    my $f  = facts( $self, 'A043' );
+    my $no = call( $self, 'A043', 'no_why' );
+    $self->true_or_die( $no->{exit} != 0, 'without why: refused' );
+    $self->true_or_die( has( $no->{all}, 'why "<text>"' ), 'naming why', $no->{all} );
+    $self->eq_or_die( $f->{id_after}, $f->{id_before}, 'refused before a Plan ID is taken' );
+    $self->eq_or_die( call( $self, 'A043', 'why' )->{exit}, 0, 'with why: exit' );
+    my ($sj_b) = grep {/new member \Q$f->{with_why}\E/} split( /\n/, $f->{ledger} );
+    $self->true_or_die( has( $sj_b // '', "· $f->{group} · — · new member $f->{with_why} (Sj B): the parser needs a member of its own — applied" ), 'the new member line', $sj_b );
+    $self->true_or_die( ( grep { $_ eq "current/$f->{group_file}" } @{ $f->{why_files} } ), 'the group plan in the draft commit', "@{ $f->{why_files} }" );
+    $self->eq_or_die( call( $self, 'A043', 'hitl' )->{exit}, 0, 'under hitl: exit' );
+    $self->true_or_die( !has( $f->{ledger}, "new member $f->{without}" ), 'under hitl: no line' );
+    my ($members) = grep {/Members:/} split( /\n/, $f->{ledger} );
+    $self->true_or_die( has( $members, $f->{without} ), 'under hitl: still a member', $members );
+    return 1;
+}
+
+AAPP::Tests::run_file(__FILE__) unless caller;
+
+1;

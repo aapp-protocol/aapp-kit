@@ -32,9 +32,9 @@
 ## Tests
 Run: `aapp test verb active`
 
-- `tests/verbs/active.sh::test_bind_then_show` -> binding writes the ID; showing names it and its Target Files
-- `tests/verbs/active.sh::test_swap_exchanges_previous` -> two binds then `swap` restores the first
-- `tests/verbs/active.sh::test_clear_empties_buffer` -> `clear` removes the buffer file and keeps the value in `.prev`
-- `tests/verbs/active.sh::test_refuses_unknown_plan` -> an unresolvable plan: exit 1, buffer unchanged
-- `tests/verbs/active.sh::test_refuses_plan_bound_in_other_worktree` -> binding a plan already bound in a linked worktree: exit 1 naming it, buffer unchanged
-- `tests/verbs/active.sh::test_discovery_skips_plan_held_elsewhere` -> a plan bound in another worktree is not auto-discovered here (P-52)
+- `t/verb/plan/active.t::test_bind_then_show` -> binding writes the ID; showing names it and its Target Files
+- `t/verb/plan/active.t::test_swap_exchanges_previous` -> two binds then `swap` restores the first
+- `t/verb/plan/active.t::test_clear_empties_buffer` -> `clear` removes the buffer file and keeps the value in `.prev`
+- `t/verb/plan/active.t::test_refuses_unknown_plan` -> an unresolvable plan: exit 1, buffer unchanged
+- `t/verb/plan/active.t::test_refuses_plan_bound_in_other_worktree` -> binding a plan already bound in a linked worktree: exit 1 naming it, buffer unchanged
+- `t/verb/plan/active.t::test_discovery_skips_plan_held_elsewhere` -> a plan bound in another worktree is not auto-discovered here (P-52)

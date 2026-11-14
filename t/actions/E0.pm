@@ -1,0 +1,757 @@
+package AAPP::T::Actions::E0;
+
+use strict;
+use warnings;
+use utf8;
+use 5.026;
+
+use Cwd         ();
+use File::Path  ();
+use AAPP::Tests ();
+
+# Epoch E0: read-only captures, and the status scenarios (P-134 DEV-1): edge copies of one initialised
+# project, each with its own content, where `status` runs in-process and its output becomes the facts.
+# Inventory: .plans/pickup/salvage/status.md.
+
+our $ISSUES_HEADER = '| # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status |';
+our $ISSUES_RULE   = '| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |';
+our $LONG_SYMPTOM  = 'First symptom, queued urgently, with a long text that runs well past the width of a narrow terminal pane to show wrapping.';
+
+# Usage     : my $dir = edge($self, 'A200')
+# Purpose   : A status scenario's folder in the action worker's copy, named by its action (a word in the
+#             path would show in the briefing's paths).
+# Returns   : The path.
+sub edge { my ( $self, $id ) = @_; return "$self->{dir}/e/$id"; }
+
+# Usage     : my $r = scenario($self, 'adoption-open', sub { ... return { results => ..., facts => ... } })
+# Purpose   : Copies the base project (A200) into the running action's folder and runs the code there,
+#             with the issue notes kept beside it. The name only says what the scenario holds.
+# Returns   : What the code returns.
+sub scenario
+{
+    my ( $self, $name, $code ) = @_;
+    my $dir = edge( $self, $self->{action_id} );
+    AAPP::Tests::copy_fixture( edge( $self, 'A200' ), $dir );
+    local $ENV{AAPP_STATE_DIR} = "$dir.state";
+    return $self->in_dir( $dir, sub { $code->() } );
+}
+
+# Usage     : my $r = status($self, @args)
+# Purpose   : aapp status, in-process.
+# Returns   : The call result.
+sub status { my ( $self, @args ) = @_; return $self->verb_call( 'status', @args ); }
+
+# Usage     : my $id = draft($self, @args)
+# Purpose   : Drafts a plan and names the id it claimed.
+# Returns   : 'P-<n>'; dies when the draft fails.
+sub draft
+{
+    my ( $self, @args ) = @_;
+    my $id = 'P-' . ( $self->ok_cmd( 'git', 'config', 'aapp.planId' )->{out} =~ s/\s+\z//r );
+    verb_ok( $self, 'draft', @args );
+    return $id;
+}
+
+# Usage     : my $r = verb_ok($self, 'freeze', 'P-3')
+# Purpose   : A verb that must succeed, in-process.
+# Returns   : The call result; dies naming the verb and its output when it fails.
+sub verb_ok
+{
+    my ( $self, @args ) = @_;
+    my $r = $self->verb_call(@args);
+    die AAPP::Tests::where() . ": aapp @args exited $r->{exit}\n" . AAPP::Tests::output_text($r) if $r->{exit} != 0;
+    return $r;
+}
+
+# Usage     : my $file = plan_file($id)
+# Purpose   : A plan's file in .plans/current.
+# Returns   : The path; dies when there is none.
+sub plan_file
+{
+    my ($id) = @_;
+    my ($n) = $id =~ /([0-9]+)/;
+    my ($file) = glob(".plans/current/P$n-*.md");
+    die AAPP::Tests::where() . ": no plan file for $id\n" if !defined $file;
+    return $file;
+}
+
+# Usage     : prep($self, $id, $target)
+# Purpose   : Points a drafted plan's example target at src/<target>, drops the second, ticks its
+#             questions, and commits the plans worktree.
+# Returns   : 1
+sub prep
+{
+    my ( $self, $id, $target ) = @_;
+    my $file = plan_file($id);
+    my $text = AAPP::Tests::read_text($file);
+    $text =~ s{src/path/to/file\.ext}{src/$target}g if defined $target;
+    $text =~ s{^.*src/path/to/new_file\.ext.*\n}{}mg if defined $target;
+    $text =~ s/^\* \[ \] \*\*Question/* [x] **Question/mg;
+    AAPP::Tests::write_text( $file, $text );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "prep $id" );
+    return 1;
+}
+
+# Usage     : insert_after($file, $line, @new)
+# Purpose   : Inserts lines after the first line equal to $line.
+# Returns   : 1; dies when the line is missing.
+sub insert_after
+{
+    my ( $file, $line, @new ) = @_;
+    my $text = AAPP::Tests::read_text($file);
+    my $add  = join( '', map {"$_\n"} @new );
+    $text =~ s/^\Q$line\E\n/$line\n$add/m or die AAPP::Tests::where() . ": '$line' not in $file\n";
+    AAPP::Tests::write_text( $file, $text );
+    return 1;
+}
+
+# Usage     : append($file, @lines)
+# Purpose   : Appends lines to a file.
+# Returns   : 1
+sub append { my ( $file, @lines ) = @_; AAPP::Tests::write_text( $file, AAPP::Tests::read_text($file) . join( '', map {"$_\n"} @lines ) ); return 1; }
+
+# Usage     : cl_add($self, $section, $entry)
+# Purpose   : Adds the entry under the section of [Unreleased] in CHANGELOG.md and commits it.
+# Returns   : 1
+sub cl_add
+{
+    my ( $self, $section, $entry ) = @_;
+    insert_after( 'CHANGELOG.md', "### $section", "- $entry" );
+    $self->ok_cmd( 'git', 'add', 'CHANGELOG.md' );
+    $self->ok_cmd( 'git', 'commit', '-qm', "docs: $entry", '--no-verify' );
+    return 1;
+}
+
+# Usage     : thirty_added($self)
+# Purpose   : Thirty entries under Added, committed at once.
+# Returns   : 1
+sub thirty_added
+{
+    my ($self) = @_;
+    insert_after( 'CHANGELOG.md', '### Added', map { sprintf( '- Added entry %02d.', $_ ) } 1 .. 30 );
+    $self->ok_cmd( 'git', 'add', 'CHANGELOG.md' );
+    $self->ok_cmd( 'git', 'commit', '-qm', 'docs: thirty entries', '--no-verify' );
+    return 1;
+}
+
+# Usage     : new_idea(@lines)
+# Purpose   : Puts pickup lines right under the New Ideas heading.
+# Returns   : 1
+sub new_idea { my (@lines) = @_; insert_after( '.plans/pickup.md', '## 🆕 New Ideas / Prompt Inputs', @lines ); return 1; }
+
+# Usage     : my $text = words($stem, $n)
+# Purpose   : $n numbered words: '<stem>01 <stem>02 …'.
+# Returns   : The text.
+sub words { my ( $stem, $n ) = @_; return join( ' ', map { sprintf( '%s%02d', $stem, $_ ) } 1 .. $n ); }
+
+# Usage     : pillar_fixture($self)
+# Purpose   : A changelog with entries in two sections, three issues (#1 queued urgent, #2 queued normal,
+#             #3 not queued) and two more pickup ideas.
+# Returns   : 1
+sub pillar_fixture
+{
+    my ($self) = @_;
+    $self->ok_cmd( 'git', 'config', 'aapp.issueFixWait',   '0' );
+    $self->ok_cmd( 'git', 'config', 'aapp.offlineEnabled', 'false' );
+    insert_after( 'CHANGELOG.md', '- Initial project architecture and foundation.',
+        '- A second added entry that is long enough to show how the briefing prints a long changelog line today.' );
+    insert_after( 'CHANGELOG.md', '### Fixed', '- A fixed entry.' );
+    $self->ok_cmd( 'git', 'add', 'CHANGELOG.md' );
+    $self->ok_cmd( 'git', 'commit', '-qm', 'docs: changelog fixture', '--no-verify' );
+    AAPP::Tests::write_text(
+        '.plans/ISSUES.md',
+        join( '',
+            map {"$_\n"} '# Issues',
+            '',
+            $ISSUES_HEADER,
+            $ISSUES_RULE,
+            "| #1 | `Medium` | `CLI` | 2026-10-01 | `src/a.sh` | $LONG_SYMPTOM |  | 🟡 `Incubated` |",
+            '| #2 | `Low` | `CORE` | 2026-10-02 | `src/b.sh` | Second symptom, queued. |  | 🟡 `Incubated` |',
+            '| #3 | `High` | `HOOK` | 2026-10-03 | `src/c.sh` | Third symptom, not queued. |  | 🟡 `Incubated` |' )
+    );
+    AAPP::Tests::write_text(
+        '.plans/issues_road_map.md',
+        join( '',
+            map {"$_\n"} '# 🗺️ Issue Work Queue',
+            '', '## 🧱 Plan Blockers', '', '## 📋 Queued', '', '### 🔺 Urgent',
+            "- [ ] #1 -> $LONG_SYMPTOM (queued 2026-10-04)",
+            '', '### Normal', '- [ ] #2 -> Second symptom, queued. (queued 2026-10-05)',
+            '', '### Low' )
+    );
+    append( '.plans/pickup.md',
+        '- [ ] Fixture Idea: an idea with a text long enough to pass the width of a narrow terminal pane when printed whole on one line.',
+        '- [ ] Second Idea: short.' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'add', '-A' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'fixture', '--no-verify' );
+    $self->ok_cmd( 'git', 'config', 'aapp.issueId', '10' );
+    return 1;
+}
+
+# Usage     : my $id = worktree_plan($self, $slug, $target)
+# Purpose   : With plan worktrees on (and a develop branch), drafts a plan and freeze-starts it in its worktree.
+# Returns   : Its id.
+sub worktree_plan
+{
+    my ( $self, $slug, $target ) = @_;
+    $self->ok_cmd( 'git', 'branch', 'develop' );
+    $self->ok_cmd( 'git', 'config', 'aapp.planWorktrees', 'on' );
+    my $id = draft( $self, $slug );
+    prep( $self, $id, $target );
+    verb_ok( $self, 'freeze-start', $id );
+    return $id;
+}
+
+# Usage     : track_init_files($self)
+# Purpose   : Commits what init left untracked (and ignores .env), so worktree starts find a clean checkout.
+# Returns   : 1
+sub track_init_files
+{
+    my ($self) = @_;
+    append( '.gitignore', '.env' );
+    $self->ok_cmd( 'git', 'add', '-A' );
+    $self->ok_cmd( 'git', 'commit', '-qm', 'track init files', '--no-verify' );
+    return 1;
+}
+
+AAPP::Tests::register_action(
+    'A200',
+    epoch => 'E0',
+    code  => sub {
+        my ($self) = @_;
+        my $dir = edge( $self, 'A200' );
+        File::Path::make_path($dir);
+        local $ENV{AAPP_STATE_DIR} = "$dir.state";
+        return $self->in_dir(
+            $dir,
+            sub {
+                $self->init_project();
+                my ( $u, $first );
+                foreach my $line ( split( /\n/, AAPP::Tests::read_text('CHANGELOG.md') ) ) {
+                    if ( $line =~ /^## / ) {
+                        last if $u;
+                        $u = $line =~ /^## \[Unreleased\]/;
+                        next;
+                    }
+                    if ( $u && $line =~ /^- (.*)$/ ) {
+                        $first = $1;
+                        last;
+                    }
+                }
+                return {
+                    results => {
+                        full       => status($self),
+                        short      => status( $self, 'short' ),
+                        short_json => status( $self, 'short', 'json' ),
+                        json       => status( $self, 'json' ),
+                    },
+                    facts => {
+                        unreleased_first   => $first,
+                        changelog_untracked => $self->run_cmd( 'git', 'log', '-1', '--', 'CHANGELOG.md' )->{out} eq '' ? 1 : 0,
+                    },
+                };
+            }
+        );
+    }
+);
+
+# Help: every CLI form once, on a copy of the base project; the verb's help forms are answered by the
+# aapp dispatcher, so they run through the CLI (run_aapp). Inventory: .plans/pickup/salvage/help.md.
+AAPP::Tests::register_action(
+    'A004',
+    epoch   => 'E0',
+    depends => ['A200'],
+    code    => sub {
+        my ($self) = @_;
+        return scenario(
+            $self,
+            'help',
+            sub {
+                my $plans_head = sub { $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out} =~ s/\s+\z//r };
+                my %facts = ( plans_before => join( ' ', glob('.plans/current/*') ), head_before => $plans_head->() );
+                my %r = (
+                    help_commit      => $self->run_aapp( 'help', 'commit' ),
+                    help_commit_full => $self->run_aapp( 'help', 'commit', 'full' ),
+                    flag_full        => $self->run_aapp( 'commit', '--help', 'full' ),
+                    pause_help       => $self->run_aapp( 'pause', 'help' ),
+                    help_pause       => $self->run_aapp( 'help', 'pause' ),
+                    help_nosuch      => $self->run_aapp( 'help', 'nosuch' ),
+                );
+                foreach my $verb (qw(tdd draft issue)) {
+                    $r{"help_$verb"} = $self->run_aapp( 'help', $verb );
+                }
+                foreach my $verb (qw(tdd draft issue commit)) {
+                    foreach my $flag (qw(help -h --help)) {
+                        $r{"${verb}_$flag"} = $self->run_aapp( $verb, $flag );
+                    }
+                }
+                $facts{plans_after} = join( ' ', glob('.plans/current/*') );
+                $facts{head_after}  = $plans_head->();
+                my $common = $self->ok_cmd( 'git', 'rev-parse', '--git-common-dir' )->{out} =~ s/\s+\z//r;
+                $facts{paused} = -e "$common/aapp_paused" ? 1 : 0;
+                return { results => \%r, facts => \%facts };
+            }
+        );
+    }
+);
+
+# The bare `plan` noun: the switchboard, and `plan <id>` leaving every tree as it was.
+AAPP::Tests::register_action(
+    'A003',
+    epoch   => 'E0',
+    depends => ['A200'],
+    code    => sub {
+        my ($self) = @_;
+        return scenario(
+            $self,
+            'plan-noun',
+            sub {
+                my $id   = draft( $self, 'noun-plan' );
+                my $snap = sub {
+                    return join( "\n", map { $self->run_cmd( 'git', @{$_} )->{out} } [ 'status', '--porcelain', '--ignored' ], [ '-C', '.plans', 'status', '--porcelain' ],
+                        [ '-C', '.plans', 'rev-parse', 'HEAD' ] );
+                };
+                my $before = $snap->();
+                my %r      = ( switchboard => $self->verb_call('plan'), query => $self->verb_call( 'plan', $id ) );
+                return { results => \%r, facts => { same => $snap->() eq $before ? 1 : 0 } };
+            }
+        );
+    }
+);
+
+# Plan status: the overview and a plan's detail on two drafted plans (one frozen), then a group with a
+# ledger and a plan with a deviation, written as the verbs write them. Inventory:
+# .plans/pickup/salvage/plan-status.md.
+AAPP::Tests::register_action(
+    'A002',
+    epoch   => 'E0',
+    depends => ['A200'],
+    code    => sub {
+        my ($self) = @_;
+        return scenario(
+            $self,
+            'plan-status',
+            sub {
+                my $incubating = draft( $self, 'incubating' );
+                my $frozen     = draft( $self, 'frozen-one' );
+                prep( $self, $frozen );
+                verb_ok( $self, 'freeze', $frozen );
+                my %r = (
+                    overview => $self->verb_call( 'plan', 'status' ),
+                    detail   => $self->verb_call( 'plan', 'status', $incubating ),
+                    unknown  => $self->verb_call( 'plan', 'status', 'P-999' ),
+                );
+                my $group = draft( $self, 'ledger', 'group' );
+                append( plan_file($group), '', '## 📋 Amendments Ledger', '', '### Scope Requests',
+                    '- **R1** 2026-10-17 · P-9 · `src/a.sh` · needs a · b — pending',
+                    '- **R2** 2026-10-17 · P-9 · § Lifecycle · text — applied', '', '### Decisions',
+                    '- **D1** 2026-10-17 · § Lifecycle · R2 · landing changed' );
+                my $plan = draft( $self, 'deviating' );
+                append( plan_file($plan), '', '### Amendments', '- **DEV-1** 2026-10-18 · `src/b.sh` · kept the old reader' );
+                $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'ledger fixture' );
+                $r{group}     = $self->verb_call( 'plan', 'status', $group );
+                $r{deviating} = $self->verb_call( 'plan', 'status', $plan );
+                return { results => \%r };
+            }
+        );
+    }
+);
+
+AAPP::Tests::register_action(
+    'A201',
+    epoch   => 'E0',
+    depends => ['A200'],
+    code    => sub {
+        my ($self) = @_;
+        return scenario(
+            $self,
+            'adoption-open',
+            sub {
+                AAPP::Tests::write_text( '.plans/adoption.md',
+                    "# 📋 Adoption Checklist\n- [ ] `[TEST-TASK]` Test open task → MANUAL: Overview\n- [x] `[DONE-TASK]` Done task → MANUAL: Overview\n" );
+                return { results => { full => status($self) } };
+            }
+        );
+    }
+);
+
+AAPP::Tests::register_action(
+    'A202',
+    epoch   => 'E0',
+    depends => ['A200'],
+    code    => sub {
+        my ($self) = @_;
+        return scenario(
+            $self,
+            'adoption-none',
+            sub {
+                AAPP::Tests::write_text( '.plans/adoption.md',
+                    "# 📋 Adoption Checklist\n- [x] `[TEST-TASK]` Test open task → MANUAL: Overview\n- [x] `[DONE-TASK]` Done task → MANUAL: Overview\n" );
+                return { results => { full => status($self) } };
+            }
+        );
+    }
+);
+
+AAPP::Tests::register_action(
+    'A203',
+    epoch   => 'E0',
+    depends => ['A200'],
+    code    => sub {
+        my ($self) = @_;
+        return scenario(
+            $self,
+            'group',
+            sub {
+                my $gid = draft( $self, 'grouped', 'group' );
+                my $mid = draft( $self, 'in-group', 'group', $gid );
+                return { results => { full => status($self) }, facts => { group => $gid, member => $mid } };
+            }
+        );
+    }
+);
+
+AAPP::Tests::register_action(
+    'A204',
+    epoch   => 'E0',
+    depends => ['A200'],
+    code    => sub {
+        my ($self) = @_;
+        return scenario(
+            $self,
+            'worktree',
+            sub {
+                track_init_files($self);
+                my $id   = worktree_plan( $self, 'shown-wt', 'shown.py' );
+                my $file = plan_file($id) =~ s{^.*/}{}r;
+                return { results => { full => status($self) }, facts => { id => $id, file => $file } };
+            }
+        );
+    }
+);
+
+AAPP::Tests::register_action(
+    'A205',
+    epoch   => 'E0',
+    depends => ['A200'],
+    code    => sub {
+        my ($self) = @_;
+        return scenario( $self, 'pillars', sub { pillar_fixture($self); return { results => { full => status($self) } }; } );
+    }
+);
+
+AAPP::Tests::register_action(
+    'A206',
+    epoch   => 'E0',
+    depends => ['A200'],
+    code    => sub {
+        my ($self) = @_;
+        return scenario(
+            $self,
+            'width',
+            sub {
+                pillar_fixture($self);
+                track_init_files($self);
+                $self->ok_cmd( 'git', 'config', 'aapp.planWorktreePath', '.workspace/a-long-plan-folder-{id}' );
+                my $id = worktree_plan( $self, 'wide-plan', 'wide.py' );
+                $self->ok_cmd( 'git', 'config', 'aapp.statusOutputWidth', '60' );
+                return { results => { full => status($self) }, facts => { id => $id } };
+            }
+        );
+    }
+);
+
+AAPP::Tests::register_action(
+    'A207',
+    epoch   => 'E0',
+    depends => ['A200'],
+    code    => sub {
+        my ($self) = @_;
+        return scenario(
+            $self,
+            'pickup-records',
+            sub {
+                File::Path::make_path('.plans/pickup');
+                AAPP::Tests::write_text( '.plans/pickup/kept.md', "notes\n" );
+                append( '.plans/pickup.md',
+                    '- [ ] Config CLI (`aapp config: set`): manage keys',
+                    '- [ ] an entry left without a title',
+                    '- [ ] Linked Idea: see `.plans/pickup/kept.md` and `.plans/pickup/gone.md`.' );
+                return { results => { json => status( $self, 'json' ) } };
+            }
+        );
+    }
+);
+
+AAPP::Tests::register_action(
+    'A208',
+    epoch   => 'E0',
+    depends => ['A200'],
+    code    => sub {
+        my ($self) = @_;
+        return scenario(
+            $self,
+            'thirty',
+            sub {
+                thirty_added($self);
+                my $thirty = status($self);
+                cl_add( $self, 'Fixed', 'A fix that landed last.' );
+                return { results => { thirty => $thirty, after_fix => status($self) } };
+            }
+        );
+    }
+);
+
+AAPP::Tests::register_action(
+    'A209',
+    epoch   => 'E0',
+    depends => ['A200'],
+    code    => sub {
+        my ($self) = @_;
+        return scenario(
+            $self,
+            'newest-first',
+            sub {
+                cl_add( $self, 'Added',   'Entry one.' );
+                cl_add( $self, 'Fixed',   'Entry two.' );
+                cl_add( $self, 'Changed', 'Entry three.' );
+                return { results => { full => status($self) } };
+            }
+        );
+    }
+);
+
+AAPP::Tests::register_action(
+    'A210',
+    epoch   => 'E0',
+    depends => ['A200'],
+    code    => sub {
+        my ($self) = @_;
+        return scenario(
+            $self,
+            'removed',
+            sub {
+                cl_add( $self, 'Fixed', 'Removed later.' );
+                cl_add( $self, 'Fixed', 'Worded first.' );
+                AAPP::Tests::write_text( 'CHANGELOG.md', AAPP::Tests::read_text('CHANGELOG.md') =~ s/^- Removed later\.\n//mr );
+                $self->ok_cmd( 'git', 'commit', '-qam', 'docs: drop an entry', '--no-verify' );
+                AAPP::Tests::write_text( 'CHANGELOG.md', AAPP::Tests::read_text('CHANGELOG.md') =~ s/^- Worded first\.$/- Worded again./mr );
+                $self->ok_cmd( 'git', 'commit', '-qam', 'docs: reword', '--no-verify' );
+                return { results => { full => status($self) } };
+            }
+        );
+    }
+);
+
+AAPP::Tests::register_action(
+    'A211',
+    epoch   => 'E0',
+    depends => ['A200'],
+    code    => sub {
+        my ($self) = @_;
+        return scenario( $self, 'wrapped', sub { cl_add( $self, 'Changed', words( 'lengthy', 40 ) ); return { results => { full => status($self) } }; } );
+    }
+);
+
+AAPP::Tests::register_action(
+    'A212',
+    epoch   => 'E0',
+    depends => ['A200'],
+    code    => sub {
+        my ($self) = @_;
+        return scenario(
+            $self,
+            'history',
+            sub {
+                $self->ok_cmd( 'git', 'add', 'CHANGELOG.md' );
+                $self->ok_cmd( 'git', 'commit', '-qm', 'docs: track the changelog', '--no-verify' );
+                cl_add( $self, 'Fixed', 'Tagged entry (P-7)' );
+                my $sha = $self->ok_cmd( 'git', 'log', '-1', '--format=%H %ad', '--date=short' )->{out} =~ s/\s+\z//r;
+                my ( $full, $day ) = split( / /, $sha );
+                return { results => { json => status( $self, 'json' ) }, facts => { sha => $full, day => $day } };
+            }
+        );
+    }
+);
+
+AAPP::Tests::register_action(
+    'A213',
+    epoch   => 'E0',
+    depends => ['A200'],
+    code    => sub {
+        my ($self) = @_;
+        return scenario( $self, 'pickup-capped', sub { append( '.plans/pickup.md', map {"- [ ] Idea $_: text $_."} 1 .. 6 ); return { results => { full => status($self) } }; } );
+    }
+);
+
+AAPP::Tests::register_action(
+    'A214',
+    epoch   => 'E0',
+    depends => ['A200'],
+    code    => sub {
+        my ($self) = @_;
+        return scenario( $self, 'pickup-bounded', sub { new_idea( '- [ ] Large Idea: ' . words( 'detail', 90 ) ); return { results => { full => status($self) } }; } );
+    }
+);
+
+AAPP::Tests::register_action(
+    'A215',
+    epoch   => 'E0',
+    depends => ['A200'],
+    code    => sub {
+        my ($self) = @_;
+        return scenario(
+            $self,
+            'pickup-title',
+            sub {
+                $self->ok_cmd( 'git', 'config', 'aapp.pickupTitleMax', '150' );
+                new_idea( '- [ ] ' . words( 'Titleword', 14 ) . ': short text.' );
+                return { results => { full => status($self) } };
+            }
+        );
+    }
+);
+
+AAPP::Tests::register_action(
+    'A216',
+    epoch   => 'E0',
+    depends => ['A200'],
+    code    => sub {
+        my ($self) = @_;
+        return scenario(
+            $self,
+            'pickup-files',
+            sub {
+                File::Path::make_path('.plans/pickup');
+                AAPP::Tests::write_text( '.plans/pickup/linked-notes.md', "notes\n" );
+                new_idea( '- [ ] Linked Idea: see `.plans/pickup/linked-notes.md`.', '- [ ] an idea without a title' );
+                return { results => { full => status($self) } };
+            }
+        );
+    }
+);
+
+AAPP::Tests::register_action(
+    'A217',
+    epoch   => 'E0',
+    depends => ['A200'],
+    code    => sub {
+        my ($self) = @_;
+        return scenario(
+            $self,
+            'limits',
+            sub {
+                cl_add( $self, 'Added', "Entry $_." ) for 1 .. 3;
+                append( '.plans/pickup.md', map { "- [ ] Idea $_: " . words( 'detail', 90 ) } 1 .. 3 );
+                $self->ok_cmd( 'git', 'config', 'aapp.statusItemsMax', '2' );
+                $self->ok_cmd( 'git', 'config', 'aapp.statusTextMax',  '50' );
+                my $capped = status($self);
+                $self->ok_cmd( 'git', 'config', 'aapp.statusItemsMax', 'many' );
+                my $word = status($self);
+                $self->ok_cmd( 'git', 'config', '--unset', 'aapp.statusItemsMax' );
+                $self->ok_cmd( 'git', 'config', 'aapp.statusTextMax', '0' );
+                return { results => { capped => $capped, items_word => $word, text_zero => status($self) } };
+            }
+        );
+    }
+);
+
+AAPP::Tests::register_action(
+    'A218',
+    epoch   => 'E0',
+    depends => ['A200'],
+    code    => sub {
+        my ($self) = @_;
+        return scenario(
+            $self,
+            'amendments',
+            sub {
+                track_init_files($self);
+                $self->ok_cmd( 'git', 'config', 'aapp.planWorktrees', 'on' );
+                $self->ok_cmd( 'git', 'config', 'aapp.commitMode',    'microcommits' );
+                my $gid = draft( $self, 'amg', 'group' );
+                prep( $self, $gid );
+                verb_ok( $self, 'freeze', $gid );
+                my $branch = $self->ok_cmd( 'git', 'rev-parse', '--abbrev-ref', 'HEAD' )->{out} =~ s/\s+\z//r;
+                verb_ok( $self, 'start', $gid, 'base', $branch );
+                my $mid = draft( $self, 'amg-m', 'group', $gid );
+                prep( $self, $mid, 'amg-m.sh' );
+                verb_ok( $self, 'freeze-start', $mid );
+                my $wt     = Cwd::getcwd() . '/.workspace/P' . ( $mid =~ s/^P-//r );
+                my $member = $self->in_dir(
+                    $wt,
+                    sub {
+                        verb_ok( $self, 'plan', 'amend', 'group', $gid, 'request', 'helper', 'file', 'src/helper.sh' );
+                        return status($self);
+                    }
+                );
+                return { results => { full => status($self), json => status( $self, 'json' ), member => $member }, facts => { group => $gid, member => $mid } };
+            }
+        );
+    }
+);
+
+AAPP::Tests::register_action(
+    'A219',
+    epoch   => 'E0',
+    depends => ['A200'],
+    code    => sub {
+        my ($self) = @_;
+        return scenario(
+            $self,
+            'progress',
+            sub {
+                track_init_files($self);
+                $self->ok_cmd( 'git', 'config', 'aapp.planWorktrees', 'on' );
+                AAPP::Tests::write_text( '.plans/current/P1-sample.md', <<'EOF' );
+# 🗺️ Plan P-1: Sample Plan
+* **Plan ID:** P-1
+* **Status:** ⚡ In Development
+
+## 2. Blueprint
+Some text with - [ ] not in section 3.
+
+## 🔨 3. Implementation Steps & Execution Checklist
+- [ ] Task 1
+- [x] Task 2
+- [X] Task 3
+- [ ] Task 4
+- [ ] Task 5
+
+## 💥 4. Blast Radius
+- [x] file1.sh
+- [ ] file2.sh
+
+## ❓ 5. Open Questions
+* [ ] Question 1
+EOF
+                AAPP::Tests::write_text( '.plans/current/P2-group.md', <<'EOF' );
+# 🧩 Group Plan P-2: Sample Group
+* **Plan ID:** P-2
+* **Members:** P-10, P-11, P-12
+* **Status:** 🟣 Under Review
+
+## 3. Tasks
+- [ ] should not count for group
+EOF
+                File::Path::make_path('.plans/done');
+                AAPP::Tests::write_text( $_, '' )
+                    for qw(.plans/done/P10-member-ten.md .plans/current/P11-member-eleven.md .plans/done/P12-member-twelve.md .plans/current/P12-member-twelve.md);
+                AAPP::Tests::write_text( '.plans/current/P3-review.md', <<'EOF' );
+# 🗺️ Plan P-3: Under Review Plan
+* **Plan ID:** P-3
+* **Status:** 🟣 Under Review
+
+## 3. Implementation
+- [ ] Task 1
+- [ ] Task 2
+EOF
+                AAPP::Tests::write_text( '.plans/current/P4-notasks.md',
+                    "# 🗺️ Plan P-4: No Tasks\n* **Plan ID:** P-4\n* **Status:** ⚡ In Development\n\n## 1. Context\nNo tasks section.\n" );
+                my %p = map { ( "p$_" => $self->lib_call( 'state', 'plan_progress', glob(".plans/current/P$_-*.md") ) ) } 1, 2, 4;
+                return { results => { %p, full => status($self), json => status( $self, 'json' ) } };
+            }
+        );
+    }
+);
+
+1;

@@ -1,0 +1,115 @@
+package AAPP::T::Verb::Plan::FreezeStart;
+
+use strict;
+use warnings;
+use utf8;
+use 5.026;
+
+use AAPP::Tests ();
+
+# Each test_<name> sub is described by its line in lib/docs/verbs/freeze-start.md. Run alone: perl -Ilib t/verb/plan/freeze-start.t
+# Checks only: each reads the snapshot of A049 (t/actions/E2.pm; inventory .plans/pickup/salvage/freeze-start.md).
+
+our %NEEDS = map { ( $_ => ['A049'] ) } qw(test_freezes_and_activates test_refuses_unresolved_questions test_refuses_non_incubator_plan
+    test_records_base_sha_and_branch test_refuses_target_with_pending_fix test_worktree_freeze_start_creates_and_records test_refuses_uncommitted_plan_edits);
+
+# Usage     : my $r = call($self, 'ready')
+# Purpose   : One named call of A049; 'all' holds stdout and stderr.
+# Returns   : { exit, out, err, all }.
+sub call
+{
+    my ( $self, $name ) = @_;
+    my $r = $self->action('A049')->{results}{$name} // die AAPP::Tests::where() . ": A049 has no call '$name'\n";
+    return { %{$r}, all => ( $r->{out} // '' ) . ( $r->{err} // '' ) };
+}
+
+# Usage     : my $f = facts($self, 'ready')
+# Purpose   : The facts of one A049 case.
+# Returns   : The hash.
+sub facts { my ( $self, $name ) = @_; return $self->action('A049')->{facts}{$name}; }
+
+# Usage     : my $yes = has_line($text, $line)
+# Purpose   : Whether the text holds the line, whole.
+# Returns   : 1 or ''.
+sub has_line { my ( $text, $line ) = @_; return ( grep { $_ eq $line } split( /\n/, $text ) ) ? 1 : ''; }
+
+sub test_freezes_and_activates
+{
+    my ($self) = @_;
+    my $f = facts( $self, 'ready' );
+    my $r = call( $self, 'ready' );
+    $self->true_or_die( $r->{exit} == 0, 'exit 0', $r->{all} );
+    $self->true_or_die( has_line( $f->{text}, '* **Status:** ⚡ In Development' ), 'in development' );
+    $self->eq_or_die( $f->{buffer}, $f->{id}, 'the buffer' );
+    $self->true_or_die( index( $f->{text}, 'Plan frozen and activated into ⚡ In Development via freeze-start.' ) >= 0, 'the changelog line' );
+    $self->eq_or_die( $f->{subject},   "plan(start): freeze and activate $f->{id} into development", 'the commit subject' );
+    $self->eq_or_die( $f->{porcelain}, '', 'committed' );
+    return 1;
+}
+
+sub test_refuses_unresolved_questions
+{
+    my ($self) = @_;
+    my $f = facts( $self, 'open' );
+    $self->eq_or_die( call( $self, 'open' )->{exit}, 1, 'exit' );
+    $self->true_or_die( $f->{same},        'the plan unchanged' );
+    $self->true_or_die( $f->{buffer_same}, 'the buffer untouched' );
+    return 1;
+}
+
+sub test_refuses_non_incubator_plan
+{
+    my ($self) = @_;
+    $self->eq_or_die( call( $self, 'again' )->{exit}, 1, 'exit' );
+    $self->true_or_die( facts( $self, 'again' )->{same}, 'the plan unchanged' );
+    return 1;
+}
+
+sub test_records_base_sha_and_branch
+{
+    my ($self) = @_;
+    my $f = facts( $self, 'ready' );
+    $self->true_or_die( has_line( $f->{text}, "* **Base:** `$f->{sha}` ($f->{branch})" ), 'the Base line', join( "\n", grep {/Base:/} split( /\n/, $f->{text} ) ) );
+    return 1;
+}
+
+sub test_refuses_target_with_pending_fix
+{
+    my ($self) = @_;
+    my $r = call( $self, 'queued' );
+    $self->eq_or_die( $r->{exit}, 1, 'exit' );
+    $self->true_or_die( index( $r->{all}, 'src/i01.py has a pending fix (#3)' ) >= 0, 'naming the fix', $r->{all} );
+    $self->true_or_die( facts( $self, 'queued' )->{same}, 'the plan unchanged' );
+    return 1;
+}
+
+sub test_worktree_freeze_start_creates_and_records
+{
+    my ($self) = @_;
+    my $f = facts( $self, 'worktree' );
+    my $n = $f->{id} =~ s/^P-//r;
+    my $r = call( $self, 'worktree' );
+    $self->true_or_die( $r->{exit} == 0, 'exit 0', $r->{all} );
+    $self->true_or_die( $f->{link}, 'the .plans link in the worktree' );
+    $self->true_or_die( has_line( $f->{text}, "* **Worktree:** .workspace/P$n (plan/P$n-$f->{slug})" ), 'the Worktree line' );
+    $self->true_or_die( $f->{text} =~ /^\* \*\*Base:\*\* `[0-9a-f]+` \(develop\)$/m, 'the Base on develop' );
+    $self->eq_or_die( $f->{buffer}, $f->{id}, 'bound in the worktree' );
+    return 1;
+}
+
+sub test_refuses_uncommitted_plan_edits
+{
+    my ($self) = @_;
+    my $f = facts( $self, 'uncommitted' );
+    my $r = call( $self, 'uncommitted' );
+    $self->eq_or_die( $r->{exit}, 1, 'exit' );
+    $self->true_or_die( $r->{all} =~ /aapp (?:refine|plan commit)/, 'names the commit verb', $r->{all} );
+    $self->true_or_die( $f->{same},      'the plan unchanged' );
+    $self->true_or_die( $f->{head_same}, 'nothing committed' );
+    $self->eq_or_die( $f->{status}, '🟣 Under Review', 'still under review' );
+    return 1;
+}
+
+AAPP::Tests::run_file(__FILE__) unless caller;
+
+1;

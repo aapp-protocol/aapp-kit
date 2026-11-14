@@ -39,14 +39,14 @@
 ## Tests
 Run: `aapp test verb freeze`
 
-- `tests/verbs/freeze.sh::test_freezes_and_commits` -> status, changelog line, matrix and one commit
-- `tests/verbs/freeze.sh::test_refuses_unresolved_questions` -> an unchecked §5 item: exit 1, plan unchanged
-- `tests/verbs/freeze.sh::test_refuses_without_target_files` -> an empty Target Files section: exit 1, plan unchanged
-- `tests/verbs/freeze.sh::test_refuses_unknown_plan` -> an unresolvable `id`: exit 1
-- `tests/verbs/freeze.sh::test_refuses_non_incubator_plan` -> freezing a `🔷 Frozen` plan again: exit 1, plan unchanged (#89)
-- `tests/verbs/freeze.sh::test_commit_failure_is_loud` -> a refusing `.plans` hook: freeze exits non-zero and says why (#81)
-- `tests/verbs/freeze.sh::test_human_freeze_commits_in_lax` -> lax, no identity: the freeze commit lands (#81)
-- `tests/verbs/freeze.sh::test_freeze_refuses_bad_changelog_declaration` -> missing, malformed or over-long `**Changelog:**` field refuses freeze
-- `tests/verbs/freeze.sh::test_freeze_accepts_valid_changelog_declaration` -> a valid declaration freezes
-- `tests/verbs/freeze.sh::test_refuses_uncommitted_plan_edits` -> uncommitted plan edits: exit 1, nothing committed (#107)
-- `tests/verbs/freeze.sh::test_group_freeze_refuses_missing_architecture_section` -> a group plan without the section: exit 1; with `No changes.`: frozen (P-64)
+- `t/verb/plan/freeze.t::test_freezes_and_commits` -> status, changelog line, matrix and one commit
+- `t/verb/plan/freeze.t::test_refuses_unresolved_questions` -> an unchecked §5 item: exit 1, plan unchanged
+- `t/verb/plan/freeze.t::test_refuses_without_target_files` -> an empty Target Files section: exit 1, plan unchanged
+- `t/verb/plan/freeze.t::test_refuses_unknown_plan` -> an unresolvable `id`: exit 1
+- `t/verb/plan/freeze.t::test_refuses_non_incubator_plan` -> freezing a `🔷 Frozen` plan again: exit 1, plan unchanged (#89)
+- `t/verb/plan/freeze.t::test_commit_failure_is_loud` -> a refusing `.plans` hook: freeze exits non-zero and says why (#81)
+- `t/verb/plan/freeze.t::test_human_freeze_commits_in_lax` -> lax, no identity: the freeze commit lands (#81)
+- `t/verb/plan/freeze.t::test_freeze_refuses_bad_changelog_declaration` -> missing, malformed or over-long `**Changelog:**` field refuses freeze
+- `t/verb/plan/freeze.t::test_freeze_accepts_valid_changelog_declaration` -> a valid declaration freezes
+- `t/verb/plan/freeze.t::test_refuses_uncommitted_plan_edits` -> uncommitted plan edits: exit 1, nothing committed (#107)
+- `t/verb/plan/freeze.t::test_group_freeze_refuses_missing_architecture_section` -> a group plan without the section: exit 1; with `No changes.`: frozen (P-64)

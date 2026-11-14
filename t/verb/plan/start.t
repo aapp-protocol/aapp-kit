@@ -1,0 +1,425 @@
+package AAPP::T::Verb::Plan::Start;
+
+use strict;
+use warnings;
+use utf8;
+use 5.026;
+
+use AAPP::Tests ();
+
+# Each test_<name> sub is described by its line in lib/docs/verbs/start.md. Run alone: perl -Ilib t/verb/plan/start.t
+# Checks only: each reads the snapshot of its action (t/actions/E2.pm; inventory .plans/pickup/salvage/start.md).
+
+our %NEEDS = (
+    ( map { ( $_ => ['A045'] ) } qw(test_refuses_unfrozen_plan test_refuses_from_planning_worktree) ),
+    ( map { ( $_ => ['A046'] ) } qw(test_activates_frozen_plan test_records_base_sha_and_branch) ),
+    test_restart_keeps_first_base => [ 'A046', 'A047' ],
+    ( map { ( $_ => ['A048'] ) } qw(test_refuses_shared_target test_shared_docs_do_not_block_start test_shared_code_file_still_blocks_start) ),
+    ( map { ( $_ => ['A052'] ) } qw(test_refuses_target_with_pending_fix test_starts_once_blocker_promoted_shared_docs_never_gate
+          test_restart_of_started_plan_not_gated_by_blocker) ),
+    test_refuses_plan_bound_in_other_worktree => ['A053'],
+    test_worktree_off_changes_nothing         => ['A046'],
+    ( map { ( $_ => ['A060'] ) } qw(test_worktree_start_creates_branch_links_and_records test_worktree_start_refuses_existing_branch_or_path
+          test_worktree_start_dirty_primary_only_notice test_worktree_tokens_override_templates) ),
+    ( map { ( $_ => ['A082'] ) } qw(test_worktree_on_start_rename_is_recorded test_worktree_failing_on_start_rolls_back test_worktree_failing_link_or_commit_rolls_back) ),
+    ( map { ( $_ => ['A083'] ) } qw(test_worktree_session_runs_detached_with_placeholders test_worktree_session_failure_only_warns
+          test_worktree_base_remote_only_no_track test_worktree_base_falls_back_to_default_branch test_worktree_refuses_without_base_branch) ),
+    ( map { ( $_ => ['A070'] ) } qw(test_group_start_cuts_feature_branch_from_parent test_group_start_refuses_missing_branch test_group_start_provisions_no_worktree) ),
+    ( map { ( $_ => ['A071'] ) } qw(test_member_start_branches_from_feature_branch test_member_start_refuses_unstarted_group test_member_start_points_at_group_guide) ),
+    test_groups_do_not_nest => ['A072'],
+);
+
+# Usage     : my $c = case($self, 'A048', 'shared_code')
+# Purpose   : One start case of an action: its facts, with the call's exit and output (all = stdout and stderr).
+# Returns   : { exit, all, id, text, same, head_same, buffer, buffer_same, ... }.
+sub case
+{
+    my ( $self, $id, $name ) = @_;
+    my $snap = $self->action($id);
+    my $r    = $snap->{results}{$name} // die AAPP::Tests::where() . ": $id has no call '$name'\n";
+    return { %{ $snap->{facts}{$name} }, exit => $r->{exit}, all => ( $r->{out} // '' ) . ( $r->{err} // '' ) };
+}
+
+# Usage     : my $yes = has($text, $part)
+# Purpose   : Whether the text holds the part literally.
+# Returns   : 1 or ''.
+sub has { my ( $text, $part ) = @_; return index( $text, $part ) >= 0 ? 1 : ''; }
+
+# Usage     : started($self, $case)
+# Purpose   : A start that succeeded: exit 0 and the plan In Development.
+# Returns   : 1; dies on the first miss.
+sub started
+{
+    my ( $self, $c ) = @_;
+    $self->true_or_die( $c->{exit} == 0, "$c->{id}: exit 0", $c->{all} );
+    $self->true_or_die( has( $c->{text}, '* **Status:** ⚡ In Development' ), "$c->{id}: in development" );
+    return 1;
+}
+
+# Usage     : refused($self, $case)
+# Purpose   : A start refused with exit 1, the plan unchanged.
+# Returns   : 1; dies on the first miss.
+sub refused
+{
+    my ( $self, $c ) = @_;
+    $self->true_or_die( $c->{exit} == 1, "$c->{id}: exit 1", $c->{all} );
+    $self->true_or_die( $c->{same}, "$c->{id}: the plan unchanged" );
+    return 1;
+}
+
+# Usage     : my $line = base_line($case)
+# Purpose   : The plan's Base line.
+# Returns   : The line, or ''.
+sub base_line { my ($c) = @_; return ( $c->{text} =~ /^(\* \*\*Base:\*\* .*)$/m )[0] // ''; }
+
+sub test_activates_frozen_plan
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A046', 'start' );
+    started( $self, $c );
+    $self->eq_or_die( $c->{buffer}, 'P-1', 'the buffer' );
+    $self->true_or_die( has( $c->{text}, 'Plan activated into ⚡ In Development via start.' ), 'the changelog line' );
+    $self->eq_or_die( $c->{subject},   'plan(start): activate P-1 into development', 'the commit subject' );
+    $self->eq_or_die( $c->{porcelain}, '', 'committed' );
+    return 1;
+}
+
+sub test_refuses_unfrozen_plan { my ($self) = @_; return refused( $self, case( $self, 'A045', 'unfrozen' ) ); }
+
+sub test_refuses_shared_target
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A048', 'shared_code' );
+    refused( $self, $c );
+    $self->true_or_die( has( $c->{all}, 'Activation Gate' ), 'at the Activation Gate', $c->{all} );
+    $self->true_or_die( $c->{buffer_same}, 'the buffer unchanged' );
+    return 1;
+}
+
+sub test_records_base_sha_and_branch
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A046', 'start' );
+    $self->eq_or_die( base_line($c), "* **Base:** `$c->{sha}` ($c->{branch})", 'the Base line' );
+    return 1;
+}
+
+sub test_refuses_from_planning_worktree
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A045', 'planning' );
+    refused( $self, $c );
+    $self->true_or_die( has( $c->{text}, '* **Status:** 🔷 Frozen' ), 'still frozen' );
+    $self->true_or_die( $c->{buffer_same}, 'no buffer bound' );
+    return 1;
+}
+
+sub test_restart_keeps_first_base
+{
+    my ($self) = @_;
+    my $first = case( $self, 'A046', 'start' );
+    my $again = case( $self, 'A047', 'restart' );
+    $self->eq_or_die( $again->{exit}, 0, 'exit' );
+    $self->eq_or_die( base_line($again), "* **Base:** `$first->{sha}` ($first->{branch})", 'the first Base kept' );
+    return 1;
+}
+
+sub test_refuses_plan_bound_in_other_worktree
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A053', 'elsewhere' );
+    refused( $self, $c );
+    $self->true_or_die( $c->{all} =~ /bound|worktree/i, 'naming the worktree', $c->{all} );
+    $self->true_or_die( $c->{buffer_same}, 'the buffer unchanged' );
+    return 1;
+}
+
+sub test_refuses_target_with_pending_fix
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A052', 'pending' );
+    refused( $self, $c );
+    $self->true_or_die( has( $c->{all}, 'src/l05.py has a pending fix (#80)' ), 'naming the code file fix', $c->{all} );
+    $self->true_or_die( !has( $c->{all}, '#81' ), 'the shared doc fix not named' );
+    $self->true_or_die( $c->{head_same},   'nothing committed' );
+    $self->true_or_die( $c->{buffer_same}, 'the buffer unchanged' );
+    return 1;
+}
+
+sub test_starts_once_blocker_promoted_shared_docs_never_gate { my ($self) = @_; return started( $self, case( $self, 'A052', 'promoted' ) ); }
+
+sub test_restart_of_started_plan_not_gated_by_blocker
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A052', 'restart' );
+    started( $self, $c );
+    $self->true_or_die( !has( $c->{all}, 'pending fix' ), 'no pending-fix gate', $c->{all} );
+    return 1;
+}
+
+sub test_shared_docs_do_not_block_start
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A048', 'shared_doc' );
+    started( $self, $c );
+    $self->true_or_die( has( $c->{all}, 'Shared Doc' ), 'the Shared Doc notice', $c->{all} );
+    $self->true_or_die( has( $c->{all}, 'README.md' ),  'naming the doc' );
+    return 1;
+}
+
+sub test_shared_code_file_still_blocks_start
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A048', 'shared_code' );
+    refused( $self, $c );
+    $self->true_or_die( has( $c->{all}, 'Activation Gate' ), 'at the Activation Gate', $c->{all} );
+    $self->true_or_die( has( $c->{all}, 'src/s01.py' ),      'naming the file' );
+    return 1;
+}
+
+# Usage     : my $line = field_line($case, 'Worktree')
+# Purpose   : The plan's header line for a field.
+# Returns   : The line, or ''.
+sub field_line { my ( $c, $field ) = @_; return ( $c->{text} =~ /^(\* \*\*\Q$field\E:\*\* .*)$/m )[0] // ''; }
+
+# Usage     : rolled_back($self, $case)
+# Purpose   : A worktree start that failed and left no worktree, branch, plans commit or plan change.
+# Returns   : 1; dies on the first miss.
+sub rolled_back
+{
+    my ( $self, $c ) = @_;
+    $self->true_or_die( $c->{exit} != 0, "$c->{id}: refused" );
+    $self->true_or_die( !$c->{dir_exists},    'no worktree' );
+    $self->true_or_die( !$c->{branch_exists}, 'no branch' );
+    $self->true_or_die( $c->{same},           'the plan as it was, uncommitted edits kept' );
+    $self->true_or_die( $c->{head_same},      'no plans commit' );
+    $self->true_or_die( $c->{buffer_same},    'the main buffer unchanged' );
+    return 1;
+}
+
+sub test_worktree_start_creates_branch_links_and_records
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A060', 'alpha' );
+    started( $self, $c );
+    $self->eq_or_die( $c->{wt_branch}, $c->{branch},  'the templated branch' );
+    $self->eq_or_die( $c->{wt_head},   $c->{dev_sha}, 'cut from develop' );
+    $self->true_or_die( !$c->{upstream}, 'no upstream' );
+    foreach my $link (qw(.githooks .agents .plans .claude)) {
+        $self->true_or_die( $c->{links}{$link} ne '' && $c->{links}{$link} !~ m{^/}, "$link a relative link", $c->{links}{$link} );
+        $self->true_or_die( $c->{exclude} =~ /^\Q\/$link\E$/m, "/$link excluded" );
+    }
+    $self->true_or_die( $c->{exclude} =~ m{^/\.workspace$}m, '/.workspace excluded' );
+    $self->eq_or_die( $c->{wt_status}, '',        'a clean worktree' );
+    $self->eq_or_die( $c->{wt_buffer}, $c->{id}, 'bound in the worktree' );
+    $self->true_or_die( $c->{buffer_same}, 'the main buffer unchanged' );
+    $self->eq_or_die( field_line( $c, 'Worktree' ), "* **Worktree:** $c->{path} ($c->{branch})", 'the Worktree line' );
+    $self->eq_or_die( field_line( $c, 'Base' ),     "* **Base:** `$c->{dev_sha}` (develop)",     'the Base line' );
+    $self->true_or_die( has( $c->{all}, $c->{path} ), 'the output names the worktree', $c->{all} );
+    return 1;
+}
+
+sub test_worktree_start_refuses_existing_branch_or_path
+{
+    my ($self) = @_;
+    foreach my $name (qw(existing_branch existing_path)) {
+        my $c = case( $self, 'A060', $name );
+        $self->true_or_die( $c->{exit} != 0, "$name: refused" );
+        $self->true_or_die( $c->{all} =~ /exists/i, "$name: naming what exists", $c->{all} );
+        $self->true_or_die( $c->{same},        "$name: the plan unchanged" );
+        $self->true_or_die( $c->{buffer_same}, "$name: the buffer unchanged" );
+    }
+    return 1;
+}
+
+sub test_worktree_start_dirty_primary_only_notice
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A060', 'dirty' );
+    $self->true_or_die( $c->{exit} == 0, 'exit 0', $c->{all} );
+    $self->true_or_die( $c->{all} =~ /uncommitted changes stay in the primary/i, 'the notice', $c->{all} );
+    return 1;
+}
+
+sub test_worktree_tokens_override_templates
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A060', 'tokens' );
+    $self->true_or_die( $c->{exit} == 0, 'exit 0', $c->{all} );
+    $self->eq_or_die( $c->{custom}, 'feat/gamma', 'the worktree on the named branch' );
+    $self->eq_or_die( field_line( $c, 'Worktree' ), '* **Worktree:** ../custom-gamma (feat/gamma)', 'the Worktree line' );
+    return 1;
+}
+
+sub test_worktree_off_changes_nothing
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A046', 'start' );
+    $self->eq_or_die( $c->{setting}, 'off', 'planWorktrees' );
+    started( $self, $c );
+    $self->eq_or_die( field_line( $c, 'Worktree' ), '', 'no Worktree line' );
+    $self->eq_or_die( $c->{worktrees}, $c->{worktrees_before}, 'no worktree added' );
+    $self->eq_or_die( $c->{buffer},    'P-1', 'bound in the checkout' );
+    return 1;
+}
+
+sub test_worktree_on_start_rename_is_recorded
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A082', 'rename' );
+    $self->true_or_die( $c->{exit} == 0, 'exit 0', $c->{all} );
+    $self->true_or_die( $c->{moved},       'the worktree moved' );
+    $self->true_or_die( !$c->{dir_exists}, 'none at the old path' );
+    $self->eq_or_die( field_line( $c, 'Worktree' ), "* **Worktree:** .workspace/P$c->{n}-moved (team/plan/P$c->{n}-$c->{slug})", 'the Worktree line' );
+    $self->true_or_die( has( $c->{all}, $c->{abs} ), 'the output names the moved worktree', $c->{all} );
+    return 1;
+}
+
+sub test_worktree_failing_on_start_rolls_back { my ($self) = @_; return rolled_back( $self, case( $self, 'A082', 'on_start' ) ); }
+
+sub test_worktree_failing_link_or_commit_rolls_back
+{
+    my ($self) = @_;
+    my $link = case( $self, 'A082', 'link' );
+    rolled_back( $self, $link );
+    $self->true_or_die( has( $link->{all}, '.claude' ), 'naming the link', $link->{all} );
+    return rolled_back( $self, case( $self, 'A082', 'commit' ) );
+}
+
+sub test_worktree_session_runs_detached_with_placeholders
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A083', 'session' );
+    $self->true_or_die( $c->{exit} == 0, 'exit 0', $c->{all} );
+    $self->eq_or_die( $c->{early}, 0,          'start did not wait for the session' );
+    $self->eq_or_die( $c->{line},  $c->{want}, 'the placeholders and environment' );
+    return 1;
+}
+
+sub test_worktree_session_failure_only_warns
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A083', 'no_session' );
+    $self->true_or_die( $c->{exit} == 0, 'exit 0', $c->{all} );
+    $self->true_or_die( $c->{all} =~ /session/i, 'a warning', $c->{all} );
+    $self->true_or_die( has( $c->{all}, 'cd ' ), 'how to enter the worktree' );
+    return 1;
+}
+
+sub test_worktree_base_remote_only_no_track
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A083', 'remote_only' );
+    $self->true_or_die( $c->{exit} == 0, 'exit 0', $c->{all} );
+    $self->eq_or_die( $c->{plan_sha}, $c->{remote_sha}, 'cut from the remote branch' );
+    $self->true_or_die( !$c->{upstream}, 'tracking nothing' );
+    $self->true_or_die( field_line( $c, 'Base' ) =~ /^\* \*\*Base:\*\* `[0-9a-f]+` \(remote-only\/dev\)$/, 'the Base line', field_line( $c, 'Base' ) );
+    return 1;
+}
+
+sub test_worktree_base_falls_back_to_default_branch
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A083', 'default' );
+    $self->true_or_die( $c->{exit} == 0, 'exit 0', $c->{all} );
+    $self->true_or_die( field_line( $c, 'Base' ) =~ /^\* \*\*Base:\*\* `[0-9a-f]+` \(main\)$/, 'the Base on main', field_line( $c, 'Base' ) );
+    return 1;
+}
+
+sub test_worktree_refuses_without_base_branch
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A083', 'no_base' );
+    $self->true_or_die( $c->{exit} != 0, 'refused' );
+    $self->true_or_die( $c->{all} =~ /base branch/i, 'naming the base branch', $c->{all} );
+    $self->true_or_die( $c->{same}, 'the plan unchanged' );
+    return 1;
+}
+
+sub test_group_start_cuts_feature_branch_from_parent
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A070', 'develop' );
+    started( $self, $c );
+    $self->eq_or_die( $c->{feature},     "feature/$c->{slug}", 'the feature branch' );
+    $self->eq_or_die( $c->{feature_sha}, $c->{parent_sha},     'cut at develop' );
+    $self->eq_or_die( field_line( $c, 'Base' ), "* **Base:** `$c->{parent_sha}` (develop)", 'the Base line' );
+    $self->eq_or_die( $c->{worktrees}, $c->{worktrees_before}, 'no worktree' );
+    $self->true_or_die( $c->{buffer_same}, 'none bound in the main checkout' );
+    my $b = case( $self, 'A070', 'base' );
+    started( $self, $b );
+    $self->eq_or_die( $b->{feature_sha}, $b->{parent_sha}, 'cut at module/auth' );
+    $self->eq_or_die( field_line( $b, 'Base' ), "* **Base:** `$b->{parent_sha}` (module/auth)", 'the Base line' );
+    return 1;
+}
+
+sub test_group_start_refuses_missing_branch
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A070', 'missing' );
+    $self->true_or_die( $c->{exit} != 0, 'refused' );
+    $self->true_or_die( !$c->{branch_made}, 'no feature branch' );
+    $self->true_or_die( $c->{same},         'the plan unchanged' );
+    return 1;
+}
+
+sub test_group_start_provisions_no_worktree
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A070', 'develop' );
+    $self->eq_or_die( $c->{worktrees},        $c->{worktrees_before}, 'no worktree' );
+    $self->eq_or_die( $c->{amendments_files}, 0,                      'no amendments member' );
+    $self->true_or_die( $c->{text} =~ /^## 📋 Amendments Ledger$/m && $c->{text} =~ /^### Scope Requests$/m, 'the group plan carries its ledger' );
+    return 1;
+}
+
+sub test_member_start_branches_from_feature_branch
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A071', 'member' );
+    started( $self, $c );
+    $self->eq_or_die( $c->{wt_head}, $c->{group_sha}, 'cut at the feature branch' );
+    $self->true_or_die( field_line( $c, 'Base' ) =~ /^\* \*\*Base:\*\* `\Q$c->{group_sha}\E` \(feature\//, 'the Base on the feature branch', field_line( $c, 'Base' ) );
+    $self->eq_or_die( field_line( $c, 'Group' ), '* **Group:** P-9', 'the Group line' );
+    return 1;
+}
+
+sub test_member_start_refuses_unstarted_group
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A071', 'unstarted' );
+    $self->true_or_die( $c->{exit} != 0, 'refused' );
+    $self->true_or_die( has( $c->{all}, 'P-16' ), 'naming the group', $c->{all} );
+    $self->true_or_die( $c->{same},        'the plan unchanged' );
+    $self->true_or_die( !$c->{dir_exists}, 'no worktree' );
+    return 1;
+}
+
+sub test_member_start_points_at_group_guide
+{
+    my ($self) = @_;
+    my $c    = case( $self, 'A071', 'member' );
+    my $file = $c->{group_file} =~ s{^\.plans/}{}r;
+    $self->true_or_die(
+        has( $c->{all}, "Guide        : member of group P-9: read the whole group plan (§1 Goal, §2 Shared Decisions, ## Architecture & Codemap) in .plans/$file before coding." ),
+        'the Guide line', $c->{all} );
+    return 1;
+}
+
+sub test_groups_do_not_nest
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A072', 'nested' );
+    $self->true_or_die( $c->{exit} != 0, 'a group from a feature branch: refused' );
+    $self->true_or_die( !$c->{branch_made}, 'no feature branch' );
+    $self->true_or_die( $c->{same},         'the plan unchanged' );
+    my $j = case( $self, 'A072', 'join' );
+    $self->true_or_die( $j->{exit} != 0, 'a group joining a group: refused' );
+    $self->true_or_die( $j->{same}, 'the plan unchanged' );
+    $self->true_or_die( !has( ( $j->{group_text} =~ /^(\* \*\*Members:\*\* .*)$/m )[0] // '', $j->{id} ), 'not a member' );
+    return 1;
+}
+
+AAPP::Tests::run_file(__FILE__) unless caller;
+
+1;

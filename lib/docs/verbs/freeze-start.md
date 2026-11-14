@@ -51,10 +51,10 @@
 ## Tests
 Run: `aapp test verb freeze-start`
 
-- `tests/verbs/freeze-start.sh::test_freezes_and_activates` -> status, buffer, matrix and one commit
-- `tests/verbs/freeze-start.sh::test_refuses_unresolved_questions` -> an unchecked §5 item: exit 1, plan unchanged, buffer untouched
-- `tests/verbs/freeze-start.sh::test_refuses_non_incubator_plan` -> a plan already `⚡ In Development`: exit 1, plan unchanged (#89)
-- `tests/verbs/freeze-start.sh::test_records_base_sha_and_branch` -> freeze-start fills Base the same way
-- `tests/verbs/freeze-start.sh::test_refuses_target_with_pending_fix` -> a Target File in a queued Plan Blocker: exit 1, plan unchanged (P-58)
-- `tests/verbs/freeze-start.sh::test_worktree_freeze_start_creates_and_records` -> with `on`, the worktree and links are created, Worktree and Base (develop) recorded, the plan bound there (P-54)
-- `tests/verbs/freeze-start.sh::test_refuses_uncommitted_plan_edits` -> uncommitted plan edits: exit 1, nothing committed (#107)
+- `t/verb/plan/freeze-start.t::test_freezes_and_activates` -> status, buffer, matrix and one commit
+- `t/verb/plan/freeze-start.t::test_refuses_unresolved_questions` -> an unchecked §5 item: exit 1, plan unchanged, buffer untouched
+- `t/verb/plan/freeze-start.t::test_refuses_non_incubator_plan` -> a plan already `⚡ In Development`: exit 1, plan unchanged (#89)
+- `t/verb/plan/freeze-start.t::test_records_base_sha_and_branch` -> freeze-start fills Base the same way
+- `t/verb/plan/freeze-start.t::test_refuses_target_with_pending_fix` -> a Target File in a queued Plan Blocker: exit 1, plan unchanged (P-58)
+- `t/verb/plan/freeze-start.t::test_worktree_freeze_start_creates_and_records` -> with `on`, the worktree and links are created, Worktree and Base (develop) recorded, the plan bound there (P-54)
+- `t/verb/plan/freeze-start.t::test_refuses_uncommitted_plan_edits` -> uncommitted plan edits: exit 1, nothing committed (#107)

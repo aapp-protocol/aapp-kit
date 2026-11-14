@@ -5,8 +5,11 @@ use warnings;
 use utf8;
 use 5.026;
 
-use Encode     ();
-use File::Path ();
+use Cwd         ();
+use Encode      ();
+use File::Path  ();
+use POSIX       ();
+use Time::HiRes ();
 use AAPP::Constants qw(RETURN_OK);
 use AAPP::JSON  ();
 use AAPP::Tests ();
@@ -34,6 +37,11 @@ AAPP::Tests::register_action(
     }
 );
 AAPP::Tests::register_action( 'A981', epoch => 'E1', code => sub { $_[0]->action('A961') } );
+# Actions for the action worker test: two that run, one that fails and one that depends on it.
+AAPP::Tests::register_action( 'A985', epoch => 'E0', code => sub { worker_mark( $_[0], 'A985' ) } );
+AAPP::Tests::register_action( 'A986', epoch => 'E1', depends => ['A985'], code => sub { worker_mark( $_[0], 'A986' ) } );
+AAPP::Tests::register_action( 'A987', epoch => 'E0', code => sub { die "the change broke\n" } );
+AAPP::Tests::register_action( 'A988', epoch => 'E1', depends => ['A987'], code => sub { worker_mark( $_[0], 'A988' ) } );
 AAPP::Tests::register_action( 'A971', epoch => 'E0', code => sub { mark_order( $_[0], 'A971', 'engine-failure' ); die "the change broke\n" } );
 AAPP::Tests::register_action( 'A972', epoch => 'E0', depends => ['A971'], code => sub { mark_order( $_[0], 'A972', 'engine-failure' ) } );
 
@@ -76,6 +84,18 @@ sub fake_events
 {
     my (@events) = @_;
     return { exit => 0, events => [ map { +{ command => $_->[0], event => $_->[1], data => $_->[2] } } @events ], log_lines => [] };
+}
+
+# Usage     : my $r = worker_mark($self, 'A951')
+# Purpose   : An action of the action worker test: appends its id to worker-order in its state folder and
+#             records the folder it ran in.
+# Returns   : The call result, with facts { cwd }.
+sub worker_mark
+{
+    my ( $self, $id ) = @_;
+    my $r = mark_order( $self, $id, 'worker-order' );
+    $r->{facts} = { cwd => Cwd::getcwd() };
+    return $r;
 }
 
 # Usage     : my $error = dies_with(sub { ... })
@@ -425,6 +445,126 @@ sub test_prepared_copy_is_its_own
     return 1;
 }
 
+sub test_actions_run_once_on_one_copy
+{
+    my ($self) = @_;
+    my @ids = AAPP::Tests::needed_actions( { needs => [ 'A988', 'A986' ] }, { needs => ['A986'] }, {} );
+    $self->eq_or_die( "@ids", 'A985 A987 A986 A988', 'the checks\' actions and their prerequisites, once each, in epoch order' );
+    my $t = AAPP::Tests->new();
+    $t->{sandbox} = "$self->{scratch}/actions.$$";
+    my $summary = $t->run_actions( \@ids );
+    my $dir     = "$t->{sandbox}/actions";
+    $self->eq_or_die( AAPP::Tests::read_text("$dir/worker-order"), "A985\nA986\n", 'the actions ran in order, a failed one\'s dependant not at all' );
+    $self->eq_or_die( "@{ $summary->{failed} }", 'A987 A988', 'the summary names the failed action and its dependant' );
+    my %snap = map { ( $_ => ( AAPP::JSON::decode_file("$dir/$_.json") )[1] ) } @ids;
+    $self->eq_or_die( $snap{A985}{facts}{cwd}, $snap{A986}{facts}{cwd}, 'every action on the one copy' );
+    $self->match_or_die( $snap{A988}{failed}, qr/A987 failed earlier/, 'the dependant\'s snapshot says why' );
+    $self->true_or_die( -f "$dir/.done", 'the worker leaves its done marker' );
+    $t->run_actions( \@ids );
+    $self->eq_or_die( AAPP::Tests::read_text("$dir/worker-order"), "A985\nA986\n", 'an action with a snapshot is not run again' );
+    File::Path::remove_tree( $t->{sandbox} );
+    return 1;
+}
+
+sub test_check_waits_for_its_snapshot
+{
+    my ($self) = @_;
+    my $t = AAPP::Tests->new();
+    $t->{sandbox} = "$self->{scratch}/await.$$";
+    $t->{test}    = { name => 'test_probe', needs_file => 1, needs => [ 'A961', 'A962', 'A963' ] };
+    my $dir = $t->actions_dir();
+    my $pid = fork();
+    die "cannot fork: $!\n" if !defined $pid;
+    if ( $pid == 0 ) {
+        Time::HiRes::sleep(0.3);
+        AAPP::Tests::write_snapshot( "$dir/A961.json", '{"id": "A961", "exit": 0, "facts": {"word": "late"}}' );
+        POSIX::_exit(0);
+    }
+    my $t0 = Time::HiRes::time();
+    my $r  = $t->action('A961');
+    waitpid( $pid, 0 );
+    $self->eq_or_die( $r->{facts}{word}, 'late', 'the check reads the snapshot once it is written' );
+    $self->true_or_die( Time::HiRes::time() - $t0 >= 0.25, 'after waiting for it' );
+    AAPP::Tests::write_snapshot( "$dir/A962.json", '{"id": "A962", "failed": "the change broke"}' );
+    $self->match_or_die( dies_with( sub { $t->action('A962') } ) // '', qr/action A962 failed: the change broke/, 'a failure snapshot fails the check, naming the action' );
+    $self->match_or_die( dies_with( sub { $t->action('A964') } ) // '', qr/reads action A964, which its %NEEDS entry does not name/, 'an action the check does not name' );
+    AAPP::Tests::write_text( "$dir/.done", '' );
+    $self->match_or_die( dies_with( sub { $t->action('A963') } ) // '', qr/action A963 was not run/, 'an action the worker never ran' );
+    $self->match_or_die( dies_with( sub { $t->prepared_repo() } ) // '', qr/reads its actions' snapshots/, 'a check never reads the repository' );
+    File::Path::remove_tree( $t->{sandbox} );
+
+    # The wait is not counted by the check's watchdog: a snapshot later than its 1 s %TIMEOUT still passes.
+    my $w = AAPP::Tests->new();
+    $w->{sandbox} = "$self->{scratch}/await-late.$$";
+    my $late = $w->actions_dir();
+    my $kid  = fork();
+    die "cannot fork: $!\n" if !defined $kid;
+    if ( $kid == 0 ) {
+        Time::HiRes::sleep(1.5);
+        AAPP::Tests::write_snapshot( "$late/A961.json", '{"id": "A961", "exit": 0, "facts": {"word": "late"}}' );
+        POSIX::_exit(0);
+    }
+    my @tests  = ( { index => 1, key => 'core/late', name => 'read_late', desc => '', needs_file => 1, needs => ['A961'] } );
+    my $result = $w->run_module( { key => 'core/late', package => 'AAPP::T::Core::TestEngine::Probe', tests => \@tests }, {} );
+    waitpid( $kid, 0 );
+    $self->eq_or_die( $result->{tests}[0]{status}, 'pass', 'a late snapshot passes a check with a short watchdog', $result->{tests}[0]{error} );
+    File::Path::remove_tree( $w->{sandbox} );
+    return 1;
+}
+
+# Usage     : my $r = load_with_needs(\%needs [, \%pools])
+# Purpose   : Loads the kit's tests with this file's %NEEDS (and %AAPP::Tests::POOLS) set to the given
+#             entries, keeping what the load prints on stderr.
+# Returns   : { ret => [what load_tests returns], err => the error text }.
+sub load_with_needs
+{
+    my ( $needs, $pools ) = @_;
+    local %AAPP::T::Core::TestEngine::NEEDS = %{$needs};
+    return load_with_pools( $pools // {%AAPP::Tests::POOLS} );
+}
+
+sub test_needs_checked_at_load
+{
+    my ($self) = @_;
+    my $name = 'test_json_holds_ignores_colon_spacing';
+    $self->eq_or_die( load_with_needs( { $name => ['A911'] } )->{ret}[0], 1, 'a test naming registered actions loads' );
+    my $test = load_with_needs( { test_nosuch => ['A911'] } );
+    $self->eq_or_die( $test->{ret}[0], 0, 'a name that is no test of the file is refused' );
+    $self->match_or_die( $test->{err}, qr/%NEEDS: 'test_nosuch' is not a test of the file.*nothing was run/s, 'loudly' );
+    $self->match_or_die( load_with_needs( { $name => ['A999'] } )->{err}, qr/'\Q$name\E' needs A999, which no action module registers/, 'an unknown action' );
+    $self->match_or_die( load_with_needs( { $name => [] } )->{err}, qr/'\Q$name\E' must name its actions in a list/, 'an empty list' );
+    my $pooled = load_with_needs( { $name => ['A911'] }, { %AAPP::Tests::POOLS, 'core/test_engine' => ['K'] } );
+    $self->match_or_die( $pooled->{err}, qr/a file in %POOLS runs its own actions; it declares no %NEEDS/, 'a pooled file declares none' );
+    return 1;
+}
+
+sub test_plan_words_are_files_of_the_noun
+{
+    my ($self) = @_;
+    $self->eq_or_die( AAPP::Tests::test_package( 'verb', 'plan/freeze-start' ), 'AAPP::T::Verb::Plan::FreezeStart', 'a word file\'s package' );
+    my $contract = "$self->{scratch}/plan.$$.md";
+    AAPP::Tests::write_text( $contract, "# plan\n\n## Tests\n- `t/verb/plan/done.t::test_archives` -> done archives\n" );
+    $self->eq_or_die( join( '|', @{ ( AAPP::Tests::contract_tests($contract) )[0] } ), 'verb|plan/done|test_archives|done archives', 'a contract line names a word file' );
+    my $t = AAPP::Tests->new();
+    my $n = 0;
+    $t->{tests} = [ map { { area => $_->[0], module => $_->[1], index => ++$n, name => 'test_x', desc => '' } }
+            [ 'verb', 'plan/done' ], [ 'verb', 'plan/start' ], [ 'verb', 'review' ], [ 'core', 'output' ] ];
+    my $picked = sub { join( ' ', map { $_->{index} } $t->select_tests(@_) ) };
+    $self->eq_or_die( $picked->( { verbs => ['plan'], select => [] } ), '1 2 4', "'verb plan' runs every word, and the core" );
+    $self->eq_or_die( $picked->( { verbs => ['plan/done'], select => [] } ), '1 4', "'verb plan/done' one word" );
+    $self->eq_or_die( $picked->( { select => ['plan'] } ), '1 2 4', 'a selector names the folder too' );
+    return 1;
+}
+
+sub test_file_runs_alone_with_relative_lib
+{
+    my ($self) = @_;
+    my $r = $self->run_cmd( 'sh', '-c', 'cd "$1" && perl -Ilib t/core/group_docs.t', 'sh', $self->{kit} );
+    $self->eq_or_die( $r->{exit}, 0, 'perl -Ilib runs a file alone', $r->{out} . $r->{err} );
+    $self->true_or_die( $r->{out} !~ /^not ok/m && $r->{out} =~ /^ok 1 /m, 'every test passes', $r->{out} );
+    return 1;
+}
+
 sub test_build_prepared_once_for_the_selection
 {
     my ($self) = @_;
@@ -517,6 +657,14 @@ sub mark { my ($self) = @_; AAPP::Tests::write_text( "$self->{dir}/mark", "left\
 # Purpose   : Looks for the file mark left.
 # Returns   : 1 when found, else a skip.
 sub look { my ($self) = @_; return -f "$self->{dir}/mark" ? 1 : $self->skip('a fresh copy'); }
+
+# test_check_waits_for_its_snapshot's late check: a 1 s watchdog, its action's snapshot written after 1.5 s.
+our %TIMEOUT = ( read_late => 1 );
+
+# Usage     : read_late($self)
+# Purpose   : Reads A961's snapshot.
+# Returns   : 1 when it holds the word 'late'.
+sub read_late { my ($self) = @_; return $self->action('A961')->{facts}{word} eq 'late' ? 1 : die "no late word\n"; }
 
 package AAPP::T::Core::TestEngine;
 

@@ -77,6 +77,22 @@ our $POOL_STATE_DIR_NAME = '.state';
 # The parts of a call result an action snapshot keeps.
 our @SNAPSHOT_CALL_KEYS = qw(exit out err ret events log_lines);
 
+# The folder of the action modules, one per epoch: t/actions/E<n>.pm, package AAPP::T::Actions::E<n>.
+our $ACTIONS_FOLDER = 'actions';
+
+# The sandbox folder of the action worker's snapshots, which the checks of %NEEDS files wait for.
+our $ACTIONS_DIR_NAME = 'actions';
+
+# The marker the action worker leaves there when it has run every action it was given.
+our $ACTIONS_DONE = '.done';
+
+# How often a waiting check looks for its action's snapshot, in seconds.
+our $ACTION_POLL_SECONDS = 0.05;
+
+# The kit this module belongs to, resolved when it loads: a test that changes directory later still finds
+# it, also when the module was loaded through a relative -Ilib.
+our $KIT_ROOT = Cwd::abs_path( File::Basename::dirname( Cwd::abs_path(__FILE__) ) . '/../..' );
+
 # The epochs of the prepared repository, in their order: an action depends only on actions of its
 # epoch or an earlier one.
 our @EPOCHS = qw(E0 E1 E2 E3 E4 E5 E6 E7);
@@ -144,6 +160,8 @@ sub run_file
     binmode( $_, ':encoding(UTF-8)' ) for \*STDOUT, \*STDERR;
     STDOUT->autoflush(1);
     STDERR->autoflush(1);
+    # 'perl -Ilib t/...' puts a relative lib on @INC; tests change directory, so it is made absolute first.
+    @INC = map { ref($_) || File::Spec->file_name_is_absolute($_) ? $_ : File::Spec->rel2abs($_) } @INC;
     my $self = __PACKAGE__->new();
     $self->{tap} = 1;
     $AAPP::Runner::return = RETURN_FAIL;
@@ -171,8 +189,7 @@ sub run_file
 sub new
 {
     my ($class) = @_;
-    my $kit = Cwd::abs_path( File::Basename::dirname( Cwd::abs_path(__FILE__) ) . '/../..' );
-    return bless { kit => $kit, owner => $$, live => {}, counter => 0 }, $class;
+    return bless { kit => $KIT_ROOT, owner => $$, live => {}, counter => 0 }, $class;
 }
 
 # Usage     : my $rc = $tests->run_cli(@argv)
@@ -305,11 +322,12 @@ sub load_tests
             }
         }
     }
+    push @errors, $self->load_actions();
     my %package_of;
     foreach my $area (@AREAS) {
         my ( $word, $folder, $docs ) = @{$area};
-        foreach my $file ( sort glob("$self->{kit}/$TEST_DIR/$folder/*.t") ) {
-            my $stem    = File::Basename::basename( $file, '.t' );
+        foreach my $file ( sort( glob("$self->{kit}/$TEST_DIR/$folder/*.t"), glob("$self->{kit}/$TEST_DIR/$folder/*/*.t") ) ) {
+            my $stem    = substr( $file, length("$self->{kit}/$TEST_DIR/$folder/") ) =~ s/\.t$//r;
             my $rel     = "$TEST_DIR/$folder/$stem.t";
             my $package = test_package( $folder, $stem );
             my $loaded  = eval { require $file; 1 };
@@ -341,8 +359,13 @@ sub load_tests
         $test->{package} = $package;
         $test->{key}     = $key;
         $test->{file}    = "$self->{kit}/$TEST_DIR/$key.t";
+        if ( my $needs = package_needs($package) ) {
+            $test->{needs_file} = 1;
+            $test->{needs}      = $needs->{ $test->{name} } if $needs->{ $test->{name} };
+        }
     }
     push @errors, pool_errors( \%package_of );
+    push @errors, needs_errors( \%package_of );
     if (@errors) {
         AAPP::Logger::print_msg( 'ERROR', $_ ) for @errors;
         AAPP::Logger::print_msg( 'ERROR', 'Contracts and test files disagree; nothing was run.' );
@@ -353,6 +376,87 @@ sub load_tests
     $_->{index} = ++$n for @ordered;
     $self->{tests} = \@ordered;
     return 1;
+}
+
+# Usage     : my @errors = $tests->load_actions()
+# Purpose   : Loads the action modules, t/actions/E<n>.pm in epoch order, before the test files: each
+#             registers its epoch's actions (register_action), which any test file's checks may need.
+# Returns   : One line per module that does not load or does not declare AAPP::T::Actions::<name>.
+sub load_actions
+{
+    my ($self) = @_;
+    my @errors;
+    foreach my $file ( sort glob("$self->{kit}/$TEST_DIR/$ACTIONS_FOLDER/*.pm") ) {
+        my $stem = File::Basename::basename( $file, '.pm' );
+        my $rel  = "$TEST_DIR/$ACTIONS_FOLDER/$stem.pm";
+        if ( !eval { require $file; 1 } ) {
+            push @errors, "$rel does not load: " . ( $@ =~ s/\s+$//r );
+            next;
+        }
+        push @errors, "$rel does not declare package AAPP::T::Actions::$stem" if !package_stash("AAPP::T::Actions::$stem");
+    }
+    return @errors;
+}
+
+# Usage     : my $needs = package_needs('AAPP::T::Verb::Plan::Done')
+# Purpose   : A test file's %NEEDS: for each check, the actions whose snapshots it reads.
+# Returns   : The hash ref, or undef when the file declares none.
+sub package_needs
+{
+    my ($package) = @_;
+    my $glob = ( package_stash($package) // {} )->{NEEDS};
+    return defined $glob && *{$glob}{HASH} && %{ *{$glob}{HASH} } ? *{$glob}{HASH} : undef;
+}
+
+# Usage     : my @errors = needs_errors(\%package_of)
+# Purpose   : Checks each file's %NEEDS: every key a test of the file, every value a list of registered
+#             actions; a file in %POOLS runs its own actions and declares none.
+# Returns   : One line per fault.
+sub needs_errors
+{
+    my ($package_of) = @_;
+    my @errors;
+    foreach my $key ( sort keys %{$package_of} ) {
+        my $package = $package_of->{$key};
+        my $needs   = package_needs($package) // next;
+        my $at      = "$TEST_DIR/$key.t %NEEDS";
+        if ( $POOLS{$key} ) {
+            push @errors, "$at: a file in \%POOLS runs its own actions; it declares no %NEEDS";
+            next;
+        }
+        foreach my $name ( sort keys %{$needs} ) {
+            if ( $name !~ /^test_\w+$/ || !$package->can($name) ) {
+                push @errors, "$at: '$name' is not a test of the file";
+                next;
+            }
+            my $ids = $needs->{$name};
+            if ( ref($ids) ne 'ARRAY' || !@{$ids} ) {
+                push @errors, "$at: '$name' must name its actions in a list";
+                next;
+            }
+            push @errors, map {"$at: '$name' needs $_, which no action module registers"} grep { !$ACTIONS{$_} } @{$ids};
+        }
+    }
+    return @errors;
+}
+
+# Usage     : my @ids = needed_actions(@tests)
+# Purpose   : The actions the selected checks need (%NEEDS) and every action those depend on, each once,
+#             in epoch order (then id order).
+# Returns   : The action ids.
+sub needed_actions
+{
+    my (@tests) = @_;
+    my %need;
+    my @todo = map { @{ $_->{needs} // [] } } @tests;
+    while (@todo) {
+        my $id = shift @todo;
+        next if $need{$id}++;
+        push @todo, @{ ( $ACTIONS{$id} // {} )->{depends} // [] };
+    }
+    my %rank = map { ( $EPOCHS[$_] => $_ ) } 0 .. $#EPOCHS;
+    my @ids = sort { ( $rank{ $ACTIONS{$a}{epoch} } <=> $rank{ $ACTIONS{$b}{epoch} } ) || $a cmp $b } grep { $ACTIONS{$_} } keys %need;
+    return @ids;
 }
 
 # Usage     : my @errors = pool_errors(\%package_of)
@@ -387,12 +491,13 @@ sub pool_errors
 }
 
 # Usage     : my @pools = pools_for(@modules)
-# Purpose   : The pools the given test modules need together (%POOLS), each once, in AAPP::TestRepo order.
+# Purpose   : The pools the given test modules need together (%POOLS, or a module's own 'pools' list,
+#             as the action worker's), each once, in AAPP::TestRepo order.
 # Returns   : The pool letters; empty when none of them is listed.
 sub pools_for
 {
     my (@modules) = @_;
-    my %need = map { ( $_ => 1 ) } map { @{ $POOLS{ $_->{key} } // [] } } @modules;
+    my %need = map { ( $_ => 1 ) } map { @{ $_->{pools} // $POOLS{ $_->{key} } // [] } } @modules;
     return if !%need;
     require AAPP::TestRepo;
     return grep { $need{$_} } map { $_->[0] } @AAPP::TestRepo::POOLS;
@@ -400,12 +505,13 @@ sub pools_for
 
 # Usage     : my $package = test_package('core', 'pre-commit')
 # Purpose   : The package a test file declares: AAPP::T::<Area>::<Name>, each part of the file name
-#             capitalised ('pre-commit' -> 'PreCommit', 'done.worktree' -> 'DoneWorktree').
+#             capitalised ('pre-commit' -> 'PreCommit', 'done.worktree' -> 'DoneWorktree'); a file in a
+#             subfolder adds the folder ('plan/freeze-start' -> AAPP::T::Verb::Plan::FreezeStart).
 # Returns   : The package name.
 sub test_package
 {
     my ( $folder, $stem ) = @_;
-    return 'AAPP::T::' . ucfirst($folder) . '::' . join( '', map { ucfirst } split( /[^A-Za-z0-9]+/, $stem ) );
+    return 'AAPP::T::' . ucfirst($folder) . '::' . join( '::', map { join( '', map {ucfirst} split( /[^A-Za-z0-9]+/, $_ ) ) } split( m{/}, $stem ) );
 }
 
 # Usage     : my @entries = contract_tests($contract_file)
@@ -422,7 +528,7 @@ sub contract_tests
             $in_tests = $line =~ /^## Tests\s*$/;
             next;
         }
-        if ( $in_tests && $line =~ m{^- `\Q$TEST_DIR\E/(\w+)/([\w.-]+)\.t::(test_\w+)` -> (.+)$} ) {
+        if ( $in_tests && $line =~ m{^- `\Q$TEST_DIR\E/(\w+)/([\w.-]+(?:/[\w.-]+)?)\.t::(test_\w+)` -> (.+)$} ) {
             push @entries, [ $1, $2, $3, $4 ];
         }
     }
@@ -471,7 +577,7 @@ sub select_tests
             $picked{ $_->{index} } = 1 for @verb;
         }
         foreach my $name ( @{ $opt->{verbs} } ) {
-            my @match = grep { squash( $_->{module} ) eq squash($name) } @verb;
+            my @match = grep { module_matches( $_->{module}, $name ) } @verb;
             if ( !@match ) {
                 AAPP::Logger::print_msg( 'ERROR', "No verb file for '$name' ($TEST_DIR/verb/)." );
                 return;
@@ -486,7 +592,7 @@ sub select_tests
         my @match;
         if ( $area{$token} ) {
             @match = grep { $_->{area} eq $token } @all;
-        } elsif ( my @module = grep { squash( $_->{module} ) eq squash($token) } @all ) {
+        } elsif ( my @module = grep { module_matches( $_->{module}, $token ) } @all ) {
             @match = @module;
         } elsif ( $token =~ /^[0-9]+$/ ) {
             @match = grep { $_->{index} == $token } @all;
@@ -508,6 +614,16 @@ sub select_tests
         AAPP::Logger::print_msg( 'ERROR', "No tests selected: no contract names a $TEST_DIR/ file of this selection." );
     }
     return @selected;
+}
+
+# Usage     : if ( module_matches('plan/done', 'plan') ) { ... }
+# Purpose   : Whether a selector names a test file: its name compared loosely (squash), or the folder
+#             it is in ('plan' names every t/verb/plan/<word>.t).
+# Returns   : 1 or ''.
+sub module_matches
+{
+    my ( $module, $name ) = @_;
+    return squash($module) eq squash($name) || index( lc($module), lc($name) . '/' ) == 0 ? 1 : '';
 }
 
 # Usage     : my $key = squash('pre-commit')
@@ -575,7 +691,9 @@ sub run_tests
     }
     $jobs //= $self->default_jobs();
     $jobs = @modules if $jobs > @modules;
-    $self->build_prepared(@modules) or return RETURN_FAIL;
+    my @actions = needed_actions(@tests);
+    my @action_pools = map { @{ $ACTIONS{$_}{pools} } } @actions;
+    $self->build_prepared( @modules, @action_pools ? { key => 'actions', pools => \@action_pools } : () ) or return RETURN_FAIL;
 
     if ( $self->{tap} ) {
         print '1..' . scalar(@tests) . "\n";
@@ -592,7 +710,13 @@ sub run_tests
     my ( %running, @rows, @failed );
     my %count = ( pass => 0, fail => 0, skip => 0 );
     my ( $modules_passed, $stop ) = ( 0, 0 );
-    while ( @{ $queue{core} } || @{ $queue{rest} } || %running ) {
+    # The actions the checks need run once, on a worker of their own beside the files' workers.
+    my $actions_pid = @actions ? $self->start_actions( \@actions ) : undef;
+    if ( @actions && !defined $actions_pid ) {
+        $stop = 1;
+        push @rows, '  FAIL  actions                      cannot start the action worker';
+    }
+    while ( @{ $queue{core} } || @{ $queue{rest} } || %running || $actions_pid ) {
         while ( !$stop ) {
             my %busy = ( core => scalar( grep { is_core($_) } values %running ) );
             $busy{rest} = keys(%running) - $busy{core};
@@ -606,8 +730,18 @@ sub run_tests
             }
             $running{$pid} = $module;
         }
-        last if !%running;
+        last if !%running && !$actions_pid;
         my $pid = waitpid( -1, 0 );
+        if ( $actions_pid && $pid == $actions_pid ) {
+            my $status = $?;
+            delete $self->{live}{$pid};
+            kill 'KILL', -$pid;
+            undef $actions_pid;
+            my $row = $self->actions_row( scalar(@actions), $status );
+            push @rows, $row;
+            print "$row\n" if $opt->{quiet};
+            next;
+        }
         next if $pid <= 0 || !$running{$pid};
         my $status = $?;
         my $module = delete $running{$pid};
@@ -687,11 +821,14 @@ sub build_prepared
 
 # Usage     : my $repo = $self->prepared_repo()
 # Purpose   : In a test of a file listed in %POOLS: the prepared repository in the file's one copy, which
-#             all its tests share.
-# Returns   : Its absolute path; dies naming the test line when the file has no prepared repository.
+#             all its tests share. In an action the action worker runs: its one copy, which all actions share.
+# Returns   : Its absolute path; dies naming the test line when the file has no prepared repository, and
+#             in a check of a file with %NEEDS, which reads its actions' snapshots, never the repository.
 sub prepared_repo
 {
     my ($self) = @_;
+    return "$self->{dir}/repo" if $self->{in_actions};
+    die where() . ": a check reads its actions' snapshots (\%NEEDS), not the repository\n" if $self->{test}{needs_file};
     my $key = $self->{test}{key} // '';
     die where() . ": $key has no prepared repository: list its pools in \%AAPP::Tests::POOLS\n" if !$POOLS{$key};
     return "$self->{dir}/repo";
@@ -826,6 +963,88 @@ sub start_worker
     return $pid;
 }
 
+# Usage     : my $pid = $tests->start_actions(\@ids)
+# Purpose   : Forks the action worker in its own process group: it runs the given actions (run_actions),
+#             and its summary goes to a file the parent reads when it ends.
+# Returns   : The worker's PID, or undef after an [ ERROR ] line.
+sub start_actions
+{
+    my ( $self, $ids ) = @_;
+    my $file = "$self->{sandbox}/run/actions.result";
+    $self->{actions_result} = $file;
+    File::Path::make_path("$self->{sandbox}/run");
+    my $pid = fork();
+    if ( !defined $pid ) {
+        AAPP::Logger::print_msg( 'ERROR', "Cannot start the action worker: $!" );
+        return;
+    }
+    if ( $pid == 0 ) {
+        POSIX::setpgid( 0, 0 );
+        @AAPP::Runner::cleanups = ( sub { $self->stop_live() } );
+        $self->{live} = {};
+        Storable::nstore( $self->run_actions($ids), $file );
+        POSIX::_exit(0);
+    }
+    POSIX::setpgid( $pid, $pid );
+    $self->{live}{$pid} = 1;
+    return $pid;
+}
+
+# Usage     : my $summary = $tests->run_actions(\@ids)
+# Purpose   : The action worker's work: on one copy of the run's prepared repository, runs each action
+#             once, in the order given (epoch order), each in a child under the watchdog, writing its
+#             snapshot to the sandbox's actions folder; an action that fails, or whose prerequisite
+#             failed, gets a failure snapshot naming why. Then leaves the done marker.
+# Returns   : { secs, ran, failed => [ids] }.
+sub run_actions
+{
+    my ( $self, $ids ) = @_;
+    my $t0   = Time::HiRes::time();
+    my $dir  = $self->actions_dir();
+    my $work = "$self->{sandbox}/work/actions";
+    my $copy = "$work/copy";
+    File::Path::make_path("$work/scratch");
+    my $error;
+    if ( $self->{prepared} ) {
+        $error = "prepared repository copy failed: $@" if !eval { copy_fixture( $self->{prepared}, $copy ); 1 };
+    } else {
+        File::Path::make_path($copy);
+    }
+    local $self->{in_actions} = 1;
+    my @failed;
+    foreach my $id ( @{$ids} ) {
+        my $snap = "$dir/$id.json";
+        if ( !defined $error && !-f $snap ) {
+            my $r = $self->run_isolated( sub { $_[0]{action_lock} = 1; $_[0]->replay( $id, {} ); 1 }, $copy, "$work/scratch", TEST_WATCHDOG_SECONDS );
+            if ( $r->{status} ne 'pass' && !-f $snap ) {
+                write_snapshot( $snap, AAPP::JSON::json_obj( id => AAPP::JSON::json_str($id), failed => AAPP::JSON::json_str( ( split( /\n/, $r->{error} // 'failed' ) )[0] ) ) );
+            }
+        } elsif ( defined $error ) {
+            write_snapshot( $snap, AAPP::JSON::json_obj( id => AAPP::JSON::json_str($id), failed => AAPP::JSON::json_str($error) ) );
+        }
+        my ( $rc, $data ) = AAPP::JSON::decode_file($snap);
+        push @failed, $id if $rc != RETURN_OK || defined $data->{failed};
+    }
+    write_text( "$dir/$ACTIONS_DONE", '' );
+    return { secs => Time::HiRes::time() - $t0, ran => scalar( @{$ids} ), failed => \@failed };
+}
+
+# Usage     : my $row = $tests->actions_row($count, $wait_status)
+# Purpose   : The summary row of the action worker, from its summary file.
+# Returns   : The row text.
+sub actions_row
+{
+    my ( $self, $count, $status ) = @_;
+    my $file = $self->{actions_result};
+    if ( !-f $file ) {
+        return sprintf( '  FAIL  %-28s the worker ended (%s) without results', 'actions', wait_text($status) );
+    }
+    my $r = Storable::retrieve($file);
+    my @failed = @{ $r->{failed} };
+    return sprintf( '  %-4s  %-28s (%d run, %d failed%s) [%.1fs]', @failed ? 'FAIL' : 'ok', 'actions', $r->{ran} - @failed, scalar(@failed),
+        @failed ? ': ' . join( ' ', @failed ) : '', $r->{secs} );
+}
+
 # Usage     : my $result = $tests->worker_result($module, $wait_status)
 # Purpose   : Reads a finished worker's results; a worker that left none fails each of its tests.
 # Returns   : { tests => [...], secs, error }.
@@ -904,6 +1123,7 @@ sub run_module
         }
         my $timeout = test_timeout( $package, $test->{name} );
         $self->{test} = $test;
+        $self->wait_for_snapshots( @{ $test->{needs} // [] } ) if $test->{needs_file};
         my $r = $self->run_isolated( $package->can( $test->{name} ), $dir, "$base/scratch", $timeout );
         push @results, result_of( $test, $r->{status}, error => $r->{error}, reason => $r->{reason}, pending => $r->{pending} );
         File::Path::remove_tree($dir) if !$pooled;
@@ -1616,10 +1836,11 @@ sub events_text
     return "recorded events:\n" . join( '', map { "  $_->{command}.$_->{event} " . AAPP::JSON::encode( $_->{data} ) . "\n" } @events );
 }
 
-# Usage     : AAPP::Tests::register_action('A010', epoch => 'E1', depends => ['A005'], code => sub { my ($self) = @_; ... })
+# Usage     : AAPP::Tests::register_action('A010', epoch => 'E1', depends => ['A005'], pools => ['L'], code => sub { my ($self) = @_; ... })
 # Purpose   : Declares an action of the prepared repository: its epoch, the actions it needs first (of
-#             its epoch or an earlier one) and the code that makes its one change, returning a call's
-#             result. A test module registers its actions when it is loaded.
+#             its epoch or an earlier one), the pools its repository needs (for the action worker) and
+#             the code that makes its one change, returning a call's result. An action module
+#             (t/actions/E<n>.pm) or a test module registers its actions when it is loaded.
 # Returns   : 1; dies on a malformed or repeated declaration.
 sub register_action
 {
@@ -1630,9 +1851,10 @@ sub register_action
     die "$what: epoch must be one of @EPOCHS\n"                 if !defined $spec{epoch} || !grep { $_ eq $spec{epoch} } @EPOCHS;
     die "$what: code must be a sub\n"                           if ref( $spec{code} ) ne 'CODE';
     die "$what: depends must be a list of action ids\n"         if defined $spec{depends} && ref( $spec{depends} ) ne 'ARRAY';
-    die "$what: unknown key(s) " . join( ', ', sort grep { !/^(?:epoch|depends|code)$/ } keys %spec ) . "\n"
-        if grep { !/^(?:epoch|depends|code)$/ } keys %spec;
-    $ACTIONS{$id} = { epoch => $spec{epoch}, depends => [ @{ $spec{depends} // [] } ], code => $spec{code} };
+    die "$what: pools must be a list of pool letters\n"         if defined $spec{pools} && ref( $spec{pools} ) ne 'ARRAY';
+    die "$what: unknown key(s) " . join( ', ', sort grep { !/^(?:epoch|depends|code|pools)$/ } keys %spec ) . "\n"
+        if grep { !/^(?:epoch|depends|code|pools)$/ } keys %spec;
+    $ACTIONS{$id} = { epoch => $spec{epoch}, depends => [ @{ $spec{depends} // [] } ], code => $spec{code}, pools => [ @{ $spec{pools} // [] } ] };
     return 1;
 }
 
@@ -1641,12 +1863,14 @@ sub register_action
 #             order, then the action itself, each run once (a later call reads its snapshot instead).
 #             A partial run so replays only the chain its checks depend on. Runs under the state
 #             folder's action lock, so two workers never change the repository at once; called from
-#             an action's code, it runs under the lock already held.
+#             an action's code, it runs under the lock already held. In a check of a file with %NEEDS,
+#             it waits for the action worker's snapshot instead (await_action).
 # Returns   : The action's result (see run_action); dies when an action is unknown, depends on a later
 #             epoch or on itself, or its code failed, now or earlier.
 sub action
 {
     my ( $self, $id ) = @_;
+    return $self->await_action($id) if $self->{test}{needs_file} && !$self->{in_actions};
     return $self->replay( $id, {} ) if $self->{action_lock};
     my $dir = $self->state_dir();
     open( my $lock, '>>', "$dir/.lock" ) or die where() . ": cannot open the action lock in $dir: $!\n";
@@ -1657,6 +1881,63 @@ sub action
     close($lock);
     die $error if $error;
     return $r;
+}
+
+# Usage     : my $r = $self->await_action('A051')
+# Purpose   : In a check of a file with %NEEDS: waits for the action worker's snapshot of an action the
+#             check's %NEEDS entry names, under the check's watchdog, and reads it.
+# Returns   : The snapshot; dies when the check does not name the action, when the action failed (or a
+#             prerequisite did), or when the worker ended without running it.
+sub await_action
+{
+    my ( $self, $id ) = @_;
+    my $name = $self->{test}{name} // 'this check';
+    die where() . ": $name reads action $id, which its %NEEDS entry does not name\n" if !grep { $_ eq $id } @{ $self->{test}{needs} // [] };
+    $self->wait_for_snapshots($id);
+    my $file = $self->actions_dir() . "/$id.json";
+    die where() . ": action $id was not run: the action worker ended without its snapshot\n" if !-f $file;
+    my ( $rc, $data, $why ) = AAPP::JSON::decode_file($file);
+    die where() . ": action $id: cannot read its snapshot $file: $why\n" if $rc != RETURN_OK;
+    die where() . ": action $id failed: $data->{failed}\n" if defined $data->{failed};
+    return $data;
+}
+
+# Usage     : $self->wait_for_snapshots(@ids)
+# Purpose   : Waits until each action's snapshot exists, or the action worker has ended. The worker calls
+#             it before a check's watchdog starts, so the wait is not counted: an action has its own.
+# Returns   : 1
+sub wait_for_snapshots
+{
+    my ( $self, @ids ) = @_;
+    my $dir = $self->actions_dir();
+    while ( grep { !-f "$dir/$_.json" } @ids ) {
+        last if -f "$dir/$ACTIONS_DONE";
+        Time::HiRes::sleep($ACTION_POLL_SECONDS);
+    }
+    return 1;
+}
+
+# Usage     : my $dir = $self->actions_dir()
+# Purpose   : The sandbox folder the action worker writes its snapshots to, made when missing.
+# Returns   : Its absolute path.
+sub actions_dir
+{
+    my ($self) = @_;
+    my $dir = "$self->{sandbox}/$ACTIONS_DIR_NAME";
+    File::Path::make_path($dir) if !-d $dir;
+    return $dir;
+}
+
+# Usage     : write_snapshot($file, $json)
+# Purpose   : Writes a snapshot whole or not at all (a temporary file renamed into place), so a check
+#             waiting for it never reads half of one.
+# Returns   : 1; dies when it cannot be written.
+sub write_snapshot
+{
+    my ( $file, $json ) = @_;
+    write_text( "$file.tmp", $json );
+    rename( "$file.tmp", $file ) or die "cannot write $file: $!\n";
+    return 1;
 }
 
 # Usage     : my $r = $self->replay($id, \%visiting)
@@ -1694,11 +1975,12 @@ sub replay
 sub run_action
 {
     my ( $self, $id, $code ) = @_;
+    local $self->{action_id} = $id;
     my $r = eval { $code->($self) };
     my $error = $@ ne '' ? $@ =~ s/\s+$//r : action_result_error( $id, $r );
     my $file = $self->state_dir() . "/$id.json";
     if ( $error ne '' ) {
-        write_text( $file, AAPP::JSON::json_obj( id => AAPP::JSON::json_str($id), failed => AAPP::JSON::json_str($error) ) );
+        write_snapshot( $file, AAPP::JSON::json_obj( id => AAPP::JSON::json_str($id), failed => AAPP::JSON::json_str($error) ) );
         die "$error\n";
     }
     my @parts = ( id => AAPP::JSON::json_str($id) );
@@ -1712,7 +1994,7 @@ sub run_action
         push @parts, results => AAPP::JSON::encode( \%results );
     }
     push @parts, facts => AAPP::JSON::encode( $r->{facts} ) if exists $r->{facts};
-    write_text( $file, AAPP::JSON::json_obj(@parts) );
+    write_snapshot( $file, AAPP::JSON::json_obj(@parts) );
     return $r;
 }
 
@@ -1735,12 +2017,14 @@ sub action_result_error
 }
 
 # Usage     : my $dir = $self->state_dir()
-# Purpose   : The folder of action snapshots, made when missing: in a test of a file listed in %POOLS,
-#             its copy of the prepared repository's ($POOL_STATE_DIR_NAME), else the sandbox's.
+# Purpose   : The folder of action snapshots, made when missing: the action worker's (actions_dir) for
+#             it and for the checks of a file with %NEEDS; in a test of a file listed in %POOLS, its copy
+#             of the prepared repository's ($POOL_STATE_DIR_NAME); else the sandbox's.
 # Returns   : Its absolute path.
 sub state_dir
 {
     my ($self) = @_;
+    return $self->actions_dir() if $self->{in_actions} || $self->{test}{needs_file};
     my $dir = $POOLS{ $self->{test}{key} // '' } ? "$self->{dir}/$POOL_STATE_DIR_NAME" : "$self->{sandbox}/$STATE_DIR_NAME";
     File::Path::make_path($dir) if !-d $dir;
     return $dir;
@@ -1816,6 +2100,10 @@ sub perl_call
         binmode( $_, ':encoding(UTF-8)' ) for \*STDOUT, \*STDERR;
         my %r;
         AAPP::Logger::clear_events();
+        # A new aapp run starts with no cache: what the calling process read (paths, settings, files) is dropped.
+        %AAPP::Paths::paths = ();
+        AAPP::Config::reset() if defined &AAPP::Config::reset;
+        %AAPP::State::files = ();
         my $done = eval {
             if ( $opt->{env} ) {
                 @ENV{ keys %{ $opt->{env} } } = values %{ $opt->{env} };

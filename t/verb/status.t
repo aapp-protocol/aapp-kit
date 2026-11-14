@@ -1,0 +1,494 @@
+package AAPP::T::Verb::Status;
+
+use strict;
+use warnings;
+use utf8;
+use 5.026;
+
+use AAPP::JSON  ();
+use AAPP::Tests ();
+
+# Each test_<name> sub is described by its line in lib/docs/verbs/status.md. Run alone: perl -Ilib t/verb/status.t
+# Checks only: each reads the snapshot of the action %NEEDS names (t/actions/E0.pm; inventory
+# .plans/pickup/salvage/status.md).
+
+our %NEEDS = (
+    test_short_is_one_line                          => ['A200'],
+    test_short_json_refused                         => ['A200'],
+    test_briefing_has_next_action                   => ['A200'],
+    test_plan_worktree_shown_next_to_plan           => ['A204'],
+    test_overview_counts_open_adoption_tasks        => ['A201'],
+    test_no_adoption_output_when_none_open          => ['A202'],
+    test_members_listed_under_group                 => ['A203'],
+    test_issues_pillar_layout                       => ['A205'],
+    test_briefing_lines_within_width                => ['A206'],
+    test_pickup_records                             => ['A207'],
+    test_shipped_shows_latest_landed                => ['A208'],
+    test_shipped_newest_first_across_sections       => ['A209'],
+    test_shipped_skips_removed_entry                => ['A210'],
+    test_shipped_points_to_changelog                => ['A208'],
+    test_shipped_entry_wrapped                      => ['A211'],
+    test_shipped_record_fields                      => [ 'A200', 'A212' ],
+    test_shipped_fallback_without_history           => ['A200'],
+    test_pickup_capped_with_more                    => ['A213'],
+    test_pickup_bounded_and_wrapped                 => ['A214'],
+    test_pickup_long_title_wraps                    => ['A215'],
+    test_pickup_files_line                          => ['A216'],
+    test_status_limit_settings                      => ['A217'],
+    test_status_shows_requests_waiting_for_approval => ['A218'],
+    test_status_member_rereads_group_guide          => ['A218'],
+    test_plan_progress_tasks_count                  => ['A219'],
+    test_plan_progress_group_members_count          => ['A219'],
+    test_status_briefing_shows_progress_rules       => ['A219'],
+    test_status_json_progress_record                => ['A219'],
+    test_plan_progress_empty_when_no_tasks          => ['A219'],
+);
+
+# Usage     : my $r = result($self, 'A208', 'thirty')
+# Purpose   : One named call result of an action's snapshot.
+# Returns   : The call result.
+sub result { my ( $self, $id, $name ) = @_; return $self->action($id)->{results}{$name}; }
+
+# Usage     : my $text = output($self, 'A200', 'full')
+# Purpose   : What a status call printed: stdout, then stderr.
+# Returns   : The text.
+sub output { my ( $self, $id, $name ) = @_; my $r = result( $self, $id, $name ); return ( $r->{out} // '' ) . ( $r->{err} // '' ); }
+
+# Usage     : my $doc = json_of($self, 'A219', 'json')
+# Purpose   : The decoded document of a `status json` call.
+# Returns   : The data; dies when its stdout is not JSON.
+sub json_of
+{
+    my ( $self, $id, $name ) = @_;
+    my $out = result( $self, $id, $name )->{out} // '';
+    my ( $rc, $doc, $why ) = AAPP::JSON::decode($out);
+    die AAPP::Tests::where() . ": $id $name is not JSON ($why)\n$out" if !defined $doc;
+    return $doc;
+}
+
+# Usage     : my @lines = pillar($head, $text)
+# Purpose   : A pillar's lines: from the line starting with $head to the blank line after it.
+# Returns   : The lines.
+sub pillar
+{
+    my ( $head, $text ) = @_;
+    my ( $on, @lines );
+    foreach my $line ( split( /\n/, $text ) ) {
+        $on = 1 if index( $line, $head ) == 0;
+        next if !$on;
+        last if $line eq '';
+        push @lines, $line;
+    }
+    return @lines;
+}
+
+# Usage     : my @lines = shipped($text)
+# Purpose   : The Shipped pillar, without its heading.
+# Returns   : The lines.
+sub shipped { my ($text) = @_; my @l = pillar( '📦 [1/4]', $text ); shift @l; return @l; }
+
+# Usage     : my @lines = pickup($text)
+# Purpose   : The Pickup pillar, with its heading.
+# Returns   : The lines.
+sub pickup { my ($text) = @_; return pillar( '💡 [4/4]', $text ); }
+
+# Usage     : my @lines = item_lines($lines, $first_re)
+# Purpose   : One pickup item: its first line (matching $first_re) and the lines indented 8 spaces after it.
+# Returns   : The lines.
+sub item_lines
+{
+    my ( $lines, $first ) = @_;
+    my ( $on, @item );
+    foreach my $line ( @{$lines} ) {
+        if ( !$on ) {
+            if ( $line =~ $first ) {
+                $on = 1;
+                push @item, $line;
+            }
+            next;
+        }
+        last if $line !~ /^        /;
+        push @item, $line;
+    }
+    return @item;
+}
+
+# Usage     : my $text = joined(@lines)
+# Purpose   : Wrapped lines read back as one text: indents and list markers dropped, joined by spaces.
+# Returns   : The text.
+sub joined { return join( ' ', map { s/^ +(?:- )?//r } @_ ); }
+
+# Usage     : my $text = flat($text)
+# Purpose   : A briefing read as one line: wrapped lines joined, runs of spaces made one.
+# Returns   : The text.
+sub flat { my ($text) = @_; return $text =~ s/\n/ /gr =~ s/ +/ /gr; }
+
+# Usage     : my @over = wider_than($width, @lines)
+# Purpose   : The lines longer than $width characters.
+# Returns   : Those lines.
+sub wider_than { my ( $width, @lines ) = @_; return grep { length($_) > $width } @lines; }
+
+# Usage     : my $plan = json_plan($doc, $id)
+# Purpose   : A plan of status.plans.items by id.
+# Returns   : The plan, or undef.
+sub json_plan { my ( $doc, $id ) = @_; my ($p) = grep { ( $_->{id} // '' ) eq $id } @{ $doc->{plans}{items} }; return $p; }
+
+# Usage     : my $text = progress_text($progress)
+# Purpose   : A progress object as 'done/total unit', or 'null'.
+# Returns   : The text.
+sub progress_text { my ($p) = @_; return defined $p ? "$p->{done}/$p->{total} $p->{unit}" : 'null'; }
+
+sub test_short_is_one_line
+{
+    my ($self) = @_;
+    my $r = result( $self, 'A200', 'short' );
+    my @lines = split( /\n/, $r->{out} . $r->{err} );
+    $self->eq_or_die( $r->{exit},      0, 'exit' );
+    $self->eq_or_die( scalar(@lines), 1, 'lines' );
+    $self->match_or_die( $lines[0], qr/^📊 Overview:/, 'the line' );
+    return 1;
+}
+
+sub test_short_json_refused
+{
+    my ($self) = @_;
+    my $r = result( $self, 'A200', 'short_json' );
+    $self->true_or_die( $r->{exit} != 0, 'the run fails' );
+    $self->match_or_die( $r->{out}, qr/"error": \{/,      'an error document on stdout' );
+    $self->match_or_die( $r->{out}, qr/"code": "usage"/, 'its code' );
+    $self->true_or_die( $r->{out} !~ /"overview"/, 'no overview', $r->{out} );
+    $self->match_or_die( $r->{err}, qr/usage/i, 'the usage on stderr' );
+    return 1;
+}
+
+sub test_briefing_has_next_action
+{
+    my ($self) = @_;
+    $self->eq_or_die( result( $self, 'A200', 'full' )->{exit}, 0, 'exit' );
+    $self->eq_or_die( scalar( () = output( $self, 'A200', 'full' ) =~ /Next Action:/g ), 1, 'Next Action lines' );
+    return 1;
+}
+
+sub test_plan_worktree_shown_next_to_plan
+{
+    my ($self) = @_;
+    my $f    = $self->action('A204')->{facts};
+    my $n    = $f->{id} =~ s/^P-//r;
+    my $want = "$f->{id}: $f->{file}  (⚡ In Development → .workspace/P$n · tasks 0/9)";
+    my $out  = output( $self, 'A204', 'full' );
+    $self->true_or_die( index( $out, $want ) >= 0, "the line '$want'", join( "\n", grep {/\Q$f->{id}\E/} split( /\n/, $out ) ) );
+    return 1;
+}
+
+sub test_overview_counts_open_adoption_tasks
+{
+    my ($self) = @_;
+    my $out = output( $self, 'A201', 'full' );
+    # The Overview line keeps to the width (P-92): read it with its wrapped part.
+    my $flat = $out =~ s/\n/ /gr =~ s/ +/ /gr;
+    $self->match_or_die( $flat, qr/📊 Overview:[^=]*\| 1 adoption/, 'the overview count' );
+    $self->true_or_die( index( $out, '📋 Adoption: 1 open task(s) in .plans/adoption.md' ) >= 0, 'the briefing line', $out );
+    return 1;
+}
+
+sub test_no_adoption_output_when_none_open
+{
+    my ($self) = @_;
+    my $out = output( $self, 'A202', 'full' );
+    $self->true_or_die( $out !~ /adoption/, 'no adoption count', join( "\n", grep {/Overview|Adoption/} split( /\n/, $out ) ) );
+    $self->true_or_die( $out !~ /📋 Adoption:/, 'no adoption line' );
+    return 1;
+}
+
+sub test_members_listed_under_group
+{
+    my ($self) = @_;
+    my $f     = $self->action('A203')->{facts};
+    my @lines = split( /\n/, output( $self, 'A203', 'full' ) );
+    my ($g) = grep { $lines[$_] =~ /\Q$f->{group}\E: / } 0 .. $#lines;
+    my ($m) = grep { $lines[$_] =~ /\Q$f->{member}\E: / } 0 .. $#lines;
+    my $detail = join( "\n", grep {/\Q$f->{group}\E|\Q$f->{member}\E/} @lines );
+    $self->true_or_die( defined $g && defined $m, 'both plans listed', $detail );
+    $self->eq_or_die( $m, $g + 1, 'the member on the line after its group' );
+    $self->match_or_die( $lines[$m], qr/^ {4,}.*\Q$f->{member}\E: /, 'the member indented' );
+    return 1;
+}
+
+sub test_issues_pillar_layout
+{
+    my ($self) = @_;
+    my $want = join( "\n",
+        '🐛 [2/4] ISSUES (Work Queue & Ledger)',
+        '  #1  Medium  Incubated  logged 2026-10-01  queued 2026-10-04 (Urgent)',
+        '        First symptom, queued urgently, with a long text that runs well past the',
+        '        width of a narrow terminal pane to show wrapping.',
+        '  #2  Low  Incubated  logged 2026-10-02  queued 2026-10-05 (Normal)',
+        '        Second symptom, queued.',
+        '  ℹ️  1 more issue(s) logged, not queued for work: aapp issue list' );
+    $self->eq_or_die( join( "\n", pillar( '🐛 [2/4]', output( $self, 'A205', 'full' ) ) ), $want, 'the Issues pillar' );
+    return 1;
+}
+
+sub test_briefing_lines_within_width
+{
+    my ($self) = @_;
+    my $id  = $self->action('A206')->{facts}{id};
+    my $out = output( $self, 'A206', 'full' );
+    # Only Shipped, the issue lines and Pickup keep their form.
+    my ( $skip, @checked ) = (0);
+    foreach my $line ( split( /\n/, $out ) ) {
+        $skip = 1 if index( $line, '📦 [1/4]' ) == 0 || index( $line, '💡 [4/4]' ) == 0;
+        $skip = 0 if $skip && $line eq '';
+        push @checked, $line if !$skip && $line !~ /^  #[0-9]/;
+    }
+    my @over = wider_than( 60, @checked );
+    $self->true_or_die( !@over, 'no line over 60', join( "\n", @over ) );
+    $self->true_or_die( index( $out, "$id: " ) >= 0, 'the plan is listed' );
+    $self->match_or_die( $out, qr/Next Action:/, 'the next action' );
+    return 1;
+}
+
+sub test_pickup_records
+{
+    my ($self) = @_;
+    my $doc   = json_of( $self, 'A207', 'json' );
+    my %items = map { ( $_->{text} => $_ ) } @{ $doc->{pickup}{items} };
+    my $cfg   = $items{'manage keys'};
+    $self->true_or_die( defined $cfg, 'the titled idea' );
+    $self->eq_or_die( $cfg->{title}, 'Config CLI (`aapp config: set`)', 'its title, cut outside backticks' );
+    $self->eq_or_die( scalar( @{ $cfg->{files} } ), 0, 'it names no file' );
+    my $bare = $items{'an entry left without a title'};
+    $self->true_or_die( defined $bare && !defined $bare->{title}, 'an idea without a title has none' );
+    my $linked = $items{'see `.plans/pickup/kept.md` and `.plans/pickup/gone.md`.'};
+    $self->true_or_die( defined $linked, 'the linked idea' );
+    $self->eq_or_die( $linked->{title}, 'Linked Idea', 'its title' );
+    $self->eq_or_die( join( ',', @{ $linked->{files} } ), '.plans/pickup/kept.md', 'only the file that exists' );
+    my @warn = grep { $_->{section} eq 'pickup' && $_->{text} =~ m{\.plans/pickup/gone\.md} } @{ $doc->{notices}{warning} };
+    $self->eq_or_die( scalar(@warn), 1, 'a warning names the missing file' );
+    return 1;
+}
+
+sub test_shipped_shows_latest_landed
+{
+    my ($self) = @_;
+    $self->eq_or_die( ( shipped( output( $self, 'A208', 'after_fix' ) ) )[0], '  - A fix that landed last.', 'the first Shipped line' );
+    return 1;
+}
+
+sub test_shipped_newest_first_across_sections
+{
+    my ($self) = @_;
+    my @s = shipped( output( $self, 'A209', 'full' ) );
+    $self->eq_or_die( join( "\n", @s[ 0 .. 2 ] ), "  - Entry three.\n  - Entry two.\n  - Entry one.", 'newest first' );
+    return 1;
+}
+
+sub test_shipped_skips_removed_entry
+{
+    my ($self) = @_;
+    my $s = join( "\n", shipped( output( $self, 'A210', 'full' ) ) );
+    $self->true_or_die( index( $s, 'Removed later.' ) < 0, 'the removed entry is not printed', $s );
+    $self->true_or_die( index( $s, 'Worded first.' ) < 0,  'the old wording is not printed',   $s );
+    $self->eq_or_die( scalar( () = $s =~ /Worded again\./g ), 1, 'the new wording, once' );
+    return 1;
+}
+
+sub test_shipped_points_to_changelog
+{
+    my ($self) = @_;
+    my @s = shipped( output( $self, 'A208', 'thirty' ) );
+    $self->eq_or_die( $s[-1], '  (more in CHANGELOG.md)', 'the last line' );
+    $self->eq_or_die( scalar( grep {/^  - /} @s ), 5, 'entries shown' );
+    return 1;
+}
+
+sub test_shipped_entry_wrapped
+{
+    my ($self) = @_;
+    my ( $on, @item );
+    foreach my $line ( shipped( output( $self, 'A211', 'full' ) ) ) {
+        if ( $line =~ /^  - lengthy01/ ) {
+            $on = 1;
+        } elsif ( $on && $line =~ /^  - / ) {
+            last;
+        }
+        push @item, $line if $on;
+    }
+    my $body = joined(@item);
+    $self->true_or_die( scalar(@item) > 1, 'the entry wraps', join( "\n", @item ) );
+    $self->eq_or_die( scalar( grep { !/^    [^ ]/ } @item[ 1 .. $#item ] ), 0, 'continuation lines indented 4 spaces' );
+    $self->eq_or_die( join( "\n", wider_than( 85, @item ) ), '', 'no line over 85' );
+    $self->match_or_die( $body, qr/…\z/, 'the text is cut' );
+    $self->true_or_die( length($body) <= 220, 'within aapp.statusTextMax', length($body) );
+    return 1;
+}
+
+sub test_shipped_record_fields
+{
+    my ($self) = @_;
+    # From the file: the fresh project's changelog, which no commit holds yet.
+    my $file = json_of( $self, 'A200', 'json' )->{shipped}{entries}[0];
+    $self->true_or_die( defined $file && defined $file->{section} && $file->{text} ne '', 'an entry from the file' );
+    $self->true_or_die( !defined $file->{commit} && !defined $file->{date}, 'without commit and date' );
+    # From history: with the commit that added it and its date.
+    my $f     = $self->action('A212')->{facts};
+    my $entry = json_of( $self, 'A212', 'json' )->{shipped}{entries}[0];
+    $self->eq_or_die( $entry->{section}, 'fixed',              'section' );
+    $self->eq_or_die( $entry->{text},    'Tagged entry (P-7)', 'text' );
+    $self->eq_or_die( $entry->{plan},    'P-7',                'plan' );
+    $self->true_or_die( defined $entry->{commit} && $entry->{commit} ne '' && index( $f->{sha}, $entry->{commit} ) == 0, 'the commit that added it',
+        ( $entry->{commit} // 'null' ) . " vs $f->{sha}" );
+    $self->eq_or_die( $entry->{date}, $f->{day}, 'date' );
+    return 1;
+}
+
+sub test_shipped_fallback_without_history
+{
+    my ($self) = @_;
+    my $f = $self->action('A200')->{facts};
+    $self->true_or_die( $f->{changelog_untracked}, 'no commit holds the changelog' );
+    my @lines = shipped( output( $self, 'A200', 'full' ) );
+    $self->eq_or_die( $lines[0], "  - $f->{unreleased_first}", 'the first entry under [Unreleased]' );
+    $self->eq_or_die( scalar( grep {/###/} @lines ), 0, 'no headings' );
+    return 1;
+}
+
+sub test_pickup_capped_with_more
+{
+    my ($self) = @_;
+    my @p = pickup( output( $self, 'A213', 'full' ) );
+    $self->eq_or_die( scalar( grep {/^  - \[ \] /} @p ), 5, 'ideas shown' );
+    $self->true_or_die( ( grep { $_ eq '  ... and 2 more (see .plans/pickup.md)' } @p ) ? 1 : 0, 'the rest counted', join( "\n", @p ) );
+    return 1;
+}
+
+sub test_pickup_bounded_and_wrapped
+{
+    my ($self) = @_;
+    my @item = item_lines( [ pickup( output( $self, 'A214', 'full' ) ) ], qr/^  - \[ \] Large Idea$/ );
+    my $text = joined( @item[ 1 .. $#item ] );
+    $self->eq_or_die( $item[0] // '', '  - [ ] Large Idea', 'the title line' );
+    $self->true_or_die( @item >= 3, 'the text wraps', join( "\n", @item ) );
+    $self->eq_or_die( join( "\n", wider_than( 85, @item ) ), '', 'no line over 85' );
+    $self->match_or_die( $text, qr/^detail01.*…\z/, 'the text from its start, cut' );
+    $self->true_or_die( length($text) <= 220, 'within 220 characters', length($text) );
+    return 1;
+}
+
+sub test_pickup_long_title_wraps
+{
+    my ($self) = @_;
+    my @item = item_lines( [ pickup( output( $self, 'A215', 'full' ) ) ], qr/^  - \[ \] Titleword01/ );
+    $self->eq_or_die( join( "\n", wider_than( 85, @item ) ), '', 'no line over 85' );
+    $self->match_or_die( $item[1] // '', qr/^        Titleword/, 'the title wraps at 8 spaces' );
+    $self->true_or_die( ( grep { $_ eq '        short text.' } @item ) ? 1 : 0, 'the text below it', join( "\n", @item ) );
+    return 1;
+}
+
+sub test_pickup_files_line
+{
+    my ($self) = @_;
+    my @p    = pickup( output( $self, 'A216', 'full' ) );
+    my @item = item_lines( \@p, qr/^  - \[ \] Linked Idea$/ );
+    $self->true_or_die( ( grep { $_ eq '        files: .plans/pickup/linked-notes.md' } @item ) ? 1 : 0, 'the files line', join( "\n", @p ) );
+    $self->true_or_die( ( grep { $_ eq '  - [ ] an idea without a title' } @p ) ? 1 : 0, 'an untitled idea on its marker line' );
+    return 1;
+}
+
+sub test_status_limit_settings
+{
+    my ($self) = @_;
+    my $capped = output( $self, 'A217', 'capped' );
+    my @s  = shipped($capped);
+    my @p  = pickup($capped);
+    my @i1 = item_lines( \@p, qr/^  - \[ \] Idea 1$/ );
+    my $t1 = joined( @i1[ 1 .. $#i1 ] );
+    $self->eq_or_die( scalar( grep {/^  - /} @s ),       2, 'Shipped entries' );
+    $self->eq_or_die( scalar( grep {/^  - \[ \] /} @p ), 2, 'Pickup ideas' );
+    $self->true_or_die( length($t1) <= 50, 'an idea within 50 characters', $t1 );
+    $self->match_or_die( $t1, qr/…\z/, 'cut' );
+    $self->true_or_die( result( $self, 'A217', 'items_word' )->{exit} != 0, 'a word for statusItemsMax is refused' );
+    $self->match_or_die( output( $self, 'A217', 'items_word' ), qr/aapp\.statusItemsMax/, 'naming the key' );
+    $self->true_or_die( result( $self, 'A217', 'text_zero' )->{exit} != 0, 'statusTextMax 0 is refused' );
+    $self->match_or_die( output( $self, 'A217', 'text_zero' ), qr/aapp\.statusTextMax/, 'naming the key' );
+    return 1;
+}
+
+sub test_status_shows_requests_waiting_for_approval
+{
+    my ($self) = @_;
+    my $f     = $self->action('A218')->{facts};
+    my $out   = output( $self, 'A218', 'full' );
+    my @lines = split( /\n/, $out );
+    my ($g) = grep { $lines[$_] =~ /\Q$f->{group}\E: / } 0 .. $#lines;
+    $self->true_or_die( defined $g, 'the group is listed', $out );
+    $self->match_or_die( $lines[ $g + 1 ] // '', qr/^ +1 request\(s\) wait for approval: aapp plan amend group \Q$f->{group}\E status$/, 'the waiting line under the group' );
+    $self->true_or_die( index( flat($out), "amendment request(s) wait for approval in $f->{group}" ) >= 0, 'the next action names the group' );
+    my $doc   = json_of( $self, 'A218', 'json' );
+    my $group = json_plan( $doc, $f->{group} );
+    $self->true_or_die( defined $group, "$f->{group} in the JSON" );
+    $self->eq_or_die( $group->{requests}{pending},          1,         'pending requests on the group' );
+    $self->eq_or_die( scalar( @{ $group->{must_rebase} } ), 0,         'must_rebase on the group' );
+    $self->eq_or_die( $doc->{next_action}{kind},            'approve', 'next action' );
+    return 1;
+}
+
+sub test_status_member_rereads_group_guide
+{
+    my ($self) = @_;
+    my $f    = $self->action('A218')->{facts};
+    my $mout = flat( output( $self, 'A218', 'member' ) );
+    $self->true_or_die( index( $mout, "Bound to $f->{member}, member of group $f->{group}: re-read the whole group plan (§1 Goal, §2 Shared Decisions, ## Architecture & Codemap)" ) >= 0,
+        'the member is told to re-read the whole group plan', $mout );
+    $self->true_or_die( index( output( $self, 'A218', 'full' ), 'Bound to' ) < 0, 'not in the main checkout' );
+    return 1;
+}
+
+sub test_plan_progress_tasks_count
+{
+    my ($self) = @_;
+    $self->eq_or_die( join( ' ', @{ result( $self, 'A219', 'p1' )->{ret} } ), '2 5 tasks', 'progress' );
+    return 1;
+}
+
+sub test_plan_progress_group_members_count
+{
+    my ($self) = @_;
+    $self->eq_or_die( join( ' ', @{ result( $self, 'A219', 'p2' )->{ret} } ), '1 3 members', 'progress' );
+    return 1;
+}
+
+sub test_status_briefing_shows_progress_rules
+{
+    my ($self) = @_;
+    my $out = output( $self, 'A219', 'full' );
+    $self->true_or_die( index( $out, 'P-1: P1-sample.md  (⚡ In Development · tasks 2/5)' ) >= 0, 'tasks of a plan in development', $out );
+    $self->true_or_die( index( $out, 'P-2: P2-group.md  (🟣 Under Review · members 1/3)' ) >= 0,  'members of a group' );
+    $self->true_or_die( index( $out, 'P-3: P3-review.md  (🟣 Under Review)' ) >= 0,               'a plan under review' );
+    $self->true_or_die( index( $out, 'P-3: P3-review.md  (🟣 Under Review ·' ) < 0,               'shows no task count' );
+    return 1;
+}
+
+sub test_status_json_progress_record
+{
+    my ($self) = @_;
+    my $doc = json_of( $self, 'A219', 'json' );
+    $self->eq_or_die( progress_text( ( json_plan( $doc, 'P-1' ) // {} )->{progress} ), '2/5 tasks',   'P-1' );
+    $self->eq_or_die( progress_text( ( json_plan( $doc, 'P-2' ) // {} )->{progress} ), '1/3 members', 'P-2' );
+    $self->eq_or_die( progress_text( ( json_plan( $doc, 'P-3' ) // {} )->{progress} ), '0/2 tasks',   'P-3' );
+    return 1;
+}
+
+sub test_plan_progress_empty_when_no_tasks
+{
+    my ($self) = @_;
+    $self->eq_or_die( scalar( @{ result( $self, 'A219', 'p4' )->{ret} } ), 0, 'no progress' );
+    my $p4 = json_plan( json_of( $self, 'A219', 'json' ), 'P-4' );
+    $self->true_or_die( defined $p4, 'P-4 in the JSON' );
+    $self->eq_or_die( progress_text( $p4->{progress} ), 'null', 'its progress' );
+    return 1;
+}
+
+AAPP::Tests::run_file(__FILE__) unless caller;
+
+1;

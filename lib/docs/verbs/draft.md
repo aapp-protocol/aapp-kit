@@ -48,23 +48,23 @@
 ## Tests
 Run: `aapp test verb draft`
 
-- `tests/verbs/draft.sh::test_named_draft_scaffolds_and_commits` -> the named-path effects: file, ID, date, matrix, one commit
-- `tests/verbs/draft.sh::test_title_with_slash` -> a `/` in the title yields a correct plan, never a half-written one (D1)
-- `tests/verbs/draft.sh::test_title_with_ampersand` -> a `&` in the title appears literally, never re-expanded to the matched text (D1)
-- `tests/verbs/draft.sh::test_no_placeholders_survive` -> no `P-XX`, `[YYYY-MM-DD]` or `[Feature or Refactor Name]` remains, whatever the title (D1)
-- `tests/verbs/draft.sh::test_bare_draft_commits` -> a plan scaffolded from a pickup note is committed, nothing untracked (D3)
-- `tests/verbs/draft.sh::test_bare_draft_without_notes_refuses` -> no argument, no notes, non-interactive: exit 1 and no file written
-- `tests/verbs/draft.sh::test_commit_takes_only_its_paths` -> another file staged in `.plans` is not swept into the draft commit (C4)
-- `tests/verbs/draft.sh::test_draft_prefills_changelog_entry` -> the drafted plan declares `Changed: <Title>`
-- `tests/verbs/draft.sh::test_draft_issue_promotes` -> Target Issue, Planned row and link, road map untouched, one commit (P-50)
-- `tests/verbs/draft.sh::test_draft_issue_refuses_archived_or_unknown` -> archived or unknown issue: exit non-zero, no file, no Plan ID spent (P-50)
-- `tests/verbs/draft.sh::test_draft_records_modes` -> the drafted plan records both modes from config (P-51)
-- `tests/verbs/draft.sh::test_draft_group_scaffolds_group_plan` -> `group`: next Plan ID, group heading, group fields, no placeholder, committed (P-64)
-- `tests/verbs/draft.sh::test_draft_group_carries_its_ledger` -> the group plan carries `## 📋 Amendments Ledger` (`### Scope Requests`, `### Decisions`) before §6; no amendments member is drafted; the draft commit holds the group plan alone (P-130)
-- `tests/verbs/draft.sh::test_draft_member_joins_group` -> `group <id>`: `Group:` in the member, listed in the unstarted group, committed (P-64)
-- `tests/verbs/draft.sh::test_draft_strict_join_records_its_why` -> into a group in development under `strict` governance: without `why` refused before a Plan ID is taken; with it the group's ledger gains the `new member` line, committed with the draft; under `hitl` the join writes no line (P-130)
-- `tests/verbs/draft.sh::test_bare_draft_takes_title_only` -> bare draft takes title only, no text in title or slug (P-97)
-- `tests/verbs/draft.sh::test_bare_draft_slug_bounded` -> slug from title bounded to 60 characters cut at '-' (P-97)
-- `tests/verbs/draft.sh::test_bare_draft_copies_text` -> bare draft writes text into §1 and references pickup files (P-97)
-- `tests/verbs/draft.sh::test_draft_subject_fits_limit` -> draft commit subject fits aapp.subjectMaxLen (P-97)
+- `t/verb/plan/draft.t::test_named_draft_scaffolds_and_commits` -> the named-path effects: file, ID, date, matrix, one commit
+- `t/verb/plan/draft.t::test_title_with_slash` -> a `/` in the title yields a correct plan, never a half-written one (D1)
+- `t/verb/plan/draft.t::test_title_with_ampersand` -> a `&` in the title appears literally, never re-expanded to the matched text (D1)
+- `t/verb/plan/draft.t::test_no_placeholders_survive` -> no `P-XX`, `[YYYY-MM-DD]` or `[Feature or Refactor Name]` remains, whatever the title (D1)
+- `t/verb/plan/draft.t::test_bare_draft_commits` -> a plan scaffolded from a pickup note is committed, nothing untracked (D3)
+- `t/verb/plan/draft.t::test_bare_draft_without_notes_refuses` -> no argument, no notes, non-interactive: exit 1 and no file written
+- `t/verb/plan/draft.t::test_commit_takes_only_its_paths` -> another file staged in `.plans` is not swept into the draft commit (C4)
+- `t/verb/plan/draft.t::test_draft_prefills_changelog_entry` -> the drafted plan declares `Changed: <Title>`
+- `t/verb/plan/draft.t::test_draft_issue_promotes` -> Target Issue, Planned row and link, road map untouched, one commit (P-50)
+- `t/verb/plan/draft.t::test_draft_issue_refuses_archived_or_unknown` -> archived or unknown issue: exit non-zero, no file, no Plan ID spent (P-50)
+- `t/verb/plan/draft.t::test_draft_records_modes` -> the drafted plan records both modes from config (P-51)
+- `t/verb/plan/draft.t::test_draft_group_scaffolds_group_plan` -> `group`: next Plan ID, group heading, group fields, no placeholder, committed (P-64)
+- `t/verb/plan/draft.t::test_draft_group_carries_its_ledger` -> the group plan carries `## 📋 Amendments Ledger` (`### Scope Requests`, `### Decisions`) before §6; no amendments member is drafted; the draft commit holds the group plan alone (P-130)
+- `t/verb/plan/draft.t::test_draft_member_joins_group` -> `group <id>`: `Group:` in the member, listed in the unstarted group, committed (P-64)
+- `t/verb/plan/draft.t::test_draft_strict_join_records_its_why` -> into a group in development under `strict` governance: without `why` refused before a Plan ID is taken; with it the group's ledger gains the `new member` line, committed with the draft; under `hitl` the join writes no line (P-130)
+- `t/verb/plan/draft.t::test_bare_draft_takes_title_only` -> bare draft takes title only, no text in title or slug (P-97)
+- `t/verb/plan/draft.t::test_bare_draft_slug_bounded` -> slug from title bounded to 60 characters cut at '-' (P-97)
+- `t/verb/plan/draft.t::test_bare_draft_copies_text` -> bare draft writes text into §1 and references pickup files (P-97)
+- `t/verb/plan/draft.t::test_draft_subject_fits_limit` -> draft commit subject fits aapp.subjectMaxLen (P-97)
 
