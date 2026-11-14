@@ -135,7 +135,7 @@
 - [x] Task 2.4: Setup verbs (init, install, develop, upgrade, uninstall, companion, sync, release); `AAPP::Tests` and `AAPP::TestRepo`.
 - [x] Task 2.5: The hook wrappers hand off to Perl with no git (§2.3).
 - [x] Task 2.6: The `aapp` entry in Perl (`version`, unknown-command help, action plugins).
-- [ ] Task 2.7: The bash kit deleted: `lib/*.sh`, `refine`, `matrix`, their suites and contracts; the tests that called bash adjusted; the protocol and skills name the successor words (§2.3).
+- [x] Task 2.7: The bash kit deleted: `lib/*.sh`, `refine`, `matrix`, their suites and contracts; the tests that called bash adjusted; the protocol and skills name the successor words (§2.3).
 - [ ] Task 2.8: `t/core/git_calls.t` allows git only in the `AAPP::Git` family, Perl and bash alike (kit code: `lib/`, `aapp`, `templates/`).
 
 ### Phase 3: Verification & Documentation
