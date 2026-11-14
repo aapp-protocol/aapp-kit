@@ -139,7 +139,7 @@
 - [x] Task 2.8: `t/core/git_calls.t` allows git only in the `AAPP::Git` family, Perl and bash alike (kit code: `lib/`, `aapp`, `templates/`).
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Full run green; measure (wall, CPU, processes) against P-134's baseline.
+- [x] Task 3.1: Full run green; measure (wall, CPU, processes) against P-134's baseline.
 - [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
 - [ ] Task 3.3: Request P-111's `## Architecture & Codemap` lines (`aapp plan amend group P-111 request "<why>" heading "Architecture & Codemap"`): `AAPP::Git` and its subs, the accessors moved from `AAPP::Paths`/`Config`/`State`, the Perl `aapp` entry, `AAPP::Runner::Version`, the bash kit gone.
 - [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
@@ -338,6 +338,7 @@
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-14 measured (Task 3.1; base `c9bed988` run again back to back on the same machine; processes = forks of the run's own tree, `strace -f`):** Perl run: base 651 tests, 266.9 s wall, 458.3 s CPU, 117.5k processes; P-160 (`966f3788`) 675 tests, 223.3 s, 393.1 s, 37.2k; after DEV-6 and the fork-free wrappers (`c0db7b53`) 30.6k processes, 225.9 s, 400.8 s. Bash suites: base 21 suites 332 tests, 75.3 s, 573.6 s, 72.4k; P-160 19 suites 289 tests, 53.0 s, 395.7 s, 17.8k. P-134's recorded 45.9k came from `/proc/stat`, which missed the plenv shim's processes. The remaining CPU is mostly module loading: about 170 ms per commit with hooks on (pre-commit 92 ms, commit-msg 33 ms, post-commit 44 ms), about 700 such commits per Perl run.
 * **2026-11-14:** Plan frozen and activated into ⚡ In Development via freeze-start.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-14:** Drafted: `AAPP::Git` the only git caller, logic apart from git, git contract tests.
