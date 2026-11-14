@@ -8,8 +8,9 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** 🟣 Under Review
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `c9bed988` (feature/perl-port-of-the-kit)
+* **Worktree:** .workspace/P160 (plan/P160-git-module)
 * **Group:** P-111
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -286,6 +287,7 @@
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-14:** Plan frozen and activated into ⚡ In Development via freeze-start.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-14:** Drafted: `AAPP::Git` the only git caller, logic apart from git, git contract tests.
 * **2026-11-14:** Q2, Q3 answered: accessors and bash git calls under `AAPP::Git`.
