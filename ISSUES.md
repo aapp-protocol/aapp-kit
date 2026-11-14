@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #231 | `Low` | `BUG` | 2026-11-14 | `lib/AAPP/Plan.pm`, `lib/AAPP/Issue.pm`, `lib/AAPP/State.pm` | The development branch fallback (aapp.devBranch, origin HEAD, main, master) is written twice and differs: Plan's start accepts remote-tracking main/master, Issue::issue_dev_branch only local ones |  | 🟡 `Incubated` |  |
 | #230 | `Low` | `BUG` | 2026-11-12 | `lib/AAPP/Config.pm` | AAPP::Config::unset runs git config --unset, which refuses a multi-valued key (aapp.allowPath): exit 5, the key stays; --unset-all removes every value |  | 🟡 `Incubated` |  |
 | #225 | `Low` | `CORE` | 2026-11-12 | `lib/AAPP/Attribution.pm`, `lib/AAPP/Adoption.pm`, `lib/AAPP/Runner/Ai.pm` | aapp.aiAttribution, aapp.syncWorktrees and aapp.protectedBranches defaults are literals outside AAPP::Constants |  | 🟡 `Incubated` |  |
 | #224 | `Medium` | `CORE` | 2026-11-11 | `.githooks/aapp-pre-commit` | bash pre-commit design lock refuses 'plan amend <id> request\|deviation' on a plan in no group: only owner records pass §4 |  | 🟡 `Incubated` |  |
