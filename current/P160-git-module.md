@@ -53,10 +53,16 @@
 ## 2. Technical Blueprint
 
 ### 2.1 `AAPP::Git`
-- One runner inside the module starts git; nothing else in `lib/` does (no `git_capture`, no `system`/`exec`/pipe to git).
-- Exported subs, one per operation the kit needs, grouped:
-  - **ask:** settings (`config_get`, `config_all`), paths (`toplevel`, `git_dir`, `common_dir`), refs and branches (`current_branch`, `ref_exists`, `refs_present`, `merge_base`, `is_ancestor`), files (`staged_paths`, `changed_paths`, `status`, `show_many`), log and notes;
-  - **write:** `commit` (message, paths, hooks on or off), `config_set`/`config_unset`, `branch_create`/`branch_delete`, `worktree_add`/`worktree_remove` (work worktrees), `mount_orphan`/`unmount_orphan` (kit mounts), `worktree_list`, `stash_push`/`stash_apply`, `merge`/`squash`/`rebase`, `notes_add`, `push`/`fetch`.
+- A module family split by git action. `AAPP::Git` holds the one runner, the caches, `last_error` and the repository paths; nothing else in `lib/` starts git (no `git_capture`, no `system`/`exec`/pipe to git).
+- The submodules call its runner and export one sub per operation the kit needs; a caller imports from the submodule that answers:
+  - `AAPP::Git`: paths (`toplevel`, `git_dir`, `common_dir`, `git_path`);
+  - `AAPP::Git::Config`: the one config list and its answers (`config_get`, `config_all`), `config_set`/`config_unset`, remotes;
+  - `AAPP::Git::Refs`: revisions, refs and branches (`rev`, `current_branch`, `ref_exists`, `refs_present`, `branch_create`/`branch_delete`), tags;
+  - `AAPP::Git::History`: log and trailers, `show_many`, ancestry (`merge_base`, `is_ancestor`), counts, notes (`notes_add`);
+  - `AAPP::Git::Index`: files (`status`, `staged_paths`, `changed_paths`), staging, `commit` (message, paths, hooks on or off), `commit_tree`;
+  - `AAPP::Git::Tree`: checkout, reset, `merge`/`squash`/`rebase`, `stash_push`/`stash_apply`;
+  - `AAPP::Git::Worktree`: `worktree_add`/`worktree_remove` (work worktrees), `mount_orphan`/`unmount_orphan` (kit mounts), `worktree_list`;
+  - `AAPP::Git::Remote`: `fetch`, `pull`, `push`, `clone`.
 - The P-155/P-157 accessors move in from `AAPP::Paths`, `AAPP::Config` and `AAPP::State` (one accessor per question stays the rule); their caches move with them.
 - **Two kinds of worktree, never mixed:**
   - **work worktrees** (`.workspace/P<n>`, `.workspace/fix-<n>`, amendment and companion worktrees): a code branch cut from a base; `worktree_add` creates branch and worktree, `worktree_remove` removes them when the work ends (refusing uncommitted work unless forced);
@@ -78,8 +84,8 @@
 - After P-160 the only kit bash is the four hook wrappers (no git), `templates/blast-radius-guard.sh` and `scripts/kit-on-release.sh` (no git), and the bash suites P-125 replaces.
 
 ### 2.4 Tests
-- `t/core/git.t`: the git contract. Each exported sub on a small repository: it delivers what the kit expects (commit lands with its paths and message, config round trip, worktree and branch create and delete, stash by id, squash, rebase, notes).
-- `t/core/git_calls.t`: the source scan allows git only in `AAPP::Git` (replaces today's banned-form list).
+- `t/core/git/<submodule>.t`, one file per module of the family (`repo.t` for `AAPP::Git`), named by the one contract `lib/docs/core/git.md`: each exported sub on a small repository delivers what the kit expects (commit lands with its paths and message, config round trip, worktree and branch create and delete, stash by id, squash, rebase, notes, push and fetch).
+- `t/core/git_calls.t`: the source scan allows git only in `lib/AAPP/Git.pm` and `lib/AAPP/Git/*.pm` (replaces today's banned-form list).
 - Tests that call a moved accessor (`t/core/paths.t`, `t/core/config.t`) follow it. Tests that run git themselves stay as they are: the scan covers kit code only; P-125 and P-159 reshape them.
 - Existing suites stay green; they are the safety net.
 
@@ -94,27 +100,28 @@
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
-- [ ] `t/core/git.t::test_commit_lands_paths_and_message` -> a commit holds exactly the given paths and message, and returns its SHA
-- [ ] `t/core/git.t::test_commit_without_hooks` -> a commit with hooks off runs no hook
-- [ ] `t/core/git.t::test_config_round_trip` -> set, get, get all and unset of a key read back what was written; an unset key is no answer, not an error
-- [ ] `t/core/git.t::test_paths_in_checkout_and_worktree` -> top level, git dir and common dir are right in the main checkout and in a linked worktree
-- [ ] `t/core/git.t::test_refs_and_branches` -> current branch, ref exists, refs present, merge base and ancestry answer as git does
-- [ ] `t/core/git.t::test_staged_and_changed_paths` -> staged and changed paths are listed in one call each, renames and deletions included
-- [ ] `t/core/git.t::test_branch_create_and_delete` -> a branch is created at the given base and deleted
-- [ ] `t/core/git.t::test_worktree_add_list_remove` -> a worktree is added on its branch, listed, and removed
-- [ ] `t/core/git.t::test_kit_mounts_apart` -> `mount_orphan` creates and mounts an orphan branch on both git paths; `worktree_remove` refuses a kit mount; `mount_orphan` refuses a code branch; `worktree_list` tells the two kinds apart
-- [ ] `t/core/git.t::test_stash_by_id` -> a named stash is pushed and applied back by its id, not by position
-- [ ] `t/core/git.t::test_squash_merge_rebase` -> squash, merge and rebase land the expected commits; a conflict returns failure and leaves no operation in progress
-- [ ] `t/core/git.t::test_notes_add` -> a note is written to the given ref and read back
-- [ ] `t/core/git.t::test_failure_is_an_answer` -> outside a repository or on a missing ref the sub returns failure, never dies
-- [ ] `t/core/git_calls.t::test_git_only_in_git_module` -> no file under `lib/` but `AAPP::Git` starts git (no `git_capture`, `system`, `exec` or pipe to git)
+- [ ] `t/core/git/index.t::test_commit_lands_paths_and_message` -> a commit holds exactly the given paths and message, and returns its SHA
+- [ ] `t/core/git/index.t::test_commit_without_hooks` -> a commit with hooks off runs no hook
+- [ ] `t/core/git/config.t::test_config_round_trip` -> set, get, get all and unset of a key read back what was written; an unset key is no answer, not an error
+- [ ] `t/core/git/repo.t::test_paths_in_checkout_and_worktree` -> top level, git dir and common dir are right in the main checkout and in a linked worktree
+- [ ] `t/core/git/refs.t::test_refs_and_branches` -> current branch, ref exists, refs present, merge base and ancestry answer as git does
+- [ ] `t/core/git/index.t::test_staged_and_changed_paths` -> staged and changed paths are listed in one call each, renames and deletions included
+- [ ] `t/core/git/refs.t::test_branch_create_and_delete` -> a branch is created at the given base and deleted
+- [ ] `t/core/git/worktree.t::test_worktree_add_list_remove` -> a worktree is added on its branch, listed, and removed
+- [ ] `t/core/git/worktree.t::test_kit_mounts_apart` -> `mount_orphan` creates and mounts an orphan branch on both git paths; `worktree_remove` refuses a kit mount; `mount_orphan` refuses a code branch; `worktree_list` tells the two kinds apart
+- [ ] `t/core/git/tree.t::test_stash_by_id` -> a named stash is pushed and applied back by its id, not by position
+- [ ] `t/core/git/tree.t::test_squash_merge_rebase` -> squash, merge and rebase land the expected commits; a conflict returns failure and leaves no operation in progress
+- [ ] `t/core/git/history.t::test_notes_add` -> a note is written to the given ref and read back
+- [ ] `t/core/git/repo.t::test_failure_is_an_answer` -> outside a repository or on a missing ref the sub returns failure, never dies
+- [ ] `t/core/git/remote.t::test_push_and_fetch` -> a commit pushed to a bare remote is fetched back into a clone; a refused push returns failure
+- [ ] `t/core/git_calls.t::test_git_only_in_git_module` -> no file under `lib/` but `lib/AAPP/Git.pm` and `lib/AAPP/Git/*.pm` starts git (no `git_capture`, `system`, `exec` or pipe to git)
 - [ ] `t/core/git_calls.t::test_no_git_in_bash` -> `aapp` and the hook wrappers in `templates/` run no git
 - [ ] `t/core/pre-commit.t::test_decides_from_text` -> the pre-commit decision, given plan text and staged paths, refuses and grants with no repository
 
 ### Phase 1: The module
 - [ ] Task 1.1: Inventory every git call site in `lib/` (module, operation, arguments); settle the exported sub list.
-- [ ] Task 1.2: `AAPP::Git` with its runner and exported subs; the P-155/P-157 accessors moved in; `lib/docs/core/git.md` contract.
-- [ ] Task 1.3: `t/core/git.t` contract tests.
+- [ ] Task 1.2: `AAPP::Git` and its submodules (§2.1) with the runner and exported subs; the P-155/P-157 accessors moved in; `lib/docs/core/git.md` contract.
+- [ ] Task 1.3: `t/core/git/*.t` contract tests, one file per module.
 
 ### Phase 2: Callers
 - [ ] Task 2.1: Hooks and attribution onto `AAPP::Git`; decisions take text and paths (§2.2).
@@ -124,7 +131,7 @@
 - [ ] Task 2.5: The hook wrappers hand off to Perl with no git (§2.3).
 - [ ] Task 2.6: The `aapp` entry in Perl (`version`, unknown-command help, action plugins).
 - [ ] Task 2.7: The bash kit deleted: `lib/*.sh`, `refine`, `matrix`, their suites and contracts; the tests that called bash adjusted (§2.3).
-- [ ] Task 2.8: `t/core/git_calls.t` allows git only in `AAPP::Git`, Perl and bash alike (kit code: `lib/`, `aapp`, `templates/`).
+- [ ] Task 2.8: `t/core/git_calls.t` allows git only in the `AAPP::Git` family, Perl and bash alike (kit code: `lib/`, `aapp`, `templates/`).
 
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: Full run green; measure (wall, CPU, processes) against P-134's baseline.
@@ -142,9 +149,15 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `NEW FILE` -> `lib/AAPP/Git.pm` -> The only code that runs git; one exported sub per operation.
-- [ ] `NEW FILE` -> `lib/docs/core/git.md` -> Contract of the exported subs.
-- [ ] `NEW FILE` -> `t/core/git.t` -> Git contract tests.
+- [ ] `NEW FILE` -> `lib/AAPP/Git.pm` -> The one git runner, caches, `last_error`, repository paths.
+- [ ] `NEW FILE` -> `lib/AAPP/Git/Config.pm` -> Config list and its answers, config writes, remotes.
+- [ ] `NEW FILE` -> `lib/AAPP/Git/Refs.pm` -> Revisions, refs, branches, tags.
+- [ ] `NEW FILE` -> `lib/AAPP/Git/History.pm` -> Log, trailers, show, ancestry, counts, notes.
+- [ ] `NEW FILE` -> `lib/AAPP/Git/Index.pm` -> Status, staged and changed paths, staging, commits.
+- [ ] `NEW FILE` -> `lib/AAPP/Git/Tree.pm` -> Checkout, reset, merge, rebase, stash.
+- [ ] `NEW FILE` -> `lib/AAPP/Git/Worktree.pm` -> Work worktrees and kit mounts, kept apart.
+- [ ] `NEW FILE` -> `lib/AAPP/Git/Remote.pm` -> Fetch, pull, push, clone.
+- [ ] `NEW FILE` -> `lib/docs/core/git.md` -> Contract of the family, one section per module; names the `t/core/git/*.t` tests.
 - [ ] `t/core/git_calls.t` -> Source scan: git only in `AAPP::Git`.
 - [ ] `lib/docs/core/git_calls.md` -> Its test lines.
 - [ ] `t/core/pre-commit.t` -> The decision tested from text.
@@ -260,22 +273,26 @@
 - [ ] `t/core/release.t` -> `ported_events` checks run plain.
 - [ ] `t/core/ai_attribution.t` -> `ported_events` checks run plain.
 - [ ] `t/core/template_sync.t` -> `ported_events` checks run plain.
-- [ ] `t/core/paths.t` -> Its accessor checks call `AAPP::Git` (or move to `t/core/git.t`).
+- [ ] `t/core/paths.t` -> Its accessor checks call `AAPP::Git` (or move to `t/core/git/repo.t`).
 - [ ] `t/core/config.t` -> Its git-read checks call `AAPP::Git`.
 - [ ] `lib/docs/core/paths.md` -> Accessor lines follow `AAPP::Git`.
 - [ ] `lib/docs/core/config.md` -> Git-read lines follow `AAPP::Git`.
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
-- [ ] `t/core/git.t` -> The git contract.
+- [ ] `t/core/git/repo.t` -> `AAPP::Git`: paths, failure as an answer.
+- [ ] `t/core/git/config.t` -> `AAPP::Git::Config`.
+- [ ] `t/core/git/refs.t` -> `AAPP::Git::Refs`.
+- [ ] `t/core/git/history.t` -> `AAPP::Git::History`.
+- [ ] `t/core/git/index.t` -> `AAPP::Git::Index`.
+- [ ] `t/core/git/tree.t` -> `AAPP::Git::Tree`.
+- [ ] `t/core/git/worktree.t` -> `AAPP::Git::Worktree`.
+- [ ] `t/core/git/remote.t` -> `AAPP::Git::Remote`.
 - [ ] `t/core/git_calls.t` -> Git only in `AAPP::Git`.
 - [ ] `t/core/pre-commit.t` -> A decision from text.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `scripts/scrub-attribution.sh` -> Standalone script, no kit function calls it; outside the git scan.
-
-### Amendments
-- **DEV-1** 2026-11-14 · AAPP::Git is a module family split by git action: AAPP::Git holds the runner, caches, last_error and repository paths; Config, Refs, History, Index, Tree, Worktree and Remote submodules call its runner; callers import from the submodule; git.t and git.md keep one section per submodule; git_calls.t allows lib/AAPP/Git.pm and lib/AAPP/Git/*.pm
 
 ---
 
@@ -298,6 +315,7 @@
 * **2026-11-14:** Q4 answered: the scrub script stays as it is.
 * **2026-11-14:** Takes from P-122 the Perl entry, `version` and the `AAPP::Tests` bash paths; from P-147 `refine`, `matrix` and their test callers.
 * **2026-11-14:** `ARCHITECTURE.md` and `CODEMAP.md` go through P-111's `## Architecture & Codemap` (Task 3.3).
+* **2026-11-14:** `AAPP::Git` split into a module family by git action; tests one file per module in `t/core/git/`.
 * **2026-11-14:** Required tests: the git contract, the source scan, one pre-commit decision from text.
 * **2026-11-14:** Work worktrees and kit mounts (orphan branches) are separate operations.
 * **2026-11-14:** `paths.t` and `config.t` follow the moved accessors.
