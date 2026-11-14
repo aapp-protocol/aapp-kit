@@ -63,6 +63,11 @@
   - `AAPP::Git::Tree`: checkout, reset, `merge`/`squash`/`rebase`, `stash_push`/`stash_apply`;
   - `AAPP::Git::Worktree`: `worktree_add`/`worktree_remove` (work worktrees), `mount_orphan`/`unmount_orphan` (kit mounts), `worktree_list`;
   - `AAPP::Git::Remote`: `fetch`, `pull`, `push`, `clone`.
+- **Return convention:** every sub returns the list `($rc, $value)`:
+  - `$rc` is `RETURN_OK` or `RETURN_FAIL`; `RETURN_FAIL` means git failed, its message from `last_error()`;
+  - `$value` is always defined and of its documented type: a string (`''` when none), an array ref (`[]` when none), `1`/`0` for a yes/no question, what a write produced (`commit`: the SHA) or `''`;
+  - called in scalar context a sub dies naming its caller (a programming error, not a git failure).
+- `status` returns parsed records (`xy`, `path`, `orig`), never porcelain text; callers keep to kit logic.
 - The P-155/P-157 accessors move in from `AAPP::Paths`, `AAPP::Config` and `AAPP::State` (one accessor per question stays the rule); their caches move with them.
 - **Two kinds of worktree, never mixed:**
   - **work worktrees** (`.workspace/P<n>`, `.workspace/fix-<n>`, amendment and companion worktrees): a code branch cut from a base; `worktree_add` creates branch and worktree, `worktree_remove` removes them when the work ends (refusing uncommitted work unless forced);
@@ -119,7 +124,7 @@
 - [ ] `t/core/pre-commit.t::test_decides_from_text` -> the pre-commit decision, given plan text and staged paths, refuses and grants with no repository
 
 ### Phase 1: The module
-- [ ] Task 1.1: Inventory every git call site in `lib/` (module, operation, arguments); settle the exported sub list.
+- [x] Task 1.1: Inventory every git call site in `lib/` (module, operation, arguments); settle the exported sub list.
 - [ ] Task 1.2: `AAPP::Git` and its submodules (§2.1) with the runner and exported subs; the P-155/P-157 accessors moved in; `lib/docs/core/git.md` contract.
 - [ ] Task 1.3: `t/core/git/*.t` contract tests, one file per module.
 
@@ -315,7 +320,7 @@
 * **2026-11-14:** Q4 answered: the scrub script stays as it is.
 * **2026-11-14:** Takes from P-122 the Perl entry, `version` and the `AAPP::Tests` bash paths; from P-147 `refine`, `matrix` and their test callers.
 * **2026-11-14:** `ARCHITECTURE.md` and `CODEMAP.md` go through P-111's `## Architecture & Codemap` (Task 3.3).
-* **2026-11-14:** `AAPP::Git` split into a module family by git action; tests one file per module in `t/core/git/`.
+* **2026-11-14:** `AAPP::Git` split into a module family by git action; tests one file per module in `t/core/git/`; return convention `($rc, $value)` with a scalar-context guard; `status` returns records.
 * **2026-11-14:** Required tests: the git contract, the source scan, one pre-commit decision from text.
 * **2026-11-14:** Work worktrees and kit mounts (orphan branches) are separate operations.
 * **2026-11-14:** `paths.t` and `config.t` follow the moved accessors.
