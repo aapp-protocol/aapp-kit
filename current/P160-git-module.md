@@ -131,7 +131,7 @@
 ### Phase 2: Callers
 - [x] Task 2.1: Hooks and attribution onto `AAPP::Git`; decisions take text and paths (§2.2).
 - [x] Task 2.2: Plan verbs, `AAPP::Plan`, `AAPP::MiniPlan`, `AAPP::Rebase`, `AAPP::Review`.
-- [ ] Task 2.3: Issue lane, pickup, pause, commit, note, ai, offline.
+- [x] Task 2.3: Issue lane, pickup, pause, commit, note, ai, offline.
 - [ ] Task 2.4: Setup verbs (init, install, develop, upgrade, uninstall, companion, sync, release); `AAPP::Tests` and `AAPP::TestRepo`.
 - [ ] Task 2.5: The hook wrappers hand off to Perl with no git (§2.3).
 - [ ] Task 2.6: The `aapp` entry in Perl (`version`, unknown-command help, action plugins).
