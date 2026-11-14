@@ -68,7 +68,7 @@
   - `$value` is always defined and of its documented type: a string (`''` when none), an array ref (`[]` when none), `1`/`0` for a yes/no question, what a write produced (`commit`: the SHA) or `''`;
   - called in scalar context a sub dies naming its caller (a programming error, not a git failure).
 - `status` returns parsed records (`xy`, `path`, `orig`), never porcelain text; callers keep to kit logic.
-- The P-155/P-157 accessors move in from `AAPP::Paths`, `AAPP::Config` and `AAPP::State` (one accessor per question stays the rule); their caches move with them.
+- The P-155/P-157 accessors move in from `AAPP::Paths`, `AAPP::Config` and `AAPP::State` (one accessor per question stays the rule); their caches move with them. `AAPP::Config` keeps `get`/`get_int` (defaults, levels, rules) over `AAPP::Git::Config`'s list; their callers do not change.
 - **Two kinds of worktree, never mixed:**
   - **work worktrees** (`.workspace/P<n>`, `.workspace/fix-<n>`, amendment and companion worktrees): a code branch cut from a base; `worktree_add` creates branch and worktree, `worktree_remove` removes them when the work ends (refusing uncommitted work unless forced);
   - **kit mounts** (`.plans`, `.agents`, `.githooks`, `.offline`) on the kit's orphan branches: `mount_orphan` creates the orphan branch when missing (`--orphan` on git 2.42+, else one empty commit through `commit-tree`) and mounts it; only `unmount_orphan` (uninstall) takes one down.
@@ -84,9 +84,9 @@
 - The hook wrappers (`templates/pre-commit`, `commit-msg`, `post-commit`, `post-rewrite`) run no git: each hands off to its Perl hook at once, and the Perl hook asks `AAPP::Git` for the common directory and the top level. The installed `.githooks/` copies follow through `aapp sync`/`install`.
 - **The `aapp` entry becomes Perl:** `#!/usr/bin/env perl`, `use v5.26`; it finds its `lib/` from its real path and the installed kit from `AAPP::Paths::kit_dir()`, runs every verb through `AAPP::Runner`, maps the short forms through `AAPP::Runner::Plan::short_form` (no second copy), and keeps the action-plugin fallthrough (`AAPP::HookDispatcher`, guarded by `AAPP_PLUGIN_STEP`) and the help for an unknown command. `aapp version` (`-v`, `--version`) moves to `lib/AAPP/Runner/Version.pm`.
 - **Findings gate:** bash is removed only when no row of `.plans/pickup/perl-port-findings.md` marked *before removal* is open.
-- **The bash kit leaves:** the 30 `lib/*.sh` files and the `templates/aapp-lib.sh` link are deleted; `refine` and `matrix` leave with their suites (`tests/verbs/refine.sh`, `matrix.sh`, `t/core/matrix.t`) and contracts; their `lib/verbs.tsv` rows go. `AAPP::Tests` loses `@BASH_VERBS`, `verb_call`'s bash path, `ported_events` (its callers run their checks plain), `$BASH_BASE_LIBRARY` and the bash `%LIBRARIES` lines; `t/core/test_engine.t`'s bash-verb checks leave with their `test_engine.md` lines; `t/core/hooks.t` and `t/core/event_telemetry.t` call the successor words where they call `refine`.
+- **The bash kit leaves:** the 30 `lib/*.sh` files and the `templates/aapp-lib.sh` link are deleted; `refine` and `matrix` leave with their suites (`tests/verbs/refine.sh`, `matrix.sh`, `t/core/matrix.t`) and contracts; their `lib/verbs.tsv` rows go. `AAPP::Tests` loses `@BASH_VERBS`, `verb_call`'s bash path, `ported_events` (its callers run their checks plain), `$BASH_BASE_LIBRARY` and the bash `%LIBRARIES` lines; `t/core/test_engine.t`'s bash-verb checks leave with their `test_engine.md` lines; `t/core/hooks.t` and `t/core/event_telemetry.t` call the successor words where they call `refine`. The bash suites that call `aapp refine` (`issue.branch`, `issue.branchplugin`, `issue.provider`, `issue.tracker`, `offline`, `commit`, `issue.fixes`, `issue.keyid`, `issue.limits`, `issue.notefilter`, `issue.queue`) call the successor words, so they stay green until P-125. The Perl hints that name `aapp refine issues … branch` (`AAPP::Issue`, `Runner/Issue/Close.pm`; F22) name `aapp issue branch <n> <name>`.
 - **Tests that called bash:** the bash lock and ledger-writer checks in `t/core/integrate.t` and `t/core/issue_ledger.t` leave (no bash writer remains); `t/core/install.t` stops expecting `.githooks/*.sh` libraries and `lib/cmd_init.sh`; the few bash-suite checks that source a bash library (`issue.queue.sh` health, `issue.branch.sh` `issue_branch_of`, `offline.sh` `lib`) are dropped and listed for P-125.
-- After P-160 the only kit bash is the four hook wrappers (no git), `templates/blast-radius-guard.sh` and `scripts/kit-on-release.sh` (no git), and the bash suites P-125 replaces.
+- After P-160 the only kit bash is the four hook wrappers (no git), `templates/blast-radius-guard.sh` and `scripts/kit-on-release.sh` (one `rev-parse --show-toplevel`, outside the scan), and the bash suites P-125 replaces.
 
 ### 2.4 Tests
 - `t/core/git/<submodule>.t`, one file per module of the family (`repo.t` for `AAPP::Git`), named by the one contract `lib/docs/core/git.md`: each exported sub on a small repository delivers what the kit expects (commit lands with its paths and message, config round trip, worktree and branch create and delete, stash by id, squash, rebase, notes, push and fetch).
@@ -180,7 +180,8 @@
 - [ ] `lib/AAPP/Hooks/PreCommitDevelop.pm` -> git calls through `AAPP::Git`
 - [ ] `lib/AAPP/Hooks/PreCommit.pm` -> git calls through `AAPP::Git`
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> git calls through `AAPP::Git`
-- [ ] `lib/AAPP/Issue.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Issue.pm` -> git calls through `AAPP::Git`; the branch hint names `aapp issue branch` (F22)
+- [ ] `lib/AAPP/JSON.pm` -> current branch and remote URL from `AAPP::Git`
 - [ ] `lib/AAPP/MiniPlan.pm` -> git calls through `AAPP::Git`
 - [ ] `lib/AAPP/Paths.pm` -> git calls through `AAPP::Git`
 - [ ] `lib/AAPP/Pause.pm` -> git calls through `AAPP::Git`
@@ -194,7 +195,7 @@
 - [ ] `lib/AAPP/Runner/Develop.pm` -> git calls through `AAPP::Git`
 - [ ] `lib/AAPP/Runner/Init.pm` -> git calls through `AAPP::Git`
 - [ ] `lib/AAPP/Runner/Install.pm` -> git calls through `AAPP::Git`
-- [ ] `lib/AAPP/Runner/Issue/Close.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Runner/Issue/Close.pm` -> git calls through `AAPP::Git`; the branch hint names `aapp issue branch` (F22)
 - [ ] `lib/AAPP/Runner/Issue/Fix.pm` -> git calls through `AAPP::Git`
 - [ ] `lib/AAPP/Runner/Note.pm` -> git calls through `AAPP::Git`
 - [ ] `lib/AAPP/Runner/Offline.pm` -> git calls through `AAPP::Git`
@@ -205,6 +206,8 @@
 - [ ] `lib/AAPP/Runner/Plan/Commit.pm` -> git calls through `AAPP::Git`
 - [ ] `lib/AAPP/Runner/Plan/Done.pm` -> git calls through `AAPP::Git`
 - [ ] `lib/AAPP/Runner/Plan/Rename.pm` -> git calls through `AAPP::Git`
+- [ ] `lib/AAPP/Runner/Plan/Start.pm` -> current branch from `AAPP::Git`
+- [ ] `lib/AAPP/Runner/Status.pm` -> its `git log` through `AAPP::Git::History`
 - [ ] `lib/AAPP/Runner/Release.pm` -> git calls through `AAPP::Git`
 - [ ] `lib/AAPP/Runner/Uninstall.pm` -> git calls through `AAPP::Git`
 - [ ] `lib/AAPP/Runner/Upgrade.pm` -> git calls through `AAPP::Git`
@@ -257,9 +260,17 @@
 - [ ] `t/core/integrate.t` -> Bash lock checks leave; `ported_events` checks run plain.
 - [ ] `t/core/issue_ledger.t` -> Bash writer checks leave.
 - [ ] `t/core/install.t` -> No bash libraries expected.
-- [ ] `tests/verbs/issue.queue.sh` -> Check sourcing bash dropped.
-- [ ] `tests/verbs/issue.branch.sh` -> Check sourcing bash dropped.
-- [ ] `tests/verbs/offline.sh` -> Checks sourcing bash dropped.
+- [ ] `tests/verbs/issue.queue.sh` -> Check sourcing bash dropped; `refine` calls become successor words.
+- [ ] `tests/verbs/issue.branch.sh` -> Check sourcing bash dropped; `refine` calls become successor words.
+- [ ] `tests/verbs/offline.sh` -> Checks sourcing bash dropped; `refine` calls become successor words.
+- [ ] `tests/verbs/issue.branchplugin.sh` -> `refine` calls become successor words.
+- [ ] `tests/verbs/issue.provider.sh` -> `refine` calls become successor words.
+- [ ] `tests/verbs/issue.tracker.sh` -> `refine` calls become successor words.
+- [ ] `tests/verbs/commit.sh` -> `refine` calls become successor words.
+- [ ] `tests/verbs/issue.fixes.sh` -> `refine` calls become successor words.
+- [ ] `tests/verbs/issue.keyid.sh` -> `refine` calls become successor words.
+- [ ] `tests/verbs/issue.limits.sh` -> `refine` calls become successor words.
+- [ ] `tests/verbs/issue.notefilter.sh` -> `refine` calls become successor words.
 - [ ] `NEW FILE` -> `lib/AAPP/Runner/Version.pm` -> `aapp version` (`-v`, `--version`).
 - [ ] `lib/verbs.tsv` -> The `refine` and `matrix` rows go.
 - [ ] `t/core/test_engine.t` -> Bash-verb checks leave.
@@ -321,6 +332,7 @@
 * **2026-11-14:** Takes from P-122 the Perl entry, `version` and the `AAPP::Tests` bash paths; from P-147 `refine`, `matrix` and their test callers.
 * **2026-11-14:** `ARCHITECTURE.md` and `CODEMAP.md` go through P-111's `## Architecture & Codemap` (Task 3.3).
 * **2026-11-14:** `AAPP::Git` split into a module family by git action; tests one file per module in `t/core/git/`; return convention `($rc, $value)` with a scalar-context guard; `status` returns records.
+* **2026-11-14:** Targets add `Status.pm`, `JSON.pm`, `Start.pm` and the bash suites calling `refine`; F22's hints here.
 * **2026-11-14:** Required tests: the git contract, the source scan, one pre-commit decision from text.
 * **2026-11-14:** Work worktrees and kit mounts (orphan branches) are separate operations.
 * **2026-11-14:** `paths.t` and `config.t` follow the moved accessors.
