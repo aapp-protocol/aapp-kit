@@ -79,6 +79,7 @@
 ### 2.4 Tests
 - `t/core/git.t`: the git contract. Each exported sub on a small repository: it delivers what the kit expects (commit lands with its paths and message, config round trip, worktree and branch create and delete, stash by id, squash, rebase, notes).
 - `t/core/git_calls.t`: the source scan allows git only in `AAPP::Git` (replaces today's banned-form list).
+- Tests that call a moved accessor (`t/core/paths.t`, `t/core/config.t`) follow it. Tests that run git themselves stay as they are: the scan covers kit code only; P-125 and P-159 reshape them.
 - Existing suites stay green; they are the safety net.
 
 ### 🔄 Migration & Compatibility Strategy
@@ -258,6 +259,8 @@
 - [ ] `t/core/release.t` -> `ported_events` checks run plain.
 - [ ] `t/core/ai_attribution.t` -> `ported_events` checks run plain.
 - [ ] `t/core/template_sync.t` -> `ported_events` checks run plain.
+- [ ] `t/core/paths.t` -> Its accessor checks call `AAPP::Git` (or move to `t/core/git.t`).
+- [ ] `t/core/config.t` -> Its git-read checks call `AAPP::Git`.
 - [ ] `lib/docs/core/` -> Contracts naming moved accessors.
 
 ### 🧪 Required Test Files
@@ -291,6 +294,7 @@
 * **2026-11-14:** `ARCHITECTURE.md` and `CODEMAP.md` go through P-111's `## Architecture & Codemap` (Task 3.3).
 * **2026-11-14:** Required tests: the git contract, the source scan, one pre-commit decision from text.
 * **2026-11-14:** Work worktrees and kit mounts (orphan branches) are separate operations.
+* **2026-11-14:** `paths.t` and `config.t` follow the moved accessors.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
