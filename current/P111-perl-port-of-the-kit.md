@@ -514,7 +514,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R203** 2026-11-14 · P-160 · `lib/AAPP/Git/Index.pm` · P-160 DEV-1 git module family: AAPP::Git::Index (status, staged and changed paths, stage, commit) — refused: superseded: P-160 refined
 - **R204** 2026-11-14 · P-160 · `lib/AAPP/Git/Tree.pm` · P-160 DEV-1 git module family: AAPP::Git::Tree (checkout, reset, merge, rebase, stash) — refused: superseded: P-160 refined
 - **R205** 2026-11-14 · P-160 · `lib/AAPP/Git/Worktree.pm` · P-160 DEV-1 git module family: AAPP::Git::Worktree (work worktrees and kit mounts apart) — refused: superseded: P-160 refined
-- **R206** 2026-11-14 · P-160 · `lib/AAPP/Git/Remote.pm` · P-160 DEV-1 git module family: AAPP::Git::Remote (fetch, pull, push, clone) — pending
+- **R206** 2026-11-14 · P-160 · `lib/AAPP/Git/Remote.pm` · P-160 DEV-1 git module family: AAPP::Git::Remote (fetch, pull, push, clone) — refused: superseded: P-160 refined
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
