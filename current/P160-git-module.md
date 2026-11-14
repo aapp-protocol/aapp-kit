@@ -320,6 +320,7 @@
 ### Amendments
 - **DEV-1** 2026-11-14 · `lib/AAPP/Hooks/PreCommit.pm` · The pre-commit design lock matches plan files staged inside the .plans worktree (current/<plan>.md) again, as the bash hook did; the port kept only the .plans/current/ form, so the lock never fired for plans-worktree commits. Fixed in Task 2.1 with a pre-commit.t check
 - **DEV-2** 2026-11-14 · `lib/AAPP/Hooks/PreCommit.pm` · While paused, a commit inside the .plans worktree may touch pickup*, ISSUES.md, issues* and current/* again, as P-21 decided and the bash hook did, and the shared PAUSED.md is found from inside .plans; the port kept only the .plans/ form, refusing every plans-worktree commit during a pause. Fixed in Task 2.1; the pre-commit.t pause check commits inside a real .plans worktree
+- **DEV-3** 2026-11-14 · `lib/AAPP/Runner/Init.pm` · The line init wires into a project's own .githooks hook runs the engine beside it ("$(dirname "$0")/<engine>") and the line init prints for a hook elsewhere runs ./.githooks/aapp-pre-commit; both called git rev-parse --git-common-dir, bash running git (§2.3). Docs showing them follow (Task 3.2)
 
 ---
 
