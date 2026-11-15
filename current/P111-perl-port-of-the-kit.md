@@ -563,7 +563,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R243** 2026-11-15 · P-125 · `lib/docs/core/rebase.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-146 — committed
 - **R244** 2026-11-15 · P-125 · `lib/docs/core/release.md` · F3: replace deleted t/test-run Run: line with aapp test — committed
 - **R245** 2026-11-15 · P-125 · `lib/docs/core/sync.md` · F3: replace deleted t/test-run Run: line with aapp test — committed
-- **R246** 2026-11-15 · P-125 · `lib/docs/core/template_sync.md` · F3: replace deleted t/test-run Run: line with aapp test — approved (Lorand Veres)
+- **R246** 2026-11-15 · P-125 · `lib/docs/core/template_sync.md` · F3: replace deleted t/test-run Run: line with aapp test — committed
 - **R247** 2026-11-15 · P-125 · `lib/docs/core/test_repo.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-147 — approved (Lorand Veres)
 - **R248** 2026-11-15 · P-125 · `lib/docs/core/worktree_hooks.md` · F3: replace deleted t/test-run Run: line with aapp test — approved (Lorand Veres)
 - **R249** 2026-11-15 · P-125 · `lib/docs/core/write-guard.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-130 — approved (Lorand Veres)
