@@ -86,15 +86,15 @@ Add concise, non-duplicative rules inside the `AAPP-PROTOCOL` block covering:
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
 ### Phase 1: Universal Rules (`templates/AGENTS.md`)
-- [ ] Task 1.1: Add plan/amendment hygiene, review, and RFC rules to `templates/AGENTS.md` without duplicating existing sections (§2.1).
+- [x] Task 1.1: Add plan/amendment hygiene, review, and RFC rules to `templates/AGENTS.md` without duplicating existing sections (§2.1).
 
 ### Phase 2: Kit Rules (`.agents/PROJECT.MD`)
-- [ ] Task 2.1: Add `Design principles` and update §1, §2, and §5 in `.agents/PROJECT.MD` (§2.2).
+- [x] Task 2.1: Add `Design principles` and update §1, §2, and §5 in `.agents/PROJECT.MD` (§2.2).
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Verify markdown formatting, portability (no absolute paths or `file://` URIs), and run `t/test-run core/template_sync` (or relevant doc/template checks).
-- [ ] Task 3.2: Verify `CHANGELOG.md` updates (note: `.agents/*` alone needs no changelog, `templates/AGENTS.md` does).
-- [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 3.1: Verify markdown formatting, portability (no absolute paths or `file://` URIs), and run `t/test-run core/template_sync` (or relevant doc/template checks).
+- [x] Task 3.2: Verify `CHANGELOG.md` updates (note: `.agents/*` alone needs no changelog, `templates/AGENTS.md` does).
+- [x] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
