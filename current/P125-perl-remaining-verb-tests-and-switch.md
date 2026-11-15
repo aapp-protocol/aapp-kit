@@ -287,7 +287,7 @@ When implementing `t/verb/plan/*.t`, follow this four-layer order to avoid dupli
 - **F4** 2026-11-15 · Claude Code · `t/verb/issue.t` · Lossy port: many issue.t tests check one clause of their contract line where the bash original checked all: test_failure_falls_back_and_warns (only fix-abort exit; bash checked note/fix/fix-abort/abort/close/list and the warning), test_store_is_private (vacuous when the store is absent; no 0600 file check), test_no_ledger_in_commits_or_push (log only; no close/done, no ls-files), test_text_in_no_tracked_file (mini plan only; no repo files or commit messages), test_switch_refuses_unknown_open_rows (no naming check). Audit every ported test against its bash original. — done
 - **F5** 2026-11-15 · Claude Code · `t/verb/issue.t` · test_declined_log_refuses_with_record is defined twice: a dead first body with no assertion and a leftover comment, then replaced through a 'no warnings redefine' glob assignment. Keep one plain sub. — done
 - **F6** 2026-11-15 · Claude Code · `t/verb/test.t` · test_interrupt_cleans_up checks only a non-zero exit; the contract line and the bash original also require no temporary files and no worker process left after TERM. — done
-- **F7** 2026-11-15 · Claude Code · `t/verb/commit.t` · commit.t runs hookless and never uses commit_with_hooks (no new test file does; Tasks 2.2/2.3 say hook-checked commits go through it), so P-130's hook-enforced clauses pass without the hooks running: e.g. test_amend_commit_for_itself never checks the amendment holds src/extra.py, and 'the plan's own first commit still passes' is checked with pre-commit off. — open
+- **F7** 2026-11-15 · Claude Code · `t/verb/commit.t` · commit.t runs hookless and never uses commit_with_hooks (no new test file does; Tasks 2.2/2.3 say hook-checked commits go through it), so P-130's hook-enforced clauses pass without the hooks running: e.g. test_amend_commit_for_itself never checks the amendment holds src/extra.py, and 'the plan's own first commit still passes' is checked with pre-commit off. — planned
 
 ## 🧩 8. Review Fixes
 - [ ] F1: Drop stray commit 6ac1417b (main.py) via git rebase --onto ab714143 6ac1417b; PostRewrite updated P-125 Commits
@@ -295,3 +295,4 @@ When implementing `t/verb/plan/*.t`, follow this four-layer order to avoid dupli
 - [x] F6: Verify worker process termination and temp dir cleanup after TERM in test_interrupt_cleans_up
 - [x] F4: Complete all contract clauses in 5 ported tests in t/verb/issue.t
 - [x] F5: Remove duplicate dead sub and redefine glob block in t/verb/issue.t
+- [ ] F7: Check src/extra.py and run first commit through commit_with_hooks in t/verb/commit.t
