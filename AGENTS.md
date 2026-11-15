@@ -55,9 +55,10 @@ AI-Model: <Model ID>
 
 | Agent | Semantic Trailers |
 | :--- | :--- |
-| Claude Code | `AI-Agent: Claude`<br>`AI-Vendor: Anthropic`<br>`AI-Model: claude-3-5-sonnet-20241022` |
-| Antigravity | `AI-Agent: Antigravity`<br>`AI-Vendor: Google`<br>`AI-Model: gemini-1.5-pro` |
+| Claude Code | `AI-Agent: Claude`<br>`AI-Vendor: Anthropic`<br>`AI-Model: <current-model-id>` |
+| Antigravity | `AI-Agent: Antigravity`<br>`AI-Vendor: Google`<br>`AI-Model: <current-model-id>` |
 
+- Always use your session's actual model ID in `AI-Model:` (never copy-paste an example placeholder).
 - **Notes Mode (`notes`)**: When operating with `aapp.aiAttribution` set to `notes`, commit messages remain 100% human-authored; private audit traces are recorded in `refs/notes/ai`.
 
 #### 📏 Numeric Commit Conciseness & Structure Invariant
@@ -102,6 +103,11 @@ Once a blueprint is frozen (`🔷 Ready for Execution`), its **design** is locke
 - **Permitted Regions**: Task checkboxes in `## 3.` (`- [ ]` → `- [x]`), `## 5. Open Questions`, and `## 6. Change Log` remain freely editable to record execution progress and verification history.
 - **Unfreezing**: To modify a frozen blueprint or blast radius, the plan must be explicitly unfrozen first by reverting status to `📝 Refining` (with §2 and §4 untouched in that unfreeze commit).
 - **Never amend a plan in development from another checkout**: a plan in development, and every plan of a group in development, started or not, is amended only by the session working it, in its own checkout. If you see something it should change, do not change it: tell the developer, who instructs that session, or log an issue (`aapp issue log`) or add a pickup line. `aapp plan commit` refuses such an edit, and two sessions sharing one checkout are on their honour.
+- **Plan & Amendment Hygiene**:
+  - Re-read a plan's `* **Status:**` in the same turn before editing it. Never fold new work into a plan already `⚡ In Development` — write a separate plan instead (planning other plans may continue meanwhile).
+  - Never tick a task (`- [x]`) that was not completed.
+  - Approved amendments: one commit per request.
+  - Records hold current facts only (no history, a short hint naming the plan); changelog text has no section word and no own tag; issue observation cells never change (lifecycle cells may; `Target Plan / Fix` holds only a link a verb wrote); fixes that rename something grep the whole repo first and verify in a separate step before committing.
 
 ### 🚦 Lifecycle Governance & Turn-Yield Invariant (`aapp.governance`)
 Collaborative AI development operates under Human-in-the-Loop (`hitl`) governance by default:
@@ -246,6 +252,12 @@ If you discover an unexpected bug while executing a plan inside a locked Blast R
   - *A start refused for a pending fix* (a queued 🧱 Plan Blocker names one of the plan's Target Files) means: fix it first (`/aapp-fix`), or start another plan.
 
 > **Why the design waits for the human.** Everywhere else drafting is free, because a draft sits harmlessly *beside* your work. A blocking bug is different: the human's actual plan is stalled, so anything you fast-forward arrives while they are under pressure to accept it just to get moving again. That is the worst possible moment to hand someone a finished design and a set of decisions already made. The `plan` token gives them an empty draft linked to the issue; its design is the human's call, made unhurried.
+
+---
+
+### 🔍 Review & RFC Standards
+- **Plan & Implementation Reviews:** Check fidelity to proven mechanisms, propose options for the plan (not separate issues), and keep the plan's defaults. Avoid stale-fact or wording nitpicks.
+- **RFCs:** Record decisions only in your own words, verify every claim against the actual code, and settle decisions in chat before writing. Keep RFCs to substance only — no remarks about any agent's behaviour.
 
 ---
 
