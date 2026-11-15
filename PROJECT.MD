@@ -25,7 +25,7 @@ Try to keep each rule in one place only.
   Bash (group P-111): new code is Perl in `lib/AAPP/`; verbs not yet ported stay in `lib/*.sh` until
   P-122 removes them.
 - **Run from a clone:** `./aapp develop` links this clone as the global `aapp`; `aapp test` runs the
-  bash verb suites and `t/test-run` the Perl test files (one command from P-125).
+  Perl test files (`t/core/*.t` and `t/verb/*.t`).
 
 ## ✍️ 2. Code Style & Conventions
 - **Perl:** every module starts `use 5.026; use strict; use warnings; use utf8;`. No sub named like
@@ -83,15 +83,14 @@ Each command's refusals and exit behaviour are in its contract (`lib/docs/verbs/
 ## 🧪 5. Testing
 - **Location:** Perl test files `t/core/<name>.t` (contracts `lib/docs/core/<name>.md`) and
   `t/verb/<verb>.t` (contracts `lib/docs/verbs/<verb>.md`), one `test_*` sub per contract line, run
-  by the engine `lib/AAPP/Tests.pm`. The bash verb suites `tests/verbs/<verb>.sh` (helpers in
-  `tests/test_helpers.sh`) stay until P-125 replaces them.
-- **Run:** `t/test-run` (`strict`, `quiet`, a file or `verb <name>`; `t/test-run help`), or
-  `prove -l t/`; `aapp test strict quiet` for the bash suites. Both are green before a commit.
+  by the engine `lib/AAPP/Tests.pm`.
+- **Run:** `aapp test` (`strict`, `quiet`, `bail`, `jobs <n>`, a file or `verb <name>`; `aapp test help`),
+  or `prove -l t/`. Green before a commit.
 - **How tests check:** kit libraries are called through `lib_call`; results are read as literal text
   (files, git, output), never through the kit's own parsers (`AAPP::JSON` may read a JSON document).
 - **Expectations:** declare failure-first tests for new behaviour (`aapp tdd`), and watch a new
   test fail first. Every daily verb and core module has a contract, and every test a contract names
-  must exist — `tests/verb_contracts_test.sh` checks this.
+  must exist — `t/core/verb_contracts.t` checks this.
 - **Sandbox & isolation:** test copies are clones, never `rsync`/`cp`; drop `REPO_ROOT` in the
   sandbox; set `aapp.issueFixWait` to `0`.
 

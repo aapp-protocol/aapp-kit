@@ -25,7 +25,7 @@ Declare and enumerate failure-first tests for an incubator blueprint before free
 1. Inspect the target blueprint (`.plans/current/<plan>.md`), specifically `## 1. Context & Architectural Goal` and `## 2. Technical Blueprint`.
 2. Infer the edge cases, boundary conditions, and refusal behaviors the design implies.
 3. Propose failure test cases adhering to the project's own testing idiom:
-   - Identify target test files (e.g. `tests/verbs/<verb>.sh`, `tests/test_<module>.py`, `src/test/...`).
+   - Identify target test files (e.g. `t/verb/<verb>.t`, `tests/test_<module>.py`, `src/test/...`).
    - Format test assertions: `- [ ] \`path/to/test::test_name\` -> asserts <failure condition>`.
 4. Populate the injected sections:
    - In `### 🧪 Required Tests (Failure & Boundary Assertions)` under §3: list the unticked `- [ ]` test assertions.
