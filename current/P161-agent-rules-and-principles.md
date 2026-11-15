@@ -12,7 +12,7 @@
 * **Base:** `9d8f279c` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P161 (plan/P161-agent-rules-and-principles)
 * **Group:** P-111
-* **Commits:** `52e7ea19` (plan/P161-agent-rules-and-principles)
+* **Commits:** `52e7ea19` (plan/P161-agent-rules-and-principles), `d78b71b8` (plan/P161-agent-rules-and-principles)
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
