@@ -530,6 +530,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R210** 2026-11-14 · P-160 · § ## ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · P-160: add AAPP::Git and lib/AAPP/Git/*.pm (subs per git action, ($rc, $value), dies outside list context; contract lib/docs/core/git.md, tests t/core/git/*.t); Paths resolves through AAPP::Git::repo_paths and starts no git; Config reads AAPP::Git::Config's list; State asks Git::Refs and Git::Worktree; Rebase works through Git::Tree; drop matrix from the plan words — applied
 - **R211** 2026-11-14 · P-160 · § ## 🔒 3. Enforcement Engines & Hook Templates (`templates/`) · P-160: add a line for the hook wrappers templates/pre-commit, commit-msg, post-commit, post-rewrite: each finds its AAPP hook beside it (or the main checkout's .githooks, or ./.githooks) with no process and no git, then runs it — applied
 - **R212** 2026-11-14 · P-160 · § ## ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · P-160: drop `matrix` from the plan words in the Plan Lifecycle entry (missed in D34) — applied
+- **R213** 2026-11-15 · P-125 · `t/core/install.t` · test_test_verb_runs_a_named_suite asserts bash test summary output after P-125 switches aapp test to Perl · for P-160 — pending
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
