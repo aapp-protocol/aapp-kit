@@ -241,3 +241,26 @@ Reference audit of the remaining bash suites (`tests/verb_contracts_test.sh`, `t
 | `t/verb/plan/queue.t` | `Queue.pm` | Token refusals (`before`, `remove`, same level), seeding from `templates/plans_road_map.md`, `Top`/`Normal`/`Low` placement | — | `roadmap: queue <id>` (`… removed`) | — | — |
 | `t/verb/plan/rebase.t` | `Rebase.pm` (`AAPP::Rebase`) | Pre-flight refusals (not `⚡`, no worktree, no `* **Base:**`) | — | — | `refs/aapp/stash/<id>`, `git rebase` onto Base, conflict pause & resume | — |
 
+### 7.3 Implementation Order & Commit Grouping for `plan` Words
+
+When implementing `t/verb/plan/*.t`, follow this four-layer order to avoid duplicating `repo_init` and commit setup across files:
+
+1. **Layer 1 — Shared `edit_commit` contract (test once in `t/verb/plan/commit.t`):**
+   - `Commit`, `Rename`, `Block`, `Unblock`, `Closes`, `Join`, and `Leave` all commit via `AAPP::Plan::edit_commit($subject, \%edit, @paths)`.
+   - Verify the shared commit mechanics **once** in `t/verb/plan/commit.t`: target-only staging (unrelated `.plans/` edits stay unstaged), `pre-refine`/`on-refine`/`post-refine` hook dispatch, `refine.refine` event logging, `check_subject` length enforcement, and `owner_check` (main checkout vs. plan worktree vs. group member worktree). Do not repeat these in the other six files.
+2. **Layer 2 — Commit-free refusals & pure text transforms (all 10 files):**
+   - Every refusal (`owner_check`, `pre-refine` veto, `check_subject`, missing/bad tokens, unknown plan, invalid issue/slug/group, `amend` scope/held-file/`restore_head` lock, `queue` token/placement checks, `rebase` pre-flight checks) returns **before** any commit helper runs.
+   - Test all refusals and text/file formatting (`write_plan_field`, `ledger_relink`, `change_log_add`, `set_member`, `join_record`, `group_stamp`, `amend` line formats & `status json` `waits_for`, `plans_road_map.md` seeding/placement) in-process on temp fixtures with zero commits.
+3. **Layer 3 — Chained happy-path commits on shared fixtures:**
+   - **`AAPP::Plan::edit_commit` group (one shared fixture per pair):**
+     - `rename` → `commit`: rename a plan and verify ledger/buffer relinking, then hand-edit and `commit` the renamed plan.
+     - `block` → `unblock`: block a plan on an active issue, then unblock on the same fixture.
+     - `closes add` → `closes remove`: add then remove an `* **Also Closes:**` entry on the same fixture.
+     - `join` → `leave`: join a group, then leave it on the same fixture.
+   - **`AAPP::CommitEngine::plans_commit` group (`Amend.pm`, `Queue.pm`):**
+     - `amend`: chain `request` → `refuse`, `request` → `approve` → `decision`, and `deviation` in one shared group/plan fixture.
+     - `queue`: chain `top` → `before` → `low` → `remove` on one shared fixture.
+4. **Layer 4 — Standalone git-movement / E2E flows (not groupable):**
+   - `amend` (`approve ... land now`): creates `.workspace/amend-P<ledger>-R<n>` worktree + branch and enforces the `aapp commit ... amendment <n>` lease.
+   - `rebase`: `AAPP::Rebase` stash under `refs/aapp/stash/<id>`, `git rebase` onto Base, and conflict pause/resume.
+
