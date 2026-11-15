@@ -53,11 +53,12 @@
 ### 2.1 Three kinds of test
 1. **Kit logic (most tests):** in-process, no repository, no git. Fixture text (plans, ledgers, issue rows, pickup, config values) goes in; the module function is called; the returned value, the written text, the output lines and the logged event are checked. Refusals, renders, ledger rows, parsers, guard and hook decisions (staged paths and plan text in), attribution rules (message in). No commit where a text change answers: a test that needs a decision calls it with the plan text and the staged paths (as `t/core/pre-commit.t::test_decides_from_text`).
 2. **Git contract:** none added here; `AAPP::Git` is tested once in `t/core/git/*.t` (P-160). A test needing a git answer takes it as input.
-3. **End-to-end flows (few):** the full cycle with real hooks, one chain per lane, proving the pieces join: the issue lane (log, queue, fix, close), offline (queue, flush), a code commit with an amendment (P-130's checks), plan words that move branches (`rebase`, `join` of a started member); and one commit per worktree kind (main checkout, plan worktree, `.plans`) where git fires the real `.githooks`, proving the wrappers find their hooks. Each flow runs once; its steps' checks read its recorded facts.
+3. **End-to-end flows (few):** the full cycle with real `.githooks` wired, one chain per lane, proving the pieces join: the issue lane (log, queue, fix, close), offline (queue, flush), a code commit with an amendment (P-130's checks), plan words that move branches (`rebase`, `join` of a started member), any contract line verifying what a hook enforces during a *kit verb's own* commit (`design lock`, `post-commit` notes, `post-rewrite` after amend), and one commit per worktree kind (main checkout, plan worktree, `.plans`) where git fires the real `.githooks`, proving the wrappers find their hooks. Each flow runs once; its steps' checks read its recorded facts.
 
 ### 2.1a Hooks in tests (a measured spike)
-- `commit_with_hooks` in `AAPP::Tests`, the one place a test commits with hooks: `pre-commit`, `commit-msg` (on the message file) and `post-commit` run in-process through `perl_call` (a fork: no program start, no compile, fresh caches), in git's order and with git's arguments; a refusal stops before git; the commit itself runs with hooks off. Paths are staged first (git runs hooks on a temporary index for `git commit <paths>`).
-- Measured on one hook-heavy file switched to it (`t/core/pre-commit.t`), before and after. Kept when it pays: the new tests use it and P-159 converts the rest; otherwise it is removed and the result recorded in §6.
+- `hookless($dir)` in `AAPP::Tests` sets `core.hooksPath` to `File::Spec->devnull()` in a non-flow repository's config (covering linked `.plans`, `.agents`, and plan worktrees without needing `--no-verify` on setup or kit commits). Opt-in per P-125 test file; existing Perl suites keep wired hooks until P-159 (Q4).
+- `commit_with_hooks($self, \%opt)` in `AAPP::Tests`, used in hookless repositories where a test's commit must pass the hooks: stages paths, runs `PreCommit->run` through `perl_call` (a fork: no program start, no compile, fresh caches; refusal stops before git), writes message to a temporary file, runs `CommitMsg->run($file)`, runs `git commit -F <file>` (hooks off by repo config), runs `PostCommit->run`, and for `amend` runs `PostRewrite->run('amend')` with `<old> <new>` on stdin. Hook `env` (`AAPP_COMMIT_HELPER`, `AAPP_AMENDMENT_OWNER`) is passed through `perl_call`.
+- Measured on one hook-heavy file switched to it (`t/core/pre-commit.t`, keeping its wiring tests — `test_hook_runs_without_exec_bit` through `.git/hooks` and real `.plans` worktree commits from DEV-1/DEV-2 — as real commits), before and after. Kept when it pays: the new tests use it and P-159 converts the rest; otherwise it is removed and the result recorded in §6.
 
 ### 2.2 Plugins
 - A plugin test runs the handler with the JSON it would receive and checks its answer and the kit's reaction (provider, tracker, branch plugin, note filter, gates); no repository unless the flow is end to end.
@@ -125,7 +126,7 @@
 - [ ] `NEW FILE` -> `t/verb/test.t` -> Tests of `lib/docs/verbs/test.md`.
 - [ ] `NEW FILE` -> `t/core/verb_contracts.t` -> The contract checker in Perl.
 - [ ] `lib/AAPP/Runner/Test.pm` -> `aapp test` runs the test engine over `t/`.
-- [ ] `lib/AAPP/Tests.pm` -> Helpers for in-process kit-logic tests; `commit_with_hooks` (§2.1a).
+- [ ] `lib/AAPP/Tests.pm` -> Helpers for in-process kit-logic tests; `hookless` and `commit_with_hooks` (§2.1a).
 - [ ] `t/core/test_engine.t` -> Tests of the new helpers.
 - [ ] `lib/docs/core/test_engine.md` -> Their lines.
 - [ ] `t/core/pre-commit.t` -> The spike's file: commits through `commit_with_hooks`.
