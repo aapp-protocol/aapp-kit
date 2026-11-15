@@ -557,6 +557,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R237** 2026-11-15 · P-125 · `lib/docs/core/paths.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-160 — pending
 - **R238** 2026-11-15 · P-125 · `lib/docs/core/pickup.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-142 — pending
 - **R239** 2026-11-15 · P-125 · `lib/docs/core/plan_resolver.md` · F3: replace deleted t/test-run Run: line with aapp test — pending
+- **R240** 2026-11-15 · P-125 · `lib/docs/core/plan_states.md` · F3: replace deleted t/test-run Run: line with aapp test — pending
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
