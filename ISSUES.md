@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #233 | `Medium` | `CLI` | 2026-11-15 | `lib/AAPP/Runner/Help.pm` | aapp help <verb> prints the contract's markdown raw: every form of the verb on one line (957 characters for issue), paragraphs unwrapped and full of backticks |  | 🟡 `Incubated` |  |
 | #232 | `Low` | `DOCS` | 2026-11-15 | `.plans/release/v0.9.0/000-archive-ledger.md`, `.plans/release/v0.9.0/000-issues-archive.md` | The v0.9.0 release ledgers name six commits git no longer has (rewritten before done recorded the landed commit); planning health Pair 6 reports them |  | 🟡 `Incubated` |  |
 | #231 | `Low` | `BUG` | 2026-11-14 | `lib/AAPP/Plan.pm`, `lib/AAPP/Issue.pm`, `lib/AAPP/State.pm` | The development branch fallback (aapp.devBranch, origin HEAD, main, master) is written twice and differs: Plan's start accepts remote-tracking main/master, Issue::issue_dev_branch only local ones |  | 🟡 `Incubated` |  |
 | #230 | `Low` | `BUG` | 2026-11-12 | `lib/AAPP/Config.pm` | AAPP::Config::unset runs git config --unset, which refuses a multi-valued key (aapp.allowPath): exit 5, the key stays; --unset-all removes every value |  | 🟡 `Incubated` |  |
