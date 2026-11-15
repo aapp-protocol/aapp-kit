@@ -187,3 +187,57 @@
 * **2026-10-24:** Refined to the RFC (`.plans/pickup/perl-port-test-salvage-rfc.md`, D2–D3): after the verb ports and P-134, verbs tested through Perl functions on fixtures built once, the switch in `lib/AAPP/Cmd/Test.pm` (P-121), every file named.
 * **2026-10-19:** Drafted as part 4 of 4 split from P-114 (remaining verbs, `aapp test` switch, cleanup).
 
+---
+
+## 📊 7. Test Rewrite Reference: Text vs. Git Operations
+
+Reference audit of the remaining bash suites (`tests/verb_contracts_test.sh`, `tests/verbs/*.sh`) and the ten `plan` words (`lib/docs/verbs/plan.md`, `lib/AAPP/Runner/Plan/*.pm`), classifying each test group by whether it can run **in-process on text/files** vs. requiring **git state, commits, git movements, or child processes/plugins**.
+
+> **Note:** `tests/verbs/matrix.sh`, `tests/verbs/refine.sh` (deleted by P-160), and `tests/verbs/plan.sh` (already ported to `t/verb/plan.t`) are excluded from the bash-rewrite backlog; surviving `refine` plan-word behaviours map to `t/verb/plan/*.t` below.
+
+### 7.1 Remaining Verb & Contract Suites (from `tests/`)
+
+| Source Suite | Target File | Total | Text (In-Process) | Text + Git State | Incidental Commit | Git Movement / E2E | Plugin / Child Proc | Implementation & Contract Notes |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| `tests/verb_contracts_test.sh` | `t/core/verb_contracts.t` | 11 | 11 | 0 | 0 | 0 | 0 | Scans `lib/docs/verbs/*.md`, CLI dispatch, and Perl modules; zero git calls. |
+| `tests/verbs/ai.sh` | `t/verb/ai.t` | 8 | 7 | 1 | 0 | 0 | 0 | Validation, trailers, and modes are pure Perl (`AAPP::Attribution`, `AAPP::Runner::Ai`); `detect` reads `AAPP::Git::History::log_lines` (1 shared fixture repo). |
+| `tests/verbs/commit.sh` | `t/verb/commit.t` | 31 | 6 | 6 | 0 | 19 | 0 | Message/trailer/mode validation in-process; `--amend`, `adopt`, `amendment <n>`, `CHANGELOG.md` staging, and real pre-commit hooks use `commit_with_hooks` / shared pools. |
+| `tests/verbs/companion.sh` | `t/verb/companion.t` | 8 | 2 | 0 | 0 | 6 | 0 | Arg refusals in-process; `worktree_add`, `clone`, `push_refs`, `worktree_remove`, `ahead_behind`, and `status` exercise real git repos/remotes. |
+| `tests/verbs/issue*.sh` (12 files) | `t/verb/issue.t` | 194 | 70 | 5 | 15 | 41 | 63 | Breakdown below; ledger/row/layout/counter/limit/refusal logic in-process; `branch`/`onecommit`/hotfix stash need real git; `provider`/`tracker`/`notefilter` use JSON handlers. |
+| `tests/verbs/note.sh` | `t/verb/note.t` | 6 | 4 | 0 | 0 | 2 | 0 | Status, stage validation, buffer creation, and AI header formatting in-process; `push`/`pull` missing-remote checks need git. |
+| `tests/verbs/offline.sh` | `t/verb/offline.t` | 23 | 10 | 0 | 3 | 3 | 7 | ID offsets, views, `sync` row/plan promotion, and former-ID lookup in-process; `mount`/`unmount`/exclude need git; timeout/outbox/sync payloads use provider mocks. |
+| `tests/verbs/test.sh` | `t/verb/test.t` | 16 | 6 | 0 | 0 | 0 | 10 | Suite listing, filter refusals, `jobs` CPU rounding, and part layout in-process; runner concurrency, timing, isolation, and SIGTERM cleanup spawn mock child suites. |
+| **Subtotal (Bash Rewrite)** | **8 target files** | **297** | **116** | **12** | **18** | **71** | **80** | **128 / 297 (43%) need no commits or git movements**; **18 incidental commits** can share fixtures. |
+
+#### Breakdown of `tests/verbs/issue*.sh` (194 tests -> `t/verb/issue.t`)
+
+| Part File | Total | Text | Text + Git State | Commit | Git Movement | Plugin | Primary Concern |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| `issue.sh` | 54 | 23 | 3 | 8 | 12 | 8 | Core `log`, `close`, `list`, `done`, hotfix stash/unblock, counters |
+| `issue.abort.sh` | 10 | 4 | 0 | 2 | 3 | 1 | `issue abort` archiving, worktree cleanup, `post-abort` |
+| `issue.branch.sh` | 15 | 3 | 1 | 0 | 11 | 0 | `issue fix` worktree/branch lifecycle and resume |
+| `issue.branchplugin.sh` | 17 | 1 | 0 | 0 | 1 | 15 | Branch/worktree plugin hook envelopes |
+| `issue.fixes.sh` | 6 | 3 | 0 | 0 | 3 | 0 | `Fixes #n` / `Closes #n` commit trailer scanning |
+| `issue.keyid.sh` | 4 | 4 | 0 | 0 | 0 | 0 | Non-numeric tracker key IDs (`#PROJ-101`) |
+| `issue.limits.sh` | 8 | 8 | 0 | 0 | 0 | 0 | `list` caps, symptom length, overflow formatting |
+| `issue.notefilter.sh` | 7 | 5 | 0 | 0 | 0 | 2 | Out-of-git note filtering & redaction |
+| `issue.onecommit.sh` | 9 | 3 | 0 | 0 | 6 | 0 | Single-commit fix enforcement & squash/amend |
+| `issue.provider.sh` | 23 | 1 | 1 | 0 | 0 | 21 | External ID allocation & provider error paths |
+| `issue.queue.sh` | 23 | 14 | 0 | 3 | 5 | 1 | `issues_road_map.md` queueing, ordering, priority levels |
+| `issue.tracker.sh` | 18 | 1 | 0 | 2 | 0 | 15 | Tracker-mode sync, untracked ledgers, `do` lines |
+
+### 7.2 Ten `plan` Words (`lib/docs/verbs/plan.md` -> `t/verb/plan/<word>.t`)
+
+| Target File | Runner (`lib/AAPP/Runner/Plan/`) | Text (In-Process) | Text + Git State | Incidental Commit | Git Movement / E2E | Plugin / Handler |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `t/verb/plan/commit.t` | `Commit.pm` | Missing args, unknown plan, `subjectMaxLen`, design-lock section diff check | `has_changes` / `diff_text` on `.plans/`, owning-checkout check | `plan(refine): <id> <msg>` + group `Architecture & Codemap` base lines | — | `pre-refine`, `on-refine`, `post-refine` |
+| `t/verb/plan/rename.t` | `Rename.pm` | Slug normalization, reserved/empty/collision refusals, `ISSUES.md` / road-map / buffer link rewrites | `has_changes` dirty check, owning-checkout check | `plan(refine): <id> renamed to <file>` | — | `pre-refine`, `on-refine`, `post-refine` |
+| `t/verb/plan/block.t` | `Block.pm` | Unknown/closed issue refusal, `* **Blocked On:**` append, previous-status capture, idempotency | Owning-checkout check | `plan(refine): <id> blocked on #<num>` | — | `pre-refine`, `on-refine`, `post-refine` |
+| `t/verb/plan/unblock.t` | `Unblock.pm` | Open-issue / not-blocked refusal, removing `#<num>`, restoring kept status (non-permanent) | Owning-checkout check | `plan(refine): <id> unblocked from #<num>` | — | `pre-refine`, `on-refine`, `post-refine` |
+| `t/verb/plan/closes.t` | `Closes.pm` | `add`/`remove` `* **Also Closes:**`, active-issue check, own-Target-Issue refusal | — (verb-written kind skips owner check) | `plan(refine): <id>` | — | `pre-refine`, `on-refine`, `post-refine` |
+| `t/verb/plan/join.t` | `Join.pm` | Group-in-group / started refusals, `* **Group:**` & `* **Members:**` updates, `strict` `why` + `R<n>` line | Owning-checkout check | `plan(refine): <id> joins group <g>` | — | `governanceHandler` (`strict`), refine hooks |
+| `t/verb/plan/leave.t` | `Leave.pm` (`Join.pm`) | Started-plan refusal, removing `* **Group:**` & `* **Members:**`, idempotency | Owning-checkout check | `plan(refine): <id> leaves group <g>` | — | `pre-refine`, `on-refine`, `post-refine` |
+| `t/verb/plan/amend.t` | `Amend.pm` | Token/scope parsing, `amendmentApprovalRequired`, `R<n>`/`D<k>`/`DEV-<n>` formats, `status` + `json` (`waits_for`), held-file refusals, freed-file lowest-`R<n>`, `restore_head` lock | Owning-member checkout check, `has_changes` / `unstage` | `plan(amend): <id> <action>` under ledger lock | `approve ... land now` (`.workspace/amend-P<ledger>-R<n>` worktree + branch + `aapp commit ... amendment <n>` lease) | `verify_amendment` governance handler, `post-amend` |
+| `t/verb/plan/queue.t` | `Queue.pm` | Token refusals (`before`, `remove`, same level), seeding from `templates/plans_road_map.md`, `Top`/`Normal`/`Low` placement | — | `roadmap: queue <id>` (`… removed`) | — | — |
+| `t/verb/plan/rebase.t` | `Rebase.pm` (`AAPP::Rebase`) | Pre-flight refusals (not `⚡`, no worktree, no `* **Base:**`) | — | — | `refs/aapp/stash/<id>`, `git rebase` onto Base, conflict pause & resume | — |
+
