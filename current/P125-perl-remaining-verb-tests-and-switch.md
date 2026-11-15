@@ -12,7 +12,7 @@
 * **Base:** `ab714143` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P125 (plan/P125-perl-remaining-verb-tests-and-switch)
 * **Group:** P-111
-* **Commits:** `f75cc766` (plan/P125-perl-remaining-verb-tests-and-switch), `59afa5a6` (plan/P125-perl-remaining-verb-tests-and-switch), `f21e86a8` (plan/P125-perl-remaining-verb-tests-and-switch), `592d57d9` (plan/P125-perl-remaining-verb-tests-and-switch), `81368ad0` (plan/P125-perl-remaining-verb-tests-and-switch), `f4c80d74` (plan/P125-perl-remaining-verb-tests-and-switch), `f21ffcc1` (plan/P125-perl-remaining-verb-tests-and-switch), `c0238a4e` (plan/P125-perl-remaining-verb-tests-and-switch)
+* **Commits:** `274e10a0` (plan/P125-perl-remaining-verb-tests-and-switch), `524bd5c2` (plan/P125-perl-remaining-verb-tests-and-switch), `77e4505c` (plan/P125-perl-remaining-verb-tests-and-switch), `52944970` (plan/P125-perl-remaining-verb-tests-and-switch), `4eada4c2` (plan/P125-perl-remaining-verb-tests-and-switch), `6392e0ea` (plan/P125-perl-remaining-verb-tests-and-switch), `b677bf71` (plan/P125-perl-remaining-verb-tests-and-switch), `5e77680e` (plan/P125-perl-remaining-verb-tests-and-switch)
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -179,7 +179,7 @@
 ---
 
 ## 📦 6. Change Log & Refinement History
-* **2026-11-15:** Phase 4 verified: `./aapp test strict quiet` passed `76/76` files (`990/990` tests) in `223.3s wall, 561.4s cpu` (`315.79s user, 247.08s sys`), `44,936` `execve` processes (`35,650 git`, `2,345 perl`, `2,095 bash`, ~`650` per hook) vs P-134 (`189.9k` total) and P-160 (`48.4k` total); `R213` updated `t/core/install.t` (`b74c4de0`); `#234` logged for `PreCommit` lazy-loading; remaining pre-existing `t/` hook/git runs belong to `P-159`.
+* **2026-11-15:** Phase 4 verified: `./aapp test strict quiet` passed `76/76` files (`990/990` tests) in `223.3s wall, 561.4s cpu` (`315.79s user, 247.08s sys`), `44,936` `execve` 4..217) vs P-134 (`189.9k` total) and P-160 (`48.4k` total); `R213` updated `t/core/install.t` (`b74c4de0`); `#234` logged for `PreCommit` lazy-loading; remaining pre-existing `t/` hook/git runs belong to `P-159`.
 * **2026-11-15:** Hook spike (Task 1.2) kept: `t/core/pre-commit.t` (38/38) under `strace` dropped from `26.1s wall / 18.5s cpu` (`8.80s user`, 2,066 forks) to `23.7s wall / 16.2s cpu` (`5.93s user`, 2,092 forks; `-33%` user CPU, `11.2s wall / 11.6s cpu` un-traced).
 * **2026-11-15:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-11-15:** After P-160: the bash-sourcing checks call Perl (DEV-4); P-160's measurement; git contract in `t/core/git/*.t`; no commit where text answers; the hook spike (§2.1a, Task 1.2); real-hook commits per worktree kind; Q2–Q4 answered.
