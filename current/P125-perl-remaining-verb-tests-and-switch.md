@@ -1,5 +1,5 @@
 # 🗺️ Plan P-125: Perl Remaining Verb Tests And Switch
-* **Created:** 2026-10-19 | **Last Refined:** 2026-11-14
+* **Created:** 2026-10-19 | **Last Refined:** 2026-11-15
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-125
 * **Changelog:** Changed: the remaining tests move from bash to Perl, checking the kit's logic in-process; `aapp test` runs the Perl test engine; bash test suites and `tests/` removed
@@ -41,9 +41,9 @@
 
 ## 1. Context & Architectural Goal
 - **Scope:** every test still in bash, written straight into the reshaped form; then `aapp test` runs the Perl engine and the bash suites leave the kit. After this plan no kit test is bash.
-- **Bash left (`tests/verbs/`):** `issue` and its eleven part suites, `offline`, `commit`, `note`, `ai`, `companion`, `test`, and the contract checker `tests/verb_contracts_test.sh`. Plus the ten plan words P-134 left (DEV-3): `commit`, `rename`, `block`, `unblock`, `closes`, `join`, `leave`, `amend`, `queue`, `rebase`, written from their `lib/docs/verbs/plan.md` lines. P-160 drops three checks that sourced a bash library (`issue.queue.sh` health, `issue.branch.sh` `issue_branch_of`, `offline.sh` `lib`); their contract lines are written here like the rest.
-- **Why reshaped:** the kit's work is reading, changing and computing files; P-160 puts every git call behind `AAPP::Git`. Tests check what the kit does, not git: a full Perl run today costs 214 s wall, 379 s CPU, 45.6k processes (P-134 §6); the aim is a couple of thousand processes.
-- **Order:** after P-160 (`AAPP::Git`, logic taking text and paths, git contract in `t/core/git.t`). The already-ported Perl tests are reshaped after P-111 (P-159).
+- **Bash left (`tests/verbs/`):** `issue` and its eleven part suites, `offline`, `commit`, `note`, `ai`, `companion`, `test`, and the contract checker `tests/verb_contracts_test.sh`. Plus the ten plan words P-134 left (DEV-3): `commit`, `rename`, `block`, `unblock`, `closes`, `join`, `leave`, `amend`, `queue`, `rebase`, written from their `lib/docs/verbs/plan.md` lines. The checks that sourced a bash library (`issue.queue.sh` health, `issue.branch.sh` `issue_branch_of`, `offline.sh` `lib`) call Perl since P-160 (DEV-4) and are ported like the rest.
+- **Why reshaped:** the kit's work is reading, changing and computing files; P-160 puts every git call behind `AAPP::Git`. Tests check what the kit does, not git: a full Perl run costs 225.9 s wall, 400.8 s CPU, 30.6k processes (P-160 §6, processes of the run's own tree); the aim is a couple of thousand processes. Most of the CPU left is module loading: about 170 ms per commit made with hooks on, about 700 such commits per run.
+- **Order:** after P-160 (`AAPP::Git`, logic taking text and paths, git contract in `t/core/git/*.t`). The already-ported Perl tests are reshaped after P-111 (P-159).
 - **Reference:** each test's idea is its contract line (`lib/docs/verbs/*.md`, `lib/docs/core/*.md`); `.plans/pickup/test-condensing/git-vs-text.md` classes every line (text, git state, commit, git, plugin). Port findings: `.plans/pickup/perl-port-findings.md` (rows this plan owns, before start and before done).
 
 ---
@@ -51,9 +51,13 @@
 ## 2. Technical Blueprint
 
 ### 2.1 Three kinds of test
-1. **Kit logic (most tests):** in-process, no repository, no git. Fixture text (plans, ledgers, issue rows, pickup, config values) goes in; the module function is called; the returned value, the written text, the output lines and the logged event are checked. Refusals, renders, ledger rows, parsers, guard and hook decisions (staged paths and plan text in), attribution rules (message in).
-2. **Git contract:** none added here; `AAPP::Git` is tested once in `t/core/git.t` (P-160). A test needing a git answer takes it as input.
-3. **End-to-end flows (few):** the full cycle with real hooks, one chain per lane, proving the pieces join: the issue lane (log, queue, fix, close), offline (queue, flush), a code commit with an amendment (P-130's checks), plan words that move branches (`rebase`, `join` of a started member). Each flow runs once; its steps' checks read its recorded facts.
+1. **Kit logic (most tests):** in-process, no repository, no git. Fixture text (plans, ledgers, issue rows, pickup, config values) goes in; the module function is called; the returned value, the written text, the output lines and the logged event are checked. Refusals, renders, ledger rows, parsers, guard and hook decisions (staged paths and plan text in), attribution rules (message in). No commit where a text change answers: a test that needs a decision calls it with the plan text and the staged paths (as `t/core/pre-commit.t::test_decides_from_text`).
+2. **Git contract:** none added here; `AAPP::Git` is tested once in `t/core/git/*.t` (P-160). A test needing a git answer takes it as input.
+3. **End-to-end flows (few):** the full cycle with real hooks, one chain per lane, proving the pieces join: the issue lane (log, queue, fix, close), offline (queue, flush), a code commit with an amendment (P-130's checks), plan words that move branches (`rebase`, `join` of a started member); and one commit per worktree kind (main checkout, plan worktree, `.plans`) where git fires the real `.githooks`, proving the wrappers find their hooks. Each flow runs once; its steps' checks read its recorded facts.
+
+### 2.1a Hooks in tests (a measured spike)
+- `commit_with_hooks` in `AAPP::Tests`, the one place a test commits with hooks: `pre-commit`, `commit-msg` (on the message file) and `post-commit` run in-process through `perl_call` (a fork: no program start, no compile, fresh caches), in git's order and with git's arguments; a refusal stops before git; the commit itself runs with hooks off. Paths are staged first (git runs hooks on a temporary index for `git commit <paths>`).
+- Measured on one hook-heavy file switched to it (`t/core/pre-commit.t`), before and after. Kept when it pays: the new tests use it and P-159 converts the rest; otherwise it is removed and the result recorded in §6.
 
 ### 2.2 Plugins
 - A plugin test runs the handler with the JSON it would receive and checks its answer and the kit's reaction (provider, tracker, branch plugin, note filter, gates); no repository unless the flow is end to end.
@@ -78,6 +82,7 @@
 
 ### Phase 1: Inventory
 - [ ] Task 1.1: Per bash suite and per plan word: each contract line, its kind (§2.1), its fixture text or flow step; kept in `.plans/pickup/`, reviewed by the user before any test file.
+- [ ] Task 1.2: The hook spike (§2.1a): `commit_with_hooks` with its test in `t/core/test_engine.t` and line in `lib/docs/core/test_engine.md`; `t/core/pre-commit.t` switched; wall, CPU and processes of that file before and after; kept or removed by the result.
 
 ### Phase 2: Tests
 - [ ] Task 2.1: The ten plan words (`t/verb/plan/<word>.t`).
@@ -120,6 +125,10 @@
 - [ ] `NEW FILE` -> `t/verb/test.t` -> Tests of `lib/docs/verbs/test.md`.
 - [ ] `NEW FILE` -> `t/core/verb_contracts.t` -> The contract checker in Perl.
 - [ ] `lib/AAPP/Runner/Test.pm` -> `aapp test` runs the test engine over `t/`.
+- [ ] `lib/AAPP/Tests.pm` -> Helpers for in-process kit-logic tests; `commit_with_hooks` (§2.1a).
+- [ ] `t/core/test_engine.t` -> Tests of the new helpers.
+- [ ] `lib/docs/core/test_engine.md` -> Their lines.
+- [ ] `t/core/pre-commit.t` -> The spike's file: commits through `commit_with_hooks`.
 - [ ] `lib/docs/verbs/plan.md` -> Test lines of the ten words.
 - [ ] `lib/docs/verbs/issue.md` -> Test lines point at `t/verb/issue.t`.
 - [ ] `lib/docs/verbs/offline.md` -> Test lines point at `t/verb/offline.t`.
@@ -154,19 +163,21 @@
 - [ ] `DELETE` -> `t/test-run` -> `aapp test` runs the test engine.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `lib/AAPP/Git.pm` -> P-160's; a missing git operation is an amendment request to it.
+- [ ] `lib/AAPP/Git.pm` -> With `lib/AAPP/Git/*.pm`: a missing git operation is a request to the group (`aapp plan amend group P-111 request "<why>" file <path>`).
 - [ ] `templates/aapp-pre-commit` -> Hook templates stay untouched.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
 * [x] **Question 1 (`refine.sh`, `matrix.sh`):** P-147 removes `refine` and the plan board after P-125, but `tests/test_helpers.sh` goes here. **Answer:** P-160 deletes both suites with their verbs, before P-125.
-* [ ] **Question 2 (Test engine):** in-process kit-logic tests may need small helpers in `lib/AAPP/Tests.pm` (fixture text into a temp folder, a call with fed answers). Add them here, or in P-160?
-* [ ] **Question 3 (Flows):** the end-to-end flows of §2.1.3: this list, or fewer?
+* [x] **Question 2 (Test engine):** in-process kit-logic tests may need small helpers in `lib/AAPP/Tests.pm` (fixture text into a temp folder, a call with fed answers). Add them here, or in P-160? **Answer:** here (P-160 is closed), with `commit_with_hooks` (§2.1a).
+* [x] **Question 3 (Flows):** the end-to-end flows of §2.1.3: this list, or fewer? **Answer:** the four lanes, plus one real-hook commit per worktree kind.
+* [x] **Question 4 (Existing Perl tests):** the hooked commits are mostly in tests already in Perl; switch them here, or leave them to P-159? **Answer:** P-159; here only the spike's file.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-15:** After P-160: the bash-sourcing checks call Perl (DEV-4); P-160's measurement; git contract in `t/core/git/*.t`; no commit where text answers; the hook spike (§2.1a, Task 1.2); real-hook commits per worktree kind; Q2–Q4 answered.
 * **2026-11-14:** Q1 answered (P-160 deletes `refine.sh`, `matrix.sh`); takes the three bash-sourcing checks P-160 drops.
 * **2026-11-14:** Redrafted: every bash test in the reshaped form (kit logic in-process, git contract in P-160, few end-to-end flows), the ten plan words included; after P-160.
 * **2026-10-30:** E5b–E5e run in parallel copies of the repository; no plugin restore.
