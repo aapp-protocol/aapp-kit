@@ -113,9 +113,9 @@ sub _trig_stable_branch
     my ($root) = @_;
     my $prot = AAPP::Config::get('aapp.protectedBranches');
     if ( !defined $prot || $prot eq '' ) {
-        my ( $ok, $sym ) = AAPP::Paths::git_capture( '-C', $root, 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD' );
-        chomp $sym if defined $sym;
-        $sym =~ s{^origin/}{} if defined $sym;
+        require AAPP::Git::Refs;
+        my ( undef, $sym ) = AAPP::Git::Refs::remote_head( 'origin', { dir => $root } );
+        $sym =~ s{^origin/}{};
         if ( !defined $sym || $sym eq '' ) {
             my $curr = AAPP::Paths::branch_of($root) // '';
             $sym = $curr eq 'HEAD' ? '' : $curr;
@@ -173,8 +173,8 @@ sub _first_push_done
     my $rmt      = AAPP::Config::get('aapp.remote') || 'origin';
     my $sync_wts = AAPP::Config::get('aapp.syncWorktrees') || 'plans agents githooks';
     my @refs     = map {"refs/remotes/$rmt/$_"} grep { $_ ne '' } split( /\s+/, $sync_wts );
-    require AAPP::State;
-    my $found = AAPP::State::refs_present(@refs);
+    require AAPP::Git::Refs;
+    my ( undef, $found ) = AAPP::Git::Refs::refs_present( \@refs );
     return ( grep { !$found->{$_} } @refs ) ? 0 : 1;
 }
 
@@ -207,8 +207,9 @@ sub _init_files_changed
     my ($root) = @_;
     if ( !exists $init_files_changed{$root} ) {
         my @files = grep { -e "$root/$_" } qw(.gitignore .gitattributes CHANGELOG.md ARCHITECTURE.md);
-        my ( undef, $status ) = @files ? AAPP::Paths::git_capture( '-C', $root, 'status', '--porcelain', '--', @files ) : ( 1, '' );
-        $init_files_changed{$root} = defined $status && $status =~ /\S/ ? 1 : 0;
+        require AAPP::Git::Index;
+        my ( undef, $records ) = @files ? AAPP::Git::Index::status( { paths => \@files, dir => $root } ) : ( RETURN_OK, [] );
+        $init_files_changed{$root} = @{$records} ? 1 : 0;
     }
     return $init_files_changed{$root};
 }

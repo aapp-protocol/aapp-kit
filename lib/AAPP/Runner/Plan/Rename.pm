@@ -10,6 +10,7 @@ use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 use AAPP::Logger ();
 use AAPP::Plan   ();
 use AAPP::State  ();
+use AAPP::Git::Index ();
 use AAPP::Runner::Plan::Draft ();
 
 # Usage     : AAPP::Runner::Plan::Rename->run($id, $new_slug)
@@ -53,7 +54,8 @@ sub run
         AAPP::Logger::print_msg( 'ERROR', "[Plan] current/$new already exists." );
         return RETURN_FAIL;
     }
-    if ( AAPP::Plan::git_out( '-C', $plans, 'status', '--porcelain', '--', "current/$old" ) ne '' ) {
+    my ( undef, $changed ) = AAPP::Git::Index::has_changes( { dir => $plans, paths => ["current/$old"] } );
+    if ($changed) {
         AAPP::Logger::print_msg( 'ERROR', "[Plan] current/$old has uncommitted edits; commit them with 'aapp plan commit $query \"<what changed>\"' first." );
         return RETURN_FAIL;
     }

@@ -14,6 +14,12 @@ use AAPP::JSON   ();
 use AAPP::Logger ();
 use AAPP::Paths  ();
 use AAPP::Plan   ();
+use AAPP::Git           ();
+use AAPP::Git::Refs     ();
+use AAPP::Git::History  ();
+use AAPP::Git::Index    ();
+use AAPP::Git::Worktree ();
+use AAPP::Git::Remote   ();
 
 # The words of 'aapp companion'; with none, list.
 our %ACTIONS = (
@@ -85,15 +91,16 @@ sub add
             }
             return _refuse("Destination '$path' already exists.") if -d $path;
             File::Path::make_path($HOME_DIR);
-            if ( !( AAPP::Paths::git_capture( '-C', $from, 'worktree', 'add', $path, 'HEAD' ) )[0]
-                && !( AAPP::Paths::git_capture( '-C', $from, 'worktree', 'add', $path ) )[0] )
+            if ( ( AAPP::Git::Worktree::worktree_add( $path, 'HEAD', { dir => $from } ) )[0] != RETURN_OK
+                && ( AAPP::Git::Worktree::worktree_add( $path, undef, { dir => $from } ) )[0] != RETURN_OK )
             {
                 return _refuse("Cannot create a worktree of '$source' at '$path'.");
             }
         } else {
             return _refuse("Destination '$path' already exists.") if -d $path;
             File::Path::make_path($HOME_DIR);
-            return _refuse("Cannot clone '$source' into '$path'.") if system( 'git', 'clone', '-q', $source, $path ) != 0;
+            return _refuse( "Cannot clone '$source' into '$path': " . AAPP::Git::last_error() )
+                if ( AAPP::Git::Remote::clone( $source, $path ) )[0] != RETURN_OK;
         }
     }
     AAPP::Config::set( "aapp.companion.$name.path", $path );
@@ -150,7 +157,7 @@ sub push_companion
     my $m = metrics($path);
     return _refuse("'$name' has $m->{dirty} uncommitted changes; commit or stash before push.") if $m->{dirty} > 0;
     return _refuse("'$name' has no configured upstream tracking branch.") if !$m->{upstream};
-    return RETURN_FAIL if system( 'git', '-C', $path, 'push' ) != 0;
+    return RETURN_FAIL if ( AAPP::Git::Remote::push_refs( undef, [], { dir => $path, show => 1 } ) )[0] != RETURN_OK;
     return observed( 'push', $name, git_config("aapp.companion.$name.mode"), $path, $m );
 }
 
@@ -181,7 +188,7 @@ sub remove
         return RETURN_FAIL;
     }
     if ( -d $path ) {
-        if ( $mode ne 'worktree' || !( AAPP::Paths::git_capture( '-C', $path, 'worktree', 'remove', '--force', $path ) )[0] ) {
+        if ( $mode ne 'worktree' || ( AAPP::Git::Worktree::worktree_remove( $path, { force => 1, dir => $path } ) )[0] != RETURN_OK ) {
             File::Path::remove_tree($path);
         }
     }
@@ -235,17 +242,17 @@ sub metrics
 {
     my ($path) = @_;
     my $branch = AAPP::Paths::branch_of($path);
-    my ( undef, $status ) = AAPP::Paths::git_capture( '-C', $path, 'status', '--porcelain' );
-    my ($upstream) = AAPP::Paths::git_capture( '-C', $path, 'rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}' );
+    my ( undef, $status )   = AAPP::Git::Index::status( { dir => $path } );
+    my ( undef, $upstream ) = AAPP::Git::Refs::upstream( { dir => $path } );
     my ( $ahead, $behind ) = ( 0, 0 );
-    if ($upstream) {
-        my ( undef, $counts ) = AAPP::Paths::git_capture( '-C', $path, 'rev-list', '--left-right', '--count', 'HEAD...@{u}' );
-        ( $ahead, $behind ) = ( ( $counts // '' ) =~ /(\d+)\s+(\d+)/ ) ? ( $1, $2 ) : ( 0, 0 );
+    if ( $upstream ne '' ) {
+        my ( undef, $counts ) = AAPP::Git::History::ahead_behind( 'HEAD', '@{u}', { dir => $path } );
+        ( $ahead, $behind ) = @{$counts};
     }
     return {
         branch   => $branch // 'HEAD',
-        dirty    => scalar( grep { $_ ne '' } split( /\n/, $status // '' ) ),
-        upstream => $upstream ? 1 : 0,
+        dirty    => scalar( @{$status} ),
+        upstream => $upstream ne '' ? 1 : 0,
         ahead    => $ahead,
         behind   => $behind,
     };
@@ -288,9 +295,9 @@ sub _unregister
 {
     my ( $name, $path ) = @_;
     my @keep = grep { $_ ne '' && $_ ne $path } AAPP::Config::git_get_all('aapp.allowPath');
-    AAPP::Paths::git_capture( 'config', '--local', '--unset-all', 'aapp.allowPath' );
-    system( 'git', 'config', '--local', '--add', 'aapp.allowPath', $_ ) foreach @keep;
-    AAPP::Paths::git_capture( 'config', '--local', '--unset-all', "aapp.companion.$name.$_" ) foreach qw(path mode);
+    AAPP::Config::unset('aapp.allowPath');
+    AAPP::Config::add( 'aapp.allowPath', $_ ) foreach @keep;
+    AAPP::Config::unset("aapp.companion.$name.$_") foreach qw(path mode);
     return 1;
 }
 
@@ -300,7 +307,7 @@ sub _unregister
 sub _is_repository
 {
     my ($path) = @_;
-    return ( -d $path && ( AAPP::Paths::git_capture( '-C', $path, 'rev-parse', '--git-dir' ) )[0] ) ? 1 : 0;
+    return ( -d $path && ( AAPP::Git::git_dir( { dir => $path } ) )[0] == RETURN_OK ) ? 1 : 0;
 }
 
 # Usage     : my $n = _count($path, $range)
@@ -309,8 +316,8 @@ sub _is_repository
 sub _count
 {
     my ( $path, $range ) = @_;
-    my ( $ok, $n ) = AAPP::Paths::git_capture( '-C', $path, 'rev-list', '--count', $range );
-    return $ok && $n =~ /(\d+)/ ? $1 : 0;
+    my ( undef, $n ) = AAPP::Git::History::count( $range, { dir => $path } );
+    return $n;
 }
 
 # Usage     : my $when = _fetched_at($path)
@@ -319,9 +326,8 @@ sub _count
 sub _fetched_at
 {
     my ($path) = @_;
-    my ( $ok, $dir ) = AAPP::Paths::git_capture( '-C', $path, 'rev-parse', '--git-dir' );
-    return '' if !$ok;
-    $dir = AAPP::Paths::abs_path( $dir =~ s/\s+\z//r, $path );
+    my ( $ok, $dir ) = AAPP::Git::git_dir( { dir => $path } );
+    return '' if $ok != RETURN_OK;
     my $mtime = ( stat("$dir/FETCH_HEAD") )[9] // return '';
     return POSIX::strftime( '%Y-%m-%d %H:%M:%S', localtime($mtime) );
 }

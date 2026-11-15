@@ -18,6 +18,10 @@ use AAPP::Constants qw(RETURN_OK RETURN_FAIL DEFAULT_TEMPLATE_SYNC DEFAULT_AI_AT
     DEFAULT_QUARANTINE_IGNORED DEFAULT_FIRST_PLAN_ID DEFAULT_DEV_BRANCHES DEFAULT_UPSTREAM_URL);
 use AAPP::JSON  ();
 use AAPP::Paths ();
+use AAPP::Git           ();
+use AAPP::Git::Refs     ();
+use AAPP::Git::Index    ();
+use AAPP::Git::Worktree ();
 
 # The template sync modes (P-25); anything else reads as the default.
 our @SYNC_MODES = qw(safe strict manual);
@@ -49,8 +53,13 @@ our $KIT_WRAPPER_RE = qr/^# Git .+ Hook \(Project Master Entrypoint\)$/m;
 # The line of templates/pre-commit after which a project adds its own checks; they are kept.
 our $PROJECT_CHECKS_RE = qr/^# 2\. Project-Specific Checks\b.*$/m;
 
-# The path a hook wiring line resolves the primary checkout's .githooks by.
-our $HOOK_DIR_SH = '"$(cd "$(git rev-parse --git-common-dir 2>/dev/null || echo .git)/.." && pwd)/.githooks';
+# The folder a wiring line in .githooks/<hook> finds its engine in: its own (git starts a hook by a
+# path with a '/'); no process starts.
+our $HOOK_DIR_SH = '"${0%/*}';
+
+# The line a hook outside .githooks runs the engine by: git runs hooks at the top level, and the
+# kit's worktrees link .githooks there.
+our $WIRING_HINT = '"./.githooks/aapp-pre-commit" || exit 1';
 
 # The protocol block markers of a managed document.
 our $BLOCK_START_RE = qr/^[ \t]*<!-- AAPP-PROTOCOL:START/m;
@@ -126,9 +135,8 @@ sub _context
     my $p = AAPP::Paths::resolve();
     my ( $git_dir, $common ) = ( $p->{git_dir} // '', $p->{common_dir} // '' );
     if ( !defined $p->{root} || ( Cwd::realpath( $p->{root} ) // '' ) ne $phys_root ) {
-        ( undef, $git_dir ) = AAPP::Paths::git_capture( '-C', $root, 'rev-parse', '--absolute-git-dir', '--path-format=absolute', '--git-common-dir' );
-        ( $git_dir, $common ) = split( /\n/, $git_dir // '' );
-        ( $git_dir, $common ) = ( $git_dir // '', $common // '' );
+        ( undef, $git_dir ) = AAPP::Git::git_dir( { dir => $root } );
+        ( undef, $common )  = AAPP::Git::common_dir( { dir => $root } );
     }
     if ( $git_dir ne '' && $common ne '' && Cwd::realpath($git_dir) ne Cwd::realpath($common) ) {
         print "❌ Error: '$root' is a linked worktree, not the main working tree.\n   Run this script from the main working tree root.\n";
@@ -275,48 +283,17 @@ sub mount_worktree
         print "❌ Error: '$dir' exists as a normal directory, not an AAPP worktree.\n   Move or remove '$dir' before running aapp init.\n";
         return 0;
     }
-    my @add;
-    require AAPP::State;
-    my $found = AAPP::State::refs_present( "refs/heads/$branch", "refs/remotes/origin/$branch" );
-    if ( $found->{"refs/heads/$branch"} ) {
-        print "ℹ️  Local branch '$branch' exists. Mounting worktree at '$dir'...\n";
-        @add = ( $dir, $branch );
-    } elsif ( $found->{"refs/remotes/origin/$branch"} ) {
-        print "🌐 Remote branch 'origin/$branch' detected. Mounting and tracking at '$dir'...\n";
-        @add = ( '--track', '-b', $branch, $dir, "origin/$branch" );
-    } else {
-        print "📦 Creating isolated '$branch' orphan branch...\n";
-        if ( _git_has_orphan_worktrees() ) {
-            @add = ( '--orphan', '-b', $branch, $dir );
-        } else {
-            my ( undef, $tree ) = AAPP::Paths::git_capture( 'hash-object', '-t', 'tree', '/dev/null' );
-            chomp $tree;
-            my ( $ok, $commit ) = AAPP::Paths::git_capture( 'commit-tree', $tree, '-m', "chore: initialize orphan $branch branch" );
-            chomp $commit;
-            if ( !$ok || !( AAPP::Paths::git_capture( 'branch', $branch, $commit ) )[0] ) {
-                return _fail("Cannot create the orphan branch '$branch'.");
-            }
-            @add = ( $dir, $branch );
-        }
+    my ( $rc, $how ) = AAPP::Git::Worktree::mount_orphan( $dir, $branch );
+    if ( $rc != RETURN_OK ) {
+        return _fail( "Cannot mount '$branch' at '$dir': " . AAPP::Git::last_error() );
     }
-    if ( system( 'git', 'worktree', 'add', '--quiet', @add ) != 0 ) {
-        return _fail("Cannot mount '$branch' at '$dir'.");
-    }
+    my %said = (
+        local  => "ℹ️  Local branch '$branch' exists. Mounted worktree at '$dir'.",
+        origin => "🌐 Remote branch 'origin/$branch' detected. Mounted and tracking at '$dir'.",
+        orphan => "📦 Created isolated '$branch' orphan branch, mounted at '$dir'.",
+    );
+    print "$said{$how}\n" if $said{$how};
     return 1;
-}
-
-# Usage     : if ( _git_has_orphan_worktrees() ) { ... }
-# Purpose   : Tells whether this git's 'worktree add' takes --orphan (git 2.42 and later).
-# Returns   : 1 or 0.
-my $has_orphan_worktrees;
-
-sub _git_has_orphan_worktrees
-{
-    if ( !defined $has_orphan_worktrees ) {
-        my ( undef, $help ) = AAPP::Paths::git_capture( 'worktree', 'add', '-h' );
-        $has_orphan_worktrees = index( $help, '--orphan' ) >= 0 ? 1 : 0;
-    }
-    return $has_orphan_worktrees;
 }
 
 # Usage     : _commit_worktree($dir, $message)
@@ -326,11 +303,10 @@ sub _git_has_orphan_worktrees
 sub _commit_worktree
 {
     my ( $dir, $message ) = @_;
-    AAPP::Paths::git_capture( '-C', $dir, 'add', '.' );
-    local $ENV{LC_ALL} = 'C';    # "nothing to commit" is read in English
-    my ( $ok, $out ) = AAPP::Paths::git_capture( '-C', $dir, 'commit', '-m', $message, '--no-verify', '--quiet' );
-    if ( !$ok && ( $out // '' ) !~ /^nothing to commit/m ) {
-        print STDERR "⚠️  [Init] Could not commit '$dir' ($message); commit it by hand.\n";
+    my ($staged) = AAPP::Git::Index::stage( ['.'], { dir => $dir } );
+    my ($ok) = $staged == RETURN_OK ? AAPP::Git::Index::commit( $message, { dir => $dir, hooks => 0, nothing_ok => 1, id => 0 } ) : (RETURN_FAIL);
+    if ( $ok != RETURN_OK ) {
+        print STDERR "⚠️  [Init] Could not commit '$dir' ($message); commit it by hand: " . AAPP::Git::last_error() . "\n";
     }
     return 1;
 }
@@ -755,9 +731,12 @@ sub _sync_claude_settings
         print "🛡️  Wrote $canon (bridged to $bridge) - writes outside the Blast Radius are now refused.\n";
     }
     merge_guard($canon) or return 0;
-    if ( ( AAPP::Paths::git_capture( 'ls-files', '--error-unmatch', $bridge ) )[0] ) {
-        AAPP::Paths::git_capture( 'rm', '--cached', $bridge );
-        print "ℹ️  Untracked $bridge from git index (migrated to $canon; ignored via .gitignore).\n";
+    if ( ( AAPP::Git::Index::is_tracked($bridge) )[1] ) {
+        if ( ( AAPP::Git::Index::untrack( [$bridge] ) )[0] == RETURN_OK ) {
+            print "ℹ️  Untracked $bridge from git index (migrated to $canon; ignored via .gitignore).\n";
+        } else {
+            print STDERR "⚠️  [Init] Could not untrack $bridge: " . AAPP::Git::last_error() . "\n";
+        }
     }
     unlink($bridge) if -e $bridge || -l $bridge;
     symlink( "../$canon", $bridge );
@@ -913,7 +892,7 @@ sub _report
         }
         print "   Git config was left untouched. To wire AAPP blast-radius checks into your existing hook,\n";
         print "   add this subprocess call to your pre-commit script:\n\n";
-        print "     \"\$(cd \"\$(git rev-parse --git-common-dir 2>/dev/null || echo .git)/..\" && pwd)/.githooks/aapp-pre-commit\" || exit 1\n\n";
+        print "     $WIRING_HINT\n\n";
     }
     my @allow = grep { $_ ne '' } AAPP::Config::git_get_all('aapp.allowPath');
     print "\n✨ Multi-Orphan Worktree Setup Complete!\n";
@@ -933,9 +912,8 @@ sub _report
     print "➡️  Next plan ID:       P-" . ( _git_config('aapp.planId') // DEFAULT_FIRST_PLAN_ID ) . " (aapp.planId)\n";
     my $issue = _git_config('aapp.issueId');
     print defined $issue ? "➡️  Next issue ID:      #$issue (aapp.issueId)\n" : "➡️  Next issue ID:      seeded from the ledgers on first 'aapp issue log'\n";
-    require AAPP::State;
-    my @dev   = split( ' ', DEFAULT_DEV_BRANCHES );
-    my $found = AAPP::State::refs_present( map { ( "refs/heads/$_", "refs/remotes/origin/$_" ) } @dev );
+    my @dev = split( ' ', DEFAULT_DEV_BRANCHES );
+    my ( undef, $found ) = AAPP::Git::Refs::refs_present( [ map { ( "refs/heads/$_", "refs/remotes/origin/$_" ) } @dev ] );
     my $dual  = grep { $found->{"refs/heads/$_"} || $found->{"refs/remotes/origin/$_"} } @dev;
     print $dual ? "➡️  Branch topology:     Dual-Branch (Stable/Edge guard active)\n" : "➡️  Branch topology:     Trunk-based ($c->{branch})\n";
     print "\n🚀 Next Steps — Experience Your First AAPP Loop:\n";

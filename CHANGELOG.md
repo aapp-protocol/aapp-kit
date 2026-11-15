@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Every git call of the kit goes through one module, `AAPP::Git`; the `aapp` entry is Perl; `aapp refine` and `aapp matrix` are gone (their successor words are in `aapp help`) (`P-160`)
 - the read-only and plan lifecycle verbs are tested in Perl (`t/verb/*.t`) through their Perl functions on fixtures built once per file, verified via byte-offset event slicing and dual-channel assertions per test salvage RFC and matrix (`P-134`)
 - the rest of the kit asks git through the kit's accessors: settings, refs, branches, remotes and worktree paths without a git call each (`P-157`)
 - the kit's commands and hooks ask git once per question: settings from the config cache, paths derived from the repository's directories, branches, staged files and file states in one call each; plans commits decorate in Perl (`P-155`)

@@ -1,268 +1,241 @@
-#!/usr/bin/env bash
+#!/usr/bin/env perl
 # ==============================================================================
 # Asymmetric Agent Planning Protocol (AAPP CLI)
 #
-# Primary executable and dispatcher.
+# The entry: finds the kit, exports where it is, and runs the command through AAPP::Runner;
+# an unknown command may be an action plugin in .agents/skills/<command>/.
 # ==============================================================================
-set -e
+use strict;
+use warnings;
+use utf8;
+use v5.26;
 
+use Cwd            ();
+use File::Basename ();
+use File::Spec     ();
+
+# The commands that run outside a repository: terminal output or machine-level installers.
+our @OUTSIDE_REPO = qw(version -v --version help -h --help install upgrade update uninstall develop);
+
+# The commands a plugin step may run: they only read (P-77). A pattern matches "<command> <word>".
+our @PLUGIN_STEP_READS = (
+    qr/^(?:status|plan-status|plugins|plugin-status|hooks|hook-status) /,
+    qr/^(?:version|-v|--version|help|-h|--help) /,
+    qr/^(?:plan status|issue list|note show|companion list|companion status)$/,
+);
+
+# The words that ask for a command's help: `aapp <command> help` is `aapp help <command>` (P-87).
+our @HELP_WORDS = qw(help -h --help);
+
+exit main(@ARGV);
+
+# Usage     : exit main(@ARGV)
+# Purpose   : Finds the kit, exports its paths, then answers help, asserts the repository, applies the
+#             plugin-step gate and runs the command: a Runner module or an action plugin.
+# Returns   : The exit code (a Runner command exits itself).
+sub main
+{
+    my @args = @_;
+    binmode( $_, ':utf8' ) for ( \*STDOUT, \*STDERR );
+    my $version = kit_version();
+    my ( $base, $runtime ) = find_kit();
+    return no_kit( $version, $args[0] // '' ) if !defined $base;
+    unshift @INC, "$base/lib";
+    my $script_dir = script_dir();
+    $ENV{AAPP_VERSION}    = $version;
+    $ENV{AAPP_BASE}       = $base;
+    $ENV{AAPP_LIB}        = "$base/lib";
+    $ENV{AAPP_TEMPLATES}  = "$base/templates";
+    $ENV{AAPP_RUNTIME}    = $runtime;
+    $ENV{AAPP_SCRIPT_DIR} = $script_dir;
+    require AAPP::Constants;
+    require AAPP::Git;
+    require AAPP::Runner;
+    require AAPP::Runner::Plan;
+    my $cmd = shift(@args) // 'help';
+
+    if ( !grep { $_ eq $cmd } @HELP_WORDS ) {
+        my $asks = @args && grep { $_ eq $args[0] } @HELP_WORDS;
+        my $full = @args == 2 && $args[1] eq 'full';
+        if ( $asks && ( @args == 1 || $full ) && known_topic( $base, $cmd ) ) {
+            return run_perl( 'help', $cmd, $full ? 'full' : () );
+        }
+    }
+
+    if ( !grep { $_ eq $cmd } @OUTSIDE_REPO ) {
+        my $root = repo_root();
+        if ( !defined $root ) {
+            print STDERR "❌ Error: 'aapp $cmd' must be run inside a Git repository.\n";
+            return 1;
+        }
+        $ENV{REPO_ROOT} = $ENV{AAPP_REPO_ROOT} = $root;
+    }
+
+    if ( ( $ENV{AAPP_PLUGIN_STEP} // '' ) ne '' ) {
+        my $line = $cmd . ' ' . ( $args[0] // '' );
+        if ( !grep { $line =~ $_ } @PLUGIN_STEP_READS ) {
+            my $shown = $cmd . ( @args ? " $args[0]" : '' );
+            print STDERR "❌ [Plugin] 'aapp $shown' changes the project and cannot run during a plugin step ($ENV{AAPP_PLUGIN_STEP}).\n";
+            print STDERR "   Write the command to the do list instead; the kit runs it after the step:\n";
+            print STDERR "     echo '$shown …' >> \"\$AAPP_PLUGIN_DO\"\n";
+            return 1;
+        }
+    }
+
+    if ( my $word = AAPP::Runner::Plan::short_form($cmd) ) {
+        ( $cmd, @args ) = ( 'plan', $word, @args );
+    }
+    $cmd = 'upgrade' if $cmd eq 'update';
+    $cmd = 'version' if $cmd eq '-v' || $cmd eq '--version';
+    $cmd = 'help'    if $cmd eq '-h' || $cmd eq '--help';
+
+    return run_perl( $cmd, @args ) if runner_module( $base, $cmd );
+    return run_plugin( $cmd, @args );
+}
+
+# Usage     : my $version = kit_version()
+# Purpose   : The kit's version: the AAPP_VERSION line below __DATA__, the line the release hook stamps.
+# Returns   : The version text, or '' when the line is missing.
+sub kit_version
+{
+    my $text = do { local $/; <DATA> } // '';
+    close(DATA);
+    return $text =~ /^AAPP_VERSION="([^"]*)"$/m ? $1 : '';
+}
+
+# Usage     : my $dir = script_dir()
+# Purpose   : The folder this aapp was started from, its links not followed: an installed copy's bin folder.
+# Returns   : The absolute folder.
+sub script_dir
+{
+    return File::Spec->rel2abs( File::Basename::dirname($0) );
+}
+
+# Usage     : my ($base, $runtime) = find_kit()
+# Purpose   : The kit to run: the folder aapp was started from when it holds one (a clone, 'local'), else
+#             the installed kit (<data home>/aapp-kit, 'installed'), else the folder of aapp's real path.
+# Returns   : The kit folder and its runtime; an empty list when no kit is found.
+sub find_kit
+{
+    my $here = script_dir();
+    return ( $here, 'local' ) if is_kit($here);
+    my $data = $ENV{XDG_DATA_HOME};
+    if ( !defined $data || $data eq '' ) {
+        my $home = $ENV{HOME};
+        $home = $ENV{USERPROFILE} if ( !defined $home || $home eq '' ) && $^O eq 'MSWin32';
+        $data = "$home/.local/share" if defined $home && $home ne '';
+    }
+    return ( "$data/aapp-kit", 'installed' ) if defined $data && $data ne '' && is_kit("$data/aapp-kit");
+    my $real = Cwd::realpath($0);
+    my $dir  = defined $real ? File::Basename::dirname($real) : undef;
+    return ( $dir, 'local' ) if is_kit($dir);
+    return;
+}
+
+# Usage     : if (is_kit($dir)) { ... }
+# Purpose   : Tells whether a folder holds a kit: templates/pre-commit, templates/AGENTS.md and the Perl runner.
+# Returns   : 1 or 0.
+sub is_kit
+{
+    my ($dir) = @_;
+    return 0 if !defined $dir;
+    return ( -f "$dir/templates/pre-commit" && -f "$dir/templates/AGENTS.md" && -r "$dir/lib/AAPP/Runner.pm" ) ? 1 : 0;
+}
+
+# Usage     : return no_kit($version, $cmd)
+# Purpose   : Without a kit only the version and a pointer to the installer can be printed.
+# Returns   : 0 for version and help, else 1 after the error lines.
+sub no_kit
+{
+    my ( $version, $cmd ) = @_;
+    if ( grep { $_ eq $cmd } qw(version -v --version) ) {
+        print "aapp version $version\n";
+        return 0;
+    }
+    if ( grep { $_ eq $cmd } @HELP_WORDS ) {
+        print "AAPP v$version (templates not found locally).\n";
+        print "Run 'git clone https://github.com/aapp-protocol/aapp-kit.git && ./aapp-kit/aapp install'\n";
+        return 0;
+    }
+    my $data = ( $ENV{XDG_DATA_HOME} // '' ) ne '' ? $ENV{XDG_DATA_HOME} : ( $ENV{HOME} // '' ) . '/.local/share';
+    print "❌ Error: AAPP shared libraries not found.\n   Looked in:\n";
+    print '     • ' . script_dir() . "/lib\n     • $data/aapp-kit/lib\n\n";
+    print "   To install AAPP globally on this system, run:\n";
+    print "     git clone https://github.com/aapp-protocol/aapp-kit.git\n     ./aapp-kit/aapp install\n\n";
+    return 1;
+}
+
+# Usage     : if (known_topic($base, $cmd)) { ... }
+# Purpose   : Tells whether help knows the command: a row of lib/verbs.tsv or a skill in .agents/skills/.
+# Returns   : 1 or 0.
+sub known_topic
+{
+    my ( $base, $cmd ) = @_;
+    if ( open( my $fh, '<:encoding(UTF-8)', "$base/lib/verbs.tsv" ) ) {
+        while ( my $line = <$fh> ) {
+            return 1 if index( $line, "$cmd\t" ) == 0;
+        }
+        close($fh);
+    }
+    my $root = repo_root();
+    return ( defined $root && -d "$root/.agents/skills/$cmd" ) ? 1 : 0;
+}
+
+# Usage     : my $root = repo_root()
+# Purpose   : The top level of the repository the current folder is in.
+# Returns   : The folder, or undef outside a repository.
+sub repo_root
+{
+    my ( $ok, $root ) = AAPP::Git::toplevel();
+    return $ok == AAPP::Constants::RETURN_OK() ? $root : undef;
+}
+
+# Usage     : if (runner_module($base, $cmd)) { ... }
+# Purpose   : Tells whether a command has its module: lib/AAPP/Runner/<Name>.pm ('hook-run' -> HookRun).
+# Returns   : 1 or 0.
+sub runner_module
+{
+    my ( $base, $cmd ) = @_;
+    return 0 if $cmd !~ /^[a-z][a-z0-9-]*$/;
+    my $module = join( '', map {ucfirst} split( /-/, $cmd ) );
+    return -f "$base/lib/AAPP/Runner/$module.pm" ? 1 : 0;
+}
+
+# Usage     : run_perl($cmd, @args)
+# Purpose   : Runs a command through AAPP::Runner, its input and arguments as UTF-8.
+# Returns   : Does not return (AAPP::Runner::run exits).
+sub run_perl
+{
+    my (@argv) = @_;
+    binmode( STDIN, ':utf8' );
+    utf8::decode($_) for @argv;
+    AAPP::Runner::run(@argv);
+    return 1;
+}
+
+# Usage     : return run_plugin($cmd, @args)
+# Purpose   : Runs the action plugin .agents/skills/<command>/ of the repository; a command that is
+#             none, or a sample, is unknown and gets the catalog.
+# Returns   : Does not return when the plugin starts; 127 for a sample; 1 for an unknown command.
+sub run_plugin
+{
+    my ( $cmd, @args ) = @_;
+    return 127 if $cmd =~ /\.sample$/;
+    my $root = repo_root();
+    if ( defined $root && $cmd =~ m{^[^/]+$} && -d "$root/.agents/skills/$cmd" ) {
+        require AAPP::HookDispatcher;
+        my $entry = AAPP::HookDispatcher::resolve_plugin_entrypoint( "$root/.agents/skills/$cmd", $cmd );
+        if ( defined $entry && $entry ne '' && -x $entry ) {
+            $ENV{REPO_ROOT} = $ENV{AAPP_REPO_ROOT} = $root;
+            exec( $entry, @args ) or print STDERR "❌ Error: cannot start '$entry': $!\n";
+            return 1;
+        }
+    }
+    print "❌ Unknown command: '$cmd'\n\n";
+    require AAPP::Runner::Help;
+    AAPP::Runner::Help->run();
+    return 1;
+}
+
+__DATA__
 AAPP_VERSION="0.9.0"
-AAPP_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-
-# ------------------------------------------------------------------------------
-# 1. Base Resolution (Templates & Libraries)
-# ------------------------------------------------------------------------------
-has_kit_signature() {
-    local dir="$1"
-    [ -d "$dir/templates" ] && \
-    [ -f "$dir/templates/pre-commit" ] && \
-    [ -f "$dir/templates/AGENTS.md" ] && \
-    [ -d "$dir/lib" ] && \
-    [ -f "$dir/lib/cmd_init.sh" ]
-}
-
-is_safe_to_consume_kit_dir() {
-    local dir="$1"
-
-    [ ! -d "$dir" ] && return 1
-
-    case "$(basename "$dir")" in
-        aapp-develop-kit|agent-planning-kit)
-            return 1
-            ;;
-    esac
-
-    if ! has_kit_signature "$dir"; then
-        return 1
-    fi
-
-    local item base
-    for item in "$dir"/* "$dir"/.*; do
-        [ ! -e "$item" ] && [ ! -L "$item" ] && continue
-        base="$(basename "$item")"
-        case "$base" in
-            .|..) continue ;;
-            aapp|lib|templates|tests|examples|scripts) continue ;;
-            README*|MANUAL*|CHEATSHEET*|CHANGELOG*|LICENSE*|COPYING*|CODEMAP*|ARCHITECTURE*) continue ;;
-            .git*|.agents|.plans|.githooks|.claude|.cursor|.gemini|.github) continue ;;
-            *)
-                return 1
-                ;;
-        esac
-    done
-
-    if [ -d "$dir/.git" ] || git -C "$dir" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-        local git_status
-        git_status="$(git -C "$dir" status --porcelain 2>/dev/null || true)"
-        if [ -n "$git_status" ]; then
-            return 1
-        fi
-    fi
-
-    return 0
-}
-
-if has_kit_signature "$AAPP_SCRIPT_DIR"; then
-    AAPP_BASE="$AAPP_SCRIPT_DIR"
-    AAPP_RUNTIME="local"
-elif [ -n "${XDG_DATA_HOME:-}" ] && has_kit_signature "$XDG_DATA_HOME/aapp-kit"; then
-    AAPP_BASE="$XDG_DATA_HOME/aapp-kit"
-    AAPP_RUNTIME="installed"
-elif [ -d "$HOME/.local/share/aapp-kit" ] && has_kit_signature "$HOME/.local/share/aapp-kit"; then
-    AAPP_BASE="$HOME/.local/share/aapp-kit"
-    AAPP_RUNTIME="installed"
-else
-    # Allow version and help without full libraries if needed
-    case "${1:-}" in
-        version|-v|--version)
-            echo "aapp version $AAPP_VERSION"
-            exit 0
-            ;;
-        help|-h|--help)
-            echo "AAPP v$AAPP_VERSION (templates not found locally)."
-            echo "Run 'git clone https://github.com/aapp-protocol/aapp-kit.git && ./aapp-kit/aapp install'"
-            exit 0
-            ;;
-    esac
-
-    echo "❌ Error: AAPP shared libraries not found."
-    echo "   Looked in:"
-    echo "     • $AAPP_SCRIPT_DIR/lib"
-    echo "     • ${XDG_DATA_HOME:-$HOME/.local/share}/aapp-kit/lib"
-    echo ""
-    echo "   To install AAPP globally on this system, run:"
-    echo "     git clone https://github.com/aapp-protocol/aapp-kit.git"
-    echo "     ./aapp-kit/aapp install"
-    echo ""
-    exit 1
-fi
-
-AAPP_LIB="$AAPP_BASE/lib"
-AAPP_TEMPLATES="$AAPP_BASE/templates"
-
-export AAPP_VERSION AAPP_BASE AAPP_LIB AAPP_TEMPLATES AAPP_RUNTIME AAPP_SCRIPT_DIR
-
-# ------------------------------------------------------------------------------
-# 2. Command Dispatcher
-# ------------------------------------------------------------------------------
-CMD="${1:-help}"
-shift || true
-
-# `aapp <verb> help` is `aapp help <verb>` (P-87): answered here, so no verb
-# takes the word as a slug, an id or a reason. Also routes action plugins (P-95).
-# While AAPP verbs strictly reject dash-flags, catching -h and --help here
-# routes to help before verbs consume them as positional data (e.g. commit messages).
-case "${1:-}" in
-    help|-h|--help)
-        HELP_FULL=""
-        if [ "$#" -eq 2 ] && [ "${2:-}" = "full" ]; then
-            HELP_FULL="full"
-        fi
-        if { [ "$#" -eq 1 ] || [ -n "$HELP_FULL" ]; } && \
-           [ "$CMD" != "help" ] && [ "$CMD" != "-h" ] && [ "$CMD" != "--help" ]; then
-            CWD_GIT_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || true)"
-            if grep -q "^$CMD$(printf '\t')" "$AAPP_LIB/verbs.tsv" 2>/dev/null || \
-               { [ -n "$CWD_GIT_ROOT" ] && [ -d "$CWD_GIT_ROOT/.agents/skills/$CMD" ]; }; then
-                source "$AAPP_LIB/cmd_help.sh" "$CMD" ${HELP_FULL:+"$HELP_FULL"}
-                exit 0
-            fi
-        fi
-        ;;
-esac
-
-# ------------------------------------------------------------------------------
-# 2a. Repository Root Assertion (P-33)
-#
-# Operational verbs require a Git repository. Asserting once here — rather than
-# re-deriving REPO_ROOT in every sourced subcommand with a silent `|| pwd`
-# fallback — means a non-repo invocation fails closed with a diagnostic instead
-# of quietly treating $PWD as the repository root.
-# ------------------------------------------------------------------------------
-case "$CMD" in
-    version|-v|--version|help|-h|--help|install|upgrade|update|uninstall|develop)
-        # Exempt: pure terminal output or machine-level installers
-        ;;
-    *)
-        if ! REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)"; then
-            echo "❌ Error: 'aapp $CMD' must be run inside a Git repository." >&2
-            exit 1
-        fi
-        AAPP_REPO_ROOT="$REPO_ROOT"
-        export REPO_ROOT AAPP_REPO_ROOT
-        ;;
-esac
-
-# ------------------------------------------------------------------------------
-# 2b. Plugin step (P-77)
-#
-# A supported plugin is called during a step of a verb that holds its lock and
-# may be mid-commit. A verb that changes the project, run from inside that step,
-# is refused: the plugin writes the command to its `do` list and the kit runs it
-# once the step is over. Verbs that only read are let through.
-# ------------------------------------------------------------------------------
-if [ -n "${AAPP_PLUGIN_STEP:-}" ]; then
-    case "$CMD ${1:-}" in
-        "status "*|"plan-status "*|"plugins "*|"plugin-status "*|"hooks "*|"hook-status "*) ;;
-        "version "*|"-v "*|"--version "*|"help "*|"-h "*|"--help "*) ;;
-        "issue list"|"note show"|"matrix check"|"companion list"|"companion status"*) ;;
-        *)
-            echo "❌ [Plugin] 'aapp $CMD${1:+ $1}' changes the project and cannot run during a plugin step ($AAPP_PLUGIN_STEP)." >&2
-            echo "   Write the command to the do list instead; the kit runs it after the step:" >&2
-            echo "     echo '$CMD${1:+ $1} …' >> \"\$AAPP_PLUGIN_DO\"" >&2
-            exit 1
-            ;;
-    esac
-fi
-
-# ------------------------------------------------------------------------------
-# 2c. Ported verbs (P-111)
-#
-# A command with a Perl module (lib/AAPP/Runner/<Name>.pm, `plan-status` -> PlanStatus)
-# runs in Perl through AAPP::Runner; every other verb runs in bash below.
-# The plan lifecycle verbs are words of the plan noun (P-119): `aapp plan <word>`.
-# ------------------------------------------------------------------------------
-case "$CMD" in
-    plan-status) CMD=plan; set -- status "$@" ;;
-    update) CMD=upgrade ;;
-    draft|tdd|freeze|start|freeze-start|done|active) set -- "$CMD" "$@"; CMD=plan ;;
-esac
-case "$CMD" in
-    [a-z]*)
-        case "$CMD" in
-            *[!a-z0-9-]*) ;;
-            *)
-                AAPP_VERB_MODULE="$(printf '%s' "$CMD" | awk -F'-' '{ for (i = 1; i <= NF; i++) $i = toupper(substr($i, 1, 1)) substr($i, 2); print }' OFS='')"
-                if [ -f "$AAPP_LIB/AAPP/Runner/$AAPP_VERB_MODULE.pm" ]; then
-                    exec perl -CSA -I"$AAPP_LIB" -MAAPP::Runner -e 'AAPP::Runner::run(@ARGV)' -- "$CMD" "$@"
-                fi
-                ;;
-        esac
-        ;;
-esac
-
-case "$CMD" in
-    status)
-        source "$AAPP_LIB/cmd_status.sh" "$@"
-        ;;
-    ai)
-        source "$AAPP_LIB/cmd_ai.sh" "$@"
-        ;;
-    commit)
-        source "$AAPP_LIB/cmd_commit.sh"
-        cmd_commit "$@"
-        ;;
-    note)
-        source "$AAPP_LIB/cmd_note.sh"
-        cmd_note "$@"
-        ;;
-    issue)
-        source "$AAPP_LIB/cmd_issue.sh"
-        cmd_issue "$@"
-        ;;
-    offline)
-        source "$AAPP_LIB/cmd_offline.sh"
-        cmd_offline "$@"
-        ;;
-    draft|refine|freeze-start|start|freeze|done|plan|active|plan-status|tdd)
-        source "$AAPP_LIB/cmd_plan.sh" "$CMD" "$@"
-        ;;
-    matrix)
-        source "$AAPP_LIB/cmd_matrix.sh" "$@"
-        ;;
-    version|-v|--version)
-        echo "aapp version $AAPP_VERSION"
-        exit 0
-        ;;
-    help|-h|--help)
-        source "$AAPP_LIB/cmd_help.sh" "$@"
-        exit 0
-        ;;
-    *)
-        # Action Plugin Fallthrough (.agents/skills/$CMD/)
-        case "$CMD" in
-            *.sample) exit 127 ;; # Do not execute sample plugins directly
-        esac
-        CWD_GIT_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || true)"
-        if [ -n "$CWD_GIT_ROOT" ] && [ -d "$CWD_GIT_ROOT/.agents/skills/$CMD" ]; then
-            PLUGIN_DIR="$CWD_GIT_ROOT/.agents/skills/$CMD"
-            CANDIDATE=""
-            if command -v resolve_plugin_entrypoint >/dev/null 2>&1; then
-                CANDIDATE="$(resolve_plugin_entrypoint "$PLUGIN_DIR" "$CMD" || true)"
-            elif [ -f "$AAPP_LIB/hook_dispatcher.sh" ]; then
-                # shellcheck source=/dev/null
-                source "$AAPP_LIB/hook_dispatcher.sh"
-                CANDIDATE="$(resolve_plugin_entrypoint "$PLUGIN_DIR" "$CMD" || true)"
-            fi
-            if [ -n "$CANDIDATE" ] && [ -x "$CANDIDATE" ]; then
-                export AAPP_REPO_ROOT="$CWD_GIT_ROOT"
-                export REPO_ROOT="$CWD_GIT_ROOT"
-                exec "$CANDIDATE" "$@"
-            fi
-        fi
-
-        echo "❌ Unknown command: '$CMD'"
-        echo ""
-        source "$AAPP_LIB/cmd_help.sh"
-        exit 1
-        ;;
-esac

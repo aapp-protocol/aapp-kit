@@ -11,6 +11,7 @@ use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 use AAPP::Logger ();
 use AAPP::Plan   ();
 use AAPP::State  ();
+use AAPP::Git::Index ();
 
 our $USAGE = 'aapp plan commit <id> "<what changed>"';
 
@@ -41,7 +42,8 @@ sub run
     }
     my $rel   = 'current/' . File::Basename::basename($pf);
     my $plans = AAPP::State::plans_root();
-    if ( AAPP::Plan::git_out( '-C', $plans, 'status', '--porcelain', '--', $rel ) eq '' ) {
+    my ( undef, $changed ) = AAPP::Git::Index::has_changes( { dir => $plans, paths => [$rel] } );
+    if ( !$changed ) {
         AAPP::Logger::print_msg( 'ERROR', "[Plan] Nothing to commit: $rel has no changes." );
         return RETURN_FAIL;
     }
@@ -82,7 +84,8 @@ sub locked_change
         }
         return $where;
     };
-    foreach my $line ( split( /\n/, AAPP::Plan::git_out( '-C', $plans, 'diff', '-U0', 'HEAD', '--', $rel ) ) ) {
+    my ( undef, $diff ) = AAPP::Git::Index::diff_text( { dir => $plans, against => 'HEAD', unified => 0, paths => [$rel] } );
+    foreach my $line ( split( /\n/, $diff ) ) {
         if ( $line =~ /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/ ) {
             if ( defined $at ) {
                 my $bad = $check->();

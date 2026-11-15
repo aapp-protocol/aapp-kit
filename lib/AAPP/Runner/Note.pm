@@ -295,8 +295,8 @@ sub stripspace_bytes
 # Returns   : The list, in @REFS order.
 sub local_refs
 {
-    require AAPP::State;
-    my $found = AAPP::State::refs_present(@REFS);
+    require AAPP::Git::Refs;
+    my ( undef, $found ) = AAPP::Git::Refs::refs_present( [@REFS] );
     return grep { $found->{$_} } @REFS;
 }
 
@@ -318,7 +318,8 @@ sub push_notes
         return RETURN_OK;
     }
     say_lines("🚀 Pushing notes to '$remote' (@refs)...");
-    if ( system( 'git', 'push', $remote, @refs ) != 0 ) {
+    require AAPP::Git::Remote;
+    if ( ( AAPP::Git::Remote::push_refs( $remote, \@refs, { show => 1 } ) )[0] != RETURN_OK ) {
         return RETURN_ERROR;
     }
     say_lines('✨ Notes pushed successfully.');
@@ -340,28 +341,36 @@ sub pull_notes
         return RETURN_FAIL;
     }
     say_lines("📥 Fetching notes from '$remote'...");
-    AAPP::Paths::git_capture( 'fetch', $remote, "+refs/notes/commits:refs/notes/remote/$remote/commits", "+refs/notes/ai:refs/notes/remote/$remote/ai" );
+    require AAPP::Git::Refs;
+    require AAPP::Git::History;
+    require AAPP::Git::Remote;
+    # A remote without one of the notes refs is no failure: what it has is merged below.
+    my ($fetched) = AAPP::Git::Remote::fetch( $remote, [ "+refs/notes/commits:refs/notes/remote/$remote/commits", "+refs/notes/ai:refs/notes/remote/$remote/ai" ] );
+    AAPP::Logger::print_msg( 'WARN', "Fetching notes from '$remote': " . AAPP::Git::last_error() ) if $fetched != RETURN_OK;
     my @merged;
     foreach my $name (qw(commits ai)) {
         my $theirs = "refs/notes/remote/$remote/$name";
-        my ( $has, $sha ) = AAPP::Paths::git_capture( 'rev-parse', '--verify', '--quiet', $theirs );
-        next if !$has;
+        my ( $has, $sha ) = AAPP::Git::Refs::rev($theirs);
+        next if $has != RETURN_OK;
         my $ours = "refs/notes/$name";
         my $strategy = merge_strategy( $name, 'union' );
         say_lines("  🔄 Merging $name (strategy: $strategy)...");
         push @merged, $ours;
-        if ( !( AAPP::Paths::git_capture( 'rev-parse', '--verify', '--quiet', $ours ) )[0] ) {
-            AAPP::Paths::git_capture( 'update-ref', $ours, $sha =~ s/\s+\z//r );
+        if ( !( AAPP::Git::Refs::ref_exists($ours) )[1] ) {
+            if ( ( AAPP::Git::Refs::update_ref( $ours, $sha ) )[0] != RETURN_OK ) {
+                print STDERR "❌ [Error] Could not start $ours from $theirs: " . AAPP::Git::last_error() . "\n";
+                return RETURN_ERROR;
+            }
             say_lines("     • Initialized $ours from $theirs");
             next;
         }
         if ( $strategy eq 'manual' ) {
-            if ( system( 'git', 'notes', "--ref=$ours", 'merge', $theirs ) != 0 ) {
+            if ( ( AAPP::Git::History::notes_merge( $ours, $theirs, { show => 1 } ) )[0] != RETURN_OK ) {
                 print STDERR "❌ [Error] Merge conflict in $ours.\n",
                     "   👉 Resolve conflict with 'git notes merge --commit' or abort with 'git notes merge --abort'.\n";
                 return RETURN_FAIL;
             }
-        } elsif ( system( 'git', 'notes', "--ref=$ours", 'merge', '-s', $strategy, $theirs ) != 0 ) {
+        } elsif ( ( AAPP::Git::History::notes_merge( $ours, $theirs, { strategy => $strategy, show => 1 } ) )[0] != RETURN_OK ) {
             return RETURN_ERROR;
         }
     }

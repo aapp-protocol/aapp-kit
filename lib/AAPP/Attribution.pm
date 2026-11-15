@@ -98,12 +98,12 @@ sub resolve_ai_identity
 
     # 3. Per-worktree git config (never plain repo config)
     if ( $agent eq '' || $vendor eq '' || $model eq '' ) {
-        # The three worktree keys in one git call (AAPP::Config merges the levels; these are --worktree only)
-        my ( undef, $out ) = AAPP::Paths::git_capture( 'config', '--worktree', '--get-regexp', '^aapp\.ai(agent|vendor|model)$' );
+        # The three worktree keys from the one worktree-scope list (AAPP::Config merges the levels)
+        require AAPP::Git::Config;
         my %wt;
-        foreach my $line ( split( /\n/, $out // '' ) ) {
-            my ( $key, $val ) = split( / /, $line, 2 );
-            $wt{ lc $key } = ( $val // '' ) =~ s/^\s+|\s+$//gr;
+        foreach my $key (qw(aapp.aiagent aapp.aivendor aapp.aimodel)) {
+            my ( undef, $val ) = AAPP::Git::Config::config_get( $key, { scope => 'worktree' } );
+            $wt{$key} = $val =~ s/^\s+|\s+$//gr;
         }
         $agent  = $wt{'aapp.aiagent'}  if $agent eq ''  && ( $wt{'aapp.aiagent'}  // '' ) ne '';
         $vendor = $wt{'aapp.aivendor'} if $vendor eq '' && ( $wt{'aapp.aivendor'} // '' ) ne '';
@@ -316,8 +316,9 @@ sub attribution_note
 
     if ( $mode eq 'notes' ) {
         # Git notes storage: append note content to refs/notes/commits for commit $sha
-        my $rc = system( 'git', 'notes', '--ref=refs/notes/commits', 'append', '-m', $note_content, $sha );
-        return $rc >> 8 if $rc != 0;
+        require AAPP::Git::History;
+        my ($rc) = AAPP::Git::History::notes_add( 'refs/notes/commits', $sha, $note_content, { append => 1 } );
+        return 1 if $rc != RETURN_OK;
         AAPP::Logger::log_event( 'notes', 'attach', {
             sha    => "$sha",
             ref    => 'refs/notes/commits',
@@ -327,8 +328,8 @@ sub attribution_note
 
         if ( $id_lines ne '' ) {
             # Git notes storage: append AI identity trailers to refs/notes/ai for commit $sha
-            my $ai_rc = system( 'git', 'notes', '--ref=refs/notes/ai', 'append', '-m', $id_lines, $sha );
-            return $ai_rc >> 8 if $ai_rc != 0;
+            my ($ai_rc) = AAPP::Git::History::notes_add( 'refs/notes/ai', $sha, $id_lines, { append => 1 } );
+            return 1 if $ai_rc != RETURN_OK;
             AAPP::Logger::log_event( 'notes', 'attach', {
                 sha    => "$sha",
                 ref    => 'refs/notes/ai',
@@ -339,8 +340,9 @@ sub attribution_note
     } else {
         if ( defined $identity && $identity ne '' ) {
             # Git notes storage: append AI identity to refs/notes/ai for commit $sha
-            my $rc = system( 'git', 'notes', '--ref=refs/notes/ai', 'append', '-m', $note_content, $sha );
-            return $rc >> 8 if $rc != 0;
+            require AAPP::Git::History;
+            my ($rc) = AAPP::Git::History::notes_add( 'refs/notes/ai', $sha, $note_content, { append => 1 } );
+            return 1 if $rc != RETURN_OK;
             AAPP::Logger::log_event( 'notes', 'attach', {
                 sha    => "$sha",
                 ref    => 'refs/notes/ai',
@@ -349,8 +351,9 @@ sub attribution_note
             } );
         } else {
             # Git notes storage: append review note to refs/notes/commits for commit $sha
-            my $rc = system( 'git', 'notes', '--ref=refs/notes/commits', 'append', '-m', $note_content, $sha );
-            return $rc >> 8 if $rc != 0;
+            require AAPP::Git::History;
+            my ($rc) = AAPP::Git::History::notes_add( 'refs/notes/commits', $sha, $note_content, { append => 1 } );
+            return 1 if $rc != RETURN_OK;
             AAPP::Logger::log_event( 'notes', 'attach', {
                 sha    => "$sha",
                 ref    => 'refs/notes/commits',

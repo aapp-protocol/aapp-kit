@@ -79,19 +79,16 @@ sub run
     }
 
     # Check git status of pickup.md and pickup/
-    my ( $st_ok, $status_out ) = AAPP::Paths::git_capture( '-C', $plans, 'status', '--porcelain', '--', 'pickup.md', 'pickup/' );
-    $status_out =~ s/^\s+|\s+$//g if $st_ok;
-    if ( !$st_ok || $status_out eq '' ) {
+    require AAPP::Git::Index;
+    my ( $st_ok, $records ) = AAPP::Git::Index::status( { dir => $plans, paths => [ 'pickup.md', 'pickup/' ] } );
+    if ( $st_ok != RETURN_OK || !@{$records} ) {
         return _refuse( $json, "Nothing to commit: .plans/pickup.md and .plans/pickup/ have no changes." );
     }
 
-    # Parse modified paths
+    # The changed paths
     my @paths_to_commit = ('pickup.md');
-    for my $s_line ( split( /\n/, $status_out ) ) {
-        if ( $s_line =~ /^[ MADRCU?]{2}\s+(.*)$/ ) {
-            my $p = $1;
-            push @paths_to_commit, $p unless grep { $_ eq $p } @paths_to_commit;
-        }
+    foreach my $p ( map { $_->{path} } @{$records} ) {
+        push @paths_to_commit, $p unless grep { $_ eq $p } @paths_to_commit;
     }
 
     my $subject = "plan(refine): pickup $msg";

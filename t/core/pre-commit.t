@@ -295,6 +295,38 @@ sub test_out_of_bounds_only_plan
     return 1;
 }
 
+sub test_decides_from_text
+{
+    my ($self) = @_;
+    my $text = <<"EOF";
+# Plan P-9: text only
+$SECTION4
+### 📂 Target Files (Modifications & Additions)
+- [ ] `src/` -> the code
+- [ ] `NEW FILE` -> `lib/new.pm` -> a new module
+### 🛑 Out of Bounds (Do Not Touch)
+- [ ] `src/secret.py` -> never
+## ❓ 5. Open Questions
+EOF
+    my $outside = "$self->{scratch}/no-repository";
+    File::Path::make_path($outside);
+    my @staged = ( 'src/a.py', 'src/secret.py', 'lib/new.pm', 'lib/other.pm', 'README.md', '.plans/current/p.md' );
+    my $decide = sub {
+        my ( $plan, $opt ) = @_;
+        my $got = $self->in_dir( $outside, sub { AAPP::Hooks::PreCommit::decide_boundary( $plan, \@staged, $opt ) } );
+        return join( ' ', map {"$_->{path}=$_->{decision}:$_->{reason}"} @{$got} );
+    };
+    $self->eq_or_die( $decide->( $text, {} ),
+        'src/a.py=allow:target src/secret.py=deny:out_of_bounds lib/new.pm=allow:target lib/other.pm=deny:undeclared_target README.md=allow:always_allowed .plans/current/p.md=allow:always_allowed',
+        'each staged path decided from the plan text alone, with no repository' );
+    $self->match_or_die( $decide->( $text, { granted => ['lib/other.pm'] } ), qr{lib/other\.pm=allow:target}, 'a granted path is a target' );
+    $self->match_or_die( $decide->( $text, { mini => ['lib/other.pm'] } ), qr{lib/other\.pm=allow:mini}, 'a mini plan\'s path passes' );
+    $self->match_or_die( $decide->( $text, { kit_mount => 1 } ), qr{\Asrc/a\.py=allow:kit_mount src/secret\.py=allow:kit_mount}, 'a commit inside a kit mount is not a code commit' );
+    my $oob_only = "$SECTION4\n### 📂 Target Files (Modifications & Additions)\n### 🛑 Out of Bounds (Do Not Touch)\n- [ ] `src/secret.py` -> never\n## end\n";
+    $self->match_or_die( $decide->( $oob_only, {} ), qr{src/a\.py=allow:oob_only src/secret\.py=deny:out_of_bounds}, 'a plan with Out of Bounds only' );
+    return 1;
+}
+
 sub test_blocked_plan_refused
 {
     my ($self) = @_;
@@ -534,9 +566,45 @@ Original technical blueprint architecture.
 ## 📦 6. Change Log & Refinement History
 * 2026-09-17: Initial entry.
 EOF
-    $self->ok_cmd( 'git', 'add', '.plans/current/p.md' );
-    $self->ok_cmd( 'git', 'commit', '-qm', "add plan with status $status" );
-    return $self->ok_cmd( 'git', 'rev-parse', 'HEAD' )->{out} =~ s/\s+\z//r;
+    my @git = plans_git();
+    $self->ok_cmd( @git, 'add', plans_path('p.md') );
+    $self->ok_cmd( @git, '-c', 'core.hooksPath=/dev/null', 'commit', '-qm', "add plan with status $status" );
+    return $self->ok_cmd( @git, 'rev-parse', 'HEAD' )->{out} =~ s/\s+\z//r;
+}
+
+# Set by a test that commits inside a real .plans worktree (plans_worktree) instead of the main checkout.
+our $IN_PLANS_WORKTREE = 0;
+
+# Usage     : my @git = plans_git()
+# Purpose   : The git command where plan files are committed: the main checkout, or inside .plans.
+# Returns   : List: 'git' and its arguments.
+sub plans_git
+{
+    return $IN_PLANS_WORKTREE ? ( 'git', '-C', '.plans' ) : ('git');
+}
+
+# Usage     : my $path = plans_path('p.md')
+# Purpose   : A plan file's path as git stages it where plan files are committed (see plans_git).
+# Returns   : The path.
+sub plans_path
+{
+    my ($file) = @_;
+    return $IN_PLANS_WORKTREE ? "current/$file" : ".plans/current/$file";
+}
+
+# Usage     : plans_worktree($self)
+# Purpose   : Turns the fixture's .plans folder into a real .plans worktree on its own orphan branch, as
+#             'aapp init' mounts it; plan files are then committed inside it.
+# Returns   : 1
+sub plans_worktree
+{
+    my ($self) = @_;
+    require AAPP::Git::Worktree;
+    File::Path::remove_tree('.plans');
+    my ($rc) = AAPP::Git::Worktree::mount_orphan( '.plans', 'plans' );
+    $self->true_or_die( $rc == 1, 'the .plans worktree is mounted', AAPP::Git::last_error() );
+    File::Path::make_path('.plans/current');
+    return 1;
 }
 
 # Usage     : plans_commit($self, $base, $label, 'PASS'|'BLOCK', [$file, $from, $to], ...)
@@ -557,12 +625,13 @@ sub plans_commit
             $text .= $to;
         }
         AAPP::Tests::write_text( $path, $text );
-        $files{$path} = 1;
+        $files{ plans_path($file) } = 1;
     }
-    $self->ok_cmd( 'git', 'add', sort keys %files );
-    my $r   = hook_call($self);
+    my @git = plans_git();
+    $self->ok_cmd( @git, 'add', sort keys %files );
+    my $r   = $IN_PLANS_WORKTREE ? $self->in_dir( '.plans', sub { hook_call($self) } ) : hook_call($self);
     my $got = $r->{exit} == 0 ? 'PASS' : 'BLOCK';
-    $self->ok_cmd( 'git', 'reset', '-q', '--hard', $base );
+    $self->ok_cmd( @git, 'reset', '-q', '--hard', $base );
     $self->true_or_die( $got eq $want, "$label: want $want", "got $got\n" . join( "\n", grep {/❌|Violation/} split( /\n/, $r->{out} . $r->{err} ) ) );
     return $r;
 }
@@ -583,6 +652,19 @@ sub test_frozen_design_lock
     $base = lock_plan( $self, '🟣 Under Review' );
     plans_commit( $self, $base, 'a §2 edit on a draft plan', 'PASS', [ 'p.md', qr/Original technical blueprint architecture\./, 'Refined draft architecture.' ] );
     plans_commit( $self, $base, 'a §4 edit on a draft plan', 'PASS', [ 'p.md', qr{src/a\.py}, 'src/draft.py' ] );
+    return 1;
+}
+
+sub test_design_lock_inside_plans_worktree
+{
+    my ($self) = @_;
+    plans_worktree($self);
+    local $IN_PLANS_WORKTREE = 1;
+    my $base = lock_plan( $self, '⚡ In Development' );
+    plans_commit( $self, $base, 'a tick inside .plans', 'PASS', [ 'p.md', qr/- \[ \] Task 1\.1/, '- [x] Task 1.1' ] );
+    my $r = plans_commit( $self, $base, 'a §2 edit inside .plans', 'BLOCK', [ 'p.md', qr/Original technical blueprint architecture\./, 'Tampered architecture.' ] );
+    $self->event_or_die( $r, 'health', 'veto', pair => 'pair1', file => 'current/p.md', reason => 'frozen_design_lock' );
+    plans_commit( $self, $base, 'a §4 edit inside .plans', 'BLOCK', [ 'p.md', qr{src/a\.py}, 'src/extra.py' ] );
     return 1;
 }
 
@@ -746,6 +828,34 @@ sub test_pause_blocks_code_commits
     bump();
     $self->ok_cmd( 'git', 'add', 'src/pause_code.py', 'CHANGELOG.md' );
     commit_says( $self, 'after resume', 'PASS', 'feat: commit after resume' );
+    return 1;
+}
+
+sub test_pause_inside_plans_worktree
+{
+    my ($self) = @_;
+    plans_worktree($self);
+    my $commit_in_plans = sub {
+        my ( $label, $file, $want ) = @_;
+        append( ".plans/$file", "text\n" );
+        $self->ok_cmd( 'git', '-C', '.plans', 'add', '--', $file );
+        my $r   = $self->in_dir( '.plans', sub { hook_call($self) } );
+        my $got = $r->{exit} == 0 ? 'PASS' : 'BLOCK';
+        $self->ok_cmd( 'git', '-C', '.plans', 'rm', '-q', '--cached', '--', $file );
+        unlink(".plans/$file") or die "cannot remove .plans/$file: $!\n";
+        $self->true_or_die( $got eq $want, "$label, $file: want $want", "got $got\n$r->{out}$r->{err}" );
+        return 1;
+    };
+    verb_ok( $self, 'pause', 'drafting while paused' );
+    $commit_in_plans->( 'while paused', @{$_} ) foreach ( [ 'current/draft.md', 'PASS' ], [ 'pickup.md', 'PASS' ], [ 'pickup/idea.md', 'PASS' ],
+        [ 'ISSUES.md', 'PASS' ], [ 'issues/x.md', 'PASS' ], [ 'done/P01.md', 'BLOCK' ] );
+    verb_ok( $self, 'pause', 'resume' );
+    $commit_in_plans->( 'after resume', 'done/P01.md', 'PASS' );
+    AAPP::Tests::write_text( '.plans/PAUSED.md', "# Paused\n" );
+    $self->ok_cmd( 'git', '-C', '.plans', 'add', 'PAUSED.md' );
+    $self->ok_cmd( 'git', '-C', '.plans', '-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'shared pause' );
+    $commit_in_plans->( 'under a shared pause', 'current/draft.md', 'PASS' );
+    $commit_in_plans->( 'under a shared pause', 'done/P01.md',      'BLOCK' );
     return 1;
 }
 

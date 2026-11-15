@@ -18,30 +18,6 @@ use AAPP::Logger ();
 our %paths;
 our %held_locks;
 
-# Usage     : my ($ok, $out) = git_capture('rev-parse', '--show-toplevel')
-# Purpose   : Runs git with the given arguments, its stderr discarded, and reads its stdout as UTF-8.
-#             For calls whose failure is an answer (outside a repository, no such remote).
-# Returns   : (1, $stdout) when git exits 0; (0, $stdout) otherwise.
-sub git_capture
-{
-    my (@args) = @_;
-    my $fh;
-    my $pid = open( $fh, '-|' );
-    if ( !defined $pid ) {
-        AAPP::Logger::print_msg( 'ERROR', "Cannot start git: $!" );
-        return ( 0, '' );
-    }
-    if ( $pid == 0 ) {
-        open( STDERR, '>', '/dev/null' );
-        { exec( 'git', @args ) };
-        POSIX::_exit(127);
-    }
-    binmode( $fh, ':encoding(UTF-8)' );
-    my $out = do { local $/; <$fh> } // '';
-    my $ok = close($fh) ? 1 : 0;
-    return ( $ok, $out );
-}
-
 # Usage     : my $p = AAPP::Paths::resolve()
 # Purpose   : Reads the repository paths with one git rev-parse, once per process: root, git_dir,
 #             common_dir, primary_root, and plans_dir/agents_dir/hooks_dir/offline_dir.
@@ -51,17 +27,12 @@ sub resolve
     if (%paths) {
         return \%paths;
     }
-    my ( $ok, $out ) = git_capture( 'rev-parse', '--show-toplevel', '--absolute-git-dir', '--git-common-dir' );
-    my @lines = split( /\n/, $out );
-    if ( !$ok || @lines != 3 ) {
+    require AAPP::Git;
+    my $repo = AAPP::Git::repo_paths();
+    if ( !$repo ) {
         return {};
     }
-    my ( $root, $git_dir, $common_raw ) = @lines;
-    # git prints a relative common dir against the current directory, not the root.
-    my $common = Cwd::abs_path($common_raw);
-    if ( !defined $common ) {
-        return {};
-    }
+    my ( $root, $git_dir, $common ) = @{$repo}{qw(top git_dir common)};
     my $primary = $root;
     if ( $common =~ m{/\.git$} ) {
         $primary = substr( $common, 0, -5 );
@@ -163,9 +134,9 @@ sub branch_of
     if ( $head !~ /^ref:/ ) {
         return 'HEAD';
     }
-    my ( $ok, $out ) = git_capture( defined $worktree ? ( '-C', $worktree ) : (), 'symbolic-ref', '--short', '-q', 'HEAD' );
-    $out =~ s/\s+\z//;
-    return $ok && $out ne '' ? $out : 'HEAD';
+    require AAPP::Git::Refs;
+    my ( $rc, $branch ) = AAPP::Git::Refs::current_branch( { dir => $worktree } );
+    return $rc == RETURN_OK && $branch ne '' ? $branch : 'HEAD';
 }
 
 # Usage     : my $branch = current_branch()
@@ -174,52 +145,6 @@ sub branch_of
 sub current_branch
 {
     return branch_of( resolve()->{root} );
-}
-
-# Usage     : my $blobs = git_show_many(':CHANGELOG.md', 'HEAD:README.md')
-# Purpose   : The contents of several objects ('<rev>:<path>', ':<path>' for the index) through one
-#             git cat-file --batch, read as UTF-8.
-# Returns   : Hash ref: object name => text; a name git cannot find is left out.
-sub git_show_many
-{
-    my (@names) = @_;
-    my %blobs;
-    if ( !@names ) {
-        return \%blobs;
-    }
-    require IPC::Open2;
-    require Encode;
-    my ( $out, $in );
-    my $pid = eval { IPC::Open2::open2( $out, $in, 'git', 'cat-file', '--batch' ) };
-    if ( !$pid ) {
-        return \%blobs;
-    }
-    binmode( $_, ':raw' ) for $in, $out;
-    foreach my $name (@names) {
-        if ( $name =~ /\n/ ) {
-            next;
-        }
-        print {$in} Encode::encode( 'UTF-8', $name ) . "\n";
-        $in->flush();
-        my $header = <$out>;
-        if ( !defined $header ) {
-            last;
-        }
-        if ( $header !~ /^\S+ \S+ (\d+)\n\z/ ) {
-            next;
-        }
-        my $size  = $1;
-        my $bytes = '';
-        while ( length($bytes) < $size + 1 ) {
-            my $n = read( $out, $bytes, $size + 1 - length($bytes), length($bytes) );
-            last if !$n;
-        }
-        $blobs{$name} = Encode::decode( 'UTF-8', substr( $bytes, 0, $size ) );
-    }
-    close($in);
-    close($out);
-    waitpid( $pid, 0 );
-    return \%blobs;
 }
 
 # Usage     : my $p = native_path('/c/Users/me/x')

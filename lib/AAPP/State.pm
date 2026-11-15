@@ -561,12 +561,30 @@ sub plan_changelog_decl
 sub _section_paths
 {
     my ( $file, $mode ) = @_;
+    return section_paths_of_lines( _plan_lines($file), $mode );
+}
+
+# Usage     : my @paths = text_section_paths($plan_text, 'targets')
+# Purpose   : _section_paths for a plan given as text (a staged or committed version, a test's plan).
+# Returns   : List of paths, in order.
+sub text_section_paths
+{
+    my ( $text, $mode ) = @_;
+    return section_paths_of_lines( [ split( /\r?\n/, $text // '' ) ], $mode );
+}
+
+# Usage     : my @paths = section_paths_of_lines(\@lines, 'targets')
+# Purpose   : The one reader of §4's path lists, over a plan's lines (see _section_paths).
+# Returns   : List of paths, in order.
+sub section_paths_of_lines
+{
+    my ( $lines, $mode ) = @_;
     my @names  = @{ $SECTION_HEADINGS{$mode} };
     my $fenced = 0;
     my $in4    = 0;
     my $region = 0;
     my @paths;
-    foreach my $line ( @{ _plan_lines($file) } ) {
+    foreach my $line ( @{$lines} ) {
         if ( $line =~ /^\s*```/ ) {
             $fenced = !$fenced;
             next;
@@ -900,70 +918,13 @@ sub branch_ref
     if ( !defined $name || $name eq '' ) {
         return;
     }
-    my $found = refs_present( "refs/heads/$name", "refs/remotes/*/$name" );
+    require AAPP::Git::Refs;
+    my ( undef, $found ) = AAPP::Git::Refs::refs_present( [ "refs/heads/$name", "refs/remotes/*/$name" ] );
     if ( $found->{"refs/heads/$name"} ) {
         return $name;
     }
-    my ($remote) = @{ $found->{"refs/remotes/*/$name"} };
+    my ($remote) = @{ $found->{"refs/remotes/*/$name"} // [] };
     return defined $remote ? $remote =~ s{^refs/remotes/}{}r : undef;
-}
-
-# Usage     : my $found = refs_present('refs/heads/develop', 'refs/remotes/*/develop')
-# Purpose   : Which of several full refs exist, through one git for-each-ref; a '*' stands for one
-#             path part (a remote's name).
-# Returns   : Hash ref: each ref asked => 1 or 0; a ref with '*' => array ref of the matching refs, in
-#             git's order (empty when none).
-sub refs_present
-{
-    my (@refs) = @_;
-    my %found;
-    if ( !@refs ) {
-        return \%found;
-    }
-    my ( undef, $out ) = AAPP::Paths::git_capture( 'for-each-ref', '--format=%(refname)', @refs );
-    my @have = grep { $_ ne '' } split( /\n/, $out // '' );
-    my %have = map { $_ => 1 } @have;
-    foreach my $ref (@refs) {
-        if ( index( $ref, '*' ) < 0 ) {
-            $found{$ref} = $have{$ref} ? 1 : 0;
-            next;
-        }
-        my $re = join( '[^/]+', map {quotemeta} split( /\*/, $ref, -1 ) );
-        $found{$ref} = [ grep {/^$re\z/} @have ];
-    }
-    return \%found;
-}
-
-# Usage     : if ( ref_exists('refs/heads/develop') ) { ... }
-# Purpose   : Whether one full ref exists (refs_present for a single ref).
-# Returns   : 1 or 0.
-sub ref_exists
-{
-    my ($ref) = @_;
-    return refs_present($ref)->{$ref} ? 1 : 0;
-}
-
-# Usage     : my @wts = worktrees()
-# Purpose   : The repository's worktrees, through one git worktree list --porcelain.
-# Returns   : List of hash refs { path, head, branch (short name; '' when detached or bare) }, in git's
-#             order; empty when git cannot list them.
-sub worktrees
-{
-    my ( $ok, $out ) = AAPP::Paths::git_capture( 'worktree', 'list', '--porcelain' );
-    if ( !$ok ) {
-        return ();
-    }
-    my @wts;
-    foreach my $line ( split( /\n/, $out ) ) {
-        if ( $line =~ /^worktree (.*)$/ ) {
-            push @wts, { path => $1, head => '', branch => '' };
-        } elsif ( @wts && $line =~ /^HEAD (\S+)$/ ) {
-            $wts[-1]{head} = $1;
-        } elsif ( @wts && $line =~ m{^branch refs/heads/(.+)$} ) {
-            $wts[-1]{branch} = $1;
-        }
-    }
-    return @wts;
 }
 
 # Usage     : my $branch = dev_branch()
@@ -1068,7 +1029,9 @@ sub held_plans
         return ();
     }
     my @held;
-    foreach my $wt ( worktrees() ) {
+    require AAPP::Git::Worktree;
+    my ( undef, $list ) = AAPP::Git::Worktree::worktree_list();
+    foreach my $wt ( @{$list} ) {
         my $path = $wt->{path};
         if ( $path eq $root || $path =~ m{/\.(?:plans|agents|githooks)$} || !-d $path ) {
             next;
@@ -1675,7 +1638,8 @@ sub ledger_record_external
         return 0;
     }
     my $dir = $file =~ s{/ISSUES\.md$}{}r;
-    my ($ignored) = AAPP::Paths::git_capture( '-C', $dir, 'check-ignore', '-q', 'ISSUES.md' );
+    require AAPP::Git::Index;
+    my ( undef, $ignored ) = AAPP::Git::Index::is_ignored( 'ISSUES.md', { dir => $dir } );
     return $ignored ? 1 : 0;
 }
 
@@ -1700,7 +1664,8 @@ sub ledger_commit_paths
             next;
         }
         my $dir = substr( $file, 0, length($file) - length($rel) - 1 );
-        my ($ignored) = AAPP::Paths::git_capture( '-C', $dir, 'check-ignore', '-q', $rel );
+        require AAPP::Git::Index;
+        my ( undef, $ignored ) = AAPP::Git::Index::is_ignored( $rel, { dir => $dir } );
         if ($ignored) {
             next;
         }
@@ -2328,8 +2293,9 @@ sub _seed_issue_counter
 sub _counter_setting
 {
     my ($key) = @_;
-    my ( $ok, $out ) = AAPP::Paths::git_capture( 'config', '--get', $key );
-    return $ok ? $out =~ s/\s+\z//r : undef;
+    require AAPP::Git::Config;
+    my ( $rc, $value ) = AAPP::Git::Config::config_get( $key, { fresh => 1 } );
+    return $rc == RETURN_OK && $value ne '' ? $value : undef;
 }
 
 # Usage     : my ($rc, $current) = _counter($key, $label, $seeder)

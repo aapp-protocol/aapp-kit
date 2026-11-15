@@ -19,6 +19,10 @@ use AAPP::MiniPlan ();
 use AAPP::Paths    ();
 use AAPP::Plan     ();
 use AAPP::State    ();
+use AAPP::Git          ();
+use AAPP::Git::Refs    ();
+use AAPP::Git::History ();
+use AAPP::Git::Index   ();
 
 # The tokens that end an 'adopt' list of commits.
 our %ADOPT_END = map { $_ => 1 } qw(agent vendor model note changelog);
@@ -209,7 +213,7 @@ sub record_plan
 # Returns   : The name, or 'detached'.
 sub branch_name
 {
-    my $b = AAPP::Paths::current_branch() // '';
+    my ( undef, $b ) = AAPP::Git::Refs::current_branch();
     return $b eq '' || $b eq 'HEAD' ? 'detached' : $b;
 }
 
@@ -237,15 +241,16 @@ sub adopt
     my $added = 0;
     my @have  = AAPP::State::plan_commits( $c->{pf} );
     foreach my $s ( @{ $c->{shas} } ) {
-        if ( !AAPP::Plan::git_ok( 'cat-file', '-e', "$s^{commit}" ) ) {
+        if ( ( AAPP::Git::Refs::rev("$s^{commit}") )[0] != RETURN_OK ) {
             return refuse( "Unknown or invalid commit object: '$s'.", 'Adopt Refusal' );
         }
-        my @in = split( /\n/, AAPP::Plan::git_out( 'for-each-ref', '--format=%(refname:short)', '--contains', $s, 'refs/heads', 'refs/remotes' ) );
+        my ( undef, $refs ) = AAPP::Git::Refs::refs_containing( $s, [ 'refs/heads', 'refs/remotes' ] );
+        my @in = map { s{\Arefs/(?:heads|remotes)/}{}r } @{$refs};
         if ( !@in ) {
             return refuse( "Commit '$s' is not contained in any branch or ref.", 'Adopt Refusal' );
         }
         my $br    = ( grep { $_ eq $here } @in ) ? $here : $in[0];
-        my $short = AAPP::Plan::git_out( 'rev-parse', '--short', $s );
+        my ( undef, $short ) = AAPP::Git::Refs::short($s);
         next if grep { $_ eq $short } @have;
         my $cur = commits_value( $c->{pf} );
         AAPP::Plan::write_plan_commits( $c->{pf}, ( $cur eq '' ? '' : "$cur, " ) . "`$short` ($br)" );
@@ -269,10 +274,10 @@ sub code_commit
     my ($c) = @_;
     my $old = '';
     if ( $c->{amend} ) {
-        $old = AAPP::Plan::git_out( 'rev-parse', '--short', 'HEAD' );
-        $c->{msg} = AAPP::Plan::git_out( 'log', '-1', '--format=%B' ) if $c->{msg} eq '';
+        ( undef, $old ) = AAPP::Git::Refs::short('HEAD');
+        ( undef, $c->{msg} ) = AAPP::Git::History::message('HEAD') if $c->{msg} eq '';
     } else {
-        if ( AAPP::Plan::git_ok( 'diff', '--cached', '--quiet' ) ) {
+        if ( !( AAPP::Git::Index::has_staged() )[1] ) {
             return refuse('Nothing staged to commit.');
         }
         if ( $c->{msg} eq '' ) {
@@ -288,15 +293,11 @@ sub code_commit
         unlink($tmp);
         return refuse('Attribution decoration failed.');
     }
-    my $ok = do {
-        local $ENV{AAPP_COMMIT_HELPER} = 1;
-        system( 'git', 'commit', ( $c->{amend} ? ('--amend') : () ), '-F', $tmp ) == 0;
-    };
+    my ( $ok, $new ) = AAPP::Git::Index::commit( read_text($tmp), { amend => $c->{amend}, show => 1, short => 1, env => { AAPP_COMMIT_HELPER => 1 } } );
     unlink($tmp);
-    if ( !$ok ) {
+    if ( $ok != RETURN_OK ) {
         return RETURN_ERROR;
     }
-    my $new = AAPP::Plan::git_out( 'rev-parse', '--short', 'HEAD' );
     my $br  = branch_name();
     if ( attach_note( $c, $new ) != RETURN_OK ) {
         return refuse('Note attachment failed.');
@@ -356,7 +357,7 @@ sub observed
     AAPP::Logger::log_event( 'commit', $event, {
         id                => $c->{pid},
         code_sha          => $sha,
-        plan_sha          => AAPP::Plan::git_out( '-C', AAPP::State::plans_root(), 'rev-parse', '--short', 'HEAD' ),
+        plan_sha          => ( AAPP::Git::Refs::short( 'HEAD', { dir => AAPP::State::plans_root() } ) )[1],
         branch            => $br,
         commit_mode       => AAPP::State::plan_commit_mode( $c->{pf} ),
         changelog_mode    => AAPP::State::changelog_mode(),
@@ -382,6 +383,22 @@ sub message_file
     return $path;
 }
 
+# Usage     : my $rc = _add_trailer_to_file($path, 'Amendment: R12')
+# Purpose   : Adds a trailer to the commit message in a file, as git interpret-trailers places it.
+# Returns   : RETURN_OK; RETURN_FAIL when git refuses or the file cannot be written.
+sub _add_trailer_to_file
+{
+    my ( $path, $trailer ) = @_;
+    my ( $rc, $text ) = AAPP::Git::History::add_trailers( read_text($path), [$trailer] );
+    if ( $rc != RETURN_OK ) {
+        return RETURN_FAIL;
+    }
+    open( my $out, '>:encoding(UTF-8)', $path ) or return RETURN_FAIL;
+    print {$out} $text;
+    close($out) or return RETURN_FAIL;
+    return RETURN_OK;
+}
+
 # Usage     : my $text = read_text($path)
 # Purpose   : A file's text.
 # Returns   : The text, '' when it cannot be read.
@@ -394,18 +411,19 @@ sub read_text
     return $text;
 }
 
-# Usage     : my ($rc, $written) = changelog_sync($plan_file, 'P-12')
+# Usage     : my ($rc, $written) = changelog_sync($plan_file, 'P-12' [, $root])
 # Purpose   : In plan mode (aapp.changelogMode, default) CHANGELOG.md carries the plan's declared entry once
 #             under '## [Unreleased]', staged with the commit: absent, it becomes the first bullet of its
-#             section; worded differently, that one line is replaced; current, it is left alone.
+#             section; worded differently, that one line is replaced; current, it is left alone. The
+#             CHANGELOG.md is the one at $root, else at the checkout's top level.
 # Returns   : (RETURN_OK, 1 when written); (RETURN_FAIL) after a refusal.
 sub changelog_sync
 {
-    my ( $pf, $pid ) = @_;
+    my ( $pf, $pid, $root ) = @_;
     if ( AAPP::State::changelog_mode() ne 'plan' ) {
         return ( RETURN_OK, 0 );
     }
-    my $cl = ( AAPP::Paths::resolve()->{root} // '.' ) . '/CHANGELOG.md';
+    my $cl = ( $root // AAPP::Paths::resolve()->{root} // '.' ) . '/CHANGELOG.md';
     my ( $section, $text ) = AAPP::State::plan_changelog_decl($pf);
     if ( !defined $section ) {
         print "ℹ️  [Commit] $pid declares no '**Changelog:**' entry; CHANGELOG.md is left to you (declare it with 'aapp refine').\n";
@@ -425,7 +443,7 @@ sub changelog_sync
     if ( !grep {/^## \[Unreleased\]/} @{$lines} ) {
         return ( refuse("CHANGELOG.md has no '## [Unreleased]' heading for ${pid}'s entry.") );
     }
-    if ( !AAPP::Plan::git_ok( 'diff', '--quiet', '--', $cl ) ) {
+    if ( @{ ( AAPP::Git::Index::changed_paths( { paths => [$cl] } ) )[1] } ) {
         return ( refuse('CHANGELOG.md has unstaged edits; stage or discard them first.') );
     }
     my ( $in, $current ) = ( 0, '' );
@@ -471,8 +489,8 @@ sub changelog_sync
     if ( AAPP::Plan::write_lines( $cl, \@out ) != RETURN_OK ) {
         return ( refuse('Could not update CHANGELOG.md.') );
     }
-    if ( !AAPP::Plan::git_ok( 'add', '--', $cl ) ) {
-        return (RETURN_FAIL);
+    if ( ( AAPP::Git::Index::stage( [$cl] ) )[0] != RETURN_OK ) {
+        return ( refuse( 'Could not stage CHANGELOG.md: ' . AAPP::Git::last_error() ) );
     }
     print $current ne ''
         ? "📜 [Commit] Updated ${pid}'s CHANGELOG.md entry to the plan's declaration.\n"
@@ -556,10 +574,11 @@ sub request_of
 sub staged_only
 {
     my ( $r, $changelog_too ) = @_;
-    if ( AAPP::Plan::git_ok( 'diff', '--cached', '--quiet', '--', $r->{path} ) ) {
+    if ( !( AAPP::Git::Index::has_staged( { paths => [ $r->{path} ] } ) )[1] ) {
         return refuse("Stage R$r->{n}'s file first: git add $r->{path}");
     }
-    my @extra = grep { $_ ne $r->{path} && !( $changelog_too && $_ eq 'CHANGELOG.md' ) } split( /\n/, AAPP::Plan::git_out( 'diff', '--cached', '--name-only' ) );
+    my ( undef, $staged ) = AAPP::Git::Index::staged_paths();
+    my @extra = grep { $_ ne $r->{path} && !( $changelog_too && $_ eq 'CHANGELOG.md' ) } @{$staged};
     return @extra ? refuse("R$r->{n}'s commit holds `$r->{path}` only; also staged: @extra") : RETURN_OK;
 }
 
@@ -573,21 +592,16 @@ sub amendment_commit
         return;
     }
     my $tmp = message_file( $c->{msg} );
-    if ( AAPP::Attribution::attribution_decorate( $tmp, $c->{identity} ) != 0 || !AAPP::Plan::git_ok( 'interpret-trailers', '--in-place', '--trailer', "Amendment: R$r->{n}", $tmp ) ) {
+    if ( AAPP::Attribution::attribution_decorate( $tmp, $c->{identity} ) != 0 || _add_trailer_to_file( $tmp, "Amendment: R$r->{n}" ) != RETURN_OK ) {
         unlink($tmp);
         refuse('Could not write the commit message (attribution or the Amendment trailer).');
         return;
     }
-    my $ok = do {
-        local $ENV{AAPP_COMMIT_HELPER}   = 1;
-        local $ENV{AAPP_AMENDMENT_OWNER} = $r->{owner};
-        system( 'git', 'commit', '-F', $tmp ) == 0;
-    };
+    my ( $ok, $sha ) = AAPP::Git::Index::commit( read_text($tmp), { show => 1, short => 1, env => { AAPP_COMMIT_HELPER => 1, AAPP_AMENDMENT_OWNER => $r->{owner} } } );
     unlink($tmp);
-    if ( !$ok ) {
+    if ( $ok != RETURN_OK ) {
         return;
     }
-    my $sha = AAPP::Plan::git_out( 'rev-parse', '--short', 'HEAD' );
     if ( attach_note( $c, $sha ) != RETURN_OK ) {
         refuse("Note attachment failed for $sha.");
         return;
@@ -669,7 +683,7 @@ sub rebase_after_landing
         next if ( AAPP::State::plan_base_branch($pf) // '' ) ne $parent;
         my $id = AAPP::Plan::id_of($pf);
         my ( $wt, $br ) = AAPP::Plan::worktree_abs($pf);
-        next if !defined $wt || !defined $br || AAPP::Plan::git_ok( 'merge-base', '--is-ancestor', $ref, $br );
+        next if !defined $wt || !defined $br || ( AAPP::Git::History::is_ancestor( $ref, $br ) )[1];
         if ( $id eq $requester && -d $wt ) {
             if ( AAPP::Rebase::rebase_onto( $wt, $ref, $id, "aapp plan rebase $id" ) == RETURN_OK ) {
                 print "🔁 [Amendment] $id rebased onto $parent.\n";

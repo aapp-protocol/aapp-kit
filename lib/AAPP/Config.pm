@@ -275,15 +275,10 @@ sub load
 
     # 4. Read Repository Git config (git config --list -z)
     my %repo_git;
-    my $fh;
-    if ( open( $fh, '-|:encoding(UTF-8)', 'git', 'config', '--list', '-z' ) ) {
-        local $/ = "\0";
-        while ( my $entry = <$fh> ) {
-            chomp($entry);
-            my ( $key, $value ) = split( /\n/, $entry, 2 );
-            push @{ $repo_git{ canonical_key($key) } }, $value;
-        }
-        close($fh);
+    require AAPP::Git::Config;
+    my ( $list_rc, $pairs ) = AAPP::Git::Config::config_list();
+    foreach my $pair ( @{$pairs} ) {
+        push @{ $repo_git{ canonical_key( $pair->[0] ) } }, $pair->[1];
     }
     %git_config = map { $_ => [ @{ $repo_git{$_} } ] } keys %repo_git;
 
@@ -355,6 +350,7 @@ sub reset
     %config_source = ();
     %git_config    = ();
     $loaded        = 0;
+    AAPP::Git::Config::forget() if defined &AAPP::Git::Config::forget;
     @PLAN_STATES   = ();
     $states_loaded = 0;
     return 1;
@@ -443,8 +439,9 @@ sub get_bool
 sub set
 {
     my ( $key, $value ) = @_;
-    my $status = system( 'git', 'config', '--local', $key, $value );
-    if ( $status != 0 ) {
+    require AAPP::Git::Config;
+    my ($rc) = AAPP::Git::Config::config_set( $key, $value );
+    if ( $rc != RETURN_OK ) {
         AAPP::Logger::print_msg( 'ERROR', "Cannot write $key with git config." );
         return RETURN_ERROR;
     }
@@ -462,8 +459,9 @@ sub add
 {
     my ( $key, $value ) = @_;
     load();
-    my $status = system( 'git', 'config', '--local', '--add', $key, $value );
-    if ( $status != 0 ) {
+    require AAPP::Git::Config;
+    my ($rc) = AAPP::Git::Config::config_set( $key, $value, { add => 1 } );
+    if ( $rc != RETURN_OK ) {
         AAPP::Logger::print_msg( 'ERROR', "Cannot add to $key with git config." );
         return RETURN_ERROR;
     }
@@ -479,7 +477,8 @@ sub add
 sub unset
 {
     my ($key) = @_;
-    my ( undef, undef ) = AAPP::Paths::git_capture( 'config', '--local', '--unset', $key );
+    require AAPP::Git::Config;
+    my ($rc) = AAPP::Git::Config::config_unset($key);
     load();
     my $ckey = canonical_key($key);
     delete $git_config{$ckey};

@@ -17,6 +17,8 @@ use AAPP::MiniPlan     ();
 use AAPP::Paths        ();
 use AAPP::Plan         ();
 use AAPP::State        ();
+use AAPP::Git          ();
+use AAPP::Git::Index   ();
 
 our $USAGE = join( "\n   ",
     'Usage: aapp plan amend <plan-id> deviation "<why>" [file <path>]',
@@ -97,6 +99,17 @@ sub run
     return $rc;
 }
 
+# Usage     : _restore($plans, 'current/P12-x.md')
+# Purpose   : Puts a ledger file back as the plans branch holds it, after a step that changed nothing.
+# Returns   : 1; a [ WARN ] line when git cannot restore it.
+sub _restore
+{
+    my ( $plans, $rel ) = @_;
+    my ($restored) = AAPP::Git::Index::restore_head( [$rel], { dir => $plans } );
+    AAPP::Logger::print_msg( 'WARN', "Could not restore $rel: " . AAPP::Git::last_error() ) if $restored != RETURN_OK;
+    return 1;
+}
+
 # Usage     : return _refuse($text)
 # Purpose   : An [ ERROR ] line naming the verb.
 # Returns   : RETURN_FAIL.
@@ -133,7 +146,7 @@ sub _commit
     my $plans = AAPP::State::plans_root();
     my @paths = ( $c->{rel}, @extra );
     if ( AAPP::CommitEngine::plans_commit( $subject, @paths ) != RETURN_OK ) {
-        AAPP::Paths::git_capture( '-C', $plans, 'checkout', '-q', 'HEAD', '--', $c->{rel} );
+        _restore( $plans, $c->{rel} );
         AAPP::State::forget( $c->{lf} );
         _refuse("Nothing committed; $c->{rel} is as it was.");
         return;
@@ -528,7 +541,7 @@ sub _rollback
         AAPP::MiniPlan::drop_worktree( AAPP::Paths::abs_path( $wt_rel, AAPP::Paths::resolve()->{primary_root} ), $br ) if defined $wt_rel;
         unlink($mp);
     }
-    AAPP::Paths::git_capture( '-C', $plans, 'checkout', '-q', 'HEAD', '--', $c->{rel} );
+    _restore( $plans, $c->{rel} );
     AAPP::State::forget( $c->{lf} );
     return 1;
 }
@@ -607,8 +620,8 @@ sub decision
         return RETURN_FAIL;
     }
     my $plans = AAPP::State::plans_root();
-    my ( undef, $st ) = AAPP::Paths::git_capture( '-C', $plans, 'status', '--porcelain', '--', $c->{rel} );
-    if ( ( $st // '' ) eq '' ) {
+    my ( undef, $changed ) = AAPP::Git::Index::has_changes( { dir => $plans, paths => [ $c->{rel} ] } );
+    if ( !$changed ) {
         return _refuse("Write the corrected section into $c->{rel} first; it has no changes.");
     }
     if ( _verify( $c, $n, 'decision', $r->{heading} ) != RETURN_OK ) {
@@ -624,7 +637,8 @@ sub decision
         return _refuse("Could not write $c->{rel}.");
     }
     if ( AAPP::CommitEngine::plans_commit( "plan(amend): $c->{id} decision D$k" . ( $rn ne '' ? " ($rn)" : '' ), $c->{rel} ) != RETURN_OK ) {
-        AAPP::Paths::git_capture( '-C', $plans, 'reset', '-q', '--', $c->{rel} );
+        my ($unstaged) = AAPP::Git::Index::unstage( [ $c->{rel} ], { dir => $plans } );
+        AAPP::Logger::print_msg( 'WARN', "Could not unstage $c->{rel}: " . AAPP::Git::last_error() ) if $unstaged != RETURN_OK;
         AAPP::Plan::write_lines( $c->{lf}, $edited );
         return _refuse("Nothing committed; $c->{rel} keeps your edit. The lock accepts a change to the section named '$r->{heading}' only.");
     }

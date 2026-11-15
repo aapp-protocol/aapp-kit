@@ -5,9 +5,9 @@ use warnings;
 use utf8;
 use 5.026;
 
-use IPC::Open2 ();
 use AAPP::Constants qw(RETURN_OK);
 use AAPP::Config ();
+use AAPP::Git ();
 use AAPP::Logger ();
 use AAPP::MiniPlan ();
 use AAPP::Paths ();
@@ -424,21 +424,9 @@ sub _missing_commits
     if ( !@shas ) {
         return ();
     }
-    my ( $out, $in );
-    my $pid = IPC::Open2::open2( $out, $in, 'git', '-C', $root, 'cat-file', '--batch-check' );
-    print {$in} map { "$_^{commit}\n" } @shas;
-    close($in);
-    my @answers = <$out>;
-    close($out);
-    waitpid( $pid, 0 );
-    my @missing;
-    for my $i ( 0 .. $#shas ) {
-        my $answer = $answers[$i] // 'missing';
-        if ( $answer =~ /missing$/ || $answer !~ / commit / ) {
-            push @missing, $shas[$i];
-        }
-    }
-    return @missing;
+    require AAPP::Git::History;
+    my ( $rc, $missing ) = AAPP::Git::History::missing_commits( \@shas, { dir => $root } );
+    return $rc == RETURN_OK ? @{$missing} : @shas;
 }
 
 # Usage     : my $n = check_pair6_recorded_sha_integrity($root)
@@ -449,8 +437,8 @@ sub check_pair6_recorded_sha_integrity
 {
     my ($root) = @_;
     $root = repo_root($root) // return 1;
-    my ($is_repo) = AAPP::Paths::git_capture( '-C', $root, 'rev-parse', '--git-dir' );
-    if ( !$is_repo ) {
+    my ($is_repo) = AAPP::Git::git_dir( { dir => $root } );
+    if ( $is_repo != RETURN_OK ) {
         return 0;
     }
     my @scan = (
@@ -587,8 +575,10 @@ sub check_pickup_entries
     }
     my $dir  = $pickup_file =~ m{^(.*)/[^/]*$} ? $1 : '.';
     my $base = $pickup_file =~ s{.*/}{}r;
-    my ( $ok, $committed ) = AAPP::Paths::git_capture( '-C', $dir, 'show', "HEAD:./$base" );
-    my %old  = $ok ? map { ( $_ => 1 ) } split( /\n/, $committed ) : ();
+    require AAPP::Git::History;
+    my ( undef, $blobs ) = AAPP::Git::History::show_many( ["HEAD:./$base"], { dir => $dir } );
+    my $committed = $blobs->{"HEAD:./$base"};
+    my %old  = defined $committed ? map { ( $_ => 1 ) } split( /\n/, $committed ) : ();
     my $form = '"- [ ] <title>: <text>"';
     my $bad  = 0;
     my $n    = 0;

@@ -18,6 +18,9 @@ use AAPP::Paths  ();
 use AAPP::Plan   ();
 use AAPP::Rebase ();
 use AAPP::Runner::Init ();
+use AAPP::Git::Refs     ();
+use AAPP::Git::Index    ();
+use AAPP::Git::Worktree ();
 
 # The pause snapshot, in the repository's common git dir, and the team-wide marker in .plans.
 our $SNAPSHOT_NAME = 'aapp_paused';
@@ -78,9 +81,9 @@ sub pause
         push @state, {
             name     => _name( $p, $wt ),
             path     => $wt,
-            head     => _git1( $wt, 'rev-parse', 'HEAD' ),
-            staged   => [ _lines( $wt, 'diff', '--name-only', '--cached' ) ],
-            unstaged => [ _lines( $wt, 'diff', '--name-only' ) ],
+            head     => ( AAPP::Git::Refs::rev( 'HEAD', { dir => $wt } ) )[1],
+            staged   => ( AAPP::Git::Index::staged_paths( { dir => $wt } ) )[1],
+            unstaged => ( AAPP::Git::Index::changed_paths( { dir => $wt } ) )[1],
         };
         my $id = 'pause-' . ( $branch eq 'detached' ? 'detached-' . File::Basename::basename($wt) : $branch );
         my ( $rc, $sha ) = AAPP::Rebase::set_aside( $wt, $id );
@@ -168,7 +171,7 @@ sub resume
         my $w    = $trees->{$name};
         my $want = $w->{head_sha} // '';
         next if !-d ( $w->{path} // '' ) || $want eq '';
-        my $now = _git1( $w->{path}, 'rev-parse', 'HEAD' );
+        my ( undef, $now ) = AAPP::Git::Refs::rev( 'HEAD', { dir => $w->{path} } );
         next if $now eq '' || $now eq $want;
         print "⚠️  [Forensic Drift Notice] Worktree '$name' moved while project was paused:\n     Expected : " . substr( $want, 0, 8 ) . "\n     Current  : " . substr( $now, 0, 8 ) . "\n";
         $drift = 1;
@@ -299,9 +302,9 @@ sub is_paused
 sub worktrees
 {
     my ($p) = @_;
-    require AAPP::State;
     my %seen;
-    my @dirs = grep { -d $_ && !$seen{$_}++ } map { $_->{path} } AAPP::State::worktrees();
+    my ( undef, $listed ) = AAPP::Git::Worktree::worktree_list();
+    my @dirs = grep { -d $_ && !$seen{$_}++ } map { $_->{path} } @{$listed};
     return @dirs ? sort(@dirs) : ( $p->{root} );
 }
 
@@ -406,26 +409,6 @@ sub _observe
     my $json = AAPP::Plan::hook_data( command => AAPP::JSON::json_str('pause'), map { $_ => $data{$_} } grep { exists $data{$_} } qw(event reason shared restored_count drift_found) );
     AAPP::Logger::print_msg( 'WARN', "[Pause] A $event hook failed; the step stands." ) if AAPP::Plan::hook( $event, $json ) != RETURN_OK;
     return 1;
-}
-
-# Usage     : my $text = _git1($worktree, @args)
-# Purpose   : The first line of a git command's output in a worktree.
-# Returns   : The line, or '' when git fails.
-sub _git1
-{
-    my ( $wt, @args ) = @_;
-    my ( $ok, $out ) = AAPP::Paths::git_capture( '-C', $wt, @args );
-    return $ok ? ( split( /\n/, $out // '' ) )[0] // '' : '';
-}
-
-# Usage     : my @lines = _lines($worktree, @args)
-# Purpose   : A git command's output lines in a worktree.
-# Returns   : The non-empty lines.
-sub _lines
-{
-    my ( $wt, @args ) = @_;
-    my ( undef, $out ) = AAPP::Paths::git_capture( '-C', $wt, @args );
-    return grep { $_ ne '' } split( /\n/, $out // '' );
 }
 
 1;

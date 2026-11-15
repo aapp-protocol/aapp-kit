@@ -95,25 +95,21 @@ Located at `.githooks/aapp-pre-commit` (invoked directly or via `.githooks/pre-c
 ### Two tiers
 `.githooks/` holds two kinds of hooks:
 1. **Entry hooks** (`pre-commit`, `commit-msg`, `post-commit`, `post-rewrite`): what Git runs (`core.hooksPath = .githooks`). They find the kit's engines and run them first, then your own checks, which you add below the marked line in `.githooks/pre-commit`.
-2. **Engines** (`aapp-pre-commit`, `aapp-commit-msg`, `aapp-post-commit`, `aapp-post-rewrite`, `blast-radius-guard`): the kit's checks, replaced by `aapp init` / `aapp upgrade`. Do not edit them; they are protected paths.
+2. **Engines** (`aapp-pre-commit`, `aapp-commit-msg`, `aapp-post-commit`, `aapp-post-rewrite`, `blast-radius-guard`): the kit's checks, copied by `aapp init`; they load their logic from the installed kit, which `aapp upgrade` updates. Do not edit them; they are protected paths.
 
 In the kit's own development clone, `aapp develop` adds a third engine, `aapp-pre-commit-develop`, which checks that every verb has a contract and every contract's tests exist ([CONTRIBUTING.md](../../CONTRIBUTING.md)).
 
 ### Hooks in linked worktrees
 The planning worktrees (`.plans/`, `.agents/`) and plan worktrees (`.workspace/<id>`) are linked worktrees of one repository, so one set of hooks serves them all:
-- **One root for all:** inside a linked worktree, `git rev-parse --show-toplevel` names that worktree, which has no `.githooks/`. The hooks find the primary checkout through the shared Git directory instead:
-  ```bash
-  COMMON_DIR="$(git rev-parse --git-common-dir 2>/dev/null || echo ".git")"
-  PRIMARY_ROOT="$(cd "$COMMON_DIR/.." 2>/dev/null && pwd || true)"
-  HOOK_DIR="$PRIMARY_ROOT/.githooks"
-  ```
+- **One root for all:** an entry hook runs no git; it finds the engines next to itself. An entry hook installed as the repository's own `.git/hooks/<hook>` finds them in the primary checkout's `.githooks/`, two levels up; last, `./.githooks/`, since Git runs hooks at the top level of the checkout.
 - **Links:** `aapp init` links `.plans/.githooks` and `.agents/.githooks` to `../.githooks`, so commits made inside those worktrees run the same hooks; plan worktrees link `.githooks`, `.agents`, `.plans` and `.claude` the same way. The links are listed in each worktree's `.gitignore` and never committed.
 
 ### Wiring the engine into your own hook
 If your project keeps its own pre-commit hook (or a hook manager such as Husky or Lefthook), call the engine from it **as a subprocess**:
 ```bash
-"$(cd "$(git rev-parse --git-common-dir 2>/dev/null || echo .git)/.." && pwd)/.githooks/aapp-pre-commit" || exit 1
+"./.githooks/aapp-pre-commit" || exit 1
 ```
+Git runs hooks at the top level of the checkout, and the kit's worktrees link `.githooks` there. A wiring line `aapp init` adds to your own `.githooks/pre-commit` runs `"${0%/*}/aapp-pre-commit"`: the engine beside it.
 - Not with `source`: the engine would share your shell, and its own `exit 0` would end your hook before your other checks run.
 - Not with `exec`: the engine would replace your hook's process, and nothing after it would run.
 - As a subprocess, exit `0` continues your hook, exit `1` stops the commit, and `SKIP_BLAST_RADIUS=1` reaches the engine.
@@ -153,7 +149,7 @@ try { execSync(`"${root}/.githooks/aapp-pre-commit"`, { stdio: 'inherit' }); } c
 root = `git rev-parse --show-toplevel`.strip
 system("#{root}/.githooks/aapp-pre-commit") || exit(1)
 ```
-These use `--show-toplevel`, which is right for hooks run in the primary checkout; use the `--git-common-dir` form above when commits are also made in linked worktrees. Step by step for hook managers: [Husky](../recipes/integrations/husky-git-hooks.md), [Lefthook](../recipes/integrations/lefthook-git-hooks.md), [CI](../recipes/integrations/github-actions-ci.md).
+These use `--show-toplevel`: the kit's worktrees link `.githooks` at their top level, so the path holds in each of them. Step by step for hook managers: [Husky](../recipes/integrations/husky-git-hooks.md), [Lefthook](../recipes/integrations/lefthook-git-hooks.md), [CI](../recipes/integrations/github-actions-ci.md).
 
 ---
 

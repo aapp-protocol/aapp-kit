@@ -1,11 +1,11 @@
 ---
 title: Planning Health Engine Reference
-description: The planning ledger and plan integrity checks in lib/planning_health.sh, what each one refuses, and which verbs run them.
+description: The planning ledger and plan integrity checks in AAPP::Health, what each one refuses, and which verbs run them.
 ---
 
 # 🩺 Planning Health Engine Reference
 
-The planning health engine (`lib/planning_health.sh`) checks that the planning records agree with each other: the issue ledger, its archive, the work queue, the pickup list, the plans and the commits they record. Verbs run the checks they need before they commit; the full set can be run at any time.
+The planning health engine (`AAPP::Health`) checks that the planning records agree with each other: the issue ledger, its archive, the work queue, the pickup list, the plans and the commits they record. Verbs run the checks they need before they commit; the full set can be run at any time.
 
 ---
 
@@ -13,11 +13,11 @@ The planning health engine (`lib/planning_health.sh`) checks that the planning r
 
 | When | Checks |
 | :--- | :--- |
-| `aapp refine issues "<msg>"` | Issue table shape, fix cells, Pair 1, Pair 8, Pair 2 and the work queue's sections; a row added by hand is refused. Nothing is committed on a failure. |
-| `aapp refine pickup "<msg>"` | Every line of `pickup.md` |
+| `aapp issue commit "<msg>"` | Issue table shape, fix cells, Pair 1, Pair 8, Pair 2 and the work queue's sections; a row added by hand is refused. Nothing is committed on a failure. |
+| `aapp pickup commit "<msg>"` | Every line of `pickup.md` |
 | `aapp status` | Pair 2: a work-queue entry with no issue row is reported as drift |
 | `aapp pause resume` | The full set; a failure is reported as a warning and the resume goes on |
-| By hand | The full set: `bash "${XDG_DATA_HOME:-$HOME/.local/share}/aapp-kit/lib/planning_health.sh" [<repo>]` (in the kit's own clone, `bash lib/planning_health.sh`). Exit 0 when every check passes, 1 otherwise. |
+| By hand | The full set: `perl -I"${XDG_DATA_HOME:-$HOME/.local/share}/aapp-kit/lib" -MAAPP::Health -e 'exit( AAPP::Health::check_planning_health(shift) ? 1 : 0 )' <repo>` (in the kit's own clone, `-Ilib`). Exit 0 when every check passes, 1 otherwise. |
 
 ---
 

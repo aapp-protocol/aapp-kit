@@ -97,11 +97,11 @@ sub test_refs_present_in_one_call
     $self->ok_cmd( 'git', 'update-ref', 'refs/remotes/up/release', 'HEAD' );
     $self->ok_cmd( 'git', 'update-ref', 'refs/remotes/up/release-2', 'HEAD' );
     my @asked = ( 'refs/heads/develop', 'refs/heads/dev', 'refs/heads/main', 'refs/remotes/*/release', 'refs/remotes/*/nothing' );
-    my $found = $self->lib_call( 'state', 'refs_present', @asked )->{ret}[0];
+    my $found = $self->perl_call( {}, 'AAPP::Git::Refs', 'refs_present', \@asked )->{ret}[1];
     $self->eq_or_die( join( ' ', map { $found->{$_} } @asked[ 0 .. 2 ] ), '1 0 1', 'each full ref, a prefix of another is not one' );
     $self->eq_or_die( join( ' ', @{ $found->{'refs/remotes/*/release'} } ), 'refs/remotes/up/release', 'a * stands for one remote' );
     $self->eq_or_die( scalar @{ $found->{'refs/remotes/*/nothing'} }, 0, 'and finds none when none matches' );
-    $self->eq_or_die( $self->lib_call( 'state', 'ref_exists', 'refs/remotes/origin/develop' )->{ret}[0], 1, 'ref_exists for one ref' );
+    $self->eq_or_die( $self->perl_call( {}, 'AAPP::Git::Refs', 'ref_exists', 'refs/remotes/origin/develop' )->{ret}[1], 1, 'ref_exists for one ref' );
     $self->eq_or_die( $self->lib_call( 'state', 'branch_ref', 'release' )->{ret}[0], 'up/release', 'branch_ref falls back to a remote one' );
     return 1;
 }
@@ -110,7 +110,7 @@ sub test_worktrees_listed_once
 {
     my ($self) = @_;
     $self->ok_cmd( 'git', '-C', side_worktree($self), 'checkout', '-q', '--detach' );
-    my @wts = @{ $self->lib_call( 'state', 'worktrees' )->{ret} };
+    my @wts = @{ $self->perl_call( {}, 'AAPP::Git::Worktree', 'worktree_list' )->{ret}[1] };
     $self->eq_or_die( scalar @wts, 2, 'both worktrees' );
     $self->eq_or_die( real( $wts[0]{path} ), real( Cwd::getcwd() ), 'the main one first' );
     $self->eq_or_die( $wts[0]{branch}, 'main', 'with its branch' );
@@ -125,7 +125,7 @@ sub test_git_show_many_reads_objects
     AAPP::Tests::write_text( 'a.txt', "two é\n" );
     AAPP::Tests::write_text( 'b c.txt', "spaced\n" );
     $self->ok_cmd( 'git', 'add', 'a.txt', 'b c.txt' );
-    my $blobs = $self->lib_call( 'paths', 'git_show_many', ':a.txt', 'HEAD:a.txt', ':b c.txt', ':missing.txt' )->{ret}[0];
+    my $blobs = $self->perl_call( {}, 'AAPP::Git::History', 'show_many', [ ':a.txt', 'HEAD:a.txt', ':b c.txt', ':missing.txt' ] )->{ret}[1];
     $self->eq_or_die( $blobs->{':a.txt'}, "two é\n", 'the staged text, as UTF-8' );
     $self->eq_or_die( $blobs->{'HEAD:a.txt'}, "one\n", 'the committed text' );
     $self->eq_or_die( $blobs->{':b c.txt'}, "spaced\n", 'a name with a space' );

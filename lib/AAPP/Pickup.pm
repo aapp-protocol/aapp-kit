@@ -281,9 +281,10 @@ sub resolve_key
 
     if ( $key =~ /^[0-9]+$/ ) {
         my $target_idx = int($key);
-        my ( $g_ok, $buf_path ) = AAPP::Paths::git_capture( 'rev-parse', '--git-path', 'aapp_pickup_fingerprint' );
-        $buf_path =~ s/\s+$// if $g_ok;
-        if ( !$g_ok || !-f $buf_path ) {
+        require AAPP::Git;
+        require AAPP::Git::Index;
+        my ( $g_ok, $buf_path ) = AAPP::Git::git_path('aapp_pickup_fingerprint');
+        if ( $g_ok != RETURN_OK || !-f $buf_path ) {
             return ( RETURN_FAIL, undef, "List fingerprint buffer not found. Run 'aapp pickup list' first to verify indices." );
         }
         my $recorded_sha = do {
@@ -293,8 +294,7 @@ sub resolve_key
             $line =~ s/\s+$// if defined $line;
             $line // '';
         };
-        my ( $h_ok, $current_sha ) = AAPP::Paths::git_capture( 'hash-object', $pickup_file );
-        $current_sha =~ s/\s+$// if $h_ok;
+        my ( undef, $current_sha ) = AAPP::Git::Index::hash_file($pickup_file);
 
         if ( $recorded_sha eq '' || $current_sha ne $recorded_sha ) {
             return ( RETURN_FAIL, undef, ".plans/pickup.md changed since last listing (fingerprint mismatch). Run 'aapp pickup list' to refresh indices." );
@@ -322,8 +322,9 @@ sub last_commit_sha
     my ($dir) = @_;
     $dir //= AAPP::State::plans_root();
     return "" if !defined $dir || !-d $dir;
-    my ( $ok, $out ) = AAPP::Paths::git_capture( "-C", $dir, "rev-parse", "--short", "HEAD" );
-    return $ok ? ( $out =~ s/\\s+//gr ) : "";
+    require AAPP::Git::Refs;
+    my ( undef, $sha ) = AAPP::Git::Refs::short( 'HEAD', { dir => $dir } );
+    return $sha;
 }
 
 1;

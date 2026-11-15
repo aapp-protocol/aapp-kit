@@ -6,11 +6,12 @@ use utf8;
 use 5.026;
 
 use File::Temp ();
-use POSIX ();
 use Time::HiRes ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR PLANS_COMMIT_ATTEMPTS PLANS_COMMIT_RETRY_DELAY);
 use AAPP::Logger ();
 use AAPP::State ();
+use AAPP::Git ();
+use AAPP::Git::Index ();
 
 
 # Usage     : my $rc = plans_commit('plan(refine): P-12 tick tasks', 'current/P12-x.md')
@@ -45,8 +46,9 @@ sub plans_commit
         } );
         return RETURN_ERROR;
     }
-    if ( system( 'git', '-C', $plans, 'add', '--', @paths ) != 0 ) {
-        AAPP::Logger::print_msg( 'ERROR', "Cannot stage in $plans: @paths" );
+    my ($staged) = AAPP::Git::Index::stage( \@paths, { dir => $plans } );
+    if ( $staged != RETURN_OK ) {
+        AAPP::Logger::print_msg( 'ERROR', "Cannot stage in $plans: @paths: " . AAPP::Git::last_error() );
         AAPP::Logger::log_event( 'commits', 'plans', {
             status  => 'error',
             subject => "$subject",
@@ -71,12 +73,16 @@ sub plans_commit
         } );
         return RETURN_FAIL;
     }
+    my $message = do {
+        open( my $in, '<:encoding(UTF-8)', $msg->filename ) or die "AAPP: cannot read the message file: $!\n";
+        local $/;
+        <$in> // '';
+    };
     for my $attempt ( 1 .. PLANS_COMMIT_ATTEMPTS ) {
-        my ( $status, $output ) = _git_with_output( '-C', $plans, 'commit', '-F', $msg->filename, '--', @paths );
-        if ( $status == 0 ) {
+        my ( $status, $sha ) = AAPP::Git::Index::commit( $message, { dir => $plans, paths => \@paths, short => 1 } );
+        my $output = $status == RETURN_OK ? '' : AAPP::Git::last_error() . "\n";
+        if ( $status == RETURN_OK ) {
             AAPP::State::forget("$plans/$_") for @paths;
-            my ( undef, $sha ) = _git_with_output( '-C', $plans, 'rev-parse', '--short', 'HEAD' );
-            $sha =~ s/\s+//g if defined $sha;
             AAPP::Logger::log_event( 'commits', 'plans', {
                 status  => 'ok',
                 subject => "$subject",
@@ -135,28 +141,6 @@ sub decorate_message
         return RETURN_FAIL;
     }
     return RETURN_OK;
-}
-
-# Usage     : my ($status, $output) = _git_with_output(@args)
-# Purpose   : Runs git and reads what it prints on stdout and stderr together.
-# Returns   : (exit status, output text).
-sub _git_with_output
-{
-    my (@args) = @_;
-    my $fh;
-    my $pid = open( $fh, '-|' );
-    if ( !defined $pid ) {
-        return ( -1, "cannot start git: $!\n" );
-    }
-    if ( $pid == 0 ) {
-        open( STDERR, '>&', \*STDOUT );
-        { exec( 'git', @args ) };
-        POSIX::_exit(127);
-    }
-    binmode( $fh, ':encoding(UTF-8)' );
-    my $output = do { local $/; <$fh> } // '';
-    close($fh);
-    return ( $?, $output );
 }
 
 1;

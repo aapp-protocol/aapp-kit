@@ -18,6 +18,12 @@ use AAPP::Paths          ();
 use AAPP::Runner         ();
 use AAPP::Runner::Init   ();
 use AAPP::State          ();
+use AAPP::Git            ();
+use AAPP::Git::Refs      ();
+use AAPP::Git::History   ();
+use AAPP::Git::Index     ();
+use AAPP::Git::Tree      ();
+use AAPP::Git::Remote    ();
 
 # The bare tokens of 'aapp release'.
 our @OPTIONS = qw(unverified yes check push json no-archive no-changelog);
@@ -109,8 +115,7 @@ sub _context
         return;
     }
     my $prefix = AAPP::Config::get('aapp.tagPrefix') // 'v';
-    my ( $ok, $prev_tag ) = AAPP::Paths::git_capture( 'describe', '--tags', '--abbrev=0' );
-    $prev_tag = $ok ? $prev_tag =~ s/\s+\z//r : '';
+    my ( undef, $prev_tag ) = AAPP::Git::Refs::latest_tag();
     my $prev = '';
     if ( $prev_tag ne '' ) {
         $prev = ( substr( $prev_tag, 0, length($prefix) ) eq $prefix ? substr( $prev_tag, length($prefix) ) : $prev_tag ) =~ s/^v//r;
@@ -148,12 +153,12 @@ sub _context
     }
     my $tag = "$prefix$raw";
     my @protected = split( ' ', AAPP::Config::get('aapp.protectedBranches') // DEFAULT_PROTECTED_BRANCHES );
-    my $found = AAPP::State::refs_present( "refs/tags/$tag", map { ( "refs/heads/$_", "refs/remotes/origin/$_" ) } @protected );
+    my ( undef, $found ) = AAPP::Git::Refs::refs_present( [ "refs/tags/$tag", map { ( "refs/heads/$_", "refs/remotes/origin/$_" ) } @protected ] );
     if ( $found->{"refs/tags/$tag"} ) {
         print STDERR "❌ [Release Refusal] Tag '$tag' already exists in the repository.\n";
         return;
     }
-    my $current = AAPP::Paths::current_branch() || 'HEAD';
+    my $current = ( AAPP::Git::Refs::current_branch() )[1] || 'HEAD';
     my $dev     = AAPP::State::dev_branch() // '';
     my $release = AAPP::Config::get('aapp.releaseBranch') // '';
     if ( $release eq '' ) {
@@ -162,8 +167,7 @@ sub _context
     }
     my ( undef, $gpg_on ) = AAPP::Config::get_bool( 'tag.gpgSign', 0 );
     my $key = AAPP::Config::get('user.signingkey') // '';
-    my ( undef, $head ) = AAPP::Paths::git_capture( 'rev-parse', '--short', 'HEAD' );
-    $head = ( $head // '' ) =~ s/\s+\z//r || '0000000';
+    my $head = ( AAPP::Git::Refs::short('HEAD') )[1] || '0000000';
     my $plans = AAPP::Paths::resolve()->{plans_dir} // "$root/.plans";
     return {
         opt       => $opt,
@@ -218,8 +222,8 @@ sub phase_a
     push @trees, [ "$r->{root}/$_", "$_ worktree", 0 ] foreach grep { -e "$r->{root}/$_/.git" } qw(.agents .githooks);
     foreach my $tree (@trees) {
         my ( $dir, $name, $list ) = @$tree;
-        my ( undef, $status ) = AAPP::Paths::git_capture( '-C', $dir, 'status', '--porcelain' );
-        my @dirty = grep { $_ ne '' && !/^\?\?/ } split( /\n/, $status // '' );
+        my ( undef, $status ) = AAPP::Git::Index::status( { dir => $dir, untracked => 0 } );
+        my @dirty = map {"$_->{xy} $_->{path}"} @{$status};
         next if !@dirty;
         print STDERR "❌ [Release Refusal] Uncommitted changes detected in $name. Aborting release to preserve uncommitted work.\n";
         print STDERR map {"   $_\n"} @dirty if $list && !$opt->{json};
@@ -262,12 +266,12 @@ sub phase_a
             _say( $r, "⚠️  [Reachability Warning] Plan $id commit '$sha' not reachable in $branch; bypassing via 'unverified' token." );
         }
     }
-    if ( $r->{multi} && _ref_exists("refs/heads/$r->{release}") && system( 'git', 'merge-base', '--is-ancestor', $r->{release}, $r->{dev} ) != 0 ) {
+    if ( $r->{multi} && _ref_exists("refs/heads/$r->{release}") && !( AAPP::Git::History::is_ancestor( $r->{release}, $r->{dev} ) )[1] ) {
         print STDERR "❌ [Release Refusal] Development branch '$r->{dev}' cannot be fast-forward merged into release branch '$r->{release}'.\n";
         return 0;
     }
-    my ( undef, $unmerged ) = AAPP::Paths::git_capture( 'branch', '--no-merged', $branch );
-    $r->{unmerged} = [ grep {m{^(?:plan|feature)/}} map { s/^[ *]+//r } split( /\n/, $unmerged // '' ) ];
+    my ( undef, $unmerged ) = AAPP::Git::Refs::unmerged_branches($branch);
+    $r->{unmerged} = [ grep {m{^(?:plan|feature)/}} @{$unmerged} ];
     my $archive = "$r->{plans}/done/000-issues-archive.md";
     $r->{issues} = [ AAPP::State::ledger_ids( 'archive', $archive ) ] if !$opt->{'no-archive'} && -f $archive;
     $r->{inflight} = [ grep { !/^(?:000-|fix-)/ } map { File::Basename::basename($_) } sort glob("$r->{plans}/current/*.md") ];
@@ -285,9 +289,9 @@ sub phase_a
 sub reachable
 {
     my ( $sha, $id, $branch ) = @_;
-    return 1 if system( 'git', 'merge-base', '--is-ancestor', $sha, $branch ) == 0;
-    my ( undef, $trailers ) = AAPP::Paths::git_capture( 'log', $branch, '--format=%(trailers:key=Plan-ID,valueonly)' );
-    return ( $trailers // '' ) =~ /(?<![\w])\Q$id\E(?![\w])/ ? 1 : 0;
+    return 1 if ( AAPP::Git::History::is_ancestor( $sha, $branch ) )[1];
+    my ( undef, $trailers ) = AAPP::Git::History::log_lines( { range => $branch, format => '%(trailers:key=Plan-ID,valueonly)' } );
+    return join( "\n", @{$trailers} ) =~ /(?<![\w])\Q$id\E(?![\w])/ ? 1 : 0;
 }
 
 # Usage     : simulation($r)
@@ -364,7 +368,7 @@ sub phase_b
         my $text = AAPP::Runner::Init::read_file($changelog) // die "Cannot read $changelog.\n";
         $text =~ s/^## \[Unreleased\][^\n]*$/## [Unreleased]\n\n## [$r->{raw}] - $r->{day}/m;
         AAPP::Runner::Init::write_file( $changelog, $text ) or die "Cannot write $changelog.\n";
-        AAPP::Paths::git_capture( 'add', $changelog );
+        ( AAPP::Git::Index::stage( [$changelog] ) )[0] == RETURN_OK or die 'Cannot stage CHANGELOG.md: ' . AAPP::Git::last_error() . "\n";
     }
     my @paths = bundle($r);
     push @paths, roll_ledgers($r);
@@ -375,18 +379,19 @@ sub phase_b
             die "Failed to commit .plans milestone bundle.\n";
         }
     }
-    my ( undef, $status ) = AAPP::Paths::git_capture( 'status', '--porcelain' );
-    if ( grep { $_ ne '' && !/^\?\?/ } split( /\n/, $status // '' ) ) {
-        AAPP::Paths::git_capture( 'add', '-u' );
-        system( 'git', 'commit', '-m', "chore(release): bump version to $r->{tag}" );
+    if ( ( AAPP::Git::Index::has_changes( { untracked => 0 } ) )[1] ) {
+        ( AAPP::Git::Index::stage( [], { update => 1 } ) )[0] == RETURN_OK or die 'Cannot stage the version bump: ' . AAPP::Git::last_error() . "\n";
+        my ($bumped) = AAPP::Git::Index::commit( "chore(release): bump version to $r->{tag}", { show => 1, id => 0 } );
+        print STDERR "⚠️  [Release] The version bump commit failed; the release goes on from HEAD.\n" if $bumped != RETURN_OK;
     }
     if ( $r->{multi} ) {
         my $source = $r->{dev} ne '' ? $r->{dev} : $r->{current};
-        system( 'git', 'checkout', $r->{release} ) == 0 or die "Cannot check out $r->{release}.\n";
-        local $ENV{ALLOW_MAIN_COMMIT} = 1;
-        system( 'git', 'merge', '--ff-only', $source ) == 0 or die "Fast-forward merge of $source into $r->{release} failed.\n";
+        ( AAPP::Git::Tree::checkout( $r->{release}, { show => 1 } ) )[0] == RETURN_OK or die "Cannot check out $r->{release}.\n";
+        ( AAPP::Git::Tree::merge( $source, { ff_only => 1, show => 1, env => { ALLOW_MAIN_COMMIT => 1 } } ) )[0] == RETURN_OK
+            or die "Fast-forward merge of $source into $r->{release} failed.\n";
     }
-    system( 'git', 'tag', ( $r->{signed} ? '-s' : '-a' ), $r->{tag}, '-m', "Release $r->{tag}" ) == 0 or die "Failed to create git tag $r->{tag}.\n";
+    ( AAPP::Git::Refs::tag_create( $r->{tag}, "Release $r->{tag}", { sign => $r->{signed} } ) )[0] == RETURN_OK
+        or die "Failed to create git tag $r->{tag}: " . AAPP::Git::last_error() . "\n";
     return 1;
 }
 
@@ -494,9 +499,11 @@ sub publish
     my ($r) = @_;
     if ( $r->{opt}{push} ) {
         _say( $r, '🚀 Pushing release branch, tag, and plans to remote...' );
-        system( 'git', 'push', 'origin', $r->{release} );
-        system( 'git', 'push', 'origin', $r->{tag} );
-        AAPP::Paths::git_capture( '-C', $r->{plans}, 'push', 'origin', 'plans' ) if -e "$r->{plans}/.git";
+        foreach my $push ( [ $r->{release}, undef ], [ $r->{tag}, undef ], ( -e "$r->{plans}/.git" ? ( [ 'plans', $r->{plans} ] ) : () ) ) {
+            my ( $ref, $dir ) = @{$push};
+            my ($pushed) = AAPP::Git::Remote::push_refs( 'origin', [$ref], { show => 1, ( defined $dir ? ( dir => $dir ) : () ) } );
+            print STDERR "⚠️  [Release] Pushing $ref to origin failed; push it with 'git push origin $ref'.\n" if $pushed != RETURN_OK;
+        }
         return 1;
     }
     return 1 if $r->{opt}{json};
@@ -511,11 +518,11 @@ sub publish
 sub _snapshot
 {
     my ($r) = @_;
-    my $at = sub { my ( $ok, $sha ) = AAPP::Paths::git_capture(@_); return $ok ? $sha =~ s/\s+\z//r : ''; };
+    my $at = sub { my ( $ref, $dir ) = @_; return ( AAPP::Git::Refs::rev( $ref, { dir => $dir } ) )[1]; };
     return {
-        dev     => $r->{dev} ne '' ? $at->( 'rev-parse', "refs/heads/$r->{dev}" ) : '',
-        release => $at->( 'rev-parse', "refs/heads/$r->{release}" ),
-        plans   => -e "$r->{plans}/.git" ? $at->( '-C', $r->{plans}, 'rev-parse', 'refs/heads/plans' ) : '',
+        dev     => $r->{dev} ne '' ? $at->("refs/heads/$r->{dev}") : '',
+        release => $at->("refs/heads/$r->{release}"),
+        plans   => -e "$r->{plans}/.git" ? $at->( 'refs/heads/plans', $r->{plans} ) : '',
     };
 }
 
@@ -527,16 +534,22 @@ sub rollback
 {
     my ( $r, $snap ) = @_;
     print STDERR "🚨 [Release Failure] Release aborted during Phase B. Rolling back transaction...\n";
-    if ( _ref_exists("refs/tags/$r->{tag}") && !( AAPP::Paths::git_capture( 'tag', '-d', $r->{tag} ) )[0] ) {
+    if ( _ref_exists("refs/tags/$r->{tag}") && ( AAPP::Git::Refs::tag_delete( $r->{tag} ) )[0] != RETURN_OK ) {
         print STDERR "⚠️  Failed to delete partial tag $r->{tag}\n";
     }
-    AAPP::Paths::git_capture( 'update-ref', "refs/heads/$r->{dev}", $snap->{dev} ) if $snap->{dev} ne '';
-    AAPP::Paths::git_capture( 'update-ref', "refs/heads/$r->{release}", $snap->{release} ) if $snap->{release} ne '';
+    my @steps;
+    push @steps, [ "reset $r->{dev}", sub { AAPP::Git::Refs::update_ref( "refs/heads/$r->{dev}", $snap->{dev} ) } ] if $snap->{dev} ne '';
+    push @steps, [ "reset $r->{release}", sub { AAPP::Git::Refs::update_ref( "refs/heads/$r->{release}", $snap->{release} ) } ] if $snap->{release} ne '';
     if ( $snap->{plans} ne '' && -d $r->{plans} ) {
-        AAPP::Paths::git_capture( '-C', $r->{plans}, 'update-ref', 'refs/heads/plans', $snap->{plans} );
-        AAPP::Paths::git_capture( '-C', $r->{plans}, 'checkout', '-f' );
+        push @steps, [ 'reset plans', sub { AAPP::Git::Refs::update_ref( 'refs/heads/plans', $snap->{plans}, { dir => $r->{plans} } ) } ];
+        push @steps, [ 'restore the .plans checkout', sub { AAPP::Git::Tree::checkout( undef, { force => 1, dir => $r->{plans} } ) } ];
     }
-    AAPP::Paths::git_capture( 'checkout', '-f', $r->{current} ) if $r->{current} ne '';
+    push @steps, [ "check out $r->{current}", sub { AAPP::Git::Tree::checkout( $r->{current}, { force => 1 } ) } ] if $r->{current} ne '';
+    foreach my $step (@steps) {
+        my ( $what, $do ) = @{$step};
+        my ($done) = $do->();
+        print STDERR "⚠️  Rollback could not $what: " . AAPP::Git::last_error() . "\n" if $done != RETURN_OK;
+    }
     File::Path::remove_tree( $r->{bundle} ) if defined $r->{bundle} && -d $r->{bundle};
     print STDERR "✅ [Release Rollback] Repository restored cleanly to pre-release state.\n";
     return 1;
@@ -566,12 +579,12 @@ sub _write
 # Usage     : if ( _tracked($dir, $path) ) { ... }
 # Purpose   : Whether git tracks a path of a checkout (so its removal can be committed).
 # Returns   : 1 or 0.
-sub _tracked { my ( $dir, $path ) = @_; return ( AAPP::Paths::git_capture( '-C', $dir, 'ls-files', '--error-unmatch', '--', $path ) )[0] ? 1 : 0; }
+sub _tracked { my ( $dir, $path ) = @_; return ( AAPP::Git::Index::is_tracked( $path, { dir => $dir } ) )[1]; }
 
 # Usage     : if ( _ref_exists($ref) ) { ... }
 # Purpose   : Whether a full ref exists.
 # Returns   : 1 or 0.
-sub _ref_exists { return AAPP::State::ref_exists( $_[0] ); }
+sub _ref_exists { return ( AAPP::Git::Refs::ref_exists( $_[0] ) )[1]; }
 
 # Usage     : _say($r, $line)
 # Purpose   : Prints a progress line, except for a JSON run.

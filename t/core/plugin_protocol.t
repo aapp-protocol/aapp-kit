@@ -124,7 +124,7 @@ sub issue_close
 sub closed_events
 {
     my ( $self, $r, %want ) = @_;
-    return $self->ported_events( 'issue', sub { stepped( $self, $r, step => 'issue.close', %want ) } );
+    return stepped( $self, $r, step => 'issue.close', %want );
 }
 
 sub test_message_is_shown
@@ -211,11 +211,12 @@ sub test_do_list_runs_accepted_commands_in_order
 sub test_write_verb_refused_inside_plugin
 {
     my ($self) = @_;
-    my ( $inner, $read ) = ( here('inner.out'), here('inner.read') );
+    my ( $inner, $read, $plan ) = ( here('inner.out'), here('inner.read'), here('inner.plan') );
     my $sha = short_head($self);
     plugin( 'cat >/dev/null', '[ -n "$INNER" ] && { echo \'{"status": "ok"}\'; exit 0; }; export INNER=1',
         qq{aapp issue close 14 sha $sha summary direct > "$inner" 2>&1; echo "rc=\$?" >> "$inner"},
         qq{aapp issue list > "$read" 2>&1; echo "rc=\$?" >> "$read"},
+        qq{aapp plan status > "$plan" 2>&1},
         'echo \'{"status": "ok"}\'' );
     AAPP::Tests::write_text( '.plans/ISSUES.md',
         AAPP::Tests::read_text('.plans/ISSUES.md') . "| #20 | `Low` | `CORE` | 2026-09-06 | `f.sh` | Sixth defect. |  | 🟡 `Incubated` |\n" );
@@ -231,6 +232,8 @@ sub test_write_verb_refused_inside_plugin
     my $rd = AAPP::Tests::read_text($read);
     $self->match_or_die( $rd, qr/^rc=0/m, 'the reading verb runs' );
     $self->match_or_die( $rd, qr/#14/,    'and lists the issues' );
+    my $ps = AAPP::Tests::read_text($plan);
+    $self->true_or_die( $ps ne '' && $ps !~ /during a plugin step/, 'plan status, a reading word of the plan noun, runs', $ps );
     return 1;
 }
 

@@ -119,7 +119,7 @@ fi
 
 echo "== the sync =="
 P="P-$(git config aapp.planId)"; aapp draft waits >/dev/null 2>&1
-aapp refine "$P" blocked 2 >/dev/null 2>&1
+aapp plan block "$P" 2 >/dev/null 2>&1
 reset_log
 aapp issue list >/dev/null 2>&1
 d="$(data_of issue.list)"
@@ -222,7 +222,7 @@ aapp issue list >/dev/null 2>&1
 # A closure made on the tracker reaches the ledger at once: the tracker is the
 # record. A plan waiting on the issue follows the code: it resumes when the fix
 # commit is in its parent branch (#142).
-aapp refine "$P" blocked 8 >/dev/null 2>&1
+aapp plan block "$P" 8 >/dev/null 2>&1
 SHA="$(git rev-parse --short=7 develop)"
 printf '%s\n' "issue close 1 sha $SHA summary \"Closed on the tracker.\"" "issue close 8 sha 0dead0b summary \"Closed by a colleague.\"" > "$R/do"
 out="$(aapp issue list 2>&1)"; rc=$?
@@ -239,7 +239,7 @@ fi
 # here yet the plan waits; with none (won't fix, duplicate) it resumes.
 { issue 2 b; issue 5 e; issue 9 a; issue 16 a; issue 17 b; } > "$R/list"
 aapp issue list >/dev/null 2>&1
-aapp refine "$P" blocked 16 >/dev/null 2>&1; aapp refine "$P" blocked 17 >/dev/null 2>&1
+aapp plan block "$P" 16 >/dev/null 2>&1; aapp plan block "$P" 17 >/dev/null 2>&1
 { issue 2 b; issue 5 e; issue 9 a; issue 16 a closed "Defect 16 shows." '"commit": "0feed0c", "summary": "Fixed upstream."'; issue 17 b closed "Defect 17 shows." '"summary": "Duplicate of 2."'; } > "$R/list"
 out="$(aapp issue list 2>&1)"; rc=$?
 blocked="$(sed -nE 's/^\* \*\*Blocked On:\*\*//p' "$(pf "$P")")"

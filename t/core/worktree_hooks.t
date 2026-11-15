@@ -311,7 +311,7 @@ sub commit_in
     AAPP::Tests::write_text( $file, $text );
     $self->ok_cmd( 'git', 'add', $file );
     my $r = verb_ok( $self, 'commit', $message );
-    $self->ported_events( 'commit', sub { $self->event_or_die( $r, 'commits', 'plans', status => 'ok' ) } );
+    $self->event_or_die( $r, 'commits', 'plans', status => 'ok' );
     return $r;
 }
 
@@ -405,7 +405,7 @@ sub test_plan_worktree_guard
             my $r  = $self->action('A570');
             my $pw = plan_info($self);
             my ( $root, $wt ) = @{$pw}{qw(root wt)};
-            $self->ported_events( 'start', sub { $self->event_or_die( $r, 'start', 'start', id => $PLAN, worktree => '.workspace/P61', branch => $pw->{branch} ) } );
+            $self->event_or_die( $r, 'start', 'start', id => $PLAN, worktree => '.workspace/P61', branch => $pw->{branch} );
             guard( $self, $wt,   $TARGET,                  'allow', 'target' );
             guard( $self, $wt,   'src/other.py',           'deny',  'out_of_bounds' );
             guard( $self, $wt,   "$root/.plans/pickup.md", 'allow', '' );

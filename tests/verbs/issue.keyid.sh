@@ -65,7 +65,7 @@ fi
 echo "== blocking a plan =="
 pid="P-$(git config --get aapp.planId)"; aapp draft blocked-one >/dev/null 2>&1
 pf="$(plan_file "$pid")"
-out="$(aapp refine "$pid" blocked PROJ-102 2>&1)"; rc=$?
+out="$(aapp plan block "$pid" PROJ-102 2>&1)"; rc=$?
 blocked=0; grep -qF '* **Blocked On:** #PROJ-102' "$pf" && grep -q 'BLOCKED' "$pf" && blocked=1
 out2="$(aapp issue close PROJ-102 summary "Fixed elsewhere." 2>&1)"; rc2=$?
 if [ "$rc" -eq 0 ] && [ "$blocked" -eq 1 ] && [ "$rc2" -eq 0 ] && ! grep -q '^\* \*\*Blocked On:\*\*' "$pf" && ! grep -q 'BLOCKED' <(grep '^\* \*\*Status:' "$pf"); then

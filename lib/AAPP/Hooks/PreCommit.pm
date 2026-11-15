@@ -19,6 +19,10 @@ use AAPP::Logger ();
 use AAPP::MiniPlan ();
 use AAPP::State ();
 use AAPP::Health ();
+use AAPP::Git ();
+use AAPP::Git::Refs ();
+use AAPP::Git::History ();
+use AAPP::Git::Index ();
 
 our $ALWAYS_ALLOWED_REGEX = qr{^(?:README\.md|MANUAL\.md|CHEATSHEET\.md|COOKBOOK\.md|CODEMAP\.md|ARCHITECTURE\.md|CHANGELOG\.md|ISSUES\.md|\.plans/.*|\.agents/.*|\.offline/.*|docs/.*|\.gitignore|\.gitattributes|package\.json|package-lock\.json|composer\.json|composer\.lock|go\.mod|go\.sum|Cargo\.toml|Cargo\.lock|pyproject\.toml|requirements\.txt)$};
 our $CORE_CODE_REGEX     = qr{\.(?:pm|pl|t|php|js|jsx|ts|tsx|py|go|rs|c|cpp|h|hpp|java|rb|css|scss|sql|html|sh|bash|zsh)$|^schema/.*\.json$|^aapp$};
@@ -46,9 +50,9 @@ sub _read_text
 sub _changelog_diffs
 {
     my %diffs = ( 'CHANGELOG.md' => '', '.plans/CHANGELOG.md' => '' );
-    my ( undef, $out ) = AAPP::Paths::git_capture( 'diff', '--cached', '-U0', '--', 'CHANGELOG.md', '.plans/CHANGELOG.md' );
+    my ( undef, $out ) = AAPP::Git::Index::diff_text( { cached => 1, unified => 0, paths => [ 'CHANGELOG.md', '.plans/CHANGELOG.md' ] } );
     my $name;
-    foreach my $line ( split( /\n/, $out // '' ) ) {
+    foreach my $line ( split( /\n/, $out ) ) {
         if ( $line =~ m{^diff --git a/(.+) b/} ) {
             $name = $1;
             next;
@@ -56,8 +60,8 @@ sub _changelog_diffs
         $diffs{$name} .= "$line\n" if defined $name && exists $diffs{$name};
     }
     if ( $diffs{'.plans/CHANGELOG.md'} eq '' && -d '.plans' ) {
-        my ( $ok, $p_diff ) = AAPP::Paths::git_capture( '-C', '.plans', 'diff', 'HEAD', '-U0', '--', 'CHANGELOG.md' );
-        $diffs{'.plans/CHANGELOG.md'} = $p_diff if $ok && defined $p_diff;
+        my ( $rc, $p_diff ) = AAPP::Git::Index::diff_text( { dir => '.plans', against => 'HEAD', unified => 0, paths => ['CHANGELOG.md'] } );
+        $diffs{'.plans/CHANGELOG.md'} = $p_diff if $rc == RETURN_OK;
     }
     return %diffs;
 }
@@ -252,6 +256,43 @@ sub _lock_group_fences
     return ( \%fences, $outside );
 }
 
+# Usage     : my $decisions = decide_boundary($plan_text, \@staged, { granted => [...], mini => [...], kit_mount => 1 })
+# Purpose   : The blast-radius decision for the active plan, from its text and the staged paths alone (no
+#             repository): an always-allowed path (kit folders included), a commit inside a kit mount ('kit_mount')
+#             and a mini plan's path ('mini') pass; then Out of Bounds refuses, Target Files and the
+#             'granted' paths allow, a plan with Out of Bounds only allows the rest, anything else is refused.
+# Returns   : Array ref of { path, decision ('allow' or 'deny'), reason }, in staged order.
+sub decide_boundary
+{
+    my ( $text, $staged, $opt ) = @_;
+    $opt //= {};
+    my @targets = ( AAPP::State::text_section_paths( $text, 'targets' ), @{ $opt->{granted} // [] } );
+    my @oob     = AAPP::State::text_section_paths( $text, 'oob' );
+    my @mini    = @{ $opt->{mini} // [] };
+    my @decisions;
+    foreach my $path ( @{$staged} ) {
+        my $reason;
+        my $decision = 'allow';
+        if ( $path =~ $ALWAYS_ALLOWED_REGEX ) {
+            $reason = 'always_allowed';
+        } elsif ( $opt->{kit_mount} ) {
+            $reason = 'kit_mount';
+        } elsif ( @mini && AAPP::Paths::match_pattern_list( $path, @mini ) ) {
+            $reason = 'mini';
+        } elsif ( @oob && AAPP::Paths::match_pattern_list( $path, @oob ) ) {
+            ( $decision, $reason ) = ( 'deny', 'out_of_bounds' );
+        } elsif ( @targets && AAPP::Paths::match_pattern_list( $path, @targets ) ) {
+            $reason = 'target';
+        } elsif ( !@targets && @oob ) {
+            $reason = 'oob_only';
+        } else {
+            ( $decision, $reason ) = ( 'deny', 'undeclared_target' );
+        }
+        push @decisions, { path => $path, decision => $decision, reason => $reason };
+    }
+    return \@decisions;
+}
+
 # Usage     : my $rc = AAPP::Hooks::PreCommit->run()
 # Purpose   : Authoritative pre-commit hook enforcing blast radius, circuit breakers, and commit rules.
 # Returns   : 0 on success; non-zero exit code on refusal or failure.
@@ -290,22 +331,17 @@ sub run
         return 0;
     }
 
-    # Resolve checkout root from path cache, querying git rev-parse only when unset
+    # The checkout root from the one cached rev-parse
     my $repo_root = AAPP::Paths::resolve()->{root};
-    if ( !defined $repo_root || !-d $repo_root ) {
-        my ( $ok, $out ) = AAPP::Paths::git_capture('rev-parse', '--show-toplevel');
-        $repo_root = $out =~ s/\s+\z//r if $ok;
-    }
     return 0 unless defined $repo_root && -d $repo_root;
     my $current_wt_name = File::Basename::basename($repo_root);
 
-    # Collect staged files via git diff-index (safe array exec, null-delimited)
-    my ( $diff_ok, $diff_null ) = AAPP::Paths::git_capture('diff', '--cached', '--name-only', '-z', '--diff-filter=ACMRD');
-    $diff_null //= '';
-    my @staged_files = grep { defined $_ && $_ ne '' } split( /\0/, $diff_null );
+    # The staged paths, in one git diff (a rename as its old and new path)
+    my ( undef, $staged ) = AAPP::Git::Index::staged_paths();
+    my @staged_files = @{$staged};
     return 0 unless @staged_files;
 
-    my $cur_branch = AAPP::Paths::current_branch() // '';
+    my ( undef, $cur_branch ) = AAPP::Git::Refs::current_branch();
 
     # P-75: offline worktree protection
     if ( $cur_branch ne 'offline' ) {
@@ -326,8 +362,8 @@ sub run
             my %protected = map { $_ => 1 } split( /\s+/, AAPP::Config::get('aapp.protectedBranches') // 'main master production' );
             if ( $protected{$cur_branch} ) {
                 my @dev_candidates = grep { $_ ne '' } split( /\s+/, AAPP::Config::get('aapp.devBranch') // 'develop dev development' );
-                my $found = AAPP::State::refs_present( map { ( "refs/heads/$_", "refs/remotes/*/$_" ) } @dev_candidates );
-                my ($dev_found) = grep { $found->{"refs/heads/$_"} || @{ $found->{"refs/remotes/*/$_"} } } @dev_candidates;
+                my ( undef, $found ) = AAPP::Git::Refs::refs_present( [ map { ( "refs/heads/$_", "refs/remotes/*/$_" ) } @dev_candidates ] );
+                my ($dev_found) = grep { $found->{"refs/heads/$_"} || @{ $found->{"refs/remotes/*/$_"} // [] } } @dev_candidates;
                 $dev_found //= '';
                 if ( $dev_found ne '' ) {
                     print STDOUT "\n❌ [AAPP Branch Protection] Direct commits to '$cur_branch' are prohibited!\n";
@@ -371,12 +407,17 @@ sub run
     }
 
     # Project pause circuit breaker
+    # A commit inside the .plans worktree stages its paths without the '.plans/' prefix.
+    my $in_plans    = $current_wt_name eq '.plans';
+    my $plans_pre   = $in_plans ? '' : '\.plans/';
     my $paused_file = ( AAPP::Paths::resolve()->{common_dir} // "$repo_root/.git" ) . "/aapp_paused";
-    my $shared_paused = -d "$repo_root/.plans" ? "$repo_root/.plans/PAUSED.md" : "";
+    my $shared_paused = $in_plans ? "$repo_root/PAUSED.md" : -d "$repo_root/.plans" ? "$repo_root/.plans/PAUSED.md" : "";
     if ( -f $paused_file || ( $shared_paused ne "" && -f $shared_paused ) ) {
         my $disallowed_in_pause = 0;
         foreach my $f (@staged_files) {
-            next if $f =~ m{^\.plans/(?:pickup\.md|pickup/.*|ISSUES\.md|issues/.*|current/.*)};
+            # P-21: reflection stays open while paused: notes, issues and plan drafts; and the shared
+            # pause marker itself, committed by 'pause shared' and removed by 'pause resume'.
+            next if $f =~ m{^$plans_pre(?:pickup\.md|pickup/.*|ISSUES\.md|issues.*|current/.*|PAUSED\.md)};
             next if $f =~ m{^(?:CHANGELOG\.md|CODEMAP\.md|ARCHITECTURE\.md)$};
             $disallowed_in_pause = 1;
             last;
@@ -510,16 +551,13 @@ sub run
 
         if ( !$changelog_updated && -d '.plans' ) {
             # Query uncommitted status of CHANGELOG in .plans worktree
-            my ( $pst_ok, $p_status ) = AAPP::Paths::git_capture('-C', '.plans', 'status', '--porcelain');
-            $p_status //= '';
-            if ( $pst_ok && $p_status =~ /CHANGELOG\.md/ ) {
+            my ( undef, $p_status ) = AAPP::Git::Index::status( { dir => '.plans', paths => ['CHANGELOG.md'] } );
+            if ( @{$p_status} ) {
                 $changelog_updated = 1;
             } else {
                 # Query last commit in .plans worktree to see if it touched CHANGELOG
-                my ( $plog_ok, $p_log ) = AAPP::Paths::git_capture('-C', '.plans', 'log', '-1', '--name-only', '--format=');
-                if ( $plog_ok && defined $p_log && $p_log =~ /^CHANGELOG\.md$/m ) {
-                    $changelog_updated = 1;
-                }
+                my ( undef, $p_paths ) = AAPP::Git::History::commit_paths( 'HEAD', { dir => '.plans' } );
+                $changelog_updated = 1 if grep { $_ eq 'CHANGELOG.md' } @{$p_paths};
             }
         }
 
@@ -527,7 +565,7 @@ sub run
             my $cl_mode = AAPP::Config::get('aapp.changelogMode') // 'plan';
             if ( $cl_mode eq 'plan' ) {
                 # Read staged CHANGELOG.md; fallback to .plans/CHANGELOG.md when not present
-                my $cl_blobs  = AAPP::Paths::git_show_many( ':CHANGELOG.md', ':.plans/CHANGELOG.md' );
+                my ( undef, $cl_blobs ) = AAPP::Git::History::show_many( [ ':CHANGELOG.md', ':.plans/CHANGELOG.md' ] );
                 my $staged_cl = $cl_blobs->{':CHANGELOG.md'};
                 $staged_cl = $cl_blobs->{':.plans/CHANGELOG.md'} if !defined $staged_cl || $staged_cl eq '';
                 $staged_cl //= '';
@@ -599,7 +637,7 @@ sub run
             && $_ !~ m{(?:tests/|test/|spec/|.*/tests/|.*pre[-_]?commit.*|\.githooks/)}i
             && $_ !~ m{(?:_test\.|\.test\.|test_)}
     } @staged_files;
-    my $staged_blobs = AAPP::Paths::git_show_many( map {":$_"} @port_files );
+    my ( undef, $staged_blobs ) = AAPP::Git::History::show_many( [ map {":$_"} @port_files ] );
     foreach my $f (@port_files) {
         my $content = $staged_blobs->{":$f"};
         next unless defined $content && $content ne '';
@@ -699,47 +737,26 @@ sub run
                 }
             }
 
-            my @targets = AAPP::State::plan_target_paths($active_plan_path);
-            my @oob     = AAPP::State::plan_oob_paths($active_plan_path);
-
             # The files the plan's approved requests grant (P-130: the one reader)
-            push @targets, AAPP::State::granted_paths($active_plan_path);
-
-            # Boundary checks on staged files
-            foreach my $staged (@staged_files) {
-                next if $staged =~ $ALWAYS_ALLOWED_REGEX;
-                next if $staged =~ m{^\.(?:plans|agents|offline)/};
-                next if $current_wt_name eq '.plans' || $current_wt_name eq '.agents';
-
-                # Mini plan exemption
-                if ( @mini_targets && AAPP::Paths::match_pattern_list( $staged, @mini_targets ) ) {
-                    next;
+            my $decisions = decide_boundary(
+                _read_text($active_plan_path),
+                \@staged_files,
+                {   granted   => [ AAPP::State::granted_paths($active_plan_path) ],
+                    mini      => \@mini_targets,
+                    kit_mount => ( $current_wt_name eq '.plans' || $current_wt_name eq '.agents' ) ? 1 : 0,
                 }
-
-                # 1. Out of Bounds veto
-                if ( @oob && AAPP::Paths::match_pattern_list( $staged, @oob ) ) {
-                    print STDOUT "\n❌ [Pre-Commit Blast Radius Violation] File '$staged' is explicitly OUT OF BOUNDS in active plan '$active_bname'.\n";
+            );
+            foreach my $d ( @{$decisions} ) {
+                next if $d->{reason} !~ /\A(?:target|oob_only|out_of_bounds|undeclared_target)\z/;
+                AAPP::Logger::log_event( 'guard', 'check', { decision => $d->{decision}, path => $d->{path}, active_plan => $active_id, reason => $d->{reason} } );
+                next if $d->{decision} eq 'allow';
+                if ( $d->{reason} eq 'out_of_bounds' ) {
+                    print STDOUT "\n❌ [Pre-Commit Blast Radius Violation] File '$d->{path}' is explicitly OUT OF BOUNDS in active plan '$active_bname'.\n";
                     print STDOUT "   All modifications to this path are strictly prohibited by protocol.\n\n";
-                    AAPP::Logger::log_event( 'guard', 'check', { decision => 'deny', path => $staged, active_plan => $active_id, reason => 'out_of_bounds' } );
-                    return 1;
+                } else {
+                    print STDOUT "\n❌ [Pre-Commit Blast Radius Violation] File '$d->{path}' is outside declared Target Files of active plan '$active_bname'.\n";
+                    print STDOUT "   Modify Section 4 (Blast Radius) of the active blueprint before touching this file.\n\n";
                 }
-
-                # 2. Target Files allow
-                if ( @targets && AAPP::Paths::match_pattern_list( $staged, @targets ) ) {
-                    AAPP::Logger::log_event( 'guard', 'check', { decision => 'allow', path => $staged, active_plan => $active_id, reason => 'target' } );
-                    next;
-                }
-
-                # 3. Out-of-bounds only plan
-                if ( !@targets && @oob ) {
-                    AAPP::Logger::log_event( 'guard', 'check', { decision => 'allow', path => $staged, active_plan => $active_id, reason => 'oob_only' } );
-                    next;
-                }
-
-                # Undeclared code modification
-                print STDOUT "\n❌ [Pre-Commit Blast Radius Violation] File '$staged' is outside declared Target Files of active plan '$active_bname'.\n";
-                print STDOUT "   Modify Section 4 (Blast Radius) of the active blueprint before touching this file.\n\n";
-                AAPP::Logger::log_event( 'guard', 'check', { decision => 'deny', path => $staged, active_plan => $active_id, reason => 'undeclared_target' } );
                 return 1;
             }
         }
@@ -748,11 +765,11 @@ sub run
     # Frozen plan design lock & group plan Architecture & Codemap check
     my @lock_files;
     foreach my $staged (@staged_files) {
-        next unless $staged =~ m{^\.plans/(?:current|done)/([^/]+)\.md$};
+        next unless $staged =~ m{^$plans_pre(?:current|done)/([^/]+)\.md$};
         my $stem = $1;
         push @lock_files, $staged if $stem !~ /^000-/ && !AAPP::MiniPlan::is_mini($stem);
     }
-    my $plan_blobs = AAPP::Paths::git_show_many( map { ( "HEAD:$_", ":$_" ) } @lock_files );
+    my ( undef, $plan_blobs ) = AAPP::Git::History::show_many( [ map { ( "HEAD:$_", ":$_" ) } @lock_files ] );
     foreach my $staged (@lock_files) {
         my $head_content = $plan_blobs->{"HEAD:$staged"};
         next unless defined $head_content && $head_content ne '';
@@ -861,12 +878,8 @@ sub run
         }
     }
     if ( !$docs_updated && -d '.agents' ) {
-        # Query .agents worktree status via safe git_capture
-        my ( $ag_ok, $ag_status ) = AAPP::Paths::git_capture('-C', '.agents', 'status', '--porcelain');
-        $ag_status //= '';
-        if ( $ag_ok && $ag_status =~ /(?:CODEMAP|ARCHITECTURE)\.md/ ) {
-            $docs_updated = 1;
-        }
+        my ( undef, $ag_status ) = AAPP::Git::Index::status( { dir => '.agents' } );
+        $docs_updated = 1 if grep { $_->{path} =~ /(?:CODEMAP|ARCHITECTURE)\.md/ } @{$ag_status};
     }
     my $docs_gov = AAPP::Config::get('aapp.docs') // 'true';
     if ( $docs_gov ne 'false' ) {
@@ -889,8 +902,9 @@ sub run
             open my $fh, '>:encoding(UTF-8)', $roadmap_file;
             print $fh join( "\n", @lines ), "\n";
             close $fh;
-            # Re-stage pruned roadmap file safely
-            AAPP::Paths::git_capture('add', '--', $roadmap_file);
+            # Re-stage the pruned roadmap file
+            my ($staged_rc) = AAPP::Git::Index::stage( [$roadmap_file] );
+            print STDOUT "⚠️  [Pre-Commit Notice] Could not stage the pruned $roadmap_file: " . AAPP::Git::last_error() . "\n" if $staged_rc != RETURN_OK;
             print STDOUT "🧹 [Pre-Commit Notice] Auto-pruned resolved issues from " . File::Basename::basename($roadmap_file) . "\n";
         }
     }

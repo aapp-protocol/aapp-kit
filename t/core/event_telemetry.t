@@ -86,8 +86,8 @@ sub ready_to_freeze
 }
 
 # Usage     : my $r = posted($self, $step, @verb_args)
-# Purpose   : Runs a verb that must succeed and dispatch the step to the logger: once the verb is ported,
-#             its hook.dispatch event names the logger, the step and an ok status.
+# Purpose   : Runs a verb that must succeed and dispatch the step to the logger: its hook.dispatch event
+#             names the logger, the step and an ok status.
 # Returns   : The call result; dies naming the verb and its output when it fails.
 sub posted
 {
@@ -95,8 +95,7 @@ sub posted
     $self->enable_log( Cwd::getcwd() ) if !@{ $self->{logs} // [] };
     my $r = $self->verb_call(@args);
     $self->true_or_die( $r->{exit} == 0, "aapp @args exits 0", "exit $r->{exit}: $r->{out}$r->{err}" );
-    $self->ported_events( $args[0],
-        sub { $self->event_or_die( $r, 'hook', 'dispatch', kind => 'hook', name => $LOGGER, step => $step, called => 1, status => 'ok' ) } );
+    $self->event_or_die( $r, 'hook', 'dispatch', kind => 'hook', name => $LOGGER, step => $step, called => 1, status => 'ok' );
     return $r;
 }
 
@@ -118,7 +117,7 @@ sub test_plan_lifecycle_events
     posted( $self, 'post-abort', 'plan', 'abort', $tdd, 'reason', 'tdd check complete', 'confirm' );
     last_has( $self, 'abort', '"event": "post-abort"', '"command": "plan"', '"event": "abort"' );
     ready_to_freeze($file);
-    posted( $self, 'post-refine', 'refine', $id, 'resolve questions and targets' );
+    posted( $self, 'post-refine', 'plan', 'commit', $id, 'resolve questions and targets' );
     last_has( $self, 'refine', '"event": "post-refine"', '"command": "plan"', '"event": "refine"' );
     posted( $self, 'post-freeze', 'freeze', $id );
     last_has( $self, 'freeze', '"event": "post-freeze"', '"command": "plan"', '"event": "freeze"' );

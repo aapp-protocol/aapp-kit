@@ -31,22 +31,13 @@ Create `.agents/skills/release-check/run`:
 #!/usr/bin/env bash
 set -euo pipefail
 
-# 1. Discover and source AAPP core libraries
-if [ -n "${AAPP_LIB:-}" ] && [ -f "$AAPP_LIB/aapp-lib.sh" ]; then
-  # shellcheck source=/dev/null
-  source "$AAPP_LIB/aapp-lib.sh"
-else
-  REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
-  if [ -f "$REPO_ROOT/lib/aapp-lib.sh" ]; then
-    # shellcheck source=/dev/null
-    source "$REPO_ROOT/lib/aapp-lib.sh"
-  fi
-fi
+# 1. The repository root: aapp passes it to every action plugin
+cd "${AAPP_REPO_ROOT:?run me as: aapp release-check}"
 
 echo "🔍 [Release-Check] Auditing workspace readiness before release..."
 
-# 2. Tap into kit internals: check active plan buffer
-ACTIVE_PLAN=$(read_active_buffer 2>/dev/null || echo "")
+# 2. Ask aapp, never its internals: check the active plan buffer
+ACTIVE_PLAN=$(aapp active 2>/dev/null | sed -n "s/^🎯 Active Plan Buffer: '\(.*\)'$/\1/p")
 if [ -n "$ACTIVE_PLAN" ]; then
   echo "⚠️  [Warning] An active plan is currently bound in the execution buffer: $ACTIVE_PLAN"
 fi

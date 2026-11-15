@@ -25,7 +25,7 @@ Open `.husky/pre-commit` (or create it with `npx husky add .husky/pre-commit`):
 . "$(dirname -- "$0")/_/husky.sh"
 
 # 1. Run AAPP Blast Radius Engine
-"$(git rev-parse --show-toplevel)/.githooks/aapp-pre-commit" || exit 1
+"./.githooks/aapp-pre-commit" || exit 1
 
 # 2. Run existing project linters / tests
 npx lint-staged

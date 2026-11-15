@@ -172,7 +172,7 @@ sub done_ok { my ( $self, @args ) = @_; return verb_ok( $self, 'done', @args ); 
 sub done_events
 {
     my ( $self, $r, %want ) = @_;
-    return $self->ported_events( 'done', sub { $self->event_or_die( $r, 'done', 'done', %want ) } );
+    return $self->event_or_die( $r, 'done', 'done', %want );
 }
 
 # Usage     : my $r = with_facts($r, name => $value, ...)
@@ -195,7 +195,7 @@ sub commit_in
             AAPP::Tests::write_text( $file, $text );
             $self->ok_cmd( 'git', 'add', $file );
             $r = verb_ok( $self, 'commit', $message );
-            $self->ported_events( 'commit', sub { $self->event_or_die( $r, 'commits', 'plans', status => 'ok' ) } );
+            $self->event_or_die( $r, 'commits', 'plans', status => 'ok' );
         }
     );
     return $r;
@@ -209,7 +209,7 @@ sub wt_plan
     my ( $self, $n ) = @_;
     my $id = "P-$n";
     my $r  = verb_ok( $self, 'start', $id );
-    $self->ported_events( 'start', sub { $self->event_or_die( $r, 'start', 'start', id => $id, worktree => ".workspace/P$n" ) } );
+    $self->event_or_die( $r, 'start', 'start', id => $id, worktree => ".workspace/P$n" );
     commit_in( $self, wt_of($id), target_of($id), "v=1\n", "feat: $id" );
     return $r;
 }
@@ -321,7 +321,17 @@ sub unregister_hook
 # Usage     : my $path = lock_path($self, $name)
 # Purpose   : Where a named lock lives.
 # Returns   : The path.
-sub lock_path { my ( $self, $name ) = @_; return trim( $self->lib_call( 'aapp_lib', 'aapp_lock_path', $name )->{out} ); }
+sub lock_path { my ( $self, $name ) = @_; return trim( lock_script( $self, "print AAPP::Paths::lock_path('$name');" )->{out} ); }
+
+# Usage     : my $r = lock_script($self, $perl)
+# Purpose   : Runs Perl code against the kit's AAPP::Paths in a new process in the test's repository,
+#             as a verb holding a lock runs.
+# Returns   : { exit, out, err }, as run_cmd.
+sub lock_script
+{
+    my ( $self, $code ) = @_;
+    return $self->run_cmd( $^X, "-I$self->{kit}/lib", '-MAAPP::Paths', '-MAAPP::Constants=RETURN_OK', '-e', $code );
+}
 
 # Usage     : hold_lock($self, $name, $pid)
 # Purpose   : Writes a named lock held by the PID.
@@ -715,7 +725,7 @@ act(
     sub {
         my ($self) = @_;
         my $r = verb_ok( $self, 'start', $GROUP, 'base', $MODULE );
-        $self->ported_events( 'start', sub { $self->event_or_die( $r, 'start', 'start', id => $GROUP, kind => 'group', base_branch => $MODULE ) } );
+        $self->event_or_die( $r, 'start', 'start', id => $GROUP, kind => 'group', base_branch => $MODULE );
         return $r;
     }
 );
@@ -725,7 +735,7 @@ act(
     sub {
         my ($self) = @_;
         my $r = verb_ok( $self, 'start', 'P-57' );
-        $self->ported_events( 'start', sub { $self->event_or_die( $r, 'start', 'start', id => 'P-57', group => $GROUP ) } );
+        $self->event_or_die( $r, 'start', 'start', id => 'P-57', group => $GROUP );
         commit_in( $self, wt_of('P-57'), target_of('P-57'), "v=1\n", 'feat: P-57' );
         return $r;
     }
@@ -935,7 +945,7 @@ sub test_preflight_failure_archives_nothing
     $self->match_or_die( all($r), qr/rebase/i, 'asking for a rebase' );
     $self->eq_or_die( $r->{facts}{where},      'current', 'the plan stays current' );
     $self->eq_or_die( $r->{facts}{plans_kept}, 1,         'nothing is committed' );
-    $self->ported_events( 'done', sub { $self->no_event_or_die( $r, 'done', 'done' ) } );
+    $self->no_event_or_die( $r, 'done', 'done' );
     return 1;
 }
 
@@ -947,13 +957,8 @@ sub test_hotfix_cap_vetoes_without_override
     $self->eq_or_die( $refused->{facts}{hotfixes}, 1, 'the plan has three hotfixes' );
     $self->true_or_die( $refused->{exit} != 0, 'done is refused past the cap' );
     $self->true_or_die( index( all($refused), 'override-hotfix-cap' ) >= 0, 'naming the override', all($refused) );
-    $self->ported_events(
-        'done',
-        sub {
-            $self->event_or_die( $refused, 'health', 'veto', pair => 'hotfix_cap', file => qr{P53-} );
-            $self->no_event_or_die( $refused, 'done', 'done' );
-        }
-    );
+    $self->event_or_die( $refused, 'health', 'veto', pair => 'hotfix_cap', file => qr{P53-} );
+    $self->no_event_or_die( $refused, 'done', 'done' );
     my $r = $self->action('A518');
     $self->eq_or_die( $r->{exit}, 0, 'the override integrates', all($r) );
     $self->match_or_die( $r->{facts}{work}, qr/^v=1$/m, 'the work is on develop' );
@@ -1017,7 +1022,7 @@ sub test_hook_strategy_refuses_without_handler_then_delegates
     $r = $self->action('A533');
     $self->true_or_die( $r->{exit} != 0, 'a failing handler fails done', all($r) );
     $self->eq_or_die( $r->{facts}{where}, 'done', 'after archiving' );
-    $self->ported_events( 'done', sub { $self->event_or_die( $r, 'hook', 'dispatch', step => 'on-integrate', called => 1, status => 'failed' ) } );
+    $self->event_or_die( $r, 'hook', 'dispatch', step => 'on-integrate', called => 1, status => 'failed' );
     $r = $self->action('A534');
     my $f = $r->{facts};
     $self->eq_or_die( $r->{exit}, 0, 'the retry with integrate succeeds', all($r) );
@@ -1025,7 +1030,7 @@ sub test_hook_strategy_refuses_without_handler_then_delegates
     $self->true_or_die( AAPP::Tests::json_holds( $f->{payload}, '"target_branch": "develop"' ),      'and the target branch',            $f->{payload} );
     $self->eq_or_die( $f->{dev_kept}, 1, 'the kit merges nothing itself' );
     $self->eq_or_die( $f->{wt},       1, 'and keeps the worktree' );
-    $self->ported_events( 'done', sub { $self->event_or_die( $r, 'hook', 'dispatch', step => 'on-integrate', called => 1, status => 'ok' ) } );
+    $self->event_or_die( $r, 'hook', 'dispatch', step => 'on-integrate', called => 1, status => 'ok' );
     done_events( $self, $r, id => 'P-61', integrate => 'hook', worktree_removed => 0 );
     return 1;
 }
@@ -1052,7 +1057,7 @@ sub test_group_done_refuses_open_member
     $self->eq_or_die( $f->{mod_kept}, 1,         'the parent is unchanged' );
     $self->eq_or_die( $f->{fb_kept},  1,         'the feature branch is unchanged' );
     $self->eq_or_die( $f->{where},    'current', 'the group stays current' );
-    $self->ported_events( 'done', sub { $self->no_event_or_die( $r, 'group', 'docs' ) } );
+    $self->no_event_or_die( $r, 'group', 'docs' );
     return 1;
 }
 
@@ -1082,14 +1087,9 @@ sub test_group_done_gates_merges_and_writes_docs
     my ($clean_at) = grep { $lines[$_] =~ /\[Cleanup\]/ } 0 .. $#lines;
     $self->true_or_die( defined $map_at && defined $clean_at && $map_at < $clean_at && $lines[-1] =~ /\[Cleanup\]/, 'cleanup comes last', all($r) );
     $self->true_or_die( index( $f->{changelog}, "Seed K 56 (`$GROUP`)" ) >= 0 && index( $f->{changelog}, '(`P-57`)' ) >= 0, 'the umbrella changelog entry', $f->{changelog} );
-    $self->ported_events(
-        'done',
-        sub {
-            $self->event_or_die( $r, 'hook',  'dispatch', step => 'pre-done', called => 1, status => 'ok' );
-            $self->event_or_die( $r, 'group', 'docs', group_id => $GROUP, action => 'apply' );
-            $self->event_or_die( $r, 'done',  'done', id => $GROUP, kind => 'group', parent_branch => $MODULE, worktree_removed => 1 );
-        }
-    );
+    $self->event_or_die( $r, 'hook',  'dispatch', step => 'pre-done', called => 1, status => 'ok' );
+    $self->event_or_die( $r, 'group', 'docs', group_id => $GROUP, action => 'apply' );
+    $self->event_or_die( $r, 'done',  'done', id => $GROUP, kind => 'group', parent_branch => $MODULE, worktree_removed => 1 );
     return 1;
 }
 
@@ -1105,7 +1105,7 @@ sub test_group_done_conflict_refuses_unchanged
     $self->eq_or_die( $f->{where},    'current', 'the group stays current' );
     $self->eq_or_die( $f->{back},     1,         'the main checkout is on its branch' );
     $self->eq_or_die( $f->{map},      0,         'no CODEMAP.md section is written' );
-    $self->ported_events( 'done', sub { $self->no_event_or_die( $r, 'group', 'docs' ) } );
+    $self->no_event_or_die( $r, 'group', 'docs' );
     return 1;
 }
 
@@ -1118,14 +1118,14 @@ sub test_group_done_commits_nothing_before_every_check_passed
     $self->eq_or_die( $r->{facts}{fb_kept}, 1,         'the feature branch is unchanged' );
     $self->eq_or_die( $r->{facts}{where},   'current', 'the group stays current' );
     $self->eq_or_die( $r->{facts}{status},  '',        'its worktree is clean' );
-    $self->ported_events( 'done', sub { $self->event_or_die( $r, 'hook', 'dispatch', step => 'pre-done', status => 'veto' ) } );
+    $self->event_or_die( $r, 'hook', 'dispatch', step => 'pre-done', status => 'veto' );
     $r = $self->action('A558');
     $self->true_or_die( $r->{exit} != 0 && index( all($r), "Could not commit the group's ARCHITECTURE.md" ) >= 0, 'a refused docs commit refuses', all($r) );
     $self->eq_or_die( $r->{facts}{status}, '', 'leaving the worktree clean' );
     $r = $self->action('A559');
     $self->eq_or_die( $r->{exit}, 0, 'the next run lands it', all($r) );
     $self->match_or_die( $r->{facts}{arch}, qr/^## Seed K 56 Architecture$/m, 'with its section' );
-    $self->ported_events( 'done', sub { $self->event_or_die( $r, 'group', 'docs', group_id => $GROUP, action => 'apply' ) } );
+    $self->event_or_die( $r, 'group', 'docs', group_id => $GROUP, action => 'apply' );
     return 1;
 }
 
@@ -1155,7 +1155,7 @@ sub test_auto_rebase_conflict_aborts_cleanly
     $self->eq_or_die( $f->{wt},     1,         'the worktree stays' );
     $self->eq_or_die( $f->{status}, '',        'clean' );
     $self->eq_or_die( $f->{where},  'current', 'the plan stays open' );
-    $self->ported_events( 'done', sub { $self->no_event_or_die( $r, 'done', 'done' ) } );
+    $self->no_event_or_die( $r, 'done', 'done' );
     return 1;
 }
 
@@ -1164,13 +1164,17 @@ sub test_named_lock_acquire_and_release
     my ($self) = @_;
     repo($self);
     my $script = <<'EOF';
-aapp_lock_acquire "test/foo" 2 "Test Lock" || exit 1
-[ -d "$(aapp_lock_path "test/foo")" ] || exit 2
-[ "$(cat "$(aapp_lock_path "test/foo")/pid")" = "$$" ] || exit 3
-aapp_lock_release "test/foo"
-[ ! -d "$(aapp_lock_path "test/foo")" ] || exit 4
+my $lock = AAPP::Paths::lock_path('test/foo');
+AAPP::Paths::lock_acquire( 'test/foo', 2, 'Test Lock' ) == RETURN_OK or exit 1;
+-d $lock or exit 2;
+open( my $fh, '<', "$lock/pid" ) or exit 3;
+chomp( my $holder = <$fh> // '' );
+$holder eq $$ or exit 3;
+close($fh);
+AAPP::Paths::lock_release('test/foo');
+!-d $lock or exit 4;
 EOF
-    $self->eq_or_die( $self->lib_call( 'aapp_lib', 'eval', $script )->{exit}, 0, 'the lock holds its PID and is removed on release' );
+    $self->eq_or_die( lock_script( $self, $script )->{exit}, 0, 'the lock holds its PID and is removed on release' );
     return 1;
 }
 
@@ -1178,8 +1182,9 @@ sub test_named_lock_reentrancy
 {
     my ($self) = @_;
     repo($self);
-    my $script = "aapp_lock_acquire \"test/reentrant\" 2 || exit 1\naapp_lock_acquire \"test/reentrant\" 2 || exit 2\naapp_lock_release \"test/reentrant\"\n";
-    $self->eq_or_die( $self->lib_call( 'aapp_lib', 'eval', $script )->{exit}, 0, 'the holder acquires its lock again' );
+    my $script = "AAPP::Paths::lock_acquire( 'test/reentrant', 2 ) == RETURN_OK or exit 1;\n"
+        . "AAPP::Paths::lock_acquire( 'test/reentrant', 2 ) == RETURN_OK or exit 2;\nAAPP::Paths::lock_release('test/reentrant');\n";
+    $self->eq_or_die( lock_script( $self, $script )->{exit}, 0, 'the holder acquires its lock again' );
     return 1;
 }
 
@@ -1188,9 +1193,10 @@ sub test_named_lock_stale_pid_takeover
     my ($self) = @_;
     repo($self);
     hold_lock( $self, 'test/stale', 999999 );
-    my $r = $self->lib_call( 'aapp_lib', 'eval', "aapp_lock_acquire \"test/stale\" 2 \"Stale Lock\"; rc=\$?; aapp_lock_release \"test/stale\"; exit \$rc\n" );
+    my $r = lock_script( $self,
+        "my \$rc = AAPP::Paths::lock_acquire( 'test/stale', 2, 'Stale Lock' ); AAPP::Paths::lock_release('test/stale'); exit( \$rc == RETURN_OK ? 0 : 1 );" );
     $self->eq_or_die( $r->{exit}, 0, 'a dead holder is taken over' );
-    $self->match_or_die( all($r), qr/Taking over stale/, 'with a notice' );
+    $self->match_or_die( all($r), qr/Taking over the stale/, 'with a notice' );
     return 1;
 }
 
@@ -1246,7 +1252,7 @@ sub test_archive_failure_rolls_back_cas_and_preserves_active_buffer
     $self->eq_or_die( $f->{dev_kept}, 1,         'the parent is put back' );
     $self->eq_or_die( $f->{bound},    'P-52',    'the plan stays bound' );
     $self->eq_or_die( $f->{where},    'current', 'the plan stays current' );
-    $self->ported_events( 'done', sub { $self->no_event_or_die( $r, 'done', 'done' ) } );
+    $self->no_event_or_die( $r, 'done', 'done' );
     return 1;
 }
 

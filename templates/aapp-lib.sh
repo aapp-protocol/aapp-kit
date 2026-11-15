@@ -1,1 +1,0 @@
-../lib/aapp-lib.sh

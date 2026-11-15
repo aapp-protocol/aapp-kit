@@ -12,6 +12,8 @@ use AAPP::MiniPlan ();
 use AAPP::Paths    ();
 use AAPP::Rebase ();
 use AAPP::State  ();
+use AAPP::Git::Refs    ();
+use AAPP::Git::History ();
 
 our $USAGE = 'aapp issue close <id> [sha <sha>] [summary "<text>"]';
 
@@ -171,8 +173,8 @@ sub _within_limits
 sub _in
 {
     my ( $sha, $ref ) = @_;
-    my ($in) = AAPP::Paths::git_capture( 'merge-base', '--is-ancestor', "$sha^{commit}", $ref );
-    return $in ? 1 : 0;
+    my ( undef, $in ) = AAPP::Git::History::is_ancestor( "$sha^{commit}", $ref );
+    return $in;
 }
 
 # Usage     : _not_in($n, $what, $branch)
@@ -182,7 +184,7 @@ sub _not_in
 {
     my ( $n, $what, $branch ) = @_;
     return AAPP::Logger::print_msg( 'ERROR', "$what is not in '$branch', the branch #${n}'s fix lands on; #$n stays open. "
-        . "Bring the fix into '$branch' (merge or pull it), then close again. Another target: aapp refine issues \"<msg>\" branch $n <name>" );
+        . "Bring the fix into '$branch' (merge or pull it), then close again. Another target: aapp issue branch $n <name>" );
 }
 
 # Usage     : my $sha = _head($ref)
@@ -191,8 +193,8 @@ sub _not_in
 sub _head
 {
     my ($ref) = @_;
-    my ( $ok, $sha ) = AAPP::Paths::git_capture( 'rev-parse', '--short=7', $ref );
-    return $ok ? $sha =~ s/\s+\z//r : '';
+    my ( undef, $sha ) = AAPP::Git::Refs::short( $ref, { len => 7 } );
+    return $sha;
 }
 
 1;

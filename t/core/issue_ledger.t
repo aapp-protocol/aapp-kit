@@ -8,6 +8,7 @@ use 5.026;
 use Cwd ();
 use File::Path ();
 use POSIX ();
+use AAPP::Constants qw(RETURN_ERROR %EXIT_FOR);
 use AAPP::Tests ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/issue_ledger.md. Run alone: prove -l t/core/issue_ledger.t
@@ -62,11 +63,31 @@ EOF
     return 1;
 }
 
-# Usage     : my $r = state_call($self, $function, @args) / bash_call(...)
-# Purpose   : A reader of AAPP::State, or a writer of lib/aapp-lib.sh, in the test's repository.
+# The ledger writers: the module and function each runs in.
+our %WRITERS = (
+    ledger_set_cell           => [ 'AAPP::Issue', 'ledger_set_cell' ],
+    ledger_archive_row        => [ 'AAPP::Issue', 'ledger_archive_row' ],
+    roadmap_prune             => [ 'AAPP::Issue', 'roadmap_prune' ],
+    issue_text_add            => [ 'AAPP::Issue', 'issue_text_add' ],
+    ledger_set_archive_commit => [ 'AAPP::Plan',  'archive_commit_cell' ],
+    ledger_relink             => [ 'AAPP::Plan',  'ledger_relink' ],
+);
+
+# Usage     : my $r = state_call($self, $function, @args) / writer_call(...)
+# Purpose   : A reader of AAPP::State, or a ledger writer (%WRITERS), in the test's repository; a writer's
+#             return number becomes the exit it gives a verb.
 # Returns   : { exit, out, err, ret }.
-sub state_call { my ( $self, @call ) = @_; return $self->lib_call( 'state',    @call ); }
-sub bash_call  { my ( $self, @call ) = @_; return $self->lib_call( 'aapp_lib', @call ); }
+sub state_call { my ( $self, @call ) = @_; return $self->lib_call( 'state', @call ); }
+
+sub writer_call
+{
+    my ( $self, $name, @args ) = @_;
+    my ( $package, $function ) = @{ $WRITERS{$name} // die "no ledger writer '$name'\n" };
+    my $r  = $self->perl_call( {}, $package, $function, @args );
+    my $rc = $r->{ret}[0];
+    $r->{exit} = $function eq 'ledger_relink' ? ( defined $rc ? 0 : 1 ) : $EXIT_FOR{ $rc // RETURN_ERROR };
+    return $r;
+}
 
 # Usage     : my @rows = rows_of($path, '#12')
 # Purpose   : The table rows of a ledger file whose first cell is the id, as written.
@@ -151,14 +172,14 @@ sub test_set_cell_changes_lifecycle_only
 {
     my ($self) = @_;
     my $others = join( "\n", grep { !/^\| #12 / } split( /\n/, AAPP::Tests::read_text($ISSUES) ) );
-    $self->eq_or_die( bash_call( $self, 'ledger_set_cell', '12', 'link',   '[P-9](current/P9-new.md)' )->{exit}, 0, 'the link cell is set' );
-    $self->eq_or_die( bash_call( $self, 'ledger_set_cell', '12', 'status', '🔵 `Planned`' )->{exit},            0, 'the status cell is set' );
+    $self->eq_or_die( writer_call( $self,'ledger_set_cell', '12', 'link',   '[P-9](current/P9-new.md)' )->{exit}, 0, 'the link cell is set' );
+    $self->eq_or_die( writer_call( $self,'ledger_set_cell', '12', 'status', '🔵 `Planned`' )->{exit},            0, 'the status cell is set' );
     my ($row) = rows_of( $ISSUES, '#12' );
     $self->eq_or_die( $row, "| #12 | `Low` | `CLI` | 2026-10-01 | `lib/a.sh` | $SYMPTOM12 | [P-9](current/P9-new.md) | 🔵 `Planned` |",
         'only the lifecycle cells changed' );
     my $snap = AAPP::Tests::read_text($ISSUES);
-    $self->true_or_die( bash_call( $self, 'ledger_set_cell', '12', 'symptom', 'changed' )->{exit} != 0, 'an observation cell is refused' );
-    $self->true_or_die( bash_call( $self, 'ledger_set_cell', '99', 'status',  'x' )->{exit} != 0,       'an unknown id is refused' );
+    $self->true_or_die( writer_call( $self,'ledger_set_cell', '12', 'symptom', 'changed' )->{exit} != 0, 'an observation cell is refused' );
+    $self->true_or_die( writer_call( $self,'ledger_set_cell', '99', 'status',  'x' )->{exit} != 0,       'an unknown id is refused' );
     $self->eq_or_die( AAPP::Tests::read_text($ISSUES), $snap, 'a refusal leaves the file unchanged' );
     $self->eq_or_die( join( "\n", grep { !/^\| #12 / } split( /\n/, $snap ) ), $others, 'the other lines are unchanged' );
     return 1;
@@ -167,20 +188,20 @@ sub test_set_cell_changes_lifecycle_only
 sub test_archive_row_moves_and_prunes
 {
     my ($self) = @_;
-    $self->eq_or_die( bash_call( $self, 'ledger_archive_row', '12', 'def5678', 'Offers by `a|b` name' )->{exit}, 0, 'the row is archived' );
+    $self->eq_or_die( writer_call( $self,'ledger_archive_row', '12', 'def5678', 'Offers by `a|b` name' )->{exit}, 0, 'the row is archived' );
     $self->eq_or_die( archive_top(), '| #12 | `Low` | `CLI` | 2026-10-01 | ' . today() . ' | `def5678` | Offers by `a\|b` name |',
         'it is the archive\'s top row' );
     $self->true_or_die( !rows_of( $ISSUES, '#12' ),          'it left the active ledger' );
     $self->true_or_die( roadmap_text() !~ /#12 /,              'its road map line is pruned' );
     $self->true_or_die( roadmap_text() =~ /#11 /,              'the other road map lines stay' );
-    $self->true_or_die( bash_call( $self, 'ledger_archive_row', '99', 'def5678', 'x' )->{exit} != 0, 'an unknown id is refused' );
+    $self->true_or_die( writer_call( $self,'ledger_archive_row', '99', 'def5678', 'x' )->{exit} != 0, 'an unknown id is refused' );
     return 1;
 }
 
 sub test_archive_row_aborted
 {
     my ($self) = @_;
-    $self->eq_or_die( bash_call( $self, 'ledger_archive_row', '10', 'aborted', 'Aborted: not a bug' )->{exit}, 0, 'the row is archived' );
+    $self->eq_or_die( writer_call( $self,'ledger_archive_row', '10', 'aborted', 'Aborted: not a bug' )->{exit}, 0, 'the row is archived' );
     $self->eq_or_die( archive_top(), '| #10 | `Medium` | `DOCS` | 2026-09-29 | ' . today() . ' | `aborted` | Aborted: not a bug |',
         'aborted is its commit' );
     $self->true_or_die( roadmap_text() !~ /#10 /, 'its road map line is pruned' );
@@ -190,10 +211,10 @@ sub test_archive_row_aborted
 sub test_archive_commit_corrected
 {
     my ($self) = @_;
-    bash_call( $self, 'ledger_archive_row', '12', 'def5678', 'Offers by `a|b` name' );
-    bash_call( $self, 'ledger_archive_row', '10', 'aborted', 'Aborted: not a bug' );
-    $self->eq_or_die( bash_call( $self, 'ledger_set_archive_commit', '12', 'abc1234' )->{exit}, 0, 'the commit is corrected' );
-    $self->eq_or_die( bash_call( $self, 'ledger_set_archive_commit', '99', 'abc1234' )->{exit}, 3, 'an unknown id exits 3' );
+    writer_call( $self,'ledger_archive_row', '12', 'def5678', 'Offers by `a|b` name' );
+    writer_call( $self,'ledger_archive_row', '10', 'aborted', 'Aborted: not a bug' );
+    $self->eq_or_die( writer_call( $self,'ledger_set_archive_commit', '12', 'abc1234' )->{exit}, 0, 'the commit is corrected' );
+    $self->eq_or_die( writer_call( $self,'ledger_set_archive_commit', '99', 'abc1234' )->{exit}, 3, 'an unknown id exits 3' );
     my ($row) = rows_of( $ARCHIVE, '#12' );
     $self->eq_or_die( $row, '| #12 | `Low` | `CLI` | 2026-10-01 | ' . today() . ' | `abc1234` | Offers by `a\|b` name |', 'the row names the new commit' );
     my ($other) = rows_of( $ARCHIVE, '#10' );
@@ -205,8 +226,8 @@ sub test_archive_overflow_bound
 {
     my ($self) = @_;
     $self->ok_cmd( 'git', 'config', 'aapp.issueArchiveMax', '2' );
-    $self->eq_or_die( bash_call( $self, 'ledger_archive_row', '12', 'def5678', 'Archive 12' )->{exit}, 0, '#12 is archived' );
-    $self->eq_or_die( bash_call( $self, 'ledger_archive_row', '11', 'def5678', 'Archive 11' )->{exit}, 0, '#11 is archived' );
+    $self->eq_or_die( writer_call( $self,'ledger_archive_row', '12', 'def5678', 'Archive 12' )->{exit}, 0, '#12 is archived' );
+    $self->eq_or_die( writer_call( $self,'ledger_archive_row', '11', 'def5678', 'Archive 11' )->{exit}, 0, '#11 is archived' );
     my @rows = grep { /^\s*\|\s*`?#[0-9]+/ } split( /\n/, AAPP::Tests::read_text($ARCHIVE) );
     $self->eq_or_die( scalar(@rows), 2, 'the live archive holds two rows' );
     my $overflow = '.plans/done/000-issues-archive-overflow.md';
@@ -221,9 +242,9 @@ sub test_archive_overflow_bound
 sub test_relink_ledger_and_roadmap
 {
     my ($self) = @_;
-    my $r = bash_call( $self, 'ledger_relink', 'current/P7-fix-it.md', 'done/P7-fix-it.md' );
-    $self->eq_or_die( $r->{exit}, 0,   'relink succeeds' );
-    $self->eq_or_die( $r->{out},  "2\n", 'it counts two lines' );
+    my $r = writer_call( $self, 'ledger_relink', 'current/P7-fix-it.md', 'done/P7-fix-it.md' );
+    $self->eq_or_die( $r->{exit},   0, 'relink succeeds' );
+    $self->eq_or_die( $r->{ret}[0], 2, 'it counts two lines' );
     my $issues = AAPP::Tests::read_text($ISSUES);
     $self->true_or_die( index( $issues, '| [P-7](done/P7-fix-it.md) |' ) >= 0,    'the ledger link is rewritten' );
     $self->true_or_die( index( roadmap_text(), 'See [P-7](done/P7-fix-it.md).' ) >= 0, 'the road map link is rewritten' );
@@ -270,9 +291,9 @@ sub test_roadmap_entries_and_blockers
 sub test_roadmap_prune
 {
     my ($self) = @_;
-    $self->eq_or_die( bash_call( $self, 'roadmap_prune', '11' )->{exit}, 0, 'one line is pruned' );
+    $self->eq_or_die( writer_call( $self,'roadmap_prune', '11' )->{exit}, 0, 'one line is pruned' );
     $self->true_or_die( roadmap_text() !~ /#11 /, '#11 is gone' );
-    $self->eq_or_die( bash_call( $self, 'roadmap_prune', 'resolved' )->{exit}, 0, 'the ticked lines are pruned' );
+    $self->eq_or_die( writer_call( $self,'roadmap_prune', 'resolved' )->{exit}, 0, 'the ticked lines are pruned' );
     my $text = roadmap_text();
     $self->true_or_die( $text !~ /#8 /,                     'the ticked #8 is gone' );
     $self->true_or_die( $text =~ /#12 / && $text =~ /#10 /, 'the open lines stay' );
@@ -299,8 +320,8 @@ sub issue_fixture
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | #13 | `Low` | `CLI` | 2026-10-04 | `lib/c.sh` | Staged offline. |  | 🟡 `Incubated` |
 EOF
-    $self->eq_or_die( bash_call( $self, 'issue_text_add', '12', 'description', 'secret description of twelve', 'tester' )->{exit}, 0, 'a description' );
-    $self->eq_or_die( bash_call( $self, 'issue_text_add', '12', 'note',        'secret note of twelve',        'tester' )->{exit}, 0, 'a note' );
+    $self->eq_or_die( writer_call( $self,'issue_text_add', '12', 'description', 'secret description of twelve', 'tester' )->{exit}, 0, 'a description' );
+    $self->eq_or_die( writer_call( $self,'issue_text_add', '12', 'note',        'secret note of twelve',        'tester' )->{exit}, 0, 'a note' );
     return @{ state_call( $self, 'issue_records' )->{ret} };
 }
 

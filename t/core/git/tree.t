@@ -1,0 +1,159 @@
+package AAPP::T::Core::Git::Tree;
+
+use strict;
+use warnings;
+use utf8;
+use 5.026;
+
+use AAPP::Constants qw(RETURN_OK RETURN_FAIL TEST_DEFAULT_BRANCH);
+use AAPP::Tests ();
+
+# Each test_<name> sub is described by its line in lib/docs/core/git.md. Run alone: prove -l t/core/git/tree.t
+# Each test gets its own copy of a repository with one commit; AAPP::Git::Tree is called in-process and
+# checked against git's own answers.
+
+# Usage     : fixture($self)
+# Purpose   : A repository with one commit of a.txt, in the module's fixture directory.
+# Returns   : 1
+sub fixture
+{
+    my ($self) = @_;
+    $self->init_repo();
+    $self->commit_in( '.', 'a.txt', "one\ntwo\nthree\n", 'first' );
+    return 1;
+}
+
+# Usage     : my $text = git_out($self, @args)
+# Purpose   : git's own answer, trailing white space removed.
+# Returns   : The text.
+sub git_out
+{
+    my ( $self, @args ) = @_;
+    return $self->ok_cmd( 'git', @args )->{out} =~ s/\s+\z//r;
+}
+
+# Usage     : no_operation_or_die($self, 'after a merge conflict')
+# Purpose   : Dies when a merge or rebase is left in progress, or the work tree is not clean.
+# Returns   : 1
+sub no_operation_or_die
+{
+    my ( $self, $when ) = @_;
+    my $git_dir = git_out( $self, 'rev-parse', '--absolute-git-dir' );
+    foreach my $mark (qw(MERGE_HEAD rebase-merge rebase-apply)) {
+        $self->true_or_die( !-e "$git_dir/$mark", "no $mark $when" );
+    }
+    $self->eq_or_die( git_out( $self, 'status', '--porcelain', '--untracked-files=no' ), '', "a clean work tree $when" );
+    return 1;
+}
+
+sub test_stash_by_id
+{
+    my ($self) = @_;
+    require AAPP::Git::Tree;
+    AAPP::Tests::write_text( 'a.txt', "mine\n" );
+    AAPP::Tests::write_text( 'mine.txt', "untracked\n" );
+    my ( $rc, $mine ) = AAPP::Git::Tree::stash_push('aapp-test-mine');
+    $self->eq_or_die( $rc, RETURN_OK, 'stash pushed' );
+    $self->eq_or_die( $mine, git_out( $self, 'rev-parse', 'stash@{0}' ), 'its commit id is returned' );
+    $self->true_or_die( !-e 'mine.txt', 'untracked files go with it' );
+    AAPP::Tests::write_text( 'a.txt', "other session\n" );
+    $self->ok_cmd( 'git', 'stash', 'push', '-q', '-m', 'another session' );
+    my $other = git_out( $self, 'rev-parse', 'stash@{0}' );
+    ($rc) = AAPP::Git::Tree::stash_apply($mine);
+    $self->eq_or_die( $rc, RETURN_OK, 'applied by its id' );
+    $self->eq_or_die( AAPP::Tests::read_text('a.txt'), "mine\n", 'its own work is back, not the newer entry' );
+    $self->true_or_die( -e 'mine.txt', 'its untracked file is back' );
+    ($rc) = AAPP::Git::Tree::stash_drop($mine);
+    $self->eq_or_die( $rc, RETURN_OK, 'dropped by its id' );
+    $self->eq_or_die( git_out( $self, 'stash', 'list', '--format=%H' ), $other, 'the other session\'s entry stays' );
+    $self->ok_cmd( 'git', 'checkout', '-q', '--', 'a.txt' );
+    unlink('mine.txt') or die "unlink: $!";
+    ( $rc, $mine ) = AAPP::Git::Tree::stash_push('aapp-test-clean');
+    $self->eq_or_die( "$rc '$mine'", RETURN_OK . " ''", 'nothing to set aside: an empty answer' );
+    ( $rc, $mine ) = AAPP::Git::Tree::stash_push('another session');
+    $self->eq_or_die( "$rc '$mine'", RETURN_OK . " ''", 'nothing to set aside: an older entry with the message is not taken' );
+    return 1;
+}
+
+sub test_squash_merge_rebase
+{
+    my ($self) = @_;
+    require AAPP::Git::Tree;
+    my $main = TEST_DEFAULT_BRANCH;
+    $self->ok_cmd( 'git', 'checkout', '-q', '-b', 'work' );
+    $self->commit_in( '.', 'w1.txt', "w1\n", 'work one' );
+    $self->commit_in( '.', 'w2.txt', "w2\n", 'work two' );
+    $self->ok_cmd( 'git', 'checkout', '-q', $main );
+    $self->ok_cmd( 'git', 'branch', 'squashed' );
+    $self->ok_cmd( 'git', 'checkout', '-q', 'squashed' );
+    my ( $rc, $sha ) = AAPP::Git::Tree::squash( 'work', 'one commit for work' );
+    $self->eq_or_die( $rc, RETURN_OK, 'squash' );
+    $self->eq_or_die( $sha, git_out( $self, 'rev-parse', 'HEAD' ), 'squash returns the commit it made' );
+    $self->eq_or_die( git_out( $self, 'rev-list', '--count', "$main..HEAD" ), '1', 'one commit' );
+    $self->eq_or_die( git_out( $self, 'log', '-1', '--format=%s' ), 'one commit for work', 'with the message given' );
+    $self->eq_or_die( git_out( $self, 'show', '--name-only', '--format=', 'HEAD' ), "w1.txt\nw2.txt", 'holding the branch\'s changes' );
+    $self->ok_cmd( 'git', 'checkout', '-q', $main );
+    my $conflicts;
+    ( $rc, $conflicts ) = AAPP::Git::Tree::merge( 'work', { ff_only => 1 } );
+    $self->eq_or_die( "$rc " . scalar( @{$conflicts} ), RETURN_OK . ' 0', 'fast-forward merge' );
+    $self->eq_or_die( git_out( $self, 'rev-parse', 'HEAD' ), git_out( $self, 'rev-parse', 'work' ), 'the branch moved to work' );
+    $self->ok_cmd( 'git', 'checkout', '-q', '-b', 'late', 'HEAD~2' );
+    $self->commit_in( '.', 'late.txt', "late\n", 'late work' );
+    my $stop;
+    ( $rc, $stop ) = AAPP::Git::Tree::rebase($main);
+    $self->eq_or_die( "$rc " . scalar( @{ $stop->{conflicts} } ) . " '$stop->{stopped}'", RETURN_OK . " 0 ''", 'rebase' );
+    $self->eq_or_die( git_out( $self, 'rev-parse', 'HEAD~1' ), git_out( $self, 'rev-parse', $main ), 'the branch sits on top of its new base' );
+    $self->ok_cmd( 'git', 'checkout', '-q', '-b', 'clash', "$main~2" );
+    $self->commit_in( '.', 'a.txt', "clash\n", 'clash on a' );
+    $self->ok_cmd( 'git', 'checkout', '-q', 'late' );
+    $self->commit_in( '.', 'a.txt', "late change\n", 'late on a' );
+    my $before = git_out( $self, 'rev-parse', 'HEAD' );
+    ( $rc, $conflicts ) = AAPP::Git::Tree::merge('clash');
+    $self->eq_or_die( "$rc " . join( ',', @{$conflicts} ), RETURN_FAIL . ' a.txt', 'a merge conflict fails, naming the file' );
+    no_operation_or_die( $self, 'after a merge conflict' );
+    $self->eq_or_die( git_out( $self, 'rev-parse', 'HEAD' ), $before, 'the branch is where it was after the merge' );
+    ( $rc, $stop ) = AAPP::Git::Tree::rebase('clash');
+    $self->eq_or_die( "$rc " . join( ',', @{ $stop->{conflicts} } ), RETURN_FAIL . ' a.txt', 'a rebase conflict fails, naming the file' );
+    $self->match_or_die( $stop->{stopped}, qr/\A[0-9a-f]{4,} late on a\z/, 'and the commit it stopped at' );
+    no_operation_or_die( $self, 'after a rebase conflict' );
+    $self->eq_or_die( git_out( $self, 'rev-parse', 'HEAD' ), $before, 'the branch is where it was after the rebase' );
+    ( $rc, $sha ) = AAPP::Git::Tree::squash( 'clash', 'squash that clashes' );
+    $self->eq_or_die( "$rc '$sha'", RETURN_FAIL . " ''", 'a squash conflict fails' );
+    no_operation_or_die( $self, 'after a squash conflict' );
+    $self->eq_or_die( git_out( $self, 'rev-parse', 'HEAD' ), $before, 'the branch is where it was after the squash' );
+    return 1;
+}
+
+sub test_resets_and_conflicts
+{
+    my ($self) = @_;
+    require AAPP::Git::Tree;
+    my $first  = git_out( $self, 'rev-parse', 'HEAD' );
+    my $second = $self->commit_in( '.', 'b.txt', "b\n", 'second' );
+    my ($rc) = AAPP::Git::Tree::reset_soft($first);
+    $self->eq_or_die( "$rc " . git_out( $self, 'rev-parse', 'HEAD' ), RETURN_OK . " $first", 'soft: the branch moved' );
+    $self->eq_or_die( git_out( $self, 'diff', '--cached', '--name-only' ), 'b.txt', 'soft: the index kept' );
+    ($rc) = AAPP::Git::Tree::reset_hard($second);
+    $self->eq_or_die( "$rc " . git_out( $self, 'status', '--porcelain' ), RETURN_OK . ' ', 'hard: a clean tree at the commit' );
+    ($rc) = AAPP::Git::Tree::checkout($first);
+    $self->eq_or_die( "$rc " . git_out( $self, 'rev-parse', 'HEAD' ), RETURN_OK . " $first", 'checkout of a commit' );
+    ($rc) = AAPP::Git::Tree::checkout(TEST_DEFAULT_BRANCH);
+    AAPP::Tests::write_text( 'a.txt', "scribbled\n" );
+    ($rc) = AAPP::Git::Tree::checkout( undef, { force => 1 } );
+    $self->eq_or_die( "$rc " . AAPP::Tests::read_text('a.txt'), RETURN_OK . " one\ntwo\nthree\n", 'a forced checkout puts the work tree back' );
+    my $paths;
+    ( $rc, $paths ) = AAPP::Git::Tree::conflicted_paths();
+    $self->eq_or_die( "$rc " . scalar( @{$paths} ), RETURN_OK . ' 0', 'no conflicts' );
+    AAPP::Tests::write_text( 'a.txt', "mine\n" );
+    my $stash;
+    ( $rc, $stash ) = AAPP::Git::Tree::stash_push('aapp-test-conflict');
+    $self->commit_in( '.', 'a.txt', "theirs\n", 'theirs' );
+    ($rc) = AAPP::Git::Tree::stash_apply($stash);
+    ( undef, $paths ) = AAPP::Git::Tree::conflicted_paths();
+    $self->eq_or_die( "$rc " . join( ',', @{$paths} ), RETURN_FAIL . ' a.txt', 'a stash apply that conflicts names the file' );
+    return 1;
+}
+
+AAPP::Tests::run_file(__FILE__) unless caller;
+
+1;

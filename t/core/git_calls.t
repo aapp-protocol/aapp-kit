@@ -13,7 +13,7 @@ use AAPP::Tests ();
 # Git questions the kit answers without asking git (P-155): each has its accessor.
 our @BANNED = (
     [ qr/^config --(?:get|bool)/,                 'a setting (AAPP::Config::get, git_get)' ],
-    [ qr/^show-ref\b/,                            'a ref (AAPP::State::refs_present, ref_exists)' ],
+    [ qr/^show-ref\b/,                            'a ref (AAPP::Git::Refs::refs_present, ref_exists)' ],
     [ qr/^stripspace\b/,                          'stripping a message (AAPP::Runner::Note::stripspace_bytes)' ],
     [ qr/^rev-parse --git-path aapp_active_plan/, 'the buffer path (AAPP::Paths::buffer_path)' ],
     [ qr/^rev-parse --abbrev-ref HEAD$/,          'the branch (AAPP::Paths::current_branch, branch_of)' ],
@@ -151,26 +151,72 @@ our @BANNED_SOURCE = (
     qr/\bgit (?:config --get|show-ref|stripspace)\b/,
 );
 
-# The one module allowed a banned form, and why: the id counters read fresh under their lock (F20).
-our %BANNED_SOURCE_EXCEPTION = ( 'lib/AAPP/State.pm' => qr/'config',\s*'--get',\s*\$key/ );
+# Usage     : my @files = kit_modules($self)
+# Purpose   : The kit's Perl modules under lib/AAPP/, as paths relative to the kit.
+# Returns   : List of paths.
+sub kit_modules
+{
+    my ($self) = @_;
+    my @files = sort( glob("$self->{kit}/lib/AAPP/*.pm"), glob("$self->{kit}/lib/AAPP/*/*.pm"), glob("$self->{kit}/lib/AAPP/*/*/*.pm") );
+    return map { s{^\Q$self->{kit}\E/}{}r } @files;
+}
+
+# Usage     : my @found = matching_lines($self, \@patterns, @files)
+# Purpose   : The code lines (comments skipped) of kit files that match one of the patterns.
+# Returns   : List of '<file>:<line>: <text>'.
+sub matching_lines
+{
+    my ( $self, $patterns, @files ) = @_;
+    my @found;
+    foreach my $rel (@files) {
+        my $n = 0;
+        foreach my $line ( split( /\n/, AAPP::Tests::read_text("$self->{kit}/$rel") ) ) {
+            $n++;
+            next if $line =~ /^\s*#/;
+            push @found, "$rel:$n: " . ( $line =~ s/^\s+//r ) if grep { $line =~ $_ } @{$patterns};
+        }
+    }
+    return @found;
+}
 
 sub test_no_module_asks_banned_questions
 {
     my ($self) = @_;
-    my @found;
-    my @files = sort glob("$self->{kit}/lib/AAPP/*.pm"), glob("$self->{kit}/lib/AAPP/*/*.pm"), glob("$self->{kit}/lib/AAPP/*/*/*.pm");
-    foreach my $file (@files) {
-        my $rel = $file =~ s{^\Q$self->{kit}\E/}{}r;
-        my $n   = 0;
-        foreach my $line ( split( /\n/, AAPP::Tests::read_text($file) ) ) {
-            $n++;
-            next if $line =~ /^\s*#/;
-            next if !grep { $line =~ $_ } @BANNED_SOURCE;
-            next if $BANNED_SOURCE_EXCEPTION{$rel} && $line =~ $BANNED_SOURCE_EXCEPTION{$rel};
-            push @found, "$rel:$n: " . ( $line =~ s/^\s+//r );
-        }
-    }
+    my @found = matching_lines( $self, \@BANNED_SOURCE, kit_modules($self) );
     $self->true_or_die( !@found, scalar(@found) . ' line(s) ask git what an accessor answers', join( "\n", @found ) );
+    return 1;
+}
+
+# The ways Perl source starts git: the old helper, system/exec, a pipe open or open2/open3, backticks.
+our @GIT_START = (
+    qr/\bgit_capture\b/,
+    qr/\b(?:system|exec)\s*\(?\s*(?:\{[^}]*\}\s*)?\(?\s*["']git["']/,
+    qr/\bopen[23]?\s*\(.*["']git["']/,
+    qr/["']-\|["']\s*,\s*["']git["']/,
+    qr/(?:=|\(|\breturn)\s*`\s*git\b/,
+    qr/\bqx\s*[{(\[\/|!]\s*git\b/,
+);
+
+sub test_git_only_in_git_module
+{
+    my ($self) = @_;
+    my @files = ( ( grep { !m{^lib/AAPP/Git(?:\.pm|/)} } kit_modules($self) ), 'aapp' );
+    my @found = matching_lines( $self, \@GIT_START, @files );
+    $self->true_or_die( !@found, scalar(@found) . ' line(s) start git outside AAPP::Git', join( "\n", @found ) );
+    return 1;
+}
+
+# A git command in a shell line: git as a word at the start of a command.
+our $SHELL_GIT = qr/(?:^|[;&|(`]|\$\(|\bthen|\bdo|\belse)\s*git\s/;
+
+sub test_no_git_in_bash
+{
+    my ($self) = @_;
+    my @wrappers = grep { -f "$self->{kit}/$_" } map {"templates/$_"} qw(pre-commit commit-msg post-commit post-rewrite);
+    $self->eq_or_die( scalar(@wrappers), 4, 'the four hook wrappers are there' );
+    my @found = matching_lines( $self, [$SHELL_GIT], @wrappers );
+    $self->true_or_die( !@found, scalar(@found) . ' line(s) of a hook wrapper run git', join( "\n", @found ) );
+    $self->match_or_die( AAPP::Tests::read_text("$self->{kit}/aapp"), qr/\A#!\/usr\/bin\/env perl\n/, 'the aapp entry is Perl' );
     return 1;
 }
 

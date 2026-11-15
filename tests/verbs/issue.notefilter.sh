@@ -26,7 +26,7 @@ printf '%s\n' '# 🗺️ Issue Work Queue' '' '## 📋 Queued' '- [ ] #1 -> Defe
 printf '%s\n' '# Archive' '' '| # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary |' '| :--- | :--- | :--- | :--- | :--- | :--- | :--- |' > .plans/done/000-issues-archive.md
 git -C .plans add -A >/dev/null 2>&1; git -C .plans commit -qm fixture >/dev/null 2>&1
 git config aapp.issueId 10
-aapp refine issues "a clue for 1" note 1 "Customer 4411 lost the record on host db-7." >/dev/null 2>&1
+aapp issue note 1 "Customer 4411 lost the record on host db-7." >/dev/null 2>&1
 STORE="$(find "$R/state" -name issues-data.md | head -n 1)"
 
 FDIR=".agents/skills/aapp-issue-note-filter"

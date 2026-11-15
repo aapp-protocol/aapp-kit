@@ -582,21 +582,16 @@ sub test_build_prepared_once_for_the_selection
     return 1;
 }
 
-sub test_verb_call_runs_bash_or_perl
+sub test_verb_call_runs_the_module
 {
     my ($self) = @_;
     my $perl = $self->verb_call('review');
-    $self->eq_or_die( $perl->{exit}, 0, 'a ported verb runs through its module' );
+    $self->eq_or_die( $perl->{exit}, 0, 'a verb runs through its module' );
     $self->match_or_die( "$perl->{out}$perl->{err}", qr/aapp review <word>/, 'and answers as the module does' );
     $self->eq_or_die( $self->verb_call( 'review', 'nosuch' )->{exit}, 1, 'its return value gives the exit' );
-    my $bash = $self->verb_call( 'help', 'matrix' );
-    $self->eq_or_die( $bash->{exit}, 0, 'a listed verb runs as aapp <verb>' );
-    $self->match_or_die( "$bash->{out}$bash->{err}", qr/matrix/, 'with its arguments' );
-    {
-        local @AAPP::Tests::BASH_VERBS = ('review');
-        my $listed = $self->verb_call( 'review', 'nosuch' );
-        $self->eq_or_die( $listed->{exit}, 1, 'the list decides the path, not the module' );
-    }
+    my $short = $self->verb_call( 'help', 'tdd' );
+    $self->eq_or_die( $short->{exit}, 0, 'help runs with its arguments' );
+    $self->match_or_die( "$short->{out}$short->{err}", qr/tdd/, 'and names the verb asked for' );
     my $error = dies_with( sub { $self->verb_call('nosuch') } );
     $self->match_or_die( $error // '', qr/unknown verb 'nosuch'/, 'an unknown verb dies naming it' );
     return 1;
@@ -612,21 +607,6 @@ sub test_call_config_is_for_that_call
     my $after = $self->lib_call( 'config', 'get', 'aapp.integrate' );
     $self->true_or_die( !defined $after->{ret}[0], 'the next call does not', $after->{ret}[0] );
     $self->fail_cmd( 'git', 'config', '--get', 'aapp.integrate' );
-    return 1;
-}
-
-sub test_ported_events_wait_for_the_port
-{
-    my ($self) = @_;
-    my $ran = 0;
-    $self->eq_or_die( $self->ported_events( 'matrix', sub { $ran++; 0 } ), 1, 'a bash verb\'s checks wait' );
-    $self->ported_events( 'matrix', sub { $ran++; 0 } );
-    $self->eq_or_die( $ran, 0, 'and do not run' );
-    $self->eq_or_die( "@{ $self->{pending} }", 'matrix', 'the verb is noted once' );
-    $self->eq_or_die( $self->ported_events( 'review', sub { $ran++; 7 } ), 7, 'a ported verb\'s checks run' );
-    my $line = AAPP::Tests::tap_line( { index => 3, key => 'core/x', name => 'test_x', desc => 'x', status => 'pass', pending => ['matrix'] } );
-    $self->eq_or_die( $line, "ok 3 - x\n# events pending: matrix is still bash\n", 'the TAP line says what waits' );
-    @{ $self->{pending} } = ();
     return 1;
 }
 

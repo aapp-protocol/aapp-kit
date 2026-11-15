@@ -10,6 +10,11 @@ use AAPP::Constants qw(RETURN_OK RETURN_FAIL DEFAULT_LOCK_WAIT STASH_MESSAGE_PRE
     STASH_REF_PREFIX STASH_APPLIED_REF_PREFIX STASH_LOCK_NAME);
 use AAPP::Logger ();
 use AAPP::Paths  ();
+use AAPP::Git    ();
+use AAPP::Git::Refs    ();
+use AAPP::Git::History ();
+use AAPP::Git::Index   ();
+use AAPP::Git::Tree    ();
 
 # The one place that runs 'git stash' and 'git rebase' on a worktree. It knows nothing of plans or
 # issues: callers pass the worktree, the parent and an id they already have (P-118, fix-212, hotfix-212).
@@ -26,12 +31,12 @@ sub set_aside
         AAPP::Logger::print_msg( 'ERROR', "Work set aside for $id is still kept as $ref; it must be put back first." );
         return (RETURN_FAIL);
     }
-    my ( $ok, $changed ) = AAPP::Paths::git_capture( '-C', $wt, 'status', '--porcelain', ( @paths ? ( '--', @paths ) : () ) );
-    if ( !$ok ) {
+    my ( $ok, $changed ) = AAPP::Git::Index::status( { dir => $wt, ( @paths ? ( paths => \@paths ) : () ) } );
+    if ( $ok != RETURN_OK ) {
         AAPP::Logger::print_msg( 'ERROR', "Cannot read the state of $wt." );
         return (RETURN_FAIL);
     }
-    if ( $changed eq '' ) {
+    if ( !@{$changed} ) {
         return (RETURN_OK);
     }
     if ( AAPP::Paths::lock_acquire( STASH_LOCK_NAME, DEFAULT_LOCK_WAIT, 'stash' ) != RETURN_OK ) {
@@ -59,18 +64,21 @@ sub put_back
     if ( defined _ref_sha( $wt, $applied ) ) {
         return _finish( $wt, $id, $sha, $again );
     }
-    if ( ( AAPP::Paths::git_capture( '-C', $wt, 'stash', 'apply', '-q', '--index', $sha ) )[0] ) {
+    my ($applied_rc) = AAPP::Git::Tree::stash_apply( $sha, { index => 1, dir => $wt } );
+    if ( $applied_rc == RETURN_OK ) {
         return _drop( $wt, $id, $sha );
     }
-    if ( !_unmerged($wt) && ( AAPP::Paths::git_capture( '-C', $wt, 'stash', 'apply', '-q', $sha ) )[0] ) {
-        return _drop( $wt, $id, $sha );
+    if ( !_unmerged($wt) ) {
+        ($applied_rc) = AAPP::Git::Tree::stash_apply( $sha, { dir => $wt } );
+        return _drop( $wt, $id, $sha ) if $applied_rc == RETURN_OK;
     }
     my @files = _unmerged($wt);
     if ( !@files ) {
         AAPP::Logger::print_msg( 'ERROR', "The work set aside for $id could not be put back in $wt; it is kept as $ref." );
         return RETURN_FAIL;
     }
-    AAPP::Paths::git_capture( '-C', $wt, 'update-ref', $applied, $sha );
+    my ($pinned) = AAPP::Git::Refs::update_ref( $applied, $sha, { dir => $wt } );
+    AAPP::Logger::print_msg( 'WARN', "Could not record the conflicting put-back as $applied: " . AAPP::Git::last_error() ) if $pinned != RETURN_OK;
     AAPP::Logger::print_msg( 'WARN', "Putting back the work set aside for $id conflicts in @files; the conflict markers are in $wt and the work is kept as $ref. "
         . 'Resolve them' . ( defined $again ? ", then run '$again' again." : '.' ) );
     return RETURN_FAIL;
@@ -88,18 +96,18 @@ sub rebase_onto
         AAPP::Logger::print_msg( 'ERROR', "An unfinished rebase is in $wt; nothing was changed." );
         return RETURN_FAIL;
     }
-    if ( ( AAPP::Paths::git_capture( '-C', $wt, 'merge-base', '--is-ancestor', $parent, 'HEAD' ) )[0] ) {
+    my ( $a_rc, $holds ) = AAPP::Git::History::is_ancestor( $parent, 'HEAD', { dir => $wt } );
+    if ( $a_rc == RETURN_OK && $holds ) {
         return RETURN_OK;
     }
     my ($rc) = set_aside( $wt, $id );
     if ( $rc != RETURN_OK ) {
         return RETURN_FAIL;
     }
-    if ( !( AAPP::Paths::git_capture( '-C', $wt, 'rebase', '-q', $parent ) )[0] ) {
-        my @files = _unmerged($wt);
-        my ( undef, $at ) = AAPP::Paths::git_capture( '-C', $wt, 'log', '-1', '--format=%h %s', 'REBASE_HEAD' );
-        chomp( $at //= '' );
-        AAPP::Paths::git_capture( '-C', $wt, 'rebase', '--abort' );
+    my ( $r_rc, $stop ) = AAPP::Git::Tree::rebase( $parent, { dir => $wt } );
+    if ( $r_rc != RETURN_OK ) {
+        my @files = @{ $stop->{conflicts} };
+        my $at    = $stop->{stopped};
         AAPP::Logger::print_msg( 'ERROR', "The rebase onto $parent stops" . ( $at ne '' ? " at $at" : '' )
             . ( @files ? " with conflicts in @files" : '' ) . '; it was undone, and the branch is as it was.' );
         put_back( $wt, $id, $again );
@@ -114,9 +122,8 @@ sub rebase_onto
 sub in_progress
 {
     my ($wt) = @_;
-    my ( $ok, $dir ) = AAPP::Paths::git_capture( '-C', $wt, 'rev-parse', '--absolute-git-dir' );
-    chomp $dir;
-    if ( !$ok || $dir eq '' ) {
+    my ( $ok, $dir ) = AAPP::Git::git_dir( { dir => $wt } );
+    if ( $ok != RETURN_OK ) {
         return 0;
     }
     return ( -d "$dir/rebase-merge" || -d "$dir/rebase-apply" ) ? 1 : 0;
@@ -130,13 +137,13 @@ sub _push
 {
     my ( $wt, $id, $ref, @paths ) = @_;
     my $message = STASH_MESSAGE_PREFIX . "-$id-" . POSIX::strftime( '%Y%m%dT%H%M%SZ', gmtime() );
-    my ($pushed) = AAPP::Paths::git_capture( '-C', $wt, 'stash', 'push', '-q', '--include-untracked', '-m', $message, ( @paths ? ( '--', @paths ) : () ) );
-    my $sha = $pushed ? _stash_entry( $wt, 'message', $message ) : undef;
-    if ( !defined $sha ) {
+    my ( $pushed, $sha ) = AAPP::Git::Tree::stash_push( $message, { dir => $wt, ( @paths ? ( paths => \@paths ) : () ) } );
+    if ( $pushed != RETURN_OK || $sha eq '' ) {
         AAPP::Logger::print_msg( 'ERROR', "Could not set the uncommitted work in $wt aside." );
         return (RETURN_FAIL);
     }
-    if ( !( AAPP::Paths::git_capture( '-C', $wt, 'update-ref', $ref, $sha ) )[0] ) {
+    my ($pinned) = AAPP::Git::Refs::update_ref( $ref, $sha, { dir => $wt } );
+    if ( $pinned != RETURN_OK ) {
         AAPP::Logger::print_msg( 'ERROR', "Set the work in $wt aside as stash $sha, but could not pin it as $ref." );
         return (RETURN_FAIL);
     }
@@ -156,9 +163,12 @@ sub _finish
         AAPP::Logger::print_msg( 'WARN', "Conflict markers remain in @open in $wt; resolve them" . ( defined $again ? ", then run '$again' again." : '.' ) );
         return RETURN_FAIL;
     }
-    if ( @files && !( AAPP::Paths::git_capture( '-C', $wt, 'reset', '-q', '--', @files ) )[0] ) {
-        AAPP::Logger::print_msg( 'ERROR', "Could not mark @files resolved in $wt." );
-        return RETURN_FAIL;
+    if (@files) {
+        my ($resolved) = AAPP::Git::Index::unstage( \@files, { dir => $wt } );
+        if ( $resolved != RETURN_OK ) {
+            AAPP::Logger::print_msg( 'ERROR', "Could not mark @files resolved in $wt." );
+            return RETURN_FAIL;
+        }
     }
     return _drop( $wt, $id, $sha );
 }
@@ -173,40 +183,17 @@ sub _drop
     if ( AAPP::Paths::lock_acquire( STASH_LOCK_NAME, DEFAULT_LOCK_WAIT, 'stash' ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
-    my $entry = _stash_entry( $wt, 'sha', $sha );
-    my $ok    = defined $entry ? ( AAPP::Paths::git_capture( '-C', $wt, 'stash', 'drop', '-q', $entry ) )[0] : 1;
+    my ($ok) = AAPP::Git::Tree::stash_drop( $sha, { missing_ok => 1, dir => $wt } );
     AAPP::Paths::lock_release(STASH_LOCK_NAME);
-    if ( !$ok ) {
-        AAPP::Logger::print_msg( 'ERROR', "The work set aside for $id is back in $wt, but its stash $entry could not be dropped." );
+    if ( $ok != RETURN_OK ) {
+        AAPP::Logger::print_msg( 'ERROR', "The work set aside for $id is back in $wt, but its stash $sha could not be dropped." );
         return RETURN_FAIL;
     }
     foreach my $ref ( STASH_REF_PREFIX . $id, STASH_APPLIED_REF_PREFIX . $id ) {
-        AAPP::Paths::git_capture( '-C', $wt, 'update-ref', '-d', $ref ) if defined _ref_sha( $wt, $ref );
+        my ($deleted) = AAPP::Git::Refs::delete_ref( $ref, { dir => $wt } );
+        AAPP::Logger::print_msg( 'WARN', "Could not delete $ref: " . AAPP::Git::last_error() ) if $deleted != RETURN_OK;
     }
     return RETURN_OK;
-}
-
-# Usage     : my $found = _stash_entry($worktree, 'message', $text) / _stash_entry($worktree, 'sha', $sha)
-# Purpose   : Looks a stash entry up in the list: by its exact message (its commit id is returned), or
-#             by its commit id (its current stash@{n} is returned).
-# Returns   : The commit id or stash@{n}; undef when no entry matches.
-sub _stash_entry
-{
-    my ( $wt, $by, $want ) = @_;
-    my ( $ok, $list ) = AAPP::Paths::git_capture( '-C', $wt, 'stash', 'list', '--format=%gd %H %gs' );
-    if ( !$ok ) {
-        return;
-    }
-    foreach my $line ( split( /\n/, $list ) ) {
-        my ( $gd, $sha, $gs ) = split( / /, $line, 3 );
-        if ( $by eq 'message' && defined $gs && $gs =~ /: \Q$want\E\z/ ) {
-            return $sha;
-        }
-        if ( $by eq 'sha' && defined $sha && $sha eq $want ) {
-            return $gd;
-        }
-    }
-    return;
 }
 
 # Usage     : my $sha = _ref_sha($worktree, 'refs/aapp/stash/P-118')
@@ -215,9 +202,8 @@ sub _stash_entry
 sub _ref_sha
 {
     my ( $wt, $ref ) = @_;
-    my ( $ok, $sha ) = AAPP::Paths::git_capture( '-C', $wt, 'rev-parse', '-q', '--verify', $ref );
-    chomp $sha;
-    return ( $ok && $sha ne '' ) ? $sha : undef;
+    my ( $ok, $sha ) = AAPP::Git::Refs::rev( $ref, { dir => $wt } );
+    return $ok == RETURN_OK ? $sha : undef;
 }
 
 # Usage     : my @files = _unmerged($worktree)
@@ -226,9 +212,9 @@ sub _ref_sha
 sub _unmerged
 {
     my ($wt) = @_;
-    my ( undef, $out ) = AAPP::Paths::git_capture( '-C', $wt, 'diff', '--name-only', '--diff-filter=U' );
+    my ( undef, $paths ) = AAPP::Git::Tree::conflicted_paths( { dir => $wt } );
     my %seen;
-    return grep { $_ ne '' && !$seen{$_}++ } split( /\n/, $out // '' );
+    return grep { !$seen{$_}++ } @{$paths};
 }
 
 # Usage     : if ( _has_markers($path) ) { ... }

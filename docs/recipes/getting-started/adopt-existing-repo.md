@@ -65,9 +65,9 @@ git config aapp.initialVersion 0.1.0     # first release, when there are no tags
 ### 5. Existing hook managers (Husky, Lefthook, a native hook)
 When `core.hooksPath` already points elsewhere, or `.git/hooks/pre-commit` exists, `init` leaves your hook configuration alone and prints one line to add to your pre-commit script:
 ```sh
-"$(cd "$(git rev-parse --git-common-dir 2>/dev/null || echo .git)/.." && pwd)/.githooks/aapp-pre-commit" || exit 1
+"./.githooks/aapp-pre-commit" || exit 1
 ```
-Run it as a subprocess, as shown, not with `source` or `exec`: its exit code then stops your hook, and `SKIP_BLAST_RADIUS=1` passes through. The adoption checklist keeps a `[HOOK-WIRING]` task open until it is wired. Step by step: [Husky](../integrations/husky-git-hooks.md), [Lefthook](../integrations/lefthook-git-hooks.md).
+Git runs hooks at the top level of the checkout, and the kit's worktrees link `.githooks` there, so the path holds in every worktree. Run it as a subprocess, as shown, not with `source` or `exec`: its exit code then stops your hook, and `SKIP_BLAST_RADIUS=1` passes through. The adoption checklist keeps a `[HOOK-WIRING]` task open until it is wired. Step by step: [Husky](../integrations/husky-git-hooks.md), [Lefthook](../integrations/lefthook-git-hooks.md).
 
 ## 👥 Cloning a Repository That Already Uses AAPP
 A teammate or contributor installs the kit (step 1), clones the repository as usual, then:

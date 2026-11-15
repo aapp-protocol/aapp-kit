@@ -383,9 +383,11 @@ sub _collect_shipped
     my $dir = $cl_path =~ m{^\.plans} ? $ctx->{plans_dir} : $ctx->{root};
     my $file_arg = File::Basename::basename($cl_path);
 
-    my $hist = `git -C \Q$dir\E log -n 15 --first-parent -m -p --unified=0 --format='commit %h %ad' --date=short -- \Q$file_arg\E 2>/dev/null` // '';
+    require AAPP::Git::History;
+    my ( undef, $hist ) = AAPP::Git::History::log_lines(
+        { format => 'commit %h %ad', date => 'short', patch => 1, first_parent => 1, max => 15, paths => [$file_arg], dir => $dir } );
     my ( $curr_c, $curr_d );
-    foreach my $line ( split( /\n/, $hist ) ) {
+    foreach my $line ( @{$hist} ) {
         if ( $line =~ /^commit\s+([0-9a-f]+)\s+(\d{4}-\d\d-\d\d)/ ) {
             ( $curr_c, $curr_d ) = ( $1, $2 );
             next;

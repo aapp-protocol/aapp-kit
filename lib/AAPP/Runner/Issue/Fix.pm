@@ -17,6 +17,8 @@ use AAPP::MiniPlan       ();
 use AAPP::Paths          ();
 use AAPP::Plan           ();
 use AAPP::State          ();
+use AAPP::Git::Refs      ();
+use AAPP::Git::Index     ();
 
 our $USAGE = 'aapp issue fix next-blocker | <num> [file <path> ["<why>"]]… [group <group>] [force] | <num> abort [force]';
 
@@ -130,7 +132,7 @@ sub _group_branch
         return ();
     }
     my $fb = AAPP::State::plan_field( $gf, 'Feature Branch' ) // '';
-    my $has = $fb ne '' ? AAPP::State::ref_exists("refs/heads/$fb") : 0;
+    my $has = $fb ne '' ? ( AAPP::Git::Refs::ref_exists("refs/heads/$fb") )[1] : 0;
     if ( ( AAPP::Config::plan_status_slug($gf) // '' ) ne 'in-development' || !$has ) {
         AAPP::Logger::print_msg( 'ERROR', 'Group ' . ( AAPP::State::plan_field( $gf, 'Plan ID' ) // '' ) . ' is not ⚡ In Development with a feature branch.' );
         return ();
@@ -298,7 +300,7 @@ sub _open
             $fixbr = AAPP::Issue::issue_dev_branch();
         }
         if ( ( $fixbr // '' ) eq '' ) {
-            $fixbr = AAPP::Paths::current_branch() // '';
+            ( undef, $fixbr ) = AAPP::Git::Refs::current_branch();
         }
         last;
     }
@@ -363,8 +365,8 @@ sub _start
     }
     my @paths = ( $m->{file_rel} );
     foreach my $lp ( AAPP::State::ledger_commit_paths('issues') ) {
-        my ( undef, $st ) = AAPP::Paths::git_capture( '-C', $plans, 'status', '--porcelain', '--', $lp );
-        push @paths, $lp if $st ne '';
+        my ( undef, $changed ) = AAPP::Git::Index::has_changes( { dir => $plans, paths => [$lp] } );
+        push @paths, $lp if $changed;
     }
     my $owner = '';
     if ( defined $gfile ) {

@@ -24,7 +24,8 @@ sub run
     my $url = ( $ENV{AAPP_UPSTREAM_URL} // '' ) ne '' ? $ENV{AAPP_UPSTREAM_URL} : DEFAULT_UPSTREAM_URL;
     my $tmp = File::Temp::tempdir( 'aapp-upgrade-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
     print "🌐 Fetching latest AAPP release from $url...\n";
-    if ( !( AAPP::Paths::git_capture( 'clone', '--depth', '1', '--quiet', $url, $tmp ) )[0] ) {
+    require AAPP::Git::Remote;
+    if ( ( AAPP::Git::Remote::clone( $url, $tmp, { depth => 1 } ) )[0] != RETURN_OK ) {
         print "❌ Error: Failed to clone upstream repository ($url).\n   Check your network connection and try again.\n";
         return RETURN_FAIL;
     }
@@ -36,7 +37,7 @@ sub run
     my $rc;
     {
         local $ENV{AAPP_IS_UPGRADE} = 1;
-        $rc = system( 'bash', "$tmp/aapp", 'install' );
+        $rc = system( "$tmp/aapp", 'install' );
     }
     if ( $rc != 0 ) {
         print "❌ Error: The upstream installer failed; the installed kit may be partly upgraded. Run 'aapp upgrade' again.\n";

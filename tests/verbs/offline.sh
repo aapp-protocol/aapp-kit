@@ -22,7 +22,8 @@ off_row() { grep -qE "^\| #$1 \|" .offline/ISSUES.md 2>/dev/null; }
 off_archived() { grep -qE "^\| #$1 \|" .offline/done/000-issues-archive.md 2>/dev/null; }
 main_row() { grep -qE "^\| #$1 \|" .plans/ISSUES.md 2>/dev/null; }
 main_archived() { grep -qE "^\| #$1 \|" .plans/done/000-issues-archive.md 2>/dev/null; }
-lib() { ( cd "$PWD" && REPO_ROOT="$PWD" PLANS_DIR="$PWD/.plans" bash -c ". '$KIT/lib/cmd_issue.sh'; $1" 2>/dev/null ); }
+# lib '<function> <id>': an AAPP::State ledger reader's answer, as the kit gives it.
+lib() { set -- $1; perl -CSA -I"$KIT/lib" -MAAPP::State -e 'my $f = \&{"AAPP::State::$ARGV[0]"}; my $v = $f->( $ARGV[1] ); print "$v\n" if defined $v' "$1" "$2" 2>/dev/null; }
 # sandbox <dir>: a project on develop; ledger #1..#3, archive #7; a tracker and
 # a plan-id provider driven by files in $R/<name>/:
 #   fail.<step>  exit non-zero   hang.<step>  answer too late
@@ -114,7 +115,7 @@ fi
 
 echo "== offline issues are issues =="
 P="P-$(git config aapp.planId)"; aapp draft waits >/dev/null 2>&1
-out="$(aapp refine "$P" blocked 1008 2>&1)"; rc=$?
+out="$(aapp plan block "$P" 1008 2>&1)"; rc=$?
 lout="$(aapp issue list all 2>&1)"; sout="$(aapp status 2>&1)"
 # Marked in both views: the issue layout (P-93), the `offline` fact on the
 # facts line, the symptom on the line below.
@@ -163,8 +164,8 @@ else
 fi
 
 echo "== the sync =="
-aapp refine "$P" blocked 1009 >/dev/null 2>&1
-aapp refine issues "a clue for 1009" note 1009 "Seen twice over the Atlantic." >/dev/null 2>&1
+aapp plan block "$P" 1009 >/dev/null 2>&1
+aapp issue note 1009 "Seen twice over the Atlantic." >/dev/null 2>&1
 aapp issue log Low CLI "This one is BADWORD for the tracker" file src/d.sh >/dev/null 2>&1
 rm -f "$S/fail.log"; echo "BADWORD" > "$S/failword"
 printf '%s\n' '#501' '#502' '#503' > "$S/ids"
@@ -288,7 +289,7 @@ P2="P-$(git config aapp.planId)"; aapp draft waits-too >/dev/null 2>&1
 touch "$S/fail.log"
 aapp issue log Low CLI "Staged where the tracker keeps the record" file src/d.sh >/dev/null 2>&1
 tmp="$(grep -oE '^\| #[0-9]+' .offline/ISSUES.md | tr -d '| #' | head -n 1)"
-aapp refine "$P2" blocked "$tmp" >/dev/null 2>&1
+aapp plan block "$P2" "$tmp" >/dev/null 2>&1
 rm -f "$S/fail.log"; printf '%s\n' '#601' > "$S/ids"; plans0="$(git -C .plans rev-parse HEAD)"
 aapp offline sync >/dev/null 2>&1; rc=$?
 names="$(git -C .plans log --name-only --format= "$plans0"..HEAD | sort -u | tr '\n' ' ')"

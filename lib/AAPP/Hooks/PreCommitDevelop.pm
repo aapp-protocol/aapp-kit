@@ -18,9 +18,9 @@ sub run
     my $root = AAPP::Paths::resolve()->{root};
     return 0 unless defined $root && -d $root;
 
-    my ( $ok, $diff ) = AAPP::Paths::git_capture( 'diff', '--cached', '--name-only' );
-    $diff //= '';
-    my @staged = grep { $_ ne '' && -f "$root/$_" } split( /\n/, $diff );
+    require AAPP::Git::Index;
+    my ( undef, $staged_paths ) = AAPP::Git::Index::staged_paths();
+    my @staged = grep { -f "$root/$_" } @{$staged_paths};
     return 0 unless @staged;
 
     # 1. Kit-specific Perl syntax compilation check

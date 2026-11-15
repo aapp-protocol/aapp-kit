@@ -8,6 +8,7 @@ Run: `t/test-run pre-commit`
 - `t/core/pre-commit.t::test_concurrent_plans_and_shared_docs` -> invariant anchors and shared docs commit without being targets; the bound plan's targets commit despite another plan's Out of Bounds; a file in no plan, or two plans in development with no binding, is refused
 - `t/core/pre-commit.t::test_own_out_of_bounds_wins` -> a plan's own Out of Bounds wins over its broad target
 - `t/core/pre-commit.t::test_out_of_bounds_only_plan` -> with no targets, Out of Bounds still refuses and other files commit
+- `t/core/pre-commit.t::test_decides_from_text` -> the pre-commit decision, given plan text and staged paths, refuses and grants with no repository
 - `t/core/pre-commit.t::test_blocked_plan_refused` -> a blocked plan's own target is refused
 - `t/core/pre-commit.t::test_hook_follows_adopter_statuses` -> adopter statuses from `aapp.planState.*` block or grant as the kit's do
 - `t/core/pre-commit.t::test_syntax_check_spaced_path` -> broken Python in a spaced path is refused by the syntax check
@@ -19,11 +20,13 @@ Run: `t/test-run pre-commit`
 - `t/core/pre-commit.t::test_roadmap_auto_prune` -> a commit prunes resolved road map lines and keeps open lines and prose
 - `t/core/pre-commit.t::test_resolved_issue_row_refused` -> a resolved row left in the active `ISSUES.md` is refused
 - `t/core/pre-commit.t::test_glob_targets` -> `*`, `**`, `?`, bracket classes and directory prefixes match as globs, in targets and Out of Bounds
-- `t/core/pre-commit.t::test_frozen_design_lock` -> a frozen plan takes ticks, change log lines and answered questions, refuses §2 and §4 edits, unfreezes only with the design unchanged; a draft plan takes any edit
+- `t/core/pre-commit.t::test_frozen_design_lock` -> a frozen plan takes ticks, change log lines and answered questions, refuses §2 and §4 edits, unfreezes only with the design unchanged; a draft plan takes any edit (committed in the main checkout)
+- `t/core/pre-commit.t::test_design_lock_inside_plans_worktree` -> committed inside a real `.plans` worktree (`current/<plan>.md`), a plan in development takes a tick and refuses §2 and §4 edits
 - `t/core/pre-commit.t::test_group_and_amendments_lock` -> a group's Architecture & Codemap section (and its §2, by its heading) changes only with a decision naming that heading in its own Amendments Ledger, whose requests may be added and change state; a plan's `### Amendments` takes deviations, requests and an owner's landed records (each Target Files line with its record), and keeps every deviation; no other §4 or §2 change passes
 - `t/core/pre-commit.t::test_active_plan_buffer` -> a kit repository without `.plans/current` is quarantined; a frozen plan restricts nothing; the binding, auto-discovery, `active <id>` and `active swap` decide which plan's targets commit
 - `t/core/pre-commit.t::test_portability_paths` -> a `file:///` URI or a home path in a staged file is refused; relative links and `file://` named in prose commit
-- `t/core/pre-commit.t::test_pause_blocks_code_commits` -> while paused, code, `.agents` and `.plans/done` commits are refused and pickup commits pass; pause is refused during a merge; after resume code commits again
+- `t/core/pre-commit.t::test_pause_blocks_code_commits` -> while paused, code, `.agents` and `.plans/done` commits are refused and pickup commits pass; pause is refused during a merge; after resume code commits again (committed in the main checkout)
+- `t/core/pre-commit.t::test_pause_inside_plans_worktree` -> committed inside a real `.plans` worktree while paused, `current/` drafts, pickup and issue files pass (and the shared marker `PAUSED.md`, which `pause shared` commits) and `done/` is refused (P-21); after resume `done/` commits; a shared `.plans/PAUSED.md` alone pauses it too
 - `t/core/pre-commit.t::test_pause_quarantines_every_worktree` -> pause leaves every worktree clean, and resume restores each one's changes
 - `t/core/pre-commit.t::test_resume_conflict_loses_nothing` -> a conflicting resume fails and keeps both the pause buffer and the stash
 - `t/core/pre-commit.t::test_runtime_reachability` -> with no reachable `aapp` the hook refuses in inspection-only mode, even with `SKIP_BLAST_RADIUS=1`; `aapp` on the path or in `~/.local/bin` commits; `--no-verify` always does

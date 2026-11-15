@@ -19,6 +19,9 @@ use AAPP::Paths    ();
 use AAPP::Plan   ();
 use AAPP::Rebase ();
 use AAPP::State  ();
+use AAPP::Git        ();
+use AAPP::Git::Index ();
+use AAPP::Git::Refs  ();
 
 our $USAGE  = 'aapp plan abort <id> [reason "<text>"] [keep-branch] [force] [force-cleanup] [confirm]';
 our $LEDGER = 'aborted/000-aborted-ledger.md';
@@ -104,7 +107,7 @@ sub gather
             }
         }
         my $fb = AAPP::State::plan_field( $pf, 'Feature Branch' ) // '';
-        $ab->{fb}        = $fb ne '' && AAPP::State::ref_exists("refs/heads/$fb") ? $fb : '';
+        $ab->{fb}        = $fb ne '' && _branch_exists($fb) ? $fb : '';
         $ab->{fb_parent} = AAPP::State::plan_base_branch($pf) // '';
     }
     foreach my $mf ( @{ $ab->{open} }, $pf ) {
@@ -170,10 +173,10 @@ sub check_worktree
         AAPP::Logger::print_msg( 'ERROR', "[Abort Refusal] This is ${pid}'s own worktree, which the abort removes; run it from the main checkout: cd " . AAPP::Paths::resolve()->{primary_root} );
         return RETURN_FAIL;
     }
-    my $dirty = AAPP::Plan::git_out( '-C', $wt, 'status', '--porcelain' );
-    if ( $dirty ne '' && !$ab->{force} ) {
+    my ( undef, $dirty ) = AAPP::Git::Index::status( { dir => $wt } );
+    if ( @{$dirty} && !$ab->{force} ) {
         AAPP::Logger::print_msg( 'ERROR', "[Abort Refusal] ${pid}'s worktree $rel has uncommitted changes:" );
-        AAPP::Logger::print_msg( 'ERROR', "     $_" ) foreach split( /\n/, $dirty );
+        AAPP::Logger::print_msg( 'ERROR', "     $_->{xy} $_->{path}" ) foreach @{$dirty};
         AAPP::Logger::print_msg( 'ERROR', "   Commit or stash them, or discard them with: aapp plan abort $pid force" );
         return RETURN_FAIL;
     }
@@ -214,7 +217,8 @@ sub archive
     my %snap = map { $_ => AAPP::Plan::snapshot("$plans/$_") } grep { -f "$plans/$_" } @keep;
     @{$ab}{qw(paths new dests issues)} = ( [], [], [], [] );
     my $undo = sub {
-        AAPP::Plan::git_ok( '-C', $plans, 'reset', '-q', '--', @{ $ab->{paths} } ) if @{ $ab->{paths} };
+        my ($unstaged) = @{ $ab->{paths} } ? AAPP::Git::Index::unstage( $ab->{paths}, { dir => $plans } ) : (RETURN_OK);
+        AAPP::Logger::print_msg( 'WARN', "[Abort] Could not unstage @{ $ab->{paths} } in $plans: " . AAPP::Git::last_error() ) if $unstaged != RETURN_OK;
         unlink($_) foreach @{ $ab->{new} };
         AAPP::Plan::restore_file( "$plans/$_", $snap{$_} ) foreach keys %snap;
         return RETURN_FAIL;
@@ -244,7 +248,8 @@ sub archive
     }
     AAPP::Plan::queue_prune($_) foreach map { AAPP::Plan::id_of($_) } @{ $ab->{dests} };
     foreach my $f ( $LEDGER, AAPP::State::ledger_commit_paths( 'issues', 'roadmap' ), $AAPP::Plan::QUEUE_FILE ) {
-        push @{ $ab->{paths} }, $f if AAPP::Plan::git_out( '-C', $plans, 'status', '--porcelain', '--', $f ) ne '';
+        my ( undef, $changed ) = AAPP::Git::Index::has_changes( { dir => $plans, paths => [$f] } );
+        push @{ $ab->{paths} }, $f if $changed;
     }
     push @{ $ab->{paths} }, @amend_rels;
     my %seen;
@@ -376,12 +381,12 @@ sub drop_hotfix_refs
         if ( !defined $sha ) {
             next;
         }
-        if ( !AAPP::Plan::git_ok( '-C', $root, 'update-ref', '-d', $ref ) ) {
+        my ($deleted) = AAPP::Git::Refs::delete_ref( $ref, { dir => $root } );
+        if ( $deleted != RETURN_OK ) {
             AAPP::Logger::print_msg( 'WARN', "[Abort] Could not delete $ref; delete it with 'git update-ref -d $ref'." );
             next;
         }
-        my $entry = AAPP::Rebase::_stash_entry( $root, 'sha', $sha ) // $sha;
-        AAPP::Logger::print_msg( 'NOTICE', "📦 [Abort] The work set aside for #$n stays in the stash list as $entry; 'aapp issue close $n' no longer puts it back." );
+        AAPP::Logger::print_msg( 'NOTICE', "📦 [Abort] The work set aside for #$n stays in the stash list as commit $sha; 'aapp issue close $n' no longer puts it back." );
     }
     return RETURN_OK;
 }
@@ -428,7 +433,7 @@ sub teardown
 sub drop_branch
 {
     my ( $br, $note, $parent, $ab ) = @_;
-    if ( !defined $br || !AAPP::State::ref_exists("refs/heads/$br") ) {
+    if ( !defined $br || !_branch_exists($br) ) {
         return RETURN_OK;
     }
     if ( $ab->{keep} ) {
@@ -436,7 +441,8 @@ sub drop_branch
         return RETURN_OK;
     }
     my $sha = AAPP::Plan::short_sha($br);
-    if ( AAPP::Plan::git_ok( 'branch', '-D', $br ) ) {
+    my ($deleted) = AAPP::Git::Refs::branch_delete($br);
+    if ( $deleted == RETURN_OK ) {
         AAPP::Logger::print_msg( 'WARN', "[Abort] Deleted branch '$br' (was $sha) with its commits." . ( $note ne '' ? " $note" : '' ) );
         AAPP::Plan::issues_follow_branch( $br, $parent );
     } else {
@@ -470,6 +476,17 @@ sub observe
         withdrawn_requests => $ab->{withdrawn} // [],
     } );
     return RETURN_OK;
+}
+
+# Usage     : if ( _branch_exists('feature/x') ) { ... }
+# Purpose   : Whether a local branch exists.
+# Returns   : 1 or 0.
+sub _branch_exists
+{
+    my ($name) = @_;
+    require AAPP::Git::Refs;
+    my ( undef, $yes ) = AAPP::Git::Refs::ref_exists("refs/heads/$name");
+    return $yes;
 }
 
 1;

@@ -219,7 +219,7 @@ sub status
     my ($self) = @_;
     $self->enable_log( Cwd::getcwd() ) if !@{ $self->{logs} // [] };
     my $r = $self->verb_call('status');
-    $self->ported_events( 'status', sub { $self->event_or_die( $r, 'status', 'briefing' ) } );
+    $self->event_or_die( $r, 'status', 'briefing' );
     return $r;
 }
 

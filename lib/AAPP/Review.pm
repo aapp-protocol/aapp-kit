@@ -172,8 +172,9 @@ sub reviewer
     if ( $lines =~ /^AI-Agent:\s*(.+?)\s*$/m ) {
         return $1;
     }
-    my ( $ok, $name ) = AAPP::Paths::git_capture( 'config', 'user.name' );
-    if ( $ok && defined $name && $name =~ /\S/ ) {
+    require AAPP::Git::Config;
+    my ( undef, $name ) = AAPP::Git::Config::config_get('user.name');
+    if ( $name =~ /\S/ ) {
         return $name =~ s/^\s+|\s+$//gr;
     }
     return 'unknown';

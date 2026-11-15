@@ -12,6 +12,9 @@ use AAPP::HookDispatcher ();
 use AAPP::JSON           ();
 use AAPP::Logger         ();
 use AAPP::Paths          ();
+use AAPP::Git::Refs      ();
+use AAPP::Git::Index     ();
+use AAPP::Git::Remote    ();
 use AAPP::Runner::Note   ();
 
 # The sync strategies: core git, or a registered on-sync handler.
@@ -86,8 +89,8 @@ sub _run
     }
     if ( $s->{action} ne 'push' ) {
         foreach my $wt ( @{ $s->{worktrees} } ) {
-            my ( undef, $dirty ) = AAPP::Paths::git_capture( '-C', "$s->{root}/$wt", 'status', '--porcelain' );
-            next if ( $dirty // '' ) eq '';
+            my ( undef, $dirty ) = AAPP::Git::Index::has_changes( { dir => "$s->{root}/$wt" } );
+            next if !$dirty;
             print STDERR "❌ Pre-flight check failed: uncommitted changes detected in $wt ($s->{root}/$wt).\n",
                 "   Aborting $s->{action} to preserve uncommitted work and prevent merge conflicts.\n";
             return RETURN_FAIL;
@@ -240,7 +243,7 @@ sub pull_worktree
     my $branch = _branch( $s, $wt ) // return 1;
     my $before = _head($dir);
     # Quiet: git's own error lines reach stderr as they are.
-    if ( system( 'git', '-C', $dir, 'pull', '-q', $s->{remote}, $branch, "--$strategy" ) != 0 ) {
+    if ( ( AAPP::Git::Remote::pull( $s->{remote}, $branch, { mode => $strategy, dir => $dir, show => 1, quiet => 1 } ) )[0] != RETURN_OK ) {
         print STDERR "    • $wt/    --> ❌ pull failed\n", "❌ Error pulling $wt from $s->{remote}/$branch. Fast-forward or network failure.\n";
         return 0;
     }
@@ -256,8 +259,8 @@ sub push_worktree
     my ( $s, $wt ) = @_;
     my $dir    = "$s->{root}/$wt";
     my $branch = _branch( $s, $wt ) // return 1;
-    my ($tracked) = AAPP::Paths::git_capture( '-C', $dir, 'rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}' );
-    if ( system( 'git', '-C', $dir, 'push', '-q', ( $tracked ? () : '-u' ), $s->{remote}, $branch ) != 0 ) {
+    my ( undef, $tracked ) = AAPP::Git::Refs::upstream( { dir => $dir } );
+    if ( ( AAPP::Git::Remote::push_refs( $s->{remote}, [$branch], { upstream => $tracked eq '' ? 1 : 0, dir => $dir, show => 1, quiet => 1 } ) )[0] != RETURN_OK ) {
         print STDERR "    • $wt/    --> ❌ push failed\n", "❌ Error pushing $wt to $s->{remote}/$branch.\n";
         return 0;
     }
@@ -271,8 +274,8 @@ sub push_worktree
 sub _head
 {
     my ($dir) = @_;
-    my ( $ok, $sha ) = AAPP::Paths::git_capture( '-C', $dir, 'rev-parse', 'HEAD' );
-    return $ok ? ( $sha // '' ) =~ s/\s+\z//r : '';
+    my ( undef, $sha ) = AAPP::Git::Refs::rev( 'HEAD', { dir => $dir } );
+    return $sha;
 }
 
 # Usage     : my $branch = _branch($s, $wt)

@@ -35,7 +35,7 @@ Declare and enumerate failure-first tests for an incubator blueprint before free
 ### Step 3: Record and Report
 1. Commit the enumerated failure tests (the CLI committed only its section injection; never raw git on the plans worktree):
    ```bash
-   aapp refine <plan_id> "enumerate failure tests"
+   aapp plan commit <plan_id> "enumerate failure tests"
    ```
 2. Report the declared test assertions and files to the user, reminding them that Phase 1 of execution will write these tests and confirm them failing (Red 🔴) before implementation begins.
 

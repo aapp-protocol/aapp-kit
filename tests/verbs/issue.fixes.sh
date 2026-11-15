@@ -67,7 +67,7 @@ fi
 
 echo "== a fix that fails to start leaves nothing behind (#222) =="
 git branch tmp-gone >/dev/null 2>&1
-aapp refine issues "12 on tmp-gone" branch 12 tmp-gone >/dev/null 2>&1
+aapp issue branch 12 tmp-gone >/dev/null 2>&1
 git branch -D tmp-gone >/dev/null 2>&1
 # The row update writes next to ISSUES.md; a read-only .plans root makes it fail after the worktree is cut.
 chmod a-w .plans/

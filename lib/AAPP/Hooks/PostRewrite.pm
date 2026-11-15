@@ -15,6 +15,8 @@ use AAPP::Logger ();
 use AAPP::MiniPlan ();
 use AAPP::State ();
 use AAPP::CommitEngine ();
+use AAPP::Git::Refs ();
+use AAPP::Git::History ();
 
 # Usage     : my $rc = AAPP::Hooks::PostRewrite->run($mode)
 # Purpose   : Master entrypoint for post-rewrite hook; remaps active plan commit SHAs after rebase/amend.
@@ -83,7 +85,7 @@ sub run
     }
     return 0 if $plan_file eq '' || !-f $plan_file;
 
-    my $cur_branch = AAPP::Paths::current_branch() // '';
+    my ( undef, $cur_branch ) = AAPP::Git::Refs::current_branch();
 
     # Parse current commits line
     my $content = do {
@@ -127,15 +129,14 @@ sub run
 
         my $s = $sha;
         if ( $new_sha ne '' ) {
-            my ( $s_ok, $short_raw ) = AAPP::Paths::git_capture( 'rev-parse', '--short', $new_sha );
-            my $short = ( $s_ok && defined $short_raw ) ? ( $short_raw =~ s/\s+\z//r ) : '';
+            my ( undef, $short ) = AAPP::Git::Refs::short($new_sha);
             $s       = $short ne '' ? $short : $new_sha;
             $changed = 1;
         } else {
             if ( $branch ne '' && $branch eq $cur_branch ) {
-                # External git merge-base query to verify ancestry in post-rewrite history
-                my $rc = system( 'git', 'merge-base', '--is-ancestor', $sha, 'HEAD' );
-                if ( $rc != 0 ) {
+                # Still in the rewritten history? (a missing commit counts as dropped)
+                my ( $rc, $kept ) = AAPP::Git::History::is_ancestor( $sha, 'HEAD' );
+                if ( $rc != RETURN_OK || !$kept ) {
                     print STDERR "ℹ️  [AAPP Post-Rewrite] $sha left ${bound}'s Commits: the $mode dropped it (already upstream).\n";
                     $changed = 1;
                     next;

@@ -104,13 +104,13 @@ else
   bad "test_log_does_not_append_to_road_map" "rc=$rc diff=$(diff "$R/rm.before" .plans/issues_road_map.md | tr '\n' ' ') out=$out"
 fi
 
-health() { ( . "$KIT/lib/aapp-lib.sh"; . "$KIT/lib/planning_health.sh"; check_planning_health "$PWD" ) 2>&1; }
+health() { perl -I"$KIT/lib" -MAAPP::Health -e 'exit( AAPP::Health::check_planning_health($ARGV[0]) ? 1 : 0 )' "$PWD" 2>&1; }
 good="$(health)"; g=$?
 printf '%s\n' '' '## Other' '- [ ] #1 -> Defect 1 shows.' >> .plans/issues_road_map.md
 badout="$(health)"; b=$?
 cp "$R/rm.before" .plans/issues_road_map.md
 if ! echo "$good" | grep -qF '[Work Queue]' && [ "$b" -ne 0 ] && echo "$badout" | grep -F '[Work Queue]' | grep -qF '## Other' && \
-   echo "$badout" | grep -F '[Work Queue]' | grep -qF '📋 Queued'; then
+   echo "$badout" | grep -F '[Work Queue]' | grep -qF "'Queued'"; then
   ok "test_planning_health_validates_queue_format"
 else
   bad "test_planning_health_validates_queue_format" "good=$g bad=$b out=$good | $badout"
@@ -296,7 +296,7 @@ fi
 
 aapp issue log Low CLI "Has a description and a note" file src/a.sh note "secret description text" >/dev/null 2>&1
 n2="$(git config aapp.issueId)"; n2=$((n2 - 1))
-aapp refine issues "add notes" note "$n2" "secret note text" note 4 "secret single note" >/dev/null 2>&1
+aapp issue note "$n2" "secret note text" >/dev/null 2>&1; aapp issue note 4 "secret single note" >/dev/null 2>&1
 aapp issue queue "$n2" >/dev/null 2>&1
 out="$(aapp issue list 2>&1)"; sout="$(aapp status 2>&1 | sed -n '/ISSUES/,/PLANS/p')"
 if block "$n2" "$out" | head -1 | grep -qE '  2 notes$' && block 4 "$out" | head -1 | grep -qE '  1 note$' && \

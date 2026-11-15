@@ -123,8 +123,11 @@ sub _unmount
         return RETURN_FAIL;
     }
     AAPP::Issue::offline_commit('chore: before unmount');
-    if ( !( AAPP::Paths::git_capture( 'worktree', 'remove', '--force', $d ) )[0] ) {
-        AAPP::Logger::print_msg( 'ERROR', 'Could not remove .offline.' );
+    require AAPP::Git;
+    require AAPP::Git::Worktree;
+    my ($unmounted) = AAPP::Git::Worktree::unmount_orphan( '.offline', { force => 1 } );
+    if ( $unmounted != RETURN_OK ) {
+        AAPP::Logger::print_msg( 'ERROR', 'Could not remove .offline: ' . AAPP::Git::last_error() );
         return RETURN_ERROR;
     }
     AAPP::Logger::print_msg( 'NOTICE', '.offline unmounted' . ( @staged ? "; branch 'offline' keeps what was staged." : '.' ) );
@@ -187,8 +190,9 @@ sub _sync
     foreach my $f ( _drafts($d) ) {
         $left = 1 if _sync_plan( $plans, "$d/current/$f" ) != RETURN_OK;
     }
-    my ( undef, $st ) = AAPP::Paths::git_capture( '-C', $plans, 'status', '--porcelain', '--untracked-files=all', '--', 'current', AAPP::State::ledger_commit_paths() );
-    my @paths = map { substr( $_, 3 ) =~ s/^"|"$//gr } grep { length > 3 } split( /\n/, $st // '' );
+    require AAPP::Git::Index;
+    my ( undef, $st ) = AAPP::Git::Index::status( { dir => $plans, untracked => 'all', paths => [ 'current', AAPP::State::ledger_commit_paths() ] } );
+    my @paths = map { $_->{path} } @{$st};
     if ( @paths && AAPP::CommitEngine::plans_commit( 'offline(sync): publish what was staged offline', @paths ) != RETURN_OK ) {
         return RETURN_ERROR;
     }

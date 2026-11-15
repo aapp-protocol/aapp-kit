@@ -180,7 +180,7 @@ sub test_ai_notes_leaves_remote_refspecs
     logged($self);
     foreach ( 1 .. 2 ) {
         my $r = verb( $self, 'ai', 'notes' );
-        $self->ported_events( 'ai', sub { $self->event_or_die( $r, 'ai', 'notes' ) } );
+        $self->event_or_die( $r, 'ai', 'notes' );
     }
     $self->eq_or_die( $self->run_cmd( 'git', 'config', '--get-all', 'remote.origin.push' )->{out},  '', 'no push refspec' );
     $self->eq_or_die( $self->run_cmd( 'git', 'config', '--get-all', 'remote.origin.fetch' )->{out}, '', 'no fetch refspec' );
@@ -270,7 +270,7 @@ sub test_staged_note_attaches_to_its_commit
     $self->no_event_or_die( $r, 'notes', 'attach' );
     my $m = 'feat: implement feature with staged note';
     my $stage = verb( $self, 'note', 'stage', 'msg', $m, 'agent', 'Antigravity', 'vendor', 'Google', 'model', 'gemini-1.5-pro' );
-    $self->ported_events( 'note', sub { $self->event_or_die( $stage, 'note', 'stage', ref => 'refs/notes/ai' ) } );
+    $self->event_or_die( $stage, 'note', 'stage', ref => 'refs/notes/ai' );
     $self->file_exists_or_die( buffer_of( $self, $m ) );
     $r = commit_file( $self, 'c2', $m );
     $self->event_or_die( $r, 'notes', 'attach', sha => head($self), ref => 'refs/notes/ai', action => 'add' );
@@ -340,7 +340,7 @@ sub test_credits_follow_mode_and_history
     $self->ok_cmd( 'git', 'commit', '-qm', "feat: first agent commit\n\nAI-Agent: Antigravity\nAI-Vendor: Google\nAI-Model: gemini-1.5-pro" );
     logged($self);
     my $r = verb( $self, 'ai', 'credits' );
-    $self->ported_events( 'ai', sub { $self->event_or_die( $r, 'ai', 'credits', credits_updated => 1 ) } );
+    $self->event_or_die( $r, 'ai', 'credits', credits_updated => 1 );
     my $text = AAPP::Tests::read_text('README.md');
     $self->true_or_die( index( $text, '- Antigravity (Google)' ) >= 0 && index( $text, '- Claude (Anthropic)' ) >= 0, 'the roster is the union of block and history' );
     my ($first) = $text =~ /^\s*- (.*)$/m;
@@ -348,7 +348,7 @@ sub test_credits_follow_mode_and_history
     $before = readme_sum();
     $r = verb( $self, 'ai', 'credits' );
     $self->eq_or_die( readme_sum(), $before, 'regeneration is stable' );
-    $self->ported_events( 'ai', sub { $self->event_or_die( $r, 'ai', 'credits', credits_updated => 0 ) } );
+    $self->event_or_die( $r, 'ai', 'credits', credits_updated => 0 );
     $self->ok_cmd( 'aapp', 'ai', 'none' );
     $before = readme_sum();
     $self->run_cmd( 'aapp', 'ai', 'credits' );

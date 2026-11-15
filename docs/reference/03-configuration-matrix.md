@@ -95,7 +95,7 @@ Lines · default `20` · read by the `commit-msg` hook
 - The most lines a commit body may have, trailers excluded.
 
 ### `aapp.docs`
-Boolean · default `true` · read by the `pre-commit` hook, `lib/adoption.sh`
+Boolean · default `true` · read by the `pre-commit` hook, `AAPP::Adoption`
 - `true`: a commit that stages code without touching `README.md`, `ARCHITECTURE.md` or `CODEMAP.md` prints a reminder (for a group member: a reminder that those changes go into the group plan). The reminder never refuses.
 - `false`: no reminder, and the documentation adoption tasks are not listed.
 
@@ -119,7 +119,7 @@ Template · default `plan/{id}-{slug}` · read by `aapp start`
 - The name of a plan's branch. Placeholders: `{id}` (`P51`), `{num}` (`51`), `{slug}`, `{repo}` (the repository folder's name). A result that is not a valid branch name is refused.
 
 ### `aapp.planWorktreePath`
-Template · default `.workspace/{id}` · read by `aapp start`, `lib/adoption.sh`
+Template · default `.workspace/{id}` · read by `aapp start`, `AAPP::Adoption`
 - Where a plan's worktree is created, relative to the primary checkout; same placeholders as `aapp.planBranch`.
 
 ### `aapp.planSession`

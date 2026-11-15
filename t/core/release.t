@@ -155,8 +155,7 @@ sub test_rollback_on_hook_failure
     AAPP::Tests::write_text( '.plans/done/P20-test.md', "# 🗺️ Plan P-20: Test\n* **Plan ID:** P-20\n* **Commits:** none\n* **Status:** ✅ Done\n" );
     my $r = release( $self, '1.0.0', 'yes' );
     $self->eq_or_die( $r->{exit}, 1, 'the release aborts' );
-    $self->ported_events( 'release',
-        sub { $self->event_or_die( $r, 'hook', 'dispatch', kind => 'hook', name => 'fail_hook.sh', step => 'on-release', called => 1, status => 'failed' ) } );
+    $self->event_or_die( $r, 'hook', 'dispatch', kind => 'hook', name => 'fail_hook.sh', step => 'on-release', called => 1, status => 'failed' );
     $self->eq_or_die( tag_of( $self, 'v1.0.0' ), '', 'no tag is left' );
     $self->true_or_die( !-d '.plans/release/v1.0.0', 'no bundle is left' );
     return 1;

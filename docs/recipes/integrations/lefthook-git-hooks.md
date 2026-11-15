@@ -24,7 +24,7 @@ pre-commit:
   parallel: false
   commands:
     01-aapp-blast-radius:
-      run: "$(git rev-parse --show-toplevel)/.githooks/aapp-pre-commit"
+      run: "./.githooks/aapp-pre-commit"
       fail_text: "AAPP Blast Radius or Changelog verification failed."
 
     02-lint:

@@ -26,6 +26,11 @@ use AAPP::Paths          ();
 use AAPP::Plan           ();
 use AAPP::Rebase         ();
 use AAPP::State          ();
+use AAPP::Git            ();
+use AAPP::Git::Refs      ();
+use AAPP::Git::History   ();
+use AAPP::Git::Index     ();
+use AAPP::Git::Worktree  ();
 
 # The shared issue domain: the one writer of the issue ledgers, the work queue, the archive and the
 # issue-text store, for the words of `aapp issue` and the plan words that touch an issue. Readers
@@ -756,12 +761,10 @@ sub offline_mount
         AAPP::Logger::print_msg( 'ERROR', "'$dir' exists and is not the offline worktree; move it away first." );
         return RETURN_FAIL;
     } else {
-        if ( _offline_branch() != RETURN_OK ) {
-            return RETURN_ERROR;
-        }
-        my ($added) = AAPP::Paths::git_capture( 'worktree', 'add', '-q', $dir, 'offline' );
-        if ( !$added ) {
-            AAPP::Logger::print_msg( 'ERROR', "Could not mount .offline on branch 'offline'." );
+        # The kit mount on its orphan branch `offline`, created when missing.
+        my ($added) = AAPP::Git::Worktree::mount_orphan( '.offline', 'offline' );
+        if ( $added != RETURN_OK ) {
+            AAPP::Logger::print_msg( 'ERROR', "Could not mount .offline on branch 'offline': " . AAPP::Git::last_error() );
             return RETURN_ERROR;
         }
         AAPP::Logger::print_msg( 'NOTICE', "Mounted .offline on branch 'offline' (never pushed)." ) if !$quiet;
@@ -786,28 +789,6 @@ sub offline_mount
     return RETURN_OK;
 }
 
-# Usage     : my $rc = _offline_branch()
-# Purpose   : Creates the orphan branch `offline` (one empty commit) when it is missing.
-# Returns   : RETURN_OK, or RETURN_ERROR when git fails.
-sub _offline_branch
-{
-    if ( AAPP::State::ref_exists('refs/heads/offline') ) {
-        return RETURN_OK;
-    }
-    my ( $t_ok, $tree ) = AAPP::Paths::git_capture( 'hash-object', '-t', 'tree', File::Spec->devnull );
-    if ( !$t_ok ) {
-        return RETURN_ERROR;
-    }
-    chomp $tree;
-    my ( $c_ok, $commit ) = AAPP::Paths::git_capture( 'commit-tree', $tree, '-m', 'chore: initialize orphan offline branch' );
-    if ( !$c_ok ) {
-        return RETURN_ERROR;
-    }
-    chomp $commit;
-    my ($b_ok) = AAPP::Paths::git_capture( 'branch', 'offline', $commit );
-    return $b_ok ? RETURN_OK : RETURN_ERROR;
-}
-
 # Usage     : my $rc = offline_commit('outbox: close #12')
 # Purpose   : Commits everything in the .offline worktree: its own history, an audit trail of what
 #             was done offline. No hooks run there.
@@ -819,16 +800,12 @@ sub offline_commit
     if ( !defined $dir || !-e "$dir/.git" ) {
         return RETURN_OK;
     }
-    my ($added) = AAPP::Paths::git_capture( '-C', $dir, 'add', '-A' );
-    if ( !$added ) {
+    my ($added) = AAPP::Git::Index::stage( [], { all => 1, dir => $dir } );
+    if ( $added != RETURN_OK ) {
         return RETURN_ERROR;
     }
-    my ($same) = AAPP::Paths::git_capture( '-C', $dir, 'diff', '--cached', '--quiet' );
-    if ($same) {
-        return RETURN_OK;
-    }
-    my ($done) = AAPP::Paths::git_capture( '-C', $dir, '-c', 'commit.gpgsign=false', 'commit', '-q', '--no-verify', '-m', $subject );
-    return $done ? RETURN_OK : RETURN_ERROR;
+    my ($done) = AAPP::Git::Index::commit( $subject, { dir => $dir, hooks => 0, sign => 0, nothing_ok => 1, id => 0 } );
+    return $done == RETURN_OK ? RETURN_OK : RETURN_ERROR;
 }
 
 # Usage     : my $rc = offline_keep_closed_row('1001')
@@ -1375,8 +1352,8 @@ sub _record_switch
             return RETURN_FAIL;
         }
     }
-    my ($clean) = AAPP::Paths::git_capture( '-C', $plans, 'diff', '--cached', '--quiet' );
-    if ( !$clean ) {
+    my ( undef, $busy ) = AAPP::Git::Index::has_staged( { dir => $plans } );
+    if ($busy) {
         AAPP::Logger::print_msg( 'ERROR', '.plans has other staged changes; commit them first. Nothing changed.' );
         return RETURN_FAIL;
     }
@@ -1384,13 +1361,14 @@ sub _record_switch
     my ( $i_rc, $ignore ) = _read("$plans/.gitignore");
     $ignore = [] if $i_rc != RETURN_OK;
     foreach my $rel (@rels) {
-        my ($tracked) = AAPP::Paths::git_capture( '-C', $plans, 'ls-files', '--error-unmatch', $rel );
-        if ( $tracked && !( AAPP::Paths::git_capture( '-C', $plans, 'rm', '-q', '--cached', '--', $rel ) )[0] ) {
+        my ( undef, $tracked ) = AAPP::Git::Index::is_tracked( $rel, { dir => $plans } );
+        if ( $tracked && ( AAPP::Git::Index::untrack( [$rel], { dir => $plans } ) )[0] != RETURN_OK ) {
+            AAPP::Logger::print_msg( 'ERROR', "Could not stop tracking $rel: " . AAPP::Git::last_error() );
             return RETURN_FAIL;
         }
         push @{$ignore}, "/$rel" if !grep { $_ eq "/$rel" } @{$ignore};
     }
-    if ( _write( "$plans/.gitignore", $ignore ) != RETURN_OK || !( AAPP::Paths::git_capture( '-C', $plans, 'add', '--', '.gitignore' ) )[0] ) {
+    if ( _write( "$plans/.gitignore", $ignore ) != RETURN_OK || ( AAPP::Git::Index::stage( ['.gitignore'], { dir => $plans } ) )[0] != RETURN_OK ) {
         return RETURN_FAIL;
     }
     my $msg = File::Temp->new();
@@ -1400,10 +1378,13 @@ sub _record_switch
     if ( AAPP::Attribution::attribution_decorate( $msg->filename, $identity ) != 0 ) {
         return RETURN_FAIL;
     }
-    my ($committed) = AAPP::Paths::git_capture( '-C', $plans, 'commit', '-q', '-F', $msg->filename );
-    if ( !$committed ) {
-        AAPP::Paths::git_capture( '-C', $plans, 'reset', '-q', '--', '.gitignore', @rels );
-        AAPP::Logger::print_msg( 'ERROR', "The commit that hands the record to the tracker failed; check 'git -C .plans status'." );
+    my $message = do { open( my $in, '<:encoding(UTF-8)', $msg->filename ) or return RETURN_FAIL; local $/; <$in> // '' };
+    my ($committed) = AAPP::Git::Index::commit( $message, { dir => $plans } );
+    if ( $committed != RETURN_OK ) {
+        my $why = AAPP::Git::last_error();
+        my ($back) = AAPP::Git::Index::unstage( [ '.gitignore', @rels ], { dir => $plans } );
+        AAPP::Logger::print_msg( 'ERROR', "The commit that hands the record to the tracker failed ($why); check 'git -C .plans status'." );
+        AAPP::Logger::print_msg( 'WARN', 'Could not unstage .gitignore and the ledgers.' ) if $back != RETURN_OK;
         return RETURN_FAIL;
     }
     AAPP::Logger::print_msg( 'NOTICE', 'The tracker keeps the record; the ledgers in .plans are no longer tracked.' );
@@ -1962,11 +1943,11 @@ sub issue_dev_branch
     if ( defined $b ) {
         return $b;
     }
-    my ( $ok, $out ) = AAPP::Paths::git_capture( 'symbolic-ref', '-q', '--short', 'refs/remotes/origin/HEAD' );
-    if ($ok) {
-        return $out =~ s/\s+\z//r =~ s{^origin/}{}r;
+    my ( undef, $head ) = AAPP::Git::Refs::remote_head('origin');
+    if ( $head ne '' ) {
+        return $head =~ s{^origin/}{}r;
     }
-    my $found = AAPP::State::refs_present( 'refs/heads/main', 'refs/heads/master' );
+    my ( undef, $found ) = AAPP::Git::Refs::refs_present( [ 'refs/heads/main', 'refs/heads/master' ] );
     my ($name) = grep { $found->{"refs/heads/$_"} } qw(main master);
     return $name;
 }
@@ -2011,8 +1992,8 @@ sub issue_view_branch
     if ( defined $pf ) {
         return issue_plan_parent($pf);
     }
-    my $b = AAPP::Paths::current_branch();
-    return defined $b && $b ne 'HEAD' ? $b : undef;
+    my ( $rc, $b ) = AAPP::Git::Refs::current_branch();
+    return $rc == RETURN_OK && $b ne 'HEAD' ? $b : undef;
 }
 
 # Usage     : my @files = _current_plans($plans_dir)
@@ -2128,7 +2109,7 @@ sub issue_ask_branch
         $why = ( $res->{message} // '' ) ne '' ? $res->{message} : 'it gave no answer';
     }
     AAPP::Logger::print_msg( 'ERROR', "The $name plugin did not say where #${n}'s fix lands" . ( $why ne '' ? " ($why)" : '' )
-        . "; nothing is opened or closed. Name the branch yourself: aapp refine issues \"<msg>\" branch $n <name>" );
+        . "; nothing is opened or closed. Name the branch yourself: aapp issue branch $n <name>" );
     return (RETURN_FAIL);
 }
 
@@ -2312,7 +2293,10 @@ sub fix_target_branch
         }
     }
     $b //= issue_dev_branch();
-    $b //= AAPP::Paths::current_branch();
+    if ( !defined $b ) {
+        my ( $rc, $here ) = AAPP::Git::Refs::current_branch();
+        $b = $here if $rc == RETURN_OK;
+    }
     return $b;
 }
 
@@ -2327,13 +2311,7 @@ sub fix_size
     if ( !defined $wt ) {
         return ();
     }
-    my ( undef, $stat ) = AAPP::Paths::git_capture( 'diff', '--numstat', $mb, $br, '--', '.', ':(exclude)CHANGELOG.md', ':(exclude)*CHANGELOG.md' );
-    my $lines = 0;
-    foreach my $l ( split( /\n/, $stat ) ) {
-        my ( $add, $del ) = split( /\t/, $l );
-        $lines += ( $add // '' ) =~ /^[0-9]+$/ ? $add : 0;
-        $lines += ( $del // '' ) =~ /^[0-9]+$/ ? $del : 0;
-    }
+    my ( undef, $lines ) = AAPP::Git::Index::changed_lines( $mb, $br, { paths => [ '.', ':(exclude)CHANGELOG.md', ':(exclude)*CHANGELOG.md' ] } );
     return ( scalar(@changed), $lines, _setting( 'aapp.fixMaxFiles', DEFAULT_FIX_MAX_FILES ), _setting( 'aapp.fixMaxLines', DEFAULT_FIX_MAX_LINES ) );
 }
 
@@ -2398,14 +2376,14 @@ sub group_hint
     }
     my @groups = grep { AAPP::State::is_group_plan($_) } _current_plans($plans);
     my %fb     = map { $_ => AAPP::State::plan_field( $_, 'Feature Branch' ) // '' } @groups;
-    my $found  = AAPP::State::refs_present( map {"refs/heads/$_"} grep { $_ ne '' } values %fb );
+    my ( undef, $found ) = AAPP::Git::Refs::refs_present( [ map {"refs/heads/$_"} grep { $_ ne '' } values %fb ] );
     foreach my $pf (@groups) {
         my $fb  = $fb{$pf};
         my $has = $fb ne '' && $found->{"refs/heads/$fb"};
         if ( ( AAPP::Config::plan_status_slug($pf) // '' ) ne 'in-development' || !$has ) {
             next;
         }
-        my ($same) = AAPP::Paths::git_capture( 'diff', '--quiet', $dev, $fb, '--', @paths );
+        my ( undef, $same ) = AAPP::Git::History::same_tree( $dev, $fb, { paths => \@paths } );
         if ($same) {
             next;
         }
@@ -2467,12 +2445,15 @@ sub commit_ledger_edit
     my $plans  = AAPP::State::plans_root();
     my $issues = AAPP::State::ledger_path('issues');
     my @paths  = AAPP::State::ledger_commit_paths(qw(issues roadmap));
-    my ( undef, $st ) = @paths ? AAPP::Paths::git_capture( '-C', $plans, 'status', '--porcelain', '--', @paths ) : ( 0, '' );
-    if ( ( $st // '' ) eq '' ) {
+    my ( undef, $changed ) = @paths ? AAPP::Git::Index::has_changes( { dir => $plans, paths => \@paths } ) : ( RETURN_OK, 0 );
+    if ( !$changed ) {
         return ( RETURN_OK, '' );
     }
-    my $old = File::Temp->new();
-    my ( $had, $text ) = AAPP::Paths::git_capture( '-C', $plans, 'show', 'HEAD:' . AAPP::State::ledger_rel('issues') );
+    my $old  = File::Temp->new();
+    my $name = 'HEAD:' . AAPP::State::ledger_rel('issues');
+    my ( undef, $blobs ) = AAPP::Git::History::show_many( [$name], { dir => $plans } );
+    my $text = $blobs->{$name};
+    my $had  = defined $text;
     if ($had) {
         binmode( $old, ':encoding(UTF-8)' );
         print {$old} $text;
@@ -2497,8 +2478,7 @@ sub commit_ledger_edit
     if ( AAPP::CommitEngine::plans_commit( $subject, @paths ) != RETURN_OK ) {
         return (RETURN_FAIL);
     }
-    my ( undef, $sha ) = AAPP::Paths::git_capture( '-C', $plans, 'rev-parse', '--short', 'HEAD' );
-    chomp $sha;
+    my ( undef, $sha ) = AAPP::Git::Refs::short( 'HEAD', { dir => $plans } );
     return ( RETURN_OK, $sha, @changed );
 }
 
@@ -2908,8 +2888,8 @@ sub issue_bring_fix_to_groups
         if ( !defined $gref ) {
             next;
         }
-        my ($landed) = AAPP::Paths::git_capture( 'merge-base', '--is-ancestor', "$sha^{commit}", $gref );
-        my ($there)  = AAPP::Paths::git_capture( 'merge-base', '--is-ancestor', "$sha^{commit}", $parent );
+        my ( undef, $landed ) = AAPP::Git::History::is_ancestor( "$sha^{commit}", $gref );
+        my ( undef, $there )  = AAPP::Git::History::is_ancestor( "$sha^{commit}", $parent );
         if ( !$landed || $there ) {
             next;
         }
@@ -2936,8 +2916,8 @@ sub fix_in_parent
     if ( !defined $ref ) {
         return 1;
     }
-    my ($in) = AAPP::Paths::git_capture( 'merge-base', '--is-ancestor', "$sha^{commit}", $ref );
-    return $in ? 1 : 0;
+    my ( undef, $in ) = AAPP::Git::History::is_ancestor( "$sha^{commit}", $ref );
+    return $in;
 }
 
 # Usage     : my $rc = issue_unblock_landed($quiet)

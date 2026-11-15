@@ -60,8 +60,7 @@ jobs:
       - name: Run Planning Health Audit
         run: |
           aapp status
-          aapp matrix check
-          bash "$HOME/.local/share/aapp-kit/lib/planning_health.sh"
+          perl -I"$HOME/.local/share/aapp-kit/lib" -MAAPP::Health -e 'exit( AAPP::Health::check_planning_health(".") ? 1 : 0 )'
 
       - name: Run Your Project's Tests
         run: |

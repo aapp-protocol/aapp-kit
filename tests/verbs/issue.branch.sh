@@ -49,7 +49,7 @@ plan() {
   git -C .plans commit -qam "prep $id" >/dev/null 2>&1
   echo "$id"
 }
-issue_branch_of() { ( cd "$R/p" && REPO_ROOT="$R/p" PLANS_DIR="$R/p/.plans" bash -c ". '$KIT/lib/cmd_issue.sh'; issue_branch $1" 2>/dev/null ); }
+issue_branch_of() { ( cd "$R/p" && perl -I"$KIT/lib" -MAAPP::Issue -e 'my $b = AAPP::Issue::issue_branch( $ARGV[0] ); print "$b\n" if defined $b' "$1" 2>/dev/null ); }
 
 echo "== no branch named =="
 b1="$(issue_branch_of 1)"
@@ -101,10 +101,10 @@ log_row() { sed -i "/^| :---/a $(row "$1" "$2" '  |')" .plans/ISSUES.md; echo "-
 log_row 23 e; log_row 24 f
 git -C .plans commit -qam "fixture: rows 23 and 24" >/dev/null 2>&1
 
-echo "== refine issues … branch =="
-out="$(aapp refine issues "24 belongs to core" branch 24 core 2>&1)"; rc=$?
+echo "== issue branch =="
+out="$(aapp issue branch 24 core 2>&1)"; rc=$?
 set1="$(cell 24)"; head0="$(git -C .plans rev-parse HEAD)"
-out2="$(aapp refine issues "24 nowhere" branch 24 no-such-branch 2>&1)"; rc2=$?
+out2="$(aapp issue branch 24 no-such-branch 2>&1)"; rc2=$?
 if [ "$rc" -eq 0 ] && [ "$set1" = "core" ] && [ "$rc2" -ne 0 ] && [ "$(cell 24)" = "core" ] && [ "$(git -C .plans rev-parse HEAD)" = "$head0" ] && \
    echo "$out2" | grep -qF "no-such-branch"; then
   ok "test_refine_sets_branch"
@@ -132,7 +132,7 @@ else
 fi
 
 echo "== a branch that is gone =="
-aapp refine issues "7 on tmp" branch 7 tmp-x >/dev/null 2>&1
+aapp issue branch 7 tmp-x >/dev/null 2>&1
 git branch -D tmp-x >/dev/null 2>&1
 out="$(aapp issue fix 7 2>&1)"; rc=$?
 gone_ok=0
@@ -141,7 +141,7 @@ gone_ok=0
 aapp issue fix 7 abort >/dev/null 2>&1
 git init -q --bare "$R/remote.git"; git remote add origin "$R/remote.git"
 git push -q --no-verify origin core:rel-1 >/dev/null 2>&1; git fetch -q origin >/dev/null 2>&1
-aapp refine issues "8 on the release branch" branch 8 rel-1 >/dev/null 2>&1; set8="$(cell 8)"
+aapp issue branch 8 rel-1 >/dev/null 2>&1; set8="$(cell 8)"
 out2="$(aapp issue fix 8 2>&1)"; rc2=$?
 remote_ok=0
 [ "$set8" = "rel-1" ] && [ "$rc2" -eq 0 ] && [ "$(cell 8)" = "rel-1" ] && [ -d .workspace/fix-8 ] && ! echo "$out2" | grep -qF "no longer exists" && remote_ok=1
@@ -167,7 +167,7 @@ fi
 echo "== unblocking follows the code =="
 # The waiting plan is the member of the group cut from core: the fix lands on
 # develop, which is not that group's parent, so the kit merges nothing (P-83).
-aapp refine "$A" blocked 3 >/dev/null 2>&1; aapp refine "$M2" blocked 3 >/dev/null 2>&1
+aapp plan block "$A" 3 >/dev/null 2>&1; aapp plan block "$M2" 3 >/dev/null 2>&1
 aapp issue fix 3 >/dev/null 2>&1
 ( cd .workspace/fix-3 && echo "c=2" > src/c.sh && git add src/c.sh && aapp commit "fix: c (#3)" changelog "c fixed" >/dev/null 2>&1 )
 g2tip="$(git rev-parse feature/grp-two)"
@@ -189,8 +189,8 @@ else
   bad "test_status_unblocks_after_merge" "rc=$rc M2=[$(blocked_on "$(pf "$M2")")] out=$(echo "$out" | grep -F "$M2")"
 fi
 
-aapp refine issues "4 on core" branch 4 core >/dev/null 2>&1
-aapp refine "$M" blocked 4 >/dev/null 2>&1
+aapp issue branch 4 core >/dev/null 2>&1
+aapp plan block "$M" 4 >/dev/null 2>&1
 aapp issue fix 4 >/dev/null 2>&1
 ( cd "$R/p/.workspace/fix-4" && echo "d=2" > src/d.sh && git add src/d.sh && aapp commit "fix: d (#4)" changelog "d fixed" >/dev/null 2>&1 )
 aapp issue close 4 >/dev/null 2>&1
@@ -205,14 +205,14 @@ else
 fi
 
 C="$(plan plan-c pc)"; st0="$(grep -m 1 '^\* \*\*Status:\*\*' "$(pf "$C")")"
-aapp refine issues "5 on core" branch 5 core >/dev/null 2>&1
-aapp refine "$C" blocked 5 >/dev/null 2>&1
-out="$(aapp refine "$C" unblocked 5 2>&1)"; rc=$?
+aapp issue branch 5 core >/dev/null 2>&1
+aapp plan block "$C" 5 >/dev/null 2>&1
+out="$(aapp plan unblock "$C" 5 2>&1)"; rc=$?
 still="$(blocked_on "$(pf "$C")")"
 aapp issue close 5 sha "$CORE_ONLY" summary "Fixed on core." >/dev/null 2>&1
 waits="$(blocked_on "$(pf "$C")")"
-out2="$(aapp refine "$C" unblocked 5 2>&1)"; rc2=$?
-out3="$(aapp refine "$M" unblocked 4 2>&1)"; rc3=$?
+out2="$(aapp plan unblock "$C" 5 2>&1)"; rc2=$?
+out3="$(aapp plan unblock "$M" 4 2>&1)"; rc3=$?
 if [ "$rc" -ne 0 ] && echo "$still" | grep -q '#5' && echo "$waits" | grep -q '#5' && [ "$rc2" -eq 0 ] && \
    ! grep -q '^\* \*\*Blocked On:\*\*' "$(pf "$C")" && [ "$(grep -m 1 '^\* \*\*Status:\*\*' "$(pf "$C")")" = "$st0" ] && \
    [ "$rc3" -eq 0 ] && ! blocked_on "$(pf "$M")" | grep -qE '#4([^0-9]|$)' && grep -q '🟥' <(grep -m 1 '^\* \*\*Status:\*\*' "$(pf "$M")") && \
@@ -222,8 +222,8 @@ else
   bad "test_refine_unblocked" "rc=$rc/$rc2/$rc3 still=[$still] waits=[$waits] C=[$(grep -E 'Status:|Blocked On' "$(pf "$C")" | tr '\n' ' ')] M=[$(blocked_on "$(pf "$M")")] out=$out | $out2 | $out3"
 fi
 
-aapp refine issues "6 on core" branch 6 core >/dev/null 2>&1
-aapp refine "$C" blocked 6 >/dev/null 2>&1
+aapp issue branch 6 core >/dev/null 2>&1
+aapp plan block "$C" 6 >/dev/null 2>&1
 out="$(aapp issue abort 6 reason "Not a defect" 2>&1)"; rc=$?
 if [ "$rc" -eq 0 ] && grep -qE '^\| #6 \|.*aborted' .plans/done/000-issues-archive.md && ! grep -q '^\* \*\*Blocked On:\*\*' "$(pf "$C")" && \
    [ "$(grep -m 1 '^\* \*\*Status:\*\*' "$(pf "$C")")" = "$st0" ]; then
@@ -285,7 +285,7 @@ M2="$(plan mem-n n "$G2")"; aapp freeze-start "$M2" >/dev/null 2>&1
 ( cd "$R/g/.workspace/P${M2#P-}" && echo "n=1" > src/n.sh && git add src/n.sh && aapp commit "feat: n" >/dev/null 2>&1 )
 aapp done "$M2" >/dev/null 2>&1
 aapp done "P-$(( ${G2#P-} + 1 ))" integrate ff >/dev/null 2>&1   # the group's amendments member, archived last (P-101)
-aapp refine issues "1 on the feature branch" branch 1 feature/grp >/dev/null 2>&1
+aapp issue branch 1 feature/grp >/dev/null 2>&1
 before="$(cell 1)"
 out="$(aapp done "$G2" 2>&1)"; rc=$?
 if [ "$before" = "feature/grp" ] && [ "$rc" -eq 0 ] && ! git rev-parse --verify -q feature/grp >/dev/null && [ "$(cell 1)" = "module/m" ] && \

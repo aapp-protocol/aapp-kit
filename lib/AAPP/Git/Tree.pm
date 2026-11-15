@@ -1,0 +1,199 @@
+package AAPP::Git::Tree;
+
+use strict;
+use warnings;
+use utf8;
+use 5.026;
+
+use Exporter qw(import);
+use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::Git ();
+
+# Moving a work tree: stash, merge, squash, rebase. A merge, squash or rebase that conflicts is undone,
+# so no operation is left in progress. Contract: lib/docs/core/git.md.
+
+our @EXPORT_OK = qw(stash_push stash_apply stash_drop merge squash rebase checkout reset_hard reset_soft conflicted_paths);
+
+# Usage     : my @entries = stash_entries($opt)
+# Purpose   : The stash list: each entry's position, commit id and subject.
+# Returns   : List of [ 'stash@{n}', commit, subject ]; empty when there is none.
+sub stash_entries
+{
+    my ($opt) = @_;
+    my ( $code, $out ) = AAPP::Git::run_git( { dir => $opt->{dir} }, 'stash', 'list', '--format=%gd%x00%H%x00%gs' );
+    return () if $code != 0;
+    return map { [ split( /\0/, $_, 3 ) ] } grep { $_ ne '' } split( /\n/, $out );
+}
+
+# Usage     : my $paths = conflicted($opt)
+# Purpose   : The paths left in conflict in the work tree.
+# Returns   : Array ref of paths.
+sub conflicted
+{
+    my ($opt) = @_;
+    my ( $code, $out ) = AAPP::Git::run_git( { dir => $opt->{dir} }, 'diff', '--name-only', '--diff-filter=U', '-z' );
+    return [ grep { $_ ne '' } split( /\0/, $out ) ];
+}
+
+# Usage     : my ($rc, $paths) = conflicted_paths(\%opt)
+# Purpose   : The paths left in conflict in the work tree (after a stash apply that stopped).
+# Returns   : ($rc, array ref of paths).
+sub conflicted_paths
+{
+    AAPP::Git::list_only();
+    my ($opt) = @_;
+    return ( RETURN_OK, conflicted($opt) );
+}
+
+# Usage     : my ($rc) = checkout('main', { force => 1, show => 1, dir => $wt })
+# Purpose   : Checks out a branch or commit (undef: puts the work tree back as HEAD holds it, with
+#             'force'); 'force' drops local changes in the way; 'show' lets git write to the terminal.
+# Returns   : ($rc, '').
+sub checkout
+{
+    AAPP::Git::list_only();
+    my ( $rev, $opt ) = @_;
+    my ($code) = AAPP::Git::run_git( { dir => $opt->{dir}, show => $opt->{show} },
+        'checkout', ( $opt->{show} ? () : ('-q') ), ( $opt->{force} ? '-f' : () ), ( defined $rev ? $rev : () ) );
+    return ( $code == 0 ? RETURN_OK : RETURN_FAIL, '' );
+}
+
+# Usage     : my ($rc) = reset_hard('HEAD', \%opt)
+# Purpose   : Moves the checked-out branch, index and work tree to a commit, dropping local changes.
+# Returns   : ($rc, '').
+sub reset_hard
+{
+    AAPP::Git::list_only();
+    my ( $rev, $opt ) = @_;
+    my ($code) = AAPP::Git::run_git( { dir => $opt->{dir} }, 'reset', '-q', '--hard', $rev );
+    return ( $code == 0 ? RETURN_OK : RETURN_FAIL, '' );
+}
+
+# Usage     : my ($rc) = reset_soft($commit, \%opt)
+# Purpose   : Moves the checked-out branch to a commit, index and work tree unchanged.
+# Returns   : ($rc, '').
+sub reset_soft
+{
+    AAPP::Git::list_only();
+    my ( $rev, $opt ) = @_;
+    my ($code) = AAPP::Git::run_git( { dir => $opt->{dir} }, 'reset', '-q', '--soft', $rev );
+    return ( $code == 0 ? RETURN_OK : RETURN_FAIL, '' );
+}
+
+# Usage     : my ($rc, $sha) = stash_push('aapp-rebase-P160-<stamp>', { paths => [...], dir => $wt })
+# Purpose   : Sets the uncommitted work aside (untracked files too; 'paths' limits it) and takes the new
+#             entry, the newest, when it carries the message; an older entry with the same message is
+#             never taken for it.
+# Returns   : ($rc, string): the stash commit id, '' when there was nothing to set aside.
+sub stash_push
+{
+    AAPP::Git::list_only();
+    my ( $message, $opt ) = @_;
+    my @args = ( 'stash', 'push', '--include-untracked', '-m', $message );
+    push @args, '--', @{ $opt->{paths} } if $opt->{paths};
+    # Git says "nothing to set aside" only in words, read in English.
+    my ( $code, $out, $err ) = AAPP::Git::run_git( { dir => $opt->{dir}, env => { LC_ALL => 'C' } }, @args );
+    if ( $code != 0 ) {
+        return ( RETURN_FAIL, '' );
+    }
+    return ( RETURN_OK, '' ) if "$out$err" =~ /^No local changes to save/m;
+    my ($newest) = stash_entries($opt);
+    return ( RETURN_OK, $newest && $newest->[2] =~ /: \Q$message\E\z/ ? $newest->[1] : '' );
+}
+
+# Usage     : my ($rc) = stash_apply($sha, { index => 1, dir => $wt })
+# Purpose   : Applies a stash entry by its commit id ('index' restores the index too); the entry stays.
+# Returns   : ($rc, ''); RETURN_FAIL on a conflict or a missing entry.
+sub stash_apply
+{
+    AAPP::Git::list_only();
+    my ( $commit, $opt ) = @_;
+    my ($code) = AAPP::Git::run_git( { dir => $opt->{dir} }, 'stash', 'apply', '-q', ( $opt->{index} ? '--index' : () ), $commit );
+    return ( $code == 0 ? RETURN_OK : RETURN_FAIL, '' );
+}
+
+# Usage     : my ($rc) = stash_drop($sha, { missing_ok => 1, dir => $wt })
+# Purpose   : Drops the stash entry whose commit id is given, wherever it stands in the list.
+# Returns   : ($rc, ''); RETURN_FAIL when no entry has that id, unless 'missing_ok'.
+sub stash_drop
+{
+    AAPP::Git::list_only();
+    my ( $commit, $opt ) = @_;
+    my ($entry) = grep { $_->[1] eq $commit } stash_entries($opt);
+    if ( !$entry ) {
+        return ( RETURN_OK, '' ) if $opt->{missing_ok};
+        AAPP::Git::set_error("no stash entry has the commit $commit");
+        return ( RETURN_FAIL, '' );
+    }
+    my ($code) = AAPP::Git::run_git( { dir => $opt->{dir} }, 'stash', 'drop', '-q', $entry->[0] );
+    return ( $code == 0 ? RETURN_OK : RETURN_FAIL, '' );
+}
+
+# Usage     : my ($rc, $conflicts) = merge('develop', { ff_only => 1, hooks => 0, env => {...}, show => 1, dir => $wt })
+# Purpose   : Merges a branch into the checked-out one ('ff_only': only a fast-forward); a conflict is
+#             aborted. 'env' goes to git and its hooks; 'show' lets git write to the terminal.
+# Returns   : ($rc, array ref of the conflicting paths; [] on success or when no fast-forward is possible).
+sub merge
+{
+    AAPP::Git::list_only();
+    my ( $branch, $opt ) = @_;
+    my %run = ( dir => $opt->{dir}, hooks => $opt->{hooks}, env => $opt->{env}, show => $opt->{show} );
+    my ($code) = AAPP::Git::run_git( \%run, 'merge', ( $opt->{show} ? () : ('-q') ), '--no-edit', ( $opt->{ff_only} ? '--ff-only' : () ), $branch );
+    if ( $code == 0 ) {
+        return ( RETURN_OK, [] );
+    }
+    my $error     = AAPP::Git::last_error();
+    my $conflicts = conflicted($opt);
+    my ( $in_merge, $git_dir ) = ( 0, AAPP::Git::repo_paths($opt) );
+    $in_merge = -e "$git_dir->{git_dir}/MERGE_HEAD" if $git_dir;
+    AAPP::Git::run_git( { dir => $opt->{dir} }, 'merge', '--abort' ) if $in_merge;
+    AAPP::Git::set_error($error);
+    return ( RETURN_FAIL, $conflicts );
+}
+
+# Usage     : my ($rc, $sha) = squash('fix/212', 'fix: the change (#212)', { hooks => 0, dir => $wt })
+# Purpose   : One commit on the checked-out branch holding the changes of another; a conflict is undone.
+# Returns   : ($rc, string): the new commit id; RETURN_FAIL and '' on a conflict.
+sub squash
+{
+    AAPP::Git::list_only();
+    my ( $branch, $message, $opt ) = @_;
+    my ($code) = AAPP::Git::run_git( { dir => $opt->{dir} }, 'merge', '-q', '--squash', $branch );
+    if ( $code != 0 ) {
+        my $error = AAPP::Git::last_error();
+        AAPP::Git::run_git( { dir => $opt->{dir} }, 'reset', '-q', '--merge' );
+        AAPP::Git::set_error($error);
+        return ( RETURN_FAIL, '' );
+    }
+    require AAPP::Git::Index;
+    my ( $rc, $sha ) = AAPP::Git::Index::commit( $message, { dir => $opt->{dir}, hooks => $opt->{hooks} } );
+    if ( $rc != RETURN_OK ) {
+        my $error = AAPP::Git::last_error();
+        AAPP::Git::run_git( { dir => $opt->{dir} }, 'reset', '-q', '--merge' );
+        AAPP::Git::set_error($error);
+    }
+    return ( $rc, $sha );
+}
+
+# Usage     : my ($rc, $stop) = rebase('develop', { hooks => 0, dir => $wt })
+# Purpose   : Rebases the checked-out branch onto another; a rebase that stops is aborted, so the branch
+#             is at its tip again.
+# Returns   : ($rc, hash ref { conflicts => [paths], stopped => '<short id> <subject>' of the commit it
+#             stopped at }); both empty on success.
+sub rebase
+{
+    AAPP::Git::list_only();
+    my ( $onto, $opt ) = @_;
+    my ($code) = AAPP::Git::run_git( { dir => $opt->{dir}, hooks => $opt->{hooks} }, 'rebase', '-q', $onto );
+    if ( $code == 0 ) {
+        return ( RETURN_OK, { conflicts => [], stopped => '' } );
+    }
+    my $error     = AAPP::Git::last_error();
+    my $conflicts = conflicted($opt);
+    my ( $s_code, $stopped ) = AAPP::Git::run_git( { dir => $opt->{dir} }, 'log', '-1', '--format=%h %s', 'REBASE_HEAD', '--' );
+    AAPP::Git::run_git( { dir => $opt->{dir} }, 'rebase', '--abort' );
+    AAPP::Git::set_error($error);
+    return ( RETURN_FAIL, { conflicts => $conflicts, stopped => $s_code == 0 ? $stopped =~ s/\s+\z//r : '' } );
+}
+
+1;

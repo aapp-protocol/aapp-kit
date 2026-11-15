@@ -217,8 +217,9 @@ sub credits
             push @names, identity( $1, '' );
         }
     }
-    my ( $ok, $log ) = AAPP::Paths::git_capture( '-C', $root, 'log', '--all', '--format=%(trailers:key=AI-Agent,valueonly)|%(trailers:key=AI-Vendor,valueonly)' );
-    foreach my $line ( $ok ? split( /\n/, $log ) : () ) {
+    require AAPP::Git::History;
+    my ( undef, $log ) = AAPP::Git::History::log_lines( { all => 1, dir => $root, format => '%(trailers:key=AI-Agent,valueonly)|%(trailers:key=AI-Vendor,valueonly)' } );
+    foreach my $line ( @{$log} ) {
         my ( $agent, $vendor ) = split( /\|/, $line, 2 );
         next if !defined $agent || $agent eq '';
         push @names, identity( $agent, $vendor // '' );

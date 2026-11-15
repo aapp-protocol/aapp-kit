@@ -338,7 +338,7 @@ else
 fi
 
 sed -i -E 's/^(\* \*\*Changelog:\*\*).*/\1 Added: Entry feature reworded/' "$cpf"
-aapp refine "$cpid" "reword changelog entry" >/dev/null 2>&1
+aapp plan commit "$cpid" "reword changelog entry" >/dev/null 2>&1
 echo "v3" > src/entry.py; git add src/entry.py
 out="$(aapp commit "fix(entry): third" 2>&1)"; rc=$?
 if [ "$rc" -eq 0 ] && grep -qxF -- "- Entry feature reworded (\`$cpid\`)" CHANGELOG.md && \

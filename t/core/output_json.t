@@ -127,7 +127,7 @@ sub test_status_json_parses
     $self->eq_or_die( exit_of('status.json'), 0, 'status json exits 0' );
     $self->eq_or_die( doc( $self, 'status.json' )->{command}, 'status', 'the command' );
     $self->true_or_die( index( AAPP::Tests::read_text('status.json'), 'Context Recovery Briefing' ) < 0, 'no terminal briefing' );
-    $self->ported_events( 'status', sub { $self->event_or_die( saved('status.json'), 'status', 'briefing' ) } );
+    $self->event_or_die( saved('status.json'), 'status', 'briefing' );
     return 1;
 }
 

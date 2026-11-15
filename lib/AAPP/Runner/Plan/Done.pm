@@ -15,6 +15,10 @@ use AAPP::Logger ();
 use AAPP::Paths  ();
 use AAPP::Plan   ();
 use AAPP::State  ();
+use AAPP::Git          ();
+use AAPP::Git::Refs    ();
+use AAPP::Git::History ();
+use AAPP::Git::Index   ();
 
 # Usage     : AAPP::Runner::Plan::Done->run($id, [integrate [squash|ff|hook] [target <b>] [no-cleanup]
 #             [force-cleanup] [override-hotfix-cap] | no-integrate])
@@ -60,7 +64,7 @@ sub run
         AAPP::State::forget($pf);
     }
     @d{qw(wt wt_br wt_rel)} = AAPP::Plan::worktree_abs($pf);
-    if ( defined $d{wt} && -d $d{wt} && AAPP::Plan::git_out( '-C', $d{wt}, 'status', '--porcelain' ) ne '' ) {
+    if ( defined $d{wt} && -d $d{wt} && ( AAPP::Git::Index::has_changes( { dir => $d{wt} } ) )[1] ) {
         AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] The plan's worktree $d{wt_rel} has uncommitted changes; commit or discard them first." );
         return RETURN_FAIL;
     }
@@ -121,7 +125,7 @@ sub tdd_gate
             AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Required test file '$f' is missing from disk." );
             return RETURN_FAIL;
         }
-        if ( !AAPP::Plan::git_ok( '-C', $root, 'ls-files', '--error-unmatch', $f ) && !AAPP::Plan::git_ok( '-C', $paths->{primary_root}, 'ls-files', '--error-unmatch', $f ) ) {
+        if ( !( AAPP::Git::Index::is_tracked( $f, { dir => $root } ) )[1] && !( AAPP::Git::Index::is_tracked( $f, { dir => $paths->{primary_root} } ) )[1] ) {
             AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Required test file '$f' is not tracked in Git." );
             return RETURN_FAIL;
         }
@@ -172,9 +176,9 @@ sub read_commits
     my ($d) = @_;
     my @shas = AAPP::State::plan_commits( $d->{pf} );
     $d->{commits} = \@shas;
-    $d->{sha}     = @shas ? $shas[-1] : AAPP::Plan::git_out( 'rev-parse', '--short=7', 'HEAD' ) || '0000000';
+    $d->{sha}     = @shas ? $shas[-1] : ( AAPP::Git::Refs::short( 'HEAD', { len => 7 } ) )[1] || '0000000';
     if ( $d->{group} ) {
-        my $tip = AAPP::Plan::git_out( '-C', $d->{wt}, 'rev-parse', '--short=7', 'HEAD' );
+        my ( undef, $tip ) = AAPP::Git::Refs::short( 'HEAD', { len => 7, dir => $d->{wt} } );
         $d->{sha}     = $tip;
         $d->{commits} = [$tip];
     }
@@ -197,7 +201,8 @@ sub commits_gate
         if (@targets) {
             my $base  = AAPP::State::plan_base( $d->{pf} );
             my $range = defined $base ? "$base..HEAD" : 'HEAD';
-            my @cand  = ( split( /\n/, AAPP::Plan::git_out( '-C', $root, 'log', '--oneline', $range, '--', @targets ) ) )[ 0 .. 4 ];
+            my ( undef, $log ) = AAPP::Git::History::log_lines( { range => $range, format => '%h %s', paths => \@targets, dir => $root } );
+            my @cand = @{$log}[ 0 .. 4 ];
             @cand = grep { defined && $_ ne '' } @cand;
             if (@cand) {
                 AAPP::Logger::print_msg( 'ERROR', '   Candidate implementation commits touching target files:' );
@@ -208,11 +213,13 @@ sub commits_gate
         return RETURN_FAIL;
     }
     foreach my $sha (@shas) {
-        if ( !AAPP::Plan::git_ok( '-C', $root, 'rev-parse', '--verify', "$sha^{commit}" ) ) {
+        my ($is_commit) = AAPP::Git::Refs::rev( "$sha^{commit}", { dir => $root } );
+        if ( $is_commit != RETURN_OK ) {
             AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Recorded commit '$sha' not found in repository." );
             return RETURN_FAIL;
         }
-        if ( AAPP::Plan::git_out( '-C', $root, 'for-each-ref', '--contains', $sha, 'refs/heads/', 'refs/tags/' ) eq '' ) {
+        my ( undef, $holders ) = AAPP::Git::Refs::refs_containing( $sha, [ 'refs/heads/', 'refs/tags/' ], { dir => $root } );
+        if ( !@{$holders} ) {
             AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Recorded commit '$sha' is not reachable from any branch or tag." );
             AAPP::Logger::print_msg( 'ERROR', '   Ensure the commit belongs to a branch before archiving.' );
             return RETURN_FAIL;
@@ -278,7 +285,8 @@ sub archive
         $AAPP::Plan::QUEUE_FILE );
     my %snap = map { $_ => AAPP::Plan::snapshot("$plans/$_") } grep { -f "$plans/$_" } @keep;
     my $undo = sub {
-        AAPP::Plan::git_ok( '-C', $plans, 'reset', '-q' );
+        my ($unstaged) = AAPP::Git::Index::unstage( [], { dir => $plans } );
+        AAPP::Logger::print_msg( 'WARN', "Could not unstage the plans worktree: " . AAPP::Git::last_error() ) if $unstaged != RETURN_OK;
         unlink($done);
         AAPP::Plan::restore_file( "$plans/$_", $snap{$_} ) foreach keys %snap;
         AAPP::Plan::sq_restore($sq)       if $sq->{do};
@@ -331,7 +339,7 @@ sub archive
             next;
         }
         my $ab = AAPP::Issue::issue_branch($an) // '';
-        if ( $ab ne '' && $ab ne $parent && !AAPP::Plan::git_ok( 'merge-base', '--is-ancestor', $d->{sha}, $ab ) ) {
+        if ( $ab ne '' && $ab ne $parent && !( AAPP::Git::History::is_ancestor( $d->{sha}, $ab ) )[1] ) {
             push @notes, "   Also closes : #$an stays open: its branch '$ab' does not hold `$d->{sha}`; 'aapp issue close $an' once it does.";
             push @skipped, "#$an";
             next;
@@ -428,7 +436,7 @@ sub standalone
     }
     if ( $ig->{auto_rebased} ) {
         my $data = AAPP::Plan::hook_data( plan_id => AAPP::JSON::json_str($pid), plan_file => AAPP::JSON::json_str($pf),
-            commit_hash => AAPP::JSON::json_str( AAPP::Plan::git_out( 'rev-parse', '--short=7', $ig->{plan_br} ) ), commits => '[]', worktree => AAPP::JSON::json_str( $ig->{wt} ) );
+            commit_hash => AAPP::JSON::json_str( ( AAPP::Git::Refs::short( $ig->{plan_br}, { len => 7 } ) )[1] ), commits => '[]', worktree => AAPP::JSON::json_str( $ig->{wt} ) );
         if ( AAPP::Plan::hook( 'pre-done', $data ) != RETURN_OK ) {
             AAPP::Logger::print_msg( 'ERROR', '[Integrate] pre-done hook vetoed integration after rebase.' );
             return AAPP::Plan::ig_release( $ig, RETURN_FAIL );

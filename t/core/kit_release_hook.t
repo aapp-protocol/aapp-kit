@@ -90,7 +90,7 @@ sub test_release_runs_kit_hook
     $self->enable_log( Cwd::getcwd() );
     my $r = $self->verb_call( 'release', '1.5.0', 'yes' );
     $self->eq_or_die( $r->{exit}, 0, 'the release runs', $r->{out} . $r->{err} );
-    $self->ported_events( 'release', sub { $self->event_or_die( $r, 'hook', 'dispatch', kind => 'hook', step => 'on-release', called => 1, status => 'ok' ) } );
+    $self->event_or_die( $r, 'hook', 'dispatch', kind => 'hook', step => 'on-release', called => 1, status => 'ok' );
     bumped( $self, '1.5.0' );
     return 1;
 }

@@ -54,7 +54,7 @@ sub noted_commit
     my $stage = $self->verb_call( 'note', 'stage', $text, 'msg', "feat: add $file", @identity );
     $self->true_or_die( $stage->{exit} == 0, "aapp note stage for $file exits 0", "$stage->{out}$stage->{err}" );
     my $ref = @identity ? 'refs/notes/ai' : 'refs/notes/commits';
-    $self->ported_events( 'note', sub { $self->event_or_die( $stage, 'note', 'stage', ref => $ref ) } );
+    $self->event_or_die( $stage, 'note', 'stage', ref => $ref );
     my $commit = $self->ok_cmd( 'git', 'commit', '-qm', "feat: add $file" );
     return ( head($self), $commit );
 }
@@ -97,7 +97,7 @@ sub note_verb
     my ( $self, $action ) = @_;
     my $r = $self->verb_call( 'note', $action );
     $self->true_or_die( $r->{exit} == 0, "aapp note $action exits 0", "$r->{out}$r->{err}" );
-    $self->ported_events( 'note', sub { $self->event_or_die( $r, 'note', $action ) } );
+    $self->event_or_die( $r, 'note', $action );
     return $r;
 }
 

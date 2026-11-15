@@ -6,7 +6,6 @@ use utf8;
 use 5.026;
 
 use Cwd ();
-use File::Compare ();
 use File::Copy ();
 use File::Path ();
 use AAPP::Tests ();
@@ -273,8 +272,7 @@ sub test_init_installs_hook_engines
     $self->true_or_die( -x "$p/.githooks/$_", "$_ is executable" ) for qw(aapp-pre-commit blast-radius-guard pre-commit);
     my $hook = text("$p/.githooks/pre-commit");
     $self->true_or_die( $hook =~ /custom check/ && $hook =~ /aapp-pre-commit/, 'the custom pre-commit is kept and wired', $hook );
-    my @libraries = grep { -e "$p/.githooks/$_" } qw(aapp-lib.sh plan_states.sh commit_engine.sh attribution.sh);
-    $self->true_or_die( !@libraries, 'no shell library is copied into .githooks', "@libraries" );
+    $self->true_or_die( index( $hook, '"${0%/*}/aapp-pre-commit"' ) >= 0 && $hook !~ /\bgit\b/, 'the wiring line runs the engine beside it, no git', $hook );
 
     my $p2       = project( $self, 't11b_proj' );
     my $template = "$ENV{XDG_DATA_HOME}/aapp-kit/templates/aapp-pre-commit";
@@ -331,10 +329,11 @@ sub test_hooks_path_interop
     chmod( 0755, "$p18/.git/hooks/pre-commit" ) or die "cannot chmod: $!\n";
     $out = init_in( $self, $p18 )->{all};
     $self->true_or_die( $hooks->($p18) eq '' && index( $out, q{Executable hook found at '.git/hooks/pre-commit'} ) >= 0, 'an executable .git/hooks/pre-commit is left, with the wiring line', $out );
+    $self->true_or_die( index( $out, q{"./.githooks/aapp-pre-commit" || exit 1} ) >= 0 && $out !~ /rev-parse/, 'the wiring line runs no git', $out );
 
     my $p19 = project( $self, 't19_proj' );
     File::Path::make_path("$p19/.husky");
-    AAPP::Tests::write_text( "$p19/.husky/pre-commit", "#!/bin/sh\n\"\$(git rev-parse --show-toplevel)/.githooks/pre-commit\" || exit 1\n" );
+    AAPP::Tests::write_text( "$p19/.husky/pre-commit", "#!/bin/sh\n\"./.githooks/pre-commit\" || exit 1\n" );
     chmod( 0755, "$p19/.husky/pre-commit" ) or die "cannot chmod: $!\n";
     run_in( $self, $p19, {}, 'git', 'config', 'core.hooksPath', '.husky' );
     init_in( $self, $p19 );
@@ -390,9 +389,9 @@ sub test_install_creates_and_consumes
     my $share = "$home/.local/share/aapp-kit";
     $self->eq_or_die( $r->{exit}, 0, 'install succeeds', $r->{all} );
     $self->true_or_die( -x "$home/.local/bin/aapp", 'the binary is installed' );
-    $self->file_exists_or_die("$share/$_") for qw(templates/pre-commit lib/cmd_init.sh);
-    my $link = "$share/templates/aapp-lib.sh";
-    $self->true_or_die( -l $link && readlink($link) eq '../lib/aapp-lib.sh' && File::Compare::compare( $link, "$share/lib/aapp-lib.sh" ) == 0, 'the template library link is kept' );
+    $self->file_exists_or_die("$share/$_") for qw(templates/pre-commit lib/AAPP/Runner.pm);
+    my @bash = ( glob("$share/lib/*.sh"), glob("$share/templates/*.sh") );
+    $self->true_or_die( "@bash" eq "$share/templates/blast-radius-guard.sh", 'no bash library is installed, only the guard', "@bash" );
     $self->true_or_die( !-d $installer, 'the installer clone is consumed' );
     return 1;
 }
@@ -507,8 +506,8 @@ sub test_develop_links_live_clone
     my $r    = run_in( $self, $kit, { home_env( $home, $SYSTEM_PATH ) }, './aapp', 'develop' );
     my $share = "$home/.local/share/aapp-kit";
     $self->true_or_die( -l "$home/.local/bin/aapp" && -l $share, 'the binary and the share directory are links', $r->{all} );
-    AAPP::Tests::write_text( "$kit/lib/cmd_status.sh", text("$kit/lib/cmd_status.sh") . "# test_live_marker=1\n" );
-    $self->match_or_die( text("$share/lib/cmd_status.sh"), qr/test_live_marker=1/, 'an edit in the clone is live' );
+    AAPP::Tests::write_text( "$kit/lib/verbs.tsv", text("$kit/lib/verbs.tsv") . "# test_live_marker=1\n" );
+    $self->match_or_die( text("$share/lib/verbs.tsv"), qr/test_live_marker=1/, 'an edit in the clone is live' );
     $self->true_or_die( -d $kit, 'the clone is not consumed' );
     return 1;
 }
@@ -543,7 +542,7 @@ sub test_install_after_develop
     my $installer = kit_clone( $self, 't35_installer' );
     run_in( $self, $installer, \%env, './aapp', 'install' );
     my $share = "$home/.local/share/aapp-kit";
-    $self->true_or_die( -f "$dev/lib/cmd_init.sh", 'the develop source is kept' );
+    $self->true_or_die( -f "$dev/lib/AAPP/Runner.pm", 'the develop source is kept' );
     $self->true_or_die( -d $share && !-l $share && !-l "$home/.local/bin/aapp", 'the links are replaced with copies' );
     return 1;
 }

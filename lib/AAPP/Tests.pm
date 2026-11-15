@@ -27,6 +27,9 @@ use AAPP::JSON   ();
 use AAPP::Logger ();
 use AAPP::Paths  ();
 use AAPP::Runner ();
+use AAPP::Git         ();
+use AAPP::Git::Config ();
+use AAPP::Git::Index  ();
 
 # The kit's test folder, as in any Perl project: t/<area>/<name>.t.
 our $TEST_DIR = 't';
@@ -34,8 +37,7 @@ our $TEST_DIR = 't';
 # Test areas: the selection word, its folder under t/, and the contracts naming its tests.
 our @AREAS = ( [ 'core', 'core', 'lib/docs/core' ], [ 'verb', 'verb', 'lib/docs/verbs' ] );
 
-# Libraries for lib_call: a Perl module is called in a fork of the test process, a bash library
-# through bash. A member that ports a library changes its line here; the tests stay as they are.
+# Libraries for lib_call: each a Perl module, called in a fork of the test process.
 our %LIBRARIES = (
     util            => 'AAPP::Util',
     config          => 'AAPP::Config',
@@ -48,19 +50,10 @@ our %LIBRARIES = (
     rebase          => 'AAPP::Rebase',
     health          => 'AAPP::Health',
     pickup          => 'AAPP::Pickup',
-    aapp_lib        => 'lib/aapp-lib.sh',
     hook_dispatcher => 'AAPP::HookDispatcher',
     attribution     => 'AAPP::Attribution',
-    adoption        => 'lib/adoption.sh',
     group_docs      => 'AAPP::GroupDocs',
 );
-
-# Verbs the bash kit still runs: verb_call runs them as 'aapp <verb>', and ported_events holds their
-# event checks back. A port takes its verbs off the list; P-122 removes it.
-our @BASH_VERBS = qw(refine matrix version);
-
-# The bash library sourced before any bash library a test calls.
-our $BASH_BASE_LIBRARY = 'lib/aapp-lib.sh';
 
 # Kit parts installed into a sandbox kit, next to the aapp executable: what an install ships (no tests).
 our @KIT_PARTS = qw(lib templates examples);
@@ -118,7 +111,7 @@ our $PREPARED_DIR_NAME = 'prepared';
 # Environment a test never inherits from its caller (a git hook, an aapp run).
 our @ENV_DROP_PREFIXES = qw(GIT_ AAPP_);
 
-# Kit variables outside those prefixes that the bash libraries read before the current directory.
+# Kit variables outside those prefixes that the kit and the bash suites read before the current directory.
 our @ENV_DROP_NAMES = qw(REPO_ROOT PLANS_DIR);
 
 # The words aapp.testMode takes: parallel runs files on several workers, linear on one.
@@ -923,7 +916,7 @@ sub tap_line
     my ($r) = @_;
     my $where = "$r->{key}::$r->{name}";
     if ( $r->{status} eq 'pass' ) {
-        return "ok $r->{index} - $r->{desc}\n" . join( '', map {"# events pending: $_ is still bash\n"} @{ $r->{pending} // [] } );
+        return "ok $r->{index} - $r->{desc}\n";
     }
     if ( $r->{status} eq 'skip' ) {
         return "ok $r->{index} - $r->{desc} # SKIP $r->{reason}\n";
@@ -1125,7 +1118,7 @@ sub run_module
         $self->{test} = $test;
         $self->wait_for_snapshots( @{ $test->{needs} // [] } ) if $test->{needs_file};
         my $r = $self->run_isolated( $package->can( $test->{name} ), $dir, "$base/scratch", $timeout );
-        push @results, result_of( $test, $r->{status}, error => $r->{error}, reason => $r->{reason}, pending => $r->{pending} );
+        push @results, result_of( $test, $r->{status}, error => $r->{error}, reason => $r->{reason} );
         File::Path::remove_tree($dir) if !$pooled;
         last if $opt->{bail} && $r->{status} eq 'fail';
     }
@@ -1171,7 +1164,6 @@ sub run_isolated
         STDERR->autoflush(1);
         $self->{dir}     = $dir;
         $self->{scratch} = $scratch;
-        $self->{pending} = [];
         my %r;
         if ( !chdir($dir) ) {
             %r = ( status => 'fail', error => "cannot enter $dir: $!" );
@@ -1188,7 +1180,6 @@ sub run_isolated
                 %r = ( status => 'fail', error => 'the test returned ' . ( defined $ret ? "'$ret'" : 'nothing' ) . ' instead of 1' );
             }
         }
-        $r{pending} = $self->{pending} if @{ $self->{pending} };
         Storable::nstore( \%r, $result_file );
         exit 0;
     }
@@ -1282,6 +1273,10 @@ sub make_sandbox
     }
     delete @ENV{@ENV_DROP_NAMES};
     my @path = grep { $_ ne '' && !-x "$_/aapp" } split( /:/, $ENV{PATH} // '' );
+    # The perl running the tests comes first, so a 'perl' a test starts is that one, not a version
+    # manager's shim (a shell script starting dozens of processes per run).
+    my $perl_dir = File::Basename::dirname($^X);
+    unshift @path, $perl_dir if -x "$perl_dir/perl";
     $ENV{HOME}                = $home;
     $ENV{XDG_DATA_HOME}       = $share;
     $ENV{XDG_CONFIG_HOME}     = "$home/.config";
@@ -1317,9 +1312,9 @@ sub remove_sandbox
 sub git_global
 {
     my ($key) = @_;
-    my ( $ok, $out ) = AAPP::Paths::git_capture( 'config', '--global', $key );
-    chomp($out);
-    return $ok && $out ne '' ? $out : undef;
+    require AAPP::Git::Config;
+    my ( undef, $value ) = AAPP::Git::Config::config_get( $key, { scope => 'global' } );
+    return $value ne '' ? $value : undef;
 }
 
 # Usage     : my $path = which('aapp')
@@ -1532,7 +1527,7 @@ sub enable_log
 {
     my ( $self, $dir ) = @_;
     my $common = common_dir_of($dir) // die where() . ": enable_log: $dir is not in a git repository\n";
-    $self->ok_cmd( 'git', '-C', $dir, 'config', LOG_KEY, $LOG_FILE_NAME );
+    $self->git_or_die( 'enable_log', AAPP::Git::Config::config_set( LOG_KEY, $LOG_FILE_NAME, { dir => $dir } ) );
     my $path = "$common/$LOG_FILE_NAME";
     push @{ $self->{logs} }, $path if !grep { $_ eq $path } @{ $self->{logs} // [] };
     return $path;
@@ -1645,8 +1640,8 @@ sub run_aapp
 }
 
 # Usage     : my $r = $self->verb_call([{ stdin => $text },] $verb, @args)
-# Purpose   : Runs a verb the way the kit does today: one in @BASH_VERBS as 'aapp <verb> ...', any other
-#             through its module, AAPP::Runner::<Verb>->run(@args), in a fork. A verb that is neither dies.
+# Purpose   : Runs a verb through its module, AAPP::Runner::<Verb>->run(@args), in a fork; a short form of
+#             the plan noun runs as its plan word. A verb with no module dies.
 # Returns   : { exit, out, err, events, log_lines }; a module's return value gives the exit.
 sub verb_call
 {
@@ -1654,34 +1649,18 @@ sub verb_call
     my $opt = ref( $call[0] ) eq 'HASH' ? shift(@call) : {};
     my ( $verb, @args ) = @call;
     die where() . ": verb_call: no verb given\n" if !defined $verb;
-    return $self->run_aapp( $opt, $verb, @args ) if grep { $_ eq $verb } @BASH_VERBS;
     require AAPP::Runner::Plan;
     if ( my $word = AAPP::Runner::Plan::short_form($verb) ) {
         ( $verb, @args ) = ( 'plan', $word, @args );
     }
     my $module = $verb =~ /^[a-z][a-z0-9-]*$/ ? 'AAPP::Runner::' . join( '', map {ucfirst} split( /-/, $verb ) ) : '';
     my $found  = $module ne '' && grep { -f "$_/" . ( $module =~ s{::}{/}gr ) . '.pm' } @INC;
-    die where() . ": verb_call: unknown verb '$verb': neither in \@AAPP::Tests::BASH_VERBS nor a module of AAPP::Runner\n" if !$found;
+    die where() . ": verb_call: unknown verb '$verb': no module of AAPP::Runner\n" if !$found;
     my $r = $self->perl_call( { %$opt, env => $self->verb_env() }, $module, 'run', $module, @args );
     my $rc = $r->{ret}[0];
     die where() . ": verb_call: $module->run returned an undeclared value\n" if !defined $rc || !exists $EXIT_FOR{$rc};
     $r->{exit} = $EXIT_FOR{$rc};
     return $r;
-}
-
-# Usage     : $self->ported_events($verb, sub { ... })
-# Purpose   : A verb's event checks: they run once its port takes the verb off @BASH_VERBS; until then the
-#             test's TAP line is followed by '# events pending: <verb> is still bash'.
-# Returns   : What the checks return; 1 while they wait.
-sub ported_events
-{
-    my ( $self, $verb, $checks ) = @_;
-    die where() . ": ported_events: no checks given for '" . ( $verb // '' ) . "'\n" if ref($checks) ne 'CODE';
-    if ( grep { $_ eq $verb } @BASH_VERBS ) {
-        push @{ $self->{pending} }, $verb if !grep { $_ eq $verb } @{ $self->{pending} // [] };
-        return 1;
-    }
-    return $checks->();
 }
 
 # Usage     : my $r = $self->ok_cmd(@command)
@@ -2057,11 +2036,10 @@ sub in_dir
 }
 
 # Usage     : my $r = $self->lib_call([{ stdin => $text },] 'text', 'out_wrap', $text, 2, 8, 60)
-# Purpose   : Calls a kit library function the way %LIBRARIES says: a Perl module's function in a fork of
-#             the test process (fresh caches, as in a new aapp run), a bash library's through bash; stdin
-#             is empty unless given.
-# Returns   : { exit, out, err, ret, events, log_lines }: ret holds a Perl function's return list, or a
-#             bash function's stdout lines. Dies when the library is unknown or the Perl function dies.
+# Purpose   : Calls a kit library function the way %LIBRARIES says: the module's function in a fork of the
+#             test process (fresh caches, as in a new aapp run); stdin is empty unless given.
+# Returns   : { exit, out, err, ret, events, log_lines }: ret holds the function's return list. Dies when
+#             the library is unknown or the function dies.
 sub lib_call
 {
     my ( $self, @call ) = @_;
@@ -2069,13 +2047,7 @@ sub lib_call
     my ( $library, $function, @args ) = @call;
     my $target = $LIBRARIES{$library};
     die where() . ": lib_call: unknown library '$library' (see \%AAPP::Tests::LIBRARIES)\n" if !defined $target;
-    if ( $target =~ /^AAPP::/ ) {
-        return $self->perl_call( $opt, $target, $function, @args );
-    }
-    my $r = $self->run_cmd( $opt, 'bash', '-c', '. "$1"; . "$2"; shift 2; "$@"', 'bash', "$self->{kit}/$BASH_BASE_LIBRARY",
-        "$self->{kit}/$target", $function, @args );
-    $r->{ret} = [ split( /\n/, $r->{out} ) ];
-    return $r;
+    return $self->perl_call( $opt, $target, $function, @args );
 }
 
 # Usage     : my $r = $self->perl_call({ stdin => $text, config => { 'aapp.docs' => 'false' } }, 'AAPP::Text', 'out_wrap', @args)
@@ -2102,13 +2074,14 @@ sub perl_call
         AAPP::Logger::clear_events();
         # A new aapp run starts with no cache: what the calling process read (paths, settings, files) is dropped.
         %AAPP::Paths::paths = ();
+        AAPP::Git::forget() if defined &AAPP::Git::forget;
         AAPP::Config::reset() if defined &AAPP::Config::reset;
         %AAPP::State::files = ();
         my $done = eval {
             if ( $opt->{env} ) {
                 @ENV{ keys %{ $opt->{env} } } = values %{ $opt->{env} };
-                my ( $ok, $top ) = AAPP::Paths::git_capture( 'rev-parse', '--show-toplevel' );
-                $ENV{REPO_ROOT} = $top =~ s/\s+\z//r if $ok;
+                my ( $ok, $top ) = AAPP::Git::toplevel();
+                $ENV{REPO_ROOT} = $top if $ok == RETURN_OK;
             }
             require( ( $package =~ s{::}{/}gr ) . '.pm' );
             my $code = $package->can($function) or die "${package}::$function does not exist\n";
@@ -2140,8 +2113,29 @@ sub perl_call
 sub init_repo
 {
     my ($self) = @_;
-    $self->ok_cmd( 'git', 'init', '-q', '.' );
+    $self->git_or_die( 'init_repo', AAPP::Git::init_repo('.') );
     return 1;
+}
+
+# Usage     : my $value = $self->git_or_die('what it sets up', AAPP::Git::Index::commit(...))
+# Purpose   : Test setup through AAPP::Git: the value of a call that must succeed.
+# Returns   : The call's value; dies naming the step, where it was called and git's message when it fails.
+sub git_or_die
+{
+    my ( $self, $what, $rc, $value ) = @_;
+    die where() . ": $what: git failed: " . AAPP::Git::last_error() . "\n" if $rc != RETURN_OK;
+    return $value;
+}
+
+# Usage     : my $sha = $self->commit_in('.', 'a.txt', "text\n", 'message')
+# Purpose   : Test setup: writes a file in a work tree and commits it there, the kit's hooks left out.
+# Returns   : The new commit id; dies when git fails.
+sub commit_in
+{
+    my ( $self, $wt, $file, $text, $message ) = @_;
+    write_text( "$wt/$file", $text );
+    $self->git_or_die( "commit_in stage $file", AAPP::Git::Index::stage( [$file], { dir => $wt } ) );
+    return $self->git_or_die( "commit_in commit $file", AAPP::Git::Index::commit( $message, { dir => $wt, hooks => 0 } ) );
 }
 
 # Usage     : my $repo = $self->setup_shared_repo([$root [, @pools]])
@@ -2164,9 +2158,7 @@ sub init_project
 {
     my ($self) = @_;
     $self->init_repo();
-    write_text( 'main.py', "print('hello')\n" );
-    $self->ok_cmd( 'git', 'add', 'main.py' );
-    $self->ok_cmd( 'git', 'commit', '-qm', 'initial commit' );
+    $self->commit_in( '.', 'main.py', "print('hello')\n", 'initial commit' );
     $self->ok_cmd( 'aapp', 'init' );
     return 1;
 }

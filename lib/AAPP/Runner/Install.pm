@@ -76,7 +76,7 @@ sub run
             return RETURN_FAIL;
         }
     }
-    chmod( 0755, grep {-f} ( glob("$share/templates/*"), glob("$share/lib/*.sh") ) );
+    chmod( 0755, grep {-f} glob("$share/templates/*") );
     print "🔧 Installing binary into $bin...\n";
     if ( !File::Copy::copy( "$src/aapp", "$bin/aapp" ) || !chmod( 0755, "$bin/aapp" ) ) {
         print STDERR "❌ Error: Cannot install $bin/aapp: $!\n";
@@ -209,9 +209,9 @@ sub is_consumable
         next if grep { index( $name, $_ ) == 0 } @CONSUMABLE_PREFIXES;
         return 0;
     }
-    my ( $ok, $status ) = AAPP::Paths::git_capture( '-C', $dir, 'status', '--porcelain' );
-    return 0 if $ok && $status ne '';
-    return 1;
+    require AAPP::Git::Index;
+    my ( undef, $changed ) = AAPP::Git::Index::has_changes( { dir => $dir } );
+    return $changed ? 0 : 1;
 }
 
 # Usage     : if ( has_kit_signature($dir) ) { ... }
@@ -231,9 +231,9 @@ sub _is_develop_folder
 {
     my ($dir) = @_;
     my @names = ( File::Basename::basename($dir) );
-    my ( $ok, $common ) = AAPP::Paths::git_capture( '-C', $dir, 'rev-parse', '--path-format=absolute', '--git-common-dir' );
-    if ($ok) {
-        chomp $common;
+    require AAPP::Git;
+    my ( $ok, $common ) = AAPP::Git::common_dir( { dir => $dir } );
+    if ( $ok == RETURN_OK ) {
         push @names, File::Basename::basename( $common =~ s{/[^/]+/*$}{}r );
     }
     foreach my $name (@names) {

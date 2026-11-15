@@ -21,6 +21,12 @@ use AAPP::Logger ();
 use AAPP::Paths  ();
 use AAPP::State  ();
 use AAPP::Util   ();
+use AAPP::Git           ();
+use AAPP::Git::Refs     ();
+use AAPP::Git::History  ();
+use AAPP::Git::Index    ();
+use AAPP::Git::Tree     ();
+use AAPP::Git::Worktree ();
 
 # The shared plan engine: what the plan words and the issue words do to plans and their branches.
 
@@ -38,9 +44,6 @@ our @SENSITIVE_IGNORED = ( qr/^\.env/, qr/\.pem$/, qr/\.key$/, qr/secret/ );
 
 # The values aapp.integrate takes.
 our %INTEGRATE_MODES = ( squash => 1, ff => 1, hook => 1, manual => 1 );
-
-# The bash libraries the plan words still call for the parts other plans port (P-130, P-120).
-our %BASH_LIBS = ( plan => 'cmd_plan.sh', commit => 'cmd_commit.sh' );
 
 # ------------------------------------------------------------------------------
 # Plan files
@@ -256,7 +259,8 @@ sub refuse_uncommitted
 {
     my ( $pf, $label ) = @_;
     my $name = File::Basename::basename($pf);
-    if ( git_out( '-C', AAPP::State::plans_root(), 'status', '--porcelain', '--untracked-files=no', '--', "current/$name" ) ne '' ) {
+    my ( undef, $edited ) = AAPP::Git::Index::has_changes( { dir => AAPP::State::plans_root(), untracked => 0, paths => ["current/$name"] } );
+    if ($edited) {
         AAPP::Logger::print_msg( 'ERROR', "[$label Refusal] $name has uncommitted edits; commit them with 'aapp plan commit " . id_of($pf) . " \"<what changed>\"' first." );
         return RETURN_FAIL;
     }
@@ -631,7 +635,7 @@ sub holding_worktree
         return;
     }
     my $here = AAPP::Paths::resolve()->{root} // '';
-    foreach my $entry ( AAPP::State::worktrees() ) {
+    foreach my $entry ( _worktrees() ) {
         my $wt = $entry->{path};
         if ( $wt eq $here || $wt =~ $KIT_WORKTREE_RE ) {
             next;
@@ -698,13 +702,13 @@ sub clear_buffers
 sub ignored_files
 {
     my ($wt) = @_;
-    my ( undef, $out ) = AAPP::Paths::git_capture( '-C', $wt, 'status', '--porcelain', '--ignored', '--untracked-files=all' );
+    my ( undef, $records ) = AAPP::Git::Index::status( { dir => $wt, ignored => 1, untracked => 'all' } );
     my @files;
-    foreach my $line ( split( /\n/, $out // '' ) ) {
-        if ( $line !~ /^!! (.*)$/ ) {
+    foreach my $r ( @{$records} ) {
+        if ( $r->{xy} ne '!!' ) {
             next;
         }
-        my $p = $1 =~ s{/$}{}r;
+        my $p = $r->{path} =~ s{/$}{}r;
         my $b = $p =~ s{.*/}{}r;
         if ( grep { $b =~ $_ } @SENSITIVE_IGNORED ) {
             push @files, $p;
@@ -742,8 +746,8 @@ sub drop_worktree
     foreach my $l (@KIT_LINKS) {
         unlink("$wt/$l") if -l "$wt/$l";
     }
-    my ($ok) = AAPP::Paths::git_capture( 'worktree', 'remove', '--force', $wt );
-    if ( !$ok ) {
+    my ($ok) = AAPP::Git::Worktree::worktree_remove( $wt, { force => 1 } );
+    if ( $ok != RETURN_OK ) {
         AAPP::Logger::print_msg( 'WARN', "Could not remove '$wt'; remove it with 'git worktree remove --force $wt'." );
         return RETURN_FAIL;
     }
@@ -1067,8 +1071,9 @@ sub close_requests
             my $sha = $sq // '';
             if ( $sha eq '' ) {
                 my $base  = AAPP::State::plan_base($pf);
-                my $range = defined $base && git_ok( 'cat-file', '-e', "$base^{commit}" ) ? "$base..$br" : $br;
-                ($sha) = split( /\n/, git_out( 'log', '--format=%h', "--grep=^Amendment: R$r->{n}\$", $range ) );
+                my $range = defined $base && ( AAPP::Git::Refs::rev("$base^{commit}") )[0] == RETURN_OK ? "$base..$br" : $br;
+                my ( undef, $found ) = AAPP::Git::History::log_lines( { range => $range, format => '%h', grep => "^Amendment: R$r->{n}\$" } );
+                $sha = $found->[0];
             }
             if ( ( $sha // '' ) eq '' ) {
                 AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] R$r->{n} is committed, but no commit with 'Amendment: R$r->{n}' is on '$br'." );
@@ -1511,30 +1516,6 @@ sub queue_prune
 }
 
 # ------------------------------------------------------------------------------
-# The bash parts other plans port
-# ------------------------------------------------------------------------------
-
-# Usage     : my ($rc, $out) = bash_call('plan', '_amend_close_requests', @args)
-# Purpose   : Runs a function of a bash library the plan words still use (the amendments ledger,
-#             P-130; the changelog sync, P-120), its standard error passed through.
-# Returns   : (RETURN_OK, $stdout) when it exits 0; (RETURN_FAIL, $stdout) otherwise.
-sub bash_call
-{
-    my ( $lib, $fn, @args ) = @_;
-    my $kit  = AAPP::Paths::kit_dir();
-    my $file = "$kit/lib/$BASH_LIBS{$lib}";
-    my $code = 'AAPP_PLAN_LIB_ONLY=1; export AAPP_PLAN_LIB_ONLY; . "$0" || exit 1; f="$1"; shift; "$f" "$@"';
-    my $pid  = open( my $fh, '-|', 'bash', '-c', $code, $file, $fn, @args );
-    if ( !$pid ) {
-        return ( RETURN_FAIL, '' );
-    }
-    binmode( $fh, ':encoding(UTF-8)' );
-    my $out = do { local $/; <$fh> } // '';
-    my $ok  = close($fh) ? RETURN_OK : RETURN_FAIL;
-    return ( $ok, $out );
-}
-
-# ------------------------------------------------------------------------------
 # Conflict analysis: which plans can run at the same time. Targets compare exactly; shared docs
 # never collide.
 # ------------------------------------------------------------------------------
@@ -1737,12 +1718,12 @@ sub wt_prepare
     my $tpl_p = AAPP::Config::get('aapp.planWorktreePath') // DEFAULT_PLAN_WORKTREE;
     $wt->{branch} = $wt->{req_branch} ne '' ? $wt->{req_branch} : render_template( $tpl_b, $pid, $slug, $repo );
     $wt->{path} = AAPP::Paths::abs_path( $wt->{req_path} ne '' ? $wt->{req_path} : render_template( $tpl_p, $pid, $slug, $repo ), $prim );
-    my ($valid) = AAPP::Paths::git_capture( 'check-ref-format', '--branch', $wt->{branch} );
+    my ( undef, $valid ) = AAPP::Git::Refs::valid_branch_name( $wt->{branch} );
     if ( !$valid ) {
         AAPP::Logger::print_msg( 'ERROR', "[$label] '$wt->{branch}' is not a valid branch name (aapp.planBranch or 'branch')." );
         return RETURN_FAIL;
     }
-    if ( AAPP::State::ref_exists("refs/heads/$wt->{branch}") ) {
+    if ( ( AAPP::Git::Refs::ref_exists("refs/heads/$wt->{branch}") )[1] ) {
         AAPP::Logger::print_msg( 'ERROR', "[$label] Branch '$wt->{branch}' already exists; a plan worktree never reuses a branch." );
         return RETURN_FAIL;
     }
@@ -1761,9 +1742,8 @@ sub wt_prepare
     } else {
         $base = AAPP::State::dev_branch() // '';
         if ( $base eq '' ) {
-            my ( $ok, $head ) = AAPP::Paths::git_capture( 'symbolic-ref', '-q', '--short', 'refs/remotes/origin/HEAD' );
-            chomp $head;
-            if ( $ok && $head ne '' ) {
+            my ( undef, $head ) = AAPP::Git::Refs::remote_head('origin');
+            if ( $head ne '' ) {
                 $base = $head =~ s{^origin/}{}r;
             } elsif ( defined AAPP::State::branch_ref('main') ) {
                 $base = 'main';
@@ -1789,9 +1769,8 @@ sub wt_prepare
 sub short_sha
 {
     my ( $ref, $dir ) = @_;
-    my ( $ok, $sha ) = AAPP::Paths::git_capture( defined $dir ? ( '-C', $dir ) : (), 'rev-parse', '--short', $ref );
-    chomp $sha;
-    return $ok && $sha ne '' ? $sha : undef;
+    my ( $ok, $sha ) = AAPP::Git::Refs::short( $ref, { dir => $dir } );
+    return $ok == RETURN_OK ? $sha : undef;
 }
 
 # Usage     : my $sha = full_sha('develop')
@@ -1800,31 +1779,38 @@ sub short_sha
 sub full_sha
 {
     my ( $ref, $dir ) = @_;
-    my ( $ok, $sha ) = AAPP::Paths::git_capture( defined $dir ? ( '-C', $dir ) : (), 'rev-parse', $ref );
-    chomp $sha;
-    return $ok && $sha ne '' ? $sha : undef;
+    my ( $ok, $sha ) = AAPP::Git::Refs::rev( $ref, { dir => $dir } );
+    return $ok == RETURN_OK ? $sha : undef;
 }
 
-# Usage     : if ( git_ok('merge-base', '--is-ancestor', $a, $b) ) { ... }
-# Purpose   : Whether a git command exits 0.
+# Usage     : if ( _ref_exists('refs/heads/develop') ) { ... }
+# Purpose   : Whether a full ref exists (AAPP::Git::Refs::ref_exists, as a yes or no).
 # Returns   : 1 or 0.
-sub git_ok
+sub _ref_exists
 {
-    my (@args) = @_;
-    my ($ok) = AAPP::Paths::git_capture(@args);
-    return $ok ? 1 : 0;
+    my ($ref) = @_;
+    my ( undef, $yes ) = AAPP::Git::Refs::ref_exists($ref);
+    return $yes;
 }
 
-# Usage     : my $text = git_out('status', '--porcelain')
-# Purpose   : A git command's output, without its last newline.
-# Returns   : The text ('' when it failed).
-sub git_out
+# Usage     : foreach my $wt ( _worktrees() ) { ... }
+# Purpose   : The repository's worktrees, as AAPP::Git::Worktree lists them.
+# Returns   : List of hash refs { path, head, branch, kind }.
+sub _worktrees
 {
-    my (@args) = @_;
-    my ( undef, $out ) = AAPP::Paths::git_capture(@args);
-    $out //= '';
-    $out =~ s/\n\z//;
-    return $out;
+    require AAPP::Git::Worktree;
+    my ( undef, $list ) = AAPP::Git::Worktree::worktree_list();
+    return @{$list};
+}
+
+# Usage     : if ( _is_ancestor($branch, $target) ) { ... }
+# Purpose   : Whether the first commit is in the second's history (a missing ref counts as no).
+# Returns   : 1 or 0.
+sub _is_ancestor
+{
+    my ( $ancestor, $commit ) = @_;
+    my ( undef, $yes ) = AAPP::Git::History::is_ancestor( $ancestor, $commit );
+    return $yes;
 }
 
 # Usage     : my $rc = wt_create('P-12', 'Start', $wt)
@@ -1833,8 +1819,9 @@ sub git_out
 sub wt_create
 {
     my ( $pid, $label, $wt ) = @_;
-    if ( !git_ok( 'worktree', 'add', '-q', '--no-track', '-b', $wt->{branch}, $wt->{path}, $wt->{base_ref} ) ) {
-        AAPP::Logger::print_msg( 'ERROR', "[$label] git worktree add failed for '$wt->{path}'." );
+    my ($added) = AAPP::Git::Worktree::worktree_add( $wt->{path}, $wt->{branch}, { base => $wt->{base_ref} } );
+    if ( $added != RETURN_OK ) {
+        AAPP::Logger::print_msg( 'ERROR', "[$label] git worktree add failed for '$wt->{path}': " . AAPP::Git::last_error() );
         return RETURN_FAIL;
     }
     $wt->{created} = 1;
@@ -1858,7 +1845,7 @@ sub wt_locate
     if ( !defined $holder ) {
         return RETURN_FAIL;
     }
-    my ($entry) = grep { $_->{path} eq $holder && $_->{branch} ne '' } AAPP::State::worktrees();
+    my ($entry) = grep { $_->{path} eq $holder && $_->{branch} ne '' } _worktrees();
     if ( !defined $entry ) {
         return RETURN_FAIL;
     }
@@ -1875,15 +1862,18 @@ sub wt_fail
     AAPP::Logger::print_msg( 'ERROR', "[$label] $what; rolled back: no worktree, branch or plan change is left." );
     if ( $wt->{created} ) {
         wt_locate( $wt->{id}, $wt );
-        if ( !git_ok( 'worktree', 'remove', '--force', $wt->{path} ) ) {
+        my ($removed) = AAPP::Git::Worktree::worktree_remove( $wt->{path}, { force => 1 } );
+        if ( $removed != RETURN_OK ) {
             AAPP::Logger::print_msg( 'WARN', "Could not remove the worktree '$wt->{path}'; remove it with 'git worktree remove --force $wt->{path}'." );
         }
-        if ( !git_ok( 'branch', '-D', $wt->{branch} ) ) {
+        my ($deleted) = AAPP::Git::Refs::branch_delete( $wt->{branch} );
+        if ( $deleted != RETURN_OK ) {
             AAPP::Logger::print_msg( 'WARN', "Could not delete branch '$wt->{branch}'; delete it with 'git branch -D $wt->{branch}'." );
         }
     }
     my $plans = AAPP::State::plans_root();
-    if ( !git_ok( '-C', $plans, 'reset', '-q', '--', 'current/' . File::Basename::basename( $wt->{plan_file} ) ) ) {
+    my ($unstaged) = AAPP::Git::Index::unstage( [ 'current/' . File::Basename::basename( $wt->{plan_file} ) ], { dir => $plans } );
+    if ( $unstaged != RETURN_OK ) {
         AAPP::Logger::print_msg( 'WARN', "Could not unstage the plan in .plans; check 'git -C .plans status'." );
     }
     restore_file( $wt->{plan_file}, $wt->{snap} );
@@ -1941,8 +1931,7 @@ sub session
         AAPP::Logger::print_msg( 'WARN', "[Session] aapp.planSession: '$first' not found; the plan has started. Next: cd $wt" );
         return RETURN_OK;
     }
-    my $log = git_out( '-C', $wt, 'rev-parse', '--git-path', 'aapp_session.log' );
-    $log = "$wt/$log" if $log !~ m{^/};
+    my ( undef, $log ) = AAPP::Git::git_path( 'aapp_session.log', { dir => $wt } );
     my $child = fork();
     if ( !defined $child ) {
         AAPP::Logger::print_msg( 'WARN', "[Session] aapp.planSession could not be launched; the plan has started. Next: cd $wt" );
@@ -2003,7 +1992,7 @@ sub start_in_worktree
         return RETURN_FAIL;
     }
     my $prim = AAPP::Paths::resolve()->{primary_root};
-    if ( git_out( '-C', $prim, 'status', '--porcelain' ) ne '' ) {
+    if ( ( AAPP::Git::Index::has_changes( { dir => $prim } ) )[1] ) {
         AAPP::Logger::print_msg( 'INFO', "[$label] Uncommitted changes stay in the primary checkout; the plan worktree starts from $wt->{base_name}." );
     }
     @{$wt}{qw(plan_file id created snap)} = ( $pf, $pid, 0, snapshot($pf) );
@@ -2103,12 +2092,13 @@ sub group_start
     my $num  = $gid =~ s/^P-//r;
     my $slug = File::Basename::basename( $gf, '.md' ) =~ s/^P\Q$num\E-//r;
     my $fb   = "feature/$slug";
-    if ( AAPP::State::ref_exists("refs/heads/$fb") ) {
+    if ( ( AAPP::Git::Refs::ref_exists("refs/heads/$fb") )[1] ) {
         AAPP::Logger::print_msg( 'ERROR', "[Start Refusal] Branch '$fb' already exists; a group never reuses a branch." );
         return RETURN_FAIL;
     }
     my $sha = short_sha($ref);
-    if ( !defined $sha || !git_ok( 'branch', '--no-track', $fb, $ref ) ) {
+    if ( !defined $sha || ( AAPP::Git::Refs::branch_create( $fb, $ref ) )[0] != RETURN_OK ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Start Refusal] Could not create '$fb' from $ref: " . AAPP::Git::last_error() );
         return RETURN_FAIL;
     }
     write_plan_base( $gf, "`$sha` ($parent)" );
@@ -2123,7 +2113,8 @@ sub group_start
     my @paths = ( 'current/' . File::Basename::basename($gf) );
     require AAPP::CommitEngine;
     if ( AAPP::CommitEngine::plans_commit( "plan(start): start group $gid on $fb", @paths ) != RETURN_OK ) {
-        git_ok( 'branch', '-D', $fb );
+        my ($deleted) = AAPP::Git::Refs::branch_delete($fb);
+        AAPP::Logger::print_msg( 'WARN', "Could not delete '$fb'; delete it with 'git branch -D $fb'." ) if $deleted != RETURN_OK;
         return RETURN_FAIL;
     }
     AAPP::Logger::print_msg( 'NOTICE', "🧩 [Start] Group $gid started: $fb from $parent ($sha)." );
@@ -2145,8 +2136,8 @@ sub group_stamp
     my $ref    = $parent ne '' ? AAPP::State::branch_ref($parent) : undef;
     my ( $fh, $arch ) = File::Temp::tempfile( 'aapp-arch-XXXXXX', TMPDIR => 1 );
     if ( defined $ref ) {
-        my ( $ok, $text ) = AAPP::Paths::git_capture( 'show', "$ref:ARCHITECTURE.md" );
-        print {$fh} $text if $ok;
+        my ( undef, $blobs ) = AAPP::Git::History::show_many( ["$ref:ARCHITECTURE.md"] );
+        print {$fh} $blobs->{"$ref:ARCHITECTURE.md"} // '';
     }
     close($fh);
     my $rc = AAPP::GroupDocs::group_docs_stamp( $gf, 'ARCHITECTURE.md', $arch );
@@ -2175,13 +2166,13 @@ sub group_done_prepare
     my $fb     = AAPP::State::plan_field( $gf, 'Feature Branch' ) // '';
     my $parent = AAPP::State::integrate_target($gf);
     my $pref   = defined $parent ? AAPP::State::branch_ref($parent) : undef;
-    if ( $fb eq '' || !AAPP::State::ref_exists("refs/heads/$fb") || !defined $pref ) {
+    if ( $fb eq '' || !( AAPP::Git::Refs::ref_exists("refs/heads/$fb") )[1] || !defined $pref ) {
         AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Group $gid: feature branch '$fb' or parent '" . ( $parent // '?' ) . "' not found." );
         return RETURN_FAIL;
     }
     my $tmp = File::Temp::tempdir( 'aapp-group-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
-    my ( $ok, $arch ) = AAPP::Paths::git_capture( 'show', "$pref:ARCHITECTURE.md" );
-    _write_raw( "$tmp/arch", $ok ? $arch : '' );
+    my ( undef, $blobs ) = AAPP::Git::History::show_many( ["$pref:ARCHITECTURE.md"] );
+    _write_raw( "$tmp/arch", $blobs->{"$pref:ARCHITECTURE.md"} // '' );
     my $map = AAPP::Paths::resolve()->{primary_root} . '/.agents/CODEMAP.md';
     _write_raw( "$tmp/map", -f $map ? snapshot($map) : '' );
     my $arch_rc = AAPP::GroupDocs::group_docs_check( $gf, 'ARCHITECTURE.md', "$tmp/arch" );
@@ -2199,8 +2190,8 @@ sub group_done_prepare
             return RETURN_FAIL;
         }
     } else {
-        if ( !git_ok( 'worktree', 'add', '-q', $wt, $fb ) ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] git worktree add failed for '$wt_rel'." );
+        if ( ( AAPP::Git::Worktree::worktree_add( $wt, $fb ) )[0] != RETURN_OK ) {
+            AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] git worktree add failed for '$wt_rel': " . AAPP::Git::last_error() );
             return RETURN_FAIL;
         }
         if ( link_kit( $wt, 'Done Refusal', $fb ) != RETURN_OK ) {
@@ -2208,7 +2199,7 @@ sub group_done_prepare
             return RETURN_FAIL;
         }
     }
-    if ( !git_ok( 'merge-base', '--is-ancestor', $pref, $fb ) ) {
+    if ( !( AAPP::Git::History::is_ancestor( $pref, $fb ) )[1] ) {
         if ( _merge_in( $wt, $pref ) != RETURN_OK ) {
             drop_worktree($wt);
             AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] '$parent' does not merge cleanly into '$fb'; resolve it on the feature branch (a group-caused fix), then run 'aapp plan done $gid' again." );
@@ -2252,19 +2243,21 @@ sub group_done_docs
         say_line( map {"   ARCHITECTURE.md $_"} @{$report} );
         my $here = Cwd::getcwd();
         chdir($wt);
-        my ($synced) = bash_call( 'commit', 'changelog_sync_plan_entry', $gf, $gid );
+        require AAPP::Runner::Commit;
+        my ($synced) = AAPP::Runner::Commit::changelog_sync( $gf, $gid, $wt );
         $ok = $synced == RETURN_OK;
         if ($ok) {
-            git_ok( 'add', 'ARCHITECTURE.md' ) if -f 'ARCHITECTURE.md';
-            git_ok( 'add', 'CHANGELOG.md' )    if -f 'CHANGELOG.md';
-            if ( !git_ok( 'diff', '--cached', '--quiet' ) ) {
+            my @docs = grep { -f $_ } ( 'ARCHITECTURE.md', 'CHANGELOG.md' );
+            my ($staged) = @docs ? AAPP::Git::Index::stage( \@docs ) : (RETURN_OK);
+            $ok = $staged == RETURN_OK;
+            if ( $ok && ( AAPP::Git::Index::has_staged() )[1] ) {
                 $ok = system( AAPP::HookDispatcher::aapp_command(), 'commit', "docs: group $gid architecture and changelog" ) == 0;
             }
         }
         chdir($here);
     }
     if ( !$ok ) {
-        if ( !git_ok( '-C', $wt, 'reset', '-q', '--hard', 'HEAD' ) ) {
+        if ( ( AAPP::Git::Tree::reset_hard( 'HEAD', { dir => $wt } ) )[0] != RETURN_OK ) {
             AAPP::Logger::print_msg( 'WARN', "[Done] Could not restore $wt_rel; run 'git -C $wt_rel reset --hard HEAD'." );
         }
         AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Could not commit the group's ARCHITECTURE.md and changelog in $wt_rel; nothing archived. Run 'aapp plan done $gid' again once the cause is fixed." );
@@ -2291,7 +2284,9 @@ sub group_done_codemap
         return RETURN_OK;
     }
     say_line( map {"   .agents/CODEMAP.md $_"} @{$report} );
-    if ( !git_ok( '-C', $agents, 'add', 'CODEMAP.md' ) || !git_ok( '-C', $agents, 'commit', '-q', '-m', "rules(agents): codemap sections of group $gid" ) ) {
+    my ($staged) = AAPP::Git::Index::stage( ['CODEMAP.md'], { dir => $agents } );
+    my ($committed) = $staged == RETURN_OK ? AAPP::Git::Index::commit( "rules(agents): codemap sections of group $gid", { dir => $agents } ) : (RETURN_FAIL);
+    if ( $committed != RETURN_OK ) {
         AAPP::Logger::print_msg( 'ERROR', "[Done] Could not commit .agents/CODEMAP.md for $gid; commit it by hand." );
         return RETURN_FAIL;
     }
@@ -2415,7 +2410,7 @@ sub ig_preflight
     my ( $pf, $pid, $ig ) = @_;
     my ( $wt, $br ) = worktree_abs($pf);
     @{$ig}{qw(wt plan_br already auto_rebased)} = ( $wt, $br, 0, 0 );
-    if ( !AAPP::State::ref_exists("refs/heads/$br") ) {
+    if ( !_ref_exists("refs/heads/$br") ) {
         AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Plan branch '$br' not found; integrate it by hand or archive with 'no-integrate'." );
         return RETURN_FAIL;
     }
@@ -2425,7 +2420,7 @@ sub ig_preflight
         return RETURN_FAIL;
     }
     $ig->{target_br} = $t;
-    if ( !AAPP::State::ref_exists("refs/heads/$t") ) {
+    if ( !_ref_exists("refs/heads/$t") ) {
         AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Integration target '$t' is not a local branch; create or fetch it first." );
         return RETURN_FAIL;
     }
@@ -2445,7 +2440,7 @@ sub ig_preflight
         AAPP::Logger::log_event( 'health', 'veto', { pair => 'hotfix_cap', file => $pf, reason => "$count emergency fixes, limit $max" } );
         return ig_release( $ig, RETURN_FAIL );
     }
-    if ( -d $wt && git_out( '-C', $wt, 'status', '--porcelain' ) ne '' ) {
+    if ( -d $wt && ( AAPP::Git::Index::has_changes( { dir => $wt } ) )[1] ) {
         AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] The plan's worktree has uncommitted changes; commit or discard them first." );
         return ig_release( $ig, RETURN_FAIL );
     }
@@ -2456,10 +2451,10 @@ sub ig_preflight
         }
         return RETURN_OK;
     }
-    if ( git_ok( 'merge-base', '--is-ancestor', $br, $t ) || git_ok( 'diff', '--quiet', $t, $br, '--' ) ) {
+    if ( _is_ancestor( $br, $t ) || ( AAPP::Git::History::same_tree( $t, $br ) )[1] ) {
         # Integrated already (a retry after a refused cleanup): nothing to merge.
         $ig->{already} = 1;
-    } elsif ( !git_ok( 'merge-base', '--is-ancestor', $t, $br ) ) {
+    } elsif ( !_is_ancestor( $t, $br ) ) {
         if ( ( AAPP::Config::get('aapp.autoRebase') // 'false' ) ne 'true' || !-d $wt ) {
             AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] '$br' does not contain '$t'; rebase it first: aapp plan rebase $pid" );
             return ig_release( $ig, RETURN_FAIL );
@@ -2476,7 +2471,7 @@ sub ig_preflight
     }
     $ig->{parent_old} = full_sha("refs/heads/$t");
     my $holder = branch_worktree($t);
-    if ( defined $holder && git_out( '-C', $holder, 'status', '--porcelain', '--untracked-files=no' ) ne '' ) {
+    if ( defined $holder && ( AAPP::Git::Index::has_changes( { dir => $holder, untracked => 0 } ) )[1] ) {
         AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] The checkout in $holder has uncommitted changes; integration fast-forwards '$t' there." );
         return ig_release( $ig, RETURN_FAIL );
     }
@@ -2514,14 +2509,9 @@ sub ig_message
     my @lines = ($subject);
     push @lines, '', $text if defined $text;
     push @lines, '', "Plan-ID: $pid", "Plan-Parent: $target", 'Base-Branch: ' . ( AAPP::State::dev_branch() // '' );
-    my $body = git_out( 'log', '-1', '--format=%B', $last );
-    my ( $fh, $tmp ) = File::Temp::tempfile( 'aapp-msg-XXXXXX', TMPDIR => 1 );
-    binmode( $fh, ':encoding(UTF-8)' );
-    print {$fh} "$body\n";
-    close($fh);
-    my $trailers = git_out( 'interpret-trailers', '--parse', $tmp );
-    unlink($tmp);
-    push @lines, grep {/^AI-(?:Agent|Vendor|Model):/} split( /\n/, $trailers );
+    my ( undef, $body )     = AAPP::Git::History::message($last);
+    my ( undef, $trailers ) = AAPP::Git::History::parse_trailers("$body\n");
+    push @lines, grep {/^AI-(?:Agent|Vendor|Model):/} @{$trailers};
     return join( "\n", @lines ) . "\n";
 }
 
@@ -2537,7 +2527,7 @@ sub sq_decide
         return \%sq;
     }
     my ( $wt, $br ) = worktree_abs($pf);
-    if ( !defined $br || !AAPP::State::ref_exists("refs/heads/$br") ) {
+    if ( !defined $br || !_ref_exists("refs/heads/$br") ) {
         return \%sq;
     }
     @sq{qw(br wt)} = ( $br, $wt );
@@ -2548,15 +2538,17 @@ sub sq_decide
         return \%sq;
     }
     my $t = $ig->{target_br} // AAPP::State::integrate_target($pf);
-    if ( !defined $t || !AAPP::State::ref_exists("refs/heads/$t") ) {
+    if ( !defined $t || !_ref_exists("refs/heads/$t") ) {
         return \%sq;
     }
-    my $base = git_out( 'merge-base', $t, $br );
+    my ( undef, $base ) = AAPP::Git::History::merge_base( $t, $br );
     if ( $base eq '' || ( full_sha($br) // '' ) eq $base ) {
         return \%sq;
     }
     @sq{qw(target base)} = ( $t, $base );
-    if ( git_out( 'rev-list', '--count', "$base..$br" ) eq '1' && grep { $_ eq "Plan-ID: $pid" } split( /\n/, git_out( 'log', '-1', '--format=%B', $br ) ) ) {
+    my ( undef, $count ) = AAPP::Git::History::count("$base..$br");
+    my ( undef, $last )  = AAPP::Git::History::message($br);
+    if ( $count == 1 && grep { $_ eq "Plan-ID: $pid" } split( /\n/, $last ) ) {
         return \%sq;
     }
     $sq{do} = 1;
@@ -2569,10 +2561,12 @@ sub sq_decide
 sub sq_move
 {
     my ( $sq, $commit ) = @_;
-    if ( -d ( $sq->{wt} // '' ) && git_out( '-C', $sq->{wt}, 'symbolic-ref', '-q', '--short', 'HEAD' ) eq $sq->{br} ) {
-        return git_ok( '-C', $sq->{wt}, 'reset', '-q', '--soft', $commit ) ? RETURN_OK : RETURN_FAIL;
+    if ( -d ( $sq->{wt} // '' ) && ( AAPP::Git::Refs::current_branch( { dir => $sq->{wt} } ) )[1] eq $sq->{br} ) {
+        my ($moved) = AAPP::Git::Tree::reset_soft( $commit, { dir => $sq->{wt} } );
+        return $moved;
     }
-    return git_ok( 'update-ref', "refs/heads/$sq->{br}", $commit ) ? RETURN_OK : RETURN_FAIL;
+    my ($moved) = AAPP::Git::Refs::update_ref( "refs/heads/$sq->{br}", $commit );
+    return $moved;
 }
 
 # Usage     : my $rc = sq_run($plan_file, 'P-12', $sq)
@@ -2586,16 +2580,12 @@ sub sq_run
     if ( !defined $sq->{old} ) {
         return RETURN_FAIL;
     }
-    my ( $fh, $msg ) = File::Temp::tempfile( 'aapp-squash-XXXXXX', TMPDIR => 1 );
-    binmode( $fh, ':encoding(UTF-8)' );
-    print {$fh} ig_message( $pf, $pid, $sq->{target}, $sq->{old} );
-    close($fh);
     my ( undef, $sign ) = AAPP::Config::get_bool( 'commit.gpgsign', 0 );
-    my ( $ok, $new ) = AAPP::Paths::git_capture( 'commit-tree', $sign ? ('-S') : (), "$sq->{old}^{tree}", '-p', $sq->{base}, '-F', $msg );
-    unlink($msg);
-    chomp $new;
-    if ( !$ok || $new eq '' || sq_move( $sq, $new ) != RETURN_OK ) {
-        sq_move( $sq, $sq->{old} );
+    my ( $ok, $new ) = AAPP::Git::Index::commit_tree( "$sq->{old}^{tree}", [ $sq->{base} ], ig_message( $pf, $pid, $sq->{target}, $sq->{old} ), { sign => $sign } );
+    if ( $ok != RETURN_OK || sq_move( $sq, $new ) != RETURN_OK ) {
+        my $why = AAPP::Git::last_error();
+        AAPP::Logger::print_msg( 'WARN', "[Done] '$sq->{br}' could not be put back to $sq->{old}." ) if sq_move( $sq, $sq->{old} ) != RETURN_OK;
+        AAPP::Logger::print_msg( 'ERROR', "[Done] git: $why" ) if $why ne '';
         AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] The plan's commits could not be squashed into one on '$sq->{br}'; the branch is as it was and nothing is archived." );
         return RETURN_FAIL;
     }
@@ -2707,11 +2697,11 @@ sub ig_land_ref
             AAPP::Logger::print_msg( 'ERROR', "[Integrate] Target branch '$t' moved concurrently (CAS mismatch); aborting integration." );
             return RETURN_FAIL;
         }
-        if ( !git_ok( '-C', $holder, 'merge', '-q', '--ff-only', $br ) ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Integrate] Could not fast-forward '$t' to '$br' in $holder; aborting integration." );
+        if ( ( AAPP::Git::Tree::merge( $br, { ff_only => 1, dir => $holder } ) )[0] != RETURN_OK ) {
+            AAPP::Logger::print_msg( 'ERROR', "[Integrate] Could not fast-forward '$t' to '$br' in $holder; aborting integration: " . AAPP::Git::last_error() );
             return RETURN_FAIL;
         }
-    } elsif ( !git_ok( 'update-ref', "refs/heads/$t", $new, $ig->{parent_old} ) ) {
+    } elsif ( ( AAPP::Git::Refs::update_ref( "refs/heads/$t", $new, { old => $ig->{parent_old} } ) )[0] != RETURN_OK ) {
         AAPP::Logger::print_msg( 'ERROR', "[Integrate] Target branch '$t' moved concurrently (CAS mismatch); aborting integration." );
         return RETURN_FAIL;
     }
@@ -2730,12 +2720,14 @@ sub ig_rollback_ref
         return RETURN_OK;
     }
     my $holder = branch_worktree($t);
+    my $back   = RETURN_OK;
     if ( defined $holder ) {
-        git_ok( '-C', $holder, 'reset', '--hard', '-q', $old );
+        ($back) = AAPP::Git::Tree::reset_hard( $old, { dir => $holder } );
     } else {
         my $cur = full_sha("refs/heads/$t");
-        git_ok( 'update-ref', "refs/heads/$t", $old, $cur ) if defined $cur;
+        ($back) = AAPP::Git::Refs::update_ref( "refs/heads/$t", $old, { old => $cur } ) if defined $cur;
     }
+    AAPP::Logger::print_msg( 'WARN', "[Integrate] Could not put '$t' back to $old: " . AAPP::Git::last_error() ) if $back != RETURN_OK;
     return RETURN_OK;
 }
 
@@ -2757,7 +2749,7 @@ sub ig_run
         AAPP::Logger::print_msg( 'NOTICE', "🔀 [Integrate] $br handed to the on-integrate handler (target $t); the branch and worktree are its to manage." );
         return RETURN_OK;
     }
-    if ( !$ig->{already} && !git_ok( 'merge-base', '--is-ancestor', $br, $t ) && ig_land_ref($ig) != RETURN_OK ) {
+    if ( !$ig->{already} && !_is_ancestor( $br, $t ) && ig_land_ref($ig) != RETURN_OK ) {
         AAPP::Logger::print_msg( 'ERROR', "[Integrate] The $ig->{mode} into '$t' failed; $pid stays archived. Retry: aapp plan done $pid integrate" );
         return RETURN_FAIL;
     }
@@ -2798,17 +2790,19 @@ sub ig_cleanup
                 return RETURN_OK;
             }
         }
-        if ( !git_ok( 'worktree', 'remove', $wt ) && !( @files && git_ok( 'worktree', 'remove', '--force', $wt ) ) ) {
+        my ($removed) = AAPP::Git::Worktree::worktree_remove($wt);
+        ($removed) = AAPP::Git::Worktree::worktree_remove( $wt, { force => 1 } ) if $removed != RETURN_OK && @files;
+        if ( $removed != RETURN_OK ) {
             AAPP::Logger::print_msg( 'WARN', "[Cleanup] 'git worktree remove $rel' failed; the worktree is kept." );
             return RETURN_OK;
         }
     }
     # `git branch -d` checks against the current HEAD, not the target: checked here.
-    if ( !git_ok( 'merge-base', '--is-ancestor', $br, $t ) ) {
+    if ( !_is_ancestor( $br, $t ) ) {
         AAPP::Logger::print_msg( 'WARN', "[Cleanup] '$br' is not in '$t'; the branch is kept." );
         return RETURN_OK;
     }
-    if ( !git_ok( 'branch', '-D', $br ) ) {
+    if ( ( AAPP::Git::Refs::branch_delete($br) )[0] != RETURN_OK ) {
         AAPP::Logger::print_msg( 'WARN', "[Cleanup] Could not delete '$br'." );
         return RETURN_OK;
     }
@@ -2983,15 +2977,19 @@ sub integrate_wait
 sub carry_notes
 {
     my ( $old, $base, $new ) = @_;
-    AAPP::Paths::git_capture( 'notes', '--ref=refs/notes/ai', 'copy', '-f', $old, $new );
-    my ( undef, $list ) = AAPP::Paths::git_capture( 'rev-list', '--reverse', "$base..$old" );
-    foreach my $c ( grep { $_ ne '' } split( /\n/, $list // '' ) ) {
-        my ( $has, $text ) = AAPP::Paths::git_capture( 'notes', '--ref=refs/notes/commits', 'show', $c );
-        if ( !$has ) {
+    my ($copied) = AAPP::Git::History::notes_copy( 'refs/notes/ai', $old, $new, { force => 1 } );
+    # A commit with no attribution note fails the copy; only a note that did not follow is reported.
+    if ( $copied != RETURN_OK && ( AAPP::Git::History::notes_show( 'refs/notes/ai', $old ) )[1] ne '' ) {
+        AAPP::Logger::print_msg( 'WARN', 'Could not carry the attribution note of ' . substr( $old, 0, 7 ) . ' onto ' . substr( $new, 0, 7 ) . '.' );
+    }
+    my ( undef, $list ) = AAPP::Git::History::revs("$base..$old");
+    foreach my $c ( @{$list} ) {
+        my ( undef, $text ) = AAPP::Git::History::notes_show( 'refs/notes/commits', $c );
+        if ( $text eq '' ) {
             next;
         }
-        $text =~ s/\n\z//;
-        if ( !( AAPP::Paths::git_capture( 'notes', '--ref=refs/notes/commits', 'append', '-m', $text, $new ) )[0] ) {
+        my ($appended) = AAPP::Git::History::notes_add( 'refs/notes/commits', $new, $text, { append => 1 } );
+        if ( $appended != RETURN_OK ) {
             AAPP::Logger::print_msg( 'WARN', 'Could not carry the note of ' . substr( $c, 0, 7 ) . ' onto ' . substr( $new, 0, 7 ) . '.' );
         }
     }
@@ -3008,32 +3006,31 @@ sub group_merge_parent
     my ($gf) = @_;
     my $fb     = AAPP::State::plan_field( $gf, 'Feature Branch' ) // '';
     my $parent = AAPP::State::plan_base_branch($gf);
-    my $has    = $fb ne '' ? AAPP::State::ref_exists("refs/heads/$fb") : 0;
+    my $has    = $fb ne '' ? _ref_exists("refs/heads/$fb") : 0;
     my $pref   = defined $parent ? AAPP::State::branch_ref($parent) : undef;
     if ( !$has || !defined $pref ) {
         return RETURN_FAIL;
     }
-    my ($held) = AAPP::Paths::git_capture( 'merge-base', '--is-ancestor', $pref, $fb );
-    if ($held) {
+    if ( _is_ancestor( $pref, $fb ) ) {
         return RETURN_OK;
     }
     my $holder = branch_worktree($fb);
     if ( defined $holder ) {
-        my ( $ok, $dirty ) = AAPP::Paths::git_capture( '-C', $holder, 'status', '--porcelain', '--untracked-files=no' );
-        if ( !$ok || $dirty ne '' ) {
+        my ( $ok, $dirty ) = AAPP::Git::Index::has_changes( { dir => $holder, untracked => 0 } );
+        if ( $ok != RETURN_OK || $dirty ) {
             return RETURN_FAIL;
         }
         return _merge_in( $holder, $pref );
     }
     my $tmp = File::Temp::tempdir( 'aapp-group-XXXXXX', TMPDIR => 1 );
     rmdir($tmp);
-    my ($added) = AAPP::Paths::git_capture( 'worktree', 'add', '-q', $tmp, $fb );
-    if ( !$added ) {
+    my ($added) = AAPP::Git::Worktree::worktree_add( $tmp, $fb );
+    if ( $added != RETURN_OK ) {
         return RETURN_FAIL;
     }
     my $rc = _merge_in( $tmp, $pref );
-    my ($removed) = AAPP::Paths::git_capture( 'worktree', 'remove', '--force', $tmp );
-    if ( !$removed ) {
+    my ($removed) = AAPP::Git::Worktree::worktree_remove( $tmp, { force => 1 } );
+    if ( $removed != RETURN_OK ) {
         AAPP::Logger::print_msg( 'WARN', "Could not remove '$tmp'; remove it with 'git worktree remove --force $tmp'." );
     }
     return $rc;
@@ -3045,7 +3042,7 @@ sub group_merge_parent
 sub branch_worktree
 {
     my ($branch) = @_;
-    my ($entry) = grep { $_->{branch} eq $branch } AAPP::State::worktrees();
+    my ($entry) = grep { $_->{branch} eq $branch } _worktrees();
     return defined $entry ? $entry->{path} : undef;
 }
 
@@ -3114,16 +3111,17 @@ sub plan_restore
     my @paths = ( "aborted/$bname", "current/$bname", $ABORTED_LEDGER );
     push @paths, AAPP::State::ledger_commit_paths( 'issues', 'roadmap' ) if defined $issue;
     push @paths, 'current/' . File::Basename::basename($gf) if defined $gf;
-    my $dirty = git_out( '-C', $plans, 'status', '--porcelain', '--', @paths );
-    if ( $dirty ne '' ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Restore Refusal] Uncommitted changes in files the restore writes:\n$dirty" );
+    my ( undef, $dirty ) = AAPP::Git::Index::status( { dir => $plans, paths => \@paths } );
+    if ( @{$dirty} ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Restore Refusal] Uncommitted changes in files the restore writes:\n" . join( "\n", map {"$_->{xy} $_->{path}"} @{$dirty} ) );
         return (RETURN_FAIL);
     }
     my %snap = map { $_ => snapshot("$plans/$_") } grep { -f "$plans/$_" } @paths;
     my $undo = sub {
         unlink("$plans/current/$bname");
         restore_file( "$plans/$_", $snap{$_} ) foreach keys %snap;
-        git_ok( '-C', $plans, 'reset', '-q', '--', @paths );
+        my ($unstaged) = AAPP::Git::Index::unstage( \@paths, { dir => $plans } );
+        AAPP::Logger::print_msg( 'WARN', "[Restore] Could not unstage @paths: " . AAPP::Git::last_error() ) if $unstaged != RETURN_OK;
         return (RETURN_FAIL);
     };
     my $cf = "$plans/current/$bname";
@@ -3139,7 +3137,9 @@ sub plan_restore
         AAPP::Logger::print_msg( 'ERROR', '[Restore] Writing the restore failed; nothing changed.' );
         return $undo->();
     }
-    my @changed = grep { git_out( '-C', $plans, 'status', '--porcelain', '--', $_ ) ne '' } @paths;
+    my ( undef, $states ) = AAPP::Git::Index::status( { dir => $plans, paths => \@paths } );
+    my %touched = map { ( $_->{path} => 1, ( $_->{orig} ne '' ? ( $_->{orig} => 1 ) : () ) ) } @{$states};
+    my @changed = grep { $touched{$_} } @paths;
     require AAPP::CommitEngine;
     if ( AAPP::CommitEngine::plans_commit( "plan(restore): restore $pid from aborted/", @changed ) != RETURN_OK ) {
         AAPP::Logger::print_msg( 'ERROR', "[Restore] The restore commit failed; the plan is back in aborted/. Run 'aapp plan restore $pid' again." );
@@ -3229,12 +3229,8 @@ sub _aborted_ledger_drop
 sub _merge_in
 {
     my ( $wt, $ref ) = @_;
-    my ($merged) = AAPP::Paths::git_capture( '-C', $wt, 'merge', '-q', '--no-edit', '--no-verify', $ref );
-    if ( !$merged ) {
-        AAPP::Paths::git_capture( '-C', $wt, 'merge', '--abort' );
-        return RETURN_FAIL;
-    }
-    return RETURN_OK;
+    my ($merged) = AAPP::Git::Tree::merge( $ref, { hooks => 0, dir => $wt } );
+    return $merged;
 }
 
 1;

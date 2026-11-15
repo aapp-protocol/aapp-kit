@@ -79,12 +79,13 @@ sub run
     # Record content fingerprint in checkout buffer $(git rev-parse --git-path aapp_pickup_fingerprint)
     my $blob_sha = '';
     if ( -f $pickup_file ) {
-        my ( $h_ok, $h_out ) = AAPP::Paths::git_capture( 'hash-object', $pickup_file );
-        if ($h_ok) {
-            $blob_sha = $h_out =~ s/\s+$//r;
-            my ( $g_ok, $buf_path ) = AAPP::Paths::git_capture( 'rev-parse', '--git-path', 'aapp_pickup_fingerprint' );
-            if ($g_ok) {
-                $buf_path =~ s/\s+$//;
+        require AAPP::Git;
+        require AAPP::Git::Index;
+        my ( $h_ok, $h_out ) = AAPP::Git::Index::hash_file($pickup_file);
+        if ( $h_ok == RETURN_OK ) {
+            $blob_sha = $h_out;
+            my ( $g_ok, $buf_path ) = AAPP::Git::git_path('aapp_pickup_fingerprint');
+            if ( $g_ok == RETURN_OK ) {
                 if ( open my $fh, '>', $buf_path ) {
                     print $fh "$blob_sha\n";
                     close $fh;

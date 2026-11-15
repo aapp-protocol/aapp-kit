@@ -46,7 +46,7 @@ sub aapp_all
         $self->true_or_die( ( $r->{exit} == 0 ) == ( $ok ? 1 : 0 ), "aapp $verb @args " . ( $ok ? 'succeeds' : 'fails' ), "exit $r->{exit}: $all" );
         my %want = ( action => $verb eq 'sync' ? 'pull_push' : $verb, status => $ok ? 'ok' : 'failed' );
         $want{remote} = $args[0] if @args && $args[0] ne 'hook';
-        $self->ported_events( $verb, sub { $self->event_or_die( $r, 'sync', 'sync', %want ) } );
+        $self->event_or_die( $r, 'sync', 'sync', %want );
     }
     return $all;
 }
@@ -134,7 +134,7 @@ sub test_hook_strategy_and_precedence
     my $r   = $self->verb_call('push');
     my $out = $r->{out} . $r->{err};
     $self->true_or_die( $r->{exit} == 0, 'push through the hook succeeds', $out );
-    $self->ported_events( 'push', sub { $self->event_or_die( $r, 'hook', 'dispatch', name => $hook, step => 'on-sync', called => 1, status => 'ok' ) } );
+    $self->event_or_die( $r, 'hook', 'dispatch', name => $hook, step => 'on-sync', called => 1, status => 'ok' );
     $self->match_or_die( $out, qr/HOOK_INVOKED: action=push remote=origin event=on-sync/, 'the registered handler gets the action' );
     $self->true_or_die( AAPP::Tests::json_holds( $out, '"action": "push"' ) && $out =~ /"worktrees":/, 'and the envelope', $out );
     $self->ok_cmd( 'git', 'config', 'aapp.syncStrategy', 'builtin' );

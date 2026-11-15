@@ -68,9 +68,9 @@ sub run
 sub _seed_develop_hook
 {
     my ($src) = @_;
-    my ( $ok, $root ) = AAPP::Paths::git_capture( '-C', $src, 'rev-parse', '--show-toplevel' );
-    chomp $root;
-    if ( !$ok || $root eq '' || !-d "$root/.githooks" ) {
+    require AAPP::Git;
+    my ( $ok, $root ) = AAPP::Git::toplevel( { dir => $src } );
+    if ( $ok != RETURN_OK || !-d "$root/.githooks" ) {
         print STDERR "ℹ️  No .githooks/ in '$src': develop-only hook not seeded. Run 'aapp init' there, then 'aapp develop' again.\n";
         return 1;
     }

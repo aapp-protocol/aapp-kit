@@ -69,11 +69,8 @@ sub test_pause_sets_work_aside_in_every_worktree
     $self->match_or_die( $text, qr/\Q$wt\E/, 'the snapshot names the second worktree' );
     my $stashes = $self->ok_cmd( 'git', 'stash', 'list' )->{out};
     $self->eq_or_die( scalar( () = $stashes =~ /\n/g ), 2, 'two entries are set aside' );
-    $self->ported_events( 'pause', sub {
-        my $d = $self->event_or_die( $r, 'pause', 'pause', status => 'paused' );
-        $self->eq_or_die( scalar( @{ $d->{stashes} // [] } ), 2, 'pause.pause names both entries' );
-        return 1;
-    } );
+    my $d = $self->event_or_die( $r, 'pause', 'pause', status => 'paused' );
+    $self->eq_or_die( scalar( @{ $d->{stashes} // [] } ), 2, 'pause.pause names both entries' );
     return 1;
 }
 
@@ -94,13 +91,9 @@ sub test_resume_puts_work_back
     $self->eq_or_die( AAPP::Tests::read_text("$wt/side.py"), "side work\n",        'the second worktree is back' );
     $self->true_or_die( !-e _snapshot(), 'the snapshot is gone' );
     $self->eq_or_die( $self->ok_cmd( 'git', 'stash', 'list' )->{out}, '', 'no entry is left' );
-    # Bash reads the staged files after setting the work aside, so it lists none; the port lists them.
-    $self->ported_events( 'pause', sub {
-        $self->match_or_die( $r->{out}, qr/staged\.txt/, 'the staged file is listed' );
-        my $d = $self->event_or_die( $r, 'resume', 'resume', status => 'resumed', drift_detected => '0' );
-        $self->eq_or_die( scalar( @{ $d->{restored_stashes} // [] } ), 2, 'resume.resume counts both entries' );
-        return 1;
-    } );
+    $self->match_or_die( $r->{out}, qr/staged\.txt/, 'the staged file is listed' );
+    my $d = $self->event_or_die( $r, 'resume', 'resume', status => 'resumed', drift_detected => '0' );
+    $self->eq_or_die( scalar( @{ $d->{restored_stashes} // [] } ), 2, 'resume.resume counts both entries' );
     return 1;
 }
 
@@ -182,21 +175,14 @@ sub test_pause_shared_commits_marker
     $self->eq_or_die( $r->{exit}, 0, 'pause shared exits 0: ' . ( $r->{err} // '' ) );
     $self->file_exists_or_die('.plans/PAUSED.md');
     $self->match_or_die( AAPP::Tests::read_text('.plans/PAUSED.md'), qr/schema migration/, 'the marker holds the reason' );
-    # Bash writes the snapshot first, so the commit gate refuses its marker commit; the port commits it.
-    $self->ported_events( 'pause', sub {
-        $self->eq_or_die( _status( $self, '.plans' ), '', 'the marker is committed' );
-        $self->match_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'log', '-1', '--format=%s' )->{out}, qr/pause/i, 'by a pause commit' );
-        return 1;
-    } );
+    $self->eq_or_die( _status( $self, '.plans' ), '', 'the marker is committed' );
+    $self->match_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'log', '-1', '--format=%s' )->{out}, qr/pause/i, 'by a pause commit' );
 
     my $r2 = $self->verb_call( 'pause', 'resume' );
     $self->eq_or_die( $r2->{exit}, 0, 'resume exits 0: ' . ( $r2->{err} // '' ) );
     $self->true_or_die( !-e '.plans/PAUSED.md', 'the marker is gone' );
     $self->eq_or_die( _status( $self, '.plans' ), '', 'its removal is committed' );
-    $self->ported_events( 'pause', sub {
-        $self->match_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'log', '-1', '--format=%s' )->{out}, qr/resume/i, 'by a resume commit' );
-        return 1;
-    } );
+    $self->match_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'log', '-1', '--format=%s' )->{out}, qr/resume/i, 'by a resume commit' );
     return 1;
 }
 
@@ -212,10 +198,7 @@ sub test_resume_names_drift
     $self->eq_or_die( $r->{exit}, 0, 'resume exits 0: ' . ( $r->{err} // '' ) );
     $self->match_or_die( $r->{out}, qr/wt2/,             'the moved worktree is named' );
     $self->match_or_die( $r->{out}, qr/drift|moved/i,    'as drift' );
-    $self->ported_events( 'pause', sub {
-        $self->event_or_die( $r, 'resume', 'resume', drift_detected => '1' );
-        return 1;
-    } );
+    $self->event_or_die( $r, 'resume', 'resume', drift_detected => '1' );
     return 1;
 }
 
@@ -231,16 +214,12 @@ sub test_resume_conflict_stays_paused
     $self->match_or_die( AAPP::Tests::read_text('main.py'), qr/^<<<<<<< /m, 'the conflict markers are in the file' );
     $self->file_exists_or_die( _snapshot() );
     $self->true_or_die( $self->ok_cmd( 'git', 'stash', 'list' )->{out} ne '', 'the work set aside is kept' );
-    # Bash cannot finish after the conflict is resolved; the port does (P-121 §2.3).
-    $self->ported_events( 'pause', sub {
-        AAPP::Tests::write_text( 'main.py', "print('resolved')\n" );
-        $self->ok_cmd( 'git', 'add', 'main.py' );
-        my $r2 = $self->verb_call( 'pause', 'resume' );
-        $self->eq_or_die( $r2->{exit}, 0, 'resume after resolving exits 0: ' . ( $r2->{err} // '' ) );
-        $self->true_or_die( !-e _snapshot(), 'the snapshot is gone' );
-        $self->eq_or_die( $self->ok_cmd( 'git', 'stash', 'list' )->{out}, '', 'no entry is left' );
-        return 1;
-    } );
+    AAPP::Tests::write_text( 'main.py', "print('resolved')\n" );
+    $self->ok_cmd( 'git', 'add', 'main.py' );
+    my $r2 = $self->verb_call( 'pause', 'resume' );
+    $self->eq_or_die( $r2->{exit}, 0, 'resume after resolving exits 0: ' . ( $r2->{err} // '' ) );
+    $self->true_or_die( !-e _snapshot(), 'the snapshot is gone' );
+    $self->eq_or_die( $self->ok_cmd( 'git', 'stash', 'list' )->{out}, '', 'no entry is left' );
     return 1;
 }
 

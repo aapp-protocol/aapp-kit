@@ -8,6 +8,8 @@ use 5.026;
 use File::Path ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 use AAPP::Paths ();
+# Loaded now: uninstall removes the installed kit's lib/ before it asks git where the hooks are.
+use AAPP::Git ();
 
 # The executables an install puts into the bin folder, the current one and two retired names.
 our @BINARIES = qw(aapp aapp-init aapp-install);
@@ -67,9 +69,8 @@ sub run
 # Returns   : 1 when something was removed, else 0.
 sub _remove_develop_hook
 {
-    my ( $ok, $common ) = AAPP::Paths::git_capture( 'rev-parse', '--path-format=absolute', '--git-common-dir' );
-    return 0 if !$ok;
-    chomp $common;
+    my ( $ok, $common ) = AAPP::Git::common_dir();
+    return 0 if $ok != RETURN_OK;
     my $root    = $common =~ s{/[^/]+/*$}{}r;
     my $dev     = "$root/.githooks/aapp-pre-commit-develop";
     my $wrapper = "$root/.githooks/pre-commit";

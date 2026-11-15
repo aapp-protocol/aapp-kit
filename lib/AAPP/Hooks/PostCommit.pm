@@ -13,6 +13,8 @@ use AAPP::Constants qw(RETURN_OK RETURN_ERROR RETURN_FAIL DEFAULT_NOTE_TTL);
 use AAPP::Paths ();
 use AAPP::Config ();
 use AAPP::Logger ();
+use AAPP::Git::Refs ();
+use AAPP::Git::History ();
 
 # Usage     : my $rc = AAPP::Hooks::PostCommit->run()
 # Purpose   : Master entrypoint for post-commit hook; attaches pending git notes to HEAD.
@@ -27,12 +29,10 @@ sub run
     my $pending_count = scalar(@pending);
     return 0 if $pending_count == 0;
 
-    my ( $ok_c, $raw_commit ) = AAPP::Paths::git_capture( 'cat-file', 'commit', 'HEAD' );
-    $raw_commit //= '';
-    return 0 if !$ok_c || $raw_commit eq '';
+    my ( $ok_c, $raw_commit ) = AAPP::Git::History::commit_object('HEAD');
+    return 0 if $ok_c != RETURN_OK || $raw_commit eq '';
 
-    my ( $ok_s, $head_sha_raw ) = AAPP::Paths::git_capture( 'rev-parse', 'HEAD' );
-    my $head_sha = ( $ok_s && defined $head_sha_raw ) ? ( $head_sha_raw =~ s/\s+\z//r ) : '';
+    my ( undef, $head_sha ) = AAPP::Git::Refs::rev('HEAD');
 
     # Extract byte-faithful commit body hash (everything after first blank line)
     my $head_hash = '';
@@ -55,14 +55,11 @@ sub run
         if ( $note_content =~ /^X-AAPP-Ref:\s*([^\r\n]+)/m ) {
             $target_ref = $1 =~ s/^\s+|\s+$//gr;
             $note_content =~ s/^X-AAPP-Ref:[^\r\n]*\r?\n?//m;
-            open( my $wfh, '>:encoding(UTF-8)', $note_file );
-            print {$wfh} $note_content;
-            close($wfh);
         }
 
-        # External git notes execution required to attach out-of-band note to commit ref
-        my $rc = system( 'git', 'notes', "--ref=$target_ref", 'append', '-F', $note_file, 'HEAD' );
-        if ( $rc == 0 ) {
+        # The pending note goes onto the new commit; the file stays (ref line kept) when that fails.
+        my ($rc) = AAPP::Git::History::notes_add( $target_ref, 'HEAD', $note_content, { append => 1 } );
+        if ( $rc == RETURN_OK ) {
             unlink($note_file);
             AAPP::Logger::log_event( 'notes', 'attach', {
                 sha    => "$head_sha",
@@ -71,7 +68,7 @@ sub run
                 text   => $note_content,
             } );
         } else {
-            print STDERR "⚠️  [Post-Commit Warning] Failed to attach git note to HEAD from $note_file\n";
+            print STDERR "⚠️  [Post-Commit Warning] Failed to attach git note to HEAD from $note_file: " . AAPP::Git::last_error() . "\n";
         }
     } else {
         print STDERR "⚠️  [Post-Commit Warning] Found $pending_count pending AI note buffer(s) in $git_dir, but none matched commit message hash ($head_hash).\n";

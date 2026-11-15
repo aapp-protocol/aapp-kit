@@ -240,13 +240,11 @@ sub run
         $target_common = $git_common;
         $twr           = $repo_root;
     } elsif ( -d $target_dir ) {
-        # One git call for a target in another checkout: its common dir, then its top level
-        my ( undef, $out ) = AAPP::Paths::git_capture( '-C', $target_dir, 'rev-parse', '--git-common-dir', '--show-toplevel' );
-        my ( $tc, $top ) = split( /\n/, $out // '' );
-        if ( defined $tc && $tc ne '' ) {
-            $target_common = canonicalize_path( $tc =~ m{^/} ? $tc : "$target_dir/$tc" );
-        }
-        $twr = $top // '';
+        # One git call for a target in another checkout (cached): its common dir and its top level
+        require AAPP::Git;
+        my ( $c_rc, $tc ) = AAPP::Git::common_dir( { dir => $target_dir } );
+        $target_common = canonicalize_path($tc) if $c_rc == RETURN_OK;
+        ( undef, $twr ) = AAPP::Git::toplevel( { dir => $target_dir } );
     }
 
     my $is_same_repo = 0;

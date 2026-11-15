@@ -11,6 +11,11 @@ use POSIX      ();
 
 use AAPP::Config ();
 use AAPP::Tests  ();
+use AAPP::Git         ();
+use AAPP::Git::Config ();
+use AAPP::Git::Refs   ();
+use AAPP::Git::Index  ();
+use AAPP::Git::Remote ();
 
 # The prepared repository of the test suites (.plans/pickup/perl-port-single-repo-schema.md §2): built
 # once, under a root folder, by setup_shared_repo. Every list below is that schema's, in its order.
@@ -134,21 +139,20 @@ sub setup_shared_repo
 sub seed_code
 {
     my ( $t, $root, $pick ) = @_;
-    $t->ok_cmd( 'git', 'init', '-q', '.' );
-    $t->ok_cmd( 'git', 'symbolic-ref', 'HEAD', "refs/heads/$DEV_BRANCH" );
+    $t->git_or_die( 'seed: repository', AAPP::Git::init_repo( '.', { branch => $DEV_BRANCH } ) );
     seed_pools( $t, $pick );
     AAPP::Tests::write_text( 'README.md', "# Prepared repository\n" );
-    $t->ok_cmd( 'git', 'add', '-A' );
-    $t->ok_cmd( 'git', 'commit', '-qm', 'C0: prepared repository' );
-    $t->ok_cmd( 'git', 'branch', $_ ) for @BRANCHES;
+    $t->git_or_die( 'seed: stage C0', AAPP::Git::Index::stage( [], { all => 1 } ) );
+    $t->git_or_die( 'seed: commit C0', AAPP::Git::Index::commit( 'C0: prepared repository', { id => 0 } ) );
+    $t->git_or_die( "seed: branch $_", AAPP::Git::Refs::branch_create( $_, 'HEAD' ) ) for @BRANCHES;
     $t->ok_cmd( 'aapp', 'init' );
-    $t->ok_cmd( 'git', 'add', '-A' );
-    $t->ok_cmd( 'git', 'commit', '-qm', 'track init files', '--no-verify' );
-    $t->ok_cmd( 'git', 'config', $_->[0], $_->[1] ) for @CONFIG;
-    $t->ok_cmd( 'git', 'init', '-q', '--bare', "$root/origin.git" );
-    $t->ok_cmd( 'git', 'remote', 'add', 'origin', "$root/origin.git" );
-    $t->ok_cmd( 'git', 'push', '-q', 'origin', $DEV_BRANCH );
-    $t->ok_cmd( 'git', 'push', '-q', 'origin', "$DEV_BRANCH~1:refs/heads/$REMOTE_ONLY" );
+    $t->git_or_die( 'seed: stage init files', AAPP::Git::Index::stage( [], { all => 1 } ) );
+    $t->git_or_die( 'seed: commit init files', AAPP::Git::Index::commit( 'track init files', { hooks => 0, id => 0 } ) );
+    $t->git_or_die( "seed: setting $_->[0]", AAPP::Git::Config::config_set( $_->[0], $_->[1] ) ) for @CONFIG;
+    $t->git_or_die( 'seed: origin', AAPP::Git::init_repo( "$root/origin.git", { bare => 1 } ) );
+    $t->git_or_die( 'seed: remote origin', AAPP::Git::Remote::remote_add( 'origin', "$root/origin.git" ) );
+    $t->git_or_die( "seed: push $DEV_BRANCH", AAPP::Git::Remote::push_refs( 'origin', [$DEV_BRANCH] ) );
+    $t->git_or_die( "seed: push $REMOTE_ONLY", AAPP::Git::Remote::push_refs( 'origin', ["$DEV_BRANCH~1:refs/heads/$REMOTE_ONLY"] ) );
     return 1;
 }
 
@@ -181,15 +185,15 @@ sub seed_plans_and_issues
     foreach my $plan (@plans) {
         AAPP::Tests::write_text( ".plans/current/$file{ $plan->[0] }", plan_text( $kit, $day, @{$plan} ) );
     }
-    my $c0 = $t->ok_cmd( 'git', 'rev-parse', '--short', "$DEV_BRANCH~1" )->{out} =~ s/\s+\z//r;
+    my $c0 = $t->git_or_die( 'seed: C0', AAPP::Git::Refs::short("$DEV_BRANCH~1") );
     AAPP::Tests::write_text( '.plans/ISSUES.md', issues_text( AAPP::Tests::read_text('.plans/ISSUES.md'), $day, \%file, @issues ) );
     AAPP::Tests::write_text( '.plans/done/000-issues-archive.md', archive_text( AAPP::Tests::read_text('.plans/done/000-issues-archive.md'), $day, $c0 ) );
     AAPP::Tests::write_text( '.plans/issues_road_map.md', roadmap_text( AAPP::Tests::read_text('.plans/issues_road_map.md'), $day, @issues ) );
     # No board: the plans queue, holding no plan (the schema queues none).
     unlink('.plans/state_matrix.md');
     File::Copy::copy( "$kit/plans_road_map.md", '.plans/plans_road_map.md' ) or die "seed: cannot copy the plans queue: $!\n";
-    $t->ok_cmd( 'git', '-C', '.plans', 'add', '-A' );
-    $t->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'seed: plans and issues of the prepared repository' );
+    $t->git_or_die( 'seed: stage plans', AAPP::Git::Index::stage( [], { all => 1, dir => '.plans' } ) );
+    $t->git_or_die( 'seed: commit plans', AAPP::Git::Index::commit( 'seed: plans and issues of the prepared repository', { dir => '.plans', id => 0 } ) );
     return 1;
 }
 
@@ -370,11 +374,10 @@ sub seed_companions
         $t->in_dir(
             $dir,
             sub {
-                $t->ok_cmd( 'git', 'init', '-q', '.' );
-                $t->ok_cmd( 'git', 'symbolic-ref', 'HEAD', "refs/heads/$DEV_BRANCH" );
+                $t->git_or_die( "seed: $name", AAPP::Git::init_repo( '.', { branch => $DEV_BRANCH } ) );
                 AAPP::Tests::write_text( 'README.md', "# $name\n" );
-                $t->ok_cmd( 'git', 'add', 'README.md' );
-                $t->ok_cmd( 'git', 'commit', '-qm', "C0: $name" );
+                $t->git_or_die( "seed: stage $name", AAPP::Git::Index::stage( ['README.md'] ) );
+                $t->git_or_die( "seed: commit $name", AAPP::Git::Index::commit( "C0: $name", { id => 0 } ) );
                 $t->ok_cmd( 'aapp', 'init' ) if $name eq 'comp-aapp';
             }
         );
@@ -393,10 +396,10 @@ sub seed_edges
     $t->in_dir(
         "$root/edges/empty_ledgers",
         sub {
-            $t->ok_cmd( 'git', 'init', '-q', '.' );
+            $t->git_or_die( 'seed: edge', AAPP::Git::init_repo('.') );
             AAPP::Tests::write_text( 'main.py', "print('edge')\n" );
-            $t->ok_cmd( 'git', 'add', 'main.py' );
-            $t->ok_cmd( 'git', 'commit', '-qm', 'C0: edge' );
+            $t->git_or_die( 'seed: stage edge', AAPP::Git::Index::stage( ['main.py'] ) );
+            $t->git_or_die( 'seed: commit edge', AAPP::Git::Index::commit( 'C0: edge', { id => 0 } ) );
         }
     );
     return 1;

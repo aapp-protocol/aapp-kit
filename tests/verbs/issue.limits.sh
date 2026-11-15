@@ -168,7 +168,7 @@ sed -i -E 's/^\* \[ \] \*\*Question/* [x] **Question/' "$bf"
 git -C .plans commit -qam "prep blocked plan" >/dev/null 2>&1
 aapp freeze-start "$bid" >/dev/null 2>&1
 # Block bid on #7
-aapp refine "$bid" blocked 7 >/dev/null 2>&1
+aapp plan block "$bid" 7 >/dev/null 2>&1
 out8="$(aapp issue fix 7 2>&1)"; rc8=$?
 aapp issue fix 7 abort >/dev/null 2>&1
 if [ "$rc8" -eq 0 ] && ! echo "$out8" | grep -q "also lists src/blocked.sh"; then

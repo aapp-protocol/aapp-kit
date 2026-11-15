@@ -133,7 +133,7 @@ sub verb_ok
 sub dispatched
 {
     my ( $self, $r, %want ) = @_;
-    return $self->ported_events( 'hook-test', sub { $self->event_or_die( $r, 'hook', 'dispatch', kind => 'hook', %want ) } );
+    return $self->event_or_die( $r, 'hook', 'dispatch', kind => 'hook', %want );
 }
 
 # The hooks the exit-code tests register, in the scratch folder.
@@ -308,7 +308,7 @@ sub refine_with
     my $flagf = Cwd::getcwd() . "/.git/$flag";
     AAPP::Tests::write_text( $flagf, '' ) if $flag ne '';
     my $before = plans_head($self);
-    my $r      = undoing( sub { registered( $setup->{facts}{lines}, sub { both( $self->verb_call( 'refine', $setup->{facts}{id}, 'note one' ) ) } ) }, sub { unlink($flagf) if $flag ne '' } );
+    my $r      = undoing( sub { registered( $setup->{facts}{lines}, sub { both( $self->verb_call( 'plan', 'commit', $setup->{facts}{id}, 'note one' ) ) } ) }, sub { unlink($flagf) if $flag ne '' } );
     return { %{$r}, facts => { id => $setup->{facts}{id}, before => $before, after => plans_head($self) } };
 }
 

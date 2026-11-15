@@ -75,7 +75,7 @@ fi
 
 head0="$(git -C .plans rev-parse HEAD)"
 sed -i "/^| :---/a $(row 50 h)" .plans/ISSUES.md; echo "- [ ] #50 -> Defect 50." >> .plans/issues_road_map.md
-out="$(aapp refine issues "log 50 by hand" 2>&1)"; rc=$?
+out="$(aapp issue commit "log 50 by hand" 2>&1)"; rc=$?
 git -C .plans checkout -q -- ISSUES.md issues_road_map.md
 if [ "$rc" -ne 0 ] && echo "$out" | grep -qF "aapp issue log" && echo "$out" | grep -qF "#50" && [ "$(git -C .plans rev-parse HEAD)" = "$head0" ]; then
   ok "test_refine_refuses_added_row"
@@ -85,7 +85,7 @@ fi
 
 git config aapp.issueId 3
 sed -i 's/| Defect 4 shows. |/| Defect 4 shows, reworded. |/' .plans/ISSUES.md
-out="$(aapp refine issues "reword 4" 2>&1)"; rc=$?
+out="$(aapp issue commit "reword 4" 2>&1)"; rc=$?
 git config aapp.issueId 12
 if [ "$rc" -eq 0 ] && [ -z "$(git -C .plans status --porcelain)" ]; then
   ok "test_no_counter_check"
@@ -106,7 +106,7 @@ echo "== description and notes =="
 answer '{"status": "declined"}'; reset_log
 out="$(aapp issue log Medium CORE "Sync loses a record" file src/c.sh note "Seen on host db-7: record 4411 came back empty." 2>&1)"; rc=$?
 N="$(git config aapp.issueId)"; N=$((N - 1))
-out2="$(aapp refine issues "a clue for $N" note "$N" "Only after a restart." 2>&1)"; rc2=$?
+out2="$(aapp issue note "$N" "Only after a restart." 2>&1)"; rc2=$?
 s="$(store)"
 if [ "$rc" -eq 0 ] && [ "$rc2" -eq 0 ] && [ -n "$s" ] && grep -qF "## #$N" "$s" && grep -qF '### description' "$s" && grep -qF 'record 4411 came back empty.' "$s" && \
    grep -qE "^### note $(date +%Y)-[0-9]{2}-[0-9]{2} .+" "$s" && grep -qF 'Only after a restart.' "$s" && \
@@ -229,7 +229,7 @@ reset_log; answer '{"status": "ok", "id": "#70"}'
 aapp issue log Low CLI "$long" file src/a.sh >/dev/null 2>&1
 aapp issue log Enormous CLI "Bad severity" file src/a.sh >/dev/null 2>&1; rb=$?
 sed -i 's/^| #5 | `Low` |/| #5 |/' .plans/ISSUES.md
-aapp refine issues "a broken table" >/dev/null 2>&1; rr=$?
+aapp issue commit "a broken table" >/dev/null 2>&1; rr=$?
 git -C .plans checkout -q -- ISSUES.md
 if [ "$(calls)" = "0" ] && [ "$rb" -ne 0 ] && [ "$rr" -ne 0 ] && ! has_row 70; then
   ok "test_refused_row_never_sent"
@@ -287,7 +287,7 @@ falls_back() {
   o="$("$@" 2>&1)"; r=$?
   if [ "$r" -ne 0 ] || ! echo "$o" | grep -qF "aapp-issue-tracker"; then fb="$fb $label(rc=$r: $(echo "$o" | head -n 2 | tr '\n' ' '))"; fi
 }
-falls_back refine aapp refine issues "a clue for 5" note 5 "Something."
+falls_back note aapp issue note 5 "Something."
 falls_back fix aapp issue fix 5
 falls_back fix-abort aapp issue fix 5 abort
 falls_back abort aapp issue abort 6 reason "Withdrawn anyway"

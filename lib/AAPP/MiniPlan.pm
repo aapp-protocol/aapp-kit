@@ -6,12 +6,18 @@ use utf8;
 use 5.026;
 
 use File::Basename ();
-use File::Temp     ();
 use AAPP::Config ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
 use AAPP::Logger ();
 use AAPP::Paths  ();
 use AAPP::State  ();
+use AAPP::Git           ();
+use AAPP::Git::Refs     ();
+use AAPP::Git::History  ();
+use AAPP::Git::Index    ();
+use AAPP::Git::Tree     ();
+use AAPP::Git::Worktree ();
+use AAPP::Git::Remote   ();
 
 # The hooks read mini plans on every call; the modules only landing needs (AAPP::Plan, AAPP::Rebase,
 # AAPP::CommitEngine) are loaded by the subs that use them.
@@ -193,18 +199,17 @@ sub worktree
         return;
     }
     my $wt = AAPP::Paths::resolve()->{primary_root} . "/$m->{wt_rel}";
-    if ( -e $wt || AAPP::State::ref_exists("refs/heads/$m->{branch}") ) {
+    if ( -e $wt || ( AAPP::Git::Refs::ref_exists("refs/heads/$m->{branch}") )[1] ) {
         AAPP::Logger::print_msg( 'ERROR', "$m->{wt_rel} or branch $m->{branch} already exists." );
         return;
     }
-    my ($added) = AAPP::Paths::git_capture( 'worktree', 'add', '-q', '--no-track', '-b', $m->{branch}, $wt, $ref );
-    if ( !$added ) {
-        AAPP::Logger::print_msg( 'ERROR', "Could not add $m->{wt_rel} on $m->{branch}." );
+    my ($added) = AAPP::Git::Worktree::worktree_add( $wt, $m->{branch}, { base => $ref } );
+    if ( $added != RETURN_OK ) {
+        AAPP::Logger::print_msg( 'ERROR', "Could not add $m->{wt_rel} on $m->{branch}: " . AAPP::Git::last_error() );
         return;
     }
     if ( AAPP::Plan::link_kit( $wt, $label, $from ) != RETURN_OK ) {
-        AAPP::Paths::git_capture( 'worktree', 'remove', '--force', $wt );
-        AAPP::Paths::git_capture( 'branch', '-D', $m->{branch} );
+        drop_worktree( $wt, $m->{branch} );
         return;
     }
     return $wt;
@@ -223,8 +228,7 @@ sub open_plan
         return;
     }
     my $mp = "$plans/$m->{file_rel}";
-    my ( undef, $short ) = AAPP::Paths::git_capture( 'rev-parse', '--short', $m->{branch} );
-    chomp($short);
+    my ( undef, $short ) = AAPP::Git::Refs::short( $m->{branch} );
     my $buf = AAPP::Paths::buffer_path($wt) // "$wt/.git/aapp_active_plan";
     my $ok = write_file( $mp, $head, $note, @entries ) == RETURN_OK
         && AAPP::Plan::write_plan_field( $mp, 'Base', "`$short` ($from)", 'Status' ) == RETURN_OK
@@ -248,10 +252,12 @@ sub drop_worktree
     foreach my $l (qw(.githooks .agents .plans .claude)) {
         unlink("$wt/$l") if -l "$wt/$l";
     }
-    if ( !( AAPP::Paths::git_capture( 'worktree', 'remove', '--force', $wt ) )[0] ) {
+    my ($removed) = AAPP::Git::Worktree::worktree_remove( $wt, { force => 1 } );
+    if ( $removed != RETURN_OK ) {
         AAPP::Logger::print_msg( 'WARN', "Could not remove $wt; remove it with 'git worktree remove --force $wt'." );
     }
-    if ( !( AAPP::Paths::git_capture( 'branch', '-D', $branch ) )[0] ) {
+    my ($deleted) = AAPP::Git::Refs::branch_delete($branch);
+    if ( $deleted != RETURN_OK ) {
         AAPP::Logger::print_msg( 'WARN', "Could not delete $branch; delete it with 'git branch -D $branch'." );
     }
     return RETURN_OK;
@@ -289,13 +295,12 @@ sub changes
     if ( !defined $bref || !-d $wt ) {
         return ();
     }
-    my ( $ok, $mb ) = AAPP::Paths::git_capture( 'merge-base', $bref, $br );
-    if ( !$ok ) {
+    my ( $ok, $mb ) = AAPP::Git::History::merge_base( $bref, $br );
+    if ( $ok != RETURN_OK ) {
         return ();
     }
-    chomp $mb;
-    my ( undef, $names ) = AAPP::Paths::git_capture( 'diff', '--name-only', $mb, $br );
-    return ( $wt, $br, $mb, grep { $_ ne '' && !m{(?:^|/)CHANGELOG\.md$} } split( /\n/, $names ) );
+    my ( undef, $names ) = AAPP::Git::Index::diff_paths( $mb, $br );
+    return ( $wt, $br, $mb, grep { !m{(?:^|/)CHANGELOG\.md$} } @{$names} );
 }
 
 # Usage     : my @undeclared = undeclared($mini_plan, $target_branch, @also_known)
@@ -321,31 +326,28 @@ sub squash
 {
     my ( $m, $mp, $wt, $br, $ref, $subject, $entry ) = @_;
     require AAPP::Plan;
-    my ( undef, $count ) = AAPP::Paths::git_capture( 'rev-list', '--count', "$ref..$br" );
-    if ( ( $count // 0 ) <= 1 ) {
+    my ( undef, $count ) = AAPP::Git::History::count("$ref..$br");
+    if ( $count <= 1 ) {
         return ( RETURN_OK, undef );
     }
-    my ( undef, $tip )  = AAPP::Paths::git_capture( 'rev-parse', $br );
-    my ( undef, $base ) = AAPP::Paths::git_capture( 'rev-parse', $ref );
-    my ( undef, $subs ) = AAPP::Paths::git_capture( 'log', '--reverse', '--format=- %s', "$ref..$br" );
-    my ( undef, $body ) = AAPP::Paths::git_capture( 'log', '-1', '--format=%B', $br );
-    chomp( $tip, $base );
+    my ( undef, $tip )  = AAPP::Git::Refs::rev($br);
+    my ( undef, $base ) = AAPP::Git::Refs::rev($ref);
+    my ( undef, $subs ) = AAPP::Git::History::log_lines( { range => "$ref..$br", format => '- %s', reverse => 1 } );
+    my ( undef, $body ) = AAPP::Git::History::message($br);
     my @trailers = grep {/^AI-(?:Agent|Vendor|Model):/} split( /\n/, $body );
-    my $msg = File::Temp->new();
-    binmode( $msg, ':encoding(UTF-8)' );
-    print {$msg} "$subject\n\n$entry\n\n$subs\n" . join( '', map {"$_\n"} @trailers );
-    close($msg);
-    my ( undef, $sign ) = AAPP::Paths::git_capture( 'config', '--type=bool', '--get', 'commit.gpgsign' );
-    my ( $ok, $new ) = AAPP::Paths::git_capture( 'commit-tree', ( ( $sign // '' ) =~ /true/ ? '-S' : () ), "$tip^{tree}", '-p', $base, '-F', $msg->filename );
-    chomp($new);
-    if ( !$ok || $new eq '' || !( AAPP::Paths::git_capture( '-C', $wt, 'reset', '-q', '--soft', $new ) )[0] ) {
-        AAPP::Paths::git_capture( '-C', $wt, 'reset', '-q', '--soft', $tip );
-        AAPP::Logger::print_msg( 'ERROR', "$m->{label}'s $m->{what} could not be squashed into one commit; $m->{branch} is as it was and $m->{label} stays open." );
+    my $message  = "$subject\n\n$entry\n\n" . join( '', map {"$_\n"} @{$subs} ) . "\n" . join( '', map {"$_\n"} @trailers );
+    my ( undef, $sign ) = AAPP::Config::get_bool( 'commit.gpgsign', 0 );
+    my ( $ok, $new ) = AAPP::Git::Index::commit_tree( "$tip^{tree}", [$base], $message, { sign => $sign } );
+    my ($moved) = $ok == RETURN_OK ? AAPP::Git::Tree::reset_soft( $new, { dir => $wt } ) : (RETURN_FAIL);
+    if ( $moved != RETURN_OK ) {
+        my $why = AAPP::Git::last_error();
+        my ($back) = AAPP::Git::Tree::reset_soft( $tip, { dir => $wt } );
+        AAPP::Logger::print_msg( 'ERROR', "$m->{label}'s $m->{what} could not be squashed into one commit ($why); "
+            . ( $back == RETURN_OK ? "$m->{branch} is as it was" : "$m->{branch} could not be put back to $tip" ) . " and $m->{label} stays open." );
         return (RETURN_FAIL);
     }
     AAPP::Plan::carry_notes( $tip, $base, $new );
-    my ( undef, $short ) = AAPP::Paths::git_capture( 'rev-parse', '--short', $new );
-    chomp $short;
+    my ( undef, $short ) = AAPP::Git::Refs::short($new);
     AAPP::Logger::print_msg( 'NOTICE', "$m->{label}'s $m->{what} is one commit now ($short)." );
     return ( RETURN_OK, $tip );
 }
@@ -368,8 +370,8 @@ sub land
         AAPP::Logger::print_msg( 'ERROR', "'" . ( $fb // '' ) . "', the branch $m->{label}'s $m->{what} was cut from, no longer exists; the $m->{what} stays on $br in $m->{wt_rel}." );
         return (RETURN_FAIL);
     }
-    my ( undef, $dirty ) = AAPP::Paths::git_capture( '-C', $wt, 'status', '--porcelain', '--untracked-files=no' );
-    if ( ( $dirty // '' ) ne '' ) {
+    my ( undef, $dirty ) = AAPP::Git::Index::has_changes( { dir => $wt, untracked => 0 } );
+    if ($dirty) {
         AAPP::Logger::print_msg( 'ERROR', "$m->{wt_rel} has uncommitted changes; commit them with 'aapp commit' there first." );
         return (RETURN_FAIL);
     }
@@ -389,12 +391,11 @@ sub _land_locked
     my ( $m, $mp, $wt, $br, $fb, $ref, $subject, $entry ) = @_;
     my $holder = AAPP::Plan::branch_worktree($fb);
     if ( defined $holder ) {
-        my ( undef, $mb ) = AAPP::Paths::git_capture( 'merge-base', $ref, $br );
-        chomp $mb;
-        my ( undef, $fixed ) = AAPP::Paths::git_capture( 'diff', '--name-only', $mb, $br );
-        my @fixed = grep { $_ ne '' } split( /\n/, $fixed );
-        my ( undef, $busy ) = @fixed ? AAPP::Paths::git_capture( '-C', $holder, 'status', '--porcelain', '--', @fixed ) : ( 0, '' );
-        my @busy = map { substr( $_, 3 ) } grep { $_ ne '' } split( /\n/, $busy // '' );
+        my ( undef, $mb )    = AAPP::Git::History::merge_base( $ref, $br );
+        my ( undef, $fixed ) = AAPP::Git::Index::diff_paths( $mb, $br );
+        my @fixed = @{$fixed};
+        my ( undef, $busy ) = @fixed ? AAPP::Git::Index::status( { dir => $holder, paths => \@fixed } ) : ( RETURN_OK, [] );
+        my @busy = map { $_->{path} } @{$busy};
         if (@busy) {
             AAPP::Logger::print_msg( 'ERROR', "@busy has uncommitted changes in $holder, where $fb is checked out; $m->{label}'s $m->{what} cannot land there. "
                 . "Commit or set that work aside, then '$m->{retry}' again. The $m->{what} stays in $m->{wt_rel}." );
@@ -410,15 +411,16 @@ sub _land_locked
         return (RETURN_FAIL);
     }
     my ($moved) = defined $holder
-        ? AAPP::Paths::git_capture( '-C', $holder, 'merge', '-q', '--ff-only', $br )
-        : AAPP::Paths::git_capture( 'fetch', '-q', '.', "$br:$fb" );
-    if ( !$moved ) {
-        AAPP::Paths::git_capture( '-C', $wt, 'reset', '-q', '--soft', $old ) if defined $old;
-        AAPP::Logger::print_msg( 'ERROR', "Could not fast-forward $fb to $m->{branch}" . ( defined $holder ? " in $holder." : '.' ) );
+        ? AAPP::Git::Tree::merge( $br, { ff_only => 1, dir => $holder } )
+        : AAPP::Git::Remote::fetch( '.', ["$br:$fb"] );
+    if ( $moved != RETURN_OK ) {
+        my $why = AAPP::Git::last_error();
+        my ($back) = defined $old ? AAPP::Git::Tree::reset_soft( $old, { dir => $wt } ) : (RETURN_OK);
+        AAPP::Logger::print_msg( 'ERROR', "Could not fast-forward $fb to $m->{branch}" . ( defined $holder ? " in $holder" : '' ) . ": $why" );
+        AAPP::Logger::print_msg( 'WARN', "$m->{branch} could not be put back to $old." ) if $back != RETURN_OK;
         return (RETURN_FAIL);
     }
-    my ( undef, $sha ) = AAPP::Paths::git_capture( 'rev-parse', '--short', $fb );
-    chomp $sha;
+    my ( undef, $sha ) = AAPP::Git::Refs::short($fb);
     drop_worktree( $wt, $br );
     AAPP::Logger::print_msg( 'NOTICE', "$m->{label} landed on $fb ($sha)." );
     return ( RETURN_OK, $sha );

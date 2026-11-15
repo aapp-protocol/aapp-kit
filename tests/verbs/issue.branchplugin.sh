@@ -118,7 +118,7 @@ head0="$(git -C .plans rev-parse HEAD)"; fails=""
 refused() {
   local o r; o="$(aapp issue fix 4 2>&1)"; r=$?
   if [ "$r" -ne 0 ] && nothing_opened 4 && [ "$(git -C .plans rev-parse HEAD)" = "$head0" ] && [ -z "$(cell 4)" ] && \
-     [ -z "$(git -C .plans status --porcelain)" ] && echo "$o" | grep -qF 'aapp refine issues "<msg>" branch 4 <name>'; then return 0; fi
+     [ -z "$(git -C .plans status --porcelain)" ] && echo "$o" | grep -qF 'aapp issue branch 4 <name>'; then return 0; fi
   fails="$fails $1(rc=$r: $o)"; aapp issue fix 4 abort >/dev/null 2>&1; return 0
 }
 answer '{"status": "failed"}';                 refused failed
@@ -142,7 +142,7 @@ fi
 
 echo "== when it is not asked =="
 answer '{"status": "ok", "branch": "modx"}'
-aapp refine issues "5 belongs to core" branch 5 core >/dev/null 2>&1
+aapp issue branch 5 core >/dev/null 2>&1
 reset_calls
 out="$(aapp issue fix 5 2>&1)"; rc=$?
 named=0; [ "$rc" -eq 0 ] && opened_from 5 core && [ "$(calls)" = "0" ] && named=1
@@ -244,7 +244,7 @@ fix_on_develop() {
 # The feature branch has work of its own, so taking develop in is a real merge.
 git worktree add -q "$R/g-feat" feature/grp && echo "f=group" > "$R/g-feat/src/f.sh" && git -C "$R/g-feat" commit -qam "group work on f" --no-verify
 git worktree remove "$R/g-feat"
-aapp refine "$M" blocked 1 >/dev/null 2>&1
+aapp plan block "$M" 1 >/dev/null 2>&1
 fix_on_develop 1 a; FIX1="$(git rev-parse HEAD)"
 out="$(aapp issue close 1 2>&1)"; rc=$?
 if [ "$rc" -eq 0 ] && git merge-base --is-ancestor "$FIX1" feature/grp && [ "$(git rev-list --merges --count develop..feature/grp)" = "1" ] && \
@@ -258,7 +258,7 @@ fi
 D="P-$(git config aapp.planId)"; aapp draft promo issue 4 >/dev/null 2>&1; df="$(pf "$D")"
 sed -i -E "s|src/path/to/file\.ext|src/d.sh|g; /src\/path\/to\/new_file\.ext/d" "$df"; resolve_q "$df"
 git -C .plans commit -qam "prep $D" >/dev/null 2>&1; aapp freeze-start "$D" >/dev/null 2>&1
-aapp refine "$M" blocked 4 >/dev/null 2>&1
+aapp plan block "$M" 4 >/dev/null 2>&1
 ( cd "$R/g/.workspace/P${D#P-}" && echo "d=fixed" > src/d.sh && git add src/d.sh && aapp commit "fix: d by plan" >/dev/null 2>&1 )
 out="$(aapp done "$D" 2>&1)"; rc=$?
 if [ "$rc" -eq 0 ] && [ "$(git show feature/grp:src/d.sh 2>/dev/null)" = "d=fixed" ] && ! grep -q '^\* \*\*Blocked On:\*\*' "$(pf "$M")"; then
@@ -270,7 +270,7 @@ fi
 # A plan whose parent is a branch the team owns (modx): its Base names it.
 T="$(plan team-plan t)"; tf="$(pf "$T")"
 sed -i -E "s|^\* \*\*Base:\*\*.*|* **Base:** \`$(git rev-parse --short modx)\` (modx)|" "$tf"; git -C .plans commit -qam "base $T" >/dev/null 2>&1
-aapp refine "$T" blocked 2 >/dev/null 2>&1
+aapp plan block "$T" 2 >/dev/null 2>&1
 modx0="$(git rev-parse modx)"
 fix_on_develop 2 b
 out="$(aapp issue close 2 2>&1)"; rc=$?
@@ -281,8 +281,8 @@ else
 fi
 
 # A fix on core, which is not the group's parent (develop).
-aapp refine issues "3 on core" branch 3 core >/dev/null 2>&1
-aapp refine "$M" blocked 3 >/dev/null 2>&1
+aapp issue branch 3 core >/dev/null 2>&1
+aapp plan block "$M" 3 >/dev/null 2>&1
 aapp issue fix 3 >/dev/null 2>&1
 ( cd "$R/g/.workspace/fix-3" && echo "c=fixed" > src/c.sh && git add src/c.sh && aapp commit "fix: c (#3)" changelog "c fixed" >/dev/null 2>&1 )
 fb0="$(git rev-parse feature/grp)"
@@ -296,7 +296,7 @@ fi
 # The feature branch and develop change the same line: the merge cannot be made.
 git worktree add -q "$R/g-feat" feature/grp && echo "e=group" > "$R/g-feat/src/e.sh" && git -C "$R/g-feat" commit -qam "group work on e" --no-verify
 git worktree remove "$R/g-feat"
-aapp refine "$M" blocked 5 >/dev/null 2>&1
+aapp plan block "$M" 5 >/dev/null 2>&1
 fix_on_develop 5 e
 fb0="$(git rev-parse feature/grp)"
 out="$(aapp issue close 5 2>&1)"; rc=$?
