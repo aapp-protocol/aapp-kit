@@ -61,6 +61,7 @@ It is the port's one leftover list: a leftover found while working another membe
 - `lib/docs/verbs/plan.md` takes the contracts of the moved verbs (`draft.md`, `tdd.md`, `freeze.md`, `start.md`, `freeze-start.md`, `done.md`, `active.md`, `plan-status.md`), once their bash suites are gone (P-125); the eight files and their `lib/verbs.tsv` rows are deleted (P-119 §2.6).
 - `tests/verbs/done.sh::test_matrix_row_removed_exactly` checks the archive, not the board; its line leaves with the suite.
 - Contract lines that name retired bash words: `lib/docs/core/integrate.md` (`test_named_lock_acquire_and_release` checks `AAPP::Paths::lock_acquire` and `lock_release`, not `aapp_lock_acquire`), `lib/docs/verbs/issue.md` (the plugin-failure line and `test_refine_sets_branch` name `aapp issue branch <num> <name>`).
+- The `done` part of `plan.md` says what `done <id>` does with no token: it archives and keeps the branch, integration being chosen per plan; `integrate` with no strategy takes `aapp.integrate` (`squash` when unset or `manual`); `aapp.integrate` set to a strategy makes `done <id>` integrate every time.
 
 ### 2.2 `refine` in messages
 - Messages that tell the user to run `aapp refine` name its successor word instead: `lib/AAPP/GroupDocs.pm`, `lib/AAPP/Hooks/PostRewrite.pm`, `lib/AAPP/Issue.pm`, `lib/AAPP/Runner/Issue/Close.pm`, `lib/AAPP/Plan.pm`; comments in `lib/AAPP/Health.pm` and `lib/AAPP/TestRepo.pm` follow.
