@@ -300,6 +300,6 @@ When implementing `t/verb/plan/*.t`, follow this four-layer order to avoid dupli
 - [x] F5: Remove duplicate dead sub and redefine glob block in t/verb/issue.t
 - [x] F7: Check src/extra.py and run first commit through commit_with_hooks in t/verb/commit.t
 - [x] F3: Updated all stale t/test-run and tests/verbs references across docs, comments, .agents, verb_contracts.t, R215-R252, and P-111 Architecture & Codemap (D37)
-- [ ] F8: Added D38 and D39 to P-111 for ARCHITECTURE.md (P-34) and CODEMAP.md (Verb Behaviour Contracts & Unified Test Runner) in 7a61d04d
-- [ ] F9: Audited all 7 verb test files against contracts; strengthened thin tests in issue.t, offline.t, and commit.t in 569b383a
-- [ ] F10: Wired real pre-commit hook across all 5 P-130 amendment tests and added pre-commit WriteGuard hold check in test_amend_commit_for_itself in 569b383a
+- [x] F8: Added D38 and D39 to P-111 for ARCHITECTURE.md (P-34) and CODEMAP.md (Verb Behaviour Contracts & Unified Test Runner) in 7a61d04d
+- [x] F9: Audited all 7 verb test files against contracts; strengthened thin tests in issue.t, offline.t, and commit.t in 569b383a
+- [x] F10: Wired real pre-commit hook across all 5 P-130 amendment tests and added pre-commit WriteGuard hold check in test_amend_commit_for_itself in 569b383a
