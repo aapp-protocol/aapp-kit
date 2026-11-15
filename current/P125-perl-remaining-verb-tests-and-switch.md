@@ -282,4 +282,5 @@ When implementing `t/verb/plan/*.t`, follow this four-layer order to avoid dupli
    - `amend` (`approve ... land now`): creates `.workspace/amend-P<ledger>-R<n>` worktree + branch and enforces the `aapp commit ... amendment <n>` lease.
    - `rebase`: `AAPP::Rebase` stash under `refs/aapp/stash/<id>`, `git rebase` onto Base, and conflict pause/resume.
 - **F1** 2026-11-15 · Claude Code · `main.py` (outside targets: needs an amendment) · Stray commit 6ac1417b 'initial commit' (adds main.py with print('hello'), no AI trailers) sits in the plan branch below f75cc766: the init_project fixture shape (lib/AAPP/Tests.pm init_project, t/core/release.t) ran in the real worktree. Drop it from the branch and find which run escaped its sandbox. — open
+- **F2** 2026-11-15 · Claude Code · `lib/AAPP/Hooks/PreCommitDevelop.pm` (outside targets: needs an amendment) · PreCommitDevelop still runs tests/verb_contracts_test.sh (deleted here) and matches tests/verbs/ paths: after 'aapp develop' every kit commit touching lib/docs, t/core or t/verb is refused with 'Contract check missing'. Point it at t/core/verb_contracts.t. — open
 
