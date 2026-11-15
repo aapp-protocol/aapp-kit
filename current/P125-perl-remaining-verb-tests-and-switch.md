@@ -195,6 +195,19 @@ Reference audit of the remaining bash suites (`tests/verb_contracts_test.sh`, `t
 
 > **Note:** `tests/verbs/matrix.sh`, `tests/verbs/refine.sh` (deleted by P-160), and `tests/verbs/plan.sh` (already ported to `t/verb/plan.t`) are excluded from the bash-rewrite backlog; surviving `refine` plan-word behaviours map to `t/verb/plan/*.t` below.
 
+### 7.0 Mapping to the Three Test Kinds (§2.1)
+
+When translating the columns below into Phase 1 inventory and Phase 2 Perl tests, map each legacy class to the three test kinds of §2.1 rather than recreating per-test git repos:
+
+| §7 Column | Target §2.1 Kind | Phase 1 / Phase 2 Translation Rule |
+| :--- | :--- | :--- |
+| **Text (In-Process)** | **Kind 1 (Kit logic)** | Call Perl module functions directly on fixture text, temp files, or config values; zero git calls. |
+| **Text + Git State** | **Kind 1 (Kit logic)** | Pass the git answer (staged paths, branch/worktree state, config) as input where separated by P-160; otherwise read once from a shared fixture repo without committing. |
+| **Incidental Commit** | **Kind 1** or **Kind 3** | Drop the commit entirely where text/file assertions answer; for full-verb commit verification, chain sequentially on a shared fixture (§7.3) or fold into a lane's Kind 3 flow. |
+| **Git Movement / E2E** | **Kind 3 (End-to-end)** | Keep only genuine branch/worktree/stash/rebase/remote movements and real-hook checks (`commit_with_hooks` if §2.1a spike pays off), grouped into one chain per lane + one real-hook commit per worktree kind. |
+| **Plugin / Child Proc** | **Kind 1 / §2.2** | Feed mock JSON envelopes to handlers/runners and assert the JSON reaction and kit state without a repository, except in Kind 3 flows. |
+| *(Git wrapper checks)* | **Kind 2 (Git contract)** | **None added in P-125** — `AAPP::Git` is already covered in `t/core/git/*.t` (P-160). |
+
 ### 7.1 Remaining Verb & Contract Suites (from `tests/`)
 
 | Source Suite | Target File | Total | Text (In-Process) | Text + Git State | Incidental Commit | Git Movement / E2E | Plugin / Child Proc | Implementation & Contract Notes |
