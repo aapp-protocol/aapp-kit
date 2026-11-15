@@ -12,7 +12,7 @@
 * **Base:** `ab714143` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P125 (plan/P125-perl-remaining-verb-tests-and-switch)
 * **Group:** P-111
-* **Commits:** `f75cc766` (plan/P125-perl-remaining-verb-tests-and-switch)
+* **Commits:** `f75cc766` (plan/P125-perl-remaining-verb-tests-and-switch), `59afa5a6` (plan/P125-perl-remaining-verb-tests-and-switch)
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -87,7 +87,7 @@
 - [x] Task 1.2: The hook spike (§2.1a): `commit_with_hooks` with its test in `t/core/test_engine.t` and line in `lib/docs/core/test_engine.md`; `t/core/pre-commit.t` switched; wall, CPU and processes of that file before and after (targeting the ~170 ms/commit compile tax; verify `perl_call` fork keeps `Paths::resolve`/`Config`/git caches isolated); kept or removed by the result.
 
 ### Phase 2: Tests
-- [ ] Task 2.1: The ten plan words (`t/verb/plan/<word>.t`), following §7.3's four-layer order and shared-fixture chaining (`commit.t` tests `edit_commit` once; non-flow repos set up without `.githooks` wired so setup/incidental commits skip hook processes without needing `--no-verify`).
+- [x] Task 2.1: The ten plan words (`t/verb/plan/<word>.t`), following §7.3's four-layer order and shared-fixture chaining (`commit.t` tests `edit_commit` once; non-flow repos set up without `.githooks` wired so setup/incidental commits skip hook processes without needing `--no-verify`).
 - [ ] Task 2.2: `issue` and its parts (non-flow repos set up without `.githooks` wired; hook-checked commits go through `commit_with_hooks` or Kind 1).
 - [ ] Task 2.3: `offline`, `commit` (with P-130's checks), `note`, `ai`, `companion` (non-flow repos set up without `.githooks` wired; hook-checked commits go through `commit_with_hooks`).
 - [ ] Task 2.4: The end-to-end flows (§2.1.3) in repos **with** real `.githooks` wired, including one real-hook commit per worktree kind (`main`, plan worktree, `.plans`) to verify wrapper wiring.
