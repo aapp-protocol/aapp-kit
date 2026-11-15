@@ -8,11 +8,11 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `9d8f279c` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P161 (plan/P161-agent-rules-and-principles)
 * **Group:** P-111
-* **Commits:** `52e7ea19` (plan/P161-agent-rules-and-principles), `d78b71b8` (plan/P161-agent-rules-and-principles), `daa56dd7` (plan/P161-agent-rules-and-principles), `c724d959` (plan/P161-agent-rules-and-principles)
+* **Commits:** `ab714143` (feature/perl-port-of-the-kit)
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -122,6 +122,7 @@ Add concise, non-duplicative rules inside the `AAPP-PROTOCOL` block covering:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-15:** Plan implementation completed and archived to done/.
 * **2026-11-15:** Plan frozen and activated into ⚡ In Development via freeze-start.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-15:** Drafted in group `P-111` to codify shared agent rules in `templates/AGENTS.md` and `.agents/PROJECT.MD`.
