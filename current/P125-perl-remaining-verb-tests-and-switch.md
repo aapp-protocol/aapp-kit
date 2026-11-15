@@ -12,7 +12,7 @@
 * **Base:** `ab714143` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P125 (plan/P125-perl-remaining-verb-tests-and-switch)
 * **Group:** P-111
-* **Commits:** none
+* **Commits:** `f75cc766` (plan/P125-perl-remaining-verb-tests-and-switch)
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -83,8 +83,8 @@
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Inventory
-- [ ] Task 1.1: Per bash suite and per plan word: each contract line, its kind (§2.1), its fixture text or flow step; kept in `.plans/pickup/`, reviewed by the user before any test file (start from §7: push `TEXT`, `TEXT + git state`, and incidental `COMMIT` cases to Kind 1 wherever text/paths answer).
-- [ ] Task 1.2: The hook spike (§2.1a): `commit_with_hooks` with its test in `t/core/test_engine.t` and line in `lib/docs/core/test_engine.md`; `t/core/pre-commit.t` switched; wall, CPU and processes of that file before and after (targeting the ~170 ms/commit compile tax; verify `perl_call` fork keeps `Paths::resolve`/`Config`/git caches isolated); kept or removed by the result.
+- [x] Task 1.1: Per bash suite and per plan word: each contract line, its kind (§2.1), its fixture text or flow step; kept in `.plans/pickup/`, reviewed by the user before any test file (start from §7: push `TEXT`, `TEXT + git state`, and incidental `COMMIT` cases to Kind 1 wherever text/paths answer).
+- [x] Task 1.2: The hook spike (§2.1a): `commit_with_hooks` with its test in `t/core/test_engine.t` and line in `lib/docs/core/test_engine.md`; `t/core/pre-commit.t` switched; wall, CPU and processes of that file before and after (targeting the ~170 ms/commit compile tax; verify `perl_call` fork keeps `Paths::resolve`/`Config`/git caches isolated); kept or removed by the result.
 
 ### Phase 2: Tests
 - [ ] Task 2.1: The ten plan words (`t/verb/plan/<word>.t`), following §7.3's four-layer order and shared-fixture chaining (`commit.t` tests `edit_commit` once; non-flow repos set up without `.githooks` wired so setup/incidental commits skip hook processes without needing `--no-verify`).
@@ -179,6 +179,7 @@
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-15:** Hook spike (Task 1.2) kept: `t/core/pre-commit.t` (38/38) under `strace` dropped from `26.1s wall / 18.5s cpu` (`8.80s user`, 2,066 forks) to `23.7s wall / 16.2s cpu` (`5.93s user`, 2,092 forks; `-33%` user CPU, `11.2s wall / 11.6s cpu` un-traced).
 * **2026-11-15:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-11-15:** After P-160: the bash-sourcing checks call Perl (DEV-4); P-160's measurement; git contract in `t/core/git/*.t`; no commit where text answers; the hook spike (§2.1a, Task 1.2); real-hook commits per worktree kind; Q2–Q4 answered.
 * **2026-11-14:** Q1 answered (P-160 deletes `refine.sh`, `matrix.sh`); takes the three bash-sourcing checks P-160 drops.
