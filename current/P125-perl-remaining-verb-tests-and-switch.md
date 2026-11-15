@@ -290,7 +290,7 @@ When implementing `t/verb/plan/*.t`, follow this four-layer order to avoid dupli
 - **F7** 2026-11-15 · Claude Code · `t/verb/commit.t` · commit.t runs hookless and never uses commit_with_hooks (no new test file does; Tasks 2.2/2.3 say hook-checked commits go through it), so P-130's hook-enforced clauses pass without the hooks running: e.g. test_amend_commit_for_itself never checks the amendment holds src/extra.py, and 'the plan's own first commit still passes' is checked with pre-commit off. — done
 
 ## 🧩 8. Review Fixes
-- [ ] F1: Drop stray commit 6ac1417b (main.py) via git rebase --onto ab714143 6ac1417b; PostRewrite updated P-125 Commits
+- [x] F1: Drop stray commit 6ac1417b (main.py) via git rebase --onto ab714143 6ac1417b; PostRewrite updated P-125 Commits
 - [x] F2: Point PreCommitDevelop to t/core/verb_contracts.t and t/verb/ (R215)
 - [x] F6: Verify worker process termination and temp dir cleanup after TERM in test_interrupt_cleans_up
 - [x] F4: Complete all contract clauses in 5 ported tests in t/verb/issue.t
