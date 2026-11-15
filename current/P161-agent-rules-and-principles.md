@@ -8,8 +8,9 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** 🟣 Under Review
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `9d8f279c` (feature/perl-port-of-the-kit)
+* **Worktree:** .workspace/P161 (plan/P161-agent-rules-and-principles)
 * **Group:** P-111
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -121,6 +122,7 @@ Add concise, non-duplicative rules inside the `AAPP-PROTOCOL` block covering:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-15:** Plan frozen and activated into ⚡ In Development via freeze-start.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-15:** Drafted in group `P-111` to codify shared agent rules in `templates/AGENTS.md` and `.agents/PROJECT.MD`.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
