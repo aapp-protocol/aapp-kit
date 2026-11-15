@@ -2,17 +2,24 @@
 # ==============================================================================
 # Git Post-Commit Hook (Project Master Entrypoint)
 #
-# Dispatches to AAPP post-commit staged note attacher.
+# Runs no git: the AAPP hook asks git itself.
 # ==============================================================================
 set -e
-REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || true)"
-if [ -z "$REPO_ROOT" ]; then
-    exit 0
-fi
+# The AAPP hooks sit next to this wrapper (.githooks); a wrapper in the repository's own
+# .git/hooks finds them in the main checkout's .githooks, two levels up; git runs hooks at
+# the top level, so ./.githooks comes last. Worked out in the shell itself: no process starts.
+case "$0" in */*) SELF_DIR="${0%/*}" ;; *) SELF_DIR=. ;; esac
+case "$SELF_DIR" in /*) ;; *) SELF_DIR="$PWD/$SELF_DIR" ;; esac
+HOOK_DIR=""
+for d in "$SELF_DIR" "$SELF_DIR/../../.githooks" "$PWD/.githooks"; do
+    if [ -f "$d/aapp-post-commit" ]; then HOOK_DIR="$d"; break; fi
+done
 
-# 1. AAPP Post-Commit Staged Note Attacher
-if [ -f "$REPO_ROOT/.githooks/aapp-post-commit" ]; then
-    bash "$REPO_ROOT/.githooks/aapp-post-commit" "$@"
+if [ -n "$HOOK_DIR" ]; then
+    AAPP_HOOK="$HOOK_DIR/aapp-post-commit"
+    if [ -x "$AAPP_HOOK" ]; then
+        "$AAPP_HOOK" "$@" || exit 0
+    else
+        perl "$AAPP_HOOK" "$@" || exit 0
+    fi
 fi
-
-# 2. Project-Specific Checks (Add custom post-commit notifications below)

@@ -2,17 +2,24 @@
 # ==============================================================================
 # Git Post-Rewrite Hook (Project Master Entrypoint)
 #
-# Dispatches to the AAPP post-rewrite engine, which keeps the bound plan's
-# `* **Commits:**` right after a rebase or amend (P-54). Git passes `amend` or
-# `rebase` as $1 and the old/new SHA pairs on stdin.
+# Runs no git: the AAPP hook asks git itself.
 # ==============================================================================
-COMMON_DIR="$(git rev-parse --git-common-dir 2>/dev/null || echo ".git")"
-PRIMARY_ROOT="$(cd "$COMMON_DIR/.." 2>/dev/null && pwd)"
-HOOK_DIR="$PRIMARY_ROOT/.githooks"
+set -e
+# The AAPP hooks sit next to this wrapper (.githooks); a wrapper in the repository's own
+# .git/hooks finds them in the main checkout's .githooks, two levels up; git runs hooks at
+# the top level, so ./.githooks comes last. Worked out in the shell itself: no process starts.
+case "$0" in */*) SELF_DIR="${0%/*}" ;; *) SELF_DIR=. ;; esac
+case "$SELF_DIR" in /*) ;; *) SELF_DIR="$PWD/$SELF_DIR" ;; esac
+HOOK_DIR=""
+for d in "$SELF_DIR" "$SELF_DIR/../../.githooks" "$PWD/.githooks"; do
+    if [ -f "$d/aapp-post-rewrite" ]; then HOOK_DIR="$d"; break; fi
+done
 
-# 1. AAPP Post-Rewrite Engine (reads stdin)
-if [ -f "$HOOK_DIR/aapp-post-rewrite" ]; then
-    bash "$HOOK_DIR/aapp-post-rewrite" "$@"
+if [ -n "$HOOK_DIR" ]; then
+    AAPP_HOOK="$HOOK_DIR/aapp-post-rewrite"
+    if [ -x "$AAPP_HOOK" ]; then
+        "$AAPP_HOOK" "$@" || exit 0
+    else
+        perl "$AAPP_HOOK" "$@" || exit 0
+    fi
 fi
-
-# 2. Project-Specific Steps (add custom post-rewrite actions below; stdin is consumed above)

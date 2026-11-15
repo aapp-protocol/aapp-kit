@@ -3,19 +3,41 @@
 # Git Pre-Commit Hook (Project Master Entrypoint)
 #
 # Co-executes AAPP Blast Radius Engine alongside custom project checks.
+# Runs no git: the AAPP hooks ask git themselves.
 # ==============================================================================
 set -e
-REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || true)"
-if [ -z "$REPO_ROOT" ]; then
-    exit 0
-fi
+# The AAPP hooks sit next to this wrapper (.githooks); a wrapper in the repository's own
+# .git/hooks finds them in the main checkout's .githooks, two levels up; git runs hooks at
+# the top level, so ./.githooks comes last. Worked out in the shell itself: no process starts.
+case "$0" in */*) SELF_DIR="${0%/*}" ;; *) SELF_DIR=. ;; esac
+case "$SELF_DIR" in /*) ;; *) SELF_DIR="$PWD/$SELF_DIR" ;; esac
+HOOK_DIR=""
+for d in "$SELF_DIR" "$SELF_DIR/../../.githooks" "$PWD/.githooks"; do
+    if [ -f "$d/aapp-pre-commit" ]; then HOOK_DIR="$d"; break; fi
+done
 
 # 1. AAPP Blast Radius & Changelog Enforcement (must run first)
-if [ -f "$REPO_ROOT/.githooks/aapp-pre-commit" ]; then
-    bash "$REPO_ROOT/.githooks/aapp-pre-commit" || exit 1
+if [ -n "$HOOK_DIR" ]; then
+    AAPP_HOOK="$HOOK_DIR/aapp-pre-commit"
+    if [ -x "$AAPP_HOOK" ]; then
+        "$AAPP_HOOK" "$@" || exit 1
+    else
+        perl "$AAPP_HOOK" "$@" || exit 1
+    fi
 fi
+
+# >>> aapp-pre-commit-develop (P-34) >>>
+# Kit-authoring checks; the engine exists only where `aapp develop` seeded it.
+AAPP_DEV_HOOK="$HOOK_DIR/aapp-pre-commit-develop"
+if [ -n "$HOOK_DIR" ] && [ -f "$AAPP_DEV_HOOK" ]; then
+    if [ -x "$AAPP_DEV_HOOK" ]; then
+        "$AAPP_DEV_HOOK" "$@" || exit 1
+    else
+        perl "$AAPP_DEV_HOOK" "$@" || exit 1
+    fi
+fi
+# <<< aapp-pre-commit-develop (P-34) <<<
 
 # 2. Project-Specific Checks (Add your linters, tests, or scripts below)
 # e.g., perl "$REPO_ROOT/.githooks/lint.pl" || exit 1
 # e.g., npm test || exit 1
-
