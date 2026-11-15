@@ -115,7 +115,7 @@ When executing `aapp plan done <id>` (`lib/AAPP/Runner/Plan/Done.pm`):
 
 ### Phase 1: Templates & Adoption Wiring
 - [ ] Task 1.1: Author `templates/execution-invariants.md` and clean `templates/plan-template.md`.
-- [ ] Task 1.2: Update `lib/AAPP/Init.pm` (and transitional `lib/cmd_init.sh`) to seed `.agents/templates/execution-invariants.md` without overwriting existing files.
+- [ ] Task 1.2: Update `lib/AAPP/Runner/Init.pm` to seed `.agents/templates/execution-invariants.md` without overwriting existing files, and add `scratch/` to `.plans/.gitignore`.
 - [ ] Task 1.3: Update `lib/AAPP/Adoption.pm` to include `.agents/templates/*.new` in `[TEMPLATE-DRIFT]` tracking.
 
 ### Phase 2: Start & Done Lifecycle Wiring
@@ -143,6 +143,7 @@ When executing `aapp plan done <id>` (`lib/AAPP/Runner/Plan/Done.pm`):
 - [ ] `NEW FILE` -> `lib/docs/core/template_invariants.md` -> Core test contract for template invariants lifecycle.
 - [ ] `NEW FILE` -> `t/core/template_invariants.t` -> Unit and integration tests for JIT injection, drift, and stripping.
 - [ ] `templates/plan-template.md` -> Remove static execution invariants block.
+- [ ] `lib/AAPP/Runner/Init.pm` -> Seed `.agents/templates/execution-invariants.md` without overwriting and add `scratch/` to `.plans/.gitignore`.
 - [ ] `lib/AAPP/Runner/Plan/Start.pm` -> JIT injection of execution invariants at plan start.
 - [ ] `lib/AAPP/Runner/Plan/Done.pm` -> Clean stripping of protocol block before archiving to done/.
 - [ ] `lib/AAPP/Adoption.pm` -> Ensure `.agents/templates/` drift triggers `[TEMPLATE-DRIFT]`.
@@ -158,10 +159,10 @@ When executing `aapp plan done <id>` (`lib/AAPP/Runner/Plan/Done.pm`):
 ## ❓ 5. Open Questions (Optional / Gate)
 * [x] **Question 1 (Location)**: Decided with developer (2026-11-06): Located in `.agents/templates/execution-invariants.md`, keeping `.plans/` strictly reserved for planning deliverables while `.agents/` owns agent behavioral rules and templates.
 * [x] **Question 2 (Upgrade Safety)**: Decided with developer (2026-11-06): Non-destructive update writing `<file>.new` on drift and triggering `[TEMPLATE-DRIFT]` in `.plans/adoption.md`.
-* [ ] **Question 3 (`.plans/scratch/` guard & gitignore)**: `.githooks/blast-radius-guard` is currently in Out of Bounds; should `.plans/.gitignore` and `.githooks/blast-radius-guard` / `pre-commit` exemption for `.plans/scratch/` be added to this plan's scope or handled in a prerequisite plan?
+* [x] **Question 3 (`.plans/scratch/` guard & gitignore)**: Decided with developer (2026-11-15): in `P-152` scope via `lib/AAPP/Runner/Init.pm` adding `scratch/` to `.plans/.gitignore` (`.plans/` is already always-allowed in `lib/AAPP/Hooks/WriteGuard.pm`, so `.githooks/blast-radius-guard` remains untouched).
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 * **2026-11-06:** Initial blueprint drafted per developer directive: JIT injection of execution invariants at `start` from `.agents/templates/execution-invariants.md`, non-destructive `*.new` drift handling, and automatic ADR stripping at `done`.
-* **2026-11-15:** Added Invariant #9 (`Execution Scratchpad` at `.plans/scratch/<plan-id>.md` for micro-task checklists and mid-execution notes/findings) to §2.1, scratchpad cleanup at `done` to §2.4/§3, and open question 3 for `.plans/scratch/` gitignore and guard exemption.
+* **2026-11-15:** Added Invariant #9 (`Execution Scratchpad` at `.plans/scratch/<plan-id>.md` for micro-task checklists and mid-execution notes/findings) to §2.1, scratchpad cleanup at `done` to §2.4/§3, and `lib/AAPP/Runner/Init.pm` (`scratch/` in `.plans/.gitignore`) to `Task 1.2` and Target Files (Q3 resolved).
