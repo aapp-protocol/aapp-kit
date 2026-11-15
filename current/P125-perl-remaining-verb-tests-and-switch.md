@@ -12,11 +12,11 @@
 * **Base:** `ab714143` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P125 (plan/P125-perl-remaining-verb-tests-and-switch)
 * **Group:** P-111
-* **Commits:** `f75cc766` (plan/P125-perl-remaining-verb-tests-and-switch), `59afa5a6` (plan/P125-perl-remaining-verb-tests-and-switch), `f21e86a8` (plan/P125-perl-remaining-verb-tests-and-switch), `592d57d9` (plan/P125-perl-remaining-verb-tests-and-switch), `81368ad0` (plan/P125-perl-remaining-verb-tests-and-switch), `f4c80d74` (plan/P125-perl-remaining-verb-tests-and-switch), `f21ffcc1` (plan/P125-perl-remaining-verb-tests-and-switch)
+* **Commits:** `f75cc766` (plan/P125-perl-remaining-verb-tests-and-switch), `59afa5a6` (plan/P125-perl-remaining-verb-tests-and-switch), `f21e86a8` (plan/P125-perl-remaining-verb-tests-and-switch), `592d57d9` (plan/P125-perl-remaining-verb-tests-and-switch), `81368ad0` (plan/P125-perl-remaining-verb-tests-and-switch), `f4c80d74` (plan/P125-perl-remaining-verb-tests-and-switch), `f21ffcc1` (plan/P125-perl-remaining-verb-tests-and-switch), `c0238a4e` (plan/P125-perl-remaining-verb-tests-and-switch)
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
-     The pre-commit hook and write-guard read this line. A 🔷 Frozen plan is an approved backlog
+     The pre13-commit hook and write-guard read this line. A 🔷 Frozen plan is an approved backlog
      specification. A ⚡ In Development plan enforces the locked blast radius during implementation.
      A plan whose Status says BLOCKED grants no commit rights at all. A ✅ Done plan is archived in
      .plans/done/ and records terminal completion in the archive ledger. -->
