@@ -30,3 +30,4 @@
 <!-- AAPP-PROTOCOL:END -->
 
 - [ ] 2026-10-24 : Plan Shelve And Redesign : plan-shelve-and-redesign.md : after the Perl port, a break point that takes a plan out of development, frees its Target Files and keeps its work (shelve: continue later by rebase; redesign: back to Refining, work kept as a reference); design so far in `.plans/pickup/plan-shelve-and-redesign.md`.
+- [ ] 2026-11-15 : Freeze Reference Scan Into The Scratchpad :  : after P-152: freeze and start run one git grep -F over tracked files (via AAPP::Git) for each DELETE or renamed target; hits outside Target Files go into a kit-owned section of the plan's scratchpad as non-blocking notes, rewritten each run; first task measures scan time on this kit and a large repository, narrowing (PROJECT.MD dirs, config switch, timeout) only if needed; changed behaviour's tests and contracts come from PROJECT.MD's declared locations.
