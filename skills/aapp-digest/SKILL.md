@@ -51,20 +51,20 @@ Scan `.plans/current/*.md` before drafting:
    - Reword the header's `* **Changelog:**` line (pre-filled from the title) into the plan's single release note and pick its section: `Added:`, `Changed:` or `Fixed:`. `aapp commit` writes it into `CHANGELOG.md`; never edit `CHANGELOG.md` by hand for a plan.
 4. Commit the authored content (never raw git on the plans worktree):
    ```bash
-   aapp refine P-<num> "author context and blueprint"
+   aapp plan commit P-<num> "author context and blueprint"
    ```
 
 ### Step 4b: AMEND Existing Plan
 1. Fold the new requirements into the appropriate sections (*Technical Blueprint*, *Implementation Steps*, *Open Questions*, or *Blast Radius*).
 2. Append a dated entry to `## 📦 6. Change Log & Refinement History` detailing what changed and why.
-3. *If the plan was already frozen:* Changing its design or Blast Radius invalidates execution safety. Stop and obtain explicit human approval. Then set its Status to `📝 Refining` with §2/§4 untouched and commit that alone (`aapp refine <plan-id> "back to Refining for <reason>"`), make the change, and re-freeze. `aapp status` shows the board from the plan files.
+3. *If the plan was already frozen:* Changing its design or Blast Radius invalidates execution safety. Stop and obtain explicit human approval. Then set its Status to `📝 Refining` with §2/§4 untouched and commit that alone (`aapp plan commit <plan-id> "back to Refining for <reason>"`), make the change, and re-freeze. `aapp status` shows the board from the plan files.
 4. Commit the refinement (never raw git on the plans worktree):
    ```bash
-   aapp refine <plan-id> "amend with <idea>"
+   aapp plan commit <plan-id> "amend with <idea>"
    ```
 
 ### Step 5: Clean Up Pickup Queue
-If `<idea>` originated from `.plans/pickup.md`, remove **only** the digested entry from `pickup.md`. Leave every other entry in place. Commit the removal with `aapp refine pickup "digest <slug>"` (never raw git on the plans worktree).
+If `<idea>` originated from `.plans/pickup.md`, remove **only** the digested entry from `pickup.md`. Leave every other entry in place. Commit the removal with `aapp pickup commit "digest <slug>"` (never raw git on the plans worktree).
 
 ### Step 6: Report & Next Actions
 State plainly which path was taken (NEW, AMEND, or routed to `ISSUES.md`). Name the file written or modified, and explicitly list the Open Questions the user must review next.
