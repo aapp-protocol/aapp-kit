@@ -8,11 +8,11 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `c9bed988` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P160 (plan/P160-git-module)
 * **Group:** P-111
-* **Commits:** `fd452136` (plan/P160-git-module), `6a81dca8` (plan/P160-git-module), `38953bb2` (plan/P160-git-module), `cbb2cb8e` (plan/P160-git-module), `34a515b1` (plan/P160-git-module), `a16cc63a` (plan/P160-git-module), `baaa05be` (plan/P160-git-module), `fb21e1c7` (plan/P160-git-module), `223fccbd` (plan/P160-git-module), `e1c59686` (plan/P160-git-module), `16d39db9` (plan/P160-git-module), `b817ffdd` (plan/P160-git-module), `311bdd64` (plan/P160-git-module), `07784752` (plan/P160-git-module), `01b40474` (plan/P160-git-module), `04d55ef0` (plan/P160-git-module), `c835feee` (plan/P160-git-module), `f6373650` (plan/P160-git-module), `4edca597` (plan/P160-git-module), `db51aa6a` (plan/P160-git-module), `3adbcff5` (plan/P160-git-module), `a9206349` (plan/P160-git-module), `aedd0f4d` (plan/P160-git-module), `0f2446dd` (plan/P160-git-module), `a60e9ce0` (plan/P160-git-module), `ebb50509` (plan/P160-git-module), `dd27902b` (plan/P160-git-module), `072bf965` (plan/P160-git-module), `1eaec3dd` (plan/P160-git-module), `5acd4255` (plan/P160-git-module), `966f3788` (plan/P160-git-module), `c0db7b53` (plan/P160-git-module), `299fa61e` (plan/P160-git-module), `f086ceba` (plan/P160-git-module)
+* **Commits:** `9d8f279c` (feature/perl-port-of-the-kit)
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -338,6 +338,7 @@
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-15:** Plan implementation completed and archived to done/.
 * **2026-11-14 measured (Task 3.1; base `c9bed988` run again back to back on the same machine; processes = forks of the run's own tree, `strace -f`):** Perl run: base 651 tests, 266.9 s wall, 458.3 s CPU, 117.5k processes; P-160 (`966f3788`) 675 tests, 223.3 s, 393.1 s, 37.2k; after DEV-6 and the fork-free wrappers (`c0db7b53`) 30.6k processes, 225.9 s, 400.8 s. Bash suites: base 21 suites 332 tests, 75.3 s, 573.6 s, 72.4k; P-160 19 suites 289 tests, 53.0 s, 395.7 s, 17.8k. P-134's recorded 45.9k came from `/proc/stat`, which missed the plenv shim's processes. The remaining CPU is mostly module loading: about 170 ms per commit with hooks on (pre-commit 92 ms, commit-msg 33 ms, post-commit 44 ms), about 700 such commits per Perl run.
 * **2026-11-14:** Plan frozen and activated into ⚡ In Development via freeze-start.
 *Tracks how the plan evolved across sessions.*
