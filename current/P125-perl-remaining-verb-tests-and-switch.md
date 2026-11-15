@@ -81,14 +81,14 @@
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Inventory
-- [ ] Task 1.1: Per bash suite and per plan word: each contract line, its kind (§2.1), its fixture text or flow step; kept in `.plans/pickup/`, reviewed by the user before any test file.
-- [ ] Task 1.2: The hook spike (§2.1a): `commit_with_hooks` with its test in `t/core/test_engine.t` and line in `lib/docs/core/test_engine.md`; `t/core/pre-commit.t` switched; wall, CPU and processes of that file before and after; kept or removed by the result.
+- [ ] Task 1.1: Per bash suite and per plan word: each contract line, its kind (§2.1), its fixture text or flow step; kept in `.plans/pickup/`, reviewed by the user before any test file (start from §7: push `TEXT`, `TEXT + git state`, and incidental `COMMIT` cases to Kind 1 wherever text/paths answer).
+- [ ] Task 1.2: The hook spike (§2.1a): `commit_with_hooks` with its test in `t/core/test_engine.t` and line in `lib/docs/core/test_engine.md`; `t/core/pre-commit.t` switched; wall, CPU and processes of that file before and after (targeting the ~170 ms/commit compile tax; verify `perl_call` fork keeps `Paths::resolve`/`Config`/git caches isolated); kept or removed by the result.
 
 ### Phase 2: Tests
-- [ ] Task 2.1: The ten plan words (`t/verb/plan/<word>.t`).
-- [ ] Task 2.2: `issue` and its parts.
-- [ ] Task 2.3: `offline`, `commit` (with P-130's checks), `note`, `ai`, `companion`.
-- [ ] Task 2.4: The end-to-end flows (§2.1.3).
+- [ ] Task 2.1: The ten plan words (`t/verb/plan/<word>.t`), following §7.3's four-layer order and shared-fixture chaining (`commit.t` tests `edit_commit` once; setup commits that do not test hooks use `--no-verify`).
+- [ ] Task 2.2: `issue` and its parts (setup commits that do not test hooks use `--no-verify`).
+- [ ] Task 2.3: `offline`, `commit` (with P-130's checks), `note`, `ai`, `companion` (setup commits that do not test hooks use `--no-verify`).
+- [ ] Task 2.4: The end-to-end flows (§2.1.3), including one real `.githooks` commit per worktree kind (`main`, plan worktree, `.plans`) to verify wrapper wiring.
 - [ ] Task 2.5: Each bash suite deleted once its tests pass; each file measured (wall, CPU, processes).
 
 ### Phase 3: The Switch
@@ -97,8 +97,8 @@
 - [ ] Task 3.3: Delete `t/test-run`, `tests/test_helpers.sh`, `tests/verb_contracts_test.sh`; reset the gate's `TEST_CMD` and ask the user to re-register it.
 
 ### Phase 4: Verification
-- [ ] Task 4.1: `./aapp test strict quiet` green; wall, CPU and processes recorded per kind, against P-134's baseline.
-- [ ] Task 4.2: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 4.1: `./aapp test strict quiet` green; wall, CPU and processes recorded per kind, against P-134's baseline and P-160's post-refactor run (225.9 s wall, 400.8 s CPU, 30.6k processes).
+- [ ] Task 4.2: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only (including a separate issue for runtime hook lazy-loading in `PreCommit` if post-P-125 CPU still warrants it for low-resource VPS runs).
 
 ---
 
