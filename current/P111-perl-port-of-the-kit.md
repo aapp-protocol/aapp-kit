@@ -550,7 +550,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R230** 2026-11-15 · P-125 · `lib/docs/core/issue_id.md` · F3: replace deleted t/test-run Run: line with aapp test — committed
 - **R231** 2026-11-15 · P-125 · `lib/docs/core/issue_ledger.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-149 — committed
 - **R232** 2026-11-15 · P-125 · `lib/docs/core/kit_release_hook.md` · F3: replace deleted t/test-run Run: line with aapp test — committed
-- **R233** 2026-11-15 · P-125 · `lib/docs/core/miniplan.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-150 — approved (Lorand Veres)
+- **R233** 2026-11-15 · P-125 · `lib/docs/core/miniplan.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-150 — committed
 - **R234** 2026-11-15 · P-125 · `lib/docs/core/notes.md` · F3: replace deleted t/test-run Run: line with aapp test — approved (Lorand Veres)
 - **R235** 2026-11-15 · P-125 · `lib/docs/core/output_json.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-130 — approved (Lorand Veres)
 - **R236** 2026-11-15 · P-125 · `lib/docs/core/output.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-126 — approved (Lorand Veres)
