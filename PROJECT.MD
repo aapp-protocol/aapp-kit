@@ -6,12 +6,21 @@ Try to keep each rule in one place only.
 
 ---
 
+## 🎨 Design Principles
+- **One command per user action.**
+- **New verbs only for a predictable outcome or a clear noun.**
+- **Most natural implementation over least effort.**
+- **Walk the user's real flow in a test.**
+
 ## 🧭 1. Project Summary
 - **What it does:** A kit that keeps plans, agent rules and git hooks out of a project's source tree
   (orphan-branch worktrees `.plans/`, `.agents/`, `.githooks/`) and refuses agent edits and commits
   outside the files a started plan declares.
 - **Who it is for:** many adopter projects, of any stack. Never key a rule to this repository's own
   paths; split it into a universal part and a part the adopter declares.
+- **Scope & boundaries:** one shipped plugin; hard security is the deployment's job; post hooks may
+  act; `PROJECT.MD` and `CODEMAP.md` are never synced; `aapp test` runs kit suites only; `ai note` is
+  private and never pushed.
 - **Stack:** Perl 5.26+ (core modules only) and git. No build step. The kit is being ported from
   Bash (group P-111): new code is Perl in `lib/AAPP/`; verbs not yet ported stay in `lib/*.sh` until
   P-122 removes them.
@@ -40,6 +49,9 @@ Try to keep each rule in one place only.
 - **Commits:** code goes through `aapp commit` while a plan is started; every code commit adds a
   `CHANGELOG.md` line; subject ≤ 72 characters; AI commits carry emailless `AI-Agent:` /
   `AI-Vendor:` / `AI-Model:` trailers.
+- **Status matching:** match plan and issue status by name only, never by glyph.
+- **Versioning & completion:** versioning is the developer's decision (reviews never raise it); the
+  user runs `aapp done`, group members included.
 
 ## 📦 3. Libraries & Dependencies
 - **Use:** Perl 5.26+ core modules only (`Digest::SHA`, `File::Spec`, `File::Path`,
@@ -77,9 +89,11 @@ Each command's refusals and exit behaviour are in its contract (`lib/docs/verbs/
   `prove -l t/`; `aapp test strict quiet` for the bash suites. Both are green before a commit.
 - **How tests check:** kit libraries are called through `lib_call`; results are read as literal text
   (files, git, output), never through the kit's own parsers (`AAPP::JSON` may read a JSON document).
-- **Expectations:** declare failure-first tests for new behaviour (`aapp tdd`). Every daily verb and
-  core module has a contract, and every test a contract names must exist —
-  `tests/verb_contracts_test.sh` checks this.
+- **Expectations:** declare failure-first tests for new behaviour (`aapp tdd`), and watch a new
+  test fail first. Every daily verb and core module has a contract, and every test a contract names
+  must exist — `tests/verb_contracts_test.sh` checks this.
+- **Sandbox & isolation:** test copies are clones, never `rsync`/`cp`; drop `REPO_ROOT` in the
+  sandbox; set `aapp.issueFixWait` to `0`.
 
 ## 📚 6. Documentation — Where & When
 - **Users:** `README.md` (overview, install), `MANUAL.md` (full manual), `CHEATSHEET.md` (one page,
