@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #235 | `Medium` | `HOOK` | 2026-11-15 | `lib/AAPP/Hooks/PreCommit.pm` | PreCommit requires CHANGELOG.md when committing .sh hook scripts inside the .agents worktree, even though AGENTS.md forbids CHANGELOG updates for .agents/* |  | 🟡 `Incubated` |  |
 | #234 | `Low` | `PERF` | 2026-11-15 | `lib/AAPP/Hook/PreCommit.pm` | PreCommit loads all 18 hook/kit modules unconditionally on every commit (~170ms compile cost); lazy-loading modules on first use would cut commit latency on low-resource VPS hosts |  | 🟡 `Incubated` |  |
 | #233 | `Medium` | `CLI` | 2026-11-15 | `lib/AAPP/Runner/Help.pm` | aapp help <verb> prints the contract's markdown raw: every form of the verb on one line (957 characters for issue), paragraphs unwrapped and full of backticks |  | 🟡 `Incubated` |  |
 | #232 | `Low` | `DOCS` | 2026-11-15 | `.plans/release/v0.9.0/000-archive-ledger.md`, `.plans/release/v0.9.0/000-issues-archive.md` | The v0.9.0 release ledgers name six commits git no longer has (rewritten before done recorded the landed commit); planning health Pair 6 reports them |  | 🟡 `Incubated` |  |
