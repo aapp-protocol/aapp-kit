@@ -609,6 +609,8 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **D35** 2026-11-14 · § ## 🔒 3. Enforcement Engines & Hook Templates (`templates/`) · R211 · Hook wrappers entry, from P-160
 - **D36** 2026-11-14 · § ## ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · R212 · matrix leaves the plan words, from P-160
 - **D37** 2026-11-15 · § Architecture & Codemap · R214 · ⚙️ 2. Operational Modules & Command Libraries (`lib/`): update Test runner (aapp test over t/) and Tests.pm (hookless, commit_with_hooks, perl_call) for P-125
+- **D38** 2026-11-15 · § ARCHITECTURE.md · F8 · `#### Verb Behaviour Contracts (P-34)`: replace `tests/verbs/<verb>.sh` with `t/verb/<verb>.t`, `tests/verb_contracts_test.sh` with `t/core/verb_contracts.t`, and `.githooks/aapp-pre-commit-develop` with `AAPP::Hooks::PreCommitDevelop` (P-125)
+- **D39** 2026-11-15 · § .agents/CODEMAP.md · F8 · `### 📜 Verb Behaviour Contracts (lib/docs/verbs/)` and `### 🧪 Unified Test Runner Orchestrator`: replace `tests/verbs/<verb>.sh`, `tests/verbs/<verb>.<part>.sh`, `tests/verb_contracts_test.sh`, `templates/aapp-pre-commit-develop`, and `$AAPP_BASE/tests` with `t/verb/<verb>.t`, `t/verb/<verb>/<part>.t`, `t/core/verb_contracts.t`, `AAPP::Hooks::PreCommitDevelop`, and `$AAPP_BASE/t` (P-125)
 
 ---
 
