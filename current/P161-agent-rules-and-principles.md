@@ -1,8 +1,8 @@
 # 🗺️ Plan P-161: Agent Rules And Principles
 * **Created:** 2026-11-15 | **Last Refined:** 2026-11-15
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue / Milestone:** Group `P-111` (Perl port of the kit)
 * **Plan ID:** P-161
-* **Changelog:** Changed: Agent Rules And Principles
+* **Changelog:** Changed: document agent review, RFC, amendment, and kit design rules in `templates/AGENTS.md` and `.agents/PROJECT.MD`
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
@@ -40,37 +40,60 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+- **Today:** several operational rules for reviews, RFCs, amendments, kit design principles, and sandbox testing live only in an individual agent's private memory rather than in the repository's shared rule files.
+- **Goal:** codify those conventions in `templates/AGENTS.md` (universal protocol rules synced to adopters) and `.agents/PROJECT.MD` (this kit's own engineering and testing rules) so every agent works from the same written rules.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 `templates/AGENTS.md` (Universal Protocol Rules)
+Add concise, non-duplicative rules inside the `AAPP-PROTOCOL` block covering:
+- **Plan & Amendment Hygiene:**
+  - Re-read a plan's `Status` in the same turn before editing it; never fold new work into a plan already `⚡ In Development` (write a separate plan; planning other plans may continue meanwhile).
+  - Never tick a task that was not completed; declare `ARCHITECTURE.md` (and `CHEATSHEET.md` when CLI verbs change) in Target Files at drafting time for standalone plans.
+  - Approved amendments: one commit per request.
+  - Records hold current facts only (no history, a short hint naming the plan); changelog text has no section word and no own tag; issue observation cells never change (lifecycle cells may; the fix cell holds only a link a verb wrote); fixes that rename something grep the whole repo first and verify in a separate step before committing.
+- **Review & RFC Standards:**
+  - **Review:** check fidelity to proven mechanisms, give options for the plan (not issues), keep the plan's defaults; avoid stale-fact or wording nitpicks.
+  - **RFCs:** record decisions only in your own words; check every claim against the code; settle in chat before writing; substance only, no remarks about any agent's behaviour.
+
+### 2.2 `.agents/PROJECT.MD` (Kit-Specific Rules)
+- **New `Design principles` section:**
+  - One command per user action.
+  - New verbs only for a predictable outcome or a clear noun.
+  - Most natural implementation over least effort.
+  - Walk the user's real flow in a test.
+- **§1 Project Summary (scope):**
+  - Clarify: a kit for many projects; one shipped plugin; hard security is the deployment's job; post hooks may act; `PROJECT.MD` and `CODEMAP.md` are never synced; `aapp test` runs kit suites only; `ai note` is private, never pushed.
+- **§2 Code Style & Conventions:**
+  - Status is matched by name only, never by glyph (the rule only, not the reason behind it).
+  - Versioning is the developer's decision; reviews never raise it.
+  - Workflow: the user runs `aapp done`, group members included.
+- **§5 Testing:**
+  - Test copies are clones, never `rsync`/`cp`.
+  - Watch a new test fail first.
+  - Drop `REPO_ROOT` in the sandbox; set `aapp.issueFixWait` to `0`.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break` (Default)
 - **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Universal Rules (`templates/AGENTS.md`)
+- [ ] Task 1.1: Add plan/amendment hygiene, review, and RFC rules to `templates/AGENTS.md` without duplicating existing sections (§2.1).
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: Kit Rules (`.agents/PROJECT.MD`)
+- [ ] Task 2.1: Add `Design principles` and update §1, §2, and §5 in `.agents/PROJECT.MD` (§2.2).
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 3.1: Verify markdown formatting, portability (no absolute paths or `file://` URIs), and run `t/test-run core/template_sync` (or relevant doc/template checks).
+- [ ] Task 3.2: Verify `CHANGELOG.md` updates (note: `.agents/*` alone needs no changelog, `templates/AGENTS.md` does).
+- [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -81,26 +104,25 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `templates/AGENTS.md` -> Add plan/amendment hygiene, review, and RFC rules inside `AAPP-PROTOCOL`.
+- [ ] `.agents/PROJECT.MD` -> Add `Design principles` and update §1, §2, and §5 with kit-specific and sandbox testing rules.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/` -> No code changes in this plan.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [ ] **Question 1 (`.agents/AGENTS.md` sync):** should `.agents/AGENTS.md` be updated via `aapp sync` after `P-161` lands, or left out of `P-161`?
+* [ ] **Question 2 (`P-111` §2 notes):** should the three `P-111`-specific notes (`port fixes misbehaviour in the verbs it ports`, `port covers its own language`, `one findings list`) be requested on `P-111` via `aapp plan amend group P-111`, or are they already covered in `P-111` §2?
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-11-15:** Plan initialized from `pickup.md`.
-* **2026-11-15:** Refined blast radius and locked module boundaries.
+* **2026-11-15:** Drafted in group `P-111` to codify shared agent rules in `templates/AGENTS.md` and `.agents/PROJECT.MD`.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
