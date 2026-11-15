@@ -1,5 +1,5 @@
 # 🗺️ Plan P-152: Execution Invariants Template Lifecycle
-* **Created:** 2026-11-06 | **Last Refined:** 2026-11-06
+* **Created:** 2026-11-06 | **Last Refined:** 2026-11-15
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-152
 * **Changelog:** Added: just-in-time execution invariants template in .agents/templates, injection at start, and ADR stripping at done
@@ -65,7 +65,10 @@ This plan modernizes the execution invariants lifecycle into a **Just-In-Time (J
    - Newly scaffolded blueprints (`aapp draft <slug>`) start lean: Header metadata, Goal, Technical Blueprint, Tasks Checklist, Target Files, and Open Questions.
 2. **`templates/execution-invariants.md`**:
    - Houses the canonical execution invariants block with the `<!-- AAPP-PROTOCOL:START v<version> -->` and `<!-- AAPP-PROTOCOL:END -->` delimiters.
-   - Contains standard execution directives: Blast Radius Lock, Changelog Requirement, Attribution Trailer, Plan-Bound Commits, Mid-Execution Bugs, User Documentation Sync, Architecture Sync, and Fail-Closed Invariant.
+   - Contains standard execution directives: Blast Radius Lock, Changelog Requirement, Attribution Trailer, Plan-Bound Commits, Mid-Execution Bugs, User Documentation Sync, Architecture Sync, Fail-Closed Invariant, and Execution Scratchpad:
+     ```markdown
+     > 9. **Execution Scratchpad**: Use `.plans/scratch/<plan-id>.md` as the working note board during implementation for arbitrary notes, findings, and edge cases discovered along the way. When a `§3` task spans multiple files, sub-suites, or multi-clause checks, break it down into concrete micro-tasks there before editing, check each off only after verifying it, and do not tick the `§3` task until every micro-task is complete (`aapp done` removes the scratchpad on completion).
+     ```
 
 ### 2.2 Project Seeding & Adoption Drift Protection
 1. **Location**: `.agents/templates/execution-invariants.md`.
@@ -98,6 +101,7 @@ When executing `aapp plan done <id>` (`lib/AAPP/Runner/Plan/Done.pm`):
    - Normalizes any resulting extra blank lines.
 2. Writes the cleaned plan to `.plans/done/P<id>-<slug>.md`.
 3. The permanently committed ADR in `.plans/done/` is clean, concise, and contains zero execution noise.
+4. Deletes `.plans/scratch/<plan-id>.md` if present (removing the ephemeral execution note board on completion).
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default).
@@ -116,7 +120,7 @@ When executing `aapp plan done <id>` (`lib/AAPP/Runner/Plan/Done.pm`):
 
 ### Phase 2: Start & Done Lifecycle Wiring
 - [ ] Task 2.1: Implement JIT invariants injection in `lib/AAPP/Runner/Plan/Start.pm` reading `.agents/templates/execution-invariants.md` with kit fallback.
-- [ ] Task 2.2: Implement archival block stripping in `lib/AAPP/Runner/Plan/Done.pm` prior to moving to `done/`.
+- [ ] Task 2.2: Implement archival block stripping and `.plans/scratch/<plan-id>.md` cleanup in `lib/AAPP/Runner/Plan/Done.pm` prior to moving to `done/`.
 
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: Author test suite in `t/core/template_invariants.t` verifying:
@@ -124,7 +128,7 @@ When executing `aapp plan done <id>` (`lib/AAPP/Runner/Plan/Done.pm`):
   - Start injects `.agents/templates/execution-invariants.md`.
   - Custom project rules in `.agents/templates/` are respected.
   - Init/upgrade writes `.new` on drift and triggers adoption ledger.
-  - Done strips the block cleanly before moving to `done/`.
+  - Done strips the block cleanly before moving to `done/` and deletes `.plans/scratch/<plan-id>.md`.
 - [ ] Task 3.2: Author documentation contract in `lib/docs/core/template_invariants.md`.
 - [ ] Task 3.3: Update `MANUAL.md` documenting per-project execution invariants in `.agents/templates/`.
 - [ ] Task 3.4: Run full test suite (`aapp test`) confirming zero regressions across lifecycle verbs.
@@ -154,8 +158,10 @@ When executing `aapp plan done <id>` (`lib/AAPP/Runner/Plan/Done.pm`):
 ## ❓ 5. Open Questions (Optional / Gate)
 * [x] **Question 1 (Location)**: Decided with developer (2026-11-06): Located in `.agents/templates/execution-invariants.md`, keeping `.plans/` strictly reserved for planning deliverables while `.agents/` owns agent behavioral rules and templates.
 * [x] **Question 2 (Upgrade Safety)**: Decided with developer (2026-11-06): Non-destructive update writing `<file>.new` on drift and triggering `[TEMPLATE-DRIFT]` in `.plans/adoption.md`.
+* [ ] **Question 3 (`.plans/scratch/` guard & gitignore)**: `.githooks/blast-radius-guard` is currently in Out of Bounds; should `.plans/.gitignore` and `.githooks/blast-radius-guard` / `pre-commit` exemption for `.plans/scratch/` be added to this plan's scope or handled in a prerequisite plan?
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 * **2026-11-06:** Initial blueprint drafted per developer directive: JIT injection of execution invariants at `start` from `.agents/templates/execution-invariants.md`, non-destructive `*.new` drift handling, and automatic ADR stripping at `done`.
+* **2026-11-15:** Added Invariant #9 (`Execution Scratchpad` at `.plans/scratch/<plan-id>.md` for micro-task checklists and mid-execution notes/findings) to §2.1, scratchpad cleanup at `done` to §2.4/§3, and open question 3 for `.plans/scratch/` gitignore and guard exemption.
