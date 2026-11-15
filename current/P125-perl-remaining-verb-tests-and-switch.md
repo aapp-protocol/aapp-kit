@@ -8,8 +8,9 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** 🟣 Under Review
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `ab714143` (feature/perl-port-of-the-kit)
+* **Worktree:** .workspace/P125 (plan/P125-perl-remaining-verb-tests-and-switch)
 * **Group:** P-111
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -178,6 +179,7 @@
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-15:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-11-15:** After P-160: the bash-sourcing checks call Perl (DEV-4); P-160's measurement; git contract in `t/core/git/*.t`; no commit where text answers; the hook spike (§2.1a, Task 1.2); real-hook commits per worktree kind; Q2–Q4 answered.
 * **2026-11-14:** Q1 answered (P-160 deletes `refine.sh`, `matrix.sh`); takes the three bash-sourcing checks P-160 drops.
 * **2026-11-14:** Redrafted: every bash test in the reshaped form (kit logic in-process, git contract in P-160, few end-to-end flows), the ten plan words included; after P-160.
