@@ -97,7 +97,7 @@ Each command's refusals and exit behaviour are in its contract (`lib/docs/verbs/
 
 ## 📚 6. Documentation — Where & When
 - **Users:** `README.md` (overview, install), `MANUAL.md` (full manual), `CHEATSHEET.md` (one page,
-  checked against the code).
+  checked against the code; include in Target Files at drafting time when CLI verbs change).
 - **Developers:** `ARCHITECTURE.md`, `.agents/CODEMAP.md`, command contracts in `lib/docs/verbs/`,
   core module contracts in `lib/docs/core/`. A group member leaves `ARCHITECTURE.md` and
   `CODEMAP.md` to its group plan's `## Architecture & Codemap`.
