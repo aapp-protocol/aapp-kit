@@ -568,7 +568,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R248** 2026-11-15 · P-125 · `lib/docs/core/worktree_hooks.md` · F3: replace deleted t/test-run Run: line with aapp test — committed
 - **R249** 2026-11-15 · P-125 · `lib/docs/core/write-guard.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-130 — committed
 - **R250** 2026-11-15 · P-125 · `lib/docs/verbs/review.md` · F3: update Run line from t/test-run to aapp test · for P-122 — committed
-- **R251** 2026-11-15 · P-125 · `lib/docs/verbs/pause.md` · F3: update Run line from t/test-run to aapp test · for P-121 — approved (Lorand Veres)
+- **R251** 2026-11-15 · P-125 · `lib/docs/verbs/pause.md` · F3: update Run line from t/test-run to aapp test · for P-121 — committed
 - **R252** 2026-11-15 · P-125 · `lib/docs/verbs/pickup.md` · F3: update Run line from t/test-run to aapp test · for P-142 — approved (Lorand Veres)
 
 ### Decisions
