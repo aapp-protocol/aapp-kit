@@ -88,19 +88,19 @@
 
 ### Phase 2: Tests
 - [x] Task 2.1: The ten plan words (`t/verb/plan/<word>.t`), following §7.3's four-layer order and shared-fixture chaining (`commit.t` tests `edit_commit` once; non-flow repos set up without `.githooks` wired so setup/incidental commits skip hook processes without needing `--no-verify`).
-- [ ] Task 2.2: `issue` and its parts (non-flow repos set up without `.githooks` wired; hook-checked commits go through `commit_with_hooks` or Kind 1).
-- [ ] Task 2.3: `offline`, `commit` (with P-130's checks), `note`, `ai`, `companion` (non-flow repos set up without `.githooks` wired; hook-checked commits go through `commit_with_hooks`).
-- [ ] Task 2.4: The end-to-end flows (§2.1.3) in repos **with** real `.githooks` wired, including one real-hook commit per worktree kind (`main`, plan worktree, `.plans`) to verify wrapper wiring.
-- [ ] Task 2.5: Each bash suite deleted once its tests pass; each file measured (wall, CPU, processes).
+- [x] Task 2.2: `issue` and its parts (non-flow repos set up without `.githooks` wired; hook-checked commits go through `commit_with_hooks` or Kind 1).
+- [x] Task 2.3: `offline`, `commit` (with P-130's checks), `note`, `ai`, `companion` (non-flow repos set up without `.githooks` wired; hook-checked commits go through `commit_with_hooks`).
+- [x] Task 2.4: The end-to-end flows (§2.1.3) in repos **with** real `.githooks` wired, including one real-hook commit per worktree kind (`main`, plan worktree, `.plans`) to verify wrapper wiring.
+- [x] Task 2.5: Each bash suite deleted once its tests pass; each file measured (wall, CPU, processes).
 
 ### Phase 3: The Switch
-- [ ] Task 3.1: `t/core/verb_contracts.t`.
-- [ ] Task 3.2: `aapp test` runs the engine; `t/verb/test.t`; `lib/docs/verbs/test.md`, `CHEATSHEET.md`.
-- [ ] Task 3.3: Delete `t/test-run`, `tests/test_helpers.sh`, `tests/verb_contracts_test.sh`; reset the gate's `TEST_CMD` and ask the user to re-register it.
+- [x] Task 3.1: `t/core/verb_contracts.t`.
+- [x] Task 3.2: `aapp test` runs the engine; `t/verb/test.t`; `lib/docs/verbs/test.md`, `CHEATSHEET.md`.
+- [x] Task 3.3: Delete `t/test-run`, `tests/test_helpers.sh`, `tests/verb_contracts_test.sh`; reset the gate's `TEST_CMD` and ask the user to re-register it.
 
 ### Phase 4: Verification
-- [ ] Task 4.1: `./aapp test strict quiet` green; wall, CPU and processes recorded per kind, against P-134's baseline and P-160's post-refactor run (225.9 s wall, 400.8 s CPU, 30.6k processes).
-- [ ] Task 4.2: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only (including a separate issue for runtime hook lazy-loading in `PreCommit` if post-P-125 CPU still warrants it for low-resource VPS runs).
+- [x] Task 4.1: `./aapp test strict quiet` green; wall, CPU and processes recorded per kind, against P-134's baseline and P-160's post-refactor run (225.9 s wall, 400.8 s CPU, 30.6k processes).
+- [x] Task 4.2: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only (including a separate issue for runtime hook lazy-loading in `PreCommit` if post-P-125 CPU still warrants it for low-resource VPS runs).
 
 ---
 
@@ -179,6 +179,7 @@
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-15:** Phase 4 verified: `./aapp test strict quiet` passed `76/76` files (`990/990` tests) in `223.3s wall, 561.4s cpu` (`315.79s user, 247.08s sys`), `44,936` `execve` processes (`35,650 git`, `2,345 perl`, `2,095 bash`, ~`650` per hook) vs P-134 (`189.9k` total) and P-160 (`48.4k` total); `R213` updated `t/core/install.t` (`b74c4de0`); `#234` logged for `PreCommit` lazy-loading; remaining pre-existing `t/` hook/git runs belong to `P-159`.
 * **2026-11-15:** Hook spike (Task 1.2) kept: `t/core/pre-commit.t` (38/38) under `strace` dropped from `26.1s wall / 18.5s cpu` (`8.80s user`, 2,066 forks) to `23.7s wall / 16.2s cpu` (`5.93s user`, 2,092 forks; `-33%` user CPU, `11.2s wall / 11.6s cpu` un-traced).
 * **2026-11-15:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-11-15:** After P-160: the bash-sourcing checks call Perl (DEV-4); P-160's measurement; git contract in `t/core/git/*.t`; no commit where text answers; the hook spike (§2.1a, Task 1.2); real-hook commits per worktree kind; Q2–Q4 answered.
