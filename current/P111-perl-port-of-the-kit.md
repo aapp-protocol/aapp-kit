@@ -532,6 +532,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R212** 2026-11-14 · P-160 · § ## ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · P-160: drop `matrix` from the plan words in the Plan Lifecycle entry (missed in D34) — applied
 - **R213** 2026-11-15 · P-125 · `t/core/install.t` · test_test_verb_runs_a_named_suite asserts bash test summary output after P-125 switches aapp test to Perl · for P-160 — committed
 - **R214** 2026-11-15 · P-125 · § Architecture & Codemap · F3: add P-125 Architecture & Codemap entry replacing bash harness and t/test-run references — pending
+- **R215** 2026-11-15 · P-125 · `lib/AAPP/Hooks/PreCommitDevelop.pm` · F2: point PreCommitDevelop from deleted tests/verb_contracts_test.sh and tests/verbs/ to t/core/verb_contracts.t and t/verb/ · for P-160 — pending
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
