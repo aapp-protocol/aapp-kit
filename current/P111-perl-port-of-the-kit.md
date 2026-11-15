@@ -556,7 +556,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R236** 2026-11-15 · P-125 · `lib/docs/core/output.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-126 — committed
 - **R237** 2026-11-15 · P-125 · `lib/docs/core/paths.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-160 — committed
 - **R238** 2026-11-15 · P-125 · `lib/docs/core/pickup.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-142 — committed
-- **R239** 2026-11-15 · P-125 · `lib/docs/core/plan_resolver.md` · F3: replace deleted t/test-run Run: line with aapp test — approved (Lorand Veres)
+- **R239** 2026-11-15 · P-125 · `lib/docs/core/plan_resolver.md` · F3: replace deleted t/test-run Run: line with aapp test — committed
 - **R240** 2026-11-15 · P-125 · `lib/docs/core/plan_states.md` · F3: replace deleted t/test-run Run: line with aapp test — approved (Lorand Veres)
 - **R241** 2026-11-15 · P-125 · `lib/docs/core/plugin_protocol.md` · F3: replace deleted t/test-run Run: line with aapp test — approved (Lorand Veres)
 - **R242** 2026-11-15 · P-125 · `lib/docs/core/pre-commit.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-160 — approved (Lorand Veres)
