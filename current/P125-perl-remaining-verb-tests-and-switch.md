@@ -281,4 +281,5 @@ When implementing `t/verb/plan/*.t`, follow this four-layer order to avoid dupli
 4. **Layer 4 — Standalone git-movement / E2E flows (not groupable):**
    - `amend` (`approve ... land now`): creates `.workspace/amend-P<ledger>-R<n>` worktree + branch and enforces the `aapp commit ... amendment <n>` lease.
    - `rebase`: `AAPP::Rebase` stash under `refs/aapp/stash/<id>`, `git rebase` onto Base, and conflict pause/resume.
+- **F1** 2026-11-15 · Claude Code · `main.py` (outside targets: needs an amendment) · Stray commit 6ac1417b 'initial commit' (adds main.py with print('hello'), no AI trailers) sits in the plan branch below f75cc766: the init_project fixture shape (lib/AAPP/Tests.pm init_project, t/core/release.t) ran in the real worktree. Drop it from the branch and find which run escaped its sandbox. — open
 
