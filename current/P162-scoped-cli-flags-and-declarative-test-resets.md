@@ -1,8 +1,8 @@
 # 🗺️ Plan P-162: Scoped Cli Flags And Declarative Test Resets
 * **Created:** 2026-11-15 | **Last Refined:** 2026-11-15
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue / Milestone:** Post-`P-111` (Perl port of the kit)
 * **Plan ID:** P-162
-* **Changelog:** Changed: Scoped Cli Flags And Declarative Test Resets
+* **Changelog:** Changed: Scope CLI flags with local in Runner and add per-file declarative test resets in Tests
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
@@ -39,60 +39,63 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+- **Problem:**
+  1. `AAPP::Runner::run` mutates package globals (`$AAPP::Logger::quiet`, `$global_quiet`, `$global_json`) rather than scoping them with `local`. When `P-125` moved `aapp test` inside `AAPP::Runner::run`, `$AAPP::Logger::quiet = 1` leaked into `AAPP::Tests::perl_call` forks and silenced `verb_call` output.
+  2. `AAPP::Tests::perl_call` hardcodes manual resets for internal hashes/scalars across 6 modules (`%AAPP::Paths::paths`, `%AAPP::Paths::held_locks`, `%AAPP::State::files`, `%AAPP::Adoption::init_files_changed`, `AAPP::Git::forget`, `AAPP::Config::reset`, `$AAPP::Logger::quiet`), which is brittle when new stateful globals are added or when an individual test file needs extra cleanup.
+- **Goal:** Scope CLI flags with `local` in `AAPP::Runner::run` for nested calls, replace ad-hoc inline resets in `AAPP::Tests` with a declarative reset table, and allow each test file in `t/` to declare its own extra resets right in the test file.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 Scoped CLI Flags (`AAPP::Runner`)
+- Scope `$AAPP::Logger::quiet`, `$global_quiet`, `$global_json`, and `@args` with `local` in `AAPP::Runner::run` around `delegate(...)`, so nested or in-process calls never permanently mutate process-wide CLI state.
+- Pass `quiet` / `json` cleanly (or preserve the `quiet` token for `AAPP::Runner::Test` without needing ad-hoc unshifting/clearing workarounds).
+
+### 2.2 Declarative Reset Tables (`AAPP::Tests` + Per-File Declarations)
+- **Core kit reset table in `AAPP::Tests`:** Replace the inline variable-clearing block in `perl_call` with a single declarative `@CORE_RESETS` table (reset callbacks / `reset()` subs per stateful module).
+- **Per-test-file declarative resets:** Allow any test module (`t/core/*.t`, `t/verb/*.t`) to declare its own file-specific reset list alongside `fixture()` / `%NEEDS`, so extra module state or test-local globals are declared in the test file itself where a developer looks for them.
+- **Verification contract:** Document the per-file reset declaration in `lib/docs/core/test_engine.md` and cover both `Runner::run` nested flag scoping and per-file declarative resets in `t/core/test_engine.t`.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break` (Default)
 - **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Scoped CLI Flags
+- [ ] Task 1.1: Scope CLI flags (`$AAPP::Logger::quiet`, `$global_quiet`, `$global_json`, `@args`) with `local` in `lib/AAPP/Runner.pm` and simplify `lib/AAPP/Runner/Test.pm`.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: Declarative Reset Tables
+- [ ] Task 2.1: Replace ad-hoc global clearing in `lib/AAPP/Tests.pm` (`perl_call`) with a declarative core reset table.
+- [ ] Task 2.2: Add per-test-file declarative reset support in `lib/AAPP/Tests.pm` so dedicated test files can declare file-specific resets.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 3.1: Add tests in `t/core/test_engine.t` (and contract lines in `lib/docs/core/test_engine.md`) for nested CLI flag scoping and per-file declarative resets.
+- [ ] Task 3.2: Run `./aapp test strict quiet` and verify all suites pass.
+- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if interfaces change, and log any out-of-scope findings as issues.
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
-> **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
->
-> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/Runner.pm` -> Scope CLI flags with `local` in `run()`.
+- [ ] `lib/AAPP/Runner/Test.pm` -> Remove ad-hoc `$AAPP::Logger::quiet` workaround once `Runner::run` scopes flags cleanly.
+- [ ] `lib/AAPP/Tests.pm` -> Declarative core reset table and per-test-file reset hook support in `perl_call`.
+- [ ] `t/core/test_engine.t` -> Tests for nested CLI flag isolation and per-file declarative resets.
+- [ ] `lib/docs/core/test_engine.md` -> Contract lines for declarative test resets.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/Git.pm` -> With `lib/AAPP/Git/*.pm`: git wrapper internals stay untouched (`AAPP::Git::forget()` is already exposed).
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [ ] **Question 1 (Per-file declaration shape):** Should a test file declare its extra resets as a package variable (e.g. `our @RESETS = (...)`) or a sub (e.g. `sub resets { ... }`, matching `sub fixture`)?
+* [ ] **Question 2 (Reset scope):** Should `AAPP::Tests` apply the core + per-file reset table only inside `perl_call` forks, or also between sequential tests in `%POOLS` files?
 
 ---
 
