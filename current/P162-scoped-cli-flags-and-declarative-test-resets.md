@@ -95,7 +95,7 @@
 
 ## ❓ 5. Open Questions (Optional / Gate)
 * [ ] **Question 1 (Per-file declaration shape):** Should a test file declare its extra resets as a package variable (e.g. `our @RESETS = (...)`) or a sub (e.g. `sub resets { ... }`, matching `sub fixture`)?
-* [ ] **Question 2 (Reset scope):** Should `AAPP::Tests` apply the core + per-file reset table only inside `perl_call` forks, or also between sequential tests in `%POOLS` files?
+* [ ] **Question 2 (Reset scope):** Should `AAPP::Tests` apply the core + per-file reset table only inside `perl_call` forks, or also between sequential tests in `%POOLS` files? *(Observed in `P-125` parallel runs: `core/hooks::test_event_envelope` and `verb/offline::test_former_id_lookup_resolves_to_canonical` call `build_event_envelope` / `ledger_locate` directly in-process and are sensitive to stale `AAPP::Paths::resolve()` cache across tests in a worker; `test_event_envelope` also mutates `ENV{REPO_ROOT}` mid-test.)*
 
 ---
 
