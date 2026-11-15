@@ -73,6 +73,7 @@ Overhaul `MANUAL.md` into an exhaustive technical reference:
 - **Lifecycle Governance & HITL Gates Guide**: Documenting governance modes (`hitl`, `strict`, `lax`, `autonomous`), the `aapp.governanceHandler` JSON IPC protocol, and web dashboard / SSH integration.
 - **Group Plans & Amendments Ledger**: Comprehensive guide to group coordination (`P-101`), group-addressed amendments (`aapp refine amends <group>`), deviations, claims resolution, and token-based pre-commit authorization.
 - **Telemetry & Logging**: The `.git/aapp.log` JSONL event stream, schema formats, and test harness slicing.
+- **Plan Completion & Integration**: `aapp done <id>` archives the plan and keeps its branch; integration is chosen per plan (one plan squashed, another fast-forwarded): `aapp done <id> integrate` lands it with the strategy in `aapp.integrate` (`squash` when that is unset or `manual`), and `integrate squash | ff | hook` picks one for this plan alone. Setting `aapp.integrate` to `squash`, `ff` or `hook` makes `done <id>` integrate every time.
 
 ### 2.3 Cheatsheet Synchronization (`CHEATSHEET.md`)
 Update `CHEATSHEET.md` with modern command syntax:
@@ -81,6 +82,7 @@ Update `CHEATSHEET.md` with modern command syntax:
 - Document `aapp plan amend <group-id> request|approve|decision`.
 - Document `aapp plan status <group-id> amends [json]`.
 - Document governance configuration flags (`git config aapp.governance*`).
+- `aapp done <id>` archives only; `aapp done <id> integrate [squash | ff | hook]` lands the plan, the strategy from `aapp.integrate` when none is named (`squash` when unset or `manual`); `aapp.integrate` set to a strategy makes `done <id>` integrate (§2.2).
 - Clarify pure-Perl test execution via `aapp test` and `prove -l t/`.
 - The plan board and queue (`.plans/pickup/perl-port-rfc.md` §3, 2026-10-31): `aapp status plans` prints the board; `aapp plan queue <id> [top | normal | low | before <id> | remove]` orders `.plans/plans_road_map.md`; `aapp matrix` and `state_matrix.md` are gone, and no verb "registers in matrix" (`P-118`, `P-119`).
 
