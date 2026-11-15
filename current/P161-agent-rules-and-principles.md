@@ -115,7 +115,7 @@ Add concise, non-duplicative rules inside the `AAPP-PROTOCOL` block covering:
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1 (`.agents/AGENTS.md` sync):** should `.agents/AGENTS.md` be updated via `aapp sync` after `P-161` lands, or left out of `P-161`?
+* [x] **Question 1 (`.agents/AGENTS.md` sync):** should `.agents/AGENTS.md` be updated via `aapp sync` after `P-161` lands, or left out of `P-161`? **Answer:** left out of `P-161`; updated manually via `aapp init` after `P-161` lands.
 * [ ] **Question 2 (`P-111` §2 notes):** should the three `P-111`-specific notes (`port fixes misbehaviour in the verbs it ports`, `port covers its own language`, `one findings list`) be requested on `P-111` via `aapp plan amend group P-111`, or are they already covered in `P-111` §2?
 
 ---
