@@ -531,42 +531,42 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R211** 2026-11-14 · P-160 · § ## 🔒 3. Enforcement Engines & Hook Templates (`templates/`) · P-160: add a line for the hook wrappers templates/pre-commit, commit-msg, post-commit, post-rewrite: each finds its AAPP hook beside it (or the main checkout's .githooks, or ./.githooks) with no process and no git, then runs it — applied
 - **R212** 2026-11-14 · P-160 · § ## ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · P-160: drop `matrix` from the plan words in the Plan Lifecycle entry (missed in D34) — applied
 - **R213** 2026-11-15 · P-125 · `t/core/install.t` · test_test_verb_runs_a_named_suite asserts bash test summary output after P-125 switches aapp test to Perl · for P-160 — committed
-- **R214** 2026-11-15 · P-125 · § Architecture & Codemap · F3: add P-125 Architecture & Codemap entry replacing bash harness and t/test-run references — pending
-- **R215** 2026-11-15 · P-125 · `lib/AAPP/Hooks/PreCommitDevelop.pm` · F2: point PreCommitDevelop from deleted tests/verb_contracts_test.sh and tests/verbs/ to t/core/verb_contracts.t and t/verb/ · for P-160 — pending
-- **R216** 2026-11-15 · P-125 · `CONTRIBUTING.md` · F3: replace deleted t/test-run reference with aapp test in CONTRIBUTING.md — pending
-- **R217** 2026-11-15 · P-125 · `.agents/skills/aapp-tdd/SKILL.md` · F3: replace deleted tests/verbs/ reference with t/verb/ in aapp-tdd skill — pending
-- **R218** 2026-11-15 · P-125 · `lib/docs/core/aapp_lib.md` · F3: replace deleted t/test-run Run: line with aapp test — pending
-- **R219** 2026-11-15 · P-125 · `lib/docs/core/adoption.md` · F3: replace deleted t/test-run Run: line with aapp test — pending
-- **R220** 2026-11-15 · P-125 · `lib/docs/core/ai_attribution.md` · F3: replace deleted t/test-run Run: line with aapp test — pending
-- **R221** 2026-11-15 · P-125 · `lib/docs/core/config.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-160 — pending
-- **R222** 2026-11-15 · P-125 · `lib/docs/core/doc_links.md` · F3: replace deleted t/test-run Run: line with aapp test — pending
-- **R223** 2026-11-15 · P-125 · `lib/docs/core/event_telemetry.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-160 — pending
-- **R224** 2026-11-15 · P-125 · `lib/docs/core/git_calls.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-160 — pending
-- **R225** 2026-11-15 · P-125 · `lib/docs/core/git.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-160 — pending
-- **R226** 2026-11-15 · P-125 · `lib/docs/core/group_docs.md` · F3: replace deleted t/test-run Run: line with aapp test — pending
-- **R227** 2026-11-15 · P-125 · `lib/docs/core/hooks.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-160 — pending
-- **R228** 2026-11-15 · P-125 · `lib/docs/core/install.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-121 — pending
-- **R229** 2026-11-15 · P-125 · `lib/docs/core/integrate.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-147 — pending
-- **R230** 2026-11-15 · P-125 · `lib/docs/core/issue_id.md` · F3: replace deleted t/test-run Run: line with aapp test — pending
-- **R231** 2026-11-15 · P-125 · `lib/docs/core/issue_ledger.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-149 — pending
-- **R232** 2026-11-15 · P-125 · `lib/docs/core/kit_release_hook.md` · F3: replace deleted t/test-run Run: line with aapp test — pending
-- **R233** 2026-11-15 · P-125 · `lib/docs/core/miniplan.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-150 — pending
-- **R234** 2026-11-15 · P-125 · `lib/docs/core/notes.md` · F3: replace deleted t/test-run Run: line with aapp test — pending
-- **R235** 2026-11-15 · P-125 · `lib/docs/core/output_json.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-130 — pending
-- **R236** 2026-11-15 · P-125 · `lib/docs/core/output.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-126 — pending
-- **R237** 2026-11-15 · P-125 · `lib/docs/core/paths.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-160 — pending
-- **R238** 2026-11-15 · P-125 · `lib/docs/core/pickup.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-142 — pending
-- **R239** 2026-11-15 · P-125 · `lib/docs/core/plan_resolver.md` · F3: replace deleted t/test-run Run: line with aapp test — pending
-- **R240** 2026-11-15 · P-125 · `lib/docs/core/plan_states.md` · F3: replace deleted t/test-run Run: line with aapp test — pending
-- **R241** 2026-11-15 · P-125 · `lib/docs/core/plugin_protocol.md` · F3: replace deleted t/test-run Run: line with aapp test — pending
-- **R242** 2026-11-15 · P-125 · `lib/docs/core/pre-commit.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-160 — pending
-- **R243** 2026-11-15 · P-125 · `lib/docs/core/rebase.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-146 — pending
-- **R244** 2026-11-15 · P-125 · `lib/docs/core/release.md` · F3: replace deleted t/test-run Run: line with aapp test — pending
-- **R245** 2026-11-15 · P-125 · `lib/docs/core/sync.md` · F3: replace deleted t/test-run Run: line with aapp test — pending
-- **R246** 2026-11-15 · P-125 · `lib/docs/core/template_sync.md` · F3: replace deleted t/test-run Run: line with aapp test — pending
-- **R247** 2026-11-15 · P-125 · `lib/docs/core/test_repo.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-147 — pending
-- **R248** 2026-11-15 · P-125 · `lib/docs/core/worktree_hooks.md` · F3: replace deleted t/test-run Run: line with aapp test — pending
-- **R249** 2026-11-15 · P-125 · `lib/docs/core/write-guard.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-130 — pending
+- **R214** 2026-11-15 · P-125 · § Architecture & Codemap · F3: add P-125 Architecture & Codemap entry replacing bash harness and t/test-run references — approved (Lorand Veres)
+- **R215** 2026-11-15 · P-125 · `lib/AAPP/Hooks/PreCommitDevelop.pm` · F2: point PreCommitDevelop from deleted tests/verb_contracts_test.sh and tests/verbs/ to t/core/verb_contracts.t and t/verb/ · for P-160 — approved (Lorand Veres)
+- **R216** 2026-11-15 · P-125 · `CONTRIBUTING.md` · F3: replace deleted t/test-run reference with aapp test in CONTRIBUTING.md — approved (Lorand Veres)
+- **R217** 2026-11-15 · P-125 · `.agents/skills/aapp-tdd/SKILL.md` · F3: replace deleted tests/verbs/ reference with t/verb/ in aapp-tdd skill — approved (Lorand Veres)
+- **R218** 2026-11-15 · P-125 · `lib/docs/core/aapp_lib.md` · F3: replace deleted t/test-run Run: line with aapp test — approved (Lorand Veres)
+- **R219** 2026-11-15 · P-125 · `lib/docs/core/adoption.md` · F3: replace deleted t/test-run Run: line with aapp test — approved (Lorand Veres)
+- **R220** 2026-11-15 · P-125 · `lib/docs/core/ai_attribution.md` · F3: replace deleted t/test-run Run: line with aapp test — approved (Lorand Veres)
+- **R221** 2026-11-15 · P-125 · `lib/docs/core/config.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-160 — approved (Lorand Veres)
+- **R222** 2026-11-15 · P-125 · `lib/docs/core/doc_links.md` · F3: replace deleted t/test-run Run: line with aapp test — approved (Lorand Veres)
+- **R223** 2026-11-15 · P-125 · `lib/docs/core/event_telemetry.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-160 — approved (Lorand Veres)
+- **R224** 2026-11-15 · P-125 · `lib/docs/core/git_calls.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-160 — approved (Lorand Veres)
+- **R225** 2026-11-15 · P-125 · `lib/docs/core/git.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-160 — approved (Lorand Veres)
+- **R226** 2026-11-15 · P-125 · `lib/docs/core/group_docs.md` · F3: replace deleted t/test-run Run: line with aapp test — approved (Lorand Veres)
+- **R227** 2026-11-15 · P-125 · `lib/docs/core/hooks.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-160 — approved (Lorand Veres)
+- **R228** 2026-11-15 · P-125 · `lib/docs/core/install.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-121 — approved (Lorand Veres)
+- **R229** 2026-11-15 · P-125 · `lib/docs/core/integrate.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-147 — approved (Lorand Veres)
+- **R230** 2026-11-15 · P-125 · `lib/docs/core/issue_id.md` · F3: replace deleted t/test-run Run: line with aapp test — approved (Lorand Veres)
+- **R231** 2026-11-15 · P-125 · `lib/docs/core/issue_ledger.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-149 — approved (Lorand Veres)
+- **R232** 2026-11-15 · P-125 · `lib/docs/core/kit_release_hook.md` · F3: replace deleted t/test-run Run: line with aapp test — approved (Lorand Veres)
+- **R233** 2026-11-15 · P-125 · `lib/docs/core/miniplan.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-150 — approved (Lorand Veres)
+- **R234** 2026-11-15 · P-125 · `lib/docs/core/notes.md` · F3: replace deleted t/test-run Run: line with aapp test — approved (Lorand Veres)
+- **R235** 2026-11-15 · P-125 · `lib/docs/core/output_json.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-130 — approved (Lorand Veres)
+- **R236** 2026-11-15 · P-125 · `lib/docs/core/output.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-126 — approved (Lorand Veres)
+- **R237** 2026-11-15 · P-125 · `lib/docs/core/paths.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-160 — approved (Lorand Veres)
+- **R238** 2026-11-15 · P-125 · `lib/docs/core/pickup.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-142 — approved (Lorand Veres)
+- **R239** 2026-11-15 · P-125 · `lib/docs/core/plan_resolver.md` · F3: replace deleted t/test-run Run: line with aapp test — approved (Lorand Veres)
+- **R240** 2026-11-15 · P-125 · `lib/docs/core/plan_states.md` · F3: replace deleted t/test-run Run: line with aapp test — approved (Lorand Veres)
+- **R241** 2026-11-15 · P-125 · `lib/docs/core/plugin_protocol.md` · F3: replace deleted t/test-run Run: line with aapp test — approved (Lorand Veres)
+- **R242** 2026-11-15 · P-125 · `lib/docs/core/pre-commit.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-160 — approved (Lorand Veres)
+- **R243** 2026-11-15 · P-125 · `lib/docs/core/rebase.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-146 — approved (Lorand Veres)
+- **R244** 2026-11-15 · P-125 · `lib/docs/core/release.md` · F3: replace deleted t/test-run Run: line with aapp test — approved (Lorand Veres)
+- **R245** 2026-11-15 · P-125 · `lib/docs/core/sync.md` · F3: replace deleted t/test-run Run: line with aapp test — approved (Lorand Veres)
+- **R246** 2026-11-15 · P-125 · `lib/docs/core/template_sync.md` · F3: replace deleted t/test-run Run: line with aapp test — approved (Lorand Veres)
+- **R247** 2026-11-15 · P-125 · `lib/docs/core/test_repo.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-147 — approved (Lorand Veres)
+- **R248** 2026-11-15 · P-125 · `lib/docs/core/worktree_hooks.md` · F3: replace deleted t/test-run Run: line with aapp test — approved (Lorand Veres)
+- **R249** 2026-11-15 · P-125 · `lib/docs/core/write-guard.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-130 — approved (Lorand Veres)
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
