@@ -2,7 +2,7 @@
 * **Created:** 2026-11-14 | **Last Refined:** 2026-11-14
 * **Target Issue / Milestone:** Group `P-111` (Perl port of the kit); after `P-134`, before `P-125`
 * **Plan ID:** P-160
-* **Changelog:** Changed: Every git call of the kit goes through one module, `AAPP::Git`
+* **Changelog:** Changed: Every git call of the kit goes through one module, `AAPP::Git`; the `aapp` entry is Perl; `aapp refine` and `aapp matrix` are gone (their successor words are in `aapp help`)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
