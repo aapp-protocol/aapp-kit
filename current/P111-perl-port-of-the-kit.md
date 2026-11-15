@@ -532,7 +532,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R212** 2026-11-14 · P-160 · § ## ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · P-160: drop `matrix` from the plan words in the Plan Lifecycle entry (missed in D34) — applied
 - **R213** 2026-11-15 · P-125 · `t/core/install.t` · test_test_verb_runs_a_named_suite asserts bash test summary output after P-125 switches aapp test to Perl · for P-160 — committed
 - **R214** 2026-11-15 · P-125 · § Architecture & Codemap · F3: add P-125 Architecture & Codemap entry replacing bash harness and t/test-run references — approved (Lorand Veres)
-- **R215** 2026-11-15 · P-125 · `lib/AAPP/Hooks/PreCommitDevelop.pm` · F2: point PreCommitDevelop from deleted tests/verb_contracts_test.sh and tests/verbs/ to t/core/verb_contracts.t and t/verb/ · for P-160 — approved (Lorand Veres)
+- **R215** 2026-11-15 · P-125 · `lib/AAPP/Hooks/PreCommitDevelop.pm` · F2: point PreCommitDevelop from deleted tests/verb_contracts_test.sh and tests/verbs/ to t/core/verb_contracts.t and t/verb/ · for P-160 — committed
 - **R216** 2026-11-15 · P-125 · `CONTRIBUTING.md` · F3: replace deleted t/test-run reference with aapp test in CONTRIBUTING.md — approved (Lorand Veres)
 - **R217** 2026-11-15 · P-125 · `.agents/skills/aapp-tdd/SKILL.md` · F3: replace deleted tests/verbs/ reference with t/verb/ in aapp-tdd skill — approved (Lorand Veres)
 - **R218** 2026-11-15 · P-125 · `lib/docs/core/aapp_lib.md` · F3: replace deleted t/test-run Run: line with aapp test — approved (Lorand Veres)
