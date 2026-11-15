@@ -213,6 +213,10 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 
 `AAPP::JSON` is the kit's single JSON builder, 2-space pretty-printer, and reader (taking ordered `@_` key-value pairs so keys always appear in the order documented in `08-output-json.md`, without `JSON::PP` or `python3`).
 ````
+````markdown
+#### Verb Behaviour Contracts (P-34)
+Each daily verb's behaviour is specified once, at `lib/docs/verbs/<verb>.md` (Ingress, Preconditions, Failure modes, Effects, Exit, Tests), and `lib/verbs.tsv` links it in a fifth `contract` column so agents reach the contract in the same read as the registry. The contract is the source of truth; tests in `t/verb/<verb>.t` are derived from it, failure modes first, and current code that violates a line is marked `⚠️ Divergence` in the contract rather than described as intended. Correspondence is bidirectional and fail-closed (`t/core/verb_contracts.t`): every daily row names an existing contract, every contract has exactly one row, every declared test exists. `aapp develop` seeds `.githooks/aapp-pre-commit-develop` (`AAPP::Hooks::PreCommitDevelop`) to run that check on commits touching the registry, contracts, core tests or verb suites; `aapp init` never seeds it. `aapp help` stays user-facing and never renders contracts.
+````
 
 ### .agents/CODEMAP.md
 <!-- aapp-base: 0afb347550e05020da2659c286a8a2bc52d4d4ca4bec83706f142fb9e449e011 -->
@@ -296,6 +300,25 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 * `templates/aapp-post-rewrite`: Updates the bound plan's `* **Commits:**` SHAs after `git rebase` or `git commit --amend` and commits via `AAPP::CommitEngine::plans_commit`.
 
 ---
+````
+````markdown
+### 📜 Verb Behaviour Contracts (`lib/docs/verbs/`)
+* **Purpose:** Canonical owner of each daily verb's behaviour: ingress, preconditions, failure modes, effects, exit and derived tests (P-34). Resolve a verb's contract through the fifth column of `lib/verbs.tsv`.
+* **Tests:** `t/verb/<verb>.t` and `t/verb/<verb>/*.t` (run with `aapp test verb <verb>`); correspondence in `t/core/verb_contracts.t`, both ways: every test a contract names exists, and every test a verb suite reports is named by its verb's contract, so a test whose behaviour left the contract fails (P-81).
+* **Develop hook:** `templates/aapp-pre-commit-develop` (`AAPP::Hooks::PreCommitDevelop`), seeded into `.githooks/` by `aapp develop` only; removed by `aapp uninstall` inside the repository.
+* **Anti-Wrapper Warning:** Never describe verb behaviour in skill prose that disagrees with the contract. Change the contract first, then the code and its verb suite. Mark current code that violates a contract line as `⚠️ Divergence`, not as intended behaviour.
+
+````
+````markdown
+### 🧪 Unified Test Runner Orchestrator (`lib/AAPP/Runner/Test.pm`)
+* **Purpose:** Single entrypoint for automated test discovery, selective filtering, process-group isolation, execution timing, and assertion metric aggregation across all kit components (`AAPP::Tests`).
+* **Key Behaviors:**
+  * Zero double-dash invariant: bare positional tokens (`list`, `strict`, `quiet`, `bail`, `jobs <n>`).
+  * Parallel scheduling (P-67): up to N suites at once, N from `jobs <n>` or `aapp.testWorkers` / `aapp.testMode`, else CPU count rounded down to a multiple of 4; each suite's output captured and flushed in one write when it finishes; summary rows in selection order; signal handlers stop running workers and remove temporary sandboxes on exit or interrupt.
+  * Suite parts (P-68): `t/verb/<verb>/<part>.t` and `t/verb/<verb>.<part>.t` belong to `<verb>`; `verb <verb>` runs them with `<verb>.t` (plus `t/core/*.t`), each scheduled as its own suite.
+  * Fail-closed sandbox propagation (`AAPP_TEST_SANDBOX_STRICT=1`).
+  * Kit suites only: suites come from `$AAPP_BASE/t` (the kit clone or installed copy) and run from the kit's root; a kit without `t/` fails closed.
+* **Anti-Wrapper Warning:** Never bypass process-group sandboxing or alter suite exit codes.
 ````
 
 ---
@@ -570,7 +593,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **R250** 2026-11-15 · P-125 · `lib/docs/verbs/review.md` · F3: update Run line from t/test-run to aapp test · for P-122 — committed
 - **R251** 2026-11-15 · P-125 · `lib/docs/verbs/pause.md` · F3: update Run line from t/test-run to aapp test · for P-121 — committed
 - **R252** 2026-11-15 · P-125 · `lib/docs/verbs/pickup.md` · F3: update Run line from t/test-run to aapp test · for P-142 — committed
-- **R253** 2026-11-15 · P-125 · § Architecture & Codemap · F18: write out ARCHITECTURE.md Verb Behaviour Contracts and CODEMAP.md Verb Behaviour Contracts and Unified Test Runner Orchestrator as fenced sections — approved (Lorand Veres)
+- **R253** 2026-11-15 · P-125 · § Architecture & Codemap · F18: write out ARCHITECTURE.md Verb Behaviour Contracts and CODEMAP.md Verb Behaviour Contracts and Unified Test Runner Orchestrator as fenced sections — applied
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
@@ -612,6 +635,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 - **D37** 2026-11-15 · § Architecture & Codemap · R214 · ⚙️ 2. Operational Modules & Command Libraries (`lib/`): update Test runner (aapp test over t/) and Tests.pm (hookless, commit_with_hooks, perl_call) for P-125
 - **D38** 2026-11-15 · § ARCHITECTURE.md · F8 · `#### Verb Behaviour Contracts (P-34)`: replace `tests/verbs/<verb>.sh` with `t/verb/<verb>.t`, `tests/verb_contracts_test.sh` with `t/core/verb_contracts.t`, and `.githooks/aapp-pre-commit-develop` with `AAPP::Hooks::PreCommitDevelop` (P-125)
 - **D39** 2026-11-15 · § .agents/CODEMAP.md · F8 · `### 📜 Verb Behaviour Contracts (lib/docs/verbs/)` and `### 🧪 Unified Test Runner Orchestrator`: replace `tests/verbs/<verb>.sh`, `tests/verbs/<verb>.<part>.sh`, `tests/verb_contracts_test.sh`, `templates/aapp-pre-commit-develop`, and `$AAPP_BASE/tests` with `t/verb/<verb>.t`, `t/verb/<verb>/<part>.t`, `t/core/verb_contracts.t`, `AAPP::Hooks::PreCommitDevelop`, and `$AAPP_BASE/t` (P-125)
+- **D40** 2026-11-15 · § Architecture & Codemap · R253 · F18: add Verb Behaviour Contracts (P-34), 📜 Verb Behaviour Contracts (`lib/docs/verbs/`), 🧪 Unified Test Runner Orchestrator (`lib/AAPP/Runner/Test.pm`)
 
 ---
 
