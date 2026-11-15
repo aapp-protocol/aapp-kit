@@ -40,7 +40,7 @@
 ---
 
 ## 1. Context & Architectural Goal
-- **Scope:** every read, write and edit of a plan document (plan, group plan, mini plan) goes through one module family. No other kit code opens a plan file or parses its text. Ledgers (`ISSUES.md`, the road maps, `pickup.md`) are not in scope; they get the same treatment in a later plan.
+- **Scope:** every read, write and edit of a plan document (plan, group plan, mini plan) goes through one generic block layer; this plan adds the plan layout on top of it. P-153 adds the group layout on the same layer. No other kit code opens a plan file or parses its text. Ledgers (`ISSUES.md`, the road maps, `pickup.md`) are not in scope; they get the same treatment in a later plan.
 - **Why:** plan text is read and written ad hoc today:
   - section-heading regexes in 16 modules, with at least three different versions of the numbered-heading match (`State.pm`, `Review.pm`, `PreCommit.pm`, `Done.pm`, `Tdd.pm`);
   - 23 hand-written header-field regexes in 7 modules, beside `AAPP::State::plan_field` and `AAPP::Plan::write_plan_field`;
@@ -54,37 +54,52 @@
 
 ## 2. Technical Blueprint
 
-### 2.1 The three forms
-1. **Read:** slurp the file once, split it, parse its parts.
-   - `read($file)` returns one document: the header (an ordered list of `* **Field:**` lines with a lookup by field name), the protocol block (its markers and contents), and an ordered array of sections, each with its level, its name, its heading line and its body lines.
-   - Line-kind parsers work on a part: finding, fix task, amendment `R<n>`/`D<k>`/`DEV-<n>` line, Target Files and Out of Bounds entry, required test, task checkbox, Commits, Blocked On, Also Closes, Members.
-2. **Write:** a full block, or an append.
-   - Set a header field (added after the last field when missing); write a whole section; write the protocol block's contents.
-   - Append a line or a block to the end of a named section; a missing section is written with its standard heading, at its standard place.
-3. **Edit:** replace or delete.
-   - Replace a line or block inside a part, found by line kind and key (field `Status`, finding `F3`, task `F3`, request `R12`), never by a caller's regex.
-   - Delete a line, a block, or a whole part (a section, a field, the protocol block's contents).
-- A change is made on the document and written back once (`save`); every byte outside the changed part stays as it was.
+### 2.0 The raw list and its kinds
+- **Lists, not text:** a document is a list of lines; every write and edit is a splice on that list at known indices. Splicing a list is faster than parsing raw text or `substr`, and leaves every other line as it was.
+- **`AAPP::Doc` (parent):** holds the document as one raw list of lines and knows nothing of what the lines say. It owns:
+  - `read` (slurp into the list) and `save` (write the list back once);
+  - the splice forms (§2.1) on line ranges;
+  - `index_move`, the one implementation that, after a splice in the block of order `k`, shifts the line index of every heading after `k` (§2.1);
+  - the few basic markdown selectors, with no knowledge of the text inside: heading (level and name), list line, code fence (a line inside a fence matches no selector).
+- **`AAPP::Doc::Plan` (`use parent 'AAPP::Doc'`):** the only place that knows what a plan holds:
+  - `@headers`: the default headings in their standard order (text and number);
+  - `%headers`: each heading found, by name, to its two numbers: its line index in the raw list and its order (its position among the headings of this file, a plan's own sections included);
+  - the blocks, derived from those indices, and what each block may hold (header fields, Target Files entries, findings, fix tasks, amendment lines, Commits, Blocked On, Also Closes), each line kind with one parser and one renderer.
+- **Later kinds:** P-153's group plan as `AAPP::Doc::Group` (reusing the amendment line kinds); ledgers (`ISSUES.md`, the road maps, `pickup.md`) may follow the same way in a later plan. Until P-153 lands, the group code (`AAPP::GroupDocs`, `Join`, `Amend`) uses `AAPP::Doc` and its selectors directly, with no regex of its own.
 
-### 2.2 Parsing rules (one of each)
-- **Sections by name.** A section is known by its name: the heading text with the decorative glyph and the number removed (`AAPP::Text::heading_name`, extended to drop a leading `<n>.`). The number is presentation, like the status glyphs. `Implementation Review` and `Review Fixes` are found by name, so a plan's own `## 7.` no longer collides.
-- **Code fences.** A heading or field inside a fenced block is text, never structure, in every form.
-- **Section end.** A level-2 section ends at the next level-2 heading outside a fence; level-3 subsections nest inside it. One rule, read and write alike.
-- **Line formats.** Each line kind has one parser and one renderer in `AAPP::PlanDoc::Format`, built from the same definition, so what is written can always be read back. Headings are defined there too (the standard heading text and number of each known section).
-- **Findings and fixes.** A finding's state is matched from the known states at the end of the line, and its file from the slot the verb writes; a decline reason may contain ` — ` and text may quote `` · `x` · `` without being misread.
+### 2.1 The forms (`AAPP::Doc`)
+1. **Read:** `AAPP::Doc::Plan->read($file)` (any kind's `read`) slurps the file into the raw list; the kind then indexes it (§2.2).
+2. **Write:** insert a full block at an index, or append lines at the end of a block (the block's last index, from the kind).
+3. **Edit:** replace a line range with new lines, or delete a line range.
+- **Every splice knows its block.** A write or edit names the block it works on by the heading's order `k`; after the `splice`, `index_move(k, delta)` adds the change in length to the line index of every heading of order above `k`. Headings before `k` and the block's own heading stay as they are. No line numbers are compared and nothing is rescanned.
+- **Whole sections:** inserting or deleting a section also moves the order of every heading after it by one; `index_move` does both in the same pass.
+- `save` writes the list back once; a document read and saved with no change is byte-identical.
+
+### 2.2 Indexing and blocks (`AAPP::Doc::Plan`)
+- **Headings by name.** `%headers` keys a heading by its name: the text with the decorative glyph and the number removed (`AAPP::Doc`'s heading selector: the glyph through `AAPP::Text::strip_leading_emoji`, then a leading `<n>.`; `AAPP::Text::heading_name` stays as it is for the ledgers). The number is presentation, like the status glyphs. `Implementation Review` and `Review Fixes` are found by name, so a plan's own `## 7.` no longer collides.
+- **Every heading found.** `%headers` indexes every level-2 heading actually in the file, defaults and a plan's own; `@headers` gives the order for placing a missing default section. Level-3 names repeat across sections (`Phase 1`), so they are found inside their level-2 block, never in the top-level hash.
+- **Blocks.** A level-2 block runs from its heading's index to the next level-2 heading's index; a heading inside a code fence is text (the parent's selector skips it).
+- **The head block.** Everything above the first heading: header fields are found in it by name, the protocol block by its markers.
+- **Line kinds.** Each kind's parser and renderer come from one definition, so what is written can always be read back. A finding's state is matched from the known states at the end of the line and its file from the slot the verb writes, so a decline reason may contain ` — ` and text may quote `` · `x` · `` without being misread.
 
 ### 2.3 Callers
-- Every function that reads or writes plan text moves into the family or calls it: the plan accessors in `AAPP::State` (`plan_field`, `header_lines`, `plan_section`, `plan_target_paths`, `amend_requests`, `group_members`, …), the plan writers in `AAPP::Plan` (`write_plan_field`, `change_log_add`, `set_status`, `set_member`, `target_line_add`, `request_set_state`, …), `AAPP::Review`'s section and line handling, `AAPP::GroupDocs`, `AAPP::MiniPlan`, and the hand-written regexes in the hooks and runners.
+- Every function that reads or writes plan text moves into the family or calls it: the plan accessors in `AAPP::State` (`plan_field`, `header_lines`, `plan_section`, `plan_target_paths`, `amend_requests`, `group_members`, …), the plan writers in `AAPP::Plan` (`write_plan_field`, `change_log_add`, `set_status`, `set_member`, `target_line_add`, `request_set_state`, …), `AAPP::Review`'s section and line handling, `AAPP::MiniPlan`, and the hand-written regexes in the hooks and runners.
+- Group code (`AAPP::GroupDocs`, `Join`, `Amend`) uses `AAPP::Doc`; the group kind itself is P-153's.
 - Domain logic stays where it is (what a request means, when a plan is held); only the text handling moves.
 - The final list of moved functions comes from Task 1.1's inventory.
 
 ### 2.4 Guard
-- `t/core/plan_calls.t` scans `lib/`: outside `lib/AAPP/PlanDoc.pm` and `lib/AAPP/PlanDoc/*.pm`, no module opens a plan file for writing or matches plan structure (a `^## ` heading pattern, a `* **Field:**` pattern, a finding, fix, amendment or Target Files line pattern).
+- `t/core/plan_calls.t` scans `lib/`: outside `lib/AAPP/Doc.pm` and `lib/AAPP/Doc/*.pm` (every kind lives there), no module opens a plan file for writing or matches plan structure (a `^## ` heading pattern, a `* **Field:**` pattern, a finding, fix, amendment or Target Files line pattern).
 - Test fixtures (`lib/AAPP/Tests.pm`, `lib/AAPP/TestRepo.pm`) are outside the scan.
 
 ### 2.5 Tests
-- `t/core/plan_doc.t`, named by `lib/docs/core/plan_doc.md`: each form on fixture text, in-process, no repository (§2.1); the rules of §2.2 (a section found by name whatever its number, a `## 7.` of the plan's own beside `Implementation Review`, headings inside fences ignored, one section end for read and write); every line kind rendered and parsed back unchanged; a document read and saved with no change is byte-identical.
-- Tests that call a moved function follow it.
+- `t/core/doc.t`, named by `lib/docs/core/doc.md`: each form on fixture lines, in-process, no repository (§2.1); after every kind of splice (inside a block, a section inserted, a section deleted), the line indices and orders `index_move` kept equal a fresh scan, and headings before the block never move; the selectors skip lines inside code fences; a document read and saved with no change is byte-identical.
+- `t/core/doc_plan.t`, named by `lib/docs/core/doc_plan.md`: the plan kind (§2.2): a heading found by name whatever its number, a `## 7.` of the plan's own beside `Implementation Review`, level-3 names found inside their block, a missing default section placed by `@headers`, header fields and the protocol block in the head block; every plan line kind rendered and parsed back unchanged.
+- `t/verb/review.t`: the two review misbehaviours fixed by the move get their contract lines in `lib/docs/verbs/review.md`: `flag` on a plan with its own `## 7.` writes under `Implementation Review` and leaves that section untouched; a finding declined with a reason containing ` — ` is still listed by `check`.
+- **Libraries first, tests after; the tests are the gate.**
+  - While the libraries move (Phase 2), the existing tests keep their assertions; a full green run proves the move changed no output. A test that calls a moved function changes only that call.
+  - Then (Phase 3) the tests that assert plan text the kit writes (`t/verb/plan.t`, `t/verb/plan/*.t`, `t/verb/issue.t`, `t/verb/commit.t`, `t/core/plan_states.t`, `t/core/pre-commit.t`, `t/actions/E1.pm`, `E2.pm`, `E6.pm`) build their expected lines and plan fixtures through `AAPP::Doc::Plan`'s renderers, never as literal text, so a layout change is one edit in `AAPP::Doc::Plan`.
+  - `t/core/doc_plan.t` alone keeps literal expectations: it pins the format, so a renderer fault or an unintended layout change still fails.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default): every old helper and regex leaves; the known misbehaviours (review sections by number, the two section parsers, decline reasons with ` — `) are fixed in the move.
@@ -97,22 +112,26 @@
 
 ### Phase 1: The module
 - [ ] Task 1.1: Inventory every plan-text read, write and regex in `lib/` (module, function, part, line kind); settle the moved functions and the export list.
-- [ ] Task 1.2: `AAPP::PlanDoc` (read, write, edit, save) and `AAPP::PlanDoc::Format` (headings and line kinds); `lib/docs/core/plan_doc.md`.
-- [ ] Task 1.3: `t/core/plan_doc.t` (§2.5).
+- [ ] Task 1.2: The parent, `AAPP::Doc`: raw list, read, save, splice forms, `index_move`, markdown selectors (§2.0, §2.1); `lib/docs/core/doc.md`; `t/core/doc.t`.
+- [ ] Task 1.3: The plan kind, `AAPP::Doc::Plan`: `@headers`, `%headers`, blocks, line kinds (§2.2); `lib/docs/core/doc_plan.md`; `t/core/doc_plan.t` (§2.5).
 
 ### Phase 2: Callers
 - [ ] Task 2.1: `AAPP::State` and `AAPP::Plan` plan accessors and writers onto the family.
 - [ ] Task 2.2: Hooks (`PreCommit`, `PostRewrite`) onto the family; `_extract_plan_section` leaves.
 - [ ] Task 2.3: `AAPP::Review` (sections by name), `AAPP::GroupDocs`, `AAPP::MiniPlan`, `AAPP::Issue`, `AAPP::Pause`, `AAPP::Adoption`.
 - [ ] Task 2.4: The plan runners, the issue runners, `Commit`, `Offline`, `Status`, `Release`, `Review/Flag`.
-- [ ] Task 2.5: The tests that call a moved function follow it.
+- [ ] Task 2.5: The tests that call a moved function change that call only, no assertion; `AAPP::Doc` and `AAPP::Doc::Plan` registered in `%LIBRARIES` (`lib/AAPP/Tests.pm`); the review tests of §2.5.
 - [ ] Task 2.6: `t/core/plan_calls.t` (§2.4).
+- [ ] Task 2.7: The gate: full run green with the existing assertions unchanged; every plan in this repository's `.plans/current/` and `.plans/done/` read and saved unchanged byte for byte.
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Full run green; every plan in this repository's `.plans/current/` and `.plans/done/` read and saved unchanged byte for byte.
-- [ ] Task 3.2: Request P-111's `## Architecture & Codemap` lines (`aapp plan amend group P-111 request "<why>" heading "Architecture & Codemap"`): `AAPP::PlanDoc` and its forms, the moved functions.
-- [ ] Task 3.3: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 3: Tests through the renderers
+- [ ] Task 3.1: The tests that assert plan text the kit writes build their expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (§2.5); `t/core/doc_plan.t` keeps its literal expectations.
+- [ ] Task 3.2: Full run green.
+
+### Phase 4: Verification & Documentation
+- [ ] Task 4.1: Request P-111's `## Architecture & Codemap` lines (`aapp plan amend group P-111 request "<why>" heading "Architecture & Codemap"`): `AAPP::Doc` and its forms, `AAPP::Doc::Plan`, the moved functions.
+- [ ] Task 4.2: Verify `CHANGELOG.md` updates and run syntax/build checks.
+- [ ] Task 4.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -122,13 +141,14 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `NEW FILE` -> `lib/AAPP/PlanDoc.pm` -> The document: read, write, edit, save.
-- [ ] `NEW FILE` -> `lib/AAPP/PlanDoc/Format.pm` -> Headings and line kinds, one parser and one renderer each.
-- [ ] `NEW FILE` -> `lib/docs/core/plan_doc.md` -> Contract of the family; names the `t/core/plan_doc.t` tests.
-- [ ] `NEW FILE` -> `t/core/plan_doc.t` -> The forms and rules on fixture text.
+- [ ] `NEW FILE` -> `lib/AAPP/Doc.pm` -> The parent: raw list, read, save, splice forms, `index_move`, markdown selectors.
+- [ ] `NEW FILE` -> `lib/docs/core/doc.md` -> Contract of the parent; names the `t/core/doc.t` tests.
+- [ ] `NEW FILE` -> `t/core/doc.t` -> The forms and rules on fixture text.
+- [ ] `NEW FILE` -> `lib/AAPP/Doc/Plan.pm` -> The plan kind: `@headers`, `%headers`, blocks, plan line kinds.
+- [ ] `NEW FILE` -> `lib/docs/core/doc_plan.md` -> Contract of the plan kind; names the `t/core/doc_plan.t` tests.
+- [ ] `NEW FILE` -> `t/core/doc_plan.t` -> The plan kind on fixture text.
 - [ ] `NEW FILE` -> `lib/docs/core/plan_calls.md` -> Contract of the guard.
-- [ ] `NEW FILE` -> `t/core/plan_calls.t` -> Source scan: plan text only in `AAPP::PlanDoc`.
-- [ ] `lib/AAPP/Text.pm` -> `heading_name` drops a leading section number.
+- [ ] `NEW FILE` -> `t/core/plan_calls.t` -> Source scan: plan text only in the document modules.
 - [ ] `lib/AAPP/State.pm` -> Plan accessors onto the family.
 - [ ] `lib/AAPP/Plan.pm` -> Plan writers onto the family.
 - [ ] `lib/AAPP/Review.pm` -> Sections by name; line handling from the family.
@@ -172,22 +192,58 @@
 - [ ] `t/core/plan_resolver.t` -> Follows the moved functions.
 - [ ] `lib/docs/core/plan_resolver.md` -> Its test lines.
 - [ ] `t/actions/E0.pm` -> Follows the moved functions.
+- [ ] `lib/AAPP/Tests.pm` -> `%LIBRARIES` registers `AAPP::Doc` and `AAPP::Doc::Plan` for `lib_call`.
+- [ ] `t/verb/review.t` -> `flag` on a plan with its own `## 7.` writes under `Implementation Review`; a decline reason with ` — ` stays readable.
+- [ ] `lib/docs/verbs/review.md` -> Their test lines.
+- [ ] `t/verb/plan.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
+- [ ] `t/verb/plan/abort.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
+- [ ] `t/verb/plan/active.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
+- [ ] `t/verb/plan/amend.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
+- [ ] `t/verb/plan/block.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
+- [ ] `t/verb/plan/closes.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
+- [ ] `t/verb/plan/commit.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
+- [ ] `t/verb/plan/conflict-check.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
+- [ ] `t/verb/plan/conflict-free.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
+- [ ] `t/verb/plan/done.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
+- [ ] `t/verb/plan/draft.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
+- [ ] `t/verb/plan/freeze-start.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
+- [ ] `t/verb/plan/freeze.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
+- [ ] `t/verb/plan/join.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
+- [ ] `t/verb/plan/leave.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
+- [ ] `t/verb/plan/queue.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
+- [ ] `t/verb/plan/rebase.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
+- [ ] `t/verb/plan/rename.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
+- [ ] `t/verb/plan/start.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
+- [ ] `t/verb/plan/status.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
+- [ ] `t/verb/plan/tdd.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
+- [ ] `t/verb/plan/unblock.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
+- [ ] `t/verb/issue.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
+- [ ] `t/verb/commit.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
+- [ ] `t/core/plan_states.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
+- [ ] `t/core/pre-commit.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
+- [ ] `t/actions/E1.pm` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
+- [ ] `t/actions/E2.pm` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
+- [ ] `t/actions/E6.pm` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Git.pm` -> With `lib/AAPP/Git/*.pm`: git stays where P-160 put it.
 - [ ] `templates/plan-template.md` -> The plan format does not change here.
+- [ ] `lib/AAPP/Runner/Init.pm` -> Only places template files; it edits no plan (Q3).
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Question 1 (Test scan, before freeze):** scan `t/` for every test that calls a function Task 1.1 moves or parses plan text itself; each file found goes into Target Files, so the move never needs an amendment.
-* [ ] **Question 2 (P-153 overlap):** P-153 plans `AAPP::Plan::GroupDoc`, a chapter parser and writer for group plans. Does P-153 build on this family instead, keeping only the group-noun logic?
-* [ ] **Question 3 (Template blocks):** `aapp init`'s protocol-block sync (`lib/AAPP/Runner/Init.pm`) edits templates (`plan-template.md`, `AGENTS.md`), not plans. Through the family's protocol-block form as well, or left to the ledger and template plan?
+* [x] **Question 1 (Test scan, before freeze):** scan `t/` for every test that calls a function Task 1.1 moves or parses plan text itself; each file found goes into Target Files, so the move never needs an amendment. **Answer:** yes; scanned 2026-11-15: the tests that call a plan-text function of `AAPP::State`, `AAPP::Plan`, `AAPP::Review`, `AAPP::GroupDocs` or `AAPP::MiniPlan` are `t/core/aapp_lib.t`, `t/core/group_docs.t`, `t/core/miniplan.t`, `t/core/plan_resolver.t` and `t/actions/E0.pm`, all in Target Files; `lib/AAPP/Tests.pm` (`%LIBRARIES`) and `t/verb/review.t` (the fixed review misbehaviours) added; every test asserting plan text the kit writes added as well, for the switch to the renderers (§2.5); `t/core/issue_id.t`, `issue_ledger.t` and `paths.t` call ledger and branch functions only (out of scope).
+* [x] **Question 2 (P-153 overlap):** P-153 plans `AAPP::Plan::GroupDoc`, a chapter parser and writer for group plans. Does P-153 build on this family instead, keeping only the group-noun logic? **Answer:** P-153 keeps the group; plans and group plans have different main sections, and only headings, sections and amendments overlap. Both use one parent class, `AAPP::Doc` (read, write, append, replace, delete), each kind inheriting it (§2.0).
+* [x] **Question 3 (Template blocks):** `aapp init`'s protocol-block sync (`lib/AAPP/Runner/Init.pm`) edits templates (`plan-template.md`, `AGENTS.md`), not plans. Through the family's protocol-block form as well, or left to the ledger and template plan? **Answer:** no; `aapp init` edits nothing, it only places template files; it stays out of scope.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 * **2026-11-15:** Drafted: one module family for plan documents in three forms (read, write, edit), sections by name, one format per line kind, a source-scan guard; member of P-111 after P-125.
+* **2026-11-15:** Q2 answered: `AAPP::Doc` holds the raw line list, splices, `index_move` and the markdown selectors; `AAPP::Doc::Plan` holds `@headers`, `%headers` and the blocks; P-153 adds `AAPP::Doc::Group`, ledgers may follow (§2.0–2.2).
+* **2026-11-15:** `%headers` holds line index and order; `index_move` by block order; Q1 scanned, Q3 out of scope; the heading selector drops the number, `Text.pm` unchanged.
+* **2026-11-15:** Libraries first with the existing tests as the gate, then the tests switch to `AAPP::Doc::Plan`'s renderers; `doc_plan.t` pins the format.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
