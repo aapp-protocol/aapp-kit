@@ -77,13 +77,18 @@
 3. **Edit:** replace a range of a list with new lines, or delete a range.
 - **Every form works on one list and its index hash.** After the splice, `index_move` shifts the index hash of that list by the change in length; the lists before and around it are untouched. Inserting or deleting a whole block is the same form one level up: a splice on `@blocks` and `index_move` on `%headers` by one.
 - No line numbers across blocks are kept; a line number for a message is counted when needed (the line within its block plus the lengths of the blocks before it).
-- A document read and saved with no change is byte-identical, a file without a final newline or with CRLF line endings included.
+- A standard document (no field outside the definition in its head block) read and saved with no change is byte-identical, a file without a final newline or with CRLF line endings included.
 
 ### 2.2 Indexing and blocks (`AAPP::Doc::Plan`)
 - **Headings by name.** `%headers` keys a heading by its name: the text with the decorative glyph and the number removed (`AAPP::Doc`'s heading selector: the glyph through `AAPP::Text::strip_leading_emoji`, then a leading `<n>.`; `AAPP::Text::heading_name` stays as it is for the ledgers). The number is presentation, like the status glyphs. `Implementation Review` and `Review Fixes` are found by name, so a plan's own `## 7.` no longer collides.
 - **Every heading found.** `%headers` indexes every level-2 heading actually in the file, defaults and a plan's own; `@headers` gives the order for placing a missing default section. Level-3 names repeat across sections (`Phase 1`), so they are found inside their level-2 block, never in the top-level hash.
-- **Blocks.** A level-2 block is its heading and the lines up to the next level-2 heading, cut into its own list at `read`; a heading inside a code fence is text (the parent's selector skips it).
-- **The head block.** Everything above the first heading: header fields are found in it by name, the protocol block by its markers.
+- **Blocks.** A section is a level-2 heading and its lines up to the next level-2 heading, cut into its own list at `read`. Every level-2 heading starts a section, a default one or the plan's own; a heading inside a code fence is text (the parent's selector skips it).
+- **The head block.** The level-1 heading and every line after it up to the first level-2 heading. It is held as a list of field hashes, `{ name, values, type }`, always in the definition's order, with `%head` (name to position); the protocol block is the last entry, its version as its value.
+  - **The definition** (`AAPP::Doc::Plan`, fixed): each field's name (written in bold), type and value kind (one parser and one renderer each). `type` says when a field is printed: `default` always, `group` when the plan is in a group, `when-set` only with a value (Blocked On, Emergency Hotfixes, Also Closes, Worktree).
+  - **Created and Last Refined** are two entries; the parser splits their shared line on ` | `, and the writer joins them with ` | ` instead of a newline. The only such exception.
+  - **Header comments and the protocol block's body** are carried through as raw lines in place; their structure is P-152's.
+  - **A field outside the definition** (an adopter's own) leaves the head block: it is kept as raw text, never rewritten, in the custom block.
+- **The custom block.** Always last in the document, opened by the marker line `<!-- AAPP-CUSTOM -->`; when its first lines carry no level-2 heading, the writer adds `## Custom project additions`. A field moved there from the head block is appended to it on save. Sections the kit adds (a review's §7/§8, a missing default) are placed before it.
 - **Line kinds.** Each kind's parser and renderer come from one definition, so what is written can always be read back. A finding's state is matched from the known states at the end of the line and its file from the slot the verb writes, so a decline reason may contain ` — ` and text may quote `` · `x` · `` without being misread.
 
 ### 2.3 Callers
@@ -106,9 +111,18 @@
 - The kit sandbox registers the handler while this plan is in development and runs the check at teardown (a stray write that is never committed). Until the fixtures go through `save` (Task 3.2) and Task 3.3 removes it, `AAPP::Tests::write_text` records the hash of what it writes under `.plans/`, so every warning left names a `lib/` writer.
 - `aapp test file <name>…` runs the named test files and nothing else: a core file when it is named, never the whole core (D9 does not apply). Names match as the `<file>` selector does (`module_matches`). A quick run of one small test at any time; the hunt runs one file per run.
 
+### 2.4b Block order check (`pre-refine` and `freeze`)
+- `AAPP::Doc::Plan` holds the rules and the check; `AAPP::Health` runs it as a plan Pair on the plan being committed. `aapp plan commit` runs it at `pre-refine` and `aapp freeze` before it locks; a violation refuses, naming the heading or field and its line. Kit writes pass by construction (`save` renders); the check catches hand edits.
+- The document opens with exactly one level-1 heading, nothing above it.
+- The head block's fields follow the definition's order; every `default` field is present; anything else outside the standard fails. A misspelled kit field reads as a field outside the definition, so the kit field is missing and the check fails.
+- A field outside the definition is not refused: `save` moves it to the custom block.
+- Default sections appear once each, in `@headers` order; optional ones may be missing. A numbered level-2 heading carries the default name for its number; a plan's own sections carry no number. The custom block is last.
+- Structured lines read back through their parsers.
+
 ### 2.5 Tests
 - `t/core/doc.t`, named by `lib/docs/core/doc.md`: each form on fixture lines, in-process, no repository (§2.1); `index_move` shifts only values at or above its point, at every depth (top-level orders, a sub-block's positions); after every form (inside a block, a sub-block, a section inserted, a section deleted) the index hashes equal a fresh scan and the other lists are untouched; `read` keeps no raw list; `save` writes through a temporary file and a rename; `move` carries the hash record; the selectors skip lines inside code fences; a document read and saved with no change is byte-identical, fixtures without a final newline and with CRLF line endings included.
-- `t/core/doc_plan.t`, named by `lib/docs/core/doc_plan.md`: the plan kind (§2.2): a heading found by name whatever its number, a `## 7.` of the plan's own beside `Implementation Review`, level-3 names found inside their block, a missing default section placed by `@headers`, header fields and the protocol block in the head block; every plan line kind rendered and parsed back unchanged.
+- `t/core/doc_plan.t`, named by `lib/docs/core/doc_plan.md`: the plan kind (§2.2): a heading found by name whatever its number, a `## 7.` of the plan's own beside `Implementation Review`, level-3 names found inside their block, a missing default section placed by `@headers`, header fields and the protocol block in the head block; the head block as field hashes in definition order, `group` and `when-set` fields printed only when they apply, Created and Last Refined split and joined on ` | `; a field outside the definition moved to the custom block unchanged, `## Custom project additions` added after the marker when no heading follows, kit sections placed before it; each rule of the block order check (§2.4b) refusing its fixture and passing a standard plan; every plan line kind rendered and parsed back unchanged.
+- `t/verb/plan/commit.t` and `t/verb/plan/freeze.t`: a hand edit out of order (a default section moved, a numbered own section, a kit field out of place) is refused, naming it; a standard plan commits and freezes.
 - `t/verb/review.t`: the two review misbehaviours fixed by the move get their contract lines in `lib/docs/verbs/review.md`: `flag` on a plan with its own `## 7.` writes under `Implementation Review` and leaves that section untouched; a finding declined with a reason containing ` — ` is still listed by `check`.
 - **Libraries first, tests after; the tests are the gate.**
   - While the libraries move (Phase 2), the existing tests keep their assertions; a full green run proves the move changed no output. A test that calls a moved function changes only that call.
@@ -128,7 +142,7 @@
 ### Phase 1: The module
 - [ ] Task 1.1: Inventory every plan-text read, write and regex in `lib/` (module, function, part, line kind); settle the moved functions and the export list.
 - [ ] Task 1.2: The parent, `AAPP::Doc`: read (raw list cut into blocks, then gone), the forms on a list and its index hash, headless `index_move`, atomic `save`, `move`, markdown selectors (§2.0, §2.1); `lib/docs/core/doc.md`; `t/core/doc.t`.
-- [ ] Task 1.3: The plan kind, `AAPP::Doc::Plan`: `@headers`, `%headers`, where to cut blocks and sub-blocks, line kinds (§2.2); `lib/docs/core/doc_plan.md`; `t/core/doc_plan.t` (§2.5).
+- [ ] Task 1.3: The plan kind, `AAPP::Doc::Plan`: `@headers`, `%headers`, the head block as field hashes and its definition, the custom block, where to cut blocks and sub-blocks, line kinds, the block order check (§2.2, §2.4b); `lib/docs/core/doc_plan.md`; `t/core/doc_plan.t` (§2.5).
 - [ ] Task 1.4: The write check (§2.4a): hash record in `save`, the check in `AAPP::Doc`, `examples/hooks/doc-write-check.sample` registered as a local hook in the kit sandbox, the check at sandbox teardown, `write_text` recording its plan writes; contract lines in `lib/docs/core/doc.md`, tests in `t/core/doc.t` (a write outside `save` warns, never refuses; unregistered, silent).
 - [ ] Task 1.5: `aapp test file <name>…`: only the named files (a core file when named), never the whole core (§2.4a); contract lines in `lib/docs/verbs/test.md`, tests in `t/verb/test.t`; the `CHEATSHEET.md` row.
 
@@ -139,6 +153,7 @@
 - [ ] Task 2.4: The plan runners, the issue runners, `Commit`, `Offline`, `Status`, `Release`, `Review/Flag`.
 - [ ] Task 2.5: The tests that call a moved function change that call only, no assertion; `AAPP::Doc` and `AAPP::Doc::Plan` registered in `%LIBRARIES` (`lib/AAPP/Tests.pm`); the review tests of §2.5.
 - [ ] Task 2.6: `t/core/plan_calls.t` (§2.4).
+- [ ] Task 2.6a: The block order check wired (§2.4b): the `AAPP::Health` plan Pair, `aapp plan commit` at `pre-refine`, `aapp freeze`; contract lines in `lib/docs/verbs/plan.md` and `lib/docs/verbs/freeze.md`, tests in `t/verb/plan/commit.t` and `t/verb/plan/freeze.t`.
 - [ ] Task 2.7: The gate: full run green with the existing assertions unchanged; `.plans/pickup/doc-gate.log` names no `lib/` writer; every plan in this repository's `.plans/current/` and `.plans/done/` read and saved unchanged byte for byte.
 
 ### Phase 3: Tests through the renderers
@@ -182,6 +197,9 @@
 - [ ] `lib/AAPP/Issue.pm` -> Plan text through the family.
 - [ ] `lib/AAPP/Pause.pm` -> Plan text through the family.
 - [ ] `lib/AAPP/Adoption.pm` -> Protocol block through the family.
+- [ ] `lib/AAPP/Health.pm` -> The block order check as a plan Pair (§2.4b); Pair 4's header read through the family.
+- [ ] `lib/docs/verbs/plan.md` -> `plan commit` refuses a plan out of order: its test lines.
+- [ ] `lib/docs/verbs/freeze.md` -> `freeze` refuses a plan out of order: its test lines.
 - [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Section reads through the family; `_extract_plan_section` leaves.
 - [ ] `lib/AAPP/Hooks/PostRewrite.pm` -> Plan text through the family.
 - [ ] `lib/AAPP/Runner/Commit.pm` -> Plan fields through the family.
@@ -283,6 +301,7 @@
 * **2026-11-16:** Write check (§2.4a): `save` records a hash; a local hook handler (`examples/hooks/doc-write-check.sample`, notify mode) and the sandbox teardown warn on a plan written outside it; registering the handler is the switch; `aapp test file <name>` runs one file without the core suites.
 * **2026-11-16:** Write check on the observers only, the verb named from `AAPP_EVENT`; `write_text` records fixture plan hashes until Task 3.3 removes it.
 * **2026-11-16:** `index_move` shifts `>= $at`; `move` carries the hash; hashes only under `plans_root()`; round trip covers no final newline and CRLF; State keeps extracted values, `save` drops its entry; `aapp test file` runs the named files only, a core file when named.
+* **2026-11-16:** Head block as field hashes in definition order (Created and Last Refined joined by ` | `); fields outside the definition go to the custom block (`<!-- AAPP-CUSTOM -->`, `## Custom project additions`); block order check at `pre-refine` and `freeze` (§2.4b); header comments and the protocol body structured by P-152.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
