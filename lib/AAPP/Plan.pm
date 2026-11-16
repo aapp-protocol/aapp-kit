@@ -13,6 +13,7 @@ use File::Spec     ();
 use File::Temp     ();
 use POSIX          ();
 use AAPP::Config ();
+use AAPP::Doc::Plan ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR RETURN_NOT_FOUND DEFAULT_LOCK_WAIT MIN_INTEGRATE_WAIT
     MAX_INTEGRATE_WAIT DEFAULT_CHANGELOG_MAX_LEN DEFAULT_MAX_EMERGENCY_HOTFIXES DEFAULT_INTEGRATE DEFAULT_PLAN_BRANCH
     DEFAULT_PLAN_WORKTREE DEFAULT_SUBJECT_MAX_LEN);
@@ -126,12 +127,8 @@ sub id_of
 sub title_of
 {
     my ($pf) = @_;
-    foreach my $line ( @{ read_lines($pf) // [] } ) {
-        if ( $line =~ /^# / ) {
-            return $line =~ s/^#\s*(?:🗺️\s*|🧩\s*Group\s+)?Plan[^:]*:\s*//r;
-        }
-    }
-    return '';
+    my $doc = -f $pf ? AAPP::Doc::Plan->plan_read($pf) : undef;
+    return $doc ? $doc->title_name() : '';
 }
 
 # Usage     : my $heading = heading_of($plan_file)
@@ -140,12 +137,22 @@ sub title_of
 sub heading_of
 {
     my ($pf) = @_;
-    foreach my $line ( @{ read_lines($pf) // [] } ) {
-        if ( $line =~ /^# / ) {
-            return $line =~ s/^#\s*//r;
-        }
+    my $doc = -f $pf ? AAPP::Doc::Plan->plan_read($pf) : undef;
+    return $doc ? $doc->title() : '';
+}
+
+# Usage     : my $rc = plan_edit($plan_file, sub { my ($doc) = @_; ...; return 1 })
+# Purpose   : Reads a plan (AAPP::Doc::Plan), lets the code change it, and saves it when the code returns
+#             true (false: nothing to write).
+# Returns   : RETURN_OK, or RETURN_ERROR when the plan cannot be read or written.
+sub plan_edit
+{
+    my ( $pf, $code ) = @_;
+    my $doc = -f $pf ? AAPP::Doc::Plan->plan_read($pf) : undef;
+    if ( !$doc ) {
+        return RETURN_ERROR;
     }
-    return '';
+    return $code->($doc) ? $doc->save() : RETURN_OK;
 }
 
 # Usage     : my $lines = read_lines($file)
@@ -192,19 +199,7 @@ sub today
 sub change_log_add
 {
     my ( $pf, $text ) = @_;
-    my $lines = read_lines($pf);
-    if ( !defined $lines ) {
-        return RETURN_ERROR;
-    }
-    my ( @out, $hit );
-    foreach my $line ( @{$lines} ) {
-        push @out, $line;
-        if ( $line =~ $CHANGE_LOG_RE ) {
-            push @out, '* **' . today() . ":** $text";
-            $hit = 1;
-        }
-    }
-    return $hit ? write_lines( $pf, \@out ) : RETURN_OK;
+    return plan_edit( $pf, sub { $_[0]->change_log_add( today(), $text ) } );
 }
 
 # Usage     : my $rc = lock_marked($plan_file)
@@ -213,15 +208,7 @@ sub change_log_add
 sub lock_marked
 {
     my ($pf) = @_;
-    my $lines = read_lines($pf);
-    if ( !defined $lines ) {
-        return RETURN_ERROR;
-    }
-    my $changed = 0;
-    foreach my $line ( @{$lines} ) {
-        $changed += $line =~ s/\*\(Marked:\s*\*\*PROPOSED\*\*.*\)/*(Marked: **LOCKED** — Greenlit for implementation)*/;
-    }
-    return $changed ? write_lines( $pf, $lines ) : RETURN_OK;
+    return plan_edit( $pf, sub { $_[0]->lock_marked() } );
 }
 
 # Usage     : my $rc = set_status($plan_file, 'frozen')
@@ -332,111 +319,39 @@ sub activation_gate
 sub open_questions
 {
     my ($pf) = @_;
-    my ( $in, @open );
-    foreach my $line ( @{ read_lines($pf) // [] } ) {
-        if ( $line =~ /^## ❓ 5\. Open Questions/ ) {
-            $in = 1;
-            next;
-        }
-        if ( $in && $line =~ /^## / ) {
-            $in = 0;
-        }
-        if ( $in && $line =~ /^\s*\*\s*\[\s\]/ ) {
-            push @open, $line;
-        }
-    }
-    return @open;
-}
-
-# Usage     : my $rc = _write_header_line($plan_file, qr/Base/, $line, [qr/Commits/, 'before'], [qr/Status/, 'after'])
-# Purpose   : Replaces the header line (before the first '## ', outside fences) that matches the key, or
-#             puts it next to the first anchor the header has; with none, just before the first '## '.
-# Returns   : RETURN_OK, or RETURN_ERROR.
-sub _write_header_line
-{
-    my ( $pf, $key, $new, @anchors ) = @_;
-    my $lines = read_lines($pf);
-    if ( !defined $lines ) {
-        return RETURN_ERROR;
-    }
-    my $fence = 0;
-    my ( %at, $end );
-    foreach my $i ( 0 .. $#{$lines} ) {
-        my $line = $lines->[$i];
-        if ( $line =~ /^\s*```/ ) {
-            $fence = !$fence;
-            next;
-        }
-        if ($fence) {
-            next;
-        }
-        if ( $line =~ /^##\s/ ) {
-            $end = $i;
-            last;
-        }
-        if ( !exists $at{key} && $line =~ /^\s*[*|-]*\s*\*\*$key:\*\*/ ) {
-            $at{key} = $i;
-        }
-        foreach my $k ( 0 .. $#anchors ) {
-            if ( !exists $at{$k} && $line =~ /^\s*[*|-]*\s*\*\*$anchors[$k][0]:\*\*/ ) {
-                $at{$k} = $i;
-            }
-        }
-    }
-    my @out = @{$lines};
-    if ( exists $at{key} ) {
-        $out[ $at{key} ] = $new;
-        return write_lines( $pf, \@out );
-    }
-    foreach my $k ( 0 .. $#anchors ) {
-        if ( exists $at{$k} ) {
-            my $pos = $anchors[$k][1] eq 'before' ? $at{$k} : $at{$k} + 1;
-            splice( @out, $pos, 0, $new );
-            return write_lines( $pf, \@out );
-        }
-    }
-    if ( defined $end ) {
-        splice( @out, $end, 0, $new );
-        return write_lines( $pf, \@out );
-    }
-    return RETURN_OK;
+    my $doc = -f $pf ? AAPP::Doc::Plan->plan_read($pf) : undef;
+    return $doc ? $doc->open_questions() : ();
 }
 
 # Usage     : my $rc = write_plan_base($plan_file, '`abc1234` (develop)')
-# Purpose   : Records '* **Base:**' once: a recorded base (not 'none') is never overwritten. A new line
-#             goes before Commits, else after Status.
+# Purpose   : Records the Base field once: a recorded base (not 'none') is never overwritten.
 # Returns   : RETURN_OK, or RETURN_ERROR.
 sub write_plan_base
 {
     my ( $pf, $value ) = @_;
-    foreach my $line ( AAPP::State::header_lines($pf) ) {
-        if ( $line =~ /^\s*[*|-]*\s*\*\*Base:\*\*\s*(.*)$/ ) {
-            my $cur = $1 =~ s/\s//gr;
-            if ( $cur ne '' && $cur ne 'none' ) {
-                return RETURN_OK;
-            }
-            last;
-        }
+    my $cur = ( AAPP::State::plan_field( $pf, 'Base' ) // '' ) =~ tr/ \t//dr;
+    if ( $cur ne '' && $cur ne 'none' ) {
+        return RETURN_OK;
     }
-    return _write_header_line( $pf, 'Base', "* **Base:** $value", [ 'Commits', 'before' ], [ 'Status', 'after' ] );
+    return write_plan_field( $pf, 'Base', $value );
 }
 
 # Usage     : my $rc = write_plan_commits($plan_file, '`abc1234` (plan/P1-x)')
-# Purpose   : Sets '* **Commits:**', replacing it, else after Base, else after Status.
+# Purpose   : Sets the Commits field.
 # Returns   : RETURN_OK, or RETURN_ERROR.
 sub write_plan_commits
 {
     my ( $pf, $value ) = @_;
-    return _write_header_line( $pf, 'Commits', "* **Commits:** $value", [ 'Base', 'after' ], [ 'Status', 'after' ] );
+    return write_plan_field( $pf, 'Commits', $value );
 }
 
 # Usage     : my $rc = write_plan_worktree($plan_file, '.workspace/P1 (plan/P1-x)')
-# Purpose   : Sets '* **Worktree:**', replacing it, else after Base, else after Status.
+# Purpose   : Sets the Worktree field.
 # Returns   : RETURN_OK, or RETURN_ERROR.
 sub write_plan_worktree
 {
     my ( $pf, $value ) = @_;
-    return _write_header_line( $pf, 'Worktree', "* **Worktree:** $value", [ 'Base', 'after' ], [ 'Status', 'after' ] );
+    return write_plan_field( $pf, 'Worktree', $value );
 }
 
 # Usage     : my $path = worktree_abs($plan_file)
@@ -538,12 +453,12 @@ sub render_plan
         $line = _replace_all( $line, "Plan P-$num: [Feature or Refactor Name]", "Plan P-$num: $title" );
         $line = _replace_all( $line, '**Changelog:** Changed: [Feature or Refactor Name]', "**Changelog:** Changed: $title" );
         $line = _replace_all( $line, '[Group Name]', $title );
-        if ( defined $text && $text ne '' && $orig =~ /^\*Provide a concise summary of WHAT is being built/ ) {
+        if ( defined $text && $text ne '' && index( $orig, '*Provide a concise summary of WHAT is being built' ) == 0 ) {
             $line = $text;
         }
         push @out, $line;
     }
-    if ( write_lines( $target, \@out ) != RETURN_OK ) {
+    if ( AAPP::Doc::Plan->from_text( join( '', map {"$_\n"} @out ), $target )->save() != RETURN_OK ) {
         AAPP::Logger::print_msg( 'ERROR', '[Draft Refusal] Failed to render the plan template.' );
         return RETURN_ERROR;
     }
@@ -569,55 +484,29 @@ sub _replace_all
 }
 
 # Usage     : my $rc = stamp_modes($plan_file, [$sha])
-# Purpose   : Records the modes in effect ('* **Commit Mode:**', '* **Changelog Mode:**'), after the
-#             Changelog line (else Status) when absent. With <sha>, a changed value adds a dated
-#             '<Field> switched to <value> (config) for <sha>.' line to §6.
+# Purpose   : Records the modes in effect (the Commit Mode and Changelog Mode fields). With <sha>, a
+#             changed value adds a dated '<Field> switched to <value> (config) for <sha>.' Change Log line.
 # Returns   : RETURN_OK, or RETURN_ERROR.
 sub stamp_modes
 {
     my ( $pf, $sha ) = @_;
-    my $lines = read_lines($pf);
-    if ( !defined $lines ) {
-        return RETURN_ERROR;
-    }
     my $cm  = AAPP::State::plan_commit_mode($pf);
     my $clm = AAPP::State::changelog_mode();
-    my ($prev_cm)  = map { s/^\* \*\*Commit Mode:\*\*\s*//r } grep {/^\* \*\*Commit Mode:\*\*/} @{$lines};
-    my ($prev_clm) = map { s/^\* \*\*Changelog Mode:\*\*\s*//r } grep {/^\* \*\*Changelog Mode:\*\*/} @{$lines};
-    my @log;
-    if ( defined $sha && $sha ne '' ) {
-        push @log, '* **' . today() . ":** Commit Mode switched to $cm (config) for $sha." if defined $prev_cm && $prev_cm ne '' && $prev_cm ne $cm;
-        push @log, '* **' . today() . ":** Changelog Mode switched to $clm (config) for $sha." if defined $prev_clm && $prev_clm ne '' && $prev_clm ne $clm;
-    }
-    my $anchor_cl = grep {/^\* \*\*Changelog:\*\*/} @{$lines};
-    my ( @out, $ins, $pending, $logged );
-    foreach my $line ( @{$lines} ) {
-        if ( $line =~ /^\* \*\*Commit Mode:\*\*/ ) {
-            push @out, "* **Commit Mode:** $cm";
-            next;
+    return plan_edit(
+        $pf,
+        sub {
+            my ($doc) = @_;
+            my %prev = ( 'Commit Mode' => $doc->field('Commit Mode'), 'Changelog Mode' => $doc->field('Changelog Mode') );
+            my %now  = ( 'Commit Mode' => $cm, 'Changelog Mode' => $clm );
+            foreach my $f ( 'Commit Mode', 'Changelog Mode' ) {
+                $doc->set_field( $f, $now{$f} );
+                if ( defined $sha && $sha ne '' && defined $prev{$f} && $prev{$f} ne '' && $prev{$f} ne $now{$f} ) {
+                    $doc->change_log_add( today(), "$f switched to $now{$f} (config) for $sha." );
+                }
+            }
+            return 1;
         }
-        if ( $line =~ /^\* \*\*Changelog Mode:\*\*/ ) {
-            push @out, "* **Changelog Mode:** $clm";
-            next;
-        }
-        push @out, $line;
-        if ( !$ins && ( ( $anchor_cl && $line =~ /^\* \*\*Changelog:\*\*/ ) || ( !$anchor_cl && $line =~ /^\* \*\*Status:\*\*/ ) ) ) {
-            push @out, "* **Commit Mode:** $cm"      if !defined $prev_cm;
-            push @out, "* **Changelog Mode:** $clm" if !defined $prev_clm;
-            $ins = 1;
-        }
-        if ( $line =~ $CHANGE_LOG_RE && @log && !$logged ) {
-            $pending = 1;
-        }
-        if ( $pending && $line =~ /^\*Tracks how/ ) {
-            push @out, @log;
-            ( $pending, $logged ) = ( 0, 1 );
-        }
-    }
-    if ( @log && !grep {/switched to/} @out ) {
-        push @out, @log;
-    }
-    return write_lines( $pf, \@out );
+    );
 }
 
 # ------------------------------------------------------------------------------
@@ -861,76 +750,37 @@ sub member_file
     return $f;
 }
 
-# Usage     : my ($start, $end) = _ledger_bounds(\@lines, $h2, $h3)
-# Purpose   : Where a '###' subsection sits: inside the '##' section named ($h2 undef: anywhere), from
-#             its heading to the next heading of the same or a higher level (fenced blocks skipped).
-# Returns   : (heading index, end index exclusive), or () when absent.
-sub _ledger_bounds
+# Usage     : my $ok = _ledger_ready($doc, $which)
+# Purpose   : A ledger document has its sections: a group plan the Amendments Ledger with Scope Requests
+#             and Decisions (the section before its Change Log); with 'amends', or for any other plan,
+#             '### Amendments' at the end of its Blast Radius section. Nothing changes when they are there.
+# Returns   : The section key the ledger line goes in, or undef when the plan has no place for it.
+sub _ledger_ready
 {
-    my ( $lines, $h2, $h3 ) = @_;
-    my ( $in2, $fence, $start ) = ( defined $h2 ? 0 : 1, 0, undef );
-    foreach my $i ( 0 .. $#{$lines} ) {
-        my $line = $lines->[$i];
-        if ( $line =~ /^\s*(?:```|````)/ ) {
-            $fence = !$fence;
-            next;
+    my ( $doc, $which ) = @_;
+    if ( ( $which // '' ) ne 'amends' && ( $doc->kind() // '' ) eq 'group' ) {
+        my $key = $doc->section_key($AAPP::State::LEDGER_HEADING);
+        if ( !defined $doc->section($key) ) {
+            $doc->add_section_before( $AAPP::State::LEDGER_HEADING, 'Change Log', '', '---', '' );
         }
-        next if $fence;
-        if ( $line =~ /^##? / || $line =~ /^### / || $line =~ /^---\s*$/ ) {
-            return ( $start, $i ) if defined $start;
-            if ( $line =~ /^## / ) {
-                $in2 = defined $h2 ? ( $line =~ s/\s+$//r ) eq $h2 : 1;
-            } elsif ( $line =~ /^### / && $in2 && ( $line =~ s/\s+$//r ) eq $h3 ) {
-                $start = $i;
-            }
-        }
+        $doc->add_sub( $key, $_ ) for ( $AAPP::State::REQUESTS_HEADING, $AAPP::State::DECISIONS_HEADING );
+        return $key;
     }
-    return defined $start ? ( $start, scalar @{$lines} ) : ();
+    my ($key) = grep { $doc->sub_block( $_, ( AAPP::Doc::heading($AAPP::State::AMENDS_HEADING) )[1] ) } $doc->sections();
+    return $key if defined $key;
+    return $doc->add_sub( 'Blast Radius', $AAPP::State::AMENDS_HEADING ) ? 'Blast Radius' : undef;
 }
 
 # Usage     : my $rc = ledger_ensure($ledger_file, ['amends'])
-# Purpose   : A ledger has its sections: a group plan '## 📋 Amendments Ledger' with '### Scope Requests'
-#             and '### Decisions' (before its Change Log, else at the end); with 'amends', or for any
-#             other plan, '### Amendments' at the end of its §4. Nothing changes when they are there.
+# Purpose   : A ledger has its sections (see _ledger_ready); nothing changes when they are there.
 # Returns   : RETURN_OK, or RETURN_ERROR.
 sub ledger_ensure
 {
     my ( $lf, $which ) = @_;
-    my $lines = read_lines($lf) // return RETURN_ERROR;
-    if ( ( $which // '' ) ne 'amends' && AAPP::State::is_group_plan($lf) ) {
-        my @missing = grep { !_ledger_bounds( $lines, $AAPP::State::LEDGER_HEADING, $_ ) } ( $AAPP::State::REQUESTS_HEADING, $AAPP::State::DECISIONS_HEADING );
-        if ( !@missing ) {
-            return RETURN_OK;
-        }
-        my ($h2) = grep { ( $lines->[$_] =~ s/\s+$//r ) eq $AAPP::State::LEDGER_HEADING } 0 .. $#{$lines};
-        my @add = map { ( $_, '' ) } @missing;
-        if ( !defined $h2 ) {
-            my ($cl) = grep { $lines->[$_] =~ $CHANGE_LOG_RE } 0 .. $#{$lines};
-            my @block = ( $AAPP::State::LEDGER_HEADING, '', @add, '---', '' );
-            splice( @{$lines}, $cl // scalar @{$lines}, 0, @block );
-        } else {
-            my $end = $h2 + 1;
-            $end++ while $end <= $#{$lines} && $lines->[$end] !~ /^## / && $lines->[$end] !~ /^---\s*$/;
-            splice( @{$lines}, $end, 0, @add );
-        }
-        return write_lines( $lf, $lines );
-    }
-    if ( _ledger_bounds( $lines, undef, $AAPP::State::AMENDS_HEADING ) ) {
-        return RETURN_OK;
-    }
-    my ( $in4, $at ) = ( 0, undef );
-    foreach my $i ( 0 .. $#{$lines} ) {
-        if ( $lines->[$i] =~ /^## / ) {
-            last if $in4;
-            $in4 = $lines->[$i] =~ /^## ([^0-9]*\s)?4\./ ? 1 : 0;
-        }
-        $at = $i if $in4 && $lines->[$i] !~ /^\s*$/ && $lines->[$i] !~ /^---\s*$/;
-    }
-    if ( !defined $at ) {
-        return RETURN_ERROR;
-    }
-    splice( @{$lines}, $at + 1, 0, '', $AAPP::State::AMENDS_HEADING );
-    return write_lines( $lf, $lines );
+    my $before = -f $lf ? AAPP::Doc::Plan->plan_read($lf) : undef;
+    return RETURN_ERROR if !$before;
+    my $text = $before->text();
+    return defined _ledger_ready( $before, $which ) ? ( $before->text() eq $text ? RETURN_OK : $before->save() ) : RETURN_ERROR;
 }
 
 # Usage     : my $rc = ledger_append($ledger_file, 'requests' | 'decisions' | 'amends', $line)
@@ -939,22 +789,18 @@ sub ledger_ensure
 sub ledger_append
 {
     my ( $lf, $which, $line ) = @_;
-    if ( ledger_ensure( $lf, $which ) != RETURN_OK ) {
-        return RETURN_ERROR;
-    }
-    my $lines = read_lines($lf) // return RETURN_ERROR;
     my %h3 = ( requests => $AAPP::State::REQUESTS_HEADING, decisions => $AAPP::State::DECISIONS_HEADING, amends => $AAPP::State::AMENDS_HEADING );
-    my $h2 = $which eq 'amends' ? undef : $AAPP::State::LEDGER_HEADING;
-    my ( $start, $end ) = _ledger_bounds( $lines, $h2, $h3{$which} );
-    if ( !defined $start ) {
-        return RETURN_ERROR;
-    }
-    my $at = $start;
-    foreach my $i ( $start + 1 .. $end - 1 ) {
-        $at = $i if $lines->[$i] !~ /^\s*$/;
-    }
-    splice( @{$lines}, $at + 1, 0, $line );
-    return write_lines( $lf, $lines );
+    my $ok;
+    my $rc = plan_edit(
+        $lf,
+        sub {
+            my ($doc) = @_;
+            my $key = _ledger_ready( $doc, $which ) // return 0;
+            $ok = $doc->sub_append( $key, ( AAPP::Doc::heading( $h3{$which} ) )[1], $line );
+            return $ok;
+        }
+    );
+    return $rc == RETURN_OK && $ok ? RETURN_OK : RETURN_ERROR;
 }
 
 # Usage     : my $n = ledger_next($ledger_file, 'R' | 'D' | 'DEV')
@@ -977,16 +823,13 @@ sub request_set_state
 {
     my ( $lf, $n, $state ) = @_;
     my ($r) = grep { $_->{n} == $n } AAPP::State::amend_requests($lf);
-    my $lines = read_lines($lf);
-    if ( !defined $r || !defined $lines ) {
+    if ( !defined $r ) {
         return RETURN_ERROR;
     }
-    my ($i) = grep { $lines->[$_] eq $r->{line} } 0 .. $#{$lines};
-    if ( !defined $i ) {
-        return RETURN_ERROR;
-    }
-    $lines->[$i] =~ s/ — [^—]*$/ — $state/;
-    return write_lines( $lf, $lines );
+    my $new = substr( $r->{line}, 0, rindex( $r->{line}, ' — ' ) ) . " — $state";
+    my $ok;
+    my $rc = plan_edit( $lf, sub { $ok = $_[0]->replace_line( $r->{line}, $new ) } );
+    return $rc == RETURN_OK && $ok ? RETURN_OK : RETURN_ERROR;
 }
 
 # Usage     : my $rc = target_line_add($plan_file, '- [x] `a.pm` -> R3 (by P-12)')
@@ -995,25 +838,9 @@ sub request_set_state
 sub target_line_add
 {
     my ( $pf, $entry ) = @_;
-    my $lines = read_lines($pf) // return RETURN_ERROR;
-    my ( $in4, $region, $at ) = ( 0, 0, undef );
-    foreach my $i ( 0 .. $#{$lines} ) {
-        my $line = $lines->[$i];
-        if ( $line =~ /^#+\s/ ) {
-            last if $region;
-            $in4 = $line =~ /^## ([^0-9]*\s)?4\./ ? 1 : 0 if $line =~ /^##?\s/;
-            if ( $in4 && $line =~ /^###\s*📂\s*Target Files/ ) {
-                ( $region, $at ) = ( 1, $i );
-            }
-            next;
-        }
-        $at = $i if $region && $line !~ /^\s*$/;
-    }
-    if ( !defined $at ) {
-        return RETURN_ERROR;
-    }
-    splice( @{$lines}, $at + 1, 0, $entry );
-    return write_lines( $pf, $lines );
+    my $ok;
+    my $rc = plan_edit( $pf, sub { $ok = $_[0]->sub_append( 'Blast Radius', 'Target Files', $entry ) } );
+    return $rc == RETURN_OK && $ok ? RETURN_OK : RETURN_ERROR;
 }
 
 # Usage     : my $rc = record_in_owner($owner_file, $r, $sha)
@@ -2840,53 +2667,14 @@ sub issues_follow_branch
     return RETURN_OK;
 }
 
-# Usage     : my $rc = write_plan_field($plan_file, 'Base', $value, 'Status')
-# Purpose   : Sets '* **<Field>:** <value>' in the plan's header (before the first '## '), replacing it, or
-#             inserting it after the <after> field (default Status); an empty value removes the line.
+# Usage     : my $rc = write_plan_field($plan_file, 'Base', $value)
+# Purpose   : Sets a header field (AAPP::Doc::Plan::set_field): replaced, else inserted at its place in the
+#             kind's order; an empty value removes it.
 # Returns   : RETURN_OK, or RETURN_ERROR when the file cannot be read or written.
 sub write_plan_field
 {
-    my ( $pf, $field, $value, $after ) = @_;
-    $after //= 'Status';
-    $value //= '';
-    my $key  = "* **$field:**";
-    my $akey = "* **$after:**";
-    my $line = $value eq '' ? undef : "$key $value";
-    open( my $in, '<:encoding(UTF-8)', $pf ) or return RETURN_ERROR;
-    my @lines = <$in>;
-    close($in);
-    chomp(@lines);
-    my $hdr_end = scalar(@lines);
-    foreach my $i ( 0 .. $#lines ) {
-        if ( $lines[$i] =~ /^##\s/ ) {
-            $hdr_end = $i;
-            last;
-        }
-    }
-    my $has = grep { index( $lines[$_], $key ) == 0 } 0 .. $hdr_end - 1;
-    my ( @out, $done );
-    foreach my $i ( 0 .. $#lines ) {
-        my $l = $lines[$i];
-        if ( $i < $hdr_end && $has && index( $l, $key ) == 0 ) {
-            push @out, $line if defined $line;
-            next;
-        }
-        push @out, $l;
-        if ( $i < $hdr_end && !$has && !$done && defined $line && index( $l, $akey ) == 0 ) {
-            push @out, $line;
-            $done = 1;
-        }
-    }
-    my $tmp = "$pf.aapp-field.$$";
-    open( my $out, '>:encoding(UTF-8)', $tmp ) or return RETURN_ERROR;
-    print {$out} map {"$_\n"} @out;
-    close($out);
-    if ( !rename( $tmp, $pf ) ) {
-        unlink($tmp);
-        return RETURN_ERROR;
-    }
-    AAPP::State::forget($pf);
-    return RETURN_OK;
+    my ( $pf, $field, $value ) = @_;
+    return plan_edit( $pf, sub { $_[0]->set_field( $field, $value ) } );
 }
 
 # Usage     : my $rc = write_active_buffer('#12', $buffer_file)
@@ -3179,25 +2967,24 @@ sub _restore_group
 sub _restore_edits
 {
     my ( $cf, $pid, $reason, $gf, $gid ) = @_;
-    my $lines  = read_lines($cf);
     my $status = AAPP::Config::plan_status_render('under-review');
-    if ( !defined $lines || !defined $status ) {
+    if ( !defined $status ) {
         return RETURN_ERROR;
     }
     my $today = today();
-    my $head  = 1;
-    foreach my $line ( @{$lines} ) {
-        $head = 0 if $line =~ /^##\s/;
-        if ($head) {
-            $line =~ s/^\s*\*\s*\*\*Status:\*\*.*/* **Status:** $status/;
-            $line =~ s/(\*\*Last Refined:\*\*\s*)[0-9-]+/$1$today/;
+    my $rc    = plan_edit(
+        $cf,
+        sub {
+            my ($doc) = @_;
+            $doc->set_field( 'Status', $status ) if defined $doc->field('Status');
+            $doc->set_field( 'Last Refined', $today ) if defined $doc->field('Last Refined');
+            $doc->set_field( 'Aborted', '' );
+            $doc->set_field( 'Group',   $gid );
+            $doc->change_log_add( $today, "Plan restored: $reason" );
+            return 1;
         }
-    }
-    if ( write_lines( $cf, $lines ) != RETURN_OK
-        || write_plan_field( $cf, 'Aborted', '' ) != RETURN_OK
-        || write_plan_field( $cf, 'Group', $gid, 'Base' ) != RETURN_OK
-        || change_log_add( $cf, "Plan restored: $reason" ) != RETURN_OK )
-    {
+    );
+    if ( $rc != RETURN_OK ) {
         return RETURN_ERROR;
     }
     if ( defined $gf && set_member( $gf, $pid, 'add' ) != RETURN_OK ) {

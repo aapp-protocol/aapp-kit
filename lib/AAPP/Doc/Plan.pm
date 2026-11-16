@@ -27,7 +27,8 @@ our %FIELDS = (
         [ 'Created', 'default', 'Last Refined' ], [ 'Last Refined', 'default' ], [ 'Plan ID', 'default' ],
         [ 'Changelog', 'default' ], [ 'Commit Mode', 'default' ], [ 'Changelog Mode', 'default' ],
         [ 'Status', 'default' ], [ 'Aborted', 'when-set', 'Reason' ], [ 'Reason', 'when-set' ],
-        [ 'Blocked On', 'when-set' ], [ 'Base', 'default' ], [ 'Feature Branch', 'when-set' ],
+        [ 'Emergency Hotfixes', 'when-set' ], [ 'Blocked On', 'when-set' ], [ 'Also Closes', 'when-set' ],
+        [ 'Base', 'default' ], [ 'Worktree', 'when-set' ], [ 'Feature Branch', 'when-set' ],
         [ 'Members', 'default' ], [ 'Commits', 'default' ],
     ],
     fix => [
@@ -302,15 +303,9 @@ sub set_field
     my $item = $self->_head_item($name);
     if ( !defined $value || $value eq '' ) {
         return 1 if !$item;
-        my $at = $self->{head}{$name};
         my $pair = $item->{partner} // $item->{joined};
-        AAPP::Doc::remove( $head, undef, $at, 1 );
-        if ($pair) {
-            my $p = $self->_head_item($pair);
-            if ($p) {
-                delete @{$p}{qw(partner joined line)};
-            }
-        }
+        my @gone = sort { $b <=> $a } grep {defined} ( $self->{head}{$name}, $pair ? $self->{head}{$pair} : undef );
+        AAPP::Doc::remove( $head, undef, $_, 1 ) for @gone;
         return $self->_index_head($head);
     }
     if ($item) {
@@ -396,6 +391,66 @@ sub protocol_version
     $rest =~ s/^\s+//;
     $rest =~ s/\s+\z//;
     return $rest eq '' ? undef : $rest;
+}
+
+# Usage     : my $text = $doc->title()
+# Purpose   : The title line without its '# '.
+# Returns   : The text, or '' when the document has no title.
+sub title
+{
+    my ($self) = @_;
+    my $first = $self->{blocks}[0][0];
+    return defined $first && !ref($first) && substr( $first, 0, 2 ) eq '# ' ? substr( AAPP::Doc::bare($first), 2 ) : '';
+}
+
+# Usage     : my $name = $doc->title_name()
+# Purpose   : The plan's name: the title after the words that name its kind and id ('Plan P-<n>: ').
+# Returns   : The name, or '' when the document has no title.
+sub title_name
+{
+    my ($self) = @_;
+    my ( undef, $name ) = AAPP::Doc::heading( '# ' . $self->title() );
+    $name //= '';
+    my $colon = index( $name, ': ' );
+    return $colon >= 0 ? substr( $name, $colon + 2 ) : $name;
+}
+
+# Usage     : $doc->change_log_add('2026-11-16', 'Plan frozen.')
+# Purpose   : '* **<date>:** <text>' right under the Change Log heading (the newest first).
+# Returns   : 1, or 0 when the plan has no Change Log.
+sub change_log_add
+{
+    my ( $self, $date, $text ) = @_;
+    my $list = $self->section_list('Change Log') or return 0;
+    AAPP::Doc::insert( $list, undef, 1, field_render( $date, $text ) . $self->{eol} );
+    return 1;
+}
+
+# Usage     : my @lines = $doc->open_questions()
+# Purpose   : The unchecked questions ('* [ ]') of the Open Questions section, outside code fences.
+# Returns   : The lines, without their endings.
+sub open_questions
+{
+    my ($self) = @_;
+    my @lines  = $self->section_lines('Open Questions');
+    my @inside = AAPP::Doc::fenced( \@lines );
+    return map { AAPP::Doc::bare( $lines[$_] ) } grep { !$inside[$_] && ( $lines[$_] =~ s/^\s+//r ) =~ /^\*\s*\[\s\]/ } 0 .. $#lines;
+}
+
+# Usage     : my $n = $doc->lock_marked()
+# Purpose   : Every '*(Marked: **PROPOSED** …)' note becomes '*(Marked: **LOCKED** — Greenlit for implementation)*'.
+# Returns   : How many notes changed.
+sub lock_marked
+{
+    my ($self) = @_;
+    my $n = 0;
+    foreach my $b ( 1 .. $#{ $self->{blocks} } ) {
+        foreach my $line ( @{ $self->{blocks}[$b] } ) {
+            next if ref($line);
+            $n += $line =~ s/\*\(Marked:\s*\*\*PROPOSED\*\*.*\)/*(Marked: **LOCKED** — Greenlit for implementation)*/;
+        }
+    }
+    return $n;
 }
 
 # ------------------------------------------------------------------------------
@@ -535,6 +590,101 @@ sub sub_block
         return $list->[ $index->{$n} ] if $n eq $name || index( $n, "$name " ) == 0;
     }
     return;
+}
+
+# Usage     : my $at = _content_end($list)
+# Purpose   : Where a list's content ends: after its last line that is neither blank nor a '---' rule
+#             (a sub-block's or a section's trailing space and rule stay after what is added).
+# Returns   : The position to insert at.
+sub _content_end
+{
+    my ($list) = @_;
+    my $at = scalar( @{$list} );
+    while ( $at > 1 ) {
+        my $item = $list->[ $at - 1 ];
+        last if ref($item);
+        my $bare = AAPP::Doc::bare($item);
+        last if $bare !~ /^\s*$/ && $bare ne '---';
+        $at--;
+    }
+    return $at;
+}
+
+# Usage     : my $ok = $doc->sub_append('Blast Radius', 'Target Files', $line)
+# Purpose   : Adds a line after the last entry of a level-3 sub-block (found by the start of its name).
+# Returns   : 1, or 0 when the section or sub-block is missing.
+sub sub_append
+{
+    my ( $self, $key, $name, $line ) = @_;
+    my $sub = $self->sub_block( $key, $name ) or return 0;
+    AAPP::Doc::insert( $sub, undef, _content_end($sub), $line . $self->{eol} );
+    return 1;
+}
+
+# Usage     : my $ok = $doc->add_sub('Blast Radius', '### Amendments')
+# Purpose   : Adds an empty level-3 sub-block at the end of a section's content (a blank line, its heading);
+#             nothing when the section has one of that name.
+# Returns   : 1, or 0 when the section is missing.
+sub add_sub
+{
+    my ( $self, $key, $heading ) = @_;
+    my ( $list, $index ) = $self->sub_blocks($key);
+    return 0 if !$list;
+    my ( undef, $name ) = AAPP::Doc::heading($heading);
+    return 1 if defined $index->{$name};
+    my $eol  = $self->{eol};
+    my $host = ref( $list->[-1] ) ? $list->[-1] : $list;
+    my @tail = splice( @{$host}, _content_end($host) );
+    push @{$host}, $eol;
+    AAPP::Doc::append( $list, [ $heading . $eol, @tail ] );
+    $index->{$name} = $#{$list};
+    return 1;
+}
+
+# Usage     : my $order = $doc->add_section_before('## 📋 Amendments Ledger', 'Change Log', @lines)
+# Purpose   : A section of the given heading and lines (without endings) placed before the section named
+#             (else before the custom block, else at the end); nothing when a section of that name is there.
+# Returns   : The section's block order.
+sub add_section_before
+{
+    my ( $self, $heading, $before, @lines ) = @_;
+    my $key  = $self->section_key($heading);
+    my $have = $self->section($key);
+    return $have if defined $have;
+    my $at = $self->section($before) // $self->{custom} // scalar( @{ $self->{blocks} } );
+    AAPP::Doc::insert( $self->{blocks}, $self->{headers}, $at, [ map { $_ . $self->{eol} } $heading, @lines ] );
+    $self->{custom}++ if defined $self->{custom} && $at <= $self->{custom};
+    $self->{headers}{$key} = $at;
+    delete $self->{subs};
+    return $at;
+}
+
+# Usage     : my $ok = $doc->replace_line($old, $new)
+# Purpose   : Replaces the first line of a section (or sub-block) that reads $old (endings aside) by $new.
+# Returns   : 1, or 0 when no line reads $old.
+sub replace_line
+{
+    my ( $self, $old, $new ) = @_;
+    my $walk;
+    $walk = sub {
+        my ($list) = @_;
+        foreach my $i ( 0 .. $#{$list} ) {
+            my $item = $list->[$i];
+            if ( ref($item) eq 'ARRAY' ) {
+                return 1 if $walk->($item);
+                next;
+            }
+            next if ref($item) || AAPP::Doc::bare($item) ne $old;
+            my $end = substr( $item, length( AAPP::Doc::bare($item) ) );
+            $list->[$i] = $new . ( $end eq '' ? '' : $end );
+            return 1;
+        }
+        return 0;
+    };
+    foreach my $b ( 1 .. $#{ $self->{blocks} } ) {
+        return 1 if $walk->( $self->{blocks}[$b] );
+    }
+    return 0;
 }
 
 # ------------------------------------------------------------------------------
