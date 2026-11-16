@@ -5,7 +5,8 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Tests ();
+use AAPP::Doc::Plan ();
+use AAPP::Tests     ();
 
 # Each test_<name> sub is described by its line in lib/docs/verbs/plan.md. Run alone: prove -l t/verb/plan_restore.t
 
@@ -73,10 +74,11 @@ sub test_restore_returns_plan_to_incubator
     my $r = $self->verb_call( 'plan', 'restore', $id, 'reason', 'needed after all' );
     exits_ok( $self, $r, 'restore exits 0' );
     $self->true_or_die( -f ".plans/current/$name" && !-e ".plans/aborted/$name", 'the plan moves back to current/' );
-    my $text = plans_text( $self, "current/$name" );
-    $self->match_or_die( $text, qr/^\* \*\*Status:\*\* 🟣 Under Review$/m, 'its status is Under Review' );
-    $self->true_or_die( $text !~ /^\* \*\*Aborted:\*\*/m, 'its Aborted line is gone' );
-    $self->match_or_die( $text, qr/^\* \*\*[0-9-]+:\*\* Plan restored: needed after all$/m, 'its change log names the reason' );
+    my $doc = AAPP::Doc::Plan->plan_read(".plans/current/$name");
+    $self->eq_or_die( $doc->field('Status'), '🟣 Under Review', 'its status is Under Review' );
+    $self->true_or_die( !defined $doc->field('Aborted'), 'its Aborted line is gone' );
+    my @log = map { [ AAPP::Doc::Plan::field_parse($_) ] } $doc->section_lines('Change Log');
+    $self->true_or_die( ( grep { ( $_->[1] // '' ) eq 'Plan restored: needed after all' } @log ), 'its change log names the reason' );
     $self->true_or_die( index( plans_text( $self, 'aborted/000-aborted-ledger.md' ), "`$id`" ) < 0, 'the aborted ledger row is removed' );
     $self->eq_or_die( last_subject($self), "plan(restore): restore $id from aborted/", 'one restore commit' );
     $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'status', '--porcelain' )->{out}, '', 'nothing left uncommitted' );
@@ -130,7 +132,7 @@ sub test_restore_group_membership
     aborted( $self, $mid );
     my $r = $self->verb_call( 'plan', 'restore', $mid );
     exits_ok( $self, $r, 'the member is restored' );
-    $self->match_or_die( plans_text( $self, $gname ), qr/^\* \*\*Members:\*\*.*\Q$mid\E/m, 'and is in its group again' );
+    $self->true_or_die( ( grep { $_ eq $mid } split( /, /, AAPP::Tests::plan_value( ".plans/$gname", 'Members' ) // '' ) ), 'and is in its group again' );
     aborted( $self, $gid, 'confirm' );
     $r = $self->verb_call( 'plan', 'restore', $gid );
     $self->eq_or_die( $r->{exit}, 1, 'an aborted group plan is refused' );
@@ -139,7 +141,7 @@ sub test_restore_group_membership
     $self->match_or_die( $r->{out} . $r->{err}, qr/group none/, "naming 'group none'" );
     $r = $self->verb_call( 'plan', 'restore', $mid, 'group', 'none' );
     exits_ok( $self, $r, "with 'group none' it is restored" );
-    $self->true_or_die( plans_text( $self, $mrel ) !~ /^\* \*\*Group:\*\*/m, 'outside any group' );
+    $self->true_or_die( !defined AAPP::Tests::plan_value( ".plans/$mrel", 'Group' ), 'outside any group' );
     return 1;
 }
 
