@@ -7,11 +7,15 @@ use 5.026;
 
 use Cwd ();
 use File::Copy ();
-use File::Path ();
-use AAPP::Tests ();
+use File::Path      ();
+use AAPP::Doc::Plan ();
+use AAPP::Tests     ();
 use AAPP::Hooks::PreCommit ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/pre-commit.md. Run alone: prove -l t/core/pre-commit.t
+# Standard fixtures are built through AAPP::Doc::Plan's renderers; the hand-edit inputs (a target line in
+# each shape an agent writes, a hand edit to a locked section) stay literal on purpose: they are what the
+# hook reads.
 
 our $SECTION4 = '## 💥 4. Blast Radius & System Boundaries';
 
@@ -113,20 +117,30 @@ sub plan
             push @rest, $line;
         }
     }
-    File::Path::make_path('.plans/current');
-    AAPP::Tests::write_text( ".plans/current/$name", join( "\n", @header, $SECTION4, @rest ) . "\n" );
-    return 1;
+    return plan_full( $name, join( "\n", @header, $SECTION4, @rest ) . "\n" );
 }
 
 # Usage     : plan_full($name, $text)
-# Purpose   : Writes a plan as given.
+# Purpose   : Writes a plan as given, as an agent's hand edit leaves it (through AAPP::Doc's save).
 # Returns   : 1
 sub plan_full
 {
     my ( $name, $text ) = @_;
-    File::Path::make_path('.plans/current');
-    AAPP::Tests::write_text( ".plans/current/$name", $text );
+    AAPP::Tests::plan_hand_edit( ".plans/current/$name", $text );
     return 1;
+}
+
+# Usage     : my $body = radius_body(\@fields, [ $path, $why ], …, oob => [ [ $path, $why ] ])
+# Purpose   : A §4 body built through AAPP::Doc::Plan's renderers: header fields, the Target Files and Out
+#             of Bounds lists, and an end heading.
+# Returns   : The text.
+sub radius_body
+{
+    my ( $fields, $targets, $oob ) = @_;
+    my @lines = map { AAPP::Tests::field_line( @{$_} ) } @{$fields};
+    push @lines, $AAPP::Doc::Plan::TARGETS_HEADING, map { AAPP::Doc::Plan::target_render( { path => $_->[0], why => $_->[1] } ) } @{$targets};
+    push @lines, $AAPP::Doc::Plan::OOB_HEADING, map { AAPP::Doc::Plan::target_render( { path => $_->[0], why => $_->[1] } ) } @{ $oob // [] };
+    return join( '', map {"$_\n"} @lines, '## end' );
 }
 
 # Usage     : simple_plan($target, $oob)
@@ -135,8 +149,7 @@ sub plan_full
 sub simple_plan
 {
     my ( $target, $oob ) = @_;
-    my $out = defined $oob ? "- [ ] `$oob` -> excluded\n" : '';
-    return plan( 'p.md', "### 📂 Target Files (Modifications & Additions)\n- [ ] `$target` -> target\n### 🛑 Out of Bounds (Do Not Touch)\n$out## end\n" );
+    return plan( 'p.md', radius_body( [], [ [ $target, 'target' ] ], defined $oob ? [ [ $oob, 'excluded' ] ] : [] ) );
 }
 
 # Usage     : dev_plan($name, $id, $target)
@@ -145,7 +158,7 @@ sub simple_plan
 sub dev_plan
 {
     my ( $name, $id, $target ) = @_;
-    return plan( $name, "* **Plan ID:** $id\n* **Status:** ⚡ In Development\n### 📂 Target Files (Modifications & Additions)\n- [ ] `$target` -> target\n### 🛑 Out of Bounds (Do Not Touch)\n## end\n" );
+    return plan( $name, radius_body( [ [ 'Plan ID', $id ], [ 'Status', '⚡ In Development' ] ], [ [ $target, 'target' ] ] ) );
 }
 
 # Usage     : append($file, $text)
@@ -542,33 +555,21 @@ EOF
 sub lock_plan
 {
     my ( $self, $status ) = @_;
-    plan_full( 'p.md', <<"EOF" );
-# 🗺️ Plan P-1: Test Plan
-* **Plan ID:** P-1
-* **Status:** $status
-
-## 1. Context & Goal
-Original context.
-
-## 2. Technical Blueprint
-Original technical blueprint architecture.
-
-## 🔨 3. Implementation Steps & Checklist
-- [ ] Task 1.1
-- [ ] Task 1.2
-
-## 💥 4. Blast Radius & System Boundaries
-### 📂 Target Files
-- [ ] `src/a.py`
-### 🛑 Out of Bounds
-- [ ] `src/secret.py`
-
-## ❓ 5. Open Questions
-* [ ] Question 1
-
-## 📦 6. Change Log & Refinement History
-* 2026-09-17: Initial entry.
-EOF
+    plan_full(
+        'p.md',
+        AAPP::Tests::plan_fixture(
+            '🗺️ Plan P-1: Test Plan',
+            [ 'Plan ID' => 'P-1', Status => $status ],
+            [ 'Context & Architectural Goal', 'Original context.' ],
+            [ 'Technical Blueprint',          'Original technical blueprint architecture.' ],
+            [ 'Implementation Steps', '- [ ] Task 1.1', '- [ ] Task 1.2' ],
+            [   'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { path => 'src/a.py' } ),
+                $AAPP::Doc::Plan::OOB_HEADING, AAPP::Doc::Plan::target_render( { path => 'src/secret.py' } )
+            ],
+            [ 'Open Questions', '* [ ] Question 1' ],
+            [ 'Change Log', AAPP::Tests::field_line( '2026-09-17', 'Initial entry.' ) ]
+        )
+    );
     my @git = plans_git();
     $self->ok_cmd( @git, 'add', plans_path('p.md') );
     $self->ok_cmd( @git, '-c', 'core.hooksPath=/dev/null', 'commit', '-qm', "add plan with status $status" );
@@ -621,13 +622,13 @@ sub plans_commit
     foreach my $edit (@edits) {
         my ( $file, $from, $to ) = @{$edit};
         my $path = ".plans/current/$file";
-        my $text = AAPP::Tests::read_text($path);
+        my $text = AAPP::Tests::plan_text($path);
         if ( defined $from ) {
             $text =~ s/$from/$to/ or die "$label: no match for $from in $file\n";
         } else {
             $text .= $to;
         }
-        AAPP::Tests::write_text( $path, $text );
+        AAPP::Tests::plan_hand_edit( $path, $text );
         $files{ plans_path($file) } = 1;
     }
     my @git = plans_git();
@@ -674,60 +675,42 @@ sub test_design_lock_inside_plans_worktree
 sub test_group_and_amendments_lock
 {
     my ($self) = @_;
-    plan_full( 'g.md', <<'EOF' );
-# 🧩 Group Plan P-2: Grp
-* **Plan ID:** P-2
-* **Status:** ⚡ In Development
-
-## 1. Goal
-Group goal.
-
-## Architecture & Codemap
-### ARCHITECTURE.md
-<!-- aapp-base: new -->
-````markdown
-## Sec One
-text one
-````
-
-## 💥 4. Blast Radius & System Boundaries
-### 📂 Target Files
-- [ ] `ARCHITECTURE.md`
-### 🛑 Out of Bounds
-
-## 📋 Amendments Ledger
-### Scope Requests
-- **R1** 2026-10-17 · P-3 · `src/x.py` · reason — approved (Dev)
-### Decisions
-
-## 📦 6. Change Log & Refinement History
-* 2026-10-17: Initial entry.
-EOF
-    plan_full( 'p.md', <<'EOF' );
-# 🗺️ Plan P-4: Solo
-* **Plan ID:** P-4
-* **Status:** ⚡ In Development
-
-## 2. Technical Blueprint
-Solo design.
-
-## 💥 4. Blast Radius & System Boundaries
-### 📂 Target Files
-- [ ] `src/p.py`
-### 🛑 Out of Bounds
-
-### Amendments
-- **DEV-1** 2026-10-17 · `src/p.py` · cache moved to a file
-
-## 📦 6. Change Log & Refinement History
-* 2026-10-17: Initial entry.
-EOF
+    my $OOB    = $AAPP::Doc::Plan::OOB_HEADING;
+    my $target = sub { return AAPP::Doc::Plan::target_render( { path => $_[0] } ); };
+    my $log    = [ 'Change Log', AAPP::Tests::field_line( '2026-10-17', 'Initial entry.' ) ];
+    plan_full(
+        'g.md',
+        AAPP::Tests::plan_fixture(
+            '🧩 Group Plan P-2: Grp',
+            [ 'Plan ID' => 'P-2', Status => '⚡ In Development' ],
+            [ '## 1. Goal', 'Group goal.' ],
+            [ '## Architecture & Codemap', '### ARCHITECTURE.md', '<!-- aapp-base: new -->', '````markdown', '## Sec One', 'text one', '````' ],
+            [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, $target->('ARCHITECTURE.md'), $OOB ],
+            [   '## 📋 Amendments Ledger', '### Scope Requests',
+                AAPP::Doc::Plan::request_render( { n => 1, date => '2026-10-17', requester => 'P-3', path => 'src/x.py', heading => '', summary => 'reason', state => 'approved (Dev)' } ),
+                '### Decisions'
+            ],
+            $log
+        )
+    );
+    plan_full(
+        'p.md',
+        AAPP::Tests::plan_fixture(
+            '🗺️ Plan P-4: Solo',
+            [ 'Plan ID' => 'P-4', Status => '⚡ In Development' ],
+            [ 'Technical Blueprint', 'Solo design.' ],
+            [   'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, $target->('src/p.py'), $OOB, '', '### Amendments',
+                AAPP::Doc::Plan::deviation_render( { n => 1, date => '2026-10-17', path => 'src/p.py', why => 'cache moved to a file' } )
+            ],
+            $log
+        )
+    );
     $self->ok_cmd( 'git', 'add', '.plans/current/g.md', '.plans/current/p.md' );
     $self->ok_cmd( 'git', 'commit', '-qm', 'group and solo plan' );
     my $base     = $self->ok_cmd( 'git', 'rev-parse', 'HEAD' )->{out} =~ s/\s+\z//r;
     my $section  = [ 'g.md', qr/^text one$/m, 'text two' ];
     my $decision = sub { [ 'g.md', qr/^### Decisions$/m, "### Decisions\n- **D1** 2026-10-17 · § $_[0] · R1 · reason" ] };
-    my $oob      = qr/^### 🛑 Out of Bounds$/m;
+    my $oob      = qr/^\Q$OOB\E$/m;
     my $amends   = qr/^### Amendments$/m;
     plans_commit( $self, $base, 'a group section change alone', 'BLOCK', $section );
     plans_commit( $self, $base, 'a group section change with its decision', 'PASS', $section, $decision->('Sec One') );
@@ -736,15 +719,15 @@ EOF
     plans_commit( $self, $base, 'a request added to the group ledger', 'PASS',
         [ 'g.md', qr/^### Decisions$/m, "- **R2** 2026-10-17 · P-3 · `src/y.py` · reason — pending\n### Decisions" ] );
     plans_commit( $self, $base, 'a group request state changed', 'PASS', [ 'g.md', qr/— approved \(Dev\)$/m, '— closed · withdrawn' ] );
-    plans_commit( $self, $base, 'a target added to another plan in development', 'BLOCK', [ 'g.md', $oob, "- [ ] `ARCHITECTURE2.md`\n### 🛑 Out of Bounds" ] );
+    plans_commit( $self, $base, 'a target added to another plan in development', 'BLOCK', [ 'g.md', $oob, "- [ ] `ARCHITECTURE2.md`\n$OOB" ] );
     plans_commit( $self, $base, 'a deviation added', 'PASS', [ 'p.md', $amends, "### Amendments\n- **DEV-2** 2026-10-17 · a design note" ] );
     plans_commit( $self, $base, 'a plan-scope request added', 'PASS', [ 'p.md', $amends, "### Amendments\n- **R1** 2026-10-17 · P-4 · `src/q.py` · reason — pending" ] );
     plans_commit( $self, $base, 'a deviation taken away', 'BLOCK', [ 'p.md', qr/^- \*\*DEV-1\*\* .*\n/m, '' ] );
     plans_commit( $self, $base, "an owner's landed record", 'PASS',
-        [ 'p.md', $oob,    "- [x] `src/x.py` -> R1 (by P-3)\n### 🛑 Out of Bounds" ],
+        [ 'p.md', $oob,    "- [x] `src/x.py` -> R1 (by P-3)\n$OOB" ],
         [ 'p.md', $amends, "### Amendments\n- R1 2026-10-17 · `src/x.py` · reason (by P-3, landed `abc1234`)" ] );
-    plans_commit( $self, $base, 'a landed target without its record', 'BLOCK', [ 'p.md', $oob, "- [x] `src/x.py` -> R1 (by P-3)\n### 🛑 Out of Bounds" ] );
-    plans_commit( $self, $base, 'a plain target added', 'BLOCK', [ 'p.md', $oob, "- [ ] `src/z.py`\n### 🛑 Out of Bounds" ] );
+    plans_commit( $self, $base, 'a landed target without its record', 'BLOCK', [ 'p.md', $oob, "- [x] `src/x.py` -> R1 (by P-3)\n$OOB" ] );
+    plans_commit( $self, $base, 'a plain target added', 'BLOCK', [ 'p.md', $oob, "- [ ] `src/z.py`\n$OOB" ] );
     plans_commit( $self, $base, 'the blueprint changed', 'BLOCK', [ 'p.md', qr/^Solo design\.$/m, 'Solo design, reworded.' ] );
     return 1;
 }
