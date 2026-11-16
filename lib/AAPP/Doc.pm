@@ -30,10 +30,32 @@ sub doc_read
 {
     my ( $class, $file ) = @_;
     my $text = _slurp($file) // return;
-    my @raw  = split( /(?<=\n)/, $text );
+    my @raw  = lines_of($text);
     my $doc  = bless( { file => $file, eol => _eol( $raw[0] ), blocks => [] }, $class );
     $doc->cut( \@raw );
     return $doc;
+}
+
+# Usage     : my @lines = lines_of($text)
+# Purpose   : A text's lines, each with its ending, cut at each "\n" by index (a last line without one
+#             stays as it is).
+# Returns   : The lines.
+sub lines_of
+{
+    my ($text) = @_;
+    my @lines;
+    my $pos = 0;
+    my $len = length($text);
+    while ( $pos < $len ) {
+        my $nl = index( $text, "\n", $pos );
+        if ( $nl < 0 ) {
+            push @lines, substr( $text, $pos );
+            last;
+        }
+        push @lines, substr( $text, $pos, $nl - $pos + 1 );
+        $pos = $nl + 1;
+    }
+    return @lines;
 }
 
 # Usage     : my $doc = AAPP::Doc::Plan->from_text($text, $file)
@@ -42,7 +64,7 @@ sub doc_read
 sub from_text
 {
     my ( $class, $text, $file ) = @_;
-    my @raw = split( /(?<=\n)/, $text );
+    my @raw = lines_of($text);
     my $doc = bless( { file => $file, eol => _eol( $raw[0] ), blocks => [] }, $class );
     $doc->cut( \@raw );
     return $doc;
@@ -235,11 +257,9 @@ sub line_number
 sub bare
 {
     my ($line) = @_;
-    my $end = length($line);
-    while ( $end > 0 && ( substr( $line, $end - 1, 1 ) eq "\n" || substr( $line, $end - 1, 1 ) eq "\r" ) ) {
-        $end--;
-    }
-    return substr( $line, 0, $end );
+    chop($line) if substr( $line, -1 ) eq "\n";
+    chop($line) if substr( $line, -1 ) eq "\r";
+    return $line;
 }
 
 # Usage     : my ($level, $name) = heading('## 📦 6. Change Log & Refinement History')

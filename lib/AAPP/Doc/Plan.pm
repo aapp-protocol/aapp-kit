@@ -88,13 +88,12 @@ sub cut
     my $custom;
     foreach my $i ( 0 .. $#{$raw} ) {
         next if $inside[$i];
-        my $bare = AAPP::Doc::bare( $raw->[$i] );
-        if ( !defined $custom && $bare eq $CUSTOM_MARKER ) {
+        my $first = substr( $raw->[$i], 0, 1 );
+        if ( $first eq '<' && AAPP::Doc::bare( $raw->[$i] ) eq $CUSTOM_MARKER ) {
             $custom = $i;
             last;
         }
-        my ($level) = AAPP::Doc::heading( $raw->[$i] );
-        push @starts, $i if defined $level && $level == 2;
+        push @starts, $i if $first eq '#' && substr( $raw->[$i], 0, 3 ) eq '## ';
     }
     my @bounds = ( @starts, $custom // scalar( @{$raw} ) );
     my $taken  = 0;
