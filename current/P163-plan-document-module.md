@@ -85,8 +85,9 @@
 - **Blocks.** A section is a level-2 heading and its lines up to the next level-2 heading, cut into its own list at `read`. Every level-2 heading starts a section, a default one or the plan's own; a heading inside a code fence is text (the parent's selector skips it).
 - **The head block.** The level-1 heading and every line after it up to the first level-2 heading. It is held as a list of field hashes, `{ name, values, type }`, always in the definition's order, with `%head` (name to position); the protocol block is the last entry, its version as its value.
   - **The definition** (`AAPP::Doc::Plan`, fixed): each field's name (written in bold), type and value kind (one parser and one renderer each). `type` says when a field is printed: `default` always, `group` when the plan is in a group, `when-set` only with a value (Blocked On, Emergency Hotfixes, Also Closes, Worktree).
-  - **Created and Last Refined** are two entries; the parser splits their shared line on ` | `, and the writer joins them with ` | ` instead of a newline. The only such exception.
-  - **Header comments and the protocol block's body** are carried through as raw lines in place; their structure is P-152's.
+  - **Parsing with `index` and `substr`, no regexes:** after the level-1 heading, every line with `*` at index 0 is a field line; the name runs from after `* **` to the first `:**`, the value is the rest after it, trimmed (a value may hold `**`). From the first line without `*` at index 0 to the end of the head block is the protocol block.
+  - **Created and Last Refined** are two entries; their shared line is cut at the index of ` | `, each part parsed as a field, and the writer joins them with ` | ` instead of a newline. Only this line, marked in the definition, is cut at ` | `. The only such exception.
+  - **No comments among the fields:** the Changelog guidance comment leaves the template and every plan (§ Migration); its content is in the refusal of a malformed field and in the rules. The protocol block's body is carried as raw lines; its structure is P-152's.
   - **A field outside the definition** (an adopter's own) leaves the head block: it is kept as raw text, never rewritten, in the custom block.
 - **The custom block.** Always last in the document, opened by the marker line `<!-- AAPP-CUSTOM -->`; when its first lines carry no level-2 heading, the writer adds `## Custom project additions`. A field moved there from the head block is appended to it on save. Sections the kit adds (a review's §7/§8, a missing default) are placed before it.
 - **Line kinds.** Each kind's parser and renderer come from one definition, so what is written can always be read back. A finding's state is matched from the known states at the end of the line and its file from the slot the verb writes, so a decline reason may contain ` — ` and text may quote `` · `x` · `` without being misread.
@@ -133,7 +134,7 @@
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default): every old helper and regex leaves; the known misbehaviours (review sections by number, the two section parsers, decline reasons with ` — `) are fixed in the move.
 - **Fallback Inventory**: `None (Clean Break)`
-- Plan files on disk keep their format; nothing is migrated.
+- Plan files on disk keep their format, with one exception: the Changelog guidance comment between the header fields is removed from `templates/plan-template.md` and once from this repository's plans (`current/` and `done/`) before the reader lands. The reader knows only fields followed by the protocol block.
 
 ---
 
@@ -143,6 +144,7 @@
 - [ ] Task 1.1: Inventory every plan-text read, write and regex in `lib/` (module, function, part, line kind); settle the moved functions and the export list.
 - [ ] Task 1.2: The parent, `AAPP::Doc`: read (raw list cut into blocks, then gone), the forms on a list and its index hash, headless `index_move`, atomic `save`, `move`, markdown selectors (§2.0, §2.1); `lib/docs/core/doc.md`; `t/core/doc.t`.
 - [ ] Task 1.3: The plan kind, `AAPP::Doc::Plan`: `@headers`, `%headers`, the head block as field hashes and its definition, the custom block, where to cut blocks and sub-blocks, line kinds, the block order check (§2.2, §2.4b); `lib/docs/core/doc_plan.md`; `t/core/doc_plan.t` (§2.5).
+- [ ] Task 1.3a: Remove the Changelog guidance comment from `templates/plan-template.md` and from every plan in this repository's `.plans/current/` and `.plans/done/` (§ Migration), before any caller reads through `AAPP::Doc::Plan`. The plans: one `sed` over both folders, one manual commit in the plans worktree with `--no-verify` (the developer's one-off authorization for this cleanup only).
 - [ ] Task 1.4: The write check (§2.4a): hash record in `save`, the check in `AAPP::Doc`, `examples/hooks/doc-write-check.sample` registered as a local hook in the kit sandbox, the check at sandbox teardown, `write_text` recording its plan writes; contract lines in `lib/docs/core/doc.md`, tests in `t/core/doc.t` (a write outside `save` warns, never refuses; unregistered, silent).
 - [ ] Task 1.5: `aapp test file <name>…`: only the named files (a core file when named), never the whole core (§2.4a); contract lines in `lib/docs/verbs/test.md`, tests in `t/verb/test.t`; the `CHEATSHEET.md` row.
 
@@ -197,6 +199,7 @@
 - [ ] `lib/AAPP/Issue.pm` -> Plan text through the family.
 - [ ] `lib/AAPP/Pause.pm` -> Plan text through the family.
 - [ ] `lib/AAPP/Adoption.pm` -> Protocol block through the family.
+- [ ] `templates/plan-template.md` -> The Changelog guidance comment between the header fields removed (Task 1.3a); nothing else changes.
 - [ ] `lib/AAPP/Health.pm` -> The block order check as a plan Pair (§2.4b); Pair 4's header read through the family.
 - [ ] `lib/docs/verbs/plan.md` -> `plan commit` refuses a plan out of order: its test lines.
 - [ ] `lib/docs/verbs/freeze.md` -> `freeze` refuses a plan out of order: its test lines.
@@ -279,7 +282,6 @@
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Git.pm` -> With `lib/AAPP/Git/*.pm`: git stays where P-160 put it.
-- [ ] `templates/plan-template.md` -> The plan format does not change here.
 - [ ] `lib/AAPP/Runner/Init.pm` -> Only places template files; it edits no plan (Q3).
 
 ---
@@ -302,6 +304,7 @@
 * **2026-11-16:** Write check on the observers only, the verb named from `AAPP_EVENT`; `write_text` records fixture plan hashes until Task 3.3 removes it.
 * **2026-11-16:** `index_move` shifts `>= $at`; `move` carries the hash; hashes only under `plans_root()`; round trip covers no final newline and CRLF; State keeps extracted values, `save` drops its entry; `aapp test file` runs the named files only, a core file when named.
 * **2026-11-16:** Head block as field hashes in definition order (Created and Last Refined joined by ` | `); fields outside the definition go to the custom block (`<!-- AAPP-CUSTOM -->`, `## Custom project additions`); block order check at `pre-refine` and `freeze` (§2.4b); header comments and the protocol body structured by P-152.
+* **2026-11-16:** Header parsed with `index` and `substr`: lines with `*` at index 0 are fields, the first other line starts the protocol block; the Changelog guidance comment removed from the template and the plans (Task 1.3a).
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
