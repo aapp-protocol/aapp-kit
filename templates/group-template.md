@@ -4,8 +4,6 @@
 * **Changelog:** Added: [Group Name]
 * **Commit Mode:** atomic
 * **Changelog Mode:** plan
-<!-- The umbrella CHANGELOG.md entry for what the whole group delivers; members keep their own entries.
-     The group's `done` writes it with the ARCHITECTURE.md commit. -->
 * **Status:** 🟣 Under Review
 * **Base:** none
 * **Feature Branch:** none
