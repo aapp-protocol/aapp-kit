@@ -338,6 +338,38 @@ sub test_check_reports_open_items
     return 1;
 }
 
+sub test_flag_beside_own_numbered_section
+{
+    my ($self) = @_;
+    my $text = plan_text( 8, 'Own', '⚡ In Development', 'src/own.py' ) =~ s/(## 📦 6\.)/## 📊 7. Test Rewrite Reference\n- keep me\n\n$1/r;
+    AAPP::Tests::write_text( '.plans/current/P8-own.md', $text );
+    $self->ok_cmd( 'git', '-C', '.plans', 'add', '-A' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'own section', '--no-verify' );
+    my $r = review( $self, 'flag', 'P-8', 'the reference is stale' );
+    $self->eq_or_die( $r->{exit}, 0, 'flag exits 0: ' . $r->{all} );
+    my $after = AAPP::Tests::read_text('.plans/current/P8-own.md');
+    $self->match_or_die( $after, qr/^## 📊 7\. Test Rewrite Reference\n- keep me\n\n## 📦 6\./m, "the plan's own section is untouched" );
+    $self->match_or_die( $after, qr/^## 🔍 7\. Implementation Review\n- \*\*F1\*\* .* · the reference is stale — open$/m, 'the finding goes under Implementation Review' );
+    return 1;
+}
+
+sub test_check_reads_decline_with_dash
+{
+    my ($self) = @_;
+    my $text = plan_text( 9, 'Dash', '⚡ In Development', 'src/dash.py' )
+        . "\n## 🔍 7. Implementation Review\n"
+        . "- **F1** 2026-11-16 · TestAgent · `src/dash.py` · a quoted · `x` · part — declined: not now — later\n"
+        . "- **F2** 2026-11-16 · TestAgent · still open — open\n";
+    AAPP::Tests::write_text( '.plans/current/P9-dash.md', $text );
+    $self->ok_cmd( 'git', '-C', '.plans', 'add', '-A' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'dash findings', '--no-verify' );
+    my $r = review( $self, 'check', 'P-9' );
+    $self->eq_or_die( $r->{exit}, 1, 'an open finding: exit 1' );
+    $self->match_or_die( $r->{all}, qr/F2 open: .*still open/, 'the open finding is listed' );
+    $self->true_or_die( $r->{all} !~ /F1/, 'a decline whose reason holds " — " is read as declined, not listed' );
+    return 1;
+}
+
 sub test_events_are_logged
 {
     my ($self) = @_;

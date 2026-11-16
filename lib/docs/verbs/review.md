@@ -66,4 +66,6 @@ Run: `aapp test verb review`
 - `t/verb/review.t::test_fix_done_and_decline` -> `fix done` ticks the task and sets `done`; `fix decline` sets `declined: <reason>`; a form on a finding in the wrong state, or with an empty reason, is refused
 - `t/verb/review.t::test_fix_done_waits_for_amendment` -> a finding outside the Target Files: `fix done` is refused while its task names no request, or a pending one, and passes once the request has landed
 - `t/verb/review.t::test_check_reports_open_items` -> exit 0 with no §7; exit 1 listing an open finding and an unticked task; exit 0 once every finding is done or declined and every task ticked
+- `t/verb/review.t::test_flag_beside_own_numbered_section` -> `flag` on a plan with its own `## 7.` section writes the finding under `Implementation Review` and leaves that section untouched (P-163)
+- `t/verb/review.t::test_check_reads_decline_with_dash` -> a finding declined with a reason holding ` — `, its text quoting `` · `x` · ``, reads as declined: `check` lists only the open one (P-163)
 - `t/verb/review.t::test_events_are_logged` -> `review.draft`, `review.flag` and `review.fix` events reach the log with their fields
