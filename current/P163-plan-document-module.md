@@ -294,6 +294,9 @@
 - [ ] `lib/AAPP/Git.pm` -> With `lib/AAPP/Git/*.pm`: git stays where P-160 put it.
 - [ ] `lib/AAPP/Runner/Init.pm` -> Only places template files; it edits no plan (Q3).
 
+### Amendments
+- **DEV-1** 2026-11-16 · §2.4: no t/core/plan_calls.t or its contract; a local pre-done gate handler (examples/hooks/plan-calls-check.sample) scans lib/ once at done, matching plan field and section names from AAPP::Doc::Plan, not bare ^##
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
