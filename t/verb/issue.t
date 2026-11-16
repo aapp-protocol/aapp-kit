@@ -8,8 +8,12 @@ use 5.026;
 use File::Find  ();
 use File::Path  ();
 use File::Temp  ();
-use Cwd         ();
-use AAPP::Tests ();
+use Cwd             ();
+use AAPP::Doc::Plan ();
+use AAPP::Tests     ();
+
+# The Status a block writes (the plan-state registry's 'blocked').
+our $BLOCKED = '🟥 BLOCKED';
 
 # Each test_<name> sub is described by its line in lib/docs/verbs/issue.md. Run alone: perl -Ilib t/verb/issue.t
 
@@ -72,32 +76,27 @@ sub seed_plan
         $bsha ||= ( AAPP::Git::Refs::short('HEAD') )[1];
         "`$bsha` ($base)";
     };
-    my $block_line = ( defined $opt{blocked} && $opt{blocked} ne 'none' ) ? "* **Blocked On:** $opt{blocked}\n" : '';
-    my $commits    = $opt{commits} // 'none';
-    my $extra      = $opt{extra}   // '';
-    my $body       = <<"EOF";
-# $title: Demo
-* **Created:** 2026-09-01 | **Last Refined:** 2026-09-01
-* **Target Issue / Milestone:** $issue
-* **Plan ID:** $id
-* **Changelog:** Added: demo feature
-* **Commit Mode:** atomic
-* **Changelog Mode:** plan
-* **Status:** $status
-* **Base:** $base_line
-${block_line}* **Commits:** $commits
-$extra
-## 2. Technical Blueprint
-Demo.
-
-## 4. Blast Radius & System Boundaries
-### 📂 Target Files (Modifications & Additions)
-- [ ] `a.sh` -> demo
-
-## 6. Change Log & Refinement History
-* **2026-09-01:** Started.
-EOF
-    AAPP::Tests::write_text( ".plans/current/$file", $body );
+    my @blocked = ( defined $opt{blocked} && $opt{blocked} ne 'none' ) ? ( 'Blocked On' => $opt{blocked} ) : ();
+    my $body    = AAPP::Tests::plan_fixture(
+        "$title: Demo",
+        [   Created      => '2026-09-01',
+            'Last Refined' => '2026-09-01',
+            ( $opt{is_group} ? () : ( 'Target Issue / Milestone' => $issue ) ),
+            'Plan ID'        => $id,
+            Changelog        => 'Added: demo feature',
+            'Commit Mode'    => 'atomic',
+            'Changelog Mode' => 'plan',
+            Status           => $status,
+            Base             => $base_line,
+            @blocked,
+            Commits => $opt{commits} // 'none',
+            @{ $opt{fields} // [] },
+        ],
+        [ 'Technical Blueprint', 'Demo.' ],
+        [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { path => 'a.sh', why => 'demo' } ) ],
+        [ 'Change Log', AAPP::Tests::field_line( '2026-09-01', 'Started.' ) ],
+    );
+    AAPP::Tests::plan_write( ".plans/current/$file", $body );
     $self->git_or_die( 'stage p',  AAPP::Git::Index::stage( ["current/$file"], { dir => '.plans' } ) );
     $self->git_or_die( 'commit p', AAPP::Git::Index::commit( "plan: $id", { dir => '.plans', hooks => 0 } ) );
     return ".plans/current/$file";
@@ -117,6 +116,11 @@ sub write_plugin
     AAPP::Tests::write_text( ".agents/skills/$name/run", $script );
     chmod 0755, ".agents/skills/$name/run";
 }
+
+# Usage     : my $yes = mini_targets($file, 'b.sh')
+# Purpose   : Whether a plan's Target Files entries (read through their parser) name the path.
+# Returns   : 1 or ''.
+sub mini_targets { my ( $file, $path ) = @_; return ( grep { $_->{path} eq $path } AAPP::Tests::plan_entries( $file, 'target' ) ) ? 1 : ''; }
 
 sub has_row      { my ($id) = @_; $id =~ s/^#//; return AAPP::Tests::read_text('.plans/ISSUES.md')                  =~ /^\| #\Q$id\E \|/m; }
 sub has_archived { my ($id) = @_; $id =~ s/^#//; return AAPP::Tests::read_text('.plans/done/000-issues-archive.md') =~ /^\| #\Q$id\E \|/m; }
@@ -769,9 +773,8 @@ sub test_hotfix_logs_queues_records_and_blocks
     $self->eq_or_die( $r->{exit}, 0, 'hotfix succeeds: ' . $r->{err} );
     $self->true_or_die( has_row(13), 'row #13 logged' );
     $self->match_or_die( AAPP::Tests::read_text('.plans/issues_road_map.md'), qr/## 🧱 Plan Blockers\n- \[ \] #13/, 'queued at top of Plan Blockers' );
-    my $pt = AAPP::Tests::read_text($pf);
-    $self->match_or_die( $pt, qr/\*\*Status:\*\*\s*🟥 BLOCKED/, 'plan marked BLOCKED' );
-    $self->match_or_die( $pt, qr/Emergency Hotfixes:/,         'Emergency Hotfixes recorded' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Status' ), $BLOCKED, 'plan marked BLOCKED' );
+    $self->true_or_die( defined AAPP::Tests::plan_value( $pf, 'Emergency Hotfixes' ), 'Emergency Hotfixes recorded' );
     return 1;
 }
 
@@ -785,7 +788,7 @@ sub test_fix_next_blocker_opens_mini_plan
     my $r = $self->verb_call( 'issue', 'fix', 'next-blocker' );
     $self->eq_or_die( $r->{exit}, 0, 'fix next-blocker succeeds: ' . $r->{err} );
     $self->true_or_die( -f '.plans/current/fix-13.md', 'mini plan fix-13.md opened' );
-    $self->match_or_die( AAPP::Tests::read_text('.plans/current/fix-13.md'), qr/`b\.sh`/, 'carries Location files' );
+    $self->true_or_die( mini_targets( '.plans/current/fix-13.md', 'b.sh' ), 'carries Location files' );
     return 1;
 }
 
@@ -816,7 +819,7 @@ sub test_close_archives_and_unblocks
     $self->eq_or_die( $cl->{exit}, 0, 'close succeeds: ' . $cl->{err} );
     $self->true_or_die( !-f '.plans/current/fix-13.md', 'mini plan deleted' );
     $self->true_or_die( has_archived(13),               'archived' );
-    $self->match_or_die( AAPP::Tests::read_text($pf), qr/\*\*Status:\*\*\s*⚡ In Development/, 'plan resumed' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Status' ), '⚡ In Development','plan resumed' );
     return 1;
 } ## end sub test_close_archives_and_unblocks
 
@@ -830,7 +833,8 @@ sub test_hotfix_over_limit_blocks_permanently
         my $r = $self->verb_call( 'issue', 'hotfix', "Hotfix $n", 'file', 'b.sh' );
         $self->eq_or_die( $r->{exit}, 0, "hotfix $n ok" );
     }
-    $self->match_or_die( AAPP::Tests::read_text($pf), qr/hotfix limit reached/i, '3rd hotfix marks block permanent' );
+    my ( undef, undef, $perm ) = AAPP::Doc::Plan::blocked_on_parse( AAPP::Tests::plan_value( $pf, 'Blocked On' ) // '' );
+    $self->match_or_die( $perm // '', qr/hotfix limit reached/i, '3rd hotfix marks block permanent' );
     return 1;
 }
 
@@ -858,7 +862,7 @@ sub test_permanent_block_survives_close
     for my $n ( 1 .. 3 ) { $self->verb_call( 'issue', 'hotfix', "HF $n", 'file', 'b.sh' ); }
     my ( undef, $sha ) = AAPP::Git::Refs::short('HEAD');
     $self->verb_call( 'issue', 'close', '13', 'sha', $sha, 'summary', 'Fixed one.' );
-    $self->match_or_die( AAPP::Tests::read_text($pf), qr/\*\*Status:\*\*\s*🟥 BLOCKED/, 'permanent block stays BLOCKED' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Status' ), $BLOCKED,'permanent block stays BLOCKED' );
     return 1;
 }
 
@@ -924,16 +928,13 @@ sub test_done_of_promoted_plan_unblocks
     $self->verb_call( 'issue', 'hotfix', 'Promoted blocker', 'file', 'b.sh', 'plan' );
     my ($pf2) = glob('.plans/current/P2-*.md');
     my ( undef, $sha ) = AAPP::Git::Refs::short('HEAD');
-    my $t2 = AAPP::Tests::read_text($pf2);
-    $t2 =~ s/\*\*Status:\*\*\s*.*/**Status:** ⚡ In Development/;
-    $t2 =~ s/\*\*Commits:\*\*\s*.*/**Commits:** `$sha` (main)/;
-    AAPP::Tests::write_text( $pf2, $t2 );
+    AAPP::Tests::plan_set( $pf2, Status => '⚡ In Development', Commits => "`$sha` (main)" );
     $self->git_or_die( 'st', AAPP::Git::Index::stage( [ $pf2 =~ s{^\.plans/}{}r ], { dir => '.plans' } ) );
     $self->git_or_die( 'cm', AAPP::Git::Index::commit( 'plan: P-2 ready', { dir => '.plans', hooks => 0 } ) );
     my $d = $self->verb_call( 'plan', 'done', 'P-2' );
     $self->eq_or_die( $d->{exit}, 0, 'done P-2 succeeds: ' . $d->{err} );
     $self->true_or_die( has_archived(13), '#13 archived' );
-    $self->match_or_die( AAPP::Tests::read_text($pf1), qr/\*\*Status:\*\*\s*⚡ In Development/, 'blocked plan resumed' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pf1, 'Status' ), '⚡ In Development', 'blocked plan resumed' );
     return 1;
 } ## end sub test_done_of_promoted_plan_unblocks
 
@@ -944,7 +945,7 @@ sub test_fix_adds_files_to_open_mini_plan
     $self->verb_call( 'issue', 'fix', '10' );
     my $r = $self->verb_call( 'issue', 'fix', '10', 'file', 'd.sh', 'Need d.sh too' );
     $self->eq_or_die( $r->{exit}, 0, 'add file to open mini plan succeeds: ' . $r->{err} );
-    $self->match_or_die( AAPP::Tests::read_text('.plans/current/fix-10.md'), qr/`d\.sh`/, 'd.sh added to mini plan' );
+    $self->true_or_die( mini_targets( '.plans/current/fix-10.md', 'd.sh' ), 'd.sh added to mini plan' );
     return 1;
 }
 
@@ -1033,7 +1034,7 @@ sub test_fix_strips_line_suffix_and_close_stays_quiet
     my ($self) = @_;
     sandbox( $self, rows => _row( 10, '`Low`', '`CLI`', '2026-09-01', '`b.sh:10-20`', 'With line suffix' ) );
     $self->verb_call( 'issue', 'fix', '10' );
-    $self->match_or_die( AAPP::Tests::read_text('.plans/current/fix-10.md'), qr/`b\.sh`/, ':lines stripped' );
+    $self->true_or_die( mini_targets( '.plans/current/fix-10.md', 'b.sh' ), ':lines stripped' );
     my $wt = '.workspace/fix-10';
     AAPP::Tests::write_text( "$wt/b.sh", "b=2\n" );
     $self->git_or_die( 'st', AAPP::Git::Index::stage( ['b.sh'], { dir => $wt } ) );
@@ -1205,7 +1206,7 @@ sub test_fix_refused_inside_plan_worktree
 {
     my ($self) = @_;
     sandbox($self);
-    seed_plan( $self, 'P1-demo.md', 'P-1', extra => "* **Worktree:** .workspace/P1 (plan/P1)\n" );
+    seed_plan( $self, 'P1-demo.md', 'P-1', fields => [ Worktree => '.workspace/P1 (plan/P1)' ] );
     File::Path::make_path('.workspace');
     $self->git_or_die( 'wt', AAPP::Git::Worktree::worktree_add( '.workspace/P1', 'plan/P1', { base => 'HEAD' } ) );
     my $r = $self->in_dir( '.workspace/P1', sub { return $self->verb_call( 'issue', 'fix', '10' ); } );
@@ -1233,7 +1234,7 @@ sub test_fix_group_opens_worktree_and_close_integrates
     sandbox($self);
     $self->ok_cmd( 'git', 'branch', 'feature/g1', 'HEAD' );
     my ( undef, $g0 ) = AAPP::Git::Refs::rev('feature/g1');
-    seed_plan( $self, 'P1-group.md', 'P-1', is_group => 1, extra => "* **Feature Branch:** feature/g1\n* **Members:** none\n" );
+    seed_plan( $self, 'P1-group.md', 'P-1', is_group => 1, fields => [ 'Feature Branch' => 'feature/g1', Members => 'none' ] );
     my $r = $self->verb_call( 'issue', 'fix', '10', 'group', 'P-1' );
     $self->eq_or_die( $r->{exit}, 0, 'group fix opens: ' . $r->{err} );
     my $wt = '.workspace/fix-10';
@@ -1255,7 +1256,7 @@ sub test_fix_opens_with_empty_changelog
     my ($self) = @_;
     sandbox($self);
     $self->verb_call( 'issue', 'fix', '10' );
-    $self->match_or_die( AAPP::Tests::read_text('.plans/current/fix-10.md'), qr/\*\*Changelog:\*\*\s*Fixed:\s*$/m, 'empty Changelog on open' );
+    $self->eq_or_die( AAPP::Tests::plan_value( '.plans/current/fix-10.md', 'Changelog' ), 'Fixed:', 'empty Changelog on open' );
     return 1;
 }
 
@@ -1371,10 +1372,8 @@ sub test_abort_unblocks_plans
     my $pf = seed_plan( $self, 'P1-demo.md', 'P-1', status => '🟥 BLOCKED', blocked => '#10 (was ⚡ In Development)' );
     my $r  = $self->verb_call( 'issue', 'abort', '10', 'reason', 'Won\'t fix.' );
     $self->eq_or_die( $r->{exit}, 0, 'abort unblocks plan' );
-    $self->match_or_die( AAPP::Tests::read_text($pf), qr/\*\*Status:\*\*\s*⚡ In Development/, 'plan resumed' );
-    my $pt = AAPP::Tests::read_text($pf);
-    $self->match_or_die( $pt, qr/\*\*Status:\*\*\s*⚡ In Development/, 'plan resumed' );
-    $self->true_or_die( $pt !~ /\*\*Blocked On:\*\*/,                                   'Blocked On removed' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Status' ), '⚡ In Development','plan resumed' );
+    $self->true_or_die( !defined AAPP::Tests::plan_value( $pf, 'Blocked On' ),            'Blocked On removed' );
     $self->true_or_die( !has_row(10) && has_archived(10),                               '#10 archived and removed from ISSUES.md' );
     $self->true_or_die( AAPP::Tests::read_text('.plans/issues_road_map.md') !~ /#10\b/, '#10 removed from issues_road_map.md' );
     $self->match_or_die( $r->{out} . $r->{err}, qr/unblocked/i, 'stdout notes plan unblocked' );
@@ -1388,9 +1387,7 @@ sub test_abort_plan_refusal_changes_nothing
     $self->verb_call( 'plan', 'draft', 'dirty-plan', 'issue', '10' );
     my ($pf) = glob('.plans/current/P*-dirty-plan.md');
     my ($p)  = ( $pf =~ m{/(P\d+)-} );
-    my $t    = AAPP::Tests::read_text($pf);
-    $t =~ s/\*\*Status:\*\*\s*.*/**Status:** ⚡ In Development\n* **Worktree:** .workspace\/$p (plan\/$p)/;
-    AAPP::Tests::write_text( $pf, $t );
+    AAPP::Tests::plan_set( $pf, Status => '⚡ In Development', Worktree => ".workspace/$p (plan/$p)" );
     $self->git_or_die( 'st', AAPP::Git::Index::stage( [ $pf =~ s{^\.plans/}{}r ], { dir => '.plans' } ) );
     $self->git_or_die( 'cm', AAPP::Git::Index::commit( 'plan: bind wt', { dir => '.plans', hooks => 0 } ) );
     File::Path::make_path('.workspace');
@@ -1415,11 +1412,9 @@ sub test_abort_group_plan_needs_confirm
     sandbox($self);
     $self->verb_call( 'plan', 'draft', 'grp', 'issue', '10' );
     my ($pf)  = glob('.plans/current/P*-grp.md');
-    my $t     = AAPP::Tests::read_text($pf);
-    my ($pid) = ( $t =~ /\*\*Plan ID:\*\*\s*(P-\d+)/ );
-    $t =~ s/\A[^\n]*/# Group Plan $pid: Grp/;
-    $t =~ s/\*\*Status:\*\*\s*.*/**Status:** ⚡ In Development\n* **Feature Branch:** feature\/g1\n* **Members:** none/;
-    AAPP::Tests::write_text( $pf, $t );
+    my $pid = AAPP::Tests::plan_value( $pf, 'Plan ID' );
+    AAPP::Tests::plan_change( $pf, sub { AAPP::Doc::replace( $_[0]->{blocks}[0], undef, 0, 1, "# Group Plan $pid: Grp\n" ); return 1; } );
+    AAPP::Tests::plan_set( $pf, Status => '⚡ In Development', 'Feature Branch' => 'feature/g1', Members => 'none' );
     $self->git_or_die( 'st', AAPP::Git::Index::stage( [ $pf =~ s{^\.plans/}{}r ], { dir => '.plans' } ) );
     $self->git_or_die( 'cm', AAPP::Git::Index::commit( 'plan: group', { dir => '.plans', hooks => 0 } ) );
     my $bad = $self->verb_call( 'issue', 'abort', '10', 'reason', 'Need confirm.' );
@@ -1435,9 +1430,9 @@ sub test_fix_hints_group_for_group_files
     my ($self) = @_;
     sandbox($self);
     $self->ok_cmd( 'git', 'branch', 'feature/g1', 'HEAD' );
-    seed_plan( $self, 'P1-grp.md', 'P-1', is_group => 1, extra => "* **Feature Branch:** feature/g1\n* **Members:** none\n" );
-    seed_plan( $self, 'P1-grp.md', 'P-1', is_group => 1, extra => "* **Feature Branch:** feature/g1\n* **Members:** P-2\n" );
-    seed_plan( $self, 'P2-mem.md', 'P-2', status   => '🔷 Frozen', base => 'feature/g1', extra => "* **Group:** P-1\n", files => ['a.sh'] );
+    seed_plan( $self, 'P1-grp.md', 'P-1', is_group => 1, fields => [ 'Feature Branch' => 'feature/g1', Members => 'none' ] );
+    seed_plan( $self, 'P1-grp.md', 'P-1', is_group => 1, fields => [ 'Feature Branch' => 'feature/g1', Members => 'P-2' ] );
+    seed_plan( $self, 'P2-mem.md', 'P-2', status   => '🔷 Frozen', base => 'feature/g1', fields => [ Group => 'P-1' ], files => ['a.sh'] );
     my $r = $self->verb_call( 'issue', 'fix', '10' );
     $self->eq_or_die( $r->{exit}, 0, 'fix still opens' );
     $self->match_or_die( $r->{out} . $r->{err}, qr/P-1|group/i, 'prints group hint for group file' );
@@ -1492,10 +1487,10 @@ sub test_key_id_blocks_and_unblocks_plan
     sandbox( $self, rows => _row( 'PROJ-102', '`Low`', '`CLI`', '2026-09-01', '`a.sh`', 'Key blocker' ) );
     my $pf = seed_plan( $self, 'P1-demo.md', 'P-1' );
     $self->verb_call( 'plan', 'block', 'P-1', 'PROJ-102' );
-    $self->match_or_die( AAPP::Tests::read_text($pf), qr/\*\*Status:\*\*\s*🟥 BLOCKED/, 'plan blocked by PROJ-102' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Status' ), $BLOCKED,'plan blocked by PROJ-102' );
     my ( undef, $sha ) = AAPP::Git::Refs::short('HEAD');
     $self->verb_call( 'issue', 'close', 'PROJ-102', 'sha', $sha, 'summary', 'Done.' );
-    $self->match_or_die( AAPP::Tests::read_text($pf), qr/\*\*Status:\*\*\s*⚡ In Development/, 'plan unblocked' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Status' ), '⚡ In Development','plan unblocked' );
     return 1;
 }
 
@@ -1507,15 +1502,12 @@ sub test_draft_promotes_key_id
     $self->eq_or_die( $d->{exit}, 0, 'draft issue PROJ-103 succeeds: ' . $d->{err} );
     my ($pf) = glob('.plans/current/P*-key-promote.md');
     $self->true_or_die( defined $pf && -f $pf, 'drafted plan file exists' );
-    my $t = AAPP::Tests::read_text($pf);
-    $self->match_or_die( $t, qr/\*\*Target Issue \/ Milestone:\*\*\s*#PROJ-103/, 'Target Issue set to #PROJ-103' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Target Issue / Milestone' ), '#PROJ-103', 'Target Issue set to #PROJ-103' );
     my ( undef, $sha ) = AAPP::Git::Refs::short('HEAD');
-    $t =~ s/\*\*Status:\*\*\s*.*/**Status:** ⚡ In Development/;
-    $t =~ s/\*\*Commits:\*\*\s*.*/**Commits:** `$sha` (main)/;
-    AAPP::Tests::write_text( $pf, $t );
+    AAPP::Tests::plan_set( $pf, Status => '⚡ In Development', Commits => "`$sha` (main)" );
     $self->git_or_die( 'st', AAPP::Git::Index::stage( [ $pf =~ s{^\.plans/}{}r ], { dir => '.plans' } ) );
     $self->git_or_die( 'cm', AAPP::Git::Index::commit( 'plan: ready', { dir => '.plans', hooks => 0 } ) );
-    my ($pid) = $t =~ /\*\*Plan ID:\*\*\s*(P-\d+)/;
+    my $pid = AAPP::Tests::plan_value( $pf, 'Plan ID' );
     $self->verb_call( 'plan', 'done', $pid );
     $self->true_or_die( has_archived('PROJ-103'), 'done closes #PROJ-103' );
     return 1;
@@ -1638,7 +1630,7 @@ sub test_unblock_waits_for_parent_branch
     my $pf  = seed_plan( $self, 'P1-wait.md', 'P-1', base => 'feat-wait', status => '🟥 BLOCKED', blocked => '#10 (was ⚡ In Development)' );
     my $sha = $self->commit_in( '.', 'a.sh', "a=main\n", 'fix on main' );
     $self->verb_call( 'issue', 'close', '10', 'sha', $sha, 'summary', 'Fixed on main.' );
-    $self->match_or_die( AAPP::Tests::read_text($pf), qr/\*\*Status:\*\*\s*🟥 BLOCKED/, 'stays blocked when parent branch lacks fix' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Status' ), $BLOCKED,'stays blocked when parent branch lacks fix' );
     return 1;
 }
 
@@ -1794,13 +1786,13 @@ sub test_close_merges_group_parent_into_feature
     my ($self) = @_;
     sandbox($self);
     $self->ok_cmd( 'git', 'branch', 'feature/g1', 'HEAD' );
-    my $pg = seed_plan( $self, 'P1-grp.md', 'P-1', is_group => 1, base => 'main', extra => "* **Feature Branch:** feature/g1\n* **Members:** P-2\n" );
+    my $pg = seed_plan( $self, 'P1-grp.md', 'P-1', is_group => 1, base => 'main', fields => [ 'Feature Branch' => 'feature/g1', Members => 'P-2' ] );
     my $pm = seed_plan(
         $self, 'P2-mem.md', 'P-2',
         base    => 'feature/g1',
         status  => '🟥 BLOCKED',
         blocked => '#10 (was ⚡ In Development)',
-        extra   => "* **Group:** P-1\n"
+        fields  => [ Group => 'P-1' ]
     );
     $self->verb_call( 'issue', 'fix', '10' );
     my $wt = '.workspace/fix-10';
@@ -1812,7 +1804,7 @@ sub test_close_merges_group_parent_into_feature
     $self->eq_or_die( $cl->{exit}, 0, 'close merges group parent into feature: ' . $cl->{err} );
     my ($anc_rc) = AAPP::Git::run_git( {}, 'merge-base', '--is-ancestor', $fix_sha, 'feature/g1' );
     $self->eq_or_die( $anc_rc, 0, 'fix commit merged into feature/g1' );
-    $self->match_or_die( AAPP::Tests::read_text($pm), qr/\*\*Status:\*\*\s*⚡ In Development/, 'member unblocked' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pm, 'Status' ), '⚡ In Development','member unblocked' );
     return 1;
 } ## end sub test_close_merges_group_parent_into_feature
 
@@ -1822,17 +1814,17 @@ sub test_done_merges_group_parent_into_feature
     sandbox($self);
     $self->ok_cmd( 'git', 'branch', 'feature/g1', 'HEAD' );
     my ( undef, $g0 ) = AAPP::Git::Refs::rev('feature/g1');
-    seed_plan( $self, 'P1-grp.md', 'P-1', is_group => 1, base => 'main', extra => "* **Feature Branch:** feature/g1\n* **Members:** P-2\n" );
+    seed_plan( $self, 'P1-grp.md', 'P-1', is_group => 1, base => 'main', fields => [ 'Feature Branch' => 'feature/g1', Members => 'P-2' ] );
     my $pm = seed_plan(
         $self, 'P2-mem.md', 'P-2',
         base    => 'feature/g1',
         status  => '🟥 BLOCKED',
         blocked => '#10 (was ⚡ In Development)',
-        extra   => "* **Group:** P-1\n"
+        fields  => [ Group => 'P-1' ]
     );
     File::Path::make_path('.workspace');
     $self->git_or_die( 'wt P3', AAPP::Git::Worktree::worktree_add( '.workspace/P3', 'plan/P3', { base => 'main' } ) );
-    my $pf = seed_plan( $self, 'P3-fix.md', 'P-3', base => 'main', issue => '#10', files => ['a.sh'], extra => "* **Worktree:** .workspace/P3 (plan/P3)\n" );
+    my $pf = seed_plan( $self, 'P3-fix.md', 'P-3', base => 'main', issue => '#10', files => ['a.sh'], fields => [ Worktree => '.workspace/P3 (plan/P3)' ] );
     my ( undef, $p3_buf ) = AAPP::Git::git_path( 'aapp_active_plan', { dir => '.workspace/P3' } );
     AAPP::Tests::write_text( $p3_buf,                      "P-3\n" );
     AAPP::Tests::write_text( '.workspace/P3/a.sh',         "a=done-merge\n" );
@@ -1847,7 +1839,7 @@ sub test_done_merges_group_parent_into_feature
     $self->true_or_die( $g1 ne $g0, 'feature/g1 advanced after plan done' );
     my ($anc_rc) = AAPP::Git::run_git( {}, 'merge-base', '--is-ancestor', $main_sha, 'feature/g1' );
     $self->eq_or_die( $anc_rc, 0, 'P-3 commit merged into feature/g1' );
-    $self->match_or_die( AAPP::Tests::read_text($pm), qr/\*\*Status:\*\*\s*⚡ In Development/, 'member unblocked' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pm, 'Status' ), '⚡ In Development','member unblocked' );
     return 1;
 } ## end sub test_done_merges_group_parent_into_feature
 
@@ -1859,7 +1851,7 @@ sub test_team_branch_is_not_merged
     my $pm  = seed_plan( $self, 'P2-mem.md', 'P-2', base => 'team/x', status => '🟥 BLOCKED', blocked => '#10 (was ⚡ In Development)' );
     my $sha = $self->commit_in( '.', 'a.sh', "a=m\n", 'fix on main' );
     $self->verb_call( 'issue', 'close', '10', 'sha', $sha, 'summary', 'Main.' );
-    $self->match_or_die( AAPP::Tests::read_text($pm), qr/\*\*Status:\*\*\s*🟥 BLOCKED/, 'team branch plan stays blocked' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pm, 'Status' ), $BLOCKED,'team branch plan stays blocked' );
     return 1;
 }
 
@@ -1872,16 +1864,16 @@ sub test_fix_on_third_branch_is_not_merged
     my $sha = $self->commit_in( '.', 'a.sh', "a=3rd\n", 'fix on third' );
     $self->ok_cmd( 'git', 'checkout', '-q', 'main' );
     $self->verb_call( 'issue', 'branch', '10', 'third-br' );
-    seed_plan( $self, 'P1-grp.md', 'P-1', is_group => 1, base => 'main', extra => "* **Feature Branch:** feature/g1\n* **Members:** P-2\n" );
+    seed_plan( $self, 'P1-grp.md', 'P-1', is_group => 1, base => 'main', fields => [ 'Feature Branch' => 'feature/g1', Members => 'P-2' ] );
     my $pm = seed_plan(
         $self, 'P2-mem.md', 'P-2',
         base    => 'feature/g1',
         status  => '🟥 BLOCKED',
         blocked => '#10 (was ⚡ In Development)',
-        extra   => "* **Group:** P-1\n"
+        fields  => [ Group => 'P-1' ]
     );
     $self->verb_call( 'issue', 'close', '10', 'sha', $sha, 'summary', 'Third.' );
-    $self->match_or_die( AAPP::Tests::read_text($pm), qr/\*\*Status:\*\*\s*🟥 BLOCKED/, 'third branch not merged into feature' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pm, 'Status' ), $BLOCKED,'third branch not merged into feature' );
     return 1;
 } ## end sub test_fix_on_third_branch_is_not_merged
 
@@ -1892,20 +1884,20 @@ sub test_merge_conflict_changes_nothing
     $self->ok_cmd( 'git', 'checkout', '-qb', 'feature/g1' );
     $self->commit_in( '.', 'a.sh', "a=feature-conflict\n", 'feature edits a.sh' );
     $self->ok_cmd( 'git', 'checkout', '-q', 'main' );
-    seed_plan( $self, 'P1-grp.md', 'P-1', is_group => 1, base => 'main', extra => "* **Feature Branch:** feature/g1\n* **Members:** P-2\n" );
+    seed_plan( $self, 'P1-grp.md', 'P-1', is_group => 1, base => 'main', fields => [ 'Feature Branch' => 'feature/g1', Members => 'P-2' ] );
     my $pm = seed_plan(
         $self, 'P2-mem.md', 'P-2',
         base    => 'feature/g1',
         status  => '🟥 BLOCKED',
         blocked => '#10 (was ⚡ In Development)',
-        extra   => "* **Group:** P-1\n"
+        fields  => [ Group => 'P-1' ]
     );
     my ( undef, $fb0 ) = AAPP::Git::Refs::rev('feature/g1');
     my $sha = $self->commit_in( '.', 'a.sh', "a=main-conflict\n", 'main edits a.sh' );
     my $cl  = $self->verb_call( 'issue', 'close', '10', 'sha', $sha, 'summary', 'Conflict.' );
     my ( undef, $fb1 ) = AAPP::Git::Refs::rev('feature/g1');
     $self->eq_or_die( $fb1, $fb0, 'feature branch unchanged on conflict' );
-    $self->match_or_die( AAPP::Tests::read_text($pm), qr/\*\*Status:\*\*\s*🟥 BLOCKED/, 'member stays blocked on conflict' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pm, 'Status' ), $BLOCKED,'member stays blocked on conflict' );
     return 1;
 } ## end sub test_merge_conflict_changes_nothing
 
@@ -1921,7 +1913,7 @@ sub test_status_unblocks_after_merge
     $self->ok_cmd( 'git', 'merge',    '-q', 'main' );
     $self->ok_cmd( 'git', 'checkout', '-q', 'main' );
     my $st = $self->verb_call('status');
-    $self->match_or_die( AAPP::Tests::read_text($pf), qr/\*\*Status:\*\*\s*⚡ In Development/, 'status unblocks after merge' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Status' ), '⚡ In Development','status unblocks after merge' );
     return 1;
 }
 
@@ -1939,7 +1931,7 @@ sub test_cherry_picked_fix_stays_blocked
     $self->ok_cmd( 'git', 'cherry-pick', $sha );
     $self->ok_cmd( 'git', 'checkout',    '-q', 'main' );
     my $st = $self->verb_call('status');
-    $self->match_or_die( AAPP::Tests::read_text($pf), qr/\*\*Status:\*\*\s*🟥 BLOCKED/, 'cherry-picked fix stays blocked' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Status' ), $BLOCKED,'cherry-picked fix stays blocked' );
     return 1;
 } ## end sub test_cherry_picked_fix_stays_blocked
 
@@ -1955,7 +1947,7 @@ sub test_refine_unblocked
     $self->verb_call( 'issue', 'close', '10', 'sha', $sha, 'summary', 'Closed.' );
     my $ok = $self->verb_call( 'plan', 'unblock', 'P-1', '10' );
     $self->eq_or_die( $ok->{exit}, 0, 'unblocked succeeds: ' . $ok->{err} );
-    $self->match_or_die( AAPP::Tests::read_text($pf), qr/\*\*Status:\*\*\s*⚡ In Development/, 'restores status' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Status' ), '⚡ In Development','restores status' );
     return 1;
 }
 
@@ -1966,7 +1958,7 @@ sub test_abort_ignores_branch_rules
     $self->ok_cmd( 'git', 'branch', 'other-x', 'HEAD' );
     my $pf = seed_plan( $self, 'P1-ab.md', 'P-1', base => 'other-x', status => '🟥 BLOCKED', blocked => '#10 (was ⚡ In Development)' );
     $self->verb_call( 'issue', 'abort', '10', 'reason', 'Withdrawn.' );
-    $self->match_or_die( AAPP::Tests::read_text($pf), qr/\*\*Status:\*\*\s*⚡ In Development/, 'abort resumes regardless of branch' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Status' ), '⚡ In Development','abort resumes regardless of branch' );
     return 1;
 }
 
@@ -1986,7 +1978,7 @@ sub test_group_done_moves_issues_to_parent
         is_group => 1,
         base     => 'main',
         commits  => "`$gsha` (feature/g1)",
-        extra    => "* **Feature Branch:** feature/g1\n* **Worktree:** .workspace/P1 (feature/g1)\n* **Members:** none\n"
+        fields   => [ 'Feature Branch' => 'feature/g1', Worktree => '.workspace/P1 (feature/g1)', Members => 'none' ]
     );
     my $r = $self->verb_call( 'plan', 'done', 'P-1', 'integrate' );
     $self->eq_or_die( $r->{exit}, 0, 'group done succeeds: ' . $r->{err} );
@@ -2580,7 +2572,7 @@ sub test_do_close_follows_the_code
     AAPP::Tests::write_text( "$ctl/do", "issue close 10 sha deadbee\n" );
     $self->verb_call( 'issue', 'list' );
     $self->true_or_die( has_archived(10), 'do close archived #10' );
-    $self->match_or_die( AAPP::Tests::read_text($pf), qr/\*\*Status:\*\*\s*🟥 BLOCKED/, 'stays blocked when sha absent' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Status' ), $BLOCKED,'stays blocked when sha absent' );
     my $st = $self->verb_call('status');
     $self->match_or_die( $st->{out}, qr/deadbee/, 'status names the commit it waits for' );
     return 1;
@@ -2599,7 +2591,7 @@ sub test_listed_closure_reaches_the_ledger
             . qq({"id":"#12","sev":"Low","type":"CORE","date":"2026-09-03","location":"`c.sh`","symptom":"Third","status":"open"}\n) );
     $self->verb_call( 'issue', 'list' );
     $self->true_or_die( has_archived(10), 'closed issue archived' );
-    $self->match_or_die( AAPP::Tests::read_text($pf), qr/\*\*Status:\*\*\s*⚡ In Development/, 'resumes when closed without commit' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Status' ), '⚡ In Development','resumes when closed without commit' );
     return 1;
 } ## end sub test_listed_closure_reaches_the_ledger
 
@@ -2800,10 +2792,7 @@ sub test_close_refuses_undeclared_file
     $self->git_or_die( 'st', AAPP::Git::Index::stage( ['d.sh'], { dir => $wt } ) );
     $self->git_or_die( 'cm', AAPP::Git::Index::commit( 'fix: undecl (#10)', { dir => $wt, hooks => 0 } ) );
     my ( undef, $fsha ) = AAPP::Git::Refs::short( 'HEAD', { dir => $wt } );
-    my $t = AAPP::Tests::read_text('.plans/current/fix-10.md');
-    $t =~ s/\*\*Changelog:\*\*\s*.*/**Changelog:** Fixed: u/;
-    $t =~ s/\*\*Commits:\*\*\s*.*/**Commits:** `$fsha` (fix\/10)/;
-    AAPP::Tests::write_text( '.plans/current/fix-10.md', $t );
+    AAPP::Tests::plan_set( '.plans/current/fix-10.md', Changelog => 'Fixed: u', Commits => "`$fsha` (fix/10)" );
     $self->git_or_die( 'stp', AAPP::Git::Index::stage( ['current/fix-10.md'], { dir => '.plans' } ) );
     $self->git_or_die( 'cmp', AAPP::Git::Index::commit( 'cl', { dir => '.plans', hooks => 0 } ) );
     my $cl = $self->verb_call( 'issue', 'close', '10' );

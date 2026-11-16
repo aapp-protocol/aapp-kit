@@ -100,21 +100,7 @@ sub record
 # Usage     : set_fields($file, 'Target Issue / Milestone' => '#42', …)
 # Purpose   : Sets a plan's header fields through AAPP::Doc::Plan (uncommitted).
 # Returns   : The file.
-sub set_fields
-{
-    my ( $file, @pairs ) = @_;
-    return AAPP::Tests::plan_change(
-        $file,
-        sub {
-            my ($doc) = @_;
-            my @p = @pairs;
-            while ( my ( $name, $value ) = splice( @p, 0, 2 ) ) {
-                $doc->set_field( $name, $value );
-            }
-            return 1;
-        }
-    );
-}
+sub set_fields { return AAPP::Tests::plan_set(@_); }
 
 # Usage     : my $value = field_of($file, 'Commits')
 # Purpose   : A plan file's header field, read through AAPP::Doc::Plan.

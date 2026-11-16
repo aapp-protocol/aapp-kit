@@ -1617,6 +1617,25 @@ sub plan_change
     return $file;
 }
 
+# Usage     : plan_set($file, Status => '⚡ In Development', Commits => '`abc1234` (main)', …)
+# Purpose   : Sets a plan's header fields through AAPP::Doc::Plan (an undefined value removes one).
+# Returns   : The file; dies when it cannot be read or written.
+sub plan_set
+{
+    my ( $file, @pairs ) = @_;
+    return plan_change(
+        $file,
+        sub {
+            my ($doc) = @_;
+            my @p = @pairs;
+            while ( my ( $name, $value ) = splice( @p, 0, 2 ) ) {
+                $doc->set_field( $name, $value );
+            }
+            return 1;
+        }
+    );
+}
+
 # Usage     : my $value = plan_value($file, 'Status')
 # Purpose   : A plan's header field, read through AAPP::Doc::Plan.
 # Returns   : The value; undef when the file or field is missing.
