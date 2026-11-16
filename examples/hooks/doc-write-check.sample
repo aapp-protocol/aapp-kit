@@ -12,7 +12,7 @@
 #   done
 # Muting: git config --unset-all aapp.hook.<event>
 #
-# Log: AAPP_DOC_GATE_LOG when set (the kit's test sandbox sets it), else .plans/pickup/doc-gate.log.
+# Log: AAPP_DOC_GATE_LOG when set, else .plans/pickup/doc-gate.log.
 # ==============================================================================
 use strict;
 use warnings;

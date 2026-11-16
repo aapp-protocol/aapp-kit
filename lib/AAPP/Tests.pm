@@ -57,11 +57,6 @@ our %LIBRARIES = (
     doc_plan        => 'AAPP::Doc::Plan',
 );
 
-# The observers the sandbox registers the document write check on (P-163, while it is in development),
-# and the handler, relative to the sandbox kit.
-our @DOC_CHECK_EVENTS  = qw(post-refine post-start post-done post-draft post-tdd post-abort post-commit post-issue post-land);
-our $DOC_CHECK_HANDLER = 'examples/hooks/doc-write-check.sample';
-
 # Kit parts installed into a sandbox kit, next to the aapp executable: what an install ships (no tests).
 our @KIT_PARTS = qw(lib templates examples);
 
@@ -1055,7 +1050,6 @@ sub run_actions
     foreach my $id ( @{$ids} ) {
         my $snap = "$dir/$id.json";
         if ( !defined $error && !-f $snap ) {
-            local $ENV{AAPP_DOC_TEST} = "t/actions $id";
             my $r = $self->run_isolated( sub { $_[0]{action_lock} = 1; $_[0]->replay( $id, {} ); 1 }, $copy, "$work/scratch", TEST_WATCHDOG_SECONDS );
             if ( $r->{status} ne 'pass' && !-f $snap ) {
                 write_snapshot( $snap,
@@ -1171,9 +1165,7 @@ sub run_module
         my $timeout = test_timeout( $package, $test->{name} );
         $self->{test} = $test;
         $self->wait_for_snapshots( @{ $test->{needs} // [] } ) if $test->{needs_file};
-        local $ENV{AAPP_DOC_TEST} = "t/$module->{key}.t::$test->{name}";
         my $r = $self->run_isolated( $package->can( $test->{name} ), $dir, "$base/scratch", $timeout );
-        $self->doc_check_teardown($dir);
         push @results, result_of( $test, $r->{status}, error => $r->{error}, reason => $r->{reason} );
         File::Path::remove_tree($dir) if !$pooled;
         last                          if $opt->{bail} && $r->{status} eq 'fail';
@@ -1183,20 +1175,6 @@ sub run_module
     }
     return { secs => Time::HiRes::time() - $t0, tests => \@results };
 } ## end sub run_module
-
-# Usage     : $tests->doc_check_teardown($dir)
-# Purpose   : After a test (P-163, while it is in development): the document write check on the plans of
-#             the repositories the test left in $dir ('.plans' and one level down), quiet, into the log.
-# Returns   : 1
-sub doc_check_teardown
-{
-    my ( $self, $dir ) = @_;
-    require AAPP::Doc;
-    foreach my $plans ( grep { -d "$_/current" } ( "$dir/.plans", glob("\Q$dir\E/*/.plans") ) ) {
-        AAPP::Doc::write_check_report( $plans, { event => 'teardown', test => $ENV{AAPP_DOC_TEST}, log => $ENV{AAPP_DOC_GATE_LOG}, quiet => 1 } );
-    }
-    return 1;
-}
 
 # Usage     : my $seconds = test_timeout($package, 'test_name')
 # Purpose   : A test's watchdog: the module's %TIMEOUT entry, else the harness default.
@@ -1327,9 +1305,8 @@ sub make_sandbox
     my $bin    = "$home/.local/bin";
     my $share  = "$home/.local/share";
     File::Path::make_path( $bin, "$share/aapp-kit", "$home/.config", "$home/.local/state", "$root/run", "$root/work" );
-    my $doc_check = join( '', map {"\t$_ = $share/aapp-kit/$DOC_CHECK_HANDLER\n"} @DOC_CHECK_EVENTS );
     write_text( "$home/.gitconfig",
-        "[user]\n\tname = $name\n\temail = $email\n[commit]\n\tgpgsign = false\n[tag]\n\tgpgsign = false\n[init]\n\tdefaultBranch = $branch\n[aapp \"hook\"]\n$doc_check" );
+        "[user]\n\tname = $name\n\temail = $email\n[commit]\n\tgpgsign = false\n[tag]\n\tgpgsign = false\n[init]\n\tdefaultBranch = $branch\n" );
     my $installed = eval {
         File::Copy::copy( "$self->{kit}/aapp", "$bin/aapp" ) or die "cannot copy aapp: $!\n";
         chmod( 0755, "$bin/aapp" )                           or die "cannot make aapp executable: $!\n";
@@ -1344,7 +1321,6 @@ sub make_sandbox
         delete $ENV{$key} if grep { index( $key, $_ ) == 0 } @ENV_DROP_PREFIXES;
     }
     delete @ENV{@ENV_DROP_NAMES};
-    $ENV{AAPP_DOC_GATE_LOG} = "$self->{kit}/.plans/pickup/doc-gate.log" if -d "$self->{kit}/.plans/pickup";
     my @path = grep { $_ ne '' && !-x "$_/aapp" } split( /:/, $ENV{PATH} // '' );
 
     # The perl running the tests comes first, so a 'perl' a test starts is that one, not a version
