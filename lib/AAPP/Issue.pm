@@ -2732,7 +2732,7 @@ sub plan_block_on
     if ( !AAPP::State::issue_id_valid($n) || !defined $status ) {
         return RETURN_FAIL;
     }
-    my $prev  = $status =~ s/^.*?\*\*Status:\*\* ?//r;
+    my $prev  = AAPP::State::plan_field( $pf, 'Status' ) // '';
     my $value = AAPP::State::plan_field( $pf, 'Blocked On' );
     my $new;
     if ( defined $value ) {
