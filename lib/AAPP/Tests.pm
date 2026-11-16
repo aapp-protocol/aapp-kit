@@ -244,14 +244,22 @@ sub parse_args
             $opt{jobs} = $n;
         } elsif ( $arg eq 'verb' ) {
             $opt{verbs} //= [];
+        } elsif ( $arg eq 'file' ) {
+            $opt{files} //= [];
         } elsif ( defined $opt{verbs} ) {
             push @{ $opt{verbs} }, $arg;
+        } elsif ( defined $opt{files} ) {
+            push @{ $opt{files} }, $arg;
         } else {
             push @{ $opt{select} }, $arg;
         }
     } ## end while (@argv)
-    if ( defined $opt{verbs} && @{ $opt{select} } ) {
+    if ( defined $opt{verbs} && ( @{ $opt{select} } || defined $opt{files} ) ) {
         AAPP::Logger::print_msg( 'ERROR', "'verb' selects verb files only; other selectors cannot come with it." );
+        return;
+    }
+    if ( defined $opt{files} && ( @{ $opt{select} } || !@{ $opt{files} } ) ) {
+        AAPP::Logger::print_msg( 'ERROR', "'file' takes test file names only: aapp test file <name>…" );
         return;
     }
     return \%opt;
@@ -265,6 +273,7 @@ sub print_help
     print <<'EOF';
 Usage: aapp test [modifier…] [selector…]
        aapp test [modifier…] verb [<verb>…]
+       aapp test [modifier…] file <name>…
 
 Runs the kit's Perl test files (t/core/*.t, t/verb/*.t) in the order their
 contracts list them (lib/docs/core, lib/docs/verbs). One file alone, with a
@@ -276,6 +285,8 @@ Selectors (any number; a test matching one of them runs):
   <n>                the n-th test as 'list' numbers it
   <text>             tests whose name or description contains the text
   verb <verb>…       the verb files of the named verbs
+  file <name>…       the named files only (a core file when named), never
+                     the whole core
 
 Modifiers:
   strict             fail-closed sandbox containment (AAPP_TEST_SANDBOX_STRICT=1)
@@ -592,6 +603,18 @@ sub select_tests
             }
             $picked{ $_->{index} } = 1 for @match;
         }
+    } elsif ( defined $opt->{files} ) {
+        foreach my $name ( @{ $opt->{files} } ) {
+            my @match = grep { module_matches( $_->{module}, $name ) } @all;
+            if ( !@match ) {
+                AAPP::Logger::print_msg( 'ERROR', "No test file for '$name' ($TEST_DIR/). See: aapp test list" );
+                return;
+            }
+            $picked{ $_->{index} } = 1 for @match;
+        }
+
+        # The named files and nothing else: a core file when it is named, never the whole core (D9 aside).
+        return grep { $picked{ $_->{index} } } @all;
     } elsif ( !@{ $opt->{select} } ) {
         $picked{ $_->{index} } = 1 for @all;
     }

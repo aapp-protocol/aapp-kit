@@ -92,6 +92,22 @@ sub test_verb_token_selects_one_suite
     return 1;
 }
 
+sub test_file_runs_named_files_only
+{
+    my ($self) = @_;
+    my $verb = _run_test_verb( $self, $self->{kit}, 'list', 'file', 'note' );
+    $self->eq_or_die( $verb->{exit}, 0, 'file note list succeeds' );
+    $self->match_or_die( $verb->{out}, qr/verb\/note/, 'selects verb/note' );
+    $self->true_or_die( $verb->{out} !~ /core\//, 'without the core' );
+    my $core = _run_test_verb( $self, $self->{kit}, 'list', 'file', 'doc_plan' );
+    $self->match_or_die( $core->{out}, qr/core\/doc_plan/, 'a named core file' );
+    $self->true_or_die( $core->{out} !~ /core\/(?!doc_plan)/, 'no other core file' );
+    my $bad  = _run_test_verb( $self, $self->{kit}, 'file', 'nonexistent_file_xyz' );
+    my $bare = _run_test_verb( $self, $self->{kit}, 'file' );
+    $self->true_or_die( $bad->{exit} != 0 && $bare->{exit} != 0, 'an unknown name and a bare file exit non-zero' );
+    return 1;
+}
+
 sub test_refuses_unmatched_filter
 {
     my ($self) = @_;

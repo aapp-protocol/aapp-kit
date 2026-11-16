@@ -1,4 +1,4 @@
-# test [modifier…] [verb [name] | suite…]
+# test [modifier…] [verb [name] | file <name>… | suite…]
 
 ## Ingress
 - modifiers (bare tokens, any order, combinable): `list` (show suites, run nothing), `strict` (export `AAPP_TEST_SANDBOX_STRICT=1`), `quiet` (suite-level output only), `bail` (no test starts after the first failure; running ones finish), `jobs <n>` (up to `<n>` workers at once), `help`
@@ -6,6 +6,7 @@
 - `verb` (token, optional): select contract-derived verb suites in `t/verb/` (and core suites)
     `verb <name>…`: run `t/verb/<name>.t` or `t/verb/<name>/*.t`
     `verb` alone: run every `t/verb/*.t` and `t/verb/*/*.t`
+- `file <name>…` (token, optional): the named test files and nothing else, names matched as the `<file>` selector does: a core file when it is named, never the whole core; no other selector with it
 - `suite…` (positional, optional): selectors matching an area (`core` | `verb`), a file/folder name (`<file>`), a 1-based list index (`<n>`), or case-insensitive substring in test name/description (`<text>`); any non-core selection also runs all `core` suites
     source when omitted: every suite under `t/core/` and `t/verb/`
 - reads: the kit's `t/core/*.t`, `t/verb/*.t`, `t/verb/*/*.t`, and `lib/docs/{core,verbs}/*.md`
@@ -18,6 +19,7 @@
 - the kit has no `t/` -> exit 1, names the kit directory; nothing runs
 - a filter matching no test -> exit 1, names the unmatched token
 - `verb <name>` with no matching `t/verb/<name>.t` or `t/verb/<name>/` -> exit 1, names the missing verb
+- `file` with no name, with another selector, or naming no test file -> exit 1, names the token; nothing runs
 - any selected test failing -> exit 1 after the summary (with `bail`, no further test starts after it)
 - `jobs` without a positive number -> exit 1 with usage; nothing runs
 - interrupted (INT/TERM) -> running workers are stopped with everything they started, the run's temporary files removed, exit non-zero
@@ -49,3 +51,4 @@ Run: `aapp test verb test`
 - `t/verb/test.t::test_jobs_refuses_non_number` -> `jobs 0`, `jobs x`, bare `jobs`: exit 1 (P-67)
 - `t/verb/test.t::test_verb_runs_all_its_parts` -> `verb plan` selects all `t/verb/plan/*.t` parts (P-68)
 - `t/verb/test.t::test_parts_listed_under_their_verb` -> `list` shows verb parts under their verb (P-68)
+- `t/verb/test.t::test_file_runs_named_files_only` -> `file <name>` selects the named file only: a verb file without the core, a core file alone; an unknown name or a bare `file`: exit 1 (P-163)

@@ -53,6 +53,7 @@ AAPP supports both conversational AI agent workflows and pure-human standalone t
 | `aapp active [id]` | **✅ Yes** | Inspect, swap, or clear active plan execution buffer |
 | `aapp test [<selector>…]` | **✅ Yes** | Run kit suites by area (`core`/`verb`), `<file>`, index `<n>`, or `<text>` substring (`list` shows indices) |
 | `aapp test verb [<name>…]` | **✅ Yes** | Run contract-derived verb suites (`t/verb/<name>.t` or `t/verb/<name>/*.t`) plus `core` |
+| `aapp test file <name>…` | **✅ Yes** | Run the named test files only (a core file when named), never the whole core: a quick run of one test file |
 | `aapp test jobs <n>` | **✅ Yes** | Run up to `<n>` suites at once (`aapp.testMode` `parallel`/`linear`, `aapp.testWorkers`; default: CPU count rounded down to a multiple of 4) |
 | `aapp note [cmd]` | **✅ Yes** | Inspect, stage, push, or pull general and AI Git notes |
 | `aapp issue queue <num> [urgent \| low \| remove]` | **✅ Yes** | A person clears an issue for work in a level of `## 📋 Queued` (Normal by default; another level moves it), or takes it off; `aapp issue fix` opens only queued issues and plan blockers (P-89) |
