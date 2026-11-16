@@ -95,11 +95,12 @@
 - `t/core/plan_calls.t` scans `lib/`: outside `lib/AAPP/Doc.pm` and `lib/AAPP/Doc/*.pm` (every kind lives there), no module opens a plan file for writing or matches plan structure (a `^## ` heading pattern, a `* **Field:**` pattern, a finding, fix, amendment or Target Files line pattern).
 - Test fixtures (`lib/AAPP/Tests.pm`, `lib/AAPP/TestRepo.pm`) are outside the scan.
 
-### 2.4a Write check (muted by default)
+### 2.4a Write check (a local hook handler)
 - `AAPP::Doc::save` records a hash of the text it wrote, after the rename, under the `AAPP::Paths` accessor for `.plans/pickup/doc-hashes/` (local, never committed).
-- The check hashes each plan file and compares it with the recorded hash; a mismatch means a write outside `save`. It runs in the pre-commit hook on staged plan files and when a kit test sandbox is torn down (a stray write that is never committed).
-- It never refuses: a mismatch is a loud warning naming the plan and, in the kit sandbox, the test file and test, appended to `.plans/pickup/doc-gate.log`.
-- Switch: `aapp.docWriteCheck`, default off in `AAPP::Constants`. The kit sandbox turns it on while this plan is in development; muted after, kept for later work.
+- `AAPP::Doc`'s write check hashes each plan file and compares it with the recorded hash; a mismatch means a write outside `save`. One implementation, called by the handler and by the sandbox teardown.
+- `examples/hooks/doc-write-check.sample` is a thin handler around it. Registered as a local hook (`git config --add aapp.hook.<event> <script>` on `pre-refine`, `pre-done`, `pre-start`, `pre-freeze`), it runs in notify mode: a mismatch is a loud warning, never a refusal. Registering it is the switch; `git config --unset-all aapp.hook.<event>` mutes it, and the script stays in the kit for later work.
+- A warning names the plan and, in the kit sandbox, the test file and test, and is appended to `.plans/pickup/doc-gate.log`.
+- The kit sandbox registers the handler while this plan is in development and runs the check at teardown (a stray write that is never committed).
 - `aapp test file <name>…` runs the named test files only, without the core suites, so every warning of a run belongs to its file; the hunt runs one file per run.
 
 ### 2.5 Tests
@@ -125,7 +126,7 @@
 - [ ] Task 1.1: Inventory every plan-text read, write and regex in `lib/` (module, function, part, line kind); settle the moved functions and the export list.
 - [ ] Task 1.2: The parent, `AAPP::Doc`: read (raw list cut into blocks, then gone), the forms on a list and its index hash, headless `index_move`, atomic `save`, markdown selectors (§2.0, §2.1); `lib/docs/core/doc.md`; `t/core/doc.t`.
 - [ ] Task 1.3: The plan kind, `AAPP::Doc::Plan`: `@headers`, `%headers`, where to cut blocks and sub-blocks, line kinds (§2.2); `lib/docs/core/doc_plan.md`; `t/core/doc_plan.t` (§2.5).
-- [ ] Task 1.4: The write check (§2.4a): hash record in `save`, the check in the pre-commit hook and at sandbox teardown, `aapp.docWriteCheck` (default off), on in the kit sandbox; contract lines in `lib/docs/core/doc.md`, tests in `t/core/doc.t` (a write outside `save` warns, never refuses; muted, silent).
+- [ ] Task 1.4: The write check (§2.4a): hash record in `save`, the check in `AAPP::Doc`, `examples/hooks/doc-write-check.sample` registered as a local hook in the kit sandbox, the check at sandbox teardown; contract lines in `lib/docs/core/doc.md`, tests in `t/core/doc.t` (a write outside `save` warns, never refuses; unregistered, silent).
 - [ ] Task 1.5: `aapp test file <name>…`: only the named files, no core suites (§2.4a); contract lines in `lib/docs/verbs/test.md`, tests in `t/verb/test.t`; the `CHEATSHEET.md` row.
 
 ### Phase 2: Callers
@@ -146,7 +147,7 @@
 - [ ] Task 4.1: Request P-111's `## Architecture & Codemap` lines (`aapp plan amend group P-111 request "<why>" heading "Architecture & Codemap"`): `AAPP::Doc` and its forms, `AAPP::Doc::Plan`, the moved functions.
 - [ ] Task 4.2: Verify `CHANGELOG.md` updates and run syntax/build checks.
 - [ ] Task 4.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
-- [ ] Task 4.4: Mute the write check in the kit sandbox (`aapp.docWriteCheck` off); the function stays.
+- [ ] Task 4.4: Unregister the handler in the kit sandbox and drop the teardown check; the check and the sample handler stay.
 
 ---
 
@@ -164,7 +165,7 @@
 - [ ] `NEW FILE` -> `t/core/doc_plan.t` -> The plan kind on fixture text.
 - [ ] `NEW FILE` -> `lib/docs/core/plan_calls.md` -> Contract of the guard.
 - [ ] `NEW FILE` -> `t/core/plan_calls.t` -> Source scan: plan text only in the document modules.
-- [ ] `lib/AAPP/Constants.pm` -> `aapp.docWriteCheck` default (off).
+- [ ] `NEW FILE` -> `examples/hooks/doc-write-check.sample` -> Local hook handler around `AAPP::Doc`'s write check (notify mode).
 - [ ] `lib/AAPP/Paths.pm` -> Accessor for the hash store and the write-check log.
 - [ ] `lib/docs/verbs/test.md` -> `file <name>…` selector and its test lines.
 - [ ] `t/verb/test.t` -> `file <name>…` runs the named files only, no core suites.
@@ -177,7 +178,7 @@
 - [ ] `lib/AAPP/Issue.pm` -> Plan text through the family.
 - [ ] `lib/AAPP/Pause.pm` -> Plan text through the family.
 - [ ] `lib/AAPP/Adoption.pm` -> Protocol block through the family.
-- [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Section reads through the family; `_extract_plan_section` leaves; the write check on staged plan files.
+- [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Section reads through the family; `_extract_plan_section` leaves.
 - [ ] `lib/AAPP/Hooks/PostRewrite.pm` -> Plan text through the family.
 - [ ] `lib/AAPP/Runner/Commit.pm` -> Plan fields through the family.
 - [ ] `lib/AAPP/Runner/Offline.pm` -> Change log through the family.
@@ -212,7 +213,7 @@
 - [ ] `t/core/plan_resolver.t` -> Follows the moved functions.
 - [ ] `lib/docs/core/plan_resolver.md` -> Its test lines.
 - [ ] `t/actions/E0.pm` -> Follows the moved functions.
-- [ ] `lib/AAPP/Tests.pm` -> `%LIBRARIES` registers `AAPP::Doc` and `AAPP::Doc::Plan` for `lib_call`; the sandbox turns the write check on (Task 1.4), checks at teardown and mutes it (Task 4.4); the `file` selector skips the core suites (Task 1.5).
+- [ ] `lib/AAPP/Tests.pm` -> `%LIBRARIES` registers `AAPP::Doc` and `AAPP::Doc::Plan` for `lib_call`; the sandbox registers the write-check handler and checks at teardown (Task 1.4), both dropped in Task 4.4; the `file` selector skips the core suites (Task 1.5).
 - [ ] `t/verb/review.t` -> `flag` on a plan with its own `## 7.` writes under `Implementation Review`; a decline reason with ` — ` stays readable.
 - [ ] `lib/docs/verbs/review.md` -> Their test lines.
 - [ ] `t/verb/plan.t` -> Expected lines, fixtures, plan reads and edits through `AAPP::Doc::Plan` (Tasks 3.1, 3.2).
@@ -275,7 +276,7 @@
 * **2026-11-15:** Libraries first with the existing tests as the gate, then the tests switch to `AAPP::Doc::Plan`'s renderers; `doc_plan.t` pins the format.
 * **2026-11-15:** Blocks held as their own lists (the raw list gone after `read`); `index_move` headless over any index hash, at any depth; `save` through a temporary file and a rename; no cached documents.
 * **2026-11-16:** Task 3.2: tests and test helpers read, write and edit plan files through `AAPP::Doc::Plan`; the test files that do so added to Target Files.
-* **2026-11-16:** Write check (§2.4a): `save` records a hash; the pre-commit hook and sandbox teardown warn on a plan written outside it; `aapp test file <name>` runs one file without the core suites; `aapp.docWriteCheck`, on in the sandbox during development, then muted.
+* **2026-11-16:** Write check (§2.4a): `save` records a hash; a local hook handler (`examples/hooks/doc-write-check.sample`, notify mode) and the sandbox teardown warn on a plan written outside it; registering the handler is the switch; `aapp test file <name>` runs one file without the core suites.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
