@@ -528,9 +528,7 @@ AAPP::Tests::register_action(
                 $self->ok_cmd( 'git', '-C', '.plans', 'config', 'core.hooksPath', $hooks );
                 my $r = $self->verb_call( 'freeze', $id );
                 $old eq '' ? $self->ok_cmd( 'git', '-C', '.plans', 'config', '--unset', 'core.hooksPath' ) : $self->ok_cmd( 'git', '-C', '.plans', 'config', 'core.hooksPath', $old );
-                my $file = AAPP::T::Actions::E0::plan_file($id);
-                my $rel  = 'current/' . ( $file =~ s{.*/}{}r );
-                AAPP::Tests::plan_hand_edit( $file, $self->ok_cmd( 'git', '-C', '.plans', 'show', "HEAD:$rel" )->{out} );
+                AAPP::T::Actions::E0::restore_committed( $self, AAPP::T::Actions::E0::plan_file($id) );
                 return { results => { freeze => $r } };
             }
         );
@@ -569,20 +567,7 @@ sub cf_plan
     my ( $self, $slug, $paths, $group ) = @_;
     my $id   = AAPP::T::Actions::E0::draft( $self, $slug, defined $group ? ( 'group', $group ) : () );
     my $file = AAPP::T::Actions::E0::plan_file($id);
-    AAPP::Tests::plan_change(
-        $file,
-        sub {
-            my ($doc) = @_;
-            my $sub = $doc->sub_block( 'Blast Radius', 'Target Files' ) or return 0;
-            foreach my $i ( reverse 1 .. $#{$sub} ) {
-                my $e = AAPP::Doc::Plan::target_parse( $sub->[$i] ) // next;
-                next if index( $e->{path}, 'src/path/to/' ) != 0;
-                my @rows = $e->{path} eq 'src/path/to/file.ext' ? map { AAPP::Doc::Plan::target_render( { path => $_, why => 'target.' } ) . "\n" } @{$paths} : ();
-                AAPP::Doc::replace( $sub, undef, $i, 1, @rows );
-            }
-            return 1;
-        }
-    );
+    AAPP::Tests::plan_change( $file, sub { return AAPP::T::Actions::E0::targets_to( $_[0], $paths, 'target.' ); } );
     $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "targets $id" );
     return $id;
 }

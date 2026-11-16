@@ -17,7 +17,7 @@ use AAPP::Tests ();
 sub feature_branch
 {
     my ($id) = @_;
-    return ( AAPP::Tests::read_text( AAPP::T::Actions::E0::plan_file($id) ) =~ /^\* \*\*Feature Branch:\*\* (.+)$/m )[0] // '';
+    return AAPP::Tests::plan_value( AAPP::T::Actions::E0::plan_file($id), 'Feature Branch' ) // '';
 }
 
 # Usage     : my $c = group_start($self, 'P-9', @tokens)
@@ -103,11 +103,11 @@ AAPP::Tests::register_action(
                 AAPP::T::Actions::E0::verb_ok( $self, 'freeze', $g4 );
                 my %c = ( nested => group_start( $self, $g4, 'base', feature_branch('P-9') ) );
                 $c{nested}{branch_made} = $self->run_cmd( 'git', 'rev-parse', '--verify', '-q', 'feature/g-four' )->{exit} == 0 ? 1 : 0;
-                my $before = AAPP::Tests::read_text( AAPP::T::Actions::E0::plan_file($g4) );
+                my $before = AAPP::Tests::plan_text( AAPP::T::Actions::E0::plan_file($g4) );
                 my $join   = $self->verb_call( 'plan', 'join', $g4, 'P-9' );
                 my ( $r, $f ) = AAPP::T::Actions::E1::split_cases(%c);
                 $r->{join} = $join;
-                $f->{join} = { same => AAPP::Tests::read_text( AAPP::T::Actions::E0::plan_file($g4) ) eq $before ? 1 : 0, group_text => AAPP::Tests::read_text( AAPP::T::Actions::E0::plan_file('P-9') ), id => $g4 };
+                $f->{join} = { same => AAPP::Tests::plan_text( AAPP::T::Actions::E0::plan_file($g4) ) eq $before ? 1 : 0, group_text => AAPP::Tests::plan_text( AAPP::T::Actions::E0::plan_file('P-9') ), id => $g4 };
                 return { results => $r, facts => $f };
             }
         );

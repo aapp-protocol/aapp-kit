@@ -84,28 +84,69 @@ sub plan_file
 sub prep
 {
     my ( $self, $id, $target ) = @_;
+    prep_edit( $id, $target );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "prep $id" );
+    return 1;
+}
+
+# Usage     : prep_edit($id [, $target])
+# Purpose   : prep's edit alone, uncommitted: the example target at src/<target>, the second dropped,
+#             the questions ticked.
+# Returns   : 1
+sub prep_edit
+{
+    my ( $id, $target ) = @_;
     AAPP::Tests::plan_change(
         plan_file($id),
         sub {
             my ($doc) = @_;
-            my $sub = defined $target ? $doc->sub_block( 'Blast Radius', 'Target Files' ) : undef;
-            foreach my $i ( reverse 1 .. ( $sub ? $#{$sub} : 0 ) ) {
-                my $e = AAPP::Doc::Plan::target_parse( $sub->[$i] ) // next;
-                if ( $e->{path} eq 'src/path/to/new_file.ext' ) {
-                    AAPP::Doc::remove( $sub, undef, $i, 1 );
-                } elsif ( $e->{path} eq 'src/path/to/file.ext' ) {
-                    AAPP::Doc::replace( $sub, undef, $i, 1, AAPP::Doc::Plan::target_render( { %{$e}, path => "src/$target" } ) . "\n" );
-                }
-            }
-            my $list = $doc->section_list('Open Questions') // [];
-            foreach my $i ( 1 .. $#{$list} ) {
-                next if ref( $list->[$i] ) || index( $list->[$i], '* [ ] **Question' ) != 0;
-                $list->[$i] = '* [x]' . substr( $list->[$i], 5 );
-            }
-            return 1;
+            targets_to( $doc, ["src/$target"] ) if defined $target;
+            return tick_questions($doc);
         }
     );
-    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "prep $id" );
+    return 1;
+}
+
+# Usage     : targets_to($doc, ['src/a.sh'], 'Target.')
+# Purpose   : The template's example Target Files entries replaced by entries for the paths given (with
+#             the why given, else the example's own), through the Target Files parser and renderer.
+# Returns   : 1
+sub targets_to
+{
+    my ( $doc, $paths, $why ) = @_;
+    my $sub = $doc->sub_block( 'Blast Radius', 'Target Files' ) or return 1;
+    foreach my $i ( reverse 1 .. $#{$sub} ) {
+        my $e = AAPP::Doc::Plan::target_parse( $sub->[$i] ) // next;
+        next if index( $e->{path}, 'src/path/to/' ) != 0;
+        my @rows = $e->{path} eq 'src/path/to/file.ext' ? map { AAPP::Doc::Plan::target_render( { %{$e}, path => $_, why => $why // $e->{why} } ) . "\n" } @{$paths} : ();
+        AAPP::Doc::replace( $sub, undef, $i, 1, @rows );
+    }
+    return 1;
+}
+
+# Usage     : tick_questions($doc)
+# Purpose   : Ticks every '* [ ] **Question' line of the Open Questions section.
+# Returns   : 1
+sub tick_questions
+{
+    my ($doc) = @_;
+    my $list = $doc->section_list('Open Questions') // [];
+    foreach my $i ( 1 .. $#{$list} ) {
+        next if ref( $list->[$i] ) || index( $list->[$i], '* [ ] **Question' ) != 0;
+        AAPP::Doc::replace( $list, undef, $i, 1, '* [x]' . substr( $list->[$i], 5 ) );
+    }
+    return 1;
+}
+
+# Usage     : restore_committed($self, $file)
+# Purpose   : Sets a plan file back to its text in the plans worktree's HEAD, through AAPP::Doc's save
+#             (in place of a 'git checkout' that would write it behind the document modules).
+# Returns   : 1
+sub restore_committed
+{
+    my ( $self, $file ) = @_;
+    my $rel = substr( $file, index( $file, '.plans/' ) + 7 );
+    AAPP::Tests::plan_hand_edit( $file, $self->ok_cmd( 'git', '-C', '.plans', 'show', "HEAD:$rel" )->{out} );
     return 1;
 }
 
