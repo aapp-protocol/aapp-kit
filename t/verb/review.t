@@ -5,8 +5,10 @@ use warnings;
 use utf8;
 use 5.026;
 
-use File::Path ();
-use AAPP::Tests ();
+use File::Path      ();
+use AAPP::Doc       ();
+use AAPP::Doc::Plan ();
+use AAPP::Tests     ();
 
 # Each test_<name> sub is described by its line in lib/docs/verbs/review.md. Run alone: prove -l t/verb/review.t
 
@@ -18,17 +20,63 @@ our $MEMBER       = '.plans/current/P7-member.md';
 our $P3_RFC       = '.plans/pickup/p3-draft-me-rfc.md';
 our $TOPIC_RFC    = '.plans/pickup/review-topic-rfc.md';
 
-# Usage     : my $text = plan_text($id, $slug, $status, %field)
-# Purpose   : A small plan file: header (with any extra '* **<Field>:**' lines), §2, Target Files, §6.
+# Usage     : my $text = plan_text($id, $title, $status, $target, fields => [ Group => 'P-1' ], sections => [ [ '## …', @lines ] ])
+# Purpose   : A small plan, built through AAPP::Doc::Plan: header (with any extra fields), §1, §2, Target
+#             Files, the sections given, §6.
 # Returns   : The text.
 sub plan_text
 {
-    my ( $id, $title, $status, $target, @extra ) = @_;
-    my $head = join( '', map { "* **$_->[0]:** $_->[1]\n" } @extra );
-    return "# 🗺️ Plan P-$id: $title\n* **Plan ID:** P-$id\n* **Changelog:** Added: $title\n$head* **Status:** $status\n* **Commits:** none\n\n"
-        . "## 1. Context & Architectural Goal\nFixture plan.\n\n## 2. Technical Blueprint\nNothing yet.\n\n"
-        . "## 💥 4. Blast Radius & System Boundaries\n\n### 📂 Target Files (Modifications & Additions)\n- [ ] `$target` -> the change.\n\n"
-        . "### 🛑 Out of Bounds (Do Not Touch)\n\n## 📦 6. Change Log & Refinement History\n* **2026-10-28:** Drafted.\n";
+    my ( $id, $title, $status, $target, %opt ) = @_;
+    return AAPP::Tests::plan_fixture(
+        "🗺️ Plan P-$id: $title",
+        [ 'Plan ID' => "P-$id", Changelog => "Added: $title", Status => $status, Commits => 'none', @{ $opt{fields} // [] } ],
+        [ 'Context & Architectural Goal', 'Fixture plan.' ],
+        [ 'Technical Blueprint',          'Nothing yet.' ],
+        [ 'Blast Radius', '', $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { path => $target, why => 'the change.' } ), '', $AAPP::Doc::Plan::OOB_HEADING ],
+        @{ $opt{sections} // [] },
+        [ 'Change Log', AAPP::Tests::field_line( '2026-10-28', 'Drafted.' ) ],
+    );
+}
+
+# Usage     : my $text = file_text($file)
+# Purpose   : A file's text as a check reads it: a plan through AAPP::Doc::Plan, an RFC as it is.
+# Returns   : The text ('' when the file is missing).
+sub file_text
+{
+    my ($file) = @_;
+    return index( $file, '.plans/current/' ) >= 0 ? AAPP::Tests::plan_text($file) : AAPP::Tests::read_text($file);
+}
+
+# Usage     : my $f = finding($text, 2)
+# Purpose   : Finding F<n> of a plan's Implementation Review section, through its parser.
+# Returns   : The finding's hash, or {} when there is none.
+sub finding
+{
+    my ( $text, $n ) = @_;
+    my $doc = AAPP::Doc::Plan->from_text( $text, undef );
+    my ($f) = grep { $_->{n} == $n } grep {defined} map { AAPP::Doc::Plan::finding_parse($_) } $doc->section_lines('Implementation Review');
+    return $f // {};
+}
+
+# Usage     : my $t = fix_task($text, 1)
+# Purpose   : The fix task of F<n> in a plan's Review Fixes section, through its parser.
+# Returns   : The task's hash, or {} when there is none.
+sub fix_task
+{
+    my ( $text, $n ) = @_;
+    my $doc = AAPP::Doc::Plan->from_text( $text, undef );
+    my ($t) = grep { $_->{n} == $n } grep {defined} map { AAPP::Doc::Plan::fix_parse($_) } $doc->section_lines('Review Fixes');
+    return $t // {};
+}
+
+# Usage     : my $heading = heading_of($text, 'Implementation Review')
+# Purpose   : The heading line of a plan's section, found by name.
+# Returns   : The line without its ending, or ''.
+sub heading_of
+{
+    my ( $text, $key ) = @_;
+    my $list = AAPP::Doc::Plan->from_text( $text, undef )->section_list($key) or return '';
+    return AAPP::Doc::bare( $list->[0] );
 }
 
 # Usage     : fixture($self)
@@ -39,17 +87,25 @@ sub fixture
 {
     my ($self) = @_;
     $self->init_project();
-    AAPP::Tests::write_text( $UNDER_REVIEW, plan_text( 3, 'Draft Me',   '🟣 Under Review', 'src/draft.py' ) );
-    AAPP::Tests::write_text( $FROZEN,       plan_text( 4, 'Frozen One', '🔷 Frozen',       'src/frozen.py' ) );
-    AAPP::Tests::write_text( $WIDGET,       plan_text( 5, 'Widget',     '⚡ In Development', 'src/widget.py' ) );
-    AAPP::Tests::write_text( $ELSEWHERE,
-        plan_text( 6, 'Elsewhere', '⚡ In Development', 'src/elsewhere.py', [ 'Worktree', '.workspace/P6 (plan/P6-elsewhere)' ] ) );
-    AAPP::Tests::write_text( $MEMBER, plan_text( 7, 'Member', '⚡ In Development', 'src/member.py', [ 'Group', 'P-1' ] ) );
-    AAPP::Tests::write_text( '.plans/current/P1-group.md',
-        "# 🧩 Group Plan P-1: Group\n* **Plan ID:** P-1\n* **Status:** ⚡ In Development\n* **Members:** P-7\n\n## 1. Goal\nFixture group.\n\n"
-            . "## 📋 Amendments Ledger\n\n### Scope Requests\n"
-            . "- **R1** 2026-10-28 · P-7 · `lib/pending.py` · needs pending — pending\n"
-            . "- **R2** 2026-10-28 · P-7 · `lib/landed.py` · needs landed — committed\n\n### Decisions\n" );
+    AAPP::Tests::plan_write( $UNDER_REVIEW, plan_text( 3, 'Draft Me',   '🟣 Under Review', 'src/draft.py' ) );
+    AAPP::Tests::plan_write( $FROZEN,       plan_text( 4, 'Frozen One', '🔷 Frozen',       'src/frozen.py' ) );
+    AAPP::Tests::plan_write( $WIDGET,       plan_text( 5, 'Widget',     '⚡ In Development', 'src/widget.py' ) );
+    AAPP::Tests::plan_write( $ELSEWHERE, plan_text( 6, 'Elsewhere', '⚡ In Development', 'src/elsewhere.py', fields => [ Worktree => '.workspace/P6 (plan/P6-elsewhere)' ] ) );
+    AAPP::Tests::plan_write( $MEMBER,    plan_text( 7, 'Member',    '⚡ In Development', 'src/member.py',    fields => [ Group    => 'P-1' ] ) );
+    my %req = ( date => '2026-10-28', requester => 'P-7', heading => '' );
+    AAPP::Tests::plan_write(
+        '.plans/current/P1-group.md',
+        AAPP::Tests::plan_fixture(
+            '🧩 Group Plan P-1: Group',
+            [ 'Plan ID' => 'P-1', Status => '⚡ In Development', Members => 'P-7' ],
+            [ '## 1. Goal', 'Fixture group.' ],
+            [   '## 📋 Amendments Ledger', '', '### Scope Requests',
+                AAPP::Doc::Plan::request_render( { %req, n => 1, path => 'lib/pending.py', summary => 'needs pending', state => 'pending' } ),
+                AAPP::Doc::Plan::request_render( { %req, n => 2, path => 'lib/landed.py',  summary => 'needs landed',  state => 'committed' } ),
+                '', '### Decisions'
+            ]
+        )
+    );
     AAPP::Tests::write_text( '.plans/pickup.md', AAPP::Tests::read_text('.plans/pickup.md') . "- [ ] Review Topic: whether the topic needs its own plan\n" );
     $self->ok_cmd( 'git', '-C', '.plans', 'add', '-A' );
     $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'fixture plans', '--no-verify' );
@@ -88,7 +144,7 @@ sub refused
     $self->eq_or_die( $r->{exit}, 1, "$what exits 1" );
     $self->match_or_die( $r->{all}, $why, "$what names the reason" );
     $self->eq_or_die( plans_head($self), $head, "$what commits nothing" );
-    $self->eq_or_die( AAPP::Tests::read_text($file), $before, "$what leaves $file unchanged" ) if defined $file;
+    $self->eq_or_die( file_text($file), $before, "$what leaves $file unchanged" ) if defined $file;
     return 1;
 }
 
@@ -103,9 +159,9 @@ sub chain
     my ( %results, %facts );
     foreach my $step (@steps) {
         my ( $name, $args, $commit ) = ref($step) eq 'HASH' ? @{$step}{qw(name args commit)} : ( $step->[0], [ @{$step}[ 1 .. $#{$step} ] ], 0 );
-        my %f = ( head_before => plans_head($self), before => AAPP::Tests::read_text($file) );
+        my %f = ( head_before => plans_head($self), before => file_text($file) );
         $results{$name} = review( $self, @{$args} );
-        @f{qw(head_after after)} = ( plans_head($self), AAPP::Tests::read_text($file) );
+        @f{qw(head_after after)} = ( plans_head($self), file_text($file) );
         if ($commit) {
             $f{subject} = $self->ok_cmd( 'git', '-C', '.plans', 'log', '-1', '--format=%s' )->{out};
             $f{files}   = $self->ok_cmd( 'git', '-C', '.plans', 'show', '--name-only', '--format=', 'HEAD' )->{out};
@@ -236,8 +292,10 @@ sub test_flag_appends_signed_finding
     my ($self) = @_;
     my ( $r, $f ) = step( $self, 'A611', 'flag1' );
     $self->eq_or_die( $r->{exit}, 0, 'flag exits 0' );
-    $self->match_or_die( $f->{after}, qr/^## 🔍 7\. Implementation Review$/m, '§7 heading written' );
-    $self->match_or_die( $f->{after}, qr/^- \*\*F1\*\* \d{4}-\d\d-\d\d · TestAgent · the widget leaks a handle — open$/m, 'F1 is signed and open' );
+    $self->eq_or_die( heading_of( $f->{after}, 'Implementation Review' ), AAPP::Doc::Plan::default_heading('Implementation Review'), '§7 heading written' );
+    my $f1 = finding( $f->{after}, 1 );
+    $self->eq_or_die( join( ' / ', map { $_ // '' } @{$f1}{qw(reviewer state)} ), 'TestAgent / open', 'F1 is signed and open' );
+    $self->match_or_die( $f1->{text} // '', qr/^\d{4}-\d\d-\d\d · TestAgent · the widget leaks a handle$/, 'F1 dated, with its text' );
     $self->eq_or_die( $f->{subject}, "plan(review): P-5 F1 flagged\n", 'one plans commit' );
     $self->eq_or_die( $f->{files},   "current/P5-widget.md\n",          'the commit holds the plan file only' );
     return 1;
@@ -248,9 +306,11 @@ sub test_flag_numbers_and_marks_outside_targets
     my ($self) = @_;
     $self->eq_or_die( ( step( $self, 'A611', $_ ) )[0]{exit}, 0, "$_ exits 0" ) for qw(flag2 flag3);
     my $text = ( step( $self, 'A611', 'flag3' ) )[1]{after};
-    $self->match_or_die( $text, qr/^- \*\*F2\*\* .* · `src\/widget\.py` · first — open$/m, 'the second finding is F2; a file inside the targets is named plainly' );
-    $self->match_or_die( $text, qr/^- \*\*F3\*\* .* · `lib\/other\.py` \(outside targets: needs an amendment\) · second — open$/m,
-        'a file outside the targets needs an amendment' );
+    my ( $f2, $f3 ) = ( finding( $text, 2 ), finding( $text, 3 ) );
+    $self->eq_or_die( join( ' / ', map { $_ // '' } @{$f2}{qw(path outside state)} ), 'src/widget.py / 0 / open', 'the second finding is F2; a file inside the targets is named plainly' );
+    $self->match_or_die( $f2->{text} // '', qr/ · first$/, 'F2 with its text' );
+    $self->eq_or_die( join( ' / ', map { $_ // '' } @{$f3}{qw(path outside state)} ), 'lib/other.py / 1 / open', 'a file outside the targets is marked' );
+    $self->match_or_die( $f3->{text} // '', qr/`lib\/other\.py` \(outside targets: needs an amendment\) · second$/, 'a file outside the targets needs an amendment' );
     return 1;
 }
 
@@ -258,10 +318,10 @@ sub test_flag_and_fix_refuse_by_status
 {
     my ($self) = @_;
     my $head = plans_head($self);
-    my $before = AAPP::Tests::read_text($UNDER_REVIEW);
+    my $before = file_text($UNDER_REVIEW);
     refused( $self, review( $self, 'flag', 'P-3', 'x' ), qr/design findings go in the plan's RFC/, 'flag on a 🟣 plan', $head, $UNDER_REVIEW, $before );
     refused( $self, review( $self, 'fix', 'P-3', 'F1', 'x' ), qr/design findings go in the plan's RFC/, 'fix on a 🟣 plan', $head, $UNDER_REVIEW, $before );
-    $before = AAPP::Tests::read_text($FROZEN);
+    $before = file_text($FROZEN);
     refused( $self, review( $self, 'flag', 'P-4', 'x' ), qr/Frozen/, 'flag on a 🔷 plan', $head, $FROZEN, $before );
     refused( $self, review( $self, 'fix', 'P-4', 'F1', 'x' ), qr/Frozen/, 'fix on a 🔷 plan', $head, $FROZEN, $before );
     return 1;
@@ -272,9 +332,10 @@ sub test_fix_task_plans_finding
     my ($self) = @_;
     my ( $r, $f ) = step( $self, 'A611', 'fix1' );
     $self->eq_or_die( $r->{exit}, 0, 'fix exits 0' );
-    $self->match_or_die( $f->{after}, qr/^## 🧩 8\. Review Fixes$/m,                  '§8 heading written' );
-    $self->match_or_die( $f->{after}, qr/^- \[ \] F1: close the handle in finally$/m, 'the task is written' );
-    $self->match_or_die( $f->{after}, qr/^- \*\*F1\*\* .* — planned$/m,               'F1 is planned' );
+    $self->eq_or_die( heading_of( $f->{after}, 'Review Fixes' ), AAPP::Doc::Plan::default_heading('Review Fixes'), '§8 heading written' );
+    my $t1 = fix_task( $f->{after}, 1 );
+    $self->eq_or_die( join( ' / ', map { $_ // '' } @{$t1}{qw(done task)} ), '0 / close the handle in finally', 'the task is written' );
+    $self->eq_or_die( finding( $f->{after}, 1 )->{state}, 'planned', 'F1 is planned' );
     return 1;
 }
 
@@ -283,7 +344,7 @@ sub test_fix_refuses_non_owner
     my ($self) = @_;
     review( $self, 'flag', 'P-6', 'found elsewhere' );
     my $head   = plans_head($self);
-    my $before = AAPP::Tests::read_text($ELSEWHERE);
+    my $before = file_text($ELSEWHERE);
     refused( $self, review( $self, 'fix', 'P-6', 'F1', 'a task' ), qr/only \.workspace\/P6 answers its review/, 'fix from a checkout that does not own the plan',
         $head, $ELSEWHERE, $before );
     return 1;
@@ -298,10 +359,10 @@ sub test_fix_done_and_decline
     $self->eq_or_die( ( step( $self, 'A611', 'done1' ) )[0]{exit},    0, 'fix done exits 0' );
     $self->eq_or_die( ( step( $self, 'A611', 'decline2' ) )[0]{exit}, 0, 'fix decline exits 0' );
     my $text = ( step( $self, 'A611', 'decline2' ) )[1]{after};
-    $self->match_or_die( $text, qr/^- \[x\] F1: close the handle in finally$/m, 'the task is ticked' );
-    $self->match_or_die( $text, qr/^- \*\*F1\*\* .* — done$/m,                   'F1 is done' );
-    $self->match_or_die( $text, qr/^- \*\*F2\*\* .* — declined: by design$/m,    'F2 is declined with its reason' );
-    $self->true_or_die( $text !~ /F2:/, 'a declined finding has no task' );
+    $self->eq_or_die( fix_task( $text, 1 )->{done}, 1, 'the task is ticked' );
+    $self->eq_or_die( finding( $text, 1 )->{state}, 'done',                 'F1 is done' );
+    $self->eq_or_die( finding( $text, 2 )->{state}, 'declined: by design', 'F2 is declined with its reason' );
+    $self->true_or_die( !%{ fix_task( $text, 2 ) }, 'a declined finding has no task' );
     return 1;
 }
 
@@ -316,11 +377,12 @@ sub test_fix_done_waits_for_amendment
     review( $self, 'fix', 'P-7', 'F2', 'write landed (R2)' );
     review( $self, 'fix', 'P-7', 'F3', 'write it without a request' );
     my $head   = plans_head($self);
-    my $before = AAPP::Tests::read_text($MEMBER);
+    my $before = file_text($MEMBER);
     refused( $self, review( $self, 'fix', 'done', 'P-7', 'F1' ), qr/R1/, 'a pending request', $head, $MEMBER, $before );
     refused( $self, review( $self, 'fix', 'done', 'P-7', 'F3' ), qr/lib\/none\.py/, 'no request named', $head, $MEMBER, $before );
     $self->eq_or_die( review( $self, 'fix', 'done', 'P-7', 'F2' )->{exit}, 0, 'a committed request lets the fix pass' );
-    $self->match_or_die( AAPP::Tests::read_text($MEMBER), qr/^- \[x\] F2: write landed \(R2\)$/m, 'F2 ticked' );
+    my $t2 = fix_task( file_text($MEMBER), 2 );
+    $self->eq_or_die( join( ' / ', map { $_ // '' } @{$t2}{qw(done task)} ), '1 / write landed (R2)', 'F2 ticked' );
     return 1;
 }
 
@@ -341,26 +403,33 @@ sub test_check_reports_open_items
 sub test_flag_beside_own_numbered_section
 {
     my ($self) = @_;
-    my $text = plan_text( 8, 'Own', '⚡ In Development', 'src/own.py' ) =~ s/(## 📦 6\.)/## 📊 7. Test Rewrite Reference\n- keep me\n\n$1/r;
-    AAPP::Tests::write_text( '.plans/current/P8-own.md', $text );
+    my $text = plan_text( 8, 'Own', '⚡ In Development', 'src/own.py', sections => [ [ '## 📊 7. Test Rewrite Reference', '- keep me' ] ] );
+    AAPP::Tests::plan_write( '.plans/current/P8-own.md', $text );
     $self->ok_cmd( 'git', '-C', '.plans', 'add', '-A' );
     $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'own section', '--no-verify' );
     my $r = review( $self, 'flag', 'P-8', 'the reference is stale' );
     $self->eq_or_die( $r->{exit}, 0, 'flag exits 0: ' . $r->{all} );
-    my $after = AAPP::Tests::read_text('.plans/current/P8-own.md');
-    $self->match_or_die( $after, qr/^## 📊 7\. Test Rewrite Reference\n- keep me\n\n## 📦 6\./m, "the plan's own section is untouched" );
-    $self->match_or_die( $after, qr/^## 🔍 7\. Implementation Review\n- \*\*F1\*\* .* · the reference is stale — open$/m, 'the finding goes under Implementation Review' );
+    my $after = AAPP::Doc::Plan->plan_read('.plans/current/P8-own.md');
+    $self->eq_or_die( join( '', $after->section_lines('Test Rewrite Reference') ), "- keep me\n\n", "the plan's own section is untouched" );
+    my $f1 = finding( $after->text(), 1 );
+    $self->eq_or_die( $f1->{state} // '', 'open', 'the finding goes under Implementation Review' );
+    $self->match_or_die( $f1->{text} // '', qr/ · the reference is stale$/, 'with its text' );
     return 1;
 }
 
 sub test_check_reads_decline_with_dash
 {
     my ($self) = @_;
-    my $text = plan_text( 9, 'Dash', '⚡ In Development', 'src/dash.py' )
-        . "\n## 🔍 7. Implementation Review\n"
-        . "- **F1** 2026-11-16 · TestAgent · `src/dash.py` · a quoted · `x` · part — declined: not now — later\n"
-        . "- **F2** 2026-11-16 · TestAgent · still open — open\n";
-    AAPP::Tests::write_text( '.plans/current/P9-dash.md', $text );
+    my $text = plan_text(
+        9, 'Dash', '⚡ In Development', 'src/dash.py',
+        sections => [
+            [   'Implementation Review',
+                AAPP::Doc::Plan::finding_render( { n => 1, text => '2026-11-16 · TestAgent · `src/dash.py` · a quoted · `x` · part', state => 'declined: not now — later' } ),
+                AAPP::Doc::Plan::finding_render( { n => 2, text => '2026-11-16 · TestAgent · still open', state => 'open' } )
+            ]
+        ]
+    );
+    AAPP::Tests::plan_write( '.plans/current/P9-dash.md', $text );
     $self->ok_cmd( 'git', '-C', '.plans', 'add', '-A' );
     $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'dash findings', '--no-verify' );
     my $r = review( $self, 'check', 'P-9' );
