@@ -142,6 +142,7 @@ To replace monolithic document regexes with high text plasticity, group plans ar
 - **The head block** follows P-163's model: field hashes in the definition's order, the group's fields (`Members`, `Feature Branch`) in this kind's definition, the protocol block last; the same line classes (kit field, custom field, stray line, section heading, prose) and the same custom block.
 - **Fixed forms by `index` and `substr`:** the `* **Members:**` line, the `## 3. Members & Order` entries and the ledger's request and decision lines are parsed on their fixed separators; a regex only where the text needs one.
 - **Block order check for groups:** P-163's check, with this kind's rules, run by `aapp plan commit` (`pre-refine`) and `aapp freeze` on group plans: the group's default sections once each, in order; a numbered level-2 heading carries the group's default name for its number; a plan's own sections unnumbered; headings inside the `## Architecture & Codemap` fences are text.
+- **Nested fences:** the `## Architecture & Codemap` blocks are four-backtick fences that may hold three-backtick code blocks. A fence opens with three or more backticks and closes only on a backtick line at least as long, so an inner fence never ends the outer one.
 - Decomposes a group blueprint into addressable chapters (its blocks, found by name):
   - `header`: Plan ID, title, dates, feature branch, member list.
   - `goal`: `## 1. Goal`
@@ -239,7 +240,7 @@ A diagnostic check that verifies:
 
 ### Phase 1: Delimiter & Modular Chapter Model
 - [ ] Task 1.1: Insert `<!-- AAPP-GROUP-SPEC:END -->` in `templates/group-template.md` immediately following `## Architecture & Codemap`.
-- [ ] Task 1.2: Implement `lib/AAPP/Doc/Group.pm` (`NEW FILE`, `use parent 'AAPP::Doc'`) providing chapter-based parsing/writing for group blueprints, the head block definition, the fixed forms by `index`/`substr`, the block order check for groups, and specification projection up to the delimiter; contract `lib/docs/core/doc_group.md`, tests `t/core/doc_group.t`.
+- [ ] Task 1.2: Implement `lib/AAPP/Doc/Group.pm` (`NEW FILE`, `use parent 'AAPP::Doc'`) providing chapter-based parsing/writing for group blueprints, the head block definition, the fixed forms by `index`/`substr`, the block order check for groups, nested fences (a four-backtick fence holding a three-backtick block stays one fence, a fixture in `t/core/doc_group.t`), and specification projection up to the delimiter; contract `lib/docs/core/doc_group.md`, tests `t/core/doc_group.t`.
 - [ ] Task 1.2a: Wire the block order check for groups into the `AAPP::Health` plan Pair (`aapp plan commit`, `aapp freeze`).
 - [ ] Task 1.3: Update `lib/AAPP/Hooks/PreCommit.pm` line 205 to recognize `<!-- AAPP-GROUP-SPEC:END -->`.
 
@@ -300,6 +301,7 @@ A diagnostic check that verifies:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-16:** Nested fences: a fence closes only on a backtick line at least as long as its opener.
 * **2026-11-16:** The group kind is `AAPP::Doc::Group` on P-163's `AAPP::Doc`: kind from the title, P-163's head block model and line classes, fixed forms by `index`/`substr`, a block order check for groups; Q4 on the slicing fallback.
 * **2026-11-12:** Plan refined: adopted strict kit-wide command grammar standard (aapp <noun> <action> <target> [<keyword> <value>]... ["free text"]), moving free text to the end across all group commands.
 * **2026-11-12:** Plan refined: added positional `aapp group add`, `aapp group order`, `aapp group next`, and `aapp group check`; explicitly declared `NEW FILE` targets, `lib/verbs.tsv`, and `lib/AAPP/Hooks/PreCommit.pm` delimiter allowance.
