@@ -50,7 +50,7 @@ However, in large initiatives (such as P-111 with 140+ amendment rows and dozens
 
 **Goal:** Establish an explicit context delimiter, a modular chapter parser/writer model, and elevate group operations into a first-class `aapp group` CLI noun:
 1. **The Delimiter Boundary**: Introduce `<!-- AAPP-GROUP-SPEC:END -->` in `templates/group-template.md` immediately following `## Architecture & Codemap`. Everything above is the immutable architectural specification; everything below is execution tracking and ledger accounting.
-2. **Modular Chapter Reader & Writer (`GroupDoc.pm`)**: Implement a structured document model for group plans that decomposes the markdown blueprint into distinct chapters (Header, Goal, Shared Decisions, Members & Order, Architecture & Codemap, Blast Radius, Open Questions, Ledger, Change Log), each with its own parser/writer.
+2. **Modular Chapter Reader & Writer (`AAPP::Doc::Group`)**: Implement the group kind on P-163's `AAPP::Doc`, a structured document model for group plans that decomposes the markdown blueprint into distinct chapters (Header, Goal, Shared Decisions, Members & Order, Architecture & Codemap, Blast Radius, Open Questions, Ledger, Change Log), each with its own parser/writer.
 3. **Pipeline Order Management**: Support deterministic positioning and descriptions when adding or reordering members (`aapp group add ... [before <id> | after <id>] [desc "<text>"]`, `aapp group order ...`), automatically synchronizing both header `* **Members:**` and Section 3.
 4. **First-Class `aapp group` Noun**: Introduce `lib/AAPP/Runner/Group.pm` providing:
    - **`aapp group <group-id>` (or `info <group-id>`)**: Resolves the member sequence, reads member position and descriptions from §3, looks up each member across `current/`, `done/`, and release bundles, and renders the live **Member Execution Pipeline** board with progress statistics.
@@ -136,9 +136,13 @@ No changes.
 - **Direct Tool Read Boundary**: Agents using file-reading tools (`read_file`, `cat`) are instructed to stop reading when encountering `<!-- AAPP-GROUP-SPEC:END -->`.
 - **Pre-Commit Hook Invariant**: `lib/AAPP/Hooks/PreCommit.pm` line 205 (`_lock_group_fences`) recognizes `<!-- AAPP-GROUP-SPEC:END -->` alongside `<!-- aapp-base:`, ensuring the delimiter does not register as arbitrary text outside fences in frozen plans.
 
-### 2.2 Modular Chapter Parser & Writer (`AAPP::Plan::GroupDoc`)
-To replace monolithic document regexes with high text plasticity, group plans are handled via a modular chapter architecture (`lib/AAPP/Plan/GroupDoc.pm`):
-- Decomposes a group blueprint into addressable chapters:
+### 2.2 Modular Chapter Parser & Writer (`AAPP::Doc::Group`)
+To replace monolithic document regexes with high text plasticity, group plans are a kind of P-163's document layer: `lib/AAPP/Doc/Group.pm`, `use parent 'AAPP::Doc'`, beside `AAPP::Doc::Plan`. The blocks, forms, `index_move`, `save`, `move` and selectors are `AAPP::Doc`'s; this kind adds only what a group plan holds.
+- **The kind from the title:** a level-1 heading whose name starts with `Group Plan P-` selects this kind (P-163's selection by title).
+- **The head block** follows P-163's model: field hashes in the definition's order, the group's fields (`Members`, `Feature Branch`) in this kind's definition, the protocol block last; the same line classes (kit field, custom field, stray line, section heading, prose) and the same custom block.
+- **Fixed forms by `index` and `substr`:** the `* **Members:**` line, the `## 3. Members & Order` entries and the ledger's request and decision lines are parsed on their fixed separators; a regex only where the text needs one.
+- **Block order check for groups:** P-163's check, with this kind's rules, run by `aapp plan commit` (`pre-refine`) and `aapp freeze` on group plans: the group's default sections once each, in order; a numbered level-2 heading carries the group's default name for its number; a plan's own sections unnumbered; headings inside the `## Architecture & Codemap` fences are text.
+- Decomposes a group blueprint into addressable chapters (its blocks, found by name):
   - `header`: Plan ID, title, dates, feature branch, member list.
   - `goal`: `## 1. Goal`
   - `decisions`: `## 2. Shared Decisions`
@@ -157,7 +161,7 @@ To replace monolithic document regexes with high text plasticity, group plans ar
 ### 2.3 Member Execution Pipeline Board (`aapp group <group-id>`)
 When invoked as `aapp group <group-id>` or `aapp group info <group-id>`:
 1. **Pipeline & Roster Extraction**:
-   - Parses the member sequence and descriptions from `## 3. Members & Order` and the `* **Members:**` header via `GroupDoc`.
+   - Parses the member sequence and descriptions from `## 3. Members & Order` and the `* **Members:**` header via `AAPP::Doc::Group`.
    - Resolves each member ID across active (`current/`), unbundled archive (`done/`), and released bundles (`release/*/plans/`).
 2. **Internal Hash Representation**:
    Each member is processed into a structured record:
@@ -211,7 +215,7 @@ A diagnostic check that verifies:
 ### 2.7 Subsystem Delegations
 `AAPP::Runner::Group` delegates operational tasks directly to tested Perl runners:
 - `request`, `approve`, `refuse`, `decision`, `ledger` -> delegates to `AAPP::Runner::Plan::Amend`. For `request`, `Runner::Group` normalizes the free-text-last CLI syntax (`group request <gid> file <path> ... "<why>"`) before delegating.
-- `add`, `remove`, `order` -> delegates to `AAPP::Runner::Plan::Join` & `GroupDoc`.
+- `add`, `remove`, `order` -> delegates to `AAPP::Runner::Plan::Join` & `AAPP::Doc::Group`.
 - `draft` -> delegates to `AAPP::Runner::Plan::Draft`.
 - `start` -> delegates to `AAPP::Runner::Plan::Start`.
 - `done` -> delegates to `AAPP::Runner::Plan::Done`.
@@ -235,12 +239,13 @@ A diagnostic check that verifies:
 
 ### Phase 1: Delimiter & Modular Chapter Model
 - [ ] Task 1.1: Insert `<!-- AAPP-GROUP-SPEC:END -->` in `templates/group-template.md` immediately following `## Architecture & Codemap`.
-- [ ] Task 1.2: Implement `lib/AAPP/Plan/GroupDoc.pm` (`NEW FILE`) providing chapter-based parsing/writing for group blueprints and specification projection up to the delimiter.
+- [ ] Task 1.2: Implement `lib/AAPP/Doc/Group.pm` (`NEW FILE`, `use parent 'AAPP::Doc'`) providing chapter-based parsing/writing for group blueprints, the head block definition, the fixed forms by `index`/`substr`, the block order check for groups, and specification projection up to the delimiter; contract `lib/docs/core/doc_group.md`, tests `t/core/doc_group.t`.
+- [ ] Task 1.2a: Wire the block order check for groups into the `AAPP::Health` plan Pair (`aapp plan commit`, `aapp freeze`).
 - [ ] Task 1.3: Update `lib/AAPP/Hooks/PreCommit.pm` line 205 to recognize `<!-- AAPP-GROUP-SPEC:END -->`.
 
 ### Phase 2: Pipeline Order & Group Runner
 - [ ] Task 2.1: Implement `lib/AAPP/Runner/Group.pm` (`NEW FILE`) with default `aapp group <group-id>` Member Execution Pipeline board (parsing member sequence, order index, text-based status parsing, paragraph descriptions, tail formatting with worktrees/SHAs, and progress metrics).
-- [ ] Task 2.2: Implement positional `aapp group add` and `aapp group order` in `AAPP::Runner::Plan::Join` and `GroupDoc.pm` to update both header `* **Members:**` and Section 3.
+- [ ] Task 2.2: Implement positional `aapp group add` and `aapp group order` in `AAPP::Runner::Plan::Join` and `AAPP::Doc::Group` to update both header `* **Members:**` and Section 3.
 - [ ] Task 2.3: Implement `aapp group next` and `aapp group check` for pipeline guidance and integrity auditing.
 - [ ] Task 2.4: Implement `spec <group-id> [json]` and `list [all]` (scanning `current/`, `done/`, and `release/*/plans`).
 - [ ] Task 2.5: Add delegation in `AAPP::Runner::Group` for amendments (`ledger`, `request`, `approve`, `refuse`, `decision`) and lifecycle (`draft`, `start`, `done`).
@@ -261,7 +266,10 @@ A diagnostic check that verifies:
 ## 💥 4. Blast Radius & System Boundaries
 
 ### 📂 Target Files (Modifications & Additions)
-- [ ] `NEW FILE` -> `lib/AAPP/Plan/GroupDoc.pm` -> Modular chapter parser and writer for group blueprints.
+- [ ] `NEW FILE` -> `lib/AAPP/Doc/Group.pm` -> The group kind on `AAPP::Doc`: chapters, head block definition, fixed forms, block order check for groups.
+- [ ] `NEW FILE` -> `lib/docs/core/doc_group.md` -> Contract of the group kind; names the `t/core/doc_group.t` tests.
+- [ ] `NEW FILE` -> `t/core/doc_group.t` -> The group kind on fixture text.
+- [ ] `lib/AAPP/Health.pm` -> The block order check for groups in the plan Pair.
 - [ ] `NEW FILE` -> `lib/AAPP/Runner/Group.pm` -> Implement `AAPP::Runner::Group` pipeline board, spec extractor, list, order, check, next, and delegations.
 - [ ] `NEW FILE` -> `lib/docs/verbs/group.md` -> Author comprehensive contract for the `group` noun.
 - [ ] `NEW FILE` -> `t/verb/group.t` -> Unit and integration tests for `aapp group` commands.
@@ -270,7 +278,7 @@ A diagnostic check that verifies:
 - [ ] `templates/AGENTS.md` -> Update group reading and pipeline commands.
 - [ ] `.agents/skills/aapp-start/SKILL.md` -> Update member start workflow to recommend `aapp group spec`.
 - [ ] `aapp` -> Ensure primary CLI dispatcher routes `group` noun cleanly.
-- [ ] `lib/AAPP/Plan.pm` -> Add integration with GroupDoc chapter parser.
+- [ ] `lib/AAPP/Plan.pm` -> Add integration with the `AAPP::Doc::Group` chapter parser.
 - [ ] `lib/AAPP/Runner/Plan/Join.pm` -> Positional member addition and reordering in header and Section 3.
 - [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Allow `<!-- AAPP-GROUP-SPEC:END -->` delimiter in `_lock_group_fences`.
 - [ ] `lib/docs/verbs/plan.md` -> Update plan documentation cross-referencing group noun.
@@ -286,11 +294,13 @@ A diagnostic check that verifies:
 ## ❓ 5. Open Questions (Optional / Gate)
 * [x] **Question 1 (Bare Invocation):** Bare `aapp group <group-id>` renders the Member Execution Pipeline board, displaying the ordered member sequence with order index, text-parsed statuses, member descriptions, worktree/commit tails, and progress metrics. `aapp group spec <group-id>` is preserved as the dedicated architectural specification projection command. Decided 2026-11-12.
 * [x] **Question 2 (Archived Scope):** `aapp group list` scans `.plans/current/` by default. `aapp group list all` searches `.plans/current/`, `.plans/done/`, and all release bundles (`.plans/release/*/plans/`), tagging bundled releases (e.g. `[v0.9.0]`). Decided 2026-11-12.
-* [x] **Question 3 (Pipeline Positioning):** `aapp group add` and `aapp group order` manage Section 3 (`## 3. Members & Order`) and the `* **Members:**` header atomically via `GroupDoc.pm`, supporting `before <id>`, `after <id>`, `top`, and `last` positioning. Decided 2026-11-12.
+* [x] **Question 3 (Pipeline Positioning):** `aapp group add` and `aapp group order` manage Section 3 (`## 3. Members & Order`) and the `* **Members:**` header atomically via `AAPP::Doc::Group`, supporting `before <id>`, `after <id>`, `top`, and `last` positioning. Decided 2026-11-12.
+* [ ] **Question 4 (Slicing fallback):** the Migration keeps a slicing fallback for group plans without `<!-- AAPP-GROUP-SPEC:END -->`, a fallback under the clean-break rule. Keep it with a justification and retirement date, or drop it and add the delimiter to the existing group plans once?
 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-16:** The group kind is `AAPP::Doc::Group` on P-163's `AAPP::Doc`: kind from the title, P-163's head block model and line classes, fixed forms by `index`/`substr`, a block order check for groups; Q4 on the slicing fallback.
 * **2026-11-12:** Plan refined: adopted strict kit-wide command grammar standard (aapp <noun> <action> <target> [<keyword> <value>]... ["free text"]), moving free text to the end across all group commands.
 * **2026-11-12:** Plan refined: added positional `aapp group add`, `aapp group order`, `aapp group next`, and `aapp group check`; explicitly declared `NEW FILE` targets, `lib/verbs.tsv`, and `lib/AAPP/Hooks/PreCommit.pm` delimiter allowance.
 * **2026-11-12:** Plan refined: added member order index and description paragraph to member pipeline record; introduced modular chapter reader/writer (`GroupDoc.pm`) for high text plasticity.
