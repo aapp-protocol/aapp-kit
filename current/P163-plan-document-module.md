@@ -59,8 +59,9 @@
 - **`AAPP::Doc` (parent):** knows nothing of what the lines say. It owns:
   - `read`: slurps the file into a raw list local to `read`; the kind cuts it into blocks by splicing lines off its front (each line moves, none is copied), so the raw list ends empty and is gone when `read` returns; no field keeps it;
   - the forms (§2.1) on a list and its index hash, at any depth;
-  - `index_move(\%index, $at, $delta)`: the one headless index mover; it adds `$delta` to every value of the hash above `$at`, knowing nothing of what the keys or values stand for;
+  - `index_move(\%index, $at, $delta)`: the one headless index mover; it adds `$delta` to every value of the hash at or above `$at` (`>= $at`), knowing nothing of what the keys or values stand for; a delete removes the deleted keys first;
   - `save`: writes the blocks back in order, depth first, to a temporary file renamed over the document (one atomic write; never written in place);
+  - `move`: renames a document to a new path and carries its recorded hash (§2.4a);
   - the few basic markdown selectors, with no knowledge of the text inside: heading (level and name), list line, code fence (a line inside a fence matches no selector).
 - **`AAPP::Doc::Plan` (`use parent 'AAPP::Doc'`):** the only place that knows what a plan holds:
   - `@headers`: the default headings in their standard order (text and number);
@@ -76,7 +77,7 @@
 3. **Edit:** replace a range of a list with new lines, or delete a range.
 - **Every form works on one list and its index hash.** After the splice, `index_move` shifts the index hash of that list by the change in length; the lists before and around it are untouched. Inserting or deleting a whole block is the same form one level up: a splice on `@blocks` and `index_move` on `%headers` by one.
 - No line numbers across blocks are kept; a line number for a message is counted when needed (the line within its block plus the lengths of the blocks before it).
-- A document read and saved with no change is byte-identical.
+- A document read and saved with no change is byte-identical, a file without a final newline or with CRLF line endings included.
 
 ### 2.2 Indexing and blocks (`AAPP::Doc::Plan`)
 - **Headings by name.** `%headers` keys a heading by its name: the text with the decorative glyph and the number removed (`AAPP::Doc`'s heading selector: the glyph through `AAPP::Text::strip_leading_emoji`, then a leading `<n>.`; `AAPP::Text::heading_name` stays as it is for the ledgers). The number is presentation, like the status glyphs. `Implementation Review` and `Review Fixes` are found by name, so a plan's own `## 7.` no longer collides.
@@ -87,24 +88,26 @@
 
 ### 2.3 Callers
 - Every function that reads or writes plan text moves into the family or calls it: the plan accessors in `AAPP::State` (`plan_field`, `header_lines`, `plan_section`, `plan_target_paths`, `amend_requests`, `group_members`, …), the plan writers in `AAPP::Plan` (`write_plan_field`, `change_log_add`, `set_status`, `set_member`, `target_line_add`, `request_set_state`, …), `AAPP::Review`'s section and line handling, `AAPP::MiniPlan`, and the hand-written regexes in the hooks and runners.
+- `AAPP::State` reads a plan through `AAPP::Doc::Plan->read` once per process and keeps the values it extracts, not the document. Plan files no longer go through `file_lines`. `save` drops State's entry for the file it wrote, so the next read in the same process sees the change.
+- `Done`, `Rename` and `Abort` move plan files through `AAPP::Doc`'s `move`, never `rename()`.
 - Group code (`AAPP::GroupDocs`, `Join`, `Amend`) uses `AAPP::Doc`; the group kind itself is P-153's.
 - Domain logic stays where it is (what a request means, when a plan is held); only the text handling moves.
 - The final list of moved functions comes from Task 1.1's inventory.
 
 ### 2.4 Guard
-- `t/core/plan_calls.t` scans `lib/`: outside `lib/AAPP/Doc.pm` and `lib/AAPP/Doc/*.pm` (every kind lives there), no module opens a plan file for writing or matches plan structure (a `^## ` heading pattern, a `* **Field:**` pattern, a finding, fix, amendment or Target Files line pattern).
+- `t/core/plan_calls.t` scans `lib/`: outside `lib/AAPP/Doc.pm` and `lib/AAPP/Doc/*.pm` (every kind lives there), no module opens a plan file for writing, renames one, or matches plan structure (a `^## ` heading pattern, a `* **Field:**` pattern, a finding, fix, amendment or Target Files line pattern).
 - Test fixtures (`lib/AAPP/Tests.pm`, `lib/AAPP/TestRepo.pm`) are outside the scan.
 
 ### 2.4a Write check (a local hook handler)
-- `AAPP::Doc::save` records a hash of the text it wrote, after the rename, under the `AAPP::Paths` accessor for `.plans/pickup/doc-hashes/` (local, never committed).
+- `AAPP::Doc::save` records a hash of the text it wrote, after the rename, under the `AAPP::Paths` accessor for `.plans/pickup/doc-hashes/` (local, never committed), only for a file under `plans_root()`; a file outside it (the fixtures of `t/core/doc.t`) records none. `move` carries the record to the new path.
 - `AAPP::Doc`'s write check hashes each plan file and compares it with the recorded hash; a mismatch means a write outside `save`. One implementation, called by the handler and by the sandbox teardown.
 - `examples/hooks/doc-write-check.sample` is a thin handler around it. Registered as a local hook (`git config --add aapp.hook.<event> <script>`), it runs in notify mode on the observers (`post-refine`, `post-start`, `post-done`, `post-draft`, `post-tdd`, `post-abort`, `post-commit`, `post-issue`, `post-land`), after the verb's commit lands; the warning names the verb from `AAPP_EVENT` and the plan from `AAPP_PLAN_FILE`, which every handler receives. No gate: a gate and the observer of the same verb would warn twice. A mismatch is a loud warning, never a refusal. Registering it is the switch; `git config --unset-all aapp.hook.<event>` mutes it, and the script stays in the kit for later work.
 - A warning names the plan and, in the kit sandbox, the test file and test, and is appended to `.plans/pickup/doc-gate.log`.
 - The kit sandbox registers the handler while this plan is in development and runs the check at teardown (a stray write that is never committed). Until the fixtures go through `save` (Task 3.2) and Task 3.3 removes it, `AAPP::Tests::write_text` records the hash of what it writes under `.plans/`, so every warning left names a `lib/` writer.
-- `aapp test file <name>…` runs the named test files only, without the core suites, so every warning of a run belongs to its file; the hunt runs one file per run.
+- `aapp test file <name>…` runs the named test files and nothing else: a core file when it is named, never the whole core (D9 does not apply). Names match as the `<file>` selector does (`module_matches`). A quick run of one small test at any time; the hunt runs one file per run.
 
 ### 2.5 Tests
-- `t/core/doc.t`, named by `lib/docs/core/doc.md`: each form on fixture lines, in-process, no repository (§2.1); `index_move` shifts only values above its point, at every depth (top-level orders, a sub-block's positions); after every form (inside a block, a sub-block, a section inserted, a section deleted) the index hashes equal a fresh scan and the other lists are untouched; `read` keeps no raw list; `save` writes through a temporary file and a rename; the selectors skip lines inside code fences; a document read and saved with no change is byte-identical.
+- `t/core/doc.t`, named by `lib/docs/core/doc.md`: each form on fixture lines, in-process, no repository (§2.1); `index_move` shifts only values at or above its point, at every depth (top-level orders, a sub-block's positions); after every form (inside a block, a sub-block, a section inserted, a section deleted) the index hashes equal a fresh scan and the other lists are untouched; `read` keeps no raw list; `save` writes through a temporary file and a rename; `move` carries the hash record; the selectors skip lines inside code fences; a document read and saved with no change is byte-identical, fixtures without a final newline and with CRLF line endings included.
 - `t/core/doc_plan.t`, named by `lib/docs/core/doc_plan.md`: the plan kind (§2.2): a heading found by name whatever its number, a `## 7.` of the plan's own beside `Implementation Review`, level-3 names found inside their block, a missing default section placed by `@headers`, header fields and the protocol block in the head block; every plan line kind rendered and parsed back unchanged.
 - `t/verb/review.t`: the two review misbehaviours fixed by the move get their contract lines in `lib/docs/verbs/review.md`: `flag` on a plan with its own `## 7.` writes under `Implementation Review` and leaves that section untouched; a finding declined with a reason containing ` — ` is still listed by `check`.
 - **Libraries first, tests after; the tests are the gate.**
@@ -124,10 +127,10 @@
 
 ### Phase 1: The module
 - [ ] Task 1.1: Inventory every plan-text read, write and regex in `lib/` (module, function, part, line kind); settle the moved functions and the export list.
-- [ ] Task 1.2: The parent, `AAPP::Doc`: read (raw list cut into blocks, then gone), the forms on a list and its index hash, headless `index_move`, atomic `save`, markdown selectors (§2.0, §2.1); `lib/docs/core/doc.md`; `t/core/doc.t`.
+- [ ] Task 1.2: The parent, `AAPP::Doc`: read (raw list cut into blocks, then gone), the forms on a list and its index hash, headless `index_move`, atomic `save`, `move`, markdown selectors (§2.0, §2.1); `lib/docs/core/doc.md`; `t/core/doc.t`.
 - [ ] Task 1.3: The plan kind, `AAPP::Doc::Plan`: `@headers`, `%headers`, where to cut blocks and sub-blocks, line kinds (§2.2); `lib/docs/core/doc_plan.md`; `t/core/doc_plan.t` (§2.5).
 - [ ] Task 1.4: The write check (§2.4a): hash record in `save`, the check in `AAPP::Doc`, `examples/hooks/doc-write-check.sample` registered as a local hook in the kit sandbox, the check at sandbox teardown, `write_text` recording its plan writes; contract lines in `lib/docs/core/doc.md`, tests in `t/core/doc.t` (a write outside `save` warns, never refuses; unregistered, silent).
-- [ ] Task 1.5: `aapp test file <name>…`: only the named files, no core suites (§2.4a); contract lines in `lib/docs/verbs/test.md`, tests in `t/verb/test.t`; the `CHEATSHEET.md` row.
+- [ ] Task 1.5: `aapp test file <name>…`: only the named files (a core file when named), never the whole core (§2.4a); contract lines in `lib/docs/verbs/test.md`, tests in `t/verb/test.t`; the `CHEATSHEET.md` row.
 
 ### Phase 2: Callers
 - [ ] Task 2.1: `AAPP::State` and `AAPP::Plan` plan accessors and writers onto the family.
@@ -158,7 +161,7 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `NEW FILE` -> `lib/AAPP/Doc.pm` -> The parent: blocks as lists, the forms, headless `index_move`, atomic `save`, markdown selectors.
+- [ ] `NEW FILE` -> `lib/AAPP/Doc.pm` -> The parent: blocks as lists, the forms, headless `index_move`, atomic `save`, `move`, markdown selectors.
 - [ ] `NEW FILE` -> `lib/docs/core/doc.md` -> Contract of the parent; names the `t/core/doc.t` tests.
 - [ ] `NEW FILE` -> `t/core/doc.t` -> The forms and rules on fixture text.
 - [ ] `NEW FILE` -> `lib/AAPP/Doc/Plan.pm` -> The plan kind: `@headers`, `%headers`, where to cut, plan line kinds.
@@ -188,19 +191,19 @@
 - [ ] `lib/AAPP/Runner/Issue/Fix.pm` -> Plan text through the family.
 - [ ] `lib/AAPP/Runner/Issue/Hotfix.pm` -> Plan fields through the family.
 - [ ] `lib/AAPP/Runner/Review/Flag.pm` -> Findings through the family.
-- [ ] `lib/AAPP/Runner/Plan/Abort.pm` -> Plan text through the family.
+- [ ] `lib/AAPP/Runner/Plan/Abort.pm` -> Plan text and the move through the family.
 - [ ] `lib/AAPP/Runner/Plan/Amend.pm` -> Ledger lines through the family.
 - [ ] `lib/AAPP/Runner/Plan/Block.pm` -> Plan fields through the family.
 - [ ] `lib/AAPP/Runner/Plan/Closes.pm` -> Plan fields through the family.
 - [ ] `lib/AAPP/Runner/Plan/Commit.pm` -> Section diff through the family.
 - [ ] `lib/AAPP/Runner/Plan/ConflictCheck.pm` -> Plan fields through the family.
 - [ ] `lib/AAPP/Runner/Plan/ConflictFree.pm` -> Plan fields through the family.
-- [ ] `lib/AAPP/Runner/Plan/Done.pm` -> Sections through the family.
+- [ ] `lib/AAPP/Runner/Plan/Done.pm` -> Sections and the move through the family.
 - [ ] `lib/AAPP/Runner/Plan/Draft.pm` -> Plan text through the family.
 - [ ] `lib/AAPP/Runner/Plan/Freeze.pm` -> Plan text through the family.
 - [ ] `lib/AAPP/Runner/Plan/FreezeStart.pm` -> Plan text through the family.
 - [ ] `lib/AAPP/Runner/Plan/Join.pm` -> Group fields and members through the family.
-- [ ] `lib/AAPP/Runner/Plan/Rename.pm` -> Plan text through the family.
+- [ ] `lib/AAPP/Runner/Plan/Rename.pm` -> Plan text and the move through the family.
 - [ ] `lib/AAPP/Runner/Plan/Start.pm` -> Plan fields through the family.
 - [ ] `lib/AAPP/Runner/Plan/Status.pm` -> Plan fields through the family.
 - [ ] `lib/AAPP/Runner/Plan/Tdd.pm` -> Sections through the family.
@@ -214,7 +217,7 @@
 - [ ] `t/core/plan_resolver.t` -> Follows the moved functions.
 - [ ] `lib/docs/core/plan_resolver.md` -> Its test lines.
 - [ ] `t/actions/E0.pm` -> Follows the moved functions.
-- [ ] `lib/AAPP/Tests.pm` -> `%LIBRARIES` registers `AAPP::Doc` and `AAPP::Doc::Plan` for `lib_call`; the sandbox registers the write-check handler and checks at teardown (Task 1.4), both dropped in Task 4.4; `write_text` records plan hashes until Task 3.3 removes it; the `file` selector skips the core suites (Task 1.5).
+- [ ] `lib/AAPP/Tests.pm` -> `%LIBRARIES` registers `AAPP::Doc` and `AAPP::Doc::Plan` for `lib_call`; the sandbox registers the write-check handler and checks at teardown (Task 1.4), both dropped in Task 4.4; `write_text` records plan hashes until Task 3.3 removes it; the `file` selector runs the named files only, without D9's whole core (Task 1.5).
 - [ ] `t/verb/review.t` -> `flag` on a plan with its own `## 7.` writes under `Implementation Review`; a decline reason with ` — ` stays readable.
 - [ ] `lib/docs/verbs/review.md` -> Their test lines.
 - [ ] `t/verb/plan.t` -> Expected lines, fixtures, plan reads and edits through `AAPP::Doc::Plan` (Tasks 3.1, 3.2).
@@ -279,6 +282,7 @@
 * **2026-11-16:** Task 3.2: tests and test helpers read, write and edit plan files through `AAPP::Doc::Plan`; the test files that do so added to Target Files.
 * **2026-11-16:** Write check (§2.4a): `save` records a hash; a local hook handler (`examples/hooks/doc-write-check.sample`, notify mode) and the sandbox teardown warn on a plan written outside it; registering the handler is the switch; `aapp test file <name>` runs one file without the core suites.
 * **2026-11-16:** Write check on the observers only, the verb named from `AAPP_EVENT`; `write_text` records fixture plan hashes until Task 3.3 removes it.
+* **2026-11-16:** `index_move` shifts `>= $at`; `move` carries the hash; hashes only under `plans_root()`; round trip covers no final newline and CRLF; State keeps extracted values, `save` drops its entry; `aapp test file` runs the named files only, a core file when named.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
