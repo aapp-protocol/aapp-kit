@@ -30,8 +30,7 @@ Two suites run before every commit, and both must be green:
 
 | Command | Runs |
 | :--- | :--- |
-| `t/test-run` | The Perl test files: `t/core/*.t` (core modules) and `t/verb/*.t` (verbs). `t/test-run help` lists selectors and modifiers; one file alone: `prove -l t/core/output.t`. |
-| `./aapp test` | The bash verb suites in `tests/verbs/`, until the Perl port replaces them. `aapp help test` lists modifiers. |
+| `./aapp test` | The Perl test files: `t/core/*.t` (core modules) and `t/verb/*.t` (verbs). `aapp test help` lists selectors and modifiers; one file alone: `prove -l t/core/output.t`. |
 
 Add `strict` to either for fail-closed sandbox containment, and `quiet` for one line per file. Every test is named by a contract: core modules in `lib/docs/core/<name>.md`, verbs in `lib/docs/verbs/<verb>.md`. A behaviour change updates the contract and its test together.
 

@@ -1,7 +1,7 @@
 # install
 
 ## Tests
-Run: `t/test-run install`
+Run: `aapp test install`
 
 - `t/core/install.t::test_version_and_help` -> `aapp version`, `-v` and `--version` print the kit's version; `aapp help` prints the catalog
 - `t/core/install.t::test_init_confinement` -> an uninstalled kit clone initializes itself, refuses another project, and `init` outside a repository fails at the front door

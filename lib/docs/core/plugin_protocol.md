@@ -1,7 +1,7 @@
 # plugin_protocol
 
 ## Tests
-Run: `t/test-run plugin_protocol`
+Run: `aapp test plugin_protocol`
 
 - `t/core/plugin_protocol.t::test_message_is_shown` -> a plugin's `message` is shown to the user after its step
 - `t/core/plugin_protocol.t::test_unnamed_part_left_to_kit` -> `plugin_step` takes over only the parts the answer names in `handled`; an answer without `handled` leaves all to the kit

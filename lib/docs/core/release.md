@@ -1,7 +1,7 @@
 # release
 
 ## Tests
-Run: `t/test-run release`
+Run: `aapp test release`
 
 - `t/core/release.t::test_version_forms` -> three- and two-segment versions, `v`-prefixed or with a suffix up to 30 characters, pass `check`; a bare number, a word or a longer suffix is refused
 - `t/core/release.t::test_bump_tokens_from_last_tag` -> `patch`, `minor` and `major` bump the last release tag, two-segment tags included

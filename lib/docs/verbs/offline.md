@@ -46,26 +46,26 @@
 ## Tests
 Run: `aapp test verb offline`
 
-- `tests/verbs/offline.sh::test_mount_creates_orphan_worktree` -> `mount` creates `.offline` on orphan branch `offline`, with its ledgers
-- `tests/verbs/offline.sh::test_offline_dir_excluded_locally` -> `.offline/` is in `.git/info/exclude`; no commit on the code or plans branch
-- `tests/verbs/offline.sh::test_allocate_uses_offset` -> the first staged issue is numbered highest main id plus the offset; nothing changes in `.plans`
-- `tests/verbs/offline.sh::test_allocate_subsequent_increments_by_one` -> the next ones follow the highest offline id
-- `tests/verbs/offline.sh::test_custom_offset_configuration` -> `aapp.offlineIdOffset 5000` starts there
-- `tests/verbs/offline.sh::test_plugin_smart_fallback_on_timeout` -> a provider slower than `aapp.pluginTimeout`: the issue is staged, with an advisory
-- `tests/verbs/offline.sh::test_offline_only_skips_network` -> `offline on`: the provider is not called, and nothing waits
-- `tests/verbs/offline.sh::test_offline_disabled_fails_closed` -> `aapp.offlineEnabled false`: a failing provider refuses, nothing is staged
-- `tests/verbs/offline.sh::test_offline_issue_in_every_view` -> a staged issue shows, marked, in `issue list` and `status`, and blocks a plan
-- `tests/verbs/offline.sh::test_status_reports_staged_offline_work` -> `status` has the Staged Offline Work section with the ids and the action
-- `tests/verbs/offline.sh::test_offline_issue_local_archive` -> closing a staged issue moves its row to the offline archive with the commit
-- `tests/verbs/offline.sh::test_offline_issue_abort_archives_row` -> `issue abort` of a staged issue archives it there as `aborted` and unblocks the plan
-- `tests/verbs/offline.sh::test_unmount_refuses_when_dirty` -> `unmount` refuses while something is staged; `force` unmounts, and the branch keeps it
-- `tests/verbs/offline.sh::test_offline_sync_promotes_and_relinks` -> `sync` moves a row to `.plans` under its real id and rewrites the plan's `Blocked On`
-- `tests/verbs/offline.sh::test_sync_preserves_offline_commit_messages` -> an issue closed offline is archived under its real id with `logged offline as #<temp>`; the commit subject is unchanged
-- `tests/verbs/offline.sh::test_former_id_lookup_resolves_to_canonical` -> `ledger_locate` and `ledger_row` resolve a former offline id
-- `tests/verbs/offline.sh::test_sync_sends_description_and_notes` -> the `log` payload carries description and notes; the store's entries move to the real id
-- `tests/verbs/offline.sh::test_sync_keeps_failed_row_staged` -> an issue the provider fails on stays staged and is reported; the others are published
-- `tests/verbs/offline.sh::test_offline_draft_takes_temporary_plan_id` -> an unreachable plan-id provider: the draft is in `.offline/current/` under a temporary id; the next takes the following one
-- `tests/verbs/offline.sh::test_sync_gives_draft_real_plan_id` -> `sync` renames the draft to its real id, rewrites header and references, records the former id
-- `tests/verbs/offline.sh::test_outbox_sent_before_tracker_read` -> a close that could not be sent waits in the outbox; the tracker's listing is not applied until it is sent, and it is sent first
-- `tests/verbs/offline.sh::test_sync_commits_by_record` -> committed ledgers: the sync commits ledgers and plans; tracker-kept record: only the plans
-- `tests/verbs/offline.sh::test_push_verbs_refuse_offline` -> `push` leaves `.offline` alone by default; `push` and `sync` refuse `offline` in `aapp.syncWorktrees`
+- `t/verb/offline.t::test_mount_creates_orphan_worktree` -> `mount` creates `.offline` on orphan branch `offline`, with its ledgers
+- `t/verb/offline.t::test_offline_dir_excluded_locally` -> `.offline/` is in `.git/info/exclude`; no commit on the code or plans branch
+- `t/verb/offline.t::test_allocate_uses_offset` -> the first staged issue is numbered highest main id plus the offset; nothing changes in `.plans`
+- `t/verb/offline.t::test_allocate_subsequent_increments_by_one` -> the next ones follow the highest offline id
+- `t/verb/offline.t::test_custom_offset_configuration` -> `aapp.offlineIdOffset 5000` starts there
+- `t/verb/offline.t::test_plugin_smart_fallback_on_timeout` -> a provider slower than `aapp.pluginTimeout`: the issue is staged, with an advisory
+- `t/verb/offline.t::test_offline_only_skips_network` -> `offline on`: the provider is not called, and nothing waits
+- `t/verb/offline.t::test_offline_disabled_fails_closed` -> `aapp.offlineEnabled false`: a failing provider refuses, nothing is staged
+- `t/verb/offline.t::test_offline_issue_in_every_view` -> a staged issue shows, marked, in `issue list` and `status`, and blocks a plan
+- `t/verb/offline.t::test_status_reports_staged_offline_work` -> `status` has the Staged Offline Work section with the ids and the action
+- `t/verb/offline.t::test_offline_issue_local_archive` -> closing a staged issue moves its row to the offline archive with the commit
+- `t/verb/offline.t::test_offline_issue_abort_archives_row` -> `issue abort` of a staged issue archives it there as `aborted` and unblocks the plan
+- `t/verb/offline.t::test_unmount_refuses_when_dirty` -> `unmount` refuses while something is staged; `force` unmounts, and the branch keeps it
+- `t/verb/offline.t::test_offline_sync_promotes_and_relinks` -> `sync` moves a row to `.plans` under its real id and rewrites the plan's `Blocked On`
+- `t/verb/offline.t::test_sync_preserves_offline_commit_messages` -> an issue closed offline is archived under its real id with `logged offline as #<temp>`; the commit subject is unchanged
+- `t/verb/offline.t::test_former_id_lookup_resolves_to_canonical` -> `ledger_locate` and `ledger_row` resolve a former offline id
+- `t/verb/offline.t::test_sync_sends_description_and_notes` -> the `log` payload carries description and notes; the store's entries move to the real id
+- `t/verb/offline.t::test_sync_keeps_failed_row_staged` -> an issue the provider fails on stays staged and is reported; the others are published
+- `t/verb/offline.t::test_offline_draft_takes_temporary_plan_id` -> an unreachable plan-id provider: the draft is in `.offline/current/` under a temporary id; the next takes the following one
+- `t/verb/offline.t::test_sync_gives_draft_real_plan_id` -> `sync` renames the draft to its real id, rewrites header and references, records the former id
+- `t/verb/offline.t::test_outbox_sent_before_tracker_read` -> a close that could not be sent waits in the outbox; the tracker's listing is not applied until it is sent, and it is sent first
+- `t/verb/offline.t::test_sync_commits_by_record` -> committed ledgers: the sync commits ledgers and plans; tracker-kept record: only the plans
+- `t/verb/offline.t::test_push_verbs_refuse_offline` -> `push` leaves `.offline` alone by default; `push` and `sync` refuse `offline` in `aapp.syncWorktrees`

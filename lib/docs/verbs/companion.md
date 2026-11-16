@@ -42,11 +42,11 @@
 ## Tests
 Run: `aapp test verb companion`
 
-- `tests/verbs/companion.sh::test_companion_add_checkout_validates_repo` -> registers existing repo and adds to allowlist
-- `tests/verbs/companion.sh::test_companion_add_worktree_non_aapp` -> worktree mode creates worktree for non-AAPP repo
-- `tests/verbs/companion.sh::test_companion_add_worktree_refuses_aapp_repo` -> worktree mode refuses AAPP repos per G2 with helpful guidance
-- `tests/verbs/companion.sh::test_companion_status_offline_metrics` -> status reports dirty count, ahead/behind without network access
-- `tests/verbs/companion.sh::test_companion_push_bounded` -> push delegates to git -C push, refusing dirty copy or unconfigured upstream
-- `tests/verbs/companion.sh::test_companion_remove_checkout_unlinks_only` -> remove on checkout preserves directory and unregisters config
-- `tests/verbs/companion.sh::test_companion_remove_worktree_guards_unpushed` -> remove on worktree refuses unpushed commits unless force specified
-- `tests/verbs/companion.sh::test_companion_guard_delegation_aapp` -> blast-radius-guard delegates check to companion AAPP guard per G1
+- `t/verb/companion.t::test_companion_add_checkout_validates_repo` -> registers existing repo and adds to allowlist
+- `t/verb/companion.t::test_companion_add_worktree_non_aapp` -> worktree mode creates worktree for non-AAPP repo
+- `t/verb/companion.t::test_companion_add_worktree_refuses_aapp_repo` -> worktree mode refuses AAPP repos per G2 with helpful guidance
+- `t/verb/companion.t::test_companion_status_offline_metrics` -> status reports dirty count, ahead/behind without network access
+- `t/verb/companion.t::test_companion_push_bounded` -> push delegates to git -C push, refusing dirty copy or unconfigured upstream
+- `t/verb/companion.t::test_companion_remove_checkout_unlinks_only` -> remove on checkout preserves directory and unregisters config
+- `t/verb/companion.t::test_companion_remove_worktree_guards_unpushed` -> remove on worktree refuses unpushed commits unless force specified
+- `t/verb/companion.t::test_companion_guard_delegation_aapp` -> blast-radius-guard delegates check to companion AAPP guard per G1

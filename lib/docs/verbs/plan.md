@@ -171,3 +171,28 @@ Run: `aapp test verb plan`
 - `t/verb/plan_restore.t::test_restore_refusals` -> an id not in `aborted/`, a slug taken in `current/` again and an unknown token are refused with nothing committed (P-145)
 - `t/verb/plan_restore.t::test_restore_relinks_issue` -> the Target Issue links the plan in `current/` again and is Planned (P-145)
 - `t/verb/plan_restore.t::test_restore_group_membership` -> a member rejoins its active group; an aborted group plan, and a member of a group not active without `group`, are refused; `group none` restores it outside any group (P-145)
+- `t/verb/plan/commit.t::test_commit_refuses_bad_input_and_no_change` -> missing args, unknown plan, and unchanged plan exit non-zero without committing
+- `t/verb/plan/commit.t::test_commit_refuses_overlong_subject` -> subjects over `aapp.subjectMaxLen` exit non-zero leaving HEAD unchanged
+- `t/verb/plan/commit.t::test_commit_refuses_locked_section_edit` -> editing locked §2 or §4 on a frozen or in-development plan exits non-zero naming the section
+- `t/verb/plan/commit.t::test_commit_refuses_vetoing_pre_refine` -> a non-zero `pre-refine` hook aborts before committing
+- `t/verb/plan/commit.t::test_commit_stages_only_plan_and_stamps_group` -> commits `plan(refine): <id> <msg>` leaving other staged `.plans/` paths untouched, emits `refine.refine`, and stamps group `Architecture & Codemap` base lines
+- `t/verb/plan/commit.t::test_commit_owner_check_across_worktrees` -> an in-development plan refuses `commit` from main checkout naming `aapp issue log` and commits from its bound worktree
+- `t/verb/plan/rename.t::test_rename_refusals` -> missing args, unknown plan, empty/reserved/same/taken slugs, and dirty plans exit non-zero without moving files
+- `t/verb/plan/rename.t::test_rename_moves_file_and_repairs_links` -> renames `P<n>-<slug>.md`, updates `ISSUES.md` (preserving observation), `plans_road_map.md`, and active buffer in one `plan(refine)` commit
+- `t/verb/plan/block.t::test_block_refuses_unknown_or_closed_issue` -> missing args, unknown issues, and closed issues exit non-zero leaving the plan unchanged
+- `t/verb/plan/block.t::test_block_sets_status_appends_and_is_idempotent` -> sets Status `BLOCKED`, appends issues to `Blocked On`, and is idempotent on repeat
+- `t/verb/plan/unblock.t::test_unblock_refusals` -> missing args, open issues, and unblocked issues exit non-zero
+- `t/verb/plan/unblock.t::test_unblock_removes_and_restores_status` -> removes closed issue from `Blocked On` and restores kept status when the last blocker leaves
+- `t/verb/plan/closes.t::test_closes_refusals` -> missing args, own Target Issue, unknown issue, and removing an unlisted issue exit non-zero
+- `t/verb/plan/closes.t::test_closes_add_and_remove_without_owner_block` -> adds and removes `#<num>` on `Also Closes` without owner-checkout refusal
+- `t/verb/plan/join.t::test_join_refusals` -> missing args, nesting a group plan, started plans, and `strict` join into an in-development group without `why` exit non-zero
+- `t/verb/plan/join.t::test_join_updates_group_and_strict_why` -> sets `Group`, updates `Members`, records `why` in the group ledger, and is idempotent on repeat
+- `t/verb/plan/leave.t::test_leave_refuses_started_and_removes_membership` -> refuses started plans, clears `Group` and `Members`, and is idempotent when ungrouped
+- `t/verb/plan/queue.t::test_queue_refusals` -> unknown tokens, missing `before` targets, self-before, unqueued `before`/`remove` targets exit non-zero
+- `t/verb/plan/queue.t::test_queue_seeds_places_moves_and_removes` -> seeds missing `plans_road_map.md`, places `top`/`before`/`low`, refuses same level, and removes entries
+- `t/verb/plan/amend.t::test_amend_refusals` -> invalid scope/tokens, `amendmentApprovalRequired` validation, outside-target `deviation`, and self-target `request` exit non-zero
+- `t/verb/plan/amend.t::test_amend_deviation_and_solo_requests` -> logs `DEV-<n>`, records `pending`/`refused`/`approved (auto)` requests, and returns `status json`
+- `t/verb/plan/amend.t::test_amend_group_requests_decisions_and_waits_for` -> records held-file `waits_for` and refuses premature approval, approves heading requests, and commits `D<k>` + `applied`
+- `t/verb/plan/amend.t::test_amend_land_now_worktree_and_lease` -> `approve ... land now` creates `.workspace/amend-P<ledger>-R<n>` and `current/amend-P<ledger>-R<n>.md`
+- `t/verb/plan/rebase.t::test_rebase_refusals` -> non-in-development, missing worktree, missing `Base`, and unknown plans exit non-zero
+- `t/verb/plan/rebase.t::test_rebase_stashes_rebases_and_resolves_conflict` -> stashes uncommitted work, rebases onto `Base`, pauses on conflict, and finishes on re-run

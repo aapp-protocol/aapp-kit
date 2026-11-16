@@ -52,7 +52,7 @@
 - 3 when the plan is not found
 
 ## Tests
-Run: `t/test-run verb review`
+Run: `aapp test verb review`
 
 - `t/verb/review.t::test_bare_lists_words` -> bare `aapp review` lists draft, flag, fix and check; an unknown word is refused naming them
 - `t/verb/review.t::test_draft_by_id_writes_rfc` -> `review draft <id>` on a 🟣 plan writes `.plans/pickup/p<n>-<slug>-rfc.md` with the template's five sections and the plan named; nothing committed

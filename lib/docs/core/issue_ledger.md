@@ -1,7 +1,7 @@
 # issue_ledger
 
 ## Tests
-Run: `t/test-run issue_ledger`
+Run: `aapp test issue_ledger`
 
 - `t/core/issue_ledger.t::test_rows_keep_escaped_pipes` -> `ledger_rows` gives each row as nine cells with escaped pipes kept and the row's source; a status filter selects rows
 - `t/core/issue_ledger.t::test_locate_active_archive_unknown` -> `ledger_locate` names the ledger holding an id: `active`, `archive`, or nothing

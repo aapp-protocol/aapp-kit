@@ -1,7 +1,7 @@
 # ai_attribution
 
 ## Tests
-Run: `t/test-run ai_attribution`
+Run: `aapp test ai_attribution`
 
 - `t/core/ai_attribution.t::test_init_defaults_and_hooks` -> `aapp init` sets attribution `none`, credits `false`, and installs the commit-msg and post-commit hooks executable
 - `t/core/ai_attribution.t::test_ai_notes_leaves_remote_refspecs` -> `aapp ai notes`, run twice, adds no push or fetch refspec to the remote

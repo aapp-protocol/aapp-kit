@@ -1,7 +1,7 @@
 # sync
 
 ## Tests
-Run: `t/test-run sync`
+Run: `aapp test sync`
 
 - `t/core/sync.t::test_init_seeds_sync_defaults` -> `aapp init` sets `aapp.remote origin`, all three worktrees, `ff-only` pulls and the `builtin` strategy
 - `t/core/sync.t::test_push_pull_sync_round_trip` -> `push` puts the kit branches on the remote with upstream tracking; `pull` fast-forwards; `sync` pulls then pushes; a dirty worktree stops `pull` and `sync`; `push <remote>` and `aapp.syncWorktrees` choose where and what

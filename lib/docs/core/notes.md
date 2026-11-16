@@ -1,7 +1,7 @@
 # notes
 
 ## Tests
-Run: `t/test-run notes`
+Run: `aapp test notes`
 
 - `t/core/notes.t::test_notes_land_in_their_own_ref` -> a staged developer note attaches to `refs/notes/commits` only, a staged AI note to `refs/notes/ai` only; removing one leaves the other
 - `t/core/notes.t::test_note_appends_and_survives_amend` -> `attribution_note` appends to an existing AI note, and the note follows the commit through `git commit --amend`

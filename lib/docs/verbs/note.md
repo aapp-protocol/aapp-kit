@@ -53,9 +53,9 @@
 ## Tests
 Run: `aapp test verb note`
 
-- `tests/verbs/note.sh::test_note_status_runs_cleanly` -> note status exits 0 and prints status block
-- `tests/verbs/note.sh::test_note_stage_requires_message` -> staging without planned commit message exits 1 with diagnostic
-- `tests/verbs/note.sh::test_note_stage_creates_buffer` -> staging with message creates hash-keyed buffer file
-- `tests/verbs/note.sh::test_note_stage_ai_routes_to_ai_ref` -> staging with agent token formats AI headers
-- `tests/verbs/note.sh::test_note_push_refuses_without_remote` -> push without remote exits 1
-- `tests/verbs/note.sh::test_note_pull_refuses_without_remote` -> pull without remote exits 1
+- `t/verb/note.t::test_note_status_runs_cleanly` -> note status exits 0 and prints status block
+- `t/verb/note.t::test_note_stage_requires_message` -> staging without planned commit message exits 1 with diagnostic
+- `t/verb/note.t::test_note_stage_creates_buffer` -> staging with message creates hash-keyed buffer file
+- `t/verb/note.t::test_note_stage_ai_routes_to_ai_ref` -> staging with agent token formats AI headers
+- `t/verb/note.t::test_note_push_refuses_without_remote` -> push without remote exits 1
+- `t/verb/note.t::test_note_pull_refuses_without_remote` -> pull without remote exits 1

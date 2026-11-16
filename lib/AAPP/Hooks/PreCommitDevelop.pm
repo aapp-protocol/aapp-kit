@@ -49,23 +49,27 @@ sub run
     }
 
     # 2. Verb contract correspondence check
-    my @touched_contracts = grep { m{^(?:lib/verbs\.tsv|lib/docs/verbs/|tests/verbs/|tests/verb_contracts_test\.sh|lib/docs/core/|t/core/|t/verb/)} } @staged;
+    my @touched_contracts = grep { m{^(?:lib/verbs\.tsv|lib/docs/verbs/|lib/docs/core/|t/core/|t/verb/)} } @staged;
     return 0 unless @touched_contracts;
 
-    my $check = "$root/tests/verb_contracts_test.sh";
+    my $check = "$root/t/core/verb_contracts.t";
     if ( !-f $check ) {
         print STDERR "❌ [AAPP Develop] Contract check missing: $check\n";
         print STDERR "   This engine belongs to the kit repository; remove .githooks/aapp-pre-commit-develop elsewhere.\n";
         return 1;
     }
 
-    # External bash execution required to execute the kit developer contract test suite
-    my $out = `bash "$check" 2>&1`;
-    my $rc  = $? >> 8;
+    # External perl execution required to execute the kit developer contract test suite
+    my @check_cmd = ('perl');
+    push @check_cmd, "-I$lib_dir" if $lib_dir ne '';
+    push @check_cmd, $check;
+    my $cmd_str = join( ' ', map { qq("$_") } @check_cmd );
+    my $out     = `$cmd_str 2>&1`;
+    my $rc      = $? >> 8;
     if ( $rc != 0 ) {
         print STDERR "\n❌ [AAPP Develop] Verb contract correspondence failed (lib/verbs.tsv <-> lib/docs/verbs/):\n";
         foreach my $line ( split( /\n/, $out ) ) {
-            if ( $line =~ /✘/ || $line =~ /^\s{7}/ ) {
+            if ( $line =~ /^(?:not ok |#|FAIL |\[ ERROR)/ || $line =~ /Error:/ ) {
                 print STDERR "$line\n";
             }
         }

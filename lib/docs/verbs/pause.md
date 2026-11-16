@@ -32,7 +32,7 @@
 - 0 on success, when already paused (`pause`), for `pause status`, or when already active (`pause resume`); 1 on refusal
 
 ## Tests
-Run: `t/test-run verb pause`
+Run: `aapp test verb pause`
 
 - `t/verb/pause.t::test_pause_sets_work_aside_in_every_worktree` -> tracked and untracked work in two worktrees is set aside; the snapshot holds the reason and both worktrees; `pause.pause` names the set-aside entries
 - `t/verb/pause.t::test_resume_puts_work_back` -> `pause resume` restores the files, drops the entries, deletes the snapshot and lists the staged files; `resume.resume` counts them

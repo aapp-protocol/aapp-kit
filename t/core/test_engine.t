@@ -623,6 +623,29 @@ sub test_json_holds_ignores_colon_spacing
     return 1;
 }
 
+sub test_hookless_and_commit_with_hooks
+{
+    my ($self) = @_;
+    $self->ok_cmd( 'aapp', 'init' );
+    $self->hookless();
+    my ( undef, $hp ) = AAPP::Git::Config::config_get('core.hooksPath');
+    $self->eq_or_die( $hp, File::Spec->devnull(), 'hookless sets core.hooksPath to devnull' );
+
+    AAPP::Tests::write_text( 'a.txt', "hello\n" );
+    my ( undef, $before ) = AAPP::Git::Refs::rev('HEAD');
+    my $bad = $self->commit_with_hooks( { paths => ['a.txt'], msg => ( 'x' x 80 ) . "\n" } );
+    $self->true_or_die( $bad->{exit} != 0, 'commit_with_hooks stops on hook refusal', $bad->{err} );
+    $self->eq_or_die( $bad->{phase}, 'commit-msg', 'commit-msg refused overlong subject' );
+    my ( undef, $still ) = AAPP::Git::Refs::rev('HEAD');
+    $self->eq_or_die( $still, $before, 'refused commit_with_hooks leaves HEAD unchanged' );
+
+    my $ok = $self->commit_with_hooks( { paths => ['a.txt'], msg => "feat: add a.txt\n" } );
+    $self->eq_or_die( $ok->{exit}, 0, 'valid commit_with_hooks succeeds: ' . $ok->{err} );
+    my ( undef, $after ) = AAPP::Git::Refs::rev('HEAD');
+    $self->true_or_die( $after ne $before, 'valid commit_with_hooks advances HEAD', $after );
+    return 1;
+}
+
 package AAPP::T::Core::TestEngine::Probe;
 
 # The two tests test_pooled_file_runs_its_tests_in_one_copy runs: the first leaves a file in its copy, the

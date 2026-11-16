@@ -1,7 +1,7 @@
 # integrate
 
 ## Tests
-Run: `t/test-run integrate`
+Run: `aapp test integrate`
 
 - `t/core/integrate.t::test_manual_default_archives_without_integrating` -> with the seeded `manual` setting, `done` archives a worktree plan and integrates nothing
 - `t/core/integrate.t::test_squash_integrates_with_trailers_and_cleans_up` -> `squash` lands the plan as one commit with its trailers on the parent and removes the worktree and branch

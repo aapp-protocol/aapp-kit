@@ -1,7 +1,7 @@
 # template_sync
 
 ## Tests
-Run: `t/test-run template_sync`
+Run: `aapp test template_sync`
 
 - `t/core/template_sync.t::test_init_provisions_templates` -> `aapp init` installs the plan template, the release checklist and the archive ledger
 - `t/core/template_sync.t::test_block_update_keeps_custom_sections` -> a rerun updates a template's protocol block in place and keeps sections outside it

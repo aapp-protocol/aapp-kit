@@ -69,38 +69,38 @@
 ## Tests
 Run: `aapp test verb commit`
 
-- `tests/verbs/commit.sh::test_records_sha_and_branch` -> code commit's SHA and branch appear in plan header, plan committed
-- `tests/verbs/commit.sh::test_plan_commit_is_pathspec_limited` -> another plan staged in `.plans` is not swept into commit
-- `tests/verbs/commit.sh::test_refuses_without_active_plan` -> no `⚡` plan: exit 1, no commit
-- `tests/verbs/commit.sh::test_preflight_fails_before_code_commit` -> missing identity in `strict`: exit 1, nothing committed
-- `tests/verbs/commit.sh::test_detached_head_recorded` -> commit on detached HEAD recorded as `(detached)`
-- `tests/verbs/commit.sh::test_refuses_nothing_staged` -> empty index: exit 1, no commit, header unchanged
-- `tests/verbs/commit.sh::test_rejected_commit_records_nothing` -> refusing hook: exit non-zero, header unchanged
-- `tests/verbs/commit.sh::test_amend_replaces_recorded_sha` -> amend swaps old SHA for new SHA in header
-- `tests/verbs/commit.sh::test_strict_attributes_both_commits` -> trailers on code and plan commits
-- `tests/verbs/commit.sh::test_lax_human_commit_needs_no_identity` -> lax without identity commits without trailers
-- `tests/verbs/commit.sh::test_note_token_attached_in_notes_mode` -> notes mode attaches git note
-- `tests/verbs/commit.sh::test_linked_worktree_records_its_own_plan` -> linked worktrees record into respective plans
-- `tests/verbs/commit.sh::test_adopt_records_existing_commit` -> adopt records SHA with branch and warning
-- `tests/verbs/commit.sh::test_adopt_refuses_unknown_sha` -> unknown SHA exits 1
-- `tests/verbs/commit.sh::test_adopt_skips_recorded_sha` -> already-recorded SHA not duplicated
-- `tests/verbs/commit.sh::test_first_code_commit_writes_declared_entry` -> first commit writes the plan's entry under its section, in the same commit
-- `tests/verbs/commit.sh::test_later_commit_leaves_changelog_alone` -> a later commit adds no bullet and leaves `CHANGELOG.md` out of the commit
-- `tests/verbs/commit.sh::test_reworded_declaration_replaces_the_line` -> a reworded declaration replaces the one plan line
-- `tests/verbs/commit.sh::test_commit_discovery_skips_plan_held_elsewhere` -> with no buffer, a plan bound in another worktree is not adopted; the other in-development plan records the commit (P-52)
-- `tests/verbs/commit.sh::test_atomic_refuses_second_commit` -> a second standard commit for a plan with a recorded commit is refused with the amend hint (P-51)
-- `tests/verbs/commit.sh::test_atomic_amend_keeps_one_commit` -> `amend` passes and the plan keeps one recorded commit (P-51)
-- `tests/verbs/commit.sh::test_commit_stamps_modes` -> the plan header records both modes (P-51)
-- `tests/verbs/commit.sh::test_microcommits_allows_and_switch_is_logged` -> `microcommits` allows another commit; the switch is logged in §6 (P-51)
-- `tests/verbs/commit.sh::test_mini_plan_commit_refuses_empty_changelog` -> a fix's first commit without `changelog`: exit 1 naming the token, nothing committed (P-66)
-- `tests/verbs/commit.sh::test_mini_plan_commit_writes_supplied_entry` -> `changelog "<text>"` lands in the mini plan and as the fix's `CHANGELOG.md` bullet (P-66)
-- `tests/verbs/commit.sh::test_mini_plan_commit_retry_after_refusal_takes_changelog` -> after a refused first commit, the retry's `changelog "<text>"` replaces the entry: one bullet, one commit
-- `tests/verbs/commit.sh::test_mini_plan_commit_refuses_changelog_after_first_commit` -> `changelog` on a fix that has a commit: exit 1 pointing at `aapp refine`, nothing committed
-- `tests/verbs/commit.sh::test_note_token_attached_in_none_mode` -> `note "<text>"` in `none` mode: no trailer, the text in `refs/notes/commits`
-- `tests/verbs/commit.sh::test_note_token_attached_in_strict_mode` -> `note "<text>"` in `strict` mode: trailers kept, the text in `refs/notes/ai`
-- `tests/verbs/commit.sh::test_amend_commit_for_itself` -> under `atomic` the amendment commit carries `Amendment: R<n>`, holds the file, is not recorded in the plan, and the plan's own first commit still passes; the request is `committed` (P-130)
-- `tests/verbs/commit.sh::test_amend_commit_takes_its_file_once` -> another staged file is refused, naming it; a second commit of the same request is refused, and the write guard no longer lets the file be written (P-130)
-- `tests/verbs/commit.sh::test_amend_commit_for_another_plan_waits_for_done` -> for the group plan, `with done`: the commit stays on the requester's branch, the feature branch unchanged, the request `committed`, no record in the group plan yet (P-130)
-- `tests/verbs/commit.sh::test_amend_land_now_lands_through_its_mini_plan` -> `approve <n> land now` opens `.workspace/amend-P<group>-R<n>`; a commit from the requester's worktree is refused; the commit in the mini plan lands on the feature branch (followed by a worktree holding it), the request `closed · landed`, the group plan gains both record lines, the mini plan's file and worktree go, and the requester is rebased onto the feature branch (P-130)
-- `tests/verbs/commit.sh::test_amend_commit_for_an_archived_plan` -> for an archived member: the requester's `done` lands it, closes R3 and R5 with their hashes, and records each in its owner (the group plan, the archived plan in `done/` still `✅ Done`, the requester's own archive) (P-130)
-- `tests/verbs/commit.sh::test_amend_group_done_refuses_open_requests` -> a member's `done` closes its pending request; a line left open by hand refuses the group's `done`, listed (P-130)
+- `t/verb/commit.t::test_records_sha_and_branch` -> code commit's SHA and branch appear in plan header, plan committed
+- `t/verb/commit.t::test_plan_commit_is_pathspec_limited` -> another plan staged in `.plans` is not swept into commit
+- `t/verb/commit.t::test_refuses_without_active_plan` -> no `⚡` plan: exit 1, no commit
+- `t/verb/commit.t::test_preflight_fails_before_code_commit` -> missing identity in `strict`: exit 1, nothing committed
+- `t/verb/commit.t::test_detached_head_recorded` -> commit on detached HEAD recorded as `(detached)`
+- `t/verb/commit.t::test_refuses_nothing_staged` -> empty index: exit 1, no commit, header unchanged
+- `t/verb/commit.t::test_rejected_commit_records_nothing` -> refusing hook: exit non-zero, header unchanged
+- `t/verb/commit.t::test_amend_replaces_recorded_sha` -> amend swaps old SHA for new SHA in header
+- `t/verb/commit.t::test_strict_attributes_both_commits` -> trailers on code and plan commits
+- `t/verb/commit.t::test_lax_human_commit_needs_no_identity` -> lax without identity commits without trailers
+- `t/verb/commit.t::test_note_token_attached_in_notes_mode` -> notes mode attaches git note
+- `t/verb/commit.t::test_linked_worktree_records_its_own_plan` -> linked worktrees record into respective plans
+- `t/verb/commit.t::test_adopt_records_existing_commit` -> adopt records SHA with branch and warning
+- `t/verb/commit.t::test_adopt_refuses_unknown_sha` -> unknown SHA exits 1
+- `t/verb/commit.t::test_adopt_skips_recorded_sha` -> already-recorded SHA not duplicated
+- `t/verb/commit.t::test_first_code_commit_writes_declared_entry` -> first commit writes the plan's entry under its section, in the same commit
+- `t/verb/commit.t::test_later_commit_leaves_changelog_alone` -> a later commit adds no bullet and leaves `CHANGELOG.md` out of the commit
+- `t/verb/commit.t::test_reworded_declaration_replaces_the_line` -> a reworded declaration replaces the one plan line
+- `t/verb/commit.t::test_commit_discovery_skips_plan_held_elsewhere` -> with no buffer, a plan bound in another worktree is not adopted; the other in-development plan records the commit (P-52)
+- `t/verb/commit.t::test_atomic_refuses_second_commit` -> a second standard commit for a plan with a recorded commit is refused with the amend hint (P-51)
+- `t/verb/commit.t::test_atomic_amend_keeps_one_commit` -> `amend` passes and the plan keeps one recorded commit (P-51)
+- `t/verb/commit.t::test_commit_stamps_modes` -> the plan header records both modes (P-51)
+- `t/verb/commit.t::test_microcommits_allows_and_switch_is_logged` -> `microcommits` allows another commit; the switch is logged in §6 (P-51)
+- `t/verb/commit.t::test_mini_plan_commit_refuses_empty_changelog` -> a fix's first commit without `changelog`: exit 1 naming the token, nothing committed (P-66)
+- `t/verb/commit.t::test_mini_plan_commit_writes_supplied_entry` -> `changelog "<text>"` lands in the mini plan and as the fix's `CHANGELOG.md` bullet (P-66)
+- `t/verb/commit.t::test_mini_plan_commit_retry_after_refusal_takes_changelog` -> after a refused first commit, the retry's `changelog "<text>"` replaces the entry: one bullet, one commit
+- `t/verb/commit.t::test_mini_plan_commit_refuses_changelog_after_first_commit` -> `changelog` on a fix that has a commit: exit 1 pointing at `aapp refine`, nothing committed
+- `t/verb/commit.t::test_note_token_attached_in_none_mode` -> `note "<text>"` in `none` mode: no trailer, the text in `refs/notes/commits`
+- `t/verb/commit.t::test_note_token_attached_in_strict_mode` -> `note "<text>"` in `strict` mode: trailers kept, the text in `refs/notes/ai`
+- `t/verb/commit.t::test_amend_commit_for_itself` -> under `atomic` the amendment commit carries `Amendment: R<n>`, holds the file, is not recorded in the plan, and the plan's own first commit still passes; the request is `committed` (P-130)
+- `t/verb/commit.t::test_amend_commit_takes_its_file_once` -> another staged file is refused, naming it; a second commit of the same request is refused, and the write guard no longer lets the file be written (P-130)
+- `t/verb/commit.t::test_amend_commit_for_another_plan_waits_for_done` -> for the group plan, `with done`: the commit stays on the requester's branch, the feature branch unchanged, the request `committed`, no record in the group plan yet (P-130)
+- `t/verb/commit.t::test_amend_land_now_lands_through_its_mini_plan` -> `approve <n> land now` opens `.workspace/amend-P<group>-R<n>`; a commit from the requester's worktree is refused; the commit in the mini plan lands on the feature branch (followed by a worktree holding it), the request `closed · landed`, the group plan gains both record lines, the mini plan's file and worktree go, and the requester is rebased onto the feature branch (P-130)
+- `t/verb/commit.t::test_amend_commit_for_an_archived_plan` -> for an archived member: the requester's `done` lands it, closes R3 and R5 with their hashes, and records each in its owner (the group plan, the archived plan in `done/` still `✅ Done`, the requester's own archive) (P-130)
+- `t/verb/commit.t::test_amend_group_done_refuses_open_requests` -> a member's `done` closes its pending request; a line left open by hand refuses the group's `done`, listed (P-130)

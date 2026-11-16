@@ -1,7 +1,7 @@
 # write-guard
 
 ## Tests
-Run: `t/test-run write-guard`
+Run: `aapp test write-guard`
 
 - `t/core/write-guard.t::test_targets_and_shared_docs_decide` -> declared targets, `.plans/`, `.agents/` rules, invariant anchors and shared docs are allowed; Out of Bounds, prose-only and undeclared files are denied, by command line and by JSON payload alike
 - `t/core/write-guard.t::test_self_protection` -> the hook settings, the kit's governance skills, the hooks, `.git/hooks` and other agents' rule files are denied; a user's own skill is allowed

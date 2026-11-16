@@ -1,7 +1,7 @@
 # test_repo
 
 ## Tests
-Run: `t/test-run test_repo`
+Run: `aapp test test_repo`
 
 - `t/core/test_repo.t::test_branches_and_remotes` -> the prepared repository is on `develop`, `module/auth` and `third/other` are cut from C0, and origin holds `develop` and `remote-only/dev`, which is no local branch
 - `t/core/test_repo.t::test_pools_and_shared_docs` -> every source pool has its files under `src/`, the shared docs exist and the code checkout is clean

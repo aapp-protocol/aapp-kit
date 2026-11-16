@@ -51,9 +51,9 @@ AAPP supports both conversational AI agent workflows and pure-human standalone t
 | `aapp issue fix next-blocker \| <num> [file <path> ["<why>"]]… [force] \| <num> abort` | **✅ Yes** | Temporary mini plan for one fix; files outside Location require a reason; held to at most 3 files (`aapp.fixMaxFiles`) and 25 lines (`aapp.fixMaxLines`); collision notice on active plan overlap (`aapp.fixCollision`); made in `.workspace/fix-<num>`; `close` lands it as one commit (P-82) |
 | `aapp issue fix <num> group <id>` | **✅ Yes** | A group-caused bug: the issue is retargeted to the group's feature branch, the fix opens in `.workspace/fix-<num>` cut from it; `close` lands it there |
 | `aapp active [id]` | **✅ Yes** | Inspect, swap, or clear active plan execution buffer |
-| `aapp test [filter]` | **✅ Yes** | Run the kit's own test suites (never the current repository's) |
-| `aapp test verb [name]` | **✅ Yes** | Run contract-derived verb suites (`tests/verbs/<name>.sh`) |
-| `aapp test jobs <n>` | **✅ Yes** | Run up to `<n>` suites at once; default: CPU count rounded down to a multiple of 4; `jobs 1` is serial |
+| `aapp test [<selector>…]` | **✅ Yes** | Run kit suites by area (`core`/`verb`), `<file>`, index `<n>`, or `<text>` substring (`list` shows indices) |
+| `aapp test verb [<name>…]` | **✅ Yes** | Run contract-derived verb suites (`t/verb/<name>.t` or `t/verb/<name>/*.t`) plus `core` |
+| `aapp test jobs <n>` | **✅ Yes** | Run up to `<n>` suites at once (`aapp.testMode` `parallel`/`linear`, `aapp.testWorkers`; default: CPU count rounded down to a multiple of 4) |
 | `aapp note [cmd]` | **✅ Yes** | Inspect, stage, push, or pull general and AI Git notes |
 | `aapp issue queue <num> [urgent \| low \| remove]` | **✅ Yes** | A person clears an issue for work in a level of `## 📋 Queued` (Normal by default; another level moves it), or takes it off; `aapp issue fix` opens only queued issues and plan blockers (P-89) |
 | `aapp issue abort <num> [reason "<text>"] [keep-branch] [force] [force-cleanup] [confirm]` | **✅ Yes** | Withdraw an issue (wrong, invalid, unwanted): archived as `aborted`; its plan (through `plan abort`) or open mini plan goes with it; plans it blocked resume |

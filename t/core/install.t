@@ -746,7 +746,7 @@ sub test_test_verb_runs_a_named_suite
     my ($self) = @_;
     my $p   = project( $self, 't65_proj' );
     my $out = run_in( $self, $p, {}, "$self->{kit}/aapp", 'test', 'quiet', 'verb_contracts' )->{all};
-    $self->match_or_die( $out, qr/\Q$_\E/, "the run says '$_'" ) for '1 suites selected', 'verb_contracts_test.sh', 'Test Summary: 1/1 suites passed';
+    $self->match_or_die( $out, qr/\Q$_\E/, "the run says '$_'" ) for 'in 1 files', 'core/verb_contracts', 'Test Summary: 1/1 files passed';
     return 1;
 }
 

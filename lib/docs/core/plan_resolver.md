@@ -1,7 +1,7 @@
 # plan_resolver
 
 ## Tests
-Run: `t/test-run plan_resolver`
+Run: `aapp test plan_resolver`
 
 - `t/core/plan_resolver.t::test_resolve_exact_path_and_filename` -> `resolve_plan_path` takes a relative path or a bare file name in `current/` as given
 - `t/core/plan_resolver.t::test_resolve_numeric_id_forms` -> `P-13`, `p-13`, `P13`, `13` and zero-padded forms resolve to plan 13

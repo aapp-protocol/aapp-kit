@@ -1,7 +1,7 @@
 # pickup
 
 ## Tests
-Run: `t/test-run pickup`
+Run: `aapp test pickup`
 
 - `t/core/pickup.t::test_parse_valid_lines` -> valid 4-field pickup lines parse correctly into checked, date, title, file, description, and category
 - `t/core/pickup.t::test_parse_rejects_malformed` -> lines without checkbox, missing fields, or with fewer than three colons return undef

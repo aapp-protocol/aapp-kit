@@ -24,7 +24,7 @@
 The hooks read mini plans on every call; `AAPP::Plan`, `AAPP::Rebase` and `AAPP::CommitEngine` are loaded only by the subs that land or commit.
 
 ## Tests
-Run: `t/test-run miniplan`
+Run: `aapp test miniplan`
 
 - `t/core/miniplan.t::test_names_per_kind` -> an issue and an amendment get their file, worktree, branch, label and binding; a name maps back to its mini plan; an unknown kind or an empty key gives none
 - `t/core/miniplan.t::test_matcher_knows_mini_plans_only` -> fix and amendment names match, with or without a folder; plan, register and look-alike names do not

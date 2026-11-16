@@ -228,7 +228,7 @@ Registers other repositories worked on together with this one: [17. Companion De
 ```text
 aapp test [modifier…] [verb [name] | suite…]
 ```
-- Runs the **kit's own** bash test suites, never your project's tests. Modifiers: `list`, `strict`, `quiet`, `bail`, `jobs <n>`. `verb [name]` runs the verb suites; a suite name runs that suite. The kit's Perl tests run with `t/test-run` ([CONTRIBUTING.md](../../CONTRIBUTING.md)).
+- Runs the **kit's own** Perl test suites (`t/core/*.t` and `t/verb/*.t`), never your project's tests. Modifiers: `list`, `strict`, `quiet`, `bail`, `jobs <n>`. `verb [name]` runs the verb suites; a suite name runs that suite ([CONTRIBUTING.md](../../CONTRIBUTING.md)).
 
 ### `aapp help`
 ```text

@@ -1,7 +1,7 @@
 # kit_release_hook
 
 ## Tests
-Run: `t/test-run kit_release_hook`
+Run: `aapp test kit_release_hook`
 
 - `t/core/kit_release_hook.t::test_version_from_environment` -> `AAPP_RAW_VERSION` sets the CLI's `AAPP_VERSION` and every managed template's protocol marker
 - `t/core/kit_release_hook.t::test_version_from_stdin_json` -> the stdin envelope's `rawVersion` does the same

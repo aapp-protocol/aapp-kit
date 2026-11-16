@@ -1,7 +1,7 @@
 # pre-commit
 
 ## Tests
-Run: `t/test-run pre-commit`
+Run: `aapp test pre-commit`
 
 - `t/core/pre-commit.t::test_spaced_target_path` -> a target path with spaces commits
 - `t/core/pre-commit.t::test_target_line_parsing` -> a path named only in a target's prose stays blocked; `NEW FILE` and `MODIFY` markers, backticked or not, resolve to the path after them

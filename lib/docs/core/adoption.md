@@ -1,7 +1,7 @@
 # adoption
 
 ## Tests
-Run: `t/test-run adoption`
+Run: `aapp test adoption`
 
 - `t/core/adoption.t::test_seeded_and_untracked` -> `aapp init` creates `.plans/adoption.md` with its sections, lists it in `.plans/.gitignore`, commits no version of it and leaves the plans worktree clean
 - `t/core/adoption.t::test_gitignore_line_added_on_rerun` -> an existing `.plans/.gitignore` without the line gains it on a rerun

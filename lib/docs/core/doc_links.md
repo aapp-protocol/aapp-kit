@@ -1,7 +1,7 @@
 # doc_links
 
 ## Tests
-Run: `t/test-run doc_links`
+Run: `aapp test doc_links`
 
 - `t/core/doc_links.t::test_modular_docs_have_frontmatter` -> every page under `docs/` opens with front matter holding a `title:`
 - `t/core/doc_links.t::test_modular_docs_have_navigation` -> every page under `docs/` has a navigation block

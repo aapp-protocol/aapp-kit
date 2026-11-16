@@ -1,7 +1,7 @@
 # hooks
 
 ## Tests
-Run: `t/test-run hooks`
+Run: `aapp test hooks`
 
 - `t/core/hooks.t::test_hook_hash_formats_registry_line` -> `compute_file_sha256` gives a 64-character hash, and `aapp hook-hash` prints the five-column registry line with it
 - `t/core/hooks.t::test_gate_hook_receives_envelope_and_environment` -> a gate hook exiting 0 lets the step proceed and receives the JSON envelope on stdin and the event in its environment

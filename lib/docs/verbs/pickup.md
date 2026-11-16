@@ -31,7 +31,7 @@
 - 0 on success, 1 on refusal or validation error
 
 ## Tests
-Run: `t/test-run verb pickup`
+Run: `aapp test verb pickup`
 
 - `t/verb/pickup.t::test_list_empty_and_populated` -> listing open ideas displays relative age and category
 - `t/verb/pickup.t::test_add_cli_and_stdin` -> adding via positional CLI and stdin JSON appends 4-field line and writes content file

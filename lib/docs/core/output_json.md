@@ -1,7 +1,7 @@
 # output_json
 
 ## Tests
-Run: `t/test-run output_json`
+Run: `aapp test output_json`
 
 - `t/core/output_json.t::test_status_json_parses` -> `aapp status json` prints one JSON object for `status`, with no terminal briefing
 - `t/core/output_json.t::test_issue_list_json_parses` -> `aapp issue list json` (also with a count and `all`) prints one object with `shown`, `total` and `issues`

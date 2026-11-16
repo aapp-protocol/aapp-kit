@@ -8,7 +8,7 @@
 - `in_progress($worktree)`: whether `rebase-merge` or `rebase-apply` is in the worktree's git dir.
 
 ## Tests
-Run: `t/test-run rebase`
+Run: `aapp test rebase`
 
 - `t/core/rebase.t::test_clean_worktree_sets_nothing_aside` -> a clean worktree behind its parent is rebased onto it; no stash is pushed and no ref kept
 - `t/core/rebase.t::test_carries_unstaged_and_untracked_work` -> an unstaged change and an untracked file are back after the rebase; the stash and its ref are gone

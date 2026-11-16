@@ -1,7 +1,7 @@
 # aapp_lib
 
 ## Tests
-Run: `t/test-run aapp_lib`
+Run: `aapp test aapp_lib`
 
 - `t/core/aapp_lib.t::test_blockquote_not_parsed` -> a path in a `>` line under Target Files is not a target
 - `t/core/aapp_lib.t::test_foreign_subsection_ends_region` -> any other heading, at any depth, ends the Target Files region

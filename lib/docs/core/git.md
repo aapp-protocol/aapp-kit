@@ -75,7 +75,7 @@ Two kinds of worktree, never mixed:
 - `fetch($remote, \@specs, \%opt)`, `pull($remote, $branch, \%opt)` (both undef: the upstream; `mode`: `ff-only`, `rebase`, `no-rebase`), `push_refs($remote, \@refs, \%opt)` (`upstream` sets it; remote undef: the branch to its upstream) -> `''`; `clone($url, $dir, \%opt)` (`depth`) -> `''`. Each takes `show`: git writes its progress and summary to the terminal; with `quiet` too, only its errors.
 
 ## Tests
-Run: `t/test-run git`
+Run: `aapp test git`
 
 - `t/core/git/repo.t::test_paths_in_checkout_and_worktree` -> top level, git dir and common dir are right in the main checkout and in a linked worktree
 - `t/core/git/repo.t::test_init_repo` -> a repository made on the branch named, its paths answering at once

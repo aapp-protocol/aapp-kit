@@ -1,7 +1,7 @@
 # config
 
 ## Tests
-Run: `t/test-run config`
+Run: `aapp test config`
 
 - `t/core/config.t::test_system_overrides_user_and_repo` -> settings defined in system main.conf override user main.conf and local repository git config
 - `t/core/config.t::test_user_overrides_repo` -> settings defined in user main.conf override local repository git config

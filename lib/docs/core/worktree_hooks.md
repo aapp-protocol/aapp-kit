@@ -1,7 +1,7 @@
 # worktree_hooks
 
 ## Tests
-Run: `t/test-run worktree_hooks`
+Run: `aapp test worktree_hooks`
 
 - `t/core/worktree_hooks.t::test_init_links_hooks_into_worktrees` -> `aapp init` links `.githooks` into `.plans` and `.agents` and ignores it there once; a rerun keeps both
 - `t/core/worktree_hooks.t::test_plans_worktree_runs_commit_hooks` -> a commit in `.plans` with a co-author trailer or a subject over 72 characters is refused; a clean one passes

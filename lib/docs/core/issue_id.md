@@ -1,7 +1,7 @@
 # issue_id
 
 ## Tests
-Run: `t/test-run issue_id`
+Run: `aapp test issue_id`
 
 - `t/core/issue_id.t::test_normalize_numeric_forms` -> `46`, `#46`, `` `#046` `` and `ISSUE-79` normalize to `#<n>`; the fix file name and its id map both ways
 - `t/core/issue_id.t::test_refs_from_plan_lines` -> `issue_id_refs` lists every numeric and tracker id a plan line names, in order

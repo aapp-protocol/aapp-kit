@@ -1,7 +1,7 @@
 # paths
 
 ## Tests
-Run: `t/test-run paths`
+Run: `aapp test paths`
 
 - `t/core/paths.t::test_paths_derived_without_git` -> `git_dir_of` reads a worktree's git dir from its `.git` entry (this checkout's from `resolve`); `buffer_path` is `aapp_active_plan` in it, where `git rev-parse --git-path` puts it; `exclude_path` is the shared `info/exclude`; a folder without `.git` has none
 - `t/core/paths.t::test_branch_read_from_head` -> `current_branch` and `branch_of` read the branch from the worktree's `HEAD` file as `git rev-parse --abbrev-ref HEAD` names it: `HEAD` when detached, and the branch's name before its first commit

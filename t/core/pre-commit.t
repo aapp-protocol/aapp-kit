@@ -38,8 +38,7 @@ sub build_repo
     $self->ok_cmd( 'git', 'add', '-A' );
     $self->ok_cmd( 'git', 'commit', '-qm', 'init' );
     $self->ok_cmd( 'git', 'branch', '-M', 'main' );
-    File::Copy::copy( "$self->{kit}/templates/aapp-pre-commit", '.git/hooks/pre-commit' ) or die "cannot copy the hook: $!\n";
-    chmod( 0755, '.git/hooks/pre-commit' ) or die "cannot chmod the hook: $!\n";
+    $self->hookless();
     return 1;
 }
 
@@ -173,7 +172,7 @@ sub commit_says
 {
     my ( $self, $label, $want, $message, $pattern ) = @_;
     watch_log($self);
-    my $r = $self->run_cmd( 'git', 'commit', '-m', $message );
+    my $r = $self->commit_with_hooks( { msg => $message } );
     $r->{all} = $r->{out} . $r->{err};
     my $got = $r->{exit} == 0 ? 'PASS' : 'BLOCK';
     $self->true_or_die( $got eq $want, "$label: want $want", "got $got\n$r->{all}" );
@@ -410,6 +409,7 @@ sub test_plans_changelog_satisfies_rule
 sub test_hook_runs_without_exec_bit
 {
     my ($self) = @_;
+    $self->git_or_die( 'unset hooksPath', AAPP::Git::Config::config_unset('core.hooksPath') );
     simple_plan('src/a.py');
     File::Path::make_path('.githooks');
     File::Copy::copy( "$self->{kit}/templates/aapp-pre-commit", '.githooks/aapp-pre-commit' ) or die "cannot copy the hook: $!\n";
@@ -419,7 +419,10 @@ sub test_hook_runs_without_exec_bit
     append( 'src/untracked.py', "bad=1\n" );
     bump();
     $self->ok_cmd( 'git', 'add', 'src/untracked.py', 'CHANGELOG.md' );
-    commit_says( $self, 'a violation without the exec bit', 'BLOCK', 'commit untracked', 'Pre-Commit Blast Radius Violation' );
+    my $r = $self->run_cmd( 'git', 'commit', '-m', 'commit untracked' );
+    my $all = $r->{out} . $r->{err};
+    $self->true_or_die( $r->{exit} != 0, 'a violation without the exec bit: want BLOCK', "got PASS\n$all" );
+    $self->match_or_die( $all, qr/Pre-Commit Blast Radius Violation/i, 'a violation without the exec bit: the output' );
     return 1;
 }
 
@@ -896,6 +899,9 @@ sub test_resume_conflict_loses_nothing
 sub test_runtime_reachability
 {
     my ($self) = @_;
+    $self->git_or_die( 'unset hooksPath', AAPP::Git::Config::config_unset('core.hooksPath') );
+    File::Copy::copy( "$self->{kit}/templates/aapp-pre-commit", '.git/hooks/pre-commit' ) or die "cannot copy the hook: $!\n";
+    chmod( 0755, '.git/hooks/pre-commit' ) or die "cannot chmod: $!\n";
     plan( 'p_reach.md', "### 📂 Target Files (Modifications & Additions)\n- [ ] `src/reach.py` -> reachability test\n### 🛑 Out of Bounds (Do Not Touch)\n## end\n" );
     my $empty = Cwd::getcwd() . '/.git/reach_empty_home';
     File::Path::make_path($empty);
@@ -966,10 +972,13 @@ sub test_missing_library_refuses_commit
     fresh(
         $self, 'missing-perl-core',
         sub {
+            $self->git_or_die( 'unset hooksPath', AAPP::Git::Config::config_unset('core.hooksPath') );
+            File::Copy::copy( "$self->{kit}/templates/aapp-pre-commit", '.git/hooks/pre-commit' ) or die "cannot copy the hook: $!\n";
+            chmod( 0755, '.git/hooks/pre-commit' ) or die "cannot chmod: $!\n";
             local $ENV{AAPP_LIB} = '/tmp/nonexistent_aapp_lib';
             plan( 'p.md', "### 📂 Target Files (Modifications & Additions)\n- [ ] `src/a.py` -> allowed\n## end\n" );
             stage( $self, 'src/a.py' );
-            commit_says( $self, 'missing perl core', 'BLOCK', 't' );
+            $self->fail_cmd( 'git', 'commit', '-m', 't' );
             clean($self);
             my $r = $self->fail_cmd( 'git', 'commit', '--allow-empty', '-m', 't' );
             $self->match_or_die( $r->{out} . $r->{err}, qr/Perl core missing/, 'missing perl core: the refusal names it' );

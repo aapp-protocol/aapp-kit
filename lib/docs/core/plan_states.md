@@ -1,7 +1,7 @@
 # plan_states
 
 ## Tests
-Run: `t/test-run plan_states`
+Run: `aapp test plan_states`
 
 - `t/core/plan_states.t::test_defaults_resolve_by_name` -> the five kit statuses resolve to their slugs by name
 - `t/core/plan_states.t::test_status_line_shapes` -> a Status line resolves with either list marker, extra spacing, or trailing prose

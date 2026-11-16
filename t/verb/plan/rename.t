@@ -1,0 +1,98 @@
+package AAPP::T::Verb::Plan::Rename;
+
+use strict;
+use warnings;
+use utf8;
+use 5.026;
+
+use AAPP::Tests ();
+
+# Each test_<name> sub is described by its line in lib/docs/verbs/plan.md. Run alone: perl -Ilib t/verb/plan/rename.t
+
+sub fixture
+{
+    my ($self) = @_;
+    $self->init_project();
+    $self->hookless();
+    return 1;
+}
+
+sub seed_plans
+{
+    my ($self) = @_;
+    my $p1 = <<"EOF";
+# Plan P-1: Old Name
+* **Created:** 2026-11-15 | **Last Refined:** 2026-11-15
+* **Target Issue / Milestone:** #1
+* **Plan ID:** P-1
+* **Changelog:** Added: old name
+* **Status:** 📝 Refining
+* **Base:** none
+* **Group:** none
+
+## 6. Change Log & Refinement History
+* **2026-11-15:** Drafted.
+EOF
+    my $p2 = "# Plan P-2: Existing\n* **Plan ID:** P-2\n* **Status:** 📝 Refining\n";
+    AAPP::Tests::write_text( '.plans/current/P1-old-name.md', $p1 );
+    AAPP::Tests::write_text( '.plans/current/P2-taken.md',    $p2 );
+    AAPP::Tests::write_text( '.plans/current/P1-taken.md',    "# Plan P-1: Collision\n" );
+    AAPP::Tests::write_text(
+        '.plans/ISSUES.md',
+        "| # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status |\n"
+      . "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n"
+      . "| #1 | Medium | CORE | 2026-11-15 | `lib/x.pm` | keeps old observation | [P-1](current/P1-old-name.md) | 🔵 Planned |\n"
+    );
+    AAPP::Tests::write_text( '.plans/issues_road_map.md', "## 📋 Queued\n- #1 [P-1](current/P1-old-name.md)\n" );
+    $self->git_or_die( 'stage seed',  AAPP::Git::Index::stage( [ 'current/P1-old-name.md', 'current/P2-taken.md', 'current/P1-taken.md', 'ISSUES.md', 'issues_road_map.md' ], { dir => '.plans' } ) );
+    $self->git_or_die( 'commit seed', AAPP::Git::Index::commit( 'plan(draft): seed P-1 and P-2', { dir => '.plans', hooks => 0 } ) );
+    return 1;
+}
+
+sub test_rename_refusals
+{
+    my ($self) = @_;
+    seed_plans($self);
+    foreach my $case (
+        [ 'missing args',   [ 'rename', 'P-1' ] ],
+        [ 'unknown plan',   [ 'rename', 'P-999', 'new-slug' ] ],
+        [ 'empty slug',     [ 'rename', 'P-1', '---' ] ],
+        [ 'plan word',      [ 'rename', 'P-1', 'commit' ] ],
+        [ 'same name',      [ 'rename', 'P-1', 'old-name' ] ],
+        [ 'existing file',  [ 'rename', 'P-1', 'taken' ] ],
+    ) {
+        my ( $label, $args ) = @$case;
+        my $r = $self->verb_call( 'plan', @$args );
+        $self->true_or_die( $r->{exit} != 0, "$label refused" );
+    }
+
+    AAPP::Tests::write_text( '.plans/current/P1-old-name.md', AAPP::Tests::read_text('.plans/current/P1-old-name.md') . "\n" );
+    my $dirty = $self->verb_call( 'plan', 'rename', 'P-1', 'clean-slug' );
+    $self->true_or_die( $dirty->{exit} != 0, 'dirty uncommitted plan refused' );
+    $self->true_or_die( -f '.plans/current/P1-old-name.md', 'plan file did not move on refusal' );
+    return 1;
+}
+
+sub test_rename_moves_file_and_repairs_links
+{
+    my ($self) = @_;
+    seed_plans($self);
+    my ( undef, $gd ) = AAPP::Git::git_dir();
+    AAPP::Tests::write_text( "$gd/aapp_active_plan", "P1-old-name.md\n" );
+
+    my $r = $self->verb_call( 'plan', 'rename', 'P1-old-name.md', 'Fresh Slug!' );
+    $self->eq_or_die( $r->{exit}, 0, 'rename succeeds: ' . $r->{err} );
+    $self->true_or_die( !-f '.plans/current/P1-old-name.md',   'old plan file removed' );
+    $self->true_or_die( -f '.plans/current/P1-fresh-slug.md',  'new normalized plan file created' );
+
+    my $issues = AAPP::Tests::read_text('.plans/ISSUES.md');
+    $self->match_or_die( $issues, qr/keeps old observation.*current\/P1-fresh-slug\.md/, 'issue row relinked, observation untouched' );
+    my $rm = AAPP::Tests::read_text('.plans/issues_road_map.md');
+    $self->match_or_die( $rm, qr/current\/P1-fresh-slug\.md/, 'road-map link repaired' );
+    $self->match_or_die( AAPP::Tests::read_text("$gd/aapp_active_plan"), qr/P1-fresh-slug/, 'active buffer updated' );
+    my ( undef, $subj ) = AAPP::Git::History::message( 'HEAD', { dir => '.plans' } );
+    $self->match_or_die( $subj, qr/^plan\(refine\): P-1 renamed to P1-fresh-slug\.md/, 'rename commit subject' );
+    return 1;
+}
+
+AAPP::Tests::run_file(__FILE__) unless caller;

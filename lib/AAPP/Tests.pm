@@ -23,10 +23,10 @@ use Fcntl qw(:flock SEEK_SET);
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR TEST_WATCHDOG_SECONDS TEST_STOP_GRACE_SECONDS
     TEST_JOBS_STEP TEST_SANDBOX_PREFIX TEST_GIT_NAME TEST_GIT_EMAIL TEST_DEFAULT_BRANCH TEST_RECAP_LINES LOG_KEY
     TEST_MODE_KEY TEST_WORKERS_KEY DEFAULT_TEST_MODE TEST_MIN_WORKERS KIT_DIR_NAME %EXIT_FOR);
-use AAPP::JSON   ();
-use AAPP::Logger ();
-use AAPP::Paths  ();
-use AAPP::Runner ();
+use AAPP::JSON        ();
+use AAPP::Logger      ();
+use AAPP::Paths       ();
+use AAPP::Runner      ();
 use AAPP::Git         ();
 use AAPP::Git::Config ();
 use AAPP::Git::Index  ();
@@ -117,7 +117,7 @@ our @ENV_DROP_NAMES = qw(REPO_ROOT PLANS_DIR);
 # The words aapp.testMode takes: parallel runs files on several workers, linear on one.
 our @TEST_MODES = qw(parallel linear);
 
-# Bare-word modifiers of t/test-run.
+# Bare-word modifiers of aapp test.
 our @MODIFIERS = qw(strict quiet bail list help);
 
 # The summary line's title; the test gate prints from this line to the end.
@@ -126,7 +126,7 @@ our $SUMMARY_TITLE = 'Test Summary';
 my $RULE = '=' x 60;
 
 # Usage     : AAPP::Tests::main(@ARGV)
-# Purpose   : t/test-run's entry: installs the Runner's handlers, runs the selection, and exits
+# Purpose   : aapp test's entry: installs the Runner's handlers, runs the selection, and exits
 #             with the run's return number.
 # Returns   : Does not return.
 sub main
@@ -153,16 +153,18 @@ sub run_file
     binmode( $_, ':encoding(UTF-8)' ) for \*STDOUT, \*STDERR;
     STDOUT->autoflush(1);
     STDERR->autoflush(1);
+
     # 'perl -Ilib t/...' puts a relative lib on @INC; tests change directory, so it is made absolute first.
     @INC = map { ref($_) || File::Spec->file_name_is_absolute($_) ? $_ : File::Spec->rel2abs($_) } @INC;
     my $self = __PACKAGE__->new();
     $self->{tap} = 1;
     $AAPP::Runner::return = RETURN_FAIL;
+
     # The file runs as the program already: load_tests must not compile it a second time.
     my $abs = Cwd::abs_path($file);
     $INC{$abs} = $abs;
     if ( $self->load_tests() ) {
-        my $n   = 0;
+        my $n     = 0;
         my @tests = map { +{ %{$_}, index => ++$n } } grep { Cwd::abs_path( $_->{file} ) eq $abs } @{ $self->{tests} };
         if (@tests) {
             $AAPP::Runner::return = $self->run_tests( { jobs => 1 }, @tests );
@@ -170,19 +172,20 @@ sub run_file
             AAPP::Logger::print_msg( 'ERROR', "No contract names a test of $file." );
         }
     }
+
     # A run stopped before its plan says why in TAP's own words, so prove shows it.
     print "Bail out! $file: see the [ ERROR ] lines above.\n" if $AAPP::Runner::return != RETURN_OK && !$self->{planned};
     AAPP::Runner::exit_code();
     return;
-}
+} ## end sub run_file
 
 # Usage     : my $tests = AAPP::Tests->new()
 # Purpose   : The harness object: the kit it tests, and the state of one run. Each test gets it as $self.
 # Returns   : The object.
 sub new
 {
-    my ($class) = @_;
-    return bless { kit => $KIT_ROOT, owner => $$, live => {}, counter => 0 }, $class;
+    my ( $class, %opt ) = @_;
+    return bless { kit => $opt{kit} || $ENV{AAPP_BASE} || $KIT_ROOT, owner => $$, live => {}, counter => 0 }, $class;
 }
 
 # Usage     : my $rc = $tests->run_cli(@argv)
@@ -193,7 +196,7 @@ sub run_cli
 {
     my ( $self, @argv ) = @_;
     if ( $^O eq 'MSWin32' ) {
-        AAPP::Logger::print_msg( 'ERROR', 't/test-run needs a POSIX Perl (fork and process groups): run it from Git Bash, WSL, Linux, macOS or BSD.' );
+        AAPP::Logger::print_msg( 'ERROR', 'aapp test needs a POSIX Perl (fork and process groups): run it from Git Bash, WSL, Linux, macOS or BSD.' );
         return RETURN_FAIL;
     }
     my $opt = parse_args(@argv) // return RETURN_FAIL;
@@ -211,14 +214,14 @@ sub run_cli
         return RETURN_OK;
     }
     return $self->run_tests( $opt, @selected );
-}
+} ## end sub run_cli
 
 # Usage     : my $opt = parse_args(@argv)
 # Purpose   : Reads the bare-word modifiers, 'jobs <n>', 'verb [<name>…]' and the selectors.
 # Returns   : The options hash, or undef after an [ ERROR ] line.
 sub parse_args
 {
-    my (@argv) = @_;
+    my (@argv)      = @_;
     my %is_modifier = map { $_ => 1 } @MODIFIERS;
     my %opt         = ( select => [] );
     while (@argv) {
@@ -228,7 +231,7 @@ sub parse_args
         } elsif ( $arg eq 'jobs' ) {
             my $n = shift @argv;
             if ( !defined $n || $n !~ /^[1-9][0-9]*$/ ) {
-                AAPP::Logger::print_msg( 'ERROR', "'jobs' needs a positive number: t/test-run jobs <n>." );
+                AAPP::Logger::print_msg( 'ERROR', "'jobs' needs a positive number: aapp test jobs <n>." );
                 return;
             }
             $opt{jobs} = $n;
@@ -239,22 +242,22 @@ sub parse_args
         } else {
             push @{ $opt{select} }, $arg;
         }
-    }
+    } ## end while (@argv)
     if ( defined $opt{verbs} && @{ $opt{select} } ) {
         AAPP::Logger::print_msg( 'ERROR', "'verb' selects verb files only; other selectors cannot come with it." );
         return;
     }
     return \%opt;
-}
+} ## end sub parse_args
 
 # Usage     : print_help()
-# Purpose   : Prints t/test-run's usage.
+# Purpose   : Prints aapp test's usage.
 # Returns   : 1
 sub print_help
 {
     print <<'EOF';
-Usage: t/test-run [modifier…] [selector…]
-       t/test-run [modifier…] verb [<verb>…]
+Usage: aapp test [modifier…] [selector…]
+       aapp test [modifier…] verb [<verb>…]
 
 Runs the kit's Perl test files (t/core/*.t, t/verb/*.t) in the order their
 contracts list them (lib/docs/core, lib/docs/verbs). One file alone, with a
@@ -285,7 +288,7 @@ A selection holding a file outside the core runs the whole core too. With
 both waiting, the core runs on one worker of its own, a file at a time.
 EOF
     return 1;
-}
+} ## end sub print_help
 
 # Usage     : $tests->load_tests() or return RETURN_FAIL
 # Purpose   : Reads every contract's '## Tests' lines naming t/<area>/<name>.t::test_<name>, loads
@@ -313,8 +316,8 @@ sub load_tests
                 $file_order{"$folder/$stem"} //= scalar keys %file_order;
                 push @tests, { area => $word, folder => $folder, module => $stem, name => $name, desc => $desc, contract => $rel };
             }
-        }
-    }
+        } ## end foreach my $contract ( sort...)
+    } ## end foreach my $area (@AREAS)
     push @errors, $self->load_actions();
     my %package_of;
     foreach my $area (@AREAS) {
@@ -336,8 +339,8 @@ sub load_tests
             foreach my $sub ( test_subs($package) ) {
                 push @errors, "${rel}::$sub is named by no contract ($docs/)" if !$listed{"${rel}::$sub"};
             }
-        }
-    }
+        } ## end foreach my $file ( sort( glob...))
+    } ## end foreach my $area (@AREAS)
     foreach my $test (@tests) {
         my $key     = "$test->{folder}/$test->{module}";
         my $package = $package_of{$key};
@@ -356,20 +359,20 @@ sub load_tests
             $test->{needs_file} = 1;
             $test->{needs}      = $needs->{ $test->{name} } if $needs->{ $test->{name} };
         }
-    }
-    push @errors, pool_errors( \%package_of );
+    } ## end foreach my $test (@tests)
+    push @errors, $self->pool_errors( \%package_of );
     push @errors, needs_errors( \%package_of );
     if (@errors) {
         AAPP::Logger::print_msg( 'ERROR', $_ ) for @errors;
         AAPP::Logger::print_msg( 'ERROR', 'Contracts and test files disagree; nothing was run.' );
         return 0;
     }
-    my $n = 0;
+    my $n       = 0;
     my @ordered = map { $_->[1] } sort { $a->[0] <=> $b->[0] } map { [ $file_order{ $_->{key} }, $_ ] } @tests;
-    $_->{index} = ++$n for @ordered;
+    $_->{index}    = ++$n for @ordered;
     $self->{tests} = \@ordered;
     return 1;
-}
+} ## end sub load_tests
 
 # Usage     : my @errors = $tests->load_actions()
 # Purpose   : Loads the action modules, t/actions/E<n>.pm in epoch order, before the test files: each
@@ -427,11 +430,11 @@ sub needs_errors
                 push @errors, "$at: '$name' must name its actions in a list";
                 next;
             }
-            push @errors, map {"$at: '$name' needs $_, which no action module registers"} grep { !$ACTIONS{$_} } @{$ids};
+            push @errors, map { "$at: '$name' needs $_, which no action module registers" } grep { !$ACTIONS{$_} } @{$ids};
         }
-    }
+    } ## end foreach my $key ( sort keys...)
     return @errors;
-}
+} ## end sub needs_errors
 
 # Usage     : my @ids = needed_actions(@tests)
 # Purpose   : The actions the selected checks need (%NEEDS) and every action those depend on, each once,
@@ -447,8 +450,8 @@ sub needed_actions
         next if $need{$id}++;
         push @todo, @{ ( $ACTIONS{$id} // {} )->{depends} // [] };
     }
-    my %rank = map { ( $EPOCHS[$_] => $_ ) } 0 .. $#EPOCHS;
-    my @ids = sort { ( $rank{ $ACTIONS{$a}{epoch} } <=> $rank{ $ACTIONS{$b}{epoch} } ) || $a cmp $b } grep { $ACTIONS{$_} } keys %need;
+    my %rank = map  { ( $EPOCHS[$_] => $_ ) } 0 .. $#EPOCHS;
+    my @ids  = sort { ( $rank{ $ACTIONS{$a}{epoch} } <=> $rank{ $ACTIONS{$b}{epoch} } ) || $a cmp $b } grep { $ACTIONS{$_} } keys %need;
     return @ids;
 }
 
@@ -458,8 +461,8 @@ sub needed_actions
 # Returns   : One line per fault.
 sub pool_errors
 {
-    my ($package_of) = @_;
-    return if !%POOLS;
+    my ( $self, $package_of ) = @_;
+    return if !%POOLS || $self->{kit} ne $KIT_ROOT;
     require AAPP::TestRepo;
     my %known = map { ( $_->[0] => 1 ) } @AAPP::TestRepo::POOLS;
     my $names = join( ' ', map { $_->[0] } @AAPP::TestRepo::POOLS );
@@ -478,10 +481,10 @@ sub pool_errors
             push @errors, "AAPP::Tests %POOLS: '$key' must name its pools in a list (pools are $names)";
             next;
         }
-        push @errors, map {"AAPP::Tests %POOLS: '$key' names pool '$_'; pools are $names"} grep { !$known{$_} } @{$pools};
-    }
+        push @errors, map { "AAPP::Tests %POOLS: '$key' names pool '$_'; pools are $names" } grep { !$known{$_} } @{$pools};
+    } ## end foreach my $key ( sort keys...)
     return @errors;
-}
+} ## end sub pool_errors
 
 # Usage     : my @pools = pools_for(@modules)
 # Purpose   : The pools the given test modules need together (%POOLS, or a module's own 'pools' list,
@@ -504,7 +507,12 @@ sub pools_for
 sub test_package
 {
     my ( $folder, $stem ) = @_;
-    return 'AAPP::T::' . ucfirst($folder) . '::' . join( '::', map { join( '', map {ucfirst} split( /[^A-Za-z0-9]+/, $_ ) ) } split( m{/}, $stem ) );
+    return 'AAPP::T::' . ucfirst($folder) . '::' . join(
+        '::',
+        map {
+            join( '', map { ucfirst } split( /[^A-Za-z0-9]+/, $_ ) )
+        } split( m{/}, $stem )
+    );
 }
 
 # Usage     : my @entries = contract_tests($contract_file)
@@ -527,7 +535,7 @@ sub contract_tests
     }
     close($fh);
     return @entries;
-}
+} ## end sub contract_tests
 
 # Usage     : my @names = test_subs('AAPP::Core::Output')
 # Purpose   : The test_<name> subs a test module defines.
@@ -535,8 +543,8 @@ sub contract_tests
 sub test_subs
 {
     my ($package) = @_;
-    my $stash = package_stash($package) // {};
-    my @names = sort grep { /^test_\w+$/ && $package->can($_) } keys %{$stash};
+    my $stash     = package_stash($package) // {};
+    my @names     = sort grep { /^test_\w+$/ && $package->can($_) } keys %{$stash};
     return @names;
 }
 
@@ -593,11 +601,12 @@ sub select_tests
             @match = grep { index( lc( $_->{name} ), lc($token) ) >= 0 || index( lc( $_->{desc} ), lc($token) ) >= 0 } @all;
         }
         if ( !@match ) {
-            AAPP::Logger::print_msg( 'ERROR', "No test matches '$token'. See: t/test-run list" );
+            AAPP::Logger::print_msg( 'ERROR', "No test matches '$token'. See: aapp test list" );
             return;
         }
         $picked{ $_->{index} } = 1 for @match;
-    }
+    } ## end foreach my $token ( @{ $opt...})
+
     # Other files test code the core tests share: a run of any of them runs the whole core too (D9).
     if ( grep { $picked{ $_->{index} } && $_->{area} ne 'core' } @all ) {
         $picked{ $_->{index} } = 1 for grep { $_->{area} eq 'core' } @all;
@@ -607,7 +616,7 @@ sub select_tests
         AAPP::Logger::print_msg( 'ERROR', "No tests selected: no contract names a $TEST_DIR/ file of this selection." );
     }
     return @selected;
-}
+} ## end sub select_tests
 
 # Usage     : if ( module_matches('plan/done', 'plan') ) { ... }
 # Purpose   : Whether a selector names a test file: its name compared loosely (squash), or the folder
@@ -684,7 +693,7 @@ sub run_tests
     }
     $jobs //= $self->default_jobs();
     $jobs = @modules if $jobs > @modules;
-    my @actions = needed_actions(@tests);
+    my @actions      = needed_actions(@tests);
     my @action_pools = map { @{ $ACTIONS{$_}{pools} } } @actions;
     $self->build_prepared( @modules, @action_pools ? { key => 'actions', pools => \@action_pools } : () ) or return RETURN_FAIL;
 
@@ -700,25 +709,26 @@ sub run_tests
     print "$RULE\n";
 
     my %queue = ( core => [ grep { is_core($_) } @modules ], rest => [ grep { !is_core($_) } @modules ] );
-    my ( %running, @rows, @failed );
+    my ( %running, %row_for, $actions_row, @failed );
     my %count = ( pass => 0, fail => 0, skip => 0 );
     my ( $modules_passed, $stop ) = ( 0, 0 );
+
     # The actions the checks need run once, on a worker of their own beside the files' workers.
     my $actions_pid = @actions ? $self->start_actions( \@actions ) : undef;
     if ( @actions && !defined $actions_pid ) {
-        $stop = 1;
-        push @rows, '  FAIL  actions                      cannot start the action worker';
+        $stop        = 1;
+        $actions_row = '  FAIL  actions                      cannot start the action worker';
     }
     while ( @{ $queue{core} } || @{ $queue{rest} } || %running || $actions_pid ) {
         while ( !$stop ) {
             my %busy = ( core => scalar( grep { is_core($_) } values %running ) );
             $busy{rest} = keys(%running) - $busy{core};
-            my $lane = next_lane( \%queue, \%busy, $jobs ) // last;
+            my $lane   = next_lane( \%queue, \%busy, $jobs ) // last;
             my $module = shift @{ $queue{$lane} };
             my $pid    = $self->start_worker( $module, $opt );
             if ( !defined $pid ) {
                 $stop = 1;
-                push @rows, sprintf( '  FAIL  %-28s cannot start a worker', $module->{key} );
+                $row_for{ $module->{key} } = sprintf( '  FAIL  %-28s cannot start a worker', $module->{key} );
                 last;
             }
             $running{$pid} = $module;
@@ -730,9 +740,8 @@ sub run_tests
             delete $self->{live}{$pid};
             kill 'KILL', -$pid;
             undef $actions_pid;
-            my $row = $self->actions_row( scalar(@actions), $status );
-            push @rows, $row;
-            print "$row\n" if $opt->{quiet};
+            $actions_row = $self->actions_row( scalar(@actions), $status );
+            print "$actions_row\n" if $opt->{quiet};
             next;
         }
         next if $pid <= 0 || !$running{$pid};
@@ -750,10 +759,13 @@ sub run_tests
         }
         $count{$_} += $n{$_} for keys %n;
         my $ok  = !$n{fail} && !$result->{error};
-        my $row = sprintf( '  %-4s  %-28s (%d passed, %d failed, %d skipped) [%.1fs]', $ok ? 'ok' : 'FAIL', $module->{key},
-            $n{pass}, $n{fail}, $n{skip}, $result->{secs} // 0 );
+        my $row = sprintf(
+            '  %-4s  %-28s (%d passed, %d failed, %d skipped) [%.1fs]',
+            $ok ? 'ok' : 'FAIL',
+            $module->{key}, $n{pass}, $n{fail}, $n{skip}, $result->{secs} // 0
+        );
         $row .= " - $result->{error}" if $result->{error};
-        push @rows, $row;
+        $row_for{ $module->{key} } = $row;
         print "$row\n" if $opt->{quiet};
         if ($ok) {
             $modules_passed++;
@@ -761,7 +773,7 @@ sub run_tests
             $stop = 1;
             AAPP::Logger::print_msg( 'NOTICE', 'Bail: no further file starts after this failure; running ones finish.' );
         }
-    }
+    } ## end while ( @{ $queue{core} }...)
 
     my @cpu1 = times();
     my $cpu  = 0;
@@ -773,11 +785,15 @@ sub run_tests
         scalar(@modules), $count{pass}, $count{fail}, $count{skip}, $wall, $cpu;
     print "$RULE\n";
     if ( !$opt->{quiet} ) {
-        print "$_\n" for @rows;
+        for my $m (@modules) {
+            print "$row_for{$m->{key}}\n" if defined $row_for{ $m->{key} };
+        }
+        print "$actions_row\n" if defined $actions_row;
     }
     if (@failed) {
         print "  Failed tests:\n";
         foreach my $r ( sort { $a->{index} <=> $b->{index} } @failed ) {
+
             # Under a TAP plan the recap is comments: a second 'not ok N' would count twice.
             print $self->{tap} ? tap_line($r) =~ s/^/# /gmr : tap_line($r);
         }
@@ -789,7 +805,7 @@ sub run_tests
     }
     AAPP::Logger::print_msg( 'ERROR', sprintf( '%d test(s) failed in %d file(s).', $count{fail}, @modules - $modules_passed ) );
     return RETURN_FAIL;
-}
+} ## end sub run_tests
 
 # Usage     : $tests->build_prepared(@modules) or return RETURN_FAIL
 # Purpose   : Before the workers start: builds the prepared repository once, in the sandbox's
@@ -799,7 +815,7 @@ sub run_tests
 sub build_prepared
 {
     my ( $self, @modules ) = @_;
-    my @pools = pools_for(@modules) or return 1;
+    my @pools   = pools_for(@modules) or return 1;
     my $root    = "$self->{sandbox}/$PREPARED_DIR_NAME";
     my $scratch = "$self->{sandbox}/run";
     File::Path::make_path( $root, $scratch );
@@ -820,7 +836,7 @@ sub build_prepared
 sub prepared_repo
 {
     my ($self) = @_;
-    return "$self->{dir}/repo" if $self->{in_actions};
+    return "$self->{dir}/repo"                                                             if $self->{in_actions};
     die where() . ": a check reads its actions' snapshots (\%NEEDS), not the repository\n" if $self->{test}{needs_file};
     my $key = $self->{test}{key} // '';
     die where() . ": $key has no prepared repository: list its pools in \%AAPP::Tests::POOLS\n" if !$POOLS{$key};
@@ -835,13 +851,13 @@ sub run_workers
 {
     my ( $self, $opt ) = @_;
     return ( RETURN_OK, $opt->{jobs}, 'jobs' ) if defined $opt->{jobs};
-    my $set = $self->read_settings() // return (RETURN_FAIL);
-    my $mode = $set->{mode} // DEFAULT_TEST_MODE;
+    my $set  = $self->read_settings() // return (RETURN_FAIL);
+    my $mode = $set->{mode}           // DEFAULT_TEST_MODE;
     if ( !grep { $_ eq $mode } @TEST_MODES ) {
         AAPP::Logger::print_msg( 'ERROR', TEST_MODE_KEY . " is '$mode'; it must be one of: @TEST_MODES." );
         return (RETURN_FAIL);
     }
-    return ( RETURN_OK, 1, $mode ) if $mode eq 'linear';
+    return ( RETURN_OK, 1,               $mode ) if $mode eq 'linear';
     return ( RETURN_OK, $set->{workers}, $mode );
 }
 
@@ -877,7 +893,7 @@ sub read_settings
     my $r = eval { Storable::retrieve($file) } // {};
     unlink($file);
     return $r->{ok} ? $r : undef;
-}
+} ## end sub read_settings
 
 # Usage     : my $yes = is_core($module)
 # Purpose   : Whether a test module is one of the core files (t/core/).
@@ -926,7 +942,7 @@ sub tap_line
     my $text  = "not ok $r->{index} - $r->{desc} ($where) (Error: $first)\n";
     $text .= join( '', map { "      $_\n" } @lines );
     return $text;
-}
+} ## end sub tap_line
 
 # Usage     : my $pid = $tests->start_worker($module, $opt)
 # Purpose   : Forks the worker that runs one module's tests in its own process group; its results go
@@ -950,11 +966,12 @@ sub start_worker
         Storable::nstore( $result, $file );
         POSIX::_exit(0);
     }
+
     # Set by both sides, so the group exists before either uses it; the second call may find it set.
     POSIX::setpgid( $pid, $pid );
     $self->{live}{$pid} = 1;
     return $pid;
-}
+} ## end sub start_worker
 
 # Usage     : my $pid = $tests->start_actions(\@ids)
 # Purpose   : Forks the action worker in its own process group: it runs the given actions (run_actions),
@@ -981,7 +998,7 @@ sub start_actions
     POSIX::setpgid( $pid, $pid );
     $self->{live}{$pid} = 1;
     return $pid;
-}
+} ## end sub start_actions
 
 # Usage     : my $summary = $tests->run_actions(\@ids)
 # Purpose   : The action worker's work: on one copy of the run's prepared repository, runs each action
@@ -1010,7 +1027,8 @@ sub run_actions
         if ( !defined $error && !-f $snap ) {
             my $r = $self->run_isolated( sub { $_[0]{action_lock} = 1; $_[0]->replay( $id, {} ); 1 }, $copy, "$work/scratch", TEST_WATCHDOG_SECONDS );
             if ( $r->{status} ne 'pass' && !-f $snap ) {
-                write_snapshot( $snap, AAPP::JSON::json_obj( id => AAPP::JSON::json_str($id), failed => AAPP::JSON::json_str( ( split( /\n/, $r->{error} // 'failed' ) )[0] ) ) );
+                write_snapshot( $snap,
+                    AAPP::JSON::json_obj( id => AAPP::JSON::json_str($id), failed => AAPP::JSON::json_str( ( split( /\n/, $r->{error} // 'failed' ) )[0] ) ) );
             }
         } elsif ( defined $error ) {
             write_snapshot( $snap, AAPP::JSON::json_obj( id => AAPP::JSON::json_str($id), failed => AAPP::JSON::json_str($error) ) );
@@ -1020,7 +1038,7 @@ sub run_actions
     }
     write_text( "$dir/$ACTIONS_DONE", '' );
     return { secs => Time::HiRes::time() - $t0, ran => scalar( @{$ids} ), failed => \@failed };
-}
+} ## end sub run_actions
 
 # Usage     : my $row = $tests->actions_row($count, $wait_status)
 # Purpose   : The summary row of the action worker, from its summary file.
@@ -1032,11 +1050,16 @@ sub actions_row
     if ( !-f $file ) {
         return sprintf( '  FAIL  %-28s the worker ended (%s) without results', 'actions', wait_text($status) );
     }
-    my $r = Storable::retrieve($file);
+    my $r      = Storable::retrieve($file);
     my @failed = @{ $r->{failed} };
-    return sprintf( '  %-4s  %-28s (%d run, %d failed%s) [%.1fs]', @failed ? 'FAIL' : 'ok', 'actions', $r->{ran} - @failed, scalar(@failed),
-        @failed ? ': ' . join( ' ', @failed ) : '', $r->{secs} );
-}
+    return sprintf(
+        '  %-4s  %-28s (%d run, %d failed%s) [%.1fs]',
+        @failed ? 'FAIL' : 'ok',
+        'actions',       $r->{ran} - @failed,
+        scalar(@failed), @failed ? ': ' . join( ' ', @failed ) : '',
+        $r->{secs}
+    );
+} ## end sub actions_row
 
 # Usage     : my $result = $tests->worker_result($module, $wait_status)
 # Purpose   : Reads a finished worker's results; a worker that left none fails each of its tests.
@@ -1120,13 +1143,13 @@ sub run_module
         my $r = $self->run_isolated( $package->can( $test->{name} ), $dir, "$base/scratch", $timeout );
         push @results, result_of( $test, $r->{status}, error => $r->{error}, reason => $r->{reason} );
         File::Path::remove_tree($dir) if !$pooled;
-        last if $opt->{bail} && $r->{status} eq 'fail';
-    }
+        last                          if $opt->{bail} && $r->{status} eq 'fail';
+    } ## end foreach my $test ( @{ $module...})
     if ( $self->{shared_sandbox} ) {
         $self->remove_sandbox();
     }
     return { secs => Time::HiRes::time() - $t0, tests => \@results };
-}
+} ## end sub run_module
 
 # Usage     : my $seconds = test_timeout($package, 'test_name')
 # Purpose   : A test's watchdog: the module's %TIMEOUT entry, else the harness default.
@@ -1157,14 +1180,15 @@ sub run_isolated
         POSIX::setpgid( 0, 0 );
         @AAPP::Runner::cleanups = ();
         $SIG{$_} = 'DEFAULT' for qw(INT TERM HUP ALRM);
-        open( STDIN,  '<', File::Spec->devnull() ) or POSIX::_exit(126);
-        open( STDOUT, '>', $output_file )          or POSIX::_exit(126);
-        open( STDERR, '>&', \*STDOUT )             or POSIX::_exit(126);
+        open( STDIN,  '<',  File::Spec->devnull() ) or POSIX::_exit(126);
+        open( STDOUT, '>',  $output_file )          or POSIX::_exit(126);
+        open( STDERR, '>&', \*STDOUT )              or POSIX::_exit(126);
         STDOUT->autoflush(1);
         STDERR->autoflush(1);
         $self->{dir}     = $dir;
         $self->{scratch} = $scratch;
         my %r;
+
         if ( !chdir($dir) ) {
             %r = ( status => 'fail', error => "cannot enter $dir: $!" );
         } else {
@@ -1182,7 +1206,7 @@ sub run_isolated
         }
         Storable::nstore( \%r, $result_file );
         exit 0;
-    }
+    } ## end if ( $pid == 0 )
     POSIX::setpgid( $pid, $pid );
     $self->{live}{$pid} = 1;
     my $timed_out = 0;
@@ -1212,7 +1236,7 @@ sub run_isolated
         $r->{error} .= "\noutput:\n" . join( "\n", @lines );
     }
     return $r;
-}
+} ## end sub run_isolated
 
 # Usage     : $tests->stop_live()
 # Purpose   : Stops the process group of every running worker or test: TERM, up to TEST_STOP_GRACE_SECONDS
@@ -1234,7 +1258,7 @@ sub stop_live
     kill 'KILL', -$_ for @pids;
     $self->{live} = {};
     return 1;
-}
+} ## end sub stop_live
 
 # Usage     : $tests->make_sandbox() or return RETURN_ERROR
 # Purpose   : One disposable home with an installed kit (HOME/.local/bin/aapp, HOME/.local/share/aapp-kit)
@@ -1260,7 +1284,7 @@ sub make_sandbox
         "[user]\n\tname = $name\n\temail = $email\n[commit]\n\tgpgsign = false\n[tag]\n\tgpgsign = false\n[init]\n\tdefaultBranch = $branch\n" );
     my $installed = eval {
         File::Copy::copy( "$self->{kit}/aapp", "$bin/aapp" ) or die "cannot copy aapp: $!\n";
-        chmod( 0755, "$bin/aapp" ) or die "cannot make aapp executable: $!\n";
+        chmod( 0755, "$bin/aapp" )                           or die "cannot make aapp executable: $!\n";
         copy_tree( "$self->{kit}/$_", "$share/aapp-kit/$_" ) for @KIT_PARTS;
         1;
     };
@@ -1273,6 +1297,7 @@ sub make_sandbox
     }
     delete @ENV{@ENV_DROP_NAMES};
     my @path = grep { $_ ne '' && !-x "$_/aapp" } split( /:/, $ENV{PATH} // '' );
+
     # The perl running the tests comes first, so a 'perl' a test starts is that one, not a version
     # manager's shim (a shell script starting dozens of processes per run).
     my $perl_dir = File::Basename::dirname($^X);
@@ -1284,12 +1309,13 @@ sub make_sandbox
     $ENV{GIT_CONFIG_NOSYSTEM} = 1;
     $ENV{PATH}                = join( ':', $bin, @path );
     my $found = which('aapp') // '';
+
     if ( $found ne "$bin/aapp" ) {
         AAPP::Logger::print_msg( 'ERROR', "aapp resolves to '$found', not the sandbox's $bin/aapp; nothing was run." );
         return 0;
     }
     return 1;
-}
+} ## end sub make_sandbox
 
 # Usage     : $tests->remove_sandbox()
 # Purpose   : Removes the current sandbox (in the process that made it) and returns to the shared one.
@@ -1390,7 +1416,8 @@ sub pointer_files
     File::Find::find(
         {
             no_chdir => 1,
-            wanted   => sub {
+            wanted   => sub
+            {
                 my $name = $_;
                 my $base = File::Basename::basename($name);
                 if ( $base eq '.git' && -d $name ) {
@@ -1404,7 +1431,7 @@ sub pointer_files
         $root
     );
     return @files;
-}
+} ## end sub pointer_files
 
 # Usage     : copy_tree($from, $to)
 # Purpose   : Copies a directory tree, keeping file modes and symbolic links as links.
@@ -1416,7 +1443,8 @@ sub copy_tree
     File::Find::find(
         {
             no_chdir => 1,
-            wanted   => sub {
+            wanted   => sub
+            {
                 my $src = $File::Find::name;
                 return if $src eq $from;
                 my $dst = $to . substr( $src, length($from) );
@@ -1425,7 +1453,7 @@ sub copy_tree
                 } elsif ( -d $src ) {
                     mkdir($dst) or die "cannot make $dst: $!\n";
                 } else {
-                    File::Copy::copy( $src, $dst ) or die "cannot copy $src: $!\n";
+                    File::Copy::copy( $src, $dst )               or die "cannot copy $src: $!\n";
                     chmod( ( stat($src) )[2] & oct(7777), $dst ) or die "cannot set the mode of $dst: $!\n";
                 }
             },
@@ -1433,7 +1461,7 @@ sub copy_tree
         $from
     );
     return 1;
-}
+} ## end sub copy_tree
 
 # Usage     : if (json_holds($json, '"kind": "message"')) { ... }
 # Purpose   : Whether JSON text holds a fragment, pretty or compact: both are compared without the space
@@ -1452,7 +1480,8 @@ sub read_text
 {
     my ($file) = @_;
     open( my $fh, '<:raw', $file ) or return '';
-    my $bytes = do { local $/; <$fh> } // '';
+    my $bytes = do { local $/; <$fh> }
+        // '';
     close($fh);
     return Encode::decode( 'UTF-8', $bytes );
 }
@@ -1502,6 +1531,7 @@ sub run_cmd
     my $marks = $self->log_marks();
     my $pid   = fork();
     die where() . ": cannot fork for '$cmd[0]': $!\n" if !defined $pid;
+
     if ( $pid == 0 ) {
         open( STDIN,  '<', $in )  or POSIX::_exit(126);
         open( STDOUT, '>', $out ) or POSIX::_exit(126);
@@ -1512,11 +1542,11 @@ sub run_cmd
     }
     waitpid( $pid, 0 );
     my $status = $?;
-    my %r = ( exit => $status & 127 ? 128 + ( $status & 127 ) : $status >> 8, out => read_text($out), err => read_text($err) );
+    my %r      = ( exit => $status & 127 ? 128 + ( $status & 127 ) : $status >> 8, out => read_text($out), err => read_text($err) );
     unlink( $in, $out, $err );
     @r{qw(events log_lines)} = $self->log_slice( $marks, [] );
     return \%r;
-}
+} ## end sub run_cmd
 
 # Usage     : my $path = $self->enable_log($dir)
 # Purpose   : Turns the kit's log on in the repository at $dir (aapp.perlLogFile = $LOG_FILE_NAME, in its
@@ -1555,7 +1585,7 @@ sub common_dir_of
         return if $at eq '/';
         $at = File::Basename::dirname($at);
     }
-}
+} ## end sub common_dir_of
 
 # Usage     : my @paths = $self->log_paths()
 # Purpose   : The logs a call is sliced against: the log of the repository holding the working
@@ -1564,7 +1594,7 @@ sub common_dir_of
 sub log_paths
 {
     my ($self) = @_;
-    my @paths = @{ $self->{logs} // [] };
+    my @paths  = @{ $self->{logs} // [] };
     my $common = common_dir_of('.');
     unshift @paths, "$common/$LOG_FILE_NAME" if defined $common;
     my %seen;
@@ -1591,9 +1621,10 @@ sub log_slice
     my ( @events, @lines, %seen );
     foreach my $path ( sort keys %{$marks} ) {
         next if !-f $path;
-        open( my $fh, '<:raw', $path ) or die where() . ": cannot read $path: $!\n";
+        open( my $fh, '<:raw', $path )         or die where() . ": cannot read $path: $!\n";
         seek( $fh, $marks->{$path}, SEEK_SET ) or die where() . ": cannot seek in $path: $!\n";
-        my $bytes = do { local $/; <$fh> } // '';
+        my $bytes = do { local $/; <$fh> }
+            // '';
         close($fh);
         foreach my $line ( split( /\n/, Encode::decode( 'UTF-8', $bytes ) ) ) {
             push @lines, $line;
@@ -1603,10 +1634,10 @@ sub log_slice
             $seen{"$event->{pid}:$event->{seq}"} = 1;
             push @events, $event;
         }
-    }
+    } ## end foreach my $path ( sort keys...)
     push @events, grep { !$seen{"$_->{pid}:$_->{seq}"} } @{$memory};
     return ( \@events, \@lines );
-}
+} ## end sub log_slice
 
 # Usage     : my $env = $self->verb_env()
 # Purpose   : What the dispatcher exports for a verb of the sandbox's installed kit (its base, lib and
@@ -1615,7 +1646,7 @@ sub log_slice
 # Returns   : Hash ref of environment variables.
 sub verb_env
 {
-    my ($self) = @_;
+    my ($self)  = @_;
     my $base    = ( $ENV{XDG_DATA_HOME} // '' ) . '/' . KIT_DIR_NAME;
     my $aapp    = which('aapp') // "$self->{kit}/aapp";
     my $version = read_text("$self->{kit}/aapp") =~ /^AAPP_VERSION="([^"]*)"$/m ? $1 : '';
@@ -1653,15 +1684,15 @@ sub verb_call
     if ( my $word = AAPP::Runner::Plan::short_form($verb) ) {
         ( $verb, @args ) = ( 'plan', $word, @args );
     }
-    my $module = $verb =~ /^[a-z][a-z0-9-]*$/ ? 'AAPP::Runner::' . join( '', map {ucfirst} split( /-/, $verb ) ) : '';
+    my $module = $verb =~ /^[a-z][a-z0-9-]*$/ ? 'AAPP::Runner::' . join( '', map { ucfirst } split( /-/, $verb ) ) : '';
     my $found  = $module ne '' && grep { -f "$_/" . ( $module =~ s{::}{/}gr ) . '.pm' } @INC;
     die where() . ": verb_call: unknown verb '$verb': no module of AAPP::Runner\n" if !$found;
-    my $r = $self->perl_call( { %$opt, env => $self->verb_env() }, $module, 'run', $module, @args );
+    my $r  = $self->perl_call( { %$opt, env => $self->verb_env() }, $module, 'run', $module, @args );
     my $rc = $r->{ret}[0];
     die where() . ": verb_call: $module->run returned an undeclared value\n" if !defined $rc || !exists $EXIT_FOR{$rc};
     $r->{exit} = $EXIT_FOR{$rc};
     return $r;
-}
+} ## end sub verb_call
 
 # Usage     : my $r = $self->ok_cmd(@command)
 # Purpose   : Runs a command that must succeed; dies naming the test line, the command, its exit and output.
@@ -1737,6 +1768,7 @@ sub event_or_die
     my ( $self, $r, $command, $event, %want ) = @_;
     my @hits = grep { $_->{command} eq $command && $_->{event} eq $event } @{ $r->{events} // [] };
     die where() . ": no event $command.$event\n" . events_text($r) if !@hits;
+
     # A call may record several such events (a plugin's step, then a hook): the last one that holds
     # every field wanted is the one; when none does, the last one's first mismatch is named.
     foreach my $hit ( reverse @hits ) {
@@ -1749,7 +1781,7 @@ sub event_or_die
         die where() . ": event $command.$event: data '$key' $why\n" . events_text($r) if defined $why;
     }
     return $data;
-}
+} ## end sub event_or_die
 
 # Usage     : $self->no_event_or_die($r, 'commits', 'plans')
 # Purpose   : Dies naming the test line and the event's data when the call recorded an event with that
@@ -1771,7 +1803,7 @@ sub log_match_or_die
 {
     my ( $self, $r, $tag, $re, $label ) = @_;
     my @lines = @{ $r->{log_lines} // [] };
-    return 1 if grep { /^.*? \[\Q$tag\E\] (.*)$/ && $1 =~ $re } @lines;
+    return 1                                       if grep { /^.*? \[\Q$tag\E\] (.*)$/ && $1 =~ $re } @lines;
     splice( @lines, 0, @lines - TEST_RECAP_LINES ) if @lines > TEST_RECAP_LINES;
     my $text = @lines ? join( '', map { "  $_\n" } @lines ) : "  (none)\n";
     die where() . ": $label: no [$tag] line matches $re\nlog lines:\n$text";
@@ -1785,7 +1817,7 @@ sub data_mismatch
     my ( $got, $want ) = @_;
     my $shown = defined $got ? ( ref($got) && ref($got) ne 'AAPP::JSON::Boolean' ? AAPP::JSON::encode($got) : "$got" ) : '(undef)';
     if ( ref($want) eq 'ARRAY' ) {
-        return "is [$shown], not a list" if ref($got) ne 'ARRAY';
+        return "is [$shown], not a list"                                                       if ref($got) ne 'ARRAY';
         return "has " . scalar( @{$got} ) . ' items, want ' . scalar( @{$want} ) . " [$shown]" if @{$got} != @{$want};
         foreach my $i ( 0 .. $#{$want} ) {
             my $why = data_mismatch( $got->[$i], $want->[$i] );
@@ -1800,7 +1832,7 @@ sub data_mismatch
     }
     return "want [$want] got [$shown]" if "$got" ne $want;
     return;
-}
+} ## end sub data_mismatch
 
 # Usage     : my $text = events_text($r)
 # Purpose   : A call's events for a failure message, one 'command.event data' line each, at most
@@ -1810,7 +1842,7 @@ sub events_text
 {
     my ($r) = @_;
     my @events = @{ $r->{events} // [] };
-    return "recorded events: (none)\n" if !@events;
+    return "recorded events: (none)\n"               if !@events;
     splice( @events, 0, @events - TEST_RECAP_LINES ) if @events > TEST_RECAP_LINES;
     return "recorded events:\n" . join( '', map { "  $_->{command}.$_->{event} " . AAPP::JSON::encode( $_->{data} ) . "\n" } @events );
 }
@@ -1825,12 +1857,12 @@ sub register_action
 {
     my ( $id, %spec ) = @_;
     my $what = 'register_action(' . ( $id // '' ) . ')';
-    die "$what: an action id is A<nnn>\n"                       if !defined $id || $id !~ /^A[0-9]{3,}$/;
-    die "$what: already registered\n"                           if exists $ACTIONS{$id};
-    die "$what: epoch must be one of @EPOCHS\n"                 if !defined $spec{epoch} || !grep { $_ eq $spec{epoch} } @EPOCHS;
-    die "$what: code must be a sub\n"                           if ref( $spec{code} ) ne 'CODE';
-    die "$what: depends must be a list of action ids\n"         if defined $spec{depends} && ref( $spec{depends} ) ne 'ARRAY';
-    die "$what: pools must be a list of pool letters\n"         if defined $spec{pools} && ref( $spec{pools} ) ne 'ARRAY';
+    die "$what: an action id is A<nnn>\n"               if !defined $id || $id !~ /^A[0-9]{3,}$/;
+    die "$what: already registered\n"                   if exists $ACTIONS{$id};
+    die "$what: epoch must be one of @EPOCHS\n"         if !defined $spec{epoch} || !grep { $_ eq $spec{epoch} } @EPOCHS;
+    die "$what: code must be a sub\n"                   if ref( $spec{code} ) ne 'CODE';
+    die "$what: depends must be a list of action ids\n" if defined $spec{depends} && ref( $spec{depends} ) ne 'ARRAY';
+    die "$what: pools must be a list of pool letters\n" if defined $spec{pools}   && ref( $spec{pools} ) ne 'ARRAY';
     die "$what: unknown key(s) " . join( ', ', sort grep { !/^(?:epoch|depends|code|pools)$/ } keys %spec ) . "\n"
         if grep { !/^(?:epoch|depends|code|pools)$/ } keys %spec;
     $ACTIONS{$id} = { epoch => $spec{epoch}, depends => [ @{ $spec{depends} // [] } ], code => $spec{code}, pools => [ @{ $spec{pools} // [] } ] };
@@ -1853,9 +1885,9 @@ sub action
     return $self->replay( $id, {} ) if $self->{action_lock};
     my $dir = $self->state_dir();
     open( my $lock, '>>', "$dir/.lock" ) or die where() . ": cannot open the action lock in $dir: $!\n";
-    flock( $lock, LOCK_EX ) or die where() . ": cannot take the action lock in $dir: $!\n";
+    flock( $lock, LOCK_EX )              or die where() . ": cannot take the action lock in $dir: $!\n";
     local $self->{action_lock} = 1;
-    my $r = eval { $self->replay( $id, {} ) };
+    my $r     = eval { $self->replay( $id, {} ) };
     my $error = $@;
     close($lock);
     die $error if $error;
@@ -1877,7 +1909,7 @@ sub await_action
     die where() . ": action $id was not run: the action worker ended without its snapshot\n" if !-f $file;
     my ( $rc, $data, $why ) = AAPP::JSON::decode_file($file);
     die where() . ": action $id: cannot read its snapshot $file: $why\n" if $rc != RETURN_OK;
-    die where() . ": action $id failed: $data->{failed}\n" if defined $data->{failed};
+    die where() . ": action $id failed: $data->{failed}\n"               if defined $data->{failed};
     return $data;
 }
 
@@ -1939,11 +1971,11 @@ sub replay
     if ( -f $file ) {
         my ( $rc, $data, $why ) = AAPP::JSON::decode_file($file);
         die where() . ": action $id: cannot read its snapshot $file: $why\n" if $rc != RETURN_OK;
-        die "action $id failed earlier: $data->{failed}\n" if defined $data->{failed};
+        die "action $id failed earlier: $data->{failed}\n"                   if defined $data->{failed};
         return $data;
     }
     return $self->run_action( $id, $spec->{code} );
-}
+} ## end sub replay
 
 # Usage     : my $r = $self->run_action('A010', sub { my ($self) = @_; return $self->lib_call(...) })
 # Purpose   : Runs an action's code and writes its snapshot <state_dir>/<id>.json. The code returns a
@@ -1955,9 +1987,9 @@ sub run_action
 {
     my ( $self, $id, $code ) = @_;
     local $self->{action_id} = $id;
-    my $r = eval { $code->($self) };
+    my $r     = eval { $code->($self) };
     my $error = $@ ne '' ? $@ =~ s/\s+$//r : action_result_error( $id, $r );
-    my $file = $self->state_dir() . "/$id.json";
+    my $file  = $self->state_dir() . "/$id.json";
     if ( $error ne '' ) {
         write_snapshot( $file, AAPP::JSON::json_obj( id => AAPP::JSON::json_str($id), failed => AAPP::JSON::json_str($error) ) );
         die "$error\n";
@@ -1975,7 +2007,7 @@ sub run_action
     push @parts, facts => AAPP::JSON::encode( $r->{facts} ) if exists $r->{facts};
     write_snapshot( $file, AAPP::JSON::json_obj(@parts) );
     return $r;
-}
+} ## end sub run_action
 
 # Usage     : my $error = action_result_error($id, $r)
 # Purpose   : run_action's check of what an action's code returned: a call result (exit) or named call
@@ -2066,17 +2098,21 @@ sub perl_call
     my $pid   = fork();
     die where() . ": cannot fork for ${package}::$function: $!\n" if !defined $pid;
     if ( $pid == 0 ) {
-        open( STDIN,  '<:encoding(UTF-8)', $in ) or POSIX::_exit(126);
-        open( STDOUT, '>', $out )                or POSIX::_exit(126);
-        open( STDERR, '>', $err )                or POSIX::_exit(126);
+        open( STDIN,  '<:encoding(UTF-8)', $in )  or POSIX::_exit(126);
+        open( STDOUT, '>',                 $out ) or POSIX::_exit(126);
+        open( STDERR, '>',                 $err ) or POSIX::_exit(126);
         binmode( $_, ':encoding(UTF-8)' ) for \*STDOUT, \*STDERR;
         my %r;
         AAPP::Logger::clear_events();
+        $AAPP::Logger::quiet = 0;
+
         # A new aapp run starts with no cache: what the calling process read (paths, settings, files) is dropped.
-        %AAPP::Paths::paths = ();
-        AAPP::Git::forget() if defined &AAPP::Git::forget;
+        %AAPP::Paths::paths      = ();
+        %AAPP::Paths::held_locks = ();
+        AAPP::Git::forget()   if defined &AAPP::Git::forget;
         AAPP::Config::reset() if defined &AAPP::Config::reset;
-        %AAPP::State::files = ();
+        %AAPP::State::files                 = ();
+        %AAPP::Adoption::init_files_changed = ();
         my $done = eval {
             if ( $opt->{env} ) {
                 @ENV{ keys %{ $opt->{env} } } = values %{ $opt->{env} };
@@ -2095,17 +2131,17 @@ sub perl_call
         STDERR->flush();
         Storable::nstore( \%r, $ret );
         exit 0;
-    }
+    } ## end if ( $pid == 0 )
     waitpid( $pid, 0 );
     my $status = $?;
-    my %r = ( exit => $status & 127 ? 128 + ( $status & 127 ) : $status >> 8, out => read_text($out), err => read_text($err), ret => [] );
-    my $got = -f $ret ? Storable::retrieve($ret) : {};
+    my %r      = ( exit => $status & 127 ? 128 + ( $status & 127 ) : $status >> 8, out => read_text($out), err => read_text($err), ret => [] );
+    my $got    = -f $ret ? Storable::retrieve($ret) : {};
     unlink( $in, $out, $err, $ret );
     die where() . ": ${package}::$function died: $got->{died}" if defined $got->{died};
     $r{ret} = $got->{ret} // [];
     @r{qw(events log_lines)} = $self->log_slice( $marks, $got->{events} // [] );
     return \%r;
-}
+} ## end sub perl_call
 
 # Usage     : $self->init_repo()
 # Purpose   : A fixture step: an empty git repository in the current directory.
@@ -2137,6 +2173,96 @@ sub commit_in
     $self->git_or_die( "commit_in stage $file", AAPP::Git::Index::stage( [$file], { dir => $wt } ) );
     return $self->git_or_die( "commit_in commit $file", AAPP::Git::Index::commit( $message, { dir => $wt, hooks => 0 } ) );
 }
+
+# Usage     : $self->hookless([$dir])
+# Purpose   : Turns off git hooks in a test repository by setting core.hooksPath to the null device;
+#             linked worktrees share the repository config.
+# Returns   : 1; dies when git config fails.
+sub hookless
+{
+    my ( $self, $dir ) = @_;
+    $self->git_or_die( 'hookless', AAPP::Git::Config::config_set( 'core.hooksPath', File::Spec->devnull(), { dir => $dir } ) );
+    return 1;
+}
+
+# Usage     : my $r = $self->commit_with_hooks({ msg => $m, paths => [...], amend => 0, env => {...}, config => {...}, dir => $wt })
+# Purpose   : Runs PreCommit, CommitMsg, git commit (hooks off), PostCommit, and (for amend) PostRewrite
+#             in-process through perl_call (hooks compiled once in the parent).
+# Returns   : { exit, out, err, phase, sha, events, log_lines }.
+sub commit_with_hooks
+{
+    my ( $self, $opt ) = @_;
+    require AAPP::Hooks::PreCommit;
+    require AAPP::Hooks::CommitMsg;
+    require AAPP::Hooks::PostCommit;
+    require AAPP::Hooks::PostRewrite;
+    require AAPP::Git::Refs;
+
+    my $dir    = $opt->{dir};
+    my $gitopt = defined $dir ? { dir => $dir } : {};
+    if ( $opt->{paths} && @{ $opt->{paths} } ) {
+        $self->git_or_die( 'commit_with_hooks stage', AAPP::Git::Index::stage( $opt->{paths}, $gitopt ) );
+    }
+    my $old_sha = $opt->{amend} ? ( AAPP::Git::Refs::rev( 'HEAD', $gitopt ) )[1] : '';
+
+    my $call_opt = { env => $opt->{env}, config => $opt->{config} };
+    my $pc       = $self->perl_call( $call_opt, 'AAPP::Hooks::PreCommit', 'run', 'AAPP::Hooks::PreCommit' );
+    my $pc_rc    = $pc->{ret}[0] // 1;
+    if ( $pc_rc != 0 ) {
+        return { exit => $pc_rc, out => $pc->{out}, err => $pc->{err}, phase => 'pre-commit', events => $pc->{events}, log_lines => $pc->{log_lines} };
+    }
+
+    my $msg      = $opt->{msg} // '';
+    my $msg_file = "$self->{scratch}/commit_msg.$$." . ( ++$self->{counter} );
+    write_text( $msg_file, $msg );
+    my $cm    = $self->perl_call( $call_opt, 'AAPP::Hooks::CommitMsg', 'run', 'AAPP::Hooks::CommitMsg', $msg_file );
+    my $cm_rc = $cm->{ret}[0] // 1;
+    unlink($msg_file);
+    my $out = $pc->{out} . $cm->{out};
+    my $err = $pc->{err} . $cm->{err};
+
+    if ( $cm_rc != 0 ) {
+        return {
+            exit      => $cm_rc,
+            out       => $out,
+            err       => $err,
+            phase     => 'commit-msg',
+            events    => [ @{ $pc->{events} },    @{ $cm->{events} } ],
+            log_lines => [ @{ $pc->{log_lines} }, @{ $cm->{log_lines} } ]
+        };
+    }
+
+    my ( $ok, $sha ) = AAPP::Git::Index::commit( $msg, { amend => $opt->{amend}, hooks => 0, ( defined $dir ? ( dir => $dir ) : () ) } );
+    if ( $ok != RETURN_OK ) {
+        return {
+            exit      => 1,
+            out       => $out,
+            err       => $err . AAPP::Git::last_error() . "\n",
+            phase     => 'commit',
+            events    => [ @{ $pc->{events} },    @{ $cm->{events} } ],
+            log_lines => [ @{ $pc->{log_lines} }, @{ $cm->{log_lines} } ]
+        };
+    }
+
+    my $post = $self->perl_call( $call_opt, 'AAPP::Hooks::PostCommit', 'run', 'AAPP::Hooks::PostCommit' );
+    $out .= $post->{out};
+    $err .= $post->{err};
+    my @events = ( @{ $pc->{events} },    @{ $cm->{events} },    @{ $post->{events} } );
+    my @lines  = ( @{ $pc->{log_lines} }, @{ $cm->{log_lines} }, @{ $post->{log_lines} } );
+    my $rc     = $post->{ret}[0] // 0;
+
+    if ( $opt->{amend} && $old_sha ne '' && $rc == 0 ) {
+        my ( undef, $new_sha ) = AAPP::Git::Refs::rev( 'HEAD', $gitopt );
+        my $pr = $self->perl_call( { %{$call_opt}, stdin => "$old_sha $new_sha\n" }, 'AAPP::Hooks::PostRewrite', 'run', 'AAPP::Hooks::PostRewrite', 'amend' );
+        $out .= $pr->{out};
+        $err .= $pr->{err};
+        push @events, @{ $pr->{events} };
+        push @lines,  @{ $pr->{log_lines} };
+        $rc = $pr->{ret}[0] // 0;
+    }
+
+    return { exit => $rc, out => $out, err => $err, sha => $sha, phase => 'done', events => \@events, log_lines => \@lines };
+} ## end sub commit_with_hooks
 
 # Usage     : my $repo = $self->setup_shared_repo([$root [, @pools]])
 # Purpose   : Builds the prepared repository (AAPP::TestRepo) under $root, the sandbox by default, with
@@ -2181,7 +2307,7 @@ sub output_text
     my $text = '';
     foreach my $stream (qw(out err)) {
         my @lines = split( /\n/, $r->{$stream} // '' );
-        next if !@lines;
+        next                                           if !@lines;
         splice( @lines, 0, @lines - TEST_RECAP_LINES ) if @lines > TEST_RECAP_LINES;
         $text .= "$stream:\n" . join( '', map { "  $_\n" } @lines );
     }

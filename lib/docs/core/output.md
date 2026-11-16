@@ -1,7 +1,7 @@
 # output
 
 ## Tests
-Run: `t/test-run output`
+Run: `aapp test output`
 
 - `t/core/output.t::test_wrap_hanging_indent` -> `out_wrap` keeps every line within `aapp.statusOutputWidth`, indents the first line and hangs the rest, losing no word
 - `t/core/output.t::test_wrap_counts_characters` -> `out_wrap` measures multibyte text in characters, not bytes

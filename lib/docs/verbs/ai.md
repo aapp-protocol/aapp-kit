@@ -51,11 +51,11 @@
 ## Tests
 Run: `aapp test verb ai`
 
-- `tests/verbs/ai.sh::test_ai_status_default` -> `aapp ai` or `aapp ai status` prints status block and exits 0
-- `tests/verbs/ai.sh::test_ai_mode_transitions` -> `aapp ai none/lax/strict/notes` sets git config and exits 0
-- `tests/verbs/ai.sh::test_ai_refuses_invalid_subcommand` -> unknown subcommand exits 1 with diagnostic
-- `tests/verbs/ai.sh::test_ai_refuses_legacy_off_alias` -> `aapp ai off` exits 1 per clean break
-- `tests/verbs/ai.sh::test_ai_credits_runs_cleanly` -> `aapp ai credits` updates README.md or reports no-op
-- `tests/verbs/ai.sh::test_ai_notes_preserves_notes_config` -> `aapp ai notes` preserves pre-existing rewriteRef and mergeStrategy
-- `tests/verbs/ai.sh::test_ai_notes_toggle` -> `aapp ai notes on` / `off` set `aapp.aiNotes` to `true` / `false`
-- `tests/verbs/ai.sh::test_ai_status_reports_dual_policy` -> `aapp ai status` reports both Commit Trailers and AI Git Notes
+- `t/verb/ai.t::test_ai_status_default` -> `aapp ai` or `aapp ai status` prints status block and exits 0
+- `t/verb/ai.t::test_ai_mode_transitions` -> `aapp ai none/lax/strict/notes` sets git config and exits 0
+- `t/verb/ai.t::test_ai_refuses_invalid_subcommand` -> unknown subcommand exits 1 with diagnostic
+- `t/verb/ai.t::test_ai_refuses_legacy_off_alias` -> `aapp ai off` exits 1 per clean break
+- `t/verb/ai.t::test_ai_credits_runs_cleanly` -> `aapp ai credits` updates README.md or reports no-op
+- `t/verb/ai.t::test_ai_notes_preserves_notes_config` -> `aapp ai notes` preserves pre-existing rewriteRef and mergeStrategy
+- `t/verb/ai.t::test_ai_notes_toggle` -> `aapp ai notes on` / `off` set `aapp.aiNotes` to `true` / `false`
+- `t/verb/ai.t::test_ai_status_reports_dual_policy` -> `aapp ai status` reports both Commit Trailers and AI Git Notes
