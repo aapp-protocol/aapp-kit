@@ -8,8 +8,9 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** 🔷 Frozen
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `8e6e9dc1` (feature/perl-port-of-the-kit)
+* **Worktree:** .workspace/P163 (plan/P163-plan-document-module)
 * **Group:** P-111
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -303,6 +304,7 @@
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-16:** Plan activated into ⚡ In Development via start.
 * **2026-11-16:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-15:** Drafted: one module family for plan documents in three forms (read, write, edit), sections by name, one format per line kind, a source-scan guard; member of P-111 after P-125.
 * **2026-11-15:** Q2 answered: `AAPP::Doc` holds the raw line list, splices, `index_move` and the markdown selectors; `AAPP::Doc::Plan` holds `@headers`, `%headers` and the blocks; P-153 adds `AAPP::Doc::Group`, ledgers may follow (§2.0–2.2).
