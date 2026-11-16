@@ -599,6 +599,7 @@ Each daily verb's behaviour is specified once, at `lib/docs/verbs/<verb>.md` (In
 - **R257** 2026-11-16 · P-163 · `templates/group-template.md` · P-163 Task 1.3a: the umbrella Changelog comment between the group header fields removed · for P-133 — committed
 - **R258** 2026-11-16 · P-163 · `lib/AAPP/Config.pm` · P-163: plan_status_line reads AAPP::State's cached plan view instead of parsing the plan on every status check (the hot path behind the slower test run) · for P-115 — committed
 - **R259** 2026-11-16 · P-163 · `t/actions/E3.pm` · A082 appends to a plan and restores .plans by git: the last write-check warning (Task 3.4); its plan writes go through save · for P-134 — pending
+- **R260** 2026-11-16 · P-163 · `t/verb/plan_restore.t` · reads plan fields by regex; reads go through AAPP::Doc::Plan (Task 3.2) · for P-145 — pending
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
