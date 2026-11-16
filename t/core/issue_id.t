@@ -6,7 +6,8 @@ use utf8;
 use 5.026;
 
 use AAPP::Constants qw(RETURN_OK);
-use AAPP::Tests ();
+use AAPP::Doc::Plan ();
+use AAPP::Tests     ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/issue_id.md. Run alone: prove -l t/core/issue_id.t
 
@@ -44,8 +45,8 @@ sub test_normalize_numeric_forms
 sub test_refs_from_plan_lines
 {
     my ($self) = @_;
-    $self->eq_or_die( refs( $self, '* **Blocked On:** #12, #PROJ-7 (was ⚡ In Development); hotfix limit reached (#3)' ),
-        '#12 #PROJ-7 #3', 'ids in a Blocked On line' );
+    my $line = AAPP::Tests::field_line( 'Blocked On', AAPP::Doc::Plan::blocked_on_render( [ '#12', '#PROJ-7' ], '⚡ In Development', 'hotfix limit reached (#3)' ) );
+    $self->eq_or_die( refs( $self, $line ), '#12 #PROJ-7 #3', 'ids in a Blocked On line' );
     return 1;
 }
 
