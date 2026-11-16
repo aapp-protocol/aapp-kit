@@ -297,6 +297,7 @@
 ### Amendments
 - **DEV-1** 2026-11-16 · §2.4: no t/core/plan_calls.t or its contract; a local pre-done gate handler (examples/hooks/plan-calls-check.sample) scans lib/ once at done, matching plan field and section names from AAPP::Doc::Plan, not bare ^##
 - **DEV-2** 2026-11-16 · Task 1.3a: the one-off sed removes every comment among the header fields (the Changelog comment, the group umbrella comment, the amendments-member comment) from current/, done/ and aborted/ plans; P-11 and P-15 left as they are
+- **DEV-3** 2026-11-16 · Names and header kinds: AAPP::Doc reads with doc_read and AAPP::Doc::Plan with plan_read (read is a Perl built-in); Aborted and Reason are a second joined pair on one line, cut and joined at ' | ' like Created and Last Refined; AAPP::Doc::Plan holds a header-only definition for group plans until P-153; legacy header orders and the old Kind field are read in file order, saved unchanged, and listed outside Task 2.7's round trip
 
 ---
 
