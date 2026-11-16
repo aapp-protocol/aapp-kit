@@ -8,7 +8,7 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Group:** P-111
 * **Commits:** none
@@ -303,6 +303,7 @@
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-16:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-15:** Drafted: one module family for plan documents in three forms (read, write, edit), sections by name, one format per line kind, a source-scan guard; member of P-111 after P-125.
 * **2026-11-15:** Q2 answered: `AAPP::Doc` holds the raw line list, splices, `index_move` and the markdown selectors; `AAPP::Doc::Plan` holds `@headers`, `%headers` and the blocks; P-153 adds `AAPP::Doc::Group`, ledgers may follow (§2.0–2.2).
 * **2026-11-15:** `%headers` holds line index and order; `index_move` by block order; Q1 scanned, Q3 out of scope; the heading selector drops the number, `Text.pm` unchanged.
