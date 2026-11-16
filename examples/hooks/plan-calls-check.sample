@@ -1,0 +1,89 @@
+#!/usr/bin/env perl
+# ==============================================================================
+# Gate Hook: `plan-calls-check` (pre-done)
+#
+# Scans the kit's lib/ once, when a plan's done runs, for plan text handled outside the document
+# modules (lib/AAPP/Doc.pm, lib/AAPP/Doc/*.pm): a pattern on a plan header field, a heading pattern
+# naming a default section, a pattern on a finding, fix, request or deviation line, or a field line
+# built by hand. The names come from AAPP::Doc::Plan's definitions. Any finding refuses (exit 1),
+# each named with its file and line; messages that quote a field are not code and pass.
+#
+# Registration (a local gate, for the plan that moves plan text into the document modules):
+#   git config --add aapp.hook.pre-done "$PWD/examples/hooks/plan-calls-check.sample"
+# Muting: git config --unset-all aapp.hook.pre-done
+# Run by hand: examples/hooks/plan-calls-check.sample [<kit dir>]
+# ==============================================================================
+use strict;
+use warnings;
+use utf8;
+use 5.026;
+
+use Cwd ();
+use File::Basename ();
+use File::Find ();
+
+binmode( STDOUT, ':encoding(UTF-8)' );
+binmode( STDERR, ':encoding(UTF-8)' );
+
+# Files outside the scan: the test engine and its prepared repository build plan fixtures.
+our @SKIP = qw(lib/AAPP/Tests.pm lib/AAPP/TestRepo.pm);
+
+# Readers of documents that share the field syntax but are no plans (PAUSED.md): file => fields.
+our %NOT_PLANS = (
+    'lib/AAPP/Pause.pm'            => [ 'Status', 'Reason' ],
+    'lib/AAPP/Hooks/WriteGuard.pm' => ['Reason'],
+    'lib/AAPP/Runner/Status.pm'    => ['Reason'],
+);
+
+my $kit = $ARGV[0] // Cwd::realpath( File::Basename::dirname( Cwd::realpath($0) ) . '/../..' );
+my $lib = "$kit/lib";
+exit 0 if !-f "$lib/AAPP/Doc/Plan.pm";
+unshift @INC, $lib;
+require AAPP::Doc::Plan;
+
+no warnings 'once';
+my %fields   = map { $_->[0] => 1 } map { @{$_} } values %AAPP::Doc::Plan::FIELDS;
+my @sections = ( ( map { $_->[1] } @AAPP::Doc::Plan::HEADERS ), 'Target Files', 'Out of Bounds', 'Required Test' );
+use warnings 'once';
+my $field_re   = join( '|', map { quotemeta( quotemeta($_) ) } sort keys %fields );
+my $section_re = join( '|', map { quotemeta } @sections );
+my @rules = (
+    [ qr/\\\*\\\*(?:$field_re):\\\*\\\*/, 'a pattern on a plan header field' ],
+    [ qr/(?:=~|qr|split).*\^\\?s?\*?#{2,3}.*(?:$section_re)/, 'a heading pattern naming a default section' ],
+    [ qr/\\\*\\\*(?:F|R|D|DEV-)(?:\[0-9\]|\(\[0-9\]|\\d)/, 'a pattern on a finding, request, decision or deviation line' ],
+    [ qr/\\\[\[ xX\]\\\] F/, 'a pattern on a fix task' ],
+);
+my $literal = qr/["']\* \*\*(?:${\ join( '|', map { quotemeta } sort keys %fields )}):\*\*/;
+
+my @found;
+File::Find::find(
+    sub {
+        return if !/\.pm\z/;
+        my $path = $File::Find::name;
+        my $rel  = substr( $path, length($kit) + 1 );
+        return if $rel eq 'lib/AAPP/Doc.pm' || index( $rel, 'lib/AAPP/Doc/' ) == 0 || grep { $_ eq $rel } @SKIP;
+        my $other = join( '|', map { quotemeta( quotemeta($_) ) } @{ $NOT_PLANS{$rel} // [] } );
+        open( my $fh, '<:encoding(UTF-8)', $path ) or return;
+        my $n = 0;
+        while ( my $line = <$fh> ) {
+            $n++;
+            next if $line =~ /^\s*#/;
+            next if $other ne '' && $line =~ /\\\*\\\*(?:$other):\\\*\\\*/;
+            foreach my $rule (@rules) {
+                push @found, "$rel:$n: $rule->[1]" if $line =~ $rule->[0];
+            }
+            if ( $line =~ $literal && $line !~ /print_msg|print\s+(?:STDOUT|STDERR)|say_line|\brefuse\(|_refuse|\bdie\b/ ) {
+                push @found, "$rel:$n: a field line built by hand";
+            }
+        }
+        close($fh);
+    },
+    $lib
+);
+if (@found) {
+    print STDERR "❌ [Plan Calls Check] Plan text handled outside AAPP::Doc / AAPP::Doc::Plan:\n";
+    print STDERR "   $_\n" foreach sort @found;
+    exit 1;
+}
+print STDOUT "✅ [Plan Calls Check] lib/ handles plan text only through the document modules.\n";
+exit 0;
