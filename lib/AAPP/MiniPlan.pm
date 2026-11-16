@@ -8,6 +8,7 @@ use 5.026;
 use File::Basename ();
 use AAPP::Config ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
+use AAPP::Doc::Plan ();
 use AAPP::Logger ();
 use AAPP::Paths  ();
 use AAPP::State  ();
@@ -138,25 +139,14 @@ sub write_file
 {
     my ( $file, $head, $note, @entries ) = @_;
     my @lines = (
-        @{$head}, '* **Status:** ' . AAPP::Config::plan_status_render('in-development'), '* **Commits:** none', '',
-        $note, '', '## 💥 4. Blast Radius & System Boundaries', '', '### 📂 Target Files (Modifications & Additions)',
-        ( map { my ( $p, $why ) = split( /\t/, $_, 2 ); defined $why ? "- [ ] `$p` -> $why" : "- [ ] `$p`" } @entries ),
-        '', '### 🛑 Out of Bounds (Do Not Touch)',
+        @{$head},
+        AAPP::Doc::Plan::field_render( 'Status', AAPP::Config::plan_status_render('in-development') ),
+        AAPP::Doc::Plan::field_render( 'Commits', 'none' ), '',
+        $note, '', $AAPP::Doc::Plan::HEADERS[3][2], '', $AAPP::Doc::Plan::TARGETS_HEADING,
+        ( map { my ( $p, $why ) = split( /\t/, $_, 2 ); AAPP::Doc::Plan::target_render( { path => $p, why => $why } ) } @entries ),
+        '', $AAPP::Doc::Plan::OOB_HEADING,
     );
-    my $tmp = "$file.aapp-mini.$$";
-    my $fh;
-    if ( !open( $fh, '>:encoding(UTF-8)', $tmp ) ) {
-        AAPP::Logger::print_msg( 'ERROR', "Cannot write $tmp: $!" );
-        return RETURN_ERROR;
-    }
-    print {$fh} map {"$_\n"} @lines;
-    if ( !close($fh) || !rename( $tmp, $file ) ) {
-        AAPP::Logger::print_msg( 'ERROR', "Cannot write $file: $!" );
-        unlink($tmp);
-        return RETURN_ERROR;
-    }
-    AAPP::State::forget($file);
-    return RETURN_OK;
+    return AAPP::Doc::Plan->from_text( join( '', map {"$_\n"} @lines ), $file )->save();
 }
 
 # Usage     : my @entries = entries($mini_plan)
@@ -165,22 +155,14 @@ sub write_file
 sub entries
 {
     my ($mp) = @_;
-    my $fh;
-    if ( !defined $mp || !-f $mp || !open( $fh, '<:encoding(UTF-8)', $mp ) ) {
-        return ();
-    }
-    my @lines = <$fh>;
-    close($fh);
-    chomp(@lines);
-    my ( $in, @out ) = (0);
-    foreach my $line (@lines) {
-        if ( $line =~ /^###\s*📂\s*Target\s*Files/ ) {
-            $in = 1;
-        } elsif ( $line =~ /^###\s*🛑\s*Out/ ) {
-            $in = 0;
-        } elsif ( $in && $line =~ /^-\s*\[\s*\]\s*`([^`]+)`(?:\s*->\s*(.*))?/ ) {
-            push @out, defined $2 && $2 ne '' ? "$1\t$2" : $1;
-        }
+    my $doc = defined $mp && -f $mp ? AAPP::Doc::Plan->plan_read($mp) : undef;
+    my $sub = $doc ? $doc->sub_block( 'Blast Radius', 'Target Files' ) : undef;
+    return () if !$sub;
+    my @out;
+    foreach my $line ( @{$sub}[ 1 .. $#{$sub} ] ) {
+        my $e = AAPP::Doc::Plan::target_parse($line) // next;
+        next if $e->{done};
+        push @out, $e->{why} ne '' ? "$e->{path}\t$e->{why}" : $e->{path};
     }
     return @out;
 }

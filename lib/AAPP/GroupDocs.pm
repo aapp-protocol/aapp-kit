@@ -7,6 +7,7 @@ use 5.026;
 
 use Digest::SHA ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
+use AAPP::Doc::Plan ();
 use AAPP::Logger ();
 use AAPP::State  ();
 
@@ -17,9 +18,10 @@ use AAPP::State  ();
 # records the file's section when the plan took it over; group_docs_apply refuses a section the file
 # changed since.
 
-my $ARCH_HEADING = '## Architecture & Codemap';
-my $BASE_RE      = qr/^<!-- aapp-base: (.*) -->\s*$/;
-my $FENCE_RE     = qr/^````/;
+my $ARCH_KEY   = 'Architecture & Codemap';
+my $BASE_OPEN  = '<!-- aapp-base: ';
+my $BASE_CLOSE = ' -->';
+my $FENCE      = '````';
 
 # Usage     : my $rc = group_docs_stamp($group_plan, 'ARCHITECTURE.md', $doc)
 # Purpose   : Gives each section under '### <key>' without a base line one, from $doc as it is now
@@ -28,9 +30,10 @@ my $FENCE_RE     = qr/^````/;
 sub group_docs_stamp
 {
     my ( $plan, $key, $doc ) = @_;
-    my $lines = _read_lines($plan) // return _cannot( 'read', $plan );
-    my $text  = -e $doc ? ( _read_text($doc) // return _cannot( 'read', $doc ) ) : '';
-    my @sections = _split( $lines, $key );
+    my $pdoc = -f $plan ? AAPP::Doc::Plan->plan_read($plan) : undef;
+    return _cannot( 'read', $plan ) if !$pdoc;
+    my $text = -e $doc ? ( _read_text($doc) // return _cannot( 'read', $doc ) ) : '';
+    my @sections = _split( $pdoc, $key );
     my %insert;
     foreach my $i ( 0 .. $#sections ) {
         my $s = $sections[$i];
@@ -38,14 +41,15 @@ sub group_docs_stamp
             next;
         }
         my $cur = _section( $text, $s->{heading} );
-        $insert{ $s->{fence} } = '<!-- aapp-base: ' . ( defined $cur ? checksum($cur) : 'new' ) . ' -->';
+        $insert{ $s->{fence} } = $BASE_OPEN . ( defined $cur ? checksum($cur) : 'new' ) . $BASE_CLOSE;
     }
     AAPP::Logger::log_event( 'group', 'docs', { group_id => _group_id($plan), action => 'stamp', files => [$key], sections => [ map { $_->{heading} } @sections ] } );
     if ( !%insert ) {
         return RETURN_OK;
     }
-    my @out = map { ( exists $insert{$_} ? $insert{$_} : () ), $lines->[$_] } 0 .. $#{$lines};
-    return _write_lines( $plan, \@out );
+    my $list = $pdoc->section_list($ARCH_KEY);
+    AAPP::Doc::insert( $list, undef, $_, $insert{$_} . $pdoc->{eol} ) for sort { $b <=> $a } keys %insert;
+    return $pdoc->save() == RETURN_OK ? RETURN_OK : _cannot( 'write', $plan );
 }
 
 # Usage     : my $rc = group_docs_check($group_plan, 'ARCHITECTURE.md', $doc)
@@ -66,8 +70,9 @@ sub group_docs_check
 sub group_docs_apply
 {
     my ( $plan, $key, $doc, $check_only ) = @_;
-    my $lines = _read_lines($plan) // return ( _cannot( 'read', $plan ), [] );
-    my @sections = _split( $lines, $key );
+    my $pdoc = -f $plan ? AAPP::Doc::Plan->plan_read($plan) : undef;
+    return ( _cannot( 'read', $plan ), [] ) if !$pdoc;
+    my @sections = _split( $pdoc, $key );
     if ( !@sections ) {
         return ( RETURN_OK, [] );
     }
@@ -131,41 +136,35 @@ sub checksum
     return Digest::SHA::sha256_hex($bytes);
 }
 
-# Usage     : my @sections = _split(\@plan_lines, $key)
-# Purpose   : The fenced sections under '### <key>' in the plan's '## Architecture & Codemap'.
+# Usage     : my @sections = _split($plan_doc, $key)
+# Purpose   : The fenced sections under '### <key>' in the plan's Architecture & Codemap section (AAPP::Doc::Plan).
 # Returns   : ({ heading, body, base, fence }, ...): body is the fence's lines, each ended by a newline;
-#             base the base line's value ('' when none); fence the index of the opening fence line.
+#             base the base line's value ('' when none); fence the opening fence line's position in the
+#             section's list.
 sub _split
 {
-    my ( $lines, $key ) = @_;
-    my ( $in_arch, $in_fence, $mine, $cur_key, $pending ) = ( 0, 0, 0, '', '' );
+    my ( $pdoc, $key ) = @_;
+    my $list = $pdoc->section_list($ARCH_KEY) or return ();
+    my @lines = map { AAPP::Doc::bare($_) } @{$list};
+    my ( $in_fence, $mine, $cur_key, $pending ) = ( 0, 0, '', '' );
     my @sections;
-    foreach my $i ( 0 .. $#{$lines} ) {
-        my $l = $lines->[$i];
+    foreach my $i ( 1 .. $#lines ) {
+        my $l = $lines[$i];
         if ($in_fence) {
-            if ( $l =~ $FENCE_RE ) {
+            if ( substr( $l, 0, length($FENCE) ) eq $FENCE ) {
                 $in_fence = 0;
             } elsif ($mine) {
                 $sections[-1]{body} .= "$l\n";
             }
             next;
         }
-        if ( index( $l, $ARCH_HEADING ) == 0 ) {
-            $in_arch = 1;
-            next;
-        }
-        if ( $l =~ /^## / ) {
-            ( $in_arch, $cur_key ) = ( 0, '' );
-            next;
-        }
-        if ( !$in_arch ) {
-            next;
-        }
-        if ( $l =~ /^### (.*)/ ) {
-            ( $cur_key, $pending ) = ( $1, '' );
-        } elsif ( $l =~ $BASE_RE ) {
-            $pending = $1;
-        } elsif ( $l =~ $FENCE_RE ) {
+        my ( $level, $name ) = AAPP::Doc::heading($l);
+        my $trimmed = $l =~ s/\s+\z//r;
+        if ( defined $level && $level == 3 ) {
+            ( $cur_key, $pending ) = ( $name, '' );
+        } elsif ( index( $trimmed, $BASE_OPEN ) == 0 && substr( $trimmed, -length($BASE_CLOSE) ) eq $BASE_CLOSE ) {
+            $pending = substr( $trimmed, length($BASE_OPEN), -length($BASE_CLOSE) );
+        } elsif ( substr( $l, 0, length($FENCE) ) eq $FENCE ) {
             $in_fence = 1;
             $mine     = $cur_key eq $key;
             if ($mine) {
@@ -256,16 +255,6 @@ sub _trim
     return $text =~ s/\n+\z//r;
 }
 
-# Usage     : my $lines = _read_lines($file)
-# Purpose   : A file's lines, without their newlines.
-# Returns   : An array ref, or undef when the file cannot be read.
-sub _read_lines
-{
-    my ($file) = @_;
-    my $text = _read_text($file) // return;
-    return [ _lines($text) ];
-}
-
 # Usage     : my @lines = _lines($text)
 # Purpose   : The text's lines without their newlines, blank lines kept (also at the end); a last line
 #             without a newline counts as a line.
@@ -291,15 +280,6 @@ sub _read_text
     my $text = <$fh> // '';
     close($fh);
     return $text;
-}
-
-# Usage     : my $rc = _write_lines($file, \@lines)
-# Purpose   : Writes the lines, each ended by a newline, through _write_text.
-# Returns   : RETURN_OK; RETURN_ERROR after an [ ERROR ] line.
-sub _write_lines
-{
-    my ( $file, $lines ) = @_;
-    return _write_text( $file, join( '', map {"$_\n"} @{$lines} ) );
 }
 
 # Usage     : my $rc = _write_text($file, $text)

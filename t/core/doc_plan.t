@@ -85,7 +85,7 @@ sub test_headings_by_name
     $doc->add_section('Implementation Review');
     $self->eq_or_die( join( '', $doc->section_lines('Test Rewrite Reference') ), "- reference\n\n", 'the own section keeps its lines' );
     $self->eq_or_die( join( '', $doc->section_lines('Implementation Review') ), "\n", 'Implementation Review is its own section' );
-    $self->eq_or_die( join( '', $doc->section_lines('Change Log') ), "* **2026-11-01:** Drafted.\n", 'a default section by name' );
+    $self->eq_or_die( join( '', $doc->section_lines('Change Log') ), "* **2026-11-01:** Drafted.\n\n", 'a default section by name; a blank line before the section added after it' );
     return 1;
 }
 

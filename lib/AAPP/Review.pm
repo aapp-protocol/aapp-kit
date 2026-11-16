@@ -8,14 +8,11 @@ use 5.026;
 use POSIX ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR RETURN_NOT_FOUND);
 use AAPP::Attribution ();
+use AAPP::Doc::Plan ();
 use AAPP::Logger ();
 use AAPP::Paths ();
 use AAPP::State ();
 use AAPP::Text ();
-
-# A plan's implementation review lives in two sections after its §6, written on first use.
-our $FINDINGS_HEADING = '## 🔍 7. Implementation Review';
-our $FIXES_HEADING    = '## 🧩 8. Review Fixes';
 
 # The Status a form applies to, by name (never by glyph).
 our @DESIGN_STATUSES      = ( 'Under Review', 'Refining' );
@@ -117,15 +114,8 @@ sub findings
     my ($file) = @_;
     my @found;
     foreach my $line ( AAPP::State::plan_section( $file, 'Implementation Review' ) ) {
-        if ( $line !~ /^- \*\*F([0-9]+)\*\* (.*) — (open|planned|done|declined: .*)$/ ) {
-            next;
-        }
-        my ( $n, $body, $state ) = ( $1, $2, $3 );
-        my ( $path, $outside );
-        if ( $body =~ / · `([^`]+)`(\Q$OUTSIDE_MARK\E)? · / ) {
-            ( $path, $outside ) = ( $1, defined $2 ? 1 : 0 );
-        }
-        push @found, { n => $n, state => $state, path => $path, outside => $outside // 0, text => $body, line => $line };
+        my $f = AAPP::Doc::Plan::finding_parse($line) // next;
+        push @found, { %{$f}, line => $line };
     }
     return @found;
 }
@@ -138,9 +128,8 @@ sub tasks
     my ($file) = @_;
     my @found;
     foreach my $line ( AAPP::State::plan_section( $file, 'Review Fixes' ) ) {
-        if ( $line =~ /^- \[([ xX])\] F([0-9]+): (.*)$/ ) {
-            push @found, { n => $2, done => $1 eq ' ' ? 0 : 1, task => $3, line => $line };
-        }
+        my $t = AAPP::Doc::Plan::fix_parse($line) // next;
+        push @found, { %{$t}, line => $line };
     }
     return @found;
 }
@@ -198,7 +187,7 @@ sub add_finding
     }
     my $date = POSIX::strftime( '%Y-%m-%d', localtime );
     my $line = "- **F$n** $date · " . reviewer() . " · $where$text — open";
-    return _append_to( $plan->{file}, $FINDINGS_HEADING, 7, $line ) ? $n : undef;
+    return _append_to( $plan->{file}, 'Implementation Review', $line ) ? $n : undef;
 }
 
 # Usage     : my $ok = AAPP::Review::is_target($plan, $path)
@@ -221,7 +210,7 @@ sub is_target
 sub add_task
 {
     my ( $plan, $n, $task ) = @_;
-    return _append_to( $plan->{file}, $FIXES_HEADING, 8, "- [ ] F$n: $task" );
+    return _append_to( $plan->{file}, 'Review Fixes', AAPP::Doc::Plan::fix_render( { n => $n, done => 0, task => $task } ) );
 }
 
 # Usage     : my $ok = AAPP::Review::set_state($plan, $n, $state)
@@ -230,7 +219,9 @@ sub add_task
 sub set_state
 {
     my ( $plan, $n, $state ) = @_;
-    return _rewrite( $plan->{file}, sub { $_[0] =~ s/^(- \*\*F\Q$n\E\*\* .* — )(?:open|planned|done|declined: .*)$/$1$state/ } );
+    my ($f) = grep { $_->{n} == $n } findings( $plan->{file} );
+    return 0 if !$f;
+    return _replace( $plan->{file}, $f->{line}, AAPP::Doc::Plan::finding_render( { %{$f}, state => $state } ) );
 }
 
 # Usage     : my $ok = AAPP::Review::tick($plan, $n)
@@ -239,7 +230,9 @@ sub set_state
 sub tick
 {
     my ( $plan, $n ) = @_;
-    return _rewrite( $plan->{file}, sub { $_[0] =~ s/^- \[ \] (F\Q$n\E: )/- [x] $1/ } );
+    my ($t) = grep { $_->{n} == $n && !$_->{done} } tasks( $plan->{file} );
+    return 0 if !$t;
+    return _replace( $plan->{file}, $t->{line}, AAPP::Doc::Plan::fix_render( { %{$t}, done => 1 } ) );
 }
 
 # Usage     : my ($ok, $why) = AAPP::Review::amendment_landed($plan, $finding, $task)
@@ -309,76 +302,30 @@ sub gate
     return @open;
 }
 
-# Usage     : my $ok = _append_to($file, $heading, $number, $line)
-# Purpose   : Appends a line to the end of a numbered section, writing the section at the end of the
-#             file when it does not exist yet.
+# Usage     : my $ok = _append_to($file, 'Implementation Review', $line)
+# Purpose   : Appends a line after the last entry of a section found by name, the section placed by
+#             AAPP::Doc::Plan's order first when the plan has none.
 # Returns   : 1, or 0 when the file cannot be read or written.
 sub _append_to
 {
-    my ( $file, $heading, $number, $line ) = @_;
-    my @lines = @{ _read($file) // return 0 };
-    my ( $start, $end );
-    for my $i ( 0 .. $#lines ) {
-        if ( !defined $start && $lines[$i] =~ /^## (?:[^0-9]*\s)?\Q$number\E\./ ) {
-            $start = $i;
-        } elsif ( defined $start && !defined $end && $lines[$i] =~ /^## / ) {
-            $end = $i;
-        }
-    }
-    if ( !defined $start ) {
-        pop @lines while @lines && $lines[-1] eq '';
-        push @lines, '', $heading, $line;
-    } else {
-        $end //= scalar(@lines);
-        my $at = $end;
-        $at-- while $at > $start + 1 && $lines[ $at - 1 ] eq '';
-        splice( @lines, $at, 0, $line );
-    }
-    return _write( $file, \@lines );
+    my ( $file, $key, $line ) = @_;
+    my $doc   = -f $file ? AAPP::Doc::Plan->plan_read($file) : undef;
+    my $order = $doc ? $doc->add_section($key) : undef;
+    return 0 if !defined $order;
+    my $list = $doc->{blocks}[$order];
+    AAPP::Doc::insert( $list, undef, AAPP::Doc::Plan::_content_end($list), $line . $doc->{eol} );
+    return $doc->save() == RETURN_OK ? 1 : 0;
 }
 
-# Usage     : my $ok = _rewrite($file, sub { $_[0] =~ s/…/…/ })
-# Purpose   : Applies a substitution to the first line it changes.
-# Returns   : 1 when a line changed and the file was written; 0 otherwise.
-sub _rewrite
+# Usage     : my $ok = _replace($file, $old_line, $new_line)
+# Purpose   : Replaces one line of the plan (AAPP::Doc::Plan::replace_line).
+# Returns   : 1 when the line was there and the file was written; 0 otherwise.
+sub _replace
 {
-    my ( $file, $edit ) = @_;
-    my @lines = @{ _read($file) // return 0 };
-    foreach my $line (@lines) {
-        if ( $edit->($line) ) {
-            return _write( $file, \@lines );
-        }
-    }
-    return 0;
-}
-
-# Usage     : my $lines = _read($file)
-# Purpose   : A plan file's lines, read fresh from disk.
-# Returns   : Array ref, or undef when it cannot be read.
-sub _read
-{
-    my ($file) = @_;
-    open( my $fh, '<:encoding(UTF-8)', $file ) or return;
-    my @lines = map { s/\r?\n\z//r } <$fh>;
-    close($fh);
-    return \@lines;
-}
-
-# Usage     : my $ok = _write($file, \@lines)
-# Purpose   : Writes a plan file's lines and drops State's cached copy.
-# Returns   : 1, or 0 after an [ ERROR ] line.
-sub _write
-{
-    my ( $file, $lines ) = @_;
-    my $fh;
-    if ( !open( $fh, '>:encoding(UTF-8)', $file ) ) {
-        AAPP::Logger::print_msg( 'ERROR', "Cannot write $file: $!" );
-        return 0;
-    }
-    print {$fh} join( "\n", @{$lines} ), "\n";
-    close($fh);
-    AAPP::State::forget($file);
-    return 1;
+    my ( $file, $old, $new ) = @_;
+    my $doc = -f $file ? AAPP::Doc::Plan->plan_read($file) : undef;
+    return 0 if !$doc || !$doc->replace_line( $old, $new );
+    return $doc->save() == RETURN_OK ? 1 : 0;
 }
 
 1;

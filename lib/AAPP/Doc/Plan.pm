@@ -53,6 +53,10 @@ our @HEADERS = (
     [ 8, 'Review Fixes',                 '## 🧩 8. Review Fixes',                               1 ],
 );
 
+# The Blast Radius section's two path lists, as the template and the mini plans write them.
+our $TARGETS_HEADING = '### 📂 Target Files (Modifications & Additions)';
+our $OOB_HEADING     = '### 🛑 Out of Bounds (Do Not Touch)';
+
 # The protocol block's markers, the custom block's marker and the heading the writer gives it.
 our $PROTOCOL_START = '<!-- AAPP-PROTOCOL:START';
 our $PROTOCOL_END   = '<!-- AAPP-PROTOCOL:END -->';
@@ -534,6 +538,13 @@ sub add_section
             $at = $b;
             last;
         }
+    }
+    my $prev = $self->{blocks}[ $at - 1 ];
+    while ( ref( $prev->[-1] ) eq 'ARRAY' ) {
+        $prev = $prev->[-1];
+    }
+    if ( !ref( $prev->[-1] ) && AAPP::Doc::bare( $prev->[-1] // '' ) ne '' ) {
+        AAPP::Doc::append( $prev, $eol );
     }
     AAPP::Doc::insert( $self->{blocks}, $self->{headers}, $at, [ $def->[2] . $eol, $eol ] );
     $self->{custom}++ if defined $self->{custom};
@@ -1156,6 +1167,46 @@ sub owner_target_parse
     my ( $n, $req ) = ( substr( $e->{why}, 1, $by - 1 ), substr( $e->{why}, $by + 5, -1 ) );
     return if $n =~ /[^0-9]/ || substr( $req, 2 ) eq '' || substr( $req, 2 ) =~ /[^0-9]/;
     return { path => $e->{path}, n => $n + 0, requester => $req };
+}
+
+# Usage     : my ($ids, $was, $perm) = blocked_on_parse('#12, #PROJ-7 (was ⚡ In Development); hotfix limit reached (#3)')
+# Purpose   : The Blocked On field's value: the issue ids, the status before the block ('(was …)') and the
+#             permanent mark ('hotfix limit reached …').
+# Returns   : (\@ids, was, perm), the last two '' when absent.
+sub blocked_on_parse
+{
+    my ($rest) = @_;
+    $rest //= '';
+    my ( $was, $perm ) = ( '', '' );
+    my $at = index( $rest, 'hotfix limit reached' );
+    if ( $at >= 0 ) {
+        $perm = substr( $rest, $at );
+        $rest = substr( $rest, 0, $at );
+    }
+    my $open = index( $rest, '(was ' );
+    my $close = $open >= 0 ? index( $rest, ')', $open ) : -1;
+    if ( $close > $open ) {
+        $was  = substr( $rest, $open + 5, $close - $open - 5 );
+        $rest = substr( $rest, 0, $open );
+    }
+    my @ids = grep { /^#(?:[0-9]+|[A-Z][A-Z0-9]*-[0-9]+)$/ } map { tr/ ;//dr } split( /,/, $rest );
+    return ( \@ids, $was, $perm );
+}
+
+# Usage     : my $value = blocked_on_render(\@ids, $was, $perm)
+# Purpose   : The Blocked On field's value, the form blocked_on_parse reads back.
+# Returns   : The value.
+sub blocked_on_render
+{
+    my ( $ids, $was, $perm ) = @_;
+    my $out = join( ', ', @{$ids} );
+    if ( $was ne '' ) {
+        $out = $out ne '' ? "$out (was $was)" : "(was $was)";
+    }
+    if ( $perm ne '' ) {
+        $out = $out ne '' ? "$out; $perm" : $perm;
+    }
+    return $out;
 }
 
 # Usage     : my @commits = commits_parse('`8e6e9dc1` (feature/x), `ab71` (plan/y)')

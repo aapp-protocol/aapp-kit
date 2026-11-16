@@ -17,6 +17,7 @@ use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR RETURN_NOT_FOUND ISSUE
 use AAPP::Attribution    ();
 use AAPP::CommitEngine   ();
 use AAPP::Config         ();
+use AAPP::Doc::Plan      ();
 use AAPP::Health         ();
 use AAPP::HookDispatcher ();
 use AAPP::JSON           ();
@@ -2234,8 +2235,10 @@ sub mini_head
 {
     my ( $n, $text ) = @_;
     my @head = (
-        "# 🩹 Issue Fix #$n", "* **Plan ID:** #$n", "* **Target Issue / Milestone:** #$n",
-        '* **Changelog:** Fixed:' . ( ( $text // '' ) ne '' ? " $text" : '' ),
+        "# 🩹 Issue Fix #$n",
+        AAPP::Doc::Plan::field_render( 'Plan ID', "#$n" ),
+        AAPP::Doc::Plan::field_render( 'Target Issue / Milestone', "#$n" ),
+        AAPP::Doc::Plan::field_render( 'Changelog', 'Fixed:' . ( ( $text // '' ) ne '' ? " $text" : '' ) ),
     );
     return ( \@head, "Temporary mini plan (P-52): deleted by `aapp issue close $n`; the issue row is the record." );
 }
@@ -2648,18 +2651,7 @@ sub notice_listing_plans
 sub blocked_on_parse
 {
     my ($rest) = @_;
-    my ( $was, $perm ) = ( '', '' );
-    my $at = index( $rest, 'hotfix limit reached' );
-    if ( $at >= 0 ) {
-        $perm = substr( $rest, $at );
-        $rest = substr( $rest, 0, $at );
-    }
-    if ( $rest =~ /\(was ([^)]*)\)/ ) {
-        $was = $1;
-        $rest = substr( $rest, 0, $-[0] );
-    }
-    my @ids = grep { /^#(?:[0-9]+|[A-Z][A-Z0-9]*-[0-9]+)$/ } map { tr/ ;//dr } split( /,/, $rest );
-    return ( \@ids, $was, $perm );
+    return AAPP::Doc::Plan::blocked_on_parse($rest);
 }
 
 # Usage     : my $line = blocked_on_line(\@ids, $was, $perm)
@@ -2668,14 +2660,19 @@ sub blocked_on_parse
 sub blocked_on_line
 {
     my ( $ids, $was, $perm ) = @_;
-    my $out = join( ', ', @{$ids} );
-    if ( $was ne '' ) {
-        $out = $out ne '' ? "$out (was $was)" : "(was $was)";
-    }
-    if ( $perm ne '' ) {
-        $out = $out ne '' ? "$out; $perm" : $perm;
-    }
-    return "* **Blocked On:** $out";
+    return AAPP::Doc::Plan::field_render( 'Blocked On', AAPP::Doc::Plan::blocked_on_render( $ids, $was, $perm ) );
+}
+
+# Usage     : my $rc = _plan_set_field($plan_file, 'Blocked On', $value)
+# Purpose   : Sets (or with '' removes) a plan header field through AAPP::Doc::Plan.
+# Returns   : RETURN_OK, or RETURN_ERROR.
+sub _plan_set_field
+{
+    my ( $pf, $field, $value ) = @_;
+    my $doc = -f $pf ? AAPP::Doc::Plan->plan_read($pf) : undef;
+    return RETURN_ERROR if !$doc;
+    $doc->set_field( $field, $value );
+    return $doc->save();
 }
 
 # Usage     : my $rc = plan_unblock($plan_file, '12')
@@ -2686,28 +2683,25 @@ sub plan_unblock
 {
     my ( $pf, $n ) = @_;
     $n =~ s/^#//;
-    my ( $rc, $lines ) = _read($pf);
-    if ( $rc != RETURN_OK ) {
+    if ( !-f $pf ) {
         return RETURN_ERROR;
     }
-    my ($at) = grep { $lines->[$_] =~ /^\* \*\*Blocked On:\*\*/ } 0 .. $#{$lines};
-    if ( !defined $at ) {
+    my $value = AAPP::State::plan_field( $pf, 'Blocked On' );
+    if ( !defined $value ) {
         return RETURN_NOT_FOUND;
     }
-    my ( $ids, $was, $perm ) = blocked_on_parse( $lines->[$at] =~ s/^\* \*\*Blocked On:\*\* ?//r );
+    my ( $ids, $was, $perm ) = blocked_on_parse($value);
     if ( !grep { $_ eq "#$n" } @{$ids} ) {
         return RETURN_NOT_FOUND;
     }
     my @left = grep { $_ ne "#$n" } @{$ids};
     if ( @left || $perm ne '' ) {
-        $lines->[$at] = blocked_on_line( \@left, $was, $perm );
-        return _write( $pf, $lines );
+        return _plan_set_field( $pf, 'Blocked On', AAPP::Doc::Plan::blocked_on_render( \@left, $was, $perm ) );
     }
-    splice( @{$lines}, $at, 1 );
-    if ( _write( $pf, $lines ) != RETURN_OK ) {
+    if ( _plan_set_field( $pf, 'Blocked On', '' ) != RETURN_OK ) {
         return RETURN_ERROR;
     }
-    my $slug = $was ne '' ? AAPP::Config::plan_state_for_status_line("* **Status:** $was") : undef;
+    my $slug = $was ne '' ? AAPP::Config::plan_state_for_status_line( AAPP::Doc::Plan::field_render( 'Status', $was ) ) : undef;
     if ( defined $slug ) {
         return AAPP::Config::plan_set_status( $pf, $slug );
     }
@@ -2731,39 +2725,23 @@ sub plan_block_on
     }
     my $prev  = $status =~ s/^.*?\*\*Status:\*\* ?//r;
     my $value = AAPP::State::plan_field( $pf, 'Blocked On' );
-    my $line;
+    my $new;
     if ( defined $value ) {
         my ( $ids, $was, $perm ) = blocked_on_parse($value);
         if ( grep { $_ eq "#$n" } @{$ids} ) {
             return RETURN_OK;
         }
-        $line = blocked_on_line( [ @{$ids}, "#$n" ], $was, $perm );
+        $new = AAPP::Doc::Plan::blocked_on_render( [ @{$ids}, "#$n" ], $was, $perm );
     } elsif ( AAPP::Config::plan_status_is( $pf, 'blocked' ) ) {
-        $line = blocked_on_line( ["#$n"], '', '' );
+        $new = AAPP::Doc::Plan::blocked_on_render( ["#$n"], '', '' );
     } else {
-        $line = blocked_on_line( ["#$n"], $prev, '' );
+        $new = AAPP::Doc::Plan::blocked_on_render( ["#$n"], $prev, '' );
     }
     my $rc = AAPP::Config::plan_set_status( $pf, 'blocked' );
     if ( $rc != RETURN_OK ) {
         return $rc;
     }
-    my ( $r_rc, $lines ) = _read($pf);
-    if ( $r_rc != RETURN_OK ) {
-        return RETURN_ERROR;
-    }
-    my @out;
-    my $placed = 0;
-    foreach my $l ( @{$lines} ) {
-        if ( $l =~ /^\* \*\*Blocked On:\*\*/ ) {
-            next;
-        }
-        push @out, $l;
-        if ( !$placed && $l =~ /^\* \*\*Status:\*\*/ ) {
-            push @out, $line;
-            $placed = 1;
-        }
-    }
-    return _write( $pf, \@out );
+    return _plan_set_field( $pf, 'Blocked On', $new );
 }
 
 # Usage     : my @ids = hotfix_list($plan_file)
@@ -2787,23 +2765,7 @@ sub record_hotfix
     if ( grep { $_ eq "#$n" } @cur ) {
         return RETURN_OK;
     }
-    my ( $rc, $lines ) = _read($pf);
-    if ( $rc != RETURN_OK ) {
-        return RETURN_ERROR;
-    }
-    my $line = '* **Emergency Hotfixes:** ' . join( ', ', @cur, "#$n" );
-    my $want = @cur ? qr/^\* \*\*Emergency Hotfixes:\*\*/ : qr/^\* \*\*Status:\*\*/;
-    my @out;
-    my $done = 0;
-    foreach my $l ( @{$lines} ) {
-        if ( !$done && $l =~ $want ) {
-            push @out, @cur ? $line : ( $l, $line );
-            $done = 1;
-            next;
-        }
-        push @out, $l;
-    }
-    return _write( $pf, \@out );
+    return _plan_set_field( $pf, 'Emergency Hotfixes', join( ', ', @cur, "#$n" ) );
 }
 
 # Usage     : my $rc = mark_hotfix_limit($plan_file, \@ids)
@@ -2812,17 +2774,9 @@ sub record_hotfix
 sub mark_hotfix_limit
 {
     my ( $pf, $ids ) = @_;
-    my ( $rc, $lines ) = _read($pf);
-    if ( $rc != RETURN_OK ) {
-        return RETURN_ERROR;
-    }
-    my $list = join( ', ', @{$ids} );
-    foreach my $l ( @{$lines} ) {
-        if ( $l =~ /^\* \*\*Blocked On:\*\*/ ) {
-            $l .= "; hotfix limit reached ($list)";
-        }
-    }
-    return _write( $pf, $lines );
+    my $value = AAPP::State::plan_field( $pf, 'Blocked On' );
+    return RETURN_OK if !defined $value;
+    return _plan_set_field( $pf, 'Blocked On', "$value; hotfix limit reached (" . join( ', ', @{$ids} ) . ')' );
 }
 
 # Usage     : my $file = plan_file_for($plans_dir, 'P-12')
