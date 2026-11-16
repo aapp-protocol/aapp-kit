@@ -172,9 +172,9 @@
 - [x] Task 3.4: Full run green with the recording gone and no write-check warning: every fixture plan write goes through `save`. The full run's time is recorded before Phase 2 and here, and both go in the Change Log.
 
 ### Phase 4: Verification & Documentation
-- [ ] Task 4.1: Request P-111's `## Architecture & Codemap` lines (`aapp plan amend group P-111 request "<why>" heading "Architecture & Codemap"`): `AAPP::Doc` and its forms, `AAPP::Doc::Plan`, the moved functions.
-- [ ] Task 4.2: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 4.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 4.1: Request P-111's `## Architecture & Codemap` lines (`aapp plan amend group P-111 request "<why>" heading "Architecture & Codemap"`): `AAPP::Doc` and its forms, `AAPP::Doc::Plan`, the moved functions.
+- [x] Task 4.2: Verify `CHANGELOG.md` updates and run syntax/build checks.
+- [x] Task 4.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 - [x] Task 4.4: Unregister the handler in the kit sandbox and drop the teardown check; the check and the sample handler stay.
 
 ---
@@ -307,6 +307,7 @@
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-16:** Phase 4: R265 requests P-111's Architecture & Codemap lines; syntax clean; CHANGELOG.md carries the entry; #236 the only finding outside Target Files.
 * **2026-11-16:** Task 4.4: sandbox drops the write-check handler and teardown; full run 322.4 s wall / 720.6 s cpu. Back to back: 288.5 / 681.5 against perl-port's 270.5 / 651.5; the rest is AAPP::Doc::Plan's compile, about 7.5 ms per aapp process.
 * **2026-11-16:** Phase 3 gate: R259–R264 bring E3, plan_restore, offline, issue_id, worktree_hooks and integrate through AAPP::Doc::Plan; full run 1016 green with no write-check warning, 350.7 s wall / 775.3 s cpu, the handler still registered until Task 4.4 (228.4 / 587.8 before Phase 2). DEV-4: hand-edit inputs stay literal. #236 logged: an amendment as a plan's first commit is refused for its CHANGELOG entry.
 * **2026-11-16:** Phase 3: the Target Files tests and helpers build plans through AAPP::Tests (plan_fixture, plan_write, plan_hand_edit, plan_change, plan_set, plan_value, plan_entries) on AAPP::Doc::Plan's renderers and forms; restores by git replaced by save; write_text records no hash (Task 3.3). Doc::Plan gains default_heading and remove_section; sub-blocks indexed by their list, so adding or removing a section keeps them; Tdd inject indexes the sub-blocks it adds. Full run 1016 green, 353.4 s wall / 778.9 s cpu with the write-check handler still registered (228.4 / 587.8 before Phase 2); one warning left, t/actions/E3.pm (outside Target Files).
