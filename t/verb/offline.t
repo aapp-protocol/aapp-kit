@@ -6,8 +6,9 @@ use utf8;
 use 5.026;
 
 use File::Path  ();
-use File::Temp  ();
-use AAPP::Tests ();
+use File::Temp      ();
+use AAPP::Doc::Plan ();
+use AAPP::Tests     ();
 
 # Each test_<name> sub is described by its line in lib/docs/verbs/offline.md. Run alone: perl -Ilib t/verb/offline.t
 
@@ -299,7 +300,8 @@ sub test_offline_sync_promotes_and_relinks
     my $sy = $self->verb_call( 'offline', 'sync' );
     $self->eq_or_die( $sy->{exit}, 0, 'offline sync succeeds: ' . $sy->{err} );
     $self->match_or_die( AAPP::Tests::read_text('.plans/ISSUES.md'), qr/\| #401 \|/,                'moved to main ledger as #401' );
-    $self->match_or_die( AAPP::Tests::read_text( plan_file($pid) ),  qr/\*\*Blocked On:\*\*.*#401/, 'plan Blocked On relinked to #401' );
+    my ($ids) = AAPP::Doc::Plan::blocked_on_parse( AAPP::Tests::plan_value( plan_file($pid), 'Blocked On' ) // '' );
+    $self->true_or_die( ( grep { $_ eq '#401' } @{ $ids // [] } ), 'plan Blocked On relinked to #401' );
     return 1;
 } ## end sub test_offline_sync_promotes_and_relinks
 
@@ -421,8 +423,8 @@ sub test_sync_gives_draft_real_plan_id
     my $sy = $self->verb_call( 'offline', 'sync' );
     $self->eq_or_die( $sy->{exit}, 0, 'sync drafts succeeds: ' . $sy->{err} );
     $self->true_or_die( -f '.plans/current/P77-over-the-ocean.md' && -f '.plans/current/P78-second-thought.md', 'drafts moved with real IDs' );
-    my $p77 = AAPP::Tests::read_text('.plans/current/P77-over-the-ocean.md');
-    $self->match_or_die( $p77, qr/\*\*Plan ID:\*\*\s*P-77/,      'header Plan ID rewritten to P-77' );
+    my $p77 = AAPP::Tests::plan_text('.plans/current/P77-over-the-ocean.md');
+    $self->eq_or_die( AAPP::Tests::text_value( $p77, 'Plan ID' ), 'P-77', 'header Plan ID rewritten to P-77' );
     $self->match_or_die( $p77, qr/drafted offline as P-$tmp_id/, 'former id noted' );
     $self->true_or_die( !glob('.offline/current/*.md'), '.offline/current emptied' );
     return 1;
