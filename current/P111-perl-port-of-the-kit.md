@@ -601,6 +601,7 @@ Each daily verb's behaviour is specified once, at `lib/docs/verbs/<verb>.md` (In
 - **R259** 2026-11-16 · P-163 · `t/actions/E3.pm` · A082 appends to a plan and restores .plans by git: the last write-check warning (Task 3.4); its plan writes go through save · for P-134 — pending
 - **R260** 2026-11-16 · P-163 · `t/verb/plan_restore.t` · reads plan fields by regex; reads go through AAPP::Doc::Plan (Task 3.2) · for P-145 — pending
 - **R261** 2026-11-16 · P-163 · `t/verb/offline.t` · reads Blocked On and Plan ID by regex; reads go through AAPP::Doc::Plan (Task 3.2) · for P-125 — pending
+- **R262** 2026-11-16 · P-163 · `t/core/issue_id.t` · builds a Blocked On line by hand; through field_render and blocked_on_render (Task 3.1) — pending
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
