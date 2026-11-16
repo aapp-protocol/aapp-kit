@@ -5,7 +5,8 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Tests ();
+use AAPP::Doc::Plan ();
+use AAPP::Tests     ();
 
 # Each test_<name> sub is described by its line in lib/docs/verbs/plan.md. Run alone: perl -Ilib t/verb/plan/amend.t
 
@@ -20,76 +21,27 @@ sub fixture
 sub seed_solo_and_group
 {
     my ($self) = @_;
-    AAPP::Tests::write_text(
-        '.plans/current/P1-solo.md',
-        <<"EOF"
-# Plan P-1: Solo
-* **Target Issue / Milestone:** none
-* **Plan ID:** P-1
-* **Status:** ⚡ In Development
-* **Base:** main
-
-## 2. Technical Blueprint
-Solo text.
-
-## 4. Blast Radius & System Boundaries
-### 📂 Target Files (Modifications & Additions)
-- [ ] `src/a.py` -> owned
-EOF
-    );
-    AAPP::Tests::write_text(
+    my $radius = sub {
+        my ( $path, $why ) = @_;
+        return [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { path => $path, why => $why } ) ];
+    };
+    my @dev = ( 'Target Issue / Milestone' => 'none' );
+    AAPP::Tests::plan_write( '.plans/current/P1-solo.md',
+        AAPP::Tests::plan_fixture( 'Plan P-1: Solo', [ @dev, 'Plan ID' => 'P-1', Status => '⚡ In Development', Base => 'main' ], [ 'Technical Blueprint', 'Solo text.' ], $radius->( 'src/a.py', 'owned' ) ) );
+    AAPP::Tests::plan_write(
         '.plans/current/P10-group.md',
-        <<"EOF"
-# Group Plan P-10: Group
-* **Target Issue / Milestone:** none
-* **Plan ID:** P-10
-* **Status:** ⚡ In Development
-* **Base:** main
-* **Feature Branch:** feature/group-10
-* **Members:** P-2, P-3
-
-## 2. Technical Blueprint
-Group blueprint.
-
-## Architecture & Codemap
-### Shared Decisions
-Original shared decision.
-
-## 📋 Amendments Ledger
-### Requests
-### Decisions
-EOF
+        AAPP::Tests::plan_fixture(
+            'Group Plan P-10: Group',
+            [ 'Plan ID' => 'P-10', Status => '⚡ In Development', Base => 'main', 'Feature Branch' => 'feature/group-10', Members => 'P-2, P-3' ],
+            [ 'Technical Blueprint',       'Group blueprint.' ],
+            [ '## Architecture & Codemap', '### Shared Decisions', 'Original shared decision.' ],
+            [ '## 📋 Amendments Ledger',   '### Requests', '### Decisions' ]
+        )
     );
-    AAPP::Tests::write_text(
-        '.plans/current/P2-m1.md',
-        <<"EOF"
-# Plan P-2: Member One
-* **Target Issue / Milestone:** none
-* **Plan ID:** P-2
-* **Status:** ⚡ In Development
-* **Base:** feature/group-10
-* **Group:** P-10
-
-## 4. Blast Radius & System Boundaries
-### 📂 Target Files (Modifications & Additions)
-- [ ] `src/m1.py` -> member 1
-EOF
-    );
-    AAPP::Tests::write_text(
-        '.plans/current/P3-m2.md',
-        <<"EOF"
-# Plan P-3: Member Two
-* **Target Issue / Milestone:** none
-* **Plan ID:** P-3
-* **Status:** ⚡ In Development
-* **Base:** feature/group-10
-* **Group:** P-10
-
-## 4. Blast Radius & System Boundaries
-### 📂 Target Files (Modifications & Additions)
-- [ ] `src/m2.py` -> member 2
-EOF
-    );
+    foreach my $m ( [ 2, 'P2-m1', 'Member One', 'src/m1.py', 'member 1' ], [ 3, 'P3-m2', 'Member Two', 'src/m2.py', 'member 2' ] ) {
+        AAPP::Tests::plan_write( ".plans/current/$m->[1].md",
+            AAPP::Tests::plan_fixture( "Plan P-$m->[0]: $m->[2]", [ @dev, 'Plan ID' => "P-$m->[0]", Status => '⚡ In Development', Base => 'feature/group-10', Group => 'P-10' ], $radius->( $m->[3], $m->[4] ) ) );
+    }
     $self->git_or_die(
         'stage seed',
         AAPP::Git::Index::stage( [ 'current/P1-solo.md', 'current/P10-group.md', 'current/P2-m1.md', 'current/P3-m2.md' ], { dir => '.plans' } )
@@ -152,7 +104,8 @@ sub test_amend_deviation_and_solo_requests
         sub { return $self->verb_call( 'plan', 'amend', 'P-1', 'deviation', 'adjusted helper', 'file', 'src/a.py' ); }
     );
     $self->eq_or_die( $dev->{exit}, 0, 'deviation succeeds: ' . $dev->{err} );
-    $self->match_or_die( AAPP::Tests::read_text('.plans/current/P1-solo.md'), qr/\*\*DEV-1\*\*.*`src\/a\.py`.*adjusted helper/, 'DEV-1 logged' );
+    my ($dev1) = grep { $_->{n} == 1 } AAPP::Tests::plan_entries( '.plans/current/P1-solo.md', 'deviation' );
+    $self->eq_or_die( $dev1 ? "$dev1->{path} · $dev1->{why}" : '', 'src/a.py · adjusted helper', 'DEV-1 logged' );
 
     my $req1 = $self->in_dir(
         '.workspace/P1',
@@ -161,14 +114,14 @@ sub test_amend_deviation_and_solo_requests
     $self->eq_or_die( $req1->{exit}, 0, 'solo request R1 succeeds: ' . $req1->{err} );
     my $ref = $self->verb_call( 'plan', 'amend', 'P-1', 'refuse', '1', 'not needed' );
     $self->eq_or_die( $ref->{exit}, 0, 'refuse R1 succeeds: ' . $ref->{err} );
-    $self->match_or_die( AAPP::Tests::read_text('.plans/current/P1-solo.md'), qr/\*\*R1\*\*.*refused: not needed/, 'R1 marked refused' );
+    $self->eq_or_die( request_state( '.plans/current/P1-solo.md', 1 ), 'refused: not needed', 'R1 marked refused' );
 
     my $auto = $self->in_dir(
         '.workspace/P1',
         sub { return $self->verb_call( { config => { 'aapp.amendmentApprovalRequired' => 'false' } }, 'plan', 'amend', 'P-1', 'request', 'auto c', 'file', 'src/c.py' ); }
     );
     $self->eq_or_die( $auto->{exit}, 0, 'auto-approved R2 succeeds: ' . $auto->{err} );
-    $self->match_or_die( AAPP::Tests::read_text('.plans/current/P1-solo.md'), qr/\*\*R2\*\*.*approved \(auto\)/, 'R2 approved (auto)' );
+    $self->eq_or_die( request_state( '.plans/current/P1-solo.md', 2 ), 'approved (auto)', 'R2 approved (auto)' );
 
     my $st = $self->verb_call( 'plan', 'amend', 'P-1', 'status', 'json' );
     $self->eq_or_die( $st->{exit}, 0, 'status json succeeds' );
@@ -200,19 +153,27 @@ sub test_amend_group_requests_decisions_and_waits_for
     my $app_h = $self->verb_call( 'plan', 'amend', 'group', 'P-10', 'approve', '2' );
     $self->eq_or_die( $app_h->{exit}, 0, 'approve heading R2 succeeds: ' . $app_h->{err} );
 
-    my $gtext = AAPP::Tests::read_text('.plans/current/P10-group.md');
-    $gtext =~ s/Original shared decision\./Updated shared decision./;
-    AAPP::Tests::write_text( '.plans/current/P10-group.md', $gtext );
+    AAPP::Tests::plan_change( '.plans/current/P10-group.md', sub { return $_[0]->replace_line( 'Original shared decision.', 'Updated shared decision.' ); } );
 
     my $dec = $self->in_dir(
         '.workspace/P2',
         sub { return $self->verb_call( 'plan', 'amend', 'group', 'P-10', 'decision', '2', 'aligned shared design' ); }
     );
     $self->eq_or_die( $dec->{exit}, 0, 'decision D1 commits: ' . $dec->{err} );
-    $gtext = AAPP::Tests::read_text('.plans/current/P10-group.md');
-    $self->match_or_die( $gtext, qr/\*\*D1\*\*.*Shared Decisions.*R2.*aligned shared design/, 'D1 recorded' );
-    $self->match_or_die( $gtext, qr/\*\*R2\*\*.*applied/, 'R2 marked applied' );
+    my ($d1) = grep { $_->{k} == 1 } AAPP::Tests::plan_entries( '.plans/current/P10-group.md', 'decision' );
+    $self->eq_or_die( $d1 ? "$d1->{heading} · R$d1->{r} · $d1->{reason}" : '', 'Shared Decisions · R2 · aligned shared design', 'D1 recorded' );
+    $self->eq_or_die( request_state( '.plans/current/P10-group.md', 2 ), 'applied', 'R2 marked applied' );
     return 1;
+}
+
+# Usage     : my $state = request_state($file, 2)
+# Purpose   : The state of request R<n> in a plan, read through its parser.
+# Returns   : The state; '' when the plan has no such request.
+sub request_state
+{
+    my ( $file, $n ) = @_;
+    my ($r) = grep { $_->{n} == $n } AAPP::Tests::plan_entries( $file, 'request' );
+    return $r ? $r->{state} : '';
 }
 
 sub test_amend_land_now_worktree_and_lease

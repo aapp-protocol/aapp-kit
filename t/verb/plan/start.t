@@ -5,7 +5,8 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Tests ();
+use AAPP::Doc::Plan ();
+use AAPP::Tests     ();
 
 # Each test_<name> sub is described by its line in lib/docs/verbs/start.md. Run alone: perl -Ilib t/verb/plan/start.t
 # Checks only: each reads the snapshot of its action (t/actions/E2.pm; inventory .plans/pickup/salvage/start.md).
@@ -52,7 +53,7 @@ sub started
 {
     my ( $self, $c ) = @_;
     $self->true_or_die( $c->{exit} == 0, "$c->{id}: exit 0", $c->{all} );
-    $self->true_or_die( has( $c->{text}, '* **Status:** ⚡ In Development' ), "$c->{id}: in development" );
+    $self->eq_or_die( value_of( $c, 'Status' ), '⚡ In Development', "$c->{id}: in development" );
     return 1;
 }
 
@@ -67,10 +68,15 @@ sub refused
     return 1;
 }
 
-# Usage     : my $line = base_line($case)
-# Purpose   : The plan's Base line.
-# Returns   : The line, or ''.
-sub base_line { my ($c) = @_; return ( $c->{text} =~ /^(\* \*\*Base:\*\* .*)$/m )[0] // ''; }
+# Usage     : my $value = value_of($case, 'Base')
+# Purpose   : A header field of the case's plan text, read through AAPP::Doc::Plan.
+# Returns   : The value, or ''.
+sub value_of { my ( $c, $field ) = @_; return AAPP::Tests::text_value( $c->{text}, $field ) // ''; }
+
+# Usage     : my $base = base_of($case)
+# Purpose   : The plan's Base entry, through its parser.
+# Returns   : { sha, branch }, or {}.
+sub base_of { my ($c) = @_; return ( AAPP::Doc::Plan::commits_parse( value_of( $c, 'Base' ) ) )[0] // {}; }
 
 sub test_activates_frozen_plan
 {
@@ -100,7 +106,7 @@ sub test_records_base_sha_and_branch
 {
     my ($self) = @_;
     my $c = case( $self, 'A046', 'start' );
-    $self->eq_or_die( base_line($c), "* **Base:** `$c->{sha}` ($c->{branch})", 'the Base line' );
+    $self->eq_or_die( value_of( $c, 'Base' ), "`$c->{sha}` ($c->{branch})", 'the Base line' );
     return 1;
 }
 
@@ -109,7 +115,7 @@ sub test_refuses_from_planning_worktree
     my ($self) = @_;
     my $c = case( $self, 'A045', 'planning' );
     refused( $self, $c );
-    $self->true_or_die( has( $c->{text}, '* **Status:** 🔷 Frozen' ), 'still frozen' );
+    $self->eq_or_die( value_of( $c, 'Status' ), '🔷 Frozen', 'still frozen' );
     $self->true_or_die( $c->{buffer_same}, 'no buffer bound' );
     return 1;
 }
@@ -120,7 +126,7 @@ sub test_restart_keeps_first_base
     my $first = case( $self, 'A046', 'start' );
     my $again = case( $self, 'A047', 'restart' );
     $self->eq_or_die( $again->{exit}, 0, 'exit' );
-    $self->eq_or_die( base_line($again), "* **Base:** `$first->{sha}` ($first->{branch})", 'the first Base kept' );
+    $self->eq_or_die( value_of( $again, 'Base' ), "`$first->{sha}` ($first->{branch})", 'the first Base kept' );
     return 1;
 }
 
@@ -177,10 +183,6 @@ sub test_shared_code_file_still_blocks_start
     return 1;
 }
 
-# Usage     : my $line = field_line($case, 'Worktree')
-# Purpose   : The plan's header line for a field.
-# Returns   : The line, or ''.
-sub field_line { my ( $c, $field ) = @_; return ( $c->{text} =~ /^(\* \*\*\Q$field\E:\*\* .*)$/m )[0] // ''; }
 
 # Usage     : rolled_back($self, $case)
 # Purpose   : A worktree start that failed and left no worktree, branch, plans commit or plan change.
@@ -213,8 +215,8 @@ sub test_worktree_start_creates_branch_links_and_records
     $self->eq_or_die( $c->{wt_status}, '',        'a clean worktree' );
     $self->eq_or_die( $c->{wt_buffer}, $c->{id}, 'bound in the worktree' );
     $self->true_or_die( $c->{buffer_same}, 'the main buffer unchanged' );
-    $self->eq_or_die( field_line( $c, 'Worktree' ), "* **Worktree:** $c->{path} ($c->{branch})", 'the Worktree line' );
-    $self->eq_or_die( field_line( $c, 'Base' ),     "* **Base:** `$c->{dev_sha}` (develop)",     'the Base line' );
+    $self->eq_or_die( value_of( $c, 'Worktree' ), "$c->{path} ($c->{branch})", 'the Worktree line' );
+    $self->eq_or_die( value_of( $c, 'Base' ),     "`$c->{dev_sha}` (develop)", 'the Base line' );
     $self->true_or_die( has( $c->{all}, $c->{path} ), 'the output names the worktree', $c->{all} );
     return 1;
 }
@@ -247,7 +249,7 @@ sub test_worktree_tokens_override_templates
     my $c = case( $self, 'A060', 'tokens' );
     $self->true_or_die( $c->{exit} == 0, 'exit 0', $c->{all} );
     $self->eq_or_die( $c->{custom}, 'feat/gamma', 'the worktree on the named branch' );
-    $self->eq_or_die( field_line( $c, 'Worktree' ), '* **Worktree:** ../custom-gamma (feat/gamma)', 'the Worktree line' );
+    $self->eq_or_die( value_of( $c, 'Worktree' ), '../custom-gamma (feat/gamma)', 'the Worktree line' );
     return 1;
 }
 
@@ -257,7 +259,7 @@ sub test_worktree_off_changes_nothing
     my $c = case( $self, 'A046', 'start' );
     $self->eq_or_die( $c->{setting}, 'off', 'planWorktrees' );
     started( $self, $c );
-    $self->eq_or_die( field_line( $c, 'Worktree' ), '', 'no Worktree line' );
+    $self->eq_or_die( value_of( $c, 'Worktree' ), '', 'no Worktree line' );
     $self->eq_or_die( $c->{worktrees}, $c->{worktrees_before}, 'no worktree added' );
     $self->eq_or_die( $c->{buffer},    'P-1', 'bound in the checkout' );
     return 1;
@@ -270,7 +272,7 @@ sub test_worktree_on_start_rename_is_recorded
     $self->true_or_die( $c->{exit} == 0, 'exit 0', $c->{all} );
     $self->true_or_die( $c->{moved},       'the worktree moved' );
     $self->true_or_die( !$c->{dir_exists}, 'none at the old path' );
-    $self->eq_or_die( field_line( $c, 'Worktree' ), "* **Worktree:** .workspace/P$c->{n}-moved (team/plan/P$c->{n}-$c->{slug})", 'the Worktree line' );
+    $self->eq_or_die( value_of( $c, 'Worktree' ), ".workspace/P$c->{n}-moved (team/plan/P$c->{n}-$c->{slug})", 'the Worktree line' );
     $self->true_or_die( has( $c->{all}, $c->{abs} ), 'the output names the moved worktree', $c->{all} );
     return 1;
 }
@@ -313,7 +315,7 @@ sub test_worktree_base_remote_only_no_track
     $self->true_or_die( $c->{exit} == 0, 'exit 0', $c->{all} );
     $self->eq_or_die( $c->{plan_sha}, $c->{remote_sha}, 'cut from the remote branch' );
     $self->true_or_die( !$c->{upstream}, 'tracking nothing' );
-    $self->true_or_die( field_line( $c, 'Base' ) =~ /^\* \*\*Base:\*\* `[0-9a-f]+` \(remote-only\/dev\)$/, 'the Base line', field_line( $c, 'Base' ) );
+    $self->true_or_die( base_of($c)->{quoted} && base_of($c)->{branch} eq 'remote-only/dev', 'the Base line', value_of( $c, 'Base' ) );
     return 1;
 }
 
@@ -322,7 +324,7 @@ sub test_worktree_base_falls_back_to_default_branch
     my ($self) = @_;
     my $c = case( $self, 'A083', 'default' );
     $self->true_or_die( $c->{exit} == 0, 'exit 0', $c->{all} );
-    $self->true_or_die( field_line( $c, 'Base' ) =~ /^\* \*\*Base:\*\* `[0-9a-f]+` \(main\)$/, 'the Base on main', field_line( $c, 'Base' ) );
+    $self->true_or_die( base_of($c)->{quoted} && base_of($c)->{branch} eq 'main', 'the Base on main', value_of( $c, 'Base' ) );
     return 1;
 }
 
@@ -343,13 +345,13 @@ sub test_group_start_cuts_feature_branch_from_parent
     started( $self, $c );
     $self->eq_or_die( $c->{feature},     "feature/$c->{slug}", 'the feature branch' );
     $self->eq_or_die( $c->{feature_sha}, $c->{parent_sha},     'cut at develop' );
-    $self->eq_or_die( field_line( $c, 'Base' ), "* **Base:** `$c->{parent_sha}` (develop)", 'the Base line' );
+    $self->eq_or_die( value_of( $c, 'Base' ), "`$c->{parent_sha}` (develop)", 'the Base line' );
     $self->eq_or_die( $c->{worktrees}, $c->{worktrees_before}, 'no worktree' );
     $self->true_or_die( $c->{buffer_same}, 'none bound in the main checkout' );
     my $b = case( $self, 'A070', 'base' );
     started( $self, $b );
     $self->eq_or_die( $b->{feature_sha}, $b->{parent_sha}, 'cut at module/auth' );
-    $self->eq_or_die( field_line( $b, 'Base' ), "* **Base:** `$b->{parent_sha}` (module/auth)", 'the Base line' );
+    $self->eq_or_die( value_of( $b, 'Base' ), "`$b->{parent_sha}` (module/auth)", 'the Base line' );
     return 1;
 }
 
@@ -369,7 +371,7 @@ sub test_group_start_provisions_no_worktree
     my $c = case( $self, 'A070', 'develop' );
     $self->eq_or_die( $c->{worktrees},        $c->{worktrees_before}, 'no worktree' );
     $self->eq_or_die( $c->{amendments_files}, 0,                      'no amendments member' );
-    $self->true_or_die( $c->{text} =~ /^## 📋 Amendments Ledger$/m && $c->{text} =~ /^### Scope Requests$/m, 'the group plan carries its ledger' );
+    $self->true_or_die( AAPP::Doc::Plan->from_text( $c->{text}, undef )->sub_block( 'Amendments Ledger', 'Scope Requests' ), 'the group plan carries its ledger' );
     return 1;
 }
 
@@ -379,8 +381,8 @@ sub test_member_start_branches_from_feature_branch
     my $c = case( $self, 'A071', 'member' );
     started( $self, $c );
     $self->eq_or_die( $c->{wt_head}, $c->{group_sha}, 'cut at the feature branch' );
-    $self->true_or_die( field_line( $c, 'Base' ) =~ /^\* \*\*Base:\*\* `\Q$c->{group_sha}\E` \(feature\//, 'the Base on the feature branch', field_line( $c, 'Base' ) );
-    $self->eq_or_die( field_line( $c, 'Group' ), '* **Group:** P-9', 'the Group line' );
+    $self->true_or_die( base_of($c)->{sha} eq $c->{group_sha} && index( base_of($c)->{branch}, 'feature/' ) == 0, 'the Base on the feature branch', value_of( $c, 'Base' ) );
+    $self->eq_or_die( value_of( $c, 'Group' ), 'P-9', 'the Group line' );
     return 1;
 }
 
@@ -416,7 +418,7 @@ sub test_groups_do_not_nest
     my $j = case( $self, 'A072', 'join' );
     $self->true_or_die( $j->{exit} != 0, 'a group joining a group: refused' );
     $self->true_or_die( $j->{same}, 'the plan unchanged' );
-    $self->true_or_die( !has( ( $j->{group_text} =~ /^(\* \*\*Members:\*\* .*)$/m )[0] // '', $j->{id} ), 'not a member' );
+    $self->true_or_die( !( grep { $_ eq $j->{id} } split( /, /, AAPP::Tests::text_value( $j->{group_text}, 'Members' ) // '' ) ), 'not a member' );
     return 1;
 }
 

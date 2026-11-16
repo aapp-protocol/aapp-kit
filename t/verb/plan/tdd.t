@@ -5,7 +5,8 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Tests ();
+use AAPP::Doc::Plan ();
+use AAPP::Tests     ();
 
 # Each test_<name> sub is described by its line in lib/docs/verbs/tdd.md. Run alone: perl -Ilib t/verb/plan/tdd.t
 # Checks only: each reads the snapshot of its action (t/actions/E1.pm; inventory .plans/pickup/salvage/tdd.md).
@@ -45,8 +46,9 @@ sub call { my ( $self, $id, $name ) = @_; return $self->action($id)->{results}{$
 sub check_sections
 {
     my ( $self, $text, $subject, $id ) = @_;
-    $self->true_or_die( index( $text, '### 🧪 Required Tests' ) >= 0,      'the Required Tests heading' );
-    $self->true_or_die( index( $text, '### 🧪 Required Test Files' ) >= 0, 'the Required Test Files heading' );
+    my $doc = AAPP::Doc::Plan->from_text( $text, undef );
+    $self->true_or_die( $doc->sub_block( 'Implementation Steps', 'Required Tests' ),  'the Required Tests heading' );
+    $self->true_or_die( $doc->sub_block( 'Blast Radius',         'Required Test Files' ), 'the Required Test Files heading' );
     $self->true_or_die( index( $subject, "plan(refine): declare failure tests for $id" ) >= 0, 'the commit subject', $subject );
     return 1;
 }

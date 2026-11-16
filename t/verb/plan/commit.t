@@ -5,7 +5,9 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Tests ();
+use AAPP::Doc       ();
+use AAPP::Doc::Plan ();
+use AAPP::Tests     ();
 
 # Each test_<name> sub is described by its line in lib/docs/verbs/plan.md. Run alone: perl -Ilib t/verb/plan/commit.t
 
@@ -17,48 +19,60 @@ sub fixture
     return 1;
 }
 
+# Usage     : my $text = demo_plan(status => '🔷 Frozen', fields => [ Members => 'P-2' ], own => [ [ '## Architecture & Codemap', '### P-2' ] ], order => [ … ])
+# Purpose   : The standard demo plan P-1, built through AAPP::Doc::Plan: extra fields, the plan's own
+#             sections after §1, and the default sections in the order given (their standard order else).
+# Returns   : The text.
+sub demo_plan
+{
+    my (%opt) = @_;
+    my %section = (
+        'Context & Architectural Goal' => ['Demo goal.'],
+        'Technical Blueprint'          => ['Demo text.'],
+        'Implementation Steps'         => ['- [ ] Task 1: demo'],
+        'Blast Radius'                 => [ $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { path => 'src/a.py', why => 'demo' } ) ],
+        'Change Log'                   => [ AAPP::Tests::field_line( '2026-11-15', 'Drafted.' ) ],
+        '## 7. Own Notes'              => ['- note'],
+    );
+    my @order = @{ $opt{order} // [ 'Technical Blueprint', 'Implementation Steps', 'Blast Radius', 'Change Log' ] };
+    return AAPP::Tests::plan_fixture(
+        'Plan P-1: Demo',
+        [   Created                    => '2026-11-15',
+            'Last Refined'             => '2026-11-15',
+            'Target Issue / Milestone' => 'none',
+            'Plan ID'                  => 'P-1',
+            Changelog                  => 'Added: demo',
+            'Commit Mode'              => 'atomic',
+            'Changelog Mode'           => 'plan',
+            Status                     => $opt{status} // '📝 Refining',
+            Base                       => 'none',
+            Group                      => 'none',
+            Commits                    => 'none',
+            @{ $opt{fields} // [] },
+        ],
+        [ "$AAPP::Doc::Plan::PROTOCOL_START v0.9.0 -->", $AAPP::Doc::Plan::PROTOCOL_END ],
+        [ 'Context & Architectural Goal', @{ $section{'Context & Architectural Goal'} } ],
+        @{ $opt{own} // [] },
+        ( map { [ $_, @{ $section{$_} // [] } ] } @order ),
+    );
+}
+
 sub seed_plan
 {
-    my ( $self, $name, $status, $extra ) = @_;
-    $status //= '📝 Refining';
-    $extra  //= '';
-    my ( $xhead, $xbody ) = $extra =~ /^((?:\* \*\*[^\n]*\n)*)\n?(.*)$/s;
-    my $body = <<"EOF";
-# Plan P-1: Demo
-* **Created:** 2026-11-15 | **Last Refined:** 2026-11-15
-* **Target Issue / Milestone:** none
-* **Plan ID:** P-1
-* **Changelog:** Added: demo
-* **Commit Mode:** atomic
-* **Changelog Mode:** plan
-* **Status:** $status
-* **Base:** none
-* **Group:** none
-* **Commits:** none
-$xhead<!-- AAPP-PROTOCOL:START v0.9.0 -->
-<!-- AAPP-PROTOCOL:END -->
-
-## 1. Context & Architectural Goal
-Demo goal.
-
-$xbody
-## 2. Technical Blueprint
-Demo text.
-
-## 3. Implementation Steps & Execution Checklist
-- [ ] Task 1: demo
-
-## 4. Blast Radius & System Boundaries
-### 📂 Target Files (Modifications & Additions)
-- [ ] `src/a.py` -> demo
-
-## 6. Change Log & Refinement History
-* **2026-11-15:** Drafted.
-EOF
-    AAPP::Tests::write_text( ".plans/current/$name", $body );
+    my ( $self, $name, %opt ) = @_;
+    AAPP::Tests::plan_write( ".plans/current/$name", demo_plan(%opt) );
     $self->git_or_die( 'stage plan',  AAPP::Git::Index::stage( ["current/$name"], { dir => '.plans' } ) );
     $self->git_or_die( 'commit plan', AAPP::Git::Index::commit( "plan(draft): $name", { dir => '.plans', hooks => 0 } ) );
     return ".plans/current/$name";
+}
+
+# Usage     : edited($pf)
+# Purpose   : An agent's edit of a plan: a Change Log line.
+# Returns   : The file.
+sub edited
+{
+    my ($pf) = @_;
+    return AAPP::Tests::plan_change( $pf, sub { return $_[0]->change_log_add( '2026-11-15', 'edited.' ); } );
 }
 
 sub test_commit_refuses_bad_input_and_no_change
@@ -83,7 +97,7 @@ sub test_commit_refuses_overlong_subject
 {
     my ($self) = @_;
     my $pf = seed_plan( $self, 'P1-demo.md' );
-    AAPP::Tests::write_text( $pf, AAPP::Tests::read_text($pf) . "* **2026-11-15:** edited.\n" );
+    edited($pf);
     my ( undef, $before ) = AAPP::Git::Refs::rev( 'HEAD', { dir => '.plans' } );
 
     my $long = 'x' x 60;
@@ -100,21 +114,25 @@ sub test_commit_refuses_overlong_subject
 sub test_commit_refuses_plan_out_of_order
 {
     my ($self) = @_;
-    my $pf   = seed_plan( $self, 'P1-demo.md' );
-    my $base = AAPP::Tests::read_text($pf);
+    my $pf = seed_plan( $self, 'P1-demo.md' );
+    my $swapped = AAPP::Doc::Plan->from_text( demo_plan(), $pf );
+    my ( $head, $at ) = ( $swapped->{blocks}[0], $swapped->{head} );
+    AAPP::Doc::replace( $head, undef, $at->{'Plan ID'}, 2, @{$head}[ $at->{Changelog}, $at->{'Plan ID'} ] );
     my @cases = (
-        [ 'a default section moved',  $base =~ s/(## 2\. Technical Blueprint\nDemo text\.\n\n)(## 3\.[^\n]*\n- \[ \] Task 1: demo\n\n)/$2$1/r, qr/'Technical Blueprint' is out of order|'Implementation Steps' is out of order/ ],
-        [ 'a numbered own section',   $base =~ s/(## 6\.)/## 7. Own Notes\n- note\n\n$1/r,                                             qr/'Own Notes' carries the number 7/ ],
-        [ 'a kit field out of place', $base =~ s/(\* \*\*Plan ID:\*\* P-1\n)(\* \*\*Changelog:[^\n]*\n)/$2$1/r,                         qr/the field '[^']+' is out of order/ ],
+        [ 'a default section moved', demo_plan( order => [ 'Implementation Steps', 'Technical Blueprint', 'Blast Radius', 'Change Log' ] ),
+            qr/'Technical Blueprint' is out of order|'Implementation Steps' is out of order/ ],
+        [ 'a numbered own section', demo_plan( order => [ 'Technical Blueprint', 'Implementation Steps', 'Blast Radius', '## 7. Own Notes', 'Change Log' ] ), qr/'Own Notes' carries the number 7/ ],
+        [ 'a kit field out of place', $swapped->text(), qr/the field '[^']+' is out of order/ ],
     );
     foreach my $c (@cases) {
         my ( $what, $text, $re ) = @{$c};
-        AAPP::Tests::write_text( $pf, $text );
+        AAPP::Tests::plan_hand_edit( $pf, $text );
         my $r = $self->verb_call( 'plan', 'commit', 'P-1', 'hand edit' );
         $self->true_or_die( $r->{exit} != 0, "$what: refused" );
         $self->match_or_die( $r->{out} . $r->{err}, $re, "$what: named" );
     }
-    AAPP::Tests::write_text( $pf, $base =~ s/Demo text\./Demo text, refined./r );
+    AAPP::Tests::plan_write( $pf, demo_plan() );
+    AAPP::Tests::plan_change( $pf, sub { return $_[0]->replace_line( 'Demo text.', 'Demo text, refined.' ); } );
     my $ok = $self->verb_call( 'plan', 'commit', 'P-1', 'standard edit' );
     $self->eq_or_die( $ok->{exit}, 0, 'a standard plan commits: ' . $ok->{err} );
     return 1;
@@ -123,10 +141,8 @@ sub test_commit_refuses_plan_out_of_order
 sub test_commit_refuses_locked_section_edit
 {
     my ($self) = @_;
-    my $pf   = seed_plan( $self, 'P1-demo.md', '🔷 Frozen' );
-    my $text = AAPP::Tests::read_text($pf);
-    $text =~ s/Demo text\./Changed blueprint./;
-    AAPP::Tests::write_text( $pf, $text );
+    my $pf = seed_plan( $self, 'P1-demo.md', status => '🔷 Frozen' );
+    AAPP::Tests::plan_change( $pf, sub { return $_[0]->replace_line( 'Demo text.', 'Changed blueprint.' ); } );
 
     my $r = $self->verb_call( 'plan', 'commit', 'P-1', 'edit blueprint' );
     $self->true_or_die( $r->{exit} != 0, 'locked §2 edit on frozen plan refused' );
@@ -138,7 +154,7 @@ sub test_commit_refuses_vetoing_pre_refine
 {
     my ($self) = @_;
     my $pf = seed_plan( $self, 'P1-demo.md' );
-    AAPP::Tests::write_text( $pf, AAPP::Tests::read_text($pf) . "* **2026-11-15:** edited.\n" );
+    edited($pf);
     File::Path::make_path( '.agents/hooks', '.agents/skills/aapp-hooks' );
     my $script = "#!/bin/sh\necho vetoed >&2\nexit 1\n";
     AAPP::Tests::write_text( '.agents/hooks/pre-refine.sh', $script );
@@ -160,10 +176,10 @@ sub test_commit_refuses_vetoing_pre_refine
 sub test_commit_stages_only_plan_and_stamps_group
 {
     my ($self) = @_;
-    my $pf = seed_plan( $self, 'P1-group.md', '📝 Refining', "* **Members:** P-2\n\n## Architecture & Codemap\n### P-2\n" );
+    my $pf = seed_plan( $self, 'P1-group.md', fields => [ Members => 'P-2' ], own => [ [ '## Architecture & Codemap', '### P-2' ] ] );
     AAPP::Tests::write_text( '.plans/pickup.md', "- [ ] Idea: keep unstaged\n" );
     $self->git_or_die( 'stage other', AAPP::Git::Index::stage( ['pickup.md'], { dir => '.plans' } ) );
-    AAPP::Tests::write_text( $pf, AAPP::Tests::read_text($pf) . "* **2026-11-15:** refined.\n" );
+    AAPP::Tests::plan_change( $pf, sub { return $_[0]->change_log_add( '2026-11-15', 'refined.' ); } );
 
     $self->enable_log();
     my $r = $self->verb_call( 'plan', 'commit', 'P-1', 'refine group' );
@@ -181,16 +197,14 @@ sub test_commit_stages_only_plan_and_stamps_group
 sub test_commit_owner_check_across_worktrees
 {
     my ($self) = @_;
-    my $pf = seed_plan( $self, 'P1-dev.md', '⚡ In Development' );
+    my $pf = seed_plan( $self, 'P1-dev.md', status => '⚡ In Development' );
     File::Path::make_path('.workspace/P1') if !-d '.workspace/P1';
     $self->git_or_die( 'add plan worktree', AAPP::Git::Worktree::worktree_add( '.workspace/P1', 'plan/P1-dev', { base => 'HEAD' } ) );
     # Bind via the worktree gitdir buffer
     my ( undef, $wt_gd ) = AAPP::Git::git_dir( { dir => '.workspace/P1' } );
     AAPP::Tests::write_text( "$wt_gd/aapp_active_plan", "P-1\n" );
 
-    my $text = AAPP::Tests::read_text($pf);
-    $text =~ s/- \[ \] Task 1: demo/- [x] Task 1: demo/;
-    AAPP::Tests::write_text( $pf, $text );
+    AAPP::Tests::plan_change( $pf, sub { return $_[0]->replace_line( '- [ ] Task 1: demo', '- [x] Task 1: demo' ); } );
 
     my $main = $self->verb_call( 'plan', 'commit', 'P-1', 'tick from main' );
     $self->true_or_die( $main->{exit} != 0, 'main checkout refused for ⚡ plan' );

@@ -5,7 +5,8 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Tests ();
+use AAPP::Doc::Plan ();
+use AAPP::Tests     ();
 
 # Each test_<name> sub is described by its line in lib/docs/verbs/done.md. Run alone: perl -Ilib t/verb/plan/done.t
 # Checks only: each reads the snapshot of its action (t/actions/E6.pm; inventory .plans/pickup/salvage/done.md).
@@ -87,7 +88,7 @@ sub test_archives_and_commits
     my ($self) = @_;
     my $c = case( $self, 'A101', 'done' );
     archived( $self, $c );
-    $self->true_or_die( $c->{done_text} =~ /^\* \*\*Status:\*\* ✅ Done/m, 'Done' );
+    $self->eq_or_die( AAPP::Tests::text_value( $c->{done_text}, 'Status' ), '✅ Done', 'Done' );
     $self->true_or_die( !defined $c->{buffer}, 'the buffer cleared' );
     $self->true_or_die( index( $c->{subject}, "plan(done): archive $c->{id} " ) == 0, 'the commit subject', $c->{subject} );
     $self->eq_or_die( $c->{porcelain}, '', 'committed' );
@@ -210,11 +211,12 @@ sub test_done_closes_the_requests
     $self->true_or_die( has( $c->{ledger}, '· never used — closed · unused' ),               'unused approval' );
     $self->true_or_die( has( $c->{ledger}, "· for $c->{group} — closed · landed `$c->{s3}`" ), 'the group one: landed' );
     $self->true_or_die( has( $c->{ledger}, '· still pending — closed · withdrawn' ),          'pending: withdrawn' );
-    $self->true_or_die( has( $c->{done_text}, "- [x] `src/own.sh` -> R1 (by $c->{id})" ),     'recorded in the archived plan' );
-    $self->true_or_die( has( $c->{done_text}, "· `src/own.sh` · own helper (by $c->{id}, landed `$c->{s1}`)" ), 'its amendment line' );
+    $self->true_or_die( has( $c->{done_text}, AAPP::Doc::Plan::target_render( { done => 1, path => 'src/own.sh', why => "R1 (by $c->{id})" } ) ), 'recorded in the archived plan' );
+    my ($record) = grep {defined} map { AAPP::Doc::Plan::owner_record_parse($_) } split( /\n/, $c->{done_text} );
+    $self->eq_or_die( $record ? "$record->{path} · $record->{summary} · $record->{requester} · $record->{sha}" : '', "src/own.sh · own helper · $c->{id} · $c->{s1}", 'its amendment line' );
     $self->true_or_die( !has( $c->{done_text}, 'src/shared.sh' ), 'the group one not in the plan' );
-    my ($commits) = $c->{done_text} =~ /^(\* \*\*Commits:\*\*.*)$/m;
-    $self->true_or_die( !has( $commits, $c->{s1} ), 'not in Commits:', $commits );
+    my $commits = AAPP::Tests::text_value( $c->{done_text}, 'Commits' ) // '';
+    $self->true_or_die( !( grep { $_->{sha} eq $c->{s1} } AAPP::Doc::Plan::commits_parse($commits) ), 'not in Commits:', $commits );
     return 1;
 }
 
@@ -244,7 +246,7 @@ sub test_done_from_primary_clears_holding_buffer_and_advises
     my ($self) = @_;
     my $c = case( $self, 'A107', 'primary' );
     archived( $self, $c );
-    $self->true_or_die( $c->{done_text} =~ /^\* \*\*Worktree:\*\* \.workspace\/P$c->{n} \(plan\/P$c->{n}-dwa\)$/m, 'the Worktree line kept' );
+    $self->eq_or_die( AAPP::Tests::text_value( $c->{done_text}, 'Worktree' ), ".workspace/P$c->{n} (plan/P$c->{n}-dwa)", 'the Worktree line kept' );
     $self->eq_or_die( $c->{wt_buffer}, '', "the worktree's buffer cleared" );
     $self->true_or_die( $c->{wt_kept}, 'the worktree kept' );
     $self->true_or_die( has( $c->{all}, "git worktree remove .workspace/P$c->{n}" ), 'the removal advice', $c->{all} );
@@ -332,8 +334,8 @@ sub test_waiting_plan_is_unblocked
     my ($self) = @_;
     my $c = case( $self, 'A108', 'beta' );
     $self->eq_or_die( $c->{blocked0}, 1, 'the plan waited' );
-    $self->true_or_die( $c->{waiter_text} !~ /^\* \*\*Blocked On/m, 'no longer waiting' );
-    $self->true_or_die( $c->{waiter_text} =~ /^\* \*\*Status:\*\* ⚡ In Development/m, 'in development again' );
+    $self->true_or_die( !defined AAPP::Tests::text_value( $c->{waiter_text}, 'Blocked On' ), 'no longer waiting' );
+    $self->eq_or_die( AAPP::Tests::text_value( $c->{waiter_text}, 'Status' ), '⚡ In Development', 'in development again' );
     return 1;
 }
 
@@ -448,7 +450,7 @@ sub test_issue_plan_gets_its_own_branch
     ok_exit( $self, $c );
     $self->true_or_die( $c->{wt} && $c->{branch} ne '', 'its worktree and branch' );
     $self->true_or_die( has( $c->{all}, $c->{wt_abs} ), 'the path named', $c->{all} );
-    $self->true_or_die( $c->{text} =~ /^\* \*\*Worktree:\*\*/m, 'the Worktree field' );
+    $self->true_or_die( defined AAPP::Tests::text_value( $c->{text}, 'Worktree' ), 'the Worktree field' );
     my $o = case( $self, 'A112', 'other' );
     ok_exit( $self, $o );
     $self->true_or_die( !$o->{wt} && $o->{branch} eq '', 'another plan gets none' );
@@ -514,7 +516,7 @@ sub test_done_unblocks_and_notifies
     my ($self) = @_;
     my $c    = case( $self, 'A113', 'done' );
     my @sent = @{ $c->{sent} };
-    $self->true_or_die( $c->{waiter_text} !~ /^\* \*\*Blocked On:\*\*/m, 'the waiting plan resumes' );
+    $self->true_or_die( !defined AAPP::Tests::text_value( $c->{waiter_text}, 'Blocked On' ), 'the waiting plan resumes' );
     $self->true_or_die( scalar( grep { has( $_, "\"commit\": \"$c->{tip}\"" ) } @sent ) >= 2, 'issue.close with the commit for each', join( "\n", @sent ) );
     $self->true_or_die( ( grep { has( $_, "\"id\": \"#$c->{n1}\"" ) } @sent ), 'the first sent' );
     $self->true_or_die( ( grep { has( $_, "\"id\": \"#$c->{n2}\"" ) } @sent ), 'the second sent' );

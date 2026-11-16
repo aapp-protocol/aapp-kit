@@ -5,7 +5,8 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Tests ();
+use AAPP::Doc::Plan ();
+use AAPP::Tests     ();
 
 # Each test_<name> sub is described by its line in lib/docs/verbs/draft.md. Run alone: perl -Ilib t/verb/plan/draft.t
 # Checks only: each reads the snapshot of its action (t/actions/E1.pm; inventory .plans/pickup/salvage/draft.md).
@@ -75,7 +76,7 @@ sub test_named_draft_scaffolds_and_commits
 sub test_draft_prefills_changelog_entry
 {
     my ($self) = @_;
-    $self->true_or_die( has_line( facts( $self, 'A010' )->{text}, '* **Changelog:** Changed: Fix The Parser' ), 'the Changelog line' );
+    $self->eq_or_die( AAPP::Tests::text_value( facts( $self, 'A010' )->{text}, 'Changelog' ), 'Changed: Fix The Parser', 'the Changelog line' );
     return 1;
 }
 
@@ -83,8 +84,8 @@ sub test_draft_records_modes
 {
     my ($self) = @_;
     my $text = facts( $self, 'A010' )->{text};
-    $self->true_or_die( has_line( $text, '* **Commit Mode:** microcommits' ), 'the commit mode' );
-    $self->true_or_die( has_line( $text, '* **Changelog Mode:** commit' ),    'the changelog mode' );
+    $self->eq_or_die( AAPP::Tests::text_value( $text, 'Commit Mode' ),    'microcommits', 'the commit mode' );
+    $self->eq_or_die( AAPP::Tests::text_value( $text, 'Changelog Mode' ), 'commit',       'the changelog mode' );
     return 1;
 }
 
@@ -127,7 +128,7 @@ sub test_no_placeholders_survive
         my $t = $titles->{$title};
         $self->eq_or_die( $t->{exit}, 0, "'$title' exit" );
         $self->eq_or_die( join( "\n", placeholders( $t->{text} ) ), '', "'$title' leaves no placeholder" );
-        my ($line) = grep {/^# /} split( /\n/, $t->{text} );
+        my $line = AAPP::Doc::Plan->from_text( $t->{text}, undef )->title_name();
         $self->true_or_die( has( $line // '', $frag{$title} ), "'$title' keeps '$frag{$title}'", $line );
     }
     return 1;
@@ -148,8 +149,8 @@ sub test_bare_draft_takes_title_only
 {
     my ($self) = @_;
     my $f = facts( $self, 'A012' );
-    my ($line) = grep {/^# 🗺️ Plan/} split( /\n/, $f->{text} );
-    $self->eq_or_die( $line, "# 🗺️ Plan P-" . num( $f->{id} ) . ": $f->{title}", 'the title alone' );
+    my $doc = AAPP::Doc::Plan->from_text( $f->{text}, undef );
+    $self->eq_or_die( $doc->kind() . ' ' . $doc->field('Plan ID') . ': ' . $doc->title_name(), 'plan P-' . num( $f->{id} ) . ": $f->{title}", 'the title alone' );
     $self->true_or_die( !has( $f->{file}, 'a-text' ), 'no text in the slug', $f->{file} );
     return 1;
 }
@@ -200,7 +201,7 @@ sub test_draft_issue_promotes
     my $f = facts( $self, 'A014' );
     my $n = num( $f->{id} );
     $self->eq_or_die( call( $self, 'A014', 'draft' )->{exit}, 0, 'exit' );
-    $self->true_or_die( has_line( $f->{text}, '* **Target Issue / Milestone:** #8' ), 'the Target Issue' );
+    $self->eq_or_die( AAPP::Tests::text_value( $f->{text}, 'Target Issue / Milestone' ), '#8', 'the Target Issue' );
     $self->true_or_die( has( $f->{row}, "| [P-$n](current/P$n-promote-me.md) | 🔵 `Planned` |" ), 'the row Planned, linked', $f->{row} );
     $self->true_or_die( $f->{roadmap_same}, 'the road map untouched' );
     $self->eq_or_die( $f->{porcelain}, '', 'committed' );
@@ -226,10 +227,11 @@ sub test_draft_group_scaffolds_group_plan
     my $f = facts( $self, 'A015' );
     my $n = num( $f->{id} );
     $self->eq_or_die( call( $self, 'A015', 'draft' )->{exit}, 0, 'exit' );
-    $self->true_or_die( has_line( $f->{text}, "# 🧩 Group Plan P-$n: Auth Rework" ), 'the group heading' );
-    $self->true_or_die( has_line( $f->{text}, '* **Feature Branch:** none' ), 'no feature branch' );
-    $self->true_or_die( has_line( $f->{text}, '* **Members:** none' ),        'no members' );
-    $self->true_or_die( ( grep {/^## Architecture & Codemap/} split( /\n/, $f->{text} ) ), 'the Architecture & Codemap section' );
+    my $doc = AAPP::Doc::Plan->from_text( $f->{text}, undef );
+    $self->eq_or_die( $doc->kind() . ' ' . $doc->title_name(), 'group Auth Rework', 'the group heading' );
+    $self->eq_or_die( $doc->field('Feature Branch'), 'none', 'no feature branch' );
+    $self->eq_or_die( $doc->field('Members'),        'none', 'no members' );
+    $self->true_or_die( defined $doc->section('Architecture & Codemap'), 'the Architecture & Codemap section' );
     $self->eq_or_die( join( "\n", placeholders( $f->{text} ) ), '', 'no placeholder' );
     $self->eq_or_die( num( $f->{next} ), $n + 1, 'one Plan ID taken' );
     $self->eq_or_die( $f->{porcelain}, '', 'committed' );
@@ -240,17 +242,11 @@ sub test_draft_group_carries_its_ledger
 {
     my ($self) = @_;
     my $f = facts( $self, 'A015' );
-    my ( $ledger, $requests, $decisions, $order ) = ( 0, 0, 0, 0 );
-    foreach my $line ( split( /\n/, $f->{text} ) ) {
-        $ledger    = 1 if $line eq '## 📋 Amendments Ledger';
-        $requests  = 1 if $ledger && $line eq '### Scope Requests';
-        $decisions = 1 if $requests && $line eq '### Decisions';
-        if ( $line =~ /^## 📦 6\./ ) {
-            $order = $decisions;
-            last;
-        }
-    }
-    $self->true_or_die( $order, 'the ledger with requests and decisions before §6' );
+    my $doc   = AAPP::Doc::Plan->from_text( $f->{text}, undef );
+    my @keys  = $doc->sections();
+    my %at    = map { $keys[$_] => $_ } reverse 0 .. $#keys;
+    my $order = defined $at{'Amendments Ledger'} && defined $at{'Change Log'} && $at{'Amendments Ledger'} < $at{'Change Log'};
+    $self->true_or_die( $order && $doc->sub_block( 'Amendments Ledger', 'Scope Requests' ) && $doc->sub_block( 'Amendments Ledger', 'Decisions' ), 'the ledger with requests and decisions before §6' );
     $self->eq_or_die( $f->{amendments_files}, 0, 'no amendments member' );
     $self->eq_or_die( join( ' ', @{ $f->{files} } ), "current/$f->{file}", 'the commit holds the group plan alone' );
     return 1;
@@ -261,8 +257,8 @@ sub test_draft_member_joins_group
     my ($self) = @_;
     my $f = facts( $self, 'A016' );
     $self->eq_or_die( call( $self, 'A016', 'draft' )->{exit}, 0, 'exit' );
-    $self->true_or_die( has_line( $f->{text},       "* **Group:** $f->{group}" ), 'Group: in the member' );
-    $self->true_or_die( has_line( $f->{group_text}, "* **Members:** $f->{id}" ),  'listed in the group' );
+    $self->eq_or_die( AAPP::Tests::text_value( $f->{text},       'Group' ),   $f->{group}, 'Group: in the member' );
+    $self->eq_or_die( AAPP::Tests::text_value( $f->{group_text}, 'Members' ), $f->{id},    'listed in the group' );
     $self->true_or_die( has( $f->{group_text}, '🟣 Under Review' ), 'the group not started' );
     $self->eq_or_die( $f->{porcelain}, '', 'committed' );
     return 1;

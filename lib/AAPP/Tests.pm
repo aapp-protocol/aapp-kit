@@ -1555,7 +1555,8 @@ sub write_text
 # Usage     : my $text = plan_fixture('Plan P-1: Demo', [ 'Plan ID' => 'P-1', Status => '🔷 Frozen' ], [ 'Blast Radius', @lines ], …)
 # Purpose   : A plan's text built through AAPP::Doc::Plan: its title, its fields set in their kind's order
 #             (Created and Last Refined joined), then one section per array: a default section's name (its
-#             heading from the definition) or a '## ' heading of the plan's own, and its lines.
+#             heading from the definition) or a '## ' heading of the plan's own, and its lines. An array
+#             whose first line is a comment ('<!-- AAPP-PROTOCOL:START …') is written as it is, unspaced.
 # Returns   : The text.
 sub plan_fixture
 {
@@ -1569,6 +1570,10 @@ sub plan_fixture
     my $text = $doc->text();
     foreach my $section (@sections) {
         my ( $key, @lines ) = @{$section};
+        if ( index( $key, '<!--' ) == 0 ) {
+            $text .= join( '', map {"$_\n"} $key, @lines );
+            next;
+        }
         my $heading = AAPP::Doc::Plan::default_heading($key) // $key;
         $text .= join( '', map {"$_\n"} '', $heading, @lines );
     }
@@ -1622,6 +1627,30 @@ sub plan_value
     return if !-f $file;
     my $doc = AAPP::Doc::Plan->plan_read($file) or return;
     return $doc->field($name);
+}
+
+# Usage     : my $value = text_value($plan_text, 'Status')
+# Purpose   : A header field of a plan's text (as a test captured it), read through AAPP::Doc::Plan.
+# Returns   : The value; undef when the field is missing.
+sub text_value
+{
+    my ( $text, $name ) = @_;
+    require AAPP::Doc::Plan;
+    return AAPP::Doc::Plan->from_text( $text // '', undef )->field($name);
+}
+
+# Usage     : my @requests = plan_entries($file, 'request')
+# Purpose   : Every line of a plan that a line kind of AAPP::Doc::Plan reads ('target', 'finding', 'fix',
+#             'request', 'decision', 'deviation'), parsed by that kind's parser.
+# Returns   : The parsed hashes, in file order; none when the file is missing.
+sub plan_entries
+{
+    my ( $file, $kind ) = @_;
+    require AAPP::Doc::Plan;
+    return () if !-f $file;
+    my $parse = AAPP::Doc::Plan->can("${kind}_parse") or die "no line kind '$kind'\n";
+    my $doc   = AAPP::Doc::Plan->plan_read($file) or return ();
+    return grep {defined} map { $parse->($_) } $doc->lines();
 }
 
 # Usage     : my $line = field_line('Status', '❌ Aborted')
