@@ -5,7 +5,8 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Tests ();
+use AAPP::Doc::Plan ();
+use AAPP::Tests     ();
 
 # Each test_<name> sub is described by its line in lib/docs/verbs/companion.md. Run alone: perl -Ilib t/verb/companion.t
 
@@ -184,9 +185,13 @@ sub test_companion_guard_delegation_aapp
         sub {
             $self->init_project();
             $self->hookless();
-            AAPP::Tests::write_text(
+            AAPP::Tests::plan_write(
                 '.plans/current/P1-comp.md',
-                "# Plan P-1: Comp\n* **Plan ID:** P-1\n* **Status:** ⚡ In Development\n\n## 4. Blast Radius & System Boundaries\n### 📂 Target Files (Modifications & Additions)\n- [ ] `src/allowed.py` -> allowed\n"
+                AAPP::Tests::plan_fixture(
+                    'Plan P-1: Comp',
+                    [ 'Plan ID' => 'P-1', Status => '⚡ In Development' ],
+                    [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { path => 'src/allowed.py', why => 'allowed' } ) ]
+                )
             );
             $self->git_or_die( 'stage plan',  AAPP::Git::Index::stage( ['current/P1-comp.md'], { dir => '.plans' } ) );
             $self->git_or_die( 'commit plan', AAPP::Git::Index::commit( 'plan(start): P-1', { dir => '.plans', hooks => 0 } ) );

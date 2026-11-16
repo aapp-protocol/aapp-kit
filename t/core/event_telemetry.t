@@ -7,8 +7,10 @@ use 5.026;
 
 use Cwd ();
 use File::Copy ();
-use File::Path ();
-use AAPP::Tests ();
+use File::Path      ();
+use AAPP::Doc       ();
+use AAPP::Doc::Plan ();
+use AAPP::Tests     ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/event_telemetry.md. Run alone: prove -l t/core/event_telemetry.t
 
@@ -68,7 +70,7 @@ sub drafted
     my ($slug) = @_;
     my ($file) = glob(".plans/current/P*-$slug.md");
     die "no plan drafted as $slug\n" if !defined $file;
-    my ($id) = AAPP::Tests::read_text($file) =~ /^\s*\*\s*\*\*Plan ID:\*\*\s*(\S+)/m;
+    my $id = AAPP::Tests::plan_value( $file, 'Plan ID' );
     return ( $id, $file );
 }
 
@@ -78,10 +80,19 @@ sub drafted
 sub ready_to_freeze
 {
     my ($file) = @_;
-    my $text = AAPP::Tests::read_text($file);
-    $text =~ s/\* \[ \]/* [x]/g;
-    $text =~ s/^(### 📂 Target Files[^\n]*\n).*?(?=^### 🛑)/$1- `main.py` -> Target file.\n/ms;
-    AAPP::Tests::write_text( $file, $text );
+    AAPP::Tests::plan_change(
+        $file,
+        sub {
+            my ($doc) = @_;
+            my $q = $doc->section_list('Open Questions') // [];
+            foreach my $i ( 1 .. $#{$q} ) {
+                AAPP::Doc::replace( $q, undef, $i, 1, '* [x]' . substr( $q->[$i], 5 ) ) if !ref( $q->[$i] ) && index( $q->[$i], '* [ ]' ) == 0;
+            }
+            my $t = $doc->sub_block( 'Blast Radius', 'Target Files' ) or return 0;
+            AAPP::Doc::replace( $t, undef, 1, $#{$t}, AAPP::Doc::Plan::target_render( { path => 'main.py', why => 'Target file.' } ) . "\n", "\n" );
+            return 1;
+        }
+    );
     return 1;
 }
 

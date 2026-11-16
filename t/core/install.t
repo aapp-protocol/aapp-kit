@@ -7,8 +7,9 @@ use 5.026;
 
 use Cwd ();
 use File::Copy ();
-use File::Path ();
-use AAPP::Tests ();
+use File::Path      ();
+use AAPP::Doc::Plan ();
+use AAPP::Tests     ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/install.md. Run alone: prove -l t/core/install.t
 
@@ -338,8 +339,11 @@ sub test_hooks_path_interop
     run_in( $self, $p19, {}, 'git', 'config', 'core.hooksPath', '.husky' );
     init_in( $self, $p19 );
     File::Path::make_path("$p19/.plans/current");
-    AAPP::Tests::write_text( "$p19/.plans/current/plan.md",
-        "## 💥 4. Blast Radius & System Boundaries\n### 📂 Target Files (Modifications & Additions)\n- [ ] `a.py` -> modify\n### 🛑 Out of Bounds (Do Not Touch)\n" );
+    AAPP::Tests::plan_hand_edit(
+        "$p19/.plans/current/plan.md",
+        join( '', map {"$_\n"} AAPP::Doc::Plan::default_heading('Blast Radius'),
+            $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { path => 'a.py', why => 'modify' } ), $AAPP::Doc::Plan::OOB_HEADING )
+    );
     AAPP::Tests::write_text( "$p19/forbidden.py", "unauthorized\n" );
     run_in( $self, $p19, {}, 'git', 'add', 'forbidden.py' );
     $self->true_or_die( run_in( $self, $p19, {}, 'git', 'commit', '-m', 'violating commit' )->{exit} != 0, 'the wired custom hook refuses a violation' );
@@ -639,7 +643,7 @@ sub test_template_shapes
     my $issues = text("$t/issues.md");
     $self->true_or_die( $issues !~ /^## /m, 'the issue table has no subheadings' );
     $self->true_or_die( index( $issues, '| # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status |' ) >= 0, 'and its eight columns' );
-    $self->match_or_die( text("$t/plan-template.md"),     qr/\* \*\*Plan ID:\*\* P-XX/, 'the plan template has its Plan ID' );
+    $self->eq_or_die( AAPP::Doc::Plan->from_text( text("$t/plan-template.md"), undef )->field('Plan ID'), 'P-XX', 'the plan template has its Plan ID' );
     $self->match_or_die( text("$t/000-archive-ledger.md"), qr/\| Plan ID \|/,           'the archive ledger its Plan ID column' );
     $self->match_or_die( text("$t/pickup.md"),
         qr/- \[ \] \d{4}-\d{2}-\d{2} : Onboarding :  : Inspect repository codebase to populate \.agents\/CODEMAP\.md, ARCHITECTURE\.md, and \.agents\/PROJECT\.MD/, 'the pickup template its onboarding item' );
@@ -816,7 +820,7 @@ sub test_init_seeds_plan_counter_past_release_bundles
 {
     my ($self) = @_;
     my $p = initialized();
-    put( "$p/.plans/release/v1.0.0/plans/P99-release-test.md", "# Plan P-99: Release Test\n* **Plan ID:** P-99\n* **Status:** ✅ Done\n" );
+    AAPP::Tests::plan_write( "$p/.plans/release/v1.0.0/plans/P99-release-test.md", AAPP::Tests::plan_fixture( 'Plan P-99: Release Test', [ 'Plan ID' => 'P-99', Status => '✅ Done' ] ) );
     run_in( $self, $p, {}, 'git', 'config', '--unset', 'aapp.planId' );
     init_in( $self, $p );
     $self->eq_or_die( trim( run_in( $self, $p, {}, 'git', 'config', 'aapp.planId' )->{out} ), '100', 'the counter starts past P-99' );

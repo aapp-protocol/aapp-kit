@@ -9,8 +9,9 @@ use Cwd ();
 use Digest::SHA ();
 use File::Copy ();
 use File::Path ();
-use AAPP::JSON ();
-use AAPP::Tests ();
+use AAPP::Doc::Plan ();
+use AAPP::JSON      ();
+use AAPP::Tests     ();
 use AAPP::HookDispatcher ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/hooks.md. Run alone: prove -l t/core/hooks.t
@@ -232,7 +233,7 @@ act(
         my $buffer = sub { -f '.git/aapp_active_plan' ? AAPP::Tests::read_text('.git/aapp_active_plan') : '' };
         my $before = $buffer->();
         my $veto   = registered( [ [ 'pre-start', veto_hook($self), 10, 'gate' ] ], sub { both( $self->verb_call( 'start', $PLAN ) ) } );
-        my %facts  = ( bound_kept => $buffer->() eq $before ? 1 : 0, frozen => AAPP::Tests::read_text( current($PLAN) ) =~ /Status.*🔷 Frozen/ ? 1 : 0 );
+        my %facts  = ( bound_kept => $buffer->() eq $before ? 1 : 0, frozen => ( AAPP::Tests::plan_value( current($PLAN), 'Status' ) // '' ) eq '🔷 Frozen' ? 1 : 0 );
         my $start  = verb_ok( $self, 'start', $PLAN );
         my $commit = commit_target( $self, $TARGET, "v=1\n" );
         return { results => { veto => $veto, start => $start, commit => $commit }, facts => \%facts };
@@ -293,7 +294,7 @@ act(
         my $num   = $self->ok_cmd( 'git', 'config', 'aapp.planId' )->{out} =~ s/\s+\z//r;
         my $draft = verb_ok( $self, 'draft', 'rf-plan' );
         my ($file) = glob(".plans/current/P$num-*.md");
-        AAPP::Tests::write_text( $file, AAPP::Tests::read_text($file) . "* note one\n" );
+        AAPP::Tests::plan_change( $file, sub { return $_[0]->change_log_add( '2026-11-16', 'note one' ); } );
         return { %{$draft}, facts => { id => "P-$num", lines => $lines } };
     }
 );
@@ -646,35 +647,25 @@ sub test_pre_hooks_abort_with_no_change
     my $base = plans_head($self);
     undoing(
         sub {
-            AAPP::Tests::write_text( $plan, <<'EOF' );
-# 🗺️ Plan P-90: Pre Gate Test
-* **Plan ID:** P-90
-* **Status:** 🟣 Under Review
-* **Commits:** none
-* **Changelog:** Added: pre gate test
-
-## 2. Technical Blueprint
-Design details.
-
-## 3. Implementation Steps
-- [ ] Step 1
-
-## 4. Blast Radius & System Boundaries
-### 📂 Target Files
-- [ ] `main.py`
-
-## ❓ 5. Open Questions
-* [x] Question 1 resolved
-
-## 📦 6. Change Log
-EOF
+            AAPP::Tests::plan_write(
+                $plan,
+                AAPP::Tests::plan_fixture(
+                    '🗺️ Plan P-90: Pre Gate Test',
+                    [ 'Plan ID' => 'P-90', Status => '🟣 Under Review', Commits => 'none', Changelog => 'Added: pre gate test' ],
+                    [ 'Technical Blueprint',  'Design details.' ],
+                    [ 'Implementation Steps', '- [ ] Step 1' ],
+                    [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { path => 'main.py' } ) ],
+                    [ 'Open Questions', '* [x] Question 1 resolved' ],
+                    ['Change Log']
+                )
+            );
             $self->ok_cmd( 'git', '-C', '.plans', 'add', 'current/P90-pre-gate.md' );
             $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'add P-90' );
             my $before = plans_head($self);
             my $r      = registered( [ [ 'pre-freeze', $veto, 10, 'gate' ] ], sub { $self->verb_call( 'freeze', 'P-90' ) } );
             $self->true_or_die( $r->{exit} != 0, 'pre-freeze stops the freeze' );
             $self->eq_or_die( plans_head($self), $before, 'no plans commit' );
-            $self->match_or_die( AAPP::Tests::read_text($plan), qr/Status.*🟣 Under Review/, 'the plan is unchanged' );
+            $self->eq_or_die( AAPP::Tests::plan_value( $plan, 'Status' ), '🟣 Under Review', 'the plan is unchanged' );
         },
         sub { $self->ok_cmd( 'git', '-C', '.plans', 'reset', '-q', '--hard', $base ) }
     );

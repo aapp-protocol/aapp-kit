@@ -55,15 +55,21 @@ sub set
 sub hdr
 {
     my ( $file, $status ) = @_;
-    AAPP::Tests::write_text( $file,
-        "# Plan\n* **Plan ID:** P-1\n* **Status:** $status\n```\n* **Status:** 🔷 Frozen\n```\n## 1. Context\n* **Status:** 🔷 Frozen\n" );
+    my $decoy = AAPP::Tests::field_line( 'Status', '🔷 Frozen' );
+    AAPP::Tests::plan_hand_edit( $file,
+        join( '', map {"$_\n"} '# Plan', AAPP::Tests::field_line( 'Plan ID', 'P-1' ), AAPP::Tests::field_line( 'Status', $status ), '```', $decoy, '```', '## 1. Context', $decoy ) );
     return 1;
 }
+
+# Usage     : my $slug = status_line($self, '🔷 Frozen')
+# Purpose   : plan_state_for_status_line on the Status line the kit writes for a value.
+# Returns   : The slug, or undef.
+sub status_line { my ( $self, $value ) = @_; return one( $self, 'plan_state_for_status_line', AAPP::Tests::field_line( 'Status', $value ) ); }
 
 sub test_defaults_resolve_by_name
 {
     my ($self) = @_;
-    my @slugs = map { one( $self, 'plan_state_for_status_line', "* **Status:** $_" ) // '' }
+    my @slugs = map { status_line( $self, $_ ) // '' }
         ( '🟣 Under Review', '📝 Refining', '🔷 Frozen', '⚡ In Development', '🟥 BLOCKED' );
     $self->eq_or_die( join( ',', @slugs ), 'under-review,refining,frozen,in-development,blocked', 'the kit statuses' );
     return 1;
@@ -72,7 +78,7 @@ sub test_defaults_resolve_by_name
 sub test_status_line_shapes
 {
     my ($self) = @_;
-    foreach my $line ( '* **Status:** ⚡ In Development', '- **Status:** ⚡ In Development', '  *  **Status:**   ⚡   In Development  ',
+    foreach my $line ( AAPP::Tests::field_line( 'Status', '⚡ In Development' ), '- **Status:** ⚡ In Development', '  *  **Status:**   ⚡   In Development  ',
         '**Status:** ⚡ In Development (active)' )
     {
         $self->eq_or_die( one( $self, 'plan_state_for_status_line', $line ), 'in-development', "[$line]" );
@@ -95,7 +101,7 @@ sub test_custom_status_from_config
 {
     my ($self) = @_;
     set( $self, 'awaiting-review', $CUSTOM );
-    $self->eq_or_die( one( $self, 'plan_state_for_status_line', '* **Status:** 👀 Awaiting Review' ), 'awaiting-review', 'the custom status resolves' );
+    $self->eq_or_die( status_line( $self, '👀 Awaiting Review' ), 'awaiting-review', 'the custom status resolves' );
     $self->eq_or_die( ( config( $self, 'plan_state_sections' ) )[2], '👀 Awaiting External Review', 'it sorts into its rank' );
     return 1;
 }
@@ -118,16 +124,16 @@ sub test_malformed_entries_skipped
     my $r = $self->lib_call( 'config', 'plan_states_load' );
     my $warnings = () = $r->{err} =~ /^\[ WARN\s*\] Plan state '[^']+' skipped/mg;
     $self->eq_or_die( $warnings, 3, 'one warning per malformed entry' );
-    $self->eq_or_die( one( $self, 'plan_state_for_status_line', '* **Status:** 🔷 Frozen' ), 'frozen', 'the registry still resolves' );
-    $self->true_or_die( !defined one( $self, 'plan_state_for_status_line', '* **Status:** 🔵 Name' ), 'a skipped entry resolves to nothing' );
+    $self->eq_or_die( status_line( $self, '🔷 Frozen' ), 'frozen', 'the registry still resolves' );
+    $self->true_or_die( !defined status_line( $self, '🔵 Name' ), 'a skipped entry resolves to nothing' );
     return 1;
 }
 
 sub test_unrecognized_statuses
 {
     my ($self) = @_;
-    $self->true_or_die( !defined one( $self, 'plan_state_for_status_line', '* **Status:** 🔴 Something Retired' ), 'a retired status resolves to nothing' );
-    $self->true_or_die( !defined one( $self, 'plan_state_for_status_line', '* **Status:** 🍀 Totally Made Up' ), 'an unknown status resolves to nothing' );
+    $self->true_or_die( !defined status_line( $self, '🔴 Something Retired' ), 'a retired status resolves to nothing' );
+    $self->true_or_die( !defined status_line( $self, '🍀 Totally Made Up' ),   'an unknown status resolves to nothing' );
     return 1;
 }
 
@@ -136,7 +142,7 @@ sub test_status_slug_reads_the_header_line_only
     my ($self) = @_;
     hdr( 'p.md', '⚡ In Development' );
     $self->eq_or_die( one( $self, 'plan_status_slug', 'p.md' ), 'in-development', 'the slug of the file' );
-    my $stdin = $self->lib_call( { stdin => AAPP::Tests::read_text('p.md') }, 'config', 'plan_status_slug', '-' )->{ret}[0];
+    my $stdin = $self->lib_call( { stdin => AAPP::Tests::plan_text('p.md') }, 'config', 'plan_status_slug', '-' )->{ret}[0];
     $self->eq_or_die( $stdin, 'in-development', 'the slug read from stdin' );
     $self->eq_or_die( one( $self, 'plan_status_text', 'p.md' ), '⚡ In Development', 'the text of the header line' );
     return 1;
@@ -148,7 +154,7 @@ sub test_status_matched_by_name_whatever_the_glyph
     hdr( 'a.md', '🛑 BLOCKED' );
     hdr( 'b.md', 'BLOCKED' );
     hdr( 'c.md', '🟥 BLOCKED' );
-    AAPP::Tests::write_text( 'd.md', "# Plan\n## 1. Context\n" );
+    AAPP::Tests::plan_hand_edit( 'd.md', "# Plan\n## 1. Context\n" );
     $self->eq_or_die( one( $self, 'plan_status_slug', $_ ), 'blocked', "$_ is blocked" ) for qw(a.md b.md c.md);
     $self->true_or_die( !defined one( $self, 'plan_status_slug', 'd.md' ), 'a plan without a Status line has no slug' );
     return 1;
@@ -158,7 +164,7 @@ sub test_status_is_matches_any_given_slug
 {
     my ($self) = @_;
     hdr( 'p.md', '🟥 BLOCKED' );
-    AAPP::Tests::write_text( 'none.md', "# Plan\n" );
+    AAPP::Tests::plan_hand_edit( 'none.md', "# Plan\n" );
     $self->eq_or_die( one( $self, 'plan_status_is', 'p.md', 'in-development', 'blocked' ), 1, 'one of the slugs matches' );
     $self->eq_or_die( one( $self, 'plan_status_is', 'p.md', 'frozen' ),                    0, 'another slug does not' );
     $self->eq_or_die( one( $self, 'plan_status_is', 'none.md', 'blocked' ),                0, 'a plan without a Status line matches none' );
@@ -170,10 +176,10 @@ sub test_set_status_rewrites_the_header_line_only
     my ($self) = @_;
     hdr( 'p.md', '🔷 Frozen' );
     $self->eq_or_die( one( $self, 'plan_set_status', 'p.md', 'in-development' ), RETURN_OK, 'the status is set' );
-    my @lines = split( /\n/, AAPP::Tests::read_text('p.md') );
+    my @lines = split( /\n/, AAPP::Tests::plan_text('p.md') );
     $self->eq_or_die( one( $self, 'plan_status_text', 'p.md' ), '⚡ In Development', 'the header line' );
-    $self->eq_or_die( $lines[4], '* **Status:** 🔷 Frozen', 'the line in the fence is untouched' );
-    $self->eq_or_die( $lines[7], '* **Status:** 🔷 Frozen', 'the line after the first ## is untouched' );
+    $self->eq_or_die( $lines[4], AAPP::Tests::field_line( 'Status', '🔷 Frozen' ), 'the line in the fence is untouched' );
+    $self->eq_or_die( $lines[7], AAPP::Tests::field_line( 'Status', '🔷 Frozen' ), 'the line after the first ## is untouched' );
     return 1;
 }
 
@@ -182,7 +188,7 @@ sub test_set_status_refuses_unknown_slug_or_missing_line
     my ($self) = @_;
     hdr( 'p.md', '🔷 Frozen' );
     my $before = AAPP::Tests::read_text('p.md');
-    AAPP::Tests::write_text( 'none.md', "# Plan\n" );
+    AAPP::Tests::plan_hand_edit( 'none.md', "# Plan\n" );
     $self->true_or_die( one( $self, 'plan_set_status', 'p.md', 'done' ) != RETURN_OK,       'an unknown slug is refused' );
     $self->true_or_die( one( $self, 'plan_set_status', 'none.md', 'frozen' ) != RETURN_OK,  'a plan without a Status line is refused' );
     $self->eq_or_die( AAPP::Tests::read_text('p.md'), $before, 'the file is unchanged' );

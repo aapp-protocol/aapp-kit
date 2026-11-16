@@ -109,12 +109,18 @@ sub test_reachability_and_bundling
     my ($self) = @_;
     my $sha  = $self->ok_cmd( 'git', 'rev-parse', '--short', 'HEAD' )->{out} =~ s/\s+\z//r;
     my $plan = '.plans/done/P10-feature.md';
-    AAPP::Tests::write_text( $plan,
-        "# 🗺️ Plan P-10: Feature Plan\n* **Plan ID:** P-10\n* **Commits:** `$sha` (main)\n* **Status:** ✅ Done\n\n## 2. Technical Blueprint\n* **Plan ID:** P-X\n* **Commits:** `cafe123` (feat/example)\n" );
+    AAPP::Tests::plan_write(
+        $plan,
+        AAPP::Tests::plan_fixture(
+            '🗺️ Plan P-10: Feature Plan',
+            [ 'Plan ID' => 'P-10', Commits => "`$sha` (main)", Status => '✅ Done' ],
+            [ 'Technical Blueprint', AAPP::Tests::field_line( 'Plan ID', 'P-X' ), AAPP::Tests::field_line( 'Commits', '`cafe123` (feat/example)' ) ]
+        )
+    );
     AAPP::Tests::write_text( '.plans/done/000-issues-archive.md',
         AAPP::Tests::read_text('.plans/done/000-issues-archive.md') . "| #42 | `Low` | `CORE` | 2026-10-01 | 2026-10-05 | `0000000` | [`P10-feature.md`](done/P10-feature.md) |\n" );
     $self->eq_or_die( release( $self, '1.0.0', 'check' )->{exit}, 0, 'an ancestor commit passes' );
-    AAPP::Tests::write_text( $plan, AAPP::Tests::read_text($plan) =~ s/`\Q$sha\E` \(main\)/`deadbeef` (main)/r );
+    AAPP::Tests::plan_set( $plan, Commits => '`deadbeef` (main)' );
     $self->eq_or_die( release( $self, '1.0.0', 'check' )->{exit},               1, 'a foreign commit refuses' );
     $self->eq_or_die( release( $self, '1.0.0', 'check', 'unverified' )->{exit}, 0, 'unverified lifts it' );
     AAPP::Tests::write_text( $plan, AAPP::Tests::read_text($plan) =~ s/`deadbeef` \(main\)/`$sha` (main)/r );
@@ -152,7 +158,7 @@ sub test_rollback_on_hook_failure
     chmod( 0755, 'fail_hook.sh' ) or die "cannot chmod the hook: $!\n";
     my $sha = Digest::SHA->new(256)->addfile( 'fail_hook.sh', 'b' )->hexdigest;
     AAPP::Tests::write_text( '.agents/skills/aapp-hooks/registry.tsv', "on-release\tfail_hook.sh\tsha256:$sha\t10\tgate\n" );
-    AAPP::Tests::write_text( '.plans/done/P20-test.md', "# 🗺️ Plan P-20: Test\n* **Plan ID:** P-20\n* **Commits:** none\n* **Status:** ✅ Done\n" );
+    AAPP::Tests::plan_write( '.plans/done/P20-test.md', AAPP::Tests::plan_fixture( '🗺️ Plan P-20: Test', [ 'Plan ID' => 'P-20', Commits => 'none', Status => '✅ Done' ] ) );
     my $r = release( $self, '1.0.0', 'yes' );
     $self->eq_or_die( $r->{exit}, 1, 'the release aborts' );
     $self->event_or_die( $r, 'hook', 'dispatch', kind => 'hook', name => 'fail_hook.sh', step => 'on-release', called => 1, status => 'failed' );
