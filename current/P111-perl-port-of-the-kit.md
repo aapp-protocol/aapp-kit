@@ -598,7 +598,7 @@ Each daily verb's behaviour is specified once, at `lib/docs/verbs/<verb>.md` (In
 - **R256** 2026-11-16 · P-163 · `lib/docs/core/plan_states.md` · P-163: plan_states contract test lines follow Config's Status line move to AAPP::Doc::Plan · for P-125 — approved (Lorand Veres)
 - **R257** 2026-11-16 · P-163 · `templates/group-template.md` · P-163 Task 1.3a: the umbrella Changelog comment between the group header fields removed · for P-133 — committed
 - **R258** 2026-11-16 · P-163 · `lib/AAPP/Config.pm` · P-163: plan_status_line reads AAPP::State's cached plan view instead of parsing the plan on every status check (the hot path behind the slower test run) · for P-115 — committed
-- **R259** 2026-11-16 · P-163 · `t/actions/E3.pm` · A082 appends to a plan and restores .plans by git: the last write-check warning (Task 3.4); its plan writes go through save · for P-134 — approved (Lorand Veres)
+- **R259** 2026-11-16 · P-163 · `t/actions/E3.pm` · A082 appends to a plan and restores .plans by git: the last write-check warning (Task 3.4); its plan writes go through save · for P-134 — committed
 - **R260** 2026-11-16 · P-163 · `t/verb/plan_restore.t` · reads plan fields by regex; reads go through AAPP::Doc::Plan (Task 3.2) · for P-145 — approved (Lorand Veres)
 - **R261** 2026-11-16 · P-163 · `t/verb/offline.t` · reads Blocked On and Plan ID by regex; reads go through AAPP::Doc::Plan (Task 3.2) · for P-125 — approved (Lorand Veres)
 - **R262** 2026-11-16 · P-163 · `t/core/issue_id.t` · builds a Blocked On line by hand; through field_render and blocked_on_render (Task 3.1) — approved (Lorand Veres)
