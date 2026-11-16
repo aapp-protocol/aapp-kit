@@ -603,7 +603,7 @@ Each daily verb's behaviour is specified once, at `lib/docs/verbs/<verb>.md` (In
 - **R261** 2026-11-16 · P-163 · `t/verb/offline.t` · reads Blocked On and Plan ID by regex; reads go through AAPP::Doc::Plan (Task 3.2) · for P-125 — committed
 - **R262** 2026-11-16 · P-163 · `t/core/issue_id.t` · builds a Blocked On line by hand; through field_render and blocked_on_render (Task 3.1) — committed
 - **R263** 2026-11-16 · P-163 · `t/core/worktree_hooks.t` · reads the Commits field by regex; reads go through AAPP::Doc::Plan (Task 3.2) · for P-160 — committed
-- **R264** 2026-11-16 · P-163 · `t/core/integrate.t` · reads Emergency Hotfixes by regex; reads go through AAPP::Doc::Plan (Task 3.2) · for P-160 — approved (Lorand Veres)
+- **R264** 2026-11-16 · P-163 · `t/core/integrate.t` · reads Emergency Hotfixes by regex; reads go through AAPP::Doc::Plan (Task 3.2) · for P-160 — committed
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
