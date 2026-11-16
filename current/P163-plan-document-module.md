@@ -54,31 +54,34 @@
 
 ## 2. Technical Blueprint
 
-### 2.0 The raw list and its kinds
-- **Lists, not text:** a document is a list of lines; every write and edit is a splice on that list at known indices. Splicing a list is faster than parsing raw text or `substr`, and leaves every other line as it was.
-- **`AAPP::Doc` (parent):** holds the document as one raw list of lines and knows nothing of what the lines say. It owns:
-  - `read` (slurp into the list) and `save` (write the list back once);
-  - the splice forms (§2.1) on line ranges;
-  - `index_move`, the one implementation that, after a splice in the block of order `k`, shifts the line index of every heading after `k` (§2.1);
+### 2.0 Blocks as lists, and the kinds
+- **Lists, not text:** a document is held as blocks, each block its own list of lines; every write and edit is a splice on one block's list. Splicing a list is faster than parsing raw text or `substr`, costs as much as the block (not the file), and leaves every other block as it was.
+- **`AAPP::Doc` (parent):** knows nothing of what the lines say. It owns:
+  - `read`: slurps the file into a raw list local to `read`; the kind cuts it into blocks by splicing lines off its front (each line moves, none is copied), so the raw list ends empty and is gone when `read` returns; no field keeps it;
+  - the forms (§2.1) on a list and its index hash, at any depth;
+  - `index_move(\%index, $at, $delta)`: the one headless index mover; it adds `$delta` to every value of the hash above `$at`, knowing nothing of what the keys or values stand for;
+  - `save`: writes the blocks back in order, depth first, to a temporary file renamed over the document (one atomic write; never written in place);
   - the few basic markdown selectors, with no knowledge of the text inside: heading (level and name), list line, code fence (a line inside a fence matches no selector).
 - **`AAPP::Doc::Plan` (`use parent 'AAPP::Doc'`):** the only place that knows what a plan holds:
   - `@headers`: the default headings in their standard order (text and number);
-  - `%headers`: each heading found, by name, to its two numbers: its line index in the raw list and its order (its position among the headings of this file, a plan's own sections included);
-  - the blocks, derived from those indices, and what each block may hold (header fields, Target Files entries, findings, fix tasks, amendment lines, Commits, Blocked On, Also Closes), each line kind with one parser and one renderer.
+  - `%headers`: each heading found, by name, to its block's order (its position among the blocks of this file, a plan's own sections included); `@blocks[order]` is that block's list;
+  - where to cut: the head block and the level-2 blocks; within a block, smaller lists where it pays (a `###` subsection, a list of findings, Target Files entries), each with its own index hash;
+  - what each block may hold (header fields, Target Files entries, findings, fix tasks, amendment lines, Commits, Blocked On, Also Closes), each line kind with one parser and one renderer.
 - **Later kinds:** P-153's group plan as `AAPP::Doc::Group` (reusing the amendment line kinds); ledgers (`ISSUES.md`, the road maps, `pickup.md`) may follow the same way in a later plan. Until P-153 lands, the group code (`AAPP::GroupDocs`, `Join`, `Amend`) uses `AAPP::Doc` and its selectors directly, with no regex of its own.
+- **No cached documents:** a document lives from `read` to `save`; no module keeps one in a package-level cache.
 
 ### 2.1 The forms (`AAPP::Doc`)
-1. **Read:** `AAPP::Doc::Plan->read($file)` (any kind's `read`) slurps the file into the raw list; the kind then indexes it (§2.2).
-2. **Write:** insert a full block at an index, or append lines at the end of a block (the block's last index, from the kind).
-3. **Edit:** replace a line range with new lines, or delete a line range.
-- **Every splice knows its block.** A write or edit names the block it works on by the heading's order `k`; after the `splice`, `index_move(k, delta)` adds the change in length to the line index of every heading of order above `k`. Headings before `k` and the block's own heading stay as they are. No line numbers are compared and nothing is rescanned.
-- **Whole sections:** inserting or deleting a section also moves the order of every heading after it by one; `index_move` does both in the same pass.
-- `save` writes the list back once; a document read and saved with no change is byte-identical.
+1. **Read:** `AAPP::Doc::Plan->read($file)` (any kind's `read`) slurps the file and the kind cuts it into blocks (§2.2).
+2. **Write:** insert a list (a block, a sub-block, lines) at a position, or append lines at the end of a list.
+3. **Edit:** replace a range of a list with new lines, or delete a range.
+- **Every form works on one list and its index hash.** After the splice, `index_move` shifts the index hash of that list by the change in length; the lists before and around it are untouched. Inserting or deleting a whole block is the same form one level up: a splice on `@blocks` and `index_move` on `%headers` by one.
+- No line numbers across blocks are kept; a line number for a message is counted when needed (the line within its block plus the lengths of the blocks before it).
+- A document read and saved with no change is byte-identical.
 
 ### 2.2 Indexing and blocks (`AAPP::Doc::Plan`)
 - **Headings by name.** `%headers` keys a heading by its name: the text with the decorative glyph and the number removed (`AAPP::Doc`'s heading selector: the glyph through `AAPP::Text::strip_leading_emoji`, then a leading `<n>.`; `AAPP::Text::heading_name` stays as it is for the ledgers). The number is presentation, like the status glyphs. `Implementation Review` and `Review Fixes` are found by name, so a plan's own `## 7.` no longer collides.
 - **Every heading found.** `%headers` indexes every level-2 heading actually in the file, defaults and a plan's own; `@headers` gives the order for placing a missing default section. Level-3 names repeat across sections (`Phase 1`), so they are found inside their level-2 block, never in the top-level hash.
-- **Blocks.** A level-2 block runs from its heading's index to the next level-2 heading's index; a heading inside a code fence is text (the parent's selector skips it).
+- **Blocks.** A level-2 block is its heading and the lines up to the next level-2 heading, cut into its own list at `read`; a heading inside a code fence is text (the parent's selector skips it).
 - **The head block.** Everything above the first heading: header fields are found in it by name, the protocol block by its markers.
 - **Line kinds.** Each kind's parser and renderer come from one definition, so what is written can always be read back. A finding's state is matched from the known states at the end of the line and its file from the slot the verb writes, so a decline reason may contain ` — ` and text may quote `` · `x` · `` without being misread.
 
@@ -93,7 +96,7 @@
 - Test fixtures (`lib/AAPP/Tests.pm`, `lib/AAPP/TestRepo.pm`) are outside the scan.
 
 ### 2.5 Tests
-- `t/core/doc.t`, named by `lib/docs/core/doc.md`: each form on fixture lines, in-process, no repository (§2.1); after every kind of splice (inside a block, a section inserted, a section deleted), the line indices and orders `index_move` kept equal a fresh scan, and headings before the block never move; the selectors skip lines inside code fences; a document read and saved with no change is byte-identical.
+- `t/core/doc.t`, named by `lib/docs/core/doc.md`: each form on fixture lines, in-process, no repository (§2.1); `index_move` shifts only values above its point, at every depth (top-level orders, a sub-block's positions); after every form (inside a block, a sub-block, a section inserted, a section deleted) the index hashes equal a fresh scan and the other lists are untouched; `read` keeps no raw list; `save` writes through a temporary file and a rename; the selectors skip lines inside code fences; a document read and saved with no change is byte-identical.
 - `t/core/doc_plan.t`, named by `lib/docs/core/doc_plan.md`: the plan kind (§2.2): a heading found by name whatever its number, a `## 7.` of the plan's own beside `Implementation Review`, level-3 names found inside their block, a missing default section placed by `@headers`, header fields and the protocol block in the head block; every plan line kind rendered and parsed back unchanged.
 - `t/verb/review.t`: the two review misbehaviours fixed by the move get their contract lines in `lib/docs/verbs/review.md`: `flag` on a plan with its own `## 7.` writes under `Implementation Review` and leaves that section untouched; a finding declined with a reason containing ` — ` is still listed by `check`.
 - **Libraries first, tests after; the tests are the gate.**
@@ -112,8 +115,8 @@
 
 ### Phase 1: The module
 - [ ] Task 1.1: Inventory every plan-text read, write and regex in `lib/` (module, function, part, line kind); settle the moved functions and the export list.
-- [ ] Task 1.2: The parent, `AAPP::Doc`: raw list, read, save, splice forms, `index_move`, markdown selectors (§2.0, §2.1); `lib/docs/core/doc.md`; `t/core/doc.t`.
-- [ ] Task 1.3: The plan kind, `AAPP::Doc::Plan`: `@headers`, `%headers`, blocks, line kinds (§2.2); `lib/docs/core/doc_plan.md`; `t/core/doc_plan.t` (§2.5).
+- [ ] Task 1.2: The parent, `AAPP::Doc`: read (raw list cut into blocks, then gone), the forms on a list and its index hash, headless `index_move`, atomic `save`, markdown selectors (§2.0, §2.1); `lib/docs/core/doc.md`; `t/core/doc.t`.
+- [ ] Task 1.3: The plan kind, `AAPP::Doc::Plan`: `@headers`, `%headers`, where to cut blocks and sub-blocks, line kinds (§2.2); `lib/docs/core/doc_plan.md`; `t/core/doc_plan.t` (§2.5).
 
 ### Phase 2: Callers
 - [ ] Task 2.1: `AAPP::State` and `AAPP::Plan` plan accessors and writers onto the family.
@@ -141,10 +144,10 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `NEW FILE` -> `lib/AAPP/Doc.pm` -> The parent: raw list, read, save, splice forms, `index_move`, markdown selectors.
+- [ ] `NEW FILE` -> `lib/AAPP/Doc.pm` -> The parent: blocks as lists, the forms, headless `index_move`, atomic `save`, markdown selectors.
 - [ ] `NEW FILE` -> `lib/docs/core/doc.md` -> Contract of the parent; names the `t/core/doc.t` tests.
 - [ ] `NEW FILE` -> `t/core/doc.t` -> The forms and rules on fixture text.
-- [ ] `NEW FILE` -> `lib/AAPP/Doc/Plan.pm` -> The plan kind: `@headers`, `%headers`, blocks, plan line kinds.
+- [ ] `NEW FILE` -> `lib/AAPP/Doc/Plan.pm` -> The plan kind: `@headers`, `%headers`, where to cut, plan line kinds.
 - [ ] `NEW FILE` -> `lib/docs/core/doc_plan.md` -> Contract of the plan kind; names the `t/core/doc_plan.t` tests.
 - [ ] `NEW FILE` -> `t/core/doc_plan.t` -> The plan kind on fixture text.
 - [ ] `NEW FILE` -> `lib/docs/core/plan_calls.md` -> Contract of the guard.
@@ -244,6 +247,7 @@
 * **2026-11-15:** Q2 answered: `AAPP::Doc` holds the raw line list, splices, `index_move` and the markdown selectors; `AAPP::Doc::Plan` holds `@headers`, `%headers` and the blocks; P-153 adds `AAPP::Doc::Group`, ledgers may follow (§2.0–2.2).
 * **2026-11-15:** `%headers` holds line index and order; `index_move` by block order; Q1 scanned, Q3 out of scope; the heading selector drops the number, `Text.pm` unchanged.
 * **2026-11-15:** Libraries first with the existing tests as the gate, then the tests switch to `AAPP::Doc::Plan`'s renderers; `doc_plan.t` pins the format.
+* **2026-11-15:** Blocks held as their own lists (the raw list gone after `read`); `index_move` headless over any index hash, at any depth; `save` through a temporary file and a rename; no cached documents.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
