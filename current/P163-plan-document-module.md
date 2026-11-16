@@ -116,9 +116,16 @@
 ### 2.4b Block order check (`pre-refine` and `freeze`)
 - `AAPP::Doc::Plan` holds the rules and the check; `AAPP::Health` runs it as a plan Pair on the plan being committed. `aapp plan commit` runs it at `pre-refine` and `aapp freeze` before it locks; a violation refuses, naming the heading or field and its line. Kit writes pass by construction (`save` renders); the check catches hand edits.
 - It runs on the `Plan` kind only: a group plan gets its rules with P-153's kind; a mini plan is not checked (the kit writes it whole).
+- **What each line is.** Every line of a plan falls in exactly one class:
+  - *Kit field:* in the head block, `*` at index 0, the form `* **<name>:** <value>`, and `<name>` in the kind's definition.
+  - *Custom field:* the same form, `<name>` not in the definition.
+  - *Stray line:* any other line in the head block between the level-1 heading and the protocol block's marker: a blank line, prose, a comment, a `*` line not of the field form.
+  - *Section heading:* a level-2 heading; a default one (its name in `@headers`) or the plan's own (any other name).
+  - *Prose:* every other line inside a section (level-3 and deeper headings included); it is the section's content and never classified, except the structured line kinds of known sections, which are parsed.
 - The document opens with exactly one level-1 heading, nothing above it.
-- The head block's fields follow the definition's order; every `default` field is present; anything else outside the standard fails. A misspelled kit field reads as a field outside the definition, so the kit field is missing and the check fails.
-- A field outside the definition is not refused: `save` moves it to the custom block.
+- Kit fields follow the definition's order, and every `default` field is present; a kit field out of order or missing fails. A misspelled kit field reads as a custom field, so the kit field is missing and the check fails.
+- A custom field is not refused: `save` moves it to the custom block.
+- A stray line fails. The protocol block's first line is its `AAPP-PROTOCOL:START` marker; a blank line or prose before it is a stray line.
 - Default sections appear once each, in `@headers` order; optional ones may be missing. A numbered level-2 heading carries the default name for its number; a plan's own sections carry no number. The custom block is last.
 - Structured lines read back through their parsers.
 
@@ -136,7 +143,7 @@
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default): every old helper and regex leaves; the known misbehaviours (review sections by number, the two section parsers, decline reasons with ` — `) are fixed in the move.
 - **Fallback Inventory**: `None (Clean Break)`
-- Plan files on disk keep their format, with one exception: the Changelog guidance comment between the header fields is removed from `templates/plan-template.md` and once from this repository's plans (`current/` and `done/`) before the reader lands. The reader knows only fields followed by the protocol block.
+- Plan files on disk keep their format, with one exception: the Changelog guidance comment between the header fields is removed from `templates/plan-template.md` and once from this repository's plans (`current/`, `done/` and `aborted/`) before the reader lands. The reader knows only fields followed by the protocol block.
 
 ---
 
@@ -146,7 +153,7 @@
 - [ ] Task 1.1: Inventory every plan-text read, write and regex in `lib/` (module, function, part, line kind); settle the moved functions and the export list.
 - [ ] Task 1.2: The parent, `AAPP::Doc`: read (raw list cut into blocks, then gone), the forms on a list and its index hash, headless `index_move`, atomic `save`, `move`, markdown selectors (§2.0, §2.1); `lib/docs/core/doc.md`; `t/core/doc.t`.
 - [ ] Task 1.3: The plan kind, `AAPP::Doc::Plan`: `@headers`, `%headers`, the head block as field hashes and its definition, the custom block, where to cut blocks and sub-blocks, line kinds, the block order check (§2.2, §2.4b); `lib/docs/core/doc_plan.md`; `t/core/doc_plan.t` (§2.5).
-- [ ] Task 1.3a: Remove the Changelog guidance comment from `templates/plan-template.md` and from every plan in this repository's `.plans/current/` and `.plans/done/` (§ Migration), before any caller reads through `AAPP::Doc::Plan`. The plans: one `sed` over both folders, one manual commit in the plans worktree with `--no-verify` (the developer's one-off authorization for this cleanup only).
+- [ ] Task 1.3a: Remove the Changelog guidance comment from `templates/plan-template.md` and from every plan in this repository's `.plans/current/`, `.plans/done/` and `.plans/aborted/` (§ Migration), before any caller reads through `AAPP::Doc::Plan`. The plans: one `sed` over the three folders, one manual commit in the plans worktree with `--no-verify` (the developer's one-off authorization for this cleanup only).
 - [ ] Task 1.4: The write check (§2.4a): hash record in `save`, the check in `AAPP::Doc`, `examples/hooks/doc-write-check.sample` registered as a local hook in the kit sandbox, the check at sandbox teardown, `write_text` recording its plan writes; contract lines in `lib/docs/core/doc.md`, tests in `t/core/doc.t` (a write outside `save` warns, never refuses; unregistered, silent).
 - [ ] Task 1.5: `aapp test file <name>…`: only the named files (a core file when named), never the whole core (§2.4a); contract lines in `lib/docs/verbs/test.md`, tests in `t/verb/test.t`; the `CHEATSHEET.md` row.
 
@@ -158,7 +165,7 @@
 - [ ] Task 2.5: The tests that call a moved function change that call only, no assertion; `AAPP::Doc` and `AAPP::Doc::Plan` registered in `%LIBRARIES` (`lib/AAPP/Tests.pm`); the review tests of §2.5.
 - [ ] Task 2.6: `t/core/plan_calls.t` (§2.4).
 - [ ] Task 2.6a: The block order check wired (§2.4b): the `AAPP::Health` plan Pair, `aapp plan commit` at `pre-refine`, `aapp freeze`; contract lines in `lib/docs/verbs/plan.md` and `lib/docs/verbs/freeze.md`, tests in `t/verb/plan/commit.t` and `t/verb/plan/freeze.t`.
-- [ ] Task 2.7: The gate: full run green with the existing assertions unchanged; `.plans/pickup/doc-gate.log` names no `lib/` writer; every plan in this repository's `.plans/current/` and `.plans/done/` read and saved unchanged byte for byte.
+- [ ] Task 2.7: The gate: full run green with the existing assertions unchanged; `.plans/pickup/doc-gate.log` names no `lib/` writer; every plan in this repository's `.plans/current/`, `.plans/done/` and `.plans/aborted/` read and saved unchanged byte for byte.
 
 ### Phase 3: Tests through the renderers
 - [ ] Task 3.1: The tests that assert plan text the kit writes build their expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (§2.5); `t/core/doc_plan.t` keeps its literal expectations.
@@ -309,6 +316,7 @@
 * **2026-11-16:** Header parsed with `index` and `substr`: lines with `*` at index 0 are fields, the first other line starts the protocol block; the Changelog guidance comment removed from the template and the plans (Task 1.3a).
 * **2026-11-16:** Every fixed line form parsed with `index` and `substr` on its separators, a regex only where the text needs one; full-run time recorded before and after (Task 3.4).
 * **2026-11-16:** The title decides the kind (plan, group plan, issue fix, amendment); mini plan field definitions; the block order check on the plan kind only.
+* **2026-11-16:** Line classes defined (kit field, custom field, stray line, section heading, prose); a stray line fails, the protocol block opens with its START marker; `aborted/` plans cleaned and read too.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
