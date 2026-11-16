@@ -14,6 +14,10 @@ markdown selectors (heading, list line, code fence). It knows nothing of what th
 - `move($from, $to)`: renames and carries the recorded hash.
 - `write_check($plans_dir)`: the plans in `current/` whose text differs from their recorded hash (a
   write outside `save`); a plan with no record is not judged.
+- `write_check_report($plans_dir, \%o)`: the one report, for the local hook handler
+  `examples/hooks/doc-write-check.sample` (notify mode, on the observers, registered with
+  `git config --add aapp.hook.<event> <script>`) and the test sandbox's teardown: a warning per stray
+  plan, a line appended to `AAPP_DOC_GATE_LOG` or `doc_gate_log`, the hash then recorded. Never refuses.
 
 ## Tests
 Run: `aapp test doc`
@@ -27,3 +31,5 @@ Run: `aapp test doc`
 - `t/core/doc.t::test_selectors_skip_fences` -> heading level and name (glyph and number removed), heading number, list line; a line inside a code fence matches no selector
 - `t/core/doc.t::test_hash_recorded_and_moved` -> save records a hash for a file under the plans root and none outside it; move carries the record
 - `t/core/doc.t::test_write_check_names_outside_writes` -> a plan written outside save is named; a plan saved, or with no record, is not
+- `t/core/doc.t::test_write_check_report_warns_once` -> the report names the event, the plan and the test, appends to the log, and records the hash so a stray write warns once
+- `t/core/doc.t::test_handler_warns_never_refuses` -> `examples/hooks/doc-write-check.sample` exits 0 always: silent for a plan with no record, a loud warning naming the verb for a plan written outside save

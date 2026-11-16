@@ -405,27 +405,29 @@ sub move
 # ------------------------------------------------------------------------------
 
 # Usage     : my $path = _hash_file($file)
-# Purpose   : Where a document's hash is recorded: its path below the plans root, under the hash store.
-# Returns   : The path, or undef for a file outside the plans root (or no plans root).
+# Purpose   : Where a document's hash is recorded: its path below its plans root (the '.plans' folder its
+#             path runs through, else AAPP::State's plans root), under that root's hash store.
+# Returns   : The path, or undef for a file outside a plans root.
 sub _hash_file
 {
     my ($file) = @_;
-    require AAPP::State;
-    my $plans = AAPP::State::plans_root();
-    if ( !defined $plans || $plans eq '' ) {
+    my $dir = Cwd::realpath( File::Basename::dirname($file) );
+    if ( !defined $dir ) {
         return;
     }
-    my $dir  = Cwd::realpath( File::Basename::dirname($file) );
-    my $root = Cwd::realpath($plans);
-    if ( !defined $dir || !defined $root ) {
-        return;
+    my $abs  = $dir . '/' . File::Basename::basename($file);
+    my $at   = rindex( $abs, '/.plans/' );
+    my $root = $at >= 0 ? substr( $abs, 0, $at + 7 ) : undef;
+    if ( !defined $root ) {
+        require AAPP::State;
+        my $plans = AAPP::State::plans_root();
+        $root = defined $plans && $plans ne '' ? Cwd::realpath($plans) : undef;
     }
-    my $abs = $dir . '/' . File::Basename::basename($file);
-    if ( index( $abs, "$root/" ) != 0 ) {
+    if ( !defined $root || index( $abs, "$root/" ) != 0 ) {
         return;
     }
     my $rel = substr( $abs, length($root) + 1 );
-    return AAPP::Paths::doc_hash_dir($plans) . "/$rel.sha256";
+    return AAPP::Paths::doc_hash_dir($root) . "/$rel.sha256";
 }
 
 # Usage     : _record_hash($file, $hash)
@@ -498,6 +500,35 @@ sub write_check
         }
     }
     return @changed;
+}
+
+# Usage     : my @lines = write_check_report($plans_dir, { event => $e, plan => $p, test => $t, log => $file, quiet => 1 })
+# Purpose   : The write check's one report, for the hook handler and the test sandbox: each plan written
+#             outside save as a warning on STDERR (unless quiet) and a line appended to the log (the given
+#             one, else doc_gate_log), its hash then recorded so a stray write warns once. Never refuses.
+# Returns   : The report lines.
+sub write_check_report
+{
+    my ( $plans, $o ) = @_;
+    my @stray = write_check($plans);
+    return () if !@stray;
+    require POSIX;
+    my $stamp = POSIX::strftime( '%Y-%m-%d %H:%M:%S', localtime );
+    my @lines;
+    foreach my $rel (@stray) {
+        my $line = "$stamp " . ( $o->{event} || 'check' ) . ": $rel written outside AAPP::Doc::save";
+        $line .= " (plan $o->{plan})" if ( $o->{plan} // '' ) ne '';
+        $line .= " [test $o->{test}]" if ( $o->{test} // '' ) ne '';
+        push @lines, $line;
+        print STDERR "⚠️  [Doc Write Check] $line\n" if !$o->{quiet};
+        record_text("$plans/$rel");
+    }
+    my $log = $o->{log} || AAPP::Paths::doc_gate_log($plans);
+    if ( open( my $fh, '>>:encoding(UTF-8)', $log ) ) {
+        print {$fh} map {"$_\n"} @lines;
+        close($fh);
+    }
+    return @lines;
 }
 
 1;

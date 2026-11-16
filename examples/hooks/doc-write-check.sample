@@ -1,0 +1,40 @@
+#!/usr/bin/env perl
+# ==============================================================================
+# Observer Hook: `doc-write-check` (mode: notify)
+#
+# After a verb's commit lands, names every plan in .plans/current/ whose text differs from the hash
+# AAPP::Doc::save recorded: a plan written outside the document module. A loud warning, never a
+# refusal; each stray write is warned once. The check itself is AAPP::Doc::write_check_report.
+#
+# Registration (a local hook, one line per observer):
+#   for e in post-refine post-start post-done post-draft post-tdd post-abort post-commit post-issue post-land; do
+#       git config --add aapp.hook.$e "$PWD/examples/hooks/doc-write-check.sample"
+#   done
+# Muting: git config --unset-all aapp.hook.<event>
+#
+# Log: AAPP_DOC_GATE_LOG when set (the kit's test sandbox sets it), else .plans/pickup/doc-gate.log.
+# ==============================================================================
+use strict;
+use warnings;
+use utf8;
+use 5.026;
+
+use Cwd ();
+use File::Basename ();
+
+# The kit's lib: beside this script in a kit (examples/hooks/ -> lib/), else beside the aapp on the PATH.
+my $lib = File::Basename::dirname( Cwd::realpath($0) ) . '/../../lib';
+if ( !-f "$lib/AAPP/Doc.pm" ) {
+    my ($dir) = grep { -x "$_/aapp" } split( /:/, $ENV{PATH} // '' );
+    my $kit = defined $dir ? File::Basename::dirname( Cwd::realpath("$dir/aapp") ) : '';
+    ($lib) = grep { -f "$_/AAPP/Doc.pm" } ( "$kit/lib", "$kit/../share/aapp-kit/lib" );
+}
+exit 0 if !defined $lib || !-f "$lib/AAPP/Doc.pm";
+unshift @INC, $lib;
+require AAPP::Doc;
+require AAPP::State;
+
+my $plans = AAPP::State::plans_root();
+exit 0 if !defined $plans || !-d "$plans/current";
+AAPP::Doc::write_check_report( $plans, { event => $ENV{AAPP_EVENT}, plan => $ENV{AAPP_PLAN_FILE}, test => $ENV{AAPP_DOC_TEST}, log => $ENV{AAPP_DOC_GATE_LOG} } );
+exit 0;

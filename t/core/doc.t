@@ -205,6 +205,51 @@ sub test_write_check_names_outside_writes
     return 1;
 }
 
+sub test_write_check_report_warns_once
+{
+    my ($self) = @_;
+    my $plans = "$self->{scratch}/report/.plans";
+    File::Path::make_path("$plans/current");
+    my $path = "$plans/current/P1-a.md";
+    AAPP::Tests::write_text( $path, "# P\n" );
+    AAPP::Doc->doc_read($path)->save();
+    open( my $fh, '>', $path ) or die "cannot write $path: $!\n";
+    print {$fh} "# by hand\n";
+    close($fh);
+    my $log   = "$self->{scratch}/report.log";
+    my @first = AAPP::Doc::write_check_report( $plans, { event => 'post-refine', test => 't/x.t::test_y', log => $log, quiet => 1 } );
+    $self->match_or_die( $first[0] // '', qr/post-refine: current\/P1-a\.md written outside AAPP::Doc::save \[test t\/x\.t::test_y\]$/, 'the report names event, plan and test' );
+    $self->match_or_die( AAPP::Tests::read_text($log), qr/current\/P1-a\.md written outside/, 'appended to the log' );
+    my @again = AAPP::Doc::write_check_report( $plans, { log => $log, quiet => 1 } );
+    $self->eq_or_die( scalar(@again), 0, 'warned once: the hash is recorded' );
+    return 1;
+}
+
+sub test_handler_warns_never_refuses
+{
+    my ($self) = @_;
+    my $repo = "$self->{scratch}/handler";
+    File::Path::make_path("$repo/.plans/current");
+    $self->git_or_die( 'init', AAPP::Git::init_repo($repo) );
+    my $path = "$repo/.plans/current/P1-a.md";
+    open( my $fh, '>', $path ) or die "cannot write $path: $!\n";
+    print {$fh} "# P\n";
+    close($fh);
+    my $handler = "$self->{kit}/examples/hooks/doc-write-check.sample";
+    my $log     = "$self->{scratch}/handler.log";
+    my $run     = sub { local $ENV{AAPP_DOC_GATE_LOG} = $log; local $ENV{AAPP_EVENT} = 'post-commit'; my $out = `cd '$repo' && '$handler' 2>&1`; return ( $? >> 8, $out ) };
+    my ( $rc, $out ) = $run->();
+    $self->eq_or_die( "$rc|$out", '0|', 'a plan with no record: silent' );
+    AAPP::Doc::record_text($path);
+    open( $fh, '>>', $path ) or die "cannot write $path: $!\n";
+    print {$fh} "by hand\n";
+    close($fh);
+    ( $rc, $out ) = $run->();
+    $self->eq_or_die( $rc, 0, 'never refuses' );
+    $self->match_or_die( $out, qr/\[Doc Write Check\] .*post-commit: current\/P1-a\.md written outside/, 'a loud warning naming the verb' );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;
