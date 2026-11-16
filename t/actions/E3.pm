@@ -53,12 +53,12 @@ sub wt_plan
 sub start_wt
 {
     my ( $self, $p, @tokens ) = @_;
-    my $before = AAPP::Tests::read_text( $p->{file} );
+    my $before = AAPP::Tests::plan_text( $p->{file} );
     my $head   = git_out( $self, '-C', '.plans', 'rev-parse', 'HEAD' );
     my $buf    = AAPP::T::Actions::E2::buffer($self) // '';
     my $call   = $self->verb_call( 'start', $p->{id}, @tokens );
-    my $text   = AAPP::Tests::read_text( $p->{file} );
-    my ($dir)  = $text =~ /^\* \*\*Worktree:\*\* (\S+)/m;
+    my $text   = AAPP::Tests::plan_text( $p->{file} );
+    my ($dir)  = split( / /, AAPP::Tests::text_value( $text, 'Worktree' ) // '' );
     my $after  = AAPP::T::Actions::E2::buffer($self);
     my %c      = (
         call          => $call,
@@ -160,7 +160,7 @@ EOF
                 chmod( 0755, "$hooks/fail.sh" );
                 $register->("$hooks/fail.sh");
                 my $e = wt_plan( $self, 'epsilon' );
-                AAPP::T::Actions::E0::append( $e->{file}, '<!-- my uncommitted note -->' );
+                AAPP::Tests::plan_change( $e->{file}, sub { return $_[0]->change_log_add( '2026-11-16', 'my uncommitted note' ); } );
                 $c{on_start} = start_wt( $self, $e );
                 defined $registry ? AAPP::Tests::write_text( "$hooks/registry.tsv", $registry ) : unlink("$hooks/registry.tsv");
                 unlink( "$hooks/fail.sh", "$hooks/rename.sh" );
@@ -180,6 +180,7 @@ EOF
                 $c{commit} = start_wt( $self, $e );
                 unlink($lock);
                 $self->ok_cmd( 'git', '-C', '.plans', 'checkout', '-q', '--', '.' );
+                AAPP::T::Actions::E0::restore_committed( $self, $e->{file} );
                 $_->{slug_branch} = $e->{branch} for @c{qw(on_start link commit)};
                 my ( $r, $f ) = AAPP::T::Actions::E1::split_cases(%c);
                 return { results => $r, facts => $f };
