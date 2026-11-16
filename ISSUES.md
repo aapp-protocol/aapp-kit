@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #237 | `Low` | `UX` | 2026-11-16 | `lib/AAPP/Hooks/PreCommit.pm` | amend group decision on Architecture & Codemap: refusal says 'Revert changes to Section 2 and Section 4' and 'the section named Architecture & Codemap only'; the lock wants each changed fenced section heading named in the reason |  | 🟡 `Incubated` |  |
 | #236 | `Medium` | `CORE` | 2026-11-16 | `lib/AAPP/Hooks/PreCommit.pm`, `lib/AAPP/CommitEngine.pm` | A plan whose first commit is a group amendment for another owner (aapp commit … amendment <n>) is refused: no CHANGELOG entry, and the refusal points to aapp commit; the agent cannot get past it |  | 🟡 `Incubated` |  |
 | #235 | `Medium` | `HOOK` | 2026-11-15 | `lib/AAPP/Hooks/PreCommit.pm` | PreCommit requires CHANGELOG.md when committing .sh hook scripts inside the .agents worktree, even though AGENTS.md forbids CHANGELOG updates for .agents/* |  | 🟡 `Incubated` |  |
 | #234 | `Low` | `PERF` | 2026-11-15 | `lib/AAPP/Hook/PreCommit.pm` | PreCommit loads all 18 hook/kit modules unconditionally on every commit (~170ms compile cost); lazy-loading modules on first use would cut commit latency on low-resource VPS hosts |  | 🟡 `Incubated` |  |
