@@ -148,10 +148,10 @@
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: The module
-- [ ] Task 1.1: Inventory every plan-text read, write and regex in `lib/` (module, function, part, line kind); settle the moved functions and the export list.
-- [ ] Task 1.2: The parent, `AAPP::Doc`: read (raw list cut into blocks, then gone), the forms on a list and its index hash, headless `index_move`, atomic `save`, `move`, markdown selectors (§2.0, §2.1); `lib/docs/core/doc.md`; `t/core/doc.t`.
-- [ ] Task 1.3: The plan kind, `AAPP::Doc::Plan`: `@headers`, `%headers`, the head block as field hashes and its definition, the custom block, where to cut blocks and sub-blocks, line kinds, the block order check (§2.2, §2.4b); `lib/docs/core/doc_plan.md`; `t/core/doc_plan.t` (§2.5).
-- [ ] Task 1.3a: Remove the Changelog guidance comment from `templates/plan-template.md` and from every plan in this repository's `.plans/current/`, `.plans/done/` and `.plans/aborted/` (§ Migration), before any caller reads through `AAPP::Doc::Plan`. The plans: one `sed` over the three folders, one manual commit in the plans worktree with `--no-verify` (the developer's one-off authorization for this cleanup only).
+- [x] Task 1.1: Inventory every plan-text read, write and regex in `lib/` (module, function, part, line kind); settle the moved functions and the export list.
+- [x] Task 1.2: The parent, `AAPP::Doc`: read (raw list cut into blocks, then gone), the forms on a list and its index hash, headless `index_move`, atomic `save`, `move`, markdown selectors (§2.0, §2.1); `lib/docs/core/doc.md`; `t/core/doc.t`.
+- [x] Task 1.3: The plan kind, `AAPP::Doc::Plan`: `@headers`, `%headers`, the head block as field hashes and its definition, the custom block, where to cut blocks and sub-blocks, line kinds, the block order check (§2.2, §2.4b); `lib/docs/core/doc_plan.md`; `t/core/doc_plan.t` (§2.5).
+- [x] Task 1.3a: Remove the Changelog guidance comment from `templates/plan-template.md` and from every plan in this repository's `.plans/current/`, `.plans/done/` and `.plans/aborted/` (§ Migration), before any caller reads through `AAPP::Doc::Plan`. The plans: one `sed` over the three folders, one manual commit in the plans worktree with `--no-verify` (the developer's one-off authorization for this cleanup only).
 - [ ] Task 1.4: The write check (§2.4a): hash record in `save`, the check in `AAPP::Doc`, `examples/hooks/doc-write-check.sample` registered as a local hook in the kit sandbox, the check at sandbox teardown, `write_text` recording its plan writes; contract lines in `lib/docs/core/doc.md`, tests in `t/core/doc.t` (a write outside `save` warns, never refuses; unregistered, silent).
 - [ ] Task 1.5: `aapp test file <name>…`: only the named files (a core file when named), never the whole core (§2.4a); contract lines in `lib/docs/verbs/test.md`, tests in `t/verb/test.t`; the `CHEATSHEET.md` row.
 
@@ -322,6 +322,7 @@
 * **2026-11-16:** Every fixed line form parsed with `index` and `substr` on its separators, a regex only where the text needs one; full-run time recorded before and after (Task 3.4).
 * **2026-11-16:** The title decides the kind (plan, group plan, issue fix, amendment); mini plan field definitions; the block order check on the plan kind only.
 * **2026-11-16:** Line classes defined (kit field, custom field, stray line, section heading, prose); a stray line fails, the protocol block opens with its START marker; `aborted/` plans cleaned and read too.
+* **2026-11-16:** Task 1.1: 181 plan-text functions in 41 modules; outside Target Files only `Config.pm`'s Status line (R255). The State, Plan, Review, MiniPlan and Config accessors keep their names and call `AAPP::Doc::Plan`; only the text handling moves. Full run before Phase 2: 1008 tests, 228.4 s wall, 587.8 s CPU.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
