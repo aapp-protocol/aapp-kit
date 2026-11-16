@@ -90,7 +90,7 @@
   - **No comments among the fields:** the Changelog guidance comment leaves the template and every plan (§ Migration); its content is in the refusal of a malformed field and in the rules. The protocol block's body is carried as raw lines; its structure is P-152's.
   - **A field outside the definition** (an adopter's own) leaves the head block: it is kept as raw text, never rewritten, in the custom block.
 - **The custom block.** Always last in the document, opened by the marker line `<!-- AAPP-CUSTOM -->`; when its first lines carry no level-2 heading, the writer adds `## Custom project additions`. A field moved there from the head block is appended to it on save. Sections the kit adds (a review's §7/§8, a missing default) are placed before it.
-- **Line kinds.** Each kind's parser and renderer come from one definition, so what is written can always be read back. A finding's state is matched from the known states at the end of the line and its file from the slot the verb writes, so a decline reason may contain ` — ` and text may quote `` · `x` · `` without being misread.
+- **Line kinds.** Each kind's parser and renderer come from one definition, so what is written can always be read back. Every fixed form (findings, fixes, amendment lines, Target Files entries, Commits, the head block's fields) is parsed with `index` and `substr` on its fixed separators (` · `, ` — `, ` -> `, ` | `); a regex only where the text needs one (the heading glyph, `AAPP::Text::strip_leading_emoji`). A finding's state is matched from the known states at the end of the line and its file from the slot the verb writes, so a decline reason may contain ` — ` and text may quote `` · `x` · `` without being misread.
 
 ### 2.3 Callers
 - Every function that reads or writes plan text moves into the family or calls it: the plan accessors in `AAPP::State` (`plan_field`, `header_lines`, `plan_section`, `plan_target_paths`, `amend_requests`, `group_members`, …), the plan writers in `AAPP::Plan` (`write_plan_field`, `change_log_add`, `set_status`, `set_member`, `target_line_add`, `request_set_state`, …), `AAPP::Review`'s section and line handling, `AAPP::MiniPlan`, and the hand-written regexes in the hooks and runners.
@@ -162,7 +162,7 @@
 - [ ] Task 3.1: The tests that assert plan text the kit writes build their expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (§2.5); `t/core/doc_plan.t` keeps its literal expectations.
 - [ ] Task 3.2: The tests and test helpers that read, write or edit plan files themselves do it through `AAPP::Doc::Plan` (`read`, the forms, `save`), never by slurp and regex or literal writes (§2.5).
 - [ ] Task 3.3: Remove the fixture hash recording from `AAPP::Tests::write_text` (§2.4a): the code, its contract lines and its tests; a search of `lib/AAPP/Tests.pm` finds no hash record outside `AAPP::Doc`.
-- [ ] Task 3.4: Full run green with the recording gone and no write-check warning: every fixture plan write goes through `save`.
+- [ ] Task 3.4: Full run green with the recording gone and no write-check warning: every fixture plan write goes through `save`. The full run's time is recorded before Phase 2 and here, and both go in the Change Log.
 
 ### Phase 4: Verification & Documentation
 - [ ] Task 4.1: Request P-111's `## Architecture & Codemap` lines (`aapp plan amend group P-111 request "<why>" heading "Architecture & Codemap"`): `AAPP::Doc` and its forms, `AAPP::Doc::Plan`, the moved functions.
@@ -305,6 +305,7 @@
 * **2026-11-16:** `index_move` shifts `>= $at`; `move` carries the hash; hashes only under `plans_root()`; round trip covers no final newline and CRLF; State keeps extracted values, `save` drops its entry; `aapp test file` runs the named files only, a core file when named.
 * **2026-11-16:** Head block as field hashes in definition order (Created and Last Refined joined by ` | `); fields outside the definition go to the custom block (`<!-- AAPP-CUSTOM -->`, `## Custom project additions`); block order check at `pre-refine` and `freeze` (§2.4b); header comments and the protocol body structured by P-152.
 * **2026-11-16:** Header parsed with `index` and `substr`: lines with `*` at index 0 are fields, the first other line starts the protocol block; the Changelog guidance comment removed from the template and the plans (Task 1.3a).
+* **2026-11-16:** Every fixed line form parsed with `index` and `substr` on its separators, a regex only where the text needs one; full-run time recorded before and after (Task 3.4).
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
