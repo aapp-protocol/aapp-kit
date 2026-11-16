@@ -697,16 +697,19 @@ sub _read_lines
 }
 
 # Usage     : my $line = plan_status_line($file)
-# Purpose   : The one reader of a plan's Status line ('-' reads STDIN).
+# Purpose   : The one reader of a plan's Status line: AAPP::State's view of the plan ('-' reads STDIN).
 # Returns   : The line, or undef when the file has none or cannot be read.
 sub plan_status_line
 {
     my ($file) = @_;
-    my ( $rc, @lines ) = _read_lines($file);
-    if ( $rc != RETURN_OK ) {
-        return;
+    if ( $file eq '-' ) {
+        my ( $rc, @lines ) = _read_lines($file);
+        return $rc == RETURN_OK ? status_line_of_lines(@lines) : undef;
     }
-    return status_line_of_lines(@lines);
+    require AAPP::State;
+    require AAPP::Doc::Plan;
+    my $value = AAPP::State::plan_field( $file, 'Status' );
+    return defined $value ? AAPP::Doc::Plan::field_render( 'Status', $value ) : undef;
 }
 
 # Usage     : my $text = plan_status_text($file)
