@@ -10,8 +10,9 @@ use Digest::SHA  ();
 use File::Path   ();
 use POSIX        ();
 use Time::HiRes  ();
-use AAPP::Config ();
-use AAPP::Tests  ();
+use AAPP::Config    ();
+use AAPP::Doc::Plan ();
+use AAPP::Tests     ();
 
 # Epoch E6: archival (done), on the action worker's one copy of the prepared repository.
 # Inventory: .plans/pickup/salvage/done.md.
@@ -64,13 +65,8 @@ sub started_plan
     my $id   = AAPP::T::Actions::E0::draft( $self, $slug );
     my $file = AAPP::T::Actions::E0::plan_file($id);
     my $sha  = git_out( $self, 'rev-parse', '--short', 'HEAD' );
-    my $text = AAPP::Tests::read_text($file);
-    $text =~ s{src/path/to/file\.ext}{src/$slug.py}g;
-    $text =~ s{^.*src/path/to/new_file\.ext.*\n}{}mg;
-    $text =~ s/^\* \[ \] \*\*Question/* [x] **Question/mg;
-    $text =~ s/^(\* \*\*Target Issue \/ Milestone:\*\*).*$/$1 #42/m;
-    $text =~ s/^\* \*\*Commits:\*\*.*$/* **Commits:** `$sha` (develop)/m;
-    AAPP::Tests::write_text( $file, $text );
+    AAPP::T::Actions::E0::prep_edit( $id, "$slug.py" );
+    set_fields( $file, 'Target Issue / Milestone' => '#42', Commits => "`$sha` (develop)" );
     $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "prepare $id" );
     AAPP::T::Actions::E0::verb_ok( $self, 'freeze-start', $id );
     return { id => $id, file => $file, base => $file =~ s{.*/}{}r };
@@ -96,10 +92,34 @@ sub record
 {
     my ( $self, $p, $sha, $branch ) = @_;
     my $value = defined $sha ? "`$sha` ($branch)" : 'none';
-    AAPP::Tests::write_text( $p->{file}, AAPP::Tests::read_text( $p->{file} ) =~ s/^\* \*\*Commits:\*\*.*$/* **Commits:** $value/mr );
+    set_fields( $p->{file}, Commits => $value );
     $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "record $p->{id}" );
     return 1;
 }
+
+# Usage     : set_fields($file, 'Target Issue / Milestone' => '#42', …)
+# Purpose   : Sets a plan's header fields through AAPP::Doc::Plan (uncommitted).
+# Returns   : The file.
+sub set_fields
+{
+    my ( $file, @pairs ) = @_;
+    return AAPP::Tests::plan_change(
+        $file,
+        sub {
+            my ($doc) = @_;
+            my @p = @pairs;
+            while ( my ( $name, $value ) = splice( @p, 0, 2 ) ) {
+                $doc->set_field( $name, $value );
+            }
+            return 1;
+        }
+    );
+}
+
+# Usage     : my $value = field_of($file, 'Commits')
+# Purpose   : A plan file's header field, read through AAPP::Doc::Plan.
+# Returns   : The value, or '' (also when the file is missing).
+sub field_of { my ( $file, $name ) = @_; return AAPP::Tests::plan_value( $file, $name ) // ''; }
 
 # Usage     : my $c = done_case($self, $plan, @args)
 # Purpose   : Runs done on a plan and records where the plan is afterwards.
@@ -109,7 +129,7 @@ sub done_case
     my ( $self, $p, @args ) = @_;
     my $call = $self->verb_call( 'done', $p->{id}, @args );
     my $done = ".plans/done/$p->{base}";
-    return { call => $call, id => $p->{id}, archived => -f $done ? 1 : 0, current => -f $p->{file} ? 1 : 0, done_text => -f $done ? AAPP::Tests::read_text($done) : '' };
+    return { call => $call, id => $p->{id}, archived => -f $done ? 1 : 0, current => -f $p->{file} ? 1 : 0, done_text => AAPP::Tests::plan_text($done) };
 }
 
 # Refusals: an unknown plan, one not started, no commits, a commit amended away, a detached commit (then
@@ -311,13 +331,16 @@ AAPP::Tests::register_action(
                     my $id = AAPP::T::Actions::E0::draft( $self, $slug );
                     AAPP::T::Actions::E0::verb_ok( $self, 'tdd', $id );
                     my $file = AAPP::T::Actions::E0::plan_file($id);
-                    my $text = AAPP::Tests::read_text($file);
-                    $text =~ s{src/path/to/file\.ext}{src/$slug.sh}g;
-                    $text =~ s{src/path/to/new_file\.ext}{tests/${slug}_test.sh}g;
-                    $text =~ s/^\* \[ \] \*\*Question/* [x] **Question/mg;
-                    $text =~ s/^(> Test assertions that must fail.*)$/$1\n- [ ] `tests\/${slug}_test.sh::test_$slug` -> asserts $slug/m;
-                    $text =~ s/^(> Test files that must prove.*)$/$1\n- `tests\/${slug}_test.sh`/m;
-                    AAPP::Tests::write_text( $file, $text );
+                    AAPP::Tests::plan_change(
+                        $file,
+                        sub {
+                            my ($doc) = @_;
+                            AAPP::T::Actions::E0::targets_to( $doc, ["src/$slug.sh"], undef, "tests/${slug}_test.sh" );
+                            AAPP::T::Actions::E0::tick_questions($doc);
+                            $doc->sub_append( 'Implementation Steps', 'Required Tests', AAPP::Doc::Plan::target_render( { path => "tests/${slug}_test.sh::test_$slug", why => "asserts $slug" } ) );
+                            return $doc->sub_append( 'Blast Radius', 'Required Test Files', AAPP::Doc::Plan::target_render( { path => "tests/${slug}_test.sh" } ) );
+                        }
+                    );
                     $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "prepare $id" );
                     AAPP::T::Actions::E0::verb_ok( $self, 'freeze-start', $id );
                     my $n = AAPP::T::Actions::E1::num($id);
@@ -325,7 +348,8 @@ AAPP::Tests::register_action(
                 };
                 my $tick = sub {
                     my ($p) = @_;
-                    AAPP::Tests::write_text( $p->{file}, AAPP::Tests::read_text( $p->{file} ) =~ s/^- \[ \] (`tests\/\Q$p->{slug}\E_test\.sh::)/- [x] $1/mr );
+                    my %e = ( path => "tests/$p->{slug}_test.sh::test_$p->{slug}", why => "asserts $p->{slug}" );
+                    AAPP::Tests::plan_change( $p->{file}, sub { return $_[0]->replace_line( AAPP::Doc::Plan::target_render( \%e ), AAPP::Doc::Plan::target_render( { %e, done => 1 } ) ); } );
                     $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "tick $p->{id}" );
                 };
                 my %c;
@@ -426,11 +450,7 @@ sub mk_plan
     my ( $self, $name, @args ) = @_;
     my $id   = AAPP::T::Actions::E0::draft( $self, $name, @args );
     my $file = AAPP::T::Actions::E0::plan_file($id);
-    my $text = AAPP::Tests::read_text($file);
-    $text =~ s{src/path/to/file\.ext}{src/$name.sh}g;
-    $text =~ s{src/path/to/new_file\.ext}{src/${name}_b.sh}g;
-    $text =~ s/^\* \[ \] \*\*Question/* [x] **Question/mg;
-    AAPP::Tests::write_text( $file, $text );
+    AAPP::Tests::plan_change( $file, sub { AAPP::T::Actions::E0::targets_to( $_[0], ["src/$name.sh"], undef, "src/${name}_b.sh" ); return AAPP::T::Actions::E0::tick_questions( $_[0] ); } );
     $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "prep $id" );
     my $start = AAPP::T::Actions::E0::verb_ok( $self, 'freeze-start', $id );
     my $n     = AAPP::T::Actions::E1::num($id);
@@ -492,7 +512,7 @@ sub plan_commits
     my ($id) = @_;
     my $n = AAPP::T::Actions::E1::num($id);
     my ($file) = ( glob(".plans/current/P$n-*.md"), glob(".plans/done/P$n-*.md") );
-    return defined $file ? ( AAPP::Tests::read_text($file) =~ /^\* \*\*Commits:\*\*\s*(.*)$/m )[0] // '' : '';
+    return field_of( $file, 'Commits' );
 }
 
 # Usage     : my $r = integrating($self, 'squash', sub { ... })
@@ -545,7 +565,7 @@ AAPP::Tests::register_action(
                 my $w  = mk_plan( $self, 'waiter' );
                 work( $self, $w, 'waiter', 1 );
                 AAPP::T::Actions::E0::verb_ok( $self, 'plan', 'block', $w->{id}, $n1 );
-                my $blocked0 = () = AAPP::Tests::read_text( $w->{file} ) =~ /^\* \*\*Blocked On/mg;
+                my $blocked0 = field_of( $w->{file}, 'Blocked On' ) ne '' ? 1 : 0;
                 my $pdir = '.agents/skills/aapp-issue-tracker';
                 my $log  = "$self->{dir}/tracker.log";
                 File::Path::make_path($pdir);
@@ -563,7 +583,7 @@ AAPP::Tests::register_action(
                 $c{beta}{row_on_dev}  = $c{beta}{row} ne '' && $self->run_cmd( 'git', 'merge-base', '--is-ancestor', $c{beta}{row}, 'develop' )->{exit} == 0 ? 1 : 0;
                 ( $c{beta}{sent} )    = reverse grep { index( $_, '"event": "issue.close"' ) >= 0 } split( /\n/, AAPP::Tests::read_text($log) );
                 $c{beta}{blocked0}    = $blocked0;
-                $c{beta}{waiter_text} = AAPP::Tests::read_text( $w->{file} );
+                $c{beta}{waiter_text} = AAPP::Tests::plan_text( $w->{file} );
                 my ( $r, $f ) = AAPP::T::Actions::E1::split_cases(%c);
                 return { results => $r, facts => $f };
             }
@@ -657,7 +677,7 @@ AAPP::Tests::register_action(
 
                 my $n3 = mk_issue( $self, 'theta' );
                 my $h  = mk_plan( $self, 'theta' );
-                AAPP::Tests::write_text( $h->{file}, AAPP::Tests::read_text( $h->{file} ) =~ s/^(\* \*\*Target Issue \/ Milestone:\*\*).*$/$1 #$n3/mr );
+                set_fields( $h->{file}, 'Target Issue / Milestone' => "#$n3" );
                 $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'target by hand' );
                 work( $self, $h, 'theta', 1 );
                 work( $self, $h, 'theta', 2 );
@@ -697,7 +717,7 @@ AAPP::Tests::register_action(
 
                 my $n5 = mk_issue( $self, 'kappa' );
                 my $k  = mk_plan( $self, 'kappa' );
-                AAPP::Tests::write_text( $k->{file}, AAPP::Tests::read_text( $k->{file} ) =~ s/^(\* \*\*Target Issue \/ Milestone:\*\*).*$/$1 #$n5/mr );
+                set_fields( $k->{file}, 'Target Issue / Milestone' => "#$n5" );
                 $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'target by hand' );
                 work( $self, $k, 'kappa', 1 );
                 work( $self, $k, 'kappa', 2 );
@@ -733,7 +753,7 @@ AAPP::Tests::register_action(
                 my $m  = mk_plan( $self, 'mu' );
                 my $root = Cwd::getcwd();
                 my %c = (
-                    issue_plan => { call => $l->{start}, id => $l->{id}, wt => -d $l->{wt} ? 1 : 0, branch => $l->{branch}, wt_abs => "$root/$l->{wt}", text => AAPP::Tests::read_text( $l->{file} ) },
+                    issue_plan => { call => $l->{start}, id => $l->{id}, wt => -d $l->{wt} ? 1 : 0, branch => $l->{branch}, wt_abs => "$root/$l->{wt}", text => AAPP::Tests::plan_text( $l->{file} ) },
                     other      => { call => $m->{start}, id => $m->{id}, wt => -d $m->{wt} ? 1 : 0, branch => $m->{branch} },
                 );
                 my ( $r, $f ) = AAPP::T::Actions::E1::split_cases(%c);
@@ -757,7 +777,7 @@ AAPP::Tests::register_action(
                 my %c;
                 my @n    = map { mk_issue( $self, $_ ) } qw(one two three four);
                 my $row  = sub { my ($n) = @_; return ( grep {/^\| #$n \|/} split( /\n/, AAPP::Tests::read_text('.plans/ISSUES.md') ) )[0] // ''; };
-                my $also = sub { my ($id) = @_; return ( AAPP::Tests::read_text( AAPP::T::Actions::E0::plan_file($id) ) =~ /^\* \*\*Also Closes:\*\*\s*(.*)$/m )[0] // ''; };
+                my $also = sub { my ($id) = @_; return field_of( AAPP::T::Actions::E0::plan_file($id), 'Also Closes' ); };
                 my $head = sub { git_out( $self, '-C', '.plans', 'rev-parse', 'HEAD' ) };
                 my $closes = sub { return $self->verb_call( 'plan', 'closes', @_ ) };
                 my $row1 = $row->( $n[0] );
@@ -778,7 +798,7 @@ AAPP::Tests::register_action(
 
                 $c{remove} = { call => $closes->( 'remove', $p->{id}, $n[1] ), id => $p->{id}, also => $also->( $p->{id} ), n1 => $n[0] };
                 $c{remove_last} = { call => $closes->( 'remove', $p->{id}, $n[0] ), id => $p->{id} };
-                $c{remove_last}{line_gone} = AAPP::Tests::read_text( AAPP::T::Actions::E0::plan_file( $p->{id} ) ) =~ /^\* \*\*Also Closes:\*\*/m ? 0 : 1;
+                $c{remove_last}{line_gone} = defined AAPP::Tests::plan_value( AAPP::T::Actions::E0::plan_file( $p->{id} ), 'Also Closes' ) ? 0 : 1;
                 $c{remove_none} = { call => $closes->( 'remove', $p->{id}, $n[0] ), id => $p->{id} };
                 $closes->( 'add', $p->{id}, $_ ) for @n[ 0, 1 ];
                 $c{remove_none}{row_same} = $row->( $n[0] ) eq $row1 ? 1 : 0;
@@ -802,7 +822,7 @@ AAPP::Tests::register_action(
                 @{ $c{done} }{qw(tip a1 a2 a1_row row1 row2 archived_in waiter_text sent count c1_on_dev dev_is_c2)} = (
                     git_out( $self, 'rev-parse', '--short', 'develop' ), row_sha( $n[0] ), row_sha( $n[1] ), $arch->( $n[0] ), $row->( $n[0] ), $row->( $n[1] ),
                     ( split( /\n/, git_out( $self, '-C', '.plans', 'log', '--format=%s', '--', 'done/000-issues-archive.md' ) ) )[0],
-                    AAPP::Tests::read_text( $w->{file} ), [ grep { index( $_, '"event": "issue.close"' ) >= 0 } split( /\n/, AAPP::Tests::read_text($log) ) ],
+                    AAPP::Tests::plan_text( $w->{file} ), [ grep { index( $_, '"event": "issue.close"' ) >= 0 } split( /\n/, AAPP::Tests::read_text($log) ) ],
                     git_out( $self, 'rev-list', '--count', "$dev0..develop" ), $self->run_cmd( 'git', 'merge-base', '--is-ancestor', $c1, 'develop' )->{exit} == 0 ? 1 : 0,
                     git_out( $self, 'rev-parse', 'develop' ) eq $c2 ? 1 : 0 );
 
@@ -863,7 +883,7 @@ sub abort_case
     my $call = $self->verb_call( $opt, 'plan', 'abort', $p->{id}, @args );
     my $ab   = ".plans/aborted/$p->{base}";
     my $head = AAPP::T::Actions::E1::plans_head($self);
-    return { call => $call, id => $p->{id}, base => $p->{base}, aborted => -f $ab ? 1 : 0, current => -f $p->{file} ? 1 : 0, text => -f $ab ? AAPP::Tests::read_text($ab) : '', %{$head} };
+    return { call => $call, id => $p->{id}, base => $p->{base}, aborted => -f $ab ? 1 : 0, current => -f $p->{file} ? 1 : 0, text => AAPP::Tests::plan_text($ab), %{$head} };
 }
 
 # Usage     : my $text = aborted_ledger()
@@ -897,14 +917,14 @@ AAPP::Tests::register_action(
 
                 # The started plan first: removing the mini fixture must not leave current/ empty.
                 my $pc = ab_plan( $self, 'ab-single', { start => 1, commit => 1 } );
-                AAPP::Tests::write_text( '.plans/current/fix-21.md', "# 🩹 Fix #21\n* **Status:** ⚡ In Development\n* **Commits:** none\n" );
+                AAPP::Tests::plan_write( '.plans/current/fix-21.md', AAPP::Tests::plan_fixture( '🩹 Fix #21', [ Status => '⚡ In Development', Commits => 'none' ] ) );
                 $self->ok_cmd( 'git', '-C', '.plans', 'add', 'current/fix-21.md' );
                 $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'mini fixture' );
                 $c{mini} = { call => $self->verb_call( 'plan', 'abort', 'fix-21' ), id => 'fix-21', kept => -f '.plans/current/fix-21.md' ? 1 : 0 };
                 $self->ok_cmd( 'git', '-C', '.plans', 'rm', '-q', 'current/fix-21.md' );
                 $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'drop mini fixture' );
 
-                my ($sha) = AAPP::Tests::read_text( $pc->{file} ) =~ /^\* \*\*Commits:\*\*\s*`([0-9a-f]+)`/m;
+                my ($sha) = map { $_->{quoted} ? $_->{sha} : () } AAPP::Doc::Plan::commits_parse( field_of( $pc->{file}, 'Commits' ) );
                 my $buf0 = AAPP::T::Actions::E2::buffer($self) // '';
                 $c{single} = { %{ abort_case( $self, $pc, 'reason', 'Pivot' ) }, sha => $sha // '', buf0 => $buf0, buffer => AAPP::T::Actions::E2::buffer($self), ledger => aborted_ledger() };
                 $c{single}{on_head} = $c{single}{sha} ne '' && $self->run_cmd( 'git', 'merge-base', '--is-ancestor', $c{single}{sha}, 'HEAD' )->{exit} == 0 ? 1 : 0;
@@ -1020,7 +1040,7 @@ AAPP::Tests::register_action(
             sub {
                 my %c;
                 my $branch  = sub { $self->run_cmd( 'git', 'show-ref', '--verify', '--quiet', "refs/heads/$_[0]" )->{exit} == 0 ? 1 : 0 };
-                my $members = sub { ( AAPP::Tests::read_text( $_[0] ) =~ /^\* \*\*Members:\*\*\s*(.*)$/m )[0] // '' };
+                my $members = sub { field_of( $_[0], 'Members' ) };
                 my $started_group = sub {
                     my ($slug) = @_;
                     my $id = AAPP::T::Actions::E0::draft( $self, $slug, 'group' );
@@ -1037,7 +1057,7 @@ AAPP::Tests::register_action(
 
                 my $m2  = ab_plan( $self, 'mem-two', 'group', $g->{id}, { start => 1, commit => 1 } );
                 my $fb0 = AAPP::T::Actions::E1::git_out( $self, 'rev-parse', $g->{feature} );
-                my ($commits2) = AAPP::Tests::read_text( $m2->{file} ) =~ /^\* \*\*Commits:\*\*\s*(.*)$/m;
+                my $commits2 = field_of( $m2->{file}, 'Commits' );
                 $c{member_commits} = { %{ abort_case( $self, $m2 ) }, commits => $commits2, wt => -d $m2->{wt} ? 1 : 0, branch => $branch->( $m2->{branch} ),
                     feature_same => AAPP::T::Actions::E1::git_out( $self, 'rev-parse', $g->{feature} ) eq $fb0 ? 1 : 0, members => $members->( $g->{file} ), group_kept => -f $g->{file} ? 1 : 0 };
 
@@ -1106,7 +1126,7 @@ AAPP::Tests::register_action(
                 my $amend = sub {
                     my ( $m, $n, $path, $summary, @for ) = @_;
                     $self->in_dir( $m->{wt}, sub { AAPP::T::Actions::E0::verb_ok( $self, 'plan', 'amend', 'group', $gid, 'request', $summary, 'file', $path, @for ) } );
-                    my $last = () = AAPP::Tests::read_text($af) =~ /^- \*\*R[0-9]/mg;
+                    my $last = () = AAPP::Tests::plan_entries( $af, 'request' );
                     AAPP::T::Actions::E0::verb_ok( $self, 'plan', 'amend', 'group', $gid, 'approve', $last );
                     return 1 if $n eq '-';
                     $self->in_dir(
@@ -1126,14 +1146,14 @@ AAPP::Tests::register_action(
                 $self->in_dir( $m1->{wt}, sub { AAPP::T::Actions::E0::verb_ok( $self, 'plan', 'amend', 'group', $gid, 'request', 'still pending', 'file', 'src/pend.sh' ) } );
                 my %r    = ( ff => $self->verb_call( 'done', $m1->{id}, 'integrate', 'ff' ) );
                 my $grep = sub { ( split( /\n/, git_out( $self, 'log', '--format=%h', "--grep=^Amendment: $_[0]\$", $fb ) ) )[0] // '' };
-                my $done = sub { my ($id) = @_; my ($file) = glob( '.plans/done/P' . AAPP::T::Actions::E1::num($id) . '-*.md' ); return defined $file ? AAPP::Tests::read_text($file) : ''; };
-                my %f    = ( ff => { id => $m1->{id}, group => $gid, s1 => $grep->('R1'), s3 => $grep->('R3'), ledger => AAPP::Tests::read_text($af), done_text => $done->( $m1->{id} ) } );
+                my $done = sub { my ($id) = @_; my ($file) = glob( '.plans/done/P' . AAPP::T::Actions::E1::num($id) . '-*.md' ); return AAPP::Tests::plan_text($file); };
+                my %f    = ( ff => { id => $m1->{id}, group => $gid, s1 => $grep->('R1'), s3 => $grep->('R3'), ledger => AAPP::Tests::plan_text($af), done_text => $done->( $m1->{id} ) } );
 
                 my $m2 = $member->('ga-two');
                 $amend->( $m2, 5, 'src/own2.sh', 'own two' );
                 $r{squash} = $self->verb_call( 'done', $m2->{id}, 'integrate', 'squash' );
                 $f{squash} = { id => $m2->{id}, s2 => git_out( $self, 'log', '-1', '--format=%h', $fb ), files => git_out( $self, 'show', '--name-only', '--format=', $fb ),
-                    ledger => AAPP::Tests::read_text($af), done_text => $done->( $m2->{id} ) };
+                    ledger => AAPP::Tests::plan_text($af), done_text => $done->( $m2->{id} ) };
                 return { results => \%r, facts => \%f };
             }
         );

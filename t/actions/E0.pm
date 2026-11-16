@@ -107,18 +107,20 @@ sub prep_edit
     return 1;
 }
 
-# Usage     : targets_to($doc, ['src/a.sh'], 'Target.')
+# Usage     : targets_to($doc, ['src/a.sh'], 'Target.' [, 'src/a_b.sh'])
 # Purpose   : The template's example Target Files entries replaced by entries for the paths given (with
-#             the why given, else the example's own), through the Target Files parser and renderer.
+#             the why given, else the example's own); its NEW FILE entry is dropped, or points at $new.
+#             Through the Target Files parser and renderer.
 # Returns   : 1
 sub targets_to
 {
-    my ( $doc, $paths, $why ) = @_;
+    my ( $doc, $paths, $why, $new ) = @_;
     my $sub = $doc->sub_block( 'Blast Radius', 'Target Files' ) or return 1;
+    my %to = ( 'src/path/to/file.ext' => $paths, 'src/path/to/new_file.ext' => [ $new // () ] );
     foreach my $i ( reverse 1 .. $#{$sub} ) {
         my $e = AAPP::Doc::Plan::target_parse( $sub->[$i] ) // next;
-        next if index( $e->{path}, 'src/path/to/' ) != 0;
-        my @rows = $e->{path} eq 'src/path/to/file.ext' ? map { AAPP::Doc::Plan::target_render( { %{$e}, path => $_, why => $why // $e->{why} } ) . "\n" } @{$paths} : ();
+        next if !$to{ $e->{path} };
+        my @rows = map { AAPP::Doc::Plan::target_render( { %{$e}, path => $_, why => $why // $e->{why} } ) . "\n" } @{ $to{ $e->{path} } };
         AAPP::Doc::replace( $sub, undef, $i, 1, @rows );
     }
     return 1;
