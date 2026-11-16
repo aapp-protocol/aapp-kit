@@ -299,7 +299,8 @@ sub _sync_issue
         }
         AAPP::Issue::drop_matching_row( "$d/closed.rows", $n );
     }
-    AAPP::Issue::rewrite_id( $n, $real, _plan_files( $plans, $d ), AAPP::State::ledger_path('roadmap') );
+    _rewrite_plans( AAPP::Issue::id_rewriter( $n, $real ), _plan_files( $plans, $d ) );
+    AAPP::Issue::rewrite_id( $n, $real, AAPP::State::ledger_path('roadmap') );
     AAPP::Issue::issue_text_rename( $n, $real );
     AAPP::Issue::ledger_alias_add( $n, $real );
     print STDOUT "   #$n is now #$real.\n";

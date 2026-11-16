@@ -870,7 +870,16 @@ sub drop_matching_row
 sub rewrite_id
 {
     my ( $old, $new, @files ) = @_;
-    return rewrite_files( sub { $_[0] =~ s/#\Q$old\E(?=[^A-Za-z0-9-]|$)/#$new/gr }, @files );
+    return rewrite_files( id_rewriter( $old, $new ), @files );
+}
+
+# Usage     : my $change = id_rewriter('1001', '57')
+# Purpose   : The change rewrite_id makes to one line: '#<old>' becomes '#<new>' where it stands as an id.
+# Returns   : A code ref taking a line and returning it changed.
+sub id_rewriter
+{
+    my ( $old, $new ) = @_;
+    return sub { $_[0] =~ s/#\Q$old\E(?=[^A-Za-z0-9-]|$)/#$new/gr };
 }
 
 # Usage     : my $rc = rewrite_files(sub { $_[0] =~ s/a/b/r }, @files)
