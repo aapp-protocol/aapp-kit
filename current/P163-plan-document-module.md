@@ -95,6 +95,13 @@
 - `t/core/plan_calls.t` scans `lib/`: outside `lib/AAPP/Doc.pm` and `lib/AAPP/Doc/*.pm` (every kind lives there), no module opens a plan file for writing or matches plan structure (a `^## ` heading pattern, a `* **Field:**` pattern, a finding, fix, amendment or Target Files line pattern).
 - Test fixtures (`lib/AAPP/Tests.pm`, `lib/AAPP/TestRepo.pm`) are outside the scan.
 
+### 2.4a Write check (muted by default)
+- `AAPP::Doc::save` records a hash of the text it wrote, after the rename, under the `AAPP::Paths` accessor for `.plans/pickup/doc-hashes/` (local, never committed).
+- The check hashes each plan file and compares it with the recorded hash; a mismatch means a write outside `save`. It runs in the pre-commit hook on staged plan files and when a kit test sandbox is torn down (a stray write that is never committed).
+- It never refuses: a mismatch is a loud warning naming the plan and, in the kit sandbox, the test file and test, appended to `.plans/pickup/doc-gate.log`.
+- Switch: `aapp.docWriteCheck`, default off in `AAPP::Constants`. The kit sandbox turns it on while this plan is in development; muted after, kept for later work.
+- `aapp test file <name>…` runs the named test files only, without the core suites, so every warning of a run belongs to its file; the hunt runs one file per run.
+
 ### 2.5 Tests
 - `t/core/doc.t`, named by `lib/docs/core/doc.md`: each form on fixture lines, in-process, no repository (§2.1); `index_move` shifts only values above its point, at every depth (top-level orders, a sub-block's positions); after every form (inside a block, a sub-block, a section inserted, a section deleted) the index hashes equal a fresh scan and the other lists are untouched; `read` keeps no raw list; `save` writes through a temporary file and a rename; the selectors skip lines inside code fences; a document read and saved with no change is byte-identical.
 - `t/core/doc_plan.t`, named by `lib/docs/core/doc_plan.md`: the plan kind (§2.2): a heading found by name whatever its number, a `## 7.` of the plan's own beside `Implementation Review`, level-3 names found inside their block, a missing default section placed by `@headers`, header fields and the protocol block in the head block; every plan line kind rendered and parsed back unchanged.
@@ -102,6 +109,7 @@
 - **Libraries first, tests after; the tests are the gate.**
   - While the libraries move (Phase 2), the existing tests keep their assertions; a full green run proves the move changed no output. A test that calls a moved function changes only that call.
   - Then (Phase 3) the tests that assert plan text the kit writes (`t/verb/plan.t`, `t/verb/plan/*.t`, `t/verb/issue.t`, `t/verb/commit.t`, `t/core/plan_states.t`, `t/core/pre-commit.t`, `t/actions/E1.pm`, `E2.pm`, `E6.pm`) build their expected lines and plan fixtures through `AAPP::Doc::Plan`'s renderers, never as literal text, so a layout change is one edit in `AAPP::Doc::Plan`.
+  - Every test and test helper that reads, writes or edits a plan file itself (slurp and regex, literal fixture writes, substitutions written back) does it through `AAPP::Doc::Plan`: `read`, the forms, `save`. Besides the files above: `lib/AAPP/TestRepo.pm`, `t/actions/E4.pm`, `t/core/hooks.t`, `t/core/install.t`, `t/core/release.t`, `t/core/write-guard.t`, `t/core/event_telemetry.t`, `t/core/test_repo.t`, `t/verb/companion.t`.
   - `t/core/doc_plan.t` alone keeps literal expectations: it pins the format, so a renderer fault or an unintended layout change still fails.
 
 ### 🔄 Migration & Compatibility Strategy
@@ -117,6 +125,8 @@
 - [ ] Task 1.1: Inventory every plan-text read, write and regex in `lib/` (module, function, part, line kind); settle the moved functions and the export list.
 - [ ] Task 1.2: The parent, `AAPP::Doc`: read (raw list cut into blocks, then gone), the forms on a list and its index hash, headless `index_move`, atomic `save`, markdown selectors (§2.0, §2.1); `lib/docs/core/doc.md`; `t/core/doc.t`.
 - [ ] Task 1.3: The plan kind, `AAPP::Doc::Plan`: `@headers`, `%headers`, where to cut blocks and sub-blocks, line kinds (§2.2); `lib/docs/core/doc_plan.md`; `t/core/doc_plan.t` (§2.5).
+- [ ] Task 1.4: The write check (§2.4a): hash record in `save`, the check in the pre-commit hook and at sandbox teardown, `aapp.docWriteCheck` (default off), on in the kit sandbox; contract lines in `lib/docs/core/doc.md`, tests in `t/core/doc.t` (a write outside `save` warns, never refuses; muted, silent).
+- [ ] Task 1.5: `aapp test file <name>…`: only the named files, no core suites (§2.4a); contract lines in `lib/docs/verbs/test.md`, tests in `t/verb/test.t`; the `CHEATSHEET.md` row.
 
 ### Phase 2: Callers
 - [ ] Task 2.1: `AAPP::State` and `AAPP::Plan` plan accessors and writers onto the family.
@@ -125,16 +135,18 @@
 - [ ] Task 2.4: The plan runners, the issue runners, `Commit`, `Offline`, `Status`, `Release`, `Review/Flag`.
 - [ ] Task 2.5: The tests that call a moved function change that call only, no assertion; `AAPP::Doc` and `AAPP::Doc::Plan` registered in `%LIBRARIES` (`lib/AAPP/Tests.pm`); the review tests of §2.5.
 - [ ] Task 2.6: `t/core/plan_calls.t` (§2.4).
-- [ ] Task 2.7: The gate: full run green with the existing assertions unchanged; every plan in this repository's `.plans/current/` and `.plans/done/` read and saved unchanged byte for byte.
+- [ ] Task 2.7: The gate: full run green with the existing assertions unchanged; `.plans/pickup/doc-gate.log` names no `lib/` writer; every plan in this repository's `.plans/current/` and `.plans/done/` read and saved unchanged byte for byte.
 
 ### Phase 3: Tests through the renderers
 - [ ] Task 3.1: The tests that assert plan text the kit writes build their expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (§2.5); `t/core/doc_plan.t` keeps its literal expectations.
-- [ ] Task 3.2: Full run green.
+- [ ] Task 3.2: The tests and test helpers that read, write or edit plan files themselves do it through `AAPP::Doc::Plan` (`read`, the forms, `save`), never by slurp and regex or literal writes (§2.5).
+- [ ] Task 3.3: Full run green, with no write-check warning.
 
 ### Phase 4: Verification & Documentation
 - [ ] Task 4.1: Request P-111's `## Architecture & Codemap` lines (`aapp plan amend group P-111 request "<why>" heading "Architecture & Codemap"`): `AAPP::Doc` and its forms, `AAPP::Doc::Plan`, the moved functions.
 - [ ] Task 4.2: Verify `CHANGELOG.md` updates and run syntax/build checks.
 - [ ] Task 4.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 4.4: Mute the write check in the kit sandbox (`aapp.docWriteCheck` off); the function stays.
 
 ---
 
@@ -152,6 +164,11 @@
 - [ ] `NEW FILE` -> `t/core/doc_plan.t` -> The plan kind on fixture text.
 - [ ] `NEW FILE` -> `lib/docs/core/plan_calls.md` -> Contract of the guard.
 - [ ] `NEW FILE` -> `t/core/plan_calls.t` -> Source scan: plan text only in the document modules.
+- [ ] `lib/AAPP/Constants.pm` -> `aapp.docWriteCheck` default (off).
+- [ ] `lib/AAPP/Paths.pm` -> Accessor for the hash store and the write-check log.
+- [ ] `lib/docs/verbs/test.md` -> `file <name>…` selector and its test lines.
+- [ ] `t/verb/test.t` -> `file <name>…` runs the named files only, no core suites.
+- [ ] `CHEATSHEET.md` -> `aapp test file <name>…` row.
 - [ ] `lib/AAPP/State.pm` -> Plan accessors onto the family.
 - [ ] `lib/AAPP/Plan.pm` -> Plan writers onto the family.
 - [ ] `lib/AAPP/Review.pm` -> Sections by name; line handling from the family.
@@ -160,7 +177,7 @@
 - [ ] `lib/AAPP/Issue.pm` -> Plan text through the family.
 - [ ] `lib/AAPP/Pause.pm` -> Plan text through the family.
 - [ ] `lib/AAPP/Adoption.pm` -> Protocol block through the family.
-- [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Section reads through the family; `_extract_plan_section` leaves.
+- [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Section reads through the family; `_extract_plan_section` leaves; the write check on staged plan files.
 - [ ] `lib/AAPP/Hooks/PostRewrite.pm` -> Plan text through the family.
 - [ ] `lib/AAPP/Runner/Commit.pm` -> Plan fields through the family.
 - [ ] `lib/AAPP/Runner/Offline.pm` -> Change log through the family.
@@ -195,38 +212,47 @@
 - [ ] `t/core/plan_resolver.t` -> Follows the moved functions.
 - [ ] `lib/docs/core/plan_resolver.md` -> Its test lines.
 - [ ] `t/actions/E0.pm` -> Follows the moved functions.
-- [ ] `lib/AAPP/Tests.pm` -> `%LIBRARIES` registers `AAPP::Doc` and `AAPP::Doc::Plan` for `lib_call`.
+- [ ] `lib/AAPP/Tests.pm` -> `%LIBRARIES` registers `AAPP::Doc` and `AAPP::Doc::Plan` for `lib_call`; the sandbox turns the write check on (Task 1.4), checks at teardown and mutes it (Task 4.4); the `file` selector skips the core suites (Task 1.5).
 - [ ] `t/verb/review.t` -> `flag` on a plan with its own `## 7.` writes under `Implementation Review`; a decline reason with ` — ` stays readable.
 - [ ] `lib/docs/verbs/review.md` -> Their test lines.
-- [ ] `t/verb/plan.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
-- [ ] `t/verb/plan/abort.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
-- [ ] `t/verb/plan/active.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
-- [ ] `t/verb/plan/amend.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
-- [ ] `t/verb/plan/block.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
-- [ ] `t/verb/plan/closes.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
-- [ ] `t/verb/plan/commit.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
-- [ ] `t/verb/plan/conflict-check.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
-- [ ] `t/verb/plan/conflict-free.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
-- [ ] `t/verb/plan/done.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
-- [ ] `t/verb/plan/draft.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
-- [ ] `t/verb/plan/freeze-start.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
-- [ ] `t/verb/plan/freeze.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
-- [ ] `t/verb/plan/join.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
-- [ ] `t/verb/plan/leave.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
-- [ ] `t/verb/plan/queue.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
-- [ ] `t/verb/plan/rebase.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
-- [ ] `t/verb/plan/rename.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
-- [ ] `t/verb/plan/start.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
-- [ ] `t/verb/plan/status.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
-- [ ] `t/verb/plan/tdd.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
-- [ ] `t/verb/plan/unblock.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
-- [ ] `t/verb/issue.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
-- [ ] `t/verb/commit.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
-- [ ] `t/core/plan_states.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
-- [ ] `t/core/pre-commit.t` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
-- [ ] `t/actions/E1.pm` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
-- [ ] `t/actions/E2.pm` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
-- [ ] `t/actions/E6.pm` -> Expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (Task 3.1).
+- [ ] `t/verb/plan.t` -> Expected lines, fixtures, plan reads and edits through `AAPP::Doc::Plan` (Tasks 3.1, 3.2).
+- [ ] `t/verb/plan/abort.t` -> Expected lines, fixtures, plan reads and edits through `AAPP::Doc::Plan` (Tasks 3.1, 3.2).
+- [ ] `t/verb/plan/active.t` -> Expected lines, fixtures, plan reads and edits through `AAPP::Doc::Plan` (Tasks 3.1, 3.2).
+- [ ] `t/verb/plan/amend.t` -> Expected lines, fixtures, plan reads and edits through `AAPP::Doc::Plan` (Tasks 3.1, 3.2).
+- [ ] `t/verb/plan/block.t` -> Expected lines, fixtures, plan reads and edits through `AAPP::Doc::Plan` (Tasks 3.1, 3.2).
+- [ ] `t/verb/plan/closes.t` -> Expected lines, fixtures, plan reads and edits through `AAPP::Doc::Plan` (Tasks 3.1, 3.2).
+- [ ] `t/verb/plan/commit.t` -> Expected lines, fixtures, plan reads and edits through `AAPP::Doc::Plan` (Tasks 3.1, 3.2).
+- [ ] `t/verb/plan/conflict-check.t` -> Expected lines, fixtures, plan reads and edits through `AAPP::Doc::Plan` (Tasks 3.1, 3.2).
+- [ ] `t/verb/plan/conflict-free.t` -> Expected lines, fixtures, plan reads and edits through `AAPP::Doc::Plan` (Tasks 3.1, 3.2).
+- [ ] `t/verb/plan/done.t` -> Expected lines, fixtures, plan reads and edits through `AAPP::Doc::Plan` (Tasks 3.1, 3.2).
+- [ ] `t/verb/plan/draft.t` -> Expected lines, fixtures, plan reads and edits through `AAPP::Doc::Plan` (Tasks 3.1, 3.2).
+- [ ] `t/verb/plan/freeze-start.t` -> Expected lines, fixtures, plan reads and edits through `AAPP::Doc::Plan` (Tasks 3.1, 3.2).
+- [ ] `t/verb/plan/freeze.t` -> Expected lines, fixtures, plan reads and edits through `AAPP::Doc::Plan` (Tasks 3.1, 3.2).
+- [ ] `t/verb/plan/join.t` -> Expected lines, fixtures, plan reads and edits through `AAPP::Doc::Plan` (Tasks 3.1, 3.2).
+- [ ] `t/verb/plan/leave.t` -> Expected lines, fixtures, plan reads and edits through `AAPP::Doc::Plan` (Tasks 3.1, 3.2).
+- [ ] `t/verb/plan/queue.t` -> Expected lines, fixtures, plan reads and edits through `AAPP::Doc::Plan` (Tasks 3.1, 3.2).
+- [ ] `t/verb/plan/rebase.t` -> Expected lines, fixtures, plan reads and edits through `AAPP::Doc::Plan` (Tasks 3.1, 3.2).
+- [ ] `t/verb/plan/rename.t` -> Expected lines, fixtures, plan reads and edits through `AAPP::Doc::Plan` (Tasks 3.1, 3.2).
+- [ ] `t/verb/plan/start.t` -> Expected lines, fixtures, plan reads and edits through `AAPP::Doc::Plan` (Tasks 3.1, 3.2).
+- [ ] `t/verb/plan/status.t` -> Expected lines, fixtures, plan reads and edits through `AAPP::Doc::Plan` (Tasks 3.1, 3.2).
+- [ ] `t/verb/plan/tdd.t` -> Expected lines, fixtures, plan reads and edits through `AAPP::Doc::Plan` (Tasks 3.1, 3.2).
+- [ ] `t/verb/plan/unblock.t` -> Expected lines, fixtures, plan reads and edits through `AAPP::Doc::Plan` (Tasks 3.1, 3.2).
+- [ ] `t/verb/issue.t` -> Expected lines, fixtures, plan reads and edits through `AAPP::Doc::Plan` (Tasks 3.1, 3.2).
+- [ ] `t/verb/commit.t` -> Expected lines, fixtures, plan reads and edits through `AAPP::Doc::Plan` (Tasks 3.1, 3.2).
+- [ ] `t/core/plan_states.t` -> Expected lines, fixtures, plan reads and edits through `AAPP::Doc::Plan` (Tasks 3.1, 3.2).
+- [ ] `t/core/pre-commit.t` -> Expected lines, fixtures, plan reads and edits through `AAPP::Doc::Plan` (Tasks 3.1, 3.2).
+- [ ] `t/actions/E1.pm` -> Expected lines, fixtures, plan reads and edits through `AAPP::Doc::Plan` (Tasks 3.1, 3.2).
+- [ ] `t/actions/E2.pm` -> Expected lines, fixtures, plan reads and edits through `AAPP::Doc::Plan` (Tasks 3.1, 3.2).
+- [ ] `t/actions/E6.pm` -> Expected lines, fixtures, plan reads and edits through `AAPP::Doc::Plan` (Tasks 3.1, 3.2).
+- [ ] `lib/AAPP/TestRepo.pm` -> Seeded plans written through `AAPP::Doc::Plan` (Task 3.2).
+- [ ] `t/actions/E4.pm` -> Plan reads through `AAPP::Doc::Plan` (Task 3.2).
+- [ ] `t/core/hooks.t` -> Plan reads and fixtures through `AAPP::Doc::Plan` (Task 3.2).
+- [ ] `t/core/install.t` -> Plan fixtures through `AAPP::Doc::Plan` (Task 3.2).
+- [ ] `t/core/release.t` -> Plan fixtures through `AAPP::Doc::Plan` (Task 3.2).
+- [ ] `t/core/write-guard.t` -> Plan fixtures through `AAPP::Doc::Plan` (Task 3.2).
+- [ ] `t/core/event_telemetry.t` -> Plan reads and edits through `AAPP::Doc::Plan` (Task 3.2).
+- [ ] `t/core/test_repo.t` -> Plan reads through `AAPP::Doc::Plan` (Task 3.2).
+- [ ] `t/verb/companion.t` -> Plan fixtures through `AAPP::Doc::Plan` (Task 3.2).
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Git.pm` -> With `lib/AAPP/Git/*.pm`: git stays where P-160 put it.
@@ -248,6 +274,8 @@
 * **2026-11-15:** `%headers` holds line index and order; `index_move` by block order; Q1 scanned, Q3 out of scope; the heading selector drops the number, `Text.pm` unchanged.
 * **2026-11-15:** Libraries first with the existing tests as the gate, then the tests switch to `AAPP::Doc::Plan`'s renderers; `doc_plan.t` pins the format.
 * **2026-11-15:** Blocks held as their own lists (the raw list gone after `read`); `index_move` headless over any index hash, at any depth; `save` through a temporary file and a rename; no cached documents.
+* **2026-11-16:** Task 3.2: tests and test helpers read, write and edit plan files through `AAPP::Doc::Plan`; the test files that do so added to Target Files.
+* **2026-11-16:** Write check (§2.4a): `save` records a hash; the pre-commit hook and sandbox teardown warn on a plan written outside it; `aapp test file <name>` runs one file without the core suites; `aapp.docWriteCheck`, on in the sandbox during development, then muted.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
