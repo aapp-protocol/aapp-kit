@@ -62,6 +62,7 @@ This plan modernizes the execution invariants lifecycle into a **Just-In-Time (J
 ### 2.1 Template Separation
 1. **`templates/plan-template.md`**:
    - The prose between `<!-- AAPP-PROTOCOL:START v<version> -->` and `<!-- AAPP-PROTOCOL:END -->` is removed; both markers stay, the version on the start marker included.
+   - The trailing comment at the end of `## 📦 6.` (`<!-- An implementation review adds … -->`) is removed: the review verbs write §7/§8 on first use, and their contracts say so.
    - Newly scaffolded blueprints (`aapp draft <slug>`) start lean: Header metadata, an empty protocol block, Goal, Technical Blueprint, Tasks Checklist, Target Files, and Open Questions.
 2. **`templates/execution-invariants.md`**:
    - Houses the canonical execution invariants prose, without markers (the plan's markers hold it).
@@ -88,14 +89,14 @@ When executing `aapp plan start <id>` (`lib/AAPP/Runner/Plan/Start.pm`):
 1. The runner resolves the invariants template in priority order:
    - Primary: `.agents/templates/execution-invariants.md` (project-customized).
    - Fallback: Installed kit template `$AAPP_TEMPLATES/execution-invariants.md`.
-2. If found, reads the template content and fills it in between the plan's protocol markers, replacing whatever is there (a plan drafted before this plan carries a full block: it is replaced, never doubled).
+2. If found, reads the template content and fills it in between the plan's protocol markers, replacing whatever is there (a plan drafted before this plan carries a full block: it is replaced, never doubled). The fill goes through the protocol entry of P-163's `AAPP::Doc::Plan` head block (its lines between the markers replaced, the markers kept); no marker regex of its own.
 3. A plan without the markers is refused, naming the missing block.
 4. The plan file is committed with the filled invariants as it enters `⚡ In Development` in `.workspace/<id>`.
 5. Execution agents opening the plan in `.workspace/<id>` immediately see their required project rules.
 
 ### 2.4 Archival in `aapp plan done`
 When executing `aapp plan done <id>` (`lib/AAPP/Runner/Plan/Done.pm`):
-1. Before committing the plan to `.plans/done/`, empties its protocol block: the lines between the markers go, the markers stay.
+1. Before committing the plan to `.plans/done/`, empties its protocol block: the lines between the markers go, the markers stay; through the same protocol entry of `AAPP::Doc::Plan` (P-163).
 2. Writes the cleaned plan to `.plans/done/P<id>-<slug>.md`.
 3. The permanently committed ADR in `.plans/done/` is clean, concise, and contains zero execution noise.
 4. Deletes the plan's scratchpad if present.
@@ -117,7 +118,7 @@ When executing `aapp plan done <id>` (`lib/AAPP/Runner/Plan/Done.pm`):
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Templates & Adoption Wiring
-- [ ] Task 1.1: Author `templates/execution-invariants.md` and empty the protocol block of `templates/plan-template.md` (markers and version kept).
+- [ ] Task 1.1: Author `templates/execution-invariants.md`, empty the protocol block of `templates/plan-template.md` (markers and version kept) and remove its trailing review comment (§2.1).
 - [ ] Task 1.2: Adjust `lib/AAPP/Runner/Init.pm` to §2.2: seed `.agents/templates/execution-invariants.md` without overwriting existing files (`.new` on drift), and add `scratch/` to `.plans/.gitignore`.
 - [ ] Task 1.3: Update `lib/AAPP/Adoption.pm` to include `.agents/templates/*.new` in `[TEMPLATE-DRIFT]` tracking.
 - [ ] Task 1.4: The scratchpad path accessor in `lib/AAPP/Paths.pm` (§2.5).
@@ -142,7 +143,7 @@ When executing `aapp plan done <id>` (`lib/AAPP/Runner/Plan/Done.pm`):
 - [ ] `NEW FILE` -> `templates/execution-invariants.md` -> Canonical template for execution invariants.
 - [ ] `NEW FILE` -> `lib/docs/core/template_invariants.md` -> Core test contract for template invariants lifecycle.
 - [ ] `NEW FILE` -> `t/core/template_invariants.t` -> Tests of seeding and drift.
-- [ ] `templates/plan-template.md` -> Empty protocol block, markers and version kept.
+- [ ] `templates/plan-template.md` -> Empty protocol block, markers and version kept; the trailing review comment removed.
 - [ ] `lib/AAPP/Runner/Init.pm` -> Seed `.agents/templates/execution-invariants.md` without overwriting and add `scratch/` to `.plans/.gitignore`.
 - [ ] `lib/AAPP/Paths.pm` -> The scratchpad path accessor.
 - [ ] `lib/AAPP/Runner/Plan/Start.pm` -> Fills the invariants between the protocol markers at plan start.
@@ -178,3 +179,4 @@ When executing `aapp plan done <id>` (`lib/AAPP/Runner/Plan/Done.pm`):
 * **2026-11-06:** Initial blueprint drafted per developer directive: JIT injection of execution invariants at `start` from `.agents/templates/execution-invariants.md`, non-destructive `*.new` drift handling, and automatic ADR stripping at `done`.
 * **2026-11-15:** Added Invariant #9 (`Execution Scratchpad` at `.plans/scratch/<plan-id>.md` for micro-task checklists and mid-execution notes/findings) to §2.1, scratchpad cleanup at `done` to §2.4/§3, and `lib/AAPP/Runner/Init.pm` (`scratch/` in `.plans/.gitignore`) to `Task 1.2` and Target Files (Q3 resolved).
 * **2026-11-15:** Protocol markers stay in the plan template (start fills, done empties); `.plans/current/` plans emptied on landing; scratchpad accessor and `abort` removal (§2.5); verb contracts and tests in targets; Q4 test scan before freeze; mini plans out.
+* **2026-11-16:** Start's fill and done's emptying go through the protocol entry of P-163's `AAPP::Doc::Plan`; the template's trailing review comment removed.
