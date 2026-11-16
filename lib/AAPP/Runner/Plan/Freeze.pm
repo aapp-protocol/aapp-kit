@@ -86,7 +86,7 @@ sub checks
 sub group_check
 {
     my ( $pf, $label ) = @_;
-    if ( !AAPP::State::is_group_plan($pf) || grep {/^## Architecture & Codemap/} @{ AAPP::Plan::read_lines($pf) // [] } ) {
+    if ( !AAPP::State::is_group_plan($pf) || AAPP::State::plan_section( $pf, 'Architecture & Codemap' ) ) {
         return RETURN_OK;
     }
     AAPP::Logger::print_msg( 'ERROR', "[$label] Group plan " . File::Basename::basename( $pf, '.md' )

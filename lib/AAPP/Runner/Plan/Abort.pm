@@ -302,28 +302,24 @@ sub archive_one
     my $dest  = "$plans/aborted/$bname";
     my $today = AAPP::Plan::today();
     File::Path::make_path( "$plans/aborted", { error => \my $err } );
-    if ( !rename( $pf, $dest ) ) {
+    if ( AAPP::Doc::move( $pf, $dest ) != RETURN_OK ) {
         return RETURN_ERROR;
     }
-    AAPP::State::forget($pf);
     push @{ $ab->{new} }, $dest;
     push @{ $ab->{paths} }, "current/$bname", "aborted/$bname";
     push @{ $ab->{dests} }, $dest;
-    my $lines = AAPP::Plan::read_lines($dest);
-    s/^\s*\*\s*\*\*Status:\*\*.*/* **Status:** ❌ Aborted/ foreach @{$lines};
-    if ( AAPP::Plan::write_lines( $dest, $lines ) != RETURN_OK || AAPP::Plan::write_plan_field( $dest, 'Aborted', "$today | **Reason:** $reason" ) != RETURN_OK ) {
-        return RETURN_ERROR;
-    }
-    $lines = AAPP::Plan::read_lines($dest);
-    my ( @out, $logged );
-    foreach my $line ( @{$lines} ) {
-        push @out, $line;
-        if ( !$logged && $line =~ $AAPP::Plan::CHANGE_LOG_RE ) {
-            push @out, "* **$today:** Plan aborted: $reason";
-            $logged = 1;
+    my $edited = AAPP::Plan::plan_edit(
+        $dest,
+        sub {
+            my ($doc) = @_;
+            $doc->set_field( 'Status', '❌ Aborted' ) if defined $doc->field('Status');
+            $doc->set_field( 'Aborted', $today );
+            $doc->set_field( 'Reason',  $reason );
+            $doc->change_log_add( $today, "Plan aborted: $reason" );
+            return 1;
         }
-    }
-    if ( AAPP::Plan::write_lines( $dest, \@out ) != RETURN_OK ) {
+    );
+    if ( $edited != RETURN_OK ) {
         return RETURN_ERROR;
     }
     my $led = "$plans/$LEDGER";

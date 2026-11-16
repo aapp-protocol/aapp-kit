@@ -140,30 +140,19 @@ sub tdd_gate
 sub required_ticks
 {
     my ($pf) = @_;
-    my ( $fence, $in3, $region, $ticked ) = ( 0, 0, 0, 0 );
+    my $ticked = 0;
     my @open;
-    foreach my $line ( @{ AAPP::Plan::read_lines($pf) // [] } ) {
-        if ( $line =~ /^\s*```/ ) {
-            $fence = !$fence;
-            next;
-        }
-        if ($fence) {
-            next;
-        }
-        if ( $line =~ /^#+\s/ ) {
-            $region = 0;
-            if ( $line =~ /^#{1,2}\s/ ) {
-                $in3 = $line =~ /^## (?:[^0-9]*\s)?3\./ ? 1 : 0;
-            } elsif ( $in3 && $line =~ /^###\s*🧪\s*Required Tests\s*(?:\(.*)?$/ ) {
-                $region = 1;
-            }
-            next;
-        }
-        if ( !$region ) {
-            next;
-        }
-        push @open, $line if $line =~ /^\s*-\s*\[\s\]/;
-        $ticked++ if $line =~ /^\s*-\s*\[[xX]\]/;
+    my $doc = -f $pf ? AAPP::Doc::Plan->plan_read($pf) : undef;
+    my $sub = $doc ? $doc->sub_block( 'Implementation Steps', 'Required Tests' ) : undef;
+    my @lines  = $sub ? map { AAPP::Doc::bare($_) } $doc->_flatten($sub) : ();
+    my @inside = AAPP::Doc::fenced( \@lines );
+    foreach my $i ( 1 .. $#lines ) {
+        next if $inside[$i];
+        my $item = $lines[$i] =~ s/^\s+//r;
+        next if substr( $item, 0, 3 ) ne '- [' || substr( $item, 4, 1 ) ne ']';
+        my $tick = substr( $item, 3, 1 );
+        push @open, $lines[$i] if $tick eq ' ';
+        $ticked++ if $tick eq 'x' || $tick eq 'X';
     }
     return ( \@open, $ticked );
 }
@@ -293,14 +282,18 @@ sub archive
         AAPP::Plan::ig_rollback_ref($ig) if $landed;
         return RETURN_FAIL;
     };
-    if ( !rename( $pf, $done ) ) {
+    if ( AAPP::Doc::move( $pf, $done ) != RETURN_OK ) {
         return $undo->();
     }
-    AAPP::State::forget($pf);
-    my $lines = AAPP::Plan::read_lines($done);
-    s/^\s*\*\s*\*\*Status:\*\*.*/* **Status:** ✅ Done/ foreach @{$lines};
-    AAPP::Plan::write_lines( $done, $lines );
-    AAPP::Plan::write_plan_commits( $done, $recorded ) if defined $recorded;
+    AAPP::Plan::plan_edit(
+        $done,
+        sub {
+            my ($doc) = @_;
+            $doc->set_field( 'Status', '✅ Done' ) if defined $doc->field('Status');
+            $doc->set_field( 'Commits', $recorded ) if defined $recorded;
+            return 1;
+        }
+    );
     my $br = $d->{wt_br} // AAPP::Paths::current_branch() // '';
     my ( $arc, @amend_rels ) = AAPP::Plan::close_requests( $done, $pid, 'done', $sq->{do} ? $sq->{new} : '', $br );
     if ( $arc != RETURN_OK ) {

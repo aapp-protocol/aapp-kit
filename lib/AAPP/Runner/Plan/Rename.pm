@@ -7,6 +7,7 @@ use 5.026;
 
 use File::Basename ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::Doc ();
 use AAPP::Logger ();
 use AAPP::Plan   ();
 use AAPP::State  ();
@@ -63,11 +64,10 @@ sub run
     if ( AAPP::Plan::check_subject( $subject, "renamed to $new" ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
-    if ( !rename( "$plans/current/$old", "$plans/current/$new" ) ) {
+    if ( AAPP::Doc::move( "$plans/current/$old", "$plans/current/$new" ) != RETURN_OK ) {
         AAPP::Logger::print_msg( 'ERROR', "[Plan] Could not rename current/$old." );
         return RETURN_FAIL;
     }
-    AAPP::State::forget($pf);
     AAPP::Plan::change_log_add( "$plans/current/$new", "File renamed from $old to $new." );
     my $count = AAPP::Plan::ledger_relink( "current/$old", "current/$new" );
     if ( !defined $count ) {

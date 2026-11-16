@@ -265,9 +265,7 @@ sub scaffold
         return RETURN_ERROR;
     }
     if ( $d->{issue} ne '' ) {
-        my $lines = AAPP::Plan::read_lines($file);
-        s/^\* \*\*Target Issue \/ Milestone:\*\*.*$/* **Target Issue \/ Milestone:** #$d->{issue}/ foreach @{$lines};
-        if ( AAPP::Plan::write_lines( $file, $lines ) != RETURN_OK || AAPP::Issue::mark_planned( $d->{issue}, "[P-$num]($rel)" ) != RETURN_OK ) {
+        if ( AAPP::Plan::write_plan_field( $file, 'Target Issue / Milestone', "#$d->{issue}" ) != RETURN_OK || AAPP::Issue::mark_planned( $d->{issue}, "[P-$num]($rel)" ) != RETURN_OK ) {
             AAPP::Logger::print_msg( 'ERROR', "[Draft Refusal] Could not mark #$d->{issue} Planned in ISSUES.md." );
             return RETURN_ERROR;
         }

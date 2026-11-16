@@ -8,6 +8,7 @@ use 5.026;
 use File::Basename ();
 use AAPP::CommitEngine ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
+use AAPP::Doc::Plan ();
 use AAPP::JSON   ();
 use AAPP::Logger ();
 use AAPP::Plan   ();
@@ -47,12 +48,13 @@ sub run
     if ( AAPP::Plan::refuse_unless_incubator( $pf, 'TDD' ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
-    my $lines = AAPP::Plan::read_lines($pf) // [];
-    if ( grep {/###\s*🧪\s*Required Test/} @{$lines} ) {
+    my $doc = AAPP::Doc::Plan->plan_read($pf) // return RETURN_ERROR;
+    if ( $doc->sub_block( 'Implementation Steps', 'Required Tests' ) || $doc->sub_block( 'Blast Radius', 'Required Test Files' ) ) {
         AAPP::Logger::print_msg( 'ERROR', '[TDD Refusal] Plan already has TDD failure test sections declared.' );
         return RETURN_FAIL;
     }
-    if ( AAPP::Plan::write_lines( $pf, inject($lines) ) != RETURN_OK ) {
+    inject($doc);
+    if ( $doc->save() != RETURN_OK ) {
         return RETURN_ERROR;
     }
     my $pid = AAPP::Plan::id_of($pf);
@@ -67,43 +69,31 @@ sub run
     return RETURN_OK;
 }
 
-# Usage     : my $out = inject(\@lines)
-# Purpose   : The plan with '### 🧪 Required Tests' before §3's first sub-heading (or at §4 when §3 has
-#             none) and '### 🧪 Required Test Files' before §4's Out of Bounds or closing rule (or at the end).
-# Returns   : Array ref of lines.
+# Usage     : inject($doc)
+# Purpose   : '### 🧪 Required Tests' before the Implementation Steps section's first sub-block (or at its
+#             end when it has none) and '### 🧪 Required Test Files' before the Blast Radius section's Out
+#             of Bounds (or at its end), as sub-blocks of their sections.
+# Returns   : 1
 sub inject
 {
-    my ($lines) = @_;
-    my ( $in3, $in4, $ins3, $ins4 ) = ( 0, 0, 0, 0 );
-    my @out;
-    foreach my $line ( @{$lines} ) {
-        if ( $line =~ /^## (?:[^0-9]*\s)?3\./ ) {
-            ( $in3, $in4 ) = ( 1, 0 );
-        }
-        if ( $line =~ /^## (?:[^0-9]*\s)?4\./ ) {
-            if ( $in3 && !$ins3 ) {
-                push @out, @TESTS_HEAD;
-                $ins3 = 1;
-            }
-            ( $in3, $in4 ) = ( 0, 1 );
-        }
-        if ( $line =~ /^## (?:[^0-9]*\s)?5\./ ) {
-            ( $in3, $in4 ) = ( 0, 0 );
-        }
-        if ( $in3 && !$ins3 && $line =~ /^### / ) {
-            push @out, @TESTS_HEAD;
-            $ins3 = 1;
-        }
-        if ( $in4 && !$ins4 && ( $line =~ /^###\s*🛑/ || $line =~ /^---/ ) ) {
-            push @out, @FILES_HEAD;
-            $ins4 = 1;
-        }
-        push @out, $line;
+    my ($doc) = @_;
+    my $eol = $doc->{eol};
+    my $block = sub { [ map { $_ . $eol } @_ ] };
+    my ( $steps, $si ) = $doc->sub_blocks('Implementation Steps');
+    if ($steps) {
+        my ($first) = grep { ref( $steps->[$_] ) } 0 .. $#{$steps};
+        AAPP::Doc::insert( $steps, $si, $first // scalar( @{$steps} ), $block->(@TESTS_HEAD) );
     }
-    if ( $in4 && !$ins4 ) {
-        push @out, '', @FILES_HEAD;
+    my ( $radius, $ri ) = $doc->sub_blocks('Blast Radius');
+    if ($radius) {
+        my ($oob) = grep { ref( $radius->[$_] ) && index( ( AAPP::Doc::heading( $radius->[$_][0] ) )[1], 'Out of Bounds' ) == 0 } 0 .. $#{$radius};
+        if ( defined $oob ) {
+            AAPP::Doc::insert( $radius, $ri, $oob, $block->(@FILES_HEAD) );
+        } else {
+            AAPP::Doc::append( $radius, $block->( '', @FILES_HEAD ) );
+        }
     }
-    return \@out;
+    return 1;
 }
 
 1;

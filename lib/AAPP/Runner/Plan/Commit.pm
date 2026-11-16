@@ -8,6 +8,7 @@ use 5.026;
 use File::Basename ();
 use AAPP::Config ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::Doc::Plan ();
 use AAPP::Logger ();
 use AAPP::Plan   ();
 use AAPP::State  ();
@@ -72,14 +73,14 @@ sub run
 sub locked_change
 {
     my ( $plans, $rel, $pf ) = @_;
-    my $new = AAPP::Plan::read_lines($pf) // [];
+    my $doc = AAPP::Doc::Plan->plan_read($pf) // return 'header';
     my ( @minus, @plus, $at );
     my $check = sub {
-        my $where = section_at( $new, $at );
+        my ( $key, $where ) = $doc->section_of_line( $at // 1 );
         if ( @minus && @minus == @plus && !grep { !ticks( $minus[$_], $plus[$_] ) } 0 .. $#minus ) {
             return;
         }
-        if ( !@minus && $where =~ $AAPP::Plan::CHANGE_LOG_RE ) {
+        if ( !@minus && $key eq 'Change Log' ) {
             return;
         }
         return $where;
@@ -109,26 +110,12 @@ sub locked_change
 sub ticks
 {
     my ( $old, $new ) = @_;
-    my $re = qr/^(\s*[-*]\s*)\[[ xX]\](.*)$/s;
-    my @o  = $old =~ $re;
-    my @n  = $new =~ $re;
-    return @o && @n && $o[0] eq $n[0] && $o[1] eq $n[1] ? 1 : 0;
-}
-
-# Usage     : my $heading = section_at(\@lines, $line_number)
-# Purpose   : The '## ' heading above a line (1-based), or the header before the first one.
-# Returns   : The heading text, or 'header'.
-sub section_at
-{
-    my ( $lines, $n ) = @_;
-    my $i = ( $n // 1 ) - 1;
-    $i = $#{$lines} if $i > $#{$lines};
-    for ( ; $i >= 0 ; $i-- ) {
-        if ( $lines->[$i] =~ /^## / ) {
-            return $lines->[$i];
-        }
-    }
-    return 'header';
+    my $at = index( $old, '[' );
+    return 0 if $at < 1 || index( $new, '[' ) != $at || substr( $old, 0, $at ) ne substr( $new, 0, $at );
+    my $lead = substr( $old, 0, $at ) =~ s/\s//gr;
+    return 0 if ( $lead ne '-' && $lead ne '*' ) || substr( $old, $at + 2, 1 ) ne ']' || substr( $new, $at + 2, 1 ) ne ']';
+    return 0 if index( ' xX', substr( $old, $at + 1, 1 ) ) < 0 || index( ' xX', substr( $new, $at + 1, 1 ) ) < 0;
+    return substr( $old, $at + 3 ) eq substr( $new, $at + 3 ) ? 1 : 0;
 }
 
 1;

@@ -34,9 +34,6 @@ use AAPP::Git::Worktree ();
 # The kit's directories a worktree links to the primary checkout's.
 our @KIT_LINKS = qw(.githooks .agents .plans .claude);
 
-# The section a dated line of a lifecycle step goes under.
-our $CHANGE_LOG_RE = qr/^## 📦 6\. Change Log/;
-
 # The kit's own worktrees, never a plan's.
 our $KIT_WORKTREE_RE = qr{/(?:\.plans|\.agents|\.githooks)$};
 
@@ -2913,11 +2910,10 @@ sub plan_restore
         return (RETURN_FAIL);
     };
     my $cf = "$plans/current/$bname";
-    if ( !rename( $af, $cf ) ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Restore] Cannot move aborted/$bname to current/: $!" );
+    if ( AAPP::Doc::move( $af, $cf ) != RETURN_OK ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Restore] Cannot move aborted/$bname to current/." );
         return (RETURN_FAIL);
     }
-    AAPP::State::forget($af);
     if ( _restore_edits( $cf, $pid, $reason, $gf, $gid ) != RETURN_OK
         || _aborted_ledger_drop( "$plans/$ABORTED_LEDGER", $pid ) != RETURN_OK
         || ( defined $issue && ( !defined ledger_relink( "aborted/$bname", "current/$bname" ) || AAPP::Issue::mark_planned( $issue, "[$pid](current/$bname)" ) != RETURN_OK ) ) )

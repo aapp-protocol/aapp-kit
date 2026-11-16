@@ -476,6 +476,25 @@ sub section_key
     return $name;
 }
 
+# Usage     : my ($key, $heading) = $doc->section_of_line(42)
+# Purpose   : The section a line of the file (1-based) is in: its key and heading line; the head block
+#             gives ('header', 'header').
+# Returns   : (key, heading without its ending).
+sub section_of_line
+{
+    my ( $self, $n ) = @_;
+    my $count = 0;
+    foreach my $b ( 0 .. $#{ $self->{blocks} } ) {
+        my @lines = $self->_flatten( $self->{blocks}[$b] );
+        $count += @lines;
+        next if $count < $n && $b < $#{ $self->{blocks} };
+        return ( 'header', 'header' ) if $b == 0;
+        my $heading = AAPP::Doc::bare( $lines[0] );
+        return ( $self->section_key($heading), $heading );
+    }
+    return ( 'header', 'header' );
+}
+
 # Usage     : my $order = $doc->section('Implementation Review')
 # Purpose   : A section's block order, found by name.
 # Returns   : The order, or undef when the section is not there.

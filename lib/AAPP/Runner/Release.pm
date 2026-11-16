@@ -12,6 +12,7 @@ use POSIX          ();
 use AAPP::CommitEngine ();
 use AAPP::Config       ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL DEFAULT_PROTECTED_BRANCHES);
+use AAPP::Doc::Plan    ();
 use AAPP::HookDispatcher ();
 use AAPP::JSON           ();
 use AAPP::Paths          ();
@@ -426,10 +427,10 @@ sub bundle
     }
     my @rows;
     foreach my $p (@plans) {
-        my $text  = AAPP::Runner::Init::read_file("$dir/plans/$p->{name}") // '';
-        my $date  = $text =~ /^\s*[*|-]\s*\*\*Created:\*\*\s*([0-9-]+)/m ? $1 : $r->{day};
-        my $issue = $text =~ /^\s*[*|-]\s*\*\*Target Issue \/ Milestone:\*\*\s*(.*)$/m ? $1 : '';
-        my $title = $text =~ /^#\s+(?:🗺️\s+Plan\s+[^:]+:\s+)?(.*)$/m ? $1 : '';
+        my $doc   = AAPP::Doc::Plan->from_text( AAPP::Runner::Init::read_file("$dir/plans/$p->{name}") // '', '' );
+        my $date  = $doc->field('Created') // $r->{day};
+        my $issue = $doc->field('Target Issue / Milestone') // '';
+        my $title = $doc->title_name();
         push @rows, "| $date | `$p->{id}` | [`$p->{name}`](plans/$p->{name}) | " . ( $issue eq '' ? 'none' : $issue ) . " | `$p->{sha}` | " . ( $title eq '' ? $p->{name} : $title ) . " |\n";
     }
     _write( "$dir/000-archive-ledger.md",

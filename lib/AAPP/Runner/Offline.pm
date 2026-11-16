@@ -9,6 +9,7 @@ use File::Basename ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
 use AAPP::CommitEngine ();
 use AAPP::Config       ();
+use AAPP::Doc::Plan    ();
 use AAPP::Issue        ();
 use AAPP::JSON         ();
 use AAPP::Logger       ();
@@ -365,6 +366,22 @@ sub _plan_files
     return map { glob("$_/current/*.md") } $plans, $d;
 }
 
+# Usage     : _rewrite_plans(sub { $_[0] =~ s/…/…/r }, @plan_files)
+# Purpose   : Applies a text change to every line of each plan, saved through AAPP::Doc::Plan when it changed.
+# Returns   : RETURN_OK, or RETURN_ERROR when a plan cannot be written.
+sub _rewrite_plans
+{
+    my ( $change, @files ) = @_;
+    foreach my $f ( grep { -f } @files ) {
+        my $doc = AAPP::Doc::Plan->plan_read($f) // next;
+        my $old = $doc->text();
+        my $new = join( '', map { $change->($_) } $doc->lines() );
+        next if $new eq $old;
+        return RETURN_ERROR if AAPP::Doc::Plan->from_text( $new, $f )->save() != RETURN_OK;
+    }
+    return RETURN_OK;
+}
+
 # Usage     : my $rc = _sync_plan($plans, $draft_file)
 # Purpose   : A draft made while the plan-id provider was unreachable gets its real id: the file is renamed,
 #             its §6 notes it, and what named the temporary id names the real one.
@@ -387,14 +404,14 @@ sub _sync_plan
         return RETURN_FAIL;
     }
     my $change = sub { $_[0] =~ s/P-\Q$temp\E(?=[^0-9]|$)/P-$num/gr =~ s/P\Q$temp\E-\Q$slug\E/P$num-$slug/gr };
-    AAPP::Issue::rewrite_files( $change, $f );
-    my $today = AAPP::Issue::today();
-    AAPP::Issue::rewrite_files( sub { $_[0] =~ /^## 📦 6\. Change Log/ ? "$_[0]\n* **$today:** Plan drafted offline as P-$temp." : $_[0] }, $f );
-    if ( !rename( $f, "$plans/current/$new" ) ) {
+    my $doc = AAPP::Doc::Plan->plan_read($f) // return RETURN_FAIL;
+    $doc = AAPP::Doc::Plan->from_text( join( '', map { $change->($_) } $doc->lines() ), $f );
+    $doc->change_log_add( AAPP::Issue::today(), "Plan drafted offline as P-$temp." );
+    if ( $doc->save() != RETURN_OK || AAPP::Doc::move( $f, "$plans/current/$new" ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
-    AAPP::Issue::rewrite_files( $change, grep { $_ ne "$plans/current/$new" } _plan_files( $plans, $d ),
-        AAPP::State::ledger_path('issues'), AAPP::State::ledger_path('roadmap') );
+    _rewrite_plans( $change, grep { $_ ne "$plans/current/$new" } _plan_files( $plans, $d ) );
+    AAPP::Issue::rewrite_files( $change, AAPP::State::ledger_path('issues'), AAPP::State::ledger_path('roadmap') );
     print STDOUT "   P-$temp is now P-$num (current/$new).\n";
     return RETURN_OK;
 }

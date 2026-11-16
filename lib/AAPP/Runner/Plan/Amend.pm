@@ -9,6 +9,7 @@ use File::Basename ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL DEFAULT_AMENDMENT_APPROVAL);
 use AAPP::CommitEngine ();
 use AAPP::Config       ();
+use AAPP::Doc::Plan    ();
 use AAPP::Governance   ();
 use AAPP::Issue        ();
 use AAPP::JSON         ();
@@ -214,7 +215,7 @@ sub deviation
         return RETURN_FAIL;
     }
     my $k = AAPP::Plan::ledger_next( $c->{lf}, 'DEV' );
-    my $line = "- **DEV-$k** " . AAPP::Plan::today() . ' · ' . ( $path ne '' ? "`$path` · " : '' ) . $why;
+    my $line = AAPP::Doc::Plan::deviation_render( { n => $k, date => AAPP::Plan::today(), path => $path, why => $why } );
     if ( AAPP::Plan::ledger_append( $c->{lf}, 'amends', $line ) != RETURN_OK ) {
         return _refuse("Could not write $c->{rel}.");
     }
@@ -326,24 +327,21 @@ sub request
         return RETURN_FAIL;
     }
     my $required = approval_required() // return RETURN_FAIL;
-    my ( $target, $suffix ) = ( '', '' );
+    my ( $owner, $heading );
     if ( defined $o{file} ) {
         if ( defined $rf && grep { $_ eq $o{file} } AAPP::State::plan_target_paths($rf) ) {
             return _refuse("`$o{file}` is already one of $requester\'s Target Files.");
         }
-        my $owner = _owner( $c, $requester, $o{file}, $o{for} ) // return RETURN_FAIL;
-        $target = "`$o{file}`";
-        $suffix .= " · for $owner" if $owner ne $requester;
-        $suffix .= ' · land now'   if $o{land};
+        $owner = _owner( $c, $requester, $o{file}, $o{for} ) // return RETURN_FAIL;
     } else {
-        my $h = _one_line( $o{heading}, 'heading' ) // return RETURN_FAIL;
-        $target = "§ $h";
+        $heading = _one_line( $o{heading}, 'heading' ) // return RETURN_FAIL;
     }
-    my $n    = AAPP::Plan::ledger_next( $c->{lf}, 'R' );
-    my $body = "- **R$n** " . AAPP::Plan::today() . " · $requester · $target · $why$suffix";
-    my @held = AAPP::State::request_holders( AAPP::State::parse_request("$body — pending") );
+    my $n = AAPP::Plan::ledger_next( $c->{lf}, 'R' );
+    my %r = ( n => $n, date => AAPP::Plan::today(), requester => $requester, path => $o{file} // '', heading => $heading // '', summary => $why, owner => $owner // $requester, land_now => defined $o{file} && $o{land} ? 1 : 0, state => 'pending' );
+    my @held = AAPP::State::request_holders( AAPP::State::parse_request( AAPP::Doc::Plan::request_render( \%r ) ) );
     my $auto = defined $o{file} && !$required && !$o{land} && !@held;
-    my $line = "$body — " . ( $auto ? 'approved (auto)' : 'pending' );
+    $r{state} = $auto ? 'approved (auto)' : 'pending';
+    my $line = AAPP::Doc::Plan::request_render( \%r );
     if ( AAPP::Plan::ledger_append( $c->{lf}, $c->{scope} eq 'group' ? 'requests' : 'amends', $line ) != RETURN_OK ) {
         return _refuse("Could not write $c->{rel}.");
     }
@@ -522,7 +520,11 @@ sub _open_land_now
 {
     my ( $c, $r, $parent ) = @_;
     my $m = AAPP::MiniPlan::amendment( $c->{id}, $r->{n} );
-    my @head = ( "# 🧩 Amendment $m->{label}: $r->{summary}", "* **Plan ID:** $m->{binding}", "* **Amendment:** R$r->{n} of $c->{id} (by $r->{requester}, for $r->{owner})" );
+    my @head = (
+        "# 🧩 Amendment $m->{label}: $r->{summary}",
+        AAPP::Doc::Plan::field_render( 'Plan ID',   $m->{binding} ),
+        AAPP::Doc::Plan::field_render( 'Amendment', "R$r->{n} of $c->{id} (by $r->{requester}, for $r->{owner})" ),
+    );
     my $note = "Temporary mini plan (P-130): deleted when R$r->{n} lands on $parent; $c->{id}'s ledger is the record.";
     return AAPP::MiniPlan::open_plan( AAPP::State::plans_root(), $m, $parent, 'Amendment', \@head, $note, "$r->{path}\tR$r->{n}" );
 }
@@ -552,13 +554,11 @@ sub _rollback
 sub _set_line
 {
     my ( $lf, $old, $new ) = @_;
-    my $lines = AAPP::Plan::read_lines($lf) // return RETURN_FAIL;
-    my ($i) = grep { $lines->[$_] eq $old } 0 .. $#{$lines};
-    if ( !defined $i ) {
+    my $doc = -f $lf ? AAPP::Doc::Plan->plan_read($lf) : undef;
+    if ( !$doc || !$doc->replace_line( $old, $new ) ) {
         return RETURN_FAIL;
     }
-    $lines->[$i] = $new;
-    return AAPP::Plan::write_lines( $lf, $lines ) == RETURN_OK ? RETURN_OK : RETURN_FAIL;
+    return $doc->save() == RETURN_OK ? RETURN_OK : RETURN_FAIL;
 }
 
 # Usage     : refuse($c, $n, "<reason>")
@@ -627,19 +627,20 @@ sub decision
     if ( _verify( $c, $n, 'decision', $r->{heading} ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
-    my $edited = AAPP::Plan::read_lines( $c->{lf} ) // return _refuse("Could not read $c->{rel}.");
+    my $edited = AAPP::Doc::Plan->plan_read( $c->{lf} ) // return _refuse("Could not read $c->{rel}.");
     my $k   = AAPP::Plan::ledger_next( $c->{lf}, 'D' );
     my $rn  = $n ne '' ? "R$n" : '';
-    my $ok  = AAPP::Plan::ledger_append( $c->{lf}, 'decisions', "- **D$k** " . AAPP::Plan::today() . " · § $r->{heading} · " . ( $rn ne '' ? "$rn · " : '' ) . $reason ) == RETURN_OK;
+    my $line = AAPP::Doc::Plan::decision_render( { k => $k, date => AAPP::Plan::today(), heading => $r->{heading}, r => $n, reason => $reason } );
+    my $ok  = AAPP::Plan::ledger_append( $c->{lf}, 'decisions', $line ) == RETURN_OK;
     $ok &&= AAPP::Plan::request_set_state( $c->{lf}, $n, 'applied' ) == RETURN_OK if $rn ne '';
     if ( !$ok ) {
-        AAPP::Plan::write_lines( $c->{lf}, $edited );
+        $edited->save();
         return _refuse("Could not write $c->{rel}.");
     }
     if ( AAPP::CommitEngine::plans_commit( "plan(amend): $c->{id} decision D$k" . ( $rn ne '' ? " ($rn)" : '' ), $c->{rel} ) != RETURN_OK ) {
         my ($unstaged) = AAPP::Git::Index::unstage( [ $c->{rel} ], { dir => $plans } );
         AAPP::Logger::print_msg( 'WARN', "Could not unstage $c->{rel}: " . AAPP::Git::last_error() ) if $unstaged != RETURN_OK;
-        AAPP::Plan::write_lines( $c->{lf}, $edited );
+        $edited->save();
         return _refuse("Nothing committed; $c->{rel} keeps your edit. The lock accepts a change to the section named '$r->{heading}' only.");
     }
     my $sha = _report( $c, { r_num => $rn, owner => $r->{requester}, why => $reason } );
