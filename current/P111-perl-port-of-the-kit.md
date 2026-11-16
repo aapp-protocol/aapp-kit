@@ -595,6 +595,7 @@ Each daily verb's behaviour is specified once, at `lib/docs/verbs/<verb>.md` (In
 - **R251** 2026-11-15 · P-125 · `lib/docs/verbs/pause.md` · F3: update Run line from t/test-run to aapp test · for P-121 — closed · landed `8e6e9dc1`
 - **R252** 2026-11-15 · P-125 · `lib/docs/verbs/pickup.md` · F3: update Run line from t/test-run to aapp test · for P-142 — closed · landed `8e6e9dc1`
 - **R253** 2026-11-15 · P-125 · § Architecture & Codemap · F18: write out ARCHITECTURE.md Verb Behaviour Contracts and CODEMAP.md Verb Behaviour Contracts and Unified Test Runner Orchestrator as fenced sections — applied
+- **R254** 2026-11-16 · P-163 · `examples/hooks/plan-calls-check.sample` · P-163 §2.4 pre-done scan: the local gate handler scanning lib/ for plan parsing outside AAPP::Doc — pending
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
