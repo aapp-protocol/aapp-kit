@@ -402,6 +402,24 @@ sub aapp_os
     return 'unknown';
 }
 
+# Usage     : my $dir = doc_hash_dir($plans_dir)
+# Purpose   : Where AAPP::Doc records the hash of each document it saved (local, never committed).
+# Returns   : The directory path.
+sub doc_hash_dir
+{
+    my ($plans) = @_;
+    return "$plans/pickup/doc-hashes";
+}
+
+# Usage     : my $file = doc_gate_log($plans_dir)
+# Purpose   : The log the document write check appends its warnings to (local, never committed).
+# Returns   : The file path.
+sub doc_gate_log
+{
+    my ($plans) = @_;
+    return "$plans/pickup/doc-gate.log";
+}
+
 # Usage     : my $dir = lock_path('integrate/develop')
 # Purpose   : The lock directory for a name, in the repository's common git dir ('/' and ':' escaped).
 # Returns   : The path, or undef outside a repository.

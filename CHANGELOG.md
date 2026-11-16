@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- one module reads, writes and edits plan documents; sections are found by name, every line format is defined once (`P-163`)
 - the remaining tests move from bash to Perl, checking the kit's logic in-process; `aapp test` runs the Perl test engine; bash test suites and `tests/` removed (`P-125`)
 - document agent review, RFC, amendment, and kit design rules in `templates/AGENTS.md` and `.agents/PROJECT.MD` (`P-161`)
 - Every git call of the kit goes through one module, `AAPP::Git`; the `aapp` entry is Perl; `aapp refine` and `aapp matrix` are gone (their successor words are in `aapp help`) (`P-160`)
