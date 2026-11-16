@@ -478,9 +478,9 @@ act(
     sub {
         my ($self) = @_;
         set( $self, 'aapp.integrate' => 'squash' );
-        my $text = AAPP::Tests::read_text( pfile('P-53') );
-        my $r    = done( $self, 'P-53' );
-        return with_facts( $r, hotfixes => $text =~ /^\* \*\*Emergency Hotfixes:\*\* #11, #12, #13$/m ? 1 : 0 );
+        my $hotfixes = AAPP::Tests::plan_value( pfile('P-53'), 'Emergency Hotfixes' ) // '';
+        my $r        = done( $self, 'P-53' );
+        return with_facts( $r, hotfixes => $hotfixes eq '#11, #12, #13' ? 1 : 0 );
     }
 );
 act(
