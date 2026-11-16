@@ -296,6 +296,7 @@
 
 ### Amendments
 - **DEV-1** 2026-11-16 · §2.4: no t/core/plan_calls.t or its contract; a local pre-done gate handler (examples/hooks/plan-calls-check.sample) scans lib/ once at done, matching plan field and section names from AAPP::Doc::Plan, not bare ^##
+- **DEV-2** 2026-11-16 · Task 1.3a: the one-off sed removes every comment among the header fields (the Changelog comment, the group umbrella comment, the amendments-member comment) from current/, done/ and aborted/ plans; P-11 and P-15 left as they are
 
 ---
 
