@@ -5,7 +5,8 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Tests ();
+use AAPP::Doc::Plan ();
+use AAPP::Tests     ();
 
 # Each test_<name> sub is described by its line in lib/docs/verbs/commit.md. Run alone: perl -Ilib t/verb/commit.t
 
@@ -28,39 +29,61 @@ sub seed_plan
     my $status       = $opt{status}         // '⚡ In Development';
     my $cm           = $opt{commit_mode}    // 'atomic';
     my $clm          = $opt{changelog_mode} // 'plan';
-    my $cl           = exists $opt{changelog} ? $opt{changelog}              : 'Added: demo feature';
-    my $group        = $opt{group}            ? "* **Group:** $opt{group}\n" : '';
-    my $base         = $opt{base}             ? "* **Base:** $opt{base}\n"   : "* **Base:** none\n";
-    my $commits      = $opt{commits} // 'none';
-    my $extra        = $opt{extra}   // '';
-    my $amends       = $opt{amends}  // '';
-    my $body         = <<"EOF";
-# $title_prefix $id: Demo
-* **Created:** 2026-11-15 | **Last Refined:** 2026-11-15
-* **Target Issue / Milestone:** $issue
-* **Plan ID:** $id
-* **Changelog:** $cl
-* **Commit Mode:** $cm
-* **Changelog Mode:** $clm
-* **Status:** $status
-$base$group* **Commits:** $commits
-$extra
-## 2. Technical Blueprint
-Demo.
-
-## 4. Blast Radius & System Boundaries
-### 📂 Target Files (Modifications & Additions)
-- [ ] `src/a.py` -> demo
-- [ ] `src/b.py` -> demo
-$amends
-## 6. Change Log & Refinement History
-* **2026-11-15:** Started.
-EOF
-    AAPP::Tests::write_text( ".plans/current/$file", $body );
+    my $cl           = exists $opt{changelog} ? $opt{changelog} : 'Added: demo feature';
+    my @radius       = ( $AAPP::Doc::Plan::TARGETS_HEADING, map { AAPP::Doc::Plan::target_render( { path => $_, why => 'demo' } ) } 'src/a.py', 'src/b.py' );
+    push @radius, '', '### Amendments', map { request($_) } @{ $opt{amends} } if $opt{amends};
+    my $body = AAPP::Tests::plan_fixture(
+        "$title_prefix $id: Demo",
+        [   Created                    => '2026-11-15',
+            'Last Refined'             => '2026-11-15',
+            ( $opt{is_group} ? () : ( 'Target Issue / Milestone' => $issue ) ),
+            'Plan ID'        => $id,
+            Changelog        => $cl,
+            'Commit Mode'    => $cm,
+            'Changelog Mode' => $clm,
+            Status           => $status,
+            Base             => $opt{base} || 'none',
+            ( $opt{group} ? ( Group => $opt{group} ) : () ),
+            Commits => $opt{commits} // 'none',
+            @{ $opt{fields} // [] },
+        ],
+        [ 'Technical Blueprint', 'Demo.' ],
+        [ 'Blast Radius', @radius ],
+        ( $opt{requests} ? [ '## 📋 Amendments Ledger', '### Scope Requests', map { request($_) } @{ $opt{requests} } ] : () ),
+        [ 'Change Log', AAPP::Tests::field_line( '2026-11-15', 'Started.' ) ],
+    );
+    AAPP::Tests::plan_write( ".plans/current/$file", $body );
     $self->git_or_die( 'stage plan',  AAPP::Git::Index::stage( ["current/$file"], { dir => '.plans' } ) );
     $self->git_or_die( 'commit plan', AAPP::Git::Index::commit( "plan(start): $id", { dir => '.plans', hooks => 0 } ) );
     return ".plans/current/$file";
 } ## end sub seed_plan
+
+# Usage     : my @commits = commits_of($file)
+# Purpose   : A plan's Commits entries, through AAPP::Doc::Plan (none when the field says none).
+# Returns   : The { sha, branch, quoted } hashes.
+sub commits_of { my ($file) = @_; return AAPP::Doc::Plan::commits_parse( AAPP::Tests::plan_value( $file, 'Commits' ) // '' ); }
+
+# Usage     : my $state = req_state($file, 1)
+# Purpose   : The state of request R<n> in a plan, through its parser.
+# Returns   : The state; '' when the plan has no such request.
+sub req_state { my ( $file, $n ) = @_; my ($r) = grep { $_->{n} == $n } AAPP::Tests::plan_entries( $file, 'request' ); return $r ? $r->{state} : ''; }
+
+# Usage     : my @n = owner_records($file)
+# Purpose   : The request numbers an owner plan records as landed under its '### Amendments'.
+# Returns   : The numbers.
+sub owner_records { my ($file) = @_; return map { $_->{n} } grep {defined} map { AAPP::Doc::Plan::owner_record_parse($_) } split( /\n/, AAPP::Tests::plan_text($file) ); }
+
+# Usage     : my $line = request([ 1, 'P-2', 'src/x.py', 'need x', 'approved (human)', 'P-10' ])
+# Purpose   : An amendment request line, rendered by AAPP::Doc::Plan (dated 2026-11-15; land now when a
+#             seventh element is true).
+# Returns   : The line.
+sub request
+{
+    my ($r) = @_;
+    my ( $n, $requester, $path, $summary, $state, $owner, $land ) = @{$r};
+    return AAPP::Doc::Plan::request_render(
+        { n => $n, date => '2026-11-15', requester => $requester, path => $path, heading => '', summary => $summary, state => $state, owner => $owner // $requester, land_now => $land ? 1 : 0 } );
+}
 
 sub bind_plan
 {
@@ -88,8 +111,7 @@ sub test_records_sha_and_branch
     my $r = $self->verb_call( 'commit', 'feat: add a.py' );
     $self->eq_or_die( $r->{exit}, 0, 'commit succeeds: ' . $r->{err} );
     my ( undef, $sha ) = AAPP::Git::Refs::short('HEAD');
-    my $text = AAPP::Tests::read_text($pf);
-    $self->match_or_die( $text, qr/\*\*Commits:\*\*.*`?\Q$sha\E`?\s*\(/, 'SHA and branch recorded in header' );
+    $self->true_or_die( ( grep { $_->{sha} eq $sha && $_->{branch} ne '' } commits_of($pf) ), 'SHA and branch recorded in header' );
     return 1;
 }
 
@@ -144,7 +166,7 @@ sub test_detached_head_recorded
     stage_code( $self, 'src/a.py', "a=1\n" );
     my $r = $self->verb_call( 'commit', 'feat: detached' );
     $self->eq_or_die( $r->{exit}, 0, 'detached commit succeeds: ' . $r->{err} );
-    $self->match_or_die( AAPP::Tests::read_text($pf), qr/\(detached\)/, 'recorded as (detached)' );
+    $self->true_or_die( ( grep { $_->{branch} eq 'detached' } commits_of($pf) ), 'recorded as (detached)' );
     return 1;
 }
 
@@ -158,7 +180,7 @@ sub test_refuses_nothing_staged
     $self->true_or_die( $r->{exit} != 0, 'empty index refused' );
     my ( undef, $after ) = AAPP::Git::Refs::rev('HEAD');
     $self->eq_or_die( $after, $before, 'no commit' );
-    $self->match_or_die( AAPP::Tests::read_text($pf), qr/\*\*Commits:\*\*\s+none/, 'header unchanged' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Commits' ), 'none', 'header unchanged' );
     return 1;
 }
 
@@ -180,7 +202,7 @@ sub test_rejected_commit_records_nothing
     stage_code( $self, 'src/out_of_bounds.py', "bad=1\n" );
     my $r = $self->verb_call( 'commit', 'feat: out of bounds' );
     $self->true_or_die( $r->{exit} != 0, 'refusing hook exits non-zero' );
-    $self->match_or_die( AAPP::Tests::read_text($pf), qr/\*\*Commits:\*\*\s+none/, 'header unchanged' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Commits' ), 'none', 'header unchanged' );
     return 1;
 }
 
@@ -197,8 +219,8 @@ sub test_amend_replaces_recorded_sha
     my $r = $self->verb_call( 'commit', 'amend', 'feat: v2' );
     $self->eq_or_die( $r->{exit}, 0, 'amend succeeds: ' . $r->{err} );
     my ( undef, $new ) = AAPP::Git::Refs::short('HEAD');
-    my $text = AAPP::Tests::read_text($pf);
-    $self->true_or_die( $text !~ /\Q$old\E/ && $text =~ /\Q$new\E/, 'old SHA replaced by new SHA' );
+    my %sha = map { ( $_->{sha} => 1 ) } commits_of($pf);
+    $self->true_or_die( !$sha{$old} && $sha{$new}, 'old SHA replaced by new SHA' );
     return 1;
 } ## end sub test_amend_replaces_recorded_sha
 
@@ -260,8 +282,8 @@ sub test_linked_worktree_records_its_own_plan
     stage_code( $self, 'src/b.py', "b=1\n", '.workspace/P2' );
     $self->in_dir( '.workspace/P2', sub { return $self->verb_call( 'commit', 'feat: wt plan' ); } );
 
-    $self->true_or_die( AAPP::Tests::read_text($pf1) !~ /\*\*Commits:\*\*\s+none/, 'P-1 recorded' );
-    $self->true_or_die( AAPP::Tests::read_text($pf2) !~ /\*\*Commits:\*\*\s+none/, 'P-2 recorded' );
+    $self->true_or_die( scalar( my @c1 = commits_of($pf1) ), 'P-1 recorded' );
+    $self->true_or_die( scalar( my @c2 = commits_of($pf2) ), 'P-2 recorded' );
     return 1;
 } ## end sub test_linked_worktree_records_its_own_plan
 
@@ -275,7 +297,7 @@ sub test_adopt_records_existing_commit
     my $r   = $self->verb_call( 'commit', 'adopt', $sha );
     $self->eq_or_die( $r->{exit}, 0, 'adopt succeeds: ' . $r->{err} );
     my ( undef, $short ) = AAPP::Git::Refs::short($sha);
-    $self->match_or_die( AAPP::Tests::read_text($pf), qr/\Q$short\E`?\s*\([^)]+\)/, 'adopted SHA and branch recorded' );
+    $self->true_or_die( ( grep { $_->{sha} eq $short && $_->{branch} ne '' } commits_of($pf) ), 'adopted SHA and branch recorded' );
     $self->match_or_die( $r->{out} . $r->{err},       qr/warn|adopt/i,              'adopt prints warning' );
     return 1;
 }
@@ -300,8 +322,7 @@ sub test_adopt_skips_recorded_sha
     my ( undef, $sha ) = AAPP::Git::Refs::short('HEAD');
     my $r = $self->verb_call( 'commit', 'adopt', $sha );
     $self->eq_or_die( $r->{exit}, 0, 'adopt existing is ok' );
-    my $count =()= ( AAPP::Tests::read_text($pf) =~ /\Q$sha\E/g );
-    $self->eq_or_die( $count, 1, 'SHA not duplicated' );
+    $self->eq_or_die( scalar( grep { $_->{sha} eq $sha } commits_of($pf) ), 1, 'SHA not duplicated' );
     return 1;
 }
 
@@ -341,9 +362,7 @@ sub test_reworded_declaration_replaces_the_line
     stage_code( $self, 'src/a.py', "a=1\n" );
     $self->verb_call( 'commit', 'feat: first' );
 
-    my $text = AAPP::Tests::read_text($pf);
-    $text =~ s/Added: original entry/Added: reworded entry/;
-    AAPP::Tests::write_text( $pf, $text );
+    AAPP::Tests::plan_set( $pf, Changelog => 'Added: reworded entry' );
     $self->git_or_die( 'stage reword',  AAPP::Git::Index::stage( ['current/P1-demo.md'], { dir => '.plans' } ) );
     $self->git_or_die( 'commit reword', AAPP::Git::Index::commit( 'plan(refine): P-1 reword changelog', { dir => '.plans', hooks => 0 } ) );
 
@@ -367,8 +386,8 @@ sub test_commit_discovery_skips_plan_held_elsewhere
     stage_code( $self, 'src/a.py', "a=1\n" );
     my $r = $self->verb_call( 'commit', 'feat: auto discover P-2' );
     $self->eq_or_die( $r->{exit}, 0, 'auto discovery selects P-2: ' . $r->{err} );
-    $self->match_or_die( AAPP::Tests::read_text($pf1), qr/\*\*Commits:\*\*\s+none/, 'held P-1 untouched' );
-    $self->true_or_die( AAPP::Tests::read_text($pf2) !~ /\*\*Commits:\*\*\s+none/, 'free P-2 recorded commit' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pf1, 'Commits' ), 'none', 'held P-1 untouched' );
+    $self->true_or_die( scalar( my @c2 = commits_of($pf2) ), 'free P-2 recorded commit' );
     return 1;
 } ## end sub test_commit_discovery_skips_plan_held_elsewhere
 
@@ -397,8 +416,7 @@ sub test_atomic_amend_keeps_one_commit
     stage_code( $self, 'src/b.py', "b=1\n" );
     my $r = $self->verb_call( 'commit', 'amend', 'feat: amended' );
     $self->eq_or_die( $r->{exit}, 0, 'atomic amend succeeds: ' . $r->{err} );
-    my ($line) = ( AAPP::Tests::read_text($pf) =~ /\*\*Commits:\*\*\s*(.+)/ );
-    my @shas = split( /,\s*/, $line // '' );
+    my @shas = commits_of($pf);
     $self->eq_or_die( scalar(@shas), 1, 'plan keeps exactly one commit' );
     return 1;
 }
@@ -410,9 +428,8 @@ sub test_commit_stamps_modes
     bind_plan( $self, 'P-1' );
     stage_code( $self, 'src/a.py', "a=1\n" );
     $self->verb_call( 'commit', 'feat: stamp' );
-    my $text = AAPP::Tests::read_text($pf);
-    $self->match_or_die( $text, qr/\*\*Commit Mode:\*\*\s+atomic/,  'Commit Mode stamped' );
-    $self->match_or_die( $text, qr/\*\*Changelog Mode:\*\*\s+plan/, 'Changelog Mode stamped' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Commit Mode' ),    'atomic', 'Commit Mode stamped' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Changelog Mode' ), 'plan',   'Changelog Mode stamped' );
     return 1;
 }
 
@@ -426,7 +443,8 @@ sub test_microcommits_allows_and_switch_is_logged
     stage_code( $self, 'src/b.py', "b=1\n" );
     my $r = $self->verb_call( { config => { 'aapp.commitMode' => 'microcommits' } }, 'commit', 'feat: two' );
     $self->eq_or_die( $r->{exit}, 0, 'microcommits allows second commit: ' . $r->{err} );
-    $self->match_or_die( AAPP::Tests::read_text($pf), qr/microcommits/, 'switch to microcommits logged in §6' );
+    my @log = AAPP::Doc::Plan->plan_read($pf)->section_lines('Change Log');
+    $self->true_or_die( ( grep { index( $_, 'microcommits' ) >= 0 } @log ), 'switch to microcommits logged in §6' );
     return 1;
 }
 
@@ -453,7 +471,7 @@ sub test_mini_plan_commit_writes_supplied_entry
     stage_code( $self, 'src/a.py', "a=1\n" );
     my $r = $self->verb_call( 'commit', 'fix: bug', 'changelog', 'null deref' );
     $self->eq_or_die( $r->{exit}, 0, 'mini plan commit with changelog succeeds: ' . $r->{err} );
-    $self->match_or_die( AAPP::Tests::read_text($pf),            qr/Fixed: null deref/,       'recorded in mini plan' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Changelog' ), 'Fixed: null deref', 'recorded in mini plan' );
     $self->match_or_die( AAPP::Tests::read_text('CHANGELOG.md'), qr/### Fixed\n- null deref/, 'written to CHANGELOG.md' );
     return 1;
 }
@@ -532,7 +550,7 @@ sub test_amend_commit_for_itself
     my $pf = seed_plan(
         $self, 'P1-demo.md', 'P-1',
         commit_mode => 'atomic',
-        amends      => "\n### Amendments\n- **R1** 2026-11-15 · P-1 · `src/extra.py` · need extra — approved (human)\n"
+        amends      => [ [ 1, 'P-1', 'src/extra.py', 'need extra', 'approved (human)' ] ]
     );
     bind_plan( $self, 'P-1' );
     my $wg_before = $self->perl_call( { stdin => "src/extra.py\n" }, 'AAPP::Hooks::WriteGuard', 'run', 'AAPP::Hooks::WriteGuard' );
@@ -544,8 +562,8 @@ sub test_amend_commit_for_itself
     $self->match_or_die( $held, qr/\bsrc\/extra\.py\b/, 'amendment commit holds src/extra.py' );
     my ( undef, $msg ) = AAPP::Git::History::message('HEAD');
     $self->match_or_die( $msg,                        qr/Amendment:\s*R1/,         'carries Amendment: R1 trailer' );
-    $self->match_or_die( AAPP::Tests::read_text($pf), qr/\*\*Commits:\*\*\s+none/, 'plan Commits untouched' );
-    $self->match_or_die( AAPP::Tests::read_text($pf), qr/\*\*R1\*\*.*committed/,   'R1 marked committed' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Commits' ), 'none', 'plan Commits untouched' );
+    $self->match_or_die( req_state( $pf, 1 ), qr/committed/, 'R1 marked committed' );
 
     stage_code( $self, 'src/a.py', "a=1\n" );
     AAPP::Tests::write_text( 'CHANGELOG.md', "# Changelog\n\n## [Unreleased]\n\n### Added\n- Demo\n" );
@@ -559,7 +577,7 @@ sub test_amend_commit_takes_its_file_once
 {
     my ($self) = @_;
     wire_pre_commit($self);
-    seed_plan( $self, 'P1-demo.md', 'P-1', amends => "\n### Amendments\n- **R1** 2026-11-15 · P-1 · `src/extra.py` · need extra — approved (human)\n" );
+    seed_plan( $self, 'P1-demo.md', 'P-1', amends => [ [ 1, 'P-1', 'src/extra.py', 'need extra', 'approved (human)' ] ] );
     bind_plan( $self, 'P-1' );
     stage_code( $self, 'src/extra.py', "e=1\n" );
     stage_code( $self, 'src/a.py',     "a=1\n" );
@@ -587,10 +605,10 @@ sub test_amend_commit_for_another_plan_waits_for_done
     my $pg = seed_plan(
         $self, 'P10-group.md', 'P-10',
         is_group => 1,
-        extra    =>
-            "* **Feature Branch:** feature/g10\n* **Members:** P-2\n\n## 📋 Amendments Ledger\n### Scope Requests\n- **R1** 2026-11-15 · P-2 · `src/shared.py` · for P-10 · need shared — approved (human)\n"
+        fields   => [ 'Feature Branch' => 'feature/g10', Members => 'P-2' ],
+        requests => [ [ 1, 'P-2', 'src/shared.py', 'for P-10 · need shared', 'approved (human)' ] ]
     );
-    seed_plan( $self, 'P2-m.md', 'P-2', group => 'P-10', base => 'feature/g10', extra => "* **Worktree:** .workspace/P2 (plan/P2)\n" );
+    seed_plan( $self, 'P2-m.md', 'P-2', group => 'P-10', base => 'feature/g10', fields => [ Worktree => '.workspace/P2 (plan/P2)' ] );
     File::Path::make_path('.workspace');
     $self->git_or_die( 'wt P2', AAPP::Git::Worktree::worktree_add( '.workspace/P2', 'plan/P2', { base => 'feature/g10' } ) );
     bind_plan( $self, 'P-2', '.workspace/P2' );
@@ -601,7 +619,7 @@ sub test_amend_commit_for_another_plan_waits_for_done
     $self->eq_or_die( $r->{exit}, 0, 'group amendment commit on requester branch succeeds: ' . $r->{err} );
     my ( undef, $feat_after ) = AAPP::Git::Refs::rev('feature/g10');
     $self->eq_or_die( $feat_after, $feat_before, 'feature branch unchanged until done' );
-    $self->match_or_die( AAPP::Tests::read_text($pg), qr/\*\*R1\*\*.*committed/, 'group ledger R1 marked committed' );
+    $self->match_or_die( req_state( $pg, 1 ), qr/committed/, 'group ledger R1 marked committed' );
     return 1;
 } ## end sub test_amend_commit_for_another_plan_waits_for_done
 
@@ -614,10 +632,10 @@ sub test_amend_land_now_lands_through_its_mini_plan
     my $pg = seed_plan(
         $self, 'P10-group.md', 'P-10',
         is_group => 1,
-        extra    =>
-            "* **Feature Branch:** feature/g10\n* **Members:** P-2\n\n## 📋 Amendments Ledger\n### Scope Requests\n- **R1** 2026-11-15 · P-2 · `src/land.py` · land helper · for P-10 · land now — pending\n"
+        fields   => [ 'Feature Branch' => 'feature/g10', Members => 'P-2' ],
+        requests => [ [ 1, 'P-2', 'src/land.py', 'land helper', 'pending', 'P-10', 1 ] ]
     );
-    seed_plan( $self, 'P2-m.md', 'P-2', group => 'P-10', base => "`$feat0` (feature/g10)", extra => "* **Worktree:** .workspace/P2 (plan/P2)\n" );
+    seed_plan( $self, 'P2-m.md', 'P-2', group => 'P-10', base => "`$feat0` (feature/g10)", fields => [ Worktree => '.workspace/P2 (plan/P2)' ] );
     File::Path::make_path('.workspace');
     $self->git_or_die( 'wt P2', AAPP::Git::Worktree::worktree_add( '.workspace/P2', 'plan/P2', { base => 'feature/g10' } ) );
     bind_plan( $self, 'P-2', '.workspace/P2' );
@@ -637,10 +655,9 @@ sub test_amend_land_now_lands_through_its_mini_plan
     $self->eq_or_die( $land->{exit}, 0, 'land now commit in mini plan succeeds: ' . $land->{err} );
     $self->true_or_die( !-d '.workspace/amend-P10-R1',        'mini-plan worktree removed after landing' );
     $self->true_or_die( !-f '.plans/current/amend-P10-R1.md', 'mini-plan file removed after landing' );
-    my $pg_txt = AAPP::Tests::read_text($pg);
-    $self->match_or_die( $pg_txt, qr/\*\*R1\*\*.*closed · landed/,              'group ledger R1 closed landed' );
-    $self->match_or_die( $pg_txt, qr/- \[x\] `src\/land\.py` -> R1 \(by P-2\)/, 'group plan records file -> R1 (by P-2)' );
-    $self->match_or_die( $pg_txt, qr/### Amendments[\s\S]*R1/,                  'group plan records R1 under ### Amendments' );
+    $self->match_or_die( req_state( $pg, 1 ), qr/^closed · landed/, 'group ledger R1 closed landed' );
+    $self->true_or_die( index( AAPP::Tests::plan_text($pg), AAPP::Doc::Plan::target_render( { done => 1, path => 'src/land.py', why => 'R1 (by P-2)' } ) ) >= 0, 'group plan records file -> R1 (by P-2)' );
+    $self->true_or_die( ( grep { $_ == 1 } owner_records($pg) ), 'group plan records R1 under ### Amendments' );
     my ( undef, $feat_msg ) = AAPP::Git::run_git( {}, 'log', '-1', '--format=%B', 'feature/g10' );
     $self->match_or_die( $feat_msg // '', qr/Amendment:\s*R1/, 'feature/g10 commit carries Amendment: R1' );
     my ( undef, $feat_file ) = AAPP::Git::run_git( {}, 'show', 'feature/g10:src/land.py' );
@@ -657,8 +674,13 @@ sub test_amend_commit_for_an_archived_plan
     my ($self) = @_;
     wire_pre_commit($self);
     $self->ok_cmd( 'git', 'branch', 'feature/g10', 'HEAD' );
-    AAPP::Tests::write_text( '.plans/done/P5-arch.md',
-        "# Plan P-5: Archived\n* **Plan ID:** P-5\n* **Status:** ✅ Done\n* **Group:** P-10\n* **Commits:** none\n\n## 4. Blast Radius & System Boundaries\n### 📂 Target Files (Modifications & Additions)\n- [x] `src/old.py` -> old\n"
+    AAPP::Tests::plan_write(
+        '.plans/done/P5-arch.md',
+        AAPP::Tests::plan_fixture(
+            'Plan P-5: Archived',
+            [ 'Plan ID' => 'P-5', Status => '✅ Done', Group => 'P-10', Commits => 'none' ],
+            [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { done => 1, path => 'src/old.py', why => 'old' } ) ]
+        )
     );
     $self->git_or_die( 'stage arch',  AAPP::Git::Index::stage( ['done/P5-arch.md'], { dir => '.plans' } ) );
     $self->git_or_die( 'commit arch', AAPP::Git::Index::commit( 'plan(done): P-5', { dir => '.plans', hooks => 0 } ) );
@@ -666,11 +688,10 @@ sub test_amend_commit_for_an_archived_plan
     my $pg = seed_plan(
         $self, 'P10-group.md', 'P-10',
         is_group => 1,
-        extra    => "* **Feature Branch:** feature/g10\n* **Members:** P-2, P-5\n\n## 📋 Amendments Ledger\n### Scope Requests\n"
-            . "- **R3** 2026-11-15 · P-2 · `src/g.py` · need g · for P-10 — approved (human)\n"
-            . "- **R5** 2026-11-15 · P-2 · `src/arch.py` · need arch · for P-5 — approved (human)\n"
+        fields   => [ 'Feature Branch' => 'feature/g10', Members => 'P-2, P-5' ],
+        requests => [ [ 3, 'P-2', 'src/g.py', 'need g', 'approved (human)', 'P-10' ], [ 5, 'P-2', 'src/arch.py', 'need arch', 'approved (human)', 'P-5' ] ]
     );
-    seed_plan( $self, 'P2-m.md', 'P-2', group => 'P-10', base => 'feature/g10', extra => "* **Worktree:** .workspace/P2 (plan/P2)\n" );
+    seed_plan( $self, 'P2-m.md', 'P-2', group => 'P-10', base => 'feature/g10', fields => [ Worktree => '.workspace/P2 (plan/P2)' ] );
     File::Path::make_path('.workspace');
     $self->git_or_die( 'wt P2', AAPP::Git::Worktree::worktree_add( '.workspace/P2', 'plan/P2', { base => 'feature/g10' } ) );
     bind_plan( $self, 'P-2', '.workspace/P2' );
@@ -687,15 +708,12 @@ sub test_amend_commit_for_an_archived_plan
 
     my $done = $self->verb_call( 'plan', 'done', 'P-2' );
     $self->eq_or_die( $done->{exit}, 0, 'done P-2 lands amendments: ' . $done->{err} );
-    my $p5_txt = AAPP::Tests::read_text('.plans/done/P5-arch.md');
-    my $pg_txt = AAPP::Tests::read_text($pg);
-    my $p2_txt = AAPP::Tests::read_text('.plans/done/P2-m.md');
-    $self->match_or_die( $p5_txt, qr/\*\*Status:\*\*\s+✅ Done/,    'archived plan stays Done' );
-    $self->match_or_die( $p5_txt, qr/### Amendments[\s\S]*R5/,     'R5 recorded in archived owner P5-arch.md' );
-    $self->match_or_die( $pg_txt, qr/\*\*R3\*\*.*closed · landed/, 'R3 closed landed' );
-    $self->match_or_die( $pg_txt, qr/\*\*R5\*\*.*closed · landed/, 'R5 closed landed' );
-    $self->match_or_die( $pg_txt, qr/### Amendments[\s\S]*R3/,     'R3 recorded in group owner P10-group.md' );
-    $self->match_or_die( $p2_txt, qr/\*\*Status:\*\*\s+✅ Done/,    'member P2 archived' );
+    $self->eq_or_die( AAPP::Tests::plan_value( '.plans/done/P5-arch.md', 'Status' ), '✅ Done', 'archived plan stays Done' );
+    $self->true_or_die( ( grep { $_ == 5 } owner_records('.plans/done/P5-arch.md') ), 'R5 recorded in archived owner P5-arch.md' );
+    $self->match_or_die( req_state( $pg, 3 ), qr/^closed · landed/, 'R3 closed landed' );
+    $self->match_or_die( req_state( $pg, 5 ), qr/^closed · landed/, 'R5 closed landed' );
+    $self->true_or_die( ( grep { $_ == 3 } owner_records($pg) ), 'R3 recorded in group owner P10-group.md' );
+    $self->eq_or_die( AAPP::Tests::plan_value( '.plans/done/P2-m.md', 'Status' ), '✅ Done', 'member P2 archived' );
     return 1;
 } ## end sub test_amend_commit_for_an_archived_plan
 
@@ -709,10 +727,10 @@ sub test_amend_group_done_refuses_open_requests
         is_group => 1,
         base     => 'main',
         commits  => '`abc1234` (feature/g10)',
-        extra    =>
-            "* **Feature Branch:** feature/g10\n* **Members:** P-2\n\n## 📋 Amendments Ledger\n### Scope Requests\n- **R1** 2026-11-15 · P-2 · `src/open.py` · still open — pending\n"
+        fields   => [ 'Feature Branch' => 'feature/g10', Members => 'P-2' ],
+        requests => [ [ 1, 'P-2', 'src/open.py', 'still open', 'pending' ] ]
     );
-    seed_plan( $self, 'P2-m.md', 'P-2', group => 'P-10', base => 'feature/g10', extra => "* **Worktree:** .workspace/P2 (plan/P2)\n" );
+    seed_plan( $self, 'P2-m.md', 'P-2', group => 'P-10', base => 'feature/g10', fields => [ Worktree => '.workspace/P2 (plan/P2)' ] );
     File::Path::make_path('.workspace');
     $self->git_or_die( 'wt P2', AAPP::Git::Worktree::worktree_add( '.workspace/P2', 'plan/P2', { base => 'feature/g10' } ) );
     bind_plan( $self, 'P-2', '.workspace/P2' );
@@ -726,7 +744,7 @@ sub test_amend_group_done_refuses_open_requests
     $self->eq_or_die( $c2->{exit}, 0, 'P2 commit succeeds: ' . $c2->{err} );
     my $d2 = $self->verb_call( 'plan', 'done', 'P-2' );
     $self->eq_or_die( $d2->{exit}, 0, 'member P2 done succeeds: ' . $d2->{err} );
-    $self->match_or_die( AAPP::Tests::read_text($pg), qr/\*\*R1\*\*.*closed · withdrawn/, 'member done withdraws its pending request R1' );
+    $self->match_or_die( req_state( $pg, 1 ), qr/^closed · withdrawn/, 'member done withdraws its pending request R1' );
     return 1;
 } ## end sub test_amend_group_done_refuses_open_requests
 
