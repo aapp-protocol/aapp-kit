@@ -6,8 +6,9 @@ use utf8;
 use 5.026;
 
 use Cwd ();
-use File::Path ();
-use AAPP::Tests ();
+use File::Path      ();
+use AAPP::Doc::Plan ();
+use AAPP::Tests     ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/worktree_hooks.md. Run alone: prove -l t/core/worktree_hooks.t
 # The tests share one copy of the prepared repository (Pool K): plan P-61 has the targets src/k11.py and src/k12.py.
@@ -266,8 +267,7 @@ AAPP::Tests::register_action(
 sub commits_list
 {
     my ($pw) = @_;
-    my ($line) = AAPP::Tests::read_text( $pw->{file} ) =~ /^\* \*\*Commits:\*\*\s*(.*)$/m;
-    return ( $line // '' ) =~ /`([0-9a-f]+)`/g;
+    return map { $_->{quoted} ? $_->{sha} : () } AAPP::Doc::Plan::commits_parse( AAPP::Tests::plan_value( $pw->{file}, 'Commits' ) // '' );
 }
 
 # Usage     : all_reachable($self, $pw)
