@@ -166,7 +166,7 @@
 - [x] Task 2.7: The gate: full run green with the existing assertions unchanged; `.plans/pickup/doc-gate.log` names no `lib/` writer; every plan in this repository's `.plans/current/`, `.plans/done/` and `.plans/aborted/` read and saved unchanged byte for byte.
 
 ### Phase 3: Tests through the renderers
-- [ ] Task 3.1: The tests that assert plan text the kit writes build their expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (§2.5); `t/core/doc_plan.t` keeps its literal expectations.
+- [x] Task 3.1: The tests that assert plan text the kit writes build their expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (§2.5); `t/core/doc_plan.t` keeps its literal expectations.
 - [ ] Task 3.2: The tests and test helpers that read, write or edit plan files themselves do it through `AAPP::Doc::Plan` (`read`, the forms, `save`), never by slurp and regex or literal writes (§2.5).
 - [x] Task 3.3: Remove the fixture hash recording from `AAPP::Tests::write_text` (§2.4a): the code, its contract lines and its tests; a search of `lib/AAPP/Tests.pm` finds no hash record outside `AAPP::Doc`.
 - [ ] Task 3.4: Full run green with the recording gone and no write-check warning: every fixture plan write goes through `save`. The full run's time is recorded before Phase 2 and here, and both go in the Change Log.
