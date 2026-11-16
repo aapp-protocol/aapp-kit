@@ -5,8 +5,9 @@ use warnings;
 use utf8;
 use 5.026;
 
-use Cwd ();
-use AAPP::Tests ();
+use Cwd             ();
+use AAPP::Doc::Plan ();
+use AAPP::Tests     ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/miniplan.md. Run alone: prove -l t/core/miniplan.t
 # Each test starts from its own copy of an initialized project.
@@ -46,7 +47,7 @@ sub open_mini
     my ($wt)  = call( $self, 'worktree', $m, $from, 'Test' );
     $self->true_or_die( defined $wt && -d $wt, "$m->{wt_rel} is cut", "worktree() gave " . ( $wt // 'undef' ) );
     my $plans = plans_dir($self);
-    my @head  = ( "# Mini $m->{label}", "* **Plan ID:** $m->{label}", "* **Worktree:** $m->{wt_rel} ($m->{branch})" );
+    my @head  = ( "# Mini $m->{label}", AAPP::Tests::field_line( 'Plan ID', $m->{label} ), AAPP::Tests::field_line( 'Worktree', "$m->{wt_rel} ($m->{branch})" ) );
     my ($rc)  = call( $self, 'write_file', "$plans/$m->{file_rel}", \@head, 'A test mini plan.', 'src/x.txt' );
     $self->eq_or_die( $rc, 1, "$m->{file_rel} is written" );
     $self->ok_cmd( 'git', '-C', $plans, 'add', $m->{file_rel} );
@@ -117,12 +118,14 @@ sub test_open_plan_writes_and_binds
     my ($m)    = call( $self, 'amendment', 'P-7', 3 );
     my $from   = $self->ok_cmd( 'git', 'rev-parse', '--abbrev-ref', 'HEAD' )->{out} =~ s/\s+\z//r;
     my $plans  = plans_dir($self);
-    my ($wt)   = call( $self, 'open_plan', $plans, $m, $from, 'Test', [ "# Mini $m->{label}", "* **Plan ID:** $m->{binding}" ], 'A test mini plan.', "src/x.txt\tR3" );
+    my ($wt)   = call( $self, 'open_plan', $plans, $m, $from, 'Test', [ "# Mini $m->{label}", AAPP::Tests::field_line( 'Plan ID', $m->{binding} ) ], 'A test mini plan.', "src/x.txt\tR3" );
     $self->true_or_die( defined $wt && -d $wt, "$m->{wt_rel} is cut", 'open_plan gave ' . ( $wt // 'undef' ) );
-    my $text = AAPP::Tests::read_text("$plans/$m->{file_rel}");
-    $self->match_or_die( $text, qr/^\* \*\*Base:\*\* `[0-9a-f]+` \(\Q$from\E\)$/m, 'its Base names the branch it lands on' );
-    $self->match_or_die( $text, qr/^\* \*\*Worktree:\*\* \Q$m->{wt_rel}\E \(\Q$m->{branch}\E\)$/m, 'its Worktree is recorded' );
-    $self->match_or_die( $text, qr/^- \[ \] `src\/x\.txt` -> R3$/m, 'its one Target File' );
+    my $file = "$plans/$m->{file_rel}";
+    my ($base) = AAPP::Doc::Plan::commits_parse( AAPP::Tests::plan_value( $file, 'Base' ) // '' );
+    $self->true_or_die( $base && $base->{quoted} && $base->{branch} eq $from, 'its Base names the branch it lands on' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $file, 'Worktree' ), "$m->{wt_rel} ($m->{branch})", 'its Worktree is recorded' );
+    my @targets = AAPP::Tests::plan_entries( $file, 'target' );
+    $self->eq_or_die( join( ' / ', map {"$_->{path} -> $_->{why}"} @targets ), 'src/x.txt -> R3', 'its one Target File' );
     my $buf = $self->ok_cmd( 'git', '-C', $wt, 'rev-parse', '--git-path', 'aapp_active_plan' )->{out} =~ s/\s+\z//r;
     $buf = "$wt/$buf" if $buf !~ m{^/};
     $self->eq_or_die( AAPP::Tests::read_text($buf) =~ s/\s+\z//r, $m->{binding}, 'the worktree is bound to it' );

@@ -48,7 +48,7 @@ sub files
 {
     my ($self) = @_;
     AAPP::Tests::write_text( 'ARCH.md',  $ARCH );
-    AAPP::Tests::write_text( 'group.md', $GROUP );
+    AAPP::Tests::plan_hand_edit( 'group.md', $GROUP );
     return 1;
 }
 
@@ -77,13 +77,13 @@ sub test_base_lines_recorded_for_new_sections
     files($self);
     my $r   = stamp( $self, 'ARCHITECTURE.md', 'ARCH.md' );
     my $sum = $self->lib_call( 'group_docs', 'checksum', "## Modules\nold\n### Old Sub\nold sub\n" )->{ret}[0];
-    my @bases = grep {/aapp-base:/} split( /\n/, AAPP::Tests::read_text('group.md') );
+    my @bases = grep {/aapp-base:/} split( /\n/, AAPP::Tests::plan_text('group.md') );
     $self->eq_or_die( $r->{ret}[0], RETURN_OK, 'stamp returns OK' );
     $self->eq_or_die( $bases[0], "<!-- aapp-base: $sum -->", 'the replacing fence carries the section checksum' );
     $self->eq_or_die( $bases[1], '<!-- aapp-base: new -->',  'the added fence carries new' );
-    my $stamped = AAPP::Tests::read_text('group.md');
+    my $stamped = AAPP::Tests::plan_text('group.md');
     stamp( $self, 'ARCHITECTURE.md', 'ARCH.md' );
-    $self->eq_or_die( AAPP::Tests::read_text('group.md'), $stamped, 'stamping again changes nothing' );
+    $self->eq_or_die( AAPP::Tests::plan_text('group.md'), $stamped, 'stamping again changes nothing' );
     return 1;
 }
 

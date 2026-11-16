@@ -8,11 +8,14 @@ use 5.026;
 use Cwd ();
 use File::Copy ();
 use File::Path ();
-use AAPP::JSON ();
-use AAPP::Tests ();
+use AAPP::Doc::Plan ();
+use AAPP::JSON      ();
+use AAPP::Tests     ();
 use AAPP::Hooks::WriteGuard ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/write-guard.md. Run alone: prove -l t/core/write-guard.t
+# Standard fixtures are built through AAPP::Doc::Plan's renderers; the hand-edit inputs (statuses, notes and
+# path lines as an agent writes them) stay literal on purpose: they are what the guard reads.
 
 our $SECTION4 = '## 💥 4. Blast Radius & System Boundaries';
 
@@ -76,9 +79,22 @@ sub plan
             push @rest, $line;
         }
     }
-    File::Path::make_path('.plans/current');
-    AAPP::Tests::write_text( ".plans/current/$name", join( "\n", @header, $SECTION4, @rest ) . "\n" );
+    AAPP::Tests::plan_hand_edit( ".plans/current/$name", join( "\n", @header, $SECTION4, @rest ) . "\n" );
     return 1;
+}
+
+# Usage     : my $body = radius_body(\@fields, [ [ $path, $why, $marker ] ], [ [ $path, $why ] ])
+# Purpose   : A §4 body built through AAPP::Doc::Plan's renderers: header fields, the Target Files and Out
+#             of Bounds lists, and an end heading.
+# Returns   : The text.
+sub radius_body
+{
+    my ( $fields, $targets, $oob ) = @_;
+    my $entry = sub { return AAPP::Doc::Plan::target_render( { path => $_[0][0], why => $_[0][1], ( defined $_[0][2] ? ( marker => $_[0][2] ) : () ) } ); };
+    my @lines = map { AAPP::Tests::field_line( @{$_} ) } @{$fields};
+    push @lines, $AAPP::Doc::Plan::TARGETS_HEADING, map { $entry->($_) } @{$targets};
+    push @lines, $AAPP::Doc::Plan::OOB_HEADING,     map { $entry->($_) } @{ $oob // [] };
+    return join( '', map {"$_\n"} @lines, '## end' );
 }
 
 # Usage     : my $json = payload($tool, $path, $content)
@@ -128,15 +144,8 @@ sub decisions { my ( $self, @rows ) = @_; decision( $self, @{$_} ) for @rows; re
 # Returns   : 1
 sub simple_plan
 {
-    return plan( 'p.md', <<'EOF' );
-### 📂 Target Files (Modifications & Additions)
-- [ ] `src/a.py` -> allowed
-- [ ] `NEW FILE` -> `src/new_mod.py` -> allowed with backticks
-- [ ] `src/my dir/b.py` -> allowed with spaces
-### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/secret.py` -> excluded
-## end
-EOF
+    return plan( 'p.md',
+        radius_body( [], [ [ 'src/a.py', 'allowed' ], [ 'src/new_mod.py', 'allowed with backticks', 'NEW FILE' ], [ 'src/my dir/b.py', 'allowed with spaces' ] ], [ [ 'src/secret.py', 'excluded' ] ] ) );
 }
 
 # Usage     : forbidden_plan()
@@ -144,12 +153,7 @@ EOF
 # Returns   : 1
 sub forbidden_plan
 {
-    return plan( 'p.md', <<'EOF' );
-### 📂 Target Files (Modifications & Additions)
-### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/forbidden.py` -> denied
-## end
-EOF
+    return plan( 'p.md', radius_body( [], [], [ [ 'src/forbidden.py', 'denied' ] ] ) );
 }
 
 # Usage     : dev_plan($name, $id, $target, $oob)
@@ -158,8 +162,7 @@ EOF
 sub dev_plan
 {
     my ( $name, $id, $target, $oob ) = @_;
-    my $out = defined $oob ? "- [ ] `$oob` -> excluded\n" : '';
-    return plan( $name, "* **Plan ID:** $id\n* **Status:** ⚡ In Development\n### 📂 Target Files (Modifications & Additions)\n- [ ] `$target` -> target\n### 🛑 Out of Bounds (Do Not Touch)\n$out## end\n" );
+    return plan( $name, radius_body( [ [ 'Plan ID', $id ], [ 'Status', '⚡ In Development' ] ], [ [ $target, 'target' ] ], defined $oob ? [ [ $oob, 'excluded' ] ] : [] ) );
 }
 
 sub test_targets_and_shared_docs_decide

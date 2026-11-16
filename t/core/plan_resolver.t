@@ -8,7 +8,8 @@ use 5.026;
 use File::Copy ();
 use File::Path ();
 use AAPP::Constants qw(RETURN_OK RETURN_NOT_FOUND);
-use AAPP::Tests ();
+use AAPP::Doc::Plan ();
+use AAPP::Tests     ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/plan_resolver.md. Run alone: prove -l t/core/plan_resolver.t
 
@@ -23,24 +24,31 @@ sub fixture
     $self->init_repo();
     $self->ok_cmd( 'git', 'branch', '-M', 'main' );
     File::Path::make_path( '.plans/current', '.plans/done' );
-    AAPP::Tests::write_text( '.plans/current/P9-guard-path-authorization.md', <<'EOF' );
-# 🗺️ Plan P-9: Guard Path Authorization
-* **Plan ID:** P-9
-* **Status:** 🟣 Under Review
-
-### 📂 Target Files (Modifications & Additions)
-- [ ] `lib/guard.sh` -> Guard updates.
-EOF
-    AAPP::Tests::write_text( $P13, <<'EOF' );
-# 🗺️ Plan P-13: Plan IDs and Shorthand Resolution
-* **Plan ID:** P-13
-* **Status:** 🔷 Frozen
-
-### 📂 Target Files (Modifications & Additions)
-- [ ] `lib/plan_resolver.sh` -> Resolver engine.
-EOF
-    AAPP::Tests::write_text( '.plans/done/plan-feature-aapp-slash-commands.md', "# 🗺️ Plan: Universal Slash Commands\n* **Plan ID:** P-7\n* **Status:** ✅ Done\n" );
+    AAPP::Tests::plan_hand_edit( '.plans/current/P9-guard-path-authorization.md',
+        loose_plan( '🗺️ Plan P-9: Guard Path Authorization', [ 'Plan ID', 'P-9' ], [ 'Status', '🟣 Under Review' ], [ 'lib/guard.sh', 'Guard updates.' ] ) );
+    AAPP::Tests::plan_hand_edit( $P13,
+        loose_plan( '🗺️ Plan P-13: Plan IDs and Shorthand Resolution', [ 'Plan ID', 'P-13' ], [ 'Status', '🔷 Frozen' ], [ 'lib/plan_resolver.sh', 'Resolver engine.' ] ) );
+    AAPP::Tests::plan_hand_edit( '.plans/done/plan-feature-aapp-slash-commands.md', loose_plan( '🗺️ Plan: Universal Slash Commands', [ 'Plan ID', 'P-7' ], [ 'Status', '✅ Done' ] ) );
     return 1;
+}
+
+# Usage     : my $text = loose_plan('🗺️ Plan P-9: x', [ 'Plan ID', 'P-9' ], [ 'Status', '…' ], [ 'lib/x.sh', 'why' ])
+# Purpose   : A plan as older or hand-written plans read: a title (or none, when undef), field lines and,
+#             when a path is given, a Target Files list with no section heading, each line rendered by
+#             AAPP::Doc::Plan.
+# Returns   : The text.
+sub loose_plan
+{
+    my ( $title, @rest ) = @_;
+    my @lines = defined $title ? ("# $title") : ();
+    foreach my $item (@rest) {
+        if ( $item->[0] =~ m{[./]} ) {
+            push @lines, '', $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { path => $item->[0], why => $item->[1] } );
+        } else {
+            push @lines, AAPP::Tests::field_line( @{$item} );
+        }
+    }
+    return join( '', map {"$_\n"} @lines );
 }
 
 # Usage     : issue_ledgers()
@@ -141,7 +149,7 @@ sub test_get_plan_id
 sub test_mini_plans_are_not_plans
 {
     my ($self) = @_;
-    AAPP::Tests::write_text( '.plans/current/fix-98.md', "* **Plan ID:** #98\n* **Target Issue / Milestone:** #98\n* **Status:** ⚡ In Development\n" );
+    AAPP::Tests::plan_hand_edit( '.plans/current/fix-98.md', loose_plan( undef, [ 'Plan ID', '#98' ], [ 'Target Issue / Milestone', '#98' ], [ 'Status', '⚡ In Development' ] ) );
     $self->true_or_die( ( resolve( $self, 'fix' ) // '' ) ne '.plans/current/fix-98.md', 'the resolver does not pick fix-98.md' );
     my $r = health_call( $self, 'check_pair4_plan_id_integrity', $self->{dir} );
     $self->true_or_die( ( $r->{out} . $r->{err} ) !~ /fix-98/, 'pair 4 does not name fix-98.md' );
@@ -270,7 +278,7 @@ sub test_pair4_plan_id_integrity
 {
     my ($self) = @_;
     $self->eq_or_die( violations( $self, 'check_pair4_plan_id_integrity', $self->{dir} ), 0, 'unique ids pass' );
-    AAPP::Tests::write_text( '.plans/current/P9-duplicate.md', "# 🗺️ Plan: Duplicate Test\n* **Plan ID:** P-9\n* **Status:** 🟣 Under Review\n" );
+    AAPP::Tests::plan_hand_edit( '.plans/current/P9-duplicate.md', loose_plan( '🗺️ Plan: Duplicate Test', [ 'Plan ID', 'P-9' ], [ 'Status', '🟣 Under Review' ] ) );
     $self->true_or_die( violations( $self, 'check_pair4_plan_id_integrity', $self->{dir} ) > 0, 'a duplicate is refused' );
     return 1;
 }
@@ -279,15 +287,14 @@ sub test_pair5_self_protection
 {
     my ($self) = @_;
     $self->eq_or_die( violations( $self, 'check_pair5_target_files_self_protection', $self->{dir} ), 0, 'safe targets pass' );
-    AAPP::Tests::write_text( '.plans/current/P99-bad-target.md', <<'EOF' );
-# 🗺️ Plan P-99: Bad Target Test
-* **Plan ID:** P-99
-* **Status:** 🟣 Under Review
-
-## 💥 4. Blast Radius & System Boundaries
-### 📂 Target Files (Modifications & Additions)
-- [ ] `.agents/skills/aapp-freeze/SKILL.md` -> Attempted direct skill edit.
-EOF
+    AAPP::Tests::plan_write(
+        '.plans/current/P99-bad-target.md',
+        AAPP::Tests::plan_fixture(
+            '🗺️ Plan P-99: Bad Target Test',
+            [ 'Plan ID' => 'P-99', Status => '🟣 Under Review' ],
+            [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { path => '.agents/skills/aapp-freeze/SKILL.md', why => 'Attempted direct skill edit.' } ) ]
+        )
+    );
     $self->true_or_die( violations( $self, 'check_pair5_target_files_self_protection', $self->{dir} ) > 0, 'a self-protected target is refused' );
     return 1;
 }
@@ -321,17 +328,16 @@ sub test_pair7_shared_docs_exempt
     my ($self) = @_;
     my $plan = sub {
         my ( $n, $code ) = @_;
-        AAPP::Tests::write_text( ".plans/current/P$n-p7.md", <<"EOF" );
-# 🗺️ Plan P-$n: Pair 7 fixture
-* **Plan ID:** P-$n
-* **Status:** ⚡ In Development
-
-## 💥 4. Blast Radius & System Boundaries
-### 📂 Target Files (Modifications & Additions)
-- [ ] `$code` -> Code.
-- [ ] `CHANGELOG.md` -> Record.
-- [ ] `.agents/CODEMAP.md` -> Map.
-EOF
+        AAPP::Tests::plan_write(
+            ".plans/current/P$n-p7.md",
+            AAPP::Tests::plan_fixture(
+                "🗺️ Plan P-$n: Pair 7 fixture",
+                [ 'Plan ID' => "P-$n", Status => '⚡ In Development' ],
+                [   'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING,
+                    map { AAPP::Doc::Plan::target_render( { path => $_->[0], why => $_->[1] } ) } [ $code, 'Code.' ], [ 'CHANGELOG.md', 'Record.' ], [ '.agents/CODEMAP.md', 'Map.' ]
+                ]
+            )
+        );
     };
     $plan->( 90, 'lib/a.sh' );
     $plan->( 91, 'lib/b.sh' );
