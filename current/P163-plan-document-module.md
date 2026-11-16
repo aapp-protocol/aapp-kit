@@ -167,9 +167,9 @@
 
 ### Phase 3: Tests through the renderers
 - [x] Task 3.1: The tests that assert plan text the kit writes build their expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (§2.5); `t/core/doc_plan.t` keeps its literal expectations.
-- [ ] Task 3.2: The tests and test helpers that read, write or edit plan files themselves do it through `AAPP::Doc::Plan` (`read`, the forms, `save`), never by slurp and regex or literal writes (§2.5).
+- [x] Task 3.2: The tests and test helpers that read, write or edit plan files themselves do it through `AAPP::Doc::Plan` (`read`, the forms, `save`), never by slurp and regex or literal writes (§2.5).
 - [x] Task 3.3: Remove the fixture hash recording from `AAPP::Tests::write_text` (§2.4a): the code, its contract lines and its tests; a search of `lib/AAPP/Tests.pm` finds no hash record outside `AAPP::Doc`.
-- [ ] Task 3.4: Full run green with the recording gone and no write-check warning: every fixture plan write goes through `save`. The full run's time is recorded before Phase 2 and here, and both go in the Change Log.
+- [x] Task 3.4: Full run green with the recording gone and no write-check warning: every fixture plan write goes through `save`. The full run's time is recorded before Phase 2 and here, and both go in the Change Log.
 
 ### Phase 4: Verification & Documentation
 - [ ] Task 4.1: Request P-111's `## Architecture & Codemap` lines (`aapp plan amend group P-111 request "<why>" heading "Architecture & Codemap"`): `AAPP::Doc` and its forms, `AAPP::Doc::Plan`, the moved functions.
@@ -307,6 +307,7 @@
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-16:** Phase 3 gate: R259–R264 bring E3, plan_restore, offline, issue_id, worktree_hooks and integrate through AAPP::Doc::Plan; full run 1016 green with no write-check warning, 350.7 s wall / 775.3 s cpu, the handler still registered until Task 4.4 (228.4 / 587.8 before Phase 2). DEV-4: hand-edit inputs stay literal. #236 logged: an amendment as a plan's first commit is refused for its CHANGELOG entry.
 * **2026-11-16:** Phase 3: the Target Files tests and helpers build plans through AAPP::Tests (plan_fixture, plan_write, plan_hand_edit, plan_change, plan_set, plan_value, plan_entries) on AAPP::Doc::Plan's renderers and forms; restores by git replaced by save; write_text records no hash (Task 3.3). Doc::Plan gains default_heading and remove_section; sub-blocks indexed by their list, so adding or removing a section keeps them; Tdd inject indexes the sub-blocks it adds. Full run 1016 green, 353.4 s wall / 778.9 s cpu with the write-check handler still registered (228.4 / 587.8 before Phase 2); one warning left, t/actions/E3.pm (outside Target Files).
 * **2026-11-16:** Phase 2: hooks, Review, GroupDocs, MiniPlan, Issue and the runners read and write plans through AAPP::Doc::Plan; Task 2.6 is the pre-done scan (DEV-1, R254), clean; the block order check runs at plan commit and freeze. Gate: 1015 tests green; the write check names no lib writer (the offline id rewrite was the last; the 11 left are test helpers restoring plans by git, Task 3.2); 57 of 59 plans save unchanged, P-112 and P-141 move their old Kind field (DEV-3).
 * **2026-11-16:** Plan activated into ⚡ In Development via start.
