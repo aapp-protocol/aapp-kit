@@ -665,31 +665,15 @@ sub plan_state_for_status_line
 }
 
 # Usage     : my $line = status_line_of_lines(@lines)
-# Purpose   : Finds the header's Status line: the first **Status:** line outside fenced blocks,
-#             before the first '## ' heading.
+# Purpose   : The header's Status line of a plan given as lines (AAPP::Doc::Plan's head block).
 # Returns   : The line without its newline, or undef when there is none.
 sub status_line_of_lines
 {
     my (@lines) = @_;
-    my $fenced = 0;
-    foreach my $line (@lines) {
-        if ( $line =~ /^\s*```/ ) {
-            $fenced = !$fenced;
-            next;
-        }
-        if ($fenced) {
-            next;
-        }
-        if ( $line =~ /^##\s/ ) {
-            return;
-        }
-        if ( $line =~ /^\s*[*-]?\s*\*\*Status:\*\*/ ) {
-            my $found = $line;
-            chomp($found);
-            return $found;
-        }
-    }
-    return;
+    require AAPP::Doc::Plan;
+    my $text = join( '', map { substr( $_, -1 ) eq "\n" ? $_ : "$_\n" } @lines );
+    my $value = AAPP::Doc::Plan->from_text( $text, '' )->field('Status');
+    return defined $value ? AAPP::Doc::Plan::field_render( 'Status', $value ) : undef;
 }
 
 # Usage     : my @lines = _read_lines($file)
@@ -824,46 +808,15 @@ sub plan_set_status
         AAPP::Logger::print_msg( 'ERROR', "Unknown status '$slug'." );
         return RETURN_FAIL;
     }
-    my ( $rc, @lines ) = _read_lines($file);
-    if ( $rc != RETURN_OK ) {
-        return RETURN_ERROR;
-    }
-    if ( !defined status_line_of_lines(@lines) ) {
+    require AAPP::Doc::Plan;
+    my $doc = AAPP::Doc::Plan->plan_read($file) // return RETURN_ERROR;
+    if ( !defined $doc->field('Status') ) {
         my $name = $file =~ s{.*/}{}r;
         AAPP::Logger::print_msg( 'ERROR', "$name has no Status line." );
         return RETURN_FAIL;
     }
-    my ( $fenced, $done, $past ) = ( 0, 0, 0 );
-    foreach my $line (@lines) {
-        if ( $line =~ /^\s*```/ ) {
-            $fenced = !$fenced;
-            next;
-        }
-        if ( $fenced || $done || $past ) {
-            next;
-        }
-        if ( $line =~ /^##\s/ ) {
-            $past = 1;
-            next;
-        }
-        if ( $line =~ /^\s*[*-]?\s*\*\*Status:\*\*/ ) {
-            $line = "* **Status:** $text\n";
-            $done = 1;
-        }
-    }
-    my $tmp = "$file.aapp-status.$$";
-    my $out;
-    if ( !open( $out, '>:encoding(UTF-8)', $tmp ) ) {
-        AAPP::Logger::print_msg( 'ERROR', "Cannot write $tmp: $!" );
-        return RETURN_ERROR;
-    }
-    print {$out} @lines;
-    if ( !close($out) || !rename( $tmp, $file ) ) {
-        AAPP::Logger::print_msg( 'ERROR', "Cannot write $file: $!" );
-        unlink($tmp);
-        return RETURN_ERROR;
-    }
-    return RETURN_OK;
+    $doc->set_field( 'Status', $text );
+    return $doc->save();
 }
 
 # Usage     : my @headings = plan_state_sections()
