@@ -1629,6 +1629,18 @@ sub plan_value
     return $doc->field($name);
 }
 
+# Usage     : my $text = plan_text($file)
+# Purpose   : A plan's text, read through AAPP::Doc::Plan (as a test keeps it to compare or assert on).
+# Returns   : The text; '' when the file is missing.
+sub plan_text
+{
+    my ($file) = @_;
+    require AAPP::Doc::Plan;
+    return '' if !defined $file || !-f $file;
+    my $doc = AAPP::Doc::Plan->plan_read($file) or return '';
+    return $doc->text();
+}
+
 # Usage     : my $value = text_value($plan_text, 'Status')
 # Purpose   : A header field of a plan's text (as a test captured it), read through AAPP::Doc::Plan.
 # Returns   : The value; undef when the field is missing.

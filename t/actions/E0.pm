@@ -6,8 +6,10 @@ use utf8;
 use 5.026;
 
 use Cwd         ();
-use File::Path  ();
-use AAPP::Tests ();
+use File::Path      ();
+use AAPP::Doc       ();
+use AAPP::Doc::Plan ();
+use AAPP::Tests     ();
 
 # Epoch E0: read-only captures, and the status scenarios (P-134 DEV-1): edge copies of one initialised
 # project, each with its own content, where `status` runs in-process and its output becomes the facts.
@@ -82,13 +84,39 @@ sub plan_file
 sub prep
 {
     my ( $self, $id, $target ) = @_;
-    my $file = plan_file($id);
-    my $text = AAPP::Tests::read_text($file);
-    $text =~ s{src/path/to/file\.ext}{src/$target}g if defined $target;
-    $text =~ s{^.*src/path/to/new_file\.ext.*\n}{}mg if defined $target;
-    $text =~ s/^\* \[ \] \*\*Question/* [x] **Question/mg;
-    AAPP::Tests::write_text( $file, $text );
+    AAPP::Tests::plan_change(
+        plan_file($id),
+        sub {
+            my ($doc) = @_;
+            my $sub = defined $target ? $doc->sub_block( 'Blast Radius', 'Target Files' ) : undef;
+            foreach my $i ( reverse 1 .. ( $sub ? $#{$sub} : 0 ) ) {
+                my $e = AAPP::Doc::Plan::target_parse( $sub->[$i] ) // next;
+                if ( $e->{path} eq 'src/path/to/new_file.ext' ) {
+                    AAPP::Doc::remove( $sub, undef, $i, 1 );
+                } elsif ( $e->{path} eq 'src/path/to/file.ext' ) {
+                    AAPP::Doc::replace( $sub, undef, $i, 1, AAPP::Doc::Plan::target_render( { %{$e}, path => "src/$target" } ) . "\n" );
+                }
+            }
+            my $list = $doc->section_list('Open Questions') // [];
+            foreach my $i ( 1 .. $#{$list} ) {
+                next if ref( $list->[$i] ) || index( $list->[$i], '* [ ] **Question' ) != 0;
+                $list->[$i] = '* [x]' . substr( $list->[$i], 5 );
+            }
+            return 1;
+        }
+    );
     $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "prep $id" );
+    return 1;
+}
+
+# Usage     : plan_section_add($file, '## 📋 Amendments Ledger', @lines)
+# Purpose   : Adds a section of the plan's own (heading and lines) before its custom block, through
+#             AAPP::Doc::Plan, as a hand edit would put it at the end.
+# Returns   : 1
+sub plan_section_add
+{
+    my ( $file, $heading, @lines ) = @_;
+    AAPP::Tests::plan_change( $file, sub { return defined $_[0]->add_section_before( $heading, '', @lines ); } );
     return 1;
 }
 
@@ -341,12 +369,30 @@ AAPP::Tests::register_action(
                     unknown  => $self->verb_call( 'plan', 'status', 'P-999' ),
                 );
                 my $group = draft( $self, 'ledger', 'group' );
-                append( plan_file($group), '', '## 📋 Amendments Ledger', '', '### Scope Requests',
-                    '- **R1** 2026-10-17 · P-9 · `src/a.sh` · needs a · b — pending',
-                    '- **R2** 2026-10-17 · P-9 · § Lifecycle · text — applied', '', '### Decisions',
-                    '- **D1** 2026-10-17 · § Lifecycle · R2 · landing changed' );
+                my %req = ( date => '2026-10-17', requester => 'P-9', path => '', heading => '' );
+                AAPP::Tests::plan_change(
+                    plan_file($group),
+                    sub {
+                        my ($doc) = @_;
+                        my @r = (
+                            [ 'Scope Requests', AAPP::Doc::Plan::request_render( { %req, n => 1, path => 'src/a.sh', summary => 'needs a · b', state => 'pending' } ) ],
+                            [ 'Scope Requests', AAPP::Doc::Plan::request_render( { %req, n => 2, heading => 'Lifecycle', summary => 'text', state => 'applied' } ) ],
+                            [ 'Decisions', AAPP::Doc::Plan::decision_render( { k => 1, date => '2026-10-17', heading => 'Lifecycle', r => 2, reason => 'landing changed' } ) ],
+                        );
+                        $doc->sub_append( 'Amendments Ledger', @{$_} ) or die "no ledger sub-block '$_->[0]'\n" foreach @r;
+                        return 1;
+                    }
+                );
                 my $plan = draft( $self, 'deviating' );
-                append( plan_file($plan), '', '### Amendments', '- **DEV-1** 2026-10-18 · `src/b.sh` · kept the old reader' );
+                AAPP::Tests::plan_change(
+                    plan_file($plan),
+                    sub {
+                        my ($doc) = @_;
+                        $doc->add_sub( 'Blast Radius', '### Amendments' );
+                        return $doc->sub_append( 'Blast Radius', 'Amendments',
+                            AAPP::Doc::Plan::deviation_render( { n => 1, date => '2026-10-18', path => 'src/b.sh', why => 'kept the old reader' } ) );
+                    }
+                );
                 $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'ledger fixture' );
                 $r{group}     = $self->verb_call( 'plan', 'status', $group );
                 $r{deviating} = $self->verb_call( 'plan', 'status', $plan );
@@ -702,51 +748,32 @@ AAPP::Tests::register_action(
             sub {
                 track_init_files($self);
                 $self->ok_cmd( 'git', 'config', 'aapp.planWorktrees', 'on' );
-                AAPP::Tests::write_text( '.plans/current/P1-sample.md', <<'EOF' );
-# 🗺️ Plan P-1: Sample Plan
-* **Plan ID:** P-1
-* **Status:** ⚡ In Development
-
-## 2. Blueprint
-Some text with - [ ] not in section 3.
-
-## 🔨 3. Implementation Steps & Execution Checklist
-- [ ] Task 1
-- [x] Task 2
-- [X] Task 3
-- [ ] Task 4
-- [ ] Task 5
-
-## 💥 4. Blast Radius
-- [x] file1.sh
-- [ ] file2.sh
-
-## ❓ 5. Open Questions
-* [ ] Question 1
-EOF
-                AAPP::Tests::write_text( '.plans/current/P2-group.md', <<'EOF' );
-# 🧩 Group Plan P-2: Sample Group
-* **Plan ID:** P-2
-* **Members:** P-10, P-11, P-12
-* **Status:** 🟣 Under Review
-
-## 3. Tasks
-- [ ] should not count for group
-EOF
+                AAPP::Tests::plan_write(
+                    '.plans/current/P1-sample.md',
+                    AAPP::Tests::plan_fixture(
+                        '🗺️ Plan P-1: Sample Plan',
+                        [ 'Plan ID' => 'P-1', Status => '⚡ In Development' ],
+                        [ '## 2. Blueprint', 'Some text with - [ ] not in section 3.' ],
+                        [ 'Implementation Steps', '- [ ] Task 1', '- [x] Task 2', '- [X] Task 3', '- [ ] Task 4', '- [ ] Task 5' ],
+                        [ '## 💥 4. Blast Radius', '- [x] file1.sh', '- [ ] file2.sh' ],
+                        [ '## ❓ 5. Open Questions', '* [ ] Question 1' ]
+                    )
+                );
+                AAPP::Tests::plan_write(
+                    '.plans/current/P2-group.md',
+                    AAPP::Tests::plan_fixture(
+                        '🧩 Group Plan P-2: Sample Group',
+                        [ 'Plan ID' => 'P-2', Members => 'P-10, P-11, P-12', Status => '🟣 Under Review' ],
+                        [ '## 3. Tasks', '- [ ] should not count for group' ]
+                    )
+                );
                 File::Path::make_path('.plans/done');
-                AAPP::Tests::write_text( $_, '' )
+                AAPP::Tests::plan_write( $_, '' )
                     for qw(.plans/done/P10-member-ten.md .plans/current/P11-member-eleven.md .plans/done/P12-member-twelve.md .plans/current/P12-member-twelve.md);
-                AAPP::Tests::write_text( '.plans/current/P3-review.md', <<'EOF' );
-# 🗺️ Plan P-3: Under Review Plan
-* **Plan ID:** P-3
-* **Status:** 🟣 Under Review
-
-## 3. Implementation Steps
-- [ ] Task 1
-- [ ] Task 2
-EOF
-                AAPP::Tests::write_text( '.plans/current/P4-notasks.md',
-                    "# 🗺️ Plan P-4: No Tasks\n* **Plan ID:** P-4\n* **Status:** ⚡ In Development\n\n## 1. Context\nNo tasks section.\n" );
+                AAPP::Tests::plan_write( '.plans/current/P3-review.md',
+                    AAPP::Tests::plan_fixture( '🗺️ Plan P-3: Under Review Plan', [ 'Plan ID' => 'P-3', Status => '🟣 Under Review' ], [ '## 3. Implementation Steps', '- [ ] Task 1', '- [ ] Task 2' ] ) );
+                AAPP::Tests::plan_write( '.plans/current/P4-notasks.md',
+                    AAPP::Tests::plan_fixture( '🗺️ Plan P-4: No Tasks', [ 'Plan ID' => 'P-4', Status => '⚡ In Development' ], [ '## 1. Context', 'No tasks section.' ] ) );
                 my %p = map { ( "p$_" => $self->lib_call( 'state', 'plan_progress', glob(".plans/current/P$_-*.md") ) ) } 1, 2, 4;
                 return { results => { %p, full => status($self), json => status( $self, 'json' ) } };
             }

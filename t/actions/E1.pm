@@ -5,9 +5,11 @@ use warnings;
 use utf8;
 use 5.026;
 
-use File::Path  ();
-use POSIX       ();
-use AAPP::Tests ();
+use File::Path      ();
+use POSIX           ();
+use AAPP::Doc       ();
+use AAPP::Doc::Plan ();
+use AAPP::Tests     ();
 
 # Epoch E1: the Incubator (Pool L), on the action worker's one copy of the prepared repository; each
 # action runs in its repository and records what its checks read. Inventory: .plans/pickup/salvage/draft.md.
@@ -66,7 +68,7 @@ sub drafted
     my $call = $self->verb_call( $opt, 'draft', @args );
     my ($n)  = $id =~ /([0-9]+)/;
     my ($file) = glob(".plans/current/P$n-*.md");
-    return { id => $id, call => $call, file => defined $file ? $file =~ s{.*/}{}r : '', text => defined $file ? AAPP::Tests::read_text($file) : '' };
+    return { id => $id, call => $call, file => defined $file ? $file =~ s{.*/}{}r : '', text => AAPP::Tests::plan_text($file) };
 }
 
 AAPP::Tests::register_action(
@@ -236,7 +238,7 @@ AAPP::Tests::register_action(
                 my $p = drafted( $self, 'login-form', 'group', $group->{id} );
                 return {
                     results => { draft => $p->{call} },
-                    facts   => { %{$p}, %{ plans_head($self) }, call => undef, group => $group->{id}, group_text => AAPP::Tests::read_text(".plans/current/$group->{file}") },
+                    facts   => { %{$p}, %{ plans_head($self) }, call => undef, group => $group->{id}, group_text => AAPP::Tests::plan_text(".plans/current/$group->{file}") },
                 };
             }
         );
@@ -254,10 +256,14 @@ our $TDD_TEST = '- [ ] `tests/test_x.sh::test_fail` -> asserts error';
 sub tdd_fill
 {
     my ( $self, $file, $test_file ) = @_;
-    my $text = AAPP::Tests::read_text($file);
-    $text =~ s/^(### 🧪 Required Tests\b.*)\n/$1\n$TDD_TEST\n/m;
-    $text =~ s/^(### 🧪 Required Test Files)\n/$1\n- `$test_file`\n/m;
-    AAPP::Tests::write_text( $file, $text );
+    AAPP::Tests::plan_change(
+        $file,
+        sub {
+            my ($doc) = @_;
+            return $doc->sub_append( 'Implementation Steps', 'Required Tests', $TDD_TEST )
+                && $doc->sub_append( 'Blast Radius', 'Required Test Files', AAPP::Doc::Plan::target_render( { path => $test_file } ) );
+        }
+    );
     $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'tdd fixture' );
     return 1;
 }
@@ -275,7 +281,7 @@ AAPP::Tests::register_action(
                 my $r    = $self->verb_call( 'tdd', 'auto-scaffold-slug' );
                 my ($n)  = $id =~ /([0-9]+)/;
                 my ($f)  = glob(".plans/current/P$n-*.md");
-                return { results => { tdd => $r }, facts => { id => $id, file => $f // '', text => defined $f ? AAPP::Tests::read_text($f) : '', subject => plans_head($self)->{subject} } };
+                return { results => { tdd => $r }, facts => { id => $id, file => $f // '', text => AAPP::Tests::plan_text($f), subject => plans_head($self)->{subject} } };
             }
         );
     }
@@ -293,10 +299,10 @@ AAPP::Tests::register_action(
                 my $id   = AAPP::T::Actions::E0::draft( $self, 'tdd-plan' );
                 my $file = AAPP::T::Actions::E0::plan_file($id);
                 my %r    = ( first => $self->verb_call( 'tdd', $id ) );
-                my $text = AAPP::Tests::read_text($file);
+                my $text = AAPP::Tests::plan_text($file);
                 my $head = plans_head($self);
                 $r{again} = $self->verb_call( 'tdd', $id );
-                return { results => \%r, facts => { id => $id, text => $text, subject => $head->{subject}, porcelain => $head->{porcelain}, same => AAPP::Tests::read_text($file) eq $text ? 1 : 0 } };
+                return { results => \%r, facts => { id => $id, text => $text, subject => $head->{subject}, porcelain => $head->{porcelain}, same => AAPP::Tests::plan_text($file) eq $text ? 1 : 0 } };
             }
         );
     }
@@ -367,7 +373,7 @@ AAPP::Tests::register_action(
                 my $file = AAPP::T::Actions::E0::plan_file($id);
                 tdd_fill( $self, $file, 'tests/test_x.sh' );
                 my $r = $self->verb_call( 'freeze', $id );
-                return { results => { freeze => $r }, facts => { text => AAPP::Tests::read_text($file) } };
+                return { results => { freeze => $r }, facts => { text => AAPP::Tests::plan_text($file) } };
             }
         );
     }
@@ -375,9 +381,9 @@ AAPP::Tests::register_action(
 
 # Freeze (inventory .plans/pickup/salvage/freeze.md).
 
-# Usage     : my $case = freeze_case($self, 'no-targets', { resolve => 1, edit => sub { $_[0] =~ s/...//r }, commit => 1 })
-# Purpose   : Drafts a plan (a group with group => 1), ticks its questions when asked, rewrites its text
-#             with the edit (committed unless commit is 0), then freezes it.
+# Usage     : my $case = freeze_case($self, 'no-targets', { resolve => 1, edit => sub { $_[0]->set_field(…); 1 }, commit => 1 })
+# Purpose   : Drafts a plan (a group with group => 1), ticks its questions when asked, edits it through
+#             AAPP::Doc::Plan with the edit (committed unless commit is 0), then freezes it.
 # Returns   : { id, call, same (the file unchanged by the freeze), head_same (no plans commit), status, text }.
 sub freeze_case
 {
@@ -386,25 +392,55 @@ sub freeze_case
     my $file = AAPP::T::Actions::E0::plan_file($id);
     AAPP::T::Actions::E0::prep( $self, $id ) if $opt->{resolve};
     if ( $opt->{edit} ) {
-        AAPP::Tests::write_text( $file, $opt->{edit}->( AAPP::Tests::read_text($file) ) );
+        AAPP::Tests::plan_change( $file, $opt->{edit} );
         $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "fixture: $slug" ) if $opt->{commit} // 1;
     }
-    my $before = AAPP::Tests::read_text($file);
+    my $before = AAPP::Tests::plan_text($file);
     my $head   = git_out( $self, '-C', '.plans', 'rev-parse', 'HEAD' );
     my $call   = $self->verb_call( 'freeze', $id );
-    my $text   = AAPP::Tests::read_text($file);
-    my ($status) = $text =~ /^\* \*\*Status:\*\* (.*)$/m;
-    return { id => $id, call => $call, same => $text eq $before ? 1 : 0, head_same => git_out( $self, '-C', '.plans', 'rev-parse', 'HEAD' ) eq $head ? 1 : 0, status => $status // '', text => $text };
+    my $text   = AAPP::Tests::plan_text($file);
+    return {
+        id        => $id,
+        call      => $call,
+        same      => $text eq $before ? 1 : 0,
+        head_same => git_out( $self, '-C', '.plans', 'rev-parse', 'HEAD' ) eq $head ? 1 : 0,
+        status    => AAPP::Tests::text_value( $text, 'Status' ) // '',
+        text      => $text
+    };
 }
 
-# Usage     : my $text = drop_targets($text)
-# Purpose   : A plan's text without the entries of its Target Files section.
-# Returns   : The text.
+# Usage     : drop_targets($doc)
+# Purpose   : Removes the entries of a plan's Target Files sub-block.
+# Returns   : 1
 sub drop_targets
 {
-    my ($text) = @_;
-    $text =~ s{(^### 📂 Target Files.*?)(?=^### 🛑 Out of Bounds)}{ $1 =~ s/^- \[ \] `[^\n]*\n//mgr }mse;
-    return $text;
+    my ($doc) = @_;
+    my $sub = $doc->sub_block( 'Blast Radius', 'Target Files' ) or return 1;
+    foreach my $i ( reverse 1 .. $#{$sub} ) {
+        AAPP::Doc::remove( $sub, undef, $i, 1 ) if defined AAPP::Doc::Plan::target_parse( $sub->[$i] );
+    }
+    return 1;
+}
+
+# Usage     : changelog_to('Fixed: x')
+# Purpose   : A freeze_case edit setting the plan's Changelog field (undef removes it).
+# Returns   : The edit.
+sub changelog_to
+{
+    my ($value) = @_;
+    return sub { $_[0]->set_field( 'Changelog', $value ); return 1; };
+}
+
+# Usage     : numbered_five($doc)
+# Purpose   : A hand edit out of order: the Technical Blueprint heading carries the number 5.
+# Returns   : 1
+sub numbered_five
+{
+    my ($doc) = @_;
+    my $list = $doc->section_list('Technical Blueprint') or return 0;
+    my ( undef, $name ) = AAPP::Doc::heading( $list->[0] );
+    AAPP::Doc::replace( $list, undef, 0, 1, "## 5. $name\n" );
+    return 1;
 }
 
 # Usage     : my ($results, $facts) = split_cases(%cases)
@@ -431,11 +467,11 @@ AAPP::Tests::register_action(
                 my %c    = (
                     open_questions => freeze_case( $self, 'open-questions' ),
                     no_targets     => freeze_case( $self, 'no-targets', { resolve => 1, edit => \&drop_targets } ),
-                    uncommitted    => freeze_case( $self, 'uncommitted-edit', { resolve => 1, commit => 0, edit => sub { $_[0] . "<!-- design edit not yet committed -->\n" } } ),
-                    cl_missing     => freeze_case( $self, 'cl-missing', { resolve => 1, edit => sub { $_[0] =~ s/^\* \*\*Changelog:\*\*.*\n//mr } } ),
-                    cl_bad         => freeze_case( $self, 'cl-bad', { resolve => 1, edit => sub { $_[0] =~ s/^\* \*\*Changelog:\*\*.*$/* **Changelog:** Shipped a thing/mr } } ),
-                    cl_long        => freeze_case( $self, 'cl-long', { resolve => 1, edit => sub { $_[0] =~ s/^\* \*\*Changelog:\*\*.*$/* **Changelog:** Added: $long/mr } } ),
-                    out_of_order   => freeze_case( $self, 'out-of-order', { resolve => 1, edit => sub { $_[0] =~ s/^## 2\. Technical Blueprint/## 5. Technical Blueprint/mr } } ),
+                    uncommitted    => freeze_case( $self, 'uncommitted-edit', { resolve => 1, commit => 0, edit => sub { return $_[0]->change_log_add( '2026-11-16', 'design edit not yet committed' ); } } ),
+                    cl_missing     => freeze_case( $self, 'cl-missing', { resolve => 1, edit => changelog_to(undef) } ),
+                    cl_bad         => freeze_case( $self, 'cl-bad',     { resolve => 1, edit => changelog_to('Shipped a thing') } ),
+                    cl_long        => freeze_case( $self, 'cl-long',    { resolve => 1, edit => changelog_to("Added: $long") } ),
+                    out_of_order   => freeze_case( $self, 'out-of-order', { resolve => 1, edit => \&numbered_five } ),
                 );
                 my ( $results, $facts ) = split_cases(%c);
                 $results->{unknown} = $self->verb_call( 'freeze', 'P-999' );
@@ -458,11 +494,11 @@ AAPP::Tests::register_action(
                 delete @ENV{qw(AAPP_AGENT_NAME AAPP_AGENT_VENDOR AAPP_AGENT_MODEL)};
                 my %c    = ( ready => freeze_case( $self, 'ready-plan', { resolve => 1 } ) );
                 my $head = plans_head($self);
-                $c{cl_ok} = freeze_case( $self, 'cl-ok', { resolve => 1, edit => sub { $_[0] =~ s/^\* \*\*Changelog:\*\*.*$/* **Changelog:** Fixed: Parser handles empty input/mr } } );
+                $c{cl_ok} = freeze_case( $self, 'cl-ok', { resolve => 1, edit => changelog_to('Fixed: Parser handles empty input') } );
                 my ( $results, $facts ) = split_cases(%c);
-                my $before = AAPP::Tests::read_text( AAPP::T::Actions::E0::plan_file( $c{ready}{id} ) );
+                my $before = AAPP::Tests::plan_text( AAPP::T::Actions::E0::plan_file( $c{ready}{id} ) );
                 $results->{again} = $self->verb_call( 'freeze', $c{ready}{id} );
-                $facts->{again_same} = AAPP::Tests::read_text( AAPP::T::Actions::E0::plan_file( $c{ready}{id} ) ) eq $before ? 1 : 0;
+                $facts->{again_same} = AAPP::Tests::plan_text( AAPP::T::Actions::E0::plan_file( $c{ready}{id} ) ) eq $before ? 1 : 0;
                 $facts->{subject}    = $head->{subject};
                 $facts->{porcelain}  = $head->{porcelain};
                 $facts->{ai}         = git_out( $self, 'config', 'aapp.aiAttribution' );
@@ -492,7 +528,9 @@ AAPP::Tests::register_action(
                 $self->ok_cmd( 'git', '-C', '.plans', 'config', 'core.hooksPath', $hooks );
                 my $r = $self->verb_call( 'freeze', $id );
                 $old eq '' ? $self->ok_cmd( 'git', '-C', '.plans', 'config', '--unset', 'core.hooksPath' ) : $self->ok_cmd( 'git', '-C', '.plans', 'config', 'core.hooksPath', $old );
-                $self->ok_cmd( 'git', '-C', '.plans', 'checkout', '-q', '--', '.' );
+                my $file = AAPP::T::Actions::E0::plan_file($id);
+                my $rel  = 'current/' . ( $file =~ s{.*/}{}r );
+                AAPP::Tests::plan_hand_edit( $file, $self->ok_cmd( 'git', '-C', '.plans', 'show', "HEAD:$rel" )->{out} );
                 return { results => { freeze => $r } };
             }
         );
@@ -509,13 +547,12 @@ AAPP::Tests::register_action(
         return in_repo(
             $self,
             sub {
-                my $without = freeze_case( $self, 'grp-arch', { group => 1, resolve => 1, edit => sub { $_[0] =~ s/^## Architecture & Codemap\n.*?(?=^## )//msr } } );
+                my $without = freeze_case( $self, 'grp-arch', { group => 1, resolve => 1, edit => sub { return $_[0]->remove_section('Architecture & Codemap'); } } );
                 my $file = AAPP::T::Actions::E0::plan_file( $without->{id} );
-                AAPP::T::Actions::E0::append( $file, '', '## Architecture & Codemap', 'No changes.' );
+                AAPP::T::Actions::E0::plan_section_add( $file, '## Architecture & Codemap', 'No changes.' );
                 $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'arch: no changes' );
-                my $r    = $self->verb_call( 'freeze', $without->{id} );
-                my $text = AAPP::Tests::read_text($file);
-                return { results => { without => $without->{call}, with => $r }, facts => { without_status => $without->{status}, status => ( $text =~ /^\* \*\*Status:\*\* (.*)$/m )[0] } };
+                my $r = $self->verb_call( 'freeze', $without->{id} );
+                return { results => { without => $without->{call}, with => $r }, facts => { without_status => $without->{status}, status => AAPP::Tests::plan_value( $file, 'Status' ) } };
             }
         );
     }
@@ -532,28 +569,48 @@ sub cf_plan
     my ( $self, $slug, $paths, $group ) = @_;
     my $id   = AAPP::T::Actions::E0::draft( $self, $slug, defined $group ? ( 'group', $group ) : () );
     my $file = AAPP::T::Actions::E0::plan_file($id);
-    my $rows = join( '', map {"- [ ] `$_` -> target.\n"} @{$paths} );
-    my $text = AAPP::Tests::read_text($file);
-    $text =~ s{^.*src/path/to/new_file\.ext.*\n}{}mg;
-    $text =~ s{^.*src/path/to/file\.ext.*\n}{$rows}m;
-    AAPP::Tests::write_text( $file, $text );
+    AAPP::Tests::plan_change(
+        $file,
+        sub {
+            my ($doc) = @_;
+            my $sub = $doc->sub_block( 'Blast Radius', 'Target Files' ) or return 0;
+            foreach my $i ( reverse 1 .. $#{$sub} ) {
+                my $e = AAPP::Doc::Plan::target_parse( $sub->[$i] ) // next;
+                next if index( $e->{path}, 'src/path/to/' ) != 0;
+                my @rows = $e->{path} eq 'src/path/to/file.ext' ? map { AAPP::Doc::Plan::target_render( { path => $_, why => 'target.' } ) . "\n" } @{$paths} : ();
+                AAPP::Doc::replace( $sub, undef, $i, 1, @rows );
+            }
+            return 1;
+        }
+    );
     $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "targets $id" );
     return $id;
 }
 
 # Usage     : my $r = with_status($self, { 'P-5' => '⚡ In Development' }, @call)
-# Purpose   : One verb call with plans' Status set by hand; the edits are dropped after it.
+# Purpose   : One verb call with plans' Status set by hand (uncommitted); each is set back after it.
 # Returns   : The call result.
 sub with_status
 {
     my ( $self, $status, @call ) = @_;
+    my %was;
     foreach my $id ( keys %{$status} ) {
         my $file = AAPP::T::Actions::E0::plan_file($id);
-        AAPP::Tests::write_text( $file, AAPP::Tests::read_text($file) =~ s/^\* \*\*Status:\*\* .*$/* **Status:** $status->{$id}/mr );
+        $was{$file} = AAPP::Tests::plan_value( $file, 'Status' );
+        set_status( $file, $status->{$id} );
     }
     my $r = $self->verb_call(@call);
-    $self->ok_cmd( 'git', '-C', '.plans', 'checkout', '-q', '--', '.' ) if %{$status};
+    set_status( $_, $was{$_} ) foreach keys %was;
     return $r;
+}
+
+# Usage     : set_status($file, '⚡ In Development')
+# Purpose   : Sets a plan's Status field through AAPP::Doc::Plan (uncommitted).
+# Returns   : The file.
+sub set_status
+{
+    my ( $file, $status ) = @_;
+    return AAPP::Tests::plan_change( $file, sub { return $_[0]->set_field( 'Status', $status ); } );
 }
 
 AAPP::Tests::register_action(
@@ -622,8 +679,7 @@ AAPP::Tests::register_action(
             sub {
                 my $g    = drafted( $self, 'sj', 'group' );
                 my $file = ".plans/current/$g->{file}";
-                my $text = AAPP::Tests::read_text($file);
-                AAPP::Tests::write_text( $file, $text =~ s/^\* \*\*Status:\*\* .*$/* **Status:** ⚡ In Development/mr );
+                set_status( $file, '⚡ In Development' );
                 $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "fixture: $g->{id} in development" );
                 $self->ok_cmd( 'git', 'config', 'aapp.governance', 'strict' );
                 my $before = next_id($self);
@@ -635,8 +691,8 @@ AAPP::Tests::register_action(
                 $self->ok_cmd( 'git', 'config', '--unset', 'aapp.governance' );
                 my $c = drafted( $self, 'sj-c', 'group', $g->{id} );
                 $r{hitl} = $c->{call};
-                my $ledger = AAPP::Tests::read_text($file);
-                AAPP::Tests::write_text( $file, $ledger =~ s/^\* \*\*Status:\*\* .*$/* **Status:** 🟣 Under Review/mr );
+                my $ledger = AAPP::Tests::plan_text($file);
+                set_status( $file, '🟣 Under Review' );
                 $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "fixture: $g->{id} back in review" );
                 return {
                     results => \%r,
