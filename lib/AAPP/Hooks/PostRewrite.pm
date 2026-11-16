@@ -11,6 +11,7 @@ use File::Spec ();
 use AAPP::Constants qw(RETURN_OK RETURN_ERROR RETURN_FAIL);
 use AAPP::Paths ();
 use AAPP::Config ();
+use AAPP::Doc::Plan ();
 use AAPP::Logger ();
 use AAPP::MiniPlan ();
 use AAPP::State ();
@@ -87,36 +88,17 @@ sub run
 
     my ( undef, $cur_branch ) = AAPP::Git::Refs::current_branch();
 
-    # Parse current commits line
-    my $content = do {
-        open( my $pfh, '<:encoding(UTF-8)', $plan_file );
-        local $/;
-        my $c = <$pfh>;
-        close($pfh);
-        $c // '';
-    };
-
-    my $commits_line = '';
-    if ( $content =~ /^\s*[*|-]*\s*\*\*Commits:\*\*\s*(.*)/m ) {
-        $commits_line = $1 =~ s/^\s+|\s+$//gr;
-    }
-    return 0 if $commits_line eq '' || $commits_line eq 'none';
+    # The plan's recorded commits (AAPP::Doc::Plan's Commits field)
+    my $doc = AAPP::Doc::Plan->plan_read($plan_file) // return 0;
+    my @entries = grep { $_->{quoted} && $_->{sha} ne '' && $_->{sha} !~ /[^0-9a-fA-F]/ } AAPP::Doc::Plan::commits_parse( $doc->field('Commits') );
+    return 0 if !@entries;
 
     my @tokens;
     my %seen;
     my $changed = 0;
 
-    foreach my $item ( split( /,/, $commits_line ) ) {
-        $item =~ s/^\s+|\s+$//g;
-        next if $item eq '';
-
-        my ( $sha, $branch ) = ( '', '' );
-        if ( $item =~ /^`([0-9a-fA-F]+)`(?:\s*\(([^)]+)\))?/ ) {
-            $sha    = $1;
-            $branch = $2 // '';
-        } else {
-            next;
-        }
+    foreach my $entry (@entries) {
+        my ( $sha, $branch ) = ( $entry->{sha}, $entry->{branch} );
 
         # Check if mapped
         my $new_sha = '';
@@ -159,14 +141,8 @@ sub run
     return 0 unless $changed;
 
     my $val = @tokens ? join( ', ', @tokens ) : 'none';
-    my $new_content = $content;
-    if ( $new_content =~ s/^\s*[*|-]*\s*\*\*Commits:\*\*.*$/\* \*\*Commits:\*\* $val/m ) {
-        open( my $wfh, '>:encoding(UTF-8)', $plan_file ) or return 0;
-        print {$wfh} $new_content;
-        close($wfh);
-    } else {
-        return 0;
-    }
+    $doc->set_field( 'Commits', $val );
+    return 0 if $doc->save() != RETURN_OK;
 
     my $rel = 'current/' . File::Basename::basename($plan_file);
     {

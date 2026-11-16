@@ -13,6 +13,7 @@ use Cwd ();
 use AAPP::Constants qw(RETURN_OK RETURN_ERROR RETURN_FAIL RETURN_NOT_FOUND DEFAULT_CHANGELOG_MAX_LEN);
 use AAPP::Paths ();
 use AAPP::Config ();
+use AAPP::Doc::Plan ();
 use AAPP::Text ();
 use AAPP::JSON ();
 use AAPP::Logger ();
@@ -66,44 +67,15 @@ sub _changelog_diffs
     return %diffs;
 }
 
-# Usage     : my $section_text = _extract_plan_section($content, $section_num)
-# Purpose   : Extracts the markdown content of a numbered plan section (e.g. 2, 4).
-#             Properly handles code block fences so nested headings are preserved.
-# Returns   : String containing the lines belonging to the section.
-sub _extract_plan_section
+# Usage     : my $text = _section_text($doc, 'Blast Radius')
+# Purpose   : A section of a plan document (AAPP::Doc::Plan, found by name): its heading and lines,
+#             without endings, joined by newlines.
+# Returns   : The text ('' when the plan has no such section).
+sub _section_text
 {
-    my ( $content, $sec ) = @_;
-    my @lines  = split( /\r?\n/, $content );
-    my $on     = 0;
-    my $fenced = 0;
-    my @res;
-    foreach my $line (@lines) {
-        if ( $line =~ /^\s*```/ ) {
-            $fenced = !$fenced;
-            if ($on) {
-                push @res, $line;
-            }
-            next;
-        }
-        if ($fenced) {
-            if ($on) {
-                push @res, $line;
-            }
-            next;
-        }
-        if ( $line =~ /^## (?:[^0-9]*\s)?\Q$sec\E\./ ) {
-            $on = 1;
-            push @res, $line;
-            next;
-        }
-        if ( $on && ( $line =~ /^## (?:[^0-9]*\s)?[0-9]+\./ || ( $line =~ s/\s+$//r ) eq $AAPP::State::LEDGER_HEADING ) ) {
-            $on = 0;
-        }
-        if ($on) {
-            push @res, $line;
-        }
-    }
-    return join( "\n", @res );
+    my ( $doc, $key ) = @_;
+    my $list = $doc->section_list($key) or return '';
+    return join( "\n", map { AAPP::Doc::bare($_) } $doc->_flatten($list) );
 }
 
 # Usage     : my $res = _with_temp_plan($content, sub { my ($tmp_file) = @_; ... })
@@ -152,20 +124,18 @@ sub _changelog_plan_matches
     return 0;
 }
 
-# An owner's record of a landed amendment under '### Amendments', and its Target Files line.
-our $OWNER_RECORD_RE = qr/^- R([0-9]+) \S+ · `([^`]+)` · .*\(by (P-[0-9]+), landed `[0-9a-fA-F]+`\)$/;
-our $OWNER_TARGET_RE = qr/^-\s*\[x\]\s*`([^`]+)`\s*->\s*R([0-9]+)\s*\(by\s+(P-[0-9]+)\)$/;
-
 # Usage     : my ($rest, @amends) = _split_amendments($section_text)
 # Purpose   : A §4 text apart from its '### Amendments' subsection (up to the next heading or rule).
 # Returns   : (the other lines joined, the subsection's lines).
 sub _split_amendments
 {
     my ($text) = @_;
+    my $amends = ( AAPP::Doc::heading($AAPP::State::AMENDS_HEADING) )[1];
     my ( $in, @rest, @am ) = (0);
-    foreach my $line ( split( /\r?\n/, $text ) ) {
-        if ( $line =~ /^###? / || $line =~ /^---\s*$/ ) {
-            $in = ( $line =~ s/\s+$//r ) eq $AAPP::State::AMENDS_HEADING ? 1 : 0;
+    foreach my $line ( split( /\n/, $text ) ) {
+        my ( $level, $name ) = AAPP::Doc::heading($line);
+        if ( ( defined $level && $level <= 3 ) || $line =~ s/\s+$//r eq '---' ) {
+            $in = defined $level && $level == 3 && $name eq $amends ? 1 : 0;
             next if $in;
         }
         push @{ $in ? \@am : \@rest }, $line;
@@ -194,12 +164,13 @@ sub _lock_amendments_only
         }
     }
     return 0 if $hi != @h;
-    my %record = map { $_ =~ $OWNER_RECORD_RE ? ( "$1|$2|$3" => 1 ) : () } @i_am;
+    my %record = map { my $r = AAPP::Doc::Plan::owner_record_parse($_); $r ? ( "$r->{n}|$r->{path}|$r->{requester}" => 1 ) : () } @i_am;
     foreach my $line ( grep { $_ !~ /^\s*$/ } @added ) {
-        return 0 if $line !~ $OWNER_TARGET_RE || !$record{"$2|$1|$3"};
+        my $t = AAPP::Doc::Plan::owner_target_parse($line);
+        return 0 if !$t || !$record{"$t->{n}|$t->{path}|$t->{requester}"};
     }
     foreach my $line ( grep { $_ !~ /^\s*$/ } @i_am ) {
-        return 0 if $line !~ /^- \*\*DEV-[0-9]+\*\* / && !defined AAPP::State::parse_request($line) && $line !~ $OWNER_RECORD_RE;
+        return 0 if !defined AAPP::Doc::Plan::deviation_parse($line) && !defined AAPP::State::parse_request($line) && !defined AAPP::Doc::Plan::owner_record_parse($line);
     }
     my %now = map { $_ => 1 } @i_am;
     foreach my $line ( grep { $_ !~ /^\s*$/ && !defined AAPP::State::parse_request($_) } @h_am ) {
@@ -216,23 +187,15 @@ sub _lock_group_fences
     my ($text) = @_;
     my %fences;
     my $outside = '';
-    my $in_sec  = 0;
     my $infence = 0;
     my $cur_heading = '';
     my @cur_body;
 
-    foreach my $line ( split( /\n/, $text ) ) {
-        if ( $line =~ /^##\s+Architecture\s+&\s+Codemap/ ) {
-            $in_sec = 1;
-            next;
-        }
-        if ( $in_sec && $line =~ /^##\s+/ && !$infence ) {
-            $in_sec = 0;
-        }
-        next unless $in_sec;
-        next if $line =~ /^<!--\s*aapp-base:/ && !$infence;
+    my @lines = map { AAPP::Doc::bare($_) } AAPP::Doc::Plan->from_text( $text, '' )->section_lines('Architecture & Codemap');
+    foreach my $line (@lines) {
+        next if !$infence && index( $line, '<!--' ) == 0 && index( $line =~ s/^<!--\s*//r, 'aapp-base:' ) == 0;
 
-        if ( $line =~ /^````/ ) {
+        if ( substr( $line, 0, 4 ) eq '````' ) {
             if ($infence) {
                 $fences{$cur_heading} = join( "\n", @cur_body );
                 $infence = 0;
@@ -781,21 +744,24 @@ sub run
         my $idx_content = $plan_blobs->{":$staged"};
         next unless defined $idx_content && $idx_content ne '';
 
-        my $head_sec2 = _extract_plan_section( $head_content, 2 );
-        my $idx_sec2  = _extract_plan_section( $idx_content,  2 );
-        my $head_sec4 = _extract_plan_section( $head_content, 4 );
-        my $idx_sec4  = _extract_plan_section( $idx_content,  4 );
+        my $head_doc = AAPP::Doc::Plan->from_text( $head_content, '' );
+        my $idx_doc  = AAPP::Doc::Plan->from_text( $idx_content,  '' );
+        my $is_group = ( $head_doc->kind() // '' ) eq 'group' ? 1 : 0;
+        my $key2     = $is_group ? 'Shared Decisions' : 'Technical Blueprint';
+        my $head_sec2 = _section_text( $head_doc, $key2 );
+        my $idx_sec2  = _section_text( $idx_doc,  $key2 );
+        my $head_sec4 = _section_text( $head_doc, 'Blast Radius' );
+        my $idx_sec4  = _section_text( $idx_doc,  'Blast Radius' );
 
         # The Decisions lines this commit adds to a group plan's own ledger (P-130)
-        my $is_group = $head_content =~ /^#\s+.*?Group\s+Plan/m ? 1 : 0;
-        my %h_lines  = map { $_ => 1 } split( /\r?\n/, $head_content );
-        my @added_d  = $is_group ? grep { !$h_lines{$_} && /^- \*\*D[0-9]+\*\* / } split( /\r?\n/, $idx_content ) : ();
+        my %h_lines = map { $_ => 1 } map { AAPP::Doc::bare($_) } $head_doc->lines();
+        my @added_d = $is_group ? grep { !$h_lines{$_} && defined AAPP::Doc::Plan::decision_parse($_) } map { AAPP::Doc::bare($_) } $idx_doc->lines() : ();
 
         # A group plan's §2 changes with a Decisions line naming its heading
         my $sec2_ok = $head_sec2 eq $idx_sec2;
         if ( !$sec2_ok && $is_group ) {
-            my ($h2) = $idx_sec2 =~ /^## (?:[^0-9\n]*\s)?2\.\s*(.+?)\s*$/m;
-            $sec2_ok = defined $h2 && grep { /· § (?:2\.\s*)?\Q$h2\E ·/ } @added_d;
+            my $h2 = $key2;
+            $sec2_ok = grep { my $d = AAPP::Doc::Plan::decision_parse($_); ( AAPP::Doc::heading( '## ' . $d->{heading} ) )[1] eq $h2 } @added_d;
         }
         my $design_violation = '';
         if ( !$sec2_ok ) {

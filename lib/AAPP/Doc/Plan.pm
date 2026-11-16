@@ -1119,6 +1119,45 @@ sub deviation_render
     return "- **DEV-$d->{n}** $d->{date} · " . ( $d->{path} ne '' ? "`$d->{path}` · " : '' ) . $d->{why};
 }
 
+# Usage     : my $r = owner_record_parse('- R5 2026-11-01 · `lib/x.pm` · why (by P-12, landed `abc1234`)')
+# Purpose   : An owner's record of a landed amendment under its '### Amendments'.
+# Returns   : { n, date, path, summary, requester, sha }, or undef for any other line.
+sub owner_record_parse
+{
+    my ($line) = @_;
+    my $bare = AAPP::Doc::bare($line);
+    return if substr( $bare, 0, 3 ) ne '- R';
+    my $space = index( $bare, ' ', 3 );
+    return if $space < 4;
+    my $n = substr( $bare, 3, $space - 3 );
+    return if $n =~ /[^0-9]/;
+    my @parts = split( / · /, substr( $bare, $space + 1 ), 3 );
+    return if @parts < 3 || $parts[0] =~ /\s/ || substr( $parts[1], 0, 1 ) ne '`' || substr( $parts[1], -1 ) ne '`';
+    my $by = rindex( $parts[2], ' (by ' );
+    return if $by < 0 || substr( $parts[2], -2 ) ne '`)';
+    my $tail = substr( $parts[2], $by + 5, -1 );
+    my $comma = index( $tail, ', landed `' );
+    return if $comma < 0;
+    my ( $req, $sha ) = ( substr( $tail, 0, $comma ), substr( $tail, $comma + 10, -1 ) );
+    return if substr( $req, 0, 2 ) ne 'P-' || substr( $req, 2 ) =~ /[^0-9]/ || $sha eq '' || $sha =~ /[^0-9a-fA-F]/;
+    return { n => $n + 0, date => $parts[0], path => substr( $parts[1], 1, -1 ), summary => substr( $parts[2], 0, $by ), requester => $req, sha => $sha };
+}
+
+# Usage     : my $r = owner_target_parse('- [x] `lib/x.pm` -> R5 (by P-12)')
+# Purpose   : An owner's Target Files line for a landed amendment: ticked, its why 'R<n> (by P-<id>)'.
+# Returns   : { path, n, requester }, or undef for any other line.
+sub owner_target_parse
+{
+    my ($line) = @_;
+    my $e = target_parse($line) // return;
+    return if !$e->{done} || substr( $e->{why}, 0, 1 ) ne 'R' || substr( $e->{why}, -1 ) ne ')';
+    my $by = index( $e->{why}, ' (by P-' );
+    return if $by < 2;
+    my ( $n, $req ) = ( substr( $e->{why}, 1, $by - 1 ), substr( $e->{why}, $by + 5, -1 ) );
+    return if $n =~ /[^0-9]/ || substr( $req, 2 ) eq '' || substr( $req, 2 ) =~ /[^0-9]/;
+    return { path => $e->{path}, n => $n + 0, requester => $req };
+}
+
 # Usage     : my @commits = commits_parse('`8e6e9dc1` (feature/x), `ab71` (plan/y)')
 # Purpose   : The Commits (or Base) field's list: each '`sha` (branch)' entry, by its ', ' separators;
 #             'none' is empty; quoted says whether the hash was backticked.
