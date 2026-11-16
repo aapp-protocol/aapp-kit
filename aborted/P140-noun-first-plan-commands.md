@@ -4,8 +4,6 @@
 * **Changelog:** Changed: plan commands move under `aapp plan` (`aapp plan draft`, `aapp plan refine`, `aapp plan freeze`, …) and issue-ledger edits under `aapp issue refine`; the old top-level verbs are removed
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The umbrella CHANGELOG.md entry for what the whole group delivers; members keep their own entries.
-     The group's `done` writes it with the ARCHITECTURE.md commit. -->
 * **Status:** ❌ Aborted
 * **Aborted:** 2026-10-28 | **Reason:** Absorbed into group P-111
 * **Base:** none

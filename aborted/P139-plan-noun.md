@@ -5,9 +5,6 @@
 * **Changelog:** Changed: every plan command moves under `aapp plan` (`plan draft`, `plan freeze`, `plan start`, `plan done`, `plan status`, …), and `refine`'s plan forms become one word per action (`plan commit`, `plan rename`, `plan block`, …)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ❌ Aborted
 * **Aborted:** 2026-10-28 | **Reason:** Group P-140 aborted: Absorbed into group P-111
 * **Base:** none

@@ -5,13 +5,6 @@
 * **Changelog:** Changed: Noun First Plan Commands Amendments
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- A group's amendments member (P-101): drafted with its group, started by the group's `start`, archived
-     last. It is the log of what development finds: members request (`aapp refine <id> request`, a file
-     `for` its owner plan), an approver grants (`approve` / `refuse`), and the requesting member makes the
-     change in one commit (`aapp commit "<msg>" amendment <n>`, P-129): it lands at once when another plan
-     owns it, and that plan records it under `### Amendments`. A member's `done` closes its requests.
-     Corrections of the group's text go into the group plan with a line under `## Decisions`
-     (`aapp refine <id> decision`). Only verbs write the three sections at the end. -->
 * **Status:** ❌ Aborted
 * **Aborted:** 2026-10-28 | **Reason:** Group P-140 aborted: Absorbed into group P-111
 * **Base:** none

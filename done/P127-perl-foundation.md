@@ -5,9 +5,6 @@
 * **Changelog:** Added: Perl 5.26+ foundation modules (`AAPP::Constants`, `AAPP::Paths`, `AAPP::Config`, `AAPP::Logger`, `AAPP::Runner`) with declared return numbers, signal and crash handling, and an optional log file (`aapp.perlLogFile`) (P-127)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `6cd81b1` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P127 (plan/P127-perl-foundation)

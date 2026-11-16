@@ -5,9 +5,6 @@
 * **Changelog:** Changed: Every git call of the kit goes through one module, `AAPP::Git`; the `aapp` entry is Perl; `aapp refine` and `aapp matrix` are gone (their successor words are in `aapp help`)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `c9bed988` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P160 (plan/P160-git-module)

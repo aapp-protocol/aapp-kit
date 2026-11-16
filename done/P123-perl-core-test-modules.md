@@ -5,9 +5,6 @@
 * **Changelog:** Changed: the core test suites run as Perl test files (`t/core/*.t`) under `AAPP::Tests`
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `cabcde9` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P123 (plan/P123-perl-core-test-modules)

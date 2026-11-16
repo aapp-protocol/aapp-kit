@@ -5,9 +5,6 @@
 * **Changelog:** Changed: the issue lane's mini plan lives in `AAPP::MiniPlan`, one module for every mini plan and its worktree, several open at once
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `c8ba698` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P150 (plan/P150-miniplan-module)

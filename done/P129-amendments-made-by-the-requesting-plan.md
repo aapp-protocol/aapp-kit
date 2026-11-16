@@ -5,9 +5,6 @@
 * **Changelog:** Changed: an approved amendment is made by the member that requested it, in one commit recorded in the plan that owns the logic, archived or not
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `a40820d` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P129 (plan/P129-amendments-made-by-the-requesting-plan)

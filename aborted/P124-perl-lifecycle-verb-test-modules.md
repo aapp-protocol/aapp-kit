@@ -5,9 +5,6 @@
 * **Changelog:** Changed: the read-only and plan lifecycle verb suites run as Perl test files (`t/verb/*.t`) under `AAPP::Tests`
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ❌ Aborted
 * **Aborted:** 2026-10-24 | **Reason:** redraft after the port: tests against Perl functions
 * **Base:** `e83d584` (feature/perl-port-of-the-kit)

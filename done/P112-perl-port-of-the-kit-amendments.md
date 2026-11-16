@@ -5,12 +5,6 @@
 * **Changelog:** Changed: Perl Port Of The Kit Amendments
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- A group's amendments member (P-101): drafted with its group, started by the group's `start`, archived
-     last. It takes what development finds: members request (`aapp refine <id> request`), an approver grants
-     (`approve` / `refuse`), it implements and lands on the feature branch (`aapp commit … land`), members
-     rebase. Its Target Files grow only by approved requests. Corrections of the group's text go into the
-     group plan with a line under `## Decisions` (`aapp refine <id> decision`). Only verbs write the three
-     sections at the end. -->
 * **Status:** ✅ Done
 * **Base:** `fa3a42e` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P112 (plan/P112-perl-port-of-the-kit-amendments)

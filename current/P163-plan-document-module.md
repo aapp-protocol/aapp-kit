@@ -5,9 +5,6 @@
 * **Changelog:** Changed: one module reads, writes and edits plan documents; sections are found by name, every line format is defined once
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ⚡ In Development
 * **Base:** `8e6e9dc1` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P163 (plan/P163-plan-document-module)

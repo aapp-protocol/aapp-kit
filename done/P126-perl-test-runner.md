@@ -5,9 +5,6 @@
 * **Changelog:** Added: Perl 5.26+ test engine (`AAPP::Tests`) for the `t/` test files, with per-test fixture copies, a process-group watchdog, parallel workers and an end-of-run failure recap, run through `t/test-run` or `prove -l t/`
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `a40820d` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P126 (plan/P126-perl-test-runner)

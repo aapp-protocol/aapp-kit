@@ -5,9 +5,6 @@
 * **Changelog:** Added: modular Perl 5.26+ test harness (`AAPP::Tests`) with per-test fixture cloning, contract-driven discovery, parallel module workers and end-of-run failure recap (P-114)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ❌ Aborted
 * **Aborted:** 2026-10-20 | **Reason:** split into P-127, P-126, P-123, P-124 and P-125
 * **Base:** none

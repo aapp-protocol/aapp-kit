@@ -5,9 +5,6 @@
 * **Changelog:** Changed: one module, `AAPP::Rebase`, sets uncommitted work aside as a named stash pinned by a kit ref and rebases plan and fix branches onto their parent; hints name the kit command, never `git rebase --autostash`
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `ff35dbb` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P146 (plan/P146-rebase-onto-parent-with-a-named-stash)

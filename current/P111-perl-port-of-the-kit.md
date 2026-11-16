@@ -4,8 +4,6 @@
 * **Changelog:** Changed: port the kit runtime, hooks and test harness from bash to Perl 5.26+ with a single-pass workspace state model, decorative-only emojis and a built-in JSON engine
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The umbrella CHANGELOG.md entry for what the whole group delivers; members keep their own entries.
-     The group's `done` writes it with the ARCHITECTURE.md commit. -->
 * **Status:** ⚡ In Development
 * **Base:** `fa3a42e` (port/perl)
 * **Feature Branch:** feature/perl-port-of-the-kit

@@ -5,9 +5,6 @@
 * **Changelog:** Added: `aapp plan restore <id> [reason "<text>"] [group <group-id> | group none]` brings an aborted plan back to `.plans/current/` as Under Review, in its group, its issue Planned again
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `e22627b` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P145 (plan/P145-plan-restore)

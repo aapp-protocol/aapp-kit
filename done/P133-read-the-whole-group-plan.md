@@ -5,9 +5,6 @@
 * **Changelog:** Changed: a group member's start, its status line, the rules and the group template point agents to the whole group plan (goal, shared decisions, architecture) before work on a member
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `c13ee7a` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P133 (plan/P133-read-the-whole-group-plan)
