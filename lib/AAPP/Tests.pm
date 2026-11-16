@@ -1536,8 +1536,7 @@ sub read_text
 }
 
 # Usage     : write_text($file, $text)
-# Purpose   : Writes text to a file as UTF-8. A plan in a '.plans/current/' folder has its hash recorded,
-#             so the document write check names only kit writes (P-163, until its Task 3.3).
+# Purpose   : Writes text to a file as UTF-8 (a plan goes through plan_write, plan_hand_edit or plan_change).
 # Returns   : 1; dies when the file cannot be written.
 sub write_text
 {
@@ -1545,10 +1544,6 @@ sub write_text
     open( my $fh, '>:encoding(UTF-8)', $file ) or die "cannot write $file: $!\n";
     print {$fh} $text;
     close($fh) or die "cannot write $file: $!\n";
-    if ( index( $file, '.plans/current/' ) >= 0 && substr( $file, -3 ) eq '.md' ) {
-        require AAPP::Doc;
-        AAPP::Doc::record_text($file);
-    }
     return 1;
 }
 

@@ -635,7 +635,11 @@ sub plans_commit
     $self->ok_cmd( @git, 'add', sort keys %files );
     my $r   = $IN_PLANS_WORKTREE ? $self->in_dir( '.plans', sub { hook_call($self) } ) : hook_call($self);
     my $got = $r->{exit} == 0 ? 'PASS' : 'BLOCK';
-    $self->ok_cmd( @git, 'reset', '-q', '--hard', $base );
+    $self->ok_cmd( @git, 'reset', '-q', $base );
+    foreach my $file ( sort keys %files ) {
+        my $path = $IN_PLANS_WORKTREE ? ".plans/$file" : $file;
+        AAPP::Tests::plan_hand_edit( $path, $self->ok_cmd( @git, 'show', "$base:$file" )->{out} );
+    }
     $self->true_or_die( $got eq $want, "$label: want $want", "got $got\n" . join( "\n", grep {/❌|Violation/} split( /\n/, $r->{out} . $r->{err} ) ) );
     return $r;
 }
