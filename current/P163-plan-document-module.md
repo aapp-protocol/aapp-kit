@@ -156,7 +156,7 @@
 - [x] Task 1.5: `aapp test file <name>…`: only the named files (a core file when named), never the whole core (§2.4a); contract lines in `lib/docs/verbs/test.md`, tests in `t/verb/test.t`; the `CHEATSHEET.md` row.
 
 ### Phase 2: Callers
-- [ ] Task 2.1: `AAPP::State` and `AAPP::Plan` plan accessors and writers onto the family.
+- [x] Task 2.1: `AAPP::State` and `AAPP::Plan` plan accessors and writers onto the family.
 - [ ] Task 2.2: Hooks (`PreCommit`, `PostRewrite`) onto the family; `_extract_plan_section` leaves.
 - [ ] Task 2.3: `AAPP::Review` (sections by name), `AAPP::GroupDocs`, `AAPP::MiniPlan`, `AAPP::Issue`, `AAPP::Pause`, `AAPP::Adoption`.
 - [ ] Task 2.4: The plan runners, the issue runners, `Commit`, `Offline`, `Status`, `Release`, `Review/Flag`.
@@ -323,6 +323,7 @@
 * **2026-11-16:** The title decides the kind (plan, group plan, issue fix, amendment); mini plan field definitions; the block order check on the plan kind only.
 * **2026-11-16:** Line classes defined (kit field, custom field, stray line, section heading, prose); a stray line fails, the protocol block opens with its START marker; `aborted/` plans cleaned and read too.
 * **2026-11-16:** Task 1.1: 181 plan-text functions in 41 modules; outside Target Files only `Config.pm`'s Status line (R255). The State, Plan, Review, MiniPlan and Config accessors keep their names and call `AAPP::Doc::Plan`; only the text handling moves. Full run before Phase 2: 1008 tests, 228.4 s wall, 587.8 s CPU.
+* **2026-11-16:** Task 2.1: State reads plans through a per-process view of `AAPP::Doc::Plan` (no document kept), Plan.pm writes through `plan_edit`, Config's Status line through the family (R255). Fixtures corrected, assertions unchanged: P-3 in `t/actions/E0.pm` names its §3 by its default name; a plan's own requests in `t/verb/commit.t` sit under §4, where `plan amend` writes them; `aapp_lib.t` calls `plan_section` by name. Lines are cut by `index` (a lookbehind split cost 2.3 ms per large plan).
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
