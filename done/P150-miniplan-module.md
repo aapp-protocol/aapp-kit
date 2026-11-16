@@ -122,10 +122,14 @@ Several mini plans may be open together, each with its own worktree: one issue f
 - [ ] `lib/AAPP/Runner/Plan/Status.pm` -> Mini plan checks through the module.
 - [ ] `lib/AAPP/Runner/Plan/ConflictFree.pm` -> Mini plan checks through the module.
 - [ ] `lib/AAPP/Runner/Plan/Abort.pm` -> Mini plan checks through the module.
+- [x] `lib/docs/core/miniplan.md` -> R233 (by P-125)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/cmd_issue.sh` -> The bash issue lane stays until P-122.
 - [ ] `tests/verbs/` -> The issue suites pass unchanged.
+
+### Amendments
+- R233 2026-11-16 · `lib/docs/core/miniplan.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
 
 ---
 

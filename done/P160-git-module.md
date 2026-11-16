@@ -300,6 +300,15 @@
 - [ ] `t/core/config.t` -> Its git-read checks call `AAPP::Git`.
 - [ ] `lib/docs/core/paths.md` -> Accessor lines follow `AAPP::Git`.
 - [ ] `lib/docs/core/config.md` -> Git-read lines follow `AAPP::Git`.
+- [x] `t/core/install.t` -> R213 (by P-125)
+- [x] `lib/AAPP/Hooks/PreCommitDevelop.pm` -> R215 (by P-125)
+- [x] `lib/docs/core/config.md` -> R221 (by P-125)
+- [x] `lib/docs/core/event_telemetry.md` -> R223 (by P-125)
+- [x] `lib/docs/core/git_calls.md` -> R224 (by P-125)
+- [x] `lib/docs/core/git.md` -> R225 (by P-125)
+- [x] `lib/docs/core/hooks.md` -> R227 (by P-125)
+- [x] `lib/docs/core/paths.md` -> R237 (by P-125)
+- [x] `lib/docs/core/pre-commit.md` -> R242 (by P-125)
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
@@ -324,6 +333,15 @@
 - **DEV-4** 2026-11-14 · `t/core/integrate.t` · Tests that sourced bash call the Perl functions instead of leaving: the suite checks (issue.queue health, issue.branch issue_branch_of, offline lib), integrate.t's lock checks (AAPP::Paths locks) and issue_ledger.t's writer checks (AAPP::Issue, AAPP::Plan); coverage and contract names stay
 - **DEV-5** 2026-11-14 · `lib/AAPP/Paths.pm` · Accessors that start no git stay: Paths git_dir_of, branch_of, buffer_path, exclude_path, current_branch (read the .git files), State branch_ref and dev_branch (kit policy on Git::Refs), Config git_get and git_get_all (Config's view of Git::Config's list, carrying override and set/add/unset); what started git or duplicated the family moved
 - **DEV-6** 2026-11-14 · `lib/AAPP/Tests.pm` · The Perl test engine puts the folder of the perl running the tests first on the sandbox PATH, so tests skip a version manager's shim (plenv: dozens of processes per perl start); shipped files keep #!/usr/bin/env perl; tests/test_helpers.sh is not a target, so the bash suites keep the shim until P-125
+- R213 2026-11-16 · `t/core/install.t` · test_test_verb_runs_a_named_suite asserts bash test summary output after P-125 switches aapp test to Perl (by P-125, landed `8e6e9dc1`)
+- R215 2026-11-16 · `lib/AAPP/Hooks/PreCommitDevelop.pm` · F2: point PreCommitDevelop from deleted tests/verb_contracts_test.sh and tests/verbs/ to t/core/verb_contracts.t and t/verb/ (by P-125, landed `8e6e9dc1`)
+- R221 2026-11-16 · `lib/docs/core/config.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
+- R223 2026-11-16 · `lib/docs/core/event_telemetry.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
+- R224 2026-11-16 · `lib/docs/core/git_calls.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
+- R225 2026-11-16 · `lib/docs/core/git.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
+- R227 2026-11-16 · `lib/docs/core/hooks.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
+- R237 2026-11-16 · `lib/docs/core/paths.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
+- R242 2026-11-16 · `lib/docs/core/pre-commit.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
 
 ---
 

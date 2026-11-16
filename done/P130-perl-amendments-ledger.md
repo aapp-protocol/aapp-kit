@@ -244,6 +244,8 @@ The amendment words of the bash `refine` (`request`, `approve`, `refuse`, `decis
 - [x] `t/core/integrate.t` -> R141 (by P-130)
 - [x] `lib/docs/core/test_repo.md` -> R142 (by P-130)
 - [x] `lib/docs/verbs/draft.md` -> R143 (by P-130)
+- [x] `lib/docs/core/output_json.md` -> R235 (by P-125)
+- [x] `lib/docs/core/write-guard.md` -> R249 (by P-125)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/cmd_commit.sh` -> Its bash amendment functions stay unused until P-122 removes them.
@@ -262,6 +264,8 @@ The amendment words of the bash `refine` (`request`, `approve`, `refuse`, `decis
 - R141 2026-11-11 · `t/core/integrate.t` · the group done fixture drops its amendments member step (P-130) (by P-130, landed `3590970`)
 - R142 2026-11-11 · `lib/docs/core/test_repo.md` · test_repo contract: 36 seeded plans, groups carry their ledger (P-130) (by P-130, landed `3590970`)
 - R143 2026-11-11 · `lib/docs/verbs/draft.md` · draft contract: the strict-mode join test line (P-130) (by P-130, landed `3590970`)
+- R235 2026-11-16 · `lib/docs/core/output_json.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
+- R249 2026-11-16 · `lib/docs/core/write-guard.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
 
 ---
 

@@ -8,11 +8,11 @@
 <!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
      from the title; reword it and pick the section while refining. `aapp commit` writes it into
      CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `ab714143` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P125 (plan/P125-perl-remaining-verb-tests-and-switch)
 * **Group:** P-111
-* **Commits:** `274e10a0` (plan/P125-perl-remaining-verb-tests-and-switch), `524bd5c2` (plan/P125-perl-remaining-verb-tests-and-switch), `77e4505c` (plan/P125-perl-remaining-verb-tests-and-switch), `52944970` (plan/P125-perl-remaining-verb-tests-and-switch), `4eada4c2` (plan/P125-perl-remaining-verb-tests-and-switch), `6392e0ea` (plan/P125-perl-remaining-verb-tests-and-switch), `b677bf71` (plan/P125-perl-remaining-verb-tests-and-switch), `5e77680e` (plan/P125-perl-remaining-verb-tests-and-switch), `95d251a2` (plan/P125-perl-remaining-verb-tests-and-switch), `1e0c66b1` (plan/P125-perl-remaining-verb-tests-and-switch), `2dc43161` (plan/P125-perl-remaining-verb-tests-and-switch), `ec3290ac` (plan/P125-perl-remaining-verb-tests-and-switch), `9e63c293` (plan/P125-perl-remaining-verb-tests-and-switch), `3b559339` (plan/P125-perl-remaining-verb-tests-and-switch)
+* **Commits:** `8e6e9dc1` (feature/perl-port-of-the-kit)
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -163,10 +163,44 @@
 - [ ] `DELETE` -> `tests/verb_contracts_test.sh` -> Replaced by `t/core/verb_contracts.t`.
 - [ ] `DELETE` -> `tests/test_helpers.sh` -> No bash suite left.
 - [ ] `DELETE` -> `t/test-run` -> `aapp test` runs the test engine.
+- [x] `CONTRIBUTING.md` -> R216 (by P-125)
+- [x] `lib/docs/core/aapp_lib.md` -> R218 (by P-125)
+- [x] `lib/docs/core/adoption.md` -> R219 (by P-125)
+- [x] `lib/docs/core/ai_attribution.md` -> R220 (by P-125)
+- [x] `lib/docs/core/doc_links.md` -> R222 (by P-125)
+- [x] `lib/docs/core/group_docs.md` -> R226 (by P-125)
+- [x] `lib/docs/core/issue_id.md` -> R230 (by P-125)
+- [x] `lib/docs/core/kit_release_hook.md` -> R232 (by P-125)
+- [x] `lib/docs/core/notes.md` -> R234 (by P-125)
+- [x] `lib/docs/core/plan_resolver.md` -> R239 (by P-125)
+- [x] `lib/docs/core/plan_states.md` -> R240 (by P-125)
+- [x] `lib/docs/core/plugin_protocol.md` -> R241 (by P-125)
+- [x] `lib/docs/core/release.md` -> R244 (by P-125)
+- [x] `lib/docs/core/sync.md` -> R245 (by P-125)
+- [x] `lib/docs/core/template_sync.md` -> R246 (by P-125)
+- [x] `lib/docs/core/worktree_hooks.md` -> R248 (by P-125)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Git.pm` -> With `lib/AAPP/Git/*.pm`: a missing git operation is a request to the group (`aapp plan amend group P-111 request "<why>" file <path>`).
 - [ ] `templates/aapp-pre-commit` -> Hook templates stay untouched.
+
+### Amendments
+- R216 2026-11-16 · `CONTRIBUTING.md` · F3: replace deleted t/test-run reference with aapp test in CONTRIBUTING.md (by P-125, landed `8e6e9dc1`)
+- R218 2026-11-16 · `lib/docs/core/aapp_lib.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
+- R219 2026-11-16 · `lib/docs/core/adoption.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
+- R220 2026-11-16 · `lib/docs/core/ai_attribution.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
+- R222 2026-11-16 · `lib/docs/core/doc_links.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
+- R226 2026-11-16 · `lib/docs/core/group_docs.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
+- R230 2026-11-16 · `lib/docs/core/issue_id.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
+- R232 2026-11-16 · `lib/docs/core/kit_release_hook.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
+- R234 2026-11-16 · `lib/docs/core/notes.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
+- R239 2026-11-16 · `lib/docs/core/plan_resolver.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
+- R240 2026-11-16 · `lib/docs/core/plan_states.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
+- R241 2026-11-16 · `lib/docs/core/plugin_protocol.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
+- R244 2026-11-16 · `lib/docs/core/release.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
+- R245 2026-11-16 · `lib/docs/core/sync.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
+- R246 2026-11-16 · `lib/docs/core/template_sync.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
+- R248 2026-11-16 · `lib/docs/core/worktree_hooks.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
 
 ---
 
@@ -179,6 +213,7 @@
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-16:** Plan implementation completed and archived to done/.
 * **2026-11-15:** Phase 4 verified: `./aapp test strict quiet` passed `76/76` files (`990/990` tests) in `223.3s wall, 561.4s cpu` (`315.79s user, 247.08s sys`), `44,936` `execve` 4..217) vs P-134 (`189.9k` total) and P-160 (`48.4k` total); `R213` updated `t/core/install.t` (`b74c4de0`); `#234` logged for `PreCommit` lazy-loading; remaining pre-existing `t/` hook/git runs belong to `P-159`.
 * **2026-11-15:** Hook spike (Task 1.2) kept: `t/core/pre-commit.t` (38/38) under `strace` dropped from `26.1s wall / 18.5s cpu` (`8.80s user`, 2,066 forks) to `23.7s wall / 16.2s cpu` (`5.93s user`, 2,092 forks; `-33%` user CPU, `11.2s wall / 11.6s cpu` un-traced).
 * **2026-11-15:** Plan frozen and activated into ⚡ In Development via freeze-start.

@@ -209,6 +209,8 @@ Pickup actions emit `pre-pickup` and `post-pickup` events with command telemetry
 - [x] `t/core/template_sync.t` -> R122 (by P-142)
 - [x] `templates/AGENTS.md` -> R123 (by P-142)
 - [x] `docs/reference/09-event-telemetry.md` -> R166 (by P-121)
+- [x] `lib/docs/core/pickup.md` -> R238 (by P-125)
+- [x] `lib/docs/verbs/pickup.md` -> R252 (by P-125)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/*.sh` -> Bash kit legacy commands retire with P-122; not changed here.
@@ -220,6 +222,8 @@ Pickup actions emit `pre-pickup` and `post-pickup` events with command telemetry
 - R122 2026-11-05 · `t/core/template_sync.t` · match onboarding item in 4-field format (by P-142, landed `7175d68`)
 - R123 2026-11-05 · `templates/AGENTS.md` · pickup CLI reference in templates/AGENTS.md (by P-142, landed `7175d68`)
 - R166 2026-11-12 · `docs/reference/09-event-telemetry.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) (by P-121, landed `c8963ae`)
+- R238 2026-11-16 · `lib/docs/core/pickup.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
+- R252 2026-11-16 · `lib/docs/verbs/pickup.md` · F3: update Run line from t/test-run to aapp test (by P-125, landed `8e6e9dc1`)
 
 ---
 

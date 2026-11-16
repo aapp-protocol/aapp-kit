@@ -200,6 +200,8 @@ The runners and the shared modules `AAPP::Sync`, `AAPP::Hook`, `AAPP::Pause` go 
 - [x] `docs/reference/13-planning-health-engine.md` -> R167 (by P-121)
 - [x] `lib/AAPP/Runner/Pause/Status.pm` -> R177 (by P-121)
 - [x] `lib/AAPP/Runner/Pause/Resume.pm` -> R178 (by P-121)
+- [x] `lib/docs/core/install.md` -> R228 (by P-125)
+- [x] `lib/docs/verbs/pause.md` -> R251 (by P-125)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 *(None — contracts and tests change only by amendment requests in P-111's ledger.)*
@@ -219,6 +221,8 @@ The runners and the shared modules `AAPP::Sync`, `AAPP::Hook`, `AAPP::Pause` go 
 - R167 2026-11-12 · `docs/reference/13-planning-health-engine.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) (by P-121, landed `c8963ae`)
 - R177 2026-11-12 · `lib/AAPP/Runner/Pause/Status.pm` · pause CLI: pause becomes a noun with the words status and resume, each its own runner (P-121) (by P-121, landed `c8963ae`)
 - R178 2026-11-12 · `lib/AAPP/Runner/Pause/Resume.pm` · pause CLI: pause becomes a noun with the words status and resume, each its own runner (P-121) (by P-121, landed `c8963ae`)
+- R228 2026-11-16 · `lib/docs/core/install.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
+- R251 2026-11-16 · `lib/docs/verbs/pause.md` · F3: update Run line from t/test-run to aapp test (by P-125, landed `8e6e9dc1`)
 
 ---
 

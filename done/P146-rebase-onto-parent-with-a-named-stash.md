@@ -160,6 +160,7 @@ Written against the module by later members:
 - [x] `lib/AAPP/Runner/Issue/Close.pm` -> R96 (by P-146)
 - [x] `tests/verbs/issue.sh` -> R97 (by P-146)
 - [x] `tests/verbs/plan.abort.sh` -> R98 (by P-146)
+- [x] `lib/docs/core/rebase.md` -> R243 (by P-125)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/*.sh` -> The bash sites retire with P-122; not changed here.
@@ -169,6 +170,7 @@ Written against the module by later members:
 - R96 2026-11-03 · `lib/AAPP/Runner/Issue/Close.pm` · close again finishes a kept hotfix put-back (by P-146, landed `96ee51b`)
 - R97 2026-11-03 · `tests/verbs/issue.sh` · hotfix set-aside checks the kept ref, not the buffer (by P-146, landed `96ee51b`)
 - R98 2026-11-03 · `tests/verbs/plan.abort.sh` · abort keeps the hotfix stash and its ref (by P-146, landed `96ee51b`)
+- R243 2026-11-16 · `lib/docs/core/rebase.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
 
 ---
 

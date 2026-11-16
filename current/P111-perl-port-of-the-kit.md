@@ -79,12 +79,13 @@ Design & measurements: `.plans/pickup/perl-port-rfc.md` (settled 2026-10-19) and
 25. **P-134** (`P134-perl-lifecycle-verb-tests.md`): lifecycle verb checks (`plan`, `status`, `draft`, `tdd`, `freeze`, `freeze-start`, `active`, `start`, `done`, `abort`, `conflict-check`, `conflict-free`) in `t/verb/plan.t` and `t/verb/plan/*.t` over the prepared repository; the other plan words go to P-125.
 26. **P-160** (`P160-git-module.md`): `AAPP::Git`, the only code that runs git, accessors and bash included: one exported sub per operation, every module imports what it uses; every decision takes text and paths; git contract tests in `t/core/git.t`; the bash kit leaves (`aapp` entry in Perl, `lib/*.sh`, `refine`, `matrix`).
 27. **P-125** (`P125-perl-remaining-verb-tests-and-switch.md`): every unported test in the reshaped form (kit logic in-process, git contract, a few end-to-end flows), the ten plan words and P-130's checks included; `aapp test` switches to `AAPP::Tests`; bash suites removed.
-28. **P-147** (`P147-perl-port-leftover-cleanup.md`): the port's leftover list: the plan board leaves code and templates, messages name `refine`'s successor words, the moved verbs' contracts merge into `plan.md`; after P-125, before P-122.
-29. **P-149** (`P149-ledger-status-by-name.md`): an issue row's status read from its Status cell by name, a work-queue line done only when ticked; one accessor each in `AAPP::State` (#218).
-30. **P-122** (`P122-remove-bash-clean-break.md`): the log key becomes `aapp.logFile`; the user docs state the Perl 5.26+ runtime.
-31. **P-153** (`P153-group-noun-and-architecture-spec.md`): establish the first-class `aapp group` noun, Member Execution Pipeline board, chapter-based `GroupDoc` parser/writer, and architectural specification projection delimiter (`<!-- AAPP-GROUP-SPEC:END -->`).
-32. **P-156** (`P156-cli-grammar-standardization.md`): unify kit-wide CLI grammar with strict free-text-last parsing and action-target consistency, separating `issue abort` from `withdraw` and introducing `pause hold`.
-33. **P-137** (`P137-perl-port-documentation-and-manuals.md`): comprehensive user documentation overhaul (`README.md`, `MANUAL.md`, `CHEATSHEET.md`) documenting the pure Perl 5.26+ runtime with noun-first CLI.
+28. **P-163** (`P163-plan-document-module.md`): `AAPP::PlanDoc`, the one module that reads, writes and edits plan documents: sections by name, every line format defined once, a source scan keeps it the only way; after P-125.
+29. **P-147** (`P147-perl-port-leftover-cleanup.md`): the port's leftover list: the plan board leaves code and templates, messages name `refine`'s successor words, the moved verbs' contracts merge into `plan.md`; after P-125, before P-122.
+30. **P-149** (`P149-ledger-status-by-name.md`): an issue row's status read from its Status cell by name, a work-queue line done only when ticked; one accessor each in `AAPP::State` (#218).
+31. **P-122** (`P122-remove-bash-clean-break.md`): the log key becomes `aapp.logFile`; the user docs state the Perl 5.26+ runtime.
+32. **P-153** (`P153-group-noun-and-architecture-spec.md`): establish the first-class `aapp group` noun, Member Execution Pipeline board, chapter-based `GroupDoc` parser/writer, and architectural specification projection delimiter (`<!-- AAPP-GROUP-SPEC:END -->`).
+33. **P-156** (`P156-cli-grammar-standardization.md`): unify kit-wide CLI grammar with strict free-text-last parsing and action-target consistency, separating `issue abort` from `withdraw` and introducing `pause hold`.
+34. **P-137** (`P137-perl-port-documentation-and-manuals.md`): comprehensive user documentation overhaul (`README.md`, `MANUAL.md`, `CHEATSHEET.md`) documenting the pure Perl 5.26+ runtime with noun-first CLI.
 
 ## Architecture & Codemap
 *Every changed section of `ARCHITECTURE.md` and `.agents/CODEMAP.md`, written out whole in a ```` fence, under the exact heading it has (or will have) in the file. Members do not edit these files; read the sections here as the target architecture. At the group's `done` a section replaces the file's section with the same heading, or is added at the end. `aapp refine` records a base line above each fence: `done` refuses a section the file changed meanwhile. Write `No changes.` under a file that keeps its content.*
@@ -553,46 +554,46 @@ Each daily verb's behaviour is specified once, at `lib/docs/verbs/<verb>.md` (In
 - **R210** 2026-11-14 · P-160 · § ## ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · P-160: add AAPP::Git and lib/AAPP/Git/*.pm (subs per git action, ($rc, $value), dies outside list context; contract lib/docs/core/git.md, tests t/core/git/*.t); Paths resolves through AAPP::Git::repo_paths and starts no git; Config reads AAPP::Git::Config's list; State asks Git::Refs and Git::Worktree; Rebase works through Git::Tree; drop matrix from the plan words — applied
 - **R211** 2026-11-14 · P-160 · § ## 🔒 3. Enforcement Engines & Hook Templates (`templates/`) · P-160: add a line for the hook wrappers templates/pre-commit, commit-msg, post-commit, post-rewrite: each finds its AAPP hook beside it (or the main checkout's .githooks, or ./.githooks) with no process and no git, then runs it — applied
 - **R212** 2026-11-14 · P-160 · § ## ⚙️ 2. Operational Modules & Command Libraries (`lib/`) · P-160: drop `matrix` from the plan words in the Plan Lifecycle entry (missed in D34) — applied
-- **R213** 2026-11-15 · P-125 · `t/core/install.t` · test_test_verb_runs_a_named_suite asserts bash test summary output after P-125 switches aapp test to Perl · for P-160 — committed
+- **R213** 2026-11-15 · P-125 · `t/core/install.t` · test_test_verb_runs_a_named_suite asserts bash test summary output after P-125 switches aapp test to Perl · for P-160 — closed · landed `8e6e9dc1`
 - **R214** 2026-11-15 · P-125 · § Architecture & Codemap · F3: add P-125 Architecture & Codemap entry replacing bash harness and t/test-run references — applied
-- **R215** 2026-11-15 · P-125 · `lib/AAPP/Hooks/PreCommitDevelop.pm` · F2: point PreCommitDevelop from deleted tests/verb_contracts_test.sh and tests/verbs/ to t/core/verb_contracts.t and t/verb/ · for P-160 — committed
-- **R216** 2026-11-15 · P-125 · `CONTRIBUTING.md` · F3: replace deleted t/test-run reference with aapp test in CONTRIBUTING.md — committed
-- **R217** 2026-11-15 · P-125 · `.agents/skills/aapp-tdd/SKILL.md` · F3: replace deleted tests/verbs/ reference with t/verb/ in aapp-tdd skill — approved (Lorand Veres)
-- **R218** 2026-11-15 · P-125 · `lib/docs/core/aapp_lib.md` · F3: replace deleted t/test-run Run: line with aapp test — committed
-- **R219** 2026-11-15 · P-125 · `lib/docs/core/adoption.md` · F3: replace deleted t/test-run Run: line with aapp test — committed
-- **R220** 2026-11-15 · P-125 · `lib/docs/core/ai_attribution.md` · F3: replace deleted t/test-run Run: line with aapp test — committed
-- **R221** 2026-11-15 · P-125 · `lib/docs/core/config.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-160 — committed
-- **R222** 2026-11-15 · P-125 · `lib/docs/core/doc_links.md` · F3: replace deleted t/test-run Run: line with aapp test — committed
-- **R223** 2026-11-15 · P-125 · `lib/docs/core/event_telemetry.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-160 — committed
-- **R224** 2026-11-15 · P-125 · `lib/docs/core/git_calls.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-160 — committed
-- **R225** 2026-11-15 · P-125 · `lib/docs/core/git.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-160 — committed
-- **R226** 2026-11-15 · P-125 · `lib/docs/core/group_docs.md` · F3: replace deleted t/test-run Run: line with aapp test — committed
-- **R227** 2026-11-15 · P-125 · `lib/docs/core/hooks.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-160 — committed
-- **R228** 2026-11-15 · P-125 · `lib/docs/core/install.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-121 — committed
-- **R229** 2026-11-15 · P-125 · `lib/docs/core/integrate.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-147 — committed
-- **R230** 2026-11-15 · P-125 · `lib/docs/core/issue_id.md` · F3: replace deleted t/test-run Run: line with aapp test — committed
-- **R231** 2026-11-15 · P-125 · `lib/docs/core/issue_ledger.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-149 — committed
-- **R232** 2026-11-15 · P-125 · `lib/docs/core/kit_release_hook.md` · F3: replace deleted t/test-run Run: line with aapp test — committed
-- **R233** 2026-11-15 · P-125 · `lib/docs/core/miniplan.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-150 — committed
-- **R234** 2026-11-15 · P-125 · `lib/docs/core/notes.md` · F3: replace deleted t/test-run Run: line with aapp test — committed
-- **R235** 2026-11-15 · P-125 · `lib/docs/core/output_json.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-130 — committed
-- **R236** 2026-11-15 · P-125 · `lib/docs/core/output.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-126 — committed
-- **R237** 2026-11-15 · P-125 · `lib/docs/core/paths.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-160 — committed
-- **R238** 2026-11-15 · P-125 · `lib/docs/core/pickup.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-142 — committed
-- **R239** 2026-11-15 · P-125 · `lib/docs/core/plan_resolver.md` · F3: replace deleted t/test-run Run: line with aapp test — committed
-- **R240** 2026-11-15 · P-125 · `lib/docs/core/plan_states.md` · F3: replace deleted t/test-run Run: line with aapp test — committed
-- **R241** 2026-11-15 · P-125 · `lib/docs/core/plugin_protocol.md` · F3: replace deleted t/test-run Run: line with aapp test — committed
-- **R242** 2026-11-15 · P-125 · `lib/docs/core/pre-commit.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-160 — committed
-- **R243** 2026-11-15 · P-125 · `lib/docs/core/rebase.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-146 — committed
-- **R244** 2026-11-15 · P-125 · `lib/docs/core/release.md` · F3: replace deleted t/test-run Run: line with aapp test — committed
-- **R245** 2026-11-15 · P-125 · `lib/docs/core/sync.md` · F3: replace deleted t/test-run Run: line with aapp test — committed
-- **R246** 2026-11-15 · P-125 · `lib/docs/core/template_sync.md` · F3: replace deleted t/test-run Run: line with aapp test — committed
-- **R247** 2026-11-15 · P-125 · `lib/docs/core/test_repo.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-147 — committed
-- **R248** 2026-11-15 · P-125 · `lib/docs/core/worktree_hooks.md` · F3: replace deleted t/test-run Run: line with aapp test — committed
-- **R249** 2026-11-15 · P-125 · `lib/docs/core/write-guard.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-130 — committed
-- **R250** 2026-11-15 · P-125 · `lib/docs/verbs/review.md` · F3: update Run line from t/test-run to aapp test · for P-122 — committed
-- **R251** 2026-11-15 · P-125 · `lib/docs/verbs/pause.md` · F3: update Run line from t/test-run to aapp test · for P-121 — committed
-- **R252** 2026-11-15 · P-125 · `lib/docs/verbs/pickup.md` · F3: update Run line from t/test-run to aapp test · for P-142 — committed
+- **R215** 2026-11-15 · P-125 · `lib/AAPP/Hooks/PreCommitDevelop.pm` · F2: point PreCommitDevelop from deleted tests/verb_contracts_test.sh and tests/verbs/ to t/core/verb_contracts.t and t/verb/ · for P-160 — closed · landed `8e6e9dc1`
+- **R216** 2026-11-15 · P-125 · `CONTRIBUTING.md` · F3: replace deleted t/test-run reference with aapp test in CONTRIBUTING.md — closed · landed `8e6e9dc1`
+- **R217** 2026-11-15 · P-125 · `.agents/skills/aapp-tdd/SKILL.md` · F3: replace deleted tests/verbs/ reference with t/verb/ in aapp-tdd skill — closed · unused
+- **R218** 2026-11-15 · P-125 · `lib/docs/core/aapp_lib.md` · F3: replace deleted t/test-run Run: line with aapp test — closed · landed `8e6e9dc1`
+- **R219** 2026-11-15 · P-125 · `lib/docs/core/adoption.md` · F3: replace deleted t/test-run Run: line with aapp test — closed · landed `8e6e9dc1`
+- **R220** 2026-11-15 · P-125 · `lib/docs/core/ai_attribution.md` · F3: replace deleted t/test-run Run: line with aapp test — closed · landed `8e6e9dc1`
+- **R221** 2026-11-15 · P-125 · `lib/docs/core/config.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-160 — closed · landed `8e6e9dc1`
+- **R222** 2026-11-15 · P-125 · `lib/docs/core/doc_links.md` · F3: replace deleted t/test-run Run: line with aapp test — closed · landed `8e6e9dc1`
+- **R223** 2026-11-15 · P-125 · `lib/docs/core/event_telemetry.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-160 — closed · landed `8e6e9dc1`
+- **R224** 2026-11-15 · P-125 · `lib/docs/core/git_calls.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-160 — closed · landed `8e6e9dc1`
+- **R225** 2026-11-15 · P-125 · `lib/docs/core/git.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-160 — closed · landed `8e6e9dc1`
+- **R226** 2026-11-15 · P-125 · `lib/docs/core/group_docs.md` · F3: replace deleted t/test-run Run: line with aapp test — closed · landed `8e6e9dc1`
+- **R227** 2026-11-15 · P-125 · `lib/docs/core/hooks.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-160 — closed · landed `8e6e9dc1`
+- **R228** 2026-11-15 · P-125 · `lib/docs/core/install.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-121 — closed · landed `8e6e9dc1`
+- **R229** 2026-11-15 · P-125 · `lib/docs/core/integrate.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-147 — closed · landed `8e6e9dc1`
+- **R230** 2026-11-15 · P-125 · `lib/docs/core/issue_id.md` · F3: replace deleted t/test-run Run: line with aapp test — closed · landed `8e6e9dc1`
+- **R231** 2026-11-15 · P-125 · `lib/docs/core/issue_ledger.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-149 — closed · landed `8e6e9dc1`
+- **R232** 2026-11-15 · P-125 · `lib/docs/core/kit_release_hook.md` · F3: replace deleted t/test-run Run: line with aapp test — closed · landed `8e6e9dc1`
+- **R233** 2026-11-15 · P-125 · `lib/docs/core/miniplan.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-150 — closed · landed `8e6e9dc1`
+- **R234** 2026-11-15 · P-125 · `lib/docs/core/notes.md` · F3: replace deleted t/test-run Run: line with aapp test — closed · landed `8e6e9dc1`
+- **R235** 2026-11-15 · P-125 · `lib/docs/core/output_json.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-130 — closed · landed `8e6e9dc1`
+- **R236** 2026-11-15 · P-125 · `lib/docs/core/output.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-126 — closed · landed `8e6e9dc1`
+- **R237** 2026-11-15 · P-125 · `lib/docs/core/paths.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-160 — closed · landed `8e6e9dc1`
+- **R238** 2026-11-15 · P-125 · `lib/docs/core/pickup.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-142 — closed · landed `8e6e9dc1`
+- **R239** 2026-11-15 · P-125 · `lib/docs/core/plan_resolver.md` · F3: replace deleted t/test-run Run: line with aapp test — closed · landed `8e6e9dc1`
+- **R240** 2026-11-15 · P-125 · `lib/docs/core/plan_states.md` · F3: replace deleted t/test-run Run: line with aapp test — closed · landed `8e6e9dc1`
+- **R241** 2026-11-15 · P-125 · `lib/docs/core/plugin_protocol.md` · F3: replace deleted t/test-run Run: line with aapp test — closed · landed `8e6e9dc1`
+- **R242** 2026-11-15 · P-125 · `lib/docs/core/pre-commit.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-160 — closed · landed `8e6e9dc1`
+- **R243** 2026-11-15 · P-125 · `lib/docs/core/rebase.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-146 — closed · landed `8e6e9dc1`
+- **R244** 2026-11-15 · P-125 · `lib/docs/core/release.md` · F3: replace deleted t/test-run Run: line with aapp test — closed · landed `8e6e9dc1`
+- **R245** 2026-11-15 · P-125 · `lib/docs/core/sync.md` · F3: replace deleted t/test-run Run: line with aapp test — closed · landed `8e6e9dc1`
+- **R246** 2026-11-15 · P-125 · `lib/docs/core/template_sync.md` · F3: replace deleted t/test-run Run: line with aapp test — closed · landed `8e6e9dc1`
+- **R247** 2026-11-15 · P-125 · `lib/docs/core/test_repo.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-147 — closed · landed `8e6e9dc1`
+- **R248** 2026-11-15 · P-125 · `lib/docs/core/worktree_hooks.md` · F3: replace deleted t/test-run Run: line with aapp test — closed · landed `8e6e9dc1`
+- **R249** 2026-11-15 · P-125 · `lib/docs/core/write-guard.md` · F3: replace deleted t/test-run Run: line with aapp test · for P-130 — closed · landed `8e6e9dc1`
+- **R250** 2026-11-15 · P-125 · `lib/docs/verbs/review.md` · F3: update Run line from t/test-run to aapp test · for P-122 — closed · landed `8e6e9dc1`
+- **R251** 2026-11-15 · P-125 · `lib/docs/verbs/pause.md` · F3: update Run line from t/test-run to aapp test · for P-121 — closed · landed `8e6e9dc1`
+- **R252** 2026-11-15 · P-125 · `lib/docs/verbs/pickup.md` · F3: update Run line from t/test-run to aapp test · for P-142 — closed · landed `8e6e9dc1`
 - **R253** 2026-11-15 · P-125 · § Architecture & Codemap · F18: write out ARCHITECTURE.md Verb Behaviour Contracts and CODEMAP.md Verb Behaviour Contracts and Unified Test Runner Orchestrator as fenced sections — applied
 
 ### Decisions

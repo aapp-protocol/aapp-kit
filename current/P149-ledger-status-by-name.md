@@ -111,11 +111,15 @@
 - [ ] `t/core/pre-commit.t` -> Commit and auto-prune tests with the words in free text.
 - [ ] `lib/docs/core/issue_ledger.md` -> Contract lines.
 - [ ] `lib/docs/core/pre-commit.md` -> Contract lines.
+- [x] `lib/docs/core/issue_ledger.md` -> R231 (by P-125)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/aapp-lib.sh` -> The bash matchers leave with P-122.
 - [ ] `.githooks/aapp-lib.sh` -> Protected; leaves with P-122.
 - [ ] `.plans/current/P111-perl-port-of-the-kit.md` -> Group architecture applied at group done.
+
+### Amendments
+- R231 2026-11-16 · `lib/docs/core/issue_ledger.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
 
 ---
 

@@ -131,6 +131,8 @@ It is the port's one leftover list: a leftover found while working another membe
 - [x] `t/core/hooks.t` -> R189 (by P-155)
 - [ ] `lib/docs/core/integrate.md` -> The lock test line names the Perl lock.
 - [ ] `lib/docs/verbs/issue.md` -> Lines naming `refine issues … branch` name `aapp issue branch`.
+- [x] `lib/docs/core/integrate.md` -> R229 (by P-125)
+- [x] `lib/docs/core/test_repo.md` -> R247 (by P-125)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/*.sh` -> Deleted by P-160.
@@ -140,6 +142,8 @@ It is the port's one leftover list: a leftover found while working another membe
 - R160 2026-11-12 · `lib/docs/core/matrix.md` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) (by P-121, landed `c8963ae`)
 - R161 2026-11-12 · `t/core/matrix.t` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) (by P-121, landed `c8963ae`)
 - R189 2026-11-12 · `t/core/hooks.t` · P-155 fallout: test_event_envelope removes a remote in-process; Config's cache keeps it, so the test resets Config as a new process would (by P-155, landed `6b42dc3`)
+- R229 2026-11-16 · `lib/docs/core/integrate.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
+- R247 2026-11-16 · `lib/docs/core/test_repo.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
 
 ---
 

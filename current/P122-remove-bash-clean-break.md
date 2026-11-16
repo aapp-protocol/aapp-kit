@@ -95,12 +95,14 @@ A member of group `P-111` (*Perl Port Of The Kit*). P-160 removes the bash kit (
 - [ ] `README.md` -> Runtime requirements.
 - [ ] `MANUAL.md` -> Runtime requirements.
 - [x] `lib/cmd_matrix.sh` -> R162 (by P-121)
+- [x] `lib/docs/verbs/review.md` -> R250 (by P-125)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `CHANGELOG.md` -> Past entries stay.
 
 ### Amendments
 - R162 2026-11-12 · `lib/cmd_matrix.sh` · pause CLI: aapp pause [shared] [<reason>], aapp pause status, aapp pause resume; the resume and unpause verbs go (P-121) (by P-121, landed `c8963ae`)
+- R250 2026-11-16 · `lib/docs/verbs/review.md` · F3: update Run line from t/test-run to aapp test (by P-125, landed `8e6e9dc1`)
 
 ---
 
