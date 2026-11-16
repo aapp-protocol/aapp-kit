@@ -594,7 +594,7 @@ Each daily verb's behaviour is specified once, at `lib/docs/verbs/<verb>.md` (In
 - **R252** 2026-11-15 · P-125 · `lib/docs/verbs/pickup.md` · F3: update Run line from t/test-run to aapp test · for P-142 — closed · landed `8e6e9dc1`
 - **R253** 2026-11-15 · P-125 · § Architecture & Codemap · F18: write out ARCHITECTURE.md Verb Behaviour Contracts and CODEMAP.md Verb Behaviour Contracts and Unified Test Runner Orchestrator as fenced sections — applied
 - **R254** 2026-11-16 · P-163 · `examples/hooks/plan-calls-check.sample` · P-163 §2.4 pre-done scan: the local gate handler scanning lib/ for plan parsing outside AAPP::Doc — approved (Lorand Veres)
-- **R255** 2026-11-16 · P-163 · `lib/AAPP/Config.pm` · P-163: Config's Status line read and write (status_line_of_lines, plan_set_status) move to AAPP::Doc::Plan; Config keeps the status registry · for P-115 — approved (Lorand Veres)
+- **R255** 2026-11-16 · P-163 · `lib/AAPP/Config.pm` · P-163: Config's Status line read and write (status_line_of_lines, plan_set_status) move to AAPP::Doc::Plan; Config keeps the status registry · for P-115 — committed
 - **R256** 2026-11-16 · P-163 · `lib/docs/core/plan_states.md` · P-163: plan_states contract test lines follow Config's Status line move to AAPP::Doc::Plan · for P-125 — approved (Lorand Veres)
 - **R257** 2026-11-16 · P-163 · `templates/group-template.md` · P-163 Task 1.3a: the umbrella Changelog comment between the group header fields removed · for P-133 — committed
 
