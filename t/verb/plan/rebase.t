@@ -20,9 +20,10 @@ sub fixture
 sub test_rebase_refusals
 {
     my ($self) = @_;
-    AAPP::Tests::write_text( '.plans/current/P1-frozen.md', "# Plan P-1: Frozen\n* **Plan ID:** P-1\n* **Status:** 🔷 Frozen\n* **Base:** main\n" );
-    AAPP::Tests::write_text( '.plans/current/P2-nowt.md',   "# Plan P-2: No WT\n* **Plan ID:** P-2\n* **Status:** ⚡ In Development\n* **Base:** main\n" );
-    AAPP::Tests::write_text( '.plans/current/P3-nobase.md', "# Plan P-3: No Base\n* **Plan ID:** P-3\n* **Status:** ⚡ In Development\n* **Base:** none\n* **Worktree:** .workspace/P3\n" );
+    AAPP::Tests::plan_write( '.plans/current/P1-frozen.md', AAPP::Tests::plan_fixture( 'Plan P-1: Frozen', [ 'Plan ID' => 'P-1', Status => '🔷 Frozen',         Base => 'main' ] ) );
+    AAPP::Tests::plan_write( '.plans/current/P2-nowt.md',   AAPP::Tests::plan_fixture( 'Plan P-2: No WT',  [ 'Plan ID' => 'P-2', Status => '⚡ In Development', Base => 'main' ] ) );
+    AAPP::Tests::plan_write( '.plans/current/P3-nobase.md',
+        AAPP::Tests::plan_fixture( 'Plan P-3: No Base', [ 'Plan ID' => 'P-3', Status => '⚡ In Development', Base => 'none', Worktree => '.workspace/P3' ] ) );
     $self->git_or_die( 'stage seed',  AAPP::Git::Index::stage( [ 'current/P1-frozen.md', 'current/P2-nowt.md', 'current/P3-nobase.md' ], { dir => '.plans' } ) );
     $self->git_or_die( 'commit seed', AAPP::Git::Index::commit( 'plan(draft): seed rebase refusals', { dir => '.plans', hooks => 0 } ) );
 
@@ -38,10 +39,8 @@ sub test_rebase_stashes_rebases_and_resolves_conflict
     my ($self) = @_;
     $self->git_or_die( 'wt P1', AAPP::Git::Worktree::worktree_add( '.workspace/P1', 'plan/P1-rb', { base => 'main' } ) );
     my ( undef, $base_sha ) = AAPP::Git::Refs::short('main');
-    AAPP::Tests::write_text(
-        '.plans/current/P1-rb.md',
-        "# Plan P-1: Rebase\n* **Plan ID:** P-1\n* **Status:** ⚡ In Development\n* **Base:** `$base_sha` (main)\n* **Worktree:** .workspace/P1 (plan/P1-rb)\n"
-    );
+    AAPP::Tests::plan_write( '.plans/current/P1-rb.md',
+        AAPP::Tests::plan_fixture( 'Plan P-1: Rebase', [ 'Plan ID' => 'P-1', Status => '⚡ In Development', Base => "`$base_sha` (main)", Worktree => '.workspace/P1 (plan/P1-rb)' ] ) );
     $self->git_or_die( 'stage P1',  AAPP::Git::Index::stage( ['current/P1-rb.md'], { dir => '.plans' } ) );
     $self->git_or_die( 'commit P1', AAPP::Git::Index::commit( 'plan(start): P-1', { dir => '.plans', hooks => 0 } ) );
 

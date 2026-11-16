@@ -7,8 +7,10 @@ use 5.026;
 
 use Cwd        ();
 use File::Path ();
-use AAPP::Config   ();
-use AAPP::Tests    ();
+use AAPP::Config    ();
+use AAPP::Doc       ();
+use AAPP::Doc::Plan ();
+use AAPP::Tests     ();
 use AAPP::TestRepo ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/test_repo.md. Run alone: prove -l t/core/test_repo.t
@@ -35,14 +37,24 @@ sub git_out
     return $self->ok_cmd( 'git', '-C', 'repo', @args )->{out} =~ s/\s+\z//r;
 }
 
-# Usage     : my $text = plan($id)
-# Purpose   : A seeded plan's text, read from the copied repository.
-# Returns   : The text.
+# Usage     : my $doc = plan($id)
+# Purpose   : A seeded plan, read from the copied repository through AAPP::Doc::Plan.
+# Returns   : The document.
 sub plan
 {
     my ($n) = @_;
     my ($seed) = grep { $_->[0] == $n } @AAPP::TestRepo::PLANS;
-    return AAPP::Tests::read_text( 'repo/.plans/current/' . AAPP::TestRepo::plan_file( $n, $seed->[1] ) );
+    return AAPP::Doc::Plan->plan_read( 'repo/.plans/current/' . AAPP::TestRepo::plan_file( $n, $seed->[1] ) );
+}
+
+# Usage     : my @lines = sub_lines($doc, 'Blast Radius', 'Target Files')
+# Purpose   : A level-3 sub-block's lines after its heading, without their endings.
+# Returns   : The lines (none when the sub-block is missing).
+sub sub_lines
+{
+    my ( $doc, $key, $name ) = @_;
+    my $sub = $doc->sub_block( $key, $name ) or return ();
+    return map { AAPP::Doc::bare($_) } @{$sub}[ 1 .. $#{$sub} ];
 }
 
 sub test_branches_and_remotes
@@ -79,25 +91,31 @@ sub test_seeds_the_plans
     $self->eq_or_die( scalar(@AAPP::TestRepo::PLANS), 36, '36 seeded plans' );
     foreach my $seed (@AAPP::TestRepo::PLANS) {
         my ( $n, $pool, $status, $targets ) = @{$seed};
-        my $text = plan($n);
-        $self->match_or_die( $text, qr/^\* \*\*Plan ID:\*\* P-$n$/m, "P-$n names itself" );
-        my $name = AAPP::Config::plan_state_field( $AAPP::TestRepo::STATUS{$status}, 'name' );
-        $self->match_or_die( $text, qr/^\* \*\*Status:\*\* .*\b\Q$name\E$/m, "P-$n is $name" );
-        $self->match_or_die( $text, qr/^- \[ \] `\Q$_\E` -> /m, "P-$n targets $_" ) for @{$targets};
-        $self->true_or_die( $text !~ m{src/path/to/|\[YYYY-MM-DD\]|P-XX}, "P-$n keeps no template placeholder" );
+        my $doc = plan($n);
+        $self->eq_or_die( $doc->field('Plan ID'), "P-$n", "P-$n names itself" );
+        my $slug = $AAPP::TestRepo::STATUS{$status};
+        $self->eq_or_die( $doc->field('Status'), AAPP::Config::plan_status_render($slug), "P-$n is " . AAPP::Config::plan_state_field( $slug, 'name' ) );
+        my %paths = map { ( ( AAPP::Doc::Plan::target_parse($_) // {} )->{path} // '' ) => 1 } sub_lines( $doc, 'Blast Radius', 'Target Files' );
+        $self->true_or_die( $paths{$_}, "P-$n targets $_" ) for @{$targets};
+        $self->true_or_die( $doc->text() !~ m{src/path/to/|\[YYYY-MM-DD\]|P-XX}, "P-$n keeps no template placeholder" );
     }
-    $self->match_or_die( plan(9),  qr/^\* \*\*Members:\*\* P-11, P-12, P-13$/m, 'a group lists its members' );
-    $self->match_or_die( plan(9),  qr/^## 📋 Amendments Ledger\n\n### Scope Requests\n\n### Decisions\n/m, 'a group carries its Amendments Ledger' );
-    $self->match_or_die( plan(21), qr/^\* \*\*Blocked On:\*\* #3 \(was .*\bFrozen\)$/m, 'a blocked plan names its issue' );
-    $self->match_or_die( plan(23), qr/^\* \*\*Target Issue \/ Milestone:\*\* #2$/m, 'a plan made for an issue' );
-    $self->match_or_die( plan(25), qr/^\* \*\*Also Closes:\*\* #5, #6\n.*### 🧪 Required Tests.*`t\/mock_d03\.t::test_seeded`.*### 🧪 Required Test Files/ms, 'closes and TDD sections' );
-    $self->match_or_die( plan(53), qr/^\* \*\*Emergency Hotfixes:\*\* #11, #12, #13$/m, 'recorded hotfixes' );
-    $self->true_or_die( plan(16) !~ /^## Architecture & Codemap/m, 'P-16 lacks its Architecture & Codemap section' );
-    $self->match_or_die( plan(9), qr/^## Architecture & Codemap/m, 'another group keeps it' );
-    $self->match_or_die( plan(56), qr/^\* \*\*Members:\*\* P-57, P-59$/m, 'P-56 has two code members' );
+    $self->eq_or_die( plan(9)->field('Members'), 'P-11, P-12, P-13', 'a group lists its members' );
+    $self->true_or_die( plan(9)->sub_block( 'Amendments Ledger', 'Scope Requests' ) && plan(9)->sub_block( 'Amendments Ledger', 'Decisions' ), 'a group carries its Amendments Ledger' );
+    my ( $ids, $was ) = AAPP::Doc::Plan::blocked_on_parse( plan(21)->field('Blocked On') );
+    $self->eq_or_die( "@{$ids}", '#3', 'a blocked plan names its issue' );
+    $self->eq_or_die( $was, AAPP::Config::plan_status_render( $AAPP::TestRepo::STATUS{frozen} ), 'and the status it had' );
+    $self->eq_or_die( plan(23)->field('Target Issue / Milestone'), '#2', 'a plan made for an issue' );
+    $self->eq_or_die( plan(25)->field('Also Closes'), '#5, #6', 'a plan closing more issues' );
+    my ($required) = map { AAPP::Doc::Plan::target_parse($_) // () } sub_lines( plan(25), 'Implementation Steps', 'Required Tests' );
+    $self->eq_or_die( ( $required // {} )->{path}, 't/mock_d03.t::test_seeded', 'its TDD sections' );
+    $self->true_or_die( plan(25)->sub_block( 'Blast Radius', 'Required Test Files' ), 'and its Required Test Files' );
+    $self->eq_or_die( plan(53)->field('Emergency Hotfixes'), '#11, #12, #13', 'recorded hotfixes' );
+    $self->true_or_die( !defined plan(16)->section('Architecture & Codemap'), 'P-16 lacks its Architecture & Codemap section' );
+    $self->true_or_die( defined plan(9)->section('Architecture & Codemap'), 'another group keeps it' );
+    $self->eq_or_die( plan(56)->field('Members'), 'P-57, P-59', 'P-56 has two code members' );
     foreach my $part ( [ 'ARCHITECTURE.md', 'Architecture' ], [ '.agents/CODEMAP.md', 'Codemap' ] ) {
-        $self->match_or_die( plan(56), qr/^### \Q$part->[0]\E\n<!-- aapp-base: new -->\n````markdown\n## Seed K 56 $part->[1]\n/m,
-            "P-56 adds a section to $part->[0]" );
+        my @lines = sub_lines( plan(56), 'Architecture & Codemap', $part->[0] );
+        $self->eq_or_die( join( "\n", @lines[ 0 .. 2 ] ), "<!-- aapp-base: new -->\n````markdown\n## Seed K 56 $part->[1]", "P-56 adds a section to $part->[0]" );
     }
     return 1;
 }

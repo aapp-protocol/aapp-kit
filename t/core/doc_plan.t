@@ -116,6 +116,28 @@ sub test_missing_section_placed_by_headers
     return 1;
 }
 
+sub test_sections_added_and_removed_keep_sub_blocks
+{
+    my ($self) = @_;
+    my $doc = plan_doc( $PLAN . "<!-- AAPP-CUSTOM -->\n## Custom project additions\n* **Owner:** team\n" );
+    $self->eq_or_die( AAPP::Doc::Plan::default_heading('Change Log'), '## 📦 6. Change Log & Refinement History', 'a default heading by name' );
+    $self->true_or_die( !defined AAPP::Doc::Plan::default_heading('Test Rewrite Reference'), 'none for a plan\'s own section' );
+    my $targets = $doc->sub_block( 'Blast Radius', 'Target Files' );
+    $doc->add_section('Open Questions');
+    $doc->add_section_before( '## 📋 Amendments Ledger', 'Change Log' );
+    $self->true_or_die( $doc->sub_block( 'Blast Radius', 'Target Files' ) == $targets, 'a sub-block cut before a section is added stays found' );
+    $self->eq_or_die( $doc->remove_section('Technical Blueprint'), 1, 'a section removed' );
+    $self->eq_or_die( $doc->remove_section('Technical Blueprint'), 0, 'a missing one is not' );
+    $self->true_or_die( $doc->sub_block( 'Blast Radius', 'Target Files' ) == $targets, 'and after one is removed' );
+    $doc->sub_append( 'Blast Radius', 'Target Files', '- [ ] `lib/x.pm` -> added.' );
+    my $fresh = plan_doc( $doc->text() );
+    $self->eq_or_die( join( ' / ', $fresh->sections() ), 'Context & Architectural Goal / Implementation Steps / Blast Radius / Test Rewrite Reference / Open Questions / Amendments Ledger / Change Log', 'the sections in order' );
+    $self->eq_or_die( join( ',', map {"$_=$doc->{headers}{$_}"} sort keys %{ $doc->{headers} } ), join( ',', map {"$_=$fresh->{headers}{$_}"} sort keys %{ $fresh->{headers} } ), 'the index equals a fresh read' );
+    $self->eq_or_die( $doc->{custom}, $fresh->{custom}, 'the custom block where a fresh read finds it' );
+    $self->eq_or_die( scalar( grep { defined AAPP::Doc::Plan::target_parse($_) } @{ $fresh->sub_block( 'Blast Radius', 'Target Files' ) } ), 3, 'the entry in its sub-block' );
+    return 1;
+}
+
 sub test_head_block_fields
 {
     my ($self) = @_;

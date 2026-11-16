@@ -9,8 +9,10 @@ use File::Copy ();
 use File::Path ();
 use POSIX      ();
 
-use AAPP::Config ();
-use AAPP::Tests  ();
+use AAPP::Config    ();
+use AAPP::Doc       ();
+use AAPP::Doc::Plan ();
+use AAPP::Tests     ();
 use AAPP::Git         ();
 use AAPP::Git::Config ();
 use AAPP::Git::Refs   ();
@@ -183,7 +185,7 @@ sub seed_plans_and_issues
     my @issues = grep { $pick->{ $_->{pool} } } @ISSUES;
     my %file   = map { ( $_->[0] => plan_file( $_->[0], $_->[1] ) ) } @plans;
     foreach my $plan (@plans) {
-        AAPP::Tests::write_text( ".plans/current/$file{ $plan->[0] }", plan_text( $kit, $day, @{$plan} ) );
+        AAPP::Tests::plan_write( ".plans/current/$file{ $plan->[0] }", plan_text( $kit, $day, @{$plan} ) );
     }
     my $c0 = $t->git_or_die( 'seed: C0', AAPP::Git::Refs::short("$DEV_BRANCH~1") );
     AAPP::Tests::write_text( '.plans/ISSUES.md', issues_text( AAPP::Tests::read_text('.plans/ISSUES.md'), $day, \%file, @issues ) );
@@ -220,90 +222,100 @@ sub plan_text
     my $glyph    = AAPP::Config::plan_status_render($slug) // die "seed: the plan-state registry has no '$slug'\n";
     my $title    = "Seed $pool $n";
     my $text     = AAPP::Tests::read_text("$templates/$template");
+    # The template's placeholders, filled as 'aapp draft' fills them.
     $text =~ s/P-XX/P-$n/g;
     $text =~ s/\[(?:Feature or Refactor Name|Group Name)\]/$title/g;
     $text =~ s/\[YYYY-MM-DD\]/$day/g;
-    $text =~ s/^\* \*\*Status:\*\* .*$/* **Status:** $glyph/m;
-    $text =~ s/^\* \*\*Target Issue \/ Milestone:\*\* .*$/'* **Target Issue \/ Milestone:** ' . ( $extra->{issue} ? "#$extra->{issue}" : 'none' )/me;
-    $text = header_field( $text, 'Group',   "P-$extra->{group}", 'Base' ) if $extra->{group};
-    $text = header_field( $text, 'Members', join( ', ', map {"P-$_"} @{ $extra->{members} } ), 'Status' ) if $extra->{members};
-    $text = header_field( $text, 'Also Closes', join( ', ', map {"#$_"} @{ $extra->{closes} } ), 'Target Issue / Milestone' ) if $extra->{closes};
-    $text = header_field( $text, 'Blocked On', '#' . $extra->{blocked_on} . ' (was ' . AAPP::Config::plan_status_render( $STATUS{frozen} ) . ')', 'Status' ) if $extra->{blocked_on};
-    $text = header_field( $text, 'Emergency Hotfixes', join( ', ', map {"#$_"} @{ $extra->{hotfixes} } ), 'Status' ) if $extra->{hotfixes};
-    $text = target_files( $text, $targets, $kind );
-    $text =~ s/^- \[ \] `src\/(?:core\/critical_module\.ext|auth\/)`.*\n//mg;
-    $text =~ s/^\* \[ \] \*\*Question 1:\*\*.*$/*(None — design is fully specified)*/m;
-    $text = drop_section( $text, 'Architecture & Codemap' ) if $extra->{no_arch};
-    $text = group_docs( $text, $title ) if $extra->{docs};
-    $text = tdd_sections( $text, $extra->{tdd} ) if $extra->{tdd};
-    return $text;
+    my $doc = AAPP::Doc::Plan->from_text( $text, undef );
+    $doc->set_field( 'Status', $glyph );
+    $doc->set_field( 'Target Issue / Milestone', $extra->{issue} ? "#$extra->{issue}" : 'none' ) if defined $doc->field('Target Issue / Milestone');
+    $doc->set_field( 'Group',   "P-$extra->{group}" ) if $extra->{group};
+    $doc->set_field( 'Members', join( ', ', map {"P-$_"} @{ $extra->{members} } ) ) if $extra->{members};
+    $doc->set_field( 'Also Closes', join( ', ', map {"#$_"} @{ $extra->{closes} } ) ) if $extra->{closes};
+    $doc->set_field( 'Blocked On', AAPP::Doc::Plan::blocked_on_render( ["#$extra->{blocked_on}"], AAPP::Config::plan_status_render( $STATUS{frozen} ), '' ) ) if $extra->{blocked_on};
+    $doc->set_field( 'Emergency Hotfixes', join( ', ', map {"#$_"} @{ $extra->{hotfixes} } ) ) if $extra->{hotfixes};
+    target_files( $doc, $targets ) if $kind ne 'group';
+    no_open_question($doc);
+    $doc->remove_section('Architecture & Codemap') if $extra->{no_arch};
+    group_docs( $doc, $title ) if $extra->{docs};
+    tdd_sections( $doc, $extra->{tdd} ) if $extra->{tdd};
+    return $doc->text();
 }
 
-# Usage     : my $text = header_field($text, 'Group', 'P-9', 'Base')
-# Purpose   : Sets a header field of a plan text ('* **<field>:** <value>'): replaces the line when the
-#             header has it, else writes it after the field named by $after (as the kit's verbs do).
-# Returns   : The text; dies when neither line is in the header.
-sub header_field
+# The template's example entries of the Blast Radius path lists, by the path each names.
+our %EXAMPLE_PATHS = ( 'Target Files' => ['src/path/to/'], 'Out of Bounds' => [ 'src/core/critical_module.ext', 'src/auth/' ] );
+
+# Usage     : drop_examples($doc, 'Target Files')
+# Purpose   : Removes the template's example entries from a Blast Radius path list.
+# Returns   : The sub-block's list, or undef when the plan has none.
+sub drop_examples
 {
-    my ( $text, $field, $value, $after ) = @_;
-    my $line = "* **$field:** $value";
-    return $text if $text =~ s/^\* \*\*\Q$field\E:\*\* .*$/$line/m;
-    $text =~ s/^(\* \*\*\Q$after\E:\*\* .*)$/$1\n$line/m or die "seed: no '$after' line to write '$field' after\n";
-    return $text;
+    my ( $doc, $name ) = @_;
+    my $sub = $doc->sub_block( 'Blast Radius', $name ) or return;
+    foreach my $i ( reverse 1 .. $#{$sub} ) {
+        my $path = AAPP::Doc::Plan::target_path( $sub->[$i] ) // next;
+        AAPP::Doc::remove( $sub, undef, $i, 1 ) if grep { index( $path, $_ ) == 0 } @{ $EXAMPLE_PATHS{$name} };
+    }
+    return $sub;
 }
 
-# Usage     : my $text = target_files($text, \@targets, $kind)
-# Purpose   : Replaces the template's example Target Files by the plan's; a group keeps its own two.
-# Returns   : The text.
+# Usage     : target_files($doc, \@targets)
+# Purpose   : Replaces the template's example Target Files and Out of Bounds entries by the plan's targets.
+# Returns   : 1
 sub target_files
 {
-    my ( $text, $targets, $kind ) = @_;
-    return $text if $kind eq 'group';
-    my $lines = join( '', map {"- [ ] `$_` -> Seeded target.\n"} @{$targets} );
-    $text =~ s/^- \[ \] (?:`NEW FILE` -> )?`src\/path\/to\/[^`]*`.*\n//mg;
-    $text =~ s/^(### 📂 Target Files.*\n(?:>.*\n|<!--.*-->\n)*)/$1$lines/m;
-    return $text;
+    my ( $doc, $targets ) = @_;
+    drop_examples( $doc, 'Out of Bounds' );
+    drop_examples( $doc, 'Target Files' ) or return 1;
+    $doc->sub_append( 'Blast Radius', 'Target Files', AAPP::Doc::Plan::target_render( { path => $_, why => 'Seeded target.' } ) ) foreach @{$targets};
+    return 1;
 }
 
-# Usage     : my $text = drop_section($text, 'Architecture & Codemap')
-# Purpose   : Removes a '## <heading>' section up to the next '## ' heading.
-# Returns   : The text.
-sub drop_section
+# Usage     : no_open_question($doc)
+# Purpose   : The template's example question becomes the note of a design with none open.
+# Returns   : 1
+sub no_open_question
 {
-    my ( $text, $heading ) = @_;
-    $text =~ s/^## \Q$heading\E\n.*?(?=^## )//ms;
-    return $text;
+    my ($doc) = @_;
+    my $list = $doc->section_list('Open Questions') or return 1;
+    foreach my $i ( 1 .. $#{$list} ) {
+        next if ref( $list->[$i] ) || index( $list->[$i], '* [ ] **Question 1:**' ) != 0;
+        AAPP::Doc::replace( $list, undef, $i, 1, "*(None — design is fully specified)*\n" );
+        last;
+    }
+    return 1;
 }
 
-# Usage     : my $text = group_docs($text, 'Seed K 56')
+# Usage     : group_docs($doc, 'Seed K 56')
 # Purpose   : Writes a new section under each file of a group's Architecture & Codemap section
 #             ('## <title> Architecture', '## <title> Codemap'), with the base line 'aapp refine' stamps
 #             on a section the file does not have yet.
-# Returns   : The text; dies when the template has no 'No changes.' under a file.
+# Returns   : 1; dies when the template has no 'No changes.' under a file.
 sub group_docs
 {
-    my ( $text, $title ) = @_;
+    my ( $doc, $title ) = @_;
     my %part = ( 'ARCHITECTURE.md' => 'Architecture', '.agents/CODEMAP.md' => 'Codemap' );
     foreach my $file ( sort keys %part ) {
-        my $fence = "<!-- aapp-base: new -->\n````markdown\n## $title $part{$file}\nSeeded section of $title.\n````";
-        $text =~ s/^(### \Q$file\E\n)No changes\.$/$1$fence/m or die "seed: no '$file' section to write\n";
+        my $sub = $doc->sub_block( 'Architecture & Codemap', $file ) // die "seed: no '$file' section to write\n";
+        my ($at) = grep { !ref( $sub->[$_] ) && AAPP::Doc::bare( $sub->[$_] ) eq 'No changes.' } 1 .. $#{$sub};
+        die "seed: no '$file' section to write\n" if !defined $at;
+        my @fence = ( '<!-- aapp-base: new -->', '````markdown', "## $title $part{$file}", "Seeded section of $title.", '````' );
+        AAPP::Doc::replace( $sub, undef, $at, 1, map {"$_\n"} @fence );
     }
-    return $text;
+    return 1;
 }
 
-# Usage     : my $text = tdd_sections($text, 't/mock_d03.t')
-# Purpose   : Adds the TDD sections 'aapp tdd' writes, holding one required test of that file.
-# Returns   : The text.
+# Usage     : tdd_sections($doc, 't/mock_d03.t')
+# Purpose   : Adds the TDD sections 'aapp tdd' writes (its inject), holding one required test of that file.
+# Returns   : 1
 sub tdd_sections
 {
-    my ( $text, $file ) = @_;
-    my $tests = "### 🧪 Required Tests (Failure & Boundary Assertions)\n"
-        . "> Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`\n\n"
-        . "- [ ] `${file}::test_seeded` -> asserts the seeded behaviour\n\n";
-    my $files = "### 🧪 Required Test Files\n> Test files that must prove this plan's failure cases. Frozen with the blast radius.\n\n- [ ] `$file` -> Seeded test file.\n\n";
-    $text =~ s/^(## 💥 4\.)/$tests---\n\n$1/m;
-    $text =~ s/^(### 🛑 Out of Bounds)/$files$1/m;
-    return $text;
+    my ( $doc, $file ) = @_;
+    require AAPP::Runner::Plan::Tdd;
+    AAPP::Runner::Plan::Tdd::inject($doc);
+    $doc->sub_append( 'Implementation Steps', 'Required Tests', AAPP::Doc::Plan::target_render( { path => "${file}::test_seeded", why => 'asserts the seeded behaviour' } ) );
+    $doc->sub_append( 'Blast Radius', 'Required Test Files', AAPP::Doc::Plan::target_render( { path => $file, why => 'Seeded test file.' } ) );
+    return 1;
 }
 
 # Usage     : my $text = issues_text($ledger, $day, \%plan_file, @issues)

@@ -82,7 +82,9 @@ sub inject
     my ( $steps, $si ) = $doc->sub_blocks('Implementation Steps');
     if ($steps) {
         my ($first) = grep { ref( $steps->[$_] ) } 0 .. $#{$steps};
-        AAPP::Doc::insert( $steps, $si, $first // scalar( @{$steps} ), $block->(@TESTS_HEAD) );
+        my $at = $first // scalar( @{$steps} );
+        AAPP::Doc::insert( $steps, $si, $at, $block->(@TESTS_HEAD) );
+        $si->{ ( AAPP::Doc::heading( $TESTS_HEAD[0] ) )[1] } = $at;
     }
     my ( $radius, $ri ) = $doc->sub_blocks('Blast Radius');
     if ($radius) {
@@ -91,7 +93,9 @@ sub inject
             AAPP::Doc::insert( $radius, $ri, $oob, $block->(@FILES_HEAD) );
         } else {
             AAPP::Doc::append( $radius, $block->( '', @FILES_HEAD ) );
+            $oob = $#{$radius};
         }
+        $ri->{ ( AAPP::Doc::heading( $FILES_HEAD[0] ) )[1] } = $oob;
     }
     return 1;
 }

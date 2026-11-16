@@ -14,18 +14,13 @@ sub fixture
     my ($self) = @_;
     $self->init_project();
     $self->hookless();
-    AAPP::Tests::write_text(
-        '.plans/current/P1-member.md',
-        "# Plan P-1: Member\n* **Target Issue / Milestone:** none\n* **Plan ID:** P-1\n* **Status:** 📝 Refining\n* **Base:** none\n* **Group:** P-10\n"
-    );
-    AAPP::Tests::write_text(
-        '.plans/current/P2-started.md',
-        "# Plan P-2: Started\n* **Target Issue / Milestone:** none\n* **Plan ID:** P-2\n* **Status:** ⚡ In Development\n* **Base:** none\n* **Group:** P-10\n"
-    );
-    AAPP::Tests::write_text(
-        '.plans/current/P10-group.md',
-        "# Group Plan P-10: Group\n* **Target Issue / Milestone:** none\n* **Plan ID:** P-10\n* **Status:** 📝 Refining\n* **Base:** none\n* **Members:** P-1, P-2\n"
-    );
+    my @plan = ( 'Target Issue / Milestone' => 'none' );
+    AAPP::Tests::plan_write( '.plans/current/P1-member.md',
+        AAPP::Tests::plan_fixture( 'Plan P-1: Member', [ @plan, 'Plan ID' => 'P-1', Status => '📝 Refining', Base => 'none', Group => 'P-10' ] ) );
+    AAPP::Tests::plan_write( '.plans/current/P2-started.md',
+        AAPP::Tests::plan_fixture( 'Plan P-2: Started', [ @plan, 'Plan ID' => 'P-2', Status => '⚡ In Development', Base => 'none', Group => 'P-10' ] ) );
+    AAPP::Tests::plan_write( '.plans/current/P10-group.md',
+        AAPP::Tests::plan_fixture( 'Group Plan P-10: Group', [ 'Plan ID' => 'P-10', Status => '📝 Refining', Base => 'none', Members => 'P-1, P-2' ] ) );
     $self->git_or_die(
         'stage seed',
         AAPP::Git::Index::stage( [ 'current/P1-member.md', 'current/P2-started.md', 'current/P10-group.md' ], { dir => '.plans' } )
@@ -42,9 +37,8 @@ sub test_leave_refuses_started_and_removes_membership
 
     my $r = $self->verb_call( 'plan', 'leave', 'P-1' );
     $self->eq_or_die( $r->{exit}, 0, 'leave succeeds: ' . $r->{err} );
-    $self->true_or_die( AAPP::Tests::read_text('.plans/current/P1-member.md') !~ /\*\*Group:\*\*/, 'plan Group cleared' );
-    my $g = AAPP::Tests::read_text('.plans/current/P10-group.md');
-    $self->true_or_die( $g !~ /\bP-1\b/ && $g =~ /\bP-2\b/, 'group Members dropped P-1 and kept P-2' );
+    $self->true_or_die( !defined AAPP::Tests::plan_value( '.plans/current/P1-member.md', 'Group' ), 'plan Group cleared' );
+    $self->eq_or_die( AAPP::Tests::plan_value( '.plans/current/P10-group.md', 'Members' ), 'P-2', 'group Members dropped P-1 and kept P-2' );
 
     my ( undef, $before ) = AAPP::Git::Refs::rev( 'HEAD', { dir => '.plans' } );
     my $noop = $self->verb_call( 'plan', 'leave', 'P-1' );

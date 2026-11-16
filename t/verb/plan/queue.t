@@ -14,8 +14,8 @@ sub fixture
     my ($self) = @_;
     $self->init_project();
     $self->hookless();
-    AAPP::Tests::write_text( '.plans/current/P1-alpha.md', "# Plan P-1: Alpha\n* **Plan ID:** P-1\n* **Status:** 📝 Refining\n" );
-    AAPP::Tests::write_text( '.plans/current/P2-beta.md',  "# Plan P-2: Beta\n* **Plan ID:** P-2\n* **Status:** 🔷 Frozen\n" );
+    AAPP::Tests::plan_write( '.plans/current/P1-alpha.md', AAPP::Tests::plan_fixture( 'Plan P-1: Alpha', [ 'Plan ID' => 'P-1', Status => '📝 Refining' ] ) );
+    AAPP::Tests::plan_write( '.plans/current/P2-beta.md',  AAPP::Tests::plan_fixture( 'Plan P-2: Beta',  [ 'Plan ID' => 'P-2', Status => '🔷 Frozen' ] ) );
     $self->git_or_die( 'stage seed',  AAPP::Git::Index::stage( [ 'current/P1-alpha.md', 'current/P2-beta.md' ], { dir => '.plans' } ) );
     $self->git_or_die( 'commit seed', AAPP::Git::Index::commit( 'plan(draft): seed queue fixture', { dir => '.plans', hooks => 0 } ) );
     return 1;

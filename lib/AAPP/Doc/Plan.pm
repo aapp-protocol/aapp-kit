@@ -495,6 +495,16 @@ sub section_of_line
     return ( 'header', 'header' );
 }
 
+# Usage     : my $heading = default_heading('Blast Radius')
+# Purpose   : A default section's heading line (without its ending), by its name.
+# Returns   : The heading; undef for a name that is no default section.
+sub default_heading
+{
+    my ($key) = @_;
+    my ($def) = grep { $_->[1] eq $key } @HEADERS;
+    return $def ? $def->[2] : undef;
+}
+
 # Usage     : my $order = $doc->section('Implementation Review')
 # Purpose   : A section's block order, found by name.
 # Returns   : The order, or undef when the section is not there.
@@ -571,6 +581,19 @@ sub add_section
     return $at;
 }
 
+# Usage     : my $ok = $doc->remove_section('Architecture & Codemap')
+# Purpose   : Removes a section (its heading and every line up to the next level-2 heading).
+# Returns   : 1, or 0 when the section is not there.
+sub remove_section
+{
+    my ( $self, $key ) = @_;
+    my $order = $self->section($key) // return 0;
+    delete $self->{subs}{ $self->{blocks}[$order] };
+    AAPP::Doc::remove( $self->{blocks}, $self->{headers}, $order, 1 );
+    $self->{custom}-- if defined $self->{custom} && $self->{custom} > $order;
+    return 1;
+}
+
 # Usage     : my ($list, $index) = $doc->sub_blocks('Blast Radius')
 # Purpose   : Cuts a section into its level-3 sub-blocks (once): the section's list keeps its heading and
 #             the lines before the first '### ', then one list per level-3 heading outside a fence; the
@@ -581,8 +604,8 @@ sub sub_blocks
     my ( $self, $key ) = @_;
     my $order = $self->section($key) // return ();
     my $list  = $self->{blocks}[$order];
-    if ( $self->{subs}{$order} ) {
-        return ( $list, $self->{subs}{$order} );
+    if ( $self->{subs}{$list} ) {
+        return ( $list, $self->{subs}{$list} );
     }
     my @lines  = @{$list};
     my @inside = AAPP::Doc::fenced( \@lines );
@@ -602,7 +625,7 @@ sub sub_blocks
         }
     }
     @{$list} = @out;
-    $self->{subs}{$order} = \%index;
+    $self->{subs}{$list} = \%index;
     return ( $list, \%index );
 }
 
@@ -684,7 +707,6 @@ sub add_section_before
     AAPP::Doc::insert( $self->{blocks}, $self->{headers}, $at, [ map { $_ . $self->{eol} } $heading, @lines ] );
     $self->{custom}++ if defined $self->{custom} && $at <= $self->{custom};
     $self->{headers}{$key} = $at;
-    delete $self->{subs};
     return $at;
 }
 

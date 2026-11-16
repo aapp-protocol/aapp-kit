@@ -5,7 +5,8 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Tests ();
+use AAPP::Doc::Plan ();
+use AAPP::Tests     ();
 
 # Each test_<name> sub is described by its line in lib/docs/verbs/plan.md. Run alone: perl -Ilib t/verb/plan/join.t
 
@@ -14,22 +15,15 @@ sub fixture
     my ($self) = @_;
     $self->init_project();
     $self->hookless();
-    AAPP::Tests::write_text(
-        '.plans/current/P1-solo.md',
-        "# Plan P-1: Solo Plan\n* **Target Issue / Milestone:** none\n* **Plan ID:** P-1\n* **Status:** 📝 Refining\n* **Base:** none\n"
-    );
-    AAPP::Tests::write_text(
-        '.plans/current/P2-started.md',
-        "# Plan P-2: Started\n* **Target Issue / Milestone:** none\n* **Plan ID:** P-2\n* **Status:** ⚡ In Development\n* **Base:** none\n* **Group:** none\n"
-    );
-    AAPP::Tests::write_text(
-        '.plans/current/P10-group.md',
-        "# Group Plan P-10: Group\n* **Target Issue / Milestone:** none\n* **Plan ID:** P-10\n* **Status:** ⚡ In Development\n* **Base:** none\n* **Members:** none\n\n## 📋 Amendments Ledger\n"
-    );
-    AAPP::Tests::write_text(
-        '.plans/current/P11-other-group.md',
-        "# Group Plan P-11: Other Group\n* **Target Issue / Milestone:** none\n* **Plan ID:** P-11\n* **Status:** 📝 Refining\n* **Base:** none\n* **Members:** none\n"
-    );
+    my @plan = ( 'Target Issue / Milestone' => 'none' );
+    AAPP::Tests::plan_write( '.plans/current/P1-solo.md',
+        AAPP::Tests::plan_fixture( 'Plan P-1: Solo Plan', [ @plan, 'Plan ID' => 'P-1', Status => '📝 Refining', Base => 'none' ] ) );
+    AAPP::Tests::plan_write( '.plans/current/P2-started.md',
+        AAPP::Tests::plan_fixture( 'Plan P-2: Started', [ @plan, 'Plan ID' => 'P-2', Status => '⚡ In Development', Base => 'none', Group => 'none' ] ) );
+    AAPP::Tests::plan_write( '.plans/current/P10-group.md',
+        AAPP::Tests::plan_fixture( 'Group Plan P-10: Group', [ 'Plan ID' => 'P-10', Status => '⚡ In Development', Base => 'none', Members => 'none' ], ['## 📋 Amendments Ledger'] ) );
+    AAPP::Tests::plan_write( '.plans/current/P11-other-group.md',
+        AAPP::Tests::plan_fixture( 'Group Plan P-11: Other Group', [ 'Plan ID' => 'P-11', Status => '📝 Refining', Base => 'none', Members => 'none' ] ) );
     $self->git_or_die(
         'stage seed',
         AAPP::Git::Index::stage( [ 'current/P1-solo.md', 'current/P2-started.md', 'current/P10-group.md', 'current/P11-other-group.md' ], { dir => '.plans' } )
@@ -55,9 +49,11 @@ sub test_join_updates_group_and_strict_why
     my ($self) = @_;
     my $r = $self->verb_call( { config => { 'aapp.governance' => 'strict' } }, 'plan', 'join', 'P-1', 'P-10', 'why', 'needed in group' );
     $self->eq_or_die( $r->{exit}, 0, 'join succeeds: ' . $r->{err} );
-    $self->match_or_die( AAPP::Tests::read_text('.plans/current/P1-solo.md'),   qr/\*\*Group:\*\*\s+P-10/,   'plan Group set' );
-    $self->match_or_die( AAPP::Tests::read_text('.plans/current/P10-group.md'), qr/\*\*Members:\*\*.*P-1/,   'group Members lists P-1' );
-    $self->match_or_die( AAPP::Tests::read_text('.plans/current/P10-group.md'), qr/new member P-1.*applied/, 'join recorded in ledger' );
+    $self->eq_or_die( AAPP::Tests::plan_value( '.plans/current/P1-solo.md', 'Group' ), 'P-10', 'plan Group set' );
+    $self->eq_or_die( AAPP::Tests::plan_value( '.plans/current/P10-group.md', 'Members' ), 'P-1', 'group Members lists P-1' );
+    my @ledger = AAPP::Doc::Plan->plan_read('.plans/current/P10-group.md')->section_lines('Amendments Ledger');
+    my ($join) = grep { index( $_, 'new member P-1' ) >= 0 } @ledger;
+    $self->true_or_die( defined $join && ( AAPP::Doc::Plan::request_parse($join) // {} )->{state} eq 'applied', 'join recorded in ledger' );
 
     my ( undef, $before ) = AAPP::Git::Refs::rev( 'HEAD', { dir => '.plans' } );
     my $noop = $self->verb_call( 'plan', 'join', 'P-1', 'P-10' );

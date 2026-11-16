@@ -21,10 +21,8 @@ sub fixture
       . "| #1 | High | CORE | 2026-11-15 | `lib/x.pm` | target issue | [P-1](current/P1-demo.md) | 🔵 Planned |\n"
       . "| #2 | Medium | CORE | 2026-11-15 | `lib/y.pm` | secondary issue | — | 🟠 Incubated |\n"
     );
-    AAPP::Tests::write_text(
-        '.plans/current/P1-demo.md',
-        "# Plan P-1: Demo\n* **Target Issue / Milestone:** #1\n* **Plan ID:** P-1\n* **Status:** ⚡ In Development\n* **Base:** none\n"
-    );
+    AAPP::Tests::plan_write( '.plans/current/P1-demo.md',
+        AAPP::Tests::plan_fixture( 'Plan P-1: Demo', [ 'Target Issue / Milestone' => '#1', 'Plan ID' => 'P-1', Status => '⚡ In Development', Base => 'none' ] ) );
     $self->git_or_die( 'stage seed',  AAPP::Git::Index::stage( [ 'ISSUES.md', 'current/P1-demo.md' ], { dir => '.plans' } ) );
     $self->git_or_die( 'commit seed', AAPP::Git::Index::commit( 'plan(draft): seed closes fixture', { dir => '.plans', hooks => 0 } ) );
     return 1;
@@ -45,13 +43,11 @@ sub test_closes_add_and_remove_without_owner_block
     my ($self) = @_;
     my $add = $self->verb_call( 'plan', 'closes', 'add', 'P-1', '2' );
     $self->eq_or_die( $add->{exit}, 0, 'closes add succeeds from main checkout: ' . $add->{err} );
-    my $text = AAPP::Tests::read_text('.plans/current/P1-demo.md');
-    $self->match_or_die( $text, qr/\*\*Also Closes:\*\*\s+#2/, 'Also Closes lists #2' );
+    $self->eq_or_die( AAPP::Tests::plan_value( '.plans/current/P1-demo.md', 'Also Closes' ), '#2', 'Also Closes lists #2' );
 
     my $rem = $self->verb_call( 'plan', 'closes', 'remove', 'P-1', '2' );
     $self->eq_or_die( $rem->{exit}, 0, 'closes remove succeeds: ' . $rem->{err} );
-    $text = AAPP::Tests::read_text('.plans/current/P1-demo.md');
-    $self->true_or_die( $text !~ /#2/, 'Also Closes no longer lists #2' );
+    $self->true_or_die( !defined AAPP::Tests::plan_value( '.plans/current/P1-demo.md', 'Also Closes' ), 'Also Closes no longer lists #2' );
     return 1;
 }
 

@@ -5,7 +5,9 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Tests ();
+use AAPP::Config    ();
+use AAPP::Doc::Plan ();
+use AAPP::Tests     ();
 
 # Each test_<name> sub is described by its line in lib/docs/verbs/plan.md. Run alone: perl -Ilib t/verb/plan/block.t
 
@@ -27,10 +29,8 @@ sub fixture
       . "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n"
       . "| #9 | Low | CORE | 2026-11-15 | `lib/z.pm` | already closed | fixed | ✅ Resolved |\n"
     );
-    AAPP::Tests::write_text(
-        '.plans/current/P1-demo.md',
-        "# Plan P-1: Demo\n* **Target Issue / Milestone:** none\n* **Plan ID:** P-1\n* **Status:** 🔷 Frozen\n* **Base:** none\n"
-    );
+    AAPP::Tests::plan_write( '.plans/current/P1-demo.md',
+        AAPP::Tests::plan_fixture( 'Plan P-1: Demo', [ 'Target Issue / Milestone' => 'none', 'Plan ID' => 'P-1', Status => '🔷 Frozen', Base => 'none' ] ) );
     $self->git_or_die(
         'stage seed',
         AAPP::Git::Index::stage( [ 'ISSUES.md', 'done/000-issues-archive.md', 'current/P1-demo.md' ], { dir => '.plans' } )
@@ -46,9 +46,18 @@ sub test_block_refuses_unknown_or_closed_issue
         my $r = $self->verb_call( 'plan', @$args );
         $self->true_or_die( $r->{exit} != 0, "block @$args refused" );
     }
-    my $text = AAPP::Tests::read_text('.plans/current/P1-demo.md');
-    $self->match_or_die( $text, qr/\*\*Status:\*\*\s+🔷 Frozen/, 'plan status unchanged' );
+    $self->eq_or_die( AAPP::Tests::plan_value( '.plans/current/P1-demo.md', 'Status' ), '🔷 Frozen', 'plan status unchanged' );
     return 1;
+}
+
+# Usage     : my @ids = blocked_on($file)
+# Purpose   : The issue ids of a plan's Blocked On field, through its parser.
+# Returns   : The ids.
+sub blocked_on
+{
+    my ($file) = @_;
+    my ($ids) = AAPP::Doc::Plan::blocked_on_parse( AAPP::Tests::plan_value( $file, 'Blocked On' ) // '' );
+    return @{ $ids // [] };
 }
 
 sub test_block_sets_status_appends_and_is_idempotent
@@ -56,14 +65,13 @@ sub test_block_sets_status_appends_and_is_idempotent
     my ($self) = @_;
     my $r1 = $self->verb_call( 'plan', 'block', 'P-1', '1' );
     $self->eq_or_die( $r1->{exit}, 0, 'first block succeeds: ' . $r1->{err} );
-    my $text = AAPP::Tests::read_text('.plans/current/P1-demo.md');
-    $self->match_or_die( $text, qr/\*\*Status:\*\*\s+🟥 BLOCKED/, 'status becomes BLOCKED' );
-    $self->match_or_die( $text, qr/\*\*Blocked On:\*\*.*#1/,      'Blocked On records #1' );
+    my $pf = '.plans/current/P1-demo.md';
+    $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Status' ), AAPP::Config::plan_status_render('blocked'), 'status becomes BLOCKED' );
+    $self->eq_or_die( join( ' ', blocked_on($pf) ), '#1', 'Blocked On records #1' );
 
     my $r2 = $self->verb_call( 'plan', 'block', 'P-1', '2' );
     $self->eq_or_die( $r2->{exit}, 0, 'second block succeeds: ' . $r2->{err} );
-    $text = AAPP::Tests::read_text('.plans/current/P1-demo.md');
-    $self->match_or_die( $text, qr/\*\*Blocked On:\*\*.*#1.*#2/, '#2 appended to Blocked On' );
+    $self->eq_or_die( join( ' ', blocked_on($pf) ), '#1 #2', '#2 appended to Blocked On' );
 
     my ( undef, $before ) = AAPP::Git::Refs::rev( 'HEAD', { dir => '.plans' } );
     my $noop = $self->verb_call( 'plan', 'block', 'P-1', '1' );

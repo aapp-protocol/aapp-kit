@@ -5,7 +5,8 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Tests ();
+use AAPP::Doc::Plan ();
+use AAPP::Tests     ();
 
 # Each test_<name> sub is described by its line in lib/docs/verbs/plan.md. Run alone: perl -Ilib t/verb/plan/rename.t
 
@@ -20,23 +21,22 @@ sub fixture
 sub seed_plans
 {
     my ($self) = @_;
-    my $p1 = <<"EOF";
-# Plan P-1: Old Name
-* **Created:** 2026-11-15 | **Last Refined:** 2026-11-15
-* **Target Issue / Milestone:** #1
-* **Plan ID:** P-1
-* **Changelog:** Added: old name
-* **Status:** 📝 Refining
-* **Base:** none
-* **Group:** none
-
-## 6. Change Log & Refinement History
-* **2026-11-15:** Drafted.
-EOF
-    my $p2 = "# Plan P-2: Existing\n* **Plan ID:** P-2\n* **Status:** 📝 Refining\n";
-    AAPP::Tests::write_text( '.plans/current/P1-old-name.md', $p1 );
-    AAPP::Tests::write_text( '.plans/current/P2-taken.md',    $p2 );
-    AAPP::Tests::write_text( '.plans/current/P1-taken.md',    "# Plan P-1: Collision\n" );
+    my $p1 = AAPP::Tests::plan_fixture(
+        'Plan P-1: Old Name',
+        [   Created                    => '2026-11-15',
+            'Last Refined'             => '2026-11-15',
+            'Target Issue / Milestone' => '#1',
+            'Plan ID'                  => 'P-1',
+            Changelog                  => 'Added: old name',
+            Status                     => '📝 Refining',
+            Base                       => 'none',
+            Group                      => 'none'
+        ],
+        [ 'Change Log', AAPP::Tests::field_line( '2026-11-15', 'Drafted.' ) ]
+    );
+    AAPP::Tests::plan_write( '.plans/current/P1-old-name.md', $p1 );
+    AAPP::Tests::plan_write( '.plans/current/P2-taken.md',    AAPP::Tests::plan_fixture( 'Plan P-2: Existing', [ 'Plan ID' => 'P-2', Status => '📝 Refining' ] ) );
+    AAPP::Tests::plan_write( '.plans/current/P1-taken.md',    AAPP::Tests::plan_fixture( 'Plan P-1: Collision', [] ) );
     AAPP::Tests::write_text(
         '.plans/ISSUES.md',
         "| # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status |\n"
@@ -66,7 +66,7 @@ sub test_rename_refusals
         $self->true_or_die( $r->{exit} != 0, "$label refused" );
     }
 
-    AAPP::Tests::write_text( '.plans/current/P1-old-name.md', AAPP::Tests::read_text('.plans/current/P1-old-name.md') . "\n" );
+    AAPP::Tests::plan_hand_edit( '.plans/current/P1-old-name.md', AAPP::Doc::Plan->plan_read('.plans/current/P1-old-name.md')->text() . "\n" );
     my $dirty = $self->verb_call( 'plan', 'rename', 'P-1', 'clean-slug' );
     $self->true_or_die( $dirty->{exit} != 0, 'dirty uncommitted plan refused' );
     $self->true_or_die( -f '.plans/current/P1-old-name.md', 'plan file did not move on refusal' );

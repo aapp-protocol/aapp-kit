@@ -5,7 +5,9 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Tests ();
+use AAPP::Config    ();
+use AAPP::Doc::Plan ();
+use AAPP::Tests     ();
 
 # Each test_<name> sub is described by its line in lib/docs/verbs/plan.md. Run alone: perl -Ilib t/verb/plan/unblock.t
 
@@ -27,9 +29,17 @@ sub fixture
       . "| #2 | Medium | CORE | 2026-11-15 | `lib/y.pm` | resolved blocker | fixed | ✅ Resolved |\n"
       . "| #3 | Medium | CORE | 2026-11-15 | `lib/z.pm` | second resolved | fixed | ✅ Resolved |\n"
     );
-    AAPP::Tests::write_text(
+    AAPP::Tests::plan_write(
         '.plans/current/P1-demo.md',
-        "# Plan P-1: Demo\n* **Target Issue / Milestone:** none\n* **Plan ID:** P-1\n* **Status:** 🟥 BLOCKED\n* **Blocked On:** #2, #3 (was 🔷 Frozen)\n* **Base:** none\n"
+        AAPP::Tests::plan_fixture(
+            'Plan P-1: Demo',
+            [   'Target Issue / Milestone' => 'none',
+                'Plan ID'                  => 'P-1',
+                Status                     => AAPP::Config::plan_status_render('blocked'),
+                'Blocked On'               => AAPP::Doc::Plan::blocked_on_render( [ '#2', '#3' ], '🔷 Frozen', '' ),
+                Base                       => 'none'
+            ]
+        )
     );
     $self->git_or_die(
         'stage seed',
@@ -54,13 +64,11 @@ sub test_unblock_removes_and_restores_status
     my ($self) = @_;
     my $r1 = $self->verb_call( 'plan', 'unblock', 'P-1', '2' );
     $self->eq_or_die( $r1->{exit}, 0, 'unblock first blocker: ' . $r1->{err} );
-    my $text = AAPP::Tests::read_text('.plans/current/P1-demo.md');
-    $self->match_or_die( $text, qr/\*\*Status:\*\*\s+🟥 BLOCKED/, 'still BLOCKED while #3 remains' );
+    $self->eq_or_die( AAPP::Tests::plan_value( '.plans/current/P1-demo.md', 'Status' ), AAPP::Config::plan_status_render('blocked'), 'still BLOCKED while #3 remains' );
 
     my $r2 = $self->verb_call( 'plan', 'unblock', 'P-1', '3' );
     $self->eq_or_die( $r2->{exit}, 0, 'unblock last blocker: ' . $r2->{err} );
-    $text = AAPP::Tests::read_text('.plans/current/P1-demo.md');
-    $self->match_or_die( $text, qr/\*\*Status:\*\*\s+🔷 Frozen/, 'kept status restored when last blocker leaves' );
+    $self->eq_or_die( AAPP::Tests::plan_value( '.plans/current/P1-demo.md', 'Status' ), '🔷 Frozen', 'kept status restored when last blocker leaves' );
     return 1;
 }
 

@@ -5,7 +5,8 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Tests ();
+use AAPP::Doc::Plan ();
+use AAPP::Tests     ();
 
 # Each test_<name> sub is described by its line in lib/docs/verbs/freeze-start.md. Run alone: perl -Ilib t/verb/plan/freeze-start.t
 # Checks only: each reads the snapshot of A049 (t/actions/E2.pm; inventory .plans/pickup/salvage/freeze-start.md).
@@ -39,7 +40,7 @@ sub test_freezes_and_activates
     my $f = facts( $self, 'ready' );
     my $r = call( $self, 'ready' );
     $self->true_or_die( $r->{exit} == 0, 'exit 0', $r->{all} );
-    $self->true_or_die( has_line( $f->{text}, '* **Status:** ⚡ In Development' ), 'in development' );
+    $self->true_or_die( has_line( $f->{text}, AAPP::Tests::field_line( 'Status', '⚡ In Development' ) ), 'in development' );
     $self->eq_or_die( $f->{buffer}, $f->{id}, 'the buffer' );
     $self->true_or_die( index( $f->{text}, 'Plan frozen and activated into ⚡ In Development via freeze-start.' ) >= 0, 'the changelog line' );
     $self->eq_or_die( $f->{subject},   "plan(start): freeze and activate $f->{id} into development", 'the commit subject' );
@@ -69,7 +70,8 @@ sub test_records_base_sha_and_branch
 {
     my ($self) = @_;
     my $f = facts( $self, 'ready' );
-    $self->true_or_die( has_line( $f->{text}, "* **Base:** `$f->{sha}` ($f->{branch})" ), 'the Base line', join( "\n", grep {/Base:/} split( /\n/, $f->{text} ) ) );
+    my $base = AAPP::Tests::field_line( 'Base', "`$f->{sha}` ($f->{branch})" );
+    $self->true_or_die( has_line( $f->{text}, $base ), 'the Base line', $base );
     return 1;
 }
 
@@ -91,8 +93,9 @@ sub test_worktree_freeze_start_creates_and_records
     my $r = call( $self, 'worktree' );
     $self->true_or_die( $r->{exit} == 0, 'exit 0', $r->{all} );
     $self->true_or_die( $f->{link}, 'the .plans link in the worktree' );
-    $self->true_or_die( has_line( $f->{text}, "* **Worktree:** .workspace/P$n (plan/P$n-$f->{slug})" ), 'the Worktree line' );
-    $self->true_or_die( $f->{text} =~ /^\* \*\*Base:\*\* `[0-9a-f]+` \(develop\)$/m, 'the Base on develop' );
+    $self->true_or_die( has_line( $f->{text}, AAPP::Tests::field_line( 'Worktree', ".workspace/P$n (plan/P$n-$f->{slug})" ) ), 'the Worktree line' );
+    my ($base) = AAPP::Doc::Plan::commits_parse( AAPP::Doc::Plan->from_text( $f->{text}, undef )->field('Base') // '' );
+    $self->eq_or_die( ( $base // {} )->{branch}, 'develop', 'the Base on develop' );
     $self->eq_or_die( $f->{buffer}, $f->{id}, 'bound in the worktree' );
     return 1;
 }

@@ -1552,6 +1552,87 @@ sub write_text
     return 1;
 }
 
+# Usage     : my $text = plan_fixture('Plan P-1: Demo', [ 'Plan ID' => 'P-1', Status => '🔷 Frozen' ], [ 'Blast Radius', @lines ], …)
+# Purpose   : A plan's text built through AAPP::Doc::Plan: its title, its fields set in their kind's order
+#             (Created and Last Refined joined), then one section per array: a default section's name (its
+#             heading from the definition) or a '## ' heading of the plan's own, and its lines.
+# Returns   : The text.
+sub plan_fixture
+{
+    my ( $title, $fields, @sections ) = @_;
+    require AAPP::Doc::Plan;
+    my $doc = AAPP::Doc::Plan->from_text( "# $title\n", undef );
+    my @pairs = @{ $fields // [] };
+    while ( my ( $name, $value ) = splice( @pairs, 0, 2 ) ) {
+        $doc->set_field( $name, $value );
+    }
+    my $text = $doc->text();
+    foreach my $section (@sections) {
+        my ( $key, @lines ) = @{$section};
+        my $heading = AAPP::Doc::Plan::default_heading($key) // $key;
+        $text .= join( '', map {"$_\n"} '', $heading, @lines );
+    }
+    return $text;
+}
+
+# Usage     : plan_write('.plans/current/P1-demo.md', $text)
+# Purpose   : Writes a plan fixture through AAPP::Doc::Plan's save (a field outside the kind's definition
+#             goes to the custom block, as the kit writes it).
+# Returns   : The file; dies when it cannot be written.
+sub plan_write
+{
+    my ( $file, $text ) = @_;
+    require AAPP::Doc::Plan;
+    File::Path::make_path( File::Basename::dirname($file) );
+    AAPP::Doc::Plan->from_text( $text, $file )->save() == RETURN_OK or die "cannot write $file\n";
+    return $file;
+}
+
+# Usage     : plan_hand_edit('.plans/current/P1-demo.md', $text)
+# Purpose   : Writes a plan as an agent's hand edit would leave it, the text exactly as given (a plan out of
+#             order, a malformed line), through AAPP::Doc's save.
+# Returns   : The file; dies when it cannot be written.
+sub plan_hand_edit
+{
+    my ( $file, $text ) = @_;
+    require AAPP::Doc;
+    File::Path::make_path( File::Basename::dirname($file) );
+    AAPP::Doc->from_text( $text, $file )->save() == RETURN_OK or die "cannot write $file\n";
+    return $file;
+}
+
+# Usage     : plan_change($file, sub { my ($doc) = @_; $doc->set_field('Status', '⚡ In Development'); 1 })
+# Purpose   : Edits a plan fixture through AAPP::Doc::Plan (AAPP::Plan::plan_edit): read, the code, save.
+# Returns   : The file; dies when it cannot be read or written.
+sub plan_change
+{
+    my ( $file, $code ) = @_;
+    require AAPP::Plan;
+    AAPP::Plan::plan_edit( $file, $code ) == RETURN_OK or die "cannot edit $file\n";
+    return $file;
+}
+
+# Usage     : my $value = plan_value($file, 'Status')
+# Purpose   : A plan's header field, read through AAPP::Doc::Plan.
+# Returns   : The value; undef when the file or field is missing.
+sub plan_value
+{
+    my ( $file, $name ) = @_;
+    require AAPP::Doc::Plan;
+    return if !-f $file;
+    my $doc = AAPP::Doc::Plan->plan_read($file) or return;
+    return $doc->field($name);
+}
+
+# Usage     : my $line = field_line('Status', '❌ Aborted')
+# Purpose   : A header field's line as the kit writes it (AAPP::Doc::Plan::field_render), for assertions.
+# Returns   : The line, without its ending.
+sub field_line
+{
+    require AAPP::Doc::Plan;
+    return AAPP::Doc::Plan::field_render(@_);
+}
+
 # ---------------------------------------------------------
 # Helpers for test modules ($self in a test_ sub)
 # ---------------------------------------------------------
