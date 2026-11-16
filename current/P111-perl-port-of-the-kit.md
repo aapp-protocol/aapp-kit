@@ -597,7 +597,7 @@ Each daily verb's behaviour is specified once, at `lib/docs/verbs/<verb>.md` (In
 - **R255** 2026-11-16 · P-163 · `lib/AAPP/Config.pm` · P-163: Config's Status line read and write (status_line_of_lines, plan_set_status) move to AAPP::Doc::Plan; Config keeps the status registry · for P-115 — committed
 - **R256** 2026-11-16 · P-163 · `lib/docs/core/plan_states.md` · P-163: plan_states contract test lines follow Config's Status line move to AAPP::Doc::Plan · for P-125 — approved (Lorand Veres)
 - **R257** 2026-11-16 · P-163 · `templates/group-template.md` · P-163 Task 1.3a: the umbrella Changelog comment between the group header fields removed · for P-133 — committed
-- **R258** 2026-11-16 · P-163 · `lib/AAPP/Config.pm` · P-163: plan_status_line reads AAPP::State's cached plan view instead of parsing the plan on every status check (the hot path behind the slower test run) · for P-115 — pending
+- **R258** 2026-11-16 · P-163 · `lib/AAPP/Config.pm` · P-163: plan_status_line reads AAPP::State's cached plan view instead of parsing the plan on every status check (the hot path behind the slower test run) · for P-115 — approved (Lorand Veres)
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
