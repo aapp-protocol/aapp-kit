@@ -12,12 +12,14 @@ use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR RETURN_NOT_FOUND DEFAU
     DEFAULT_INTEGRATE_TARGET DEFAULT_REMOTE STATE_HOME_DEFAULT);
 use AAPP::Config ();
 use AAPP::Util ();
+use AAPP::Doc::Plan ();
 use AAPP::Logger ();
 use AAPP::MiniPlan ();
 use AAPP::Paths ();
 use AAPP::Text ();
 
 our %files;
+our %plan_views;
 our $plans_dir;
 
 # §4 headings that list paths, by what they grant; matched by name, emoji decorative.
@@ -29,15 +31,14 @@ our %SECTION_HEADINGS = (
 our $REQUIRED_FILES_HEADING = 'Required Test Files';
 our $REQUIRED_TESTS_HEADING = 'Required Tests';
 
-# Words before a Target Files path that are not the path.
-our @ACTION_MARKERS = ( 'NEW FILE', 'MODIFY', 'DELETE', 'ADD', 'REPLACE' );
+# Words before a Target Files path that are not the path (AAPP::Doc::Plan's list).
+our @ACTION_MARKERS = @AAPP::Doc::Plan::TARGET_MARKERS;
 
 # The work queue's sections (issues_road_map.md), matched by name, emoji decorative.
 our $ROADMAP_BLOCKERS = 'Plan Blockers';
 our $ROADMAP_QUEUED   = 'Queued';
 our @QUEUE_LEVELS     = qw(Urgent Normal Low);
 
-my $MARKER_RE = join( '|', map { quotemeta } @ACTION_MARKERS );
 my $LEVEL_RE  = join( '|', map { quotemeta } @QUEUE_LEVELS );
 
 my $ID_BODY      = qr/(?:[0-9]+|[A-Z][A-Z0-9]*-[0-9]+)/;
@@ -90,12 +91,14 @@ sub file_lines
 }
 
 # Usage     : forget($path)
-# Purpose   : Drops a cached file after a writer changed it, so the next read sees the change.
+# Purpose   : Drops a cached file (and a plan's view) after a writer changed it, so the next read sees
+#             the change.
 # Returns   : undef
 sub forget
 {
     my ($path) = @_;
     delete $files{$path};
+    delete $plan_views{$path};
     return;
 }
 
@@ -114,87 +117,64 @@ sub plans_root
 # Plan files
 # ------------------------------------------------------------------------------
 
-# Usage     : my $lines = _plan_lines($plan_file)
-# Purpose   : The lines of a plan file; an unreadable plan reads as no lines.
-# Returns   : Array ref.
-sub _plan_lines
+# Usage     : my $view = _view($plan_file)
+# Purpose   : What this process read of a plan, once (AAPP::Doc::Plan): its kind, header fields, head
+#             lines and sections (key, heading, lines), lines without their endings. The document itself
+#             is not kept; forget drops the view.
+# Returns   : The view; an empty one for a missing or unreadable file.
+sub _view
 {
     my ($file) = @_;
-    return file_lines($file) // [];
+    if ( exists $plan_views{$file} ) {
+        return $plan_views{$file};
+    }
+    my %view = ( kind => undef, fields => {}, head => [], sections => [] );
+    if ( defined $file && -f $file ) {
+        require AAPP::Doc::Plan;
+        my $doc = AAPP::Doc::Plan->plan_read($file);
+        if ($doc) {
+            $view{kind}   = $doc->kind();
+            $view{fields} = { map { ( $_ => $doc->field($_) ) } reverse $doc->field_names() };
+            $view{head}   = [ map { AAPP::Doc::bare($_) } $doc->_flatten( $doc->{blocks}[0] ) ];
+            my $last = defined $doc->{custom} ? $doc->{custom} - 1 : $#{ $doc->{blocks} };
+            foreach my $b ( 1 .. $last ) {
+                my @lines = map { AAPP::Doc::bare($_) } $doc->_flatten( $doc->{blocks}[$b] );
+                my $heading = shift @lines;
+                push @{ $view{sections} }, { key => $doc->section_key($heading), heading => $heading, lines => \@lines };
+            }
+        }
+    }
+    $plan_views{$file} = \%view;
+    return \%view;
 }
 
 # Usage     : my @lines = header_lines($plan_file)
-# Purpose   : The plan's header: the lines before the first '## ' heading.
+# Purpose   : The plan's head block: the lines before the first '## ' heading.
 # Returns   : List of lines.
 sub header_lines
 {
     my ($file) = @_;
-    my @header;
-    foreach my $line ( @{ _plan_lines($file) } ) {
-        if ( $line =~ /^##\s/ ) {
-            last;
-        }
-        push @header, $line;
-    }
-    return @header;
-}
-
-# Usage     : my $line = _header_line($plan_file, qr/.../)
-# Purpose   : The first header line outside fenced blocks that matches a pattern.
-# Returns   : The line, or undef when none matches.
-sub _header_line
-{
-    my ( $file, $re ) = @_;
-    my $fenced = 0;
-    foreach my $line ( @{ _plan_lines($file) } ) {
-        if ( $line =~ /^\s*```/ ) {
-            $fenced = !$fenced;
-            next;
-        }
-        if ($fenced) {
-            next;
-        }
-        if ( $line =~ /^##\s/ ) {
-            return;
-        }
-        if ( $line =~ $re ) {
-            return $line;
-        }
-    }
-    return;
+    return @{ _view($file)->{head} };
 }
 
 # Usage     : my $value = plan_field($plan_file, 'Also Closes')
-# Purpose   : The value of the header's '* **<Field>:**' line.
-# Returns   : The value, or undef when the header has no such line.
+# Purpose   : A header field's value (AAPP::Doc::Plan's head block).
+# Returns   : The value, or undef when the header has no such field.
 sub plan_field
 {
     my ( $file, $field ) = @_;
-    my $key = "* **$field:**";
-    foreach my $line ( header_lines($file) ) {
-        if ( index( $line, $key ) == 0 ) {
-            my $value = $line;
-            $value =~ s/^\* \*\*[^*]+:\*\*\s*//;
-            return $value;
-        }
-    }
-    return;
+    return _view($file)->{fields}{$field};
 }
 
 # Usage     : my $id = plan_id($plan_file)
-# Purpose   : The plan's ID from its '* **Plan ID:**' line, else from a 'P<n>-' file name.
+# Purpose   : The plan's ID from its Plan ID field, else from a 'P<n>-' file name.
 # Returns   : 'P-<n>', or undef when neither gives one.
 sub plan_id
 {
     my ($file) = @_;
-    foreach my $line ( @{ _plan_lines($file) } ) {
-        if ( $line =~ /^\s*[*|-]\s*\*\*Plan ID:\*\*\s*(.*?)\s*$/ ) {
-            my $id = $1 =~ s/`//gr;
-            if ( $id ne '' ) {
-                return $id;
-            }
-            last;
-        }
+    my $id = ( plan_field( $file, 'Plan ID' ) // '' ) =~ tr/`//dr;
+    if ( $id ne '' ) {
+        return $id;
     }
     my $name = $file =~ s{.*/}{}r;
     if ( $name =~ /^[pP]([0-9]+)-/ ) {
@@ -204,105 +184,80 @@ sub plan_id
 }
 
 # Usage     : if ( is_group_plan($plan_file) ) { ... }
-# Purpose   : Tells a group plan by its title's words: 'Group Plan P-<n>:'.
+# Purpose   : Tells a group plan by its title ('Group Plan P-<n>: …').
 # Returns   : 1 for a group plan, 0 otherwise.
 sub is_group_plan
 {
     my ($file) = @_;
-    my $first = _plan_lines($file)->[0] // '';
-    my ( $level, $name ) = AAPP::Text::heading_name($first);
-    if ( defined $level && $level == 1 && $name =~ /^Group Plan P-[0-9]+:/ ) {
-        return 1;
-    }
-    return 0;
+    return ( _view($file)->{kind} // '' ) eq 'group' ? 1 : 0;
 }
 
 # Usage     : my @shas = plan_commits($plan_file)
-# Purpose   : The commits the header records: the backticked hash of each '* **Commits:**' item;
-#             anything after the hash (an old '(branch)') is ignored.
-# Returns   : List of hashes; empty for 'none' or no line.
+# Purpose   : The commits the header records: the hash of each Commits entry (its branch ignored).
+# Returns   : List of hashes; empty for 'none' or no field.
 sub plan_commits
 {
     my ($file) = @_;
-    my $line = _header_line( $file, qr/^\s*[*|-]*\s*\*\*Commits:\*\*/ );
-    if ( !defined $line ) {
-        return ();
+    require AAPP::Doc::Plan;
+    return grep { $_ ne '' && !/[^0-9a-fA-F]/ } map { $_->{quoted} ? $_->{sha} : '' } AAPP::Doc::Plan::commits_parse( plan_field( $file, 'Commits' ) );
+}
+
+# Usage     : my ($sha, $branch) = _base_parts($plan_file)
+# Purpose   : The Base field's parts: '`<sha>` (<branch>)'.
+# Returns   : (sha, branch), each undef when absent.
+sub _base_parts
+{
+    my ($file) = @_;
+    require AAPP::Doc::Plan;
+    my ($entry) = AAPP::Doc::Plan::commits_parse( plan_field( $file, 'Base' ) );
+    if ( !$entry || !$entry->{quoted} || $entry->{sha} =~ /[^0-9a-fA-F]/ ) {
+        return ( undef, undef );
     }
-    my $value = $line =~ s/^\s*[*|-]*\s*\*\*Commits:\*\*\s*//r;
-    if ( $value eq 'none' || $value eq '' ) {
-        return ();
-    }
-    my @commits;
-    foreach my $item ( split( /,/, $value ) ) {
-        $item =~ s/^\s+//;
-        $item =~ s/\s+$//;
-        if ( $item =~ /^`([0-9a-fA-F]+)`/ ) {
-            push @commits, $1;
-        }
-    }
-    return @commits;
+    return ( $entry->{sha}, $entry->{branch} eq '' ? undef : $entry->{branch} );
 }
 
 # Usage     : my $sha = plan_base($plan_file)
-# Purpose   : The commit the plan was started from, as '* **Base:**' records it.
+# Purpose   : The commit the plan was started from, as its Base field records it.
 # Returns   : The SHA, or undef for a plan never started.
 sub plan_base
 {
     my ($file) = @_;
-    my $line = _header_line( $file, qr/^\s*[*|-]*\s*\*\*Base:\*\*/ );
-    if ( defined $line && $line =~ /\*\*Base:\*\*\s*`([0-9a-fA-F]+)`/ ) {
-        return $1;
-    }
-    return;
+    return ( _base_parts($file) )[0];
 }
 
 # Usage     : my $branch = plan_base_branch($plan_file)
-# Purpose   : The plan's parent branch, named in '* **Base:**'.
+# Purpose   : The plan's parent branch, named in its Base field.
 # Returns   : The branch, or undef for a plan never started or started detached.
 sub plan_base_branch
 {
     my ($file) = @_;
-    foreach my $line ( header_lines($file) ) {
-        if ( $line =~ /^\* \*\*Base:\*\*/ ) {
-            if ( $line =~ /^\* \*\*Base:\*\*\s*`[0-9a-fA-F]+`\s*\(([^)]+)\)/ && $1 ne 'detached' ) {
-                return $1;
-            }
-            return;
-        }
-    }
-    return;
+    my $branch = ( _base_parts($file) )[1];
+    return defined $branch && $branch ne 'detached' ? $branch : undef;
 }
 
 # Usage     : my ($path, $branch) = plan_worktree($plan_file)
-# Purpose   : The plan's worktree from '* **Worktree:** <path> (<branch>)'; the path is relative to the primary checkout.
+# Purpose   : The plan's worktree from its Worktree field '<path> (<branch>)'; the path is relative to the
+#             primary checkout.
 # Returns   : (path, branch), or () when the header names none.
 sub plan_worktree
 {
     my ($file) = @_;
-    foreach my $line ( header_lines($file) ) {
-        if ( $line =~ /^\* \*\*Worktree:\*\*/ ) {
-            if ( $line =~ /^\* \*\*Worktree:\*\*\s*(.+)\s+\(([^)]+)\)\s*$/ ) {
-                return ( $1, $2 );
-            }
-            return ();
-        }
+    my $value = plan_field( $file, 'Worktree' ) // return ();
+    my $open  = rindex( $value, ' (' );
+    if ( $open < 1 || substr( $value, -1 ) ne ')' ) {
+        return ();
     }
-    return ();
+    return ( substr( $value, 0, $open ), substr( $value, $open + 2, -1 ) );
 }
 
 # Usage     : my $n = plan_emergency_hotfix_count($plan_file)
-# Purpose   : How many issues the header's '* **Emergency Hotfixes:**' line names.
+# Purpose   : How many issues the header's Emergency Hotfixes field names.
 # Returns   : The count.
 sub plan_emergency_hotfix_count
 {
     my ($file) = @_;
-    foreach my $line ( header_lines($file) ) {
-        if ( $line =~ /^\* \*\*Emergency Hotfixes:\*\*/ ) {
-            my @ids = issue_id_refs($line);
-            return scalar(@ids);
-        }
-    }
-    return 0;
+    my @ids = issue_id_refs( plan_field( $file, 'Emergency Hotfixes' ) // '' );
+    return scalar(@ids);
 }
 
 # Usage     : my @ids = plan_also_closes($plan_file)
@@ -376,46 +331,48 @@ sub ledger_file
 sub _subsection_lines
 {
     my ( $file, $h2, $h3 ) = @_;
-    my ( $in2, $in3, $fence, @out ) = ( defined $h2 ? 0 : 1, 0, 0 );
-    foreach my $line ( @{ file_lines($file) // [] } ) {
-        if ( $line =~ /^\s*(?:```|````)/ ) {
-            $fence = !$fence;
+    my $want2 = defined $h2 ? ( AAPP::Doc::heading($h2) )[1] : undef;
+    my $want3 = ( AAPP::Doc::heading($h3) )[1];
+    my @out;
+    foreach my $s ( @{ _view($file)->{sections} } ) {
+        next if defined $want2 && ( AAPP::Doc::heading( $s->{heading} ) )[1] ne $want2;
+        push @out, _sub_lines( $s->{lines}, $want3 );
+    }
+    return @out;
+}
+
+# Usage     : my @lines = _sub_lines(\@section_lines, 'Scope Requests' [, $with_note])
+# Purpose   : The lines under the level-3 heading of that name (glyph removed; with $with_note also the name
+#             followed by ' (…)') in a section's lines, up to the next heading; fenced lines are left out.
+# Returns   : List of lines.
+sub _sub_lines
+{
+    my ( $lines, $name, $with_note ) = @_;
+    my @inside = AAPP::Doc::fenced($lines);
+    my ( $in, @out );
+    foreach my $i ( 0 .. $#{$lines} ) {
+        next if $inside[$i];
+        my ( $level, $text ) = AAPP::Doc::heading( $lines->[$i] );
+        if ( defined $level ) {
+            $in = $level == 3 && ( $text eq $name || ( $with_note && ( index( $text, "$name (" ) == 0 || index( $text, "$name(" ) == 0 ) ) ) ? 1 : 0;
             next;
         }
-        next if $fence;
-        if ( $line =~ /^## / ) {
-            $in2 = defined $h2 ? ( $line =~ s/\s+$//r ) eq $h2 : 1;
-            $in3 = 0;
-            next;
-        }
-        if ( $line =~ /^### / ) {
-            $in3 = $in2 && ( $line =~ s/\s+$//r ) eq $h3 ? 1 : 0;
-            next;
-        }
-        push @out, $line if $in3;
+        push @out, $lines->[$i] if $in;
     }
     return @out;
 }
 
 # Usage     : my $r = parse_request($line)
-# Purpose   : A request line: '- **R<n>** <date> · <requester> · <target> · <summary>[ · for <owner>]
-#             [ · land now] — <state>'; the target is `<path>`, § <heading>, or —.
+# Purpose   : A request line (AAPP::Doc::Plan::request_parse), with the line itself.
 # Returns   : Hash ref (n, date, requester, path, heading, summary, owner, land_now, state, line), or
 #             undef for any other line.
 sub parse_request
 {
     my ($line) = @_;
-    my ( $body, $state ) = ( $line // '' ) =~ /^(.*) — (.+?)\s*$/;
-    if ( !defined $body || $body !~ /^- \*\*R([0-9]+)\*\* (\S+) · (\S+) · (`[^`]+`|§ [^·]+?|—) · (.*)$/ ) {
-        return;
-    }
-    my %r = ( n => $1, date => $2, requester => $3, summary => $5, state => $state, line => $line, path => '', heading => '', land_now => 0 );
-    my $target = $4;
-    $r{path}    = $1 if $target =~ /^`([^`]+)`$/;
-    $r{heading} = $1 if $target =~ /^§ (.+)$/;
-    $r{land_now} = 1 if $r{summary} =~ s/ · land now$//;
-    $r{owner} = $r{summary} =~ s/ · for (P-[0-9]+)$// ? $1 : $r{requester};
-    return \%r;
+    require AAPP::Doc::Plan;
+    my $r = AAPP::Doc::Plan::request_parse( $line // '' ) // return;
+    $r->{line} = $line;
+    return $r;
 }
 
 # Usage     : my @requests = amend_requests($ledger_file)
@@ -436,10 +393,10 @@ sub amend_decisions
 {
     my ($gf) = @_;
     my @out;
+    require AAPP::Doc::Plan;
     foreach my $line ( _subsection_lines( $gf, $LEDGER_HEADING, $DECISIONS_HEADING ) ) {
-        if ( $line =~ /^- \*\*D([0-9]+)\*\* (\S+) · § (.+?) · (?:R([0-9]+) · )?(.*)$/ ) {
-            push @out, { k => $1, date => $2, heading => $3, r => $4 // '', reason => $5, line => $line };
-        }
+        my $d = AAPP::Doc::Plan::decision_parse($line) // next;
+        push @out, { %{$d}, line => $line };
     }
     return @out;
 }
@@ -451,10 +408,10 @@ sub amend_deviations
 {
     my ($pf) = @_;
     my @out;
+    require AAPP::Doc::Plan;
     foreach my $line ( _subsection_lines( $pf, undef, $AMENDS_HEADING ) ) {
-        if ( $line =~ /^- \*\*DEV-([0-9]+)\*\* (\S+) · (?:`([^`]+)` · )?(.*)$/ ) {
-            push @out, { n => $1, date => $2, path => $3 // '', why => $4, line => $line };
-        }
+        my $d = AAPP::Doc::Plan::deviation_parse($line) // next;
+        push @out, { %{$d}, line => $line };
     }
     return @out;
 }
@@ -491,8 +448,8 @@ sub claims_for_path
         if ( is_group_plan($pf) || ( AAPP::Config::plan_status_slug($pf) // '' ) ne 'in-development' ) {
             next;
         }
-        my $text = join( "\n", @{ file_lines($pf) // [] } );
-        if ( grep { $_ eq $path } plan_target_paths($pf) and $text !~ /^- \[x\] `\Q$path\E` -> R[0-9]+ \(by /m ) {
+        my $landed = grep { my $e = AAPP::Doc::Plan::target_parse($_); $e && $e->{done} && $e->{path} eq $path && $e->{why} =~ /^R[0-9]+ \(by / } map { @{ $_->{lines} } } @{ _view($pf)->{sections} };
+        if ( grep { $_ eq $path } plan_target_paths($pf) and !$landed ) {
             my $id = plan_field( $pf, 'Plan ID' ) // File::Basename::basename( $pf, '.md' );
             push @claims, { plan => $id, via => 'target', n => '', state => '', ledger => '' };
         }
@@ -539,16 +496,9 @@ sub granted_paths
 sub plan_changelog_decl
 {
     my ($file) = @_;
-    foreach my $line ( @{ _plan_lines($file) } ) {
-        if ( $line !~ /^\s*\*\s*\*\*Changelog:\*\*/ ) {
-            next;
-        }
-        my $value = $line =~ s/^\s*\*\s*\*\*Changelog:\*\*\s*//r;
-        $value =~ s/\s+$//;
-        if ( $value =~ /^(Added|Changed|Fixed):\s*(.+)$/ ) {
-            return ( $1, $2 );
-        }
-        return ();
+    my $value = plan_field( $file, 'Changelog' ) // return ();
+    if ( $value =~ /^(Added|Changed|Fixed):\s*(.+)$/ ) {
+        return ( $1, $2 );
     }
     return ();
 }
@@ -561,7 +511,7 @@ sub plan_changelog_decl
 sub _section_paths
 {
     my ( $file, $mode ) = @_;
-    return section_paths_of_lines( _plan_lines($file), $mode );
+    return _paths_in( _view($file)->{sections}, $mode );
 }
 
 # Usage     : my @paths = text_section_paths($plan_text, 'targets')
@@ -570,51 +520,34 @@ sub _section_paths
 sub text_section_paths
 {
     my ( $text, $mode ) = @_;
-    return section_paths_of_lines( [ split( /\r?\n/, $text // '' ) ], $mode );
+    my $doc = AAPP::Doc::Plan->from_text( $text // '', '' );
+    my @sections;
+    my $last = defined $doc->{custom} ? $doc->{custom} - 1 : $#{ $doc->{blocks} };
+    foreach my $b ( 1 .. $last ) {
+        my @lines = map { AAPP::Doc::bare($_) } $doc->_flatten( $doc->{blocks}[$b] );
+        my $heading = shift @lines;
+        push @sections, { key => $doc->section_key($heading), heading => $heading, lines => \@lines };
+    }
+    return _paths_in( \@sections, $mode );
 }
 
-# Usage     : my @paths = section_paths_of_lines(\@lines, 'targets')
-# Purpose   : The one reader of §4's path lists, over a plan's lines (see _section_paths).
+# Usage     : my @paths = _paths_in(\@sections, 'targets')
+# Purpose   : The one reader of §4's path lists: in the Blast Radius section, the level-3 blocks the mode
+#             names (by name, or by name and a '(…)' after it), each line's path (AAPP::Doc::Plan::target_path);
+#             quoted lines ('>') and fenced lines are left out.
 # Returns   : List of paths, in order.
-sub section_paths_of_lines
+sub _paths_in
 {
-    my ( $lines, $mode ) = @_;
-    my @names  = @{ $SECTION_HEADINGS{$mode} };
-    my $fenced = 0;
-    my $in4    = 0;
-    my $region = 0;
+    my ( $sections, $mode ) = @_;
+    my @names = @{ $SECTION_HEADINGS{$mode} };
     my @paths;
-    foreach my $line ( @{$lines} ) {
-        if ( $line =~ /^\s*```/ ) {
-            $fenced = !$fenced;
-            next;
-        }
-        if ($fenced) {
-            next;
-        }
-        if ( $line =~ /^#+\s/ ) {
-            $region = 0;
-            if ( $line =~ /^##?\s/ ) {
-                $in4 = $line =~ /^## (?:[^0-9]*\s)?4\./ ? 1 : 0;
-                next;
+    foreach my $s ( grep { $_->{key} eq 'Blast Radius' } @{$sections} ) {
+        foreach my $name (@names) {
+            foreach my $line ( _sub_lines( $s->{lines}, $name, 1 ) ) {
+                next if substr( $line =~ s/^\s+//r, 0, 1 ) eq '>';
+                my $path = AAPP::Doc::Plan::target_path($line);
+                push @paths, $path if defined $path;
             }
-            if ( !$in4 ) {
-                next;
-            }
-            my ( $level, $name ) = AAPP::Text::heading_name($line);
-            if ( $level == 3 && grep { $name =~ /^\Q$_\E\s*(?:\(.*)?$/ } @names ) {
-                $region = 1;
-            }
-            next;
-        }
-        if ( !$region || $line =~ /^\s*>/ ) {
-            next;
-        }
-        my $item = $line;
-        $item =~ s/^\s*-\s*(?:\[[ xX]\]\s*)?//;
-        $item =~ s/^\s*(?:`?(?:$MARKER_RE)`?)?\s*->\s*//;
-        if ( $item =~ /`([^`]+)`/ && $1 !~ /^(?:$MARKER_RE)$/ ) {
-            push @paths, $1;
         }
     }
     return @paths;
@@ -653,23 +586,14 @@ sub plan_required_test_files
 sub plan_has_required_test_files
 {
     my ($file) = @_;
-    my $fenced = 0;
-    my $in4    = 0;
-    foreach my $line ( @{ _plan_lines($file) } ) {
-        if ( $line =~ /^\s*```/ ) {
-            $fenced = !$fenced;
-            next;
-        }
-        if ( $fenced || $line !~ /^#+\s/ ) {
-            next;
-        }
-        if ( $line =~ /^##?\s/ ) {
-            $in4 = $line =~ /^## (?:[^0-9]*\s)?4\./ ? 1 : 0;
-            next;
-        }
-        my ( $level, $name ) = AAPP::Text::heading_name($line);
-        if ( $in4 && $level == 3 && $name =~ /^\Q$REQUIRED_FILES_HEADING\E\s*(?:\(.*)?$/ ) {
-            return 1;
+    foreach my $s ( grep { $_->{key} eq 'Blast Radius' } @{ _view($file)->{sections} } ) {
+        my @inside = AAPP::Doc::fenced( $s->{lines} );
+        foreach my $i ( 0 .. $#{ $s->{lines} } ) {
+            next if $inside[$i];
+            my ( $level, $name ) = AAPP::Doc::heading( $s->{lines}[$i] );
+            if ( defined $level && $level == 3 && ( $name eq $REQUIRED_FILES_HEADING || index( $name, "$REQUIRED_FILES_HEADING (" ) == 0 ) ) {
+                return 1;
+            }
         }
     }
     return 0;
@@ -681,43 +605,22 @@ sub plan_has_required_test_files
 sub plan_required_tests
 {
     my ($file) = @_;
-    my $fenced = 0;
-    my $in3    = 0;
-    my $region = 0;
     my %seen;
     my @tests;
-    foreach my $line ( @{ _plan_lines($file) } ) {
-        if ( $line =~ /^\s*```/ ) {
-            $fenced = !$fenced;
-            next;
-        }
-        if ($fenced) {
-            next;
-        }
-        if ( $line =~ /^#+\s/ ) {
-            $region = 0;
-            if ( $line =~ /^##?\s/ ) {
-                $in3 = $line =~ /^## (?:[^0-9]*\s)?3\./ ? 1 : 0;
-                next;
-            }
-            my ( $level, $name ) = AAPP::Text::heading_name($line);
-            if ( $in3 && $level == 3 && $name =~ /^\Q$REQUIRED_TESTS_HEADING\E\s*(?:\(.*)?$/ ) {
-                $region = 1;
-            }
-            next;
-        }
-        if ( !$region || $line =~ /^\s*>/ || $line !~ /^\s*-\s*\[[ xX]\]/ ) {
-            next;
-        }
-        my $item = $line =~ s/^\s*-\s*\[[ xX]\]\s*//r;
-        $item =~ s/\s*->.*$//;
-        if ( $item =~ /`([^`]+)`/ ) {
-            $item = $1;
-        }
-        $item =~ s/::.*$//;
-        $item =~ s/\s//g;
-        if ( $item ne '' && !$seen{$item}++ ) {
-            push @tests, $item;
+    foreach my $s ( grep { $_->{key} eq 'Implementation Steps' } @{ _view($file)->{sections} } ) {
+        foreach my $line ( _sub_lines( $s->{lines}, $REQUIRED_TESTS_HEADING, 1 ) ) {
+            my $item = $line =~ s/^\s+//r;
+            next if substr( $item, 0, 3 ) ne '- [' || substr( $item, 4, 1 ) ne ']' || index( ' xX', substr( $item, 3, 1 ) ) < 0;
+            $item = substr( $item, 5 );
+            my $arrow = index( $item, '->' );
+            $item = substr( $item, 0, $arrow ) if $arrow >= 0;
+            my $open  = index( $item, '`' );
+            my $close = $open >= 0 ? index( $item, '`', $open + 1 ) : -1;
+            $item = substr( $item, $open + 1, $close - $open - 1 ) if $close > $open;
+            my $colons = index( $item, '::' );
+            $item = substr( $item, 0, $colons ) if $colons >= 0;
+            $item =~ tr/ \t//d;
+            push @tests, $item if $item ne '' && !$seen{$item}++;
         }
     }
     return @tests;
@@ -761,39 +664,15 @@ sub plan_tdd_correspondence
     return RETURN_OK;
 }
 
-# Usage     : my @lines = plan_section($plan_file, 4)
-# Purpose   : A numbered section ('## ... <n>.') up to the next numbered section, heading included.
-#             A heading inside a fenced block (a quoted document) neither starts nor ends a section.
-# Returns   : List of lines.
+# Usage     : my @lines = plan_section($plan_file, 'Implementation Review')
+# Purpose   : A section found by name (AAPP::Doc::Plan's key), heading included; a heading inside a code
+#             fence neither starts nor ends one.
+# Returns   : List of lines (none when the plan has no such section).
 sub plan_section
 {
-    my ( $file, $number ) = @_;
-    my $on     = 0;
-    my $fenced = 0;
-    my @lines;
-    foreach my $line ( @{ _plan_lines($file) } ) {
-        if ( $line =~ /^\s*```/ ) {
-            $fenced = !$fenced;
-        }
-        if ( $fenced || $line =~ /^\s*```/ ) {
-            if ($on) {
-                push @lines, $line;
-            }
-            next;
-        }
-        if ( $line =~ /^## (?:[^0-9]*\s)?\Q$number\E\./ ) {
-            $on = 1;
-            push @lines, $line;
-            next;
-        }
-        if ( $on && $line =~ /^## (?:[^0-9]*\s)?[0-9]+\./ ) {
-            $on = 0;
-        }
-        if ($on) {
-            push @lines, $line;
-        }
-    }
-    return @lines;
+    my ( $file, $key ) = @_;
+    my ($s) = grep { $_->{key} eq $key } @{ _view($file)->{sections} };
+    return $s ? ( $s->{heading}, @{ $s->{lines} } ) : ();
 }
 
 # Usage     : my ($done, $total, $unit) = plan_progress($plan_file)
@@ -826,30 +705,18 @@ sub plan_progress
         }
         return ( $done, scalar(@members), 'members' );
     }
-    my $code  = 0;
-    my $in3   = 0;
     my $total = 0;
     my $done  = 0;
-    foreach my $line ( @{ _plan_lines($file) } ) {
-        if ( $line =~ /^```/ ) {
-            $code = !$code;
-            next;
-        }
-        if ($code) {
-            next;
-        }
-        if ( $line =~ /^## [^#0-9]*3\./ ) {
-            $in3 = 1;
-            next;
-        }
-        if ( $in3 && $line =~ /^## / ) {
-            $in3 = 0;
-        }
-        if ( $in3 && $line =~ /^\s*- \[([ xX])\]/ ) {
+    foreach my $s ( grep { $_->{key} eq 'Implementation Steps' } @{ _view($file)->{sections} } ) {
+        my @inside = AAPP::Doc::fenced( $s->{lines} );
+        foreach my $i ( 0 .. $#{ $s->{lines} } ) {
+            next if $inside[$i];
+            my $item = $s->{lines}[$i] =~ s/^\s+//r;
+            next if substr( $item, 0, 3 ) ne '- [' || substr( $item, 4, 1 ) ne ']';
+            my $tick = substr( $item, 3, 1 );
+            next if index( ' xX', $tick ) < 0;
             $total++;
-            if ( $1 ne ' ' ) {
-                $done++;
-            }
+            $done++ if $tick ne ' ';
         }
     }
     if ( $total == 0 ) {
@@ -1053,13 +920,8 @@ sub plan_held_by
     if ( !@held || !-f $file ) {
         return;
     }
-    my $pid;
-    foreach my $line ( @{ _plan_lines($file) } ) {
-        if ( $line =~ /^\s*\*\s*\*\*Plan ID:\*\*\s*`?([^\s`]+)`?/ ) {
-            $pid = $1;
-            last;
-        }
-    }
+    my $pid = ( plan_field( $file, 'Plan ID' ) // '' ) =~ tr/`//dr;
+    $pid = undef if $pid eq '';
     my $base = $file =~ s{.*/}{}r;
     $base =~ s/\.md$//;
     foreach my $entry (@held) {
@@ -2570,7 +2432,8 @@ sub resolve_plan_path
                 push @matches, $file;
                 next;
             }
-            if ( grep { /^\s*[*|-]\s*\*\*Plan ID:\*\*\s*`?P-0*\Q$num\E(?![0-9])`?/ } @{ _plan_lines($file) } ) {
+            my $id = ( plan_field( $file, 'Plan ID' ) // '' ) =~ tr/`//dr;
+            if ( substr( $id, 0, 2 ) eq 'P-' && substr( $id, 2 ) ne '' && substr( $id, 2 ) !~ /[^0-9]/ && substr( $id, 2 ) == $num ) {
                 push @matches, $file;
             }
         }

@@ -247,12 +247,12 @@ sub test_extract_plan_section
 {
     my ($self) = @_;
     AAPP::Tests::write_text( 's.md', join( "\n", '## 🔨 3. Steps', '- s3', '## 💥 4. Blast Radius', '### 📂 Target Files', '- [ ] `src/a.py`', '## ❓ 5. Questions', '- s5' ) . "\n" );
-    $self->eq_or_die( join( "\n", @{ $self->lib_call( 'state', 'plan_section', 's.md', 4 )->{ret} } ),
+    $self->eq_or_die( join( "\n", @{ $self->lib_call( 'state', 'plan_section', 's.md', 'Blast Radius' )->{ret} } ),
         join( "\n", '## 💥 4. Blast Radius', '### 📂 Target Files', '- [ ] `src/a.py`' ), 'section 4' );
     AAPP::Tests::write_text( 'f.md', join( "\n", '## 2. Decisions', '- d', '## 4. Docs', '```markdown', '## ⚙️ 2. Codemap', '- c', '```', '## 5. Q' ) . "\n" );
-    $self->eq_or_die( join( "\n", @{ $self->lib_call( 'state', 'plan_section', 'f.md', 2 )->{ret} } ), join( "\n", '## 2. Decisions', '- d' ),
+    $self->eq_or_die( join( "\n", @{ $self->lib_call( 'state', 'plan_section', 'f.md', 'Decisions' )->{ret} } ), join( "\n", '## 2. Decisions', '- d' ),
         'a fenced heading is not section 2' );
-    $self->eq_or_die( join( "\n", @{ $self->lib_call( 'state', 'plan_section', 'f.md', 4 )->{ret} } ),
+    $self->eq_or_die( join( "\n", @{ $self->lib_call( 'state', 'plan_section', 'f.md', 'Docs' )->{ret} } ),
         join( "\n", '## 4. Docs', '```markdown', '## ⚙️ 2. Codemap', '- c', '```' ), 'a fenced heading does not end section 4' );
     return 1;
 }

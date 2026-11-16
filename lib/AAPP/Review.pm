@@ -116,7 +116,7 @@ sub findings
 {
     my ($file) = @_;
     my @found;
-    foreach my $line ( AAPP::State::plan_section( $file, 7 ) ) {
+    foreach my $line ( AAPP::State::plan_section( $file, 'Implementation Review' ) ) {
         if ( $line !~ /^- \*\*F([0-9]+)\*\* (.*) — (open|planned|done|declined: .*)$/ ) {
             next;
         }
@@ -137,7 +137,7 @@ sub tasks
 {
     my ($file) = @_;
     my @found;
-    foreach my $line ( AAPP::State::plan_section( $file, 8 ) ) {
+    foreach my $line ( AAPP::State::plan_section( $file, 'Review Fixes' ) ) {
         if ( $line =~ /^- \[([ xX])\] F([0-9]+): (.*)$/ ) {
             push @found, { n => $2, done => $1 eq ' ' ? 0 : 1, task => $3, line => $line };
         }

@@ -60,7 +60,7 @@ our $CUSTOM_HEADING = 'Custom project additions';
 
 # The known states at the end of a finding line, and the marks a Target Files entry may carry first.
 our @FINDING_STATES = ( 'open', 'planned', 'done', 'declined: ' );
-our @TARGET_MARKERS = ( 'NEW FILE', 'NEW', 'DELETE', 'DELETED', 'RENAME' );
+our @TARGET_MARKERS = ( 'NEW FILE', 'MODIFY', 'DELETE', 'ADD', 'REPLACE' );
 
 # A level-2 block is its heading line and every line up to the next level-2 heading. Block 0 is the head
 # block: the title line, then field hashes ({ kind => 'field' | 'stray' }) and the protocol entry
@@ -700,6 +700,28 @@ sub _lines_check
 # Line kinds: one parser and one renderer each
 # ------------------------------------------------------------------------------
 
+# Usage     : my $path = target_path('- [ ] `NEW FILE` -> `lib/AAPP/Doc.pm` -> The parent.')
+# Purpose   : The path a line of a §4 path list names: after optional spaces, '- ' and a check box, the
+#             first backticked word that is no marker (`NEW FILE`, …); the rest is prose.
+# Returns   : The path, or undef when the line names none.
+sub target_path
+{
+    my ($line) = @_;
+    my $rest = AAPP::Doc::bare($line);
+    $rest =~ s/^\s+//;
+    $rest = substr( $rest, 2 ) if substr( $rest, 0, 2 ) eq '- ';
+    $rest = substr( $rest, 4 ) if substr( $rest, 0, 1 ) eq '[' && substr( $rest, 2, 2 ) eq '] ';
+    my %mark = map { $_ => 1 } @TARGET_MARKERS;
+    while (1) {
+        my $open  = index( $rest, '`' );
+        my $close = $open >= 0 ? index( $rest, '`', $open + 1 ) : -1;
+        return if $close < 0;
+        my $word = substr( $rest, $open + 1, $close - $open - 1 );
+        return $word if !$mark{$word};
+        $rest = substr( $rest, $close + 1 );
+    }
+}
+
 # Usage     : my $e = target_parse('- [ ] `NEW FILE` -> `lib/AAPP/Doc.pm` -> The parent.')
 # Purpose   : A Target Files (or Out of Bounds) entry: the first backticked path after the check box, a
 #             marker such as `NEW FILE` skipped; the rest is prose.
@@ -949,8 +971,9 @@ sub deviation_render
 }
 
 # Usage     : my @commits = commits_parse('`8e6e9dc1` (feature/x), `ab71` (plan/y)')
-# Purpose   : The Commits field's list: each 'sha (branch)' entry, by its ', ' separators; 'none' is empty.
-# Returns   : List of { sha, branch } (branch '' when none is given).
+# Purpose   : The Commits (or Base) field's list: each '`sha` (branch)' entry, by its ', ' separators;
+#             'none' is empty; quoted says whether the hash was backticked.
+# Returns   : List of { sha, branch, quoted } (branch '' when none is given).
 sub commits_parse
 {
     my ($value) = @_;
@@ -961,8 +984,9 @@ sub commits_parse
     foreach my $entry ( split( /, /, $value ) ) {
         my $open = index( $entry, ' (' );
         my ( $sha, $branch ) = $open >= 0 && substr( $entry, -1 ) eq ')' ? ( substr( $entry, 0, $open ), substr( $entry, $open + 2, -1 ) ) : ( $entry, '' );
+        my $quoted = length($sha) > 2 && substr( $sha, 0, 1 ) eq '`' && substr( $sha, -1 ) eq '`' ? 1 : 0;
         $sha =~ tr/`//d;
-        push @out, { sha => $sha, branch => $branch };
+        push @out, { sha => $sha, branch => $branch, quoted => $quoted };
     }
     return @out;
 }

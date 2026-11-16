@@ -33,6 +33,7 @@ sub seed_plan
     my $base         = $opt{base}             ? "* **Base:** $opt{base}\n"   : "* **Base:** none\n";
     my $commits      = $opt{commits} // 'none';
     my $extra        = $opt{extra}   // '';
+    my $amends       = $opt{amends}  // '';
     my $body         = <<"EOF";
 # $title_prefix $id: Demo
 * **Created:** 2026-11-15 | **Last Refined:** 2026-11-15
@@ -51,7 +52,7 @@ Demo.
 ### 📂 Target Files (Modifications & Additions)
 - [ ] `src/a.py` -> demo
 - [ ] `src/b.py` -> demo
-
+$amends
 ## 6. Change Log & Refinement History
 * **2026-11-15:** Started.
 EOF
@@ -531,7 +532,7 @@ sub test_amend_commit_for_itself
     my $pf = seed_plan(
         $self, 'P1-demo.md', 'P-1',
         commit_mode => 'atomic',
-        extra       => "### Amendments\n- **R1** 2026-11-15 · P-1 · `src/extra.py` · need extra — approved (human)\n"
+        amends      => "\n### Amendments\n- **R1** 2026-11-15 · P-1 · `src/extra.py` · need extra — approved (human)\n"
     );
     bind_plan( $self, 'P-1' );
     my $wg_before = $self->perl_call( { stdin => "src/extra.py\n" }, 'AAPP::Hooks::WriteGuard', 'run', 'AAPP::Hooks::WriteGuard' );
@@ -558,7 +559,7 @@ sub test_amend_commit_takes_its_file_once
 {
     my ($self) = @_;
     wire_pre_commit($self);
-    seed_plan( $self, 'P1-demo.md', 'P-1', extra => "### Amendments\n- **R1** 2026-11-15 · P-1 · `src/extra.py` · need extra — approved (human)\n" );
+    seed_plan( $self, 'P1-demo.md', 'P-1', amends => "\n### Amendments\n- **R1** 2026-11-15 · P-1 · `src/extra.py` · need extra — approved (human)\n" );
     bind_plan( $self, 'P-1' );
     stage_code( $self, 'src/extra.py', "e=1\n" );
     stage_code( $self, 'src/a.py',     "a=1\n" );

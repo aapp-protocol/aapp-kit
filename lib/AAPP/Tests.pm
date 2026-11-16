@@ -2166,6 +2166,7 @@ sub perl_call
         AAPP::Git::forget()   if defined &AAPP::Git::forget;
         AAPP::Config::reset() if defined &AAPP::Config::reset;
         %AAPP::State::files                 = ();
+        %AAPP::State::plan_views            = ();
         %AAPP::Adoption::init_files_changed = ();
         my $done = eval {
             if ( $opt->{env} ) {

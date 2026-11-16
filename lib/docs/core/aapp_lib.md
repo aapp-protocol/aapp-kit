@@ -16,7 +16,7 @@ Run: `aapp test aapp_lib`
 - `t/core/aapp_lib.t::test_parse_required_tests` -> `parse_plan_required_tests` lists the files the §3 Required Tests name, backticked or not
 - `t/core/aapp_lib.t::test_validate_tdd_correspondence_matches` -> §3 tests and §4 test files that match pass, and the plan declares test files
 - `t/core/aapp_lib.t::test_validate_tdd_correspondence_opted_out` -> a plan with neither section passes and declares no test files
-- `t/core/aapp_lib.t::test_extract_plan_section` -> `extract_plan_section 4` prints `## 4.` up to the next `## ` heading; a numbered heading inside a fenced block neither starts nor ends a section
+- `t/core/aapp_lib.t::test_extract_plan_section` -> `plan_section` finds a section by name and gives it up to the next `## ` heading; a heading inside a fenced block neither starts nor ends a section
 - `t/core/aapp_lib.t::test_aapp_os_branches` -> `aapp_os` maps each `uname -s` (and WSL's `/proc/version`) to linux, wsl, darwin, windows, bsd or unknown
 - `t/core/aapp_lib.t::test_parse_plan_commits` -> `parse_plan_commits` lists the backticked hashes of the Commits line, a trailing branch ignored; `none` and unbackticked entries give nothing
 - `t/core/aapp_lib.t::test_pickup_entry_split` -> `pickup_entry_split` splits a pickup line into title and text at the first `: ` outside backticks, with or without the checkbox
