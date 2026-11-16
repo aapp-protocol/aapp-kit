@@ -307,6 +307,7 @@
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-16:** R265 applied as D41; #237 logged: the design lock's refusal for a group decision misnames what it wants.
 * **2026-11-16:** Phase 4: R265 requests P-111's Architecture & Codemap lines; syntax clean; CHANGELOG.md carries the entry; #236 the only finding outside Target Files.
 * **2026-11-16:** Task 4.4: sandbox drops the write-check handler and teardown; full run 322.4 s wall / 720.6 s cpu. Back to back: 288.5 / 681.5 against perl-port's 270.5 / 651.5; the rest is AAPP::Doc::Plan's compile, about 7.5 ms per aapp process.
 * **2026-11-16:** Phase 3 gate: R259–R264 bring E3, plan_restore, offline, issue_id, worktree_hooks and integrate through AAPP::Doc::Plan; full run 1016 green with no write-check warning, 350.7 s wall / 775.3 s cpu, the handler still registered until Task 4.4 (228.4 / 587.8 before Phase 2). DEV-4: hand-edit inputs stay literal. #236 logged: an amendment as a plan's first commit is refused for its CHANGELOG entry.
