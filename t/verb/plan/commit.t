@@ -22,16 +22,26 @@ sub seed_plan
     my ( $self, $name, $status, $extra ) = @_;
     $status //= '📝 Refining';
     $extra  //= '';
+    my ( $xhead, $xbody ) = $extra =~ /^((?:\* \*\*[^\n]*\n)*)\n?(.*)$/s;
     my $body = <<"EOF";
 # Plan P-1: Demo
 * **Created:** 2026-11-15 | **Last Refined:** 2026-11-15
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-1
 * **Changelog:** Added: demo
+* **Commit Mode:** atomic
+* **Changelog Mode:** plan
 * **Status:** $status
 * **Base:** none
 * **Group:** none
-$extra
+* **Commits:** none
+$xhead<!-- AAPP-PROTOCOL:START v0.9.0 -->
+<!-- AAPP-PROTOCOL:END -->
+
+## 1. Context & Architectural Goal
+Demo goal.
+
+$xbody
 ## 2. Technical Blueprint
 Demo text.
 
@@ -84,6 +94,29 @@ sub test_commit_refuses_overlong_subject
 
     my $low = $self->verb_call( { config => { 'aapp.subjectMaxLen' => '30' } }, 'plan', 'commit', 'P-1', '1234567890123' );
     $self->true_or_die( $low->{exit} != 0, 'lowered aapp.subjectMaxLen enforced' );
+    return 1;
+}
+
+sub test_commit_refuses_plan_out_of_order
+{
+    my ($self) = @_;
+    my $pf   = seed_plan( $self, 'P1-demo.md' );
+    my $base = AAPP::Tests::read_text($pf);
+    my @cases = (
+        [ 'a default section moved',  $base =~ s/(## 2\. Technical Blueprint\nDemo text\.\n\n)(## 3\.[^\n]*\n- \[ \] Task 1: demo\n\n)/$2$1/r, qr/'Technical Blueprint' is out of order|'Implementation Steps' is out of order/ ],
+        [ 'a numbered own section',   $base =~ s/(## 6\.)/## 7. Own Notes\n- note\n\n$1/r,                                             qr/'Own Notes' carries the number 7/ ],
+        [ 'a kit field out of place', $base =~ s/(\* \*\*Plan ID:\*\* P-1\n)(\* \*\*Changelog:[^\n]*\n)/$2$1/r,                         qr/the field '[^']+' is out of order/ ],
+    );
+    foreach my $c (@cases) {
+        my ( $what, $text, $re ) = @{$c};
+        AAPP::Tests::write_text( $pf, $text );
+        my $r = $self->verb_call( 'plan', 'commit', 'P-1', 'hand edit' );
+        $self->true_or_die( $r->{exit} != 0, "$what: refused" );
+        $self->match_or_die( $r->{out} . $r->{err}, $re, "$what: named" );
+    }
+    AAPP::Tests::write_text( $pf, $base =~ s/Demo text\./Demo text, refined./r );
+    my $ok = $self->verb_call( 'plan', 'commit', 'P-1', 'standard edit' );
+    $self->eq_or_die( $ok->{exit}, 0, 'a standard plan commits: ' . $ok->{err} );
     return 1;
 }
 

@@ -435,6 +435,7 @@ AAPP::Tests::register_action(
                     cl_missing     => freeze_case( $self, 'cl-missing', { resolve => 1, edit => sub { $_[0] =~ s/^\* \*\*Changelog:\*\*.*\n//mr } } ),
                     cl_bad         => freeze_case( $self, 'cl-bad', { resolve => 1, edit => sub { $_[0] =~ s/^\* \*\*Changelog:\*\*.*$/* **Changelog:** Shipped a thing/mr } } ),
                     cl_long        => freeze_case( $self, 'cl-long', { resolve => 1, edit => sub { $_[0] =~ s/^\* \*\*Changelog:\*\*.*$/* **Changelog:** Added: $long/mr } } ),
+                    out_of_order   => freeze_case( $self, 'out-of-order', { resolve => 1, edit => sub { $_[0] =~ s/^## 2\. Technical Blueprint/## 5. Technical Blueprint/mr } } ),
                 );
                 my ( $results, $facts ) = split_cases(%c);
                 $results->{unknown} = $self->verb_call( 'freeze', 'P-999' );

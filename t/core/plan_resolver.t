@@ -284,6 +284,7 @@ sub test_pair5_self_protection
 * **Plan ID:** P-99
 * **Status:** 🟣 Under Review
 
+## 💥 4. Blast Radius & System Boundaries
 ### 📂 Target Files (Modifications & Additions)
 - [ ] `.agents/skills/aapp-freeze/SKILL.md` -> Attempted direct skill edit.
 EOF

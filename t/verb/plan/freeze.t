@@ -12,7 +12,7 @@ use AAPP::Tests ();
 
 our %NEEDS = (
     ( map { ( $_ => ['A037'] ) } qw(test_refuses_unresolved_questions test_refuses_without_target_files test_refuses_unknown_plan
-          test_freeze_refuses_bad_changelog_declaration test_refuses_uncommitted_plan_edits) ),
+          test_freeze_refuses_bad_changelog_declaration test_refuses_uncommitted_plan_edits test_refuses_plan_out_of_order) ),
     ( map { ( $_ => ['A038'] ) } qw(test_freezes_and_commits test_refuses_non_incubator_plan test_human_freeze_commits_in_lax
           test_freeze_accepts_valid_changelog_declaration) ),
     test_commit_failure_is_loud                            => ['A039'],
@@ -123,6 +123,14 @@ sub test_freeze_refuses_bad_changelog_declaration
 }
 
 sub test_freeze_accepts_valid_changelog_declaration { my ($self) = @_; return frozen( $self, 'A038', 'cl_ok' ); }
+
+sub test_refuses_plan_out_of_order
+{
+    my ($self) = @_;
+    refused_unchanged( $self, 'A037', 'out_of_order' );
+    $self->match_or_die( call( $self, 'A037', 'out_of_order' )->{all}, qr/'Technical Blueprint' carries the number 5, not 2/, 'names the misnumbered section' );
+    return 1;
+}
 
 sub test_refuses_uncommitted_plan_edits
 {

@@ -48,5 +48,6 @@ Run: `aapp test verb freeze`
 - `t/verb/plan/freeze.t::test_human_freeze_commits_in_lax` -> lax, no identity: the freeze commit lands (#81)
 - `t/verb/plan/freeze.t::test_freeze_refuses_bad_changelog_declaration` -> missing, malformed or over-long `**Changelog:**` field refuses freeze
 - `t/verb/plan/freeze.t::test_freeze_accepts_valid_changelog_declaration` -> a valid declaration freezes
+- `t/verb/plan/freeze.t::test_refuses_plan_out_of_order` -> a plan out of the block order (a default section carrying another's number): exit 1 naming the section, plan unchanged (P-163)
 - `t/verb/plan/freeze.t::test_refuses_uncommitted_plan_edits` -> uncommitted plan edits: exit 1, nothing committed (#107)
 - `t/verb/plan/freeze.t::test_group_freeze_refuses_missing_architecture_section` -> a group plan without the section: exit 1; with `No changes.`: frozen (P-64)

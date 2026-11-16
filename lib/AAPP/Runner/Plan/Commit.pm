@@ -37,6 +37,10 @@ sub run
     if ( AAPP::Plan::owner_check( $pf, $pid ) != RETURN_OK || AAPP::Plan::edit_event( 'pre-refine', \%edit ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
+    require AAPP::Health;
+    if ( AAPP::Health::check_plan_block_order( $pf, 'Plan' ) ) {
+        return RETURN_FAIL;
+    }
     my $subject = "plan(refine): $pid $msg";
     if ( AAPP::Plan::check_subject( $subject, $msg ) != RETURN_OK ) {
         return RETURN_FAIL;

@@ -173,6 +173,7 @@ Run: `aapp test verb plan`
 - `t/verb/plan_restore.t::test_restore_group_membership` -> a member rejoins its active group; an aborted group plan, and a member of a group not active without `group`, are refused; `group none` restores it outside any group (P-145)
 - `t/verb/plan/commit.t::test_commit_refuses_bad_input_and_no_change` -> missing args, unknown plan, and unchanged plan exit non-zero without committing
 - `t/verb/plan/commit.t::test_commit_refuses_overlong_subject` -> subjects over `aapp.subjectMaxLen` exit non-zero leaving HEAD unchanged
+- `t/verb/plan/commit.t::test_commit_refuses_plan_out_of_order` -> a hand edit out of the block order (a default section moved, a numbered own section, a kit field out of place) exits non-zero naming it; a standard plan commits (P-163)
 - `t/verb/plan/commit.t::test_commit_refuses_locked_section_edit` -> editing locked §2 or §4 on a frozen or in-development plan exits non-zero naming the section
 - `t/verb/plan/commit.t::test_commit_refuses_vetoing_pre_refine` -> a non-zero `pre-refine` hook aborts before committing
 - `t/verb/plan/commit.t::test_commit_stages_only_plan_and_stamps_group` -> commits `plan(refine): <id> <msg>` leaving other staged `.plans/` paths untouched, emits `refine.refine`, and stamps group `Architecture & Codemap` base lines

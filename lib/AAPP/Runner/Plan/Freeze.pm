@@ -77,6 +77,10 @@ sub checks
     if ( AAPP::State::plan_tdd_correspondence( $pf, "$label Refusal" ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
+    require AAPP::Health;
+    if ( AAPP::Health::check_plan_block_order( $pf, "$label Refusal" ) ) {
+        return RETURN_FAIL;
+    }
     return AAPP::Plan::changelog_check( $pf, "$label Refusal" );
 }
 

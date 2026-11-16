@@ -34,7 +34,6 @@ our @SELF_PROTECTED = (
 );
 
 my $SEVERITY_RE = join( '|', map { quotemeta } @SEVERITIES );
-my $MARKER_RE   = join( '|', map { quotemeta } @AAPP::State::ACTION_MARKERS );
 
 # Usage     : my $root = repo_root($explicit)
 # Purpose   : The repository the checks look at: the one given, else this checkout.
@@ -277,14 +276,8 @@ sub check_pair4_plan_id_integrity
     my %seen;
     my $norm = sub { my ($id) = @_; return $id =~ s/^[pP]-?0*//r };
     foreach my $plan ( _plans_in( $dir, 1 ) ) {
-        my $name = $plan =~ s{.*/}{}r;
-        my $header;
-        foreach my $line ( @{ AAPP::State::file_lines($plan) // [] } ) {
-            if ( $line =~ /^\s*[*|-]\s*\*\*Plan ID:\*\*\s*(.*?)\s*$/ ) {
-                $header = $1 =~ s/`//gr;
-                last;
-            }
-        }
+        my $name   = $plan =~ s{.*/}{}r;
+        my $header = ( AAPP::State::plan_field( $plan, 'Plan ID' ) // '' ) =~ tr/`//dr;
         my $from_name = $name =~ /^[pP]([0-9]+)-/ ? "P-$1" : undef;
         my $id = ( defined $header && $header ne '' ) ? $header : $from_name;
         if ( !defined $id ) {
@@ -303,6 +296,25 @@ sub check_pair4_plan_id_integrity
         $seen{$key} = $name;
     }
     return $errors;
+}
+
+# Usage     : my $n = check_plan_block_order($plan_file, 'Freeze Refusal')
+# Purpose   : The block order check of one plan (AAPP::Doc::Plan::order_check; plans of the plan kind
+#             only): each problem an [ ERROR ] line naming the plan, its line and what is wrong.
+# Returns   : The number of problems.
+sub check_plan_block_order
+{
+    my ( $pf, $label ) = @_;
+    require AAPP::Doc::Plan;
+    my $doc = -f $pf ? AAPP::Doc::Plan->plan_read($pf) : undef;
+    return 1 if !$doc;
+    my @problems = $doc->order_check();
+    my $name     = $pf =~ s{.*/}{}r;
+    AAPP::Logger::print_msg( 'ERROR', "[$label] $name $_" ) foreach @problems;
+    if (@problems) {
+        AAPP::Logger::print_msg( 'ERROR', '   A plan keeps its header fields, protocol block and default sections in the template\'s order; fix the lines named.' );
+    }
+    return scalar(@problems);
 }
 
 # Usage     : my $n = check_pair8_issue_id_integrity($issues_file, $archive_file)
@@ -352,31 +364,8 @@ sub check_pair5_target_files_self_protection
     }
     my $errors = 0;
     foreach my $plan ( _plans_in( $dir, 0 ) ) {
-        my $name   = $plan =~ s{.*/}{}r;
-        my $inside = 0;
-        foreach my $line ( @{ AAPP::State::file_lines($plan) // [] } ) {
-            if ( $line =~ /^###\s+.*Target\s+Files/ ) {
-                $inside = 1;
-                next;
-            }
-            if ( !$inside ) {
-                next;
-            }
-            if ( $line =~ /^###\s+/ || $line =~ /^##\s+/ ) {
-                $inside = 0;
-                next;
-            }
-            if ( $line !~ /^\s*[-*]/ ) {
-                next;
-            }
-            my @ticked = $line =~ /`([^`]+)`/g;
-            my $target = shift @ticked;
-            if ( defined $target && $target =~ /^(?:$MARKER_RE)$/ && @ticked ) {
-                $target = shift @ticked;
-            }
-            if ( !defined $target ) {
-                next;
-            }
+        my $name = $plan =~ s{.*/}{}r;
+        foreach my $target ( AAPP::State::plan_target_paths($plan) ) {
             foreach my $rule (@SELF_PROTECTED) {
                 if ( $target =~ $rule->[0] ) {
                     AAPP::Logger::print_msg( 'ERROR', "[Pair 5 Violation] Plan '$name' declares Target File '$target' which violates Guard Section 2 self-protection! $rule->[1]" );
