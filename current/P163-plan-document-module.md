@@ -157,13 +157,13 @@
 
 ### Phase 2: Callers
 - [x] Task 2.1: `AAPP::State` and `AAPP::Plan` plan accessors and writers onto the family.
-- [ ] Task 2.2: Hooks (`PreCommit`, `PostRewrite`) onto the family; `_extract_plan_section` leaves.
-- [ ] Task 2.3: `AAPP::Review` (sections by name), `AAPP::GroupDocs`, `AAPP::MiniPlan`, `AAPP::Issue`, `AAPP::Pause`, `AAPP::Adoption`.
-- [ ] Task 2.4: The plan runners, the issue runners, `Commit`, `Offline`, `Status`, `Release`, `Review/Flag`.
-- [ ] Task 2.5: The tests that call a moved function change that call only, no assertion; `AAPP::Doc` and `AAPP::Doc::Plan` registered in `%LIBRARIES` (`lib/AAPP/Tests.pm`); the review tests of §2.5.
-- [ ] Task 2.6: `t/core/plan_calls.t` (§2.4).
-- [ ] Task 2.6a: The block order check wired (§2.4b): the `AAPP::Health` plan Pair, `aapp plan commit` at `pre-refine`, `aapp freeze`; contract lines in `lib/docs/verbs/plan.md` and `lib/docs/verbs/freeze.md`, tests in `t/verb/plan/commit.t` and `t/verb/plan/freeze.t`.
-- [ ] Task 2.7: The gate: full run green with the existing assertions unchanged; `.plans/pickup/doc-gate.log` names no `lib/` writer; every plan in this repository's `.plans/current/`, `.plans/done/` and `.plans/aborted/` read and saved unchanged byte for byte.
+- [x] Task 2.2: Hooks (`PreCommit`, `PostRewrite`) onto the family; `_extract_plan_section` leaves.
+- [x] Task 2.3: `AAPP::Review` (sections by name), `AAPP::GroupDocs`, `AAPP::MiniPlan`, `AAPP::Issue`, `AAPP::Pause`, `AAPP::Adoption`.
+- [x] Task 2.4: The plan runners, the issue runners, `Commit`, `Offline`, `Status`, `Release`, `Review/Flag`.
+- [x] Task 2.5: The tests that call a moved function change that call only, no assertion; `AAPP::Doc` and `AAPP::Doc::Plan` registered in `%LIBRARIES` (`lib/AAPP/Tests.pm`); the review tests of §2.5.
+- [x] Task 2.6: `t/core/plan_calls.t` (§2.4).
+- [x] Task 2.6a: The block order check wired (§2.4b): the `AAPP::Health` plan Pair, `aapp plan commit` at `pre-refine`, `aapp freeze`; contract lines in `lib/docs/verbs/plan.md` and `lib/docs/verbs/freeze.md`, tests in `t/verb/plan/commit.t` and `t/verb/plan/freeze.t`.
+- [x] Task 2.7: The gate: full run green with the existing assertions unchanged; `.plans/pickup/doc-gate.log` names no `lib/` writer; every plan in this repository's `.plans/current/`, `.plans/done/` and `.plans/aborted/` read and saved unchanged byte for byte.
 
 ### Phase 3: Tests through the renderers
 - [ ] Task 3.1: The tests that assert plan text the kit writes build their expected lines and fixtures through `AAPP::Doc::Plan`'s renderers (§2.5); `t/core/doc_plan.t` keeps its literal expectations.
@@ -306,6 +306,7 @@
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-16:** Phase 2: hooks, Review, GroupDocs, MiniPlan, Issue and the runners read and write plans through AAPP::Doc::Plan; Task 2.6 is the pre-done scan (DEV-1, R254), clean; the block order check runs at plan commit and freeze. Gate: 1015 tests green; the write check names no lib writer (the offline id rewrite was the last; the 11 left are test helpers restoring plans by git, Task 3.2); 57 of 59 plans save unchanged, P-112 and P-141 move their old Kind field (DEV-3).
 * **2026-11-16:** Plan activated into ⚡ In Development via start.
 * **2026-11-16:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-15:** Drafted: one module family for plan documents in three forms (read, write, edit), sections by name, one format per line kind, a source-scan guard; member of P-111 after P-125.
