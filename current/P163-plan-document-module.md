@@ -308,6 +308,7 @@
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-17:** DEV-5: Commits holds hashes only (commits_render its one writer; Base keeps its branch through base_parse/base_render); post-rewrite drops a commit only when it was in the rebased history (ORIG_HEAD); existing plans cleaned once (aebc1f7d); R266–R268 landed; full run 1016 green, 277.2 s wall / 651.6 s cpu.
 * **2026-11-16:** R265 applied as D41; #237 logged: the design lock's refusal for a group decision misnames what it wants.
 * **2026-11-16:** Phase 4: R265 requests P-111's Architecture & Codemap lines; syntax clean; CHANGELOG.md carries the entry; #236 the only finding outside Target Files.
 * **2026-11-16:** Task 4.4: sandbox drops the write-check handler and teardown; full run 322.4 s wall / 720.6 s cpu. Back to back: 288.5 / 681.5 against perl-port's 270.5 / 651.5; the rest is AAPP::Doc::Plan's compile, about 7.5 ms per aapp process.
