@@ -5,8 +5,9 @@
 * **Changelog:** Changed: the plan board leaves the code, and messages name the successor words of `refine`
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🔷 Frozen
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `f8f5b49b` (feature/perl-port-of-the-kit)
+* **Worktree:** .workspace/P147 (plan/P147-perl-port-leftover-cleanup)
 * **Group:** P-111
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -188,6 +189,7 @@ It is the port's one leftover list: a leftover found while working another membe
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-17:** Plan activated into ⚡ In Development via start.
 * **2026-11-17:** Plan locked and frozen into 🔷 Frozen via freeze.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-17:** Audit before freeze: dropped already-fixed `lib/AAPP/Runner/Issue/Close.pm` (F22 in P-160); resolved `lib/verbs.tsv` contradiction (deleting the 8 moved verb rows removes `draft`, so `aapp` and `Help.pm` resolve short forms to `plan` and `t/core/install.t` updates its row count and verb check); added `templates/skills/aapp-fix/SKILL.md`, `templates/skills/aapp-review/SKILL.md`, `examples/plugins/aapp-issue-branch/run.sample`, `lib/docs/core/aapp_lib.md`, `freeze.t`/`freeze-start.t` `refine|` regex cleanup, `status.md`/`offline.md`/`issue.md`/`test_repo.md` matrix leftovers, and Task 4.2 for P-111's `## Architecture & Codemap`.
