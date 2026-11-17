@@ -37,7 +37,7 @@
 ---
 
 ## 1. Context & Architectural Goal
-Member 4 of group `P-166` (*Ledger Documents*), after `P-169`. Read the whole group plan first: §1 Goal, §2 Shared Decisions, `## Architecture & Codemap`.
+Member 4 of group `P-166` (*Ledger Documents*), after `P-168` and `P-169`, before the switch `P-171`. It changes the resolver only; the ledger writers of `restore` move in `P-171`. Read the whole group plan first: §1 Goal, §2 Shared Decisions, `## Architecture & Codemap`.
 
 `AAPP::State::resolve_plan_path` scans folders: `current` (`current/`), `done` (`done/` and `release/*/plans/` in text order) and `all` (both). It never reaches `aborted/`; `plan restore` uses its own matcher, `AAPP::Plan::aborted_file`, a second copy of the matching. No caller uses `all` today; `done` uses the `done` scope to say a plan is already archived.
 
