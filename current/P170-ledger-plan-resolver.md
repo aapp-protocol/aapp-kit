@@ -1,8 +1,8 @@
 # 🗺️ Plan P-170: Ledger Plan Resolver
 * **Created:** 2026-11-17 | **Last Refined:** 2026-11-17
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue / Milestone:** P-166 (Ledger Documents)
 * **Plan ID:** P-170
-* **Changelog:** Changed: Ledger Plan Resolver
+* **Changelog:** Changed: archived plans are found through their ledgers, by id or by slug; the resolver gains the `aborted` and `release` scopes
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -37,37 +37,52 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+Member 4 of group `P-166` (*Ledger Documents*), after `P-169`. Read the whole group plan first: §1 Goal, §2 Shared Decisions, `## Architecture & Codemap`.
+
+`AAPP::State::resolve_plan_path` scans folders: `current` (`current/`), `done` (`done/` and `release/*/plans/` in text order) and `all` (both). It never reaches `aborted/`; `plan restore` uses its own matcher, `AAPP::Plan::aborted_file`, a second copy of the matching. No caller uses `all` today; `done` uses the `done` scope to say a plan is already archived.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 Scopes
+- **No scope (`current`):** `current/` by file name and `Plan ID`, as today. Every verb that changes a plan uses it; its cost is unchanged.
+- **`done`:** the archive ledger's plan rows.
+- **`aborted`:** the aborted ledger.
+- **`release`:** each release's ledger, newest first (`AAPP::Paths::release_ledgers`).
+- **`all`:** `current/`, then `done`, `aborted`, `release`, in that order.
+
+### 2.2 Lookup in the ledgers
+For every scope but `current`, the query is matched against the ledger rows (`AAPP::Doc::Ledger::Archive` and `::Aborted`), never by scanning a folder:
+- **By id:** `P-12`, `p12` or `12` against the `Plan ID` cell.
+- **By slug:** a file name or stem against the linked file's stem: exact first, then part of it.
+- The first matching row in scope order wins; the resolver returns the file the row links to. A row whose file is missing is refused, naming the row and the ledger.
+- A query no row matches: `RETURN_NOT_FOUND` with the error line, as today.
+
+### 2.3 `aborted_file` leaves
+`plan restore` resolves through the `aborted` scope. `AAPP::Plan::aborted_file` is removed; its matching is the resolver's.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
-- **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
+- **Compatibility Mode**: `Clean Break` (Default)
+- **Fallback Inventory**: `None (Clean Break)`. A file in `done/`, `aborted/` or a release folder that no ledger row lists is no longer found; `Health` already reports a ledger out of step with its folder.
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: The resolver
+- [ ] Task 1.1: The scopes of §2.1; `current` unchanged.
+- [ ] Task 1.2: Ledger lookup by id and slug (§2.2) through the type modules' `find_by_id` / `find_by_slug`.
+- [ ] Task 1.3: Contract lines in `lib/docs/core/plan_resolver.md` and tests in `t/core/plan_resolver.t`: each scope, id and slug, a release newest first, a row whose file is missing, a file no row lists.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: Restore
+- [ ] Task 2.1: `plan restore` through the `aborted` scope; `aborted_file` removed (§2.3); `t/verb/plan_restore.t` passes unchanged in what it checks.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 3.1: Run the full suite.
+- [ ] Task 3.2: Verify `CHANGELOG.md` updates and run syntax checks.
+- [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -78,26 +93,27 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/State.pm` -> `resolve_plan_path`'s scopes through the ledgers.
+- [ ] `lib/docs/core/plan_resolver.md` -> Its contract lines.
+- [ ] `t/core/plan_resolver.t` -> Its tests.
+- [ ] `lib/AAPP/Plan.pm` -> `aborted_file` leaves; `plan_restore` resolves through the `aborted` scope.
+- [ ] `lib/AAPP/Runner/Plan/Restore.pm` -> The lookup through the resolver, if it names `aborted_file`.
+- [ ] `t/verb/plan_restore.t` -> Fixtures carry their aborted ledger row.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/Runner/Plan/Status.pm` -> `plan status` over archived plans is `P-165`, which waits for this group.
+- [ ] `lib/AAPP/Doc/Ledger/` -> The type modules are used as `P-168` left them.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-11-17:** Plan initialized from `pickup.md`.
-* **2026-11-17:** Refined blast radius and locked module boundaries.
+* **2026-11-17:** Drafted as member 4 of `P-166`.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
