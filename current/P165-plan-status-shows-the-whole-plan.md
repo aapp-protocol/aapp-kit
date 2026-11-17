@@ -45,6 +45,8 @@ The switchboard (`aapp plan <query>`) echoes any query into `plan status <query>
 
 `plan status` finds plans in `current/` only; an archived plan (`done/`, `aborted/`, `release/<version>/plans/`) must be opened by hand.
 
+**Waits for group `P-166`** (*Ledger Documents*): its ledger modules and the ledger lookup (`P-168`, `P-170`) are what §2.3 reads. P-165 is not a member; it starts after the group's `done`.
+
 **Goal:** `plan status <id>` gives any plan, live or archived, in one screen: counts and the next step, each with the token that lists its detail. Every hint names a command that works. `json` gives the same facts to tools (a later web interface).
 
 ---
@@ -89,11 +91,8 @@ A summary: one line per fact, each shown only when the plan has it, no lists. A 
 - A token the plan has no data for prints `(none)`; a token for another kind (`members` on a plan in no group) is refused, exit 1, naming the tokens that fit.
 
 ### 2.3 Archived plans
-The plan is looked up in `current/`, then `done/`, then `aborted/`, then `release/<version>/plans/`: the resolver's `all` scope (`AAPP::State::resolve_plan_path`), which gains `aborted/`; no second lookup.
-- **Releases:** ordered by version number, newest first (today a text sort, which puts `v0.10.0` before `v0.9.0`).
-- **Matching:** as today, folder by folder: a path or file name, then `P-12` / `12` by file name and `Plan ID`, then a slug part. The first match wins.
-- **Read-only:** only `plan status` and the switchboard use `all`; every verb that changes a plan keeps `current`.
-- **Status line:** `✅ Done 2026-11-17, landed f8f5b49b` from the ledger of the plan's folder (`done/000-archive-ledger.md`, `aborted/000-aborted-ledger.md` with its reason, or `release/<v>/000-archive-ledger.md` with `in v0.9.0`), its row found by the plan's file link.
+The plan is looked up through the resolver's `all` scope as group `P-166` leaves it (`P-170`): `current/`, then the archive, aborted and release ledgers, by id or slug. Only `plan status` and the switchboard use `all`; every verb that changes a plan keeps `current`.
+- **Status line:** `✅ Done 2026-11-17, landed f8f5b49b` from the plan's ledger row (`AAPP::Doc::Ledger::Archive` or `::Aborted`, `P-168`), with its release (`in v0.9.0`) or its abort reason.
 - **Kept:** commits (still reachable, DEV-5 of P-163), tasks, questions, amendments (`closed · landed <sha>`, `unused`, `withdrawn`), review, targets, group.
 - **Dropped:** the next task, overlaps, branch and worktree (removed at `done`).
 - Tokens and `json` work as for a live plan.
@@ -117,7 +116,6 @@ Every reader exists: `AAPP::State` (`plan_field`, `plan_commits`, `amend_request
 
 ### Phase 1: Readers
 - [ ] Task 1.1: Tasks (ticked, total, first unticked) and a group's members in order through `AAPP::Doc::Plan`, where no reader exists; contract lines and tests in `doc_plan`.
-- [ ] Task 1.2: The resolver's `all` scope searches `aborted/` after `done/`, and the release folders newest first by version number; contract line and test in `aapp_lib`.
 
 ### Phase 2: The report
 - [ ] Task 2.1: `plan_report` prints the summary of §2.1, each line with detail naming its token; a member's requests from its ledger, counted by state; a group plan's counts.
@@ -153,9 +151,6 @@ Every reader exists: `AAPP::State` (`plan_field`, `plan_commits`, `amend_request
 - [ ] `lib/docs/verbs/plan.md` -> `plan status` and switchboard contract lines.
 - [ ] `t/verb/plan/status.t` -> The report's tests.
 - [ ] `t/verb/plan.t` -> The switchboard's tests.
-- [ ] `lib/AAPP/State.pm` -> The resolver's `all` scope gains `aborted/`, releases newest first.
-- [ ] `lib/docs/core/aapp_lib.md` -> Its contract line.
-- [ ] `t/core/aapp_lib.t` -> Its test.
 - [ ] `docs/reference/08-output-json.md` -> The `plan status json` fields.
 - [ ] `CHEATSHEET.md` -> `plan status <id>` row.
 - [ ] `docs/reference/02-cli-commands-and-verbs.md` -> `plan status` and the switchboard.
@@ -164,6 +159,7 @@ Every reader exists: `AAPP::State` (`plan_field`, `plan_commits`, `amend_request
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Runner/Plan/Amend.pm` -> `plan amend … status` keeps its full listing.
+- [ ] `lib/AAPP/State.pm` -> The resolver is used as `P-170` leaves it.
 
 ---
 
@@ -180,6 +176,7 @@ Every reader exists: `AAPP::State` (`plan_field`, `plan_commits`, `amend_request
 *Tracks how the plan evolved across sessions.*
 * **2026-11-17:** Drafted: `plan status <id>` shows the whole plan; the switchboard resolves its query.
 * **2026-11-17:** Summary with detail tokens, `all` and `json`; archived plans in `done/`, `aborted/` and the release folders (Q1, Q2).
+* **2026-11-17:** Waits for group `P-166`; the lookup is its `P-170`, the resolver leaves this plan's targets.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
