@@ -1,8 +1,8 @@
 # 🗺️ Plan P-169: Issue Ledgers
 * **Created:** 2026-11-17 | **Last Refined:** 2026-11-17
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue / Milestone:** P-166 (Ledger Documents)
 * **Plan ID:** P-169
-* **Changelog:** Changed: Issue Ledgers
+* **Changelog:** Changed: the active issues and the issues archive are read and written through `AAPP::Doc::Ledger::Issues`
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -37,37 +37,54 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+Member 3 of group `P-166` (*Ledger Documents*), after `P-168`. Read the whole group plan first: §1 Goal, §2 Shared Decisions, `## Architecture & Codemap`.
+
+The issue ledgers (`ISSUES.md`, `done/000-issues-archive.md`, a release's issues archive, the overflow) have the most hand-written table code in the kit:
+- **Readers in `AAPP::State`:** `ledger_table`, `split_row`, `ledger_column`, `_row_regex`, `ledger_row`, `ledger_row_lines`, `ledger_rows`, `ledger_resolved_rows`, `ledger_ids`, `ledger_locate`, `ledger_cell`, `ledger_branch`, `ledger_branch_map`.
+- **Writers in `AAPP::Issue`:** `_cell_count`, `_pad_row`, `_set_row_cell`, `ledger_add_row`, `ledger_set_cell`, `ledger_replace_row`, `ledger_drop_row`, `ledger_archive_row`, `archive_add_row`, `drop_matching_row`, `issue_log_row`, `_new_row`, `issue_branch_cell`, `offline_keep_closed_row`; `AAPP::Plan::ledger_relink`.
+- **Runners that split rows themselves:** `issue` `abort`, `branch`, `close`, `fix`, `queue`; `offline`; `plan draft`.
+- **Checks in `AAPP::Health`:** the issues table shape, Pair 1 and Pair 8.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 `AAPP::Doc::Ledger::Issues`
+A kind of `AAPP::Doc::Ledger` for the active issues and the archives.
+- **Row kinds:** an active row (`#`, severity, type, date, location, symptom, target plan / fix, status, branch) and an archive row (`#`, severity, type, opened, resolved, target commit / release, resolution, branch); `active_parse` / `active_render`, `archive_parse` / `archive_render`. The `Branch` column stays optional, added last by the first write that names a branch.
+- **Writes, one row each:** `add`, `set_cell` (by column name), `replace`, `drop`, `archive` (drop from the active table, add to the archive, with the overflow as today).
+- **Lookups:** `find($id)` (normalised through `AAPP::State::issue_id_normalize`), `ids`, `resolved`, `branch_of`, `branch_map`.
+
+### 2.2 The accessors keep their names
+As in `P-163`: the public `AAPP::State` and `AAPP::Issue` ledger functions keep their names and signatures and go through §2.1, so callers that use them do not change. The private helpers (`split_row`, `_row_regex`, `_cell_count`, `_pad_row`, `_set_row_cell`) leave. Runners that split rows themselves move onto the accessors.
+
+### 2.3 Paths and providers
+The issue ledger paths come from `AAPP::Paths` (`ledger_path` moves there or reads from it). A tracker provider that holds the issues keeps its exchange: §2.1 is the local ledger only.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
-- **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
+- **Compatibility Mode**: `Clean Break` (Default)
+- **Fallback Inventory**: `None (Clean Break)`. Rows keep their text byte for byte.
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: The type module
+- [ ] Task 1.1: `AAPP::Doc::Ledger::Issues` (§2.1), contract `lib/docs/core/doc_ledger_issues.md`, tests `t/core/doc_ledger_issues.t` on fixture text of each ledger and of a table without `Branch`.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: The accessors and callers
+- [ ] Task 2.1: `AAPP::State`'s ledger readers through §2.1, names kept (§2.2); the private helpers leave.
+- [ ] Task 2.2: `AAPP::Issue`'s writers and `AAPP::Plan::ledger_relink` through §2.1.
+- [ ] Task 2.3: The runners that split rows themselves onto the accessors.
+- [ ] Task 2.4: `AAPP::Health`'s issue checks read rows through §2.1.
+- [ ] Task 2.5: The issue paths from `AAPP::Paths` (§2.3).
+- [ ] Task 2.6: Their entries leave `ledger_calls.t`'s allow-list; it is empty.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 3.1: Run the full suite; `issue_ledger.t`, `aapp_lib.t`, `issue.t` and `offline.t` pass unchanged in what they check.
+- [ ] Task 3.2: Verify `CHANGELOG.md` updates and run syntax checks.
+- [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -78,26 +95,40 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `NEW FILE` -> `lib/AAPP/Doc/Ledger/Issues.pm` -> §2.1.
+- [ ] `NEW FILE` -> `lib/docs/core/doc_ledger_issues.md` -> Its contract.
+- [ ] `NEW FILE` -> `t/core/doc_ledger_issues.t` -> Its tests.
+- [ ] `lib/AAPP/State.pm` -> Ledger readers through §2.1.
+- [ ] `lib/AAPP/Issue.pm` -> Ledger writers through §2.1.
+- [ ] `lib/AAPP/Plan.pm` -> `ledger_relink` through §2.1.
+- [ ] `lib/AAPP/Health.pm` -> Issue checks through §2.1.
+- [ ] `lib/AAPP/Paths.pm` -> The issue ledger paths.
+- [ ] `lib/docs/core/paths.md` -> Their contract lines.
+- [ ] `t/core/paths.t` -> Their tests.
+- [ ] `lib/AAPP/Runner/Issue/Abort.pm` -> Rows through the accessors.
+- [ ] `lib/AAPP/Runner/Issue/Branch.pm` -> Rows through the accessors.
+- [ ] `lib/AAPP/Runner/Issue/Close.pm` -> Rows through the accessors.
+- [ ] `lib/AAPP/Runner/Issue/Fix.pm` -> Rows through the accessors.
+- [ ] `lib/AAPP/Runner/Issue/Queue.pm` -> Rows through the accessors.
+- [ ] `lib/AAPP/Runner/Offline.pm` -> Rows through the accessors.
+- [ ] `lib/AAPP/Runner/Plan/Draft.pm` -> Rows through the accessors.
+- [ ] `t/core/ledger_calls.t` -> The allow-list empties.
+- [ ] `lib/AAPP/Tests.pm` -> `%LIBRARIES` registers the module.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `examples/plugins/` -> The tracker providers' exchange is unchanged.
+- [ ] `templates/` -> The ledger templates keep their text.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-11-17:** Plan initialized from `pickup.md`.
-* **2026-11-17:** Refined blast radius and locked module boundaries.
+* **2026-11-17:** Drafted as member 3 of `P-166`.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
