@@ -9,5 +9,5 @@ Run: `aapp test worktree_hooks`
 - `t/core/worktree_hooks.t::test_attribution_modes_in_worktrees` -> `strict` refuses a `.plans` commit without AI trailers and takes one with them; `lax` takes a human commit without trailers
 - `t/core/worktree_hooks.t::test_plan_worktree_guard` -> the write guard allows the plan's targets and the primary `.plans`, and refuses other files, from the plan worktree and from the primary session
 - `t/core/worktree_hooks.t::test_plan_worktree_pre_commit_refuses_outside_files` -> pre-commit runs in a plan worktree and refuses a file outside the plan
-- `t/core/worktree_hooks.t::test_plan_worktree_commit_record_follows_rewrites` -> `aapp commit` records the commit; after a rebase, a squash, a commit dropped as already upstream and `aapp commit amend`, the record holds each reachable SHA once
+- `t/core/worktree_hooks.t::test_plan_worktree_commit_record_follows_rewrites` -> `aapp commit` records the commit; after a rebase, a squash, a commit dropped as already upstream and `aapp commit amend`, the record holds each reachable SHA once; a commit adopted from another branch stays through a rebase (only a commit of the rebased history is dropped)
 - `t/core/worktree_hooks.t::test_plan_worktree_refuses_merge` -> finishing a conflicted merge in a plan worktree is refused: plan branches take fixes by rebase only
