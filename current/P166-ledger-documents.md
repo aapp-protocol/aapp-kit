@@ -1,7 +1,7 @@
 # 🧩 Group Plan P-166: Ledger Documents
 * **Created:** 2026-11-17 | **Last Refined:** 2026-11-17
 * **Plan ID:** P-166
-* **Changelog:** Added: Ledger Documents
+* **Changelog:** Changed: the plan and issue ledgers are read and written through one ledger base and one module per ledger type; archived plans are found through their ledgers
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -19,16 +19,44 @@
 ---
 
 ## 1. Goal
-*What the group delivers as a whole, and the merge criterion (by default: every member archived and the pre-done gate green on the feature branch).*
+The kit keeps five ledgers as Markdown tables: the archive ledger (`done/000-archive-ledger.md`, with its Shipped Releases and Current Unreleased Cycle tables), each release's archive ledger (`release/<v>/000-archive-ledger.md`), the aborted ledger (`aborted/000-aborted-ledger.md`), the active issues (`ISSUES.md`) and the issues archive (`done/000-issues-archive.md`, a release's own, and its overflow). Their rows are read and written by hand in about fifteen modules (`State`, `Issue`, `Plan`, `Health`, `Release`, `Init`, the issue and plan runners), each with its own row regex, cell split and table position. A wrong position already shipped: #240.
+
+The group gives the ledgers what `P-163` gave plans:
+- **One base** that knows rows and nothing of any ledger: reads rows, writes one row.
+- **One module per ledger type**, with the row formats, defined once.
+- **Archived plans found through their ledgers**, by id or by slug, not by scanning folders.
+
+It starts after `P-111` is done. **Merge criterion:** every member archived, the pre-done gate green on the feature branch, and the source scan (§2) passing: no ledger row is read or written outside the ledger modules.
+
+**Waits for this group, outside it:** `P-165` (plan status: whole plan, archived plans).
 
 ## 2. Shared Decisions
-*Decisions every member follows: interfaces, naming, data formats, order constraints.*
+- **The base, `AAPP::Doc::Ledger`** (`P-167`): a ledger file as tables of rows over `AAPP::Doc` (read, atomic save, the hash record). It reads every row of a table, or row by row; finds a table by its heading, a column by its header name, a row by a column's value; writes exactly one row per call (append at the top or bottom of a table, replace, remove), escaping `|`. It knows no ledger type and no path.
+- **One module per type**, each a kind of the base, owning its row formats (one parser and one renderer per row kind) and its lookups:
+    - `AAPP::Doc::Ledger::Archive`: plan rows and release rows of the archive ledger and of each release's ledger (`P-168`).
+    - `AAPP::Doc::Ledger::Aborted`: the aborted ledger (`P-168`).
+    - `AAPP::Doc::Ledger::Issues`: active issue rows, archive rows, the overflow (`P-169`).
+- **Columns by header name**, never by position. A table whose header lacks a column the type needs is refused with the column named.
+- **Paths from `AAPP::Paths`**: one accessor per ledger, and the release ledgers newest first by version number. No ledger path is typed in another module.
+- **Behaviour unchanged**: rows keep their text, byte for byte; only where a row goes is corrected where it is wrong today (#240, if not fixed before).
+- **The source scan** `t/core/ledger_calls.t` (`P-167`, extended by each member): ledger row text, table separators and ledger paths only in the ledger modules and `AAPP::Paths`.
+- **Tracker providers**: when a provider holds the issues, `AAPP::Doc::Ledger::Issues` stays the local ledger's module; the exchange with the provider is unchanged.
+- **Lookup** (`P-170`): `resolve_plan_path` with no scope reads `current/` by file name, as today. The scopes `done`, `aborted`, `release` and `all` look the plan up in the ledgers, by id (`Plan ID` cell) or by slug (the linked file's stem, exact, then part of it), and open the file the row links to. A file no ledger row lists is not found.
 
 ## 3. Members & Order
-*Which members can run in parallel and which wait for others. Membership itself is the `* **Members:**` line, written by the verbs. What development finds outside a member's Target Files goes through the group's `## 📋 Amendments Ledger` (`aapp plan amend group <id> …`).*
+1. **P-167** (`P167-ledger-line-base.md`): `AAPP::Doc::Ledger`, the base; its contract and tests; the source scan.
+2. **P-168** (`P168-plan-ledgers.md`): `AAPP::Doc::Ledger::Archive` and `::Aborted`; `done`, `abort`, `restore`, `release`, `Health` and `init` onto them.
+3. **P-169** (`P169-issue-ledgers.md`): `AAPP::Doc::Ledger::Issues`; `AAPP::State`'s and `AAPP::Issue`'s ledger code and the issue runners onto it.
+4. **P-170** (`P170-ledger-plan-resolver.md`): the resolver's scopes through the ledgers; `aborted_file` leaves.
+
+Serial: each member starts when the one before it is done. `P-168` and `P-169` share `AAPP::Health` and `AAPP::Plan`; `P-170` reads the lookups of both.
 
 ## Architecture & Codemap
 *Every changed section of `ARCHITECTURE.md` and `.agents/CODEMAP.md`, written out whole in a ```` fence, under the exact heading it has (or will have) in the file. Members do not edit these files; read the sections here as the target architecture. At the group's `done` a section replaces the file's section with the same heading, or is added at the end. `aapp refine` records a base line above each fence: `done` refuses a section the file changed meanwhile. Write `No changes.` under a file that keeps its content.*
+
+Written before freeze, once `P-111`'s `done` has applied its own sections, so each base line names that text:
+- `ARCHITECTURE.md` `### Issues` and `## Milestone Release Bundling, Tag Ledgers & Hook Versioning (P-38)`: ledgers through `AAPP::Doc::Ledger` and its type modules; archived plans found through their ledgers.
+- `.agents/CODEMAP.md` modules section: `lib/AAPP/Doc/Ledger.pm`, `lib/AAPP/Doc/Ledger/Archive.pm`, `lib/AAPP/Doc/Ledger/Aborted.pm`, `lib/AAPP/Doc/Ledger/Issues.pm`.
 
 ### ARCHITECTURE.md
 No changes.
@@ -49,7 +77,8 @@ No changes.
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [ ] **Question 1:** #240 (archive rows under Shipped Releases) breaks the next `release`. Fix it now in the issue lane, with the misplaced rows moved, or leave it to `P-168`?
+* [ ] **Question 2:** The roadmaps (`plans_road_map.md`, `issues_road_map.md`) are lists, not tables: a later kind of their own, outside this group?
 
 ---
 
