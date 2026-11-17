@@ -1,5 +1,5 @@
 # 🗺️ Plan P-137: Perl Port Documentation And Manuals Overhaul
-* **Created:** 2026-10-24 | **Last Refined:** 2026-10-31
+* **Created:** 2026-10-24 | **Last Refined:** 2026-11-17
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-137
 * **Changelog:** Changed: overhaul README.md, MANUAL.md and CHEATSHEET.md to document pure Perl 5.26+ runtime, noun-first CLI hierarchy, layered configuration, lifecycle governance, and group amendments
@@ -37,7 +37,7 @@
 ---
 
 ## 1. Context & Architectural Goal
-Plan `P-137` is the twenty-first member of group `P-111` (*Perl Port Of The Kit*). It executes immediately after `P-122` (which removes all legacy bash modules and establishes pure-Perl `./aapp`) and prior to archiving the group amendments member (`P-112`).
+Plan `P-137` is the last member of group `P-111` (*Perl Port Of The Kit*, §3 Members & Order): it runs after every code member, so behaviour does not change under the docs it checks.
 
 Throughout the Perl port, significant architectural advancements, subsystems, and behavioral corrections were introduced beyond simple language translation:
 1. **Zero Non-Core Dependencies & Pure Perl 5.26+ Runtime**: Zero bash, zero `python3` helpers, zero CPAN modules, built-in deterministic JSON (`AAPP::JSON`), and decorative-only emojis (`AAPP::Text`).
@@ -50,7 +50,7 @@ Throughout the Perl port, significant architectural advancements, subsystems, an
 
 Existing user manuals and guides (`README.md`, `MANUAL.md`, `CHEATSHEET.md`) still reference legacy bash concepts, outdated installation assumptions, and lack documentation for these new subsystems. Plan `P-137` executes a comprehensive documentation overhaul, serving as the definitive, holistic fact-check across the entire ported kit.
 
-- **Port Findings:** `.plans/pickup/perl-port-findings.md`. Check it for rows this plan owns, before start and before done.
+- **Port Findings:** `.plans/pickup/perl-port-findings.md`. Check it for rows this plan owns, before start and before done. Every finding of the passes (§2.4) is a row there, kind `docs` (or `code`), naming the page or contract and the line; F34 and F35 are the first.
 
 ---
 
@@ -83,6 +83,13 @@ Update `CHEATSHEET.md` with modern command syntax:
 - Clarify pure-Perl test execution via `aapp test` and `prove -l t/`.
 - The plan board and queue (`.plans/pickup/perl-port-rfc.md` §3, 2026-10-31): `aapp status plans` prints the board; `aapp plan queue <id> [top | normal | low | before <id> | remove]` orders `.plans/plans_road_map.md`; `aapp matrix` and `state_matrix.md` are gone, and no verb "registers in matrix" (`P-118`, `P-119`).
 
+### 2.4 The Passes
+The docs are made right in four passes, each finished before the next starts:
+1. **Inventory:** every user-facing page (`README.md`, `MANUAL.md`, `CHEATSHEET.md`, `docs/reference/`, `docs/recipes/`, `docs/guides/`, `docs/concepts/`, `.agents/AGENTS.md`, `.agents/skills/`) mapped to the verbs and contracts it describes. A page that maps to nothing is retired or rewritten.
+2. **Contracts against code:** every Ingress, Refusal and Effects line of `lib/docs/verbs/` and `lib/docs/core/` checked against the code. The contract check matches test names only; this pass checks behaviour. A contract line wrong against right code is corrected through an amendment request (`aapp plan amend group P-111 request … file <contract>`); code wrong against its contract is a `code` row and an issue.
+3. **User docs against contracts:** each page corrected from its checked contracts, the single source.
+4. **Final check against code:** every claim of the user docs re-checked against the code; F34 and F35 are among the cases.
+
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default).
 - **Fallback Inventory**: `None`. All documentation strictly presents the current Perl runtime and kit behavior with zero legacy bash references.
@@ -90,6 +97,10 @@ Update `CHEATSHEET.md` with modern command syntax:
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
+
+### Phase 0: Inventory And Contracts (§2.4 passes 1–2)
+- [ ] Task 0.1: Inventory every user-facing page against the verbs and contracts it describes; record the pages to retire or rewrite as findings.
+- [ ] Task 0.2: Check every contract line of `lib/docs/verbs/` and `lib/docs/core/` against the code; a wrong contract line goes to an amendment request, wrong code to a `code` row and an issue.
 
 ### Phase 1: README.md Overhaul
 - [ ] Task 1.1: Rewrite `README.md` with updated runtime prerequisites, architectural pillars, and quick start guide.
@@ -104,9 +115,10 @@ Update `CHEATSHEET.md` with modern command syntax:
 ### Phase 3: Cheatsheet & Adopter Docs Sync
 - [ ] Task 3.1: Synchronize `CHEATSHEET.md` with new verb forms and configuration parameters.
 - [ ] Task 3.2: Verify consistency between `MANUAL.md`, `lib/verbs.tsv`, and `lib/docs/verbs/*.md`.
+- [ ] Task 3.3: Correct every page of the inventory from its checked contracts (`docs/`, `.agents/AGENTS.md`, `.agents/skills/`), the `docs` rows first (F34, F35).
 
 ### Phase 4: Final Fact-Check & Verification
-- [ ] Task 4.1: Audit the entire documentation set against the running Perl kit to guarantee 100% contract fidelity.
+- [ ] Task 4.1: Re-check every claim of the user docs against the code (§2.4 pass 4); every `docs` row of the findings list is `done`.
 - [ ] Task 4.2: Verify zero broken relative links and zero machine paths across all modified documentation files.
 
 ---
@@ -118,11 +130,17 @@ Update `CHEATSHEET.md` with modern command syntax:
 - [ ] `README.md` -> Front-door project overview, prerequisites, and quick-start guide.
 - [ ] `MANUAL.md` -> Comprehensive reference manual covering runtime, config, governance, and ledgers.
 - [ ] `CHEATSHEET.md` -> Quick-reference card updated with amendments and governance commands.
+- [ ] `docs/reference/16-group-amendments.md` -> The amendments flow as `aapp plan amend` runs it (F34).
+- [ ] `docs/reference/10-integration-and-rebase.md` -> What `squash` and `ff` do to the recorded commits (F35).
+- [ ] `docs/` -> The other pages of the inventory (Task 0.1).
+- [ ] `.agents/AGENTS.md` -> Rules that name verbs or flows, checked against the contracts.
+- [ ] `.agents/skills/` -> Skill steps checked against the contracts.
 - [x] `README.md` -> R175 (by P-121)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/` -> Code modifications are out of bounds; documentation reflects already-shipped Perl code.
 - [ ] `t/` -> Test files remain untouched.
+- [ ] `lib/docs/` -> Contract lines change only through amendment requests (§2.4 pass 2).
 - [ ] `ARCHITECTURE.md` & `.agents/CODEMAP.md` -> Managed by group plan `P-111` applied on group done.
 
 ### Amendments
@@ -136,6 +154,7 @@ Update `CHEATSHEET.md` with modern command syntax:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-17:** Four passes (§2.4): inventory, contracts against code, user docs against contracts, final check against code; `docs/` and `.agents/` pages in the targets; findings F34, F35.
 * **2026-10-31:** `CHEATSHEET.md` documents `aapp status plans` and `aapp plan queue`, and drops `aapp matrix` and `state_matrix.md` (`perl-port-rfc.md` §3).
 * **2026-10-28:** Aligned documentation scope with noun-first CLI command hierarchy (`aapp plan`, `aapp issue`, `aapp pickup`, `aapp review`).
 * **2026-10-24:** Drafted as a dedicated documentation and manuals overhaul plan (`P-137`) in Group `P-111`, serving as the comprehensive fact-check of all ported Perl subsystems and kit corrections.
