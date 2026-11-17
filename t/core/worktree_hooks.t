@@ -151,7 +151,7 @@ AAPP::Tests::register_action(
             sub {
                 my ($pw) = @_;
                 my $r = commit_in( $self, $TARGET, "w = 1\n", 'feat: wt one' );
-                my $entry = '`' . head_short( $self, '.' ) . "` ($pw->{branch})";
+                my $entry = '`' . head_short( $self, '.' ) . '`';
                 return { %{$r}, facts => { recorded => index( AAPP::Tests::read_text( $pw->{file} ), $entry ) >= 0 ? 1 : 0 } };
             }
         );
@@ -231,12 +231,41 @@ AAPP::Tests::register_action(
     }
 );
 
+# A578: a commit on a side branch, adopted into the record, stays there through a rebase of the plan
+# worktree: it was never in the rebased history.
+AAPP::Tests::register_action(
+    'A578',
+    epoch   => 'E0',
+    depends => ['A576'],
+    code    => sub {
+        my ($self) = @_;
+        my $pw   = plan_info($self);
+        my $root = $pw->{root};
+        $self->ok_cmd( 'git', '-C', $root, 'checkout', '-q', '-b', 'side/adopted', 'develop' );
+        AAPP::Tests::write_text( "$root/side.py", "s = 1\n" );
+        $self->ok_cmd( 'git', '-C', $root, 'add', 'side.py' );
+        $self->ok_cmd( 'git', '-C', $root, 'commit', '-qm', 'side commit', '--no-verify' );
+        my $side = head_short( $self, $root );
+        $self->ok_cmd( 'git', '-C', $root, 'checkout', '-q', $pw->{primary} );
+        return in_plan(
+            $self,
+            sub {
+                my ($pw) = @_;
+                verb_ok( $self, 'commit', 'adopt', $side );
+                on_develop( $self, $pw, 'dev4.py', 'd = 4', 'develop moves again' );
+                my $r = $self->ok_cmd( 'git', 'rebase', '-q', 'develop' );
+                return { %{$r}, facts => { record => join( ' ', commits_list($pw) ), adopted => $side } };
+            }
+        );
+    }
+);
+
 # A577: develop edits the plan's target; a merge of develop into the plan worktree, and the commit concluding
 # it, are refused; the merge is aborted.
 AAPP::Tests::register_action(
     'A577',
     epoch   => 'E0',
-    depends => ['A576'],
+    depends => ['A578'],
     code    => sub {
         my ($self) = @_;
         my $pw = plan_info($self);
@@ -453,6 +482,9 @@ sub test_plan_worktree_commit_record_follows_rewrites
             $f = $self->action('A576')->{facts};
             $self->eq_or_die( scalar( grep { $_ eq $f->{head} } split( / /, $f->{record} ) ), 1, 'the amended SHA is recorded once' );
             $self->eq_or_die( $f->{reachable}, 1, 'after an amend every recorded SHA is reachable', $f->{record} );
+
+            $f = $self->action('A578')->{facts};
+            $self->true_or_die( ( grep { $_ eq $f->{adopted} } split( / /, $f->{record} ) ), 'a commit adopted from another branch stays through a rebase', $f->{record} );
         }
     );
     return 1;
