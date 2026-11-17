@@ -1,8 +1,8 @@
 # 🗺️ Plan P-165: Plan Status Shows The Whole Plan
 * **Created:** 2026-11-17 | **Last Refined:** 2026-11-17
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue / Milestone:** none
 * **Plan ID:** P-165
-* **Changelog:** Changed: Plan Status Shows The Whole Plan
+* **Changelog:** Changed: `aapp plan status <id>` shows the plan's amendments, tasks, review, branch and issues; the switchboard hints name working commands only
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -36,37 +36,87 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+`aapp plan status <id>` is the one command that shows a plan, but it leaves out most of it:
+- **A group member** shows its deviations, not its requests: they sit in the group's ledger.
+- **A group plan** lists every request of its ledger, one line each (P-111: 268 lines, about 300 in all).
+- **Task progress, review, branch, commits and issues** are not shown; the plan file must be opened.
+
+The switchboard (`aapp plan <query>`) echoes any query into `plan status <query>` and `plan active <query>` hints, so `aapp plan amendment list` suggests `aapp plan status amendment`, a command that fails.
+
+**Goal:** `plan status <id>` gives the whole plan in one screen: counts and the next step, with the command that lists the detail. Every hint names a command that works.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 The report
+One block per fact, each shown only when the plan has it:
+
+```text
+📄 Plan: P-147 — Perl Port Leftover Cleanup
+   Status      : ⚡ In Development
+   Group       : P-111, member 29 of 34
+   Branch      : plan/P147-perl-port-leftover-cleanup (.workspace/P147), base f8f5b49b on feature/perl-port-of-the-kit
+   Commits     : 3 (microcommits)
+   Issues      : closes #86, #220; blocked on #239; hotfixes 1 of 2
+   Tasks       : 14/22 done; next: Task 3.3 …
+   Open Questions: All resolved
+   Amendments  : 4 requests (3 committed, 1 pending); 1 deviation
+     • DEV-1 2026-11-17 · `lib/AAPP/Plan.pm` · …
+   Review      : 2 findings open; fixes 1/3
+   Declared Targets: 61 (3 by amendment)
+     • …
+   More        : aapp plan amend group P-111 status
+```
+
+- **Group:** the member's place in the group plan's `## 3. Members & Order`.
+- **Branch:** from `* **Worktree:**` and `* **Base:**`; for a plan without a worktree, the base only.
+- **Commits:** the count of `* **Commits:**`, and the Commit Mode.
+- **Issues:** `Target Issue / Milestone`, `Also Closes`, `Blocked On`, `Emergency Hotfixes` against `aapp.maxEmergencyHotfixes`.
+- **Tasks:** ticked of all `Task` lines in §3, and the first unticked one.
+- **Amendments:**
+    - a member: its requests in the group's ledger (requester or owner), counted by state; its deviations listed (few, and its own).
+    - a plan in no group: the same from its own `### Amendments`.
+    - a group plan: requests counted by state, decisions counted; members listed with their Status, in order.
+    - `More`: `aapp plan amend [group <gid> | <id>] status`, which lists them in full.
+- **Review:** open findings and `AAPP::Review::counts` (fixes done of total), when §7 or §8 exist.
+- **Targets:** listed as today; the count heads the list, those added by an amendment counted.
+
+Every reader exists: `AAPP::State` (`plan_field`, `plan_commits`, `amend_requests`, `amend_decisions`, `amend_deviations`, `ledger_file`, `plan_target_paths`), `AAPP::Review` (`counts`, findings), `AAPP::Doc::Plan` for sections and lines. A reader missing for tasks or members is added to `AAPP::Doc::Plan`, never as a regex in the runner.
+
+### 2.2 The switchboard
+`aapp plan <query>`: the query is resolved through `AAPP::Plan::plan_file` without its error line.
+- Resolves to a plan: the hints name its id (`aapp plan status P-147`, `aapp plan active P-147`).
+- Resolves to none: `ℹ️  No plan or plan word '<query>'.`, then the list of plan words; exit 1. A query close to one word (one edit, or a prefix) adds `Did you mean '<word>'?`.
+- Tokens after the query are named in the same refusal, never dropped.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
-- **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
+- **Compatibility Mode**: `Clean Break` (Default)
+- **Fallback Inventory**: `None (Clean Break)`. The group plan's full request list leaves `plan status`; `plan amend group <gid> status` prints it.
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Readers
+- [ ] Task 1.1: Tasks (ticked, total, first unticked) and a group's members in order through `AAPP::Doc::Plan`, where no reader exists; contract lines and tests in `doc_plan`.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: The report
+- [ ] Task 2.1: `plan_report` prints the blocks of §2.1; a member's requests from its ledger, counted by state; a group plan's counts and members.
+- [ ] Task 2.2: The `More` line names the `plan amend … status` command that fits the plan.
+- [ ] Task 2.3: Tests in `t/verb/plan/status.t`: a member with requests and a deviation, a plan in no group, a group plan (counts, members, no request lines), a plan with review fixes, a blocked plan; contract lines in `plan.md`.
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 3: The switchboard
+- [ ] Task 3.1: `switchboard` resolves the query (§2.2); an unknown query or extra tokens exit 1 with the plan words.
+- [ ] Task 3.2: Tests in `t/verb/plan.t` (a plan, an unknown word, a near word, extra tokens); contract line in `plan.md` (the query is resolved, not echoed).
+
+### Phase 4: Verification & Documentation
+- [ ] Task 4.1: Run automated test suites and verify edge cases.
+- [ ] Task 4.2: `CHEATSHEET.md` and `docs/reference/02-cli-commands-and-verbs.md`: what `plan status <id>` shows; the switchboard's refusal.
+- [ ] Task 4.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new readers were added.
+- [ ] Task 4.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
+- [ ] Task 4.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -77,26 +127,37 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/Runner/Plan/Status.pm` -> The report of §2.1.
+- [ ] `lib/AAPP/Runner/Plan.pm` -> The switchboard resolves its query (§2.2).
+- [ ] `lib/AAPP/Doc/Plan.pm` -> Readers for tasks and a group's members, where none exists.
+- [ ] `lib/docs/core/doc_plan.md` -> Their contract lines.
+- [ ] `t/core/doc_plan.t` -> Their tests.
+- [ ] `lib/docs/verbs/plan.md` -> `plan status` and switchboard contract lines.
+- [ ] `t/verb/plan/status.t` -> The report's tests.
+- [ ] `t/verb/plan.t` -> The switchboard's tests.
+- [ ] `CHEATSHEET.md` -> `plan status <id>` row.
+- [ ] `docs/reference/02-cli-commands-and-verbs.md` -> `plan status` and the switchboard.
+- [ ] `ARCHITECTURE.md` -> New readers, if any.
+- [ ] `.agents/CODEMAP.md` -> New readers, if any.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/State.pm` -> The amendment readers are used as they are.
+- [ ] `lib/AAPP/Runner/Plan/Amend.pm` -> `plan amend … status` keeps its full listing.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [ ] **Question 1:** Targets: keep the full list by default (today), or show the count only, with `plan status <id> targets` for the list? A member like P-147 has 61.
+* [ ] **Question 2:** Add `plan status <id> json` (the same facts, for agents and dashboards), or leave it to a later plan?
+* [ ] **Question 3:** #239 (blank title and Status for an unreadable plan) is in the same reader: close it here (`aapp plan closes`), or leave it to the issue lane?
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-11-17:** Plan initialized from `pickup.md`.
-* **2026-11-17:** Refined blast radius and locked module boundaries.
+* **2026-11-17:** Drafted: `plan status <id>` shows the whole plan; the switchboard resolves its query.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
