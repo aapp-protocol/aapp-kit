@@ -296,6 +296,7 @@
 - **DEV-2** 2026-11-16 · Task 1.3a: the one-off sed removes every comment among the header fields (the Changelog comment, the group umbrella comment, the amendments-member comment) from current/, done/ and aborted/ plans; P-11 and P-15 left as they are
 - **DEV-3** 2026-11-16 · Names and header kinds: AAPP::Doc reads with doc_read and AAPP::Doc::Plan with plan_read (read is a Perl built-in); Aborted and Reason are a second joined pair on one line, cut and joined at ' | ' like Created and Last Refined; AAPP::Doc::Plan holds a header-only definition for group plans until P-153; legacy header orders and the old Kind field are read in file order, saved unchanged, and listed outside Task 2.7's round trip
 - **DEV-4** 2026-11-16 · pre-commit.t, write-guard.t, aapp_lib.t keep their hand-edit inputs literal (the shapes the hook, guard and readers must read); standard fixtures go through the renderers (§2.5)
+- **DEV-5** 2026-11-17 · Commits field holds shas only: commits_render in AAPP::Doc::Plan is its one writer (Commit, PostRewrite, Done, Plan squash records), the branch dropped from the value and from commits_parse; existing plans' Commits lines lose the branch once; Base keeps its branch (read by plan_base_branch)
 
 ---
 
