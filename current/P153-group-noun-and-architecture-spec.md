@@ -1,6 +1,7 @@
 # 🗺️ Plan P-153: Group Noun & Architecture Specification Projection
 * **Created:** 2026-11-11 | **Last Refined:** 2026-11-12
 * **Target Issue / Milestone:** none
+* **Also Closes:** #220
 * **Plan ID:** P-153
 * **Changelog:** Added: aapp group noun with pipeline board, ordering, check audit, chapter parser, and spec projection
 * **Commit Mode:** microcommits
