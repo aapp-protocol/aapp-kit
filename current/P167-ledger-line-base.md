@@ -1,8 +1,8 @@
 # 🗺️ Plan P-167: Ledger Line Base
 * **Created:** 2026-11-17 | **Last Refined:** 2026-11-17
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue / Milestone:** P-166 (Ledger Documents)
 * **Plan ID:** P-167
-* **Changelog:** Changed: Ledger Line Base
+* **Changelog:** Added: `AAPP::Doc::Ledger`, the one reader and one-row writer of the kit's ledger tables
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -37,37 +37,52 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+First member of group `P-166` (*Ledger Documents*). Read the whole group plan first: §1 Goal, §2 Shared Decisions, `## Architecture & Codemap`.
+
+Every ledger is a Markdown table, and every module that touches one splits rows, finds separators and counts cells itself (`AAPP::State::split_row`, `ledger_column`, `_row_regex`; `AAPP::Issue::_cell_count`, `_pad_row`, `_set_row_cell`; `AAPP::Plan::archive_ledger_add`, which picks the first separator: #240). This member adds the one base they all move onto; it moves no caller (members 2–3 do).
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 `AAPP::Doc::Ledger`
+A ledger document over `AAPP::Doc` (read, atomic `save`, the hash record): items are headings, tables and other lines. A table is its header, its separator and its rows.
+
+- **Read:**
+    - `tables($doc)`: the tables in order, each with the heading above it (or none).
+    - `table($doc, $heading)`: the table under a heading; the only table when no heading is given and there is one.
+    - `rows($table)`: every row as a hash by header name; `each_row($table, $sub)` row by row, stopping when the sub says so.
+    - `find($table, $column, $value)`: the rows whose cell equals the value (cell text with its backticks and link stripped through `cell_text`).
+    - `column($table, $name)`: the column's position, refused when the header lacks it.
+- **Write, one row per call:** `append($table, \%cells, top | bottom)`, `replace($table, $row, \%cells)`, `remove($table, $row)`. Cells are rendered in header order; `|` in a cell is escaped; a missing cell is empty. Then `AAPP::Doc::save`.
+- **Cells:** `cell_text` (backticks and a link's text removed), `cell_link` (a link's target), `cell_render` (escape).
+- It knows no ledger type, no path, no column name.
+
+### 2.2 The source scan
+`t/core/ledger_calls.t`, like `P-163`'s `plan_calls.t`: no module outside `lib/AAPP/Doc/Ledger*.pm` splits a ledger row on `|` or matches a table separator. Its allow-list holds today's callers, each marked with the member that moves it; members 2–3 empty it.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
-- **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
+- **Compatibility Mode**: `Clean Break` (Default)
+- **Fallback Inventory**: `None (Clean Break)`. No caller moves in this member; the allow-list is the inventory, emptied by `P-168` and `P-169`.
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: The base
+- [ ] Task 1.1: `lib/AAPP/Doc/Ledger.pm`: tables, rows, row by row, find, column (§2.1).
+- [ ] Task 1.2: One-row writes and cell rendering; `|` escaping kept byte for byte with today's rows.
+- [ ] Task 1.3: Contract `lib/docs/core/doc_ledger.md` and tests `t/core/doc_ledger.t` on fixture text of each of the five ledgers.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: The source scan
+- [ ] Task 2.1: `t/core/ledger_calls.t` and its contract `lib/docs/core/ledger_calls.md`, with today's callers allow-listed by member.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 3.1: Run the full suite.
+- [ ] Task 3.2: `lib/AAPP/Tests.pm` registers `AAPP::Doc::Ledger` for `lib_call`.
+- [ ] Task 3.3: Verify `CHANGELOG.md` updates and run syntax checks.
+- [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -78,26 +93,28 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `NEW FILE` -> `lib/AAPP/Doc/Ledger.pm` -> The base (§2.1).
+- [ ] `NEW FILE` -> `lib/docs/core/doc_ledger.md` -> Its contract.
+- [ ] `NEW FILE` -> `t/core/doc_ledger.t` -> Its tests.
+- [ ] `NEW FILE` -> `t/core/ledger_calls.t` -> The source scan (§2.2).
+- [ ] `NEW FILE` -> `lib/docs/core/ledger_calls.md` -> Its contract.
+- [ ] `lib/AAPP/Tests.pm` -> `%LIBRARIES` registers `AAPP::Doc::Ledger`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/State.pm` -> Its ledger code moves in `P-169`.
+- [ ] `lib/AAPP/Issue.pm` -> Moves in `P-169`.
+- [ ] `lib/AAPP/Plan.pm` -> Its ledger code moves in `P-168`.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-11-17:** Plan initialized from `pickup.md`.
-* **2026-11-17:** Refined blast radius and locked module boundaries.
+* **2026-11-17:** Drafted as member 1 of `P-166`.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
