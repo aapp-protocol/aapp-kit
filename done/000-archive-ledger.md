@@ -3,6 +3,7 @@
 ## 🏷️ Shipped Releases
 | Release | Release Date | Tag Ledger | Plans | Issues | Verification Commit | Impact Summary |
 | :--- | :--- | :--- | :---: | :---: | :--- | :--- |
+| 2026-11-17 | `P-163` | [`P163-plan-document-module.md`](P163-plan-document-module.md) | none | `f8f5b49b` | Plan Document Module |
 | 2026-11-16 | `P-125` | [`P125-perl-remaining-verb-tests-and-switch.md`](P125-perl-remaining-verb-tests-and-switch.md) | none | `8e6e9dc1` | Perl Remaining Verb Tests And Switch |
 | 2026-11-15 | `P-161` | [`P161-agent-rules-and-principles.md`](P161-agent-rules-and-principles.md) | Group `P-111` (Perl port of the kit) | `ab714143` | Agent Rules And Principles |
 | 2026-11-15 | `P-160` | [`P160-git-module.md`](P160-git-module.md) | Group `P-111` (Perl port of the kit); after `P-134`, before `P-125` | `9d8f279c` | Git Module (tdd (17/17)) |

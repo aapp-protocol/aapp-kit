@@ -100,9 +100,13 @@ Phase 0 (the group text updates to P-111 §5 and amendments) has already been ap
 - [ ] `lib/AAPP/CommitEngine.pm` -> Emits commits.plans event.
 - [ ] `tests/verbs/start.group.sh` -> `test_member_start_points_at_group_guide`.
 - [ ] `tests/verbs/status.sh` -> `test_status_member_rereads_group_guide`.
+- [x] `templates/group-template.md` -> R257 (by P-163)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `.plans/current/P111-perl-port-of-the-kit.md` -> Changed only by Phase 0, recorded in P-112.
+
+### Amendments
+- R257 2026-11-17 · `templates/group-template.md` · P-163 Task 1.3a: the umbrella Changelog comment between the group header fields removed (by P-163, landed `f1fb4354`)
 
 ---
 

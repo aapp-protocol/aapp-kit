@@ -5,7 +5,7 @@
 * **Changelog:** Changed: one module reads, writes and edits plan documents; sections are found by name, every line format is defined once
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Also Closes:** #86
 * **Base:** `8e6e9dc1` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P163 (plan/P163-plan-document-module)
@@ -287,6 +287,8 @@
 - [ ] `t/core/event_telemetry.t` -> Plan reads and edits through `AAPP::Doc::Plan` (Task 3.2).
 - [ ] `t/core/test_repo.t` -> Plan reads through `AAPP::Doc::Plan` (Task 3.2).
 - [ ] `t/verb/companion.t` -> Plan fixtures through `AAPP::Doc::Plan` (Task 3.2).
+- [x] `examples/hooks/plan-calls-check.sample` -> R254 (by P-163)
+- [x] `t/core/issue_id.t` -> R262 (by P-163)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Git.pm` -> With `lib/AAPP/Git/*.pm`: git stays where P-160 put it.
@@ -298,6 +300,8 @@
 - **DEV-3** 2026-11-16 · Names and header kinds: AAPP::Doc reads with doc_read and AAPP::Doc::Plan with plan_read (read is a Perl built-in); Aborted and Reason are a second joined pair on one line, cut and joined at ' | ' like Created and Last Refined; AAPP::Doc::Plan holds a header-only definition for group plans until P-153; legacy header orders and the old Kind field are read in file order, saved unchanged, and listed outside Task 2.7's round trip
 - **DEV-4** 2026-11-16 · pre-commit.t, write-guard.t, aapp_lib.t keep their hand-edit inputs literal (the shapes the hook, guard and readers must read); standard fixtures go through the renderers (§2.5)
 - **DEV-5** 2026-11-17 · Commits field holds shas only: commits_render in AAPP::Doc::Plan is its one writer (Commit, PostRewrite, Done, Plan squash records), the branch dropped from the value and from commits_parse; existing plans' Commits lines lose the branch once; Base keeps its branch (read by plan_base_branch)
+- R254 2026-11-17 · `examples/hooks/plan-calls-check.sample` · P-163 §2.4 pre-done scan: the local gate handler scanning lib/ for plan parsing outside AAPP::Doc (by P-163, landed `a040c740`)
+- R262 2026-11-17 · `t/core/issue_id.t` · builds a Blocked On line by hand; through field_render and blocked_on_render (Task 3.1) (by P-163, landed `1e248e91`)
 
 ---
 
@@ -309,6 +313,7 @@
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-17:** Plan implementation completed and archived to done/.
 * **2026-11-17:** DEV-5: Commits holds hashes only (commits_render its one writer; Base keeps its branch through base_parse/base_render); post-rewrite drops a commit only when it was in the rebased history (ORIG_HEAD); existing plans cleaned once (aebc1f7d); R266–R268 landed; full run 1016 green, 277.2 s wall / 651.6 s cpu.
 * **2026-11-16:** R265 applied as D41; #237 logged: the design lock's refusal for a group decision misnames what it wants.
 * **2026-11-16:** Phase 4: R265 requests P-111's Architecture & Codemap lines; syntax clean; CHANGELOG.md carries the entry; #236 the only finding outside Target Files.

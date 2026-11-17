@@ -118,10 +118,14 @@ aapp plan restore <id> [reason "<text>"] [group <group-id>]
 - [ ] `lib/AAPP/Runner/Plan.pm` -> Word dispatch and reserved words table registration.
 - [ ] `lib/docs/verbs/plan.md` -> Contract specification for `aapp plan restore`.
 - [ ] `NEW FILE` -> `t/verb/plan_restore.t` -> Test suite coverage for `aapp plan restore`.
+- [x] `t/verb/plan_restore.t` -> R260 (by P-163)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Tests.pm` -> The test engine remains untouched.
 - [ ] `ARCHITECTURE.md` & `.agents/CODEMAP.md` -> Managed by group plan `P-111`.
+
+### Amendments
+- R260 2026-11-17 · `t/verb/plan_restore.t` · reads plan fields by regex; reads go through AAPP::Doc::Plan (Task 3.2) (by P-163, landed `c4aa259e`)
 
 ---
 

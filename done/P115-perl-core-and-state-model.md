@@ -109,6 +109,8 @@ Needs P-127 (foundation: Constants, Paths, Config, Logger, Runner) done; runs be
 - [ ] `templates/aapp-pre-commit` -> Replace `python3` pause reason read with `AAPP::JSON` (leaving adopter Python check untouched for `#159`).
 - [x] `lib/AAPP/State.pm` -> R48 (by P-116)
 - [x] `lib/AAPP/Paths.pm` -> R152 (by P-121)
+- [x] `lib/AAPP/Config.pm` -> R255 (by P-163)
+- [x] `lib/AAPP/Config.pm` -> R258 (by P-163)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `tests/*` -> Tests change in P-126 and the test migration members only.
@@ -116,6 +118,8 @@ Needs P-127 (foundation: Constants, Paths, Config, Logger, Runner) done; runs be
 ### Amendments
 - R48 2026-10-26 · `lib/AAPP/State.pm` · implement provider exchange in State::_allocate_id for aapp-planid provider (by P-116, landed `850223a`)
 - R152 2026-11-12 · `lib/AAPP/Paths.pm` · install_dir(): the data-home kit folder, split out of kit_dir, which reuses it (P-121 deviation) (by P-121, landed `c8963ae`)
+- R255 2026-11-17 · `lib/AAPP/Config.pm` · P-163: Config's Status line read and write (status_line_of_lines, plan_set_status) move to AAPP::Doc::Plan; Config keeps the status registry (by P-163, landed `069796b7`)
+- R258 2026-11-17 · `lib/AAPP/Config.pm` · P-163: plan_status_line reads AAPP::State's cached plan view instead of parsing the plan on every status check (the hot path behind the slower test run) (by P-163, landed `a2add14f`)
 
 ---
 

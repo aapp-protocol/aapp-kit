@@ -306,6 +306,9 @@
 - [x] `lib/docs/core/hooks.md` -> R227 (by P-125)
 - [x] `lib/docs/core/paths.md` -> R237 (by P-125)
 - [x] `lib/docs/core/pre-commit.md` -> R242 (by P-125)
+- [x] `t/core/worktree_hooks.t` -> R263 (by P-163)
+- [x] `t/core/integrate.t` -> R264 (by P-163)
+- [x] `t/core/worktree_hooks.t` -> R267 (by P-163)
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
@@ -339,6 +342,9 @@
 - R227 2026-11-16 · `lib/docs/core/hooks.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
 - R237 2026-11-16 · `lib/docs/core/paths.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
 - R242 2026-11-16 · `lib/docs/core/pre-commit.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
+- R263 2026-11-17 · `t/core/worktree_hooks.t` · reads the Commits field by regex; reads go through AAPP::Doc::Plan (Task 3.2) (by P-163, landed `18a3f59f`)
+- R264 2026-11-17 · `t/core/integrate.t` · reads Emergency Hotfixes by regex; reads go through AAPP::Doc::Plan (Task 3.2) (by P-163, landed `5a102002`)
+- R267 2026-11-17 · `t/core/worktree_hooks.t` · DEV-5: the worktree commit fixture expects the Commits entry as the hash alone, no branch (by P-163, landed `0e408bfb`)
 
 ---
 

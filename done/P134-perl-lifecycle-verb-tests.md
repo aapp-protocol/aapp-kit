@@ -156,6 +156,7 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 - [ ] `DELETE` -> `tests/verbs/done.closes.sh` -> Ported.
 - [ ] `DELETE` -> `tests/verbs/plan.sh` -> Ported.
 - [ ] `DELETE` -> `tests/verbs/plan.abort.sh` -> Ported.
+- [x] `t/actions/E3.pm` -> R259 (by P-163)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `tests/verb_contracts_test.sh` -> The bash contract checker stays until P-125.
@@ -169,6 +170,7 @@ The group exists to cut process starts (P-111 §1: ~45k processes in one verb su
 - **DEV-2** 2026-11-13 · `lib/AAPP/Tests.pm` · a check's watchdog starts once its snapshots exist; the wait is not counted (each action has its own watchdog)
 - **DEV-3** 2026-11-14 · Tasks 3.3 (the ten plan words) and 3.4 (P-130's checks) move to P-125, written in the reshaped form (kit logic in-process, git contract, few end-to-end flows) after the git module member; porting them in this plan's form would be rewritten (user's choice)
 - **DEV-4** 2026-11-14 · §2.2/§2.3/§2.5 not met by the ported checks (setup commits run the hooks; commits checked from git, not events); left as they are: P-159 reshapes the ported tests after P-111 (user's choice)
+- R259 2026-11-17 · `t/actions/E3.pm` · A082 appends to a plan and restores .plans by git: the last write-check warning (Task 3.4); its plan writes go through save (by P-163, landed `04d954b3`)
 
 ---
 

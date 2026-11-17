@@ -176,6 +176,9 @@
 - [x] `lib/docs/core/sync.md` -> R245 (by P-125)
 - [x] `lib/docs/core/template_sync.md` -> R246 (by P-125)
 - [x] `lib/docs/core/worktree_hooks.md` -> R248 (by P-125)
+- [x] `t/verb/offline.t` -> R261 (by P-163)
+- [x] `lib/docs/verbs/commit.md` -> R266 (by P-163)
+- [x] `lib/docs/core/worktree_hooks.md` -> R268 (by P-163)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Git.pm` -> With `lib/AAPP/Git/*.pm`: a missing git operation is a request to the group (`aapp plan amend group P-111 request "<why>" file <path>`).
@@ -198,6 +201,9 @@
 - R245 2026-11-16 · `lib/docs/core/sync.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
 - R246 2026-11-16 · `lib/docs/core/template_sync.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
 - R248 2026-11-16 · `lib/docs/core/worktree_hooks.md` · F3: replace deleted t/test-run Run: line with aapp test (by P-125, landed `8e6e9dc1`)
+- R261 2026-11-17 · `t/verb/offline.t` · reads Blocked On and Plan ID by regex; reads go through AAPP::Doc::Plan (Task 3.2) (by P-163, landed `b15a13b0`)
+- R266 2026-11-17 · `lib/docs/verbs/commit.md` · DEV-5: commit's contract records the Commits hash only (no branch); test_records_sha_and_branch renamed test_records_sha, detached line follows (by P-163, landed `864bbf4c`)
+- R268 2026-11-17 · `lib/docs/core/worktree_hooks.md` · DEV-5: post-rewrite drops a recorded commit only when it was in the rebased history (ORIG_HEAD); contract line for the new case: a commit adopted from another branch survives a rebase (by P-163, landed `77dd04f5`)
 
 ---
 
