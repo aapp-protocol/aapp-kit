@@ -2,7 +2,7 @@
 * **Created:** 2026-11-17 | **Last Refined:** 2026-11-17
 * **Target Issue / Milestone:** P-166 (Ledger Documents)
 * **Plan ID:** P-169
-* **Changelog:** Changed: the active issues and the issues archive are read and written through `AAPP::Doc::Ledger::Issues`
+* **Changelog:** Added: `AAPP::Doc::Ledger::Issues`, the active issue and issue archive row formats, defined once
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -37,7 +37,7 @@
 ---
 
 ## 1. Context & Architectural Goal
-Member 3 of group `P-166` (*Ledger Documents*), after `P-168`. Read the whole group plan first: §1 Goal, §2 Shared Decisions, `## Architecture & Codemap`.
+Member 3 of group `P-166` (*Ledger Documents*), after `P-167`, in parallel with `P-168`. New code only: today's code, listed below, stays as the reference and moves in `P-171`. Read the whole group plan first: §1 Goal, §2 Shared Decisions, `## Architecture & Codemap`.
 
 The issue ledgers (`ISSUES.md`, `done/000-issues-archive.md`, a release's issues archive, the overflow) have the most hand-written table code in the kit:
 - **Readers in `AAPP::State`:** `ledger_table`, `split_row`, `ledger_column`, `_row_regex`, `ledger_row`, `ledger_row_lines`, `ledger_rows`, `ledger_resolved_rows`, `ledger_ids`, `ledger_locate`, `ledger_cell`, `ledger_branch`, `ledger_branch_map`.
@@ -55,11 +55,14 @@ A kind of `AAPP::Doc::Ledger` for the active issues and the archives.
 - **Writes, one row each:** `add`, `set_cell` (by column name), `replace`, `drop`, `archive` (drop from the active table, add to the archive, with the overflow as today).
 - **Lookups:** `find($id)` (normalised through `AAPP::State::issue_id_normalize`), `ids`, `resolved`, `branch_of`, `branch_map`.
 
-### 2.2 The accessors keep their names
-As in `P-163`: the public `AAPP::State` and `AAPP::Issue` ledger functions keep their names and signatures and go through §2.1, so callers that use them do not change. The private helpers (`split_row`, `_row_regex`, `_cell_count`, `_pad_row`, `_set_row_cell`) leave. Runners that split rows themselves move onto the accessors.
+### 2.2 New code only
+The module takes its paths from `AAPP::Paths` (`P-167`). No caller moves here: `AAPP::State`, `AAPP::Issue`, `AAPP::Plan::ledger_relink`, `Health` and the runners move onto it in `P-171`. A tracker provider that holds the issues keeps its exchange: §2.1 is the local ledger only.
 
-### 2.3 Paths and providers
-The issue ledger paths come from `AAPP::Paths` (`ledger_path` moves there or reads from it). A tracker provider that holds the issues keeps its exchange: §2.1 is the local ledger only.
+### 2.3 Equivalence tests
+While today's code exists, each row kind and write is checked against it on the same ledger text (fixtures copied from `ISSUES.md`, the issues archive and a release's, one without a `Branch` column):
+- `active_parse` and `archive_parse` give the cells `AAPP::State::split_row` / `ledger_cell` give; `find`, `ids`, `resolved`, `branch_of`, `branch_map` give what `ledger_row`, `ledger_ids`, `ledger_resolved_rows`, `ledger_branch`, `ledger_branch_map` give.
+- `add`, `set_cell`, `replace`, `drop` and `archive` give the text `AAPP::Issue`'s `ledger_add_row`, `ledger_set_cell`, `ledger_replace_row`, `ledger_drop_row` and `ledger_archive_row` give, the overflow included.
+`P-171` removes these tests with the old code; the fixture tests stay.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
@@ -73,16 +76,11 @@ The issue ledger paths come from `AAPP::Paths` (`ledger_path` moves there or rea
 ### Phase 1: The type module
 - [ ] Task 1.1: `AAPP::Doc::Ledger::Issues` (§2.1), contract `lib/docs/core/doc_ledger_issues.md`, tests `t/core/doc_ledger_issues.t` on fixture text of each ledger and of a table without `Branch`.
 
-### Phase 2: The accessors and callers
-- [ ] Task 2.1: `AAPP::State`'s ledger readers through §2.1, names kept (§2.2); the private helpers leave.
-- [ ] Task 2.2: `AAPP::Issue`'s writers and `AAPP::Plan::ledger_relink` through §2.1.
-- [ ] Task 2.3: The runners that split rows themselves onto the accessors.
-- [ ] Task 2.4: `AAPP::Health`'s issue checks read rows through §2.1.
-- [ ] Task 2.5: The issue paths from `AAPP::Paths` (§2.3).
-- [ ] Task 2.6: Their entries leave `ledger_calls.t`'s allow-list; it is empty.
+### Phase 2: Equivalence
+- [ ] Task 2.1: The equivalence tests of §2.3 in `t/core/doc_ledger_issues.t`, on fixtures copied from the real ledgers.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run the full suite; `issue_ledger.t`, `aapp_lib.t`, `issue.t` and `offline.t` pass unchanged in what they check.
+- [ ] Task 3.1: Run the full suite.
 - [ ] Task 3.2: Verify `CHANGELOG.md` updates and run syntax checks.
 - [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
@@ -98,24 +96,13 @@ The issue ledger paths come from `AAPP::Paths` (`ledger_path` moves there or rea
 - [ ] `NEW FILE` -> `lib/AAPP/Doc/Ledger/Issues.pm` -> §2.1.
 - [ ] `NEW FILE` -> `lib/docs/core/doc_ledger_issues.md` -> Its contract.
 - [ ] `NEW FILE` -> `t/core/doc_ledger_issues.t` -> Its tests.
-- [ ] `lib/AAPP/State.pm` -> Ledger readers through §2.1.
-- [ ] `lib/AAPP/Issue.pm` -> Ledger writers through §2.1.
-- [ ] `lib/AAPP/Plan.pm` -> `ledger_relink` through §2.1.
-- [ ] `lib/AAPP/Health.pm` -> Issue checks through §2.1.
-- [ ] `lib/AAPP/Paths.pm` -> The issue ledger paths.
-- [ ] `lib/docs/core/paths.md` -> Their contract lines.
-- [ ] `t/core/paths.t` -> Their tests.
-- [ ] `lib/AAPP/Runner/Issue/Abort.pm` -> Rows through the accessors.
-- [ ] `lib/AAPP/Runner/Issue/Branch.pm` -> Rows through the accessors.
-- [ ] `lib/AAPP/Runner/Issue/Close.pm` -> Rows through the accessors.
-- [ ] `lib/AAPP/Runner/Issue/Fix.pm` -> Rows through the accessors.
-- [ ] `lib/AAPP/Runner/Issue/Queue.pm` -> Rows through the accessors.
-- [ ] `lib/AAPP/Runner/Offline.pm` -> Rows through the accessors.
-- [ ] `lib/AAPP/Runner/Plan/Draft.pm` -> Rows through the accessors.
-- [ ] `t/core/ledger_calls.t` -> The allow-list empties.
-- [ ] `lib/AAPP/Tests.pm` -> `%LIBRARIES` registers the module.
 
 ### 🛑 Out of Bounds (Do Not Touch)
+- [ ] `lib/AAPP/State.pm` -> Its ledger code is the reference; `P-171` moves it.
+- [ ] `lib/AAPP/Issue.pm` -> The reference; `P-171` moves it.
+- [ ] `lib/AAPP/Runner/` -> No caller moves here (`P-171`).
+- [ ] `lib/AAPP/Paths.pm` -> Its ledger paths come from `P-167`.
+- [ ] `lib/AAPP/Tests.pm` -> `P-167` registers the module.
 - [ ] `examples/plugins/` -> The tracker providers' exchange is unchanged.
 - [ ] `templates/` -> The ledger templates keep their text.
 
