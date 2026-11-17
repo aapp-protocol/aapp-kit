@@ -2,7 +2,7 @@
 * **Created:** 2026-11-17 | **Last Refined:** 2026-11-17
 * **Target Issue / Milestone:** P-166 (Ledger Documents)
 * **Plan ID:** P-168
-* **Changelog:** Changed: the archive, release and aborted ledgers are read and written through `AAPP::Doc::Ledger::Archive` and `::Aborted`
+* **Changelog:** Added: `AAPP::Doc::Ledger::Archive` and `::Aborted`, the archive, release and aborted ledger row formats, defined once
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -37,7 +37,7 @@
 ---
 
 ## 1. Context & Architectural Goal
-Member 2 of group `P-166` (*Ledger Documents*), after `P-167`. Read the whole group plan first: §1 Goal, §2 Shared Decisions, `## Architecture & Codemap`.
+Member 2 of group `P-166` (*Ledger Documents*), after `P-167`, in parallel with `P-169`. New code only: today's code stays as the reference. Read the whole group plan first: §1 Goal, §2 Shared Decisions, `## Architecture & Codemap`.
 
 The plan ledgers are written and read by hand today:
 - **Archive ledger** (`done/000-archive-ledger.md`): `done` adds a plan row (`AAPP::Plan::archive_ledger_add`, after the first separator: #240), a squash's record correction swaps its commit (`AAPP::Plan::sq_correct_records` through `archive_ledger_swap` and `archive_commit_cell`), `release` adds a release row and empties the unreleased table (`AAPP::Runner::Release::roll_ledgers`), `init` scans every row for the highest plan id (`Init.pm` next plan id), `Health` finds the file by hand.
@@ -60,15 +60,20 @@ A kind of `AAPP::Doc::Ledger` for the archive ledger and each release's ledger.
 - **Writes:** `add` (top), `drop` (by plan file link).
 - **Lookups:** `find_by_id`, `find_by_slug`.
 
-### 2.3 Paths
-`AAPP::Paths`: `archive_ledger`, `aborted_ledger`, `release_ledger($tag)`, `release_ledgers` (newest first by version number).
+### 2.3 New code only
+The modules take their paths from `AAPP::Paths` (`P-167`). No caller moves here: `done`, `abort`, `restore`, `release`, `init`, `Health` and the squash's commit swap move onto these modules in `P-171`.
 
-### 2.4 Callers
-`done`, `abort`, `restore`, `release`, `init` (next plan id), `Health` (where the archive ledger is) and the squash's commit swap go through §2.1–2.3. Their entries leave `ledger_calls.t`'s allow-list.
+### 2.4 Equivalence tests
+While today's code exists, each row kind is checked against it on the same ledger text (fixtures copied from the real ledgers, a release's included):
+- `plan_row_render` equals the row `Runner/Plan/Done.pm` builds; `release_row_render` the row `Runner/Release.pm::roll_ledgers` builds; `::Aborted::row_render` the row `Runner/Plan/Abort.pm` builds.
+- `plan_commit_swap` gives the text `AAPP::Plan::archive_ledger_swap` gives; `::Aborted::drop` the text `_aborted_ledger_drop` gives.
+- `plan_ids` gives the ids `Init.pm`'s next-id scan finds.
+- `plan_add` is the one expected difference: the row goes under Current Unreleased Cycle (#240, unless fixed before).
+`P-171` removes these tests with the old code; the fixture tests stay.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
-- **Fallback Inventory**: `None (Clean Break)`. Rows keep their text byte for byte; a plan row goes under Current Unreleased Cycle (#240, unless fixed before).
+- **Fallback Inventory**: `None (Clean Break)`. Rows keep their text byte for byte.
 
 ---
 
@@ -78,17 +83,12 @@ A kind of `AAPP::Doc::Ledger` for the archive ledger and each release's ledger.
 ### Phase 1: The type modules
 - [ ] Task 1.1: `AAPP::Doc::Ledger::Archive` (§2.1), contract `lib/docs/core/doc_ledger_archive.md`, tests `t/core/doc_ledger_archive.t`.
 - [ ] Task 1.2: `AAPP::Doc::Ledger::Aborted` (§2.2), contract `lib/docs/core/doc_ledger_aborted.md`, tests `t/core/doc_ledger_aborted.t`.
-- [ ] Task 1.3: The ledger paths in `AAPP::Paths` (§2.3), with their `paths` tests.
 
-### Phase 2: The callers
-- [ ] Task 2.1: `done` and the squash's commit swap (`sq_correct_records`) onto `::Archive`; `archive_ledger_add`, `archive_ledger_swap`, `archive_commit_cell` leave `AAPP::Plan`.
-- [ ] Task 2.2: `release` (`roll_ledgers` and the release ledger) onto `::Archive`.
-- [ ] Task 2.3: `abort` and `restore` onto `::Aborted`; `_aborted_ledger_drop` leaves.
-- [ ] Task 2.4: `init`'s next plan id and `Health`'s ledger lookup through the modules and `AAPP::Paths`.
-- [ ] Task 2.5: Their entries leave `ledger_calls.t`'s allow-list.
+### Phase 2: Equivalence
+- [ ] Task 2.1: The equivalence tests of §2.4 in `t/core/doc_ledger_archive.t` and `t/core/doc_ledger_aborted.t`, on fixtures copied from the real ledgers.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run the full suite; the tests that read the ledgers (`release.t`, `kit_release_hook.t`, `plan_restore.t`, `plan/done.t`, `plan/abort.t`, `install.t`, `template_sync.t`) read them through the modules.
+- [ ] Task 3.1: Run the full suite.
 - [ ] Task 3.2: Verify `CHANGELOG.md` updates and run syntax checks.
 - [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
@@ -107,25 +107,12 @@ A kind of `AAPP::Doc::Ledger` for the archive ledger and each release's ledger.
 - [ ] `NEW FILE` -> `lib/AAPP/Doc/Ledger/Aborted.pm` -> §2.2.
 - [ ] `NEW FILE` -> `lib/docs/core/doc_ledger_aborted.md` -> Its contract.
 - [ ] `NEW FILE` -> `t/core/doc_ledger_aborted.t` -> Its tests.
-- [ ] `lib/AAPP/Paths.pm` -> The ledger paths (§2.3).
-- [ ] `lib/docs/core/paths.md` -> Their contract lines.
-- [ ] `t/core/paths.t` -> Their tests.
-- [ ] `lib/AAPP/Plan.pm` -> The archive and aborted ledger code leaves.
-- [ ] `lib/AAPP/Runner/Plan/Done.pm` -> Plan row through `::Archive`.
-- [ ] `lib/AAPP/Runner/Plan/Abort.pm` -> Row through `::Aborted`.
-- [ ] `lib/AAPP/Runner/Release.pm` -> Release row and unreleased table through `::Archive`.
-- [ ] `lib/AAPP/Runner/Init.pm` -> Next plan id from `::Archive::plan_ids`.
-- [ ] `lib/AAPP/Health.pm` -> The archive ledger from `AAPP::Paths`.
-- [ ] `t/core/ledger_calls.t` -> Allow-list entries leave.
-- [ ] `t/core/release.t` -> Ledger reads through the modules.
-- [ ] `t/core/kit_release_hook.t` -> Ledger reads through the modules.
-- [ ] `t/verb/plan_restore.t` -> Ledger reads through the modules.
-- [ ] `t/verb/plan/done.t` -> Ledger reads through the modules.
-- [ ] `t/verb/plan/abort.t` -> Ledger reads through the modules.
-- [ ] `lib/AAPP/Tests.pm` -> `%LIBRARIES` registers the two modules.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `lib/AAPP/State.pm` -> The resolver moves in `P-170`; the issue ledgers in `P-169`.
+- [ ] `lib/AAPP/Plan.pm` -> Its ledger code is the reference; `P-171` moves it.
+- [ ] `lib/AAPP/Runner/` -> No caller moves here (`P-171`).
+- [ ] `lib/AAPP/Paths.pm` -> Its ledger paths come from `P-167`.
+- [ ] `lib/AAPP/Tests.pm` -> `P-167` registers the modules.
 - [ ] `templates/` -> The ledger templates keep their text.
 
 ---
