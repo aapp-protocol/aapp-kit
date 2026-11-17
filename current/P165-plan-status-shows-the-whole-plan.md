@@ -43,14 +43,16 @@
 
 The switchboard (`aapp plan <query>`) echoes any query into `plan status <query>` and `plan active <query>` hints, so `aapp plan amendment list` suggests `aapp plan status amendment`, a command that fails.
 
-**Goal:** `plan status <id>` gives the whole plan in one screen: counts and the next step, with the command that lists the detail. Every hint names a command that works.
+`plan status` finds plans in `current/` only; an archived plan (`done/`, `aborted/`, `release/<version>/plans/`) must be opened by hand.
+
+**Goal:** `plan status <id>` gives any plan, live or archived, in one screen: counts and the next step, each with the token that lists its detail. Every hint names a command that works. `json` gives the same facts to tools (a later web interface).
 
 ---
 
 ## 2. Technical Blueprint
 
 ### 2.1 The report
-One block per fact, each shown only when the plan has it:
+A summary: one line per fact, each shown only when the plan has it, no lists. A line with detail names its token:
 
 ```text
 📄 Plan: P-147 — Perl Port Leftover Cleanup
@@ -59,14 +61,11 @@ One block per fact, each shown only when the plan has it:
    Branch      : plan/P147-perl-port-leftover-cleanup (.workspace/P147), base f8f5b49b on feature/perl-port-of-the-kit
    Commits     : 3 (microcommits)
    Issues      : closes #86, #220; blocked on #239; hotfixes 1 of 2
-   Tasks       : 14/22 done; next: Task 3.3 …
-   Open Questions: All resolved
-   Amendments  : 4 requests (3 committed, 1 pending); 1 deviation
-     • DEV-1 2026-11-17 · `lib/AAPP/Plan.pm` · …
-   Review      : 2 findings open; fixes 1/3
-   Declared Targets: 61 (3 by amendment)
-     • …
-   More        : aapp plan amend group P-111 status
+   Tasks       : 14/22 done; next: Task 3.3 …                → aapp plan status P-147 tasks
+   Questions   : all resolved
+   Amendments  : 4 requests (3 committed, 1 pending); 1 deviation → aapp plan status P-147 amendments
+   Review      : 2 findings open; fixes 1/3                 → aapp plan status P-147 review
+   Targets     : 61 (3 by amendment); 2 shared with P-165   → aapp plan status P-147 targets
 ```
 
 - **Group:** the member's place in the group plan's `## 3. Members & Order`.
@@ -74,25 +73,42 @@ One block per fact, each shown only when the plan has it:
 - **Commits:** the count of `* **Commits:**`, and the Commit Mode.
 - **Issues:** `Target Issue / Milestone`, `Also Closes`, `Blocked On`, `Emergency Hotfixes` against `aapp.maxEmergencyHotfixes`.
 - **Tasks:** ticked of all `Task` lines in §3, and the first unticked one.
+- **Questions:** unresolved count, or `all resolved`.
 - **Amendments:**
-    - a member: its requests in the group's ledger (requester or owner), counted by state; its deviations listed (few, and its own).
+    - a member: its requests in the group's ledger (requester or owner), counted by state, and its deviations counted.
     - a plan in no group: the same from its own `### Amendments`.
-    - a group plan: requests counted by state, decisions counted; members listed with their Status, in order.
-    - `More`: `aapp plan amend [group <gid> | <id>] status`, which lists them in full.
+    - a group plan: requests counted by state, decisions counted; `Members : 34 (28 done, 2 in development, …)`.
 - **Review:** open findings and `AAPP::Review::counts` (fixes done of total), when §7 or §8 exist.
-- **Targets:** listed as today; the count heads the list, those added by an amendment counted.
+- **Targets:** the count, those added by an amendment, and the ones another plan in development or frozen also lists (the overlap that refuses a start or calls for a rebase).
+
+### 2.2 Detail tokens, `all` and `json`
+`aapp plan status <id> [tasks | questions | amendments | review | targets | members | all] [json]`:
+- **A token** prints its full list after the summary's line for it: `tasks` every task with its tick; `questions` the unresolved ones; `amendments` the requests, decisions (group) and deviations, whole lines; `review` findings and fixes; `targets` every target, `(R<n>)` marking one added by an amendment and `shared with P-<n>` an overlap; `members` (group) each member with its Status, in order.
+- **`all`:** every list.
+- **`json`:** the kit's envelope with the plan's facts; without a token every section is in it, with a token only that one. The fields go in `docs/reference/08-output-json.md`.
+- A token the plan has no data for prints `(none)`; a token for another kind (`members` on a plan in no group) is refused, exit 1, naming the tokens that fit.
+
+### 2.3 Archived plans
+The plan is looked up in `current/`, then `done/`, then `aborted/`, then `release/<version>/plans/`: the resolver's `all` scope (`AAPP::State::resolve_plan_path`), which gains `aborted/`; no second lookup.
+- **Releases:** ordered by version number, newest first (today a text sort, which puts `v0.10.0` before `v0.9.0`).
+- **Matching:** as today, folder by folder: a path or file name, then `P-12` / `12` by file name and `Plan ID`, then a slug part. The first match wins.
+- **Read-only:** only `plan status` and the switchboard use `all`; every verb that changes a plan keeps `current`.
+- **Status line:** `✅ Done 2026-11-17, landed f8f5b49b` from the ledger of the plan's folder (`done/000-archive-ledger.md`, `aborted/000-aborted-ledger.md` with its reason, or `release/<v>/000-archive-ledger.md` with `in v0.9.0`), its row found by the plan's file link.
+- **Kept:** commits (still reachable, DEV-5 of P-163), tasks, questions, amendments (`closed · landed <sha>`, `unused`, `withdrawn`), review, targets, group.
+- **Dropped:** the next task, overlaps, branch and worktree (removed at `done`).
+- Tokens and `json` work as for a live plan.
 
 Every reader exists: `AAPP::State` (`plan_field`, `plan_commits`, `amend_requests`, `amend_decisions`, `amend_deviations`, `ledger_file`, `plan_target_paths`), `AAPP::Review` (`counts`, findings), `AAPP::Doc::Plan` for sections and lines. A reader missing for tasks or members is added to `AAPP::Doc::Plan`, never as a regex in the runner.
 
-### 2.2 The switchboard
+### 2.4 The switchboard
 `aapp plan <query>`: the query is resolved through `AAPP::Plan::plan_file` without its error line.
-- Resolves to a plan: the hints name its id (`aapp plan status P-147`, `aapp plan active P-147`).
+- Resolves to a plan: the hints name its id (`aapp plan status P-147`, and `aapp plan active P-147` for a plan in `current/`; an archived plan gets the status hint only).
 - Resolves to none: `ℹ️  No plan or plan word '<query>'.`, then the list of plan words; exit 1. A query close to one word (one edit, or a prefix) adds `Did you mean '<word>'?`.
 - Tokens after the query are named in the same refusal, never dropped.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
-- **Fallback Inventory**: `None (Clean Break)`. The group plan's full request list leaves `plan status`; `plan amend group <gid> status` prints it.
+- **Fallback Inventory**: `None (Clean Break)`. The full lists leave the default `plan status <id>`: the targets list and a group's request list are printed by their tokens.
 
 ---
 
@@ -101,19 +117,21 @@ Every reader exists: `AAPP::State` (`plan_field`, `plan_commits`, `amend_request
 
 ### Phase 1: Readers
 - [ ] Task 1.1: Tasks (ticked, total, first unticked) and a group's members in order through `AAPP::Doc::Plan`, where no reader exists; contract lines and tests in `doc_plan`.
+- [ ] Task 1.2: The resolver's `all` scope searches `aborted/` after `done/`, and the release folders newest first by version number; contract line and test in `aapp_lib`.
 
 ### Phase 2: The report
-- [ ] Task 2.1: `plan_report` prints the blocks of §2.1; a member's requests from its ledger, counted by state; a group plan's counts and members.
-- [ ] Task 2.2: The `More` line names the `plan amend … status` command that fits the plan.
-- [ ] Task 2.3: Tests in `t/verb/plan/status.t`: a member with requests and a deviation, a plan in no group, a group plan (counts, members, no request lines), a plan with review fixes, a blocked plan; contract lines in `plan.md`.
+- [ ] Task 2.1: `plan_report` prints the summary of §2.1, each line with detail naming its token; a member's requests from its ledger, counted by state; a group plan's counts.
+- [ ] Task 2.2: The detail tokens, `all` and `json` (§2.2); the JSON fields in `08-output-json.md`.
+- [ ] Task 2.3: Archived plans (§2.3): lookup through the `all` scope; the Status line from the archive ledger that lists the plan; live-only lines dropped.
+- [ ] Task 2.4: Tests in `t/verb/plan/status.t`: a member with requests and a deviation, a plan in no group, a group plan (counts, `members`), a plan with review fixes, a blocked plan, an overlap, each token, `all`, `json` with and without a token, a token of the wrong kind refused, a plan in `done/`, `aborted/` and a release folder; contract lines in `plan.md`.
 
 ### Phase 3: The switchboard
-- [ ] Task 3.1: `switchboard` resolves the query (§2.2); an unknown query or extra tokens exit 1 with the plan words.
+- [ ] Task 3.1: `switchboard` resolves the query (§2.4); an unknown query or extra tokens exit 1 with the plan words.
 - [ ] Task 3.2: Tests in `t/verb/plan.t` (a plan, an unknown word, a near word, extra tokens); contract line in `plan.md` (the query is resolved, not echoed).
 
 ### Phase 4: Verification & Documentation
 - [ ] Task 4.1: Run automated test suites and verify edge cases.
-- [ ] Task 4.2: `CHEATSHEET.md` and `docs/reference/02-cli-commands-and-verbs.md`: what `plan status <id>` shows; the switchboard's refusal.
+- [ ] Task 4.2: `CHEATSHEET.md` and `docs/reference/02-cli-commands-and-verbs.md`: what `plan status <id>` shows, its tokens, `json`, archived plans; the switchboard's refusal.
 - [ ] Task 4.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new readers were added.
 - [ ] Task 4.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
 - [ ] Task 4.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
@@ -128,20 +146,23 @@ Every reader exists: `AAPP::State` (`plan_field`, `plan_commits`, `amend_request
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
 - [ ] `lib/AAPP/Runner/Plan/Status.pm` -> The report of §2.1.
-- [ ] `lib/AAPP/Runner/Plan.pm` -> The switchboard resolves its query (§2.2).
+- [ ] `lib/AAPP/Runner/Plan.pm` -> The switchboard resolves its query (§2.4).
 - [ ] `lib/AAPP/Doc/Plan.pm` -> Readers for tasks and a group's members, where none exists.
 - [ ] `lib/docs/core/doc_plan.md` -> Their contract lines.
 - [ ] `t/core/doc_plan.t` -> Their tests.
 - [ ] `lib/docs/verbs/plan.md` -> `plan status` and switchboard contract lines.
 - [ ] `t/verb/plan/status.t` -> The report's tests.
 - [ ] `t/verb/plan.t` -> The switchboard's tests.
+- [ ] `lib/AAPP/State.pm` -> The resolver's `all` scope gains `aborted/`, releases newest first.
+- [ ] `lib/docs/core/aapp_lib.md` -> Its contract line.
+- [ ] `t/core/aapp_lib.t` -> Its test.
+- [ ] `docs/reference/08-output-json.md` -> The `plan status json` fields.
 - [ ] `CHEATSHEET.md` -> `plan status <id>` row.
 - [ ] `docs/reference/02-cli-commands-and-verbs.md` -> `plan status` and the switchboard.
 - [ ] `ARCHITECTURE.md` -> New readers, if any.
 - [ ] `.agents/CODEMAP.md` -> New readers, if any.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `lib/AAPP/State.pm` -> The amendment readers are used as they are.
 - [ ] `lib/AAPP/Runner/Plan/Amend.pm` -> `plan amend … status` keeps its full listing.
 
 ---
@@ -149,8 +170,8 @@ Every reader exists: `AAPP::State` (`plan_field`, `plan_commits`, `amend_request
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** Targets: keep the full list by default (today), or show the count only, with `plan status <id> targets` for the list? A member like P-147 has 61.
-* [ ] **Question 2:** Add `plan status <id> json` (the same facts, for agents and dashboards), or leave it to a later plan?
+* [x] **Question 1:** Targets: a count and the overlaps in the summary; `targets` lists them (§2.2).
+* [x] **Question 2:** `json` now, every section or one, for a later web interface (§2.2).
 * [ ] **Question 3:** #239 (blank title and Status for an unreadable plan) is in the same reader: close it here (`aapp plan closes`), or leave it to the issue lane?
 
 ---
@@ -158,6 +179,7 @@ Every reader exists: `AAPP::State` (`plan_field`, `plan_commits`, `amend_request
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
 * **2026-11-17:** Drafted: `plan status <id>` shows the whole plan; the switchboard resolves its query.
+* **2026-11-17:** Summary with detail tokens, `all` and `json`; archived plans in `done/`, `aborted/` and the release folders (Q1, Q2).
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
