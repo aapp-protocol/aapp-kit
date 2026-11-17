@@ -49,21 +49,21 @@ It is the port's one leftover list: a leftover found while working another membe
 - `lib/AAPP/Runner/Status.pm`: the roadmap read falls back to `state_matrix.md`; the fallback goes.
 - `lib/AAPP/Runner/Pickup/Draft.pm`: remove the `# Update state_matrix.md` block that reads, updates and stages `state_matrix.md`.
 - `lib/AAPP/TestRepo.pm`: the `unlink` of `.plans/state_matrix.md` goes.
-- `lib/verbs.tsv`: update `draft` description (`register in matrix`) and `t/core/install.t` (`a verb line` match) to match.
-- `templates/AGENTS.md`: the legacy `aapp matrix` row goes; the `plan status` row stops naming `aapp plan-status`.
+- `templates/AGENTS.md`: the `plan status` row stops naming `aapp plan-status`.
 - `templates/architecture.md`: the `state_matrix.md` line goes.
+- `templates/skills/aapp-fix/SKILL.md`: the `Fail Closed` line stops naming `the state matrix`.
 - `t/core/write-guard.t`: the two `.plans/state_matrix.md` cases use another `.plans` file.
-- `t/core/test_repo.t`: `test_matrix_in_sync_and_plans_committed` is renamed to what it checks, with its line in `lib/docs/core/test_repo.md`.
+- `t/core/test_repo.t`: `test_matrix_in_sync_and_plans_committed` is renamed to what it checks, with its line and the `test_seeds_one_pool_only` matrix phrase in `lib/docs/core/test_repo.md`.
 - `templates/state_matrix.md`: deleted; nothing seeds or reads it (the kit's own `.plans/state_matrix.md` is removed once by hand).
 
 ### 2.2 `refine` and bash leftovers in messages, templates and scripts
-- Messages that tell the user to run `aapp refine` name its successor word instead: `lib/AAPP/GroupDocs.pm`, `lib/AAPP/Hooks/PostRewrite.pm`, `lib/AAPP/Hooks/PreCommit.pm`, `lib/AAPP/Issue.pm`, `lib/AAPP/Runner/Issue/Close.pm`, `lib/AAPP/Runner/Commit.pm` (and `t/verb/commit.t`), `lib/AAPP/Plan.pm`; comments in `lib/AAPP/Health.pm` and `lib/AAPP/TestRepo.pm` follow.
-- Templates and skills naming `aapp refine` or deleted bash suites: `templates/plan-template.md` (`aapp refine <id> blocked|closes`), `templates/group-template.md` (`aapp refine <id> group`, `aapp refine`), `templates/issues.md` (`aapp refine issues`), and `templates/skills/aapp-tdd/SKILL.md` (`tests/verbs/<verb>.sh` -> `t/verb/<verb>.t`).
+- Messages that tell the user to run `aapp refine` name its successor word instead: `lib/AAPP/GroupDocs.pm`, `lib/AAPP/Hooks/PostRewrite.pm`, `lib/AAPP/Hooks/PreCommit.pm`, `lib/AAPP/Issue.pm`, `lib/AAPP/Runner/Commit.pm` (and `t/verb/commit.t`), `lib/AAPP/Plan.pm`; comments in `lib/AAPP/Health.pm` and `lib/AAPP/TestRepo.pm` follow; `t/verb/plan/freeze.t` and `t/verb/plan/freeze-start.t` drop the `refine|` branch in their commit-verb assertions.
+- Templates, skills and sample plugins naming `aapp refine`, `aapp plan-status` or deleted bash suites: `templates/plan-template.md` (`aapp refine <id> blocked|closes`), `templates/group-template.md` (`aapp refine <id> group`, `aapp refine`), `templates/issues.md` (`aapp refine issues`), `templates/skills/aapp-review/SKILL.md` (`aapp plan-status` -> `aapp plan status`), `templates/skills/aapp-tdd/SKILL.md` (`tests/verbs/<verb>.sh` -> `t/verb/<verb>.t`), and `examples/plugins/aapp-issue-branch/run.sample` (`aapp refine issues … branch` -> `aapp issue branch`).
 - Scripts naming retired bash libraries: `scripts/scrub-attribution.sh` (`lib/planning_health.sh`).
 
-### 2.3 Contracts
-- `lib/docs/verbs/plan.md` takes the contracts of the moved verbs (`draft.md`, `tdd.md`, `freeze.md`, `start.md`, `freeze-start.md`, `done.md`, `active.md`, `plan-status.md`), once their bash suites are gone (P-125); the eight files and their `lib/verbs.tsv` rows are deleted (P-119 §2.6). Update `lib/docs/verbs/commit.md` (reference to `done.md`) and the header comments in the eight `t/verb/plan/*.t` files (`active.t`, `done.t`, `draft.t`, `freeze-start.t`, `freeze.t`, `start.t`, `status.t`, `tdd.t`). Drop `state_matrix.md`, `aapp refine`, and `lib/aapp-lib.sh` lines from the merged text.
-- Contract lines that name retired bash words or `aapp refine`: `lib/docs/core/integrate.md` (`test_named_lock_acquire_and_release` checks `AAPP::Paths::lock_acquire` and `lock_release`, not `aapp_lock_acquire`), `lib/docs/core/pre-commit.md` (`aapp-lib.sh` / `plan_states.sh`), `lib/docs/verbs/issue.md` (`aapp refine issues` -> `aapp issue commit` / `aapp issue branch`, `lib/aapp-lib.sh` -> Perl modules), `lib/docs/verbs/commit.md` (`aapp refine` -> `aapp plan commit`), `lib/docs/verbs/offline.md` (`aapp refine` -> `aapp plan block`), and `lib/docs/verbs/status.md` (`aapp refine` -> `aapp plan unblock`).
+### 2.3 Contracts and short-form help
+- `lib/docs/verbs/plan.md` takes the contracts of the moved verbs (`draft.md`, `tdd.md`, `freeze.md`, `start.md`, `freeze-start.md`, `done.md`, `active.md`, `plan-status.md`), once their bash suites are gone (P-125); the eight files and their `lib/verbs.tsv` rows are deleted (P-119 §2.6). `aapp` (`known_topic`) and `lib/AAPP/Runner/Help.pm` resolve `AAPP::Runner::Plan::short_form` to `plan`, so `aapp help <short>` and `aapp <short> help` print `plan`'s help without running the word; `t/core/install.t` (`test_manifest_and_help_tiers`) updates its row-count floor (`28`) and matches a remaining verb line. Update `lib/docs/verbs/commit.md` (reference to `done.md`) and the header comments in the eight `t/verb/plan/*.t` files (`active.t`, `done.t`, `draft.t`, `freeze-start.t`, `freeze.t`, `start.t`, `status.t`, `tdd.t`). Drop `state_matrix.md`, `aapp refine`, and `lib/aapp-lib.sh` lines from the merged text.
+- Contract lines that name retired bash words, `state_matrix.md` or `aapp refine`: `lib/docs/core/aapp_lib.md` (`parse_plan_*` and `aapp_subject_max_len` -> `AAPP::State` accessors), `lib/docs/core/integrate.md` (`test_named_lock_acquire_and_release` checks `AAPP::Paths::lock_acquire` and `lock_release`, not `aapp_lock_acquire`), `lib/docs/core/pre-commit.md` (`aapp-lib.sh` / `plan_states.sh` -> Perl core), `lib/docs/verbs/issue.md` (`aapp refine` -> `aapp issue commit|branch` / `aapp plan block|unblock`, `lib/aapp-lib.sh` -> `AAPP::State`, drop matrix re-derivation), `lib/docs/verbs/commit.md` (`aapp refine` -> `aapp plan commit`), `lib/docs/verbs/offline.md` (`aapp refine` -> `aapp plan block`, drop matrix re-derivation), and `lib/docs/verbs/status.md` (`aapp refine` -> `aapp plan unblock`, drop `state_matrix.md` and `matrix`).
 - The `done` part of `plan.md` says what `done <id>` does with no token: it archives and keeps the branch, integration being chosen per plan; `integrate` with no strategy takes `aapp.integrate` (`squash` when unset or `manual`); `aapp.integrate` set to a strategy makes `done <id>` integrate every time.
 
 ### 🔄 Migration & Compatibility Strategy
@@ -79,25 +79,25 @@ It is the port's one leftover list: a leftover found while working another membe
 ### Phase 1: Plan board
 - [ ] Task 1.1: Remove `state_matrix.md` fallback from `lib/AAPP/Runner/Status.pm` and `state_matrix.md` update block from `lib/AAPP/Runner/Pickup/Draft.pm`.
 - [ ] Task 1.2: Remove `unlink('.plans/state_matrix.md')` from `lib/AAPP/TestRepo.pm` and delete `templates/state_matrix.md`.
-- [ ] Task 1.3: Update `templates/AGENTS.md` (remove `aapp matrix` row, drop `aapp plan-status` alias) and `templates/architecture.md` (remove `state_matrix.md` line).
-- [ ] Task 1.4: Update `lib/verbs.tsv` (`draft` description `register in matrix`) and `t/core/install.t` (`a verb line` check).
-- [ ] Task 1.5: Update `t/core/write-guard.t` (switch `.plans/state_matrix.md` cases to another `.plans/` file) and rename `test_matrix_in_sync_and_plans_committed` in `t/core/test_repo.t` and `lib/docs/core/test_repo.md`.
+- [ ] Task 1.3: Update `templates/AGENTS.md` (drop `aapp plan-status` alias), `templates/architecture.md` (remove `state_matrix.md` line), and `templates/skills/aapp-fix/SKILL.md` (remove `state matrix` mention).
+- [ ] Task 1.4: Update `t/core/write-guard.t` (switch `.plans/state_matrix.md` cases to another `.plans/` file) and rename `test_matrix_in_sync_and_plans_committed` in `t/core/test_repo.t` and `lib/docs/core/test_repo.md` (including `test_seeds_one_pool_only`).
 
 ### Phase 2: `refine` and bash leftovers in messages, templates and scripts
-- [ ] Task 2.1: Replace `aapp refine` with its successor words in `lib/AAPP/GroupDocs.pm`, `lib/AAPP/Hooks/PostRewrite.pm`, `lib/AAPP/Hooks/PreCommit.pm`, `lib/AAPP/Issue.pm`, `lib/AAPP/Runner/Issue/Close.pm`, `lib/AAPP/Runner/Commit.pm` (and `t/verb/commit.t`), and `lib/AAPP/Plan.pm`.
+- [ ] Task 2.1: Replace `aapp refine` with its successor words in `lib/AAPP/GroupDocs.pm`, `lib/AAPP/Hooks/PostRewrite.pm`, `lib/AAPP/Hooks/PreCommit.pm`, `lib/AAPP/Issue.pm`, `lib/AAPP/Runner/Commit.pm` (and `t/verb/commit.t`), and `lib/AAPP/Plan.pm`; drop the `refine|` branch in `t/verb/plan/freeze.t` and `t/verb/plan/freeze-start.t`.
 - [ ] Task 2.2: Update `aapp refine` comments in `lib/AAPP/Health.pm` and `lib/AAPP/TestRepo.pm`.
-- [ ] Task 2.3: Replace `aapp refine` and `tests/verbs/` in `templates/plan-template.md`, `templates/group-template.md`, `templates/issues.md`, and `templates/skills/aapp-tdd/SKILL.md`.
+- [ ] Task 2.3: Replace `aapp refine`, `aapp plan-status`, and `tests/verbs/` in `templates/plan-template.md`, `templates/group-template.md`, `templates/issues.md`, `templates/skills/aapp-review/SKILL.md`, `templates/skills/aapp-tdd/SKILL.md`, and `examples/plugins/aapp-issue-branch/run.sample`.
 - [ ] Task 2.4: Remove the `lib/planning_health.sh` reference in `scripts/scrub-attribution.sh`.
 
-### Phase 3: Contracts
-- [ ] Task 3.1: Merge the 8 moved verb contracts (`draft.md`, `tdd.md`, `freeze.md`, `start.md`, `freeze-start.md`, `done.md`, `active.md`, `plan-status.md`) into `lib/docs/verbs/plan.md` (dropping `state_matrix.md`, `aapp refine`, and `lib/aapp-lib.sh` lines, and stating `done <id>` / `aapp.integrate` behaviour), delete the 8 files and their `lib/verbs.tsv` rows.
+### Phase 3: Contracts and short-form help
+- [ ] Task 3.1: Merge the 8 moved verb contracts (`draft.md`, `tdd.md`, `freeze.md`, `start.md`, `freeze-start.md`, `done.md`, `active.md`, `plan-status.md`) into `lib/docs/verbs/plan.md` (dropping `state_matrix.md`, `aapp refine`, and `lib/aapp-lib.sh` lines, and stating `done <id>` / `aapp.integrate` behaviour), delete the 8 files and their `lib/verbs.tsv` rows; resolve `AAPP::Runner::Plan::short_form` to `plan` in `aapp` (`known_topic`) and `lib/AAPP/Runner/Help.pm`, and update `t/core/install.t` (`test_manifest_and_help_tiers`).
 - [ ] Task 3.2: Update `lib/docs/verbs/commit.md` (`done.md` reference) and the header comments in the 8 `t/verb/plan/*.t` files (`active.t`, `done.t`, `draft.t`, `freeze-start.t`, `freeze.t`, `start.t`, `status.t`, `tdd.t`) to point to `lib/docs/verbs/plan.md`.
-- [ ] Task 3.3: Update contract lines naming retired bash words or `aapp refine` in `lib/docs/core/integrate.md`, `lib/docs/core/pre-commit.md`, `lib/docs/verbs/issue.md`, `lib/docs/verbs/commit.md`, `lib/docs/verbs/offline.md`, and `lib/docs/verbs/status.md`.
+- [ ] Task 3.3: Update contract lines naming retired bash words, `state_matrix.md`, or `aapp refine` in `lib/docs/core/aapp_lib.md`, `lib/docs/core/integrate.md`, `lib/docs/core/pre-commit.md`, `lib/docs/verbs/issue.md`, `lib/docs/verbs/commit.md`, `lib/docs/verbs/offline.md`, and `lib/docs/verbs/status.md`.
 
 ### Phase 4: Verification
 - [ ] Task 4.1: `./aapp test strict quiet` green; no `state_matrix`, `aapp matrix`, `aapp refine`, or `aapp-lib.sh` is left outside user docs, `CHANGELOG.md`, and `.plans/`.
-- [ ] Task 4.2: Verify `CHANGELOG.md` updates.
-- [ ] Task 4.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 4.2: Request P-111's `## Architecture & Codemap` update (`aapp plan amend group P-111 request "<why>" heading "Architecture & Codemap"`) to remove `templates/state_matrix.md` from `## 📂 3. Global Structural Mapping`.
+- [ ] Task 4.3: Verify `CHANGELOG.md` updates.
+- [ ] Task 4.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -108,20 +108,25 @@ It is the port's one leftover list: a leftover found while working another membe
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
+- [ ] `aapp` -> `known_topic` recognizes `AAPP::Runner::Plan::short_form`.
+- [ ] `lib/AAPP/Runner/Help.pm` -> Resolves `AAPP::Runner::Plan::short_form` to `plan`.
 - [ ] `lib/AAPP/Runner/Status.pm` -> No `state_matrix.md` fallback.
 - [ ] `lib/AAPP/Runner/Pickup/Draft.pm` -> Remove `state_matrix.md` update block.
 - [ ] `lib/AAPP/TestRepo.pm` -> No `state_matrix.md` unlink; comment follows.
-- [ ] `templates/AGENTS.md` -> No `aapp matrix` row, no `aapp plan-status`.
+- [ ] `templates/AGENTS.md` -> Drop `aapp plan-status` alias.
 - [ ] `templates/architecture.md` -> No `state_matrix.md` line.
 - [ ] `templates/plan-template.md` -> Comments name `aapp plan block|closes`.
 - [ ] `templates/group-template.md` -> Comments name `aapp plan join` and `aapp plan commit`.
 - [ ] `templates/issues.md` -> Guide names `aapp issue commit|note|branch`.
+- [ ] `templates/skills/aapp-fix/SKILL.md` -> Remove `state matrix` mention.
+- [ ] `templates/skills/aapp-review/SKILL.md` -> `aapp plan-status` -> `aapp plan status`.
 - [ ] `templates/skills/aapp-tdd/SKILL.md` -> Example names `t/verb/<verb>.t`.
+- [ ] `examples/plugins/aapp-issue-branch/run.sample` -> Comment names `aapp issue branch`.
 - [ ] `scripts/scrub-attribution.sh` -> Remove `lib/planning_health.sh` reference.
 - [ ] `t/core/write-guard.t` -> Cases on another `.plans` file.
-- [ ] `t/core/install.t` -> `draft` help line check matches `lib/verbs.tsv`.
+- [ ] `t/core/install.t` -> `test_manifest_and_help_tiers` row count and verb line match `lib/verbs.tsv`.
 - [ ] `t/core/test_repo.t` -> Test renamed.
-- [ ] `lib/docs/core/test_repo.md` -> Its line renamed.
+- [ ] `lib/docs/core/test_repo.md` -> Its line and `test_seeds_one_pool_only` updated.
 - [ ] `lib/docs/verbs/plan.md` -> Takes the moved verbs' contracts.
 - [ ] `lib/docs/verbs/draft.md` -> Delete, merged into plan.md.
 - [ ] `lib/docs/verbs/tdd.md` -> Delete, merged into plan.md.
@@ -131,13 +136,12 @@ It is the port's one leftover list: a leftover found while working another membe
 - [ ] `lib/docs/verbs/done.md` -> Delete, merged into plan.md.
 - [ ] `lib/docs/verbs/active.md` -> Delete, merged into plan.md.
 - [ ] `lib/docs/verbs/plan-status.md` -> Delete, merged into plan.md.
-- [ ] `lib/verbs.tsv` -> The rows of the deleted contracts go; `draft` description updated.
+- [ ] `lib/verbs.tsv` -> The rows of the deleted contracts go.
 - [ ] `templates/state_matrix.md` -> Delete.
 - [ ] `lib/AAPP/GroupDocs.pm` -> Message names the successor word.
 - [ ] `lib/AAPP/Hooks/PostRewrite.pm` -> Message names the successor word.
 - [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Message names `aapp plan commit`.
 - [ ] `lib/AAPP/Issue.pm` -> Messages name the successor words.
-- [ ] `lib/AAPP/Runner/Issue/Close.pm` -> Message names the successor word.
 - [ ] `lib/AAPP/Runner/Commit.pm` -> Messages name `aapp plan commit`.
 - [ ] `t/verb/commit.t` -> Assertion follows `aapp plan commit` message.
 - [ ] `lib/AAPP/Plan.pm` -> Messages name the successor words.
@@ -145,17 +149,18 @@ It is the port's one leftover list: a leftover found while working another membe
 - [x] `lib/docs/core/matrix.md` -> R160 (by P-121)
 - [x] `t/core/matrix.t` -> R161 (by P-121)
 - [x] `t/core/hooks.t` -> R189 (by P-155)
+- [ ] `lib/docs/core/aapp_lib.md` -> Function names follow `AAPP::State`.
 - [ ] `lib/docs/core/integrate.md` -> The lock test line names the Perl lock.
 - [ ] `lib/docs/core/pre-commit.md` -> `aapp-lib.sh` / `plan_states.sh` -> Perl modules.
-- [ ] `lib/docs/verbs/issue.md` -> Lines naming `refine issues … branch` and `lib/aapp-lib.sh` updated.
+- [ ] `lib/docs/verbs/issue.md` -> Lines naming `refine`, `lib/aapp-lib.sh`, and matrix updated.
 - [ ] `lib/docs/verbs/commit.md` -> `aapp refine` -> `aapp plan commit`; update `done.md` link.
-- [ ] `lib/docs/verbs/offline.md` -> `aapp refine` -> `aapp plan block`.
-- [ ] `lib/docs/verbs/status.md` -> `aapp refine` -> `aapp plan unblock`.
+- [ ] `lib/docs/verbs/offline.md` -> `aapp refine` -> `aapp plan block`; drop matrix re-derivation.
+- [ ] `lib/docs/verbs/status.md` -> `aapp refine` -> `aapp plan unblock`; drop `state_matrix.md` and `matrix`.
 - [ ] `t/verb/plan/active.t` -> Header comment points to `lib/docs/verbs/plan.md`.
 - [ ] `t/verb/plan/done.t` -> Header comment points to `lib/docs/verbs/plan.md`.
 - [ ] `t/verb/plan/draft.t` -> Header comment points to `lib/docs/verbs/plan.md`.
-- [ ] `t/verb/plan/freeze-start.t` -> Header comment points to `lib/docs/verbs/plan.md`.
-- [ ] `t/verb/plan/freeze.t` -> Header comment points to `lib/docs/verbs/plan.md`.
+- [ ] `t/verb/plan/freeze-start.t` -> Header comment points to `lib/docs/verbs/plan.md`; drop `refine|` in assertion.
+- [ ] `t/verb/plan/freeze.t` -> Header comment points to `lib/docs/verbs/plan.md`; drop `refine|` in assertion.
 - [ ] `t/verb/plan/start.t` -> Header comment points to `lib/docs/verbs/plan.md`.
 - [ ] `t/verb/plan/status.t` -> Header comment points to `lib/docs/verbs/plan.md`.
 - [ ] `t/verb/plan/tdd.t` -> Header comment points to `lib/docs/verbs/plan.md`.
@@ -184,6 +189,7 @@ It is the port's one leftover list: a leftover found while working another membe
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
+* **2026-11-17:** Audit before freeze: dropped already-fixed `lib/AAPP/Runner/Issue/Close.pm` (F22 in P-160); resolved `lib/verbs.tsv` contradiction (deleting the 8 moved verb rows removes `draft`, so `aapp` and `Help.pm` resolve short forms to `plan` and `t/core/install.t` updates its row count and verb check); added `templates/skills/aapp-fix/SKILL.md`, `templates/skills/aapp-review/SKILL.md`, `examples/plugins/aapp-issue-branch/run.sample`, `lib/docs/core/aapp_lib.md`, `freeze.t`/`freeze-start.t` `refine|` regex cleanup, `status.md`/`offline.md`/`issue.md`/`test_repo.md` matrix leftovers, and Task 4.2 for P-111's `## Architecture & Codemap`.
 * **2026-11-16:** Refined from repo-wide leftover scan: added `Pickup/Draft.pm`, `PreCommit.pm`, `Commit.pm` (`t/verb/commit.t`), `install.t`, templates/skills (`plan-template.md`, `group-template.md`, `issues.md`, `aapp-tdd/SKILL.md`), `scrub-attribution.sh`, contract files (`commit.md`, `offline.md`, `status.md`, `pre-commit.md`), and the 8 `t/verb/plan/*.t` header comments; itemized §3 tasks and dropped deleted `t/test-run`.
 * **2026-11-14:** `refine`, `matrix`, their tests and the short forms move to P-160; `templates/state_matrix.md` comes from P-122; messages naming `aapp refine` added.
 * **2026-11-04:** Port leftovers: the plan board and `refine` (§2.1, §2.2); runs after P-125, P-130 and P-142, before P-122.
