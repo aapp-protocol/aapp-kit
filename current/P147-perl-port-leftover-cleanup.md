@@ -78,27 +78,27 @@ It is the port's one leftover list: a leftover found while working another membe
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
 ### Phase 1: Plan board
-- [ ] Task 1.1: Remove `state_matrix.md` fallback from `lib/AAPP/Runner/Status.pm` and `state_matrix.md` update block from `lib/AAPP/Runner/Pickup/Draft.pm`.
-- [ ] Task 1.2: Remove `unlink('.plans/state_matrix.md')` from `lib/AAPP/TestRepo.pm` and delete `templates/state_matrix.md`.
-- [ ] Task 1.3: Update `templates/AGENTS.md` (drop `aapp plan-status` alias), `templates/architecture.md` (remove `state_matrix.md` line), and `templates/skills/aapp-fix/SKILL.md` (remove `state matrix` mention).
-- [ ] Task 1.4: Update `t/core/write-guard.t` (switch `.plans/state_matrix.md` cases to another `.plans/` file) and rename `test_matrix_in_sync_and_plans_committed` in `t/core/test_repo.t` and `lib/docs/core/test_repo.md` (including `test_seeds_one_pool_only`).
+- [x] Task 1.1: Remove `state_matrix.md` fallback from `lib/AAPP/Runner/Status.pm` and `state_matrix.md` update block from `lib/AAPP/Runner/Pickup/Draft.pm`.
+- [x] Task 1.2: Remove `unlink('.plans/state_matrix.md')` from `lib/AAPP/TestRepo.pm` and delete `templates/state_matrix.md`.
+- [x] Task 1.3: Update `templates/AGENTS.md` (drop `aapp plan-status` alias), `templates/architecture.md` (remove `state_matrix.md` line), and `templates/skills/aapp-fix/SKILL.md` (remove `state matrix` mention).
+- [x] Task 1.4: Update `t/core/write-guard.t` (switch `.plans/state_matrix.md` cases to another `.plans/` file) and rename `test_matrix_in_sync_and_plans_committed` in `t/core/test_repo.t` and `lib/docs/core/test_repo.md` (including `test_seeds_one_pool_only`).
 
 ### Phase 2: `refine` and bash leftovers in messages, templates and scripts
-- [ ] Task 2.1: Replace `aapp refine` with its successor words in `lib/AAPP/GroupDocs.pm`, `lib/AAPP/Hooks/PostRewrite.pm`, `lib/AAPP/Hooks/PreCommit.pm`, `lib/AAPP/Issue.pm`, `lib/AAPP/Runner/Commit.pm` (and `t/verb/commit.t`), and `lib/AAPP/Plan.pm`; drop the `refine|` branch in `t/verb/plan/freeze.t` and `t/verb/plan/freeze-start.t`.
-- [ ] Task 2.2: Update `aapp refine` comments in `lib/AAPP/Health.pm` and `lib/AAPP/TestRepo.pm`.
-- [ ] Task 2.3: Replace `aapp refine`, `aapp plan-status`, and `tests/verbs/` in `templates/plan-template.md`, `templates/group-template.md`, `templates/issues.md`, `templates/skills/aapp-review/SKILL.md`, `templates/skills/aapp-tdd/SKILL.md`, and `examples/plugins/aapp-issue-branch/run.sample`.
-- [ ] Task 2.4: Remove the `lib/planning_health.sh` reference in `scripts/scrub-attribution.sh`.
+- [x] Task 2.1: Replace `aapp refine` with its successor words in `lib/AAPP/GroupDocs.pm`, `lib/AAPP/Hooks/PostRewrite.pm`, `lib/AAPP/Hooks/PreCommit.pm`, `lib/AAPP/Issue.pm`, `lib/AAPP/Runner/Commit.pm` (and `t/verb/commit.t`), and `lib/AAPP/Plan.pm`; drop the `refine|` branch in `t/verb/plan/freeze.t` and `t/verb/plan/freeze-start.t`.
+- [x] Task 2.2: Update `aapp refine` comments in `lib/AAPP/Health.pm` and `lib/AAPP/TestRepo.pm`.
+- [x] Task 2.3: Replace `aapp refine`, `aapp plan-status`, and `tests/verbs/` in `templates/plan-template.md`, `templates/group-template.md`, `templates/issues.md`, `templates/skills/aapp-review/SKILL.md`, `templates/skills/aapp-tdd/SKILL.md`, and `examples/plugins/aapp-issue-branch/run.sample`.
+- [x] Task 2.4: Remove the `lib/planning_health.sh` reference in `scripts/scrub-attribution.sh`.
 
 ### Phase 3: Contracts and short-form help
-- [ ] Task 3.1: Merge the 8 moved verb contracts (`draft.md`, `tdd.md`, `freeze.md`, `start.md`, `freeze-start.md`, `done.md`, `active.md`, `plan-status.md`) into `lib/docs/verbs/plan.md` (dropping `state_matrix.md`, `aapp refine`, and `lib/aapp-lib.sh` lines, and stating `done <id>` / `aapp.integrate` behaviour), delete the 8 files and their `lib/verbs.tsv` rows; resolve `AAPP::Runner::Plan::short_form` to `plan` in `aapp` (`known_topic`) and `lib/AAPP/Runner/Help.pm`, and update `t/core/install.t` (`test_manifest_and_help_tiers`).
-- [ ] Task 3.2: Update `lib/docs/verbs/commit.md` (`done.md` reference) and the header comments in the 8 `t/verb/plan/*.t` files (`active.t`, `done.t`, `draft.t`, `freeze-start.t`, `freeze.t`, `start.t`, `status.t`, `tdd.t`) to point to `lib/docs/verbs/plan.md`.
-- [ ] Task 3.3: Update contract lines naming retired bash words, `state_matrix.md`, or `aapp refine` in `lib/docs/core/aapp_lib.md`, `lib/docs/core/integrate.md`, `lib/docs/core/pre-commit.md`, `lib/docs/verbs/issue.md`, `lib/docs/verbs/commit.md`, `lib/docs/verbs/offline.md`, and `lib/docs/verbs/status.md`.
+- [x] Task 3.1: Merge the 8 moved verb contracts (`draft.md`, `tdd.md`, `freeze.md`, `start.md`, `freeze-start.md`, `done.md`, `active.md`, `plan-status.md`) into `lib/docs/verbs/plan.md` (dropping `state_matrix.md`, `aapp refine`, and `lib/aapp-lib.sh` lines, and stating `done <id>` / `aapp.integrate` behaviour), delete the 8 files and their `lib/verbs.tsv` rows; resolve `AAPP::Runner::Plan::short_form` to `plan` in `aapp` (`known_topic`) and `lib/AAPP/Runner/Help.pm`, and update `t/core/install.t` (`test_manifest_and_help_tiers`).
+- [x] Task 3.2: Update `lib/docs/verbs/commit.md` (`done.md` reference) and the header comments in the 8 `t/verb/plan/*.t` files (`active.t`, `done.t`, `draft.t`, `freeze-start.t`, `freeze.t`, `start.t`, `status.t`, `tdd.t`) to point to `lib/docs/verbs/plan.md`.
+- [x] Task 3.3: Update contract lines naming retired bash words, `state_matrix.md`, or `aapp refine` in `lib/docs/core/aapp_lib.md`, `lib/docs/core/integrate.md`, `lib/docs/core/pre-commit.md`, `lib/docs/verbs/issue.md`, `lib/docs/verbs/commit.md`, `lib/docs/verbs/offline.md`, and `lib/docs/verbs/status.md`.
 
 ### Phase 4: Verification
-- [ ] Task 4.1: `./aapp test strict quiet` green; no `state_matrix`, `aapp matrix`, `aapp refine`, or `aapp-lib.sh` is left outside user docs, `CHANGELOG.md`, and `.plans/`.
-- [ ] Task 4.2: Request P-111's `## Architecture & Codemap` update (`aapp plan amend group P-111 request "<why>" heading "Architecture & Codemap"`) to remove `templates/state_matrix.md` from `## 📂 3. Global Structural Mapping`.
-- [ ] Task 4.3: Verify `CHANGELOG.md` updates.
-- [ ] Task 4.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 4.1: `./aapp test strict quiet` green; no `state_matrix`, `aapp matrix`, `aapp refine`, or `aapp-lib.sh` is left outside user docs, `CHANGELOG.md`, and `.plans/`.
+- [x] Task 4.2: Request P-111's `## Architecture & Codemap` update (`aapp plan amend group P-111 request "<why>" heading "Architecture & Codemap"`) to remove `templates/state_matrix.md` from `## 📂 3. Global Structural Mapping`.
+- [x] Task 4.3: Verify `CHANGELOG.md` updates.
+- [x] Task 4.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
