@@ -292,7 +292,7 @@ sub test_recorded_commit_is_on_parent
     my $c = case( $self, 'A108', 'alpha' );
     ok_exit( $self, $c );
     $self->eq_or_die( $c->{ledger},  $c->{tip},                'the ledger line names the parent tip' );
-    $self->eq_or_die( $c->{commits}, "`$c->{tip}` (develop)", 'Commits: names it' );
+    $self->eq_or_die( $c->{commits}, "`$c->{tip}`", 'Commits: names it' );
     return 1;
 }
 
@@ -437,7 +437,7 @@ sub test_later_integration_corrects_records
     $self->eq_or_die( $c->{count},       1,                       'one commit on the parent' );
     $self->eq_or_die( $c->{ledger},      $c->{tip},               'the ledger corrected' );
     $self->eq_or_die( $c->{row},         $c->{tip},               'the issue row corrected' );
-    $self->eq_or_die( $c->{commits},     "`$c->{tip}` (develop)", 'Commits: corrected' );
+    $self->eq_or_die( $c->{commits},     "`$c->{tip}`",           'Commits: corrected' );
     $self->eq_or_die( $c->{plans_count}, 1,                       'one plans commit' );
     $self->eq_or_die( $c->{porcelain},   '',                      'committed' );
     return 1;

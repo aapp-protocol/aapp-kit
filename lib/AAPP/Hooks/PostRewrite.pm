@@ -86,19 +86,21 @@ sub run
     }
     return 0 if $plan_file eq '' || !-f $plan_file;
 
-    my ( undef, $cur_branch ) = AAPP::Git::Refs::current_branch();
+    # A rebase's starting tip (git sets ORIG_HEAD): a recorded commit in its history and not in the
+    # rebased one was dropped by the rebase. A commit outside it (adopted from another branch) stays.
+    my $orig = $mode eq 'rebase' ? ( AAPP::Git::Refs::rev('ORIG_HEAD') )[1] : '';
 
     # The plan's recorded commits (AAPP::Doc::Plan's Commits field)
     my $doc = AAPP::Doc::Plan->plan_read($plan_file) // return 0;
     my @entries = grep { $_->{quoted} && $_->{sha} ne '' && $_->{sha} !~ /[^0-9a-fA-F]/ } AAPP::Doc::Plan::commits_parse( $doc->field('Commits') );
     return 0 if !@entries;
 
-    my @tokens;
+    my @shas;
     my %seen;
     my $changed = 0;
 
     foreach my $entry (@entries) {
-        my ( $sha, $branch ) = ( $entry->{sha}, $entry->{branch} );
+        my $sha = $entry->{sha};
 
         # Check if mapped
         my $new_sha = '';
@@ -114,15 +116,13 @@ sub run
             my ( undef, $short ) = AAPP::Git::Refs::short($new_sha);
             $s       = $short ne '' ? $short : $new_sha;
             $changed = 1;
-        } else {
-            if ( $branch ne '' && $branch eq $cur_branch ) {
-                # Still in the rewritten history? (a missing commit counts as dropped)
-                my ( $rc, $kept ) = AAPP::Git::History::is_ancestor( $sha, 'HEAD' );
-                if ( $rc != RETURN_OK || !$kept ) {
-                    print STDERR "ℹ️  [AAPP Post-Rewrite] $sha left ${bound}'s Commits: the $mode dropped it (already upstream).\n";
-                    $changed = 1;
-                    next;
-                }
+        } elsif ( $orig ne '' ) {
+            my ( $rc_was, $was ) = AAPP::Git::History::is_ancestor( $sha, $orig );
+            my ( $rc_now, $now ) = AAPP::Git::History::is_ancestor( $sha, 'HEAD' );
+            if ( $rc_was == RETURN_OK && $was && $rc_now == RETURN_OK && !$now ) {
+                print STDERR "ℹ️  [AAPP Post-Rewrite] $sha left ${bound}'s Commits: the $mode dropped it (already upstream).\n";
+                $changed = 1;
+                next;
             }
         }
 
@@ -131,16 +131,12 @@ sub run
             next;
         }
         $seen{$s} = 1;
-        if ( $branch ne '' ) {
-            push @tokens, "`$s` ($branch)";
-        } else {
-            push @tokens, "`$s`";
-        }
+        push @shas, $s;
     }
 
     return 0 unless $changed;
 
-    my $val = @tokens ? join( ', ', @tokens ) : 'none';
+    my $val = AAPP::Doc::Plan::commits_render(@shas);
     $doc->set_field( 'Commits', $val );
     return 0 if $doc->save() != RETURN_OK;
 

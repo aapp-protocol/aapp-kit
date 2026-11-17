@@ -17,7 +17,8 @@ heading; the title's name decides the kind (`Plan P-`, `Group Plan P-`, `Issue F
   there as its raw line, adding the marker and `## Custom project additions` when missing.
 - **Block order check:** `order_check` (plan kind only) lists each problem as `line <n>: <what>`.
 - **Line kinds:** `field`, `target`, `finding`, `fix`, `request`, `decision`, `deviation` (`_parse` and
-  `_render` each) and `commits_parse`, all by `index`/`substr` on their fixed separators.
+  `_render` each), `commits` (the Commits field: hashes only) and `base` (the Base field: the hash and
+  the branch it was taken from), all by `index`/`substr` on their fixed separators.
 
 ## Tests
 Run: `aapp test doc_plan`

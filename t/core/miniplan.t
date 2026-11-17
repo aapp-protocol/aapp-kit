@@ -121,7 +121,7 @@ sub test_open_plan_writes_and_binds
     my ($wt)   = call( $self, 'open_plan', $plans, $m, $from, 'Test', [ "# Mini $m->{label}", AAPP::Tests::field_line( 'Plan ID', $m->{binding} ) ], 'A test mini plan.', "src/x.txt\tR3" );
     $self->true_or_die( defined $wt && -d $wt, "$m->{wt_rel} is cut", 'open_plan gave ' . ( $wt // 'undef' ) );
     my $file = "$plans/$m->{file_rel}";
-    my ($base) = AAPP::Doc::Plan::commits_parse( AAPP::Tests::plan_value( $file, 'Base' ) // '' );
+    my $base = AAPP::Doc::Plan::base_parse( AAPP::Tests::plan_value( $file, 'Base' ) // '' );
     $self->true_or_die( $base && $base->{quoted} && $base->{branch} eq $from, 'its Base names the branch it lands on' );
     $self->eq_or_die( AAPP::Tests::plan_value( $file, 'Worktree' ), "$m->{wt_rel} ($m->{branch})", 'its Worktree is recorded' );
     my @targets = AAPP::Tests::plan_entries( $file, 'target' );

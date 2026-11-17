@@ -76,7 +76,7 @@ sub value_of { my ( $c, $field ) = @_; return AAPP::Tests::text_value( $c->{text
 # Usage     : my $base = base_of($case)
 # Purpose   : The plan's Base entry, through its parser.
 # Returns   : { sha, branch }, or {}.
-sub base_of { my ($c) = @_; return ( AAPP::Doc::Plan::commits_parse( value_of( $c, 'Base' ) ) )[0] // {}; }
+sub base_of { my ($c) = @_; return AAPP::Doc::Plan::base_parse( value_of( $c, 'Base' ) ) // {}; }
 
 sub test_activates_frozen_plan
 {

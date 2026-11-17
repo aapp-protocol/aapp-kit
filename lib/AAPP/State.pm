@@ -193,7 +193,7 @@ sub is_group_plan
 }
 
 # Usage     : my @shas = plan_commits($plan_file)
-# Purpose   : The commits the header records: the hash of each Commits entry (its branch ignored).
+# Purpose   : The commits the header records: the hash of each Commits entry.
 # Returns   : List of hashes; empty for 'none' or no field.
 sub plan_commits
 {
@@ -209,7 +209,7 @@ sub _base_parts
 {
     my ($file) = @_;
     require AAPP::Doc::Plan;
-    my ($entry) = AAPP::Doc::Plan::commits_parse( plan_field( $file, 'Base' ) );
+    my $entry = AAPP::Doc::Plan::base_parse( plan_field( $file, 'Base' ) );
     if ( !$entry || !$entry->{quoted} || $entry->{sha} =~ /[^0-9a-fA-F]/ ) {
         return ( undef, undef );
     }

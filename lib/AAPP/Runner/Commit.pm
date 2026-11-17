@@ -217,16 +217,6 @@ sub branch_name
     return $b eq '' || $b eq 'HEAD' ? 'detached' : $b;
 }
 
-# Usage     : my $line = commits_value($plan_file)
-# Purpose   : The plan's '* **Commits:**' value as written.
-# Returns   : The text; '' when there is none or it is 'none'.
-sub commits_value
-{
-    my ($pf) = @_;
-    my $v = AAPP::State::plan_field( $pf, 'Commits' ) // '';
-    return $v eq 'none' ? '' : $v;
-}
-
 # Usage     : my $rc = adopt(\%c)
 # Purpose   : Records commits made without the helper in the plan's Commits, with a warning.
 # Returns   : RETURN_OK; RETURN_FAIL for an unknown or unreachable commit.
@@ -237,7 +227,6 @@ sub adopt
         return refuse( 'Please specify at least one commit SHA to adopt.', 'Adopt Refusal' );
     }
     print STDERR "⚠️  [Adopt Warning] Adopted commits did not pass through aapp commit helper; attribution was not completed.\n";
-    my $here  = branch_name();
     my $added = 0;
     my @have  = AAPP::State::plan_commits( $c->{pf} );
     foreach my $s ( @{ $c->{shas} } ) {
@@ -245,16 +234,13 @@ sub adopt
             return refuse( "Unknown or invalid commit object: '$s'.", 'Adopt Refusal' );
         }
         my ( undef, $refs ) = AAPP::Git::Refs::refs_containing( $s, [ 'refs/heads', 'refs/remotes' ] );
-        my @in = map { s{\Arefs/(?:heads|remotes)/}{}r } @{$refs};
-        if ( !@in ) {
+        if ( !@{$refs} ) {
             return refuse( "Commit '$s' is not contained in any branch or ref.", 'Adopt Refusal' );
         }
-        my $br    = ( grep { $_ eq $here } @in ) ? $here : $in[0];
         my ( undef, $short ) = AAPP::Git::Refs::short($s);
         next if grep { $_ eq $short } @have;
-        my $cur = commits_value( $c->{pf} );
-        AAPP::Plan::write_plan_commits( $c->{pf}, ( $cur eq '' ? '' : "$cur, " ) . "`$short` ($br)" );
-        @have = AAPP::State::plan_commits( $c->{pf} );
+        push @have, $short;
+        AAPP::Plan::write_plan_commits( $c->{pf}, @have );
         $added++;
     }
     if ( $added && record_plan( $c, "plan(record): adopt $added commit(s) for $c->{pid}" ) != RETURN_OK ) {
@@ -298,19 +284,16 @@ sub code_commit
     if ( $ok != RETURN_OK ) {
         return RETURN_ERROR;
     }
-    my $br  = branch_name();
     if ( attach_note( $c, $new ) != RETURN_OK ) {
         return refuse('Note attachment failed.');
     }
-    my $cur = commits_value( $c->{pf} );
-    my $line;
-    if ( $c->{amend} && $old ne '' && $cur ne '' ) {
-        $line = $cur =~ s/`\Q$old\E`\s*\([^)]+\)/`$new` ($br)/gr;
-        $line = "$cur, `$new` ($br)" if $line eq $cur;
-    } else {
-        $line = ( $cur eq '' ? '' : "$cur, " ) . "`$new` ($br)";
+    my @shas     = AAPP::State::plan_commits( $c->{pf} );
+    my $replaced = 0;
+    if ( $c->{amend} && $old ne '' ) {
+        @shas = map { $_ eq $old ? do { $replaced = 1; $new } : $_ } @shas;
     }
-    AAPP::Plan::write_plan_commits( $c->{pf}, $line );
+    push @shas, $new if !$replaced;
+    AAPP::Plan::write_plan_commits( $c->{pf}, @shas );
     if ( AAPP::Plan::stamp_modes( $c->{pf}, $new ) != RETURN_OK ) {
         print STDERR "⚠️  [Commit] Could not record the commit and changelog modes in $c->{pid}.\n";
     }
@@ -331,7 +314,7 @@ sub code_commit
         model      => AAPP::JSON::json_str( $c->{id_model} )
     );
     AAPP::Plan::hook( 'post-commit', $data );
-    observed( $c->{amend} ? 'amend' : 'commit', $c, $new, $br, $written );
+    observed( $c->{amend} ? 'amend' : 'commit', $c, $new, branch_name(), $written );
     return RETURN_OK;
 }
 

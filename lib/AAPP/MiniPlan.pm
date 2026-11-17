@@ -213,7 +213,7 @@ sub open_plan
     my ( undef, $short ) = AAPP::Git::Refs::short( $m->{branch} );
     my $buf = AAPP::Paths::buffer_path($wt) // "$wt/.git/aapp_active_plan";
     my $ok = write_file( $mp, $head, $note, @entries ) == RETURN_OK
-        && AAPP::Plan::write_plan_field( $mp, 'Base', "`$short` ($from)", 'Status' ) == RETURN_OK
+        && AAPP::Plan::write_plan_field( $mp, 'Base', AAPP::Doc::Plan::base_render( $short, $from ), 'Status' ) == RETURN_OK
         && AAPP::Plan::write_plan_field( $mp, 'Worktree', "$m->{wt_rel} ($m->{branch})", 'Base' ) == RETURN_OK
         && AAPP::Plan::write_active_buffer( $m->{binding}, $buf ) == RETURN_OK;
     if ( !$ok ) {

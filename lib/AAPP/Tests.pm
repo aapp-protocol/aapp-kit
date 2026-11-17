@@ -1588,7 +1588,7 @@ sub plan_change
     return $file;
 }
 
-# Usage     : plan_set($file, Status => '⚡ In Development', Commits => '`abc1234` (main)', …)
+# Usage     : plan_set($file, Status => '⚡ In Development', Commits => '`abc1234`', …)
 # Purpose   : Sets a plan's header fields through AAPP::Doc::Plan (an undefined value removes one).
 # Returns   : The file; dies when it cannot be read or written.
 sub plan_set

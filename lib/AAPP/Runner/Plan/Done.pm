@@ -258,7 +258,7 @@ sub archive
         if ( AAPP::Plan::sq_run( $pf, $pid, $sq ) != RETURN_OK ) {
             return RETURN_FAIL;
         }
-        $recorded = "`$sq->{new}` (" . AAPP::Plan::sq_label( $sq, $ig ) . ')';
+        $recorded = AAPP::Doc::Plan::commits_render( $sq->{new} );
         @{$d}{qw(sha commits)} = ( $sq->{new}, [ $sq->{new} ] );
     }
     my $landed = 0;

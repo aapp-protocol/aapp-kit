@@ -675,7 +675,7 @@ sub test_done_closes_target_issue
     my ($self) = @_;
     sandbox($self);
     my ( undef, $sha ) = AAPP::Git::Refs::short('HEAD');
-    my $pf = seed_plan( $self, 'P1-fix.md', 'P-1', issue => '#10', commits => "`$sha` (main)" );
+    my $pf = seed_plan( $self, 'P1-fix.md', 'P-1', issue => '#10', commits => "`$sha`" );
     my $r  = $self->verb_call( { config => { 'aapp.commitMode' => 'microcommits' } }, 'plan', 'done', 'P-1' );
     $self->eq_or_die( $r->{exit}, 0, 'done closes target issue: ' . $r->{err} );
     $self->true_or_die( !has_row(10) && has_archived(10), '#10 archived by done' );
@@ -687,7 +687,7 @@ sub test_done_refuses_dangling_target_issue
     my ($self) = @_;
     sandbox($self);
     my ( undef, $sha ) = AAPP::Git::Refs::short('HEAD');
-    seed_plan( $self, 'P1-bad.md', 'P-1', issue => '#999', commits => "`$sha` (main)" );
+    seed_plan( $self, 'P1-bad.md', 'P-1', issue => '#999', commits => "`$sha`" );
     my $r = $self->verb_call( { config => { 'aapp.commitMode' => 'microcommits' } }, 'plan', 'done', 'P-1' );
     $self->true_or_die( $r->{exit} != 0, 'dangling target issue refuses done' );
     return 1;
@@ -928,7 +928,7 @@ sub test_done_of_promoted_plan_unblocks
     $self->verb_call( 'issue', 'hotfix', 'Promoted blocker', 'file', 'b.sh', 'plan' );
     my ($pf2) = glob('.plans/current/P2-*.md');
     my ( undef, $sha ) = AAPP::Git::Refs::short('HEAD');
-    AAPP::Tests::plan_set( $pf2, Status => '⚡ In Development', Commits => "`$sha` (main)" );
+    AAPP::Tests::plan_set( $pf2, Status => '⚡ In Development', Commits => "`$sha`" );
     $self->git_or_die( 'st', AAPP::Git::Index::stage( [ $pf2 =~ s{^\.plans/}{}r ], { dir => '.plans' } ) );
     $self->git_or_die( 'cm', AAPP::Git::Index::commit( 'plan: P-2 ready', { dir => '.plans', hooks => 0 } ) );
     my $d = $self->verb_call( 'plan', 'done', 'P-2' );
@@ -1504,7 +1504,7 @@ sub test_draft_promotes_key_id
     $self->true_or_die( defined $pf && -f $pf, 'drafted plan file exists' );
     $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Target Issue / Milestone' ), '#PROJ-103', 'Target Issue set to #PROJ-103' );
     my ( undef, $sha ) = AAPP::Git::Refs::short('HEAD');
-    AAPP::Tests::plan_set( $pf, Status => '⚡ In Development', Commits => "`$sha` (main)" );
+    AAPP::Tests::plan_set( $pf, Status => '⚡ In Development', Commits => "`$sha`" );
     $self->git_or_die( 'st', AAPP::Git::Index::stage( [ $pf =~ s{^\.plans/}{}r ], { dir => '.plans' } ) );
     $self->git_or_die( 'cm', AAPP::Git::Index::commit( 'plan: ready', { dir => '.plans', hooks => 0 } ) );
     my $pid = AAPP::Tests::plan_value( $pf, 'Plan ID' );
@@ -2403,7 +2403,7 @@ sub test_no_ledger_in_commits_or_push
     my ( undef, $sha ) = AAPP::Git::Refs::rev( 'HEAD', { short => 1 } );
     my $cr = $self->verb_call( 'issue', 'close', '12', 'sha', $sha, 'summary', 'Closed here.' );
     $self->eq_or_die( $cr->{exit}, 0, 'tracker close succeeds' );
-    seed_plan( $self, 'P2-nl.md', 'P-2', status => '⚡ In Development', issue => '#11', target => 'a.sh', commits => "`$sha` (main)" );
+    seed_plan( $self, 'P2-nl.md', 'P-2', status => '⚡ In Development', issue => '#11', target => 'a.sh', commits => "`$sha`" );
     my $dr = $self->verb_call( 'done', 'P-2' );
     $self->eq_or_die( $dr->{exit}, 0, 'done P-2 succeeds in tracker mode: ' . $dr->{out} . $dr->{err} );
     my $names = $self->ok_cmd( 'git', '-C', '.plans', 'log', '--name-only', '--format=', "$switch_sha..HEAD" )->{out};
@@ -2792,7 +2792,7 @@ sub test_close_refuses_undeclared_file
     $self->git_or_die( 'st', AAPP::Git::Index::stage( ['d.sh'], { dir => $wt } ) );
     $self->git_or_die( 'cm', AAPP::Git::Index::commit( 'fix: undecl (#10)', { dir => $wt, hooks => 0 } ) );
     my ( undef, $fsha ) = AAPP::Git::Refs::short( 'HEAD', { dir => $wt } );
-    AAPP::Tests::plan_set( '.plans/current/fix-10.md', Changelog => 'Fixed: u', Commits => "`$fsha` (fix/10)" );
+    AAPP::Tests::plan_set( '.plans/current/fix-10.md', Changelog => 'Fixed: u', Commits => "`$fsha`" );
     $self->git_or_die( 'stp', AAPP::Git::Index::stage( ['current/fix-10.md'], { dir => '.plans' } ) );
     $self->git_or_die( 'cmp', AAPP::Git::Index::commit( 'cl', { dir => '.plans', hooks => 0 } ) );
     my $cl = $self->verb_call( 'issue', 'close', '10' );

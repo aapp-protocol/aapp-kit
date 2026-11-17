@@ -1250,25 +1250,60 @@ sub blocked_on_render
     return $out;
 }
 
-# Usage     : my @commits = commits_parse('`8e6e9dc1` (feature/x), `ab71` (plan/y)')
-# Purpose   : The Commits (or Base) field's list: each '`sha` (branch)' entry, by its ', ' separators;
-#             'none' is empty; quoted says whether the hash was backticked.
-# Returns   : List of { sha, branch, quoted } (branch '' when none is given).
+# Usage     : my @commits = commits_parse('`8e6e9dc1`, `ab71`')
+# Purpose   : The Commits field's list, by its ', ' separators; 'none' is empty; quoted says whether the
+#             hash was backticked.
+# Returns   : List of { sha, quoted }.
 sub commits_parse
 {
     my ($value) = @_;
     if ( !defined $value || $value eq '' || $value eq 'none' ) {
         return ();
     }
-    my @out;
-    foreach my $entry ( split( /, /, $value ) ) {
-        my $open = index( $entry, ' (' );
-        my ( $sha, $branch ) = $open >= 0 && substr( $entry, -1 ) eq ')' ? ( substr( $entry, 0, $open ), substr( $entry, $open + 2, -1 ) ) : ( $entry, '' );
-        my $quoted = length($sha) > 2 && substr( $sha, 0, 1 ) eq '`' && substr( $sha, -1 ) eq '`' ? 1 : 0;
-        $sha =~ tr/`//d;
-        push @out, { sha => $sha, branch => $branch, quoted => $quoted };
+    return map { _sha_entry($_) } split( /, /, $value );
+}
+
+# Usage     : my $value = commits_render(@shas)
+# Purpose   : The Commits field's value: each hash backticked, joined by ', '.
+# Returns   : The text; 'none' for no hash.
+sub commits_render
+{
+    my (@shas) = @_;
+    return @shas ? join( ', ', map {"`$_`"} @shas ) : 'none';
+}
+
+# Usage     : my $base = base_parse('`8e6e9dc1` (feature/x)')
+# Purpose   : The Base field: the hash the plan started from and the branch it was taken from.
+# Returns   : { sha, branch, quoted } (branch '' when none is given); undef for '' or 'none'.
+sub base_parse
+{
+    my ($value) = @_;
+    if ( !defined $value || $value eq '' || $value eq 'none' ) {
+        return;
     }
-    return @out;
+    my $open = index( $value, ' (' );
+    my ( $sha, $branch ) = $open >= 0 && substr( $value, -1 ) eq ')' ? ( substr( $value, 0, $open ), substr( $value, $open + 2, -1 ) ) : ( $value, '' );
+    return { %{ _sha_entry($sha) }, branch => $branch };
+}
+
+# Usage     : my $value = base_render($sha, $branch)
+# Purpose   : The Base field's value.
+# Returns   : '`<sha>` (<branch>)'.
+sub base_render
+{
+    my ( $sha, $branch ) = @_;
+    return "`$sha` ($branch)";
+}
+
+# Usage     : my $entry = _sha_entry('`8e6e9dc1`')
+# Purpose   : One hash as written: backticks removed, and whether it had them.
+# Returns   : { sha, quoted }.
+sub _sha_entry
+{
+    my ($sha) = @_;
+    my $quoted = length($sha) > 2 && substr( $sha, 0, 1 ) eq '`' && substr( $sha, -1 ) eq '`' ? 1 : 0;
+    $sha =~ tr/`//d;
+    return { sha => $sha, quoted => $quoted };
 }
 
 1;

@@ -101,7 +101,7 @@ sub stage_code
     $self->git_or_die( "stage $file", AAPP::Git::Index::stage( [$file], { dir => $dir } ) );
 }
 
-sub test_records_sha_and_branch
+sub test_records_sha
 {
     my ($self) = @_;
     my $pf = seed_plan( $self, 'P1-demo.md', 'P-1' );
@@ -111,7 +111,7 @@ sub test_records_sha_and_branch
     my $r = $self->verb_call( 'commit', 'feat: add a.py' );
     $self->eq_or_die( $r->{exit}, 0, 'commit succeeds: ' . $r->{err} );
     my ( undef, $sha ) = AAPP::Git::Refs::short('HEAD');
-    $self->true_or_die( ( grep { $_->{sha} eq $sha && $_->{branch} ne '' } commits_of($pf) ), 'SHA and branch recorded in header' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Commits' ), "`$sha`", 'SHA recorded in header, no branch' );
     return 1;
 }
 
@@ -166,7 +166,8 @@ sub test_detached_head_recorded
     stage_code( $self, 'src/a.py', "a=1\n" );
     my $r = $self->verb_call( 'commit', 'feat: detached' );
     $self->eq_or_die( $r->{exit}, 0, 'detached commit succeeds: ' . $r->{err} );
-    $self->true_or_die( ( grep { $_->{branch} eq 'detached' } commits_of($pf) ), 'recorded as (detached)' );
+    my ( undef, $sha ) = AAPP::Git::Refs::short('HEAD');
+    $self->true_or_die( ( grep { $_->{sha} eq $sha } commits_of($pf) ), 'recorded by its SHA' );
     return 1;
 }
 

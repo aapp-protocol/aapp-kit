@@ -320,26 +320,26 @@ sub open_questions
     return $doc ? $doc->open_questions() : ();
 }
 
-# Usage     : my $rc = write_plan_base($plan_file, '`abc1234` (develop)')
+# Usage     : my $rc = write_plan_base($plan_file, 'abc1234', 'develop')
 # Purpose   : Records the Base field once: a recorded base (not 'none') is never overwritten.
 # Returns   : RETURN_OK, or RETURN_ERROR.
 sub write_plan_base
 {
-    my ( $pf, $value ) = @_;
+    my ( $pf, $sha, $branch ) = @_;
     my $cur = ( AAPP::State::plan_field( $pf, 'Base' ) // '' ) =~ tr/ \t//dr;
     if ( $cur ne '' && $cur ne 'none' ) {
         return RETURN_OK;
     }
-    return write_plan_field( $pf, 'Base', $value );
+    return write_plan_field( $pf, 'Base', AAPP::Doc::Plan::base_render( $sha, $branch ) );
 }
 
-# Usage     : my $rc = write_plan_commits($plan_file, '`abc1234` (plan/P1-x)')
-# Purpose   : Sets the Commits field.
+# Usage     : my $rc = write_plan_commits($plan_file, @shas)
+# Purpose   : Sets the Commits field to the hashes given ('none' for none).
 # Returns   : RETURN_OK, or RETURN_ERROR.
 sub write_plan_commits
 {
-    my ( $pf, $value ) = @_;
-    return write_plan_field( $pf, 'Commits', $value );
+    my ( $pf, @shas ) = @_;
+    return write_plan_field( $pf, 'Commits', AAPP::Doc::Plan::commits_render(@shas) );
 }
 
 # Usage     : my $rc = write_plan_worktree($plan_file, '.workspace/P1 (plan/P1-x)')
@@ -1839,7 +1839,7 @@ sub start_in_worktree
         return wt_fail( $label, 'the plan worktree path could not be resolved', $wt );
     }
     my $rel = AAPP::Paths::rel_path( $prim_p, $wt_p );
-    if ( write_plan_base( $pf, "`$wt->{base_sha}` ($wt->{base_name})" ) != RETURN_OK ) {
+    if ( write_plan_base( $pf, $wt->{base_sha}, $wt->{base_name} ) != RETURN_OK ) {
         return wt_fail( $label, 'Base could not be recorded', $wt );
     }
     if ( write_plan_worktree( $pf, "$rel ($wt->{branch})" ) != RETURN_OK ) {
@@ -1925,7 +1925,7 @@ sub group_start
         AAPP::Logger::print_msg( 'ERROR', "[Start Refusal] Could not create '$fb' from $ref: " . AAPP::Git::last_error() );
         return RETURN_FAIL;
     }
-    write_plan_base( $gf, "`$sha` ($parent)" );
+    write_plan_base( $gf, $sha, $parent );
     write_plan_field( $gf, 'Feature Branch', $fb, 'Base' );
     if ( set_status( $gf, 'in-development' ) != RETURN_OK ) {
         return RETURN_FAIL;
@@ -2431,16 +2431,6 @@ sub sq_restore
     return RETURN_OK;
 }
 
-# Usage     : my $branch = sq_label($sq, $ig)
-# Purpose   : The branch the recorded commit is named with: the parent where the kit integrates, the
-#             plan branch where a person or a handler does.
-# Returns   : The branch.
-sub sq_label
-{
-    my ( $sq, $ig ) = @_;
-    return $ig->{do} && $ig->{mode} ne 'hook' ? $sq->{target} : $sq->{br};
-}
-
 # Usage     : my $rc = sq_correct_records($done_file, 'P-12', $sq)
 # Purpose   : An archived plan squashed later names its new commit: its Commits, its archive ledger line
 #             and its closed issue's archived row, in one plans commit.
@@ -2451,7 +2441,7 @@ sub sq_correct_records
     my $plans = AAPP::State::plans_root();
     my $bname = File::Basename::basename($pf);
     my $old   = ( AAPP::State::plan_commits($pf) )[-1];
-    if ( write_plan_commits( $pf, "`$sq->{new}` ($sq->{target})" ) != RETURN_OK ) {
+    if ( write_plan_commits( $pf, $sq->{new} ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
     my @paths  = ("done/$bname");

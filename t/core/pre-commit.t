@@ -1129,10 +1129,9 @@ sub test_atomic_commit_mode
 {
     my ($self) = @_;
     $self->ok_cmd( 'git', 'config', 'aapp.commitMode', 'atomic' );
-    my $head   = $self->ok_cmd( 'git', 'rev-parse', '--short', 'HEAD' )->{out} =~ s/\s+\z//r;
-    my $branch = $self->ok_cmd( 'git', 'branch', '--show-current' )->{out} =~ s/\s+\z//r;
+    my $head = $self->ok_cmd( 'git', 'rev-parse', '--short', 'HEAD' )->{out} =~ s/\s+\z//r;
     plan_full( 'p51.md',
-        "* **Plan ID:** P-51\n* **Status:** ⚡ In Development\n* **Commits:** `$head` ($branch)\n\n$SECTION4\n### 📂 Target Files (Modifications & Additions)\n- [ ] `src/a.py` -> target\n### 🛑 Out of Bounds (Do Not Touch)\n## end\n" );
+        "* **Plan ID:** P-51\n* **Status:** ⚡ In Development\n* **Commits:** `$head`\n\n$SECTION4\n### 📂 Target Files (Modifications & Additions)\n- [ ] `src/a.py` -> target\n### 🛑 Out of Bounds (Do Not Touch)\n## end\n" );
     check( $self, 'atomic: a raw commit once the plan has one', 'BLOCK', 'src/a.py' );
     {
         local $ENV{AAPP_COMMIT_HELPER} = 1;

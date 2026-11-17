@@ -18,6 +18,6 @@ Run: `aapp test aapp_lib`
 - `t/core/aapp_lib.t::test_validate_tdd_correspondence_opted_out` -> a plan with neither section passes and declares no test files
 - `t/core/aapp_lib.t::test_extract_plan_section` -> `plan_section` finds a section by name and gives it up to the next `## ` heading; a heading inside a fenced block neither starts nor ends a section
 - `t/core/aapp_lib.t::test_aapp_os_branches` -> `aapp_os` maps each `uname -s` (and WSL's `/proc/version`) to linux, wsl, darwin, windows, bsd or unknown
-- `t/core/aapp_lib.t::test_parse_plan_commits` -> `parse_plan_commits` lists the backticked hashes of the Commits line, a trailing branch ignored; `none` and unbackticked entries give nothing
+- `t/core/aapp_lib.t::test_parse_plan_commits` -> `parse_plan_commits` lists the backticked hashes of the Commits line; `none` and unbackticked entries give nothing
 - `t/core/aapp_lib.t::test_pickup_entry_split` -> `pickup_entry_split` splits a pickup line into title and text at the first `: ` outside backticks, with or without the checkbox
 - `t/core/aapp_lib.t::test_subject_max_len` -> `aapp_subject_max_len` reads `aapp.subjectMaxLen`, 72 when unset, and refuses a value that is not a number, naming the setting

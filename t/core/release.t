@@ -113,17 +113,17 @@ sub test_reachability_and_bundling
         $plan,
         AAPP::Tests::plan_fixture(
             '🗺️ Plan P-10: Feature Plan',
-            [ 'Plan ID' => 'P-10', Commits => "`$sha` (main)", Status => '✅ Done' ],
-            [ 'Technical Blueprint', AAPP::Tests::field_line( 'Plan ID', 'P-X' ), AAPP::Tests::field_line( 'Commits', '`cafe123` (feat/example)' ) ]
+            [ 'Plan ID' => 'P-10', Commits => "`$sha`", Status => '✅ Done' ],
+            [ 'Technical Blueprint', AAPP::Tests::field_line( 'Plan ID', 'P-X' ), AAPP::Tests::field_line( 'Commits', '`cafe123`' ) ]
         )
     );
     AAPP::Tests::write_text( '.plans/done/000-issues-archive.md',
         AAPP::Tests::read_text('.plans/done/000-issues-archive.md') . "| #42 | `Low` | `CORE` | 2026-10-01 | 2026-10-05 | `0000000` | [`P10-feature.md`](done/P10-feature.md) |\n" );
     $self->eq_or_die( release( $self, '1.0.0', 'check' )->{exit}, 0, 'an ancestor commit passes' );
-    AAPP::Tests::plan_set( $plan, Commits => '`deadbeef` (main)' );
+    AAPP::Tests::plan_set( $plan, Commits => '`deadbeef`' );
     $self->eq_or_die( release( $self, '1.0.0', 'check' )->{exit},               1, 'a foreign commit refuses' );
     $self->eq_or_die( release( $self, '1.0.0', 'check', 'unverified' )->{exit}, 0, 'unverified lifts it' );
-    AAPP::Tests::write_text( $plan, AAPP::Tests::read_text($plan) =~ s/`deadbeef` \(main\)/`$sha` (main)/r );
+    AAPP::Tests::plan_set( $plan, Commits => "`$sha`" );
     my $r = release( $self, '1.0.0', 'yes' );
     $self->eq_or_die( $r->{exit}, 0, 'the release runs', $r->{all} );
     $self->eq_or_die( tag_of( $self, 'v1.0.0' ), 'v1.0.0', 'the tag' );

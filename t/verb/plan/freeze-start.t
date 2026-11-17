@@ -94,7 +94,7 @@ sub test_worktree_freeze_start_creates_and_records
     $self->true_or_die( $r->{exit} == 0, 'exit 0', $r->{all} );
     $self->true_or_die( $f->{link}, 'the .plans link in the worktree' );
     $self->true_or_die( has_line( $f->{text}, AAPP::Tests::field_line( 'Worktree', ".workspace/P$n (plan/P$n-$f->{slug})" ) ), 'the Worktree line' );
-    my ($base) = AAPP::Doc::Plan::commits_parse( AAPP::Doc::Plan->from_text( $f->{text}, undef )->field('Base') // '' );
+    my $base = AAPP::Doc::Plan::base_parse( AAPP::Doc::Plan->from_text( $f->{text}, undef )->field('Base') // '' );
     $self->eq_or_die( ( $base // {} )->{branch}, 'develop', 'the Base on develop' );
     $self->eq_or_die( $f->{buffer}, $f->{id}, 'bound in the worktree' );
     return 1;

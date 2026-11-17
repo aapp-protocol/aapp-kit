@@ -154,7 +154,7 @@ aapp commit amend ["<msg>"]
 aapp commit adopt <sha>…
 aapp commit "<msg>" amendment <n>
 ```
-- `"<msg>"`: commits the staged code for the active plan with the attribution the repository asks for, records `sha (branch)` in the plan's `Commits:`, and on the plan's first commit writes its changelog entry. **Not to be confused with `aapp refine`, which commits plan text.**
+- `"<msg>"`: commits the staged code for the active plan with the attribution the repository asks for, records its hash in the plan's `Commits:`, and on the plan's first commit writes its changelog entry. **Not to be confused with `aapp refine`, which commits plan text.**
 - `agent`/`vendor`/`model`: the AI identity for the trailers (or `AAPP_AGENT_*`, or `aapp.aiAgent`/`aiVendor`/`aiModel`).
 - `note "<text>"`: attaches a Git note to the commit.
 - `changelog "<text>"`: the entry for a fix's mini plan.

@@ -278,12 +278,12 @@ sub test_parse_plan_commits
 {
     my ($self) = @_;
     my $commits = sub { return AAPP::Tests::plan_hand_edit( 'c.md', join( '', map {"$_\n"} @_ ) ); };
-    $commits->( '# Plan P-99: Test', AAPP::Tests::field_line( 'Status', '⚡ In Development' ), AAPP::Tests::field_line( 'Commits', '`bca7d9a` (develop), `8c0c103` (feat/parser), `1a2b3c4` (detached)' ) );
-    $self->eq_or_die( paths( $self, 'plan_commits', 'c.md' ), "bca7d9a\n8c0c103\n1a2b3c4", 'three commits, their branches ignored' );
+    $commits->( '# Plan P-99: Test', AAPP::Tests::field_line( 'Status', '⚡ In Development' ), AAPP::Tests::field_line( 'Commits', '`bca7d9a`, `8c0c103`, `1a2b3c4`' ) );
+    $self->eq_or_die( paths( $self, 'plan_commits', 'c.md' ), "bca7d9a\n8c0c103\n1a2b3c4", 'three commits' );
     $commits->( AAPP::Tests::field_line( 'Commits', 'none' ) );
     $self->eq_or_die( paths( $self, 'plan_commits', 'c.md' ), '', 'none' );
-    $commits->( AAPP::Tests::field_line( 'Commits', 'bca7d9a (develop), `8c0c103`, just prose' ) );
-    $self->eq_or_die( paths( $self, 'plan_commits', 'c.md' ), '8c0c103', 'a backticked hash counts without a branch; an unbackticked one and prose give nothing' );
+    $commits->( AAPP::Tests::field_line( 'Commits', 'bca7d9a, `8c0c103`, just prose' ) );
+    $self->eq_or_die( paths( $self, 'plan_commits', 'c.md' ), '8c0c103', 'a backticked hash counts; an unbackticked one and prose give nothing' );
     return 1;
 }
 

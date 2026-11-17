@@ -66,7 +66,7 @@ sub started_plan
     my $file = AAPP::T::Actions::E0::plan_file($id);
     my $sha  = git_out( $self, 'rev-parse', '--short', 'HEAD' );
     AAPP::T::Actions::E0::prep_edit( $id, "$slug.py" );
-    set_fields( $file, 'Target Issue / Milestone' => '#42', Commits => "`$sha` (develop)" );
+    set_fields( $file, 'Target Issue / Milestone' => '#42', Commits => "`$sha`" );
     $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "prepare $id" );
     AAPP::T::Actions::E0::verb_ok( $self, 'freeze-start', $id );
     return { id => $id, file => $file, base => $file =~ s{.*/}{}r };
@@ -85,13 +85,13 @@ sub code_commit
     return git_out( $self, 'rev-parse', '--short', 'HEAD' );
 }
 
-# Usage     : record($self, $plan, $sha, 'develop')
+# Usage     : record($self, $plan, $sha)
 # Purpose   : Writes the plan's Commits field by hand and commits it ('none' when $sha is undef).
 # Returns   : 1
 sub record
 {
-    my ( $self, $p, $sha, $branch ) = @_;
-    my $value = defined $sha ? "`$sha` ($branch)" : 'none';
+    my ( $self, $p, $sha ) = @_;
+    my $value = defined $sha ? "`$sha`" : 'none';
     set_fields( $p->{file}, Commits => $value );
     $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "record $p->{id}" );
     return 1;
@@ -146,7 +146,7 @@ AAPP::Tests::register_action(
 
                 my $unreach = started_plan( $self, 'unreach' );
                 my $gone    = code_commit( $self, 'src/unreach.py' );
-                record( $self, $unreach, $gone, 'develop' );
+                record( $self, $unreach, $gone );
                 AAPP::T::Actions::E0::append( 'src/unreach.py', '# amend away' );
                 $self->ok_cmd( 'git', 'add', 'src/unreach.py' );
                 $self->ok_cmd( 'git', '-c', 'core.hooksPath=/dev/null', 'commit', '--amend', '-qm', 'amended commit' );
@@ -156,14 +156,14 @@ AAPP::Tests::register_action(
                 my $det = started_plan( $self, 'det' );
                 $self->ok_cmd( 'git', 'checkout', '-q', '--detach', 'HEAD' );
                 my $dsha = code_commit( $self, 'src/det.py' );
-                record( $self, $det, $dsha, 'detached' );
+                record( $self, $det, $dsha );
                 $c{detached} = { %{ done_case( $self, $det ) }, sha => $dsha };
                 $self->ok_cmd( 'git', 'branch', 'feat/contained-det' );
                 $c{contained} = done_case( $self, $det );
                 $self->ok_cmd( 'git', 'checkout', '-q', 'develop' );
 
                 my $veto = started_plan( $self, 'veto' );
-                record( $self, $veto, code_commit( $self, 'src/veto.py' ), 'develop' );
+                record( $self, $veto, code_commit( $self, 'src/veto.py' ) );
                 my $registry = '.agents/skills/aapp-hooks/registry.tsv';
                 my $kept     = -f $registry ? AAPP::Tests::read_text($registry) : '';
                 File::Path::make_path( '.agents/hooks', '.agents/skills/aapp-hooks' );
@@ -231,7 +231,7 @@ AAPP::Tests::register_action(
                 my $file = AAPP::T::Actions::E0::plan_file('P-28');
                 my $p    = { id => 'P-28', file => $file, base => $file =~ s{.*/}{}r };
                 my $sha  = code_commit( $self, 'src/d06.py' );
-                record( $self, $p, $sha, 'develop' );
+                record( $self, $p, $sha );
                 code_commit( $self, 'src/other.py' );
                 AAPP::Tests::write_text( '.plans/staged_outside.txt', "staged outside\n" );
                 $self->ok_cmd( 'git', '-C', '.plans', 'add', 'staged_outside.txt' );
@@ -262,7 +262,7 @@ AAPP::Tests::register_action(
                 my $p = started_plan( $self, 'temp' );
                 $self->ok_cmd( 'git', 'checkout', '-qb', 'feat/temp-branch' );
                 my $sha = code_commit( $self, 'src/temp.py' );
-                record( $self, $p, $sha, 'feat/temp-branch' );
+                record( $self, $p, $sha );
                 $self->ok_cmd( 'git', 'checkout', '-q', 'develop' );
                 $self->ok_cmd( 'git', '-c', 'core.hooksPath=/dev/null', 'merge', '-q', '--no-ff', 'feat/temp-branch', '-m', 'merge temp' );
                 $self->ok_cmd( 'git', 'branch', '-D', 'feat/temp-branch' );

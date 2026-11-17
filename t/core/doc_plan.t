@@ -248,8 +248,13 @@ sub test_line_kinds_round_trip
     $self->eq_or_die( "$f->{n}|$f->{state}|$f->{path}", '3|declined: not now — later|lib/x.pm', 'a decline reason may hold " — "' );
     my $r = AAPP::Doc::Plan::request_parse( $lines[6][1] );
     $self->eq_or_die( "$r->{owner}|$r->{land_now}|$r->{summary}", 'P-111|1|why it is needed', 'a request with owner and land now' );
-    my @c = AAPP::Doc::Plan::commits_parse('`8e6e9dc1` (feature/x), `ab71` (plan/y)');
-    $self->eq_or_die( join( ' ', map {"$_->{sha}:$_->{branch}"} @c ), '8e6e9dc1:feature/x ab71:plan/y', 'commits' );
+    my @c = AAPP::Doc::Plan::commits_parse('`8e6e9dc1`, `ab71`');
+    $self->eq_or_die( join( ' ', map {"$_->{sha}:$_->{quoted}"} @c ), '8e6e9dc1:1 ab71:1', 'commits' );
+    $self->eq_or_die( AAPP::Doc::Plan::commits_render( map { $_->{sha} } @c ), '`8e6e9dc1`, `ab71`', 'commits render back unchanged' );
+    $self->eq_or_die( AAPP::Doc::Plan::commits_render(), 'none', 'no commit renders none' );
+    my $b = AAPP::Doc::Plan::base_parse('`8e6e9dc1` (feature/x)');
+    $self->eq_or_die( "$b->{sha}|$b->{branch}", '8e6e9dc1|feature/x', 'base' );
+    $self->eq_or_die( AAPP::Doc::Plan::base_render( $b->{sha}, $b->{branch} ), '`8e6e9dc1` (feature/x)', 'base renders back unchanged' );
     return 1;
 }
 
