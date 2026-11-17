@@ -10,7 +10,7 @@
 * **Base:** `964e0fb` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P121 (plan/P121-perl-setup-and-release)
 * **Group:** P-111
-* **Commits:** `c8963ae` (feature/perl-port-of-the-kit)
+* **Commits:** `c8963ae`
 <!-- AAPP-PROTOCOL:START v1.0.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done

@@ -9,7 +9,7 @@
 * **Base:** `e22627b` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P131 (plan/P131-lifecycle-governance-and-review-gates)
 * **Group:** P-111
-* **Commits:** `fbd7160d` (feature/perl-port-of-the-kit)
+* **Commits:** `fbd7160d`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 

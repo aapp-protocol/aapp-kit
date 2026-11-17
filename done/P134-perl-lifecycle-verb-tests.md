@@ -9,7 +9,7 @@
 * **Base:** `9b45018` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P134 (plan/P134-perl-lifecycle-verb-tests)
 * **Group:** P-111
-* **Commits:** `c9bed98` (feature/perl-port-of-the-kit)
+* **Commits:** `c9bed98`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done

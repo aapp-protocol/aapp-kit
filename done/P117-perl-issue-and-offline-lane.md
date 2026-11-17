@@ -10,7 +10,7 @@
 * **Base:** `2569dc2` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P117 (plan/P117-perl-issue-and-offline-lane)
 * **Group:** P-111
-* **Commits:** `ff35dbb` (feature/perl-port-of-the-kit)
+* **Commits:** `ff35dbb`
 <!-- AAPP-PROTOCOL:START v1.0.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done

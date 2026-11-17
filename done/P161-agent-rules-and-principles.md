@@ -9,7 +9,7 @@
 * **Base:** `9d8f279c` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P161 (plan/P161-agent-rules-and-principles)
 * **Group:** P-111
-* **Commits:** `ab714143` (feature/perl-port-of-the-kit)
+* **Commits:** `ab714143`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done

@@ -9,7 +9,7 @@
 * **Base:** `e04770b` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P119 (plan/P119-perl-plan-lifecycle)
 * **Group:** P-111
-* **Commits:** `f6cf3eb` (feature/perl-port-of-the-kit)
+* **Commits:** `f6cf3eb`
 <!-- AAPP-PROTOCOL:START v1.0.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done

@@ -10,7 +10,7 @@
 * **Base:** `e73cb7d` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P155 (plan/P155-one-git-call-per-question)
 * **Group:** P-111
-* **Commits:** `6b42dc3` (feature/perl-port-of-the-kit)
+* **Commits:** `6b42dc3`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done

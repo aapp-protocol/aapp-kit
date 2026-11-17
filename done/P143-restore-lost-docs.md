@@ -8,7 +8,7 @@
 * **Status:** ✅ Done
 * **Base:** `f6d03e1` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P143 (plan/P143-restore-lost-docs)
-* **Commits:** `76a0995` (feature/perl-port-of-the-kit)
+* **Commits:** `76a0995`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done

@@ -8,7 +8,7 @@
 * **Status:** ✅ Done
 * **Base:** `abf3003` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P154 (plan/P154-fix-mini-plan-via-open-plan)
-* **Commits:** `964e0fb` (feature/perl-port-of-the-kit)
+* **Commits:** `964e0fb`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
