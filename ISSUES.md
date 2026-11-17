@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #240 | `High` | `BUG` | 2026-11-17 | `lib/AAPP/Plan.pm`, `.plans/done/000-archive-ledger.md` | done writes the plan's archive row under Shipped Releases (first table separator) instead of Current Unreleased Cycle; since v0.9.0 every done row is in the release table, so release would bundle none of them |  | 🟡 `Incubated` |  |
 | #239 | `Medium` | `BUG` | 2026-11-17 | `lib/AAPP/Runner/Plan/Status.pm` | plan status prints an empty title and an empty Status line for a plan whose first line is not its title (a stray '69' before '# '); it should name the unreadable header and exit 1 |  | 🟡 `Incubated` |  |
 | #238 | `Medium` | `CLI` | 2026-11-17 | `lib/AAPP/Runner/Plan/Amend.pm` | plan amend request/approve/refuse/deviation do not call refuse_uncommitted, so pre-existing uncommitted edits in the plan or group file ride along into the amend commit or get discarded by _restore if pre-commit rejects |  | 🟡 `Incubated` |  |
 | #237 | `Low` | `UX` | 2026-11-16 | `lib/AAPP/Hooks/PreCommit.pm` | amend group decision on Architecture & Codemap: refusal says 'Revert changes to Section 2 and Section 4' and 'the section named Architecture & Codemap only'; the lock wants each changed fenced section heading named in the reason |  | 🟡 `Incubated` |  |
