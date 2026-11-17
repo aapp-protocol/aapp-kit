@@ -50,7 +50,7 @@
     - commit message is decorated with emailless trailers per attribution mode (`lax`, `strict`)
     - note is attached in parallel when `note "<text>"` is provided or when `aapp.aiNotes` is `true`
 - plan recording:
-    - active plan's `* **Commits:**` header line is updated with the new commit `<sha> (<branch>)`
+    - active plan's `* **Commits:**` header line is updated with the new commit's hash (`` `<sha>` ``; an amend replaces the hash it amended)
     - plan file is committed alone in `.plans/` worktree with subject `plan(record): record <short-sha> for P-NN` (or `plan(record): adopt <n> commit(s) for P-NN`) via `plans_commit`
 - for `amend`:
     - old recorded SHA is replaced with new SHA in `* **Commits:**` header line
@@ -69,11 +69,11 @@
 ## Tests
 Run: `aapp test verb commit`
 
-- `t/verb/commit.t::test_records_sha_and_branch` -> code commit's SHA and branch appear in plan header, plan committed
+- `t/verb/commit.t::test_records_sha` -> code commit's SHA appears in plan header, no branch with it, plan committed
 - `t/verb/commit.t::test_plan_commit_is_pathspec_limited` -> another plan staged in `.plans` is not swept into commit
 - `t/verb/commit.t::test_refuses_without_active_plan` -> no `⚡` plan: exit 1, no commit
 - `t/verb/commit.t::test_preflight_fails_before_code_commit` -> missing identity in `strict`: exit 1, nothing committed
-- `t/verb/commit.t::test_detached_head_recorded` -> commit on detached HEAD recorded as `(detached)`
+- `t/verb/commit.t::test_detached_head_recorded` -> commit on detached HEAD recorded by its SHA
 - `t/verb/commit.t::test_refuses_nothing_staged` -> empty index: exit 1, no commit, header unchanged
 - `t/verb/commit.t::test_rejected_commit_records_nothing` -> refusing hook: exit non-zero, header unchanged
 - `t/verb/commit.t::test_amend_replaces_recorded_sha` -> amend swaps old SHA for new SHA in header
