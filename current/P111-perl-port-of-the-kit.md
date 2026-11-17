@@ -166,7 +166,6 @@ Design & measurements: `.plans/pickup/perl-port-rfc.md` (settled 2026-10-19) and
 │   ├── plan-template.md   # ADR-style blueprint template
 │   ├── group-template.md  # Group plan blueprint template (with its Amendments Ledger)
 │   ├── adoption.md        # Starter adoption checklist template (P-63)
-│   ├── state_matrix.md    # Active plan lane & incubator brain
 │   ├── issues.md          # Active flat defect table template
 │   ├── issues_road_map.md # Work queue template (plan blockers, queued issues)
 │   ├── done-issues-archive.md # Relocated defect archive template
@@ -611,7 +610,7 @@ Each daily verb's behaviour is specified once, at `lib/docs/verbs/<verb>.md` (In
 - **R267** 2026-11-17 · P-163 · `t/core/worktree_hooks.t` · DEV-5: the worktree commit fixture expects the Commits entry as the hash alone, no branch · for P-160 — closed · landed `0e408bfb`
 - **R268** 2026-11-17 · P-163 · `lib/docs/core/worktree_hooks.md` · DEV-5: post-rewrite drops a recorded commit only when it was in the rebased history (ORIG_HEAD); contract line for the new case: a commit adopted from another branch survives a rebase · for P-125 — closed · landed `77dd04f5`
 - **R269** 2026-11-17 · P-147 · § Architecture & Codemap · Remove deleted templates/state_matrix.md from Global Structural Mapping — approved (Lorand Veres)
-- **R270** 2026-11-17 · P-147 · § 📂 3. Global Structural Mapping · Remove deleted templates/state_matrix.md from Global Structural Mapping — approved (Lorand Veres)
+- **R270** 2026-11-17 · P-147 · § 📂 3. Global Structural Mapping · Remove deleted templates/state_matrix.md from Global Structural Mapping — applied
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
@@ -655,6 +654,7 @@ Each daily verb's behaviour is specified once, at `lib/docs/verbs/<verb>.md` (In
 - **D39** 2026-11-15 · § .agents/CODEMAP.md · F8 · `### 📜 Verb Behaviour Contracts (lib/docs/verbs/)` and `### 🧪 Unified Test Runner Orchestrator`: replace `tests/verbs/<verb>.sh`, `tests/verbs/<verb>.<part>.sh`, `tests/verb_contracts_test.sh`, `templates/aapp-pre-commit-develop`, and `$AAPP_BASE/tests` with `t/verb/<verb>.t`, `t/verb/<verb>/<part>.t`, `t/core/verb_contracts.t`, `AAPP::Hooks::PreCommitDevelop`, and `$AAPP_BASE/t` (P-125)
 - **D40** 2026-11-15 · § Architecture & Codemap · R253 · F18: add Verb Behaviour Contracts (P-34), 📜 Verb Behaviour Contracts (`lib/docs/verbs/`), 🧪 Unified Test Runner Orchestrator (`lib/AAPP/Runner/Test.pm`)
 - **D41** 2026-11-16 · § Architecture & Codemap · R265 · Shared Hook Library & Parser Boundaries (P-37): AAPP::Doc::Plan owns plan text; ⚙️ 2. Operational Modules & Command Libraries (`lib/`): adds lib/AAPP/Doc.pm and lib/AAPP/Doc/Plan.pm, State, Plan and Tests.pm entries name the family
+- **D42** 2026-11-17 · § 📂 3. Global Structural Mapping · R270 · Remove deleted templates/state_matrix.md from Global Structural Mapping (P-147)
 
 ---
 
