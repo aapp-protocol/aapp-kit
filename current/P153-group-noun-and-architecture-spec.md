@@ -140,6 +140,7 @@ To replace monolithic document regexes with high text plasticity, group plans ar
 - **The head block** follows P-163's model: field hashes in the definition's order, the group's fields (`Members`, `Feature Branch`) in this kind's definition, the protocol block last; the same line classes (kit field, custom field, stray line, section heading, prose) and the same custom block.
 - **Fixed forms by `index` and `substr`:** the `* **Members:**` line, the `## 3. Members & Order` entries and the ledger's request and decision lines are parsed on their fixed separators; a regex only where the text needs one.
 - **Block order check for groups:** P-163's check, with this kind's rules, run by `aapp plan commit` (`pre-refine`) and `aapp freeze` on group plans: the group's default sections once each, in order; a numbered level-2 heading carries the group's default name for its number; a plan's own sections unnumbered; headings inside the `## Architecture & Codemap` fences are text.
+- **Members & Order stays open (#220):** `aapp plan commit`'s gate for a frozen or in-development plan (`locked_change`, `lib/AAPP/Runner/Plan/Commit.pm`) lets a group plan's `## 3. Members & Order` section change: the list is edited directly, never through amendments; `aapp group check` reports a mismatch with `* **Members:**`.
 - **Nested fences:** the `## Architecture & Codemap` blocks are four-backtick fences that may hold three-backtick code blocks. A fence opens with three or more backticks and closes only on a backtick line at least as long, so an inner fence never ends the outer one.
 - Decomposes a group blueprint into addressable chapters (its blocks, found by name):
   - `header`: Plan ID, title, dates, feature branch, member list.
@@ -248,6 +249,7 @@ A diagnostic check that verifies:
 - [ ] Task 2.3: Implement `aapp group next` and `aapp group check` for pipeline guidance and integrity auditing.
 - [ ] Task 2.4: Implement `spec <group-id> [json]` and `list [all]` (scanning `current/`, `done/`, and `release/*/plans`).
 - [ ] Task 2.5: Add delegation in `AAPP::Runner::Group` for amendments (`ledger`, `request`, `approve`, `refuse`, `decision`) and lifecycle (`draft`, `start`, `done`).
+- [ ] Task 2.5a: `aapp plan commit` lets a group plan's `Members & Order` change while frozen or in development (#220): `locked_change` in `lib/AAPP/Runner/Plan/Commit.pm`, a case in `t/verb/plan/commit.t`, its line in `lib/docs/verbs/plan.md`.
 - [ ] Task 2.6: Wire the `group` noun into `aapp` executable dispatcher (`case "$CMD"`).
 
 ### Phase 3: Guidelines, Registry & Contracts
@@ -281,6 +283,8 @@ A diagnostic check that verifies:
 - [ ] `lib/AAPP/Runner/Plan/Join.pm` -> Positional member addition and reordering in header and Section 3.
 - [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Allow `<!-- AAPP-GROUP-SPEC:END -->` delimiter in `_lock_group_fences`.
 - [ ] `lib/docs/verbs/plan.md` -> Update plan documentation cross-referencing group noun.
+- [ ] `lib/AAPP/Runner/Plan/Commit.pm` -> `locked_change` lets a group plan's `Members & Order` section change (#220).
+- [ ] `t/verb/plan/commit.t` -> An in-development group's member order commits; its §2 is still refused (#220).
 - [ ] `CHEATSHEET.md` -> Add cheatsheet section for `aapp group`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
