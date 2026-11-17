@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #238 | `Medium` | `CLI` | 2026-11-17 | `lib/AAPP/Runner/Plan/Amend.pm` | plan amend request/approve/refuse/deviation do not call refuse_uncommitted, so pre-existing uncommitted edits in the plan or group file ride along into the amend commit or get discarded by _restore if pre-commit rejects |  | 🟡 `Incubated` |  |
 | #237 | `Low` | `UX` | 2026-11-16 | `lib/AAPP/Hooks/PreCommit.pm` | amend group decision on Architecture & Codemap: refusal says 'Revert changes to Section 2 and Section 4' and 'the section named Architecture & Codemap only'; the lock wants each changed fenced section heading named in the reason |  | 🟡 `Incubated` |  |
 | #236 | `Medium` | `CORE` | 2026-11-16 | `lib/AAPP/Hooks/PreCommit.pm`, `lib/AAPP/CommitEngine.pm` | A plan whose first commit is a group amendment for another owner (aapp commit … amendment <n>) is refused: no CHANGELOG entry, and the refusal points to aapp commit; the agent cannot get past it |  | 🟡 `Incubated` |  |
 | #235 | `Medium` | `HOOK` | 2026-11-15 | `lib/AAPP/Hooks/PreCommit.pm` | PreCommit requires CHANGELOG.md when committing .sh hook scripts inside the .agents worktree, even though AGENTS.md forbids CHANGELOG updates for .agents/* |  | 🟡 `Incubated` |  |
