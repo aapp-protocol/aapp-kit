@@ -1,8 +1,8 @@
 # 🗺️ Plan P-168: Plan Ledgers
 * **Created:** 2026-11-17 | **Last Refined:** 2026-11-17
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue / Milestone:** P-166 (Ledger Documents)
 * **Plan ID:** P-168
-* **Changelog:** Changed: Plan Ledgers
+* **Changelog:** Changed: the archive, release and aborted ledgers are read and written through `AAPP::Doc::Ledger::Archive` and `::Aborted`
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -37,37 +37,60 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+Member 2 of group `P-166` (*Ledger Documents*), after `P-167`. Read the whole group plan first: §1 Goal, §2 Shared Decisions, `## Architecture & Codemap`.
+
+The plan ledgers are written and read by hand today:
+- **Archive ledger** (`done/000-archive-ledger.md`): `done` adds a plan row (`AAPP::Plan::archive_ledger_add`, after the first separator: #240), a squash's record correction swaps its commit (`AAPP::Plan::sq_correct_records` through `archive_ledger_swap` and `archive_commit_cell`), `release` adds a release row and empties the unreleased table (`AAPP::Runner::Release::roll_ledgers`), `init` scans every row for the highest plan id (`Init.pm` next plan id), `Health` finds the file by hand.
+- **Release ledgers** (`release/<v>/000-archive-ledger.md`): written by `release`, read by `init` and `Health`.
+- **Aborted ledger** (`aborted/000-aborted-ledger.md`): `abort` adds a row (`Runner/Plan/Abort.pm`, through the same `archive_ledger_add`), `restore` drops it (`AAPP::Plan::_aborted_ledger_drop`).
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 `AAPP::Doc::Ledger::Archive`
+A kind of `AAPP::Doc::Ledger` for the archive ledger and each release's ledger.
+- **Row kinds:** a plan row (date, `Plan ID`, plan file link, target issue, verification commit, summary) and a release row (tag, date, tag ledger link, plan count, issue count, commit, summary); `plan_row_parse` / `plan_row_render`, `release_row_parse` / `release_row_render`.
+- **Tables:** Current Unreleased Cycle (plan rows) and Shipped Releases (release rows) by heading; a release's ledger has one table of plan rows.
+- **Writes:** `plan_add` (top of Current Unreleased Cycle), `plan_commit_swap`, `release_add` (top of Shipped Releases) with `unreleased_clear`.
+- **Lookups:** `find_by_id`, `find_by_slug` (the linked file's stem, exact, then part of it), `plan_ids` (for the next id), `releases` (from Shipped Releases, newest first).
+
+### 2.2 `AAPP::Doc::Ledger::Aborted`
+- **Row kind:** date, `Plan ID`, plan file link, target issue, reason, commits; `row_parse` / `row_render`.
+- **Writes:** `add` (top), `drop` (by plan file link).
+- **Lookups:** `find_by_id`, `find_by_slug`.
+
+### 2.3 Paths
+`AAPP::Paths`: `archive_ledger`, `aborted_ledger`, `release_ledger($tag)`, `release_ledgers` (newest first by version number).
+
+### 2.4 Callers
+`done`, `abort`, `restore`, `release`, `init` (next plan id), `Health` (where the archive ledger is) and the squash's commit swap go through §2.1–2.3. Their entries leave `ledger_calls.t`'s allow-list.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
-- **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
+- **Compatibility Mode**: `Clean Break` (Default)
+- **Fallback Inventory**: `None (Clean Break)`. Rows keep their text byte for byte; a plan row goes under Current Unreleased Cycle (#240, unless fixed before).
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: The type modules
+- [ ] Task 1.1: `AAPP::Doc::Ledger::Archive` (§2.1), contract `lib/docs/core/doc_ledger_archive.md`, tests `t/core/doc_ledger_archive.t`.
+- [ ] Task 1.2: `AAPP::Doc::Ledger::Aborted` (§2.2), contract `lib/docs/core/doc_ledger_aborted.md`, tests `t/core/doc_ledger_aborted.t`.
+- [ ] Task 1.3: The ledger paths in `AAPP::Paths` (§2.3), with their `paths` tests.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: The callers
+- [ ] Task 2.1: `done` and the squash's commit swap (`sq_correct_records`) onto `::Archive`; `archive_ledger_add`, `archive_ledger_swap`, `archive_commit_cell` leave `AAPP::Plan`.
+- [ ] Task 2.2: `release` (`roll_ledgers` and the release ledger) onto `::Archive`.
+- [ ] Task 2.3: `abort` and `restore` onto `::Aborted`; `_aborted_ledger_drop` leaves.
+- [ ] Task 2.4: `init`'s next plan id and `Health`'s ledger lookup through the modules and `AAPP::Paths`.
+- [ ] Task 2.5: Their entries leave `ledger_calls.t`'s allow-list.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 3.1: Run the full suite; the tests that read the ledgers (`release.t`, `kit_release_hook.t`, `plan_restore.t`, `plan/done.t`, `plan/abort.t`, `install.t`, `template_sync.t`) read them through the modules.
+- [ ] Task 3.2: Verify `CHANGELOG.md` updates and run syntax checks.
+- [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -78,26 +101,43 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `NEW FILE` -> `lib/AAPP/Doc/Ledger/Archive.pm` -> §2.1.
+- [ ] `NEW FILE` -> `lib/docs/core/doc_ledger_archive.md` -> Its contract.
+- [ ] `NEW FILE` -> `t/core/doc_ledger_archive.t` -> Its tests.
+- [ ] `NEW FILE` -> `lib/AAPP/Doc/Ledger/Aborted.pm` -> §2.2.
+- [ ] `NEW FILE` -> `lib/docs/core/doc_ledger_aborted.md` -> Its contract.
+- [ ] `NEW FILE` -> `t/core/doc_ledger_aborted.t` -> Its tests.
+- [ ] `lib/AAPP/Paths.pm` -> The ledger paths (§2.3).
+- [ ] `lib/docs/core/paths.md` -> Their contract lines.
+- [ ] `t/core/paths.t` -> Their tests.
+- [ ] `lib/AAPP/Plan.pm` -> The archive and aborted ledger code leaves.
+- [ ] `lib/AAPP/Runner/Plan/Done.pm` -> Plan row through `::Archive`.
+- [ ] `lib/AAPP/Runner/Plan/Abort.pm` -> Row through `::Aborted`.
+- [ ] `lib/AAPP/Runner/Release.pm` -> Release row and unreleased table through `::Archive`.
+- [ ] `lib/AAPP/Runner/Init.pm` -> Next plan id from `::Archive::plan_ids`.
+- [ ] `lib/AAPP/Health.pm` -> The archive ledger from `AAPP::Paths`.
+- [ ] `t/core/ledger_calls.t` -> Allow-list entries leave.
+- [ ] `t/core/release.t` -> Ledger reads through the modules.
+- [ ] `t/core/kit_release_hook.t` -> Ledger reads through the modules.
+- [ ] `t/verb/plan_restore.t` -> Ledger reads through the modules.
+- [ ] `t/verb/plan/done.t` -> Ledger reads through the modules.
+- [ ] `t/verb/plan/abort.t` -> Ledger reads through the modules.
+- [ ] `lib/AAPP/Tests.pm` -> `%LIBRARIES` registers the two modules.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/State.pm` -> The resolver moves in `P-170`; the issue ledgers in `P-169`.
+- [ ] `templates/` -> The ledger templates keep their text.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified; #240's lane is the group's Question 1)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-11-17:** Plan initialized from `pickup.md`.
-* **2026-11-17:** Refined blast radius and locked module boundaries.
+* **2026-11-17:** Drafted as member 2 of `P-166`.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
