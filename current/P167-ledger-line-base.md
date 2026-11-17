@@ -39,7 +39,7 @@
 ## 1. Context & Architectural Goal
 First member of group `P-166` (*Ledger Documents*). Read the whole group plan first: §1 Goal, §2 Shared Decisions, `## Architecture & Codemap`.
 
-Every ledger is a Markdown table, and every module that touches one splits rows, finds separators and counts cells itself (`AAPP::State::split_row`, `ledger_column`, `_row_regex`; `AAPP::Issue::_cell_count`, `_pad_row`, `_set_row_cell`; `AAPP::Plan::archive_ledger_add`, which picks the first separator: #240). This member adds the one base they all move onto; it moves no caller (members 2–3 do).
+Every ledger is a Markdown table, and every module that touches one splits rows, finds separators and counts cells itself (`AAPP::State::split_row`, `ledger_column`, `_row_regex`; `AAPP::Issue::_cell_count`, `_pad_row`, `_set_row_cell`; `AAPP::Plan::archive_ledger_add`, which picks the first separator: #240). This member adds the one base they all move onto; it moves no caller (`P-171` does).
 
 ---
 
@@ -59,11 +59,14 @@ A ledger document over `AAPP::Doc` (read, atomic `save`, the hash record): items
 - It knows no ledger type, no path, no column name.
 
 ### 2.2 The source scan
-`t/core/ledger_calls.t`, like `P-163`'s `plan_calls.t`: no module outside `lib/AAPP/Doc/Ledger*.pm` splits a ledger row on `|` or matches a table separator. Its allow-list holds today's callers, each marked with the member that moves it; members 2–3 empty it.
+`t/core/ledger_calls.t`, like `P-163`'s `plan_calls.t`: no module outside `lib/AAPP/Doc/Ledger*.pm` splits a ledger row on `|` or matches a table separator. Its allow-list holds today's callers, all for `P-171`, which empties it.
+
+### 2.3 Ledger paths
+`AAPP::Paths` gains one accessor per ledger, for the type modules (`P-168`, `P-169`) to use from the start: `archive_ledger`, `aborted_ledger`, `release_ledger($tag)`, `release_ledgers` (newest first by version number), `issues_ledger`, `issues_archive`, `issues_overflow`. Today's hand-typed paths stay until `P-171`.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
-- **Fallback Inventory**: `None (Clean Break)`. No caller moves in this member; the allow-list is the inventory, emptied by `P-168` and `P-169`.
+- **Fallback Inventory**: `None (Clean Break)`. No caller moves in this member; the allow-list is the inventory, emptied by `P-171`.
 
 ---
 
@@ -76,13 +79,16 @@ A ledger document over `AAPP::Doc` (read, atomic `save`, the hash record): items
 - [ ] Task 1.3: Contract `lib/docs/core/doc_ledger.md` and tests `t/core/doc_ledger.t` on fixture text of each of the five ledgers.
 
 ### Phase 2: The source scan
-- [ ] Task 2.1: `t/core/ledger_calls.t` and its contract `lib/docs/core/ledger_calls.md`, with today's callers allow-listed by member.
+- [ ] Task 2.1: `t/core/ledger_calls.t` and its contract `lib/docs/core/ledger_calls.md`, with today's callers allow-listed for `P-171`.
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run the full suite.
-- [ ] Task 3.2: `lib/AAPP/Tests.pm` registers `AAPP::Doc::Ledger` for `lib_call`.
-- [ ] Task 3.3: Verify `CHANGELOG.md` updates and run syntax checks.
-- [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 3: Paths and registration
+- [ ] Task 3.1: The ledger paths in `AAPP::Paths` (§2.3), with contract lines and tests in `paths`.
+- [ ] Task 3.2: `lib/AAPP/Tests.pm` registers `AAPP::Doc::Ledger` and the three type modules (`::Archive`, `::Aborted`, `::Issues`) for `lib_call`, so `P-168` and `P-169` do not share the file.
+
+### Phase 4: Verification & Documentation
+- [ ] Task 4.1: Run the full suite.
+- [ ] Task 4.2: Verify `CHANGELOG.md` updates and run syntax checks.
+- [ ] Task 4.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -98,12 +104,15 @@ A ledger document over `AAPP::Doc` (read, atomic `save`, the hash record): items
 - [ ] `NEW FILE` -> `t/core/doc_ledger.t` -> Its tests.
 - [ ] `NEW FILE` -> `t/core/ledger_calls.t` -> The source scan (§2.2).
 - [ ] `NEW FILE` -> `lib/docs/core/ledger_calls.md` -> Its contract.
-- [ ] `lib/AAPP/Tests.pm` -> `%LIBRARIES` registers `AAPP::Doc::Ledger`.
+- [ ] `lib/AAPP/Tests.pm` -> `%LIBRARIES` registers the base and the three type modules.
+- [ ] `lib/AAPP/Paths.pm` -> The ledger paths (§2.3).
+- [ ] `lib/docs/core/paths.md` -> Their contract lines.
+- [ ] `t/core/paths.t` -> Their tests.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `lib/AAPP/State.pm` -> Its ledger code moves in `P-169`.
-- [ ] `lib/AAPP/Issue.pm` -> Moves in `P-169`.
-- [ ] `lib/AAPP/Plan.pm` -> Its ledger code moves in `P-168`.
+- [ ] `lib/AAPP/State.pm` -> Its ledger code moves in `P-171`.
+- [ ] `lib/AAPP/Issue.pm` -> Moves in `P-171`.
+- [ ] `lib/AAPP/Plan.pm` -> Its ledger code moves in `P-171`.
 
 ---
 
