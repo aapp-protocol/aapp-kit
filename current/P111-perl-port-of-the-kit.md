@@ -611,7 +611,7 @@ Each daily verb's behaviour is specified once, at `lib/docs/verbs/<verb>.md` (In
 - **R267** 2026-11-17 · P-163 · `t/core/worktree_hooks.t` · DEV-5: the worktree commit fixture expects the Commits entry as the hash alone, no branch · for P-160 — closed · landed `0e408bfb`
 - **R268** 2026-11-17 · P-163 · `lib/docs/core/worktree_hooks.md` · DEV-5: post-rewrite drops a recorded commit only when it was in the rebased history (ORIG_HEAD); contract line for the new case: a commit adopted from another branch survives a rebase · for P-125 — closed · landed `77dd04f5`
 - **R269** 2026-11-17 · P-147 · § Architecture & Codemap · Remove deleted templates/state_matrix.md from Global Structural Mapping — approved (Lorand Veres)
-- **R270** 2026-11-17 · P-147 · § 📂 3. Global Structural Mapping · Remove deleted templates/state_matrix.md from Global Structural Mapping — pending
+- **R270** 2026-11-17 · P-147 · § 📂 3. Global Structural Mapping · Remove deleted templates/state_matrix.md from Global Structural Mapping — approved (Lorand Veres)
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
