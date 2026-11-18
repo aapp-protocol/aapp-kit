@@ -204,10 +204,10 @@ It is the port's one leftover list: a leftover found while working another membe
 ## 🔍 7. Implementation Review
 - **F1** 2026-11-18 · Claude · `lib/docs/verbs/issue.md` · issue.md: the records line swaps lib/aapp-lib.sh for AAPP::State but keeps the bash name ledger_issue_records; the Perl function is AAPP::State::issue_records (§2.3: lib/aapp-lib.sh -> AAPP::State) — done
 - **F2** 2026-11-18 · Claude · `lib/docs/verbs/plan.md` · plan.md: the abort.t line still says 'no matrix row' (and its name ..._and_cleans_matrix); the test checks no matrix (§2.3: drop matrix lines from the merged text); renaming the sub touches t/verb/plan/abort.t — planned
-- **F3** 2026-11-18 · Claude · P-111 ledger: R269 (heading Architecture & Codemap, remove templates/state_matrix.md) is still approved, though R270 already applied the same change; close R269 as unused so no open request is left for the group's done — planned
+- **F3** 2026-11-18 · Claude · P-111 ledger: R269 (heading Architecture & Codemap, remove templates/state_matrix.md) is still approved, though R270 already applied the same change; close R269 as unused so no open request is left for the group's done — done
 
 ## 🧩 8. Review Fixes
 - [x] F1: replace ledger_issue_records with AAPP::State::issue_records in lib/docs/verbs/issue.md
 - [ ] F2: rename test_abort_draft_moves_to_aborted_and_cleans_matrix in t/verb/plan/abort.t and lib/docs/verbs/plan.md (R271)
-- [ ] F3: aapp done P-147 closes R269 as closed · unused
+- [x] F3: aapp done P-147 closes R269 as closed · unused
 
