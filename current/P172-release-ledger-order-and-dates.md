@@ -37,37 +37,152 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+A member of group `P-166` (Ledger Documents) resolving `#241`.
+
+`lib/AAPP/Runner/Release.pm` currently:
+1. Collects `done/*.md` via `sort glob(...)` (lexicographical filename order, so `P100` sorts before `P10`), producing out-of-order `000-archive-ledger.md` and `manifest.md` entries.
+2. Writes `* **Created:**` into the `Date Completed` column of `release/<tag>/000-archive-ledger.md` instead of the plan's completion date.
+3. Uses a silent `// ''` fallback when reading bundled plans (`AAPP::Doc::Plan->from_text( AAPP::Runner::Init::read_file(...) // '', '' )`), violating `.agents/PROJECT.MD` §4 fail-closed error handling.
+
+This plan fixes `#241` and serves as the reference implementation pattern for `P-166` ledger plans: fast single-pass `substr`/`index` parsing over fixed-format ledger rows, plain numeric epoch-second sorting (`POSIX::mktime` / `POSIX::strftime`), and strict fail-closed I/O (`die "System: ..."` / `die "AAPP: ..."`).
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 Fast Single-Pass Ledger Date Extraction (`_done_epochs`)
+Read `done/000-archive-ledger.md` once using native `open` and `<$fh>`. Skip headings until the 3rd `#`-prefixed heading (`## ⚡ Current Unreleased Cycle`), set `$parse_line = $. + 2` to skip the table header and separator, and once `$heading >= 3` stop checking for headings (`if ($heading < 3) { ... } elsif ($parse_line < $.) { ... }`). Extract `YYYY-MM-DD` and `Plan ID` via `substr`/`index` and convert to epoch seconds via `POSIX::mktime`:
+
+```perl
+# Usage     : my $epochs = _done_epochs($ledger_file)
+# Purpose   : Read Date Completed for each plan under '## ⚡ Current Unreleased Cycle' in
+#             done/000-archive-ledger.md, returning { $plan_id => $epoch_seconds }.
+# Returns   : Hashref of { id => epoch_seconds }; dies on I/O or malformed date/row.
+sub _done_epochs
+{
+    my ($ledger_file) = @_;
+    open my $fh, '<:encoding(UTF-8)', $ledger_file
+        or die "System: cannot open $ledger_file: $!\n";
+
+    my %epochs;
+    my $heading    = 0;
+    my $parse_line = 0;
+
+    while ( my $line = <$fh> ) {
+        if ( $heading < 3 ) {
+            if ( substr( $line, 0, 1 ) eq '#' ) {
+                $heading++;
+                $parse_line = $. + 2 if $heading == 3;
+            }
+        } elsif ( $parse_line < $. ) {
+            next if substr( $line, 0, 2 ) ne '| ';
+
+            my $ymd = substr( $line, 2, 10 );
+            my $end = index( $line, '`', 16 );
+            die "AAPP: malformed ledger row at $ledger_file line $.\n" if $end < 0;
+            my $id = substr( $line, 16, $end - 16 );
+
+            my $ts = POSIX::mktime(
+                0, 0, 0,
+                int( substr( $ymd, 8, 2 ) ),
+                int( substr( $ymd, 5, 2 ) ) - 1,
+                int( substr( $ymd, 0, 4 ) ) - 1900
+            );
+            die "AAPP: invalid date '$ymd' for $id at $ledger_file line $.\n" if !defined $ts;
+            $epochs{$id} = $ts;
+        }
+    }
+
+    close $fh or die "System: cannot close $ledger_file: $!\n";
+    return \%epochs;
+}
+```
+
+### 2.2 Numeric Epoch Sort in `phase_a`
+Call `_done_epochs("$r->{plans}/done/000-archive-ledger.md")` once in `phase_a`, fail closed if any archived plan is missing from the ledger, sort `plans_out` numerically by `done_ts` with `AAPP::Util::plan_number` as tiebreaker, and run reachability checks over the sorted list:
+
+```perl
+    if ( !$opt->{'no-archive'} && -d "$r->{plans}/done" ) {
+        my $done_epochs = _done_epochs("$r->{plans}/done/000-archive-ledger.md");
+        my @collected;
+        foreach my $file ( glob("$r->{plans}/done/*.md") ) {
+            my $name = File::Basename::basename($file);
+            next if index( $name, '000-' ) == 0;
+            my $id = ( ( AAPP::State::plan_field( $file, 'Plan ID' ) // '' ) =~ /^(\S+)/ )[0]
+                // substr( $name, 0, length($name) - 3 );
+            my $done_ts = $done_epochs->{$id};
+            die "AAPP: $id ($name) is missing from done/000-archive-ledger.md\n" if !defined $done_ts;
+            my $sha  = ( AAPP::State::plan_commits($file) )[0] // 'none';
+            my $slug = $name;
+            $slug =~ s/\.md$//;
+            $slug =~ s/^[pP]-?[0-9]+-//;
+            push @collected, {
+                file    => $file,
+                name    => $name,
+                id      => $id,
+                sha     => $sha,
+                done_ts => $done_ts,
+                slug    => $slug,
+            };
+        }
+        @{ $r->{plans_out} } = sort {
+            $a->{done_ts} <=> $b->{done_ts}
+                || AAPP::Util::plan_number( $a->{id} ) <=> AAPP::Util::plan_number( $b->{id} )
+        } @collected;
+
+        foreach my $p ( @{ $r->{plans_out} } ) {
+            my ( $id, $sha ) = @{$p}{qw(id sha)};
+            if ( $sha eq 'none' ) {
+                _say( $r, "ℹ️  [Reachability] Plan $id has no recorded code commits; skipping reachability check." );
+                next;
+            }
+            next if reachable( $sha, $id, $branch );
+            if ( !$opt->{unverified} ) {
+                print STDERR "❌ [Release Refusal] Plan $id commit '$sha' is not reachable in $branch (Tier 1 ancestry and Tier 2 trailer checks failed).\n",
+                    "   Run with 'unverified' token to override reachability verification.\n";
+                return 0;
+            }
+            _say( $r, "⚠️  [Reachability Warning] Plan $id commit '$sha' not reachable in $branch; bypassing via 'unverified' token." );
+        }
+    }
+```
+
+### 2.3 Fail-Closed Plan Read & Date Formatting in `bundle`
+Replace the silent `// ''` fallback in `bundle` with `AAPP::Doc::Plan->plan_read` and format `$p->{done_ts}` back to `YYYY-MM-DD` via `POSIX::strftime`:
+
+```perl
+    my @rows;
+    foreach my $p (@plans) {
+        my $plan_path = "$dir/plans/$p->{name}";
+        my $doc       = AAPP::Doc::Plan->plan_read($plan_path)
+            // die "System: cannot read $plan_path\n";
+        my $date  = POSIX::strftime( '%Y-%m-%d', localtime( $p->{done_ts} ) );
+        my $issue = $doc->field('Target Issue / Milestone') // '';
+        my $title = $doc->title_name();
+        push @rows, "| $date | `$p->{id}` | [`$p->{name}`](plans/$p->{name}) | "
+            . ( $issue eq '' ? 'none' : $issue )
+            . " | `$p->{sha}` | "
+            . ( $title eq '' ? $p->{name} : $title ) . " |\n";
+    }
+```
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
 - **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Core Implementation
+- [ ] Task 1.1: Add `_done_epochs` in `lib/AAPP/Runner/Release.pm` using native `open`, `$heading < 3` / `$parse_line < $.`, `substr`/`index`, and `POSIX::mktime`.
+- [ ] Task 1.2: Update `phase_a` in `lib/AAPP/Runner/Release.pm` to sort `plans_out` numerically by `done_ts` (with `AAPP::Util::plan_number` tiebreaker).
+- [ ] Task 1.3: Update `bundle` in `lib/AAPP/Runner/Release.pm` to read plans via `AAPP::Doc::Plan->plan_read` (failing closed) and format `Date Completed` from `done_ts` via `POSIX::strftime`.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
-
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 2: Verification
+- [ ] Task 2.1: Add/update tests in `t/core/release.t` and `lib/docs/core/release.md` covering completion-date ordering, `Date Completed` rendering, and fail-closed missing ledger/unreadable plan errors.
+- [ ] Task 2.2: Run `aapp test strict quiet` and verify `CHANGELOG.md` updates.
 
 ---
 
@@ -78,19 +193,17 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/Runner/Release.pm` -> Add `_done_epochs`, sort `plans_out` by `done_ts` + `plan_number`, fail-closed `plan_read` and `strftime` date in `bundle`.
+- [ ] `t/core/release.t` -> Verify completion-date order, `Date Completed` column, and fail-closed behaviour.
+- [ ] `lib/docs/core/release.md` -> Declare contract tests for release ledger ordering and dates.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `.plans/release/v0.9.0/000-archive-ledger.md` -> Historical shipped release ledger stays untouched.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
