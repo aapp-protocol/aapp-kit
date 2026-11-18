@@ -2,7 +2,7 @@
 * **Created:** 2026-11-17 | **Last Refined:** 2026-11-17
 * **Target Issue / Milestone:** P-166 (Ledger Documents)
 * **Plan ID:** P-167
-* **Changelog:** Added: `AAPP::Doc::Ledger`, the one reader and one-row writer of the kit's ledger tables
+* **Changelog:** Added: `AAPP::Ledger`, the one reader and one-row writer of the kit's ledger tables
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -45,21 +45,24 @@ Every ledger is a Markdown table, and every module that touches one splits rows,
 
 ## 2. Technical Blueprint
 
-### 2.1 `AAPP::Doc::Ledger`
-A ledger document over `AAPP::Doc` (read, atomic `save`, the hash record): items are headings, tables and other lines. A table is its header, its separator and its rows.
+### 2.1 `AAPP::Ledger`
+Plain Perl: a ledger file is read with the built-in `open` and `<$fh>`, line by line; no `AAPP::Doc` layer. Ledgers are outside the plan write check (`current/*.md` only), so no hash is recorded. A table is the header and separator under a heading, then its rows, oldest first.
 
 - **Read:**
-    - `tables($doc)`: the tables in order, each with the heading above it (or none).
-    - `table($doc, $heading)`: the table under a heading; the only table when no heading is given and there is one.
-    - `rows($table)`: every row as a hash by header name; `each_row($table, $sub)` row by row, stopping when the sub says so.
-    - `find($table, $column, $value)`: the rows whose cell equals the value (cell text with its backticks and link stripped through `cell_text`).
-    - `column($table, $name)`: the column's position, refused when the header lacks it.
-- **Write, one row per call:** `append($table, \%cells, top | bottom)`, `replace($table, $row, \%cells)`, `remove($table, $row)`. Cells are rendered in header order; `|` in a cell is escaped; a missing cell is empty. Then `AAPP::Doc::save`.
+    - `rows($file, $heading)`: the rows of the table under a heading (the only table when no heading is given and there is one), each a hash by header name, in file order. A caller that lists newest first `reverse`s them.
+    - `each_row($file, $heading, $sub)`: row by row, stopping when the sub says so.
+    - `find($file, $heading, $column, $value)`: the rows whose cell equals the value (cell text with its backticks and link stripped through `cell_text`).
+    - `column($header, $name)`: the column's position, refused when the header lacks it.
+- **Write, one row per call:**
+    - `append($file, $heading, \%cells)`: when the table ends the file, one `print` through `open '>>'`; otherwise the file is rewritten as below.
+    - `replace($file, $heading, $row, \%cells)`, `remove($file, $heading, $row)`: the file rewritten through a temporary file renamed over it.
+    - Cells are rendered in header order; `|` in a cell is escaped; a missing cell is empty.
+- **Fail closed:** `die "System: ..."` on an I/O error; `die "AAPP: ..."` on a missing table or column, or a malformed row.
 - **Cells:** `cell_text` (backticks and a link's text removed), `cell_link` (a link's target), `cell_render` (escape).
 - It knows no ledger type, no path, no column name.
 
 ### 2.2 The source scan
-`t/core/ledger_calls.t`, like `P-163`'s `plan_calls.t`: no module outside `lib/AAPP/Doc/Ledger*.pm` splits a ledger row on `|` or matches a table separator. Its allow-list holds today's callers, all for `P-171`, which empties it.
+`t/core/ledger_calls.t`, like `P-163`'s `plan_calls.t`: no module outside `lib/AAPP/Ledger*.pm` splits a ledger row on `|` or matches a table separator. Its allow-list holds today's callers, all for `P-171`, which empties it.
 
 ### 2.3 Ledger paths
 `AAPP::Paths` gains one accessor per ledger, for the type modules (`P-168`, `P-169`) to use from the start: `archive_ledger`, `aborted_ledger`, `release_ledger($tag)`, `release_ledgers` (newest first by version number), `issues_ledger`, `issues_archive`, `issues_overflow`. Today's hand-typed paths stay until `P-171`.
@@ -74,16 +77,16 @@ A ledger document over `AAPP::Doc` (read, atomic `save`, the hash record): items
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
 ### Phase 1: The base
-- [ ] Task 1.1: `lib/AAPP/Doc/Ledger.pm`: tables, rows, row by row, find, column (§2.1).
-- [ ] Task 1.2: One-row writes and cell rendering; `|` escaping kept byte for byte with today's rows.
-- [ ] Task 1.3: Contract `lib/docs/core/doc_ledger.md` and tests `t/core/doc_ledger.t` on fixture text of each of the five ledgers.
+- [ ] Task 1.1: `lib/AAPP/Ledger.pm`: rows, row by row, find, column (§2.1).
+- [ ] Task 1.2: One-row writes (append at the end, replace, remove) and cell rendering; `|` escaping kept byte for byte with today's rows.
+- [ ] Task 1.3: Contract `lib/docs/core/ledger.md` and tests `t/core/ledger.t` on fixture text of each of the five ledgers.
 
 ### Phase 2: The source scan
 - [ ] Task 2.1: `t/core/ledger_calls.t` and its contract `lib/docs/core/ledger_calls.md`, with today's callers allow-listed for `P-171`.
 
 ### Phase 3: Paths and registration
 - [ ] Task 3.1: The ledger paths in `AAPP::Paths` (§2.3), with contract lines and tests in `paths`.
-- [ ] Task 3.2: `lib/AAPP/Tests.pm` registers `AAPP::Doc::Ledger` and the three type modules (`::Archive`, `::Aborted`, `::Issues`) for `lib_call`, so `P-168` and `P-169` do not share the file.
+- [ ] Task 3.2: `lib/AAPP/Tests.pm` registers `AAPP::Ledger` and the three type modules (`::Archive`, `::Aborted`, `::Issues`) for `lib_call`, so `P-168` and `P-169` do not share the file.
 
 ### Phase 4: Verification & Documentation
 - [ ] Task 4.1: Run the full suite.
@@ -99,9 +102,9 @@ A ledger document over `AAPP::Doc` (read, atomic `save`, the hash record): items
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `NEW FILE` -> `lib/AAPP/Doc/Ledger.pm` -> The base (§2.1).
-- [ ] `NEW FILE` -> `lib/docs/core/doc_ledger.md` -> Its contract.
-- [ ] `NEW FILE` -> `t/core/doc_ledger.t` -> Its tests.
+- [ ] `NEW FILE` -> `lib/AAPP/Ledger.pm` -> The base (§2.1).
+- [ ] `NEW FILE` -> `lib/docs/core/ledger.md` -> Its contract.
+- [ ] `NEW FILE` -> `t/core/ledger.t` -> Its tests.
 - [ ] `NEW FILE` -> `t/core/ledger_calls.t` -> The source scan (§2.2).
 - [ ] `NEW FILE` -> `lib/docs/core/ledger_calls.md` -> Its contract.
 - [ ] `lib/AAPP/Tests.pm` -> `%LIBRARIES` registers the base and the three type modules.
