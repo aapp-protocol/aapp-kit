@@ -2,7 +2,7 @@
 * **Created:** 2026-11-17 | **Last Refined:** 2026-11-17
 * **Target Issue / Milestone:** P-166 (Ledger Documents)
 * **Plan ID:** P-169
-* **Changelog:** Added: `AAPP::Doc::Ledger::Issues`, the active issue and issue archive row formats, defined once
+* **Changelog:** Added: `AAPP::Ledger::Issues`, the active issue and issue archive row formats, defined once
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -49,24 +49,24 @@ The issue ledgers (`ISSUES.md`, `done/000-issues-archive.md`, a release's issues
 
 ## 2. Technical Blueprint
 
-### 2.1 `AAPP::Doc::Ledger::Issues`
-A kind of `AAPP::Doc::Ledger` for the active issues and the archives.
+### 2.1 `AAPP::Ledger::Issues`
+A kind of `AAPP::Ledger` for the active issues and the archives.
 - **Row kinds:** an active row (`#`, severity, type, date, location, symptom, target plan / fix, status, branch) and an archive row (`#`, severity, type, opened, resolved, target commit / release, resolution, branch); `active_parse` / `active_render`, `archive_parse` / `archive_render`. The `Branch` column stays optional, added last by the first write that names a branch.
-- **Writes, one row each:** `add`, `set_cell` (by column name), `replace`, `drop`, `archive` (drop from the active table, add to the archive, with the overflow as today).
-- **Lookups:** `find($id)` (normalised through `AAPP::State::issue_id_normalize`), `ids`, `resolved`, `branch_of`, `branch_map`.
+- **Writes, one row each:** `add` (end of the file: `ISSUES.md` and the archives are single tables), `set_cell` (by column name), `replace`, `drop`, `archive` (drop from the active table, add to the archive, with the overflow as today).
+- **Lookups:** `find($id)` (normalised through `AAPP::State::issue_id_normalize`), `ids`, `resolved`, `branch_of`, `branch_map`; lists in file order, a caller that shows newest first `reverse`s.
 
 ### 2.2 New code only
 The module takes its paths from `AAPP::Paths` (`P-167`). No caller moves here: `AAPP::State`, `AAPP::Issue`, `AAPP::Plan::ledger_relink`, `Health` and the runners move onto it in `P-171`. A tracker provider that holds the issues keeps its exchange: §2.1 is the local ledger only.
 
 ### 2.3 Equivalence tests
-While today's code exists, each row kind and write is checked against it on the same ledger text (fixtures copied from `ISSUES.md`, the issues archive and a release's, one without a `Branch` column):
+While today's code exists, each row kind and write is checked against it on the same ledger text (fixtures copied from `ISSUES.md`, the issues archive and a release's, one without a `Branch` column), on cells and row text, file order excepted:
 - `active_parse` and `archive_parse` give the cells `AAPP::State::split_row` / `ledger_cell` give; `find`, `ids`, `resolved`, `branch_of`, `branch_map` give what `ledger_row`, `ledger_ids`, `ledger_resolved_rows`, `ledger_branch`, `ledger_branch_map` give.
-- `add`, `set_cell`, `replace`, `drop` and `archive` give the text `AAPP::Issue`'s `ledger_add_row`, `ledger_set_cell`, `ledger_replace_row`, `ledger_drop_row` and `ledger_archive_row` give, the overflow included.
+- `add`, `set_cell`, `replace`, `drop` and `archive` write the row text `AAPP::Issue`'s `ledger_add_row`, `ledger_set_cell`, `ledger_replace_row`, `ledger_drop_row` and `ledger_archive_row` write, the overflow included; added rows go to the end, not the top.
 `P-171` removes these tests with the old code; the fixture tests stay.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
-- **Fallback Inventory**: `None (Clean Break)`. Rows keep their text byte for byte.
+- **Fallback Inventory**: `None (Clean Break)`. Rows keep their text byte for byte; tables hold them oldest first (group §2).
 
 ---
 
@@ -74,10 +74,10 @@ While today's code exists, each row kind and write is checked against it on the 
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
 ### Phase 1: The type module
-- [ ] Task 1.1: `AAPP::Doc::Ledger::Issues` (§2.1), contract `lib/docs/core/doc_ledger_issues.md`, tests `t/core/doc_ledger_issues.t` on fixture text of each ledger and of a table without `Branch`.
+- [ ] Task 1.1: `AAPP::Ledger::Issues` (§2.1), contract `lib/docs/core/ledger_issues.md`, tests `t/core/ledger_issues.t` on fixture text of each ledger and of a table without `Branch`.
 
 ### Phase 2: Equivalence
-- [ ] Task 2.1: The equivalence tests of §2.3 in `t/core/doc_ledger_issues.t`, on fixtures copied from the real ledgers.
+- [ ] Task 2.1: The equivalence tests of §2.3 in `t/core/ledger_issues.t`, on fixtures copied from the real ledgers.
 
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: Run the full suite.
@@ -93,9 +93,9 @@ While today's code exists, each row kind and write is checked against it on the 
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `NEW FILE` -> `lib/AAPP/Doc/Ledger/Issues.pm` -> §2.1.
-- [ ] `NEW FILE` -> `lib/docs/core/doc_ledger_issues.md` -> Its contract.
-- [ ] `NEW FILE` -> `t/core/doc_ledger_issues.t` -> Its tests.
+- [ ] `NEW FILE` -> `lib/AAPP/Ledger/Issues.pm` -> §2.1.
+- [ ] `NEW FILE` -> `lib/docs/core/ledger_issues.md` -> Its contract.
+- [ ] `NEW FILE` -> `t/core/ledger_issues.t` -> Its tests.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/State.pm` -> Its ledger code is the reference; `P-171` moves it.
