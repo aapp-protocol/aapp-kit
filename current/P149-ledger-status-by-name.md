@@ -41,13 +41,12 @@
 ### Problem (#218)
 - A row of the active `ISSUES.md` counts as resolved when `✅` or the word `resolved` appears anywhere in it, the Symptom and notes included. A symptom that names either refuses the commit with the Relocation Invariant.
 - A work-queue line counts as done the same way, and the pre-commit auto-prune deletes it: an issue queued with such a title silently leaves the queue.
-- The match is copied seven times: `$RESOLVED_ROW` and the `roadmap_entries` filter in `AAPP::State`, `$RESOLVED_QL` in `AAPP::Issue`, two regexes of their own in `AAPP::Hooks::PreCommit`, and the bash `LEDGER_RESOLVED_ROW_RE`/`LEDGER_ROADMAP_RESOLVED_RE` with their `.githooks` copy.
+- The match is copied five times: `$RESOLVED_ROW` and the `roadmap_entries` filter in `AAPP::State`, `$RESOLVED_QL` in `AAPP::Issue`, and two regexes of their own in `AAPP::Hooks::PreCommit`.
 
 ### Goal
 - A row's status is its Status cell, resolved by name through `AAPP::Config::issue_state_for_cell` (the glyph is decoration). A row whose Status cell names no active issue status belongs in the archive.
 - A work-queue line is done only when its checkbox is ticked (`- [x]`); its title never counts.
 - One accessor each in `AAPP::State`; `AAPP::Issue`, `AAPP::Hooks::PreCommit` and `AAPP::Health` call it.
-- The bash copies keep their behaviour and leave with P-122.
 
 **Port Findings:** `.plans/pickup/perl-port-findings.md`. Check it for rows this plan owns, before start and before done.
 
@@ -111,8 +110,6 @@
 - [x] `lib/docs/core/issue_ledger.md` -> R231 (by P-125)
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `lib/aapp-lib.sh` -> The bash matchers leave with P-122.
-- [ ] `.githooks/aapp-lib.sh` -> Protected; leaves with P-122.
 - [ ] `.plans/current/P111-perl-port-of-the-kit.md` -> Group architecture applied at group done.
 
 ### Amendments
