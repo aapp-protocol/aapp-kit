@@ -2715,7 +2715,7 @@ sub plan_unblock
         return AAPP::Config::plan_set_status( $pf, $slug );
     }
     my $name = File::Basename::basename( $pf, '.md' );
-    AAPP::Logger::print_msg( 'WARN', "$name has no blockers left but no recorded previous status; set it with 'aapp refine'." );
+    AAPP::Logger::print_msg( 'WARN', "$name has no blockers left but no recorded previous status; set it with 'aapp plan commit'." );
     return RETURN_OK;
 }
 
@@ -2919,7 +2919,7 @@ sub issue_unblock_landed
             } elsif ( !$quiet ) {
                 my $from = AAPP::State::ledger_branch($n) // issue_dev_branch() // '';
                 AAPP::Logger::print_msg( 'INFO', "$pid waits for #$n: fixed on '$from' (`$commit`), not yet in '$parent'. "
-                    . "It resumes once '$parent' holds that commit (a merge keeps it; a squash, cherry-pick or rebase does not: 'aapp refine $pid unblocked $n')." );
+                    . "It resumes once '$parent' holds that commit (a merge keeps it; a squash, cherry-pick or rebase does not: 'aapp plan unblock $pid $n')." );
             }
         }
     }

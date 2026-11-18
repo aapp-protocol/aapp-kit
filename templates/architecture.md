@@ -26,8 +26,7 @@
 │   ├── done/          # Completed blueprints & master ledger (000-archive-ledger.md)
 │   ├── pickup.md      # Fast agent scratchpad for active context
 │   ├── ISSUES.md      # Canonical defect audit trail & triage ledger
-│   ├── issues_road_map.md # Work queue: plan blockers and issues queued for work
-│   └── state_matrix.md # State matrix & active incubator brain
+│   └── issues_road_map.md # Work queue: plan blockers and issues queued for work
 ├── .agents/            # Agent behavioral contracts & codemap worktree
 │   ├── AGENTS.md      # Agent behavioral contracts & protocol rules
 │   ├── CODEMAP.md     # Module ownership and interface registry

@@ -503,22 +503,6 @@ sub _collect_plans
             }
             close $fh;
         }
-    } elsif ( -f "$ctx->{plans_dir}/state_matrix.md" ) {
-        # Fallback to roadmap section of state_matrix if roadmap file not yet seeded
-        open my $fh, '<:encoding(UTF-8)', "$ctx->{plans_dir}/state_matrix.md";
-        if ($fh) {
-            my $in_rdm = 0;
-            while ( my $line = <$fh> ) {
-                if ( $line =~ /^##\s+🚦\s+Recommended Implementation Roadmap/ ) { $in_rdm = 1; next; }
-                if ( $in_rdm && $line =~ /^##\s+/ )                           { $in_rdm = 0; last; }
-                if ($in_rdm) {
-                    while ( $line =~ /(P-[0-9]+)/g ) {
-                        push @queued_ids, $1;
-                    }
-                }
-            }
-            close $fh;
-        }
     }
 
     # Notice for queued plan IDs missing from .plans/current/

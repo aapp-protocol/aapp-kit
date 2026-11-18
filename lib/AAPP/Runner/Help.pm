@@ -42,6 +42,8 @@ sub run
     # 3. Per-verb help
     my $verb = $args[0];
     my $full = ( $args[1] // '' ) eq 'full' ? 1 : 0;
+    require AAPP::Runner::Plan;
+    $verb = 'plan' if defined AAPP::Runner::Plan::short_form($verb);
 
     if ( !defined $verbs_tsv || !-f $verbs_tsv ) {
         AAPP::Logger::print_msg( 'ERROR', "lib/verbs.tsv not found; reinstall the kit ('aapp install')." );

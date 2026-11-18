@@ -150,7 +150,7 @@ sub run
         my $prc = AAPP::CommitEngine::plans_commit( "plan(record): ${bound} commits after $mode", $rel );
         if ( $prc != RETURN_OK ) {
             print STDERR "⚠️  [AAPP Post-Rewrite] Could not record ${bound}'s rewritten commits ($val).\n";
-            print STDERR "   Fix the record: set '* **Commits:** $val' in .plans/$rel and run 'aapp refine $bound \"record commits after $mode\"'.\n";
+            print STDERR "   Fix the record: set '* **Commits:** $val' in .plans/$rel and run 'aapp plan commit $bound \"record commits after $mode\"'.\n";
             return 0;
         }
     }

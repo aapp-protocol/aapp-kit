@@ -202,7 +202,7 @@ Every chore has a verb; use it instead of editing ledgers or running git on `.pl
 | `aapp draft` | `/aapp-digest` | Claim a Plan ID, scaffold blueprint, register and commit it; can promote an issue. |
 | `aapp tdd` | `/aapp-tdd` | Inject failure-test sections into an incubator blueprint before freeze. |
 | `aapp plan` | `/aapp-plan`, `/plan` | Planning switchboard. `aapp plan abort` abandons a plan (archived to `aborted/`). Plan edits: `commit` (an edit of its text), `rename`, `block`, `unblock`, `closes`, `join`, `leave`, `amend`. |
-| `aapp plan status` | — | Read-only plan lane by status, or one plan's details (also `aapp plan-status`). `aapp status plans` prints the board. |
+| `aapp plan status` | — | Read-only plan lane by status, or one plan's details. `aapp status plans` prints the board. |
 | `aapp review` | `/aapp-review` | Plan review: `draft` writes RFC; `flag` signs finding; `fix` addresses tasks; `check` audits. |
 | `aapp freeze` | `/aapp-freeze` | Lock design and Blast Radius. |
 | `aapp start` | `/aapp-start` | Activate a frozen plan for implementation in its own worktree. Begin §3 immediately upon success. |

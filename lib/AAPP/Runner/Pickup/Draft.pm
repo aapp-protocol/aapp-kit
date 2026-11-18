@@ -245,31 +245,6 @@ sub run
         return _refuse( $json, "Could not write $pickup_file: $!" );
     }
 
-    # Update state_matrix.md
-    my $matrix_file = "$plans/state_matrix.md";
-    if ( -f $matrix_file ) {
-        # Insert under Incubator
-        open my $mfh, '<:encoding(UTF-8)', $matrix_file;
-        my @m_lines = <$mfh>;
-        close $mfh;
-
-        my $new_matrix_entry = "- 🟣 **P-$num**: [`P${num}-${slug}.md`]($plan_rel) — $title\n";
-        my @updated_m;
-        my $inserted = 0;
-        for my $ml (@m_lines) {
-            push @updated_m, $ml;
-            if ( !$inserted && $ml =~ /^## 🟣/ ) {
-                push @updated_m, "\n", $new_matrix_entry;
-                $inserted = 1;
-            }
-        }
-        if ( open my $wmfh, '>:encoding(UTF-8)', $matrix_file ) {
-            print $wmfh @updated_m;
-            close $wmfh;
-            push @paths_to_commit, 'state_matrix.md';
-        }
-    }
-
     my $subj = "plan(draft): scaffold P-$num $slug from pickup";
     if ( length($subj) > 72 ) {
         $subj = substr( $subj, 0, 69 ) . '...';

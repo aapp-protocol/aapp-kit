@@ -7,7 +7,7 @@ use 5.026;
 
 use AAPP::Tests ();
 
-# Each test_<name> sub is described by its line in lib/docs/verbs/freeze.md. Run alone: perl -Ilib t/verb/plan/freeze.t
+# Each test_<name> sub is described by its line in lib/docs/verbs/plan.md. Run alone: perl -Ilib t/verb/plan/freeze.t
 # Checks only: each reads the snapshot of its action (t/actions/E1.pm; inventory .plans/pickup/salvage/freeze.md).
 
 our %NEEDS = (
@@ -137,7 +137,7 @@ sub test_refuses_uncommitted_plan_edits
     my ($self) = @_;
     my $f = $self->action('A037')->{facts}{uncommitted};
     refused_unchanged( $self, 'A037', 'uncommitted' );
-    $self->true_or_die( call( $self, 'A037', 'uncommitted' )->{all} =~ /aapp (?:refine|plan commit)/, 'names the commit verb' );
+    $self->true_or_die( call( $self, 'A037', 'uncommitted' )->{all} =~ /aapp plan commit/, 'names the commit verb' );
     $self->true_or_die( $f->{head_same}, 'nothing committed' );
     $self->true_or_die( index( $f->{status}, 'Frozen' ) < 0, 'not frozen' );
     return 1;

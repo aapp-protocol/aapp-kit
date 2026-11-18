@@ -171,6 +171,7 @@ sub no_kit
 sub known_topic
 {
     my ( $base, $cmd ) = @_;
+    return 1 if defined AAPP::Runner::Plan::short_form($cmd);
     if ( open( my $fh, '<:encoding(UTF-8)', "$base/lib/verbs.tsv" ) ) {
         while ( my $line = <$fh> ) {
             return 1 if index( $line, "$cmd\t" ) == 0;

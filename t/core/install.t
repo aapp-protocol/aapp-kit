@@ -687,7 +687,7 @@ sub test_manifest_and_help_tiers
     my ($self) = @_;
     my $manifest = text("$self->{kit}/lib/verbs.tsv");
     my $rows     = grep { /\S/ && !/^\s*#/ } split( /\n/, $manifest );
-    $self->true_or_die( $rows >= 30, 'lib/verbs.tsv holds the verbs', $rows );
+    $self->true_or_die( $rows >= 28, 'lib/verbs.tsv holds the verbs', $rows );
     $self->match_or_die( $manifest, qr/\Q$_\E/, "the $_ tier" ) for qw(daily setup sync hooks ai);
     my $r    = $self->run_cmd( "$self->{kit}/aapp", 'help' );
     my $help = $r->{out} . $r->{err};
@@ -695,7 +695,7 @@ sub test_manifest_and_help_tiers
         for 'Daily Working Loop (Core):', 'Setup & Maintenance:', 'Team Sync & Emergency Controls:', 'Extensibility & Automation (Hooks & Plugins):',
         'Attribution & Metadata (AI Switchboard):';
     $self->true_or_die( $help !~ m{lib/docs/verbs/}, 'the contract column never shows' );
-    $self->match_or_die( $help, qr/^  draft +Scaffold blueprint from template, stamp ID & date, register in matrix$/m, 'a verb line' );
+    $self->match_or_die( $help, qr/^  plan +Display educational planning switchboard or query blueprints$/m, 'a verb line' );
     return 1;
 }
 

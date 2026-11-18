@@ -251,17 +251,6 @@ for entry in "${WORKTREES_TO_RESTORE[@]}"; do
     fi
 done
 
-# 3f. Verification with Planning Health Pair 6
-if [ -f "$REPO_ROOT/lib/planning_health.sh" ]; then
-    echo "   Verifying recorded SHA integrity via Planning Health Pair 6..."
-    source "$REPO_ROOT/lib/planning_health.sh"
-    if check_recorded_sha_integrity "$REPO_ROOT" >/dev/null 2>&1; then
-        echo "   ✅ 100% of recorded commit SHAs resolve in git object database."
-    else
-        echo "   ⚠️  Warning: One or more recorded SHAs could not be resolved. Review with 'aapp status'."
-    fi
-fi
-
 echo ""
 echo "============================================================"
 echo "✅ Historical attribution scrub and SHA repair complete!"

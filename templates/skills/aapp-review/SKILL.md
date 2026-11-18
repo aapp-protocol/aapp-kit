@@ -12,7 +12,7 @@ Review one plan, or a topic that has no plan yet. The plan's Status decides the 
 ## Execution Procedure
 
 ### Step 1: Read the Status
-1. Run `aapp help review` once, then `aapp plan-status <id>` and read the plan's Status.
+1. Run `aapp help review` once, then `aapp plan status <id>` and read the plan's Status.
 2. **No plan yet** (a topic or a pickup idea): go to Step 2 with its slug.
 3. **🟣 Under Review or 📝 Refining:** a design review (Step 2).
 4. **⚡ In Development:** an implementation review (Step 3).
@@ -26,7 +26,7 @@ Review one plan, or a topic that has no plan yet. The plan's Status decides the 
 5. Report the findings to the user in chat, short, as options to refine the plan, keeping its defaults. The plan changes only when the user agrees, through its usual commit.
 
 ### Step 3: Implementation review (findings and fixes)
-1. Read the plan's §2 (design) and §4 (Target Files), then the code it changed (`aapp plan-status <id>` lists the commits).
+1. Read the plan's §2 (design) and §4 (Target Files), then the code it changed (`aapp plan status <id>` lists the commits).
 2. For each defect, flag one finding, from any checkout:
    ```bash
    aapp review flag <id> "<what is wrong, where, why>" [file <path>]

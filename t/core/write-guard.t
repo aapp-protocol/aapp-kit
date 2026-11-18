@@ -207,7 +207,7 @@ sub test_self_protection
         [ 'the guard itself',                    'DENY',  '.githooks/blast-radius-guard', 'self_protection' ],
         [ 'raw git hooks dir',                   'DENY',  '.git/hooks/pre-commit' ],
         [ "another agent's rule file",           'DENY',  '.cursor/rules/aapp.mdc' ],
-        [ 'plans still writable',                'ALLOW', '.plans/state_matrix.md' ],
+        [ 'plans still writable',                'ALLOW', '.plans/plans_road_map.md' ],
         [ 'agent rules still writable',          'ALLOW', '.agents/PROJECT.MD' ],
     );
     return 1;
@@ -571,7 +571,7 @@ EOF
         [ 'paused: a pickup file',            'ALLOW', '.plans/pickup/note.md' ],
         [ 'paused: a current plan',           'ALLOW', '.plans/current/P99.md' ],
         [ 'paused: done/',                    'DENY',  '.plans/done/000-archive-ledger.md' ],
-        [ 'paused: the state matrix',         'DENY',  '.plans/state_matrix.md' ],
+        [ 'paused: aborted/',                 'DENY',  '.plans/aborted/P99.md' ],
         [ 'paused: agent rules',              'DENY',  '.agents/AGENTS.md' ],
         [ 'paused: the codemap',              'DENY',  '.agents/CODEMAP.md' ],
         [ 'paused: an external scratch file', 'ALLOW', '/tmp/scratch.txt' ],

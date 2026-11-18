@@ -40,7 +40,7 @@
 - `plan` mode, `CHANGELOG.md` has no `## [Unreleased]` heading, or has unstaged edits -> exit 1 before committing
 - `plan` mode, the plan declares no `**Changelog:**` entry (or there is no `CHANGELOG.md`) -> no failure: a notice, `CHANGELOG.md` left to the author (P-48)
 - an issue fix (`#<n>`) with no entry yet and no `changelog` -> exit 1 before committing, stderr names `aapp commit "<msg>" changelog "<what the fix changed>"` (P-66)
-- `changelog` on a plan (not a fix), or on a fix that already has a commit -> exit 1 before committing, pointing at `aapp refine` (P-66)
+- `changelog` on a plan (not a fix), or on a fix that already has a commit -> exit 1 before committing, pointing at `aapp plan commit` (P-66)
 
 ## Effects (happy path)
 - the plan header records the modes in effect, `* **Commit Mode:** <atomic|microcommits>` and `* **Changelog Mode:** <plan|commit>` (inserted when absent); a value that changed since the plan's previous record adds a dated §6 line `<Field> switched to <value> (config) for <sha>.` The record is data only (P-51)
@@ -58,7 +58,7 @@
     - existing SHAs not already in header are appended with their containing branch; prints a warning that commits did not pass through helper
 - for `amendment <n>` (P-130):
     - the commit is not recorded in the requester's `* **Commits:**`, and the requester's `CHANGELOG.md` entry is written only when the requester owns R<n>
-    - `with done`: the commit stays on the requester's branch; R<n> becomes `committed` in one plans commit `plan(record): R<n> committed for <id>`; the requester's `done` closes and records it (lib/docs/verbs/done.md), whoever owns it
+    - `with done`: the commit stays on the requester's branch; R<n> becomes `committed` in one plans commit `plan(record): R<n> committed for <id>`; the requester's `done` closes and records it (lib/docs/verbs/plan.md), whoever owns it
     - `land now`: the commit is made in the mini plan's worktree and lands through `AAPP::MiniPlan` under the lock `integrate/<parent>` (rebased when the parent moved, one commit, the parent fast-forwarded; the worktree and branch go). In one plans commit `plan(record): R<n> landed on <parent>`: R<n> becomes `closed · landed \`<sha>\``, the owner gains `- [x] \`<path>\` -> R<n> (by <requester>)` in `### 📂 Target Files` and `- R<n> <date> · \`<path>\` · <summary> (by <requester>, landed \`<sha>\`)` under `### Amendments` at the end of its §4 (in `current/` or, archived, in `done/`), and the mini plan file goes. The requester's worktree is rebased onto the parent through `AAPP::Rebase`; `post-land` fires (`group_id`: the ledger's plan, `amendment_id`, `feature_branch`: the parent, `commit_sha`); stdout names the other plans on that parent whose branch lacks the new tip: `aapp plan rebase <id>`
     - the request's file is no longer the requester's to write: a further change is a new request
 
@@ -95,7 +95,7 @@ Run: `aapp test verb commit`
 - `t/verb/commit.t::test_mini_plan_commit_refuses_empty_changelog` -> a fix's first commit without `changelog`: exit 1 naming the token, nothing committed (P-66)
 - `t/verb/commit.t::test_mini_plan_commit_writes_supplied_entry` -> `changelog "<text>"` lands in the mini plan and as the fix's `CHANGELOG.md` bullet (P-66)
 - `t/verb/commit.t::test_mini_plan_commit_retry_after_refusal_takes_changelog` -> after a refused first commit, the retry's `changelog "<text>"` replaces the entry: one bullet, one commit
-- `t/verb/commit.t::test_mini_plan_commit_refuses_changelog_after_first_commit` -> `changelog` on a fix that has a commit: exit 1 pointing at `aapp refine`, nothing committed
+- `t/verb/commit.t::test_mini_plan_commit_refuses_changelog_after_first_commit` -> `changelog` on a fix that has a commit: exit 1 pointing at `aapp plan commit`, nothing committed
 - `t/verb/commit.t::test_note_token_attached_in_none_mode` -> `note "<text>"` in `none` mode: no trailer, the text in `refs/notes/commits`
 - `t/verb/commit.t::test_note_token_attached_in_strict_mode` -> `note "<text>"` in `strict` mode: trailers kept, the text in `refs/notes/ai`
 - `t/verb/commit.t::test_amend_commit_for_itself` -> under `atomic` the amendment commit carries `Amendment: R<n>`, holds the file, is not recorded in the plan, and the plan's own first commit still passes; the request is `committed` (P-130)

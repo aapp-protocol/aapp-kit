@@ -31,7 +31,7 @@ Run: `aapp test pre-commit`
 - `t/core/pre-commit.t::test_resume_conflict_loses_nothing` -> a conflicting resume fails and keeps both the pause buffer and the stash
 - `t/core/pre-commit.t::test_runtime_reachability` -> with no reachable `aapp` the hook refuses in inspection-only mode, even with `SKIP_BLAST_RADIUS=1`; `aapp` on the path or in `~/.local/bin` commits; `--no-verify` always does
 - `t/core/pre-commit.t::test_parser_boundaries` -> quoted and foreign-section paths are refused; Required Test Files commit
-- `t/core/pre-commit.t::test_missing_library_refuses_commit` -> without `aapp-lib.sh` or `plan_states.sh` beside it the hook refuses every commit and names what is missing
+- `t/core/pre-commit.t::test_missing_library_refuses_commit` -> without the Perl core modules beside it the hook refuses every commit and names what is missing
 - `t/core/pre-commit.t::test_failure_test_declaration` -> a plan without required tests commits freely; §3 and §4 test lists that differ, or a declared test file missing in development, refuse; a refining plan tolerates unwritten tests
 - `t/core/pre-commit.t::test_reminder_outside_helper_is_warning_only` -> a raw commit for a plan passes with a reminder to record it; the helper's commit prints none
 - `t/core/pre-commit.t::test_changelog_bullet_rules` -> a changelog bullet over 300 characters (or `aapp.changelogMaxLen`) or an unbulleted continuation line is refused

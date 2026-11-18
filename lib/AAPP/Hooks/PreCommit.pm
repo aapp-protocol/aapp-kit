@@ -547,7 +547,7 @@ sub run
             print STDOUT "\n❌ [Pre-Commit Error] Core code files were modified, but CHANGELOG.md was not updated!\n";
             if ( $active_id ne '' ) {
                 print STDOUT "   👉 Plan $active_id has no entry under ## [Unreleased] yet. Commit with 'aapp commit',\n";
-                print STDOUT "      which writes the plan's declared **Changelog:** entry, or declare it with 'aapp refine'.\n";
+                print STDOUT "      which writes the plan's declared **Changelog:** entry, or declare it with 'aapp plan commit'.\n";
             } else {
                 print STDOUT "   👉 Please document your changes in CHANGELOG.md (or .plans/CHANGELOG.md) and stage it:\n";
                 print STDOUT "      git add CHANGELOG.md\n";

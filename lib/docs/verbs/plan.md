@@ -1,7 +1,18 @@
-# plan [query] | plan <word> … (conflict-check, conflict-free, abort, restore, commit, rename, block, unblock, closes, join, leave, amend, queue, rebase; the moved verbs keep their own contracts)
+# plan [query] | plan <word> … (draft, tdd, status, freeze, start, freeze-start, done, active, conflict-check, conflict-free, abort, restore, commit, rename, block, unblock, closes, join, leave, amend, queue, rebase)
 
 ## Ingress
 - `<word>` (positional): a plan word; the words are reserved after `aapp plan`, and a plan named like one is named by its id. `draft`, `tdd`, `freeze`, `start`, `freeze-start`, `done`, `active` and `status` are words too; `aapp <short>` (and `aapp plan-status`) runs `aapp plan <word>` (P-119)
+- `draft [slug] [issue <num> | group [<id>] [why "<text>"]]` (P-50, P-64, P-97, P-130):
+    - `slug` (positional, optional): lowercased, spaces/`_` -> `-`, non-`[a-z0-9-]` dropped; title capitalised; omitted -> first unchecked note in `.plans/pickup.md` (slug cut at last `-` before 60 chars) or interactive choice
+    - `issue <num>`: promote active issue `#<num>`; `group`: draft a group plan; `group <id> [why "<text>"]`: draft a member of `<id>` (`why` required into an in-development group under `strict` governance)
+    - reads: `.plans/pickup.md`, `.plans/ISSUES.md`, `.plans/current/`, `plan-template.md` / `group-template.md`; config `aapp.planId` (or `aapp-planid` provider), `aapp.subjectMaxLen`; env `$EDITOR`
+- `tdd <id_or_slug>`: existing incubator plan to inject TDD sections, or a new slug to auto-draft and inject
+- `status [id]` (`plan-status`): lane overview of `.plans/current/` when omitted, or one plan's detail (`id` accepted as `P-<N>`, `<N>`, filename stem, or slug prefix); reads config `aapp.planState.*`
+- `freeze <id>`: lock an incubator plan's design and Blast Radius; reads config `aapp.planState.*` and hooks `pre-freeze`, `post-freeze`
+- `start <id> [worktree <path> [branch <name>]]` | `start <group> [base <branch>]`: activate a frozen plan (or group) into development; reads `aapp.planWorktrees`, `aapp.planBranch`, `aapp.planWorktreePath`, `aapp.devBranch`, `aapp.planSession`, hooks `pre-start`, `on-start`, `post-start`
+- `freeze-start <id> [worktree <path> [branch <name>]]`: freeze and start an incubator plan in one step
+- `done <id> [integrate [squash | ff | hook] [target <branch>] [no-cleanup] [force-cleanup] [override-hotfix-cap] | no-integrate]`: archive an implemented plan (or retry integration on an already archived plan with `integrate`). With no token, `done <id>` archives and keeps the branch, integration being chosen per plan; `integrate` with no strategy takes `aapp.integrate` (`squash` when unset or `manual`); `aapp.integrate` set to a strategy makes `done <id>` integrate every time. Reads `aapp.integrate*`, `aapp.quarantineIgnored`, `aapp.maxEmergencyHotfixes`, `aapp.issueFixWait`, hooks `pre-done`, `on-integrate`, `post-done`
+- `active [id | swap | clear]`: show, bind, swap, or clear the active buffer `aapp_active_plan`
 - `query` (positional, optional): any other first parameter, a plan the user is asking about
     effect when given: the switchboard adds the exact `plan status` and `plan active` commands for it
     constraints: none; the query is echoed into hints, not resolved
@@ -40,6 +51,13 @@
 - Inside a Git repository (asserted by the dispatcher)
 
 ## Failure modes
+- `draft`: `.plans/` missing, no slug/notes non-interactive, empty normalised slug, unknown/archived `issue <num>`, non-group `group <id>`, failed Plan ID allocation, missing template, or failing plans commit -> exit 1 before spending an ID
+- `tdd`: `.plans/current` missing, unknown plan, plan not in incubator, or TDD sections already present -> exit 1
+- `status`: `id` resolves to no plan -> exit 1; `.plans/current/` missing without `id` -> exit 0, `(no .plans/current directory found)`
+- `freeze`: missing `id`, unknown plan, plan not in incubator, uncommitted plan edits (`aapp plan commit`), unchecked `* [ ]` in §5, no Target Files in §4, group plan without `## Architecture & Codemap`, invalid/over-long `* **Changelog:**`, or vetoing `pre-freeze` -> exit 1
+- `start` / `freeze-start`: missing/unknown `id`, unknown token or `branch` without worktree, run from planning worktree, wrong status, bound in another worktree, Target File shared with `⚡` plan or held by open amendment request, Target File in queued Plan Blocker's Location (unless already started once), missing base branch or existing branch/path, vetoing `pre-start` / `on-start` (rolled back), or for group/member: unstarted group or nested group -> exit 1
+- `done`: missing/unknown `id`, not `⚡ In Development`, no recorded commits or unreachable SHA, dirty plan worktree, unknown token or conflicting `no-integrate`, integration precondition failure (missing branch, un-rebased target, dirty primary, over `aapp.maxEmergencyHotfixes` without `override-hotfix-cap`, `hook` without `on-integrate`, open mini plan), vetoing `pre-done`, missing Target Issue, failed archive commit (restored), or group with open members, drifted `Architecture & Codemap` section, or pending/approved/committed ledger requests -> exit 1
+- `active`: `id` resolves to no plan, or plan bound in another worktree's buffer -> exit 1; `swap` with no previous value or `clear` when empty -> exit 0
 - switchboard: none, it is static guidance
 - `conflict-check` with fewer than two plans after group expansion -> exit 1, `needs two or more plans`
 - an `id` resolving to no plan in `current/` -> exit 1, `Plan '<id>' not found`
@@ -84,6 +102,13 @@
 - `rebase`: the plan is not ⚡ In Development, has no plan worktree, or names no parent branch; a conflicting rebase or put-back stops with the commands to finish (exit 1)
 
 ## Effects (happy path)
+- `draft`: creates `.plans/current/P<N>-<slug>.md` with literal title, today's date, `P-<N>`, `Changed: <Title>`, and configured modes; advances `aapp.planId`; bare draft copies pickup note text and `.plans/pickup/` paths; `issue <num>` sets Target Issue and marks row `🔵 Planned`; `group` scaffolds group plan with `## 📋 Amendments Ledger`; `group <id>` links member and group (with `why` ledger line under `strict`); one commit `plan(draft): scaffold P-<N> <slug>`
+- `tdd`: auto-drafts if new slug; injects `### 🧪 Required Tests` (§3) and `### 🧪 Required Test Files` (§4) and commits `plan(refine): declare failure tests for <id>`
+- `status`: read-only; prints single plan detail (Status, blueprint, Open Questions, Target Files, Requests/Decisions/Deviations) or lane counts (`⚡ In Development`, `🔷 Frozen Backlog`, `🟣 Incubator`, `❓ Unrecognized`) + active buffer
+- `freeze`: runs `pre-freeze`; sets `🔷 Frozen`, locks `PROPOSED` marker, logs to §6, commits `plan(freeze): lock blast radius and greenlight <id>`, dispatches `post-freeze`; §2 and §4 are design-locked from this commit
+- `start` / `freeze-start`: runs `pre-start`; sets `⚡ In Development`, records `* **Base:**`, logs to §6, sets active buffer (preserving `.prev`), runs `on-start`, commits, dispatches `post-start`; with a plan worktree (`aapp.planWorktrees = on`, `worktree`, `issue` plan, or group member): creates branch/worktree (`git worktree add --no-track`), relative links and excludes, binds there, records `* **Worktree:**` and `* **Base:**`, launches `aapp.planSession` detached; group plan creates `feature/<slug>` with no worktree
+- `done`: runs `pre-done`; closes the plan's amendment requests in its archive commit; for a plan with a worktree under `squash` or made for an issue, squashes commits on the plan branch (`feat: <title> (<id>)` with last commit's trailers and notes); moves plan to `done/` as `✅ Done`, adds `000-archive-ledger.md` row, clears holding buffers, closes Target Issue and `Also Closes` issues, repairs other issue links, commits `plan(done): archive <id> to done/`, dispatches `post-done`; integrates when configured or requested (`squash`/`ff`/`hook`) and cleans up worktree/branch; group `done` applies `ARCHITECTURE.md` and `.agents/CODEMAP.md` sections and fast-forwards parent
+- `active`: binds, swaps, clears, or displays `aapp_active_plan` (and `.prev`) in `.git/`
 - switchboard: stdout prints the planning switchboard: how to inspect plans (`plan status`), manage the buffer (`plan active`), plan concurrent work, abandon a plan, and draft via the `/plan` skill
 - targets compare exactly, as the activation gate does; shared docs (`CHANGELOG.md`, `MANUAL.md`, … per P-48) never collide
 - `conflict-check`: disjoint -> `✔ Plans <ids> are disjoint …` plus `ℹ️  [Shared Doc] <file>` for docs two plans share; else one `✘ Collision between <a> and <b>: <file>` per colliding file. JSON: `{"clean", "plans", "collisions": [{plan_a, plan_b, target}], "shared_docs"}`
@@ -144,7 +169,7 @@ Run: `aapp test verb plan`
 - `t/verb/plan/conflict-free.t::test_group_waves_respect_in_flight_plans` -> a member colliding with a ⚡ plan outside the group waits for wave 2 (P-65)
 - `t/verb/plan/conflict-free.t::test_group_waves_filters_done_and_inflight_members` -> archived members left out, ⚡ members in flight (P-65)
 - `t/verb/plan/conflict-free.t::test_conflict_subcommands_json_token_output` -> valid JSON, same exit codes (P-65)
-- `t/verb/plan/abort.t::test_abort_draft_moves_to_aborted_and_cleans_matrix` -> a draft lands in `aborted/` as `❌ Aborted` with its reason; no matrix row (P-69)
+- `t/verb/plan/abort.t::test_abort_draft_moves_to_aborted` -> a draft lands in `aborted/` as `❌ Aborted` with its reason, and is committed (P-69)
 - `t/verb/plan/abort.t::test_abort_writes_ledger_row` -> the ledger is created and gains the row, `|` escaped (P-69)
 - `t/verb/plan/abort.t::test_abort_frozen_plan` -> one `plan(abort)` commit, default reason (P-69)
 - `t/verb/plan/abort.t::test_abort_refuses_archived_plan` -> a plan outside `current/` is not found (P-69)
@@ -197,3 +222,141 @@ Run: `aapp test verb plan`
 - `t/verb/plan/amend.t::test_amend_land_now_worktree_and_lease` -> `approve ... land now` creates `.workspace/amend-P<ledger>-R<n>` and `current/amend-P<ledger>-R<n>.md`
 - `t/verb/plan/rebase.t::test_rebase_refusals` -> non-in-development, missing worktree, missing `Base`, and unknown plans exit non-zero
 - `t/verb/plan/rebase.t::test_rebase_stashes_rebases_and_resolves_conflict` -> stashes uncommitted work, rebases onto `Base`, pauses on conflict, and finishes on re-run
+- `t/verb/plan/draft.t::test_named_draft_scaffolds_and_commits` -> the named-path effects: file, ID, date, one commit
+- `t/verb/plan/draft.t::test_title_with_slash` -> a `/` in the title yields a correct plan, never a half-written one (D1)
+- `t/verb/plan/draft.t::test_title_with_ampersand` -> a `&` in the title appears literally, never re-expanded to the matched text (D1)
+- `t/verb/plan/draft.t::test_no_placeholders_survive` -> no `P-XX`, `[YYYY-MM-DD]` or `[Feature or Refactor Name]` remains, whatever the title (D1)
+- `t/verb/plan/draft.t::test_bare_draft_commits` -> a plan scaffolded from a pickup note is committed, nothing untracked (D3)
+- `t/verb/plan/draft.t::test_bare_draft_without_notes_refuses` -> no argument, no notes, non-interactive: exit 1 and no file written
+- `t/verb/plan/draft.t::test_commit_takes_only_its_paths` -> another file staged in `.plans` is not swept into the draft commit (C4)
+- `t/verb/plan/draft.t::test_draft_prefills_changelog_entry` -> the drafted plan declares `Changed: <Title>`
+- `t/verb/plan/draft.t::test_draft_issue_promotes` -> Target Issue, Planned row and link, road map untouched, one commit (P-50)
+- `t/verb/plan/draft.t::test_draft_issue_refuses_archived_or_unknown` -> archived or unknown issue: exit non-zero, no file, no Plan ID spent (P-50)
+- `t/verb/plan/draft.t::test_draft_records_modes` -> the drafted plan records both modes from config (P-51)
+- `t/verb/plan/draft.t::test_draft_group_scaffolds_group_plan` -> `group`: next Plan ID, group heading, group fields, no placeholder, committed (P-64)
+- `t/verb/plan/draft.t::test_draft_group_carries_its_ledger` -> the group plan carries `## 📋 Amendments Ledger` (`### Scope Requests`, `### Decisions`) before §6; no amendments member is drafted; the draft commit holds the group plan alone (P-130)
+- `t/verb/plan/draft.t::test_draft_member_joins_group` -> `group <id>`: `Group:` in the member, listed in the unstarted group, committed (P-64)
+- `t/verb/plan/draft.t::test_draft_strict_join_records_its_why` -> into a group in development under `strict` governance: without `why` refused before a Plan ID is taken; with it the group's ledger gains the `new member` line, committed with the draft; under `hitl` the join writes no line (P-130)
+- `t/verb/plan/draft.t::test_bare_draft_takes_title_only` -> bare draft takes title only, no text in title or slug (P-97)
+- `t/verb/plan/draft.t::test_bare_draft_slug_bounded` -> slug from title bounded to 60 characters cut at '-' (P-97)
+- `t/verb/plan/draft.t::test_bare_draft_copies_text` -> bare draft writes text into §1 and references pickup files (P-97)
+- `t/verb/plan/draft.t::test_draft_subject_fits_limit` -> draft commit subject fits aapp.subjectMaxLen (P-97)
+- `t/verb/plan/active.t::test_bind_then_show` -> binding writes the ID; showing names it and its Target Files
+- `t/verb/plan/active.t::test_swap_exchanges_previous` -> two binds then `swap` restores the first
+- `t/verb/plan/active.t::test_clear_empties_buffer` -> `clear` removes the buffer file and keeps the value in `.prev`
+- `t/verb/plan/active.t::test_refuses_unknown_plan` -> an unresolvable plan: exit 1, buffer unchanged
+- `t/verb/plan/active.t::test_refuses_plan_bound_in_other_worktree` -> binding a plan already bound in a linked worktree: exit 1 naming it, buffer unchanged
+- `t/verb/plan/active.t::test_discovery_skips_plan_held_elsewhere` -> a plan bound in another worktree is not auto-discovered here (P-52)
+- `t/verb/plan/tdd.t::test_auto_scaffolds_new_slug` -> new slug automatically drafts and injects TDD sections
+- `t/verb/plan/tdd.t::test_refuses_unknown_plan` -> unknown plan ID exits 1
+- `t/verb/plan/tdd.t::test_refuses_outside_repo` -> running outside a Git repository exits non-zero
+- `t/verb/plan/tdd.t::test_injects_tdd_sections` -> injects §3 and §4 sections and commits to .plans
+- `t/verb/plan/tdd.t::test_refuses_already_injected` -> second invocation on same plan is refused with no file changes
+- `t/verb/plan/tdd.t::test_injection_commit_accepted_while_refining` -> commit is accepted and working tree clean
+- `t/verb/plan/tdd.t::test_freeze_refuses_empty_tdd_sections` -> freeze refuses when sections are empty
+- `t/verb/plan/tdd.t::test_freeze_refuses_mismatch` -> freeze refuses correspondence mismatch
+- `t/verb/plan/tdd.t::test_freeze_tolerates_unwritten_matching_tests` -> freeze tolerates unwritten declared test files on disk
+- `t/verb/plan/tdd.t::test_done_refuses_unticked_tests` -> done refuses when unticked test assertions remain
+- `t/verb/plan/tdd.t::test_done_refuses_missing_test_file_on_disk` -> done refuses when declared test file is missing from disk
+- `t/verb/plan/tdd.t::test_done_refuses_untracked_test_file` -> done refuses when declared test file is not tracked in Git
+- `t/verb/plan/tdd.t::test_done_succeeds_and_records_ledger_badge` -> done succeeds when all tests verified and records tdd (N/N)
+- `t/verb/plan/status.t::test_overview_buckets_by_status` -> each lane counts the plans carrying its Status
+- `t/verb/plan/status.t::test_single_plan_lists_targets` -> a plan's detail lists its Target Files and no blockquote prose
+- `t/verb/plan/status.t::test_refuses_unknown_plan` -> an unresolvable `id`: exit 1
+- `t/verb/plan/status.t::test_plan_status_lists_requests` -> a group's detail lists its ledger's requests with their states, and its decisions; a plan's detail lists its deviations (P-130)
+- `t/verb/plan/freeze.t::test_freezes_and_commits` -> status, changelog line and one commit
+- `t/verb/plan/freeze.t::test_refuses_unresolved_questions` -> an unchecked §5 item: exit 1, plan unchanged
+- `t/verb/plan/freeze.t::test_refuses_without_target_files` -> an empty Target Files section: exit 1, plan unchanged
+- `t/verb/plan/freeze.t::test_refuses_unknown_plan` -> an unresolvable `id`: exit 1
+- `t/verb/plan/freeze.t::test_refuses_non_incubator_plan` -> freezing a `🔷 Frozen` plan again: exit 1, plan unchanged (#89)
+- `t/verb/plan/freeze.t::test_commit_failure_is_loud` -> a refusing `.plans` hook: freeze exits non-zero and says why (#81)
+- `t/verb/plan/freeze.t::test_human_freeze_commits_in_lax` -> lax, no identity: the freeze commit lands (#81)
+- `t/verb/plan/freeze.t::test_freeze_refuses_bad_changelog_declaration` -> missing, malformed or over-long `**Changelog:**` field refuses freeze
+- `t/verb/plan/freeze.t::test_freeze_accepts_valid_changelog_declaration` -> a valid declaration freezes
+- `t/verb/plan/freeze.t::test_refuses_plan_out_of_order` -> a plan out of the block order (a default section carrying another's number): exit 1 naming the section, plan unchanged (P-163)
+- `t/verb/plan/freeze.t::test_refuses_uncommitted_plan_edits` -> uncommitted plan edits: exit 1, nothing committed (#107)
+- `t/verb/plan/freeze.t::test_group_freeze_refuses_missing_architecture_section` -> a group plan without the section: exit 1; with `No changes.`: frozen (P-64)
+- `t/verb/plan/start.t::test_activates_frozen_plan` -> status, buffer and one commit
+- `t/verb/plan/start.t::test_refuses_unfrozen_plan` -> a `🟣 Under Review` plan: exit 1, plan unchanged
+- `t/verb/plan/start.t::test_refuses_shared_target` -> a Target File shared with an in-flight plan: exit 1
+- `t/verb/plan/start.t::test_records_base_sha_and_branch` -> start fills `* **Base:**` with the worktree's `HEAD` and branch
+- `t/verb/plan/start.t::test_refuses_from_planning_worktree` -> start run inside `.plans/`: exit 1, no buffer bound, plan unchanged
+- `t/verb/plan/start.t::test_restart_keeps_first_base` -> re-running start on a `⚡` plan leaves Base unchanged
+- `t/verb/plan/start.t::test_refuses_plan_bound_in_other_worktree` -> start on a plan bound elsewhere: exit 1, plan and buffer unchanged
+- `t/verb/plan/start.t::test_refuses_target_with_pending_fix` -> a Target File in a queued Plan Blocker: exit 1, nothing changed (P-58)
+- `t/verb/plan/start.t::test_starts_once_blocker_promoted_shared_docs_never_gate` -> a promoted blocker no longer gates; a queued blocker on a shared doc never does (P-58)
+- `t/verb/plan/start.t::test_restart_of_started_plan_not_gated_by_blocker` -> a started plan sent back to Refining and re-frozen starts despite a blocker on its file (#103)
+- `t/verb/plan/start.t::test_shared_docs_do_not_block_start` -> a second plan sharing only shared docs with an active plan starts, with a `Shared Doc` notice (P-48)
+- `t/verb/plan/start.t::test_shared_code_file_still_blocks_start` -> a plan sharing a code file with an active plan: exit 1 at the Activation Gate, naming the file (P-48)
+- `t/verb/plan/start.t::test_worktree_start_creates_branch_links_and_records` -> templated branch from develop without upstream, four relative links and excludes, clean status, bound there only, Worktree and Base recorded (P-54)
+- `t/verb/plan/start.t::test_worktree_start_refuses_existing_branch_or_path` -> existing branch or path: exit 1, nothing changed (P-54)
+- `t/verb/plan/start.t::test_worktree_start_dirty_primary_only_notice` -> a dirty primary only prints a notice (P-54)
+- `t/verb/plan/start.t::test_worktree_tokens_override_templates` -> `worktree`/`branch` tokens win, also with the config `off` (P-54)
+- `t/verb/plan/start.t::test_worktree_off_changes_nothing` -> with `off` and no token, start is unchanged (P-54)
+- `t/verb/plan/start.t::test_worktree_on_start_rename_is_recorded` -> an `on-start` hook that renames the branch and moves the worktree is reflected in the record and output (P-54)
+- `t/verb/plan/start.t::test_worktree_failing_on_start_rolls_back` -> a refusing `on-start` leaves no worktree, branch, commit or plan change; prior uncommitted plan edits kept (P-54)
+- `t/verb/plan/start.t::test_worktree_failing_link_or_commit_rolls_back` -> a link that cannot be made, or a failing start commit, rolls back the same way (P-54)
+- `t/verb/plan/start.t::test_worktree_session_runs_detached_with_placeholders` -> `aapp.planSession` runs in the background with quoted placeholders and the environment (P-54)
+- `t/verb/plan/start.t::test_worktree_session_failure_only_warns` -> a session command that cannot launch warns; the start stands (P-54)
+- `t/verb/plan/start.t::test_worktree_base_remote_only_no_track` -> a remote-only development branch is the base; the plan branch tracks nothing (P-54)
+- `t/verb/plan/start.t::test_worktree_base_falls_back_to_default_branch` -> no `aapp.devBranch` candidate: the default branch is the base (P-54)
+- `t/verb/plan/start.t::test_worktree_refuses_without_base_branch` -> no candidate and no default branch: exit 1, plan unchanged (P-54)
+- `t/verb/plan/start.t::test_group_start_cuts_feature_branch_from_parent` -> the feature branch at the development branch, or at `base <branch>`; Base names the parent; no worktree for the group, none bound in the main checkout (P-64, P-130)
+- `t/verb/plan/start.t::test_group_start_refuses_missing_branch` -> `base` naming no branch: exit 1, nothing created (P-64)
+- `t/verb/plan/start.t::test_member_start_branches_from_feature_branch` -> a member's plain `start` branches from the group's feature branch (P-64)
+- `t/verb/plan/start.t::test_member_start_refuses_unstarted_group` -> a member of an unstarted group: exit 1, nothing changed (P-64)
+- `t/verb/plan/start.t::test_groups_do_not_nest` -> a group started from another group's feature branch, or a group plan joining a group: refused (P-64)
+- `t/verb/plan/start.t::test_group_start_provisions_no_worktree` -> the group's start makes no worktree and no amendments member; the group plan carries `## 📋 Amendments Ledger` (P-130)
+- `t/verb/plan/start.t::test_member_start_points_at_group_guide` -> a member's start names the whole group plan (§1 Goal, §2 Shared Decisions, ## Architecture & Codemap) to read (P-101, P-133)
+- `t/verb/plan/freeze-start.t::test_freezes_and_activates` -> status, buffer and one commit
+- `t/verb/plan/freeze-start.t::test_refuses_unresolved_questions` -> an unchecked §5 item: exit 1, plan unchanged, buffer untouched
+- `t/verb/plan/freeze-start.t::test_refuses_non_incubator_plan` -> a plan already `⚡ In Development`: exit 1, plan unchanged (#89)
+- `t/verb/plan/freeze-start.t::test_records_base_sha_and_branch` -> freeze-start fills Base the same way
+- `t/verb/plan/freeze-start.t::test_refuses_target_with_pending_fix` -> a Target File in a queued Plan Blocker: exit 1, plan unchanged (P-58)
+- `t/verb/plan/freeze-start.t::test_worktree_freeze_start_creates_and_records` -> with `on`, the worktree and links are created, Worktree and Base (develop) recorded, the plan bound there (P-54)
+- `t/verb/plan/freeze-start.t::test_refuses_uncommitted_plan_edits` -> uncommitted plan edits: exit 1, nothing committed (#107)
+- `t/verb/plan/done.t::test_archives_and_commits` -> move, `✅ Done`, buffer cleared, one commit
+- `t/verb/plan/done.t::test_ledger_row_populated` -> the row carries the header's Target Issue and a non-empty Impact Summary (D2)
+- `t/verb/plan/done.t::test_refuses_unknown_plan` -> an unresolvable `id`: exit 1, nothing moves
+- `t/verb/plan/done.t::test_refuses_plan_not_in_development` -> a `🟣 Under Review` plan: exit 1, nothing moves (#89)
+- `t/verb/plan/done.t::test_matrix_row_removed_exactly` -> archiving `P-3` leaves `P-30` untouched (#88)
+- `t/verb/plan/done.t::test_ledger_uses_recorded_commit` -> an unrelated later commit is not recorded; the ledger takes the last recorded SHA
+- `t/verb/plan/done.t::test_refuses_empty_commit_list` -> no recorded commits: exit 1, candidates and the repair command printed, nothing moves
+- `t/verb/plan/done.t::test_refuses_unreachable_commit` -> a recorded SHA amended away: exit 1 naming it, although the object still exists
+- `t/verb/plan/done.t::test_accepts_commit_on_deleted_branch` -> recorded branch deleted, SHA contained by another branch: accepted
+- `t/verb/plan/done.t::test_detached_commit_needs_a_branch` -> a `(detached)` SHA no branch contains: exit 1; once a branch contains it: accepted
+- `t/verb/plan/done.t::test_commit_takes_only_its_paths` -> the archive commit contains only the move and ledger
+- `t/verb/plan/done.t::test_pre_done_veto_blocks_archive` -> a `pre-done` handler exiting non-zero: `done` exits 1, nothing moves; payload carries recorded commits
+- `t/verb/plan/done.t::test_done_repairs_issue_links` -> another open issue linking the plan points at `done/` after `aapp done`, in the archive commit (P-50)
+- `t/verb/plan/done.t::test_failed_archive_commit_restores_and_retry_archives` -> a failing archive commit leaves plan, ledgers and the plans index as before; a retry archives (#121)
+- `t/verb/plan/done.t::test_done_closes_the_requests` -> a member's `done` (ff): its own amendment `closed · landed` with its commit and recorded in its archived plan (not in `Commits:`), the one landed for the group closed with its hash, an unused approval `closed · unused`, a pending one `closed · withdrawn` (P-129)
+- `t/verb/plan/done.t::test_done_records_own_amendment_in_the_squash` -> with `integrate squash` the member's own amendment is recorded with the squash commit (P-129)
+- `t/verb/plan/done.t::test_done_refuses_dirty_plan_worktree` -> uncommitted changes in the plan's worktree: exit 1, nothing moves (P-54)
+- `t/verb/plan/done.t::test_done_from_primary_clears_holding_buffer_and_advises` -> run from the primary: the worktree's buffer is cleared, the worktree kept, removal and branch-deletion advice printed (P-54)
+- `t/verb/plan/done.t::test_done_from_plan_worktree_archives` -> `done` run inside the plan worktree archives (P-54)
+- `t/verb/plan/done.t::test_done_finds_test_files_in_plan_worktree` -> a TDD plan with a worktree, `done` from the primary: its required test files are found in the worktree (#119)
+- `t/verb/plan/done.t::test_pre_done_payload_names_plan_worktree` -> the `pre-done` payload's `worktree` is the plan worktree; the test gate runs its command there (P-60)
+- `t/verb/plan/done.t::test_pre_done_payload_worktree_empty_in_single_checkout` -> no worktree: `worktree` is empty; the test gate runs in the repository root (P-60)
+- `t/verb/plan/done.t::test_recorded_commit_is_on_parent` -> squash setup: the plan's ledger line and its `Commits:` name the commit at the tip of the parent (P-84)
+- `t/verb/plan/done.t::test_one_commit_fast_forwarded` -> the parent gains exactly one commit, with the squash message; the plan branch and worktree are gone (P-84)
+- `t/verb/plan/done.t::test_issue_row_names_parent_commit` -> the archived row of the issue the plan closes names a commit on the parent (P-84)
+- `t/verb/plan/done.t::test_provider_gets_parent_commit` -> `issue.close` carries that same commit (P-84)
+- `t/verb/plan/done.t::test_waiting_plan_is_unblocked` -> a plan blocked on the closed issue is unblocked by the `done` (P-84)
+- `t/verb/plan/done.t::test_attribution_is_the_last_commit` -> the squashed commit carries the trailers of the plan's last commit, not the runner's; none when that commit has none (P-84)
+- `t/verb/plan/done.t::test_notes_follow_the_squash` -> `notes` attribution: the squashed commit has the last commit's `refs/notes/ai` note and every replaced commit's `refs/notes/commits` note (#149)
+- `t/verb/plan/done.t::test_failed_squash_restores_branch` -> a commit that cannot be made: exit 1, the plan branch at its former tip, nothing archived (P-84)
+- `t/verb/plan/done.t::test_ff_mode_keeps_every_commit` -> `ff`: a plan that closes no issue lands with every commit and SHA (P-84)
+- `t/verb/plan/done.t::test_issue_plan_squashed_in_ff_mode` -> `ff`: a plan made for an issue lands as one commit, which the issue's archived row names (P-84)
+- `t/verb/plan/done.t::test_issue_plan_needs_both_sides` -> a `Target Issue` the ledger does not link to the plan: not squashed in `ff` (P-84)
+- `t/verb/plan/done.t::test_issue_plan_squashed_under_manual` -> `manual`: a plan made for an issue is archived with one commit on its kept branch, which the records name (P-84)
+- `t/verb/plan/done.t::test_later_integration_corrects_records` -> `done <id> integrate squash` on an archived plan squashes, fast-forwards and corrects the plan's ledger line, its `Commits:` and the issue's archived row in one commit on the plans branch (P-84)
+- `t/verb/plan/done.t::test_issue_plan_gets_its_own_branch` -> `aapp.planWorktrees off`: `freeze-start` of a plan made for an issue creates its branch and worktree and names the path; another plan gets none (P-84)
+- `t/verb/plan/done.t::test_refine_closes_lists_the_issue` -> `plan closes add <plan> <num>` writes `Also Closes: #<num>` in a commit holding only the plan; a second issue is appended (P-86)
+- `t/verb/plan/done.t::test_refine_closes_refusals` -> an unknown or archived issue and the plan's own Target Issue are refused, the plan unchanged; an issue already listed commits nothing (P-86)
+- `t/verb/plan/done.t::test_refine_closes_remove` -> `remove` takes the issue off, the line goes with the last one; an issue not listed is refused (P-86)
+- `t/verb/plan/done.t::test_listed_row_is_untouched` -> the listed issue's row keeps its status and link (P-86)
+- `t/verb/plan/done.t::test_done_archives_listed_issues` -> `done` archives each listed issue with the plan's recorded commit and a summary linking the plan, in the plan's archive commit (P-86)
+- `t/verb/plan/done.t::test_done_unblocks_and_notifies` -> a plan blocked on a listed issue resumes; `issue.close` is sent for each listed issue with that commit (P-86)
+- `t/verb/plan/done.t::test_plan_not_squashed_for_listed_issue` -> `ff`: a plan with listed issues lands with every commit and SHA (P-86)
+- `t/verb/plan/done.t::test_already_archived_is_skipped` -> a listed issue closed meanwhile is skipped with a line; `done` completes (P-86)
+- `t/verb/plan/done.t::test_issue_on_another_branch_stays_open` -> a listed issue whose branch does not get the commit stays open with a line naming the branch (P-86)

@@ -20,7 +20,7 @@ Run: `aapp test integrate`
 - `t/core/integrate.t::test_group_done_commits_nothing_before_every_check_passed` -> a gate veto or a refused docs commit leaves no commit and a clean worktree; the next run lands it
 - `t/core/integrate.t::test_auto_rebase_setting_refuses_or_rebases` -> a plan behind its parent is refused with `aapp.autoRebase false` and rebased and integrated with `true`
 - `t/core/integrate.t::test_auto_rebase_conflict_aborts_cleanly` -> an automated rebase that conflicts aborts, leaving the worktree clean and the plan open
-- `t/core/integrate.t::test_named_lock_acquire_and_release` -> `aapp_lock_acquire` creates the named lock with its PID and `aapp_lock_release` removes it
+- `t/core/integrate.t::test_named_lock_acquire_and_release` -> `AAPP::Paths::lock_acquire` creates the named lock with its PID and `AAPP::Paths::lock_release` removes it
 - `t/core/integrate.t::test_named_lock_reentrancy` -> the holder may acquire its lock again
 - `t/core/integrate.t::test_named_lock_stale_pid_takeover` -> a lock held by a dead PID is taken over, with a notice
 - `t/core/integrate.t::test_concurrent_integrations_different_parents_proceed` -> a lock on one parent does not hold up integration into another

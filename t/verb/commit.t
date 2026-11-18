@@ -506,7 +506,7 @@ sub test_mini_plan_commit_refuses_changelog_after_first_commit
     my ( undef, $before ) = AAPP::Git::Refs::rev('HEAD');
     my $r = $self->verb_call( { config => { 'aapp.commitMode' => 'microcommits' } }, 'commit', 'fix: second', 'changelog', 'extra' );
     $self->true_or_die( $r->{exit} != 0, 'changelog after first commit refused' );
-    $self->match_or_die( $r->{out} . $r->{err}, qr/aapp refine/, 'points at aapp refine' );
+    $self->match_or_die( $r->{out} . $r->{err}, qr/aapp plan commit/, 'points at aapp plan commit' );
     my ( undef, $after ) = AAPP::Git::Refs::rev('HEAD');
     $self->eq_or_die( $after, $before, 'nothing committed after refusal' );
     return 1;

@@ -374,7 +374,7 @@ sub changelog_check
     my ( $section, $text ) = AAPP::State::plan_changelog_decl($pf);
     if ( !defined $section ) {
         AAPP::Logger::print_msg( 'ERROR', "[$label] Plan has no valid '* **Changelog:** <Added|Changed|Fixed>: <text>' header line." );
-        AAPP::Logger::print_msg( 'ERROR', "   Declare the plan's single CHANGELOG.md entry, then commit it with 'aapp refine'." );
+        AAPP::Logger::print_msg( 'ERROR', "   Declare the plan's single CHANGELOG.md entry, then commit it with 'aapp plan commit'." );
         return RETURN_FAIL;
     }
     my $bullet = changelog_bullet( $text, AAPP::State::plan_id($pf) // 'P-?' );
@@ -1182,7 +1182,7 @@ sub owner_check
         return RETURN_OK;
     }
     AAPP::Logger::print_msg( 'ERROR', "[Plan] $pid is in development; only $owner amends it." );
-    AAPP::Logger::print_msg( 'ERROR', "   Do not change it from here: tell the developer, log what you found ('aapp issue log'), or add a line to pickup.md ('aapp refine pickup')." );
+    AAPP::Logger::print_msg( 'ERROR', "   Do not change it from here: tell the developer, log what you found ('aapp issue log'), or add a line to pickup.md ('aapp pickup commit')." );
     return RETURN_FAIL;
 }
 
@@ -2638,7 +2638,7 @@ sub issues_follow_branch
     require AAPP::CommitEngine;
     my ( $rc, @ids ) = AAPP::Issue::issue_move_branch( $old, $parent );
     if ( $rc != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'WARN', "[Issues] Could not retarget the issues of '$old'; set them with 'aapp refine issues \"<msg>\" branch <num> $parent'." );
+        AAPP::Logger::print_msg( 'WARN', "[Issues] Could not retarget the issues of '$old'; set them with 'aapp issue branch <num> $parent'." );
         return RETURN_OK;
     }
     if ( !@ids ) {
@@ -2647,7 +2647,7 @@ sub issues_follow_branch
     my $moved = join( ' ', map {"#$_"} @ids );
     my @paths = AAPP::State::ledger_commit_paths('issues');
     if ( @paths && AAPP::CommitEngine::plans_commit( 'issue(branch): retarget issues of a removed branch', @paths ) != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'WARN', "[Issues] $moved now target '$parent' in ISSUES.md, uncommitted; commit with 'aapp refine issues \"<msg>\"'." );
+        AAPP::Logger::print_msg( 'WARN', "[Issues] $moved now target '$parent' in ISSUES.md, uncommitted; commit with 'aapp issue commit \"<msg>\"'." );
         return RETURN_OK;
     }
     AAPP::Logger::print_msg( 'NOTICE', "🐛 [Issues] $moved targeted '$old', which is removed; now '$parent'." );

@@ -94,7 +94,7 @@ sub group_docs_apply
             push @bad, "$key: '$h' is no longer in the file; update the plan's section and clear its base line.";
         }
         if ( $base eq '' ) {
-            push @bad, "$key: '$h' has no base line; run 'aapp refine' on the group first.";
+            push @bad, "$key: '$h' has no base line; run 'aapp plan commit' on the group first.";
         }
     }
     if (@bad) {

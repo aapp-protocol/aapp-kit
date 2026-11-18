@@ -8,7 +8,7 @@ use 5.026;
 use AAPP::Doc::Plan ();
 use AAPP::Tests     ();
 
-# Each test_<name> sub is described by its line in lib/docs/verbs/freeze-start.md. Run alone: perl -Ilib t/verb/plan/freeze-start.t
+# Each test_<name> sub is described by its line in lib/docs/verbs/plan.md. Run alone: perl -Ilib t/verb/plan/freeze-start.t
 # Checks only: each reads the snapshot of A049 (t/actions/E2.pm; inventory .plans/pickup/salvage/freeze-start.md).
 
 our %NEEDS = map { ( $_ => ['A049'] ) } qw(test_freezes_and_activates test_refuses_unresolved_questions test_refuses_non_incubator_plan
@@ -106,7 +106,7 @@ sub test_refuses_uncommitted_plan_edits
     my $f = facts( $self, 'uncommitted' );
     my $r = call( $self, 'uncommitted' );
     $self->eq_or_die( $r->{exit}, 1, 'exit' );
-    $self->true_or_die( $r->{all} =~ /aapp (?:refine|plan commit)/, 'names the commit verb', $r->{all} );
+    $self->true_or_die( $r->{all} =~ /aapp plan commit/, 'names the commit verb', $r->{all} );
     $self->true_or_die( $f->{same},      'the plan unchanged' );
     $self->true_or_die( $f->{head_same}, 'nothing committed' );
     $self->eq_or_die( $f->{status}, '🟣 Under Review', 'still under review' );

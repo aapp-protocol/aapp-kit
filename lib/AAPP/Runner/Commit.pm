@@ -155,14 +155,14 @@ sub changelog_token
     my ($c) = @_;
     my ( $pf, $pid, $text ) = @{$c}{qw(pf pid changelog)};
     if ( $pid !~ /^#/ ) {
-        return $text eq '' ? RETURN_OK : refuse("'changelog' is for issue fixes; $pid declares its entry in its '* **Changelog:**' line ('aapp refine').");
+        return $text eq '' ? RETURN_OK : refuse("'changelog' is for issue fixes; $pid declares its entry in its '* **Changelog:**' line ('aapp plan commit').");
     }
     my ($section) = AAPP::State::plan_changelog_decl($pf);
     if ( defined $section ) {
         if ( $text ne '' && !AAPP::State::plan_commits($pf) ) {
             return AAPP::Plan::write_plan_field( $pf, 'Changelog', "Fixed: $text" ) == RETURN_OK ? RETURN_OK : RETURN_FAIL;
         }
-        return $text eq '' ? RETURN_OK : refuse("$pid already has its changelog entry; reword its '* **Changelog:**' line with 'aapp refine'.");
+        return $text eq '' ? RETURN_OK : refuse("$pid already has its changelog entry; reword its '* **Changelog:**' line with 'aapp plan commit'.");
     }
     if ( $text ne '' ) {
         return AAPP::Plan::write_plan_field( $pf, 'Changelog', "Fixed: $text" ) == RETURN_OK ? RETURN_OK : RETURN_FAIL;
@@ -409,7 +409,7 @@ sub changelog_sync
     my $cl = ( $root // AAPP::Paths::resolve()->{root} // '.' ) . '/CHANGELOG.md';
     my ( $section, $text ) = AAPP::State::plan_changelog_decl($pf);
     if ( !defined $section ) {
-        print "ℹ️  [Commit] $pid declares no '**Changelog:**' entry; CHANGELOG.md is left to you (declare it with 'aapp refine').\n";
+        print "ℹ️  [Commit] $pid declares no '**Changelog:**' entry; CHANGELOG.md is left to you (declare it with 'aapp plan commit').\n";
         return ( RETURN_OK, 0 );
     }
     if ( !-f $cl ) {

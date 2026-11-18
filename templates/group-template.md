@@ -10,7 +10,7 @@
 * **Members:** none
 * **Commits:** none
 <!-- A group plan writes no code. `aapp start <group> [base <branch>]` cuts `feature/<slug>` from the parent
-     branch; members are planned with `aapp draft <slug> group P-XX` (or `aapp refine <id> group P-XX`) and
+     branch; members are planned with `aapp draft <slug> group P-XX` (or `aapp plan join <id> P-XX`) and
      start from the feature branch. `aapp done <group>` refuses while a member is open, applies the sections
      below, runs the pre-done gate on the feature branch and merges it into the parent. -->
 
@@ -28,7 +28,7 @@
 *Which members can run in parallel and which wait for others. Membership itself is the `* **Members:**` line, written by the verbs. What development finds outside a member's Target Files goes through the group's `## 📋 Amendments Ledger` (`aapp plan amend group <id> …`).*
 
 ## Architecture & Codemap
-*Every changed section of `ARCHITECTURE.md` and `.agents/CODEMAP.md`, written out whole in a ```` fence, under the exact heading it has (or will have) in the file. Members do not edit these files; read the sections here as the target architecture. At the group's `done` a section replaces the file's section with the same heading, or is added at the end. `aapp refine` records a base line above each fence: `done` refuses a section the file changed meanwhile. Write `No changes.` under a file that keeps its content.*
+*Every changed section of `ARCHITECTURE.md` and `.agents/CODEMAP.md`, written out whole in a ```` fence, under the exact heading it has (or will have) in the file. Members do not edit these files; read the sections here as the target architecture. At the group's `done` a section replaces the file's section with the same heading, or is added at the end. `aapp plan commit` records a base line above each fence: `done` refuses a section the file changed meanwhile. Write `No changes.` under a file that keeps its content.*
 
 ### ARCHITECTURE.md
 No changes.

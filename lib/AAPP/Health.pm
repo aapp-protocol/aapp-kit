@@ -666,7 +666,7 @@ sub check_fix_cells
 }
 
 # Usage     : my $n = check_ledger_issues($issues_file, $archive_file, $roadmap_file)
-# Purpose   : Everything 'aapp refine issues' requires before it commits a hand-made ledger edit.
+# Purpose   : Everything 'aapp issue commit' requires before it commits a hand-made ledger edit.
 # Returns   : The number of checks that found problems.
 sub check_ledger_issues
 {

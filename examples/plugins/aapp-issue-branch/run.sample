@@ -28,7 +28,7 @@
 #   close`, only for an issue whose row names no branch. A failure, a timeout
 #   or an answer without a branch refuses the fix: AAPP never falls back to the
 #   development branch because this plugin broke. A person gets past it with
-#   `aapp refine issues "<msg>" branch <num> <name>`.
+#   `aapp issue branch <num> <name>`.
 #
 # THIS SAMPLE
 #   Reads `branches` beside it: one `<path prefix><TAB><branch>` per line, `#`

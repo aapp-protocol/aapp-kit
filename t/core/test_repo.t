@@ -16,7 +16,7 @@ use AAPP::TestRepo ();
 # Each test_<name> sub is described by its line in lib/docs/core/test_repo.md. Run alone: prove -l t/core/test_repo.t
 
 # The prepared repository takes longer to build than a test's default watchdog allows.
-our %TIMEOUT = map { ( $_ => 120 ) } qw(test_matrix_in_sync_and_plans_committed);
+our %TIMEOUT = map { ( $_ => 120 ) } qw(test_plans_queue_empty_and_plans_committed);
 
 # Usage     : fixture($self)
 # Purpose   : The prepared repository, built once under the fixture folder.
@@ -137,7 +137,7 @@ sub test_seeds_issues_and_queue
     return 1;
 }
 
-sub test_matrix_in_sync_and_plans_committed
+sub test_plans_queue_empty_and_plans_committed
 {
     my ($self) = @_;
     # No board is seeded: the plans queue, where there is one, holds no plan (the schema queues none).

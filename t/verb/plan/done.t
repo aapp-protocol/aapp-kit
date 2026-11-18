@@ -8,7 +8,7 @@ use 5.026;
 use AAPP::Doc::Plan ();
 use AAPP::Tests     ();
 
-# Each test_<name> sub is described by its line in lib/docs/verbs/done.md. Run alone: perl -Ilib t/verb/plan/done.t
+# Each test_<name> sub is described by its line in lib/docs/verbs/plan.md. Run alone: perl -Ilib t/verb/plan/done.t
 # Checks only: each reads the snapshot of its action (t/actions/E6.pm; inventory .plans/pickup/salvage/done.md).
 
 our %NEEDS = (

@@ -191,8 +191,7 @@ sub seed_plans_and_issues
     AAPP::Tests::write_text( '.plans/ISSUES.md', issues_text( AAPP::Tests::read_text('.plans/ISSUES.md'), $day, \%file, @issues ) );
     AAPP::Tests::write_text( '.plans/done/000-issues-archive.md', archive_text( AAPP::Tests::read_text('.plans/done/000-issues-archive.md'), $day, $c0 ) );
     AAPP::Tests::write_text( '.plans/issues_road_map.md', roadmap_text( AAPP::Tests::read_text('.plans/issues_road_map.md'), $day, @issues ) );
-    # No board: the plans queue, holding no plan (the schema queues none).
-    unlink('.plans/state_matrix.md');
+    # The plans queue, holding no plan (the schema queues none).
     File::Copy::copy( "$kit/plans_road_map.md", '.plans/plans_road_map.md' ) or die "seed: cannot copy the plans queue: $!\n";
     $t->git_or_die( 'seed: stage plans', AAPP::Git::Index::stage( [], { all => 1, dir => '.plans' } ) );
     $t->git_or_die( 'seed: commit plans', AAPP::Git::Index::commit( 'seed: plans and issues of the prepared repository', { dir => '.plans', id => 0 } ) );
@@ -288,7 +287,7 @@ sub no_open_question
 
 # Usage     : group_docs($doc, 'Seed K 56')
 # Purpose   : Writes a new section under each file of a group's Architecture & Codemap section
-#             ('## <title> Architecture', '## <title> Codemap'), with the base line 'aapp refine' stamps
+#             ('## <title> Architecture', '## <title> Codemap'), with the base line 'aapp plan commit' stamps
 #             on a section the file does not have yet.
 # Returns   : 1; dies when the template has no 'No changes.' under a file.
 sub group_docs

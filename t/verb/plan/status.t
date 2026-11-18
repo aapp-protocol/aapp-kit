@@ -7,7 +7,7 @@ use 5.026;
 
 use AAPP::Tests ();
 
-# Each test_<name> sub is described by its line in lib/docs/verbs/plan-status.md. Run alone: perl -Ilib t/verb/plan/status.t
+# Each test_<name> sub is described by its line in lib/docs/verbs/plan.md. Run alone: perl -Ilib t/verb/plan/status.t
 # Checks only: each reads the snapshot of A002 (t/actions/E0.pm; inventory .plans/pickup/salvage/plan-status.md).
 
 our %NEEDS = map { ( $_ => ['A002'] ) } qw(test_overview_buckets_by_status test_single_plan_lists_targets test_refuses_unknown_plan

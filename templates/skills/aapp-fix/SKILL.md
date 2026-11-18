@@ -68,7 +68,7 @@ When it refuses because the issue's branch is checked out somewhere with uncommi
   ```
 
 ### Fail Closed
-If any command exits non-zero, **STOP** and explain its diagnostic. **Do NOT edit the mini plan, `ISSUES.md`, `issues_road_map.md` or the state matrix by hand**, and do not commit on the plans worktree.
+If any command exits non-zero, **STOP** and explain its diagnostic. **Do NOT edit the mini plan, `ISSUES.md` or `issues_road_map.md` by hand**, and do not commit on the plans worktree.
 
 ---
 *Canonical Specification: Refer to `.agents/AGENTS.md` for full protocol governance.*

@@ -11,7 +11,7 @@ use AAPP::Tests ();
 # Checks only: each reads the snapshot of its action (t/actions/E6.pm; inventory .plans/pickup/salvage/abort.md).
 
 our %NEEDS = (
-    ( map { ( $_ => ['A120'] ) } qw(test_abort_draft_moves_to_aborted_and_cleans_matrix test_abort_writes_ledger_row test_abort_frozen_plan
+    ( map { ( $_ => ['A120'] ) } qw(test_abort_draft_moves_to_aborted test_abort_writes_ledger_row test_abort_frozen_plan
           test_abort_refuses_archived_plan test_abort_refuses_mini_plan test_abort_single_checkout_keeps_commits test_abort_clears_buffers
           test_abort_target_issue_incubated_with_aborted_link test_abort_relinks_other_issue_rows test_abort_blocked_plan_drops_stash_record
           test_abort_dispatches_post_abort) ),
@@ -66,7 +66,7 @@ sub refused
     return 1;
 }
 
-sub test_abort_draft_moves_to_aborted_and_cleans_matrix
+sub test_abort_draft_moves_to_aborted
 {
     my ($self) = @_;
     my $c = case( $self, 'A120', 'draft' );
