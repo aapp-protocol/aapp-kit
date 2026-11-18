@@ -44,7 +44,6 @@ my $LEVEL_RE  = join( '|', map { quotemeta } @QUEUE_LEVELS );
 my $ID_BODY      = qr/(?:[0-9]+|[A-Z][A-Z0-9]*-[0-9]+)/;
 my $REF_LOOSE    = qr/(?:(?:#|ISSUE-)?[0-9]+|#$ID_BODY)/;
 my $ROW_RE       = qr/^\s*\|\s*`?#$ID_BODY/;
-my $RESOLVED_ROW = qr/^\s*\|\s*`?$REF_LOOSE`?.*(?:✅|[Rr]esolved)/;
 my $ROADMAP_OPEN = qr/^\s*(?:[0-9]+\.|-\s*\[[ ]?\]|\*)\s*`?$REF_LOOSE/;
 my $CHECKBOX     = qr/^\s*-\s*\[[ ]?\]\s*/;
 
@@ -1327,16 +1326,36 @@ sub ledger_rows
     return @rows;
 }
 
-# Usage     : my @lines = ledger_resolved_rows()
-# Purpose   : Rows left in the active ledger although marked resolved (they belong in the archive).
-# Returns   : List of lines.
+# Usage     : my $slug = row_status($line, $file)
+# Purpose   : The issue status slug of an active ledger row from its Status cell, by name.
+# Returns   : Status slug, or undef when the Status cell names no active issue status; dies if Status column is missing.
+sub row_status
+{
+    my ( $line, $file, $col ) = @_;
+    if ( !defined $col ) {
+        $col = ledger_column( $file, 'Status' );
+        die "AAPP: $file has no 'Status' column\n" if !defined $col;
+    }
+    my @cells = split_row($line);
+    return AAPP::Config::issue_state_for_cell( $cells[$col] );
+}
+
+# Usage     : my @lines = ledger_resolved_rows([$file])
+# Purpose   : Rows left in the active ledger whose Status cell names no active status (they belong in the archive).
+# Returns   : List of lines; dies if the ledger has no 'Status' column.
 sub ledger_resolved_rows
 {
-    my $file = ledger_path('issues');
+    my ($file) = @_;
+    $file //= ledger_path('issues');
     if ( !defined $file || !-f $file ) {
         return ();
     }
-    return grep { $_ =~ $RESOLVED_ROW } @{ file_lines($file) // [] };
+    my $lines = file_lines($file) // [];
+    my @rows  = grep { $_ =~ $ROW_RE } @{$lines};
+    return () if !@rows && !grep { /^\s*\|\s*#\s*\|/ } @{$lines};
+    my $col = ledger_column( $file, 'Status' );
+    die "AAPP: $file has no 'Status' column\n" if !defined $col;
+    return grep { !defined row_status( $_, $file, $col ) } @rows;
 }
 
 # Usage     : my @ids = ledger_ids('archive')
@@ -1544,8 +1563,28 @@ sub ledger_commit_paths
 # The work queue: issues_road_map.md
 # ------------------------------------------------------------------------------
 
+# Usage     : my $done = queue_line_done($line)
+# Purpose   : True when a work-queue line carries a ticked checkbox ('- [x]' or '- [X]').
+# Returns   : 1 or 0.
+sub queue_line_done
+{
+    my ($line) = @_;
+    return 0 if !defined $line;
+    my $i   = 0;
+    my $len = length($line);
+    while ( $i < $len && ( substr( $line, $i, 1 ) eq ' ' || substr( $line, $i, 1 ) eq "\t" ) ) {
+        $i++;
+    }
+    return 0 if $i + 5 > $len;
+    my $prefix = substr( $line, $i, 5 );
+    return 0 if $prefix ne '- [x]' && $prefix ne '- [X]';
+    return 1 if $i + 5 == $len;
+    my $next = substr( $line, $i + 5, 1 );
+    return ( $next eq ' ' || $next eq "\t" ) ? 1 : 0;
+}
+
 # Usage     : my @lines = roadmap_entries($cap)
-# Purpose   : The road map's open lines in file order (placeholder and resolved lines left out), at most $cap.
+# Purpose   : The road map's open lines in file order (placeholder and ticked lines left out), at most $cap.
 # Returns   : List of lines.
 sub roadmap_entries
 {
@@ -1554,7 +1593,7 @@ sub roadmap_entries
     if ( !defined $file || !-f $file ) {
         return ();
     }
-    my @open = grep { $_ =~ $ROADMAP_OPEN && index( $_, '[Feature or Problem Title]' ) < 0 && $_ !~ /✅|[Rr]esolved|DONE/ }
+    my @open = grep { $_ =~ $ROADMAP_OPEN && index( $_, '[Feature or Problem Title]' ) < 0 && !queue_line_done($_) }
         @{ file_lines($file) // [] };
     if ( defined $cap && $cap ne '' && @open > $cap ) {
         @open = @open[ 0 .. $cap - 1 ];

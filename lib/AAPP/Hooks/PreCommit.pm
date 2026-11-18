@@ -860,14 +860,12 @@ sub run
 
     # Issue roadmap & ledger hygiene
     my $roadmap_file = AAPP::State::ledger_path( 'roadmap', $repo_root );
-    my $ROADMAP_RESOLVED_RE = qr{^[ \t]*(?:[0-9]+\.|-[ \t]*\[[ xX]?\]|\*)[ \t]*`?(?:(?:#|ISSUE-)?[0-9]+|#(?:[0-9]+|[A-Z][A-Z0-9]*-[0-9]+))`?.*(?:✅|[Rr]esolved)}m;
     if ( defined $roadmap_file && -f $roadmap_file ) {
         my $content = _read_text($roadmap_file) // '';
-        if ( $content =~ $ROADMAP_RESOLVED_RE ) {
-            my @lines = grep { $_ !~ $ROADMAP_RESOLVED_RE } split( /\r?\n/, $content );
-            open my $fh, '>:encoding(UTF-8)', $roadmap_file;
-            print $fh join( "\n", @lines ), "\n";
-            close $fh;
+        my @lines   = split( /\r?\n/, $content );
+        if ( grep { AAPP::State::queue_line_done($_) } @lines ) {
+            require AAPP::Issue;
+            AAPP::Issue::roadmap_prune( 'resolved', $roadmap_file );
             # Re-stage the pruned roadmap file
             my ($staged_rc) = AAPP::Git::Index::stage( [$roadmap_file] );
             print STDOUT "⚠️  [Pre-Commit Notice] Could not stage the pruned $roadmap_file: " . AAPP::Git::last_error() . "\n" if $staged_rc != RETURN_OK;
@@ -876,10 +874,8 @@ sub run
     }
 
     my $issues_file = AAPP::State::ledger_path( 'issues', $repo_root );
-    my $ISSUES_RESOLVED_ROW_RE = qr{^[ \t]*\|[ \t]*`?(?:(?:#|ISSUE-)?[0-9]+|#(?:[0-9]+|[A-Z][A-Z0-9]*-[0-9]+))`?.*(?:✅|[Rr]esolved)}m;
     if ( defined $issues_file && -f $issues_file ) {
-        my $active_issues_text = _read_text($issues_file) // '';
-        if ( $active_issues_text =~ $ISSUES_RESOLVED_ROW_RE ) {
+        if ( AAPP::State::ledger_resolved_rows($issues_file) ) {
             print STDOUT "\n❌ [Pre-Commit Violation] Found resolved issue in active " . File::Basename::basename($issues_file) . ".\n";
             print STDOUT "   The Relocation Invariant requires resolved rows to be moved to .plans/done/000-issues-archive.md.\n";
             print STDOUT "   Resolution is a physical row relocation, never an in-place status badge.\n\n";

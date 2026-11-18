@@ -17,8 +17,8 @@ Run: `aapp test pre-commit`
 - `t/core/pre-commit.t::test_plans_changelog_satisfies_rule` -> a staged `.plans/CHANGELOG.md`, or one changed in the `.plans` worktree, satisfies the changelog rule
 - `t/core/pre-commit.t::test_hook_runs_without_exec_bit` -> the dispatcher runs `aapp-pre-commit` even without its exec bit and reports the violation
 - `t/core/pre-commit.t::test_branch_protection` -> with a development branch present, commits to `main` are refused unless `ALLOW_MAIN_COMMIT=1` or `aapp.protectStable false`; `aapp.devBranch` names the development branch
-- `t/core/pre-commit.t::test_roadmap_auto_prune` -> a commit prunes resolved road map lines and keeps open lines and prose
-- `t/core/pre-commit.t::test_resolved_issue_row_refused` -> a resolved row left in the active `ISSUES.md` is refused
+- `t/core/pre-commit.t::test_roadmap_auto_prune` -> a commit prunes ticked road map lines and keeps unticked lines (even with `✅` or `Resolved` in the title) and prose
+- `t/core/pre-commit.t::test_resolved_issue_row_refused` -> a row with `✅` and `resolved` in its Symptom cell passes, while a row with a non-active Status cell left in the active `ISSUES.md` is refused
 - `t/core/pre-commit.t::test_glob_targets` -> `*`, `**`, `?`, bracket classes and directory prefixes match as globs, in targets and Out of Bounds
 - `t/core/pre-commit.t::test_frozen_design_lock` -> a frozen plan takes ticks, change log lines and answered questions, refuses §2 and §4 edits, unfreezes only with the design unchanged; a draft plan takes any edit (committed in the main checkout)
 - `t/core/pre-commit.t::test_design_lock_inside_plans_worktree` -> committed inside a real `.plans` worktree (`current/<plan>.md`), a plan in development takes a tick and refuses §2 and §4 edits

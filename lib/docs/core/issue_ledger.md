@@ -17,3 +17,4 @@ Run: `aapp test issue_ledger`
 - `t/core/issue_ledger.t::test_roadmap_prune` -> `roadmap_prune <id>` removes one line and `roadmap_prune resolved` the ticked ones
 - `t/core/issue_ledger.t::test_issue_records_fields` -> `issue_records` gives each issue's 18 fields: severity, status and queue slugs, plan, blocks, branch, offline flag, tracker and note count (none with a tracker provider)
 - `t/core/issue_ledger.t::test_note_count_holds_no_text` -> the records carry a note count, never a description's or note's text
+- `t/core/issue_ledger.t::test_status_by_name_and_queue_checkbox` -> `row_status` and `ledger_resolved_rows` read the Status cell by name (failing closed when the Status header is missing), and `queue_line_done` / `roadmap_entries` check ticked checkboxes only

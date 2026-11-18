@@ -81,7 +81,6 @@ my $ANY_ROW     = qr/^\s*\|\s*`?#(?:[0-9]+|[A-Z][A-Z0-9]*-[0-9]+)/;
 my $SEPARATOR   = qr/^\|\s*:---/;
 my $ID_HEADER   = qr/^\s*\|\s*#\s*\|/;
 my $REF_LOOSE   = qr/(?:(?:#|ISSUE-)?[0-9]+|#(?:[0-9]+|[A-Z][A-Z0-9]*-[0-9]+))/;
-my $RESOLVED_QL = qr/^\s*(?:[0-9]+\.|-\s*\[[ xX]?\]|\*)\s*`?$REF_LOOSE`?.*(?:✅|[Rr]esolved)/;
 
 # ------------------------------------------------------------------------------
 # Files
@@ -600,18 +599,21 @@ sub roadmap_add_blocker
     return _write( $file, \@out );
 }
 
-# Usage     : my $rc = roadmap_prune($n | 'resolved')
-# Purpose   : Removes #<n>'s work-queue line, or every line marked resolved; an emptied board is valid.
+# Usage     : my $rc = roadmap_prune($n | 'resolved', [$file])
+# Purpose   : Removes #<n>'s work-queue line, or every ticked line; an emptied board is valid.
 # Returns   : RETURN_OK, or RETURN_ERROR.
 sub roadmap_prune
 {
-    my ($which) = @_;
-    my $file = AAPP::State::ledger_path('roadmap');
+    my ( $which, $file ) = @_;
+    $file //= AAPP::State::ledger_path('roadmap');
     my ( $rc, $lines ) = _read($file);
     if ( $rc != RETURN_OK ) {
         return $rc == RETURN_ERROR ? RETURN_ERROR : RETURN_OK;
     }
-    my $re = $which eq 'resolved' ? $RESOLVED_QL : qr/^\s*(?:[0-9]+\.|[-*]\s*\[[ xX]?\]|\*)\s*`?#\Q$which\E(?:[^0-9]|$)/;
+    if ( $which eq 'resolved' ) {
+        return _write( $file, [ grep { !AAPP::State::queue_line_done($_) } @{$lines} ] );
+    }
+    my $re = qr/^\s*(?:[0-9]+\.|[-*]\s*\[[ xX]?\]|\*)\s*`?#\Q$which\E(?:[^0-9]|$)/;
     return _write( $file, [ grep { $_ !~ $re } @{$lines} ] );
 }
 

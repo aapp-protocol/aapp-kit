@@ -360,6 +360,38 @@ sub test_note_count_holds_no_text
     return 1;
 }
 
+sub test_status_by_name_and_queue_checkbox
+{
+    my ($self) = @_;
+    my $text = AAPP::Tests::read_text($ISSUES);
+    $text .= "| #14 | `Low` | `CLI` | 2026-10-02 | `lib/c.pm` | Symptom naming ✅ and resolved. |  | 🟡 `Incubated` |\n";
+    $text .= "| #15 | `Low` | `CLI` | 2026-10-02 | `lib/c.pm` | Bad status cell. |  | ✅ `Resolved` |\n";
+    AAPP::Tests::write_text( $ISSUES, $text );
+    my @resolved = @{ state_call( $self, 'ledger_resolved_rows' )->{ret} };
+    $self->eq_or_die( scalar(@resolved), 1, 'only the row with non-active Status cell is resolved' );
+    $self->true_or_die( index( $resolved[0], '#15' ) >= 0, 'the resolved row is #15' );
+    $self->eq_or_die( state_call( $self, 'row_status', $resolved[0], $ISSUES )->{ret}[0], undef, 'row_status is undef for Resolved' );
+    my ($inc_row) = grep { index( $_, '#14' ) >= 0 } split( /\n/, $text );
+    $self->eq_or_die( state_call( $self, 'row_status', $inc_row, $ISSUES )->{ret}[0], 'incubated', 'row_status reads Incubated by name' );
+
+    AAPP::Tests::write_text( '.plans/no_status.md', "| # | Sev |\n| :--- | :--- |\n| #1 | Low |\n" );
+    eval { $self->perl_call( { env => { AAPP_LEDGER_ISSUES => '.plans/no_status.md' } }, 'AAPP::State', 'ledger_resolved_rows' ) };
+    my $err = $@;
+    $self->true_or_die( $err ne '' && index( $err, 'Status' ) >= 0, 'missing Status column fails closed', $err );
+
+    $self->eq_or_die( state_call( $self, 'queue_line_done', '- [ ] #1 -> Done ✅ Resolved' )->{ret}[0], 0, 'unticked checkbox is not done' );
+    $self->eq_or_die( state_call( $self, 'queue_line_done', '1. #1 -> Done ✅ Resolved' )->{ret}[0],    0, 'numbered line is not done' );
+    $self->eq_or_die( state_call( $self, 'queue_line_done', '- [x] #1 -> Open' )->{ret}[0],             1, 'lowercase x checkbox is done' );
+    $self->eq_or_die( state_call( $self, 'queue_line_done', '- [X] #1 -> Open' )->{ret}[0],             1, 'uppercase X checkbox is done' );
+
+    my $rm = AAPP::Tests::read_text($ROADMAP);
+    $rm .= "- [ ] #16 -> Title with ✅ and resolved\n";
+    AAPP::Tests::write_text( $ROADMAP, $rm );
+    my @open = map { /(#[0-9]+)/ ? $1 : () } @{ state_call( $self, 'roadmap_entries' )->{ret} };
+    $self->true_or_die( ( grep { $_ eq '#16' } @open ) == 1, 'roadmap_entries keeps unticked line with resolved in title' );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

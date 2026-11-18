@@ -493,8 +493,9 @@ sub test_roadmap_auto_prune
 1. `ISSUE-001` -> Still open
 2. `ISSUE-002` -> All done ✅ `Resolved`
 - [ ] `ISSUE-003` -> Open edge case
-3. #2 -> All done ✅ Resolved
-- [ ] #3 -> Done Resolved
+- [x] #2 -> Ticked lowercase
+- [X] #4 -> Ticked uppercase
+- [ ] #3 -> Done ✅ Resolved
 EOF
     simple_plan('src/a.py');
     AAPP::Tests::write_text( 'src/a.py', "x=20\n" );
@@ -502,8 +503,8 @@ EOF
     $self->ok_cmd( 'git', 'add', 'src/a.py', 'CHANGELOG.md' );
     commit_says( $self, 'a commit with resolved road map lines', 'PASS', 'commit with resolved issue in roadmap' );
     my $text = AAPP::Tests::read_text('.plans/issues_road_map.md');
-    $self->true_or_die( index( $text, $_ ) < 0,  "the resolved line [$_] is pruned", $text ) for 'ISSUE-002', '#2 ', '#3 ';
-    $self->true_or_die( index( $text, $_ ) >= 0, "the line [$_] is kept",            $text ) for 'ISSUE-001', 'ISSUE-003', 'Resolved issues are auto-pruned';
+    $self->true_or_die( index( $text, $_ ) < 0,  "the ticked line [$_] is pruned", $text ) for '#2 ', '#4 ';
+    $self->true_or_die( index( $text, $_ ) >= 0, "the unticked line [$_] is kept", $text ) for 'ISSUE-001', 'ISSUE-002', 'ISSUE-003', '#3 ', 'Resolved issues are auto-pruned';
     return 1;
 }
 
@@ -514,9 +515,20 @@ sub test_resolved_issue_row_refused
 # 🐛 Issues: Active Technical Backlog
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| #1 | `Critical` | `SEC` | 2026-09-09 | `src/a.py:1` | Issue symptom. |  | ✅ `Resolved` |
+| #2 | `Low` | `CLI` | 2026-09-09 | `src/a.py:1` | Symptom naming ✅ and resolved. |  | 🟡 `Incubated` |
 EOF
     simple_plan('src/a.py');
+    AAPP::Tests::write_text( 'src/a.py', "x=21\n" );
+    bump();
+    $self->ok_cmd( 'git', 'add', 'src/a.py', 'CHANGELOG.md' );
+    commit_says( $self, 'a symptom naming resolved passes', 'PASS', 'symptom with resolved passes' );
+
+    AAPP::Tests::write_text( '.plans/ISSUES.md', <<'EOF' );
+# 🐛 Issues: Active Technical Backlog
+| # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #1 | `Critical` | `SEC` | 2026-09-09 | `src/a.py:1` | Issue symptom. |  | ✅ `Resolved` |
+EOF
     AAPP::Tests::write_text( 'src/a.py', "x=22\n" );
     bump();
     $self->ok_cmd( 'git', 'add', 'src/a.py', 'CHANGELOG.md' );
