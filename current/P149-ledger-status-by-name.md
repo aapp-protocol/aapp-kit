@@ -9,7 +9,7 @@
 * **Base:** `0eea67a2` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P149 (plan/P149-ledger-status-by-name)
 * **Group:** P-111
-* **Commits:** none
+* **Commits:** `bfb776cf`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
