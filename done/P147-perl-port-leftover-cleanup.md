@@ -5,11 +5,11 @@
 * **Changelog:** Changed: the plan board leaves the code, and messages name the successor words of `refine`
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `f8f5b49b` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P147 (plan/P147-perl-port-leftover-cleanup)
 * **Group:** P-111
-* **Commits:** `be036cb5`, `eff9522a`, `2e3f99b7`
+* **Commits:** `0eea67a2`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -189,6 +189,7 @@ It is the port's one leftover list: a leftover found while working another membe
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-18:** Plan implementation completed and archived to done/.
 * **2026-11-17:** Plan activated into ⚡ In Development via start.
 * **2026-11-17:** Plan locked and frozen into 🔷 Frozen via freeze.
 *Tracks how the plan evolved across sessions.*

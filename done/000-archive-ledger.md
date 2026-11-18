@@ -3,6 +3,7 @@
 ## 🏷️ Shipped Releases
 | Release | Release Date | Tag Ledger | Plans | Issues | Verification Commit | Impact Summary |
 | :--- | :--- | :--- | :---: | :---: | :--- | :--- |
+| 2026-11-18 | `P-147` | [`P147-perl-port-leftover-cleanup.md`](P147-perl-port-leftover-cleanup.md) | P-111 (Perl Port Of The Kit) | `0eea67a2` | Perl Port Leftover Cleanup |
 | 2026-11-17 | `P-163` | [`P163-plan-document-module.md`](P163-plan-document-module.md) | none | `f8f5b49b` | Plan Document Module |
 | 2026-11-16 | `P-125` | [`P125-perl-remaining-verb-tests-and-switch.md`](P125-perl-remaining-verb-tests-and-switch.md) | none | `8e6e9dc1` | Perl Remaining Verb Tests And Switch |
 | 2026-11-15 | `P-161` | [`P161-agent-rules-and-principles.md`](P161-agent-rules-and-principles.md) | Group `P-111` (Perl port of the kit) | `ab714143` | Agent Rules And Principles |
