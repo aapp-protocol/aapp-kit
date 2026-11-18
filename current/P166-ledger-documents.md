@@ -31,39 +31,40 @@ It starts after `P-111` is done. **Merge criterion:** every member archived, the
 **Waits for this group, outside it:** `P-165` (plan status: whole plan, archived plans).
 
 ## 2. Shared Decisions
-- **The base, `AAPP::Doc::Ledger`** (`P-167`): a ledger file as tables of rows over `AAPP::Doc` (read, atomic save, the hash record). It reads every row of a table, or row by row; finds a table by its heading, a column by its header name, a row by a column's value; writes exactly one row per call (append at the top or bottom of a table, replace, remove), escaping `|`. It knows no ledger type and no path.
+- **The base, `AAPP::Ledger`** (`P-167`): plain Perl over the built-in `open`, no `AAPP::Doc` layer (ledgers are outside the plan write check, which hashes `current/*.md` only). It reads every row of a table, or row by row; finds a table by its heading, a column by its header name, a row by a column's value; writes exactly one row per call (append, replace, remove), escaping `|`. It knows no ledger type and no path.
 - **One module per type**, each a kind of the base, owning its row formats (one parser and one renderer per row kind) and its lookups:
-    - `AAPP::Doc::Ledger::Archive`: plan rows and release rows of the archive ledger and of each release's ledger (`P-168`).
-    - `AAPP::Doc::Ledger::Aborted`: the aborted ledger (`P-168`).
-    - `AAPP::Doc::Ledger::Issues`: active issue rows, archive rows, the overflow (`P-169`).
+    - `AAPP::Ledger::Archive`: plan rows and release rows of the archive ledger and of each release's ledger (`P-168`).
+    - `AAPP::Ledger::Aborted`: the aborted ledger (`P-168`).
+    - `AAPP::Ledger::Issues`: active issue rows, archive rows, the overflow (`P-169`).
 - **Columns by header name**, never by position. A table whose header lacks a column the type needs is refused with the column named.
 - **Paths from `AAPP::Paths`**: one accessor per ledger (`P-167`), and the release ledgers newest first by version number. After `P-171` no ledger path is typed in another module.
-- **Behaviour unchanged**: rows keep their text, byte for byte; only where a row goes is corrected where it is wrong today (#240, if not fixed before).
+- **Row text unchanged**: rows keep their text, byte for byte. Only their order changes: every ledger table holds its rows oldest first, new rows appended at the end; readers that list newest first `reverse` in memory. The existing rows stay as they are, their order flipped once in `P-171`, with the writers.
 - **Fast parsing, O(1) append, & fail-closed I/O** (`P-167`–`P-169`, `P-172`):
     - Fixed-format ledger rows are parsed with `substr`/`index` and heading-gated line scans (`if ($heading < N) { ... } elsif ($parse_line < $.) { ... }`), avoiding regex overhead.
     - Single-table ledgers (`ISSUES.md`, `done/000-issues-archive.md`) and trailing-table ledgers (`done/000-archive-ledger.md` under `## ⚡ Current Unreleased Cycle`) append new rows in O(1) at the end of the file instead of reading and rewriting the whole file to prepend; callers that display newest-first `reverse` the rows in memory.
     - Every ledger read/write fails closed (`die "System: ..."` on I/O errors, `die "AAPP: ..."` on malformed rows/dates or missing entries); silent `// ''` fallbacks are forbidden (reference pattern: `P-172` §2).
-- **New code first, the switch last:** `P-167`–`P-169` add new code and touch no caller of today's ledger code; `P-170` changes the resolver only (new scopes, `restore`'s lookup); `P-171` moves every caller and removes the old code. Until then the old code is the reference: each type module is tested against today's function on the same ledger text, byte for byte (equivalence tests), and `P-171` drops those tests with the old code.
+- **New code first, the switch last:** `P-167`–`P-169` add new code and touch no caller of today's ledger code; `P-170` changes the resolver only (new scopes, `restore`'s lookup); `P-171` moves every caller and removes the old code. Until then the old code is the reference: each type module is tested against today's function on the same ledger text (equivalence tests): the same cells and row text, file order excepted. `P-171` drops those tests with the old code.
+- **Tests follow the code**: a test whose expectation changes (row order, a removed helper) is changed; no shim or monkey patch keeps an old behaviour alive for a test.
 - **The source scan** `t/core/ledger_calls.t` (`P-167`): ledger row text, table separators and ledger paths only in the ledger modules and `AAPP::Paths`. Its allow-list holds today's callers, all for `P-171`, which empties it.
-- **Tracker providers**: when a provider holds the issues, `AAPP::Doc::Ledger::Issues` stays the local ledger's module; the exchange with the provider is unchanged.
+- **Tracker providers**: when a provider holds the issues, `AAPP::Ledger::Issues` stays the local ledger's module; the exchange with the provider is unchanged.
 - **Lookup** (`P-170`): `resolve_plan_path` with no scope reads `current/` by file name, as today. The scopes `done`, `aborted`, `release` and `all` look the plan up in the ledgers, by id (`Plan ID` cell) or by slug (the linked file's stem, exact, then part of it), and open the file the row links to. A file no ledger row lists is not found.
 
 ## 3. Members & Order
-1. **P-167** (`P167-ledger-line-base.md`): `AAPP::Doc::Ledger`, the base; its contract and tests; the source scan; `AAPP::Tests` registers all four ledger modules.
-2. **P-168** (`P168-plan-ledgers.md`): `AAPP::Doc::Ledger::Archive` and `::Aborted`, and the ledger paths in `AAPP::Paths`; new code only, with equivalence tests.
-3. **P-169** (`P169-issue-ledgers.md`): `AAPP::Doc::Ledger::Issues`; new code only, with equivalence tests.
+1. **P-167** (`P167-ledger-line-base.md`): `AAPP::Ledger`, the base; its contract and tests; the source scan; `AAPP::Tests` registers all four ledger modules.
+2. **P-168** (`P168-plan-ledgers.md`): `AAPP::Ledger::Archive` and `::Aborted`; new code only, with equivalence tests.
+3. **P-169** (`P169-issue-ledgers.md`): `AAPP::Ledger::Issues`; new code only, with equivalence tests.
 4. **P-170** (`P170-ledger-plan-resolver.md`): the resolver's scopes through the ledgers; `plan restore` through the `aborted` scope, `aborted_file` leaves.
 5. **P-171** (`P171-ledger-switch.md`): every caller onto the ledger modules, the old ledger code removed, the source scan's allow-list empty.
 6. **P-172** (`P172-release-ledger-order-and-dates.md`): fixes `#241` in `Release.pm` (numeric completion-date ordering, `Date Completed` column, fail-closed `plan_read`) and holds the reference `substr`/`index` + fail-closed pattern.
 
-**Order:** `P-167` first. `P-168` and `P-169` run in parallel after it (their Target Files are disjoint new files). `P-170` after both. `P-171` last, after `P-170`.
+**Order:** `P-167` first. `P-168` and `P-169` run in parallel after it (their Target Files are disjoint new files). `P-170` after both. `P-171` last, after `P-170`. `P-172` touches `Release.pm` only: any time before `P-171`, after #240's fix.
 
 ## Architecture & Codemap
 *Every changed section of `ARCHITECTURE.md` and `.agents/CODEMAP.md`, written out whole in a ```` fence, under the exact heading it has (or will have) in the file. Members do not edit these files; read the sections here as the target architecture. At the group's `done` a section replaces the file's section with the same heading, or is added at the end. `aapp refine` records a base line above each fence: `done` refuses a section the file changed meanwhile. Write `No changes.` under a file that keeps its content.*
 
 Written before freeze, once `P-111`'s `done` has applied its own sections, so each base line names that text:
-- `ARCHITECTURE.md` `### Issues` and `## Milestone Release Bundling, Tag Ledgers & Hook Versioning (P-38)`: ledgers through `AAPP::Doc::Ledger` and its type modules; archived plans found through their ledgers.
-- `.agents/CODEMAP.md` modules section: `lib/AAPP/Doc/Ledger.pm`, `lib/AAPP/Doc/Ledger/Archive.pm`, `lib/AAPP/Doc/Ledger/Aborted.pm`, `lib/AAPP/Doc/Ledger/Issues.pm`; the `State`, `Issue` and `Plan` entries name the ledger modules (`P-171`).
+- `ARCHITECTURE.md` `### Issues` and `## Milestone Release Bundling, Tag Ledgers & Hook Versioning (P-38)`: ledgers through `AAPP::Ledger` and its type modules; archived plans found through their ledgers.
+- `.agents/CODEMAP.md` modules section: `lib/AAPP/Ledger.pm`, `lib/AAPP/Ledger/Archive.pm`, `lib/AAPP/Ledger/Aborted.pm`, `lib/AAPP/Ledger/Issues.pm`; the `State`, `Issue` and `Plan` entries name the ledger modules (`P-171`).
 
 ### ARCHITECTURE.md
 No changes.
