@@ -51,7 +51,7 @@ The issue ledgers (`ISSUES.md`, `done/000-issues-archive.md`, a release's issues
 
 ### 2.1 `AAPP::Ledger::Issues`
 A kind of `AAPP::Ledger` for the active issues and the archives.
-- **Row kinds:** an active row (`#`, severity, type, date, location, symptom, target plan / fix, status, branch) and an archive row (`#`, severity, type, opened, resolved, target commit / release, resolution, branch); `active_parse` / `active_render`, `archive_parse` / `archive_render`. The `Branch` column stays optional, added last by the first write that names a branch.
+- **Row kinds:** an active row (`#`, severity, type, date, location, symptom, target plan / fix, status, branch) and an archive row (`#`, severity, type, opened, resolved, target commit / release, resolution, branch); `active_parse` / `archive_parse`, `active_render` / `archive_render`. The `Branch` column stays optional, added last by the first write that names a branch. `active_parse` slices fixed left cells (`#`..`Location`) forward with `index` and fixed right cells (`Target Plan / Fix`, `Status`, optional `Branch`) backward with `rindex`, taking `Symptom / Problem` verbatim between them with no `\x01` masking or regex `split`.
 - **Writes, one row each:** `add` (end of the file: `ISSUES.md` and the archives are single tables), `set_cell` (by column name), `replace`, `drop`, `archive` (drop from the active table, add to the archive, with the overflow as today).
 - **Lookups:** `find($id)` (normalised through `AAPP::State::issue_id_normalize`), `ids`, `resolved`, `branch_of`, `branch_map`; lists in file order, a caller that shows newest first `reverse`s.
 
