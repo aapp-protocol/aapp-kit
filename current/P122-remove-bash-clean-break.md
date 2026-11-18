@@ -91,6 +91,7 @@ A member of group `P-111` (*Perl Port Of The Kit*). P-160 removes the bash kit (
 - [ ] `.agents/PROJECT.MD` -> Names `aapp.logFile`.
 - [ ] `README.md` -> Runtime requirements.
 - [ ] `MANUAL.md` -> Runtime requirements.
+- [ ] `CHEATSHEET.md` -> Names `logFile`.
 - [x] `lib/cmd_matrix.sh` -> R162 (by P-121)
 - [x] `lib/docs/verbs/review.md` -> R250 (by P-125)
 
