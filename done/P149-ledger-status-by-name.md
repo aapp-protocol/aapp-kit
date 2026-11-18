@@ -5,11 +5,11 @@
 * **Changelog:** Fixed: an issue row's status is read from its Status cell by name, and a queue line counts as done only when ticked
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `0eea67a2` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P149 (plan/P149-ledger-status-by-name)
 * **Group:** P-111
-* **Commits:** `bfb776cf`
+* **Commits:** `0458af9a`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -124,6 +124,7 @@
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-18:** Plan implementation completed and archived to done/.
 * **2026-11-18:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-11-05:** Drafted from #218: status by the Status cell's name, queue done by the ticked checkbox, one accessor each.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
