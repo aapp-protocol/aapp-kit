@@ -77,20 +77,20 @@
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Tests First
-- [ ] Task 1.1: `t/core/issue_ledger.t`: a symptom holding `✅` and `resolved` is not a resolved row; a Status cell naming no active status is; a queue line whose title holds either word is not done, a ticked one is; a ledger without a `Status` header fails closed.
-- [ ] Task 1.2: `t/core/pre-commit.t`: a commit with such a symptom passes; a queue line with such a title survives the auto-prune.
+- [x] Task 1.1: `t/core/issue_ledger.t`: a symptom holding `✅` and `resolved` is not a resolved row; a Status cell naming no active status is; a queue line whose title holds either word is not done, a ticked one is; a ledger without a `Status` header fails closed.
+- [x] Task 1.2: `t/core/pre-commit.t`: a commit with such a symptom passes; a queue line with such a title survives the auto-prune.
 
 ### Phase 2: One Accessor Each
-- [ ] Task 2.1: `row_status` and `ledger_resolved_rows` by the Status cell (§2.1); delete `$RESOLVED_ROW`.
-- [ ] Task 2.2: `queue_line_done`, `roadmap_entries` and `roadmap_prune('resolved')` by the checkbox (§2.2); delete `$RESOLVED_QL`.
-- [ ] Task 2.3: `AAPP::Hooks::PreCommit` calls the accessors (§2.3); delete its two regexes.
+- [x] Task 2.1: `row_status` and `ledger_resolved_rows` by the Status cell (§2.1); delete `$RESOLVED_ROW`.
+- [x] Task 2.2: `queue_line_done`, `roadmap_entries` and `roadmap_prune('resolved')` by the checkbox (§2.2); delete `$RESOLVED_QL`.
+- [x] Task 2.3: `AAPP::Hooks::PreCommit` calls the accessors (§2.3); delete its two regexes.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Contract lines in `lib/docs/core/issue_ledger.md` and `lib/docs/core/pre-commit.md`.
-- [ ] Task 3.3: Architecture & Codemap lines go to P-111's `## Architecture & Codemap` section (group member).
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 3.1: Run automated test suites and verify edge cases.
+- [x] Task 3.2: Contract lines in `lib/docs/core/issue_ledger.md` and `lib/docs/core/pre-commit.md`.
+- [x] Task 3.3: Architecture & Codemap lines go to P-111's `## Architecture & Codemap` section (group member).
+- [x] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
+- [x] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
