@@ -9,7 +9,7 @@
 * **Base:** `0458af9a` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P122 (plan/P122-remove-bash-clean-break)
 * **Group:** P-111
-* **Commits:** none
+* **Commits:** `a7b4aa81`
 <!-- AAPP-PROTOCOL:START v1.0.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
