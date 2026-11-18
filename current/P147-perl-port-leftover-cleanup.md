@@ -201,3 +201,6 @@ It is the port's one leftover list: a leftover found while working another membe
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
      `pre-done` gate can refuse a plan with open findings or unticked fixes. -->
 
+## 🔍 7. Implementation Review
+- **F1** 2026-11-18 · Claude · `lib/docs/verbs/issue.md` · issue.md: the records line swaps lib/aapp-lib.sh for AAPP::State but keeps the bash name ledger_issue_records; the Perl function is AAPP::State::issue_records (§2.3: lib/aapp-lib.sh -> AAPP::State) — open
+
