@@ -5,8 +5,9 @@
 * **Changelog:** Changed: the log key is `aapp.logFile`; the docs state the Perl 5.26+ runtime
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `0458af9a` (feature/perl-port-of-the-kit)
+* **Worktree:** .workspace/P122 (plan/P122-remove-bash-clean-break)
 * **Group:** P-111
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v1.0.0 -->
@@ -110,6 +111,7 @@ A member of group `P-111` (*Perl Port Of The Kit*). P-160 removes the bash kit (
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-18:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-11-14:** The bash kit, the `aapp` entry and `version` move to P-160; `templates/state_matrix.md` to P-147; left: the log key and the runtime in the user docs.
 * **2026-11-01:** Adds Task 2.2 and `templates/AGENTS.md` to Target Files to remove `state_matrix.md` and `aapp matrix` references upon clean break.
 * **2026-10-31:** Deletes `templates/state_matrix.md` (`perl-port-rfc.md` §3).
