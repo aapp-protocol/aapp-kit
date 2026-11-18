@@ -58,10 +58,14 @@ As in `P-163`: the public `AAPP::State` ledger readers (`ledger_row`, `ledger_ro
 ### 2.3 Paths
 Every hand-typed ledger path (`State::ledger_path`, `Health`, `Init`, `Release`, `Done`, `Abort`, `Plan`) becomes the `AAPP::Paths` accessor.
 
-### 2.4 Closing
+### 2.4 Row order
+With the writers, the kit's own ledgers flip once to oldest first (group §2): `ISSUES.md`, the issues archive and its overflow, both tables of the archive ledger, the aborted ledger and each release's ledgers. Same rows, same text, reversed order; nothing detects or migrates an adopter's file (clean break). The §2.2 accessors that return rows newest first today keep that order by `reverse` in memory, so `status`, `queue`, `offline`, `release` and `Health` read them as before.
+
+### 2.5 Closing
 - `ledger_calls.t`'s allow-list is empty; the scan then refuses any new hand-written ledger code.
 - The equivalence tests of `P-168` and `P-169` go with the old code; their fixture tests stay.
 - Tests that read the ledgers by hand read them through the modules.
+- A test that expects the old order, or calls a helper that leaves, is changed to the new code; no shim keeps the old behaviour for it.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
@@ -86,11 +90,12 @@ Every hand-typed ledger path (`State::ledger_path`, `Health`, `Init`, `Release`,
 
 ### Phase 3: Paths and closing
 - [ ] Task 3.1: Every ledger path from `AAPP::Paths` (§2.3).
-- [ ] Task 3.2: `ledger_calls.t`'s allow-list empty; the equivalence tests removed (§2.4).
-- [ ] Task 3.3: Tests that read the ledgers by hand through the modules.
+- [ ] Task 3.2: The kit's ledgers flipped to oldest first; the accessors `reverse` where they list newest first (§2.4).
+- [ ] Task 3.3: `ledger_calls.t`'s allow-list empty; the equivalence tests removed (§2.5).
+- [ ] Task 3.4: Tests that read the ledgers by hand through the modules; tests that expect the old order changed (§2.5).
 
 ### Phase 4: Verification & Documentation
-- [ ] Task 4.1: Run the full suite; `issue_ledger.t`, `aapp_lib.t`, `issue.t`, `offline.t`, `release.t`, `kit_release_hook.t`, `plan_restore.t`, `plan/done.t`, `plan/abort.t` pass unchanged in what they check.
+- [ ] Task 4.1: Run the full suite; `issue_ledger.t`, `aapp_lib.t`, `issue.t`, `offline.t`, `release.t`, `kit_release_hook.t`, `plan_restore.t`, `plan/done.t`, `plan/abort.t` pass, changed only where the row order or a removed helper changed.
 - [ ] Task 4.2: Verify `CHANGELOG.md` updates and run syntax checks.
 - [ ] Task 4.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
@@ -120,12 +125,12 @@ Every hand-typed ledger path (`State::ledger_path`, `Health`, `Init`, `Release`,
 - [ ] `lib/AAPP/Runner/Plan/Draft.pm` -> Rows through the accessors.
 - [ ] `t/core/ledger_calls.t` -> The allow-list empties.
 - [ ] `lib/docs/core/ledger_calls.md` -> Its test line says the list is empty.
-- [ ] `t/core/doc_ledger_archive.t` -> Equivalence tests leave.
-- [ ] `t/core/doc_ledger_aborted.t` -> Equivalence tests leave.
-- [ ] `t/core/doc_ledger_issues.t` -> Equivalence tests leave.
-- [ ] `lib/docs/core/doc_ledger_archive.md` -> Their test lines leave.
-- [ ] `lib/docs/core/doc_ledger_aborted.md` -> Their test lines leave.
-- [ ] `lib/docs/core/doc_ledger_issues.md` -> Their test lines leave.
+- [ ] `t/core/ledger_archive.t` -> Equivalence tests leave.
+- [ ] `t/core/ledger_aborted.t` -> Equivalence tests leave.
+- [ ] `t/core/ledger_issues.t` -> Equivalence tests leave.
+- [ ] `lib/docs/core/ledger_archive.md` -> Their test lines leave.
+- [ ] `lib/docs/core/ledger_aborted.md` -> Their test lines leave.
+- [ ] `lib/docs/core/ledger_issues.md` -> Their test lines leave.
 - [ ] `t/core/release.t` -> Ledger reads through the modules.
 - [ ] `t/core/kit_release_hook.t` -> Ledger reads through the modules.
 - [ ] `t/verb/plan_restore.t` -> Ledger reads through the modules.
@@ -137,7 +142,7 @@ Every hand-typed ledger path (`State::ledger_path`, `Health`, `Init`, `Release`,
 - [ ] `lib/docs/core/aapp_lib.md` -> Its test lines.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `lib/AAPP/Doc/Ledger/` -> The modules are used as `P-168` and `P-169` left them; a gap is an amendment request.
+- [ ] `lib/AAPP/Ledger/` -> The modules are used as `P-168` and `P-169` left them; a gap is an amendment request.
 - [ ] `examples/plugins/` -> The tracker providers' exchange is unchanged.
 - [ ] `templates/` -> The ledger templates keep their text.
 
