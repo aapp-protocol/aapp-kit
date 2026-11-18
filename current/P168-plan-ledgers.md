@@ -2,7 +2,7 @@
 * **Created:** 2026-11-17 | **Last Refined:** 2026-11-17
 * **Target Issue / Milestone:** P-166 (Ledger Documents)
 * **Plan ID:** P-168
-* **Changelog:** Added: `AAPP::Doc::Ledger::Archive` and `::Aborted`, the archive, release and aborted ledger row formats, defined once
+* **Changelog:** Added: `AAPP::Ledger::Archive` and `::Aborted`, the archive, release and aborted ledger row formats, defined once
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -48,32 +48,32 @@ The plan ledgers are written and read by hand today:
 
 ## 2. Technical Blueprint
 
-### 2.1 `AAPP::Doc::Ledger::Archive`
-A kind of `AAPP::Doc::Ledger` for the archive ledger and each release's ledger.
+### 2.1 `AAPP::Ledger::Archive`
+A kind of `AAPP::Ledger` for the archive ledger and each release's ledger.
 - **Row kinds:** a plan row (date, `Plan ID`, plan file link, target issue, verification commit, summary) and a release row (tag, date, tag ledger link, plan count, issue count, commit, summary); `plan_row_parse` / `plan_row_render`, `release_row_parse` / `release_row_render`.
 - **Tables:** Current Unreleased Cycle (plan rows) and Shipped Releases (release rows) by heading; a release's ledger has one table of plan rows.
-- **Writes:** `plan_add` (top of Current Unreleased Cycle), `plan_commit_swap`, `release_add` (top of Shipped Releases) with `unreleased_clear`.
+- **Writes:** `plan_add` (end of Current Unreleased Cycle, the file's last table), `plan_commit_swap`, `release_add` (end of Shipped Releases) with `unreleased_clear`; a release's ledger is written oldest first.
 - **Lookups:** `find_by_id`, `find_by_slug` (the linked file's stem, exact, then part of it), `plan_ids` (for the next id), `releases` (from Shipped Releases, newest first).
 
-### 2.2 `AAPP::Doc::Ledger::Aborted`
+### 2.2 `AAPP::Ledger::Aborted`
 - **Row kind:** date, `Plan ID`, plan file link, target issue, reason, commits; `row_parse` / `row_render`.
-- **Writes:** `add` (top), `drop` (by plan file link).
+- **Writes:** `add` (end of the file), `drop` (by plan file link).
 - **Lookups:** `find_by_id`, `find_by_slug`.
 
 ### 2.3 New code only
 The modules take their paths from `AAPP::Paths` (`P-167`). No caller moves here: `done`, `abort`, `restore`, `release`, `init`, `Health` and the squash's commit swap move onto these modules in `P-171`.
 
 ### 2.4 Equivalence tests
-While today's code exists, each row kind is checked against it on the same ledger text (fixtures copied from the real ledgers, a release's included):
+While today's code exists, each row kind is checked against it on the same ledger text (fixtures copied from the real ledgers, a release's included), on cells and row text, file order excepted:
 - `plan_row_render` equals the row `Runner/Plan/Done.pm` builds; `release_row_render` the row `Runner/Release.pm::roll_ledgers` builds; `::Aborted::row_render` the row `Runner/Plan/Abort.pm` builds.
-- `plan_commit_swap` gives the text `AAPP::Plan::archive_ledger_swap` gives; `::Aborted::drop` the text `_aborted_ledger_drop` gives.
+- `plan_commit_swap` changes the cell `AAPP::Plan::archive_ledger_swap` changes; `::Aborted::drop` drops the row `_aborted_ledger_drop` drops.
 - `plan_ids` gives the ids `Init.pm`'s next-id scan finds.
-- `plan_add` is the one expected difference: the row goes under Current Unreleased Cycle (#240, unless fixed before).
+- Rows added go to the end of their table, not the top; `plan_add` goes under Current Unreleased Cycle (#240, unless fixed before).
 `P-171` removes these tests with the old code; the fixture tests stay.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
-- **Fallback Inventory**: `None (Clean Break)`. Rows keep their text byte for byte.
+- **Fallback Inventory**: `None (Clean Break)`. Rows keep their text byte for byte; tables hold them oldest first (group §2).
 
 ---
 
@@ -81,11 +81,11 @@ While today's code exists, each row kind is checked against it on the same ledge
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
 ### Phase 1: The type modules
-- [ ] Task 1.1: `AAPP::Doc::Ledger::Archive` (§2.1), contract `lib/docs/core/doc_ledger_archive.md`, tests `t/core/doc_ledger_archive.t`.
-- [ ] Task 1.2: `AAPP::Doc::Ledger::Aborted` (§2.2), contract `lib/docs/core/doc_ledger_aborted.md`, tests `t/core/doc_ledger_aborted.t`.
+- [ ] Task 1.1: `AAPP::Ledger::Archive` (§2.1), contract `lib/docs/core/ledger_archive.md`, tests `t/core/ledger_archive.t`.
+- [ ] Task 1.2: `AAPP::Ledger::Aborted` (§2.2), contract `lib/docs/core/ledger_aborted.md`, tests `t/core/ledger_aborted.t`.
 
 ### Phase 2: Equivalence
-- [ ] Task 2.1: The equivalence tests of §2.4 in `t/core/doc_ledger_archive.t` and `t/core/doc_ledger_aborted.t`, on fixtures copied from the real ledgers.
+- [ ] Task 2.1: The equivalence tests of §2.4 in `t/core/ledger_archive.t` and `t/core/ledger_aborted.t`, on fixtures copied from the real ledgers.
 
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: Run the full suite.
@@ -101,12 +101,12 @@ While today's code exists, each row kind is checked against it on the same ledge
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `NEW FILE` -> `lib/AAPP/Doc/Ledger/Archive.pm` -> §2.1.
-- [ ] `NEW FILE` -> `lib/docs/core/doc_ledger_archive.md` -> Its contract.
-- [ ] `NEW FILE` -> `t/core/doc_ledger_archive.t` -> Its tests.
-- [ ] `NEW FILE` -> `lib/AAPP/Doc/Ledger/Aborted.pm` -> §2.2.
-- [ ] `NEW FILE` -> `lib/docs/core/doc_ledger_aborted.md` -> Its contract.
-- [ ] `NEW FILE` -> `t/core/doc_ledger_aborted.t` -> Its tests.
+- [ ] `NEW FILE` -> `lib/AAPP/Ledger/Archive.pm` -> §2.1.
+- [ ] `NEW FILE` -> `lib/docs/core/ledger_archive.md` -> Its contract.
+- [ ] `NEW FILE` -> `t/core/ledger_archive.t` -> Its tests.
+- [ ] `NEW FILE` -> `lib/AAPP/Ledger/Aborted.pm` -> §2.2.
+- [ ] `NEW FILE` -> `lib/docs/core/ledger_aborted.md` -> Its contract.
+- [ ] `NEW FILE` -> `t/core/ledger_aborted.t` -> Its tests.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Plan.pm` -> Its ledger code is the reference; `P-171` moves it.
