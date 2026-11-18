@@ -53,7 +53,7 @@ Member 4 of group `P-166` (*Ledger Documents*), after `P-168` and `P-169`, befor
 - **`all`:** `current/`, then `done`, `aborted`, `release`, in that order.
 
 ### 2.2 Lookup in the ledgers
-For every scope but `current`, the query is matched against the ledger rows (`AAPP::Doc::Ledger::Archive` and `::Aborted`), never by scanning a folder:
+For every scope but `current`, the query is matched against the ledger rows (`AAPP::Ledger::Archive` and `::Aborted`), never by scanning a folder:
 - **By id:** `P-12`, `p12` or `12` against the `Plan ID` cell.
 - **By slug:** a file name or stem against the linked file's stem: exact first, then part of it.
 - The first matching row in scope order wins; the resolver returns the file the row links to. A row whose file is missing is refused, naming the row and the ledger.
@@ -102,7 +102,7 @@ For every scope but `current`, the query is matched against the ledger rows (`AA
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Runner/Plan/Status.pm` -> `plan status` over archived plans is `P-165`, which waits for this group.
-- [ ] `lib/AAPP/Doc/Ledger/` -> The type modules are used as `P-168` left them.
+- [ ] `lib/AAPP/Ledger/` -> The type modules are used as `P-168` left them.
 
 ---
 
