@@ -39,6 +39,10 @@ It starts after `P-111` is done. **Merge criterion:** every member archived, the
 - **Columns by header name**, never by position. A table whose header lacks a column the type needs is refused with the column named.
 - **Paths from `AAPP::Paths`**: one accessor per ledger (`P-167`), and the release ledgers newest first by version number. After `P-171` no ledger path is typed in another module.
 - **Behaviour unchanged**: rows keep their text, byte for byte; only where a row goes is corrected where it is wrong today (#240, if not fixed before).
+- **Fast parsing, O(1) append, & fail-closed I/O** (`P-167`–`P-169`, `P-172`):
+    - Fixed-format ledger rows are parsed with `substr`/`index` and heading-gated line scans (`if ($heading < N) { ... } elsif ($parse_line < $.) { ... }`), avoiding regex overhead.
+    - Single-table ledgers (`ISSUES.md`, `done/000-issues-archive.md`) and trailing-table ledgers (`done/000-archive-ledger.md` under `## ⚡ Current Unreleased Cycle`) append new rows in O(1) at the end of the file instead of reading and rewriting the whole file to prepend; callers that display newest-first `reverse` the rows in memory.
+    - Every ledger read/write fails closed (`die "System: ..."` on I/O errors, `die "AAPP: ..."` on malformed rows/dates or missing entries); silent `// ''` fallbacks are forbidden (reference pattern: `P-172` §2).
 - **New code first, the switch last:** `P-167`–`P-169` add new code and touch no caller of today's ledger code; `P-170` changes the resolver only (new scopes, `restore`'s lookup); `P-171` moves every caller and removes the old code. Until then the old code is the reference: each type module is tested against today's function on the same ledger text, byte for byte (equivalence tests), and `P-171` drops those tests with the old code.
 - **The source scan** `t/core/ledger_calls.t` (`P-167`): ledger row text, table separators and ledger paths only in the ledger modules and `AAPP::Paths`. Its allow-list holds today's callers, all for `P-171`, which empties it.
 - **Tracker providers**: when a provider holds the issues, `AAPP::Doc::Ledger::Issues` stays the local ledger's module; the exchange with the provider is unchanged.
@@ -50,6 +54,7 @@ It starts after `P-111` is done. **Merge criterion:** every member archived, the
 3. **P-169** (`P169-issue-ledgers.md`): `AAPP::Doc::Ledger::Issues`; new code only, with equivalence tests.
 4. **P-170** (`P170-ledger-plan-resolver.md`): the resolver's scopes through the ledgers; `plan restore` through the `aborted` scope, `aborted_file` leaves.
 5. **P-171** (`P171-ledger-switch.md`): every caller onto the ledger modules, the old ledger code removed, the source scan's allow-list empty.
+6. **P-172** (`P172-release-ledger-order-and-dates.md`): fixes `#241` in `Release.pm` (numeric completion-date ordering, `Date Completed` column, fail-closed `plan_read`) and holds the reference `substr`/`index` + fail-closed pattern.
 
 **Order:** `P-167` first. `P-168` and `P-169` run in parallel after it (their Target Files are disjoint new files). `P-170` after both. `P-171` last, after `P-170`.
 
