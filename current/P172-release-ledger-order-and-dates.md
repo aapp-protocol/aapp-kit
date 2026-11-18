@@ -44,27 +44,27 @@ A member of group `P-166` (Ledger Documents) resolving `#241`.
 2. Writes `* **Created:**` into the `Date Completed` column of `release/<tag>/000-archive-ledger.md` instead of the plan's completion date.
 3. Uses a silent `// ''` fallback when reading bundled plans (`AAPP::Doc::Plan->from_text( AAPP::Runner::Init::read_file(...) // '', '' )`), violating `.agents/PROJECT.MD` §4 fail-closed error handling.
 
-This plan fixes `#241` and serves as the reference implementation pattern for `P-166` ledger plans: fast single-pass `substr`/`index` parsing over fixed-format ledger rows, plain numeric epoch-second sorting (`POSIX::mktime` / `POSIX::strftime`), and strict fail-closed I/O (`die "System: ..."` / `die "AAPP: ..."`).
+This plan fixes `#241` and serves as the reference implementation pattern for `P-166` ledger plans: fast single-pass `substr`/`index` parsing over fixed-format ledger rows (reading `done/000-archive-ledger.md` in append order after `$parse_line` and reversing for the one-shot release ledger, with no epoch conversion or sorting) and strict fail-closed I/O (`die "System: ..."` / `die "AAPP: ..."`).
 
 ---
 
 ## 2. Technical Blueprint
 
-### 2.1 Fast Single-Pass Ledger Date Extraction (`_done_epochs`)
-Read `done/000-archive-ledger.md` once using native `open` and `<$fh>`. Skip headings until the 3rd `#`-prefixed heading (`## ⚡ Current Unreleased Cycle`), set `$parse_line = $. + 2` to skip the table header and separator, and once `$heading >= 3` stop checking for headings (`if ($heading < 3) { ... } elsif ($parse_line < $.) { ... }`). Extract `YYYY-MM-DD` and `Plan ID` via `substr`/`index` and convert to epoch seconds via `POSIX::mktime`:
+### 2.1 Fast Single-Pass Ledger Row Extraction (`_done_rows`)
+Read `done/000-archive-ledger.md` once using native `open` and `<$fh>`. Skip headings until the 3rd `#`-prefixed heading (`## ⚡ Current Unreleased Cycle`), set `$parse_line = $. + 2` to skip the table header and separator, and once `$heading >= 3` stop checking for headings (`if ($heading < 3) { ... } elsif ($parse_line < $.) { ... }`). Extract `Date Completed` and `Plan ID` via `substr`/`index`. Because `done` appends rows in chronological order, reversing the collected list puts the newest implementation at the top for the one-shot release ledger:
 
 ```perl
-# Usage     : my $epochs = _done_epochs($ledger_file)
-# Purpose   : Read Date Completed for each plan under '## ⚡ Current Unreleased Cycle' in
-#             done/000-archive-ledger.md, returning { $plan_id => $epoch_seconds }.
-# Returns   : Hashref of { id => epoch_seconds }; dies on I/O or malformed date/row.
-sub _done_epochs
+# Usage     : my $rows = _done_rows($ledger_file)
+# Purpose   : Read (date, id) entries under '## ⚡ Current Unreleased Cycle' in
+#             done/000-archive-ledger.md in newest-first order.
+# Returns   : Arrayref of { id => $id, date => $ymd }; dies on I/O or malformed row.
+sub _done_rows
 {
     my ($ledger_file) = @_;
     open my $fh, '<:encoding(UTF-8)', $ledger_file
         or die "System: cannot open $ledger_file: $!\n";
 
-    my %epochs;
+    my @rows;
     my $heading    = 0;
     my $parse_line = 0;
 
@@ -81,54 +81,44 @@ sub _done_epochs
             my $end = index( $line, '`', 16 );
             die "AAPP: malformed ledger row at $ledger_file line $.\n" if $end < 0;
             my $id = substr( $line, 16, $end - 16 );
-
-            my $ts = POSIX::mktime(
-                0, 0, 0,
-                int( substr( $ymd, 8, 2 ) ),
-                int( substr( $ymd, 5, 2 ) ) - 1,
-                int( substr( $ymd, 0, 4 ) ) - 1900
-            );
-            die "AAPP: invalid date '$ymd' for $id at $ledger_file line $.\n" if !defined $ts;
-            $epochs{$id} = $ts;
+            push @rows, { id => $id, date => $ymd };
         }
     }
 
     close $fh or die "System: cannot close $ledger_file: $!\n";
-    return \%epochs;
+    return [ reverse @rows ];
 }
 ```
 
-### 2.2 Numeric Epoch Sort in `phase_a`
-Call `_done_epochs("$r->{plans}/done/000-archive-ledger.md")` once in `phase_a`, fail closed if any archived plan is missing from the ledger, sort `plans_out` numerically by `done_ts` with `AAPP::Util::plan_number` as tiebreaker, and run reachability checks over the sorted list:
+### 2.2 Ledger-Order Collection in `phase_a`
+Call `_done_rows("$r->{plans}/done/000-archive-ledger.md")` once in `phase_a`, map `done/*.md` by Plan ID, fail closed if any archived plan is missing from the ledger (or vice versa), and build `plans_out` in the reversed ledger order before running reachability checks:
 
 ```perl
     if ( !$opt->{'no-archive'} && -d "$r->{plans}/done" ) {
-        my $done_epochs = _done_epochs("$r->{plans}/done/000-archive-ledger.md");
-        my @collected;
+        my %by_id;
         foreach my $file ( glob("$r->{plans}/done/*.md") ) {
             my $name = File::Basename::basename($file);
             next if index( $name, '000-' ) == 0;
             my $id = ( ( AAPP::State::plan_field( $file, 'Plan ID' ) // '' ) =~ /^(\S+)/ )[0]
                 // substr( $name, 0, length($name) - 3 );
-            my $done_ts = $done_epochs->{$id};
-            die "AAPP: $id ($name) is missing from done/000-archive-ledger.md\n" if !defined $done_ts;
             my $sha  = ( AAPP::State::plan_commits($file) )[0] // 'none';
             my $slug = $name;
             $slug =~ s/\.md$//;
             $slug =~ s/^[pP]-?[0-9]+-//;
-            push @collected, {
-                file    => $file,
-                name    => $name,
-                id      => $id,
-                sha     => $sha,
-                done_ts => $done_ts,
-                slug    => $slug,
-            };
+            $by_id{$id} = { file => $file, name => $name, id => $id, sha => $sha, slug => $slug };
         }
-        @{ $r->{plans_out} } = sort {
-            $a->{done_ts} <=> $b->{done_ts}
-                || AAPP::Util::plan_number( $a->{id} ) <=> AAPP::Util::plan_number( $b->{id} )
-        } @collected;
+
+        my $done_rows = _done_rows("$r->{plans}/done/000-archive-ledger.md");
+        foreach my $row ( @{$done_rows} ) {
+            my $entry = delete $by_id{ $row->{id} }
+                // die "AAPP: $row->{id} is in done/000-archive-ledger.md but missing from done/\n";
+            $entry->{done_date} = $row->{date};
+            push @{ $r->{plans_out} }, $entry;
+        }
+        if (%by_id) {
+            my $extra = join( ', ', sort keys %by_id );
+            die "AAPP: done/ plans missing from done/000-archive-ledger.md: $extra\n";
+        }
 
         foreach my $p ( @{ $r->{plans_out} } ) {
             my ( $id, $sha ) = @{$p}{qw(id sha)};
@@ -147,8 +137,8 @@ Call `_done_epochs("$r->{plans}/done/000-archive-ledger.md")` once in `phase_a`,
     }
 ```
 
-### 2.3 Fail-Closed Plan Read & Date Formatting in `bundle`
-Replace the silent `// ''` fallback in `bundle` with `AAPP::Doc::Plan->plan_read` and format `$p->{done_ts}` back to `YYYY-MM-DD` via `POSIX::strftime`:
+### 2.3 Fail-Closed Plan Read & `Date Completed` in `bundle`
+Replace the silent `// ''` fallback in `bundle` with `AAPP::Doc::Plan->plan_read` and write `$p->{done_date}` directly into the `Date Completed` column:
 
 ```perl
     my @rows;
@@ -156,10 +146,9 @@ Replace the silent `// ''` fallback in `bundle` with `AAPP::Doc::Plan->plan_read
         my $plan_path = "$dir/plans/$p->{name}";
         my $doc       = AAPP::Doc::Plan->plan_read($plan_path)
             // die "System: cannot read $plan_path\n";
-        my $date  = POSIX::strftime( '%Y-%m-%d', localtime( $p->{done_ts} ) );
         my $issue = $doc->field('Target Issue / Milestone') // '';
         my $title = $doc->title_name();
-        push @rows, "| $date | `$p->{id}` | [`$p->{name}`](plans/$p->{name}) | "
+        push @rows, "| $p->{done_date} | `$p->{id}` | [`$p->{name}`](plans/$p->{name}) | "
             . ( $issue eq '' ? 'none' : $issue )
             . " | `$p->{sha}` | "
             . ( $title eq '' ? $p->{name} : $title ) . " |\n";
@@ -176,12 +165,12 @@ Replace the silent `// ''` fallback in `bundle` with `AAPP::Doc::Plan->plan_read
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
 ### Phase 1: Core Implementation
-- [ ] Task 1.1: Add `_done_epochs` in `lib/AAPP/Runner/Release.pm` using native `open`, `$heading < 3` / `$parse_line < $.`, `substr`/`index`, and `POSIX::mktime`.
-- [ ] Task 1.2: Update `phase_a` in `lib/AAPP/Runner/Release.pm` to sort `plans_out` numerically by `done_ts` (with `AAPP::Util::plan_number` tiebreaker).
-- [ ] Task 1.3: Update `bundle` in `lib/AAPP/Runner/Release.pm` to read plans via `AAPP::Doc::Plan->plan_read` (failing closed) and format `Date Completed` from `done_ts` via `POSIX::strftime`.
+- [ ] Task 1.1: Add `_done_rows` in `lib/AAPP/Runner/Release.pm` using native `open`, `$heading < 3` / `$parse_line < $.`, `substr`/`index`, and `reverse` (no epoch conversion or sorting).
+- [ ] Task 1.2: Update `phase_a` in `lib/AAPP/Runner/Release.pm` to build `plans_out` in `_done_rows` order (failing closed on ledger/folder mismatch).
+- [ ] Task 1.3: Update `bundle` in `lib/AAPP/Runner/Release.pm` to read plans via `AAPP::Doc::Plan->plan_read` (failing closed) and write `$p->{done_date}` into `Date Completed`.
 
 ### Phase 2: Verification
-- [ ] Task 2.1: Add/update tests in `t/core/release.t` and `lib/docs/core/release.md` covering completion-date ordering, `Date Completed` rendering, and fail-closed missing ledger/unreadable plan errors.
+- [ ] Task 2.1: Add/update tests in `t/core/release.t` and `lib/docs/core/release.md` covering reversed append-order bundling, `Date Completed` rendering, and fail-closed missing ledger/unreadable plan errors.
 - [ ] Task 2.2: Run `aapp test strict quiet` and verify `CHANGELOG.md` updates.
 
 ---
@@ -193,7 +182,7 @@ Replace the silent `// ''` fallback in `bundle` with `AAPP::Doc::Plan->plan_read
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `lib/AAPP/Runner/Release.pm` -> Add `_done_epochs`, sort `plans_out` by `done_ts` + `plan_number`, fail-closed `plan_read` and `strftime` date in `bundle`.
+- [ ] `lib/AAPP/Runner/Release.pm` -> Add `_done_rows`, build `plans_out` in reversed append order, fail-closed `plan_read` and `Date Completed` in `bundle`.
 - [ ] `t/core/release.t` -> Verify completion-date order, `Date Completed` column, and fail-closed behaviour.
 - [ ] `lib/docs/core/release.md` -> Declare contract tests for release ledger ordering and dates.
 
