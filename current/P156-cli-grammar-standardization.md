@@ -1,8 +1,8 @@
 # 🗺️ Plan P-156: Unified CLI Grammar Standardization & Subsystem Alignment
-* **Created:** 2026-11-12 | **Last Refined:** 2026-11-12
+* **Created:** 2026-11-12 | **Last Refined:** 2026-11-18
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-156
-* **Changelog:** Changed: unify kit-wide CLI grammar with strict free-text-last parsing and action-target consistency
+* **Changelog:** Changed: unify kit-wide CLI grammar with strict free-text-last parsing and action-target consistency; plans commit subjects name their event
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -102,6 +102,21 @@ In `lib/AAPP/Runner/`, runner modules implement deterministic unpacking:
 2. Extract action and target from the head of `@args`.
 3. Process remaining `@args` as key/value pairs or boolean flags.
 
+### 2.4 Commit Subjects Name Their Event
+A plans commit subject is `<noun>(<event>): <text>`: `<noun>` is the noun of the verb that wrote it, `<event>` the word that ran, so `git log --grep '<noun>(<event>)'` finds every such event. `refine` stays the event of a plain text edit (`aapp plan commit`).
+
+| Verb | Current Subject | Corrected Subject |
+| :--- | :--- | :--- |
+| `aapp plan block` / `unblock` | `plan(refine): <id> blocked on #<n>` / `unblocked from #<n>` | `plan(block): <id> on #<n>` / `plan(unblock): <id> from #<n>` |
+| `aapp plan rename` | `plan(refine): <id> renamed to <file>` | `plan(rename): <id> to <file>` |
+| `aapp plan join` / `leave` | `plan(refine): <id> joins group <g>` / `leaves group <g>` | `plan(join): <id> to group <g>` / `plan(leave): <id> from group <g>` |
+| `aapp plan closes` | `plan(refine): <id> <what>` | `plan(closes): <id> <what>` |
+| `aapp plan tdd` | `plan(refine): declare failure tests for <id>` | `plan(tdd): <id> declare failure tests` |
+| `aapp plan queue` | `roadmap: queue <id>` / `roadmap: queue <id> removed` | `plan(queue): <id> …` / `plan(queue): <id> removed` |
+| `aapp pickup add` / `edit` / `delete` / `commit` | `plan(refine): pickup …` | `pickup(add): …` / `pickup(edit): …` / `pickup(delete): …` / `pickup(commit): …` |
+
+The `issue(…)`, `plan(draft|freeze|start|done|abort|restore|amend|review|record)` subjects already match and stay.
+
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break`
 - **Fallback Inventory**: `None (Clean Break)`
@@ -131,6 +146,13 @@ In `lib/AAPP/Runner/`, runner modules implement deterministic unpacking:
 - [ ] Task 4.2: Update contracts in `lib/docs/verbs/{issue,commit,pause,pickup,plan}.md`.
 - [ ] Task 4.3: Verify `./aapp test strict quiet` passes across all test suites.
 
+### Phase 5: Commit Subjects (§2.4)
+- [ ] Task 5.1: `plan(block|unblock|rename|join|leave|closes|tdd):` subjects in `lib/AAPP/Runner/Plan/{Block,Unblock,Rename,Join,Closes,Tdd}.pm`.
+- [ ] Task 5.2: `plan(queue):` subjects in `lib/AAPP/Runner/Plan/Queue.pm`.
+- [ ] Task 5.3: `pickup(add|edit|delete|commit):` subjects in `lib/AAPP/Runner/Pickup/{Add,Edit,Delete,Commit}.pm`.
+- [ ] Task 5.4: `t/verb/plan/rename.t` and `t/verb/plan/tdd.t` assert the new subjects; `lib/docs/verbs/plan.md` and `lib/docs/verbs/pickup.md` name them.
+- [ ] Task 5.5: The lifecycle prefix table in `templates/AGENTS.md` lists the new prefixes.
+
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
@@ -152,6 +174,20 @@ In `lib/AAPP/Runner/`, runner modules implement deterministic unpacking:
 - [ ] `lib/docs/verbs/pause.md` -> Update contract with `hold` action.
 - [ ] `lib/docs/verbs/pickup.md` -> Update contract with options before text.
 - [ ] `CHEATSHEET.md` -> Update cheatsheet with standardized command forms.
+- [ ] `lib/AAPP/Runner/Plan/Block.pm` -> `plan(block):` subject.
+- [ ] `lib/AAPP/Runner/Plan/Unblock.pm` -> `plan(unblock):` subject.
+- [ ] `lib/AAPP/Runner/Plan/Rename.pm` -> `plan(rename):` subject.
+- [ ] `lib/AAPP/Runner/Plan/Join.pm` -> `plan(join):` and `plan(leave):` subjects.
+- [ ] `lib/AAPP/Runner/Plan/Closes.pm` -> `plan(closes):` subject.
+- [ ] `lib/AAPP/Runner/Plan/Tdd.pm` -> `plan(tdd):` subject.
+- [ ] `lib/AAPP/Runner/Plan/Queue.pm` -> `plan(queue):` subjects.
+- [ ] `lib/AAPP/Runner/Pickup/Edit.pm` -> `pickup(edit):` subject.
+- [ ] `lib/AAPP/Runner/Pickup/Delete.pm` -> `pickup(delete):` subject.
+- [ ] `lib/AAPP/Runner/Pickup/Commit.pm` -> `pickup(commit):` subject.
+- [ ] `t/verb/plan/rename.t` -> Asserts `plan(rename):`.
+- [ ] `t/verb/plan/tdd.t` -> Asserts `plan(tdd):`.
+- [ ] `lib/docs/verbs/plan.md` -> Names the new plan subjects.
+- [ ] `templates/AGENTS.md` -> Lifecycle prefix table lists the new prefixes.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Plan/GroupDoc.pm` -> Owned by P-153.
@@ -167,4 +203,5 @@ In `lib/AAPP/Runner/`, runner modules implement deterministic unpacking:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-18:** §2.4 and Phase 5: plans commit subjects name the event that wrote them.
 * **2026-11-12:** Initial blueprint authoring: codified kit-wide unified command grammar (`aapp <noun> <action> <target> [<keyword> <value>]... ["free text"]`), disambiguated `issue abort` from `withdraw`, established `pause hold`, and constructed the comparative command matrix.
