@@ -62,15 +62,15 @@ A member of group `P-111` (*Perl Port Of The Kit*). P-160 removes the bash kit (
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Log key
-- [ ] Task 1.1: `aapp.perlLogFile` becomes `aapp.logFile` in `AAPP::Constants` and `AAPP::Config`; every file naming it follows (§4).
+- [x] Task 1.1: `aapp.perlLogFile` becomes `aapp.logFile` in `AAPP::Constants` and `AAPP::Config`; every file naming it follows (§4).
 
 ### Phase 2: Documentation
-- [ ] Task 2.1: `README.md` and `MANUAL.md` state the runtime requirements.
+- [x] Task 2.1: `README.md` and `MANUAL.md` state the runtime requirements.
 
 ### Phase 3: Verification
-- [ ] Task 3.1: `./aapp test strict quiet` green; no `perlLogFile` left outside `CHANGELOG.md`.
-- [ ] Task 3.2: Verify `CHANGELOG.md` updates.
-- [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 3.1: `./aapp test strict quiet` green; no `perlLogFile` left outside `CHANGELOG.md`.
+- [x] Task 3.2: Verify `CHANGELOG.md` updates.
+- [x] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
