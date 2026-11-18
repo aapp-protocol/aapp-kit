@@ -92,7 +92,7 @@ A summary: one line per fact, each shown only when the plan has it, no lists. A 
 
 ### 2.3 Archived plans
 The plan is looked up through the resolver's `all` scope as group `P-166` leaves it (`P-170`): `current/`, then the archive, aborted and release ledgers, by id or slug. Only `plan status` and the switchboard use `all`; every verb that changes a plan keeps `current`.
-- **Status line:** `✅ Done 2026-11-17, landed f8f5b49b` from the plan's ledger row (`AAPP::Doc::Ledger::Archive` or `::Aborted`, `P-168`), with its release (`in v0.9.0`) or its abort reason.
+- **Status line:** `✅ Done 2026-11-17, landed f8f5b49b` from the plan's ledger row (`AAPP::Ledger::Archive` or `::Aborted`, `P-168`), with its release (`in v0.9.0`) or its abort reason.
 - **Kept:** commits (still reachable, DEV-5 of P-163), tasks, questions, amendments (`closed · landed <sha>`, `unused`, `withdrawn`), review, targets, group.
 - **Dropped:** the next task, overlaps, branch and worktree (removed at `done`).
 - Tokens and `json` work as for a live plan.
