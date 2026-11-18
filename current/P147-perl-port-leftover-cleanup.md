@@ -203,4 +203,5 @@ It is the port's one leftover list: a leftover found while working another membe
 
 ## 🔍 7. Implementation Review
 - **F1** 2026-11-18 · Claude · `lib/docs/verbs/issue.md` · issue.md: the records line swaps lib/aapp-lib.sh for AAPP::State but keeps the bash name ledger_issue_records; the Perl function is AAPP::State::issue_records (§2.3: lib/aapp-lib.sh -> AAPP::State) — open
+- **F2** 2026-11-18 · Claude · `lib/docs/verbs/plan.md` · plan.md: the abort.t line still says 'no matrix row' (and its name ..._and_cleans_matrix); the test checks no matrix (§2.3: drop matrix lines from the merged text); renaming the sub touches t/verb/plan/abort.t — open
 
