@@ -291,6 +291,13 @@ Group-specific logic moves out of `AAPP::Runner::Plan::*` into `AAPP::Runner::Gr
 - [ ] `templates/skills/aapp-start/SKILL.md` -> Update member start workflow to recommend `aapp group spec`.
 - [ ] `aapp` -> Ensure primary CLI dispatcher routes `group` noun cleanly.
 - [ ] `lib/AAPP/Plan.pm` -> Add integration with the `AAPP::Doc::Group` chapter parser.
+- [ ] `lib/AAPP/Runner/Plan.pm` -> Remove `join`, `leave` from `@WORDS` (moved to `Group`).
+- [ ] `lib/AAPP/Runner/Status.pm` -> Point group approval hint at `aapp group ledger <id>` (instead of `aapp plan amend group <id> status`).
+- [ ] `t/verb/commit.t` -> Update `plan amend group` call to `aapp group`.
+- [ ] `t/verb/status.t` -> Update group approval hint assertion to `aapp group`.
+- [ ] `t/actions/E0.pm` -> Update `plan amend group` call to `aapp group`.
+- [ ] `t/actions/E4.pm` -> Update `plan join` call to `aapp group add`.
+- [ ] `t/actions/E6.pm` -> Update `plan amend group` calls to `aapp group`.
 - [ ] `lib/AAPP/Runner/Plan/Amend.pm` -> Remove group-scope ledger subcommands (moved to `Group::*`).
 - [ ] `lib/AAPP/Runner/Plan/Draft.pm` -> Remove group-plan drafting branch (moved to `Group::Draft`).
 - [ ] `lib/AAPP/Runner/Plan/Start.pm` -> Remove group-plan start branch (moved to `Group::Start`).
