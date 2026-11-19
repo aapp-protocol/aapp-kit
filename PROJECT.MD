@@ -21,9 +21,9 @@ Try to keep each rule in one place only.
 - **Scope & boundaries:** one shipped plugin; hard security is the deployment's job; post hooks may
   act; `PROJECT.MD` and `CODEMAP.md` are never synced; `aapp test` runs kit suites only; `ai note` is
   private and never pushed.
-- **Stack:** Perl 5.26+ (core modules only) and git. No build step. The kit is being ported from
-  Bash (group P-111): new code is Perl in `lib/AAPP/`; verbs not yet ported stay in `lib/*.sh` until
-  P-122 removes them.
+- **Stack:** Perl 5.26+ (core modules only) and git. No build step. The code is Perl in
+  `lib/AAPP/`; the only kit shell is the four hook wrappers, `templates/blast-radius-guard.sh` and
+  `scripts/`.
 - **Run from a clone:** `./aapp develop` links this clone as the global `aapp`; `aapp test` runs the
   Perl test files (`t/core/*.t` and `t/verb/*.t`).
 
@@ -35,10 +35,10 @@ Try to keep each rule in one place only.
   top of its module; `AAPP::Paths::kit_dir` is the one kit locator; code works on every OS.
 - **One implementation:** a helper used in more than one place lives in `AAPP::Util`; plan, status
   and ledger parsing in `AAPP::State` and `AAPP::Text`; JSON only through `AAPP::JSON`. Reuse them,
-  never add another copy. (The bash verbs use `lib/aapp-lib.sh` until P-122.)
-- **Shell (until P-122):** keep macOS's Bash 3.2 working — no associative arrays, no Bash 4+
-  features; no GNU-only options (e.g. `sort -z`); iterate paths NUL-safely (`find -print0`);
-  `shellcheck`, with `# shellcheck` directives next to what they explain.
+  never add another copy.
+- **Shell (hook wrappers, guard, `scripts/`):** keep macOS's Bash 3.2 working — no associative
+  arrays, no Bash 4+ features; no GNU-only options (e.g. `sort -z`); `shellcheck`, with
+  `# shellcheck` directives next to what they explain.
 - **Portability:** platforms not yet verified are listed in MANUAL §14, not logged as issues.
 - **CLI arguments:** bare tokens (`aapp commit amend`, `aapp test strict`), never new `--flags`.
 - **Clean breaks:** no compatibility aliases, shims or dual syntax unless the plan lists them under
@@ -55,8 +55,7 @@ Try to keep each rule in one place only.
 
 ## 📦 3. Libraries & Dependencies
 - **Use:** Perl 5.26+ core modules only (`Digest::SHA`, `File::Spec`, `File::Path`,
-  `File::Basename`, `File::Copy`, `POSIX`, `Time::HiRes`, `Cwd`) and git. The bash verbs still use
-  coreutils, `awk`, `sed`, `grep`, and `sha256sum` or `shasum` until P-122.
+  `File::Basename`, `File::Copy`, `POSIX`, `Time::HiRes`, `Cwd`) and git.
 - **Avoid:** CPAN modules (`JSON::PP` included: `AAPP::JSON` is the kit's JSON), `python3`, `jq`,
   network tools, package managers, and anything an adopter would have to install.
 - **Adding a dependency:** needs a plan and the user's approval.
@@ -66,8 +65,7 @@ Try to keep each rule in one place only.
   in a code comment and the plan lists it in its Fallback Inventory.
 - **Messages:** Perl code prints through `AAPP::Logger::print_msg` (`[ TAG ] text`) and exits with
   the exit code of its return number (`RETURN_*` in `AAPP::Constants`); the log file
-  (`aapp.perlLogFile`) is plain text, emoji stripped. The bash verbs print `❌ [Context] what went
-  wrong` to stderr with a `👉` line for the fix, and exit `1`.
+  (`aapp.logFile`) is plain text, emoji stripped.
 - **Perl fatal errors & stack traces:** Unrecoverable I/O or system errors use `die "System: <message>\n"`;
   internal protocol or state invariant violations use `die "AAPP: <message>\n"`. `AAPP::Runner`'s
   `$SIG{__DIE__}` handler intercepts them, formats them as `[FATAL ERROR]:[System|AAPP] <message> (file: <file> line: <line>)`
