@@ -2,7 +2,7 @@
 * **Created:** 2026-11-19 | **Last Refined:** 2026-11-19
 * **Target Issue / Milestone:** #245
 * **Plan ID:** P-179
-* **Changelog:** Changed: Remove Integrate Target
+* **Changelog:** Changed: every plan and group lands in the parent its Base names; aapp.integrateTarget and the target word are gone
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -33,37 +33,37 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+Every plan goes back to the branch it was cut from: a member to its group's feature branch, a group to its parent, a single plan to its parent. That branch is recorded at `start` in `* **Base:**`. `aapp.integrateTarget` (P-55) adds `dev` and a named branch as landing targets, and `done … target <branch>` overrides it per run. Neither has a use case: a member would bypass its group's feature branch, a plan would land on a branch it was never rebased onto, and a group would land outside its parent (#245; `AAPP::Plan::group_done_prepare` reads `AAPP::State::integrate_target` too). With the default `parent`, behaviour is already right.
+
+**Goal:** the landing branch is always the parent from the plan's Base; the setting and the `target` word leave the kit. No plan lands anywhere else than today with the default.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+- **One accessor:** `AAPP::State::integrate_target($file)` becomes the parent from the plan's Base (`plan_base_branch`), undef when the Base names no branch; no mode is read. Its callers (`group_done_prepare`, `ig_preflight`, `sq_decide`) are unchanged in shape.
+- **The `target` word goes:** `ig_tokens` no longer reads `target <branch>`; `ig_preflight` takes the accessor's branch only; the usage strings and refusals drop it; `$ig->{target}` goes, `$ig->{target_br}` stays as the resolved branch.
+- **The setting goes:** `DEFAULT_INTEGRATE_TARGET` (`AAPP::Constants`), the seed in `AAPP::Runner::Init`, its entry in `docs/reference/03-configuration-matrix.md` and `CHEATSHEET.md`.
+- **Refusal text:** *No integration target: the plan's Base names no branch* (without the key).
+- **Nothing detects the old key** (clean break): a repository that still has `aapp.integrateTarget` set keeps a git config line the kit no longer reads.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
-- **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
+- **Compatibility Mode**: `Clean Break`
+- **Fallback Inventory**: `None (Clean Break)` — `aapp.integrateTarget` and `target <branch>` leave the kit; no reader, no migration message.
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Removal
+- [ ] Task 1.1: `AAPP::State::integrate_target` returns the Base's branch only.
+- [ ] Task 1.2: `AAPP::Plan`: `ig_tokens`, `ig_preflight`, usage and refusal strings without `target`.
+- [ ] Task 1.3: `AAPP::Constants` and `AAPP::Runner::Init`: the default and the seed go.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
-
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 2: Verification & Documentation
+- [ ] Task 2.1: Tests: a group lands in its Base's parent with any git config; a member lands on the feature branch; `done … target <b>` is an unknown token.
+- [ ] Task 2.2: `lib/docs/verbs/plan.md` (`done` ingress and refusals), `docs/reference/03-configuration-matrix.md`, `CHEATSHEET.md`, `ARCHITECTURE.md` (*Plan Worktrees*).
+- [ ] Task 2.3: `./aapp test strict quiet` passes.
+- [ ] Task 2.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -74,26 +74,32 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/State.pm` -> `integrate_target` reads the Base only.
+- [ ] `lib/AAPP/Plan.pm` -> No `target` word; refusal text.
+- [ ] `lib/AAPP/Constants.pm` -> `DEFAULT_INTEGRATE_TARGET` goes.
+- [ ] `lib/AAPP/Runner/Init.pm` -> The seed goes.
+- [ ] `t/verb/plan/done.t` -> Landing cases; `target` unknown.
+- [ ] `t/core/integrate.t` -> Group lands in its Base's parent.
+- [ ] `lib/docs/verbs/plan.md` -> `done` without `target`.
+- [ ] `docs/reference/03-configuration-matrix.md` -> The key's entry goes.
+- [ ] `CHEATSHEET.md` -> `integrateTarget` leaves the Integration row.
+- [ ] `ARCHITECTURE.md` -> *Plan Worktrees*: the parent from the Base.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/Runner/Plan/Start.pm` -> How `start` records the Base is unchanged.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-11-19:** Plan initialized from `pickup.md`.
-* **2026-11-19:** Refined blast radius and locked module boundaries.
+* **2026-11-19:** Drafted for #245: the landing branch is always the parent from the Base.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
