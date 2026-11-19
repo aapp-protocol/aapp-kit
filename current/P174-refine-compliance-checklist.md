@@ -45,18 +45,18 @@ When drafting, refining, reviewing, or checking freeze-readiness of a plan, agen
 ## 2. Technical Blueprint
 
 ### 2.1 Canonical Checklist (`templates/refine-checklist.md`)
-Author `templates/refine-checklist.md` (without protocol markers, seeded to `.agents/templates/refine-checklist.md` by `Init.pm` using `P-152`'s non-overwriting `.new` drift pattern) covering four checks:
-1. **`.agents/PROJECT.MD` compliance:** bare CLI tokens (never `--flags`), status matched by name only (never by glyph), fail-closed error handling (`die "System: ..."` / `die "AAPP: ..."`), and user/developer doc targets.
-2. **Group `§2 Shared Decisions` compliance** (when `* **Group:**` is set): module layout (`Runner/<Noun>/<Word>.pm` with single-parameter dispatch), noun-level `pre-<noun>` / `post-<noun>` events and `AAPP::Logger::log_event`, and `AAPP::Tests` `%MODULES` registration.
+Author `templates/refine-checklist.md` (universal and stack-agnostic for any adopter repository, without protocol markers, seeded to `.agents/templates/refine-checklist.md` by `Init.pm` using `P-152`'s non-overwriting `.new` drift pattern) covering five checks:
+1. **`.agents/PROJECT.MD` compliance:** repository conventions (CLI/API argument style, status/state matching, error handling, and user/developer doc targets declared in `PROJECT.MD`).
+2. **Group `§2 Shared Decisions` compliance** (when `* **Group:**` is set): shared module/file layout, shared event/hook conventions, and test registration rules declared by the parent group.
 3. **`§4 Target Files` completeness & safety:**
-   - Grep `lib/`, `t/`, `templates/`, and `lib/docs/` for every symbol, verb, event, or file changed or removed (including sibling entrypoints like `FreezeStart`, event catalogs like `Hook.pm`, and status/help hints) so all affected callers, contracts, and tests are in `§4`.
-   - State explicitly which sibling commands stay vs. move (e.g. `Abort`/`Restore` vs. `Start`/`Done`).
+   - Search the repository's source, tests, docs, and templates for every symbol, command, event, or file changed or removed (including sibling entrypoints, catalogs, and help/status hints) so all affected callers, contracts, and tests are in `§4`.
+   - State explicitly which sibling commands/paths stay vs. move.
    - Verify zero Guard Section 2 self-protected paths (Pair 5).
 4. **Internal consistency & concrete decisions:**
-   - Cross-check `§1`, `§2`, `§3`, and `§4` for contradictions (e.g. "move" vs. "delegate") and vague Target File descriptions (every `§4` file maps to a concrete `§3` task).
+   - Cross-check `§1`, `§2`, `§3`, and `§4` for contradictions and vague target descriptions (every `§4` file maps to a concrete `§3` task).
    - Remove undecided hedges (`"if needed"`, `"or keep if..."`) — decide them in `§2`/`§4` or raise them in `§5 Open Questions`.
    - For group members: include `§3` tasks for any `P-<group>` `## Architecture & Codemap` updates, any `§2 Shared Decisions` conflicts (heading request or deviation), and any one-time migration of existing plans.
-5. **Clean break & gate readiness:** no unlisted fallbacks in `§2`, and every `§5` Open Question resolved before freeze; verify lifecycle event rules (`pre-<noun>`/`post-<noun>` only for words without their own lifecycle events).
+5. **Clean break & gate readiness:** no unlisted fallbacks in `§2`, and every `§5` Open Question resolved before freeze.
 
 ### 2.2 Skill & Seeding Wiring
 - **`lib/AAPP/Runner/Init.pm`:** include `refine-checklist.md` in the `.agents/templates/` seed list alongside `execution-invariants.md` (`P-152`).
@@ -72,7 +72,7 @@ Author `templates/refine-checklist.md` (without protocol markers, seeded to `.ag
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
 ### Phase 1: Checklist Template & Seeding
-- [ ] Task 1.1: Author `templates/refine-checklist.md` (`NEW FILE`) covering `PROJECT.MD`, group `§2 Shared Decisions`, `§4` grep completeness + Pair 5, and clean-break/gate checks.
+- [ ] Task 1.1: Author `templates/refine-checklist.md` (`NEW FILE`, universal/stack-agnostic) covering `PROJECT.MD`, group `§2 Shared Decisions`, `§4` search completeness + Pair 5, internal consistency, and clean-break/gate checks.
 - [ ] Task 1.2: Add `refine-checklist.md` to `.agents/templates/` seeding in `lib/AAPP/Runner/Init.pm` (and drift tests in `t/core/template_sync.t`).
 
 ### Phase 2: Skill Wiring
