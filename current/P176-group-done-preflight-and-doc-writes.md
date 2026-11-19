@@ -102,7 +102,7 @@ Before anything is merged or written (`AAPP::Plan::group_done_prepare`):
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1 (#250, release or refuse):** a buffer holding the group is (a) released by `done` with a notice, or (b) a refusal naming `aapp active clear` there, like #249. Proposal: (a) — the group is being archived, the binding has no further use; #249 must refuse because only the developer may switch a checkout.
+* [x] **Question 1 (#250, release or refuse):** `done` releases a buffer holding the group, with a notice; #249 still refuses, as only the developer switches a checkout. Decided 2026-11-19.
 
 ---
 
