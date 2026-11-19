@@ -10,7 +10,7 @@
 * **Members:** P-167, P-168, P-169, P-170, P-171, P-172
 * **Commits:** none
 <!-- A group plan writes no code. `aapp start <group> [base <branch>]` cuts `feature/<slug>` from the parent
-     branch; members are planned with `aapp draft <slug> group P-166` (or `aapp refine <id> group P-166`) and
+     branch; members are planned with `aapp draft <slug> group P-166` (or `aapp plan join <id> P-166`) and
      start from the feature branch. `aapp done <group>` refuses while a member is open, applies the sections
      below, runs the pre-done gate on the feature branch and merges it into the parent. -->
 
@@ -61,7 +61,7 @@ It starts after `P-111` is done. **Merge criterion:** every member archived, the
 **Order:** `P-167` first. `P-168` and `P-169` run in parallel after it (their Target Files are disjoint new files). `P-170` after both. `P-171` last, after `P-170`. `P-172` touches `Release.pm` only: any time before `P-171`, after #240's fix.
 
 ## Architecture & Codemap
-*Every changed section of `ARCHITECTURE.md` and `.agents/CODEMAP.md`, written out whole in a ```` fence, under the exact heading it has (or will have) in the file. Members do not edit these files; read the sections here as the target architecture. At the group's `done` a section replaces the file's section with the same heading, or is added at the end. `aapp refine` records a base line above each fence: `done` refuses a section the file changed meanwhile. Write `No changes.` under a file that keeps its content.*
+*Every changed section of `ARCHITECTURE.md` and `.agents/CODEMAP.md`, written out whole in a ```` fence, under the exact heading it has (or will have) in the file. Members do not edit these files; read the sections here as the target architecture. At the group's `done` a section replaces the file's section with the same heading, or is added at the end. `aapp plan commit` records a base line above each fence: `done` refuses a section the file changed meanwhile. Write `No changes.` under a file that keeps its content.*
 
 Written before freeze, once `P-111`'s `done` has applied its own sections, so each base line names that text:
 - `ARCHITECTURE.md` `### Issues` and `## Milestone Release Bundling, Tag Ledgers & Hook Versioning (P-38)`: ledgers through `AAPP::Ledger` and its type modules; archived plans found through their ledgers.
