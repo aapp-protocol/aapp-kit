@@ -613,7 +613,7 @@ Each daily verb's behaviour is specified once, at `lib/docs/verbs/<verb>.md` (In
 - **R270** 2026-11-17 · P-147 · § 📂 3. Global Structural Mapping · Remove deleted templates/state_matrix.md from Global Structural Mapping — applied
 - **R271** 2026-11-18 · P-147 · `t/verb/plan/abort.t` · Rename test_abort_draft_moves_to_aborted_and_cleans_matrix (F2) · for P-163 — closed · landed `0eea67a2`
 - **R272** 2026-11-18 · P-122 · `t/core/hooks.t` · Unset aapp.logFile before default test and restore it in test_event_logger_sample (P-122 fallout) · for P-163 — committed
-- **R273** 2026-11-19 · P-122 · `templates/plan-template.md` · Remove hidden Blocked On / Emergency Hotfixes / Also Closes HTML comments from plan-template.md · for P-147 — pending
+- **R273** 2026-11-19 · P-122 · `templates/plan-template.md` · Remove hidden Blocked On / Emergency Hotfixes / Also Closes HTML comments from plan-template.md · for P-147 — approved (Lorand Veres)
 
 ### Decisions
 - **D1** 2026-10-21 · § 📂 3. Global Structural Mapping · R7 · Structural map lists Util, Constants, Logger, Runner and Paths::kit_dir (the last three done in P-127, missing)
