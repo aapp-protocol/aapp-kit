@@ -5,7 +5,7 @@
 * **Changelog:** Fixed: a group's done checks its checkout and binding up front; decisions stamp their sections; group docs are written as UTF-8
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Also Closes:** #249, #246, #247
 * **Base:** none
 * **Commits:** none
@@ -107,6 +107,7 @@ Before anything is merged or written (`AAPP::Plan::group_done_prepare`):
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-19:** Plan locked and frozen into 🔷 Frozen via freeze.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-19:** Drafted for #250 with #249, #246, #247 from the P-111 done run; Q1 open.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
