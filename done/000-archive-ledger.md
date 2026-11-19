@@ -3,6 +3,7 @@
 ## 🏷️ Shipped Releases
 | Release | Release Date | Tag Ledger | Plans | Issues | Verification Commit | Impact Summary |
 | :--- | :--- | :--- | :---: | :---: | :--- | :--- |
+| 2026-11-19 | `P-111` | [`P111-perl-port-of-the-kit.md`](P111-perl-port-of-the-kit.md) | None | `53ce50a` | Perl Port Of The Kit |
 | 2026-11-19 | `P-122` | [`P122-remove-bash-clean-break.md`](P122-remove-bash-clean-break.md) | none | `12ddb0a5` | Remove Bash Clean Break |
 | 2026-11-18 | `P-149` | [`P149-ledger-status-by-name.md`](P149-ledger-status-by-name.md) | #218 | `0458af9a` | Ledger Status By Name |
 | 2026-11-18 | `P-147` | [`P147-perl-port-leftover-cleanup.md`](P147-perl-port-leftover-cleanup.md) | P-111 (Perl Port Of The Kit) | `0eea67a2` | Perl Port Leftover Cleanup |

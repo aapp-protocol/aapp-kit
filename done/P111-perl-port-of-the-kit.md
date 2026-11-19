@@ -4,7 +4,7 @@
 * **Changelog:** Changed: port the kit runtime, hooks and test harness from bash to Perl 5.26+ with a single-pass workspace state model, decorative-only emojis and a built-in JSON engine
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `fa3a42e` (port/perl)
 * **Worktree:** .workspace/P111 (feature/perl-port-of-the-kit)
 * **Feature Branch:** feature/perl-port-of-the-kit
@@ -663,6 +663,7 @@ Each daily verb's behaviour is specified once, at `lib/docs/verbs/<verb>.md` (In
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-19:** Plan implementation completed and archived to done/.
 * **2026-11-19:** Base lines stamped for the Architecture & Codemap sections that decisions D38–D41 added (#246).
 * **2026-11-11:** The amendments member P-112 retired (P-130): its requests and decisions moved into this plan's Amendments Ledger; P-112 archived.
 * **2026-11-03:** P-146 (`AAPP::Rebase`) moves before P-119; P-119 adds `aapp plan rebase`; P-120's amendment landing rebases through `AAPP::Rebase`.
