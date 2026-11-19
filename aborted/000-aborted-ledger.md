@@ -4,6 +4,7 @@ Append-only ledger of plans abandoned with `aapp plan abort`.
 
 | Date Aborted | Plan ID | Plan File | Target Issue / Milestone | Reason | Commits |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| 2026-11-19 | `P-178` | [`P178-plans-write-lock.md`](P178-plans-write-lock.md) | #251 | Lock first for plan documents only; #251 waits for the ledger plans (P-166) | none |
 | 2026-10-28 | `P-140` | [`P140-noun-first-plan-commands.md`](P140-noun-first-plan-commands.md) | None | Absorbed into group P-111 | none |
 | 2026-10-28 | `P-141` | [`P141-noun-first-plan-commands-amendments.md`](P141-noun-first-plan-commands-amendments.md) | None | Group P-140 aborted: Absorbed into group P-111 | none |
 | 2026-10-28 | `P-144` | [`P144-issue-ledger-words.md`](P144-issue-ledger-words.md) | none | Group P-140 aborted: Absorbed into group P-111 | none |

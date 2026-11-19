@@ -5,7 +5,8 @@
 * **Changelog:** Fixed: one lock serialises the verbs that write in .plans, so no shared ledger change is lost
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** ❌ Aborted
+* **Aborted:** 2026-11-19 | **Reason:** Lock first for plan documents only; #251 waits for the ledger plans (P-166)
 * **Base:** none
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -103,6 +104,7 @@ A `pre-*`/`on-*`/`post-*` handler or a plugin runs as a child process: a writing
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-19:** Plan aborted: Lock first for plan documents only; #251 waits for the ledger plans (P-166)
 *Tracks how the plan evolved across sessions.*
 * **2026-11-19:** Drafted for #251 from the P-111 done run; Q1, Q2 open.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
