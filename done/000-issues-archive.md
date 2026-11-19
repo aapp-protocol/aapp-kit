@@ -2,6 +2,7 @@
 
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #180 | `Low` | `TEST` | 2026-10-19 | 2026-11-19 | `aborted` | Aborted: Obsolete: bash kit removed |  |
 | #183 | `Low` | `CORE` | 2026-10-20 | 2026-11-19 | `aborted` | Aborted: Obsolete: bash kit removed |  |
 | #184 | `Low` | `CLI` | 2026-10-20 | 2026-11-19 | `aborted` | Aborted: Obsolete: bash kit removed |  |
 | #185 | `Medium` | `CLI` | 2026-10-21 | 2026-11-19 | `aborted` | Aborted: Obsolete: bash kit removed |  |
