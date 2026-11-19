@@ -2,6 +2,7 @@
 
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #238 | `Medium` | `CLI` | 2026-11-17 | 2026-11-19 | `123974c0` | plan amend request/approve/refuse/deviation now refuse pre-existing uncommitted edits in the plan or group file before modifying or committing |  |
 | #60 | `Medium` | `HOOK` | 2026-09-10 | 2026-11-19 | `aborted` | Aborted: Obsolete: bash kit removed |  |
 | #59 | `Medium` | `CLI` | 2026-09-10 | 2026-11-19 | `aborted` | Aborted: Obsolete: bash kit removed |  |
 | #175 | `Low` | `CORE` | 2026-10-19 | 2026-11-19 | `aborted` | Aborted: Obsolete: bash kit removed |  |

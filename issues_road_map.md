@@ -13,5 +13,4 @@
 ## 📋 Queued
 ### 🔺 Urgent
 ### Normal
-- [ ] #238 -> plan amend request/approve/refuse/deviation do not call refuse_uncommitted, so pre-existing uncommitted edits in the plan or group file ride along into the amend commit or get discarded by _restore if pre-commit rejects (queued 2026-11-19)
 ### Low
