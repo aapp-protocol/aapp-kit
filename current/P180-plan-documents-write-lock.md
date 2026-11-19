@@ -72,7 +72,7 @@ Two verbs writing the same file in `.plans` at once can lose a change: each read
 
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: Tests: a second process waits and refuses at the limit naming the holder; reads never wait; two writers of one plan both land (no lost change); a precondition gone stale refuses inside `plan_edit`; a second domain inside `with_lock` dies; same-domain nesting runs; a stale lock is taken over; `save` outside `plan_edit` dies.
-- [ ] Task 3.2: `docs/reference/03-configuration-matrix.md` (`aapp.lockWait`); `ARCHITECTURE.md` (the named locks, the write rule); `.agents/CODEMAP.md` (`with_lock`, `plan_edit`); P-166 §2 gains the ledger decision (a plans commit of P-166, outside this plan's code).
+- [ ] Task 3.2: `docs/reference/03-configuration-matrix.md` (`aapp.lockWait`); `ARCHITECTURE.md` (the named locks, the write rule); `.agents/CODEMAP.md` (`with_lock`, `plan_edit`). P-166 §2 already holds the ledger decision.
 - [ ] Task 3.3: `./aapp test strict quiet` passes.
 - [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
