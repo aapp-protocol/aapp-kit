@@ -19,24 +19,27 @@
 ---
 
 ## 1. Goal
-The kit keeps five ledgers as Markdown tables: the archive ledger (`done/000-archive-ledger.md`, with its Shipped Releases and Current Unreleased Cycle tables), each release's archive ledger (`release/<v>/000-archive-ledger.md`), the aborted ledger (`aborted/000-aborted-ledger.md`), the active issues (`ISSUES.md`) and the issues archive (`done/000-issues-archive.md`, a release's own, and its overflow). Their rows are read and written by hand in about fifteen modules (`State`, `Issue`, `Plan`, `Health`, `Release`, `Init`, the issue and plan runners), each with its own row regex, cell split and table position. A wrong position already shipped: #240.
+The kit keeps five ledgers as Markdown tables: the archive ledger (`done/000-archive-ledger.md`, with its Shipped Releases and Current Unreleased Cycle tables), each release's archive ledger (`release/<v>/000-archive-ledger.md`), the aborted ledger (`aborted/000-aborted-ledger.md`), the active issues (`ISSUES.md`) and the issues archive (`done/000-issues-archive.md`, a release's own, and its overflow). Two queues are Markdown lists of the same kind, one record per line under level headings: the plans queue (`plans_road_map.md`) and the issue work queue (`issues_road_map.md`). Their rows and lines are read and written by hand in about fifteen modules (`State`, `Issue`, `Plan`, `Health`, `Release`, `Init`, the issue and plan runners), each with its own row regex, cell split and table position. A wrong position already shipped: #240.
 
 The group gives the ledgers what `P-163` gave plans:
-- **One base** that knows rows and nothing of any ledger: reads rows, writes one row.
-- **One module per ledger type**, with the row formats, defined once.
+- **One base** that knows rows and list lines and nothing of any ledger: reads them, writes one per call.
+- **One module per ledger type**, the two queues included, with the row and line formats, defined once.
 - **Archived plans found through their ledgers**, by id or by slug, not by scanning folders.
 
-It starts after `P-111` is done. **Merge criterion:** every member archived, the pre-done gate green on the feature branch, and the source scan (§2) passing: no ledger row is read or written outside the ledger modules.
+It starts after `P-180` (`AAPP::Paths::with_lock`, used by every ledger write) is done. **Merge criterion:** every member archived, the pre-done gate green on the feature branch, and the source scan (§2) passing: no ledger row or queue line is read or written outside the ledger modules.
 
 **Waits for this group, outside it:** `P-165` (plan status: whole plan, archived plans).
 
 ## 2. Shared Decisions
-- **The base, `AAPP::Ledger`** (`P-167`): plain Perl over the built-in `open`, no `AAPP::Doc` layer (ledgers are outside the plan write check, which hashes `current/*.md` only). It reads every row of a table, or row by row; finds a table by its heading, a column by its header name, a row by a column's value; writes exactly one row per call (append, replace, remove), escaping `|`. It knows no ledger type and no path.
+- **The base, `AAPP::Ledger`** (`P-167`): plain Perl over the built-in `open`, no `AAPP::Doc` layer (ledgers are outside the plan write check, which hashes `current/*.md` only). It reads every row of a table, or row by row; finds a table by its heading, a column by its header name, a row by a column's value; writes exactly one row per call (append, replace, remove), escaping `|`. It reads the list lines of a section by its heading, and writes one line per call (add at the end or before a line, replace, remove). It knows no ledger type, no path and no line format.
 - **One module per type**, each a kind of the base, owning its row formats (one parser and one renderer per row kind) and its lookups:
     - `AAPP::Ledger::Archive`: plan rows and release rows of the archive ledger and of each release's ledger (`P-168`).
     - `AAPP::Ledger::Aborted`: the aborted ledger (`P-168`).
     - `AAPP::Ledger::Issues`: active issue rows, archive rows, the overflow (`P-169`).
+    - `AAPP::Ledger::PlanQueue`: the plans queue's lines and levels (`P-168`).
+    - `AAPP::Ledger::IssueQueue`: the work queue's blocker and queued lines and levels (`P-169`).
 - **Columns by header name**, never by position. A table whose header lacks a column the type needs is refused with the column named.
+- **Queues stay lists**: a queue line's fields are the type module's line format (one parser, one renderer per line kind); a level is a heading. Their order is kept as it is: the order of the lines inside a level is the person's (plans) or oldest first (issues).
 - **Paths from `AAPP::Paths`**: one accessor per ledger (`P-167`), and the release ledgers newest first by version number. After `P-171` no ledger path is typed in another module.
 - **Row text unchanged**: rows keep their text, byte for byte. Only their order changes: every ledger table holds its rows oldest first, new rows appended at the end; readers that list newest first `reverse` in memory. The existing rows stay as they are, their order flipped once in `P-171`, with the writers.
 - **Fast parsing, O(1) append, & fail-closed I/O** (`P-167`–`P-169`, `P-172`):
@@ -46,15 +49,15 @@ It starts after `P-111` is done. **Merge criterion:** every member archived, the
     - Every ledger read/write fails closed (`die "System: ..."` on I/O errors, `die "AAPP: ..."` on malformed rows/dates or missing entries); silent `// ''` fallbacks are forbidden (reference pattern: `P-172` §2).
 - **New code first, the switch last:** `P-167`–`P-169` add new code and touch no caller of today's ledger code; `P-170` changes the resolver only (new scopes, `restore`'s lookup); `P-171` moves every caller and removes the old code. Until then the old code is the reference: each type module is tested against today's function on the same ledger text (equivalence tests): the same cells and row text, file order excepted. `P-171` drops those tests with the old code.
 - **Tests follow the code**: a test whose expectation changes (row order, a removed helper) is changed; no shim or monkey patch keeps an old behaviour alive for a test.
-- **The source scan** `t/core/ledger_calls.t` (`P-167`): ledger row text, table separators and ledger paths only in the ledger modules and `AAPP::Paths`. Its allow-list holds today's callers, all for `P-171`, which empties it.
+- **The source scan** `t/core/ledger_calls.t` (`P-167`): ledger row text, table separators, queue line text and ledger paths only in the ledger modules and `AAPP::Paths`. Its allow-list holds today's callers, all for `P-171`, which empties it.
 - **Tracker providers**: when a provider holds the issues, `AAPP::Ledger::Issues` stays the local ledger's module; the exchange with the provider is unchanged.
 - **Ledger writes under a lock** (P-180's `AAPP::Paths::with_lock`): every write of a ledger is an operation applied to a fresh read under `with_lock`, one domain per ledger family (`issues`: `ISSUES.md`, `000-issues-archive.md`, `issues_road_map.md`; `ledgers`: `000-archive-ledger.md`, `000-aborted-ledger.md`, `plans_road_map.md`; `pickup`: `pickup.md`); reads never lock. `P-171`, moving every caller onto the ledger modules, closes #251.
 - **Lookup** (`P-170`): `resolve_plan_path` with no scope reads `current/` by file name, as today. The scopes `done`, `aborted`, `release` and `all` look the plan up in the ledgers, by id (`Plan ID` cell) or by slug (the linked file's stem, exact, then part of it), and open the file the row links to. A file no ledger row lists is not found.
 
 ## 3. Members & Order
-1. **P-167** (`P167-ledger-line-base.md`): `AAPP::Ledger`, the base; its contract and tests; the source scan; `AAPP::Tests` registers all four ledger modules.
-2. **P-168** (`P168-plan-ledgers.md`): `AAPP::Ledger::Archive` and `::Aborted`; new code only, with equivalence tests.
-3. **P-169** (`P169-issue-ledgers.md`): `AAPP::Ledger::Issues`; new code only, with equivalence tests.
+1. **P-167** (`P167-ledger-line-base.md`): `AAPP::Ledger`, the base (tables and list sections); its contract and tests; the source scan; `AAPP::Tests` registers all six ledger modules.
+2. **P-168** (`P168-plan-ledgers.md`): `AAPP::Ledger::Archive`, `::Aborted` and `::PlanQueue`; new code only, with equivalence tests.
+3. **P-169** (`P169-issue-ledgers.md`): `AAPP::Ledger::Issues` and `::IssueQueue`; new code only, with equivalence tests.
 4. **P-170** (`P170-ledger-plan-resolver.md`): the resolver's scopes through the ledgers; `plan restore` through the `aborted` scope, `aborted_file` leaves.
 5. **P-171** (`P171-ledger-switch.md`): every caller onto the ledger modules, the old ledger code removed, the source scan's allow-list empty.
 6. **P-172** (`P172-release-ledger-order-and-dates.md`): fixes `#241` in `Release.pm` (numeric completion-date ordering, `Date Completed` column, fail-closed `plan_read`) and holds the reference `substr`/`index` + fail-closed pattern.
@@ -66,7 +69,7 @@ It starts after `P-111` is done. **Merge criterion:** every member archived, the
 
 Written before freeze, once `P-111`'s `done` has applied its own sections, so each base line names that text:
 - `ARCHITECTURE.md` `### Issues` and `## Milestone Release Bundling, Tag Ledgers & Hook Versioning (P-38)`: ledgers through `AAPP::Ledger` and its type modules; archived plans found through their ledgers.
-- `.agents/CODEMAP.md` modules section: `lib/AAPP/Ledger.pm`, `lib/AAPP/Ledger/Archive.pm`, `lib/AAPP/Ledger/Aborted.pm`, `lib/AAPP/Ledger/Issues.pm`; the `State`, `Issue` and `Plan` entries name the ledger modules (`P-171`).
+- `.agents/CODEMAP.md` modules section: `lib/AAPP/Ledger.pm`, `lib/AAPP/Ledger/Archive.pm`, `lib/AAPP/Ledger/Aborted.pm`, `lib/AAPP/Ledger/Issues.pm`, `lib/AAPP/Ledger/PlanQueue.pm`, `lib/AAPP/Ledger/IssueQueue.pm`; the `State`, `Issue` and `Plan` entries name the ledger modules (`P-171`).
 
 ### ARCHITECTURE.md
 No changes.
@@ -88,7 +91,7 @@ No changes.
 
 ## ❓ 5. Open Questions (Optional / Gate)
 * [ ] **Question 1:** #240 (archive rows under Shipped Releases) breaks the next `release`. Fix it now in the issue lane, with the misplaced rows moved, or leave it to `P-168`?
-* [ ] **Question 2:** The roadmaps (`plans_road_map.md`, `issues_road_map.md`) are lists, not tables: a later kind of their own, outside this group?
+* [x] **Question 2:** The queues stay lists and come into the group: one reader and writer for them too (`::PlanQueue` in `P-168`, `::IssueQueue` in `P-169`). Decided 2026-11-19.
 
 ---
 
@@ -102,3 +105,4 @@ No changes.
 
 ## 📦 6. Change Log & Refinement History
 * **2026-11-17:** Group drafted.
+* **2026-11-19:** Q2: the two queues join the group as list ledgers; starts after `P-180`.
