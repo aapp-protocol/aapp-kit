@@ -2,7 +2,7 @@
 * **Created:** 2026-11-19 | **Last Refined:** 2026-11-19
 * **Target Issue / Milestone:** #243
 * **Plan ID:** P-177
-* **Changelog:** Changed: Amendment Request Lifecycle
+* **Changelog:** Fixed: done and abort close heading requests; a requester withdraws its own unused request; one open file request per requester
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -34,37 +34,55 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+An amendment request is a file request (a `path`) or a heading request (a heading of the group plan, applied by a decision). Three gaps leave requests open with no way out:
+- **#243** `AAPP::Plan::close_requests` and `AAPP::Runner::Plan::Done` select `path ne ''`: a member's `done` or `abort` never closes its heading requests, although `lib/docs/verbs/plan.md` says *an approved one never used `closed · unused`, a pending one `closed · withdrawn`*. P-111's R269 stayed `approved` and blocked the group's `done`.
+- **#187** `decision` on an approved heading request refuses when the group plan has no change (*it has no changes*): a second request for a section an earlier decision already corrected can never close.
+- **#244** a requester cannot withdraw its own approved but unused request (`refuse` takes pending only), and a second request for a file it already holds is accepted and approved too (`request_holders` skips the requester's own claims), so a change can be committed under an approval describing another intent.
+
+**Goal:** every request has a way to close, by the verb that ends its reason to exist, and one file has one open request per requester.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 `done` and `abort` close heading requests (#243)
+`close_requests` takes the requester's requests of both kinds. A heading request: `approved` and never applied → `closed · unused` at `done`, `closed · withdrawn` at `abort`; `pending` → `closed · withdrawn`. The file-only branches (`land now`, `committed`) stay as they are. `Done.pm`'s `closed_requests` payload lists both kinds.
+
+### 2.2 `withdraw` (#244, the stranded case of #187)
+A word of `plan amend` (both scopes): `aapp plan amend [group] <id> withdraw <n> "<why>"`. The requester withdraws its own `pending` or `approved` request not yet committed → `closed · withdrawn: <why>`; a `land now` request's mini plan is removed as at `done`. A request whose requester is archived (R269's case) is withdrawn by an approver (Question 1).
+
+### 2.3 One open request per file and requester (#244)
+`request` refuses a file request when the same requester has an open request (`pending`, `approved`, `committed`) for the same path: *R<n> holds `<path>`; use it, or withdraw it first*.
+
+### 2.4 A decision that changes nothing (#187)
+See Question 2.
+
+### Order with P-153
+P-153 moves the group words of `plan amend` to `aapp group`. P-177 comes first and fixes them in `AAPP::Runner::Plan::Amend`; P-153 carries `withdraw` over as `aapp group withdraw <gid> <n> "<why>"` (a refine of P-153 adds it).
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break`
 - **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Closing at `done` and `abort` (#243)
+- [ ] Task 1.1: `close_requests` closes heading requests; `Done.pm` reports both kinds.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: `withdraw` and one request per file (#244)
+- [ ] Task 2.1: `withdraw <n> "<why>"` in `AAPP::Runner::Plan::Amend` (`%WORDS`, `%run`, usage), with the governance gate (`_verify`) as `refuse` has.
+- [ ] Task 2.2: `request` refuses a second open file request of the same requester for the same path.
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 3: A decision that changes nothing (#187)
+- [ ] Task 3.1: As Question 2 decides.
+
+### Phase 4: Verification & Documentation
+- [ ] Task 4.1: Tests: heading request closed at `done` (approved → unused, pending → withdrawn) and at `abort`; `withdraw` of a pending, an approved, a `land now` request; withdrawal of a committed one refused; a second request for a held file refused; the #187 case.
+- [ ] Task 4.2: `lib/docs/verbs/plan.md`: `withdraw`, the refusal, the states; `docs/reference/16-group-amendments.md`; `CHEATSHEET.md`.
+- [ ] Task 4.3: `./aapp test strict quiet` passes.
+- [ ] Task 4.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -75,26 +93,31 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/Plan.pm` -> `close_requests` closes heading requests.
+- [ ] `lib/AAPP/Runner/Plan/Done.pm` -> `closed_requests` lists both kinds.
+- [ ] `lib/AAPP/Runner/Plan/Amend.pm` -> `withdraw`; one open file request per requester; the #187 decision case.
+- [ ] `t/verb/plan/done.t` -> Heading requests closed at `done`.
+- [ ] `t/verb/plan/abort.t` -> Heading requests withdrawn at `abort`.
+- [ ] `t/verb/plan/amend.t` -> `withdraw`, the duplicate refusal, the #187 case.
+- [ ] `lib/docs/verbs/plan.md` -> `withdraw`, refusal, states, test names.
+- [ ] `CHEATSHEET.md` -> `plan amend … withdraw`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/State.pm` -> `request_holders` keeps skipping the requester's own claims; the duplicate check lives in `request`.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [ ] **Question 1 (who withdraws):** (a) the requester only, from its checkout; a request whose requester is archived is closed by its group's `done`; (b) the requester, or an approver (a person or managing agent, the governance gate as for `approve`) when the requester is archived. Proposal: (b) — R269's case had nobody to close it.
+* [ ] **Question 2 (#187, a decision that changes nothing):** (a) `decision <n>` on an approved heading request with no change in the group plan closes it as `closed · unused` with a notice, no D line; (b) it still refuses, and the request is closed with `withdraw` (§2.2). Proposal: (b) — one way to close an unused request, and `decision` keeps meaning "the group plan changed".
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-11-19:** Plan initialized from `pickup.md`.
-* **2026-11-19:** Refined blast radius and locked module boundaries.
+* **2026-11-19:** Drafted for #243 with #244, #187 from the P-111 done run; Q1, Q2 open.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
