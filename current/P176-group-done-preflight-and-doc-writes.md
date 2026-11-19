@@ -67,17 +67,17 @@ Before anything is merged or written (`AAPP::Plan::group_done_prepare`):
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Preflight
-- [ ] Task 1.1: `group_done_prepare` refuses when the feature branch is checked out in another worktree, naming it (#249).
-- [ ] Task 1.2: `group_done_prepare` releases a buffer holding the group, with a notice (#250).
+- [x] Task 1.1: `group_done_prepare` refuses when the feature branch is checked out in another worktree, naming it (#249).
+- [x] Task 1.2: `group_done_prepare` releases a buffer holding the group, with a notice (#250).
 
 ### Phase 2: Doc writes
-- [ ] Task 2.1: `decision` stamps the group plan before its commit (#246).
-- [ ] Task 2.2: `_write_raw` and `group_stamp` write UTF-8 bytes (#247).
+- [x] Task 2.1: `decision` stamps the group plan before its commit (#246).
+- [x] Task 2.2: `_write_raw` and `group_stamp` write UTF-8 bytes (#247).
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Tests: feature branch checked out in the main checkout refuses with the hint; a buffer holding the group is released and `done` lands; a decision's section carries a base line; group docs with non-ASCII text (emoji headings) applied without warning and byte-equal.
-- [ ] Task 3.2: Contract lines in `lib/docs/verbs/plan.md` (`done`, `amend … decision`).
-- [ ] Task 3.3: `./aapp test strict quiet` passes.
+- [x] Task 3.1: Tests: feature branch checked out in the main checkout refuses with the hint; a buffer holding the group is released and `done` lands; a decision's section carries a base line; group docs with non-ASCII text (emoji headings) applied without warning and byte-equal.
+- [x] Task 3.2: Contract lines in `lib/docs/verbs/plan.md` (`done`, `amend … decision`).
+- [x] Task 3.3: `./aapp test strict quiet` passes.
 - [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
