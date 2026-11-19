@@ -41,6 +41,7 @@ The issue ledgers (`ISSUES.md`, `done/000-issues-archive.md`, a release's issues
 - **Writers in `AAPP::Issue`:** `_cell_count`, `_pad_row`, `_set_row_cell`, `ledger_add_row`, `ledger_set_cell`, `ledger_replace_row`, `ledger_drop_row`, `ledger_archive_row`, `archive_add_row`, `drop_matching_row`, `issue_log_row`, `_new_row`, `issue_branch_cell`, `offline_keep_closed_row`; `AAPP::Plan::ledger_relink`.
 - **Runners that split rows themselves:** `issue` `abort`, `branch`, `close`, `fix`, `queue`; `offline`; `plan draft`.
 - **Checks in `AAPP::Health`:** the issues table shape, Pair 1 and Pair 8.
+- **The work queue** (`issues_road_map.md`), a list: readers in `AAPP::State` (`queue_line_done`, `roadmap_entries`, `_roadmap_heading`, `roadmap_queue_entries`, `_queue_entry_of`, `roadmap_queue_level`, `roadmap_queue_date`, `_roadmap_section_ids`, `roadmap_blockers`, `roadmap_queued`, `roadmap_sections`); writers in `AAPP::Issue` (`roadmap_queue_set`, `roadmap_queue_add`, `roadmap_add_blocker`, `roadmap_prune`); `AAPP::Hooks::PreCommit`'s prune; `Health::check_roadmap_sections`; `AAPP::TestRepo::roadmap_text` seeds it.
 
 ---
 
@@ -52,13 +53,21 @@ A kind of `AAPP::Ledger` for the active issues and the archives.
 - **Writes, one row each:** `add` (end of the file: `ISSUES.md` and the archives are single tables), `set_cell` (by column name), `replace`, `drop`, `archive` (drop from the active table, add to the archive, with the overflow as today).
 - **Lookups:** `find($id)` (normalised through `AAPP::State::issue_id_normalize`), `ids`, `resolved`, `branch_of`, `branch_map`; lists in file order, a caller that shows newest first `reverse`s.
 
-### 2.2 New code only
-The module takes its paths from `AAPP::Paths` (`P-167`). No caller moves here: `AAPP::State`, `AAPP::Issue`, `AAPP::Plan::ledger_relink`, `Health` and the runners move onto it in `P-171`. A tracker provider that holds the issues keeps its exchange: §2.1 is the local ledger only.
+### 2.2 `AAPP::Ledger::IssueQueue`
+A kind of `AAPP::Ledger` over its list sections (`P-167`).
+- **Line kinds:** a blocker line `- [ ] #<n> -> <text> (blocks P-<id>)` and a queued line `- [ ] #<n> -> <symptom> (queued <date>)`; a ticked line (`- [x]`) is done; `blocker_parse` / `blocker_render`, `queued_parse` / `queued_render`.
+- **Sections:** `🧱 Plan Blockers`; the levels `🔺 Urgent`, `Normal`, `Low` under `📋 Queued`, oldest first inside a level.
+- **Writes, one line each:** `blocker_add`, `queue_add($id, $level)`, `queue_set($id, $level)` (moves a queued line), `prune($id)`.
+- **Lookups:** `blockers`, `queued` (in order), `level_of($id)`, `date_of($id)`, `sections`.
 
-### 2.3 Equivalence tests
+### 2.3 New code only
+The modules take their paths from `AAPP::Paths` (`P-167`). No caller moves here: `AAPP::State`, `AAPP::Issue`, `AAPP::Plan::ledger_relink`, `AAPP::Hooks::PreCommit`, `AAPP::TestRepo`, `Health` and the runners move onto them in `P-171`. A tracker provider that holds the issues keeps its exchange: §2.1 is the local ledger only.
+
+### 2.4 Equivalence tests
 While today's code exists, each row kind and write is checked against it on the same ledger text (fixtures copied from `ISSUES.md`, the issues archive and a release's, one without a `Branch` column), on cells and row text, file order excepted:
 - `active_parse` and `archive_parse` give the cells `AAPP::State::split_row` / `ledger_cell` give; `find`, `ids`, `resolved`, `branch_of`, `branch_map` give what `ledger_row`, `ledger_ids`, `ledger_resolved_rows`, `ledger_branch`, `ledger_branch_map` give.
 - `add`, `set_cell`, `replace`, `drop` and `archive` write the row text `AAPP::Issue`'s `ledger_add_row`, `ledger_set_cell`, `ledger_replace_row`, `ledger_drop_row` and `ledger_archive_row` write, the overflow included; added rows go to the end, not the top.
+- `::IssueQueue`'s lookups give what `roadmap_blockers`, `roadmap_queued`, `roadmap_queue_level`, `roadmap_queue_date`, `roadmap_sections` and `queue_line_done` give; its writes write the lines `roadmap_add_blocker`, `roadmap_queue_add`, `roadmap_queue_set` and `roadmap_prune` write.
 `P-171` removes these tests with the old code; the fixture tests stay.
 
 ### 🔄 Migration & Compatibility Strategy
@@ -70,11 +79,12 @@ While today's code exists, each row kind and write is checked against it on the 
 ## 🔨 3. Implementation Steps & Execution Checklist
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: The type module
+### Phase 1: The type modules
 - [ ] Task 1.1: `AAPP::Ledger::Issues` (§2.1), contract `lib/docs/core/ledger_issues.md`, tests `t/core/ledger_issues.t` on fixture text of each ledger and of a table without `Branch`.
+- [ ] Task 1.2: `AAPP::Ledger::IssueQueue` (§2.2), contract `lib/docs/core/ledger_issue_queue.md`, tests `t/core/ledger_issue_queue.t`.
 
 ### Phase 2: Equivalence
-- [ ] Task 2.1: The equivalence tests of §2.3 in `t/core/ledger_issues.t`, on fixtures copied from the real ledgers.
+- [ ] Task 2.1: The equivalence tests of §2.4 in `t/core/ledger_issues.t` and `t/core/ledger_issue_queue.t`, on fixtures copied from the real ledgers and queue.
 
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: Run the full suite.
@@ -93,6 +103,9 @@ While today's code exists, each row kind and write is checked against it on the 
 - [ ] `NEW FILE` -> `lib/AAPP/Ledger/Issues.pm` -> §2.1.
 - [ ] `NEW FILE` -> `lib/docs/core/ledger_issues.md` -> Its contract.
 - [ ] `NEW FILE` -> `t/core/ledger_issues.t` -> Its tests.
+- [ ] `NEW FILE` -> `lib/AAPP/Ledger/IssueQueue.pm` -> §2.2.
+- [ ] `NEW FILE` -> `lib/docs/core/ledger_issue_queue.md` -> Its contract.
+- [ ] `NEW FILE` -> `t/core/ledger_issue_queue.t` -> Its tests.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/State.pm` -> Its ledger code is the reference; `P-171` moves it.
@@ -113,6 +126,7 @@ While today's code exists, each row kind and write is checked against it on the 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
 * **2026-11-17:** Drafted as member 3 of `P-166`.
+* **2026-11-19:** `AAPP::Ledger::IssueQueue` for the work queue (group Q2).
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
