@@ -208,6 +208,7 @@ All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a packag
 
 `AAPP::JSON` is the kit's single JSON builder, 2-space pretty-printer, and reader (taking ordered `@_` key-value pairs so keys always appear in the order documented in `08-output-json.md`, without `JSON::PP` or `python3`).
 ````
+<!-- aapp-base: dfce861fc02c2ac7268711a8f139dc6175d93614e30f766b6b2e113ca54e929b -->
 ````markdown
 #### Verb Behaviour Contracts (P-34)
 Each daily verb's behaviour is specified once, at `lib/docs/verbs/<verb>.md` (Ingress, Preconditions, Failure modes, Effects, Exit, Tests), and `lib/verbs.tsv` links it in a fifth `contract` column so agents reach the contract in the same read as the registry. The contract is the source of truth; tests in `t/verb/<verb>.t` are derived from it, failure modes first, and current code that violates a line is marked `⚠️ Divergence` in the contract rather than described as intended. Correspondence is bidirectional and fail-closed (`t/core/verb_contracts.t`): every daily row names an existing contract, every contract has exactly one row, every declared test exists. `aapp develop` seeds `.githooks/aapp-pre-commit-develop` (`AAPP::Hooks::PreCommitDevelop`) to run that check on commits touching the registry, contracts, core tests or verb suites; `aapp init` never seeds it. `aapp help` stays user-facing and never renders contracts.
@@ -298,6 +299,7 @@ Each daily verb's behaviour is specified once, at `lib/docs/verbs/<verb>.md` (In
 
 ---
 ````
+<!-- aapp-base: a24459db09dfc545aca750851c28dd7cedfecdf5c00db18edbec415268632a64 -->
 ````markdown
 ### 📜 Verb Behaviour Contracts (`lib/docs/verbs/`)
 * **Purpose:** Canonical owner of each daily verb's behaviour: ingress, preconditions, failure modes, effects, exit and derived tests (P-34). Resolve a verb's contract through the fifth column of `lib/verbs.tsv`.
@@ -306,6 +308,7 @@ Each daily verb's behaviour is specified once, at `lib/docs/verbs/<verb>.md` (In
 * **Anti-Wrapper Warning:** Never describe verb behaviour in skill prose that disagrees with the contract. Change the contract first, then the code and its verb suite. Mark current code that violates a contract line as `⚠️ Divergence`, not as intended behaviour.
 
 ````
+<!-- aapp-base: new -->
 ````markdown
 ### 🧪 Unified Test Runner Orchestrator (`lib/AAPP/Runner/Test.pm`)
 * **Purpose:** Single entrypoint for automated test discovery, selective filtering, process-group isolation, execution timing, and assertion metric aggregation across all kit components (`AAPP::Tests`).
@@ -659,6 +662,7 @@ Each daily verb's behaviour is specified once, at `lib/docs/verbs/<verb>.md` (In
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-19:** Base lines stamped for the Architecture & Codemap sections that decisions D38–D41 added (#246).
 * **2026-11-11:** The amendments member P-112 retired (P-130): its requests and decisions moved into this plan's Amendments Ledger; P-112 archived.
 * **2026-11-03:** P-146 (`AAPP::Rebase`) moves before P-119; P-119 adds `aapp plan rebase`; P-120's amendment landing rebases through `AAPP::Rebase`.
 * **2026-10-28:** Adopted noun-first CLI architecture (lib/AAPP/Runner/) directly into Perl port, absorbing Group P-140 into P-119 (plan noun), P-117 (issue words), and P-130 (plan amend); updated codemap and member ordering.
