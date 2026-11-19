@@ -495,9 +495,10 @@ sub run
         }
     }
 
-    # CHANGELOG enforcement
+    # CHANGELOG enforcement (never for .agents/* rules/hooks)
     my $staged_core_count = 0;
-    foreach my $f (@staged_files) {
+    foreach my $f ( $current_wt_name eq '.agents' ? () : @staged_files ) {
+        next if $f =~ m{^\.agents/};
         if ( $f =~ $CORE_CODE_REGEX || ( -f $f && -x $f && index( $f, '.' ) < 0 && do { open( my $fh, '<', $f ); my $first = <$fh> // ''; close($fh); $first =~ /^#!\s*\/.*(?:perl|bash|sh|python|node|ruby|php)/; } ) ) {
             $staged_core_count++;
         }
