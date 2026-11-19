@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #252 | `Medium` | `CORE` | 2026-11-19 | `lib/AAPP/Runner/Plan/Rebase.pm`, `lib/AAPP/Plan.pm` | aapp plan rebase moves a plan's branch onto its parent's tip but leaves the Base's old SHA, so the Base..branch ranges of done (request trailers, candidate commits) also hold the parent's newer commits |  | 🟡 `Incubated` |  |
 | #251 | `Medium` | `CORE` | 2026-11-19 | `lib/AAPP/CommitEngine.pm` | no lock serialises verbs writing in .plans: a draft during a long done can rewrite ISSUES.md, the archive ledger, plans_road_map.md or pickup.md from a stale read and lose the other's change | [P-178](aborted/P178-plans-write-lock.md) | 🟡 `Incubated` |  |
 | #250 | `Medium` | `CORE` | 2026-11-19 | `lib/AAPP/Plan.pm`, `lib/AAPP/Runner/Commit.pm` | a group's done does not release the group bound in the main checkout's active buffer: the docs commit in its worktree is refused as 'already bound in worktree', nothing archived | [P-176](current/P176-group-done-preflight-and-doc-writes.md) | 🔵 `Planned` |  |
 | #249 | `Low` | `CORE` | 2026-11-19 | `lib/AAPP/Plan.pm` | a group's done fails with git's worktree error when the main checkout is on the group's feature branch; it should refuse up front and name the switch, as it needs the branch for its worktree and deletes it at the end |  | 🟡 `Incubated` |  |
