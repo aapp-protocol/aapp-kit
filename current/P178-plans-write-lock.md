@@ -2,7 +2,7 @@
 * **Created:** 2026-11-19 | **Last Refined:** 2026-11-19
 * **Target Issue / Milestone:** #251
 * **Plan ID:** P-178
-* **Changelog:** Changed: Plans Write Lock
+* **Changelog:** Fixed: one lock serialises the verbs that write in .plans, so no shared ledger change is lost
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -33,37 +33,43 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+`AAPP::CommitEngine::plans_commit` stages and commits only the paths it is given, so two verbs never sweep each other's files into a commit. But several verbs read a shared file of `.plans`, change it in memory and write it back: `ISSUES.md`, `done/000-issues-archive.md`, `done/000-archive-ledger.md`, `issues_road_map.md`, `plans_road_map.md`, `pickup.md`, a group plan. Two such verbs at once lose one change (#251). A group's `done` runs for minutes (the test gate), so a `draft` or an `issue log` in that window is likely. Only the issue ledger (`issue`) and integration (`integrate/<branch>`) have locks today.
+
+**Goal:** one lock serialises every verb that writes in `.plans`; a second verb waits a bounded time and then refuses, naming the holder.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 The `plans` lock
+- One named lock, `plans`, through the existing engine (`AAPP::Paths::lock_acquire` / `lock_release`): a directory in the git common dir with the holder's PID, stale holders taken over, re-entrant within one process.
+- **Wait:** `aapp.plansLockWait` seconds (default in `AAPP::Constants`, Question 2), with the engine's growing steps and its waiting notices; at the limit the verb refuses before writing anything, naming the holder's PID and command.
+- **The holder's command:** the lock file records the command line beside the PID, so the refusal says *`aapp done P-111` holds .plans*.
+
+### 2.2 Who takes it
+See Question 1. Whatever the scope, the lock is taken before the verb's first read of a file it will write, and released after its last plans commit (an `END` block and the signal handlers release it too).
+
+### 2.3 Hooks and plugins
+A `pre-*`/`on-*`/`post-*` handler or a plugin runs as a child process: a writing `aapp` verb it starts would wait on its parent's lock. Plugin steps already refuse writing verbs (P-77); a lifecycle hook calling a writing verb gets the same refusal while its parent holds `plans`, naming `do` lists or a run after the verb.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break`
 - **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: The lock
+- [ ] Task 1.1: `aapp.plansLockWait` and its default in `AAPP::Constants`; the lock file records the holder's command.
+- [ ] Task 1.2: Take and release `plans` where Question 1 places it; release on exit and on signals.
+- [ ] Task 1.3: A writing verb started by a hook while its parent holds `plans` refuses, naming the way out.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
-
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 2: Verification & Documentation
+- [ ] Task 2.1: Tests: a second writing verb waits and refuses at the limit naming the holder; a read-only verb (`status`, `plan status`, `issue list`) never waits; re-entrance inside one verb (`done` closing issues); a stale lock taken over; a hook calling a writing verb refused.
+- [ ] Task 2.2: `docs/reference/03-configuration-matrix.md` (`aapp.plansLockWait`); `ARCHITECTURE.md` (*Parent Integration Lock*: the named locks); the contracts of the verbs that take it.
+- [ ] Task 2.3: `./aapp test strict quiet` passes.
+- [ ] Task 2.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -74,26 +80,31 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/Constants.pm` -> `DEFAULT_PLANS_LOCK_WAIT`.
+- [ ] `lib/AAPP/Paths.pm` -> The lock file records the holder's command.
+- [ ] `lib/AAPP/Runner.pm` -> Takes and releases `plans` for writing verbs (if Question 1 picks the dispatcher).
+- [ ] `lib/AAPP/HookDispatcher.pm` -> A hook's writing verb refused while its parent holds `plans`.
+- [ ] `NEW FILE` -> `t/core/plans_lock.t` -> The lock's cases.
+- [ ] `NEW FILE` -> `lib/docs/core/plans_lock.md` -> Its contract.
+- [ ] `lib/AAPP/Tests.pm` -> Registers `plans_lock`.
+- [ ] `ARCHITECTURE.md` -> The named locks.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/CommitEngine.pm` -> `plans_commit` keeps staging only its paths; the lock is taken before, not inside it.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [ ] **Question 1 (scope of the lock):** (a) the dispatcher (`AAPP::Runner`) takes `plans` for the whole run of every command and word that writes in `.plans`, from a list in `AAPP::Constants`: one place, simple, but a `draft` waits for a whole `done` (minutes); (b) each ledger writer takes it around its read-modify-write only: short waits, but every writer of every shared file must take it, and a missed one is the bug again. Proposal: (a) — one place cannot be missed, and a draft waiting during a `done` is the safe outcome.
+* [ ] **Question 2 (wait):** the default of `aapp.plansLockWait`: (a) 15 s, as `aapp.integrateWait`, then refuse; (b) long enough for a `done` (e.g. 600 s), so a second verb normally just waits. Proposal: (b), with the waiting notices showing the holder.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-11-19:** Plan initialized from `pickup.md`.
-* **2026-11-19:** Refined blast radius and locked module boundaries.
+* **2026-11-19:** Drafted for #251 from the P-111 done run; Q1, Q2 open.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
