@@ -813,7 +813,7 @@ sub run
             print STDOUT "   Violation   : Attempted modifications to $design_violation\n";
             print STDOUT "   Status      : 🔷 Frozen (Design Locked)\n\n";
             print STDOUT "   👉 To resolve this:\n";
-            print STDOUT "      1. Revert changes to Section 2 and Section 4.\n";
+            print STDOUT "      1. Revert changes to $design_violation.\n";
             print STDOUT "      2. Or unfreeze the plan by changing status back to '📝 Refining' before amending the design.\n\n";
             AAPP::Logger::log_event( 'health', 'veto', { pair => 'pair1', file => $staged, reason => 'frozen_design_lock' } );
             return 1;

@@ -644,7 +644,8 @@ sub decision
         my ($unstaged) = AAPP::Git::Index::unstage( [ $c->{rel} ], { dir => $plans } );
         AAPP::Logger::print_msg( 'WARN', "Could not unstage $c->{rel}: " . AAPP::Git::last_error() ) if $unstaged != RETURN_OK;
         $edited->save();
-        return _refuse("Nothing committed; $c->{rel} keeps your edit. The lock accepts a change to the section named '$r->{heading}' only.");
+        my $expect = $r->{heading} =~ /Architecture & Codemap/i ? "each changed fenced section heading under '$r->{heading}'" : "the section named '$r->{heading}'";
+        return _refuse("Nothing committed; $c->{rel} keeps your edit. The lock accepts a change to $expect only.");
     }
     my $sha = _report( $c, { r_num => $rn, owner => $r->{requester}, why => $reason } );
     AAPP::Logger::print_msg( 'NOTICE', "📝 [Amend] D$k ($sha): group $c->{id}'s section '$r->{heading}' corrected; members re-read it at their next start or session start." );
