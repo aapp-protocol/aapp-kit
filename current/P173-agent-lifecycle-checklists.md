@@ -19,13 +19,16 @@
 ---
 
 ## 1. Goal
-*What the group delivers as a whole, and the merge criterion (by default: every member archived and the pre-done gate green on the feature branch).*
+Unify the kit's per-phase agent checklists around `.agents/templates/` (project-customizable, drift-tracked via `Init.pm` and `Adoption.pm`) and `.plans/scratch/<plan-id>.md` (per-plan working notes, cleaned up on `done` and `abort`), keeping `plan-template.md`, skills, and archived ADRs lean and free of duplicated rules. **Merge criterion:** every member archived and the pre-done gate green on the feature branch.
 
 ## 2. Shared Decisions
-*Decisions every member follows: interfaces, naming, data formats, order constraints.*
+- **Canonical checklist location (`.agents/templates/`):** Phase checklists live in `templates/*.md` and are seeded into `.agents/templates/` on `aapp init` without overwriting existing project files (upstream changes write `.new` and trigger `[TEMPLATE-DRIFT]` in `Adoption.pm`).
+- **Per-plan scratchpad (`.plans/scratch/<plan-id>.md`):** Resolved through one accessor in `AAPP::Paths`, gitignored in `.plans/.gitignore`, and deleted by `aapp plan done` and `aapp plan abort`.
+- **Single source, no duplication:** Skills (`aapp-digest`, `aapp-review`, `aapp-freeze`, `aapp-start`) point to the canonical checklist rather than duplicating rule prose; `plan-template.md` keeps only the empty `<!-- AAPP-PROTOCOL:START/END -->` markers until `start` injects `execution-invariants.md`.
 
 ## 3. Members & Order
-*Which members can run in parallel and which wait for others. Membership itself is the `* **Members:**` line, written by the verbs. What development finds outside a member's Target Files goes through the group's `## 📋 Amendments Ledger` (`aapp plan amend group <id> …`).*
+1. **P-152** (`P152-execution-invariants-template-lifecycle.md`): `.agents/templates/execution-invariants.md` (JIT injection at `start`, cleanup at `done`), `.plans/scratch/<plan-id>.md` accessor and cleanup, and lean `plan-template.md`.
+2. **P-174** (`P174-refine-compliance-checklist.md`): `.agents/templates/refine-checklist.md` (refine, design-review, and pre-freeze compliance checklist) and skill pointers (`aapp-digest`, `aapp-review`, `aapp-freeze`). Runs after `P-152`.
 
 ## Architecture & Codemap
 *Every changed section of `ARCHITECTURE.md` and `.agents/CODEMAP.md`, written out whole in a ```` fence, under the exact heading it has (or will have) in the file. Members do not edit these files; read the sections here as the target architecture. At the group's `done` a section replaces the file's section with the same heading, or is added at the end. `aapp plan commit` records a base line above each fence: `done` refuses a section the file changed meanwhile. Write `No changes.` under a file that keeps its content.*
@@ -49,7 +52,7 @@ No changes.
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
