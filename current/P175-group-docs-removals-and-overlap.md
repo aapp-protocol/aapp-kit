@@ -2,7 +2,7 @@
 * **Created:** 2026-11-19 | **Last Refined:** 2026-11-19
 * **Target Issue / Milestone:** #248
 * **Plan ID:** P-175
-* **Changelog:** Changed: Group Docs Removals And Overlap
+* **Changelog:** Changed: a group plan names the ARCHITECTURE.md and CODEMAP.md sections it removes, and two groups in development cannot take over the same section
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -33,37 +33,59 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+A group plan's `## Architecture & Codemap` holds whole sections of `ARCHITECTURE.md` and `.agents/CODEMAP.md`; the group's `done` replaces each by its heading, guarded by a checksum base line (`AAPP::GroupDocs`). Two gaps:
+1. **Nothing can be removed (#248).** A section is matched by heading only: a renamed heading is stamped `new` and added beside the old one, and a section a group makes stale (it names a deleted module) has no way out. The kit cannot know which sections a change makes stale; the plan can say so.
+2. **Two groups can take over the same section.** A group in development holds its sections only through its base lines: a second group taking over the same heading learns it at its own `done`, when the first group's landing changed the section and its base no longer matches.
+
+**Goal:** the group plan names the sections it removes, checked and applied like the ones it replaces; and a section taken over by a group in development is held, so a second group is told at once, not at its `done`.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 The `### Remove` list
+Under `## Architecture & Codemap`, after the file subsections, an optional `### Remove` subsection lists one section per line, each with its base line above it:
+```markdown
+### Remove
+<!-- aapp-base: <checksum> -->
+- `ARCHITECTURE.md` · `## Plan State: Derived, Not Maintained`
+<!-- aapp-base: <checksum> -->
+- `.agents/CODEMAP.md` · `### 🧪 Unified Test Runner Orchestrator (`lib/cmd_test.sh`)`
+```
+- **The line:** the file (`ARCHITECTURE.md` or `.agents/CODEMAP.md`), ` · `, the heading as written in that file. Parsed by its fixed separator.
+- **Stamping:** `aapp plan commit` (`AAPP::Plan::group_stamp` → `AAPP::GroupDocs::group_docs_stamp`) gives a removal line without a base line one, from the section's text in the parent's file, as it does for a taken-over section. A heading the file does not hold is refused at stamping: a removal names an existing section.
+- **At `done`:** `group_docs_check` checks each removal like a replacement (base equals the section's current checksum; a changed section refuses); `group_docs_apply` deletes the section with its subsections, as a replacement does, and reports `removed: <heading>`. A section already gone is a notice, not a refusal.
+- **A rename** is two lines of the plan: the old heading under `### Remove`, the new section under its file. No heading is guessed.
+- **One section, one fate:** a heading both taken over and listed for removal in the same plan is refused at stamping.
+
+### 2.2 Sections held by a group in development
+- **What a group holds:** every heading under its file subsections and its `### Remove` list, per file, from `start` until its `done` or `abort`.
+- **The check:** one function in `AAPP::GroupDocs` lists the headings a group plan holds; the overlap logic compares two group plans by file and heading name.
+- **Where it runs:** see Question 2.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
-- **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
+- **Compatibility Mode**: `Clean Break`
+- **Fallback Inventory**: `None (Clean Break)` — a group plan without `### Remove` removes nothing, as today; no old form is read differently.
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: The `### Remove` list (#248)
+- [ ] Task 1.1: `AAPP::GroupDocs`: parse `### Remove` lines; stamp them (`group_docs_stamp`), refusing a heading the file lacks and a heading both taken over and removed; check them (`group_docs_check`); delete them (`group_docs_apply`), reporting `removed:`; an already absent section is a notice.
+- [ ] Task 1.2: `templates/group-template.md`: an empty `### Remove` with a one-line explanation under `## Architecture & Codemap`.
+- [ ] Task 1.3: Contract `lib/docs/core/group_docs.md` and tests `t/core/group_docs.t`: removal stamped, applied, refused when changed, notice when absent; rename as remove + add; the same heading taken over and removed refused.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: Sections held by a group in development
+- [ ] Task 2.1: `AAPP::GroupDocs`: the headings a group plan holds, per file.
+- [ ] Task 2.2: The overlap check where Question 2 places it, with its contract lines and tests.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 3.1: `./aapp test strict quiet` passes.
+- [ ] Task 3.2: `docs/reference/16-group-amendments.md` describes `### Remove` and the held sections.
+- [ ] Task 3.3: `ARCHITECTURE.md` (*Plan Groups*) and `.agents/CODEMAP.md` name `### Remove` and the overlap check.
+- [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -74,26 +96,31 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/GroupDocs.pm` -> `### Remove` parsing, stamping, check and apply; the headings a group holds.
+- [ ] `lib/docs/core/group_docs.md` -> Contract lines for removals and held headings.
+- [ ] `t/core/group_docs.t` -> Removal and overlap cases.
+- [ ] `lib/AAPP/Plan.pm` -> `group_stamp` and the group `done` steps pass the removals through.
+- [ ] `templates/group-template.md` -> An empty `### Remove` under `## Architecture & Codemap`.
+- [ ] `ARCHITECTURE.md` -> *Plan Groups* names `### Remove` and held sections.
+- [ ] `.agents/CODEMAP.md` -> `AAPP::GroupDocs` entry.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> The write guard is unchanged.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [ ] **Question 1 (heading match):** a `### Remove` line names the heading (a) as written, level and glyph included, or (b) by name only, glyph stripped, as the kit finds sections today. Proposal: (b).
+* [ ] **Question 2 (where the overlap check runs):** (a) `aapp start <group>` refuses while another group in development holds one of its headings, and `aapp plan conflict-check` / `conflict-free` report it; (b) also `aapp plan commit` on a group plan warns when it takes over a heading another group in development holds; (c) only `conflict-check` reports it, `start` passes. Proposal: (a), with (b)'s warning. Each adds Target Files (`lib/AAPP/Runner/Plan/Start.pm`, `lib/AAPP/Runner/Plan/ConflictCheck.pm`, `lib/AAPP/Runner/Plan/ConflictFree.pm`, `lib/AAPP/Runner/Plan/Commit.pm`, their tests and `lib/docs/verbs/plan.md`).
+* [ ] **Question 3 (order with P-153):** P-153 brings `AAPP::Doc::Group` and moves group start/done into `AAPP::Runner::Group::*`. (a) P-175 first, on `AAPP::GroupDocs` as it is; P-153 carries it over. (b) P-175 after P-153, on `AAPP::Doc::Group`. Both touch `lib/AAPP/Plan.pm` and `templates/group-template.md`, so they cannot be in development together.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-11-19:** Plan initialized from `pickup.md`.
-* **2026-11-19:** Refined blast radius and locked module boundaries.
+* **2026-11-19:** Drafted for #248: `### Remove` list; sections held by a group in development; Q1–Q3 open.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
