@@ -13,5 +13,4 @@
 ## 📋 Queued
 ### 🔺 Urgent
 ### Normal
-- [ ] #237 -> amend group decision on Architecture & Codemap: refusal says 'Revert changes to Section 2 and Section 4' and 'the section named Architecture & Codemap only'; the lock wants each changed fenced section heading named in the reason (queued 2026-11-19)
 ### Low
