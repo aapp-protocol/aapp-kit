@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #245 | `Medium` | `CORE` | 2026-11-19 | `lib/AAPP/Plan.pm`, `lib/AAPP/State.pm` | a group's done lands where aapp.integrateTarget points (dev or a named branch), not in the group's parent from its Base; the setting should only steer members |  | 🟡 `Incubated` |  |
 | #244 | `Medium` | `CORE` | 2026-11-19 | `lib/AAPP/Runner/Plan/Amend.pm`, `lib/AAPP/State.pm` | a member's approved but unused file request cannot be withdrawn, and a second request for the same file is approved too, so a change can be committed under an approval whose description states another intent |  | 🟡 `Incubated` |  |
 | #243 | `High` | `CORE` | 2026-11-19 | `lib/AAPP/Plan.pm`, `lib/AAPP/Runner/Plan/Done.pm` | close_requests skips heading requests (empty path): a member's done or abort leaves its approved or pending heading requests open, so the group's done refuses |  | 🟡 `Incubated` |  |
 | #242 | `Low` | `BUG` | 2026-11-18 | `lib/AAPP/Plan.pm` | plan commit on a group warns 'Wide character in print': group_stamp writes the decoded ARCHITECTURE.md blob to a temp file without a UTF-8 layer |  | 🟡 `Incubated` |  |
