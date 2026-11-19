@@ -59,6 +59,5 @@
 | #125 | `Low` | `CORE` | 2026-10-11 | `templates/blast-radius-guard.sh` | The write guard refuses `.agents/CODEMAP.md` when it is addressed through a plan worktree's `.agents` link (`.workspace/P<n>/.agents/CODEMAP.md`); the same file by its main-checkout path is accepted. |  | 🟡 `Incubated` |  |
 | #99 | `Medium` | `CORE` | 2026-10-05 | `lib/*.sh`, `templates/aapp-*` (each `git config aapp.*` read), `lib/cmd_init.sh` (seeding), `MANUAL.md:352,1751` | ~27 `aapp.*` keys have no single source of truth: each read site hardcodes its own default (e.g. `subjectMaxLen` 72 in `lib/cmd_ai.sh` and `templates/aapp-commit-msg`), init seeds some, and the manual documents `aapp.devBranch` two ways. New keys (P-52/P-54) make it worse. |  | 🟡 `Incubated` |  |
 | #49 | `Critical` | `CORE` | 2026-09-10 | `lib/cmd_upgrade.sh:19` | `aapp upgrade` clones default branch, but `main` trails `develop`; downgrades Layer 1. |  | 🟡 `Incubated` |  |
-| #60 | `Medium` | `HOOK` | 2026-09-10 | `templates/blast-radius-guard.sh:124` | `ACTIVE_PLANS=$(ls -1 ...)` breaks on plan filenames with newlines; last non-NUL-safe path in engine. |  | 🟡 `Incubated` |  |
 | #67 | `Low` | `CORE` | 2026-09-16 | `lib/cmd_ai.sh:287` | AI credits generator derives roster from commit trailers and cannot mechanically extract agents that contributed review without committing. |  | 🟡 `Incubated` |  |
 
