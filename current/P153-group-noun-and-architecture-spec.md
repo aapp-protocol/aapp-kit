@@ -217,6 +217,7 @@ Group-specific logic moves out of `AAPP::Runner::Plan::*` into `AAPP::Runner::Gr
 - **Member helpers renamed (no `why`):** in `AAPP::Plan`, `join_why_check` → `member_desc_check` (the text given, one line, no ` — `, in every mode), `join_record` → `member_record` and `join_recorded` → `member_recorded` (a `strict` group in development: the text is also the ledger's `R<n> … new member …` line and goes to `verify_amendment`); called by `Group::Add` only.
 - **Hook payloads:** `post-draft` and the `draft` log event lose `group`, `r_num` and `why` (a draft joins no group). `post-group` for `add` carries `group`, `plan_id`, `position`, `r_num` (empty unless recorded) and `text`.
 - `Draft`, `Start`, `Done`: group plan drafting (bare `group`), feature-branch start (`FreezeStart.pm`'s group branch included), and group done (codemap application + feature-branch merge) move out of `AAPP::Runner::Plan::Draft` / `Start` / `FreezeStart` / `Done` into `Group::*`. `Plan::Abort` and `Plan::Restore` stay on `aapp plan` (`plan abort <group>` and `plan restore` remain plan-lifecycle archival/recovery actions).
+- **Commit subjects name their noun and event** (`<noun>(<event>): <text>`, P-156 §2.4): `group(draft): scaffold P-<n> <slug>`, `group(start): <gid> on <branch>`, `group(done): archive <gid> to done/`, `group(add): <pid> to <gid>`, `group(remove): <pid> from <gid>`, `group(order): <pid> in <gid>`, `group(request): <gid> R<n> from <pid>`, `group(approve): <gid> <list>[ land now]`, `group(refuse): <gid> R<n>`, `group(decision): <gid> D<k>`; they replace `plan(refine): … joins/leaves group`, `plan(start): start group …` and the group-scope `plan(amend): …` subjects. `lib/docs/verbs/group.md` names them.
 - **Noun-level events:** `AAPP::Runner::Group->run` dispatches `pre-group` (gate) and `post-group` (observer) for words without lifecycle events of their own, with `{ command => 'group', event => $word, args => \@rest }`, plus `AAPP::Logger::log_event('group', $word, ...)`. `draft`, `start`, and `done` keep their own lifecycle events.
 
 ### 2.8 Guideline & Agent Protocol Sync
@@ -263,7 +264,7 @@ Group-specific logic moves out of `AAPP::Runner::Plan::*` into `AAPP::Runner::Gr
 - [ ] Task 3.4: Update `templates/AGENTS.md` and `templates/skills/aapp-start/SKILL.md` with bounded group reading and pipeline instructions.
 
 ### Phase 4: Automated Verification
-- [ ] Task 4.1: Author unit test `t/verb/group.t` (`NEW FILE`, moving/adapting group tests from `t/verb/plan/` where appropriate) covering `group <group-id>` pipeline board, text status parsing, description inclusion, `group add`/`order`/`remove`, `group next`, `group check`, `group spec`, delimiter slicing, R-line suppression, D-line inclusion, JSON output, `group list all`, `pre-group`/`post-group` noun events, and subcommand delegations.
+- [ ] Task 4.1: Author unit test `t/verb/group.t` (`NEW FILE`, moving/adapting group tests from `t/verb/plan/` where appropriate) covering `group <group-id>` pipeline board, text status parsing, description inclusion, `group add`/`order`/`remove`, `group next`, `group check`, `group spec`, delimiter slicing, R-line suppression, D-line inclusion, JSON output, `group list all`, `pre-group`/`post-group` noun events, the `group(<event>):` commit subjects, and subcommand delegations.
 - [ ] Task 4.2: Verify `./aapp test strict quiet` passes.
 
 ---
@@ -350,7 +351,7 @@ Group-specific logic moves out of `AAPP::Runner::Plan::*` into `AAPP::Runner::Gr
 ---
 
 ## 📦 6. Change Log & Refinement History
-* **2026-11-19:** `group add <gid> <pid> <position> "<text>"` is the one way into a group, all required; `draft … group <id>`, `restore … group` and the `why` keyword leave; `join_*` helpers become `member_*`; `post-draft` loses its group fields, `post-group` for `add` carries them; requests to P-111 first (Phase 0).
+* **2026-11-19:** `group add <gid> <pid> <position> "<text>"` is the one way into a group, all required; `draft … group <id>`, `restore … group` and the `why` keyword leave; `join_*` helpers become `member_*`; `post-draft` loses its group fields, `post-group` for `add` carries them; group commits are `group(<event>):`; requests to P-111 first (Phase 0).
 * **2026-11-16:** Nested fences: a fence closes only on a backtick line at least as long as its opener.
 * **2026-11-16:** The group kind is `AAPP::Doc::Group` on P-163's `AAPP::Doc`: kind from the title, P-163's head block model and line classes, fixed forms by `index`/`substr`, a block order check for groups; Q4 on the slicing fallback.
 * **2026-11-12:** Plan refined: adopted strict kit-wide command grammar standard (aapp <noun> <action> <target> [<keyword> <value>]... ["free text"]), moving free text to the end across all group commands.
