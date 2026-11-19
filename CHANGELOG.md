@@ -51,6 +51,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Perl 5.26+ foundation modules (`AAPP::Constants`, `AAPP::Paths`, `AAPP::Config`, `AAPP::Logger`, `AAPP::Runner`) with declared return numbers, signal and crash handling, and an optional log file (`aapp.perlLogFile`) (P-127) (`P-127`)
 
 ### Fixed
+- allow aapp commit ... amendment <n> through pre-commit before either plan has written its CHANGELOG.md entry (`#236`)
 - design-lock and amend decision refusals now name the changed sections or fenced Architecture & Codemap headings instead of hardcoded Section 2 and Section 4 text (`#237`)
 - plan amend request/approve/refuse/deviation now refuse pre-existing uncommitted edits in the plan or group file before modifying or committing (`#238`)
 - an issue row's status is read from its Status cell by name, and a queue line counts as done only when ticked (`P-149`)

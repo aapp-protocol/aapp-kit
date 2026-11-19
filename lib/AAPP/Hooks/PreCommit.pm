@@ -535,10 +535,10 @@ sub run
                 if ( $active_id ne '' && _changelog_plan_matches( $staged_cl, $active_id ) ) {
                     $changelog_updated = 1;
                 }
-                if ( !$changelog_updated && defined $ENV{AAPP_AMENDMENT_OWNER} && $ENV{AAPP_AMENDMENT_OWNER} ne '' ) {
-                    if ( _changelog_plan_matches( $staged_cl, $ENV{AAPP_AMENDMENT_OWNER} ) ) {
-                        $changelog_updated = 1;
-                    }
+                # An amendment commit (aapp commit ... amendment <n>) holds only the requested path and
+                # cannot stage CHANGELOG.md; both plans still write their entries on their own commits.
+                if ( !$changelog_updated && $ENV{AAPP_COMMIT_HELPER} && defined $ENV{AAPP_AMENDMENT_OWNER} && $ENV{AAPP_AMENDMENT_OWNER} ne '' ) {
+                    $changelog_updated = 1;
                 }
             }
         }
