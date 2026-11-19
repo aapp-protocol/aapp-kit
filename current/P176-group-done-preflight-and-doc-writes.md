@@ -100,6 +100,7 @@ Before anything is merged or written (`AAPP::Plan::group_done_prepare`):
 
 ### Amendments
 - **R1** 2026-11-19 · P-176 · `t/core/integrate.t` · group-done preflight and encoding tests need chain G (group P-56); done.t reads E6 snapshots only — approved (Lorand Veres)
+- **R2** 2026-11-19 · P-176 · `lib/docs/core/integrate.md` · contract lines for R1's two new integrate.t tests — pending
 
 ---
 
