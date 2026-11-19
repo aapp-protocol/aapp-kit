@@ -48,6 +48,7 @@ It starts after `P-111` is done. **Merge criterion:** every member archived, the
 - **Tests follow the code**: a test whose expectation changes (row order, a removed helper) is changed; no shim or monkey patch keeps an old behaviour alive for a test.
 - **The source scan** `t/core/ledger_calls.t` (`P-167`): ledger row text, table separators and ledger paths only in the ledger modules and `AAPP::Paths`. Its allow-list holds today's callers, all for `P-171`, which empties it.
 - **Tracker providers**: when a provider holds the issues, `AAPP::Ledger::Issues` stays the local ledger's module; the exchange with the provider is unchanged.
+- **Ledger writes under a lock** (P-180's `AAPP::Paths::with_lock`): every write of a ledger is an operation applied to a fresh read under `with_lock`, one domain per ledger family (`issues`: `ISSUES.md`, `000-issues-archive.md`, `issues_road_map.md`; `ledgers`: `000-archive-ledger.md`, `000-aborted-ledger.md`, `plans_road_map.md`; `pickup`: `pickup.md`); reads never lock. `P-171`, moving every caller onto the ledger modules, closes #251.
 - **Lookup** (`P-170`): `resolve_plan_path` with no scope reads `current/` by file name, as today. The scopes `done`, `aborted`, `release` and `all` look the plan up in the ledgers, by id (`Plan ID` cell) or by slug (the linked file's stem, exact, then part of it), and open the file the row links to. A file no ledger row lists is not found.
 
 ## 3. Members & Order
