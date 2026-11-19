@@ -53,8 +53,12 @@ Member 5 of group `P-166` (*Ledger Documents*), last, after `P-170`. Read the wh
 ### 2.2 Issue ledgers: the accessors keep their names
 As in `P-163`: the public `AAPP::State` ledger readers (`ledger_row`, `ledger_rows`, `ledger_cell`, `ledger_ids`, `ledger_resolved_rows`, `ledger_branch`, `ledger_branch_map`, `ledger_locate`, …) and `AAPP::Issue` writers (`ledger_add_row`, `ledger_set_cell`, `ledger_replace_row`, `ledger_drop_row`, `ledger_archive_row`, `archive_add_row`, …) keep their names and signatures and go through `::Issues`, so their callers do not change. The private helpers (`split_row`, `_row_regex`, `ledger_table`, `ledger_column`, `_cell_count`, `_pad_row`, `_set_row_cell`, `_new_row`) leave. `AAPP::Plan::ledger_relink` goes through `::Issues`. The runners that split rows themselves (`issue` `abort`, `branch`, `close`, `fix`, `queue`; `offline`; `plan draft`) move onto the accessors. `Health`'s issue checks read rows through `::Issues`.
 
+### 2.2a Queues: the accessors keep their names
+- **Work queue:** `AAPP::State`'s public readers (`roadmap_blockers`, `roadmap_queued`, `roadmap_queue_entries`, `roadmap_queue_level`, `roadmap_queue_date`, `roadmap_sections`, `roadmap_entries`, `queue_line_done`) and `AAPP::Issue`'s writers (`roadmap_queue_set`, `roadmap_queue_add`, `roadmap_add_blocker`, `roadmap_prune`) keep their names and go through `::IssueQueue`; the private helpers (`_roadmap_heading`, `_queue_entry_of`, `_roadmap_section_ids`) leave. `AAPP::Hooks::PreCommit`'s prune and `Health::check_roadmap_sections` read through `::IssueQueue`; `AAPP::TestRepo::roadmap_text` seeds its lines through it.
+- **Plans queue:** `AAPP::Plan`'s `queue_entries`, `queue_set`, `queue_prune` keep their names and go through `::PlanQueue`; `queue_file` becomes `AAPP::Paths::plans_queue`. `Runner/Status.pm`'s hand read of the board order goes through `queue_entries`.
+
 ### 2.3 Paths
-Every hand-typed ledger path (`State::ledger_path`, `Health`, `Init`, `Release`, `Done`, `Abort`, `Plan`) becomes the `AAPP::Paths` accessor.
+Every hand-typed ledger and queue path (`State::ledger_path`, `Health`, `Init`, `Release`, `Done`, `Abort`, `Plan`, `Status`) becomes the `AAPP::Paths` accessor.
 
 ### 2.4 Row order
 With the writers, the kit's own ledgers flip once to oldest first (group §2): `ISSUES.md`, the issues archive and its overflow, both tables of the archive ledger, the aborted ledger and each release's ledgers. Same rows, same text, reversed order; nothing detects or migrates an adopter's file (clean break). The §2.2 accessors that return rows newest first today keep that order by `reverse` in memory, so `status`, `queue`, `offline`, `release` and `Health` read them as before.
@@ -85,6 +89,10 @@ With the writers, the kit's own ledgers flip once to oldest first (group §2): `
 - [ ] Task 2.2: `AAPP::Issue`'s writers and `AAPP::Plan::ledger_relink` through `::Issues`.
 - [ ] Task 2.3: The runners that split rows themselves onto the accessors.
 - [ ] Task 2.4: `Health`'s issue checks through `::Issues`.
+
+### Phase 2a: Queues
+- [ ] Task 2a.1: The work queue's accessors, the pre-commit prune, `Health` and the test seed through `::IssueQueue` (§2.2a).
+- [ ] Task 2a.2: The plans queue's accessors and `status`'s board order through `::PlanQueue` (§2.2a).
 
 ### Phase 3: Paths and closing
 - [ ] Task 3.1: Every ledger path from `AAPP::Paths` (§2.3).
@@ -126,6 +134,13 @@ With the writers, the kit's own ledgers flip once to oldest first (group §2): `
 - [ ] `t/core/ledger_archive.t` -> Equivalence tests leave.
 - [ ] `t/core/ledger_aborted.t` -> Equivalence tests leave.
 - [ ] `t/core/ledger_issues.t` -> Equivalence tests leave.
+- [ ] `t/core/ledger_plan_queue.t` -> Equivalence tests leave.
+- [ ] `t/core/ledger_issue_queue.t` -> Equivalence tests leave.
+- [ ] `lib/docs/core/ledger_plan_queue.md` -> Their test lines leave.
+- [ ] `lib/docs/core/ledger_issue_queue.md` -> Their test lines leave.
+- [ ] `lib/AAPP/Runner/Status.pm` -> Board order through `queue_entries`.
+- [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Queue prune through `::IssueQueue`.
+- [ ] `lib/AAPP/TestRepo.pm` -> Queue seed through `::IssueQueue`.
 - [ ] `lib/docs/core/ledger_archive.md` -> Their test lines leave.
 - [ ] `lib/docs/core/ledger_aborted.md` -> Their test lines leave.
 - [ ] `lib/docs/core/ledger_issues.md` -> Their test lines leave.
@@ -154,6 +169,7 @@ With the writers, the kit's own ledgers flip once to oldest first (group §2): `
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
 * **2026-11-17:** Drafted as member 5 of `P-166`: the switch.
+* **2026-11-19:** The two queues' callers onto `::PlanQueue` and `::IssueQueue` (group Q2).
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
