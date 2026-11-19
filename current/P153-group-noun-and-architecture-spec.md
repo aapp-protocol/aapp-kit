@@ -234,13 +234,8 @@ Group-specific logic moves out of `AAPP::Runner::Plan::*` into `AAPP::Runner::Gr
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 
-### Phase 0: Requests to P-111 (before `plan amend group` is removed)
-- [ ] Task 0.1: Request `<!-- AAPP-GROUP-SPEC:END -->` after P-111's `## Architecture & Codemap` (`aapp plan amend group P-111 request … heading "Architecture & Codemap"`).
-- [ ] Task 0.2: Request P-111 `## Architecture & Codemap` updates for `AAPP::Doc::Group`, `AAPP::Runner::Group*`, and the `group` noun.
-- [ ] Task 0.3: Request P-111 `heading "2. Shared Decisions"` (or log a deviation) aligning the `P-133` whole-group-plan reading rule with `<!-- AAPP-GROUP-SPEC:END -->` / `aapp group spec`.
-
 ### Phase 1: Delimiter & Modular Chapter Model
-- [ ] Task 1.1: Insert `<!-- AAPP-GROUP-SPEC:END -->` in `templates/group-template.md` immediately following `## Architecture & Codemap`, and update its comment's command names (`aapp group start`, `aapp group add`, `aapp group done`).
+- [ ] Task 1.1: Insert `<!-- AAPP-GROUP-SPEC:END -->` in `templates/group-template.md` immediately following `## Architecture & Codemap`, update its comment's command names (`aapp group start`, `aapp group add`, `aapp group done`), and point its "Read this whole plan" note at the specification above the delimiter (`aapp group spec <group-id>`).
 - [ ] Task 1.1a: Add `<!-- AAPP-GROUP-SPEC:END -->` once to the other active group plans (`P-166`, `P-173`) via `aapp plan commit`.
 - [ ] Task 1.2: Implement `lib/AAPP/Doc/Group.pm` (`NEW FILE`, `use parent 'AAPP::Doc'`) providing chapter-based parsing/writing for group blueprints, the head block definition, the fixed forms by `index`/`substr`, the block order check for groups, nested fences (a four-backtick fence holding a three-backtick block stays one fence, a fixture in `t/core/doc_group.t`), and specification projection up to the delimiter; contract `lib/docs/core/doc_group.md`, tests `t/core/doc_group.t`.
 - [ ] Task 1.2a: Wire the block order check for groups into the `AAPP::Health` plan Pair (`aapp plan commit`, `aapp freeze`).
@@ -261,6 +256,7 @@ Group-specific logic moves out of `AAPP::Runner::Plan::*` into `AAPP::Runner::Gr
 - [ ] Task 3.2: Author comprehensive contract in `lib/docs/verbs/group.md` (`NEW FILE`) and add cheatsheet entries in `CHEATSHEET.md`.
 - [ ] Task 3.3: Update `lib/docs/verbs/plan.md` cross-referencing group noun (`draft`, `restore`, `join`/`leave`, `amend group` lines), `templates/skills/aapp-done/SKILL.md`, and the always-allowed pages naming the old forms (`docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/16-group-amendments.md`, and `docs/reference/09-event-telemetry.md` for the `post-draft` and `post-group` payloads).
 - [ ] Task 3.4: Update `templates/AGENTS.md` and `templates/skills/aapp-start/SKILL.md` with bounded group reading and pipeline instructions.
+- [ ] Task 3.5: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md`: `AAPP::Doc::Group`, `lib/AAPP/Runner/Group.pm` and `lib/AAPP/Runner/Group/<Word>.pm`, the `group` noun, the `<!-- AAPP-GROUP-SPEC:END -->` delimiter; remove `Plan/Join.pm` and `Plan/Leave.pm`.
 
 ### Phase 4: Automated Verification
 - [ ] Task 4.1: Author unit test `t/verb/group.t` (`NEW FILE`, moving/adapting group tests from `t/verb/plan/` where appropriate) covering `group <group-id>` pipeline board, text status parsing, description inclusion, `group add`/`order`/`remove`, `group next`, `group check`, `group spec`, delimiter slicing, R-line suppression, D-line inclusion, JSON output, `group list all`, `pre-group`/`post-group` noun events, the `group(<event>):` commit subjects, and subcommand delegations.
@@ -333,6 +329,8 @@ Group-specific logic moves out of `AAPP::Runner::Plan::*` into `AAPP::Runner::Gr
 - [ ] `lib/AAPP/Runner/Plan/Commit.pm` -> `locked_change` lets a group plan's `Members & Order` section change (#220).
 - [ ] `t/verb/plan/commit.t` -> An in-development group's member order commits; its §2 is still refused (#220).
 - [ ] `CHEATSHEET.md` -> Add cheatsheet section for `aapp group`.
+- [ ] `ARCHITECTURE.md` -> The `group` noun, `AAPP::Doc::Group`, the spec delimiter; `Plan/Join.pm` and `Plan/Leave.pm` gone.
+- [ ] `.agents/CODEMAP.md` -> Owners of `lib/AAPP/Doc/Group.pm`, `lib/AAPP/Runner/Group.pm` and `lib/AAPP/Runner/Group/<Word>.pm`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Write guard remains untouched.
@@ -350,6 +348,7 @@ Group-specific logic moves out of `AAPP::Runner::Plan::*` into `AAPP::Runner::Gr
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-19:** A plan of its own, outside P-111: no requests to P-111; `ARCHITECTURE.md` and `.agents/CODEMAP.md` are its Target Files (Task 3.5); the template's reading note points at the spec.
 * **2026-11-19:** `group add <gid> <pid> <position> "<text>"` is the one way into a group, all required; `draft … group <id>`, `restore … group` and the `why` keyword leave; `join_*` helpers become `member_*`; `post-draft` loses its group fields, `post-group` for `add` carries them; group commits are `group(<event>):`; requests to P-111 first (Phase 0).
 * **2026-11-16:** Nested fences: a fence closes only on a backtick line at least as long as its opener.
 * **2026-11-16:** The group kind is `AAPP::Doc::Group` on P-163's `AAPP::Doc`: kind from the title, P-163's head block model and line classes, fixed forms by `index`/`substr`, a block order check for groups; Q4 on the slicing fallback.
