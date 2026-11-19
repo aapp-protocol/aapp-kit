@@ -34,37 +34,46 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+Member 2 of group `P-173` (*Agent Lifecycle Checklists*), after `P-152`.
+
+When drafting, refining, reviewing, or checking freeze-readiness of a plan, agents repeatedly miss project-wide rules (such as `PROJECT.MD`'s bare-token CLI rule and status-by-name rule), parent group `§2 Shared Decisions` (module layout, noun-level events, `Tests.pm` registration), or callers and tests affected by a clean break that are missing from `§4 Target Files`.
+
+**Goal:** Establish one canonical, project-customizable checklist at `.agents/templates/refine-checklist.md` (seeded and drift-tracked via `P-152`'s `.agents/templates/` mechanism), and wire `aapp-digest`, `aapp-review`, and `aapp-freeze` to run it on every refine, design review, and pre-freeze check (recording working grep/audit notes in `.plans/scratch/<plan-id>.md` when helpful).
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 Canonical Checklist (`templates/refine-checklist.md`)
+Author `templates/refine-checklist.md` (without protocol markers, seeded to `.agents/templates/refine-checklist.md` by `Init.pm` using `P-152`'s non-overwriting `.new` drift pattern) covering four checks:
+1. **`.agents/PROJECT.MD` compliance:** bare CLI tokens (never `--flags`), status matched by name only (never by glyph), fail-closed error handling (`die "System: ..."` / `die "AAPP: ..."`), and user/developer doc targets.
+2. **Group `§2 Shared Decisions` compliance** (when `* **Group:**` is set): module layout (`Runner/<Noun>/<Word>.pm` with single-parameter dispatch), noun-level `pre-<noun>` / `post-<noun>` events and `AAPP::Logger::log_event`, and `AAPP::Tests` `%MODULES` registration.
+3. **`§4 Target Files` completeness & safety:** grep `lib/`, `t/`, and `templates/` for every symbol, verb, or file changed or removed so all affected callers and tests are listed in `§4`, and verify zero Guard Section 2 self-protected paths (Pair 5).
+4. **Clean break & gate readiness:** no unlisted fallbacks in §2, and every §5 Open Question resolved before freeze.
+
+### 2.2 Skill & Seeding Wiring
+- **`lib/AAPP/Runner/Init.pm`:** include `refine-checklist.md` in the `.agents/templates/` seed list alongside `execution-invariants.md` (`P-152`).
+- **`templates/skills/aapp-digest/SKILL.md`**, **`templates/skills/aapp-review/SKILL.md`** (Step 2), and **`templates/skills/aapp-freeze/SKILL.md`:** add one pointer step instructing the agent to run `.agents/templates/refine-checklist.md` (using `.plans/scratch/<plan-id>.md` for working audit notes if needed) before committing refinements or freezing.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break` (Default)
 - **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Checklist Template & Seeding
+- [ ] Task 1.1: Author `templates/refine-checklist.md` (`NEW FILE`) covering `PROJECT.MD`, group `§2 Shared Decisions`, `§4` grep completeness + Pair 5, and clean-break/gate checks.
+- [ ] Task 1.2: Add `refine-checklist.md` to `.agents/templates/` seeding in `lib/AAPP/Runner/Init.pm` (and drift tests in `t/core/template_sync.t`).
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: Skill Wiring
+- [ ] Task 2.1: Reference `.agents/templates/refine-checklist.md` in `templates/skills/aapp-digest/SKILL.md`, `templates/skills/aapp-review/SKILL.md`, and `templates/skills/aapp-freeze/SKILL.md`.
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 3: Verification
+- [ ] Task 3.1: Run `./aapp test strict quiet` and verify `CHANGELOG.md` updates.
+- [ ] Task 3.2: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -75,19 +84,20 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `NEW FILE` -> `templates/refine-checklist.md` -> Canonical refine, design-review, and pre-freeze compliance checklist.
+- [ ] `lib/AAPP/Runner/Init.pm` -> Seed `.agents/templates/refine-checklist.md` via `P-152`'s template-drift mechanism.
+- [ ] `templates/skills/aapp-digest/SKILL.md` -> Reference `.agents/templates/refine-checklist.md` during refinement.
+- [ ] `templates/skills/aapp-review/SKILL.md` -> Reference `.agents/templates/refine-checklist.md` in Step 2 design review.
+- [ ] `templates/skills/aapp-freeze/SKILL.md` -> Reference `.agents/templates/refine-checklist.md` before freeze.
+- [ ] `t/core/template_sync.t` -> Verify `refine-checklist.md` seeding and `.new` drift handling.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `templates/plan-template.md` -> Owned by `P-152`.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
