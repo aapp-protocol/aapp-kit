@@ -99,7 +99,7 @@ Before anything is merged or written (`AAPP::Plan::group_done_prepare`):
 - [ ] `lib/AAPP/Runner/Commit.pm` -> The binding refusal stays; `done` releases the buffer instead.
 
 ### Amendments
-- **R1** 2026-11-19 · P-176 · `t/core/integrate.t` · group-done preflight and encoding tests need chain G (group P-56); done.t reads E6 snapshots only — pending
+- **R1** 2026-11-19 · P-176 · `t/core/integrate.t` · group-done preflight and encoding tests need chain G (group P-56); done.t reads E6 snapshots only — approved (Lorand Veres)
 
 ---
 
