@@ -92,6 +92,9 @@ sub run
     if ( $word eq 'status' ) {
         return status( $c, @rest );
     }
+    if ( $word ne 'decision' && AAPP::Plan::refuse_uncommitted( $pf, 'Amend' ) != RETURN_OK ) {
+        return RETURN_FAIL;
+    }
     if ( AAPP::Paths::lock_acquire( "$LOCK_PREFIX/" . File::Basename::basename( $pf, '.md' ), undef, "$c->{id}'s amendments" ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
