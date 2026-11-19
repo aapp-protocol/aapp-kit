@@ -98,7 +98,7 @@ A `pre-*`/`on-*`/`post-*` handler or a plugin runs as a child process: a writing
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
 * [ ] **Question 1 (scope of the lock):** (a) the dispatcher (`AAPP::Runner`) takes `plans` for the whole run of every command and word that writes in `.plans`, from a list in `AAPP::Constants`: one place, simple, but a `draft` waits for a whole `done` (minutes); (b) each ledger writer takes it around its read-modify-write only: short waits, but every writer of every shared file must take it, and a missed one is the bug again. Proposal: (a) — one place cannot be missed, and a draft waiting during a `done` is the safe outcome.
-* [ ] **Question 2 (wait):** the default of `aapp.plansLockWait`: (a) 15 s, as `aapp.integrateWait`, then refuse; (b) long enough for a `done` (e.g. 600 s), so a second verb normally just waits. Proposal: (b), with the waiting notices showing the holder.
+* [x] **Question 2 (wait):** `aapp.plansLockWait` defaults to 60 s, configurable per project; then the verb refuses, naming the holder. Decided 2026-11-19.
 
 ---
 
