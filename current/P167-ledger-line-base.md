@@ -56,13 +56,18 @@ Plain Perl: a ledger file is read with the built-in `open` and `<$fh>`, line by 
     - Cells are rendered in header order; `|` in a cell is escaped; a missing cell is empty.
 - **Fail closed:** `die "System: ..."` on an I/O error; `die "AAPP: ..."` on a missing table or column, or a malformed row.
 - **Cells:** `cell_text` (backticks and a link's text removed), `cell_link` (a link's target), `cell_render` (escape).
-- It knows no ledger type, no path, no column name.
+- **List sections** (the queues): a section is the lines under a heading up to the next heading.
+    - `lines($file, $heading)`: the list lines (`- …`) of the section, in file order, as text.
+    - `line_add($file, $heading, $text, $before)`: at the end of the section, or just before the line `$before` matches (a sub the type gives).
+    - `line_replace($file, $heading, $match, $text)`, `line_remove($file, $heading, $match)`: the line the sub matches; the file rewritten through a temporary file renamed over it.
+    - A missing heading is refused (`die "AAPP: ..."`); the base never splits a line into fields.
+- It knows no ledger type, no path, no column name, no line format.
 
 ### 2.2 The source scan
-`t/core/ledger_calls.t`, like `P-163`'s `plan_calls.t`: no module outside `lib/AAPP/Ledger*.pm` splits a ledger row on `|` or matches a table separator. Its allow-list holds today's callers, all for `P-171`, which empties it.
+`t/core/ledger_calls.t`, like `P-163`'s `plan_calls.t`: no module outside `lib/AAPP/Ledger*.pm` splits a ledger row on `|`, matches a table separator, or builds or matches a queue line (`- [ ] #<n> -> `, ``- `P-<id>` ``). Its allow-list holds today's callers, all for `P-171`, which empties it.
 
 ### 2.3 Ledger paths
-`AAPP::Paths` gains one accessor per ledger, for the type modules (`P-168`, `P-169`) to use from the start: `archive_ledger`, `aborted_ledger`, `release_ledger($tag)`, `release_ledgers` (newest first by version number), `issues_ledger`, `issues_archive`, `issues_overflow`. Today's hand-typed paths stay until `P-171`.
+`AAPP::Paths` gains one accessor per ledger, for the type modules (`P-168`, `P-169`) to use from the start: `archive_ledger`, `aborted_ledger`, `release_ledger($tag)`, `release_ledgers` (newest first by version number), `issues_ledger`, `issues_archive`, `issues_overflow`, `plans_queue`, `issues_queue`. Today's hand-typed paths stay until `P-171`.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
@@ -76,14 +81,15 @@ Plain Perl: a ledger file is read with the built-in `open` and `<$fh>`, line by 
 ### Phase 1: The base
 - [ ] Task 1.1: `lib/AAPP/Ledger.pm`: rows, row by row, find, column (§2.1).
 - [ ] Task 1.2: One-row writes (append at the end, replace, remove) and cell rendering; `|` escaping kept byte for byte with today's rows.
-- [ ] Task 1.3: Contract `lib/docs/core/ledger.md` and tests `t/core/ledger.t` on fixture text of each of the five ledgers.
+- [ ] Task 1.3: List sections: lines, one-line writes (§2.1).
+- [ ] Task 1.4: Contract `lib/docs/core/ledger.md` and tests `t/core/ledger.t` on fixture text of each of the five ledgers and both queues.
 
 ### Phase 2: The source scan
 - [ ] Task 2.1: `t/core/ledger_calls.t` and its contract `lib/docs/core/ledger_calls.md`, with today's callers allow-listed for `P-171`.
 
 ### Phase 3: Paths and registration
 - [ ] Task 3.1: The ledger paths in `AAPP::Paths` (§2.3), with contract lines and tests in `paths`.
-- [ ] Task 3.2: `lib/AAPP/Tests.pm` registers `AAPP::Ledger` and the three type modules (`::Archive`, `::Aborted`, `::Issues`) for `lib_call`, so `P-168` and `P-169` do not share the file.
+- [ ] Task 3.2: `lib/AAPP/Tests.pm` registers `AAPP::Ledger` and the five type modules (`::Archive`, `::Aborted`, `::PlanQueue`, `::Issues`, `::IssueQueue`) for `lib_call`, so `P-168` and `P-169` do not share the file.
 
 ### Phase 4: Verification & Documentation
 - [ ] Task 4.1: Run the full suite.
@@ -104,7 +110,7 @@ Plain Perl: a ledger file is read with the built-in `open` and `<$fh>`, line by 
 - [ ] `NEW FILE` -> `t/core/ledger.t` -> Its tests.
 - [ ] `NEW FILE` -> `t/core/ledger_calls.t` -> The source scan (§2.2).
 - [ ] `NEW FILE` -> `lib/docs/core/ledger_calls.md` -> Its contract.
-- [ ] `lib/AAPP/Tests.pm` -> `%LIBRARIES` registers the base and the three type modules.
+- [ ] `lib/AAPP/Tests.pm` -> `%LIBRARIES` registers the base and the five type modules.
 - [ ] `lib/AAPP/Paths.pm` -> The ledger paths (§2.3).
 - [ ] `lib/docs/core/paths.md` -> Their contract lines.
 - [ ] `t/core/paths.t` -> Their tests.
@@ -124,6 +130,7 @@ Plain Perl: a ledger file is read with the built-in `open` and `<$fh>`, line by 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
 * **2026-11-17:** Drafted as member 1 of `P-166`.
+* **2026-11-19:** List sections for the two queues; their paths; five type modules registered.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
