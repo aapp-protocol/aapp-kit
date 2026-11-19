@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #249 | `Low` | `CORE` | 2026-11-19 | `lib/AAPP/Plan.pm` | a group's done fails with git's worktree error when the main checkout is on the group's feature branch; it should refuse up front and name the switch, as it needs the branch for its worktree and deletes it at the end |  | 🟡 `Incubated` |  |
 | #248 | `Medium` | `CORE` | 2026-11-19 | `lib/AAPP/GroupDocs.pm` | group docs match sections by heading only: a group section with a renamed heading is stamped 'new' and appended at done, so the old section stays beside it in ARCHITECTURE.md or .agents/CODEMAP.md |  | 🟡 `Incubated` |  |
 | #247 | `Low` | `CORE` | 2026-11-19 | `lib/AAPP/Plan.pm` | _write_raw prints decoded text to a raw handle: group done warns 'Wide character in print' while writing the group worktree's ARCHITECTURE.md |  | 🟡 `Incubated` |  |
 | #246 | `Medium` | `CORE` | 2026-11-19 | `lib/AAPP/Runner/Plan/Amend.pm`, `lib/AAPP/Plan.pm` | plan amend group decision writes Architecture & Codemap sections without an aapp-base line; only plan commit stamps them, so the group's done refuses those sections |  | 🟡 `Incubated` |  |
