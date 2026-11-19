@@ -112,9 +112,9 @@ Under `## Architecture & Codemap`, after the file subsections, an optional `### 
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1 (heading match):** a `### Remove` line names the heading (a) as written, level and glyph included, or (b) by name only, glyph stripped, as the kit finds sections today. Proposal: (b).
-* [ ] **Question 2 (where the overlap check runs):** (a) `aapp start <group>` refuses while another group in development holds one of its headings, and `aapp plan conflict-check` / `conflict-free` report it; (b) also `aapp plan commit` on a group plan warns when it takes over a heading another group in development holds; (c) only `conflict-check` reports it, `start` passes. Proposal: (a), with (b)'s warning. Each adds Target Files (`lib/AAPP/Runner/Plan/Start.pm`, `lib/AAPP/Runner/Plan/ConflictCheck.pm`, `lib/AAPP/Runner/Plan/ConflictFree.pm`, `lib/AAPP/Runner/Plan/Commit.pm`, their tests and `lib/docs/verbs/plan.md`).
-* [ ] **Question 3 (order with P-153):** P-153 brings `AAPP::Doc::Group` and moves group start/done into `AAPP::Runner::Group::*`. (a) P-175 first, on `AAPP::GroupDocs` as it is; P-153 carries it over. (b) P-175 after P-153, on `AAPP::Doc::Group`. Both touch `lib/AAPP/Plan.pm` and `templates/group-template.md`, so they cannot be in development together.
+* [x] **Question 1 (heading match):** a `### Remove` line names the heading by name only, glyph stripped, as the kit finds sections today. Decided 2026-11-19.
+* [ ] **Question 2 (two groups holding one section):** refusing a group's `start` is too harsh, a warning at `plan commit` does not help, and a report in `conflict-check` alone misses it (any group may change these files). Open: (d) the base line records the parent commit it was stamped from, and a group's `done` merges a section the parent changed meanwhile three ways (base, parent, the plan's copy), refusing only on a real conflict, written into the plan's section with markers; (e) a group's `done` names the groups in development holding a heading it changed, `aapp status` shows it until their copy is refreshed; (f) both.
+* [x] **Question 3 (order with P-153):** P-175 comes after P-153 and builds on `AAPP::Doc::Group`. Decided 2026-11-19.
 
 ---
 
