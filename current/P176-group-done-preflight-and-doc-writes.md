@@ -2,7 +2,7 @@
 * **Created:** 2026-11-19 | **Last Refined:** 2026-11-19
 * **Target Issue / Milestone:** #250
 * **Plan ID:** P-176
-* **Changelog:** Changed: Group Done Preflight And Doc Writes
+* **Changelog:** Fixed: a group's done checks its checkout and binding up front; decisions stamp their sections; group docs are written as UTF-8
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -34,37 +34,50 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+P-111's `done` was the first Perl `done` of a large group, and it stopped four times before it landed:
+- **#250** the main checkout's active buffer held the group; the docs commit in `.workspace/P111` was refused (`AAPP::Runner::Commit`: *already bound in worktree*), nothing archived.
+- **#249** the main checkout was on the feature branch; `git worktree add` failed with git's own error, and `done` deletes that branch at the end.
+- **#246** sections a `decision` wrote had no `<!-- aapp-base: … -->` line (`plan amend group … decision` never stamps); `done` refused them.
+- **#247** `_write_raw` and `group_stamp` print decoded text to raw handles: `Wide character in print`.
+
+**Goal:** a group's `done` checks every precondition up front with a clear message, releases what it owns, and every write of group docs is stamped and encoded, so the next group lands in one run.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 Preflight of a group's `done` (#249, #250)
+Before anything is merged or written (`AAPP::Plan::group_done_prepare`):
+- **Feature branch checked out elsewhere (#249):** any worktree but the group's own `.workspace/P<id>` with the feature branch checked out refuses, naming the worktree and `git switch <other branch>` there. Read from `AAPP::Git::Worktree::worktree_list`.
+- **Group bound in another buffer (#250):** a worktree whose active-plan buffer holds the group (`AAPP::Plan::holding_worktree`) has it released: the buffer is cleared (`<buffer>.prev` keeps the value, as `write_active_buffer` does), with a notice naming the worktree. The group is being archived; no session works it any longer.
+
+### 2.2 Decisions stamp their sections (#246)
+`plan amend group <gid> decision`, before its plans commit, stamps the group plan (`AAPP::Plan::group_stamp`), so a section the decision writes gets its base line in the same commit, as `aapp plan commit` does.
+
+### 2.3 Encoded writes (#247)
+`AAPP::Plan::_write_raw` and the temporary file of `group_stamp` write UTF-8 bytes (`Encode::encode('UTF-8', …)`, or a `:encoding(UTF-8)` layer), so no `Wide character` warning and no double-encoded text.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break`
 - **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Preflight
+- [ ] Task 1.1: `group_done_prepare` refuses when the feature branch is checked out in another worktree, naming it (#249).
+- [ ] Task 1.2: `group_done_prepare` releases a buffer holding the group, with a notice (#250).
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: Doc writes
+- [ ] Task 2.1: `decision` stamps the group plan before its commit (#246).
+- [ ] Task 2.2: `_write_raw` and `group_stamp` write UTF-8 bytes (#247).
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 3.1: Tests: feature branch checked out in the main checkout refuses with the hint; a buffer holding the group is released and `done` lands; a decision's section carries a base line; group docs with non-ASCII text (emoji headings) applied without warning and byte-equal.
+- [ ] Task 3.2: Contract lines in `lib/docs/verbs/plan.md` (`done`, `amend … decision`).
+- [ ] Task 3.3: `./aapp test strict quiet` passes.
+- [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -75,26 +88,27 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/Plan.pm` -> Preflight in `group_done_prepare`; encoded `_write_raw` and `group_stamp`.
+- [ ] `lib/AAPP/Runner/Plan/Amend.pm` -> `decision` stamps the group plan.
+- [ ] `t/verb/plan/done.t` -> Preflight cases and the encoded group docs.
+- [ ] `t/verb/plan/amend.t` -> A decision's section carries a base line.
+- [ ] `lib/docs/verbs/plan.md` -> Contract lines and test names.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/Runner/Commit.pm` -> The binding refusal stays; `done` releases the buffer instead.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [ ] **Question 1 (#250, release or refuse):** a buffer holding the group is (a) released by `done` with a notice, or (b) a refusal naming `aapp active clear` there, like #249. Proposal: (a) — the group is being archived, the binding has no further use; #249 must refuse because only the developer may switch a checkout.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-11-19:** Plan initialized from `pickup.md`.
-* **2026-11-19:** Refined blast radius and locked module boundaries.
+* **2026-11-19:** Drafted for #250 with #249, #246, #247 from the P-111 done run; Q1 open.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
