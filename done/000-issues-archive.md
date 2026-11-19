@@ -2,6 +2,7 @@
 
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #215 | `Medium` | `BUG` | 2026-11-04 | 2026-11-19 | `aborted` | Aborted: Obsolete: bash kit removed |  |
 | #219 | `Medium` | `GAP` | 2026-11-05 | 2026-11-19 | `aborted` | Aborted: Obsolete: bash kit removed |  |
 | #224 | `Medium` | `CORE` | 2026-11-11 | 2026-11-19 | `aborted` | Aborted: Obsolete: bash kit removed |  |
 | #218 | `Medium` | `BUG` | 2026-11-05 | 2026-11-18 | `0458af9a` | [P-149](P149-ledger-status-by-name.md) - Ledger Status By Name |  |
