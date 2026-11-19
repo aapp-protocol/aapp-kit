@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #247 | `Low` | `CORE` | 2026-11-19 | `lib/AAPP/Plan.pm` | _write_raw prints decoded text to a raw handle: group done warns 'Wide character in print' while writing the group worktree's ARCHITECTURE.md |  | 🟡 `Incubated` |  |
 | #246 | `Medium` | `CORE` | 2026-11-19 | `lib/AAPP/Runner/Plan/Amend.pm`, `lib/AAPP/Plan.pm` | plan amend group decision writes Architecture & Codemap sections without an aapp-base line; only plan commit stamps them, so the group's done refuses those sections |  | 🟡 `Incubated` |  |
 | #245 | `Medium` | `CORE` | 2026-11-19 | `lib/AAPP/Plan.pm`, `lib/AAPP/State.pm` | a group's done lands where aapp.integrateTarget points (dev or a named branch), not in the group's parent from its Base; the setting should only steer members |  | 🟡 `Incubated` |  |
 | #244 | `Medium` | `CORE` | 2026-11-19 | `lib/AAPP/Runner/Plan/Amend.pm`, `lib/AAPP/State.pm` | a member's approved but unused file request cannot be withdrawn, and a second request for the same file is approved too, so a change can be committed under an approval whose description states another intent |  | 🟡 `Incubated` |  |
