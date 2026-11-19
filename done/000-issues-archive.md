@@ -2,6 +2,7 @@
 
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #224 | `Medium` | `CORE` | 2026-11-11 | 2026-11-19 | `aborted` | Aborted: Obsolete: bash kit removed |  |
 | #218 | `Medium` | `BUG` | 2026-11-05 | 2026-11-18 | `0458af9a` | [P-149](P149-ledger-status-by-name.md) - Ledger Status By Name |  |
 | #86 | `Low` | `CORE` | 2026-09-27 | 2026-11-17 | `f8f5b49b` | [P-163](P163-plan-document-module.md) - Plan Document Module |  |
 | #229 | `Low` | `PERF` | 2026-11-12 | 2026-11-13 | `9b45018` | [P-157](P157-remaining-git-calls-via-accessors.md) - Remaining Git Calls Via Accessors |  |
