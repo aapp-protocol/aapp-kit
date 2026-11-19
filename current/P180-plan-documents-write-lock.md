@@ -2,7 +2,7 @@
 * **Created:** 2026-11-19 | **Last Refined:** 2026-11-19
 * **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
 * **Plan ID:** P-180
-* **Changelog:** Changed: Plan Documents Write Lock
+* **Changelog:** Added: a central lock; every write of a plan document is an operation on a fresh read under it, so no change is lost
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -33,37 +33,48 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+Two verbs writing the same file in `.plans` at once can lose a change: each reads, changes its copy and writes it back (#251). Reads happen everywhere and for many purposes (status, lists, checks, gates), so a lock taken at read time cannot work. The plan documents (`current/*.md`, plans and group plans) already have one writer, P-163's document layer (`AAPP::Doc`, `AAPP::Doc::Plan`); the ledgers do not yet, and get theirs in group P-166.
+
+**Goal:** a central lock function, and the `plans` domain on every write of a plan document: the write is an operation applied to a fresh read, under the lock, for milliseconds. Reads never lock. The ledger domains follow in P-166 with the same function (#251 closes with P-171).
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 The central function
+`AAPP::Paths::with_lock($domain, $code)`: takes the named lock `<domain>` through the existing engine (`lock_acquire`: a directory with the holder's PID in the git common dir, stale holders taken over), runs `$code`, releases it, also when `$code` dies or the process is interrupted. Rules:
+- **One domain per operation:** taking a second domain inside `$code` is refused as a bug (`die "AAPP: …"`), so no deadlock can arise.
+- **Re-entrant in its own domain:** a nested `with_lock` on the same domain in the same process runs at once.
+- **Wait:** `aapp.lockWait` seconds (default 60 in `AAPP::Constants`, configurable per project), with the engine's waiting notices; at the limit the operation refuses, naming the holder's PID and command (the lock file records the command line).
+
+### 2.2 The `plans` domain: write = operation on a fresh read
+- `AAPP::Doc::Plan->plan_edit($file, $code)`: under `with_lock('plans', …)` reads the plan fresh, hands the document to `$code`, saves it when `$code` returns OK, discards it otherwise. `$code` re-checks any precondition it depends on against the fresh document and returns a refusal when it no longer holds.
+- Every write of a plan document goes through `plan_edit` (or `AAPP::Doc::move` under the same lock for a rename or archive move). A verb may read a plan any time without a lock; it never saves a copy it read earlier.
+- `save` of a plan document outside `plan_edit` is refused (`die "AAPP: …"`): the lock cannot be forgotten.
+
+### 2.3 Not in this plan
+- The ledgers (`ISSUES.md`, `000-issues-archive.md`, `issues_road_map.md`, `000-archive-ledger.md`, `000-aborted-ledger.md`, `plans_road_map.md`, `pickup.md`): their writes are spread until group P-166 gives them one owner; P-166's shared decisions take `with_lock` with one domain per ledger family.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break`
 - **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: The lock function
+- [ ] Task 1.1: `AAPP::Paths::with_lock`; the lock file records the holder's command; `aapp.lockWait` and `DEFAULT_LOCK_WAIT_SECONDS` (60) in `AAPP::Constants`.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: Plan documents
+- [ ] Task 2.1: `AAPP::Doc::Plan->plan_edit` and the move under the lock; `save` of a plan document refuses outside it.
+- [ ] Task 2.2: Every caller that saves a plan document (`->save()` in `AAPP::Plan`, `AAPP::Issue`, `AAPP::MiniPlan`, `AAPP::Review`, `AAPP::GroupDocs`, `AAPP::Runner::Offline`, `AAPP::Runner::Plan::Tdd`, `AAPP::Runner::Plan::Amend`, `AAPP::Hooks::PostRewrite`) moves to `plan_edit`, its preconditions re-checked inside.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 3.1: Tests: a second process waits and refuses at the limit naming the holder; reads never wait; two writers of one plan both land (no lost change); a precondition gone stale refuses inside `plan_edit`; a second domain inside `with_lock` dies; same-domain nesting runs; a stale lock is taken over; `save` outside `plan_edit` dies.
+- [ ] Task 3.2: `docs/reference/03-configuration-matrix.md` (`aapp.lockWait`); `ARCHITECTURE.md` (the named locks, the write rule); `.agents/CODEMAP.md` (`with_lock`, `plan_edit`); P-166 §2 gains the ledger decision (a plans commit of P-166, outside this plan's code).
+- [ ] Task 3.3: `./aapp test strict quiet` passes.
+- [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -74,26 +85,42 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/Paths.pm` -> `with_lock`; the holder's command in the lock file.
+- [ ] `lib/AAPP/Constants.pm` -> `DEFAULT_LOCK_WAIT_SECONDS`.
+- [ ] `lib/AAPP/Doc.pm` -> `save` of a plan document refuses outside an edit; `move` under the lock.
+- [ ] `lib/AAPP/Doc/Plan.pm` -> `plan_edit`.
+- [ ] `lib/AAPP/Plan.pm` -> Saves through `plan_edit`.
+- [ ] `lib/AAPP/Issue.pm` -> Saves through `plan_edit`.
+- [ ] `lib/AAPP/MiniPlan.pm` -> Saves through `plan_edit`.
+- [ ] `lib/AAPP/Review.pm` -> Saves through `plan_edit`.
+- [ ] `lib/AAPP/GroupDocs.pm` -> Saves through `plan_edit`.
+- [ ] `lib/AAPP/Runner/Offline.pm` -> Saves through `plan_edit`.
+- [ ] `lib/AAPP/Runner/Plan/Tdd.pm` -> Saves through `plan_edit`.
+- [ ] `lib/AAPP/Runner/Plan/Amend.pm` -> Saves through `plan_edit`.
+- [ ] `lib/AAPP/Hooks/PostRewrite.pm` -> Saves through `plan_edit`.
+- [ ] `lib/docs/core/paths.md` -> `with_lock` contract lines.
+- [ ] `lib/docs/core/doc_plan.md` -> `plan_edit` contract lines.
+- [ ] `t/core/paths.t` -> Lock cases.
+- [ ] `t/core/doc_plan.t` -> `plan_edit` cases.
+- [ ] `docs/reference/03-configuration-matrix.md` -> `aapp.lockWait`.
+- [ ] `ARCHITECTURE.md` -> The named locks and the write rule.
+- [ ] `.agents/CODEMAP.md` -> `with_lock`, `plan_edit`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/CommitEngine.pm` -> `plans_commit` keeps staging only its paths.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-11-19:** Plan initialized from `pickup.md`.
-* **2026-11-19:** Refined blast radius and locked module boundaries.
+* **2026-11-19:** Drafted from aborted P-178: the plans domain only; the ledger domains follow in P-166 (#251 with P-171).
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
