@@ -290,6 +290,7 @@
 - [x] `examples/hooks/plan-calls-check.sample` -> R254 (by P-163)
 - [x] `t/core/issue_id.t` -> R262 (by P-163)
 - [x] `t/verb/plan/abort.t` -> R271 (by P-147)
+- [x] `t/core/hooks.t` -> R272 (by P-122)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Git.pm` -> With `lib/AAPP/Git/*.pm`: git stays where P-160 put it.
@@ -304,6 +305,7 @@
 - R254 2026-11-17 · `examples/hooks/plan-calls-check.sample` · P-163 §2.4 pre-done scan: the local gate handler scanning lib/ for plan parsing outside AAPP::Doc (by P-163, landed `a040c740`)
 - R262 2026-11-17 · `t/core/issue_id.t` · builds a Blocked On line by hand; through field_render and blocked_on_render (Task 3.1) (by P-163, landed `1e248e91`)
 - R271 2026-11-18 · `t/verb/plan/abort.t` · Rename test_abort_draft_moves_to_aborted_and_cleans_matrix (F2) (by P-147, landed `0eea67a2`)
+- R272 2026-11-19 · `t/core/hooks.t` · Unset aapp.logFile before default test and restore it in test_event_logger_sample (P-122 fallout) (by P-122, landed `12ddb0a5`)
 
 ---
 
