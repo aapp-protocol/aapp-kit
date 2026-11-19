@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #244 | `Medium` | `CORE` | 2026-11-19 | `lib/AAPP/Runner/Plan/Amend.pm`, `lib/AAPP/State.pm` | a member's approved but unused file request cannot be withdrawn, and a second request for the same file is approved too, so a change can be committed under an approval whose description states another intent |  | 🟡 `Incubated` |  |
 | #243 | `High` | `CORE` | 2026-11-19 | `lib/AAPP/Plan.pm`, `lib/AAPP/Runner/Plan/Done.pm` | close_requests skips heading requests (empty path): a member's done or abort leaves its approved or pending heading requests open, so the group's done refuses |  | 🟡 `Incubated` |  |
 | #242 | `Low` | `BUG` | 2026-11-18 | `lib/AAPP/Plan.pm` | plan commit on a group warns 'Wide character in print': group_stamp writes the decoded ARCHITECTURE.md blob to a temp file without a UTF-8 layer |  | 🟡 `Incubated` |  |
 | #241 | `Medium` | `CLI` | 2026-11-18 | `lib/AAPP/Runner/Release.pm` | release sorts done plans lexicographically by filename instead of Date Completed and writes Created date into Date Completed with a silent fallback | [P-172](current/P172-release-ledger-order-and-dates.md) | 🔵 `Planned` |  |
