@@ -49,13 +49,13 @@ An amendment request is a file request (a `path`) or a heading request (a headin
 `close_requests` takes the requester's requests of both kinds. A heading request: `approved` and never applied → `closed · unused` at `done`, `closed · withdrawn` at `abort`; `pending` → `closed · withdrawn`. The file-only branches (`land now`, `committed`) stay as they are. `Done.pm`'s `closed_requests` payload lists both kinds.
 
 ### 2.2 `withdraw` (#244, the stranded case of #187)
-A word of `plan amend` (both scopes): `aapp plan amend [group] <id> withdraw <n> "<why>"`. The requester withdraws its own `pending` or `approved` request not yet committed → `closed · withdrawn: <why>`; a `land now` request's mini plan is removed as at `done`. A request whose requester is archived (R269's case) is withdrawn by an approver (Question 1).
+A word of `plan amend` (both scopes): `aapp plan amend [group] <id> withdraw <n> "<why>"`. The requester withdraws its own `pending` or `approved` request not yet committed → `closed · withdrawn: <why>`; a `land now` request's mini plan is removed as at `done`. A request whose requester is archived (R269's case) is withdrawn by an approver (a person or managing agent), through the governance gate as for `approve`.
 
 ### 2.3 One open request per file and requester (#244)
 `request` refuses a file request when the same requester has an open request (`pending`, `approved`, `committed`) for the same path: *R<n> holds `<path>`; use it, or withdraw it first*.
 
 ### 2.4 A decision that changes nothing (#187)
-See Question 2.
+`decision` keeps refusing when the group plan has no change: a decision means the group plan changed. An approved request an earlier decision already satisfied is closed with `withdraw` (§2.2); the refusal names it.
 
 ### Order with P-153
 P-153 moves the group words of `plan amend` to `aapp group`. P-177 comes first and fixes them in `AAPP::Runner::Plan::Amend`; P-153 carries `withdraw` over as `aapp group withdraw <gid> <n> "<why>"` (a refine of P-153 adds it).
@@ -76,7 +76,7 @@ P-153 moves the group words of `plan amend` to `aapp group`. P-177 comes first a
 - [ ] Task 2.2: `request` refuses a second open file request of the same requester for the same path.
 
 ### Phase 3: A decision that changes nothing (#187)
-- [ ] Task 3.1: As Question 2 decides.
+- [ ] Task 3.1: `decision`'s change-less refusal names `withdraw <n> "<why>"`.
 
 ### Phase 4: Verification & Documentation
 - [ ] Task 4.1: Tests: heading request closed at `done` (approved → unused, pending → withdrawn) and at `abort`; `withdraw` of a pending, an approved, a `land now` request; withdrawal of a committed one refused; a second request for a held file refused; the #187 case.
@@ -110,8 +110,8 @@ P-153 moves the group words of `plan amend` to `aapp group`. P-177 comes first a
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1 (who withdraws):** (a) the requester only, from its checkout; a request whose requester is archived is closed by its group's `done`; (b) the requester, or an approver (a person or managing agent, the governance gate as for `approve`) when the requester is archived. Proposal: (b) — R269's case had nobody to close it.
-* [ ] **Question 2 (#187, a decision that changes nothing):** (a) `decision <n>` on an approved heading request with no change in the group plan closes it as `closed · unused` with a notice, no D line; (b) it still refuses, and the request is closed with `withdraw` (§2.2). Proposal: (b) — one way to close an unused request, and `decision` keeps meaning "the group plan changed".
+* [x] **Question 1 (who withdraws):** the requester, from its checkout; an approver (a person or managing agent, the governance gate as for `approve`) when the requester is archived. Decided 2026-11-19.
+* [x] **Question 2 (#187, a decision that changes nothing):** `decision` keeps refusing a change-less decision; the unused request is closed with `withdraw` (§2.2). Decided 2026-11-19.
 
 ---
 
