@@ -165,7 +165,7 @@ Every setting, with its default and every value it accepts, is in the [Configura
 | [Status & Output](docs/reference/03-configuration-matrix.md#status--output) | `statusOutputWidth`, `statusItemsMax`, `statusTextMax`, `jsonLocalPath` |
 | [Release & Templates](docs/reference/03-configuration-matrix.md#release--templates) | `tagPrefix`, `initialVersion`, `releaseBranch`, `testCommand`, `templateSync` |
 | [Companion](docs/reference/03-configuration-matrix.md#companion) | `companion.<name>.path`, `companion.<name>.mode` (written by `aapp companion`) |
-| [Logging](docs/reference/03-configuration-matrix.md#logging) | `perlLogFile` |
+| [Logging](docs/reference/03-configuration-matrix.md#logging) | `logFile` |
 
 All keys take the `aapp.` prefix: `git config aapp.planWorktrees on`.
 

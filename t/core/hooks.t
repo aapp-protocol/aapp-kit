@@ -772,6 +772,7 @@ sub test_event_logger_sample
             undoing(
                 sub {
                     unlink($log);
+                    $self->run_cmd( 'git', 'config', '--unset', 'aapp.logFile' );
                     hook_test( $self, 'post-freeze', 'P-999' );
                     my @lines = split( /\n/, AAPP::Tests::read_text($log) );
                     $self->eq_or_die( scalar(@lines), 1, 'one line in the git dir by default' );
@@ -782,7 +783,7 @@ sub test_event_logger_sample
                     hook_test( $self, 'post-freeze', 'P-888' );
                     $self->true_or_die( AAPP::Tests::json_holds( AAPP::Tests::read_text($custom), '"plan_id": "P-888"' ), 'aapp.logFile names the destination' );
                 },
-                sub { $self->run_cmd( 'git', 'config', '--unset', 'aapp.logFile' ); unlink( '.agents/hooks/event-logger', $custom ) }
+                sub { $self->run_cmd( 'git', 'config', 'aapp.logFile', 'aapp.log' ); unlink( '.agents/hooks/event-logger', $custom ) }
             );
         }
     );

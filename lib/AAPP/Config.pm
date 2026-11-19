@@ -36,7 +36,7 @@ our %UPPER_ALLOWLIST = map { canonical_key($_) => 1 } (
     'aapp.commitLineMaxLen',
     'aapp.bodyMaxLen',
     'aapp.quarantineIgnored',
-    'aapp.perlLogFile',
+    'aapp.logFile',
     'aapp.allowPath',
 );
 
@@ -356,7 +356,7 @@ sub reset
     return 1;
 }
 
-# Usage     : my $v = AAPP::Config::get('aapp.perlLogFile')
+# Usage     : my $v = AAPP::Config::get('aapp.logFile')
 # Purpose   : Returns the last value of a key, as git does for single-valued keys.
 # Returns   : The value ('' for a key without a value), or undef when unset.
 sub get

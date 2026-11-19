@@ -39,7 +39,7 @@ Above Git configuration, an administrator (system file) or a person (user file) 
 
 `AAPP_SYS_CONF_DIR` and `AAPP_USER_CONF_DIR` point the kit at other folders (used by the kit's tests).
 
-**Today these files are read by the kit's Perl core only.** The bash verbs read Git configuration directly, so a `main.conf` value reaches only the parts already ported to Perl (for example `aapp.jsonLocalPath` in JSON output, `aapp.perlLogFile`). When the Perl port replaces the bash verbs, the hierarchy applies to every setting.
+**Every kit command reads this hierarchy** (for example `aapp.jsonLocalPath` in JSON output, `aapp.logFile`).
 
 ### Precedence
 1. **Higher level wins:** system over user over repository. The highest level that sets a key decides its value.
@@ -52,7 +52,7 @@ Only policy and safety limits; counters and repository state (`aapp.planId`, `aa
 
 - **Attribution:** `aapp.aiAttribution`, `aapp.aiNotes`
 - **Limits:** `aapp.fixMaxFiles`, `aapp.fixMaxLines`, `aapp.maxEmergencyHotfixes`, `aapp.subjectMaxLen`, `aapp.commitLineMaxLen`, `aapp.bodyMaxLen`
-- **Runtime:** `aapp.quarantineIgnored`, `aapp.perlLogFile`, `aapp.allowPath`, `aapp.hook.<event>`
+- **Runtime:** `aapp.quarantineIgnored`, `aapp.logFile`, `aapp.allowPath`, `aapp.hook.<event>`
 - **Reserved:** `aapp.governance`, `aapp.governanceHandler`, `aapp.governanceTimeout` are accepted for the lifecycle governance being built in the Perl port; they have no effect yet.
 
 Any other key in a `main.conf` stops the kit with the file, line and key:

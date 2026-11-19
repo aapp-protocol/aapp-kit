@@ -60,7 +60,7 @@ our %LIBRARIES = (
 # Kit parts installed into a sandbox kit, next to the aapp executable: what an install ships (no tests).
 our @KIT_PARTS = qw(lib templates examples);
 
-# The log file name a test repository gets (aapp.perlLogFile, in its common git dir); calls slice it.
+# The log file name a test repository gets (aapp.logFile, in its common git dir); calls slice it.
 our $LOG_FILE_NAME = 'aapp.log';
 
 # The folder of a sandbox holding one snapshot per action run, A<nnn>.json.
@@ -1715,7 +1715,7 @@ sub run_cmd
 } ## end sub run_cmd
 
 # Usage     : my $path = $self->enable_log($dir)
-# Purpose   : Turns the kit's log on in the repository at $dir (aapp.perlLogFile = $LOG_FILE_NAME, in its
+# Purpose   : Turns the kit's log on in the repository at $dir (aapp.logFile = $LOG_FILE_NAME, in its
 #             common git dir) and watches that log, so every later call of this test slices it too,
 #             from whichever directory the call runs in.
 # Returns   : The log file's absolute path; dies when $dir is not in a git repository.

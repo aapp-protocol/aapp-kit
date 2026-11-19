@@ -10,6 +10,8 @@
 
 ## 🏛️ 1. Core Architectural Axioms
 
+**Runtime Requirements:** `git` and `perl` (`>= 5.26`, core modules only).
+
 The AAPP runtime enforces four fundamental axioms mechanically through Git plumbing and verification hooks:
 
 1. **Zero Context Pollution (Orphan Worktrees)**:

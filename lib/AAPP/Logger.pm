@@ -19,7 +19,7 @@ our $HAVE_JSON;
 # Usage     : AAPP::Logger::log_event('commits', 'plans', { subject => $subj, paths => \@paths, sha => $sha })
 # Purpose   : Records a structured event with seq, pid, UTC timestamp (AAPP::JSON::utc_now), command,
 #             event, and data in @EVENTS, and appends an [EVENT] JSON line via AAPP::JSON::json_obj + encode
-#             to log_file() when aapp.perlLogFile is configured.
+#             to log_file() when aapp.logFile is configured.
 # Returns   : 1
 sub log_event
 {
@@ -89,7 +89,7 @@ sub print_msg
 }
 
 # Usage     : AAPP::Logger::log_output($min_debug, $tag, $message)
-# Purpose   : Appends a timestamped line to the log file when aapp.perlLogFile is set and DEBUG_LEVEL >= $min_debug.
+# Purpose   : Appends a timestamped line to the log file when aapp.logFile is set and DEBUG_LEVEL >= $min_debug.
 #             The log holds no emoji: symbols and their joiners are dropped, letters of every language kept.
 # Returns   : 1, or 0 when the log file cannot be written.
 sub log_output
@@ -107,7 +107,7 @@ sub log_output
 }
 
 # Usage     : my $file = AAPP::Logger::log_file()
-# Purpose   : Resolves aapp.perlLogFile; a relative path is taken from the repository's common git dir.
+# Purpose   : Resolves aapp.logFile; a relative path is taken from the repository's common git dir.
 # Returns   : Absolute path, or undef when no log file is configured.
 sub log_file
 {

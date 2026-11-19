@@ -63,6 +63,8 @@ The kit is built on plain Git features, and they stay useful on their own:
 
 ## 🚀 Quick Start
 
+**Requirements:** `git` and `perl` (`>= 5.26`, core modules only).
+
 ### 1. Install (no root needed)
 ```bash
 git clone https://github.com/aapp-protocol/aapp-kit.git

@@ -109,7 +109,7 @@ sub fixture
     AAPP::Tests::write_text( '.plans/pickup.md', AAPP::Tests::read_text('.plans/pickup.md') . "- [ ] Review Topic: whether the topic needs its own plan\n" );
     $self->ok_cmd( 'git', '-C', '.plans', 'add', '-A' );
     $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'fixture plans', '--no-verify' );
-    $self->ok_cmd( 'git', 'config', 'aapp.perlLogFile', 'aapp.log' );
+    $self->ok_cmd( 'git', 'config', 'aapp.logFile', 'aapp.log' );
     $self->ok_cmd( 'aapp', 'active', 'P-5' );
     return 1;
 }

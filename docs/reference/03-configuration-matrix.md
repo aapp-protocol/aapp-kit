@@ -410,10 +410,10 @@ Path and enum · read by `aapp companion`, the write guard
 
 ## Logging
 
-### `aapp.perlLogFile`
-Path · default none · read by the Perl modules · allowed in system and user files
+### `aapp.logFile`
+Path · default none · read by the kit · allowed in system and user files
 - Unset: no log file.
-- `<path>`: the Perl modules append their log lines there; a relative path is taken from the repository's common Git directory. Lines are plain text. Until the bash verbs are replaced, only the Perl parts of the kit log.
+- `<path>`: the kit appends its log lines there; a relative path is taken from the repository's common Git directory. Lines are plain text.
 
 ---
 

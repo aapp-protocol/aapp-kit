@@ -18,7 +18,7 @@
 - `<reviewer>`: the agent identity (`AAPP::Attribution::resolve_ai_identity`: agent tokens, `AAPP_AGENT_*`, the worktree's `aapp.aiAgent`), else `git config user.name`
 - an amendment a fix needs: the request number written in the task as `(R<n>)`; a finding about a file outside the Target Files needs one
 - reads: the plan file, its ledger for `fix done` (its group plan's `## 📋 Amendments Ledger` `### Scope Requests`, or a plan in no group's own `### Amendments`, P-130), `templates/rfc-template.md`, `.plans/pickup.md`, the active buffer and the other worktrees' buffers (the owner rule)
-- reads config: `user.name`, `aapp.aiAgent` (per worktree), `aapp.perlLogFile`
+- reads config: `user.name`, `aapp.aiAgent` (per worktree), `aapp.logFile`
 
 ## Preconditions
 - Inside a Git repository with the `.plans` worktree
@@ -44,7 +44,7 @@
 - `fix decline`: the finding `declined: <reason>`; one plans commit `plan(review): <id> F<n> declined`
 - `check`: stdout lists each open or planned finding and each unticked task; `review check: <id> clear` when there is none
 - commits go through `AAPP::CommitEngine::plans_commit`, with the configured attribution; only the plan file is committed
-- events (`aapp.perlLogFile`): `review.draft` (`target`, `file`), `review.flag` (`plan_id`, `finding`, `file`, `outside_targets`), `review.fix` (`plan_id`, `finding`, `action`: `task`, `done` or `decline`)
+- events (`aapp.logFile`): `review.draft` (`target`, `file`), `review.flag` (`plan_id`, `finding`, `file`, `outside_targets`), `review.fix` (`plan_id`, `finding`, `action`: `task`, `done` or `decline`)
 
 ## Exit
 - 0 on success; `check`: 0 when the plan has no §7, or every finding is `done` or `declined` and every task ticked, else 1

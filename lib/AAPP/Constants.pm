@@ -11,7 +11,7 @@ use constant NAME => 'AAPP';
 
 use constant {
     DEBUG_LEVEL      => 0,
-    LOG_KEY          => 'aapp.perlLogFile',
+    LOG_KEY          => 'aapp.logFile',
     CONFIG_PREFIX    => 'aapp.',
 
     RETURN_OK        => 1,     # exit 0

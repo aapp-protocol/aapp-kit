@@ -154,7 +154,7 @@ sub test_settings_and_log
 {
     my ($self) = @_;
     $self->eq_or_die( git_out( $self, 'config', $_->[0] ), $_->[1], "$_->[0] is $_->[1]" ) for @AAPP::TestRepo::CONFIG;
-    $self->eq_or_die( git_out( $self, 'config', 'aapp.perlLogFile' ), 'aapp.log', 'the kit log is on' );
+    $self->eq_or_die( git_out( $self, 'config', 'aapp.logFile' ), 'aapp.log', 'the kit log is on' );
     my $r = $self->in_dir( 'repo', sub { $self->perl_call( {}, 'AAPP::Logger', 'log_event', 'seed', 'check', {} ) } );
     $self->event_or_die( $r, 'seed', 'check' );
     $self->match_or_die( AAPP::Tests::read_text('repo/.git/aapp.log'), qr/ \[EVENT\] .*"command":"seed","event":"check"/, 'the event is in repo/.git/aapp.log' );
