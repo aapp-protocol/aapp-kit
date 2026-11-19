@@ -52,7 +52,7 @@ However, in large initiatives (such as P-111 with 140+ amendment rows and dozens
    - **`aapp group next <group-id>`**: Identifies the next eligible unstarted/unblocked member in the pipeline.
    - **`aapp group check <group-id>`**: Validates group integrity (synchronization between header and §3, orphan members, dangling ledger claims).
    - **`aapp group spec <group-id> [json]`**: Extracts and projects the target specification (§1, §2, Members, and Codemap fences up to the delimiter) along with active `Decisions` (`D<k>`), completely suppressing `### Scope Requests` (`R<n>`).
-   - **`aapp group list [all]`**: Lists active groups in `.plans/current/` (with `--all`, includes `.plans/done/` and release archives `release/*/plans`).
+   - **`aapp group list [all]`**: Lists active groups in `.plans/current/` (with `all`, includes `.plans/done/` and release archives `release/*/plans`).
    - **`aapp group ledger <group-id> [json]`**: Inspects the amendments ledger.
    - **Streamlined Amendments**: `aapp group request`, `approve`, `refuse`, `decision`.
    - **Streamlined Membership & Lifecycle**: `aapp group add`, `remove`, `order`, `draft`, `start`, `done`.
@@ -62,8 +62,8 @@ However, in large initiatives (such as P-111 with 140+ amendment rows and dozens
 
 ## 2. Technical Blueprint
 
-### 2.0 Command Architecture (`lib/AAPP/Runner/Group.pm`)
-The `group` noun is registered as a primary CLI dispatcher in `aapp` alongside `plan` and `issue`, cataloged in `lib/verbs.tsv`.
+### 2.0 Command Architecture (`lib/AAPP/Runner/Group.pm` & `lib/AAPP/Runner/Group/<Word>.pm`)
+Following `P-111` §2's noun-first CLI architecture, `lib/AAPP/Runner/Group.pm` reads only its first parameter (`<word>`), fires `pre-group` (gate) before delegating to `AAPP::Runner::Group::<Word>->run(@rest)`, and fires `post-group` (observer) + `AAPP::Logger::log_event('group', $word, ...)` after — once at the noun layer, with zero per-word event boilerplate. With no word (or a group ID directly), it delegates to `AAPP::Runner::Group::Info->run(@args)`. Each word module lives in `lib/AAPP/Runner/Group/<Word>.pm` with one public sub `run`, delegating existing behaviour directly to `AAPP::Runner::Plan::*` without rewriting it. The `group` noun is cataloged in `lib/verbs.tsv`.
 
 #### 📐 Strict CLI Grammar Invariant
 Group commands strictly follow the kit-wide unified command grammar:
@@ -185,7 +185,7 @@ When invoked as `aapp group <group-id>` or `aapp group info <group-id>`:
    - For `Under Review` / `Frozen`: displays `current/`.
 5. **Output Presentation**:
    - Displays group header, feature branch, overall progress metrics (`X/Y members completed (Z%)`).
-   - Formats the member pipeline table ordered by `order`. With `--verbose` / `-v`, includes the member description paragraph.
+   - Formats the member pipeline table ordered by `order`. With `verbose`, includes the member description paragraph.
    - Concludes with `➡️  Next in pipeline:` pointing to the first unstarted member.
 
 ### 2.4 Group Integrity Audit (`aapp group check <group-id>`)
@@ -193,7 +193,7 @@ A diagnostic check that verifies:
 1. **Member Synchronization**: Header `* **Members:**` matches `## 3. Members & Order` one-to-one in sequence and count.
 2. **Orphan Detection**: Scans `.plans/current/*.md` to ensure any plan claiming `* **Group:** <id>` is present in the group's roster, and every member points back to the group.
 3. **Lease Cleanliness**: Audits `## 📋 Amendments Ledger` to ensure no archived member left dangling uncommitted file leases.
-4. **Pre-Done Readiness**: Checks if all members are `✅ Done` and whether target architecture fences match upstream cleanly.
+4. **Pre-Done Readiness**: Checks if all members have status `Done` (matched by name) and whether target architecture fences match upstream cleanly.
 
 ### 2.5 Specification Projection (`aapp group spec <group-id>`)
 1. **Target Slicing**:
@@ -207,21 +207,20 @@ A diagnostic check that verifies:
 
 ### 2.6 Group Listing (`aapp group list [all]`)
 - **`aapp group list` (Default)**: Scans `.plans/current/*.md` and lists all active groups, showing lifecycle status and member progress.
-- **`aapp group list all` (or `--all`)**: Searches `.plans/current/`, `.plans/done/`, and all release bundles (`.plans/release/*/plans/`), displaying archived and released groups with their release tags.
+- **`aapp group list all`**: Searches `.plans/current/`, `.plans/done/`, and all release bundles (`.plans/release/*/plans/`), displaying archived and released groups with their release tags.
 
-### 2.7 Subsystem Delegations
-`AAPP::Runner::Group` delegates operational tasks directly to tested Perl runners:
-- `request`, `approve`, `refuse`, `decision`, `ledger` -> delegates to `AAPP::Runner::Plan::Amend`. For `request`, `Runner::Group` normalizes the free-text-last CLI syntax (`group request <gid> file <path> ... "<why>"`) before delegating.
-- `add`, `remove`, `order` -> delegates to `AAPP::Runner::Plan::Join` & `AAPP::Doc::Group`.
-- `draft` -> delegates to `AAPP::Runner::Plan::Draft`.
-- `start` -> delegates to `AAPP::Runner::Plan::Start`.
-- `done` -> delegates to `AAPP::Runner::Plan::Done`.
+### 2.7 Subsystem Delegations & Noun Events
+Each `lib/AAPP/Runner/Group/<Word>.pm` moves/wraps the existing `AAPP::Runner::Plan::*` implementation directly without reinventing it:
+- `Request`, `Approve`, `Refuse`, `Decision`, `Ledger` -> delegate to `AAPP::Runner::Plan::Amend` (`Request` normalizes free-text-last `group request <gid> file <path> ... "<why>"` before delegating).
+- `Add`, `Remove`, `Order` -> delegate to `AAPP::Runner::Plan::Join`, `Leave`, and `AAPP::Doc::Group`.
+- `Draft`, `Start`, `Done` -> delegate to `AAPP::Runner::Plan::Draft`, `Start`, `Done`.
+- **Noun-level events:** `AAPP::Runner::Group->run` dispatches `pre-group` (gate) and `post-group` (observer) with `{ command => 'group', event => $word, args => \@rest }`, plus `AAPP::Logger::log_event('group', $word, ...)`, once for all words.
 
 ### 2.8 Guideline & Agent Protocol Sync
 1. **`templates/AGENTS.md`**: Update Section "Plan groups":
    - Replace *"read its §1 Goal, §2 Shared Decisions and `## Architecture & Codemap`"* with:
      *"Use `aapp group spec <group-id>` to inspect the target architecture, or read `.plans/current/P<group>-<slug>.md` strictly up to `<!-- AAPP-GROUP-SPEC:END -->`. Run `aapp group <group-id>` to inspect the group pipeline."*
-2. **`.agents/skills/aapp-start/SKILL.md`**:
+2. **`templates/skills/aapp-start/SKILL.md`**:
    - Instruct member agents to run `aapp group spec <group-id>` immediately upon start/resume.
 
 ### 🔄 Migration & Compatibility Strategy
@@ -238,25 +237,25 @@ A diagnostic check that verifies:
 - [ ] Task 1.1: Insert `<!-- AAPP-GROUP-SPEC:END -->` in `templates/group-template.md` immediately following `## Architecture & Codemap`.
 - [ ] Task 1.2: Implement `lib/AAPP/Doc/Group.pm` (`NEW FILE`, `use parent 'AAPP::Doc'`) providing chapter-based parsing/writing for group blueprints, the head block definition, the fixed forms by `index`/`substr`, the block order check for groups, nested fences (a four-backtick fence holding a three-backtick block stays one fence, a fixture in `t/core/doc_group.t`), and specification projection up to the delimiter; contract `lib/docs/core/doc_group.md`, tests `t/core/doc_group.t`.
 - [ ] Task 1.2a: Wire the block order check for groups into the `AAPP::Health` plan Pair (`aapp plan commit`, `aapp freeze`).
-- [ ] Task 1.3: Update `lib/AAPP/Hooks/PreCommit.pm` line 205 to recognize `<!-- AAPP-GROUP-SPEC:END -->`.
+- [ ] Task 1.3: Update `_lock_group_fences` in `lib/AAPP/Hooks/PreCommit.pm` to recognize `<!-- AAPP-GROUP-SPEC:END -->`, and register `doc_group => 'AAPP::Doc::Group'` in `lib/AAPP/Tests.pm`.
 
 ### Phase 2: Pipeline Order & Group Runner
-- [ ] Task 2.1: Implement `lib/AAPP/Runner/Group.pm` (`NEW FILE`) with default `aapp group <group-id>` Member Execution Pipeline board (parsing member sequence, order index, text-based status parsing, paragraph descriptions, tail formatting with worktrees/SHAs, and progress metrics).
-- [ ] Task 2.2: Implement positional `aapp group add` and `aapp group order` in `AAPP::Runner::Plan::Join` and `AAPP::Doc::Group` to update both header `* **Members:**` and Section 3.
-- [ ] Task 2.3: Implement `aapp group next` and `aapp group check` for pipeline guidance and integrity auditing.
-- [ ] Task 2.4: Implement `spec <group-id> [json]` and `list [all]` (scanning `current/`, `done/`, and `release/*/plans`).
-- [ ] Task 2.5: Add delegation in `AAPP::Runner::Group` for amendments (`ledger`, `request`, `approve`, `refuse`, `decision`) and lifecycle (`draft`, `start`, `done`).
+- [ ] Task 2.1: Implement `lib/AAPP/Runner/Group.pm` (`NEW FILE`, single-parameter layered dispatcher + `pre-group` / `post-group` noun events + `log_event('group', ...)`) and `lib/AAPP/Runner/Group/Info.pm` (`NEW FILE`, Member Execution Pipeline board).
+- [ ] Task 2.2: Implement `Add.pm`, `Order.pm`, and `Remove.pm` (`NEW FILE`) delegating to `AAPP::Runner::Plan::Join`/`Leave` and `AAPP::Doc::Group` to update both `* **Members:**` and Section 3.
+- [ ] Task 2.3: Implement `Next.pm` and `Check.pm` (`NEW FILE`) for pipeline guidance and integrity auditing.
+- [ ] Task 2.4: Implement `Spec.pm` and `List.pm` (`NEW FILE`, scanning `current/`, `done/`, and `release/*/plans`).
+- [ ] Task 2.5: Implement thin delegating word modules (`Ledger.pm`, `Request.pm`, `Approve.pm`, `Refuse.pm`, `Decision.pm`, `Draft.pm`, `Start.pm`, `Done.pm`) forwarding to `AAPP::Runner::Plan::Amend`/`Draft`/`Start`/`Done`.
 - [ ] Task 2.5a: `aapp plan commit` lets a group plan's `Members & Order` change while frozen or in development (#220): `locked_change` in `lib/AAPP/Runner/Plan/Commit.pm`, a case in `t/verb/plan/commit.t`, its line in `lib/docs/verbs/plan.md`.
-- [ ] Task 2.6: Wire the `group` noun into `aapp` executable dispatcher (`case "$CMD"`).
+- [ ] Task 2.6: Ensure `aapp` dispatcher routes `group` cleanly (`known_topic` / `runner_module`).
 
 ### Phase 3: Guidelines, Registry & Contracts
 - [ ] Task 3.1: Register `group` in `lib/verbs.tsv`.
 - [ ] Task 3.2: Author comprehensive contract in `lib/docs/verbs/group.md` (`NEW FILE`) and add cheatsheet entries in `CHEATSHEET.md`.
 - [ ] Task 3.3: Update `lib/docs/verbs/plan.md` cross-referencing group noun.
-- [ ] Task 3.4: Update `templates/AGENTS.md` and `.agents/skills/aapp-start/SKILL.md` with bounded group reading and pipeline instructions.
+- [ ] Task 3.4: Update `templates/AGENTS.md` and `templates/skills/aapp-start/SKILL.md` with bounded group reading and pipeline instructions.
 
 ### Phase 4: Automated Verification
-- [ ] Task 4.1: Author unit test `t/verb/group.t` (`NEW FILE`) covering `group <group-id>` pipeline board, text status parsing, description inclusion, `group add` positioning, `group order`, `group next`, `group check`, `group spec`, delimiter slicing, R-line suppression, D-line inclusion, JSON output, `group list all`, and subcommand delegations.
+- [ ] Task 4.1: Author unit test `t/verb/group.t` (`NEW FILE`, moving/adapting group tests from `t/verb/plan/` where appropriate) covering `group <group-id>` pipeline board, text status parsing, description inclusion, `group add`/`order`/`remove`, `group next`, `group check`, `group spec`, delimiter slicing, R-line suppression, D-line inclusion, JSON output, `group list all`, `pre-group`/`post-group` noun events, and subcommand delegations.
 - [ ] Task 4.2: Verify `./aapp test strict quiet` passes.
 
 ---
@@ -268,13 +267,30 @@ A diagnostic check that verifies:
 - [ ] `NEW FILE` -> `lib/docs/core/doc_group.md` -> Contract of the group kind; names the `t/core/doc_group.t` tests.
 - [ ] `NEW FILE` -> `t/core/doc_group.t` -> The group kind on fixture text.
 - [ ] `lib/AAPP/Health.pm` -> The block order check for groups in the plan Pair.
-- [ ] `NEW FILE` -> `lib/AAPP/Runner/Group.pm` -> Implement `AAPP::Runner::Group` pipeline board, spec extractor, list, order, check, next, and delegations.
+- [ ] `lib/AAPP/Tests.pm` -> Register `doc_group => 'AAPP::Doc::Group'` in `%MODULES`.
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Group.pm` -> Single-parameter `group` noun dispatcher, `pre-group`/`post-group` events, and `log_event`.
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Group/Info.pm` -> Member Execution Pipeline board (`group <id>` / `info`).
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Group/Next.pm` -> Next eligible member (`group next`).
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Group/Check.pm` -> Group integrity audit (`group check`).
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Group/Spec.pm` -> Bounded spec projection (`group spec`).
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Group/List.pm` -> Group listing (`group list [all]`).
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Group/Add.pm` -> Positional member add delegating to `Plan::Join` and `Doc::Group`.
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Group/Order.pm` -> Member reorder in header and §3 via `Doc::Group`.
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Group/Remove.pm` -> Member removal delegating to `Plan::Leave` and `Doc::Group`.
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Group/Ledger.pm` -> Thin delegation to `Plan::Amend` status.
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Group/Request.pm` -> Thin delegation to `Plan::Amend` request.
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Group/Approve.pm` -> Thin delegation to `Plan::Amend` approve.
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Group/Refuse.pm` -> Thin delegation to `Plan::Amend` refuse.
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Group/Decision.pm` -> Thin delegation to `Plan::Amend` decision.
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Group/Draft.pm` -> Thin delegation to `Plan::Draft`.
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Group/Start.pm` -> Thin delegation to `Plan::Start`.
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Group/Done.pm` -> Thin delegation to `Plan::Done`.
 - [ ] `NEW FILE` -> `lib/docs/verbs/group.md` -> Author comprehensive contract for the `group` noun.
 - [ ] `NEW FILE` -> `t/verb/group.t` -> Unit and integration tests for `aapp group` commands.
 - [ ] `lib/verbs.tsv` -> Register `group` verb and contract path.
 - [ ] `templates/group-template.md` -> Add `<!-- AAPP-GROUP-SPEC:END -->` delimiter.
 - [ ] `templates/AGENTS.md` -> Update group reading and pipeline commands.
-- [ ] `.agents/skills/aapp-start/SKILL.md` -> Update member start workflow to recommend `aapp group spec`.
+- [ ] `templates/skills/aapp-start/SKILL.md` -> Update member start workflow to recommend `aapp group spec`.
 - [ ] `aapp` -> Ensure primary CLI dispatcher routes `group` noun cleanly.
 - [ ] `lib/AAPP/Plan.pm` -> Add integration with the `AAPP::Doc::Group` chapter parser.
 - [ ] `lib/AAPP/Runner/Plan/Join.pm` -> Positional member addition and reordering in header and Section 3.
