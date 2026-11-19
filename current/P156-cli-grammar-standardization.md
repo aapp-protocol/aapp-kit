@@ -41,8 +41,8 @@ While the kit largely adheres to a "noun-first" CLI philosophy under `lib/AAPP/R
 3. **Keyword and Free-Text Collisions**: Free-text arguments compete with subcommand keywords for the same parameter slot. For instance, `aapp pause <reason>` versus `aapp pause status` required fragile workarounds so that a pause reason of `"status"` was not misparsed as the `status` inspection subcommand.
 4. **Scattered Free-Text Placement**: Free text appears in different positional slots across commands:
    - At position 1: `aapp commit "<msg>" amendment <n>`, `aapp issue hotfix "<text>" file <path>...`
-   - In the middle: `aapp group request <gid> "<why>" file <path>`
-   - At the end: `aapp group refuse <gid> <n> "<reason>"`, `aapp issue note <num> "<text>"`
+   - In the middle: `aapp plan amend <id> request "<why>" file <path>`
+   - At the end: `aapp issue note <num> "<text>"`
 5. **Rigid Positional Chains**: `aapp issue log <sev> <type> "<symptom>"` enforces a strict positional slot sequence that forces the user to remember arbitrary parameter positions.
 
 **Goal:** Establish a single, kit-wide deterministic grammar:
@@ -84,9 +84,9 @@ aapp <noun> <action> <target> [<keyword> <value>]... ["free text"]
 | **Pause Circuit** | `aapp pause "<reason>"` vs `aapp pause status` | `aapp pause hold ["<reason>"]` / `aapp pause status` / `aapp pause resume` | **Keyword/subcommand collision**: Bare reason `"status"` collided with status subcommand; disambiguated with explicit `hold`. |
 | **Pickup Add** | `aapp pickup add "<title>: <text>" [cat <category>]` | `aapp pickup add [cat <category>] "<title>: <text>"` | **Free text before options**: Category option previously followed message; options moved before free text. |
 | **Pickup Edit** | `aapp pickup edit <id> "<title>: <text>"` | `aapp pickup edit <id> [cat <category>] "<title>: <text>"` | **Conforms**: Target `<id>`, options, free text last. |
-| **Plan Drafting** | `aapp draft <slug> [issue <num>] [group <gid>] [why "<text>"]` | `aapp plan draft <slug> [issue <num>] [group <gid>] [why "<text>"]` | **Noun elevation**: Consolidated standalone lifecycle verb under `plan` noun hierarchy (`aapp plan draft`). |
+| **Plan Drafting** | `aapp draft <slug> [issue <num>]` | `aapp plan draft <slug> [issue <num>]` | **Noun elevation**: Consolidated standalone lifecycle verb under `plan` noun hierarchy (`aapp plan draft`). |
 | **Plan Abort** | `aapp plan abort <id> [reason "<text>"] [force] [keep-branch]` | `aapp plan abort <id> [force] [force-cleanup] [keep-branch] [confirm] ["<reason>"]` | **Keyword vs bare text**: Allows bare free text reason strictly at end without requiring `reason` keyword. |
-| **Plan Restore** | `aapp plan restore <id> [group <gid>] [reason "<text>"]` | `aapp plan restore <id> [group <gid>] ["<reason>"]` | **Free text last**: Allows bare free text reason strictly at end. |
+| **Plan Restore** | `aapp plan restore <id> [reason "<text>"]` | `aapp plan restore <id> ["<reason>"]` | **Free text last**: Allows bare free text reason strictly at end. |
 | **Plan Commit** | `aapp plan commit <id> "<what changed>"` | `aapp plan commit <id> "<what changed>"` | **Conforms**: Target `<id>`, free text message last. |
 | **Plan Closes** | `aapp plan closes add <id> <num>` | `aapp plan closes <id> (add \| remove) <num>` | **Target placement**: Target `<id>` moved before action token. |
 | **Review Finding** | `aapp review flag <id> file <path> line <n> "<finding>"` | `aapp review flag <id> file <path> line <n> "<finding>"` | **Conforms**: Target `<id>`, keywords, free text finding last. |
@@ -109,7 +109,6 @@ A plans commit subject is `<noun>(<event>): <text>`: `<noun>` is the noun of the
 | :--- | :--- | :--- |
 | `aapp plan block` / `unblock` | `plan(refine): <id> blocked on #<n>` / `unblocked from #<n>` | `plan(block): <id> on #<n>` / `plan(unblock): <id> from #<n>` |
 | `aapp plan rename` | `plan(refine): <id> renamed to <file>` | `plan(rename): <id> to <file>` |
-| `aapp plan join` / `leave` | `plan(refine): <id> joins group <g>` / `leaves group <g>` | `plan(join): <id> to group <g>` / `plan(leave): <id> from group <g>` |
 | `aapp plan queue` | `roadmap: queue <id>` / `roadmap: queue <id> removed` | `plan(queue): <id> …` / `plan(queue): <id> removed` |
 | `aapp pickup add` / `edit` / `delete` / `commit` | `plan(refine): pickup …` | `pickup(add): …` / `pickup(edit): …` / `pickup(delete): …` / `pickup(commit): …` |
 
@@ -145,7 +144,7 @@ The `issue(…)`, `plan(draft|freeze|start|done|abort|restore|amend|review|recor
 - [ ] Task 4.3: Verify `./aapp test strict quiet` passes across all test suites.
 
 ### Phase 5: Commit Subjects (§2.4)
-- [ ] Task 5.1: `plan(block|unblock|rename|join|leave):` subjects in `lib/AAPP/Runner/Plan/{Block,Unblock,Rename,Join}.pm`.
+- [ ] Task 5.1: `plan(block|unblock|rename):` subjects in `lib/AAPP/Runner/Plan/{Block,Unblock,Rename}.pm`.
 - [ ] Task 5.2: `plan(queue):` subjects in `lib/AAPP/Runner/Plan/Queue.pm`.
 - [ ] Task 5.3: `pickup(add|edit|delete|commit):` subjects in `lib/AAPP/Runner/Pickup/{Add,Edit,Delete,Commit}.pm`.
 - [ ] Task 5.4: `t/verb/plan/rename.t` asserts the new subject; `lib/docs/verbs/plan.md` and `lib/docs/verbs/pickup.md` name them.
@@ -175,7 +174,6 @@ The `issue(…)`, `plan(draft|freeze|start|done|abort|restore|amend|review|recor
 - [ ] `lib/AAPP/Runner/Plan/Block.pm` -> `plan(block):` subject.
 - [ ] `lib/AAPP/Runner/Plan/Unblock.pm` -> `plan(unblock):` subject.
 - [ ] `lib/AAPP/Runner/Plan/Rename.pm` -> `plan(rename):` subject.
-- [ ] `lib/AAPP/Runner/Plan/Join.pm` -> `plan(join):` and `plan(leave):` subjects.
 - [ ] `lib/AAPP/Runner/Plan/Queue.pm` -> `plan(queue):` subjects.
 - [ ] `lib/AAPP/Runner/Pickup/Edit.pm` -> `pickup(edit):` subject.
 - [ ] `lib/AAPP/Runner/Pickup/Delete.pm` -> `pickup(delete):` subject.
@@ -185,7 +183,7 @@ The `issue(…)`, `plan(draft|freeze|start|done|abort|restore|amend|review|recor
 - [ ] `templates/AGENTS.md` -> Lifecycle prefix table lists the new prefixes.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `lib/AAPP/Plan/GroupDoc.pm` -> Owned by P-153.
+- [ ] `lib/AAPP/Doc/Group.pm` -> Owned by P-153.
 - [ ] `lib/AAPP/Runner/Group.pm` -> Owned by P-153.
 - [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Pre-commit hook remains untouched.
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Write guard remains untouched.
@@ -198,5 +196,6 @@ The `issue(…)`, `plan(draft|freeze|start|done|abort|restore|amend|review|recor
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-19:** Aligned with P-153: group joining (`plan join`/`leave`, `draft … group`, `restore … group`) leaves `aapp plan`; `GroupDoc.pm` is `lib/AAPP/Doc/Group.pm`.
 * **2026-11-18:** §2.4 and Phase 5: plans commit subjects name the event that wrote them.
 * **2026-11-12:** Initial blueprint authoring: codified kit-wide unified command grammar (`aapp <noun> <action> <target> [<keyword> <value>]... ["free text"]`), disambiguated `issue abort` from `withdraw`, established `pause hold`, and constructed the comparative command matrix.
