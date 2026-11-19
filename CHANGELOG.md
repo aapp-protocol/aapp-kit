@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- port the kit runtime, hooks and test harness from bash to Perl 5.26+ with a single-pass workspace state model, decorative-only emojis and a built-in JSON engine (`P-111`)
 - the log key is `aapp.logFile`; the docs state the Perl 5.26+ runtime (`P-122`)
 - the plan board leaves the code, and messages name the successor words of `refine` (`P-147`)
 - one module reads, writes and edits plan documents; sections are found by name, every line format is defined once (`P-163`)

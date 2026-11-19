@@ -10,88 +10,82 @@
   * **Worktree Isolation:** Blueprints (`plans`), agent behavioral rules (`agents`), and enforcement hooks (`githooks`) reside on isolated orphan git branches, keeping design text completely decoupled from active application code branches.
   * **Dual-Layer Blast Radius Enforcement:** Layer 1 write-time interception (PreToolUse hook) prevents out-of-bounds file edits before touching disk; Layer 2 authoritative pre-commit gate blocks unauthorized staged commits.
   * **Single-Active-Plan Architecture:** Per-worktree execution pointer buffers (`$(git rev-parse --git-path aapp_active_plan)`) eliminate cross-plan interference and enable deterministic parallel multi-agent workflows.
-  * **Master Emergency Brake & Multi-Worktree State Preserver ("Hibernate & Wake"):** Circuit Breaker (`aapp pause`, `aapp resume`) quarantines in-flight changes into SHA-addressed stashes across dynamically discovered worktrees, blocks codebase modifications, and safely wakes with drift forensics.
-  * **Zero Non-Core Dependencies:** Pure POSIX shell and git plumbing, with optional Python for fast-path JSON serialization and complete POSIX fallback.
+  * **Single-Pass Workspace State (`AAPP::State`):** Each CLI command and Git hook loads repository configuration (`git config --list -z`), paths (`git rev-parse`), active-plan buffers, `.plans/current/*.md` blueprints, and ledgers once per process in memory.
+  * **Master Emergency Brake & Multi-Worktree State Preserver ("Hibernate & Wake"):** Circuit Breaker (`aapp pause`, `aapp pause status`, `aapp pause resume`) quarantines in-flight changes into SHA-addressed stashes across dynamically discovered worktrees, blocks codebase modifications, and safely wakes with drift forensics.
+  * **Zero Non-Core Dependencies:** Pure Perl 5.26+ core modules and Git plumbing, with a built-in deterministic JSON engine (`AAPP::JSON`) and decorative-only emoji normalizer (`AAPP::Text`).
 
 ---
-
 ## ⚙️ 2. Technology Stack & Runtime
-* **Core Language Runtime:** Pure POSIX Bash (3.2+), Git (2.20+), optional Python 3.8+ for JSON parsing in write-guard.
-* **Dependencies:** Zero external npm, pip, or binary packages. Standard POSIX utilities only (`grep`, `sed`, `awk`, `find`, `mktemp`).
+* **Core Language Runtime:** Perl (5.26+, `use 5.026; use strict; use warnings; use utf8;`) and Git (2.20+).
+* **Dependencies:** Zero external CPAN, npm, pip, or Python packages. Core Perl modules only (`Digest::SHA`, `File::Spec`, `File::Path`, `File::Basename`, `File::Copy`, `POSIX`, `Time::HiRes`, `Cwd`).
 * **Attribution Engine:** Git semantic commit trailers (`AI-Agent:`, `AI-Vendor:`, `AI-Model:`) and native git notes across two fixed namespaces: `refs/notes/commits` (developer notes) and `refs/notes/ai` (AI traces).
+* **Git Access:** Git is started only by the `AAPP::Git` family: one runner (fork, pipes, non-blocking stdin), every sub returning `($rc, $value)`. The only kit bash is the four hook wrappers (no git) and `templates/blast-radius-guard.sh`.
 
 ---
-
 ## 📂 3. Global Structural Mapping
 ```text
-├── aapp                   # Primary executable & CLI dispatcher
-├── lib/                   # Operational command libraries & lifecycle modules
-│   ├── aapp-lib.sh        # Shared pure-function library: plan parsing, globs, aapp_os (P-37)
+├── aapp                   # Primary Perl CLI executable & verb dispatcher
+├── lib/                   # Operational Perl modules, registries & contracts
 │   ├── verbs.tsv          # Canonical CLI manifest; 5th column links daily verbs to their contracts
+│   ├── plugins.tsv        # Canonical kit-reserved action plugin registry
+│   ├── plugin_do.tsv      # Whitelist of aapp commands allowed in plugin `do` lists
 │   ├── docs/verbs/        # Per-verb behaviour contracts: ingress, failure modes, effects, tests (P-34)
-│   ├── cmd_help.sh        # Tiered help generator parsing verbs.tsv
-│   ├── cmd_init.sh        # Target resolution, orphan worktrees, rules & skills sync
-│   ├── adoption.sh        # Adoption rules catalogue, sync engine & open-task counter (P-63)
-│   ├── cmd_install.sh     # Global installer & signature-gated self-consumption
-│   ├── cmd_plan.sh        # Active buffer manager, deterministic drafting & lifecycle triggers
-│   ├── cmd_matrix.sh      # State matrix derivation engine (check & sync)
-│   ├── cmd_pause.sh       # Emergency brake, multi-worktree stash quarantine & wake engine
-│   ├── cmd_hook.sh        # Hook audit, event catalog discovery (events) & testing
-│   ├── cmd_ai.sh          # AI attribution switchboard & credits manager
-│   ├── cmd_note.sh        # Dedicated Git Notes engine & CLI handler (status, stage, push, pull) (P-44)
-│   ├── attribution.sh     # AI identity resolution, decorator & note writer (P-40, P-44)
-│   ├── cmd_status.sh      # 4-pillar context recovery agent briefing
-│   ├── cmd_develop.sh     # Live editable development symlinking
-│   ├── cmd_upgrade.sh     # Upstream release fetch and in-place upgrade
-│   ├── cmd_uninstall.sh   # Global installation cleanup
-│   ├── cmd_test.sh        # Unified test runner orchestrator & assertion aggregator
-│   ├── cmd_release.sh     # Milestone release bundling, tag ledgers & hook-based versioning (P-38)
-│   ├── plan_resolver.sh   # Plan ID standard (P-<num>) & shorthand resolver
-│   ├── plan_states.sh     # Status registry (emoji, name, matrix heading & rank) & Status-line accessors
-│   └── planning_health.sh # 7-pair mechanical integrity validation engine
-├── templates/             # Version-controlled hook engines and starter blueprints
-│   ├── blast-radius-guard.sh # Layer 1 PreToolUse write-guard engine
-│   ├── aapp-pre-commit    # Layer 2 Authoritative pre-commit engine
-│   ├── aapp-lib.sh        # Shared pure-function library for hook engines
-│   ├── aapp-pre-commit-develop # Develop-only verb contract correspondence engine (seeded by aapp develop)
-│   ├── aapp-commit-msg    # Commit-msg conciseness & trailer validator
-│   ├── aapp-post-commit   # Post-commit Option C staged note attacher
+│   ├── docs/core/         # Per-module core behaviour contracts: `## Tests` (P-113)
+│   └── AAPP/              # Core Perl 5.26+ runtime & verb modules (hooks load them from the installed kit; never copied)
+│       ├── Constants.pm   # Every default, return numbers & their exit codes
+│       ├── Util.pm        # Central reused helpers (plan_number, plan_sort); one implementation each
+│       ├── Logger.pm      # The one agent output line, structured event emitter (`log_event`) & log file (`aapp.logFile`, no emoji)
+│       ├── Runner.pm      # CLI entry, signals, crash handling, exit codes
+│       ├── Config.pm      # Multi-level INI (`main.conf`) & single-pass git config reader, plan status registry (`aapp.planState.*`)
+│       ├── Paths.pm       # Single-pass repository/worktree path resolver, kit locator (kit_dir), globs, OS & named locks
+│       ├── Git.pm         # The one git runner (fork, pipes, non-blocking stdin), caches & repository paths
+│       ├── Git/           # One module per git action: Config, Refs, History, Index, Tree, Worktree, Remote
+│       ├── Text.pm        # Decorative-only emoji normalizer, UTF-8 char length, wrap & cut
+│       ├── JSON.pm        # Deterministic ordered JSON builder, pretty-printer, envelope & reader
+│       ├── Output.pm      # Shared terminal & JSON record renderers
+│       ├── State.pm       # Single-pass workspace state model (buffers, plans, claims, ledgers, note store)
+│       ├── CommitEngine.pm# Unified .plans worktree commit engine (plans_commit)
+│       ├── Health.pm      # 8-pair mechanical planning health validator
+│       ├── Pickup.pm      # 4-field entry parser, safe path resolver, relative age & dynamic categories
+│       ├── Governance.pm  # Pluggable external lifecycle governance protocol (`aapp.governance*`, HITL/strict/lax/autonomous)
+│       ├── HookDispatcher.pm # Lifecycle hook & action plugin dispatcher (SHA-256 + watchdog)
+│       ├── Attribution.pm # AI identity resolution, trailer decorator & staged note writer
+│       ├── Adoption.pm    # Adoption checklist rules catalogue, sync engine & open-task counter
+│       ├── GroupDocs.pm   # Group plan ARCHITECTURE.md / CODEMAP.md section stamper & applier
+│       ├── Issue.pm       # Issue domain helpers, provider exchange, outbox & fix-worktree engine
+│       ├── Plan.pm        # Plan lifecycle, worktree (_wt_*), squash (_sq_*) & integration (_ig_*)
+│       ├── Rebase.pm      # Named stash set-aside/put-back (refs/aapp/stash/<id>) & rebase onto a parent
+│       ├── Sync.pm        # Kit worktree push, pull & sync (core git or the on-sync handler)
+│       ├── Hook.pm        # Lifecycle events catalog, hook registry & plugin audit, hook-test, hook-hash
+│       ├── Pause.pm       # Emergency brake: snapshot, work set aside through Rebase, status & resume
+│       ├── TestRepo.pm    # Single prepared mock repository builder (setup_shared_repo, pools L, S, C, G, I, D)
+│       ├── Tests.pm       # Test engine (`aapp test`): shared repo (`setup_shared_repo`), log-event slicing, fixture copies, watchdog, parallel workers, recap
+│       ├── Hooks/         # Hook implementation modules (PreCommit, CommitMsg, PostCommit, PostRewrite, WriteGuard, PreCommitDevelop)
+│       └── Runner/        # Universal CLI command hierarchy (single-parameter dispatch; top-level verbs & nouns Plan/, Issue/, Pickup/, Review/)
+├── templates/             # Version-controlled hook entrypoints and starter blueprints
+│   ├── pre-commit, commit-msg, post-commit, post-rewrite # Hook wrappers git runs: find their AAPP hook beside them, run no git
+│   ├── blast-radius-guard.sh # Layer 1 PreToolUse write-guard Perl entrypoint
+│   ├── aapp-pre-commit    # Layer 2 Authoritative pre-commit Perl entrypoint
+│   ├── aapp-pre-commit-develop # Develop-only contract correspondence hook entrypoint
+│   ├── aapp-commit-msg    # Commit-msg conciseness & trailer validator Perl entrypoint
+│   ├── aapp-post-commit   # Post-commit Option C staged note attacher Perl entrypoint
+│   ├── aapp-post-rewrite  # Post-rewrite commit SHA mapper Perl entrypoint
 │   ├── plan-template.md   # ADR-style blueprint template
+│   ├── group-template.md  # Group plan blueprint template (with its Amendments Ledger)
 │   ├── adoption.md        # Starter adoption checklist template (P-63)
-│   ├── state_matrix.md    # Active plan lane & incubator brain
 │   ├── issues.md          # Active flat defect table template
 │   ├── issues_road_map.md # Work queue template (plan blockers, queued issues)
-│   ├── 000-issues-archive.md # Relocated defect archive template
+│   ├── done-issues-archive.md # Relocated defect archive template
 │   ├── 000-archive-ledger.md  # Master architectural archive ledger template
 │   └── skills/            # Universal AAPP lifecycle skills
-├── tests/                 # Automated test suites (modular regression, hook & lifecycle suites)
-│   ├── test_helpers.sh    # Shared test harness: sandbox confinement & identity inheritance
-│   ├── install_test.sh    # CLI, init, drop-in, adoption, installer & worktree tests
-│   ├── write-guard_test.sh# Layer 1 write-guard, allowlists, single-plan isolation
-│   ├── pre-commit_test.sh # Layer 2 pre-commit, design-lock, changelog, isolation
-│   ├── worktree_hooks_test.sh # Worktree hook execution & attribution regression suite
-│   ├── hooks_test.sh      # Lifecycle hooks & plugins engine tests
-│   ├── sync_test.sh       # Remote worktree synchronization & transport tests
-│   ├── plan_resolver_test.sh # Plan ID resolution, pairs 4, 5, 6
-│   └── ai_attribution_test.sh # Switchboard, trailers, Option C notes, credits
+├── t/                     # Perl test files run by `AAPP::Tests` (`aapp test`, or `prove -l t/`); not installed
+│   ├── core/              # `<name>.t`: the tests of `lib/docs/core/<name>.md`
+│   └── verb/              # `<verb>.t`: the tests of `lib/docs/verbs/<verb>.md`
 ├── scripts/               # Migration and maintenance utilities
 │   ├── scrub-attribution.sh # Attribution migration & SHA repair utility
 │   └── kit-on-release.sh  # Kit self-release on-release action delegate hook (P-59)
 ├── .plans/                # Isolated planning worktree (mounted on branch 'plans')
-│   ├── current/           # Active blueprints (P<N>-<slug>.md)
-│   ├── done/              # Archived blueprints & 000-archive-ledger.md
-│   ├── release/           # Milestone release bundle directories (P-38)
-│   ├── ISSUES.md          # Canonical active defect ledger (Relocation Invariant)
-│   ├── issues_road_map.md # Work queue: plan blockers and issues queued for work
-│   ├── pickup.md          # Raw unworked scratchpad queue
-│   ├── adoption.md        # Local, untracked per-clone setup checklist (P-63)
-│   └── state_matrix.md    # Active plan roadmap & incubator state matrix
 ├── .agents/               # Behavioral rules & codemap worktree (branch 'agents')
-│   ├── AGENTS.md          # Agent behavioral contracts & lifecycle rules
-│   ├── CODEMAP.md         # Canonical code map & module ownership
-│   ├── PROJECT.MD         # Project roadmap, milestones & agent personas
-│   ├── claude/            # Versioned Claude Code settings (settings.json)
-│   └── skills/            # Universal skills bridged to .claude/skills/
 ├── .claude/               # Gitignored Claude Code bridge (relative symlinks)
 ├── .githooks/             # Blast radius enforcement worktree (branch 'githooks')
 ├── CHANGELOG.md           # Public release notes & keep-a-changelog ledger
@@ -102,7 +96,6 @@
 ```
 
 ---
-
 ## 🚦 4. Invariant Architectural Rules
 
 ### Code & Paths
@@ -120,8 +113,7 @@ The `aapp` dispatcher asserts Git repository membership once, before dispatch, a
 Cloned adopter repositories require an installed `aapp` toolchain in `$PATH` or `~/.local/bin`. If `aapp` is unreachable, `.githooks/aapp-pre-commit` locks commits in **Inspection-Only mode** to prevent un-guarded code changes, plan desynchronization, or blast-radius escapes. The reachability gate executes prior to any bypass flags (`SKIP_BLAST_RADIUS=1`); only Git's native `--no-verify` flag bypasses pre-commit.
 
 #### Shared Hook Library & Parser Boundaries (P-37)
-`lib/aapp-lib.sh` is the single owner of plan-section parsing (`parse_plan_target_paths`, `parse_plan_oob_paths`, `extract_plan_section`), plan and group progress (`plan_progress`), glob matching (`glob_to_regex`, `match_pattern_list`) and platform detection (`aapp_os`). It holds pure functions only — arguments or stdin in, stdout out, no top-level side effects. `lib/` is the only authored copy; `templates/aapp-lib.sh` is a tracked symlink to it, and `aapp init` installs a real copy into `.githooks/aapp-lib.sh` (from `$AAPP_LIB`, failing loudly if absent), with `plan_states.sh` beside it: the library loads the status registry from its own directory (through the symlink's target in `templates/`) and does not load without it. Hooks source it from their own directory; kit modules source it relative to their own file, never via `$AAPP_LIB`. Every consumer asserts the `aapp_lib_loaded` sentinel and refuses when it is missing — the write-guard through `deny_action` (exit 2), since a PreToolUse exit 1 would let the write through. Parser boundaries: target and Out of Bounds headings count only inside `## 💥 4.`, match by full name (`Target Files`, `Required Test Files` grant writes; `Out of Bounds` vetoes), any other heading ends the region, fenced blocks and `>` lines are never parsed. Add no inline section parser elsewhere; `tests/aapp_lib_test.sh` fails on one. Known exception: Pair 5 (#86).
-
+`AAPP::Doc::Plan` (over `AAPP::Doc`) is the single owner of plan text: it reads, writes and edits every plan, finds headings and sub-blocks by name whatever their number, and renders and parses each plan line kind once; no module holds a hand-written plan regex, and `AAPP::State`'s plan accessors and `AAPP::Plan`'s writers go through it. `lib/AAPP/` (`AAPP::State`, `AAPP::Paths`, `AAPP::Text`, `AAPP::Config`) owns plan and group progress, glob matching (`glob_to_regex`, `match_pattern_list`), decorative-only emoji normalization (`AAPP::Text`), and platform detection (`aapp_os`). `lib/AAPP/` is the only copy: hook entrypoints in `.githooks/` load `AAPP::*` from the installed kit (`$AAPP_LIB` when an `aapp` verb runs the hook, else `AAPP::Paths::kit_dir()`'s `lib/`); `aapp init` copies no Perl modules. A hook that cannot load them refuses (the write guard exits 2). Every parser normalizes headings, statuses, and table cells by stripping leading non-ASCII symbols/emojis and whitespace (`^(?:(?=[^\x00-\x7F])[\p{S}\p{Me}\x{2139}]|[\x{200D}\x{FE0E}\x{FE0F}\s])+`), so emojis are decorative only. Parser boundaries: target and Out of Bounds headings count only inside `## 4.`, match by normalized name (`Target Files`, `Required Test Files` grant writes; `Out of Bounds` vetoes), any other heading ends the region, fenced blocks and `>` lines are never parsed.
 ### Hooks & Enforcement
 
 #### Never Edit Hook Targets Directly
@@ -145,8 +137,7 @@ Autonomous agent execution of lifecycle hooks is governed by a strict 5-layer de
 Every implementation introducing new files, interfaces, or architectural contracts must update `ARCHITECTURE.md` and `.agents/CODEMAP.md`.
 
 #### Verb Behaviour Contracts (P-34)
-Each daily verb's behaviour is specified once, at `lib/docs/verbs/<verb>.md` (Ingress, Preconditions, Failure modes, Effects, Exit, Tests), and `lib/verbs.tsv` links it in a fifth `contract` column so agents reach the contract in the same read as the registry. The contract is the source of truth; tests in `tests/verbs/<verb>.sh` are derived from it, failure modes first, and current code that violates a line is marked `⚠️ Divergence` in the contract rather than described as intended. Correspondence is bidirectional and fail-closed (`tests/verb_contracts_test.sh`): every daily row names an existing contract, every contract has exactly one row, every declared test exists. `aapp develop` seeds `.githooks/aapp-pre-commit-develop` to run that check on commits touching the registry, contracts or verb suites; `aapp init` never seeds it. `aapp help` stays user-facing and never renders contracts.
-
+Each daily verb's behaviour is specified once, at `lib/docs/verbs/<verb>.md` (Ingress, Preconditions, Failure modes, Effects, Exit, Tests), and `lib/verbs.tsv` links it in a fifth `contract` column so agents reach the contract in the same read as the registry. The contract is the source of truth; tests in `t/verb/<verb>.t` are derived from it, failure modes first, and current code that violates a line is marked `⚠️ Divergence` in the contract rather than described as intended. Correspondence is bidirectional and fail-closed (`t/core/verb_contracts.t`): every daily row names an existing contract, every contract has exactly one row, every declared test exists. `aapp develop` seeds `.githooks/aapp-pre-commit-develop` (`AAPP::Hooks::PreCommitDevelop`) to run that check on commits touching the registry, contracts, core tests or verb suites; `aapp init` never seeds it. `aapp help` stays user-facing and never renders contracts.
 #### Three-Tier Document Governance & Delimited Template Sync (P-25)
 Repository templates are categorized into three distinct operational tiers to prevent protocol drift without destroying project-specific customization:
 
@@ -166,8 +157,7 @@ The AAPP Kit dogfoods its lifecycle hook engine by implementing `scripts/kit-on-
 ### Testing
 
 #### Test Harness Sandbox Confinement
-All test fixtures must source `tests/test_helpers.sh` and execute `assert_test_sandbox()` before running test logic to verify that operations remain strictly confined to temporary disposable directories. Identity configuration in test sandboxes inherits developer name/email while explicitly disabling GPG signing (`gpgsign false`) for headless, non-interactive execution.
-
+All tests are files in `t/` (`t/core/<name>.t`, `t/verb/<verb>.t`, each a package of `test_*` subs named after its contract) run by the test engine `lib/AAPP/Tests.pm` (`AAPP::Tests`, a core module), which confines every test to a disposable sandbox under the system's temporary directory (an installed kit ships no tests). Once per test run, `setup_shared_repo($sandbox)` delegates to `AAPP::TestRepo::setup_shared_repo($sandbox)` (`lib/AAPP/TestRepo.pm`) to build a single pre-seeded repository at `$sandbox/repo` (`$self->{shared_repo}`) with disjoint mock source files (`src/l01.py`..`src/d16.py` and `src/k01.py`..`src/k12.py`), pre-seeded plans (`P-1`..`P-35`, `P-1L`, `P-2L`, `P-290`, `P-50`..`P-62`) across Pools L, S, C, G, I, D, K, and issues (`#1`..`#8`, `aapp.issueId = 9`), bare remotes (`$sandbox/origin.git`, `comp-non-aapp`, `comp-aapp`), plus `aapp.logFile` set to `.git/aapp.log` (`.plans/pickup/perl-port-single-repo-schema.md`, `D8`). Verb and scenario tests call `AAPP::*` and `AAPP::Runner::*` functions in-process via `lib_call` (forking the test for fresh caches with zero `perl` interpreter startup), slice `.git/aapp.log` by byte offset before and after each call into `$res->{events}` and `$res->{log_lines}`, and assert behavior via `event_or_die`, `no_event_or_die`, and `log_match_or_die` (`.plans/pickup/perl-port-logging-events-spec.md`), alongside 2 thin CLI smoke tests per verb (`run_aapp`). When a file uses a dedicated fixture copy (`copy_fixture`), all 6 worktree pointer locations are rewritten in-process in Perl; `prove -l t/` runs any file alone with a TAP plan (`setup_shared_repo` initializes `$sandbox/repo` on demand). Each test executes in its own process group under a `60 s` watchdog (killing `-PGID` on timeout; an interrupt stops each worker's group with TERM, a grace period, then KILL) with developer identity inherited and GPG signing disabled (`gpgsign false`). Test order and descriptions come from `lib/docs/verbs/<verb>.md` and `lib/docs/core/<name>.md` (`## Tests`), verified bidirectionally, and failed `not ok` lines are repeated after the summary banner. The engine's defaults are `TEST_*` in `AAPP::Constants`.
 #### Opt-In Failure Test Declaration & TDD Gate (P-35)
 Plans may opt into failure-first testing via `aapp tdd <id>`. Declarations split across two sections: `### 🧪 Required Tests (Failure & Boundary Assertions)` in §3 holds tickable assertions (`path::name -> asserts <condition>`), while `### 🧪 Required Test Files` in §4 is design-locked at freeze time and grants write access under Option A single-entry semantics without redundant entry in Target Files. Section 4 is the sole authoritative trigger: plans without it are completely unaffected. Pre-commit tolerates empty sections, mismatches, and unwritten files during `📝 Refining`, but strictly enforces mutual correspondence and non-emptiness at `🔷 Frozen` and `⚡ In Development` (with disk existence enforced at `⚡`). `cmd_done` provides a mechanical completion gate: all §3 assertions must be ticked (`- [x]`), declared test files must exist on disk and be tracked in Git, and verified evidence is recorded as `tdd (N/N)` in the archive ledger.
 
@@ -292,13 +282,12 @@ Three things about issues are each defined in exactly one place, and tests fail 
 
 ## Output: Records, Terminal, JSON (P-91)
 
-`aapp status` and `aapp issue list` collect what they show into records first: tab-separated lines, one per item, holding raw values (slugs, ids, dates, full text). Two renderers print the records and compute nothing, so the outputs cannot disagree.
+`aapp status` and `aapp issue list` collect what they show into records first: structured records holding raw values (slugs, ids, dates, full text). Two renderers in `AAPP::Output` and `AAPP::JSON` print the records and compute nothing, so the outputs cannot disagree.
 
-* **Terminal.** Every line within `aapp.statusOutputWidth` characters (default 85). An item's long text wraps with a hanging indent; an issue's facts stand on a line of their own, the symptom below it. The briefing cuts long text (`aapp.statusTextMax`) and caps long lists (`aapp.statusItemsMax`); `issue list` never cuts. The full text stays in its file.
+* **Terminal.** Every line within `aapp.statusOutputWidth` characters (default 85). An item's long text wraps with a hanging indent (`AAPP::Text::out_wrap`); an issue's facts stand on a line of their own, the symptom below it. The briefing cuts long text (`aapp.statusTextMax`, `AAPP::Text::out_cut`) and caps long lists (`aapp.statusItemsMax`); `issue list` never cuts. The full text stays in its file.
 * **JSON.** A bare `json` token prints one JSON object on stdout and nothing else: the document, or, when the run fails, an error document (`error.code`, `message`, `aapp_config`, P-100), the exit code saying which. A JSON run never waits for input; whatever it says on the way is in its `notices`, grouped as `warning` and `info`. Its fields are a contract, versioned and documented in `docs/reference/08-output-json.md`; adding a field keeps the version, renaming or removing one raises it. Text is verbatim (inline Markdown as written), absent values are `null`, enums are lowercase slugs.
 
-The Issues records are one function for both commands, beside the ledger functions. Shared rendering (wrapping, cutting, the JSON writer) lives in `lib/output.sh`; `json_escape` stays the one string escaper.
-
+`AAPP::JSON` is the kit's single JSON builder, 2-space pretty-printer, and reader (taking ordered `@_` key-value pairs so keys always appear in the order documented in `08-output-json.md`, without `JSON::PP` or `python3`).
 ## Group Lifecycle: Ownership, Amendments, Done (P-103)
 
 **A plan in development belongs to its checkout (P-99).** A `refine` that edits a plan in development runs only from its recorded worktree, or, for a plan without one, from the checkout whose active-plan buffer holds it. Elsewhere it is refused, and the refusal says what to do instead: tell the developer, log an issue, or add a pickup line. Ownership rests on the place, never on something an agent holds: sessions lose memory on a reboot or a session cap. Verbs that write defined fields (commit SHAs, blocked state, closes, a group's members, amendments requests) run from any checkout. Every `refine` fires `pre-refine` (gate), `on-refine` (in-transaction) and `post-refine` (observer), with the kind of refine in the payload. The design lock also covers a frozen group's `## Architecture & Codemap`.
