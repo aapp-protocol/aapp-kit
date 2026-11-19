@@ -2,6 +2,7 @@
 
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #236 | `Medium` | `CORE` | 2026-11-16 | 2026-11-19 | `9cb8c573` | allow aapp commit ... amendment <n> through pre-commit before either plan has written its CHANGELOG.md entry |  |
 | #237 | `Low` | `UX` | 2026-11-16 | 2026-11-19 | `abc66b78` | design-lock and amend decision refusals now name the changed sections or fenced Architecture & Codemap headings instead of hardcoded Section 2 and Section 4 text |  |
 | #238 | `Medium` | `CLI` | 2026-11-17 | 2026-11-19 | `123974c0` | plan amend request/approve/refuse/deviation now refuse pre-existing uncommitted edits in the plan or group file before modifying or committing |  |
 | #60 | `Medium` | `HOOK` | 2026-09-10 | 2026-11-19 | `aborted` | Aborted: Obsolete: bash kit removed |  |

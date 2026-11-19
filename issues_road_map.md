@@ -13,5 +13,4 @@
 ## 📋 Queued
 ### 🔺 Urgent
 ### Normal
-- [ ] #236 -> A plan whose first commit is a group amendment for another owner (aapp commit … amendment <n>) is refused: no CHANGELOG entry, and the refusal points to aapp commit; the agent cannot get past it (queued 2026-11-19)
 ### Low
