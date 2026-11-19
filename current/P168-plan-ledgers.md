@@ -40,6 +40,7 @@ The plan ledgers are written and read by hand today:
 - **Archive ledger** (`done/000-archive-ledger.md`): `done` adds a plan row (`AAPP::Plan::archive_ledger_add`, after the first separator: #240), a squash's record correction swaps its commit (`AAPP::Plan::sq_correct_records` through `archive_ledger_swap` and `archive_commit_cell`), `release` adds a release row and empties the unreleased table (`AAPP::Runner::Release::roll_ledgers`), `init` scans every row for the highest plan id (`Init.pm` next plan id), `Health` finds the file by hand.
 - **Release ledgers** (`release/<v>/000-archive-ledger.md`): written by `release`, read by `init` and `Health`.
 - **Aborted ledger** (`aborted/000-aborted-ledger.md`): `abort` adds a row (`Runner/Plan/Abort.pm`, through the same `archive_ledger_add`), `restore` drops it (`AAPP::Plan::_aborted_ledger_drop`).
+- **Plans queue** (`plans_road_map.md`), a list: `AAPP::Plan::queue_file`, `queue_entries`, `queue_set`, `queue_prune` (used by `plan queue`, `done`, `abort`); `Runner/Status.pm` reads the file by hand for the board order; `Health` checks its sections.
 
 ---
 
@@ -57,14 +58,22 @@ A kind of `AAPP::Ledger` for the archive ledger and each release's ledger.
 - **Writes:** `add` (end of the file), `drop` (by plan file link).
 - **Lookups:** `find_by_id`, `find_by_slug`.
 
-### 2.3 New code only
-The modules take their paths from `AAPP::Paths` (`P-167`). No caller moves here: `done`, `abort`, `restore`, `release`, `init`, `Health` and the squash's commit swap move onto these modules in `P-171`.
+### 2.3 `AAPP::Ledger::PlanQueue`
+A kind of `AAPP::Ledger` over its list sections (`P-167`).
+- **Line kind:** ``- `P-<id>` <title> (queued <date>)``; `line_parse` / `line_render`.
+- **Levels:** the sections `🔺 Top`, `Normal`, `Low` under `📋 Queued`; inside a level the order of the lines is the person's.
+- **Writes, one line each:** `set($id, $level | before => $id)` (a plan already queued keeps its line text and moves), `remove($id)`, `prune($id)` (`done`, `abort`).
+- **Lookups:** `entries` (in board order, each with its level), `level_of($id)`.
 
-### 2.4 Equivalence tests
+### 2.4 New code only
+The modules take their paths from `AAPP::Paths` (`P-167`). No caller moves here: `done`, `abort`, `restore`, `release`, `init`, `Health`, the squash's commit swap, `plan queue` and `status` move onto these modules in `P-171`.
+
+### 2.5 Equivalence tests
 While today's code exists, each row kind is checked against it on the same ledger text (fixtures copied from the real ledgers, a release's included), on cells and row text, file order excepted:
 - `plan_row_render` equals the row `Runner/Plan/Done.pm` builds; `release_row_render` the row `Runner/Release.pm::roll_ledgers` builds; `::Aborted::row_render` the row `Runner/Plan/Abort.pm` builds.
 - `plan_commit_swap` changes the cell `AAPP::Plan::archive_ledger_swap` changes; `::Aborted::drop` drops the row `_aborted_ledger_drop` drops.
 - `plan_ids` gives the ids `Init.pm`'s next-id scan finds.
+- `::PlanQueue`'s `entries`, `set`, `prune` give and write what `AAPP::Plan::queue_entries`, `queue_set`, `queue_prune` give and write; `entries` gives the order `Runner/Status.pm` reads.
 - Rows added go to the end of their table, not the top; `plan_add` goes under Current Unreleased Cycle (#240, unless fixed before).
 `P-171` removes these tests with the old code; the fixture tests stay.
 
@@ -80,9 +89,10 @@ While today's code exists, each row kind is checked against it on the same ledge
 ### Phase 1: The type modules
 - [ ] Task 1.1: `AAPP::Ledger::Archive` (§2.1), contract `lib/docs/core/ledger_archive.md`, tests `t/core/ledger_archive.t`.
 - [ ] Task 1.2: `AAPP::Ledger::Aborted` (§2.2), contract `lib/docs/core/ledger_aborted.md`, tests `t/core/ledger_aborted.t`.
+- [ ] Task 1.3: `AAPP::Ledger::PlanQueue` (§2.3), contract `lib/docs/core/ledger_plan_queue.md`, tests `t/core/ledger_plan_queue.t`.
 
 ### Phase 2: Equivalence
-- [ ] Task 2.1: The equivalence tests of §2.4 in `t/core/ledger_archive.t` and `t/core/ledger_aborted.t`, on fixtures copied from the real ledgers.
+- [ ] Task 2.1: The equivalence tests of §2.5 in `t/core/ledger_archive.t`, `t/core/ledger_aborted.t` and `t/core/ledger_plan_queue.t`, on fixtures copied from the real ledgers and queue.
 
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: Run the full suite.
@@ -104,6 +114,9 @@ While today's code exists, each row kind is checked against it on the same ledge
 - [ ] `NEW FILE` -> `lib/AAPP/Ledger/Aborted.pm` -> §2.2.
 - [ ] `NEW FILE` -> `lib/docs/core/ledger_aborted.md` -> Its contract.
 - [ ] `NEW FILE` -> `t/core/ledger_aborted.t` -> Its tests.
+- [ ] `NEW FILE` -> `lib/AAPP/Ledger/PlanQueue.pm` -> §2.3.
+- [ ] `NEW FILE` -> `lib/docs/core/ledger_plan_queue.md` -> Its contract.
+- [ ] `NEW FILE` -> `t/core/ledger_plan_queue.t` -> Its tests.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Plan.pm` -> Its ledger code is the reference; `P-171` moves it.
@@ -122,6 +135,7 @@ While today's code exists, each row kind is checked against it on the same ledge
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
 * **2026-11-17:** Drafted as member 2 of `P-166`.
+* **2026-11-19:** `AAPP::Ledger::PlanQueue` for the plans queue (group Q2).
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
