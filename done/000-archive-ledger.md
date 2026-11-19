@@ -3,6 +3,7 @@
 ## 🏷️ Shipped Releases
 | Release | Release Date | Tag Ledger | Plans | Issues | Verification Commit | Impact Summary |
 | :--- | :--- | :--- | :---: | :---: | :--- | :--- |
+| 2026-11-19 | `P-176` | [`P176-group-done-preflight-and-doc-writes.md`](P176-group-done-preflight-and-doc-writes.md) | #250 | `d5b14356` | Group Done Preflight And Doc Writes |
 | 2026-11-19 | `P-111` | [`P111-perl-port-of-the-kit.md`](P111-perl-port-of-the-kit.md) | None | `53ce50a` | Perl Port Of The Kit |
 | 2026-11-19 | `P-122` | [`P122-remove-bash-clean-break.md`](P122-remove-bash-clean-break.md) | none | `12ddb0a5` | Remove Bash Clean Break |
 | 2026-11-18 | `P-149` | [`P149-ledger-status-by-name.md`](P149-ledger-status-by-name.md) | #218 | `0458af9a` | Ledger Status By Name |

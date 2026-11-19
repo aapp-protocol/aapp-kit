@@ -5,11 +5,11 @@
 * **Changelog:** Fixed: a group's done checks its checkout and binding up front; decisions stamp their sections; group docs are written as UTF-8
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Also Closes:** #249, #246, #247
 * **Base:** `abc66b78` (develop)
 * **Worktree:** .workspace/P176 (plan/P176-group-done-preflight-and-doc-writes)
-* **Commits:** `68f2b157`
+* **Commits:** `d5b14356`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -94,13 +94,17 @@ Before anything is merged or written (`AAPP::Plan::group_done_prepare`):
 - [ ] `t/verb/plan/done.t` -> Preflight cases and the encoded group docs.
 - [ ] `t/verb/plan/amend.t` -> A decision's section carries a base line.
 - [ ] `lib/docs/verbs/plan.md` -> Contract lines and test names.
+- [x] `t/core/integrate.t` -> R1 (by P-176)
+- [x] `lib/docs/core/integrate.md` -> R2 (by P-176)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Runner/Commit.pm` -> The binding refusal stays; `done` releases the buffer instead.
 
 ### Amendments
-- **R1** 2026-11-19 · P-176 · `t/core/integrate.t` · group-done preflight and encoding tests need chain G (group P-56); done.t reads E6 snapshots only — committed
-- **R2** 2026-11-19 · P-176 · `lib/docs/core/integrate.md` · contract lines for R1's two new integrate.t tests — committed
+- **R1** 2026-11-19 · P-176 · `t/core/integrate.t` · group-done preflight and encoding tests need chain G (group P-56); done.t reads E6 snapshots only — closed · landed `d5b14356`
+- **R2** 2026-11-19 · P-176 · `lib/docs/core/integrate.md` · contract lines for R1's two new integrate.t tests — closed · landed `d5b14356`
+- R1 2026-11-19 · `t/core/integrate.t` · group-done preflight and encoding tests need chain G (group P-56); done.t reads E6 snapshots only (by P-176, landed `d5b14356`)
+- R2 2026-11-19 · `lib/docs/core/integrate.md` · contract lines for R1's two new integrate.t tests (by P-176, landed `d5b14356`)
 
 ---
 
@@ -112,6 +116,7 @@ Before anything is merged or written (`AAPP::Plan::group_done_prepare`):
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-19:** Plan implementation completed and archived to done/.
 * **2026-11-19:** Plan activated into ⚡ In Development via start.
 * **2026-11-19:** Plan locked and frozen into 🔷 Frozen via freeze.
 *Tracks how the plan evolved across sessions.*
