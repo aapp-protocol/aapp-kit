@@ -81,9 +81,6 @@ Design & measurements: `.plans/pickup/perl-port-rfc.md` (settled 2026-10-19) and
 29. **P-147** (`P147-perl-port-leftover-cleanup.md`): the port's leftover list: the plan board leaves code and templates, messages name `refine`'s successor words, the moved verbs' contracts merge into `plan.md`; after P-125, before P-122.
 30. **P-149** (`P149-ledger-status-by-name.md`): an issue row's status read from its Status cell by name, a work-queue line done only when ticked; one accessor each in `AAPP::State` (#218).
 31. **P-122** (`P122-remove-bash-clean-break.md`): the log key becomes `aapp.logFile`; the user docs state the Perl 5.26+ runtime.
-32. **P-153** (`P153-group-noun-and-architecture-spec.md`): establish the first-class `aapp group` noun, Member Execution Pipeline board, chapter-based `GroupDoc` parser/writer, and architectural specification projection delimiter (`<!-- AAPP-GROUP-SPEC:END -->`).
-33. **P-156** (`P156-cli-grammar-standardization.md`): unify kit-wide CLI grammar with strict free-text-last parsing and action-target consistency, separating `issue abort` from `withdraw` and introducing `pause hold`.
-34. **P-137** (`P137-perl-port-documentation-and-manuals.md`): comprehensive user documentation overhaul (`README.md`, `MANUAL.md`, `CHEATSHEET.md`) documenting the pure Perl 5.26+ runtime with noun-first CLI.
 
 ## Architecture & Codemap
 *Every changed section of `ARCHITECTURE.md` and `.agents/CODEMAP.md`, written out whole in a ```` fence, under the exact heading it has (or will have) in the file. Members do not edit these files; read the sections here as the target architecture. At the group's `done` a section replaces the file's section with the same heading, or is added at the end. `aapp refine` records a base line above each fence: `done` refuses a section the file changed meanwhile. Write `No changes.` under a file that keeps its content.*
