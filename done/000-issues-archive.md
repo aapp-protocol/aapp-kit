@@ -2,6 +2,7 @@
 
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #235 | `Medium` | `HOOK` | 2026-11-15 | 2026-11-19 | `9a29301f` | PreCommit no longer requires CHANGELOG.md when committing scripts or hooks inside the .agents worktree or .agents/ paths |  |
 | #247 | `Low` | `CORE` | 2026-11-19 | 2026-11-19 | `d5b14356` | [P-176](P176-group-done-preflight-and-doc-writes.md) - Group Done Preflight And Doc Writes |  |
 | #246 | `Medium` | `CORE` | 2026-11-19 | 2026-11-19 | `d5b14356` | [P-176](P176-group-done-preflight-and-doc-writes.md) - Group Done Preflight And Doc Writes |  |
 | #249 | `Low` | `CORE` | 2026-11-19 | 2026-11-19 | `d5b14356` | [P-176](P176-group-done-preflight-and-doc-writes.md) - Group Done Preflight And Doc Writes |  |

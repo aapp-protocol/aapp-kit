@@ -13,5 +13,4 @@
 ## 📋 Queued
 ### 🔺 Urgent
 ### Normal
-- [ ] #235 -> PreCommit requires CHANGELOG.md when committing .sh hook scripts inside the .agents worktree, even though AGENTS.md forbids CHANGELOG updates for .agents/* (queued 2026-11-19)
 ### Low
