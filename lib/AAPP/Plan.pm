@@ -526,16 +526,54 @@ sub holding_worktree
         if ( $wt eq $here || $wt =~ $KIT_WORKTREE_RE ) {
             next;
         }
-        my $held = buffer_value( buffer_of($wt) );
-        if ( $held eq '' ) {
-            next;
-        }
-        my $num = $id =~ s/^P-//r;
-        if ( $held eq $id || "P-$held" eq $id || $held eq "P-$num" ) {
+        if ( buffer_holds( buffer_value( buffer_of($wt) ), $id ) ) {
             return $wt;
         }
     }
     return;
+}
+
+# Usage     : if ( buffer_holds($held, 'P-12') ) { ... }
+# Purpose   : Whether a buffer's value names the plan ('P-12' or '12').
+# Returns   : 1 or 0.
+sub buffer_holds
+{
+    my ( $held, $id ) = @_;
+    if ( !defined $held || $held eq '' ) {
+        return 0;
+    }
+    my $num = $id =~ s/^P-//r;
+    return ( $held eq $id || "P-$held" eq $id || $held eq "P-$num" ) ? 1 : 0;
+}
+
+# Usage     : release_buffer($buffer_file)
+# Purpose   : Empties an active-plan buffer; the value it held moves to '<buffer>.prev'.
+# Returns   : RETURN_OK, or RETURN_ERROR when '<buffer>.prev' cannot be written.
+sub release_buffer
+{
+    my ($buf) = @_;
+    my $cur = buffer_value($buf);
+    if ( $cur ne '' ) {
+        open( my $prev, '>', "$buf.prev" ) or return RETURN_ERROR;
+        print {$prev} "$cur\n";
+        close($prev);
+    }
+    unlink($buf);
+    return RETURN_OK;
+}
+
+# Usage     : my $name = _worktree_name($path)
+# Purpose   : A worktree as messages name it: 'the main checkout', its path in the primary checkout, or
+#             its absolute path.
+# Returns   : The name.
+sub _worktree_name
+{
+    my ($path) = @_;
+    my $prim = AAPP::Paths::resolve()->{primary_root};
+    if ( $path eq $prim ) {
+        return 'the main checkout';
+    }
+    return index( $path, "$prim/" ) == 0 ? substr( $path, length($prim) + 1 ) : $path;
 }
 
 # Usage     : my $file = buffer_of($worktree)
@@ -1959,6 +1997,7 @@ sub group_stamp
     my $parent = AAPP::State::plan_base_branch($gf) // AAPP::State::dev_branch() // '';
     my $ref    = $parent ne '' ? AAPP::State::branch_ref($parent) : undef;
     my ( $fh, $arch ) = File::Temp::tempfile( 'aapp-arch-XXXXXX', TMPDIR => 1 );
+    binmode( $fh, ':encoding(UTF-8)' );
     if ( defined $ref ) {
         my ( undef, $blobs ) = AAPP::Git::History::show_many( ["$ref:ARCHITECTURE.md"] );
         print {$fh} $blobs->{"$ref:ARCHITECTURE.md"} // '';
@@ -1974,9 +2013,9 @@ sub group_stamp
 }
 
 # Usage     : my $rc = group_done_prepare($group_file, 'P-9')
-# Purpose   : The checks before a group's `done`: every member archived, every section applying to the
-#             parent's ARCHITECTURE.md and to CODEMAP.md (dry runs), the parent merged in. Then the
-#             feature branch in .workspace/P<n>, recorded as the group's Worktree and bound there.
+# Purpose   : Before a group's `done`: members archived, the feature branch checked out nowhere else, the
+#             sections applying (dry runs); other buffers holding the group released, the parent merged
+#             in, the feature branch in .workspace/P<n> recorded as the group's Worktree and bound there.
 # Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line, the branches unchanged.
 sub group_done_prepare
 {
@@ -1994,20 +2033,44 @@ sub group_done_prepare
         AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Group $gid: feature branch '$fb' or parent '" . ( $parent // '?' ) . "' not found." );
         return RETURN_FAIL;
     }
+    my $prim   = AAPP::Paths::resolve()->{primary_root};
+    my $wt_rel = '.workspace/P' . ( $gid =~ s/^P-//r );
+    my $wt     = "$prim/$wt_rel";
+    my @worktrees = _worktrees();
+    my ($elsewhere) = grep { $_->{branch} eq $fb && $_->{path} ne $wt } @worktrees;
+    if ( defined $elsewhere ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Group $gid: '$fb' is checked out in " . _worktree_name( $elsewhere->{path} )
+                . "; switch it to another branch there ('git -C $elsewhere->{path} switch $parent'), then run 'aapp plan done $gid' again." );
+        return RETURN_FAIL;
+    }
     my $tmp = File::Temp::tempdir( 'aapp-group-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
     my ( undef, $blobs ) = AAPP::Git::History::show_many( ["$pref:ARCHITECTURE.md"] );
     _write_raw( "$tmp/arch", $blobs->{"$pref:ARCHITECTURE.md"} // '' );
-    my $map = AAPP::Paths::resolve()->{primary_root} . '/.agents/CODEMAP.md';
-    _write_raw( "$tmp/map", -f $map ? snapshot($map) : '' );
+    my $map = "$prim/.agents/CODEMAP.md";
+    if ( -f $map ? !File::Copy::copy( $map, "$tmp/map" ) : !_write_raw( "$tmp/map", '' ) ) {
+        File::Path::remove_tree($tmp);
+        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Group $gid: could not copy .agents/CODEMAP.md for the check: $!" );
+        return RETURN_FAIL;
+    }
     my $arch_rc = AAPP::GroupDocs::group_docs_check( $gf, 'ARCHITECTURE.md', "$tmp/arch" );
     my $map_rc  = $arch_rc == RETURN_OK ? AAPP::GroupDocs::group_docs_check( $gf, '.agents/CODEMAP.md', "$tmp/map" ) : RETURN_FAIL;
     File::Path::remove_tree($tmp);
     if ( $arch_rc != RETURN_OK || $map_rc != RETURN_OK ) {
         return RETURN_FAIL;
     }
-    my $prim   = AAPP::Paths::resolve()->{primary_root};
-    my $wt_rel = '.workspace/P' . ( $gid =~ s/^P-//r );
-    my $wt     = "$prim/$wt_rel";
+    foreach my $entry (@worktrees) {
+        if ( $entry->{path} eq $wt || $entry->{kind} eq 'kit' ) {
+            next;
+        }
+        my $buf = buffer_of( $entry->{path} );
+        if ( buffer_holds( buffer_value($buf), $gid ) ) {
+            if ( release_buffer($buf) != RETURN_OK ) {
+                AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Group $gid: could not release the active-plan buffer of " . _worktree_name( $entry->{path} ) . ": $!" );
+                return RETURN_FAIL;
+            }
+            AAPP::Logger::print_msg( 'NOTICE', "🧹 [Done] Released group $gid from the active-plan buffer of " . _worktree_name( $entry->{path} ) . '.' );
+        }
+    }
     if ( -d $wt ) {
         if ( ( AAPP::Paths::branch_of($wt) // '' ) ne $fb ) {
             AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] $wt_rel exists and is not on '$fb'." );
@@ -2038,16 +2101,15 @@ sub group_done_prepare
     return defined $buf ? write_active_buffer( $gid, $buf ) : RETURN_FAIL;
 }
 
-# Usage     : _write_raw($file, $bytes)
-# Purpose   : Writes bytes to a file.
+# Usage     : _write_raw($file, $text)
+# Purpose   : Writes text to a file as UTF-8.
 # Returns   : 1, or 0 when it cannot be written.
 sub _write_raw
 {
-    my ( $file, $bytes ) = @_;
-    open( my $out, '>:raw', $file ) or return 0;
-    print {$out} $bytes // '';
-    close($out);
-    return 1;
+    my ( $file, $text ) = @_;
+    open( my $out, '>:encoding(UTF-8)', $file ) or return 0;
+    print {$out} $text // '';
+    return close($out) ? 1 : 0;
 }
 
 # Usage     : my $rc = group_done_docs($group_file, 'P-9')

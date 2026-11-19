@@ -34,7 +34,7 @@ sub seed_solo_and_group
             'Group Plan P-10: Group',
             [ 'Plan ID' => 'P-10', Status => '⚡ In Development', Base => 'main', 'Feature Branch' => 'feature/group-10', Members => 'P-2, P-3' ],
             [ 'Technical Blueprint',       'Group blueprint.' ],
-            [ '## Architecture & Codemap', '### Shared Decisions', 'Original shared decision.' ],
+            [ '## Architecture & Codemap', '### Shared Decisions', 'Original shared decision.', '### ARCHITECTURE.md' ],
             [ '## 📋 Amendments Ledger',   '### Requests', '### Decisions' ]
         )
     );
@@ -174,6 +174,28 @@ sub request_state
     my ( $file, $n ) = @_;
     my ($r) = grep { $_->{n} == $n } AAPP::Tests::plan_entries( $file, 'request' );
     return $r ? $r->{state} : '';
+}
+
+sub test_amend_decision_stamps_its_section
+{
+    my ($self) = @_;
+    seed_solo_and_group($self);
+    my $req = $self->in_dir(
+        '.workspace/P2',
+        sub { return $self->verb_call( 'plan', 'amend', 'group', 'P-10', 'request', 'new module', 'heading', '## Décision Module 🧩' ); }
+    );
+    $self->eq_or_die( $req->{exit}, 0, 'heading request R1 succeeds: ' . $req->{err} );
+    my $app = $self->verb_call( 'plan', 'amend', 'group', 'P-10', 'approve', '1' );
+    $self->eq_or_die( $app->{exit}, 0, 'approve R1 succeeds: ' . $app->{err} );
+    my $fence = join( "\n", '### ARCHITECTURE.md', '````markdown', '## Décision Module 🧩', 'Module text.', '````' );
+    AAPP::Tests::plan_change( '.plans/current/P10-group.md', sub { return $_[0]->replace_line( '### ARCHITECTURE.md', $fence ); } );
+    my $dec = $self->in_dir( '.workspace/P2', sub { return $self->verb_call( 'plan', 'amend', 'group', 'P-10', 'decision', '1', 'new module' ); } );
+    $self->eq_or_die( $dec->{exit}, 0, 'decision D1 commits: ' . $dec->{out} . $dec->{err} );
+    $self->true_or_die( index( $dec->{err}, 'Wide character' ) < 0, 'no Wide character warning', $dec->{err} );
+    my ( undef, $committed ) = AAPP::Git::History::show_many( ['HEAD:current/P10-group.md'], { dir => '.plans' } );
+    $self->match_or_die( $committed->{'HEAD:current/P10-group.md'} // '', qr/^<!-- aapp-base: new -->\n````markdown\n## Décision Module 🧩$/m,
+        'the committed section carries its base line' );
+    return 1;
 }
 
 sub test_amend_land_now_worktree_and_lease

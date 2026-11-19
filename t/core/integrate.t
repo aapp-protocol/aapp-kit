@@ -32,7 +32,8 @@ our $MODULE   = 'module/auth';
 # A test that runs alone replays its whole chain first: the ff and group chains run up to fourteen verbs.
 our %TIMEOUT = map { ( $_ => 240 ) } qw(test_ff_keeps_microcommits_and_deletes_branch test_group_done_gates_merges_and_writes_docs
     test_group_done_commits_nothing_before_every_check_passed test_group_done_conflict_refuses_unchanged
-    test_group_done_refuses_open_member test_auto_rebase_setting_refuses_or_rebases test_auto_rebase_conflict_aborts_cleanly
+    test_group_done_refuses_open_member test_group_done_refuses_feature_branch_checked_out test_group_done_releases_buffer_and_writes_utf8
+    test_auto_rebase_setting_refuses_or_rebases test_auto_rebase_conflict_aborts_cleanly
     test_concurrent_integrations_different_parents_proceed test_parent_lock_contended_wait_and_integration
     test_archive_failure_rolls_back_cas_and_preserves_active_buffer test_hook_strategy_refuses_without_handler_then_delegates);
 
@@ -777,9 +778,33 @@ act(
     }
 );
 act( 'A553', ['A552'], sub { set( $_[0], 'aapp.integrate' => 'ff' ); done_ok( $_[0], 'P-59' ) } );
+
+# The feature branch checked out in the main checkout: the group's done refuses before any change.
+act(
+    'A554',
+    ['A553'],
+    sub {
+        my ($self) = @_;
+        set( $self, 'aapp.integrate' => 'ff' );
+        my $prim = current($self);
+        my ( $mod, $fb ) = ( rev( $self, $MODULE ), rev( $self, feature_of($GROUP) ) );
+        $self->ok_cmd( 'git', 'switch', '-q', feature_of($GROUP) );
+        my $r = eval { done( $self, $GROUP ) };
+        my $error = $@;
+        $self->ok_cmd( 'git', 'switch', '-q', $prim );
+        die $error if !$r;
+        return with_facts(
+            $r,
+            mod_kept => rev( $self, $MODULE ) eq $mod ? 1 : 0,
+            fb_kept  => rev( $self, feature_of($GROUP) ) eq $fb ? 1 : 0,
+            where    => where_is($GROUP),
+            wt       => -d wt_of($GROUP) ? 1 : 0,
+        );
+    }
+);
 act(
     'A555',
-    ['A553'],
+    ['A554'],
     sub {
         my ($self) = @_;
         set( $self, 'aapp.integrate' => 'ff' );
@@ -853,12 +878,18 @@ act(
         my ($self) = @_;
         set( $self, 'aapp.integrate' => 'ff' );
         on_branch( $self, $MODULE, 'src/moved.sh', "m=1\n", 'parent moved' );
+        on_branch( $self, $MODULE, 'ARCHITECTURE.md', "# Architecture 🧭\n\nPréambule.\n", 'parent architecture' );
         my $text = AAPP::Tests::read_text( pfile('P-57') );
         my ($asha) = $text =~ /^- `([0-9a-f]+)`/m;
         ($asha) = $text =~ /Commits:\*\* `([0-9a-f]+)`/ if !defined $asha;
+        require AAPP::Paths;
+        my $buf = AAPP::Paths::buffer_path( Cwd::getcwd() );
+        AAPP::Tests::write_text( $buf, "$GROUP\n" );
         my $r = done( $self, $GROUP );
         return with_facts(
             $r,
+            buffer    => -e $buf ? AAPP::Tests::read_text($buf) : '',
+            prev      => -e "$buf.prev" ? AAPP::Tests::read_text("$buf.prev") : '',
             members   => show( $self, $MODULE, target_of('P-57') ) . show( $self, $MODULE, target_of('P-59') ),
             feature   => rev( $self, feature_of($GROUP) ),
             in_parent => defined $asha && $self->run_cmd( 'git', 'merge-base', '--is-ancestor', $asha, $MODULE )->{exit} == 0 ? 1 : 0,
@@ -1126,6 +1157,38 @@ sub test_group_done_commits_nothing_before_every_check_passed
     $self->eq_or_die( $r->{exit}, 0, 'the next run lands it', all($r) );
     $self->match_or_die( $r->{facts}{arch}, qr/^## Seed K 56 Architecture$/m, 'with its section' );
     $self->event_or_die( $r, 'group', 'docs', group_id => $GROUP, action => 'apply' );
+    return 1;
+}
+
+sub test_group_done_refuses_feature_branch_checked_out
+{
+    my ($self) = @_;
+    repo($self);
+    my $r = $self->action('A554');
+    my $f = $r->{facts};
+    $self->true_or_die( $r->{exit} != 0 && index( all($r), 'checked out in the main checkout' ) >= 0 && index( all($r), 'git -C ' ) >= 0,
+        'the group is refused, naming the main checkout and the switch', all($r) );
+    $self->eq_or_die( $f->{mod_kept}, 1,         'the parent is unchanged' );
+    $self->eq_or_die( $f->{fb_kept},  1,         'the feature branch is unchanged' );
+    $self->eq_or_die( $f->{where},    'current', 'the group stays current' );
+    $self->eq_or_die( $f->{wt},       0,         'no worktree is made' );
+    $self->no_event_or_die( $r, 'group', 'docs' );
+    return 1;
+}
+
+sub test_group_done_releases_buffer_and_writes_utf8
+{
+    my ($self) = @_;
+    repo($self);
+    my $r = $self->action('A559');
+    my $f = $r->{facts};
+    $self->eq_or_die( $r->{exit}, 0, 'the group is done', all($r) );
+    $self->true_or_die( index( all($r), "Released group $GROUP from the active-plan buffer of the main checkout" ) >= 0, 'the release is named', all($r) );
+    $self->eq_or_die( $f->{buffer}, '',          "the main checkout's buffer is empty" );
+    $self->eq_or_die( $f->{prev},   "$GROUP\n", 'its previous plan is the group' );
+    $self->true_or_die( index( all($r), 'Wide character' ) < 0, 'no Wide character warning', all($r) );
+    $self->true_or_die( index( $f->{arch}, "# Architecture 🧭\n\nPréambule.\n" ) == 0, "the parent's non-ASCII text is kept as it was", $f->{arch} );
+    $self->match_or_die( $f->{arch}, qr/^## Seed K 56 Architecture$/m, 'the section is added' );
     return 1;
 }
 

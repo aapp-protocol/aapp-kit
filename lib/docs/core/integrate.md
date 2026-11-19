@@ -18,6 +18,8 @@ Run: `aapp test integrate`
 - `t/core/integrate.t::test_group_done_gates_merges_and_writes_docs` -> a group's `done` merges the moved parent in, runs the gate on the feature branch, commits the group's ARCHITECTURE.md and CODEMAP.md sections after it, merges into the parent, writes the umbrella changelog entry and cleans up last
 - `t/core/integrate.t::test_group_done_conflict_refuses_unchanged` -> a section changed in the file meanwhile refuses the group's `done`, changing nothing
 - `t/core/integrate.t::test_group_done_commits_nothing_before_every_check_passed` -> a gate veto or a refused docs commit leaves no commit and a clean worktree; the next run lands it
+- `t/core/integrate.t::test_group_done_refuses_feature_branch_checked_out` -> the feature branch checked out in the main checkout refuses the group's `done`, naming it and the `git switch` there, changing nothing
+- `t/core/integrate.t::test_group_done_releases_buffer_and_writes_utf8` -> a group's `done` releases the main checkout's buffer holding the group (`.prev` keeps it, a notice names it) and lands; the parent's non-ASCII ARCHITECTURE.md text stays byte-equal, no `Wide character` warning
 - `t/core/integrate.t::test_auto_rebase_setting_refuses_or_rebases` -> a plan behind its parent is refused with `aapp.autoRebase false` and rebased and integrated with `true`
 - `t/core/integrate.t::test_auto_rebase_conflict_aborts_cleanly` -> an automated rebase that conflicts aborts, leaving the worktree clean and the plan open
 - `t/core/integrate.t::test_named_lock_acquire_and_release` -> `AAPP::Paths::lock_acquire` creates the named lock with its PID and `AAPP::Paths::lock_release` removes it

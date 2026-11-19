@@ -589,8 +589,8 @@ sub refuse
 
 # Usage     : decision($c, $n, "<reason>")
 # Purpose   : Applies an approved heading request: the group plan's edit to that heading, written first,
-#             commits with its D-line and R<n> applied; the design lock checks that only the section
-#             named changed. From a checkout bound to a plan of the group.
+#             commits with its D-line, R<n> applied and base lines stamped; the design lock checks that
+#             only the section named changed. From a checkout bound to a plan of the group.
 # Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line, the group plan keeping the edit.
 sub decision
 {
@@ -636,6 +636,7 @@ sub decision
     my $line = AAPP::Doc::Plan::decision_render( { k => $k, date => AAPP::Plan::today(), heading => $r->{heading}, r => $n, reason => $reason } );
     my $ok  = AAPP::Plan::ledger_append( $c->{lf}, 'decisions', $line ) == RETURN_OK;
     $ok &&= AAPP::Plan::request_set_state( $c->{lf}, $n, 'applied' ) == RETURN_OK if $rn ne '';
+    $ok &&= AAPP::Plan::group_stamp( $c->{lf} ) == RETURN_OK;
     if ( !$ok ) {
         $edited->save();
         return _refuse("Could not write $c->{rel}.");
