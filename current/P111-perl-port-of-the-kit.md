@@ -606,7 +606,7 @@ Each daily verb's behaviour is specified once, at `lib/docs/verbs/<verb>.md` (In
 - **R266** 2026-11-17 · P-163 · `lib/docs/verbs/commit.md` · DEV-5: commit's contract records the Commits hash only (no branch); test_records_sha_and_branch renamed test_records_sha, detached line follows · for P-125 — closed · landed `864bbf4c`
 - **R267** 2026-11-17 · P-163 · `t/core/worktree_hooks.t` · DEV-5: the worktree commit fixture expects the Commits entry as the hash alone, no branch · for P-160 — closed · landed `0e408bfb`
 - **R268** 2026-11-17 · P-163 · `lib/docs/core/worktree_hooks.md` · DEV-5: post-rewrite drops a recorded commit only when it was in the rebased history (ORIG_HEAD); contract line for the new case: a commit adopted from another branch survives a rebase · for P-125 — closed · landed `77dd04f5`
-- **R269** 2026-11-17 · P-147 · § Architecture & Codemap · Remove deleted templates/state_matrix.md from Global Structural Mapping — approved (Lorand Veres)
+- **R269** 2026-11-17 · P-147 · § Architecture & Codemap · Remove deleted templates/state_matrix.md from Global Structural Mapping — closed · unused
 - **R270** 2026-11-17 · P-147 · § 📂 3. Global Structural Mapping · Remove deleted templates/state_matrix.md from Global Structural Mapping — applied
 - **R271** 2026-11-18 · P-147 · `t/verb/plan/abort.t` · Rename test_abort_draft_moves_to_aborted_and_cleans_matrix (F2) · for P-163 — closed · landed `0eea67a2`
 - **R272** 2026-11-18 · P-122 · `t/core/hooks.t` · Unset aapp.logFile before default test and restore it in test_event_logger_sample (P-122 fallout) · for P-163 — closed · landed `12ddb0a5`
