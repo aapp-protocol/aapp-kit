@@ -1613,17 +1613,8 @@ sub wt_prepare
         }
         $base = AAPP::State::plan_field( $gf, 'Feature Branch' ) // '';
     } else {
-        $base = AAPP::State::dev_branch() // '';
-        if ( $base eq '' ) {
-            my ( undef, $head ) = AAPP::Git::Refs::remote_head('origin');
-            if ( $head ne '' ) {
-                $base = $head =~ s{^origin/}{}r;
-            } elsif ( defined AAPP::State::branch_ref('main') ) {
-                $base = 'main';
-            } elsif ( defined AAPP::State::branch_ref('master') ) {
-                $base = 'master';
-            }
-        }
+        require AAPP::Issue;
+        $base = AAPP::Issue::issue_dev_branch() // '';
     }
     $wt->{base_name} = $base;
     $wt->{base_ref}  = $base ne '' ? AAPP::State::branch_ref($base) : undef;

@@ -1959,9 +1959,8 @@ sub issue_dev_branch
     if ( $head ne '' ) {
         return $head =~ s{^origin/}{}r;
     }
-    my ( undef, $found ) = AAPP::Git::Refs::refs_present( [ 'refs/heads/main', 'refs/heads/master' ] );
-    my ($name) = grep { $found->{"refs/heads/$_"} } qw(main master);
-    return $name;
+    defined AAPP::State::branch_ref($_) && return $_ for qw(main master);
+    return;
 }
 
 # Usage     : my $branch = issue_branch('12')
