@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #256 | `Medium` | `CORE` | 2026-11-20 | `lib/AAPP/Runner/Issue/Hotfix.pm` | issue hotfix ... plan runs 'aapp draft' as a subprocess (system) instead of calling AAPP::Runner::Plan::Draft in-process |  | 🟡 `Incubated` |  |
 | #255 | `Medium` | `CORE` | 2026-11-20 | `lib/AAPP/Plan.pm` | group done runs 'aapp commit' as a subprocess (system) for its docs commit instead of calling AAPP::Runner::Commit in-process |  | 🟡 `Incubated` |  |
 | #253 | `Low` | `DOCS` | 2026-11-20 | `docs/reference/16-group-amendments.md` | 16-group-amendments.md still uses 'aapp refine <amend-id>' and the removed amendments member; its commands and roles predate plan amend group |  | 🟡 `Incubated` |  |
 | #252 | `Medium` | `CORE` | 2026-11-19 | `lib/AAPP/Runner/Plan/Rebase.pm`, `lib/AAPP/Plan.pm` | aapp plan rebase moves a plan's branch onto its parent's tip but leaves the Base's old SHA, so the Base..branch ranges of done (request trailers, candidate commits) also hold the parent's newer commits |  | 🟡 `Incubated` |  |
