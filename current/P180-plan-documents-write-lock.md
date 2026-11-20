@@ -1,8 +1,8 @@
 # 🗺️ Plan P-180: Plan Documents Write Lock
-* **Created:** 2026-11-19 | **Last Refined:** 2026-11-19
+* **Created:** 2026-11-19 | **Last Refined:** 2026-11-20
 * **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
 * **Plan ID:** P-180
-* **Changelog:** Added: a central lock; every write of a plan document is an operation on a fresh read under it, so no change is lost
+* **Changelog:** Added: a lock broker leases a plan file from a command's first write to its commit, so no command's edits ride along in another's commit; plan files keep their inode; one lock wait, aapp.lockWait
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -33,48 +33,172 @@
 ---
 
 ## 1. Context & Architectural Goal
-Two verbs writing the same file in `.plans` at once can lose a change: each reads, changes its copy and writes it back (#251). Reads happen everywhere and for many purposes (status, lists, checks, gates), so a lock taken at read time cannot work. The plan documents (`current/*.md`, plans and group plans) already have one writer, P-163's document layer (`AAPP::Doc`, `AAPP::Doc::Plan`); the ledgers do not yet, and get theirs in group P-166.
+Two commands writing the same file in `.plans` can mix their work: each writes its changes, and the first to commit sweeps the other's uncommitted edits into its own commit (#251). A lock around one read → save does not prevent that: the writes of two commands still interleave between their commits. Reads happen everywhere (status, lists, checks, gates), so a lock at read time cannot work either.
 
-**Goal:** a central lock function, and the `plans` domain on every write of a plan document: the write is an operation applied to a fresh read, under the lock, for milliseconds. Reads never lock. The ledger domains follow in P-166 with the same function (#251 closes with P-171).
+Today plan files are also written in many ways: `Doc::save` through a temporary file renamed over the plan (a new inode on every save), `restore_file` for rollbacks, `unlink`, `File::Copy::move`, and stray writers outside the document layer (`AAPP::Config::plan_set_status`, `AAPP::Tests::plan_write`).
+
+**Goal:** one gatekeeper, the lock broker, that leases a file to one command from its first write to its commit; plan files written in place, so a file keeps its identity (device and inode) through every save, rename and move; five write operations in `AAPP::Plan`, the only code that writes a plan file; one lock wait for the whole kit. Reads never lock. The ledger domain uses the same broker in group P-166 (#251 closes with P-171).
 
 ---
 
 ## 2. Technical Blueprint
 
-### 2.1 The central function
-`AAPP::Paths::with_lock($domain, $code)`: takes the named lock `<domain>` through the existing engine (`lock_acquire`: a directory with the holder's PID in the git common dir, stale holders taken over), runs `$code`, releases it, also when `$code` dies or the process is interrupted. Rules:
-- **One domain per operation:** taking a second domain inside `$code` is refused as a bug (`die "AAPP: …"`), so no deadlock can arise.
-- **Re-entrant in its own domain:** a nested `with_lock` on the same domain in the same process runs at once.
-- **Wait:** `aapp.lockWait` seconds (default 60 in `AAPP::Constants`, configurable per project), with the engine's waiting notices; at the limit the operation refuses, naming the holder's PID and command (the lock file records the command line).
+### 2.1 The lock broker (`AAPP::LockBroker`, a new module)
+A gatekeeper and nothing else. It does not read or write the files it guards, and it knows nothing of plans, `aapp` or git: it uses core Perl only (`Fcntl`, `Time::HiRes`, `POSIX`), so the module can be copied into any other repository. It manages one thing, its lock lists.
 
-### 2.2 The `plans` domain: write = operation on a fresh read
-- `AAPP::Doc::Plan->plan_edit($file, $code)`: under `with_lock('plans', …)` reads the plan fresh, hands the document to `$code`, saves it when `$code` returns OK, discards it otherwise. `$code` re-checks any precondition it depends on against the fresh document and returns a refusal when it no longer holds.
-- Every write of a plan document goes through `plan_edit` (or `AAPP::Doc::move` under the same lock for a rename or archive move). A verb may read a plan any time without a lock; it never saves a copy it read earlier.
-- `save` of a plan document outside `plan_edit` is refused (`die "AAPP: …"`): the lock cannot be forgotten.
+- **Lock lists, one per domain.** A domain is a plain text file the caller names, under one folder the caller passes. The kit uses `<git common dir>/aapp-locker/plans` (P-180) and `<git common dir>/aapp-locker/ledgers` (P-166). One line per locked file:
+  `<dev>:<ino> · <token> · <size> · <mtime> · <pid> · <started> · <acquired> · <folder> · <command>`
+  - **The identity comes first; it is the one key.** Every operation finds its line the same way: a prefix test on each line (`index($line, "$dev:$ino · ") == 0`), splitting only the line that matches. There is at most one line per identity (`lock` adds one only when none exists), so a lookup stops at the first match. One list per domain, rather than a file per lock, keeps periodic cleaning a single pass over one file.
+  - `<dev>:<ino>` is the file's identity, read from the file system (`stat`). It names the file itself, not its path: a rename or a move keeps it (§2.3), so the lock always applies to the actual file.
+  - `<token>` is a random unique string made when the lock is granted (not a hash of the file's content). The holder keeps it in memory.
+  - `<size>` and `<mtime>` are the file's byte size and modification time after the holder's last write (`Time::HiRes::stat`, sub-second mtime). They detect a write made outside the holder (§2.6).
+  - `<folder>` is the file's folder when last seen (informational: the identity is the key).
+  - `<pid>` and `<started>` (the holder process's start time) identify the holder (§2.5); `<acquired>` is when the lock was granted (epoch seconds); `<command>` names the holder in messages.
+- **The list's own guard.** Two processes must never edit one list at the same moment. The broker takes a short guard on the list (a directory `<list>.guard` made with `mkdir`, which only one process can create), reads or changes its lines, and removes the guard: microseconds, never during a write of a guarded file. This is the only global step, and it guards the list only.
+- **The interface:**
+  - `lock($list, $file, $wait)` → one of three answers:
+    1. **the token:** the file was free (no line, or a stale line, §2.5); a line is recorded and its token returned. The caller stores the token until it needs it.
+    2. **timed out:** another live holder kept the file for `$wait` seconds; the answer names its PID and command. While waiting the broker sleeps a short step and retries (growing steps, as the present lock engine does), printing a waiting notice.
+    3. **access denied:** the lock list cannot be opened or guarded, or the file cannot be `stat`-ed (missing, no permission), or the file system gives no inode (§2.8).
+  - `check($list, $file, $token)` → whether this token holds this file, and whether the file's present size and mtime are those recorded (§2.6).
+  - `stamp($list, $file, $token)` → records the file's present size and mtime (and folder) on the holder's line, after each of its writes.
+  - `status($list, $file)` → free, or locked with PID and command.
+  - `release($list, $identity, $token)` → removes the line of that identity when its token matches. It takes the identity (from the caller's lease table), not the file, so it works after the file was removed.
+  - Every operation but `release` takes the file and reads its identity with one `stat`; `release` takes the identity itself.
+- **Re-entrant in one process:** `lock` on a file whose line names this process (`$$`) returns the existing token at once. Child processes: §5 Question 1.
 
-### 2.3 Not in this plan
-- The ledgers (`ISSUES.md`, `000-issues-archive.md`, `issues_road_map.md`, `000-archive-ledger.md`, `000-aborted-ledger.md`, `plans_road_map.md`, `pickup.md`): their writes are spread until group P-166 gives them one owner; P-166's shared decisions take `with_lock` with one domain per ledger family.
+### 2.2 One lock wait (`aapp.lockWait`)
+- `DEFAULT_LOCK_WAIT` in `AAPP::Constants` becomes **60** seconds; `aapp.lockWait` sets it per project. One accessor (`AAPP::Paths::lock_wait`) reads it, and every lock of the kit uses it: the broker's waits, and the existing named locks of `AAPP::Paths::lock_acquire` (integration, stash, amend).
+- **Clean break:** `aapp.integrateWait`, `MIN_INTEGRATE_WAIT`, `MAX_INTEGRATE_WAIT` and `AAPP::Plan::integrate_wait` leave the kit; the refusal of `lock_acquire` names `aapp.lockWait`.
+- The process-alive test of `lock_acquire` counts a holder as alive when `kill(0, $pid)` succeeds or fails with `EPERM` (alive, another user); today `EPERM` reads as dead.
+
+### 2.3 Plan files keep their identity
+- **Save in place.** `AAPP::Doc::save` writes into the existing file: open it read-write, write the new text, cut it to the new length (`truncate`), close. The inode stays; no temporary file. The recorded hash (`_record_hash`) and `_saved` stay as they are.
+  - A crash in the middle leaves a broken file instead of the previous one. Under the lease that makes no difference: every write between lock and commit is uncommitted work, and recovery returns the file to the state before the lease (§2.5).
+- **Move by rename only.** `AAPP::Doc::move` renames (same inode). A move across file systems (`rename` fails with `EXDEV`) is refused, never copied. `File::Copy::move` of plan files leaves the kit (`AAPP::Runner::Release`).
+- **Known, accepted for now:** a read during the microseconds of an in-place write can see a half-written file. Reads do not lock. A later plan may add a write-start / write-done state to the lock line, so a reader waits out a write in progress.
+
+### 2.4 The lease and the five write operations (`AAPP::Plan`)
+A command leases a plan file at its first write and keeps it until its plans commit. Every write of a plan file goes through one of five operations in `AAPP::Plan`; nothing else writes a plan file.
+
+- **The process's leases:** `AAPP::Plan` keeps a table of this process's leases (identity → token, with the file's text when the lease began, the snapshot).
+- **`plan_edit($file, $code)`** (exists; gains the lease): lease the file (or reuse this process's token), `check`, read the plan fresh, hand the document to `$code`, save when `$code` returns true, `stamp`. `$code` re-checks any precondition it depends on against the fresh document and returns false (nothing written) when it no longer holds.
+- **`plan_create($file, $text)`:** create the file empty and exclusively (`sysopen` with `O_CREAT | O_EXCL`; an existing file refuses), lease it, write the text, `stamp`. When the lease is refused the empty file is removed. Its snapshot records that the file did not exist.
+- **`plan_move($from, $to)`:** lease, `check`, `AAPP::Doc::move` (rename; the identity and the lease go with the file), `stamp` (new folder).
+- **`plan_remove($file)`:** lease, `check`, remove the file. The lease stays until the commit records the removal.
+- **`plan_restore($file, $snapshot)`:** a rollback: lease, `check`, write the snapshot back in place (or remove the file when the snapshot says it did not exist), `stamp`.
+- **Only these write:** `AAPP::Doc::Plan::save` refuses (`die "AAPP: …"`) unless one of the five holds a lease on the file in this process. A plan file cannot be saved without its lock.
+- **The commit:** `AAPP::CommitEngine::plans_commit` checks every plan file among its paths:
+  - leased by this process: `check` (token, size, mtime) must pass;
+  - not leased (a hand edit committed with `aapp plan commit`): it leases the file first, so it waits while another command holds it, and commits the hand edit as found;
+  - held by another command: wait, then refuse (timed out).
+  After the commit it `release`s the leases of the committed files. A refused commit keeps them (the command's own rollback restores and releases).
+- **A command that ends without committing** (a refusal after writing, or a `die`): before the process exits (`END`), every lease it still holds is restored to its snapshot and released, so nothing of it is left for another command's commit.
+
+### 2.5 Stale leases
+A line is stale, and the next `lock` on its file recovers the file, removes the line and grants the lock, when:
+- **the holder is gone:** `kill(0, $pid)` fails, and not with `EPERM` (`EPERM` means alive, another user);
+- **the PID was reused:** a process with that PID lives, but its start time differs from `<started>`. The start time comes from the system: Linux `/proc/<pid>/stat` (field 22, clock ticks since boot), macOS and other BSDs `ps -o lstart= -p <pid>`. One function in the broker reads it; where it cannot be read, only the other two rules apply;
+- **the lease outlived the maximum age:** `time() - <acquired>` reaches `LOCK_MAX_AGE` (in `AAPP::Constants`, 3600 seconds, passed to the broker). A fallback for a hung holder; generous, so a live command (a `done` running its gate for minutes) is never taken over.
+
+**Recovery is from git:** a tracked file (`git ls-files --error-unmatch` in its worktree) is restored from its last commit (`git restore --staged --worktree`); an untracked one (made by `plan_create`, or the destination of a `plan_move`) is removed. The broker stays git-free: the caller passes the recovery as a code reference, and `AAPP::Plan` gives one that does the above. A later plan may decide from the command's lifecycle in the log instead, once the telemetry records it reliably.
+
+### 2.6 Writes outside the lease
+A write made by anything else (an editor, `sed`, git) changes the file's size or mtime. `check` compares both with the line's values, recorded by `stamp` after the holder's own last write; a difference refuses the holder's next write or commit, naming the file. A hand edit that keeps both size and the same sub-second mtime is not detected (accepted as rare).
+
+### 2.7 Every writer moves to the five operations
+| Operation | Writers today |
+| :--- | :--- |
+| edit | `AAPP::Config::plan_set_status`; `AAPP::Review` (2); `AAPP::Issue` (`Issue.pm:2685`); `AAPP::Runner::Plan::Tdd`; `AAPP::Hooks::PostRewrite`; `AAPP::GroupDocs::group_docs_stamp`; `AAPP::Plan` (`plan_edit`, the amendments-ledger save `Plan.pm:818`); `AAPP::Runner::Plan::Amend` (`_set_line`); `AAPP::Runner::Offline` (`Offline.pm:411`) |
+| create | `AAPP::MiniPlan` (`MiniPlan.pm:149`); `AAPP::Runner::Offline` (`Offline.pm:381`); `AAPP::Plan` (the draft render, `Plan.pm:458`); `AAPP::Tests::plan_write` |
+| move | `AAPP::Runner::Plan::Rename`; `AAPP::Runner::Plan::Abort` (`Abort.pm:305`); `AAPP::Runner::Offline` (`Offline.pm:411`); `AAPP::Runner::Release` (`File::Copy::move`) |
+| remove | `AAPP::MiniPlan` (2); `AAPP::Plan` (`drop_land_now`, the restore undo `Plan.pm:2955`); `AAPP::Runner::Plan::Amend` (`_rollback`); `AAPP::Runner::Plan::Draft` (`Draft.pm:277`); `AAPP::Runner::Plan::Done` (`Done.pm:279`); `AAPP::Runner::Plan::Abort` (`Abort.pm:222`) |
+| restore | `AAPP::Runner::Plan::Start` (`Start.pm:129`); `AAPP::Runner::Plan::Done` (`Done.pm:280`); `AAPP::Runner::Plan::Abort` (`Abort.pm:223`); `AAPP::Plan` (`Plan.pm:1743`, `Plan.pm:2956`); `AAPP::Runner::Plan::Amend` (`decision`'s `$edited->save()`, 2) |
+
+`AAPP::Tests::plan_change` already goes through `plan_edit`; `plan_write` moves to `plan_create` (or `plan_edit` for an existing file). `AAPP::Tests::doc_write` (`Tests.pm:1576`) writes ledgers and other documents, not plan files: it is P-166's.
+
+### 2.8 Platforms
+The identity needs an inode. Where the file system gives none (Perl's `stat` returns inode 0, as on Windows), `lock` answers access denied. Windows is unsupported for the broker, listed on `docs/reference/19-platform-verification.md`; no path-based fallback.
+
+### 2.9 Not in this plan
+- The ledgers (`ISSUES.md`, `000-issues-archive.md`, `issues_road_map.md`, `000-archive-ledger.md`, `000-aborted-ledger.md`, `plans_road_map.md`, `pickup.md`): group P-166 gives them one owner and the `ledgers` domain of this broker.
+- The existing named locks of `AAPP::Paths::lock_acquire` (integration, stash, `amend/<plan>`) stay; they only take the one wait (§2.2) and the `EPERM` fix.
+- The write-start / write-done state for readers (§2.3).
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break`
+- **Compatibility Mode**: `Clean Break` (`aapp.integrateWait` and its limits leave the kit; plan files are written only through the five operations)
 - **Fallback Inventory**: `None (Clean Break)`
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 
-### Phase 1: The lock function
-- [ ] Task 1.1: `AAPP::Paths::with_lock`; the lock file records the holder's command; `aapp.lockWait` and `DEFAULT_LOCK_WAIT_SECONDS` (60) in `AAPP::Constants`.
+### Phase 1: The lock broker (`AAPP::LockBroker`)
+- [ ] Task 1.1: The module with core Perl only; the line format of §2.1, identity first (parse and render, one function each); one lookup function by identity prefix, used by every operation.
+- [ ] Task 1.2: The list guard (`<list>.guard` by `mkdir`), taken and removed around every read or change of a list.
+- [ ] Task 1.3: `lock`: identity by `stat` (inode 0 or `stat` failing → access denied), a free file recorded with a new random token, size and mtime (`Time::HiRes::stat`), PID and command.
+- [ ] Task 1.4: `lock` waiting: short growing steps, a waiting notice, timed out at `$wait` naming the holder's PID and command.
+- [ ] Task 1.5: `lock` re-entrant for a line of this process (`$$`): the existing token.
+- [ ] Task 1.6: The holder's start time (`/proc/<pid>/stat`, else `ps -o lstart=`), recorded as `<started>` with `<acquired>` at `lock`.
+- [ ] Task 1.7: Staleness (§2.5): gone (`kill 0` fails, not `EPERM`), PID reused (start time differs), or older than the maximum age passed in; a stale line runs the caller's recovery code, goes, and the lock is granted.
+- [ ] Task 1.8: `check` (token, size, mtime), `stamp`, `status`, `release` by identity and token.
+- [ ] Task 1.9: Access denied when the list cannot be opened or guarded.
 
-### Phase 2: Plan documents
-- [ ] Task 2.1: `AAPP::Doc::Plan->plan_edit` and the move under the lock; `save` of a plan document refuses outside it.
-- [ ] Task 2.2: Every caller that saves a plan document (`->save()` in `AAPP::Plan`, `AAPP::Issue`, `AAPP::MiniPlan`, `AAPP::Review`, `AAPP::GroupDocs`, `AAPP::Runner::Offline`, `AAPP::Runner::Plan::Tdd`, `AAPP::Runner::Plan::Amend`, `AAPP::Hooks::PostRewrite`) moves to `plan_edit`, its preconditions re-checked inside.
+### Phase 2: One lock wait
+- [ ] Task 2.1: `DEFAULT_LOCK_WAIT` 60 and `LOCK_MAX_AGE` 3600 in `AAPP::Constants`; `MIN_INTEGRATE_WAIT`, `MAX_INTEGRATE_WAIT` removed.
+- [ ] Task 2.2: `AAPP::Paths::lock_wait` reads `aapp.lockWait` (a non-negative integer, else the default); `lock_acquire` takes it when no limit is given and names `aapp.lockWait` in its refusal.
+- [ ] Task 2.3: `AAPP::Plan::integrate_wait` removed; its callers (`AAPP::Plan`, `AAPP::Adoption`, `AAPP::MiniPlan`) and `AAPP::Rebase`'s stash lock use `lock_wait`.
+- [ ] Task 2.4: `lock_acquire` and `lock_held` count `EPERM` as alive.
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Tests: a second process waits and refuses at the limit naming the holder; reads never wait; two writers of one plan both land (no lost change); a precondition gone stale refuses inside `plan_edit`; a second domain inside `with_lock` dies; same-domain nesting runs; a stale lock is taken over; `save` outside `plan_edit` dies.
-- [ ] Task 3.2: `docs/reference/03-configuration-matrix.md` (`aapp.lockWait`); `ARCHITECTURE.md` (the named locks, the write rule); `.agents/CODEMAP.md` (`with_lock`, `plan_edit`). P-166 §2 already holds the ledger decision.
-- [ ] Task 3.3: `./aapp test strict quiet` passes.
-- [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 3: Plan files keep their identity
+- [ ] Task 3.1: `AAPP::Doc::save` writes in place (open read-write, write, `truncate`, close); no temporary file.
+- [ ] Task 3.2: `AAPP::Doc::move` refuses a move across file systems (`EXDEV`), never copies.
+- [ ] Task 3.3: `AAPP::Runner::Release` moves plan files through `plan_move`, not `File::Copy::move`.
+
+### Phase 4: The lease and the five operations (`AAPP::Plan`)
+- [ ] Task 4.1: The process's lease table (identity → token, snapshot) and the `plans` list path (`<git common dir>/aapp-locker/plans`).
+- [ ] Task 4.2: The recovery code passed to the broker: `git restore --staged --worktree` for a tracked file, removal for an untracked one (§2.5).
+- [ ] Task 4.3: `plan_edit` leases, checks, edits on a fresh read, saves, stamps.
+- [ ] Task 4.4: `plan_create` (exclusive create, lease, write, stamp; the empty file removed when refused).
+- [ ] Task 4.5: `plan_move` on `AAPP::Doc::move`.
+- [ ] Task 4.6: `plan_remove`.
+- [ ] Task 4.7: `plan_restore` (snapshot back in place, or removal for a file that did not exist).
+- [ ] Task 4.8: `AAPP::Doc::Plan::save` refuses outside a lease of this process.
+- [ ] Task 4.9: `END`: leases still held are restored to their snapshots and released.
+
+### Phase 5: The commit releases
+- [ ] Task 5.1: `plans_commit` checks the leases of its plan files; leases a file it does not hold (a hand edit); refuses after the wait for a file another command holds.
+- [ ] Task 5.2: `plans_commit` releases the committed files' leases after the commit; a refused commit keeps them.
+
+### Phase 6: Every writer through the five operations (§2.7)
+- [ ] Task 6.1: `AAPP::Config::plan_set_status` → `plan_edit`.
+- [ ] Task 6.2: `AAPP::Review` (both saves) → `plan_edit`.
+- [ ] Task 6.3: `AAPP::Issue` (`Issue.pm:2685`) → `plan_edit`.
+- [ ] Task 6.4: `AAPP::Runner::Plan::Tdd` → `plan_edit`.
+- [ ] Task 6.5: `AAPP::Hooks::PostRewrite` → `plan_edit`.
+- [ ] Task 6.6: `AAPP::GroupDocs::group_docs_stamp` → `plan_edit`.
+- [ ] Task 6.7: `AAPP::Plan`: the amendments-ledger save (`Plan.pm:818`) → `plan_edit`; the draft render (`Plan.pm:458`) → `plan_create`; `drop_land_now` and the restore undo → `plan_remove`; the rollbacks (`Plan.pm:1743`, `Plan.pm:2956`) → `plan_restore`.
+- [ ] Task 6.8: `AAPP::Runner::Plan::Amend`: `_set_line` → `plan_edit`; `_rollback` → `plan_remove`; `decision`'s restores → `plan_restore`.
+- [ ] Task 6.9: `AAPP::Runner::Offline`: the create → `plan_create`; the rename → `plan_edit` + `plan_move`.
+- [ ] Task 6.10: `AAPP::MiniPlan`: the create → `plan_create`; both removals → `plan_remove`.
+- [ ] Task 6.11: `AAPP::Runner::Plan::Rename` and `AAPP::Runner::Plan::Abort` (the move) → `plan_move`.
+- [ ] Task 6.12: `AAPP::Runner::Plan::Draft`, `AAPP::Runner::Plan::Done`, `AAPP::Runner::Plan::Abort` (removals) → `plan_remove`.
+- [ ] Task 6.13: `AAPP::Runner::Plan::Start`, `AAPP::Runner::Plan::Done`, `AAPP::Runner::Plan::Abort` (rollbacks) → `plan_restore`.
+- [ ] Task 6.14: `AAPP::Tests::plan_write` → `plan_create` / `plan_edit`.
+- [ ] Task 6.15: A grep of `lib/` finds no other writer of a plan file (`->save()` on a plan document, `restore_file`, `unlink`, `rename`, `File::Copy` on `current/`, `done/`, `aborted/` paths); `restore_file` is removed if it has no caller left.
+
+### Phase 7: Verification & Documentation
+- [ ] Task 7.1: `t/core/lock_broker.t`: a free file is granted a token; a second process waits and times out naming the holder; a released file is granted again; the same process gets its own token back; a dead holder's line, a line whose PID lives with another start time, and a line older than the maximum age are each recovered (the recovery code called) and granted; a live holder within the age is not; `check` refuses a wrong token and a changed size or mtime; `release` by identity after the file was removed, and refused with a wrong token; a lookup finds a file's line among many by its identity prefix; inode 0 or a missing file → access denied; two processes changing the list at once both land (the guard).
+- [ ] Task 7.2: `t/core/doc.t`: a save keeps the inode; a move keeps the inode; a move across file systems refuses (where the test can make one; otherwise the `EXDEV` path through a stub).
+- [ ] Task 7.3: `t/core/doc_plan.t`: `save` outside a lease dies; `plan_edit` with a stale precondition writes nothing.
+- [ ] Task 7.4: `t/core/paths.t`: `aapp.lockWait` read by `lock_wait`; `lock_acquire`'s refusal names it; an `EPERM` holder counts as alive.
+- [ ] Task 7.5: The lease end to end (`t/core/doc_plan.t`): two writers of one plan, the second waits for the first's commit and both land in separate commits; a hand edit committed with `aapp plan commit` while another command holds the file waits; a write after a hand edit inside the lease refuses; a command that dies after writing leaves the file as it was (`END`); a killed holder's tracked file is restored from git and its created file removed by the next locker.
+- [ ] Task 7.6: Contract lines: `lib/docs/core/lock_broker.md` (new), `lib/docs/core/doc.md`, `lib/docs/core/doc_plan.md`, `lib/docs/core/paths.md`.
+- [ ] Task 7.7: `docs/reference/03-configuration-matrix.md` and `docs/reference/10-integration-and-rebase.md`: `aapp.lockWait` replaces `aapp.integrateWait`.
+- [ ] Task 7.8: `docs/reference/19-platform-verification.md`: the broker needs inodes; Windows unsupported for it.
+- [ ] Task 7.9: `ARCHITECTURE.md` (the broker, the lease, the five operations, in-place saves); `.agents/CODEMAP.md` (`AAPP::LockBroker`, the five operations, `lock_wait`).
+- [ ] Task 7.10: `./aapp test strict quiet` passes.
+- [ ] Task 7.11: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -85,44 +209,64 @@ Two verbs writing the same file in `.plans` at once can lose a change: each read
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `lib/AAPP/Paths.pm` -> `with_lock`; the holder's command in the lock file.
-- [ ] `lib/AAPP/Constants.pm` -> `DEFAULT_LOCK_WAIT_SECONDS`.
-- [ ] `lib/AAPP/Doc.pm` -> `save` of a plan document refuses outside an edit; `move` under the lock.
-- [ ] `lib/AAPP/Doc/Plan.pm` -> `plan_edit`.
-- [ ] `lib/AAPP/Plan.pm` -> Saves through `plan_edit`.
-- [ ] `lib/AAPP/Issue.pm` -> Saves through `plan_edit`.
-- [ ] `lib/AAPP/MiniPlan.pm` -> Saves through `plan_edit`.
+- [ ] NEW FILE `lib/AAPP/LockBroker.pm` -> The lock broker (§2.1).
+- [ ] `lib/AAPP/Constants.pm` -> `DEFAULT_LOCK_WAIT` 60; the integrate limits removed.
+- [ ] `lib/AAPP/Paths.pm` -> `lock_wait`; `lock_acquire` names `aapp.lockWait`; `EPERM` alive.
+- [ ] `lib/AAPP/Doc.pm` -> In-place `save`; `move` by rename only.
+- [ ] `lib/AAPP/Doc/Plan.pm` -> `save` refuses outside a lease.
+- [ ] `lib/AAPP/Plan.pm` -> The lease table and the five operations; its own writers; `integrate_wait` removed.
+- [ ] `lib/AAPP/CommitEngine.pm` -> The commit checks and releases leases.
+- [ ] `lib/AAPP/Config.pm` -> `plan_set_status` through `plan_edit`.
+- [ ] `lib/AAPP/Issue.pm` -> Its plan save through `plan_edit`.
+- [ ] `lib/AAPP/MiniPlan.pm` -> Create and remove through the operations; `lock_wait`.
 - [ ] `lib/AAPP/Review.pm` -> Saves through `plan_edit`.
-- [ ] `lib/AAPP/GroupDocs.pm` -> Saves through `plan_edit`.
-- [ ] `lib/AAPP/Runner/Offline.pm` -> Saves through `plan_edit`.
-- [ ] `lib/AAPP/Runner/Plan/Tdd.pm` -> Saves through `plan_edit`.
-- [ ] `lib/AAPP/Runner/Plan/Amend.pm` -> Saves through `plan_edit`.
-- [ ] `lib/AAPP/Hooks/PostRewrite.pm` -> Saves through `plan_edit`.
-- [ ] `lib/docs/core/paths.md` -> `with_lock` contract lines.
-- [ ] `lib/docs/core/doc_plan.md` -> `plan_edit` contract lines.
-- [ ] `t/core/paths.t` -> Lock cases.
-- [ ] `t/core/doc_plan.t` -> `plan_edit` cases.
+- [ ] `lib/AAPP/GroupDocs.pm` -> `group_docs_stamp` through `plan_edit`.
+- [ ] `lib/AAPP/Adoption.pm` -> `lock_wait`.
+- [ ] `lib/AAPP/Rebase.pm` -> `lock_wait`.
+- [ ] `lib/AAPP/Hooks/PostRewrite.pm` -> Save through `plan_edit`.
+- [ ] `lib/AAPP/Runner/Offline.pm` -> Create, edit and move through the operations.
+- [ ] `lib/AAPP/Runner/Release.pm` -> Moves through `plan_move`.
+- [ ] `lib/AAPP/Runner/Plan/Tdd.pm` -> Save through `plan_edit`.
+- [ ] `lib/AAPP/Runner/Plan/Amend.pm` -> Edit, remove and restore through the operations.
+- [ ] `lib/AAPP/Runner/Plan/Start.pm` -> Rollback through `plan_restore`.
+- [ ] `lib/AAPP/Runner/Plan/Done.pm` -> Remove and rollback through the operations.
+- [ ] `lib/AAPP/Runner/Plan/Abort.pm` -> Move, remove and rollback through the operations.
+- [ ] `lib/AAPP/Runner/Plan/Rename.pm` -> Move through `plan_move`.
+- [ ] `lib/AAPP/Runner/Plan/Draft.pm` -> Remove through `plan_remove`.
+- [ ] `lib/AAPP/Tests.pm` -> `plan_write` through the operations.
+- [ ] NEW FILE `lib/docs/core/lock_broker.md` -> The broker's contract lines.
+- [ ] NEW FILE `t/core/lock_broker.t` -> The broker's cases.
+- [ ] `lib/docs/core/doc.md` -> In-place save and move contract lines.
+- [ ] `t/core/doc.t` -> Inode cases.
+- [ ] `lib/docs/core/doc_plan.md` -> Lease and operation contract lines.
+- [ ] `t/core/doc_plan.t` -> Lease and operation cases.
+- [ ] `lib/docs/core/paths.md` -> `lock_wait` contract lines.
+- [ ] `t/core/paths.t` -> `lock_wait` and `EPERM` cases.
 - [ ] `docs/reference/03-configuration-matrix.md` -> `aapp.lockWait`.
-- [ ] `ARCHITECTURE.md` -> The named locks and the write rule.
-- [ ] `.agents/CODEMAP.md` -> `with_lock`, `plan_edit`.
+- [ ] `docs/reference/10-integration-and-rebase.md` -> `aapp.lockWait`.
+- [ ] `docs/reference/19-platform-verification.md` -> Windows unsupported for the broker.
+- [ ] `ARCHITECTURE.md` -> The broker, the lease, the operations.
+- [ ] `.agents/CODEMAP.md` -> `AAPP::LockBroker`, the operations, `lock_wait`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `lib/AAPP/CommitEngine.pm` -> `plans_commit` keeps staging only its paths.
+- [ ] `lib/AAPP/State.pm` -> Reads only; reads never lock.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-*(None — design is fully specified)*
+* [ ] **Question 1 (child processes):** a lease is re-entrant for its own process (`$$`); a child `aapp` process has another PID and would wait on its parent's lease until timed out. The kit's own code starts `aapp` as a subprocess in four places: `AAPP::HookDispatcher` (`HookDispatcher.pm:648`), group `done`'s docs commit (`Plan.pm:2142`, `aapp commit`), `aapp issue hotfix … plan` (`Hotfix.pm:212`, `aapp draft`), `aapp issue abort` (`Issue/Abort.pm:74`, `aapp plan abort`); hook handlers may call `aapp` too. Options: these become in-process calls (no subprocess in a standard task), or the parent hands its tokens to the child (for example `AAPP_LOCK_TOKENS`). Open until those places are reviewed.
+* [x] **Question 2 (a live PID that is no longer the holder, or a hung holder):** the holder is identified by PID and process start time; a generous maximum lease age (`LOCK_MAX_AGE`) is the fallback (§2.5). Decided 2026-11-20.
+* [x] **Question 3 (recovery of a dead holder's file):** from git: restored when tracked, removed when not (§2.5); recovery from the command's lifecycle in the log is later work, once the telemetry records it reliably. Decided 2026-11-20.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
 * **2026-11-19:** Drafted from aborted P-178: the plans domain only; the ledger domains follow in P-166 (#251 with P-171).
+* **2026-11-20:** Redesigned: a standalone lock broker; a lease from first write to commit; in-place saves keep the inode; five write operations; one lock wait `aapp.lockWait`; Q2 (PID and start time, maximum age fallback) and Q3 (recovery from git) decided; Q1 open.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
      `pre-done` gate can refuse a plan with open findings or unticked fixes. -->
-
