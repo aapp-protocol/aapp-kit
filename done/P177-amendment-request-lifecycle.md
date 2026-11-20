@@ -5,11 +5,11 @@
 * **Changelog:** Fixed: done and abort close heading requests; a requester withdraws its own unused request; one open file request per requester
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Also Closes:** #244, #187
 * **Base:** `9a29301f` (develop)
 * **Worktree:** .workspace/P177 (plan/P177-amendment-request-lifecycle)
-* **Commits:** `a0de2abf`
+* **Commits:** `43660c2d`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -102,12 +102,14 @@ P-153 moves the group words of `plan amend` to `aapp group`. P-177 comes first a
 - [ ] `t/verb/plan/amend.t` -> `withdraw`, the duplicate refusal, the #187 case.
 - [ ] `lib/docs/verbs/plan.md` -> `withdraw`, refusal, states, test names.
 - [ ] `CHEATSHEET.md` -> `plan amend … withdraw`.
+- [x] `t/actions/E6.pm` -> R1 (by P-177)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/State.pm` -> `request_holders` keeps skipping the requester's own claims; the duplicate check lives in `request`.
 
 ### Amendments
-- **R1** 2026-11-20 · P-177 · `t/actions/E6.pm` · heading requests at done (A106) and abort (A122): done.t and abort.t read E6 action snapshots only — committed
+- **R1** 2026-11-20 · P-177 · `t/actions/E6.pm` · heading requests at done (A106) and abort (A122): done.t and abort.t read E6 action snapshots only — closed · landed `43660c2d`
+- R1 2026-11-20 · `t/actions/E6.pm` · heading requests at done (A106) and abort (A122): done.t and abort.t read E6 action snapshots only (by P-177, landed `43660c2d`)
 
 ---
 
@@ -120,6 +122,7 @@ P-153 moves the group words of `plan amend` to `aapp group`. P-177 comes first a
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-20:** Plan implementation completed and archived to done/.
 * **2026-11-20:** Plan activated into ⚡ In Development via start.
 * **2026-11-20:** Plan locked and frozen into 🔷 Frozen via freeze.
 *Tracks how the plan evolved across sessions.*
