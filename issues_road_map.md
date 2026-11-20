@@ -13,4 +13,5 @@
 ## 📋 Queued
 ### 🔺 Urgent
 ### Normal
+- [ ] #254 -> buffer save-to-.prev-then-clear is written three times: release_buffer, write_active_buffer (Plan.pm) and Active::clear; the last two should reuse release_buffer (queued 2026-11-20)
 ### Low
