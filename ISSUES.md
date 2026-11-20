@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #254 | `Low` | `CORE` | 2026-11-20 | `lib/AAPP/Plan.pm`, `lib/AAPP/Runner/Plan/Active.pm` | buffer save-to-.prev-then-clear is written three times: release_buffer, write_active_buffer (Plan.pm) and Active::clear; the last two should reuse release_buffer |  | 🟡 `Incubated` |  |
 | #253 | `Low` | `DOCS` | 2026-11-20 | `docs/reference/16-group-amendments.md` | 16-group-amendments.md still uses 'aapp refine <amend-id>' and the removed amendments member; its commands and roles predate plan amend group |  | 🟡 `Incubated` |  |
 | #252 | `Medium` | `CORE` | 2026-11-19 | `lib/AAPP/Runner/Plan/Rebase.pm`, `lib/AAPP/Plan.pm` | aapp plan rebase moves a plan's branch onto its parent's tip but leaves the Base's old SHA, so the Base..branch ranges of done (request trailers, candidate commits) also hold the parent's newer commits |  | 🟡 `Incubated` |  |
 | #251 | `Medium` | `CORE` | 2026-11-19 | `lib/AAPP/CommitEngine.pm` | no lock serialises verbs writing in .plans: a draft during a long done can rewrite ISSUES.md, the archive ledger, plans_road_map.md or pickup.md from a stale read and lose the other's change | [P-178](aborted/P178-plans-write-lock.md) | 🟡 `Incubated` |  |
