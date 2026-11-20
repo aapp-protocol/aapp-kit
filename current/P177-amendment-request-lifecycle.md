@@ -70,20 +70,20 @@ P-153 moves the group words of `plan amend` to `aapp group`. P-177 comes first a
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Closing at `done` and `abort` (#243)
-- [ ] Task 1.1: `close_requests` closes heading requests; `Done.pm` reports both kinds.
+- [x] Task 1.1: `close_requests` closes heading requests; `Done.pm` reports both kinds.
 
 ### Phase 2: `withdraw` and one request per file (#244)
-- [ ] Task 2.1: `withdraw <n> "<why>"` in `AAPP::Runner::Plan::Amend` (`%WORDS`, `%run`, usage), with the governance gate (`_verify`) as `refuse` has.
-- [ ] Task 2.2: `request` refuses a second open file request of the same requester for the same path.
+- [x] Task 2.1: `withdraw <n> "<why>"` in `AAPP::Runner::Plan::Amend` (`%WORDS`, `%run`, usage), with the governance gate (`_verify`) as `refuse` has.
+- [x] Task 2.2: `request` refuses a second open file request of the same requester for the same path.
 
 ### Phase 3: A decision that changes nothing (#187)
-- [ ] Task 3.1: `decision`'s change-less refusal names `withdraw <n> "<why>"`.
+- [x] Task 3.1: `decision`'s change-less refusal names `withdraw <n> "<why>"`.
 
 ### Phase 4: Verification & Documentation
-- [ ] Task 4.1: Tests: heading request closed at `done` (approved → unused, pending → withdrawn) and at `abort`; `withdraw` of a pending, an approved, a `land now` request; withdrawal of a committed one refused; a second request for a held file refused; the #187 case.
-- [ ] Task 4.2: `lib/docs/verbs/plan.md`: `withdraw`, the refusal, the states; `docs/reference/16-group-amendments.md`; `CHEATSHEET.md`.
-- [ ] Task 4.3: `./aapp test strict quiet` passes.
-- [ ] Task 4.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 4.1: Tests: heading request closed at `done` (approved → unused, pending → withdrawn) and at `abort`; `withdraw` of a pending, an approved, a `land now` request; withdrawal of a committed one refused; a second request for a held file refused; the #187 case.
+- [x] Task 4.2: `lib/docs/verbs/plan.md`: `withdraw`, the refusal, the states; `docs/reference/16-group-amendments.md`; `CHEATSHEET.md`.
+- [x] Task 4.3: `./aapp test strict quiet` passes.
+- [x] Task 4.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
