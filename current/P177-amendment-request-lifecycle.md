@@ -5,7 +5,7 @@
 * **Changelog:** Fixed: done and abort close heading requests; a requester withdraws its own unused request; one open file request per requester
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Also Closes:** #244, #187
 * **Base:** none
 * **Commits:** none
@@ -116,6 +116,7 @@ P-153 moves the group words of `plan amend` to `aapp group`. P-177 comes first a
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-20:** Plan locked and frozen into 🔷 Frozen via freeze.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-19:** Drafted for #243 with #244, #187 from the P-111 done run; Q1, Q2 open.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
