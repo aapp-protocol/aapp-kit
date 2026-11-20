@@ -6,8 +6,8 @@ Append-only historical ledger of verified and resolved issues.
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | #173 | `Medium` | `CLI` | 2026-10-19 | 2026-10-19 | `9319ea3` | aapp release reads a done plan's Plan ID and Commits header through parse_plan_field/parse_plan_commits, ignoring example lines in the plan body (#173) |  |
 | #172 | `Medium` | `DOCS` | 2026-10-19 | 2026-10-19 | `156739a` | [P-110](P110-docs-reference-renumber.md) - Docs Reference Renumber & Modular Adoption Links |  |
-| #58 | `Low` | `CLI` | 2026-09-10 | 2026-10-19 | `38ac2b4` | [P-59](P59-kit-release-hook.md) - Kit Release Lifecycle Hook & Version Synchronizer |  |
-| #63 | `Medium` | `TEST` | 2026-09-10 | 2026-10-19 | `e55c552` | [P-38](P38-milestone-release-bundling-and-tag-ledgers.md) - Milestone Release Bundling, Tag Ledgers & Hook-Based Versioning |  |
+| #58 | `Low` | `CLI` | 2026-09-10 | 2026-10-19 | `75785ef` | [P-59](P59-kit-release-hook.md) - Kit Release Lifecycle Hook & Version Synchronizer |  |
+| #63 | `Medium` | `TEST` | 2026-09-10 | 2026-10-19 | `65959e4` | [P-38](P38-milestone-release-bundling-and-tag-ledgers.md) - Milestone Release Bundling, Tag Ledgers & Hook-Based Versioning |  |
 | #170 | `Low` | `CLI` | 2026-10-18 | 2026-10-18 | `cebc887` | add upstream tracking telemetry (ahead/behind vs remote) to status briefing |  |
 | #171 | `Low` | `DOCS` | 2026-10-18 | 2026-10-18 | `447d988` | document pushing worktrees to a dedicated separate remote repository in MANUAL.md |  |
 | #168 | `Low` | `DOCS` | 2026-10-18 | 2026-10-18 | `a2cf561` | docs and help name none as the default attribution mode and lax as the recommended mode when opting in; help examples use aapp ai <mode> |  |
@@ -41,7 +41,7 @@ Append-only historical ledger of verified and resolved issues.
 | #148 | `High` | `CORE` | 2026-10-13 | 2026-10-13 | `3251ca5` | `ledger_set_archive_commit` corrects the commit an archived issue row names; unblocks P-84 |  |
 | #145 | `Low` | `DOCS` | 2026-10-13 | 2026-10-13 | `13f174f` | `/aapp` and `/aapp-status` show the output of `aapp status` unchanged, with remarks after it |  |
 | #144 | `Low` | `DOCS` | 2026-10-13 | 2026-10-13 | `5e1266a` | `/aapp` and `/aapp-status` report what `aapp status` printed, item by item, without dropping fields |  |
-| #120 | `Low` | `CLI` | 2026-10-11 | 2026-10-13 | `f9e1388` | [P-87](P87-rules-on-demand.md) - Rules On Demand |  |
+| #120 | `Low` | `CLI` | 2026-10-11 | 2026-10-13 | `ef38986` | [P-87](P87-rules-on-demand.md) - Rules On Demand |  |
 | #133 | `Low` | `CLI` | 2026-10-13 | 2026-10-13 | `6424d2f` | a fix's first commit, refused by a hook, can be retried with its `changelog` token |  |
 | #142 | `Medium` | `CORE` | 2026-10-13 | 2026-10-13 | `8024e43` | an issue closed on the tracker is closed here at once; a plan waiting on it resumes when the fix commit is in its branch |
 | #141 | `High` | `CORE` | 2026-10-13 | 2026-10-13 | `a69884d` | the agent CLI reference has a line for aapp offline; unblocks P-75 |

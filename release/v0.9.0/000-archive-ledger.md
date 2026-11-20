@@ -41,7 +41,7 @@ Verified, shipped, and archived architecture blueprints for milestone `v0.9.0`.
 | 2026-09-23 | `P-35` | [`P35-opt-in-failure-test-declaration.md`](plans/P35-opt-in-failure-test-declaration.md) | Protocol Enhancement (Opt-In Failure Testing) | `none` | Opt In Failure Test Declaration |
 | 2026-09-27 | `P-36` | [`P36-deprecate-drop-in-and-enforce-runtime-reachability.md`](plans/P36-deprecate-drop-in-and-enforce-runtime-reachability.md) | #83 | `none` | Deprecate Drop-In Distribution & Enforce CLI Runtime Reachability |
 | 2026-09-27 | `P-37` | [`P37-shared-hook-library.md`](plans/P37-shared-hook-library.md) | #82 | `none` | Shared Hook Library |
-| 2026-09-27 | `P-38` | [`P38-milestone-release-bundling-and-tag-ledgers.md`](plans/P38-milestone-release-bundling-and-tag-ledgers.md) | #63 | `0b2ce8f` | Milestone Release Bundling, Tag Ledgers & Hook-Based Versioning |
+| 2026-09-27 | `P-38` | [`P38-milestone-release-bundling-and-tag-ledgers.md`](plans/P38-milestone-release-bundling-and-tag-ledgers.md) | #63 | `65959e4` | Milestone Release Bundling, Tag Ledgers & Hook-Based Versioning |
 | 2026-09-27 | `P-39` | [`P39-plan-bound-commit-helper.md`](plans/P39-plan-bound-commit-helper.md) | #81 (with P-40) — also resolves the `done` verification-commit divergence in `lib/docs/verbs/done.md` | `6381f36` | Plan Bound Commit Helper |
 | 2026-09-28 | `P-40` | [`P40-attribution-policy-tiers.md`](plans/P40-attribution-policy-tiers.md) | #81 | `none` | Attribution Policy Tiers |
 | 2026-09-28 | `P-41` | [`P41-cli-first-universal-skills.md`](plans/P41-cli-first-universal-skills.md) | Protocol Enhancement (Universal Skills Realignment) | `6ab3b73` | CLI-First Universal Skills Alignment |
@@ -61,7 +61,7 @@ Verified, shipped, and archived architecture blueprints for milestone `v0.9.0`.
 | 2026-10-07 | `P-56` | [`P56-modular-cookbook-and-docs-architecture.md`](plans/P56-modular-cookbook-and-docs-architecture.md) | Milestone v1.1.0 (Documentation & Adopter UX Architecture) | `18beeb6` | Modular Cookbook And Docs Architecture |
 | 2026-10-07 | `P-57` | [`P57-modular-manual-specification.md`](plans/P57-modular-manual-specification.md) | Milestone v1.1.0 (Documentation & Technical Reference Architecture) | `b886b3c` | Modular Manual Specification |
 | 2026-10-07 | `P-58` | [`P58-issue-fixes-alongside-active-plans.md`](plans/P58-issue-fixes-alongside-active-plans.md) | None (follow-up to P-52, from its review) | `a7c00d9` | Issue Fixes Alongside Active Plans |
-| 2026-10-07 | `P-59` | [`P59-kit-release-hook.md`](plans/P59-kit-release-hook.md) | #58 | `38ac2b4` | Kit Release Lifecycle Hook & Version Synchronizer |
+| 2026-10-07 | `P-59` | [`P59-kit-release-hook.md`](plans/P59-kit-release-hook.md) | #58 | `75785ef` | Kit Release Lifecycle Hook & Version Synchronizer |
 | 2026-10-08 | `P-60` | [`P60-pre-done-test-gate.md`](plans/P60-pre-done-test-gate.md) | First release (reliability: a plan cannot close on red tests) | `3544167` | Pre Done Test Gate |
 | 2026-10-09 | `P-61` | [`P61-workspace-plan-worktrees.md`](plans/P61-workspace-plan-worktrees.md) | #112 | `0c0b004` | Workspace Plan Worktrees & Cross-Worktree Guard Resolution |
 | 2026-10-09 | `P-62` | [`P62-guard-buffer-and-workspace-fixtures.md`](plans/P62-guard-buffer-and-workspace-fixtures.md) | #114 | `0161bf7` | Guard Buffer And Workspace Fixtures |
@@ -82,13 +82,13 @@ Verified, shipped, and archived architecture blueprints for milestone `v0.9.0`.
 | 2026-10-12 | `P-78` | [`P78-issue-branch.md`](plans/P78-issue-branch.md) | none | `943b98b` | Issue Branch |
 | 2026-10-12 | `P-79` | [`P79-issue-id-grammar.md`](plans/P79-issue-id-grammar.md) | none | `5e2a281` | Issue Id Grammar |
 | 2026-10-12 | `P-80` | [`P80-issue-note-filter.md`](plans/P80-issue-note-filter.md) | none | `94d8987` | Issue Note Filter |
-| 2026-10-12 | `P-81` | [`P81-verb-tests-named-by-contracts.md`](plans/P81-verb-tests-named-by-contracts.md) | none | `3769fa3` | Verb Tests Named By Contracts |
+| 2026-10-12 | `P-81` | [`P81-verb-tests-named-by-contracts.md`](plans/P81-verb-tests-named-by-contracts.md) | none | `30a267a` | Verb Tests Named By Contracts |
 | 2026-10-12 | `P-82` | [`P82-issue-fix-safeguards.md`](plans/P82-issue-fix-safeguards.md) | none | `bf8f505` | Issue Fix Safeguards |
 | 2026-10-12 | `P-83` | [`P83-issue-branch-plugin.md`](plans/P83-issue-branch-plugin.md) | none | `04d2df9` | Issue Branch Plugin |
 | 2026-10-13 | `P-84` | [`P84-squash-on-the-plan-branch.md`](plans/P84-squash-on-the-plan-branch.md) | none | `4653b32` | Squash On The Plan Branch |
 | 2026-10-13 | `P-85` | [`P85-one-commit-per-fix.md`](plans/P85-one-commit-per-fix.md) | none | `85085a6` | One Commit Per Fix |
 | 2026-10-13 | `P-86` | [`P86-plan-closes-further-issues.md`](plans/P86-plan-closes-further-issues.md) | #122 | `6cf5dba` | Plan Closes Further Issues |
-| 2026-10-13 | `P-87` | [`P87-rules-on-demand.md`](plans/P87-rules-on-demand.md) | #120 | `4d7ee97` | Rules On Demand |
+| 2026-10-13 | `P-87` | [`P87-rules-on-demand.md`](plans/P87-rules-on-demand.md) | #120 | `ef38986` | Rules On Demand |
 | 2026-10-13 | `P-88` | [`P88-status-recent-and-bounded.md`](plans/P88-status-recent-and-bounded.md) | #147 | `2c165e6` | Status Recent And Bounded |
 | 2026-10-15 | `P-89` | [`P89-issue-work-queue.md`](plans/P89-issue-work-queue.md) | none | `f450ec8` | Issue Work Queue |
 | 2026-10-16 | `P-90` | [`P90-companion-worktree-bridge.md`](plans/P90-companion-worktree-bridge.md) | none | `9812ba3` | Companion Repository Bridge |
