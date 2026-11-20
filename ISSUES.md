@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #253 | `Low` | `DOCS` | 2026-11-20 | `docs/reference/16-group-amendments.md` | 16-group-amendments.md still uses 'aapp refine <amend-id>' and the removed amendments member; its commands and roles predate plan amend group |  | 🟡 `Incubated` |  |
 | #252 | `Medium` | `CORE` | 2026-11-19 | `lib/AAPP/Runner/Plan/Rebase.pm`, `lib/AAPP/Plan.pm` | aapp plan rebase moves a plan's branch onto its parent's tip but leaves the Base's old SHA, so the Base..branch ranges of done (request trailers, candidate commits) also hold the parent's newer commits |  | 🟡 `Incubated` |  |
 | #251 | `Medium` | `CORE` | 2026-11-19 | `lib/AAPP/CommitEngine.pm` | no lock serialises verbs writing in .plans: a draft during a long done can rewrite ISSUES.md, the archive ledger, plans_road_map.md or pickup.md from a stale read and lose the other's change | [P-178](aborted/P178-plans-write-lock.md) | 🟡 `Incubated` |  |
 | #248 | `Medium` | `CORE` | 2026-11-19 | `lib/AAPP/GroupDocs.pm` | group docs match sections by heading only: a group section with a renamed heading is stamped 'new' and appended at done, so the old section stays beside it in ARCHITECTURE.md or .agents/CODEMAP.md | [P-175](current/P175-group-docs-removals-and-overlap.md) | 🔵 `Planned` |  |
