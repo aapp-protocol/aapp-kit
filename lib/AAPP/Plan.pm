@@ -2739,19 +2739,14 @@ sub write_plan_field
 
 # Usage     : my $rc = write_active_buffer('#12', $buffer_file)
 # Purpose   : Binds a plan in a worktree's active-plan buffer; the value it held moves to '<buffer>.prev'.
-# Returns   : RETURN_OK, or RETURN_ERROR when the buffer cannot be written.
+# Returns   : RETURN_OK, or RETURN_ERROR when the buffer or '<buffer>.prev' cannot be written.
 sub write_active_buffer
 {
     my ( $id, $buf ) = @_;
     File::Path::make_path( File::Basename::dirname($buf), { error => \my $err } );
-    if ( open( my $in, '<', $buf ) ) {
-        my $cur = <$in> // '';
-        close($in);
-        $cur =~ s/\s//g;
-        if ( $cur ne '' && $cur ne $id && open( my $prev, '>', "$buf.prev" ) ) {
-            print {$prev} "$cur\n";
-            close($prev);
-        }
+    my $cur = buffer_value($buf);
+    if ( $cur ne '' && $cur ne $id && release_buffer($buf) != RETURN_OK ) {
+        return RETURN_ERROR;
     }
     open( my $out, '>', $buf ) or return RETURN_ERROR;
     print {$out} "$id\n";

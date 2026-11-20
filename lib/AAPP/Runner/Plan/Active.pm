@@ -92,8 +92,8 @@ sub swap
 }
 
 # Usage     : my $rc = clear($buffer, $prev)
-# Purpose   : Empties the buffer; its plan becomes the previous one.
-# Returns   : RETURN_OK.
+# Purpose   : Empties the buffer; its plan becomes the previous one (AAPP::Plan::release_buffer).
+# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line when '<buffer>.prev' cannot be written.
 sub clear
 {
     my ( $buf, $prev ) = @_;
@@ -102,8 +102,10 @@ sub clear
         return RETURN_OK;
     }
     my $cur = AAPP::Plan::buffer_value($buf);
-    _write( $prev, $cur ) if $cur ne '';
-    unlink($buf);
+    if ( AAPP::Plan::release_buffer($buf) != RETURN_OK ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Active Buffer] Could not write $prev: $!" );
+        return RETURN_FAIL;
+    }
     observe( 'clear', 'clear', 'none', $cur ne '' ? $cur : 'none', $cur );
     AAPP::Logger::print_msg( 'NOTICE', '🧹 [Active Buffer] Active plan buffer cleared. Reverted to auto-discovery mode.' );
     return RETURN_OK;
