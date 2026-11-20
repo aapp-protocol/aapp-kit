@@ -13,4 +13,5 @@
 ## 📋 Queued
 ### 🔺 Urgent
 ### Normal
+- [ ] #255 -> group done runs 'aapp commit' as a subprocess (system) for its docs commit instead of calling AAPP::Runner::Commit in-process (queued 2026-11-20)
 ### Low
