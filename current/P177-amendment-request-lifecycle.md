@@ -107,7 +107,7 @@ P-153 moves the group words of `plan amend` to `aapp group`. P-177 comes first a
 - [ ] `lib/AAPP/State.pm` -> `request_holders` keeps skipping the requester's own claims; the duplicate check lives in `request`.
 
 ### Amendments
-- **R1** 2026-11-20 · P-177 · `t/actions/E6.pm` · heading requests at done (A106) and abort (A122): done.t and abort.t read E6 action snapshots only — pending
+- **R1** 2026-11-20 · P-177 · `t/actions/E6.pm` · heading requests at done (A106) and abort (A122): done.t and abort.t read E6 action snapshots only — approved (Lorand Veres)
 
 ---
 
