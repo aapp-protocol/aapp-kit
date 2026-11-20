@@ -13,5 +13,4 @@
 ## 📋 Queued
 ### 🔺 Urgent
 ### Normal
-- [ ] #231 -> The development branch fallback (aapp.devBranch, origin HEAD, main, master) is written twice and differs: Plan's start accepts remote-tracking main/master, Issue::issue_dev_branch only local ones (queued 2026-11-20)
 ### Low
