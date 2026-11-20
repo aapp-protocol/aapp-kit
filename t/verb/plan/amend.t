@@ -198,6 +198,91 @@ sub test_amend_decision_stamps_its_section
     return 1;
 }
 
+sub test_amend_withdraw_requests
+{
+    my ($self) = @_;
+    seed_solo_and_group($self);
+    my $lf = '.plans/current/P10-group.md';
+    my $p2 = sub { my @args = @_; return $self->in_dir( '.workspace/P2', sub { return $self->verb_call( 'plan', 'amend', 'group', 'P-10', @args ); } ); };
+    my $ok = sub { my ( $r, $what ) = @_; $self->eq_or_die( $r->{exit}, 0, "$what: " . $r->{out} . $r->{err} ); };
+
+    $ok->( $p2->( 'request', 'fix shared', 'heading', 'Shared Decisions' ), 'heading request R1' );
+    $ok->( $p2->( 'withdraw', '1', 'not needed' ), 'the requester withdraws pending R1' );
+    $self->eq_or_die( request_state( $lf, 1 ), 'closed · withdrawn: not needed', 'R1 withdrawn with its why' );
+
+    $ok->( $p2->( 'request', 'need x', 'file', 'src/x.py' ), 'file request R2' );
+    $ok->( $self->verb_call( 'plan', 'amend', 'group', 'P-10', 'approve', '2' ), 'approve R2' );
+    my $other = $self->in_dir( '.workspace/P3', sub { return $self->verb_call( 'plan', 'amend', 'group', 'P-10', 'withdraw', '2', 'mine now' ); } );
+    $self->true_or_die( $other->{exit} != 0 && index( $other->{out} . $other->{err}, "P-2 withdraws it" ) >= 0, "another member cannot withdraw P-2's request", $other->{out} . $other->{err} );
+    $ok->( $p2->( 'withdraw', 'R2', 'done otherwise' ), 'the requester withdraws approved R2' );
+    $self->eq_or_die( request_state( $lf, 2 ), 'closed · withdrawn: done otherwise', 'R2 withdrawn' );
+
+    $ok->( $p2->( 'request', 'land it', 'file', 'src/land.py', 'land', 'now' ), 'land now request R3' );
+    $ok->( $self->verb_call( 'plan', 'amend', 'group', 'P-10', 'approve', '3', 'land', 'now' ), 'approve R3 land now' );
+    $self->true_or_die( -f '.plans/current/amend-P10-R3.md' && -d '.workspace/amend-P10-R3', 'R3 mini plan opened' );
+    $ok->( $p2->( 'withdraw', '3', 'not landing' ), 'withdraw R3' );
+    $self->true_or_die( !-e '.plans/current/amend-P10-R3.md' && !-e '.workspace/amend-P10-R3', 'its mini plan and worktree removed' );
+    $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'status', '--porcelain' )->{out}, '', 'all committed' );
+
+    $ok->( $p2->( 'request', 'need y', 'file', 'src/y.py' ), 'file request R4' );
+    $ok->( $self->verb_call( 'plan', 'amend', 'group', 'P-10', 'approve', '4' ), 'approve R4' );
+    my $commit = $self->in_dir(
+        '.workspace/P2',
+        sub {
+            File::Path::make_path('src');
+            AAPP::Tests::write_text( 'src/y.py', "y = 1\n" );
+            $self->ok_cmd( 'git', 'add', 'src/y.py' );
+            return $self->verb_call( 'commit', 'feat: y', 'amendment', '4' );
+        }
+    );
+    $ok->( $commit, 'R4 committed' );
+    my $late = $p2->( 'withdraw', '4', 'too late' );
+    $self->true_or_die( $late->{exit} != 0 && index( $late->{out} . $late->{err}, 'R4 is committed' ) >= 0, 'a committed request is not withdrawn', $late->{out} . $late->{err} );
+
+    my $p3 = $self->in_dir( '.workspace/P3', sub { return $self->verb_call( 'plan', 'amend', 'group', 'P-10', 'request', 'fix shared', 'heading', 'Shared Decisions' ); } );
+    $ok->( $p3, 'P-3 heading request R5' );
+    $ok->( $self->verb_call( 'plan', 'amend', 'group', 'P-10', 'approve', '5' ), 'approve R5' );
+    File::Path::make_path('.plans/done');
+    $self->ok_cmd( 'git', '-C', '.plans', 'mv', 'current/P3-m2.md', 'done/P3-m2.md' );
+    $self->git_or_die( 'archive P-3', AAPP::Git::Index::commit( 'plan(done): archive P-3', { dir => '.plans', hooks => 0 } ) );
+    $ok->( $self->verb_call( 'plan', 'amend', 'group', 'P-10', 'withdraw', '5', 'requester archived' ), 'an approver withdraws an archived requester\'s R5' );
+    $self->eq_or_die( request_state( $lf, 5 ), 'closed · withdrawn: requester archived', 'R5 withdrawn' );
+    return 1;
+}
+
+sub test_amend_request_refuses_second_open_request
+{
+    my ($self) = @_;
+    seed_solo_and_group($self);
+    my $p1 = sub { my @args = @_; return $self->in_dir( '.workspace/P1', sub { return $self->verb_call( 'plan', 'amend', 'P-1', @args ); } ); };
+    $self->eq_or_die( $p1->( 'request', 'need b', 'file', 'src/b.py' )->{exit}, 0, 'R1 recorded' );
+    my $dup = $p1->( 'request', 'other intent', 'file', 'src/b.py' );
+    $self->true_or_die( $dup->{exit} != 0 && index( $dup->{out} . $dup->{err}, 'R1 holds `src/b.py`' ) >= 0 && index( $dup->{out} . $dup->{err}, 'withdraw 1' ) >= 0,
+        'a second pending request refused, naming R1 and withdraw', $dup->{out} . $dup->{err} );
+    $self->eq_or_die( $self->verb_call( 'plan', 'amend', 'P-1', 'approve', '1' )->{exit}, 0, 'R1 approved' );
+    $self->true_or_die( $p1->( 'request', 'other intent', 'file', 'src/b.py' )->{exit} != 0, 'a second request while R1 is approved refused' );
+    $self->eq_or_die( $p1->( 'withdraw', '1', 'other intent' )->{exit}, 0, 'R1 withdrawn by its requester' );
+    my $again = $p1->( 'request', 'other intent', 'file', 'src/b.py' );
+    $self->eq_or_die( $again->{exit}, 0, 'after the withdrawal a new request is recorded: ' . $again->{err} );
+    $self->eq_or_die( request_state( '.plans/current/P1-solo.md', 2 ), 'pending', 'R2 pending' );
+    return 1;
+}
+
+sub test_amend_unchanged_decision_names_withdraw
+{
+    my ($self) = @_;
+    seed_solo_and_group($self);
+    my $req = $self->in_dir( '.workspace/P2', sub { return $self->verb_call( 'plan', 'amend', 'group', 'P-10', 'request', 'fix shared', 'heading', 'Shared Decisions' ); } );
+    $self->eq_or_die( $req->{exit}, 0, 'heading request R1: ' . $req->{err} );
+    $self->eq_or_die( $self->verb_call( 'plan', 'amend', 'group', 'P-10', 'approve', '1' )->{exit}, 0, 'R1 approved' );
+    my $dec = $self->in_dir( '.workspace/P2', sub { return $self->verb_call( 'plan', 'amend', 'group', 'P-10', 'decision', '1', 'already done' ); } );
+    my $all = $dec->{out} . $dec->{err};
+    $self->true_or_die( $dec->{exit} != 0 && index( $all, 'it has no changes' ) >= 0 && index( $all, 'aapp plan amend group P-10 withdraw 1 "<why>"' ) >= 0,
+        'the refusal names withdraw', $all );
+    $self->match_or_die( request_state( '.plans/current/P10-group.md', 1 ), qr/^approved\b/, 'R1 still approved' );
+    return 1;
+}
+
 sub test_amend_land_now_worktree_and_lease
 {
     my ($self) = @_;

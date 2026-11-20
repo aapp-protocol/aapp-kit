@@ -1044,8 +1044,13 @@ AAPP::Tests::register_action(
                 my $m2  = ab_plan( $self, 'mem-two', 'group', $g->{id}, { start => 1, commit => 1 } );
                 my $fb0 = AAPP::T::Actions::E1::git_out( $self, 'rev-parse', $g->{feature} );
                 my $commits2 = field_of( $m2->{file}, 'Commits' );
+                my $heading  = sub { my ( $why, $h ) = @_; $self->in_dir( $m2->{wt}, sub { AAPP::T::Actions::E0::verb_ok( $self, 'plan', 'amend', 'group', $g->{id}, 'request', $why, 'heading', $h ) } ) };
+                $heading->( 'approved heading', 'Shared Decisions' );
+                AAPP::T::Actions::E0::verb_ok( $self, 'plan', 'amend', 'group', $g->{id}, 'approve', 'all' );
+                $heading->( 'pending heading', 'Goal' );
                 $c{member_commits} = { %{ abort_case( $self, $m2 ) }, commits => $commits2, wt => -d $m2->{wt} ? 1 : 0, branch => $branch->( $m2->{branch} ),
-                    feature_same => AAPP::T::Actions::E1::git_out( $self, 'rev-parse', $g->{feature} ) eq $fb0 ? 1 : 0, members => $members->( $g->{file} ), group_kept => -f $g->{file} ? 1 : 0 };
+                    feature_same => AAPP::T::Actions::E1::git_out( $self, 'rev-parse', $g->{feature} ) eq $fb0 ? 1 : 0, members => $members->( $g->{file} ), group_kept => -f $g->{file} ? 1 : 0,
+                    ledger => AAPP::Tests::plan_text( $g->{file} ) };
 
                 my $m3 = ab_plan( $self, 'mem-three', 'group', $g->{id}, { start => 1, commit => 1 } );
                 AAPP::T::Actions::E0::verb_ok( $self, 'done', $m3->{id} );
@@ -1130,13 +1135,17 @@ AAPP::Tests::register_action(
                 $amend->( $m1, '-', 'src/unused.sh', 'never used' );
                 $amend->( $m1, 3,   'src/shared.sh', 'shared', 'for', $gid );
                 $self->in_dir( $m1->{wt}, sub { AAPP::T::Actions::E0::verb_ok( $self, 'plan', 'amend', 'group', $gid, 'request', 'still pending', 'file', 'src/pend.sh' ) } );
+                $self->in_dir( $m1->{wt}, sub { AAPP::T::Actions::E0::verb_ok( $self, 'plan', 'amend', 'group', $gid, 'request', 'heading unused', 'heading', 'Shared Decisions' ) } );
+                my $hn = () = AAPP::Tests::plan_entries( $af, 'request' );
+                AAPP::T::Actions::E0::verb_ok( $self, 'plan', 'amend', 'group', $gid, 'approve', $hn );
+                $self->in_dir( $m1->{wt}, sub { AAPP::T::Actions::E0::verb_ok( $self, 'plan', 'amend', 'group', $gid, 'request', 'heading pending', 'heading', 'Goal' ) } );
                 my %r    = ( ff => $self->verb_call( 'done', $m1->{id}, 'integrate', 'ff' ) );
                 my $grep = sub { ( split( /\n/, git_out( $self, 'log', '--format=%h', "--grep=^Amendment: $_[0]\$", $fb ) ) )[0] // '' };
                 my $done = sub { my ($id) = @_; my ($file) = glob( '.plans/done/P' . AAPP::T::Actions::E1::num($id) . '-*.md' ); return AAPP::Tests::plan_text($file); };
                 my %f    = ( ff => { id => $m1->{id}, group => $gid, s1 => $grep->('R1'), s3 => $grep->('R3'), ledger => AAPP::Tests::plan_text($af), done_text => $done->( $m1->{id} ) } );
 
                 my $m2 = $member->('ga-two');
-                $amend->( $m2, 5, 'src/own2.sh', 'own two' );
+                $amend->( $m2, 7, 'src/own2.sh', 'own two' );
                 $r{squash} = $self->verb_call( 'done', $m2->{id}, 'integrate', 'squash' );
                 $f{squash} = { id => $m2->{id}, s2 => git_out( $self, 'log', '-1', '--format=%h', $fb ), files => git_out( $self, 'show', '--name-only', '--format=', $fb ),
                     ledger => AAPP::Tests::plan_text($af), done_text => $done->( $m2->{id} ) };

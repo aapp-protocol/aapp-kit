@@ -300,7 +300,7 @@ sub archive
         return $undo->();
     }
     my $own_ledger   = AAPP::State::ledger_file($done);
-    my @own_requests = defined $own_ledger ? grep { $_->{requester} eq $pid && $_->{path} ne '' } AAPP::State::amend_requests($own_ledger) : ();
+    my @own_requests = defined $own_ledger ? grep { $_->{requester} eq $pid && ( $_->{path} ne '' || $_->{heading} ne '' ) } AAPP::State::amend_requests($own_ledger) : ();
     AAPP::State::forget($done);
     AAPP::Plan::change_log_add( $done, 'Plan implementation completed and archived to done/.' );
     my $ledger = "$plans/done/000-archive-ledger.md";
@@ -394,7 +394,7 @@ sub archive
     };
     AAPP::Logger::print_msg( 'NOTICE', "🏛️  [Done] Plan '$pid' archived to done/$bname." );
     AAPP::Plan::say_line( "   Commit SHA   : $d->{sha}", "   Ledger       : $ledger" );
-    AAPP::Plan::freed_notice( AAPP::State::plan_target_paths($done), map { $_->{path} } @own_requests );
+    AAPP::Plan::freed_notice( AAPP::State::plan_target_paths($done), map { $_->{path} } grep { $_->{path} ne '' } @own_requests );
     if ( $ig->{do} ) {
         my $ran = AAPP::Plan::ig_run( $done, $pid, $ig );
         $event->();

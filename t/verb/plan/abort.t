@@ -281,6 +281,8 @@ sub test_abort_group_member_with_commits
     $self->true_or_die( !$c->{wt} && !$c->{branch}, 'its worktree and branch gone' );
     $self->true_or_die( $c->{feature_same}, 'the feature branch unchanged' );
     $self->true_or_die( !has( $c->{members}, $c->{id} ) && $c->{group_kept}, 'dropped from the group' );
+    $self->true_or_die( has( $c->{ledger}, '· § Shared Decisions · approved heading — closed · withdrawn' ), 'its approved heading request withdrawn', $c->{ledger} );
+    $self->true_or_die( has( $c->{ledger}, '· § Goal · pending heading — closed · withdrawn' ),             'its pending heading request withdrawn' );
     return 1;
 }
 

@@ -892,8 +892,26 @@ sub record_in_owner
     return ledger_append( $of, 'amends', "- R$r->{n} " . today() . " · `$r->{path}` · $r->{summary} (by $r->{requester}, landed `$sha`)" );
 }
 
+# Usage     : my $rel = drop_land_now($ledger_file, 73)
+# Purpose   : Removes R<n>'s 'land now' amendment mini plan: its worktree and branch, and its file.
+# Returns   : The mini plan's path in the plans worktree when there was one, else undef.
+sub drop_land_now
+{
+    my ( $lf, $n ) = @_;
+    require AAPP::MiniPlan;
+    my $m  = AAPP::MiniPlan::amendment( id_of($lf), $n );
+    my $mp = AAPP::State::plans_root() . "/$m->{file_rel}";
+    if ( !-f $mp ) {
+        return;
+    }
+    my ( $wt, $mbr ) = worktree_abs($mp);
+    AAPP::MiniPlan::drop_worktree( $wt, $mbr ) if defined $wt;
+    unlink($mp);
+    return $m->{file_rel};
+}
+
 # Usage     : my ($rc, @rels) = close_requests($plan_file, 'P-12', 'done' | 'abort', $squash_sha, $branch)
-# Purpose   : Closes the file requests a plan made, as its done or abort ends their lease: landed ones
+# Purpose   : Closes the file and heading requests a plan made, as its done or abort ends them: landed ones
 #             stay landed; pending ones are withdrawn; approved ones unused (withdrawn at abort), their
 #             'land now' mini plan removed; at done a committed one is found by its 'Amendment: R<n>'
 #             trailer on $branch since the plan's Base (or is $squash_sha) and recorded in its owner.
@@ -905,10 +923,9 @@ sub close_requests
     if ( !defined $lf ) {
         return (RETURN_OK);
     }
-    require AAPP::MiniPlan;
     my $plans = AAPP::State::plans_root();
     my %rels;
-    foreach my $r ( grep { $_->{requester} eq $pid && $_->{path} ne '' } AAPP::State::amend_requests($lf) ) {
+    foreach my $r ( grep { $_->{requester} eq $pid && ( $_->{path} ne '' || $_->{heading} ne '' ) } AAPP::State::amend_requests($lf) ) {
         my $st = $r->{state};
         my $new;
         if ( $st =~ /^landed\b/ ) {
@@ -918,14 +935,8 @@ sub close_requests
         } elsif ( $st =~ /^approved\b/ ) {
             $new = $how eq 'abort' ? 'closed · withdrawn' : 'closed · unused';
             if ( $r->{land_now} ) {
-                my $m  = AAPP::MiniPlan::amendment( id_of($lf), $r->{n} );
-                my $mp = "$plans/$m->{file_rel}";
-                if ( -f $mp ) {
-                    my ( $wt, $mbr ) = worktree_abs($mp);
-                    AAPP::MiniPlan::drop_worktree( $wt, $mbr ) if defined $wt;
-                    unlink($mp);
-                    $rels{ $m->{file_rel} } = 1;
-                }
+                my $rel = drop_land_now( $lf, $r->{n} );
+                $rels{$rel} = 1 if defined $rel;
             }
         } elsif ( $st eq 'committed' && $how eq 'abort' ) {
             $new = 'closed · withdrawn';

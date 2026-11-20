@@ -51,6 +51,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Perl 5.26+ foundation modules (`AAPP::Constants`, `AAPP::Paths`, `AAPP::Config`, `AAPP::Logger`, `AAPP::Runner`) with declared return numbers, signal and crash handling, and an optional log file (`aapp.perlLogFile`) (P-127) (`P-127`)
 
 ### Fixed
+- done and abort close heading requests; a requester withdraws its own unused request; one open file request per requester (`P-177`)
 - PreCommit no longer requires CHANGELOG.md when committing scripts or hooks inside the .agents worktree or .agents/ paths (`#235`)
 - allow aapp commit ... amendment <n> through pre-commit before either plan has written its CHANGELOG.md entry (`#236`)
 - a group's done checks its checkout and binding up front; decisions stamp their sections; group docs are written as UTF-8 (`P-176`)

@@ -15,8 +15,8 @@ The group's **amendments member** is where those needs go. It is a plan drafted 
 
 | Role | Who | Does |
 | :--- | :--- | :--- |
-| **Requester** | A member in development, from its own worktree | Asks for a file or a correction (`request`) |
-| **Approver** | A person or a managing agent, from any checkout | Approves or refuses (`approve`, `refuse`) |
+| **Requester** | A member in development, from its own worktree | Asks for a file or a correction (`request`); withdraws its own unused request (`withdraw`) |
+| **Approver** | A person or a managing agent, from any checkout | Approves or refuses (`approve`, `refuse`); withdraws an archived requester's request (`withdraw`) |
 | **Owner** | The plan the change belongs to: the requester itself (default), another member (in `current/` or archived), or the group plan | Records the landed file in its §4 |
 | **Amendments member** | The group's `*-amendments.md` plan | Holds the request lines (`## Scope Requests`) and the corrections of the group's text (`## Decisions`) |
 
@@ -42,9 +42,13 @@ The group's **amendments member** is where those needs go. It is a plan drafted 
    The commit carries `Amendment: R<n>` and is not listed in the requester's `Commits`.
    - **The requester owns it:** the commit stays on the requester's branch; R<n> becomes `committed`, and the requester's `done` records it.
    - **Another plan owns it:** the change lands at once on the requester's parent branch (the feature branch). The owner gains the file in its Target Files and a line under `### Amendments` at the end of its §4, with the landed hash. The requester's branch is rebased; the other members in development are named with the rebase command they need.
-4. **Close** (requester's `done`): every request of the member is closed in its archive commit.
+4. **Close** (requester's `done` or `abort`): every request of the member, file or heading, is closed in its archive commit.
 
-A later change to the same file is a new request.
+A later change to the same file is a new request. A requester has one open request per file: a second one is refused until the first is closed. A request no longer needed, pending or approved and not yet committed, is withdrawn:
+```bash
+aapp plan amend group <group-id> withdraw <n> "<why>"
+```
+The requester withdraws its own, from its worktree; an approver withdraws one whose requester is archived. A `land now` request's mini plan goes with it.
 
 ---
 
@@ -58,7 +62,7 @@ The group plan's `## Architecture & Codemap` and shared decisions are every memb
    ```bash
    aapp refine <amend-id> decision <n> "<reason>"
    ```
-   One plans commit holds the group plan and a `D<k>` line under `## Decisions`; R<n> becomes `applied`. A change outside the named section is refused.
+   One plans commit holds the group plan and a `D<k>` line under `## Decisions`; R<n> becomes `applied`. A change outside the named section is refused, and so is a decision with the group plan unchanged: a request an earlier decision already satisfied is withdrawn.
 
 Members re-read the group plan at start and at every session start or resume.
 
@@ -77,6 +81,7 @@ Members re-read the group plan at start and at every session start or resume.
 | `closed · landed <sha>` | Closed by the requester's `done`, with its commit |
 | `closed · unused` | Approved, never committed |
 | `closed · withdrawn` | Still pending at `done`, or the requester was aborted (`aapp plan abort`) |
+| `closed · withdrawn: <why>` | Withdrawn with `withdraw`, pending or approved and never committed |
 
 States move by verbs only; never edit the request lines by hand.
 

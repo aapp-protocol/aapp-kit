@@ -25,15 +25,17 @@ our $USAGE = join( "\n   ",
     'Usage: aapp plan amend <plan-id> deviation "<why>" [file <path>]',
     'aapp plan amend <plan-id> request "<why>" file <path> [land now]   (a plan in no group)',
     'aapp plan amend <plan-id> approve <n|a..b|all>… [land now]  |  refuse <n> "<reason>"  |  status [json]',
+    'aapp plan amend <plan-id> withdraw <n> "<why>"',
     'aapp plan amend group <group-id> request "<why>" file <path> [for <owner-id>] [land now]',
     'aapp plan amend group <group-id> request "<why>" heading "<heading>"',
     'aapp plan amend group <group-id> approve <n|a..b|all>… [land now]  |  refuse <n> "<reason>"',
+    'aapp plan amend group <group-id> withdraw <n> "<why>"',
     'aapp plan amend group <group-id> decision <n> "<reason>"  |  status [json]' );
 
 # The words of each scope.
 our %WORDS = (
-    plan  => { map { $_ => 1 } qw(deviation request approve refuse status) },
-    group => { map { $_ => 1 } qw(request approve refuse decision status) },
+    plan  => { map { $_ => 1 } qw(deviation request approve refuse withdraw status) },
+    group => { map { $_ => 1 } qw(request approve refuse withdraw decision status) },
 );
 
 # The lock that keeps a ledger's numbering and its commit together.
@@ -88,7 +90,7 @@ sub run
     }
     $c->{lf}  = $pf;
     $c->{rel} = 'current/' . File::Basename::basename($pf);
-    my %run = ( deviation => \&deviation, request => \&request, approve => \&approve, refuse => \&refuse, decision => \&decision, status => \&status );
+    my %run = ( deviation => \&deviation, request => \&request, approve => \&approve, refuse => \&refuse, withdraw => \&withdraw, decision => \&decision, status => \&status );
     if ( $word eq 'status' ) {
         return status( $c, @rest );
     }
@@ -335,6 +337,11 @@ sub request
         if ( defined $rf && grep { $_ eq $o{file} } AAPP::State::plan_target_paths($rf) ) {
             return _refuse("`$o{file}` is already one of $requester\'s Target Files.");
         }
+        my ($open) = grep { $_->{requester} eq $requester && $_->{path} eq $o{file} && $_->{state} =~ /^(?:pending|approved\b|committed)/ }
+            AAPP::State::amend_requests( $c->{lf} );
+        if ( defined $open ) {
+            return _refuse( "R$open->{n} holds `$o{file}`; use it, or withdraw it first: aapp plan amend " . _scope_words($c) . " withdraw $open->{n} \"<why>\"." );
+        }
         $owner = _owner( $c, $requester, $o{file}, $o{for} ) // return RETURN_FAIL;
     } else {
         $heading = _one_line( $o{heading}, 'heading' ) // return RETURN_FAIL;
@@ -355,8 +362,17 @@ sub request
     }
     AAPP::Logger::print_msg( 'NOTICE', "📝 [Amend] R$n recorded in $c->{id} ($sha), waiting for approval" . ( @held ? '; it waits for ' . join( ', ', @held ) . ', which holds the file' : '' ) . '.' );
     AAPP::Logger::print_msg( 'NOTICE', '   Do not implement ' . ( $o{file} // $o{heading} ) . " yet; continue with your own Target Files, or stop. Check: aapp plan amend "
-        . ( $c->{scope} eq 'group' ? "group $c->{id}" : $c->{id} ) . ' status' );
+        . _scope_words($c) . ' status' );
     return RETURN_OK;
+}
+
+# Usage     : my $words = _scope_words($c)
+# Purpose   : The words after 'aapp plan amend' that name the ledger: 'group <id>' or '<id>'.
+# Returns   : The text.
+sub _scope_words
+{
+    my ($c) = @_;
+    return $c->{scope} eq 'group' ? "group $c->{id}" : $c->{id};
 }
 
 # Usage     : my @r = _numbered($c, @tokens)
@@ -583,6 +599,57 @@ sub refuse
     return RETURN_OK;
 }
 
+# Usage     : withdraw($c, $n, "<why>")
+# Purpose   : Closes a pending or approved request not yet committed, 'closed · withdrawn: <why>', its
+#             'land now' mini plan removed. By its requester, from its checkout; for an archived
+#             requester, by an approver through the governance gate.
+# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line, nothing changed.
+sub withdraw
+{
+    my ( $c, $n, $why, @more ) = @_;
+    if ( !defined $n || $n !~ /^[rR]?([0-9]+)$/ || @more ) {
+        return _refuse("Usage: withdraw <n> \"<why>\".\n   $USAGE");
+    }
+    $n = $1;
+    my ($r) = grep { $_->{n} == $n } AAPP::State::amend_requests( $c->{lf} );
+    if ( !defined $r || ( $r->{path} eq '' && $r->{heading} eq '' ) ) {
+        return _refuse("$c->{id} has no request R$n.");
+    }
+    if ( $r->{state} ne 'pending' && $r->{state} !~ /^approved\b/ ) {
+        return _refuse("R$n is $r->{state}; only a pending or approved request not yet committed is withdrawn.");
+    }
+    $why = _one_line( $why, 'why' ) // return RETURN_FAIL;
+    my $archived = $c->{scope} eq 'group' && !defined AAPP::Plan::member_file( $r->{requester} );
+    if ($archived) {
+        if ( _verify( $c, $n, 'withdraw', $r->{heading} ) != RETURN_OK ) {
+            return RETURN_FAIL;
+        }
+    } elsif ( $c->{scope} eq 'plan' ) {
+        if ( AAPP::Plan::owner_check( $c->{pf}, $c->{id} ) != RETURN_OK ) {
+            return RETURN_FAIL;
+        }
+    } elsif ( AAPP::Plan::buffer_value( AAPP::State::active_buffer_file() ) ne $r->{requester} ) {
+        return _refuse("R$n is $r->{requester}'s request; $r->{requester} withdraws it from its own checkout.");
+    }
+    if ( AAPP::Plan::request_set_state( $c->{lf}, $n, "closed · withdrawn: $why" ) != RETURN_OK ) {
+        return _refuse("Could not write $c->{rel}.");
+    }
+    my @extra;
+    if ( $r->{land_now} ) {
+        my $rel = AAPP::Plan::drop_land_now( $c->{lf}, $n );
+        push @extra, $rel if defined $rel;
+    }
+    my $sha = _commit( $c, "plan(amend): $c->{id} withdraw R$n", { r_num => "R$n", owner => $r->{requester}, why => $why, file => $r->{path} }, @extra );
+    if ( !defined $sha ) {
+        _restore( AAPP::State::plans_root(), $_ ) foreach @extra;
+        AAPP::Logger::print_msg( 'WARN', "[Amend] R${n}'s amendment worktree is removed; 'aapp plan amend " . _scope_words($c) . " withdraw $n \"<why>\"' again closes it." ) if @extra;
+        return RETURN_FAIL;
+    }
+    AAPP::Logger::print_msg( 'NOTICE', "📝 [Amend] R$n withdrawn ($sha): $why" );
+    AAPP::Plan::freed_notice( $r->{path} ) if $r->{path} ne '';
+    return RETURN_OK;
+}
+
 # ------------------------------------------------------------------------------
 # Group scope: decisions and status
 # ------------------------------------------------------------------------------
@@ -625,7 +692,8 @@ sub decision
     my $plans = AAPP::State::plans_root();
     my ( undef, $changed ) = AAPP::Git::Index::has_changes( { dir => $plans, paths => [ $c->{rel} ] } );
     if ( !$changed ) {
-        return _refuse("Write the corrected section into $c->{rel} first; it has no changes.");
+        my $closed = $n ne '' ? " If an earlier decision already made this change, $r->{requester} closes R$n: aapp plan amend group $c->{id} withdraw $n \"<why>\"." : '';
+        return _refuse("Write the corrected section into $c->{rel} first; it has no changes.$closed");
     }
     if ( _verify( $c, $n, 'decision', $r->{heading} ) != RETURN_OK ) {
         return RETURN_FAIL;

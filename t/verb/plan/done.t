@@ -211,6 +211,8 @@ sub test_done_closes_the_requests
     $self->true_or_die( has( $c->{ledger}, '· never used — closed · unused' ),               'unused approval' );
     $self->true_or_die( has( $c->{ledger}, "· for $c->{group} — closed · landed `$c->{s3}`" ), 'the group one: landed' );
     $self->true_or_die( has( $c->{ledger}, '· still pending — closed · withdrawn' ),          'pending: withdrawn' );
+    $self->true_or_die( has( $c->{ledger}, '· § Shared Decisions · heading unused — closed · unused' ), 'an approved heading request never applied: unused' );
+    $self->true_or_die( has( $c->{ledger}, '· § Goal · heading pending — closed · withdrawn' ),          'a pending heading request: withdrawn' );
     $self->true_or_die( has( $c->{done_text}, AAPP::Doc::Plan::target_render( { done => 1, path => 'src/own.sh', why => "R1 (by $c->{id})" } ) ), 'recorded in the archived plan' );
     my ($record) = grep {defined} map { AAPP::Doc::Plan::owner_record_parse($_) } split( /\n/, $c->{done_text} );
     $self->eq_or_die( $record ? "$record->{path} · $record->{summary} · $record->{requester} · $record->{sha}" : '', "src/own.sh · own helper · $c->{id} · $c->{s1}", 'its amendment line' );
