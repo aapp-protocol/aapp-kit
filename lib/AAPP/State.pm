@@ -9,7 +9,7 @@ use File::Basename ();
 use File::Find     ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR RETURN_NOT_FOUND DEFAULT_COMMIT_MODE
     DEFAULT_CHANGELOG_MODE DEFAULT_SUBJECT_MAX_LEN MIN_SUBJECT_MAX_LEN DEFAULT_DEV_BRANCHES
-    DEFAULT_INTEGRATE_TARGET DEFAULT_REMOTE STATE_HOME_DEFAULT);
+    DEFAULT_REMOTE STATE_HOME_DEFAULT);
 use AAPP::Config ();
 use AAPP::Util ();
 use AAPP::Doc::Plan ();
@@ -808,21 +808,12 @@ sub dev_branch
 }
 
 # Usage     : my $branch = integrate_target($plan_file)
-# Purpose   : The branch a plan integrates into, per aapp.integrateTarget: 'parent' (default, the Base
-#             branch), 'dev' (the development branch) or a branch name.
-# Returns   : The branch, or undef when none resolves.
+# Purpose   : The branch a plan integrates into: the parent branch its Base names.
+# Returns   : The branch, or undef when the Base names none (or 'detached').
 sub integrate_target
 {
     my ($file) = @_;
-    my $mode = AAPP::Config::get('aapp.integrateTarget') // DEFAULT_INTEGRATE_TARGET;
-    my $target;
-    if ( $mode eq 'parent' || $mode eq '' ) {
-        $target = plan_base_branch($file);
-    } elsif ( $mode eq 'dev' ) {
-        $target = dev_branch();
-    } else {
-        $target = $mode;
-    }
+    my $target = plan_base_branch($file);
     if ( !defined $target || $target eq '' || $target eq 'detached' ) {
         return;
     }

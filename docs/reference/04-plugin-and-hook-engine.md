@@ -133,7 +133,7 @@ AAPP wires symmetric pre-mutation quality gates, in-transaction action delegates
 | `pre-done` | Gate | Pre-mutation | `gate` | **YES** | Plan ID, blueprint path, commit SHA, recorded commits array, `worktree` (plan worktree path, empty without one). |
 | `post-done` | Observer | Post-commit | `notify` | No | Plan ID, destination archive path in `.plans/done/`, commit SHA, recorded commits array. |
 | `post-abort` | Observer | Post-commit | `notify` | No | Plan ID, archive path in `.plans/aborted/`, reason, worktree, branch, recorded commits array (P-69). |
-| `on-integrate` | Action Delegate | In-transaction | `gate` | **YES** | Action delegate (P-55): replaces built-in squash / fast-forward; `plan_id`, `plan_file`, `plan_branch`, `target_branch`, `worktree`. A refusal leaves plan archived; `aapp done <id> integrate` retries. |
+| `on-integrate` | Action Delegate | In-transaction | `gate` | **YES** | Action delegate (P-55): replaces built-in squash / fast-forward; `plan_id`, `plan_file`, `plan_branch`, `target_branch`, `worktree`. A refusal leaves plan archived; `aapp done <id>` retries. |
 | `pre-refine` | Gate | Pre-commit | `gate` | **YES** | Every `aapp refine` (P-99): `plan_id` (empty for `pickup` / `issues`), `kind`, `args`, `files` (empty). A refusal commits nothing. |
 | `on-refine` | Action Delegate | In-transaction | `gate` | **YES** | Just before the plans commit of a refine (P-99): `plan_id`, `kind`, `args`, `files`. A refusal commits nothing (a remote record that must succeed). |
 | `post-refine` | Observer | Post-commit | `notify` | No | After the plans commit of a refine (P-99): `plan_id`, `kind`, `args`, `files`, `commit`. Logging, notifications, remote records. |

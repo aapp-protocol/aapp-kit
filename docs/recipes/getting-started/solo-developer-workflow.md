@@ -75,8 +75,8 @@ aapp commit "fix(auth): handle empty password strings safely (#1)"
 ### 6. Verify & Archive
 Once all tests pass and the checklist is complete, archive the plan:
 ```bash
-# Archives plan to .plans/done/, updates ledgers, and integrates branch
-aapp done P-1 integrate
+# Archives plan to .plans/done/, updates ledgers, and lands the branch as one commit
+aapp done P-1 squash
 ```
 
 ## ⚠️ Critical Invariants & Gotchas

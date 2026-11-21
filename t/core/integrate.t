@@ -18,9 +18,10 @@ use AAPP::TestRepo ();
 # own seeded plan, run once; a test calls the actions it checks, which run their chain first. An action
 # sets the settings it needs, restores what a refusal changed, and records as facts what its checks read,
 # so a check never reads state a later action changes:
-#   M  manual (P-54)            A500-A502    SQ1 squash (P-50)         A505-A509
+#   M  manual (P-54)            A500-A503    SQ1 squash (P-50)         A505-A509
 #   SQ2 module parent (P-51)    A510-A513    SQ3 hotfix cap (P-53)     A515-A518
-#   SQ4 no-integrate (P-55)     A520-A522    NW  no worktree (P-60)    A525
+#   SQ4 no-integrate (P-55)     A520-A522    RB  target rescue (P-55)  A523-A524
+#   NW  no worktree (P-60)      A525
 #   HK  hook strategy (P-61)    A530-A534    FF  ff and rebase (P-52)  A535-A542
 #   G   group P-56 (members P-57, P-59) on module/auth  A545-A559
 
@@ -35,7 +36,8 @@ our %TIMEOUT = map { ( $_ => 240 ) } qw(test_ff_keeps_microcommits_and_deletes_b
     test_group_done_refuses_open_member test_group_done_refuses_feature_branch_checked_out test_group_done_releases_buffer_and_writes_utf8
     test_auto_rebase_setting_refuses_or_rebases test_auto_rebase_conflict_aborts_cleanly
     test_concurrent_integrations_different_parents_proceed test_parent_lock_contended_wait_and_integration
-    test_archive_failure_rolls_back_cas_and_preserves_active_buffer test_hook_strategy_refuses_without_handler_then_delegates);
+    test_archive_failure_rolls_back_cas_and_preserves_active_buffer test_hook_strategy_refuses_without_handler_then_delegates
+    test_target_refused_for_group_and_member test_done_retries_archived_plan);
 
 # Usage     : my $root = repo($self)
 # Purpose   : Moves the test into the file's copy of the prepared repository and watches its log; plan
@@ -161,6 +163,19 @@ sub verb_ok
 # Purpose   : Runs aapp done.
 # Returns   : The call result.
 sub done { my ( $self, @args ) = @_; return $self->verb_call( 'done', @args ); }
+
+# Usage     : my $r = done_asked($self, "ff\n", @args)
+# Purpose   : Runs aapp done as on a terminal (AAPP::Plan::ig_terminal answers yes in the forked call),
+#             the text given as the person's answer.
+# Returns   : The call result.
+sub done_asked
+{
+    my ( $self, $answer, @args ) = @_;
+    require AAPP::Plan;
+    no warnings 'redefine';
+    local *AAPP::Plan::ig_terminal = sub { return 1 };
+    return $self->verb_call( { stdin => $answer }, 'done', @args );
+}
 
 # Usage     : my $r = done_ok($self, @args)
 # Purpose   : Runs aapp done, which must succeed.
@@ -355,23 +370,60 @@ sub act
     return AAPP::Tests::register_action( $id, epoch => 'E0', depends => $after, code => $code );
 }
 
-# M: manual, the kit default (P-54).
+# M: manual, the kit default (P-54): without a terminal a landing needs its strategy named.
 act( 'A500', [], sub { wt_plan( $_[0], 54 ) } );
 act(
-    'A502',
+    'A501',
     ['A500'],
     sub {
         my ($self) = @_;
         set( $self, 'aapp.integrate' => undef );
-        my $dev = rev( $self, 'develop' );
-        my $r   = done( $self, 'P-54' );
+        my $plans = rev( $self, 'plans' );
+        my $r     = done_asked( $self, "later\n", 'P-54' );
+        return with_facts( $r, where => where_is('P-54'), plans_kept => rev( $self, 'plans' ) eq $plans ? 1 : 0 );
+    }
+);
+act(
+    'A502',
+    ['A501'],
+    sub {
+        my ($self) = @_;
+        set( $self, 'aapp.integrate' => undef );
+        my $dev   = rev( $self, 'develop' );
+        my $plans = rev( $self, 'plans' );
+        my $plain = done( $self, 'P-54' );
+        my %refused = ( exit => $plain->{exit}, text => all($plain), where => where_is('P-54'), plans_kept => rev( $self, 'plans' ) eq $plans ? 1 : 0 );
+        my $r = done( $self, 'P-54', 'no-integrate' );
         return with_facts(
             $r,
+            refused  => \%refused,
             unset    => $self->run_cmd( 'git', 'config', 'aapp.integrate' )->{exit},
             dev_kept => rev( $self, 'develop' ) eq $dev ? 1 : 0,
             wt       => -d wt_of('P-54') ? 1 : 0,
             where    => where_is('P-54'),
         );
+    }
+);
+act(
+    'A503',
+    ['A502'],
+    sub {
+        my ($self) = @_;
+        set( $self, 'aapp.integrate' => 'manual' );
+        my ( $dev, $plans ) = ( rev( $self, 'develop' ), rev( $self, 'plans' ) );
+        my %r;
+        foreach my $call ( [ 'archived', 'P-54' ], [ 'target', 'P-54', 'target', 'develop' ] ) {
+            my ( $name, @args ) = @{$call};
+            my $c = done( $self, @args );
+            $r{$name} = { exit => $c->{exit}, text => all($c) };
+        }
+        @r{qw(dev_kept plans_kept)} = ( rev( $self, 'develop' ) eq $dev ? 1 : 0, rev( $self, 'plans' ) eq $plans ? 1 : 0 );
+        my $none = done_asked( $self, "none\n", 'P-54' );
+        $r{asked_none} = { exit => $none->{exit}, text => all($none), dev_kept => rev( $self, 'develop' ) eq $dev ? 1 : 0 };
+        set( $self, 'aapp.autoRebase' => 'true' );
+        my $ff = done( $self, 'P-54', 'ff' );
+        set( $self, 'aapp.integrate' => undef, 'aapp.autoRebase' => undef );
+        return with_facts( $ff, %r, work => show( $self, 'develop', target_of('P-54') ), wt => -d wt_of('P-54') ? 1 : 0 );
     }
 );
 
@@ -458,7 +510,7 @@ act(
         my ($self) = @_;
         set( $self, 'aapp.integrate' => 'squash', 'aapp.quarantineIgnored' => 'true' );
         my $mod = rev( $self, $MODULE );
-        my $r   = done( $self, 'P-51', 'integrate' );
+        my $r   = done( $self, 'P-51' );
         set( $self, 'aapp.quarantineIgnored' => undef );
         my $common = trim( $self->ok_cmd( 'git', 'rev-parse', '--git-common-dir' )->{out} );
         my $kept   = "$common/aapp_quarantine/P-51/.env";
@@ -490,7 +542,7 @@ act(
     sub {
         my ($self) = @_;
         set( $self, 'aapp.integrate' => 'squash' );
-        my $r = done( $self, 'P-53', 'integrate', 'override-hotfix-cap' );
+        my $r = done( $self, 'P-53', 'override-hotfix-cap' );
         return with_facts( $r, work => show( $self, 'develop', target_of('P-53') ) );
     }
 );
@@ -506,6 +558,54 @@ act(
         my $dev = rev( $self, 'develop' );
         my $r   = done( $self, 'P-55', 'no-integrate' );
         return with_facts( $r, dev_kept => rev( $self, 'develop' ) eq $dev ? 1 : 0, wt => -d wt_of('P-55') ? 1 : 0 );
+    }
+);
+
+# Usage     : base_names($self, $id, $branch)
+# Purpose   : Rewrites a plan's Base to name another branch (its commit kept) and commits it on the plans
+#             branch, as when the branch it was cut from is gone.
+# Returns   : 1
+sub base_names
+{
+    my ( $self, $id, $branch ) = @_;
+    my $file = pfile($id);
+    my ($sha) = ( AAPP::Tests::plan_value( $file, 'Base' ) // '' ) =~ /`([0-9a-f]+)`/;
+    AAPP::Tests::plan_set( $file, Base => "`$sha` ($branch)" );
+    $self->ok_cmd( 'git', '-C', '.plans', 'add', $file =~ s{^\.plans/}{}r );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', "test: $id Base names $branch", '--no-verify' );
+    return 1;
+}
+
+# RB: P-55, archived without landing, its Base naming no branch, then a branch that is gone; target rescues it.
+act(
+    'A523',
+    ['A522'],
+    sub {
+        my ($self) = @_;
+        set( $self, 'aapp.integrate' => 'squash' );
+        base_names( $self, 'P-55', 'detached' );
+        my $plans = rev( $self, 'plans' );
+        my $r     = done( $self, 'P-55' );
+        return with_facts( $r, plans_kept => rev( $self, 'plans' ) eq $plans ? 1 : 0, wt => -d wt_of('P-55') ? 1 : 0 );
+    }
+);
+act(
+    'A524',
+    ['A523'],
+    sub {
+        my ($self) = @_;
+        set( $self, 'aapp.integrate' => 'squash' );
+        base_names( $self, 'P-55', 'gone/base' );
+        my $gone = done( $self, 'P-55' );
+        set( $self, 'aapp.autoRebase' => 'true' );
+        my $r = done( $self, 'P-55', 'target', 'develop' );
+        set( $self, 'aapp.autoRebase' => undef );
+        return with_facts(
+            $r,
+            gone => { exit => $gone->{exit}, text => all($gone) },
+            work => show( $self, 'develop', target_of('P-55') ),
+            wt   => -d wt_of('P-55') ? 1 : 0,
+        );
     }
 );
 
@@ -579,7 +679,7 @@ act(
         local $ENV{AAPP_HOOK_OUT}  = "$root/.git/integ.json";
         local $ENV{AAPP_HOOK_FAIL} = "$root/.git/integ.fail";
         my $dev = rev( $self, 'develop' );
-        my $r   = done( $self, 'P-61', 'integrate' );
+        my $r   = done( $self, 'P-61' );
         unregister_hook( $self, 'integ.sh' );
         return with_facts(
             $r,
@@ -762,6 +862,27 @@ act(
     }
 );
 act(
+    'A551',
+    ['A550'],
+    sub {
+        my ($self) = @_;
+        set( $self, 'aapp.integrate' => 'ff' );
+        my ( $mod, $fb, $plans ) = ( rev( $self, $MODULE ), rev( $self, feature_of($GROUP) ), rev( $self, 'plans' ) );
+        my ( %r, $first );
+        foreach my $id ( $GROUP, 'P-59' ) {
+            my $c = done( $self, $id, 'target', 'develop' );
+            $first //= $c;
+            $r{$id} = { exit => $c->{exit}, text => all($c), where => where_is($id) };
+        }
+        return with_facts(
+            $first, %r,
+            mod_kept   => rev( $self, $MODULE ) eq $mod ? 1 : 0,
+            fb_kept    => rev( $self, feature_of($GROUP) ) eq $fb ? 1 : 0,
+            plans_kept => rev( $self, 'plans' ) eq $plans ? 1 : 0,
+        );
+    }
+);
+act(
     'A552',
     ['A550'],
     sub {
@@ -911,13 +1032,111 @@ sub test_manual_default_archives_without_integrating
     repo($self);
     my $r = $self->action('A502');
     my $f = $r->{facts};
-    $self->eq_or_die( $r->{exit}, 0, 'done succeeds', all($r) );
+    $self->eq_or_die( $f->{refused}{exit},       1,         'plain done refuses without a terminal', $f->{refused}{text} );
+    $self->eq_or_die( $f->{refused}{where},      'current', 'the plan stays current' );
+    $self->eq_or_die( $f->{refused}{plans_kept}, 1,         'nothing is committed' );
+    $self->eq_or_die( $r->{exit}, 0, 'done no-integrate succeeds', all($r) );
     $self->eq_or_die( $f->{unset},    1,      'no setting: the kit default, manual' );
     $self->eq_or_die( $f->{dev_kept}, 1,      'nothing is integrated' );
     $self->eq_or_die( $f->{wt},       1,      'the worktree stays' );
     $self->eq_or_die( $f->{where},    'done', 'the plan is archived' );
-    $self->true_or_die( index( all($r), 'done P-54 integrate' ) >= 0, 'the integrate advice is printed', all($r) );
+    $self->true_or_die( index( all($r), 'done P-54 squash | ff | hook' ) >= 0, 'the landing advice names the strategies', all($r) );
     done_events( $self, $r, id => 'P-54', integrate => 'manual', worktree_removed => 0 );
+    return 1;
+}
+
+sub test_manual_refuses_without_a_strategy
+{
+    my ($self) = @_;
+    repo($self);
+    my $plain = $self->action('A502')->{facts}{refused};
+    my $r     = $self->action('A503');
+    my $f     = $r->{facts};
+    foreach my $case ( [ 'plain done', $plain ], [ 'done on the archived plan', $f->{archived} ], [ 'target without a strategy', $f->{target} ] ) {
+        my ( $name, $c ) = @{$case};
+        $self->eq_or_die( $c->{exit}, 1, "$name refuses", $c->{text} );
+        $self->true_or_die( index( $c->{text}, 'aapp.integrate is manual' ) >= 0,             "$name: the error names the setting",    $c->{text} );
+        $self->true_or_die( index( $c->{text}, 'aapp done P-54 squash | ff | hook' ) >= 0,    "$name: and the strategies",            $c->{text} );
+        $self->true_or_die( index( $c->{text}, 'aapp done P-54 no-integrate' ) >= 0,          "$name: and how to archive only",       $c->{text} );
+    }
+    $self->eq_or_die( $f->{dev_kept},   1, 'the refusals land nothing' );
+    $self->eq_or_die( $f->{plans_kept}, 1, 'and commit nothing' );
+    $self->eq_or_die( $r->{exit}, 0, 'done P-54 ff lands', all($r) );
+    $self->eq_or_die( $f->{work}, "v=1\n", 'the work is on develop' );
+    $self->eq_or_die( $f->{wt},   0,       'the worktree is removed' );
+    return 1;
+}
+
+sub test_manual_asks_in_a_terminal
+{
+    my ($self) = @_;
+    repo($self);
+    my $r = $self->action('A501');
+    $self->true_or_die( index( all($r), 'Land P-54 with: squash / ff / hook / none (archive only)?' ) >= 0, 'the question is asked', all($r) );
+    $self->eq_or_die( $r->{exit}, 1, 'an answer that is no choice refuses', all($r) );
+    $self->true_or_die( index( all($r), "'later' is not one of squash, ff, hook or none" ) >= 0, 'naming the choices', all($r) );
+    $self->eq_or_die( $r->{facts}{where},      'current', 'the plan stays current' );
+    $self->eq_or_die( $r->{facts}{plans_kept}, 1,         'nothing is committed' );
+    my $none = $self->action('A503')->{facts}{asked_none};
+    $self->eq_or_die( $none->{exit}, 0, 'none is taken', $none->{text} );
+    $self->true_or_die( index( $none->{text}, 'P-54 stays archived; nothing landed.' ) >= 0, 'the plan stays archived', $none->{text} );
+    $self->eq_or_die( $none->{dev_kept}, 1, 'nothing lands' );
+    return 1;
+}
+
+sub test_done_retries_archived_plan
+{
+    my ($self) = @_;
+    repo($self);
+    my $r = $self->action('A534');
+    $self->eq_or_die( $r->{exit}, 0, 'plain done on the archived plan lands it with the setting (hook)', all($r) );
+    $self->true_or_die( $r->{facts}{payload} ne '', 'the handler is given the branch' );
+    my $sq = $self->action('A513');
+    $self->eq_or_die( $sq->{exit}, 0, 'plain done on the archived plan finishes its squash landing', all($sq) );
+    $self->eq_or_die( $sq->{facts}{wt}, 0, 'its worktree is removed' );
+    return 1;
+}
+
+sub test_done_refuses_base_without_branch
+{
+    my ($self) = @_;
+    repo($self);
+    my $r = $self->action('A523');
+    $self->eq_or_die( $r->{exit}, 1, 'done refuses', all($r) );
+    $self->true_or_die( index( all($r), "No integration target: the plan's Base names no branch; name one with 'target <branch>'." ) >= 0, 'naming target', all($r) );
+    $self->eq_or_die( $r->{facts}{plans_kept}, 1, 'nothing is committed' );
+    $self->eq_or_die( $r->{facts}{wt},         1, 'the worktree stays' );
+    return 1;
+}
+
+sub test_target_rescues_plan_with_gone_base
+{
+    my ($self) = @_;
+    repo($self);
+    my $r = $self->action('A524');
+    my $f = $r->{facts};
+    $self->eq_or_die( $f->{gone}{exit}, 1, 'done refuses while the Base names a branch that is gone', $f->{gone}{text} );
+    $self->true_or_die( index( $f->{gone}{text}, "'gone/base' is not a local branch" ) >= 0, 'naming the branch', $f->{gone}{text} );
+    $self->eq_or_die( $r->{exit}, 0, 'target develop lands it', all($r) );
+    $self->eq_or_die( $f->{work}, "v=1\n", 'the work is on develop' );
+    $self->eq_or_die( $f->{wt},   0,       'the worktree is removed' );
+    return 1;
+}
+
+sub test_target_refused_for_group_and_member
+{
+    my ($self) = @_;
+    repo($self);
+    my $f = $self->action('A551')->{facts};
+    my %want = ( $GROUP => "A group lands in its parent from its Base; 'target' is for a plan in no group.", 'P-59' => "A member lands on its group's feature branch; 'target' is for a plan in no group." );
+    foreach my $id ( $GROUP, 'P-59' ) {
+        $self->eq_or_die( $f->{$id}{exit}, 1, "$id with target refuses", $f->{$id}{text} );
+        $self->true_or_die( index( $f->{$id}{text}, $want{$id} ) >= 0, "$id: the refusal says why", $f->{$id}{text} );
+        $self->eq_or_die( $f->{$id}{where}, 'current', "$id stays current" );
+    }
+    $self->eq_or_die( $f->{mod_kept},   1, 'the parent is unchanged' );
+    $self->eq_or_die( $f->{fb_kept},    1, 'the feature branch is unchanged' );
+    $self->eq_or_die( $f->{plans_kept}, 1, 'nothing is committed' );
     return 1;
 }
 

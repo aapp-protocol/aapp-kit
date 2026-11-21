@@ -58,11 +58,11 @@ When an agent finishes its checklist:
 ```bash
 # Inside .workspace/P1
 aapp commit "feat(auth): add OAuth provider"
-aapp done P-1 integrate
+aapp done P-1 squash
 
 # Inside .workspace/P2
 aapp commit "feat(ui): update landing page layout"
-aapp done P-2 integrate
+aapp done P-2 squash
 ```
 
 ## ⚠️ Critical Invariants & Gotchas

@@ -138,10 +138,12 @@ aapp freeze-start <id> [worktree <path> [branch <name>]]
 
 ### `aapp done`
 ```text
-aapp done <id> [integrate [squash | ff | hook] [target <branch>] [no-cleanup] [force-cleanup] [override-hotfix-cap] | no-integrate]
+aapp done <id> [squash | ff | hook] [target <branch>] [no-cleanup] [force-cleanup] [override-hotfix-cap] | no-integrate
 ```
 - Archives an implemented plan: moves it to `.plans/done/`, appends the archive ledger, updates the matrix, closes its Target Issue and the issues it lists under `Also Closes`, and fires `pre-done` (a gate, e.g. green tests) and `post-done`.
-- For a plan with its own worktree, integrates its branch per `aapp.integrate`; `integrate` (or a strategy name: `squash`, `ff`, `hook`) integrates now, `target <branch>` names the target, `no-integrate` archives only.
+- For a plan with its own worktree, lands its branch in the parent its `Base:` names: by `aapp.integrate`, or the strategy named (`squash`, `ff`, `hook`); `no-integrate` archives only. Under `manual` it asks how to land on a terminal and refuses without one, naming the words.
+- On an archived plan, `done <id>` retries its landing.
+- `target <branch>` lands a plan in no group elsewhere when the branch it was cut from is gone (the plan branch must contain `<branch>`); refused for a group and for a member.
 - `no-cleanup` keeps the worktree and branch; `force-cleanup` removes them even with ignored files inside; `override-hotfix-cap` is a person's sign-off past `aapp.maxEmergencyHotfixes`.
 - A group's `done` merges its feature branch into its parent; its amendments member is archived last.
 

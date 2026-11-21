@@ -6,7 +6,7 @@ category: reference
 
 # Integration and Automated Rebase
 
-When an active plan blueprint finishes implementation, `aapp done <id> [integrate [manual|squash|ff|hook]]` verifies worktree invariants, archives the plan into `.plans/done/`, and integrates the plan branch into its designated parent branch (e.g. `develop` or a module branch).
+When an active plan blueprint finishes implementation, `aapp done <id> [squash|ff|hook]` verifies worktree invariants, archives the plan into `.plans/done/`, and integrates the plan branch into the parent branch its `Base:` names (e.g. `develop`, a module branch, or a group's feature branch).
 
 During parallel multi-plan execution, multiple plan branches branch from the same parent base. Because Plan P-65 (Disjointness Activation Gate) mathematically guarantees that concurrent active plans touch non-overlapping target files, code conflicts between independent plan branches are structurally impossible.
 
@@ -16,14 +16,16 @@ However, as plans land sequentially on the parent branch, subsequent plan branch
 
 ## 1. Integration Modes (`aapp.integrate`)
 
-The integration mode determines how `aapp done` merges code from the plan's branch into its target parent branch:
+The integration mode determines how `aapp done` merges code from the plan's branch into its target parent branch. `aapp done <id>` follows the setting; a strategy word lands that way whatever the setting says:
 
-| Mode | Trigger / Flag | Behavior |
+| Mode | Word | Behavior |
 | :--- | :--- | :--- |
-| `manual` | `aapp done <id> integrate manual` | Default. Archives the plan and leaves the branch and worktree intact for manual merging. |
-| `squash` | `aapp done <id> integrate squash` | Squashes plan commits into a single commit with structured `Plan-ID:` and `Plan-Parent:` trailers, fast-forwards parent, and cleans up worktree and branch. |
-| `ff` | `aapp done <id> integrate ff` | Fast-forwards the parent branch, preserving individual microcommits. Deletes branch and worktree upon success. |
-| `hook` | `aapp done <id> integrate hook` | Delegates merge execution to a registered `on-integrate` hook. |
+| `manual` | — | Default. A person decides each landing: `done` asks on a terminal (squash, ff, hook, or none to archive only); without a terminal it refuses, naming the strategy words and `no-integrate`. |
+| `squash` | `aapp done <id> squash` | Squashes plan commits into a single commit with structured `Plan-ID:` and `Plan-Parent:` trailers, fast-forwards parent, and cleans up worktree and branch. |
+| `ff` | `aapp done <id> ff` | Fast-forwards the parent branch, preserving individual microcommits. Deletes branch and worktree upon success. |
+| `hook` | `aapp done <id> hook` | Delegates merge execution to a registered `on-integrate` hook. |
+
+`aapp done <id> no-integrate` archives only and keeps the branch and worktree; `aapp done <id>` on the archived plan lands it later. A plan in no group whose parent branch is gone lands with `target <branch>` (its branch must contain `<branch>`); a group lands in its parent and a member on its group's feature branch, and `target` is refused for both.
 
 ---
 
@@ -109,7 +111,7 @@ During parallel development across multiple worktrees, concurrent integrations i
 - **Fail-Closed Rollback**: If the plan archive commit in `.plans` fails, the parent branch is automatically rolled back to its previous SHA (`<old_sha>`) while the parent lock remains held. Active plan buffers in `.workspace/` are preserved (resolving #124).
 - **Issue Fix Protection**: `aapp issue close` acquires `integrate/<parent>` when landing fixes via `_issue_land_fix`.
 - **Pre-Commit Raw Commit Boundary**: The pre-commit hook verifies `aapp_lock_path "integrate/<branch>"`. Direct raw commits to a parent branch currently undergoing active integration are rejected.
-- **Standalone Re-Gate**: Retrying integration on an archived plan (`aapp done <id> integrate`) re-executes the `pre-done` test gate whenever an automated rebase takes place.
+- **Standalone Re-Gate**: Retrying integration on an archived plan (`aapp done <id>`) re-executes the `pre-done` test gate whenever an automated rebase takes place.
 
 **Settings on this page:** [Commits & Changelog](03-configuration-matrix.md#commits--changelog) · [Integration](03-configuration-matrix.md#integration)
 

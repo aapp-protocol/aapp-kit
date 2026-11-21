@@ -2211,8 +2211,8 @@ sub member_group_check
 # ------------------------------------------------------------------------------
 
 # Usage     : my ($rc, $ig) = ig_tokens(@args)
-# Purpose   : Reads [integrate [squash|ff|hook] [target <b>] [no-cleanup] [force-cleanup]
-#             [override-hotfix-cap]] | [no-integrate].
+# Purpose   : Reads [squash|ff|hook] [target <b>] [no-cleanup] [force-cleanup] [override-hotfix-cap]
+#             | [no-integrate].
 # Returns   : (RETURN_OK, \%ig); (RETURN_FAIL) after an [ ERROR ] line.
 sub ig_tokens
 {
@@ -2221,9 +2221,7 @@ sub ig_tokens
     my %flag = ( 'no-integrate' => 'no', 'no-cleanup' => 'noclean', 'force-cleanup' => 'forceclean', 'override-hotfix-cap' => 'override_cap' );
     while (@args) {
         my $t = shift(@args);
-        if ( $t eq 'integrate' ) {
-            $ig{req} = 1;
-        } elsif ( $t eq 'squash' || $t eq 'ff' || $t eq 'hook' ) {
+        if ( $t eq 'squash' || $t eq 'ff' || $t eq 'hook' ) {
             @ig{qw(strategy req)} = ( $t, 1 );
         } elsif ( $t eq 'target' ) {
             if ( !@args ) {
@@ -2234,7 +2232,7 @@ sub ig_tokens
         } elsif ( exists $flag{$t} ) {
             $ig{ $flag{$t} } = 1;
         } else {
-            AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Unknown token '$t'. Usage: aapp plan done <id> [integrate [squash|ff|hook] [target <branch>] [no-cleanup] [force-cleanup] [override-hotfix-cap] | no-integrate]" );
+            AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Unknown token '$t'. Usage: aapp plan done <id> [squash|ff|hook] [target <branch>] [no-cleanup] [force-cleanup] [override-hotfix-cap] | no-integrate" );
             return (RETURN_FAIL);
         }
     }
@@ -2246,7 +2244,10 @@ sub ig_tokens
 }
 
 # Usage     : my $rc = ig_decide($plan_file, $ig)
-# Purpose   : Whether this `done` integrates, and how. Only a plan with its own worktree integrates.
+# Purpose   : Whether this `done` integrates, and how, decided before any other check: 'target' only
+#             for a plan in no group; a strategy word, else aapp.integrate; under manual a terminal is
+#             asked and anything else refused. Only a plan with its own worktree integrates; a group's
+#             landing is set by its own `done`.
 # Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
 sub ig_decide
 {
@@ -2257,7 +2258,18 @@ sub ig_decide
         AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] aapp.integrate is '$cfg'; use squash, ff, hook or manual." );
         return RETURN_FAIL;
     }
-    if ( $ig->{no} ) {
+    my $group = AAPP::State::is_group_plan($pf);
+    if ( $ig->{target} ne '' ) {
+        if ($group) {
+            AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] A group lands in its parent from its Base; 'target' is for a plan in no group." );
+            return RETURN_FAIL;
+        }
+        if ( ( AAPP::State::plan_field( $pf, 'Group' ) // '' ) ne '' ) {
+            AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] A member lands on its group's feature branch; 'target' is for a plan in no group." );
+            return RETURN_FAIL;
+        }
+    }
+    if ( $ig->{no} || $group ) {
         return RETURN_OK;
     }
     if ( !AAPP::State::plan_worktree($pf) ) {
@@ -2267,13 +2279,48 @@ sub ig_decide
         }
         return RETURN_OK;
     }
-    if ( $ig->{req} ) {
-        my $mode = $ig->{strategy} ne '' ? $ig->{strategy} : $cfg;
-        @{$ig}{qw(mode do)} = ( $mode eq 'manual' ? 'squash' : $mode, 1 );
-    } elsif ( $cfg ne 'manual' ) {
-        @{$ig}{qw(mode do)} = ( $cfg, 1 );
+    my $mode = $ig->{strategy} ne '' ? $ig->{strategy} : $cfg;
+    if ( $mode eq 'manual' ) {
+        $mode = ig_ask( id_of($pf) );
+        if ( !defined $mode ) {
+            return RETURN_FAIL;
+        }
+        if ( $mode eq 'none' ) {
+            $ig->{no} = 1;
+            return RETURN_OK;
+        }
     }
+    @{$ig}{qw(mode do)} = ( $mode, 1 );
     return RETURN_OK;
+}
+
+# Usage     : my $mode = ig_ask('P-12')
+# Purpose   : Under aapp.integrate = manual: asks a terminal how to land the plan; without one, refuses
+#             naming the words that say it.
+# Returns   : 'squash', 'ff', 'hook' or 'none'; undef after an [ ERROR ] line.
+sub ig_ask
+{
+    my ($pid) = @_;
+    if ( !ig_terminal() ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] aapp.integrate is manual: name how to land: 'aapp done $pid squash | ff | hook', or 'aapp done $pid no-integrate' to archive only." );
+        return;
+    }
+    print STDOUT "Land $pid with: squash / ff / hook / none (archive only)? ";
+    my $answer = <STDIN> // '';
+    $answer =~ s/^\s+|\s+$//g;
+    if ( $answer ne 'none' && !( $INTEGRATE_MODES{$answer} && $answer ne 'manual' ) ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] '$answer' is not one of squash, ff, hook or none. Nothing changed." );
+        return;
+    }
+    return $answer;
+}
+
+# Usage     : if ( ig_terminal() ) { ... }
+# Purpose   : Tells whether a person can answer on standard input.
+# Returns   : 1 or 0.
+sub ig_terminal
+{
+    return -t STDIN ? 1 : 0;
 }
 
 # Usage     : if ( ig_hook_registered() ) { ... }
@@ -2304,7 +2351,8 @@ sub ig_preflight
     }
     my $t = $ig->{target} ne '' ? $ig->{target} : AAPP::State::integrate_target($pf);
     if ( !defined $t ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] No integration target: the plan's Base names no branch (aapp.integrateTarget)." );
+        my $hint = AAPP::State::is_group_plan($pf) || ( AAPP::State::plan_field( $pf, 'Group' ) // '' ) ne '' ? '' : "; name one with 'target <branch>'";
+        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] No integration target: the plan's Base names no branch$hint." );
         return RETURN_FAIL;
     }
     $ig->{target_br} = $t;
@@ -2324,7 +2372,7 @@ sub ig_preflight
     if ( $count > $max && !$ig->{override_cap} ) {
         AAPP::Logger::print_msg( 'ERROR', "[Integration Block] Plan '$pid' accumulated $count emergency fixes (limit $max)." );
         AAPP::Logger::print_msg( 'ERROR', '   Daisy-chaining hotfixes is prohibited without formal re-scoping.' );
-        AAPP::Logger::print_msg( 'ERROR', "   Requires human sign-off: run 'aapp plan done $pid integrate override-hotfix-cap'." );
+        AAPP::Logger::print_msg( 'ERROR', "   Requires human sign-off: run 'aapp plan done $pid $ig->{mode} override-hotfix-cap'." );
         AAPP::Logger::log_event( 'health', 'veto', { pair => 'hotfix_cap', file => $pf, reason => "$count emergency fixes, limit $max" } );
         return ig_release( $ig, RETURN_FAIL );
     }
@@ -2621,14 +2669,14 @@ sub ig_run
         my $data = hook_data( plan_id => AAPP::JSON::json_str($pid), plan_file => AAPP::JSON::json_str($pf), plan_branch => AAPP::JSON::json_str($br),
             target_branch => AAPP::JSON::json_str($t), worktree => AAPP::JSON::json_str( $ig->{wt} ) );
         if ( hook( 'on-integrate', $data ) != RETURN_OK ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Integrate] The on-integrate handler refused; $pid stays archived. Retry: aapp plan done $pid integrate" );
+            AAPP::Logger::print_msg( 'ERROR', "[Integrate] The on-integrate handler refused; $pid stays archived. Retry: aapp plan done $pid hook" );
             return RETURN_FAIL;
         }
         AAPP::Logger::print_msg( 'NOTICE', "🔀 [Integrate] $br handed to the on-integrate handler (target $t); the branch and worktree are its to manage." );
         return RETURN_OK;
     }
     if ( !$ig->{already} && !_is_ancestor( $br, $t ) && ig_land_ref($ig) != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Integrate] The $ig->{mode} into '$t' failed; $pid stays archived. Retry: aapp plan done $pid integrate" );
+        AAPP::Logger::print_msg( 'ERROR', "[Integrate] The $ig->{mode} into '$t' failed; $pid stays archived. Retry: aapp plan done $pid $ig->{mode}" );
         return RETURN_FAIL;
     }
     AAPP::Logger::print_msg( 'NOTICE', "🔀 [Integrate] $br integrated into $t ($ig->{mode}, " . short_sha($t) . ').' );
@@ -2664,7 +2712,7 @@ sub ig_cleanup
                 }
             } elsif ( !$ig->{forceclean} ) {
                 AAPP::Logger::print_msg( 'WARN', "[Cleanup Refused] Removing $rel would delete ignored files: @files" );
-                say_line( '   The integration stands. Back them up, set aapp.quarantineIgnored true, or run:', "      aapp plan done $pid integrate force-cleanup" );
+                say_line( '   The integration stands. Back them up, set aapp.quarantineIgnored true, or run:', "      aapp plan done $pid $ig->{mode} force-cleanup" );
                 return RETURN_OK;
             }
         }

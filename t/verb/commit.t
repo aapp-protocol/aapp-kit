@@ -707,7 +707,7 @@ sub test_amend_commit_for_an_archived_plan
     my $c5 = $self->in_dir( '.workspace/P2', sub { return $self->verb_call( 'commit', 'feat: R5', 'amendment', '5' ); } );
     $self->eq_or_die( $c5->{exit}, 0, 'R5 commit succeeds: ' . $c5->{err} );
 
-    my $done = $self->verb_call( 'plan', 'done', 'P-2' );
+    my $done = $self->verb_call( 'plan', 'done', 'P-2', 'no-integrate' );
     $self->eq_or_die( $done->{exit}, 0, 'done P-2 lands amendments: ' . $done->{err} );
     $self->eq_or_die( AAPP::Tests::plan_value( '.plans/done/P5-arch.md', 'Status' ), '✅ Done', 'archived plan stays Done' );
     $self->true_or_die( ( grep { $_ == 5 } owner_records('.plans/done/P5-arch.md') ), 'R5 recorded in archived owner P5-arch.md' );
@@ -743,7 +743,7 @@ sub test_amend_group_done_refuses_open_requests
     stage_code( $self, 'src/a.py', "a=1\n", '.workspace/P2' );
     my $c2 = $self->in_dir( '.workspace/P2', sub { return $self->verb_call( 'commit', 'feat: P2 main' ); } );
     $self->eq_or_die( $c2->{exit}, 0, 'P2 commit succeeds: ' . $c2->{err} );
-    my $d2 = $self->verb_call( 'plan', 'done', 'P-2' );
+    my $d2 = $self->verb_call( 'plan', 'done', 'P-2', 'no-integrate' );
     $self->eq_or_die( $d2->{exit}, 0, 'member P2 done succeeds: ' . $d2->{err} );
     $self->match_or_die( req_state( $pg, 1 ), qr/^closed · withdrawn/, 'member done withdraws its pending request R1' );
     return 1;

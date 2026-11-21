@@ -342,22 +342,22 @@ AAPP::Tests::register_action(
 
                 my $pa = $wt_started->('dwa');
                 AAPP::Tests::write_text( "$pa->{wt}/src/dwa.sh", "v=2\n" );
-                $c{dirty} = done_case( $self, $pa );
+                $c{dirty} = done_case( $self, $pa, 'no-integrate' );
                 $in_wt->( $pa, sub { $self->ok_cmd( 'git', 'checkout', '-q', '--', 'src/dwa.sh' ) } );
-                $c{primary} = done_case( $self, $pa );
+                $c{primary} = done_case( $self, $pa, 'no-integrate' );
                 $c{primary}{n}         = $pa->{n};
                 $c{primary}{wt_kept}   = -d $pa->{wt} ? 1 : 0;
                 $c{primary}{wt_buffer} = AAPP::T::Actions::E2::buffer( $self, $pa->{wt} ) // '';
 
                 my $pb = $wt_started->('dwb');
-                $c{inside} = $in_wt->( $pb, sub { done_case( $self, { %{$pb}, file => "$root/$pb->{file}" } ) } );
+                $c{inside} = $in_wt->( $pb, sub { done_case( $self, { %{$pb}, file => "$root/$pb->{file}" }, 'no-integrate' ) } );
                 $c{inside}{archived} = -f ".plans/done/$pb->{base}" ? 1 : 0;
 
                 # A TDD plan whose test file is committed in its worktree only (#119).
                 my $pt = $tdd_plan->('dwt');
                 $commit->( $pt, 'src/dwt.sh', 'tests/dwt_test.sh' );
                 $tick->($pt);
-                $c{wt_tdd} = done_case( $self, $pt );
+                $c{wt_tdd} = done_case( $self, $pt, 'no-integrate' );
                 $c{wt_tdd}{in_primary} = -f 'tests/dwt_test.sh' ? 1 : 0;
 
                 # The pre-done payload and the test gate's directory.
@@ -372,7 +372,7 @@ AAPP::Tests::register_action(
                 my $lines = join( '', map { AAPP::T::Actions::E0::verb_ok( $self, 'hook-hash', ".agents/hooks/$_", 'pre-done', '20', 'gate' )->{out} } qw(rec.sh test-gate.sh) );
                 AAPP::Tests::write_text( $registry, $kept . join( '', map {"$_\n"} grep {/^pre-done/} split( /\n/, $lines ) ) );
                 my $pc = $wt_started->('dwc');
-                $c{payload} = done_case( $self, $pc );
+                $c{payload} = done_case( $self, $pc, 'no-integrate' );
                 $c{payload}{payload} = -f "$dir/payload" ? AAPP::Tests::read_text("$dir/payload") =~ s/\n\z//r : '';
                 $c{payload}{cwd}     = -f "$dir/cwd"     ? AAPP::Tests::read_text("$dir/cwd") =~ s/\n\z//r     : '';
                 $c{payload}{wt_abs}  = "$root/$pc->{wt}";
@@ -397,7 +397,7 @@ AAPP::Tests::register_action(
                 File::Path::make_path('tests');
                 AAPP::Tests::write_text( 'tests/dws_test.sh', "# t\n" );
                 $commit->( $ps, 'src/dws.sh' );
-                $c{unticked} = done_case( $self, $ps );
+                $c{unticked} = done_case( $self, $ps, 'no-integrate' );
                 $tick->($ps);
                 unlink('tests/dws_test.sh');
                 $c{missing} = done_case( $self, $ps );
@@ -695,7 +695,7 @@ AAPP::Tests::register_action(
                 work( $self, $i, 'iota', 1 );
                 work( $self, $i, 'iota', 2 );
                 my $dev0 = git_out( $self, 'rev-parse', 'develop' );
-                $c{iota} = { call => $self->verb_call( 'done', $i->{id} ), id => $i->{id} };
+                $c{iota} = { call => $self->verb_call( 'done', $i->{id}, 'no-integrate' ), id => $i->{id} };
                 @{ $c{iota} }{qw(dev_same count tip row ledger wt_kept msg)} = (
                     git_out( $self, 'rev-parse', 'develop' ) eq $dev0 ? 1 : 0, git_out( $self, 'rev-list', '--count', "develop..$i->{branch}" ),
                     git_out( $self, 'rev-parse', '--short', $i->{branch} ), row_sha($n4), ledger_sha( $i->{id} ), -d $i->{wt} ? 1 : 0,
@@ -708,11 +708,11 @@ AAPP::Tests::register_action(
                 work( $self, $k, 'kappa', 1 );
                 work( $self, $k, 'kappa', 2 );
                 my $k2 = git_out( $self, 'rev-parse', '--short', $k->{branch} );
-                AAPP::T::Actions::E0::verb_ok( $self, 'done', $k->{id} );
+                AAPP::T::Actions::E0::verb_ok( $self, 'done', $k->{id}, 'no-integrate' );
                 my $old = row_sha($n5);
                 my $ph0 = git_out( $self, '-C', '.plans', 'rev-parse', 'HEAD' );
                 $dev0 = git_out( $self, 'rev-parse', 'develop' );
-                $c{later} = { call => $self->verb_call( 'done', $k->{id}, 'integrate', 'squash' ), id => $k->{id}, old_row => $old, k2 => $k2 };
+                $c{later} = { call => $self->verb_call( 'done', $k->{id}, 'squash' ), id => $k->{id}, old_row => $old, k2 => $k2 };
                 @{ $c{later} }{qw(count tip ledger row commits plans_count porcelain)} = (
                     git_out( $self, 'rev-list', '--count', "$dev0..develop" ), git_out( $self, 'rev-parse', '--short', 'develop' ), ledger_sha( $k->{id} ), row_sha($n5),
                     plan_commits( $k->{id} ), git_out( $self, '-C', '.plans', 'rev-list', '--count', "$ph0..HEAD" ), git_out( $self, '-C', '.plans', 'status', '--porcelain' ) );
@@ -1139,14 +1139,14 @@ AAPP::Tests::register_action(
                 my $hn = () = AAPP::Tests::plan_entries( $af, 'request' );
                 AAPP::T::Actions::E0::verb_ok( $self, 'plan', 'amend', 'group', $gid, 'approve', $hn );
                 $self->in_dir( $m1->{wt}, sub { AAPP::T::Actions::E0::verb_ok( $self, 'plan', 'amend', 'group', $gid, 'request', 'heading pending', 'heading', 'Goal' ) } );
-                my %r    = ( ff => $self->verb_call( 'done', $m1->{id}, 'integrate', 'ff' ) );
+                my %r    = ( ff => $self->verb_call( 'done', $m1->{id}, 'ff' ) );
                 my $grep = sub { ( split( /\n/, git_out( $self, 'log', '--format=%h', "--grep=^Amendment: $_[0]\$", $fb ) ) )[0] // '' };
                 my $done = sub { my ($id) = @_; my ($file) = glob( '.plans/done/P' . AAPP::T::Actions::E1::num($id) . '-*.md' ); return AAPP::Tests::plan_text($file); };
                 my %f    = ( ff => { id => $m1->{id}, group => $gid, s1 => $grep->('R1'), s3 => $grep->('R3'), ledger => AAPP::Tests::plan_text($af), done_text => $done->( $m1->{id} ) } );
 
                 my $m2 = $member->('ga-two');
                 $amend->( $m2, 7, 'src/own2.sh', 'own two' );
-                $r{squash} = $self->verb_call( 'done', $m2->{id}, 'integrate', 'squash' );
+                $r{squash} = $self->verb_call( 'done', $m2->{id}, 'squash' );
                 $f{squash} = { id => $m2->{id}, s2 => git_out( $self, 'log', '-1', '--format=%h', $fb ), files => git_out( $self, 'show', '--name-only', '--format=', $fb ),
                     ledger => AAPP::Tests::plan_text($af), done_text => $done->( $m2->{id} ) };
                 return { results => \%r, facts => \%f };

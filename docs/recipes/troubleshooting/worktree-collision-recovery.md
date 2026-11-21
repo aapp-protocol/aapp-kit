@@ -77,7 +77,7 @@ AAPP automatically:
 
 ## ⚠️ Critical Invariants & Gotchas
 - **Never Force Delete Active Checkouts**: Do not run `rm -rf .workspace/<slug>` without running `git worktree remove`. Git retains lockfiles in `.git/worktrees/` that block the branch from being checked out elsewhere.
-- **Fail-Closed Integration**: If `aapp done <plan> integrate` encounters a merge conflict on the target branch, it halts without completing integration, leaving your branch and worktree intact so you can rebase or resolve conflicts manually.
+- **Fail-Closed Integration**: If `aapp done <plan>` encounters a merge conflict on the target branch, it halts without completing integration, leaving your branch and worktree intact so you can rebase or resolve conflicts manually.
 
 ## 🔗 Related References
 - 📖 [Technical Manual: Worktree Isolation Architecture](../../../MANUAL.md#worktree-isolation-architecture)

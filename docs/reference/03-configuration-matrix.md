@@ -197,19 +197,13 @@ How `aapp done` lands a plan's branch. Background: [10. Integration & Rebase](10
 
 ### `aapp.integrate`
 Enum · default `manual` · read by `aapp done`
-- `manual`: `done` archives the plan without integrating its branch; `aapp done <id> integrate` integrates on request (`squash`), or name the strategy: `aapp done <id> squash|ff|hook`. `no-integrate` archives only, whatever this setting says.
+- `manual`: a person decides each landing: `done` asks on a terminal (squash, ff, hook, or none to archive only) and, without one, refuses naming `aapp done <id> squash|ff|hook` and `aapp done <id> no-integrate`. A strategy word lands that way, and `no-integrate` archives only, whatever this setting says.
 - `squash`: the branch lands as one commit on the target.
 - `ff`: the target fast-forwards to the branch, keeping its commits.
 - `hook`: an `on-integrate` handler does the merge; refused when none is registered.
 - Any other value is refused, naming the key.
 
-Only a plan with its own worktree integrates; a plan worked in the main checkout has its commits on the development branch already. In every mode, a branch that does not contain the target's tip is refused, naming `aapp plan rebase <id>`, unless `aapp.autoRebase` is on.
-
-### `aapp.integrateTarget`
-Enum or branch · default `parent` · read by `aapp done`
-- `parent`: the branch named in the plan's `* **Base:**`.
-- `dev`: the development branch (`aapp.devBranch`).
-- `<branch>`: that branch.
+Only a plan with its own worktree integrates; a plan worked in the main checkout has its commits on the development branch already. The target is the branch named in the plan's `* **Base:**`. In every mode, a branch that does not contain the target's tip is refused, naming `aapp plan rebase <id>`, unless `aapp.autoRebase` is on.
 
 ### `aapp.integrateCleanup`
 Boolean · default `true` · read by `aapp done`

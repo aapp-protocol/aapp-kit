@@ -20,11 +20,11 @@ use AAPP::Git::Refs    ();
 use AAPP::Git::History ();
 use AAPP::Git::Index   ();
 
-# Usage     : AAPP::Runner::Plan::Done->run($id, [integrate [squash|ff|hook] [target <b>] [no-cleanup]
-#             [force-cleanup] [override-hotfix-cap] | no-integrate])
+# Usage     : AAPP::Runner::Plan::Done->run($id, [squash|ff|hook] [target <b>] [no-cleanup]
+#             [force-cleanup] [override-hotfix-cap] | no-integrate)
 # Purpose   : 'aapp plan done': archives an implemented plan to done/ with its ledger row, closes its
 #             issues, and integrates its branch (squash / fast-forward / handler) with every check made
-#             first; 'integrate' on an archived plan integrates it.
+#             first; on an archived plan it retries the integration.
 # Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
 sub run
 {
@@ -33,16 +33,18 @@ sub run
     if ( $rc != RETURN_OK ) {
         return RETURN_FAIL;
     }
-    if ( $ig->{req} && defined $query && $query ne '' && !defined AAPP::Plan::plan_file_quiet( $query, 'done' ) ) {
+    if ( !$ig->{no} && defined $query && $query ne '' && !defined AAPP::Plan::plan_file_quiet( $query, 'done' ) ) {
         my $df = AAPP::Plan::plan_file_quiet( $query, 'done', 'done' );
-        if ( !defined $df ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Plan '$query' found in neither current/ nor done/." );
-            return RETURN_FAIL;
+        if ( defined $df ) {
+            return standalone( $df, $ig );
         }
-        return standalone( $df, $ig );
     }
     my $pf = AAPP::Plan::plan_file( $query, 'done' );
     if ( !defined $pf ) {
+        return RETURN_FAIL;
+    }
+    # How the plan lands is settled first: a question waiting for a person holds no check or lock.
+    if ( AAPP::Plan::ig_decide( $pf, $ig ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
     if ( ( AAPP::Config::plan_status_slug($pf) // '' ) ne 'in-development' ) {
@@ -73,9 +75,6 @@ sub run
     }
     require AAPP::Governance;
     if ( AAPP::Governance::check_gate( 'done', $d{pid}, $pf ) != RETURN_OK ) {
-        return RETURN_FAIL;
-    }
-    if ( AAPP::Plan::ig_decide( $pf, $ig ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
     if ( $d{group} ) {
@@ -409,7 +408,7 @@ sub archive
     }
     $event->();
     if ( defined $d->{wt} ) {
-        AAPP::Plan::say_line( "   Worktree     : $d->{wt_rel} ($d->{wt_br}) is kept. Integrate with: aapp plan done $pid integrate", '   Or by hand, after integrating the branch:',
+        AAPP::Plan::say_line( "   Worktree     : $d->{wt_rel} ($d->{wt_br}) is kept. Integrate with: aapp plan done $pid squash | ff | hook", '   Or by hand, after integrating the branch:',
             "      git worktree remove $d->{wt_rel}   # also deletes ignored files there (local env files, build output)",
             "      git branch -D $d->{wt_br}   # after a squash merge, where -d refuses" );
     }
@@ -417,14 +416,22 @@ sub archive
 }
 
 # Usage     : my $rc = standalone($done_file, $ig)
-# Purpose   : 'aapp plan done <id> integrate' on an archived plan (after manual, a refused handler or a
-#             refused cleanup): the checks, the squash with the records corrected, the integration.
+# Purpose   : 'aapp plan done <id>' on an archived plan (archived only, a refused handler or a refused
+#             cleanup): the checks, the squash with the records corrected, the integration.
 # Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
 sub standalone
 {
     my ( $pf, $ig ) = @_;
     my $pid = AAPP::Plan::id_of($pf);
-    if ( AAPP::Plan::ig_decide( $pf, $ig ) != RETURN_OK || AAPP::Plan::ig_preflight( $pf, $pid, $ig ) != RETURN_OK ) {
+    $ig->{req} = 1;
+    if ( AAPP::Plan::ig_decide( $pf, $ig ) != RETURN_OK ) {
+        return RETURN_FAIL;
+    }
+    if ( $ig->{no} ) {
+        AAPP::Plan::say_line("$pid stays archived; nothing landed.");
+        return RETURN_OK;
+    }
+    if ( AAPP::Plan::ig_preflight( $pf, $pid, $ig ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
     if ( $ig->{auto_rebased} ) {

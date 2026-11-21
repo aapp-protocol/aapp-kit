@@ -3,7 +3,13 @@
 ## Tests
 Run: `aapp test integrate`
 
-- `t/core/integrate.t::test_manual_default_archives_without_integrating` -> with the seeded `manual` setting, `done` archives a worktree plan and integrates nothing
+- `t/core/integrate.t::test_manual_default_archives_without_integrating` -> with the seeded `manual` setting and no terminal, a plain `done` refuses, changing nothing; `done <id> no-integrate` archives the worktree plan, integrates nothing and names the strategy words for its landing
+- `t/core/integrate.t::test_manual_refuses_without_a_strategy` -> under `manual` without a terminal, plain `done`, `done` on an archived plan and `target <branch>` without a strategy each refuse with the error naming `squash | ff | hook` and `no-integrate`, changing nothing; `done <id> ff` lands
+- `t/core/integrate.t::test_manual_asks_in_a_terminal` -> under `manual` on a terminal `done` asks how to land; an answer that is no choice refuses, changing nothing, and `none` leaves an archived plan archived
+- `t/core/integrate.t::test_done_retries_archived_plan` -> a plain `done` on an archived plan retries its landing with the setting's strategy
+- `t/core/integrate.t::test_done_refuses_base_without_branch` -> a plan whose Base names no branch is refused, naming `target <branch>`, changing nothing
+- `t/core/integrate.t::test_target_rescues_plan_with_gone_base` -> a plan in no group whose Base names a branch that is gone is refused, and lands with `target <branch>`
+- `t/core/integrate.t::test_target_refused_for_group_and_member` -> `target <branch>` is refused for a group and for a member, saying why, changing nothing
 - `t/core/integrate.t::test_squash_integrates_with_trailers_and_cleans_up` -> `squash` lands the plan as one commit with its trailers on the parent and removes the worktree and branch
 - `t/core/integrate.t::test_integrates_into_module_parent_not_develop` -> a plan started from a module branch integrates into that branch, not the development branch
 - `t/core/integrate.t::test_ff_keeps_microcommits_and_deletes_branch` -> `ff` fast-forwards the parent, keeping each commit, and deletes the plan branch
@@ -12,7 +18,7 @@ Run: `aapp test integrate`
 - `t/core/integrate.t::test_ignored_files_refuse_cleanup_then_quarantine` -> an ignored file in the worktree integrates but keeps the worktree, naming `force-cleanup`; with `aapp.quarantineIgnored` a retry moves the file to quarantine and cleans up
 - `t/core/integrate.t::test_no_integrate_token_archives_only` -> `no-integrate` archives and leaves the parent and the worktree
 - `t/core/integrate.t::test_plan_without_worktree_never_integrated` -> a plan worked in the main checkout is archived without any integration
-- `t/core/integrate.t::test_hook_strategy_refuses_without_handler_then_delegates` -> `aapp.integrate hook` without an on-integrate handler refuses before archiving; a handler gets the plan and target branches, and a failed handler is retried with `integrate`
+- `t/core/integrate.t::test_hook_strategy_refuses_without_handler_then_delegates` -> `aapp.integrate hook` without an on-integrate handler refuses before archiving; a handler gets the plan and target branches, and a failed handler is retried with a plain `done`
 - `t/core/integrate.t::test_member_integrates_into_feature_branch` -> a group member's `done` integrates into the group's feature branch
 - `t/core/integrate.t::test_group_done_refuses_open_member` -> a group's `done` with a member still open is refused, changing nothing
 - `t/core/integrate.t::test_group_done_gates_merges_and_writes_docs` -> a group's `done` merges the moved parent in, runs the gate on the feature branch, commits the group's ARCHITECTURE.md and CODEMAP.md sections after it, merges into the parent, writes the umbrella changelog entry and cleans up last
