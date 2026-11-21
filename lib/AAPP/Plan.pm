@@ -325,9 +325,9 @@ sub open_questions
 # Returns   : RETURN_OK, or RETURN_ERROR.
 sub write_plan_base
 {
-    my ( $pf, $sha, $branch ) = @_;
+    my ( $pf, $sha, $branch, $force ) = @_;
     my $cur = ( AAPP::State::plan_field( $pf, 'Base' ) // '' ) =~ tr/ \t//dr;
-    if ( $cur ne '' && $cur ne 'none' ) {
+    if ( !$force && $cur ne '' && $cur ne 'none' ) {
         return RETURN_OK;
     }
     return write_plan_field( $pf, 'Base', AAPP::Doc::Plan::base_render( $sha, $branch ) );

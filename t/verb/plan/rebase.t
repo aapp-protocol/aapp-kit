@@ -53,6 +53,8 @@ sub test_rebase_stashes_rebases_and_resolves_conflict
     $self->eq_or_die( $clean->{exit}, 0, 'clean rebase succeeds: ' . $clean->{err} );
     $self->true_or_die( -f '.workspace/P1/upstream.txt', 'upstream file rebased in' );
     $self->true_or_die( -f '.workspace/P1/dirty.txt',    'uncommitted work restored' );
+    my ( undef, $main_sha ) = AAPP::Git::Refs::short( 'main', { dir => '.' } );
+    $self->true_or_die( scalar( AAPP::Tests::read_text('.plans/current/P1-rb.md') =~ /\*\*Base:\*\*\s+`\Q$main_sha\E`\s+\(main\)/ ), 'clean rebase updates Base SHA' );
 
     # Conflicting put-back of tracked dirty.txt
     $self->commit_in( '.', 'dirty.txt', "main dirty\n", 'main dirty' );
@@ -67,6 +69,8 @@ sub test_rebase_stashes_rebases_and_resolves_conflict
     my $finish = $self->verb_call( 'plan', 'rebase', 'P-1' );
     $self->eq_or_die( $finish->{exit}, 0, 'second-run rebase finishes and drops stash: ' . $finish->{err} );
     $self->eq_or_die( AAPP::Tests::read_text('.workspace/P1/dirty.txt'), "resolved dirty\n", 'resolved work preserved after conflict resolution' );
+    ( undef, $main_sha ) = AAPP::Git::Refs::short( 'main', { dir => '.' } );
+    $self->true_or_die( scalar( AAPP::Tests::read_text('.plans/current/P1-rb.md') =~ /\*\*Base:\*\*\s+`\Q$main_sha\E`\s+\(main\)/ ), 'conflict-resolved rebase updates Base SHA' );
     return 1;
 }
 

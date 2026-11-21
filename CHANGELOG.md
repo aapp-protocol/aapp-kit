@@ -52,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Perl 5.26+ foundation modules (`AAPP::Constants`, `AAPP::Paths`, `AAPP::Config`, `AAPP::Logger`, `AAPP::Runner`) with declared return numbers, signal and crash handling, and an optional log file (`aapp.perlLogFile`) (P-127) (`P-127`)
 
 ### Fixed
+- plan rebase updates the plan's Base SHA and commits it to .plans (#252) (`#252`)
 - an issue whose files are in a kit worktree closes against that worktree's branch, and a close without a commit leaves the archive's commit empty (`P-184`)
 - a test checks that each command in lib/plugin_do.tsv names an AAPP::Runner module (`#265`)
 - plugin do splits a do line through do_words, which keeps an empty quoted word (`#264`)
