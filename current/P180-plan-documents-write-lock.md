@@ -293,18 +293,18 @@ Every test this plan adds or changes, by file. `[new]` is written by this plan; 
 - [x] Task 7.7: After the hook returns: every leased file read fresh, compared with the envelope (what the hook changed), stamped again as the verb's own. **Tests:** `t/core/hooks.t::test_verb_sees_hook_change`.
 
 ### Phase 8: Verification & Documentation
-- [ ] Task 8.1: Checklist: every `t/core/lock_broker.t` test of the inventory exists and passes.
-- [ ] Task 8.2: Checklist: every `t/core/doc.t` test of the inventory, `[new]` and `[altered]`, exists and passes; `test_save_renames_a_temporary_file` is gone.
-- [ ] Task 8.3: Checklist: every `t/core/doc_plan.t` test of the inventory exists and passes.
-- [ ] Task 8.4: Checklist: every `t/core/paths.t` test of the inventory exists and passes.
-- [ ] Task 8.5: Checklist: `t/core/test_engine.t::test_copy_fixture_skips_lock_lists` exists and passes.
-- [ ] Task 8.6: Checklist: every `t/core/hooks.t` test of the inventory exists and passes.
-- [ ] Task 8.7: Checklist: every test above is named by its contract line (`lib/docs/core/lock_broker.md` (new), `lib/docs/core/hooks.md`, `lib/docs/core/test_engine.md`, `lib/docs/core/doc.md`, `lib/docs/core/doc_plan.md`, `lib/docs/core/paths.md`).
-- [ ] Task 8.8: `docs/reference/03-configuration-matrix.md`, `docs/reference/10-integration-and-rebase.md`, `CHEATSHEET.md` (the Integration row) and `ARCHITECTURE.md` (the integration lock paragraph): `aapp.lockWait` replaces `aapp.integrateWait`. `CHEATSHEET.md`: the Integration settings row names `lockWait` instead of `integrateWait` (the short reference kept true).
-- [ ] Task 8.9: `docs/reference/04-plugin-and-hook-engine.md`: the `locks` payload field, `AAPP_LOCK_LEASES`, lent leases, the timeout cap; `docs/reference/19-platform-verification.md`: the broker needs inodes; Windows unsupported for it.
-- [ ] Task 8.10: `ARCHITECTURE.md` (the broker, the lease, the five operations, in-place saves); `.agents/CODEMAP.md` (`AAPP::LockBroker`, the five operations, `lock_wait`).
-- [ ] Task 8.11: `./aapp test strict quiet` passes; timed three times as in Task 0.1, the median recorded in §6 next to the baseline.
-- [ ] Task 8.12: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 8.1: Checklist: every `t/core/lock_broker.t` test of the inventory exists and passes.
+- [x] Task 8.2: Checklist: every `t/core/doc.t` test of the inventory, `[new]` and `[altered]`, exists and passes; `test_save_renames_a_temporary_file` is gone.
+- [x] Task 8.3: Checklist: every `t/core/doc_plan.t` test of the inventory exists and passes.
+- [x] Task 8.4: Checklist: every `t/core/paths.t` test of the inventory exists and passes.
+- [x] Task 8.5: Checklist: `t/core/test_engine.t::test_copy_fixture_skips_lock_lists` exists and passes.
+- [x] Task 8.6: Checklist: every `t/core/hooks.t` test of the inventory exists and passes.
+- [x] Task 8.7: Checklist: every test above is named by its contract line (`lib/docs/core/lock_broker.md` (new), `lib/docs/core/hooks.md`, `lib/docs/core/test_engine.md`, `lib/docs/core/doc.md`, `lib/docs/core/doc_plan.md`, `lib/docs/core/paths.md`).
+- [x] Task 8.8: `docs/reference/03-configuration-matrix.md`, `docs/reference/10-integration-and-rebase.md`, `CHEATSHEET.md` (the Integration row) and `ARCHITECTURE.md` (the integration lock paragraph): `aapp.lockWait` replaces `aapp.integrateWait`. `CHEATSHEET.md`: the Integration settings row names `lockWait` instead of `integrateWait` (the short reference kept true).
+- [x] Task 8.9: `docs/reference/04-plugin-and-hook-engine.md`: the `locks` payload field, `AAPP_LOCK_LEASES`, lent leases, the timeout cap; `docs/reference/19-platform-verification.md`: the broker needs inodes; Windows unsupported for it.
+- [x] Task 8.10: `ARCHITECTURE.md` (the broker, the lease, the five operations, in-place saves); `.agents/CODEMAP.md` (`AAPP::LockBroker`, the five operations, `lock_wait`).
+- [x] Task 8.11: `./aapp test strict quiet` passes; timed three times as in Task 0.1, the median recorded in §6 next to the baseline.
+- [x] Task 8.12: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -384,6 +384,7 @@ Every test this plan adds or changes, by file. `[new]` is written by this plan; 
 * **2026-11-21:** Plan locked and frozen into 🔷 Frozen via freeze.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-21:** Baseline (Task 0.1), `./aapp test strict quiet` three times at `ce43c5ec`: 284.9 s / 278.5 s / 279.3 s wall, 682.4 s / 663.4 s / 669.2 s cpu; median 279.3 s wall, 669.2 s cpu.
+* **2026-11-21:** After (Task 8.11), three times, 1074 tests: 285.0 s / 285.3 s / 284.0 s wall, 690.1 s / 695.0 s / 694.7 s cpu; median 285.0 s wall, 694.7 s cpu (+2.0 % wall, +3.8 % cpu over the baseline, with 37 more tests).
 * **2026-11-19:** Drafted from aborted P-178: the plans domain only; the ledger domains follow in P-166 (#251 with P-171).
 * **2026-11-20:** Redesigned: a standalone lock broker; a lease from first write to commit; in-place saves keep the inode; five write operations; one lock wait `aapp.lockWait`; Q2 (PID and start time, maximum age fallback) and Q3 (recovery from git) decided.
 * **2026-11-22:** After P-179: `done`'s question under `manual` stays before any lease.
