@@ -156,6 +156,7 @@ After P-180 and group P-173: all three change `lib/AAPP/Plan.pm`.
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-21:** File renamed from P179-remove-integrate-target.md to P179-done-landing-words.md.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-19:** Drafted for #245: the landing branch is always the parent from the Base.
 * **2026-11-22:** `aapp.integrateTarget` goes; `target <branch>` stays for a plan in no group (the rescue when its parent branch is gone), refused for groups and members; test inventory (no test names the old key); `docs/reference/02-cli-commands-and-verbs.md` added; order after P-180 and P-173.
