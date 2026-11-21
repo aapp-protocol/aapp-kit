@@ -2,7 +2,7 @@
 * **Created:** 2026-11-21 | **Last Refined:** 2026-11-21
 * **Target Issue / Milestone:** #268
 * **Plan ID:** P-184
-* **Changelog:** Changed: Close Fixes In Kit Worktrees
+* **Changelog:** Fixed: an issue whose files are in a kit worktree closes against that worktree's branch, and a close without a commit leaves the archive's commit empty
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -33,67 +33,87 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+- A fix to a file in a kit worktree (`.githooks`, `.agents`, `.plans`) is committed on that worktree's own branch (`githooks`, `agents`, `plans`), never on a code branch.
+- `aapp issue close` assumes a code branch: a row with no `Branch` cell lands on the development branch. So for such an issue (#268, seen closing #267):
+  - `close <n> sha <sha>` is refused: the commit is not on `develop`;
+  - `aapp issue branch <n> <branch>` would fix it, but an agent may not name a branch on its own, so it stops and waits for a person;
+  - `close <n>` without `sha` goes through and records the tip of `develop`, an unrelated commit.
+- Goal: closing such an issue is one natural command any agent can run unsupervised. The branch follows from where the files are; no guess, no human step. A close with no commit records none.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+- **The kit worktree of a path (`AAPP::Paths::kit_worktree`):** for a repository path under `.plans/`, `.agents/` or `.githooks/`, the worktree's folder (`plans_dir`, `agents_dir`, `hooks_dir` of `resolve`); else none. One accessor, next to the folders it reads.
+- **The issue's branch (`AAPP::Issue::issue_branch_state`):** for a row that names no branch, when every path of its Location (`location_paths`) is in one kit worktree, the branch is that worktree's branch, read with `AAPP::Paths::branch_of` (never a hard-coded name). Otherwise, as today: the development branch.
+  - It counts as known: `close` and `fix` do not ask the `aapp-issue-branch` plugin, and nothing is written to the `Branch` cell.
+  - Paths in two kit worktrees, or a kit worktree and code: no kit branch; today's rule applies.
+- **`close <n> sha <sha>`** then checks the commit against that branch, as it checks any issue's branch today.
+- **`close` without `sha` and no fix of its own** records no commit:
+  - the archive row's commit cell is empty (`ledger_archive_row` writes no backticks around an empty commit);
+  - the plans waiting on the issue resume at once (`unblock_plans` with no commit, as a tracker's closure does);
+  - the tracker is told no commit; the re-notify of an archived row sends none either (it sends `HEAD` today).
+  - A close of a fix (mini plan) is unchanged: it records the fix's commit.
+- **`issue fix` for a kit worktree file:** see Q1.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break`
 - **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: The branch follows the worktree
+- [ ] Task 1.1: `AAPP::Paths::kit_worktree($path)`. **Tests:** `t/core/paths.t::test_kit_worktree_of_path`.
+- [ ] Task 1.2: `issue_branch_state` takes the kit worktree's branch for a row whose Location is all in one kit worktree; `close` and `fix` skip the plugin for it. **Tests:** `t/verb/issue.t::test_close_takes_kit_worktree_branch`.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: No commit given, none recorded
+- [ ] Task 2.1: `close` without `sha` and without a fix records no commit: empty archive cell, waiting plans resume at once, the tracker told no commit; the archived re-notify sends none. **Tests:** `t/verb/issue.t::test_close_without_sha_records_no_commit`.
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 3: Docs
+- [ ] Task 3.1: `lib/docs/verbs/issue.md`: the issue's branch for kit worktree files; `sha` default: no commit; the tests' contract lines.
+- [ ] Task 3.2: `docs/reference/07-issue-protocol.md`: a close without a commit sends none.
+- [ ] Task 3.3: `ARCHITECTURE.md` (an issue belongs to a branch, P-78) and `.agents/CODEMAP.md` (`kit_worktree`).
+- [ ] Task 3.4: `templates/AGENTS.md`: closing an issue whose files are in a kit worktree: commit there, then `aapp issue close <n> sha <sha>`.
+
+### Phase 4: Verification
+- [ ] Task 4.1: `./aapp test strict quiet` in the plan's worktree is green.
+- [ ] Task 4.2: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
-> **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
->
-> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/Paths.pm` -> `kit_worktree`.
+- [ ] `lib/AAPP/Issue.pm` -> `issue_branch_state` takes the kit worktree's branch; `ledger_archive_row` writes an empty commit cell.
+- [ ] `lib/AAPP/Runner/Issue/Close.pm` -> no `sha`, no fix: no commit; no plugin ask for a kit branch.
+- [ ] `lib/AAPP/Runner/Issue/Fix.pm` -> no plugin ask for a kit branch; Q1.
+- [ ] `t/core/paths.t` -> `test_kit_worktree_of_path`.
+- [ ] `lib/docs/core/paths.md` -> its contract line.
+- [ ] `t/verb/issue.t` -> the close tests.
+- [ ] `lib/docs/verbs/issue.md` -> branch and `sha` text; contract lines.
+- [ ] `docs/reference/07-issue-protocol.md` -> a close without a commit.
+- [ ] `templates/AGENTS.md` -> closing a kit worktree issue.
+- [ ] `ARCHITECTURE.md` -> an issue's branch for kit worktree files.
+- [ ] `.agents/CODEMAP.md` -> `kit_worktree`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/HookDispatcher.pm` -> the `aapp-issue-branch` plugin protocol is unchanged.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [ ] **Q1 — `issue fix` for a file in a kit worktree.** `.githooks/*` and `.agents/skills/aapp-*` are refused today (protected); other `.agents` files (`CODEMAP.md`, `PROJECT.MD`, `.agents/hooks/*`) would get a fix cut from the `agents` branch, landing through `close` onto the branch the `.agents` worktree has checked out.
+  - (a) default: `fix` refuses a file in a kit worktree and says how: edit it in that worktree, commit there, `aapp issue close <n> sha <sha>` (how kit worktree changes are made today);
+  - (b) `fix` opens the mini plan on the kit branch and `close` lands it there.
+* [ ] **Q2 — `close` without `sha` for an issue with no fix:** (a) default: no commit recorded, as above; (b) refused, asking for `sha` (no commit-less close by the CLI; a tracker's closure keeps its own path).
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-11-21:** Plan initialized from `pickup.md`.
-* **2026-11-21:** Refined blast radius and locked module boundaries.
+* **2026-11-21:** Drafted from #268.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
