@@ -67,27 +67,27 @@
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Failure first
-- [ ] Task 1.1: Add `test_kit_dir_resolves_link` to `t/core/paths.t` and its line to `lib/docs/core/paths.md`; it fails.
-- [ ] Task 1.2: Add `test_linked_kit_runs_as_real_path` to `t/core/install.t` and its line to `lib/docs/core/install.md`; it fails.
+- [x] Task 1.1: Add `test_kit_dir_resolves_link` to `t/core/paths.t` and its line to `lib/docs/core/paths.md`; it fails.
+- [x] Task 1.2: Add `test_linked_kit_runs_as_real_path` to `t/core/install.t` and its line to `lib/docs/core/install.md`; it fails.
 
 ### Phase 2: Fix
-- [ ] Task 2.1: `find_kit` in `aapp` returns the installed kit's real path.
-- [ ] Task 2.2: `AAPP::Paths::kit_dir` returns `<data home>/aapp-kit` as its real path.
-- [ ] Task 2.3: `./aapp test file paths install test_engine` in the plan's worktree is green.
+- [x] Task 2.1: `find_kit` in `aapp` returns the installed kit's real path.
+- [x] Task 2.2: `AAPP::Paths::kit_dir` returns `<data home>/aapp-kit` as its real path.
+- [x] Task 2.3: `./aapp test file paths install test_engine` in the plan's worktree is green.
 
 ### Phase 3: Docs
-- [ ] Task 3.1: `CONTRIBUTING.md`: the commands table says `./aapp test` runs the clone's own suites; `aapp` on PATH runs the linked clone.
-- [ ] Task 3.2: `docs/guides/01-troubleshooting.md`: `./aapp test strict` in the kit clone being checked.
-- [ ] Task 3.3: `docs/reference/19-platform-verification.md`: the Linux row and step 1 say the suites run in the clone with `./aapp test`.
-- [ ] Task 3.4: `docs/recipes/workflows/tdd-failure-assertions.md`: drop `./aapp test` from the project runner examples.
-- [ ] Task 3.5: `docs/reference/04-plugin-and-hook-engine.md`: §6 `handler_path` is read from the checkout running the verb; §7 the gate rule (handler in `.agents/hooks/`, `cd` to `worktree`, the project's own tools).
-- [ ] Task 3.6: `examples/hooks/test-gate.sh.sample`: the `TEST_CMD` comment names the project's own tools in the worktree, never a global install.
-- [ ] Task 3.7: `docs/recipes/plugins-and-hooks/02-custom-pre-gate-hooks.md`: the handler lives in `.agents/hooks/`, reads `worktree` and `cd`s there before its checks.
-- [ ] Task 3.8: `ARCHITECTURE.md` and `.agents/CODEMAP.md`: the dispatcher and `kit_dir` resolve the installed kit to its real path.
+- [x] Task 3.1: `CONTRIBUTING.md`: the commands table says `./aapp test` runs the clone's own suites; `aapp` on PATH runs the linked clone.
+- [x] Task 3.2: `docs/guides/01-troubleshooting.md`: `./aapp test strict` in the kit clone being checked.
+- [x] Task 3.3: `docs/reference/19-platform-verification.md`: the Linux row and step 1 say the suites run in the clone with `./aapp test`.
+- [x] Task 3.4: `docs/recipes/workflows/tdd-failure-assertions.md`: drop `./aapp test` from the project runner examples.
+- [x] Task 3.5: `docs/reference/04-plugin-and-hook-engine.md`: §6 `handler_path` is read from the checkout running the verb; §7 the gate rule (handler in `.agents/hooks/`, `cd` to `worktree`, the project's own tools).
+- [x] Task 3.6: `examples/hooks/test-gate.sh.sample`: the `TEST_CMD` comment names the project's own tools in the worktree, never a global install.
+- [x] Task 3.7: `docs/recipes/plugins-and-hooks/02-custom-pre-gate-hooks.md`: the handler lives in `.agents/hooks/`, reads `worktree` and `cd`s there before its checks.
+- [x] Task 3.8: `ARCHITECTURE.md` and `.agents/CODEMAP.md`: the dispatcher and `kit_dir` resolve the installed kit to its real path.
 
 ### Phase 4: Verification
-- [ ] Task 4.1: `./aapp test strict` in the plan's worktree is green.
-- [ ] Task 4.2: Log every finding outside the Target Files as an issue (`aapp issue log`).
+- [x] Task 4.1: `./aapp test strict` in the plan's worktree is green.
+- [x] Task 4.2: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
 
