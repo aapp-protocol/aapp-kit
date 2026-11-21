@@ -13,7 +13,6 @@
 ## 📋 Queued
 ### 🔺 Urgent
 ### Normal
-- [ ] #256 -> issue hotfix ... plan runs 'aapp draft' as a subprocess (system) instead of calling AAPP::Runner::Plan::Draft in-process (queued 2026-11-20)
 - [ ] #257 -> issue abort runs 'aapp plan abort' as a subprocess (system) instead of calling AAPP::Runner::Plan::Abort in-process (queued 2026-11-20)
 - [ ] #258 -> plugin do list runs each allowed command as an 'aapp' subprocess (system) instead of calling its runner in-process (queued 2026-11-20)
 ### Low

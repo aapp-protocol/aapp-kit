@@ -2,6 +2,7 @@
 
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #256 | `Medium` | `CORE` | 2026-11-20 | 2026-11-21 | `f1b88dba` | issue hotfix … plan drafts its plan through AAPP::Runner::Plan::Draft in-process |  |
 | #259 | `Medium` | `TEST` | 2026-11-21 | 2026-11-21 | `93352512` | [P-181](P181-kit-real-path-gates-test-own-code.md) - Kit Real Path And Gates Test Their Own Code |  |
 | #255 | `Medium` | `CORE` | 2026-11-20 | 2026-11-21 | `42d3d3ed` | group done commits its docs through AAPP::Runner::Commit in-process, paths resolved in the group worktree |  |
 | #231 | `Low` | `BUG` | 2026-11-14 | 2026-11-20 | `a54f9f42` | Plan start now reuses Issue::issue_dev_branch and accepts remote-tracking main/master refs |  |
