@@ -147,6 +147,9 @@ First of the three: P-179, then P-180, then group P-173. All three change `lib/A
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Runner/Plan/Start.pm` -> How `start` records the Base is unchanged.
 
+### Amendments
+- **R1** 2026-11-21 · P-179 · `t/verb/commit.t` · Two member done calls run under manual without a strategy and now refuse; they name no-integrate, as before they archived only — pending
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
