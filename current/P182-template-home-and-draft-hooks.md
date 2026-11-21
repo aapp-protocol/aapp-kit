@@ -102,6 +102,19 @@ A template is a standard document the kit renders again and again; it belongs to
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
+### 🧪 Test inventory
+**New:** `t/core/paths.t::test_template_path_reads_kit_only`, `::test_template_path_missing_refuses`; `t/core/template_sync.t::test_init_writes_no_template_copies`, `::test_status_reports_no_template_drift`; `t/core/event_telemetry.t::test_refine_payload_shape`; `t/verb/plan/join.t::test_strict_join_reports_r_num`; `t/core/hooks.t::test_draft_runs_refine_hooks`, `::test_draft_on_refine_shapes_plan`, `::test_draft_pre_refine_refusal_writes_nothing`; `t/verb/plan/draft.t::test_strict_draft_reports_r_num`. Each sits on its task below.
+
+**Altered:** `t/core/template_sync.t` (its plan-template and release-checklist cases removed: no copies any more); `t/core/event_telemetry.t::test_plan_lifecycle_events` (`post-draft` cases become `post-refine` with kind `draft`); `t/core/kit_release_hook.t` (its mock kit's templates in subfolders); `t/core/install.t::test_install_creates_and_consumes` (a file in each subfolder).
+
+**Checked, unchanged**
+| Test | Why it stays |
+| :--- | :--- |
+| `t/verb/plan/draft.t` (all cases) | the render reads the same template text through the resolver; the commit goes through `edit_commit` with the same paths, so `test_commit_takes_only_its_paths` and the `porcelain` facts hold |
+| `t/verb/plan/commit.t::test_commit_refuses_vetoing_pre_refine` | a `plan commit` veto, unchanged; drafts in its fixture register no refine hook |
+| `t/core/hooks.t` refine cases (A580, A583–A585) | the handlers are registered only around the refine they test; the draft in A580 runs before them |
+| `t/verb/pickup.t`, `t/verb/review.t`, `t/verb/plan/queue.t`, `t/core/adoption.t` | their sandboxes set `AAPP_TEMPLATES` to the kit's templates; the resolver reads the moved files there |
+
 **How tests are written:** with the task they belong to (`**Tests:**` on the task); each test's contract line in `lib/docs/<area>/<file>.md` is written with it, because the test engine runs nothing while a test lacks one. A phase is done when its tests and every earlier phase's tests pass.
 
 ### Phase 1: The template home
@@ -124,7 +137,7 @@ A template is a standard document the kit renders again and again; it belongs to
 - [ ] Task 3.2: `aapp plan join` passes its strict-mode R-line and why to `edit_commit`. **Tests:** `t/verb/plan/join.t::test_strict_join_reports_r_num` new.
 
 ### Phase 4: `aapp draft` through the refine hooks
-- [ ] Task 4.1: `aapp draft` commits through `edit_commit`, kind `draft`, `args` as given, `files` as committed, `r_num` and `why` from its strict-mode join. **Tests:** `t/verb/plan/draft.t::test_draft_runs_refine_hooks` (pre, on, post with kind `draft`), `t/verb/plan/draft.t::test_draft_on_refine_shapes_plan` (an `on-refine` handler's edit lands in the draft's commit), `t/verb/plan/draft.t::test_draft_pre_refine_refusal_writes_nothing`, `t/verb/plan/draft.t::test_strict_draft_reports_r_num`.
+- [ ] Task 4.1: `aapp draft` commits through `edit_commit`, kind `draft`, `args` as given, `files` as committed, `r_num` and `why` from its strict-mode join. **Tests:** `t/core/hooks.t::test_draft_runs_refine_hooks` (pre, on, post with kind `draft`), `t/core/hooks.t::test_draft_on_refine_shapes_plan` (an `on-refine` handler's edit lands in the draft's commit), `t/core/hooks.t::test_draft_pre_refine_refusal_writes_nothing` (all three on `hooks.t`'s own refine-hook setup, action A580's handlers); `t/verb/plan/draft.t::test_strict_draft_reports_r_num` (its fact, the `post-refine` payload of the strict-mode join draft, recorded by action A043 in `t/actions/E1.pm`).
 - [ ] Task 4.2: `post-draft` removed from `AAPP::Hook`. **Tests:** `t/core/event_telemetry.t::test_plan_lifecycle_events` altered: its `post-draft` cases become `post-refine` with kind `draft`; `post-draft` leaves `@EVENTS`.
 
 ### Phase 5: Documentation & finish
@@ -203,7 +216,10 @@ A template is a standard document the kit renders again and again; it belongs to
 - [ ] `t/core/event_telemetry.t` -> `post-draft` → `post-refine`; payload shape.
 - [ ] `t/core/kit_release_hook.t` -> Templates in subfolders.
 - [ ] `t/core/install.t` -> Subfolders installed.
-- [ ] `t/verb/plan/draft.t` -> Refine hooks at draft; strict-mode `r_num`.
+- [ ] `t/verb/plan/draft.t` -> Strict-mode `r_num` at draft.
+- [ ] `t/actions/E1.pm` -> A043 records the strict-mode join draft's `post-refine` payload.
+- [ ] `t/core/hooks.t` -> The refine hooks at draft.
+- [ ] `lib/docs/core/hooks.md` -> Their contract lines.
 - [ ] `t/verb/plan/join.t` -> Strict-mode `r_num` in the payload.
 - [ ] `docs/reference/04-plugin-and-hook-engine.md` -> The refine payload; shaping new plans with `on-refine`.
 - [ ] `docs/reference/09-event-telemetry.md` -> `post-draft` removed; `post-refine` fields.
@@ -227,6 +243,7 @@ A template is a standard document the kit renders again and again; it belongs to
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
 * **2026-11-21:** Drafted into group P-173.
+* **2026-11-22:** Test inventory (new, altered, checked and unchanged); the draft-hook tests in `t/core/hooks.t` (its refine-hook setup), the strict-mode draft fact in `t/actions/E1.pm`.
 * **2026-11-22:** Installed templates are replaced on every `aapp install`; never edited.
 * **2026-11-22:** Written: one template home in the kit, in subfolders, one resolver, no template copies in projects; `aapp draft` through the refine hooks (kind `draft`), `post-draft` removed; `r_num` and `why` in the refine payload (P-130 §2.7, §2.9; the logging spec). Q1 (manual removal of this repository's copies) and Q2 (managed documents in `seeds/`) decided.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
