@@ -298,7 +298,7 @@ Every test this plan adds or changes, by file. `[new]` is written by this plan; 
 - [ ] Task 8.5: Checklist: `t/core/test_engine.t::test_copy_fixture_skips_lock_lists` exists and passes.
 - [ ] Task 8.6: Checklist: every `t/core/hooks.t` test of the inventory exists and passes.
 - [ ] Task 8.7: Checklist: every test above is named by its contract line (`lib/docs/core/lock_broker.md` (new), `lib/docs/core/hooks.md`, `lib/docs/core/test_engine.md`, `lib/docs/core/doc.md`, `lib/docs/core/doc_plan.md`, `lib/docs/core/paths.md`).
-- [ ] Task 8.8: `docs/reference/03-configuration-matrix.md`, `docs/reference/10-integration-and-rebase.md`, `CHEATSHEET.md` (the Integration row) and `ARCHITECTURE.md` (the integration lock paragraph): `aapp.lockWait` replaces `aapp.integrateWait`.
+- [ ] Task 8.8: `docs/reference/03-configuration-matrix.md`, `docs/reference/10-integration-and-rebase.md`, `CHEATSHEET.md` (the Integration row) and `ARCHITECTURE.md` (the integration lock paragraph): `aapp.lockWait` replaces `aapp.integrateWait`. `CHEATSHEET.md`: the Integration settings row names `lockWait` instead of `integrateWait` (the short reference kept true).
 - [ ] Task 8.9: `docs/reference/04-plugin-and-hook-engine.md`: the `locks` payload field, `AAPP_LOCK_LEASES`, lent leases, the timeout cap; `docs/reference/19-platform-verification.md`: the broker needs inodes; Windows unsupported for it.
 - [ ] Task 8.10: `ARCHITECTURE.md` (the broker, the lease, the five operations, in-place saves); `.agents/CODEMAP.md` (`AAPP::LockBroker`, the five operations, `lock_wait`).
 - [ ] Task 8.11: `./aapp test strict quiet` passes; timed three times as in Task 0.1, the median recorded in §6 next to the baseline.
@@ -355,6 +355,7 @@ Every test this plan adds or changes, by file. `[new]` is written by this plan; 
 - [ ] `docs/reference/10-integration-and-rebase.md` -> `aapp.lockWait`.
 - [ ] `CHEATSHEET.md` -> `lockWait` replaces `integrateWait` in the Integration row.
 - [ ] `docs/reference/19-platform-verification.md` -> Windows unsupported for the broker.
+- [ ] `CHEATSHEET.md` -> The Integration settings row: `integrateWait` becomes `lockWait`.
 - [ ] `ARCHITECTURE.md` -> The broker, the lease, the operations; `aapp.lockWait` replaces `aapp.integrateWait`.
 - [ ] `.agents/CODEMAP.md` -> `AAPP::LockBroker`, the operations, `lock_wait`.
 
@@ -376,6 +377,7 @@ Every test this plan adds or changes, by file. `[new]` is written by this plan; 
 *Tracks how the plan evolved across sessions.*
 * **2026-11-19:** Drafted from aborted P-178: the plans domain only; the ledger domains follow in P-166 (#251 with P-171).
 * **2026-11-20:** Redesigned: a standalone lock broker; a lease from first write to commit; in-place saves keep the inode; five write operations; one lock wait `aapp.lockWait`; Q2 (PID and start time, maximum age fallback) and Q3 (recovery from git) decided.
+* **2026-11-22:** `CHEATSHEET.md`'s settings row: `lockWait` instead of `integrateWait`.
 * **2026-11-22:** Each test moved to the task it belongs to (`**Tests:**`); Phase 8 is the checklist.
 * **2026-11-21:** Test inventory (new, altered, unchanged); the save guard in `AAPP::Doc::save`; test helpers release at once, `plan_hand_edit` writes raw, `copy_fixture` skips `aapp-locker/`; baseline timing after #255–#258.
 * **2026-11-21:** Q1 decided: hooks get the leases lent through the envelope (§2.9, Phase 7); the kit's own subprocesses go in #255–#258.
