@@ -5,8 +5,9 @@
 * **Changelog:** Added: a lock broker leases a plan file from a command's first write to its commit, so no command's edits ride along in another's commit; plan files keep their inode; one lock wait, aapp.lockWait
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🔷 Frozen
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `ce43c5ec` (develop)
+* **Worktree:** .workspace/P180 (plan/P180-plan-documents-write-lock)
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
@@ -375,6 +376,7 @@ Every test this plan adds or changes, by file. `[new]` is written by this plan; 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-21:** Plan activated into ⚡ In Development via start.
 * **2026-11-21:** Plan locked and frozen into 🔷 Frozen via freeze.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-19:** Drafted from aborted P-178: the plans domain only; the ledger domains follow in P-166 (#251 with P-171).
