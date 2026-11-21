@@ -2,7 +2,7 @@
 * **Created:** 2026-11-21 | **Last Refined:** 2026-11-21
 * **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
 * **Plan ID:** P-183
-* **Changelog:** Changed: Githooks Integrity Gate
+* **Changelog:** Added: .githooks integrity gate with read-only permissions, manifest SHA-256 verification, core.hooksPath check, and retired-file cleanup
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -33,60 +33,88 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+`.githooks/` is the enforcement root for AAPP (`blast-radius-guard`, `aapp-pre-commit`, `aapp-commit-msg`, `aapp-post-commit`, `aapp-post-rewrite`). Today `WriteGuard` blocks structured `Write`/`Edit` tool calls to `.githooks/*`, but there is no mechanical gate against shell commands, user mistakes, third-party hook installers, or commits inside the `.githooks` worktree deleting, adding, or altering files—and `aapp init` leaves retired kit files (such as `aapp-lib.sh`, `attribution.sh`, `commit_engine.sh`, `plan_states.sh`) behind on upgrade.
+
+**Goal:** Enforce active integrity over `.githooks/` and `core.hooksPath`:
+1. Keep `.githooks/` and kit-owned engines read-only (`0555`) outside `aapp init` / `aapp develop`.
+2. Verify `.githooks/` against a SHA-256 manifest (and `core.hooksPath == '.githooks'`) fail-closed in `PreCommit` and `aapp`.
+3. Gate commits inside the `.githooks` worktree and clean retired kit files during `aapp init`.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 Manifest & Integrity Verifier (`AAPP::Runner::Init` + `AAPP::Hooks::PreCommit`)
+- `aapp init` (and `aapp develop` for `aapp-pre-commit-develop`) writes a manifest (e.g. `.githooks/.manifest`) recording the exact set of kit-managed engines, wrappers, and their expected SHA-256 hashes (respecting the user-owned `# 2. Project-Specific Checks` tail in wrappers; see §5 Question 3).
+- `aapp init` removes retired kit hook files from `.githooks/` (`aapp-lib.sh`, `attribution.sh`, `commit_engine.sh`, `plan_states.sh`, or any file not in the manifest and not explicitly user-owned).
+- Before running, `PreCommit` (and `aapp` entrypoints per §5 Question 2) verifies:
+  1. `git config core.hooksPath` still points to `.githooks`.
+  2. Every file in the manifest exists with the expected permissions and SHA-256 hash, and no unexpected files were added to `.githooks/`.
+  3. On mismatch, fail closed with a clear diagnostic instructing the user to inspect or run `aapp init`.
+
+### 2.2 Active Read-Only Protection
+- Outside `aapp init` and `aapp develop`, `.githooks/` and its kit-owned files are set read-only (`0555` for `.githooks/` and executable engines; `0644` -> `0444` for non-executable metadata if any) so accidental `rm`, `mv`, or third-party hook managers cannot delete or overwrite them.
+- `aapp init` and `aapp develop` temporarily `chmod u+w` before syncing and restore `0555` afterward. (Because `.git/worktrees/.githooks/` lives under `.git/`, git index/commit operations in `.githooks` still work.)
+
+### 2.3 `.githooks` Worktree & `Bash` Guardrails
+- `PreCommit` refuses manual commits inside the `.githooks` worktree unless invoked by an authorized `aapp init` / `aapp develop` operation and passing manifest verification.
+- `WriteGuard` extends `PreToolUse` protection to flag `Bash` commands targeting `.githooks/` or `.git/hooks/` (best-effort agent guard alongside the authoritative OS/manifest gates).
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break` (Default)
 - **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Manifest & `aapp init` / `aapp develop` Hardening
+- [ ] Task 1.1: Write `.githooks/.manifest` during `aapp init` and `aapp develop`, recording expected filenames and SHA-256 hashes.
+- [ ] Task 1.2: Remove retired kit hook scripts (`aapp-lib.sh`, `attribution.sh`, `commit_engine.sh`, `plan_states.sh`) during `aapp init`.
+- [ ] Task 1.3: Apply `chmod 0555` on `.githooks/` and kit-owned files after sync (temporarily `chmod u+w` during `init` / `develop`).
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: Fail-Closed Verification & Gates
+- [ ] Task 2.1: Add `.githooks/` manifest + `core.hooksPath` verification in `AAPP::Hooks::PreCommit` and selected `aapp` entrypoints (§5 Q2).
+- [ ] Task 2.2: Gate commits inside the `.githooks` worktree in `AAPP::Hooks::PreCommit`.
+- [ ] Task 2.3: Extend `AAPP::Hooks::WriteGuard` to guard against `Bash` tool calls targeting `.githooks/` or `.git/hooks/`.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 3.1: Add tests for manifest verification, missing/extra/tampered hook files, `core.hooksPath` tampering, read-only permissions, and retired-file cleanup.
+- [ ] Task 3.2: Run `./aapp test strict quiet` and verify `CHANGELOG.md` updates.
+- [ ] Task 3.3: Update `ARCHITECTURE.md`, `.agents/CODEMAP.md`, and `docs/reference/` for `.githooks/` integrity enforcement.
+- [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
-## 💥 4. Blast Radius & System Boundaries
+## 💥 4. Blast Radius & System Boundaries *(PROPOSED — not locked)*
 *Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/Runner/Init.pm` -> Manifest generation, retired `.sh` cleanup, and `0555` permission enforcement.
+- [ ] `lib/AAPP/Runner/Develop.pm` -> Update manifest and permissions for `aapp-pre-commit-develop`.
+- [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Verify manifest, `core.hooksPath`, and gate `.githooks` worktree commits.
+- [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Best-effort `Bash` tool guard for `.githooks/` and `.git/hooks/`.
+- [ ] `lib/AAPP/Runner.pm` -> Entrypoint integrity check (§5 Q2).
+- [ ] `t/core/init.t` -> Retired-file cleanup, manifest, and `0555` tests.
+- [ ] `t/core/pre_commit.t` -> Tampered/missing/extra `.githooks` and `core.hooksPath` tests.
+- [ ] `ARCHITECTURE.md` -> Document `.githooks/` integrity gate and manifest.
+- [ ] `.agents/CODEMAP.md` -> Document manifest/integrity owner.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `.githooks/` -> Never listed in Target Files (Pair 5 self-protection).
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [ ] **Question 1 (Read-only `.githooks/` permissions):** Should `chmod 0555` on `.githooks/` be the unconditional default on POSIX systems (requiring `aapp init` / `aapp develop` to write), or controlled by a config toggle?
+* [ ] **Question 2 (Which `aapp` entrypoints fail closed):** Should `.githooks/` + `core.hooksPath` verification run on every `aapp` verb (except `init` / `develop` / `help`), or only in `PreCommit` plus `status` / `doctor`?
+* [ ] **Question 3 (Wrapper hooks with project-specific checks):** Wrapper hooks (`pre-commit`, `commit-msg`, etc.) allow user-owned lines below `# 2. Project-Specific Checks`. Should the manifest hash only the kit-owned header above that marker, or the whole file (re-hashed on `aapp init`)?
 
 ---
 
