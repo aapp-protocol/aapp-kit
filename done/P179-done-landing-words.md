@@ -5,10 +5,10 @@
 * **Changelog:** Changed: aapp done lands per aapp.integrate or a strategy word (squash, ff, hook); the integrate word and aapp.integrateTarget are gone; plans, members and groups land in their Base's parent; target <branch> is for a plan in no group only
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `9fbf6b72` (develop)
 * **Worktree:** .workspace/P179 (plan/P179-done-landing-words)
-* **Commits:** `47cb52cd`
+* **Commits:** `5031500b`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -143,13 +143,15 @@ First of the three: P-179, then P-180, then group P-173. All three change `lib/A
 - [ ] `docs/reference/03-configuration-matrix.md` -> The key's entry goes.
 - [ ] `CHEATSHEET.md` -> The two `done` rows (Task 2.1a, exact text); `integrateTarget` leaves the Integration row.
 - [ ] `ARCHITECTURE.md` -> *Plan Worktrees*: the parent from the Base.
+- [x] `t/verb/commit.t` -> R1 (by P-179)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Runner/Plan/Start.pm` -> How `start` records the Base is unchanged.
 
 ### Amendments
-- **R1** 2026-11-21 · P-179 · `t/verb/commit.t` · Two member done calls run under manual without a strategy and now refuse; they name no-integrate, as before they archived only — committed
+- **R1** 2026-11-21 · P-179 · `t/verb/commit.t` · Two member done calls run under manual without a strategy and now refuse; they name no-integrate, as before they archived only — closed · landed `5031500b`
 - **DEV-1** 2026-11-21 · `lib/AAPP/Plan.pm` · target is refused for a group and a member in ig_decide, not ig_preflight: ig_decide runs first, before group_done_prepare merges the parent in, so the refusal changes nothing
+- R1 2026-11-21 · `t/verb/commit.t` · Two member done calls run under manual without a strategy and now refuse; they name no-integrate, as before they archived only (by P-179, landed `5031500b`)
 
 ---
 
@@ -161,6 +163,7 @@ First of the three: P-179, then P-180, then group P-173. All three change `lib/A
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-21:** Plan implementation completed and archived to done/.
 * **2026-11-21:** Plan activated into ⚡ In Development via start.
 * **2026-11-21:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-21:** File renamed from P179-remove-integrate-target.md to P179-done-landing-words.md.

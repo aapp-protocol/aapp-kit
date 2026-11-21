@@ -3,6 +3,7 @@
 ## 🏷️ Shipped Releases
 | Release | Release Date | Tag Ledger | Plans | Issues | Verification Commit | Impact Summary |
 | :--- | :--- | :--- | :---: | :---: | :--- | :--- |
+| 2026-11-21 | `P-179` | [`P179-done-landing-words.md`](P179-done-landing-words.md) | #245 | `5031500b` | Done Landing Words |
 | 2026-11-21 | `P-184` | [`P184-close-fixes-in-kit-worktrees.md`](P184-close-fixes-in-kit-worktrees.md) | #268 | `9fbf6b72` | Close Fixes In Kit Worktrees |
 | 2026-11-21 | `P-181` | [`P181-kit-real-path-gates-test-own-code.md`](P181-kit-real-path-gates-test-own-code.md) | #259 | `93352512` | Kit Real Path And Gates Test Their Own Code |
 | 2026-11-20 | `P-177` | [`P177-amendment-request-lifecycle.md`](P177-amendment-request-lifecycle.md) | #243 | `43660c2d` | Amendment Request Lifecycle |
