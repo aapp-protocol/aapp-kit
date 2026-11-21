@@ -94,25 +94,25 @@ First of the three: P-179, then P-180, then group P-173. All three change `lib/A
 **Clean break:** no test names `aapp.integrateTarget` or the `integrate` word.
 
 ### Phase 1: The setting goes, the words narrow
-- [ ] Task 1.1: `AAPP::State::integrate_target` returns the Base's branch only; the `DEFAULT_INTEGRATE_TARGET` import goes. **Tests:** `t/core/integrate.t::test_done_refuses_base_without_branch`.
-- [ ] Task 1.2: `AAPP::Plan::ig_preflight` refuses `target <branch>` for a group and for a member; the refusal text without the key. **Tests:** `t/core/integrate.t::test_target_refused_for_group_and_member`, `t/core/integrate.t::test_target_rescues_plan_with_gone_base`.
-- [ ] Task 1.3: `AAPP::Constants` and `AAPP::Runner::Init`: the default, its import and the seed go.
-- [ ] Task 1.4: `AAPP::Plan::ig_tokens` without `integrate`; `ig_decide` without the squash fallback: under `manual` a request to land without a strategy asks in a terminal, before any check, write or lock, and refuses with the error without one. **Tests:** `t/core/integrate.t::test_manual_refuses_without_a_strategy`, `t/core/integrate.t::test_manual_asks_in_a_terminal`; `test_manual_default_archives_without_integrating` altered.
-- [ ] Task 1.5: `AAPP::Runner::Plan::Done`: `done <id>` on an archived plan reaches `standalone` without a word. **Tests:** `t/core/integrate.t::test_done_retries_archived_plan`.
-- [ ] Task 1.6: Every message naming `done … integrate` names the strategy word instead (`Done.pm:412`; `Plan.pm:2237`, `2327`, `2624`, `2631`, `2667`).
-- [ ] Task 1.7: The altered test calls (inventory), with their contract lines.
+- [x] Task 1.1: `AAPP::State::integrate_target` returns the Base's branch only; the `DEFAULT_INTEGRATE_TARGET` import goes. **Tests:** `t/core/integrate.t::test_done_refuses_base_without_branch`.
+- [x] Task 1.2: `AAPP::Plan::ig_preflight` refuses `target <branch>` for a group and for a member; the refusal text without the key. **Tests:** `t/core/integrate.t::test_target_refused_for_group_and_member`, `t/core/integrate.t::test_target_rescues_plan_with_gone_base`.
+- [x] Task 1.3: `AAPP::Constants` and `AAPP::Runner::Init`: the default, its import and the seed go.
+- [x] Task 1.4: `AAPP::Plan::ig_tokens` without `integrate`; `ig_decide` without the squash fallback: under `manual` a request to land without a strategy asks in a terminal, before any check, write or lock, and refuses with the error without one. **Tests:** `t/core/integrate.t::test_manual_refuses_without_a_strategy`, `t/core/integrate.t::test_manual_asks_in_a_terminal`; `test_manual_default_archives_without_integrating` altered.
+- [x] Task 1.5: `AAPP::Runner::Plan::Done`: `done <id>` on an archived plan reaches `standalone` without a word. **Tests:** `t/core/integrate.t::test_done_retries_archived_plan`.
+- [x] Task 1.6: Every message naming `done … integrate` names the strategy word instead (`Done.pm:412`; `Plan.pm:2237`, `2327`, `2624`, `2631`, `2667`).
+- [x] Task 1.7: The altered test calls (inventory), with their contract lines.
 
 ### Phase 2: Verification & Documentation
-- [ ] Task 2.1: `lib/docs/verbs/plan.md` (`done`'s grammar, the table's behaviour, the refusals), `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/03-configuration-matrix.md`, `docs/reference/04-plugin-and-hook-engine.md`, `docs/reference/10-integration-and-rebase.md`, the recipes (`docs/recipes/getting-started/solo-developer-workflow.md`, `docs/recipes/workflows/multi-agent-worktrees.md`, `docs/recipes/troubleshooting/worktree-collision-recovery.md`), `templates/skills/aapp-done/SKILL.md`, `CHEATSHEET.md`, `ARCHITECTURE.md` (*Plan Worktrees*); the contract lines of the new tests in `lib/docs/core/integrate.md`.
-- [ ] Task 2.1a: **`CHEATSHEET.md` is the short reference kept true** whatever state the longer docs are in: its `done` rows become exactly
+- [x] Task 2.1: `lib/docs/verbs/plan.md` (`done`'s grammar, the table's behaviour, the refusals), `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/03-configuration-matrix.md`, `docs/reference/04-plugin-and-hook-engine.md`, `docs/reference/10-integration-and-rebase.md`, the recipes (`docs/recipes/getting-started/solo-developer-workflow.md`, `docs/recipes/workflows/multi-agent-worktrees.md`, `docs/recipes/troubleshooting/worktree-collision-recovery.md`), `templates/skills/aapp-done/SKILL.md`, `CHEATSHEET.md`, `ARCHITECTURE.md` (*Plan Worktrees*); the contract lines of the new tests in `lib/docs/core/integrate.md`.
+- [x] Task 2.1a: **`CHEATSHEET.md` is the short reference kept true** whatever state the longer docs are in: its `done` rows become exactly
   ```markdown
   | `aapp done <id> [squash\|ff\|hook]` | **✅ Yes** | Archive an implemented plan, repair its issue links, and land a worktree plan in its Base's parent: by `aapp.integrate`, or the strategy named; under `manual` it asks in a terminal and errors without one (name a strategy, or `no-integrate`); on an archived plan it retries the landing |
   | `aapp done <id> … [target <b>] [no-cleanup] [force-cleanup] [override-hotfix-cap]` / `no-integrate` | **✅ Yes** | `target <b>`: land a plan in no group elsewhere when its parent is gone (must contain `<b>`); `no-integrate`: archive only |
   ```
   and its Integration settings row drops `integrateTarget`.
-- [ ] Task 2.2: A grep of `lib/`, `t/`, `docs/`, `templates/`, `scripts/` and the root docs finds no `integrateTarget`, no `INTEGRATE_TARGET`, and no `done … integrate` (the setting `aapp.integrate` stays).
-- [ ] Task 2.3: `./aapp test strict quiet` passes.
-- [ ] Task 2.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 2.2: A grep of `lib/`, `t/`, `docs/`, `templates/`, `scripts/` and the root docs finds no `integrateTarget`, no `INTEGRATE_TARGET`, and no `done … integrate` (the setting `aapp.integrate` stays).
+- [x] Task 2.3: `./aapp test strict quiet` passes.
+- [x] Task 2.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
