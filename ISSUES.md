@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #265 | `Low` | `TEST` | 2026-11-21 | `lib/plugin_do.tsv` | no test checks that every command in lib/plugin_do.tsv resolves to an AAPP::Runner module; a renamed verb breaks plugins silently |  | 🟡 `Incubated` |  |
 | #264 | `Low` | `HOOK` | 2026-11-21 | `lib/AAPP/HookDispatcher.pm` | plugin do drops an empty quoted argument (reason "") when it splits a do line into words |  | 🟡 `Incubated` |  |
 | #263 | `Low` | `DOCS` | 2026-11-21 | `docs/recipes/plugins-and-hooks/02-custom-pre-gate-hooks.md` | recipe 02's compliance gate runs gitleaks protect --staged and counts untracked files at pre-done, where nothing is staged for the plan |  | 🟡 `Incubated` |  |
 | #262 | `Low` | `DOCS` | 2026-11-21 | `CONTRIBUTING.md` | CONTRIBUTING.md says two suites run before every commit but its table lists one command |  | 🟡 `Incubated` |  |
