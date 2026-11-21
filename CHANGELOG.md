@@ -52,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Perl 5.26+ foundation modules (`AAPP::Constants`, `AAPP::Paths`, `AAPP::Config`, `AAPP::Logger`, `AAPP::Runner`) with declared return numbers, signal and crash handling, and an optional log file (`aapp.perlLogFile`) (P-127) (`P-127`)
 
 ### Fixed
+- archive_ledger_add appends rows to the end of the archive ledger instead of inserting under Shipped Releases (#269) (`#269`)
 - plan rename updates the plan's H1 title to match the new slug (#261) (`#261`)
 - plan rebase updates the plan's Base SHA and commits it to .plans (#252) (`#252`)
 - an issue whose files are in a kit worktree closes against that worktree's branch, and a close without a commit leaves the archive's commit empty (`P-184`)

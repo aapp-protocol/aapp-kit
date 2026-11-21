@@ -1143,8 +1143,8 @@ sub ledger_relink
     return $count;
 }
 
-# Usage     : my $rc = archive_ledger_add($line)
-# Purpose   : Adds a row to done/000-archive-ledger.md, just under its header separator.
+# Usage     : my $rc = archive_ledger_add($file, $row)
+# Purpose   : Appends a row to done/000-archive-ledger.md or aborted/000-aborted-ledger.md.
 # Returns   : RETURN_OK (also when there is no ledger), or RETURN_ERROR.
 sub archive_ledger_add
 {
@@ -1152,19 +1152,11 @@ sub archive_ledger_add
     if ( !-f $file ) {
         return RETURN_OK;
     }
-    my $lines = read_lines($file);
-    my ( @out, $done );
-    foreach my $line ( @{ $lines // [] } ) {
-        push @out, $line;
-        if ( !$done && $line =~ /^\| :--- \| :--- \| :--- \|/ ) {
-            push @out, $row;
-            $done = 1;
-        }
+    my $fh;
+    if ( !open( $fh, '>>:encoding(UTF-8)', $file ) || !print( {$fh} "$row\n" ) || !close($fh) ) {
+        return RETURN_ERROR;
     }
-    if ( !$done ) {
-        return RETURN_NOT_FOUND;
-    }
-    return write_lines( $file, \@out );
+    return RETURN_OK;
 }
 
 # Usage     : my $rc = archive_ledger_swap($file, 'P-12', $old_sha, $new_sha)
