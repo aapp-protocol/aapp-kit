@@ -2,7 +2,7 @@
 * **Created:** 2026-11-21 | **Last Refined:** 2026-11-21
 * **Target Issue / Milestone:** #259
 * **Plan ID:** P-181
-* **Changelog:** Changed: Tests Load Once Through Kit Symlink
+* **Changelog:** Fixed: the test engine resolves the kit to its real path, so a run through the aapp-kit link loads each test file once; the done gate and the docs run tests as aapp test
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -33,67 +33,78 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+- `aapp` on PATH reaches the kit through the `aapp-kit` link (`aapp develop`), so the dispatcher exports `AAPP_BASE` as the link path.
+- `AAPP::Tests->new` takes that path as is. The runner loads the test files under it; tests that build their own harness load them again under `$KIT_ROOT` (the real path).
+- `require` keys `%INC` by the path string, so each file compiles twice: `t/actions/E*.pm` die (`register_action(A200): already registered`) and three `test_engine.t` tests fail (#259). Present since P-125.
+- It went unseen because the `pre-done` gate and the docs run tests as `./aapp test`, where the kit is the real path.
+- Goal: one spelling of the kit path in the engine; every test run in the gate and the docs goes through `aapp` on PATH, the route users take.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+- **Kit path:** `AAPP::Tests->new` stores `Cwd::abs_path` of the kit it is given (`kit` option, `AAPP_BASE`, `$KIT_ROOT`), so every harness of a run compares and requires the same strings.
+  - Consequence: `pool_errors` (skipped while `kit ne $KIT_ROOT`) now runs on a run through the link too.
+- **Test (failure first):** `t/core/test_engine.t::test_linked_kit_loads_once`: in a fresh process, a harness built on a link to the kit and one built on `$KIT_ROOT` both `load_tests`, and the first one's `kit` is `$KIT_ROOT`. It fails today on the second load.
+- **Done gate:** `.agents/hooks/test-gate.sh` runs `aapp test strict quiet` and `aapp review check`, never `./aapp`; re-pinned with `aapp hook-hash .agents/hooks/test-gate.sh pre-done 900 gate`.
+- **Docs:** tests are run as `aapp test` after `./aapp develop` (an installed kit ships no `t/`). `./aapp` stays only for `./aapp develop` and `./aapp install`, which run before `aapp` is on PATH.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break`
 - **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Failure first
+- [ ] Task 1.1: Add `test_linked_kit_loads_once` to `t/core/test_engine.t` and its line to `lib/docs/core/test_engine.md`; run `aapp test file test_engine` and see it fail on the second load.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: Fix
+- [ ] Task 2.1: `AAPP::Tests->new` resolves the kit with `Cwd::abs_path`.
+- [ ] Task 2.2: `aapp test file test_engine` (PATH) is green, the three #259 tests included.
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 3: Gate and docs
+- [ ] Task 3.1: `.agents/hooks/test-gate.sh`: `TEST_CMD='aapp test strict quiet'`; the review check calls `aapp` (the `./aapp` preference goes); re-pin with `aapp hook-hash`.
+- [ ] Task 3.2: `CONTRIBUTING.md`: the commands table names `aapp test`.
+- [ ] Task 3.3: `docs/guides/01-troubleshooting.md`: `aapp test strict`.
+- [ ] Task 3.4: `docs/recipes/workflows/tdd-failure-assertions.md`: drop `./aapp test` from the project runner examples (it runs the kit's suites, not a project's).
+- [ ] Task 3.5: `docs/reference/19-platform-verification.md`: the Linux row names `aapp test`; step 1 runs `./aapp develop` then `aapp test`.
+- [ ] Task 3.6: `ARCHITECTURE.md`: the test engine paragraph states the kit is held as its real path.
+
+### Phase 4: Verification
+- [ ] Task 4.1: `aapp test strict` (PATH) green; `grep -rn '\./aapp test'` over the repo finds nothing.
+- [ ] Task 4.2: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
-> **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
->
-> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/Tests.pm` -> `new` resolves the kit to its real path.
+- [ ] `t/core/test_engine.t` -> `test_linked_kit_loads_once`.
+- [ ] `lib/docs/core/test_engine.md` -> its contract line.
+- [ ] `.agents/hooks/test-gate.sh` -> gate runs `aapp`, never `./aapp`.
+- [ ] `CONTRIBUTING.md` -> `aapp test` in the commands table.
+- [ ] `docs/guides/01-troubleshooting.md` -> `aapp test strict`.
+- [ ] `docs/recipes/workflows/tdd-failure-assertions.md` -> no kit runner among project runners.
+- [ ] `docs/reference/19-platform-verification.md` -> `aapp test` after `./aapp develop`.
+- [ ] `ARCHITECTURE.md` -> kit held as its real path.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `aapp` -> the dispatcher keeps exporting `AAPP_BASE` as found.
+- [ ] `lib/AAPP/Paths.pm` -> `kit_dir` unchanged.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [ ] **Q1 — where the path is resolved:** (a) `AAPP::Tests->new` only (default; the defect is the engine comparing two spellings), or (b) the dispatcher's `find_kit` returns the real path, so `AAPP_BASE` is real for every consumer (messages would show the clone path instead of `~/.local/share/aapp-kit`).
+* [ ] **Q2 — the gate:** (a) in this plan, last, so P-181's own `done` is the first to run the corrected gate (default), or (b) a separate `.agents` commit now; until #259 is fixed every `done` then fails on the three tests.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-11-21:** Plan initialized from `pickup.md`.
-* **2026-11-21:** Refined blast radius and locked module boundaries.
+* **2026-11-21:** Drafted from #259.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
