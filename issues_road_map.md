@@ -13,5 +13,4 @@
 ## 📋 Queued
 ### 🔺 Urgent
 ### Normal
-- [ ] #265 -> no test checks that every command in lib/plugin_do.tsv resolves to an AAPP::Runner module; a renamed verb breaks plugins silently (queued 2026-11-21)
 ### Low
