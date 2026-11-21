@@ -140,6 +140,7 @@ A hook handler is an adopter's program and runs as a child process (`AAPP::HookD
   - So a child is a delegate for the files it was lent and the owner of any other: decided per file, from the envelope.
 - **Lent leases in the child:** each write `stamp`s the line; the foreign-write test (§2.6) is skipped, because while a lease is lent every change to its file is the hook's (a hook may edit the file directly and then run `aapp`). The child's `plans_commit` checks a lent token and commits, but releases only its own leases; at its exit (`END`) it restores and releases only its own. The verb owns the lent ones.
 - **When the hook returns:** the verb reads every leased file fresh (never a copy from before the hook), compares its size and mtime with the envelope to learn what the hook changed, `stamp`s it as its own again, and goes on: to its commit, or, when the hook refused, to its rollback (`plan_restore`) and release.
+- **`done`'s question stays first:** P-179 (landed before this plan) has `done` under `manual` ask a person how to land before any check or write; that question stays before any lease is taken, so a prompt waiting for a person never holds a plan's lock.
 - **A hook cannot outlive the verb:** the watchdog kills the hook's whole process group at its timeout, so nothing writes under a lease after the verb released it.
 - **The kit's own subprocesses are not hooks.** Group `done`'s docs commit, `issue hotfix … plan` and `issue abort` run in-process (#255–#257); group `done`'s docs commit therefore shares the verb's lease table. The plugin `do` list stays a subprocess: it runs after the step's commit (`issue_step`; `done` notifies the close after its `plans_commit`), so it holds no leases and gets no envelope.
 
@@ -377,6 +378,7 @@ Every test this plan adds or changes, by file. `[new]` is written by this plan; 
 *Tracks how the plan evolved across sessions.*
 * **2026-11-19:** Drafted from aborted P-178: the plans domain only; the ledger domains follow in P-166 (#251 with P-171).
 * **2026-11-20:** Redesigned: a standalone lock broker; a lease from first write to commit; in-place saves keep the inode; five write operations; one lock wait `aapp.lockWait`; Q2 (PID and start time, maximum age fallback) and Q3 (recovery from git) decided.
+* **2026-11-22:** After P-179: `done`'s question under `manual` stays before any lease.
 * **2026-11-22:** `CHEATSHEET.md`'s settings row: `lockWait` instead of `integrateWait`.
 * **2026-11-22:** Each test moved to the task it belongs to (`**Tests:**`); Phase 8 is the checklist.
 * **2026-11-21:** Test inventory (new, altered, unchanged); the save guard in `AAPP::Doc::save`; test helpers release at once, `plan_hand_edit` writes raw, `copy_fixture` skips `aapp-locker/`; baseline timing after #255–#258.
