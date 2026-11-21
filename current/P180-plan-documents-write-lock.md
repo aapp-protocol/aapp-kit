@@ -368,7 +368,7 @@ Every test this plan adds or changes, by file. `[new]` is written by this plan; 
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [x] **Question 1 (child processes):** hooks get the verb's leases lent through the envelope (`locks` in the payload, `AAPP_LOCK_LEASES` for an `aapp` the hook runs), resolved per file against the live list, never released by the child; the verb keeps its locks during the hook and reads fresh after it (§2.9). The kit's own `aapp` subprocesses become in-process calls in #255–#258. Decided 2026-11-21.
+* [x] **Question 1 (child processes):** hooks get the verb's leases lent through the envelope (`locks` in the payload, `AAPP_LOCK_LEASES` for an `aapp` the hook runs), resolved per file against the live list, never released by the child; the verb keeps its locks during the hook and reads fresh after it (§2.9). The kit's own `aapp` subprocesses became in-process calls (#255–#257); the plugin `do` list stays a subprocess and runs after the step's commit, holding no leases (§2.9). Decided 2026-11-21.
 * [x] **Question 2 (a live PID that is no longer the holder, or a hung holder):** the holder is identified by PID and process start time; a generous maximum lease age (`LOCK_MAX_AGE`) is the fallback (§2.5). Decided 2026-11-20.
 * [x] **Question 3 (recovery of a dead holder's file):** from git: restored when tracked, removed when not (§2.5); recovery from the command's lifecycle in the log is later work, once the telemetry records it reliably. Decided 2026-11-20.
 
