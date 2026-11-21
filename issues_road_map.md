@@ -13,5 +13,4 @@
 ## 📋 Queued
 ### 🔺 Urgent
 ### Normal
-- [ ] #240 -> done writes the plan's archive row under Shipped Releases (first table separator) instead of Current Unreleased Cycle; since v0.9.0 every done row is in the release table, so release would bundle none of them (queued 2026-11-21)
 ### Low

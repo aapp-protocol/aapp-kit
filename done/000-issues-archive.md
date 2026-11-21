@@ -2,6 +2,7 @@
 
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #240 | `High` | `BUG` | 2026-11-17 | 2026-11-21 |  | unreleased rows moved to Current Unreleased Cycle (plans b6a8c72e); Plan.pm split to #269 |  |
 | #261 | `Low` | `CLI` | 2026-11-21 | 2026-11-21 | `ce43c5ec` | plan rename updates the plan's H1 title to match the new slug (#261) |  |
 | #252 | `Medium` | `CORE` | 2026-11-19 | 2026-11-21 | `44e8d9eb` | plan rebase updates the plan's Base SHA and commits it to .plans (#252) |  |
 | #245 | `Medium` | `CORE` | 2026-11-19 | 2026-11-21 | `5031500b` | [P-179](P179-done-landing-words.md) - Done Landing Words |  |
