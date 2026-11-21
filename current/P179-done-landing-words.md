@@ -5,8 +5,9 @@
 * **Changelog:** Changed: aapp done lands per aapp.integrate or a strategy word (squash, ff, hook); the integrate word and aapp.integrateTarget are gone; plans, members and groups land in their Base's parent; target <branch> is for a plan in no group only
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🔷 Frozen
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `9fbf6b72` (develop)
+* **Worktree:** .workspace/P179 (plan/P179-done-landing-words)
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
@@ -156,6 +157,7 @@ First of the three: P-179, then P-180, then group P-173. All three change `lib/A
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-21:** Plan activated into ⚡ In Development via start.
 * **2026-11-21:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-21:** File renamed from P179-remove-integrate-target.md to P179-done-landing-words.md.
 *Tracks how the plan evolved across sessions.*
