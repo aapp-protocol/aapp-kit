@@ -3,50 +3,50 @@
 ## 🏷️ Shipped Releases
 | Release | Release Date | Tag Ledger | Plans | Issues | Verification Commit | Impact Summary |
 | :--- | :--- | :--- | :---: | :---: | :--- | :--- |
-| 2026-11-21 | `P-179` | [`P179-done-landing-words.md`](P179-done-landing-words.md) | #245 | `5031500b` | Done Landing Words |
-| 2026-11-21 | `P-184` | [`P184-close-fixes-in-kit-worktrees.md`](P184-close-fixes-in-kit-worktrees.md) | #268 | `9fbf6b72` | Close Fixes In Kit Worktrees |
-| 2026-11-21 | `P-181` | [`P181-kit-real-path-gates-test-own-code.md`](P181-kit-real-path-gates-test-own-code.md) | #259 | `93352512` | Kit Real Path And Gates Test Their Own Code |
-| 2026-11-20 | `P-177` | [`P177-amendment-request-lifecycle.md`](P177-amendment-request-lifecycle.md) | #243 | `43660c2d` | Amendment Request Lifecycle |
-| 2026-11-19 | `P-176` | [`P176-group-done-preflight-and-doc-writes.md`](P176-group-done-preflight-and-doc-writes.md) | #250 | `d5b14356` | Group Done Preflight And Doc Writes |
-| 2026-11-19 | `P-111` | [`P111-perl-port-of-the-kit.md`](P111-perl-port-of-the-kit.md) | None | `53ce50a` | Perl Port Of The Kit |
-| 2026-11-19 | `P-122` | [`P122-remove-bash-clean-break.md`](P122-remove-bash-clean-break.md) | none | `12ddb0a5` | Remove Bash Clean Break |
-| 2026-11-18 | `P-149` | [`P149-ledger-status-by-name.md`](P149-ledger-status-by-name.md) | #218 | `0458af9a` | Ledger Status By Name |
-| 2026-11-18 | `P-147` | [`P147-perl-port-leftover-cleanup.md`](P147-perl-port-leftover-cleanup.md) | P-111 (Perl Port Of The Kit) | `0eea67a2` | Perl Port Leftover Cleanup |
-| 2026-11-17 | `P-163` | [`P163-plan-document-module.md`](P163-plan-document-module.md) | none | `f8f5b49b` | Plan Document Module |
-| 2026-11-16 | `P-125` | [`P125-perl-remaining-verb-tests-and-switch.md`](P125-perl-remaining-verb-tests-and-switch.md) | none | `8e6e9dc1` | Perl Remaining Verb Tests And Switch |
-| 2026-11-15 | `P-161` | [`P161-agent-rules-and-principles.md`](P161-agent-rules-and-principles.md) | Group `P-111` (Perl port of the kit) | `ab714143` | Agent Rules And Principles |
-| 2026-11-15 | `P-160` | [`P160-git-module.md`](P160-git-module.md) | Group `P-111` (Perl port of the kit); after `P-134`, before `P-125` | `9d8f279c` | Git Module (tdd (17/17)) |
-| 2026-11-14 | `P-134` | [`P134-perl-lifecycle-verb-tests.md`](P134-perl-lifecycle-verb-tests.md) | none | `c9bed98` | Perl Lifecycle Verb Tests |
-| 2026-11-13 | `P-157` | [`P157-remaining-git-calls-via-accessors.md`](P157-remaining-git-calls-via-accessors.md) | #229 | `9b45018` | Remaining Git Calls Via Accessors |
-| 2026-11-12 | `P-155` | [`P155-one-git-call-per-question.md`](P155-one-git-call-per-question.md) | none | `6b42dc3` | One Git Call Per Question |
-| 2026-11-12 | `P-121` | [`P121-perl-setup-and-release.md`](P121-perl-setup-and-release.md) | none | `c8963ae` | Perl Setup And Release |
-| 2026-11-11 | `P-154` | [`P154-fix-mini-plan-via-open-plan.md`](P154-fix-mini-plan-via-open-plan.md) | #222 | `964e0fb` | Fix Mini Plan Via Open Plan |
-| 2026-11-11 | `P-112` | [`P112-perl-port-of-the-kit-amendments.md`](P112-perl-port-of-the-kit-amendments.md) | none | `6649edb` | Perl Port Of The Kit Amendments (retired by P-130) |
-| 2026-11-11 | `P-130` | [`P130-perl-amendments-ledger.md`](P130-perl-amendments-ledger.md) | none | `3590970` | Perl Amendments Ledger |
-| 2026-11-06 | `P-150` | [`P150-miniplan-module.md`](P150-miniplan-module.md) | none | `5ca2cbb` | Miniplan Module |
-| 2026-11-06 | `P-131` | [`P131-lifecycle-governance-and-review-gates.md`](P131-lifecycle-governance-and-review-gates.md) | Milestone: v0.10.0 | `fbd7160d` | Lifecycle Governance And Review Gates |
-| 2026-11-05 | `P-120` | [`P120-perl-commit-and-integration.md`](P120-perl-commit-and-integration.md) | none | `cde7c50` | Perl Commit And Integration |
-| 2026-11-05 | `P-145` | [`P145-plan-restore.md`](P145-plan-restore.md) | none | `c1ac5d7` | Plan Restore |
-| 2026-11-05 | `P-142` | [`P142-pickup-commands.md`](P142-pickup-commands.md) | none | `7175d68` | Pickup Commands |
-| 2026-11-05 | `P-119` | [`P119-perl-plan-lifecycle.md`](P119-perl-plan-lifecycle.md) | none | `f6cf3eb` | Perl Plan Lifecycle |
-| 2026-11-04 | `P-118` | [`P118-perl-readonly-verbs.md`](P118-perl-readonly-verbs.md) | none | `6c2a05c` | Perl Readonly Verbs |
-| 2026-11-03 | `P-146` | [`P146-rebase-onto-parent-with-a-named-stash.md`](P146-rebase-onto-parent-with-a-named-stash.md) | P-111 (Perl port of the kit) | `96ee51b` | Rebase Onto Parent With A Named Stash |
-| 2026-11-01 | `P-117` | [`P117-perl-issue-and-offline-lane.md`](P117-perl-issue-and-offline-lane.md) | none | `ff35dbb` | Perl Issue And Offline Lane |
-| 2026-10-31 | `P-135` | [`P135-perl-core-tests-redesign.md`](P135-perl-core-tests-redesign.md) | none | `2569dc2` | Perl Core Tests Redesign |
-| 2026-10-28 | `P-136` | [`P136-perl-test-engine-and-mock-repo.md`](P136-perl-test-engine-and-mock-repo.md) | none | `5550d18` | Perl Test Engine And Mock Repository Builder |
-| 2026-10-28 | `P-138` | [`P138-review-verb-and-skill.md`](P138-review-verb-and-skill.md) | none | `1124058` | Review Verb And Skill |
-| 2026-10-28 | `P-116` | [`P116-perl-hooks-and-write-guard.md`](P116-perl-hooks-and-write-guard.md) | none | `0b6c95b` | Perl Hooks And Write Guard |
-| 2026-10-27 | `P-143` | [`P143-restore-lost-docs.md`](P143-restore-lost-docs.md) | none | `76a0995` | Restore Lost Docs |
-| 2026-10-25 | `P-132` | [`P132-layered-configuration.md`](P132-layered-configuration.md) | Group P-111 (Perl port) | `9ad7108` | Layered Configuration |
-| 2026-10-25 | `P-133` | [`P133-read-the-whole-group-plan.md`](P133-read-the-whole-group-plan.md) | none | `1fa37f3` | Read The Whole Group Plan |
-| 2026-10-24 | `P-123` | [`P123-perl-core-test-modules.md`](P123-perl-core-test-modules.md) | none | `8da3cde` | Perl Core Test Modules |
-| 2026-10-23 | `P-126` | [`P126-perl-test-runner.md`](P126-perl-test-runner.md) | none | `cabcde9` | Perl Test Runner |
-| 2026-10-22 | `P-129` | [`P129-amendments-made-by-the-requesting-plan.md`](P129-amendments-made-by-the-requesting-plan.md) | none | `b8d8f3b` | Amendments Made By The Requesting Plan |
-| 2026-10-22 | `P-115` | [`P115-perl-core-and-state-model.md`](P115-perl-core-and-state-model.md) | none | `a40820d` | Perl Core And State Model |
-| 2026-10-20 | `P-127` | [`P127-perl-foundation.md`](P127-perl-foundation.md) | None | `8e51e53` | Perl Foundation |
-| 2026-10-19 | `P-113` | [`P113-slim-the-test-suites.md`](P113-slim-the-test-suites.md) | None | `6cd81b1` | Slim The Test Suites |
 | `v0.9.0` | 2026-10-19 | [`v0.9.0 Ledger`](../release/v0.9.0/000-archive-ledger.md) | 105 | 156 | `9319ea3` | Release milestone v0.9.0 |
 
 ## ⚡ Current Unreleased Cycle
 | Date Completed | Plan ID | Plan File | Target Issue / Milestone | Verification Commit | Impact Summary (Repo-Relative) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| 2026-10-19 | `P-113` | [`P113-slim-the-test-suites.md`](P113-slim-the-test-suites.md) | None | `6cd81b1` | Slim The Test Suites |
+| 2026-10-20 | `P-127` | [`P127-perl-foundation.md`](P127-perl-foundation.md) | None | `8e51e53` | Perl Foundation |
+| 2026-10-22 | `P-115` | [`P115-perl-core-and-state-model.md`](P115-perl-core-and-state-model.md) | none | `a40820d` | Perl Core And State Model |
+| 2026-10-22 | `P-129` | [`P129-amendments-made-by-the-requesting-plan.md`](P129-amendments-made-by-the-requesting-plan.md) | none | `b8d8f3b` | Amendments Made By The Requesting Plan |
+| 2026-10-23 | `P-126` | [`P126-perl-test-runner.md`](P126-perl-test-runner.md) | none | `cabcde9` | Perl Test Runner |
+| 2026-10-24 | `P-123` | [`P123-perl-core-test-modules.md`](P123-perl-core-test-modules.md) | none | `8da3cde` | Perl Core Test Modules |
+| 2026-10-25 | `P-133` | [`P133-read-the-whole-group-plan.md`](P133-read-the-whole-group-plan.md) | none | `1fa37f3` | Read The Whole Group Plan |
+| 2026-10-25 | `P-132` | [`P132-layered-configuration.md`](P132-layered-configuration.md) | Group P-111 (Perl port) | `9ad7108` | Layered Configuration |
+| 2026-10-27 | `P-143` | [`P143-restore-lost-docs.md`](P143-restore-lost-docs.md) | none | `76a0995` | Restore Lost Docs |
+| 2026-10-28 | `P-116` | [`P116-perl-hooks-and-write-guard.md`](P116-perl-hooks-and-write-guard.md) | none | `0b6c95b` | Perl Hooks And Write Guard |
+| 2026-10-28 | `P-138` | [`P138-review-verb-and-skill.md`](P138-review-verb-and-skill.md) | none | `1124058` | Review Verb And Skill |
+| 2026-10-28 | `P-136` | [`P136-perl-test-engine-and-mock-repo.md`](P136-perl-test-engine-and-mock-repo.md) | none | `5550d18` | Perl Test Engine And Mock Repository Builder |
+| 2026-10-31 | `P-135` | [`P135-perl-core-tests-redesign.md`](P135-perl-core-tests-redesign.md) | none | `2569dc2` | Perl Core Tests Redesign |
+| 2026-11-01 | `P-117` | [`P117-perl-issue-and-offline-lane.md`](P117-perl-issue-and-offline-lane.md) | none | `ff35dbb` | Perl Issue And Offline Lane |
+| 2026-11-03 | `P-146` | [`P146-rebase-onto-parent-with-a-named-stash.md`](P146-rebase-onto-parent-with-a-named-stash.md) | P-111 (Perl port of the kit) | `96ee51b` | Rebase Onto Parent With A Named Stash |
+| 2026-11-04 | `P-118` | [`P118-perl-readonly-verbs.md`](P118-perl-readonly-verbs.md) | none | `6c2a05c` | Perl Readonly Verbs |
+| 2026-11-05 | `P-119` | [`P119-perl-plan-lifecycle.md`](P119-perl-plan-lifecycle.md) | none | `f6cf3eb` | Perl Plan Lifecycle |
+| 2026-11-05 | `P-142` | [`P142-pickup-commands.md`](P142-pickup-commands.md) | none | `7175d68` | Pickup Commands |
+| 2026-11-05 | `P-145` | [`P145-plan-restore.md`](P145-plan-restore.md) | none | `c1ac5d7` | Plan Restore |
+| 2026-11-05 | `P-120` | [`P120-perl-commit-and-integration.md`](P120-perl-commit-and-integration.md) | none | `cde7c50` | Perl Commit And Integration |
+| 2026-11-06 | `P-131` | [`P131-lifecycle-governance-and-review-gates.md`](P131-lifecycle-governance-and-review-gates.md) | Milestone: v0.10.0 | `fbd7160d` | Lifecycle Governance And Review Gates |
+| 2026-11-06 | `P-150` | [`P150-miniplan-module.md`](P150-miniplan-module.md) | none | `5ca2cbb` | Miniplan Module |
+| 2026-11-11 | `P-130` | [`P130-perl-amendments-ledger.md`](P130-perl-amendments-ledger.md) | none | `3590970` | Perl Amendments Ledger |
+| 2026-11-11 | `P-112` | [`P112-perl-port-of-the-kit-amendments.md`](P112-perl-port-of-the-kit-amendments.md) | none | `6649edb` | Perl Port Of The Kit Amendments (retired by P-130) |
+| 2026-11-11 | `P-154` | [`P154-fix-mini-plan-via-open-plan.md`](P154-fix-mini-plan-via-open-plan.md) | #222 | `964e0fb` | Fix Mini Plan Via Open Plan |
+| 2026-11-12 | `P-121` | [`P121-perl-setup-and-release.md`](P121-perl-setup-and-release.md) | none | `c8963ae` | Perl Setup And Release |
+| 2026-11-12 | `P-155` | [`P155-one-git-call-per-question.md`](P155-one-git-call-per-question.md) | none | `6b42dc3` | One Git Call Per Question |
+| 2026-11-13 | `P-157` | [`P157-remaining-git-calls-via-accessors.md`](P157-remaining-git-calls-via-accessors.md) | #229 | `9b45018` | Remaining Git Calls Via Accessors |
+| 2026-11-14 | `P-134` | [`P134-perl-lifecycle-verb-tests.md`](P134-perl-lifecycle-verb-tests.md) | none | `c9bed98` | Perl Lifecycle Verb Tests |
+| 2026-11-15 | `P-160` | [`P160-git-module.md`](P160-git-module.md) | Group `P-111` (Perl port of the kit); after `P-134`, before `P-125` | `9d8f279c` | Git Module (tdd (17/17)) |
+| 2026-11-15 | `P-161` | [`P161-agent-rules-and-principles.md`](P161-agent-rules-and-principles.md) | Group `P-111` (Perl port of the kit) | `ab714143` | Agent Rules And Principles |
+| 2026-11-16 | `P-125` | [`P125-perl-remaining-verb-tests-and-switch.md`](P125-perl-remaining-verb-tests-and-switch.md) | none | `8e6e9dc1` | Perl Remaining Verb Tests And Switch |
+| 2026-11-17 | `P-163` | [`P163-plan-document-module.md`](P163-plan-document-module.md) | none | `f8f5b49b` | Plan Document Module |
+| 2026-11-18 | `P-147` | [`P147-perl-port-leftover-cleanup.md`](P147-perl-port-leftover-cleanup.md) | P-111 (Perl Port Of The Kit) | `0eea67a2` | Perl Port Leftover Cleanup |
+| 2026-11-18 | `P-149` | [`P149-ledger-status-by-name.md`](P149-ledger-status-by-name.md) | #218 | `0458af9a` | Ledger Status By Name |
+| 2026-11-19 | `P-122` | [`P122-remove-bash-clean-break.md`](P122-remove-bash-clean-break.md) | none | `12ddb0a5` | Remove Bash Clean Break |
+| 2026-11-19 | `P-111` | [`P111-perl-port-of-the-kit.md`](P111-perl-port-of-the-kit.md) | None | `53ce50a` | Perl Port Of The Kit |
+| 2026-11-19 | `P-176` | [`P176-group-done-preflight-and-doc-writes.md`](P176-group-done-preflight-and-doc-writes.md) | #250 | `d5b14356` | Group Done Preflight And Doc Writes |
+| 2026-11-20 | `P-177` | [`P177-amendment-request-lifecycle.md`](P177-amendment-request-lifecycle.md) | #243 | `43660c2d` | Amendment Request Lifecycle |
+| 2026-11-21 | `P-181` | [`P181-kit-real-path-gates-test-own-code.md`](P181-kit-real-path-gates-test-own-code.md) | #259 | `93352512` | Kit Real Path And Gates Test Their Own Code |
+| 2026-11-21 | `P-184` | [`P184-close-fixes-in-kit-worktrees.md`](P184-close-fixes-in-kit-worktrees.md) | #268 | `9fbf6b72` | Close Fixes In Kit Worktrees |
+| 2026-11-21 | `P-179` | [`P179-done-landing-words.md`](P179-done-landing-words.md) | #245 | `5031500b` | Done Landing Words |
