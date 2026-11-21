@@ -89,7 +89,7 @@ Running `aapp release` halts during Phase A pre-flight with an error message:
 
 ### Resolution
 - **Dirty working tree:** Commit or stash your changes (`git stash`) before running `aapp release`.
-- **Test failure:** Run `./aapp test strict` locally to locate failing assertions and fix them. Releases cannot bypass test validation.
+- **Test failure:** Run the command in `aapp.testCommand` (`git config aapp.testCommand`) in the same checkout to locate failing assertions and fix them; in a kit clone it is `./aapp test strict`, the clone's own suites. Releases cannot bypass test validation.
 - **Unmerged branches:** If branches have already been integrated, delete them (`git branch -d feature/P42`). If they are independent, verify reachability or proceed after acknowledging the warning.
 
 ---

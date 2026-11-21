@@ -8,3 +8,4 @@ Run: `aapp test paths`
 - `t/core/paths.t::test_refs_present_in_one_call` -> `AAPP::Git::Refs::refs_present` answers for several full refs in one `git for-each-ref`, a ref that only prefixes another not counting; a `*` stands for one remote and gives the matching refs; `ref_exists` and `AAPP::State::branch_ref` use it
 - `t/core/paths.t::test_worktrees_listed_once` -> `AAPP::Git::Worktree::worktree_list` lists every worktree from one `git worktree list --porcelain`, the main one first, with its path, commit and branch (empty when detached)
 - `t/core/paths.t::test_git_show_many_reads_objects` -> `AAPP::Git::History::show_many` reads several objects (`:<path>` from the index, `<rev>:<path>`) through one `git cat-file --batch`, as UTF-8; a name git cannot find is left out
+- `t/core/paths.t::test_kit_dir_resolves_link` -> with no `AAPP_LIB` and `<data home>/aapp-kit` a link to a kit, `kit_dir` returns the kit's real path, not the link

@@ -30,7 +30,9 @@ Two suites run before every commit, and both must be green:
 
 | Command | Runs |
 | :--- | :--- |
-| `./aapp test` | The Perl test files: `t/core/*.t` (core modules) and `t/verb/*.t` (verbs). `aapp test help` lists selectors and modifiers; one file alone: `prove -l t/core/output.t`. |
+| `./aapp test` | The Perl test files of this clone: `t/core/*.t` (core modules) and `t/verb/*.t` (verbs). `aapp test help` lists selectors and modifiers; one file alone: `prove -l t/core/output.t`. |
+
+Run the tests with the clone's own `./aapp`, in the clone (or plan worktree) whose code they check. `aapp` on your `PATH` runs the clone `aapp develop` linked, whatever folder you are in.
 
 Add `strict` to either for fail-closed sandbox containment, and `quiet` for one line per file. Every test is named by a contract: core modules in `lib/docs/core/<name>.md`, verbs in `lib/docs/verbs/<verb>.md`. A behaviour change updates the contract and its test together.
 

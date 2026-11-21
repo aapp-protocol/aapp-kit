@@ -13,7 +13,7 @@ Execute a strict Test-Driven Development (TDD) cycle within AAPP: register faili
 
 ## 📋 Prerequisites
 - A plan in `📝 Refining` status.
-- A test suite or runner configured in your project (e.g. `npm test`, `pytest`, `cargo test`, or `./aapp test`).
+- A test suite or runner configured in your project (e.g. `npm test`, `pytest` or `cargo test`).
 
 ## 🛠️ Step-by-Step Instructions
 

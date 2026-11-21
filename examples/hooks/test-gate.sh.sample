@@ -11,6 +11,10 @@
 #   set TEST_CMD below, then register (timeout covers the whole suite):
 #   aapp hook-hash .agents/hooks/test-gate.sh pre-done 900 gate
 #
+# TEST_CMD runs in the plan's checkout: call the project's own tools from it
+# (npm test, ./gradlew test, ./scripts/test.sh), never a globally installed copy
+# of them, which would test its own code instead of the plan's.
+#
 # The registry pins this file by SHA-256: changing TEST_CMD is a reviewed commit.
 #
 # Exit codes: 0 green; 1 red, TEST_CMD unset, or uncommitted tracked changes.

@@ -25,7 +25,7 @@ our $SYSTEM_PATH = '/usr/bin:/bin';
 # Tests that install or copy the kit several times.
 our %TIMEOUT = map { ( $_ => 240 ) } qw(test_install_keeps_folders_it_must_not_consume test_installed_kit_runs_from_path
     test_develop_hook_seeding test_install_after_develop test_install_copies_examples_and_docs test_test_verb_runs_a_named_suite
-    test_front_door_repository_check test_init_seeds_settings_only_when_absent);
+    test_front_door_repository_check test_init_seeds_settings_only_when_absent test_linked_kit_runs_as_real_path);
 
 # Usage     : own_sandbox()
 # Purpose   : This file moves the installed kit's library aside for a moment, so it gets a sandbox of its own.
@@ -513,6 +513,22 @@ sub test_develop_links_live_clone
     AAPP::Tests::write_text( "$kit/lib/verbs.tsv", text("$kit/lib/verbs.tsv") . "# test_live_marker=1\n" );
     $self->match_or_die( text("$share/lib/verbs.tsv"), qr/test_live_marker=1/, 'an edit in the clone is live' );
     $self->true_or_die( -d $kit, 'the clone is not consumed' );
+    return 1;
+}
+
+sub test_linked_kit_runs_as_real_path
+{
+    my ($self) = @_;
+    my $home = new_home('t34l_home');
+    my $kit  = do { local @CLONE_PARTS = ( @CLONE_PARTS, 't' ); kit_clone( $self, 't34l_dev_kit' ) };
+    my %env  = home_env( $home, "$home/.local/bin:$SYSTEM_PATH" );
+    my $r    = run_in( $self, $kit, \%env, './aapp', 'develop' );
+    $self->true_or_die( -l "$home/.local/share/aapp-kit", 'the share directory is a link', $r->{all} );
+    my $real = Cwd::realpath($kit);
+    $r = run_in( $self, initialized(), \%env, 'aapp', 'hooks' );
+    $self->match_or_die( $r->{all}, qr/Location:\s+\Q$real\E\/examples\/hooks\//, 'the kit is named by its real path, not the link' );
+    $r = run_in( $self, $kit, \%env, 'aapp', 'test', 'quiet', 'file', 'test_engine' );
+    $self->match_or_die( $r->{all}, qr/Test Summary: 1\/1 files passed/, 'a test run through the link loads each test file once', $r->{all} );
     return 1;
 }
 

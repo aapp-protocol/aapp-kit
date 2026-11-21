@@ -51,6 +51,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Perl 5.26+ foundation modules (`AAPP::Constants`, `AAPP::Paths`, `AAPP::Config`, `AAPP::Logger`, `AAPP::Runner`) with declared return numbers, signal and crash handling, and an optional log file (`aapp.perlLogFile`) (P-127) (`P-127`)
 
 ### Fixed
+- aapp resolves the aapp-kit link to the kit's real path, so a test run through it loads each test file once; the hook docs say a gate runs the plan's own code in its worktree (`P-181`)
 - group done commits its docs through AAPP::Runner::Commit in-process, paths resolved in the group worktree (`#255`)
 - Plan start now reuses Issue::issue_dev_branch and accepts remote-tracking main/master refs (`#231`)
 - write_active_buffer and plan active clear reuse release_buffer for the '.prev' save (`#254`)

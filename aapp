@@ -113,7 +113,8 @@ sub script_dir
 
 # Usage     : my ($base, $runtime) = find_kit()
 # Purpose   : The kit to run: the folder aapp was started from when it holds one (a clone, 'local'), else
-#             the installed kit (<data home>/aapp-kit, 'installed'), else the folder of aapp's real path.
+#             the installed kit (<data home>/aapp-kit as its real path, 'installed'), else the folder of
+#             aapp's real path.
 # Returns   : The kit folder and its runtime; an empty list when no kit is found.
 sub find_kit
 {
@@ -125,7 +126,10 @@ sub find_kit
         $home = $ENV{USERPROFILE} if ( !defined $home || $home eq '' ) && $^O eq 'MSWin32';
         $data = "$home/.local/share" if defined $home && $home ne '';
     }
-    return ( "$data/aapp-kit", 'installed' ) if defined $data && $data ne '' && is_kit("$data/aapp-kit");
+    if ( defined $data && $data ne '' && is_kit("$data/aapp-kit") ) {
+        my $kit = Cwd::realpath("$data/aapp-kit");
+        return defined $kit ? ( $kit, 'installed' ) : ();
+    }
     my $real = Cwd::realpath($0);
     my $dir  = defined $real ? File::Basename::dirname($real) : undef;
     return ( $dir, 'local' ) if is_kit($dir);

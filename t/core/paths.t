@@ -7,6 +7,7 @@ use 5.026;
 
 use Cwd            ();
 use File::Basename ();
+use File::Path     ();
 use AAPP::Tests    ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/paths.md. Run alone: prove -l t/core/paths.t
@@ -130,6 +131,19 @@ sub test_git_show_many_reads_objects
     $self->eq_or_die( $blobs->{'HEAD:a.txt'}, "one\n", 'the committed text' );
     $self->eq_or_die( $blobs->{':b c.txt'}, "spaced\n", 'a name with a space' );
     $self->true_or_die( !exists $blobs->{':missing.txt'}, 'an object git cannot find is left out' );
+    return 1;
+}
+
+sub test_kit_dir_resolves_link
+{
+    my ($self) = @_;
+    my $kit  = "$self->{scratch}/linked-kit";
+    my $data = "$self->{scratch}/linked-data";
+    File::Path::make_path( "$kit/lib/AAPP", $data );
+    AAPP::Tests::write_text( "$kit/lib/AAPP/JSON.pm", "1;\n" );
+    symlink( $kit, "$data/aapp-kit" ) or die "cannot link $data/aapp-kit: $!\n";
+    my $got = $self->lib_call( { env => { XDG_DATA_HOME => $data, AAPP_LIB => '' } }, 'paths', 'kit_dir' )->{ret}[0];
+    $self->eq_or_die( $got, Cwd::realpath($kit), 'the installed kit is its real path, not the link' );
     return 1;
 }
 

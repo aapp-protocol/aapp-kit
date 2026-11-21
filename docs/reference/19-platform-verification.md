@@ -13,7 +13,7 @@ The kit is Bash, Git and Perl (5.26 or later), and it is developed and tested on
 
 | Environment | Status | What to watch for |
 | :--- | :--- | :--- |
-| **Linux** (GNU coreutils, Bash 5, Perl 5.26+) | ✅ Verified: the full kit test suites (`./aapp test`) | — |
+| **Linux** (GNU coreutils, Bash 5, Perl 5.26+) | ✅ Verified: the full kit test suites (`./aapp test` in a clone) | — |
 | **macOS** (BSD userland, `/bin/bash` 3.2, system Perl) | ⚠️ Untested | BSD `sed -i` expects a backup-suffix argument (`sed -i ''`), and lifecycle verbs (`draft`, `freeze`, `start`, `done`, `offline`) use GNU-style `sed -i`. `sort -z` may be missing on older releases; `aapp status` and the planning health checks use it. Whether the scripts run under the system Bash 3.2 is unverified. |
 | **Windows** (Git Bash / MSYS2) | ⚠️ Untested | Plan worktrees (`aapp.planWorktrees`) link `.githooks`, `.agents`, `.plans` and `.claude` as symlinks and fail closed when a link cannot be made: without symlink support they will not start. The kit passes Git Bash paths (`/c/Users/…`) to Perl: Git for Windows' own Perl reads them; a native Perl first on `PATH` (Strawberry, ActiveState) does not, and the write guard then refuses every write ("Perl core missing"). Line-ending handling is unverified. |
 | **WSL** | ⚠️ Untested | Expected to behave like Linux (GNU userland). Repositories on `/mnt/c` may lose symlink support. |
@@ -31,7 +31,7 @@ Plan worktrees live in `.workspace/`, a top-level dot-folder. These tools are no
 
 ## 2. How to Verify on Your Machine
 
-1. **Run the kit's own test suites** before installing:
+1. **Run the kit's own test suites** in the clone, with its own `./aapp`, before installing:
    ```bash
    git clone https://github.com/aapp-protocol/aapp-kit.git aapp-kit
    cd aapp-kit && ./aapp test

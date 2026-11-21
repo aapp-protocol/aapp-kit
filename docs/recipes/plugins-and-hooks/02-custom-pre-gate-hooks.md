@@ -18,7 +18,7 @@ Author and register project-specific quality gates that intercept lifecycle tran
 ## 🛠️ Step-by-Step Instructions
 
 ### 1. Author the Pre-Gate Compliance Script
-Create `scripts/compliance-gate.sh`:
+Create `.agents/hooks/compliance-gate.sh`. A handler is read from the checkout that runs the verb, and `.agents/` is shared by every checkout, so this is the one copy every plan gets. It starts in the caller's folder: it `cd`s to the plan's worktree (the payload's `worktree`) before checking anything, and calls the project's tools from there, never a global install of them.
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
@@ -29,6 +29,10 @@ INPUT_PAYLOAD=$(cat)
 # Extract event and plan ID
 EVENT=$(echo "$INPUT_PAYLOAD" | jq -r '.event // empty' 2>/dev/null || echo "${AAPP_EVENT:-}")
 PLAN_ID=$(echo "$INPUT_PAYLOAD" | jq -r '.plan_id // empty' 2>/dev/null || echo "${AAPP_PLAN_ID:-}")
+WORKTREE=$(echo "$INPUT_PAYLOAD" | jq -r '.worktree // empty' 2>/dev/null || echo "")
+
+# Check the plan's code: its worktree when it has one, else the repository root.
+cd "${WORKTREE:-$(git rev-parse --show-toplevel)}"
 
 echo "🔍 [Compliance Gate] Evaluating '$EVENT' rules for plan '$PLAN_ID'..."
 
@@ -58,17 +62,17 @@ exit 0 # Pass allows command to proceed
 
 Make the script executable:
 ```bash
-chmod +x scripts/compliance-gate.sh
+chmod +x .agents/hooks/compliance-gate.sh
 ```
 
 ### 2. Register the Gate for `pre-freeze` and `pre-done`
 Register the script in `.agents/skills/aapp-hooks/registry.tsv` (or local git config):
 ```bash
 # Register as pre-freeze gate with 20 second timeout
-aapp hook-hash scripts/compliance-gate.sh pre-freeze 20 gate >> .agents/skills/aapp-hooks/registry.tsv
+aapp hook-hash .agents/hooks/compliance-gate.sh pre-freeze 20 gate >> .agents/skills/aapp-hooks/registry.tsv
 
 # Register as pre-done gate with 30 second timeout
-aapp hook-hash scripts/compliance-gate.sh pre-done 30 gate >> .agents/skills/aapp-hooks/registry.tsv
+aapp hook-hash .agents/hooks/compliance-gate.sh pre-done 30 gate >> .agents/skills/aapp-hooks/registry.tsv
 ```
 
 ### 3. Test Veto and Pass Behaviors

@@ -19,6 +19,7 @@ Run: `aapp test install`
 - `t/core/install.t::test_install_keeps_develop_kit_folder` -> `install` never consumes an `aapp-develop-kit` folder
 - `t/core/install.t::test_unclosed_protocol_marker_preserves_file` -> an unclosed protocol block in `AGENTS.md` is reported and the file left intact
 - `t/core/install.t::test_develop_links_live_clone` -> `aapp develop` links the clone into the path and share directory, so edits are live and nothing is copied or consumed
+- `t/core/install.t::test_linked_kit_runs_as_real_path` -> run through the `aapp-kit` link `aapp develop` made, `aapp` names the kit by the clone's real path, and a test run through it loads each test file once
 - `t/core/install.t::test_develop_hook_seeding` -> the develop-only pre-commit engine is absent after `init`, seeded once by `develop` and removed with its wrapper block by `uninstall`
 - `t/core/install.t::test_install_after_develop` -> `install` after `develop` replaces the links with copies and deletes no source
 - `t/core/install.t::test_uninstall_cleans_dangling_links` -> `uninstall` removes links left dangling by a deleted clone

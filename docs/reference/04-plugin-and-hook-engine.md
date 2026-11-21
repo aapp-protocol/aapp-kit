@@ -54,7 +54,7 @@ on-sync	.agents/skills/team-transport/sync.sh	sha256:4d8a1c3...	45	gate
 
 * **5-Column Schema**:
   1. `event`: The lifecycle trigger name (e.g. `pre-freeze`, `pre-start`, `pre-done`, `post-done`, `on-sync`).
-  2. `handler_path`: Relative repository path to the executable script or binary.
+  2. `handler_path`: Relative repository path to the executable script or binary, read from the checkout that runs the verb (for `aapp done`, the main checkout, not the plan's worktree). Keep handlers in `.agents/hooks/`: every checkout shares that worktree, so a handler in a code branch would run that branch's copy, not the plan's.
   3. `expected_sha256`: Expected SHA256 checksum prefixed with `sha256:`.
   4. `timeout`: Execution timeout in seconds (positive integer; defaults to `10` if empty or omitted).
   5. `mode`: Execution mode — `gate` (fails closed, aborts lifecycle on failure/timeout) or `notify` (logs advisory warning and proceeds). Defaults to `gate`.
@@ -203,7 +203,9 @@ chmod +x .agents/hooks/test-gate.sh
 # Set TEST_CMD in the script (npm test, pytest -q, cargo test, …), then:
 aapp hook-hash .agents/hooks/test-gate.sh pre-done 900 gate >> .agents/skills/aapp-hooks/registry.tsv
 ```
-- **Where it runs:** in the plan's worktree when it has one (the payload's `worktree`), else in the repository root. A single checkout with uncommitted tracked changes is refused: the tests must run on committed code.
+- **Where it runs:** a handler starts in the folder of the command that triggered it. The sample `cd`s to the plan's worktree when it has one (the payload's `worktree`), else to the repository root, so it tests the plan's code. A single checkout with uncommitted tracked changes is refused: the tests must run on committed code.
+- **Which tools it calls:** `TEST_CMD` runs the project's own tools from that checkout (`npm test`, `./gradlew test`, `./scripts/test.sh`), never a globally installed copy of them: a global copy tests its own code, not the plan's.
+- **A gate of your own:** follow the same rule: the handler lives in `.agents/hooks/`, reads `worktree` from the payload, `cd`s there (the repository root when it is empty) before any check, and calls the project's tools from there.
 - **Refusals:** a failing command, an empty `TEST_CMD`, or the registry timeout.
 - **Changing the command:** changes the script's SHA-256; update the registry line in the same commit.
 

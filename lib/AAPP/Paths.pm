@@ -163,7 +163,8 @@ sub native_path
 # Usage     : my $dir = kit_dir()
 # Purpose   : The one answer to where the kit is: the kit whose lib/ is $AAPP_LIB (the aapp dispatcher
 #             exports it), else <data home>/aapp-kit, the data home being $XDG_DATA_HOME, else
-#             <home>/.local/share; home is $HOME, else %USERPROFILE% on Windows.
+#             <home>/.local/share; home is $HOME, else %USERPROFILE% on Windows. The installed kit is
+#             its real path: a link made by 'aapp develop' names the clone.
 # Returns   : The kit folder, or undef when no kit with lib/AAPP/JSON.pm is found.
 sub kit_dir
 {
@@ -177,7 +178,7 @@ sub kit_dir
     if ( !defined $kit || !-r "$kit/lib/AAPP/JSON.pm" ) {
         return;
     }
-    return $kit;
+    return Cwd::realpath($kit);
 }
 
 # Usage     : my $home = home_dir()
