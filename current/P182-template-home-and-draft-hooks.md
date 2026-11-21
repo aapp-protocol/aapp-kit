@@ -81,6 +81,7 @@ A template is a standard document the kit renders again and again; it belongs to
 
 ### 2.5 Customization
 - **A project's own checklist rules** live in `.agents/PROJECT.MD` (project-owned, never synced, read by every agent). The kit's checklists (P-152, P-174) end by pointing there; no copy, no hook.
+- **Installed templates are the kit's:** `aapp install` replaces the installed `templates/` on every upgrade (it removes the folder and copies the new one). Never edit them; a project customizes through `.agents/PROJECT.MD` and the refine hooks.
 - **A project's own shape of rendered documents** (extra sections in every new plan): the refine hooks, kind `draft` (§2.6). `on-refine` runs inside the draft, before its commit, and may change the new plan; its changes land in the draft's commit.
 
 ### 2.6 `aapp draft` through the refine hooks
@@ -226,6 +227,7 @@ A template is a standard document the kit renders again and again; it belongs to
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
 * **2026-11-21:** Drafted into group P-173.
+* **2026-11-22:** Installed templates are replaced on every `aapp install`; never edited.
 * **2026-11-22:** Written: one template home in the kit, in subfolders, one resolver, no template copies in projects; `aapp draft` through the refine hooks (kind `draft`), `post-draft` removed; `r_num` and `why` in the refine payload (P-130 §2.7, §2.9; the logging spec). Q1 (manual removal of this repository's copies) and Q2 (managed documents in `seeds/`) decided.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
