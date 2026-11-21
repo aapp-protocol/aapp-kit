@@ -65,24 +65,24 @@
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: The branch follows the worktree
-- [ ] Task 1.1: `AAPP::Paths::kit_worktree($path)`. **Tests:** `t/core/paths.t::test_kit_worktree_of_path`.
-- [ ] Task 1.2: `issue_branch_state` takes the kit worktree's branch for a row whose Location is all in one kit worktree; `close` skips the plugin for it. **Tests:** `t/verb/issue.t::test_close_takes_kit_worktree_branch`.
+- [x] Task 1.1: `AAPP::Paths::kit_worktree($path)`. **Tests:** `t/core/paths.t::test_kit_worktree_of_path`.
+- [x] Task 1.2: `issue_branch_state` takes the kit worktree's branch for a row whose Location is all in one kit worktree; `close` skips the plugin for it. **Tests:** `t/verb/issue.t::test_close_takes_kit_worktree_branch`.
 
 ### Phase 2: No commit given, none recorded
-- [ ] Task 2.1: `close` without `sha` and without a fix records no commit (a close for any reason, its `summary` saying why): empty archive cell, waiting plans resume at once, the tracker told no commit; the archived re-notify sends none. **Tests:** `t/verb/issue.t::test_close_without_sha_records_no_commit`.
+- [x] Task 2.1: `close` without `sha` and without a fix records no commit (a close for any reason, its `summary` saying why): empty archive cell, waiting plans resume at once, the tracker told no commit; the archived re-notify sends none. **Tests:** `t/verb/issue.t::test_close_without_sha_records_no_commit`.
 
 ### Phase 3: `fix` stays out of kit worktrees
-- [ ] Task 3.1: `issue fix` refuses a Location or `file` path in a kit worktree (`kit_worktree`), nothing written, naming the way: edit there, commit, `close <n> sha <sha>`. **Tests:** `t/verb/issue.t::test_fix_refuses_kit_worktree_files`.
+- [x] Task 3.1: `issue fix` refuses a Location or `file` path in a kit worktree (`kit_worktree`), nothing written, naming the way: edit there, commit, `close <n> sha <sha>`. **Tests:** `t/verb/issue.t::test_fix_refuses_kit_worktree_files`.
 
 ### Phase 4: Docs
-- [ ] Task 4.1: `lib/docs/verbs/issue.md`: the issue's branch for kit worktree files; `sha` default: no commit; the tests' contract lines.
-- [ ] Task 4.2: `docs/reference/07-issue-protocol.md`: a close without a commit sends none.
-- [ ] Task 4.3: `ARCHITECTURE.md` (an issue belongs to a branch, P-78) and `.agents/CODEMAP.md` (`kit_worktree`).
-- [ ] Task 4.4: `templates/AGENTS.md`: an issue whose files are in a kit worktree is fixed there (no `issue fix`), committed there, then closed with `aapp issue close <n> sha <sha>`; an issue may be closed without a commit, its `summary` saying why.
+- [x] Task 4.1: `lib/docs/verbs/issue.md`: the issue's branch for kit worktree files; `sha` default: no commit; the tests' contract lines.
+- [x] Task 4.2: `docs/reference/07-issue-protocol.md`: a close without a commit sends none.
+- [x] Task 4.3: `ARCHITECTURE.md` (an issue belongs to a branch, P-78) and `.agents/CODEMAP.md` (`kit_worktree`).
+- [x] Task 4.4: `templates/AGENTS.md`: an issue whose files are in a kit worktree is fixed there (no `issue fix`), committed there, then closed with `aapp issue close <n> sha <sha>`; an issue may be closed without a commit, its `summary` saying why.
 
 ### Phase 5: Verification
-- [ ] Task 5.1: `./aapp test strict quiet` in the plan's worktree is green.
-- [ ] Task 5.2: Log every finding outside the Target Files as an issue (`aapp issue log`).
+- [x] Task 5.1: `./aapp test strict quiet` in the plan's worktree is green.
+- [x] Task 5.2: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
 
