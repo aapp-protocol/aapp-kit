@@ -66,7 +66,7 @@ This plan modernizes the execution invariants lifecycle into a **Just-In-Time (J
    - Houses the canonical execution invariants prose, without markers (the plan's markers hold it).
    - Contains standard execution directives: Blast Radius Lock, Changelog Requirement, Attribution Trailer, Plan-Bound Commits, Mid-Execution Bugs, User Documentation Sync, Architecture Sync, Fail-Closed Invariant, and Execution Scratchpad:
      ```markdown
-     > 9. **Execution Scratchpad**: Use `.plans/scratch/<plan-id>.md` as the working note board during implementation: notes, findings and edge cases within this plan's scope. A finding outside it follows invariant 5 at once, never the scratchpad. When a `§3` task spans multiple files, sub-suites or multi-clause checks, break it down into concrete micro-tasks there before editing, tick each only after verifying it, and do not tick the `§3` task until every micro-task is complete. The scratchpad is removed when the plan completes: anything that must outlive it goes into the plan or a commit.
+     > 9. **Execution Scratchpad**: Use `.plans/scratch/<plan-id>.md` as the working note board during implementation: notes, findings and edge cases within this plan's scope. A finding outside it follows invariant 5 at once, never the scratchpad. When a `§3` task spans multiple files, sub-suites or multi-clause checks, break it down into concrete micro-tasks there before editing, tick each only after verifying it, and do not tick the `§3` task until every micro-task is complete. Read it first when resuming an in-development plan, and update its `Handoff State` (current task, last verification run, next step) before yielding or stopping. The scratchpad is local and removed when the plan completes: never cite it in the plan, a commit message or `CHANGELOG.md`; anything that must outlive it goes into the plan or a commit.
      ```
 
 ### 2.2 The Template's Home and the Project's Rules
@@ -94,8 +94,24 @@ When executing `aapp plan done <id>` (`lib/AAPP/Runner/Plan/Done.pm`):
 4. Deletes the plan's scratchpad if present.
 
 ### 2.5 The Scratchpad
-- Path: `.plans/scratch/<plan-id>.md`, from one accessor in `lib/AAPP/Paths.pm`; every caller (start, done, abort, the invariant text's examples) reuses it.
-- Removed by `aapp plan done` and `aapp plan abort` (`lib/AAPP/Runner/Plan/Abort.pm`); `scratch/` is ignored in `.plans/.gitignore`.
+- Path: `.plans/scratch/<plan-id>.md`, from one accessor in `lib/AAPP/Paths.pm`; every caller (draft, plan commit, start, done, abort, the invariant text's examples) reuses it. Local and git-ignored (`scratch/` in `.plans/.gitignore`).
+- **One file, two phases, divided by `start`** (group P-173):
+  | Moment | The scratch file | Owner |
+  | :--- | :--- | :--- |
+  | `aapp draft` | created with the refine checklist | P-174 |
+  | a refine round (`aapp plan commit` changing a design section before `start`) | rewritten fresh with the refine checklist | P-174 |
+  | `aapp start` (and `freeze-start`) | rewritten from `templates/checklists/execution-scratch.md` (the skeleton below): from here it is the execution note board of invariant 9 | this plan |
+  | `aapp plan done`, `aapp plan abort` | removed | this plan |
+- This plan never writes the checklist and never touches the file between draft and `start`; P-174 does.
+- **The execution skeleton** (`templates/checklists/execution-scratch.md`, read through `AAPP::Paths::template_path`): three sections, kept this small on purpose (guides, not forms):
+  ```markdown
+  ## Handoff State
+  <!-- Current task, last verification run, next step. -->
+
+  ## Micro-Tasks
+
+  ## Findings & Edge Cases
+  ```
 - Mini plans (`fix-<n>.md`) take no protocol block and no scratchpad: mini by name and design.
 
 ### 🔄 Migration & Compatibility Strategy
@@ -110,17 +126,17 @@ When executing `aapp plan done <id>` (`lib/AAPP/Runner/Plan/Done.pm`):
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Templates & Wiring
-- [ ] Task 1.1: Author `templates/checklists/execution-invariants.md` (ending with the Project Rules item, §2.2), empty the protocol block of `templates/documents/plan-template.md` (markers and version kept) and remove its trailing review comment (§2.1).
+- [ ] Task 1.1: Author `templates/checklists/execution-invariants.md` (invariant 9 with the resume, handoff and never-cite rules; ending with the Project Rules item, §2.2), empty the protocol block of `templates/documents/plan-template.md` (markers and version kept) and remove its trailing review comment (§2.1).
 - [ ] Task 1.2: `lib/AAPP/Runner/Init.pm` adds `scratch/` to `.plans/.gitignore`.
 - [ ] Task 1.3: The scratchpad path accessor in `lib/AAPP/Paths.pm` (§2.5).
 
 ### Phase 2: Start, Done & Abort Lifecycle Wiring
-- [ ] Task 2.1: Fill the invariants between the protocol markers in `lib/AAPP/Runner/Plan/Start.pm`, reading `checklists/execution-invariants.md` through `AAPP::Paths::template_path`.
+- [ ] Task 2.1: Author `templates/checklists/execution-scratch.md` (§2.5) and write it into the scratch file at `start`, replacing the refine checklist (it becomes the execution note board); fill the invariants between the protocol markers in `lib/AAPP/Runner/Plan/Start.pm`, reading `checklists/execution-invariants.md` through `AAPP::Paths::template_path`.
 - [ ] Task 2.2: Empty the protocol block and remove the scratchpad in `lib/AAPP/Runner/Plan/Done.pm` prior to moving to `done/`.
 - [ ] Task 2.3: Remove the scratchpad in `lib/AAPP/Runner/Plan/Abort.pm`.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Rewrite the tests to the new design: start, done and abort in `t/verb/plan/start.t`, `t/verb/plan/done.t`, `t/verb/plan/abort.t` with their lines in `lib/docs/verbs/start.md`, `lib/docs/verbs/done.md`, `lib/docs/verbs/plan.md`; the accessor in `t/core/paths.t` (`lib/docs/core/paths.md`); every test file Q4's scan finds.
+- [ ] Task 3.1: Rewrite the tests to the new design: start, done and abort in `t/verb/plan/start.t`, `t/verb/plan/done.t`, `t/verb/plan/abort.t` with their lines in `lib/docs/verbs/plan.md`; the accessor in `t/core/paths.t` (`lib/docs/core/paths.md`); every test file Q4's scan finds.
 - [ ] Task 3.2: Update `MANUAL.md`: the execution invariants come from the kit at `start`; a project's own execution rules go in `.agents/PROJECT.MD`.
 - [ ] Task 3.3: Empty the protocol block of every `.plans/current/` plan not in `⚡ In Development` (§Migration), one plan commit.
 - [ ] Task 3.4: Run full test suite (`aapp test`) confirming zero regressions across lifecycle verbs.
@@ -131,16 +147,15 @@ When executing `aapp plan done <id>` (`lib/AAPP/Runner/Plan/Done.pm`):
 
 ### 📂 Target Files (Modifications & Additions)
 > **Rule for Execution Agent:** You are strictly confined to the files listed under `### 📂 Target Files`.
+- [ ] `NEW FILE` -> `templates/checklists/execution-scratch.md` -> The execution skeleton written into the scratch file at `start`.
 - [ ] `NEW FILE` -> `templates/checklists/execution-invariants.md` -> Canonical template for execution invariants, in the kit's template home.
 - [ ] `templates/documents/plan-template.md` -> Empty protocol block, markers and version kept; the trailing review comment removed.
 - [ ] `lib/AAPP/Runner/Init.pm` -> Add `scratch/` to `.plans/.gitignore`.
 - [ ] `lib/AAPP/Paths.pm` -> The scratchpad path accessor.
-- [ ] `lib/AAPP/Runner/Plan/Start.pm` -> Fills the invariants between the protocol markers at plan start.
+- [ ] `lib/AAPP/Runner/Plan/Start.pm` -> Writes the execution skeleton into the scratch file and fills the invariants between the protocol markers at plan start.
 - [ ] `lib/AAPP/Runner/Plan/Done.pm` -> Empties the protocol block before archiving to done/; removes the scratchpad.
 - [ ] `lib/AAPP/Runner/Plan/Abort.pm` -> Removes the scratchpad.
-- [ ] `lib/docs/verbs/start.md` -> Test lines of the fill.
-- [ ] `lib/docs/verbs/done.md` -> Test lines of the emptying and scratchpad removal.
-- [ ] `lib/docs/verbs/plan.md` -> Test line of the scratchpad removal at `abort`.
+- [ ] `lib/docs/verbs/plan.md` -> Test lines of the fill and the clearing at `start`, the emptying and scratchpad removal at `done`, the removal at `abort`.
 - [ ] `lib/docs/core/paths.md` -> Test line of the accessor.
 - [ ] `t/verb/plan/start.t` -> The fill.
 - [ ] `t/verb/plan/done.t` -> The emptying and scratchpad removal.
@@ -159,7 +174,7 @@ When executing `aapp plan done <id>` (`lib/AAPP/Runner/Plan/Done.pm`):
 * [x] **Question 1 (Location)**: `templates/checklists/execution-invariants.md` in the kit, read in place (group P-173 §2, P-182); a project's own rules in `.agents/PROJECT.MD`.
 * [x] **Question 2 (Upgrade Safety)**: no project copy, so nothing to overwrite or merge: a kit upgrade changes the standard invariants for every project; the project's rules in `PROJECT.MD` stay its own.
 * [x] **Question 3 (`.plans/scratch/` guard & gitignore)**: Decided with developer (2026-11-15): in `P-152` scope via `lib/AAPP/Runner/Init.pm` adding `scratch/` to `.plans/.gitignore` (`.plans/` is already always-allowed in `lib/AAPP/Hooks/WriteGuard.pm`, so `.githooks/blast-radius-guard` remains untouched).
-* [ ] **Question 4 (Test scan, before freeze)**: scan `t/` for every test reading the plan template, the protocol block, start's or done's plan text, or `.plans/.gitignore`; each file found goes into Target Files, so the rewrite (Task 3.1) never needs an amendment.
+* [ ] **Question 4 (Test inventory, before freeze)**: scan `t/` for every test reading the plan template, the protocol block, start's or done's plan text, the scratch file, or `.plans/.gitignore`, and record the result as a test inventory (new, altered, checked and unchanged; tests per task), each file in Target Files. The general rule is P-174's check 3; this is its run for this plan's own blast radius.
 
 ---
 
@@ -167,5 +182,7 @@ When executing `aapp plan done <id>` (`lib/AAPP/Runner/Plan/Done.pm`):
 * **2026-11-06:** Initial blueprint drafted per developer directive: JIT injection of execution invariants at `start` from `.agents/templates/execution-invariants.md`, non-destructive `*.new` drift handling, and automatic ADR stripping at `done`.
 * **2026-11-15:** Added Invariant #9 (`Execution Scratchpad` at `.plans/scratch/<plan-id>.md` for micro-task checklists and mid-execution notes/findings) to §2.1, scratchpad cleanup at `done` to §2.4/§3, and `lib/AAPP/Runner/Init.pm` (`scratch/` in `.plans/.gitignore`) to `Task 1.2` and Target Files (Q3 resolved).
 * **2026-11-15:** Protocol markers stay in the plan template (start fills, done empties); `.plans/current/` plans emptied on landing; scratchpad accessor and `abort` removal (§2.5); verb contracts and tests in targets; Q4 test scan before freeze; mini plans out.
+* **2026-11-22:** The execution skeleton at `start` (`templates/checklists/execution-scratch.md`); invariant 9: read on resume, update `Handoff State` before yielding, never cite the scratch file.
+* **2026-11-22:** The scratch file's two phases (§2.5: refine checklist until `start`, owned by P-174; cleared at `start`, removed at `done`/`abort`); contract lines in `lib/docs/verbs/plan.md`; Q4 as a test inventory.
 * **2026-11-22:** Aligned with the template home (P-182): the invariants in the kit's `templates/checklists/`, read through the resolver; no seeding, no `.new` drift; a project's rules in `.agents/PROJECT.MD`.
 * **2026-11-16:** Start's fill and done's emptying go through the protocol entry of P-163's `AAPP::Doc::Plan`; the template's trailing review comment removed.
