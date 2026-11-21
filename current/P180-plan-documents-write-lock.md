@@ -216,45 +216,47 @@ Every test this plan adds or changes, by file. `[new]` is written by this plan; 
 | `t/core/output_json.t` | its reference tables do not cover hook payloads |
 | the 81 uses of `plan_write` / `plan_change` / `plan_set` in 25 test files; the actions whose verbs roll back (`Start`, `Done`, `Abort`) | unchanged text; they run on the new operations through the helpers (Tasks 6.14–6.16) |
 
+**How tests are written:** with the task they belong to (`**Tests:**` on the task), not first and not at the end. Each test's contract line in `lib/docs/core/<file>.md` is written with it: the test engine runs nothing while a test lacks one. A phase is done when its tests and every earlier phase's tests pass. Phase 8 only checks that each test is there.
+
 ### Phase 0: Baseline
 - [ ] Task 0.1: Before the first code change (after #255–#258 landed, so their subprocesses are no longer in the figure): time `./aapp test strict quiet` three times and record the median, wall and cpu, in §6.
 
 ### Phase 1: The lock broker (`AAPP::LockBroker`)
-- [ ] Task 1.1: The module with core Perl only; the line format of §2.1, identity first (parse and render, one function each); one lookup function by identity prefix, used by every operation.
-- [ ] Task 1.2: The list guard (`<list>.guard` by `mkdir`), taken and removed around every read or change of a list.
-- [ ] Task 1.3: `lock`: identity by `stat` (inode 0 or `stat` failing → access denied), a free file recorded with a new random token, size and mtime (`Time::HiRes::stat`), PID and command.
-- [ ] Task 1.4: `lock` waiting: short growing steps, a waiting notice, timed out at `$wait` naming the holder's PID and command.
-- [ ] Task 1.5: `lock` re-entrant for a line of this process (`$$`): the existing token.
+- [ ] Task 1.1: The module with core Perl only; the line format of §2.1, identity first (parse and render, one function each); one lookup function by identity prefix, used by every operation. **Tests:** `t/core/lock_broker.t::test_lookup_by_identity_prefix`.
+- [ ] Task 1.2: The list guard (`<list>.guard` by `mkdir`), taken and removed around every read or change of a list. **Tests:** `t/core/lock_broker.t::test_list_guard_concurrent_changes`.
+- [ ] Task 1.3: `lock`: identity by `stat` (inode 0 or `stat` failing → access denied), a free file recorded with a new random token, size and mtime (`Time::HiRes::stat`), PID and command. **Tests:** `t/core/lock_broker.t::test_lock_grants_a_token`.
+- [ ] Task 1.4: `lock` waiting: short growing steps, a waiting notice, timed out at `$wait` naming the holder's PID and command. **Tests:** `t/core/lock_broker.t::test_lock_waits_then_times_out_naming_holder`.
+- [ ] Task 1.5: `lock` re-entrant for a line of this process (`$$`): the existing token. **Tests:** `t/core/lock_broker.t::test_lock_reentrant_in_process`.
 - [ ] Task 1.6: The holder's start time (`/proc/<pid>/stat`, else `ps -o lstart=`), recorded as `<started>` with `<acquired>` at `lock`.
-- [ ] Task 1.7: Staleness (§2.5): gone (`kill 0` fails, not `EPERM`), PID reused (start time differs), or older than the maximum age passed in; a stale line runs the caller's recovery code, goes, and the lock is granted.
-- [ ] Task 1.8: `check` (token, size, mtime), `stamp`, `status`, `refresh`, `release` by identity and token.
-- [ ] Task 1.9: Access denied when the list cannot be opened or guarded.
+- [ ] Task 1.7: Staleness (§2.5): gone (`kill 0` fails, not `EPERM`), PID reused (start time differs), or older than the maximum age passed in; a stale line runs the caller's recovery code, goes, and the lock is granted. **Tests:** `t/core/lock_broker.t::test_stale_dead_holder_recovered`, `t/core/lock_broker.t::test_stale_reused_pid_recovered`, `t/core/lock_broker.t::test_stale_max_age_recovered`, `t/core/lock_broker.t::test_live_holder_kept`.
+- [ ] Task 1.8: `check` (token, size, mtime), `stamp`, `status`, `refresh`, `release` by identity and token. **Tests:** `t/core/lock_broker.t::test_check_refuses_wrong_token_and_changed_state`, `t/core/lock_broker.t::test_release_by_identity_after_removal`, `t/core/lock_broker.t::test_refresh_resets_age`.
+- [ ] Task 1.9: Access denied when the list cannot be opened or guarded. **Tests:** `t/core/lock_broker.t::test_access_denied_no_inode_or_list`.
 
 ### Phase 2: One lock wait
 - [ ] Task 2.1: `DEFAULT_LOCK_WAIT` 60 and `LOCK_MAX_AGE` 3600 in `AAPP::Constants`; `MIN_INTEGRATE_WAIT`, `MAX_INTEGRATE_WAIT` removed.
-- [ ] Task 2.2: `AAPP::Paths::lock_wait` reads `aapp.lockWait` (a non-negative integer, else the default); `lock_acquire` takes it when no limit is given and names `aapp.lockWait` in its refusal.
+- [ ] Task 2.2: `AAPP::Paths::lock_wait` reads `aapp.lockWait` (a non-negative integer, else the default); `lock_acquire` takes it when no limit is given and names `aapp.lockWait` in its refusal. **Tests:** `t/core/paths.t::test_lock_wait_reads_config`, `t/core/paths.t::test_lock_refusal_names_lock_wait`.
 - [ ] Task 2.3: `AAPP::Plan::integrate_wait` removed; its callers (`AAPP::Plan`, `AAPP::Adoption`, `AAPP::MiniPlan`) and `AAPP::Rebase`'s stash lock use `lock_wait`.
-- [ ] Task 2.4: `lock_acquire` and `lock_held` count `EPERM` as alive.
+- [ ] Task 2.4: `lock_acquire` and `lock_held` count `EPERM` as alive. **Tests:** `t/core/paths.t::test_eperm_holder_alive`.
 
 ### Phase 3: Plan files keep their identity
-- [ ] Task 3.1: `AAPP::Doc::save` writes in place (open read-write, write, `truncate`, close); no temporary file.
-- [ ] Task 3.2: `AAPP::Doc::move` refuses a move across file systems (`EXDEV`), never copies.
+- [ ] Task 3.1: `AAPP::Doc::save` writes in place (open read-write, write, `truncate`, close); no temporary file. **Tests:** `t/core/doc.t::test_save_writes_in_place` (`test_save_renames_a_temporary_file` removed).
+- [ ] Task 3.2: `AAPP::Doc::move` refuses a move across file systems (`EXDEV`), never copies. **Tests:** `t/core/doc.t::test_move_keeps_inode`, `t/core/doc.t::test_move_across_filesystems_refused`.
 - [ ] Task 3.3: `AAPP::Runner::Release` moves plan files through `plan_move`, not `File::Copy::move`.
 
 ### Phase 4: The lease and the five operations (`AAPP::Plan`)
 - [ ] Task 4.1: The process's lease table (identity → token, snapshot) and the `plans` list path (`<git common dir>/aapp-locker/plans`).
-- [ ] Task 4.2: The recovery code passed to the broker: `git restore --staged --worktree` for a tracked file, removal for an untracked one (§2.5).
-- [ ] Task 4.3: `plan_edit` leases, checks, edits on a fresh read, saves, stamps.
+- [ ] Task 4.2: The recovery code passed to the broker: `git restore --staged --worktree` for a tracked file, removal for an untracked one (§2.5). **Tests:** `t/core/doc_plan.t::test_killed_holder_recovered_from_git`, `t/core/doc_plan.t::test_killed_create_recovered_by_unlink`.
+- [ ] Task 4.3: `plan_edit` leases, checks, edits on a fresh read, saves, stamps. **Tests:** `t/core/doc_plan.t::test_plan_edit_stale_precondition_writes_nothing`.
 - [ ] Task 4.4: `plan_create` (exclusive create, lease, write, stamp; the empty file removed when refused).
-- [ ] Task 4.5: `plan_move` on `AAPP::Doc::move`.
+- [ ] Task 4.5: `plan_move` on `AAPP::Doc::move`. **Tests:** `t/core/doc.t::test_hash_recorded_and_moved` (altered).
 - [ ] Task 4.6: `plan_remove`.
 - [ ] Task 4.7: `plan_restore` (snapshot back in place, or removal for a file that did not exist).
-- [ ] Task 4.8: `AAPP::Doc::save` refuses a file in `current/`, `done/` or `aborted/` of the plans root unless this process holds a lease on it.
-- [ ] Task 4.9: `END`: leases still held are restored to their snapshots and released.
+- [ ] Task 4.8: `AAPP::Doc::save` refuses a file in `current/`, `done/` or `aborted/` of the plans root unless this process holds a lease on it. **Tests:** `t/core/doc_plan.t::test_save_outside_lease_dies`, `t/core/doc.t::test_write_check_names_outside_writes` (altered), `t/core/doc.t::test_write_check_report_warns_once` (altered).
+- [ ] Task 4.9: `END`: leases still held are restored to their snapshots and released. **Tests:** `t/core/doc_plan.t::test_end_restores_and_releases`.
 
 ### Phase 5: The commit releases
-- [ ] Task 5.1: `plans_commit` checks the leases of its plan files; leases a file it does not hold (a hand edit); refuses after the wait for a file another command holds.
-- [ ] Task 5.2: `plans_commit` releases the committed files' own leases after the commit, never lent ones (§2.9); a refused commit keeps them.
+- [ ] Task 5.1: `plans_commit` checks the leases of its plan files; leases a file it does not hold (a hand edit); refuses after the wait for a file another command holds. **Tests:** `t/core/doc_plan.t::test_hand_edit_commit_waits_for_holder`, `t/core/doc_plan.t::test_foreign_write_inside_lease_refused`.
+- [ ] Task 5.2: `plans_commit` releases the committed files' own leases after the commit, never lent ones (§2.9); a refused commit keeps them. **Tests:** `t/core/doc_plan.t::test_two_writers_land_in_separate_commits`.
 
 ### Phase 6: Every writer through the five operations (§2.7)
 - [ ] Task 6.1: `AAPP::Config::plan_set_status` → `plan_edit`.
@@ -272,26 +274,26 @@ Every test this plan adds or changes, by file. `[new]` is written by this plan; 
 - [ ] Task 6.13: `AAPP::Runner::Plan::Start`, `AAPP::Runner::Plan::Done`, `AAPP::Runner::Plan::Abort` (rollbacks) → `plan_restore`.
 - [ ] Task 6.14: `AAPP::Tests::plan_write` → `plan_create` / `plan_edit`, `plan_change` and `plan_set` → `plan_edit`, each released at once after its write.
 - [ ] Task 6.15: `AAPP::Tests::plan_hand_edit` writes the bytes directly (no `Doc::save`, no lock).
-- [ ] Task 6.16: `AAPP::Tests::copy_fixture` skips `aapp-locker/`.
-- [ ] Task 6.17: A grep of `lib/` finds no other writer of a plan file (`->save()` on a plan document, `restore_file`, `unlink`, `rename`, `File::Copy` on `current/`, `done/`, `aborted/` paths); `restore_file` is removed if it has no caller left.
+- [ ] Task 6.16: `AAPP::Tests::copy_fixture` skips `aapp-locker/`. **Tests:** `t/core/test_engine.t::test_copy_fixture_skips_lock_lists`.
+- [ ] Task 6.17: A grep of `lib/` finds no other writer of a plan file (`->save()` on a plan document, `restore_file`, `unlink`, `rename`, `File::Copy` on `current/`, `done/`, `aborted/` paths); `restore_file` is removed if it has no caller left. Then the full suite once (`./aapp test strict quiet`): every verb now runs on the operations.
 
 ### Phase 7: Hooks (§2.9)
 - [ ] Task 7.1: The envelope records (domain, identity, token, path, size, mtime, lender) from the process's lease table: one render, one parse.
-- [ ] Task 7.2: `AAPP::HookDispatcher` adds `locks` to the hook payload and sets `AAPP_LOCK_LEASES` on the hook's process only, whenever the process holds leases.
-- [ ] Task 7.3: Before a hook call: `refresh` of every lease; the hook's timeout capped at `LOCK_MAX_AGE` minus a margin while leases are lent, with a notice when a configured timeout is lowered.
+- [ ] Task 7.2: `AAPP::HookDispatcher` adds `locks` to the hook payload and sets `AAPP_LOCK_LEASES` on the hook's process only, whenever the process holds leases. **Tests:** `t/core/hooks.t::test_hook_payload_carries_locks`, `t/core/hooks.t::test_envelope_not_in_verb_env`, `t/core/hooks.t::test_third_process_waits_during_hook`.
+- [ ] Task 7.3: Before a hook call: `refresh` of every lease; the hook's timeout capped at `LOCK_MAX_AGE` minus a margin while leases are lent, with a notice when a configured timeout is lowered. **Tests:** `t/core/hooks.t::test_hook_timeout_capped_while_lent`.
 - [ ] Task 7.4: At process start the lease table reads `AAPP_LOCK_LEASES` as lent records; `lock` first looks a file's identity up there.
-- [ ] Task 7.5: A lent lease: the token must be on the file's line and the lender alive, else refuse (lent lease ended), never a normal lock; writes stamp; the foreign-write test is skipped.
+- [ ] Task 7.5: A lent lease: the token must be on the file's line and the lender alive, else refuse (lent lease ended), never a normal lock; writes stamp; the foreign-write test is skipped. **Tests:** `t/core/hooks.t::test_hook_child_writes_lent_file`, `t/core/hooks.t::test_stale_envelope_refused`, `t/core/hooks.t::test_hook_direct_edit_then_aapp_accepted`.
 - [ ] Task 7.6: The child's `plans_commit` and `END` leave lent leases alone (no release, no restore).
-- [ ] Task 7.7: After the hook returns: every leased file read fresh, compared with the envelope (what the hook changed), stamped again as the verb's own.
+- [ ] Task 7.7: After the hook returns: every leased file read fresh, compared with the envelope (what the hook changed), stamped again as the verb's own. **Tests:** `t/core/hooks.t::test_verb_sees_hook_change`.
 
 ### Phase 8: Verification & Documentation
-- [ ] Task 8.1: `t/core/lock_broker.t`: the `[new]` tests of the inventory.
-- [ ] Task 8.2: `t/core/doc.t`: the `[new]` and `[altered]` tests of the inventory.
-- [ ] Task 8.3: `t/core/doc_plan.t`: the `[new]` tests of the inventory (operations and the lease end to end).
-- [ ] Task 8.4: `t/core/paths.t`: the `[new]` tests of the inventory.
-- [ ] Task 8.5: `t/core/test_engine.t`: `test_copy_fixture_skips_lock_lists`.
-- [ ] Task 8.6: `t/core/hooks.t`: the `[new]` tests of the inventory.
-- [ ] Task 8.7: Contract lines: `lib/docs/core/lock_broker.md` (new), `lib/docs/core/hooks.md`, `lib/docs/core/test_engine.md`, `lib/docs/core/doc.md`, `lib/docs/core/doc_plan.md`, `lib/docs/core/paths.md`.
+- [ ] Task 8.1: Checklist: every `t/core/lock_broker.t` test of the inventory exists and passes.
+- [ ] Task 8.2: Checklist: every `t/core/doc.t` test of the inventory, `[new]` and `[altered]`, exists and passes; `test_save_renames_a_temporary_file` is gone.
+- [ ] Task 8.3: Checklist: every `t/core/doc_plan.t` test of the inventory exists and passes.
+- [ ] Task 8.4: Checklist: every `t/core/paths.t` test of the inventory exists and passes.
+- [ ] Task 8.5: Checklist: `t/core/test_engine.t::test_copy_fixture_skips_lock_lists` exists and passes.
+- [ ] Task 8.6: Checklist: every `t/core/hooks.t` test of the inventory exists and passes.
+- [ ] Task 8.7: Checklist: every test above is named by its contract line (`lib/docs/core/lock_broker.md` (new), `lib/docs/core/hooks.md`, `lib/docs/core/test_engine.md`, `lib/docs/core/doc.md`, `lib/docs/core/doc_plan.md`, `lib/docs/core/paths.md`).
 - [ ] Task 8.8: `docs/reference/03-configuration-matrix.md` and `docs/reference/10-integration-and-rebase.md`: `aapp.lockWait` replaces `aapp.integrateWait`.
 - [ ] Task 8.9: `docs/reference/04-plugin-and-hook-engine.md`: the `locks` payload field, `AAPP_LOCK_LEASES`, lent leases, the timeout cap; `docs/reference/19-platform-verification.md`: the broker needs inodes; Windows unsupported for it.
 - [ ] Task 8.10: `ARCHITECTURE.md` (the broker, the lease, the five operations, in-place saves); `.agents/CODEMAP.md` (`AAPP::LockBroker`, the five operations, `lock_wait`).
@@ -370,6 +372,7 @@ Every test this plan adds or changes, by file. `[new]` is written by this plan; 
 *Tracks how the plan evolved across sessions.*
 * **2026-11-19:** Drafted from aborted P-178: the plans domain only; the ledger domains follow in P-166 (#251 with P-171).
 * **2026-11-20:** Redesigned: a standalone lock broker; a lease from first write to commit; in-place saves keep the inode; five write operations; one lock wait `aapp.lockWait`; Q2 (PID and start time, maximum age fallback) and Q3 (recovery from git) decided.
+* **2026-11-22:** Each test moved to the task it belongs to (`**Tests:**`); Phase 8 is the checklist.
 * **2026-11-21:** Test inventory (new, altered, unchanged); the save guard in `AAPP::Doc::save`; test helpers release at once, `plan_hand_edit` writes raw, `copy_fixture` skips `aapp-locker/`; baseline timing after #255–#258.
 * **2026-11-21:** Q1 decided: hooks get the leases lent through the envelope (§2.9, Phase 7); the kit's own subprocesses go in #255–#258.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
