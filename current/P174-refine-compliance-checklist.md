@@ -38,7 +38,7 @@ Member 2 of group `P-173` (*Agent Lifecycle Checklists*), after `P-152`.
 
 When drafting, refining, reviewing, or checking freeze-readiness of a plan, agents repeatedly miss project-wide rules (such as `PROJECT.MD`'s bare-token CLI rule and status-by-name rule), parent group `§2 Shared Decisions` (module layout, noun-level events, `Tests.pm` registration), or callers and tests affected by a clean break that are missing from `§4 Target Files`.
 
-**Goal:** Establish one canonical checklist in the kit, `templates/checklists/refine-checklist.md` (P-182's template home, read in place, never copied into a project), whose first check sends the agent to the project's own rules in `.agents/PROJECT.MD`, and wire `aapp-digest`, `aapp-review`, and `aapp-freeze` to run it on every refine, design review, and pre-freeze check (recording working grep/audit notes in `.plans/scratch/<plan-id>.md` when helpful).
+**Goal:** One canonical checklist in the kit, `templates/checklists/refine-checklist.md` (P-182's template home, read in place, never copied into a project), whose first check sends the agent to the project's own rules in `.agents/PROJECT.MD`. The kit writes it into the plan's scratch file (`.plans/scratch/<plan-id>.md`, P-152) at `aapp draft` and fresh again after every refine round, so every refining session, whatever it knows, runs the whole checklist; `aapp-digest`, `aapp-review` and `aapp-freeze` work through that file. What the checks find is written into the plan, where it survives the session.
 
 ---
 
@@ -50,6 +50,7 @@ Author `templates/checklists/refine-checklist.md` (universal and stack-agnostic 
 2. **Group `§2 Shared Decisions` compliance** (when `* **Group:**` is set): shared module/file layout, shared event/hook conventions, and test registration rules declared by the parent group.
 3. **`§4 Target Files` completeness & safety:**
    - Search the repository's source, tests, docs, and templates for every symbol, command, event, or file changed or removed (including sibling entrypoints, catalogs, and help/status hints) so all affected callers, contracts, and tests are in `§4`.
+   - Record the tests the change touches as a test inventory in the plan: new, altered, checked and unchanged, each test with the task it belongs to, each test file in `§4`.
    - State explicitly which sibling commands/paths stay vs. move.
    - Verify zero Guard Section 2 self-protected paths (Pair 5).
 4. **Internal consistency & concrete decisions:**
@@ -58,8 +59,19 @@ Author `templates/checklists/refine-checklist.md` (universal and stack-agnostic 
    - For group members: include `§3` tasks for any `P-<group>` `## Architecture & Codemap` updates, any `§2 Shared Decisions` conflicts (heading request or deviation), and any one-time migration of existing plans.
 5. **Clean break & gate readiness:** no unlisted fallbacks in `§2`, and every `§5` Open Question resolved before freeze.
 
-### 2.2 Skill Wiring
-- **`templates/skills/aapp-digest/SKILL.md`**, **`templates/skills/aapp-review/SKILL.md`** (Step 2), and **`templates/skills/aapp-freeze/SKILL.md`:** add one pointer step instructing the agent to read the refine checklist (how an agent reaches a template in the installed kit: §5 Question 1) and run it (using `.plans/scratch/<plan-id>.md` for working audit notes if needed) before committing refinements or freezing.
+The checklist ends with an `## Audit Notes` section: where the agent records grep hits and audit results (check 3's callers and tests) before they become `§4` lines and test inventory. Its closing line: *this file is local and rewritten after every refine round; never cite it in the plan, a commit message or `CHANGELOG.md`; write what matters into the plan.*
+
+### 2.2 The Checklist in the Scratch File
+The scratch file (path from P-152's accessor in `AAPP::Paths`; local, git-ignored) holds the refine checklist from draft until `start`:
+- **At `aapp draft`** (`lib/AAPP/Runner/Plan/Draft.pm`): written from `templates/checklists/refine-checklist.md` through `AAPP::Paths::template_path`, no exceptions. A draft that cannot write it refuses before its commit.
+- **After a refine round** (`lib/AAPP/Runner/Plan/Commit.pm`): an `aapp plan commit` of a plan in 🟣 Under Review or 📝 Refining that changed a design section (§1 Context, §2 Technical Blueprint, §3 Implementation Steps, §4 Blast Radius, §5 Open Questions, and a group plan's `## Architecture & Codemap`) rewrites it fresh once the commit landed: the round is recorded in the plan, and the next round runs the whole checklist again. A commit that only adds Change Log lines or touches the header is no round and leaves it.
+  - **The sections changed** come from the reader the design lock already uses (`locked_change`'s walk of `AAPP::Git::Index::diff_text` with `$doc->section_of_line`), turned into one function that both callers reuse: it returns the sections a commit changes; the lock asks it for a section outside ticks and Change Log lines, this plan asks it for a design section.
+  - **A missing file** (a plan drafted before this plan, or on another machine) is written by the plan's next `aapp plan commit` before `start`, round or not.
+- **Never after `start`:** from `start` the file is the execution note board (P-152, which clears it there); `plan commit` of a plan in development never writes it. Other plan edits (`rename`, `closes`, `block`, `join`, `amend`) never write it.
+- **Guides, not gates:** the kit writes the checklist; it does not check that it was worked through.
+
+### 2.3 Skill Wiring
+- **`templates/skills/aapp-digest/SKILL.md`**, **`templates/skills/aapp-review/SKILL.md`** (Step 2) and **`templates/skills/aapp-freeze/SKILL.md`:** one step: work through `.plans/scratch/<plan-id>.md` (the refine checklist, written by the kit) before committing a refinement, finishing a design review, or freezing; write what it finds into the plan.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
@@ -70,16 +82,19 @@ Author `templates/checklists/refine-checklist.md` (universal and stack-agnostic 
 ## 🔨 3. Implementation Steps & Execution Checklist
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Checklist Template & Seeding
-- [ ] Task 1.1: Author `templates/checklists/refine-checklist.md` (`NEW FILE`, universal/stack-agnostic) covering `PROJECT.MD`, group `§2 Shared Decisions`, `§4` search completeness + Pair 5, internal consistency, and clean-break/gate checks.
-- [ ] Task 1.2: The way an agent reads the checklist from the installed kit (§5 Question 1).
+### Phase 1: The Checklist and the Scratch File
+- [ ] Task 1.1: Author `templates/checklists/refine-checklist.md` (`NEW FILE`, universal/stack-agnostic; ending with `## Audit Notes` and the never-cite line, §2.1) covering `PROJECT.MD`, group `§2 Shared Decisions`, `§4` search completeness + Pair 5, internal consistency, and clean-break/gate checks.
+- [ ] Task 1.2: `aapp draft` writes the checklist into the scratch file (§2.2); a draft that cannot refuses before its commit. **Tests:** `t/verb/plan/draft.t::test_draft_writes_refine_checklist`, `t/verb/plan/draft.t::test_draft_refuses_without_checklist`.
+- [ ] Task 1.3: One function returning the sections a plan commit changes, from `locked_change`'s reader; `locked_change` reuses it. **Tests:** `t/verb/plan/commit.t` (the design-lock cases unchanged).
+- [ ] Task 1.4: `aapp plan commit` rewrites the checklist after a refine round, and writes a missing one before `start`; never in development. **Tests:** `t/verb/plan/commit.t::test_refine_round_rewrites_checklist`, `t/verb/plan/commit.t::test_change_log_commit_keeps_checklist`, `t/verb/plan/commit.t::test_missing_checklist_written`, `t/verb/plan/commit.t::test_commit_in_development_keeps_scratch`.
 
 ### Phase 2: Skill Wiring
-- [ ] Task 2.1: Point to the refine checklist (as §5 Question 1 decides) in `templates/skills/aapp-digest/SKILL.md`, `templates/skills/aapp-review/SKILL.md`, and `templates/skills/aapp-freeze/SKILL.md`.
+- [ ] Task 2.1: The step of §2.3 in `templates/skills/aapp-digest/SKILL.md`, `templates/skills/aapp-review/SKILL.md`, and `templates/skills/aapp-freeze/SKILL.md`.
 
 ### Phase 3: Verification
-- [ ] Task 3.1: Run `./aapp test strict quiet` and verify `CHANGELOG.md` updates.
-- [ ] Task 3.2: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 3.1: `lib/docs/verbs/plan.md`: the checklist at `draft` and after a refine round, with the test lines.
+- [ ] Task 3.2: Run `./aapp test strict quiet` and verify `CHANGELOG.md` updates.
+- [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -91,9 +106,14 @@ Author `templates/checklists/refine-checklist.md` (universal and stack-agnostic 
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
 - [ ] `NEW FILE` -> `templates/checklists/refine-checklist.md` -> Canonical refine, design-review, and pre-freeze compliance checklist, in the kit's template home.
-- [ ] `templates/skills/aapp-digest/SKILL.md` -> Point to the refine checklist during refinement.
-- [ ] `templates/skills/aapp-review/SKILL.md` -> Point to the refine checklist in Step 2 design review.
-- [ ] `templates/skills/aapp-freeze/SKILL.md` -> Point to the refine checklist before freeze.
+- [ ] `lib/AAPP/Runner/Plan/Draft.pm` -> Writes the checklist into the scratch file.
+- [ ] `lib/AAPP/Runner/Plan/Commit.pm` -> The sections a commit changes (one function); rewrites the checklist after a refine round.
+- [ ] `lib/docs/verbs/plan.md` -> Contract and test lines.
+- [ ] `t/verb/plan/draft.t` -> The checklist at draft.
+- [ ] `t/verb/plan/commit.t` -> The rewrite after a refine round.
+- [ ] `templates/skills/aapp-digest/SKILL.md` -> Work through the scratch file during refinement.
+- [ ] `templates/skills/aapp-review/SKILL.md` -> Work through the scratch file in Step 2 design review.
+- [ ] `templates/skills/aapp-freeze/SKILL.md` -> Work through the scratch file before freeze.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `templates/documents/plan-template.md` -> Owned by `P-152`.
@@ -101,7 +121,7 @@ Author `templates/checklists/refine-checklist.md` (universal and stack-agnostic 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Question 1 (reaching a template in the installed kit):** the checklist lives in the installed kit (P-182), at a machine-specific path no skill or tracked file may name (the portability rule). Options: (a) a bare token on an existing verb prints a kit checklist, for example `aapp plan checklist refine` (no new verb; the resolver finds it); (b) the skill carries the checklist's text itself (no lookup, but the checklist then lives in each skill that uses it); (c) `aapp help` prints the checklist's path for the agent to open.
+* [x] **Question 1 (reaching a template in the installed kit):** the kit writes the checklist into the plan's scratch file, a repository-relative path the skills name (§2.2); no lookup command. Decided 2026-11-22.
 
 ---
 
@@ -110,6 +130,8 @@ Author `templates/checklists/refine-checklist.md` (universal and stack-agnostic 
 * **2026-11-19:** Plan initialized from `pickup.md`.
 * **2026-11-19:** Refined blast radius and locked module boundaries.
 * **2026-11-22:** Aligned with the template home (P-182): the checklist in the kit's `templates/checklists/`, read in place; no seeding, no `.new` drift; project checks in `.agents/PROJECT.MD`; Q1 open (how an agent reaches a kit template).
+* **2026-11-22:** The checklist ends with `## Audit Notes` and the never-cite line.
+* **2026-11-22:** The checklist lives in the scratch file: written at draft, rewritten after each refine round (a plan commit changing a design section before `start`); skills work through it; Q1 decided.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
