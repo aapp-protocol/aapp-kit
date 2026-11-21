@@ -66,7 +66,7 @@ This plan modernizes the execution invariants lifecycle into a **Just-In-Time (J
    - Houses the canonical execution invariants prose, without markers (the plan's markers hold it).
    - Contains standard execution directives: Blast Radius Lock, Changelog Requirement, Attribution Trailer, Plan-Bound Commits, Mid-Execution Bugs, User Documentation Sync, Architecture Sync, Fail-Closed Invariant, and Execution Scratchpad:
      ```markdown
-     > 9. **Execution Scratchpad**: Use `.plans/scratch/<plan-id>.md` as the working note board during implementation: notes, findings and edge cases within this plan's scope. A finding outside it follows invariant 5 at once, never the scratchpad. When a `§3` task spans multiple files, sub-suites or multi-clause checks, break it down into concrete micro-tasks there before editing, tick each only after verifying it, and do not tick the `§3` task until every micro-task is complete. Read it first when resuming an in-development plan, and update its `Handoff State` (current task, last verification run, next step) before yielding or stopping. The scratchpad is local and removed when the plan completes: never cite it in the plan, a commit message or `CHANGELOG.md`; anything that must outlive it goes into the plan or a commit.
+     > 9. **Execution Scratchpad (Optional Helper)**: Use `.plans/scratch/<plan-id>.md` as a shared working board when a task benefits from it—jotting notes, edge cases, or breaking a large §3 task into micro-tasks to resume across sessions or delegate to subagents (tick the §3 task only once its micro-tasks are verified). Check it when resuming if non-empty. Out-of-scope findings still follow Invariant 5 at once, and anything that must last goes into the plan or a commit before done/abort removes the file.
      ```
 
 ### 2.2 The Template's Home and the Project's Rules
@@ -158,7 +158,7 @@ From the scan of `t/` (§5 Question 4): every test reading the plan template, th
 **How tests are written:** with the task they belong to (`**Tests:**` on the task); each test's contract line is written with it (the test engine runs nothing while a test lacks one). A phase is done when its tests and every earlier phase's tests pass.
 
 ### Phase 1: Templates & Wiring
-- [ ] Task 1.1: Author `templates/checklists/execution-invariants.md` (invariant 9 with the resume, handoff and never-cite rules; ending with the Project Rules item, §2.2), empty the protocol block of `templates/documents/plan-template.md` (markers and version kept) and remove its trailing review comment (§2.1).
+- [ ] Task 1.1: Author `templates/checklists/execution-invariants.md` (invariant 9 as an optional helper, §2.1; ending with the Project Rules item, §2.2), empty the protocol block of `templates/documents/plan-template.md` (markers and version kept) and remove its trailing review comment (§2.1).
 - [ ] Task 1.2: `lib/AAPP/Runner/Init.pm` adds `scratch/` to `.plans/.gitignore`. **Tests:** `t/core/install.t::test_init_plans_gitignore_lists_scratch`.
 - [ ] Task 1.3: The scratchpad path accessor in `lib/AAPP/Paths.pm` (§2.5). **Tests:** `t/core/paths.t::test_scratch_path`.
 
@@ -219,6 +219,7 @@ From the scan of `t/` (§5 Question 4): every test reading the plan template, th
 * **2026-11-06:** Initial blueprint drafted per developer directive: JIT injection of execution invariants at `start` from `.agents/templates/execution-invariants.md`, non-destructive `*.new` drift handling, and automatic ADR stripping at `done`.
 * **2026-11-15:** Added Invariant #9 (`Execution Scratchpad` at `.plans/scratch/<plan-id>.md` for micro-task checklists and mid-execution notes/findings) to §2.1, scratchpad cleanup at `done` to §2.4/§3, and `lib/AAPP/Runner/Init.pm` (`scratch/` in `.plans/.gitignore`) to `Task 1.2` and Target Files (Q3 resolved).
 * **2026-11-15:** Protocol markers stay in the plan template (start fills, done empties); `.plans/current/` plans emptied on landing; scratchpad accessor and `abort` removal (§2.5); verb contracts and tests in targets; Q4 test scan before freeze; mini plans out.
+* **2026-11-22:** Invariant 9 worded as an optional helper (notes, micro-tasks, resuming, subagents).
 * **2026-11-22:** Test inventory from the scan (Q4 closed): 11 new tests on the tasks; facts in `t/actions/E2.pm` and `E6.pm`.
 * **2026-11-22:** The execution skeleton at `start` (`templates/checklists/execution-scratch.md`); invariant 9: read on resume, update `Handoff State` before yielding, never cite the scratch file.
 * **2026-11-22:** The scratch file's two phases (§2.5: refine checklist until `start`, owned by P-174; cleared at `start`, removed at `done`/`abort`); contract lines in `lib/docs/verbs/plan.md`; Q4 as a test inventory.
