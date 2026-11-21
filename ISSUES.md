@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #262 | `Low` | `DOCS` | 2026-11-21 | `CONTRIBUTING.md` | CONTRIBUTING.md says two suites run before every commit but its table lists one command |  | 🟡 `Incubated` |  |
 | #261 | `Low` | `CLI` | 2026-11-21 | `lib/AAPP/Runner/Plan.pm` | plan rename changes the file name and links but leaves the plan's H1 title naming the old slug's title |  | 🟡 `Incubated` |  |
 | #260 | `Low` | `CLI` | 2026-11-21 | `lib/AAPP/Runner/Plan.pm` | plan rename refuses a long slug with its own generated commit subject over aapp.subjectMaxLen; the verb writes the subject, so it should fit it |  | 🟡 `Incubated` |  |
 | #259 | `Medium` | `TEST` | 2026-11-21 | `t/core/test_engine.t` | test_engine.t: three load tests (selection_runs_the_core_too, pools_checked_at_load, needs_checked_at_load) fail on develop; their load reports existing t/ files and t/verb/review.t as missing | [P-181](current/P181-kit-real-path-gates-test-own-code.md) | 🔵 `Planned` |  |
