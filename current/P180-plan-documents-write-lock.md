@@ -247,41 +247,41 @@ Every test this plan adds or changes, by file. `[new]` is written by this plan; 
 ### Phase 3: Plan files keep their identity
 - [x] Task 3.1: `AAPP::Doc::save` writes in place (open read-write, write, `truncate`, close); no temporary file. **Tests:** `t/core/doc.t::test_save_writes_in_place` (`test_save_renames_a_temporary_file` removed).
 - [x] Task 3.2: `AAPP::Doc::move` refuses a move across file systems (`EXDEV`), never copies. **Tests:** `t/core/doc.t::test_move_keeps_inode`, `t/core/doc.t::test_move_across_filesystems_refused`.
-- [ ] Task 3.3: `AAPP::Runner::Release` moves plan files through `plan_move`, not `File::Copy::move`.
+- [x] Task 3.3: `AAPP::Runner::Release` moves plan files through `plan_move`, not `File::Copy::move`.
 
 ### Phase 4: The lease and the five operations (`AAPP::Plan`)
-- [ ] Task 4.1: The process's lease table (identity → token, snapshot) and the `plans` list path (`<git common dir>/aapp-locker/plans`).
-- [ ] Task 4.2: The recovery code passed to the broker: `git restore --staged --worktree` for a tracked file, removal for an untracked one (§2.5). **Tests:** `t/core/doc_plan.t::test_killed_holder_recovered_from_git`, `t/core/doc_plan.t::test_killed_create_recovered_by_unlink`.
-- [ ] Task 4.3: `plan_edit` leases, checks, edits on a fresh read, saves, stamps. **Tests:** `t/core/doc_plan.t::test_plan_edit_stale_precondition_writes_nothing`.
-- [ ] Task 4.4: `plan_create` (exclusive create, lease, write, stamp; the empty file removed when refused).
-- [ ] Task 4.5: `plan_move` on `AAPP::Doc::move`. **Tests:** `t/core/doc.t::test_hash_recorded_and_moved` (altered).
-- [ ] Task 4.6: `plan_remove`.
-- [ ] Task 4.7: `plan_restore` (snapshot back in place, or removal for a file that did not exist).
-- [ ] Task 4.8: `AAPP::Doc::save` refuses a file in `current/`, `done/` or `aborted/` of the plans root unless this process holds a lease on it. **Tests:** `t/core/doc_plan.t::test_save_outside_lease_dies`, `t/core/doc.t::test_write_check_names_outside_writes` (altered), `t/core/doc.t::test_write_check_report_warns_once` (altered).
-- [ ] Task 4.9: `END`: leases still held whose owner is `$$` are restored to their snapshots and released; others are left alone. **Tests:** `t/core/doc_plan.t::test_end_restores_and_releases`, `t/core/doc_plan.t::test_forked_child_leaves_parent_leases`.
+- [x] Task 4.1: The process's lease table (identity → token, snapshot) and the `plans` list path (`<git common dir>/aapp-locker/plans`).
+- [x] Task 4.2: The recovery code passed to the broker: `git restore --staged --worktree` for a tracked file, removal for an untracked one (§2.5). **Tests:** `t/core/doc_plan.t::test_killed_holder_recovered_from_git`, `t/core/doc_plan.t::test_killed_create_recovered_by_unlink`.
+- [x] Task 4.3: `plan_edit` leases, checks, edits on a fresh read, saves, stamps. **Tests:** `t/core/doc_plan.t::test_plan_edit_stale_precondition_writes_nothing`.
+- [x] Task 4.4: `plan_create` (exclusive create, lease, write, stamp; the empty file removed when refused).
+- [x] Task 4.5: `plan_move` on `AAPP::Doc::move`. **Tests:** `t/core/doc.t::test_hash_recorded_and_moved` (altered).
+- [x] Task 4.6: `plan_remove`.
+- [x] Task 4.7: `plan_restore` (snapshot back in place, or removal for a file that did not exist).
+- [x] Task 4.8: `AAPP::Doc::save` refuses a file in `current/`, `done/` or `aborted/` of the plans root unless this process holds a lease on it. **Tests:** `t/core/doc_plan.t::test_save_outside_lease_dies`, `t/core/doc.t::test_write_check_names_outside_writes` (altered), `t/core/doc.t::test_write_check_report_warns_once` (altered).
+- [x] Task 4.9: `END`: leases still held whose owner is `$$` are restored to their snapshots and released; others are left alone. **Tests:** `t/core/doc_plan.t::test_end_restores_and_releases`, `t/core/doc_plan.t::test_forked_child_leaves_parent_leases`.
 
 ### Phase 5: The commit releases
-- [ ] Task 5.1: `plans_commit` checks the leases of its plan files; leases a file it does not hold (a hand edit); refuses after the wait for a file another command holds. **Tests:** `t/core/doc_plan.t::test_hand_edit_commit_waits_for_holder`, `t/core/doc_plan.t::test_foreign_write_inside_lease_refused`.
-- [ ] Task 5.2: `plans_commit` releases the committed files' own leases after the commit, never lent ones (§2.9); a refused commit keeps them. **Tests:** `t/core/doc_plan.t::test_two_writers_land_in_separate_commits`.
+- [x] Task 5.1: `plans_commit` checks the leases of its plan files; leases a file it does not hold (a hand edit); refuses after the wait for a file another command holds. **Tests:** `t/core/doc_plan.t::test_hand_edit_commit_waits_for_holder`, `t/core/doc_plan.t::test_foreign_write_inside_lease_refused`.
+- [x] Task 5.2: `plans_commit` releases the committed files' own leases after the commit, never lent ones (§2.9); a refused commit keeps them. **Tests:** `t/core/doc_plan.t::test_two_writers_land_in_separate_commits`.
 
 ### Phase 6: Every writer through the five operations (§2.7)
-- [ ] Task 6.1: `AAPP::Config::plan_set_status` → `plan_edit`.
-- [ ] Task 6.2: `AAPP::Review` (both saves) → `plan_edit`.
-- [ ] Task 6.3: `AAPP::Issue` (`Issue.pm:2685`) → `plan_edit`.
-- [ ] Task 6.4: `AAPP::Runner::Plan::Tdd` → `plan_edit`.
-- [ ] Task 6.5: `AAPP::Hooks::PostRewrite` → `plan_edit`.
-- [ ] Task 6.6: `AAPP::GroupDocs::group_docs_stamp` → `plan_edit`.
-- [ ] Task 6.7: `AAPP::Plan`: the amendments-ledger save (`Plan.pm:818`) → `plan_edit`; the draft render (`Plan.pm:458`) → `plan_create`; `drop_land_now` and the restore undo → `plan_remove`; the rollbacks (`Plan.pm:1743`, `Plan.pm:2956`) → `plan_restore`.
-- [ ] Task 6.8: `AAPP::Runner::Plan::Amend`: `_set_line` → `plan_edit`; `_rollback` → `plan_remove`; `decision`'s restores → `plan_restore`.
-- [ ] Task 6.9: `AAPP::Runner::Offline`: the create → `plan_create`; the rename → `plan_edit` + `plan_move`.
-- [ ] Task 6.10: `AAPP::MiniPlan`: the create → `plan_create`; both removals → `plan_remove`.
-- [ ] Task 6.11: `AAPP::Runner::Plan::Rename` and `AAPP::Runner::Plan::Abort` (the move) → `plan_move`.
-- [ ] Task 6.12: `AAPP::Runner::Plan::Draft`, `AAPP::Runner::Plan::Done`, `AAPP::Runner::Plan::Abort` (removals) → `plan_remove`.
-- [ ] Task 6.13: `AAPP::Runner::Plan::Start`, `AAPP::Runner::Plan::Done`, `AAPP::Runner::Plan::Abort` (rollbacks) → `plan_restore`.
-- [ ] Task 6.14: `AAPP::Tests::plan_write` → `plan_create` / `plan_edit`, `plan_change` and `plan_set` → `plan_edit`, each released at once after its write.
-- [ ] Task 6.15: `AAPP::Tests::plan_hand_edit` writes the bytes directly (no `Doc::save`, no lock).
-- [ ] Task 6.16: `AAPP::Tests::copy_fixture` skips `aapp-locker/`. **Tests:** `t/core/test_engine.t::test_copy_fixture_skips_lock_lists`.
-- [ ] Task 6.17: A grep of `lib/` finds no other writer of a plan file (`->save()` on a plan document, `restore_file`, `unlink`, `rename`, `File::Copy` on `current/`, `done/`, `aborted/` paths); `restore_file` is removed if it has no caller left. Then the full suite once (`./aapp test strict quiet`): every verb now runs on the operations.
+- [x] Task 6.1: `AAPP::Config::plan_set_status` → `plan_edit`.
+- [x] Task 6.2: `AAPP::Review` (both saves) → `plan_edit`.
+- [x] Task 6.3: `AAPP::Issue` (`Issue.pm:2685`) → `plan_edit`.
+- [x] Task 6.4: `AAPP::Runner::Plan::Tdd` → `plan_edit`.
+- [x] Task 6.5: `AAPP::Hooks::PostRewrite` → `plan_edit`.
+- [x] Task 6.6: `AAPP::GroupDocs::group_docs_stamp` → `plan_edit`.
+- [x] Task 6.7: `AAPP::Plan`: the amendments-ledger save (`Plan.pm:818`) → `plan_edit`; the draft render (`Plan.pm:458`) → `plan_create`; `drop_land_now` and the restore undo → `plan_remove`; the rollbacks (`Plan.pm:1743`, `Plan.pm:2956`) → `plan_restore`.
+- [x] Task 6.8: `AAPP::Runner::Plan::Amend`: `_set_line` → `plan_edit`; `_rollback` → `plan_remove`; `decision`'s restores → `plan_restore`.
+- [x] Task 6.9: `AAPP::Runner::Offline`: the create → `plan_create`; the rename → `plan_edit` + `plan_move`.
+- [x] Task 6.10: `AAPP::MiniPlan`: the create → `plan_create`; both removals → `plan_remove`.
+- [x] Task 6.11: `AAPP::Runner::Plan::Rename` and `AAPP::Runner::Plan::Abort` (the move) → `plan_move`.
+- [x] Task 6.12: `AAPP::Runner::Plan::Draft`, `AAPP::Runner::Plan::Done`, `AAPP::Runner::Plan::Abort` (removals) → `plan_remove`.
+- [x] Task 6.13: `AAPP::Runner::Plan::Start`, `AAPP::Runner::Plan::Done`, `AAPP::Runner::Plan::Abort` (rollbacks) → `plan_restore`.
+- [x] Task 6.14: `AAPP::Tests::plan_write` → `plan_create` / `plan_edit`, `plan_change` and `plan_set` → `plan_edit`, each released at once after its write.
+- [x] Task 6.15: `AAPP::Tests::plan_hand_edit` writes the bytes directly (no `Doc::save`, no lock).
+- [x] Task 6.16: `AAPP::Tests::copy_fixture` skips `aapp-locker/`. **Tests:** `t/core/test_engine.t::test_copy_fixture_skips_lock_lists`.
+- [x] Task 6.17: A grep of `lib/` finds no other writer of a plan file (`->save()` on a plan document, `restore_file`, `unlink`, `rename`, `File::Copy` on `current/`, `done/`, `aborted/` paths); `restore_file` is removed if it has no caller left. Then the full suite once (`./aapp test strict quiet`): every verb now runs on the operations.
 
 ### Phase 7: Hooks (§2.9)
 - [ ] Task 7.1: The envelope records (domain, identity, token, path, size, mtime, lender) from the process's lease table: one render, one parse.
