@@ -224,18 +224,18 @@ Every test this plan adds or changes, by file. `[new]` is written by this plan; 
 **How tests are written:** with the task they belong to (`**Tests:**` on the task), not first and not at the end. Each test's contract line in `lib/docs/core/<file>.md` is written with it: the test engine runs nothing while a test lacks one. A phase is done when its tests and every earlier phase's tests pass. Phase 8 only checks that each test is there.
 
 ### Phase 0: Baseline
-- [ ] Task 0.1: Before the first code change (after #255–#257 landed, so their subprocesses are no longer in the figure): time `./aapp test strict quiet` three times and record the median, wall and cpu, in §6.
+- [x] Task 0.1: Before the first code change (after #255–#257 landed, so their subprocesses are no longer in the figure): time `./aapp test strict quiet` three times and record the median, wall and cpu, in §6.
 
 ### Phase 1: The lock broker (`AAPP::LockBroker`)
-- [ ] Task 1.1: The module with core Perl only; the line format of §2.1, identity first (parse and render, one function each); one lookup function by identity prefix, used by every operation. **Tests:** `t/core/lock_broker.t::test_lookup_by_identity_prefix`.
-- [ ] Task 1.2: The list guard (`<list>.guard` by `mkdir`), taken and removed around every read or change of a list. **Tests:** `t/core/lock_broker.t::test_list_guard_concurrent_changes`.
-- [ ] Task 1.3: `lock`: identity by `stat` (inode 0 or `stat` failing → access denied), a free file recorded with a new random token, size and mtime (`Time::HiRes::stat`), PID and command. **Tests:** `t/core/lock_broker.t::test_lock_grants_a_token`.
-- [ ] Task 1.4: `lock` waiting: short growing steps, a waiting notice, timed out at `$wait` naming the holder's PID and command. **Tests:** `t/core/lock_broker.t::test_lock_waits_then_times_out_naming_holder`.
-- [ ] Task 1.5: `lock` re-entrant for a line of this process (`$$`): the existing token. **Tests:** `t/core/lock_broker.t::test_lock_reentrant_in_process`.
-- [ ] Task 1.6: The holder's start time (`/proc/<pid>/stat`, else `ps -o lstart=`), recorded as `<started>` with `<acquired>` at `lock`.
-- [ ] Task 1.7: Staleness (§2.5): gone (`kill 0` fails, not `EPERM`), PID reused (start time differs), or older than the maximum age passed in; a stale line runs the caller's recovery code, goes, and the lock is granted. **Tests:** `t/core/lock_broker.t::test_stale_dead_holder_recovered`, `t/core/lock_broker.t::test_stale_reused_pid_recovered`, `t/core/lock_broker.t::test_stale_max_age_recovered`, `t/core/lock_broker.t::test_live_holder_kept`.
-- [ ] Task 1.8: `check` (token, size, mtime), `stamp`, `status`, `refresh`, `release` by identity and token. **Tests:** `t/core/lock_broker.t::test_check_refuses_wrong_token_and_changed_state`, `t/core/lock_broker.t::test_release_by_identity_after_removal`, `t/core/lock_broker.t::test_refresh_resets_age`.
-- [ ] Task 1.9: Access denied when the list cannot be opened or guarded. **Tests:** `t/core/lock_broker.t::test_access_denied_no_inode_or_list`.
+- [x] Task 1.1: The module with core Perl only; the line format of §2.1, identity first (parse and render, one function each); one lookup function by identity prefix, used by every operation. **Tests:** `t/core/lock_broker.t::test_lookup_by_identity_prefix`.
+- [x] Task 1.2: The list guard (`<list>.guard` by `mkdir`), taken and removed around every read or change of a list. **Tests:** `t/core/lock_broker.t::test_list_guard_concurrent_changes`.
+- [x] Task 1.3: `lock`: identity by `stat` (inode 0 or `stat` failing → access denied), a free file recorded with a new random token, size and mtime (`Time::HiRes::stat`), PID and command. **Tests:** `t/core/lock_broker.t::test_lock_grants_a_token`.
+- [x] Task 1.4: `lock` waiting: short growing steps, a waiting notice, timed out at `$wait` naming the holder's PID and command. **Tests:** `t/core/lock_broker.t::test_lock_waits_then_times_out_naming_holder`.
+- [x] Task 1.5: `lock` re-entrant for a line of this process (`$$`): the existing token. **Tests:** `t/core/lock_broker.t::test_lock_reentrant_in_process`.
+- [x] Task 1.6: The holder's start time (`/proc/<pid>/stat`, else `ps -o lstart=`), recorded as `<started>` with `<acquired>` at `lock`.
+- [x] Task 1.7: Staleness (§2.5): gone (`kill 0` fails, not `EPERM`), PID reused (start time differs), or older than the maximum age passed in; a stale line runs the caller's recovery code, goes, and the lock is granted. **Tests:** `t/core/lock_broker.t::test_stale_dead_holder_recovered`, `t/core/lock_broker.t::test_stale_reused_pid_recovered`, `t/core/lock_broker.t::test_stale_max_age_recovered`, `t/core/lock_broker.t::test_live_holder_kept`.
+- [x] Task 1.8: `check` (token, size, mtime), `stamp`, `status`, `refresh`, `release` by identity and token. **Tests:** `t/core/lock_broker.t::test_check_refuses_wrong_token_and_changed_state`, `t/core/lock_broker.t::test_release_by_identity_after_removal`, `t/core/lock_broker.t::test_refresh_resets_age`.
+- [x] Task 1.9: Access denied when the list cannot be opened or guarded. **Tests:** `t/core/lock_broker.t::test_access_denied_no_inode_or_list`.
 
 ### Phase 2: One lock wait
 - [ ] Task 2.1: `DEFAULT_LOCK_WAIT` 60 and `LOCK_MAX_AGE` 3600 in `AAPP::Constants`; `MIN_INTEGRATE_WAIT`, `MAX_INTEGRATE_WAIT` removed.
@@ -379,6 +379,7 @@ Every test this plan adds or changes, by file. `[new]` is written by this plan; 
 * **2026-11-21:** Plan activated into ⚡ In Development via start.
 * **2026-11-21:** Plan locked and frozen into 🔷 Frozen via freeze.
 *Tracks how the plan evolved across sessions.*
+* **2026-11-21:** Baseline (Task 0.1), `./aapp test strict quiet` three times at `ce43c5ec`: 284.9 s / 278.5 s / 279.3 s wall, 682.4 s / 663.4 s / 669.2 s cpu; median 279.3 s wall, 669.2 s cpu.
 * **2026-11-19:** Drafted from aborted P-178: the plans domain only; the ledger domains follow in P-166 (#251 with P-171).
 * **2026-11-20:** Redesigned: a standalone lock broker; a lease from first write to commit; in-place saves keep the inode; five write operations; one lock wait `aapp.lockWait`; Q2 (PID and start time, maximum age fallback) and Q3 (recovery from git) decided.
 * **2026-11-22:** After P-179: `done`'s question under `manual` stays before any lease.
