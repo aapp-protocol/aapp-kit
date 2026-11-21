@@ -13,5 +13,4 @@
 ## 📋 Queued
 ### 🔺 Urgent
 ### Normal
-- [ ] #269 -> archive_ledger_add inserts under Shipped Releases (first separator) instead of appending to Current Unreleased Cycle (queued 2026-11-21)
 ### Low
