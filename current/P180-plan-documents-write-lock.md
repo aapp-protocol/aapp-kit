@@ -65,7 +65,8 @@ A gatekeeper and nothing else. It does not read or write the files it guards, an
   - `status($list, $file)` → free, or locked with PID and command.
   - `release($list, $identity, $token)` → removes the line of that identity when its token matches. It takes the identity (from the caller's lease table), not the file, so it works after the file was removed.
   - Every operation but `release` takes the file and reads its identity with one `stat`; `release` takes the identity itself.
-- **Re-entrant in one process:** `lock` on a file whose line names this process (`$$`) returns the existing token at once. Child processes: §5 Question 1.
+- **Re-entrant in one process:** `lock` on a file whose line names this process (`$$`) returns the existing token at once. A hook's child process gets the verb's leases through the envelope (§2.9).
+- **`refresh($list, $identity, $token)`** → sets the line's `<acquired>` to now (used at a hook hand-over, §2.9).
 
 ### 2.2 One lock wait (`aapp.lockWait`)
 - `DEFAULT_LOCK_WAIT` in `AAPP::Constants` becomes **60** seconds; `aapp.lockWait` sets it per project. One accessor (`AAPP::Paths::lock_wait`) reads it, and every lock of the kit uses it: the broker's waits, and the existing named locks of `AAPP::Paths::lock_acquire` (integration, stash, amend).
@@ -120,7 +121,24 @@ A write made by anything else (an editor, `sed`, git) changes the file's size or
 ### 2.8 Platforms
 The identity needs an inode. Where the file system gives none (Perl's `stat` returns inode 0, as on Windows), `lock` answers access denied. Windows is unsupported for the broker, listed on `docs/reference/19-platform-verification.md`; no path-based fallback.
 
-### 2.9 Not in this plan
+### 2.9 Hooks: the lease is lent, never released (the envelope)
+A hook handler is an adopter's program and runs as a child process (`AAPP::HookDispatcher::execute_with_watchdog`). It may take over the verb's work and may run `aapp` itself. Hooks run while the verb holds leases: `on-start` (`Start.pm:127`, `Plan.pm:1870`), `on-integrate` (`Plan.pm:2623`) and `on-refine` (`Plan.pm:1284`) after the verb's writes and before its commit; `pre-done` of a group after `group_done_prepare` wrote the group plan. The rule is therefore uniform, with no list of hooks: **whenever the process holds leases, every hook call carries them.**
+
+- **The verb keeps its locks** while the hook runs (it waits for the hook anyway). No third process can write or commit those files meanwhile, so the verb's uncommitted writes cannot ride along in another commit.
+- **Before the call:** the verb `refresh`es each lease (§2.5's maximum age then counts from the hand-over), and the dispatcher caps the hook's timeout at `LOCK_MAX_AGE` minus a margin while leases are lent, with a notice when it lowers a configured timeout, so a slow hook is never taken for an abandoned lease.
+- **The envelope**, one record per lease: `domain`, `identity`, `token`, `path`, `size`, `mtime`, `lender` (the verb's PID).
+  - **For the hook program:** a `locks` list in the JSON payload on its stdin, so it can make its own checks.
+  - **For an `aapp` the hook runs:** the same records in `AAPP_LOCK_LEASES`, set on the hook's process only, never in the verb's own environment, so nothing else the verb starts inherits it.
+- **In a child `aapp`, first at every `lock`: does the envelope list this file's identity?**
+  - **Yes:** a lent lease. The lent token must still be on the file's line in the list, and the lender alive; then the child writes with it, without waiting. When the line is gone or holds another token (the verb has committed and released), or the lender is dead, the child refuses, saying the lent lease ended; it never falls back to a normal lock (a leaked or stale envelope fails closed).
+  - **No:** a normal lock; that file is the child's own.
+  - So a child is a delegate for the files it was lent and the owner of any other: decided per file, from the envelope.
+- **Lent leases in the child:** each write `stamp`s the line; the foreign-write test (§2.6) is skipped, because while a lease is lent every change to its file is the hook's (a hook may edit the file directly and then run `aapp`). The child's `plans_commit` checks a lent token and commits, but releases only its own leases; at its exit (`END`) it restores and releases only its own. The verb owns the lent ones.
+- **When the hook returns:** the verb reads every leased file fresh (never a copy from before the hook), compares its size and mtime with the envelope to learn what the hook changed, `stamp`s it as its own again, and goes on: to its commit, or, when the hook refused, to its rollback (`plan_restore`) and release.
+- **A hook cannot outlive the verb:** the watchdog kills the hook's whole process group at its timeout, so nothing writes under a lease after the verb released it.
+- **The kit's own subprocesses** (`system(aapp …)` in group `done`, `issue hotfix … plan`, `issue abort`, the plugin `do` list) are not hooks: issues #255–#258 make them in-process calls and should land before this plan starts.
+
+### 2.10 Not in this plan
 - The ledgers (`ISSUES.md`, `000-issues-archive.md`, `issues_road_map.md`, `000-archive-ledger.md`, `000-aborted-ledger.md`, `plans_road_map.md`, `pickup.md`): group P-166 gives them one owner and the `ledgers` domain of this broker.
 - The existing named locks of `AAPP::Paths::lock_acquire` (integration, stash, `amend/<plan>`) stay; they only take the one wait (§2.2) and the `EPERM` fix.
 - The write-start / write-done state for readers (§2.3).
@@ -141,7 +159,7 @@ The identity needs an inode. Where the file system gives none (Perl's `stat` ret
 - [ ] Task 1.5: `lock` re-entrant for a line of this process (`$$`): the existing token.
 - [ ] Task 1.6: The holder's start time (`/proc/<pid>/stat`, else `ps -o lstart=`), recorded as `<started>` with `<acquired>` at `lock`.
 - [ ] Task 1.7: Staleness (§2.5): gone (`kill 0` fails, not `EPERM`), PID reused (start time differs), or older than the maximum age passed in; a stale line runs the caller's recovery code, goes, and the lock is granted.
-- [ ] Task 1.8: `check` (token, size, mtime), `stamp`, `status`, `release` by identity and token.
+- [ ] Task 1.8: `check` (token, size, mtime), `stamp`, `status`, `refresh`, `release` by identity and token.
 - [ ] Task 1.9: Access denied when the list cannot be opened or guarded.
 
 ### Phase 2: One lock wait
@@ -168,7 +186,7 @@ The identity needs an inode. Where the file system gives none (Perl's `stat` ret
 
 ### Phase 5: The commit releases
 - [ ] Task 5.1: `plans_commit` checks the leases of its plan files; leases a file it does not hold (a hand edit); refuses after the wait for a file another command holds.
-- [ ] Task 5.2: `plans_commit` releases the committed files' leases after the commit; a refused commit keeps them.
+- [ ] Task 5.2: `plans_commit` releases the committed files' own leases after the commit, never lent ones (§2.9); a refused commit keeps them.
 
 ### Phase 6: Every writer through the five operations (§2.7)
 - [ ] Task 6.1: `AAPP::Config::plan_set_status` → `plan_edit`.
@@ -187,18 +205,28 @@ The identity needs an inode. Where the file system gives none (Perl's `stat` ret
 - [ ] Task 6.14: `AAPP::Tests::plan_write` → `plan_create` / `plan_edit`.
 - [ ] Task 6.15: A grep of `lib/` finds no other writer of a plan file (`->save()` on a plan document, `restore_file`, `unlink`, `rename`, `File::Copy` on `current/`, `done/`, `aborted/` paths); `restore_file` is removed if it has no caller left.
 
-### Phase 7: Verification & Documentation
-- [ ] Task 7.1: `t/core/lock_broker.t`: a free file is granted a token; a second process waits and times out naming the holder; a released file is granted again; the same process gets its own token back; a dead holder's line, a line whose PID lives with another start time, and a line older than the maximum age are each recovered (the recovery code called) and granted; a live holder within the age is not; `check` refuses a wrong token and a changed size or mtime; `release` by identity after the file was removed, and refused with a wrong token; a lookup finds a file's line among many by its identity prefix; inode 0 or a missing file → access denied; two processes changing the list at once both land (the guard).
-- [ ] Task 7.2: `t/core/doc.t`: a save keeps the inode; a move keeps the inode; a move across file systems refuses (where the test can make one; otherwise the `EXDEV` path through a stub).
-- [ ] Task 7.3: `t/core/doc_plan.t`: `save` outside a lease dies; `plan_edit` with a stale precondition writes nothing.
-- [ ] Task 7.4: `t/core/paths.t`: `aapp.lockWait` read by `lock_wait`; `lock_acquire`'s refusal names it; an `EPERM` holder counts as alive.
-- [ ] Task 7.5: The lease end to end (`t/core/doc_plan.t`): two writers of one plan, the second waits for the first's commit and both land in separate commits; a hand edit committed with `aapp plan commit` while another command holds the file waits; a write after a hand edit inside the lease refuses; a command that dies after writing leaves the file as it was (`END`); a killed holder's tracked file is restored from git and its created file removed by the next locker.
-- [ ] Task 7.6: Contract lines: `lib/docs/core/lock_broker.md` (new), `lib/docs/core/doc.md`, `lib/docs/core/doc_plan.md`, `lib/docs/core/paths.md`.
-- [ ] Task 7.7: `docs/reference/03-configuration-matrix.md` and `docs/reference/10-integration-and-rebase.md`: `aapp.lockWait` replaces `aapp.integrateWait`.
-- [ ] Task 7.8: `docs/reference/19-platform-verification.md`: the broker needs inodes; Windows unsupported for it.
-- [ ] Task 7.9: `ARCHITECTURE.md` (the broker, the lease, the five operations, in-place saves); `.agents/CODEMAP.md` (`AAPP::LockBroker`, the five operations, `lock_wait`).
-- [ ] Task 7.10: `./aapp test strict quiet` passes.
-- [ ] Task 7.11: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 7: Hooks (§2.9)
+- [ ] Task 7.1: The envelope records (domain, identity, token, path, size, mtime, lender) from the process's lease table: one render, one parse.
+- [ ] Task 7.2: `AAPP::HookDispatcher` adds `locks` to the hook payload and sets `AAPP_LOCK_LEASES` on the hook's process only, whenever the process holds leases.
+- [ ] Task 7.3: Before a hook call: `refresh` of every lease; the hook's timeout capped at `LOCK_MAX_AGE` minus a margin while leases are lent, with a notice when a configured timeout is lowered.
+- [ ] Task 7.4: At process start the lease table reads `AAPP_LOCK_LEASES` as lent records; `lock` first looks a file's identity up there.
+- [ ] Task 7.5: A lent lease: the token must be on the file's line and the lender alive, else refuse (lent lease ended), never a normal lock; writes stamp; the foreign-write test is skipped.
+- [ ] Task 7.6: The child's `plans_commit` and `END` leave lent leases alone (no release, no restore).
+- [ ] Task 7.7: After the hook returns: every leased file read fresh, compared with the envelope (what the hook changed), stamped again as the verb's own.
+
+### Phase 8: Verification & Documentation
+- [ ] Task 8.1: `t/core/lock_broker.t`: a free file is granted a token; a second process waits and times out naming the holder; a released file is granted again; the same process gets its own token back; a dead holder's line, a line whose PID lives with another start time, and a line older than the maximum age are each recovered (the recovery code called) and granted; a live holder within the age is not; `check` refuses a wrong token and a changed size or mtime; `release` by identity after the file was removed, and refused with a wrong token; a lookup finds a file's line among many by its identity prefix; inode 0 or a missing file → access denied; two processes changing the list at once both land (the guard).
+- [ ] Task 8.2: `t/core/doc.t`: a save keeps the inode; a move keeps the inode; a move across file systems refuses (where the test can make one; otherwise the `EXDEV` path through a stub).
+- [ ] Task 8.3: `t/core/doc_plan.t`: `save` outside a lease dies; `plan_edit` with a stale precondition writes nothing.
+- [ ] Task 8.4: `t/core/paths.t`: `aapp.lockWait` read by `lock_wait`; `lock_acquire`'s refusal names it; an `EPERM` holder counts as alive.
+- [ ] Task 8.5: The lease end to end (`t/core/doc_plan.t`): two writers of one plan, the second waits for the first's commit and both land in separate commits; a hand edit committed with `aapp plan commit` while another command holds the file waits; a write after a hand edit inside the lease refuses; a command that dies after writing leaves the file as it was (`END`); a killed holder's tracked file is restored from git and its created file removed by the next locker.
+- [ ] Task 8.6: The envelope (`t/core/hooks.t`): a hook gets `locks` in its payload; an `aapp` run by the hook writes a lent file without waiting and leaves its lease held after its commit; a hook's direct edit followed by `aapp` is accepted; a third process waits while the hook runs; a stale envelope (released lease, dead lender) refuses; `AAPP_LOCK_LEASES` is not in the verb's own environment; after the hook the verb sees the hook's change and commits it; a long hook timeout is capped while leases are lent.
+- [ ] Task 8.7: Contract lines: `lib/docs/core/lock_broker.md` (new), `lib/docs/core/hooks.md`, `lib/docs/core/doc.md`, `lib/docs/core/doc_plan.md`, `lib/docs/core/paths.md`.
+- [ ] Task 8.8: `docs/reference/03-configuration-matrix.md` and `docs/reference/10-integration-and-rebase.md`: `aapp.lockWait` replaces `aapp.integrateWait`.
+- [ ] Task 8.9: `docs/reference/04-plugin-and-hook-engine.md`: the `locks` payload field, `AAPP_LOCK_LEASES`, lent leases, the timeout cap; `docs/reference/19-platform-verification.md`: the broker needs inodes; Windows unsupported for it.
+- [ ] Task 8.10: `ARCHITECTURE.md` (the broker, the lease, the five operations, in-place saves); `.agents/CODEMAP.md` (`AAPP::LockBroker`, the five operations, `lock_wait`).
+- [ ] Task 8.11: `./aapp test strict quiet` passes.
+- [ ] Task 8.12: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -224,6 +252,7 @@ The identity needs an inode. Where the file system gives none (Perl's `stat` ret
 - [ ] `lib/AAPP/Adoption.pm` -> `lock_wait`.
 - [ ] `lib/AAPP/Rebase.pm` -> `lock_wait`.
 - [ ] `lib/AAPP/Hooks/PostRewrite.pm` -> Save through `plan_edit`.
+- [ ] `lib/AAPP/HookDispatcher.pm` -> The envelope: `locks` in the payload, `AAPP_LOCK_LEASES`, the refresh and the timeout cap.
 - [ ] `lib/AAPP/Runner/Offline.pm` -> Create, edit and move through the operations.
 - [ ] `lib/AAPP/Runner/Release.pm` -> Moves through `plan_move`.
 - [ ] `lib/AAPP/Runner/Plan/Tdd.pm` -> Save through `plan_edit`.
@@ -240,6 +269,9 @@ The identity needs an inode. Where the file system gives none (Perl's `stat` ret
 - [ ] `t/core/doc.t` -> Inode cases.
 - [ ] `lib/docs/core/doc_plan.md` -> Lease and operation contract lines.
 - [ ] `t/core/doc_plan.t` -> Lease and operation cases.
+- [ ] `lib/docs/core/hooks.md` -> Envelope contract lines.
+- [ ] `t/core/hooks.t` -> Envelope cases.
+- [ ] `docs/reference/04-plugin-and-hook-engine.md` -> The `locks` payload field and `AAPP_LOCK_LEASES`.
 - [ ] `lib/docs/core/paths.md` -> `lock_wait` contract lines.
 - [ ] `t/core/paths.t` -> `lock_wait` and `EPERM` cases.
 - [ ] `docs/reference/03-configuration-matrix.md` -> `aapp.lockWait`.
@@ -256,7 +288,7 @@ The identity needs an inode. Where the file system gives none (Perl's `stat` ret
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1 (child processes):** a lease is re-entrant for its own process (`$$`); a child `aapp` process has another PID and would wait on its parent's lease until timed out. The kit's own code starts `aapp` as a subprocess in four places: `AAPP::HookDispatcher` (`HookDispatcher.pm:648`), group `done`'s docs commit (`Plan.pm:2142`, `aapp commit`), `aapp issue hotfix … plan` (`Hotfix.pm:212`, `aapp draft`), `aapp issue abort` (`Issue/Abort.pm:74`, `aapp plan abort`); hook handlers may call `aapp` too. Options: these become in-process calls (no subprocess in a standard task), or the parent hands its tokens to the child (for example `AAPP_LOCK_TOKENS`). Open until those places are reviewed.
+* [x] **Question 1 (child processes):** hooks get the verb's leases lent through the envelope (`locks` in the payload, `AAPP_LOCK_LEASES` for an `aapp` the hook runs), resolved per file against the live list, never released by the child; the verb keeps its locks during the hook and reads fresh after it (§2.9). The kit's own `aapp` subprocesses become in-process calls in #255–#258. Decided 2026-11-21.
 * [x] **Question 2 (a live PID that is no longer the holder, or a hung holder):** the holder is identified by PID and process start time; a generous maximum lease age (`LOCK_MAX_AGE`) is the fallback (§2.5). Decided 2026-11-20.
 * [x] **Question 3 (recovery of a dead holder's file):** from git: restored when tracked, removed when not (§2.5); recovery from the command's lifecycle in the log is later work, once the telemetry records it reliably. Decided 2026-11-20.
 
@@ -265,7 +297,8 @@ The identity needs an inode. Where the file system gives none (Perl's `stat` ret
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
 * **2026-11-19:** Drafted from aborted P-178: the plans domain only; the ledger domains follow in P-166 (#251 with P-171).
-* **2026-11-20:** Redesigned: a standalone lock broker; a lease from first write to commit; in-place saves keep the inode; five write operations; one lock wait `aapp.lockWait`; Q2 (PID and start time, maximum age fallback) and Q3 (recovery from git) decided; Q1 open.
+* **2026-11-20:** Redesigned: a standalone lock broker; a lease from first write to commit; in-place saves keep the inode; five write operations; one lock wait `aapp.lockWait`; Q2 (PID and start time, maximum age fallback) and Q3 (recovery from git) decided.
+* **2026-11-21:** Q1 decided: hooks get the leases lent through the envelope (§2.9, Phase 7); the kit's own subprocesses go in #255–#258.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
