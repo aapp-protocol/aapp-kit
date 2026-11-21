@@ -2,7 +2,7 @@
 * **Created:** 2026-11-21 | **Last Refined:** 2026-11-21
 * **Target Issue / Milestone:** #259
 * **Plan ID:** P-181
-* **Changelog:** Fixed: aapp resolves the aapp-kit link to the kit's real path, so a test run through it loads each test file once and messages name the clone in use; the done gate and the docs run tests as aapp test
+* **Changelog:** Fixed: aapp resolves the aapp-kit link to the kit's real path, so a test run through it loads each test file once; the hook docs say a gate runs the plan's own code in its worktree
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -36,8 +36,9 @@
 - `aapp` on PATH reaches the kit through the `aapp-kit` link (`aapp develop`), so the dispatcher exports `AAPP_BASE` as the link path.
 - `AAPP::Tests->new` takes that path as is. The runner loads the test files under it; tests that build their own harness load them again under `$KIT_ROOT` (the real path).
 - `require` keys `%INC` by the path string, so each file compiles twice: `t/actions/E*.pm` die (`register_action(A200): already registered`) and three `test_engine.t` tests fail (#259). Present since P-125.
-- It went unseen because the `pre-done` gate and the docs run tests as `./aapp test`, where the kit is the real path.
-- Goal: the kit path is resolved where it is found, so every consumer sees one spelling, the real one, and names the clone whose code runs; every test run in the gate and the docs goes through `aapp` on PATH, the route users take.
+- It went unseen because no test runs the kit through a link; the `pre-done` gate rightly runs `./aapp test` in the plan's worktree, where the kit is the real path.
+- Lesson: a test run checks the code of the checkout it runs in. Each clone tests itself with its own `./aapp`; `aapp` on PATH runs the linked clone, whatever the current folder. A gate does the same for an adopter: it runs the plan's own code in the plan's worktree.
+- Goal: the kit path is resolved where it is found, so every consumer sees one spelling, the real one, and names the clone whose code runs; a test covers the link route; the docs state which code a test run and a gate check.
 
 ---
 
@@ -48,10 +49,13 @@
   - Consequence: `pool_errors` (skipped while `kit ne $KIT_ROOT`) now runs on a run through the link too.
 - **Tests (failure first):**
   - `t/core/paths.t::test_kit_dir_resolves_link`: with no `AAPP_LIB` and `<data home>/aapp-kit` a link to a kit, `kit_dir` returns the kit's real path.
-  - `t/core/install.t::test_linked_kit_runs_as_real_path`: a kit linked as `<data home>/aapp-kit` and run through a link on PATH reports the kit's real path (the `aapp hooks` samples Location line).
-  - The three #259 tests in `test_engine.t` pass when run as `aapp test` through the link.
-- **Done gate:** `.agents/hooks/test-gate.sh` runs `aapp test strict quiet` and `aapp review check`, never `./aapp`; re-pinned with `aapp hook-hash .agents/hooks/test-gate.sh pre-done 900 gate`.
-- **Docs:** tests are run as `aapp test` after `./aapp develop` (an installed kit ships no `t/`). `./aapp` stays only for `./aapp develop` and `./aapp install`, which run before `aapp` is on PATH.
+  - `t/core/install.t::test_linked_kit_runs_as_real_path`: a kit linked as `<data home>/aapp-kit` and run through a link on PATH reports the kit's real path (the `aapp hooks` samples Location line), and its `aapp test file test_engine` passes.
+- **Kit's own gate:** `.agents/hooks/test-gate.sh` keeps `./aapp test strict quiet`: it runs in the plan's worktree and tests that worktree's code.
+- **Docs, kit clones:** a test run is `./aapp test` in the clone whose code it checks; `aapp` on PATH runs the linked clone. Stated where tests are run: `CONTRIBUTING.md`, `docs/guides/01-troubleshooting.md`, `docs/reference/19-platform-verification.md`. The TDD recipe drops `./aapp test` from its project runner examples (it runs the kit's suites, not a project's).
+- **Docs, adopter gates:** one rule in the hook reference, followed by the sample and recipe 02:
+  - `handler_path` is read from the checkout that runs the verb (for `done`, the main checkout), so a handler in the code branch runs that branch's copy, not the plan's. Gate handlers live in `.agents/hooks/` (shared by every checkout, pinned by SHA-256).
+  - A handler runs in the caller's folder; it `cd`s to the payload's `worktree` (the repository root when empty) before checking anything.
+  - Its command calls the project's tools from that checkout (`npm test`, `./gradlew test`, `./scripts/test.sh`), never a globally installed copy of them.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break`
@@ -68,18 +72,20 @@
 ### Phase 2: Fix
 - [ ] Task 2.1: `find_kit` in `aapp` returns the installed kit's real path.
 - [ ] Task 2.2: `AAPP::Paths::kit_dir` returns `<data home>/aapp-kit` as its real path.
-- [ ] Task 2.3: `aapp test file paths install test_engine` (PATH) is green, the three #259 tests included.
+- [ ] Task 2.3: `./aapp test file paths install test_engine` in the plan's worktree is green.
 
-### Phase 3: Gate and docs
-- [ ] Task 3.1: `.agents/hooks/test-gate.sh`: `TEST_CMD='aapp test strict quiet'`; the review check calls `aapp` (the `./aapp` preference goes); re-pin with `aapp hook-hash`.
-- [ ] Task 3.2: `CONTRIBUTING.md`: the commands table names `aapp test`.
-- [ ] Task 3.3: `docs/guides/01-troubleshooting.md`: `aapp test strict`.
-- [ ] Task 3.4: `docs/recipes/workflows/tdd-failure-assertions.md`: drop `./aapp test` from the project runner examples (it runs the kit's suites, not a project's).
-- [ ] Task 3.5: `docs/reference/19-platform-verification.md`: the Linux row names `aapp test`; step 1 runs `./aapp develop` then `aapp test`.
-- [ ] Task 3.6: `ARCHITECTURE.md` and `.agents/CODEMAP.md`: the dispatcher and `kit_dir` resolve the installed kit to its real path.
+### Phase 3: Docs
+- [ ] Task 3.1: `CONTRIBUTING.md`: the commands table says `./aapp test` runs the clone's own suites; `aapp` on PATH runs the linked clone.
+- [ ] Task 3.2: `docs/guides/01-troubleshooting.md`: `./aapp test strict` in the kit clone being checked.
+- [ ] Task 3.3: `docs/reference/19-platform-verification.md`: the Linux row and step 1 say the suites run in the clone with `./aapp test`.
+- [ ] Task 3.4: `docs/recipes/workflows/tdd-failure-assertions.md`: drop `./aapp test` from the project runner examples.
+- [ ] Task 3.5: `docs/reference/04-plugin-and-hook-engine.md`: §6 `handler_path` is read from the checkout running the verb; §7 the gate rule (handler in `.agents/hooks/`, `cd` to `worktree`, the project's own tools).
+- [ ] Task 3.6: `examples/hooks/test-gate.sh.sample`: the `TEST_CMD` comment names the project's own tools in the worktree, never a global install.
+- [ ] Task 3.7: `docs/recipes/plugins-and-hooks/02-custom-pre-gate-hooks.md`: the handler lives in `.agents/hooks/`, reads `worktree` and `cd`s there before its checks.
+- [ ] Task 3.8: `ARCHITECTURE.md` and `.agents/CODEMAP.md`: the dispatcher and `kit_dir` resolve the installed kit to its real path.
 
 ### Phase 4: Verification
-- [ ] Task 4.1: `aapp test strict` (PATH) green; `grep -rn '\./aapp test'` over the repo finds nothing.
+- [ ] Task 4.1: `./aapp test strict` in the plan's worktree is green.
 - [ ] Task 4.2: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
@@ -93,31 +99,36 @@
 - [ ] `lib/docs/core/paths.md` -> its contract line.
 - [ ] `t/core/install.t` -> `test_linked_kit_runs_as_real_path`.
 - [ ] `lib/docs/core/install.md` -> its contract line.
-- [ ] `.agents/hooks/test-gate.sh` -> gate runs `aapp`, never `./aapp`.
-- [ ] `CONTRIBUTING.md` -> `aapp test` in the commands table.
-- [ ] `docs/guides/01-troubleshooting.md` -> `aapp test strict`.
+- [ ] `CONTRIBUTING.md` -> `./aapp test` checks the clone's own code.
+- [ ] `docs/guides/01-troubleshooting.md` -> `./aapp test strict` in the clone.
+- [ ] `docs/reference/19-platform-verification.md` -> suites run in the clone.
 - [ ] `docs/recipes/workflows/tdd-failure-assertions.md` -> no kit runner among project runners.
-- [ ] `docs/reference/19-platform-verification.md` -> `aapp test` after `./aapp develop`.
+- [ ] `docs/reference/04-plugin-and-hook-engine.md` -> handler checkout and the gate rule.
+- [ ] `examples/hooks/test-gate.sh.sample` -> `TEST_CMD` comment.
+- [ ] `docs/recipes/plugins-and-hooks/02-custom-pre-gate-hooks.md` -> handler in `.agents/hooks/`, runs in `worktree`.
 - [ ] `ARCHITECTURE.md` -> the installed kit is resolved to its real path.
 - [ ] `.agents/CODEMAP.md` -> dispatcher and `kit_dir` resolve the installed kit to its real path.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Tests.pm` -> the engine keeps its kit as given.
 - [ ] `lib/AAPP/Runner/Develop.pm` -> links stay on `install_dir()`.
+- [ ] `.agents/hooks/test-gate.sh` -> the kit's gate already runs `./aapp` in the plan's worktree.
+- [ ] `lib/AAPP/HookDispatcher.pm` -> where handlers are read and run is documented, not changed.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
 * [x] **Q1 — where the path is resolved:** where it is found: `find_kit` in `aapp` and `AAPP::Paths::kit_dir` return the installed kit's real path; `AAPP::Tests` stays as is.
-* [x] **Q2 — the gate:** in this plan, last, so P-181's own `done` is the first to run the corrected gate.
-* [ ] **Q3 — testing a change in a second clone:** `aapp` on PATH runs the linked clone. Trying a change made in another clone needs `./aapp` there, or `./aapp develop` there (re-links the global `aapp`). Which is the documented way?
+* [x] **Q2 — the kit's gate:** keeps `./aapp test` in the plan's worktree; the link route is covered by `test_linked_kit_runs_as_real_path`.
+* [x] **Q3 — testing a change in a clone:** each clone tests itself with its own `./aapp`.
+* [x] **Q4 — adopter gate docs:** in this plan: the hook reference, the test-gate sample and recipe 02 state where a gate's handler is read, where it runs and which tools it calls.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
 * **2026-11-21:** Drafted from #259.
-* **2026-11-21:** Q1: resolve at `find_kit` and `kit_dir`; Q2: gate in this plan.
+* **2026-11-21:** Q1: resolve at `find_kit` and `kit_dir`. Q2/Q3: each clone tests itself with `./aapp`; the kit's gate stays. Q4: adopter gate docs in this plan.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
