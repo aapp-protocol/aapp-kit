@@ -51,6 +51,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Perl 5.26+ foundation modules (`AAPP::Constants`, `AAPP::Paths`, `AAPP::Config`, `AAPP::Logger`, `AAPP::Runner`) with declared return numbers, signal and crash handling, and an optional log file (`aapp.perlLogFile`) (P-127) (`P-127`)
 
 ### Fixed
+- issue abort aborts the issue's promoted plan through AAPP::Runner::Plan::Abort in-process (`#257`)
 - issue hotfix … plan drafts its plan through AAPP::Runner::Plan::Draft in-process (`#256`)
 - aapp resolves the aapp-kit link to the kit's real path, so a test run through it loads each test file once; the hook docs say a gate runs the plan's own code in its worktree (`P-181`)
 - group done commits its docs through AAPP::Runner::Commit in-process, paths resolved in the group worktree (`#255`)
