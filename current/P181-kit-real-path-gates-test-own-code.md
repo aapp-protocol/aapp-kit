@@ -126,6 +126,7 @@
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-21:** File renamed from P181-tests-load-once-through-kit-symlink.md to P181-kit-real-path-gates-test-own-code.md.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-21:** Drafted from #259.
 * **2026-11-21:** Q1: resolve at `find_kit` and `kit_dir`. Q2/Q3: each clone tests itself with `./aapp`; the kit's gate stays. Q4: adopter gate docs in this plan.
