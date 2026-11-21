@@ -2,6 +2,7 @@
 
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #255 | `Medium` | `CORE` | 2026-11-20 | 2026-11-21 | `42d3d3ed` | group done commits its docs through AAPP::Runner::Commit in-process, paths resolved in the group worktree |  |
 | #231 | `Low` | `BUG` | 2026-11-14 | 2026-11-20 | `a54f9f42` | Plan start now reuses Issue::issue_dev_branch and accepts remote-tracking main/master refs |  |
 | #254 | `Low` | `CORE` | 2026-11-20 | 2026-11-20 | `4537ac17` | write_active_buffer and plan active clear reuse release_buffer for the '.prev' save |  |
 | #232 | `Low` | `DOCS` | 2026-11-15 | 2026-11-20 | `43660c2` | Replaced 6 rewritten commit SHAs in v0.9.0 release ledgers with their landed commits |  |
