@@ -292,6 +292,14 @@ sub test_sample_issue_tracker_queue_events
     return 1;
 }
 
+sub test_do_words_keep_empty_quotes
+{
+    my ($self) = @_;
+    my $words = $self->perl_call( {}, 'AAPP::HookDispatcher', 'do_words', q{issue abort 7 reason "" note 'a b'} )->{ret};
+    $self->eq_or_die( join( '|', @{$words} ), 'issue|abort|7|reason||note|a b', 'an empty quoted word stays, a quoted phrase is one word' );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

@@ -580,6 +580,19 @@ sub aapp_command
     return 'aapp';
 }
 
+# Usage     : my @args = do_words('issue abort 7 reason ""')
+# Purpose   : A do line split into words without a shell; a quoted word, even empty, is one word.
+# Returns   : The words.
+sub do_words
+{
+    my ($line) = @_;
+    my @words;
+    while ( $line =~ /"([^"\\]*(?:\\.[^"\\]*)*)"|'([^'\\]*(?:\\.[^'\\]*)*)'|(\S+)/g ) {
+        push @words, $1 // $2 // $3;
+    }
+    return @words;
+}
+
 # Usage     : plugin_run_do($subject, $plugin_name, $do_file, $root)
 # Purpose   : Runs a step's `do` list (its result's do_file) after the word's own work; only
 #             commands listed for $subject in lib/plugin_do.tsv run. Removes the file.
@@ -635,8 +648,7 @@ sub plugin_run_do
         }
 
         # Tokenize line without shell injection
-        my @args = $line =~ /"([^"\\]*(?:\\.[^"\\]*)*)"|'([^'\\]*(?:\\.[^'\\]*)*)'|(\S+)/g;
-        @args = grep { defined $_ && $_ ne '' } @args;
+        my @args = do_words($line);
         if ( !@args ) {
             print STDERR "⛔ [Plugin] do: '$line' cannot be read as a command; skipped.\n";
             next;
