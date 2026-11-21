@@ -2,6 +2,7 @@
 
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #258 | `Medium` | `CORE` | 2026-11-20 | 2026-11-21 | `aborted` | Aborted: plugin do keeps the subprocess: commands a plugin asks for run isolated (own caches, locks, muted env, contained failure) |  |
 | #257 | `Medium` | `CORE` | 2026-11-20 | 2026-11-21 | `45ffc62b` | issue abort aborts the issue's promoted plan through AAPP::Runner::Plan::Abort in-process |  |
 | #256 | `Medium` | `CORE` | 2026-11-20 | 2026-11-21 | `f1b88dba` | issue hotfix … plan drafts its plan through AAPP::Runner::Plan::Draft in-process |  |
 | #259 | `Medium` | `TEST` | 2026-11-21 | 2026-11-21 | `93352512` | [P-181](P181-kit-real-path-gates-test-own-code.md) - Kit Real Path And Gates Test Their Own Code |  |

@@ -13,5 +13,4 @@
 ## 📋 Queued
 ### 🔺 Urgent
 ### Normal
-- [ ] #258 -> plugin do list runs each allowed command as an 'aapp' subprocess (system) instead of calling its runner in-process (queued 2026-11-20)
 ### Low
