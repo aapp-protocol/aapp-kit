@@ -13,6 +13,5 @@
 ## 📋 Queued
 ### 🔺 Urgent
 ### Normal
-- [ ] #264 -> plugin do drops an empty quoted argument (reason "") when it splits a do line into words (queued 2026-11-21)
 - [ ] #265 -> no test checks that every command in lib/plugin_do.tsv resolves to an AAPP::Runner module; a renamed verb breaks plugins silently (queued 2026-11-21)
 ### Low
