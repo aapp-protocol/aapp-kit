@@ -2,6 +2,7 @@
 
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #268 | `Medium` | `CLI` | 2026-11-21 | 2026-11-21 | `9fbf6b72` | [P-184](P184-close-fixes-in-kit-worktrees.md) - Close Fixes In Kit Worktrees |  |
 | #267 | `Low` | `HOOK` | 2026-11-21 | 2026-11-21 | `2c836db` | stale bash files removed from .githooks after the Perl port (githooks 2f74ae7a) |  |
 | #265 | `Low` | `TEST` | 2026-11-21 | 2026-11-21 | `2c836db0` | a test checks that each command in lib/plugin_do.tsv names an AAPP::Runner module |  |
 | #264 | `Low` | `HOOK` | 2026-11-21 | 2026-11-21 | `bc5c137e` | plugin do splits a do line through do_words, which keeps an empty quoted word |  |

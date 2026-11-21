@@ -5,10 +5,10 @@
 * **Changelog:** Fixed: an issue whose files are in a kit worktree closes against that worktree's branch, and a close without a commit leaves the archive's commit empty
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `2c836db0` (develop)
 * **Worktree:** .workspace/P184 (plan/P184-close-fixes-in-kit-worktrees)
-* **Commits:** `78417c38`
+* **Commits:** `9fbf6b72`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -117,6 +117,7 @@
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-21:** Plan implementation completed and archived to done/.
 * **2026-11-21:** Plan frozen and activated into ⚡ In Development via freeze-start.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-21:** Drafted from #268.
