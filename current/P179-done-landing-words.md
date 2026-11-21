@@ -149,6 +149,7 @@ First of the three: P-179, then P-180, then group P-173. All three change `lib/A
 
 ### Amendments
 - **R1** 2026-11-21 · P-179 · `t/verb/commit.t` · Two member done calls run under manual without a strategy and now refuse; they name no-integrate, as before they archived only — pending
+- **DEV-1** 2026-11-21 · `lib/AAPP/Plan.pm` · target is refused for a group and a member in ig_decide, not ig_preflight: ig_decide runs first, before group_done_prepare merges the parent in, so the refusal changes nothing
 
 ---
 
