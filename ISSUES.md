@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #264 | `Low` | `HOOK` | 2026-11-21 | `lib/AAPP/HookDispatcher.pm` | plugin do drops an empty quoted argument (reason "") when it splits a do line into words |  | 🟡 `Incubated` |  |
 | #263 | `Low` | `DOCS` | 2026-11-21 | `docs/recipes/plugins-and-hooks/02-custom-pre-gate-hooks.md` | recipe 02's compliance gate runs gitleaks protect --staged and counts untracked files at pre-done, where nothing is staged for the plan |  | 🟡 `Incubated` |  |
 | #262 | `Low` | `DOCS` | 2026-11-21 | `CONTRIBUTING.md` | CONTRIBUTING.md says two suites run before every commit but its table lists one command |  | 🟡 `Incubated` |  |
 | #261 | `Low` | `CLI` | 2026-11-21 | `lib/AAPP/Runner/Plan.pm` | plan rename changes the file name and links but leaves the plan's H1 title naming the old slug's title |  | 🟡 `Incubated` |  |
