@@ -5,8 +5,9 @@
 * **Changelog:** Fixed: aapp resolves the aapp-kit link to the kit's real path, so a test run through it loads each test file once; the hook docs say a gate runs the plan's own code in its worktree
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `42d3d3ed` (develop)
+* **Worktree:** .workspace/P181 (plan/P181-kit-real-path-gates-test-own-code)
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
@@ -126,6 +127,7 @@
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-21:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-11-21:** File renamed from P181-tests-load-once-through-kit-symlink.md to P181-kit-real-path-gates-test-own-code.md.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-21:** Drafted from #259.
