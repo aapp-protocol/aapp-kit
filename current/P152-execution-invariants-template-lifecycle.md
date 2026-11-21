@@ -65,7 +65,7 @@ This plan modernizes the execution invariants lifecycle into a **Just-In-Time (J
    - Newly scaffolded blueprints (`aapp draft <slug>`) start lean: Header metadata, an empty protocol block, Goal, Technical Blueprint, Tasks Checklist, Target Files, and Open Questions.
 2. **`templates/documents/group-template.md`**: its HTML comment (`A group plan writes no code. …`) becomes a visible italic paragraph; no comment left.
 3. **`templates/checklists/execution-invariants.md`**:
-   - Houses the canonical execution invariants prose, without markers (the plan's markers hold it), and without any HTML comment: plain Markdown that any parser renders in full.
+   - Houses the canonical execution invariants prose between the same protocol markers as the plan template (`<!-- AAPP-PROTOCOL:START v<version> -->` … `<!-- AAPP-PROTOCOL:END -->`), so the release hook versions it as it versions the plan template; no other HTML comment: plain Markdown that any parser renders in full.
    - Contains standard execution directives: Blast Radius Lock, Changelog Requirement, Attribution Trailer, Plan-Bound Commits, Mid-Execution Bugs, User Documentation Sync, Architecture Sync, Fail-Closed Invariant, and Execution Scratchpad:
      ```markdown
      > 9. **Execution Scratchpad (Optional Helper)**: Use `.plans/scratch/<plan-id>.md` as a shared working board when a task benefits from it—jotting notes, edge cases, or breaking a large §3 task into micro-tasks to resume across sessions or delegate to subagents (tick the §3 task only once its micro-tasks are verified). Check it when resuming if non-empty. Out-of-scope findings still follow Invariant 5 at once, and anything that must last goes into the plan or a commit before done/abort removes the file.
@@ -84,18 +84,25 @@ When executing `aapp plan start <id>` (`lib/AAPP/Runner/Plan/Start.pm`):
 1. The runner reads the invariants template:
    - `AAPP::Paths::template_path('checklists/execution-invariants.md')`, the one resolver (P-182); no other location, no fallback.
 2. If found, reads the template content and fills it in between the plan's protocol markers, replacing whatever is there (a plan drafted before this plan carries a full block: it is replaced, never doubled). The fill goes through the protocol entry of P-163's `AAPP::Doc::Plan` head block (its lines between the markers replaced, the markers kept); no marker regex of its own.
-3. A plan without the markers is refused, naming the missing block.
+3. **Never doubled.** The fill and the emptying are two methods of `AAPP::Doc::Plan` (`protocol_fill($text)`, `protocol_empty()`), the only code that writes between the markers:
+   - The plan must hold **exactly one** start marker and **one** end marker, the start before the end, in the head block's protocol entry. A missing, duplicated or out-of-order marker refuses before any change, naming which (a hand edit, a copy-paste or a merge can leave two blocks; filling one of them would leave the old invariants beside the new).
+   - Everything between the plan's two markers is replaced by the lines between the **template's** two markers, exactly: the template's markers are never injected, and the plan's own markers stay as they are, so a plan never holds a second marker pair from the fill. The template is checked the same way (exactly one marker pair) before its lines are taken. The first injected line is the invariants' version, written by the fill from the template's own start marker (the one the release hook bumps), for example `> **Execution Invariants** · protocol v1.0.0`: the plan's markers keep the plan template's version as drafted, and the invariants say which version they are. No version is maintained by hand. Filling an already filled block gives a byte-identical plan (a restart after `abort` and `restore`, or a retried `start`).
+   - The same check runs before `done` empties the block: a plan with a broken block is refused before archiving, naming the marker to fix.
 4. The plan file is committed with the filled invariants as it enters `⚡ In Development` in `.workspace/<id>`.
 5. Execution agents opening the plan in `.workspace/<id>` immediately see their required project rules.
 
-### 2.4 Archival in `aapp plan done`
+### 2.4 Upgrades
+- The invariants template is the kit's: `aapp install` replaces the installed `templates/` on every upgrade (P-182), so a project never merges anything. A project's own rules stay in `.agents/PROJECT.MD`.
+- A plan in development keeps the invariants its `start` filled in, with their version line, until `done` empties them; no upgrade step touches a plan's protocol block. The next `start` fills the new version.
+
+### 2.5 Archival in `aapp plan done`
 When executing `aapp plan done <id>` (`lib/AAPP/Runner/Plan/Done.pm`):
-1. Before committing the plan to `.plans/done/`, empties its protocol block: the lines between the markers go, the markers stay; through the same protocol entry of `AAPP::Doc::Plan` (P-163).
+1. Before committing the plan to `.plans/done/`, empties its protocol block through `protocol_empty()` (§2.3: one marker pair, else refused): the lines between the markers go, the markers stay.
 2. Writes the cleaned plan to `.plans/done/P<id>-<slug>.md`.
 3. The permanently committed ADR in `.plans/done/` is clean, concise, and contains zero execution noise.
 4. Deletes the plan's scratchpad if present.
 
-### 2.5 The Scratchpad
+### 2.6 The Scratchpad
 - Path: `.plans/scratch/<plan-id>.md`, from one accessor in `lib/AAPP/Paths.pm`; every caller (draft, plan commit, start, done, abort, the invariant text's examples) reuses it. Local and git-ignored (`scratch/` in `.plans/.gitignore`).
 - **One file, two phases, divided by `start`** (group P-173):
   | Moment | The scratch file | Owner |
@@ -134,6 +141,12 @@ From the scan of `t/` (§5 Question 4): every test reading the plan template, th
 | Test | Asserts | Facts from |
 | :--- | :--- | :--- |
 | `t/core/template_sync.t::test_templates_have_no_comments` [new] | no template under `documents/` or `checklists/` holds an HTML comment but the protocol markers | own fixture |
+| `t/core/doc_plan.t::test_protocol_fill_replaces_exactly` [new] | everything between the plan's markers becomes the lines between the template's markers; the template's markers are not injected, the plan's stay unchanged, one marker pair after the fill | own fixture |
+| `t/core/doc_plan.t::test_protocol_fill_writes_version_line` [new] | the first injected line carries the template marker's version; the plan's own marker version unchanged | own fixture |
+| `t/core/doc_plan.t::test_protocol_fill_is_idempotent` [new] | a second fill gives a byte-identical plan | own fixture |
+| `t/core/doc_plan.t::test_protocol_refuses_missing_duplicate_or_misordered_markers` [new] | each fault refuses, named, the plan unchanged | own fixture |
+| `t/core/doc_plan.t::test_protocol_empty_keeps_markers` [new] | the emptying leaves the two markers with nothing between | own fixture |
+| `t/verb/plan/done.t::test_done_refuses_broken_block` [new] | a plan with two blocks is refused before archiving, naming the marker | `E6.pm`: a new case |
 | `t/core/paths.t::test_scratch_path` [new] | the accessor gives `.plans/scratch/<plan-id>.md` | own fixture |
 | `t/core/install.t::test_init_plans_gitignore_lists_scratch` [new] | `aapp init` writes `scratch/` into `.plans/.gitignore`, and adds it on a rerun when missing | own fixture |
 | `t/verb/plan/start.t::test_start_fills_invariants` [new] | the started plan holds the kit's invariants between its markers, markers and version kept, ending with the Project Rules item | `E2.pm`: the started case's plan text (exists) |
@@ -161,17 +174,18 @@ From the scan of `t/` (§5 Question 4): every test reading the plan template, th
 **How tests are written:** with the task they belong to (`**Tests:**` on the task); each test's contract line is written with it (the test engine runs nothing while a test lacks one). A phase is done when its tests and every earlier phase's tests pass.
 
 ### Phase 1: Templates & Wiring
-- [ ] Task 1.1: Author `templates/checklists/execution-invariants.md` (invariant 9 as an optional helper, §2.1; ending with the Project Rules item, §2.2), empty the protocol block of `templates/documents/plan-template.md` (markers and version kept) and remove its trailing review comment (§2.1). No HTML comment in either template but the plan template's two protocol markers; the group template's comment becomes visible text. **Tests:** `t/core/template_sync.t::test_templates_have_no_comments` (every template under `templates/documents/` and `templates/checklists/` holds no `<!--` but the protocol markers).
+- [ ] Task 1.1: Author `templates/checklists/execution-invariants.md` between the protocol markers (invariant 9 as an optional helper, §2.1; ending with the Project Rules item, §2.2), empty the protocol block of `templates/documents/plan-template.md` (markers and version kept) and remove its trailing review comment (§2.1). No HTML comment in either template but the plan template's two protocol markers; the group template's comment becomes visible text. **Tests:** `t/core/template_sync.t::test_templates_have_no_comments` (every template under `templates/documents/` and `templates/checklists/` holds no `<!--` but the protocol markers).
 - [ ] Task 1.2: `lib/AAPP/Runner/Init.pm` adds `scratch/` to `.plans/.gitignore`. **Tests:** `t/core/install.t::test_init_plans_gitignore_lists_scratch`.
-- [ ] Task 1.3: The scratchpad path accessor in `lib/AAPP/Paths.pm` (§2.5). **Tests:** `t/core/paths.t::test_scratch_path`.
+- [ ] Task 1.3: The scratchpad path accessor in `lib/AAPP/Paths.pm` (§2.6). **Tests:** `t/core/paths.t::test_scratch_path`.
+- [ ] Task 1.4: `AAPP::Doc::Plan::protocol_fill` and `protocol_empty` (§2.3): exactly one marker pair in the plan and in the template, or a refusal naming the fault; only the template's inner lines are injected, headed by the version line from the template's start marker; the fill replaces exactly and is idempotent. **Tests:** `t/core/doc_plan.t::test_protocol_fill_writes_version_line`, `t/core/doc_plan.t::test_protocol_fill_replaces_exactly`, `t/core/doc_plan.t::test_protocol_fill_is_idempotent`, `t/core/doc_plan.t::test_protocol_refuses_missing_duplicate_or_misordered_markers`, `t/core/doc_plan.t::test_protocol_empty_keeps_markers`.
 
 ### Phase 2: Start, Done & Abort Lifecycle Wiring
-- [ ] Task 2.1: Author `templates/checklists/execution-scratch.md` (§2.5) and write it into the scratch file at `start`, replacing the refine checklist (it becomes the execution note board); fill the invariants between the protocol markers in `lib/AAPP/Runner/Plan/Start.pm`, reading `checklists/execution-invariants.md` through `AAPP::Paths::template_path`. **Tests:** `t/verb/plan/start.t::test_start_fills_invariants`, `::test_start_replaces_a_full_block`, `::test_start_refuses_plan_without_markers`, `::test_start_writes_execution_skeleton`, `::test_refused_start_keeps_scratch`; `t/verb/plan/freeze-start.t::test_freeze_start_fills_invariants`; their facts in `t/actions/E2.pm`.
-- [ ] Task 2.2: Empty the protocol block and remove the scratchpad in `lib/AAPP/Runner/Plan/Done.pm` prior to moving to `done/`. **Tests:** `t/verb/plan/done.t::test_done_empties_protocol_block`, `t/verb/plan/done.t::test_done_removes_scratch`; the scratch fact in `t/actions/E6.pm`.
+- [ ] Task 2.1: Author `templates/checklists/execution-scratch.md` (§2.6) and write it into the scratch file at `start`, replacing the refine checklist (it becomes the execution note board); fill the invariants between the protocol markers in `lib/AAPP/Runner/Plan/Start.pm`, reading `checklists/execution-invariants.md` through `AAPP::Paths::template_path`. **Tests:** `t/verb/plan/start.t::test_start_fills_invariants`, `::test_start_replaces_a_full_block`, `::test_start_refuses_plan_without_markers`, `::test_start_writes_execution_skeleton`, `::test_refused_start_keeps_scratch`; `t/verb/plan/freeze-start.t::test_freeze_start_fills_invariants`; their facts in `t/actions/E2.pm`.
+- [ ] Task 2.2: Empty the protocol block and remove the scratchpad in `lib/AAPP/Runner/Plan/Done.pm` prior to moving to `done/`. **Tests:** `t/verb/plan/done.t::test_done_refuses_broken_block`, `t/verb/plan/done.t::test_done_empties_protocol_block`, `t/verb/plan/done.t::test_done_removes_scratch`; the scratch fact in `t/actions/E6.pm`.
 - [ ] Task 2.3: Remove the scratchpad in `lib/AAPP/Runner/Plan/Abort.pm`. **Tests:** `t/verb/plan/abort.t::test_abort_removes_scratch`; the scratch fact in `t/actions/E6.pm`.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Checklist: every test of the inventory exists, passes and has its contract line (`lib/docs/verbs/plan.md`, `lib/docs/core/paths.md`, `lib/docs/core/install.md`).
+- [ ] Task 3.1: Checklist: every test of the inventory exists, passes and has its contract line (`lib/docs/verbs/plan.md`, `lib/docs/core/doc_plan.md`, `lib/docs/core/paths.md`, `lib/docs/core/install.md`, `lib/docs/core/template_sync.md`).
 - [ ] Task 3.2: Update `MANUAL.md`: the execution invariants come from the kit at `start`; a project's own execution rules go in `.agents/PROJECT.MD`.
 - [ ] Task 3.3: Empty the protocol block of every `.plans/current/` plan not in `⚡ In Development` (§Migration), one plan commit.
 - [ ] Task 3.4: Run full test suite (`aapp test`) confirming zero regressions across lifecycle verbs.
@@ -183,7 +197,7 @@ From the scan of `t/` (§5 Question 4): every test reading the plan template, th
 ### 📂 Target Files (Modifications & Additions)
 > **Rule for Execution Agent:** You are strictly confined to the files listed under `### 📂 Target Files`.
 - [ ] `NEW FILE` -> `templates/checklists/execution-scratch.md` -> The execution skeleton written into the scratch file at `start`.
-- [ ] `NEW FILE` -> `templates/checklists/execution-invariants.md` -> Canonical template for execution invariants, in the kit's template home.
+- [ ] `NEW FILE` -> `templates/checklists/execution-invariants.md` -> Canonical template for execution invariants, between the protocol markers, in the kit's template home.
 - [ ] `templates/documents/plan-template.md` -> Empty protocol block, markers and version kept; no other HTML comment.
 - [ ] `templates/documents/group-template.md` -> Its comment as visible text.
 - [ ] `t/core/template_sync.t` -> `test_templates_have_no_comments`.
@@ -198,12 +212,15 @@ From the scan of `t/` (§5 Question 4): every test reading the plan template, th
 - [ ] `t/verb/plan/start.t` -> The fill, the skeleton, the refusals.
 - [ ] `t/verb/plan/freeze-start.t` -> The fill and the skeleton at `freeze-start`.
 - [ ] `t/actions/E2.pm` -> Facts: the scratch file after start; a filled-block case; a markerless case; a refused start's scratch file.
-- [ ] `t/actions/E6.pm` -> Facts: the scratch file after `done` and `abort`.
+- [ ] `t/actions/E6.pm` -> Facts: the scratch file after `done` and `abort`; a `done` of a plan with two blocks.
 - [ ] `t/core/install.t` -> `scratch/` in `.plans/.gitignore`.
 - [ ] `lib/docs/core/install.md` -> Its contract line.
 - [ ] `t/verb/plan/done.t` -> The emptying and scratchpad removal.
 - [ ] `t/verb/plan/abort.t` -> The scratchpad removal.
 - [ ] `t/core/paths.t` -> The accessor.
+- [ ] `lib/AAPP/Doc/Plan.pm` -> `protocol_fill`, `protocol_empty` and the one-pair check.
+- [ ] `t/core/doc_plan.t` -> The fill, the emptying and the marker refusals.
+- [ ] `lib/docs/core/doc_plan.md` -> Their contract lines.
 - [ ] `MANUAL.md` -> Invariants from the kit; a project's execution rules in `.agents/PROJECT.MD`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
@@ -217,7 +234,7 @@ From the scan of `t/` (§5 Question 4): every test reading the plan template, th
 * [x] **Question 1 (Location)**: `templates/checklists/execution-invariants.md` in the kit, read in place (group P-173 §2, P-182); a project's own rules in `.agents/PROJECT.MD`.
 * [x] **Question 2 (Upgrade Safety)**: no project copy, so nothing to overwrite or merge: a kit upgrade changes the standard invariants for every project; the project's rules in `PROJECT.MD` stay its own.
 * [x] **Question 3 (`.plans/scratch/` guard & gitignore)**: Decided with developer (2026-11-15): in `P-152` scope via `lib/AAPP/Runner/Init.pm` adding `scratch/` to `.plans/.gitignore` (`.plans/` is already always-allowed in `lib/AAPP/Hooks/WriteGuard.pm`, so `.githooks/blast-radius-guard` remains untouched).
-* [x] **Question 4 (Test inventory, before freeze)**: scanned; recorded as the test inventory in §3 (12 new tests, none altered), each test file and the action files (`t/actions/E2.pm`, `t/actions/E6.pm`) in Target Files. Decided 2026-11-22.
+* [x] **Question 4 (Test inventory, before freeze)**: scanned; recorded as the test inventory in §3 (18 new tests, none altered), each test file and the action files (`t/actions/E2.pm`, `t/actions/E6.pm`) in Target Files. Decided 2026-11-22.
 
 ---
 
@@ -225,6 +242,9 @@ From the scan of `t/` (§5 Question 4): every test reading the plan template, th
 * **2026-11-06:** Initial blueprint drafted per developer directive: JIT injection of execution invariants at `start` from `.agents/templates/execution-invariants.md`, non-destructive `*.new` drift handling, and automatic ADR stripping at `done`.
 * **2026-11-15:** Added Invariant #9 (`Execution Scratchpad` at `.plans/scratch/<plan-id>.md` for micro-task checklists and mid-execution notes/findings) to §2.1, scratchpad cleanup at `done` to §2.4/§3, and `lib/AAPP/Runner/Init.pm` (`scratch/` in `.plans/.gitignore`) to `Task 1.2` and Target Files (Q3 resolved).
 * **2026-11-15:** Protocol markers stay in the plan template (start fills, done empties); `.plans/current/` plans emptied on landing; scratchpad accessor and `abort` removal (§2.5); verb contracts and tests in targets; Q4 test scan before freeze; mini plans out.
+* **2026-11-22:** The invariants' version line, from the template's start marker; the plan's markers keep the plan template's version; §2.4 Upgrades.
+* **2026-11-22:** The invariants template keeps the protocol markers (versioned by the release hook); the fill injects only the lines between them.
+* **2026-11-22:** Never doubled: `protocol_fill` / `protocol_empty` in `AAPP::Doc::Plan`, exactly one marker pair or a named refusal, an idempotent fill; the same check before `done`.
 * **2026-11-22:** No HTML comments in the templates but the protocol markers: the plan and group templates' notes dropped or made visible; the invariants and the skeleton plain Markdown.
 * **2026-11-22:** Invariant 9 worded as an optional helper (notes, micro-tasks, resuming, subagents).
 * **2026-11-22:** Test inventory from the scan (Q4 closed): 11 new tests on the tasks; facts in `t/actions/E2.pm` and `E6.pm`.
