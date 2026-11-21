@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #269 | `High` | `CORE` | 2026-11-21 | `lib/AAPP/Plan.pm` | archive_ledger_add inserts under Shipped Releases (first separator) instead of appending to Current Unreleased Cycle |  | 🟡 `Incubated` |  |
 | #266 | `Low` | `CORE` | 2026-11-21 | `lib/AAPP/Runner/Note.pm` | notes.rewriteRef names refs/notes/ai before the ref exists, so git warns 'notes ref refs/notes/ai is invalid' on every amend and rebase |  | 🟡 `Incubated` |  |
 | #263 | `Low` | `DOCS` | 2026-11-21 | `docs/recipes/plugins-and-hooks/02-custom-pre-gate-hooks.md` | recipe 02's compliance gate runs gitleaks protect --staged and counts untracked files at pre-done, where nothing is staged for the plan |  | 🟡 `Incubated` |  |
 | #262 | `Low` | `DOCS` | 2026-11-21 | `CONTRIBUTING.md` | CONTRIBUTING.md says two suites run before every commit but its table lists one command |  | 🟡 `Incubated` |  |
