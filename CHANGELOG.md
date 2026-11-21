@@ -51,6 +51,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Perl 5.26+ foundation modules (`AAPP::Constants`, `AAPP::Paths`, `AAPP::Config`, `AAPP::Logger`, `AAPP::Runner`) with declared return numbers, signal and crash handling, and an optional log file (`aapp.perlLogFile`) (P-127) (`P-127`)
 
 ### Fixed
+- a test checks that each command in lib/plugin_do.tsv names an AAPP::Runner module (`#265`)
 - plugin do splits a do line through do_words, which keeps an empty quoted word (`#264`)
 - issue abort aborts the issue's promoted plan through AAPP::Runner::Plan::Abort in-process (`#257`)
 - issue hotfix … plan drafts its plan through AAPP::Runner::Plan::Draft in-process (`#256`)

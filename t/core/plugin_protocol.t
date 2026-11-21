@@ -300,6 +300,18 @@ sub test_do_words_keep_empty_quotes
     return 1;
 }
 
+sub test_do_commands_resolve_to_runners
+{
+    my ($self) = @_;
+    my @cmds = map { ( split /\t/ )[1] } grep { !/^#/ && /\t/ } split( /\n/, AAPP::Tests::read_text("$self->{kit}/lib/plugin_do.tsv") );
+    $self->true_or_die( scalar(@cmds), 'the list names commands' );
+    foreach my $cmd (@cmds) {
+        my $module = join( '/', 'AAPP/Runner', map { join( '', map {ucfirst} split /-/ ) } split / /, $cmd );
+        $self->true_or_die( -f "$self->{kit}/lib/$module.pm", "'$cmd' names a runner ($module.pm)" );
+    }
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

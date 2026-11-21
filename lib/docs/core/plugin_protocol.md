@@ -14,3 +14,4 @@ Run: `aapp test plugin_protocol`
 - `t/core/plugin_protocol.t::test_envelope_carries_no_secret` -> the envelope and the plugin's environment carry the remote URL without its credentials, plus the `do` and list file paths
 - `t/core/plugin_protocol.t::test_sample_issue_tracker_queue_events` -> the sample tracker marks an issue queued on `issue.queue` and open again on `issue.unqueue`
 - `t/core/plugin_protocol.t::test_do_words_keep_empty_quotes` -> a `do` line is split into words without a shell: a quoted phrase is one word and an empty quoted word (`reason ""`) is kept
+- `t/core/plugin_protocol.t::test_do_commands_resolve_to_runners` -> every command in `lib/plugin_do.tsv` names an `AAPP::Runner` module (`issue close` -> `AAPP::Runner::Issue::Close`), so a renamed verb fails here
