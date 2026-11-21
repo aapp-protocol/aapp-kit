@@ -83,7 +83,7 @@ A gatekeeper and nothing else. It does not read or write the files it guards, an
 ### 2.4 The lease and the five write operations (`AAPP::Plan`)
 A command leases a plan file at its first write and keeps it until its plans commit. Every write of a plan file goes through one of five operations in `AAPP::Plan`; nothing else writes a plan file.
 
-- **The process's leases:** `AAPP::Plan` keeps a table of this process's leases (identity → token, with the file's text when the lease began, the snapshot).
+- **The process's leases:** `AAPP::Plan` keeps a table of this process's leases (identity → token, with the file's text when the lease began, the snapshot, and the owner: the PID that took it).
 - **`plan_edit($file, $code)`** (exists; gains the lease): lease the file (or reuse this process's token), `check`, read the plan fresh, hand the document to `$code`, save when `$code` returns true, `stamp`. `$code` re-checks any precondition it depends on against the fresh document and returns false (nothing written) when it no longer holds.
 - **`plan_create($file, $text)`:** create the file empty and exclusively (`sysopen` with `O_CREAT | O_EXCL`; an existing file refuses), lease it, write the text, `stamp`. When the lease is refused the empty file is removed. Its snapshot records that the file did not exist.
 - **`plan_move($from, $to)`:** lease, `check`, `AAPP::Doc::move` (rename; the identity and the lease go with the file), `stamp` (new folder).
@@ -96,7 +96,7 @@ A command leases a plan file at its first write and keeps it until its plans com
   - not leased (a hand edit committed with `aapp plan commit`): it leases the file first, so it waits while another command holds it, and commits the hand edit as found;
   - held by another command: wait, then refuse (timed out).
   After the commit it `release`s the leases of the committed files. A refused commit keeps them (the command's own rollback restores and releases).
-- **A command that ends without committing** (a refusal after writing, or a `die`): before the process exits (`END`), every lease it still holds is restored to its snapshot and released, so nothing of it is left for another command's commit.
+- **A command that ends without committing** (a refusal after writing, or a `die`): before the process exits (`END`), every lease it still holds and owns (owner `$$`) is restored to its snapshot and released (a forked child that exits normally, as the test helpers' children do, leaves its parent's leases alone), so nothing of it is left for another command's commit.
 
 ### 2.5 Stale leases
 A line is stale, and the next `lock` on its file recovers the file, removes the line and grants the lock, when:
@@ -184,6 +184,7 @@ Every test this plan adds or changes, by file. `[new]` is written by this plan; 
 | `t/core/doc_plan.t::test_hand_edit_commit_waits_for_holder` [new] | `aapp plan commit` of a hand edit waits while another command holds the file |
 | `t/core/doc_plan.t::test_foreign_write_inside_lease_refused` [new] | a write by anything else during the lease refuses the holder's next write |
 | `t/core/doc_plan.t::test_end_restores_and_releases` [new] | a command dying after its writes leaves the file as before and the list empty |
+| `t/core/doc_plan.t::test_forked_child_leaves_parent_leases` [new] | a forked child that exits normally leaves its parent's leases and files as they were |
 | `t/core/doc_plan.t::test_killed_holder_recovered_from_git` [new] | a killed holder's tracked file is restored from its last commit |
 | `t/core/doc_plan.t::test_killed_create_recovered_by_unlink` [new] | a killed holder's created (untracked) file is removed, not `git restore`d |
 | `t/core/paths.t::test_lock_wait_reads_config` [new] | `aapp.lockWait`, else 60 |
@@ -255,7 +256,7 @@ Every test this plan adds or changes, by file. `[new]` is written by this plan; 
 - [ ] Task 4.6: `plan_remove`.
 - [ ] Task 4.7: `plan_restore` (snapshot back in place, or removal for a file that did not exist).
 - [ ] Task 4.8: `AAPP::Doc::save` refuses a file in `current/`, `done/` or `aborted/` of the plans root unless this process holds a lease on it. **Tests:** `t/core/doc_plan.t::test_save_outside_lease_dies`, `t/core/doc.t::test_write_check_names_outside_writes` (altered), `t/core/doc.t::test_write_check_report_warns_once` (altered).
-- [ ] Task 4.9: `END`: leases still held are restored to their snapshots and released. **Tests:** `t/core/doc_plan.t::test_end_restores_and_releases`.
+- [ ] Task 4.9: `END`: leases still held whose owner is `$$` are restored to their snapshots and released; others are left alone. **Tests:** `t/core/doc_plan.t::test_end_restores_and_releases`, `t/core/doc_plan.t::test_forked_child_leaves_parent_leases`.
 
 ### Phase 5: The commit releases
 - [ ] Task 5.1: `plans_commit` checks the leases of its plan files; leases a file it does not hold (a hand edit); refuses after the wait for a file another command holds. **Tests:** `t/core/doc_plan.t::test_hand_edit_commit_waits_for_holder`, `t/core/doc_plan.t::test_foreign_write_inside_lease_refused`.
@@ -297,7 +298,7 @@ Every test this plan adds or changes, by file. `[new]` is written by this plan; 
 - [ ] Task 8.5: Checklist: `t/core/test_engine.t::test_copy_fixture_skips_lock_lists` exists and passes.
 - [ ] Task 8.6: Checklist: every `t/core/hooks.t` test of the inventory exists and passes.
 - [ ] Task 8.7: Checklist: every test above is named by its contract line (`lib/docs/core/lock_broker.md` (new), `lib/docs/core/hooks.md`, `lib/docs/core/test_engine.md`, `lib/docs/core/doc.md`, `lib/docs/core/doc_plan.md`, `lib/docs/core/paths.md`).
-- [ ] Task 8.8: `docs/reference/03-configuration-matrix.md` and `docs/reference/10-integration-and-rebase.md`: `aapp.lockWait` replaces `aapp.integrateWait`.
+- [ ] Task 8.8: `docs/reference/03-configuration-matrix.md`, `docs/reference/10-integration-and-rebase.md`, `CHEATSHEET.md` (the Integration row) and `ARCHITECTURE.md` (the integration lock paragraph): `aapp.lockWait` replaces `aapp.integrateWait`.
 - [ ] Task 8.9: `docs/reference/04-plugin-and-hook-engine.md`: the `locks` payload field, `AAPP_LOCK_LEASES`, lent leases, the timeout cap; `docs/reference/19-platform-verification.md`: the broker needs inodes; Windows unsupported for it.
 - [ ] Task 8.10: `ARCHITECTURE.md` (the broker, the lease, the five operations, in-place saves); `.agents/CODEMAP.md` (`AAPP::LockBroker`, the five operations, `lock_wait`).
 - [ ] Task 8.11: `./aapp test strict quiet` passes; timed three times as in Task 0.1, the median recorded in §6 next to the baseline.
@@ -314,9 +315,8 @@ Every test this plan adds or changes, by file. `[new]` is written by this plan; 
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
 - [ ] NEW FILE `lib/AAPP/LockBroker.pm` -> The lock broker (§2.1).
 - [ ] `lib/AAPP/Constants.pm` -> `DEFAULT_LOCK_WAIT` 60; the integrate limits removed.
-- [ ] `lib/AAPP/Paths.pm` -> `lock_wait`; `lock_acquire` names `aapp.lockWait`; `EPERM` alive.
-- [ ] `lib/AAPP/Doc.pm` -> In-place `save`; `move` by rename only.
-- [ ] `lib/AAPP/Doc/Plan.pm` -> `save` refuses outside a lease.
+- [ ] `lib/AAPP/Paths.pm` -> `lock_wait`, `lock_max_age`; `lock_acquire` names `aapp.lockWait`; `EPERM` alive.
+- [ ] `lib/AAPP/Doc.pm` -> In-place `save`; `save` refuses a plan file outside a lease; `move` by rename only.
 - [ ] `lib/AAPP/Plan.pm` -> The lease table and the five operations; its own writers; `integrate_wait` removed.
 - [ ] `lib/AAPP/CommitEngine.pm` -> The commit checks and releases leases.
 - [ ] `lib/AAPP/Config.pm` -> `plan_set_status` through `plan_edit`.
@@ -353,8 +353,9 @@ Every test this plan adds or changes, by file. `[new]` is written by this plan; 
 - [ ] `t/core/test_engine.t` -> `test_copy_fixture_skips_lock_lists`.
 - [ ] `docs/reference/03-configuration-matrix.md` -> `aapp.lockWait`.
 - [ ] `docs/reference/10-integration-and-rebase.md` -> `aapp.lockWait`.
+- [ ] `CHEATSHEET.md` -> `lockWait` replaces `integrateWait` in the Integration row.
 - [ ] `docs/reference/19-platform-verification.md` -> Windows unsupported for the broker.
-- [ ] `ARCHITECTURE.md` -> The broker, the lease, the operations.
+- [ ] `ARCHITECTURE.md` -> The broker, the lease, the operations; `aapp.lockWait` replaces `aapp.integrateWait`.
 - [ ] `.agents/CODEMAP.md` -> `AAPP::LockBroker`, the operations, `lock_wait`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
@@ -378,7 +379,7 @@ Every test this plan adds or changes, by file. `[new]` is written by this plan; 
 * **2026-11-22:** Each test moved to the task it belongs to (`**Tests:**`); Phase 8 is the checklist.
 * **2026-11-21:** Test inventory (new, altered, unchanged); the save guard in `AAPP::Doc::save`; test helpers release at once, `plan_hand_edit` writes raw, `copy_fixture` skips `aapp-locker/`; baseline timing after #255–#258.
 * **2026-11-21:** Q1 decided: hooks get the leases lent through the envelope (§2.9, Phase 7); the kit's own subprocesses go in #255–#258.
-* **2026-11-21:** Review: the plugin `do` list stays a subprocess (#258 aborted), after the step's commit; the issue lock keeps `aapp.issueFixWait` and every lock outlives it (`lock_max_age`, Task 2.5).
+* **2026-11-21:** Review: the plugin `do` list stays a subprocess (#258 aborted), after the step's commit; the issue lock keeps `aapp.issueFixWait` and every lock outlives it (`lock_max_age`, Task 2.5). Antigravity's findings taken: `CHEATSHEET.md` and the `ARCHITECTURE.md` integration line in Task 8.8; the save refusal is `Doc.pm`'s (`Doc/Plan.pm` leaves the targets); leases carry their owner PID and `END` handles only its own.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
