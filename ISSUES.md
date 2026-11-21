@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #268 | `Medium` | `CLI` | 2026-11-21 | `lib/AAPP/Runner/Issue/Close.pm` | issue close of a fix in a kit worktree (.githooks, .agents, .plans) refuses its sha as not on develop, and without sha records develop's tip; the branch should follow the worktree, and no sha should leave the commit empty |  | 🟡 `Incubated` |  |
 | #266 | `Low` | `CORE` | 2026-11-21 | `lib/AAPP/Runner/Note.pm` | notes.rewriteRef names refs/notes/ai before the ref exists, so git warns 'notes ref refs/notes/ai is invalid' on every amend and rebase |  | 🟡 `Incubated` |  |
 | #263 | `Low` | `DOCS` | 2026-11-21 | `docs/recipes/plugins-and-hooks/02-custom-pre-gate-hooks.md` | recipe 02's compliance gate runs gitleaks protect --staged and counts untracked files at pre-done, where nothing is staged for the plan |  | 🟡 `Incubated` |  |
 | #262 | `Low` | `DOCS` | 2026-11-21 | `CONTRIBUTING.md` | CONTRIBUTING.md says two suites run before every commit but its table lists one command |  | 🟡 `Incubated` |  |
