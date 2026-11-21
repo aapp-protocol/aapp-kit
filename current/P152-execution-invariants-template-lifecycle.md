@@ -125,18 +125,50 @@ When executing `aapp plan done <id>` (`lib/AAPP/Runner/Plan/Done.pm`):
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 
+### 🧪 Test inventory
+From the scan of `t/` (§5 Question 4): every test reading the plan template, the protocol block, start's or done's plan text, the scratch file, or `.plans/.gitignore`. `start.t`, `freeze-start.t`, `done.t` and `abort.t` read the snapshots of actions (`t/actions/E2.pm` for start, `t/actions/E6.pm` for done and abort), so their new checks need facts recorded there; `start_case` (`E2.pm`) already records the plan's text after a start.
+
+**New**
+| Test | Asserts | Facts from |
+| :--- | :--- | :--- |
+| `t/core/paths.t::test_scratch_path` [new] | the accessor gives `.plans/scratch/<plan-id>.md` | own fixture |
+| `t/core/install.t::test_init_plans_gitignore_lists_scratch` [new] | `aapp init` writes `scratch/` into `.plans/.gitignore`, and adds it on a rerun when missing | own fixture |
+| `t/verb/plan/start.t::test_start_fills_invariants` [new] | the started plan holds the kit's invariants between its markers, markers and version kept, ending with the Project Rules item | `E2.pm`: the started case's plan text (exists) |
+| `t/verb/plan/start.t::test_start_replaces_a_full_block` [new] | a plan drafted with a filled block gets it replaced, never doubled | `E2.pm`: a new case, a block written before the start |
+| `t/verb/plan/start.t::test_start_refuses_plan_without_markers` [new] | a plan without the markers is refused, naming the missing block; nothing changed | `E2.pm`: a new case |
+| `t/verb/plan/start.t::test_start_writes_execution_skeleton` [new] | after start the scratch file holds the execution skeleton (Handoff State, Micro-Tasks, Findings & Edge Cases), not the refine checklist | `E2.pm`: the scratch file's text after the start |
+| `t/verb/plan/start.t::test_refused_start_keeps_scratch` [new] | a refused start leaves the scratch file as it was | `E2.pm`: the scratch file before and after a refused start |
+| `t/verb/plan/freeze-start.t::test_freeze_start_fills_invariants` [new] | `freeze-start` fills the invariants and writes the skeleton as `start` does | `E2.pm` (A049): the plan's text (exists) and the scratch file's text |
+| `t/verb/plan/done.t::test_done_empties_protocol_block` [new] | the archived plan's markers stay with nothing between them | `E6.pm` (A106): `done_text` (exists) |
+| `t/verb/plan/done.t::test_done_removes_scratch` [new] | `done` removes the scratch file | `E6.pm`: whether the scratch file exists after `done` |
+| `t/verb/plan/abort.t::test_abort_removes_scratch` [new] | `abort` removes the scratch file | `E6.pm` (A120): whether the scratch file exists after `abort` |
+
+**Altered:** none. No existing test asserts the block's content or a plan's text that the fill or the emptying changes.
+
+**Checked, unchanged**
+| Test | Why it stays |
+| :--- | :--- |
+| `t/core/doc_plan.t` order checks (`test_order_check_rules`) | the markers stay; only what is between them changes |
+| `t/core/install.t` protocol-block tests, `t/core/template_sync.t` block tests | they concern `AGENTS.md` and `pickup.md`'s blocks, not the plan's |
+| `t/core/kit_release_hook.t` | the plan template keeps its versioned start marker |
+| `t/core/adoption.t` `.plans/.gitignore` tests | they check the `adoption.md` line, which stays |
+| `E2.pm` refused-start facts (`same`) | a refused start restores the plan as before |
+| `t/core/miniplan.t` | mini plans take no protocol block and no scratch file |
+
+**How tests are written:** with the task they belong to (`**Tests:**` on the task); each test's contract line is written with it (the test engine runs nothing while a test lacks one). A phase is done when its tests and every earlier phase's tests pass.
+
 ### Phase 1: Templates & Wiring
 - [ ] Task 1.1: Author `templates/checklists/execution-invariants.md` (invariant 9 with the resume, handoff and never-cite rules; ending with the Project Rules item, §2.2), empty the protocol block of `templates/documents/plan-template.md` (markers and version kept) and remove its trailing review comment (§2.1).
-- [ ] Task 1.2: `lib/AAPP/Runner/Init.pm` adds `scratch/` to `.plans/.gitignore`.
-- [ ] Task 1.3: The scratchpad path accessor in `lib/AAPP/Paths.pm` (§2.5).
+- [ ] Task 1.2: `lib/AAPP/Runner/Init.pm` adds `scratch/` to `.plans/.gitignore`. **Tests:** `t/core/install.t::test_init_plans_gitignore_lists_scratch`.
+- [ ] Task 1.3: The scratchpad path accessor in `lib/AAPP/Paths.pm` (§2.5). **Tests:** `t/core/paths.t::test_scratch_path`.
 
 ### Phase 2: Start, Done & Abort Lifecycle Wiring
-- [ ] Task 2.1: Author `templates/checklists/execution-scratch.md` (§2.5) and write it into the scratch file at `start`, replacing the refine checklist (it becomes the execution note board); fill the invariants between the protocol markers in `lib/AAPP/Runner/Plan/Start.pm`, reading `checklists/execution-invariants.md` through `AAPP::Paths::template_path`.
-- [ ] Task 2.2: Empty the protocol block and remove the scratchpad in `lib/AAPP/Runner/Plan/Done.pm` prior to moving to `done/`.
-- [ ] Task 2.3: Remove the scratchpad in `lib/AAPP/Runner/Plan/Abort.pm`.
+- [ ] Task 2.1: Author `templates/checklists/execution-scratch.md` (§2.5) and write it into the scratch file at `start`, replacing the refine checklist (it becomes the execution note board); fill the invariants between the protocol markers in `lib/AAPP/Runner/Plan/Start.pm`, reading `checklists/execution-invariants.md` through `AAPP::Paths::template_path`. **Tests:** `t/verb/plan/start.t::test_start_fills_invariants`, `::test_start_replaces_a_full_block`, `::test_start_refuses_plan_without_markers`, `::test_start_writes_execution_skeleton`, `::test_refused_start_keeps_scratch`; `t/verb/plan/freeze-start.t::test_freeze_start_fills_invariants`; their facts in `t/actions/E2.pm`.
+- [ ] Task 2.2: Empty the protocol block and remove the scratchpad in `lib/AAPP/Runner/Plan/Done.pm` prior to moving to `done/`. **Tests:** `t/verb/plan/done.t::test_done_empties_protocol_block`, `t/verb/plan/done.t::test_done_removes_scratch`; the scratch fact in `t/actions/E6.pm`.
+- [ ] Task 2.3: Remove the scratchpad in `lib/AAPP/Runner/Plan/Abort.pm`. **Tests:** `t/verb/plan/abort.t::test_abort_removes_scratch`; the scratch fact in `t/actions/E6.pm`.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Rewrite the tests to the new design: start, done and abort in `t/verb/plan/start.t`, `t/verb/plan/done.t`, `t/verb/plan/abort.t` with their lines in `lib/docs/verbs/plan.md`; the accessor in `t/core/paths.t` (`lib/docs/core/paths.md`); every test file Q4's scan finds.
+- [ ] Task 3.1: Checklist: every test of the inventory exists, passes and has its contract line (`lib/docs/verbs/plan.md`, `lib/docs/core/paths.md`, `lib/docs/core/install.md`).
 - [ ] Task 3.2: Update `MANUAL.md`: the execution invariants come from the kit at `start`; a project's own execution rules go in `.agents/PROJECT.MD`.
 - [ ] Task 3.3: Empty the protocol block of every `.plans/current/` plan not in `⚡ In Development` (§Migration), one plan commit.
 - [ ] Task 3.4: Run full test suite (`aapp test`) confirming zero regressions across lifecycle verbs.
@@ -157,7 +189,12 @@ When executing `aapp plan done <id>` (`lib/AAPP/Runner/Plan/Done.pm`):
 - [ ] `lib/AAPP/Runner/Plan/Abort.pm` -> Removes the scratchpad.
 - [ ] `lib/docs/verbs/plan.md` -> Test lines of the fill and the clearing at `start`, the emptying and scratchpad removal at `done`, the removal at `abort`.
 - [ ] `lib/docs/core/paths.md` -> Test line of the accessor.
-- [ ] `t/verb/plan/start.t` -> The fill.
+- [ ] `t/verb/plan/start.t` -> The fill, the skeleton, the refusals.
+- [ ] `t/verb/plan/freeze-start.t` -> The fill and the skeleton at `freeze-start`.
+- [ ] `t/actions/E2.pm` -> Facts: the scratch file after start; a filled-block case; a markerless case; a refused start's scratch file.
+- [ ] `t/actions/E6.pm` -> Facts: the scratch file after `done` and `abort`.
+- [ ] `t/core/install.t` -> `scratch/` in `.plans/.gitignore`.
+- [ ] `lib/docs/core/install.md` -> Its contract line.
 - [ ] `t/verb/plan/done.t` -> The emptying and scratchpad removal.
 - [ ] `t/verb/plan/abort.t` -> The scratchpad removal.
 - [ ] `t/core/paths.t` -> The accessor.
@@ -174,7 +211,7 @@ When executing `aapp plan done <id>` (`lib/AAPP/Runner/Plan/Done.pm`):
 * [x] **Question 1 (Location)**: `templates/checklists/execution-invariants.md` in the kit, read in place (group P-173 §2, P-182); a project's own rules in `.agents/PROJECT.MD`.
 * [x] **Question 2 (Upgrade Safety)**: no project copy, so nothing to overwrite or merge: a kit upgrade changes the standard invariants for every project; the project's rules in `PROJECT.MD` stay its own.
 * [x] **Question 3 (`.plans/scratch/` guard & gitignore)**: Decided with developer (2026-11-15): in `P-152` scope via `lib/AAPP/Runner/Init.pm` adding `scratch/` to `.plans/.gitignore` (`.plans/` is already always-allowed in `lib/AAPP/Hooks/WriteGuard.pm`, so `.githooks/blast-radius-guard` remains untouched).
-* [ ] **Question 4 (Test inventory, before freeze)**: scan `t/` for every test reading the plan template, the protocol block, start's or done's plan text, the scratch file, or `.plans/.gitignore`, and record the result as a test inventory (new, altered, checked and unchanged; tests per task), each file in Target Files. The general rule is P-174's check 3; this is its run for this plan's own blast radius.
+* [x] **Question 4 (Test inventory, before freeze)**: scanned; recorded as the test inventory in §3 (11 new tests, none altered), each test file and the action files (`t/actions/E2.pm`, `t/actions/E6.pm`) in Target Files. Decided 2026-11-22.
 
 ---
 
@@ -182,6 +219,7 @@ When executing `aapp plan done <id>` (`lib/AAPP/Runner/Plan/Done.pm`):
 * **2026-11-06:** Initial blueprint drafted per developer directive: JIT injection of execution invariants at `start` from `.agents/templates/execution-invariants.md`, non-destructive `*.new` drift handling, and automatic ADR stripping at `done`.
 * **2026-11-15:** Added Invariant #9 (`Execution Scratchpad` at `.plans/scratch/<plan-id>.md` for micro-task checklists and mid-execution notes/findings) to §2.1, scratchpad cleanup at `done` to §2.4/§3, and `lib/AAPP/Runner/Init.pm` (`scratch/` in `.plans/.gitignore`) to `Task 1.2` and Target Files (Q3 resolved).
 * **2026-11-15:** Protocol markers stay in the plan template (start fills, done empties); `.plans/current/` plans emptied on landing; scratchpad accessor and `abort` removal (§2.5); verb contracts and tests in targets; Q4 test scan before freeze; mini plans out.
+* **2026-11-22:** Test inventory from the scan (Q4 closed): 11 new tests on the tasks; facts in `t/actions/E2.pm` and `E6.pm`.
 * **2026-11-22:** The execution skeleton at `start` (`templates/checklists/execution-scratch.md`); invariant 9: read on resume, update `Handoff State` before yielding, never cite the scratch file.
 * **2026-11-22:** The scratch file's two phases (§2.5: refine checklist until `start`, owned by P-174; cleared at `start`, removed at `done`/`abort`); contract lines in `lib/docs/verbs/plan.md`; Q4 as a test inventory.
 * **2026-11-22:** Aligned with the template home (P-182): the invariants in the kit's `templates/checklists/`, read through the resolver; no seeding, no `.new` drift; a project's rules in `.agents/PROJECT.MD`.
