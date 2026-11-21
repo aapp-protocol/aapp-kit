@@ -1,4 +1,4 @@
-# 🗺️ Plan P-179: Remove Integrate Target
+# 🗺️ Plan P-179: Done Landing Words
 * **Created:** 2026-11-19 | **Last Refined:** 2026-11-22
 * **Target Issue / Milestone:** #245
 * **Plan ID:** P-179
