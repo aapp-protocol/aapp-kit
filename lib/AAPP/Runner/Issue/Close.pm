@@ -12,7 +12,6 @@ use AAPP::MiniPlan ();
 use AAPP::Paths    ();
 use AAPP::Rebase ();
 use AAPP::State  ();
-use AAPP::Git::Refs    ();
 use AAPP::Git::History ();
 
 our $USAGE = 'aapp issue close <id> [sha <sha>] [summary "<text>"]';
@@ -58,7 +57,7 @@ sub run
             return RETURN_FAIL;
         }
         AAPP::Logger::print_msg( 'INFO', "#$n is already archived; re-notifying the aapp-issue-tracker plugin only." );
-        return AAPP::Issue::issue_notify_close( $n, $sha eq '' ? _head('HEAD') : $sha, $summary, undef, undef );
+        return AAPP::Issue::issue_notify_close( $n, $sha, $summary, undef, undef );
     }
     my $mp = "$plans/" . AAPP::MiniPlan::mini( 'issue', $n )->{file_rel};
     $mp = undef if !-f $mp;
@@ -66,7 +65,7 @@ sub run
     # Closing follows the code: the commit must be in the issue's branch.
     my ( $branch, $gone ) = AAPP::Issue::issue_branch_state($n);
     my $asked = '';
-    if ( !defined $mp && ( ( AAPP::State::ledger_cell( $n, 'branch' ) // '' ) eq '' || $gone ne '' ) ) {
+    if ( !defined $mp && ( ( AAPP::State::ledger_cell( $n, 'branch' ) // '' ) eq '' || $gone ne '' ) && !defined AAPP::Issue::issue_kit_branch($n) ) {
         my $rc;
         ( $rc, $asked ) = AAPP::Issue::issue_ask_branch( $n, AAPP::Issue::location_paths( AAPP::State::ledger_row($n) ) );
         if ( $rc != RETURN_OK ) {
@@ -113,23 +112,18 @@ sub run
         }
         @fixed = AAPP::State::plan_target_paths($mp);
     }
-    if ( $sha eq '' ) {
-        $sha = _head( $bref // 'HEAD' );
-        if ( $sha eq '' ) {
-            return RETURN_ERROR;
-        }
-    }
+    # No commit given and no fix: an issue closed for any reason; no commit is recorded.
     if ( AAPP::Issue::issue_clear_gone_branch( $n, $branch, $gone ) != RETURN_OK
         || ( $asked ne '' && AAPP::Issue::ledger_set_cell( $n, 'branch', AAPP::Issue::issue_branch_cell($asked) ) != RETURN_OK ) ) {
         return RETURN_ERROR;
     }
-    AAPP::Issue::issue_bring_fix_to_groups( $n, $sha );
+    AAPP::Issue::issue_bring_fix_to_groups( $n, $sha ) if $sha ne '';
     my $issue = AAPP::Issue::issue_payload($n);
     my ( $a_rc, $touched, $said ) = AAPP::Issue::archive_active( $n, $sha, $summary, "issue(close): archive #$n", $mp, $entry );
     if ( $a_rc != RETURN_OK ) {
         return RETURN_ERROR;
     }
-    AAPP::Logger::print_msg( 'NOTICE', "#$n archived to done/000-issues-archive.md (commit `$sha`)." );
+    AAPP::Logger::print_msg( 'NOTICE', "#$n archived to done/000-issues-archive.md (" . ( $sha ne '' ? "commit `$sha`" : 'no commit' ) . ').' );
     AAPP::Issue::report_unblocked( @{$touched} );
     AAPP::Issue::notice_listing_plans(@fixed) if @fixed;
     return AAPP::Issue::issue_notify_close( $n, $sha, $said // '', undef, $issue );
@@ -187,14 +181,5 @@ sub _not_in
         . "Bring the fix into '$branch' (merge or pull it), then close again. Another target: aapp issue branch $n <name>" );
 }
 
-# Usage     : my $sha = _head($ref)
-# Purpose   : A ref's commit, short (7).
-# Returns   : The hash, or ''.
-sub _head
-{
-    my ($ref) = @_;
-    my ( undef, $sha ) = AAPP::Git::Refs::short( $ref, { len => 7 } );
-    return $sha;
-}
 
 1;

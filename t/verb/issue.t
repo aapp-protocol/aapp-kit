@@ -1622,6 +1622,44 @@ sub test_close_refuses_sha_not_in_branch
     return 1;
 }
 
+sub test_close_takes_kit_worktree_branch
+{
+    my ($self) = @_;
+    sandbox($self);
+    my ($n) = $self->verb_call( 'issue', 'log', 'Low', 'DOCS', 'stale note in the agents worktree', 'file', '.agents/notes.md' )->{out} =~ /#([0-9]+) logged/;
+    my $sha = $self->commit_in( '.agents', 'notes.md', "fixed\n", 'rules(agents): fix the note' );
+    my $r   = $self->verb_call( 'issue', 'close', $n, 'sha', $sha, 'summary', 'Fixed in .agents.' );
+    $self->eq_or_die( $r->{exit}, 0, 'a commit on the kit worktree branch closes the issue, no branch named', $r->{err} );
+    $self->match_or_die( AAPP::Tests::read_text('.plans/done/000-issues-archive.md'), qr/^\| #$n \|.*`\Q$sha\E`/m, 'the archive records that commit' );
+    return 1;
+}
+
+sub test_fix_refuses_kit_worktree_files
+{
+    my ($self) = @_;
+    sandbox($self);
+    my ($n) = $self->verb_call( 'issue', 'log', 'Low', 'DOCS', 'stale note in the agents worktree', 'file', '.agents/notes.md' )->{out} =~ /#([0-9]+) logged/;
+    $self->verb_call( 'issue', 'queue', $n );
+    my $r = $self->verb_call( 'issue', 'fix', $n );
+    $self->true_or_die( $r->{exit} != 0, 'fix refuses a file in a kit worktree' );
+    $self->match_or_die( $r->{err} . $r->{out}, qr/kit worktree.*aapp issue close $n sha/s, 'it names the way: edit there, commit, close with the sha' );
+    $self->true_or_die( !-e ".workspace/fix-$n" && !-e ".plans/current/fix-$n.md", 'nothing is opened' );
+    return 1;
+}
+
+sub test_close_without_sha_records_no_commit
+{
+    my ($self) = @_;
+    sandbox($self);
+    my $pf = seed_plan( $self, 'P1-waits.md', 'P-1', status => '🟥 BLOCKED', blocked => '#10 (was ⚡ In Development)' );
+    my $r  = $self->verb_call( 'issue', 'close', '10', 'summary', 'Superseded by P-9.' );
+    $self->eq_or_die( $r->{exit}, 0, 'an issue closes without a commit', $r->{err} );
+    $self->match_or_die( $r->{out}, qr/no commit/, 'the notice says no commit' );
+    $self->match_or_die( AAPP::Tests::read_text('.plans/done/000-issues-archive.md'), qr/^\| #10 \|.*\|\s*\| Superseded by P-9\. \|/m, 'the commit cell is empty' );
+    $self->true_or_die( AAPP::Tests::read_text($pf) !~ /BLOCKED/, 'the plan waiting on it resumes at once' );
+    return 1;
+}
+
 sub test_unblock_waits_for_parent_branch
 {
     my ($self) = @_;

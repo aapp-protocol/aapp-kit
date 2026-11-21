@@ -177,6 +177,7 @@ sub _add_files
     }
     my @loc = AAPP::Issue::location_paths($row);
     if ( _check_declared( $n, \@loc, @files ) != RETURN_OK
+        || AAPP::Issue::check_kit_worktree( $n, map { $_->[0] } @files ) != RETURN_OK
         || AAPP::Issue::check_collisions( $plans, $n, $opt->{force}, map { $_->[0] } @files ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
@@ -274,7 +275,8 @@ sub _open
                 AAPP::Logger::print_msg( 'ERROR', "No files known for #$n: give them with 'file <path>'." );
                 return RETURN_FAIL;
             }
-            if ( AAPP::Issue::check_collisions( $plans, $n, $opt->{force}, @bare ) != RETURN_OK ) {
+            if ( AAPP::Issue::check_kit_worktree( $n, @bare ) != RETURN_OK
+                || AAPP::Issue::check_collisions( $plans, $n, $opt->{force}, @bare ) != RETURN_OK ) {
                 AAPP::Issue::issue_unlock();
                 return RETURN_FAIL;
             }

@@ -18,6 +18,9 @@ use AAPP::Logger ();
 our %paths;
 our %held_locks;
 
+# The kit's worktrees: their top folder in a repository path, and the resolve key of their folder.
+our %KIT_WORKTREES = ( '.plans' => 'plans_dir', '.agents' => 'agents_dir', '.githooks' => 'hooks_dir' );
+
 # Usage     : my $p = AAPP::Paths::resolve()
 # Purpose   : Reads the repository paths with one git rev-parse, once per process: root, git_dir,
 #             common_dir, primary_root, and plans_dir/agents_dir/hooks_dir/offline_dir.
@@ -110,6 +113,19 @@ sub exclude_path
 {
     my $common = resolve()->{common_dir};
     return defined $common ? "$common/info/exclude" : undef;
+}
+
+# Usage     : my $dir = kit_worktree('.agents/CODEMAP.md')
+# Purpose   : The kit worktree a repository path lies in (.plans, .agents or .githooks): its folder.
+# Returns   : The folder, or undef for a path outside them or a worktree that is absent.
+sub kit_worktree
+{
+    my ($path) = @_;
+    my ($top) = ( $path // '' ) =~ m{^(?:\./)?(\.[^/]+)/};
+    if ( !defined $top || !exists $KIT_WORKTREES{$top} ) {
+        return;
+    }
+    return resolve()->{ $KIT_WORKTREES{$top} };
 }
 
 # Usage     : my $branch = branch_of($worktree)

@@ -134,6 +134,18 @@ sub test_git_show_many_reads_objects
     return 1;
 }
 
+sub test_kit_worktree_of_path
+{
+    my ($self) = @_;
+    File::Path::make_path('.agents');
+    my $at = sub { return $self->lib_call( 'paths', 'kit_worktree', $_[0] )->{ret}[0] };
+    $self->eq_or_die( real( $at->('.agents/CODEMAP.md') ), real( Cwd::getcwd() . '/.agents' ), 'a path in .agents lies in its worktree' );
+    $self->true_or_die( !defined $at->('lib/AAPP/Paths.pm'), 'a code path lies in none' );
+    $self->true_or_die( !defined $at->('.githooks/pre-commit'), 'an absent worktree gives none' );
+    $self->true_or_die( !defined $at->('.agentsx/a.md'), 'a folder named like one is not one' );
+    return 1;
+}
+
 sub test_kit_dir_resolves_link
 {
     my ($self) = @_;

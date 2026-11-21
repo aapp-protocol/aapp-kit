@@ -54,7 +54,7 @@ The plugin gives direction and enforces nothing: a `failed` answer's `message` s
 | `branch` | text | The branch the fix must land on. Absent means the development branch. In an answer to `issue.branch`: the branch the fix lands on |
 | `description` | text | The text given with `note` when the issue was logged. In an answer to `issue.fix`: the description the provider keeps |
 | `notes` | list of text | The notes just added, each `<date> <author>: <text>` |
-| `commit` | text | The commit that fixed the issue (short SHA), or `aborted` |
+| `commit` | text | The commit that fixed the issue (short SHA), `aborted`, or empty for an issue closed without a commit (any reason: not wanted, fixed by a plan, superseded) |
 | `summary` | text | One line: what the fix changed |
 | `plan` | text or `null` | The plan that closed the issue (`P-<number>`), `null` for a direct fix |
 | `reason` | text | Why the issue was withdrawn (`issue.abort`) |

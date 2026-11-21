@@ -423,11 +423,11 @@ sub ledger_archive_row
     my $bcol   = _column( $lines, $CELL_COLUMN{branch} );
     my @cells  = AAPP::State::split_row($row);
     my $branch = defined $bcol ? $cells[$bcol] // '' : '';
-    my $text   = ( defined $summary && $summary ne '' ) ? $summary : 'Direct fix (no plan)';
+    my $text   = ( defined $summary && $summary ne '' ) ? $summary : $sha ne '' ? 'Direct fix (no plan)' : 'Closed (no commit)';
     $text =~ s/\\\|/\x01/g;
     $text =~ s/\|/\x01/g;
     $text =~ s/\x01/\\|/g;
-    my $new = sprintf( '| %s | %s | %s | %s | %s | `%s` | %s |', @cells[ 2 .. 5 ], today(), $sha, $text );
+    my $new = sprintf( '| %s | %s | %s | %s | %s | %s | %s |', @cells[ 2 .. 5 ], today(), $sha ne '' ? "`$sha`" : '', $text );
     if ( $branch ne '' && !defined _column( $alines, $CELL_COLUMN{branch} ) ) {
         if ( _add_column( $alines, $CELL_COLUMN{branch} ) != RETURN_OK ) {
             AAPP::Logger::print_msg( 'ERROR', "[Issue] No table header found in $archive." );
@@ -2052,7 +2052,24 @@ sub issue_branch_state
         $gone = $b;
         $b    = '';
     }
-    return ( $b ne '' ? $b : issue_dev_branch() // '', $gone );
+    return ( $b ne '' ? $b : issue_kit_branch($n) // issue_dev_branch() // '', $gone );
+}
+
+# Usage     : my $branch = issue_kit_branch('12')
+# Purpose   : When every path of #<n>'s Location lies in one kit worktree (.plans, .agents, .githooks),
+#             the branch that worktree has checked out: the fix is committed there.
+# Returns   : The branch, or undef.
+sub issue_kit_branch
+{
+    my ($n)   = @_;
+    my @paths = location_paths( AAPP::State::ledger_row($n) );
+    my %dirs  = map { ( AAPP::Paths::kit_worktree($_) // '' ) => 1 } @paths;
+    my ($dir) = keys %dirs;
+    if ( !@paths || keys(%dirs) != 1 || $dir eq '' ) {
+        return;
+    }
+    my $branch = AAPP::Paths::branch_of($dir);
+    return defined $branch && $branch ne 'HEAD' ? $branch : undef;
 }
 
 # Usage     : my $rc = issue_clear_gone_branch('12', $branch, $gone)
@@ -2168,6 +2185,21 @@ sub check_protected
             AAPP::Logger::print_msg( 'ERROR', "'$f' is a protected file (Guard Section 2 self-protection) and cannot be added to an issue fix." );
             return RETURN_FAIL;
         }
+    }
+    return RETURN_OK;
+}
+
+# Usage     : my $rc = check_kit_worktree('12', @paths)
+# Purpose   : Refuses a path in a kit worktree (.plans, .agents, .githooks): such a fix is made in that
+#             worktree and closed with its commit, never in a fix worktree.
+# Returns   : RETURN_OK, or RETURN_FAIL after an [ ERROR ] line.
+sub check_kit_worktree
+{
+    my ( $n, @paths ) = @_;
+    my ($f) = grep { defined AAPP::Paths::kit_worktree($_) } @paths;
+    if ( defined $f ) {
+        AAPP::Logger::print_msg( 'ERROR', "'$f' is in a kit worktree; no fix worktree is opened for it. Edit it there, commit there, then: aapp issue close $n sha <sha>" );
+        return RETURN_FAIL;
     }
     return RETURN_OK;
 }
@@ -2585,7 +2617,7 @@ sub unblock_plans
 sub archive_active
 {
     my ( $n, $cell, $summary, $subject, $mp, $entry ) = @_;
-    my @touched = unblock_plans( $n, $cell eq 'aborted' ? undef : $cell );
+    my @touched = unblock_plans( $n, $cell eq 'aborted' || $cell eq '' ? undef : $cell );
     my @names   = map { AAPP::State::plan_field( AAPP::State::plans_root() . "/$_", 'Plan ID' ) // '' } @touched;
     if ( ( $summary // '' ) eq '' && defined $mp ) {
         $summary = ( $entry // '' ) . ( @names ? '; unblocks ' . join( ', ', @names ) : '' );
