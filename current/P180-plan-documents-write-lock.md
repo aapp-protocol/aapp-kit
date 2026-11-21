@@ -238,15 +238,15 @@ Every test this plan adds or changes, by file. `[new]` is written by this plan; 
 - [x] Task 1.9: Access denied when the list cannot be opened or guarded. **Tests:** `t/core/lock_broker.t::test_access_denied_no_inode_or_list`.
 
 ### Phase 2: One lock wait
-- [ ] Task 2.1: `DEFAULT_LOCK_WAIT` 60 and `LOCK_MAX_AGE` 3600 in `AAPP::Constants`; `MIN_INTEGRATE_WAIT`, `MAX_INTEGRATE_WAIT` removed.
-- [ ] Task 2.2: `AAPP::Paths::lock_wait` reads `aapp.lockWait` (a non-negative integer, else the default); `lock_acquire` takes it when no limit is given and names `aapp.lockWait` in its refusal. **Tests:** `t/core/paths.t::test_lock_wait_reads_config`, `t/core/paths.t::test_lock_refusal_names_lock_wait`.
-- [ ] Task 2.3: `AAPP::Plan::integrate_wait` removed; its callers (`AAPP::Plan`, `AAPP::Adoption`, `AAPP::MiniPlan`) and `AAPP::Rebase`'s stash lock use `lock_wait`.
-- [ ] Task 2.4: `lock_acquire` and `lock_held` count `EPERM` as alive. **Tests:** `t/core/paths.t::test_eperm_holder_alive`.
-- [ ] Task 2.5: `AAPP::Paths::lock_max_age`: the larger of `LOCK_MAX_AGE` and `aapp.issueFixWait` (minutes, else `DEFAULT_ISSUE_FIX_WAIT`) plus a margin; the broker gets it, and the hook timeout cap (§2.9) counts from it. **Tests:** `t/core/paths.t::test_lock_max_age_outlives_issue_fix_wait`.
+- [x] Task 2.1: `DEFAULT_LOCK_WAIT` 60 and `LOCK_MAX_AGE` 3600 in `AAPP::Constants`; `MIN_INTEGRATE_WAIT`, `MAX_INTEGRATE_WAIT` removed.
+- [x] Task 2.2: `AAPP::Paths::lock_wait` reads `aapp.lockWait` (a non-negative integer, else the default); `lock_acquire` takes it when no limit is given and names `aapp.lockWait` in its refusal. **Tests:** `t/core/paths.t::test_lock_wait_reads_config`, `t/core/paths.t::test_lock_refusal_names_lock_wait`.
+- [x] Task 2.3: `AAPP::Plan::integrate_wait` removed; its callers (`AAPP::Plan`, `AAPP::Adoption`, `AAPP::MiniPlan`) and `AAPP::Rebase`'s stash lock use `lock_wait`.
+- [x] Task 2.4: `lock_acquire` and `lock_held` count `EPERM` as alive. **Tests:** `t/core/paths.t::test_eperm_holder_alive`.
+- [x] Task 2.5: `AAPP::Paths::lock_max_age`: the larger of `LOCK_MAX_AGE` and `aapp.issueFixWait` (minutes, else `DEFAULT_ISSUE_FIX_WAIT`) plus a margin; the broker gets it, and the hook timeout cap (§2.9) counts from it. **Tests:** `t/core/paths.t::test_lock_max_age_outlives_issue_fix_wait`.
 
 ### Phase 3: Plan files keep their identity
-- [ ] Task 3.1: `AAPP::Doc::save` writes in place (open read-write, write, `truncate`, close); no temporary file. **Tests:** `t/core/doc.t::test_save_writes_in_place` (`test_save_renames_a_temporary_file` removed).
-- [ ] Task 3.2: `AAPP::Doc::move` refuses a move across file systems (`EXDEV`), never copies. **Tests:** `t/core/doc.t::test_move_keeps_inode`, `t/core/doc.t::test_move_across_filesystems_refused`.
+- [x] Task 3.1: `AAPP::Doc::save` writes in place (open read-write, write, `truncate`, close); no temporary file. **Tests:** `t/core/doc.t::test_save_writes_in_place` (`test_save_renames_a_temporary_file` removed).
+- [x] Task 3.2: `AAPP::Doc::move` refuses a move across file systems (`EXDEV`), never copies. **Tests:** `t/core/doc.t::test_move_keeps_inode`, `t/core/doc.t::test_move_across_filesystems_refused`.
 - [ ] Task 3.3: `AAPP::Runner::Release` moves plan files through `plan_move`, not `File::Copy::move`.
 
 ### Phase 4: The lease and the five operations (`AAPP::Plan`)
