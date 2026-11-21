@@ -284,13 +284,13 @@ Every test this plan adds or changes, by file. `[new]` is written by this plan; 
 - [x] Task 6.17: A grep of `lib/` finds no other writer of a plan file (`->save()` on a plan document, `restore_file`, `unlink`, `rename`, `File::Copy` on `current/`, `done/`, `aborted/` paths); `restore_file` is removed if it has no caller left. Then the full suite once (`./aapp test strict quiet`): every verb now runs on the operations.
 
 ### Phase 7: Hooks (§2.9)
-- [ ] Task 7.1: The envelope records (domain, identity, token, path, size, mtime, lender) from the process's lease table: one render, one parse.
-- [ ] Task 7.2: `AAPP::HookDispatcher` adds `locks` to the hook payload and sets `AAPP_LOCK_LEASES` on the hook's process only, whenever the process holds leases. **Tests:** `t/core/hooks.t::test_hook_payload_carries_locks`, `t/core/hooks.t::test_envelope_not_in_verb_env`, `t/core/hooks.t::test_third_process_waits_during_hook`.
-- [ ] Task 7.3: Before a hook call: `refresh` of every lease; the hook's timeout capped at `lock_max_age` minus a margin while leases are lent, with a notice when a configured timeout is lowered. **Tests:** `t/core/hooks.t::test_hook_timeout_capped_while_lent`.
-- [ ] Task 7.4: At process start the lease table reads `AAPP_LOCK_LEASES` as lent records; `lock` first looks a file's identity up there.
-- [ ] Task 7.5: A lent lease: the token must be on the file's line and the lender alive, else refuse (lent lease ended), never a normal lock; writes stamp; the foreign-write test is skipped. **Tests:** `t/core/hooks.t::test_hook_child_writes_lent_file`, `t/core/hooks.t::test_stale_envelope_refused`, `t/core/hooks.t::test_hook_direct_edit_then_aapp_accepted`.
-- [ ] Task 7.6: The child's `plans_commit` and `END` leave lent leases alone (no release, no restore).
-- [ ] Task 7.7: After the hook returns: every leased file read fresh, compared with the envelope (what the hook changed), stamped again as the verb's own. **Tests:** `t/core/hooks.t::test_verb_sees_hook_change`.
+- [x] Task 7.1: The envelope records (domain, identity, token, path, size, mtime, lender) from the process's lease table: one render, one parse.
+- [x] Task 7.2: `AAPP::HookDispatcher` adds `locks` to the hook payload and sets `AAPP_LOCK_LEASES` on the hook's process only, whenever the process holds leases. **Tests:** `t/core/hooks.t::test_hook_payload_carries_locks`, `t/core/hooks.t::test_envelope_not_in_verb_env`, `t/core/hooks.t::test_third_process_waits_during_hook`.
+- [x] Task 7.3: Before a hook call: `refresh` of every lease; the hook's timeout capped at `lock_max_age` minus a margin while leases are lent, with a notice when a configured timeout is lowered. **Tests:** `t/core/hooks.t::test_hook_timeout_capped_while_lent`.
+- [x] Task 7.4: At process start the lease table reads `AAPP_LOCK_LEASES` as lent records; `lock` first looks a file's identity up there.
+- [x] Task 7.5: A lent lease: the token must be on the file's line and the lender alive, else refuse (lent lease ended), never a normal lock; writes stamp; the foreign-write test is skipped. **Tests:** `t/core/hooks.t::test_hook_child_writes_lent_file`, `t/core/hooks.t::test_stale_envelope_refused`, `t/core/hooks.t::test_hook_direct_edit_then_aapp_accepted`.
+- [x] Task 7.6: The child's `plans_commit` and `END` leave lent leases alone (no release, no restore).
+- [x] Task 7.7: After the hook returns: every leased file read fresh, compared with the envelope (what the hook changed), stamped again as the verb's own. **Tests:** `t/core/hooks.t::test_verb_sees_hook_change`.
 
 ### Phase 8: Verification & Documentation
 - [ ] Task 8.1: Checklist: every `t/core/lock_broker.t` test of the inventory exists and passes.
