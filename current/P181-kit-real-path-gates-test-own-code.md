@@ -1,4 +1,4 @@
-# 🗺️ Plan P-181: Tests Load Once Through Kit Symlink
+# 🗺️ Plan P-181: Kit Real Path And Gates Test Their Own Code
 * **Created:** 2026-11-21 | **Last Refined:** 2026-11-21
 * **Target Issue / Milestone:** #259
 * **Plan ID:** P-181
