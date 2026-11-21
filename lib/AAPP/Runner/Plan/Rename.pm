@@ -68,6 +68,13 @@ sub run
         AAPP::Logger::print_msg( 'ERROR', "[Plan] Could not rename current/$old." );
         return RETURN_FAIL;
     }
+    my $title = join( ' ', map { ucfirst( lc($_) ) } split( /-/, $slug ) );
+    AAPP::Plan::plan_edit( "$plans/current/$new", sub {
+        my ($doc) = @_;
+        return 0 if !defined $doc->{blocks}[0][0] || ref( $doc->{blocks}[0][0] ) || $doc->{blocks}[0][0] !~ /^(\#\s+[^:\r\n]+:\s*).*?(\r?\n|\z)/;
+        $doc->{blocks}[0][0] = $1 . $title . $2;
+        return 1;
+    } );
     AAPP::Plan::change_log_add( "$plans/current/$new", "File renamed from $old to $new." );
     my $count = AAPP::Plan::ledger_relink( "current/$old", "current/$new" );
     if ( !defined $count ) {

@@ -84,6 +84,7 @@ sub test_rename_moves_file_and_repairs_links
     $self->eq_or_die( $r->{exit}, 0, 'rename succeeds: ' . $r->{err} );
     $self->true_or_die( !-f '.plans/current/P1-old-name.md',   'old plan file removed' );
     $self->true_or_die( -f '.plans/current/P1-fresh-slug.md',  'new normalized plan file created' );
+    $self->match_or_die( AAPP::Tests::read_text('.plans/current/P1-fresh-slug.md'), qr/^# Plan P-1: Fresh Slug\b/m, 'H1 title updated to new slug' );
 
     my $issues = AAPP::Tests::read_text('.plans/ISSUES.md');
     $self->match_or_die( $issues, qr/keeps old observation.*current\/P1-fresh-slug\.md/, 'issue row relinked, observation untouched' );
