@@ -364,6 +364,9 @@ Every test this plan adds or changes, by file. `[new]` is written by this plan; 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/State.pm` -> Reads only; reads never lock.
 
+### Amendments
+- **DEV-1** 2026-11-21 · `lib/AAPP/Plan.pm` · The restore operation is named plan_rollback: AAPP::Plan::plan_restore is already the aapp plan restore verb's function, whose caller is outside the targets
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
