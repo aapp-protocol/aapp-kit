@@ -105,6 +105,9 @@
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/HookDispatcher.pm` -> the `aapp-issue-branch` plugin protocol is unchanged.
 
+### Amendments
+- **DEV-1** 2026-11-21 · `lib/AAPP/Issue.pm` · a close with no commit and no summary writes 'Closed (no commit)', not 'Direct fix (no plan)'
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
