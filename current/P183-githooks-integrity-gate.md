@@ -44,17 +44,17 @@
 
 ## 2. Technical Blueprint
 
-### 2.1 Manifest & Integrity Verifier (`AAPP::Runner::Init` + `AAPP::Hooks::PreCommit`)
-- `aapp init` (and `aapp develop` for `aapp-pre-commit-develop`) writes a manifest (e.g. `.githooks/.manifest`) recording the exact set of kit-managed engines, wrappers, and their expected SHA-256 hashes (respecting the user-owned `# 2. Project-Specific Checks` tail in wrappers; see §5 Question 3).
+### 2.1 Manifest & Integrity Verifier (`AAPP::Runner::Init` + `AAPP::Hooks::PreCommit` + `AAPP::Runner`)
+- `aapp init` (and `aapp develop` for `aapp-pre-commit-develop`) writes `.githooks/.manifest` recording the exact set of kit-managed engines and wrappers with **whole-file** SHA-256 hashes (including any user-owned `# 2. Project-Specific Checks` tail in wrappers; intentional edits to project checks are re-hashed by re-running `aapp init`).
 - `aapp init` removes retired kit hook files from `.githooks/` (`aapp-lib.sh`, `attribution.sh`, `commit_engine.sh`, `plan_states.sh`, or any file not in the manifest and not explicitly user-owned).
-- Before running, `PreCommit` (and `aapp` entrypoints per §5 Question 2) verifies:
+- Before running, `AAPP::Hooks::PreCommit` and `AAPP::Runner` (every `aapp` verb except `init`, `develop`, `help`, `version`) verify:
   1. `git config core.hooksPath` still points to `.githooks`.
-  2. Every file in the manifest exists with the expected permissions and SHA-256 hash, and no unexpected files were added to `.githooks/`.
+  2. Every file in `.githooks/.manifest` exists with the expected permissions and whole-file SHA-256 hash, and no unexpected files were added to `.githooks/`.
   3. On mismatch, fail closed with a clear diagnostic instructing the user to inspect or run `aapp init`.
 
 ### 2.2 Active Read-Only Protection
-- Outside `aapp init` and `aapp develop`, `.githooks/` and its kit-owned files are set read-only (`0555` for `.githooks/` and executable engines; `0644` -> `0444` for non-executable metadata if any) so accidental `rm`, `mv`, or third-party hook managers cannot delete or overwrite them.
-- `aapp init` and `aapp develop` temporarily `chmod u+w` before syncing and restore `0555` afterward. (Because `.git/worktrees/.githooks/` lives under `.git/`, git index/commit operations in `.githooks` still work.)
+- Unconditionally on POSIX systems outside `aapp init` and `aapp develop`, `.githooks/` and its kit-owned files are set read-only (`0555` for `.githooks/` and executable engines/wrappers; `0444` for `.githooks/.manifest`) so accidental `rm`, `mv`, or third-party hook managers cannot delete, overwrite, or append to them.
+- `aapp init` and `aapp develop` temporarily `chmod u+w` before syncing and restore `0555`/`0444` afterward. (Because `.git/worktrees/.githooks/` lives under `.git/`, git index/commit operations in `.githooks` still work.)
 
 ### 2.3 `.githooks` Worktree & `Bash` Guardrails
 - `PreCommit` refuses manual commits inside the `.githooks` worktree unless invoked by an authorized `aapp init` / `aapp develop` operation and passing manifest verification.
@@ -70,12 +70,12 @@
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
 ### Phase 1: Manifest & `aapp init` / `aapp develop` Hardening
-- [ ] Task 1.1: Write `.githooks/.manifest` during `aapp init` and `aapp develop`, recording expected filenames and SHA-256 hashes.
+- [ ] Task 1.1: Write `.githooks/.manifest` during `aapp init` and `aapp develop`, recording expected filenames and whole-file SHA-256 hashes.
 - [ ] Task 1.2: Remove retired kit hook scripts (`aapp-lib.sh`, `attribution.sh`, `commit_engine.sh`, `plan_states.sh`) during `aapp init`.
-- [ ] Task 1.3: Apply `chmod 0555` on `.githooks/` and kit-owned files after sync (temporarily `chmod u+w` during `init` / `develop`).
+- [ ] Task 1.3: Unconditionally apply `chmod 0555` on `.githooks/` and kit-owned files (`0444` on `.manifest`) after sync (temporarily `chmod u+w` during `init` / `develop`).
 
 ### Phase 2: Fail-Closed Verification & Gates
-- [ ] Task 2.1: Add `.githooks/` manifest + `core.hooksPath` verification in `AAPP::Hooks::PreCommit` and selected `aapp` entrypoints (§5 Q2).
+- [ ] Task 2.1: Add `.githooks/.manifest` + `core.hooksPath` verification in `AAPP::Hooks::PreCommit` and `AAPP::Runner` (every verb except `init`, `develop`, `help`, `version`).
 - [ ] Task 2.2: Gate commits inside the `.githooks` worktree in `AAPP::Hooks::PreCommit`.
 - [ ] Task 2.3: Extend `AAPP::Hooks::WriteGuard` to guard against `Bash` tool calls targeting `.githooks/` or `.git/hooks/`.
 
@@ -98,7 +98,7 @@
 - [ ] `lib/AAPP/Runner/Develop.pm` -> Update manifest and permissions for `aapp-pre-commit-develop`.
 - [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Verify manifest, `core.hooksPath`, and gate `.githooks` worktree commits.
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Best-effort `Bash` tool guard for `.githooks/` and `.git/hooks/`.
-- [ ] `lib/AAPP/Runner.pm` -> Entrypoint integrity check (§5 Q2).
+- [ ] `lib/AAPP/Runner.pm` -> Fail-closed integrity check on every verb except `init`, `develop`, `help`, `version`.
 - [ ] `t/core/init.t` -> Retired-file cleanup, manifest, and `0555` tests.
 - [ ] `t/core/pre_commit.t` -> Tampered/missing/extra `.githooks` and `core.hooksPath` tests.
 - [ ] `ARCHITECTURE.md` -> Document `.githooks/` integrity gate and manifest.
@@ -112,9 +112,9 @@
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1 (Read-only `.githooks/` permissions):** Should `chmod 0555` on `.githooks/` be the unconditional default on POSIX systems (requiring `aapp init` / `aapp develop` to write), or controlled by a config toggle?
-* [ ] **Question 2 (Which `aapp` entrypoints fail closed):** Should `.githooks/` + `core.hooksPath` verification run on every `aapp` verb (except `init` / `develop` / `help`), or only in `PreCommit` plus `status` / `doctor`?
-* [ ] **Question 3 (Wrapper hooks with project-specific checks):** Wrapper hooks (`pre-commit`, `commit-msg`, etc.) allow user-owned lines below `# 2. Project-Specific Checks`. Should the manifest hash only the kit-owned header above that marker, or the whole file (re-hashed on `aapp init`)?
+* [x] **Question 1 (Read-only `.githooks/` permissions):** `chmod 0555` on `.githooks/` (`0444` on `.manifest`) is the unconditional default on POSIX systems; `aapp init` / `aapp develop` temporarily unlock to sync. Decided 2026-11-21.
+* [x] **Question 2 (Which `aapp` entrypoints fail closed):** `.githooks/.manifest` + `core.hooksPath` verification runs in `PreCommit` and in `AAPP::Runner` on every `aapp` verb except `init`, `develop`, `help`, and `version`. Decided 2026-11-21.
+* [x] **Question 3 (Wrapper hooks with project-specific checks):** `.githooks/.manifest` hashes the whole file for every file in `.githooks/` (protecting against silent appends); intentional edits to `# 2. Project-Specific Checks` are re-hashed by `aapp init`. Decided 2026-11-21.
 
 ---
 
@@ -122,6 +122,7 @@
 *Tracks how the plan evolved across sessions.*
 * **2026-11-21:** Plan initialized from `pickup.md`.
 * **2026-11-21:** Refined blast radius and locked module boundaries.
+* **2026-11-21:** Resolved Q1–Q3 (`0555` unconditional default, fail-closed in `PreCommit` + `Runner.pm`, whole-file SHA-256 manifest).
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
