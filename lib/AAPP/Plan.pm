@@ -2122,7 +2122,6 @@ sub group_done_docs
 {
     my ( $gf, $gid ) = @_;
     require AAPP::GroupDocs;
-    require AAPP::HookDispatcher;
     my $wt_rel = '.workspace/P' . ( $gid =~ s/^P-//r );
     my $wt     = AAPP::Paths::resolve()->{primary_root} . "/$wt_rel";
     my ( $rc, $report ) = AAPP::GroupDocs::group_docs_apply( $gf, 'ARCHITECTURE.md', "$wt/ARCHITECTURE.md" );
@@ -2131,6 +2130,7 @@ sub group_done_docs
         say_line( map {"   ARCHITECTURE.md $_"} @{$report} );
         my $here = Cwd::getcwd();
         chdir($wt);
+        local %AAPP::Paths::paths = ();    # the commit binds the group worktree's buffer, as a run there would
         require AAPP::Runner::Commit;
         my ($synced) = AAPP::Runner::Commit::changelog_sync( $gf, $gid, $wt );
         $ok = $synced == RETURN_OK;
@@ -2139,7 +2139,7 @@ sub group_done_docs
             my ($staged) = @docs ? AAPP::Git::Index::stage( \@docs ) : (RETURN_OK);
             $ok = $staged == RETURN_OK;
             if ( $ok && ( AAPP::Git::Index::has_staged() )[1] ) {
-                $ok = system( AAPP::HookDispatcher::aapp_command(), 'commit', "docs: group $gid architecture and changelog" ) == 0;
+                $ok = AAPP::Runner::Commit->run("docs: group $gid architecture and changelog") == RETURN_OK;
             }
         }
         chdir($here);
