@@ -201,7 +201,7 @@ sub _check_limit
 }
 
 # Usage     : my $rc = _draft($text, $n)
-# Purpose   : `plan`: drafts a plan from the issue, through 'aapp draft <slug> issue <n>'.
+# Purpose   : `plan`: drafts a plan from the issue, as 'aapp draft <slug> issue <n>' does, in-process.
 # Returns   : RETURN_OK, or RETURN_FAIL when the draft fails.
 sub _draft
 {
@@ -209,7 +209,8 @@ sub _draft
     my $slug = lc($text) =~ s/[ _]/-/gr =~ s/[^a-z0-9-]//gr =~ s/-+/-/gr =~ s/^-//r =~ s/-$//r;
     $slug = substr( $slug, 0, 40 );
     $slug = "issue-$n" if $slug eq '';
-    return system( AAPP::HookDispatcher::aapp_command(), 'draft', $slug, 'issue', $n ) == 0 ? RETURN_OK : RETURN_FAIL;
+    require AAPP::Runner::Plan::Draft;
+    return AAPP::Runner::Plan::Draft->run( $slug, 'issue', $n ) == RETURN_OK ? RETURN_OK : RETURN_FAIL;
 }
 
 1;
