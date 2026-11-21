@@ -103,7 +103,7 @@ When executing `aapp plan done <id>` (`lib/AAPP/Runner/Plan/Done.pm`):
 4. Deletes the plan's scratchpad if present.
 
 ### 2.6 The Scratchpad
-- Path: `.plans/scratch/<plan-id>.md`, from one accessor in `lib/AAPP/Paths.pm`; every caller (draft, plan commit, start, done, abort, the invariant text's examples) reuses it. Local and git-ignored (`scratch/` in `.plans/.gitignore`).
+- Path: `.plans/scratch/<plan-id>.md`, from one accessor, `AAPP::Paths::scratch_path($plan_id)`; every caller (draft, plan commit, start, done, abort, the invariant text's examples) reuses it. Local and git-ignored (`scratch/` in `.plans/.gitignore`).
 - **One file, two phases, divided by `start`** (group P-173):
   | Moment | The scratch file | Owner |
   | :--- | :--- | :--- |
@@ -176,7 +176,7 @@ From the scan of `t/` (§5 Question 4): every test reading the plan template, th
 ### Phase 1: Templates & Wiring
 - [ ] Task 1.1: Author `templates/checklists/execution-invariants.md` between the protocol markers (invariant 9 as an optional helper, §2.1; ending with the Project Rules item, §2.2), empty the protocol block of `templates/documents/plan-template.md` (markers and version kept) and remove its trailing review comment (§2.1). No HTML comment in either template but the plan template's two protocol markers; the group template's comment becomes visible text. **Tests:** `t/core/template_sync.t::test_templates_have_no_comments` (every template under `templates/documents/` and `templates/checklists/` holds no `<!--` but the protocol markers).
 - [ ] Task 1.2: `lib/AAPP/Runner/Init.pm` adds `scratch/` to `.plans/.gitignore`. **Tests:** `t/core/install.t::test_init_plans_gitignore_lists_scratch`.
-- [ ] Task 1.3: The scratchpad path accessor in `lib/AAPP/Paths.pm` (§2.6). **Tests:** `t/core/paths.t::test_scratch_path`.
+- [ ] Task 1.3: The scratchpad path accessor `AAPP::Paths::scratch_path($plan_id)` (§2.6). **Tests:** `t/core/paths.t::test_scratch_path`.
 - [ ] Task 1.4: `AAPP::Doc::Plan::protocol_fill` and `protocol_empty` (§2.3): exactly one marker pair in the plan and in the template, or a refusal naming the fault; only the template's inner lines are injected, headed by the version line from the template's start marker; the fill replaces exactly and is idempotent. **Tests:** `t/core/doc_plan.t::test_protocol_fill_writes_version_line`, `t/core/doc_plan.t::test_protocol_fill_replaces_exactly`, `t/core/doc_plan.t::test_protocol_fill_is_idempotent`, `t/core/doc_plan.t::test_protocol_refuses_missing_duplicate_or_misordered_markers`, `t/core/doc_plan.t::test_protocol_empty_keeps_markers`.
 
 ### Phase 2: Start, Done & Abort Lifecycle Wiring
