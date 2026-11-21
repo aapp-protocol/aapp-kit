@@ -1,5 +1,5 @@
 # 🗺️ Plan P-174: Refine Compliance Checklist
-* **Created:** 2026-11-19 | **Last Refined:** 2026-11-19
+* **Created:** 2026-11-19 | **Last Refined:** 2026-11-22
 * **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
 * **Plan ID:** P-174
 * **Changelog:** Changed: Refine Compliance Checklist
@@ -38,14 +38,14 @@ Member 2 of group `P-173` (*Agent Lifecycle Checklists*), after `P-152`.
 
 When drafting, refining, reviewing, or checking freeze-readiness of a plan, agents repeatedly miss project-wide rules (such as `PROJECT.MD`'s bare-token CLI rule and status-by-name rule), parent group `§2 Shared Decisions` (module layout, noun-level events, `Tests.pm` registration), or callers and tests affected by a clean break that are missing from `§4 Target Files`.
 
-**Goal:** Establish one canonical, project-customizable checklist at `.agents/templates/refine-checklist.md` (seeded and drift-tracked via `P-152`'s `.agents/templates/` mechanism), and wire `aapp-digest`, `aapp-review`, and `aapp-freeze` to run it on every refine, design review, and pre-freeze check (recording working grep/audit notes in `.plans/scratch/<plan-id>.md` when helpful).
+**Goal:** Establish one canonical checklist in the kit, `templates/checklists/refine-checklist.md` (P-182's template home, read in place, never copied into a project), whose first check sends the agent to the project's own rules in `.agents/PROJECT.MD`, and wire `aapp-digest`, `aapp-review`, and `aapp-freeze` to run it on every refine, design review, and pre-freeze check (recording working grep/audit notes in `.plans/scratch/<plan-id>.md` when helpful).
 
 ---
 
 ## 2. Technical Blueprint
 
-### 2.1 Canonical Checklist (`templates/refine-checklist.md`)
-Author `templates/refine-checklist.md` (universal and stack-agnostic for any adopter repository, without protocol markers, seeded to `.agents/templates/refine-checklist.md` by `Init.pm` using `P-152`'s non-overwriting `.new` drift pattern) covering five checks:
+### 2.1 Canonical Checklist (`templates/checklists/refine-checklist.md`)
+Author `templates/checklists/refine-checklist.md` (universal and stack-agnostic for any adopter repository, without protocol markers; in the kit only, read through `AAPP::Paths::template_path('checklists/refine-checklist.md')`; a project's own checks live in `.agents/PROJECT.MD`, which check 1 applies) covering five checks:
 1. **`.agents/PROJECT.MD` compliance:** repository conventions (CLI/API argument style, status/state matching, error handling, and user/developer doc targets declared in `PROJECT.MD`).
 2. **Group `§2 Shared Decisions` compliance** (when `* **Group:**` is set): shared module/file layout, shared event/hook conventions, and test registration rules declared by the parent group.
 3. **`§4 Target Files` completeness & safety:**
@@ -58,9 +58,8 @@ Author `templates/refine-checklist.md` (universal and stack-agnostic for any ado
    - For group members: include `§3` tasks for any `P-<group>` `## Architecture & Codemap` updates, any `§2 Shared Decisions` conflicts (heading request or deviation), and any one-time migration of existing plans.
 5. **Clean break & gate readiness:** no unlisted fallbacks in `§2`, and every `§5` Open Question resolved before freeze.
 
-### 2.2 Skill & Seeding Wiring
-- **`lib/AAPP/Runner/Init.pm`:** include `refine-checklist.md` in the `.agents/templates/` seed list alongside `execution-invariants.md` (`P-152`).
-- **`templates/skills/aapp-digest/SKILL.md`**, **`templates/skills/aapp-review/SKILL.md`** (Step 2), and **`templates/skills/aapp-freeze/SKILL.md`:** add one pointer step instructing the agent to run `.agents/templates/refine-checklist.md` (using `.plans/scratch/<plan-id>.md` for working audit notes if needed) before committing refinements or freezing.
+### 2.2 Skill Wiring
+- **`templates/skills/aapp-digest/SKILL.md`**, **`templates/skills/aapp-review/SKILL.md`** (Step 2), and **`templates/skills/aapp-freeze/SKILL.md`:** add one pointer step instructing the agent to read the refine checklist (how an agent reaches a template in the installed kit: §5 Question 1) and run it (using `.plans/scratch/<plan-id>.md` for working audit notes if needed) before committing refinements or freezing.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
@@ -72,11 +71,11 @@ Author `templates/refine-checklist.md` (universal and stack-agnostic for any ado
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
 ### Phase 1: Checklist Template & Seeding
-- [ ] Task 1.1: Author `templates/refine-checklist.md` (`NEW FILE`, universal/stack-agnostic) covering `PROJECT.MD`, group `§2 Shared Decisions`, `§4` search completeness + Pair 5, internal consistency, and clean-break/gate checks.
-- [ ] Task 1.2: Add `refine-checklist.md` to `.agents/templates/` seeding in `lib/AAPP/Runner/Init.pm` (and drift tests in `t/core/template_sync.t`).
+- [ ] Task 1.1: Author `templates/checklists/refine-checklist.md` (`NEW FILE`, universal/stack-agnostic) covering `PROJECT.MD`, group `§2 Shared Decisions`, `§4` search completeness + Pair 5, internal consistency, and clean-break/gate checks.
+- [ ] Task 1.2: The way an agent reads the checklist from the installed kit (§5 Question 1).
 
 ### Phase 2: Skill Wiring
-- [ ] Task 2.1: Reference `.agents/templates/refine-checklist.md` in `templates/skills/aapp-digest/SKILL.md`, `templates/skills/aapp-review/SKILL.md`, and `templates/skills/aapp-freeze/SKILL.md`.
+- [ ] Task 2.1: Point to the refine checklist (as §5 Question 1 decides) in `templates/skills/aapp-digest/SKILL.md`, `templates/skills/aapp-review/SKILL.md`, and `templates/skills/aapp-freeze/SKILL.md`.
 
 ### Phase 3: Verification
 - [ ] Task 3.1: Run `./aapp test strict quiet` and verify `CHANGELOG.md` updates.
@@ -91,20 +90,18 @@ Author `templates/refine-checklist.md` (universal and stack-agnostic for any ado
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `NEW FILE` -> `templates/refine-checklist.md` -> Canonical refine, design-review, and pre-freeze compliance checklist.
-- [ ] `lib/AAPP/Runner/Init.pm` -> Seed `.agents/templates/refine-checklist.md` via `P-152`'s template-drift mechanism.
-- [ ] `templates/skills/aapp-digest/SKILL.md` -> Reference `.agents/templates/refine-checklist.md` during refinement.
-- [ ] `templates/skills/aapp-review/SKILL.md` -> Reference `.agents/templates/refine-checklist.md` in Step 2 design review.
-- [ ] `templates/skills/aapp-freeze/SKILL.md` -> Reference `.agents/templates/refine-checklist.md` before freeze.
-- [ ] `t/core/template_sync.t` -> Verify `refine-checklist.md` seeding and `.new` drift handling.
+- [ ] `NEW FILE` -> `templates/checklists/refine-checklist.md` -> Canonical refine, design-review, and pre-freeze compliance checklist, in the kit's template home.
+- [ ] `templates/skills/aapp-digest/SKILL.md` -> Point to the refine checklist during refinement.
+- [ ] `templates/skills/aapp-review/SKILL.md` -> Point to the refine checklist in Step 2 design review.
+- [ ] `templates/skills/aapp-freeze/SKILL.md` -> Point to the refine checklist before freeze.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `templates/plan-template.md` -> Owned by `P-152`.
+- [ ] `templates/documents/plan-template.md` -> Owned by `P-152`.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*(None — design is fully specified)*
+* [ ] **Question 1 (reaching a template in the installed kit):** the checklist lives in the installed kit (P-182), at a machine-specific path no skill or tracked file may name (the portability rule). Options: (a) a bare token on an existing verb prints a kit checklist, for example `aapp plan checklist refine` (no new verb; the resolver finds it); (b) the skill carries the checklist's text itself (no lookup, but the checklist then lives in each skill that uses it); (c) `aapp help` prints the checklist's path for the agent to open.
 
 ---
 
@@ -112,6 +109,7 @@ Author `templates/refine-checklist.md` (universal and stack-agnostic for any ado
 *Tracks how the plan evolved across sessions.*
 * **2026-11-19:** Plan initialized from `pickup.md`.
 * **2026-11-19:** Refined blast radius and locked module boundaries.
+* **2026-11-22:** Aligned with the template home (P-182): the checklist in the kit's `templates/checklists/`, read in place; no seeding, no `.new` drift; project checks in `.agents/PROJECT.MD`; Q1 open (how an agent reaches a kit template).
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
