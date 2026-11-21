@@ -366,6 +366,7 @@ Every test this plan adds or changes, by file. `[new]` is written by this plan; 
 
 ### Amendments
 - **DEV-1** 2026-11-21 · `lib/AAPP/Plan.pm` · The restore operation is named plan_rollback: AAPP::Plan::plan_restore is already the aapp plan restore verb's function, whose caller is outside the targets
+- **DEV-2** 2026-11-21 · `lib/AAPP/Tests.pm` · The operations lease plan files only (a file outside a plans root's plan folders is written unlocked); a test's library call (perl_call other than verb_call) releases its leases when it returns, as a fixture is no command
 
 ---
 
