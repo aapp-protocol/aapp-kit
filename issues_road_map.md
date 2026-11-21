@@ -13,5 +13,4 @@
 ## 📋 Queued
 ### 🔺 Urgent
 ### Normal
-- [ ] #252 -> aapp plan rebase moves a plan's branch onto its parent's tip but leaves the Base's old SHA, so the Base..branch ranges of done (request trailers, candidate commits) also hold the parent's newer commits (queued 2026-11-21)
 ### Low
