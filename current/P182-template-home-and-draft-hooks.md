@@ -1,8 +1,8 @@
 # 🗺️ Plan P-182: Template Home And Draft Hooks
-* **Created:** 2026-11-21 | **Last Refined:** 2026-11-21
+* **Created:** 2026-11-21 | **Last Refined:** 2026-11-22
 * **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
 * **Plan ID:** P-182
-* **Changelog:** Changed: Template Home And Draft Hooks
+* **Changelog:** Changed: templates are read from the kit's templates folder only, through one resolver; aapp draft runs the refine hooks (kind draft) and post-draft leaves; the refine payload carries r_num and why
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -34,37 +34,107 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+Member 1 of group P-173 (*Agent Lifecycle Checklists*), before P-152 and P-174: both add templates, and both need to know where templates live and how they are found.
+
+Today templates are copied into every project and found five different ways:
+- `aapp init` copies `plan-template.md` into `.plans/` and `release_checklist.md` into `.plans/release/` (tier 1: drift kept as `.new`, flagged by `Adoption.pm`, checked by `Status.pm`).
+- `aapp draft` (`AAPP::Plan::template_path`) looks in `AAPP_TEMPLATES`, the kit's `templates/`, this checkout's `templates/`, the primary checkout's `templates/`, and never in the project's `.plans/plan-template.md`, so a customized copy is ignored.
+- `aapp pickup draft` (`Pickup/Draft.pm:186`) keeps its own list of four, `.plans/plan-template.md` last; `aapp review draft` (`Review/Draft.pm:18`) reads the kit's `templates/rfc-template.md` only; `Adoption.pm` reads the repository's `templates/`, else `AAPP_TEMPLATES`; `aapp init` reads `AAPP_TEMPLATES`, else the kit's `templates/`.
+
+A template is a standard document the kit renders again and again; it belongs to the installed kit, in one place, read in place. A project customizes what is rendered through the hooks, and its own rules live in `.agents/PROJECT.MD`. `.agents/` holds what agents follow, never templates.
+
+`aapp draft` also commits outside the refine path (`Draft.pm:294`, `plans_commit`), so no refine hook sees a draft; only the `post-draft` observer runs, with a payload of its own. And the refine payload lacks the `r_num` and `why` the logging spec gives it (`.plans/pickup/perl-port-logging-events-spec.md`, `post-refine`), so a strict-mode join through `aapp plan join` (`Join.pm:73`, P-130 §2.7) records its R-line without telling its observers which R it wrote, while `post-draft` does.
+
+**Goal:** one template home, the kit's `templates/` in subfolders, read in place through one resolver; no template copied into a project; `aapp draft` through the refine hooks as kind `draft`, so a project shapes a new plan with `on-refine`; one refine payload for every kind, `r_num` and `why` included.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 What is a template, and what is not
+| Kind | Files | After this plan |
+| :--- | :--- | :--- |
+| **Template** (rendered again and again) | `plan-template.md`, `group-template.md`, `rfc-template.md`, `release_checklist.md`; later P-152's `execution-invariants.md` and P-174's `refine-checklist.md` | read from the kit only; never copied into a project |
+| **Seed** (copied once, then the project's own document) | `000-archive-ledger.md`, `done-issues-archive.md`, `issues.md`, `issues_road_map.md`, `plans_road_map.md`, `adoption.md`, `architecture.md`, `changelog.md`, `codemap.md`, `PROJECT.MD` | still copied when absent (tier 3); they become project data |
+| **Managed document** (a project document with a kit-managed block) | `AGENTS.md`, `pickup.md` | unchanged (tier 2) |
+| **Installed integration** | hook engines (`aapp-*`, `pre-commit`, `commit-msg`, `post-*`, `blast-radius-guard.sh`), `skills/`, `claude/` | unchanged and not moved in this plan |
+
+### 2.2 The template home: the kit's `templates/`, in subfolders
+- `templates/documents/`: `plan-template.md`, `group-template.md`, `rfc-template.md`.
+- `templates/checklists/`: `release_checklist.md` (P-152 and P-174 add theirs here).
+- `templates/seeds/`: the seeds of §2.1 and the two managed documents (`AGENTS.md`, `pickup.md`): every file `aapp init` writes into a project from a starter.
+- The installed integration stays at the top of `templates/` and in `skills/`, `claude/`, as today (§2.1); moving it is not part of this plan.
+- `aapp install` copies `templates/` with its subfolders, as it copies the folder today.
+- The kit's release hook (`scripts/kit-on-release.sh`) updates the protocol version in every template under `templates/`, subfolders included (today `"$TEMPLATES_DIR"/*`, the top level only).
+
+### 2.3 One resolver: `AAPP::Paths::template_path($relative)`
+- `$relative` is the path under the templates home, subfolder included (`documents/plan-template.md`).
+- The home is `$AAPP_TEMPLATES` when set (the tests' sandbox), else the kit's `templates/` (`AAPP::Paths::kit_dir`). Nothing else: no checkout `templates/`, no primary checkout, no project copy.
+- A missing template refuses with one message naming the path and `aapp install`.
+- Every caller uses it, and their own lists go: `AAPP::Plan::template_path` (removed), `Pickup/Draft.pm:186`, `Review/Draft.pm:18`, `Adoption.pm:272/285/678`, `Init.pm` (`$c->{templates}`), `Plan/Queue.pm:110` (the plans queue seed), `TestRepo.pm:223`.
+
+### 2.4 No template in a project (clean break)
+- `aapp init` stops writing `.plans/plan-template.md` and `.plans/release/release_checklist.md` (`Init.pm:473-474`, tier 1). Tier 1 sync and its `.new` handling leave the code when nothing uses them.
+- `Status.pm`'s plan-template drift check (`_collect_templates`, `.plans/plan-template.md`) leaves.
+- `Adoption.pm`'s template-drift trigger stays for what still writes `.new` (the managed documents of tier 2); it no longer concerns templates.
+- Nothing detects, names or migrates an existing project copy. The copies in this repository are removed by hand in one manual plans commit when this plan lands (§5 Question 1).
+
+### 2.5 Customization
+- **A project's own checklist rules** live in `.agents/PROJECT.MD` (project-owned, never synced, read by every agent). The kit's checklists (P-152, P-174) end by pointing there; no copy, no hook.
+- **A project's own shape of rendered documents** (extra sections in every new plan): the refine hooks, kind `draft` (§2.6). `on-refine` runs inside the draft, before its commit, and may change the new plan; its changes land in the draft's commit.
+
+### 2.6 `aapp draft` through the refine hooks
+- `aapp draft` commits through `AAPP::Plan::edit_commit` with kind `draft`, as every other plan edit does: `pre-refine` (a gate; a refusal writes nothing), `on-refine` (in the transaction; a refusal commits nothing and removes the drafted file), the commit, `post-refine`.
+- The draft writes through P-180's operations (`plan_create`), so an `on-refine` handler gets the draft's leases through the envelope (P-180 §2.9) and its edits are part of the draft.
+- **`post-draft` leaves** (clean break): `AAPP::Hook`'s observer list, its section in `docs/reference/09-event-telemetry.md`, its cases in `t/core/event_telemetry.t`. Its facts travel in the refine payload (§2.7). The `draft` log event (`log_event('draft', …)`) and the issue provider's notice (`issue_send_refine`) stay as they are.
+
+### 2.7 One refine payload for every kind
+- `edit_event`'s payload: `command`, `event`, `plan_id`, `kind`, `args`, `files`, **`r_num`**, **`why`**, and `commit` for `post-refine`. One shape for every kind; kind-specific facts travel only in `args` and `files`.
+- **`r_num` and `why`** (from the logging spec's `post-refine`; P-130 §2.7 and §2.9): the R-line a strict-mode join wrote into the group's ledger, and its why; `""` for an edit that wrote none. Both strict-mode joins fill them: `aapp draft <slug> group <id> why "…"` (kind `draft`, `Draft.pm:275`) and `aapp plan join <id> <group> why "…"` (kind `group`, `Join.pm:73`). The audit link from the event to its ledger entry is then the same on both paths.
+- **For kind `draft`:** `args` is the draft's arguments as given (`["<slug>"]`, `["<slug>", "issue", "<num>"]`, `["<slug>", "group", "<id>", "why", "<text>"]`); `files` is every path the draft commits (the new plan; the group plan or `ISSUES.md` when involved).
+- `owner` (also in the spec's `post-refine` row) belongs to the amendment edits, which report through `post-amend`; it is not added here.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break` (template copies, the tier 1 sync, the checkout lookups and `post-draft` leave the kit)
 - **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
+**How tests are written:** with the task they belong to (`**Tests:**` on the task); each test's contract line in `lib/docs/<area>/<file>.md` is written with it, because the test engine runs nothing while a test lacks one. A phase is done when its tests and every earlier phase's tests pass.
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: The template home
+- [ ] Task 1.1: Move the templates into `templates/documents/` and `templates/checklists/`, the seeds and managed documents into `templates/seeds/` (§2.2), with `git mv`.
+- [ ] Task 1.2: `AAPP::Paths::template_path($relative)`: `$AAPP_TEMPLATES`, else the kit's `templates/`; a missing template refuses naming the path and `aapp install`. **Tests:** `t/core/paths.t::test_template_path_reads_kit_only`, `t/core/paths.t::test_template_path_missing_refuses`.
+- [ ] Task 1.3: `scripts/kit-on-release.sh` updates protocol versions in every template under `templates/`, subfolders included. **Tests:** `t/core/kit_release_hook.t` (its mock kit's templates in subfolders; the count covers them).
+- [ ] Task 1.4: `aapp install` copies the subfolders. **Tests:** `t/core/install.t::test_install_creates_and_consumes` (asserts a file in each subfolder).
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: Every caller through the resolver
+- [ ] Task 2.1: `AAPP::Plan::template_path` removed; `aapp draft`'s render uses `AAPP::Paths::template_path('documents/…')`. **Tests:** `t/verb/plan/draft.t` (its existing cases, on the new paths).
+- [ ] Task 2.2: `Pickup/Draft.pm`, `Review/Draft.pm`, `Plan/Queue.pm` through the resolver; their own lists removed. **Tests:** `t/verb/pickup.t`, `t/verb/review.t`, `t/verb/plan/queue.t` (existing cases, on the new paths).
+- [ ] Task 2.3: `Adoption.pm` through the resolver (`seeds/codemap.md`, `seeds/architecture.md`, `seeds/adoption.md`). **Tests:** `t/core/adoption.t` (existing cases).
+- [ ] Task 2.4: `Init.pm` through the resolver; seeds from `seeds/`; `.plans/plan-template.md` and `.plans/release/release_checklist.md` no longer written; the tier 1 sync and its `.new` handling removed. **Tests:** `t/core/template_sync.t` altered: its plan-template and release-checklist cases removed; `test_init_writes_no_template_copies` new.
+- [ ] Task 2.5: `Status.pm`'s plan-template drift check removed. **Tests:** `t/core/template_sync.t::test_status_reports_no_template_drift` new (no template entry in the drift list).
+- [ ] Task 2.6: `TestRepo.pm` through the resolver.
+- [ ] Task 2.7: A grep of `lib/`, `scripts/`, `t/` finds no other path to a template (`templates/<name>` outside the resolver, `.plans/plan-template.md`, `.plans/release/release_checklist.md`).
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 3: One refine payload
+- [ ] Task 3.1: `edit_event` adds `r_num` and `why` (`""` when none) for every kind. **Tests:** `t/core/event_telemetry.t::test_refine_payload_shape` new (every refine event carries the same keys).
+- [ ] Task 3.2: `aapp plan join` passes its strict-mode R-line and why to `edit_commit`. **Tests:** `t/verb/plan/join.t::test_strict_join_reports_r_num` new.
+
+### Phase 4: `aapp draft` through the refine hooks
+- [ ] Task 4.1: `aapp draft` commits through `edit_commit`, kind `draft`, `args` as given, `files` as committed, `r_num` and `why` from its strict-mode join. **Tests:** `t/verb/plan/draft.t::test_draft_runs_refine_hooks` (pre, on, post with kind `draft`), `t/verb/plan/draft.t::test_draft_on_refine_shapes_plan` (an `on-refine` handler's edit lands in the draft's commit), `t/verb/plan/draft.t::test_draft_pre_refine_refusal_writes_nothing`, `t/verb/plan/draft.t::test_strict_draft_reports_r_num`.
+- [ ] Task 4.2: `post-draft` removed from `AAPP::Hook`. **Tests:** `t/core/event_telemetry.t::test_plan_lifecycle_events` altered: its `post-draft` cases become `post-refine` with kind `draft`; `post-draft` leaves `@EVENTS`.
+
+### Phase 5: Documentation & finish
+- [ ] Task 5.1: `docs/reference/04-plugin-and-hook-engine.md` (the refine payload; `on-refine` with kind `draft` as the way to shape new plans), `docs/reference/09-event-telemetry.md` (`post-draft` removed; `post-refine` with `r_num`, `why`), `docs/reference/11-document-governance.md` (templates read from the kit; tier 1 gone; seeds and managed documents).
+- [ ] Task 5.2: `lib/docs/verbs/plan.md` (`draft` reads `documents/…` from the kit; the refine hooks at draft; `join`'s payload), `lib/docs/verbs/review.md` (the RFC template's path).
+- [ ] Task 5.3: `templates/seeds/AGENTS.md`: the plan template's path in its text.
+- [ ] Task 5.4: Group P-173's `## Architecture & Codemap`: the template home, the resolver, the refine payload (a heading request to the group while it is in development, else edited before the group starts).
+- [ ] Task 5.5: Checklist: every test named in Phases 1–4 exists, passes and has its contract line.
+- [ ] Task 5.6: `./aapp test strict quiet` passes.
+- [ ] Task 5.7: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 5.8: Hand the developer the exact commands for the manual plans commit that removes `.plans/plan-template.md` and `.plans/release/release_checklist.md` from this repository (§5 Question 1); the implementer does not run raw git in `.plans`.
 
 ---
 
@@ -75,28 +145,89 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `templates/plan-template.md` -> Moved to `templates/documents/`.
+- [ ] `templates/group-template.md` -> Moved to `templates/documents/`.
+- [ ] `templates/rfc-template.md` -> Moved to `templates/documents/`.
+- [ ] `templates/release_checklist.md` -> Moved to `templates/checklists/`.
+- [ ] `NEW FILE` `templates/documents/plan-template.md` -> The plan template's home.
+- [ ] `NEW FILE` `templates/documents/group-template.md` -> The group template's home.
+- [ ] `NEW FILE` `templates/documents/rfc-template.md` -> The RFC template's home.
+- [ ] `NEW FILE` `templates/checklists/release_checklist.md` -> The release checklist's home.
+- [ ] `templates/000-archive-ledger.md` -> Moved to `templates/seeds/`.
+- [ ] `templates/done-issues-archive.md` -> Moved to `templates/seeds/`.
+- [ ] `templates/issues.md` -> Moved to `templates/seeds/`.
+- [ ] `templates/issues_road_map.md` -> Moved to `templates/seeds/`.
+- [ ] `templates/plans_road_map.md` -> Moved to `templates/seeds/`.
+- [ ] `templates/adoption.md` -> Moved to `templates/seeds/`.
+- [ ] `templates/architecture.md` -> Moved to `templates/seeds/`.
+- [ ] `templates/changelog.md` -> Moved to `templates/seeds/`.
+- [ ] `templates/codemap.md` -> Moved to `templates/seeds/`.
+- [ ] `templates/PROJECT.MD` -> Moved to `templates/seeds/`.
+- [ ] `templates/AGENTS.md` -> Moved to `templates/seeds/`.
+- [ ] `templates/pickup.md` -> Moved to `templates/seeds/`.
+- [ ] `NEW FILE` `templates/seeds/000-archive-ledger.md` -> Seed.
+- [ ] `NEW FILE` `templates/seeds/done-issues-archive.md` -> Seed.
+- [ ] `NEW FILE` `templates/seeds/issues.md` -> Seed.
+- [ ] `NEW FILE` `templates/seeds/issues_road_map.md` -> Seed.
+- [ ] `NEW FILE` `templates/seeds/plans_road_map.md` -> Seed.
+- [ ] `NEW FILE` `templates/seeds/adoption.md` -> Seed.
+- [ ] `NEW FILE` `templates/seeds/architecture.md` -> Seed.
+- [ ] `NEW FILE` `templates/seeds/changelog.md` -> Seed.
+- [ ] `NEW FILE` `templates/seeds/codemap.md` -> Seed.
+- [ ] `NEW FILE` `templates/seeds/PROJECT.MD` -> Seed.
+- [ ] `NEW FILE` `templates/seeds/AGENTS.md` -> Managed document; the plan template's path in its text.
+- [ ] `NEW FILE` `templates/seeds/pickup.md` -> Managed document.
+- [ ] `lib/AAPP/Paths.pm` -> `template_path`.
+- [ ] `lib/AAPP/Plan.pm` -> `template_path` removed; render through the resolver; `edit_event`'s payload.
+- [ ] `lib/AAPP/Runner/Plan/Draft.pm` -> Commits through `edit_commit` (kind `draft`); `post-draft` call removed.
+- [ ] `lib/AAPP/Runner/Plan/Join.pm` -> `r_num` and `why` to `edit_commit`.
+- [ ] `lib/AAPP/Runner/Pickup/Draft.pm` -> Through the resolver.
+- [ ] `lib/AAPP/Runner/Review/Draft.pm` -> Through the resolver.
+- [ ] `lib/AAPP/Runner/Plan/Queue.pm` -> The queue seed through the resolver.
+- [ ] `lib/AAPP/Runner/Init.pm` -> Through the resolver; no template copies; tier 1 removed.
+- [ ] `lib/AAPP/Runner/Status.pm` -> The plan-template drift check removed.
+- [ ] `lib/AAPP/Adoption.pm` -> Through the resolver.
+- [ ] `lib/AAPP/Hook.pm` -> `post-draft` removed.
+- [ ] `lib/AAPP/TestRepo.pm` -> Through the resolver.
+- [ ] `scripts/kit-on-release.sh` -> Subfolders included.
+- [ ] `lib/docs/core/paths.md` -> `template_path` contract lines.
+- [ ] `lib/docs/core/template_sync.md` -> Contract lines of the altered and new cases.
+- [ ] `lib/docs/core/event_telemetry.md` -> Contract lines of the altered and new cases.
+- [ ] `lib/docs/core/kit_release_hook.md` -> Contract line for subfolders.
+- [ ] `lib/docs/core/install.md` -> Contract line for subfolders.
+- [ ] `lib/docs/verbs/plan.md` -> `draft` and `join` contract and test lines.
+- [ ] `lib/docs/verbs/review.md` -> The RFC template's path.
+- [ ] `t/core/paths.t` -> Resolver cases.
+- [ ] `t/core/template_sync.t` -> Template copies gone; new cases.
+- [ ] `t/core/event_telemetry.t` -> `post-draft` → `post-refine`; payload shape.
+- [ ] `t/core/kit_release_hook.t` -> Templates in subfolders.
+- [ ] `t/core/install.t` -> Subfolders installed.
+- [ ] `t/verb/plan/draft.t` -> Refine hooks at draft; strict-mode `r_num`.
+- [ ] `t/verb/plan/join.t` -> Strict-mode `r_num` in the payload.
+- [ ] `docs/reference/04-plugin-and-hook-engine.md` -> The refine payload; shaping new plans with `on-refine`.
+- [ ] `docs/reference/09-event-telemetry.md` -> `post-draft` removed; `post-refine` fields.
+- [ ] `docs/reference/11-document-governance.md` -> Templates read from the kit; tiers.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `ARCHITECTURE.md` -> Through group P-173's `## Architecture & Codemap`.
+- [ ] `.agents/CODEMAP.md` -> Through group P-173's `## Architecture & Codemap`.
+- [ ] `templates/skills/` -> Installed integration; not moved here.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [x] **Question 1 (the copies already in projects):** removed by hand: when this plan lands the developer removes `.plans/plan-template.md` and `.plans/release/release_checklist.md` in one manual plans commit (Task 5.8); no kit code detects or removes them. Decided 2026-11-22.
+* [x] **Question 2 (the managed documents' folder):** `AGENTS.md` and `pickup.md` go in `templates/seeds/` with the plain seeds: one folder for everything `init` writes into a project. Decided 2026-11-22.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-11-21:** Plan initialized from `pickup.md`.
-* **2026-11-21:** Refined blast radius and locked module boundaries.
+* **2026-11-21:** Drafted into group P-173.
+* **2026-11-22:** Written: one template home in the kit, in subfolders, one resolver, no template copies in projects; `aapp draft` through the refine hooks (kind `draft`), `post-draft` removed; `r_num` and `why` in the refine payload (P-130 §2.7, §2.9; the logging spec). Q1 (manual removal of this repository's copies) and Q2 (managed documents in `seeds/`) decided.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
      `pre-done` gate can refuse a plan with open findings or unticked fixes. -->
-
