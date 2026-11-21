@@ -13,5 +13,4 @@
 ## 📋 Queued
 ### 🔺 Urgent
 ### Normal
-- [ ] #261 -> plan rename changes the file name and links but leaves the plan's H1 title naming the old slug's title (queued 2026-11-21)
 ### Low
