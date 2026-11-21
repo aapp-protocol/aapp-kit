@@ -62,7 +62,7 @@ The per-run `done … integrate target <branch>` does have one, for a plan in no
 - **Nothing detects the old key** (clean break): a repository that still has `aapp.integrateTarget` set keeps a git config line the kit no longer reads; no test names it.
 
 ### Order
-After P-180 and group P-173: all three change `lib/AAPP/Plan.pm`.
+First of the three: P-179, then P-180, then group P-173. All three change `lib/AAPP/Plan.pm`; P-180 and the group build on `done`'s words as this plan leaves them.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break`
@@ -160,6 +160,7 @@ After P-180 and group P-173: all three change `lib/AAPP/Plan.pm`.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-19:** Drafted for #245: the landing branch is always the parent from the Base.
 * **2026-11-22:** `aapp.integrateTarget` goes; `target <branch>` stays for a plan in no group (the rescue when its parent branch is gone), refused for groups and members; test inventory (no test names the old key); `docs/reference/02-cli-commands-and-verbs.md` added; order after P-180 and P-173.
+* **2026-11-22:** Order: P-179 first, then P-180, then group P-173.
 * **2026-11-22:** The `integrate` word goes: `done <id>` follows `aapp.integrate`, a strategy word names the landing, an archived plan is retried by plain `done`; under `manual` a landing without a strategy is asked in a terminal and refused with an error without one, archive-only being `no-integrate` (no squash fallback, no new setting); messages, altered test calls and docs listed; `CHEATSHEET.md`'s `done` rows written out as the short reference kept true.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
