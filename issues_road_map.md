@@ -13,4 +13,5 @@
 ## 📋 Queued
 ### 🔺 Urgent
 ### Normal
+- [ ] #264 -> plugin do drops an empty quoted argument (reason "") when it splits a do line into words (queued 2026-11-21)
 ### Low
