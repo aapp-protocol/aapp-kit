@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #271 | `Medium` | `BUG` | 2026-11-22 | `lib/AAPP/Runner/Plan/Restore.pm` | plan restore keeps the aborted plan's Base and Worktree header lines; a later freeze-start binds it in the main checkout on the development branch, not in a new worktree |  | 🟡 `Incubated` |  |
 | #270 | `Low` | `DOCS` | 2026-11-22 | `CHEATSHEET.md` | CHEATSHEET.md lists aapp refine <id> "<msg>" and other aapp refine forms; the verb is gone (Unknown command), the live form is aapp plan commit |  | 🟡 `Incubated` |  |
 | #266 | `Low` | `CORE` | 2026-11-21 | `lib/AAPP/Runner/Note.pm` | notes.rewriteRef names refs/notes/ai before the ref exists, so git warns 'notes ref refs/notes/ai is invalid' on every amend and rebase |  | 🟡 `Incubated` |  |
 | #263 | `Low` | `DOCS` | 2026-11-21 | `docs/recipes/plugins-and-hooks/02-custom-pre-gate-hooks.md` | recipe 02's compliance gate runs gitleaks protect --staged and counts untracked files at pre-done, where nothing is staged for the plan |  | 🟡 `Incubated` |  |
