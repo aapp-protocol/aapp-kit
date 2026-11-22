@@ -6,7 +6,7 @@
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** ⚡ In Development
-* **Base:** `e31d0aac` (feature/post-port-docs-overhaul)
+* **Base:** `e3e46687` (feature/post-port-docs-overhaul)
 * **Worktree:** .workspace/P190 (plan/P190-docs-ref-attribution-and-json)
 * **Group:** P-187
 * **Commits:** `4d988636`
