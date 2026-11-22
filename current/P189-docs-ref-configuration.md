@@ -9,7 +9,7 @@
 * **Base:** `e31d0aac` (feature/post-port-docs-overhaul)
 * **Worktree:** .workspace/P189 (plan/P189-docs-ref-configuration)
 * **Group:** P-187
-* **Commits:** none
+* **Commits:** `a1f7f935`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -57,16 +57,16 @@ Wave 1 member of `P-187`. Verifies and updates `docs/reference/03-configuration-
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Check Against Code & Contracts
-- [ ] Task 1.1: Audit every `aapp.*` key in `lib/AAPP/` and `lib/docs/core/config.md` against `docs/reference/03-configuration-matrix.md`.
-- [ ] Task 1.2: Audit `lib/AAPP/Config.pm` and `lib/docs/core/config.md` against `docs/reference/15-configuration-hierarchy.md`.
+- [x] Task 1.1: Audit every `aapp.*` key in `lib/AAPP/` and `lib/docs/core/config.md` against `docs/reference/03-configuration-matrix.md`.
+- [x] Task 1.2: Audit `lib/AAPP/Config.pm` and `lib/docs/core/config.md` against `docs/reference/15-configuration-hierarchy.md`.
 
 ### Phase 2: Update Documentation
-- [ ] Task 2.1: Update `docs/reference/03-configuration-matrix.md` with accurate keys, defaults, scopes, and zero legacy bash references.
-- [ ] Task 2.2: Update `docs/reference/15-configuration-hierarchy.md` with accurate precedence, `main.conf` allowlist, and zero legacy bash references.
+- [x] Task 2.1: Update `docs/reference/03-configuration-matrix.md` with accurate keys, defaults, scopes, and zero legacy bash references.
+- [x] Task 2.2: Update `docs/reference/15-configuration-hierarchy.md` with accurate precedence, `main.conf` allowlist, and zero legacy bash references.
 
 ### Phase 3: Verification
-- [ ] Task 3.1: Verify zero broken relative links, zero machine paths, and zero stale `.sh`/`aapp refine` references in both files.
-- [ ] Task 3.2: Log any out-of-bounds code or `lib/docs/` discrepancies via `aapp issue log`.
+- [x] Task 3.1: Verify zero broken relative links, zero machine paths, and zero stale `.sh`/`aapp refine` references in both files.
+- [x] Task 3.2: Log any out-of-bounds code or `lib/docs/` discrepancies via `aapp issue log`.
 
 ---
 
