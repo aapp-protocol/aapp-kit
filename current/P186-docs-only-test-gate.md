@@ -84,19 +84,19 @@ This plan gives the gate an opt-in second command for plans whose commits touch 
 Each test is written with its task, together with its contract line in `lib/docs/core/hooks.md`.
 
 ### Phase 1: The sample
-- [ ] Task 1.1: Add `DOCS_PATHS` and `DOCS_TEST_CMD` (both empty) to `examples/hooks/test-gate.sh.sample`, with a header note on what they do and the pattern rules (§2.1).
-- [ ] Task 1.2: Add the changed-files step (§2.2) and the decision and output (§2.3), after the review check.
+- [x] Task 1.1: Add `DOCS_PATHS` and `DOCS_TEST_CMD` (both empty) to `examples/hooks/test-gate.sh.sample`, with a header note on what they do and the pattern rules (§2.1).
+- [x] Task 1.2: Add the changed-files step (§2.2) and the decision and output (§2.3), after the review check.
   **Tests:** `test_pre_done_test_gate_docs_only`; `test_pre_done_test_gate_sample` still passes.
 
 ### Phase 2: This repository's gate
-- [ ] Task 2.1: Bring `.agents/hooks/test-gate.sh` in line with the sample, with the values in §2.4.
-- [ ] Task 2.2: Re-pin its line in `.agents/skills/aapp-hooks/registry.tsv` with `aapp hook-hash`, in the same commit.
+- [x] Task 2.1: Bring `.agents/hooks/test-gate.sh` in line with the sample, with the values in §2.4.
+- [x] Task 2.2: Re-pin its line in `.agents/skills/aapp-hooks/registry.tsv` with `aapp hook-hash`, in the same commit.
 
 ### Phase 3: Docs and verification
-- [ ] Task 3.1: `docs/reference/04-plugin-and-hook-engine.md` §7: a "Docs-only plans" bullet (the two settings, the pattern rules, doubt runs `TEST_CMD`).
-- [ ] Task 3.2: `CHEATSHEET.md` Test gate row: name `DOCS_PATHS` / `DOCS_TEST_CMD`.
-- [ ] Task 3.3: Run `./aapp test strict quiet`; all green.
-- [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 3.1: `docs/reference/04-plugin-and-hook-engine.md` §7: a "Docs-only plans" bullet (the two settings, the pattern rules, doubt runs `TEST_CMD`).
+- [x] Task 3.2: `CHEATSHEET.md` Test gate row: name `DOCS_PATHS` / `DOCS_TEST_CMD`.
+- [x] Task 3.3: Run `./aapp test strict quiet`; all green.
+- [x] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
