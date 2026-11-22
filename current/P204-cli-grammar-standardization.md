@@ -37,7 +37,7 @@ Merge criterion: every member archived and the pre-done gate green on the featur
 ## 3. Members & Order
 Members run one after another; each lands on the feature branch before the next starts.
 
-1. **P-205** (`P205-amend-verb.md`): `aapp amend request | approve | refuse | withdraw | decision | deviation | status`, the ledger from the plan's header, and the move of requests into their plans at a group's `done`. First: P-153 and it both change `Plan/Amend.pm`; after P-152 (`Plan/Done.pm`).
+1. **P-205** (`P205-amend-verb.md`): `aapp amend request | approve | refuse | withdraw | decision | deviation | status`, the ledger from the plan's header, and the move of requests into their plans at a group's `done`. First: it takes the ledger words P-153 drops, and both change group `done`; after P-152 (`Plan/Done.pm`).
 2. **P-153** (`P153-group-noun-and-architecture-spec.md`): the `aapp group` noun without the ledger words. After the amend verb, and after P-152 (`Plan/Done.pm`); to be refined before freeze.
 3. **P-206** (`P206-group-landing-switch.md`): a group's `* **Landing:** feature | parent`, set only by `aapp group landing <gid> feature|parent` before freeze; `parent` lands each member on the group's parent. After P-153 (the `aapp group` noun).
 4. **Small plans cut from P-156** (`P156-argument-order.md`): one per command family (issue lane, commit, pause, pickup, commit subjects).
@@ -64,7 +64,7 @@ No changes.
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Architecture & Codemap (gate):** write the sections after group P-173 merges, on its text (it replaces `## 📂 3. Global Structural Mapping`): the `aapp group` noun, `AAPP::Doc::Group`, `lib/AAPP/Runner/Group.pm` and `lib/AAPP/Runner/Group/<Word>.pm`, the `<!-- AAPP-GROUP-SPEC:END -->` delimiter, `Plan/Join.pm` and `Plan/Leave.pm` gone (P-153); `lib/AAPP/Runner/Amend.pm` and the amend verb, requests returning at a group's `done` (P-205); `## Group Lifecycle: Ownership, Amendments, Done (P-103)` and `#### Plan Groups (P-64)` follow.
+* [ ] **Architecture & Codemap (gate):** write the sections after group P-173 merges, on its text (it replaces `## 📂 3. Global Structural Mapping`): the `aapp group` noun, `AAPP::Doc::Group`, `lib/AAPP/Runner/Group.pm` and `lib/AAPP/Runner/Group/<Word>.pm`, the `<!-- AAPP-GROUP-SPEC:END -->` delimiter, `Plan/Join.pm` and `Plan/Leave.pm` gone (P-153); `lib/AAPP/Runner/Amend.pm` and the amend verb, requests returning at a group's `done` (P-205); the Landing field, `lib/AAPP/Runner/Group/Landing.pm`, `AAPP::State::group_landing` and `group_branch` (P-206); `## Group Lifecycle: Ownership, Amendments, Done (P-103)` and `#### Plan Groups (P-64)` follow.
 * [x] **Question 1 (Released members):** a member bundled into `release/*/plans/` by a release during the group gets its requests in its file there: they belong to its implementation and are looked up with it. Decided 2026-11-22.
 
 ---
