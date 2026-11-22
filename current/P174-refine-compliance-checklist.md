@@ -138,6 +138,7 @@ The scratch file (path from P-152's accessor in `AAPP::Paths`; local, git-ignore
 ### Amendments
 - R2 2026-11-22 · `templates/skills/aapp-digest/SKILL.md` · names templates/plan-template.md, moved to templates/documents/plan-template.md (by P-182, landed `9b7eab13`)
 - **DEV-1** 2026-11-22 · `lib/AAPP/Runner/Plan/Draft.pm` · an offline draft writes no refine checklist (its id is temporary); offline sync writes it under the real id
+- **DEV-2** 2026-11-22 · `lib/AAPP/Runner/Plan/Commit.pm` · the refine checklist is written once (draft, offline sync, or plan commit when missing) and never rewritten: a plain list, dated notes as leads; start replaces it; no design-section reader (Task 1.3 reverted)
 
 ---
 
