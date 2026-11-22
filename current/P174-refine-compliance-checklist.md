@@ -5,7 +5,7 @@
 * **Changelog:** Added: a refine checklist, written into a plan's scratch file at draft and again after every refine round; the digest, review and freeze skills work through it
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Group:** P-173
 * **Commits:** none
@@ -130,6 +130,7 @@ The scratch file (path from P-152's accessor in `AAPP::Paths`; local, git-ignore
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-22:** Plan locked and frozen into 🔷 Frozen via freeze.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-19:** Plan initialized from `pickup.md`.
 * **2026-11-19:** Refined blast radius and locked module boundaries.
