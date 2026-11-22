@@ -66,6 +66,7 @@ A request number is `73`, `R73` or `r73`, as today.
 - **`withdraw`:** the requester, from its own checkout; a request whose requester is archived, by an approver through the governance gate (P-177, unchanged).
 - **`decision`:** from a checkout bound to a plan of the group, as today.
 - **`status`:** any plan, in any status.
+- **`land now`:** lands on the ledger plan's branch: a group ledger's `* **Feature Branch:**`, otherwise the parent in the plan's Base (`_parent` reads `ledger_file`, no scope).
 
 ### 2.4 A request belongs to the plan that makes it
 - The owner is the requester. `for <owner-id>` leaves `request`; the request line loses its `· for P-<n>` part (`AAPP::Doc::Plan` request render and parse); the two refusals that asked for `for` go. A file that a plan outside the group in development declares is still refused.
@@ -76,7 +77,7 @@ A request number is `73`, `R73` or `r73`, as today.
 - `AAPP::Runner::Amend::return_requests($group_file)`, called by the group's `done` once every member is archived and before the group is archived; its writes ride in the group's archive commit.
 - Each file request line leaves the group's `### Scope Requests`. A landed request is already recorded in its plan (`AAPP::Plan::record_in_owner`, at landing); any other closed request (refused, withdrawn, unused) is appended to its requester's `### Amendments`, as its line reads.
 - The requester's file is found in `done/` or `release/*/plans/` by one resolver, `AAPP::Plan::archived_file($id)`; `record_in_owner`'s callers reuse it for an archived requester. This is the one kit write into a plan file in `done/` or `release/*/plans/`.
-- Heading requests and decisions stay on the group plan.
+- Heading requests, decisions and the `new member` lines (`AAPP::Plan::join_record`: requester the group, no file) stay on the group plan.
 
 ### 2.6 Commit subjects, hook and event
 - Subjects `amend(<action>): <ledger-id> …` (P-156 §2.4): `amend(request): P-204 R7 from P-205`, `amend(approve): P-204 R7..R9 land now`, `amend(refuse): P-204 R7`, `amend(withdraw): P-204 R7`, `amend(decision): P-204 D3 (R7)`, `amend(deviation): P-205 DEV-2`. They replace `plan(amend): …`.
@@ -158,6 +159,7 @@ Order: after P-152 (it changes `lib/AAPP/Runner/Plan/Done.pm`); before P-153 (it
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-22:** `land now` picks its branch from the ledger plan, not a scope; `new member` lines stay on the group at return.
 * **2026-11-22:** Template paths as group P-173 declares them (`templates/seeds/AGENTS.md`, `templates/documents/group-template.md`); P-153 follows it for the ledger words and group `done`, not the amend module.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-22:** Drafted from P-204 §2: one `aapp amend` verb, the ledger from `ledger_file`, owner = requester, requests return at a group's `done`.
