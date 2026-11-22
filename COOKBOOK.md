@@ -1,6 +1,6 @@
 # 🍳 The AAPP Cookbook
 
-Welcome to the **Agent-Assisted Planning Protocol (AAPP) Cookbook**. While the [Technical Manual](MANUAL.md) serves as the authoritative architectural specification and command reference, the Cookbook provides practical, copy-pasteable, step-by-step solutions for real-world engineering workflows.
+Welcome to the **Asymmetric Agent Planning Protocol (AAPP) Cookbook**. While the [Technical Manual](MANUAL.md) serves as the authoritative architectural specification and command reference, the Cookbook provides practical, copy-pasteable, step-by-step solutions for real-world engineering workflows.
 
 ---
 
@@ -32,6 +32,8 @@ Disciplined execution techniques for complex codebases:
    *Orchestrate multiple AI agents working simultaneously across isolated Git worktrees.*
 4. [Planning a Plan Group](docs/recipes/workflows/planning-a-plan-group.md) `Advanced`
    *Decompose large architectural initiatives into aligned, sequential or parallel plan groups.*
+5. [Refining a Plan to Freeze](docs/recipes/workflows/refining-a-plan-to-freeze.md) `Advanced`
+   *Bring a large plan to a settled design before code: check against the code, inventories, issues, tests, a pause and one review.*
 
 ### 🟠 Track 4: Extensibility, Plugins & Lifecycle Hooks
 Supercharge AAPP with project-specific automation:

@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - slim the test suites to verb behaviour and core wrappers, fold `#nnn` regressions into behaviour tests, and add `lib/docs/core/` contracts (P-113) (`P-113`)
 
 ### Added
+- cookbook recipe on refining a large plan until it is ready to freeze, with a worked example (`P-185`)
 - a lock broker leases a plan file from a command's first write to its commit, so no command's edits ride along in another's commit; plan files keep their inode; one lock wait, aapp.lockWait (`P-180`)
 - `aapp plan restore <id> [reason "<text>"] [group <group-id> | group none]` brings an aborted plan back to `.plans/current/` as Under Review, in its group, its issue Planned again (`P-145`)
 - pluggable external governance protocol, configurable HITL lifecycle enforcement, and dynamic CLI prompt steering with structured telemetry (`P-131`)

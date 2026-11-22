@@ -83,6 +83,7 @@ Planning for the group is done when:
 - 📖 [Technical Manual: Plan Lifecycle Governance](../../../MANUAL.md#plan-lane-governance)
 - 🍳 [Recipe: Multi-Agent Worktrees](multi-agent-worktrees.md)
 - 🍳 [Recipe: TDD Failure Assertions](tdd-failure-assertions.md)
+- 🍳 [Recipe: Refining a Plan to Freeze](refining-a-plan-to-freeze.md)
 
 ## 🧭 Continuous Navigation
 - 🍳 [Cookbook Catalog](../../../COOKBOOK.md)
