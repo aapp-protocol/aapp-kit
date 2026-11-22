@@ -27,6 +27,11 @@ The integration mode determines how `aapp done` merges code from the plan's bran
 
 `aapp done <id> no-integrate` archives only and keeps the branch and worktree; `aapp done <id>` on the archived plan lands it later. A plan in no group whose parent branch is gone lands with `target <branch>` (its branch must contain `<branch>`); a group lands in its parent and a member on its group's feature branch, and `target` is refused for both.
 
+### Recorded Commits & Amendments (`squash` vs. `ff`)
+- **`squash`:** rewrites the plan's `* **Commits:**` header field to the single squash commit SHA alone.
+- **`ff`:** keeps the existing recorded commit hashes on `* **Commits:**`.
+- **Amendment commits:** in either mode, amendment commits are located by their `Amendment: R<n>` trailer, and the group's Amendments Ledger records `closed · landed <sha>`.
+
 ---
 
 ## 2. Automated Clean Rebase Engine (`aapp.autoRebase`)
@@ -103,14 +108,14 @@ During parallel development across multiple worktrees, concurrent integrations i
 - **Stale Takeover**: Locks carry PID metadata (`pid` and `info`). If the holding process exits or crashes, stale locks are automatically detected and taken over after a 5s grace window.
 
 ### 5.2 Headless Fast-Forward via Compare-and-Swap (CAS)
-- **Zero Primary Worktree Switching**: Integration fast-forwards the parent ref headlessly via `git update-ref refs/heads/<parent> <new_sha> <old_sha>` (or `git merge --ff-only` within the specific worktree checking out the parent, if any). The main repository root (`PRIMARY_ROOT`) is never switched or dirtied.
+- **Zero Primary Worktree Switching**: Integration fast-forwards the parent ref headlessly via `git update-ref refs/heads/<parent> <new_sha> <old_sha>` (or `git merge --ff-only` within the specific worktree checking out the parent, if any). The primary repository root is never switched or dirtied.
 - **CAS Mismatch Protection**: If an external process moves the parent ref during execution, `git update-ref` atomically rejects the update, preventing silent overwrites or divergent histories.
 
 ### 5.3 Option i Atomic Landing & Rollback
 - **Landing Order**: The parent branch is fast-forwarded via CAS **before** committing the plan archival to `.plans/done/`.
 - **Fail-Closed Rollback**: If the plan archive commit in `.plans` fails, the parent branch is automatically rolled back to its previous SHA (`<old_sha>`) while the parent lock remains held. Active plan buffers in `.workspace/` are preserved (resolving #124).
-- **Issue Fix Protection**: `aapp issue close` acquires `integrate/<parent>` when landing fixes via `_issue_land_fix`.
-- **Pre-Commit Raw Commit Boundary**: The pre-commit hook verifies `aapp_lock_path "integrate/<branch>"`. Direct raw commits to a parent branch currently undergoing active integration are rejected.
+- **Issue Fix Protection**: `aapp issue close` acquires `integrate/<parent>` when landing fixes via `AAPP::MiniPlan`.
+- **Pre-Commit Raw Commit Boundary**: `AAPP::Hooks::PreCommit` checks `AAPP::Paths::lock_held("integrate/<branch>")`. Direct raw commits to a parent branch currently undergoing active integration are rejected.
 - **Standalone Re-Gate**: Retrying integration on an archived plan (`aapp done <id>`) re-executes the `pre-done` test gate whenever an automated rebase takes place.
 
 **Settings on this page:** [Commits & Changelog](03-configuration-matrix.md#commits--changelog) · [Integration](03-configuration-matrix.md#integration)

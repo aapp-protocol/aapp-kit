@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - verify and update docs/reference/03-configuration-matrix.md and 15-configuration-hierarchy.md against Perl AAPP::Config (`P-189`)
 - verify and update docs/reference/05-ai-attribution-and-notes.md and 08-output-json.md against Perl AAPP::Attribution and AAPP::JSON (`P-190`)
+- verify and update docs/reference/10-integration-and-rebase.md, 12-git-plumbing.md, and 17-companion-development.md (including F35) (`P-191`)
 - aapp done lands per aapp.integrate or a strategy word (squash, ff, hook); the integrate word and aapp.integrateTarget are gone; plans, members and groups land in their Base's parent; target <branch> is for a plan in no group only (`P-179`)
 - port the kit runtime, hooks and test harness from bash to Perl 5.26+ with a single-pass workspace state model, decorative-only emojis and a built-in JSON engine (`P-111`)
 - the log key is `aapp.logFile`; the docs state the Perl 5.26+ runtime (`P-122`)
