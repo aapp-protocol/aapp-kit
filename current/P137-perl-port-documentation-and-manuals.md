@@ -110,7 +110,7 @@ The docs are made right in four passes, each finished before the next starts:
 - [ ] Task 2.4: Update Hook Architecture, Blast Radius Enforcement, and Telemetry sections in `MANUAL.md`.
 
 ### Phase 3: Cheatsheet & Adopter Docs Sync
-- [ ] Task 3.1: Synchronize `CHEATSHEET.md` with new verb forms and configuration parameters.
+- [ ] Task 3.1: Synchronize `CHEATSHEET.md` with new verb forms and configuration parameters, sweeping `lib/verbs.tsv` and `lib/AAPP/Runner/*/` so newly ported verbs/words with no prior docs are included.
 - [ ] Task 3.2: Verify consistency between `MANUAL.md`, `lib/verbs.tsv`, and `lib/docs/verbs/*.md`.
 - [ ] Task 3.3: Correct every page of the inventory from its checked contracts (`docs/`, `.agents/AGENTS.md`, `.agents/skills/`), the `docs` rows first (F34, F35).
 
