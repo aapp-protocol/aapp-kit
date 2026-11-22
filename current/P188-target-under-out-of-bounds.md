@@ -94,22 +94,22 @@ Both new tests use their own fixtures. Adding a case to the shared freeze action
 Each test is written with its task, together with its contract line in `lib/docs/verbs/plan.md`.
 
 ### Phase 1: The check
-- [ ] Task 1.1: Add `AAPP::State::oob_covered` (§2.1), with its header comment; name it in the `State` line of `.agents/CODEMAP.md`.
+- [x] Task 1.1: Add `AAPP::State::oob_covered` (§2.1), with its header comment; name it in the `State` line of `.agents/CODEMAP.md`.
 
 ### Phase 2: Freeze
-- [ ] Task 2.1: Add the step to `AAPP::Runner::Plan::Freeze::checks` (§2.2).
+- [x] Task 2.1: Add the step to `AAPP::Runner::Plan::Freeze::checks` (§2.2).
   **Tests:** `test_refuses_target_under_out_of_bounds`.
-- [ ] Task 2.2: Add "a Target File under its own Out of Bounds" to the `freeze` refusals line in `lib/docs/verbs/plan.md`.
+- [x] Task 2.2: Add "a Target File under its own Out of Bounds" to the `freeze` refusals line in `lib/docs/verbs/plan.md`.
 
 ### Phase 3: Amendment requests
-- [ ] Task 3.1: Add the refusal to `AAPP::Runner::Plan::Amend::request` (§2.3).
+- [x] Task 3.1: Add the refusal to `AAPP::Runner::Plan::Amend::request` (§2.3).
   **Tests:** `test_amend_request_refuses_out_of_bounds_file`.
-- [ ] Task 3.2: Add the refusal to the `amend` refusals in `lib/docs/verbs/plan.md`.
+- [x] Task 3.2: Add the refusal to the `amend` refusals in `lib/docs/verbs/plan.md`.
 
 ### Phase 4: Docs and verification
-- [ ] Task 4.1: `docs/reference/01-lifecycle-state-machine.md` §3.2 (Freezing): one line on the new refusal. `docs/reference/16-group-amendments.md`: one line on the request refusal.
-- [ ] Task 4.2: Run `./aapp test strict quiet`; all green.
-- [ ] Task 4.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 4.1: `docs/reference/01-lifecycle-state-machine.md` §3.2 (Freezing): one line on the new refusal. `docs/reference/16-group-amendments.md`: one line on the request refusal.
+- [x] Task 4.2: Run `./aapp test strict quiet`; all green.
+- [x] Task 4.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
