@@ -2,6 +2,7 @@
 
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #271 | `Medium` | `BUG` | 2026-11-22 | 2026-11-22 | `f7c3ac37` | [P-194](P194-restore-clears-start-fields.md) - Restore Clears Start Fields |  |
 | #216 | `Medium` | `GAP` | 2026-11-04 | 2026-11-22 | `e31d0aac` | [P-188](P188-target-under-out-of-bounds.md) - Target Under Out Of Bounds |  |
 | #269 | `High` | `CORE` | 2026-11-21 | 2026-11-21 | `567eca82` | archive_ledger_add appends rows to the end of the archive ledger instead of inserting under Shipped Releases (#269) |  |
 | #240 | `High` | `BUG` | 2026-11-17 | 2026-11-21 |  | unreleased rows moved to Current Unreleased Cycle (plans b6a8c72e); Plan.pm split to #269 |  |

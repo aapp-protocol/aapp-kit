@@ -57,3 +57,4 @@
 | 2026-11-22 | `P-189` | [`P189-docs-ref-configuration.md`](P189-docs-ref-configuration.md) | none | `e3e46687` | Docs Ref Configuration |
 | 2026-11-22 | `P-190` | [`P190-docs-ref-attribution-and-json.md`](P190-docs-ref-attribution-and-json.md) | none | `43bb9ba1` | Docs Ref Attribution And Json |
 | 2026-11-22 | `P-191` | [`P191-docs-ref-git-integration-companion.md`](P191-docs-ref-git-integration-companion.md) | none | `adba8c2a` | Docs Ref Git Integration Companion |
+| 2026-11-22 | `P-194` | [`P194-restore-clears-start-fields.md`](P194-restore-clears-start-fields.md) | #271 | `f7c3ac37` | Restore Clears Start Fields |
