@@ -36,7 +36,7 @@ The planning health engine (`AAPP::Health`) checks that the planning records agr
 | **Fix cells** | `ISSUES.md` | A *Target Plan / Fix* cell holding anything but nothing or a link written by a verb |
 | **Schema** | `ISSUES.md` | A `Type` that is not an uppercase token (`^[A-Z0-9_-]+$`); a Severity other than Critical, High, Medium or Low is a warning |
 
-`aapp refine pickup` checks each line on its own: a `- [ ] ` or `- [x] ` entry; an open entry written `- [ ] <title>: <text>`, with a title of at most `aapp.pickupTitleMax` characters ([Plans & worktrees settings](03-configuration-matrix.md#plans--worktrees)) and every `.plans/pickup/` file it names present.
+`aapp pickup commit` checks each line on its own: a `- [ ] ` or `- [x] ` entry; an open entry written `- [ ] <title>: <text>`, with a title of at most `aapp.pickupTitleMax` characters ([Plans & worktrees settings](03-configuration-matrix.md#plans--worktrees)) and every `.plans/pickup/` file it names present.
 
 ---
 
@@ -57,9 +57,9 @@ The kit's hooks, skills and agent settings change through `aapp init` / `aapp up
 
 Each failure names the file, the line or id, and the rule. Fix the record, then run the verb again; nothing was committed.
 
-- **Issue rows:** edit `ISSUES.md` and commit with `aapp refine issues "<msg>"`; a new row is logged with `aapp issue log`, never added by hand.
+- **Issue rows:** edit `ISSUES.md` and commit with `aapp issue commit "<msg>"`; a new row is logged with `aapp issue log`, never added by hand.
 - **Work queue:** the queue is written by `aapp issue queue` and `aapp issue hotfix` only; a stray line is removed with `aapp issue queue <num> remove`.
-- **Plan IDs:** plans are drafted with `aapp draft`, which takes the next id; a file renamed by hand is put back, or renamed with `aapp refine <id> slug <new-slug>`.
+- **Plan IDs:** plans are drafted with `aapp draft`, which takes the next id; a file renamed by hand is put back, or renamed with `aapp plan rename <id> <new-slug>`.
 - **Recorded commits:** `aapp commit adopt <sha>` records a commit made with raw `git commit`.
 - **Overlapping plans in development:** the second plan's `aapp start` is refused; finish or re-scope one of them.
 

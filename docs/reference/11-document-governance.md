@@ -26,7 +26,7 @@ AAPP manages repository files across upgrades, re-initializations, and migration
 ├────────────────────────────────────────────────────────────────────────┤
 │                   TIER 3: PURE DOMAIN / PROJECT DATA                   │
 │   • .plans/ISSUES.md              • .plans/issues_road_map.md          │
-│   • .plans/state_matrix.md        • .agents/CODEMAP.md                 │
+│   • .plans/plans_road_map.md      • .agents/CODEMAP.md                 │
 │   • .agents/PROJECT.MD            • ARCHITECTURE.md                    │
 │   Strategy: Initialized once on setup. NEVER overwritten during sync.  │
 └────────────────────────────────────────────────────────────────────────┘
@@ -40,7 +40,7 @@ These files contain core AAPP runtime machinery, hook executables, and structura
 - `.plans/plan-template.md`
 - `.plans/release/release_checklist.md`
 - `.plans/done/000-archive-ledger.md`
-- `.githooks/aapp-pre-commit`, `.githooks/pre-commit`, `.githooks/blast-radius-guard`, `.githooks/aapp-commit-msg`
+- `.githooks/pre-commit`, `.githooks/commit-msg`, `.githooks/post-commit`, `.githooks/post-rewrite`, `.githooks/blast-radius-guard`
 
 ### Divergence & Update Modes (`aapp.templateSync`)
 When `aapp init` updates a project, handling of Tier 1 files depends on `aapp.templateSync`:
@@ -80,7 +80,7 @@ During `aapp init`:
 Live database tables, architectural roadmaps, and active ledgers belong exclusively to the project:
 - `.plans/ISSUES.md` (active issue ledger)
 - `.plans/issues_road_map.md` (work queue)
-- `.plans/state_matrix.md` (plan state board)
+- `.plans/plans_road_map.md` (plans queue)
 - `.agents/CODEMAP.md` (repository architecture and ownership map)
 - `.agents/PROJECT.MD` (project-specific domain rules)
 - `ARCHITECTURE.md` (system constraints)
