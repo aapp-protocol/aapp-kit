@@ -215,12 +215,12 @@ sub is_consumable
 }
 
 # Usage     : if ( has_kit_signature($dir) ) { ... }
-# Purpose   : Tells whether a folder holds a kit: templates/pre-commit, templates/AGENTS.md and lib/.
+# Purpose   : Tells whether a folder holds a kit: templates/pre-commit, templates/seeds/AGENTS.md and lib/.
 # Returns   : 1 or 0.
 sub has_kit_signature
 {
     my ($dir) = @_;
-    return ( -f "$dir/templates/pre-commit" && -f "$dir/templates/AGENTS.md" && -d "$dir/lib" ) ? 1 : 0;
+    return ( -f "$dir/templates/pre-commit" && -f "$dir/templates/seeds/AGENTS.md" && -d "$dir/lib" ) ? 1 : 0;
 }
 
 # Usage     : if ( _is_develop_folder($dir) ) { ... }

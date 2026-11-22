@@ -163,7 +163,7 @@ Every setting, with its default and every value it accepts, is in the [Configura
 | [Hooks & Plugins](docs/reference/03-configuration-matrix.md#hooks--plugins) | `hook.<event>`, `allowLocalHooks`, `hookTimeout`, `pluginTimeout` |
 | [Offline](docs/reference/03-configuration-matrix.md#offline) | `offlineEnabled`, `offlineOnly`, `offlineIdOffset` |
 | [Status & Output](docs/reference/03-configuration-matrix.md#status--output) | `statusOutputWidth`, `statusItemsMax`, `statusTextMax`, `jsonLocalPath` |
-| [Release & Templates](docs/reference/03-configuration-matrix.md#release--templates) | `tagPrefix`, `initialVersion`, `releaseBranch`, `testCommand`, `templateSync` |
+| [Release & Templates](docs/reference/03-configuration-matrix.md#release--templates) | `tagPrefix`, `initialVersion`, `releaseBranch`, `testCommand` |
 | [Companion](docs/reference/03-configuration-matrix.md#companion) | `companion.<name>.path`, `companion.<name>.mode` (written by `aapp companion`) |
 | [Logging](docs/reference/03-configuration-matrix.md#logging) | `logFile` |
 

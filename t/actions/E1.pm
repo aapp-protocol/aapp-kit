@@ -5,6 +5,7 @@ use warnings;
 use utf8;
 use 5.026;
 
+use Cwd             ();
 use File::Path      ();
 use POSIX           ();
 use AAPP::Doc       ();
@@ -670,7 +671,18 @@ AAPP::Tests::register_action(
                 my $before = next_id($self);
                 my %r      = ( no_why => $self->verb_call( 'draft', 'sj-a', 'group', $g->{id} ) );
                 my $after  = next_id($self);
-                my $b      = drafted( $self, 'sj-b', 'group', $g->{id}, 'why', 'the parser needs a member of its own' );
+                # A post-refine handler keeps the strict-mode join draft's envelope in .git/sj-post.json.
+                my $kept     = Cwd::getcwd() . '/.git/sj-post.json';
+                my $handler  = "$self->{scratch}/sj-post.sh";
+                my $registry = '.agents/skills/aapp-hooks/registry.tsv';
+                AAPP::Tests::write_text( $handler, "#!/bin/sh\ncat > '$kept'\n" );
+                chmod( 0755, $handler ) or die "cannot chmod $handler: $!\n";
+                my $hash = $self->verb_call( 'hook-hash', $handler, 'post-refine', '10', 'notify' )->{out};
+                my $prev = -f $registry ? AAPP::Tests::read_text($registry) : undef;
+                File::Path::make_path('.agents/skills/aapp-hooks');
+                AAPP::Tests::write_text( $registry, join( '', map {"$_\n"} grep {/^post-refine\t/} split( /\n/, $hash ) ) );
+                my $b = drafted( $self, 'sj-b', 'group', $g->{id}, 'why', 'the parser needs a member of its own' );
+                defined $prev ? AAPP::Tests::write_text( $registry, $prev ) : unlink($registry);
                 $r{why} = $b->{call};
                 my $b_files = git_out( $self, '-C', '.plans', 'show', '--name-only', '--format=', 'HEAD' );
                 $self->ok_cmd( 'git', 'config', '--unset', 'aapp.governance' );
@@ -681,7 +693,8 @@ AAPP::Tests::register_action(
                 $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "fixture: $g->{id} back in review" );
                 return {
                     results => \%r,
-                    facts   => { group => $g->{id}, group_file => $g->{file}, ledger => $ledger, id_before => $before, id_after => $after, with_why => $b->{id}, without => $c->{id}, why_files => [ split( /\n/, $b_files ) ] },
+                    facts   => { group => $g->{id}, group_file => $g->{file}, ledger => $ledger, id_before => $before, id_after => $after, with_why => $b->{id}, without => $c->{id}, why_files => [ split( /\n/, $b_files ) ],
+                    why_post => AAPP::Tests::read_text($kept) },
                 };
             }
         );

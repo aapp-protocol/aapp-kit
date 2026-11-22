@@ -12,6 +12,7 @@ use AAPP::Tests ();
 
 our $PLAN_TEMPLATE = '.plans/plan-template.md';
 our $CHECKLIST     = '.plans/release/release_checklist.md';
+our $OLD_BLOCK     = "<!-- AAPP-PROTOCOL:START v0.0.1 -->\nOld kit conventions.\n<!-- AAPP-PROTOCOL:END -->";
 our $UNCLOSED      = 'Found unclosed <!-- AAPP-PROTOCOL:START --> marker';
 
 # Usage     : fixture($self)
@@ -45,14 +46,13 @@ sub text   { my ($file) = @_; return AAPP::Tests::read_text($file); }
 sub all { my ($r) = @_; return ( $r->{out} // '' ) . ( $r->{err} // '' ); }
 
 # Usage     : my $r = synced($self, @files)
-# Purpose   : Reruns aapp init and records what the files hold after it, and whether a .new buffer of the
-#             plan template was written.
-# Returns   : The call result with facts { <file> => text, new_buffer => 0|1 }.
+# Purpose   : Reruns aapp init and records what the files hold after it.
+# Returns   : The call result with facts { <file> => text }.
 sub synced
 {
     my ( $self, @files ) = @_;
     my $r = init($self);
-    $r->{facts} = { ( map { ( $_ => -e $_ ? text($_) : '' ) } @files ), new_buffer => -e "$PLAN_TEMPLATE.new" ? 1 : 0 };
+    $r->{facts} = { map { ( $_ => -e $_ ? text($_) : '' ) } @files };
     return $r;
 }
 
@@ -61,50 +61,28 @@ sub synced
 # Returns   : 1
 sub act { my ( $id, $code ) = @_; return AAPP::Tests::register_action( $id, epoch => 'E0', code => $code ); }
 
-# A590: one safe-mode rerun after five edits that touch different files.
+# A590: one rerun after edits that touch different files.
 act(
     'A590',
     sub {
         my ($self) = @_;
-        append( $PLAN_TEMPLATE, "\n## 7. Bespoke Project Architecture Matrix\n* custom section *\n" );
+        append( $CHECKLIST, "\n## 7. Bespoke Deploy Steps\n* custom section *\n" );
         append( $CHECKLIST, "- [ ] Checklist bullet mentioning `<!-- AAPP-PROTOCOL:START v1.0.0 -->` in prose\n" );
         append( '.plans/pickup.md',  "- [ ] Revolutionary idea: quantum blast radius validation\n" );
         append( '.agents/AGENTS.md', "\n## 🔒 Bespoke Security Guard\n- Custom policy.\n" );
         append( '.plans/ISSUES.md', "| #999 | P1 | CORE | 2026-09-21 | lib/a.sh | Active custom bug | Fix | 🟠 Incubated |\n" );
         AAPP::Tests::write_text( '.agents/CODEMAP.md', "# Project Specific Architecture Map\n" );
         AAPP::Tests::write_text( '.agents/PROJECT.MD', "# Project Specific Profile\n" );
-        return synced( $self, $PLAN_TEMPLATE, $CHECKLIST, '.plans/pickup.md', '.agents/AGENTS.md', '.plans/ISSUES.md', '.agents/CODEMAP.md', '.agents/PROJECT.MD' );
+        return synced( $self, $CHECKLIST, '.plans/pickup.md', '.agents/AGENTS.md', '.plans/ISSUES.md', '.agents/CODEMAP.md', '.agents/PROJECT.MD' );
     }
 );
 
-# A591: a plan template diverged without markers, in the default safe mode.
+# A595: a release checklist with an older kit block between the project's own steps.
 act(
-    'A591',
+    'A595',
     sub {
-        AAPP::Tests::write_text( $PLAN_TEMPLATE, "# Legacy Plan Template\n* Custom field without delimiter comments *\n" );
-        return synced( $_[0], $PLAN_TEMPLATE );
-    }
-);
-
-# A592: the same in strict mode.
-act(
-    'A592',
-    sub {
-        my ($self) = @_;
-        AAPP::Tests::write_text( $PLAN_TEMPLATE, "# Obsolete Plan Template\n* Diverged content *\n" );
-        $self->ok_cmd( 'git', 'config', 'aapp.templateSync', 'strict' );
-        return synced( $self, $PLAN_TEMPLATE );
-    }
-);
-
-# A593: the same in manual mode.
-act(
-    'A593',
-    sub {
-        my ($self) = @_;
-        AAPP::Tests::write_text( $PLAN_TEMPLATE, "# Manual Mode Custom Template\n" );
-        $self->ok_cmd( 'git', 'config', 'aapp.templateSync', 'manual' );
-        return synced( $self, $PLAN_TEMPLATE );
+        AAPP::Tests::write_text( $CHECKLIST, "# Release\n- [ ] Project step before\n$OLD_BLOCK\n- [ ] Project step after: deploy.sh\n" );
+        return synced( $_[0], $CHECKLIST );
     }
 );
 
@@ -121,46 +99,37 @@ act(
 sub test_init_provisions_templates
 {
     my ($self) = @_;
-    $self->file_exists_or_die($_) for $PLAN_TEMPLATE, $CHECKLIST, '.plans/done/000-archive-ledger.md';
+    $self->file_exists_or_die($_) for $CHECKLIST, '.plans/done/000-archive-ledger.md';
+    return 1;
+}
+
+sub test_init_writes_no_template_copies
+{
+    my ($self) = @_;
+    $self->true_or_die( !-e $PLAN_TEMPLATE, 'no plan template is copied into the project' );
+    $self->true_or_die( text('.plans/.gitignore') !~ /^\*\.new$/m, 'no *.new line in .plans/.gitignore' );
     return 1;
 }
 
 sub test_block_update_keeps_custom_sections
 {
     my ($self) = @_;
-    my $after = $self->action('A590')->{facts}{$PLAN_TEMPLATE};
-    $self->match_or_die( $after, qr/Bespoke Project Architecture Matrix/, 'the custom section is kept' );
-    $self->match_or_die( $after, qr/AAPP-PROTOCOL:START/,                 'the protocol block is there' );
+    my $after = $self->action('A590')->{facts}{$CHECKLIST};
+    $self->match_or_die( $after, qr/Bespoke Deploy Steps/, 'the custom section is kept' );
+    $self->match_or_die( $after, qr/AAPP-PROTOCOL:START/,  'the protocol block is there' );
     return 1;
 }
 
-sub test_safe_mode_writes_new_buffer
+sub test_release_checklist_block_refreshed
 {
     my ($self) = @_;
-    my $r = $self->action('A591');
-    $self->eq_or_die( $r->{facts}{new_buffer}, 1, 'the .new buffer is written' );
-    $self->match_or_die( $r->{facts}{$PLAN_TEMPLATE}, qr/Legacy Plan Template/, 'the diverged template is kept' );
-    $self->match_or_die( all($r), qr/wrote updated template to \.plans\/plan-template\.md\.new/, 'and the buffer named' );
-    return 1;
-}
-
-sub test_strict_mode_overwrites
-{
-    my ($self) = @_;
-    my $r     = $self->action('A592');
-    my $after = $r->{facts}{$PLAN_TEMPLATE};
-    $self->match_or_die( $after, qr/<!-- AAPP-PROTOCOL:START/, 'the template is restored' );
-    $self->true_or_die( $after !~ /Obsolete Plan Template/, 'the diverged text is gone' );
-    $self->match_or_die( all($r), qr/\[strict\] Overwrote diverged template/, 'saying so' );
-    return 1;
-}
-
-sub test_manual_mode_leaves_templates
-{
-    my ($self) = @_;
-    my $r = $self->action('A593');
-    $self->match_or_die( $r->{facts}{$PLAN_TEMPLATE}, qr/Manual Mode Custom Template/, 'the template is unchanged' );
-    $self->eq_or_die( $r->{facts}{new_buffer}, 0, 'no .new buffer' );
+    my $after = $self->action('A595')->{facts}{$CHECKLIST};
+    my $kit   = text("$self->{kit}/templates/seeds/release_checklist.md");
+    my ($inner) = $kit =~ /<!-- AAPP-PROTOCOL:START[^\n]*\n(.*?)<!-- AAPP-PROTOCOL:END -->/s;
+    $self->true_or_die( defined $inner && index( $after, $inner ) >= 0, 'the block is the kit\'s', $after );
+    $self->true_or_die( index( $after, 'Old kit conventions.' ) < 0, 'the older block is gone' );
+    $self->match_or_die( $after, qr/- \[ \] Project step before\n<!-- AAPP-PROTOCOL:START/,   'the step before is unchanged' );
+    $self->match_or_die( $after, qr/<!-- AAPP-PROTOCOL:END -->\n- \[ \] Project step after: deploy\.sh\n/, 'the step after is unchanged' );
     return 1;
 }
 
@@ -231,12 +200,24 @@ sub test_status_reports_synced
     return 1;
 }
 
-sub test_status_reports_drift
+sub test_status_reports_no_template_drift
 {
     my ($self) = @_;
     AAPP::Tests::write_text( $PLAN_TEMPLATE, "# Stale Plan Template\n<!-- Status must be exactly ONE of: Draft | In Progress -->\n" );
     my $r = status($self);
+    $self->match_or_die( all($r), qr/📑 Templates:  All worktree templates synced/, 'a plan template left in the project is not reported' );
+    return 1;
+}
+
+sub test_status_reports_drift
+{
+    my ($self) = @_;
+    my $rules = text('.agents/AGENTS.md');
+    $rules =~ s/<!-- AAPP-PROTOCOL:START v[^ ]+ -->/<!-- AAPP-PROTOCOL:START v0.0.1 -->/;
+    AAPP::Tests::write_text( '.agents/AGENTS.md', $rules );
+    my $r = status($self);
     $self->match_or_die( all($r), qr/📑 Templates:  1 template drifted.*-> run 'aapp init'/, 'one template drifted' );
+    $self->match_or_die( all($r), qr{\.agents/AGENTS\.md}, 'the rules file is named' );
     return 1;
 }
 

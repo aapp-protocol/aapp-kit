@@ -12,17 +12,18 @@ use AAPP::Tests ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/kit_release_hook.md. Run alone: prove -l t/core/kit_release_hook.t
 
-our @TEMPLATES = qw(AGENTS plan-template pickup release_checklist);
+our @TEMPLATES = qw(seeds/AGENTS documents/plan-template seeds/pickup seeds/release_checklist);
 our $HOOK      = './scripts/kit-on-release.sh';
 
 # Usage     : fixture($self)
-# Purpose   : A mock kit at version 1.0.0: its aapp, four managed templates and the kit's on-release hook, committed.
+# Purpose   : A mock kit at version 1.0.0: its aapp, four managed templates in the templates' subfolders
+#             and the kit's on-release hook, committed.
 # Returns   : 1
 sub fixture
 {
     my ($self) = @_;
     $self->init_repo();
-    File::Path::make_path( 'templates', 'scripts' );
+    File::Path::make_path( 'templates/seeds', 'templates/documents', 'scripts' );
     AAPP::Tests::write_text( 'aapp', "#!/usr/bin/env bash\nAAPP_VERSION=\"1.0.0\"\necho \"AAPP Kit \$AAPP_VERSION\"\n" );
     chmod( 0755, 'aapp' ) or die "cannot chmod aapp: $!\n";
     AAPP::Tests::write_text( "templates/$_.md", "# $_\n<!-- AAPP-PROTOCOL:START v1.0.0 -->\nBody\n<!-- AAPP-PROTOCOL:END -->\n" ) for @TEMPLATES;

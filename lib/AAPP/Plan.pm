@@ -893,25 +893,6 @@ sub render_template
     return $tpl;
 }
 
-# Usage     : my $path = template_path('plan-template.md')
-# Purpose   : templates/<name> from AAPP_TEMPLATES, the kit, this checkout or the primary checkout.
-# Returns   : The path; undef after an [ ERROR ] line.
-sub template_path
-{
-    my ($name) = @_;
-    my $paths = AAPP::Paths::resolve();
-    my $kit   = AAPP::Paths::kit_dir();
-    foreach my $dir ( $ENV{AAPP_TEMPLATES}, ( defined $kit ? "$kit/templates" : undef ), $paths->{root} . '/templates',
-        ( $paths->{primary_root} // '' ) . '/templates' )
-    {
-        if ( defined $dir && $dir ne '' && -f "$dir/$name" ) {
-            return "$dir/$name";
-        }
-    }
-    AAPP::Logger::print_msg( 'ERROR', "[Draft Refusal] templates/$name not found." );
-    return;
-}
-
 # Usage     : my $rc = render_plan($template, $target, 12, $today, $title, $text)
 # Purpose   : The plan file from its template: the date, the ID, the title (spliced last, as plain
 #             text), the changelog line and the summary paragraph; then the modes it is built under.
@@ -1740,13 +1721,17 @@ sub check_subject
 
 # Usage     : my $rc = edit_event('pre-refine', \%edit, \@files, $commit)
 # Purpose   : The pre-refine (gate), on-refine (in the transaction) and post-refine (observer) hooks of a
-#             plan edit; %edit names its kind, plan and arguments.
+#             plan edit; %edit names its kind, plan and arguments, and the R-line a strict-mode join wrote
+#             (r_num, why). One payload for every kind: plan_id, kind, args, files, r_num, why ('' when
+#             none), and commit for post-refine.
 # Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line when a gate or an in-transaction hook refused.
 sub edit_event
 {
     my ( $ev, $edit, $files, $commit ) = @_;
+    my $r_num = defined $edit->{r_num} && $edit->{r_num} ne '' ? "R$edit->{r_num}" : '';
     my @pairs = ( command => '"plan"', event => '"refine"', plan_id => AAPP::JSON::json_str( $edit->{pid} ), kind => AAPP::JSON::json_str( $edit->{kind} ),
-        args => hook_list( @{ $edit->{args} } ), files => hook_list( @{ $files // [] } ) );
+        args => hook_list( @{ $edit->{args} } ), files => hook_list( @{ $files // [] } ), r_num => AAPP::JSON::json_str($r_num),
+        why => AAPP::JSON::json_str( $r_num ne '' ? $edit->{why} // '' : '' ) );
     push @pairs, commit => AAPP::JSON::json_str( $commit // '' ) if $ev eq 'post-refine';
     my $rc = hook( $ev, hook_data(@pairs) );
     if ( $ev eq 'post-refine' || $rc == RETURN_OK ) {

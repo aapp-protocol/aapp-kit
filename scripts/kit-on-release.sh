@@ -4,7 +4,7 @@
 #
 # Synchronizes AAPP_VERSION in the CLI executable (`aapp`) and advances protocol
 # delimiter blocks (`<!-- AAPP-PROTOCOL:START v<version> -->`) across managed
-# templates in `templates/` during `aapp release`.
+# templates under `templates/`, subfolders included, during `aapp release`.
 #
 # Receives Dual Delivery payload:
 #   - POSIX Environment Variables:
@@ -88,7 +88,7 @@ if [ -d "$TEMPLATES_DIR" ]; then
             exit 1
         fi
         UPDATED_COUNT=$((UPDATED_COUNT + 1))
-    done < <(grep -l "<!-- AAPP-PROTOCOL:START" "$TEMPLATES_DIR"/* 2>/dev/null || true)
+    done < <(grep -rlE "<!-- AAPP-PROTOCOL:START v[0-9]" "$TEMPLATES_DIR" 2>/dev/null || true)
     echo "✔ [kit-on-release] Updated protocol version to v$RAW_VERSION in $UPDATED_COUNT template(s)"
 fi
 

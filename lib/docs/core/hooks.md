@@ -26,6 +26,9 @@ Run: `aapp test hooks`
 - `t/core/hooks.t::test_pre_refine_gate_vetoes_the_refine` -> a vetoing `pre-refine` hook stops the refine
 - `t/core/hooks.t::test_on_refine_failure_commits_nothing` -> a failing `on-refine` handler leaves nothing committed
 - `t/core/hooks.t::test_post_refine_receives_kind_and_commit` -> `post-refine` receives the refine's kind, commit and notes
+- `t/core/hooks.t::test_draft_runs_refine_hooks` -> `aapp draft` dispatches `pre-refine`, `on-refine` and `post-refine` with kind `draft` and its arguments as given; `post-refine` names the drafted file and the draft's commit
+- `t/core/hooks.t::test_draft_on_refine_shapes_plan` -> an `on-refine` handler's edit of the new plan lands in the draft's commit
+- `t/core/hooks.t::test_draft_pre_refine_refusal_writes_nothing` -> a vetoing `pre-refine` stops a draft: no plan file, no commit
 - `t/core/hooks.t::test_event_logger_sample` -> the event logger registers by `hook-hash`, writes one JSON line per event to the git dir by default, or to `aapp.logFile`
 - `t/core/hooks.t::test_hook_payload_carries_locks` -> a hook called while its verb holds a plan lock gets a `locks` list in its payload: domain, identity, token, path, size, mtime and lender
 - `t/core/hooks.t::test_envelope_not_in_verb_env` -> `AAPP_LOCK_LEASES` is set on the hook's process only, never in the verb's own environment

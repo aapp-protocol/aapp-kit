@@ -187,7 +187,7 @@ All planning and architectural tracking operates in the isolated `.plans/` workt
 ### 📋 Canonical Planning Invariant (AAPP Blueprints Over IDE Ephemeral Artifacts)
 - **Universal Blueprint Standard**: When asked to plan, architect, or scaffold an implementation (in natural language or via `/plan` / `/aapp-plan`), the agent MUST NEVER generate internal IDE scratchpads (such as `implementation_plan.md` in IDE cache directories).
 - **Two-Lane Routing**: Evaluate whether the request describes a bug in existing code (route to `.plans/ISSUES.md` first) or a new capability (scaffold in `.plans/current/`).
-- **Single Source of Truth**: All implementation plans MUST be authored as canonical AAPP blueprints in `.plans/current/P<num>-<slug>.md` using `templates/plan-template.md`, scaffolded and committed by `aapp plan draft`.
+- **Single Source of Truth**: All implementation plans MUST be authored as canonical AAPP blueprints in `.plans/current/P<num>-<slug>.md` using the kit's `templates/documents/plan-template.md`, scaffolded and committed by `aapp plan draft`.
 - **Visible Artifact Standard**: Canonical planning always leaves a committed or staged file in `.plans/current/' that is visible in 'aapp status'.
 
 `/aapp` starts a session: it reads this file in full and runs the status briefing; run it again after the conversation was summarised. A verb's syntax comes from `aapp help <verb>`, at the moment of use.

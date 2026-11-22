@@ -2073,8 +2073,8 @@ sub test_no_counter_check
 sub test_agent_docs_rules
 {
     my ($self) = @_;
-    my $agents = AAPP::Tests::read_text( $self->{kit} . '/templates/AGENTS.md' );
-    my $issues = AAPP::Tests::read_text( $self->{kit} . '/templates/issues.md' );
+    my $agents = AAPP::Tests::read_text( $self->{kit} . '/templates/seeds/AGENTS.md' );
+    my $issues = AAPP::Tests::read_text( $self->{kit} . '/templates/seeds/issues.md' );
     my $fix_sk = AAPP::Tests::read_text( $self->{kit} . '/.agents/skills/aapp-fix/SKILL.md' );
     $self->match_or_die( $agents, qr/aapp issue log/,                     'AGENTS template names aapp issue log' );
     $self->match_or_die( $agents, qr/Real data goes there, in the note/i, 'AGENTS template puts real data in note' );

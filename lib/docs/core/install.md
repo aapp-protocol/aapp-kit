@@ -10,7 +10,7 @@ Run: `aapp test install`
 - `t/core/install.t::test_claude_settings_merged` -> `init` writes the guard into `.claude/settings.json`, merging into existing settings without duplicates
 - `t/core/install.t::test_hooks_path_interop` -> an unset or kit `core.hooksPath` is set quietly; a foreign hooks path or an executable `.git/hooks/pre-commit` is left alone with the wiring line printed; a custom hook with that line enforces the blast radius
 - `t/core/install.t::test_init_collisions_and_restore` -> a project's own `templates/` is kept, a plain `.plans/` folder is refused, and a clone with remote kit branches mounts them
-- `t/core/install.t::test_install_creates_and_consumes` -> `aapp install` creates `~/.local/bin` and the share directory, keeps the template library link, and removes the installer clone
+- `t/core/install.t::test_install_creates_and_consumes` -> `aapp install` creates `~/.local/bin` and the share directory, keeps the template library link, copies the templates' subfolders (`documents/`, `seeds/`), and removes the installer clone, signed as a kit by `templates/seeds/AGENTS.md`
 - `t/core/install.t::test_install_keeps_folders_it_must_not_consume` -> `install` refuses `--keep` and keeps an installer folder holding extra files, uncommitted changes or a linked worktree
 - `t/core/install.t::test_installed_kit_runs_from_path` -> the installed kit holds `lib/` and no tests (`tests/`, `t/`), `aapp init` runs from the path, and a bin directory already on the path is reported, not edited
 - `t/core/install.t::test_install_fresh_bin_advises_relogin` -> a freshly created bin directory gets advice to log in again, and no rc file is edited

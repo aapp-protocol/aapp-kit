@@ -179,18 +179,9 @@ sub run
     my $plan_rel = "current/P${num}-${slug}.md";
     my $target_plan_file = "$plans/$plan_rel";
 
-    my $paths_res = AAPP::Paths::resolve() // {};
-    my $root      = $paths_res->{root} // ".";
-    my $primary   = $paths_res->{primary_root} // $root;
-    my @candidates = (
-        $ENV{AAPP_TEMPLATES} ? "$ENV{AAPP_TEMPLATES}/plan-template.md" : (),
-        "$root/templates/plan-template.md",
-        "$primary/templates/plan-template.md",
-        "$plans/plan-template.md",
-    );
-    my ($full_tpl) = grep { -f $_ } @candidates;
-    unless ( $full_tpl && -f $full_tpl ) {
-        return _refuse( $json, "Template templates/plan-template.md not found." );
+    my $full_tpl = AAPP::Paths::template_path('documents/plan-template.md');
+    if ( !defined $full_tpl ) {
+        return $json ? _refuse( $json, "Template templates/documents/plan-template.md not found." ) : RETURN_FAIL;
     }
 
     open my $tfh, '<:encoding(UTF-8)', $full_tpl or return _refuse( $json, "Cannot read $full_tpl: $!" );

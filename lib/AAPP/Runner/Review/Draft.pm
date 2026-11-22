@@ -14,8 +14,8 @@ use AAPP::Review ();
 use AAPP::State ();
 use AAPP::Text ();
 
-# The RFC template, relative to the kit, and the local folder RFCs live in, relative to the plans worktree.
-our $TEMPLATE   = 'templates/rfc-template.md';
+# The RFC template, relative to the template home, and the local folder RFCs live in, relative to the plans worktree.
+our $TEMPLATE   = 'documents/rfc-template.md';
 our $PICKUP_DIR = 'pickup';
 
 # Usage     : AAPP::Runner::Review::Draft->run($target)
@@ -153,10 +153,8 @@ sub _write_rfc
         AAPP::Logger::print_msg( 'ERROR', 'The .plans worktree was not found.' );
         return (RETURN_ERROR);
     }
-    my $kit      = AAPP::Paths::kit_dir();
-    my $template = defined $kit ? "$kit/$TEMPLATE" : '';
-    if ( !-r $template ) {
-        AAPP::Logger::print_msg( 'ERROR', "The RFC template is missing: $TEMPLATE in the kit. Reinstall the kit: aapp install." );
+    my $template = AAPP::Paths::template_path($TEMPLATE);
+    if ( !defined $template ) {
         return (RETURN_ERROR);
     }
     my $file = "$plans/$PICKUP_DIR/$name";

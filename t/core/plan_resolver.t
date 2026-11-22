@@ -266,8 +266,8 @@ sub test_seed_issue_id
 {
     my ($self) = @_;
     $self->eq_or_die( state_call( $self, 'seed_issue_id', '.plans' )->{ret}[0], RETURN_NOT_FOUND, 'no ledgers: not found' );
-    File::Copy::copy( "$self->{kit}/templates/issues.md",              '.plans/ISSUES.md' )                  or die "copy: $!\n";
-    File::Copy::copy( "$self->{kit}/templates/done-issues-archive.md", '.plans/done/000-issues-archive.md' ) or die "copy: $!\n";
+    File::Copy::copy( "$self->{kit}/templates/seeds/issues.md",              '.plans/ISSUES.md' )                  or die "copy: $!\n";
+    File::Copy::copy( "$self->{kit}/templates/seeds/done-issues-archive.md", '.plans/done/000-issues-archive.md' ) or die "copy: $!\n";
     $self->eq_or_die( state_call( $self, 'seed_issue_id', '.plans' )->{ret}[1], 1, 'template example rows are ignored' );
     issue_ledgers();
     $self->eq_or_die( state_call( $self, 'seed_issue_id', '.plans' )->{ret}[1], 98, 'past the highest numeric id in both ledgers' );

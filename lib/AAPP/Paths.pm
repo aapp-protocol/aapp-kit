@@ -198,6 +198,29 @@ sub kit_dir
     return Cwd::realpath($kit);
 }
 
+# Usage     : my $path = template_path('documents/plan-template.md')
+# Purpose   : The one template resolver: <home>/<relative>, the home being $AAPP_TEMPLATES when set,
+#             else the kit's templates/ (kit_dir). Nothing else is looked at.
+# Returns   : The path; undef after an [ ERROR ] line naming the path and 'aapp install'.
+sub template_path
+{
+    my ($relative) = @_;
+    my $home;
+    if ( defined $ENV{AAPP_TEMPLATES} && $ENV{AAPP_TEMPLATES} ne '' ) {
+        $home = $ENV{AAPP_TEMPLATES};
+    }
+    else {
+        my $kit = kit_dir();
+        $home = "$kit/templates" if defined $kit;
+    }
+    if ( defined $home && -f "$home/$relative" ) {
+        return "$home/$relative";
+    }
+    my $where = defined $home ? "$home/$relative" : "templates/$relative (no kit found)";
+    AAPP::Logger::print_msg( 'ERROR', "[Template] $where not found. Run 'aapp install' to restore the kit's templates." );
+    return;
+}
+
 # Usage     : my $home = home_dir()
 # Purpose   : The user's home: $HOME, else %USERPROFILE% on Windows.
 # Returns   : The folder, or undef when neither is set.

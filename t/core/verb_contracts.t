@@ -179,7 +179,7 @@ sub test_daily_verbs_in_agent_reference
 {
     my ($self) = @_;
     my $kit    = $self->{kit};
-    my @lines  = split /\n/, AAPP::Tests::read_text("$kit/templates/AGENTS.md");
+    my @lines  = split /\n/, AAPP::Tests::read_text("$kit/templates/seeds/AGENTS.md");
     my @ref;
     my $in = 0;
     for my $line (@lines) {
@@ -189,7 +189,7 @@ sub test_daily_verbs_in_agent_reference
     }
     my $reference = join( "\n", @ref );
     my @errors;
-    push @errors, "templates/AGENTS.md has no '## … CLI Reference' section" if $reference eq '';
+    push @errors, "templates/seeds/AGENTS.md has no '## … CLI Reference' section" if $reference eq '';
     for my $r ( _manifest_rows($kit) ) {
         next if $r->{tier} ne 'daily';
         my $verb = $r->{verb};
@@ -212,9 +212,9 @@ sub test_rules_file_has_no_walkthroughs
 {
     my ($self) = @_;
     my $kit    = $self->{kit};
-    my $txt    = AAPP::Tests::read_text("$kit/templates/AGENTS.md");
+    my $txt    = AAPP::Tests::read_text("$kit/templates/seeds/AGENTS.md");
     $self->true_or_die( $txt !~ /First-Run Repository Onboarding/ && $txt !~ /mv \.plans\/current/ && $txt =~ /Canonical Planning Invariant/,
-        'templates/AGENTS.md holds no walkthroughs and keeps planning invariant' );
+        'templates/seeds/AGENTS.md holds no walkthroughs and keeps planning invariant' );
     return 1;
 }
 
@@ -222,8 +222,8 @@ sub test_rules_file_points_to_help
 {
     my ($self) = @_;
     my $kit    = $self->{kit};
-    my $txt    = AAPP::Tests::read_text("$kit/templates/AGENTS.md");
-    $self->true_or_die( $txt =~ m{`/aapp`} && $txt =~ /aapp help <verb>/, 'templates/AGENTS.md points to /aapp and aapp help <verb>' );
+    my $txt    = AAPP::Tests::read_text("$kit/templates/seeds/AGENTS.md");
+    $self->true_or_die( $txt =~ m{`/aapp`} && $txt =~ /aapp help <verb>/, 'templates/seeds/AGENTS.md points to /aapp and aapp help <verb>' );
     return 1;
 }
 
@@ -231,7 +231,7 @@ sub test_every_skill_in_rules_index
 {
     my ($self) = @_;
     my $kit    = $self->{kit};
-    my @lines  = split /\n/, AAPP::Tests::read_text("$kit/templates/AGENTS.md");
+    my @lines  = split /\n/, AAPP::Tests::read_text("$kit/templates/seeds/AGENTS.md");
     my @ref;
     my $in = 0;
     for my $line (@lines) {
@@ -240,7 +240,7 @@ sub test_every_skill_in_rules_index
         push @ref, $line if $in && $line =~ /^\|/;
     }
     my $table = join( "\n", @ref );
-    my $txt   = AAPP::Tests::read_text("$kit/templates/AGENTS.md");
+    my $txt   = AAPP::Tests::read_text("$kit/templates/seeds/AGENTS.md");
     my @errors;
     push @errors, 'the skill index does not name .agents/skills/<name>/SKILL.md'
         if $txt !~ /\.agents\/skills\/<name>\/SKILL\.md/;

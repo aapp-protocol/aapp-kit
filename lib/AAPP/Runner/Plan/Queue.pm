@@ -9,6 +9,7 @@ use File::Copy ();
 use AAPP::CommitEngine ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
 use AAPP::Logger ();
+use AAPP::Paths  ();
 use AAPP::Plan   ();
 use AAPP::State  ();
 
@@ -107,7 +108,7 @@ sub run
 }
 
 # Usage     : my $rc = seed()
-# Purpose   : A missing plans queue is made from templates/plans_road_map.md.
+# Purpose   : A missing plans queue is made from the seed templates/seeds/plans_road_map.md.
 # Returns   : RETURN_OK; RETURN_ERROR after an [ ERROR ] line.
 sub seed
 {
@@ -115,9 +116,9 @@ sub seed
     if ( -f $file ) {
         return RETURN_OK;
     }
-    my $tpl = AAPP::Plan::template_path($AAPP::Plan::QUEUE_FILE);
+    my $tpl = AAPP::Paths::template_path("seeds/$AAPP::Plan::QUEUE_FILE");
     if ( !defined $tpl || !File::Copy::copy( $tpl, $file ) ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Plan] Could not create .plans/$AAPP::Plan::QUEUE_FILE from templates/$AAPP::Plan::QUEUE_FILE." );
+        AAPP::Logger::print_msg( 'ERROR', "[Plan] Could not create .plans/$AAPP::Plan::QUEUE_FILE from templates/seeds/$AAPP::Plan::QUEUE_FILE." );
         return RETURN_ERROR;
     }
     return RETURN_OK;

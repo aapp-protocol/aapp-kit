@@ -253,7 +253,7 @@ Settings: [Attribution & Notes](03-configuration-matrix.md#attribution--notes). 
 ## 2. Setup & Maintenance
 
 ### `aapp init`
-- Sets up the repository, or brings it to the installed kit's protocol: the `.plans`, `.agents` and `.githooks` worktrees (mounted from the remote's branches when they exist), the rules and starter files, hooks, agent wiring, default settings, the Plan ID counter and the adoption checklist. Safe to run again. Walk-through: [Adopting an Existing Repository](../recipes/getting-started/adopt-existing-repo.md). Setting: [`aapp.templateSync`](03-configuration-matrix.md#release--templates).
+- Sets up the repository, or brings it to the installed kit's protocol: the `.plans`, `.agents` and `.githooks` worktrees (mounted from the remote's branches when they exist), the rules and starter files, hooks, agent wiring, default settings, the Plan ID counter and the adoption checklist. Safe to run again. Walk-through: [Adopting an Existing Repository](../recipes/getting-started/adopt-existing-repo.md). It copies no template into the project (templates are read from the kit) and always refreshes the kit's block in the managed documents ([Document Governance](11-document-governance.md)).
 
 ### `aapp install`
 - Installs the kit for your user: `aapp` in `~/.local/bin`, its files in `${XDG_DATA_HOME:-~/.local/share}/aapp-kit/`; offers to add `~/.local/bin` to `PATH`. It then deletes the clone it ran from, unless that is a development clone ([CONTRIBUTING.md](../../CONTRIBUTING.md)).

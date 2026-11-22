@@ -11,7 +11,7 @@ Author durable, version-controlled architecture blueprints in `.plans/current/` 
 
 > ### 📋 Canonical Planning Invariant
 > - **Universal Blueprint Standard**: When asked to plan, architect, or scaffold an implementation (via `/plan`, `/aapp-plan`, or in natural language), the agent **MUST NEVER** generate internal IDE scratchpads (such as `implementation_plan.md` in IDE cache directories).
-> - **Single Source of Truth**: All implementation plans **MUST** be authored as canonical blueprints in `.plans/current/P<num>-<slug>.md` using `templates/plan-template.md`, scaffolded and committed by `aapp plan draft`.
+> - **Single Source of Truth**: All implementation plans **MUST** be authored as canonical blueprints in `.plans/current/P<num>-<slug>.md` using the kit's `templates/documents/plan-template.md`, scaffolded and committed by `aapp plan draft`.
 > - **Visible Artifact Standard**: Canonical planning always leaves a committed or staged file in `.plans/current/` that is visible in `aapp status`.
 
 ---

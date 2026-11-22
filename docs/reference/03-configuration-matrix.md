@@ -382,13 +382,7 @@ Word · default `parallel` · read by `aapp test` (the kit's Perl tests)
 Number, 2 or more · default the CPU count rounded down to a multiple of 4 · read by `aapp test` in `parallel` mode
 - The test files run at once; set it below the CPU count to keep threads free for other work. A number below 2 is refused, naming the key; nothing runs.
 
-### `aapp.templateSync`
-Enum · default `safe` · read by `aapp init`, `aapp upgrade`
-In every mode a missing file is created from its template, and project data files (ledgers, state matrix) are never overwritten ([11. Document Governance](11-document-governance.md)).
-- `safe`: in a file with the kit's managed block (`<!-- AAPP-PROTOCOL:START … END -->`), the block is refreshed and the rest is kept. A template file without a block that differs from the kit's is kept, and the kit's version is written beside it as `<file>.new`.
-- `strict`: managed blocks are refreshed as in `safe`; a template file without a block that differs is overwritten with the kit's version.
-- `manual`: existing files are left untouched.
-- Any other value counts as `safe`.
+Templates take no setting: they are read from the installed kit, and `aapp init` always refreshes the kit's block in the managed documents ([11. Document Governance](11-document-governance.md)).
 
 ---
 

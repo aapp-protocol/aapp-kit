@@ -2,7 +2,7 @@
 
 ## Ingress
 - words (bare tokens, P-138):
-    - `draft <id>`: a design review of plan `<id>` (🟣 Under Review or 📝 Refining): writes its RFC, `.plans/pickup/p<n>-<slug>-rfc.md`, from `templates/rfc-template.md`; nothing is committed (`pickup/` is local and ignored)
+    - `draft <id>`: a design review of plan `<id>` (🟣 Under Review or 📝 Refining): writes its RFC, `.plans/pickup/p<n>-<slug>-rfc.md`, from the kit's `templates/documents/rfc-template.md` (`AAPP::Paths::template_path`); nothing is committed (`pickup/` is local and ignored)
     - `draft <slug>`: an RFC for a topic with no plan yet, `.plans/pickup/<slug>-rfc.md` (`<slug>` normalised as `aapp draft` does); its §1 quotes the open pickup line whose title normalises to `<slug>`, when there is one
     - `flag <id> "<finding>" [file <path>]`: an implementation review of plan `<id>` (⚡ In Development): appends finding `F<n>` to its `## 🔍 7. Implementation Review`; `file` names the file the finding is about
     - `fix <id> F<n> "<task>"`: the implementer's answer: appends `- [ ] F<n>: <task>` to `## 🧩 8. Review Fixes`; the finding becomes `planned`
@@ -17,7 +17,7 @@
     - `F<n>` continues from the highest number in §7; findings are never renumbered
 - `<reviewer>`: the agent identity (`AAPP::Attribution::resolve_ai_identity`: agent tokens, `AAPP_AGENT_*`, the worktree's `aapp.aiAgent`), else `git config user.name`
 - an amendment a fix needs: the request number written in the task as `(R<n>)`; a finding about a file outside the Target Files needs one
-- reads: the plan file, its ledger for `fix done` (its group plan's `## 📋 Amendments Ledger` `### Scope Requests`, or a plan in no group's own `### Amendments`, P-130), `templates/rfc-template.md`, `.plans/pickup.md`, the active buffer and the other worktrees' buffers (the owner rule)
+- reads: the plan file, its ledger for `fix done` (its group plan's `## 📋 Amendments Ledger` `### Scope Requests`, or a plan in no group's own `### Amendments`, P-130), the kit's `templates/documents/rfc-template.md`, `.plans/pickup.md`, the active buffer and the other worktrees' buffers (the owner rule)
 - reads config: `user.name`, `aapp.aiAgent` (per worktree), `aapp.logFile`
 
 ## Preconditions

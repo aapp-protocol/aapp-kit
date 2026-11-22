@@ -12,6 +12,7 @@ use POSIX      ();
 use AAPP::Config    ();
 use AAPP::Doc       ();
 use AAPP::Doc::Plan ();
+use AAPP::Paths     ();
 use AAPP::Tests     ();
 use AAPP::Git         ();
 use AAPP::Git::Config ();
@@ -180,19 +181,20 @@ sub seed_plans_and_issues
 {
     my ( $t, $root, $pick ) = @_;
     my $day    = POSIX::strftime( '%Y-%m-%d', localtime );
-    my $kit    = "$t->{kit}/templates";
+    local $ENV{AAPP_TEMPLATES} = "$t->{kit}/templates";
     my @plans  = grep { $pick->{ $_->[1] } } @PLANS;
     my @issues = grep { $pick->{ $_->{pool} } } @ISSUES;
     my %file   = map { ( $_->[0] => plan_file( $_->[0], $_->[1] ) ) } @plans;
     foreach my $plan (@plans) {
-        AAPP::Tests::plan_write( ".plans/current/$file{ $plan->[0] }", plan_text( $kit, $day, @{$plan} ) );
+        AAPP::Tests::plan_write( ".plans/current/$file{ $plan->[0] }", plan_text( $day, @{$plan} ) );
     }
     my $c0 = $t->git_or_die( 'seed: C0', AAPP::Git::Refs::short("$DEV_BRANCH~1") );
     AAPP::Tests::write_text( '.plans/ISSUES.md', issues_text( AAPP::Tests::read_text('.plans/ISSUES.md'), $day, \%file, @issues ) );
     AAPP::Tests::write_text( '.plans/done/000-issues-archive.md', archive_text( AAPP::Tests::read_text('.plans/done/000-issues-archive.md'), $day, $c0 ) );
     AAPP::Tests::write_text( '.plans/issues_road_map.md', roadmap_text( AAPP::Tests::read_text('.plans/issues_road_map.md'), $day, @issues ) );
     # The plans queue, holding no plan (the schema queues none).
-    File::Copy::copy( "$kit/plans_road_map.md", '.plans/plans_road_map.md' ) or die "seed: cannot copy the plans queue: $!\n";
+    my $queue = AAPP::Paths::template_path('seeds/plans_road_map.md') // die "seed: no plans queue seed\n";
+    File::Copy::copy( $queue, '.plans/plans_road_map.md' ) or die "seed: cannot copy the plans queue: $!\n";
     $t->git_or_die( 'seed: stage plans', AAPP::Git::Index::stage( [], { all => 1, dir => '.plans' } ) );
     $t->git_or_die( 'seed: commit plans', AAPP::Git::Index::commit( 'seed: plans and issues of the prepared repository', { dir => '.plans', id => 0 } ) );
     return 1;
@@ -207,20 +209,22 @@ sub plan_file
     return "P$n-seed-" . lc($pool) . "-$n.md";
 }
 
-# Usage     : my $text = plan_text($templates, $day, $n, $pool, $status, \@targets, \%extra)
-# Purpose   : A seeded plan written from the kit's own template for its kind (plan or group): its id,
-#             title, status, header fields, Target Files and no open question.
-# Returns   : The file's text; dies on an unknown status.
+# Usage     : my $text = plan_text($day, $n, $pool, $status, \@targets, \%extra)
+# Purpose   : A seeded plan written from the kit's own template for its kind (plan or group), found
+#             through AAPP::Paths::template_path: its id, title, status, header fields, Target Files and
+#             no open question.
+# Returns   : The file's text; dies on an unknown status or a missing template.
 sub plan_text
 {
-    my ( $templates, $day, $n, $pool, $status, $targets, $extra ) = @_;
+    my ( $day, $n, $pool, $status, $targets, $extra ) = @_;
     $extra //= {};
     my $kind     = $extra->{kind} // 'plan';
-    my $template = { plan => 'plan-template.md', group => 'group-template.md' }->{$kind};
+    my $template = { plan => 'documents/plan-template.md', group => 'documents/group-template.md' }->{$kind};
     my $slug     = $STATUS{$status} // die "seed: P-$n has the unknown status '$status'\n";
     my $glyph    = AAPP::Config::plan_status_render($slug) // die "seed: the plan-state registry has no '$slug'\n";
     my $title    = "Seed $pool $n";
-    my $text     = AAPP::Tests::read_text("$templates/$template");
+    my $path     = AAPP::Paths::template_path($template) // die "seed: no template $template\n";
+    my $text     = AAPP::Tests::read_text($path);
     # The template's placeholders, filled as 'aapp draft' fills them.
     $text =~ s/P-XX/P-$n/g;
     $text =~ s/\[(?:Feature or Refactor Name|Group Name)\]/$title/g;

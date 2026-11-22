@@ -274,8 +274,9 @@ act(
     }
 );
 
-# A580: pre-refine, on-refine and post-refine hooks (the first two fail while .git/rf-veto or .git/rf-fail
-# exists, the third copies its envelope to .git/rf-post.json) and a drafted plan with an uncommitted note.
+# A580: pre-refine, on-refine and post-refine hooks (the first two copy their envelope to .git/rf-pre.json
+# and .git/rf-on.json and fail while .git/rf-veto or .git/rf-fail exists, the third copies its envelope to
+# .git/rf-post.json) and a drafted plan with an uncommitted note.
 act(
     'A580',
     [],
@@ -283,8 +284,8 @@ act(
         my ($self) = @_;
         my $flags = Cwd::getcwd() . '/.git';
         my $dir   = $self->{scratch};
-        script( 'rf-pre.sh',  "#!/usr/bin/env bash\ncat > /dev/null\n[ ! -f \"$flags/rf-veto\" ]\n", $dir );
-        script( 'rf-on.sh',   "#!/usr/bin/env bash\ncat > /dev/null\n[ ! -f \"$flags/rf-fail\" ]\n", $dir );
+        script( 'rf-pre.sh',  "#!/usr/bin/env bash\ncat > \"$flags/rf-pre.json\"\n[ ! -f \"$flags/rf-veto\" ]\n", $dir );
+        script( 'rf-on.sh',   "#!/usr/bin/env bash\ncat > \"$flags/rf-on.json\"\n[ ! -f \"$flags/rf-fail\" ]\n", $dir );
         script( 'rf-post.sh', "#!/usr/bin/env bash\ncat > \"$flags/rf-post.json\"\n", $dir );
         my $lines = '';
         foreach my $h ( [ 'rf-pre.sh', 'pre-refine', 'gate' ], [ 'rf-on.sh', 'on-refine', 'gate' ], [ 'rf-post.sh', 'post-refine', 'notify' ] ) {
@@ -323,6 +324,58 @@ act(
         my $r = refine_with( $self, '' );
         $r->{facts}{commit} = $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', '--short', 'HEAD' )->{out} =~ s/\s+\z//r;
         $r->{facts}{post}   = AAPP::Tests::read_text('.git/rf-post.json');
+        return $r;
+    }
+);
+
+# Usage     : my $r = draft_with($self, $lines, $flag, $slug)
+# Purpose   : A draft with the hook lines registered and the flag set (rf-veto, rf-fail or none); the
+#             envelopes the A580 handlers kept are cleared first.
+# Returns   : The draft's result, with the plans HEAD before and after, the drafted file (or '') and the
+#             envelopes as facts.
+sub draft_with
+{
+    my ( $self, $lines, $flag, $slug ) = @_;
+    my $flagf = Cwd::getcwd() . "/.git/$flag";
+    unlink( map {".git/rf-$_.json"} qw(pre on post) );
+    AAPP::Tests::write_text( $flagf, '' ) if $flag ne '';
+    my $before = plans_head($self);
+    my $r      = undoing( sub { registered( $lines, sub { both( $self->verb_call( 'draft', $slug ) ) } ) }, sub { unlink($flagf) if $flag ne '' } );
+    my ($file) = glob(".plans/current/P*-$slug.md");
+    my %env    = map { ( $_ => AAPP::Tests::read_text(".git/rf-$_.json") ) } qw(pre on post);
+    return { %{$r}, facts => { before => $before, after => plans_head($self), file => $file // '', %env } };
+}
+
+# A587: a draft vetoed by pre-refine.
+act( 'A587', ['A585'], sub { draft_with( $_[0], $_[0]->action('A580')->{facts}{lines}, 'rf-veto', 'rf-vetoed' ) } );
+
+# A588: a draft through the three refine hooks; the commit it made.
+act(
+    'A588',
+    ['A587'],
+    sub {
+        my ($self) = @_;
+        my $r = draft_with( $self, $self->action('A580')->{facts}{lines}, '', 'rf-drafted' );
+        $r->{facts}{commit} = $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', '--short', 'HEAD' )->{out} =~ s/\s+\z//r;
+        return $r;
+    }
+);
+
+# A589: a draft whose on-refine handler (an aapp process) adds a Change Log line to the new plan.
+act(
+    'A589',
+    ['A588'],
+    sub {
+        my ($self) = @_;
+        my $code = 'my $in = do { local $/; <STDIN> }; my ($f) = $in =~ /"files"\s*:\s*\[\s*"([^"]+)"/ or exit 2;'
+            . ' AAPP::Plan::plan_edit( AAPP::State::plans_root() . "/$f", sub { $_[0]->change_log_add( "2026-11-22", "shaped by on-refine" ) } ) == RETURN_OK or exit 3;';
+        my $path  = script( 'rf-shape.sh', "#!/bin/sh\n" . child_line( $self, $code ) . "\n", $self->{scratch} );
+        my $out   = verb_ok( $self, 'hook-hash', $path, 'on-refine', '30', 'gate' )->{out};
+        my $lines = join( '', map {"$_\n"} grep {/^on-refine\t/} split( /\n/, $out ) );
+        my $r     = draft_with( $self, $lines, '', 'rf-shaped' );
+        my $rel   = $r->{facts}{file} =~ s{^\.plans/}{}r;
+        $r->{facts}{committed} = $rel ne '' ? $self->run_cmd( 'git', '-C', '.plans', 'show', "HEAD:$rel" )->{out} : '';
+        $r->{facts}{dirty}     = $rel ne '' ? $self->run_cmd( 'git', '-C', '.plans', 'status', '--porcelain', '--', $rel )->{out} : '';
         return $r;
     }
 );
@@ -790,6 +843,46 @@ sub test_post_refine_receives_kind_and_commit
     $self->true_or_die( AAPP::Tests::json_holds( $pj, '"kind": "message"' ),  'the kind',    $pj );
     $self->true_or_die( AAPP::Tests::json_holds( $pj, qq{"commit": "$sha"} ), 'the commit',  $pj );
     $self->true_or_die( index( $pj, '"note one"' ) >= 0,         'the notes',   $pj );
+    return 1;
+}
+
+sub test_draft_runs_refine_hooks
+{
+    my ($self) = @_;
+    repo($self);
+    my $r = $self->action('A588');
+    $self->eq_or_die( $r->{exit}, 0, 'the draft commits', $r->{out} . $r->{err} );
+    my $f = $r->{facts};
+    my $rel = $f->{file} =~ s{^\.plans/}{}r;
+    foreach my $ev (qw(pre on post)) {
+        $self->true_or_die( AAPP::Tests::json_holds( $f->{$ev}, '"kind": "draft"' ), "$ev-refine sees kind draft", $f->{$ev} );
+        $self->true_or_die( AAPP::Tests::json_holds( $f->{$ev}, '"args": ["rf-drafted"]' ), "$ev-refine sees the draft's arguments", $f->{$ev} );
+    }
+    $self->true_or_die( AAPP::Tests::json_holds( $f->{post}, qq{"files": ["$rel"]} ),          'post-refine names the drafted file', $f->{post} );
+    $self->true_or_die( AAPP::Tests::json_holds( $f->{post}, qq{"commit": "$f->{commit}"} ), 'and the draft\'s commit',           $f->{post} );
+    return 1;
+}
+
+sub test_draft_on_refine_shapes_plan
+{
+    my ($self) = @_;
+    repo($self);
+    my $r = $self->action('A589');
+    $self->eq_or_die( $r->{exit}, 0, 'the draft commits', $r->{out} . $r->{err} );
+    $self->match_or_die( $r->{facts}{committed}, qr/shaped by on-refine/, 'the handler\'s edit is in the draft\'s commit' );
+    $self->eq_or_die( $r->{facts}{dirty}, '', 'nothing of the plan is left uncommitted' );
+    return 1;
+}
+
+sub test_draft_pre_refine_refusal_writes_nothing
+{
+    my ($self) = @_;
+    repo($self);
+    my $r = $self->action('A587');
+    $self->true_or_die( $r->{exit} != 0, 'the draft is stopped' );
+    $self->eq_or_die( $r->{facts}{after}, $r->{facts}{before}, 'nothing is committed' );
+    $self->eq_or_die( $r->{facts}{file},  '',                  'no plan file is written' );
+    $self->match_or_die( $r->{out} . $r->{err}, qr/pre-refine/, 'naming the hook' );
     return 1;
 }
 

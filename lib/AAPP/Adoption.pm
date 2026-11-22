@@ -269,67 +269,27 @@ sub _trig_project_map
     my ($root) = @_;
     my $docs = AAPP::Config::get('aapp.docs');
     return 0 if defined $docs && $docs eq 'false';
-    my $templ_dir = -d "$root/templates" ? "$root/templates" : ( $ENV{AAPP_TEMPLATES} // '' );
-    if ( -f "$root/.agents/CODEMAP.md" && -f "$templ_dir/codemap.md" ) {
-        return 1 if _files_identical( "$root/.agents/CODEMAP.md", "$templ_dir/codemap.md" );
-    }
-    if ( -f "$root/ARCHITECTURE.md" && -f "$templ_dir/architecture.md" ) {
-        return 1 if _files_identical( "$root/ARCHITECTURE.md", "$templ_dir/architecture.md" );
-    }
-    return 0;
+    return _map_is_seed($root);
 }
 
 sub _chk_project_map
 {
     my ($root) = @_;
-    my $templ_dir = -d "$root/templates" ? "$root/templates" : ( $ENV{AAPP_TEMPLATES} // '' );
-    if ( -f "$root/.agents/CODEMAP.md" && -f "$templ_dir/codemap.md" ) {
-        return 0 if _files_identical( "$root/.agents/CODEMAP.md", "$templ_dir/codemap.md" );
-    }
-    if ( -f "$root/ARCHITECTURE.md" && -f "$templ_dir/architecture.md" ) {
-        return 0 if _files_identical( "$root/ARCHITECTURE.md", "$templ_dir/architecture.md" );
-    }
-    return 1;
+    return _map_is_seed($root) ? 0 : 1;
 }
 
-sub _trig_template_drift
+# Usage     : if ( _map_is_seed($root) ) { ... }
+# Purpose   : Tells whether .agents/CODEMAP.md or ARCHITECTURE.md is still the kit's seed, unchanged.
+# Returns   : 1 or 0.
+sub _map_is_seed
 {
     my ($root) = @_;
-    # Find *.new files up to maxdepth 3 under root
-    my @found;
-    opendir my $dh, $root or return 0;
-    my @items = grep { $_ !~ /^\.\.?$/ } readdir $dh;
-    closedir $dh;
-    for my $it (@items) {
-        my $p = "$root/$it";
-        if ( -f $p && $it =~ /\.new$/ ) {
-            return 1;
-        } elsif ( -d $p && $it ne '.git' && $it ne '.workspace' ) {
-            opendir my $sub1, $p or next;
-            my @subitems1 = grep { $_ !~ /^\.\.?$/ } readdir $sub1;
-            closedir $sub1;
-            for my $s1 (@subitems1) {
-                my $p1 = "$p/$s1";
-                if ( -f $p1 && $s1 =~ /\.new$/ ) {
-                    return 1;
-                } elsif ( -d $p1 && $s1 ne '.git' ) {
-                    opendir my $sub2, $p1 or next;
-                    my @subitems2 = grep { $_ !~ /^\.\.?$/ } readdir $sub2;
-                    closedir $sub2;
-                    for my $s2 (@subitems2) {
-                        return 1 if -f "$p1/$s2" && $s2 =~ /\.new$/;
-                    }
-                }
-            }
-        }
+    foreach my $pair ( [ '.agents/CODEMAP.md', 'seeds/codemap.md' ], [ 'ARCHITECTURE.md', 'seeds/architecture.md' ] ) {
+        next if !-f "$root/$pair->[0]";
+        my $seed = AAPP::Paths::template_path( $pair->[1] );
+        return 1 if defined $seed && _files_identical( "$root/$pair->[0]", $seed );
     }
     return 0;
-}
-
-sub _chk_template_drift
-{
-    my ($root) = @_;
-    return _trig_template_drift($root) ? 0 : 1;
 }
 
 sub _trig_issues_schema
@@ -570,9 +530,6 @@ our @RULES = (
     [ 'PROJECT-MAP', '📁 Project Files', 'docs/reference/11-document-governance.md',
       \&_trig_project_map, \&_chk_project_map,
       "Map the codebase, or run `/aapp-digest Onboarding`." ],
-    [ 'TEMPLATE-DRIFT', '📁 Project Files', 'docs/reference/11-document-governance.md',
-      \&_trig_template_drift, \&_chk_template_drift,
-      "Merge each *.new file into its original and delete it." ],
     [ 'ISSUES-SCHEMA', '📁 Project Files', 'docs/concepts/03-two-lane-governance.md',
       \&_trig_issues_schema, \&_chk_issues_schema,
       "Adapt the file to the flat issue ledger." ],
@@ -675,8 +632,8 @@ sub sync_adoption_checklist
 
     # Ensure adoption.md exists
     if ( !-f $adoption_file ) {
-        my $starter = File::Spec->catfile( $ENV{AAPP_TEMPLATES} // File::Spec->catdir( $root, 'templates' ), 'adoption.md' );
-        if ( -f $starter ) {
+        my $starter = AAPP::Paths::template_path('seeds/adoption.md');
+        if ( defined $starter ) {
             File::Copy::copy( $starter, $adoption_file );
         } else {
             open my $fh, '>:encoding(UTF-8)', $adoption_file or return RETURN_ERROR;

@@ -8,7 +8,7 @@ Run: `aapp test adoption`
 - `t/core/adoption.t::test_fresh_install_tasks` -> a fresh project gets the starter tasks under their sections
 - `t/core/adoption.t::test_satisfied_rules_add_nothing` -> a rule whose check already passes adds no line
 - `t/core/adoption.t::test_branch_and_remote_rules` -> `[DEV-BRANCH]`, `[STABLE-BRANCH]`, `[REMOTE]` and `[FIRST-PUSH]` appear on their trigger and tick once resolved
-- `t/core/adoption.t::test_project_file_rules` -> `[INIT-FILES]`, `[PROJECT-RULES]`, `[PROJECT-MAP]`, `[TEMPLATE-DRIFT]`, `[ISSUES-SCHEMA]` and `[PROTOCOL-BLOCK]` appear on their trigger and tick once resolved
+- `t/core/adoption.t::test_project_file_rules` -> `[INIT-FILES]`, `[PROJECT-RULES]`, `[PROJECT-MAP]`, `[ISSUES-SCHEMA]` and `[PROTOCOL-BLOCK]` appear on their trigger and tick once resolved
 - `t/core/adoption.t::test_hook_rules` -> a foreign `core.hooksPath` adds `[HOOK-WIRING]`, a `pre-done` row ticks `[GATE-TEST]`, settings without the guard add `[WRITE-GUARD]`
 - `t/core/adoption.t::test_build_tool_rules_follow_worktree_path` -> `nx.json` and Bazel markers add tasks naming the worktree directory; an ignore line ticks them; a worktree path outside the repository adds none
 - `t/core/adoption.t::test_review_tasks_only_user_ticks` -> a review task stays open over reruns, and a hand tick survives

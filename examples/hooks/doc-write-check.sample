@@ -7,7 +7,7 @@
 # refusal; each stray write is warned once. The check itself is AAPP::Doc::write_check_report.
 #
 # Registration (a local hook, one line per observer):
-#   for e in post-refine post-start post-done post-draft post-tdd post-abort post-commit post-issue post-land; do
+#   for e in post-refine post-start post-done post-tdd post-abort post-commit post-issue post-land; do
 #       git config --add aapp.hook.$e "$PWD/examples/hooks/doc-write-check.sample"
 #   done
 # Muting: git config --unset-all aapp.hook.<event>

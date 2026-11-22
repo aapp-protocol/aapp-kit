@@ -311,18 +311,6 @@ sub _collect_templates
     my $ver = $ENV{AAPP_VERSION} || '0.9.0';
     my @drifted;
 
-    my $pt = "$ctx->{plans_dir}/plan-template.md";
-    if ( -f $pt ) {
-        open my $fh, '<:encoding(UTF-8)', $pt or die $!;
-        my $content = do { local $/; <$fh> } // '';
-        close $fh;
-        if ( $content =~ /Draft|Ready for Execution/ && $content !~ /🔷 Frozen/ ) {
-            push @drifted, { file => '.plans/plan-template.md', reason => 'carries retired enum' };
-        } elsif ( $content !~ /<!-- AAPP-PROTOCOL:START v\Q$ver\E -->/ ) {
-            push @drifted, { file => '.plans/plan-template.md', reason => 'carries drifted protocol block' };
-        }
-    }
-
     my $ag = "$ctx->{root}/.agents/AGENTS.md";
     if ( -f $ag ) {
         open my $fh, '<:encoding(UTF-8)', $ag or die $!;

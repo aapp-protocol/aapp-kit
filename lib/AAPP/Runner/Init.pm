@@ -11,7 +11,7 @@ use File::Copy     ();
 use File::Path     ();
 use AAPP::Adoption ();
 use AAPP::Config   ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL DEFAULT_TEMPLATE_SYNC DEFAULT_AI_ATTRIBUTION DEFAULT_AI_CREDITS
+use AAPP::Constants qw(RETURN_OK RETURN_FAIL DEFAULT_AI_ATTRIBUTION DEFAULT_AI_CREDITS
     DEFAULT_REMOTE DEFAULT_SYNC_WORKTREES DEFAULT_PULL_STRATEGY DEFAULT_SYNC_STRATEGY DEFAULT_CHANGELOG_MODE
     DEFAULT_COMMIT_MODE DEFAULT_ISSUE_FIX_WAIT DEFAULT_MAX_EMERGENCY_HOTFIXES DEFAULT_PLAN_WORKTREES
     DEFAULT_PLAN_BRANCH DEFAULT_PLAN_WORKTREE DEFAULT_INTEGRATE DEFAULT_INTEGRATE_CLEANUP
@@ -22,9 +22,6 @@ use AAPP::Git           ();
 use AAPP::Git::Refs     ();
 use AAPP::Git::Index    ();
 use AAPP::Git::Worktree ();
-
-# The template sync modes (P-25); anything else reads as the default.
-our @SYNC_MODES = qw(safe strict manual);
 
 # Entries the code branch's .gitignore gets: the kit's worktrees and the Claude bridge.
 our @IGNORED = ( '.plans/', '.agents/', '.githooks/', '.claude/' );
@@ -74,7 +71,7 @@ our $GUARD_MATCHER = 'Write|Edit|MultiEdit|NotebookEdit';
 
 # Usage     : AAPP::Runner::Init->run()
 # Purpose   : 'aapp init': mounts the plans, agents and githooks worktrees on their orphan branches,
-#             syncs their templates (P-25 tiers), installs the hook engines and wrappers, wires
+#             syncs their seeds and managed documents (P-25 tiers), installs the hook engines and wrappers, wires
 #             core.hooksPath, seeds the repository settings that are absent, the root anchors, the
 #             Claude settings and skills, and the adoption checklist, then prints the summary.
 # Returns   : RETURN_OK; RETURN_FAIL when refused or a step fails.
@@ -97,8 +94,8 @@ sub run
         symlink( '../.githooks', "$wt/.githooks" ) if -d $wt && !-e "$wt/.githooks" && !-l "$wt/.githooks";
     }
     _seed_settings($c);
-    _sync_tier3( "$c->{templates}/architecture.md", 'ARCHITECTURE.md', '🏛️  Created starter ARCHITECTURE.md at project root.' );
-    _sync_tier3( "$c->{templates}/changelog.md",    'CHANGELOG.md',    '📜 Created starter CHANGELOG.md at project root.' );
+    _sync_tier3( 'architecture.md', 'ARCHITECTURE.md', '🏛️  Created starter ARCHITECTURE.md at project root.' );
+    _sync_tier3( 'changelog.md',    'CHANGELOG.md',    '📜 Created starter CHANGELOG.md at project root.' );
     _sync_claude_settings($c) or return RETURN_FAIL if -f '.githooks/blast-radius-guard';
     _sync_skills($c);
     _commit_worktree( '.agents', 'chore: sync universal skills and claude configuration' ) if -e '.agents/.git';
@@ -312,17 +309,8 @@ sub _commit_worktree
 }
 
 # ------------------------------------------------------------------------------
-# Template sync (P-25): tier 1 templates, tier 2 hybrids, tier 3 project data
+# Seed sync (P-25, P-182): tier 2 managed documents, tier 3 project data, from templates/seeds/
 # ------------------------------------------------------------------------------
-
-# Usage     : my $mode = sync_mode()
-# Purpose   : aapp.templateSync: safe, strict or manual; anything else is the default.
-# Returns   : The mode.
-sub sync_mode
-{
-    my $mode = AAPP::Config::git_get('aapp.templateSync') // '';
-    return ( grep { $_ eq $mode } @SYNC_MODES ) ? $mode : DEFAULT_TEMPLATE_SYNC;
-}
 
 # Usage     : my ($start, $end) = block_marks($text)
 # Purpose   : Whether a text holds a protocol block's START and END markers.
@@ -388,64 +376,29 @@ sub sync_block
     return 1;
 }
 
-# Usage     : _sync_tier1($c, $src, $dest)
-# Purpose   : A kit template (tier 1): copied when absent; in safe mode a diverged copy is kept and the
-#             new template written beside it as .new, in strict mode overwritten, in manual mode kept;
-#             a copy whose protocol block matches the template's markers gets its block updated.
-# Returns   : 1
-sub _sync_tier1
-{
-    my ( $c, $src, $dest ) = @_;
-    return _seed( $src, $dest ) if !-f $dest;
-    my $mode = sync_mode();
-    return 1 if $mode eq 'manual' || _same( $src, $dest );
-    my ( $ds, $de ) = block_marks( read_file($dest) // '' );
-    my ( $ss, $se ) = block_marks( read_file($src)  // '' );
-    if ( $ds && $de && $ss && $se ) {
-        return sync_block( $src, $dest, "🔄 Updated protocol block in $dest to v$c->{version} (custom template sections preserved).", $c->{version} );
-    }
-    if ( $ds && !$de ) {
-        print "⚠️  Warning: Found unclosed <!-- AAPP-PROTOCOL:START --> marker without matching END marker in $dest.\n";
-        print "   Skipping protocol update to prevent data loss. Please repair markers manually.\n";
-        return 1;
-    }
-    if ( $mode eq 'strict' ) {
-        _copy( $src, $dest ) and print "🔄 [strict] Overwrote diverged template $dest with upstream template.\n";
-    } else {
-        _copy( $src, "$dest.new" ) and print "⚠️  Template drift in $dest: preserved existing file; wrote updated template to $dest.new.\n";
-    }
-    return 1;
-}
-
-# Usage     : _sync_tier2($c, $src, $dest)
-# Purpose   : A hybrid document (tier 2): copied when absent, else its protocol block is synced; kept
-#             as it is in manual mode.
+# Usage     : _sync_tier2($c, $seed, $dest)
+# Purpose   : A managed document (tier 2) from templates/seeds/<seed>: copied when absent, else only its
+#             protocol block is refreshed; the project's text outside it is kept.
 # Returns   : 1
 sub _sync_tier2
 {
-    my ( $c, $src, $dest ) = @_;
-    return _seed( $src, $dest ) if !-f $dest;
-    return 1 if sync_mode() eq 'manual';
+    my ( $c, $seed, $dest ) = @_;
+    my $src = AAPP::Paths::template_path("seeds/$seed") // return 1;
+    if ( !-f $dest ) {
+        _copy( $src, $dest ) and print "📄 Initialized $dest from template.\n";
+        return 1;
+    }
     return sync_block( $src, $dest, "🔄 Updated AAPP protocol block in $dest to v$c->{version} (custom rules preserved).", $c->{version} );
 }
 
-# Usage     : _seed($src, $dest)
-# Purpose   : Copies a template to an absent file and says so.
-# Returns   : 1
-sub _seed
-{
-    my ( $src, $dest ) = @_;
-    _copy( $src, $dest ) and print "📄 Initialized $dest from template.\n" if -f $src;
-    return 1;
-}
-
-# Usage     : _sync_tier3($src, $dest [, $message])
-# Purpose   : Project data (tier 3): copied only when absent, never overwritten.
+# Usage     : _sync_tier3($seed, $dest [, $message])
+# Purpose   : Project data (tier 3) from templates/seeds/<seed>: copied only when absent, never overwritten.
 # Returns   : 1
 sub _sync_tier3
 {
-    my ( $src, $dest, $message ) = @_;
-    return 1 if -f $dest || !-f $src;
+    my ( $seed, $dest, $message ) = @_;
+    return 1 if -f $dest;
+    my $src = AAPP::Paths::template_path("seeds/$seed") // return 1;
     _copy( $src, $dest ) and defined $message and $message ne '' and print "$message\n";
     return 1;
 }
@@ -455,38 +408,36 @@ sub _sync_tier3
 # ------------------------------------------------------------------------------
 
 # Usage     : my $ok = _plans_phase($c)
-# Purpose   : The plans worktree: its folders, templates and data files, its .gitignore, one commit.
+# Purpose   : The plans worktree: its folders, managed documents and seeds, its .gitignore, one commit.
 #             It seeds the plans queue (plans_road_map.md), no state matrix (perl-port-rfc.md §3).
 # Returns   : 1, or 0 after an error line.
 sub _plans_phase
 {
     my ($c) = @_;
-    my $t = $c->{templates};
     mount_worktree( 'plans', '.plans' ) or return 0;
     File::Path::make_path( map {".plans/$_"} qw(current release done aborted) );
     if ( -f 'ISSUES.md' && !-f '.plans/ISSUES.md' ) {
         rename( 'ISSUES.md', '.plans/ISSUES.md' ) and print "📦 Migrated legacy project-root ISSUES.md to .plans/ISSUES.md.\n";
     }
-    _sync_tier2( $c, "$t/pickup.md", '.plans/pickup.md' );
-    _sync_tier3( "$t/plans_road_map.md",  '.plans/plans_road_map.md' );
-    _sync_tier3( "$t/issues_road_map.md", '.plans/issues_road_map.md' );
-    _sync_tier1( $c, "$t/plan-template.md",     '.plans/plan-template.md' );
-    _sync_tier1( $c, "$t/release_checklist.md", '.plans/release/release_checklist.md' );
-    _sync_tier3( "$t/issues.md",               '.plans/ISSUES.md' );
-    _sync_tier3( "$t/done-issues-archive.md",  '.plans/done/000-issues-archive.md' );
-    _sync_tier3( "$t/000-archive-ledger.md",   '.plans/done/000-archive-ledger.md' );
-    _sync_tier3( "$t/adoption.md",             '.plans/adoption.md' );
+    _sync_tier2( $c, 'pickup.md',            '.plans/pickup.md' );
+    _sync_tier2( $c, 'release_checklist.md', '.plans/release/release_checklist.md' );
+    _sync_tier3( 'plans_road_map.md',      '.plans/plans_road_map.md' );
+    _sync_tier3( 'issues_road_map.md',     '.plans/issues_road_map.md' );
+    _sync_tier3( 'issues.md',              '.plans/ISSUES.md' );
+    _sync_tier3( 'done-issues-archive.md', '.plans/done/000-issues-archive.md' );
+    _sync_tier3( '000-archive-ledger.md',  '.plans/done/000-archive-ledger.md' );
+    _sync_tier3( 'adoption.md',            '.plans/adoption.md' );
     if ( !-f '.plans/.gitignore' ) {
         write_file( '.plans/.gitignore', join( "\n",
                 '# AAPP .plans Worktree Git Ignore', '# Air-gapped local reference store (transcripts, chat dumps, private notes)',
                 'pickup/*', '!pickup/.gitkeep', '!pickup/.gitignore', '', '# Local worktree hook dispatcher symlink', '.githooks', '',
-                '# Template drift buffers (safe sync)', '*.new', '', '# Adoption checklist (local setup guide)', 'adoption.md' ) . "\n" );
+                '# Adoption checklist (local setup guide)', 'adoption.md' ) . "\n" );
     } else {
-        _ensure_ignore_lines( '.plans/.gitignore', [ 'Template drift buffers (safe sync)', '*.new' ],
-            [ 'Local worktree hook dispatcher symlink', '.githooks' ], [ 'Adoption checklist (local setup guide)', 'adoption.md' ] );
+        _ensure_ignore_lines( '.plans/.gitignore', [ 'Local worktree hook dispatcher symlink', '.githooks' ],
+            [ 'Adoption checklist (local setup guide)', 'adoption.md' ] );
     }
     if ( -f '.plans/ISSUES.md' && ( read_file('.plans/ISSUES.md') // '' ) !~ /\|[ \t]*(?:#|Issue ID)[ \t]*\|/ ) {
-        print "ℹ️  Found existing custom .plans/ISSUES.md. Leaving untouched.\n   To adapt to the AAPP Flat Issue Ledger schema, see MANUAL.md and templates/issues.md.\n";
+        print "ℹ️  Found existing custom .plans/ISSUES.md. Leaving untouched.\n   To adapt to the AAPP Flat Issue Ledger schema, see MANUAL.md and templates/seeds/issues.md.\n";
     }
     _commit_worktree( '.plans', 'chore: initialize planning state machine structures' );
     return 1;
@@ -499,15 +450,14 @@ sub _plans_phase
 sub _agents_phase
 {
     my ($c) = @_;
-    my $t = $c->{templates};
     mount_worktree( 'agents', '.agents' ) or return 0;
     foreach my $doc (qw(AGENTS.md CODEMAP.md)) {
         next if !-f $doc || -f ".agents/$doc";
         rename( $doc, ".agents/$doc" ) and print "📦 Migrated legacy project-root $doc to .agents/$doc.\n";
     }
-    _sync_tier2( $c, "$t/AGENTS.md", '.agents/AGENTS.md' );
-    _sync_tier3( "$t/PROJECT.MD", '.agents/PROJECT.MD' );
-    _sync_tier3( "$t/codemap.md", '.agents/CODEMAP.md' );
+    _sync_tier2( $c, 'AGENTS.md', '.agents/AGENTS.md' );
+    _sync_tier3( 'PROJECT.MD', '.agents/PROJECT.MD' );
+    _sync_tier3( 'codemap.md', '.agents/CODEMAP.md' );
     if ( !-f '.agents/.gitignore' ) {
         write_file( '.agents/.gitignore', "# Local worktree hook dispatcher symlink\n.githooks\n" );
     } else {

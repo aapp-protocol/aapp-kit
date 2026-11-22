@@ -41,7 +41,7 @@ Scan `.plans/current/*.md` before drafting:
    aapp draft <slug>                # an idea
    aapp draft <slug> issue <num>    # promoting issue #<num> (bare number)
    ```
-   With `issue <num>`, the same commit puts `#<num>` in the plan's Target Issue field, links the plan in the issue row and marks it 🔵 `Planned`; never edit those cells by hand. `aapp draft` deterministically allocates the next Plan ID from the sequence counter, generates `.plans/current/P<num>-<slug>.md` from `templates/plan-template.md`, and commits the addition cleanly.
+   With `issue <num>`, the same commit puts `#<num>` in the plan's Target Issue field, links the plan in the issue row and marks it 🔵 `Planned`; never edit those cells by hand. `aapp draft` deterministically allocates the next Plan ID from the sequence counter, generates `.plans/current/P<num>-<slug>.md` from the kit's `templates/documents/plan-template.md`, and commits the addition cleanly.
 2. Cross-reference `.agents/CODEMAP.md` and `ARCHITECTURE.md` to ensure the design extends existing modules rather than adding duplicate helpers.
 3. Open and author `.plans/current/P<num>-<slug>.md`:
    - Detail *Context & Architectural Goal* and *Technical Blueprint*.

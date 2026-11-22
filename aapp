@@ -137,13 +137,13 @@ sub find_kit
 }
 
 # Usage     : if (is_kit($dir)) { ... }
-# Purpose   : Tells whether a folder holds a kit: templates/pre-commit, templates/AGENTS.md and the Perl runner.
+# Purpose   : Tells whether a folder holds a kit: templates/pre-commit, templates/seeds/AGENTS.md and the Perl runner.
 # Returns   : 1 or 0.
 sub is_kit
 {
     my ($dir) = @_;
     return 0 if !defined $dir;
-    return ( -f "$dir/templates/pre-commit" && -f "$dir/templates/AGENTS.md" && -r "$dir/lib/AAPP/Runner.pm" ) ? 1 : 0;
+    return ( -f "$dir/templates/pre-commit" && -f "$dir/templates/seeds/AGENTS.md" && -r "$dir/lib/AAPP/Runner.pm" ) ? 1 : 0;
 }
 
 # Usage     : return no_kit($version, $cmd)
