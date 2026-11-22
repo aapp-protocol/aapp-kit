@@ -2,14 +2,14 @@
 * **Created:** 2026-11-19 | **Last Refined:** 2026-11-22
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-174
-* **Changelog:** Added: a refine checklist, written into a plan's scratch file at draft and again after every refine round; the digest, review and freeze skills work through it
+* **Changelog:** Added: a refine checklist, written once into a plan's scratch file at draft; the digest, review and freeze skills read it through
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** ⚡ In Development
 * **Base:** `82ec6c37` (feature/agent-lifecycle-checklists)
 * **Worktree:** .workspace/P174 (plan/P174-refine-compliance-checklist)
 * **Group:** P-173
-* **Commits:** `2f073d58`, `3eaba52e`
+* **Commits:** `2f073d58`, `3eaba52e`, `a908bf98`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
