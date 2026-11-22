@@ -5,8 +5,7 @@
 * **Changelog:** Added: the sample test gate runs a shorter test command when a plan changed documentation only (`DOCS_PATHS`, `DOCS_TEST_CMD`)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ❌ Aborted
-* **Aborted:** 2026-11-22 | **Reason:** Out of Bounds lib/ covers a Target File; redrafting section 4
+* **Status:** 🟣 Under Review
 * **Base:** `178b78e1` (develop)
 * **Worktree:** .workspace/P186 (plan/P186-docs-only-test-gate)
 * **Commits:** none
@@ -128,6 +127,7 @@ Each test is written with its task, together with its contract line in `lib/docs
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-22:** Plan restored: Out of Bounds narrowed to lib/AAPP/
 * **2026-11-22:** Plan aborted: Out of Bounds lib/ covers a Target File; redrafting section 4
 * **2026-11-22:** Plan frozen and activated into ⚡ In Development via freeze-start.
 *Tracks how the plan evolved across sessions.*
