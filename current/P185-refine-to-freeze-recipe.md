@@ -46,6 +46,7 @@ The source material is the local note `.plans/pickup/p180-planning-walkthrough.m
 ### 2.1 Where it goes
 - **New file:** `docs/recipes/workflows/refining-a-plan-to-freeze.md`.
 - **Catalogue:** `COOKBOOK.md`, Track 3 (Advanced Lifecycle Workflows), as item 5 after "Planning a Plan Group", labelled `Advanced`.
+- **Protocol name:** `COOKBOOK.md`'s opening line expands AAPP as "Agent-Assisted Planning Protocol"; `README.md`, `MANUAL.md` and `ARCHITECTURE.md` say "Asymmetric Agent Planning Protocol". The cookbook line takes the correct name.
 - **Cross-links:** the recipe's Related References name "Planning a Plan Group" and "Failure-First TDD Workflows". "Planning a Plan Group" gains one line in its Related References pointing back to the new recipe.
 
 ### 2.2 Shape
@@ -67,12 +68,12 @@ The steps, in order and weighted as the planning showed:
 3. **Take a full inventory; leave no tie-breaking to implementation.** List every site the change touches, with file and line; unify on one implementation of each operation, one setting and one recovery path. Example: every write of a plan file, in five operations, including stray writers.
 4. **Log bad code found along the way as issues that land first.** `aapp issue log`, then queue and fix before the plan starts; the plan keeps only its own job. Example: four places where the kit ran itself as a subprocess became four issues, fixed before start, which also kept the timing baseline clean.
 5. **Take a test inventory before freezing; attach each test to its task.** New tests by name, existing tests that change or are removed, and tests checked and kept, each with its reason. Each test goes on the task it proves; a phase is done when its tests and all earlier phases' tests pass; the last phase only checks that every test exists. Marked as the step with the most value: every existing test is a caller of the changed code. Example: 37 new, 4 altered, 1 removed; three design holes found that no earlier step had caught.
-6. **Pause, then compare before and after.** Leave the plan for a while (overnight works), then ask the agent how the plan differs from its first proposal and whether it improved, naming gains and costs. Example: the comparison showed the first proposal would not have prevented the problem it was written for.
+6. **Pause, then compare before and after.** Leave the plan for a while (overnight works), then ask the agent how the plan differs from its first proposal and whether it improved, naming gains and costs. The plan lives in git, so every settled point survives the pause, whether a night or a weekend; the only rush is to get the design right, not to start implementing. Example: the comparison showed the first proposal would not have prevented the problem it was written for.
 7. **Run one review round and check each finding against the code.** A second agent reviews the finished plan; each finding is verified before it goes in; answering the review often turns up more. Example: four findings accepted, and two more found by the planning agent while answering.
 
 **Commands and settled points.** Each settled point is committed with `aapp plan commit <id> "<what changed>"`. Unsettled points go in §5 as open questions, so `aapp freeze` refuses until they are answered. Before freezing, the plan is refreshed against neighbouring plans settled after it (`aapp plan conflict-check` where Target Files overlap).
 
-**Why It Works.** The section separates what carries over from what was particular to the example. In P-180 the design changed mid-way because the developer had a better idea than the one presented; plain-words explanations exposed the agent's model so it could be corrected. That part does not carry over to every plan: often the agent's first or second proposal is good. What carries over is step 2.
+**Why It Works.** It opens with the protocol's name, *Asymmetric Agent Planning Protocol*: effort goes into the design first, and implementation follows a settled plan. Settled design is committed, so time spent on it is never lost, and implementation runs fast because nothing is left to decide (P-180: 65 tasks landed in one evening). The section then separates what carries over from what was particular to the example. In P-180 the design changed mid-way because the developer had a better idea than the one presented; plain-words explanations exposed the agent's model so it could be corrected. That part does not carry over to every plan: often the agent's first or second proposal is good. What carries over is step 2.
 
 **Gotchas:**
 - A plan that passes the freeze gate is not thereby ready.
@@ -101,7 +102,8 @@ The steps, in order and weighted as the planning showed:
 
 ### Phase 2: Catalogue and links
 - [ ] Task 2.1: Add the recipe to `COOKBOOK.md` Track 3 as item 5, with its `Advanced` label and a one-line description.
-- [ ] Task 2.2: Add a line to `docs/recipes/workflows/planning-a-plan-group.md`'s Related References pointing to the new recipe.
+- [ ] Task 2.2: Correct `COOKBOOK.md`'s opening line to "Asymmetric Agent Planning Protocol (AAPP)".
+- [ ] Task 2.3: Add a line to `docs/recipes/workflows/planning-a-plan-group.md`'s Related References pointing to the new recipe.
 
 ### Phase 3: Verification
 - [ ] Task 3.1: Check that every relative link in the new recipe and both edited files resolves.
@@ -117,7 +119,7 @@ The steps, in order and weighted as the planning showed:
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
 - [ ] `NEW FILE` -> `docs/recipes/workflows/refining-a-plan-to-freeze.md` -> the recipe.
-- [ ] `COOKBOOK.md` -> Track 3 item 5.
+- [ ] `COOKBOOK.md` -> Track 3 item 5; the protocol's name in the opening line.
 - [ ] `docs/recipes/workflows/planning-a-plan-group.md` -> one Related References line.
 
 ### 🛑 Out of Bounds (Do Not Touch)
@@ -134,6 +136,7 @@ The steps, in order and weighted as the planning showed:
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
 * **2026-11-22:** Drafted: a Track 3 recipe on refining a plan to freeze, P-180 as the worked example.
+* **2026-11-22:** Protocol name in the recipe (pause and Why It Works); `COOKBOOK.md` name corrected.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
