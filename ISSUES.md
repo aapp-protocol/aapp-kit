@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #277 | `High` | `BUG` | 2026-11-22 | `lib/AAPP/CommitEngine.pm`, `lib/AAPP/Runner/Commit.pm` | kit verbs that write and commit a plan (aapp commit's plan(record), start, done, abort, block, closes, join, tdd, review, hotfix, post-rewrite) stage the whole plan file: uncommitted hand edits ride in unchecked by the design lock |  | 🟡 `Incubated` |  |
 | #276 | `Low` | `BUG` | 2026-11-22 | `lib/AAPP/Runner/Plan/Amend.pm` | a requester's committed file request still holds its file, so a second request for it is refused naming 'use it, or withdraw it first', though the write guard no longer allows using it |  | 🟡 `Incubated` |  |
 | #275 | `Medium` | `BUG` | 2026-11-22 | `lib/AAPP/Runner/Init.pm` | aapp init commits the plans worktree with 'git add .': another session's uncommitted plan edits, and pickup/ files when .plans/.gitignore lacks pickup/*, go into its chore commit |  | 🟡 `Incubated` |  |
 | #274 | `Low` | `BUG` | 2026-11-22 | `lib/AAPP/Hooks/CommitMsg.pm` | a commit subject over the length limit warns 'Wide character in print' at CommitMsg.pm line 74: STDERR has no UTF-8 layer for the 👉 refusal lines |  | 🟡 `Incubated` |  |
