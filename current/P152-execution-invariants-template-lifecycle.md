@@ -9,7 +9,7 @@
 * **Base:** `9b7eab13` (feature/agent-lifecycle-checklists)
 * **Worktree:** .workspace/P152 (plan/P152-execution-invariants-template-lifecycle)
 * **Group:** P-173
-* **Commits:** `b701cfb6`, `d2f67f5a`
+* **Commits:** `b701cfb6`, `d2f67f5a`, `e16ea187`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
