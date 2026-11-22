@@ -145,6 +145,82 @@ sub test_restore_group_membership
     return 1;
 }
 
+# Usage     : aborted_header($self, 'P1-x.md', "* **Owner:** someone\n")
+# Purpose   : Adds header lines to an aborted plan after its Commits line, and commits them.
+# Returns   : 1
+sub aborted_header
+{
+    my ( $self, $name, $lines ) = @_;
+    my $file = ".plans/aborted/$name";
+    my $text = AAPP::Tests::read_text($file);
+    $text =~ s/^(\* \*\*Commits:\*\* .*\n)/$1$lines/m or die "no Commits line in $file\n";
+    AAPP::Tests::write_text( $file, $text );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "fixture: header of $name" );
+    return 1;
+}
+
+sub test_restore_resets_start_fields
+{
+    my ($self) = @_;
+    $self->ok_cmd( 'git', 'config', 'aapp.planWorktrees', 'on' );
+    my ( $id, $rel ) = drafted( $self, 'started-once' );
+    my $name = $rel =~ s{^current/}{}r;
+    my $text = plans_text( $self, $rel ) =~ s/^\* \[ \] \*\*Question 1:\*\*/* [x] **Question 1:**/mr;
+    AAPP::Tests::write_text( ".plans/$rel", $text );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'fixture: question ticked' );
+    exits_ok( $self, $self->verb_call( 'plan', 'freeze-start', $id ), 'the first start exits 0' );
+    $self->true_or_die( defined AAPP::Tests::plan_value( ".plans/$rel", 'Worktree' ), 'the first start records a worktree' );
+    aborted( $self, $id, 'reason', 'redraft' );
+    exits_ok( $self, $self->verb_call( 'plan', 'restore', $id ), 'restore exits 0' );
+    my $doc = AAPP::Doc::Plan->plan_read(".plans/current/$name");
+    $self->eq_or_die( $doc->field('Status'),  '🟣 Under Review', 'Status is Under Review' );
+    $self->eq_or_die( $doc->field('Base'),    'none',            'Base is none' );
+    $self->eq_or_die( $doc->field('Commits'), 'none',            'Commits is none' );
+    $self->true_or_die( !defined $doc->field($_), "no $_ line" ) foreach qw(Worktree Aborted Reason);
+    my $r = $self->verb_call( 'plan', 'freeze-start', $id );
+    exits_ok( $self, $r, 'the next start exits 0' );
+    $self->match_or_die( $r->{out} . $r->{err}, qr/in its own worktree/, 'it makes a plan worktree again' );
+    $self->match_or_die( AAPP::Tests::plan_value( ".plans/current/$name", 'Worktree' ) // '', qr{\.workspace/}, 'and records it' );
+    return 1;
+}
+
+sub test_restore_walks_the_whole_header
+{
+    my ($self) = @_;
+    my ( $id, $rel ) = drafted( $self, 'many-fields' );
+    my $name = $rel =~ s{^current/}{}r;
+    aborted( $self, $id );
+    aborted_header( $self, $name, "* **Emergency Hotfixes:** #5\n* **Blocked On:** #7\n* **Also Closes:** #8\n* **Owner:** someone\n" );
+    my $r = $self->verb_call( 'plan', 'restore', $id );
+    exits_ok( $self, $r, 'restore exits 0' );
+    my $doc = AAPP::Doc::Plan->plan_read(".plans/current/$name");
+    $self->true_or_die( !defined $doc->field('Emergency Hotfixes'), 'the run\'s hotfixes are removed' );
+    $self->eq_or_die( $doc->field('Blocked On'),  '#7', 'Blocked On is kept' );
+    $self->eq_or_die( $doc->field('Also Closes'), '#8', 'Also Closes is kept' );
+    my $text = plans_text( $self, "current/$name" );
+    $self->match_or_die( $text, qr/^## \Q$AAPP::Doc::Plan::CUSTOM_HEADING\E\n(?:.*\n)*?\* \*\*Owner:\*\* someone$/m, 'an unknown field is kept under the custom block' );
+    $self->match_or_die( $r->{out} . $r->{err}, qr/Header field 'Owner' is not one the kit knows; it is kept under '\Q$AAPP::Doc::Plan::CUSTOM_HEADING\E'/, 'and the notice says where' );
+    return 1;
+}
+
+sub test_restore_names_earlier_commits
+{
+    my ($self) = @_;
+    my ( $id, $rel ) = drafted( $self, 'with-commits' );
+    my $name = $rel =~ s{^current/}{}r;
+    aborted( $self, $id );
+    my $file = ".plans/aborted/$name";
+    AAPP::Tests::write_text( $file, AAPP::Tests::read_text($file) =~ s/^\* \*\*Commits:\*\* .*$/* **Commits:** `abc1234`, `def5678`/mr );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'fixture: recorded commits' );
+    exits_ok( $self, $self->verb_call( 'plan', 'restore', $id, 'reason', 'back' ), 'restore exits 0' );
+    my $doc = AAPP::Doc::Plan->plan_read(".plans/current/$name");
+    my @log = map { [ AAPP::Doc::Plan::field_parse($_) ] } $doc->section_lines('Change Log');
+    $self->true_or_die( ( grep { ( $_->[1] // '' ) eq 'Plan restored: back; earlier commits: `abc1234`, `def5678`' } @log ), 'the change log names the earlier commits',
+        join( "\n", map { $_->[1] // '' } @log ) );
+    $self->eq_or_die( $doc->field('Commits'), 'none', 'Commits is none' );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

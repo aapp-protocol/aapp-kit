@@ -55,6 +55,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Perl 5.26+ foundation modules (`AAPP::Constants`, `AAPP::Paths`, `AAPP::Config`, `AAPP::Logger`, `AAPP::Runner`) with declared return numbers, signal and crash handling, and an optional log file (`aapp.perlLogFile`) (P-127) (`P-127`)
 
 ### Fixed
+- a restored plan's header comes back as a draft's: every field the aborted run wrote is reset or removed, so its next start makes a plan worktree again (#271) (`P-194`)
 - freeze refuses a Target File that the plan's Out of Bounds covers, and an amendment request refuses such a file, naming the line (#216) (`P-188`)
 - archive_ledger_add appends rows to the end of the archive ledger instead of inserting under Shipped Releases (#269) (`#269`)
 - plan rename updates the plan's H1 title to match the new slug (#261) (`#261`)

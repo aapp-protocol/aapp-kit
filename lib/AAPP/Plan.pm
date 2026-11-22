@@ -45,6 +45,22 @@ our @SENSITIVE_IGNORED = ( qr/^\.env/, qr/\.pem$/, qr/\.key$/, qr/secret/ );
 # The values aapp.integrate takes.
 our %INTEGRATE_MODES = ( squash => 1, ff => 1, hook => 1, manual => 1 );
 
+# A restored plan's header: the plan's intent, kept as it is ('Group' is then set by the restore's group).
+our @RESTORE_KEEP = ( 'Created', 'Target Issue / Milestone', 'Plan ID', 'Changelog', 'Commit Mode', 'Changelog Mode', 'Also Closes', 'Blocked On', 'Group' );
+
+# A restored plan's header: what a run wrote, set to a fresh draft's value (undef removes the line).
+# 'Status' and 'Last Refined' are rendered by the restore itself (Under Review, today).
+our %RESTORE_RESET = (
+    'Status'             => undef,
+    'Last Refined'       => undef,
+    'Base'               => 'none',
+    'Commits'            => 'none',
+    'Worktree'           => undef,
+    'Aborted'            => undef,
+    'Reason'             => undef,
+    'Emergency Hotfixes' => undef,
+);
+
 # ------------------------------------------------------------------------------
 # Plan files
 # ------------------------------------------------------------------------------
@@ -3557,7 +3573,8 @@ sub _restore_group
 }
 
 # Usage     : my $rc = _restore_edits($plan_file, 'P-12', $reason, $group_file, $group_id)
-# Purpose   : The restored plan's header and change log, and its group's Members.
+# Purpose   : The restored plan's header as a draft's (every field reset, kept, or kept and named when
+#             unknown), its change log naming the aborted run's commits, and its group's Members.
 # Returns   : RETURN_OK, or RETURN_ERROR.
 sub _restore_edits
 {
@@ -3567,21 +3584,33 @@ sub _restore_edits
         return RETURN_ERROR;
     }
     my $today = today();
-    my $rc    = plan_edit(
+    my %keep  = map { ( $_ => 1 ) } @RESTORE_KEEP;
+    my %value = ( %RESTORE_RESET, 'Status' => $status, 'Last Refined' => $today );
+    my @unknown;
+    my $rc = plan_edit(
         $cf,
         sub {
             my ($doc) = @_;
-            $doc->set_field( 'Status', $status ) if defined $doc->field('Status');
+            @unknown = ();
+            my $commits = $doc->field('Commits') // '';
+            foreach my $name ( $doc->field_names() ) {
+                if ( exists $value{$name} ) {
+                    $doc->set_field( $name, $value{$name} );
+                } elsif ( !$keep{$name} ) {
+                    push @unknown, $name;
+                }
+            }
             $doc->set_field( 'Last Refined', $today ) if defined $doc->field('Last Refined');
-            $doc->set_field( 'Aborted', '' );
-            $doc->set_field( 'Group',   $gid );
-            $doc->change_log_add( $today, "Plan restored: $reason" );
+            $doc->set_field( 'Group', $gid );
+            my $earlier = $commits ne '' && $commits ne 'none' ? "; earlier commits: $commits" : '';
+            $doc->change_log_add( $today, "Plan restored: $reason$earlier" );
             return 1;
         }
     );
     if ( $rc != RETURN_OK ) {
         return RETURN_ERROR;
     }
+    AAPP::Logger::print_msg( 'NOTICE', "[Restore] Header field '$_' is not one the kit knows; it is kept under '$AAPP::Doc::Plan::CUSTOM_HEADING'." ) foreach @unknown;
     if ( defined $gf && set_member( $gf, $pid, 'add' ) != RETURN_OK ) {
         return RETURN_ERROR;
     }
