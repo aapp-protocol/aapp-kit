@@ -1,8 +1,8 @@
 # 🗺️ Plan P-174: Refine Compliance Checklist
 * **Created:** 2026-11-19 | **Last Refined:** 2026-11-22
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue / Milestone:** none
 * **Plan ID:** P-174
-* **Changelog:** Changed: Refine Compliance Checklist
+* **Changelog:** Added: a refine checklist, written into a plan's scratch file at draft and again after every refine round; the digest, review and freeze skills work through it
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -146,6 +146,7 @@ The scratch file (path from P-152's accessor in `AAPP::Paths`; local, git-ignore
 * **2026-11-22:** Test inventory (check 3 run for this plan); draft facts in `t/actions/E1.pm`.
 * **2026-11-22:** The checklist ends with `## Audit Notes` and the never-cite line.
 * **2026-11-22:** The checklist lives in the scratch file: written at draft, rewritten after each refine round (a plan commit changing a design section before `start`); skills work through it; Q1 decided.
+* **2026-11-22:** Changelog line says what the plan adds; Target Issue none.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
