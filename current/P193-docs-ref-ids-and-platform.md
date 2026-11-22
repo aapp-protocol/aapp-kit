@@ -1,8 +1,8 @@
 # 🗺️ Plan P-193: Docs Ref Ids And Platform
 * **Created:** 2026-11-22 | **Last Refined:** 2026-11-22
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue / Milestone:** none
 * **Plan ID:** P-193
-* **Changelog:** Changed: Docs Ref Ids And Platform
+* **Changelog:** Changed: verify and update docs/reference/18-plan-id-allocation.md and 19-platform-verification.md against Perl runtime and test engine
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -34,69 +34,56 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+Wave 1 member of `P-187`. Verifies and updates `docs/reference/18-plan-id-allocation.md` and `docs/reference/19-platform-verification.md` against the Perl plan ID allocator, installer, and `AAPP::Tests` / `AAPP::TestRepo` harness.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+- **Sources of truth to inspect:**
+  - `lib/docs/core/{install,test_engine,test_repo}.md`, `lib/docs/verbs/test.md`
+  - `lib/AAPP/State.pm` (`_counter` / plan ID allocation), `lib/AAPP/Runner/{Plan,Install,Test}.pm`, `lib/AAPP/Tests.pm`, `lib/AAPP/TestRepo.pm`
+- **Verification rules (per `P-187 §2`):**
+  - Verify `18-plan-id-allocation.md` covers `aapp.planId` / `aapp-planid` provider and lock-safe allocation.
+  - Verify `19-platform-verification.md` covers Perl 5.26+ core-only runtime, `aapp test`, `prove -l t/`, and zero bash/`python3` dependencies.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break` (Default)
 - **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Check Against Code & Contracts
+- [ ] Task 1.1: Audit `docs/reference/18-plan-id-allocation.md` against `AAPP::State` and `AAPP::Runner::Plan`.
+- [ ] Task 1.2: Audit `docs/reference/19-platform-verification.md` against `AAPP::Tests`, `AAPP::TestRepo`, `AAPP::Runner::{Install,Test}`, and `lib/docs/core/{install,test_engine,test_repo}.md`.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: Update Documentation
+- [ ] Task 2.1: Update `docs/reference/18-plan-id-allocation.md` with verified behavior and zero legacy references.
+- [ ] Task 2.2: Update `docs/reference/19-platform-verification.md` with verified Perl 5.26+ / `prove` / `aapp test` details.
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 3: Verification
+- [ ] Task 3.1: Verify zero broken relative links, zero machine paths, and zero stale `.sh`/bash references.
+- [ ] Task 3.2: Log any out-of-bounds code or `lib/docs/` discrepancies via `aapp issue log`.
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
-> **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
->
-> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `docs/reference/18-plan-id-allocation.md` -> Verify and update plan ID allocation reference.
+- [ ] `docs/reference/19-platform-verification.md` -> Verify and update platform & test verification reference.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/` -> Read-only reference; log bugs via `aapp issue log`.
+- [ ] `lib/docs/` -> Read-only reference; do not edit contracts.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
-*Tracks how the plan evolved across sessions.*
-* **2026-11-22:** Plan initialized from `pickup.md`.
-* **2026-11-22:** Refined blast radius and locked module boundaries.
-<!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
-     `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
-     Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
-     `pre-done` gate can refuse a plan with open findings or unticked fixes. -->
-
+* **2026-11-22:** Plan drafted as Wave 1 member of `P-187`.
