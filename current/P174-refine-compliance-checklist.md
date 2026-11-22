@@ -5,8 +5,9 @@
 * **Changelog:** Added: a refine checklist, written into a plan's scratch file at draft and again after every refine round; the digest, review and freeze skills work through it
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🔷 Frozen
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `82ec6c37` (feature/agent-lifecycle-checklists)
+* **Worktree:** .workspace/P174 (plan/P174-refine-compliance-checklist)
 * **Group:** P-173
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -130,6 +131,7 @@ The scratch file (path from P-152's accessor in `AAPP::Paths`; local, git-ignore
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-22:** Plan activated into ⚡ In Development via start.
 * **2026-11-22:** Plan locked and frozen into 🔷 Frozen via freeze.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-19:** Plan initialized from `pickup.md`.
