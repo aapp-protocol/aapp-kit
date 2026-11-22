@@ -1,8 +1,8 @@
 # 🗺️ Plan P-185: Refine To Freeze Recipe
 * **Created:** 2026-11-22 | **Last Refined:** 2026-11-22
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue / Milestone:** none
 * **Plan ID:** P-185
-* **Changelog:** Changed: Refine To Freeze Recipe
+* **Changelog:** Added: cookbook recipe on refining a large plan until it is ready to freeze, with a worked example
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -33,67 +33,107 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+P-180 (plan-document write lock) was a large plan: 65 tasks in 9 phases and about 47 Target Files. It went from freeze to its last phase in one evening, with no amendment requests and two recorded deviations. The approach used to refine it is worth keeping: it is a repeatable way to bring any large plan to freeze.
+
+The cookbook has no recipe for refining a single plan. "Planning a Plan Group" covers splitting work across plans; "Failure-First TDD Workflows" covers declaring tests. This plan adds a Track 3 recipe that teaches the refining approach as general practice, with P-180's figures as a worked example.
+
+The source material is the local note `.plans/pickup/p180-planning-walkthrough.md`, which is not tracked. The recipe is written fresh from it for adopters. It never links the note.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 Where it goes
+- **New file:** `docs/recipes/workflows/refining-a-plan-to-freeze.md`.
+- **Catalogue:** `COOKBOOK.md`, Track 3 (Advanced Lifecycle Workflows), as item 5 after "Planning a Plan Group", labelled `Advanced`.
+- **Cross-links:** the recipe's Related References name "Planning a Plan Group" and "Failure-First TDD Workflows". "Planning a Plan Group" gains one line in its Related References pointing back to the new recipe.
+
+### 2.2 Shape
+The recipe follows the existing recipe format (`planning-a-plan-group.md` is the model):
+- **Front matter:**
+  - `title: "Refining a Plan to Freeze"`;
+  - `description`: one line;
+  - `category: "workflows"`;
+  - `difficulty: "advanced"`;
+  - `tags: [planning, refining, freeze, inventory, testing, review]`.
+- **Sections:** `# 🍳 Recipe: Refining a Plan to Freeze`, `## 🎯 Goal`, `## 📋 Prerequisites`, `## 🛠️ Step-by-Step Instructions`, `## 💡 Why It Works`, `## ⚠️ Critical Invariants & Gotchas`, `## 🔗 Related References`, `## 🧭 Continuous Navigation`.
+
+### 2.3 Content
+**Each step is general first.** It says what to do, which `aapp` commands it uses, and why it matters. Then a short `> **Worked example (P-180):**` block gives the figures for that step.
+
+The steps, in order and weighted as the planning showed:
+1. **Check readiness against the code before freezing.** Ask whether the plan is ready, not to freeze it. The freeze gate checks form (open questions, Target Files syntax); only a check against the code shows whether callers, writers, defaults and targets agree with the plan. Example: the gate would have passed, and the check found six gaps.
+2. **Correct one point per prompt, with its reason.** The agent restates the design after each correction; the next correction starts from that restatement. The reason carries the design further than the correction. Example: "so one command's edits never ride along in another's commit" turned a short write lock into a lease held until commit.
+3. **Take a full inventory; leave no tie-breaking to implementation.** List every site the change touches, with file and line; unify on one implementation of each operation, one setting and one recovery path. Example: every write of a plan file, in five operations, including stray writers.
+4. **Log bad code found along the way as issues that land first.** `aapp issue log`, then queue and fix before the plan starts; the plan keeps only its own job. Example: four places where the kit ran itself as a subprocess became four issues, fixed before start, which also kept the timing baseline clean.
+5. **Take a test inventory before freezing; attach each test to its task.** New tests by name, existing tests that change or are removed, and tests checked and kept, each with its reason. Each test goes on the task it proves; a phase is done when its tests and all earlier phases' tests pass; the last phase only checks that every test exists. Marked as the step with the most value: every existing test is a caller of the changed code. Example: 37 new, 4 altered, 1 removed; three design holes found that no earlier step had caught.
+6. **Pause, then compare before and after.** Leave the plan for a while (overnight works), then ask the agent how the plan differs from its first proposal and whether it improved, naming gains and costs. Example: the comparison showed the first proposal would not have prevented the problem it was written for.
+7. **Run one review round and check each finding against the code.** A second agent reviews the finished plan; each finding is verified before it goes in; answering the review often turns up more. Example: four findings accepted, and two more found by the planning agent while answering.
+
+**Commands and settled points.** Each settled point is committed with `aapp plan commit <id> "<what changed>"`. Unsettled points go in §5 as open questions, so `aapp freeze` refuses until they are answered. Before freezing, the plan is refreshed against neighbouring plans settled after it (`aapp plan conflict-check` where Target Files overlap).
+
+**Why It Works.** The section separates what carries over from what was particular to the example. In P-180 the design changed mid-way because the developer had a better idea than the one presented; plain-words explanations exposed the agent's model so it could be corrected. That part does not carry over to every plan: often the agent's first or second proposal is good. What carries over is step 2.
+
+**Gotchas:**
+- A plan that passes the freeze gate is not thereby ready.
+- A finding outside the plan's job is an issue, not a new task.
+- Commit only settled points, never in the middle of a disagreement.
+- A test inventory that skips the tests that stay unchanged misses the callers that break.
+
+### 2.4 Writing rules
+- **Generic to any adopter:** no paths or rules specific to this repository in the steps. P-180's figures appear only in the example blocks.
+- **No vendor or agent names:** "the planning agent" and "a second agent".
+- **No commit hashes, dates or issue numbers:** they go stale.
+- **Only real commands:** every `aapp` command named exists in `CHEATSHEET.md` at implementation time.
+- **Short sentences and lists**, matching the other recipes.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break` (Default)
 - **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: The recipe
+- [ ] Task 1.1: Write `docs/recipes/workflows/refining-a-plan-to-freeze.md` per §2.2–§2.4: front matter, Goal, Prerequisites, the seven steps each with its worked-example block, Why It Works, Gotchas, Related References, Continuous Navigation.
+- [ ] Task 1.2: Check every `aapp` command the recipe names against `CHEATSHEET.md` and `aapp help <verb>`.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: Catalogue and links
+- [ ] Task 2.1: Add the recipe to `COOKBOOK.md` Track 3 as item 5, with its `Advanced` label and a one-line description.
+- [ ] Task 2.2: Add a line to `docs/recipes/workflows/planning-a-plan-group.md`'s Related References pointing to the new recipe.
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 3: Verification
+- [ ] Task 3.1: Check that every relative link in the new recipe and both edited files resolves.
+- [ ] Task 3.2: Run the kit's docs checks (`./aapp test strict quiet`) and confirm they pass.
+- [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `NEW FILE` -> `docs/recipes/workflows/refining-a-plan-to-freeze.md` -> the recipe.
+- [ ] `COOKBOOK.md` -> Track 3 item 5.
+- [ ] `docs/recipes/workflows/planning-a-plan-group.md` -> one Related References line.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/` -> no code changes; this is a docs plan.
+- [ ] `MANUAL.md`, `README.md` -> the cookbook is their link to recipes already.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-11-22:** Plan initialized from `pickup.md`.
-* **2026-11-22:** Refined blast radius and locked module boundaries.
+* **2026-11-22:** Drafted: a Track 3 recipe on refining a plan to freeze, P-180 as the worked example.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
