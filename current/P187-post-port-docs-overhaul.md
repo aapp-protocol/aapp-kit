@@ -30,6 +30,7 @@ Bring every user-facing document (`docs/reference/`, `docs/concepts/`, `docs/gui
 - **Port findings:** Each member checks `.plans/pickup/perl-port-findings.md` for `docs` rows in its files (e.g., F34 in `16-group-amendments.md`, F35 in `10-integration-and-rebase.md`).
 - **Pending code plans coordination:** `P-153` (`aapp group`), `P-156` (CLI grammar), `P-109` (lifecycle events), `P-165` (`plan status`), `P-175` (group docs), `P-183` (githooks gate), `P-148` (`requireGpgSigning`), `P-166` (ledgers), and `P-173` (checklists) are still `🟣 Under Review`. Wave 1 members cover stable core mechanics; Wave 2 and Wave 4 members touching active CLI/events/skills either sequence after those plans or note follow-up deltas.
 - **Portability & links:** Use repository-relative links only; zero `file:///` URIs or absolute machine paths.
+- **New-verb & new-word coverage sweep:** Every verb in `lib/verbs.tsv` and every subcommand/word under `lib/AAPP/Runner/` (especially newly ported verbs/words with no prior docs: `aapp review`, `aapp help`, `aapp test`, `aapp offline`, `aapp pause status|resume`, `aapp plan amend|restore|rebase|queue|commit|rename|block|unblock|closes|join|leave`, `aapp issue commit|branch|note`, `aapp pickup commit`) must be verified as documented in `P-196` (`02-cli-commands-and-verbs.md`) and `P-137` (`MANUAL.md`, `CHEATSHEET.md`).
 
 ## 3. Members & Order
 1. **P-189** (`P189-docs-ref-configuration.md`): `docs/reference/03-configuration-matrix.md`, `15-configuration-hierarchy.md` (Wave 1).
