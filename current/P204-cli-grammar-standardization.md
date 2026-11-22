@@ -27,7 +27,7 @@ Merge criterion: every member archived and the pre-done gate green on the featur
 - **Grammar:** `aapp <noun> <action> <target> [<keyword> <value>]… ["free text"]`; verbs and modifiers are bare tokens; free text comes last.
 - **Clean break:** an old form leaves the kit; nothing detects, names or migrates it.
 - **One amendments verb:** `aapp amend <action> <pid> …` for every plan and every action, `heading` and `decision` included; `<pid>` is the plan you work on, which links the entry to it. No `for <owner-id>`, no `group` scope token.
-- **The ledger follows the plan named:** read through the one plan reader (`AAPP::State`, on `AAPP::Doc::Plan`): its kind from its title (`is_group_plan`), its group from its header (`plan_field($file, 'Group')`). A group plan's entries go to its own `## 📋 Amendments Ledger`; a plan's go to its group's ledger when it has a group (where the other members see them), else to its own `### Amendments`. A group id therefore names the group's ledger.
+- **The ledger follows the plan named:** found by the one resolver, `AAPP::State::ledger_file`, on the one plan reader: its kind from its title (`is_group_plan`), its group from its header (`plan_field($file, 'Group')`). A group plan's entries go to its own `## 📋 Amendments Ledger`; a plan's go to its group's ledger when it has a group (where the other members see them), else to its own `### Amendments`. A group id therefore names the group's ledger.
 - **A request belongs to the plan that makes it:** its owner is the requester, the plan its line already records; the line's `· for P-<n>` part leaves.
 - **Heading requests are the only requests against the group plan:** they change its `## Architecture & Codemap` sections.
 - **Requests return to their plans:** at a group's `done` the amend module moves each file request from the group's ledger into the plan it belongs to; heading requests stay on the group plan. The group's `done` calls it before it archives the group. Members are mostly archived by then: this move is the one kit write into a plan file in `done/` or `release/*/plans/`, which are otherwise terminal.
@@ -37,7 +37,7 @@ Merge criterion: every member archived and the pre-done gate green on the featur
 ## 3. Members & Order
 Members run one after another; each lands on the feature branch before the next starts.
 
-1. **P-205** (`P205-amend-verb.md`): `aapp amend request | approve | refuse | withdraw | decision | deviation | status`, the ledger from the plan's header, and the move of requests into their plans at a group's `done`. First: P-153 and it both change `Plan/Amend.pm`.
+1. **P-205** (`P205-amend-verb.md`): `aapp amend request | approve | refuse | withdraw | decision | deviation | status`, the ledger from the plan's header, and the move of requests into their plans at a group's `done`. First: P-153 and it both change `Plan/Amend.pm`; after P-152 (`Plan/Done.pm`).
 2. **P-153** (`P153-group-noun-and-architecture-spec.md`): the `aapp group` noun without the ledger words. After the amend verb, and after P-152 (`Plan/Done.pm`); to be refined before freeze.
 3. **Small plans cut from P-156** (`P156-argument-order.md`): one per command family (issue lane, commit, pause, pickup, commit subjects).
 
