@@ -1,8 +1,8 @@
 # 🗺️ Plan P-202: Docs Recipes Plugins And Hooks
 * **Created:** 2026-11-22 | **Last Refined:** 2026-11-22
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue / Milestone:** none
 * **Plan ID:** P-202
-* **Changelog:** Changed: Docs Recipes Plugins And Hooks
+* **Changelog:** Changed: verify and update docs/recipes/plugins-and-hooks/*.md against Perl HookDispatcher and plugin protocol
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -34,69 +34,59 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+Wave 3 member of `P-187`. Deep-verifies and updates all 4 recipes under `docs/recipes/plugins-and-hooks/` (32 legacy hits) against `P-197`'s verified hook/plugin specs, `AAPP::HookDispatcher`, and `lib/docs/core/plugin_protocol.md`.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+- **Sources of truth to inspect:**
+  - Verified `docs/reference/04-plugin-and-hook-engine.md` and `06-plugin-protocol.md` (`P-197`)
+  - `lib/docs/core/{hooks,plugin_protocol}.md`
+  - `lib/AAPP/HookDispatcher.pm`, `lib/AAPP/Hook.pm`, `lib/AAPP/Runner/{Hooks,Plugins,HookTest,PluginStatus}.pm`
+- **Verification rules (per `P-187 §2`):**
+  - Verify every JSON stdin payload field, POSIX env var, exit code, and `do`-list behavior against `AAPP::HookDispatcher`.
+  - Replace all stale kit `.sh` / `aapp refine` references with current Perl CLI commands (`aapp hook-test`, `aapp plugins`, etc.).
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break` (Default)
 - **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Check Against Code & Reference Docs
+- [ ] Task 1.1: Audit `docs/recipes/plugins-and-hooks/01-deploy-on-done-hook.md` and `02-custom-pre-gate-hooks.md` against `AAPP::HookDispatcher` and `docs/reference/04` + `06`.
+- [ ] Task 1.2: Audit `docs/recipes/plugins-and-hooks/03-github-issues-tracker-plugin.md` and `04-authoring-custom-action-plugins.md` against `AAPP::HookDispatcher` and `lib/docs/core/plugin_protocol.md`.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: Update Documentation
+- [ ] Task 2.1: Update `01-deploy-on-done-hook.md` and `02-custom-pre-gate-hooks.md`.
+- [ ] Task 2.2: Update `03-github-issues-tracker-plugin.md` and `04-authoring-custom-action-plugins.md`.
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 3: Verification
+- [ ] Task 3.1: Verify zero broken relative links, zero machine paths, and zero stale `.sh`/`aapp refine` references.
+- [ ] Task 3.2: Log any out-of-bounds code or `lib/docs/` discrepancies via `aapp issue log`.
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
-> **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
->
-> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `docs/recipes/plugins-and-hooks/01-deploy-on-done-hook.md` -> Verify and update deploy-on-done hook recipe.
+- [ ] `docs/recipes/plugins-and-hooks/02-custom-pre-gate-hooks.md` -> Verify and update custom pre-gate hook recipe.
+- [ ] `docs/recipes/plugins-and-hooks/03-github-issues-tracker-plugin.md` -> Verify and update tracker plugin recipe.
+- [ ] `docs/recipes/plugins-and-hooks/04-authoring-custom-action-plugins.md` -> Verify and update custom action plugin recipe.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/` -> Read-only reference; log bugs via `aapp issue log`.
+- [ ] `lib/docs/` -> Read-only reference; do not edit contracts.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
-*Tracks how the plan evolved across sessions.*
-* **2026-11-22:** Plan initialized from `pickup.md`.
-* **2026-11-22:** Refined blast radius and locked module boundaries.
-<!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
-     `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
-     Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
-     `pre-done` gate can refuse a plan with open findings or unticked fixes. -->
-
+* **2026-11-22:** Plan drafted as Wave 3 member of `P-187`.
