@@ -98,18 +98,18 @@ The steps, in order and weighted as the planning showed:
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: The recipe
-- [ ] Task 1.1: Write `docs/recipes/workflows/refining-a-plan-to-freeze.md` per §2.2–§2.4: front matter, Goal, Prerequisites, the seven steps each with its worked-example block, Why It Works, Gotchas, Related References, Continuous Navigation.
-- [ ] Task 1.2: Check every `aapp` command the recipe names against `CHEATSHEET.md` and `aapp help <verb>`.
+- [x] Task 1.1: Write `docs/recipes/workflows/refining-a-plan-to-freeze.md` per §2.2–§2.4: front matter, Goal, Prerequisites, the seven steps each with its worked-example block, Why It Works, Gotchas, Related References, Continuous Navigation.
+- [x] Task 1.2: Check every `aapp` command the recipe names against `CHEATSHEET.md` and `aapp help <verb>`.
 
 ### Phase 2: Catalogue and links
-- [ ] Task 2.1: Add the recipe to `COOKBOOK.md` Track 3 as item 5, with its `Advanced` label and a one-line description.
-- [ ] Task 2.2: Correct `COOKBOOK.md`'s opening line to "Asymmetric Agent Planning Protocol (AAPP)".
-- [ ] Task 2.3: Add a line to `docs/recipes/workflows/planning-a-plan-group.md`'s Related References pointing to the new recipe.
+- [x] Task 2.1: Add the recipe to `COOKBOOK.md` Track 3 as item 5, with its `Advanced` label and a one-line description.
+- [x] Task 2.2: Correct `COOKBOOK.md`'s opening line to "Asymmetric Agent Planning Protocol (AAPP)".
+- [x] Task 2.3: Add a line to `docs/recipes/workflows/planning-a-plan-group.md`'s Related References pointing to the new recipe.
 
 ### Phase 3: Verification
-- [ ] Task 3.1: Check that every relative link in the new recipe and both edited files resolves.
-- [ ] Task 3.2: Run the kit's docs checks (`./aapp test strict quiet`) and confirm they pass.
-- [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 3.1: Check that every relative link in the new recipe and both edited files resolves.
+- [x] Task 3.2: Run the kit's docs checks (`./aapp test strict quiet`) and confirm they pass.
+- [x] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
