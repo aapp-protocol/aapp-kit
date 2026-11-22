@@ -37,7 +37,7 @@ Merge criterion: every member archived and the pre-done gate green on the featur
 ## 3. Members & Order
 Members run one after another; each lands on the feature branch before the next starts.
 
-1. **amend verb** (to draft): `aapp amend request | approve | refuse | withdraw | decision | deviation | status`, the ledger from the plan's header, and the move of requests into their plans at a group's `done`. First: P-153 and it both change `Plan/Amend.pm`.
+1. **P-205** (`P205-amend-verb.md`): `aapp amend request | approve | refuse | withdraw | decision | deviation | status`, the ledger from the plan's header, and the move of requests into their plans at a group's `done`. First: P-153 and it both change `Plan/Amend.pm`.
 2. **P-153** (`P153-group-noun-and-architecture-spec.md`): the `aapp group` noun without the ledger words. After the amend verb, and after P-152 (`Plan/Done.pm`); to be refined before freeze.
 3. **Small plans cut from P-156** (`P156-argument-order.md`): one per command family (issue lane, commit, pause, pickup, commit subjects).
 
