@@ -63,6 +63,7 @@ Every blueprint in `.plans/current/` records its exact lifecycle state in its he
   - All items under `## 5. Open Questions` must be answered or marked resolved.
   - Section `## 2. Technical Blueprint` must be populated.
   - Section `### 📂 Target Files` must declare explicit, repository-relative file paths.
+  - No Target File may be one the plan's own `### 🛑 Out of Bounds` covers (`lib/docs/x.md` under `lib/`): the write guard applies Out of Bounds first and would refuse it. A broad Target with a narrower Out of Bounds (`src/` with `src/secret.py`) is fine.
   - Pair 5 Self-Protection Gate: Target files must NOT touch `.githooks/*`, `.agents/skills/aapp-*`, `.claude/settings*`, or `.cursor/rules/*`.
   - Mode records (`* **Commit Mode:**` and `* **Changelog Mode:**`) and `* **Changelog:**` line must be valid.
 - **Design Lock**: Once frozen, Section 2 (Technical Blueprint) and Section 4 (Blast Radius) become strictly immutable. Pre-commit hooks reject any commit modifying these sections unless explicitly unfrozen first.

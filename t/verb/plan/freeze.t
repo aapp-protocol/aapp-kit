@@ -5,6 +5,7 @@ use warnings;
 use utf8;
 use 5.026;
 
+use File::Path ();
 use AAPP::Tests ();
 
 # Each test_<name> sub is described by its line in lib/docs/verbs/plan.md. Run alone: perl -Ilib t/verb/plan/freeze.t
@@ -152,6 +153,49 @@ sub test_group_freeze_refuses_missing_architecture_section
     my $with = call( $self, 'A041', 'with' );
     $self->true_or_die( $with->{exit} == 0, 'with No changes.: exit 0', $with->{all} );
     $self->true_or_die( index( $self->action('A041')->{facts}{status}, '🔷 Frozen' ) >= 0, 'frozen' );
+    return 1;
+}
+
+# Usage     : my ($id, $file) = radius_plan($self, $slug, $target, @oob)
+# Purpose   : Drafts a plan whose §4 holds one Target File and the Out of Bounds entries given, its
+#             question ticked, and commits it: ready to freeze but for what §4 holds.
+# Returns   : The plan id and its file.
+sub radius_plan
+{
+    my ( $self, $slug, $target, @oob ) = @_;
+    my $id = 'P-' . ( $self->ok_cmd( 'git', 'config', 'aapp.planId' )->{out} =~ s/\s+\z//r );
+    $self->true_or_die( $self->verb_call( 'draft', $slug )->{exit} == 0, "$slug drafted" );
+    my ($file) = glob(".plans/current/P*-$slug.md");
+    my $text = AAPP::Tests::read_text($file);
+    $text =~ s/^- \[ \] `src\/path\/to\/file\.ext` -> .*$/- [ ] `$target` -> the target/m;
+    $text =~ s/^- \[ \] `NEW FILE` -> .*\n//m;
+    $text =~ s/^- \[ \] `src\/core\/critical_module\.ext` -> .*\n//m;
+    my $oob = join( '', map {"- [ ] `$_` -> excluded\n"} @oob );
+    $text =~ s/^- \[ \] `src\/auth\/` -> .*\n/$oob/m;
+    $text =~ s/^\* \[ \] \*\*Question 1:\*\*/* [x] **Question 1:**/m;
+    AAPP::Tests::write_text( $file, $text );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "fixture: $slug" );
+    return ( $id, $file );
+}
+
+sub test_refuses_target_under_out_of_bounds
+{
+    my ($self) = @_;
+    my $dir = "$self->{scratch}/oob-freeze";
+    File::Path::make_path($dir);
+    chdir($dir) or die "cannot enter $dir: $!\n";
+    $self->init_project();
+    $self->hookless();
+    my ( $id, $file ) = radius_plan( $self, 'under-oob', 'lib/docs/x.md', 'lib/' );
+    my $r   = $self->verb_call( 'freeze', $id );
+    my $all = AAPP::Tests::output_text($r);
+    $self->true_or_die( $r->{exit} == 1, 'a Target File under its Out of Bounds is refused', $all );
+    $self->match_or_die( $all, qr/Target File 'lib\/docs\/x\.md' is under Out of Bounds 'lib\/'/, 'naming both' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $file, 'Status' ), '🟣 Under Review', 'the plan stays in the incubator' );
+    my ( $narrow, $narrow_file ) = radius_plan( $self, 'narrowing', 'src/', 'src/secret.py' );
+    $r = $self->verb_call( 'freeze', $narrow );
+    $self->true_or_die( $r->{exit} == 0, 'a broad Target with a narrower Out of Bounds freezes', AAPP::Tests::output_text($r) );
+    $self->eq_or_die( AAPP::Tests::plan_value( $narrow_file, 'Status' ), '🔷 Frozen', 'frozen' );
     return 1;
 }
 

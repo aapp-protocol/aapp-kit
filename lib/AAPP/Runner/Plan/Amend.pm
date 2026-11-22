@@ -340,6 +340,10 @@ sub request
         if ( defined $rf && grep { $_ eq $o{file} } AAPP::State::plan_target_paths($rf) ) {
             return _refuse("`$o{file}` is already one of $requester\'s Target Files.");
         }
+        my ($covered) = defined $rf ? AAPP::State::oob_covered( $rf, $o{file} ) : ();
+        if ( defined $covered ) {
+            return _refuse("`$o{file}` is under $requester\'s Out of Bounds '$covered->[1]'; the write guard refuses it even when granted.");
+        }
         my ($open) = grep { $_->{requester} eq $requester && $_->{path} eq $o{file} && $_->{state} =~ /^(?:pending|approved\b|committed)/ }
             AAPP::State::amend_requests( $c->{lf} );
         if ( defined $open ) {

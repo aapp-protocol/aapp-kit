@@ -44,7 +44,7 @@ The group's **amendments member** is where those needs go. It is a plan drafted 
    - **Another plan owns it:** the change lands at once on the requester's parent branch (the feature branch). The owner gains the file in its Target Files and a line under `### Amendments` at the end of its §4, with the landed hash. The requester's branch is rebased; the other members in development are named with the rebase command they need.
 4. **Close** (requester's `done` or `abort`): every request of the member, file or heading, is closed in its archive commit.
 
-A later change to the same file is a new request. A requester has one open request per file: a second one is refused until the first is closed. A request no longer needed, pending or approved and not yet committed, is withdrawn:
+A later change to the same file is a new request. A requester has one open request per file: a second one is refused until the first is closed. A request for a file the requester's own Out of Bounds covers is refused, naming the entry: the write guard would refuse that file even when granted. A request no longer needed, pending or approved and not yet committed, is withdrawn:
 ```bash
 aapp plan amend group <group-id> withdraw <n> "<why>"
 ```

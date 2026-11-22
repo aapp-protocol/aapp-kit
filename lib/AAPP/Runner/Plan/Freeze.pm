@@ -56,8 +56,8 @@ sub run
 }
 
 # Usage     : my $rc = checks($plan_file, 'Freeze')
-# Purpose   : What freezing needs: every §5 question checked off, Target Files, the declared tests
-#             matching, a valid changelog entry.
+# Purpose   : What freezing needs: every §5 question checked off, Target Files none of which its
+#             Out of Bounds covers, the declared tests matching, a valid changelog entry.
 # Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
 sub checks
 {
@@ -72,6 +72,13 @@ sub checks
     }
     if ( !AAPP::State::plan_target_paths($pf) ) {
         AAPP::Logger::print_msg( 'ERROR', "[$label Refusal] Plan declares no Target Files under '### 📂 Target Files'." );
+        return RETURN_FAIL;
+    }
+    my @covered = AAPP::State::oob_covered( $pf, AAPP::State::plan_target_paths($pf) );
+    if (@covered) {
+        AAPP::Logger::print_msg( 'ERROR',
+            "[$label Refusal] Target File '$_->[0]' is under Out of Bounds '$_->[1]'; the write guard would refuse it. Narrow the Out of Bounds entry or drop the Target File." )
+            foreach @covered;
         return RETURN_FAIL;
     }
     if ( AAPP::State::plan_tdd_correspondence( $pf, "$label Refusal" ) != RETURN_OK ) {

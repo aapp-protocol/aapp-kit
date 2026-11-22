@@ -570,6 +570,22 @@ sub plan_oob_paths
     return _section_paths( $file, 'oob' );
 }
 
+# Usage     : my @pairs = oob_covered($plan_file, @paths)
+# Purpose   : The paths the plan's Out of Bounds covers, matched as the write guard matches them
+#             (AAPP::Paths::match_pattern_list), each with the first entry covering it.
+# Returns   : List of [ $path, $entry ] pairs; empty when none is covered.
+sub oob_covered
+{
+    my ( $file, @paths ) = @_;
+    my @oob = plan_oob_paths($file);
+    my @pairs;
+    foreach my $path (@paths) {
+        my ($entry) = grep { AAPP::Paths::match_pattern_list( $path, $_ ) } @oob;
+        push @pairs, [ $path, $entry ] if defined $entry;
+    }
+    return @pairs;
+}
+
 # Usage     : my @paths = plan_required_test_files($plan_file)
 # Purpose   : The test files §4's Required Test Files declares.
 # Returns   : List of paths.

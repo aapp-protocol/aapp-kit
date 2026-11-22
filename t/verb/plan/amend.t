@@ -268,6 +268,27 @@ sub test_amend_request_refuses_second_open_request
     return 1;
 }
 
+sub test_amend_request_refuses_out_of_bounds_file
+{
+    my ($self) = @_;
+    seed_solo_and_group($self);
+    my $file = '.plans/current/P1-solo.md';
+    my $text = AAPP::Tests::read_text($file);
+    $text =~ s/^(- \[ \] `src\/a\.py` -> owned\n)/$1\n$AAPP::Doc::Plan::OOB_HEADING\n- [ ] `lib\/` -> excluded\n/m or die "no target line in $file\n";
+    AAPP::Tests::write_text( $file, $text );
+    $self->git_or_die( 'stage oob', AAPP::Git::Index::stage( ['current/P1-solo.md'], { dir => '.plans' } ) );
+    $self->git_or_die( 'commit oob', AAPP::Git::Index::commit( 'plan(refine): P-1 out of bounds', { dir => '.plans', hooks => 0 } ) );
+    my $p1 = sub { my @args = @_; return $self->in_dir( '.workspace/P1', sub { return $self->verb_call( 'plan', 'amend', 'P-1', @args ); } ); };
+    my $r   = $p1->( 'request', 'need a contract', 'file', 'lib/docs/x.md' );
+    my $all = $r->{out} . $r->{err};
+    $self->true_or_die( $r->{exit} != 0 && index( $all, "`lib/docs/x.md` is under P-1's Out of Bounds 'lib/'" ) >= 0, 'a file under the Out of Bounds refused, naming the entry', $all );
+    $self->eq_or_die( request_state( $file, 1 ), '', 'no request recorded' );
+    my $ok = $p1->( 'request', 'need b', 'file', 'src/b.py' );
+    $self->eq_or_die( $ok->{exit}, 0, 'a file outside it is recorded: ' . $ok->{err} );
+    $self->eq_or_die( request_state( $file, 1 ), 'pending', 'R1 pending' );
+    return 1;
+}
+
 sub test_amend_unchanged_decision_names_withdraw
 {
     my ($self) = @_;
