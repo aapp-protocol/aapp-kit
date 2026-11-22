@@ -94,8 +94,8 @@ P-182 writes plans through P-180's operations (`plan_create`; an `on-refine` han
 │   ├── aapp-post-commit   # Post-commit Option C staged note attacher Perl entrypoint
 │   ├── aapp-post-rewrite  # Post-rewrite commit SHA mapper Perl entrypoint
 │   ├── documents/         # Plan, group plan (with its Amendments Ledger) and RFC templates
-│   ├── checklists/        # Refine checklist, execution invariants, execution skeleton, release checklist
-│   ├── seeds/             # Starters `aapp init` copies once (ledgers, adoption, PROJECT.MD, codemap, architecture, changelog) and the managed AGENTS.md, pickup.md
+│   ├── checklists/        # Refine checklist, execution invariants, execution skeleton
+│   ├── seeds/             # Starters `aapp init` copies once (ledgers, adoption, PROJECT.MD, codemap, architecture, changelog) and the managed AGENTS.md, pickup.md, release_checklist.md
 │   └── skills/            # Universal AAPP lifecycle skills
 ├── t/                     # Perl test files run by `AAPP::Tests` (`aapp test`, or `prove -l t/`); not installed
 │   ├── core/              # `<name>.t`: the tests of `lib/docs/core/<name>.md`
@@ -123,7 +123,7 @@ P-182 writes plans through P-180's operations (`plan_create`; an `on-refine` han
 Templates, managed documents and seeds are kept apart (P-182):
 
 - **Templates (read in place, never copied):** the documents and checklists the kit renders again and again (`templates/documents/plan-template.md`, `group-template.md`, `rfc-template.md`; `templates/checklists/*.md`) are read from the installed kit through `AAPP::Paths::template_path`. No project holds a copy, so nothing drifts; `aapp install` replaces them on every upgrade, so they are never edited. A project customizes through `.agents/PROJECT.MD` (its own rules) and `on-refine` with kind `draft` (the shape of new plans).
-- **Tier 2 (Managed Documents):** core protocol blocks synchronized strictly within HTML delimiters (`<!-- AAPP-PROTOCOL:START -->` ... `<!-- AAPP-PROTOCOL:END -->`) in `.agents/AGENTS.md` and `.plans/pickup.md`, from `templates/seeds/`, preserving surrounding custom rules and user ideas.
+- **Tier 2 (Managed Documents):** core protocol blocks synchronized strictly within HTML delimiters (`<!-- AAPP-PROTOCOL:START -->` ... `<!-- AAPP-PROTOCOL:END -->`) in `.agents/AGENTS.md`, `.plans/pickup.md` and `.plans/release/release_checklist.md`, from `templates/seeds/`, on every `aapp init`, preserving surrounding custom rules, user ideas and release steps.
 - **Tier 3 (Pure Project Domain Data):** live ledgers and project ownership docs (`.plans/ISSUES.md`, `.plans/issues_road_map.md`, `.plans/plans_road_map.md`, `.agents/CODEMAP.md`, `.agents/PROJECT.MD`, `ARCHITECTURE.md`) are seeded once from `templates/seeds/` on initial install and never overwritten.
 ````
 
@@ -181,7 +181,7 @@ Every agent, in any project, gets the same standard checks at each phase, so a p
 <!-- aapp-base: new -->
 ````markdown
 ## 6. Templates, Checklists & the Scratch File (P-173)
-* **`templates/documents/`, `templates/checklists/`, `templates/seeds/`:** the template home: plan, group and RFC templates; the refine checklist, the execution invariants, the execution skeleton and the release checklist; the starters `aapp init` copies once (ledgers, `PROJECT.MD`, `CODEMAP.md`, `ARCHITECTURE.md`, `CHANGELOG.md`, `adoption.md`) and the managed documents (`AGENTS.md`, `pickup.md`). Hook engines, `skills/` and `claude/` stay at the top of `templates/`.
+* **`templates/documents/`, `templates/checklists/`, `templates/seeds/`:** the template home: plan, group and RFC templates; the refine checklist, the execution invariants and the execution skeleton; the starters `aapp init` copies once (ledgers, `PROJECT.MD`, `CODEMAP.md`, `ARCHITECTURE.md`, `CHANGELOG.md`, `adoption.md`) and the managed documents (`AGENTS.md`, `pickup.md`, `release_checklist.md`). Hook engines, `skills/` and `claude/` stay at the top of `templates/`.
 * **`AAPP::Paths::template_path($relative)`:** the one template resolver: `$AAPP_TEMPLATES`, else the installed kit's `templates/`; a missing template refuses naming the path and `aapp install`.
 * **`AAPP::Paths::scratch_path($plan_id)`:** the scratch file's path, `.plans/scratch/<plan-id>.md`, for every caller (draft, plan commit, start, done, abort).
 * **`AAPP::Doc::Plan::protocol_fill($template_text)` / `protocol_empty()`:** the only writers between a plan's protocol markers: one marker pair or a refusal naming the fault; the template's inner lines with their version line; idempotent.
@@ -220,3 +220,4 @@ Every agent, in any project, gets the same standard checks at each phase, so a p
 * **2026-11-19:** Group drafted.
 * **2026-11-22:** `## Architecture & Codemap` written: the template tiers and the release hook (replaced), the agent lifecycle checklists (new section), CODEMAP §6 (new); §3: the group starts after P-180, and the sections P-180 rewrites are added after it lands.
 * **2026-11-22:** `## Architecture & Codemap`: `ARCHITECTURE.md` §3 (the tree with the template home) and CODEMAP's core section (`template_path`, `scratch_path`; `protocol_fill`, `protocol_empty`) as P-180 left them.
+* **2026-11-22:** The release checklist is a managed document in `templates/seeds/` (P-182 Q3): the tree, tier 2 and CODEMAP §6.
