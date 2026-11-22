@@ -5,11 +5,11 @@
 * **Changelog:** Changed: templates are read from the kit's templates folder only, through one resolver; aapp draft runs the refine hooks (kind draft) and post-draft leaves; the refine payload carries r_num and why; aapp.templateSync and .new copies removed
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `e31d0aac` (feature/agent-lifecycle-checklists)
 * **Worktree:** .workspace/P182 (plan/P182-template-home-and-draft-hooks)
 * **Group:** P-173
-* **Commits:** `2ded9dff`, `819af7b1`, `2bc9e862`
+* **Commits:** `9b7eab13`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -243,6 +243,8 @@ A template is a standard document the kit renders again and again; it belongs to
 - [ ] `docs/recipes/getting-started/adopt-existing-repo.md` -> `init`: no `.new` copy, no update mode.
 - [ ] `CHEATSHEET.md` -> `templateSync` out of the configuration row.
 - [ ] `lib/docs/core/adoption.md` -> `test_project_file_rules` without `[TEMPLATE-DRIFT]`.
+- [x] `aapp` -> R1 (by P-182)
+- [x] `lib/AAPP/Constants.pm` -> R3 (by P-182)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `ARCHITECTURE.md` -> Through group P-173's `## Architecture & Codemap`.
@@ -250,6 +252,8 @@ A template is a standard document the kit renders again and again; it belongs to
 
 ### Amendments
 - **DEV-1** 2026-11-22 · `lib/AAPP/Runner/Plan/Draft.pm` · pre-refine runs after the Plan ID is allocated (its payload names plan_id); a vetoed draft loses that number: a provider's id cannot be returned, and a local one may already be passed by concurrent drafts
+- R1 2026-11-22 · `aapp` · is_kit checks templates/AGENTS.md, moved to templates/seeds/AGENTS.md: a clone's ./aapp no longer finds its own kit (by P-182, landed `9b7eab13`)
+- R3 2026-11-22 · `lib/AAPP/Constants.pm` · DEFAULT_TEMPLATE_SYNC is left unused when aapp.templateSync leaves (clean break) (by P-182, landed `9b7eab13`)
 
 ---
 
@@ -263,6 +267,7 @@ A template is a standard document the kit renders again and again; it belongs to
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-22:** Plan implementation completed and archived to done/.
 * **2026-11-22:** Plan frozen and activated into ⚡ In Development via freeze-start.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-21:** Drafted into group P-173.

@@ -127,9 +127,13 @@ The scratch file (path from P-152's accessor in `AAPP::Paths`; local, git-ignore
 - [ ] `templates/skills/aapp-digest/SKILL.md` -> Work through the scratch file during refinement.
 - [ ] `templates/skills/aapp-review/SKILL.md` -> Work through the scratch file in Step 2 design review.
 - [ ] `templates/skills/aapp-freeze/SKILL.md` -> Work through the scratch file before freeze.
+- [x] `templates/skills/aapp-digest/SKILL.md` -> R2 (by P-182)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `templates/documents/plan-template.md` -> Owned by `P-152`.
+
+### Amendments
+- R2 2026-11-22 · `templates/skills/aapp-digest/SKILL.md` · names templates/plan-template.md, moved to templates/documents/plan-template.md (by P-182, landed `9b7eab13`)
 
 ---
 
