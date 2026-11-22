@@ -5,8 +5,9 @@
 * **Changelog:** Changed: verify and update docs/reference/11-document-governance.md and 13-planning-health-engine.md against Perl governance and health modules
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `e31d0aac` (feature/post-port-docs-overhaul)
+* **Worktree:** .workspace/P192 (plan/P192-docs-ref-governance-and-health)
 * **Group:** P-187
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -86,4 +87,5 @@ Wave 1 member of `P-187`. Verifies and updates `docs/reference/11-document-gover
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-22:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-11-22:** Plan drafted as Wave 1 member of `P-187`.
