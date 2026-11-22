@@ -5,11 +5,11 @@
 * **Changelog:** Changed: verify and update docs/reference/10-integration-and-rebase.md, 12-git-plumbing.md, and 17-companion-development.md (including F35)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `43bb9ba1` (feature/post-port-docs-overhaul)
 * **Worktree:** .workspace/P191 (plan/P191-docs-ref-git-integration-companion)
 * **Group:** P-187
-* **Commits:** `ebe866f3`
+* **Commits:** `adba8c2a`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -91,5 +91,6 @@ Wave 1 member of `P-187`. Verifies and updates `docs/reference/10-integration-an
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-22:** Plan implementation completed and archived to done/.
 * **2026-11-22:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-11-22:** Plan drafted as Wave 1 member of `P-187`.

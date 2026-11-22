@@ -56,3 +56,4 @@
 | 2026-11-22 | `P-186` | [`P186-docs-only-test-gate.md`](P186-docs-only-test-gate.md) | none | `e0eb2ac7` | Docs Only Test Gate |
 | 2026-11-22 | `P-189` | [`P189-docs-ref-configuration.md`](P189-docs-ref-configuration.md) | none | `e3e46687` | Docs Ref Configuration |
 | 2026-11-22 | `P-190` | [`P190-docs-ref-attribution-and-json.md`](P190-docs-ref-attribution-and-json.md) | none | `43bb9ba1` | Docs Ref Attribution And Json |
+| 2026-11-22 | `P-191` | [`P191-docs-ref-git-integration-companion.md`](P191-docs-ref-git-integration-companion.md) | none | `adba8c2a` | Docs Ref Git Integration Companion |
