@@ -211,6 +211,7 @@ Every agent, in any project, gets the same standard checks at each phase, so a p
 ## 📋 Amendments Ledger
 
 ### Scope Requests
+- **R1** 2026-11-22 · P-182 · `aapp` · is_kit checks templates/AGENTS.md, moved to templates/seeds/AGENTS.md: a clone's ./aapp no longer finds its own kit — pending
 
 ### Decisions
 
