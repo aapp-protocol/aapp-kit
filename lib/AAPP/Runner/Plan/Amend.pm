@@ -106,13 +106,16 @@ sub run
 }
 
 # Usage     : _restore($plans, 'current/P12-x.md')
-# Purpose   : Puts a ledger file back as the plans branch holds it, after a step that changed nothing.
-# Returns   : 1; a [ WARN ] line when git cannot restore it.
+# Purpose   : Puts a plan file back as it was before this command's first write to it (its lease's
+#             snapshot), after a step that did not commit; a file this command never wrote stays.
+# Returns   : 1; a [ WARN ] line when it cannot be written back.
 sub _restore
 {
     my ( $plans, $rel ) = @_;
-    my ($restored) = AAPP::Git::Index::restore_head( [$rel], { dir => $plans } );
-    AAPP::Logger::print_msg( 'WARN', "Could not restore $rel: " . AAPP::Git::last_error() ) if $restored != RETURN_OK;
+    my $entry = AAPP::Plan::lease_of("$plans/$rel") // return 1;
+    if ( AAPP::Plan::plan_rollback( "$plans/$rel", $entry->{snapshot} ) != RETURN_OK ) {
+        AAPP::Logger::print_msg( 'WARN', "Could not restore $rel." );
+    }
     return 1;
 }
 
@@ -560,7 +563,7 @@ sub _rollback
         my $mp = "$plans/$rel";
         my ( $wt_rel, $br ) = AAPP::State::plan_worktree($mp);
         AAPP::MiniPlan::drop_worktree( AAPP::Paths::abs_path( $wt_rel, AAPP::Paths::resolve()->{primary_root} ), $br ) if defined $wt_rel;
-        unlink($mp);
+        AAPP::Plan::plan_remove($mp);
     }
     _restore( $plans, $c->{rel} );
     AAPP::State::forget( $c->{lf} );
@@ -573,11 +576,9 @@ sub _rollback
 sub _set_line
 {
     my ( $lf, $old, $new ) = @_;
-    my $doc = -f $lf ? AAPP::Doc::Plan->plan_read($lf) : undef;
-    if ( !$doc || !$doc->replace_line( $old, $new ) ) {
-        return RETURN_FAIL;
-    }
-    return $doc->save() == RETURN_OK ? RETURN_OK : RETURN_FAIL;
+    my $done = 0;
+    my $rc   = -f $lf ? AAPP::Plan::plan_edit( $lf, sub { return $done = $_[0]->replace_line( $old, $new ) ? 1 : 0 } ) : RETURN_FAIL;
+    return $rc == RETURN_OK && $done ? RETURN_OK : RETURN_FAIL;
 }
 
 # Usage     : refuse($c, $n, "<reason>")
@@ -698,7 +699,7 @@ sub decision
     if ( _verify( $c, $n, 'decision', $r->{heading} ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
-    my $edited = AAPP::Doc::Plan->plan_read( $c->{lf} ) // return _refuse("Could not read $c->{rel}.");
+    my $edited = AAPP::Plan::snapshot( $c->{lf} ) // return _refuse("Could not read $c->{rel}.");
     my $k   = AAPP::Plan::ledger_next( $c->{lf}, 'D' );
     my $rn  = $n ne '' ? "R$n" : '';
     my $line = AAPP::Doc::Plan::decision_render( { k => $k, date => AAPP::Plan::today(), heading => $r->{heading}, r => $n, reason => $reason } );
@@ -706,13 +707,13 @@ sub decision
     $ok &&= AAPP::Plan::request_set_state( $c->{lf}, $n, 'applied' ) == RETURN_OK if $rn ne '';
     $ok &&= AAPP::Plan::group_stamp( $c->{lf} ) == RETURN_OK;
     if ( !$ok ) {
-        $edited->save();
+        AAPP::Plan::plan_rollback( $c->{lf}, $edited );
         return _refuse("Could not write $c->{rel}.");
     }
     if ( AAPP::CommitEngine::plans_commit( "plan(amend): $c->{id} decision D$k" . ( $rn ne '' ? " ($rn)" : '' ), $c->{rel} ) != RETURN_OK ) {
         my ($unstaged) = AAPP::Git::Index::unstage( [ $c->{rel} ], { dir => $plans } );
         AAPP::Logger::print_msg( 'WARN', "Could not unstage $c->{rel}: " . AAPP::Git::last_error() ) if $unstaged != RETURN_OK;
-        $edited->save();
+        AAPP::Plan::plan_rollback( $c->{lf}, $edited );
         my $expect = $r->{heading} =~ /Architecture & Codemap/i ? "each changed fenced section heading under '$r->{heading}'" : "the section named '$r->{heading}'";
         return _refuse("Nothing committed; $c->{rel} keeps your edit. The lock accepts a change to $expect only.");
     }

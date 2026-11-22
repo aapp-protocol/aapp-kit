@@ -1415,12 +1415,14 @@ sub cpu_count
 # Usage     : copy_fixture($from, $to)
 # Purpose   : Copies a module's fixture into a test's directory and points its worktree files at the
 #             copy: every .git/worktrees/*/gitdir, every file named .git that holds a 'gitdir:' line,
-#             and every repository's .git/config (a remote such as origin.git beside it).
+#             and every repository's .git/config (a remote such as origin.git beside it). The lock lists
+#             (aapp-locker/) stay behind: a line of the fixture's builder, gone by now, would make the
+#             first verb recover its file from git.
 # Returns   : 1; dies when the copy fails.
 sub copy_fixture
 {
     my ( $from, $to ) = @_;
-    copy_tree( $from, $to );
+    copy_tree( $from, $to, ['aapp-locker'] );
     foreach my $file ( pointer_files($to) ) {
         my $text = read_text($file);
         $text =~ s/\Q$from\E/$to/g;
@@ -1458,12 +1460,14 @@ sub pointer_files
     return @files;
 } ## end sub pointer_files
 
-# Usage     : copy_tree($from, $to)
-# Purpose   : Copies a directory tree, keeping file modes and symbolic links as links.
+# Usage     : copy_tree($from, $to [, ['aapp-locker']])
+# Purpose   : Copies a directory tree, keeping file modes and symbolic links as links; folders of the
+#             names given are left out.
 # Returns   : 1; dies when an entry cannot be copied.
 sub copy_tree
 {
-    my ( $from, $to ) = @_;
+    my ( $from, $to, $skip ) = @_;
+    my %skip = map { ( $_ => 1 ) } @{ $skip // [] };
     File::Path::make_path($to);
     File::Find::find(
         {
@@ -1472,6 +1476,10 @@ sub copy_tree
             {
                 my $src = $File::Find::name;
                 return if $src eq $from;
+                if ( $skip{ File::Basename::basename($src) } && -d $src ) {
+                    $File::Find::prune = 1;
+                    return;
+                }
                 my $dst = $to . substr( $src, length($from) );
                 if ( -l $src ) {
                     symlink( readlink($src), $dst ) or die "cannot link $dst: $!\n";
@@ -1553,38 +1561,50 @@ sub plan_fixture
 
 # Usage     : plan_write('.plans/current/P1-demo.md', $text)
 # Purpose   : Writes a plan fixture through AAPP::Doc::Plan's save (a field outside the kind's definition
-#             goes to the custom block, as the kit writes it).
+#             goes to the custom block, as the kit writes it); a plan file through AAPP::Plan's operations
+#             (plan_create, or plan_edit when it exists), its lease released at once: a fixture is no command.
 # Returns   : The file; dies when it cannot be written.
 sub plan_write
 {
     my ( $file, $text ) = @_;
     require AAPP::Doc::Plan;
+    require AAPP::Plan;
     File::Path::make_path( File::Basename::dirname($file) );
-    AAPP::Doc::Plan->from_text( $text, $file )->save() == RETURN_OK or die "cannot write $file\n";
+    if ( !AAPP::Doc::is_plan_file($file) ) {
+        AAPP::Doc::Plan->from_text( $text, $file )->save() == RETURN_OK or die "cannot write $file\n";
+        return $file;
+    }
+    my $rc = -e $file ? AAPP::Plan::plan_edit( $file, sub { %{ $_[0] } = %{ AAPP::Doc::Plan->from_text( $text, $file ) }; return 1 } ) : AAPP::Plan::plan_create( $file, $text );
+    AAPP::Plan::lease_release($file);
+    $rc == RETURN_OK or die "cannot write $file\n";
     return $file;
 }
 
 # Usage     : plan_hand_edit('.plans/current/P1-demo.md', $text)
 # Purpose   : Writes a plan as an agent's hand edit would leave it, the text exactly as given (a plan out of
-#             order, a malformed line), through AAPP::Doc's save.
+#             order, a malformed line): the bytes straight to the file, no save and no lock.
 # Returns   : The file; dies when it cannot be written.
 sub plan_hand_edit
 {
     my ( $file, $text ) = @_;
-    require AAPP::Doc;
     File::Path::make_path( File::Basename::dirname($file) );
-    AAPP::Doc->from_text( $text, $file )->save() == RETURN_OK or die "cannot write $file\n";
+    open( my $out, '>:encoding(UTF-8)', $file ) or die "cannot write $file: $!\n";
+    print {$out} $text;
+    close($out) or die "cannot write $file: $!\n";
     return $file;
 }
 
 # Usage     : plan_change($file, sub { my ($doc) = @_; $doc->set_field('Status', '⚡ In Development'); 1 })
-# Purpose   : Edits a plan fixture through AAPP::Doc::Plan (AAPP::Plan::plan_edit): read, the code, save.
+# Purpose   : Edits a plan fixture through AAPP::Plan::plan_edit (read, the code, save), its lease
+#             released at once.
 # Returns   : The file; dies when it cannot be read or written.
 sub plan_change
 {
     my ( $file, $code ) = @_;
     require AAPP::Plan;
-    AAPP::Plan::plan_edit( $file, $code ) == RETURN_OK or die "cannot edit $file\n";
+    my $rc = AAPP::Plan::plan_edit( $file, $code );
+    AAPP::Plan::lease_release($file);
+    $rc == RETURN_OK or die "cannot edit $file\n";
     return $file;
 }
 
@@ -1853,7 +1873,7 @@ sub verb_call
     my $module = $verb =~ /^[a-z][a-z0-9-]*$/ ? 'AAPP::Runner::' . join( '', map { ucfirst } split( /-/, $verb ) ) : '';
     my $found  = $module ne '' && grep { -f "$_/" . ( $module =~ s{::}{/}gr ) . '.pm' } @INC;
     die where() . ": verb_call: unknown verb '$verb': no module of AAPP::Runner\n" if !$found;
-    my $r  = $self->perl_call( { %$opt, env => $self->verb_env() }, $module, 'run', $module, @args );
+    my $r  = $self->perl_call( { %$opt, env => $self->verb_env(), release_leases => 0 }, $module, 'run', $module, @args );
     my $rc = $r->{ret}[0];
     die where() . ": verb_call: $module->run returned an undeclared value\n" if !defined $rc || !exists $EXIT_FOR{$rc};
     $r->{exit} = $EXIT_FOR{$rc};
@@ -2233,6 +2253,16 @@ sub in_dir
     return wantarray ? @r : $r[0];
 }
 
+# Usage     : my @cmd = $self->kit_command($perl)
+# Purpose   : The argument list that runs Perl code as a command of the sandbox kit (AAPP::Plan,
+#             AAPP::CommitEngine and RETURN_OK loaded, STDOUT UTF-8), for run_cmd or exec.
+# Returns   : The list.
+sub kit_command
+{
+    my ( $self, $perl ) = @_;
+    return ( $^X, "-I$self->{kit}/lib", '-MAAPP::Plan', '-MAAPP::CommitEngine', '-MAAPP::Constants=RETURN_OK', '-e', "binmode(STDOUT, ':encoding(UTF-8)'); $perl" );
+}
+
 # Usage     : my $r = $self->lib_call([{ stdin => $text },] 'text', 'out_wrap', $text, 2, 8, 60)
 # Purpose   : Calls a kit library function the way %LIBRARIES says: the module's function in a fork of the
 #             test process (fresh caches, as in a new aapp run); stdin is empty unless given.
@@ -2252,7 +2282,9 @@ sub lib_call
 # Purpose   : lib_call's Perl side: the function runs in a forked child with its output captured and
 #             its stdin read from the given text as UTF-8 (as 'perl -CSA' gives an aapp run); config
 #             sets settings for that call only (AAPP::Config::override, no git). The events it records
-#             in memory join those the sliced logs gained.
+#             in memory join those the sliced logs gained. A library call is no command: the plan files
+#             it wrote stay and its leases are released when it returns (release_leases => 0, as
+#             verb_call gives, leaves them to the command's own commit or exit).
 # Returns   : { exit, out, err, ret, events, log_lines }; dies when the function does not exist or dies.
 sub perl_call
 {
@@ -2290,6 +2322,8 @@ sub perl_call
             my $code = $package->can($function) or die "${package}::$function does not exist\n";
             AAPP::Config::override( %{ $opt->{config} } ) if $opt->{config};
             $r{ret} = [ $code->(@args) ];
+            # A library call is no command: what it wrote stays, its leases released (a verb's are not).
+            AAPP::Plan::lease_release( AAPP::Plan::lease_files() ) if ( $opt->{release_leases} // 1 ) && defined &AAPP::Plan::lease_files;
             1;
         };
         $r{died}   = $@ if !$done;

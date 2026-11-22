@@ -132,18 +132,50 @@ sub test_round_trip_byte_identical
     return 1;
 }
 
-sub test_save_renames_a_temporary_file
+sub test_save_writes_in_place
 {
     my ($self) = @_;
-    my $path   = scratch_file( $self, 'atomic.md', "# T\n" );
+    my $path   = scratch_file( $self, 'inplace.md', "# T\nlonger text that the save cuts away\n" );
     my $before = ( stat($path) )[1];
-    my $doc    = AAPP::Doc->doc_read($path);
-    AAPP::Doc::append( $doc->{blocks}[0], "added\n" );
-    $self->eq_or_die( $doc->save(), RETURN_OK, 'save' );
-    $self->eq_or_die( raw($path), "# T\nadded\n", 'the change is written' );
-    $self->true_or_die( ( stat($path) )[1] != $before, 'a rename put a new file in place' );
-    my @left = glob("\Q$self->{scratch}\E/atomic.md.aapp-doc.*");
-    $self->eq_or_die( scalar(@left), 0, 'no temporary file is left' );
+    my $short  = AAPP::Doc->from_text( "# T\nshort\n", $path );
+    $self->eq_or_die( $short->save(), RETURN_OK, 'save' );
+    $self->eq_or_die( raw($path), "# T\nshort\n", 'the new text is written and the old tail cut away' );
+    $self->eq_or_die( ( stat($path) )[1], $before, 'the file keeps its inode' );
+    my @left = glob("\Q$self->{scratch}\E/inplace.md.*");
+    $self->eq_or_die( scalar(@left), 0, 'no temporary file is made' );
+    return 1;
+}
+
+sub test_move_keeps_inode
+{
+    my ($self) = @_;
+    my $path   = scratch_file( $self, 'moving.md', "# M\n" );
+    my $before = ( stat($path) )[1];
+    my $to     = "$self->{scratch}/moved/moving.md";
+    $self->eq_or_die( AAPP::Doc::move( $path, $to ), RETURN_OK, 'move' );
+    $self->eq_or_die( ( stat($to) )[1], $before, 'the moved file is the same file (its inode)' );
+    $self->true_or_die( !-e $path, 'and is gone from its old path' );
+    return 1;
+}
+
+sub test_move_across_filesystems_refused
+{
+    my ($self) = @_;
+    my $path = scratch_file( $self, 'far.md', "# F\n" );
+    my $dev  = ( stat($path) )[0];
+    my ($other) = grep { -d $_ && -w $_ && ( stat($_) )[0] != $dev } ( '/dev/shm', '/tmp', $ENV{HOME} // '' );
+    if ( !defined $other ) {
+        $self->true_or_die( 1, 'no second writable file system here: nothing to cross' );
+        return 1;
+    }
+    my $to = "$other/aapp-doc-move-$$/far.md";
+    local $AAPP::Logger::quiet = 1;
+    my $rc = AAPP::Doc::move( $path, $to );
+    my $copied = -e $to;
+    File::Path::remove_tree("$other/aapp-doc-move-$$");
+    $self->true_or_die( $rc != RETURN_OK, 'a move across file systems is refused' );
+    $self->true_or_die( !$copied,   'nothing is copied' );
+    $self->true_or_die( -e $path,   'the file stays where it was' );
     return 1;
 }
 
@@ -171,37 +203,71 @@ sub test_selectors_skip_fences
     return 1;
 }
 
+# Usage     : in_repo($self, $dir, sub { ... })
+# Purpose   : Runs code in a new git repository at $dir (its common dir holds the plan lock list), the
+#             paths resolved there; the leases the code took are released afterwards, as a command's commit would.
+# Returns   : 1
+sub in_repo
+{
+    my ( $self, $dir, $code ) = @_;
+    require AAPP::Plan;
+    File::Path::make_path($dir);
+    $self->git_or_die( 'init', AAPP::Git::init_repo($dir) );
+    $self->in_dir(
+        $dir,
+        sub {
+            local %AAPP::Paths::paths = ();
+            $code->();
+            AAPP::Plan::lease_release( AAPP::Plan::lease_files() );
+        }
+    );
+    return 1;
+}
+
 sub test_hash_recorded_and_moved
 {
     my ($self) = @_;
-    my $plans = "$self->{scratch}/plans";
-    File::Path::make_path( "$plans/current", "$plans/done" );
-    local $AAPP::State::plans_dir = $plans;
-    my $path = "$plans/current/P1-x.md";
-    AAPP::Tests::write_text( $path, "# P\n" );
-    my $doc = AAPP::Doc->doc_read($path);
-    $doc->save();
-    my $store = AAPP::Paths::doc_hash_dir($plans);
-    $self->file_exists_or_die("$store/current/P1-x.md.sha256");
-    my $outside = scratch_file( $self, 'outside.md', "# O\n" );
-    AAPP::Doc->doc_read($outside)->save();
-    $self->eq_or_die( scalar( () = glob("\Q$store\E/*/outside.md.sha256") ), 0, 'no record outside the plans root' );
-    $self->eq_or_die( AAPP::Doc::move( $path, "$plans/done/P1-x.md" ), RETURN_OK, 'move' );
-    $self->file_exists_or_die("$store/done/P1-x.md.sha256");
-    $self->true_or_die( !-e "$store/current/P1-x.md.sha256", 'the old record is gone' );
+    my $plans = "$self->{scratch}/hashrepo/plans";
+    in_repo(
+        $self,
+        "$self->{scratch}/hashrepo",
+        sub {
+            File::Path::make_path( "$plans/current", "$plans/done" );
+            local $AAPP::State::plans_dir = $plans;
+            my $path = "$plans/current/P1-x.md";
+            $self->eq_or_die( AAPP::Plan::plan_create( $path, "# P\n" ), RETURN_OK, 'plan_create' );
+            my $store = AAPP::Paths::doc_hash_dir($plans);
+            $self->file_exists_or_die("$store/current/P1-x.md.sha256");
+            my $outside = scratch_file( $self, 'outside.md', "# O\n" );
+            AAPP::Doc->doc_read($outside)->save();
+            $self->eq_or_die( scalar( () = glob("\Q$store\E/*/outside.md.sha256") ), 0, 'no record outside the plans root' );
+            my $inode = ( stat($path) )[1];
+            $self->eq_or_die( AAPP::Plan::plan_move( $path, "$plans/done/P1-x.md" ), RETURN_OK, 'plan_move' );
+            $self->eq_or_die( ( stat("$plans/done/P1-x.md") )[1], $inode, 'the moved plan keeps its inode' );
+            $self->file_exists_or_die("$store/done/P1-x.md.sha256");
+            $self->true_or_die( !-e "$store/current/P1-x.md.sha256", 'the old record is gone' );
+        }
+    );
     return 1;
 }
 
 sub test_write_check_names_outside_writes
 {
     my ($self) = @_;
-    my $plans = "$self->{scratch}/check";
-    File::Path::make_path("$plans/current");
-    local $AAPP::State::plans_dir = $plans;
-    AAPP::Tests::write_text( "$plans/current/$_.md", "# $_\n" ) for qw(P1-a P2-b P3-c);
-    AAPP::Doc->doc_read("$plans/current/$_.md")->save() for qw(P1-a P2-b);
-    AAPP::Tests::write_text( "$plans/current/P2-b.md", "# changed by hand\n" );
-    $self->eq_or_die( join( ' ', AAPP::Doc::write_check($plans) ), 'current/P2-b.md', 'only the plan written outside save' );
+    my $plans = "$self->{scratch}/checkrepo/check";
+    in_repo(
+        $self,
+        "$self->{scratch}/checkrepo",
+        sub {
+            File::Path::make_path("$plans/current");
+            local $AAPP::State::plans_dir = $plans;
+            AAPP::Tests::write_text( "$plans/current/$_.md", "# $_\n" ) for qw(P1-a P2-b P3-c);
+            AAPP::Plan::plan_edit( "$plans/current/$_.md", sub {1} ) for qw(P1-a P2-b);
+            AAPP::Plan::lease_release( AAPP::Plan::lease_files() );
+            AAPP::Tests::write_text( "$plans/current/P2-b.md", "# changed by hand\n" );
+            $self->eq_or_die( join( ' ', AAPP::Doc::write_check($plans) ), 'current/P2-b.md', 'only the plan written outside save' );
+        }
+    );
     return 1;
 }
 
@@ -212,7 +278,7 @@ sub test_write_check_report_warns_once
     File::Path::make_path("$plans/current");
     my $path = "$plans/current/P1-a.md";
     AAPP::Tests::write_text( $path, "# P\n" );
-    AAPP::Doc->doc_read($path)->save();
+    in_repo( $self, "$self->{scratch}/report", sub { AAPP::Plan::plan_edit( $path, sub {1} ) } );
     open( my $fh, '>', $path ) or die "cannot write $path: $!\n";
     print {$fh} "# by hand\n";
     close($fh);

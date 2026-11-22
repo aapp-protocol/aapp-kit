@@ -64,7 +64,7 @@ sub run
     if ( AAPP::Plan::check_subject( $subject, "renamed to $new" ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
-    if ( AAPP::Doc::move( "$plans/current/$old", "$plans/current/$new" ) != RETURN_OK ) {
+    if ( AAPP::Plan::plan_move( "$plans/current/$old", "$plans/current/$new" ) != RETURN_OK ) {
         AAPP::Logger::print_msg( 'ERROR', "[Plan] Could not rename current/$old." );
         return RETURN_FAIL;
     }

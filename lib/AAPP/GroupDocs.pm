@@ -47,9 +47,22 @@ sub group_docs_stamp
     if ( !%insert ) {
         return RETURN_OK;
     }
-    my $list = $pdoc->section_list($ARCH_KEY);
-    AAPP::Doc::insert( $list, undef, $_, $insert{$_} . $pdoc->{eol} ) for sort { $b <=> $a } keys %insert;
-    return $pdoc->save() == RETURN_OK ? RETURN_OK : _cannot( 'write', $plan );
+    require AAPP::Plan;
+    my $wrote = 0;
+    my $rc    = AAPP::Plan::plan_edit(
+        $plan,
+        sub {
+            my ($fresh) = @_;
+            # The stamps were placed on the text read above: a plan changed since is not stamped.
+            if ( $fresh->text() ne $pdoc->text() ) {
+                return 0;
+            }
+            my $list = $fresh->section_list($ARCH_KEY);
+            AAPP::Doc::insert( $list, undef, $_, $insert{$_} . $fresh->{eol} ) for sort { $b <=> $a } keys %insert;
+            return $wrote = 1;
+        }
+    );
+    return $rc == RETURN_OK && $wrote ? RETURN_OK : _cannot( 'write', $plan );
 }
 
 # Usage     : my $rc = group_docs_check($group_plan, 'ARCHITECTURE.md', $doc)

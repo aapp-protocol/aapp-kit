@@ -137,8 +137,8 @@ sub run
     return 0 unless $changed;
 
     my $val = AAPP::Doc::Plan::commits_render(@shas);
-    $doc->set_field( 'Commits', $val );
-    return 0 if $doc->save() != RETURN_OK;
+    require AAPP::Plan;
+    return 0 if AAPP::Plan::plan_edit( $plan_file, sub { $_[0]->set_field( 'Commits', $val ); return 1 } ) != RETURN_OK;
 
     my $rel = 'current/' . File::Basename::basename($plan_file);
     {

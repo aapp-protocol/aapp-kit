@@ -11,11 +11,13 @@ use File::Copy     ();
 use File::Path     ();
 use File::Spec     ();
 use File::Temp     ();
+use Fcntl          ();
 use POSIX          ();
 use AAPP::Config ();
+use AAPP::LockBroker ();
 use AAPP::Doc::Plan ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR RETURN_NOT_FOUND DEFAULT_LOCK_WAIT MIN_INTEGRATE_WAIT
-    MAX_INTEGRATE_WAIT DEFAULT_CHANGELOG_MAX_LEN DEFAULT_MAX_EMERGENCY_HOTFIXES DEFAULT_INTEGRATE DEFAULT_PLAN_BRANCH
+use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR RETURN_NOT_FOUND LOCK_AGE_MARGIN
+    DEFAULT_CHANGELOG_MAX_LEN DEFAULT_MAX_EMERGENCY_HOTFIXES DEFAULT_INTEGRATE DEFAULT_PLAN_BRANCH
     DEFAULT_PLAN_WORKTREE DEFAULT_SUBJECT_MAX_LEN);
 use AAPP::JSON   ();
 use AAPP::Logger ();
@@ -138,19 +140,498 @@ sub heading_of
     return $doc ? $doc->title() : '';
 }
 
+# ------------------------------------------------------------------------------
+# Plan file writes: a lease from the first write to the commit (AAPP::LockBroker, the 'plans' list),
+# and the five operations that alone write a plan file: edit, create, move, remove, restore.
+# ------------------------------------------------------------------------------
+
+# This process's leases: identity => { id, token, file, snapshot (the bytes when the lease began,
+# undef when the file did not exist), owner (the PID that took it), lent (a lease lent by a hook's
+# verb), lender }.
+our %LEASES;
+
+# Usage     : my $list = lease_list()
+# Purpose   : The lock list of plan files: <git common dir>/aapp-locker/plans.
+# Returns   : The path, or undef outside a repository.
+sub lease_list
+{
+    my $common = AAPP::Paths::resolve()->{common_dir} // return;
+    return "$common/aapp-locker/plans";
+}
+
+# Usage     : if ( is_plan_path('current/P12-x.md') ) { ... }
+# Purpose   : Tells a plan file by its path below the plans root: a file directly in current/, done/ or
+#             aborted/, other than a ledger (000-*).
+# Returns   : 1 or 0.
+sub is_plan_path
+{
+    my ($rel) = @_;
+    return AAPP::Doc::is_plan_rel($rel);
+}
+
+# Usage     : my $rc = commit_leases($plans_root, @paths)
+# Purpose   : Before a plans commit: every plan file among the paths is held by this process with its
+#             state unchanged; a file not leased yet (a hand edit) is leased first, waiting while another
+#             command holds it. A removed file needs its lease only.
+# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+sub commit_leases
+{
+    my ( $plans, @paths ) = @_;
+    foreach my $rel ( grep { is_plan_path($_) } @paths ) {
+        my $file  = "$plans/$rel";
+        my $entry = lease_of($file);
+        if ( !-e $file ) {
+            next;
+        }
+        $entry //= lease($file) // return RETURN_FAIL;
+        if ( lease_check($entry) != RETURN_OK ) {
+            return RETURN_FAIL;
+        }
+    }
+    return RETURN_OK;
+}
+
+# Usage     : my $entry = lease_of($file)
+# Purpose   : This process's lease on a file: by its identity, else by its path (a removed file, or the
+#             path a moved file left).
+# Returns   : The entry, or undef.
+sub lease_of
+{
+    my ($file) = @_;
+    my $id = AAPP::LockBroker::identity($file);
+    if ( defined $id && $LEASES{$id} ) {
+        return $LEASES{$id};
+    }
+    my $abs = _abs_file($file);
+    my ($entry) = grep { _abs_file( $_->{file} ) eq $abs } values %LEASES;
+    ($entry) = grep { _abs_file( $_->{origin} ) eq $abs } values %LEASES if !$entry;
+    return $entry;
+}
+
+# Usage     : if ( lease_held($file) ) { ... }
+# Purpose   : Whether this process holds a lease on the file (its own or one lent to it).
+# Returns   : 1 or 0.
+sub lease_held
+{
+    my ($file) = @_;
+    return defined lease_of($file) ? 1 : 0;
+}
+
+# Usage     : my $entry = lease($file)
+# Purpose   : Leases a plan file to this process (or returns the lease it holds), waiting up to
+#             AAPP::Paths::lock_wait for another holder; a stale holder's file is recovered from git first.
+# Returns   : The lease entry; undef after an [ ERROR ] line.
+sub lease
+{
+    my ($file) = @_;
+    if ( !AAPP::Doc::is_plan_file($file) ) {
+        # Not a plan file (outside a plans root's plan folders): no lock list guards it.
+        return { free => 1, file => $file, origin => $file, snapshot => _bytes($file) };
+    }
+    my $entry = lease_of($file);
+    if ($entry) {
+        return $entry->{lent} && !lent_alive($entry) ? undef : $entry;
+    }
+    my $list = lease_list();
+    if ( !defined $list ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Lock] Cannot lock $file: not in a git repository." );
+        return;
+    }
+    my ( $answer, $value ) = AAPP::LockBroker::lock(
+        $list, $file,
+        AAPP::Paths::lock_wait(),
+        {   command => lease_command(),
+            max_age => AAPP::Paths::lock_max_age(),
+            recover => \&lease_recover,
+            notice  => sub { AAPP::Logger::print_msg( 'WARN', "[Lock] $_[0]" ) },
+        }
+    );
+    if ( $answer eq 'timeout' ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Lock] $file is held by $value; waited " . AAPP::Paths::lock_wait() . "s. Retry when it finishes, or raise the limit with 'git config aapp.lockWait <seconds>'." );
+        return;
+    }
+    if ( $answer ne 'token' ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Lock] Cannot lock $file: $value" );
+        return;
+    }
+    my $id = AAPP::LockBroker::identity($file);
+    $LEASES{$id} = { id => $id, token => $value, file => $file, origin => $file, snapshot => _bytes($file), owner => $$, lent => 0 };
+    return $LEASES{$id};
+}
+
+# Usage     : if ( lent_alive($entry) ) { ... }
+# Purpose   : A lease lent to this process (a hook's aapp) still stands: its token is on the file's line
+#             and the lender lives. A lent lease that ended is refused, never replaced by a lock.
+# Returns   : 1; 0 after an [ ERROR ] line.
+sub lent_alive
+{
+    my ($entry) = @_;
+    my $line = AAPP::LockBroker::line_of( lease_list(), $entry->{id} );
+    if ( !$line || $line->{token} ne $entry->{token} || !AAPP::LockBroker::alive( $entry->{lender} ) ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Lock] The lease on $entry->{file} lent by PID $entry->{lender} has ended; nothing was written." );
+        return 0;
+    }
+    return 1;
+}
+
+# Usage     : my $text = lease_command()
+# Purpose   : How a lease names its holder: the command line of this process.
+# Returns   : The text.
+sub lease_command
+{
+    return join( ' ', 'aapp', @ARGV ) =~ s/\s+/ /gr;
+}
+
+# Usage     : lease_recover($file, $stale_line)
+# Purpose   : The recovery of a gone holder's file: restored from its last commit when tracked, removed
+#             when not (made or moved there by that holder).
+# Returns   : undef
+sub lease_recover
+{
+    my ($file) = @_;
+    my $dir  = File::Basename::dirname($file);
+    my $name = File::Basename::basename($file);
+    my ($tracked) = AAPP::Git::run_git( { dir => $dir }, 'ls-files', '--error-unmatch', '--', $name );
+    if ( $tracked == 0 ) {
+        AAPP::Logger::print_msg( 'WARN', "[Lock] $file was left by a command that is gone; restored from its last commit." );
+        AAPP::Git::run_git( { dir => $dir }, 'restore', '--staged', '--worktree', '--', $name );
+    } else {
+        AAPP::Logger::print_msg( 'WARN', "[Lock] $file was left by a command that is gone and was never committed; removed." );
+        unlink($file);
+    }
+    AAPP::State::forget($file);
+    return;
+}
+
+# Usage     : my $rc = lease_check($entry)
+# Purpose   : The entry's token still holds its file, unchanged since its last stamp (a lent lease skips
+#             the state test: every change to it while lent is the hook's).
+# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+sub lease_check
+{
+    my ($entry) = @_;
+    return RETURN_OK if $entry->{free};
+    my ( $ok, $why ) = AAPP::LockBroker::check( lease_list(), $entry->{file}, $entry->{token}, { state => $entry->{lent} ? 0 : 1 } );
+    if ( !$ok ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Lock] $why." );
+        return RETURN_FAIL;
+    }
+    return RETURN_OK;
+}
+
+# Usage     : lease_stamp($entry)
+# Purpose   : Records the file's state after this process's write.
+# Returns   : RETURN_OK.
+sub lease_stamp
+{
+    my ($entry) = @_;
+    AAPP::LockBroker::stamp( lease_list(), $entry->{file}, $entry->{token} ) if !$entry->{free};
+    return RETURN_OK;
+}
+
+# Usage     : lease_release(@files)
+# Purpose   : Releases this process's own leases on the files (a lent lease stays the lender's).
+# Returns   : The number released.
+sub lease_release
+{
+    my (@files) = @_;
+    my $n = 0;
+    foreach my $file (@files) {
+        my $entry = lease_of($file) // next;
+        next if $entry->{lent} || $entry->{owner} != $$;
+        AAPP::LockBroker::release( lease_list(), $entry->{id}, $entry->{token} );
+        delete $LEASES{ $entry->{id} };
+        $n++;
+    }
+    return $n;
+}
+
+# Usage     : my @files = lease_files()
+# Purpose   : The files this process holds its own leases on.
+# Returns   : The paths.
+sub lease_files
+{
+    return map { $_->{file} } grep { !$_->{lent} && $_->{owner} == $$ } values %LEASES;
+}
+
 # Usage     : my $rc = plan_edit($plan_file, sub { my ($doc) = @_; ...; return 1 })
-# Purpose   : Reads a plan (AAPP::Doc::Plan), lets the code change it, and saves it when the code returns
-#             true (false: nothing to write).
-# Returns   : RETURN_OK, or RETURN_ERROR when the plan cannot be read or written.
+# Purpose   : Leases the plan, reads it fresh (AAPP::Doc::Plan), lets the code change it, and saves it
+#             when the code returns true (false: nothing to write; the code re-checks its preconditions
+#             on the fresh document).
+# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
 sub plan_edit
 {
     my ( $pf, $code ) = @_;
-    my $doc = -f $pf ? AAPP::Doc::Plan->plan_read($pf) : undef;
-    if ( !$doc ) {
+    if ( !-f $pf ) {
         return RETURN_ERROR;
     }
-    return $code->($doc) ? $doc->save() : RETURN_OK;
+    my $entry = lease($pf) // return RETURN_FAIL;
+    if ( lease_check($entry) != RETURN_OK ) {
+        return RETURN_FAIL;
+    }
+    AAPP::State::forget($pf);
+    my $doc = AAPP::Doc::Plan->plan_read($pf) // return RETURN_ERROR;
+    if ( !$code->($doc) ) {
+        return RETURN_OK;
+    }
+    my $rc = $doc->save();
+    lease_stamp($entry);
+    return $rc;
 }
+
+# Usage     : my $rc = plan_create($plan_file, $text)
+# Purpose   : Creates a plan file that does not exist (exclusively), leases it and writes the text.
+# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line (an existing file refuses).
+sub plan_create
+{
+    my ( $pf, $text ) = @_;
+    File::Path::make_path( File::Basename::dirname($pf), { error => \my $err } );
+    my $fh;
+    if ( !sysopen( $fh, $pf, Fcntl::O_WRONLY() | Fcntl::O_CREAT() | Fcntl::O_EXCL() ) ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Plan] Cannot create $pf: $!" );
+        return RETURN_ERROR;
+    }
+    close($fh);
+    my $entry = lease($pf);
+    if ( !$entry ) {
+        unlink($pf);
+        return RETURN_FAIL;
+    }
+    $entry->{snapshot} = undef;
+    my $rc = AAPP::Doc::Plan->from_text( $text, $pf )->save();
+    lease_stamp($entry);
+    AAPP::State::forget($pf);
+    return $rc;
+}
+
+# Usage     : my $rc = plan_move($from, $to)
+# Purpose   : Leases a plan file and renames it (the identity and the lease go with the file).
+# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+sub plan_move
+{
+    my ( $from, $to ) = @_;
+    my $entry = lease($from) // return RETURN_FAIL;
+    if ( lease_check($entry) != RETURN_OK ) {
+        return RETURN_FAIL;
+    }
+    if ( AAPP::Doc::move( $from, $to ) != RETURN_OK ) {
+        return RETURN_ERROR;
+    }
+    $entry->{file} = $to;
+    lease_stamp($entry);
+    return RETURN_OK;
+}
+
+# Usage     : my $rc = plan_remove($plan_file)
+# Purpose   : Leases a plan file and removes it; the lease stays until the commit records the removal.
+# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+sub plan_remove
+{
+    my ($pf) = @_;
+    my $entry = lease($pf) // return RETURN_FAIL;
+    if ( lease_check($entry) != RETURN_OK ) {
+        return RETURN_FAIL;
+    }
+    if ( !unlink($pf) ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Plan] Cannot remove $pf: $!" );
+        return RETURN_ERROR;
+    }
+    AAPP::State::forget($pf);
+    return RETURN_OK;
+}
+
+# Usage     : my $rc = plan_rollback($plan_file, $bytes)
+# Purpose   : A rollback: writes the snapshot back in place under the lease (or removes the file when
+#             the snapshot is undef: it did not exist). A file this process removed is written anew and
+#             leased under its new identity.
+# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+sub plan_rollback
+{
+    my ( $pf, $bytes ) = @_;
+    my $entry = lease_of($pf);
+    if ( -e $pf ) {
+        $entry //= lease($pf) // return RETURN_FAIL;
+        if ( !defined $bytes ) {
+            unlink($pf);
+            AAPP::State::forget($pf);
+            return RETURN_OK;
+        }
+        return _write_bytes( $pf, $bytes ) == RETURN_OK ? lease_stamp($entry) : RETURN_ERROR;
+    }
+    if ( !defined $bytes ) {
+        return RETURN_OK;
+    }
+    File::Path::make_path( File::Basename::dirname($pf), { error => \my $err } );
+    if ( _write_bytes( $pf, $bytes ) != RETURN_OK ) {
+        return RETURN_ERROR;
+    }
+    my $snapshot = $entry ? $entry->{snapshot} : $bytes;
+    if ($entry) {
+        AAPP::LockBroker::release( lease_list(), $entry->{id}, $entry->{token} );
+        delete $LEASES{ $entry->{id} };
+    }
+    my $fresh = lease($pf) // return RETURN_FAIL;
+    $fresh->{snapshot} = $snapshot;
+    return RETURN_OK;
+}
+
+# Usage     : my $rc = _write_bytes($file, $bytes)
+# Purpose   : Writes bytes into a file in place (the inode kept), cutting it to their length.
+# Returns   : RETURN_OK, or RETURN_ERROR after an [ ERROR ] line.
+sub _write_bytes
+{
+    my ( $file, $bytes ) = @_;
+    my $fh;
+    if ( !open( $fh, -e $file ? '+<:raw' : '>:raw', $file ) || !( print {$fh} $bytes ) || !truncate( $fh, length($bytes) ) || !close($fh) ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Plan] Cannot write $file: $!" );
+        return RETURN_ERROR;
+    }
+    AAPP::State::forget($file);
+    return RETURN_OK;
+}
+
+# Usage     : my $bytes = _bytes($file)
+# Purpose   : A file's bytes.
+# Returns   : The bytes; undef when it cannot be read.
+sub _bytes
+{
+    my ($file) = @_;
+    open( my $in, '<:raw', $file ) or return;
+    my $bytes = do { local $/; <$in> } // '';
+    close($in);
+    return $bytes;
+}
+
+# Usage     : my $abs = _abs_file($file)
+# Purpose   : A file's path with its folder resolved (the file itself may be gone).
+# Returns   : The path.
+sub _abs_file
+{
+    my ($file) = @_;
+    my $dir = Cwd::realpath( File::Basename::dirname($file) ) // File::Basename::dirname($file);
+    return $dir . '/' . File::Basename::basename($file);
+}
+
+# Usage     : my @records = lease_records()
+# Purpose   : The envelope of this process's leases, one record each (its own and those lent to it):
+#             domain, identity, token, path, size, mtime, lender.
+# Returns   : List of hash refs (empty when no lease is held).
+sub lease_records
+{
+    my @records;
+    foreach my $entry ( sort { $a->{id} cmp $b->{id} } values %LEASES ) {
+        my ( $size, $mtime ) = AAPP::LockBroker::file_state( $entry->{file} );
+        push @records, { domain => 'plans', identity => $entry->{id}, token => $entry->{token}, path => _abs_file( $entry->{file} ), size => $size, mtime => $mtime, lender => $entry->{lent} ? $entry->{lender} : $$ };
+    }
+    return @records;
+}
+
+# Usage     : my $json = lease_records_json(@records)
+# Purpose   : The envelope as JSON (a list of objects): the payload's 'locks' and AAPP_LOCK_LEASES.
+# Returns   : The JSON text.
+sub lease_records_json
+{
+    my (@records) = @_;
+    my @keys = qw(domain identity token path size mtime lender);
+    return '[' . join( ', ', map { my $r = $_; '{' . join( ', ', map { AAPP::JSON::json_str($_) . ': ' . AAPP::JSON::json_str( $r->{$_} // '' ) } @keys ) . '}' } @records ) . ']';
+}
+
+# Usage     : my @records = lease_records_parse($json)
+# Purpose   : The envelope back from its JSON.
+# Returns   : List of hash refs; empty when the text is no list of records.
+sub lease_records_parse
+{
+    my ($json) = @_;
+    my ( $ok, $list ) = AAPP::JSON::decode( $json // '' );
+    return () if !$ok || ref($list) ne 'ARRAY';
+    return grep { ref($_) eq 'HASH' && ( $_->{domain} // '' ) eq 'plans' && ( $_->{identity} // '' ) =~ /^[0-9]+:[0-9]+$/ } @{$list};
+}
+
+# Usage     : adopt_lent()
+# Purpose   : In an aapp a hook runs: takes the leases its verb lent (AAPP_LOCK_LEASES) into the lease
+#             table as lent, and removes the variable so nothing this process starts inherits it.
+# Returns   : The number adopted.
+sub adopt_lent
+{
+    my $json = delete $ENV{AAPP_LOCK_LEASES} // return 0;
+    my $n = 0;
+    foreach my $r ( lease_records_parse($json) ) {
+        next if $LEASES{ $r->{identity} };
+        $LEASES{ $r->{identity} } = { id => $r->{identity}, token => $r->{token}, file => $r->{path}, origin => $r->{path}, snapshot => undef, owner => $r->{lender}, lent => 1, lender => $r->{lender} };
+        $n++;
+    }
+    return $n;
+}
+
+# Usage     : my ($json, $timeout) = leases_lend($timeout)
+# Purpose   : Before a hook call while leases are held: each lease refreshed (its age counts from the
+#             hand-over), the hook's timeout capped below AAPP::Paths::lock_max_age (a notice when a
+#             configured timeout is lowered).
+# Returns   : (the envelope's JSON, the timeout); (undef, $timeout) when no lease is held.
+sub leases_lend
+{
+    my ($timeout) = @_;
+    my @records = lease_records();
+    return ( undef, $timeout ) if !@records;
+    my $list = lease_list();
+    AAPP::LockBroker::refresh( $list, $_->{id}, $_->{token} ) foreach grep { !$_->{lent} } values %LEASES;
+    my $cap = AAPP::Paths::lock_max_age() - LOCK_AGE_MARGIN;
+    if ( $timeout =~ /^[0-9]+$/ && $timeout > $cap ) {
+        AAPP::Logger::print_msg( 'NOTICE', "[Lock] The hook's timeout is lowered from ${timeout}s to ${cap}s while it holds the verb's locks." );
+        $timeout = $cap;
+    }
+    return ( lease_records_json(@records), $timeout );
+}
+
+# Usage     : leases_back()
+# Purpose   : After a hook returns: every leased file is read fresh and its present state stamped as
+#             this process's own again (what the hook changed is the verb's to commit or roll back).
+# Returns   : undef
+sub leases_back
+{
+    foreach my $entry ( grep { !$_->{lent} && -e $_->{file} } values %LEASES ) {
+        AAPP::State::forget( $entry->{file} );
+        lease_stamp($entry);
+    }
+    return;
+}
+
+# Usage     : leases_end()
+# Purpose   : At exit: every lease this process still owns (no commit took it) is restored to its
+#             snapshot and released, so none of its writes rides along in another command's commit. A
+#             lent lease, or one a parent process took, is left alone.
+# Returns   : undef
+sub leases_end
+{
+    my $list = lease_list() // return;
+    foreach my $entry ( values %LEASES ) {
+        next if $entry->{lent} || $entry->{owner} != $$;
+        if ( $entry->{file} ne $entry->{origin} && -e $entry->{file} ) {
+            if ( defined $entry->{snapshot} ) {
+                rename( $entry->{file}, $entry->{origin} );
+            } else {
+                unlink( $entry->{file} );
+            }
+        }
+        if ( defined $entry->{snapshot} ) {
+            _write_bytes( $entry->{origin}, $entry->{snapshot} );
+        } elsif ( -e $entry->{origin} ) {
+            unlink( $entry->{origin} );
+        }
+        AAPP::LockBroker::release( $list, $entry->{id}, $entry->{token} );
+        delete $LEASES{ $entry->{id} };
+    }
+    return;
+}
+
+END {
+    my $status = $?;
+    leases_end() if %LEASES;
+    $? = $status;
+}
+
+# An aapp run by a hook takes the leases its verb lent before anything writes.
+adopt_lent() if defined $ENV{AAPP_LOCK_LEASES};
 
 # Usage     : my $lines = read_lines($file)
 # Purpose   : A text file's lines, without their newlines.
@@ -455,7 +936,7 @@ sub render_plan
         }
         push @out, $line;
     }
-    if ( AAPP::Doc::Plan->from_text( join( '', map {"$_\n"} @out ), $target )->save() != RETURN_OK ) {
+    if ( plan_create( $target, join( '', map {"$_\n"} @out ) ) != RETURN_OK ) {
         AAPP::Logger::print_msg( 'ERROR', '[Draft Refusal] Failed to render the plan template.' );
         return RETURN_ERROR;
     }
@@ -815,7 +1296,15 @@ sub ledger_ensure
     my $before = -f $lf ? AAPP::Doc::Plan->plan_read($lf) : undef;
     return RETURN_ERROR if !$before;
     my $text = $before->text();
-    return defined _ledger_ready( $before, $which ) ? ( $before->text() eq $text ? RETURN_OK : $before->save() ) : RETURN_ERROR;
+    if ( !defined _ledger_ready( $before, $which ) ) {
+        return RETURN_ERROR;
+    }
+    if ( $before->text() eq $text ) {
+        return RETURN_OK;
+    }
+    my $ready;
+    my $rc = plan_edit( $lf, sub { my ($doc) = @_; my $t = $doc->text(); $ready = _ledger_ready( $doc, $which ); return defined $ready && $doc->text() ne $t } );
+    return $rc == RETURN_OK && defined $ready ? RETURN_OK : RETURN_ERROR;
 }
 
 # Usage     : my $rc = ledger_append($ledger_file, 'requests' | 'decisions' | 'amends', $line)
@@ -906,7 +1395,7 @@ sub drop_land_now
     }
     my ( $wt, $mbr ) = worktree_abs($mp);
     AAPP::MiniPlan::drop_worktree( $wt, $mbr ) if defined $wt;
-    unlink($mp);
+    plan_remove($mp);
     return $m->{file_rel};
 }
 
@@ -1732,7 +2221,7 @@ sub wt_fail
     if ( $unstaged != RETURN_OK ) {
         AAPP::Logger::print_msg( 'WARN', "Could not unstage the plan in .plans; check 'git -C .plans status'." );
     }
-    restore_file( $wt->{plan_file}, $wt->{snap} );
+    plan_rollback( $wt->{plan_file}, $wt->{snap} );
     return RETURN_FAIL;
 }
 
@@ -1746,6 +2235,40 @@ sub snapshot
     my $bytes = do { local $/; <$in> };
     close($in);
     return $bytes;
+}
+
+# Usage     : undo_new(@paths)
+# Purpose   : Undoes files a failed step put in place: a plan file this process moved goes back to
+#             where its lease began; a plan file it made is removed under its lease; any other is removed.
+# Returns   : RETURN_OK.
+sub undo_new
+{
+    my (@paths) = @_;
+    foreach my $path ( grep { -e $_ } @paths ) {
+        my $entry = lease_of($path);
+        if ( $entry && $entry->{origin} ne $path ) {
+            plan_move( $path, $entry->{origin} );
+        } elsif ( $entry || AAPP::Doc::is_plan_file($path) ) {
+            plan_rollback( $path, undef );
+        } else {
+            unlink($path);
+        }
+    }
+    return RETURN_OK;
+}
+
+# Usage     : rollback_files($plans_root, { 'current/P12-x.md' => $bytes, … })
+# Purpose   : Writes snapshots back: a plan file through plan_rollback (under its lease), a ledger as bytes.
+# Returns   : RETURN_OK, or RETURN_ERROR when one could not be written back.
+sub rollback_files
+{
+    my ( $plans, $snap ) = @_;
+    my $rc = RETURN_OK;
+    foreach my $rel ( sort keys %{$snap} ) {
+        my $done = is_plan_path($rel) ? plan_rollback( "$plans/$rel", $snap->{$rel} ) : restore_file( "$plans/$rel", $snap->{$rel} );
+        $rc = RETURN_ERROR if $done != RETURN_OK;
+    }
+    return $rc;
 }
 
 # Usage     : my $rc = restore_file($file, $bytes)
@@ -2353,7 +2876,7 @@ sub ig_preflight
         return RETURN_FAIL;
     }
     # The parent's lock comes before any ancestry check, rebase or change.
-    if ( AAPP::Paths::lock_acquire( "integrate/$t", integrate_wait(), "Parent branch '$t'" ) != RETURN_OK ) {
+    if ( AAPP::Paths::lock_acquire( "integrate/$t", undef, "Parent branch '$t'" ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
     $ig->{locked} = 1;
@@ -2831,19 +3354,6 @@ sub link_kit
     return RETURN_OK;
 }
 
-# Usage     : my $seconds = integrate_wait()
-# Purpose   : How long to wait for a parent branch's integration lock: aapp.integrateWait (seconds),
-#             default DEFAULT_LOCK_WAIT, held between MIN_INTEGRATE_WAIT and MAX_INTEGRATE_WAIT.
-# Returns   : The seconds.
-sub integrate_wait
-{
-    my $wait = AAPP::Config::get('aapp.integrateWait') // '';
-    $wait = DEFAULT_LOCK_WAIT if $wait !~ /^[0-9]+$/;
-    $wait = MIN_INTEGRATE_WAIT if $wait < MIN_INTEGRATE_WAIT;
-    $wait = MAX_INTEGRATE_WAIT if $wait > MAX_INTEGRATE_WAIT;
-    return $wait;
-}
-
 # Usage     : carry_notes($old_tip, $base, $new)
 # Purpose   : A squash's git notes: the attribution note (refs/notes/ai) of the last replaced commit, and
 #             every replaced commit's refs/notes/commits note in order, onto the one new commit.
@@ -2992,14 +3502,14 @@ sub plan_restore
     }
     my %snap = map { $_ => snapshot("$plans/$_") } grep { -f "$plans/$_" } @paths;
     my $undo = sub {
-        unlink("$plans/current/$bname");
-        restore_file( "$plans/$_", $snap{$_} ) foreach keys %snap;
+        plan_move( "$plans/current/$bname", $af ) if -e "$plans/current/$bname" && !-e $af;
+        rollback_files( $plans, \%snap );
         my ($unstaged) = AAPP::Git::Index::unstage( \@paths, { dir => $plans } );
         AAPP::Logger::print_msg( 'WARN', "[Restore] Could not unstage @paths: " . AAPP::Git::last_error() ) if $unstaged != RETURN_OK;
         return (RETURN_FAIL);
     };
     my $cf = "$plans/current/$bname";
-    if ( AAPP::Doc::move( $af, $cf ) != RETURN_OK ) {
+    if ( plan_move( $af, $cf ) != RETURN_OK ) {
         AAPP::Logger::print_msg( 'ERROR', "[Restore] Cannot move aborted/$bname to current/." );
         return (RETURN_FAIL);
     }

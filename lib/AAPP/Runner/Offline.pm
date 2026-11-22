@@ -14,6 +14,7 @@ use AAPP::Issue        ();
 use AAPP::JSON         ();
 use AAPP::Logger       ();
 use AAPP::Paths        ();
+use AAPP::Plan         ();
 use AAPP::State        ();
 
 our $USAGE = 'aapp offline [mount | unmount [force] | on | off | status | sync]';
@@ -378,7 +379,8 @@ sub _rewrite_plans
         my $old = $doc->text();
         my $new = join( '', map { $change->($_) } $doc->lines() );
         next if $new eq $old;
-        return RETURN_ERROR if AAPP::Doc::Plan->from_text( $new, $f )->save() != RETURN_OK;
+        my $rc = AAPP::Doc::is_plan_file($f) ? AAPP::Plan::plan_edit( $f, sub { %{ $_[0] } = %{ AAPP::Doc::Plan->from_text( $new, $f ) }; return 1 } ) : AAPP::Doc::Plan->from_text( $new, $f )->save();
+        return RETURN_ERROR if $rc != RETURN_OK;
     }
     return RETURN_OK;
 }
@@ -405,10 +407,13 @@ sub _sync_plan
         return RETURN_FAIL;
     }
     my $change = sub { $_[0] =~ s/P-\Q$temp\E(?=[^0-9]|$)/P-$num/gr =~ s/P\Q$temp\E-\Q$slug\E/P$num-$slug/gr };
-    my $doc = AAPP::Doc::Plan->plan_read($f) // return RETURN_FAIL;
-    $doc = AAPP::Doc::Plan->from_text( join( '', map { $change->($_) } $doc->lines() ), $f );
-    $doc->change_log_add( AAPP::Issue::today(), "Plan drafted offline as P-$temp." );
-    if ( $doc->save() != RETURN_OK || AAPP::Doc::move( $f, "$plans/current/$new" ) != RETURN_OK ) {
+    my $edit = sub {
+        my ($doc) = @_;
+        %{$doc} = %{ AAPP::Doc::Plan->from_text( join( '', map { $change->($_) } $doc->lines() ), $f ) };
+        $doc->change_log_add( AAPP::Issue::today(), "Plan drafted offline as P-$temp." );
+        return 1;
+    };
+    if ( AAPP::Plan::plan_edit( $f, $edit ) != RETURN_OK || AAPP::Plan::plan_move( $f, "$plans/current/$new" ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
     _rewrite_plans( $change, grep { $_ ne "$plans/current/$new" } _plan_files( $plans, $d ) );

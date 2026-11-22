@@ -99,6 +99,17 @@ For shell scripts that avoid parsing JSON, standard variables are exported into 
 * `AAPP_MODE`: Handler mode (`gate` or `notify`).
 * `AAPP_TIMEOUT`: Execution timeout in seconds.
 * `AAPP_ACTOR`: Current system user executing the command.
+* `AAPP_LOCK_LEASES`: Set only while the verb holds plan locks (below): the same records as the payload's `locks`, as JSON, for an `aapp` the handler runs.
+
+### 3. Lent Locks (P-180)
+A verb holds a lock on every plan file it writes, from its first write to its commit (`aapp.lockWait` is the wait for another holder). Whenever it calls a hook while holding locks, it lends them to the hook and keeps them:
+* **`locks` in the payload:** one record per lock: `domain` (`plans`), `identity` (`<dev>:<ino>` of the file), `token`, `path`, `size`, `mtime`, `lender` (the verb's PID).
+* **`AAPP_LOCK_LEASES`:** the same records, on the hook's process only, never in the verb's own environment.
+* **An `aapp` the hook runs** writes a lent file at once, as the verb's delegate, without waiting; its commit takes the file as it stands, and it never releases the lock. A file it was not lent is locked as its own. A lent lock that has ended (the verb committed, or is gone) is refused, never replaced by a lock of its own.
+* **A direct edit** by the hook is no foreign write: while a lock is lent, every change to its file is the hook's.
+* **No third process** can write or commit a lent file while the hook runs; it waits for the verb.
+* **After the hook,** the verb reads every locked file fresh and goes on: to its commit, or, when the hook refused, to its rollback.
+* **The timeout** of a hook holding lent locks is capped below the locks' maximum age (`AAPP::Paths::lock_max_age` minus a margin); a higher configured timeout is lowered, with a notice.
 
 ---
 

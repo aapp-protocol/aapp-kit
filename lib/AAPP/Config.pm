@@ -811,15 +811,26 @@ sub plan_set_status
         AAPP::Logger::print_msg( 'ERROR', "Unknown status '$slug'." );
         return RETURN_FAIL;
     }
-    require AAPP::Doc::Plan;
-    my $doc = AAPP::Doc::Plan->plan_read($file) // return RETURN_ERROR;
-    if ( !defined $doc->field('Status') ) {
+    require AAPP::Plan;
+    my $missing = 0;
+    my $rc      = AAPP::Plan::plan_edit(
+        $file,
+        sub {
+            my ($doc) = @_;
+            if ( !defined $doc->field('Status') ) {
+                $missing = 1;
+                return 0;
+            }
+            $doc->set_field( 'Status', $text );
+            return 1;
+        }
+    );
+    if ($missing) {
         my $name = $file =~ s{.*/}{}r;
         AAPP::Logger::print_msg( 'ERROR', "$name has no Status line." );
         return RETURN_FAIL;
     }
-    $doc->set_field( 'Status', $text );
-    return $doc->save();
+    return $rc;
 }
 
 # Usage     : my @headings = plan_state_sections()

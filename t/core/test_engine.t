@@ -326,6 +326,23 @@ sub test_copy_fixture_rewrites_every_pointer
     return 1;
 }
 
+sub test_copy_fixture_skips_lock_lists
+{
+    my ($self) = @_;
+    my $from = "$self->{scratch}/locked.$$";
+    my $to   = "$self->{scratch}/unlocked.$$";
+    File::Path::make_path("$from/.git/aapp-locker");
+    AAPP::Tests::write_text( "$from/.git/aapp-locker/plans", "1:2 · token · 5 · 1.0 · 999999 · · 0 · . · builder\n" );
+    AAPP::Tests::write_text( "$from/.git/config", "[core]\n" );
+    AAPP::Tests::write_text( "$from/kept.txt", "kept\n" );
+    AAPP::Tests::copy_fixture( $from, $to );
+    $self->file_exists_or_die("$to/kept.txt");
+    $self->file_exists_or_die("$to/.git/config");
+    $self->true_or_die( !-e "$to/.git/aapp-locker", 'the lock lists are left behind' );
+    File::Path::remove_tree( $from, $to );
+    return 1;
+}
+
 sub test_settings_choose_the_workers
 {
     my ($self) = @_;

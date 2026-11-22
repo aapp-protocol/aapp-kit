@@ -159,6 +159,59 @@ sub test_kit_dir_resolves_link
     return 1;
 }
 
+sub test_lock_wait_reads_config
+{
+    my ($self) = @_;
+    $self->eq_or_die( $self->lib_call( 'paths', 'lock_wait' )->{ret}[0], 60, 'no setting: 60 seconds' );
+    $self->eq_or_die( $self->lib_call( { config => { 'aapp.lockWait' => '7' } }, 'paths', 'lock_wait' )->{ret}[0], 7, 'aapp.lockWait sets it' );
+    $self->eq_or_die( $self->lib_call( { config => { 'aapp.lockWait' => '0' } }, 'paths', 'lock_wait' )->{ret}[0], 0, 'zero is a wait of none' );
+    $self->eq_or_die( $self->lib_call( { config => { 'aapp.lockWait' => 'soon' } }, 'paths', 'lock_wait' )->{ret}[0], 60, 'a value that is no number: the default' );
+    return 1;
+}
+
+# Usage     : my $lock = held_by($self, $name, $pid)
+# Purpose   : A named lock written as held by the PID.
+# Returns   : Its folder.
+sub held_by
+{
+    my ( $self, $name, $pid ) = @_;
+    my $lock = $self->lib_call( 'paths', 'lock_path', $name )->{ret}[0];
+    File::Path::make_path($lock);
+    AAPP::Tests::write_text( "$lock/pid", "$pid\n" );
+    return $lock;
+}
+
+sub test_lock_refusal_names_lock_wait
+{
+    my ($self) = @_;
+    my $lock = held_by( $self, 'test/held', getppid() );
+    my $r = $self->lib_call( { config => { 'aapp.lockWait' => '0' } }, 'paths', 'lock_acquire', 'test/held', undef, 'Test' );
+    File::Path::remove_tree($lock);
+    $self->eq_or_die( $r->{ret}[0], AAPP::Constants::RETURN_FAIL, 'a held lock is refused at the limit' );
+    $self->true_or_die( index( $r->{out} . $r->{err}, "raise the limit with 'git config aapp.lockWait <seconds>'" ) >= 0, 'naming aapp.lockWait', $r->{out} . $r->{err} );
+    $self->true_or_die( index( $r->{out} . $r->{err}, 'limit 0s' ) >= 0, 'with the wait it read', $r->{out} . $r->{err} );
+    return 1;
+}
+
+sub test_eperm_holder_alive
+{
+    my ($self) = @_;
+    $self->eq_or_die( $self->lib_call( 'paths', 'holder_alive', 1 )->{ret}[0], 1, 'PID 1 lives, though kill 0 fails with EPERM for another user' );
+    my $lock = held_by( $self, 'test/eperm', 1 );
+    my $held = $self->lib_call( 'paths', 'lock_held', 'test/eperm' )->{ret}[0];
+    File::Path::remove_tree($lock);
+    $self->eq_or_die( $held, 1, 'a lock held by such a process stays held' );
+    return 1;
+}
+
+sub test_lock_max_age_outlives_issue_fix_wait
+{
+    my ($self) = @_;
+    $self->eq_or_die( $self->lib_call( 'paths', 'lock_max_age' )->{ret}[0], 3600, 'the default fix wait (5 min) is shorter: LOCK_MAX_AGE' );
+    $self->eq_or_die( $self->lib_call( { config => { 'aapp.issueFixWait' => '90' } }, 'paths', 'lock_max_age' )->{ret}[0], 90 * 60 + 300, 'a 90-minute fix wait plus the margin' );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

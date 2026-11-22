@@ -157,7 +157,7 @@ Every setting, with its default and every value it accepts, is in the [Configura
 | [Plans & Worktrees](docs/reference/03-configuration-matrix.md#plans--worktrees) | `planWorktrees`, `planBranch`, `planWorktreePath`, `planSession`, `planId`, `planState.<slug>`, `pickupTitleMax` |
 | [Groups & Amendments](docs/reference/03-configuration-matrix.md#groups--amendments) | `amendmentApprovalRequired` |
 | [Issues & Fixes](docs/reference/03-configuration-matrix.md#issues--fixes) | `issueId`, `issueFixWait`, `fixMaxFiles`, `fixMaxLines`, `fixCollision`, `maxEmergencyHotfixes`, `issueArchiveMax`, `issueSyncWindow`, `issueCacheMax` |
-| [Integration](docs/reference/03-configuration-matrix.md#integration) | `integrate`, `integrateCleanup`, `integrateWait`, `autoRebase`, `quarantineIgnored` |
+| [Integration](docs/reference/03-configuration-matrix.md#integration) | `integrate`, `integrateCleanup`, `lockWait`, `autoRebase`, `quarantineIgnored` |
 | [Branches, Remote & Sync](docs/reference/03-configuration-matrix.md#branches-remote--sync) | `devBranch`, `protectedBranches`, `protectStable`, `remote`, `syncWorktrees`, `syncStrategy`, `pullStrategy` |
 | [Write Guard](docs/reference/03-configuration-matrix.md#write-guard) | `allowPath` |
 | [Hooks & Plugins](docs/reference/03-configuration-matrix.md#hooks--plugins) | `hook.<event>`, `allowLocalHooks`, `hookTimeout`, `pluginTimeout` |

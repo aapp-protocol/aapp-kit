@@ -274,7 +274,7 @@ sub scaffold
         my $jrc;
         ( $jrc, $d->{r_num} ) = AAPP::Plan::join_record( $d->{gfile}, $pid, $title, $d->{why} );
         if ( $jrc != RETURN_OK ) {
-            unlink($file);
+            AAPP::Plan::plan_remove($file);
             return RETURN_FAIL;
         }
         if ( AAPP::Plan::write_plan_field( $file, 'Group', $d->{group}, 'Base' ) != RETURN_OK || AAPP::Plan::set_member( $d->{gfile}, $pid, 'add' ) != RETURN_OK ) {

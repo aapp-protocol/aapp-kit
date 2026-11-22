@@ -146,7 +146,12 @@ sub write_file
         ( map { my ( $p, $why ) = split( /\t/, $_, 2 ); AAPP::Doc::Plan::target_render( { path => $p, why => $why } ) } @entries ),
         '', $AAPP::Doc::Plan::OOB_HEADING,
     );
-    return AAPP::Doc::Plan->from_text( join( '', map {"$_\n"} @lines ), $file )->save();
+    my $text = join( '', map {"$_\n"} @lines );
+    require AAPP::Plan;
+    if ( -e $file ) {
+        return AAPP::Plan::plan_edit( $file, sub { %{ $_[0] } = %{ AAPP::Doc::Plan->from_text( $text, $file ) }; return 1 } );
+    }
+    return AAPP::Plan::plan_create( $file, $text );
 }
 
 # Usage     : my @entries = entries($mini_plan)
@@ -217,7 +222,7 @@ sub open_plan
         && AAPP::Plan::write_plan_field( $mp, 'Worktree', "$m->{wt_rel} ($m->{branch})", 'Base' ) == RETURN_OK
         && AAPP::Plan::write_active_buffer( $m->{binding}, $buf ) == RETURN_OK;
     if ( !$ok ) {
-        unlink($mp);
+        AAPP::Plan::plan_rollback( $mp, undef ) if -e $mp;
         drop_worktree( $wt, $m->{branch} );
         AAPP::Logger::print_msg( 'ERROR', "$m->{label}'s mini plan could not be written; $m->{wt_rel} is removed." );
         return;
@@ -257,7 +262,8 @@ sub discard
     if ( defined $rel ) {
         drop_worktree( AAPP::Paths::abs_path( $rel, AAPP::Paths::resolve()->{primary_root} ), $br );
     }
-    unlink($mp);
+    require AAPP::Plan;
+    AAPP::Plan::plan_remove($mp) if -e $mp;
     return AAPP::CommitEngine::plans_commit( $subject, $m->{file_rel} ) == RETURN_OK ? RETURN_OK : RETURN_ERROR;
 }
 
@@ -357,7 +363,7 @@ sub land
         AAPP::Logger::print_msg( 'ERROR', "$m->{wt_rel} has uncommitted changes; commit them with 'aapp commit' there first." );
         return (RETURN_FAIL);
     }
-    if ( AAPP::Paths::lock_acquire( "integrate/$fb", AAPP::Plan::integrate_wait(), "Parent branch '$fb'" ) != RETURN_OK ) {
+    if ( AAPP::Paths::lock_acquire( "integrate/$fb", undef, "Parent branch '$fb'" ) != RETURN_OK ) {
         return (RETURN_FAIL);
     }
     my ( $rc, $sha ) = _land_locked( $m, $mp, $wt, $br, $fb, $ref, $subject, $entry );

@@ -33,4 +33,5 @@ Run: `aapp test test_engine`
 - `t/core/test_engine.t::test_verb_call_runs_the_module` -> `verb_call` runs a verb through `AAPP::Runner::<Verb>->run` with its arguments, whose return value gives the exit; a verb with no module dies naming it
 - `t/core/test_engine.t::test_json_holds_ignores_colon_spacing` -> `json_holds` finds a `"key": value` fragment in pretty and compact JSON alike, with or without the space after the colon, and not a different value
 - `t/core/test_engine.t::test_copy_fixture_rewrites_every_pointer` -> `copy_fixture` points every worktree record and linked worktree `.git` file of the copy at the copy, wherever the worktree lies
+- `t/core/test_engine.t::test_copy_fixture_skips_lock_lists` -> a copied fixture has no `aapp-locker/`: a lock line of its builder never reaches a test
 - `t/core/test_engine.t::test_hookless_and_commit_with_hooks` -> `hookless` sets `core.hooksPath` to the null device; `commit_with_hooks` runs hooks in-process via `perl_call`, stops before git on refusal, and commits when hooks pass

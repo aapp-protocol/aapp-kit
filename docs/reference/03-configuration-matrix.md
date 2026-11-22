@@ -210,9 +210,10 @@ Boolean · default `true` · read by `aapp done`
 - `true`: the plan's worktree and branch are removed after integrating.
 - `false`: both are kept. The `no-cleanup` token does the same for one `done`.
 
-### `aapp.integrateWait`
-Seconds · default `15` · read by `aapp done`, `aapp issue close`
-- How long a landing waits for the `integrate/<branch>` lock held by another landing. `done` keeps the value between 10 and 600.
+### `aapp.lockWait`
+Seconds · default `60` · read by every verb that takes a lock
+- How long any lock of the kit is waited for: a plan file another command holds from its first write to its commit, a landing's `integrate/<branch>` lock, the stash and amendment locks. A non-negative number of seconds; anything else means the default.
+- At the limit the verb refuses, naming the holder and this key. The issue lock keeps its own wait, `aapp.issueFixWait` (minutes).
 
 ### `aapp.autoRebase`
 Boolean · default `false` · read by `aapp done`

@@ -48,13 +48,24 @@ sub run
     if ( AAPP::Plan::refuse_unless_incubator( $pf, 'TDD' ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
-    my $doc = AAPP::Doc::Plan->plan_read($pf) // return RETURN_ERROR;
-    if ( $doc->sub_block( 'Implementation Steps', 'Required Tests' ) || $doc->sub_block( 'Blast Radius', 'Required Test Files' ) ) {
+    my $declared = 0;
+    my $rc       = AAPP::Plan::plan_edit(
+        $pf,
+        sub {
+            my ($doc) = @_;
+            if ( $doc->sub_block( 'Implementation Steps', 'Required Tests' ) || $doc->sub_block( 'Blast Radius', 'Required Test Files' ) ) {
+                $declared = 1;
+                return 0;
+            }
+            inject($doc);
+            return 1;
+        }
+    );
+    if ($declared) {
         AAPP::Logger::print_msg( 'ERROR', '[TDD Refusal] Plan already has TDD failure test sections declared.' );
         return RETURN_FAIL;
     }
-    inject($doc);
-    if ( $doc->save() != RETURN_OK ) {
+    if ( $rc != RETURN_OK ) {
         return RETURN_ERROR;
     }
     my $pid = AAPP::Plan::id_of($pf);

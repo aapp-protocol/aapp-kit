@@ -309,12 +309,19 @@ sub gate
 sub _append_to
 {
     my ( $file, $key, $line ) = @_;
-    my $doc   = -f $file ? AAPP::Doc::Plan->plan_read($file) : undef;
-    my $order = $doc ? $doc->add_section($key) : undef;
-    return 0 if !defined $order;
-    my $list = $doc->{blocks}[$order];
-    AAPP::Doc::insert( $list, undef, AAPP::Doc::Plan::_content_end($list), $line . $doc->{eol} );
-    return $doc->save() == RETURN_OK ? 1 : 0;
+    require AAPP::Plan;
+    my $done = 0;
+    my $rc   = AAPP::Plan::plan_edit(
+        $file,
+        sub {
+            my ($doc) = @_;
+            my $order = $doc->add_section($key) // return 0;
+            my $list  = $doc->{blocks}[$order];
+            AAPP::Doc::insert( $list, undef, AAPP::Doc::Plan::_content_end($list), $line . $doc->{eol} );
+            return $done = 1;
+        }
+    );
+    return $rc == RETURN_OK && $done ? 1 : 0;
 }
 
 # Usage     : my $ok = _replace($file, $old_line, $new_line)
@@ -323,9 +330,10 @@ sub _append_to
 sub _replace
 {
     my ( $file, $old, $new ) = @_;
-    my $doc = -f $file ? AAPP::Doc::Plan->plan_read($file) : undef;
-    return 0 if !$doc || !$doc->replace_line( $old, $new );
-    return $doc->save() == RETURN_OK ? 1 : 0;
+    require AAPP::Plan;
+    my $done = 0;
+    my $rc   = AAPP::Plan::plan_edit( $file, sub { return $done = $_[0]->replace_line( $old, $new ) ? 1 : 0 } );
+    return $rc == RETURN_OK && $done ? 1 : 0;
 }
 
 1;

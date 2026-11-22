@@ -46,6 +46,17 @@ sub plans_commit
         } );
         return RETURN_ERROR;
     }
+    require AAPP::Plan;
+    if ( AAPP::Plan::commit_leases( $plans, @paths ) != RETURN_OK ) {
+        AAPP::Logger::log_event( 'commits', 'plans', {
+            status  => 'refused',
+            subject => "$subject",
+            paths   => [ map { "$_" } @paths ],
+            sha     => '',
+            len     => length( $subject // '' ),
+        } );
+        return RETURN_FAIL;
+    }
     my ($staged) = AAPP::Git::Index::stage( \@paths, { dir => $plans } );
     if ( $staged != RETURN_OK ) {
         AAPP::Logger::print_msg( 'ERROR', "Cannot stage in $plans: @paths: " . AAPP::Git::last_error() );
@@ -83,6 +94,7 @@ sub plans_commit
         my $output = $status == RETURN_OK ? '' : AAPP::Git::last_error() . "\n";
         if ( $status == RETURN_OK ) {
             AAPP::State::forget("$plans/$_") for @paths;
+            AAPP::Plan::lease_release( map {"$plans/$_"} @paths );
             AAPP::Logger::log_event( 'commits', 'plans', {
                 status  => 'ok',
                 subject => "$subject",

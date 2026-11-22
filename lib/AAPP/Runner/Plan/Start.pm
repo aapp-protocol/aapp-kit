@@ -126,7 +126,7 @@ sub in_place
     AAPP::Plan::write_active_buffer( $pid, $buf );
     if ( AAPP::Plan::hook( 'on-start', $data ) != RETURN_OK ) {
         AAPP::Logger::print_msg( 'ERROR', "[$label Refusal] on-start action delegate failed for '$pid'." );
-        AAPP::Plan::restore_file( $pf, $snap );
+        AAPP::Plan::plan_rollback( $pf, $snap );
         unlink($buf);
         return RETURN_FAIL;
     }

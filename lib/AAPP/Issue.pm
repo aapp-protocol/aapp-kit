@@ -704,7 +704,7 @@ sub issue_lock
     if ( $minutes !~ /^[0-9]+$/ ) {
         $minutes = DEFAULT_ISSUE_FIX_WAIT;
     }
-    return AAPP::Paths::lock_acquire( 'issue', $minutes * 60, 'issue' );
+    return AAPP::Paths::lock_acquire( 'issue', $minutes * 60, 'issue', 'aapp.issueFixWait' );
 }
 
 # Usage     : issue_unlock()
@@ -2711,10 +2711,8 @@ sub blocked_on_line
 sub _plan_set_field
 {
     my ( $pf, $field, $value ) = @_;
-    my $doc = -f $pf ? AAPP::Doc::Plan->plan_read($pf) : undef;
-    return RETURN_ERROR if !$doc;
-    $doc->set_field( $field, $value );
-    return $doc->save();
+    require AAPP::Plan;
+    return AAPP::Plan::plan_edit( $pf, sub { $_[0]->set_field( $field, $value ); return 1 } );
 }
 
 # Usage     : my $rc = plan_unblock($plan_file, '12')

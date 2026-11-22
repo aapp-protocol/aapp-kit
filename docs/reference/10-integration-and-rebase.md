@@ -99,7 +99,7 @@ During parallel development across multiple worktrees, concurrent integrations i
 ### 5.1 Per-Parent Lock Scoping
 - **Scoped by Target**: Integration locks are keyed specifically to the target parent branch (`integrate/<parent>`), resolving to `aapp_integrate_<parent>.lock` in the git common dir.
 - **Concurrent Isolation**: Integrations targeting distinct parent branches (e.g. `module/auth` vs `develop`) proceed concurrently with zero contention.
-- **Configurable Wait (`aapp.integrateWait`)**: Wait duration is configurable via `git config aapp.integrateWait <seconds>` (default `15` seconds, bounded between 10s and 600s, stepping in 2s increments).
+- **Configurable Wait (`aapp.lockWait`)**: The wait is the kit's one lock wait, `git config aapp.lockWait <seconds>` (default `60` seconds), in growing steps.
 - **Stale Takeover**: Locks carry PID metadata (`pid` and `info`). If the holding process exits or crashes, stale locks are automatically detected and taken over after a 5s grace window.
 
 ### 5.2 Headless Fast-Forward via Compare-and-Swap (CAS)

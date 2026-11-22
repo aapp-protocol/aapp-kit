@@ -275,13 +275,13 @@ sub archive
     my $undo = sub {
         my ($unstaged) = AAPP::Git::Index::unstage( [], { dir => $plans } );
         AAPP::Logger::print_msg( 'WARN', "Could not unstage the plans worktree: " . AAPP::Git::last_error() ) if $unstaged != RETURN_OK;
-        unlink($done);
-        AAPP::Plan::restore_file( "$plans/$_", $snap{$_} ) foreach keys %snap;
+        AAPP::Plan::undo_new($done);
+        AAPP::Plan::rollback_files( $plans, \%snap );
         AAPP::Plan::sq_restore($sq)       if $sq->{do};
         AAPP::Plan::ig_rollback_ref($ig) if $landed;
         return RETURN_FAIL;
     };
-    if ( AAPP::Doc::move( $pf, $done ) != RETURN_OK ) {
+    if ( AAPP::Plan::plan_move( $pf, $done ) != RETURN_OK ) {
         return $undo->();
     }
     AAPP::Plan::plan_edit(

@@ -12,6 +12,7 @@ BEGIN {
 use Cwd ();
 use POSIX ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR DEFAULT_LOCK_WAIT LOCK_STALE_SECONDS LOCK_FIRST_STEP
+    LOCK_MAX_AGE LOCK_AGE_MARGIN DEFAULT_ISSUE_FIX_WAIT
     KIT_DIR_NAME DATA_HOME_DEFAULT BIN_HOME_DEFAULT SYS_CONF_DIR_DEFAULT USER_CONF_DIR_DEFAULT);
 use AAPP::Logger ();
 
@@ -452,15 +453,53 @@ sub lock_path
     return "$common/aapp_$safe.lock";
 }
 
-# Usage     : my $rc = lock_acquire('integrate/develop', 15, 'develop integration')
-# Purpose   : Takes a named lock, waiting up to $limit seconds (default 15) with growing steps; a lock
-#             whose holder is gone is taken over. Re-entrant within one process.
+# Usage     : my $seconds = lock_wait()
+# Purpose   : How long any lock of the kit is waited for: aapp.lockWait (a non-negative integer of
+#             seconds), else DEFAULT_LOCK_WAIT.
+# Returns   : The seconds.
+sub lock_wait
+{
+    require AAPP::Config;
+    my $wait = AAPP::Config::get('aapp.lockWait') // '';
+    return $wait =~ /^[0-9]+$/ ? $wait + 0 : DEFAULT_LOCK_WAIT;
+}
+
+# Usage     : my $seconds = lock_max_age()
+# Purpose   : The age at which a lease is taken for abandoned: LOCK_MAX_AGE, or aapp.issueFixWait (minutes)
+#             plus LOCK_AGE_MARGIN when that is longer, so no lease goes stale while a fix may be waited for.
+# Returns   : The seconds.
+sub lock_max_age
+{
+    require AAPP::Config;
+    my $minutes = AAPP::Config::get('aapp.issueFixWait') // '';
+    $minutes = DEFAULT_ISSUE_FIX_WAIT if $minutes !~ /^[0-9]+$/;
+    my $fix = $minutes * 60 + LOCK_AGE_MARGIN;
+    return $fix > LOCK_MAX_AGE ? $fix : LOCK_MAX_AGE;
+}
+
+# Usage     : if ( holder_alive($pid) ) { ... }
+# Purpose   : A lock holder lives: kill 0 succeeds, or fails with EPERM (a process of another user).
+# Returns   : 1 or 0.
+sub holder_alive
+{
+    my ($pid) = @_;
+    if ( kill( 0, $pid ) ) {
+        return 1;
+    }
+    return $!{EPERM} ? 1 : 0;
+}
+
+# Usage     : my $rc = lock_acquire('integrate/develop', undef, 'develop integration' [, 'aapp.issueFixWait'])
+# Purpose   : Takes a named lock, waiting up to $limit seconds (default lock_wait) with growing steps; a
+#             lock whose holder is gone is taken over. Re-entrant within one process. A refusal names
+#             the setting that raises the limit ($key, default aapp.lockWait).
 # Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line when still held at the limit; RETURN_ERROR outside a repository.
 sub lock_acquire
 {
-    my ( $name, $limit, $label ) = @_;
-    $limit //= DEFAULT_LOCK_WAIT;
+    my ( $name, $limit, $label, $key ) = @_;
+    $limit //= lock_wait();
     $label //= $name;
+    $key   //= 'aapp.lockWait';
     my $lock = lock_path($name);
     if ( !defined $lock ) {
         AAPP::Logger::print_msg( 'ERROR', "Cannot place the $label lock: not in a git repository." );
@@ -480,7 +519,7 @@ sub lock_acquire
                 _remove_lock($lock);
                 next;
             }
-        } elsif ( !kill( 0, $pid ) ) {
+        } elsif ( !holder_alive($pid) ) {
             AAPP::Logger::print_msg( 'WARN', "Taking over the stale $label lock (holder PID $pid is gone)." );
             _remove_lock($lock);
             next;
@@ -488,7 +527,7 @@ sub lock_acquire
         if ( $waited >= $limit ) {
             my $by   = defined $pid ? " by process $pid" : '';
             my $info = _lock_info($lock);
-            AAPP::Logger::print_msg( 'ERROR', "The $label lock is still held$by$info; waited ${waited}s (limit ${limit}s). Retry when the holder finishes, or raise the limit with 'git config aapp.integrateWait <seconds>'." );
+            AAPP::Logger::print_msg( 'ERROR', "The $label lock is still held$by$info; waited ${waited}s (limit ${limit}s). Retry when the holder finishes, or raise the limit with 'git config $key <" . ( $key eq 'aapp.lockWait' ? 'seconds' : 'minutes' ) . ">'." );
             return RETURN_FAIL;
         }
         my $by = defined $pid ? " by PID $pid" : '';
@@ -535,7 +574,7 @@ sub lock_held
         return 0;
     }
     my $pid = _lock_holder($lock);
-    if ( defined $pid && kill( 0, $pid ) ) {
+    if ( defined $pid && holder_alive($pid) ) {
         return 1;
     }
     return 0;

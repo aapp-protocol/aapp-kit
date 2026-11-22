@@ -219,8 +219,8 @@ sub archive
     my $undo = sub {
         my ($unstaged) = @{ $ab->{paths} } ? AAPP::Git::Index::unstage( $ab->{paths}, { dir => $plans } ) : (RETURN_OK);
         AAPP::Logger::print_msg( 'WARN', "[Abort] Could not unstage @{ $ab->{paths} } in $plans: " . AAPP::Git::last_error() ) if $unstaged != RETURN_OK;
-        unlink($_) foreach @{ $ab->{new} };
-        AAPP::Plan::restore_file( "$plans/$_", $snap{$_} ) foreach keys %snap;
+        AAPP::Plan::undo_new( @{ $ab->{new} } );
+        AAPP::Plan::rollback_files( $plans, \%snap );
         return RETURN_FAIL;
     };
     my @amend_rels;
@@ -302,7 +302,7 @@ sub archive_one
     my $dest  = "$plans/aborted/$bname";
     my $today = AAPP::Plan::today();
     File::Path::make_path( "$plans/aborted", { error => \my $err } );
-    if ( AAPP::Doc::move( $pf, $dest ) != RETURN_OK ) {
+    if ( AAPP::Plan::plan_move( $pf, $dest ) != RETURN_OK ) {
         return RETURN_ERROR;
     }
     push @{ $ab->{new} }, $dest;

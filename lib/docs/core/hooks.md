@@ -26,3 +26,11 @@ Run: `aapp test hooks`
 - `t/core/hooks.t::test_on_refine_failure_commits_nothing` -> a failing `on-refine` handler leaves nothing committed
 - `t/core/hooks.t::test_post_refine_receives_kind_and_commit` -> `post-refine` receives the refine's kind, commit and notes
 - `t/core/hooks.t::test_event_logger_sample` -> the event logger registers by `hook-hash`, writes one JSON line per event to the git dir by default, or to `aapp.logFile`
+- `t/core/hooks.t::test_hook_payload_carries_locks` -> a hook called while its verb holds a plan lock gets a `locks` list in its payload: domain, identity, token, path, size, mtime and lender
+- `t/core/hooks.t::test_envelope_not_in_verb_env` -> `AAPP_LOCK_LEASES` is set on the hook's process only, never in the verb's own environment
+- `t/core/hooks.t::test_third_process_waits_during_hook` -> a process outside the hook cannot write the leased plan while the hook runs; the verb commits after it
+- `t/core/hooks.t::test_hook_timeout_capped_while_lent` -> a configured hook timeout above `lock_max_age` minus the margin is lowered while leases are lent, with a notice
+- `t/core/hooks.t::test_hook_child_writes_lent_file` -> an `aapp` the hook runs writes and commits the lent plan without waiting, as the verb's delegate (the file as it stands); the verb still holds its lease after that commit
+- `t/core/hooks.t::test_hook_direct_edit_then_aapp_accepted` -> a hook's direct edit followed by an `aapp` it runs is no foreign write; both changes stand
+- `t/core/hooks.t::test_stale_envelope_refused` -> a lent lease the verb released, or whose lender is dead, is refused by the child, which takes no lock of its own
+- `t/core/hooks.t::test_verb_sees_hook_change` -> after the hook the verb reads its plan fresh and commits the hook's change with its own

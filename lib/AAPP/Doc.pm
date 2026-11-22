@@ -358,24 +358,27 @@ sub fenced
 # ------------------------------------------------------------------------------
 
 # Usage     : my $rc = $doc->save()
-# Purpose   : Writes the blocks back in order, depth first, to a temporary file renamed over the
-#             document (one atomic write); records the written text's hash for a file under the plans root.
+# Purpose   : Writes the blocks back in order, depth first, into the file itself (read-write, then cut
+#             to length: the file keeps its inode); records the written text's hash for a file under the plans root.
+#             A plan file (current/, done/, aborted/ of a plans root) is refused, by a die, unless this
+#             process holds its lease (AAPP::Plan::plan_edit and the other operations).
 # Returns   : RETURN_OK; RETURN_ERROR after an [ ERROR ] line.
 sub save
 {
     my ($self) = @_;
-    my $file  = $self->{file};
+    my $file = $self->{file};
+    if ( is_plan_file($file) && !( defined &AAPP::Plan::lease_held && AAPP::Plan::lease_held($file) ) ) {
+        die "AAPP: $file is a plan file and is written only under its lock, through AAPP::Plan's operations.\n";
+    }
     my $bytes = Encode::encode( 'UTF-8', $self->text() );
-    my $tmp   = "$file.aapp-doc.$$";
     my $fh;
-    if ( !open( $fh, '>:raw', $tmp ) ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Doc] Cannot write $tmp: $!" );
+    # In place: the file keeps its identity (device and inode), which its lock is keyed on.
+    if ( !open( $fh, -e $file ? '+<:raw' : '>:raw', $file ) ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Doc] Cannot write $file: $!" );
         return RETURN_ERROR;
     }
-    print {$fh} $bytes;
-    if ( !close($fh) || !rename( $tmp, $file ) ) {
+    if ( !( print {$fh} $bytes ) || !truncate( $fh, length($bytes) ) || !close($fh) ) {
         AAPP::Logger::print_msg( 'ERROR', "[Doc] Cannot write $file: $!" );
-        unlink($tmp);
         return RETURN_ERROR;
     }
     _record_hash( $file, Digest::SHA::sha256_hex($bytes) );
@@ -396,7 +399,8 @@ sub _saved
 }
 
 # Usage     : my $rc = AAPP::Doc::move($from, $to)
-# Purpose   : Renames a document to a new path and carries its recorded hash with it.
+# Purpose   : Renames a document to a new path (the same inode) and carries its recorded hash with it.
+#             A move across file systems is refused, never copied.
 # Returns   : RETURN_OK; RETURN_ERROR after an [ ERROR ] line.
 sub move
 {
@@ -406,7 +410,8 @@ sub move
         File::Path::make_path($dir);
     }
     if ( !rename( $from, $to ) ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Doc] Cannot move $from to $to: $!" );
+        my $why = $!{EXDEV} ? 'they are on different file systems, and a document is moved by rename only' : $!;
+        AAPP::Logger::print_msg( 'ERROR', "[Doc] Cannot move $from to $to: $why" );
         return RETURN_ERROR;
     }
     my $old = _hash_file($from);
@@ -424,11 +429,11 @@ sub move
 # The write check
 # ------------------------------------------------------------------------------
 
-# Usage     : my $path = _hash_file($file)
-# Purpose   : Where a document's hash is recorded: its path below its plans root (the '.plans' folder its
-#             path runs through, else AAPP::State's plans root), under that root's hash store.
-# Returns   : The path, or undef for a file outside a plans root.
-sub _hash_file
+# Usage     : my ($root, $rel) = plans_rel($file)
+# Purpose   : A file's plans root (the '.plans' folder its path runs through, else AAPP::State's plans
+#             root) and its path below it.
+# Returns   : ($root, $rel); () for a file outside a plans root.
+sub plans_rel
 {
     my ($file) = @_;
     my $dir = Cwd::realpath( File::Basename::dirname($file) );
@@ -446,7 +451,39 @@ sub _hash_file
     if ( !defined $root || index( $abs, "$root/" ) != 0 ) {
         return;
     }
-    my $rel = substr( $abs, length($root) + 1 );
+    return ( $root, substr( $abs, length($root) + 1 ) );
+}
+
+# Usage     : if ( is_plan_rel('current/P12-x.md') ) { ... }
+# Purpose   : Tells a plan file by its path below the plans root: a file directly in current/, done/ or
+#             aborted/, other than a ledger (000-*).
+# Returns   : 1 or 0.
+sub is_plan_rel
+{
+    my ($rel) = @_;
+    return $rel =~ m{^(?:current|done|aborted)/(?!000-)[^/]+\.md\z} ? 1 : 0;
+}
+
+# Usage     : if ( is_plan_file($file) ) { ... }
+# Purpose   : Tells a plan file by its path: in a plan document folder of its plans root.
+# Returns   : 1 or 0.
+sub is_plan_file
+{
+    my ($file) = @_;
+    my ( undef, $rel ) = plans_rel($file);
+    return defined $rel && is_plan_rel($rel) ? 1 : 0;
+}
+
+# Usage     : my $path = _hash_file($file)
+# Purpose   : Where a document's hash is recorded: its path below its plans root, under that root's hash store.
+# Returns   : The path, or undef for a file outside a plans root.
+sub _hash_file
+{
+    my ($file) = @_;
+    my ( $root, $rel ) = plans_rel($file);
+    if ( !defined $root ) {
+        return;
+    }
     return AAPP::Paths::doc_hash_dir($root) . "/$rel.sha256";
 }
 

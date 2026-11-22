@@ -6,7 +6,6 @@ use utf8;
 use 5.026;
 
 use File::Basename ();
-use File::Copy     ();
 use File::Path     ();
 use POSIX          ();
 use AAPP::CommitEngine ();
@@ -16,6 +15,7 @@ use AAPP::Doc::Plan    ();
 use AAPP::HookDispatcher ();
 use AAPP::JSON           ();
 use AAPP::Paths          ();
+use AAPP::Plan           ();
 use AAPP::Runner         ();
 use AAPP::Runner::Init   ();
 use AAPP::State          ();
@@ -414,7 +414,7 @@ sub bundle
     File::Path::make_path("$dir/plans");
     my @paths;
     foreach my $p (@plans) {
-        File::Copy::move( $p->{file}, "$dir/plans/$p->{name}" ) or die "Cannot move $p->{file}: $!\n";
+        AAPP::Plan::plan_move( $p->{file}, "$dir/plans/$p->{name}" ) == RETURN_OK or die "Cannot move $p->{file}.\n";
         push @paths, "$rel/plans/$p->{name}", "done/$p->{name}";
     }
     my $archive = "$r->{plans}/done/000-issues-archive.md";

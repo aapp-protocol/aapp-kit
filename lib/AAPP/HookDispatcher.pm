@@ -270,7 +270,18 @@ sub dispatch_single_handler
         AAPP_ACTOR     => $ENV{AAPP_ACTOR}     // 'developer',
     );
 
+    # While the verb holds leases, the hook gets them lent: 'locks' in its payload, AAPP_LOCK_LEASES for an
+    # aapp it runs (its process only). The verb keeps them, and reads every leased file fresh afterwards.
+    my $locks;
+    if ( defined &AAPP::Plan::leases_lend ) {
+        ( $locks, $timeout ) = AAPP::Plan::leases_lend($timeout);
+    }
+    if ( defined $locks ) {
+        $env{AAPP_LOCK_LEASES} = $locks;
+        $payload =~ s/, "extra": \{\}\}\z/, "locks": $locks, "extra": {}}/;
+    }
     my ( $rc, $out, $err ) = execute_with_watchdog( $timeout, $handler_path, [], $payload, \%env );
+    AAPP::Plan::leases_back() if defined $locks;
     # The handler prints UTF-8 bytes: on a handle that encodes UTF-8 itself they are printed decoded,
     # so they are not encoded twice; bytes that are not UTF-8 show as U+FFFD.
     $out = Encode::decode( 'UTF-8', $out ) if grep { $_ eq 'utf8' } PerlIO::get_layers(*STDOUT);

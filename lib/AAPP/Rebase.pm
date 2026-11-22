@@ -6,7 +6,7 @@ use utf8;
 use 5.026;
 
 use POSIX ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL DEFAULT_LOCK_WAIT STASH_MESSAGE_PREFIX
+use AAPP::Constants qw(RETURN_OK RETURN_FAIL STASH_MESSAGE_PREFIX
     STASH_REF_PREFIX STASH_APPLIED_REF_PREFIX STASH_LOCK_NAME);
 use AAPP::Logger ();
 use AAPP::Paths  ();
@@ -39,7 +39,7 @@ sub set_aside
     if ( !@{$changed} ) {
         return (RETURN_OK);
     }
-    if ( AAPP::Paths::lock_acquire( STASH_LOCK_NAME, DEFAULT_LOCK_WAIT, 'stash' ) != RETURN_OK ) {
+    if ( AAPP::Paths::lock_acquire( STASH_LOCK_NAME, undef, 'stash' ) != RETURN_OK ) {
         return (RETURN_FAIL);
     }
     my ( $rc, $sha ) = _push( $wt, $id, $ref, @paths );
@@ -180,7 +180,7 @@ sub _finish
 sub _drop
 {
     my ( $wt, $id, $sha ) = @_;
-    if ( AAPP::Paths::lock_acquire( STASH_LOCK_NAME, DEFAULT_LOCK_WAIT, 'stash' ) != RETURN_OK ) {
+    if ( AAPP::Paths::lock_acquire( STASH_LOCK_NAME, undef, 'stash' ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
     my ($ok) = AAPP::Git::Tree::stash_drop( $sha, { missing_ok => 1, dir => $wt } );

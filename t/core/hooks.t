@@ -790,6 +790,236 @@ sub test_event_logger_sample
     return 1;
 }
 
+# ------------------------------------------------------------------------------
+# Lent leases (P-180 §2.9): a hook called while its verb holds plan locks. Each test runs in a project of
+# its own; the "verb" is a Perl process that leases the plan, dispatches on-refine and commits.
+# ------------------------------------------------------------------------------
+
+our $LENT_PLAN = '.plans/current/P7-lent.md';
+
+# Usage     : lent_project($self, $name, sub { my ($dir) = @_; ... })
+# Purpose   : Runs code in a new initialised project (hooks off) holding a committed plan, $LENT_PLAN.
+# Returns   : What the code returns.
+sub lent_project
+{
+    my ( $self, $name, $code ) = @_;
+    my $dir = "$self->{scratch}/lent-$name-$$";
+    File::Path::make_path($dir);
+    return $self->in_dir(
+        $dir,
+        sub {
+            $self->init_project();
+            $self->hookless();
+            $self->hookless('.plans');
+            AAPP::Tests::plan_hand_edit( $LENT_PLAN, "# 🗺️ Plan P-7: Lent\n* **Plan ID:** P-7\n* **Status:** 🟣 Under Review\n* **Base:** none\n* **Commits:** none\n\n## 1. Context & Architectural Goal\n- goal\n" );
+            $self->ok_cmd( 'git', '-C', '.plans', 'add', 'current/P7-lent.md' );
+            $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'test: lent plan' );
+            return $code->($dir);
+        }
+    );
+}
+
+# Usage     : my $path = lent_handler($self, $body, $timeout)
+# Purpose   : Registers a shell handler for on-refine (gate, the timeout given, default 30) in the project.
+# Returns   : The handler's path.
+sub lent_handler
+{
+    my ( $self, $body, $timeout ) = @_;
+    my $path = script( 'lent-hook.sh', "#!/bin/sh\n$body\n", Cwd::getcwd() . '/.git' );
+    File::Path::make_path('.agents/skills/aapp-hooks');
+    AAPP::Tests::write_text( $REGISTRY, "on-refine\t$path\t\t" . ( $timeout // 30 ) . "\tgate\n" );
+    return $path;
+}
+
+# Usage     : my $text = child_line($self, $perl)
+# Purpose   : A shell line that runs Perl code as an aapp of the sandbox kit (for a handler to run).
+# Returns   : The line.
+sub child_line
+{
+    my ( $self, $perl ) = @_;
+    my @cmd = $self->kit_command($perl);
+    return join( ' ', map { "'" . s/'/'\\''/gr . "'" } @cmd );
+}
+
+# Usage     : my $perl = verb_code($extra)
+# Purpose   : The verb: leases the plan (sets Base), prints its PID, identity and token, dispatches
+#             on-refine, prints the hook's answer and whether AAPP_LOCK_LEASES leaked into its own
+#             environment, runs $extra, and commits.
+# Returns   : The Perl code.
+sub verb_code
+{
+    my ($extra) = @_;
+    $extra //= '';
+    return "AAPP::Plan::plan_edit('$LENT_PLAN', sub { \$_[0]->set_field('Base', 'verb'); 1 }) == RETURN_OK or die \"edit\\n\";"
+        . " my \$e = AAPP::Plan::lease_of('$LENT_PLAN'); print \"verb=\$\$ id=\$e->{id} token=\$e->{token}\\n\";"
+        . " require AAPP::HookDispatcher; my \$rc = AAPP::HookDispatcher::dispatch_hook('on-refine', '{}');"
+        . " print \"hook=\$rc env=\" . (defined \$ENV{AAPP_LOCK_LEASES} ? 'leaked' : 'clean') . \"\\n\"; $extra"
+        . " print 'commit=' . AAPP::CommitEngine::plans_commit('test: verb', 'current/P7-lent.md') . \"\\n\";";
+}
+
+# Usage     : my $r = run_verb($self, $extra)
+# Purpose   : Runs the verb and waits for it.
+# Returns   : { exit, out, err, all }.
+sub run_verb
+{
+    my ( $self, $extra ) = @_;
+    return both( $self->run_cmd( $self->kit_command( verb_code($extra) ) ) );
+}
+
+sub test_hook_payload_carries_locks
+{
+    my ($self) = @_;
+    lent_project(
+        $self, 'payload',
+        sub {
+            lent_handler( $self, 'cat > "$(dirname "$0")/payload.json"' );
+            my $r = run_verb($self);
+            my ( $pid, $id, $token ) = $r->{out} =~ /verb=(\d+) id=(\S+) token=(\S+)/;
+            my $payload = AAPP::Tests::read_text('.git/payload.json');
+            $self->true_or_die( defined $token && $r->{out} =~ /hook=0/, 'the verb leased the plan and the hook passed', $r->{all} );
+            my ( $ok, $env ) = AAPP::JSON::decode($payload);
+            my ($lock) = @{ $env->{locks} // [] };
+            $self->true_or_die( $ok && $lock, 'the payload carries a locks list', $payload );
+            $self->eq_or_die( join( ' ', map { $lock->{$_} } qw(domain identity token lender) ), "plans $id $token $pid", 'domain, identity, token and lender' );
+            $self->true_or_die( $lock->{path} =~ m{/\.plans/current/P7-lent\.md\z} && $lock->{size} > 0 && $lock->{mtime} =~ /^[0-9.]+$/, 'path, size and mtime', $payload );
+        }
+    );
+    return 1;
+}
+
+sub test_envelope_not_in_verb_env
+{
+    my ($self) = @_;
+    lent_project(
+        $self, 'env',
+        sub {
+            lent_handler( $self, 'printf "%s" "$AAPP_LOCK_LEASES" > "$(dirname "$0")/leases.txt"' );
+            my $r = run_verb($self);
+            $self->true_or_die( index( AAPP::Tests::read_text('.git/leases.txt'), '"domain": "plans"' ) >= 0, 'the hook\'s process gets AAPP_LOCK_LEASES' );
+            $self->true_or_die( $r->{out} =~ /env=clean/, 'the verb\'s own environment does not', $r->{all} );
+        }
+    );
+    return 1;
+}
+
+sub test_third_process_waits_during_hook
+{
+    my ($self) = @_;
+    lent_project(
+        $self, 'third',
+        sub {
+            my $ready = Cwd::getcwd() . '/.git/hook-running';
+            lent_handler( $self, "touch '$ready'; sleep 3" );
+            $self->ok_cmd( 'git', 'config', 'aapp.lockWait', '1' );
+            my @cmd  = $self->kit_command( verb_code() );
+            my $verb = fork() // die "cannot fork: $!\n";
+            if ( $verb == 0 ) {
+                open( STDOUT, '>', '.git/verb.out' ) or POSIX::_exit(126);
+                open( STDERR, '>&', \*STDOUT )      or POSIX::_exit(126);
+                exec {$^X} @cmd or POSIX::_exit(127);
+            }
+            my $until = time() + 20;
+            select( undef, undef, undef, 0.05 ) while !-e $ready && time() < $until;
+            my $third = both( $self->run_cmd( $self->kit_command("my \$rc = AAPP::Plan::plan_edit('$LENT_PLAN', sub { \$_[0]->set_field('Commits', 'third'); 1 }); print \"rc=\$rc\\n\";") ) );
+            waitpid( $verb, 0 );
+            $self->true_or_die( index( $third->{out}, 'rc=' . AAPP::Constants::RETURN_FAIL() ) >= 0, 'a process outside the hook cannot write while it runs', $third->{all} );
+            $self->true_or_die( index( $third->{all}, "is held by PID $verb" ) >= 0, 'it waited for the verb', $third->{all} );
+            $self->true_or_die( AAPP::Tests::read_text('.git/verb.out') =~ /commit=1/, 'and the verb committed after the hook', AAPP::Tests::read_text('.git/verb.out') );
+        }
+    );
+    return 1;
+}
+
+sub test_hook_timeout_capped_while_lent
+{
+    my ($self) = @_;
+    lent_project(
+        $self, 'cap',
+        sub {
+            lent_handler( $self, 'exit 0', 99999 );
+            my $r   = run_verb($self);
+            my $cap = $self->lib_call( 'paths', 'lock_max_age' )->{ret}[0] - 300;
+            $self->true_or_die( index( $r->{all}, "lowered from 99999s to ${cap}s" ) >= 0, 'a configured timeout above the cap is lowered, with a notice', $r->{all} );
+        }
+    );
+    return 1;
+}
+
+sub test_hook_child_writes_lent_file
+{
+    my ($self) = @_;
+    lent_project(
+        $self, 'child',
+        sub {
+            $self->ok_cmd( 'git', 'config', 'aapp.lockWait', '1' );
+            lent_handler( $self, child_line( $self, "AAPP::Plan::plan_edit('$LENT_PLAN', sub { \$_[0]->set_field('Commits', 'child'); 1 }) == RETURN_OK or exit 3; AAPP::CommitEngine::plans_commit('test: child', 'current/P7-lent.md') == RETURN_OK or exit 4;" ) );
+            my $r = run_verb( $self, "my (\$held) = AAPP::LockBroker::check(AAPP::Plan::lease_list(), '$LENT_PLAN', \$e->{token}); print \"held=\$held\\n\";" );
+            $self->true_or_die( $r->{out} =~ /hook=0/, 'the aapp the hook runs writes and commits the lent file without waiting', $r->{all} );
+            $self->true_or_die( $r->{out} =~ /held=1/, 'the verb still holds its lease after the child\'s commit', $r->{all} );
+            my $show = $self->ok_cmd( 'git', '-C', '.plans', 'log', '-1', '-p', '--format=%s', '--grep=test: child' )->{out};
+            $self->true_or_die( index( $show, '+* **Commits:** child' ) >= 0 && index( $show, '+* **Base:** verb' ) >= 0, 'the child, the verb\'s delegate for the lent file, commits it as it stands', $show );
+        }
+    );
+    return 1;
+}
+
+sub test_hook_direct_edit_then_aapp_accepted
+{
+    my ($self) = @_;
+    lent_project(
+        $self, 'direct',
+        sub {
+            my $plan = Cwd::getcwd() . "/$LENT_PLAN";
+            lent_handler( $self, "printf -- '- added by the hook\\n' >> '$plan'\n" . child_line( $self, "AAPP::Plan::plan_edit('$LENT_PLAN', sub { \$_[0]->set_field('Commits', 'child'); 1 }) == RETURN_OK or exit 3;" ) );
+            my $r = run_verb($self);
+            $self->true_or_die( $r->{out} =~ /hook=0/, 'the hook\'s direct edit is no foreign write to the aapp it runs', $r->{all} );
+            my $text = AAPP::Tests::read_text($LENT_PLAN);
+            $self->true_or_die( index( $text, '- added by the hook' ) >= 0 && index( $text, '**Commits:** child' ) >= 0, 'both changes are in the plan', $text );
+        }
+    );
+    return 1;
+}
+
+sub test_stale_envelope_refused
+{
+    my ($self) = @_;
+    lent_project(
+        $self, 'stale',
+        sub {
+            my $r = both( $self->run_cmd( $self->kit_command( "AAPP::Plan::plan_edit('$LENT_PLAN', sub { \$_[0]->set_field('Base', 'gone'); 1 }); print AAPP::Plan::lease_records_json(AAPP::Plan::lease_records()), \"\\n\"; AAPP::CommitEngine::plans_commit('test: released', 'current/P7-lent.md');" ) ) );
+            my $released = ( split( /\n/, $r->{out} ) )[0];
+            my $child    = "my \$rc = AAPP::Plan::plan_edit('$LENT_PLAN', sub { \$_[0]->set_field('Commits', 'late'); 1 }); print \"rc=\$rc\\n\";";
+            my $late     = do { local $ENV{AAPP_LOCK_LEASES} = $released; both( $self->run_cmd( $self->kit_command($child) ) ) };
+            $self->true_or_die( index( $late->{out}, 'rc=' . AAPP::Constants::RETURN_FAIL() ) >= 0 && index( $late->{all}, 'has ended' ) >= 0, 'a lease the verb released is refused, never locked anew', $late->{all} );
+            $self->eq_or_die( AAPP::Tests::read_text('.git/aapp-locker/plans'), '', 'no lock is taken' );
+            my $gone = do { my $p = fork() // die "cannot fork\n"; POSIX::_exit(0) if !$p; waitpid( $p, 0 ); $p };
+            my $id   = join( ':', ( stat($LENT_PLAN) )[ 0, 1 ] );
+            AAPP::Tests::write_text( '.git/aapp-locker/plans', "$id · tok · 1 · 1.0 · $gone · · " . time() . " · . · verb\n" );
+            my $env  = $released =~ s/"identity": "[^"]*"/"identity": "$id"/r =~ s/"token": "[^"]*"/"token": "tok"/r =~ s/"lender": "[^"]*"/"lender": "$gone"/r;
+            my $dead = do { local $ENV{AAPP_LOCK_LEASES} = $env; both( $self->run_cmd( $self->kit_command($child) ) ) };
+            $self->true_or_die( index( $dead->{out}, 'rc=' . AAPP::Constants::RETURN_FAIL() ) >= 0 && index( $dead->{all}, "lent by PID $gone has ended" ) >= 0, 'a lease whose lender is dead is refused', $dead->{all} );
+        }
+    );
+    return 1;
+}
+
+sub test_verb_sees_hook_change
+{
+    my ($self) = @_;
+    lent_project(
+        $self, 'sees',
+        sub {
+            my $plan = Cwd::getcwd() . "/$LENT_PLAN";
+            lent_handler( $self, "printf -- '- written by the hook\\n' >> '$plan'" );
+            my $r = run_verb($self);
+            $self->true_or_die( $r->{out} =~ /commit=1/, 'the verb commits after the hook changed its file', $r->{all} );
+            my $show = $self->ok_cmd( 'git', '-C', '.plans', 'show', 'HEAD' )->{out};
+            $self->true_or_die( index( $show, '+- written by the hook' ) >= 0 && index( $show, '+* **Base:** verb' ) >= 0, 'its commit holds the hook\'s change and its own', $show );
+        }
+    );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;
