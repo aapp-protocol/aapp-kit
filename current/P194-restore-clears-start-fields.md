@@ -2,7 +2,7 @@
 * **Created:** 2026-11-22 | **Last Refined:** 2026-11-22
 * **Target Issue / Milestone:** #271
 * **Plan ID:** P-194
-* **Changelog:** Changed: Restore Clears Start Fields
+* **Changelog:** Fixed: a restored plan comes back unstarted (`Base: none`, no `Worktree`, `Commits: none`), so its next start makes a plan worktree again (#271)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -33,67 +33,94 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+`aapp plan restore` brings an aborted plan back to `current/` as 🟣 Under Review. It resets `Status`, `Last Refined`, `Aborted` and `Group`, but it keeps `Base`, `Worktree` and `Commits` from the aborted run.
+
+`start` reads a plan that has a `Base` as "started before" (`AAPP::Runner::Plan::Start::where`). It then starts the plan in place in the current checkout, even with `aapp.planWorktrees` on, and skips the group-member check that only a first start runs (`Start.pm`, `member_group_check` behind `!defined plan_base`).
+
+So after a restore, the next start binds the plan on the development branch in the main checkout, with a header that names a removed worktree and lists commits that may no longer exist. This happened with P-186.
+
+A restored plan is Under Review: it hasn't started. Its header should say so, the same way a freshly drafted one does.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 Restore resets the start fields
+`AAPP::Plan::_restore_edits` adds three changes to the header edit it already makes:
+- `Base` → `none` (the drafted value);
+- `Worktree` → removed (a draft has no such line);
+- `Commits` → `none` (the drafted value).
+
+Each field is changed only when present, as the existing `Status` and `Last Refined` edits are.
+
+### 2.2 The earlier run stays on record
+Before resetting, the edit reads the old values. When `Commits` held hashes, the restore's change log line names them:
+`Plan restored: <reason>; earlier commits: <hashes>`.
+
+The plan's history then keeps what the aborted run did. That matters after `abort keep-branch`, where those commits are still on the kept branch.
+
+### 2.3 After `abort keep-branch`
+The kept branch still exists. The next start with a plan worktree builds the default branch name, finds it taken, and refuses, naming the branch (`wt_prepare`, unchanged). The developer then deletes the branch, or names another one with `start <id> worktree <path> branch <name>`.
+
+This is the existing refusal, not new behaviour. The plan only stops the silent in-place start.
+
+### 2.4 Not in this plan
+- `start`'s "started before" rule stays as it is: it is right for a plan that really was started and paused, blocked or resumed.
+- `abort` keeps writing what it writes; the archived copy in `aborted/` still shows the run as it was.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break` (Default)
 - **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
+
+### 🧪 Test inventory
+| Test | Kind | Proves |
+| :--- | :--- | :--- |
+| `t/verb/plan_restore.t::test_restore_resets_start_fields` | new | with `aapp.planWorktrees on`, a plan started (worktree made), aborted and restored comes back with `Base: none`, no `Worktree` line and `Commits: none`; a later `freeze-start` makes `.workspace/P<n>` again and records it in `Worktree` |
+| `t/verb/plan_restore.t::test_restore_names_earlier_commits` | new | a restored plan whose aborted run recorded commits names them in the restore's change log line |
+| `t/verb/plan_restore.t` (existing four) | kept | they draft and abort without starting, so `Base` and `Commits` are already `none` and no `Worktree` line exists; their assertions don't read those fields |
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
+Each test is written with its task, together with its contract line in `lib/docs/verbs/plan.md`.
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Restore
+- [ ] Task 1.1: In `_restore_edits`, read `Commits` before the edit; reset `Base`, remove `Worktree`, reset `Commits` (§2.1).
+  **Tests:** `test_restore_resets_start_fields`.
+- [ ] Task 1.2: Name the earlier commits in the change log line when there were any (§2.2).
+  **Tests:** `test_restore_names_earlier_commits`.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
-
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 2: Contract and verification
+- [ ] Task 2.1: `lib/docs/verbs/plan.md`, the `restore` effect: add the reset fields and the change log wording.
+- [ ] Task 2.2: Run `./aapp test strict quiet`; all green.
+- [ ] Task 2.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/Plan.pm` -> `_restore_edits`.
+- [ ] `lib/docs/verbs/plan.md` -> the `restore` effect and two contract lines.
+- [ ] `t/verb/plan_restore.t` -> two tests.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/Runner/Plan/Start.pm` -> the "started before" rule stays.
+- [ ] `lib/AAPP/Runner/Plan/Abort.pm` -> abort's records stay.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-11-22:** Plan initialized from `pickup.md`.
-* **2026-11-22:** Refined blast radius and locked module boundaries.
+* **2026-11-22:** Drafted from #271: restore resets Base, Worktree and Commits, and names earlier commits in its change log line.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
