@@ -11,13 +11,24 @@
 #   set TEST_CMD below, then register (timeout covers the whole suite):
 #   aapp hook-hash .agents/hooks/test-gate.sh pre-done 900 gate
 #
+# DOCS_PATHS (optional) lets a plan that changed documentation only run the
+# shorter DOCS_TEST_CMD instead (link and path checks, say). Patterns, space
+# separated: one ending in `/` matches every file below that folder from the
+# repository root (`docs/` matches docs/a.md, not lib/docs/a.md); one without
+# `/` matches top-level files only, as a glob (`*.md`). Empty: always TEST_CMD.
+# The changed files come from the plan's recorded commits; when they cannot be
+# listed, TEST_CMD runs. DOCS_PATHS set with DOCS_TEST_CMD empty refuses.
+#
 # The registry pins this file by SHA-256: changing TEST_CMD is a reviewed commit.
 #
-# Exit codes: 0 green; 1 red, TEST_CMD unset, or uncommitted tracked changes.
+# Exit codes: 0 green; 1 red, TEST_CMD unset, DOCS_PATHS without DOCS_TEST_CMD,
+# or uncommitted tracked changes.
 # ==============================================================================
 set -u
 
 TEST_CMD='./aapp test strict quiet'
+DOCS_PATHS='docs/ *.md'
+DOCS_TEST_CMD='./aapp test strict quiet file doc_links'
 
 envelope="$(cat)"
 field() { printf '%s\n' "$envelope" | sed -nE "s/.*\"$1\":[[:space:]]*\"([^\"]*)\".*/\1/p" | head -n 1; }
@@ -54,12 +65,59 @@ if [ -n "$plan_id" ]; then
     fi
 fi
 
+# Which command: DOCS_TEST_CMD when every file the plan's commits change is documentation.
+run_cmd="$TEST_CMD"
+label="tests"
+if [ -n "$DOCS_PATHS" ]; then
+    if [ -z "$DOCS_TEST_CMD" ]; then
+        echo "❌ [Test Gate] DOCS_PATHS is set but DOCS_TEST_CMD is not, in ${BASH_SOURCE[0]}." >&2
+        exit 1
+    fi
+    read -r -a docs_patterns <<<"$DOCS_PATHS"
+    docs_path() {
+        local p
+        for p in "${docs_patterns[@]}"; do
+            case "$p" in
+                */) case "$1" in "$p"*) return 0 ;; esac ;;
+                *) case "$1" in */*) ;; $p) return 0 ;; esac ;;
+            esac
+        done
+        return 1
+    }
+    why=""
+    files=""
+    shas="$(printf '%s' "$envelope" | tr -d '\n' | sed -nE 's/.*"commits":[[:space:]]*\[([^]]*)\].*/\1/p' | grep -oE '[0-9a-f]{7,64}')"
+    [ -z "$shas" ] && why="no recorded commits in the payload"
+    for sha in $shas; do
+        if ! out="$(git diff-tree --root --no-commit-id --name-only -r "$sha" 2>/dev/null)"; then
+            why="cannot list the files of $sha"
+            break
+        fi
+        files="$files$out"$'\n'
+    done
+    if [ -z "$why" ]; then
+        files="$(printf '%s' "$files" | sed '/^$/d' | sort -u)"
+        [ -z "$files" ] && why="the recorded commits change no files"
+    fi
+    if [ -z "$why" ]; then
+        while IFS= read -r f; do
+            docs_path "$f" || { why="$f is not documentation"; break; }
+        done <<<"$files"
+    fi
+    if [ -z "$why" ]; then
+        run_cmd="$DOCS_TEST_CMD"
+        label="docs only ($(printf '%s\n' "$files" | wc -l | tr -d ' ') files): '$DOCS_TEST_CMD'"
+    else
+        echo "🧪 [Test Gate] Running TEST_CMD: $why."
+    fi
+fi
+
 log="$(mktemp)"
 trap 'rm -f "$log"' EXIT
-bash -c "$TEST_CMD" >"$log" 2>&1
+bash -c "$run_cmd" >"$log" 2>&1
 rc=$?
 if [ "$rc" -eq 0 ]; then
-    echo "✅ [Test Gate] tests green for ${plan_id}."
+    echo "✅ [Test Gate] ${label} green for ${plan_id}."
     exit 0
 fi
 # The last test runner's summary line to the end: its counts and the failure recap. Output with no
@@ -67,10 +125,10 @@ fi
 summary="$(awk '/Test Summary/ { n = NR } { line[NR] = $0 } END { if (n) for (i = n; i <= NR; i++) print line[i] }' "$log")"
 {
     if [ -n "$summary" ]; then
-        echo "❌ [Test Gate] '$TEST_CMD' failed in $dir (exit $rc). From the test summary:"
+        echo "❌ [Test Gate] '$run_cmd' failed in $dir (exit $rc). From the test summary:"
         printf '%s\n' "$summary"
     else
-        echo "❌ [Test Gate] '$TEST_CMD' failed in $dir (exit $rc). Last 20 lines:"
+        echo "❌ [Test Gate] '$run_cmd' failed in $dir (exit $rc). Last 20 lines:"
         tail -n 20 "$log"
     fi
 } >&2
