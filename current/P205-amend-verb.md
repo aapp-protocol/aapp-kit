@@ -95,7 +95,7 @@ Every group plan in `.plans/current/` is brought to the new form once: its reque
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-Order: after P-152 (it changes `lib/AAPP/Runner/Plan/Done.pm`); before P-153 (both change the amend module). `ARCHITECTURE.md` and `.agents/CODEMAP.md` changes are written in P-204's `## Architecture & Codemap`.
+Order: after P-152 (it changes `lib/AAPP/Runner/Plan/Done.pm`); before P-153 (it takes the ledger words P-153 drops; both change group `done`). `ARCHITECTURE.md` and `.agents/CODEMAP.md` changes are written in P-204's `## Architecture & Codemap`.
 
 ### Phase 1: The verb
 - [ ] Task 1.1: Move `lib/AAPP/Runner/Plan/Amend.pm` to `lib/AAPP/Runner/Amend.pm` with the §2.1 command line, the ledger from `AAPP::State::ledger_file`, the §2.3 checks and the §2.6 subjects, hook and event; remove `amend` from `AAPP::Runner::Plan`'s words; add the `amend` row to `lib/verbs.tsv`.
@@ -110,7 +110,7 @@ Order: after P-152 (it changes `lib/AAPP/Runner/Plan/Done.pm`); before P-153 (bo
 ### Phase 3: Tests and contracts
 - [ ] Task 3.1: `t/verb/amend.t` from `t/verb/plan/amend.t` (deleted): both ledgers through one command, member id and group id naming one ledger, heading refused for a lone plan, no `for`, free text last, the subjects and the event payload.
 - [ ] Task 3.2: A group `done` returns its requests to archived members in `done/` and `release/*/plans/` and keeps heading requests (`t/verb/plan/done.t`); request lines without `for` (`t/core/doc_plan.t`); callers updated in `t/verb/commit.t`, `t/verb/status.t`, `t/actions/E0.pm`, `t/actions/E6.pm`.
-- [ ] Task 3.3: Contract `lib/docs/verbs/amend.md`; `lib/docs/verbs/plan.md` loses `amend`; `lib/docs/verbs/status.md` and `lib/docs/verbs/commit.md` follow; `CHEATSHEET.md`, `templates/AGENTS.md`, `templates/group-template.md`; the always-allowed pages `MANUAL.md`, `docs/reference/16-group-amendments.md`, `docs/reference/09-event-telemetry.md`.
+- [ ] Task 3.3: Contract `lib/docs/verbs/amend.md`; `lib/docs/verbs/plan.md` loses `amend`; `lib/docs/verbs/status.md` and `lib/docs/verbs/commit.md` follow; `CHEATSHEET.md`, `templates/seeds/AGENTS.md`, `templates/documents/group-template.md`; the always-allowed pages `MANUAL.md`, `docs/reference/16-group-amendments.md`, `docs/reference/09-event-telemetry.md`.
 - [ ] Task 3.4: `./aapp test strict quiet` passes.
 - [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
@@ -142,8 +142,8 @@ Order: after P-152 (it changes `lib/AAPP/Runner/Plan/Done.pm`); before P-153 (bo
 - [ ] `t/actions/E0.pm` -> `aapp amend` calls.
 - [ ] `t/actions/E6.pm` -> `aapp amend` calls; no `for`.
 - [ ] `CHEATSHEET.md` -> The `amend` rows.
-- [ ] `templates/AGENTS.md` -> Amendment commands name `aapp amend`.
-- [ ] `templates/group-template.md` -> Its comment names `aapp amend`.
+- [ ] `templates/seeds/AGENTS.md` -> Amendment commands name `aapp amend`.
+- [ ] `templates/documents/group-template.md` -> Its comment names `aapp amend`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Grants of approved requests read the ledger as today.
@@ -158,6 +158,7 @@ Order: after P-152 (it changes `lib/AAPP/Runner/Plan/Done.pm`); before P-153 (bo
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-22:** Template paths as group P-173 declares them (`templates/seeds/AGENTS.md`, `templates/documents/group-template.md`); P-153 follows it for the ledger words and group `done`, not the amend module.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-22:** Drafted from P-204 §2: one `aapp amend` verb, the ledger from `ledger_file`, owner = requester, requests return at a group's `done`.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
