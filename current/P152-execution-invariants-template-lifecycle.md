@@ -5,8 +5,9 @@
 * **Changelog:** Added: execution invariants read from the kit's templates/checklists at start, filled into the plan, emptied at done; a scratchpad per plan
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `9b7eab13` (feature/agent-lifecycle-checklists)
+* **Worktree:** .workspace/P152 (plan/P152-execution-invariants-template-lifecycle)
 * **Group:** P-173
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -261,6 +262,7 @@ From the scan of `t/` (§5 Question 4): every test reading the plan template, th
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-22:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-11-06:** Initial blueprint drafted per developer directive: JIT injection of execution invariants at `start` from `.agents/templates/execution-invariants.md`, non-destructive `*.new` drift handling, and automatic ADR stripping at `done`.
 * **2026-11-15:** Added Invariant #9 (`Execution Scratchpad` at `.plans/scratch/<plan-id>.md` for micro-task checklists and mid-execution notes/findings) to §2.1, scratchpad cleanup at `done` to §2.4/§3, and `lib/AAPP/Runner/Init.pm` (`scratch/` in `.plans/.gitignore`) to `Task 1.2` and Target Files (Q3 resolved).
 * **2026-11-15:** Protocol markers stay in the plan template (start fills, done empties); `.plans/current/` plans emptied on landing; scratchpad accessor and `abort` removal (§2.5); verb contracts and tests in targets; Q4 test scan before freeze; mini plans out.
