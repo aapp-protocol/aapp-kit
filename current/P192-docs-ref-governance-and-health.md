@@ -6,7 +6,7 @@
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** ⚡ In Development
-* **Base:** `e31d0aac` (feature/post-port-docs-overhaul)
+* **Base:** `adba8c2a` (feature/post-port-docs-overhaul)
 * **Worktree:** .workspace/P192 (plan/P192-docs-ref-governance-and-health)
 * **Group:** P-187
 * **Commits:** `d88c077a`
