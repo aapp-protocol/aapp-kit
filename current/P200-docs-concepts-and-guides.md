@@ -1,8 +1,8 @@
 # 🗺️ Plan P-200: Docs Concepts And Guides
 * **Created:** 2026-11-22 | **Last Refined:** 2026-11-22
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue / Milestone:** none
 * **Plan ID:** P-200
-* **Changelog:** Changed: Docs Concepts And Guides
+* **Changelog:** Changed: verify and update docs/concepts/*.md and docs/guides/01-troubleshooting.md against verified reference docs and Perl code
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -34,69 +34,61 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+Wave 3 member of `P-187`. Verifies and updates all 4 `docs/concepts/*.md` files and `docs/guides/01-troubleshooting.md` against the Wave 1–2 verified `docs/reference/` specs, `lib/docs/`, and `lib/AAPP/`.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+- **Sources of truth to inspect:**
+  - Verified `docs/reference/*.md` from Wave 1–2
+  - `lib/docs/core/{pre-commit,write-guard,worktree_hooks,issue_ledger,plan_states}.md`
+  - `lib/AAPP/Hooks/{PreCommit,WriteGuard}.pm`, `lib/AAPP/State.pm`, `lib/AAPP/Pause.pm`
+- **Verification rules (per `P-187 §2`):**
+  - Replace all `.sh`, `bash`, `python3`, `aapp refine`, and `state_matrix` references with Perl runtime and noun-first CLI behavior.
+  - Ensure `01-troubleshooting.md` diagnostic steps and commands match current `aapp` verbs and hook messages.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break` (Default)
 - **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Check Against Reference Docs & Code
+- [ ] Task 1.1: Audit `docs/concepts/01-worktree-architecture.md` and `02-blast-radius-engine.md` against `AAPP::Hooks::{PreCommit,WriteGuard}` and `docs/reference/`.
+- [ ] Task 1.2: Audit `docs/concepts/03-two-lane-governance.md` and `04-security-and-threat-model.md` against `AAPP::Governance`, `AAPP::Config`, and `docs/reference/`.
+- [ ] Task 1.3: Audit `docs/guides/01-troubleshooting.md` commands and error messages against `lib/AAPP/`.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: Update Documentation
+- [ ] Task 2.1: Update `docs/concepts/01-worktree-architecture.md` through `04-security-and-threat-model.md`.
+- [ ] Task 2.2: Update `docs/guides/01-troubleshooting.md`.
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 3: Verification
+- [ ] Task 3.1: Verify zero broken relative links, zero machine paths, and zero stale `.sh`/`aapp refine`/`state_matrix` references.
+- [ ] Task 3.2: Log any out-of-bounds code or `lib/docs/` discrepancies via `aapp issue log`.
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
-> **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
->
-> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `docs/concepts/01-worktree-architecture.md` -> Verify and update worktree architecture concept doc.
+- [ ] `docs/concepts/02-blast-radius-engine.md` -> Verify and update blast radius engine concept doc.
+- [ ] `docs/concepts/03-two-lane-governance.md` -> Verify and update two-lane governance concept doc.
+- [ ] `docs/concepts/04-security-and-threat-model.md` -> Verify and update security and threat model concept doc.
+- [ ] `docs/guides/01-troubleshooting.md` -> Verify and update troubleshooting guide.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/` -> Read-only reference; log bugs via `aapp issue log`.
+- [ ] `lib/docs/` -> Read-only reference; do not edit contracts.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
-*Tracks how the plan evolved across sessions.*
-* **2026-11-22:** Plan initialized from `pickup.md`.
-* **2026-11-22:** Refined blast radius and locked module boundaries.
-<!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
-     `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
-     Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
-     `pre-done` gate can refuse a plan with open findings or unticked fixes. -->
-
+* **2026-11-22:** Plan drafted as Wave 3 member of `P-187`.
