@@ -5,8 +5,9 @@
 * **Changelog:** Added: cookbook recipe on refining a large plan until it is ready to freeze, with a worked example
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `06f0ba93` (develop)
+* **Worktree:** .workspace/P185 (plan/P185-refine-to-freeze-recipe)
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
@@ -134,6 +135,7 @@ The steps, in order and weighted as the planning showed:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-22:** Plan frozen and activated into ⚡ In Development via freeze-start.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-22:** Drafted: a Track 3 recipe on refining a plan to freeze, P-180 as the worked example.
 * **2026-11-22:** Protocol name in the recipe (pause and Why It Works); `COOKBOOK.md` name corrected.
