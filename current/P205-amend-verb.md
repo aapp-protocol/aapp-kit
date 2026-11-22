@@ -58,7 +58,7 @@ aapp amend status    <pid> [json]
 A request number is `73`, `R73` or `r73`, as today.
 
 ### 2.2 The ledger follows the plan named
-`AAPP::State::ledger_file($plan_file)` is the one resolver, reused as it is: a group plan (`is_group_plan`, by its title) keeps its own `## 📋 Amendments Ledger`; a plan whose header names a group (`plan_field($file, 'Group')`) uses its group's; any other plan its own `### Amendments`. A member id and its group id therefore name the same ledger. A plan whose group is not in `current/` is refused, naming the group.
+`AAPP::State::ledger_file($plan_file)` is the one resolver, reused as it is: a group plan (`is_group_plan`, by its title) keeps its own `## 📋 Amendments Ledger`; a plan whose header names a group (`plan_field($file, 'Group')`) uses its group's; any other plan its own `### Amendments`. A member id and its group id therefore name the same ledger. A `deviation` is the exception: it departs from its plan's own §2, so it is always written to that plan's `### Amendments`, never to a group ledger. A plan whose group is not in `current/` is refused, naming the group.
 
 ### 2.3 Who acts
 - **`request`, `deviation`:** `<pid>` is the requester, from its own checkout (`AAPP::Plan::owner_check`), in development. `heading` is refused for a plan in no group: heading requests are the only requests against a group plan, and they change its `## Architecture & Codemap` sections.
@@ -153,12 +153,13 @@ Order: after P-152 (it changes `lib/AAPP/Runner/Plan/Done.pm`); before P-153 (it
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Question 1 (Deviations of a member):** P-204 sends a member's entries to its group's ledger. Does a member's `deviation` go there too (a new `### Deviations` subsection of the group ledger, returned to the plan at the group's `done` like a file request), or stay in the member's own `### Amendments`, as it departs from that plan's §2?
-* [ ] **Question 2 (Landed requests at return):** a landed request is already recorded in its plan at landing (`record_in_owner`). Is §2.5's default right: its group line simply leaves, and only refused, withdrawn and unused lines are appended to their plans?
+* [x] **Question 1 (Deviations of a member):** A member's `deviation` stays in its own `### Amendments`: it departs from that plan's §2, not the group's. No `### Deviations` subsection in the group ledger (§2.2). Decided 2026-11-22.
+* [x] **Question 2 (Landed requests at return):** §2.5's default stands: a landed request's group line leaves, since `record_in_owner` recorded it in its plan at landing; only refused, withdrawn and unused lines are appended to their plans. Decided 2026-11-22.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-22:** Q1: a member's deviation stays in its own `### Amendments`. Q2: landed lines leave the group at return; the rest are appended to their plans.
 * **2026-11-22:** `land now` picks its branch from the ledger plan, not a scope; `new member` lines stay on the group at return.
 * **2026-11-22:** Template paths as group P-173 declares them (`templates/seeds/AGENTS.md`, `templates/documents/group-template.md`); P-153 follows it for the ledger words and group `done`, not the amend module.
 *Tracks how the plan evolved across sessions.*
