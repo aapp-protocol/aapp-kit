@@ -1,7 +1,7 @@
-# 🧩 Group Plan P-204: Cli Grammar Standardization
+# 🧩 Group Plan P-204: CLI Grammar Standardization
 * **Created:** 2026-11-22 | **Last Refined:** 2026-11-22
 * **Plan ID:** P-204
-* **Changelog:** Added: Cli Grammar Standardization
+* **Changelog:** Changed: one command grammar, action before target and free text last; `aapp amend` for every plan's ledger; an `aapp group` noun
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -19,13 +19,27 @@
 ---
 
 ## 1. Goal
-*What the group delivers as a whole, and the merge criterion (by default: every member archived and the pre-done gate green on the feature branch).*
+The kit's commands follow one grammar, `aapp <noun> <action> <target> [<keyword> <value>]… ["free text"]`, built in small member plans that land on the group's feature branch. Develop keeps today's commands, rules and skills until the group merges, so no one meets half-changed arguments: the group is run with develop's `aapp`, and each member tests with `./aapp` in its own worktree.
+
+Merge criterion: every member archived and the pre-done gate green on the feature branch.
 
 ## 2. Shared Decisions
-*Decisions every member follows: interfaces, naming, data formats, order constraints.*
+- **Grammar:** `aapp <noun> <action> <target> [<keyword> <value>]… ["free text"]`; verbs and modifiers are bare tokens; free text comes last.
+- **Clean break:** an old form leaves the kit; nothing detects, names or migrates it.
+- **One amendments verb:** `aapp amend <action> <pid> …` for every plan and every action, `heading` and `decision` included; `<pid>` is the plan you work on, which links the entry to it. No `for <owner-id>`, no `group` scope token.
+- **The ledger follows the plan named:** read through the one plan reader (`AAPP::State`, on `AAPP::Doc::Plan`): its kind from its title (`is_group_plan`), its group from its header (`plan_field($file, 'Group')`). A group plan's entries go to its own `## 📋 Amendments Ledger`; a plan's go to its group's ledger when it has a group (where the other members see them), else to its own `### Amendments`. A group id therefore names the group's ledger.
+- **A request belongs to the plan that makes it:** its owner is the requester, the plan its line already records; the line's `· for P-<n>` part leaves.
+- **Heading requests are the only requests against the group plan:** they change its `## Architecture & Codemap` sections.
+- **Requests return to their plans:** at a group's `done` the amend module moves each file request from the group's ledger into the plan it belongs to; heading requests stay on the group plan. The group's `done` calls it before it archives the group. Members are mostly archived by then: this move is the one kit write into a plan file in `done/` or `release/*/plans/`, which are otherwise terminal.
+- **Group commands live under `aapp group`** (P-153); `aapp plan` keeps the words for plans.
+- **Existing groups:** every group plan in `.plans/current/` is brought to the new form once (its request lines lose `· for P-<n>`), and its `done` moves its requests like any other group's. Archived groups stay as they are.
 
 ## 3. Members & Order
-*Which members can run in parallel and which wait for others. Membership itself is the `* **Members:**` line, written by the verbs. What development finds outside a member's Target Files goes through the group's `## 📋 Amendments Ledger` (`aapp plan amend group <id> …`).*
+Members run one after another; each lands on the feature branch before the next starts.
+
+1. **amend verb** (to draft): `aapp amend request | approve | refuse | withdraw | decision | deviation | status`, the ledger from the plan's header, and the move of requests into their plans at a group's `done`. First: P-153 and it both change `Plan/Amend.pm`.
+2. **P-153** (`P153-group-noun-and-architecture-spec.md`): the `aapp group` noun without the ledger words. After the amend verb, and after P-152 (`Plan/Done.pm`); to be refined before freeze.
+3. **Small plans cut from P-156** (`P156-argument-order.md`): one per command family (issue lane, commit, pause, pickup, commit subjects).
 
 ## Architecture & Codemap
 *Every changed section of `ARCHITECTURE.md` and `.agents/CODEMAP.md`, written out whole in a ```` fence, under the exact heading it has (or will have) in the file. Members do not edit these files; read the sections here as the target architecture. At the group's `done` a section replaces the file's section with the same heading, or is added at the end. `aapp plan commit` records a base line above each fence: `done` refuses a section the file changed meanwhile. Write `No changes.` under a file that keeps its content.*
@@ -49,7 +63,7 @@ No changes.
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [x] **Question 1 (Released members):** a member bundled into `release/*/plans/` by a release during the group gets its requests in its file there: they belong to its implementation and are looked up with it. Decided 2026-11-22.
 
 ---
 
@@ -62,4 +76,4 @@ No changes.
 ---
 
 ## 📦 6. Change Log & Refinement History
-* **2026-11-22:** Group drafted.
+* **2026-11-22:** Group drafted: goal, shared decisions, member order.
