@@ -9,6 +9,7 @@
 * **Feature Branch:** none
 * **Members:** P-167, P-168, P-169, P-170, P-171, P-172
 * **Commits:** none
+<!-- AAPP-PROTOCOL v0.9.0 -->
 <!-- A group plan writes no code. `aapp start <group> [base <branch>]` cuts `feature/<slug>` from the parent
      branch; members are planned with `aapp draft <slug> group P-166` (or `aapp plan join <id> P-166`) and
      start from the feature branch. `aapp done <group>` refuses while a member is open, applies the sections
