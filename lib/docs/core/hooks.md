@@ -22,6 +22,7 @@ Run: `aapp test hooks`
 - `t/core/hooks.t::test_event_envelope` -> `build_event_envelope` carries the remote without credentials (or `null`), a reserved `extra`, and the data as given (`{}` when empty)
 - `t/core/hooks.t::test_pre_hooks_abort_with_no_change` -> a vetoing `pre-freeze`, `pre-start`, `pre-done` or `pre-sync` hook stops its verb before any change
 - `t/core/hooks.t::test_pre_done_test_gate_sample` -> the sample test gate lets `done` archive on a passing command and refuses a failing one, a dirty tree, an unset command or a timeout
+- `t/core/hooks.t::test_pre_done_test_gate_docs_only` -> with `DOCS_PATHS` set, the sample gate runs `DOCS_TEST_CMD` alone when every file the plan's commits change matches, and `TEST_CMD` (naming why) for a file outside them, `lib/docs/` against `docs/`, or no commits; `DOCS_PATHS` without `DOCS_TEST_CMD` refuses
 - `t/core/hooks.t::test_pre_refine_gate_vetoes_the_refine` -> a vetoing `pre-refine` hook stops the refine
 - `t/core/hooks.t::test_on_refine_failure_commits_nothing` -> a failing `on-refine` handler leaves nothing committed
 - `t/core/hooks.t::test_post_refine_receives_kind_and_commit` -> `post-refine` receives the refine's kind, commit and notes

@@ -719,6 +719,44 @@ sub test_pre_done_test_gate_sample
     return 1;
 }
 
+sub test_pre_done_test_gate_docs_only
+{
+    my ($self) = @_;
+    my $dir = "$self->{scratch}/docs-gate";
+    File::Path::make_path( map {"$dir/$_"} qw(docs lib/docs src) );
+    chdir($dir) or die "cannot enter $dir: $!\n";
+    $self->init_repo();
+    my %sha = (
+        docs => $self->commit_in( '.', 'docs/a.md',     "a\n", 'docs' ),
+        top  => $self->commit_in( '.', 'README.md',     "r\n", 'readme' ),
+        lib  => $self->commit_in( '.', 'lib/docs/x.md', "x\n", 'contract' ),
+        code => $self->commit_in( '.', 'src/s.py',      "s\n", 'code' ),
+    );
+    my $sample = AAPP::Tests::read_text("$self->{kit}/examples/hooks/test-gate.sh.sample");
+    $sample =~ s/^TEST_CMD=.*$/TEST_CMD='echo FULL-SUITE'/m;
+    $sample =~ s/^DOCS_PATHS=.*$/DOCS_PATHS='docs\/ *.md'/m;
+    my $gate = script( 'docs-gate.sh', $sample =~ s/^DOCS_TEST_CMD=.*$/DOCS_TEST_CMD='echo DOCS-ONLY'/mr, $self->{scratch} );
+    my $run  = sub {
+        my ( $script, @commits ) = @_;
+        my $list = join( ', ', map {"\"$sha{$_}\""} @commits );
+        return both( $self->run_cmd( { stdin => qq({"plan_id": "P-9", "commits": [$list], "worktree": "$dir"}) }, 'bash', $script ) );
+    };
+    my $r = $run->( $gate, qw(docs top) );
+    $self->true_or_die( $r->{exit} == 0 && $r->{all} =~ /DOCS-ONLY/ && $r->{all} !~ /FULL-SUITE/, 'docs-only commits run DOCS_TEST_CMD alone', $r->{all} );
+    $self->match_or_die( $r->{all}, qr/docs only \(2 files\)/, 'saying so' );
+    $r = $run->( $gate, qw(docs lib) );
+    $self->true_or_die( $r->{all} =~ /FULL-SUITE/ && $r->{all} !~ /DOCS-ONLY/, 'lib/docs/ does not match docs/', $r->{all} );
+    $self->match_or_die( $r->{all}, qr/lib\/docs\/x\.md is not documentation/, 'naming the file' );
+    $r = $run->( $gate, qw(top code) );
+    $self->true_or_die( $r->{all} =~ /FULL-SUITE/, 'a code change runs TEST_CMD', $r->{all} );
+    $r = $run->($gate);
+    $self->true_or_die( $r->{all} =~ /FULL-SUITE/ && $r->{all} =~ /no recorded commits/, 'no commits run TEST_CMD, saying why', $r->{all} );
+    my $unset = script( 'docs-gate-unset.sh', $sample =~ s/^DOCS_TEST_CMD=.*$/DOCS_TEST_CMD=''/mr, $self->{scratch} );
+    $r = $run->( $unset, qw(docs) );
+    $self->true_or_die( $r->{exit} != 0 && $r->{all} =~ /DOCS_TEST_CMD is not/, 'DOCS_PATHS without DOCS_TEST_CMD refuses', $r->{all} );
+    return 1;
+}
+
 sub test_pre_refine_gate_vetoes_the_refine
 {
     my ($self) = @_;

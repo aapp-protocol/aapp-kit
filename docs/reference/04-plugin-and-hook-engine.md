@@ -217,7 +217,8 @@ aapp hook-hash .agents/hooks/test-gate.sh pre-done 900 gate >> .agents/skills/aa
 - **Where it runs:** a handler starts in the folder of the command that triggered it. The sample `cd`s to the plan's worktree when it has one (the payload's `worktree`), else to the repository root, so it tests the plan's code. A single checkout with uncommitted tracked changes is refused: the tests must run on committed code.
 - **Which tools it calls:** `TEST_CMD` runs the project's own tools from that checkout (`npm test`, `./gradlew test`, `./scripts/test.sh`), never a globally installed copy of them: a global copy tests its own code, not the plan's.
 - **A gate of your own:** follow the same rule: the handler lives in `.agents/hooks/`, reads `worktree` from the payload, `cd`s there (the repository root when it is empty) before any check, and calls the project's tools from there.
-- **Refusals:** a failing command, an empty `TEST_CMD`, or the registry timeout.
+- **Docs-only plans:** set `DOCS_PATHS` to the patterns naming your documentation, and `DOCS_TEST_CMD` to a shorter command (link and path checks, say). When every file the plan's recorded commits change matches, the gate runs `DOCS_TEST_CMD` instead of `TEST_CMD`. A pattern ending in `/` matches every file below that folder from the repository root (`docs/` matches `docs/a.md`, not `lib/docs/a.md`); one without `/` matches top-level files only, as a glob (`*.md`). When the files can't be listed, the gate runs `TEST_CMD` and says why. Empty `DOCS_PATHS` (the default) always runs `TEST_CMD`.
+- **Refusals:** a failing command, an empty `TEST_CMD`, `DOCS_PATHS` set with an empty `DOCS_TEST_CMD`, or the registry timeout.
 - **Changing the command:** changes the script's SHA-256; update the registry line in the same commit.
 
 ---
