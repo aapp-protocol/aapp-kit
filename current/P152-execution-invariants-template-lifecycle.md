@@ -253,6 +253,7 @@ From the scan of `t/` (§5 Question 4): every test reading the plan template, th
 
 ### Amendments
 - **DEV-1** 2026-11-22 · `lib/AAPP/Runner/Plan/Start.pm` · start on a plan already ⚡ keeps a filled protocol block and an existing scratch file; it fills or writes only what is missing (no refill)
+- **DEV-2** 2026-11-22 · `lib/AAPP/Runner/Plan/Abort.pm` · abort empties the protocol block in aborted/ as done does; a broken marker pair does not refuse abort, the block stays as it is
 
 ---
 
