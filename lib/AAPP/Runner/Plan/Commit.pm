@@ -10,9 +10,11 @@ use AAPP::Config ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 use AAPP::Doc::Plan ();
 use AAPP::Logger ();
+use AAPP::Paths  ();
 use AAPP::Plan   ();
 use AAPP::State  ();
 use AAPP::Git::Index ();
+use AAPP::Runner::Plan::Start ();
 
 our $USAGE = 'aapp plan commit <id> "<what changed>"';
 
@@ -66,6 +68,7 @@ sub run
     if ( $rc != RETURN_OK ) {
         return RETURN_FAIL;
     }
+    checklist_after( $pf, $pid );
     AAPP::Logger::print_msg( 'NOTICE', "📝 [Plan] $pid committed ($sha): $msg" );
     return RETURN_OK;
 }
@@ -106,6 +109,27 @@ sub locked_change
         }
     }
     return defined $at ? $check->() : undef;
+}
+
+# Usage     : checklist_after($plan_file, 'P-12')
+# Purpose   : After a plan commit or an offline sync, before start: the refine checklist written into the
+#             plan's scratch file when the file is missing; an existing file (the agent's notes) is never
+#             touched, nor a plan that started. A failure only warns, as the scratch file is a helper.
+# Returns   : 1
+sub checklist_after
+{
+    my ( $pf, $pid ) = @_;
+    if ( !AAPP::Config::plan_status_is( $pf, 'under-review', 'refining', 'frozen' ) ) {
+        return 1;
+    }
+    my $scratch = AAPP::Paths::scratch_path($pid) // return 1;
+    if ( -f $scratch ) {
+        return 1;
+    }
+    require AAPP::Runner::Plan::Draft;
+    my $text = AAPP::Runner::Plan::Start::template_text($AAPP::Runner::Plan::Draft::CHECKLIST) // return 1;
+    AAPP::Runner::Plan::Start::scratch_write( $scratch, $text );
+    return 1;
 }
 
 # Usage     : if ( ticks($old, $new) ) { ... }

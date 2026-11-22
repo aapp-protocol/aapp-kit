@@ -51,7 +51,7 @@
 - Inside a Git repository (asserted by the dispatcher)
 
 ## Failure modes
-- `draft`: `.plans/` missing, no slug/notes non-interactive, empty normalised slug, unknown/archived `issue <num>`, non-group `group <id>`, failed Plan ID allocation, missing template, or failing plans commit -> exit 1 before spending an ID; a vetoing `pre-refine` (its payload names the new ID, so the ID is spent; nothing is written) or `on-refine` (what the draft wrote is put back, nothing committed) -> exit 1
+- `draft`: `.plans/` missing, no slug/notes non-interactive, empty normalised slug, unknown/archived `issue <num>`, non-group `group <id>`, failed Plan ID allocation, missing template or refine checklist (`templates/checklists/refine-checklist.md`), or failing plans commit -> exit 1 before spending an ID; a vetoing `pre-refine` (its payload names the new ID, so the ID is spent; nothing is written) or `on-refine` (what the draft wrote is put back, nothing committed) -> exit 1
 - `tdd`: `.plans/current` missing, unknown plan, plan not in incubator, or TDD sections already present -> exit 1
 - `status`: `id` resolves to no plan -> exit 1; `.plans/current/` missing without `id` -> exit 0, `(no .plans/current directory found)`
 - `freeze`: missing `id`, unknown plan, plan not in incubator, uncommitted plan edits (`aapp plan commit`), unchecked `* [ ]` in §5, no Target Files in §4, a Target File its own Out of Bounds covers (matched as the write guard matches), group plan without `## Architecture & Codemap`, invalid/over-long `* **Changelog:**`, or vetoing `pre-freeze` -> exit 1
@@ -103,7 +103,7 @@
 - `rebase`: the plan is not ⚡ In Development, has no plan worktree, or names no parent branch; a conflicting rebase or put-back stops with the commands to finish (exit 1)
 
 ## Effects (happy path)
-- `draft`: creates `.plans/current/P<N>-<slug>.md` with literal title, today's date, `P-<N>`, `Changed: <Title>`, and configured modes; advances `aapp.planId`; bare draft copies pickup note text and `.plans/pickup/` paths; `issue <num>` sets Target Issue and marks row `🔵 Planned`; `group` scaffolds group plan with `## 📋 Amendments Ledger`; `group <id>` links member and group (with `why` ledger line under `strict`); one commit `plan(draft): scaffold P-<N> <slug>` through the refine hooks: `pre-refine`, `on-refine` (it may edit the new plan; its edits land in the draft's commit) and `post-refine`, kind `draft`, `args` the draft's arguments as given, `files` every path committed, `r_num`/`why` the strict-mode join's R-line
+- `draft`: creates `.plans/current/P<N>-<slug>.md` with literal title, today's date, `P-<N>`, `Changed: <Title>`, and configured modes; advances `aapp.planId`; bare draft copies pickup note text and `.plans/pickup/` paths; `issue <num>` sets Target Issue and marks row `🔵 Planned`; `group` scaffolds group plan with `## 📋 Amendments Ledger`; `group <id>` links member and group (with `why` ledger line under `strict`); one commit `plan(draft): scaffold P-<N> <slug>` through the refine hooks: `pre-refine`, `on-refine` (it may edit the new plan; its edits land in the draft's commit) and `post-refine`, kind `draft`, `args` the draft's arguments as given, `files` every path committed, `r_num`/`why` the strict-mode join's R-line; writes the refine checklist (`templates/checklists/refine-checklist.md`) into `.plans/scratch/<id>.md` before its commit, a group plan's draft included (a group keeps it until its `done`); a draft that fails after writing it removes it with the plan (an offline draft writes none: its id is temporary)
 - `tdd`: auto-drafts if new slug; injects `### 🧪 Required Tests` (§3) and `### 🧪 Required Test Files` (§4) and commits `plan(refine): declare failure tests for <id>`
 - `status`: read-only; prints single plan detail (Status, blueprint, Open Questions, Target Files, Requests/Decisions/Deviations) or lane counts (`⚡ In Development`, `🔷 Frozen Backlog`, `🟣 Incubator`, `❓ Unrecognized`) + active buffer
 - `freeze`: runs `pre-freeze`; sets `🔷 Frozen`, locks `PROPOSED` marker, logs to §6, commits `plan(freeze): lock blast radius and greenlight <id>`, dispatches `post-freeze`; §2 and §4 are design-locked from this commit
@@ -133,7 +133,7 @@
     - not queued: queueing stays a person's decision
 - `restore` dispatches `post-restore` (`plan_id`, `plan_file`, `reason`, `group`) and logs `plan.restore` (`id`, `slug`, `restored_from`, `reason`, `group`)
 - the editing words: one plans commit each, the plan file and the files the change touches; `pre-refine`, `on-refine` and `post-refine` are dispatched, each with one payload for every kind (`plan_id`, `kind`, `args`, `files`, `r_num`, `why`, and `commit` for `post-refine`; `r_num` and `why` name the R-line a strict-mode join wrote, else `""`), and a `refine.refine` event is logged (`target` `plan`, `id`, `subaction`, `file`):
-    - `commit`: `plan(refine): <id> <what changed>`; a group plan's new `## Architecture & Codemap` sections get their base lines first
+    - `commit`: `plan(refine): <id> <what changed>`; a group plan's new `## Architecture & Codemap` sections get their base lines first; a commit of a plan not yet started writes the refine checklist into `.plans/scratch/<id>.md` when the file is missing, and never touches an existing one (the agent's notes); a plan in development never gets it
     - `rename`: `plan(refine): <id> renamed to <file>`; the `ISSUES.md` and road-map links to the plan and a buffer naming it follow
     - `block`: Status `🟥 BLOCKED`, `#<num>` joins `* **Blocked On:**` (the status it had kept there), `plan(refine): <id> blocked on #<num>`; already blocked on it -> exit 0, nothing changes
     - `unblock`: `#<num>` leaves `* **Blocked On:**`, the kept status comes back when it was the last and the block is not permanent, `plan(refine): <id> unblocked from #<num>`
@@ -207,6 +207,10 @@ Run: `aapp test verb plan`
 - `t/verb/plan/commit.t::test_commit_refuses_vetoing_pre_refine` -> a non-zero `pre-refine` hook aborts before committing
 - `t/verb/plan/commit.t::test_commit_stages_only_plan_and_stamps_group` -> commits `plan(refine): <id> <msg>` leaving other staged `.plans/` paths untouched, emits `refine.refine`, and stamps group `Architecture & Codemap` base lines
 - `t/verb/plan/commit.t::test_commit_owner_check_across_worktrees` -> an in-development plan refuses `commit` from main checkout naming `aapp issue log` and commits from its bound worktree
+- `t/verb/plan/commit.t::test_refine_round_keeps_checklist` -> a commit changing §2 of a plan in Refining keeps the scratch file and its notes as they were
+- `t/verb/plan/commit.t::test_change_log_commit_keeps_checklist` -> a commit adding only a Change Log line keeps the scratch file as it was
+- `t/verb/plan/commit.t::test_missing_checklist_written` -> a commit of a plan not yet started writes a missing refine checklist, round or not
+- `t/verb/plan/commit.t::test_commit_in_development_keeps_scratch` -> a commit of a plan in development writes no refine checklist
 - `t/verb/plan/rename.t::test_rename_refusals` -> missing args, unknown plan, empty/reserved/same/taken slugs, and dirty plans exit non-zero without moving files
 - `t/verb/plan/rename.t::test_rename_moves_file_and_repairs_links` -> renames `P<n>-<slug>.md`, updates `ISSUES.md` (preserving observation), `plans_road_map.md`, and active buffer in one `plan(refine)` commit
 - `t/verb/plan/block.t::test_block_refuses_unknown_or_closed_issue` -> missing args, unknown issues, and closed issues exit non-zero leaving the plan unchanged
@@ -248,6 +252,10 @@ Run: `aapp test verb plan`
 - `t/verb/plan/draft.t::test_draft_member_joins_group` -> `group <id>`: `Group:` in the member, listed in the unstarted group, committed (P-64)
 - `t/verb/plan/draft.t::test_draft_strict_join_records_its_why` -> into a group in development under `strict` governance: without `why` refused before a Plan ID is taken; with it the group's ledger gains the `new member` line, committed with the draft; under `hitl` the join writes no line (P-130)
 - `t/verb/plan/draft.t::test_strict_draft_reports_r_num` -> the strict-mode join draft's `post-refine` (kind `draft`) names the R-line it wrote (`r_num` `R<n>`) and its `why`
+- `t/verb/plan/draft.t::test_draft_writes_refine_checklist` -> a draft writes the kit's refine checklist into `.plans/scratch/<id>.md`
+- `t/verb/plan/draft.t::test_group_draft_writes_refine_checklist` -> a group plan's draft writes the refine checklist too
+- `t/verb/plan/draft.t::test_draft_refuses_without_checklist` -> a template home without the refine checklist refuses the draft, naming it: no plan, no Plan ID claimed, no scratch file
+- `t/verb/plan/draft.t::test_failed_draft_leaves_no_checklist` -> a draft refused by an `on-refine` handler leaves neither the plan nor its scratch file
 - `t/verb/plan/draft.t::test_bare_draft_takes_title_only` -> bare draft takes title only, no text in title or slug (P-97)
 - `t/verb/plan/draft.t::test_bare_draft_slug_bounded` -> slug from title bounded to 60 characters cut at '-' (P-97)
 - `t/verb/plan/draft.t::test_bare_draft_copies_text` -> bare draft writes text into §1 and references pickup files (P-97)

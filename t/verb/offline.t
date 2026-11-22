@@ -430,6 +430,25 @@ sub test_sync_gives_draft_real_plan_id
     return 1;
 } ## end sub test_sync_gives_draft_real_plan_id
 
+sub test_sync_writes_draft_checklist
+{
+    my ($self) = @_;
+    my $ctl = sandbox($self);
+    planid_provider( $self, $ctl );
+    set_ctl( $ctl, 'fail.plan' );
+    $self->verb_call( 'draft', 'over-the-ocean' );
+    my ($tmp_id) = ( glob('.offline/current/P*-over-the-ocean.md') )[0] =~ m{/P(\d+)-};
+    $self->true_or_die( !-f ".plans/scratch/P-$tmp_id.md", 'an offline draft writes no checklist under its temporary id' );
+
+    rm_ctl( $ctl, 'fail.plan' );
+    set_ctl( $ctl, 'planids', "P-77\n" );
+    my $sy = $self->verb_call( 'offline', 'sync' );
+    $self->eq_or_die( $sy->{exit}, 0, 'sync succeeds: ' . $sy->{err} );
+    my $want = AAPP::Tests::read_text("$self->{kit}/templates/checklists/refine-checklist.md");
+    $self->eq_or_die( -f '.plans/scratch/P-77.md' ? AAPP::Tests::read_text('.plans/scratch/P-77.md') : '', $want, 'the published draft gets the refine checklist under its real id' );
+    return 1;
+}
+
 sub test_outbox_sent_before_tracker_read
 {
     my ($self)     = @_;

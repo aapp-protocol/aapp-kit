@@ -90,7 +90,8 @@ Authoritative, exhaustive specifications, schemas, tables, and lookup dictionari
 ### Execution Invariants
 
 - A drafted plan carries an empty protocol block: the `<!-- AAPP-PROTOCOL:START … -->` and `<!-- AAPP-PROTOCOL:END -->` markers under its header fields.
-- `aapp start` fills it with the kit's execution invariants (`templates/checklists/execution-invariants.md`, headed by their version) and writes the execution skeleton into the plan's local scratch file, `.plans/scratch/<id>.md`.
+- `aapp draft` writes the kit's refine checklist (`templates/checklists/refine-checklist.md`) into the plan's local scratch file, `.plans/scratch/<id>.md`, once: a helper the digest, review and freeze skills read through, with room for the agent's dated notes; what it turns up goes into the plan. `aapp plan commit` writes it again only when the file is missing. A group plan keeps it until its `done`.
+- `aapp start` fills the protocol block with the kit's execution invariants (`templates/checklists/execution-invariants.md`, headed by their version) and replaces the scratch file's checklist with the execution skeleton.
 - `aapp done` and `aapp plan abort` empty the block again (markers kept) and remove the scratch file.
 - The invariants are the kit's: an upgrade changes them for every project, and nothing is copied into a project. A project's own execution rules (a test runner, a build check, a linter) go in `.agents/PROJECT.MD`; the invariants' last item points the agent there.
 

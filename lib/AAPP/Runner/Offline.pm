@@ -387,7 +387,8 @@ sub _rewrite_plans
 
 # Usage     : my $rc = _sync_plan($plans, $draft_file)
 # Purpose   : A draft made while the plan-id provider was unreachable gets its real id: the file is renamed,
-#             its §6 notes it, and what named the temporary id names the real one.
+#             its §6 notes it, what named the temporary id names the real one, and the refine checklist
+#             is written into its scratch file under the real id.
 # Returns   : RETURN_OK, or RETURN_FAIL when it stays staged (said in one line).
 sub _sync_plan
 {
@@ -418,6 +419,8 @@ sub _sync_plan
     }
     _rewrite_plans( $change, grep { $_ ne "$plans/current/$new" } _plan_files( $plans, $d ) );
     AAPP::Issue::rewrite_files( $change, AAPP::State::ledger_path('issues'), AAPP::State::ledger_path('roadmap') );
+    require AAPP::Runner::Plan::Commit;
+    AAPP::Runner::Plan::Commit::checklist_after( "$plans/current/$new", $pid, 0 );
     print STDOUT "   P-$temp is now P-$num (current/$new).\n";
     return RETURN_OK;
 }

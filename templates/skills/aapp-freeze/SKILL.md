@@ -11,6 +11,9 @@ Lock and greenlight an incubator blueprint for code execution via the authoritat
 
 ## Execution Procedure
 
+### Step 0: Read the Refine Checklist
+Read `.plans/scratch/<plan-id>.md`, the refine checklist, through before freezing: anything still worth keeping from its notes goes into the plan now (`aapp plan commit <plan-id> "<what changed>"`), as `start` replaces the file.
+
 ### Step 1: Execute Authoritative CLI Verb
 Invoke the deterministic freeze verb:
 ```bash

@@ -49,7 +49,8 @@ Scan `.plans/current/*.md` before drafting:
    - Propose a Blast Radius (`### 📂 Target Files` and `### 🛑 Out of Bounds`). Mark it **PROPOSED** — it is not locked and confers no code execution rights. Never place files matching Guard Section 2 self-protection in Target Files (enforced by Pair 5).
    - Record every unresolved technical decision in `## ❓ 5. Open Questions`.
    - Reword the header's `* **Changelog:**` line (pre-filled from the title) into the plan's single release note and pick its section: `Added:`, `Changed:` or `Fixed:`. `aapp commit` writes it into `CHANGELOG.md`; never edit `CHANGELOG.md` by hand for a plan.
-4. Commit the authored content (never raw git on the plans worktree):
+4. Read through `.plans/scratch/<plan-id>.md`, the refine checklist the kit wrote at draft; write what it turns up into the plan.
+5. Commit the authored content (never raw git on the plans worktree):
    ```bash
    aapp plan commit P-<num> "author context and blueprint"
    ```
@@ -58,7 +59,8 @@ Scan `.plans/current/*.md` before drafting:
 1. Fold the new requirements into the appropriate sections (*Technical Blueprint*, *Implementation Steps*, *Open Questions*, or *Blast Radius*).
 2. Append a dated entry to `## 📦 6. Change Log & Refinement History` detailing what changed and why.
 3. *If the plan was already frozen:* Changing its design or Blast Radius invalidates execution safety. Stop and obtain explicit human approval. Then set its Status to `📝 Refining` with §2/§4 untouched and commit that alone (`aapp plan commit <plan-id> "back to Refining for <reason>"`), make the change, and re-freeze. `aapp status` shows the board from the plan files.
-4. Commit the refinement (never raw git on the plans worktree):
+4. Read through `.plans/scratch/<plan-id>.md`, the refine checklist with your earlier notes; write what it turns up into the plan.
+5. Commit the refinement (never raw git on the plans worktree):
    ```bash
    aapp plan commit <plan-id> "amend with <idea>"
    ```

@@ -41,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - slim the test suites to verb behaviour and core wrappers, fold `#nnn` regressions into behaviour tests, and add `lib/docs/core/` contracts (P-113) (`P-113`)
 
 ### Added
+- a refine checklist, written once into a plan's scratch file at draft; the digest, review and freeze skills read it through (`P-174`)
 - execution invariants read from the kit's templates/checklists at start, filled into the plan, emptied at done; a scratchpad per plan (`P-152`)
 - the sample test gate runs a shorter test command when a plan changed documentation only (`DOCS_PATHS`, `DOCS_TEST_CMD`) (`P-186`)
 - cookbook recipe on refining a large plan until it is ready to freeze, with a worked example (`P-185`)

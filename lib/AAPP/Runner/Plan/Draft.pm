@@ -15,9 +15,13 @@ use AAPP::Paths          ();
 use AAPP::Plan           ();
 use AAPP::State          ();
 use AAPP::Text           ();
+use AAPP::Runner::Plan::Start ();
 
 # How many pickup notes or issues a bare draft offers.
 our $OFFER_MAX = 10;
+
+# The refine checklist a draft writes into the plan's scratch file, in the kit's template home.
+our $CHECKLIST = 'checklists/refine-checklist.md';
 
 # Usage     : AAPP::Runner::Plan::Draft->run([$slug], [group [<id>] | issue <num>])
 # Purpose   : 'aapp plan draft': claims the next Plan ID and scaffolds .plans/current/P<n>-<slug>.md from
@@ -216,6 +220,11 @@ sub _ask
 sub scaffold
 {
     my ( $plans, $d ) = @_;
+    my $checklist = AAPP::Runner::Plan::Start::template_text($CHECKLIST);
+    if ( !defined $checklist ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Draft Refusal] The refine checklist ($CHECKLIST) cannot be read; nothing was drafted." );
+        return RETURN_FAIL;
+    }
     my $root    = AAPP::Paths::resolve()->{root};
     my $pmode   = 'off';
     my $offline = 0;
@@ -300,9 +309,19 @@ sub scaffold
         return RETURN_OK;
     }
     @edit{qw(r_num why)} = ( $d->{r_num}, $d->{why} );
+    my $scratch = AAPP::Paths::scratch_path($pid);
+    if ( defined $scratch ) {
+        AAPP::Runner::Plan::Start::scratch_write( $scratch, $checklist );
+    }
+    if ( !defined $scratch || !-f $scratch ) {
+        AAPP::Plan::rollback_files( $plans, \%snap );
+        AAPP::Logger::print_msg( 'ERROR', "[Draft Refusal] The refine checklist cannot be written into the scratch file of $pid; nothing was drafted." );
+        return RETURN_FAIL;
+    }
     my ($crc) = AAPP::Plan::edit_commit( subject( $num, $slug ), \%edit, @paths );
     if ( $crc != RETURN_OK ) {
         AAPP::Plan::rollback_files( $plans, \%snap );
+        unlink($scratch);
         return RETURN_FAIL;
     }
     AAPP::Issue::issue_send_refine( $d->{issue} ) if $d->{issue} ne '';
