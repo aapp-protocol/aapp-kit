@@ -44,7 +44,7 @@ The checklist ends with an `## Audit Notes` section: where the agent records gre
 
 ### 2.2 The Checklist in the Scratch File
 The scratch file (path from P-152's accessor in `AAPP::Paths`; local, git-ignored) holds the refine checklist from draft until `start`:
-- **At `aapp draft`** (`lib/AAPP/Runner/Plan/Draft.pm`): written from `templates/checklists/refine-checklist.md` through `AAPP::Paths::template_path`, no exceptions. A draft that cannot write it refuses before its commit.
+- **At `aapp draft`** (`lib/AAPP/Runner/Plan/Draft.pm`): written from `templates/checklists/refine-checklist.md` through `AAPP::Paths::template_path`, no exceptions: a group plan gets it too and keeps it through its development until its `done` or `abort` removes it (a group's `start` writes no skeleton; the file may later become the group's own board). A draft that cannot write it refuses before its commit. A draft that fails after writing it (its commit or a refusing `on-refine` handler) removes it with the plan: no failed draft leaves a scratch file behind.
 - **After a refine round** (`lib/AAPP/Runner/Plan/Commit.pm`): an `aapp plan commit` of a plan in 🟣 Under Review or 📝 Refining that changed a design section (§1 Context, §2 Technical Blueprint, §3 Implementation Steps, §4 Blast Radius, §5 Open Questions, and a group plan's `## Architecture & Codemap`) rewrites it fresh once the commit landed: the round is recorded in the plan, and the next round runs the whole checklist again. A commit that only adds Change Log lines or touches the header is no round and leaves it.
   - **The sections changed** come from the reader the design lock already uses (`locked_change`'s walk of `AAPP::Git::Index::diff_text` with `$doc->section_of_line`), turned into one function that both callers reuse: it returns the sections a commit changes; the lock asks it for a section outside ticks and Change Log lines, this plan asks it for a design section.
   - **A missing file** (a plan drafted before this plan, or on another machine) is written by the plan's next `aapp plan commit` before `start`, round or not.
@@ -64,7 +64,7 @@ The scratch file (path from P-152's accessor in `AAPP::Paths`; local, git-ignore
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
 ### 🧪 Test inventory
-**New:** `t/verb/plan/draft.t::test_draft_writes_refine_checklist`, `::test_draft_refuses_without_checklist` (facts in `t/actions/E1.pm`); `t/verb/plan/commit.t::test_refine_round_rewrites_checklist`, `::test_change_log_commit_keeps_checklist`, `::test_missing_checklist_written`, `::test_commit_in_development_keeps_scratch`. Each sits on its task below.
+**New:** `t/verb/plan/draft.t::test_draft_writes_refine_checklist`, `::test_draft_refuses_without_checklist`, `::test_failed_draft_leaves_no_checklist`, `::test_group_draft_writes_refine_checklist` (facts in `t/actions/E1.pm`); `t/verb/plan/commit.t::test_refine_round_rewrites_checklist`, `::test_change_log_commit_keeps_checklist`, `::test_missing_checklist_written`, `::test_commit_in_development_keeps_scratch`. Each sits on its task below.
 
 **Altered:** none.
 
@@ -77,7 +77,7 @@ The scratch file (path from P-152's accessor in `AAPP::Paths`; local, git-ignore
 
 ### Phase 1: The Checklist and the Scratch File
 - [ ] Task 1.1: Author `templates/checklists/refine-checklist.md` (`NEW FILE`, universal/stack-agnostic; ending with `## Audit Notes` and the never-cite line, §2.1) covering `PROJECT.MD`, group `§2 Shared Decisions`, `§4` search completeness + Pair 5, internal consistency, and clean-break/gate checks.
-- [ ] Task 1.2: `aapp draft` writes the checklist into the scratch file (§2.2); a draft that cannot refuses before its commit. **Tests:** `t/verb/plan/draft.t::test_draft_writes_refine_checklist` (fact: the scratch file's text after action A010's draft), `t/verb/plan/draft.t::test_draft_refuses_without_checklist` (a new action with the checklist template unreadable), both recorded in `t/actions/E1.pm`.
+- [ ] Task 1.2: `aapp draft` writes the checklist into the scratch file (§2.2), a group plan's draft included; a draft that cannot refuses before its commit; a draft that fails after writing it removes it. **Tests:** `t/verb/plan/draft.t::test_draft_writes_refine_checklist` (fact: the scratch file's text after action A010's draft), `t/verb/plan/draft.t::test_draft_refuses_without_checklist` (a new action with the checklist template unreadable), `t/verb/plan/draft.t::test_failed_draft_leaves_no_checklist` (a draft refused by an `on-refine` handler of kind `draft`: no plan, no scratch file), `t/verb/plan/draft.t::test_group_draft_writes_refine_checklist` (a group plan's draft), all recorded in `t/actions/E1.pm`.
 - [ ] Task 1.3: One function returning the sections a plan commit changes, from `locked_change`'s reader; `locked_change` reuses it. **Tests:** `t/verb/plan/commit.t` (the design-lock cases unchanged).
 - [ ] Task 1.4: `aapp plan commit` rewrites the checklist after a refine round, and writes a missing one before `start`; never in development. **Tests:** `t/verb/plan/commit.t::test_refine_round_rewrites_checklist`, `t/verb/plan/commit.t::test_change_log_commit_keeps_checklist`, `t/verb/plan/commit.t::test_missing_checklist_written`, `t/verb/plan/commit.t::test_commit_in_development_keeps_scratch`.
 
@@ -86,8 +86,9 @@ The scratch file (path from P-152's accessor in `AAPP::Paths`; local, git-ignore
 
 ### Phase 3: Verification
 - [ ] Task 3.1: `lib/docs/verbs/plan.md`: the checklist at `draft` and after a refine round, with the test lines.
-- [ ] Task 3.2: Run `./aapp test strict quiet` and verify `CHANGELOG.md` updates.
-- [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 3.2: `MANUAL.md` (its Execution Invariants section): the scratch file holds the refine checklist from `draft`, rewritten after every refine round, until `start` makes it the execution skeleton.
+- [ ] Task 3.3: Run `./aapp test strict quiet` and verify `CHANGELOG.md` updates.
+- [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -102,6 +103,7 @@ The scratch file (path from P-152's accessor in `AAPP::Paths`; local, git-ignore
 - [ ] `lib/AAPP/Runner/Plan/Draft.pm` -> Writes the checklist into the scratch file.
 - [ ] `lib/AAPP/Runner/Plan/Commit.pm` -> The sections a commit changes (one function); rewrites the checklist after a refine round.
 - [ ] `lib/docs/verbs/plan.md` -> Contract and test lines.
+- [ ] `MANUAL.md` -> The scratch file's refine phase, from `draft` to `start`.
 - [ ] `t/verb/plan/draft.t` -> The checklist at draft.
 - [ ] `t/actions/E1.pm` -> Facts: the scratch file after A010's draft; a draft with the checklist template unreadable.
 - [ ] `t/verb/plan/commit.t` -> The rewrite after a refine round.
@@ -132,6 +134,7 @@ The scratch file (path from P-152's accessor in `AAPP::Paths`; local, git-ignore
 * **2026-11-22:** The checklist ends with `## Audit Notes` and the never-cite line.
 * **2026-11-22:** The checklist lives in the scratch file: written at draft, rewritten after each refine round (a plan commit changing a design section before `start`); skills work through it; Q1 decided.
 * **2026-11-22:** Changelog line says what the plan adds; Target Issue none.
+* **2026-11-22:** Group plans keep the checklist until done; a failed draft leaves no scratch file; MANUAL.md in targets.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
