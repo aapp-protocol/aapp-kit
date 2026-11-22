@@ -211,8 +211,8 @@ Every agent, in any project, gets the same standard checks at each phase, so a p
 ## 📋 Amendments Ledger
 
 ### Scope Requests
-- **R1** 2026-11-22 · P-182 · `aapp` · is_kit checks templates/AGENTS.md, moved to templates/seeds/AGENTS.md: a clone's ./aapp no longer finds its own kit — pending
-- **R2** 2026-11-22 · P-182 · `templates/skills/aapp-digest/SKILL.md` · names templates/plan-template.md, moved to templates/documents/plan-template.md · for P-174 — pending
+- **R1** 2026-11-22 · P-182 · `aapp` · is_kit checks templates/AGENTS.md, moved to templates/seeds/AGENTS.md: a clone's ./aapp no longer finds its own kit — approved (Lorand Veres)
+- **R2** 2026-11-22 · P-182 · `templates/skills/aapp-digest/SKILL.md` · names templates/plan-template.md, moved to templates/documents/plan-template.md · for P-174 — approved (Lorand Veres)
 
 ### Decisions
 
