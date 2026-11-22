@@ -17,7 +17,7 @@ aapp issue list all json      # every open issue
 ## The rules
 
 - **Stream.** Standard output always holds exactly one JSON object and nothing else: the document, or, when the run fails, the [error document](#error-document). The exit code says which: 0, or non-zero. The run never waits for input. A successful run prints nothing on standard error; a failed one prints its message there too, for a person at a terminal.
-- **Warnings.** Whatever a run says on the way, a tracker that did not answer, a matrix re-derived, a file a pickup idea names that is not here, is in `notices`, grouped by level: `warning` first, then `info`.
+- **Warnings.** Whatever a run says on the way, a tracker that did not answer, a drifted template, a file a pickup idea names that is not here, is in `notices`, grouped by level: `warning` first, then `info`.
 - **Shape.** UTF-8, indented by 2 spaces, the keys in the order of the tables below. Every field listed is always present: an unknown or absent value is `null`, an empty list `[]`.
 - **Values.** Field names are `snake_case`. Enumerations are lowercase slugs (`under-review`, `medium`, `urgent`). Dates are `YYYY-MM-DD`; times are UTC ISO 8601 (`2026-10-16T12:04:11Z`). Ids keep their prefix (`#155`, `P-88`). Text fields hold the source text verbatim: inline Markdown as written, never wrapped or cut, no emoji added by the kit.
 - **Paths.** Every path is relative to the repository root, except `repository.root`. Set `aapp.jsonLocalPath false` to write `repository.root` as `null`, so that a published document names no local path.
@@ -139,7 +139,7 @@ One issue, the same in both documents.
 | `issues` | number | open issues |
 | `next_issues` | list | the first three ids on the work queue |
 | `plans` | number | plans in `.plans/current/` |
-| `roadmap_plans` | list | the first three plan ids of the matrix's roadmap |
+| `roadmap_plans` | list | the first three plan ids of the plans roadmap |
 | `pickup` | number | unworked ideas |
 | `adoption` | number | open adoption tasks |
 
@@ -340,7 +340,7 @@ The values of `error.code`:
       "type": "CLI",
       "status": "planned",
       "logged": "2026-10-16",
-      "location": "`lib/aapp-lib.sh`",
+      "location": "`lib/AAPP/Output.pm`",
       "symptom": "`aapp issue list` prints each issue as one line of up to ~350 characters.",
       "plan": "P-93",
       "blocks": null,

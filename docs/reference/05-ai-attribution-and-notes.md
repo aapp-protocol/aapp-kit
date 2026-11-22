@@ -39,7 +39,7 @@ The `aapp ai` command family manages configuration and credits without manual co
 
 ## Commit & Changelog Conciseness Invariants
 
-Every commit message and staged changelog is evaluated mechanically by `.githooks/aapp-pre-commit` and `.githooks/aapp-commit-msg`:
+Every commit message and staged changelog is evaluated mechanically by `.githooks/pre-commit` (`AAPP::Hooks::PreCommit`) and `.githooks/commit-msg` (`AAPP::Hooks::CommitMsg`):
 
 1. **Changelog Single-Line Bullet Invariant**: Every bullet added to `CHANGELOG.md` (or `.plans/CHANGELOG.md`) must be a single line starting with `- ` (or `* `) and not exceed 300 characters (`git config aapp.changelogMaxLen`). Unbulleted continuation lines and multi-line indented paragraphs are strictly refused to prevent bloated essay wrapping.
 2. **Numeric Commit Conciseness & Structure Invariants**:
@@ -61,12 +61,9 @@ Every commit message and staged changelog is evaluated mechanically by `.githook
 In `notes` mode, notes are staged prior to committing to prevent concurrent staging collisions or stale misattribution:
 
 1. **Buffer Staging**: The note is saved to `$(git rev-parse --git-path aapp_pending_note).<msg-sha256>`.
-2. **Byte-Faithful Hashing Invariant**: Message hashes are computed from the exact commit object bytes:
-   ```bash
-   git cat-file commit HEAD | sed '1,/^$/d' | sha256sum | awk '{print $1}'
-   ```
-3. **Atomic Attachment & Failure Safety**: `post-commit` attaches the note via `git notes add -f -F` and unlinks the buffer **only on success (`&&`)**. On failure, the buffer is preserved on disk.
-4. **TTL Sweep**: `post-commit` reaps orphaned notes older than `aapp.noteTTL` (default 1440m / 24h) via `find ... -mmin +TTL -exec rm -f {} +`.
+2. **Byte-Faithful Hashing Invariant**: `AAPP::Attribution` and `AAPP::Hooks::PostCommit` hash the exact commit message bytes via `Digest::SHA::sha256_hex`.
+3. **Atomic Attachment & Failure Safety**: `post-commit` attaches the note via `git notes add -f -F` and unlinks the buffer only on success. On failure, the buffer is preserved on disk.
+4. **TTL Sweep**: `post-commit` reaps orphaned note buffers older than `aapp.noteTTL` (default 1440m / 24h) by checking file modification time.
 5. **Amend Durability**: `notes.rewriteRef` (containing both `refs/notes/commits` and `refs/notes/ai`) ensures git copies notes to the new SHA during `git commit --amend` and `git rebase`.
 
 ---
@@ -96,7 +93,7 @@ AAPP provides a general-purpose Git Notes infrastructure decoupled from AI attri
 
 When `aapp ai credits` runs under `lax` or `strict` mode:
 - **Union, never subtraction**: `new roster = existing block ∪ git history trailers`. Names are never removed.
-- **Deterministic ordering**: Sorted with `LC_ALL=C sort -u`.
+- **Deterministic ordering**: Sorted in byte order (`sort` + deduplication).
 - **Byte-identical when unchanged**: Contains no timestamps, durations, or commit counts that dirty git status.
 - **Alias map normalization**: Renames or merges duplicate identities via `git config --add aapp.aiAlias "Claude Code=Claude"`.
 
