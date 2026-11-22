@@ -251,6 +251,9 @@ From the scan of `t/` (§5 Question 4): every test reading the plan template, th
 - [ ] `lib/AAPP/JSON.pm` -> Core JSON parsing is locked.
 - [ ] `.githooks/blast-radius-guard` -> Interceptor mechanics remain untouched.
 
+### Amendments
+- **DEV-1** 2026-11-22 · `lib/AAPP/Runner/Plan/Start.pm` · start on a plan already ⚡ keeps a filled protocol block and an existing scratch file; it fills or writes only what is missing (no refill)
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
