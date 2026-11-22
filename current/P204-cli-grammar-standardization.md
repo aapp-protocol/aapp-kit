@@ -63,6 +63,7 @@ No changes.
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
+* [ ] **Architecture & Codemap (gate):** write the sections after group P-173 merges, on its text (it replaces `## 📂 3. Global Structural Mapping`): the `aapp group` noun, `AAPP::Doc::Group`, `lib/AAPP/Runner/Group.pm` and `lib/AAPP/Runner/Group/<Word>.pm`, the `<!-- AAPP-GROUP-SPEC:END -->` delimiter, `Plan/Join.pm` and `Plan/Leave.pm` gone (P-153); `lib/AAPP/Runner/Amend.pm` and the amend verb, requests returning at a group's `done` (P-205); `## Group Lifecycle: Ownership, Amendments, Done (P-103)` and `#### Plan Groups (P-64)` follow.
 * [x] **Question 1 (Released members):** a member bundled into `release/*/plans/` by a release during the group gets its requests in its file there: they belong to its implementation and are looked up with it. Decided 2026-11-22.
 
 ---
