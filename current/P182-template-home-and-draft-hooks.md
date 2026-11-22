@@ -9,7 +9,7 @@
 * **Base:** `e31d0aac` (feature/agent-lifecycle-checklists)
 * **Worktree:** .workspace/P182 (plan/P182-template-home-and-draft-hooks)
 * **Group:** P-173
-* **Commits:** none
+* **Commits:** `2ded9dff`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
