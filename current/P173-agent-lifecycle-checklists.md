@@ -216,6 +216,7 @@ Every agent, in any project, gets the same standard checks at each phase, so a p
 - **R3** 2026-11-22 · P-182 · `lib/AAPP/Constants.pm` · DEFAULT_TEMPLATE_SYNC is left unused when aapp.templateSync leaves (clean break) — closed · landed `9b7eab13`
 - **R4** 2026-11-22 · P-152 · `lib/AAPP/Runner/Plan/FreezeStart.pm` · P-152: freeze-start dispatches through its own runner; it calls Start::activate (fill, skeleton, rollback) instead of start_in_worktree/in_place — approved (Lorand Veres)
 - **R5** 2026-11-22 · P-152 · `t/core/write-guard.t` · P-152: test_freeze_start_grants_at_once hand-builds P-30 without protocol markers; freeze-start now refuses it; the fixture gains the marker pair — pending
+- **R6** 2026-11-22 · P-152 · `templates/skills/aapp-start/SKILL.md` · P-152: start on a plan already ⚡ In Development changes nothing in the plan; the skill tells the agent to continue development — pending
 
 ### Decisions
 
