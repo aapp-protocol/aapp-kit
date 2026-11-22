@@ -33,7 +33,7 @@
 ---
 
 ## 1. Context & Architectural Goal
-Plan `P-137` is the last member of group `P-111` (*Perl Port Of The Kit*, §3 Members & Order): it runs after every code member, so behaviour does not change under the docs it checks.
+Plan `P-137` is the Wave 4 member of group `P-187` (*Post Port Docs Overhaul*), handling the front-door manuals (`README.md`, `MANUAL.md`, `CHEATSHEET.md`) and agent rules/skills (`.agents/AGENTS.md`, `.agents/skills/`) after `docs/` reference, concept, guide, and recipe pages are verified by the other `P-187` members.
 
 Throughout the Perl port, significant architectural advancements, subsystems, and behavioral corrections were introduced beyond simple language translation:
 1. **Zero Non-Core Dependencies & Pure Perl 5.26+ Runtime**: Zero bash, zero `python3` helpers, zero CPAN modules, built-in deterministic JSON (`AAPP::JSON`), and decorative-only emojis (`AAPP::Text`).
@@ -126,9 +126,6 @@ The docs are made right in four passes, each finished before the next starts:
 - [ ] `README.md` -> Front-door project overview, prerequisites, and quick-start guide.
 - [ ] `MANUAL.md` -> Comprehensive reference manual covering runtime, config, governance, and ledgers.
 - [ ] `CHEATSHEET.md` -> Quick-reference card updated with amendments and governance commands.
-- [ ] `docs/reference/16-group-amendments.md` -> The amendments flow as `aapp plan amend` runs it (F34).
-- [ ] `docs/reference/10-integration-and-rebase.md` -> What `squash` and `ff` do to the recorded commits (F35).
-- [ ] `docs/` -> The other pages of the inventory (Task 0.1).
 - [ ] `.agents/AGENTS.md` -> Rules that name verbs or flows, checked against the contracts.
 - [ ] `.agents/skills/` -> Skill steps checked against the contracts.
 - [x] `README.md` -> R175 (by P-121)
