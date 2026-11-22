@@ -1,4 +1,4 @@
-# 🗺️ Plan P-156: Unified CLI Grammar Standardization & Subsystem Alignment
+# 🗺️ Plan P-156: Argument Order
 * **Created:** 2026-11-12 | **Last Refined:** 2026-11-18
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-156
@@ -195,6 +195,7 @@ The `issue(…)`, `plan(draft|freeze|start|done|abort|restore|amend|review|recor
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-22:** File renamed from P156-cli-grammar-standardization.md to P156-argument-order.md.
 * **2026-11-19:** Aligned with P-153: group joining (`plan join`/`leave`, `draft … group`, `restore … group`) leaves `aapp plan`; `GroupDoc.pm` is `lib/AAPP/Doc/Group.pm`.
 * **2026-11-18:** §2.4 and Phase 5: plans commit subjects name the event that wrote them.
 * **2026-11-12:** Initial blueprint authoring: codified kit-wide unified command grammar (`aapp <noun> <action> <target> [<keyword> <value>]... ["free text"]`), disambiguated `issue abort` from `withdraw`, established `pause hold`, and constructed the comparative command matrix.
