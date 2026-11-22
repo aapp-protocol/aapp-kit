@@ -5,8 +5,9 @@
 * **Changelog:** Added: the sample test gate runs a shorter test command when a plan changed documentation only (`DOCS_PATHS`, `DOCS_TEST_CMD`)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `178b78e1` (develop)
+* **Worktree:** .workspace/P186 (plan/P186-docs-only-test-gate)
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
@@ -126,6 +127,7 @@ Each test is written with its task, together with its contract line in `lib/docs
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-22:** Plan frozen and activated into ⚡ In Development via freeze-start.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-22:** Drafted: an opt-in docs-only command for the sample test gate; this repository runs `doc_links` for docs-only plans.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
