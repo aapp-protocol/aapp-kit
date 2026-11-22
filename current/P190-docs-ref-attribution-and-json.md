@@ -5,8 +5,9 @@
 * **Changelog:** Changed: verify and update docs/reference/05-ai-attribution-and-notes.md and 08-output-json.md against Perl AAPP::Attribution and AAPP::JSON
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `e31d0aac` (feature/post-port-docs-overhaul)
+* **Worktree:** .workspace/P190 (plan/P190-docs-ref-attribution-and-json)
 * **Group:** P-187
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -87,4 +88,5 @@ Wave 1 member of `P-187`. Verifies and updates `docs/reference/05-ai-attribution
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-22:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-11-22:** Plan drafted as Wave 1 member of `P-187`.
