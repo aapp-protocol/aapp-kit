@@ -2,7 +2,7 @@
 * **Created:** 2026-11-22 | **Last Refined:** 2026-11-22
 * **Target Issue / Milestone:** #271
 * **Plan ID:** P-194
-* **Changelog:** Fixed: a restored plan comes back unstarted (`Base: none`, no `Worktree`, `Commits: none`), so its next start makes a plan worktree again (#271)
+* **Changelog:** Fixed: a restored plan's header comes back as a draft's: every field the aborted run wrote is reset or removed, so its next start makes a plan worktree again (#271)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -39,45 +39,57 @@
 
 So after a restore, the next start binds the plan on the development branch in the main checkout, with a header that names a removed worktree and lists commits that may no longer exist. This happened with P-186.
 
-A restored plan is Under Review: it hasn't started. Its header should say so, the same way a freshly drafted one does.
+A restored plan is Under Review: it hasn't started. Its header should say so, the same way a freshly drafted one does. Checking the whole header, not three named fields, also catches two more leftovers: `Reason` (written by abort, never removed) and `Emergency Hotfixes` (the aborted run's hotfixes, which count against `aapp.maxEmergencyHotfixes`).
 
 ---
 
 ## 2. Technical Blueprint
 
-### 2.1 Restore resets the start fields
-`AAPP::Plan::_restore_edits` adds three changes to the header edit it already makes:
-- `Base` → `none` (the drafted value);
-- `Worktree` → removed (a draft has no such line);
-- `Commits` → `none` (the drafted value).
+### 2.1 Every header field is classified, in one place
+Two lists at the top of `AAPP::Plan`, next to the restore code, sort every header field the kit knows:
+- **`@RESTORE_KEEP`:** the plan's intent, kept as it is:
+  `Created`, `Target Issue / Milestone`, `Plan ID`, `Changelog`, `Commit Mode`, `Changelog Mode`, `Also Closes`, `Blocked On`.
+  `Group` is kept too, then set by restore's existing group logic.
+- **`%RESTORE_RESET`:** what a run wrote, mapped to the value a fresh draft has (`undef` removes the line):
+  - `Status` → 🟣 Under Review (rendered, as today);
+  - `Last Refined` → today;
+  - `Base` → `none`;
+  - `Commits` → `none`;
+  - `Worktree`, `Aborted`, `Reason`, `Emergency Hotfixes` → removed.
 
-Each field is changed only when present, as the existing `Status` and `Last Refined` edits are.
+`Blocked On` is kept on purpose. It names open issues, and the start gate checks them again. `Members` and `Feature Branch` belong to group plans, which restore refuses.
 
-### 2.2 The earlier run stays on record
-Before resetting, the edit reads the old values. When `Commits` held hashes, the restore's change log line names them:
+### 2.2 Restore walks the whole header
+`_restore_edits` goes through every field in the restored plan's header:
+- a field in `%RESTORE_RESET` gets its draft value, or its line removed;
+- a field in `@RESTORE_KEEP` stays;
+- **a field in neither list stays,** and the restore prints one notice naming it:
+  `[ NOTICE ] [Restore] Header field '<name>' is not one the kit knows; kept as it is.`
+  An adopter's own field survives. A lifecycle field added later without being classified shows up the first time a plan is restored.
+
+### 2.3 The earlier run stays on record
+Before resetting, the edit reads `Commits`. When it held hashes, the restore's change log line names them:
 `Plan restored: <reason>; earlier commits: <hashes>`.
+After `abort keep-branch`, those commits are still on the kept branch, and the history says so.
 
-The plan's history then keeps what the aborted run did. That matters after `abort keep-branch`, where those commits are still on the kept branch.
+### 2.4 After `abort keep-branch`
+The next start with a plan worktree finds the default branch name taken and refuses, naming it (`wt_prepare`, unchanged). The developer deletes the branch, or names another with `start <id> worktree <path> branch <name>`. This plan only stops the silent in-place start.
 
-### 2.3 After `abort keep-branch`
-The kept branch still exists. The next start with a plan worktree builds the default branch name, finds it taken, and refuses, naming the branch (`wt_prepare`, unchanged). The developer then deletes the branch, or names another one with `start <id> worktree <path> branch <name>`.
-
-This is the existing refusal, not new behaviour. The plan only stops the silent in-place start.
-
-### 2.4 Not in this plan
-- `start`'s "started before" rule stays as it is: it is right for a plan that really was started and paused, blocked or resumed.
-- `abort` keeps writing what it writes; the archived copy in `aborted/` still shows the run as it was.
+### 2.5 Not in this plan
+- `start`'s "started before" rule stays: it is right for a plan that really was started and paused, blocked or resumed.
+- `abort` keeps writing what it writes; the copy in `aborted/` still shows the run as it was.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
-- **Fallback Inventory**: `None (Clean Break)`
+- **Fallback Inventory**: `None (Clean Break)`. Keeping an unknown field is not a fallback; it is the adopter's own data, named in a notice.
 
 ### 🧪 Test inventory
 | Test | Kind | Proves |
 | :--- | :--- | :--- |
-| `t/verb/plan_restore.t::test_restore_resets_start_fields` | new | with `aapp.planWorktrees on`, a plan started (worktree made), aborted and restored comes back with `Base: none`, no `Worktree` line and `Commits: none`; a later `freeze-start` makes `.workspace/P<n>` again and records it in `Worktree` |
+| `t/verb/plan_restore.t::test_restore_resets_start_fields` | new | with `aapp.planWorktrees on`, a plan started (worktree made), aborted and restored has `Status` Under Review, `Base: none`, `Commits: none`, and no `Worktree`, `Aborted` or `Reason` line; a later `freeze-start` makes `.workspace/P<n>` again and records it |
+| `t/verb/plan_restore.t::test_restore_walks_the_whole_header` | new | an aborted plan given `Emergency Hotfixes`, `Blocked On`, `Also Closes` and a custom `Owner` field comes back with `Emergency Hotfixes` removed, `Blocked On` and `Also Closes` kept, `Owner` kept and named in a notice |
 | `t/verb/plan_restore.t::test_restore_names_earlier_commits` | new | a restored plan whose aborted run recorded commits names them in the restore's change log line |
-| `t/verb/plan_restore.t` (existing four) | kept | they draft and abort without starting, so `Base` and `Commits` are already `none` and no `Worktree` line exists; their assertions don't read those fields |
+| `t/verb/plan_restore.t` (existing four) | kept | they draft and abort without starting; the fields they assert (`Status`, `Aborted`, the change log line, `Group`) keep the values they assert |
 
 ---
 
@@ -85,13 +97,14 @@ This is the existing refusal, not new behaviour. The plan only stops the silent 
 Each test is written with its task, together with its contract line in `lib/docs/verbs/plan.md`.
 
 ### Phase 1: Restore
-- [ ] Task 1.1: In `_restore_edits`, read `Commits` before the edit; reset `Base`, remove `Worktree`, reset `Commits` (§2.1).
-  **Tests:** `test_restore_resets_start_fields`.
-- [ ] Task 1.2: Name the earlier commits in the change log line when there were any (§2.2).
+- [ ] Task 1.1: Add `@RESTORE_KEEP` and `%RESTORE_RESET` at the top of `AAPP::Plan` (§2.1).
+- [ ] Task 1.2: `_restore_edits` walks the header: reset, keep, or keep with a notice (§2.2).
+  **Tests:** `test_restore_resets_start_fields`, `test_restore_walks_the_whole_header`.
+- [ ] Task 1.3: Name the earlier commits in the change log line when there were any (§2.3).
   **Tests:** `test_restore_names_earlier_commits`.
 
 ### Phase 2: Contract and verification
-- [ ] Task 2.1: `lib/docs/verbs/plan.md`, the `restore` effect: add the reset fields and the change log wording.
+- [ ] Task 2.1: `lib/docs/verbs/plan.md`, the `restore` effect: the header comes back as a draft's (the fields reset and removed, the fields kept, the notice for an unknown field) and the change log wording.
 - [ ] Task 2.2: Run `./aapp test strict quiet`; all green.
 - [ ] Task 2.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
@@ -103,9 +116,9 @@ Each test is written with its task, together with its contract line in `lib/docs
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `lib/AAPP/Plan.pm` -> `_restore_edits`.
-- [ ] `lib/docs/verbs/plan.md` -> the `restore` effect and two contract lines.
-- [ ] `t/verb/plan_restore.t` -> two tests.
+- [ ] `lib/AAPP/Plan.pm` -> the two field lists and `_restore_edits`.
+- [ ] `lib/docs/verbs/plan.md` -> the `restore` effect and three contract lines.
+- [ ] `t/verb/plan_restore.t` -> three tests.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Runner/Plan/Start.pm` -> the "started before" rule stays.
@@ -121,6 +134,7 @@ Each test is written with its task, together with its contract line in `lib/docs
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
 * **2026-11-22:** Drafted from #271: restore resets Base, Worktree and Commits, and names earlier commits in its change log line.
+* **2026-11-22:** Restore walks the whole header against two field lists (kept, reset); an unknown field is kept and named. Also clears `Reason` and `Emergency Hotfixes`.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
