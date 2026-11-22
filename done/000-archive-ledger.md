@@ -62,3 +62,4 @@
 | 2026-11-22 | `P-193` | [`P193-docs-ref-ids-and-platform.md`](P193-docs-ref-ids-and-platform.md) | none | `25c59852` | Docs Ref Ids And Platform |
 | 2026-11-22 | `P-182` | [`P182-template-home-and-draft-hooks.md`](P182-template-home-and-draft-hooks.md) | None | `9b7eab13` | Template Home And Draft Hooks |
 | 2026-11-22 | `P-152` | [`P152-execution-invariants-template-lifecycle.md`](P152-execution-invariants-template-lifecycle.md) | none | `82ec6c37` | Execution Invariants Template Lifecycle |
+| 2026-11-22 | `P-174` | [`P174-refine-compliance-checklist.md`](P174-refine-compliance-checklist.md) | none | `0e259d91` | Refine Compliance Checklist |

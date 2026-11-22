@@ -5,11 +5,11 @@
 * **Changelog:** Added: a refine checklist, written once into a plan's scratch file at draft; the digest, review and freeze skills read it through
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `82ec6c37` (feature/agent-lifecycle-checklists)
 * **Worktree:** .workspace/P174 (plan/P174-refine-compliance-checklist)
 * **Group:** P-173
-* **Commits:** `2f073d58`, `3eaba52e`, `a908bf98`
+* **Commits:** `0e259d91`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
@@ -131,6 +131,9 @@ The scratch file (path from P-152's accessor in `AAPP::Paths`; local, git-ignore
 - [ ] `templates/skills/aapp-review/SKILL.md` -> Work through the scratch file in Step 2 design review.
 - [ ] `templates/skills/aapp-freeze/SKILL.md` -> Work through the scratch file before freeze.
 - [x] `templates/skills/aapp-digest/SKILL.md` -> R2 (by P-182)
+- [x] `lib/AAPP/Runner/Offline.pm` -> R11 (by P-174)
+- [x] `t/verb/offline.t` -> R12 (by P-174)
+- [x] `lib/docs/verbs/offline.md` -> R13 (by P-174)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `templates/documents/plan-template.md` -> Owned by `P-152`.
@@ -139,6 +142,9 @@ The scratch file (path from P-152's accessor in `AAPP::Paths`; local, git-ignore
 - R2 2026-11-22 · `templates/skills/aapp-digest/SKILL.md` · names templates/plan-template.md, moved to templates/documents/plan-template.md (by P-182, landed `9b7eab13`)
 - **DEV-1** 2026-11-22 · `lib/AAPP/Runner/Plan/Draft.pm` · an offline draft writes no refine checklist (its id is temporary); offline sync writes it under the real id
 - **DEV-2** 2026-11-22 · `lib/AAPP/Runner/Plan/Commit.pm` · the refine checklist is written once (draft, offline sync, or plan commit when missing) and never rewritten: a plain list, dated notes as leads; start replaces it; no design-section reader (Task 1.3 reverted)
+- R11 2026-11-22 · `lib/AAPP/Runner/Offline.pm` · P-174: offline sync writes the refine checklist for a published draft under its real id (an offline draft's id is temporary) (by P-174, landed `0e259d91`)
+- R12 2026-11-22 · `t/verb/offline.t` · P-174: offline sync's test that a published draft gets its refine checklist (by P-174, landed `0e259d91`)
+- R13 2026-11-22 · `lib/docs/verbs/offline.md` · P-174: offline sync's behaviour and test lines for the refine checklist (by P-174, landed `0e259d91`)
 
 ---
 
@@ -148,6 +154,7 @@ The scratch file (path from P-152's accessor in `AAPP::Paths`; local, git-ignore
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-22:** Plan implementation completed and archived to done/.
 * **2026-11-22:** Plan activated into ⚡ In Development via start.
 * **2026-11-22:** Plan activated into ⚡ In Development via start.
 * **2026-11-22:** Plan locked and frozen into 🔷 Frozen via freeze.
