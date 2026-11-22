@@ -9,7 +9,7 @@
 * **Base:** `e31d0aac` (feature/post-port-docs-overhaul)
 * **Worktree:** .workspace/P190 (plan/P190-docs-ref-attribution-and-json)
 * **Group:** P-187
-* **Commits:** none
+* **Commits:** `d5b3092b`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -57,16 +57,16 @@ Wave 1 member of `P-187`. Verifies and updates `docs/reference/05-ai-attribution
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Check Against Code & Contracts
-- [ ] Task 1.1: Audit `docs/reference/05-ai-attribution-and-notes.md` against `AAPP::Attribution`, `AAPP::Runner::{Ai,Note,Commit}`, and `lib/docs/core/{ai_attribution,notes}.md`.
-- [ ] Task 1.2: Audit every JSON schema in `docs/reference/08-output-json.md` against `AAPP::JSON` callers and `lib/docs/core/output_json.md`.
+- [x] Task 1.1: Audit `docs/reference/05-ai-attribution-and-notes.md` against `AAPP::Attribution`, `AAPP::Runner::{Ai,Note,Commit}`, and `lib/docs/core/{ai_attribution,notes}.md`.
+- [x] Task 1.2: Audit every JSON schema in `docs/reference/08-output-json.md` against `AAPP::JSON` callers and `lib/docs/core/output_json.md`.
 
 ### Phase 2: Update Documentation
-- [ ] Task 2.1: Update `docs/reference/05-ai-attribution-and-notes.md` with verified behavior and zero legacy references.
-- [ ] Task 2.2: Update `docs/reference/08-output-json.md` with verified schemas and zero legacy references.
+- [x] Task 2.1: Update `docs/reference/05-ai-attribution-and-notes.md` with verified behavior and zero legacy references.
+- [x] Task 2.2: Update `docs/reference/08-output-json.md` with verified schemas and zero legacy references.
 
 ### Phase 3: Verification
-- [ ] Task 3.1: Verify zero broken relative links, zero machine paths, and zero stale `.sh`/`python3` references.
-- [ ] Task 3.2: Log any out-of-bounds code or `lib/docs/` discrepancies via `aapp issue log`.
+- [x] Task 3.1: Verify zero broken relative links, zero machine paths, and zero stale `.sh`/`python3` references.
+- [x] Task 3.2: Log any out-of-bounds code or `lib/docs/` discrepancies via `aapp issue log`.
 
 ---
 
