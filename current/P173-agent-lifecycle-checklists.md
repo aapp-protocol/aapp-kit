@@ -184,7 +184,7 @@ Every agent, in any project, gets the same standard checks at each phase, so a p
 * **`templates/documents/`, `templates/checklists/`, `templates/seeds/`:** the template home: plan, group and RFC templates; the refine checklist, the execution invariants and the execution skeleton; the starters `aapp init` copies once (ledgers, `PROJECT.MD`, `CODEMAP.md`, `ARCHITECTURE.md`, `CHANGELOG.md`, `adoption.md`) and the managed documents (`AGENTS.md`, `pickup.md`, `release_checklist.md`). Hook engines, `skills/` and `claude/` stay at the top of `templates/`.
 * **`AAPP::Paths::template_path($relative)`:** the one template resolver: `$AAPP_TEMPLATES`, else the installed kit's `templates/`; a missing template refuses naming the path and `aapp install`.
 * **`AAPP::Paths::scratch_path($plan_id)`:** the scratch file's path, `.plans/scratch/<plan-id>.md`, for every caller (draft, plan commit, start, done, abort).
-* **`AAPP::Doc::Plan::protocol_fill($template_text)` / `protocol_empty()`:** the only writers between a plan's protocol markers: one marker pair or a refusal naming the fault; the template's inner lines with their version line; idempotent.
+* **`AAPP::Doc::Plan::protocol_fill($template_text)` / `protocol_empty()`:** the only writers between a plan's protocol markers: one marker pair or a refusal naming the fault; the template's inner lines with their version line. `protocol_filled()` says whether the one marker pair holds lines (a restart keeps a filled block).
 * **`AAPP::Runner::Plan::Draft`:** commits through `AAPP::Plan::edit_commit` (kind `draft`, `args` as given, `files` as committed, `r_num`/`why` of a strict-mode join) and writes the refine checklist into the scratch file.
 * **`AAPP::Runner::Plan::Commit`:** the sections a plan commit changed (one function, shared with `locked_change`); after a refine round on a plan not yet started, the refine checklist rewritten into the scratch file.
 * **`AAPP::Plan::edit_event`:** the refine payload, one shape for every kind: `plan_id`, `kind`, `args`, `files`, `r_num`, `why`, and `commit` for `post-refine`.
@@ -220,7 +220,7 @@ Every agent, in any project, gets the same standard checks at each phase, so a p
 - **R7** 2026-11-22 · P-174 · § ## Architecture & Codemap · P-174: group plans keep the refine checklist until done; the protocol lines follow P-152 as landed (restart keeps a filled block, abort empties it); CODEMAP lists protocol_filled — closed · withdrawn: the lock needs each changed section by its heading; split into three requests
 - **R8** 2026-11-22 · P-174 · § Agent Lifecycle Checklists: Templates, Invariants & the Scratch File (P-173) · P-174: group checklist kept; protocol lines as P-152 landed; protocol_filled listed — applied
 - **R9** 2026-11-22 · P-174 · § 🧱 Core State, Config, Paths, Text & JSON (`lib/AAPP/`) · P-174: group checklist kept; protocol lines as P-152 landed; protocol_filled listed — applied
-- **R10** 2026-11-22 · P-174 · § 6. Templates, Checklists & the Scratch File (P-173) · P-174: group checklist kept; protocol lines as P-152 landed; protocol_filled listed — approved (Lorand Veres)
+- **R10** 2026-11-22 · P-174 · § 6. Templates, Checklists & the Scratch File (P-173) · P-174: group checklist kept; protocol lines as P-152 landed; protocol_filled listed — applied
 - **R11** 2026-11-22 · P-174 · `lib/AAPP/Runner/Offline.pm` · P-174: offline sync writes the refine checklist for a published draft under its real id (an offline draft's id is temporary) — committed
 - **R12** 2026-11-22 · P-174 · `t/verb/offline.t` · P-174: offline sync's test that a published draft gets its refine checklist — committed
 - **R13** 2026-11-22 · P-174 · `lib/docs/verbs/offline.md` · P-174: offline sync's behaviour and test lines for the refine checklist — committed
@@ -228,6 +228,7 @@ Every agent, in any project, gets the same standard checks at each phase, so a p
 ### Decisions
 - **D1** 2026-11-22 · § Agent Lifecycle Checklists: Templates, Invariants & the Scratch File (P-173) · R8 · group checklist kept; protocol block as P-152 landed
 - **D2** 2026-11-22 · § 🧱 Core State, Config, Paths, Text & JSON (`lib/AAPP/`) · R9 · Doc/Plan.pm lists protocol_filled
+- **D3** 2026-11-22 · § 6. Templates, Checklists & the Scratch File (P-173) · R10 · protocol_filled entry; no idempotency claim
 
 ---
 
