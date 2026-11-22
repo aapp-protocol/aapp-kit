@@ -28,7 +28,10 @@ Bring every user-facing document (`docs/reference/`, `docs/concepts/`, `docs/gui
 - **Clean break from bash:** Document only the Perl 5.26+ runtime, noun-first CLI (`aapp plan`, `aapp issue`, `aapp pickup`, `aapp review`), `AAPP::JSON`, `AAPP::Text`, `AAPP::Config`, and `.git/aapp.log`. Remove all `.sh`, `bash`, `python3`, `aapp refine`, `state_matrix.md`, and `aapp matrix` references.
 - **Code & contract boundary:** `lib/AAPP/` and `lib/docs/` are out of bounds for doc members. If code disagrees with `lib/docs/`, log an issue (`aapp issue log`) rather than documenting broken behavior; if a `lib/docs/` contract disagrees with right code, log an issue so the contract is fixed separately.
 - **Port findings:** Each member checks `.plans/pickup/perl-port-findings.md` for `docs` rows in its files (e.g., F34 in `16-group-amendments.md`, F35 in `10-integration-and-rebase.md`).
-- **Pending code plans coordination:** `P-153` (`aapp group`), `P-156` (CLI grammar), `P-109` (lifecycle events), `P-165` (`plan status`), `P-175` (group docs), `P-183` (githooks gate), `P-148` (`requireGpgSigning`), `P-166` (ledgers), and `P-173` (checklists) are still `🟣 Under Review`. Wave 1 members cover stable core mechanics; Wave 2 and Wave 4 members touching active CLI/events/skills either sequence after those plans or note follow-up deltas.
+- **Pending code plans coordination:**
+  - **Do not wait for `P-109`** (lifecycle event coverage): Wave 2 (`P-197`) documents current shipped events now.
+  - **Wait for `P-153` (`aapp group`) and `P-156` (CLI grammar):** `P-196` (`02-cli-commands-and-verbs.md`) and `P-199` (`14-agent-skills-and-slash-commands.md`) wait for `P-153` and `P-156` so command names and grammar are not written twice.
+  - **Wait for `P-173` (`🔷 Frozen`, Agent Lifecycle Checklists):** `P-173` (`P-182`, `P-152`, `P-174`) moves templates to `templates/{documents,checklists,seeds}/`, injects/empties `execution-invariants.md` at `start`/`done`, adds `.plans/scratch/<plan-id>.md`, fires `on-refine` with kind `draft`, and updates `aapp-{digest,review,freeze,start}` skills. Sequence `P-195` (`01`), `P-197` (`04`), `P-199` (`14`), and `P-137` after `P-173` (or wait on `P-192` `11-document-governance.md` if `P-173` is imminent).
 - **Portability & links:** Use repository-relative links only; zero `file:///` URIs or absolute machine paths.
 - **New-verb & new-word coverage sweep:** Every verb in `lib/verbs.tsv` and every subcommand/word under `lib/AAPP/Runner/` (especially newly ported verbs/words with no prior docs: `aapp review`, `aapp help`, `aapp test`, `aapp offline`, `aapp pause status|resume`, `aapp plan amend|restore|rebase|queue|commit|rename|block|unblock|closes|join|leave`, `aapp issue commit|branch|note`, `aapp pickup commit`) must be verified as documented in `P-196` (`02-cli-commands-and-verbs.md`) and `P-137` (`MANUAL.md`, `CHEATSHEET.md`).
 
@@ -49,7 +52,7 @@ Bring every user-facing document (`docs/reference/`, `docs/concepts/`, `docs/gui
 14. **P-203** (`P203-docs-recipes-workflows-troubleshooting.md`): `docs/recipes/workflows/*.md`, `docs/recipes/troubleshooting/*.md` (Wave 3).
 15. **P-137** (`P137-perl-port-documentation-and-manuals.md`): `README.md`, `MANUAL.md`, `CHEATSHEET.md`, `.agents/AGENTS.md`, `.agents/skills/` (Wave 4).
 
-**Order:** Wave 1 (`P-189`–`P-193`) runs in parallel first. Wave 2 (`P-195`–`P-199`) runs in parallel after or alongside Wave 1 (coordinating `P-196`/`P-197`/`P-198`/`P-199` with `P-153`, `P-156`, `P-109`, `P-175`, `P-173`). Wave 3 (`P-200`–`P-203`) runs in parallel after Wave 1–2 `docs/reference/` specs are verified. Wave 4 (`P-137`) runs last after Waves 1–3.
+**Order:** Wave 1 (`P-189`, `P-190`, `P-191`, `P-193`, and `P-192` if not waiting on `P-173`) runs in parallel first. In Wave 2: `P-198` (`16-group-amendments.md`) can run after `P-175` or now; `P-197` (`04/06/09`) does not wait for `P-109` (coordinate `on-refine` `draft` with `P-173`); `P-195` (`01/07`) waits for `P-173`; `P-196` (`02`) waits for `P-153` and `P-156`; `P-199` (`14`) waits for `P-153`, `P-156`, and `P-173`. Wave 3 (`P-200`–`P-203`) runs in parallel after Wave 1–2 `docs/reference/` specs are verified. Wave 4 (`P-137`) runs last after Waves 1–3.
 
 ## Architecture & Codemap
 *Every changed section of `ARCHITECTURE.md` and `.agents/CODEMAP.md`, written out whole in a ```` fence, under the exact heading it has (or will have) in the file. Members do not edit these files; read the sections here as the target architecture. At the group's `done` a section replaces the file's section with the same heading, or is added at the end. `aapp plan commit` records a base line above each fence: `done` refuses a section the file changed meanwhile. Write `No changes.` under a file that keeps its content.*
@@ -73,7 +76,7 @@ No changes.
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Question 1:** Should Wave 2 members with pending CLI/event overlap (`02-cli-commands-and-verbs.md`, `04/06/09`, `14-agent-skills-and-slash-commands.md`) wait for `P-153`/`P-156`/`P-109` to land, or verify against current `lib/AAPP/` now and update via amendment later?
+*(None — design is fully specified)*
 
 ---
 
