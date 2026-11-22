@@ -116,7 +116,7 @@ Each test is written with its task, together with its contract line in `lib/docs
 - [ ] `CHEATSHEET.md` -> Test gate row.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `lib/` -> no kit code changes; the gate is an adopter-side script.
+- [ ] `lib/AAPP/` -> no kit code changes; the gate is an adopter-side script.
 - [ ] `t/actions/E6.pm` -> unchanged; the feature is off by default.
 
 ---
