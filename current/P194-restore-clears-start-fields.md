@@ -98,16 +98,16 @@ The next start with a plan worktree finds the default branch name taken and refu
 Each test is written with its task, together with its contract line in `lib/docs/verbs/plan.md`.
 
 ### Phase 1: Restore
-- [ ] Task 1.1: Add `@RESTORE_KEEP` and `%RESTORE_RESET` at the top of `AAPP::Plan` (§2.1).
-- [ ] Task 1.2: `_restore_edits` walks the header: reset, keep, or keep with a notice (§2.2).
+- [x] Task 1.1: Add `@RESTORE_KEEP` and `%RESTORE_RESET` at the top of `AAPP::Plan` (§2.1).
+- [x] Task 1.2: `_restore_edits` walks the header: reset, keep, or keep with a notice (§2.2).
   **Tests:** `test_restore_resets_start_fields`, `test_restore_walks_the_whole_header`.
-- [ ] Task 1.3: Name the earlier commits in the change log line when there were any (§2.3).
+- [x] Task 1.3: Name the earlier commits in the change log line when there were any (§2.3).
   **Tests:** `test_restore_names_earlier_commits`.
 
 ### Phase 2: Contract and verification
-- [ ] Task 2.1: `lib/docs/verbs/plan.md`, the `restore` effect: the header comes back as a draft's (the fields reset and removed, the fields kept, the notice for an unknown field) and the change log wording.
-- [ ] Task 2.2: Run `./aapp test strict quiet`; all green.
-- [ ] Task 2.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 2.1: `lib/docs/verbs/plan.md`, the `restore` effect: the header comes back as a draft's (the fields reset and removed, the fields kept, the notice for an unknown field) and the change log wording.
+- [x] Task 2.2: Run `./aapp test strict quiet`; all green.
+- [x] Task 2.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
