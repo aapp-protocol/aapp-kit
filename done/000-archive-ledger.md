@@ -51,3 +51,4 @@
 | 2026-11-21 | `P-184` | [`P184-close-fixes-in-kit-worktrees.md`](P184-close-fixes-in-kit-worktrees.md) | #268 | `9fbf6b72` | Close Fixes In Kit Worktrees |
 | 2026-11-21 | `P-179` | [`P179-done-landing-words.md`](P179-done-landing-words.md) | #245 | `5031500b` | Done Landing Words |
 | 2026-11-22 | `P-180` | [`P180-plan-documents-write-lock.md`](P180-plan-documents-write-lock.md) | None | `06f0ba93` | Plan Documents Write Lock |
+| 2026-11-22 | `P-185` | [`P185-refine-to-freeze-recipe.md`](P185-refine-to-freeze-recipe.md) | none | `178b78e1` | Refine To Freeze Recipe |
