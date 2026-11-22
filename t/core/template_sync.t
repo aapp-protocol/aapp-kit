@@ -221,6 +221,29 @@ sub test_status_reports_drift
     return 1;
 }
 
+sub test_templates_have_no_comments
+{
+    my ($self) = @_;
+    my $allowed = sub {
+        my ( $file, $line ) = @_;
+        return 1 if $line =~ /^<!-- AAPP-PROTOCOL:START v\S+ -->$/ || $line eq '<!-- AAPP-PROTOCOL:END -->';
+        return 1 if $file =~ m{/group-template\.md\z} && $line =~ /^<!-- AAPP-PROTOCOL v\S+ -->$/;
+        return 0;
+    };
+    my @files = ( glob("$self->{kit}/templates/documents/*.md"), glob("$self->{kit}/templates/checklists/*.md") );
+    $self->true_or_die( scalar(@files) >= 5, 'the document and checklist templates are found', "@files" );
+    my @bad;
+    foreach my $file (@files) {
+        my @lines = split( /\n/, text($file) );
+        foreach my $i ( 0 .. $#lines ) {
+            next if index( $lines[$i], '<!--' ) < 0 || $allowed->( $file, $lines[$i] );
+            push @bad, ( $file =~ s{.*/templates/}{}r ) . ':' . ( $i + 1 ) . ": $lines[$i]";
+        }
+    }
+    $self->eq_or_die( join( "\n", @bad ), '', 'no HTML comment but the protocol markers and the group template\'s version line' );
+    return 1;
+}
+
 sub test_start_skill_text
 {
     my ($self) = @_;

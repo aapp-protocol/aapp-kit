@@ -223,6 +223,93 @@ sub test_order_check_rules
     return 1;
 }
 
+# The invariants template of the protocol tests: its own version, two inner lines.
+our $INVARIANTS = "<!-- AAPP-PROTOCOL:START v1.2.3 -->\n> ### Invariants\n> 1. One rule.\n<!-- AAPP-PROTOCOL:END -->\n";
+
+# Usage     : my $text = filled($text)
+# Purpose   : A fixture text after protocol_fill with $INVARIANTS (dies on a fault).
+# Returns   : The text.
+sub filled
+{
+    my ($text) = @_;
+    my $doc    = plan_doc($text);
+    my @faults = $doc->protocol_fill($INVARIANTS);
+    die "fill refused: @faults\n" if @faults;
+    return $doc->text();
+}
+
+# Usage     : my $block = block_of($text)
+# Purpose   : The lines from the protocol start marker to its end marker, both included.
+# Returns   : The block's text.
+sub block_of { my ($text) = @_; return $text =~ /(<!-- AAPP-PROTOCOL:START.*?<!-- AAPP-PROTOCOL:END -->\n)/s ? $1 : ''; }
+
+sub test_protocol_fill_replaces_exactly
+{
+    my ($self) = @_;
+    my $after = filled($PLAN);
+    $self->eq_or_die( block_of($after), "<!-- AAPP-PROTOCOL:START v0.9.0 -->\n<!-- AAPP-INVARIANTS v1.2.3 -->\n> ### Invariants\n> 1. One rule.\n<!-- AAPP-PROTOCOL:END -->\n",
+        'the lines between the template\'s markers replace the plan\'s, the plan\'s markers kept' );
+    $self->eq_or_die( scalar( () = $after =~ /AAPP-PROTOCOL:START/g ), 1, 'one start marker after the fill' );
+    $self->eq_or_die( scalar( () = $after =~ /AAPP-PROTOCOL:END/g ),   1, 'one end marker after the fill' );
+    $self->true_or_die( index( $after, '> invariants' ) < 0, 'the old block content is gone' );
+    my $outside = sub { my ($t) = @_; $t =~ s/<!-- AAPP-PROTOCOL:START.*?<!-- AAPP-PROTOCOL:END -->\n//s; return $t };
+    $self->eq_or_die( $outside->($after), $outside->($PLAN), 'nothing outside the block changes' );
+    return 1;
+}
+
+sub test_protocol_fill_writes_version_line
+{
+    my ($self) = @_;
+    my @lines = split( /\n/, block_of( filled($PLAN) ) );
+    $self->eq_or_die( $lines[1], '<!-- AAPP-INVARIANTS v1.2.3 -->', 'the first injected line names the template marker\'s version' );
+    $self->eq_or_die( $lines[0], '<!-- AAPP-PROTOCOL:START v0.9.0 -->', 'the plan\'s own marker keeps its version' );
+    return 1;
+}
+
+sub test_protocol_fill_is_idempotent
+{
+    my ($self) = @_;
+    my $once = filled($PLAN);
+    $self->eq_or_die( filled($once), $once, 'a second fill gives a byte-identical plan' );
+    return 1;
+}
+
+sub test_protocol_refuses_missing_duplicate_or_misordered_markers
+{
+    my ($self) = @_;
+    my $start = "<!-- AAPP-PROTOCOL:START v0.9.0 -->\n";
+    my $end   = "<!-- AAPP-PROTOCOL:END -->\n";
+    my %case  = (
+        'no protocol start marker'                      => $PLAN =~ s/\Q$start\E//r,
+        'no protocol end marker'                        => $PLAN =~ s/\Q$end\E//r,
+        '2 protocol start markers'                      => $PLAN =~ s/\Q$end\E/$end$start> again\n$end/r,
+        '2 protocol end markers'                        => $PLAN =~ s/\Q$end\E/$end$end/r,
+        'protocol end marker before its start marker'   => $PLAN =~ s/\Q$start\E> invariants\n\Q$end\E/$end> invariants\n$start/r,
+    );
+    foreach my $fault ( sort keys %case ) {
+        my $doc    = plan_doc( $case{$fault} );
+        my $before = $doc->text();
+        my @fill   = $doc->protocol_fill($INVARIANTS);
+        my @empty  = plan_doc( $case{$fault} )->protocol_empty();
+        $self->true_or_die( ( grep { index( $_, $fault ) >= 0 } @fill ),  "fill names: $fault",  "@fill" );
+        $self->true_or_die( ( grep { index( $_, $fault ) >= 0 } @empty ), "empty names: $fault", "@empty" );
+        $self->eq_or_die( $doc->text(), $before, "the plan is unchanged: $fault" );
+    }
+    my @tpl = plan_doc($PLAN)->protocol_fill("> no markers\n");
+    $self->true_or_die( ( grep { index( $_, 'the template has no protocol start marker' ) >= 0 } @tpl ), 'a template without markers is refused', "@tpl" );
+    return 1;
+}
+
+sub test_protocol_empty_keeps_markers
+{
+    my ($self) = @_;
+    my $doc = plan_doc( filled($PLAN) );
+    my @faults = $doc->protocol_empty();
+    $self->eq_or_die( "@faults", '', 'emptied without a fault' );
+    $self->eq_or_die( block_of( $doc->text() ), "<!-- AAPP-PROTOCOL:START v0.9.0 -->\n<!-- AAPP-PROTOCOL:END -->\n", 'the two markers stay with nothing between' );
+    return 1;
+}
+
 sub test_line_kinds_round_trip
 {
     my ($self) = @_;

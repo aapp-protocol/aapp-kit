@@ -431,10 +431,10 @@ sub _plans_phase
         write_file( '.plans/.gitignore', join( "\n",
                 '# AAPP .plans Worktree Git Ignore', '# Air-gapped local reference store (transcripts, chat dumps, private notes)',
                 'pickup/*', '!pickup/.gitkeep', '!pickup/.gitignore', '', '# Local worktree hook dispatcher symlink', '.githooks', '',
-                '# Adoption checklist (local setup guide)', 'adoption.md' ) . "\n" );
+                '# Adoption checklist (local setup guide)', 'adoption.md', '', '# Per-plan scratch files (local working notes)', 'scratch/' ) . "\n" );
     } else {
         _ensure_ignore_lines( '.plans/.gitignore', [ 'Local worktree hook dispatcher symlink', '.githooks' ],
-            [ 'Adoption checklist (local setup guide)', 'adoption.md' ] );
+            [ 'Adoption checklist (local setup guide)', 'adoption.md' ], [ 'Per-plan scratch files (local working notes)', 'scratch/' ] );
     }
     if ( -f '.plans/ISSUES.md' && ( read_file('.plans/ISSUES.md') // '' ) !~ /\|[ \t]*(?:#|Issue ID)[ \t]*\|/ ) {
         print "ℹ️  Found existing custom .plans/ISSUES.md. Leaving untouched.\n   To adapt to the AAPP Flat Issue Ledger schema, see MANUAL.md and templates/seeds/issues.md.\n";

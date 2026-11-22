@@ -47,6 +47,7 @@ sub seed_plan
             Commits => $opt{commits} // 'none',
             @{ $opt{fields} // [] },
         ],
+        ( $opt{is_group} ? () : [ '<!-- AAPP-PROTOCOL:START v0.9.0 -->', '<!-- AAPP-PROTOCOL:END -->' ] ),
         [ 'Technical Blueprint', 'Demo.' ],
         [ 'Blast Radius', @radius ],
         ( $opt{requests} ? [ '## 📋 Amendments Ledger', '### Scope Requests', map { request($_) } @{ $opt{requests} } ] : () ),

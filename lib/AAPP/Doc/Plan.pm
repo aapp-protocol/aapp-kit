@@ -396,6 +396,76 @@ sub protocol_version
     return $rest eq '' ? undef : $rest;
 }
 
+# Usage     : my ($start, $end, @faults) = marker_pair(\@lines, $what)
+# Purpose   : The one protocol marker pair of a list of lines: exactly one start marker and one end
+#             marker, the start before the end. $what names the list in a fault ('the plan', 'the template').
+# Returns   : (start index, end index) when sound; else (undef, undef, fault texts).
+sub marker_pair
+{
+    my ( $lines, $what ) = @_;
+    my @starts = grep { index( AAPP::Doc::bare( $lines->[$_] ), $PROTOCOL_START ) == 0 } 0 .. $#{$lines};
+    my @ends   = grep { AAPP::Doc::bare( $lines->[$_] ) eq $PROTOCOL_END } 0 .. $#{$lines};
+    my @faults;
+    push @faults, "$what has no protocol start marker ($PROTOCOL_START … -->)" if !@starts;
+    push @faults, "$what has no protocol end marker ($PROTOCOL_END)"           if !@ends;
+    push @faults, "$what has " . scalar(@starts) . ' protocol start markers; keep one' if @starts > 1;
+    push @faults, "$what has " . scalar(@ends) . ' protocol end markers; keep one'     if @ends > 1;
+    if ( !@faults && $starts[0] > $ends[0] ) {
+        push @faults, "$what has its protocol end marker before its start marker";
+    }
+    return @faults ? ( undef, undef, @faults ) : ( $starts[0], $ends[0] );
+}
+
+# Usage     : my @faults = $doc->protocol_fill($template_text)
+# Purpose   : The one writer filling the protocol block: everything between the plan's markers becomes
+#             the lines between the template's markers, headed by '<!-- AAPP-INVARIANTS <version> -->'
+#             from the template's start marker; the plan's markers stay as they are. Both must hold
+#             exactly one marker pair. Filling a filled block gives the same plan.
+# Returns   : The faults (nothing changed); an empty list when filled.
+sub protocol_fill
+{
+    my ( $self, $template ) = @_;
+    my ($entry) = grep { ref($_) && $_->{kind} eq 'protocol' } @{ $self->{blocks}[0] };
+    my ( $ps, $pe, @faults ) = marker_pair( $entry ? $entry->{lines} : [], 'the plan' );
+    my @tpl = split( /\r?\n/, $template // '', -1 );
+    my ( $ts, $te, @tfaults ) = marker_pair( \@tpl, 'the template' );
+    push @faults, @tfaults;
+    return @faults if @faults;
+    my $rest = substr( $tpl[$ts], length($PROTOCOL_START) );
+    my $cut  = index( $rest, '-->' );
+    $rest = substr( $rest, 0, $cut ) if $cut >= 0;
+    $rest =~ s/^\s+|\s+\z//g;
+    my $eol = $self->{eol};
+    my @inner = ( "<!-- AAPP-INVARIANTS $rest -->$eol", map {"$_$eol"} @tpl[ $ts + 1 .. $te - 1 ] );
+    splice( @{ $entry->{lines} }, $ps + 1, $pe - $ps - 1, @inner );
+    return ();
+}
+
+# Usage     : if ( $doc->protocol_filled() ) { ... }
+# Purpose   : Whether the plan's one protocol marker pair holds lines between its markers.
+# Returns   : 1 or 0 (also for a missing or broken marker pair).
+sub protocol_filled
+{
+    my ($self) = @_;
+    my ($entry) = grep { ref($_) && $_->{kind} eq 'protocol' } @{ $self->{blocks}[0] };
+    my ( $ps, $pe, @faults ) = marker_pair( $entry ? $entry->{lines} : [], 'the plan' );
+    return ( !@faults && $pe - $ps > 1 ) ? 1 : 0;
+}
+
+# Usage     : my @faults = $doc->protocol_empty()
+# Purpose   : The one writer emptying the protocol block: the lines between the plan's one marker pair
+#             go, the markers stay.
+# Returns   : The faults (nothing changed); an empty list when emptied.
+sub protocol_empty
+{
+    my ($self) = @_;
+    my ($entry) = grep { ref($_) && $_->{kind} eq 'protocol' } @{ $self->{blocks}[0] };
+    my ( $ps, $pe, @faults ) = marker_pair( $entry ? $entry->{lines} : [], 'the plan' );
+    return @faults if @faults;
+    splice( @{ $entry->{lines} }, $ps + 1, $pe - $ps - 1 );
+    return ();
+}
+
 # Usage     : my $text = $doc->title()
 # Purpose   : The title line without its '# '.
 # Returns   : The text, or '' when the document has no title.

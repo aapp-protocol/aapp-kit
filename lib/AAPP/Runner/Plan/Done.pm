@@ -53,6 +53,9 @@ sub run
         return RETURN_FAIL;
     }
     my %d = ( pf => $pf, pid => AAPP::Plan::id_of($pf), ig => $ig, group => AAPP::State::is_group_plan($pf) ? 1 : 0 );
+    if ( protocol_check($pf) != RETURN_OK ) {
+        return RETURN_FAIL;
+    }
     if ( $d{group} ) {
         my @open = AAPP::Plan::open_requests($pf);
         if (@open) {
@@ -92,6 +95,27 @@ sub run
     }
     my $result = archive( \%d );
     return AAPP::Plan::ig_release( $ig, $result );
+}
+
+# Usage     : my $rc = protocol_check($plan_file)
+# Purpose   : A plan (not a group or a mini plan) is archived only with one sound protocol marker pair,
+#             which the archive empties; a missing or broken pair refuses, naming the fault.
+# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+sub protocol_check
+{
+    my ($pf) = @_;
+    require AAPP::Runner::Plan::Start;
+    if ( !AAPP::Runner::Plan::Start::protocol_kind($pf) ) {
+        return RETURN_OK;
+    }
+    my $doc = AAPP::Doc::Plan->plan_read($pf) // return RETURN_ERROR;
+    my @faults = $doc->protocol_empty();
+    if ( !@faults ) {
+        return RETURN_OK;
+    }
+    AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] The protocol block cannot be emptied: $_." ) foreach @faults;
+    AAPP::Logger::print_msg( 'ERROR', '   Keep one <!-- AAPP-PROTOCOL:START … --> line and one <!-- AAPP-PROTOCOL:END --> line, in that order, under the header fields.' );
+    return RETURN_FAIL;
 }
 
 # Usage     : my $rc = tdd_gate(\%d)
@@ -281,6 +305,7 @@ sub archive
         AAPP::Plan::ig_rollback_ref($ig) if $landed;
         return RETURN_FAIL;
     };
+    my $empty = AAPP::Runner::Plan::Start::protocol_kind($pf);
     if ( AAPP::Plan::plan_move( $pf, $done ) != RETURN_OK ) {
         return $undo->();
     }
@@ -290,6 +315,7 @@ sub archive
             my ($doc) = @_;
             $doc->set_field( 'Status', '✅ Done' ) if defined $doc->field('Status');
             $doc->set_field( 'Commits', $recorded ) if defined $recorded;
+            $doc->protocol_empty() if $empty;
             return 1;
         }
     );
@@ -364,6 +390,8 @@ sub archive
         return RETURN_FAIL;
     }
     AAPP::Plan::clear_buffers( $pid, $bname );
+    my $scratch = AAPP::Paths::scratch_path($pid);
+    unlink($scratch) if defined $scratch && -f $scratch;
     if ( $where eq 'active' ) {
         AAPP::Issue::issue_notify_close( $close, $d->{sha}, $summary, $pid, $payload );
         AAPP::Plan::say_line("   Issue closed : #$close -> done/000-issues-archive.md");

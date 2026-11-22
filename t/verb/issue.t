@@ -92,6 +92,7 @@ sub seed_plan
             Commits => $opt{commits} // 'none',
             @{ $opt{fields} // [] },
         ],
+        ( $opt{is_group} ? () : [ '<!-- AAPP-PROTOCOL:START v0.9.0 -->', '<!-- AAPP-PROTOCOL:END -->' ] ),
         [ 'Technical Blueprint', 'Demo.' ],
         [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { path => 'a.sh', why => 'demo' } ) ],
         [ 'Change Log', AAPP::Tests::field_line( '2026-09-01', 'Started.' ) ],

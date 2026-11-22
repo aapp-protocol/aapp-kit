@@ -87,6 +87,13 @@ Authoritative, exhaustive specifications, schemas, tables, and lookup dictionari
 | **Fix Queued Bug** | `aapp issue fix <num>` | `/aapp-fix` | Cleared on roadmap |
 | **Emergency Brake** | `aapp pause [reason]` | `/aapp-pause` | Quarantines stashes |
 
+### Execution Invariants
+
+- A drafted plan carries an empty protocol block: the `<!-- AAPP-PROTOCOL:START … -->` and `<!-- AAPP-PROTOCOL:END -->` markers under its header fields.
+- `aapp start` fills it with the kit's execution invariants (`templates/checklists/execution-invariants.md`, headed by their version) and writes the execution skeleton into the plan's local scratch file, `.plans/scratch/<id>.md`.
+- `aapp done` and `aapp plan abort` empty the block again (markers kept) and remove the scratch file.
+- The invariants are the kit's: an upgrade changes them for every project, and nothing is copied into a project. A project's own execution rules (a test runner, a build check, a linter) go in `.agents/PROJECT.MD`; the invariants' last item points the agent there.
+
 ---
 
 ## 🚦 4. Lifecycle Governance & Review Gates

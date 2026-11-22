@@ -189,6 +189,18 @@ sub test_template_path_missing_refuses
     return 1;
 }
 
+sub test_scratch_path
+{
+    my ($self) = @_;
+    $self->true_or_die( !defined $self->lib_call( 'paths', 'scratch_path', 'P-12' )->{ret}[0], 'no plans worktree: no path' );
+    File::Path::make_path('.plans');
+    my $plans = $self->lib_call( 'paths', 'resolve' )->{ret}[0]{plans_dir} // '';
+    $self->true_or_die( $plans ne '', 'the plans worktree resolves' );
+    $self->eq_or_die( $self->lib_call( 'paths', 'scratch_path', 'P-12' )->{ret}[0], "$plans/scratch/P-12.md", 'this repository\'s plans worktree' );
+    $self->eq_or_die( $self->lib_call( 'paths', 'scratch_path', 'P-12', '/x/.plans' )->{ret}[0], '/x/.plans/scratch/P-12.md', 'the plans worktree given' );
+    return 1;
+}
+
 sub test_lock_wait_reads_config
 {
     my ($self) = @_;

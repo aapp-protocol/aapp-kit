@@ -12,6 +12,7 @@ Run: `aapp test paths`
 - `t/core/paths.t::test_kit_dir_resolves_link` -> with no `AAPP_LIB` and `<data home>/aapp-kit` a link to a kit, `kit_dir` returns the kit's real path, not the link
 - `t/core/paths.t::test_template_path_reads_kit_only` -> `template_path` gives `<home>/<relative>`, the home being `$AAPP_TEMPLATES` when set, else the kit's `templates/`; a template only in the checkout's `templates/` is not found
 - `t/core/paths.t::test_template_path_missing_refuses` -> a missing template gives no path, and the refusal names the path and `aapp install`
+- `t/core/paths.t::test_scratch_path` -> `scratch_path` gives `<plans>/scratch/<plan-id>.md`, in this repository's plans worktree or the one given
 - `t/core/paths.t::test_lock_wait_reads_config` -> `lock_wait` is `aapp.lockWait` (seconds, zero included), else 60
 - `t/core/paths.t::test_lock_refusal_names_lock_wait` -> `lock_acquire` without a limit waits `aapp.lockWait`, and its refusal names `aapp.lockWait`
 - `t/core/paths.t::test_eperm_holder_alive` -> a holder whose `kill 0` fails with `EPERM` (another user's process) counts as alive, so its lock stays held

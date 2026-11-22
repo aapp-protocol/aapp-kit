@@ -14,7 +14,7 @@ our %NEEDS = (
     ( map { ( $_ => ['A120'] ) } qw(test_abort_draft_moves_to_aborted test_abort_writes_ledger_row test_abort_frozen_plan
           test_abort_refuses_archived_plan test_abort_refuses_mini_plan test_abort_single_checkout_keeps_commits test_abort_clears_buffers
           test_abort_target_issue_incubated_with_aborted_link test_abort_relinks_other_issue_rows test_abort_blocked_plan_drops_stash_record
-          test_abort_dispatches_post_abort) ),
+          test_abort_dispatches_post_abort test_abort_removes_scratch test_abort_empties_protocol_block) ),
     ( map { ( $_ => ['A121'] ) } qw(test_abort_refuses_dirty_worktree_without_force test_abort_removes_worktree_and_branch test_abort_keep_branch_preserves_ref
           test_abort_refuses_sensitive_ignored_files test_abort_refuses_inside_plan_worktree test_abort_commit_failure_restores) ),
     ( map { ( $_ => ['A122'] ) } qw(test_abort_group_member_unlinked test_abort_group_member_with_commits test_abort_group_needs_confirm
@@ -30,6 +30,25 @@ sub case
     my $snap = $self->action($id);
     my $r    = $snap->{results}{$name} // die AAPP::Tests::where() . ": $id has no call '$name'\n";
     return { %{ $snap->{facts}{$name} // {} }, exit => $r->{exit}, all => ( $r->{out} // '' ) . ( $r->{err} // '' ) };
+}
+
+sub test_abort_removes_scratch
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A120', 'single' );
+    $self->true_or_die( $c->{exit} == 0, "$c->{id}: exit 0", $c->{all} );
+    $self->true_or_die( $c->{scratch_before}, 'the scratch file was there' );
+    $self->true_or_die( !$c->{scratch},       'abort removed it' );
+    return 1;
+}
+
+sub test_abort_empties_protocol_block
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A120', 'single' );
+    $self->true_or_die( $c->{exit} == 0, "$c->{id}: exit 0", $c->{all} );
+    $self->true_or_die( $c->{text} =~ /^<!-- AAPP-PROTOCOL:START[^\n]*\n<!-- AAPP-PROTOCOL:END -->$/m, 'markers kept, nothing between them', $c->{text} );
+    return 1;
 }
 
 # Usage     : my $yes = has($text, $part)

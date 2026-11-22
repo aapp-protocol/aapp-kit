@@ -15,6 +15,7 @@ our %NEEDS = (
     ( map { ( $_ => ['A045'] ) } qw(test_refuses_unfrozen_plan test_refuses_from_planning_worktree) ),
     ( map { ( $_ => ['A046'] ) } qw(test_activates_frozen_plan test_records_base_sha_and_branch) ),
     test_restart_keeps_first_base => [ 'A046', 'A047' ],
+    ( map { ( $_ => ['A047'] ) } qw(test_restart_keeps_filled_block_and_scratch test_restart_fills_missing_block_and_scratch) ),
     ( map { ( $_ => ['A048'] ) } qw(test_refuses_shared_target test_shared_docs_do_not_block_start test_shared_code_file_still_blocks_start) ),
     ( map { ( $_ => ['A052'] ) } qw(test_refuses_target_with_pending_fix test_starts_once_blocker_promoted_shared_docs_never_gate
           test_restart_of_started_plan_not_gated_by_blocker) ),
@@ -28,7 +29,73 @@ our %NEEDS = (
     ( map { ( $_ => ['A070'] ) } qw(test_group_start_cuts_feature_branch_from_parent test_group_start_refuses_missing_branch test_group_start_provisions_no_worktree) ),
     ( map { ( $_ => ['A071'] ) } qw(test_member_start_branches_from_feature_branch test_member_start_refuses_unstarted_group test_member_start_points_at_group_guide) ),
     test_groups_do_not_nest => ['A072'],
+    ( map { ( $_ => ['A046'] ) } qw(test_start_fills_invariants test_start_writes_execution_skeleton) ),
+    ( map { ( $_ => ['A054'] ) } qw(test_start_replaces_a_full_block test_start_refuses_plan_without_markers test_refused_start_keeps_scratch) ),
 );
+
+# Usage     : filled($self, $case)
+# Purpose   : The case's plan holds one marker pair with the kit's invariants between, its start marker as drafted.
+# Returns   : 1; dies on the first miss.
+sub filled
+{
+    my ( $self, $c ) = @_;
+    $self->eq_or_die( scalar( () = $c->{text} =~ /^<!-- AAPP-PROTOCOL:START /mg ), 1, "$c->{id}: one start marker" );
+    $self->eq_or_die( scalar( () = $c->{text} =~ /^<!-- AAPP-PROTOCOL:END -->$/mg ), 1, "$c->{id}: one end marker" );
+    my $inner = AAPP::T::Actions::E2::protocol_inner( $c->{text} ) // '';
+    $self->eq_or_die( $inner, AAPP::T::Actions::E2::kit_invariants( $self->{kit} ), "$c->{id}: the kit's invariants between the markers" );
+    $self->true_or_die( has( $inner, '**Project Rules**' ), "$c->{id}: ending with the Project Rules item" );
+    return 1;
+}
+
+sub test_start_fills_invariants
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A046', 'start' );
+    started( $self, $c );
+    filled( $self, $c );
+    return 1;
+}
+
+sub test_start_writes_execution_skeleton
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A046', 'start' );
+    started( $self, $c );
+    $self->eq_or_die( $c->{scratch} // '', AAPP::Tests::read_text("$self->{kit}/templates/checklists/execution-scratch.md"), 'the scratch file holds the execution skeleton' );
+    $self->true_or_die( has( $c->{scratch} // '', '## Handoff State' ), 'its Handoff State section' );
+    return 1;
+}
+
+sub test_start_replaces_a_full_block
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A054', 'full' );
+    started( $self, $c );
+    filled( $self, $c );
+    $self->true_or_die( !has( $c->{text}, 'Old rule.' ), 'the older invariants replaced', $c->{text} );
+    return 1;
+}
+
+sub test_start_refuses_plan_without_markers
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A054', 'bare' );
+    refused( $self, $c );
+    $self->true_or_die( has( $c->{all}, 'no protocol start marker' ), 'naming the missing start marker', $c->{all} );
+    $self->true_or_die( has( $c->{all}, 'no protocol end marker' ),   'naming the missing end marker',   $c->{all} );
+    $self->true_or_die( $c->{head_same},   'nothing committed' );
+    $self->true_or_die( $c->{buffer_same}, 'the buffer unchanged' );
+    return 1;
+}
+
+sub test_refused_start_keeps_scratch
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A054', 'bare' );
+    refused( $self, $c );
+    $self->true_or_die( $c->{scratch_same}, 'the scratch file as it was', $c->{scratch} // '(missing)' );
+    return 1;
+}
 
 # Usage     : my $c = case($self, 'A048', 'shared_code')
 # Purpose   : One start case of an action: its facts, with the call's exit and output (all = stdout and stderr).
@@ -127,6 +194,26 @@ sub test_restart_keeps_first_base
     my $again = case( $self, 'A047', 'restart' );
     $self->eq_or_die( $again->{exit}, 0, 'exit' );
     $self->eq_or_die( value_of( $again, 'Base' ), "`$first->{sha}` ($first->{branch})", 'the first Base kept' );
+    return 1;
+}
+
+sub test_restart_keeps_filled_block_and_scratch
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A047', 'restart' );
+    $self->eq_or_die( $c->{exit}, 0, 'exit', $c->{all} );
+    $self->eq_or_die( AAPP::T::Actions::E2::protocol_inner( $c->{text} ) // '', "<!-- AAPP-INVARIANTS v0.0.1 -->\n> 1. Old rule.\n", 'the filled block kept' );
+    $self->eq_or_die( $c->{scratch} // '', "# notes\n", 'the scratch file kept' );
+    return 1;
+}
+
+sub test_restart_fills_missing_block_and_scratch
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A047', 'restart_bare' );
+    $self->eq_or_die( $c->{exit}, 0, 'exit', $c->{all} );
+    filled( $self, $c );
+    $self->eq_or_die( $c->{scratch} // '', AAPP::Tests::read_text("$self->{kit}/templates/checklists/execution-scratch.md"), 'the execution skeleton written' );
     return 1;
 }
 

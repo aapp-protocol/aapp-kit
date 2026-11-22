@@ -3,7 +3,8 @@
 # AAPP Kit on-release Action Delegate Hook (P-59)
 #
 # Synchronizes AAPP_VERSION in the CLI executable (`aapp`) and advances protocol
-# delimiter blocks (`<!-- AAPP-PROTOCOL:START v<version> -->`) across managed
+# delimiter blocks (`<!-- AAPP-PROTOCOL:START v<version> -->`) and version lines
+# (`<!-- AAPP-PROTOCOL v<version> -->`, the group template's) across managed
 # templates under `templates/`, subfolders included, during `aapp release`.
 #
 # Receives Dual Delivery payload:
@@ -82,13 +83,14 @@ if [ -d "$TEMPLATES_DIR" ]; then
     UPDATED_COUNT=0
     while IFS= read -r f; do
         [ -f "$f" ] || continue
-        sed -i -E "s/<!-- AAPP-PROTOCOL:START v[0-9]+\.[0-9]+(\.[0-9]+)?.* -->/<!-- AAPP-PROTOCOL:START v$RAW_VERSION -->/" "$f"
-        if ! grep -q "<!-- AAPP-PROTOCOL:START v$RAW_VERSION -->" "$f"; then
+        sed -i -E -e "s/<!-- AAPP-PROTOCOL:START v[0-9]+\.[0-9]+(\.[0-9]+)?.* -->/<!-- AAPP-PROTOCOL:START v$RAW_VERSION -->/" \
+            -e "s/<!-- AAPP-PROTOCOL v[0-9]+\.[0-9]+(\.[0-9]+)?.* -->/<!-- AAPP-PROTOCOL v$RAW_VERSION -->/" "$f"
+        if ! grep -qE "<!-- AAPP-PROTOCOL(:START)? v$RAW_VERSION -->" "$f"; then
             echo "❌ [kit-on-release] Failed to verify protocol version update in $f" >&2
             exit 1
         fi
         UPDATED_COUNT=$((UPDATED_COUNT + 1))
-    done < <(grep -rlE "<!-- AAPP-PROTOCOL:START v[0-9]" "$TEMPLATES_DIR" 2>/dev/null || true)
+    done < <(grep -rlE "<!-- AAPP-PROTOCOL(:START)? v[0-9]" "$TEMPLATES_DIR" 2>/dev/null || true)
     echo "✔ [kit-on-release] Updated protocol version to v$RAW_VERSION in $UPDATED_COUNT template(s)"
 fi
 

@@ -596,6 +596,20 @@ sub test_claude_settings_decoupled
     return 1;
 }
 
+sub test_init_plans_gitignore_lists_scratch
+{
+    my ($self) = @_;
+    my $p      = initialized();
+    my $ignore = "$p/.plans/.gitignore";
+    my $lines  = sub { return grep { $_ eq 'scratch/' } split( /\n/, text($ignore) ) };
+    $self->eq_or_die( scalar( $lines->() ), 1, 'init writes scratch/ into .plans/.gitignore' );
+    AAPP::Tests::write_text( $ignore, join( '', map {"$_\n"} grep { $_ ne 'scratch/' } split( /\n/, text($ignore) ) ) );
+    my $r = init_in( $self, $p );
+    $self->eq_or_die( $r->{exit}, 0, 'init reruns', $r->{all} );
+    $self->eq_or_die( scalar( $lines->() ), 1, 'a rerun adds it back, once' );
+    return 1;
+}
+
 sub test_skills_installed_and_bridged
 {
     my ($self) = @_;

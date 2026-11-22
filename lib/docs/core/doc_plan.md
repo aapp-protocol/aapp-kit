@@ -31,6 +31,11 @@ Run: `aapp test doc_plan`
 - `t/core/doc_plan.t::test_kind_from_the_title` -> each of the four titles gives its kind; another title none; a mini plan's own field stays in its head block on save
 - `t/core/doc_plan.t::test_custom_block` -> a field outside the definition moves to the custom block unchanged; the marker and `## Custom project additions` are added; a kit section goes before the block
 - `t/core/doc_plan.t::test_order_check_rules` -> a standard plan passes; each rule refuses its fixture (title, stray line, protocol marker, field order, missing field, section order, twice, number, own numbered section, Target Files entry); a group plan and a mini plan are not checked
+- `t/core/doc_plan.t::test_protocol_fill_replaces_exactly` -> `protocol_fill` makes everything between the plan's markers the lines between the template's markers; the template's markers are not injected, the plan's stay unchanged, one marker pair after the fill, nothing outside the block changes
+- `t/core/doc_plan.t::test_protocol_fill_writes_version_line` -> the first injected line is `<!-- AAPP-INVARIANTS <version> -->` with the template start marker's version; the plan's own marker keeps its version
+- `t/core/doc_plan.t::test_protocol_fill_is_idempotent` -> filling a filled plan gives a byte-identical plan
+- `t/core/doc_plan.t::test_protocol_refuses_missing_duplicate_or_misordered_markers` -> a missing, duplicated or misordered marker refuses `protocol_fill` and `protocol_empty`, the fault named and the plan unchanged; a template without its marker pair is refused
+- `t/core/doc_plan.t::test_protocol_empty_keeps_markers` -> `protocol_empty` leaves the two markers with nothing between them
 - `t/core/doc_plan.t::test_line_kinds_round_trip` -> every line kind renders and parses back unchanged; a decline reason with ` — ` and a quoted `` · `x` · `` read right
 - `t/core/doc_plan.t::test_standard_plan_round_trip` -> a standard plan read and saved with no change is byte-identical
 - `t/core/doc_plan.t::test_save_outside_lease_dies` -> `AAPP::Doc::Plan` and `AAPP::Doc` save of a plan file without a lease die, the plan untouched; a file outside the plan folders saves

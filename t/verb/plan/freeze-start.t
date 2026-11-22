@@ -12,7 +12,7 @@ use AAPP::Tests     ();
 # Checks only: each reads the snapshot of A049 (t/actions/E2.pm; inventory .plans/pickup/salvage/freeze-start.md).
 
 our %NEEDS = map { ( $_ => ['A049'] ) } qw(test_freezes_and_activates test_refuses_unresolved_questions test_refuses_non_incubator_plan
-    test_records_base_sha_and_branch test_refuses_target_with_pending_fix test_worktree_freeze_start_creates_and_records test_refuses_uncommitted_plan_edits);
+    test_records_base_sha_and_branch test_refuses_target_with_pending_fix test_worktree_freeze_start_creates_and_records test_refuses_uncommitted_plan_edits test_freeze_start_fills_invariants);
 
 # Usage     : my $r = call($self, 'ready')
 # Purpose   : One named call of A049; 'all' holds stdout and stderr.
@@ -33,6 +33,17 @@ sub facts { my ( $self, $name ) = @_; return $self->action('A049')->{facts}{$nam
 # Purpose   : Whether the text holds the line, whole.
 # Returns   : 1 or ''.
 sub has_line { my ( $text, $line ) = @_; return ( grep { $_ eq $line } split( /\n/, $text ) ) ? 1 : ''; }
+
+sub test_freeze_start_fills_invariants
+{
+    my ($self) = @_;
+    my $f = facts( $self, 'ready' );
+    my $r = call( $self, 'ready' );
+    $self->true_or_die( $r->{exit} == 0, 'exit 0', $r->{all} );
+    $self->eq_or_die( AAPP::T::Actions::E2::protocol_inner( $f->{text} ) // '', AAPP::T::Actions::E2::kit_invariants( $self->{kit} ), "the kit's invariants between the markers" );
+    $self->eq_or_die( $f->{scratch} // '', AAPP::Tests::read_text("$self->{kit}/templates/checklists/execution-scratch.md"), 'the scratch file holds the execution skeleton' );
+    return 1;
+}
 
 sub test_freezes_and_activates
 {

@@ -48,12 +48,14 @@ sub status_of { my ($text) = @_; return AAPP::Tests::text_value( $text, 'Status'
 
 # Usage     : my $c = start_case($self, 'P-3' [, $dir])
 # Purpose   : Starts a plan (from $dir when given) and records what the start changed.
-# Returns   : { call, id, text, same (the file unchanged), head_same (no plans commit), buffer (after), buffer_same }.
+# Returns   : { call, id, text, same (the file unchanged), head_same (no plans commit), buffer (after), buffer_same,
+#             scratch (the scratch file's text after, undef when missing), scratch_same }.
 sub start_case
 {
     my ( $self, $id, $dir ) = @_;
-    my $file   = AAPP::T::Actions::E0::plan_file($id);
-    my $before = AAPP::Tests::plan_text($file);
+    my $file    = AAPP::T::Actions::E0::plan_file($id);
+    my $before  = AAPP::Tests::plan_text($file);
+    my $sbefore = scratch_text($id);
     my $head   = AAPP::T::Actions::E1::git_out( $self, '-C', '.plans', 'rev-parse', 'HEAD' );
     my $buf    = buffer($self) // '';
     my $call   = defined $dir ? $self->in_dir( $dir, sub { $self->verb_call( 'start', $id ) } ) : $self->verb_call( 'start', $id );
@@ -67,7 +69,35 @@ sub start_case
         head_same   => AAPP::T::Actions::E1::git_out( $self, '-C', '.plans', 'rev-parse', 'HEAD' ) eq $head ? 1 : 0,
         buffer      => $after,
         buffer_same => ( $after // '' ) eq $buf ? 1 : 0,
+        scratch      => scratch_text($id),
+        scratch_same => ( scratch_text($id) // "\0" ) eq ( $sbefore // "\0" ) ? 1 : 0,
     };
+}
+
+# Usage     : my $text = scratch_text('P-3')
+# Purpose   : A plan's scratch file (.plans/scratch/<id>.md).
+# Returns   : Its text; undef when the file is missing.
+sub scratch_text { my ($id) = @_; return -f ".plans/scratch/$id.md" ? AAPP::Tests::read_text(".plans/scratch/$id.md") : undef; }
+
+# Usage     : my $inner = protocol_inner($text)
+# Purpose   : The text between a plan's protocol markers (the first pair).
+# Returns   : The text; undef when the plan has no marker pair.
+sub protocol_inner
+{
+    my ($text) = @_;
+    return $text =~ /^<!-- AAPP-PROTOCOL:START[^\n]*\n(.*?)^<!-- AAPP-PROTOCOL:END -->$/ms ? $1 : undef;
+}
+
+# Usage     : my $inner = kit_invariants($kit_dir)
+# Purpose   : What start fills between a plan's markers: the invariants' version line, then the lines
+#             between the markers of the kit's templates/checklists/execution-invariants.md.
+# Returns   : The text.
+sub kit_invariants
+{
+    my ($kit) = @_;
+    my $tpl = AAPP::Tests::read_text("$kit/templates/checklists/execution-invariants.md");
+    my ($version) = $tpl =~ /<!-- AAPP-PROTOCOL:START (\S+) -->/;
+    return "<!-- AAPP-INVARIANTS $version -->\n" . protocol_inner($tpl);
 }
 
 # Usage     : my ($results, $facts) = cases(%cases)
@@ -146,7 +176,19 @@ AAPP::Tests::register_action(
             sub {
                 AAPP::T::Actions::E0::append( 'src/s01.py', '# advance head' );
                 $self->ok_cmd( 'git', 'commit', '-qam', 'advance head', '--no-verify' );
-                my ( $r, $f ) = cases( restart => start_case( $self, 'P-1' ) );
+                my $pf = AAPP::T::Actions::E0::plan_file('P-1');
+                my $block = sub {
+                    my ($inner) = @_;
+                    AAPP::Tests::plan_hand_edit( $pf, AAPP::Tests::plan_text($pf) =~ s/^(<!-- AAPP-PROTOCOL:START[^\n]*\n).*?^(<!-- AAPP-PROTOCOL:END -->)$/$1$inner$2/msr );
+                    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'protocol block of P-1', '--no-verify' );
+                };
+                $block->("<!-- AAPP-INVARIANTS v0.0.1 -->\n> 1. Old rule.\n");
+                AAPP::Tests::write_text( '.plans/scratch/P-1.md', "# notes\n" );
+                my %c = ( restart => start_case( $self, 'P-1' ) );
+                $block->('');
+                unlink('.plans/scratch/P-1.md');
+                $c{restart_bare} = start_case( $self, 'P-1' );
+                my ( $r, $f ) = cases(%c);
                 return { results => $r, facts => $f };
             }
         );
@@ -224,6 +266,43 @@ AAPP::Tests::register_action(
     }
 );
 
+# The protocol block at start (P-152): a frozen plan whose block holds older invariants, and a frozen
+# plan without its marker pair whose scratch file holds notes. Both are taken out of development after.
+AAPP::Tests::register_action(
+    'A054',
+    epoch => 'E2',
+    pools => ['L'],
+    code  => sub {
+        my ($self) = @_;
+        return AAPP::T::Actions::E1::in_repo(
+            $self,
+            sub {
+                my $full = frozen_plan( $self, 'full-block', ['src/l07.py'] );
+                my $ff   = AAPP::T::Actions::E0::plan_file($full);
+                AAPP::Tests::plan_hand_edit( $ff, AAPP::Tests::plan_text($ff) =~ s/(<!-- AAPP-PROTOCOL:START[^\n]*\n)/$1> ### Old invariants\n> 1. Old rule.\n/r );
+                $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "old block in $full" );
+                my %c = ( full => start_case( $self, $full ) );
+                AAPP::T::Actions::E0::verb_ok( $self, 'active', 'clear' );
+
+                my $bare = frozen_plan( $self, 'no-markers', ['src/l08.py'] );
+                my $bf   = AAPP::T::Actions::E0::plan_file($bare);
+                AAPP::Tests::plan_hand_edit( $bf, AAPP::Tests::plan_text($bf) =~ s/^<!-- AAPP-PROTOCOL:(?:START[^\n]*|END -->)\n//mgr );
+                $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "no markers in $bare" );
+                AAPP::Tests::write_text( ".plans/scratch/$bare.md", "# notes\n" );
+                $c{bare} = start_case( $self, $bare );
+                unlink(".plans/scratch/$bare.md");
+
+                AAPP::T::Actions::E1::set_status( $ff, '📝 Refining' );
+                $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "re-scope $full" );
+                unlink(".plans/scratch/$full.md");
+                AAPP::T::Actions::E0::verb_ok( $self, 'active', 'P-1' );
+                my ( $r, $f ) = cases(%c);
+                return { results => $r, facts => $f };
+            }
+        );
+    }
+);
+
 # A linked worktree holds P-1 (removed after; P-1 bound here again).
 AAPP::Tests::register_action(
     'A053',
@@ -272,7 +351,8 @@ AAPP::Tests::register_action(
                 my $br    = AAPP::T::Actions::E1::git_out( $self, 'rev-parse', '--abbrev-ref', 'HEAD' );
                 $r{ready} = $self->verb_call( 'freeze-start', $ready->{id} );
                 $text     = AAPP::Tests::plan_text( $ready->{file} );
-                $f{ready} = { id => $ready->{id}, text => $text, buffer => buffer($self), sha => $sha, branch => $br, %{ AAPP::T::Actions::E1::plans_head($self) } };
+                $f{ready} = { id => $ready->{id}, text => $text, buffer => buffer($self), sha => $sha, branch => $br, scratch => scratch_text( $ready->{id} ),
+                    %{ AAPP::T::Actions::E1::plans_head($self) } };
 
                 # The same plan again, now in development.
                 $r{again} = $self->verb_call( 'freeze-start', $ready->{id} );
