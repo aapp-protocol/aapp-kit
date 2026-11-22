@@ -58,7 +58,7 @@ The readers that find a group by its branch stay on `Feature Branch`; a `parent`
 - **Group `start`** (`lib/AAPP/Runner/Group/Start.pm` and `AAPP::Plan::group_start`, P-153): records Base as today; cuts no branch; `* **Feature Branch:** none` stays.
 - **Member `start`**: its worktree is cut from the group's parent; its Base records that branch, so its `done` lands there (P-179).
 - **Group-caused fix**: lands on the group's parent.
-- **Group `done`** (`lib/AAPP/Runner/Group/Done.pm` and `AAPP::Plan::group_done`, P-153): refuses while a member is open (as today); returns the requests to their plans (P-205) as for `feature`; skips the feature-branch steps (merge of the parent, gate on the feature branch, merge into the parent, feature-branch cleanup); writes the group's `## Architecture & Codemap` sections into the parent's `ARCHITECTURE.md` and `.agents/CODEMAP.md` and the umbrella changelog entry; archives the group. The docs reach the parent only at the group's `done` (accepted lag).
+- **Group `done`** (`lib/AAPP/Runner/Group/Done.pm` and `AAPP::Plan::group_done`, P-153): refuses while a member is open (as today); returns the requests to their plans (P-205) as for `feature`; skips the feature-branch steps (merge of the parent, gate on the feature branch, merge into the parent, feature-branch cleanup); writes the group's `## Architecture & Codemap` sections into the parent's `ARCHITECTURE.md` and `.agents/CODEMAP.md` and the umbrella changelog entry in a temporary worktree cut from the parent, fast-forwards the parent to that commit (the step a `feature` group's `done` uses) and removes the worktree; archives the group. The docs reach the parent only at the group's `done` (accepted lag).
 - **Group `abort`** (`lib/AAPP/Runner/Plan/Abort.pm`): no feature branch to drop; members already landed stay on the parent, as archived members stay today.
 
 ### 🔄 Migration & Compatibility Strategy
@@ -121,11 +121,12 @@ The readers that find a group by its branch stay on `Feature Branch`; a `parent`
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Question 1:** Where does a `parent` group's `done` commit its docs onto the parent? A `feature` group commits them in `.workspace/<id>` on the feature branch. Options: a temporary worktree of the parent (clean, works when the parent is checked out elsewhere), or the checkout that has the parent checked out (refused when dirty).
+* [x] **Question 1:** A `parent` group's `done` commits its docs in a temporary worktree cut from the parent, then fast-forwards the parent and removes the worktree (§2.4): it works whichever checkout has the parent and however dirty it is. Decided 2026-11-22.
 * [x] **Question 2:** Target Files after P-153 and P-205: they name the layout those plans leave (`Runner/Group/*.pm`, `Doc::Group`, `Runner/Amend.pm`). Aligned 2026-11-22.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-22:** Q1: a `parent` group's `done` writes its docs in a temporary worktree of the parent and fast-forwards the parent.
 * **2026-11-22:** Aligned to the layout after P-153 and P-205: the field in `AAPP::Doc::Group`, `landing` a word of `Runner/Group.pm` with subject `group(landing):`, `land now` in `Runner/Amend.pm`; the readers split into those that switch to `group_branch` and those that find a group by its branch; test files named; the group's sections live in P-204.
 * **2026-11-22:** Plan drafted from the chat on the removal of `aapp.integrateTarget` (P-179): a per-group Landing field, set only by `aapp group landing` before freeze; a member of group P-204, after P-153.
