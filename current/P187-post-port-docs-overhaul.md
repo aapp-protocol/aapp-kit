@@ -32,26 +32,23 @@ Bring every user-facing document (`docs/reference/`, `docs/concepts/`, `docs/gui
 - **Portability & links:** Use repository-relative links only; zero `file:///` URIs or absolute machine paths.
 
 ## 3. Members & Order
-Members run in 4 waves (within each wave, members have disjoint `§4 Target Files` and can run in parallel):
-- **Wave 1 (Stable Core Reference Docs):**
-  1. Configuration (`docs/reference/03-configuration-matrix.md`, `15-configuration-hierarchy.md`)
-  2. AI Attribution, Notes & JSON Output (`05-ai-attribution-and-notes.md`, `08-output-json.md`)
-  3. Git, Integration, Rebase & Companion (`10-integration-and-rebase.md`, `12-git-plumbing.md`, `17-companion-development.md` — covers F35)
-  4. Document Governance & Planning Health (`11-document-governance.md`, `13-planning-health-engine.md`)
-  5. Plan IDs & Platform Verification (`18-plan-id-allocation.md`, `19-platform-verification.md`)
-- **Wave 2 (Deep Code/Contract Verification & Active-Overlap Reference Docs):**
-  6. Lifecycle State Machine & Issue Protocol (`01-lifecycle-state-machine.md`, `07-issue-protocol.md`)
-  7. CLI Commands & Verbs (`02-cli-commands-and-verbs.md` — coordinate with `P-153`, `P-156`, `P-165`)
-  8. Plugins, Hooks & Event Telemetry (`04-plugin-and-hook-engine.md`, `06-plugin-protocol.md`, `09-event-telemetry.md` — coordinate with `P-109`)
-  9. Group Amendments (`16-group-amendments.md` — covers F34; coordinate with `P-175`)
-  10. Agent Skills & Slash Commands (`14-agent-skills-and-slash-commands.md` — coordinate with `P-173`, `P-153`)
-- **Wave 3 (Concepts, Guides & Recipes — after Wave 1–2):**
-  11. Concepts & Troubleshooting Guide (`docs/concepts/*.md`, `docs/guides/01-troubleshooting.md`)
-  12. Recipes: Getting Started & Integrations (`docs/recipes/getting-started/*.md`, `docs/recipes/integrations/*.md`)
-  13. Recipes: Plugins & Hooks (`docs/recipes/plugins-and-hooks/*.md`)
-  14. Recipes: Workflows & Troubleshooting (`docs/recipes/workflows/*.md`, `docs/recipes/troubleshooting/*.md`)
-- **Wave 4 (Front-Door Manuals & `.agents/` — final pass):**
-  15. **P-137** (`P137-perl-port-documentation-and-manuals.md`): `README.md`, `MANUAL.md`, `CHEATSHEET.md`, `.agents/AGENTS.md`, `.agents/skills/`.
+1. **P-189** (`P189-docs-ref-configuration.md`): `docs/reference/03-configuration-matrix.md`, `15-configuration-hierarchy.md` (Wave 1).
+2. **P-190** (`P190-docs-ref-attribution-and-json.md`): `docs/reference/05-ai-attribution-and-notes.md`, `08-output-json.md` (Wave 1).
+3. **P-191** (`P191-docs-ref-git-integration-companion.md`): `docs/reference/10-integration-and-rebase.md` (covers F35), `12-git-plumbing.md`, `17-companion-development.md` (Wave 1).
+4. **P-192** (`P192-docs-ref-governance-and-health.md`): `docs/reference/11-document-governance.md`, `13-planning-health-engine.md` (Wave 1).
+5. **P-193** (`P193-docs-ref-ids-and-platform.md`): `docs/reference/18-plan-id-allocation.md`, `19-platform-verification.md` (Wave 1).
+6. **P-195** (`P195-docs-ref-lifecycle-and-issues.md`): `docs/reference/01-lifecycle-state-machine.md`, `07-issue-protocol.md` (Wave 2).
+7. **P-196** (`P196-docs-ref-cli-verbs.md`): `docs/reference/02-cli-commands-and-verbs.md` — coordinate with `P-153`, `P-156`, `P-165` (Wave 2).
+8. **P-197** (`P197-docs-ref-plugins-hooks-telemetry.md`): `docs/reference/04-plugin-and-hook-engine.md`, `06-plugin-protocol.md`, `09-event-telemetry.md` — coordinate with `P-109` (Wave 2).
+9. **P-198** (`P198-docs-ref-group-amendments.md`): `docs/reference/16-group-amendments.md` (covers F34) — coordinate with `P-175` (Wave 2).
+10. **P-199** (`P199-docs-ref-agent-skills.md`): `docs/reference/14-agent-skills-and-slash-commands.md` — coordinate with `P-173`, `P-153` (Wave 2).
+11. **P-200** (`P200-docs-concepts-and-guides.md`): `docs/concepts/*.md`, `docs/guides/01-troubleshooting.md` (Wave 3).
+12. **P-201** (`P201-docs-recipes-setup-integrations.md`): `docs/recipes/getting-started/*.md`, `docs/recipes/integrations/*.md` (Wave 3).
+13. **P-202** (`P202-docs-recipes-plugins-and-hooks.md`): `docs/recipes/plugins-and-hooks/*.md` (Wave 3).
+14. **P-203** (`P203-docs-recipes-workflows-troubleshooting.md`): `docs/recipes/workflows/*.md`, `docs/recipes/troubleshooting/*.md` (Wave 3).
+15. **P-137** (`P137-perl-port-documentation-and-manuals.md`): `README.md`, `MANUAL.md`, `CHEATSHEET.md`, `.agents/AGENTS.md`, `.agents/skills/` (Wave 4).
+
+**Order:** Wave 1 (`P-189`–`P-193`) runs in parallel first. Wave 2 (`P-195`–`P-199`) runs in parallel after or alongside Wave 1 (coordinating `P-196`/`P-197`/`P-198`/`P-199` with `P-153`, `P-156`, `P-109`, `P-175`, `P-173`). Wave 3 (`P-200`–`P-203`) runs in parallel after Wave 1–2 `docs/reference/` specs are verified. Wave 4 (`P-137`) runs last after Waves 1–3.
 
 ## Architecture & Codemap
 *Every changed section of `ARCHITECTURE.md` and `.agents/CODEMAP.md`, written out whole in a ```` fence, under the exact heading it has (or will have) in the file. Members do not edit these files; read the sections here as the target architecture. At the group's `done` a section replaces the file's section with the same heading, or is added at the end. `aapp plan commit` records a base line above each fence: `done` refuses a section the file changed meanwhile. Write `No changes.` under a file that keeps its content.*
