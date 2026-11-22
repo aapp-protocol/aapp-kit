@@ -214,6 +214,7 @@ Every agent, in any project, gets the same standard checks at each phase, so a p
 - **R1** 2026-11-22 · P-182 · `aapp` · is_kit checks templates/AGENTS.md, moved to templates/seeds/AGENTS.md: a clone's ./aapp no longer finds its own kit — closed · landed `9b7eab13`
 - **R2** 2026-11-22 · P-182 · `templates/skills/aapp-digest/SKILL.md` · names templates/plan-template.md, moved to templates/documents/plan-template.md · for P-174 — closed · landed `9b7eab13`
 - **R3** 2026-11-22 · P-182 · `lib/AAPP/Constants.pm` · DEFAULT_TEMPLATE_SYNC is left unused when aapp.templateSync leaves (clean break) — closed · landed `9b7eab13`
+- **R4** 2026-11-22 · P-152 · `lib/AAPP/Runner/Plan/FreezeStart.pm` · P-152: freeze-start dispatches through its own runner; it calls Start::activate (fill, skeleton, rollback) instead of start_in_worktree/in_place — pending
 
 ### Decisions
 
