@@ -30,14 +30,15 @@ The field is never edited by hand: one command writes it, `aapp group landing <g
 ### 2.1 The field
 - The group template (`templates/documents/group-template.md`) writes `* **Landing:** feature` among its header fields.
 - Values: `feature` | `parent`, an allow-list at the top of the module that reads it; matched by name only.
+- The field is one of the group kind's head fields, `AAPP::Doc::Group` (P-153), after `Feature Branch`.
 - One accessor reads it, `AAPP::State::group_landing($group_file)`: the value, or `feature` when the field is missing (a group drafted before this plan).
 
 ### 2.2 `aapp group landing <gid> feature|parent`
-An action of P-153's `aapp group` noun (`lib/AAPP/Runner/Group/Landing.pm`):
+A word of P-153's `aapp group` noun, `lib/AAPP/Runner/Group/Landing.pm`: `landing` joins `AAPP::Runner::Group`'s words, so `pre-group`, `post-group` and the log event carry `event => 'landing'`; its contract lines go in `lib/docs/verbs/group.md`.
 - Allowed while the group is 🟣 Under Review or 📝 Refining.
 - Refused from 🔷 Frozen on, naming the way back: send the group back to Refining, then run it again.
 - Refused for a plan that is not a group, and for a value not in the allow-list, naming both values.
-- Writes the field under the plan's lock (`AAPP::Plan::plan_edit`), inserting it when missing, and commits the group plan alone as `group(refine): <gid> landing <value>`.
+- Writes the field through `AAPP::Doc::Group` under the plan's lock (`AAPP::Plan::plan_edit`), inserting it when missing, and commits the group plan alone as `group(landing): <gid> <value>` (P-153's `<noun>(<event>)` subjects).
 - The value already set: nothing changes, and it says so.
 
 ### 2.3 The landing branch, one accessor
@@ -45,14 +46,20 @@ An action of P-153's `aapp group` noun (`lib/AAPP/Runner/Group/Landing.pm`):
 - `feature`: the group's `* **Feature Branch:**`.
 - `parent`: the group's parent, the branch its `* **Base:**` records.
 
-Every reader of a group's `Feature Branch` that means "where members go" switches to it: member start (`start_in_worktree`), group-caused fixes (`aapp issue fix <num> group <gid>`, `issue close`), status, abort, amend.
+The readers of a group's `Feature Branch` that mean "where members go" switch to it:
+- member start: the worktree base in `AAPP::Plan` (`start_in_worktree`);
+- group-caused fixes: the group check of `aapp issue fix <num> group <gid>` (`lib/AAPP/Runner/Issue/Fix.pm`) and `AAPP::Issue::fix_target_branch` (`issue close` lands there);
+- `land now`: the branch of a group ledger in `lib/AAPP/Runner/Amend.pm` (P-205);
+- status: the branch shown for a group (`lib/AAPP/Runner/Status.pm`).
+
+The readers that find a group by its branch stay on `Feature Branch`; a `parent` group has none, so they never match the shared parent: `AAPP::Plan::group_owning_branch` (groups do not nest), the fix owner found from the fix branch (`Issue/Fix.pm`), `AAPP::Issue::group_hint` and the group-member blocker check in `AAPP::Issue`. A `parent` group's fix names the group (`fix <num> group <gid>`); its blocked members are treated as lone plans there.
 
 ### 2.4 Lifecycle with `parent`
-- **Group `start`**: records Base as today; cuts no branch; `* **Feature Branch:** none` stays.
+- **Group `start`** (`lib/AAPP/Runner/Group/Start.pm` and `AAPP::Plan::group_start`, P-153): records Base as today; cuts no branch; `* **Feature Branch:** none` stays.
 - **Member `start`**: its worktree is cut from the group's parent; its Base records that branch, so its `done` lands there (P-179).
 - **Group-caused fix**: lands on the group's parent.
-- **Group `done`**: refuses while a member is open (as today); skips the feature-branch steps (merge of the parent, gate on the feature branch, merge into the parent, feature-branch cleanup); writes the group's `## Architecture & Codemap` sections into the parent's `ARCHITECTURE.md` and `.agents/CODEMAP.md` and the umbrella changelog entry; archives the group. The docs reach the parent only at the group's `done` (accepted lag).
-- **Group `abort`**: no feature branch to drop; members already landed stay on the parent, as archived members stay today.
+- **Group `done`** (`lib/AAPP/Runner/Group/Done.pm` and `AAPP::Plan::group_done`, P-153): refuses while a member is open (as today); returns the requests to their plans (P-205) as for `feature`; skips the feature-branch steps (merge of the parent, gate on the feature branch, merge into the parent, feature-branch cleanup); writes the group's `## Architecture & Codemap` sections into the parent's `ARCHITECTURE.md` and `.agents/CODEMAP.md` and the umbrella changelog entry; archives the group. The docs reach the parent only at the group's `done` (accepted lag).
+- **Group `abort`** (`lib/AAPP/Runner/Plan/Abort.pm`): no feature branch to drop; members already landed stay on the parent, as archived members stay today.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break`.
@@ -74,7 +81,7 @@ Every reader of a group's `Feature Branch` that means "where members go" switche
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: Contract lines for every new test; full suite (`aapp test strict quiet`).
 - [ ] Task 3.2: `CHEATSHEET.md` and the group reference page: the field, the command, the two landing modes.
-- [ ] Task 3.3: The group's `## Architecture & Codemap` section: `Runner/Group/Landing.pm`, `group_landing`, `group_branch`.
+- [ ] Task 3.3: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds `Runner/Group/Landing.pm`, `group_landing` and `group_branch`.
 - [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
@@ -86,14 +93,26 @@ Every reader of a group's `Feature Branch` that means "where members go" switche
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose.
 - [ ] `templates/documents/group-template.md` -> The Landing field.
+- [ ] `lib/AAPP/Doc/Group.pm` -> `Landing` in the group kind's head fields.
+- [ ] `lib/docs/core/doc_group.md` -> The field's contract line.
+- [ ] `t/core/doc_group.t` -> The field parses and renders.
 - [ ] `NEW FILE` -> `lib/AAPP/Runner/Group/Landing.pm` -> `aapp group landing`.
+- [ ] `lib/AAPP/Runner/Group.pm` -> `landing` in the noun's words.
+- [ ] `lib/docs/verbs/group.md` -> `group landing` and the two landing modes.
+- [ ] `t/verb/group.t` -> `group landing`; group start, done and member start under `parent`.
 - [ ] `lib/AAPP/State.pm` -> `group_landing`, `group_branch`.
-- [ ] `lib/AAPP/Plan.pm` -> Group and member start, group done and the parent merge read the landing branch.
-- [ ] `lib/AAPP/Issue.pm` -> Group-caused fixes read the landing branch.
-- [ ] `lib/AAPP/Runner/Issue/Fix.pm` -> Same.
-- [ ] `lib/AAPP/Runner/Plan/Abort.pm` -> A parent group's abort drops no branch.
+- [ ] `lib/AAPP/Plan.pm` -> Member start reads the landing branch; `group_start` and `group_done` under `parent`.
+- [ ] `lib/AAPP/Runner/Group/Start.pm` -> A `parent` group cuts no branch.
+- [ ] `lib/AAPP/Runner/Group/Done.pm` -> A `parent` group merges nothing and writes its sections on the parent.
+- [ ] `lib/AAPP/Issue.pm` -> `fix_target_branch` reads the landing branch.
+- [ ] `lib/AAPP/Runner/Issue/Fix.pm` -> `fix <num> group <gid>` takes a `parent` group.
+- [ ] `t/verb/issue.t` -> A `parent` group's fix lands on the parent.
+- [ ] `lib/AAPP/Runner/Plan/Abort.pm` -> A `parent` group's abort drops no branch.
+- [ ] `t/verb/plan/abort.t` -> Same.
 - [ ] `lib/AAPP/Runner/Status.pm` -> Shows the landing branch.
-- [ ] `lib/AAPP/Runner/Plan/Amend.pm` -> Reads the landing branch.
+- [ ] `t/verb/status.t` -> Same.
+- [ ] `lib/AAPP/Runner/Amend.pm` -> `land now` on a group ledger reads the landing branch.
+- [ ] `t/verb/amend.t` -> Same.
 - [ ] `CHEATSHEET.md` -> The command.
 
 ### 🛑 Out of Bounds (Do Not Touch)
@@ -103,9 +122,10 @@ Every reader of a group's `Feature Branch` that means "where members go" switche
 
 ## ❓ 5. Open Questions (Optional / Gate)
 * [ ] **Question 1:** Where does a `parent` group's `done` commit its docs onto the parent? A `feature` group commits them in `.workspace/<id>` on the feature branch. Options: a temporary worktree of the parent (clean, works when the parent is checked out elsewhere), or the checkout that has the parent checked out (refused when dirty).
-* [ ] **Question 2:** Target Files after P-153: its move of group code into `lib/AAPP/Runner/Group/<Word>.pm` renames several readers listed above; the list is re-checked when P-153 has landed.
+* [x] **Question 2:** Target Files after P-153 and P-205: they name the layout those plans leave (`Runner/Group/*.pm`, `Doc::Group`, `Runner/Amend.pm`). Aligned 2026-11-22.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-22:** Aligned to the layout after P-153 and P-205: the field in `AAPP::Doc::Group`, `landing` a word of `Runner/Group.pm` with subject `group(landing):`, `land now` in `Runner/Amend.pm`; the readers split into those that switch to `group_branch` and those that find a group by its branch; test files named; the group's sections live in P-204.
 * **2026-11-22:** Plan drafted from the chat on the removal of `aapp.integrateTarget` (P-179): a per-group Landing field, set only by `aapp group landing` before freeze; a member of group P-204, after P-153.
