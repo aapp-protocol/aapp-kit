@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #279 | `Low` | `CLEANUP` | 2026-11-22 | `lib/AAPP/Plan.pm`, `lib/AAPP/MiniPlan.pm`, `lib/AAPP/Runner/Plan/Closes.pm`, `lib/AAPP/Runner/Plan/Draft.pm` | 15 calls pass a fourth 'insert after' field name to AAPP::Plan::write_plan_field, which takes three and lets set_field place the field by %FIELDS; drop the stray argument |  | 🟡 `Incubated` |  |
 | #278 | `Medium` | `BUG` | 2026-11-22 | `lib/AAPP/Doc.pm` | write_check_report records a stray write's hash as the plan's recorded hash, so the store stops meaning 'last kit write'; keep the warned hash apart, and record the hash when aapp plan commit commits approved hand edits (see #277) |  | 🟡 `Incubated` |  |
 | #277 | `High` | `BUG` | 2026-11-22 | `lib/AAPP/CommitEngine.pm`, `lib/AAPP/Runner/Commit.pm` | kit verbs that write and commit a plan (aapp commit's plan(record), start, done, abort, block, closes, join, tdd, review, hotfix, post-rewrite) stage the whole plan file: uncommitted hand edits ride in unchecked by the design lock | [P-207](current/P207-plans-commit-gate.md) | 🔵 `Planned` |  |
 | #276 | `Low` | `BUG` | 2026-11-22 | `lib/AAPP/Runner/Plan/Amend.pm` | a requester's committed file request still holds its file, so a second request for it is refused naming 'use it, or withdraw it first', though the write guard no longer allows using it |  | 🟡 `Incubated` |  |
