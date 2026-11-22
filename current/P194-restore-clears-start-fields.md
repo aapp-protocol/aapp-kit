@@ -5,8 +5,9 @@
 * **Changelog:** Fixed: a restored plan's header comes back as a draft's: every field the aborted run wrote is reset or removed, so its next start makes a plan worktree again (#271)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `e31d0aac` (develop)
+* **Worktree:** .workspace/P194 (plan/P194-restore-clears-start-fields)
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
@@ -132,6 +133,7 @@ Each test is written with its task, together with its contract line in `lib/docs
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-22:** Plan frozen and activated into ⚡ In Development via freeze-start.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-22:** Drafted from #271: restore resets Base, Worktree and Commits, and names earlier commits in its change log line.
 * **2026-11-22:** Restore walks the whole header against two field lists (kept, reset); an unknown field is kept and named. Also clears `Reason` and `Emergency Hotfixes`.
