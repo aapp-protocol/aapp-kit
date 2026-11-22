@@ -9,7 +9,7 @@
 * **Base:** `e31d0aac` (feature/post-port-docs-overhaul)
 * **Worktree:** .workspace/P192 (plan/P192-docs-ref-governance-and-health)
 * **Group:** P-187
-* **Commits:** none
+* **Commits:** `3b5913df`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -56,16 +56,16 @@ Wave 1 member of `P-187`. Verifies and updates `docs/reference/11-document-gover
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Check Against Code & Contracts
-- [ ] Task 1.1: Audit `docs/reference/11-document-governance.md` against `AAPP::Doc`, `AAPP::Governance`, `AAPP::LockBroker`, and `lib/docs/core/`.
-- [ ] Task 1.2: Audit `docs/reference/13-planning-health-engine.md` against `AAPP::Health`, `AAPP::Hooks::PreCommit`, and `lib/docs/core/pre-commit.md`.
+- [x] Task 1.1: Audit `docs/reference/11-document-governance.md` against `AAPP::Doc`, `AAPP::Governance`, `AAPP::LockBroker`, and `lib/docs/core/`.
+- [x] Task 1.2: Audit `docs/reference/13-planning-health-engine.md` against `AAPP::Health`, `AAPP::Hooks::PreCommit`, and `lib/docs/core/pre-commit.md`.
 
 ### Phase 2: Update Documentation
-- [ ] Task 2.1: Update `docs/reference/11-document-governance.md` with verified behavior and zero legacy references.
-- [ ] Task 2.2: Update `docs/reference/13-planning-health-engine.md` with verified Pair checks and zero legacy references.
+- [x] Task 2.1: Update `docs/reference/11-document-governance.md` with verified behavior and zero legacy references.
+- [x] Task 2.2: Update `docs/reference/13-planning-health-engine.md` with verified Pair checks and zero legacy references.
 
 ### Phase 3: Verification
-- [ ] Task 3.1: Verify zero broken relative links, zero machine paths, and zero stale `.sh`/bash references.
-- [ ] Task 3.2: Log any out-of-bounds code or `lib/docs/` discrepancies via `aapp issue log`.
+- [x] Task 3.1: Verify zero broken relative links, zero machine paths, and zero stale `.sh`/bash references.
+- [x] Task 3.2: Log any out-of-bounds code or `lib/docs/` discrepancies via `aapp issue log`.
 
 ---
 
