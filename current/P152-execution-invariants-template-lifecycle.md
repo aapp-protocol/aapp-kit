@@ -200,10 +200,10 @@ From the scan of `t/` (§5 Question 4): every test reading the plan template, th
 - [x] Task 2.3: Remove the scratchpad in `lib/AAPP/Runner/Plan/Abort.pm`. **Tests:** `t/verb/plan/abort.t::test_abort_removes_scratch`; the scratch fact in `t/actions/E6.pm`.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Checklist: every test of the inventory exists, passes and has its contract line (`lib/docs/verbs/plan.md`, `lib/docs/core/doc_plan.md`, `lib/docs/core/paths.md`, `lib/docs/core/install.md`, `lib/docs/core/template_sync.md`, `lib/docs/core/kit_release_hook.md`, `lib/docs/core/integrate.md`).
-- [ ] Task 3.2: Update `MANUAL.md`: the execution invariants come from the kit at `start`; a project's own execution rules go in `.agents/PROJECT.MD`.
-- [ ] Task 3.3: Empty the protocol block of every `.plans/current/` plan not in `⚡ In Development` (§Migration), one plan commit.
-- [ ] Task 3.4: Run full test suite (`aapp test`) confirming zero regressions across lifecycle verbs.
+- [x] Task 3.1: Checklist: every test of the inventory exists, passes and has its contract line (`lib/docs/verbs/plan.md`, `lib/docs/core/doc_plan.md`, `lib/docs/core/paths.md`, `lib/docs/core/install.md`, `lib/docs/core/template_sync.md`, `lib/docs/core/kit_release_hook.md`, `lib/docs/core/integrate.md`).
+- [x] Task 3.2: Update `MANUAL.md`: the execution invariants come from the kit at `start`; a project's own execution rules go in `.agents/PROJECT.MD`.
+- [x] Task 3.3: Empty the protocol block of every `.plans/current/` plan not in `⚡ In Development` (§Migration), one plan commit.
+- [x] Task 3.4: Run full test suite (`aapp test`) confirming zero regressions across lifecycle verbs.
 
 ---
 
