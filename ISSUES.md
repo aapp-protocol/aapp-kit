@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #275 | `Medium` | `BUG` | 2026-11-22 | `lib/AAPP/Runner/Init.pm` | aapp init commits the plans worktree with 'git add .': another session's uncommitted plan edits, and pickup/ files when .plans/.gitignore lacks pickup/*, go into its chore commit |  | 🟡 `Incubated` |  |
 | #274 | `Low` | `BUG` | 2026-11-22 | `lib/AAPP/Hooks/CommitMsg.pm` | a commit subject over the length limit warns 'Wide character in print' at CommitMsg.pm line 74: STDERR has no UTF-8 layer for the 👉 refusal lines |  | 🟡 `Incubated` |  |
 | #273 | `Low` | `GAP` | 2026-11-22 | `lib/AAPP/Runner/Plan/Start.pm`, `templates/skills/aapp-start/SKILL.md` | aapp plan start on a plan already ⚡ In Development still adds a §6 Change Log line and a plans commit; a restart should only check its protocol block and scratch file, and the aapp-start skill should tell the agent to continue development |  | 🟡 `Incubated` |  |
 | #272 | `Low` | `GAP` | 2026-11-22 | `lib/AAPP/Runner/Plan/Start.pm` | aapp plan start refuses a 🟥 Blocked plan even when its Blocked On names only closed issues (line left after the issue closed); start could unblock it as a fallback |  | 🟡 `Incubated` |  |
