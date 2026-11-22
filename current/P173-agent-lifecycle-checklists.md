@@ -218,6 +218,7 @@ Every agent, in any project, gets the same standard checks at each phase, so a p
 - **R5** 2026-11-22 · P-152 · `t/core/write-guard.t` · P-152: test_freeze_start_grants_at_once hand-builds P-30 without protocol markers; freeze-start now refuses it; the fixture gains the marker pair — closed · landed `82ec6c37`
 - **R6** 2026-11-22 · P-152 · `templates/skills/aapp-start/SKILL.md` · P-152: start on a plan already ⚡ In Development changes nothing in the plan; the skill tells the agent to continue development — closed · withdrawn: the skill's resume text goes to an issue with the restart behaviour
 - **R7** 2026-11-22 · P-174 · § ## Architecture & Codemap · P-174: group plans keep the refine checklist until done; the protocol lines follow P-152 as landed (restart keeps a filled block, abort empties it); CODEMAP lists protocol_filled — closed · withdrawn: the lock needs each changed section by its heading; split into three requests
+- **R8** 2026-11-22 · P-174 · § Agent Lifecycle Checklists: Templates, Invariants & the Scratch File (P-173) · P-174: group checklist kept; protocol lines as P-152 landed; protocol_filled listed — pending
 
 ### Decisions
 
