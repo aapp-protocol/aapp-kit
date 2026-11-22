@@ -5,7 +5,7 @@ description: Which operating systems and environments the kit is tested on, the 
 
 # 🧪 Platform Verification Status (Help Wanted)
 
-The kit is Bash, Git and Perl (5.26 or later), and it is developed and tested on Linux only. This page says what has been verified and what has not. **Untested does not mean broken, and it does not mean supported.** The risks below are *potential* problems read from the code, not confirmed defects. They are fixed when someone on that platform reports what actually happens, which usually also shows the cleanest fix.
+The kit is Git and Perl (5.26 or later, core modules only), and it is developed and tested on Linux only. This page says what has been verified and what has not. **Untested does not mean broken, and it does not mean supported.** The risks below are *potential* problems read from the code, not confirmed defects. They are fixed when someone on that platform reports what actually happens, which usually also shows the cleanest fix.
 
 ---
 
@@ -13,12 +13,12 @@ The kit is Bash, Git and Perl (5.26 or later), and it is developed and tested on
 
 | Environment | Status | What to watch for |
 | :--- | :--- | :--- |
-| **Linux** (GNU coreutils, Bash 5, Perl 5.26+) | ✅ Verified: the full kit test suites (`./aapp test` in a clone) | — |
-| **macOS** (BSD userland, `/bin/bash` 3.2, system Perl) | ⚠️ Untested | A plan lock tells a reused PID by the process's start time, read with `ps -o lstart=` (no `/proc`): unverified. BSD `sed -i` expects a backup-suffix argument (`sed -i ''`), and lifecycle verbs (`draft`, `freeze`, `start`, `done`, `offline`) use GNU-style `sed -i`. `sort -z` may be missing on older releases; `aapp status` and the planning health checks use it. Whether the scripts run under the system Bash 3.2 is unverified. |
+| **Linux** (Git, Perl 5.26+) | ✅ Verified: the full kit test suites (`./aapp test` in a clone) | — |
+| **macOS** (BSD userland, system Perl) | ⚠️ Untested | A plan lock tells a reused PID by the process's start time, read with `ps -o lstart=` (no `/proc`): unverified. |
 | **Windows** (Git Bash / MSYS2) | ⚠️ Untested | Plan worktrees (`aapp.planWorktrees`) link `.githooks`, `.agents`, `.plans` and `.claude` as symlinks and fail closed when a link cannot be made: without symlink support they will not start. The kit passes Git Bash paths (`/c/Users/…`) to Perl: Git for Windows' own Perl reads them; a native Perl first on `PATH` (Strawberry, ActiveState) does not, and the write guard then refuses every write ("Perl core missing"). Line-ending handling is unverified. **Unsupported for plan locks:** the lock broker keys a plan file on its inode, and where the file system gives none (Perl's `stat` returns inode 0) every lock is denied, so no verb that writes a plan file runs. |
-| **WSL** | ⚠️ Untested | Expected to behave like Linux (GNU userland). Repositories on `/mnt/c` may lose symlink support. |
-| **FreeBSD / OpenBSD / NetBSD** | ⚠️ Untested | The same BSD `sed` and `cp` differences as macOS; Perl must be installed. |
-| **Alpine / BusyBox** | ⚠️ Untested | BusyBox `sed`, `find -print0` and `sort -z` support; Perl must be installed (`apk add perl`). |
+| **WSL** | ⚠️ Untested | Expected to behave like Linux. Repositories on `/mnt/c` may lose symlink support. |
+| **FreeBSD / OpenBSD / NetBSD** | ⚠️ Untested | Git and Perl 5.26+ must be installed; lock PID start-time checks (`ps -o lstart=`) are unverified. |
+| **Alpine / BusyBox** | ⚠️ Untested | Git and Perl 5.26+ must be installed (`apk add git perl`). |
 | **Agents other than Claude Code and Antigravity** | ⚠️ Untested | Skills and the write guard are wired for Claude Code; other agents read `.agents/AGENTS.md` ([14. Agent Skills](14-agent-skills-and-slash-commands.md#3-how-skills-reach-each-agent)). Whether their file tools pass through the write guard depends on the agent. |
 
 ### Build tools that may not see `.workspace/`
@@ -55,9 +55,8 @@ Open a GitHub issue on the kit repository, whether it worked or failed. A "works
 ```bash
 aapp version
 uname -a
-bash --version | head -1
-perl -v | sed -n 2p
-if sed --version >/dev/null 2>&1; then sed --version | head -1; else echo "BSD sed"; fi
+git --version
+perl -V:version
 ```
 
 Add the failing command and its full output. If you can see a cleaner way to fix it, suggest it; for platform differences that is often the most valuable part of a report.
