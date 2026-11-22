@@ -4,9 +4,9 @@
 * **Changelog:** Changed: overhaul user documentation, reference specs, guides, recipes, and manuals to match the pure Perl 5.26+ kit and noun-first CLI
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🔷 Frozen
-* **Base:** none
-* **Feature Branch:** none
+* **Status:** ⚡ In Development
+* **Base:** `e31d0aac` (develop)
+* **Feature Branch:** feature/post-port-docs-overhaul
 * **Members:** P-137, P-189, P-190, P-191, P-192, P-193, P-195, P-196, P-197, P-198, P-199, P-200, P-201, P-202, P-203
 * **Commits:** none
 <!-- A group plan writes no code. `aapp start <group> [base <branch>]` cuts `feature/<slug>` from the parent
@@ -89,5 +89,6 @@ No changes.
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-22:** Group started: `feature/post-port-docs-overhaul` from `develop`.
 * **2026-11-22:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-22:** Group drafted.
