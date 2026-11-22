@@ -1,8 +1,8 @@
 # 🗺️ Plan P-197: Docs Ref Plugins Hooks Telemetry
 * **Created:** 2026-11-22 | **Last Refined:** 2026-11-22
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue / Milestone:** none
 * **Plan ID:** P-197
-* **Changelog:** Changed: Docs Ref Plugins Hooks Telemetry
+* **Changelog:** Changed: verify and update docs/reference/04-plugin-and-hook-engine.md, 06-plugin-protocol.md, and 09-event-telemetry.md against Perl hook/plugin/logger modules
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -34,69 +34,60 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+Wave 2 member of `P-187`. Deep-verifies and updates `docs/reference/04-plugin-and-hook-engine.md` (26 legacy hits), `docs/reference/06-plugin-protocol.md`, and `docs/reference/09-event-telemetry.md` against the Perl hook dispatcher, plugin protocol, governance IPC, and `AAPP::Logger` event stream.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+- **Sources of truth to inspect:**
+  - `lib/docs/core/{hooks,plugin_protocol,event_telemetry,governance,kit_release_hook}.md`
+  - `lib/AAPP/Hook.pm`, `lib/AAPP/HookDispatcher.pm`, `lib/AAPP/Governance.pm`, `lib/AAPP/Logger.pm`, `lib/AAPP/Hooks/*.pm`, `lib/AAPP/Runner/{Hooks,HookRun,HookStatus,HookTest,HookHash,Plugins,PluginStatus}.pm`
+- **Verification rules (per `P-187 §2`):**
+  - Replace all bash hook/plugin `.sh` internals with Perl `AAPP::HookDispatcher` and `AAPP::Hooks::*` behavior while preserving the language-neutral JSON stdin + POSIX env adopter contract.
+  - Verify every `AAPP::Logger::log_event` event name, payload field, and `.git/aapp.log` / `aapp.logFile` detail in `09-event-telemetry.md`.
+  - Note coordination with `P-109` (lifecycle event coverage) and `P-183` (githooks integrity gate).
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break` (Default)
 - **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Check Against Code & Contracts
+- [ ] Task 1.1: Audit `docs/reference/04-plugin-and-hook-engine.md` against `AAPP::HookDispatcher`, `AAPP::Hook`, `AAPP::Hooks::*`, and `lib/docs/core/hooks.md`.
+- [ ] Task 1.2: Audit `docs/reference/06-plugin-protocol.md` against `AAPP::HookDispatcher`, `AAPP::Governance`, and `lib/docs/core/{plugin_protocol,governance}.md`.
+- [ ] Task 1.3: Audit `docs/reference/09-event-telemetry.md` against `AAPP::Logger` callers and `lib/docs/core/event_telemetry.md`.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: Update Documentation
+- [ ] Task 2.1: Update `docs/reference/04-plugin-and-hook-engine.md`.
+- [ ] Task 2.2: Update `docs/reference/06-plugin-protocol.md`.
+- [ ] Task 2.3: Update `docs/reference/09-event-telemetry.md`.
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 3: Verification
+- [ ] Task 3.1: Verify zero broken relative links, zero machine paths, and zero stale `.sh`/bash references.
+- [ ] Task 3.2: Log any out-of-bounds code or `lib/docs/` discrepancies via `aapp issue log`.
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
-> **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
->
-> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `docs/reference/04-plugin-and-hook-engine.md` -> Verify and update plugin and hook engine reference.
+- [ ] `docs/reference/06-plugin-protocol.md` -> Verify and update JSON stdin / POSIX env plugin protocol.
+- [ ] `docs/reference/09-event-telemetry.md` -> Verify and update JSONL event telemetry reference.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/` -> Read-only reference; log bugs via `aapp issue log`.
+- [ ] `lib/docs/` -> Read-only reference; do not edit contracts.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
-*Tracks how the plan evolved across sessions.*
-* **2026-11-22:** Plan initialized from `pickup.md`.
-* **2026-11-22:** Refined blast radius and locked module boundaries.
-<!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
-     `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
-     Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
-     `pre-done` gate can refuse a plan with open findings or unticked fixes. -->
-
+* **2026-11-22:** Plan drafted as Wave 2 member of `P-187`.
