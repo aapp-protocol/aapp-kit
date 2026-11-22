@@ -5,11 +5,11 @@
 * **Changelog:** Changed: verify and update docs/reference/03-configuration-matrix.md and 15-configuration-hierarchy.md against Perl AAPP::Config
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `e31d0aac` (feature/post-port-docs-overhaul)
 * **Worktree:** .workspace/P189 (plan/P189-docs-ref-configuration)
 * **Group:** P-187
-* **Commits:** `a1f7f935`
+* **Commits:** `e3e46687`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -88,5 +88,6 @@ Wave 1 member of `P-187`. Verifies and updates `docs/reference/03-configuration-
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-22:** Plan implementation completed and archived to done/.
 * **2026-11-22:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-11-22:** Plan drafted as Wave 1 member of `P-187`.
