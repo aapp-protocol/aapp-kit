@@ -5,11 +5,11 @@
 * **Changelog:** Added: execution invariants read from the kit's templates/checklists at start, filled into the plan, emptied at done; a scratchpad per plan
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `9b7eab13` (feature/agent-lifecycle-checklists)
 * **Worktree:** .workspace/P152 (plan/P152-execution-invariants-template-lifecycle)
 * **Group:** P-173
-* **Commits:** `b701cfb6`, `d2f67f5a`, `e16ea187`
+* **Commits:** `82ec6c37`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
@@ -245,6 +245,8 @@ From the scan of `t/` (§5 Question 4): every test reading the plan template, th
 - [ ] `t/verb/issue.t` -> `seed_plan` writes the marker pair into plans.
 - [ ] `t/verb/commit.t` -> `seed_plan` writes the marker pair into plans.
 - [ ] `t/core/pre-commit.t` -> `test_active_plan_buffer`'s plan gains the marker pair.
+- [x] `lib/AAPP/Runner/Plan/FreezeStart.pm` -> R4 (by P-152)
+- [x] `t/core/write-guard.t` -> R5 (by P-152)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `.plans/done/*` -> Historical archived plans remain immutable.
@@ -254,6 +256,8 @@ From the scan of `t/` (§5 Question 4): every test reading the plan template, th
 ### Amendments
 - **DEV-1** 2026-11-22 · `lib/AAPP/Runner/Plan/Start.pm` · start on a plan already ⚡ keeps a filled protocol block and an existing scratch file; it fills or writes only what is missing (no refill)
 - **DEV-2** 2026-11-22 · `lib/AAPP/Runner/Plan/Abort.pm` · abort empties the protocol block in aborted/ as done does; a broken marker pair does not refuse abort, the block stays as it is
+- R4 2026-11-22 · `lib/AAPP/Runner/Plan/FreezeStart.pm` · P-152: freeze-start dispatches through its own runner; it calls Start::activate (fill, skeleton, rollback) instead of start_in_worktree/in_place (by P-152, landed `82ec6c37`)
+- R5 2026-11-22 · `t/core/write-guard.t` · P-152: test_freeze_start_grants_at_once hand-builds P-30 without protocol markers; freeze-start now refuses it; the fixture gains the marker pair (by P-152, landed `82ec6c37`)
 
 ---
 
@@ -266,6 +270,7 @@ From the scan of `t/` (§5 Question 4): every test reading the plan template, th
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-22:** Plan implementation completed and archived to done/.
 * **2026-11-22:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-11-06:** Initial blueprint drafted per developer directive: JIT injection of execution invariants at `start` from `.agents/templates/execution-invariants.md`, non-destructive `*.new` drift handling, and automatic ADR stripping at `done`.
 * **2026-11-15:** Added Invariant #9 (`Execution Scratchpad` at `.plans/scratch/<plan-id>.md` for micro-task checklists and mid-execution notes/findings) to §2.1, scratchpad cleanup at `done` to §2.4/§3, and `lib/AAPP/Runner/Init.pm` (`scratch/` in `.plans/.gitignore`) to `Task 1.2` and Target Files (Q3 resolved).
