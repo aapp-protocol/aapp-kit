@@ -224,7 +224,7 @@ Every agent, in any project, gets the same standard checks at each phase, so a p
 - **R11** 2026-11-22 · P-174 · `lib/AAPP/Runner/Offline.pm` · P-174: offline sync writes the refine checklist for a published draft under its real id (an offline draft's id is temporary) — committed
 - **R12** 2026-11-22 · P-174 · `t/verb/offline.t` · P-174: offline sync's test that a published draft gets its refine checklist — committed
 - **R13** 2026-11-22 · P-174 · `lib/docs/verbs/offline.md` · P-174: offline sync's behaviour and test lines for the refine checklist — committed
-- **R14** 2026-11-22 · P-174 · § Agent Lifecycle Checklists: Templates, Invariants & the Scratch File (P-173) · P-174 DEV-2: the scratch file's refine checklist is written once, never rewritten; notes dated, wiped at start — pending
+- **R14** 2026-11-22 · P-174 · § Agent Lifecycle Checklists: Templates, Invariants & the Scratch File (P-173) · P-174 DEV-2: the scratch file's refine checklist is written once, never rewritten; notes dated, wiped at start — approved (Lorand Veres)
 
 ### Decisions
 - **D1** 2026-11-22 · § Agent Lifecycle Checklists: Templates, Invariants & the Scratch File (P-173) · R8 · group checklist kept; protocol block as P-152 landed
