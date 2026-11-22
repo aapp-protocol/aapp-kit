@@ -9,7 +9,7 @@
 * **Base:** `e31d0aac` (feature/post-port-docs-overhaul)
 * **Worktree:** .workspace/P191 (plan/P191-docs-ref-git-integration-companion)
 * **Group:** P-187
-* **Commits:** `fcc25844`
+* **Commits:** `ebe866f3`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
