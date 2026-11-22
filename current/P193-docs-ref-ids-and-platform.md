@@ -5,8 +5,9 @@
 * **Changelog:** Changed: verify and update docs/reference/18-plan-id-allocation.md and 19-platform-verification.md against Perl runtime and test engine
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `e31d0aac` (feature/post-port-docs-overhaul)
+* **Worktree:** .workspace/P193 (plan/P193-docs-ref-ids-and-platform)
 * **Group:** P-187
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -86,4 +87,5 @@ Wave 1 member of `P-187`. Verifies and updates `docs/reference/18-plan-id-alloca
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-22:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-11-22:** Plan drafted as Wave 1 member of `P-187`.
