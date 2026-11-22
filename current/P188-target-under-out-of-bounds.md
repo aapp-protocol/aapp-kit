@@ -2,7 +2,7 @@
 * **Created:** 2026-11-22 | **Last Refined:** 2026-11-22
 * **Target Issue / Milestone:** #216
 * **Plan ID:** P-188
-* **Changelog:** Changed: Target Under Out Of Bounds
+* **Changelog:** Fixed: freeze refuses a Target File that the plan's Out of Bounds covers, and an amendment request refuses such a file, naming the line (#216)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -33,67 +33,115 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+A plan can list a Target File that its own Out of Bounds covers, for example Target `lib/docs/core/hooks.md` with Out of Bounds `lib/`. Nothing refuses this before the plan starts. The write guard then vetoes the file, because it applies Out of Bounds before Target Files (`AAPP::Hooks::WriteGuard`, the Out of Bounds veto first).
+
+Once the plan is in development there is no way out:
+- §4 is design-locked: `aapp plan commit` refuses edits outside task ticks and the change log.
+- The only way to add a file is an approved amendment request. But a granted file is checked after the same Out of Bounds veto, so an approved request for a file under Out of Bounds is still refused.
+
+The only escape is to abort, restore and re-freeze, and that path has its own defect (#271). This happened in P-186. #216 recorded the first half on 2026-11-04.
+
+This plan closes both doors with the matcher the guard already uses, so what freeze and amend accept is exactly what the guard allows.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 One check, the guard's matcher
+- A new function in `AAPP::State`, next to `plan_target_paths` and `plan_oob_paths`:
+  `oob_covered($plan_file, @paths)` returns, for each path an Out of Bounds entry covers, the pair (path, entry).
+- It matches with `AAPP::Paths::match_pattern_list($path, $entry)`, the one the write guard calls. There is no second matcher.
+- **Direction:** an entry covers a path when the path matches the entry.
+  - Target `lib/docs/x.md` under Out of Bounds `lib/`: covered.
+  - The deliberate narrowing pattern, a broad Target `src/` with an Out of Bounds file `src/secret.py`: not covered, because `src/` doesn't match `src/secret.py`. It stays allowed. `t/core/pre-commit.t` ("own Out of Bounds over a broad target") relies on it.
+
+### 2.2 Freeze refuses
+- `AAPP::Runner::Plan::Freeze::checks` gains one step, after the "no Target Files" check: `oob_covered($pf, plan_target_paths($pf))`.
+- When any path is covered, it refuses (exit 1) with one line per pair:
+  `[Freeze Refusal] Target File 'lib/docs/x.md' is under Out of Bounds 'lib/'; the write guard would refuse it. Narrow the Out of Bounds entry or drop the Target File.`
+- `freeze-start` runs `Freeze->run`, so it refuses the same way, before anything starts.
+- A group member is frozen through the same `checks`, so members are covered too.
+
+### 2.3 An amendment request refuses
+- `AAPP::Runner::Plan::Amend::request`, for a file request, after the "already one of the Target Files" check: if the requester's plan's Out of Bounds covers the file, refuse:
+  `` `lib/docs/x.md` is under P-<n>'s Out of Bounds 'lib/'; the write guard refuses it even when granted. ``
+- **Why the requester's plan:** the guard checks the active plan's Out of Bounds, and the requester is the one who writes the file. This holds for a plan in no group and for a group request (`for <owner>` names who owns the decision, not who writes).
+- Nothing changes in the write guard: Out of Bounds stays a veto. The two checks above make sure no plan reaches development with a Target File, or gets a grant, that the veto would refuse.
+
+### 2.4 What is not in this plan
+- **#271** (`restore` keeps `Base` and `Worktree`) is its own issue.
+- **Plans already in development** with an overlap: none today. The fix acts at freeze and at request time; it doesn't migrate anything.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break` (Default)
 - **Fallback Inventory**: `None (Clean Break)`
-  <!-- If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden. -->
+
+### 🧪 Test inventory
+Both new tests use their own fixtures. Adding a case to the shared freeze action (A037 in `t/actions/E1.pm`) would draft one more plan and shift the plan ids of every later action, so it is not used.
+
+| Test | Kind | Proves |
+| :--- | :--- | :--- |
+| `t/verb/plan/freeze.t::test_refuses_target_under_out_of_bounds` | new | Target `lib/docs/x.md` with Out of Bounds `lib/` is refused, naming both, and the plan stays 🟣; Target `src/` with Out of Bounds `src/secret.py` freezes |
+| `t/verb/plan/amend.t::test_amend_request_refuses_out_of_bounds_file` | new | a file request for a path under the requester's Out of Bounds is refused, naming the entry, and no request is recorded; a path outside it is recorded |
+| `t/core/write-guard.t`, `t/core/pre-commit.t` | kept | their plans are written directly, not frozen, and the guard is unchanged; the narrowing case (broad target, specific Out of Bounds) stays allowed by §2.1's direction |
+| `t/verb/plan/freeze.t` (A037, A038 cases) | kept | their plans hold no Out of Bounds entries (`AAPP::TestRepo` drops the template's examples) |
+| `t/verb/plan/amend.t` (existing tests) | kept | `seed_solo_and_group`'s plans hold no Out of Bounds entries |
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
+Each test is written with its task, together with its contract line in `lib/docs/verbs/plan.md`.
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: The check
+- [ ] Task 1.1: Add `AAPP::State::oob_covered` (§2.1), with its header comment; name it in the `State` line of `.agents/CODEMAP.md`.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: Freeze
+- [ ] Task 2.1: Add the step to `AAPP::Runner::Plan::Freeze::checks` (§2.2).
+  **Tests:** `test_refuses_target_under_out_of_bounds`.
+- [ ] Task 2.2: Add "a Target File under its own Out of Bounds" to the `freeze` refusals line in `lib/docs/verbs/plan.md`.
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 3: Amendment requests
+- [ ] Task 3.1: Add the refusal to `AAPP::Runner::Plan::Amend::request` (§2.3).
+  **Tests:** `test_amend_request_refuses_out_of_bounds_file`.
+- [ ] Task 3.2: Add the refusal to the `amend` refusals in `lib/docs/verbs/plan.md`.
+
+### Phase 4: Docs and verification
+- [ ] Task 4.1: `docs/reference/01-lifecycle-state-machine.md` §3.2 (Freezing): one line on the new refusal. `docs/reference/16-group-amendments.md`: one line on the request refusal.
+- [ ] Task 4.2: Run `./aapp test strict quiet`; all green.
+- [ ] Task 4.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/State.pm` -> `oob_covered`.
+- [ ] `lib/AAPP/Runner/Plan/Freeze.pm` -> the freeze step.
+- [ ] `lib/AAPP/Runner/Plan/Amend.pm` -> the request refusal.
+- [ ] `lib/docs/verbs/plan.md` -> refusal lines and the two contract lines.
+- [ ] `t/verb/plan/freeze.t` -> `test_refuses_target_under_out_of_bounds`.
+- [ ] `t/verb/plan/amend.t` -> `test_amend_request_refuses_out_of_bounds_file`.
+- [ ] `docs/reference/01-lifecycle-state-machine.md` -> the freeze refusal line.
+- [ ] `docs/reference/16-group-amendments.md` -> the request refusal line.
+- [ ] `.agents/CODEMAP.md` -> `oob_covered` in the `State` line.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> the veto order stays; this plan only keeps plans from reaching it.
+- [ ] `t/actions/E1.pm` -> no new A037 case (plan ids of later actions would shift).
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-11-22:** Plan initialized from `pickup.md`.
-* **2026-11-22:** Refined blast radius and locked module boundaries.
+* **2026-11-22:** Drafted from #216: freeze and amendment requests refuse a file the plan's Out of Bounds covers, with the write guard's matcher.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
