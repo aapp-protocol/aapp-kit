@@ -59,3 +59,4 @@
 | 2026-11-22 | `P-191` | [`P191-docs-ref-git-integration-companion.md`](P191-docs-ref-git-integration-companion.md) | none | `adba8c2a` | Docs Ref Git Integration Companion |
 | 2026-11-22 | `P-194` | [`P194-restore-clears-start-fields.md`](P194-restore-clears-start-fields.md) | #271 | `f7c3ac37` | Restore Clears Start Fields |
 | 2026-11-22 | `P-192` | [`P192-docs-ref-governance-and-health.md`](P192-docs-ref-governance-and-health.md) | none | `8026a64e` | Docs Ref Governance And Health |
+| 2026-11-22 | `P-193` | [`P193-docs-ref-ids-and-platform.md`](P193-docs-ref-ids-and-platform.md) | none | `25c59852` | Docs Ref Ids And Platform |
