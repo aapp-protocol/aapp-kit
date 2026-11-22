@@ -53,7 +53,7 @@ Only policy and safety limits; counters and repository state (`aapp.planId`, `aa
 - **Attribution:** `aapp.aiAttribution`, `aapp.aiNotes`
 - **Limits:** `aapp.fixMaxFiles`, `aapp.fixMaxLines`, `aapp.maxEmergencyHotfixes`, `aapp.subjectMaxLen`, `aapp.commitLineMaxLen`, `aapp.bodyMaxLen`
 - **Runtime:** `aapp.quarantineIgnored`, `aapp.logFile`, `aapp.allowPath`, `aapp.hook.<event>`
-- **Reserved:** `aapp.governance`, `aapp.governanceHandler`, `aapp.governanceTimeout` are accepted for the lifecycle governance being built in the Perl port; they have no effect yet.
+- **Governance:** `aapp.governance`, `aapp.governanceHandler`, `aapp.governanceTimeout` (lifecycle transition gates and external authority IPC)
 
 Any other key in a `main.conf` stops the kit with the file, line and key:
 `❌ [Config Refusal] /etc/aapp/main.conf: line 6: 'aapp.planId' is not allowed in upper-level configuration.`
