@@ -248,6 +248,9 @@ A template is a standard document the kit renders again and again; it belongs to
 - [ ] `ARCHITECTURE.md` -> Through group P-173's `## Architecture & Codemap`.
 - [ ] `.agents/CODEMAP.md` -> Through group P-173's `## Architecture & Codemap`.
 
+### Amendments
+- **DEV-1** 2026-11-22 · `lib/AAPP/Runner/Plan/Draft.pm` · pre-refine runs after the Plan ID is allocated (its payload names plan_id); a vetoed draft loses that number: a provider's id cannot be returned, and a local one may already be passed by concurrent drafts
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
