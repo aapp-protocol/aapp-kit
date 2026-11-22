@@ -55,3 +55,4 @@
 | 2026-11-22 | `P-188` | [`P188-target-under-out-of-bounds.md`](P188-target-under-out-of-bounds.md) | #216 | `e31d0aac` | Target Under Out Of Bounds |
 | 2026-11-22 | `P-186` | [`P186-docs-only-test-gate.md`](P186-docs-only-test-gate.md) | none | `e0eb2ac7` | Docs Only Test Gate |
 | 2026-11-22 | `P-189` | [`P189-docs-ref-configuration.md`](P189-docs-ref-configuration.md) | none | `e3e46687` | Docs Ref Configuration |
+| 2026-11-22 | `P-190` | [`P190-docs-ref-attribution-and-json.md`](P190-docs-ref-attribution-and-json.md) | none | `43bb9ba1` | Docs Ref Attribution And Json |
