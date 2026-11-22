@@ -53,3 +53,4 @@
 | 2026-11-22 | `P-180` | [`P180-plan-documents-write-lock.md`](P180-plan-documents-write-lock.md) | None | `06f0ba93` | Plan Documents Write Lock |
 | 2026-11-22 | `P-185` | [`P185-refine-to-freeze-recipe.md`](P185-refine-to-freeze-recipe.md) | none | `178b78e1` | Refine To Freeze Recipe |
 | 2026-11-22 | `P-188` | [`P188-target-under-out-of-bounds.md`](P188-target-under-out-of-bounds.md) | #216 | `e31d0aac` | Target Under Out Of Bounds |
+| 2026-11-22 | `P-186` | [`P186-docs-only-test-gate.md`](P186-docs-only-test-gate.md) | none | `e0eb2ac7` | Docs Only Test Gate |
