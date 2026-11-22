@@ -9,7 +9,7 @@
 * **Base:** `82ec6c37` (feature/agent-lifecycle-checklists)
 * **Worktree:** .workspace/P174 (plan/P174-refine-compliance-checklist)
 * **Group:** P-173
-* **Commits:** `2f073d58`
+* **Commits:** `2f073d58`, `3eaba52e`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
