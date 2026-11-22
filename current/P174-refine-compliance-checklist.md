@@ -76,6 +76,10 @@ The scratch file (path from P-152's accessor in `AAPP::Paths`; local, git-ignore
 | `t/verb/plan/draft.t` `porcelain` and `staged` facts (`test_named_draft_scaffolds_and_commits`, `test_commit_takes_only_its_paths`, `test_bare_draft_commits`) | the scratch file is ignored, so `git status --porcelain` stays as asserted; this relies on P-152 landing first |
 
 ### Phase 1: The Checklist and the Scratch File
+- [ ] Task 1.0: Right after `start`, from this plan's worktree: a heading request on P-173's `## Architecture & Codemap` (`aapp plan amend group P-173 request "<why>" heading "## Architecture & Codemap"`); once approved, the section changes:
+  - `ARCHITECTURE.md` fence, the scratch file: *a group plan writes no skeleton: it keeps the refine checklist until its `done`* (this plan).
+  - `ARCHITECTURE.md` fence, the protocol block, P-152 as landed: *a restart of a plan already ⚡ keeps a filled block and its scratch file and fills or writes only what is missing; `done` and `abort` empty it; a group or mini plan takes no block* (replacing *idempotent* and *`done` empties it*).
+  - `.agents/CODEMAP.md` fence, `lib/AAPP/Doc/Plan.pm` and the protocol entry: `protocol_filled()` beside `protocol_fill` and `protocol_empty` (whether the one marker pair holds lines).
 - [ ] Task 1.1: Author `templates/checklists/refine-checklist.md` (`NEW FILE`, universal/stack-agnostic; ending with `## Audit Notes` and the never-cite line, §2.1) covering `PROJECT.MD`, group `§2 Shared Decisions`, `§4` search completeness + Pair 5, internal consistency, and clean-break/gate checks.
 - [ ] Task 1.2: `aapp draft` writes the checklist into the scratch file (§2.2), a group plan's draft included; a draft that cannot refuses before its commit; a draft that fails after writing it removes it. **Tests:** `t/verb/plan/draft.t::test_draft_writes_refine_checklist` (fact: the scratch file's text after action A010's draft), `t/verb/plan/draft.t::test_draft_refuses_without_checklist` (a new action with the checklist template unreadable), `t/verb/plan/draft.t::test_failed_draft_leaves_no_checklist` (a draft refused by an `on-refine` handler of kind `draft`: no plan, no scratch file), `t/verb/plan/draft.t::test_group_draft_writes_refine_checklist` (a group plan's draft), all recorded in `t/actions/E1.pm`.
 - [ ] Task 1.3: One function returning the sections a plan commit changes, from `locked_change`'s reader; `locked_change` reuses it. **Tests:** `t/verb/plan/commit.t` (the design-lock cases unchanged).
@@ -135,6 +139,7 @@ The scratch file (path from P-152's accessor in `AAPP::Paths`; local, git-ignore
 * **2026-11-22:** The checklist lives in the scratch file: written at draft, rewritten after each refine round (a plan commit changing a design section before `start`); skills work through it; Q1 decided.
 * **2026-11-22:** Changelog line says what the plan adds; Target Issue none.
 * **2026-11-22:** Group plans keep the checklist until done; a failed draft leaves no scratch file; MANUAL.md in targets.
+* **2026-11-22:** Task 1.0: the heading request on P-173's Architecture & Codemap (the group checklist; P-152 as landed).
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
