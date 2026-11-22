@@ -39,7 +39,8 @@ Members run one after another; each lands on the feature branch before the next 
 
 1. **P-205** (`P205-amend-verb.md`): `aapp amend request | approve | refuse | withdraw | decision | deviation | status`, the ledger from the plan's header, and the move of requests into their plans at a group's `done`. First: P-153 and it both change `Plan/Amend.pm`; after P-152 (`Plan/Done.pm`).
 2. **P-153** (`P153-group-noun-and-architecture-spec.md`): the `aapp group` noun without the ledger words. After the amend verb, and after P-152 (`Plan/Done.pm`); to be refined before freeze.
-3. **Small plans cut from P-156** (`P156-argument-order.md`): one per command family (issue lane, commit, pause, pickup, commit subjects).
+3. **P-206** (`P206-group-landing-switch.md`): a group's `* **Landing:** feature | parent`, set only by `aapp group landing <gid> feature|parent` before freeze; `parent` lands each member on the group's parent. After P-153 (the `aapp group` noun).
+4. **Small plans cut from P-156** (`P156-argument-order.md`): one per command family (issue lane, commit, pause, pickup, commit subjects).
 
 ## Architecture & Codemap
 *Every changed section of `ARCHITECTURE.md` and `.agents/CODEMAP.md`, written out whole in a ```` fence, under the exact heading it has (or will have) in the file. Members do not edit these files; read the sections here as the target architecture. At the group's `done` a section replaces the file's section with the same heading, or is added at the end. `aapp plan commit` records a base line above each fence: `done` refuses a section the file changed meanwhile. Write `No changes.` under a file that keeps its content.*
