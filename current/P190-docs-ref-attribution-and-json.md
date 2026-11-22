@@ -9,7 +9,7 @@
 * **Base:** `e31d0aac` (feature/post-port-docs-overhaul)
 * **Worktree:** .workspace/P190 (plan/P190-docs-ref-attribution-and-json)
 * **Group:** P-187
-* **Commits:** `d5b3092b`
+* **Commits:** `4d988636`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- DO NOT EDIT THIS BLOCK DIRECTLY - IT IS MANAGED BY AAPP INIT. PLACE CUSTOMIZATIONS OUTSIDE. -->
 <!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
