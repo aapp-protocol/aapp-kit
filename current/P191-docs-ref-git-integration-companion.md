@@ -6,7 +6,7 @@
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** ⚡ In Development
-* **Base:** `e31d0aac` (feature/post-port-docs-overhaul)
+* **Base:** `43bb9ba1` (feature/post-port-docs-overhaul)
 * **Worktree:** .workspace/P191 (plan/P191-docs-ref-git-integration-companion)
 * **Group:** P-187
 * **Commits:** `ebe866f3`
