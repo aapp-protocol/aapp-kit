@@ -1,7 +1,7 @@
 # 🧩 Group Plan P-187: Post Port Docs Overhaul
 * **Created:** 2026-11-22 | **Last Refined:** 2026-11-22
 * **Plan ID:** P-187
-* **Changelog:** Added: Post Port Docs Overhaul
+* **Changelog:** Changed: overhaul user documentation, reference specs, guides, recipes, and manuals to match the pure Perl 5.26+ kit and noun-first CLI
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -19,13 +19,39 @@
 ---
 
 ## 1. Goal
-*What the group delivers as a whole, and the merge criterion (by default: every member archived and the pre-done gate green on the feature branch).*
+Bring every user-facing document (`docs/reference/`, `docs/concepts/`, `docs/guides/`, `docs/recipes/`, `README.md`, `MANUAL.md`, `CHEATSHEET.md`, `.agents/AGENTS.md`, `.agents/skills/`) into 100% factual alignment with the shipped Perl 5.26+ codebase (`lib/AAPP/`) and verb/core contracts (`lib/docs/`).
+
+**Merge criterion:** Every member plan archived, zero stale bash/`aapp refine`/`state_matrix` references, all `docs` rows in `.plans/pickup/perl-port-findings.md` resolved, zero broken relative links or machine paths, and the `pre-done` gate green on the feature branch.
 
 ## 2. Shared Decisions
-*Decisions every member follows: interfaces, naming, data formats, order constraints.*
+- **Two-phase member workflow (Check → Update):** Every member plan's `§3` has explicit per-file tasks: first **check** every claim, flag, config key, exit code, JSON field, event name, and command example against `lib/AAPP/` and `lib/docs/{verbs,core}/*.md`; second **update** the document.
+- **Clean break from bash:** Document only the Perl 5.26+ runtime, noun-first CLI (`aapp plan`, `aapp issue`, `aapp pickup`, `aapp review`), `AAPP::JSON`, `AAPP::Text`, `AAPP::Config`, and `.git/aapp.log`. Remove all `.sh`, `bash`, `python3`, `aapp refine`, `state_matrix.md`, and `aapp matrix` references.
+- **Code & contract boundary:** `lib/AAPP/` and `lib/docs/` are out of bounds for doc members. If code disagrees with `lib/docs/`, log an issue (`aapp issue log`) rather than documenting broken behavior; if a `lib/docs/` contract disagrees with right code, log an issue so the contract is fixed separately.
+- **Port findings:** Each member checks `.plans/pickup/perl-port-findings.md` for `docs` rows in its files (e.g., F34 in `16-group-amendments.md`, F35 in `10-integration-and-rebase.md`).
+- **Pending code plans coordination:** `P-153` (`aapp group`), `P-156` (CLI grammar), `P-109` (lifecycle events), `P-165` (`plan status`), `P-175` (group docs), `P-183` (githooks gate), `P-148` (`requireGpgSigning`), `P-166` (ledgers), and `P-173` (checklists) are still `🟣 Under Review`. Wave 1 members cover stable core mechanics; Wave 2 and Wave 4 members touching active CLI/events/skills either sequence after those plans or note follow-up deltas.
+- **Portability & links:** Use repository-relative links only; zero `file:///` URIs or absolute machine paths.
 
 ## 3. Members & Order
-*Which members can run in parallel and which wait for others. Membership itself is the `* **Members:**` line, written by the verbs. What development finds outside a member's Target Files goes through the group's `## 📋 Amendments Ledger` (`aapp plan amend group <id> …`).*
+Members run in 4 waves (within each wave, members have disjoint `§4 Target Files` and can run in parallel):
+- **Wave 1 (Stable Core Reference Docs):**
+  1. Configuration (`docs/reference/03-configuration-matrix.md`, `15-configuration-hierarchy.md`)
+  2. AI Attribution, Notes & JSON Output (`05-ai-attribution-and-notes.md`, `08-output-json.md`)
+  3. Git, Integration, Rebase & Companion (`10-integration-and-rebase.md`, `12-git-plumbing.md`, `17-companion-development.md` — covers F35)
+  4. Document Governance & Planning Health (`11-document-governance.md`, `13-planning-health-engine.md`)
+  5. Plan IDs & Platform Verification (`18-plan-id-allocation.md`, `19-platform-verification.md`)
+- **Wave 2 (Deep Code/Contract Verification & Active-Overlap Reference Docs):**
+  6. Lifecycle State Machine & Issue Protocol (`01-lifecycle-state-machine.md`, `07-issue-protocol.md`)
+  7. CLI Commands & Verbs (`02-cli-commands-and-verbs.md` — coordinate with `P-153`, `P-156`, `P-165`)
+  8. Plugins, Hooks & Event Telemetry (`04-plugin-and-hook-engine.md`, `06-plugin-protocol.md`, `09-event-telemetry.md` — coordinate with `P-109`)
+  9. Group Amendments (`16-group-amendments.md` — covers F34; coordinate with `P-175`)
+  10. Agent Skills & Slash Commands (`14-agent-skills-and-slash-commands.md` — coordinate with `P-173`, `P-153`)
+- **Wave 3 (Concepts, Guides & Recipes — after Wave 1–2):**
+  11. Concepts & Troubleshooting Guide (`docs/concepts/*.md`, `docs/guides/01-troubleshooting.md`)
+  12. Recipes: Getting Started & Integrations (`docs/recipes/getting-started/*.md`, `docs/recipes/integrations/*.md`)
+  13. Recipes: Plugins & Hooks (`docs/recipes/plugins-and-hooks/*.md`)
+  14. Recipes: Workflows & Troubleshooting (`docs/recipes/workflows/*.md`, `docs/recipes/troubleshooting/*.md`)
+- **Wave 4 (Front-Door Manuals & `.agents/` — final pass):**
+  15. **P-137** (`P137-perl-port-documentation-and-manuals.md`): `README.md`, `MANUAL.md`, `CHEATSHEET.md`, `.agents/AGENTS.md`, `.agents/skills/`.
 
 ## Architecture & Codemap
 *Every changed section of `ARCHITECTURE.md` and `.agents/CODEMAP.md`, written out whole in a ```` fence, under the exact heading it has (or will have) in the file. Members do not edit these files; read the sections here as the target architecture. At the group's `done` a section replaces the file's section with the same heading, or is added at the end. `aapp plan commit` records a base line above each fence: `done` refuses a section the file changed meanwhile. Write `No changes.` under a file that keeps its content.*
@@ -49,7 +75,7 @@ No changes.
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [ ] **Question 1:** Should Wave 2 members with pending CLI/event overlap (`02-cli-commands-and-verbs.md`, `04/06/09`, `14-agent-skills-and-slash-commands.md`) wait for `P-153`/`P-156`/`P-109` to land, or verify against current `lib/AAPP/` now and update via amendment later?
 
 ---
 
