@@ -6,7 +6,7 @@
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** ⚡ In Development
-* **Base:** `e31d0aac` (feature/post-port-docs-overhaul)
+* **Base:** `8026a64e` (feature/post-port-docs-overhaul)
 * **Worktree:** .workspace/P193 (plan/P193-docs-ref-ids-and-platform)
 * **Group:** P-187
 * **Commits:** `7725903d`
