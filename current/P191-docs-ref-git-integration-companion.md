@@ -5,8 +5,9 @@
 * **Changelog:** Changed: verify and update docs/reference/10-integration-and-rebase.md, 12-git-plumbing.md, and 17-companion-development.md (including F35)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `e31d0aac` (feature/post-port-docs-overhaul)
+* **Worktree:** .workspace/P191 (plan/P191-docs-ref-git-integration-companion)
 * **Group:** P-187
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -90,4 +91,5 @@ Wave 1 member of `P-187`. Verifies and updates `docs/reference/10-integration-an
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-22:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-11-22:** Plan drafted as Wave 1 member of `P-187`.
