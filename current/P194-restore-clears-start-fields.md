@@ -125,6 +125,9 @@ Each test is written with its task, together with its contract line in `lib/docs
 - [ ] `lib/AAPP/Runner/Plan/Start.pm` -> the "started before" rule stays.
 - [ ] `lib/AAPP/Runner/Plan/Abort.pm` -> abort's records stay.
 
+### Amendments
+- **DEV-1** 2026-11-22 · `lib/AAPP/Plan.pm` · An unknown header field is not kept in the header: AAPP::Doc::Plan moves it under Custom project additions on every save; the restore notice says so
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
