@@ -64,7 +64,7 @@ A template is a standard document the kit renders again and again; it belongs to
 - `templates/checklists/`: `release_checklist.md` (P-152 and P-174 add theirs here).
 - `templates/seeds/`: the seeds of §2.1 and the two managed documents (`AGENTS.md`, `pickup.md`): every file `aapp init` writes into a project from a starter.
 - The installed integration stays at the top of `templates/` and in `skills/`, `claude/`, as today (§2.1); moving it is not part of this plan.
-- `aapp install` copies `templates/` with its subfolders, as it copies the folder today.
+- `aapp install` copies `templates/` with its subfolders, as it copies the folder today; its kit signature (`Install.pm`'s `has_kit_signature`, which decides whether an installer clone may be removed) looks for `templates/seeds/AGENTS.md`.
 - The kit's release hook (`scripts/kit-on-release.sh`) updates the protocol version in every template under `templates/`, subfolders included (today `"$TEMPLATES_DIR"/*`, the top level only).
 
 ### 2.3 One resolver: `AAPP::Paths::template_path($relative)`
@@ -75,7 +75,7 @@ A template is a standard document the kit renders again and again; it belongs to
 
 ### 2.4 No template in a project (clean break)
 - `aapp init` stops writing `.plans/plan-template.md` and `.plans/release/release_checklist.md` (`Init.pm:473-474`, tier 1). Tier 1 sync and its `.new` handling leave the code when nothing uses them.
-- `Status.pm`'s plan-template drift check (`_collect_templates`, `.plans/plan-template.md`) leaves.
+- `Status.pm`'s plan-template drift check (`_collect_templates`, `.plans/plan-template.md`) leaves, and so does `Plan/Status.pm`'s skip of a `plan-template.md` in `current/`.
 - `Adoption.pm`'s template-drift trigger stays for what still writes `.new` (the managed documents of tier 2); it no longer concerns templates.
 - Nothing detects, names or migrates an existing project copy. The copies in this repository are removed by hand in one manual plans commit when this plan lands (§5 Question 1).
 
@@ -87,7 +87,7 @@ A template is a standard document the kit renders again and again; it belongs to
 ### 2.6 `aapp draft` through the refine hooks
 - `aapp draft` commits through `AAPP::Plan::edit_commit` with kind `draft`, as every other plan edit does: `pre-refine` (a gate; a refusal writes nothing), `on-refine` (in the transaction; a refusal commits nothing and removes the drafted file), the commit, `post-refine`.
 - The draft writes through P-180's operations (`plan_create`), so an `on-refine` handler gets the draft's leases through the envelope (P-180 §2.9) and its edits are part of the draft.
-- **`post-draft` leaves** (clean break): `AAPP::Hook`'s observer list, its section in `docs/reference/09-event-telemetry.md`, its cases in `t/core/event_telemetry.t`. Its facts travel in the refine payload (§2.7). The `draft` log event (`log_event('draft', …)`) and the issue provider's notice (`issue_send_refine`) stay as they are.
+- **`post-draft` leaves** (clean break): `AAPP::Hook`'s observer list, its section in `docs/reference/09-event-telemetry.md`, its cases in `t/core/event_telemetry.t`, the registration loop of `examples/hooks/doc-write-check.sample`. Its facts travel in the refine payload (§2.7). The `draft` log event (`log_event('draft', …)`) and the issue provider's notice (`issue_send_refine`) stay as they are.
 
 ### 2.7 One refine payload for every kind
 - `edit_event`'s payload: `command`, `event`, `plan_id`, `kind`, `args`, `files`, **`r_num`**, **`why`**, and `commit` for `post-refine`. One shape for every kind; kind-specific facts travel only in `args` and `files`.
@@ -105,7 +105,7 @@ A template is a standard document the kit renders again and again; it belongs to
 ### 🧪 Test inventory
 **New:** `t/core/paths.t::test_template_path_reads_kit_only`, `::test_template_path_missing_refuses`; `t/core/template_sync.t::test_init_writes_no_template_copies`, `::test_status_reports_no_template_drift`; `t/core/event_telemetry.t::test_refine_payload_shape`; `t/verb/plan/join.t::test_strict_join_reports_r_num`; `t/core/hooks.t::test_draft_runs_refine_hooks`, `::test_draft_on_refine_shapes_plan`, `::test_draft_pre_refine_refusal_writes_nothing`; `t/verb/plan/draft.t::test_strict_draft_reports_r_num`. Each sits on its task below.
 
-**Altered:** `t/core/template_sync.t` (its plan-template and release-checklist cases removed: no copies any more); `t/core/event_telemetry.t::test_plan_lifecycle_events` (`post-draft` cases become `post-refine` with kind `draft`); `t/core/kit_release_hook.t` (its mock kit's templates in subfolders); `t/core/install.t::test_install_creates_and_consumes` (a file in each subfolder).
+**Altered:** `t/core/template_sync.t` (its plan-template and release-checklist cases removed: no copies any more); `t/core/event_telemetry.t::test_plan_lifecycle_events` (`post-draft` cases become `post-refine` with kind `draft`); `t/core/kit_release_hook.t` (its mock kit's templates in subfolders); `t/core/install.t::test_install_creates_and_consumes` (a file in each subfolder; the installer clone, signed by `templates/seeds/AGENTS.md`, consumed); the tests reading seeds from the kit, on their `seeds/` paths: `t/core/plan_resolver.t::test_seed_issue_id` (`issues.md`, `done-issues-archive.md`), `t/core/verb_contracts.t::test_daily_verbs_in_agent_reference`, `::test_rules_file_has_no_walkthroughs`, `::test_rules_file_points_to_help`, `::test_every_skill_in_rules_index` (`AGENTS.md`), `t/verb/issue.t::test_agent_docs_rules` (`AGENTS.md`, `issues.md`).
 
 **Checked, unchanged**
 | Test | Why it stays |
@@ -118,17 +118,17 @@ A template is a standard document the kit renders again and again; it belongs to
 **How tests are written:** with the task they belong to (`**Tests:**` on the task); each test's contract line in `lib/docs/<area>/<file>.md` is written with it, because the test engine runs nothing while a test lacks one. A phase is done when its tests and every earlier phase's tests pass.
 
 ### Phase 1: The template home
-- [ ] Task 1.1: Move the templates into `templates/documents/` and `templates/checklists/`, the seeds and managed documents into `templates/seeds/` (§2.2), with `git mv`.
+- [ ] Task 1.1: Move the templates into `templates/documents/` and `templates/checklists/`, the seeds and managed documents into `templates/seeds/` (§2.2), with `git mv`. **Tests:** the seed readers on their `seeds/` paths: `t/core/plan_resolver.t::test_seed_issue_id`, the four `t/core/verb_contracts.t` cases, `t/verb/issue.t::test_agent_docs_rules`.
 - [ ] Task 1.2: `AAPP::Paths::template_path($relative)`: `$AAPP_TEMPLATES`, else the kit's `templates/`; a missing template refuses naming the path and `aapp install`. **Tests:** `t/core/paths.t::test_template_path_reads_kit_only`, `t/core/paths.t::test_template_path_missing_refuses`.
 - [ ] Task 1.3: `scripts/kit-on-release.sh` updates protocol versions in every template under `templates/`, subfolders included. **Tests:** `t/core/kit_release_hook.t` (its mock kit's templates in subfolders; the count covers them).
-- [ ] Task 1.4: `aapp install` copies the subfolders. **Tests:** `t/core/install.t::test_install_creates_and_consumes` (asserts a file in each subfolder).
+- [ ] Task 1.4: `aapp install` copies the subfolders; `has_kit_signature` looks for `templates/seeds/AGENTS.md`. **Tests:** `t/core/install.t::test_install_creates_and_consumes` (asserts a file in each subfolder and the installer clone consumed).
 
 ### Phase 2: Every caller through the resolver
 - [ ] Task 2.1: `AAPP::Plan::template_path` removed; `aapp draft`'s render uses `AAPP::Paths::template_path('documents/…')`. **Tests:** `t/verb/plan/draft.t` (its existing cases, on the new paths).
 - [ ] Task 2.2: `Pickup/Draft.pm`, `Review/Draft.pm`, `Plan/Queue.pm` through the resolver; their own lists removed. **Tests:** `t/verb/pickup.t`, `t/verb/review.t`, `t/verb/plan/queue.t` (existing cases, on the new paths).
 - [ ] Task 2.3: `Adoption.pm` through the resolver (`seeds/codemap.md`, `seeds/architecture.md`, `seeds/adoption.md`). **Tests:** `t/core/adoption.t` (existing cases).
 - [ ] Task 2.4: `Init.pm` through the resolver; seeds from `seeds/`; `.plans/plan-template.md` and `.plans/release/release_checklist.md` no longer written; the tier 1 sync and its `.new` handling removed. **Tests:** `t/core/template_sync.t` altered: its plan-template and release-checklist cases removed; `test_init_writes_no_template_copies` new.
-- [ ] Task 2.5: `Status.pm`'s plan-template drift check removed. **Tests:** `t/core/template_sync.t::test_status_reports_no_template_drift` new (no template entry in the drift list).
+- [ ] Task 2.5: `Status.pm`'s plan-template drift check removed; `Plan/Status.pm`'s `plan-template.md` skip removed. **Tests:** `t/core/template_sync.t::test_status_reports_no_template_drift` new (no template entry in the drift list).
 - [ ] Task 2.6: `TestRepo.pm` through the resolver.
 - [ ] Task 2.7: A grep of `lib/`, `scripts/`, `t/` finds no other path to a template (`templates/<name>` outside the resolver, `.plans/plan-template.md`, `.plans/release/release_checklist.md`).
 
@@ -138,13 +138,13 @@ A template is a standard document the kit renders again and again; it belongs to
 
 ### Phase 4: `aapp draft` through the refine hooks
 - [ ] Task 4.1: `aapp draft` commits through `edit_commit`, kind `draft`, `args` as given, `files` as committed, `r_num` and `why` from its strict-mode join. **Tests:** `t/core/hooks.t::test_draft_runs_refine_hooks` (pre, on, post with kind `draft`), `t/core/hooks.t::test_draft_on_refine_shapes_plan` (an `on-refine` handler's edit lands in the draft's commit), `t/core/hooks.t::test_draft_pre_refine_refusal_writes_nothing` (all three on `hooks.t`'s own refine-hook setup, action A580's handlers); `t/verb/plan/draft.t::test_strict_draft_reports_r_num` (its fact, the `post-refine` payload of the strict-mode join draft, recorded by action A043 in `t/actions/E1.pm`).
-- [ ] Task 4.2: `post-draft` removed from `AAPP::Hook`. **Tests:** `t/core/event_telemetry.t::test_plan_lifecycle_events` altered: its `post-draft` cases become `post-refine` with kind `draft`; `post-draft` leaves `@EVENTS`.
+- [ ] Task 4.2: `post-draft` removed from `AAPP::Hook` and from `examples/hooks/doc-write-check.sample`'s registration loop. **Tests:** `t/core/event_telemetry.t::test_plan_lifecycle_events` altered: its `post-draft` cases become `post-refine` with kind `draft`; `post-draft` leaves `@EVENTS`.
 
 ### Phase 5: Documentation & finish
 - [ ] Task 5.1: `docs/reference/04-plugin-and-hook-engine.md` (the refine payload; `on-refine` with kind `draft` as the way to shape new plans), `docs/reference/09-event-telemetry.md` (`post-draft` removed; `post-refine` with `r_num`, `why`), `docs/reference/11-document-governance.md` (templates read from the kit; tier 1 gone; seeds and managed documents).
 - [ ] Task 5.2: `lib/docs/verbs/plan.md` (`draft` reads `documents/…` from the kit; the refine hooks at draft; `join`'s payload), `lib/docs/verbs/review.md` (the RFC template's path).
-- [ ] Task 5.3: `templates/seeds/AGENTS.md`: the plan template's path in its text.
-- [ ] Task 5.4: Group P-173's `## Architecture & Codemap`: the template home, the resolver, the refine payload (a heading request to the group while it is in development, else edited before the group starts).
+- [ ] Task 5.3: `templates/seeds/AGENTS.md` and `templates/skills/aapp-plan/SKILL.md`: the plan template's path in their text.
+- [ ] Task 5.4: Check group P-173's `## Architecture & Codemap` against the implementation (the template home, the resolver, the refine payload); a difference is a heading request to the group.
 - [ ] Task 5.5: Checklist: every test named in Phases 1–4 exists, passes and has its contract line.
 - [ ] Task 5.6: `./aapp test strict quiet` passes.
 - [ ] Task 5.7: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
@@ -200,6 +200,13 @@ A template is a standard document the kit renders again and again; it belongs to
 - [ ] `lib/AAPP/Runner/Plan/Queue.pm` -> The queue seed through the resolver.
 - [ ] `lib/AAPP/Runner/Init.pm` -> Through the resolver; no template copies; tier 1 removed.
 - [ ] `lib/AAPP/Runner/Status.pm` -> The plan-template drift check removed.
+- [ ] `lib/AAPP/Runner/Plan/Status.pm` -> The `plan-template.md` skip removed.
+- [ ] `lib/AAPP/Runner/Install.pm` -> The kit signature on `templates/seeds/AGENTS.md`.
+- [ ] `examples/hooks/doc-write-check.sample` -> `post-draft` out of its registration loop.
+- [ ] `templates/skills/aapp-plan/SKILL.md` -> The plan template's path in its text.
+- [ ] `t/core/plan_resolver.t` -> Seeds read from `seeds/`.
+- [ ] `t/core/verb_contracts.t` -> `AGENTS.md` read from `seeds/`.
+- [ ] `t/verb/issue.t` -> `AGENTS.md` and `issues.md` read from `seeds/`.
 - [ ] `lib/AAPP/Adoption.pm` -> Through the resolver.
 - [ ] `lib/AAPP/Hook.pm` -> `post-draft` removed.
 - [ ] `lib/AAPP/TestRepo.pm` -> Through the resolver.
@@ -228,7 +235,6 @@ A template is a standard document the kit renders again and again; it belongs to
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `ARCHITECTURE.md` -> Through group P-173's `## Architecture & Codemap`.
 - [ ] `.agents/CODEMAP.md` -> Through group P-173's `## Architecture & Codemap`.
-- [ ] `templates/skills/` -> Installed integration; not moved here.
 
 ---
 
@@ -246,6 +252,7 @@ A template is a standard document the kit renders again and again; it belongs to
 * **2026-11-22:** Test inventory (new, altered, checked and unchanged); the draft-hook tests in `t/core/hooks.t` (its refine-hook setup), the strict-mode draft fact in `t/actions/E1.pm`.
 * **2026-11-22:** Installed templates are replaced on every `aapp install`; never edited.
 * **2026-11-22:** Written: one template home in the kit, in subfolders, one resolver, no template copies in projects; `aapp draft` through the refine hooks (kind `draft`), `post-draft` removed; `r_num` and `why` in the refine payload (P-130 §2.7, §2.9; the logging spec). Q1 (manual removal of this repository's copies) and Q2 (managed documents in `seeds/`) decided.
+* **2026-11-22:** Gaps closed: `Install.pm`'s kit signature on `seeds/AGENTS.md`, `Plan/Status.pm`'s template skip, `post-draft` in the hook example, the `aapp-plan` skill's template path, the seed-reading tests (`plan_resolver.t`, `verb_contracts.t`, `issue.t`); Task 5.4 checks the group's section.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
