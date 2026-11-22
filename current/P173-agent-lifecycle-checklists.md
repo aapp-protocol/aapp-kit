@@ -4,7 +4,7 @@
 * **Changelog:** Added: Agent Lifecycle Checklists
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Feature Branch:** none
 * **Members:** P-152, P-174, P-182
@@ -217,6 +217,7 @@ Every agent, in any project, gets the same standard checks at each phase, so a p
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-22:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-19:** Group drafted.
 * **2026-11-22:** `## Architecture & Codemap` written: the template tiers and the release hook (replaced), the agent lifecycle checklists (new section), CODEMAP §6 (new); §3: the group starts after P-180, and the sections P-180 rewrites are added after it lands.
 * **2026-11-22:** `## Architecture & Codemap`: `ARCHITECTURE.md` §3 (the tree with the template home) and CODEMAP's core section (`template_path`, `scratch_path`; `protocol_fill`, `protocol_empty`) as P-180 left them.
