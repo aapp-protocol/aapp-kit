@@ -5,8 +5,9 @@
 * **Changelog:** Changed: templates are read from the kit's templates folder only, through one resolver; aapp draft runs the refine hooks (kind draft) and post-draft leaves; the refine payload carries r_num and why; aapp.templateSync and .new copies removed
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
-* **Base:** none
+* **Status:** ⚡ In Development
+* **Base:** `e31d0aac` (feature/agent-lifecycle-checklists)
+* **Worktree:** .workspace/P182 (plan/P182-template-home-and-draft-hooks)
 * **Group:** P-173
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -259,6 +260,7 @@ A template is a standard document the kit renders again and again; it belongs to
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-22:** Plan frozen and activated into ⚡ In Development via freeze-start.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-21:** Drafted into group P-173.
 * **2026-11-22:** Test inventory (new, altered, checked and unchanged); the draft-hook tests in `t/core/hooks.t` (its refine-hook setup), the strict-mode draft fact in `t/actions/E1.pm`.
