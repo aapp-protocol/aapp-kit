@@ -9,7 +9,7 @@
 * **Base:** `b04b6737` (feature/post-port-docs-overhaul)
 * **Worktree:** .workspace/P137 (plan/P137-perl-port-documentation-and-manuals)
 * **Group:** P-187
-* **Commits:** none
+* **Commits:** `74c00a64`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
