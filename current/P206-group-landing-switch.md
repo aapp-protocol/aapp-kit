@@ -70,6 +70,9 @@ The readers that find a group by its branch stay on `Feature Branch`; a `parent`
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 
+### 🧪 Required Tests (Failure & Boundary Assertions)
+> Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
+
 ### Phase 1: The field and the command
 - [ ] Task 1.1: The group template writes `* **Landing:** feature`; `AAPP::State::group_landing`. **Tests:** (declared at refine, `aapp tdd`).
 - [ ] Task 1.2: `aapp group landing <gid> feature|parent` (§2.2): the status gate, the refusals, the write under lock, the commit, the no-change case. **Tests:** (declared at refine).
@@ -114,6 +117,9 @@ The readers that find a group by its branch stay on `Feature Branch`; a `parent`
 - [ ] `lib/AAPP/Runner/Amend.pm` -> `land now` on a group ledger reads the landing branch.
 - [ ] `t/verb/amend.t` -> Same.
 - [ ] `CHEATSHEET.md` -> The command.
+
+### 🧪 Required Test Files
+> Test files that must prove this plan's failure cases. Frozen with the blast radius.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Runner/Plan/Done.pm` -> A plan's own done is unchanged; its Base already names where it lands (P-179).
