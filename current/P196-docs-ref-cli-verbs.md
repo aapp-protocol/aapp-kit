@@ -9,7 +9,7 @@
 * **Base:** `f1d77530` (feature/post-port-docs-overhaul)
 * **Worktree:** .workspace/P196 (plan/P196-docs-ref-cli-verbs)
 * **Group:** P-187
-* **Commits:** none
+* **Commits:** `b0c5716b`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
