@@ -77,7 +77,7 @@ Every group plan in `.plans/current/` is brought to the new form once: its reque
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-Order: after P-152 (it changes `lib/AAPP/Runner/Plan/Done.pm`); before P-153 (it takes the ledger words P-153 drops; both change group `done`). `ARCHITECTURE.md` and `.agents/CODEMAP.md` changes are written in P-204's `## Architecture & Codemap`.
+Order: first in the group; before P-153 (it takes the ledger words P-153 drops; both change group `done`). `ARCHITECTURE.md` and `.agents/CODEMAP.md` changes are written in P-204's `## Architecture & Codemap`.
 
 ### Phase 1: The verb
 - [ ] Task 1.1: Move `lib/AAPP/Runner/Plan/Amend.pm` to `lib/AAPP/Runner/Amend.pm` with the §2.1 command line, the ledger from `AAPP::State::ledger_file`, the §2.3 checks and the §2.6 subjects, hook and event; remove `amend` from `AAPP::Runner::Plan`'s words; add the `amend` row to `lib/verbs.tsv`.
@@ -140,6 +140,7 @@ Order: after P-152 (it changes `lib/AAPP/Runner/Plan/Done.pm`); before P-153 (it
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** The P-152 wait leaves (archived).
 * **2026-11-22:** Q1: a member's deviation stays in its own `### Amendments`. Q2: landed lines leave the group at return; the rest are appended to their plans.
 * **2026-11-22:** `land now` picks its branch from the ledger plan, not a scope; `new member` lines stay on the group at return.
 * **2026-11-22:** Template paths as group P-173 declares them (`templates/seeds/AGENTS.md`, `templates/documents/group-template.md`); P-153 follows it for the ledger words and group `done`, not the amend module.
