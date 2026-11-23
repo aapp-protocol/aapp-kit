@@ -1,8 +1,8 @@
 # 🗺️ Plan P-156: Argument Order
-* **Created:** 2026-11-12 | **Last Refined:** 2026-11-18
+* **Created:** 2026-11-12 | **Last Refined:** 2026-11-23
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-156
-* **Changelog:** Changed: unify kit-wide CLI grammar with strict free-text-last parsing and action-target consistency; plans commit subjects name their event
+* **Changelog:** Changed: one argument reader for every command: action, target, keyword pairs and bare tokens, free text last
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -14,168 +14,65 @@
 ---
 
 ## 1. Context & Architectural Goal
+Every runner in `lib/AAPP/Runner/` reads its own arguments, each in its own way, so the grammar of P-204 §2 (`aapp <noun> <action> <target> [<keyword> <value>]… ["free text"]`) is a convention each runner may break: a free text in the middle, a keyword mistaken for text, an unknown token taken as a reason.
 
-While the kit largely adheres to a "noun-first" CLI philosophy under `lib/AAPP/Runner/`, the parameter sequencing across individual commands exhibits notable inconsistencies and ergonomic defects:
-1. **Inverted Action and Target**: Some commands position the action after the target (e.g. `aapp issue fix <num> abort`), where `abort` is the operative verb but reads like an option under `fix`.
-2. **Ambiguous Dual Semantics**: `aapp issue abort <num>` currently withdraws and archives an issue, while `aapp issue fix <num> abort` drops the open fix worktree while keeping the issue queued. Having two different abort semantics causes confusion and data-loss risks.
-3. **Keyword and Free-Text Collisions**: Free-text arguments compete with subcommand keywords for the same parameter slot. For instance, `aapp pause <reason>` versus `aapp pause status` required fragile workarounds so that a pause reason of `"status"` was not misparsed as the `status` inspection subcommand.
-4. **Scattered Free-Text Placement**: Free text appears in different positional slots across commands:
-   - At position 1: `aapp commit "<msg>" amendment <n>`, `aapp issue hotfix "<text>" file <path>...`
-   - In the middle: `aapp plan amend <id> request "<why>" file <path>`
-   - At the end: `aapp issue note <num> "<text>"`
-5. **Rigid Positional Chains**: `aapp issue log <sev> <type> "<symptom>"` enforces a strict positional slot sequence that forces the user to remember arbitrary parameter positions.
-
-**Goal:** Establish a single, kit-wide deterministic grammar:
-```text
-aapp <noun> <action> <target> [<keyword> <value>]... ["free text"]
-```
-- Standardize all command parsers in `lib/AAPP/Runner/` to follow this grammar.
-- Separate `issue abort <num>` (drop fix worktree) from `issue withdraw <num>` (archive issue to done ledger).
-- Disambiguate `aapp pause` by introducing `aapp pause hold ["<reason>"]`.
-- Ensure free text strictly comes last across all command domains, completely eliminating collision bugs and simplifying CLI documentation for P-137.
+**Goal:** one argument reader, `AAPP::Util::args_read`, that every command of group P-204 reads its arguments through. It is first in the group: P-205, P-208, P-153, P-206 and the plans cut from this one (P-210 to P-214) use it for every command they add or change.
 
 ---
 
 ## 2. Technical Blueprint
 
-### 2.1 The Universal Deterministic Grammar Rule
-All kit commands follow the canonical 5-part structure:
-```text
-aapp <noun> <action> <target> [<keyword> <value>]... ["free text"]
-```
-1. **Noun**: Top-level dispatcher namespace (`issue`, `plan`, `group`, `pickup`, `review`, `pause`, `commit`, `status`).
-2. **Action**: The operative subcommand verb immediately following the noun (`log`, `abort`, `withdraw`, `fix`, `close`, `add`, `order`, `hold`, `draft`, `freeze`, `start`, `done`).
-3. **Target**: The primary subject of the operation (`<id>`, `<num>`, `<slug>`, `<path>`) immediately following the action.
-4. **Keyword/Value Pairs**: Options, flags, and keyword pairs (`file <path>`, `for <owner>`, `land now`, `before <id>`, `cat <category>`) parsed in any order.
-5. **Free Text**: Positional, unkeyed prose strings (commit messages, reasons, lease rationales, symptoms, note bodies) placed strictly at the end of the argument string.
+### 2.1 `AAPP::Util::args_read($spec, @args)`
+- **The spec**, declared at the top of each runner: the keywords that take a value (`file`, `branch`, `note`, `sev`, …; repeatable or once; required or optional), the bare tokens (`force`, `json`, `land now` as one two-word token, …), and the number of trailing texts (0, 1 or 2; optional or required).
+- **The reading**, after the runner took its action and target: keyword pairs and bare tokens in any order, then the trailing texts. A value is the next argument as given, quoted text included, so `note "<text>"` holds a text without making it a trailing one.
+- **Refusals**, each before any write, naming the command's form from its spec: an unknown token, a keyword without its value, a keyword given twice that is not repeatable, a required keyword missing, a text that is not last (a known keyword or token after it), too many or too few trailing texts.
+- **The answer**: a hash of the keywords (a list for a repeatable one), the bare tokens set, and the trailing texts in order.
+- One implementation in `AAPP::Util`, beside `plan_number` and `plan_sort`; no runner keeps a parser of its own for the commands the group changes.
 
-### 2.2 Comparative Grammar Matrix
-
-| Domain | Current Command | Corrected Unified Command | Grammar Defect & Correction |
-| :--- | :--- | :--- | :--- |
-| **Issue Fix Abort** | `aapp issue fix <num> abort` | `aapp issue abort <num>` | **Inverted action & redundancy**: `abort` was trailing behind `<num>` under redundant `fix`. Restored to `<noun> <action> <target>`. |
-| **Issue Withdrawal** | `aapp issue abort <num>` *(archived issue)* | `aapp issue withdraw <num> ["<reason>"]` | **Ambiguous dual semantics**: Clarified `abort` (drops open fix, keeps issue queued) vs `withdraw` (retires/archives issue to done ledger). |
-| **Issue Logging** | `aapp issue log <sev> <type> "<symptom>" [file <path>]... [note "<text>"]` | `aapp issue log [sev <sev>] [type <type>] [file <path>]... [note "<text>"] "<symptom>"` | **Rigid positional chain**: `<sev>` and `<type>` slots preceded free text; made keyword-optional with symptom strictly last. |
-| **Issue Hotfix** | `aapp issue hotfix "<text>" [plan] [file <path>]...` | `aapp issue hotfix [plan] [file <path>]... "<text>"` | **Free text first**: Symptom string preceded options; moved strictly to end. |
-| **Issue Closing** | `aapp issue close <num> [why "<text>"]` | `aapp issue close <num> ["<why>"]` | **Conforms**: Target `<num>`, free text reason optionally bare at end. |
-| **Issue Queueing** | `aapp issue queue <num> [urgent \| normal \| low \| top \| before <id> \| remove]` | `aapp issue queue <num> [urgent \| normal \| low \| top \| before <id> \| remove]` | **Conforms**: Target `<num>`, options follow. |
-| **Issue Notes** | `aapp issue note <num> "<text>"` | `aapp issue note <num> "<text>"` | **Conforms**: Target `<num>`, free text note last. |
-| **Code Commit** | `aapp commit "<msg>" [agent <A>] [note "<text>"]` / `aapp commit amendment <n> "<msg>"` | `aapp commit [amendment <n>] [agent <A>] [vendor <V>] [model <M>] [note "<text>"] "<msg>"` | **Variable text position**: Message slot varied between index 0 and 2; free text `"<msg>"` placed strictly at end. |
-| **Pause Circuit** | `aapp pause "<reason>"` vs `aapp pause status` | `aapp pause hold ["<reason>"]` / `aapp pause status` / `aapp pause resume` | **Keyword/subcommand collision**: Bare reason `"status"` collided with status subcommand; disambiguated with explicit `hold`. |
-| **Pickup Add** | `aapp pickup add "<title>: <text>" [cat <category>]` | `aapp pickup add [cat <category>] "<title>: <text>"` | **Free text before options**: Category option previously followed message; options moved before free text. |
-| **Pickup Edit** | `aapp pickup edit <id> "<title>: <text>"` | `aapp pickup edit <id> [cat <category>] "<title>: <text>"` | **Conforms**: Target `<id>`, options, free text last. |
-| **Plan Drafting** | `aapp draft <slug> [issue <num>]` | `aapp plan draft <slug> [issue <num>]` | **Noun elevation**: Consolidated standalone lifecycle verb under `plan` noun hierarchy (`aapp plan draft`). |
-| **Plan Abort** | `aapp plan abort <id> [reason "<text>"] [force] [keep-branch]` | `aapp plan abort <id> [force] [force-cleanup] [keep-branch] [confirm] ["<reason>"]` | **Keyword vs bare text**: Allows bare free text reason strictly at end without requiring `reason` keyword. |
-| **Plan Restore** | `aapp plan restore <id> [reason "<text>"]` | `aapp plan restore <id> ["<reason>"]` | **Free text last**: Allows bare free text reason strictly at end. |
-| **Plan Commit** | `aapp plan commit <id> "<what changed>"` | `aapp plan commit <id> "<what changed>"` | **Conforms**: Target `<id>`, free text message last. |
-| **Plan Closes** | `aapp plan closes add <id> <num>` | `aapp plan closes <id> (add \| remove) <num>` | **Target placement**: Target `<id>` moved before action token. |
-| **Review Finding** | `aapp review flag <id> file <path> line <n> "<finding>"` | `aapp review flag <id> file <path> line <n> "<finding>"` | **Conforms**: Target `<id>`, keywords, free text finding last. |
-| **Review Fix** | `aapp review fix <id> <n> "<fix>"` | `aapp review fix <id> <n> "<fix>"` | **Conforms**: Target `<id>`, item `<n>`, free text fix last. |
-
-### 2.3 Sub-Parser Architecture & Unpacker Helpers
-In `lib/AAPP/Runner/`, runner modules implement deterministic unpacking:
-1. Extract free text if trailing:
-   ```perl
-   my $free_text = (@args && $args[-1] !~ /^(?:--?[a-zA-Z]|urgent|normal|low|top|last|before|after|all|force|plan|keep-branch)$/)
-                 ? pop @args : undef;
-   ```
-2. Extract action and target from the head of `@args`.
-3. Process remaining `@args` as key/value pairs or boolean flags.
-
-### 2.4 Commit Subjects Name Their Event
-A plans commit subject is `<noun>(<event>): <text>`: `<noun>` is the noun of the verb that wrote it, `<event>` the word that ran, so `git log --grep '<noun>(<event>)'` finds every such event. `refine` stays the event of the refining cycle: `aapp plan commit`, `aapp plan closes` and `aapp plan tdd`.
-
-| Verb | Current Subject | Corrected Subject |
-| :--- | :--- | :--- |
-| `aapp plan block` / `unblock` | `plan(refine): <id> blocked on #<n>` / `unblocked from #<n>` | `plan(block): <id> on #<n>` / `plan(unblock): <id> from #<n>` |
-| `aapp plan rename` | `plan(refine): <id> renamed to <file>` | `plan(rename): <id> to <file>` |
-| `aapp plan queue` | `roadmap: queue <id>` / `roadmap: queue <id> removed` | `plan(queue): <id> …` / `plan(queue): <id> removed` |
-| `aapp pickup add` / `edit` / `delete` / `commit` | `plan(refine): pickup …` | `pickup(add): …` / `pickup(edit): …` / `pickup(delete): …` / `pickup(commit): …` |
-
-The `issue(…)`, `plan(draft|freeze|start|done|abort|restore|amend|review|record)` subjects already match and stay.
+### 2.2 The grammar contract
+`lib/docs/core/util.md` holds the reader's contract; P-204 §2 holds the grammar. The members' verb contracts name their forms.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break`
-- **Fallback Inventory**: `None (Clean Break)`
-- Per project rules, clean break is mandatory during the Perl port. Legacy ambiguous command invocations (such as `aapp issue fix <num> abort` or `aapp pause <reason>` without `hold`) are retired cleanly without dual-syntax shim regexes.
+- **Compatibility Mode**: `Clean Break`.
+- **Fallback Inventory**: `None (Clean Break)`: a new function; the runners move to it with the member that changes them.
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 
-### Phase 1: Canonical Specification
-- [ ] Task 1.1: Author comprehensive CLI grammar specification in `lib/docs/core/cli-grammar.md` (`NEW FILE`) defining the 5-element sequence, unpacker logic, and comparative matrix.
+### Phase 1: The reader
+- [ ] Task 1.1: `AAPP::Util::args_read` (§2.1), its spec form and its refusals.
 
-### Phase 2: Issue Lane Refactoring
-- [ ] Task 2.1: Update `lib/AAPP/Runner/Issue/Abort.pm` so `aapp issue abort <num>` drops active fix worktrees without archiving the issue.
-- [ ] Task 2.2: Implement `lib/AAPP/Runner/Issue/Withdraw.pm` (`NEW FILE`) for `aapp issue withdraw <num> ["<reason>"]` archiving issues to the done ledger.
-- [ ] Task 2.3: Update `lib/AAPP/Runner/Issue/Log.pm` to accept `sev <S>` and `type <T>` keyword options, placing symptom free-text strictly at the end.
-- [ ] Task 2.4: Update `lib/AAPP/Runner/Issue/Hotfix.pm` to position free-text symptom strictly last after options.
-- [ ] Task 2.5: Remove deprecated `fix <num> abort` routing from `lib/AAPP/Runner/Issue/Fix.pm`.
-
-### Phase 3: Commit, Pause & Pickup Refactoring
-- [ ] Task 3.1: Update `lib/AAPP/Runner/Commit.pm` to parse trailing free-text commit message after keyword options.
-- [ ] Task 3.2: Update `lib/AAPP/Runner/Pause.pm` to require `aapp pause hold ["<reason>"]`, completely separating pause activation from `status` and `resume`.
-- [ ] Task 3.3: Update `lib/AAPP/Runner/Pickup/Add.pm` to position idea free text strictly last after `[cat <category>]`.
-
-### Phase 4: Verification & Contracts
-- [ ] Task 4.1: Author unit test `t/core/cli_grammar.t` (`NEW FILE`) verifying grammar conformance, unpacker edge cases, and clean break enforcement across all updated runners.
-- [ ] Task 4.2: Update contracts in `lib/docs/verbs/{issue,commit,pause,pickup,plan}.md`.
-- [ ] Task 4.3: Verify `./aapp test strict quiet` passes across all test suites.
-
-### Phase 5: Commit Subjects (§2.4)
-- [ ] Task 5.1: `plan(block|unblock|rename):` subjects in `lib/AAPP/Runner/Plan/{Block,Unblock,Rename}.pm`.
-- [ ] Task 5.2: `plan(queue):` subjects in `lib/AAPP/Runner/Plan/Queue.pm`.
-- [ ] Task 5.3: `pickup(add|edit|delete|commit):` subjects in `lib/AAPP/Runner/Pickup/{Add,Edit,Delete,Commit}.pm`.
-- [ ] Task 5.4: `t/verb/plan/rename.t` asserts the new subject; `lib/docs/verbs/plan.md` and `lib/docs/verbs/pickup.md` name them.
-- [ ] Task 5.5: The lifecycle prefix table in `templates/AGENTS.md` lists the new prefixes.
+### Phase 2: Contract and verification
+- [ ] Task 2.1: Contract `lib/docs/core/util.md`; tests `t/core/util.t`; test inventory at refine (`aapp tdd`).
+- [ ] Task 2.2: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the reader.
+- [ ] Task 2.3: Full suite (`aapp test strict quiet`); log every finding outside the Target Files as an issue.
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
 
 ### 📂 Target Files (Modifications & Additions)
-- [ ] `NEW FILE` -> `lib/docs/core/cli-grammar.md` -> Canonical kit-wide CLI grammar specification.
-- [ ] `NEW FILE` -> `lib/AAPP/Runner/Issue/Withdraw.pm` -> Dedicated runner for issue withdrawal and archival.
-- [ ] `NEW FILE` -> `t/core/cli_grammar.t` -> Test suite verifying unified CLI grammar.
-- [ ] `lib/AAPP/Runner/Issue.pm` -> Register `withdraw` action and update action dispatching.
-- [ ] `lib/AAPP/Runner/Issue/Abort.pm` -> Refactor `abort` to drop fix worktree and leave issue queued.
-- [ ] `lib/AAPP/Runner/Issue/Fix.pm` -> Remove legacy trailing abort syntax.
-- [ ] `lib/AAPP/Runner/Issue/Log.pm` -> Allow keyword-based `sev`/`type` and free text last.
-- [ ] `lib/AAPP/Runner/Issue/Hotfix.pm` -> Position free text symptom last.
-- [ ] `lib/AAPP/Runner/Commit.pm` -> Position free text commit message last.
-- [ ] `lib/AAPP/Runner/Pause.pm` -> Implement `hold` action to disambiguate reason from subcommands.
-- [ ] `lib/AAPP/Runner/Pickup/Add.pm` -> Position idea free text last.
-- [ ] `lib/docs/verbs/issue.md` -> Update contract with `abort` vs `withdraw` and new grammar.
-- [ ] `lib/docs/verbs/commit.md` -> Update contract with free text message last.
-- [ ] `lib/docs/verbs/pause.md` -> Update contract with `hold` action.
-- [ ] `lib/docs/verbs/pickup.md` -> Update contract with options before text.
-- [ ] `CHEATSHEET.md` -> Update cheatsheet with standardized command forms.
-- [ ] `lib/AAPP/Runner/Plan/Block.pm` -> `plan(block):` subject.
-- [ ] `lib/AAPP/Runner/Plan/Unblock.pm` -> `plan(unblock):` subject.
-- [ ] `lib/AAPP/Runner/Plan/Rename.pm` -> `plan(rename):` subject.
-- [ ] `lib/AAPP/Runner/Plan/Queue.pm` -> `plan(queue):` subjects.
-- [ ] `lib/AAPP/Runner/Pickup/Edit.pm` -> `pickup(edit):` subject.
-- [ ] `lib/AAPP/Runner/Pickup/Delete.pm` -> `pickup(delete):` subject.
-- [ ] `lib/AAPP/Runner/Pickup/Commit.pm` -> `pickup(commit):` subject.
-- [ ] `t/verb/plan/rename.t` -> Asserts `plan(rename):`.
-- [ ] `lib/docs/verbs/plan.md` -> Names the new plan subjects.
-- [ ] `templates/AGENTS.md` -> Lifecycle prefix table lists the new prefixes.
+> **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
+>
+> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose.
+- [ ] `lib/AAPP/Util.pm` -> `args_read`.
+- [ ] `NEW FILE` -> `lib/docs/core/util.md` -> Its contract.
+- [ ] `NEW FILE` -> `t/core/util.t` -> Its tests.
+- [ ] `lib/AAPP/Tests.pm` -> Register `util => 'AAPP::Util'` in `%MODULES`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `lib/AAPP/Doc/Group.pm` -> Owned by P-153.
-- [ ] `lib/AAPP/Runner/Group.pm` -> Owned by P-153.
-- [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Pre-commit hook remains untouched.
-- [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Write guard remains untouched.
+- [ ] `lib/AAPP/Runner/` -> No runner changes here; each member moves its own commands to the reader.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*(None — design is fully specified)*
+* [ ] **Question 1 (Commands no member changes):** the commands the group's members do not touch (`status`, `release`, `sync`, `test`, `note`, `ai`, `companion`, …) keep their own parsing after the group (`AAPP::Sync::parse_args`, `AAPP::Tests::parse_args` among them). Options: (a) a later plan moves them to the reader, one implementation in the end; (b) this plan moves them now, a larger first member.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Cut down for group P-204: the shared argument reader only, first in the group; the command changes went to P-210 (issue lane), P-211 (commit), P-212 (pause), P-213 (pickup), P-214 (plan and review arguments, subjects).
 * **2026-11-22:** File renamed from P156-cli-grammar-standardization.md to P156-argument-order.md.
 * **2026-11-19:** Aligned with P-153: group joining (`plan join`/`leave`, `draft … group`, `restore … group`) leaves `aapp plan`; `GroupDoc.pm` is `lib/AAPP/Doc/Group.pm`.
 * **2026-11-18:** §2.4 and Phase 5: plans commit subjects name the event that wrote them.
