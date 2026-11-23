@@ -176,6 +176,7 @@ From a full run with a stub gate (check 1 against `HEAD`, `aapp plan commit` app
 ### Amendments
 - **R1** 2026-11-23 · P-207 · `t/actions/E6.pm` · test_done_refuses_dirty_plan reads its facts from an action: a done case of a plan with uncommitted edits in t/actions/E6.pm — committed
 - **DEV-1** 2026-11-23 · `lib/AAPP/Hooks/PostRewrite.pm` · the post-rewrite record checks for uncommitted edits before writing and logs its own refused commits.record event (plan, reason uncommitted, hashes), instead of relying on plans_commit's refused event
+- **DEV-2** 2026-11-23 · `lib/AAPP/Plan.pm` · refuse_uncommitted judges a file this process already leased by the lease's start hash, not by a diff against HEAD: group done's internal aapp commit holds the kit's own pending Worktree write
 
 ---
 
