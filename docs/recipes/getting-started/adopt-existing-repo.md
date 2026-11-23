@@ -12,7 +12,7 @@ tags: [adoption, init, setup, onboarding, upgrade]
 Bring an existing Git repository under AAPP without breaking its workflows, CI or branches, and keep it current as the kit evolves.
 
 ## 📋 Prerequisites
-- Git and Perl 5.26 or later ([Platform Verification](../../reference/19-platform-verification.md) lists what is tested).
+- Git, Bash and Perl 5.26 or later ([Platform Verification](../../reference/19-platform-verification.md) lists what is tested).
 - A repository with a clean working tree.
 - An AI coding agent: Claude Code and Antigravity are wired in; others read `.agents/AGENTS.md` ([Agent Skills](../../reference/14-agent-skills-and-slash-commands.md#3-how-skills-reach-each-agent)).
 
@@ -85,7 +85,7 @@ aapp upgrade          # fetches the latest kit and reinstalls it (from AAPP_UPST
 cd your-project
 aapp init             # brings this project to the new protocol
 ```
-`init` refreshes the kit's protocol blocks and leaves your text outside them; hooks and kit skills are replaced with the new versions; your ledgers and plans are never overwritten. How a template that you changed outside its protocol block is treated (kept with a `.new` copy beside it, overwritten, or left alone) is `aapp.templateSync` ([Release & Templates](../../reference/03-configuration-matrix.md#release--templates)); the adoption checklist lists such drift as `[TEMPLATE-DRIFT]`.
+`init` refreshes the kit's protocol blocks and leaves your text outside them; hooks and kit skills are replaced with the new versions; your ledgers and plans are never overwritten. Templates (the plan template among them) are read from the installed kit and never copied into your repository; to shape new plans, see [Document Governance](../../reference/11-document-governance.md#templates).
 
 ## ⚠️ Gotchas
 - **Machine paths:** never commit absolute paths (home directories, `file://` links) into `.plans/` or `.agents/`; the pre-commit hook refuses them.

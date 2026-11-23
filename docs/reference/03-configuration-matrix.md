@@ -9,7 +9,7 @@ The kit's settings are Git configuration keys under `aapp.*`, set per repository
 
 `aapp init` writes some keys with their defaults so they are visible in `.git/config`; a key that is not set behaves as its default. Only the keys marked *allowed in system and user files* may be set in those files; any other key there is refused.
 
-**Groups:** [Attribution & Notes](#attribution--notes) · [Commits & Changelog](#commits--changelog) · [Plans & Worktrees](#plans--worktrees) · [Governance](#governance) · [Groups & Amendments](#groups--amendments) · [Issues & Fixes](#issues--fixes) · [Integration](#integration) · [Branches, Remote & Sync](#branches-remote--sync) · [Write Guard](#write-guard) · [Hooks & Plugins](#hooks--plugins) · [Offline](#offline) · [Status & Output](#status--output) · [Release & Templates](#release--templates) · [Companion](#companion) · [Logging](#logging) · [Environment Variables](#environment-variables)
+**Groups:** [Attribution & Notes](#attribution--notes) · [Commits & Changelog](#commits--changelog) · [Plans & Worktrees](#plans--worktrees) · [Groups & Amendments](#groups--amendments) · [Issues & Fixes](#issues--fixes) · [Integration](#integration) · [Branches, Remote & Sync](#branches-remote--sync) · [Write Guard](#write-guard) · [Hooks & Plugins](#hooks--plugins) · [Offline](#offline) · [Status & Output](#status--output) · [Release & Templates](#release--templates) · [Companion](#companion) · [Logging](#logging) · [Environment Variables](#environment-variables)
 
 ---
 
@@ -79,7 +79,7 @@ Characters · default `300` · read by the `pre-commit` hook, `aapp commit`, `aa
 - The longest a changelog bullet may be.
 
 ### `aapp.subjectMaxLen`
-Characters · default `72` · read by the `commit-msg` hook, `aapp plan`, `aapp issue`, `aapp pickup`, `aapp done` · allowed in system and user files · a value that is not a positive whole number counts as `72`
+Characters · default `72` · read by the `commit-msg` hook, `aapp refine`, `aapp issue`, `aapp done` · allowed in system and user files · a value that is not a positive whole number counts as `72`
 - The longest a commit subject may be, for code commits and for the kit's own plans commits.
 
 ### `aapp.commitLineMaxLen`
@@ -128,40 +128,19 @@ Command template · default none (personal) · read by `aapp start`
 - `<command>`: run, detached, in a new plan worktree to open a session there (an agent CLI, a terminal, an editor). Placeholders: `{path}`, `{id}`, `{branch}`, `{slug}`, `{plan_file}`; the same values are exported as `AAPP_WORKTREE`, `AAPP_PLAN_ID`, `AAPP_BRANCH`, `AAPP_SLUG`, `AAPP_PLAN_FILE`. Its output goes to a log file; a command that cannot start is reported and the plan stays started.
 
 ### `aapp.planState.<slug>`
-Text, one key per status · default the kit's statuses · read by `aapp status`, `aapp plan status` and every verb that reads a plan's Status
-- `<emoji>|<name>|<heading>|<rank>`: declares a plan status. A slug of a kit status (`under-review`, `refining`, `frozen`, `in-development`, …) replaces it; a new slug adds one. `<heading>` is the `aapp status plans` board section it is listed under, `<rank>` orders the sections.
+Text, one key per status · default the kit's statuses · read by `aapp matrix`, `aapp status` and every verb that reads a plan's Status
+- `<emoji>|<name>|<heading>|<rank>`: declares a plan status. A slug of a kit status (`under-review`, `refining`, `frozen`, `in-development`, …) replaces it; a new slug adds one. `<heading>` is the `state_matrix.md` section it is listed under, `<rank>` orders the sections.
 
 ### `aapp.pickupTitleMax`
-Characters, at least `10` · default `72` · read by `aapp pickup add`, `aapp pickup commit`, `aapp status`
+Characters, at least `10` · default `72` · read by `aapp refine pickup`, `aapp status`
 - The longest an idea's title in `pickup.md` may be. A value below 10 or not a whole number is refused, naming the key.
-
----
-
-## Governance
-
-Lifecycle transition gates (`freeze`, `start`, `done`, `abort`, and amendment approvals).
-
-### `aapp.governance`
-Enum · default `hitl` · read by `aapp freeze`, `aapp start`, `aapp done`, `aapp plan abort`, `aapp plan amend` · allowed in system and user files
-- `hitl`: human-in-the-loop defaults; queries `aapp.governanceHandler` if configured, otherwise allows internal pairing.
-- `strict`: transition gates and amendment approvals fail closed unless `aapp.governanceHandler` is configured and exits `0`.
-- `lax`: advisory check; emits warnings on handler refusal or absence, and allows transitions.
-- `autonomous`: headless/batch execution; auto-approves when internal invariants pass.
-
-### `aapp.governanceHandler`
-Command or path · default none · read by `AAPP::Governance` · allowed in system and user files
-- External authority executable invoked with JSON IPC on stdin for lifecycle transition gates and `verify_amendment`. Required in `strict` mode.
-
-### `aapp.governanceTimeout`
-Seconds, at least `1` · default `10` · read by `AAPP::Governance` · allowed in system and user files
-- Maximum execution time for `aapp.governanceHandler`.
 
 ---
 
 ## Groups & Amendments
 
 ### `aapp.amendmentApprovalRequired`
-Boolean · default `true` · read by `aapp plan amend`
+Boolean · default `true` · read by `aapp refine <amend-id> request|approve|decision`
 - `true`: a member's request waits for an approver (`approve <n>` / `refuse <n> "<reason>"`), a person or a managing agent.
 - `false`: a file request is `approved (auto)` when made; a correction of the group's text is recorded with `decision "<heading>" "<reason>"`.
 - Any other value is refused, naming the key. Flow: [16. Group Amendments](16-group-amendments.md).
@@ -403,13 +382,7 @@ Word · default `parallel` · read by `aapp test` (the kit's Perl tests)
 Number, 2 or more · default the CPU count rounded down to a multiple of 4 · read by `aapp test` in `parallel` mode
 - The test files run at once; set it below the CPU count to keep threads free for other work. A number below 2 is refused, naming the key; nothing runs.
 
-### `aapp.templateSync`
-Enum · default `safe` · read by `aapp init`, `aapp upgrade`
-In every mode a missing file is created from its template, and project data files (ledgers, road maps) are never overwritten ([11. Document Governance](11-document-governance.md)).
-- `safe`: in a file with the kit's managed block (`<!-- AAPP-PROTOCOL:START … END -->`), the block is refreshed and the rest is kept. A template file without a block that differs from the kit's is kept, and the kit's version is written beside it as `<file>.new`.
-- `strict`: managed blocks are refreshed as in `safe`; a template file without a block that differs is overwritten with the kit's version.
-- `manual`: existing files are left untouched.
-- Any other value counts as `safe`.
+Templates take no setting: they are read from the installed kit, and `aapp init` always refreshes the kit's block in the managed documents ([11. Document Governance](11-document-governance.md)).
 
 ---
 

@@ -54,19 +54,7 @@ Context describing the local repository checkout.
 
 ## Lifecycle Observer Payloads (`data`)
 
-### 1. `post-draft`
-Dispatched when a new plan blueprint is scaffolded and registered.
-
-| Field | Type | Holds |
-| :--- | :--- | :--- |
-| `command` | string | `"plan"` |
-| `event` | string | `"draft"` |
-| `plan_id` | string | the allocated Plan ID (e.g. `"P-104"`) |
-| `slug` | string | the blueprint slug |
-| `plan_file` | string | relative path to the plan blueprint |
-| `group` | string | parent group ID, or `"none"` |
-
-### 2. `post-freeze`
+### 1. `post-freeze`
 Dispatched when a blueprint's design and blast radius are locked.
 
 | Field | Type | Holds |
@@ -76,7 +64,7 @@ Dispatched when a blueprint's design and blast radius are locked.
 | `plan_id` | string | the frozen Plan ID |
 | `plan_file` | string | relative path to the blueprint |
 
-### 3. `post-start`
+### 2. `post-start`
 Dispatched when a plan is activated into active development (`⚡ In Development`).
 
 | Field | Type | Holds |
@@ -88,20 +76,22 @@ Dispatched when a plan is activated into active development (`⚡ In Development
 | `worktree` | string | path to the dedicated worktree, or `"none"` |
 | `branch` | string | branch name cut for development, or `"none"` |
 
-### 4. `post-refine`
-Dispatched after an edit or amendment commit lands on an active plan.
+### 3. `post-refine`
+Dispatched after the plans commit of a plan edit, a new plan's draft included (kind `draft`). One payload for every kind.
 
 | Field | Type | Holds |
 | :--- | :--- | :--- |
 | `command` | string | `"plan"` |
 | `event` | string | `"refine"` |
-| `plan_id` | string | the refined Plan ID |
-| `kind` | string | refinement kind (e.g. `"draft"`, `"message"`, `"slug"`, `"group"`, `"request"`, `"approve"`) |
-| `args` | list | arguments passed to the refine operation |
-| `files` | list | target files touched or amended |
+| `plan_id` | string | the refined Plan ID (for a draft, the new plan's) |
+| `kind` | string | refinement kind (e.g. `"draft"`, `"message"`, `"slug"`, `"group"`) |
+| `args` | list | arguments passed to the refine operation (for a draft, its arguments as given) |
+| `files` | list | every path the commit holds |
+| `r_num` | string | the R-line a strict-mode join wrote into its group's ledger (`"R7"`), from `draft … group` and `plan join`; `""` when none |
+| `why` | string | that join's why; `""` when no R-line was written |
 | `commit` | string | short SHA of the refinement commit |
 
-### 5. `post-done`
+### 4. `post-done`
 Dispatched after an implemented plan is archived to `.plans/done/`.
 
 | Field | Type | Holds |
@@ -114,7 +104,7 @@ Dispatched after an implemented plan is archived to `.plans/done/`.
 | `commits` | list | list of commit SHAs belonging to this plan |
 | `worktree` | string | relative worktree path, or `"none"` |
 
-### 6. `post-abort`
+### 5. `post-abort`
 Dispatched when an active plan is abandoned and relocated to `.plans/aborted/`.
 
 | Field | Type | Holds |
@@ -128,7 +118,7 @@ Dispatched when an active plan is abandoned and relocated to `.plans/aborted/`.
 | `branch` | string | branch removed, or `""` |
 | `commits` | list | unmerged commits recorded in the plan |
 
-### 7. `post-active`
+### 6. `post-active`
 Dispatched when the active plan execution pointer buffer is updated.
 
 | Field | Type | Holds |
@@ -139,7 +129,7 @@ Dispatched when the active plan execution pointer buffer is updated.
 | `active_plan` | string | newly designated Plan ID, or `"none"` |
 | `previous_plan` | string | previously active Plan ID, or `"none"` |
 
-### 8. `post-tdd`
+### 7. `post-tdd`
 Dispatched when test-driven development failure sections are injected into a blueprint.
 
 | Field | Type | Holds |
@@ -149,7 +139,7 @@ Dispatched when test-driven development failure sections are injected into a blu
 | `plan_id` | string | the target Plan ID |
 | `plan_file` | string | relative path to the blueprint |
 
-### 9. `post-commit`
+### 8. `post-commit`
 Dispatched after `aapp commit` records a code commit in the active plan.
 
 | Field | Type | Holds |
@@ -164,7 +154,7 @@ Dispatched after `aapp commit` records a code commit in the active plan.
 | `vendor` | string | AI vendor name, or `""` |
 | `model` | string | AI model ID, or `""` |
 
-### 10. `post-land`
+### 9. `post-land`
 Dispatched after an amendments member's commits land onto its group's feature branch.
 
 | Field | Type | Holds |
@@ -176,7 +166,7 @@ Dispatched after an amendments member's commits land onto its group's feature br
 | `feature_branch` | string | target feature branch name |
 | `commit_sha` | string | landed commit SHA |
 
-### 11. `post-issue`
+### 10. `post-issue`
 Unified observer hook dispatched across all issue operations and transitions.
 
 | Operation | `event` | Additional Fields in `data` |
@@ -189,7 +179,7 @@ Unified observer hook dispatched across all issue operations and transitions.
 | Hotfix | `"hotfix"` | `issue_id` (string), `blocked_plan` (string), `files` (list) |
 | Withdraw | `"withdraw"` | `issue_id` (string), `reason` (string) |
 
-### 12. `post-pause`
+### 11. `post-pause`
 Dispatched after the master emergency brake pauses the project.
 
 | Field | Type | Holds |
@@ -199,7 +189,7 @@ Dispatched after the master emergency brake pauses the project.
 | `reason` | string | pause reason or description |
 | `shared` | boolean | `true` if paused with shared lock file |
 
-### 13. `post-resume`
+### 12. `post-resume`
 Dispatched after normal velocity is restored by `aapp pause resume`.
 
 | Field | Type | Holds |
@@ -209,7 +199,7 @@ Dispatched after normal velocity is restored by `aapp pause resume`.
 | `restored_count` | number | count of worktree stashes restored |
 | `drift_found` | number | count of worktrees with detected drift |
 
-### 14. `post-sync`
+### 13. `post-sync`
 Dispatched after worktree synchronization completes with remote.
 
 | Field | Type | Holds |
@@ -220,7 +210,7 @@ Dispatched after worktree synchronization completes with remote.
 | `remote` | string | remote repository name |
 | `worktrees` | list | list of worktrees synchronized |
 
-### 15. `pre-pickup` and `post-pickup`
+### 14. `pre-pickup` and `post-pickup`
 Observer and gate lifecycle hooks dispatched across pickup operations (`list`, `categories`, `add`, `edit`, `delete`, `draft`, `commit`).
 
 #### `pre-pickup` (Gate)

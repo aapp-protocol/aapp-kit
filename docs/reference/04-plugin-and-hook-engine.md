@@ -58,7 +58,7 @@ on-sync	.agents/skills/team-transport/sync.sh	sha256:4d8a1c3...	45	gate
   3. `expected_sha256`: Expected SHA256 checksum prefixed with `sha256:`.
   4. `timeout`: Execution timeout in seconds (positive integer; defaults to `10` if empty or omitted).
   5. `mode`: Execution mode — `gate` (fails closed, aborts lifecycle on failure/timeout) or `notify` (logs advisory warning and proceeds). Defaults to `gate`.
-* **Tab-Delimited Parsing**: Parsed line-by-line on tabs in Perl (`AAPP::HookDispatcher` / `AAPP::Hook`); malformed lines with unexpected columns are rejected with an explicit error.
+* **Pure POSIX Line Parsing**: Parsed using `TAB=$(printf '\t')` to guarantee 100% compatibility with `dash` (`/bin/sh` on Debian/Ubuntu), avoiding non-portable bashisms (`$'\t'`). Malformed lines with unexpected 6th fields are rejected with an explicit error.
 * **Portable SHA256 Resolution Chain (Fail-Closed)**: Computes hashes dynamically by resolving host binaries: `sha256sum` (Linux) -> `shasum -a 256` (macOS) -> `sha256` (BSD) -> `openssl dgst -sha256`. If no SHA256 utility exists on the system, the dispatcher hard-aborts.
 * **Integrity Gate**: If the live file's SHA256 does not match `expected_sha256`, the lifecycle transition is refused with an integrity violation diagnostic.
 * **Multi-Hook Multiplexing**: Multiple handlers may bind to the same event. They execute sequentially in order of registration.
@@ -145,14 +145,17 @@ AAPP wires symmetric pre-mutation quality gates, in-transaction action delegates
 | `post-done` | Observer | Post-commit | `notify` | No | Plan ID, destination archive path in `.plans/done/`, commit SHA, recorded commits array. |
 | `post-abort` | Observer | Post-commit | `notify` | No | Plan ID, archive path in `.plans/aborted/`, reason, worktree, branch, recorded commits array (P-69). |
 | `on-integrate` | Action Delegate | In-transaction | `gate` | **YES** | Action delegate (P-55): replaces built-in squash / fast-forward; `plan_id`, `plan_file`, `plan_branch`, `target_branch`, `worktree`. A refusal leaves plan archived; `aapp done <id>` retries. |
-| `pre-refine` | Gate | Pre-commit | `gate` | **YES** | Every plan refine/edit (`aapp draft`, `aapp plan commit/rename/block/unblock/closes/join/leave/amend`, `aapp pickup commit`, `aapp issue commit/branch/note`): `plan_id` (empty for `pickup` / `issues`), `kind`, `args`, `files` (empty). A refusal commits nothing. |
-| `on-refine` | Action Delegate | In-transaction | `gate` | **YES** | Just before the plans commit of a refine (P-99): `plan_id`, `kind`, `args`, `files`. A refusal commits nothing (a remote record that must succeed). |
-| `post-refine` | Observer | Post-commit | `notify` | No | After the plans commit of a refine (P-99): `plan_id`, `kind`, `args`, `files`, `commit`. Logging, notifications, remote records. |
+| `pre-refine` | Gate | Pre-commit | `gate` | **YES** | Every plan edit, a new plan's `aapp draft` included (kind `draft`): `plan_id` (empty for `pickup` / `issues`), `kind`, `args`, `files` (empty), `r_num`, `why`. A refusal commits nothing; a refused draft writes no plan. |
+| `on-refine` | Action Delegate | In-transaction | `gate` | **YES** | Just before the plans commit of a plan edit or draft: `plan_id`, `kind`, `args`, `files`, `r_num`, `why`. It may edit the plan (through `aapp`, with the verb's leases): its edits land in the same commit. A refusal commits nothing (a remote record that must succeed); a refused draft's writes are put back. |
+| `post-refine` | Observer | Post-commit | `notify` | No | After the plans commit of a plan edit or draft: `plan_id`, `kind`, `args`, `files`, `r_num`, `why`, `commit`. `r_num` and `why` name the R-line a strict-mode join wrote (`""` when none). Logging, notifications, remote records. |
 | `post-pause` | Observer | Post-stash | `notify` | No | Pause reason, dirty worktree inventory, pause buffer path. |
 | `post-resume` | Observer | Post-restore | `notify` | No | Restored plan ID, restored worktree count, drift detected. |
 | `pre-sync` | Gate | Pre-network | `gate` | **YES** | Action (`push`/`pull`/`sync`), remote, worktrees. |
 | `on-sync` | Action Delegate | In-transport | `gate` | **YES** | Action, remote, worktrees (transports remote state). |
 | `post-sync` | Observer | Post-transport | `notify` | No | Action, remote, worktrees, transport result. |
+
+### Shaping New Plans
+The plan template is the kit's own (`templates/documents/plan-template.md`, read in place and replaced by every `aapp install`); a project never edits it. To give every new plan a project's own shape, such as an extra section, register an `on-refine` handler and act when `kind` is `draft`: `files[0]` is the new plan, and the handler edits it through `aapp` with the leases the draft lends it. The edit lands in the draft's commit. A project's own rules for agents belong in `.agents/PROJECT.MD`.
 
 ---
 

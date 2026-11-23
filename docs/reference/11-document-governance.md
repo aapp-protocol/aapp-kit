@@ -1,60 +1,59 @@
 ---
 title: Three-Tier Document Governance Model
-description: Template synchronization, HTML delimiter blocks, divergence handling, and auto-healing in AAPP.
+description: Templates read from the kit, managed documents with HTML delimiter blocks, and project data in AAPP.
 ---
 
 # 📜 Three-Tier Document Governance Model
 
-AAPP manages repository files across upgrades, re-initializations, and migrations using a deterministic **Three-Tier Document Governance Model**. This guarantees that project domain data is never erased, user rules are preserved, and engine templates stay updated.
+AAPP keeps the kit's files and the project's files apart, across upgrades and re-initializations. Templates stay in the kit and are never copied into a project; what `aapp init` writes into a project is either a managed document, whose kit block it refreshes, or project data, which it never overwrites.
 
 ---
 
-## The Three Tiers
+## Templates, Managed Documents and Seeds
 
 ```text
 ┌────────────────────────────────────────────────────────────────────────┐
-│                   TIER 1: PURE ENGINE TEMPLATES                        │
-│   • .plans/plan-template.md       • .plans/done/000-archive-ledger.md  │
-│   • .plans/release/release_       • .githooks/*                        │
-│     checklist.md                                                       │
-│   Strategy: Refreshed by aapp init. Writes .new buffers if diverged.  │
+│  TEMPLATES (the kit's, read in place, never copied)                    │
+│   • templates/documents/  plan, group plan and RFC templates           │
+│   • templates/checklists/ the checklists the kit renders               │
+│   Strategy: replaced by every `aapp install`; never edited.            │
 ├────────────────────────────────────────────────────────────────────────┤
-│                   TIER 2: HYBRID GOVERNANCE FILES                      │
-│   • .agents/AGENTS.md             • .plans/pickup.md                   │
-│   Strategy: Managed strictly between HTML delimiter markers. Custom    │
-│   user rules and pickup ideas outside markers are 100% preserved.      │
+│  TIER 2: MANAGED DOCUMENTS (from templates/seeds/)                     │
+│   • .agents/AGENTS.md   • .plans/pickup.md                             │
+│   • .plans/release/release_checklist.md                                │
+│   Strategy: copied when absent; then only the block between the        │
+│   protocol markers is refreshed. The rest is the project's.            │
 ├────────────────────────────────────────────────────────────────────────┤
-│                   TIER 3: PURE DOMAIN / PROJECT DATA                   │
-│   • .plans/ISSUES.md              • .plans/issues_road_map.md          │
-│   • .plans/plans_road_map.md      • .agents/CODEMAP.md                 │
-│   • .agents/PROJECT.MD            • ARCHITECTURE.md                    │
-│   Strategy: Initialized once on setup. NEVER overwritten during sync.  │
+│  TIER 3: PROJECT DATA (from templates/seeds/)                          │
+│   • .plans/ISSUES.md      • .plans/issues_road_map.md                  │
+│   • .plans/plans_road_map.md   • .plans/done/000-archive-ledger.md     │
+│   • .agents/CODEMAP.md    • .agents/PROJECT.MD   • ARCHITECTURE.md     │
+│   Strategy: copied once when absent. NEVER overwritten.                │
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## Tier 1: Pure Engine Templates
+## Templates
 
-These files contain core AAPP runtime machinery, hook executables, and structural templates:
-- `.plans/plan-template.md`
-- `.plans/release/release_checklist.md`
-- `.plans/done/000-archive-ledger.md`
-- `.githooks/pre-commit`, `.githooks/commit-msg`, `.githooks/post-commit`, `.githooks/post-rewrite`, `.githooks/blast-radius-guard`
+The documents the kit renders again and again live only in the installed kit, under `templates/`, and are read through one resolver (`AAPP::Paths::template_path`):
+- `templates/documents/plan-template.md`, `group-template.md`, `rfc-template.md`
+- `templates/checklists/` (the checklists the kit writes for agents)
 
-### Divergence & Update Modes (`aapp.templateSync`)
-When `aapp init` updates a project, handling of Tier 1 files depends on `aapp.templateSync`:
-- `safe` (default): If customized with delimited blocks, updates strictly between markers. If the template has diverged without delimiters, writes a `.new` file (e.g. `.plans/plan-template.md.new`) rather than overwriting customized templates.
-- `strict`: Overwrites diverged Tier 1 files with the latest upstream template.
-- `manual`: Preserves existing files completely untouched and reports drift via `aapp status`.
+No project holds a copy, so nothing drifts. `aapp install` replaces the installed `templates/` on every upgrade: never edit them. A project customizes in two places:
+- **Its own rules for agents:** `.agents/PROJECT.MD` (project-owned, never synced, read by every agent).
+- **The shape of new plans:** an `on-refine` handler for kind `draft` edits the new plan inside the draft's commit ([Shaping New Plans](04-plugin-and-hook-engine.md#shaping-new-plans)).
+
+The hook engines and wrappers in `.githooks/`, the skills and the Claude settings are installed integration: `aapp init` installs them from the kit as they are.
 
 ---
 
-## Tier 2: Hybrid Governance Files
+## Tier 2: Managed Documents
 
-Hybrid files contain both standardized protocol rules and user-customized project guidelines:
+Managed documents hold a kit-managed protocol block and the project's own text around it:
 - `.agents/AGENTS.md` (agent rules and behavioral contracts)
 - `.plans/pickup.md` (unstructured brainstorms and incoming ideas)
+- `.plans/release/release_checklist.md` (the kit's versioning conventions in the block; the project's own release steps, deploy commands and hooks outside it)
 
 ### Protocol Delimiter Markers
 AAPP manages protocol sections strictly between standardized HTML comments:
@@ -69,18 +68,20 @@ AAPP manages protocol sections strictly between standardized HTML comments:
 <!-- AAPP-PROTOCOL:END -->
 ```
 
-During `aapp init`:
-- Content inside `<!-- AAPP-PROTOCOL:START -->` ... `<!-- AAPP-PROTOCOL:END -->` is replaced with the updated protocol definition.
-- Everything outside the markers (custom persona rules, organization-specific linters, brainstormed ideas) is preserved byte-for-byte.
+During every `aapp init`:
+- Content inside `<!-- AAPP-PROTOCOL:START -->` ... `<!-- AAPP-PROTOCOL:END -->` is replaced with the kit's current block, so the managed blocks follow the kit as it evolves.
+- Everything outside the markers (custom persona rules, organization-specific linters, brainstormed ideas, release steps) is preserved byte-for-byte.
+- A START marker without its END marker is reported and the file left as it is.
 
 ---
 
-## Tier 3: Pure Domain / Project Data
+## Tier 3: Project Data
 
-Live database tables, architectural roadmaps, and active ledgers belong exclusively to the project:
+Live ledgers, roadmaps and project ownership documents belong exclusively to the project:
 - `.plans/ISSUES.md` (active issue ledger)
 - `.plans/issues_road_map.md` (work queue)
 - `.plans/plans_road_map.md` (plans queue)
+- `.plans/done/000-archive-ledger.md` (archive ledger)
 - `.agents/CODEMAP.md` (repository architecture and ownership map)
 - `.agents/PROJECT.MD` (project-specific domain rules)
 - `ARCHITECTURE.md` (system constraints)
