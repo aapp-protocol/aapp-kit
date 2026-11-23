@@ -79,6 +79,9 @@ Every group plan in `.plans/current/` is brought to the new form once: its reque
 ## 🔨 3. Implementation Steps & Execution Checklist
 Order: first in the group; before P-153 (it takes the ledger words P-153 drops; both change group `done`). `ARCHITECTURE.md` and `.agents/CODEMAP.md` changes are written in P-204's `## Architecture & Codemap`.
 
+### 🧪 Required Tests (Failure & Boundary Assertions)
+> Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
+
 ### Phase 1: The verb
 - [ ] Task 1.1: Move `lib/AAPP/Runner/Plan/Amend.pm` to `lib/AAPP/Runner/Amend.pm` with the §2.1 command line, the ledger from `AAPP::State::ledger_file`, the §2.3 checks and the §2.6 subjects, hook and event; remove `amend` from `AAPP::Runner::Plan`'s words; add the `amend` row to `lib/verbs.tsv`.
 - [ ] Task 1.2: Owner = requester (§2.4) in `lib/AAPP/Doc/Plan.pm`, `lib/AAPP/Plan.pm` (`close_requests`, `freed_notice`'s hint), `lib/AAPP/Runner/Commit.pm` and `lib/AAPP/Hooks/PreCommit.pm` (`AAPP_AMENDMENT`).
@@ -126,6 +129,9 @@ Order: first in the group; before P-153 (it takes the ledger words P-153 drops; 
 - [ ] `CHEATSHEET.md` -> The `amend` rows.
 - [ ] `templates/seeds/AGENTS.md` -> Amendment commands name `aapp amend`.
 - [ ] `templates/documents/group-template.md` -> Its comment names `aapp amend`.
+
+### 🧪 Required Test Files
+> Test files that must prove this plan's failure cases. Frozen with the blast radius.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Grants of approved requests read the ledger as today.
