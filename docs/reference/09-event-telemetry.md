@@ -96,7 +96,7 @@ Dispatched after an edit or amendment commit lands on an active plan.
 | `command` | string | `"plan"` |
 | `event` | string | `"refine"` |
 | `plan_id` | string | the refined Plan ID |
-| `kind` | string | refinement kind (e.g. `"message"`, `"slug"`, `"group"`, `"request"`, `"approve"`) |
+| `kind` | string | refinement kind (e.g. `"draft"`, `"message"`, `"slug"`, `"group"`, `"request"`, `"approve"`) |
 | `args` | list | arguments passed to the refine operation |
 | `files` | list | target files touched or amended |
 | `commit` | string | short SHA of the refinement commit |
