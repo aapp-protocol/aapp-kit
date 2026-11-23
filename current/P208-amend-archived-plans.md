@@ -43,7 +43,7 @@ Then P-205's actions on the archived plan, by C number: `approve <pid> <n>`, `re
 - An open correction has one line in `.plans/plans_road_map.md`, in a level-2 section of its own, `## 🔧 Corrections`, outside `## 📋 Queued`: `AAPP::Plan::queue_entries` reads only the Queued section, and `queue_set` rewrites it up to the next `## ` heading, so a correction line is never read as a queued plan nor dropped by a reorder. The line: `` - `P-152` C1 · by `P-210` ``. It holds no state: the C line does.
 - The section is added at the end of the file by the first correction when the queue lacks it (the seed is copied once and never synced).
 - Written in the commit that writes the C line, removed in the commit that closes it (landed, refused, withdrawn). Lines move by verbs only, as the queue's rule says.
-- `aapp status` reads it, never the archive: a line with an open mini plan in `current/` is in work, one without waits for approval (`aapp amend approve <pid> <n>`).
+- `aapp status` reads it, never the archive: a line with an open mini plan in `current/` is in work, one without waits for approval (`aapp amend approve <pid> <n>`). `aapp status json` lists them under a top-level `corrections`: `plan_id`, `correction`, `by`, `in_work`.
 
 ### 2.4 Approve, work, land
 - `approve <pid> <n>` passes the governance gate as any approval, sets the C line `approved` and opens the amendment mini plan `amend-P<n>-C<k>` (`AAPP::MiniPlan::amendment`, the C key) with its worktree on a branch cut from the development branch (`AAPP::State::dev_branch`); its Target Files are the correction's paths, so claims and the write guard see them only from approval on.
@@ -63,6 +63,40 @@ The kit writes into a plan file in `done/` or `release/*/plans/` in two places: 
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 
+### 🧪 Required Tests (Failure & Boundary Assertions)
+> Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
+- [ ] `t/core/doc_plan.t::test_correction_line_round_trip` -> a line with `files 3` and three paths parses and renders back byte-identical: date, requester, count, paths, why, state
+- [ ] `t/core/doc_plan.t::test_correction_count_mismatch_fails` -> `files 3` with two or four paths does not parse
+- [ ] `t/core/doc_plan.t::test_correction_states` -> `requested`, `approved`, `committed`, `landed `<sha>``, `refused · <reason>`, `withdrawn · <why>` parse
+- [ ] `t/core/doc_plan.t::test_correction_backticks_in_why` -> a backtick in the why leaves the paths unchanged
+- [ ] `t/core/doc_plan.t::test_line_kinds_round_trip` -> gains a C line; the R line beside it parses as before
+- [ ] `t/core/miniplan.t::test_amendment_mini_plan_c_key` -> `amendment('P-152', 'C1')` names `amend-P152-C1`, its hint `aapp commit "<msg>" amendment 1`; `of_name` reads it back
+- [ ] `t/verb/amend.t::test_archived_writes_c_line_and_queue_line` -> one commit `amend(archived): P-152 C1` writes the C line in the `done/` file and the line in `## 🔧 Corrections`
+- [ ] `t/verb/amend.t::test_archived_numbers_from_its_file` -> a file holding R4 and R5 landing records gets C1, then C2; R numbers are ignored
+- [ ] `t/verb/amend.t::test_archived_finds_released_plan` -> a plan in `release/*/plans/` is found and written there
+- [ ] `t/verb/amend.t::test_archived_refuses_current_plan` -> a plan in `current/`: exit 1, names `aapp amend request`
+- [ ] `t/verb/amend.t::test_archived_refuses_unknown_id` -> an unknown id: exit 1, nothing written
+- [ ] `t/verb/amend.t::test_archived_needs_file_and_why_last` -> no `file`, no why, or the why before `file`: refused, nothing written
+- [ ] `t/verb/amend.t::test_archived_requester_dev_plan_or_ad_hoc` -> from P-210's worktree the requester is `P-210`; from the main checkout `—`
+- [ ] `t/verb/amend.t::test_archived_adds_queue_section_when_missing` -> a queue without `## 🔧 Corrections` gets it at the end
+- [ ] `t/verb/amend.t::test_archived_event_payload` -> `post-amend` carries event `archived`, `plan_id`, the C number, `files`, `by`, `why`
+- [ ] `t/verb/amend.t::test_approve_correction_opens_mini_plan` -> the C line becomes `approved`; `amend-P152-C1` opens from the development branch, the paths its Target Files
+- [ ] `t/verb/amend.t::test_approve_number_forms` -> `1`, `C1` and `c1` approve the same correction
+- [ ] `t/verb/amend.t::test_refuse_correction` -> the C line becomes `refused · <reason>`, the queue line goes, no mini plan is opened
+- [ ] `t/verb/amend.t::test_withdraw_correction_drops_mini_plan` -> after approval: `withdrawn · <why>`, the queue line, mini plan and worktree go
+- [ ] `t/verb/amend.t::test_correction_subjects` -> `amend(approve|refuse|withdraw): P-152 C1`
+- [ ] `t/verb/amend.t::test_amend_status_archived_plan` -> `amend status P-152` lists its C lines and states
+- [ ] `t/verb/commit.t::test_correction_commit_lands_on_dev_branch` -> `amendment 1` in the mini plan lands on the development branch; the C line becomes `landed `<sha>``, the queue line and mini plan go; no other line is added to the archived plan
+- [ ] `t/verb/commit.t::test_correction_commit_carries_archived_changelog` -> the changelog entry names the archived plan
+- [ ] `t/verb/commit.t::test_correction_commit_refuses_other_files` -> a staged file outside the correction's paths is refused
+- [ ] `t/verb/commit.t::test_correction_landing_vetoed_by_pre_done` -> a `pre-done` veto (payload kind `correction`, `files`) lands nothing; the C line and the mini plan stay (#286)
+- [ ] `t/verb/commit.t::test_correction_refused_when_file_moved` -> a path changed on the development branch meanwhile is refused
+- [ ] `t/verb/status.t::test_status_lists_open_corrections` -> a queue line without a mini plan waits for approval (next action `aapp amend approve P-152 1`); with one it is in work
+- [ ] `t/core/output_json.t::test_json_open_corrections` -> `corrections` lists `plan_id`, `correction`, `by`, `in_work`
+- [ ] `t/verb/plan/queue.t::test_queue_ignores_corrections_section` -> `queue_entries` never reads a correction line; a reorder keeps the `## 🔧 Corrections` lines
+
+Checked unchanged: `t/core/miniplan.t::test_names_per_kind` (the R key still names `amend-P111-R125`), `t/verb/plan/queue.t::test_queue_seeds_places_moves_and_removes`.
+
 ### Phase 1: The record and the pointer
 - [ ] Task 1.1: `correction_parse` / `correction_render` in `AAPP::Doc::Plan`; `ledger_next(..., 'C')`; `AAPP::State` reads an archived plan's C lines (§2.2); the C number forms `1`, `C1`, `c1`.
 - [ ] Task 1.2: `aapp amend archived` in `lib/AAPP/Runner/Amend.pm`: requester, refusals, the C line and the queue line in one commit `amend(archived): P-<n> C<k>`, `post-amend` with event `archived`.
@@ -72,8 +106,8 @@ The kit writes into a plan file in `done/` or `release/*/plans/` in two places: 
 - [ ] Task 2.2: The amendment commit of a C mini plan: landing through the `pre-done` gate (#286), the C line `landed`, the queue line removed, the changelog entry; `refuse` and `withdraw` close and clean up.
 
 ### Phase 3: Status, verification & documentation
-- [ ] Task 3.1: `aapp status` shows the `## 🔧 Corrections` lines and their state (§2.3).
-- [ ] Task 3.2: Contract lines for every new test (`lib/docs/core/doc_plan.md`, `lib/docs/verbs/amend.md`, `commit.md`, `status.md`); full suite (`aapp test strict quiet`).
+- [ ] Task 3.1: `aapp status` shows the `## 🔧 Corrections` lines and their state, and `status json` its `corrections` (§2.3).
+- [ ] Task 3.2: Contract lines for every new test (`lib/docs/core/doc_plan.md`, `lib/docs/core/miniplan.md`, `lib/docs/core/output_json.md`, `lib/docs/verbs/amend.md`, `commit.md`, `status.md`, `plan.md`); full suite (`aapp test strict quiet`).
 - [ ] Task 3.3: The queue's role note and the seed (`templates/seeds/plans_road_map.md`), `CHEATSHEET.md`, `docs/reference/16-group-amendments.md`: the action, C lines, the small-correction rule.
 - [ ] Task 3.4: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the action and the second writer into archived plans.
 - [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`).
@@ -102,8 +136,25 @@ The kit writes into a plan file in `done/` or `release/*/plans/` in two places: 
 - [ ] `t/verb/amend.t` -> The action, its refusals, approve, refuse, withdraw.
 - [ ] `t/verb/commit.t` -> Landing and record in the archived plan.
 - [ ] `t/verb/status.t` -> The correction lines.
+- [ ] `t/core/miniplan.t` -> The C key.
+- [ ] `lib/docs/core/miniplan.md` -> Its contract line.
+- [ ] `t/verb/plan/queue.t` -> The queue keeps its section apart.
+- [ ] `lib/docs/verbs/plan.md` -> The queue test's contract line.
+- [ ] `t/core/output_json.t` -> The `corrections` key.
+- [ ] `lib/docs/core/output_json.md` -> Its contract line.
+- [ ] `docs/reference/08-output-json.md` -> The `corrections` key.
 - [ ] `CHEATSHEET.md` -> The action.
 - [ ] `docs/reference/16-group-amendments.md` -> The action and the small-correction rule.
+
+### 🧪 Required Test Files
+> Test files that must prove this plan's failure cases. Frozen with the blast radius.
+- [ ] `t/core/doc_plan.t` -> The C line.
+- [ ] `t/core/miniplan.t` -> The C key.
+- [ ] `t/verb/amend.t` -> The action and its follow-ups.
+- [ ] `t/verb/commit.t` -> The landing.
+- [ ] `t/verb/status.t` -> Open corrections in status.
+- [ ] `t/core/output_json.t` -> The `corrections` key.
+- [ ] `t/verb/plan/queue.t` -> The queue keeps its section apart.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> The mini plan's Target File already lets the correction through.
@@ -116,5 +167,6 @@ The kit writes into a plan file in `done/` or `release/*/plans/` in two places: 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Failure tests declared (29 in 7 files); `status json` gains `corrections`; the mini plan, queue and JSON tests and their contracts join the Target Files.
 * **2026-11-23:** Corrections are `C<n>` lines in the archived plan, one record, `files <N>` with their paths; the Plans Queue's `## 🔧 Corrections` (outside `## 📋 Queued`) is the live pointer; C numbers as `1`, `C1`, `c1`; subjects per P-205; the mini plan at approval; landing through the `pre-done` gate (#286); requester a plan in development or `—`.
 * **2026-11-23:** Drafted from the chat on corrections to archived plans: `aapp amend archived`, a mini plan from the development branch, the record in the archived plan; a member of P-204 after P-205.
