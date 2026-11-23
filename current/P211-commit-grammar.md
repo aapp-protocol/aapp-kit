@@ -56,6 +56,9 @@ Every hint that names an amendment or fix commit follows: the mini plan's retry 
 - [ ] Task 3.2: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the changes.
 - [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
+
+### Phase 4: User documentation
+- [ ] Task 4.1: The user pages this plan's change touches, in its own Target Files (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/05-ai-attribution-and-notes.md`, `docs/reference/13-planning-health-engine.md`, `docs/reference/16-group-amendments.md`, `docs/recipes/getting-started/solo-developer-workflow.md`, `docs/recipes/troubleshooting/worktree-collision-recovery.md`, `docs/recipes/workflows/emergency-hotfixes.md`, `docs/recipes/workflows/multi-agent-worktrees.md`, `docs/recipes/workflows/tdd-failure-assertions.md`, `README.md`, `MANUAL.md`; each re-checked against the code at refine.
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
@@ -81,6 +84,17 @@ Every hint that names an amendment or fix commit follows: the mini plan's retry 
 - [ ] `templates/checklists/execution-invariants.md` -> Commit form.
 - [ ] `templates/skills/aapp-fix/SKILL.md` -> Commit form.
 - [ ] `templates/skills/aapp-pause/SKILL.md` -> Commit form.
+- [ ] `docs/reference/02-cli-commands-and-verbs.md` -> `aapp commit` forms.
+- [ ] `docs/reference/05-ai-attribution-and-notes.md` -> Attribution tokens before the message.
+- [ ] `docs/reference/13-planning-health-engine.md` -> Hints naming `aapp commit`.
+- [ ] `docs/reference/16-group-amendments.md` -> `aapp commit amendment <n> "<msg>"`.
+- [ ] `docs/recipes/getting-started/solo-developer-workflow.md` -> `aapp commit`.
+- [ ] `docs/recipes/troubleshooting/worktree-collision-recovery.md` -> `aapp commit`.
+- [ ] `docs/recipes/workflows/emergency-hotfixes.md` -> The fix commit.
+- [ ] `docs/recipes/workflows/multi-agent-worktrees.md` -> `aapp commit`.
+- [ ] `docs/recipes/workflows/tdd-failure-assertions.md` -> `aapp commit`.
+- [ ] `README.md` -> `aapp commit` in the quick start.
+- [ ] `MANUAL.md` -> `aapp commit`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Unchanged.
@@ -93,4 +107,5 @@ Every hint that names an amendment or fix commit follows: the mini plan's retry 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** The user documentation its change touches is this plan's own work: the pages join the Target Files, with a task (P-204 §2).
 * **2026-11-23:** Cut from P-156 (Argument Order) for group P-204; command forms agreed in chat; the test inventory follows at refine, once the members before it have landed.
