@@ -5,7 +5,7 @@
 * **Changelog:** Changed: verify and update docs/reference/02-cli-commands-and-verbs.md against all lib/docs/verbs/*.md and lib/AAPP/Runner/
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Group:** P-187
 * **Commits:** none
@@ -68,6 +68,7 @@ Wave 2 standalone member of `P-187`. Deep-verifies and updates `docs/reference/0
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-23:** Task 2.1 notes the `aapp commit` (code) vs. `aapp plan commit` (plan files) contrast.
 * **2026-11-23:** Updated coordination references to group `P-204` (`P-205`, `P-208`, `P-153`, `P-206`, `P-156` splits).
 * **2026-11-22:** Plan drafted as Wave 2 member of `P-187`.
