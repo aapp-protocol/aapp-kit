@@ -112,6 +112,9 @@ Checked unchanged: `t/core/miniplan.t::test_names_per_kind` (the R key still nam
 - [ ] Task 3.4: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the action and the second writer into archived plans.
 - [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
+
+### Phase 4: User documentation
+- [ ] Task 4.1: The user pages this plan's change touches, in its own Target Files (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/09-event-telemetry.md`, `MANUAL.md`; each re-checked against the code at refine.
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
@@ -145,6 +148,9 @@ Checked unchanged: `t/core/miniplan.t::test_names_per_kind` (the R key still nam
 - [ ] `docs/reference/08-output-json.md` -> The `corrections` key.
 - [ ] `CHEATSHEET.md` -> The action.
 - [ ] `docs/reference/16-group-amendments.md` -> The action and the small-correction rule.
+- [ ] `docs/reference/02-cli-commands-and-verbs.md` -> `aapp amend archived`.
+- [ ] `docs/reference/09-event-telemetry.md` -> `post-amend` with event `archived`.
+- [ ] `MANUAL.md` -> Corrections to archived plans.
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
@@ -167,6 +173,7 @@ Checked unchanged: `t/core/miniplan.t::test_names_per_kind` (the R key still nam
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** The user documentation its change touches is this plan's own work: the pages join the Target Files, with a task (P-204 §2).
 * **2026-11-23:** Failure tests declared (29 in 7 files); `status json` gains `corrections`; the mini plan, queue and JSON tests and their contracts join the Target Files.
 * **2026-11-23:** Corrections are `C<n>` lines in the archived plan, one record, `files <N>` with their paths; the Plans Queue's `## 🔧 Corrections` (outside `## 📋 Queued`) is the live pointer; C numbers as `1`, `C1`, `c1`; subjects per P-205; the mini plan at approval; landing through the `pre-done` gate (#286); requester a plan in development or `—`.
 * **2026-11-23:** Drafted from the chat on corrections to archived plans: `aapp amend archived`, a mini plan from the development branch, the record in the archived plan; a member of P-204 after P-205.
