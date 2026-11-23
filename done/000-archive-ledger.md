@@ -67,3 +67,4 @@
 | 2026-11-23 | `P-207` | [`P207-plans-commit-gate.md`](P207-plans-commit-gate.md) | #277 | `5a7a0f3c` | Plans Commit Gate |
 | 2026-11-23 | `P-209` | [`P209-scratch-in-pickup.md`](P209-scratch-in-pickup.md) | #285 | `67f38799` | Scratch In Pickup |
 | 2026-11-23 | `P-195` | [`P195-docs-ref-lifecycle-and-issues.md`](P195-docs-ref-lifecycle-and-issues.md) | none | `f1d77530` | Docs Ref Lifecycle And Issues |
+| 2026-11-23 | `P-196` | [`P196-docs-ref-cli-verbs.md`](P196-docs-ref-cli-verbs.md) | none | `58c3cd88` | Docs Ref Cli Verbs |
