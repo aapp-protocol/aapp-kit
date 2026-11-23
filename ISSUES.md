@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #283 | `Medium` | `GAP` | 2026-11-23 | `lib/AAPP/Hooks/PostRewrite.pm`, `lib/AAPP/Runner/Commit.pm` | after a refused post-rewrite record no verb re-records a plan's Commits; the old hint (set Commits by hand, aapp plan commit) is refused, as an in-development plan's header is locked |  | 🟡 `Incubated` |  |
 | #282 | `High` | `BUG` | 2026-11-23 | `lib/AAPP/Runner/Plan/Done.pm`, `lib/AAPP/Plan.pm` | group done merges the parent into the feature branch, releases buffers and writes Worktree before its tdd, commits, governance and preflight checks; a later refusal or gate veto leaves the merge |  | 🟡 `Incubated` |  |
 | #281 | `High` | `BUG` | 2026-11-23 | `lib/AAPP/Runner/Plan/Amend.pm`, `lib/AAPP/GroupDocs.pm` | group done refuses a section the file changed meanwhile, but once every member is archived no channel can update it: requests need a member checkout |  | 🟡 `Incubated` |  |
 | #280 | `Low` | `BUG` | 2026-11-23 | `lib/AAPP/Logger.pm` | print_msg warns 'Wide character in printf' (Logger.pm line 83) when a message holds non-ASCII text such as a heading with an emoji: STDERR has no UTF-8 layer |  | 🟡 `Incubated` |  |
