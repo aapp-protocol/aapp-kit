@@ -29,13 +29,14 @@ aapp done [target]
 
 **Plan with its own worktree:** `aapp done` refuses while that worktree has uncommitted changes.
 - With `aapp.integrate` = `squash`, `ff` or `hook`, the same command also integrates the plan branch into its parent branch (the one in `* **Base:**`) after archiving, and removes the worktree and branch. Every integration check runs first: a refusal (branch not rebased, dirty main checkout, an open issue fix, too many emergency hotfixes) archives nothing. Fix the cause and run `aapp done` again; never merge by hand to get around it.
-- With `aapp.integrate = manual` (the default), it archives only and prints `aapp done <id> integrate` plus the manual commands (`git worktree remove <path>` also **deletes ignored files**; `git branch -D <branch>` after a squash). Report them; do not run them unless asked.
+- With `aapp.integrate = manual` (the default), how to land is a person's call: without a terminal `aapp done <id>` refuses, naming `aapp done <id> squash | ff | hook` and `aapp done <id> no-integrate`. Report it and ask the developer which; never pick a strategy yourself. After `no-integrate` it prints the landing words plus the manual commands (`git worktree remove <path>` also **deletes ignored files**; `git branch -D <branch>` after a squash). Report them; do not run them unless asked.
+- `target <branch>` is for a plan in no group whose parent branch is gone; a group or a member refuses it.
 - **Cleanup refused for ignored files** (`.env`, keys): the integration stands. Report the files; never pass `force-cleanup` on your own. The developer backs them up, sets `aapp.quarantineIgnored true`, or decides on `force-cleanup`.
 - `override-hotfix-cap` is a human sign-off: never add it yourself.
 
 ```bash
-aapp done <id> integrate [squash | ff | hook] [target <branch>] [no-cleanup]   # integrate (again) after manual, a refused hook or cleanup
-aapp done <id> no-integrate                                                   # archive only
+aapp done <id> [squash | ff | hook] [target <branch>] [no-cleanup]   # land now; on an archived plan, land it (again)
+aapp done <id> no-integrate                                         # archive only
 ```
 
 ### Step 2: Deterministic Failure Branch (Fail Closed)

@@ -12,7 +12,7 @@ Review one plan, or a topic that has no plan yet. The plan's Status decides the 
 ## Execution Procedure
 
 ### Step 1: Read the Status
-1. Run `aapp help review` once, then `aapp plan-status <id>` and read the plan's Status.
+1. Run `aapp help review` once, then `aapp plan status <id>` and read the plan's Status.
 2. **No plan yet** (a topic or a pickup idea): go to Step 2 with its slug.
 3. **🟣 Under Review or 📝 Refining:** a design review (Step 2).
 4. **⚡ In Development:** an implementation review (Step 3).
@@ -20,13 +20,13 @@ Review one plan, or a topic that has no plan yet. The plan's Status decides the 
 
 ### Step 2: Design review (the plan's RFC)
 1. Create the RFC once: `aapp review draft <id>` (or `aapp review draft <slug>` for a topic). It is a local file in `.plans/pickup/`, never committed. If it exists, open it instead.
-2. Read the plan, then check every claim it makes against the code: the files, functions and behaviour it relies on.
+2. Read the plan, then check every claim it makes against the code: the files, functions and behaviour it relies on. `.plans/pickup/scratch/<plan-id>.md`, the refine checklist, helps here: read it through before finishing the review.
 3. Fill §2 with the current state you checked, and append one signed block to §3: `### <date> — <agent> (<vendor>, <model>) — <subject>`, each finding checked against the code. Never edit another block.
 4. Never write §4: decisions are the user's, recorded from their own words.
 5. Report the findings to the user in chat, short, as options to refine the plan, keeping its defaults. The plan changes only when the user agrees, through its usual commit.
 
 ### Step 3: Implementation review (findings and fixes)
-1. Read the plan's §2 (design) and §4 (Target Files), then the code it changed (`aapp plan-status <id>` lists the commits).
+1. Read the plan's §2 (design) and §4 (Target Files), then the code it changed (`aapp plan status <id>` lists the commits).
 2. For each defect, flag one finding, from any checkout:
    ```bash
    aapp review flag <id> "<what is wrong, where, why>" [file <path>]
