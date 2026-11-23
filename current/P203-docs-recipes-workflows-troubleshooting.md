@@ -53,16 +53,16 @@ Wave 3 member of `P-187`. Verifies and updates the 5 workflow recipes (`docs/rec
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Check Against Reference Docs & Contracts
-- [ ] Task 1.1: Audit `docs/recipes/workflows/{emergency-hotfixes,multi-agent-worktrees,planning-a-plan-group,refining-a-plan-to-freeze,tdd-failure-assertions}.md` against `lib/docs/verbs/` and `docs/reference/`.
-- [ ] Task 1.2: Audit `docs/recipes/troubleshooting/{blast-radius-recovery,worktree-collision-recovery}.md` against `AAPP::Hooks::{PreCommit,WriteGuard}`, `AAPP::Plan`, and `docs/reference/`.
+- [x] Task 1.1: Audit `docs/recipes/workflows/{emergency-hotfixes,multi-agent-worktrees,planning-a-plan-group,refining-a-plan-to-freeze,tdd-failure-assertions}.md` against `lib/docs/verbs/` and `docs/reference/`.
+- [x] Task 1.2: Audit `docs/recipes/troubleshooting/{blast-radius-recovery,worktree-collision-recovery}.md` against `AAPP::Hooks::{PreCommit,WriteGuard}`, `AAPP::Plan`, and `docs/reference/`.
 
 ### Phase 2: Update Documentation
-- [ ] Task 2.1: Update all 5 files in `docs/recipes/workflows/`.
-- [ ] Task 2.2: Update both files in `docs/recipes/troubleshooting/`.
+- [x] Task 2.1: Update all 5 files in `docs/recipes/workflows/`.
+- [x] Task 2.2: Update both files in `docs/recipes/troubleshooting/`.
 
 ### Phase 3: Verification
-- [ ] Task 3.1: Verify zero broken relative links, zero machine paths, and zero stale `.sh`/`aapp refine`/`state_matrix` references.
-- [ ] Task 3.2: Log any out-of-bounds code or `lib/docs/` discrepancies via `aapp issue log`.
+- [x] Task 3.1: Verify zero broken relative links, zero machine paths, and zero stale `.sh`/`aapp refine`/`state_matrix` references.
+- [x] Task 3.2: Log any out-of-bounds code or `lib/docs/` discrepancies via `aapp issue log`.
 
 ---
 
@@ -89,6 +89,7 @@ Wave 3 member of `P-187`. Verifies and updates the 5 workflow recipes (`docs/rec
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Updated `planning-a-plan-group.md`, `blast-radius-recovery.md`, and `worktree-collision-recovery.md` (removed `aapp refine`, `aapp matrix`, `state_matrix.md`, and amendments member); `core/doc_links` passed (`4/4`).
 * **2026-11-23:** Plan activated into ⚡ In Development via start.
 * **2026-11-23:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-22:** Plan drafted as Wave 3 member of `P-187`.
