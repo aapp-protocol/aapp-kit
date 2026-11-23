@@ -201,6 +201,35 @@ sub test_scratch_path
     return 1;
 }
 
+sub test_review_rfc_dir
+{
+    my ($self) = @_;
+    $self->true_or_die( !defined $self->lib_call( 'paths', 'review_rfc_dir' )->{ret}[0], 'no plans worktree: no path' );
+    File::Path::make_path('.plans');
+    my $plans = $self->lib_call( 'paths', 'resolve' )->{ret}[0]{plans_dir} // '';
+    $self->true_or_die( $plans ne '', 'the plans worktree resolves' );
+    $self->eq_or_die( $self->lib_call( 'paths', 'review_rfc_dir' )->{ret}[0], "$plans/pickup/scratch/review", 'this repository\'s plans worktree' );
+    $self->eq_or_die( $self->lib_call( 'paths', 'review_rfc_dir', '/x/.plans' )->{ret}[0], '/x/.plans/pickup/scratch/review', 'the plans worktree given' );
+    return 1;
+}
+
+sub test_remove_plan_rfcs
+{
+    my ($self) = @_;
+    $self->eq_or_die( $self->lib_call( 'paths', 'remove_plan_rfcs', 'P-12' )->{ret}[0], 0, 'no plans worktree: 0 removed' );
+    my $dir = '.plans/pickup/scratch/review';
+    $self->eq_or_die( $self->lib_call( 'paths', 'remove_plan_rfcs', 'P-12', '.plans' )->{ret}[0], 0, 'missing dir: 0 removed' );
+    File::Path::make_path($dir);
+    for my $name (qw(p12-first-rfc.md p12-second-rfc.md p120-other-rfc.md topic-rfc.md notes.txt)) {
+        open my $fh, '>', "$dir/$name" or die $!;
+        close $fh;
+    }
+    $self->eq_or_die( $self->lib_call( 'paths', 'remove_plan_rfcs', 'P-12', '.plans' )->{ret}[0], 2, 'removed two RFCs for P-12' );
+    $self->true_or_die( !-e "$dir/p12-first-rfc.md" && !-e "$dir/p12-second-rfc.md", 'P-12 RFCs gone' );
+    $self->true_or_die( -e "$dir/p120-other-rfc.md" && -e "$dir/topic-rfc.md" && -e "$dir/notes.txt", 'adjacent plan, topic RFC and notes kept' );
+    return 1;
+}
+
 sub test_lock_wait_reads_config
 {
     my ($self) = @_;

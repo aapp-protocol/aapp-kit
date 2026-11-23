@@ -136,6 +136,19 @@ sub scratch_put
     return 1;
 }
 
+# Usage     : my $file = rfc_put('P-12', 'slug') or rfc_put('topic')
+# Purpose   : Writes a review RFC file in REVIEW_RFC_DIR for done/abort cleanup checks.
+# Returns   : Relative path to the created RFC file.
+sub rfc_put
+{
+    my ( $id_or_slug, $slug ) = @_;
+    my $dir = '.plans/' . AAPP::Constants::REVIEW_RFC_DIR;
+    File::Path::make_path($dir);
+    my $name = $id_or_slug =~ /^(?:[Pp]-)?([0-9]+)$/ ? "p$1-$slug-rfc.md" : "$id_or_slug-rfc.md";
+    AAPP::Tests::write_text( "$dir/$name", "# RFC\n" );
+    return "$dir/$name";
+}
+
 # Refusals: an unknown plan, one not started, no commits, a commit amended away, a detached commit (then
 # on a branch), a pre-done veto, a failing archive commit (then a retry).
 AAPP::Tests::register_action(
@@ -232,11 +245,16 @@ AAPP::Tests::register_action(
                 my $p = started_plan( $self, 'archive-me' );
                 add_issue( $self, 43, 'src/y.py', 'Linked elsewhere.', "[$p->{id}](current/$p->{base})" );
                 scratch_put($p);
+                my $p_rfc     = rfc_put( $p->{id}, 'archive-me' );
+                my $other_rfc = rfc_put( 'P-999',  'other' );
+                my $topic_rfc = rfc_put('done-topic');
+                my $rfc_had   = -f $p_rfc ? 1 : 0;
                 my $c = done_case( $self, $p );
                 my ($row) = grep { index( $_, "`$p->{id}`" ) >= 0 } split( /\n/, AAPP::Tests::read_text('.plans/done/000-archive-ledger.md') );
                 my ($i43) = grep {/^\| #43 \|/} split( /\n/, AAPP::Tests::read_text('.plans/ISSUES.md') );
                 my ( $r, $f ) = AAPP::T::Actions::E1::split_cases(
-                    done => { %{$c}, %{ AAPP::T::Actions::E1::plans_head($self) }, base => $p->{base}, row => $row // '', issue_row => $i43 // '', buffer => AAPP::T::Actions::E2::buffer($self) } );
+                    done => { %{$c}, %{ AAPP::T::Actions::E1::plans_head($self) }, base => $p->{base}, row => $row // '', issue_row => $i43 // '', buffer => AAPP::T::Actions::E2::buffer($self),
+                        rfc_before => $rfc_had, rfc => -f $p_rfc ? 1 : 0, other_rfc => -f $other_rfc ? 1 : 0, topic_rfc => -f $topic_rfc ? 1 : 0 } );
                 return { results => $r, facts => $f };
             }
         );
@@ -973,7 +991,14 @@ AAPP::Tests::register_action(
                 my ($sha) = map { $_->{quoted} ? $_->{sha} : () } AAPP::Doc::Plan::commits_parse( field_of( $pc->{file}, 'Commits' ) );
                 my $buf0 = AAPP::T::Actions::E2::buffer($self) // '';
                 scratch_put($pc);
-                $c{single} = { %{ abort_case( $self, $pc, 'reason', 'Pivot' ) }, sha => $sha // '', buf0 => $buf0, buffer => AAPP::T::Actions::E2::buffer($self), ledger => aborted_ledger() };
+                my $pc_rfc    = rfc_put( $pc->{id}, 'ab-single' );
+                my $ab_other  = rfc_put( 'P-998',   'other' );
+                my $ab_topic  = rfc_put('abort-topic');
+                $c{single} = { %{ abort_case( $self, $pc, 'reason', 'Pivot' ) }, sha => $sha // '', buf0 => $buf0, buffer => AAPP::T::Actions::E2::buffer($self), ledger => aborted_ledger(),
+                    rfc_before => 1, rfc => -f $pc_rfc ? 1 : 0, other_rfc => -f $ab_other ? 1 : 0, topic_rfc => -f $ab_topic ? 1 : 0 };
+                my $pkr = ab_plan( $self, 'ab-keep-rev', { prepare => 1 } );
+                my $kr_rfc = rfc_put( $pkr->{id}, 'ab-keep-rev' );
+                $c{keep_review} = { %{ abort_case( $self, $pkr, 'keep-review' ) }, rfc => -f $kr_rfc ? 1 : 0 };
                 $c{single}{on_head} = $c{single}{sha} ne '' && $self->run_cmd( 'git', 'merge-base', '--is-ancestor', $c{single}{sha}, 'HEAD' )->{exit} == 0 ? 1 : 0;
                 $c{single}{file_kept} = -f 'src/ab-single.sh' ? 1 : 0;
 
@@ -1122,15 +1147,20 @@ AAPP::Tests::register_action(
                 $c{unconfirmed} = { %{ abort_case( $self, $g, { stdin => '' } ) }, m3 => $m3->{id}, m4 => $m4->{id}, m5 => $m5->{id}, feature => $g->{feature}, fbsha => $fbsha,
                     m4_current => -f $m4->{file} ? 1 : 0, feature_kept => $branch->( $g->{feature} ), m4_wt => -d $m4->{wt} ? 1 : 0 };
                 $c{unconfirmed}{head_same} = AAPP::T::Actions::E1::git_out( $self, '-C', '.plans', 'rev-parse', 'HEAD' ) eq $h0 ? 1 : 0;
+                my $g_rfc  = rfc_put( $g->{id},  'grp-a' );
+                my $m4_rfc = rfc_put( $m4->{id}, 'mem-four' );
                 $c{confirmed} = { %{ abort_case( $self, $g, { stdin => '' }, 'reason', 'Dropped', 'confirm' ) }, m3 => $m3->{id}, m4 => $m4->{id}, m5 => $m5->{id}, m4_base => $m4->{base},
                     m4_aborted => -f ".plans/aborted/$m4->{base}" ? 1 : 0, m5_aborted => -f ".plans/aborted/$m5->{base}" ? 1 : 0, ledger => aborted_ledger(),
                     m3_done => scalar( () = glob( '.plans/done/P' . $m3->{n} . '-*.md' ) ), m3_aborted => scalar( () = glob( '.plans/aborted/P' . $m3->{n} . '-*.md' ) ),
-                    feature_kept => $branch->( $g->{feature} ), m4_branch => $branch->( $m4->{branch} ), m4_wt => -d $m4->{wt} ? 1 : 0 };
+                    feature_kept => $branch->( $g->{feature} ), m4_branch => $branch->( $m4->{branch} ), m4_wt => -d $m4->{wt} ? 1 : 0,
+                    g_rfc => -f $g_rfc ? 1 : 0, m4_rfc => -f $m4_rfc ? 1 : 0 };
 
                 my $g2 = $started_group->('grp-b');
                 my $m6 = ab_plan( $self, 'mem-six', 'group', $g2->{id}, { start => 1, commit => 1 } );
-                $c{keep} = { %{ abort_case( $self, $g2, { stdin => '' }, 'keep-branch', 'confirm' ) }, feature_kept => $branch->( $g2->{feature} ), m6_branch => $branch->( $m6->{branch} ),
-                    m6_wt => -d $m6->{wt} ? 1 : 0 };
+                my $g2_rfc = rfc_put( $g2->{id}, 'grp-b' );
+                my $m6_rfc = rfc_put( $m6->{id}, 'mem-six' );
+                $c{keep} = { %{ abort_case( $self, $g2, { stdin => '' }, 'keep-branch', 'keep-review', 'confirm' ) }, feature_kept => $branch->( $g2->{feature} ), m6_branch => $branch->( $m6->{branch} ),
+                    m6_wt => -d $m6->{wt} ? 1 : 0, g2_rfc => -f $g2_rfc ? 1 : 0, m6_rfc => -f $m6_rfc ? 1 : 0 };
                 my ( $r, $f ) = AAPP::T::Actions::E1::split_cases(%c);
                 return { results => $r, facts => $f };
             }

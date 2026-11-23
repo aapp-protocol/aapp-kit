@@ -31,7 +31,7 @@ our %NEEDS = (
     ( map { ( $_ => ['A113'] ) } qw(test_refine_closes_lists_the_issue test_refine_closes_refusals test_refine_closes_remove test_listed_row_is_untouched
           test_done_archives_listed_issues test_done_unblocks_and_notifies test_plan_not_squashed_for_listed_issue test_already_archived_is_skipped
           test_issue_on_another_branch_stays_open) ),
-    ( map { ( $_ => ['A101'] ) } qw(test_done_empties_protocol_block test_done_removes_scratch) ),
+    ( map { ( $_ => ['A101'] ) } qw(test_done_empties_protocol_block test_done_removes_scratch test_done_removes_plan_rfc) ),
     ( map { ( $_ => ['A114'] ) } qw(test_done_refuses_broken_block test_done_refuses_plan_without_markers) ),
 );
 
@@ -63,6 +63,17 @@ sub test_done_removes_scratch
     ok_exit( $self, $c );
     $self->true_or_die( $c->{scratch_before}, 'the scratch file was there' );
     $self->true_or_die( !$c->{scratch},       'done removed it' );
+    return 1;
+}
+
+sub test_done_removes_plan_rfc
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A101', 'done' );
+    ok_exit( $self, $c );
+    $self->true_or_die( $c->{rfc_before}, 'the plan RFC was there' );
+    $self->true_or_die( !$c->{rfc},       'done removed the plan RFC' );
+    $self->true_or_die( $c->{other_rfc} && $c->{topic_rfc}, 'other plans and topic RFCs kept' );
     return 1;
 }
 

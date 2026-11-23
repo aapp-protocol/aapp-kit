@@ -14,11 +14,13 @@ our %NEEDS = (
     ( map { ( $_ => ['A120'] ) } qw(test_abort_draft_moves_to_aborted test_abort_writes_ledger_row test_abort_frozen_plan
           test_abort_refuses_archived_plan test_abort_refuses_mini_plan test_abort_single_checkout_keeps_commits test_abort_clears_buffers
           test_abort_target_issue_incubated_with_aborted_link test_abort_relinks_other_issue_rows test_abort_blocked_plan_drops_stash_record
-          test_abort_dispatches_post_abort test_abort_removes_scratch test_abort_empties_protocol_block) ),
+          test_abort_dispatches_post_abort test_abort_removes_scratch test_abort_empties_protocol_block
+          test_abort_removes_plan_rfc test_abort_keep_review_preserves_rfc) ),
     ( map { ( $_ => ['A121'] ) } qw(test_abort_refuses_dirty_worktree_without_force test_abort_removes_worktree_and_branch test_abort_keep_branch_preserves_ref
           test_abort_refuses_sensitive_ignored_files test_abort_refuses_inside_plan_worktree test_abort_commit_failure_restores) ),
     ( map { ( $_ => ['A122'] ) } qw(test_abort_group_member_unlinked test_abort_group_member_with_commits test_abort_group_needs_confirm
-          test_abort_group_aborts_open_members test_abort_group_lists_archived_members test_abort_group_removes_feature_branch) ),
+          test_abort_group_aborts_open_members test_abort_group_lists_archived_members test_abort_group_removes_feature_branch
+          test_abort_group_rfcs) ),
 );
 
 # Usage     : my $c = case($self, 'A120', 'draft')
@@ -349,6 +351,37 @@ sub test_abort_group_removes_feature_branch
     my $k = case( $self, 'A122', 'keep' );
     aborted( $self, $k );
     $self->true_or_die( $k->{feature_kept} && $k->{m6_branch} && !$k->{m6_wt}, 'kept with keep-branch, the worktree gone' );
+    return 1;
+}
+
+sub test_abort_removes_plan_rfc
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A120', 'single' );
+    $self->true_or_die( $c->{exit} == 0, "$c->{id}: exit 0", $c->{all} );
+    $self->true_or_die( $c->{rfc_before}, 'the plan RFC was there' );
+    $self->true_or_die( !$c->{rfc},       'abort removed the plan RFC' );
+    $self->true_or_die( $c->{other_rfc} && $c->{topic_rfc}, 'other plans and topic RFCs kept' );
+    return 1;
+}
+
+sub test_abort_keep_review_preserves_rfc
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A120', 'keep_review' );
+    aborted( $self, $c );
+    $self->true_or_die( !$c->{scratch}, 'scratch file removed' );
+    $self->true_or_die( $c->{rfc},       'keep-review preserved the plan RFC' );
+    return 1;
+}
+
+sub test_abort_group_rfcs
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A122', 'confirmed' );
+    $self->true_or_die( !$c->{g_rfc} && !$c->{m4_rfc}, 'group abort removed group and member RFCs' );
+    my $k = case( $self, 'A122', 'keep' );
+    $self->true_or_die( $k->{g2_rfc} && $k->{m6_rfc}, 'keep-review preserved group and member RFCs' );
     return 1;
 }
 

@@ -19,7 +19,7 @@ Review one plan, or a topic that has no plan yet. The plan's Status decides the 
 5. **🔷 Frozen, 🟥 BLOCKED, ✅ Done:** stop; tell the user the plan is not open to review in that Status.
 
 ### Step 2: Design review (the plan's RFC)
-1. Create the RFC once: `aapp review draft <id>` (or `aapp review draft <slug>` for a topic). It is a local file in `.plans/pickup/`, never committed. If it exists, open it instead.
+1. Create the RFC once: `aapp review draft <id>` (or `aapp review draft <slug>` for a topic). It is a local file in `.plans/pickup/scratch/review/`, never committed. If it exists, open it instead.
 2. Read the plan, then check every claim it makes against the code: the files, functions and behaviour it relies on. `.plans/pickup/scratch/<plan-id>.md`, the refine checklist, helps here: read it through before finishing the review.
 3. Fill §2 with the current state you checked, and append one signed block to §3: `### <date> — <agent> (<vendor>, <model>) — <subject>`, each finding checked against the code. Never edit another block.
 4. Never write §4: decisions are the user's, recorded from their own words.

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Store review RFCs under `.plans/pickup/scratch/review/` and remove plan-bound RFCs on `done` and `abort` (`P-215`)
 - overhaul user documentation, reference specs, guides, recipes, and manuals to match the pure Perl 5.26+ kit and noun-first CLI (`P-187`)
 - overhaul README.md, MANUAL.md and CHEATSHEET.md to document pure Perl 5.26+ runtime, noun-first CLI hierarchy, layered configuration, lifecycle governance, and group amendments (`P-137`)
 - verify and update workflow and troubleshooting recipes against noun-first Perl CLI (`P-203`)

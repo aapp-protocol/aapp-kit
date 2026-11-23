@@ -2,8 +2,8 @@
 
 ## Ingress
 - words (bare tokens, P-138):
-    - `draft <id>`: a design review of plan `<id>` (🟣 Under Review or 📝 Refining): writes its RFC, `.plans/pickup/p<n>-<slug>-rfc.md`, from the kit's `templates/documents/rfc-template.md` (`AAPP::Paths::template_path`); nothing is committed (`pickup/` is local and ignored)
-    - `draft <slug>`: an RFC for a topic with no plan yet, `.plans/pickup/<slug>-rfc.md` (`<slug>` normalised as `aapp draft` does); its §1 quotes the open pickup line whose title normalises to `<slug>`, when there is one
+    - `draft <id>`: a design review of plan `<id>` (🟣 Under Review or 📝 Refining): writes its RFC, `.plans/pickup/scratch/review/p<n>-<slug>-rfc.md`, from the kit's `templates/documents/rfc-template.md` (`AAPP::Paths::template_path`); nothing is committed (`pickup/` is local and ignored)
+    - `draft <slug>`: an RFC for a topic with no plan yet, `.plans/pickup/scratch/review/<slug>-rfc.md` (`<slug>` normalised as `aapp draft` does); its §1 quotes the open pickup line whose title normalises to `<slug>`, when there is one
     - `flag <id> "<finding>" [file <path>]`: an implementation review of plan `<id>` (⚡ In Development): appends finding `F<n>` to its `## 🔍 7. Implementation Review`; `file` names the file the finding is about
     - `fix <id> F<n> "<task>"`: the implementer's answer: appends `- [ ] F<n>: <task>` to `## 🧩 8. Review Fixes`; the finding becomes `planned`
     - `fix done <id> F<n>`: ticks the task; the finding becomes `done`
@@ -55,7 +55,7 @@
 Run: `aapp test verb review`
 
 - `t/verb/review.t::test_bare_lists_words` -> bare `aapp review` lists draft, flag, fix and check; an unknown word is refused naming them
-- `t/verb/review.t::test_draft_by_id_writes_rfc` -> `review draft <id>` on a 🟣 plan writes `.plans/pickup/p<n>-<slug>-rfc.md` with the template's five sections and the plan named; nothing committed
+- `t/verb/review.t::test_draft_by_id_writes_rfc` -> `review draft <id>` on a 🟣 plan writes `.plans/pickup/scratch/review/p<n>-<slug>-rfc.md` with the template's five sections and the plan named; nothing committed
 - `t/verb/review.t::test_draft_by_slug_quotes_pickup_line` -> `review draft <slug>` writes `<slug>-rfc.md` whose §1 quotes the pickup line with that title
 - `t/verb/review.t::test_draft_refusals` -> an existing RFC, an empty slug and a ⚡ plan are refused; nothing written
 - `t/verb/review.t::test_flag_appends_signed_finding` -> on a ⚡ plan the §7 heading and `F1` with date, reviewer and `open` are written; one plans commit of the plan file only

@@ -17,8 +17,8 @@ our $FROZEN       = '.plans/current/P4-frozen-one.md';
 our $WIDGET       = '.plans/current/P5-widget.md';
 our $ELSEWHERE    = '.plans/current/P6-elsewhere.md';
 our $MEMBER       = '.plans/current/P7-member.md';
-our $P3_RFC       = '.plans/pickup/p3-draft-me-rfc.md';
-our $TOPIC_RFC    = '.plans/pickup/review-topic-rfc.md';
+our $P3_RFC       = '.plans/pickup/scratch/review/p3-draft-me-rfc.md';
+our $TOPIC_RFC    = '.plans/pickup/scratch/review/review-topic-rfc.md';
 
 # Usage     : my $text = plan_text($id, $title, $status, $target, fields => [ Group => 'P-1' ], sections => [ [ '## …', @lines ] ])
 # Purpose   : A small plan, built through AAPP::Doc::Plan: header (with any extra fields), §1, §2, Target
@@ -204,7 +204,7 @@ AAPP::Tests::register_action(
     code  => sub {
         my ($self) = @_;
         my $snap = chain( $self, $P3_RFC, [ 'draft', 'draft', 'P-3' ], [ 'again', 'draft', 'P-3' ], [ 'empty', 'draft', '!!!' ], [ 'dev', 'draft', 'P-5' ] );
-        $snap->{facts}{dev}{widget_rfc} = -e '.plans/pickup/p5-widget-rfc.md' ? 1 : 0;
+        $snap->{facts}{dev}{widget_rfc} = -e '.plans/pickup/scratch/review/p5-widget-rfc.md' ? 1 : 0;
         my $topic = chain( $self, $TOPIC_RFC, [ 'topic', 'draft', 'review-topic' ] );
         $snap->{results}{topic} = $topic->{results}{topic};
         $snap->{facts}{topic}   = $topic->{facts}{topic};

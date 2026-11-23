@@ -392,6 +392,7 @@ sub archive
     AAPP::Plan::clear_buffers( $pid, $bname );
     my $scratch = AAPP::Paths::scratch_path($pid);
     unlink($scratch) if defined $scratch && -f $scratch;
+    AAPP::Paths::remove_plan_rfcs($pid);
     if ( $where eq 'active' ) {
         AAPP::Issue::issue_notify_close( $close, $d->{sha}, $summary, $pid, $payload );
         AAPP::Plan::say_line("   Issue closed : #$close -> done/000-issues-archive.md");

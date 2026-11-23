@@ -24,13 +24,13 @@ use AAPP::Git        ();
 use AAPP::Git::Index ();
 use AAPP::Git::Refs  ();
 
-our $USAGE  = 'aapp plan abort <id> [reason "<text>"] [keep-branch] [force] [force-cleanup] [confirm]';
+our $USAGE  = 'aapp plan abort <id> [reason "<text>"] [keep-branch] [keep-review] [force] [force-cleanup] [confirm]';
 our $LEDGER = 'aborted/000-aborted-ledger.md';
 
 # The flags after the plan.
-our %FLAGS = ( 'keep-branch' => 'keep', force => 'force', 'force-cleanup' => 'forceclean', confirm => 'confirm' );
+our %FLAGS = ( 'keep-branch' => 'keep', 'keep-review' => 'keep_review', force => 'force', 'force-cleanup' => 'forceclean', confirm => 'confirm' );
 
-# Usage     : AAPP::Runner::Plan::Abort->run($id, [reason "<text>"], [keep-branch], [force], [force-cleanup], [confirm])
+# Usage     : AAPP::Runner::Plan::Abort->run($id, [reason "<text>"], [keep-branch], [keep-review], [force], [force-cleanup], [confirm])
 # Purpose   : 'aapp plan abort': `done` without the code. The plan (a group with its open members) moves
 #             to aborted/ with a ledger row, its issue back to Incubated, in one commit; then its worktree
 #             and branch go. Every refusal comes before any change.
@@ -38,7 +38,7 @@ our %FLAGS = ( 'keep-branch' => 'keep', force => 'force', 'force-cleanup' => 'fo
 sub run
 {
     my ( $class, $query, @args ) = @_;
-    my %ab = ( reason => 'Abandoned', keep => 0, force => 0, forceclean => 0, confirm => 0 );
+    my %ab = ( reason => 'Abandoned', keep => 0, keep_review => 0, force => 0, forceclean => 0, confirm => 0 );
     while (@args) {
         my $t = shift(@args);
         if ( $t eq 'reason' ) {
@@ -275,6 +275,7 @@ sub archive
         AAPP::Plan::clear_buffers( $did, File::Basename::basename($dest) );
         my $scratch = AAPP::Paths::scratch_path($did);
         unlink($scratch) if defined $scratch && -f $scratch;
+        AAPP::Paths::remove_plan_rfcs($did) unless $ab->{keep_review};
         drop_hotfix_refs($dest) if !AAPP::State::plan_worktree($dest);
         push @removed, $did if teardown( $dest, $did, $ab );
     }

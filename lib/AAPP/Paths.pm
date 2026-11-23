@@ -12,7 +12,7 @@ BEGIN {
 use Cwd ();
 use POSIX ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR DEFAULT_LOCK_WAIT LOCK_STALE_SECONDS LOCK_FIRST_STEP
-    LOCK_MAX_AGE LOCK_AGE_MARGIN DEFAULT_ISSUE_FIX_WAIT
+    LOCK_MAX_AGE LOCK_AGE_MARGIN DEFAULT_ISSUE_FIX_WAIT REVIEW_RFC_DIR
     KIT_DIR_NAME DATA_HOME_DEFAULT BIN_HOME_DEFAULT SYS_CONF_DIR_DEFAULT USER_CONF_DIR_DEFAULT);
 use AAPP::Logger ();
 
@@ -461,6 +461,38 @@ sub scratch_path
     my ( $plan_id, $plans ) = @_;
     $plans //= resolve()->{plans_dir};
     return defined $plans ? "$plans/pickup/scratch/$plan_id.md" : undef;
+}
+
+# Usage     : my $dir = review_rfc_dir([$plans_dir])
+# Purpose   : The local folder review RFCs live in, <plans>/pickup/scratch/review (kept out of git),
+#             the plans worktree being the one given, else this repository's.
+# Returns   : The directory path; undef without a plans worktree.
+sub review_rfc_dir
+{
+    my ($plans) = @_;
+    $plans //= resolve()->{plans_dir};
+    return defined $plans ? "$plans/" . REVIEW_RFC_DIR : undef;
+}
+
+# Usage     : my $removed = remove_plan_rfcs('P-12' [, $plans_dir])
+# Purpose   : Removes plan-bound RFC files (p<num>-*-rfc.md) for a plan id or number from
+#             review_rfc_dir([$plans_dir]), leaving topic RFCs and other plans untouched.
+# Returns   : Count of files unlinked.
+sub remove_plan_rfcs
+{
+    my ( $plan_id, $plans ) = @_;
+    my ($num) = ( $plan_id // '' ) =~ /^(?:[Pp]-)?([0-9]+)$/;
+    return 0 if !defined $num;
+    my $dir = review_rfc_dir($plans);
+    return 0 if !defined $dir || !-d $dir;
+    opendir( my $dh, $dir ) or return 0;
+    my @targets = grep { /^p\Q$num\E-.*-rfc\.md$/ && -f "$dir/$_" } readdir($dh);
+    closedir($dh);
+    my $count = 0;
+    foreach my $name (@targets) {
+        $count++ if unlink("$dir/$name");
+    }
+    return $count;
 }
 
 # Usage     : my $file = doc_gate_log($plans_dir)

@@ -25,6 +25,7 @@
 - `abort <id>` (P-69): abandon a plan in `.plans/current/`, any status (`P-47`, `47`, slug or filename)
     - `reason "<text>"`: one line (default `Abandoned`)
     - `keep-branch`: the plan branch, or a group's feature branch and member branches, is kept
+    - `keep-review`: the plan's review RFC files (`p<n>-*-rfc.md` in `pickup/scratch/review/`) are kept instead of deleted
     - `force`: uncommitted work in the plan's worktree is discarded
     - `force-cleanup`: sensitive ignored files in the plan's worktree are deleted with it
     - `confirm`: a group plan's abort proceeds without the terminal prompt
@@ -184,6 +185,9 @@ Run: `aapp test verb plan`
 - `t/verb/plan/abort.t::test_abort_blocked_plan_drops_stash_record` -> the hotfix issue stays; its stash record goes, the stash stays (P-69)
 - `t/verb/plan/abort.t::test_abort_dispatches_post_abort` -> the handler receives the payload (P-69)
 - `t/verb/plan/abort.t::test_abort_removes_scratch` -> `abort` removes the plan's scratch file
+- `t/verb/plan/abort.t::test_abort_removes_plan_rfc` -> `abort` removes the plan's RFC from `pickup/scratch/review/`, leaving other plans' and topic RFCs untouched
+- `t/verb/plan/abort.t::test_abort_keep_review_preserves_rfc` -> `keep-review` leaves the plan's RFC in `pickup/scratch/review/` while removing its scratch file
+- `t/verb/plan/abort.t::test_abort_group_rfcs` -> group `abort` removes the group's and open members' RFCs by default, and preserves them with `keep-review`
 - `t/verb/plan/abort.t::test_abort_empties_protocol_block` -> `abort` empties a started plan's protocol block in `aborted/`, the markers kept
 - `t/verb/plan/abort.t::test_abort_refuses_dirty_worktree_without_force` -> tracked or untracked changes refuse; `force` proceeds (P-69)
 - `t/verb/plan/abort.t::test_abort_removes_worktree_and_branch` -> worktree and branch gone, the SHA named (P-69)
@@ -354,6 +358,7 @@ Run: `aapp test verb plan`
 - `t/verb/plan/done.t::test_archives_and_commits` -> move, `✅ Done`, buffer cleared, one commit
 - `t/verb/plan/done.t::test_done_empties_protocol_block` -> the archived plan keeps its two protocol markers with nothing between them
 - `t/verb/plan/done.t::test_done_removes_scratch` -> `done` removes the plan's scratch file
+- `t/verb/plan/done.t::test_done_removes_plan_rfc` -> `done` removes the plan's RFC from `pickup/scratch/review/`, leaving other plans' and topic RFCs untouched
 - `t/verb/plan/done.t::test_done_refuses_broken_block` -> a plan holding two protocol blocks: exit 1 naming the doubled marker, the plan unchanged in `current/`
 - `t/verb/plan/done.t::test_done_refuses_plan_without_markers` -> a plan without its marker pair: exit 1 naming the missing block, the plan unchanged in `current/`
 - `t/verb/plan/done.t::test_ledger_row_populated` -> the row carries the header's Target Issue and a non-empty Impact Summary (D2)

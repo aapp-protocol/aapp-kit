@@ -14,9 +14,8 @@ use AAPP::Review ();
 use AAPP::State ();
 use AAPP::Text ();
 
-# The RFC template, relative to the template home, and the local folder RFCs live in, relative to the plans worktree.
-our $TEMPLATE   = 'documents/rfc-template.md';
-our $PICKUP_DIR = 'pickup';
+# The RFC template, relative to the template home.
+our $TEMPLATE = 'documents/rfc-template.md';
 
 # Usage     : AAPP::Runner::Review::Draft->run($target)
 # Purpose   : 'aapp review draft <id> | <slug>': writes the RFC of a plan in design, or of a topic with no
@@ -157,7 +156,8 @@ sub _write_rfc
     if ( !defined $template ) {
         return (RETURN_ERROR);
     }
-    my $file = "$plans/$PICKUP_DIR/$name";
+    my $dir  = AAPP::Paths::review_rfc_dir($plans);
+    my $file = "$dir/$name";
     my $rel  = AAPP::Paths::rel_path( AAPP::Paths::resolve()->{root}, $file );
     if ( -e $file ) {
         AAPP::Logger::print_msg( 'ERROR', "$rel exists: an RFC is drafted once; edit it, or delete it to start again." );
@@ -172,7 +172,7 @@ sub _write_rfc
     close($in);
     my %f = ( %{$fields}, DATE => POSIX::strftime( '%Y-%m-%d', localtime ) );
     $text =~ s/\{\{([A-Z]+)\}\}/$f{$1} \/\/ ''/ge;
-    File::Path::make_path("$plans/$PICKUP_DIR");
+    File::Path::make_path($dir);
     my $out;
     if ( !open( $out, '>:encoding(UTF-8)', $file ) ) {
         AAPP::Logger::print_msg( 'ERROR', "Cannot write $rel: $!" );

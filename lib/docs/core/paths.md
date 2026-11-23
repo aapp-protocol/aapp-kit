@@ -13,6 +13,8 @@ Run: `aapp test paths`
 - `t/core/paths.t::test_template_path_reads_kit_only` -> `template_path` gives `<home>/<relative>`, the home being `$AAPP_TEMPLATES` when set, else the kit's `templates/`; a template only in the checkout's `templates/` is not found
 - `t/core/paths.t::test_template_path_missing_refuses` -> a missing template gives no path, and the refusal names the path and `aapp install`
 - `t/core/paths.t::test_scratch_path` -> `scratch_path` gives `<plans>/pickup/scratch/<plan-id>.md`, in this repository's plans worktree or the one given
+- `t/core/paths.t::test_review_rfc_dir` -> `review_rfc_dir` gives `<plans>/pickup/scratch/review`, in this repository's plans worktree or the one given
+- `t/core/paths.t::test_remove_plan_rfcs` -> `remove_plan_rfcs` removes `p<num>-*-rfc.md` files for the given plan in `review_rfc_dir`, leaving prefix-adjacent plans, topic RFCs and missing directories alone
 - `t/core/paths.t::test_lock_wait_reads_config` -> `lock_wait` is `aapp.lockWait` (seconds, zero included), else 60
 - `t/core/paths.t::test_lock_refusal_names_lock_wait` -> `lock_acquire` without a limit waits `aapp.lockWait`, and its refusal names `aapp.lockWait`
 - `t/core/paths.t::test_eperm_holder_alive` -> a holder whose `kill 0` fails with `EPERM` (another user's process) counts as alive, so its lock stays held
