@@ -53,17 +53,17 @@ Wave 3 member of `P-187`. Verifies and updates all 4 `docs/concepts/*.md` files 
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Check Against Reference Docs & Code
-- [ ] Task 1.1: Audit `docs/concepts/01-worktree-architecture.md` and `02-blast-radius-engine.md` against `AAPP::Hooks::{PreCommit,WriteGuard}` and `docs/reference/`.
-- [ ] Task 1.2: Audit `docs/concepts/03-two-lane-governance.md` and `04-security-and-threat-model.md` against `AAPP::Governance`, `AAPP::Config`, and `docs/reference/`.
-- [ ] Task 1.3: Audit `docs/guides/01-troubleshooting.md` commands and error messages against `lib/AAPP/`.
+- [x] Task 1.1: Audit `docs/concepts/01-worktree-architecture.md` and `02-blast-radius-engine.md` against `AAPP::Hooks::{PreCommit,WriteGuard}` and `docs/reference/`.
+- [x] Task 1.2: Audit `docs/concepts/03-two-lane-governance.md` and `04-security-and-threat-model.md` against `AAPP::Governance`, `AAPP::Config`, and `docs/reference/`.
+- [x] Task 1.3: Audit `docs/guides/01-troubleshooting.md` commands and error messages against `lib/AAPP/`.
 
 ### Phase 2: Update Documentation
-- [ ] Task 2.1: Update `docs/concepts/01-worktree-architecture.md` through `04-security-and-threat-model.md`.
-- [ ] Task 2.2: Update `docs/guides/01-troubleshooting.md`.
+- [x] Task 2.1: Update `docs/concepts/01-worktree-architecture.md` through `04-security-and-threat-model.md`.
+- [x] Task 2.2: Update `docs/guides/01-troubleshooting.md`.
 
 ### Phase 3: Verification
-- [ ] Task 3.1: Verify zero broken relative links, zero machine paths, and zero stale `.sh`/`aapp refine`/`state_matrix` references.
-- [ ] Task 3.2: Log any out-of-bounds code or `lib/docs/` discrepancies via `aapp issue log`.
+- [x] Task 3.1: Verify zero broken relative links, zero machine paths, and zero stale `.sh`/`aapp refine`/`state_matrix` references.
+- [x] Task 3.2: Log any out-of-bounds code or `lib/docs/` discrepancies via `aapp issue log`.
 
 ---
 
@@ -88,6 +88,7 @@ Wave 3 member of `P-187`. Verifies and updates all 4 `docs/concepts/*.md` files 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Updated `01-worktree-architecture.md`, `03-two-lane-governance.md`, and `01-troubleshooting.md` (removed `state_matrix.md`, `aapp refine`, `aapp plan list`); `core/doc_links` passed (`4/4`).
 * **2026-11-23:** Plan activated into ⚡ In Development via start.
 * **2026-11-23:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-22:** Plan drafted as Wave 3 member of `P-187`.
