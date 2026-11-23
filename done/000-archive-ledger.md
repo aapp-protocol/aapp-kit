@@ -68,3 +68,4 @@
 | 2026-11-23 | `P-209` | [`P209-scratch-in-pickup.md`](P209-scratch-in-pickup.md) | #285 | `67f38799` | Scratch In Pickup |
 | 2026-11-23 | `P-195` | [`P195-docs-ref-lifecycle-and-issues.md`](P195-docs-ref-lifecycle-and-issues.md) | none | `f1d77530` | Docs Ref Lifecycle And Issues |
 | 2026-11-23 | `P-196` | [`P196-docs-ref-cli-verbs.md`](P196-docs-ref-cli-verbs.md) | none | `58c3cd88` | Docs Ref Cli Verbs |
+| 2026-11-23 | `P-197` | [`P197-docs-ref-plugins-hooks-telemetry.md`](P197-docs-ref-plugins-hooks-telemetry.md) | none | `24201a1a` | Docs Ref Plugins Hooks Telemetry |
