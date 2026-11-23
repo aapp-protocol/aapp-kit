@@ -5,7 +5,7 @@
 * **Changelog:** Changed: verify and update docs/concepts/*.md and docs/guides/01-troubleshooting.md against verified reference docs and Perl code
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Group:** P-187
 * **Commits:** none
@@ -72,4 +72,5 @@ Wave 3 member of `P-187`. Verifies and updates all 4 `docs/concepts/*.md` files 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-22:** Plan drafted as Wave 3 member of `P-187`.
