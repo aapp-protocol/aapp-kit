@@ -6,9 +6,10 @@
 * **Changelog Mode:** plan
 * **Status:** ⚡ In Development
 * **Base:** `e31d0aac` (develop)
+* **Worktree:** .workspace/P173 (feature/agent-lifecycle-checklists)
 * **Feature Branch:** feature/agent-lifecycle-checklists
 * **Members:** P-152, P-174, P-182
-* **Commits:** none
+* **Commits:** `765bd743`
 <!-- A group plan writes no code. `aapp start <group> [base <branch>]` cuts `feature/<slug>` from the parent
      branch; members are planned with `aapp draft <slug> group P-173` (or `aapp plan join <id> P-173`) and
      start from the feature branch. `aapp done <group>` refuses while a member is open, applies the sections
