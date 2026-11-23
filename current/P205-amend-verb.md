@@ -140,6 +140,9 @@ Removed with their contract lines (a request has no owner but its requester): `t
 - [ ] Task 3.4: `./aapp test strict quiet` passes.
 - [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
+
+### Phase 4: User documentation
+- [ ] Task 4.1: The user pages this plan's change touches, in its own Target Files (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/08-output-json.md`, `docs/reference/09-event-telemetry.md`, `docs/reference/14-agent-skills-and-slash-commands.md`, `docs/reference/16-group-amendments.md`, `MANUAL.md`, `docs/recipes/workflows/refining-a-plan-to-freeze.md`; each re-checked against the code at refine.
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
@@ -176,6 +179,12 @@ Removed with their contract lines (a request has no owner but its requester): `t
 - [ ] `CHEATSHEET.md` -> The `amend` rows.
 - [ ] `templates/seeds/AGENTS.md` -> Amendment commands name `aapp amend`.
 - [ ] `templates/documents/group-template.md` -> Its comment names `aapp amend`.
+- [ ] `docs/reference/02-cli-commands-and-verbs.md` -> `aapp amend` replaces `aapp plan amend`.
+- [ ] `docs/reference/08-output-json.md` -> `amend status json`.
+- [ ] `docs/reference/14-agent-skills-and-slash-commands.md` -> Skills naming the amendment commands.
+- [ ] `docs/reference/16-group-amendments.md` -> One verb, the ledger from the plan, owner = requester, requests returning at done.
+- [ ] `MANUAL.md` -> The amendment commands.
+- [ ] `docs/recipes/workflows/refining-a-plan-to-freeze.md` -> Amendment commands in the recipe.
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
@@ -200,6 +209,7 @@ Removed with their contract lines (a request has no owner but its requester): `t
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** The user documentation its change touches is this plan's own work: the pages join the Target Files, with a task (P-204 §2).
 * **2026-11-23:** Task 3.3 includes the `aapp commit` (code) vs. `aapp plan commit` (plan files) contrast in `templates/seeds/AGENTS.md` and `CHEATSHEET.md`.
 * **2026-11-23:** Failure tests declared (39 in 7 files, two removed); `post-amend` joins the events catalog; `pre-commit.t`, `hooks.t`, their contracts, `doc_plan.md` and the telemetry page join the Target Files.
 * **2026-11-23:** The P-152 wait leaves (archived).
