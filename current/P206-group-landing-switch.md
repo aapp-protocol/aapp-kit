@@ -50,6 +50,7 @@ The readers of a group's `Feature Branch` that mean "where members go" switch to
 - member start: the worktree base in `AAPP::Plan` (`start_in_worktree`);
 - group-caused fixes: the group check of `aapp issue fix <num> group <gid>` (`lib/AAPP/Runner/Issue/Fix.pm`) and `AAPP::Issue::fix_target_branch` (`issue close` lands there);
 - `land now`: the branch of a group ledger in `lib/AAPP/Runner/Amend.pm` (P-205);
+- the group board (`aapp group <gid>`, `Group/Info.pm`) names the landing mode and branch; `group list` shows each group's mode; `group check` expects a feature branch only for `feature`;
 - status: the branch shown for a group (`lib/AAPP/Runner/Status.pm`); its JSON gains `landing` (`feature` | `parent`), and `feature_branch` stays `null` for a `parent` group (`docs/reference/08-output-json.md`).
 
 The readers that find a group by its branch stay on `Feature Branch`; a `parent` group has none, so they never match the shared parent: `AAPP::Plan::group_owning_branch` (groups do not nest), the fix owner found from the fix branch (`Issue/Fix.pm`), `AAPP::Issue::group_hint` and the group-member blocker check in `AAPP::Issue`. A `parent` group's fix names the group (`fix <num> group <gid>`); its blocked members are treated as lone plans there.
@@ -88,6 +89,10 @@ The readers that find a group by its branch stay on `Feature Branch`; a `parent`
 - [ ] `t/verb/group.t::test_parent_group_start_cuts_no_branch` -> Base records the parent; no `feature/<slug>` ref, `Feature Branch: none`, no worktree
 - [ ] `t/verb/group.t::test_parent_group_start_refuses_missing_parent` -> a missing parent branch is refused, as for `feature`
 - [ ] `t/verb/group.t::test_group_starts_beside_parent_group` -> with a `parent` group in development on the development branch, another group starts from it
+- [ ] `t/verb/group.t::test_info_shows_landing_branch` -> the board header names the landing mode and its branch: `feature/<slug>` or the parent
+- [ ] `t/verb/group.t::test_check_parent_group_has_no_branch_finding` -> `group check` reports no missing feature branch for a `parent` group
+- [ ] `t/verb/group.t::test_short_start_parent_group` -> `aapp start <gid>` on a `parent` group cuts no branch, as `group start` does
+- [ ] `t/verb/group.t::test_list_shows_landing` -> `group list` shows each group's landing mode
 - [ ] `t/verb/plan/start.t::test_parent_member_start_branches_from_parent` -> the member's worktree is cut from the parent's tip; its Base records the parent
 - [ ] `t/verb/plan/start.t::test_parent_member_start_refuses_unstarted_group` -> a member of an unstarted `parent` group is refused
 - [ ] `t/core/integrate.t::test_parent_member_integrates_into_parent` -> a member's `done` lands on the parent; the next member starts with it
@@ -116,7 +121,7 @@ The readers that find a group by its branch stay on `Feature Branch`; a `parent`
 - [ ] Task 1.2: `aapp group landing <gid> feature|parent` (§2.2): the status gate, the refusals, the write under lock, the commit, the no-change case. **Tests:** `group.t` `test_landing_*`.
 
 ### Phase 2: The landing branch
-- [ ] Task 2.1: `AAPP::State::group_branch`; the readers that switch and the ones that stay (§2.3), status JSON `landing`. **Tests:** `issue.t`, `status.t`, `output_json.t`, `amend.t`.
+- [ ] Task 2.1: `AAPP::State::group_branch`; the readers that switch and the ones that stay (§2.3), status JSON `landing`. **Tests:** `issue.t`, `status.t`, `output_json.t`, `amend.t`, the `group.t` board, check and list tests.
 - [ ] Task 2.2: Group `start`, member `start`, group-caused fixes, group `done` and `abort` under `parent` (§2.4). **Tests:** `group.t` start tests, `start.t`, `integrate.t`, `abort.t`.
 
 ### Phase 3: Verification & Documentation
@@ -148,6 +153,9 @@ The readers that find a group by its branch stay on `Feature Branch`; a `parent`
 - [ ] `lib/AAPP/State.pm` -> `group_landing`, `group_branch`.
 - [ ] `lib/AAPP/Plan.pm` -> Member start reads the landing branch; `group_start` and `group_done` under `parent`.
 - [ ] `lib/AAPP/Runner/Group/Start.pm` -> A `parent` group cuts no branch.
+- [ ] `lib/AAPP/Runner/Group/Info.pm` -> The board header names the landing mode and branch.
+- [ ] `lib/AAPP/Runner/Group/Check.pm` -> No feature-branch finding for a `parent` group.
+- [ ] `lib/AAPP/Runner/Group/List.pm` -> Each group's landing mode.
 - [ ] `lib/AAPP/Runner/Group/Done.pm` -> A `parent` group merges nothing and writes its sections on the parent.
 - [ ] `lib/AAPP/Issue.pm` -> `fix_target_branch` reads the landing branch.
 - [ ] `lib/AAPP/Runner/Issue/Fix.pm` -> `fix <num> group <gid>` takes a `parent` group.
@@ -190,6 +198,7 @@ The readers that find a group by its branch stay on `Feature Branch`; a `parent`
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** After P-153's later decisions: the board, `group check` and `group list` show or respect the landing mode; `aapp start <gid>` on a `parent` group; four tests (42 in 9 files), `Group/Info.pm`, `Check.pm`, `List.pm` join the Target Files.
 * **2026-11-23:** Failure tests declared (38 in 9 files); the block check refuses an unknown Landing value; status JSON gains `landing`; a `parent` group's `done` lands its docs commit through the same integration as `feature` (its preconditions apply); contract and JSON reference pages join the Target Files.
 * **2026-11-22:** Q1: a `parent` group's `done` writes its docs in a temporary worktree of the parent and fast-forwards the parent.
 * **2026-11-22:** Aligned to the layout after P-153 and P-205: the field in `AAPP::Doc::Group`, `landing` a word of `Runner/Group.pm` with subject `group(landing):`, `land now` in `Runner/Amend.pm`; the readers split into those that switch to `group_branch` and those that find a group by its branch; test files named; the group's sections live in P-204.
