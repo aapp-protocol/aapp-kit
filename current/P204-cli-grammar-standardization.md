@@ -1,5 +1,5 @@
 # 🧩 Group Plan P-204: CLI Grammar Standardization
-* **Created:** 2026-11-22 | **Last Refined:** 2026-11-22
+* **Created:** 2026-11-22 | **Last Refined:** 2026-11-23
 * **Plan ID:** P-204
 * **Changelog:** Changed: one command grammar, action before target and free text last; `aapp amend` for every plan's ledger; an `aapp group` noun
 * **Commit Mode:** microcommits
@@ -7,7 +7,7 @@
 * **Status:** 🟣 Under Review
 * **Base:** none
 * **Feature Branch:** none
-* **Members:** P-205, P-206, P-153
+* **Members:** P-205, P-153, P-206
 * **Commits:** none
 <!-- A group plan writes no code. `aapp start <group> [base <branch>]` cuts `feature/<slug>` from the parent
      branch; members are planned with `aapp draft <slug> group P-204` (or `aapp plan join <id> P-204`) and
@@ -37,8 +37,8 @@ Merge criterion: every member archived and the pre-done gate green on the featur
 ## 3. Members & Order
 Members run one after another; each lands on the feature branch before the next starts.
 
-1. **P-205** (`P205-amend-verb.md`): `aapp amend request | approve | refuse | withdraw | decision | deviation | status`, the ledger from the plan's header, and the move of requests into their plans at a group's `done`. First: it takes the ledger words P-153 drops, and both change group `done`; after P-152 (`Plan/Done.pm`).
-2. **P-153** (`P153-group-noun-and-architecture-spec.md`): the `aapp group` noun without the ledger words. After the amend verb, and after P-152 (`Plan/Done.pm`); to be refined before freeze.
+1. **P-205** (`P205-amend-verb.md`): `aapp amend request | approve | refuse | withdraw | decision | deviation | status`, the ledger from the plan's header, and the move of requests into their plans at a group's `done`. First: it takes the ledger words P-153 drops, and both change group `done`.
+2. **P-153** (`P153-group-noun-and-architecture-spec.md`): the `aapp group` noun without the ledger words. After the amend verb.
 3. **P-206** (`P206-group-landing-switch.md`): a group's `* **Landing:** feature | parent`, set only by `aapp group landing <gid> feature|parent` before freeze; `parent` lands each member on the group's parent. After P-153 (the `aapp group` noun).
 4. **Small plans cut from P-156** (`P156-argument-order.md`): one per command family (issue lane, commit, pause, pickup, commit subjects).
 
@@ -46,10 +46,157 @@ Members run one after another; each lands on the feature branch before the next 
 *Every changed section of `ARCHITECTURE.md` and `.agents/CODEMAP.md`, written out whole in a ```` fence, under the exact heading it has (or will have) in the file. Members do not edit these files; read the sections here as the target architecture. At the group's `done` a section replaces the file's section with the same heading, or is added at the end. `aapp plan commit` records a base line above each fence: `done` refuses a section the file changed meanwhile. Write `No changes.` under a file that keeps its content.*
 
 ### ARCHITECTURE.md
-No changes.
+<!-- aapp-base: fa75b6800ba455f766019cc5e8a53e8aabbb96250196d126fe1e4f70ec860b8a -->
+````markdown
+## 📂 3. Global Structural Mapping
+```text
+├── aapp                   # Primary Perl CLI executable & verb dispatcher
+├── lib/                   # Operational Perl modules, registries & contracts
+│   ├── verbs.tsv          # Canonical CLI manifest; 5th column links daily verbs to their contracts
+│   ├── plugins.tsv        # Canonical kit-reserved action plugin registry
+│   ├── plugin_do.tsv      # Whitelist of aapp commands allowed in plugin `do` lists
+│   ├── docs/verbs/        # Per-verb behaviour contracts: ingress, failure modes, effects, tests (P-34)
+│   ├── docs/core/         # Per-module core behaviour contracts: `## Tests` (P-113)
+│   └── AAPP/              # Core Perl 5.26+ runtime & verb modules (hooks load them from the installed kit; never copied)
+│       ├── Constants.pm   # Every default, return numbers & their exit codes
+│       ├── Util.pm        # Central reused helpers (plan_number, plan_sort); one implementation each
+│       ├── Logger.pm      # The one agent output line, structured event emitter (`log_event`) & log file (`aapp.logFile`, no emoji)
+│       ├── Runner.pm      # CLI entry, signals, crash handling, exit codes
+│       ├── Config.pm      # Multi-level INI (`main.conf`) & single-pass git config reader, plan status registry (`aapp.planState.*`)
+│       ├── Paths.pm       # Single-pass repository/worktree path resolver, kit locator (kit_dir), template resolver (template_path), scratch file (scratch_path), globs, OS & named locks
+│       ├── Git.pm         # The one git runner (fork, pipes, non-blocking stdin), caches & repository paths
+│       ├── Git/           # One module per git action: Config, Refs, History, Index, Tree, Worktree, Remote
+│       ├── Text.pm        # Decorative-only emoji normalizer, UTF-8 char length, wrap & cut
+│       ├── JSON.pm        # Deterministic ordered JSON builder, pretty-printer, envelope & reader
+│       ├── Output.pm      # Shared terminal & JSON record renderers
+│       ├── State.pm       # Single-pass workspace state model (buffers, plans, claims, ledgers, note store)
+│       ├── Doc.pm         # Document model: blocks, fences, selectors, save & move (P-163)
+│       ├── Doc/Plan.pm    # The plan kind: head fields, default sections, the protocol block (fill, empty), every plan line format
+│       ├── Doc/Group.pm   # The group kind: head fields (Landing), chapters, members order, the spec up to its delimiter
+│       ├── CommitEngine.pm# Unified .plans worktree commit engine (plans_commit)
+│       ├── Health.pm      # 8-pair mechanical planning health validator
+│       ├── Pickup.pm      # 4-field entry parser, safe path resolver, relative age & dynamic categories
+│       ├── Governance.pm  # Pluggable external lifecycle governance protocol (`aapp.governance*`, HITL/strict/lax/autonomous)
+│       ├── HookDispatcher.pm # Lifecycle hook & action plugin dispatcher (SHA-256 + watchdog)
+│       ├── Attribution.pm # AI identity resolution, trailer decorator & staged note writer
+│       ├── Adoption.pm    # Adoption checklist rules catalogue, sync engine & open-task counter
+│       ├── GroupDocs.pm   # Group plan ARCHITECTURE.md / CODEMAP.md section stamper & applier
+│       ├── Issue.pm       # Issue domain helpers, provider exchange, outbox & fix-worktree engine
+│       ├── MiniPlan.pm    # Mini plans of issue fixes and `land now` amendments: worktree, squash, landing
+│       ├── Review.pm      # Plan review: RFC in design, signed findings and fixes in development
+│       ├── Plan.pm        # Plan lifecycle, worktree (wt_*), squash (sq_*) & integration (ig_*)
+│       ├── Rebase.pm      # Named stash set-aside/put-back (refs/aapp/stash/<id>) & rebase onto a parent
+│       ├── Sync.pm        # Kit worktree push, pull & sync (core git or the on-sync handler)
+│       ├── Hook.pm        # Lifecycle events catalog, hook registry & plugin audit, hook-test, hook-hash
+│       ├── Pause.pm       # Emergency brake: snapshot, work set aside through Rebase, status & resume
+│       ├── TestRepo.pm    # Single prepared mock repository builder (setup_shared_repo, pools L, S, C, G, I, D)
+│       ├── Tests.pm       # Test engine (`aapp test`): shared repo (`setup_shared_repo`), log-event slicing, fixture copies, watchdog, parallel workers, recap
+│       ├── Hooks/         # Hook implementation modules (PreCommit, CommitMsg, PostCommit, PostRewrite, WriteGuard, PreCommitDevelop)
+│       └── Runner/        # Universal CLI command hierarchy (single-parameter dispatch; top-level verbs such as Amend.pm & nouns Plan/, Group/, Issue/, Pickup/, Review/, Pause/)
+├── templates/             # Hook entrypoints, skills and the template home (read in place, never copied into a project)
+│   ├── pre-commit, commit-msg, post-commit, post-rewrite # Hook wrappers git runs: find their AAPP hook beside them, run no git
+│   ├── blast-radius-guard.sh # Layer 1 PreToolUse write-guard Perl entrypoint
+│   ├── aapp-pre-commit    # Layer 2 Authoritative pre-commit Perl entrypoint
+│   ├── aapp-pre-commit-develop # Develop-only contract correspondence hook entrypoint
+│   ├── aapp-commit-msg    # Commit-msg conciseness & trailer validator Perl entrypoint
+│   ├── aapp-post-commit   # Post-commit Option C staged note attacher Perl entrypoint
+│   ├── aapp-post-rewrite  # Post-rewrite commit SHA mapper Perl entrypoint
+│   ├── documents/         # Plan, group plan (with its Amendments Ledger) and RFC templates
+│   ├── checklists/        # Refine checklist, execution invariants, execution skeleton
+│   ├── seeds/             # Starters `aapp init` copies once (ledgers, adoption, PROJECT.MD, codemap, architecture, changelog) and the managed AGENTS.md, pickup.md, release_checklist.md
+│   └── skills/            # Universal AAPP lifecycle skills
+├── t/                     # Perl test files run by `AAPP::Tests` (`aapp test`, or `prove -l t/`); not installed
+│   ├── core/              # `<name>.t`: the tests of `lib/docs/core/<name>.md`
+│   └── verb/              # `<verb>.t`: the tests of `lib/docs/verbs/<verb>.md`
+├── scripts/               # Migration and maintenance utilities
+│   ├── scrub-attribution.sh # Attribution migration & SHA repair utility
+│   └── kit-on-release.sh  # Kit self-release on-release action delegate hook (P-59)
+├── .plans/                # Isolated planning worktree (mounted on branch 'plans')
+├── .agents/               # Behavioral rules & codemap worktree (branch 'agents')
+├── .claude/               # Gitignored Claude Code bridge (relative symlinks)
+├── .githooks/             # Blast radius enforcement worktree (branch 'githooks')
+├── CHANGELOG.md           # Public release notes & keep-a-changelog ledger
+├── README.md              # Project overview & quick start guide
+├── MANUAL.md              # Comprehensive manual & technical reference
+├── CHEATSHEET.md          # 1-page cheatsheet for human & agent reference
+└── ARCHITECTURE.md        # System architecture overview & invariants
+```
+
+---
+````
+
+<!-- aapp-base: aa048422bf14218725f39e33fa4877f8809bd478e752ae2e438bcf2a06fedc16 -->
+````markdown
+#### Plan Worktrees (P-54)
+Opt-in (`aapp.planWorktrees`): a plan's first `start`/`freeze-start` creates its own branch (`aapp.planBranch`, `--no-track`) and worktree, cut from the development branch (`AAPP::State::dev_branch`) or, for a group member, from the group's landing branch (`AAPP::State::group_branch`: its feature branch, or its parent under `* **Landing:** parent`, P-206), and binds the plan in that worktree's buffer only. An in-place `start` records the checkout's `HEAD` as the Base. The kit reaches the worktree through relative symlinks (`.githooks`, `.agents`, `.plans`, `.claude`) excluded via the common `info/exclude`, never copies, so there is still one plan store and one hook engine. Creation is a transaction (`wt_prepare`, `wt_create`, `wt_locate`, `wt_fail` in `AAPP::Plan`): worktree → links → bind → `on-start` (may rename/move) → read-back → record `Worktree:`/`Base:` → commit, with a snapshot rollback (`AAPP::Plan::snapshot`) on any failure. Issue fixes stay on the development branch (`issue fix` refuses inside a plan worktree); plans take fixes by rebase only. The `post-rewrite` hook (`AAPP::Hooks::PostRewrite`) keeps `Commits:` true across rebase and amend. `done` lands a worktree plan in its parent branch, the branch its `Base:` names (`AAPP::State::integrate_target`; no setting moves it): with `aapp.integrate` = `squash`/`ff`/`hook` or that strategy word; under `manual` (seeded) `AAPP::Plan::ig_decide` asks a terminal before any check, write or lock, and refuses without one; `no-integrate` archives only. `target <branch>` is a one-run choice for a plan in no group whose parent is gone, refused for a group and a member. The landing happens after all checks ran before the archive (ancestry, clean main checkout, open issue fix under the issue lock, hotfix cap, a registered `on-integrate` for `hook`); the mutating engine (`ig_*` in `AAPP::Plan`) runs after the archive commit and is safe to retry; cleanup refuses when sensitive ignored files would be deleted unless they are quarantined into the git common dir.
+````
+
+<!-- aapp-base: 941ff299be1c1f1464574d454c697a1f6cd5db4b0757db5988fee3089300c817 -->
+````markdown
+#### Plan Groups (P-64)
+A group plan (`# 🧩 Group Plan P-<n>:`, the one marker verbs read) is a planning container for several member plans (`* **Group:**`, listed in its `* **Members:**` and in its `## 3. Members & Order`), managed under one noun, `aapp group` (P-153), and read and written through `AAPP::Doc::Group`. It holds its own `## 📋 Amendments Ledger` (P-130); its specification ends at `<!-- AAPP-GROUP-SPEC:END -->`, the part `aapp group spec` projects. `ARCHITECTURE.md` and `CODEMAP.md` changes live whole in the group plan and are applied by heading (`AAPP::GroupDocs`), guarded by checksum base lines (`<!-- aapp-base: … -->`); members never edit them. Groups do not nest. Its `* **Landing:**` (`feature` | `parent`, written only by `aapp group landing` before freeze, P-206) names where members start and land (`AAPP::State::group_branch`): its feature branch, or its parent, no feature branch cut. Fixes stay on the development branch, except group-caused ones (`issue fix … group`), which land on the group's landing branch. Its lifecycle (landing, members, ownership, the ledger, `done`) is *Group Lifecycle: Ownership, Amendments, Done (P-103)*.
+````
+
+<!-- aapp-base: de2365ac6594e5ffc347ef336c85d67e56ad43512075a03692576dd48bbbe7b1 -->
+````markdown
+#### Plan Abort (P-69)
+`aapp plan abort <id>` is the second way out of `.plans/current/`: `done` without the code. Every refusal comes before any change; the archive to `.plans/aborted/` (plan, `000-aborted-ledger.md`, issue row, plans queue line) is one commit under the snapshot `done` uses; the worktree and branch go only after that commit lands. The direction is one-way: a plan's abort hands its Target Issue back as 🟡 `Incubated` and never closes or withdraws it. A plan without its own worktree keeps its commits; nothing is reverted. A group plan's abort removes the whole group (open members, its feature branch when it has one) after a confirmation.
+````
+
+<!-- aapp-base: 610629f205c4f5fc329a8cfc4af9564f88003c05049cffe3e3404447003ec73e -->
+````markdown
+## Group Lifecycle: Ownership, Amendments, Done (P-103)
+
+**A plan in development belongs to its checkout (P-99).** An edit of a plan in development (`aapp plan commit`) runs only from its recorded worktree, or, for a plan without one, from the checkout whose active-plan buffer holds it. Elsewhere it is refused, and the refusal says what to do instead: tell the developer, log an issue, or add a pickup line. Ownership rests on the place, never on something an agent holds: sessions lose memory on a reboot or a session cap. Verbs that write defined fields (commit hashes, blocked state, closes, a group's members, amendment requests) run from any checkout. Every plan edit fires `pre-refine` (gate), `on-refine` (in-transaction) and `post-refine` (observer), with the kind of edit in the payload. The design lock also covers a frozen group's `## Architecture & Codemap`.
+
+**Members are never amended after start (P-101, P-130, P-205).** Every plan's amendments go through one verb, `aapp amend <action> <pid> …`, naming the plan worked on; the ledger follows it (`AAPP::State::ledger_file`): a group plan's own `## 📋 Amendments Ledger` (`### Scope Requests`, `R<n>`; `### Decisions`, `D<k>`) for the group and its members, the plan's own `### Amendments` otherwise; a deviation always goes to the plan's own. A member's session requests a file (`aapp amend request <pid> file <path> "<why>"`) or a correction of a group heading (`… heading "<heading>" "<why>"`, the only request against a group plan); a request belongs to the plan making it, its requester. With `aapp.amendmentApprovalRequired` (default `true`) an approver, a person or a managing agent, approves it (`aapp amend approve <pid> <n>`; with `false` a file request is approved when made). Approval edits no plan's §4: the write guard and the pre-commit hook let the requester write that file until its one commit, `aapp commit "<msg>" amendment <n>` (trailer `Amendment: R<n>`, not recorded in the requester's Commits). With `land now` that commit lands at once on the ledger plan's branch, built on its tip under the `integrate/<parent>` lock (refused when the file moved there), and the requester rebases, dropping its copy; otherwise it lands with the requester's `done`, which finds the commit by the trailer (the squash commit under a squash). A landed request is recorded in the requester's plan: the file in its Target Files and a `### Amendments` line at the end of its §4 with the landed hash, the only lines the design lock accepts there. The requester's `done` closes its requests (`closed · landed`, `unused`, `withdrawn`), `plan abort` withdraws them, and a later change to the file is a new request. At the group's `done` the file requests return to their plans (`AAPP::Runner::Amend::return_requests`): landed lines leave the group, refused, withdrawn and unused ones are appended to the requester's `### Amendments` in `done/` or `release/*/plans/` (`AAPP::Plan::archived_file`); heading requests, decisions and `new member` lines stay. Members rebase onto the landing branch as they take a parent's commits; status shows the order. Request lines move by verbs only; `aapp amend status <pid>`, `plan-status` and `status` show them. The ledger is the group's ordered record of what its planning missed; the plans hold the after-care with their own logic. The group plan's `## Architecture & Codemap` stays the one guide: a correction is written into it and recorded as a decision (`aapp amend decision <pid> <n> "<reason>"`) in the same commit, and members read the specification (`aapp group spec <gid>`, or the plan up to `<!-- AAPP-GROUP-SPEC:END -->`) at start and at every session start or resume.
+
+**A group's `done` gates before it claims delivery (P-102).** With every member archived and the requests returned to their plans, checks and the gate run on the feature branch first; only then are the `ARCHITECTURE.md` sections and the umbrella changelog entry committed, restored by `reset --hard` when a hook refuses that commit. The group is archived, the parent fast-forwarded, the `.agents/CODEMAP.md` sections committed, and cleanup runs last. A `parent` group (P-206) has no feature branch: its sections and changelog entry are committed in a temporary worktree on a branch cut from the parent and land through the same integration, its preconditions included; nothing else is merged, and the worktree and its branch are removed, after a refusal too.
+````
 
 ### .agents/CODEMAP.md
-No changes.
+<!-- aapp-base: 10f3d13a5d7f2232c94dcb1676d473c91b5fd937ada1c5a791fbb1abc461d899 -->
+````markdown
+### 🧱 Core State, Config, Paths, Text & JSON (`lib/AAPP/`)
+* **`lib/AAPP/Constants.pm`:** Every default the modules use (widths, limits, waits, retries, remote, branches, modes, kit and state folder names, JSON format version) and the declared return numbers with their exit codes; no module hard-codes a default.
+* **`lib/AAPP/Util.pm`:** Central reused helpers, one implementation each: `plan_number`, `plan_sort` (plans by number, not as text).
+* **`lib/AAPP/Logger.pm` & `lib/AAPP/Runner.pm`:** The one agent output line (`print_msg`, `[ TAG ] text`), structured event emitter (`log_event($command, $event, \%data)`), and optional log file (`aapp.logFile`, UTF-8, no emoji); the CLI entry with signal handling, crash reporting, universal single-parameter layered dispatch (`run`), and exit codes from return numbers.
+* **`lib/AAPP/Config.pm`:** Multi-level INI (`main.conf`, `System > User > Repo` inverted precedence with upper-level allowlist) over `AAPP::Git::Config`'s one `git config --list -z`, plus Plan Status Registry (`aapp.planState.*`, matching by canonical name after `AAPP::Text` emoji stripping). No module runs `git config --get`: git's own layer (`git_get`, `git_get_all`), writes that keep the cache current (`set`, `add`, `unset`), the remotes (`remotes`, `remote_url` with `insteadOf`), and `override` for a test's settings in memory (P-155).
+* **`lib/AAPP/Paths.pm`:** Single-pass repository and worktree path resolver (through `AAPP::Git::repo_paths`; it starts no git of its own), the one kit locator (`kit_dir`, OS-aware; the installed kit as its real path), the one template resolver (`template_path`) and the scratch file's path (`scratch_path`) (§6), the kit worktree a path lies in (`kit_worktree`, from `%KIT_WORKTREES`), glob matcher (`glob_to_regex`, `match_pattern_list`), platform detector (`aapp_os`), named lock engine (`lock_acquire`, `lock_release`, `lock_held`, `holder_alive`), and the kit's one lock wait and lease age (`lock_wait` from `aapp.lockWait`, `lock_max_age`). Paths derived without git (P-155): `git_dir_of` (a worktree's `.git` entry), `buffer_path`, `exclude_path`, `current_branch` and `branch_of` (the `HEAD` file).
+* **`lib/AAPP/Git.pm` & `lib/AAPP/Git/*.pm`:** The only code that starts git (P-160). `AAPP::Git`: the runner `run_git` (fork, pipes, stdin written without blocking), the caches, `last_error`, the repository paths (`toplevel`, `git_dir`, `common_dir`, `git_path`), `init_repo`. One module per action: `Config` (the one list, `config_get` with `fresh`, set/unset), `Refs` (revs, branches, `refs_present`, tags), `History` (log, trailers, `show_many`, `missing_commits`, notes), `Index` (`status` records, staged/changed paths, `is_ignored`, `commit`), `Tree` (stash by id, merge, squash, rebase, reset), `Worktree` (work worktrees apart from kit mounts: `mount_orphan`, `worktree_remove` refuses a mount), `Remote` (fetch, pull, push, clone). Every sub returns `($rc, $value)`, `$value` always defined, and dies outside list context. Contract `lib/docs/core/git.md`, tests `t/core/git/*.t`.
+* **`lib/AAPP/Text.pm`:** Decorative-only emoji normalizer (`strip_leading_emoji`), UTF-8 character counter (`char_len`), line wrapper (`out_wrap`), truncator (`out_cut`), and pickup line splitter (`pickup_entry_split`).
+* **`lib/AAPP/JSON.pm`:** Zero-dependency ordered JSON builder (`json_obj`, `json_list`, `json_str`, `json_strn`, `json_num`, `json_numn`, `json_bool`), 2-space pretty-printer, envelope/notices/error document builders (`docs/reference/08-output-json.md`), and JSON reader for hook/plugin payloads, `.claude/settings.json`, and pause snapshots.
+* **`lib/AAPP/Output.pm`:** Shared terminal and JSON record renderers (`issue_render_terminal`, `issue_render_json`, `out_width`).
+* **`lib/AAPP/Doc.pm`:** A document as items over lines (`doc_read`, `from_text`); the forms `insert`, `replace`, `remove`, `append`; `move` (rename only: a move across file systems is refused); `save` writes in place (the inode kept), dies for a plan file this process holds no lease on (`is_plan_file`, `is_plan_rel`, `plans_rel`) and, for a file under `plans_root()`, records its hash under `.plans/pickup/doc-hashes/`; `write_check_report` names plans written outside the module (`examples/hooks/doc-write-check.sample`), the warned hash kept apart (`<store>.warned`) so the recorded hash means the last kit write or plans commit (`record_text`). Contract `lib/docs/core/doc.md`.
+* **`lib/AAPP/LockBroker.pm`:** The lock broker (P-180), core Perl only: one lock list per domain, one line per file keyed on its identity (`identity`, `render`, `parse`, `find`), changed under a `mkdir` guard (`with_list`); `lock` (re-entrant, waits in growing steps, takes a stale line over through the caller's recovery: `is_stale`, `alive`, `start_time`; records the start hash), `check` (size, mtime and content hash), `stamp` (the last-write hash), `file_hash`, `status`, `line_of`, `refresh`, `release`. Contract `lib/docs/core/lock_broker.md`.
+* **`lib/AAPP/Doc/Plan.pm`:** The plan kind over `AAPP::Doc` (`plan_read`): the kind from the title (plan, group plan, issue fix, amendment), head-block fields by definition (`field`, `set_field`), the protocol block's only writers (`protocol_fill`, `protocol_empty`) and its reader (`protocol_filled`) (§6), headings and sub-blocks by name (`section`, `sub_block`, `add_section`, `remove_section`, `sub_append`), the custom block last, `order_check`, `change_log_add`, and one renderer and parser per plan line kind (target, request, decision, deviation, finding, fix, blocked-on, owner record, commits). Contract `lib/docs/core/doc_plan.md`.
+* **`lib/AAPP/Doc/Group.pm`:** The group kind over `AAPP::Doc` (P-153): the kind from the title, head fields (`Members`, `Feature Branch`, `Landing`), chapters by name (goal, shared decisions, members & order, architecture & codemap, ledger, change log), fixed forms by `index`/`substr`, the group block order check (the `Landing` allow-list with it), nested fences, `render_spec` up to `<!-- AAPP-GROUP-SPEC:END -->`, `sync_members`, `add_member`, `reorder_member`. Contract `lib/docs/core/doc_group.md`.
+* **`lib/AAPP/State.pm`:** Single-pass workspace state loader reading `aapp_active_plan`, held plans across worktrees, `.plans/current/*.md` blueprints (headers, Status slugs, §3 required tests, §4 Target Files / Required Test Files / Out of Bounds, with `oob_covered` naming the Target Files an Out of Bounds entry covers, as the write guard matches), cross-plan/cross-ledger file claims (`claims_for_path`), and the issue/archive/roadmap/offline ledgers (`ISSUES.md`, `done/000-issues-archive.md`, `issues_road_map.md`, `.offline/`) plus the external issue text store (`~/.local/state/aapp/<key>/issues-data.md`); plan text is read through `AAPP::Doc::Plan`. Branch policy over `AAPP::Git::Refs` and `AAPP::Git::Worktree`: `branch_ref` (local, else a remote's) and `dev_branch`. Groups: `is_group_plan` (by the title), the ledger a plan's amendments go to (`ledger_file`), a group's landing (`group_landing`, `feature` when missing) and the branch its members start from and land on (`group_branch`, P-206).
+* **`lib/AAPP/CommitEngine.pm`:** Authoritative `.plans` worktree commit engine (`plans_commit`), enforcing explicit pathspecs, lock retry, and attribution decoration; the plan files pass the gate first (`AAPP::Plan::commit_leases`; `{ approved => 1 }` from `aapp plan commit` and `amend … decision` lets checked hand edits through), and after the commit their recorded hashes follow the committed text and their leases are released.
+* **`lib/AAPP/Rebase.pm`:** The one place that sets work aside and rebases a worktree, through `AAPP::Git::Tree` (`set_aside`, `put_back`, `rebase_onto`, `in_progress`): work set aside as stash `aapp-rebase-<id>-<UTC stamp>` under the named lock `stash`, pinned by `refs/aapp/stash/<id>` and put back by its commit id; a conflicting put-back keeps the markers and adds `refs/aapp/applied/<id>`; a rebase that stops is aborted. Knows nothing of plans or issues.
+* **`lib/AAPP/Sync.pm`:** Kit worktree transport for `push`, `pull` and `sync`: remote, worktrees and strategy (`aapp.remote`, `aapp.syncWorktrees`, `aapp.syncStrategy`, `aapp.pullStrategy`), the `pre-sync` gate, core git or the `on-sync` handler, the notes refs through `AAPP::Runner::Note`, the `sync.sync` event and `post-sync`.
+* **`lib/AAPP/Hook.pm`:** The lifecycle events catalog (one list), the hooks registry and `aapp.hook.*` audit with each handler's SHA state, the kit's and the project's plugins (`lib/plugins.tsv`), `hook-test` and `hook-hash`.
+* **`lib/AAPP/Pause.pm`:** The emergency brake: the in-flight guard, each worktree's work set aside through `AAPP::Rebase` (`pause-<branch>`), the snapshot `<git-common-dir>/aapp_paused` through `AAPP::JSON`, `.plans/PAUSED.md`, `status`, and `resume` with drift, put-back and planning health.
+* **`lib/AAPP/MiniPlan.pm`:** Mini plans (issue fixes, `land now` amendments): names per kind and key (`fix-<n>`, `amend-<owner>-R<n>`), one matcher (`is_mini`), worktree, one-commit landing under the integration lock; several open at once.
+* **`lib/AAPP/Health.pm`:** 8-pair mechanical integrity engine (`Pairs 1–8`, `check_fix_cells`, `check_issues_table_shape`, `check_ledger_issues`, `check_pickup_entries`).
+* **`lib/AAPP/Pickup.pm`:** 4-field line parser, relative age calculator, path traversal guard (`.plans/pickup/`), and dynamic category scanner (`sort/<category>/`).
+* **`lib/AAPP/Governance.pm`:** Pluggable external lifecycle governance protocol (`check_gate`, `aapp.governance` modes `hitl | strict | lax | autonomous`, `aapp.governanceHandler` JSON over stdio).
+* **`lib/AAPP/TestRepo.pm`:** Single prepared repository builder (`AAPP::TestRepo`): provisions `$sandbox/repo`, `$sandbox/origin.git`, `$sandbox/comp-non-aapp`, `$sandbox/comp-aapp`, 7 disjoint source pools (L, S, C, G, I, D, K) and Shared Docs, mock files `src/l01.py`..`src/d16.py` and `src/k01.py`..`src/k12.py`, pre-seeded plans (`P-1`..`P-35`, `P-1L`, `P-2L`, `P-290`, `P-50`..`P-62`), and issues (`#1`..`#8`, `aapp.issueId = 9`) per the single-repo schema (`D8`).
+* **`lib/AAPP/Tests.pm`:** The test engine (`AAPP::Tests`): runs `t/core/*.t` and `t/verb/*.t` in contract order (`load_tests`, `select_tests`, `run_tests`, `run_file` for `prove`), one sandboxed kit and one shared pre-seeded repository per run (`make_sandbox`, delegating repository provisioning to `AAPP::TestRepo::setup_shared_repo`), `.git/aapp.log` byte-offset event slicing (`event_or_die`, `no_event_or_die`, `log_match_or_die`), 6-pointer fixture copies (`copy_fixture`), `hookless` / `commit_with_hooks` / `perl_call`, plan fixtures through `AAPP::Doc::Plan` (`plan_fixture`, `plan_write`, `plan_hand_edit`, `plan_change`, `plan_set`, `plan_value`, `plan_entries`), process-group watchdog (`run_isolated`, `stop_live`), and assertion helpers (`run_cmd`, `run_aapp`, `ok_cmd`, `fail_cmd`, `eq_or_die`, `match_or_die`, `true_or_die`, `file_exists_or_die`, `skip`, `lib_call`, `in_dir`, `init_repo`, `init_project`, `kit_command`). A library call (`perl_call` other than `verb_call`) releases the plan leases it took when it returns; the fixture helpers write plan files through `AAPP::Plan`'s operations and release at once, `plan_hand_edit` writes bytes unlocked, and `copy_fixture` leaves `aapp-locker/` behind.
+* **`lib/AAPP/Adoption.pm`:** Repository adoption rules catalogue, checklist sync engine (`sync_adoption_checklist`), and open-task counter (`adoption_open_count`) for `.plans/adoption.md`.
+* **`lib/AAPP/GroupDocs.pm`:** Group plan `## Architecture & Codemap` section stamper (`group_docs_stamp`) and applier (`group_docs_apply`).
+* **`lib/AAPP/HookDispatcher.pm` & `lib/AAPP/Attribution.pm`:** Lifecycle hook and action plugin dispatcher (`Digest::SHA` verification of `.agents/skills/aapp-hooks/registry.tsv`, process-group watchdog timeout, `AAPP_PLUGIN_LIST` / `AAPP_PLUGIN_DO` handling, the verb's plan locks lent to a hook: `locks` in the payload, `AAPP_LOCK_LEASES`, the capped timeout) and AI attribution identity/trailer/note layer.
+````
+
+<!-- aapp-base: 5236783ddf177dee4453359f82cc714c1d85a8476066b9c1f4d8953cf839ef2a -->
+````markdown
+### 🎯 Plan Lifecycle & Integration Engine (`lib/AAPP/Plan.pm`, `lib/AAPP/Runner/Plan.pm`, `lib/AAPP/Runner/Plan/*.pm`)
+* **Purpose:** Implements `aapp plan` and all its subcommands (`draft`, `tdd`, `freeze`, `start`, `freeze-start`, `done`, `active`, `status`, `commit`, `rename`, `block`, `unblock`, `closes`, `abort`, `conflict-check`, `conflict-free`) over `AAPP::State`, `AAPP::CommitEngine`, and `AAPP::GroupDocs`; `AAPP::Plan`'s writers (`write_plan_field`, `set_status`, `set_member`, `target_line_add`, `request_set_state`) edit plans through `AAPP::Doc::Plan`.
+* **Plan file writes (P-180):** the lease table (`%LEASES`, `lease`, `lease_of`, `lease_held`, `lease_check`, `lease_stamp`, `lease_release`, `lease_recover`, `leases_end` at exit) and the five operations that alone write a plan file: `plan_edit`, `plan_create`, `plan_move`, `plan_remove`, `plan_rollback` (with `rollback_files`, `undo_new`); `commit_leases` for `plans_commit`, the gate (P-207: content unchanged since the last write; unless `approved`, `started_clean`: the start hash is the committed version's at the file's origin); `refuse_uncommitted`, the early refusal of a plan holding edits that did not come through the kit; the hook envelope (`lease_records`, `lease_records_json`, `lease_records_parse`, `leases_lend`, `leases_back`, `adopt_lent`, `lent_alive`).
+* **Worktrees, Squash & Integration:** Includes `_wt_start` (plan worktree provisioning `.workspace/P<num>` and relative kit symlinks), `_sq_*` (squash on the plan branch before archive under `aapp.integrate = squash` or `plan_made_for_issue`), and `_ig_*` (parent lock `integrate/<parent>`, `aapp.autoRebase`, headless CAS fast-forward, and `_wt_quarantine` cleanup).
+* **Group noun (P-153, P-206):** `AAPP::Runner::Group` reads one word and runs `lib/AAPP/Runner/Group/<Word>.pm` (`info` by default, `next`, `check`, `spec`, `list`, `add`, `order`, `remove`, `landing`, `draft`, `start`, `done`), firing `pre-group`/`post-group` and `log_event('group', <word>)` for the words without lifecycle events of their own; group plans are read and written through `AAPP::Doc::Group`; `AAPP::Plan` keeps the shared group primitives (`group_start`, `group_done`, `members_of`, `member_record`).
+* **Amend verb (P-205):** `AAPP::Runner::Amend` (`aapp amend request | approve | refuse | withdraw | decision | deviation | status <pid> …`): the ledger from `AAPP::State::ledger_file`, the requester as owner, subjects `amend(<action>):`, `post-amend`; `return_requests` at a group's `done`, with `AAPP::Plan::archived_file` finding an archived requester.
+````
 
 ---
 
@@ -64,7 +211,7 @@ No changes.
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Architecture & Codemap (gate):** write the sections after group P-173 merges, on its text (it replaces `## 📂 3. Global Structural Mapping`): the `aapp group` noun, `AAPP::Doc::Group`, `lib/AAPP/Runner/Group.pm` and `lib/AAPP/Runner/Group/<Word>.pm`, the `<!-- AAPP-GROUP-SPEC:END -->` delimiter, `Plan/Join.pm` and `Plan/Leave.pm` gone (P-153); `lib/AAPP/Runner/Amend.pm` and the amend verb, requests returning at a group's `done` (P-205); the Landing field, `lib/AAPP/Runner/Group/Landing.pm`, `AAPP::State::group_landing` and `group_branch` (P-206); `## Group Lifecycle: Ownership, Amendments, Done (P-103)` and `#### Plan Groups (P-64)` follow.
+* [x] **Architecture & Codemap (gate):** written 2026-11-23 on the text P-173's merge left: `## 📂 3. Global Structural Mapping`, `#### Plan Worktrees (P-54)`, `#### Plan Groups (P-64)`, `#### Plan Abort (P-69)` and `## Group Lifecycle: Ownership, Amendments, Done (P-103)` in `ARCHITECTURE.md`; the core modules and plan lifecycle sections of `.agents/CODEMAP.md` (P-153, P-205, P-206).
 * [x] **Question 1 (Released members):** a member bundled into `release/*/plans/` by a release during the group gets its requests in its file there: they belong to its implementation and are looked up with it. Decided 2026-11-22.
 
 ---
@@ -78,4 +225,5 @@ No changes.
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Architecture & Codemap sections written for P-153, P-205 and P-206; the gate ticked; `* **Members:**` follows §3; the P-152 waits leave (archived).
 * **2026-11-22:** Group drafted: goal, shared decisions, member order.
