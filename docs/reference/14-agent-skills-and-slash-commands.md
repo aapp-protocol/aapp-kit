@@ -22,8 +22,8 @@ The kit ships 12 skills and one alias in `templates/skills/`; `aapp init` and `a
 | **`aapp-digest`** | `.agents/skills/aapp-digest/SKILL.md` | Takes one idea from `pickup.md` or one issue from `ISSUES.md` and works it toward a blueprint in the Incubator. |
 | **`aapp-tdd`** | `.agents/skills/aapp-tdd/SKILL.md` | Declares a plan's failure-first tests (§3 identifiers, §4 test files) before freeze. |
 | **`aapp-review`** | `.agents/skills/aapp-review/SKILL.md` | Reviews a plan by its Status: in design, through its RFC (`aapp review draft`); in development, through signed findings (`aapp review flag`) the implementer answers with fixes. Never opens amendment requests. |
-| **`aapp-freeze`** | `.agents/skills/aapp-freeze/SKILL.md` | Locks a plan's design and Blast Radius: checks open questions, then `aapp freeze`. |
-| **`aapp-start`** | `.agents/skills/aapp-start/SKILL.md` | Starts a frozen plan (`⚡ In Development`), in its own worktree when `aapp.planWorktrees` is on, and begins its §3. |
+| **`aapp-freeze`** | `.agents/skills/aapp-freeze/SKILL.md` | Reviews the refine checklist (`.plans/pickup/scratch/<plan-id>.md`), checks open questions, and locks design/Blast Radius with `aapp freeze`. |
+| **`aapp-start`** | `.agents/skills/aapp-start/SKILL.md` | Starts a frozen plan (`⚡ In Development`), writes the execution-invariants checklist to `.plans/pickup/scratch/<plan-id>.md`, opens its worktree when `aapp.planWorktrees` is on, and begins §3. |
 | **`aapp-fix`** | `.agents/skills/aapp-fix/SKILL.md` | Fixes one queued issue (or the next plan blocker) through a temporary mini plan in `.workspace/fix-<num>`. |
 | **`aapp-done`** | `.agents/skills/aapp-done/SKILL.md` | Archives an implemented plan: moves it to `.plans/done/`, appends the archive ledger, closes its issue. |
 | **`aapp-pause`** | `.agents/skills/aapp-pause/SKILL.md` | Emergency brake: quarantines in-flight work per worktree into stashes, shows the pause state, resumes. |
@@ -81,7 +81,7 @@ description: Runs the company security scanner and logs its findings as issues.
 # Instructions
 1. Run `./scripts/corp-security-scan.sh` against the plan's Target Files.
 2. For each finding, log an issue: `aapp issue log High SEC "<symptom>" file <path>`.
-3. If clean, note the scan in the plan's §6 and commit it with `aapp refine <id> "<what changed>"`.
+3. If clean, note the scan in the plan's §6 and commit it with `aapp plan commit <id> "<what changed>"`.
 ```
 
 Put it in `.agents/skills/<name>/SKILL.md` under a name that does not start with `aapp`: sync replaces the kit's own `aapp*` and `plan` folders and leaves other names alone. Sync links only the kit's skills into `.claude/skills/`; for Claude Code, link a custom skill there yourself (`ln -s ../../.agents/skills/<name> .claude/skills/<name>`).
@@ -92,9 +92,9 @@ Put it in `.agents/skills/<name>/SKILL.md` under a name that does not start with
 
 Agents work within a limited context window. The rules keep what they read small:
 
-- **Active focus only:** in `.plans/state_matrix.md`, read the active sections (`Roadmap`, `1. The Incubator`, `2. The Greenlight Zone`).
+- **Active focus only:** use `aapp status` (or `aapp status plans`) to inspect the active plans and queues; `.plans/pickup/scratch/<plan-id>.md` holds the plan's own checklist/scratchpad.
 - **Archives stay closed:** `.plans/done/` and `.plans/done/000-archive-ledger.md` are terminal records. A plan listed there is complete; agents do not re-read or re-verify it unless the user asks for a historical lookup.
-- **Briefing first:** `aapp status` gives the four pillars in one screen; `aapp plan-status <id>` gives one plan's details without opening the file.
+- **Briefing first:** `aapp status` gives the four pillars in one screen; `aapp plan status <id>` (or `aapp plan-status <id>`) gives one plan's details without opening the file.
 - **Syntax on demand:** `aapp help <verb>` prints one verb's arguments at the moment of use, instead of the whole catalog.
 
 ---
