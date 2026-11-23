@@ -126,7 +126,8 @@
 - `abort` of a group plan: every member in `current/` is aborted with it (reason `Group <id> aborted: <reason>`) in one commit `plan(abort): archive group <id> to aborted/`; member worktrees and branches and the feature branch go; archived members stay in `done/` and are listed
 - `abort` dispatches `post-abort` (`plan_id`, `plan_file`, `reason`, `worktree`, `branch`, `commits`) once per aborted plan
 - `restore`: one commit in the plans worktree, `plan(restore): restore <id> from aborted/`:
-    - the plan moves back to `current/` as `* **Status:** 🟣 Under Review`, its `* **Aborted:**` line removed, `Last Refined` today and a change log line `Plan restored: <reason>`
+    - the plan moves back to `current/` with a draft's header (#271): `* **Status:** 🟣 Under Review`, `Last Refined` today, `Base` and `Commits` `none`, its `Worktree`, `Aborted`, `Reason` and `Emergency Hotfixes` lines removed; `Created`, `Target Issue / Milestone`, `Plan ID`, `Changelog`, both modes, `Also Closes` and `Blocked On` kept (`@RESTORE_KEEP` / `%RESTORE_RESET` in `AAPP::Plan`); a field neither names goes, as on every save, under `Custom project additions`, with a notice saying so
+    - a change log line `Plan restored: <reason>`, ending `; earlier commits: <hashes>` when the aborted run recorded any
     - its row in `aborted/000-aborted-ledger.md` is removed
     - the group it rejoins lists it in `* **Members:**`; `group none` removes its `* **Group:**`
     - a Target Issue whose row links `aborted/<file>` links `[P-<id>](current/<file>)` again and is 🔵 `Planned`; road-map lines linking it are repointed
@@ -200,6 +201,9 @@ Run: `aapp test verb plan`
 - `t/verb/plan_restore.t::test_restore_refusals` -> an id not in `aborted/`, a slug taken in `current/` again and an unknown token are refused with nothing committed (P-145)
 - `t/verb/plan_restore.t::test_restore_relinks_issue` -> the Target Issue links the plan in `current/` again and is Planned (P-145)
 - `t/verb/plan_restore.t::test_restore_group_membership` -> a member rejoins its active group; an aborted group plan, and a member of a group not active without `group`, are refused; `group none` restores it outside any group (P-145)
+- `t/verb/plan_restore.t::test_restore_resets_start_fields` -> with `aapp.planWorktrees on`, a plan started, aborted and restored has `Base: none`, `Commits: none`, no `Worktree`, `Aborted` or `Reason` line; its next `freeze-start` makes a plan worktree again (#271)
+- `t/verb/plan_restore.t::test_restore_walks_the_whole_header` -> `Emergency Hotfixes` is removed, `Blocked On` and `Also Closes` are kept, an unknown field ends up under `Custom project additions` (the document's rule) and a notice says so (#271)
+- `t/verb/plan_restore.t::test_restore_names_earlier_commits` -> the restore's change log line names the aborted run's recorded commits, and `Commits` is `none` (#271)
 - `t/verb/plan/commit.t::test_commit_refuses_bad_input_and_no_change` -> missing args, unknown plan, and unchanged plan exit non-zero without committing
 - `t/verb/plan/commit.t::test_commit_refuses_overlong_subject` -> subjects over `aapp.subjectMaxLen` exit non-zero leaving HEAD unchanged
 - `t/verb/plan/commit.t::test_commit_refuses_plan_out_of_order` -> a hand edit out of the block order (a default section moved, a numbered own section, a kit field out of place) exits non-zero naming it; a standard plan commits (P-163)
