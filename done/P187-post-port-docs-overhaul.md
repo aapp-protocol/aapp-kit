@@ -4,7 +4,7 @@
 * **Changelog:** Changed: overhaul user documentation, reference specs, guides, recipes, and manuals to match the pure Perl 5.26+ kit and noun-first CLI
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `e31d0aac` (develop)
 * **Worktree:** .workspace/P187 (feature/post-port-docs-overhaul)
 * **Feature Branch:** feature/post-port-docs-overhaul
@@ -90,6 +90,7 @@ No changes.
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Plan implementation completed and archived to done/.
 * **2026-11-22:** Group started: `feature/post-port-docs-overhaul` from `develop`.
 * **2026-11-22:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-22:** Group drafted.

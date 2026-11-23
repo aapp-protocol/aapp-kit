@@ -76,3 +76,4 @@
 | 2026-11-23 | `P-202` | [`P202-docs-recipes-plugins-and-hooks.md`](P202-docs-recipes-plugins-and-hooks.md) | none | `c91793e0` | Docs Recipes Plugins And Hooks |
 | 2026-11-23 | `P-203` | [`P203-docs-recipes-workflows-troubleshooting.md`](P203-docs-recipes-workflows-troubleshooting.md) | none | `b04b6737` | Docs Recipes Workflows Troubleshooting |
 | 2026-11-23 | `P-137` | [`P137-perl-port-documentation-and-manuals.md`](P137-perl-port-documentation-and-manuals.md) | none | `d776581f` | Perl Port Documentation And Manuals Overhaul |
+| 2026-11-23 | `P-187` | [`P187-post-port-docs-overhaul.md`](P187-post-port-docs-overhaul.md) | None | `1e6e732` | Post Port Docs Overhaul |
