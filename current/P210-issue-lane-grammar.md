@@ -64,6 +64,9 @@ Every changed command reads its arguments through `AAPP::Util::args_read` (P-156
 - [ ] Task 3.2: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the changes.
 - [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
+
+### Phase 4: User documentation
+- [ ] Task 4.1: The user pages this plan's change touches, in its own Target Files (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/01-lifecycle-state-machine.md`, `docs/reference/06-plugin-protocol.md`, `docs/reference/07-issue-protocol.md`, `docs/reference/13-planning-health-engine.md`, `docs/reference/14-agent-skills-and-slash-commands.md`, `docs/concepts/03-two-lane-governance.md`, `docs/guides/01-troubleshooting.md`, `docs/recipes/getting-started/solo-developer-workflow.md`, `docs/recipes/plugins-and-hooks/03-github-issues-tracker-plugin.md`, `docs/recipes/workflows/emergency-hotfixes.md`, `docs/recipes/workflows/refining-a-plan-to-freeze.md`, `MANUAL.md`; each re-checked against the code at refine.
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
@@ -92,6 +95,19 @@ Every changed command reads its arguments through `AAPP::Util::args_read` (P-156
 - [ ] `templates/skills/aapp-digest/SKILL.md` -> `log` form.
 - [ ] `templates/skills/aapp-plan/SKILL.md` -> `log` form.
 - [ ] `templates/skills/aapp-start/SKILL.md` -> `hotfix` form.
+- [ ] `docs/reference/02-cli-commands-and-verbs.md` -> The issue command forms.
+- [ ] `docs/reference/01-lifecycle-state-machine.md` -> `issue abort` by state.
+- [ ] `docs/reference/06-plugin-protocol.md` -> The `do` line `issue abort`.
+- [ ] `docs/reference/07-issue-protocol.md` -> `issue.abort` and `issue.fix-abort` from one `abort`.
+- [ ] `docs/reference/13-planning-health-engine.md` -> Hints naming issue commands.
+- [ ] `docs/reference/14-agent-skills-and-slash-commands.md` -> `aapp-fix` and the skills naming `log` and `hotfix`.
+- [ ] `docs/concepts/03-two-lane-governance.md` -> Issue lane commands.
+- [ ] `docs/guides/01-troubleshooting.md` -> Issue commands in the fixes.
+- [ ] `docs/recipes/getting-started/solo-developer-workflow.md` -> `issue log`, `issue fix`.
+- [ ] `docs/recipes/plugins-and-hooks/03-github-issues-tracker-plugin.md` -> `do` lines.
+- [ ] `docs/recipes/workflows/emergency-hotfixes.md` -> `issue hotfix`, `issue abort`.
+- [ ] `docs/recipes/workflows/refining-a-plan-to-freeze.md` -> `issue log`.
+- [ ] `MANUAL.md` -> The issue commands.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Unchanged.
@@ -104,4 +120,5 @@ Every changed command reads its arguments through `AAPP::Util::args_read` (P-156
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** The user documentation its change touches is this plan's own work: the pages join the Target Files, with a task (P-204 §2).
 * **2026-11-23:** Cut from P-156 (Argument Order) for group P-204; command forms agreed in chat; the test inventory follows at refine, once the members before it have landed.
