@@ -159,6 +159,48 @@ sub test_kit_dir_resolves_link
     return 1;
 }
 
+sub test_template_path_reads_kit_only
+{
+    my ($self) = @_;
+    my $home = "$self->{scratch}/tpl-home";
+    my $kit  = "$self->{scratch}/tpl-kit";
+    File::Path::make_path( "$home/documents", "$kit/lib/AAPP", "$kit/templates/documents", 'templates/documents' );
+    AAPP::Tests::write_text( "$home/documents/plan-template.md",          "home\n" );
+    AAPP::Tests::write_text( "$kit/lib/AAPP/JSON.pm",                     "1;\n" );
+    AAPP::Tests::write_text( "$kit/templates/documents/plan-template.md", "kit\n" );
+    AAPP::Tests::write_text( 'templates/documents/rfc-template.md',       "checkout\n" );
+    my $at = sub { return $self->lib_call( { env => $_[0] }, 'paths', 'template_path', $_[1] )->{ret}[0] };
+    $self->eq_or_die( $at->( { AAPP_TEMPLATES => $home }, 'documents/plan-template.md' ), "$home/documents/plan-template.md", 'AAPP_TEMPLATES is the home when set' );
+    $self->eq_or_die( $at->( { AAPP_TEMPLATES => '', AAPP_LIB => "$kit/lib" }, 'documents/plan-template.md' ),
+        Cwd::realpath($kit) . '/templates/documents/plan-template.md', 'else the kit\'s templates/' );
+    $self->true_or_die( !defined $at->( { AAPP_TEMPLATES => '', AAPP_LIB => "$kit/lib" }, 'documents/rfc-template.md' ),
+        'a template only in the checkout\'s templates/ is not found' );
+    return 1;
+}
+
+sub test_template_path_missing_refuses
+{
+    my ($self) = @_;
+    my $home = "$self->{scratch}/tpl-empty";
+    File::Path::make_path($home);
+    my $r = $self->lib_call( { env => { AAPP_TEMPLATES => $home } }, 'paths', 'template_path', 'documents/none.md' );
+    $self->true_or_die( !defined $r->{ret}[0], 'a missing template gives no path' );
+    $self->match_or_die( $r->{out} . $r->{err}, qr{\Q$home/documents/none.md\E not found.*aapp install}, 'the refusal names the path and aapp install' );
+    return 1;
+}
+
+sub test_scratch_path
+{
+    my ($self) = @_;
+    $self->true_or_die( !defined $self->lib_call( 'paths', 'scratch_path', 'P-12' )->{ret}[0], 'no plans worktree: no path' );
+    File::Path::make_path('.plans');
+    my $plans = $self->lib_call( 'paths', 'resolve' )->{ret}[0]{plans_dir} // '';
+    $self->true_or_die( $plans ne '', 'the plans worktree resolves' );
+    $self->eq_or_die( $self->lib_call( 'paths', 'scratch_path', 'P-12' )->{ret}[0], "$plans/pickup/scratch/P-12.md", 'this repository\'s plans worktree' );
+    $self->eq_or_die( $self->lib_call( 'paths', 'scratch_path', 'P-12', '/x/.plans' )->{ret}[0], '/x/.plans/pickup/scratch/P-12.md', 'the plans worktree given' );
+    return 1;
+}
+
 sub test_lock_wait_reads_config
 {
     my ($self) = @_;

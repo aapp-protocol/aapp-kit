@@ -47,6 +47,7 @@ sub seed_plan
             Commits => $opt{commits} // 'none',
             @{ $opt{fields} // [] },
         ],
+        ( $opt{is_group} ? () : [ '<!-- AAPP-PROTOCOL:START v0.9.0 -->', '<!-- AAPP-PROTOCOL:END -->' ] ),
         [ 'Technical Blueprint', 'Demo.' ],
         [ 'Blast Radius', @radius ],
         ( $opt{requests} ? [ '## 📋 Amendments Ledger', '### Scope Requests', map { request($_) } @{ $opt{requests} } ] : () ),
@@ -154,6 +155,24 @@ sub test_preflight_fails_before_code_commit
     $self->true_or_die( $r->{exit} != 0, 'strict without identity exits 1' );
     my ( undef, $after ) = AAPP::Git::Refs::rev('HEAD');
     $self->eq_or_die( $after, $before, 'code commit not made on preflight fail' );
+    return 1;
+}
+
+sub test_commit_refuses_dirty_plan_first
+{
+    my ($self) = @_;
+    my $pf = seed_plan( $self, 'P1-demo.md', 'P-1' );
+    bind_plan( $self, 'P-1' );
+    stage_code( $self, 'src/a.py', "a=1\n" );
+    my $text = AAPP::Tests::plan_text($pf) . "* **2026-11-23:** a note by hand.\n";
+    AAPP::Tests::plan_hand_edit( $pf, $text );
+    my ( undef, $before ) = AAPP::Git::Refs::rev('HEAD');
+    my $r = $self->verb_call( 'commit', 'feat: add a.py' );
+    $self->true_or_die( $r->{exit} != 0, 'refused', $r->{err} );
+    $self->true_or_die( index( $r->{out} . $r->{err}, "P1-demo.md has uncommitted edits; commit them with 'aapp plan commit P-1" ) >= 0, 'naming aapp plan commit', $r->{out} . $r->{err} );
+    my ( undef, $after ) = AAPP::Git::Refs::rev('HEAD');
+    $self->eq_or_die( $after, $before, 'no code commit made' );
+    $self->eq_or_die( AAPP::Tests::plan_text($pf), $text, 'the plan as it was' );
     return 1;
 }
 

@@ -19,8 +19,56 @@ our %NEEDS = (
     ( map { ( $_ => ['A014'] ) } qw(test_draft_issue_promotes test_draft_issue_refuses_archived_or_unknown) ),
     ( map { ( $_ => ['A015'] ) } qw(test_draft_group_scaffolds_group_plan test_draft_group_carries_its_ledger) ),
     test_draft_member_joins_group          => ['A016'],
-    test_draft_strict_join_records_its_why => ['A043'],
+    ( map { ( $_ => ['A043'] ) } qw(test_draft_strict_join_records_its_why test_strict_draft_reports_r_num) ),
+    test_draft_writes_refine_checklist       => ['A010'],
+    test_group_draft_writes_refine_checklist => ['A015'],
+    ( map { ( $_ => ['A044'] ) } qw(test_draft_refuses_without_checklist test_failed_draft_leaves_no_checklist) ),
 );
+
+# Usage     : my $text = checklist($self)
+# Purpose   : The kit's refine checklist.
+# Returns   : The text.
+sub checklist { my ($self) = @_; return AAPP::Tests::read_text("$self->{kit}/templates/checklists/refine-checklist.md"); }
+
+sub test_draft_writes_refine_checklist
+{
+    my ($self) = @_;
+    my $f = facts( $self, 'A010' );
+    $self->eq_or_die( $f->{scratch} // '', checklist($self), "$f->{id}: the scratch file holds the refine checklist" );
+    return 1;
+}
+
+sub test_group_draft_writes_refine_checklist
+{
+    my ($self) = @_;
+    my $f = facts( $self, 'A015' );
+    $self->eq_or_die( $f->{scratch} // '', checklist($self), "$f->{id}: the group plan's scratch file holds the refine checklist" );
+    return 1;
+}
+
+sub test_draft_refuses_without_checklist
+{
+    my ($self) = @_;
+    my $c = call( $self, 'A044', 'unreadable' );
+    my $f = facts( $self, 'A044' )->{unreadable};
+    $self->true_or_die( $c->{exit} != 0, 'refused', $c->{all} );
+    $self->true_or_die( has( $c->{all}, 'refine checklist' ), 'naming the checklist', $c->{all} );
+    $self->eq_or_die( $f->{plans}, 0, 'no plan drafted' );
+    $self->eq_or_die( $f->{next}, $f->{id}, 'no Plan ID claimed' );
+    $self->true_or_die( !defined $f->{scratch}, 'no scratch file' );
+    return 1;
+}
+
+sub test_failed_draft_leaves_no_checklist
+{
+    my ($self) = @_;
+    my $c = call( $self, 'A044', 'refused' );
+    my $f = facts( $self, 'A044' )->{refused};
+    $self->true_or_die( $c->{exit} != 0, 'the on-refine handler refuses the draft', $c->{all} );
+    $self->eq_or_die( $f->{file}, '', 'no plan left' );
+    $self->true_or_die( !defined $f->{scratch}, "no scratch file left for $f->{id}" );
+    return 1;
+}
 
 # Usage     : my $f = facts($self, 'A010')
 # Purpose   : An action's facts.
@@ -280,6 +328,20 @@ sub test_draft_strict_join_records_its_why
     $self->true_or_die( !has( $f->{ledger}, "new member $f->{without}" ), 'under hitl: no line' );
     my ($members) = grep {/Members:/} split( /\n/, $f->{ledger} );
     $self->true_or_die( has( $members, $f->{without} ), 'under hitl: still a member', $members );
+    return 1;
+}
+
+sub test_strict_draft_reports_r_num
+{
+    my ($self) = @_;
+    my $f = facts( $self, 'A043' );
+    my ($line) = grep {/new member \Q$f->{with_why}\E/} split( /\n/, $f->{ledger} );
+    my $n = ( AAPP::Doc::Plan::request_parse( $line // '' ) // {} )->{n} // 0;
+    my $post = $f->{why_post};
+    $self->true_or_die( $n > 0, 'the draft wrote its R-line', $line );
+    $self->true_or_die( AAPP::Tests::json_holds( $post, '"kind": "draft"' ),  'post-refine of kind draft',   $post );
+    $self->true_or_die( AAPP::Tests::json_holds( $post, qq{"r_num": "R$n"} ), 'naming the R-line it wrote', $post );
+    $self->true_or_die( AAPP::Tests::json_holds( $post, '"why": "the parser needs a member of its own"' ), 'and its why', $post );
     return 1;
 }
 

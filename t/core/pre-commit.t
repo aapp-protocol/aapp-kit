@@ -111,7 +111,7 @@ sub plan
     my ( $name, $body ) = @_;
     my ( @header, @rest );
     foreach my $line ( split( /\n/, $body ) ) {
-        if ( !@rest && $line =~ /^\* \*\*[^*]+:\*\*/ ) {
+        if ( !@rest && ( $line =~ /^\* \*\*[^*]+:\*\*/ || index( $line, '<!-- AAPP-PROTOCOL:' ) == 0 ) ) {
             push @header, $line;
         } else {
             push @rest, $line;
@@ -755,7 +755,7 @@ sub test_active_plan_buffer
     File::Path::remove_tree('.plans/current');
     AAPP::Tests::write_text( 'src/a.py', "bad=1\n" );
     check( $self, 'a kit repository without .plans/current', 'BLOCK', 'src/a.py' );
-    plan( 'p17.md', "* **Plan ID:** P-17\n* **Status:** 🔷 Frozen\n### 📂 Target Files (Modifications & Additions)\n- [ ] `src/p17.py` -> plan 17 target\n### 🛑 Out of Bounds (Do Not Touch)\n## end\n" );
+    plan( 'p17.md', "* **Plan ID:** P-17\n* **Status:** 🔷 Frozen\n<!-- AAPP-PROTOCOL:START v0.9.0 -->\n<!-- AAPP-PROTOCOL:END -->\n### 📂 Target Files (Modifications & Additions)\n- [ ] `src/p17.py` -> plan 17 target\n### 🛑 Out of Bounds (Do Not Touch)\n## end\n" );
     check( $self, 'a frozen plan restricts nothing', 'PASS', 'src/p17.py' );
     $self->verb_call( 'start', '17' );
     check( $self, 'the started plan commits', 'PASS', 'src/p17.py' );

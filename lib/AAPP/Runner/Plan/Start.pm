@@ -6,6 +6,7 @@ use utf8;
 use 5.026;
 
 use File::Basename ();
+use AAPP::Doc::Plan ();
 use AAPP::CommitEngine ();
 use AAPP::Config ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
@@ -24,7 +25,7 @@ sub run
 {
     my ( $class, $query, @args ) = @_;
     my $pf = AAPP::Plan::plan_file( $query, 'start' );
-    if ( !defined $pf ) {
+    if ( !defined $pf || AAPP::Plan::refuse_uncommitted( $pf, 'Start' ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
     if ( AAPP::State::is_group_plan($pf) ) {
@@ -61,10 +62,108 @@ sub run
     if ( where( $pf, $pid, 'Start Refusal', $wt ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
-    if ( $wt->{mode} ) {
-        return AAPP::Plan::start_in_worktree( $pf, $pid, 'Start', 'Plan activated into ⚡ In Development via start.', "plan(start): activate $pid into development", 0, $wt );
+    return activate( $pf, $pid, 'Start', 'Plan activated into ⚡ In Development via start.', "plan(start): activate $pid into development", 0, $wt, $data );
+}
+
+# Usage     : my $rc = activate($plan_file, 'P-12', 'Start', $log_line, $subject, $freeze, $wt, $gate_json)
+# Purpose   : Fills the kit's execution invariants between the plan's protocol markers, starts the plan
+#             (in its worktree or here) and writes the execution skeleton into its scratch file; a plan
+#             already ⚡ keeps a filled block and an existing scratch file. A start that fails puts the
+#             plan back as it was and leaves the scratch file alone.
+# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+sub activate
+{
+    my ( $pf, $pid, $label, $log_line, $subject, $freeze, $wt, $data ) = @_;
+    my $before = AAPP::Plan::snapshot($pf) // return RETURN_ERROR;
+    my $resume = AAPP::Config::plan_status_is( $pf, 'in-development' );
+    my $skeleton = template_text('checklists/execution-scratch.md') // return RETURN_FAIL;
+    if ( invariants_fill( $pf, $label, $resume ) != RETURN_OK ) {
+        return RETURN_FAIL;
     }
-    return in_place( $pf, $pid, 'Start', 'Plan activated into ⚡ In Development via start.', "plan(start): activate $pid into development", 0, $data );
+    my $filled = AAPP::Plan::snapshot($pf) // return RETURN_ERROR;
+    my $rc = $wt->{mode} ? AAPP::Plan::start_in_worktree( $pf, $pid, $label, $log_line, $subject, $freeze, $wt ) : in_place( $pf, $pid, $label, $log_line, $subject, $freeze, $data );
+    if ( $rc != RETURN_OK ) {
+        if ( ( AAPP::Plan::snapshot($pf) // '' ) eq $filled ) {
+            AAPP::Plan::plan_rollback( $pf, $before );
+        }
+        return $rc;
+    }
+    my $scratch = AAPP::Paths::scratch_path($pid);
+    if ( defined $scratch && !( $resume && -f $scratch ) ) {
+        scratch_write( $scratch, $skeleton );
+    }
+    return RETURN_OK;
+}
+
+# Usage     : my $rc = invariants_fill($plan_file, 'Start', $resume)
+# Purpose   : The kit's execution invariants (templates/checklists/execution-invariants.md) between the
+#             plan's one protocol marker pair; a group or a mini plan takes none, nor a resumed plan whose
+#             block is filled. A missing or broken marker pair refuses, naming the fault, the plan unchanged.
+# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+sub invariants_fill
+{
+    my ( $pf, $label, $resume ) = @_;
+    if ( !protocol_kind($pf) ) {
+        return RETURN_OK;
+    }
+    my $text = template_text('checklists/execution-invariants.md') // return RETURN_FAIL;
+    my @faults;
+    my $rc = AAPP::Plan::plan_edit( $pf, sub {
+            my ($doc) = @_;
+            return 0 if $resume && $doc->protocol_filled();
+            @faults = $doc->protocol_fill($text);
+            return !@faults;
+        } );
+    if (@faults) {
+        AAPP::Logger::print_msg( 'ERROR', "[$label Refusal] The execution invariants cannot be filled in: $_." ) foreach @faults;
+        AAPP::Logger::print_msg( 'ERROR', '   Keep one <!-- AAPP-PROTOCOL:START … --> line and one <!-- AAPP-PROTOCOL:END --> line, in that order, under the header fields.' );
+        return RETURN_FAIL;
+    }
+    return $rc;
+}
+
+# Usage     : if ( protocol_kind($plan_file) ) { ... }
+# Purpose   : Whether a plan takes the execution invariants: every plan but a group or a mini plan.
+# Returns   : 1 or 0 (also when the file cannot be read).
+sub protocol_kind
+{
+    my ($pf) = @_;
+    my $doc = AAPP::Doc::Plan->plan_read($pf) // return 0;
+    my $kind = $doc->kind() // '';
+    return ( $kind eq 'group' || $kind eq 'fix' ) ? 0 : 1;
+}
+
+# Usage     : my $text = template_text('checklists/execution-scratch.md')
+# Purpose   : A kit template's text, found through AAPP::Paths::template_path.
+# Returns   : The text; undef after an [ ERROR ] line.
+sub template_text
+{
+    my ($rel) = @_;
+    my $path = AAPP::Paths::template_path($rel) // return;
+    my $in;
+    if ( !open( $in, '<:encoding(UTF-8)', $path ) ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Template] Cannot read $path: $!" );
+        return;
+    }
+    my $text = do { local $/; <$in> };
+    close($in);
+    return $text;
+}
+
+# Usage     : scratch_write($scratch_file, $text)
+# Purpose   : Writes a plan's scratch file (local, git-ignored), its folder made when missing; a failure
+#             only warns, as the scratch file is a helper.
+# Returns   : 1
+sub scratch_write
+{
+    my ( $file, $text ) = @_;
+    require File::Path;
+    File::Path::make_path( File::Basename::dirname($file), { error => \my $err } );
+    my $out;
+    if ( !open( $out, '>:encoding(UTF-8)', $file ) || !( print {$out} $text ) || !close($out) ) {
+        AAPP::Logger::print_msg( 'WARN', "[Scratch] Cannot write $file: $!" );
+    }
+    return 1;
 }
 
 # Usage     : if ( held_elsewhere('P-12', 'Start Refusal', 'start') ) { ... }

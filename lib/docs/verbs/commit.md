@@ -73,6 +73,7 @@ Run: `aapp test verb commit`
 - `t/verb/commit.t::test_plan_commit_is_pathspec_limited` -> another plan staged in `.plans` is not swept into commit
 - `t/verb/commit.t::test_refuses_without_active_plan` -> no `⚡` plan: exit 1, no commit
 - `t/verb/commit.t::test_preflight_fails_before_code_commit` -> missing identity in `strict`: exit 1, nothing committed
+- `t/verb/commit.t::test_commit_refuses_dirty_plan_first` -> a plan with uncommitted edits refuses before the code commit, naming `aapp plan commit`: no code commit, the plan as it was
 - `t/verb/commit.t::test_detached_head_recorded` -> commit on detached HEAD recorded by its SHA
 - `t/verb/commit.t::test_refuses_nothing_staged` -> empty index: exit 1, no commit, header unchanged
 - `t/verb/commit.t::test_rejected_commit_records_nothing` -> refusing hook: exit non-zero, header unchanged

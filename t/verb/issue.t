@@ -92,6 +92,7 @@ sub seed_plan
             Commits => $opt{commits} // 'none',
             @{ $opt{fields} // [] },
         ],
+        ( $opt{is_group} ? () : [ '<!-- AAPP-PROTOCOL:START v0.9.0 -->', '<!-- AAPP-PROTOCOL:END -->' ] ),
         [ 'Technical Blueprint', 'Demo.' ],
         [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { path => 'a.sh', why => 'demo' } ) ],
         [ 'Change Log', AAPP::Tests::field_line( '2026-09-01', 'Started.' ) ],
@@ -2073,8 +2074,8 @@ sub test_no_counter_check
 sub test_agent_docs_rules
 {
     my ($self) = @_;
-    my $agents = AAPP::Tests::read_text( $self->{kit} . '/templates/AGENTS.md' );
-    my $issues = AAPP::Tests::read_text( $self->{kit} . '/templates/issues.md' );
+    my $agents = AAPP::Tests::read_text( $self->{kit} . '/templates/seeds/AGENTS.md' );
+    my $issues = AAPP::Tests::read_text( $self->{kit} . '/templates/seeds/issues.md' );
     my $fix_sk = AAPP::Tests::read_text( $self->{kit} . '/.agents/skills/aapp-fix/SKILL.md' );
     $self->match_or_die( $agents, qr/aapp issue log/,                     'AGENTS template names aapp issue log' );
     $self->match_or_die( $agents, qr/Real data goes there, in the note/i, 'AGENTS template puts real data in note' );

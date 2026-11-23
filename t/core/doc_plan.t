@@ -223,6 +223,93 @@ sub test_order_check_rules
     return 1;
 }
 
+# The invariants template of the protocol tests: its own version, two inner lines.
+our $INVARIANTS = "<!-- AAPP-PROTOCOL:START v1.2.3 -->\n> ### Invariants\n> 1. One rule.\n<!-- AAPP-PROTOCOL:END -->\n";
+
+# Usage     : my $text = filled($text)
+# Purpose   : A fixture text after protocol_fill with $INVARIANTS (dies on a fault).
+# Returns   : The text.
+sub filled
+{
+    my ($text) = @_;
+    my $doc    = plan_doc($text);
+    my @faults = $doc->protocol_fill($INVARIANTS);
+    die "fill refused: @faults\n" if @faults;
+    return $doc->text();
+}
+
+# Usage     : my $block = block_of($text)
+# Purpose   : The lines from the protocol start marker to its end marker, both included.
+# Returns   : The block's text.
+sub block_of { my ($text) = @_; return $text =~ /(<!-- AAPP-PROTOCOL:START.*?<!-- AAPP-PROTOCOL:END -->\n)/s ? $1 : ''; }
+
+sub test_protocol_fill_replaces_exactly
+{
+    my ($self) = @_;
+    my $after = filled($PLAN);
+    $self->eq_or_die( block_of($after), "<!-- AAPP-PROTOCOL:START v0.9.0 -->\n<!-- AAPP-INVARIANTS v1.2.3 -->\n> ### Invariants\n> 1. One rule.\n<!-- AAPP-PROTOCOL:END -->\n",
+        'the lines between the template\'s markers replace the plan\'s, the plan\'s markers kept' );
+    $self->eq_or_die( scalar( () = $after =~ /AAPP-PROTOCOL:START/g ), 1, 'one start marker after the fill' );
+    $self->eq_or_die( scalar( () = $after =~ /AAPP-PROTOCOL:END/g ),   1, 'one end marker after the fill' );
+    $self->true_or_die( index( $after, '> invariants' ) < 0, 'the old block content is gone' );
+    my $outside = sub { my ($t) = @_; $t =~ s/<!-- AAPP-PROTOCOL:START.*?<!-- AAPP-PROTOCOL:END -->\n//s; return $t };
+    $self->eq_or_die( $outside->($after), $outside->($PLAN), 'nothing outside the block changes' );
+    return 1;
+}
+
+sub test_protocol_fill_writes_version_line
+{
+    my ($self) = @_;
+    my @lines = split( /\n/, block_of( filled($PLAN) ) );
+    $self->eq_or_die( $lines[1], '<!-- AAPP-INVARIANTS v1.2.3 -->', 'the first injected line names the template marker\'s version' );
+    $self->eq_or_die( $lines[0], '<!-- AAPP-PROTOCOL:START v0.9.0 -->', 'the plan\'s own marker keeps its version' );
+    return 1;
+}
+
+sub test_protocol_fill_is_idempotent
+{
+    my ($self) = @_;
+    my $once = filled($PLAN);
+    $self->eq_or_die( filled($once), $once, 'a second fill gives a byte-identical plan' );
+    return 1;
+}
+
+sub test_protocol_refuses_missing_duplicate_or_misordered_markers
+{
+    my ($self) = @_;
+    my $start = "<!-- AAPP-PROTOCOL:START v0.9.0 -->\n";
+    my $end   = "<!-- AAPP-PROTOCOL:END -->\n";
+    my %case  = (
+        'no protocol start marker'                      => $PLAN =~ s/\Q$start\E//r,
+        'no protocol end marker'                        => $PLAN =~ s/\Q$end\E//r,
+        '2 protocol start markers'                      => $PLAN =~ s/\Q$end\E/$end$start> again\n$end/r,
+        '2 protocol end markers'                        => $PLAN =~ s/\Q$end\E/$end$end/r,
+        'protocol end marker before its start marker'   => $PLAN =~ s/\Q$start\E> invariants\n\Q$end\E/$end> invariants\n$start/r,
+    );
+    foreach my $fault ( sort keys %case ) {
+        my $doc    = plan_doc( $case{$fault} );
+        my $before = $doc->text();
+        my @fill   = $doc->protocol_fill($INVARIANTS);
+        my @empty  = plan_doc( $case{$fault} )->protocol_empty();
+        $self->true_or_die( ( grep { index( $_, $fault ) >= 0 } @fill ),  "fill names: $fault",  "@fill" );
+        $self->true_or_die( ( grep { index( $_, $fault ) >= 0 } @empty ), "empty names: $fault", "@empty" );
+        $self->eq_or_die( $doc->text(), $before, "the plan is unchanged: $fault" );
+    }
+    my @tpl = plan_doc($PLAN)->protocol_fill("> no markers\n");
+    $self->true_or_die( ( grep { index( $_, 'the template has no protocol start marker' ) >= 0 } @tpl ), 'a template without markers is refused', "@tpl" );
+    return 1;
+}
+
+sub test_protocol_empty_keeps_markers
+{
+    my ($self) = @_;
+    my $doc = plan_doc( filled($PLAN) );
+    my @faults = $doc->protocol_empty();
+    $self->eq_or_die( "@faults", '', 'emptied without a fault' );
+    $self->eq_or_die( block_of( $doc->text() ), "<!-- AAPP-PROTOCOL:START v0.9.0 -->\n<!-- AAPP-PROTOCOL:END -->\n", 'the two markers stay with nothing between' );
+    return 1;
+}
+
 sub test_line_kinds_round_trip
 {
     my ($self) = @_;
@@ -404,12 +491,60 @@ sub test_hand_edit_commit_waits_for_holder
     my $ready  = "$self->{scratch}/holder-ready-$$";
     my $holder = start_command( $self, "AAPP::Plan::lease('$LEASE_FILE') or die \"no lease\\n\"; open(my \$f, '>', '$ready'); close(\$f); sleep 2;", $ready );
     my $t0 = time();
-    my $r  = run_command( $self, "AAPP::CommitEngine::plans_commit('test: hand edit', 'current/P7-fixture.md') == RETURN_OK or die \"commit failed\\n\";" );
+    my $r  = run_command( $self, "AAPP::CommitEngine::plans_commit('test: hand edit', { approved => 1 }, 'current/P7-fixture.md') == RETURN_OK or die \"commit failed\\n\";" );
     my $took = time() - $t0;
     waitpid( $holder, 0 );
     $self->eq_or_die( $r->{exit}, 0, 'the hand edit is committed', $r->{all} );
     $self->true_or_die( index( $r->{all}, 'is held by PID' ) >= 0 && $took >= 1, 'once the holder let go', "${took}s: $r->{all}" );
     $self->true_or_die( index( $self->ok_cmd( 'git', '-C', '.plans', 'show', 'HEAD' )->{out}, '+- goal edited by hand' ) >= 0, 'as it was found' );
+    return 1;
+}
+
+# Usage     : my $head = plans_head($self)
+# Purpose   : The plans worktree's HEAD.
+# Returns   : The commit id.
+sub plans_head { my ($self) = @_; return $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out}; }
+
+sub test_kit_commit_refuses_hand_edit
+{
+    my ($self) = @_;
+    project($self);
+    AAPP::Tests::plan_hand_edit( $LEASE_FILE, $PLAN =~ s/- goal/- goal edited by hand/r );
+    my $head = plans_head($self);
+    my $r    = run_command( $self, set_field( 'Base', 'kit' ) . " AAPP::CommitEngine::plans_commit('test: kit', 'current/P7-fixture.md') == RETURN_OK or exit 4;" );
+    $self->true_or_die( $r->{exit} != 0, 'the kit commit is refused', $r->{all} );
+    $self->true_or_die( index( $r->{all}, "current/P7-fixture.md has uncommitted edits; commit them with 'aapp plan commit P-7" ) >= 0, 'naming the file and aapp plan commit', $r->{all} );
+    $self->eq_or_die( plans_head($self), $head, 'nothing committed' );
+    $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'diff', '--cached', '--name-only' )->{out}, '', 'nothing staged' );
+    return 1;
+}
+
+sub test_moved_plan_checked_at_origin
+{
+    my ($self) = @_;
+    project($self);
+    AAPP::Tests::plan_hand_edit( $LEASE_FILE, $PLAN =~ s/- goal/- goal edited by hand/r );
+    File::Path::make_path('.plans/done');
+    my $head = plans_head($self);
+    my $r    = run_command( $self,
+        "AAPP::Plan::plan_move('$LEASE_FILE', '.plans/done/P7-fixture.md') == RETURN_OK or exit 3; AAPP::CommitEngine::plans_commit('test: move', 'current/P7-fixture.md', 'done/P7-fixture.md') == RETURN_OK or exit 4;" );
+    $self->eq_or_die( $r->{exit}, 4, 'the move commit is refused', $r->{all} );
+    $self->true_or_die( index( $r->{all}, 'done/P7-fixture.md has uncommitted edits' ) >= 0, 'checked against its origin', $r->{all} );
+    $self->eq_or_die( plans_head($self), $head, 'nothing committed' );
+    return 1;
+}
+
+sub test_hand_edit_during_command_refused
+{
+    my ($self) = @_;
+    project($self);
+    my $head = plans_head($self);
+    my $swap = "my \@st = Time::HiRes::stat('$LEASE_FILE'); my \$t = do { local(\@ARGV, \$/) = '$LEASE_FILE'; <> }; \$t =~ s/\\* \\*\\*Base:\\*\\* kit/* **Base:** kiT/ or exit 5;"
+        . " open(my \$o, '>', '$LEASE_FILE') or exit 6; print {\$o} \$t; close(\$o); Time::HiRes::utime(\$st[8], \$st[9], '$LEASE_FILE');";
+    my $r = run_command( $self, "require Time::HiRes; " . set_field( 'Base', 'kit' ) . " $swap AAPP::CommitEngine::plans_commit('test: kit', 'current/P7-fixture.md') == RETURN_OK or exit 4;" );
+    $self->eq_or_die( $r->{exit}, 4, 'the commit is refused', $r->{all} );
+    $self->true_or_die( index( $r->{all}, 'changed outside its lock' ) >= 0, 'a same-size, same-mtime edit after the kit wrote is caught', $r->{all} );
+    $self->eq_or_die( plans_head($self), $head, 'nothing committed' );
     return 1;
 }
 

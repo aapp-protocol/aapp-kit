@@ -19,6 +19,7 @@ use AAPP::Paths    ();
 use AAPP::Plan   ();
 use AAPP::Rebase ();
 use AAPP::State  ();
+use AAPP::Runner::Plan::Start ();
 use AAPP::Git        ();
 use AAPP::Git::Index ();
 use AAPP::Git::Refs  ();
@@ -272,6 +273,8 @@ sub archive
     foreach my $dest ( @{ $ab->{dests} } ) {
         my $did = AAPP::Plan::id_of($dest);
         AAPP::Plan::clear_buffers( $did, File::Basename::basename($dest) );
+        my $scratch = AAPP::Paths::scratch_path($did);
+        unlink($scratch) if defined $scratch && -f $scratch;
         drop_hotfix_refs($dest) if !AAPP::State::plan_worktree($dest);
         push @removed, $did if teardown( $dest, $did, $ab );
     }
@@ -301,6 +304,7 @@ sub archive_one
     my $pid   = AAPP::Plan::id_of($pf);
     my $dest  = "$plans/aborted/$bname";
     my $today = AAPP::Plan::today();
+    my $empty = AAPP::Runner::Plan::Start::protocol_kind($pf);
     File::Path::make_path( "$plans/aborted", { error => \my $err } );
     if ( AAPP::Plan::plan_move( $pf, $dest ) != RETURN_OK ) {
         return RETURN_ERROR;
@@ -316,6 +320,7 @@ sub archive_one
             $doc->set_field( 'Aborted', $today );
             $doc->set_field( 'Reason',  $reason );
             $doc->change_log_add( $today, "Plan aborted: $reason" );
+            $doc->protocol_empty() if $empty;
             return 1;
         }
     );

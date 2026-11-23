@@ -72,10 +72,7 @@ sub run
     }
     my $line    = 'Plan frozen and activated into ⚡ In Development via freeze-start.';
     my $subject = "plan(start): freeze and activate $pid into development";
-    if ( $wt->{mode} ) {
-        return AAPP::Plan::start_in_worktree( $pf, $pid, 'Freeze-Start', $line, $subject, 1, $wt );
-    }
-    return AAPP::Runner::Plan::Start::in_place( $pf, $pid, 'Freeze-Start', $line, $subject, 1, $data );
+    return AAPP::Runner::Plan::Start::activate( $pf, $pid, 'Freeze-Start', $line, $subject, 1, $wt, $data );
 }
 
 1;

@@ -74,4 +74,67 @@ sub test_rebase_stashes_rebases_and_resolves_conflict
     return 1;
 }
 
+# Usage     : my $text = dev_plan($self, $commits)
+# Purpose   : P-1 in development in its worktree .workspace/P1 (branch plan/P1-rb, from main),
+#             committed in .plans, with the Commits value given.
+# Returns   : The plan file.
+sub dev_plan
+{
+    my ( $self, $commits ) = @_;
+    my ( undef, $base_sha ) = AAPP::Git::Refs::short('main');
+    my $pf = '.plans/current/P1-rb.md';
+    AAPP::Tests::plan_write( $pf,
+        AAPP::Tests::plan_fixture( 'Plan P-1: Rebase', [ 'Plan ID' => 'P-1', Status => '⚡ In Development', Base => "`$base_sha` (main)", Worktree => '.workspace/P1 (plan/P1-rb)', Commits => $commits ] ) );
+    $self->git_or_die( 'stage P1',  AAPP::Git::Index::stage( ['current/P1-rb.md'], { dir => '.plans' } ) );
+    $self->git_or_die( 'commit P1', AAPP::Git::Index::commit( 'plan(start): P-1', { dir => '.plans', hooks => 0 } ) );
+    return $pf;
+}
+
+# Usage     : my $text = hand_edited($pf)
+# Purpose   : An uncommitted hand edit of the plan: a Change Log line written outside the kit.
+# Returns   : The edited text.
+sub hand_edited
+{
+    my ($pf) = @_;
+    my $text = AAPP::Tests::read_text($pf) . "* **2026-11-23:** a note by hand.\n";
+    AAPP::Tests::plan_hand_edit( $pf, $text );
+    return $text;
+}
+
+sub test_rebase_refuses_dirty_plan
+{
+    my ($self) = @_;
+    $self->git_or_die( 'wt P1', AAPP::Git::Worktree::worktree_add( '.workspace/P1', 'plan/P1-rb', { base => 'main' } ) );
+    my $pf = dev_plan( $self, 'none' );
+    $self->commit_in( '.', 'upstream.txt', "u1\n", 'upstream change' );
+    my $text = hand_edited($pf);
+    my $r    = $self->verb_call( 'plan', 'rebase', 'P-1' );
+    $self->true_or_die( $r->{exit} != 0, 'refused', $r->{err} );
+    $self->true_or_die( index( $r->{out} . $r->{err}, "has uncommitted edits; commit them with 'aapp plan commit P-1" ) >= 0, 'naming aapp plan commit', $r->{out} . $r->{err} );
+    $self->true_or_die( !-f '.workspace/P1/upstream.txt', 'nothing rebased' );
+    $self->eq_or_die( AAPP::Tests::read_text($pf), $text, 'the plan as it was' );
+    return 1;
+}
+
+sub test_post_rewrite_dirty_plan_warns_and_logs
+{
+    my ($self) = @_;
+    $self->git_or_die( 'wt P1', AAPP::Git::Worktree::worktree_add( '.workspace/P1', 'plan/P1-rb', { base => 'main' } ) );
+    $self->commit_in( '.workspace/P1', 'a.txt', "a\n", 'work a' );
+    my ( undef, $old ) = AAPP::Git::Refs::rev( 'HEAD', { dir => '.workspace/P1' } );
+    my ( undef, $old_short ) = AAPP::Git::Refs::short( $old, { dir => '.workspace/P1' } );
+    my $pf = dev_plan( $self, AAPP::Doc::Plan::commits_render($old_short) );
+    $self->commit_in( '.workspace/P1', 'b.txt', "b\n", 'work b' );
+    my ( undef, $new ) = AAPP::Git::Refs::rev( 'HEAD', { dir => '.workspace/P1' } );
+    my ( undef, $gd ) = AAPP::Git::git_dir( { dir => '.workspace/P1' } );
+    AAPP::Tests::write_text( "$gd/aapp_active_plan", "P-1\n" );
+    my $text = hand_edited($pf);
+    my $r = $self->in_dir( '.workspace/P1', sub { $self->perl_call( { stdin => "$old $new\n" }, 'AAPP::Hooks::PostRewrite', 'run', 'AAPP::Hooks::PostRewrite', 'amend' ) } );
+    $self->true_or_die( index( $r->{err}, 'P-1 has uncommitted edits; its Commits were not rewritten after the amend' ) >= 0, 'it warns', $r->{err} );
+    $self->true_or_die( index( $r->{err}, "aapp plan commit P-1" ) >= 0, 'naming the repair', $r->{err} );
+    $self->eq_or_die( AAPP::Tests::read_text($pf), $text, 'the plan left as it was' );
+    $self->event_or_die( $r, 'commits', 'record', status => 'refused', reason => 'uncommitted', plan_id => 'P-1' );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;

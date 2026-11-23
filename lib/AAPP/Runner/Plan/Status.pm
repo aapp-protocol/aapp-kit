@@ -73,7 +73,7 @@ sub lane_report
     my %bucket = map { $_ => [] } qw(dev frozen incubator unknown);
     foreach my $pf ( AAPP::Plan::current_files() ) {
         my $name = File::Basename::basename($pf);
-        if ( $name =~ /^000-/ || AAPP::MiniPlan::is_mini($name) || $name eq 'plan-template.md' ) {
+        if ( $name =~ /^000-/ || AAPP::MiniPlan::is_mini($name) ) {
             next;
         }
         my $entry = AAPP::Plan::id_of($pf) . " ($name)";

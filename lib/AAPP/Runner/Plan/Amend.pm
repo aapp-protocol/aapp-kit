@@ -714,7 +714,7 @@ sub decision
         AAPP::Plan::plan_rollback( $c->{lf}, $edited );
         return _refuse("Could not write $c->{rel}.");
     }
-    if ( AAPP::CommitEngine::plans_commit( "plan(amend): $c->{id} decision D$k" . ( $rn ne '' ? " ($rn)" : '' ), $c->{rel} ) != RETURN_OK ) {
+    if ( AAPP::CommitEngine::plans_commit( "plan(amend): $c->{id} decision D$k" . ( $rn ne '' ? " ($rn)" : '' ), { approved => 1 }, $c->{rel} ) != RETURN_OK ) {
         my ($unstaged) = AAPP::Git::Index::unstage( [ $c->{rel} ], { dir => $plans } );
         AAPP::Logger::print_msg( 'WARN', "Could not unstage $c->{rel}: " . AAPP::Git::last_error() ) if $unstaged != RETURN_OK;
         AAPP::Plan::plan_rollback( $c->{lf}, $edited );

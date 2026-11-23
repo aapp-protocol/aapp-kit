@@ -71,6 +71,10 @@ sub run
     if ( defined $held ) {
         return refuse("Plan '$pid' is already bound in worktree '$held'.");
     }
+    # Before the code commit: a plan with uncommitted edits would refuse its record afterwards.
+    if ( AAPP::Plan::refuse_uncommitted( $pf, 'Commit' ) != RETURN_OK ) {
+        return RETURN_FAIL;
+    }
     if ( $c{amendment} ne '' ) {
         if ( $c{amend} || $c{adopt} || $c{changelog} ne '' ) {
             return refuse(q{'amendment' takes a message and the attribution tokens only; not 'amend', 'adopt' or 'changelog'.});
@@ -497,6 +501,9 @@ sub amendment
         return land_now( $c, $m );
     }
     my $lf = AAPP::State::ledger_file( $c->{pf} );
+    if ( defined $lf && $lf ne $c->{pf} && AAPP::Plan::refuse_uncommitted( $lf, 'Commit' ) != RETURN_OK ) {
+        return RETURN_FAIL;
+    }
     my $r  = request_of( $c, $lf ) // return RETURN_FAIL;
     if ( $r->{requester} ne $c->{pid} ) {
         return refuse("R$r->{n} was requested by $r->{requester}; only its requester makes its commit.");

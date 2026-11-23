@@ -45,6 +45,22 @@ our @SENSITIVE_IGNORED = ( qr/^\.env/, qr/\.pem$/, qr/\.key$/, qr/secret/ );
 # The values aapp.integrate takes.
 our %INTEGRATE_MODES = ( squash => 1, ff => 1, hook => 1, manual => 1 );
 
+# A restored plan's header: the plan's intent, kept as it is ('Group' is then set by the restore's group).
+our @RESTORE_KEEP = ( 'Created', 'Target Issue / Milestone', 'Plan ID', 'Changelog', 'Commit Mode', 'Changelog Mode', 'Also Closes', 'Blocked On', 'Group' );
+
+# A restored plan's header: what a run wrote, set to a fresh draft's value (undef removes the line).
+# 'Status' and 'Last Refined' are rendered by the restore itself (Under Review, today).
+our %RESTORE_RESET = (
+    'Status'             => undef,
+    'Last Refined'       => undef,
+    'Base'               => 'none',
+    'Commits'            => 'none',
+    'Worktree'           => undef,
+    'Aborted'            => undef,
+    'Reason'             => undef,
+    'Emergency Hotfixes' => undef,
+);
+
 # ------------------------------------------------------------------------------
 # Plan files
 # ------------------------------------------------------------------------------
@@ -169,14 +185,17 @@ sub is_plan_path
     return AAPP::Doc::is_plan_rel($rel);
 }
 
-# Usage     : my $rc = commit_leases($plans_root, @paths)
-# Purpose   : Before a plans commit: every plan file among the paths is held by this process with its
-#             state unchanged; a file not leased yet (a hand edit) is leased first, waiting while another
-#             command holds it. A removed file needs its lease only.
+# Usage     : my $rc = commit_leases($plans_root, { approved => 1 }, @paths)
+# Purpose   : Before a plans commit, the gate: every plan file among the paths is held by this process,
+#             unchanged since its holder's last write (content included); a file not leased yet is
+#             leased first, waiting while another command holds it. Unless approved (aapp plan commit,
+#             amend decision: hand edits their own checks let through), the file was clean when its
+#             lease was taken: its start hash is its committed version's (at its origin, for a moved
+#             plan; a file never committed passes). A removed file needs its lease only.
 # Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
 sub commit_leases
 {
-    my ( $plans, @paths ) = @_;
+    my ( $plans, $opt, @paths ) = @_;
     foreach my $rel ( grep { is_plan_path($_) } @paths ) {
         my $file  = "$plans/$rel";
         my $entry = lease_of($file);
@@ -187,8 +206,32 @@ sub commit_leases
         if ( lease_check($entry) != RETURN_OK ) {
             return RETURN_FAIL;
         }
+        if ( !$opt->{approved} && !started_clean( $plans, $entry ) ) {
+            AAPP::Logger::print_msg( 'ERROR', "[Plan] $rel has uncommitted edits; commit them with 'aapp plan commit " . id_of($file) . " \"<what changed>\"' first." );
+            return RETURN_FAIL;
+        }
     }
     return RETURN_OK;
+}
+
+# Usage     : if ( started_clean($plans_root, $lease_entry) ) { ... }
+# Purpose   : Whether a leased plan file held its committed version when its lease was taken: the start
+#             hash on its lock line against HEAD:<origin> in the plans worktree. A file with no committed
+#             version (a new draft) is clean.
+# Returns   : 1 or 0.
+sub started_clean
+{
+    my ( $plans, $entry ) = @_;
+    my $line = AAPP::LockBroker::line_of( lease_list(), $entry->{id} ) // return 0;
+    my ( undef, $orel ) = AAPP::Doc::plans_rel( $entry->{origin} // $entry->{file} );
+    return 0 if !defined $orel;
+    my ( $rc, $blobs ) = AAPP::Git::History::show_many( ["HEAD:$orel"], { dir => $plans } );
+    return 0 if $rc != RETURN_OK;
+    my $committed = $blobs->{"HEAD:$orel"};
+    return 1 if !defined $committed;
+    require Digest::SHA;
+    require Encode;
+    return Digest::SHA::sha256_hex( Encode::encode( 'UTF-8', $committed ) ) eq ( $line->{start} // '' ) ? 1 : 0;
 }
 
 # Usage     : my $entry = lease_of($file)
@@ -717,14 +760,23 @@ sub refuse_unless_incubator
 }
 
 # Usage     : my $rc = refuse_uncommitted($plan_file, 'Freeze')
-# Purpose   : Freezing approves the design as last committed: uncommitted edits would ride in the
-#             lifecycle commit. A never-committed plan has no earlier design to protect.
+# Purpose   : A verb refuses, before any change, a plan holding edits that did not come through the kit:
+#             they would be refused at its plans commit after the change (the gate in commit_leases).
+#             A file this process holds is judged by its lease's start; a never-committed plan passes.
 # Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
 sub refuse_uncommitted
 {
     my ( $pf, $label ) = @_;
-    my $name = File::Basename::basename($pf);
-    my ( undef, $edited ) = AAPP::Git::Index::has_changes( { dir => AAPP::State::plans_root(), untracked => 0, paths => ["current/$name"] } );
+    my $name  = File::Basename::basename($pf);
+    my $plans = AAPP::State::plans_root();
+    # A file this process holds was written by the kit since its lease: its start decides, as at the gate.
+    my $entry = lease_of($pf);
+    my $edited;
+    if ( defined $entry ) {
+        $edited = !started_clean( $plans, $entry );
+    } else {
+        ( undef, $edited ) = AAPP::Git::Index::has_changes( { dir => $plans, untracked => 0, paths => ["current/$name"] } );
+    }
     if ($edited) {
         AAPP::Logger::print_msg( 'ERROR', "[$label Refusal] $name has uncommitted edits; commit them with 'aapp plan commit " . id_of($pf) . " \"<what changed>\"' first." );
         return RETURN_FAIL;
@@ -891,25 +943,6 @@ sub render_template
     $tpl =~ s/\{slug\}/$slug/g;
     $tpl =~ s/\{repo\}/$repo/g;
     return $tpl;
-}
-
-# Usage     : my $path = template_path('plan-template.md')
-# Purpose   : templates/<name> from AAPP_TEMPLATES, the kit, this checkout or the primary checkout.
-# Returns   : The path; undef after an [ ERROR ] line.
-sub template_path
-{
-    my ($name) = @_;
-    my $paths = AAPP::Paths::resolve();
-    my $kit   = AAPP::Paths::kit_dir();
-    foreach my $dir ( $ENV{AAPP_TEMPLATES}, ( defined $kit ? "$kit/templates" : undef ), $paths->{root} . '/templates',
-        ( $paths->{primary_root} // '' ) . '/templates' )
-    {
-        if ( defined $dir && $dir ne '' && -f "$dir/$name" ) {
-            return "$dir/$name";
-        }
-    }
-    AAPP::Logger::print_msg( 'ERROR', "[Draft Refusal] templates/$name not found." );
-    return;
 }
 
 # Usage     : my $rc = render_plan($template, $target, 12, $today, $title, $text)
@@ -1673,9 +1706,10 @@ sub archive_ledger_swap
 # ------------------------------------------------------------------------------
 
 # Usage     : my $rc = owner_check($plan_file, 'P-12')
-# Purpose   : A plan in development, and every plan of a group in development, is changed only from its
+# Purpose   : A plan in development, or a group plan in development, is changed only from its
 #             owning checkout: its recorded worktree, else the checkout whose buffer holds it; for a
-#             group, a checkout bound to one of its plans.
+#             group plan, a checkout bound to the group or one of its members. Unstarted members
+#             of an in-development group may be refined from any checkout.
 # Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line saying what to do instead.
 sub owner_check
 {
@@ -1703,7 +1737,7 @@ sub owner_check
             }
             $owner = "the checkout whose active plan is $pid";
         }
-    } elsif ( defined $gf && ( AAPP::Config::plan_status_slug($gf) // '' ) eq 'in-development' ) {
+    } elsif ( defined $gf && same_file( $gf, $pf ) && ( AAPP::Config::plan_status_slug($gf) // '' ) eq 'in-development' ) {
         if ( $bound ne '' && ( $bound eq $grp || grep { $_ eq $bound } AAPP::State::group_members($gf) ) ) {
             return RETURN_OK;
         }
@@ -1740,13 +1774,17 @@ sub check_subject
 
 # Usage     : my $rc = edit_event('pre-refine', \%edit, \@files, $commit)
 # Purpose   : The pre-refine (gate), on-refine (in the transaction) and post-refine (observer) hooks of a
-#             plan edit; %edit names its kind, plan and arguments.
+#             plan edit; %edit names its kind, plan and arguments, and the R-line a strict-mode join wrote
+#             (r_num, why). One payload for every kind: plan_id, kind, args, files, r_num, why ('' when
+#             none), and commit for post-refine.
 # Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line when a gate or an in-transaction hook refused.
 sub edit_event
 {
     my ( $ev, $edit, $files, $commit ) = @_;
+    my $r_num = defined $edit->{r_num} && $edit->{r_num} ne '' ? "R$edit->{r_num}" : '';
     my @pairs = ( command => '"plan"', event => '"refine"', plan_id => AAPP::JSON::json_str( $edit->{pid} ), kind => AAPP::JSON::json_str( $edit->{kind} ),
-        args => hook_list( @{ $edit->{args} } ), files => hook_list( @{ $files // [] } ) );
+        args => hook_list( @{ $edit->{args} } ), files => hook_list( @{ $files // [] } ), r_num => AAPP::JSON::json_str($r_num),
+        why => AAPP::JSON::json_str( $r_num ne '' ? $edit->{why} // '' : '' ) );
     push @pairs, commit => AAPP::JSON::json_str( $commit // '' ) if $ev eq 'post-refine';
     my $rc = hook( $ev, hook_data(@pairs) );
     if ( $ev eq 'post-refine' || $rc == RETURN_OK ) {
@@ -1757,7 +1795,8 @@ sub edit_event
 }
 
 # Usage     : my ($rc, $sha) = edit_commit($subject, \%edit, @paths)
-# Purpose   : The plans commit of a plan edit, between on-refine and post-refine, with its event.
+# Purpose   : The plans commit of a plan edit, between on-refine and post-refine, with its event;
+#             $edit->{approved} (aapp plan commit) lets the plan's checked hand edits through the gate.
 # Returns   : (RETURN_OK, short sha); (RETURN_FAIL) after an [ ERROR ] line.
 sub edit_commit
 {
@@ -1766,7 +1805,7 @@ sub edit_commit
         return (RETURN_FAIL);
     }
     require AAPP::CommitEngine;
-    if ( AAPP::CommitEngine::plans_commit( $subject, @paths ) != RETURN_OK ) {
+    if ( AAPP::CommitEngine::plans_commit( $subject, { approved => $edit->{approved} ? 1 : 0 }, @paths ) != RETURN_OK ) {
         return (RETURN_FAIL);
     }
     my $sha = short_sha( 'HEAD', AAPP::State::plans_root() ) // '';
@@ -3557,7 +3596,8 @@ sub _restore_group
 }
 
 # Usage     : my $rc = _restore_edits($plan_file, 'P-12', $reason, $group_file, $group_id)
-# Purpose   : The restored plan's header and change log, and its group's Members.
+# Purpose   : The restored plan's header as a draft's (every field reset, kept, or kept and named when
+#             unknown), its change log naming the aborted run's commits, and its group's Members.
 # Returns   : RETURN_OK, or RETURN_ERROR.
 sub _restore_edits
 {
@@ -3567,21 +3607,33 @@ sub _restore_edits
         return RETURN_ERROR;
     }
     my $today = today();
-    my $rc    = plan_edit(
+    my %keep  = map { ( $_ => 1 ) } @RESTORE_KEEP;
+    my %value = ( %RESTORE_RESET, 'Status' => $status, 'Last Refined' => $today );
+    my @unknown;
+    my $rc = plan_edit(
         $cf,
         sub {
             my ($doc) = @_;
-            $doc->set_field( 'Status', $status ) if defined $doc->field('Status');
+            @unknown = ();
+            my $commits = $doc->field('Commits') // '';
+            foreach my $name ( $doc->field_names() ) {
+                if ( exists $value{$name} ) {
+                    $doc->set_field( $name, $value{$name} );
+                } elsif ( !$keep{$name} ) {
+                    push @unknown, $name;
+                }
+            }
             $doc->set_field( 'Last Refined', $today ) if defined $doc->field('Last Refined');
-            $doc->set_field( 'Aborted', '' );
-            $doc->set_field( 'Group',   $gid );
-            $doc->change_log_add( $today, "Plan restored: $reason" );
+            $doc->set_field( 'Group', $gid );
+            my $earlier = $commits ne '' && $commits ne 'none' ? "; earlier commits: $commits" : '';
+            $doc->change_log_add( $today, "Plan restored: $reason$earlier" );
             return 1;
         }
     );
     if ( $rc != RETURN_OK ) {
         return RETURN_ERROR;
     }
+    AAPP::Logger::print_msg( 'NOTICE', "[Restore] Header field '$_' is not one the kit knows; it is kept under '$AAPP::Doc::Plan::CUSTOM_HEADING'." ) foreach @unknown;
     if ( defined $gf && set_member( $gf, $pid, 'add' ) != RETURN_OK ) {
         return RETURN_ERROR;
     }

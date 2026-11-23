@@ -7,6 +7,7 @@ use 5.026;
 
 use Cwd          ();
 use Digest::SHA  ();
+use File::Basename ();
 use File::Path   ();
 use POSIX        ();
 use Time::HiRes  ();
@@ -109,13 +110,30 @@ sub field_of { my ( $file, $name ) = @_; return AAPP::Tests::plan_value( $file, 
 
 # Usage     : my $c = done_case($self, $plan, @args)
 # Purpose   : Runs done on a plan and records where the plan is afterwards.
-# Returns   : { call, id, archived (in done/), current (still in current/), done_text }.
+# Returns   : { call, id, archived (in done/), current (still in current/), done_text, text_before (the plan
+#             before), same (current/ unchanged), scratch_before, scratch (whether the scratch file exists before / after) }.
 sub done_case
 {
     my ( $self, $p, @args ) = @_;
-    my $call = $self->verb_call( 'done', $p->{id}, @args );
-    my $done = ".plans/done/$p->{base}";
-    return { call => $call, id => $p->{id}, archived => -f $done ? 1 : 0, current => -f $p->{file} ? 1 : 0, done_text => AAPP::Tests::plan_text($done) };
+    my $before  = AAPP::Tests::plan_text( $p->{file} );
+    my $scratch = AAPP::Tests::scratch_file( $p->{id} );
+    my $had     = -f $scratch ? 1 : 0;
+    my $call    = $self->verb_call( 'done', $p->{id}, @args );
+    my $done    = ".plans/done/$p->{base}";
+    return { call => $call, id => $p->{id}, archived => -f $done ? 1 : 0, current => -f $p->{file} ? 1 : 0, done_text => AAPP::Tests::plan_text($done),
+        text_before => $before, same => -f $p->{file} && AAPP::Tests::plan_text( $p->{file} ) eq $before ? 1 : 0, scratch_before => $had, scratch => -f $scratch ? 1 : 0 };
+}
+
+# Usage     : scratch_put($plan)
+# Purpose   : Writes notes into the plan's scratch file, as an agent would.
+# Returns   : 1
+sub scratch_put
+{
+    my ($p) = @_;
+    my $f = AAPP::Tests::scratch_file( $p->{id} );
+    File::Path::make_path( File::Basename::dirname($f) );
+    AAPP::Tests::write_text( $f, "## Handoff State\nnotes\n" );
+    return 1;
 }
 
 # Refusals: an unknown plan, one not started, no commits, a commit amended away, a detached commit (then
@@ -176,6 +194,14 @@ AAPP::Tests::register_action(
                 unlink('.agents/hooks/veto_hook.sh');
                 AAPP::T::Actions::E0::verb_ok( $self, 'active', 'clear' );
 
+                # A plan with an uncommitted hand edit: refused before any change; the edit dropped after.
+                my $dirty = started_plan( $self, 'dirty-plan' );
+                record( $self, $dirty, code_commit( $self, 'src/dirty.py' ) );
+                AAPP::Tests::plan_hand_edit( $dirty->{file}, AAPP::Tests::plan_text( $dirty->{file} ) . "* **2026-11-23:** a note by hand.\n" );
+                $c{dirty} = done_case( $self, $dirty );
+                $self->ok_cmd( 'git', '-C', '.plans', 'checkout', '-q', '--', $dirty->{file} =~ s{^\.plans/}{}r );
+                AAPP::T::Actions::E0::verb_ok( $self, 'active', 'clear' );
+
                 my $rf    = started_plan( $self, 'restore-me' );
                 my %was   = map { ( $_ => AAPP::Tests::read_text($_) ) } ( $rf->{file}, '.plans/done/000-archive-ledger.md', '.plans/ISSUES.md' );
                 my $st0   = git_out( $self, '-C', '.plans', 'status', '--porcelain' );
@@ -205,6 +231,7 @@ AAPP::Tests::register_action(
             sub {
                 my $p = started_plan( $self, 'archive-me' );
                 add_issue( $self, 43, 'src/y.py', 'Linked elsewhere.', "[$p->{id}](current/$p->{base})" );
+                scratch_put($p);
                 my $c = done_case( $self, $p );
                 my ($row) = grep { index( $_, "`$p->{id}`" ) >= 0 } split( /\n/, AAPP::Tests::read_text('.plans/done/000-archive-ledger.md') );
                 my ($i43) = grep {/^\| #43 \|/} split( /\n/, AAPP::Tests::read_text('.plans/ISSUES.md') );
@@ -243,6 +270,36 @@ AAPP::Tests::register_action(
                 ($c->{row}) = grep { index( $_, '`P-28`' ) >= 0 } split( /\n/, AAPP::Tests::read_text('.plans/done/000-archive-ledger.md') );
                 $c->{long_current} = scalar( () = glob('.plans/current/P280-*.md') );
                 my ( $r, $f ) = AAPP::T::Actions::E1::split_cases( done => $c );
+                return { results => $r, facts => $f };
+            }
+        );
+    }
+);
+
+# The protocol block at done (P-152): a started plan holding two marker pairs, then one holding none;
+# both refused, then set back and archived.
+AAPP::Tests::register_action(
+    'A114',
+    epoch => 'E6',
+    pools => ['L'],
+    code  => sub {
+        my ($self) = @_;
+        return single(
+            $self,
+            sub {
+                my %c;
+                my $p = started_plan( $self, 'two-blocks' );
+                my $t = AAPP::Tests::plan_text( $p->{file} );
+                AAPP::Tests::plan_hand_edit( $p->{file}, $t =~ s/^(<!-- AAPP-PROTOCOL:END -->\n)/$1<!-- AAPP-PROTOCOL:START v0.0.1 -->\n> Copied.\n<!-- AAPP-PROTOCOL:END -->\n/mr );
+                $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "two blocks in $p->{id}" );
+                $c{broken} = done_case( $self, $p );
+                AAPP::Tests::plan_hand_edit( $p->{file}, $t =~ s/^<!-- AAPP-PROTOCOL:(?:START[^\n]*|END -->)\n//mgr );
+                $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "no markers in $p->{id}" );
+                $c{bare} = done_case( $self, $p );
+                AAPP::Tests::plan_hand_edit( $p->{file}, $t );
+                $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "markers back in $p->{id}" );
+                AAPP::T::Actions::E0::verb_ok( $self, 'done', $p->{id} );
+                my ( $r, $f ) = AAPP::T::Actions::E1::split_cases(%c);
                 return { results => $r, facts => $f };
             }
         );
@@ -866,10 +923,13 @@ sub abort_case
 {
     my ( $self, $p, @args ) = @_;
     my $opt  = ref( $args[0] ) eq 'HASH' ? shift(@args) : {};
+    my $sf   = AAPP::Tests::scratch_file( $p->{id} );
+    my $had  = -f $sf ? 1 : 0;
     my $call = $self->verb_call( $opt, 'plan', 'abort', $p->{id}, @args );
     my $ab   = ".plans/aborted/$p->{base}";
     my $head = AAPP::T::Actions::E1::plans_head($self);
-    return { call => $call, id => $p->{id}, base => $p->{base}, aborted => -f $ab ? 1 : 0, current => -f $p->{file} ? 1 : 0, text => AAPP::Tests::plan_text($ab), %{$head} };
+    return { call => $call, id => $p->{id}, base => $p->{base}, aborted => -f $ab ? 1 : 0, current => -f $p->{file} ? 1 : 0, text => AAPP::Tests::plan_text($ab), %{$head},
+        scratch_before => $had, scratch => -f $sf ? 1 : 0 };
 }
 
 # Usage     : my $text = aborted_ledger()
@@ -912,6 +972,7 @@ AAPP::Tests::register_action(
 
                 my ($sha) = map { $_->{quoted} ? $_->{sha} : () } AAPP::Doc::Plan::commits_parse( field_of( $pc->{file}, 'Commits' ) );
                 my $buf0 = AAPP::T::Actions::E2::buffer($self) // '';
+                scratch_put($pc);
                 $c{single} = { %{ abort_case( $self, $pc, 'reason', 'Pivot' ) }, sha => $sha // '', buf0 => $buf0, buffer => AAPP::T::Actions::E2::buffer($self), ledger => aborted_ledger() };
                 $c{single}{on_head} = $c{single}{sha} ne '' && $self->run_cmd( 'git', 'merge-base', '--is-ancestor', $c{single}{sha}, 'HEAD' )->{exit} == 0 ? 1 : 0;
                 $c{single}{file_kept} = -f 'src/ab-single.sh' ? 1 : 0;

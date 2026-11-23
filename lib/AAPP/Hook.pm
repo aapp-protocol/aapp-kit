@@ -31,7 +31,6 @@ our @OBSERVERS = (
     [ 'post-start',  'Runs after plan start commits land' ],
     [ 'post-done',   'Runs after plan done commits land' ],
     [ 'post-abort',  'Runs after a plan is archived to .plans/aborted/' ],
-    [ 'post-draft',  'Runs after a blueprint is drafted and registered' ],
     [ 'post-active', 'Runs after the active plan buffer changes' ],
     [ 'post-tdd',    'Runs after failure tests are declared in a plan' ],
     [ 'post-commit', 'Runs after a plan-bound code commit lands' ],

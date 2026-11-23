@@ -393,7 +393,8 @@ sub test_install_creates_and_consumes
     my $share = "$home/.local/share/aapp-kit";
     $self->eq_or_die( $r->{exit}, 0, 'install succeeds', $r->{all} );
     $self->true_or_die( -x "$home/.local/bin/aapp", 'the binary is installed' );
-    $self->file_exists_or_die("$share/$_") for qw(templates/pre-commit lib/AAPP/Runner.pm);
+    $self->file_exists_or_die("$share/$_")
+        for qw(templates/pre-commit templates/documents/plan-template.md templates/seeds/AGENTS.md lib/AAPP/Runner.pm);
     my @bash = ( glob("$share/lib/*.sh"), glob("$share/templates/*.sh") );
     $self->true_or_die( "@bash" eq "$share/templates/blast-radius-guard.sh", 'no bash library is installed, only the guard', "@bash" );
     $self->true_or_die( !-d $installer, 'the installer clone is consumed' );
@@ -595,6 +596,20 @@ sub test_claude_settings_decoupled
     return 1;
 }
 
+sub test_init_writes_no_scratch_ignore
+{
+    my ($self) = @_;
+    my $p      = initialized();
+    my $ignore = "$p/.plans/.gitignore";
+    my $lines  = sub { return grep { $_ eq 'scratch/' } split( /\n/, text($ignore) ) };
+    $self->eq_or_die( scalar( $lines->() ), 0, 'a new .plans/.gitignore has no scratch/ line' );
+    $self->eq_or_die( scalar( grep { $_ eq 'pickup/*' } split( /\n/, text($ignore) ) ), 1, 'pickup/* keeps the scratch files out of git' );
+    my $r = init_in( $self, $p );
+    $self->eq_or_die( $r->{exit}, 0, 'init reruns', $r->{all} );
+    $self->eq_or_die( scalar( $lines->() ), 0, 'a rerun adds none' );
+    return 1;
+}
+
 sub test_skills_installed_and_bridged
 {
     my ($self) = @_;
@@ -656,12 +671,12 @@ sub test_template_shapes
 {
     my ($self) = @_;
     my $t = "$self->{kit}/templates";
-    my $issues = text("$t/issues.md");
+    my $issues = text("$t/seeds/issues.md");
     $self->true_or_die( $issues !~ /^## /m, 'the issue table has no subheadings' );
     $self->true_or_die( index( $issues, '| # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status |' ) >= 0, 'and its eight columns' );
-    $self->eq_or_die( AAPP::Doc::Plan->from_text( text("$t/plan-template.md"), undef )->field('Plan ID'), 'P-XX', 'the plan template has its Plan ID' );
-    $self->match_or_die( text("$t/000-archive-ledger.md"), qr/\| Plan ID \|/,           'the archive ledger its Plan ID column' );
-    $self->match_or_die( text("$t/pickup.md"),
+    $self->eq_or_die( AAPP::Doc::Plan->from_text( text("$t/documents/plan-template.md"), undef )->field('Plan ID'), 'P-XX', 'the plan template has its Plan ID' );
+    $self->match_or_die( text("$t/seeds/000-archive-ledger.md"), qr/\| Plan ID \|/,           'the archive ledger its Plan ID column' );
+    $self->match_or_die( text("$t/seeds/pickup.md"),
         qr/- \[ \] \d{4}-\d{2}-\d{2} : Onboarding :  : Inspect repository codebase to populate \.agents\/CODEMAP\.md, ARCHITECTURE\.md, and \.agents\/PROJECT\.MD/, 'the pickup template its onboarding item' );
     return 1;
 }

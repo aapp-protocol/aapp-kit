@@ -5,6 +5,7 @@ use warnings;
 use utf8;
 use 5.026;
 
+use Cwd             ();
 use File::Path      ();
 use POSIX           ();
 use AAPP::Doc       ();
@@ -68,8 +69,13 @@ sub drafted
     my $call = $self->verb_call( $opt, 'draft', @args );
     my ($n)  = $id =~ /([0-9]+)/;
     my ($file) = glob(".plans/current/P$n-*.md");
-    return { id => $id, call => $call, file => defined $file ? $file =~ s{.*/}{}r : '', text => AAPP::Tests::plan_text($file) };
+    return { id => $id, call => $call, file => defined $file ? $file =~ s{.*/}{}r : '', text => AAPP::Tests::plan_text($file), scratch => scratch_text($id) };
 }
+
+# Usage     : my $text = scratch_text('P-3')
+# Purpose   : A plan's scratch file's text (AAPP::Tests::scratch_read, the one reader).
+# Returns   : Its text; undef when the file is missing.
+sub scratch_text { my ($id) = @_; return AAPP::Tests::scratch_read($id); }
 
 AAPP::Tests::register_action(
     'A010',
@@ -219,6 +225,47 @@ AAPP::Tests::register_action(
                     results => { draft => $p->{call} },
                     facts   => { %{$p}, %{ plans_head($self) }, call => undef, next => next_id($self), amendments_files => scalar( () = glob('.plans/current/*-amendments.md') ) },
                 };
+            }
+        );
+    }
+);
+
+# Drafts that fail around the refine checklist (P-174): one with a template home that holds no checklist
+# (refused before anything is written), one refused by an on-refine handler after the checklist was
+# written (registry set back after).
+AAPP::Tests::register_action(
+    'A044',
+    epoch => 'E1',
+    pools => ['L'],
+    code  => sub {
+        my ($self) = @_;
+        return in_repo(
+            $self,
+            sub {
+                my %r;
+                my $env  = $self->verb_env();
+                my $home = "$self->{scratch}/tpl-no-checklist";
+                File::Path::make_path("$home/documents");
+                AAPP::Tests::write_text( "$home/documents/plan-template.md", AAPP::Tests::read_text("$env->{AAPP_TEMPLATES}/documents/plan-template.md") );
+                my $id0  = next_id($self);
+                my $call = $self->perl_call( { env => { %{$env}, AAPP_TEMPLATES => $home }, release_leases => 0 }, 'AAPP::Runner::Plan', 'run', 'AAPP::Runner::Plan', 'draft', 'no-checklist' );
+                $call->{exit} = $AAPP::Tests::EXIT_FOR{ $call->{ret}[0] // '' } // 2;
+                $r{unreadable} = $call;
+                my %f = ( unreadable => { id => $id0, next => next_id($self), plans => scalar( () = glob('.plans/current/P*-no-checklist.md') ), scratch => scratch_text($id0) } );
+
+                my $handler  = "$self->{scratch}/rf-refuse.sh";
+                my $registry = '.agents/skills/aapp-hooks/registry.tsv';
+                AAPP::Tests::write_text( $handler, "#!/bin/sh\ncat > /dev/null\nexit 1\n" );
+                chmod( 0755, $handler ) or die "cannot chmod $handler: $!\n";
+                my $hash = $self->verb_call( 'hook-hash', $handler, 'on-refine', '10', 'gate' )->{out};
+                my $prev = -f $registry ? AAPP::Tests::read_text($registry) : undef;
+                File::Path::make_path('.agents/skills/aapp-hooks');
+                AAPP::Tests::write_text( $registry, join( '', map {"$_\n"} grep {/^on-refine\t/} split( /\n/, $hash ) ) );
+                my $p = drafted( $self, 'refused-draft' );
+                defined $prev ? AAPP::Tests::write_text( $registry, $prev ) : unlink($registry);
+                $r{refused} = $p->{call};
+                $f{refused} = { id => $p->{id}, file => $p->{file}, scratch => $p->{scratch} };
+                return { results => \%r, facts => \%f };
             }
         );
     }
@@ -670,7 +717,18 @@ AAPP::Tests::register_action(
                 my $before = next_id($self);
                 my %r      = ( no_why => $self->verb_call( 'draft', 'sj-a', 'group', $g->{id} ) );
                 my $after  = next_id($self);
-                my $b      = drafted( $self, 'sj-b', 'group', $g->{id}, 'why', 'the parser needs a member of its own' );
+                # A post-refine handler keeps the strict-mode join draft's envelope in .git/sj-post.json.
+                my $kept     = Cwd::getcwd() . '/.git/sj-post.json';
+                my $handler  = "$self->{scratch}/sj-post.sh";
+                my $registry = '.agents/skills/aapp-hooks/registry.tsv';
+                AAPP::Tests::write_text( $handler, "#!/bin/sh\ncat > '$kept'\n" );
+                chmod( 0755, $handler ) or die "cannot chmod $handler: $!\n";
+                my $hash = $self->verb_call( 'hook-hash', $handler, 'post-refine', '10', 'notify' )->{out};
+                my $prev = -f $registry ? AAPP::Tests::read_text($registry) : undef;
+                File::Path::make_path('.agents/skills/aapp-hooks');
+                AAPP::Tests::write_text( $registry, join( '', map {"$_\n"} grep {/^post-refine\t/} split( /\n/, $hash ) ) );
+                my $b = drafted( $self, 'sj-b', 'group', $g->{id}, 'why', 'the parser needs a member of its own' );
+                defined $prev ? AAPP::Tests::write_text( $registry, $prev ) : unlink($registry);
                 $r{why} = $b->{call};
                 my $b_files = git_out( $self, '-C', '.plans', 'show', '--name-only', '--format=', 'HEAD' );
                 $self->ok_cmd( 'git', 'config', '--unset', 'aapp.governance' );
@@ -681,7 +739,8 @@ AAPP::Tests::register_action(
                 $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "fixture: $g->{id} back in review" );
                 return {
                     results => \%r,
-                    facts   => { group => $g->{id}, group_file => $g->{file}, ledger => $ledger, id_before => $before, id_after => $after, with_why => $b->{id}, without => $c->{id}, why_files => [ split( /\n/, $b_files ) ] },
+                    facts   => { group => $g->{id}, group_file => $g->{file}, ledger => $ledger, id_before => $before, id_after => $after, with_why => $b->{id}, without => $c->{id}, why_files => [ split( /\n/, $b_files ) ],
+                    why_post => AAPP::Tests::read_text($kept) },
                 };
             }
         );

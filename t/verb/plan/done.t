@@ -13,7 +13,7 @@ use AAPP::Tests     ();
 
 our %NEEDS = (
     ( map { ( $_ => ['A100'] ) } qw(test_refuses_unknown_plan test_refuses_plan_not_in_development test_refuses_empty_commit_list
-          test_refuses_unreachable_commit test_detached_commit_needs_a_branch test_pre_done_veto_blocks_archive
+          test_refuses_unreachable_commit test_detached_commit_needs_a_branch test_pre_done_veto_blocks_archive test_done_refuses_dirty_plan
           test_failed_archive_commit_restores_and_retry_archives) ),
     ( map { ( $_ => ['A101'] ) } qw(test_archives_and_commits test_ledger_row_populated test_done_repairs_issue_links) ),
     ( map { ( $_ => ['A102'] ) } qw(test_matrix_row_removed_exactly test_ledger_uses_recorded_commit test_commit_takes_only_its_paths) ),
@@ -31,7 +31,58 @@ our %NEEDS = (
     ( map { ( $_ => ['A113'] ) } qw(test_refine_closes_lists_the_issue test_refine_closes_refusals test_refine_closes_remove test_listed_row_is_untouched
           test_done_archives_listed_issues test_done_unblocks_and_notifies test_plan_not_squashed_for_listed_issue test_already_archived_is_skipped
           test_issue_on_another_branch_stays_open) ),
+    ( map { ( $_ => ['A101'] ) } qw(test_done_empties_protocol_block test_done_removes_scratch) ),
+    ( map { ( $_ => ['A114'] ) } qw(test_done_refuses_broken_block test_done_refuses_plan_without_markers) ),
 );
+
+# Usage     : refused_kept($self, $case)
+# Purpose   : A done refused before archiving: exit 1, the plan in current/ unchanged, not in done/.
+# Returns   : 1; dies on the first miss.
+sub refused_kept
+{
+    my ( $self, $c ) = @_;
+    $self->true_or_die( $c->{exit} == 1, "$c->{id}: exit 1", $c->{all} );
+    $self->true_or_die( $c->{same} && !$c->{archived}, "$c->{id}: still in current/, unchanged" );
+    return 1;
+}
+
+sub test_done_empties_protocol_block
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A101', 'done' );
+    ok_exit( $self, $c );
+    $self->true_or_die( ( AAPP::T::Actions::E2::protocol_inner( $c->{text_before} ) // '' ) ne '', 'the started plan held the invariants' );
+    $self->eq_or_die( AAPP::T::Actions::E2::protocol_inner( $c->{done_text} ), '', 'the archived plan keeps its markers with nothing between', $c->{done_text} );
+    return 1;
+}
+
+sub test_done_removes_scratch
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A101', 'done' );
+    ok_exit( $self, $c );
+    $self->true_or_die( $c->{scratch_before}, 'the scratch file was there' );
+    $self->true_or_die( !$c->{scratch},       'done removed it' );
+    return 1;
+}
+
+sub test_done_refuses_broken_block
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A114', 'broken' );
+    refused_kept( $self, $c );
+    $self->true_or_die( has( $c->{all}, '2 protocol start markers; keep one' ), 'naming the doubled start marker', $c->{all} );
+    return 1;
+}
+
+sub test_done_refuses_plan_without_markers
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A114', 'bare' );
+    refused_kept( $self, $c );
+    $self->true_or_die( has( $c->{all}, 'no protocol start marker' ), 'naming the missing block', $c->{all} );
+    return 1;
+}
 
 # Usage     : ok_exit($self, $case)
 # Purpose   : The case's call exited 0.
@@ -174,6 +225,15 @@ sub test_pre_done_veto_blocks_archive
     my $c = case( $self, 'A100', 'veto' );
     kept( $self, $c );
     $self->true_or_die( $c->{all} =~ /pre-done/, 'refused by the pre-done handler', $c->{all} );
+    return 1;
+}
+
+sub test_done_refuses_dirty_plan
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A100', 'dirty' );
+    refused_kept( $self, $c );
+    $self->true_or_die( has( $c->{all}, "has uncommitted edits; commit them with 'aapp plan commit $c->{id}" ), 'naming aapp plan commit', $c->{all} );
     return 1;
 }
 

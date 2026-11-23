@@ -161,6 +161,9 @@ EOF
                 $register->("$hooks/fail.sh");
                 my $e = wt_plan( $self, 'epsilon' );
                 AAPP::Tests::plan_change( $e->{file}, sub { return $_[0]->change_log_add( '2026-11-16', 'my uncommitted note' ); } );
+                $c{dirty} = start_wt( $self, $e );
+                # The note committed: the on-start refusal is what the next case tests.
+                $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', "fixture: $e->{id} note", '--', $e->{file} =~ s{^\.plans/}{}r );
                 $c{on_start} = start_wt( $self, $e );
                 defined $registry ? AAPP::Tests::write_text( "$hooks/registry.tsv", $registry ) : unlink("$hooks/registry.tsv");
                 unlink( "$hooks/fail.sh", "$hooks/rename.sh" );

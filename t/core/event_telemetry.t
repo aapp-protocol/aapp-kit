@@ -15,7 +15,7 @@ use AAPP::Tests     ();
 # Each test_<name> sub is described by its line in lib/docs/core/event_telemetry.md. Run alone: prove -l t/core/event_telemetry.t
 
 # The post-* events the sample logger is registered for.
-our @EVENTS = qw(post-draft post-freeze post-start post-refine post-done post-abort post-active post-tdd
+our @EVENTS = qw(post-freeze post-start post-refine post-done post-abort post-active post-tdd
     post-commit post-land post-issue post-pause post-resume post-sync);
 
 our $LOGGER   = '.agents/hooks/event-logger';
@@ -114,14 +114,14 @@ sub test_plan_lifecycle_events
 {
     my ($self) = @_;
     local $ENV{AAPP_LOG_FILE} = log_file();
-    posted( $self, 'post-draft', 'draft', 'telemetry-feature' );
-    last_has( $self, 'draft', '"event": "post-draft"', '"command": "plan"', '"event": "draft"' );
+    posted( $self, 'post-refine', 'draft', 'telemetry-feature' );
+    last_has( $self, 'draft', '"event": "post-refine"', '"command": "plan"', '"event": "refine"', '"kind": "draft"', '"args": ["telemetry-feature"]' );
     my ( $id, $file ) = drafted('telemetry-feature');
     posted( $self, 'post-active', 'active', $id );
     last_has( $self, 'active set', '"event": "post-active"', '"command": "plan"', '"action": "set"' );
     posted( $self, 'post-active', 'active', 'clear' );
     last_has( $self, 'active clear', '"action": "clear"' );
-    posted( $self, 'post-draft', 'draft', 'tdd-feature' );
+    posted( $self, 'post-refine', 'draft', 'tdd-feature' );
     my ($tdd) = drafted('tdd-feature');
     posted( $self, 'post-tdd', 'tdd', $tdd );
     last_has( $self, 'tdd', '"event": "post-tdd"', '"command": "plan"', '"event": "tdd"' );
@@ -140,6 +140,30 @@ sub test_plan_lifecycle_events
     last_has( $self, 'commit', '"event": "post-commit"', '"command": "commit"', '"agent": "Antigravity"' );
     posted( $self, 'post-done', 'done', $id );
     last_has( $self, 'done', '"event": "post-done"', '"command": "plan"', '"event": "done"' );
+    return 1;
+}
+
+sub test_refine_payload_shape
+{
+    my ($self) = @_;
+    local $ENV{AAPP_LOG_FILE} = log_file();
+    my @keys = map {"\"$_\":"} qw(plan_id kind args files r_num why commit);
+    my $shape = sub {
+        my ( $step, $kind ) = @_;
+        last_has( $self, $step, '"event": "post-refine"', "\"kind\": \"$kind\"", '"r_num": ""', '"why": ""', @keys );
+        return 1;
+    };
+    posted( $self, 'post-refine', 'draft', 'shape-group', 'group' );
+    $shape->( 'draft of a group', 'draft' );
+    my ($gid) = drafted('shape-group');
+    posted( $self, 'post-refine', 'draft', 'shape-member' );
+    $shape->( 'draft', 'draft' );
+    my ( $id, $file ) = drafted('shape-member');
+    posted( $self, 'post-refine', 'plan', 'join', $id, $gid );
+    $shape->( 'join', 'group' );
+    AAPP::Tests::plan_change( $file, sub { return $_[0]->change_log_add( '2026-01-01', 'Shape check.' ); } );
+    posted( $self, 'post-refine', 'plan', 'commit', $id, 'shape check' );
+    $shape->( 'plan commit', 'message' );
     return 1;
 }
 

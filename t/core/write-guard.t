@@ -73,7 +73,7 @@ sub plan
     my ( $name, $body ) = @_;
     my ( @header, @rest );
     foreach my $line ( split( /\n/, $body ) ) {
-        if ( !@rest && $line =~ /^\* \*\*[^*]+:\*\*/ ) {
+        if ( !@rest && ( $line =~ /^\* \*\*[^*]+:\*\*/ || index( $line, '<!-- AAPP-PROTOCOL:' ) == 0 ) ) {
             push @header, $line;
         } else {
             push @rest, $line;
@@ -465,6 +465,8 @@ sub test_freeze_start_grants_at_once
 * **Plan ID:** P-30
 * **Changelog:** Added: Fast feature
 * **Status:** 📝 Refining
+<!-- AAPP-PROTOCOL:START v0.9.0 -->
+<!-- AAPP-PROTOCOL:END -->
 ### 📂 Target Files (Modifications & Additions)
 - [ ] `src/fast_feature.py` -> feature target
 ### 🛑 Out of Bounds (Do Not Touch)

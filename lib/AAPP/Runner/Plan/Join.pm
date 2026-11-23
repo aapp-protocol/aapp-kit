@@ -70,8 +70,13 @@ sub regroup
         AAPP::Logger::print_msg( 'INFO', "[Plan] $pid is already " . ( $gid ne '' ? "in $gid" : 'in no group' ) . '; nothing changed.' );
         return RETURN_OK;
     }
-    if ( defined $gf && ( AAPP::Plan::join_record( $gf, $pid, AAPP::Plan::title_of($pf), $why ) )[0] != RETURN_OK ) {
-        return RETURN_FAIL;
+    if ( defined $gf ) {
+        my $jrc;
+        ( $jrc, $edit{r_num} ) = AAPP::Plan::join_record( $gf, $pid, AAPP::Plan::title_of($pf), $why );
+        if ( $jrc != RETURN_OK ) {
+            return RETURN_FAIL;
+        }
+        $edit{why} = $why;
     }
     my @paths = ( 'current/' . File::Basename::basename($pf) );
     if ( $cur ne '' ) {

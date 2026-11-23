@@ -37,7 +37,7 @@ our %TIMEOUT = map { ( $_ => 240 ) } qw(test_ff_keeps_microcommits_and_deletes_b
     test_auto_rebase_setting_refuses_or_rebases test_auto_rebase_conflict_aborts_cleanly
     test_concurrent_integrations_different_parents_proceed test_parent_lock_contended_wait_and_integration
     test_archive_failure_rolls_back_cas_and_preserves_active_buffer test_hook_strategy_refuses_without_handler_then_delegates
-    test_target_refused_for_group_and_member test_done_retries_archived_plan);
+    test_target_refused_for_group_and_member test_done_retries_archived_plan test_group_done_keeps_version_line);
 
 # Usage     : my $root = repo($self)
 # Purpose   : Moves the test into the file's copy of the prepared repository and watches its log; plan
@@ -1022,6 +1022,7 @@ act(
             map       => AAPP::Tests::read_text('.agents/CODEMAP.md'),
             map_state => $self->ok_cmd( 'git', '-C', '.agents', 'status', '--porcelain', 'CODEMAP.md' )->{out},
             changelog => show( $self, $MODULE, 'CHANGELOG.md' ),
+            archived  => join( '', map { AAPP::Tests::read_text($_) } glob( '.plans/done/P' . ( $GROUP =~ s/^P-//r ) . '-*.md' ) ),
         );
     }
 );
@@ -1340,6 +1341,18 @@ sub test_group_done_gates_merges_and_writes_docs
     $self->event_or_die( $r, 'hook',  'dispatch', step => 'pre-done', called => 1, status => 'ok' );
     $self->event_or_die( $r, 'group', 'docs', group_id => $GROUP, action => 'apply' );
     $self->event_or_die( $r, 'done',  'done', id => $GROUP, kind => 'group', parent_branch => $MODULE, worktree_removed => 1 );
+    return 1;
+}
+
+sub test_group_done_keeps_version_line
+{
+    my ($self) = @_;
+    repo($self);
+    my $r = $self->action('A559');
+    my $f = $r->{facts};
+    $self->eq_or_die( $r->{exit}, 0, 'the group is done without a marker pair', all($r) );
+    $self->match_or_die( $f->{archived}, qr/^<!-- AAPP-PROTOCOL v\S+ -->$/m, 'the archived group keeps its version line' );
+    $self->true_or_die( index( $f->{archived}, '<!-- AAPP-PROTOCOL:START' ) < 0, 'and holds no marker pair', $f->{archived} );
     return 1;
 }
 

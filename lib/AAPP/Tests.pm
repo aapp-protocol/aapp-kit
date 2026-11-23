@@ -1580,6 +1580,17 @@ sub plan_write
     return $file;
 }
 
+# Usage     : my $file = scratch_file('P-3')
+# Purpose   : A plan's scratch file in the sandbox, through the one accessor (AAPP::Paths::scratch_path
+#             on the sandbox's .plans).
+# Returns   : The path, relative to the sandbox.
+sub scratch_file { my ($id) = @_; return AAPP::Paths::scratch_path( $id, '.plans' ); }
+
+# Usage     : my $text = scratch_read('P-3')
+# Purpose   : A plan's scratch file's text.
+# Returns   : The text; undef when the file is missing.
+sub scratch_read { my ($id) = @_; my $f = scratch_file($id); return -f $f ? read_text($f) : undef; }
+
 # Usage     : plan_hand_edit('.plans/current/P1-demo.md', $text)
 # Purpose   : Writes a plan as an agent's hand edit would leave it, the text exactly as given (a plan out of
 #             order, a malformed line): the bytes straight to the file, no save and no lock.

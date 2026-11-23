@@ -22,6 +22,7 @@ Run: `aapp test integrate`
 - `t/core/integrate.t::test_member_integrates_into_feature_branch` -> a group member's `done` integrates into the group's feature branch
 - `t/core/integrate.t::test_group_done_refuses_open_member` -> a group's `done` with a member still open is refused, changing nothing
 - `t/core/integrate.t::test_group_done_gates_merges_and_writes_docs` -> a group's `done` merges the moved parent in, runs the gate on the feature branch, commits the group's ARCHITECTURE.md and CODEMAP.md sections after it, merges into the parent, writes the umbrella changelog entry and cleans up last
+- `t/core/integrate.t::test_group_done_keeps_version_line` -> a group's `done` passes without a protocol marker pair and archives the group with its `<!-- AAPP-PROTOCOL v<version> -->` line
 - `t/core/integrate.t::test_group_done_conflict_refuses_unchanged` -> a section changed in the file meanwhile refuses the group's `done`, changing nothing
 - `t/core/integrate.t::test_group_done_commits_nothing_before_every_check_passed` -> a gate veto or a refused docs commit leaves no commit and a clean worktree; the next run lands it
 - `t/core/integrate.t::test_group_done_refuses_feature_branch_checked_out` -> the feature branch checked out in the main checkout refuses the group's `done`, naming it and the `git switch` there, changing nothing

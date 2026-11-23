@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - verify and update docs/reference/10-integration-and-rebase.md, 12-git-plumbing.md, and 17-companion-development.md (including F35) (`P-191`)
 - verify and update docs/reference/11-document-governance.md and 13-planning-health-engine.md against Perl governance and health modules (`P-192`)
 - verify and update docs/reference/18-plan-id-allocation.md and 19-platform-verification.md against Perl runtime and test engine (`P-193`)
+- a plan's scratch file lives in .plans/pickup/scratch/, kept out of git by pickup/*; aapp init no longer adds a scratch/ ignore line (`P-209`)
+- templates are read from the kit's templates folder only, through one resolver; aapp draft runs the refine hooks (kind draft) and post-draft leaves; the refine payload carries r_num and why; aapp.templateSync and .new copies removed (`P-182`)
 - aapp done lands per aapp.integrate or a strategy word (squash, ff, hook); the integrate word and aapp.integrateTarget are gone; plans, members and groups land in their Base's parent; target <branch> is for a plan in no group only (`P-179`)
 - port the kit runtime, hooks and test harness from bash to Perl 5.26+ with a single-pass workspace state model, decorative-only emojis and a built-in JSON engine (`P-111`)
 - the log key is `aapp.logFile`; the docs state the Perl 5.26+ runtime (`P-122`)
@@ -55,6 +57,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - slim the test suites to verb behaviour and core wrappers, fold `#nnn` regressions into behaviour tests, and add `lib/docs/core/` contracts (P-113) (`P-113`)
 
 ### Added
+- Agent Lifecycle Checklists (`P-173`)
+- a refine checklist, written once into a plan's scratch file at draft; the digest, review and freeze skills read it through (`P-174`)
+- execution invariants read from the kit's templates/checklists at start, filled into the plan, emptied at done; a scratchpad per plan (`P-152`)
 - the sample test gate runs a shorter test command when a plan changed documentation only (`DOCS_PATHS`, `DOCS_TEST_CMD`) (`P-186`)
 - cookbook recipe on refining a large plan until it is ready to freeze, with a worked example (`P-185`)
 - a lock broker leases a plan file from a command's first write to its commit, so no command's edits ride along in another's commit; plan files keep their inode; one lock wait, aapp.lockWait (`P-180`)
@@ -70,6 +75,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Perl 5.26+ foundation modules (`AAPP::Constants`, `AAPP::Paths`, `AAPP::Config`, `AAPP::Logger`, `AAPP::Runner`) with declared return numbers, signal and crash handling, and an optional log file (`aapp.perlLogFile`) (P-127) (`P-127`)
 
 ### Fixed
+- allow refining unstarted members of an in-development group from any checkout and align AGENTS.md locked/permitted regions (`#284`)
+- a kit command commits a plan only when every change in it came through the kit; hand and agent edits go in through aapp plan commit alone, past its design lock (`P-207`)
+- a restored plan's header comes back as a draft's: every field the aborted run wrote is reset or removed, so its next start makes a plan worktree again (#271) (`P-194`)
 - freeze refuses a Target File that the plan's Out of Bounds covers, and an amendment request refuses such a file, naming the line (#216) (`P-188`)
 - archive_ledger_add appends rows to the end of the archive ledger instead of inserting under Shipped Releases (#269) (`#269`)
 - plan rename updates the plan's H1 title to match the new slug (#261) (`#261`)

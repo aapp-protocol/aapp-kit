@@ -5,6 +5,8 @@ use warnings;
 use utf8;
 use 5.026;
 
+use Cwd             ();
+use File::Path      ();
 use AAPP::Doc::Plan ();
 use AAPP::Tests     ();
 
@@ -60,6 +62,29 @@ sub test_join_updates_group_and_strict_why
     $self->eq_or_die( $noop->{exit}, 0, 'duplicate join is exit 0' );
     my ( undef, $after ) = AAPP::Git::Refs::rev( 'HEAD', { dir => '.plans' } );
     $self->eq_or_die( $after, $before, 'duplicate join creates no commit' );
+    return 1;
+}
+
+sub test_strict_join_reports_r_num
+{
+    my ($self) = @_;
+    my $kept    = Cwd::getcwd() . '/.git/join-post.json';
+    my $handler = "$self->{scratch}/join-post.sh";
+    AAPP::Tests::write_text( $handler, "#!/bin/sh\ncat > '$kept'\n" );
+    chmod( 0755, $handler ) or die "cannot chmod $handler: $!\n";
+    my $out = $self->verb_call( 'hook-hash', $handler, 'post-refine', '10', 'notify' )->{out};
+    File::Path::make_path('.agents/skills/aapp-hooks');
+    AAPP::Tests::write_text( '.agents/skills/aapp-hooks/registry.tsv', join( '', map {"$_\n"} grep {/^post-refine\t/} split( /\n/, $out ) ) );
+    my $r = $self->verb_call( { config => { 'aapp.governance' => 'strict' } }, 'plan', 'join', 'P-1', 'P-10', 'why', 'for the payload' );
+    $self->eq_or_die( $r->{exit}, 0, 'join succeeds', $r->{out} . $r->{err} );
+    my @ledger = AAPP::Doc::Plan->plan_read('.plans/current/P10-group.md')->section_lines('Amendments Ledger');
+    my ($line) = grep { index( $_, 'new member P-1' ) >= 0 } @ledger;
+    my $n       = ( AAPP::Doc::Plan::request_parse( $line // '' ) // {} )->{n} // 0;
+    my $payload = AAPP::Tests::read_text($kept);
+    $self->true_or_die( $n > 0, 'the join wrote its R-line', join( "\n", @ledger ) );
+    $self->true_or_die( AAPP::Tests::json_holds( $payload, qq{"r_num": "R$n"} ),           'post-refine names the R-line', $payload );
+    $self->true_or_die( AAPP::Tests::json_holds( $payload, '"why": "for the payload"' ), 'and its why',                  $payload );
+    $self->true_or_die( AAPP::Tests::json_holds( $payload, '"kind": "group"' ),          'kind group',                   $payload );
     return 1;
 }
 

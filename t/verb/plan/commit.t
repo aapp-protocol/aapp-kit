@@ -212,6 +212,99 @@ sub test_commit_owner_check_across_worktrees
 
     my $wt = $self->in_dir( '.workspace/P1', sub { return $self->verb_call( 'plan', 'commit', 'P-1', 'tick from worktree' ); } );
     $self->eq_or_die( $wt->{exit}, 0, 'plan worktree commits tick: ' . $wt->{err} );
+
+    my $gf = AAPP::Tests::plan_write( $self, 'P2-grp.md', { title => '# 🧩 Group Plan P-2: Grp', id => 'P-2', status => '⚡ In Development', members => 'P-3', body => "## 📦 6. Change Log & Refinement History\n" } );
+    my $mf = seed_plan( $self, 'P3-mem.md', id => 'P-3', status => '🟣 Under Review', group => 'P-2' );
+    edited($gf);
+    my $grp_fail = $self->verb_call( 'plan', 'commit', 'P-2', 'note on group' );
+    $self->true_or_die( $grp_fail->{exit} != 0, 'unbound checkout refused for ⚡ group plan' );
+    AAPP::Tests::plan_change( $mf, sub { return $_[0]->replace_line( 'Demo text.', 'Demo text, refined.' ); } );
+    my $mem_ok = $self->verb_call( 'plan', 'commit', 'P-3', 'refine unstarted member' );
+    $self->eq_or_die( $mem_ok->{exit}, 0, 'unbound checkout refines unstarted member: ' . $mem_ok->{err} );
+    return 1;
+}
+
+# Usage     : my $text = checklist($self)
+# Purpose   : The kit's refine checklist.
+# Returns   : The text.
+sub checklist { my ($self) = @_; return AAPP::Tests::read_text("$self->{kit}/templates/checklists/refine-checklist.md"); }
+
+# Usage     : my $text = scratch()
+# Purpose   : P-1's scratch file.
+# Returns   : Its text; undef when it is missing.
+sub scratch { return AAPP::Tests::scratch_read('P-1'); }
+
+# Usage     : notes()
+# Purpose   : P-1's scratch file holding an agent's notes.
+# Returns   : 1
+sub notes
+{
+    my $f = AAPP::Tests::scratch_file('P-1');
+    File::Path::make_path( File::Basename::dirname($f) );
+    AAPP::Tests::write_text( $f, "# notes\n" );
+    return 1;
+}
+
+sub test_refine_round_keeps_checklist
+{
+    my ($self) = @_;
+    my $pf = seed_plan( $self, 'P1-demo.md' );
+    notes();
+    AAPP::Tests::plan_change( $pf, sub { return $_[0]->replace_line( 'Demo text.', 'Demo text, refined.' ); } );
+    my $r = $self->verb_call( 'plan', 'commit', 'P-1', 'refine blueprint' );
+    $self->eq_or_die( $r->{exit}, 0, 'commits: ' . $r->{err} );
+    $self->eq_or_die( scratch() // '', "# notes\n", 'a design section changed: the notes kept' );
+    return 1;
+}
+
+sub test_change_log_commit_keeps_checklist
+{
+    my ($self) = @_;
+    my $pf = seed_plan( $self, 'P1-demo.md' );
+    notes();
+    edited($pf);
+    my $r = $self->verb_call( 'plan', 'commit', 'P-1', 'change log only' );
+    $self->eq_or_die( $r->{exit}, 0, 'commits: ' . $r->{err} );
+    $self->eq_or_die( scratch() // '', "# notes\n", 'a Change Log line is no round: the scratch file kept' );
+    return 1;
+}
+
+sub test_missing_checklist_written
+{
+    my ($self) = @_;
+    my $pf = seed_plan( $self, 'P1-demo.md' );
+    unlink( AAPP::Tests::scratch_file('P-1') );
+    edited($pf);
+    my $r = $self->verb_call( 'plan', 'commit', 'P-1', 'change log only' );
+    $self->eq_or_die( $r->{exit}, 0, 'commits: ' . $r->{err} );
+    $self->eq_or_die( scratch() // '', checklist($self), 'a missing checklist written, round or not' );
+    return 1;
+}
+
+sub test_commit_in_development_keeps_scratch
+{
+    my ($self) = @_;
+    my $pf = seed_plan( $self, 'P1-dev.md', status => '⚡ In Development' );
+    my ( undef, $gd ) = AAPP::Git::git_dir( { dir => '.' } );
+    AAPP::Tests::write_text( "$gd/aapp_active_plan", "P-1\n" );
+    unlink( AAPP::Tests::scratch_file('P-1') );
+    AAPP::Tests::plan_change( $pf, sub { return $_[0]->replace_line( '- [ ] Task 1: demo', '- [x] Task 1: demo' ); } );
+    my $r = $self->verb_call( 'plan', 'commit', 'P-1', 'tick' );
+    $self->eq_or_die( $r->{exit}, 0, 'commits: ' . $r->{err} );
+    $self->true_or_die( !defined scratch(), 'a plan in development gets no checklist' );
+    return 1;
+}
+
+sub test_plan_commit_records_hash
+{
+    my ($self) = @_;
+    my $pf = seed_plan( $self, 'P1-demo.md' );
+    AAPP::Doc::record_text($pf);
+    AAPP::Tests::plan_hand_edit( $pf, AAPP::Tests::plan_text($pf) =~ s/Demo text\./Demo text, by hand./r );
+    $self->eq_or_die( join( ' ', AAPP::Doc::write_check('.plans') ), 'current/P1-demo.md', 'the hand edit is a write outside save' );
+    my $r = $self->verb_call( 'plan', 'commit', 'P-1', 'blueprint by hand' );
+    $self->eq_or_die( $r->{exit}, 0, 'aapp plan commit commits it: ' . $r->{err} );
+    $self->eq_or_die( join( ' ', AAPP::Doc::write_check('.plans') ), '', 'the committed text is recorded: no stray write left' );
     return 1;
 }
 

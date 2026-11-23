@@ -7,19 +7,21 @@ use 5.026;
 
 use File::Basename ();
 use File::Path     ();
-use AAPP::CommitEngine   ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR PLAN_SLUG_MAX);
 use AAPP::HookDispatcher ();
 use AAPP::Issue          ();
-use AAPP::JSON           ();
 use AAPP::Logger         ();
 use AAPP::Paths          ();
 use AAPP::Plan           ();
 use AAPP::State          ();
 use AAPP::Text           ();
+use AAPP::Runner::Plan::Start ();
 
 # How many pickup notes or issues a bare draft offers.
 our $OFFER_MAX = 10;
+
+# The refine checklist a draft writes into the plan's scratch file, in the kit's template home.
+our $CHECKLIST = 'checklists/refine-checklist.md';
 
 # Usage     : AAPP::Runner::Plan::Draft->run([$slug], [group [<id>] | issue <num>])
 # Purpose   : 'aapp plan draft': claims the next Plan ID and scaffolds .plans/current/P<n>-<slug>.md from
@@ -29,11 +31,12 @@ our $OFFER_MAX = 10;
 sub run
 {
     my ( $class, $raw, @rest ) = @_;
-    my %d = ( tpl => 'plan-template.md', title => '', text => '', slug => '', issue => '', group => '', gfile => undef, source => 'named' );
+    my %d = ( tpl => 'documents/plan-template.md', title => '', text => '', slug => '', issue => '', group => '', gfile => undef, source => 'named',
+        args => [ ( defined $raw && $raw ne '' ? $raw : () ), @rest ] );
     my $kind = $rest[0] // '';
     if ( $kind eq 'group' ) {
         if ( !defined $rest[1] || $rest[1] eq '' ) {
-            $d{tpl} = 'group-template.md';
+            $d{tpl} = 'documents/group-template.md';
         } else {
             $d{gfile} = AAPP::Plan::group_file( $rest[1], 'Draft Refusal' );
             if ( !defined $d{gfile} ) {
@@ -211,11 +214,17 @@ sub _ask
 
 # Usage     : my $rc = scaffold($plans, \%d)
 # Purpose   : Allocates the ID (offline when the plan-id provider cannot answer), renders the plan, links
-#             its issue or group, commits, and tells the provider and the post-draft observers.
+#             its issue or group, and commits through the refine hooks (kind draft); a refused hook puts
+#             back what the draft wrote.
 # Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
 sub scaffold
 {
     my ( $plans, $d ) = @_;
+    my $checklist = AAPP::Runner::Plan::Start::template_text($CHECKLIST);
+    if ( !defined $checklist ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Draft Refusal] The refine checklist ($CHECKLIST) cannot be read; nothing was drafted." );
+        return RETURN_FAIL;
+    }
     my $root    = AAPP::Paths::resolve()->{root};
     my $pmode   = 'off';
     my $offline = 0;
@@ -251,13 +260,24 @@ sub scaffold
         AAPP::Logger::print_msg( 'NOTICE', "📡 [Draft] The plan-id provider is unreachable: $pid is a temporary id, drafted in .offline/current/; 'aapp offline sync' publishes it." );
     }
     my $num = $pid =~ s/^P-//r;
-    my $tpl = AAPP::Plan::template_path( $d->{tpl} );
+    my $tpl = AAPP::Paths::template_path( $d->{tpl} );
     if ( !defined $tpl ) {
         return RETURN_FAIL;
     }
     my $slug  = $d->{slug};
     my $rel   = "current/P$num-$slug.md";
     my $file  = "$dir/$rel";
+    my %edit  = ( kind => 'draft', sub => 'draft', pid => $pid, args => $d->{args} );
+    my @paths = ($rel);
+    push @paths, AAPP::State::ledger_commit_paths('issues') if $d->{issue} ne '';
+    push @paths, 'current/' . File::Basename::basename( $d->{gfile} ) if $d->{group} ne '';
+    my %snap;
+    if ( !$offline ) {
+        if ( AAPP::Plan::edit_event( 'pre-refine', \%edit ) != RETURN_OK ) {
+            return RETURN_FAIL;
+        }
+        %snap = map { ( $_ => $_ eq $rel ? undef : AAPP::Plan::snapshot("$plans/$_") ) } @paths;
+    }
     my $today = AAPP::Plan::today();
     my $title = $d->{title} ne '' ? $d->{title} : join( ' ', map { ucfirst( lc($_) ) } split( /-/, $slug ) );
     File::Path::make_path( "$dir/current", { error => \my $err } );
@@ -288,22 +308,29 @@ sub scaffold
         AAPP::Plan::say_line( "   Plan ID: $pid (temporary)", '   Status : 🟣 Under Review (staged offline)' );
         return RETURN_OK;
     }
-    my @paths = ($rel);
-    push @paths, AAPP::State::ledger_commit_paths('issues') if $d->{issue} ne '';
-    push @paths, 'current/' . File::Basename::basename( $d->{gfile} ) if $d->{group} ne '';
-    if ( AAPP::CommitEngine::plans_commit( subject( $num, $slug ), @paths ) != RETURN_OK ) {
-        return RETURN_ERROR;
+    @edit{qw(r_num why)} = ( $d->{r_num}, $d->{why} );
+    my $scratch = AAPP::Paths::scratch_path($pid);
+    if ( defined $scratch ) {
+        AAPP::Runner::Plan::Start::scratch_write( $scratch, $checklist );
+    }
+    if ( !defined $scratch || !-f $scratch ) {
+        AAPP::Plan::rollback_files( $plans, \%snap );
+        AAPP::Logger::print_msg( 'ERROR', "[Draft Refusal] The refine checklist cannot be written into the scratch file of $pid; nothing was drafted." );
+        return RETURN_FAIL;
+    }
+    my ($crc) = AAPP::Plan::edit_commit( subject( $num, $slug ), \%edit, @paths );
+    if ( $crc != RETURN_OK ) {
+        AAPP::Plan::rollback_files( $plans, \%snap );
+        unlink($scratch);
+        return RETURN_FAIL;
     }
     AAPP::Issue::issue_send_refine( $d->{issue} ) if $d->{issue} ne '';
-    AAPP::Plan::hook( 'post-draft', AAPP::Plan::hook_data( command => '"plan"', event => '"draft"', plan_id => AAPP::JSON::json_str($pid),
-        slug => AAPP::JSON::json_str($slug), plan_file => AAPP::JSON::json_str($rel), group => AAPP::JSON::json_str( $d->{group} ne '' ? $d->{group} : 'none' ),
-        r_num => AAPP::JSON::json_str( defined $d->{r_num} ? "R$d->{r_num}" : '' ), why => AAPP::JSON::json_str( defined $d->{r_num} ? $d->{why} : '' ) ) );
     my ( undef, $cl ) = AAPP::State::plan_changelog_decl($file);
     AAPP::Logger::log_event( 'draft', 'draft', {
         id             => $pid,
         slug           => $slug,
         title          => $title,
-        kind           => $d->{tpl} eq 'group-template.md' ? 'group' : 'plan',
+        kind           => $d->{tpl} eq 'documents/group-template.md' ? 'group' : 'plan',
         group          => $d->{group},
         source         => $d->{source},
         issue_id       => $d->{issue} ne '' ? "#$d->{issue}" : '',

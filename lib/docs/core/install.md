@@ -10,7 +10,7 @@ Run: `aapp test install`
 - `t/core/install.t::test_claude_settings_merged` -> `init` writes the guard into `.claude/settings.json`, merging into existing settings without duplicates
 - `t/core/install.t::test_hooks_path_interop` -> an unset or kit `core.hooksPath` is set quietly; a foreign hooks path or an executable `.git/hooks/pre-commit` is left alone with the wiring line printed; a custom hook with that line enforces the blast radius
 - `t/core/install.t::test_init_collisions_and_restore` -> a project's own `templates/` is kept, a plain `.plans/` folder is refused, and a clone with remote kit branches mounts them
-- `t/core/install.t::test_install_creates_and_consumes` -> `aapp install` creates `~/.local/bin` and the share directory, keeps the template library link, and removes the installer clone
+- `t/core/install.t::test_install_creates_and_consumes` -> `aapp install` creates `~/.local/bin` and the share directory, keeps the template library link, copies the templates' subfolders (`documents/`, `seeds/`), and removes the installer clone, signed as a kit by `templates/seeds/AGENTS.md`
 - `t/core/install.t::test_install_keeps_folders_it_must_not_consume` -> `install` refuses `--keep` and keeps an installer folder holding extra files, uncommitted changes or a linked worktree
 - `t/core/install.t::test_installed_kit_runs_from_path` -> the installed kit holds `lib/` and no tests (`tests/`, `t/`), `aapp init` runs from the path, and a bin directory already on the path is reported, not edited
 - `t/core/install.t::test_install_fresh_bin_advises_relogin` -> a freshly created bin directory gets advice to log in again, and no rc file is edited
@@ -24,6 +24,7 @@ Run: `aapp test install`
 - `t/core/install.t::test_install_after_develop` -> `install` after `develop` replaces the links with copies and deletes no source
 - `t/core/install.t::test_uninstall_cleans_dangling_links` -> `uninstall` removes links left dangling by a deleted clone
 - `t/core/install.t::test_claude_settings_decoupled` -> `.claude/settings.json` links to `.agents/claude/settings.json`, and `.claude/` is ignored on the code branch
+- `t/core/install.t::test_init_writes_no_scratch_ignore` -> `aapp init` writes no `scratch/` line into `.plans/.gitignore`, new or on a rerun: `pickup/*` keeps the scratch files (`.plans/pickup/scratch/`) out of git
 - `t/core/install.t::test_skills_installed_and_bridged` -> the kit's skills are installed in `.agents/skills/` and linked from `.claude/skills/`; a user's own skills and local settings are kept; stale files go on resync
 - `t/core/install.t::test_skill_frontmatter` -> every kit skill has its name, description and invocation flag; retired skills are gone; fork and inline contexts are as specified; `aapp-fix` names its verbs
 - `t/core/install.t::test_init_issue_ledgers` -> `init` provides the issue archive and keeps a custom `ISSUES.md` with a notice

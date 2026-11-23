@@ -249,6 +249,29 @@ sub test_check_refuses_wrong_token_and_changed_state
     return 1;
 }
 
+sub test_check_compares_content
+{
+    my ($self) = @_;
+    my ( $list, $file ) = place( $self, 'content' );
+    my $at_lock = AAPP::LockBroker::file_hash($file);
+    my ( undef, $token ) = AAPP::LockBroker::lock( $list, $file, 0 );
+    my $line = AAPP::LockBroker::line_of( $list, AAPP::LockBroker::identity($file) );
+    $self->eq_or_die( $line->{start}, $at_lock, 'the line holds the start hash from lock' );
+    $self->eq_or_die( $line->{hash},  $at_lock, 'and the last-write hash' );
+    AAPP::Tests::write_text( $file, "tex2\n" );
+    $self->eq_or_die( AAPP::LockBroker::stamp( $list, $file, $token ), 1, 'the holder stamps its write' );
+    $line = AAPP::LockBroker::line_of( $list, AAPP::LockBroker::identity($file) );
+    $self->eq_or_die( $line->{start}, $at_lock, 'the start hash stays as it was at lock' );
+    my ( $size, $mtime ) = ( -s $file, ( Time::HiRes::stat($file) )[9] );
+    AAPP::Tests::write_text( $file, "tex3\n" );
+    Time::HiRes::utime( $mtime, $mtime, $file );
+    $self->eq_or_die( -s $file, $size, 'the same size' );
+    my ( $ok, $why ) = AAPP::LockBroker::check( $list, $file, $token );
+    $self->eq_or_die( $ok, 0, 'other content with the same size and mtime fails' );
+    $self->true_or_die( index( $why // '', 'changed outside its lock' ) >= 0, 'saying so', $why );
+    return 1;
+}
+
 sub test_release_by_identity_after_removal
 {
     my ($self) = @_;
