@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- verify and update docs/recipes/plugins-and-hooks/*.md against Perl HookDispatcher and plugin protocol (`P-202`)
 - verify and update getting-started and integrations recipes against Perl install, init, and hook setup (`P-201`)
 - verify and update docs/concepts/*.md and docs/guides/01-troubleshooting.md against verified reference docs and Perl code (`P-200`)
 - verify and update docs/reference/14-agent-skills-and-slash-commands.md against .agents/skills/ and Perl CLI (`P-199`)

@@ -1,6 +1,6 @@
 ---
 title: "Authoring Custom Action Plugins (`aapp <command>`)"
-description: "How to build custom CLI commands that extend AAPP, tap into kit internal helpers, and enforce project-specific automation."
+description: "How to build custom CLI commands that extend AAPP, query aapp CLI outputs, and enforce project-specific automation."
 category: "plugins-and-hooks"
 difficulty: "advanced"
 tags: [plugins, action-plugins, cli, extensibility, automation]
@@ -9,7 +9,7 @@ tags: [plugins, action-plugins, cli, extensibility, automation]
 # 🍳 Recipe: Authoring Custom Action Plugins (`aapp <command>`)
 
 ## 🎯 Goal
-Extend the `aapp` CLI with your own subcommands (e.g., `aapp release-check`, `aapp lint-plans`, `aapp deploy`) without modifying kit source code, while directly tapping into AAPP's pure internal functions (`$AAPP_LIB/aapp-lib.sh`).
+Extend the `aapp` CLI with your own subcommands (e.g., `aapp release-check`, `aapp lint-plans`, `aapp deploy`) without modifying kit source code, driving `aapp` CLI commands and `AAPP_REPO_ROOT` directly.
 
 ## 📋 Prerequisites
 - A repository initialized with AAPP.
