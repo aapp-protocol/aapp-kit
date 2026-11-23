@@ -1,8 +1,8 @@
-# 🗺️ Plan P-215: Review Rfc Scratch Dir
+# 🗺️ Plan P-215: Move Review RFCs to Scratch Subfolder
 * **Created:** 2026-11-23 | **Last Refined:** 2026-11-23
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue / Milestone:** none
 * **Plan ID:** P-215
-* **Changelog:** Changed: Review Rfc Scratch Dir
+* **Changelog:** Changed: Store review RFCs under `.plans/pickup/scratch/reviews/` and remove plan-bound RFCs on `done`
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -14,65 +14,82 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+`aapp review draft` currently writes both plan-bound RFCs (`p<n>-<slug>-rfc.md`) and topic RFCs (`<slug>-rfc.md`) directly into `.plans/pickup/`, where they accumulate indefinitely alongside pickup inputs and `doc-hashes/`.
+
+This plan moves all review RFCs into a dedicated subfolder under `.plans/pickup/scratch/` (declared via a single constant) so that:
+1. `.plans/pickup/` stays dedicated to pickup inputs and `doc-hashes/`.
+2. `.plans/pickup/scratch/` keeps `<plan-id>.md` scratchpads clean at the top level while isolating review RFCs in one subfolder.
+3. Plan-bound RFCs (`p<n>-<slug>-rfc.md`) are automatically removed when `aapp plan done` archives the plan, while unattached topic RFCs (`<slug>-rfc.md`) remain for manual cleanup.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 1. Single Path Constant & Helper
+- **`lib/AAPP/Constants.pm`:** Declare `REVIEW_RFC_DIR => 'pickup/scratch/reviews'` (exported in `@DEFAULTS` / `@EXPORT_OK` alongside existing folder constants). Any future path change touches this single constant.
+- **`lib/AAPP/Paths.pm`:** Add `review_rfc_dir([$plans_dir])` (analogous to `scratch_path($plan_id, [$plans_dir])`), resolving `$plans //= resolve()->{plans_dir}` and returning `"$plans/" . REVIEW_RFC_DIR` (or `undef` without a plans worktree).
+
+### 2. Review RFC Writer (`lib/AAPP/Runner/Review/Draft.pm`)
+- Remove the module-local `$PICKUP_DIR = 'pickup'` constant.
+- Resolve the target directory via `AAPP::Paths::review_rfc_dir($plans)` in `_write_rfc`, creating it with `File::Path::make_path` as needed.
+- Output filenames remain unchanged:
+  - Plan in design (`🟣 Under Review` or `📝 Refining`): `p<n>-<slug>-rfc.md`
+  - Topic with no plan yet: `<slug>-rfc.md`
+
+### 3. Lifecycle Cleanup (`lib/AAPP/Runner/Plan/Done.pm`)
+- When `aapp plan done` unlinks `AAPP::Paths::scratch_path($pid)` after the archive commit succeeds, also unlink any matching plan RFC files in `AAPP::Paths::review_rfc_dir()` matching `p<num>-*-rfc.md` (where `<num>` is the plan's integer number).
+- Topic RFCs (`<slug>-rfc.md` without a `p<n>-` prefix) are untouched and remain for manual cleanup.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
-- **Fallback Inventory**: `None (Clean Break)`
-  *If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden.*
+- **Compatibility Mode**: `Clean Break` (Default)
+- **Fallback Inventory**: `None (Clean Break)` — `aapp review draft` writes only to the new subfolder; pre-existing RFC files in `.plans/pickup/` are left in place as existing local files.
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Path Constant & Helper
+- [ ] Task 1.1: Add `REVIEW_RFC_DIR` constant to `lib/AAPP/Constants.pm` and export it.
+- [ ] Task 1.2: Add `review_rfc_dir([$plans_dir])` to `lib/AAPP/Paths.pm` and document it in `lib/docs/core/paths.md` (`t/core/paths.t::test_review_rfc_dir`).
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: Review Draft & Done Cleanup
+- [ ] Task 2.1: Update `lib/AAPP/Runner/Review/Draft.pm` to use `AAPP::Paths::review_rfc_dir` instead of `$PICKUP_DIR`.
+- [ ] Task 2.2: Update `lib/AAPP/Runner/Plan/Done.pm` to unlink matching `p<num>-*-rfc.md` files in `review_rfc_dir` when cleaning up the plan's scratch file.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 3.1: Update `lib/docs/verbs/review.md`, `lib/docs/verbs/plan.md`, `t/verb/review.t`, `t/verb/plan/done.t` (`test_done_removes_plan_rfc`), and `t/core/paths.t`; run `aapp test verb review`, `aapp test verb plan`, and `aapp test core paths`.
+- [ ] Task 3.2: Update `.agents/CODEMAP.md` §6 to document `review_rfc_dir` and `REVIEW_RFC_DIR`.
+- [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
-> **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
->
-> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/Constants.pm` -> Declare and export `REVIEW_RFC_DIR`.
+- [ ] `lib/AAPP/Paths.pm` -> Add `review_rfc_dir([$plans_dir])` helper.
+- [ ] `lib/AAPP/Runner/Review/Draft.pm` -> Write RFCs into `AAPP::Paths::review_rfc_dir`.
+- [ ] `lib/AAPP/Runner/Plan/Done.pm` -> Unlink matching `p<num>-*-rfc.md` files on `done`.
+- [ ] `lib/docs/core/paths.md` -> Document `review_rfc_dir` contract and `t/core/paths.t::test_review_rfc_dir`.
+- [ ] `lib/docs/verbs/review.md` -> Update RFC path in `review draft` contract.
+- [ ] `lib/docs/verbs/plan.md` -> Document plan RFC removal on `done`.
+- [ ] `t/core/paths.t` -> Add `test_review_rfc_dir`.
+- [ ] `t/verb/review.t` -> Update expected RFC paths to `pickup/scratch/reviews/`.
+- [ ] `t/verb/plan/done.t` -> Verify `done` removes `p<num>-*-rfc.md` while keeping topic RFCs.
+- [ ] `.agents/CODEMAP.md` -> Document `REVIEW_RFC_DIR` and `review_rfc_dir` in §6.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/Runner/Pickup/Draft.pm` -> Pickup detail files copied during `aapp pickup draft` stay in `pickup/`.
+- [ ] `.githooks/*` -> Self-protected; never listed in Target Files.
+- [ ] `.agents/skills/aapp-*` -> Self-protected; update skill prose separately if needed.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [ ] **Question 1:** Should `aapp plan abort` (`lib/AAPP/Runner/Plan/Abort.pm`) also unlink `p<num>-*-rfc.md` alongside `scratch/<plan-id>.md`, or only `done`?
+* [ ] **Question 2:** Confirm the subfolder name: `pickup/scratch/reviews` (default above) vs. `pickup/scratch/rfc`.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
-*Tracks how the plan evolved across sessions.*
-* **2026-11-23:** Plan initialized from `pickup.md`.
-* **2026-11-23:** Refined blast radius and locked module boundaries.
-
+* **2026-11-23:** Plan scaffolded and initial blueprint authored.
