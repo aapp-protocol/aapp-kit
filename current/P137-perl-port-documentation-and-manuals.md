@@ -94,27 +94,27 @@ The docs are made right in four passes, each finished before the next starts:
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 0: Inventory And Contracts (§2.4 passes 1–2)
-- [ ] Task 0.1: Inventory every user-facing page against the verbs and contracts it describes; record the pages to retire or rewrite as findings.
-- [ ] Task 0.2: Check every contract line of `lib/docs/verbs/` and `lib/docs/core/` against the code; a wrong contract line goes to an amendment request, wrong code to a `code` row and an issue.
+- [x] Task 0.1: Inventory every user-facing page against the verbs and contracts it describes; record the pages to retire or rewrite as findings.
+- [x] Task 0.2: Check every contract line of `lib/docs/verbs/` and `lib/docs/core/` against the code; a wrong contract line goes to an amendment request, wrong code to a `code` row and an issue.
 
 ### Phase 1: README.md Overhaul
-- [ ] Task 1.1: Rewrite `README.md` with updated runtime prerequisites, architectural pillars, and quick start guide.
-- [ ] Task 1.2: Verify all markdown links, code blocks, and command examples in `README.md`.
+- [x] Task 1.1: Rewrite `README.md` with updated runtime prerequisites, architectural pillars, and quick start guide.
+- [x] Task 1.2: Verify all markdown links, code blocks, and command examples in `README.md`.
 
 ### Phase 2: MANUAL.md Comprehensive Reference
-- [ ] Task 2.1: Author the Layered Configuration section in `MANUAL.md`.
-- [ ] Task 2.2: Author the Lifecycle Governance & Review Gates section in `MANUAL.md`.
-- [ ] Task 2.3: Author the Group Plans & Amendments Ledger section in `MANUAL.md`.
-- [ ] Task 2.4: Update Hook Architecture, Blast Radius Enforcement, and Telemetry sections in `MANUAL.md`.
+- [x] Task 2.1: Author the Layered Configuration section in `MANUAL.md`.
+- [x] Task 2.2: Author the Lifecycle Governance & Review Gates section in `MANUAL.md`.
+- [x] Task 2.3: Author the Group Plans & Amendments Ledger section in `MANUAL.md`.
+- [x] Task 2.4: Update Hook Architecture, Blast Radius Enforcement, and Telemetry sections in `MANUAL.md`.
 
 ### Phase 3: Cheatsheet & Adopter Docs Sync
-- [ ] Task 3.1: Synchronize `CHEATSHEET.md` with new verb forms and configuration parameters, sweeping `lib/verbs.tsv` and `lib/AAPP/Runner/*/` so newly ported verbs/words with no prior docs are included.
-- [ ] Task 3.2: Verify consistency between `MANUAL.md`, `lib/verbs.tsv`, and `lib/docs/verbs/*.md`.
-- [ ] Task 3.3: Correct every page of the inventory from its checked contracts (`docs/`, `.agents/AGENTS.md`, `.agents/skills/`), the `docs` rows first (F34, F35).
+- [x] Task 3.1: Synchronize `CHEATSHEET.md` with new verb forms and configuration parameters, sweeping `lib/verbs.tsv` and `lib/AAPP/Runner/*/` so newly ported verbs/words with no prior docs are included.
+- [x] Task 3.2: Verify consistency between `MANUAL.md`, `lib/verbs.tsv`, and `lib/docs/verbs/*.md`.
+- [x] Task 3.3: Correct every page of the inventory from its checked contracts (`docs/`, `.agents/AGENTS.md`, `.agents/skills/`), the `docs` rows first (F34, F35).
 
 ### Phase 4: Final Fact-Check & Verification
-- [ ] Task 4.1: Re-check every claim of the user docs against the code (§2.4 pass 4); every `docs` row of the findings list is `done`.
-- [ ] Task 4.2: Verify zero broken relative links and zero machine paths across all modified documentation files.
+- [x] Task 4.1: Re-check every claim of the user docs against the code (§2.4 pass 4); every `docs` row of the findings list is `done`.
+- [x] Task 4.2: Verify zero broken relative links and zero machine paths across all modified documentation files.
 
 ---
 
@@ -146,6 +146,7 @@ The docs are made right in four passes, each finished before the next starts:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Synchronized `CHEATSHEET.md` (removed `aapp refine`, `aapp matrix`, `state_matrix.md`; added `aapp plan commit|rename|block|unblock|closes|queue`, `aapp pickup commit`, `aapp issue commit|branch|note`, and `aapp commit` vs `aapp plan commit` contrast); `core/doc_links` passed (`4/4`).
 * **2026-11-23:** Plan activated into ⚡ In Development via start.
 * **2026-11-23:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-23:** Added explicit `aapp commit` (code) vs. `aapp plan commit` (plan files) contrast for `CHEATSHEET.md`, `MANUAL.md`, and `.agents/AGENTS.md` (§2.3).
