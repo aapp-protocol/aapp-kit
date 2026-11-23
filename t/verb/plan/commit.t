@@ -212,6 +212,15 @@ sub test_commit_owner_check_across_worktrees
 
     my $wt = $self->in_dir( '.workspace/P1', sub { return $self->verb_call( 'plan', 'commit', 'P-1', 'tick from worktree' ); } );
     $self->eq_or_die( $wt->{exit}, 0, 'plan worktree commits tick: ' . $wt->{err} );
+
+    my $gf = AAPP::Tests::plan_write( $self, 'P2-grp.md', { title => '# 🧩 Group Plan P-2: Grp', id => 'P-2', status => '⚡ In Development', members => 'P-3', body => "## 📦 6. Change Log & Refinement History\n" } );
+    my $mf = seed_plan( $self, 'P3-mem.md', id => 'P-3', status => '🟣 Under Review', group => 'P-2' );
+    edited($gf);
+    my $grp_fail = $self->verb_call( 'plan', 'commit', 'P-2', 'note on group' );
+    $self->true_or_die( $grp_fail->{exit} != 0, 'unbound checkout refused for ⚡ group plan' );
+    AAPP::Tests::plan_change( $mf, sub { return $_[0]->replace_line( 'Demo text.', 'Demo text, refined.' ); } );
+    my $mem_ok = $self->verb_call( 'plan', 'commit', 'P-3', 'refine unstarted member' );
+    $self->eq_or_die( $mem_ok->{exit}, 0, 'unbound checkout refines unstarted member: ' . $mem_ok->{err} );
     return 1;
 }
 

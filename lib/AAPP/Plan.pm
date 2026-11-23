@@ -1706,9 +1706,10 @@ sub archive_ledger_swap
 # ------------------------------------------------------------------------------
 
 # Usage     : my $rc = owner_check($plan_file, 'P-12')
-# Purpose   : A plan in development, and every plan of a group in development, is changed only from its
+# Purpose   : A plan in development, or a group plan in development, is changed only from its
 #             owning checkout: its recorded worktree, else the checkout whose buffer holds it; for a
-#             group, a checkout bound to one of its plans.
+#             group plan, a checkout bound to the group or one of its members. Unstarted members
+#             of an in-development group may be refined from any checkout.
 # Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line saying what to do instead.
 sub owner_check
 {
@@ -1736,7 +1737,7 @@ sub owner_check
             }
             $owner = "the checkout whose active plan is $pid";
         }
-    } elsif ( defined $gf && ( AAPP::Config::plan_status_slug($gf) // '' ) eq 'in-development' ) {
+    } elsif ( defined $gf && same_file( $gf, $pf ) && ( AAPP::Config::plan_status_slug($gf) // '' ) eq 'in-development' ) {
         if ( $bound ne '' && ( $bound eq $grp || grep { $_ eq $bound } AAPP::State::group_members($gf) ) ) {
             return RETURN_OK;
         }

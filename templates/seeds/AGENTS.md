@@ -102,10 +102,10 @@ If a write is refused, **do not work around it** — not with a shell heredoc, n
 
 ### 🔒 Frozen Plan Immutability & Design-Lock Contract
 Once a blueprint is frozen (`🔷 Ready for Execution`), its **design** is locked while its **execution progress** remains writable:
-- **Locked Regions**: `## 2. Technical Blueprint` and `## 4. Blast Radius & System Boundaries`. Attempting to modify these sections while a plan is frozen is strictly blocked by `pre-commit`.
-- **Permitted Regions**: Task checkboxes in `## 3.` (`- [ ]` → `- [x]`), `## 5. Open Questions`, and `## 6. Change Log` remain freely editable to record execution progress and verification history.
+- **Locked Regions**: Everything outside the permitted regions below (`Header`, `## 1.`, `## 2.`, `## 3.` task prose, `## 4.`, `## 5.`). Attempting to modify these while frozen or in development is blocked by `aapp plan commit` and `pre-commit`.
+- **Permitted Regions**: Checkbox ticks (`- [ ]` → `- [x]`) and lines appended to `## 6. Change Log` remain freely editable to record execution progress and verification history.
 - **Unfreezing**: To modify a frozen blueprint or blast radius, the plan must be explicitly unfrozen first by reverting status to `📝 Refining` (with §2 and §4 untouched in that unfreeze commit).
-- **Never amend a plan in development from another checkout**: a plan in development, and every plan of a group in development, started or not, is amended only by the session working it, in its own checkout. If you see something it should change, do not change it: tell the developer, who instructs that session, or log an issue (`aapp issue log`) or add a pickup line. `aapp plan commit` refuses such an edit, and two sessions sharing one checkout are on their honour.
+- **Never amend a plan in development from another checkout**: a plan in development, or an in-development group plan itself, is amended only by the session working it, in its own checkout (unstarted members of a group in development may still be refined from any checkout). If you see something it should change, do not change it: tell the developer, who instructs that session, or log an issue (`aapp issue log`) or add a pickup line. `aapp plan commit` refuses such an edit, and two sessions sharing one checkout are on their honour.
 - **Plan & Amendment Hygiene**:
   - Re-read a plan's `* **Status:**` in the same turn before editing it. Never fold new work into a plan already `⚡ In Development` — write a separate plan instead (planning other plans may continue meanwhile).
   - Never tick a task (`- [x]`) that was not completed.
