@@ -5,7 +5,7 @@
 * **Changelog:** Changed: overhaul README.md, MANUAL.md and CHEATSHEET.md to document pure Perl 5.26+ runtime, noun-first CLI hierarchy, layered configuration, lifecycle governance, and group amendments
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Group:** P-187
 * **Commits:** none
@@ -130,6 +130,7 @@ The docs are made right in four passes, each finished before the next starts:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-23:** Added explicit `aapp commit` (code) vs. `aapp plan commit` (plan files) contrast for `CHEATSHEET.md`, `MANUAL.md`, and `.agents/AGENTS.md` (§2.3).
 * **2026-11-17:** Four passes (§2.4): inventory, contracts against code, user docs against contracts, final check against code; `docs/` and `.agents/` pages in the targets; findings F34, F35.
 * **2026-10-31:** `CHEATSHEET.md` documents `aapp status plans` and `aapp plan queue`, and drops `aapp matrix` and `state_matrix.md` (`perl-port-rfc.md` §3).
