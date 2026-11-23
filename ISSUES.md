@@ -4,7 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| #285 | `Medium` | `BUG` | 2026-11-23 | `lib/AAPP/Paths.pm`, `lib/AAPP/Runner/Init.pm` | a plan's scratch file lives in .plans/scratch/ (its own ignore line from init); it belongs in .plans/pickup/scratch/, which pickup/* already keeps out of git |  | 🟡 `Incubated` |  |
+| #285 | `Medium` | `BUG` | 2026-11-23 | `lib/AAPP/Paths.pm`, `lib/AAPP/Runner/Init.pm` | a plan's scratch file lives in .plans/scratch/ (its own ignore line from init); it belongs in .plans/pickup/scratch/, which pickup/* already keeps out of git | [P-209](current/P209-scratch-in-pickup.md) | 🔵 `Planned` |  |
 | #284 | `Medium` | `BUG` | 2026-11-23 | `lib/AAPP/Plan.pm`, `templates/seeds/AGENTS.md` | owner_check refuses refining an unstarted member (Under Review, Refining) of a group in development from any checkout not bound to the group; only the group plan and started members should be owner-only |  | 🟡 `Incubated` |  |
 | #283 | `Medium` | `GAP` | 2026-11-23 | `lib/AAPP/Hooks/PostRewrite.pm`, `lib/AAPP/Runner/Commit.pm` | after a refused post-rewrite record no verb re-records a plan's Commits; the old hint (set Commits by hand, aapp plan commit) is refused, as an in-development plan's header is locked |  | 🟡 `Incubated` |  |
 | #282 | `High` | `BUG` | 2026-11-23 | `lib/AAPP/Runner/Plan/Done.pm`, `lib/AAPP/Plan.pm` | group done merges the parent into the feature branch, releases buffers and writes Worktree before its tdd, commits, governance and preflight checks; a later refusal or gate veto leaves the merge |  | 🟡 `Incubated` |  |
