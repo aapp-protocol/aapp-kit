@@ -5,7 +5,7 @@
 * **Changelog:** Changed: verify and update docs/reference/01-lifecycle-state-machine.md and 07-issue-protocol.md against Perl plan and issue modules
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Group:** P-187
 * **Commits:** none
@@ -69,4 +69,5 @@ Wave 2 member of `P-187`. Deep-verifies and updates `docs/reference/01-lifecycle
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-22:** Plan drafted as Wave 2 member of `P-187`.
