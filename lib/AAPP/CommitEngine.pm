@@ -14,15 +14,18 @@ use AAPP::Git ();
 use AAPP::Git::Index ();
 
 
-# Usage     : my $rc = plans_commit('plan(refine): P-12 tick tasks', 'current/P12-x.md')
-# Purpose   : The one commit engine of the plans worktree: stages exactly the paths given, adds the
-#             attribution trailers the mode asks for, and commits those paths only, retrying while
-#             another process holds the index lock.
-# Returns   : RETURN_OK; RETURN_FAIL when refused (no paths, strict attribution without identity);
-#             RETURN_ERROR when git fails (its output printed).
+# Usage     : my $rc = plans_commit('plan(refine): P-12 tick tasks', [{ approved => 1 },] 'current/P12-x.md')
+# Purpose   : The one commit engine of the plans worktree: the plan files pass the gate first
+#             (AAPP::Plan::commit_leases: every change came through the kit, unless 'approved' by an
+#             approved channel), then it stages exactly the paths given, adds the attribution trailers
+#             the mode asks for, and commits those paths only, retrying while another process holds
+#             the index lock. The committed plan files' recorded hashes follow the commit.
+# Returns   : RETURN_OK; RETURN_FAIL when refused (no paths, the gate, strict attribution without
+#             identity); RETURN_ERROR when git fails (its output printed).
 sub plans_commit
 {
     my ( $subject, @paths ) = @_;
+    my $opt = ref( $paths[0] ) eq 'HASH' ? shift(@paths) : {};
     if ( !@paths ) {
         AAPP::Logger::print_msg( 'ERROR', 'plans_commit needs at least one path.' );
         AAPP::Logger::log_event( 'commits', 'plans', {
@@ -47,7 +50,7 @@ sub plans_commit
         return RETURN_ERROR;
     }
     require AAPP::Plan;
-    if ( AAPP::Plan::commit_leases( $plans, @paths ) != RETURN_OK ) {
+    if ( AAPP::Plan::commit_leases( $plans, $opt, @paths ) != RETURN_OK ) {
         AAPP::Logger::log_event( 'commits', 'plans', {
             status  => 'refused',
             subject => "$subject",
@@ -94,6 +97,8 @@ sub plans_commit
         my $output = $status == RETURN_OK ? '' : AAPP::Git::last_error() . "\n";
         if ( $status == RETURN_OK ) {
             AAPP::State::forget("$plans/$_") for @paths;
+            require AAPP::Doc;
+            AAPP::Doc::record_text("$plans/$_") for grep { AAPP::Plan::is_plan_path($_) && -f "$plans/$_" } @paths;
             AAPP::Plan::lease_release( map {"$plans/$_"} @paths );
             AAPP::Logger::log_event( 'commits', 'plans', {
                 status  => 'ok',

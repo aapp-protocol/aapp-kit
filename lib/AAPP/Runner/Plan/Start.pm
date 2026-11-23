@@ -25,7 +25,7 @@ sub run
 {
     my ( $class, $query, @args ) = @_;
     my $pf = AAPP::Plan::plan_file( $query, 'start' );
-    if ( !defined $pf ) {
+    if ( !defined $pf || AAPP::Plan::refuse_uncommitted( $pf, 'Start' ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
     if ( AAPP::State::is_group_plan($pf) ) {

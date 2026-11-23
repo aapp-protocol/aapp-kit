@@ -491,12 +491,60 @@ sub test_hand_edit_commit_waits_for_holder
     my $ready  = "$self->{scratch}/holder-ready-$$";
     my $holder = start_command( $self, "AAPP::Plan::lease('$LEASE_FILE') or die \"no lease\\n\"; open(my \$f, '>', '$ready'); close(\$f); sleep 2;", $ready );
     my $t0 = time();
-    my $r  = run_command( $self, "AAPP::CommitEngine::plans_commit('test: hand edit', 'current/P7-fixture.md') == RETURN_OK or die \"commit failed\\n\";" );
+    my $r  = run_command( $self, "AAPP::CommitEngine::plans_commit('test: hand edit', { approved => 1 }, 'current/P7-fixture.md') == RETURN_OK or die \"commit failed\\n\";" );
     my $took = time() - $t0;
     waitpid( $holder, 0 );
     $self->eq_or_die( $r->{exit}, 0, 'the hand edit is committed', $r->{all} );
     $self->true_or_die( index( $r->{all}, 'is held by PID' ) >= 0 && $took >= 1, 'once the holder let go', "${took}s: $r->{all}" );
     $self->true_or_die( index( $self->ok_cmd( 'git', '-C', '.plans', 'show', 'HEAD' )->{out}, '+- goal edited by hand' ) >= 0, 'as it was found' );
+    return 1;
+}
+
+# Usage     : my $head = plans_head($self)
+# Purpose   : The plans worktree's HEAD.
+# Returns   : The commit id.
+sub plans_head { my ($self) = @_; return $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out}; }
+
+sub test_kit_commit_refuses_hand_edit
+{
+    my ($self) = @_;
+    project($self);
+    AAPP::Tests::plan_hand_edit( $LEASE_FILE, $PLAN =~ s/- goal/- goal edited by hand/r );
+    my $head = plans_head($self);
+    my $r    = run_command( $self, set_field( 'Base', 'kit' ) . " AAPP::CommitEngine::plans_commit('test: kit', 'current/P7-fixture.md') == RETURN_OK or exit 4;" );
+    $self->true_or_die( $r->{exit} != 0, 'the kit commit is refused', $r->{all} );
+    $self->true_or_die( index( $r->{all}, "current/P7-fixture.md has uncommitted edits; commit them with 'aapp plan commit P-7" ) >= 0, 'naming the file and aapp plan commit', $r->{all} );
+    $self->eq_or_die( plans_head($self), $head, 'nothing committed' );
+    $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'diff', '--cached', '--name-only' )->{out}, '', 'nothing staged' );
+    return 1;
+}
+
+sub test_moved_plan_checked_at_origin
+{
+    my ($self) = @_;
+    project($self);
+    AAPP::Tests::plan_hand_edit( $LEASE_FILE, $PLAN =~ s/- goal/- goal edited by hand/r );
+    File::Path::make_path('.plans/done');
+    my $head = plans_head($self);
+    my $r    = run_command( $self,
+        "AAPP::Plan::plan_move('$LEASE_FILE', '.plans/done/P7-fixture.md') == RETURN_OK or exit 3; AAPP::CommitEngine::plans_commit('test: move', 'current/P7-fixture.md', 'done/P7-fixture.md') == RETURN_OK or exit 4;" );
+    $self->eq_or_die( $r->{exit}, 4, 'the move commit is refused', $r->{all} );
+    $self->true_or_die( index( $r->{all}, 'done/P7-fixture.md has uncommitted edits' ) >= 0, 'checked against its origin', $r->{all} );
+    $self->eq_or_die( plans_head($self), $head, 'nothing committed' );
+    return 1;
+}
+
+sub test_hand_edit_during_command_refused
+{
+    my ($self) = @_;
+    project($self);
+    my $head = plans_head($self);
+    my $swap = "my \@st = Time::HiRes::stat('$LEASE_FILE'); my \$t = do { local(\@ARGV, \$/) = '$LEASE_FILE'; <> }; \$t =~ s/\\* \\*\\*Base:\\*\\* kit/* **Base:** kiT/ or exit 5;"
+        . " open(my \$o, '>', '$LEASE_FILE') or exit 6; print {\$o} \$t; close(\$o); Time::HiRes::utime(\$st[8], \$st[9], '$LEASE_FILE');";
+    my $r = run_command( $self, "require Time::HiRes; " . set_field( 'Base', 'kit' ) . " $swap AAPP::CommitEngine::plans_commit('test: kit', 'current/P7-fixture.md') == RETURN_OK or exit 4;" );
+    $self->eq_or_die( $r->{exit}, 4, 'the commit is refused', $r->{all} );
+    $self->true_or_die( index( $r->{all}, 'changed outside its lock' ) >= 0, 'a same-size, same-mtime edit after the kit wrote is caught', $r->{all} );
+    $self->eq_or_die( plans_head($self), $head, 'nothing committed' );
     return 1;
 }
 

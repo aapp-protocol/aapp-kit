@@ -285,4 +285,17 @@ sub test_commit_in_development_keeps_scratch
     return 1;
 }
 
+sub test_plan_commit_records_hash
+{
+    my ($self) = @_;
+    my $pf = seed_plan( $self, 'P1-demo.md' );
+    AAPP::Doc::record_text($pf);
+    AAPP::Tests::plan_hand_edit( $pf, AAPP::Tests::plan_text($pf) =~ s/Demo text\./Demo text, by hand./r );
+    $self->eq_or_die( join( ' ', AAPP::Doc::write_check('.plans') ), 'current/P1-demo.md', 'the hand edit is a write outside save' );
+    my $r = $self->verb_call( 'plan', 'commit', 'P-1', 'blueprint by hand' );
+    $self->eq_or_die( $r->{exit}, 0, 'aapp plan commit commits it: ' . $r->{err} );
+    $self->eq_or_die( join( ' ', AAPP::Doc::write_check('.plans') ), '', 'the committed text is recorded: no stray write left' );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;

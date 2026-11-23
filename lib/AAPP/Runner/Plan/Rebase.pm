@@ -28,7 +28,7 @@ sub run
         return RETURN_FAIL;
     }
     my $pf = AAPP::Plan::plan_file( $query, 'rebase' );
-    if ( !defined $pf ) {
+    if ( !defined $pf || AAPP::Plan::refuse_uncommitted( $pf, 'Rebase' ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
     my $pid = AAPP::Plan::id_of($pf);

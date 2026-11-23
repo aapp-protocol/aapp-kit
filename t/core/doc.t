@@ -287,7 +287,26 @@ sub test_write_check_report_warns_once
     $self->match_or_die( $first[0] // '', qr/post-refine: current\/P1-a\.md written outside AAPP::Doc::save \[test t\/x\.t::test_y\]$/, 'the report names event, plan and test' );
     $self->match_or_die( AAPP::Tests::read_text($log), qr/current\/P1-a\.md written outside/, 'appended to the log' );
     my @again = AAPP::Doc::write_check_report( $plans, { log => $log, quiet => 1 } );
-    $self->eq_or_die( scalar(@again), 0, 'warned once: the hash is recorded' );
+    $self->eq_or_die( scalar(@again), 0, 'warned once: the warned hash is kept' );
+    return 1;
+}
+
+sub test_write_check_report_keeps_recorded_hash
+{
+    my ($self) = @_;
+    my $plans = "$self->{scratch}/keep/.plans";
+    File::Path::make_path("$plans/current");
+    my $path = "$plans/current/P1-a.md";
+    AAPP::Tests::write_text( $path, "# P\n" );
+    in_repo( $self, "$self->{scratch}/keep", sub { AAPP::Plan::plan_edit( $path, sub {1} ) } );
+    AAPP::Tests::write_text( $path, "# by hand\n" );
+    my $log = "$self->{scratch}/keep.log";
+    my @first = AAPP::Doc::write_check_report( $plans, { log => $log, quiet => 1 } );
+    $self->eq_or_die( scalar(@first), 1, 'the stray write warns' );
+    $self->eq_or_die( join( ' ', AAPP::Doc::write_check($plans) ), 'current/P1-a.md', 'the recorded hash is unchanged: the plan is still written outside save' );
+    AAPP::Tests::write_text( $path, "# by hand, again\n" );
+    my @second = AAPP::Doc::write_check_report( $plans, { log => $log, quiet => 1 } );
+    $self->eq_or_die( scalar(@second), 1, 'another stray write warns again' );
     return 1;
 }
 

@@ -192,6 +192,14 @@ AAPP::Tests::register_action(
                 unlink('.agents/hooks/veto_hook.sh');
                 AAPP::T::Actions::E0::verb_ok( $self, 'active', 'clear' );
 
+                # A plan with an uncommitted hand edit: refused before any change; the edit dropped after.
+                my $dirty = started_plan( $self, 'dirty-plan' );
+                record( $self, $dirty, code_commit( $self, 'src/dirty.py' ) );
+                AAPP::Tests::plan_hand_edit( $dirty->{file}, AAPP::Tests::plan_text( $dirty->{file} ) . "* **2026-11-23:** a note by hand.\n" );
+                $c{dirty} = done_case( $self, $dirty );
+                $self->ok_cmd( 'git', '-C', '.plans', 'checkout', '-q', '--', $dirty->{file} =~ s{^\.plans/}{}r );
+                AAPP::T::Actions::E0::verb_ok( $self, 'active', 'clear' );
+
                 my $rf    = started_plan( $self, 'restore-me' );
                 my %was   = map { ( $_ => AAPP::Tests::read_text($_) ) } ( $rf->{file}, '.plans/done/000-archive-ledger.md', '.plans/ISSUES.md' );
                 my $st0   = git_out( $self, '-C', '.plans', 'status', '--porcelain' );

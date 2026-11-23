@@ -35,7 +35,7 @@ sub run
         return RETURN_FAIL;
     }
     my $pid  = AAPP::Plan::id_of($pf);
-    my %edit = ( kind => 'message', sub => 'edit', pid => $pid, args => [$msg] );
+    my %edit = ( kind => 'message', sub => 'edit', pid => $pid, args => [$msg], approved => 1 );
     if ( AAPP::Plan::owner_check( $pf, $pid ) != RETURN_OK || AAPP::Plan::edit_event( 'pre-refine', \%edit ) != RETURN_OK ) {
         return RETURN_FAIL;
     }

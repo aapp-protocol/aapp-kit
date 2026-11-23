@@ -18,6 +18,7 @@ use AAPP::State ();
 use AAPP::CommitEngine ();
 use AAPP::Git::Refs ();
 use AAPP::Git::History ();
+use AAPP::Git::Index ();
 
 # Usage     : my $rc = AAPP::Hooks::PostRewrite->run($mode)
 # Purpose   : Master entrypoint for post-rewrite hook; remaps active plan commit SHAs after rebase/amend.
@@ -137,10 +138,19 @@ sub run
     return 0 unless $changed;
 
     my $val = AAPP::Doc::Plan::commits_render(@shas);
+    my $rel = 'current/' . File::Basename::basename($plan_file);
+    # The rebase is made and cannot be refused: a plan with uncommitted edits is left as it is, and the
+    # record it could not make is said and logged, for a person or a log watcher to repair.
+    my ( undef, $dirty ) = AAPP::Git::Index::has_changes( { dir => AAPP::State::plans_root(), untracked => 0, paths => [$rel] } );
+    if ($dirty) {
+        print STDERR "⚠️  [AAPP Post-Rewrite] ${bound} has uncommitted edits; its Commits were not rewritten after the $mode (now: $val).\n";
+        print STDERR "   Commit the edits with 'aapp plan commit $bound \"<what changed>\"', then record the commits again.\n";
+        AAPP::Logger::log_event( 'commits', 'record', { status => 'refused', reason => 'uncommitted', plan_id => $bound, plan_file => $rel, mode => $mode, commits => [@shas] } );
+        return 0;
+    }
     require AAPP::Plan;
     return 0 if AAPP::Plan::plan_edit( $plan_file, sub { $_[0]->set_field( 'Commits', $val ); return 1 } ) != RETURN_OK;
 
-    my $rel = 'current/' . File::Basename::basename($plan_file);
     {
         delete local $ENV{GIT_DIR};
         delete local $ENV{GIT_WORK_TREE};

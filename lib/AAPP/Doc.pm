@@ -494,7 +494,17 @@ sub _record_hash
 {
     my ( $file, $hash ) = @_;
     my $store = _hash_file($file) // return;
-    my $dir   = File::Basename::dirname($store);
+    _write_hash( $store, $hash );
+    return;
+}
+
+# Usage     : _write_hash($store, $hash)
+# Purpose   : Writes a hash into a store file, its folder made when missing.
+# Returns   : undef
+sub _write_hash
+{
+    my ( $store, $hash ) = @_;
+    my $dir = File::Basename::dirname($store);
     if ( !-d $dir ) {
         File::Path::make_path($dir);
     }
@@ -504,6 +514,21 @@ sub _record_hash
         close($fh);
     }
     return;
+}
+
+# Usage     : my $hash = _file_sha($file)
+# Purpose   : The SHA-256 of a file's bytes on disk.
+# Returns   : The hex digest; undef when the file cannot be read.
+sub _file_sha
+{
+    my ($file) = @_;
+    my $fh;
+    if ( !open( $fh, '<:raw', $file ) ) {
+        return;
+    }
+    my $bytes = do { local $/; <$fh> };
+    close($fh);
+    return Digest::SHA::sha256_hex( $bytes // '' );
 }
 
 # Usage     : my $hash = _read_hash($store)
@@ -522,18 +547,14 @@ sub _read_hash
 }
 
 # Usage     : record_text($file)
-# Purpose   : Records the hash of a file as it is on disk (a test fixture written outside save).
+# Purpose   : Records the hash of a file as it is on disk (a committed plan, a test fixture written
+#             outside save).
 # Returns   : undef
 sub record_text
 {
     my ($file) = @_;
-    my $fh;
-    if ( !open( $fh, '<:raw', $file ) ) {
-        return;
-    }
-    my $bytes = do { local $/; <$fh> };
-    close($fh);
-    _record_hash( $file, Digest::SHA::sha256_hex( $bytes // '' ) );
+    my $hash = _file_sha($file) // return;
+    _record_hash( $file, $hash );
     return;
 }
 
@@ -548,11 +569,8 @@ sub write_check
     foreach my $file ( sort glob("\Q$plans\E/current/*.md") ) {
         my $store = _hash_file($file) // next;
         my $want  = _read_hash($store) // next;
-        my $fh;
-        open( $fh, '<:raw', $file ) or next;
-        my $bytes = do { local $/; <$fh> };
-        close($fh);
-        if ( Digest::SHA::sha256_hex( $bytes // '' ) ne $want ) {
+        my $have  = _file_sha($file) // next;
+        if ( $have ne $want ) {
             push @changed, substr( $file, length($plans) + 1 );
         }
     }
@@ -562,7 +580,8 @@ sub write_check
 # Usage     : my @lines = write_check_report($plans_dir, { event => $e, plan => $p, test => $t, log => $file, quiet => 1 })
 # Purpose   : The write check's one report, for the hook handler and the test sandbox: each plan written
 #             outside save as a warning on STDERR (unless quiet) and a line appended to the log (the given
-#             one, else doc_gate_log), its hash then recorded so a stray write warns once. Never refuses.
+#             one, else doc_gate_log); the hash warned about is kept apart ('<store>.warned'), so a stray
+#             write warns once and the recorded hash still means the last kit write or commit. Never refuses.
 # Returns   : The report lines.
 sub write_check_report
 {
@@ -573,13 +592,20 @@ sub write_check_report
     my $stamp = POSIX::strftime( '%Y-%m-%d %H:%M:%S', localtime );
     my @lines;
     foreach my $rel (@stray) {
+        # The hash warned about is kept apart from the recorded one (the last kit write or commit):
+        # the same stray write warns once, and the record keeps its meaning.
+        my $file   = "$plans/$rel";
+        my $warned = ( _hash_file($file) // next ) . '.warned';
+        my $now    = _file_sha($file) // next;
+        next if ( _read_hash($warned) // '' ) eq $now;
         my $line = "$stamp " . ( $o->{event} || 'check' ) . ": $rel written outside AAPP::Doc::save";
         $line .= " (plan $o->{plan})" if ( $o->{plan} // '' ) ne '';
         $line .= " [test $o->{test}]" if ( $o->{test} // '' ) ne '';
         push @lines, $line;
         print STDERR "⚠️  [Doc Write Check] $line\n" if !$o->{quiet};
-        record_text("$plans/$rel");
+        _write_hash( $warned, $now );
     }
+    return () if !@lines;
     my $log = $o->{log} || AAPP::Paths::doc_gate_log($plans);
     if ( open( my $fh, '>>:encoding(UTF-8)', $log ) ) {
         print {$fh} map {"$_\n"} @lines;

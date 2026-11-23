@@ -185,14 +185,17 @@ sub is_plan_path
     return AAPP::Doc::is_plan_rel($rel);
 }
 
-# Usage     : my $rc = commit_leases($plans_root, @paths)
-# Purpose   : Before a plans commit: every plan file among the paths is held by this process with its
-#             state unchanged; a file not leased yet (a hand edit) is leased first, waiting while another
-#             command holds it. A removed file needs its lease only.
+# Usage     : my $rc = commit_leases($plans_root, { approved => 1 }, @paths)
+# Purpose   : Before a plans commit, the gate: every plan file among the paths is held by this process,
+#             unchanged since its holder's last write (content included); a file not leased yet is
+#             leased first, waiting while another command holds it. Unless approved (aapp plan commit,
+#             amend decision: hand edits their own checks let through), the file was clean when its
+#             lease was taken: its start hash is its committed version's (at its origin, for a moved
+#             plan; a file never committed passes). A removed file needs its lease only.
 # Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
 sub commit_leases
 {
-    my ( $plans, @paths ) = @_;
+    my ( $plans, $opt, @paths ) = @_;
     foreach my $rel ( grep { is_plan_path($_) } @paths ) {
         my $file  = "$plans/$rel";
         my $entry = lease_of($file);
@@ -203,8 +206,32 @@ sub commit_leases
         if ( lease_check($entry) != RETURN_OK ) {
             return RETURN_FAIL;
         }
+        if ( !$opt->{approved} && !started_clean( $plans, $entry ) ) {
+            AAPP::Logger::print_msg( 'ERROR', "[Plan] $rel has uncommitted edits; commit them with 'aapp plan commit " . id_of($file) . " \"<what changed>\"' first." );
+            return RETURN_FAIL;
+        }
     }
     return RETURN_OK;
+}
+
+# Usage     : if ( started_clean($plans_root, $lease_entry) ) { ... }
+# Purpose   : Whether a leased plan file held its committed version when its lease was taken: the start
+#             hash on its lock line against HEAD:<origin> in the plans worktree. A file with no committed
+#             version (a new draft) is clean.
+# Returns   : 1 or 0.
+sub started_clean
+{
+    my ( $plans, $entry ) = @_;
+    my $line = AAPP::LockBroker::line_of( lease_list(), $entry->{id} ) // return 0;
+    my ( undef, $orel ) = AAPP::Doc::plans_rel( $entry->{origin} // $entry->{file} );
+    return 0 if !defined $orel;
+    my ( $rc, $blobs ) = AAPP::Git::History::show_many( ["HEAD:$orel"], { dir => $plans } );
+    return 0 if $rc != RETURN_OK;
+    my $committed = $blobs->{"HEAD:$orel"};
+    return 1 if !defined $committed;
+    require Digest::SHA;
+    require Encode;
+    return Digest::SHA::sha256_hex( Encode::encode( 'UTF-8', $committed ) ) eq ( $line->{start} // '' ) ? 1 : 0;
 }
 
 # Usage     : my $entry = lease_of($file)
@@ -733,14 +760,23 @@ sub refuse_unless_incubator
 }
 
 # Usage     : my $rc = refuse_uncommitted($plan_file, 'Freeze')
-# Purpose   : Freezing approves the design as last committed: uncommitted edits would ride in the
-#             lifecycle commit. A never-committed plan has no earlier design to protect.
+# Purpose   : A verb refuses, before any change, a plan holding edits that did not come through the kit:
+#             they would be refused at its plans commit after the change (the gate in commit_leases).
+#             A file this process holds is judged by its lease's start; a never-committed plan passes.
 # Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
 sub refuse_uncommitted
 {
     my ( $pf, $label ) = @_;
-    my $name = File::Basename::basename($pf);
-    my ( undef, $edited ) = AAPP::Git::Index::has_changes( { dir => AAPP::State::plans_root(), untracked => 0, paths => ["current/$name"] } );
+    my $name  = File::Basename::basename($pf);
+    my $plans = AAPP::State::plans_root();
+    # A file this process holds was written by the kit since its lease: its start decides, as at the gate.
+    my $entry = lease_of($pf);
+    my $edited;
+    if ( defined $entry ) {
+        $edited = !started_clean( $plans, $entry );
+    } else {
+        ( undef, $edited ) = AAPP::Git::Index::has_changes( { dir => $plans, untracked => 0, paths => ["current/$name"] } );
+    }
     if ($edited) {
         AAPP::Logger::print_msg( 'ERROR', "[$label Refusal] $name has uncommitted edits; commit them with 'aapp plan commit " . id_of($pf) . " \"<what changed>\"' first." );
         return RETURN_FAIL;
@@ -1758,7 +1794,8 @@ sub edit_event
 }
 
 # Usage     : my ($rc, $sha) = edit_commit($subject, \%edit, @paths)
-# Purpose   : The plans commit of a plan edit, between on-refine and post-refine, with its event.
+# Purpose   : The plans commit of a plan edit, between on-refine and post-refine, with its event;
+#             $edit->{approved} (aapp plan commit) lets the plan's checked hand edits through the gate.
 # Returns   : (RETURN_OK, short sha); (RETURN_FAIL) after an [ ERROR ] line.
 sub edit_commit
 {
@@ -1767,7 +1804,7 @@ sub edit_commit
         return (RETURN_FAIL);
     }
     require AAPP::CommitEngine;
-    if ( AAPP::CommitEngine::plans_commit( $subject, @paths ) != RETURN_OK ) {
+    if ( AAPP::CommitEngine::plans_commit( $subject, { approved => $edit->{approved} ? 1 : 0 }, @paths ) != RETURN_OK ) {
         return (RETURN_FAIL);
     }
     my $sha = short_sha( 'HEAD', AAPP::State::plans_root() ) // '';

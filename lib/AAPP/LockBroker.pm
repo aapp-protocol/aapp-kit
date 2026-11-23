@@ -5,24 +5,27 @@ use warnings;
 use utf8;
 use 5.026;
 
+use Digest::SHA ();
 use Errno ();
 use File::Path ();
 use Time::HiRes ();
 
 # A gatekeeper for files: it leases a file to one process, from its first write to its commit, and
-# knows nothing else. It never reads or writes the files it guards. Core Perl only: no kit module.
+# knows nothing else. It never writes the files it guards; it reads them only to hash them. Core Perl
+# only: no kit module.
 #
 # One lock list per domain, a text file the caller names. One line per locked file, identity first:
-#   <dev>:<ino> · <token> · <size> · <mtime> · <pid> · <started> · <acquired> · <folder> · <command>
+#   <dev>:<ino> · <token> · <size> · <mtime> · <hash> · <start> · <pid> · <started> · <acquired> · <folder> · <command>
+# <hash> is the file's SHA-256 after its holder's last write, <start> its SHA-256 when it was locked.
 
 our $SEP          = ' · ';
-our $FIELDS       = 9;
+our $FIELDS       = 11;
 our $GUARD_WAIT   = 10;      # seconds to wait for a list's guard
 our $GUARD_STALE  = 30;      # a guard older than this was left by a dead process
 our $GUARD_STEP   = 0.005;
 our $FIRST_STEP   = 0.2;     # the first wait step for a held file, growing by itself up to $MAX_STEP
 our $MAX_STEP     = 2;
-our @NAMES        = qw(identity token size mtime pid started acquired folder command);
+our @NAMES        = qw(identity token size mtime hash start pid started acquired folder command);
 
 # Usage     : my $id = identity($file)
 # Purpose   : A file's identity, '<dev>:<ino>', read with one stat.
@@ -195,6 +198,7 @@ sub _try_lock
     }
     my %e = ( identity => $id, token => new_token(), pid => $$, started => start_time($$) // '', acquired => time(), command => $opt->{command} // $0 );
     _state( \%e, $file );
+    $e{start} = $e{hash};
     push @{$lines}, render( \%e );
     return ( 1, { token => $e{token}, stale => $stale } );
 }
@@ -223,6 +227,7 @@ sub _recovered
             my $e = parse( $lines->[$i] );
             $e->{identity} = $id;
             _state( $e, $file );
+            $e->{start} = $e->{hash};
             $lines->[$i] = render($e);
             return ( 1, '' );
         }
@@ -237,8 +242,8 @@ sub _recovered
 }
 
 # Usage     : my ($ok, $why) = check($list, $file, $token [, { state => 0 }])
-# Purpose   : Whether the token holds the file, and (unless state => 0) whether the file's size and
-#             mtime are those recorded at its holder's last write.
+# Purpose   : Whether the token holds the file, and (unless state => 0) whether the file's size, mtime
+#             and content hash are those recorded at its holder's last write.
 # Returns   : (1); (0, $why).
 sub check
 {
@@ -255,7 +260,7 @@ sub check
             }
             if ( ( $opt->{state} // 1 ) ) {
                 my ( $size, $mtime ) = file_state($file);
-                if ( $size ne $e->{size} || $mtime ne $e->{mtime} ) {
+                if ( $size ne $e->{size} || $mtime ne $e->{mtime} || file_hash($file) ne $e->{hash} ) {
                     return ( 0, "$file was changed outside its lock" );
                 }
             }
@@ -269,7 +274,8 @@ sub check
 }
 
 # Usage     : my $ok = stamp($list, $file, $token)
-# Purpose   : Records the file's present size, mtime and folder on the holder's line, after its write.
+# Purpose   : Records the file's present size, mtime, content hash and folder on the holder's line,
+#             after its write (the start hash stays as it was when the file was locked).
 # Returns   : 1; 0 when the token does not hold the file.
 sub stamp
 {
@@ -428,6 +434,19 @@ sub file_state
     return ( $st[7], sprintf( '%.6f', $st[9] ) );
 }
 
+# Usage     : my $hash = file_hash($file)
+# Purpose   : A file's SHA-256, over its bytes.
+# Returns   : The hex digest ('' when the file cannot be read).
+sub file_hash
+{
+    my ($file) = @_;
+    open( my $fh, '<:raw', $file ) or return '';
+    my $sha = Digest::SHA->new(256);
+    $sha->addfile($fh);
+    close($fh);
+    return $sha->hexdigest;
+}
+
 # Usage     : my $token = new_token()
 # Purpose   : A random, unique token for a granted lock.
 # Returns   : The token (hex).
@@ -445,12 +464,13 @@ sub new_token
 }
 
 # Usage     : _state(\%entry, $file)
-# Purpose   : Sets an entry's size, mtime and folder from the file.
+# Purpose   : Sets an entry's size, mtime, content hash and folder from the file.
 # Returns   : The entry.
 sub _state
 {
     my ( $e, $file ) = @_;
     @{$e}{qw(size mtime)} = file_state($file);
+    $e->{hash} = file_hash($file);
     $e->{folder} = $file =~ m{^(.*)/[^/]*$} ? $1 : '.';
     return $e;
 }

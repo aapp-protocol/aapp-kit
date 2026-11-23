@@ -211,6 +211,7 @@ Run: `aapp test verb plan`
 - `t/verb/plan/commit.t::test_commit_refuses_vetoing_pre_refine` -> a non-zero `pre-refine` hook aborts before committing
 - `t/verb/plan/commit.t::test_commit_stages_only_plan_and_stamps_group` -> commits `plan(refine): <id> <msg>` leaving other staged `.plans/` paths untouched, emits `refine.refine`, and stamps group `Architecture & Codemap` base lines
 - `t/verb/plan/commit.t::test_commit_owner_check_across_worktrees` -> an in-development plan refuses `commit` from main checkout naming `aapp issue log` and commits from its bound worktree
+- `t/verb/plan/commit.t::test_plan_commit_records_hash` -> a hand edit committed with `aapp plan commit` (the approved channel) has its committed text recorded: no write outside save is left
 - `t/verb/plan/commit.t::test_refine_round_keeps_checklist` -> a commit changing §2 of a plan in Refining keeps the scratch file and its notes as they were
 - `t/verb/plan/commit.t::test_change_log_commit_keeps_checklist` -> a commit adding only a Change Log line keeps the scratch file as it was
 - `t/verb/plan/commit.t::test_missing_checklist_written` -> a commit of a plan not yet started writes a missing refine checklist, round or not
@@ -240,6 +241,8 @@ Run: `aapp test verb plan`
 - `t/verb/plan/amend.t::test_amend_land_now_worktree_and_lease` -> `approve ... land now` creates `.workspace/amend-P<ledger>-R<n>` and `current/amend-P<ledger>-R<n>.md`
 - `t/verb/plan/rebase.t::test_rebase_refusals` -> non-in-development, missing worktree, missing `Base`, and unknown plans exit non-zero
 - `t/verb/plan/rebase.t::test_rebase_stashes_rebases_and_resolves_conflict` -> stashes uncommitted work, rebases onto `Base`, pauses on conflict, and finishes on re-run
+- `t/verb/plan/rebase.t::test_rebase_refuses_dirty_plan` -> `rebase` of a plan with uncommitted edits refuses before rebasing, naming `aapp plan commit`; the plan as it was
+- `t/verb/plan/rebase.t::test_post_rewrite_dirty_plan_warns_and_logs` -> the post-rewrite record of a plan with uncommitted edits leaves the plan as it was, warns naming `aapp plan commit`, and logs a refused `commits.record` event (plan, reason `uncommitted`, the hashes)
 - `t/verb/plan/draft.t::test_named_draft_scaffolds_and_commits` -> the named-path effects: file, ID, date, one commit
 - `t/verb/plan/draft.t::test_title_with_slash` -> a `/` in the title yields a correct plan, never a half-written one (D1)
 - `t/verb/plan/draft.t::test_title_with_ampersand` -> a `&` in the title appears literally, never re-expanded to the matched text (D1)
@@ -325,7 +328,8 @@ Run: `aapp test verb plan`
 - `t/verb/plan/start.t::test_worktree_tokens_override_templates` -> `worktree`/`branch` tokens win, also with the config `off` (P-54)
 - `t/verb/plan/start.t::test_worktree_off_changes_nothing` -> with `off` and no token, start is unchanged (P-54)
 - `t/verb/plan/start.t::test_worktree_on_start_rename_is_recorded` -> an `on-start` hook that renames the branch and moves the worktree is reflected in the record and output (P-54)
-- `t/verb/plan/start.t::test_worktree_failing_on_start_rolls_back` -> a refusing `on-start` leaves no worktree, branch, commit or plan change; prior uncommitted plan edits kept (P-54)
+- `t/verb/plan/start.t::test_worktree_failing_on_start_rolls_back` -> a refusing `on-start` leaves no worktree, branch, commit or plan change (P-54)
+- `t/verb/plan/start.t::test_start_refuses_dirty_plan` -> `start` of a plan with uncommitted edits refuses before any change, naming `aapp plan commit`: no worktree, branch, commit or plan change
 - `t/verb/plan/start.t::test_worktree_failing_link_or_commit_rolls_back` -> a link that cannot be made, or a failing start commit, rolls back the same way (P-54)
 - `t/verb/plan/start.t::test_worktree_session_runs_detached_with_placeholders` -> `aapp.planSession` runs in the background with quoted placeholders and the environment (P-54)
 - `t/verb/plan/start.t::test_worktree_session_failure_only_warns` -> a session command that cannot launch warns; the start stands (P-54)
@@ -363,6 +367,7 @@ Run: `aapp test verb plan`
 - `t/verb/plan/done.t::test_detached_commit_needs_a_branch` -> a `(detached)` SHA no branch contains: exit 1; once a branch contains it: accepted
 - `t/verb/plan/done.t::test_commit_takes_only_its_paths` -> the archive commit contains only the move and ledger
 - `t/verb/plan/done.t::test_pre_done_veto_blocks_archive` -> a `pre-done` handler exiting non-zero: `done` exits 1, nothing moves; payload carries recorded commits
+- `t/verb/plan/done.t::test_done_refuses_dirty_plan` -> `done` of a plan with uncommitted edits refuses before the archive, naming `aapp plan commit`; nothing moves
 - `t/verb/plan/done.t::test_done_repairs_issue_links` -> another open issue linking the plan points at `done/` after `aapp done`, in the archive commit (P-50)
 - `t/verb/plan/done.t::test_failed_archive_commit_restores_and_retry_archives` -> a failing archive commit leaves plan, ledgers and the plans index as before; a retry archives (#121)
 - `t/verb/plan/done.t::test_done_closes_the_requests` -> a member's `done` (ff): its own amendment `closed · landed` with its commit and recorded in its archived plan (not in `Commits:`), the one landed for the group closed with its hash, an unused approval `closed · unused`, a pending one `closed · withdrawn` (P-129); an approved heading request never applied `closed · unused`, a pending one `closed · withdrawn`

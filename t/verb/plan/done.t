@@ -13,7 +13,7 @@ use AAPP::Tests     ();
 
 our %NEEDS = (
     ( map { ( $_ => ['A100'] ) } qw(test_refuses_unknown_plan test_refuses_plan_not_in_development test_refuses_empty_commit_list
-          test_refuses_unreachable_commit test_detached_commit_needs_a_branch test_pre_done_veto_blocks_archive
+          test_refuses_unreachable_commit test_detached_commit_needs_a_branch test_pre_done_veto_blocks_archive test_done_refuses_dirty_plan
           test_failed_archive_commit_restores_and_retry_archives) ),
     ( map { ( $_ => ['A101'] ) } qw(test_archives_and_commits test_ledger_row_populated test_done_repairs_issue_links) ),
     ( map { ( $_ => ['A102'] ) } qw(test_matrix_row_removed_exactly test_ledger_uses_recorded_commit test_commit_takes_only_its_paths) ),
@@ -225,6 +225,15 @@ sub test_pre_done_veto_blocks_archive
     my $c = case( $self, 'A100', 'veto' );
     kept( $self, $c );
     $self->true_or_die( $c->{all} =~ /pre-done/, 'refused by the pre-done handler', $c->{all} );
+    return 1;
+}
+
+sub test_done_refuses_dirty_plan
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A100', 'dirty' );
+    refused_kept( $self, $c );
+    $self->true_or_die( has( $c->{all}, "has uncommitted edits; commit them with 'aapp plan commit $c->{id}" ), 'naming aapp plan commit', $c->{all} );
     return 1;
 }
 

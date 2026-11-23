@@ -23,7 +23,8 @@ our %NEEDS = (
     test_worktree_off_changes_nothing         => ['A046'],
     ( map { ( $_ => ['A060'] ) } qw(test_worktree_start_creates_branch_links_and_records test_worktree_start_refuses_existing_branch_or_path
           test_worktree_start_dirty_primary_only_notice test_worktree_tokens_override_templates) ),
-    ( map { ( $_ => ['A082'] ) } qw(test_worktree_on_start_rename_is_recorded test_worktree_failing_on_start_rolls_back test_worktree_failing_link_or_commit_rolls_back) ),
+    ( map { ( $_ => ['A082'] ) } qw(test_worktree_on_start_rename_is_recorded test_worktree_failing_on_start_rolls_back test_worktree_failing_link_or_commit_rolls_back
+          test_start_refuses_dirty_plan) ),
     ( map { ( $_ => ['A083'] ) } qw(test_worktree_session_runs_detached_with_placeholders test_worktree_session_failure_only_warns
           test_worktree_base_remote_only_no_track test_worktree_base_falls_back_to_default_branch test_worktree_refuses_without_base_branch) ),
     ( map { ( $_ => ['A070'] ) } qw(test_group_start_cuts_feature_branch_from_parent test_group_start_refuses_missing_branch test_group_start_provisions_no_worktree) ),
@@ -274,6 +275,15 @@ sub test_shared_code_file_still_blocks_start
 # Usage     : rolled_back($self, $case)
 # Purpose   : A worktree start that failed and left no worktree, branch, plans commit or plan change.
 # Returns   : 1; dies on the first miss.
+sub test_start_refuses_dirty_plan
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A082', 'dirty' );
+    rolled_back( $self, $c );
+    $self->true_or_die( has( $c->{all}, "has uncommitted edits; commit them with 'aapp plan commit $c->{id}" ), 'naming aapp plan commit', $c->{all} );
+    return 1;
+}
+
 sub rolled_back
 {
     my ( $self, $c ) = @_;

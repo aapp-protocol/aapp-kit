@@ -40,7 +40,7 @@ sub run
         }
     }
     my $pf = AAPP::Plan::plan_file( $query, 'done' );
-    if ( !defined $pf ) {
+    if ( !defined $pf || AAPP::Plan::refuse_uncommitted( $pf, 'Done' ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
     # How the plan lands is settled first: a question waiting for a person holds no check or lock.
