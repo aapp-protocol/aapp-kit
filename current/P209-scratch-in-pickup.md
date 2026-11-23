@@ -59,17 +59,17 @@ P-152 put a plan's scratch file at `.plans/scratch/<plan-id>.md`, with its own `
 **Checked, unchanged:** every test reading those facts (`t/verb/plan/start.t`, `t/verb/plan/draft.t`, `t/verb/plan/done.t`, `t/verb/plan/abort.t`, `t/verb/plan/commit.t`, `t/verb/offline.t`): they compare texts, not paths.
 
 ### Phase 1: The path
-- [ ] Task 1.1: `AAPP::Paths::scratch_path` gives `<plans>/pickup/scratch/<plan-id>.md`. **Tests:** `t/core/paths.t::test_scratch_path` altered.
-- [ ] Task 1.2: `aapp init` writes no `scratch/` ignore line. **Tests:** `t/core/install.t::test_init_writes_no_scratch_ignore`.
-- [ ] Task 1.3: `AAPP::Tests::scratch_file` and `scratch_read`; the five test files use them.
+- [x] Task 1.1: `AAPP::Paths::scratch_path` gives `<plans>/pickup/scratch/<plan-id>.md`. **Tests:** `t/core/paths.t::test_scratch_path` altered.
+- [x] Task 1.2: `aapp init` writes no `scratch/` ignore line. **Tests:** `t/core/install.t::test_init_writes_no_scratch_ignore`.
+- [x] Task 1.3: `AAPP::Tests::scratch_file` and `scratch_read`; the five test files use them.
 
 ### Phase 2: The texts
-- [ ] Task 2.1: The invariants template's item 9 and the three skills.
-- [ ] Task 2.2: `MANUAL.md`, `ARCHITECTURE.md`, `.agents/CODEMAP.md`, the four contract docs.
+- [x] Task 2.1: The invariants template's item 9 and the three skills.
+- [x] Task 2.2: `MANUAL.md`, `ARCHITECTURE.md`, `.agents/CODEMAP.md`, the four contract docs.
 
 ### Phase 3: Verification
-- [ ] Task 3.1: `./aapp test strict quiet`; `grep` finds `.plans/scratch` nowhere in `lib/`, `templates/`, `t/`, the docs.
-- [ ] Task 3.2: Log every finding outside the Target Files as an issue (`aapp issue log`).
+- [x] Task 3.1: `./aapp test strict quiet`; `grep` finds `.plans/scratch` nowhere in `lib/`, `templates/`, `t/`, the docs.
+- [x] Task 3.2: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
 
