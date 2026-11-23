@@ -54,16 +54,16 @@ Wave 2 standalone member of `P-187`. Deep-verifies and updates `docs/reference/0
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Check Against Code & Contracts
-- [ ] Task 1.1: Diff every command, subcommand, flag, and exit code in `docs/reference/02-cli-commands-and-verbs.md` against `lib/verbs.tsv`, `lib/docs/verbs/*.md`, and `lib/AAPP/Runner/`.
-- [ ] Task 1.2: Verify every example invocation in `02-cli-commands-and-verbs.md` against `aapp help <verb>`.
-- [ ] Task 1.3: Run a completeness sweep across `lib/verbs.tsv` and `lib/AAPP/Runner/*/` to list every newly ported verb/word that had no prior documentation (`review`, `help`, `test`, `offline`, `pause status|resume`, `plan` words, `issue commit|branch|note`, `pickup commit`).
+- [x] Task 1.1: Diff every command, subcommand, flag, and exit code in `docs/reference/02-cli-commands-and-verbs.md` against `lib/verbs.tsv`, `lib/docs/verbs/*.md`, and `lib/AAPP/Runner/`.
+- [x] Task 1.2: Verify every example invocation in `02-cli-commands-and-verbs.md` against `aapp help <verb>`.
+- [x] Task 1.3: Run a completeness sweep across `lib/verbs.tsv` and `lib/AAPP/Runner/*/` to list every newly ported verb/word that had no prior documentation (`review`, `help`, `test`, `offline`, `pause status|resume`, `plan` words, `issue commit|branch|note`, `pickup commit`).
 
 ### Phase 2: Update Documentation
-- [ ] Task 2.1: Rewrite outdated sections and add all newly ported verbs/words in `docs/reference/02-cli-commands-and-verbs.md`, including an explicit contrast between `aapp commit` (staged code) and `aapp plan commit` (blueprint edits in `.plans/`).
+- [x] Task 2.1: Rewrite outdated sections and add all newly ported verbs/words in `docs/reference/02-cli-commands-and-verbs.md`, including an explicit contrast between `aapp commit` (staged code) and `aapp plan commit` (blueprint edits in `.plans/`).
 
 ### Phase 3: Verification
-- [ ] Task 3.1: Verify zero broken relative links, zero machine paths, and zero stale `.sh`/`aapp refine`/`aapp matrix` references.
-- [ ] Task 3.2: Log any out-of-bounds code or `lib/docs/` discrepancies via `aapp issue log`.
+- [x] Task 3.1: Verify zero broken relative links, zero machine paths, and zero stale `.sh`/`aapp refine`/`aapp matrix` references.
+- [x] Task 3.2: Log any out-of-bounds code or `lib/docs/` discrepancies via `aapp issue log`.
 
 ---
 
@@ -84,6 +84,7 @@ Wave 2 standalone member of `P-187`. Deep-verifies and updates `docs/reference/0
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Updated `02-cli-commands-and-verbs.md` (`aapp plan`, `aapp pickup`, `aapp issue`, `aapp commit` vs `aapp plan commit`, removed `aapp refine` / `aapp matrix`); `core/doc_links` and `core/*` verified.
 * **2026-11-23:** Plan activated into ⚡ In Development via start.
 * **2026-11-23:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-23:** Task 2.1 notes the `aapp commit` (code) vs. `aapp plan commit` (plan files) contrast.
