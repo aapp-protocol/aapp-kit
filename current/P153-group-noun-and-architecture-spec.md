@@ -209,7 +209,7 @@ Group-specific logic moves out of `AAPP::Runner::Plan::*` into `AAPP::Runner::Gr
 
 ### Phase 1: Delimiter & Modular Chapter Model
 - [ ] Task 1.1: Insert `<!-- AAPP-GROUP-SPEC:END -->` in `templates/documents/group-template.md` immediately following `## Architecture & Codemap`, update its comment's command names (`aapp group start`, `aapp group add`, `aapp group done`), and point its "Read this whole plan" note at the specification above the delimiter (`aapp group spec <group-id>`).
-- [ ] Task 1.1a: Add `<!-- AAPP-GROUP-SPEC:END -->` once to the other active group plans (`P-166`, `P-173`) via `aapp plan commit`.
+- [ ] Task 1.1a: Add `<!-- AAPP-GROUP-SPEC:END -->` once to every group plan in `.plans/current/` when this plan starts, via `aapp plan commit`; a group in development is left to the session that owns it.
 - [ ] Task 1.2: Implement `lib/AAPP/Doc/Group.pm` (`NEW FILE`, `use parent 'AAPP::Doc'`) providing chapter-based parsing/writing for group blueprints, the head block definition, the fixed forms by `index`/`substr`, the block order check for groups, nested fences (a four-backtick fence holding a three-backtick block stays one fence, a fixture in `t/core/doc_group.t`), and specification projection up to the delimiter; contract `lib/docs/core/doc_group.md`, tests `t/core/doc_group.t`.
 - [ ] Task 1.2a: Wire the block order check for groups into the `AAPP::Health` plan Pair (`aapp plan commit`, `aapp freeze`).
 - [ ] Task 1.3: Update `_lock_group_fences` in `lib/AAPP/Hooks/PreCommit.pm` to recognize `<!-- AAPP-GROUP-SPEC:END -->`, and register `doc_group => 'AAPP::Doc::Group'` in `lib/AAPP/Tests.pm`.
@@ -307,6 +307,7 @@ Group-specific logic moves out of `AAPP::Runner::Plan::*` into `AAPP::Runner::Gr
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Task 1.1a names a rule, not plans: every group in `current/` at start, those in development left to their sessions.
 * **2026-11-22:** Group done keeps P-205's `return_requests` call when it moves to `Group::Done`.
 * **2026-11-22:** The ledger words leave for `aapp amend` (P-205): no `group ledger`, `request`, `approve`, `refuse` or `decision`, nor their modules, subjects and Target Files; status keeps only the group start hint. Template paths as group P-173 declares them (`templates/seeds/`, `templates/documents/`).
 * **2026-11-22:** `ARCHITECTURE.md` and `.agents/CODEMAP.md` leave its Target Files and Task 3.5: group P-204's `## Architecture & Codemap` holds them.
