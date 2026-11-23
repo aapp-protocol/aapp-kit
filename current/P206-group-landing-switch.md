@@ -130,6 +130,9 @@ The readers that find a group by its branch stay on `Feature Branch`; a `parent`
 - [ ] Task 3.3: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds `Runner/Group/Landing.pm`, `group_landing` and `group_branch`.
 - [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
+
+### Phase 4: User documentation
+- [ ] Task 4.1: The user pages this plan's change touches, in its own Target Files (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/10-integration-and-rebase.md`, `docs/reference/16-group-amendments.md`, `docs/recipes/workflows/planning-a-plan-group.md`, `MANUAL.md`; each re-checked against the code at refine.
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
@@ -173,6 +176,11 @@ The readers that find a group by its branch stay on `Feature Branch`; a `parent`
 - [ ] `t/verb/amend.t` -> Same.
 - [ ] `lib/docs/verbs/amend.md` -> Contract line.
 - [ ] `CHEATSHEET.md` -> The command.
+- [ ] `docs/reference/02-cli-commands-and-verbs.md` -> `aapp group landing`.
+- [ ] `docs/reference/10-integration-and-rebase.md` -> Where members land under `feature` and `parent`.
+- [ ] `docs/reference/16-group-amendments.md` -> The Landing field and the two modes.
+- [ ] `docs/recipes/workflows/planning-a-plan-group.md` -> Choosing a group's landing.
+- [ ] `MANUAL.md` -> The landing switch.
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
@@ -198,6 +206,7 @@ The readers that find a group by its branch stay on `Feature Branch`; a `parent`
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** The user documentation its change touches is this plan's own work: the pages join the Target Files, with a task (P-204 §2).
 * **2026-11-23:** After P-153's later decisions: the board, `group check` and `group list` show or respect the landing mode; `aapp start <gid>` on a `parent` group; four tests (42 in 9 files), `Group/Info.pm`, `Check.pm`, `List.pm` join the Target Files.
 * **2026-11-23:** Failure tests declared (38 in 9 files); the block check refuses an unknown Landing value; status JSON gains `landing`; a `parent` group's `done` lands its docs commit through the same integration as `feature` (its preconditions apply); contract and JSON reference pages join the Target Files.
 * **2026-11-22:** Q1: a `parent` group's `done` writes its docs in a temporary worktree of the parent and fast-forwards the parent.
