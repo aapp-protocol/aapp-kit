@@ -37,7 +37,7 @@
 │       ├── Logger.pm      # The one agent output line, structured event emitter (`log_event`) & log file (`aapp.logFile`, no emoji)
 │       ├── Runner.pm      # CLI entry, signals, crash handling, exit codes
 │       ├── Config.pm      # Multi-level INI (`main.conf`) & single-pass git config reader, plan status registry (`aapp.planState.*`)
-│       ├── Paths.pm       # Single-pass repository/worktree path resolver, kit locator (kit_dir), globs, OS & named locks
+│       ├── Paths.pm       # Single-pass repository/worktree path resolver, kit locator (kit_dir), template resolver (template_path), scratch file (scratch_path), globs, OS & named locks
 │       ├── Git.pm         # The one git runner (fork, pipes, non-blocking stdin), caches & repository paths
 │       ├── Git/           # One module per git action: Config, Refs, History, Index, Tree, Worktree, Remote
 │       ├── Text.pm        # Decorative-only emoji normalizer, UTF-8 char length, wrap & cut
@@ -45,7 +45,7 @@
 │       ├── Output.pm      # Shared terminal & JSON record renderers
 │       ├── State.pm       # Single-pass workspace state model (buffers, plans, claims, ledgers, note store)
 │       ├── Doc.pm         # Document model: blocks, fences, selectors, save & move (P-163)
-│       ├── Doc/Plan.pm    # The plan kind: head fields, default sections, every plan line format
+│       ├── Doc/Plan.pm    # The plan kind: head fields, default sections, the protocol block (fill, empty), every plan line format
 │       ├── CommitEngine.pm# Unified .plans worktree commit engine (plans_commit)
 │       ├── Health.pm      # 8-pair mechanical planning health validator
 │       ├── Pickup.pm      # 4-field entry parser, safe path resolver, relative age & dynamic categories
@@ -66,7 +66,7 @@
 │       ├── Tests.pm       # Test engine (`aapp test`): shared repo (`setup_shared_repo`), log-event slicing, fixture copies, watchdog, parallel workers, recap
 │       ├── Hooks/         # Hook implementation modules (PreCommit, CommitMsg, PostCommit, PostRewrite, WriteGuard, PreCommitDevelop)
 │       └── Runner/        # Universal CLI command hierarchy (single-parameter dispatch; top-level verbs & nouns Plan/, Issue/, Pickup/, Review/, Pause/)
-├── templates/             # Version-controlled hook entrypoints and starter blueprints
+├── templates/             # Hook entrypoints, skills and the template home (read in place, never copied into a project)
 │   ├── pre-commit, commit-msg, post-commit, post-rewrite # Hook wrappers git runs: find their AAPP hook beside them, run no git
 │   ├── blast-radius-guard.sh # Layer 1 PreToolUse write-guard Perl entrypoint
 │   ├── aapp-pre-commit    # Layer 2 Authoritative pre-commit Perl entrypoint
@@ -74,13 +74,9 @@
 │   ├── aapp-commit-msg    # Commit-msg conciseness & trailer validator Perl entrypoint
 │   ├── aapp-post-commit   # Post-commit Option C staged note attacher Perl entrypoint
 │   ├── aapp-post-rewrite  # Post-rewrite commit SHA mapper Perl entrypoint
-│   ├── plan-template.md   # ADR-style blueprint template
-│   ├── group-template.md  # Group plan blueprint template (with its Amendments Ledger)
-│   ├── adoption.md        # Starter adoption checklist template (P-63)
-│   ├── issues.md          # Active flat defect table template
-│   ├── issues_road_map.md # Work queue template (plan blockers, queued issues)
-│   ├── done-issues-archive.md # Relocated defect archive template
-│   ├── 000-archive-ledger.md  # Master architectural archive ledger template
+│   ├── documents/         # Plan, group plan (with its Amendments Ledger) and RFC templates
+│   ├── checklists/        # Refine checklist, execution invariants, execution skeleton
+│   ├── seeds/             # Starters `aapp init` copies once (ledgers, adoption, PROJECT.MD, codemap, architecture, changelog) and the managed AGENTS.md, pickup.md, release_checklist.md
 │   └── skills/            # Universal AAPP lifecycle skills
 ├── t/                     # Perl test files run by `AAPP::Tests` (`aapp test`, or `prove -l t/`); not installed
 │   ├── core/              # `<name>.t`: the tests of `lib/docs/core/<name>.md`
@@ -145,21 +141,16 @@ Every implementation introducing new files, interfaces, or architectural contrac
 #### Verb Behaviour Contracts (P-34)
 Each daily verb's behaviour is specified once, at `lib/docs/verbs/<verb>.md` (Ingress, Preconditions, Failure modes, Effects, Exit, Tests), and `lib/verbs.tsv` links it in a fifth `contract` column so agents reach the contract in the same read as the registry. The contract is the source of truth; tests in `t/verb/<verb>.t` are derived from it, failure modes first, and current code that violates a line is marked `⚠️ Divergence` in the contract rather than described as intended. Correspondence is bidirectional and fail-closed (`t/core/verb_contracts.t`): every daily row names an existing contract, every contract has exactly one row, every declared test exists. `aapp develop` seeds `.githooks/aapp-pre-commit-develop` (`AAPP::Hooks::PreCommitDevelop`) to run that check on commits touching the registry, contracts, core tests or verb suites; `aapp init` never seeds it. `aapp help` stays user-facing and never renders contracts.
 #### Three-Tier Document Governance & Delimited Template Sync (P-25)
-Repository templates are categorized into three distinct operational tiers to prevent protocol drift without destroying project-specific customization:
+Templates, managed documents and seeds are kept apart (P-182):
 
-- **Tier 1 (Pure Reusable Templates):** Scaffold assets (`.plans/plan-template.md`, `.plans/release/release_checklist.md`, `.plans/done/000-archive-ledger.md`) kept synchronized with canonical protocol invariants. When diverged without delimiters in `safe` mode, writes a `.new` buffer rather than overwriting.
-- **Tier 2 (Hybrid Governance Documents):** Core protocol blocks synchronized strictly within HTML delimiters (`<!-- AAPP-PROTOCOL:START -->` ... `<!-- AAPP-PROTOCOL:END -->`) in `.agents/AGENTS.md` and `.plans/pickup.md`, preserving surrounding custom rules and user ideas.
-- **Tier 3 (Pure Project Domain Data):** Live ledgers and project ownership docs (`.plans/ISSUES.md`, `.plans/issues_road_map.md`, `.plans/plans_road_map.md`, `.agents/CODEMAP.md`, `.agents/PROJECT.MD`, `ARCHITECTURE.md`) are seeded once on initial install and never overwritten during template sync.
-
-Template drift is probed by `aapp status` directing maintainers to `aapp init`.
-
+- **Templates (read in place, never copied):** the documents and checklists the kit renders again and again (`templates/documents/plan-template.md`, `group-template.md`, `rfc-template.md`; `templates/checklists/*.md`) are read from the installed kit through `AAPP::Paths::template_path`. No project holds a copy, so nothing drifts; `aapp install` replaces them on every upgrade, so they are never edited. A project customizes through `.agents/PROJECT.MD` (its own rules) and `on-refine` with kind `draft` (the shape of new plans).
+- **Tier 2 (Managed Documents):** core protocol blocks synchronized strictly within HTML delimiters (`<!-- AAPP-PROTOCOL:START -->` ... `<!-- AAPP-PROTOCOL:END -->`) in `.agents/AGENTS.md`, `.plans/pickup.md` and `.plans/release/release_checklist.md`, from `templates/seeds/`, on every `aapp init`, preserving surrounding custom rules, user ideas and release steps.
+- **Tier 3 (Pure Project Domain Data):** live ledgers and project ownership docs (`.plans/ISSUES.md`, `.plans/issues_road_map.md`, `.plans/plans_road_map.md`, `.agents/CODEMAP.md`, `.agents/PROJECT.MD`, `ARCHITECTURE.md`) are seeded once from `templates/seeds/` on initial install and never overwritten.
 #### Continuous Documentation Navigation Invariant
 All high-level architectural documentation assets (`ARCHITECTURE.md`, `MANUAL.md`, `CHEATSHEET.md`, `CODEMAP.md`) and workflow cookbooks must maintain continuous bidirectional navigation links without dead-ends.
 
 #### Kit Release Lifecycle Hook & Version Synchronizer (P-59)
-The AAPP Kit dogfoods its lifecycle hook engine by implementing `scripts/kit-on-release.sh` as an `on-release` action delegate. During `aapp release`, it extracts `AAPP_RAW_VERSION` via Dual Delivery (env + STDIN JSON) and atomically synchronizes the `AAPP_VERSION="<version>"` line below `__DATA__` in the `aapp` entry and advances `<!-- AAPP-PROTOCOL:START v<version> -->` delimiter blocks across the starter templates in `templates/`.
-
-
+The AAPP Kit dogfoods its lifecycle hook engine by implementing `scripts/kit-on-release.sh` as an `on-release` action delegate. During `aapp release`, it extracts `AAPP_RAW_VERSION` via Dual Delivery (env + STDIN JSON) and atomically synchronizes the `AAPP_VERSION="<version>"` line below `__DATA__` in the `aapp` entry and advances `<!-- AAPP-PROTOCOL:START v<version> -->` delimiter blocks across every template under `templates/`, subfolders included.
 ### Testing
 
 #### Test Harness Sandbox Confinement
@@ -320,3 +311,10 @@ AAPP structures project completion and releases into immutable milestone bundles
 * **Hook-Delegated Versioning**: Language-agnostic version bumping dispatches `on-release` action delegate with Dual Delivery (`stdin` JSON + POSIX environment variables) rather than hardcoding application manifest files.
 
 
+## Agent Lifecycle Checklists: Templates, Invariants & the Scratch File (P-173)
+Every agent, in any project, gets the same standard checks at each phase, so a project's rules are re-read at refine and written into the plan, where they outlast an agent's context. Guides, not gates: the kit writes the checklists, it never checks that they were worked through.
+
+- **One template home (P-182):** the kit's `templates/`, in `documents/`, `checklists/` and `seeds/`, read through `AAPP::Paths::template_path($relative)` only (`$AAPP_TEMPLATES` in tests, else the installed kit).
+- **`aapp draft` through the refine hooks (P-182):** a draft commits through `edit_commit` with kind `draft`, so `pre-refine`, `on-refine` (which may shape the new plan inside the draft's commit) and `post-refine` see it; there is no `post-draft`. Every refine event carries one payload: `plan_id`, `kind`, `args`, `files`, `r_num`, `why` (and `commit` after it lands); `r_num` and `why` name the R-line a strict-mode join wrote into its group's ledger (P-130), from `draft … group` and `plan join` alike.
+- **The scratch file (P-152, P-174):** `.plans/scratch/<plan-id>.md`, local and git-ignored, one file in two phases. From `draft` until `start` it holds the refine checklist (`templates/checklists/refine-checklist.md`), written once (at `draft`, at `offline sync`, or by `aapp plan commit` when missing) and never rewritten: a helper read through at each refinement, review and freeze, with room for the agent's dated notes, leads to re-check; the checklist's first check is the project's `.agents/PROJECT.MD`. At `start` it becomes the execution skeleton (`templates/checklists/execution-scratch.md`: Handoff State, Micro-Tasks, Findings & Edge Cases), an optional helper for resuming and for subagents. A group plan writes no skeleton: it keeps the refine checklist until its `done`. `done` and `abort` remove it; it is never cited in a plan, a commit or the changelog.
+- **Execution invariants just in time (P-152):** the plan template's protocol block is empty. `start` fills it from `templates/checklists/execution-invariants.md` through `AAPP::Doc::Plan::protocol_fill`: exactly one marker pair in the plan and in the template, only the template's inner lines injected, headed by a version line from the template's start marker, the plan's markers kept. A restart of a plan already ⚡ keeps a filled block and its scratch file, and fills or writes only what is missing. `done` and `abort` empty it (`protocol_empty`) before archiving; a group or mini plan takes no block. The invariants end by pointing to `.agents/PROJECT.MD`.
