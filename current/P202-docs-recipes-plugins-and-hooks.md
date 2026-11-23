@@ -53,16 +53,16 @@ Wave 3 member of `P-187`. Deep-verifies and updates all 4 recipes under `docs/re
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Check Against Code & Reference Docs
-- [ ] Task 1.1: Audit `docs/recipes/plugins-and-hooks/01-deploy-on-done-hook.md` and `02-custom-pre-gate-hooks.md` against `AAPP::HookDispatcher` and `docs/reference/04` + `06`.
-- [ ] Task 1.2: Audit `docs/recipes/plugins-and-hooks/03-github-issues-tracker-plugin.md` and `04-authoring-custom-action-plugins.md` against `AAPP::HookDispatcher` and `lib/docs/core/plugin_protocol.md`.
+- [x] Task 1.1: Audit `docs/recipes/plugins-and-hooks/01-deploy-on-done-hook.md` and `02-custom-pre-gate-hooks.md` against `AAPP::HookDispatcher` and `docs/reference/04` + `06`.
+- [x] Task 1.2: Audit `docs/recipes/plugins-and-hooks/03-github-issues-tracker-plugin.md` and `04-authoring-custom-action-plugins.md` against `AAPP::HookDispatcher` and `lib/docs/core/plugin_protocol.md`.
 
 ### Phase 2: Update Documentation
-- [ ] Task 2.1: Update `01-deploy-on-done-hook.md` and `02-custom-pre-gate-hooks.md`.
-- [ ] Task 2.2: Update `03-github-issues-tracker-plugin.md` and `04-authoring-custom-action-plugins.md`.
+- [x] Task 2.1: Update `01-deploy-on-done-hook.md` and `02-custom-pre-gate-hooks.md`.
+- [x] Task 2.2: Update `03-github-issues-tracker-plugin.md` and `04-authoring-custom-action-plugins.md`.
 
 ### Phase 3: Verification
-- [ ] Task 3.1: Verify zero broken relative links, zero machine paths, and zero stale `.sh`/`aapp refine` references.
-- [ ] Task 3.2: Log any out-of-bounds code or `lib/docs/` discrepancies via `aapp issue log`.
+- [x] Task 3.1: Verify zero broken relative links, zero machine paths, and zero stale `.sh`/`aapp refine` references.
+- [x] Task 3.2: Log any out-of-bounds code or `lib/docs/` discrepancies via `aapp issue log`.
 
 ---
 
@@ -86,6 +86,7 @@ Wave 3 member of `P-187`. Deep-verifies and updates all 4 recipes under `docs/re
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Audited all 4 `plugins-and-hooks` recipes and removed retired `$AAPP_LIB/aapp-lib.sh` from `04-authoring-custom-action-plugins.md`; `core/doc_links` passed (`4/4`).
 * **2026-11-23:** Plan activated into ⚡ In Development via start.
 * **2026-11-23:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-22:** Plan drafted as Wave 3 member of `P-187`.
