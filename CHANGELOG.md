@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- verify and update docs/reference/02-cli-commands-and-verbs.md against all lib/docs/verbs/*.md and lib/AAPP/Runner/ (`P-196`)
 - verify and update docs/reference/01-lifecycle-state-machine.md and 07-issue-protocol.md against Perl plan and issue modules (`P-195`)
 - verify and update docs/reference/03-configuration-matrix.md and 15-configuration-hierarchy.md against Perl AAPP::Config (`P-189`)
 - verify and update docs/reference/05-ai-attribution-and-notes.md and 08-output-json.md against Perl AAPP::Attribution and AAPP::JSON (`P-190`)

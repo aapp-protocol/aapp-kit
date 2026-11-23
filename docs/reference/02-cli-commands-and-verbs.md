@@ -17,47 +17,25 @@ A plan is named by `P-<N>`, a bare `<N>`, its file name, or a slug prefix. An is
 
 ### `aapp status`
 ```text
-aapp status [short | json]
+aapp status [short | plans | json]
 ```
-- *(no argument)*: the four-pillar briefing: Shipped (unreleased changelog), Issues (work queue, then the count of the rest), Plans (state matrix, groups with their members) and Pickup (ideas), then the adoption tasks and the next action.
+- *(no argument)*: the four-pillar briefing: Shipped (unreleased changelog), Issues (work queue, then the count of the rest), Plans (the plans queue, active plans, groups with their members) and Pickup (ideas), then the adoption tasks and the next action.
 - `short` (or `summary`): one line.
+- `plans`: the plan board and queue.
 - `json`: the briefing as one JSON document ([08. JSON Output](08-output-json.md)).
 
 Settings: [Status & Output](03-configuration-matrix.md#status--output), [Issues & Fixes](03-configuration-matrix.md#issues--fixes) (`aapp.issueSyncWindow`).
 
 ### `aapp draft`
 ```text
-aapp draft [slug] [issue <num> | group [<id>]]
+aapp draft [slug] [issue <num> | group [<id>] [why "<text>"]]
 ```
-- `<slug>`: takes the next Plan ID, writes `.plans/current/P<N>-<slug>.md` from the plan template (title from the slug), registers it in the state matrix, and commits. The plan is `🟣 Under Review`.
+- `<slug>`: takes the next Plan ID, writes `.plans/current/P<N>-<slug>.md` from the plan template (title from the slug), writes the refine checklist to `.plans/pickup/scratch/P-<N>.md`, and commits. The plan is `🟣 Under Review`.
 - *(no slug)*: offers the open pickup ideas and issues to draft from.
 - `issue <num>`: the plan is made for an issue: its `Target Issue` is set, the issue's row links the plan and becomes `🔵 Planned` (promotion, [03. Two Lanes](../concepts/03-two-lane-governance.md)).
-- `group`: drafts a group plan and its amendments member together; `group <id>` drafts a member of group `<id>`.
+- `group`: drafts a group plan; `group <id> [why "<text>"]` drafts a member of group `<id>`.
 
 Plan IDs: [18. Plan ID Allocation](18-plan-id-allocation.md). A provider that cannot be reached stages the draft offline ([Offline](03-configuration-matrix.md#offline)).
-
-### `aapp refine`
-```text
-aapp refine <id> "<what changed>"
-aapp refine <id> blocked <num> | unblocked <num>
-aapp refine <id> slug <new-slug>
-aapp refine <id> closes <num> [remove]
-aapp refine <id> group <group> | none
-aapp refine <amend-id> request "<summary>" [file <path> [for <plan-id>] | heading "<heading>"]
-aapp refine <amend-id> approve <n> | refuse <n> "<reason>" | decision <n> "<reason>" | decision "<heading>" "<reason>"
-aapp refine pickup "<msg>"
-aapp refine issues "<msg>" [branch <num> <name>] [note <num> "<text>"]…
-```
-- `"<what changed>"`: commits your edit of the plan file, alone, as `plan(refine): <id> <what changed>`.
-- `blocked <num>` / `unblocked <num>`: blocks the plan on an issue, or takes a closed issue off by hand.
-- `slug <new-slug>`: renames the plan and repairs every link to it.
-- `closes <num> [remove]`: lists a further issue the plan sorts; `done` closes it.
-- `group <group>` / `group none`: moves a plan into a group, or out of it, before it starts.
-- `request`, `approve`, `refuse`, `decision`: the group amendments ledger ([16. Group Amendments](16-group-amendments.md)).
-- `pickup "<msg>"`: commits a hand edit of `pickup.md`, after checking every line.
-- `issues "<msg>"`: commits changes to existing issue rows; `branch <num> <name>` names the branch an issue's fix must land on; `note <num> "<text>"` adds a note kept outside Git.
-
-Details, ownership and refusals: [01. Lifecycle §3.4](01-lifecycle-state-machine.md#34-committing-plan-edits-aapp-refine).
 
 ### `aapp tdd`
 ```text
@@ -84,15 +62,35 @@ The kind of review follows the plan's Status. Skill: `/aapp-review`.
 ### `aapp plan`
 ```text
 aapp plan [query]
+aapp plan commit <id> "<what changed>"
+aapp plan rename <id> <new-slug>
+aapp plan block <id> <num> | unblock <id> <num>
+aapp plan closes (add | remove) <id> <num>
+aapp plan join <id> <group> [why "<text>"] | leave <id>
+aapp plan queue <id> [top | normal | low | before <id> | remove]
+aapp plan rebase <id>
+aapp plan amend <id> deviation "<why>" [file <path>]
+aapp plan amend <id> request "<why>" file <path> [land now] | approve <n>… [land now] | refuse <n> "<reason>" | withdraw <n> "<why>" | status [json]
+aapp plan amend group <gid> request "<why>" (file <path> [for <owner-id>] [land now] | heading "<heading>") | approve <n>… [land now] | refuse <n> "<reason>" | withdraw <n> "<why>" | decision (<n> | "<heading>") "<reason>" | status [json]
 aapp plan conflict-check <id> <id>… [json]
 aapp plan conflict-free [<id> | <group>] [json]
 aapp plan abort <id> [reason "<text>"] [keep-branch] [force] [force-cleanup] [confirm]
+aapp plan restore <id> [reason "<text>"] [group (<group-id> | none)]
 ```
-- *(no argument)* / `<query>`: the planning switchboard: how to plan, and the plans that match.
+- *(no argument)* / `<query>`: the planning switchboard: how to plan, and the plans that match. (`draft`, `tdd`, `freeze`, `start`, `freeze-start`, `done`, `active`, `status` are also words under `aapp plan`.)
+- `commit "<what changed>"`: commits hand/agent edits to that plan file alone in `.plans/` (`plan(refine): <id> <what changed>`). **Not to be confused with `aapp commit`, which commits staged code in the code worktree.** Details: [01. Lifecycle §3.4](01-lifecycle-state-machine.md#34-committing-plan-edits-aapp-plan-commit).
+- `rename <id> <new-slug>`: renames the plan file and repairs every link to it.
+- `block <id> <num>` / `unblock <id> <num>`: blocks the plan on an active issue, or takes a closed issue off by hand.
+- `closes (add | remove) <id> <num>`: updates `* **Also Closes:**`; `done` closes those issues with the plan's commit.
+- `join <id> <group>` / `leave <id>`: moves an unstarted plan into or out of a group.
+- `queue <id>`: orders `.plans/plans_road_map.md` (a person's decision).
+- `rebase <id>`: rebases an in-development worktree plan onto its parent branch.
+- `amend`: plan and group amendments ([16. Group Amendments](16-group-amendments.md)).
 - `conflict-check <id> <id>…`: compares the Target Files of two or more plans, any status (a group expands to its members). Exit 0 when disjoint (shared docs are noted, not counted), 1 naming each colliding file.
 - `conflict-free`: every pending plan against the plans in development; `conflict-free <id>`: every other plan against `<id>`; `conflict-free <group>`: the group's members placed in waves that can run side by side.
 - `json`: the same result as one JSON document.
 - `abort <id>`: abandons a plan, any status: archived to `.plans/aborted/`, its worktree and branch removed (`keep-branch` keeps the branch), its issue back to `🟡 Incubated`. `force` discards uncommitted work in its worktree; `force-cleanup` deletes ignored files there too; `confirm` skips the prompt for a group. Run it from the main checkout, and only when a person asks.
+- `restore <id>`: brings an aborted plan back from `.plans/aborted/`.
 
 ### `aapp plan-status`
 ```text
@@ -100,16 +98,6 @@ aapp plan-status [id]
 ```
 - *(no argument)*: the lane overview of every plan in `.plans/current/`.
 - `<id>`: one plan: title, Status, file, unresolved open questions, Target Files; for an amendments member also its requests and decisions. Read-only.
-
-### `aapp matrix`
-```text
-aapp matrix [check]
-```
-- *(no argument)*: re-derives `.plans/state_matrix.md` from the plans' Status lines, keeping its hand-written Roadmap and row notes.
-- `check`: audits only; exit 1 when the matrix has drifted.
-- A plan has a row only while it is in `.plans/current/`; once archived, aborted or renamed, the archive ledger (`done/000-archive-ledger.md`, `aborted/000-aborted-ledger.md`) is its record.
-- A Status that matches no known status is listed under *Unrecognized Status*, so a typo is visible instead of filed away.
-- While the project is paused, the matrix is written but not committed; run `aapp matrix` again after `aapp resume` to commit it.
 
 Custom statuses: `aapp.planState.<slug>` ([Plans & Worktrees](03-configuration-matrix.md#plans--worktrees)).
 
@@ -140,7 +128,7 @@ aapp freeze-start <id> [worktree <path> [branch <name>]]
 ```text
 aapp done <id> [squash | ff | hook] [target <branch>] [no-cleanup] [force-cleanup] [override-hotfix-cap] | no-integrate
 ```
-- Archives an implemented plan: moves it to `.plans/done/`, appends the archive ledger, updates the matrix, closes its Target Issue and the issues it lists under `Also Closes`, and fires `pre-done` (a gate, e.g. green tests) and `post-done`.
+- Archives an implemented plan: moves it to `.plans/done/`, appends the archive ledger, removes it from `.plans/plans_road_map.md` and `.plans/pickup/scratch/`, closes its Target Issue and the issues it lists under `Also Closes`, and fires `pre-done` (a gate, e.g. green tests) and `post-done`.
 - For a plan with its own worktree, lands its branch in the parent its `Base:` names: by `aapp.integrate`, or the strategy named (`squash`, `ff`, `hook`); `no-integrate` archives only. Under `manual` it asks how to land on a terminal and refuses without one, naming the words.
 - On an archived plan, `done <id>` retries its landing.
 - `target <branch>` lands a plan in no group elsewhere when the branch it was cut from is gone (the plan branch must contain `<branch>`); refused for a group and for a member.
@@ -156,7 +144,7 @@ aapp commit amend ["<msg>"]
 aapp commit adopt <sha>…
 aapp commit "<msg>" amendment <n>
 ```
-- `"<msg>"`: commits the staged code for the active plan with the attribution the repository asks for, records its hash in the plan's `Commits:`, and on the plan's first commit writes its changelog entry. **Not to be confused with `aapp refine`, which commits plan text.**
+- `"<msg>"`: commits the staged code for the active plan in the code worktree with the attribution the repository asks for, records its hash in the plan's `Commits:`, and on the plan's first commit writes its changelog entry. **Not to be confused with `aapp plan commit`, which commits hand/agent edits to a blueprint in `.plans/`.**
 - `agent`/`vendor`/`model`: the AI identity for the trailers (or `AAPP_AGENT_*`, or `aapp.aiAgent`/`aiVendor`/`aiModel`).
 - `note "<text>"`: attaches a Git note to the commit.
 - `changelog "<text>"`: the entry for a fix's mini plan.
@@ -197,6 +185,9 @@ aapp issue close <id> [sha <sha>] [summary "<text>"]
 aapp issue abort <num> [reason "<text>"] [keep-branch] [force] [force-cleanup] [confirm]
 aapp issue list [<n> | all] [confirm] [json]
 aapp issue list note <num>
+aapp issue commit "<msg>"
+aapp issue branch <num> <name>
+aapp issue note <num> "<text>"
 ```
 - `log`: logs an issue: takes its id, writes the row (`<sev>`: Critical, High, Medium or Low; `<type>`: an uppercase token) and commits. `file` fills its Location; `branch` names where its fix must land; `note` is its description, kept outside Git.
 - `hotfix`: from a plan's worktree, logs a bug that blocks the plan, queues it as a plan blocker and blocks the plan, in one commit; `plan` drafts a plan for it instead of queueing.
@@ -205,8 +196,27 @@ aapp issue list note <num>
 - `close <id>`: closes a fixed issue: its fix lands as one commit and the row moves to the archive. `sha` and `summary` set what the archive records.
 - `abort <num>`: withdraws an issue that is wrong or unwanted, with its plan or open mini plan; only when a person asks. The other tokens pass to `aapp plan abort`.
 - `list`: the open issues (20 by default; `<n>` or `all`); `json` as a document; `list note <num>`: one issue with its description and notes.
+- `commit "<msg>"`: commits hand edits to existing rows of `ISSUES.md` and `issues_road_map.md` (new rows come only from `aapp issue log`).
+- `branch <num> <name>`: names the branch an issue's fix must land on.
+- `note <num> "<text>"`: adds a dated, signed note kept outside Git.
 
 Settings: [Issues & Fixes](03-configuration-matrix.md#issues--fixes). Background: [03. Two Lanes](../concepts/03-two-lane-governance.md), [07. Issue Protocol](07-issue-protocol.md). Skill: `/aapp-fix`.
+
+### `aapp pickup`
+```text
+aapp pickup [list [<n> | all] [category <cat>] [older-than <N>d] [sort age] [json]]
+aapp pickup categories [json]
+aapp pickup add "<title>" "<file>" "<description>"
+aapp pickup add stdin [json]
+aapp pickup edit "<key>" "<new title>" "<file>" "<description>"
+aapp pickup delete "<key>"
+aapp pickup draft "<key>" [plan <slug> | issue <sev> <type>]
+aapp pickup commit "<msg>"
+```
+- `list` (default) / `categories`: lists ideas in `.plans/pickup.md` and categories under `.plans/pickup/sort/`.
+- `add` / `edit` / `delete`: manages ideas in `pickup.md` (and optional detail files under `.plans/pickup/`).
+- `draft`: promotes an idea to a draft plan or an issue.
+- `commit "<msg>"`: validates and commits hand edits to `pickup.md`.
 
 ### `aapp offline`
 ```text
@@ -333,7 +343,7 @@ Everything an agent does through skills, a person can do from the terminal:
 aapp status                         # the briefing
 aapp draft my-feature               # P-20, in .plans/current/P20-my-feature.md
 #   edit §2 (design) and §4 (Target Files), answer §5, then:
-aapp refine P-20 "design and targets"
+aapp plan commit P-20 "design and targets"
 aapp freeze-start P-20              # lock and start (own worktree with aapp.planWorktrees on)
 #   work inside the Target Files, then:
 git add src/
