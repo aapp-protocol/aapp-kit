@@ -5,7 +5,7 @@
 * **Changelog:** Changed: verify and update docs/reference/16-group-amendments.md against aapp plan amend and AAPP::GroupDocs (including F34)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Group:** P-187
 * **Commits:** none
@@ -66,5 +66,6 @@ Wave 2 standalone member of `P-187`. Deep-verifies and rewrites `docs/reference/
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-23:** Added coordination reference to group `P-204` (`P-205`, `P-208`, `P-153`, `P-206`).
 * **2026-11-22:** Plan drafted as Wave 2 member of `P-187`.
