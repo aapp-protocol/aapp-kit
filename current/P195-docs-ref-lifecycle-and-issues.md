@@ -9,7 +9,7 @@
 * **Base:** `25c59852` (feature/post-port-docs-overhaul)
 * **Worktree:** .workspace/P195 (plan/P195-docs-ref-lifecycle-and-issues)
 * **Group:** P-187
-* **Commits:** none
+* **Commits:** `030681fb`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
