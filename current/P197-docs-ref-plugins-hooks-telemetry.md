@@ -53,18 +53,18 @@ Wave 2 member of `P-187`. Deep-verifies and updates `docs/reference/04-plugin-an
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Check Against Code & Contracts
-- [ ] Task 1.1: Audit `docs/reference/04-plugin-and-hook-engine.md` against `AAPP::HookDispatcher`, `AAPP::Hook`, `AAPP::Hooks::*`, and `lib/docs/core/hooks.md`.
-- [ ] Task 1.2: Audit `docs/reference/06-plugin-protocol.md` against `AAPP::HookDispatcher`, `AAPP::Governance`, and `lib/docs/core/{plugin_protocol,governance}.md`.
-- [ ] Task 1.3: Audit `docs/reference/09-event-telemetry.md` against `AAPP::Logger` callers and `lib/docs/core/event_telemetry.md`.
+- [x] Task 1.1: Audit `docs/reference/04-plugin-and-hook-engine.md` against `AAPP::HookDispatcher`, `AAPP::Hook`, `AAPP::Hooks::*`, and `lib/docs/core/hooks.md`.
+- [x] Task 1.2: Audit `docs/reference/06-plugin-protocol.md` against `AAPP::HookDispatcher`, `AAPP::Governance`, and `lib/docs/core/{plugin_protocol,governance}.md`.
+- [x] Task 1.3: Audit `docs/reference/09-event-telemetry.md` against `AAPP::Logger` callers and `lib/docs/core/event_telemetry.md`.
 
 ### Phase 2: Update Documentation
-- [ ] Task 2.1: Update `docs/reference/04-plugin-and-hook-engine.md`.
-- [ ] Task 2.2: Update `docs/reference/06-plugin-protocol.md`.
-- [ ] Task 2.3: Update `docs/reference/09-event-telemetry.md`.
+- [x] Task 2.1: Update `docs/reference/04-plugin-and-hook-engine.md`.
+- [x] Task 2.2: Update `docs/reference/06-plugin-protocol.md`.
+- [x] Task 2.3: Update `docs/reference/09-event-telemetry.md`.
 
 ### Phase 3: Verification
-- [ ] Task 3.1: Verify zero broken relative links, zero machine paths, and zero stale `.sh`/bash references.
-- [ ] Task 3.2: Log any out-of-bounds code or `lib/docs/` discrepancies via `aapp issue log`.
+- [x] Task 3.1: Verify zero broken relative links, zero machine paths, and zero stale `.sh`/bash references.
+- [x] Task 3.2: Log any out-of-bounds code or `lib/docs/` discrepancies via `aapp issue log`.
 
 ---
 
@@ -87,6 +87,7 @@ Wave 2 member of `P-187`. Deep-verifies and updates `docs/reference/04-plugin-an
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Updated `04-plugin-and-hook-engine.md`, `06-plugin-protocol.md`, and `09-event-telemetry.md`; `core/doc_links` passed (`4/4`).
 * **2026-11-23:** Plan activated into ⚡ In Development via start.
 * **2026-11-23:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-23:** Added coordination references for `P-173` (done), `P-207`, and group `P-204` (`P-205`, `P-153`, `P-206`).
