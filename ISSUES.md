@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #287 | `Medium` | `BUG` | 2026-11-23 | `lib/AAPP/Plan.pm`, `lib/AAPP/Runner/Plan/Block.pm` | plan block on an incubator plan sets BLOCKED, so tdd and freeze refuse it (refuse_unless_incubator) and unblock refuses while the issue is open: its design work stops; the tdd refusal also says 'can be frozen' |  | 🟡 `Incubated` |  |
 | #286 | `High` | `GAP` | 2026-11-23 | `lib/AAPP/MiniPlan.pm`, `lib/AAPP/Runner/Commit.pm`, `lib/AAPP/Issue.pm` | mini plan landings (issue close of a fix, a land now amendment commit) fire no pre-done hook, so the project's test gate never runs before they land; the payload names no kind and no changed files |  | 🟡 `Incubated` |  |
 | #284 | `Medium` | `BUG` | 2026-11-23 | `lib/AAPP/Plan.pm`, `templates/seeds/AGENTS.md` | owner_check refuses refining an unstarted member (Under Review, Refining) of a group in development from any checkout not bound to the group; only the group plan and started members should be owner-only |  | 🟡 `Incubated` |  |
 | #283 | `Medium` | `GAP` | 2026-11-23 | `lib/AAPP/Hooks/PostRewrite.pm`, `lib/AAPP/Runner/Commit.pm` | after a refused post-rewrite record no verb re-records a plan's Commits; the old hint (set Commits by hand, aapp plan commit) is refused, as an in-development plan's header is locked |  | 🟡 `Incubated` |  |
