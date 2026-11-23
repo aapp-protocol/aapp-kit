@@ -73,7 +73,7 @@ In GitHub repository settings under **Branches** -> **Branch protection rules**:
 2. Require linear commit history (optional, recommended for clean atomic plans).
 
 ### 3. Verify in a Pull Request
-Open a test pull request. Observe that GitHub Actions runs the verification suite, ensuring that the state matrix matches plan statuses and no out-of-bounds commits or machine-specific links exist.
+Open a test pull request. Observe that GitHub Actions runs the verification suite, ensuring that planning health passes and no out-of-bounds commits or machine-specific links exist.
 
 ## ⚠️ Critical Invariants & Gotchas
 - **Full History Fetch**: `actions/checkout` must specify `fetch-depth: 0` so that `git merge-base` and tag reachability checks have access to full commit history.

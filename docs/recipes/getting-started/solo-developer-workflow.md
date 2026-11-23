@@ -24,7 +24,7 @@ When an idea or bug surfaces, record it instantly without interrupting your curr
 aapp issue log normal BUG "Authentication fails on empty password string" file src/auth/login.ts
 
 # Or append a quick idea to pickup.md
-aapp refine pickup "OAuth2: add GitHub provider support"
+aapp pickup add "OAuth2" "" "add GitHub provider support"
 ```
 
 ### 2. Draft an Execution Blueprint
