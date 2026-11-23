@@ -9,7 +9,7 @@
 * **Base:** `58c3cd88` (feature/post-port-docs-overhaul)
 * **Worktree:** .workspace/P197 (plan/P197-docs-ref-plugins-hooks-telemetry)
 * **Group:** P-187
-* **Commits:** none
+* **Commits:** `4f2576e3`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
