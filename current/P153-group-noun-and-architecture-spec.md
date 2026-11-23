@@ -416,7 +416,7 @@ Removed: `t/verb/plan/draft.t::test_draft_member_joins_group`, `t/verb/plan/draf
 ---
 
 ## 📦 6. Change Log & Refinement History
-* **2026-11-23:** Failure tests declared (78 in 14 files, two removed); `aapp done <id>` resolves by kind to `group done` or `plan done`, both kept distinct; Target Files: group done tests stay in `integrate.t`, the issue, JSON, pre-commit, hooks and freeze tests and their contracts join.
+* **2026-11-23:** Failure tests declared (76 in 14 files, two removed); `aapp done <id>` resolves by kind to `group done` or `plan done`, both kept distinct; Target Files: group done tests stay in `integrate.t`, the issue, JSON, pre-commit, hooks and freeze tests and their contracts join.
 * **2026-11-23:** Task 1.1a names a rule, not plans: every group in `current/` at start, those in development left to their sessions.
 * **2026-11-22:** Group done keeps P-205's `return_requests` call when it moves to `Group::Done`.
 * **2026-11-22:** The ledger words leave for `aapp amend` (P-205): no `group ledger`, `request`, `approve`, `refuse` or `decision`, nor their modules, subjects and Target Files; status keeps only the group start hint. Template paths as group P-173 declares them (`templates/seeds/`, `templates/documents/`).
