@@ -5,7 +5,7 @@
 * **Changelog:** Fixed: a kit command commits a plan only when every change in it came through the kit; hand and agent edits go in through aapp plan commit alone, past its design lock
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Also Closes:** #278
 * **Base:** none
 * **Commits:** none
@@ -166,5 +166,6 @@ From a full run with a stub gate (check 1 against `HEAD`, `aapp plan commit` app
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-22:** Drafted from #277 and #278: one gate in `plans_commit`, checked against the committed version and the lock's content hash; `aapp plan commit` the one approved channel; the hash store records only kit writes and commits.
 * **2026-11-23:** Stub-gate run: `decision` is a second approved channel; the lease line holds the start and last-write hashes, so a lent lease checks against its lender; `aapp commit`, `start`, `done` and `aapp plan rebase` refuse a dirty plan before any change; the post-rewrite record warns and logs for a log watcher; the test inventory recorded; Q1 and Q2 resolved.
