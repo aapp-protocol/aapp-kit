@@ -190,6 +190,7 @@ Group-specific logic moves out of `AAPP::Runner::Plan::*` into `AAPP::Runner::Gr
 - **Hook payloads:** `post-draft` and the `draft` log event lose `group`, `r_num` and `why` (a draft joins no group). `post-group` for `add` carries `group`, `plan_id`, `position`, `r_num` (empty unless recorded) and `text`.
 - `Draft`, `Start`, `Done`: group plan drafting (bare `group`), feature-branch start (`FreezeStart.pm`'s group branch included), and group done (codemap application, P-205's `return_requests` before archiving, feature-branch merge) move out of `AAPP::Runner::Plan::Draft` / `Start` / `FreezeStart` / `Done` into `Group::*`. `Plan::Abort` and `Plan::Restore` stay on `aapp plan` (`plan abort <group>` and `plan restore` remain plan-lifecycle archival/recovery actions).
 - **Commit subjects name their noun and event** (`<noun>(<event>): <text>`, P-156 §2.4): `group(draft): scaffold P-<n> <slug>`, `group(start): <gid> on <branch>`, `group(done): archive <gid> to done/`, `group(add): <pid> to <gid>`, `group(remove): <pid> from <gid>`, `group(order): <pid> in <gid>`; they replace `plan(refine): … joins/leaves group` and `plan(start): start group …`. `lib/docs/verbs/group.md` names them.
+- **`aapp done <id>` resolves by kind:** the short form runs `aapp group done <id>` for a group plan (`AAPP::State::is_group_plan` on the resolved file) and `aapp plan done <id>` for any other plan, so a script calling `aapp done` keeps working; the resolution sits beside `AAPP::Runner::Plan::short_form`, one place. `aapp group done` and `aapp plan done` stay distinct: `aapp plan done <group>` is refused, naming `aapp group done <gid>`, and `aapp group done <pid>` for a plan that is not a group is refused, naming `aapp plan done <pid>`. An unknown id gets `plan done`'s refusal.
 - **Noun-level events:** `AAPP::Runner::Group->run` dispatches `pre-group` (gate) and `post-group` (observer) for words without lifecycle events of their own, with `{ command => 'group', event => $word, args => \@rest }`, plus `AAPP::Logger::log_event('group', $word, ...)`. `draft`, `start`, and `done` keep their own lifecycle events.
 
 ### 2.8 Guideline & Agent Protocol Sync
@@ -201,7 +202,7 @@ Group-specific logic moves out of `AAPP::Runner::Plan::*` into `AAPP::Runner::Gr
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
-- **Fallback Inventory**: `None (Clean Break)` — group commands leave `aapp plan` (`plan start <group>`, `plan done <group>`, `plan join`, `plan leave`, `draft … group <id> [why …]`, `restore … group <gid> | group none`) and move to `aapp group`; the `why` keyword of a join leaves the kit; `<!-- AAPP-GROUP-SPEC:END -->` is added to existing active group plans once with no slicing fallback.
+- **Fallback Inventory**: `None (Clean Break)` — group commands leave `aapp plan` (`plan start <group>`, `plan done <group>` (the short form `aapp done <group>` stays, resolving to `group done`), `plan join`, `plan leave`, `draft … group <id> [why …]`, `restore … group <gid> | group none`) and move to `aapp group`; the `why` keyword of a join leaves the kit; `<!-- AAPP-GROUP-SPEC:END -->` is added to existing active group plans once with no slicing fallback.
 
 ---
 
@@ -209,6 +210,84 @@ Group-specific logic moves out of `AAPP::Runner::Plan::*` into `AAPP::Runner::Gr
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
+- [ ] `t/core/doc_group.t::test_kind_from_title` -> a title starting `Group Plan P-` selects the group kind; `Plan P-` does not
+- [ ] `t/core/doc_group.t::test_head_fields_in_definition_order` -> `Members` and `Feature Branch` read and render in the definition order, the protocol block last
+- [ ] `t/core/doc_group.t::test_chapters_by_name` -> each chapter (goal, decisions, members & order, architecture & codemap, blast radius, open questions, ledger, change log) is found by name
+- [ ] `t/core/doc_group.t::test_members_order_records` -> §3 entries parse to order, id, slug and description
+- [ ] `t/core/doc_group.t::test_add_member_positions` -> `before`, `after`, `top`, `last` place the member and renumber
+- [ ] `t/core/doc_group.t::test_reorder_renumbers` -> a moved member renumbers §3
+- [ ] `t/core/doc_group.t::test_sync_members_header` -> `* **Members:**` follows §3
+- [ ] `t/core/doc_group.t::test_fixed_forms_without_regex` -> Members, §3 entries, request and decision lines parse on their separators
+- [ ] `t/core/doc_group.t::test_block_order_rules` -> default sections once, in order; numbered headings carry their default names; headings inside the fences are text
+- [ ] `t/core/doc_group.t::test_nested_fences` -> a four-backtick fence holding a three-backtick block stays one fence
+- [ ] `t/core/doc_group.t::test_render_spec_stops_at_delimiter` -> `render_spec` holds nothing after `<!-- AAPP-GROUP-SPEC:END -->`
+- [ ] `t/core/doc_group.t::test_render_spec_appends_decisions` -> the D lines follow the spec; R lines and the change log never
+- [ ] `t/verb/group.t::test_group_draft_writes_refine_checklist` -> moved from `t/verb/plan/draft.t`: `group draft`
+- [ ] `t/verb/group.t::test_draft_group_scaffolds_group_plan` -> moved: `group draft` scaffolds the group plan
+- [ ] `t/verb/group.t::test_draft_group_carries_its_ledger` -> moved: the drafted group has its ledger
+- [ ] `t/verb/group.t::test_group_start_cuts_feature_branch_from_parent` -> moved from `t/verb/plan/start.t`: `group start`
+- [ ] `t/verb/group.t::test_group_start_refuses_missing_branch` -> moved: `group start`
+- [ ] `t/verb/group.t::test_group_start_provisions_no_worktree` -> moved: `group start`
+- [ ] `t/verb/group.t::test_groups_do_not_nest` -> moved: `group start`
+- [ ] `t/verb/group.t::test_add_refusals` -> moved from `t/verb/plan/join.t` (`test_join_refusals`): `group add`
+- [ ] `t/verb/group.t::test_add_updates_header_and_order` -> moved (`test_join_updates_group_and_strict_why`): header and §3 updated, the strict record
+- [ ] `t/verb/group.t::test_strict_add_reports_r_num` -> moved (`test_strict_join_reports_r_num`)
+- [ ] `t/verb/group.t::test_remove_refuses_started_and_removes_membership` -> moved from `t/verb/plan/leave.t`: `group remove`
+- [ ] `t/verb/group.t::test_bare_group_runs_info` -> `aapp group <gid>` prints the same board as `group info <gid>`
+- [ ] `t/verb/group.t::test_info_board_order_and_tails` -> rows in §3 order; tails: worktree, archive folder and commit, blocking issue, `current/`
+- [ ] `t/verb/group.t::test_info_status_by_name_not_glyph` -> a status is read by its name; a changed glyph changes nothing
+- [ ] `t/verb/group.t::test_info_finds_done_and_released_members` -> members in `done/` and `release/*/plans/` are found and counted
+- [ ] `t/verb/group.t::test_info_verbose_shows_descriptions` -> `verbose` adds each member's description
+- [ ] `t/verb/group.t::test_next_names_first_unstarted` -> `group next` names the first unstarted, unblocked member
+- [ ] `t/verb/group.t::test_next_none_left` -> `group next` says when none is left
+- [ ] `t/verb/group.t::test_check_header_order_mismatch` -> `group check` reports `* **Members:**` and §3 out of step
+- [ ] `t/verb/group.t::test_check_orphans` -> a plan naming the group but not in its roster, and a member not naming it back
+- [ ] `t/verb/group.t::test_check_dangling_leases` -> an archived member's open file lease is reported
+- [ ] `t/verb/group.t::test_check_pre_done_readiness` -> open members and drifted sections are reported
+- [ ] `t/verb/group.t::test_spec_suppresses_requests_and_change_log` -> `group spec` prints up to the delimiter and the D lines; no R line, no change log
+- [ ] `t/verb/group.t::test_spec_json_envelope` -> `group spec json`: `goal`, `shared_decisions`, `members`, `architecture_and_codemap`, `decisions`
+- [ ] `t/verb/group.t::test_spec_refuses_missing_delimiter` -> exit 1, the delimiter named
+- [ ] `t/verb/group.t::test_list_current_groups` -> `group list` shows the groups in `current/`
+- [ ] `t/verb/group.t::test_list_all_with_release_tags` -> `group list all` adds `done/` and `release/*/plans/`, released ones tagged
+- [ ] `t/verb/group.t::test_add_positions_keep_header_and_order_in_sync` -> each position writes header and §3 in one commit
+- [ ] `t/verb/group.t::test_add_refuses_missing_or_dashed_text` -> no text, or text with ` — `: refused before any write
+- [ ] `t/verb/group.t::test_add_refuses_a_slug` -> only an existing plan id is added
+- [ ] `t/verb/group.t::test_order_moves_member` -> `group order` moves a member and renumbers
+- [ ] `t/verb/group.t::test_noun_events_and_log` -> a `pre-group` veto writes nothing; `post-group` and `log_event('group', <word>)` fire for words without lifecycle events
+- [ ] `t/verb/group.t::test_add_payload` -> `post-group` for `add` carries `group`, `plan_id`, `position`, `r_num`, `text`
+- [ ] `t/verb/group.t::test_commit_subjects` -> `group(draft|start|done|add|remove|order):` subjects
+- [ ] `t/verb/group.t::test_template_delimiter_and_commands` -> `group draft` writes the delimiter after `## Architecture & Codemap`; the comment names the `aapp group` commands
+- [ ] `t/verb/group.t::test_plan_words_lose_join_and_leave` -> `aapp plan join` and `aapp plan leave` are unknown words
+- [ ] `t/verb/group.t::test_draft_has_no_group_token` -> `aapp draft <slug> group <gid>` is refused
+- [ ] `t/verb/group.t::test_short_done_resolves_group` -> `aapp done <gid>` runs `group done`: same events and archive as `aapp group done <gid>`
+- [ ] `t/verb/group.t::test_group_done_refuses_plain_plan` -> `aapp group done <pid>` for a plan that is not a group: exit 1, names `aapp plan done <pid>`
+- [ ] `t/verb/plan/draft.t::test_post_draft_payload_has_no_group` -> `post-draft` and the `draft` event carry no `group`, `r_num` or `why`
+- [ ] `t/verb/plan/start.t::test_member_start_points_at_group_guide` -> the guide line names `aapp group spec <gid>`
+- [ ] `t/verb/plan/start.t::test_plan_start_refuses_group_plan` -> `aapp plan start <group>`: exit 1, names `aapp group start`
+- [ ] `t/verb/plan/done.t::test_plan_done_refuses_group_plan` -> `aapp plan done <group>`: exit 1, names `aapp group done`
+- [ ] `t/verb/plan/done.t::test_short_done_resolves_plan` -> `aapp done <pid>` still runs `plan done` for a plan that is not a group
+- [ ] `t/verb/plan_restore.t::test_restore_comes_back_bare` -> from `test_restore_group_membership`: a restored member has no `Group` field
+- [ ] `t/verb/plan_restore.t::test_restore_has_no_group_token` -> `restore <id> group <gid>` and `group none` are refused
+- [ ] `t/verb/plan/commit.t::test_members_order_commits_while_in_development` -> #220: §3 of an in-development group commits
+- [ ] `t/verb/plan/commit.t::test_shared_decisions_still_locked` -> #220: §2 of an in-development group is still refused
+- [ ] `t/verb/plan/freeze.t::test_group_freeze_refuses_block_order` -> a group with misordered default sections is refused at freeze
+- [ ] `t/verb/status.t::test_status_member_rereads_group_guide` -> the guide names `aapp group spec <gid>`
+- [ ] `t/verb/status.t::test_frozen_group_next_action_names_group_start` -> a frozen group's next action is `aapp group start <gid>`
+- [ ] `t/core/integrate.t::test_member_integrates_into_feature_branch` -> the group's acts use `group start`
+- [ ] `t/core/integrate.t::test_target_refused_for_group_and_member` -> `target` on `group done` and on a member's `done` is refused
+- [ ] `t/core/integrate.t::test_group_done_refuses_open_member` -> `group done`
+- [ ] `t/core/integrate.t::test_group_done_gates_merges_and_writes_docs` -> `group done`
+- [ ] `t/core/integrate.t::test_group_done_keeps_version_line` -> `group done`
+- [ ] `t/core/integrate.t::test_group_done_conflict_refuses_unchanged` -> `group done`
+- [ ] `t/core/integrate.t::test_group_done_commits_nothing_before_every_check_passed` -> `group done`
+- [ ] `t/core/integrate.t::test_group_done_refuses_feature_branch_checked_out` -> `group done`
+- [ ] `t/core/integrate.t::test_group_done_releases_buffer_and_writes_utf8` -> `group done`
+- [ ] `t/verb/issue.t::test_group_done_moves_issues_to_parent` -> through `group done`
+- [ ] `t/core/output_json.t::test_group_nests_members` -> set up with `group draft`, `draft` and `group add`
+- [ ] `t/core/pre-commit.t::test_spec_delimiter_passes_fence_lock` -> `<!-- AAPP-GROUP-SPEC:END -->` in a frozen group is not text outside the fences
+- [ ] `t/core/hooks.t::test_group_noun_events_in_catalog` -> `pre-group` and `post-group` are in the events catalog
+
+Removed: `t/verb/plan/draft.t::test_draft_member_joins_group`, `t/verb/plan/draft.t::test_draft_strict_join_records_its_why` (`draft … group` leaves; `group add` covers them); `t/verb/plan/join.t` and `t/verb/plan/leave.t` deleted. New call forms, no new test: `t/actions/E1.pm`, `t/actions/E4.pm`. Checked unchanged: the group tests of `t/verb/plan/abort.t` and `t/verb/plan/conflict-free.t`, `t/verb/plan/freeze.t::test_group_freeze_refuses_missing_architecture_section`, `t/core/pre-commit.t::test_group_and_amendments_lock`, `t/core/pre-commit.t::test_member_leaves_architecture_to_group`.
 
 ### Phase 1: Delimiter & Modular Chapter Model
 - [ ] Task 1.1: Insert `<!-- AAPP-GROUP-SPEC:END -->` in `templates/documents/group-template.md` immediately following `## Architecture & Codemap`, update its comment's command names (`aapp group start`, `aapp group add`, `aapp group done`), and point its "Read this whole plan" note at the specification above the delimiter (`aapp group spec <group-id>`).
@@ -225,7 +304,7 @@ Group-specific logic moves out of `AAPP::Runner::Plan::*` into `AAPP::Runner::Gr
 - [ ] Task 2.4: Implement `Spec.pm` and `List.pm` (`NEW FILE`, scanning `current/`, `done/`, and `release/*/plans`).
 - [ ] Task 2.5: Move group lifecycle implementations out of `Plan::Draft`, `Plan::Start`, `Plan::FreezeStart`, `Plan::Done` into `Draft.pm`, `Start.pm`, `Done.pm` (`NEW FILE`), and remove the group-only branches from `Plan::*`; register `pre-group` and `post-group` in `lib/AAPP/Hook.pm`; a frozen group's next action in `lib/AAPP/Runner/Status.pm` names `aapp group start <gid>`.
 - [ ] Task 2.5a: `aapp plan commit` lets a group plan's `Members & Order` change while frozen or in development (#220): `locked_change` in `lib/AAPP/Runner/Plan/Commit.pm`, a case in `t/verb/plan/commit.t`, its line in `lib/docs/verbs/plan.md`.
-- [ ] Task 2.6: Ensure `aapp` dispatcher routes `group` cleanly (`known_topic` / `runner_module`).
+- [ ] Task 2.6: `aapp done <id>` resolves by kind (§2.7); ensure `aapp` dispatcher routes `group` cleanly (`known_topic` / `runner_module`).
 
 ### Phase 3: Guidelines, Registry & Contracts
 - [ ] Task 3.1: Register `group` in `lib/verbs.tsv`.
@@ -263,7 +342,7 @@ Group-specific logic moves out of `AAPP::Runner::Plan::*` into `AAPP::Runner::Gr
 - [ ] `NEW FILE` -> `t/verb/group.t` -> Unit and integration tests for `aapp group` commands.
 - [ ] `lib/verbs.tsv` -> Register `group` verb and contract path.
 - [ ] `templates/documents/group-template.md` -> Add `<!-- AAPP-GROUP-SPEC:END -->` delimiter; its comment names the `aapp group` commands.
-- [ ] `templates/skills/aapp-done/SKILL.md` -> `aapp group done <gid>` replaces `aapp done <group>`.
+- [ ] `templates/skills/aapp-done/SKILL.md` -> `aapp done <id>` serves plans and groups (it resolves by kind); `aapp plan done` and `aapp group done` named as the distinct commands.
 - [ ] `templates/seeds/AGENTS.md` -> Update group reading and pipeline commands.
 - [ ] `templates/skills/aapp-start/SKILL.md` -> Update member start workflow to recommend `aapp group spec`.
 - [ ] `aapp` -> Ensure primary CLI dispatcher routes `group` noun cleanly.
@@ -277,7 +356,8 @@ Group-specific logic moves out of `AAPP::Runner::Plan::*` into `AAPP::Runner::Gr
 - [ ] `lib/AAPP/Runner/Plan/Restore.pm` -> Remove `group <gid> | group none`; a restored plan comes back bare.
 - [ ] `t/verb/plan_restore.t` -> Restore cases without `group`; a restored member comes back bare.
 - [ ] `t/actions/E1.pm` -> `draft … group <id>` becomes `draft` then `group add`; the `why` case moves to `t/verb/group.t`.
-- [ ] `t/core/integrate.t` -> `start <group>` becomes `group start`.
+- [ ] `t/core/integrate.t` -> The group's acts use `group start` and `group done`.
+- [ ] `lib/docs/core/integrate.md` -> Its contract lines follow.
 - [ ] `lib/AAPP/Runner/Plan/Start.pm` -> Remove group-plan start branch (moved to `Group::Start`).
 - [ ] `lib/AAPP/Runner/Plan/FreezeStart.pm` -> Remove `is_group_plan` / `group_start` branch (moved to `Group::Start`).
 - [ ] `lib/AAPP/Runner/Plan/Done.pm` -> Remove group-plan done branch (moved to `Group::Done`).
@@ -285,7 +365,16 @@ Group-specific logic moves out of `AAPP::Runner::Plan::*` into `AAPP::Runner::Gr
 - [ ] `lib/AAPP/Runner/Plan/Leave.pm` -> Delete (moved to `Group::Remove`).
 - [ ] `t/verb/plan/draft.t` -> Move group draft tests to `t/verb/group.t`.
 - [ ] `t/verb/plan/start.t` -> Move group start tests to `t/verb/group.t`.
-- [ ] `t/verb/plan/done.t` -> Move group done tests to `t/verb/group.t`.
+- [ ] `t/verb/plan/done.t` -> `plan done <group>` refused; `aapp done <id>` resolves by kind.
+- [ ] `t/verb/issue.t` -> A group's `done` through `group done`.
+- [ ] `lib/docs/verbs/issue.md` -> Its contract line follows.
+- [ ] `t/core/output_json.t` -> Group and member set up with `group draft`, `draft` and `group add`.
+- [ ] `lib/docs/core/output_json.md` -> Its contract line follows.
+- [ ] `t/core/pre-commit.t` -> The spec delimiter passes the fence lock.
+- [ ] `lib/docs/core/pre-commit.md` -> Its contract line.
+- [ ] `t/core/hooks.t` -> `pre-group` and `post-group` in the catalog.
+- [ ] `lib/docs/core/hooks.md` -> Its contract line.
+- [ ] `t/verb/plan/freeze.t` -> The group block order check at freeze.
 - [ ] `t/verb/plan/join.t` -> Move to `t/verb/group.t`.
 - [ ] `t/verb/plan/leave.t` -> Move to `t/verb/group.t`.
 - [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Allow `<!-- AAPP-GROUP-SPEC:END -->` delimiter in `_lock_group_fences`.
@@ -296,6 +385,20 @@ Group-specific logic moves out of `AAPP::Runner::Plan::*` into `AAPP::Runner::Gr
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
+- [ ] `t/core/doc_group.t` -> The group kind.
+- [ ] `t/verb/group.t` -> The noun.
+- [ ] `t/verb/plan/draft.t` -> Draft without groups.
+- [ ] `t/verb/plan/start.t` -> Member start; plan start refuses a group.
+- [ ] `t/verb/plan/done.t` -> Plan done refuses a group; the short form.
+- [ ] `t/verb/plan_restore.t` -> Restore comes back bare.
+- [ ] `t/verb/plan/commit.t` -> #220.
+- [ ] `t/verb/plan/freeze.t` -> Group block order.
+- [ ] `t/verb/status.t` -> Guide and next action.
+- [ ] `t/core/integrate.t` -> Group start and done.
+- [ ] `t/verb/issue.t` -> Group done moves issues.
+- [ ] `t/core/output_json.t` -> Group setup.
+- [ ] `t/core/pre-commit.t` -> The delimiter.
+- [ ] `t/core/hooks.t` -> The noun events.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Write guard remains untouched.
@@ -313,6 +416,7 @@ Group-specific logic moves out of `AAPP::Runner::Plan::*` into `AAPP::Runner::Gr
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Failure tests declared (78 in 14 files, two removed); `aapp done <id>` resolves by kind to `group done` or `plan done`, both kept distinct; Target Files: group done tests stay in `integrate.t`, the issue, JSON, pre-commit, hooks and freeze tests and their contracts join.
 * **2026-11-23:** Task 1.1a names a rule, not plans: every group in `current/` at start, those in development left to their sessions.
 * **2026-11-22:** Group done keeps P-205's `return_requests` call when it moves to `Group::Done`.
 * **2026-11-22:** The ledger words leave for `aapp amend` (P-205): no `group ledger`, `request`, `approve`, `refuse` or `decision`, nor their modules, subjects and Target Files; status keeps only the group start hint. Template paths as group P-173 declares them (`templates/seeds/`, `templates/documents/`).
