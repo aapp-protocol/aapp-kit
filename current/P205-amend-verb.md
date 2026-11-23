@@ -136,7 +136,7 @@ Removed with their contract lines (a request has no owner but its requester): `t
 ### Phase 3: Tests and contracts
 - [ ] Task 3.1: `t/verb/amend.t` from `t/verb/plan/amend.t` (deleted): both ledgers through one command, member id and group id naming one ledger, heading refused for a lone plan, no `for`, free text last, the subjects and the event payload.
 - [ ] Task 3.2: A group `done` returns its requests to archived members in `done/` and `release/*/plans/` and keeps heading requests (`t/verb/plan/done.t`); request lines without `for` (`t/core/doc_plan.t`); callers updated in `t/verb/commit.t`, `t/verb/status.t`, `t/actions/E0.pm`, `t/actions/E6.pm`.
-- [ ] Task 3.3: Contract `lib/docs/verbs/amend.md`; `lib/docs/verbs/plan.md` loses `amend`; `lib/docs/verbs/status.md` and `lib/docs/verbs/commit.md` follow; `CHEATSHEET.md`, `templates/seeds/AGENTS.md`, `templates/documents/group-template.md`; the always-allowed pages `MANUAL.md`, `docs/reference/16-group-amendments.md`, `docs/reference/09-event-telemetry.md`.
+- [ ] Task 3.3: Contract `lib/docs/verbs/amend.md`; `lib/docs/verbs/plan.md` loses `amend`; `lib/docs/verbs/status.md` and `lib/docs/verbs/commit.md` follow; `CHEATSHEET.md`, `templates/seeds/AGENTS.md` (add `aapp commit` vs. `aapp plan commit` contrast), `templates/documents/group-template.md`; the always-allowed pages `MANUAL.md`, `docs/reference/16-group-amendments.md`, `docs/reference/09-event-telemetry.md`.
 - [ ] Task 3.4: `./aapp test strict quiet` passes.
 - [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
@@ -200,6 +200,7 @@ Removed with their contract lines (a request has no owner but its requester): `t
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Task 3.3 includes the `aapp commit` (code) vs. `aapp plan commit` (plan files) contrast in `templates/seeds/AGENTS.md` and `CHEATSHEET.md`.
 * **2026-11-23:** Failure tests declared (39 in 7 files, two removed); `post-amend` joins the events catalog; `pre-commit.t`, `hooks.t`, their contracts, `doc_plan.md` and the telemetry page join the Target Files.
 * **2026-11-23:** The P-152 wait leaves (archived).
 * **2026-11-22:** Q1: a member's deviation stays in its own `### Amendments`. Q2: landed lines leave the group at return; the rest are appended to their plans.
