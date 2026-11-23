@@ -6,9 +6,10 @@
 * **Changelog Mode:** plan
 * **Status:** ⚡ In Development
 * **Base:** `e31d0aac` (develop)
+* **Worktree:** .workspace/P187 (feature/post-port-docs-overhaul)
 * **Feature Branch:** feature/post-port-docs-overhaul
 * **Members:** P-137, P-189, P-190, P-191, P-192, P-193, P-195, P-196, P-197, P-198, P-199, P-200, P-201, P-202, P-203
-* **Commits:** none
+* **Commits:** `1e6e732b`
 <!-- A group plan writes no code. `aapp start <group> [base <branch>]` cuts `feature/<slug>` from the parent
      branch; members are planned with `aapp draft <slug> group P-187` (or `aapp plan join <id> P-187`) and
      start from the feature branch. `aapp done <group>` refuses while a member is open, applies the sections
