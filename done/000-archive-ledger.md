@@ -72,3 +72,4 @@
 | 2026-11-23 | `P-198` | [`P198-docs-ref-group-amendments.md`](P198-docs-ref-group-amendments.md) | none | `5435d43a` | Docs Ref Group Amendments |
 | 2026-11-23 | `P-199` | [`P199-docs-ref-agent-skills.md`](P199-docs-ref-agent-skills.md) | none | `700c3902` | Docs Ref Agent Skills |
 | 2026-11-23 | `P-200` | [`P200-docs-concepts-and-guides.md`](P200-docs-concepts-and-guides.md) | none | `576528d8` | Docs Concepts And Guides |
+| 2026-11-23 | `P-201` | [`P201-docs-recipes-setup-integrations.md`](P201-docs-recipes-setup-integrations.md) | none | `111bfb5a` | Docs Recipes Setup Integrations |
