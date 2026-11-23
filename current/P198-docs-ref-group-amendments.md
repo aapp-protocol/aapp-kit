@@ -27,7 +27,7 @@ Wave 2 standalone member of `P-187`. Deep-verifies and rewrites `docs/reference/
 - **Verification rules (per `P-187 §2`):**
   - Replace the retired `aapp refine <amend-id>` / separate amendments member model with `aapp plan amend group <id>` and the ledger inside the group plan (`## 📋 Amendments Ledger`).
   - Fix the `for <owner>` and `land now` semantics (`committed` until requester's `done` vs immediate landing on `land now`), and member archival order (`F34`).
-  - Note coordination with `P-175` (group docs removals & overlap).
+  - Note coordination with `P-175` (group docs removals & overlap) and group `P-204` (`P-205` `aapp amend` & `return_requests`, `P-208` `amend archived`, `P-153` `aapp group` & spec delimiter, `P-206` `group landing`).
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
@@ -66,4 +66,5 @@ Wave 2 standalone member of `P-187`. Deep-verifies and rewrites `docs/reference/
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Added coordination reference to group `P-204` (`P-205`, `P-208`, `P-153`, `P-206`).
 * **2026-11-22:** Plan drafted as Wave 2 member of `P-187`.
