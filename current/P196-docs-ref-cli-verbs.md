@@ -27,7 +27,7 @@ Wave 2 standalone member of `P-187`. Deep-verifies and updates `docs/reference/0
 - **Verification rules (per `P-187 §2`):**
   - Remove all retired `aapp refine`, `aapp matrix`, and legacy top-level verb forms.
   - Document the noun-first CLI hierarchy (`plan`, `issue`, `pickup`, `review`) and every active top-level verb/alias.
-  - Coordinate with pending CLI plans (`P-153` `aapp group`, `P-156` CLI grammar, `P-165` `plan status`): document current shipped `lib/AAPP/Runner/` behavior and note any pending deltas if those plans land later.
+  - Coordinate with group `P-204` (`P-205` `aapp amend`, `P-208` `amend archived`, `P-153` `aapp group`, `P-206` `group landing`, `P-156` argument-order splits) and `P-165` (`plan status`): document current shipped `lib/AAPP/Runner/` behavior and note any pending deltas if those plans land later.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
@@ -68,4 +68,5 @@ Wave 2 standalone member of `P-187`. Deep-verifies and updates `docs/reference/0
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Updated coordination references to group `P-204` (`P-205`, `P-208`, `P-153`, `P-206`, `P-156` splits).
 * **2026-11-22:** Plan drafted as Wave 2 member of `P-187`.
