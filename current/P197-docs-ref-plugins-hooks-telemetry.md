@@ -26,7 +26,7 @@ Wave 2 member of `P-187`. Deep-verifies and updates `docs/reference/04-plugin-an
 - **Verification rules (per `P-187 §2`):**
   - Replace all bash hook/plugin `.sh` internals with Perl `AAPP::HookDispatcher` and `AAPP::Hooks::*` behavior while preserving the language-neutral JSON stdin + POSIX env adopter contract.
   - Verify every `AAPP::Logger::log_event` event name, payload field, and `.git/aapp.log` / `aapp.logFile` detail in `09-event-telemetry.md`.
-  - Note coordination with `P-109` (lifecycle event coverage) and `P-183` (githooks integrity gate).
+  - Note coordination with `P-109` (lifecycle event coverage), `P-183` (githooks integrity gate), `P-173` (done: `on-refine` at `draft`), `P-207` (`commits.record` on `post-rewrite` refusal), and group `P-204` (`P-205` `post-amend` payload, `P-153` `pre-group`/`post-group` events, `P-206` `group landing`).
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
@@ -71,4 +71,5 @@ Wave 2 member of `P-187`. Deep-verifies and updates `docs/reference/04-plugin-an
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Added coordination references for `P-173` (done), `P-207`, and group `P-204` (`P-205`, `P-153`, `P-206`).
 * **2026-11-22:** Plan drafted as Wave 2 member of `P-187`.
