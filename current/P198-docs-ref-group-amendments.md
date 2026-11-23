@@ -9,7 +9,7 @@
 * **Base:** `24201a1a` (feature/post-port-docs-overhaul)
 * **Worktree:** .workspace/P198 (plan/P198-docs-ref-group-amendments)
 * **Group:** P-187
-* **Commits:** none
+* **Commits:** `35e468bd`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
