@@ -117,22 +117,22 @@ From a full run with a stub gate (check 1 against `HEAD`, `aapp plan commit` app
 | `t/verb/issue.t::test_agent_docs_rules` | failed in the stub's clone only: it reads `.agents/skills`, which a clone has no worktree for |
 
 ### Phase 1: The lock and the gate
-- [ ] Task 1.1: The lease line holds the start hash (`LockBroker::lock`) and the last-write hash (`stamp`); `check` compares content; the lender stamps a lent file when its hook returns (§2.2). **Tests:** `t/core/lock_broker.t::test_check_compares_content`; the `t/core/hooks.t` lent cases checked.
-- [ ] Task 1.2: The gate in `commit_leases` / `plans_commit`: the start hash against `HEAD:<origin>`, content against the last write; the one-line refusal; the `approved` option (§2.1, §2.3). **Tests:** `t/core/doc_plan.t::test_kit_commit_refuses_hand_edit`, `t/core/doc_plan.t::test_moved_plan_checked_at_origin`, `t/core/doc_plan.t::test_hand_edit_during_command_refused`; `t/core/doc_plan.t::test_hand_edit_commit_waits_for_holder` altered.
-- [ ] Task 1.3: `aapp plan commit` (through `edit_commit`) and `amend group … decision` pass `approved` (§2.3). **Tests:** the `t/verb/plan/amend.t` decision cases checked.
+- [x] Task 1.1: The lease line holds the start hash (`LockBroker::lock`) and the last-write hash (`stamp`); `check` compares content; the lender stamps a lent file when its hook returns (§2.2). **Tests:** `t/core/lock_broker.t::test_check_compares_content`; the `t/core/hooks.t` lent cases checked.
+- [x] Task 1.2: The gate in `commit_leases` / `plans_commit`: the start hash against `HEAD:<origin>`, content against the last write; the one-line refusal; the `approved` option (§2.1, §2.3). **Tests:** `t/core/doc_plan.t::test_kit_commit_refuses_hand_edit`, `t/core/doc_plan.t::test_moved_plan_checked_at_origin`, `t/core/doc_plan.t::test_hand_edit_during_command_refused`; `t/core/doc_plan.t::test_hand_edit_commit_waits_for_holder` altered.
+- [x] Task 1.3: `aapp plan commit` (through `edit_commit`) and `amend group … decision` pass `approved` (§2.3). **Tests:** the `t/verb/plan/amend.t` decision cases checked.
 
 ### Phase 2: Early refusals and the post-rewrite record
-- [ ] Task 2.1: `aapp commit`, `start`, `done` and `aapp plan rebase` refuse a dirty plan before any change (§2.4). **Tests:** `t/verb/commit.t::test_commit_refuses_dirty_plan_first`, `t/verb/plan/start.t::test_start_refuses_dirty_plan`, `t/verb/plan/done.t::test_done_refuses_dirty_plan`, `t/verb/plan/rebase.t::test_rebase_refuses_dirty_plan`; `t/verb/plan/start.t::test_worktree_failing_on_start_rolls_back` altered (its A082 case in `t/actions/E3.pm` commits its note first).
-- [ ] Task 2.2: The post-rewrite record warns and logs when refused (§2.5). **Tests:** `t/verb/plan/rebase.t::test_post_rewrite_dirty_plan_warns_and_logs`.
+- [x] Task 2.1: `aapp commit`, `start`, `done` and `aapp plan rebase` refuse a dirty plan before any change (§2.4). **Tests:** `t/verb/commit.t::test_commit_refuses_dirty_plan_first`, `t/verb/plan/start.t::test_start_refuses_dirty_plan`, `t/verb/plan/done.t::test_done_refuses_dirty_plan`, `t/verb/plan/rebase.t::test_rebase_refuses_dirty_plan`; `t/verb/plan/start.t::test_worktree_failing_on_start_rolls_back` altered (its A082 case in `t/actions/E3.pm` commits its note first).
+- [x] Task 2.2: The post-rewrite record warns and logs when refused (§2.5). **Tests:** `t/verb/plan/rebase.t::test_post_rewrite_dirty_plan_warns_and_logs`.
 
 ### Phase 3: The hash store
-- [ ] Task 3.0: `write_check_report` keeps the warned hash apart; `plans_commit` records the committed content's hash (§2.6). **Tests:** `t/core/doc.t::test_write_check_report_keeps_recorded_hash`, `t/verb/plan/commit.t::test_plan_commit_records_hash`; `t/core/doc.t::test_write_check_report_warns_once` altered.
+- [x] Task 3.0: `write_check_report` keeps the warned hash apart; `plans_commit` records the committed content's hash (§2.6). **Tests:** `t/core/doc.t::test_write_check_report_keeps_recorded_hash`, `t/verb/plan/commit.t::test_plan_commit_records_hash`; `t/core/doc.t::test_write_check_report_warns_once` altered.
 
 ### Phase 4: Docs and verification
-- [ ] Task 4.1: Contract lines: `lib/docs/core/doc_plan.md`, `lib/docs/core/doc.md`, `lib/docs/core/lock_broker.md`, `lib/docs/verbs/commit.md`, `lib/docs/verbs/plan.md` (the refusal of plan-writing verbs; start, done, rebase).
-- [ ] Task 4.2: `ARCHITECTURE.md` and `.agents/CODEMAP.md`: the gate in `plans_commit`, the two hashes on the lease line, the approved channels, the hash store's meaning.
-- [ ] Task 4.3: `./aapp test strict quiet`.
-- [ ] Task 4.4: Log every finding outside the Target Files as an issue (`aapp issue log`).
+- [x] Task 4.1: Contract lines: `lib/docs/core/doc_plan.md`, `lib/docs/core/doc.md`, `lib/docs/core/lock_broker.md`, `lib/docs/verbs/commit.md`, `lib/docs/verbs/plan.md` (the refusal of plan-writing verbs; start, done, rebase).
+- [x] Task 4.2: `ARCHITECTURE.md` and `.agents/CODEMAP.md`: the gate in `plans_commit`, the two hashes on the lease line, the approved channels, the hash store's meaning.
+- [x] Task 4.3: `./aapp test strict quiet`.
+- [x] Task 4.4: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
 
