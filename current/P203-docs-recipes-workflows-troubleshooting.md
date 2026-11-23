@@ -9,7 +9,7 @@
 * **Base:** `c91793e0` (feature/post-port-docs-overhaul)
 * **Worktree:** .workspace/P203 (plan/P203-docs-recipes-workflows-troubleshooting)
 * **Group:** P-187
-* **Commits:** none
+* **Commits:** `a724e4ba`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
