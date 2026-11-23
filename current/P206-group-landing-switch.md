@@ -1,5 +1,5 @@
 # 🗺️ Plan P-206: Group Landing Switch
-* **Created:** 2026-11-22 | **Last Refined:** 2026-11-22
+* **Created:** 2026-11-22 | **Last Refined:** 2026-11-23
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-206
 * **Changelog:** Added: a group's Landing field (feature or parent), set with aapp group landing before freeze; parent groups land each member on the group's parent and cut no feature branch
@@ -29,7 +29,7 @@ The field is never edited by hand: one command writes it, `aapp group landing <g
 
 ### 2.1 The field
 - The group template (`templates/documents/group-template.md`) writes `* **Landing:** feature` among its header fields.
-- Values: `feature` | `parent`, an allow-list at the top of the module that reads it; matched by name only.
+- Values: `feature` | `parent`, an allow-list at the top of `AAPP::Doc::Group`; matched by name only. The group block check (P-153; `aapp plan commit`, `aapp freeze`) refuses any other value, naming both, so no reader meets one.
 - The field is one of the group kind's head fields, `AAPP::Doc::Group` (P-153), after `Feature Branch`.
 - One accessor reads it, `AAPP::State::group_landing($group_file)`: the value, or `feature` when the field is missing (a group drafted before this plan).
 
@@ -50,7 +50,7 @@ The readers of a group's `Feature Branch` that mean "where members go" switch to
 - member start: the worktree base in `AAPP::Plan` (`start_in_worktree`);
 - group-caused fixes: the group check of `aapp issue fix <num> group <gid>` (`lib/AAPP/Runner/Issue/Fix.pm`) and `AAPP::Issue::fix_target_branch` (`issue close` lands there);
 - `land now`: the branch of a group ledger in `lib/AAPP/Runner/Amend.pm` (P-205);
-- status: the branch shown for a group (`lib/AAPP/Runner/Status.pm`).
+- status: the branch shown for a group (`lib/AAPP/Runner/Status.pm`); its JSON gains `landing` (`feature` | `parent`), and `feature_branch` stays `null` for a `parent` group (`docs/reference/08-output-json.md`).
 
 The readers that find a group by its branch stay on `Feature Branch`; a `parent` group has none, so they never match the shared parent: `AAPP::Plan::group_owning_branch` (groups do not nest), the fix owner found from the fix branch (`Issue/Fix.pm`), `AAPP::Issue::group_hint` and the group-member blocker check in `AAPP::Issue`. A `parent` group's fix names the group (`fix <num> group <gid>`); its blocked members are treated as lone plans there.
 
@@ -58,7 +58,7 @@ The readers that find a group by its branch stay on `Feature Branch`; a `parent`
 - **Group `start`** (`lib/AAPP/Runner/Group/Start.pm` and `AAPP::Plan::group_start`, P-153): records Base as today; cuts no branch; `* **Feature Branch:** none` stays.
 - **Member `start`**: its worktree is cut from the group's parent; its Base records that branch, so its `done` lands there (P-179).
 - **Group-caused fix**: lands on the group's parent.
-- **Group `done`** (`lib/AAPP/Runner/Group/Done.pm` and `AAPP::Plan::group_done`, P-153): refuses while a member is open (as today); returns the requests to their plans (P-205) as for `feature`; skips the feature-branch steps (merge of the parent, gate on the feature branch, merge into the parent, feature-branch cleanup); writes the group's `## Architecture & Codemap` sections into the parent's `ARCHITECTURE.md` and `.agents/CODEMAP.md` and the umbrella changelog entry in a temporary worktree cut from the parent, fast-forwards the parent to that commit (the step a `feature` group's `done` uses) and removes the worktree; archives the group. The docs reach the parent only at the group's `done` (accepted lag).
+- **Group `done`** (`lib/AAPP/Runner/Group/Done.pm` and `AAPP::Plan::group_done`, P-153): refuses while a member is open (as today); returns the requests to their plans (P-205) as for `feature`; skips the feature-branch steps (merge of the parent, gate on the feature branch, merge into the parent, feature-branch cleanup); commits the group's `ARCHITECTURE.md` sections and the umbrella changelog entry in `.workspace/P<n>`, a temporary worktree on a branch cut from the parent, and lands that commit on the parent through the integration a `feature` group's `done` uses (`aapp.integrate`, its preconditions: a dirty primary checkout is refused); `.agents/CODEMAP.md` sections land in `.agents` after it, as today; the worktree and its branch are removed, after a refusal too; archives the group. The docs reach the parent only at the group's `done` (accepted lag).
 - **Group `abort`** (`lib/AAPP/Runner/Plan/Abort.pm`): no feature branch to drop; members already landed stay on the parent, as archived members stay today.
 
 ### 🔄 Migration & Compatibility Strategy
@@ -72,14 +72,52 @@ The readers that find a group by its branch stay on `Feature Branch`; a `parent`
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
+- [ ] `t/core/doc_group.t::test_landing_field_parses_and_renders` -> `* **Landing:** parent` reads back as a head field after `Feature Branch`; a round trip writes the same bytes
+- [ ] `t/core/doc_group.t::test_landing_field_missing_stays_missing` -> a group without the field round-trips unchanged; nothing inserts it
+- [ ] `t/core/doc_group.t::test_landing_unknown_value_refused` -> the group block check refuses a Landing value outside the allow-list, naming both values
+- [ ] `t/verb/group.t::test_draft_writes_landing_feature` -> `group draft` writes `* **Landing:** feature`
+- [ ] `t/verb/group.t::test_landing_sets_parent_and_commits` -> on a group Under Review the field becomes `parent` in one commit `group(landing): P-<n> parent` holding the group plan alone
+- [ ] `t/verb/group.t::test_landing_allowed_while_refining` -> a group 📝 Refining is accepted
+- [ ] `t/verb/group.t::test_landing_refused_from_frozen` -> Frozen and In Development: exit 1, plan unchanged, the message names going back to Refining
+- [ ] `t/verb/group.t::test_landing_refuses_non_group` -> a lone plan or a member: exit 1, nothing changes
+- [ ] `t/verb/group.t::test_landing_refuses_unknown_value` -> an unknown or missing value: exit 1, both values named, nothing changes
+- [ ] `t/verb/group.t::test_landing_inserts_missing_field` -> a group without the field gets it after `Feature Branch`
+- [ ] `t/verb/group.t::test_landing_same_value_no_commit` -> the value already set: a notice, exit 0, no commit
+- [ ] `t/verb/group.t::test_landing_fires_noun_events` -> a `pre-group` veto writes nothing; `post-group` and the log event carry `landing`, the group and the value
+- [ ] `t/verb/group.t::test_group_without_landing_starts_as_feature` -> a group without the field cuts `feature/<slug>` at start
+- [ ] `t/verb/group.t::test_parent_group_start_cuts_no_branch` -> Base records the parent; no `feature/<slug>` ref, `Feature Branch: none`, no worktree
+- [ ] `t/verb/group.t::test_parent_group_start_refuses_missing_parent` -> a missing parent branch is refused, as for `feature`
+- [ ] `t/verb/group.t::test_group_starts_beside_parent_group` -> with a `parent` group in development on the development branch, another group starts from it
+- [ ] `t/verb/plan/start.t::test_parent_member_start_branches_from_parent` -> the member's worktree is cut from the parent's tip; its Base records the parent
+- [ ] `t/verb/plan/start.t::test_parent_member_start_refuses_unstarted_group` -> a member of an unstarted `parent` group is refused
+- [ ] `t/core/integrate.t::test_parent_member_integrates_into_parent` -> a member's `done` lands on the parent; the next member starts with it
+- [ ] `t/core/integrate.t::test_parent_group_done_writes_docs_on_parent` -> the parent gains the ARCHITECTURE.md and changelog commit, CODEMAP.md lands in `.agents`, the group is archived; no feature-branch merge
+- [ ] `t/core/integrate.t::test_parent_group_done_leaves_no_worktree` -> no temporary worktree or branch remains, after success and after a refusal
+- [ ] `t/core/integrate.t::test_parent_group_done_refuses_open_member` -> an open member is refused, nothing committed
+- [ ] `t/core/integrate.t::test_parent_group_done_drift_commits_nothing` -> a drifted section is refused; the parent unchanged, the group not archived
+- [ ] `t/core/integrate.t::test_parent_group_done_dirty_primary_refused` -> the integration's preconditions apply: a dirty primary checkout is refused, the parent unchanged
+- [ ] `t/core/integrate.t::test_parent_group_done_returns_requests` -> P-205's return of requests runs before the archive, as for `feature`
+- [ ] `t/verb/issue.t::test_fix_group_parent_cuts_from_parent` -> `fix <n> group <gid>` cuts `fix/<n>` from the parent; the mini plan's Group names the group
+- [ ] `t/verb/issue.t::test_fix_group_parent_close_lands_on_parent` -> `close` lands the fix on the parent, no feature-branch step
+- [ ] `t/verb/issue.t::test_fix_group_parent_refuses_not_in_development` -> a group not in development is refused; the message names no feature branch
+- [ ] `t/verb/issue.t::test_fix_without_group_not_owned_by_parent_group` -> a plain fix gets no Group field while a `parent` group is in development
+- [ ] `t/verb/issue.t::test_fix_hint_skips_parent_group` -> touching a `parent` group's files gives no `group <gid>` hint
+- [ ] `t/verb/issue.t::test_parent_member_blocker_as_lone_plan` -> a blocked member of a `parent` group is handled as a lone plan
+- [ ] `t/verb/issue.t::test_close_merges_nothing_for_parent_group` -> a fix's `close` merges nothing for a `parent` group
+- [ ] `t/verb/issue.t::test_done_merges_nothing_for_parent_group` -> a plan's `done` merges nothing for a `parent` group
+- [ ] `t/verb/issue.t::test_parent_group_done_moves_no_issues` -> a `parent` group's `done` moves no issue branch
+- [ ] `t/verb/plan/abort.t::test_abort_parent_group_drops_no_branch` -> no branch is deleted; members' landed commits stay on the parent
+- [ ] `t/verb/status.t::test_status_group_shows_landing_branch` -> the group line names its feature branch or its parent
+- [ ] `t/core/output_json.t::test_json_group_landing` -> a group carries `landing`; `feature_branch` is `null` for a `parent` group
+- [ ] `t/verb/amend.t::test_land_now_parent_group_lands_on_parent` -> `land now` on a `parent` group's ledger lands on the parent
 
 ### Phase 1: The field and the command
-- [ ] Task 1.1: The group template writes `* **Landing:** feature`; `AAPP::State::group_landing`. **Tests:** (declared at refine, `aapp tdd`).
-- [ ] Task 1.2: `aapp group landing <gid> feature|parent` (§2.2): the status gate, the refusals, the write under lock, the commit, the no-change case. **Tests:** (declared at refine).
+- [ ] Task 1.1: The group template writes `* **Landing:** feature`; `AAPP::State::group_landing`. **Tests:** `doc_group.t` landing tests, `test_draft_writes_landing_feature`.
+- [ ] Task 1.2: `aapp group landing <gid> feature|parent` (§2.2): the status gate, the refusals, the write under lock, the commit, the no-change case. **Tests:** `group.t` `test_landing_*`.
 
 ### Phase 2: The landing branch
-- [ ] Task 2.1: `AAPP::State::group_branch`; every reader of a group's members' branch switches to it (§2.3). **Tests:** (declared at refine).
-- [ ] Task 2.2: Group `start`, member `start`, group-caused fixes, group `done` and `abort` under `parent` (§2.4). **Tests:** (declared at refine).
+- [ ] Task 2.1: `AAPP::State::group_branch`; the readers that switch and the ones that stay (§2.3), status JSON `landing`. **Tests:** `issue.t`, `status.t`, `output_json.t`, `amend.t`.
+- [ ] Task 2.2: Group `start`, member `start`, group-caused fixes, group `done` and `abort` under `parent` (§2.4). **Tests:** `group.t` start tests, `start.t`, `integrate.t`, `abort.t`.
 
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: Contract lines for every new test; full suite (`aapp test strict quiet`).
@@ -102,24 +140,43 @@ The readers that find a group by its branch stay on `Feature Branch`; a `parent`
 - [ ] `NEW FILE` -> `lib/AAPP/Runner/Group/Landing.pm` -> `aapp group landing`.
 - [ ] `lib/AAPP/Runner/Group.pm` -> `landing` in the noun's words.
 - [ ] `lib/docs/verbs/group.md` -> `group landing` and the two landing modes.
-- [ ] `t/verb/group.t` -> `group landing`; group start, done and member start under `parent`.
+- [ ] `t/verb/group.t` -> `group landing`; group draft and start under `parent`.
+- [ ] `t/verb/plan/start.t` -> Member start under `parent`.
+- [ ] `lib/docs/verbs/plan.md` -> Contract lines for the start and abort tests.
+- [ ] `t/core/integrate.t` -> Member and group `done` under `parent`.
+- [ ] `lib/docs/core/integrate.md` -> Contract lines for its tests.
 - [ ] `lib/AAPP/State.pm` -> `group_landing`, `group_branch`.
 - [ ] `lib/AAPP/Plan.pm` -> Member start reads the landing branch; `group_start` and `group_done` under `parent`.
 - [ ] `lib/AAPP/Runner/Group/Start.pm` -> A `parent` group cuts no branch.
 - [ ] `lib/AAPP/Runner/Group/Done.pm` -> A `parent` group merges nothing and writes its sections on the parent.
 - [ ] `lib/AAPP/Issue.pm` -> `fix_target_branch` reads the landing branch.
 - [ ] `lib/AAPP/Runner/Issue/Fix.pm` -> `fix <num> group <gid>` takes a `parent` group.
-- [ ] `t/verb/issue.t` -> A `parent` group's fix lands on the parent.
+- [ ] `t/verb/issue.t` -> A `parent` group's fix lands on the parent; branch lookups skip it.
+- [ ] `lib/docs/verbs/issue.md` -> `fix <num> group <gid>` names the landing branch; contract lines.
 - [ ] `lib/AAPP/Runner/Plan/Abort.pm` -> A `parent` group's abort drops no branch.
 - [ ] `t/verb/plan/abort.t` -> Same.
 - [ ] `lib/AAPP/Runner/Status.pm` -> Shows the landing branch.
 - [ ] `t/verb/status.t` -> Same.
+- [ ] `lib/docs/verbs/status.md` -> The landing branch; contract line.
+- [ ] `t/core/output_json.t` -> The `landing` key.
+- [ ] `lib/docs/core/output_json.md` -> Contract line.
+- [ ] `docs/reference/08-output-json.md` -> The `landing` key.
 - [ ] `lib/AAPP/Runner/Amend.pm` -> `land now` on a group ledger reads the landing branch.
 - [ ] `t/verb/amend.t` -> Same.
+- [ ] `lib/docs/verbs/amend.md` -> Contract line.
 - [ ] `CHEATSHEET.md` -> The command.
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
+- [ ] `t/core/doc_group.t` -> The field and its block check.
+- [ ] `t/verb/group.t` -> `group landing`, group draft and start.
+- [ ] `t/verb/plan/start.t` -> Member start under `parent`.
+- [ ] `t/core/integrate.t` -> Member and group `done` under `parent`.
+- [ ] `t/verb/issue.t` -> Group-caused fixes and branch lookups.
+- [ ] `t/verb/plan/abort.t` -> Group abort under `parent`.
+- [ ] `t/verb/status.t` -> The landing branch shown.
+- [ ] `t/core/output_json.t` -> The `landing` key.
+- [ ] `t/verb/amend.t` -> `land now` under `parent`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Runner/Plan/Done.pm` -> A plan's own done is unchanged; its Base already names where it lands (P-179).
@@ -127,12 +184,13 @@ The readers that find a group by its branch stay on `Feature Branch`; a `parent`
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [x] **Question 1:** A `parent` group's `done` commits its docs in a temporary worktree cut from the parent, then fast-forwards the parent and removes the worktree (§2.4): it works whichever checkout has the parent and however dirty it is. Decided 2026-11-22.
+* [x] **Question 1:** A `parent` group's `done` commits its docs in a temporary worktree on a branch cut from the parent, lands it through the same integration as a `feature` group (its preconditions apply), and removes the worktree (§2.4). Decided 2026-11-22.
 * [x] **Question 2:** Target Files after P-153 and P-205: they name the layout those plans leave (`Runner/Group/*.pm`, `Doc::Group`, `Runner/Amend.pm`). Aligned 2026-11-22.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Failure tests declared (38 in 9 files); the block check refuses an unknown Landing value; status JSON gains `landing`; a `parent` group's `done` lands its docs commit through the same integration as `feature` (its preconditions apply); contract and JSON reference pages join the Target Files.
 * **2026-11-22:** Q1: a `parent` group's `done` writes its docs in a temporary worktree of the parent and fast-forwards the parent.
 * **2026-11-22:** Aligned to the layout after P-153 and P-205: the field in `AAPP::Doc::Group`, `landing` a word of `Runner/Group.pm` with subject `group(landing):`, `land now` in `Runner/Amend.pm`; the readers split into those that switch to `group_branch` and those that find a group by its branch; test files named; the group's sections live in P-204.
 * **2026-11-22:** Plan drafted from the chat on the removal of `aapp.integrateTarget` (P-179): a per-group Landing field, set only by `aapp group landing` before freeze; a member of group P-204, after P-153.
