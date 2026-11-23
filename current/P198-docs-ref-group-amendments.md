@@ -54,14 +54,14 @@ Wave 2 standalone member of `P-187`. Deep-verifies and rewrites `docs/reference/
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Check Against Code & Contracts
-- [ ] Task 1.1: Audit `docs/reference/16-group-amendments.md` against `lib/docs/verbs/plan.md`, `AAPP::Plan`, `AAPP::GroupDocs`, `AAPP::Hooks::PreCommit`, and F34.
+- [x] Task 1.1: Audit `docs/reference/16-group-amendments.md` against `lib/docs/verbs/plan.md`, `AAPP::Plan`, `AAPP::GroupDocs`, `AAPP::Hooks::PreCommit`, and F34.
 
 ### Phase 2: Update Documentation
-- [ ] Task 2.1: Rewrite `docs/reference/16-group-amendments.md` to reflect `aapp plan amend` and resolve F34.
+- [x] Task 2.1: Rewrite `docs/reference/16-group-amendments.md` to reflect `aapp plan amend` and resolve F34.
 
 ### Phase 3: Verification
-- [ ] Task 3.1: Verify zero broken relative links, zero machine paths, and zero stale `aapp refine` references.
-- [ ] Task 3.2: Log any out-of-bounds code or `lib/docs/` discrepancies via `aapp issue log`.
+- [x] Task 3.1: Verify zero broken relative links, zero machine paths, and zero stale `aapp refine` references.
+- [x] Task 3.2: Log any out-of-bounds code or `lib/docs/` discrepancies via `aapp issue log`.
 
 ---
 
@@ -82,6 +82,7 @@ Wave 2 standalone member of `P-187`. Deep-verifies and rewrites `docs/reference/
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Rewrote `16-group-amendments.md` for `aapp plan amend group` and F34 (`land now` vs `committed`); `core/doc_links` verified.
 * **2026-11-23:** Plan activated into ⚡ In Development via start.
 * **2026-11-23:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-23:** Added coordination reference to group `P-204` (`P-205`, `P-208`, `P-153`, `P-206`).
