@@ -2,7 +2,7 @@
 * **Created:** 2026-11-23 | **Last Refined:** 2026-11-23
 * **Target Issue / Milestone:** #288
 * **Plan ID:** P-216
-* **Changelog:** Changed: Blocked Plan Guard Scope
+* **Changelog:** Fixed: Scope `BLOCKED` plan checks in `WriteGuard` and `PreCommit` so a blocked plan never blocks another active plan
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -14,65 +14,67 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+Both `WriteGuard.pm` (Layer 1) and `PreCommit.pm` (Layer 2) currently scan every `🟥 BLOCKED` plan in `.plans/current/` and reject any write or commit touching its Target Files. This blocks unrelated `⚡ In Development` plans (or `🟣 Under Review` plans that were never started) based on file paths, and can deadlock fixes when a blocked plan lists a hook or shared file.
+
+A `🟥 BLOCKED` plan must only block work bound to **that blocked plan itself** (or unbound writes/commits to its targets when no other active plan is bound), never a different active `⚡ In Development` plan or issue mini-plan. Both core contracts (`pre-commit.md` and `write-guard.md`) must also be clarified so the wording is unambiguous.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 1. Scope Blocked-Plan Checks to Unbound / Own-Plan Contexts
+- **`lib/AAPP/Hooks/PreCommit.pm`:**
+  - Resolve the active/bound plan (`$active_plan_path`, `$mini_id`) *before* scanning `current/` for `🟥 BLOCKED` plans, or skip the global `@all_pfs` `blocked` scan when `$active_plan_path ne ''` (a different active plan is bound — if the bound plan itself is `blocked`, the active-plan check at lines 669–676 already refuses the commit with `reason => 'blocked'`) or when `$mini_id ne ''` and `@mini_targets` covers the file.
+- **`lib/AAPP/Hooks/WriteGuard.pm`:**
+  - Resolve the active/bound plan (`$active_plan_path`, `$mini_id`) *before* scanning `current/*.md` for `🟥 BLOCKED` plans, or skip the global `blocked` scan when `$active_plan_path ne ''` (if the bound plan itself is `blocked`, the active-plan check at line 531 already denies the write with `reason => 'blocked'`).
+
+### 2. Clarify Core Contracts & Add Regression Tests
+- **`lib/docs/core/pre-commit.md` & `lib/docs/core/write-guard.md`:**
+  - Clarify `test_blocked_plan_refused` / `test_blocked_plan_grants_nothing` wording (work bound to a blocked plan, or unbound work targeting it when no active plan is bound, is refused/denied).
+  - Add `test_blocked_plan_does_not_block_active_plan` to both contracts and suites.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break` (Default)
 - **Fallback Inventory**: `None (Clean Break)`
-  *If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden.*
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Hook Enforcement Scope
+- [ ] Task 1.1: Update `lib/AAPP/Hooks/PreCommit.pm` so a `🟥 BLOCKED` plan does not block commits bound to a different `⚡ In Development` plan.
+  - `t/core/pre-commit.t::test_blocked_plan_refused` -> unbound commit to a blocked plan's target (and commit bound to the blocked plan itself) is refused with `reason => 'blocked'`.
+  - `t/core/pre-commit.t::test_blocked_plan_does_not_block_active_plan` -> when `P-A` is `🟥 BLOCKED` (e.g. `was 🟣 Under Review`) and `P-B` is `⚡ In Development` sharing a target file, committing that file under `P-B` passes.
+- [ ] Task 1.2: Update `lib/AAPP/Hooks/WriteGuard.pm` so a `🟥 BLOCKED` plan does not deny writes bound to a different `⚡ In Development` plan.
+  - `t/core/write-guard.t::test_blocked_plan_grants_nothing` -> unbound write to a blocked plan's target (and write bound to the blocked plan itself) is denied with `reason => 'blocked'`.
+  - `t/core/write-guard.t::test_blocked_plan_does_not_block_active_plan` -> when `P-A` is `🟥 BLOCKED` and `P-B` is `⚡ In Development` sharing a target file, writing that file under `P-B` is allowed.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
-
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 2: Contracts & Verification
+- [ ] Task 2.1: Update `lib/docs/core/pre-commit.md`, `lib/docs/core/write-guard.md`, `t/core/pre-commit.t`, and `t/core/write-guard.t`.
+- [ ] Task 2.2: Run `aapp test core pre-commit` and `aapp test core write-guard` (and `aapp test core verb_contracts`).
+- [ ] Task 2.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
-> **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
->
-> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Skip global blocked-plan path scan when a different active plan is bound.
+- [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Skip global blocked-plan path scan when a different active plan is bound.
+- [ ] `lib/docs/core/pre-commit.md` -> Clarify blocked-plan contract and add `test_blocked_plan_does_not_block_active_plan`.
+- [ ] `lib/docs/core/write-guard.md` -> Clarify blocked-plan contract and add `test_blocked_plan_does_not_block_active_plan`.
+- [ ] `t/core/pre-commit.t` -> Add `test_blocked_plan_does_not_block_active_plan`.
+- [ ] `t/core/write-guard.t` -> Add `test_blocked_plan_does_not_block_active_plan`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `.githooks/*` -> Self-protected; refreshed via `aapp init` after landing.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
-*Tracks how the plan evolved across sessions.*
-* **2026-11-23:** Plan initialized from `pickup.md`.
-* **2026-11-23:** Refined blast radius and locked module boundaries.
-
+* **2026-11-23:** Plan scaffolded from `#288` and initial blueprint authored.
