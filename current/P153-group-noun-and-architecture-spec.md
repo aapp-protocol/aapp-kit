@@ -90,6 +90,9 @@ No changes.
 
 <!-- AAPP-GROUP-SPEC:END -->
 
+
+### Phase 5: User documentation
+- [ ] Task 5.1: The user pages this plan's change touches, in its own Target Files (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/01-lifecycle-state-machine.md`, `docs/reference/08-output-json.md`, `docs/reference/09-event-telemetry.md`, `docs/reference/10-integration-and-rebase.md`, `docs/reference/14-agent-skills-and-slash-commands.md`, `docs/reference/16-group-amendments.md`, `docs/concepts/01-worktree-architecture.md`, `docs/recipes/workflows/planning-a-plan-group.md`, `README.md`, `MANUAL.md`; each re-checked against the code at refine.
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
@@ -388,6 +391,17 @@ Removed: `t/verb/plan/draft.t::test_draft_member_joins_group`, `t/verb/plan/draf
 - [ ] `lib/AAPP/Runner/Plan/Commit.pm` -> `locked_change` lets a group plan's `Members & Order` section change (#220).
 - [ ] `t/verb/plan/commit.t` -> An in-development group's member order commits; its §2 is still refused (#220).
 - [ ] `CHEATSHEET.md` -> Add cheatsheet section for `aapp group`.
+- [ ] `docs/reference/02-cli-commands-and-verbs.md` -> The `aapp group` noun; the short forms resolving by kind.
+- [ ] `docs/reference/01-lifecycle-state-machine.md` -> Group start and done under `aapp group`.
+- [ ] `docs/reference/08-output-json.md` -> `group spec json` and the group records.
+- [ ] `docs/reference/09-event-telemetry.md` -> `pre-group`, `post-group`; `post-draft` without group fields.
+- [ ] `docs/reference/10-integration-and-rebase.md` -> Group done under `aapp group done`.
+- [ ] `docs/reference/14-agent-skills-and-slash-commands.md` -> `aapp-done` and `aapp-start` skills.
+- [ ] `docs/reference/16-group-amendments.md` -> Group commands, the spec delimiter, `group add`.
+- [ ] `docs/concepts/01-worktree-architecture.md` -> Group feature branch commands.
+- [ ] `docs/recipes/workflows/planning-a-plan-group.md` -> `group draft`, `group add`, `group start`, `group spec`.
+- [ ] `README.md` -> Group commands in the overview.
+- [ ] `MANUAL.md` -> The group noun.
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
@@ -423,6 +437,7 @@ Removed: `t/verb/plan/draft.t::test_draft_member_joins_group`, `t/verb/plan/draf
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** The user documentation its change touches is this plan's own work: the pages join the Target Files, with a task (P-204 §2).
 * **2026-11-23:** `aapp start` and `aapp freeze-start` resolve by kind as `aapp done` does; five tests and `t/verb/plan/freeze-start.t` added; the resolution calls the group modules in process.
 * **2026-11-23:** Failure tests declared (76 in 14 files, two removed); `aapp done <id>` resolves by kind to `group done` or `plan done`, both kept distinct; Target Files: group done tests stay in `integrate.t`, the issue, JSON, pre-commit, hooks and freeze tests and their contracts join.
 * **2026-11-23:** Task 1.1a names a rule, not plans: every group in `current/` at start, those in development left to their sessions.
