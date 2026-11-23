@@ -190,7 +190,7 @@ Group-specific logic moves out of `AAPP::Runner::Plan::*` into `AAPP::Runner::Gr
 - **Hook payloads:** `post-draft` and the `draft` log event lose `group`, `r_num` and `why` (a draft joins no group). `post-group` for `add` carries `group`, `plan_id`, `position`, `r_num` (empty unless recorded) and `text`.
 - `Draft`, `Start`, `Done`: group plan drafting (bare `group`), feature-branch start (`FreezeStart.pm`'s group branch included), and group done (codemap application, P-205's `return_requests` before archiving, feature-branch merge) move out of `AAPP::Runner::Plan::Draft` / `Start` / `FreezeStart` / `Done` into `Group::*`. `Plan::Abort` and `Plan::Restore` stay on `aapp plan` (`plan abort <group>` and `plan restore` remain plan-lifecycle archival/recovery actions).
 - **Commit subjects name their noun and event** (`<noun>(<event>): <text>`, P-156 §2.4): `group(draft): scaffold P-<n> <slug>`, `group(start): <gid> on <branch>`, `group(done): archive <gid> to done/`, `group(add): <pid> to <gid>`, `group(remove): <pid> from <gid>`, `group(order): <pid> in <gid>`; they replace `plan(refine): … joins/leaves group` and `plan(start): start group …`. `lib/docs/verbs/group.md` names them.
-- **`aapp done <id>` resolves by kind:** the short form runs `aapp group done <id>` for a group plan (`AAPP::State::is_group_plan` on the resolved file) and `aapp plan done <id>` for any other plan, so a script calling `aapp done` keeps working; the resolution sits beside `AAPP::Runner::Plan::short_form`, one place. `aapp group done` and `aapp plan done` stay distinct: `aapp plan done <group>` is refused, naming `aapp group done <gid>`, and `aapp group done <pid>` for a plan that is not a group is refused, naming `aapp plan done <pid>`. An unknown id gets `plan done`'s refusal.
+- **`aapp start`, `aapp freeze-start` and `aapp done` resolve by kind:** for a group plan (`AAPP::State::is_group_plan` on the resolved file) the short form runs the group command (`aapp start <gid>` → `aapp group start <gid>`, with its `base <branch>`; `aapp freeze-start <gid>` → `aapp plan freeze <gid>`, then `aapp group start <gid>`; `aapp done <gid>` → `aapp group done <gid>`), for any other plan the plan command, so a script calling the short forms keeps working; the resolution sits beside `AAPP::Runner::Plan::short_form`, one place. The noun commands stay distinct: `aapp plan start|freeze-start|done <group>` is refused, naming the `aapp group` command, and `aapp group start|done <pid>` for a plan that is not a group is refused, naming the `aapp plan` command. An unknown id gets the plan command's refusal.
 - **Noun-level events:** `AAPP::Runner::Group->run` dispatches `pre-group` (gate) and `post-group` (observer) for words without lifecycle events of their own, with `{ command => 'group', event => $word, args => \@rest }`, plus `AAPP::Logger::log_event('group', $word, ...)`. `draft`, `start`, and `done` keep their own lifecycle events.
 
 ### 2.8 Guideline & Agent Protocol Sync
@@ -202,7 +202,7 @@ Group-specific logic moves out of `AAPP::Runner::Plan::*` into `AAPP::Runner::Gr
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
-- **Fallback Inventory**: `None (Clean Break)` — group commands leave `aapp plan` (`plan start <group>`, `plan done <group>` (the short form `aapp done <group>` stays, resolving to `group done`), `plan join`, `plan leave`, `draft … group <id> [why …]`, `restore … group <gid> | group none`) and move to `aapp group`; the `why` keyword of a join leaves the kit; `<!-- AAPP-GROUP-SPEC:END -->` is added to existing active group plans once with no slicing fallback.
+- **Fallback Inventory**: `None (Clean Break)` — group commands leave `aapp plan` (`plan start <group>`, `plan freeze-start <group>`, `plan done <group>`; the short forms `aapp start`, `aapp freeze-start` and `aapp done` stay, resolving a group to its `group` command), `plan join`, `plan leave`, `draft … group <id> [why …]`, `restore … group <gid> | group none`) and move to `aapp group`; the `why` keyword of a join leaves the kit; `<!-- AAPP-GROUP-SPEC:END -->` is added to existing active group plans once with no slicing fallback.
 
 ---
 
@@ -261,6 +261,10 @@ Group-specific logic moves out of `AAPP::Runner::Plan::*` into `AAPP::Runner::Gr
 - [ ] `t/verb/group.t::test_draft_has_no_group_token` -> `aapp draft <slug> group <gid>` is refused
 - [ ] `t/verb/group.t::test_short_done_resolves_group` -> `aapp done <gid>` runs `group done`: same events and archive as `aapp group done <gid>`
 - [ ] `t/verb/group.t::test_group_done_refuses_plain_plan` -> `aapp group done <pid>` for a plan that is not a group: exit 1, names `aapp plan done <pid>`
+- [ ] `t/verb/group.t::test_short_start_resolves_group` -> `aapp start <gid> [base <branch>]` runs `group start`: same branch, events and commit as `aapp group start`
+- [ ] `t/verb/group.t::test_short_freeze_start_resolves_group` -> `aapp freeze-start <gid>` freezes the group, then runs `group start`
+- [ ] `t/verb/group.t::test_group_start_refuses_plain_plan` -> `aapp group start <pid>` for a plan that is not a group: exit 1, names `aapp plan start <pid>`
+- [ ] `t/verb/plan/freeze-start.t::test_plan_freeze_start_refuses_group_plan` -> `aapp plan freeze-start <group>`: exit 1, names `aapp freeze-start` / `aapp group start`
 - [ ] `t/verb/plan/draft.t::test_post_draft_payload_has_no_group` -> `post-draft` and the `draft` event carry no `group`, `r_num` or `why`
 - [ ] `t/verb/plan/start.t::test_member_start_points_at_group_guide` -> the guide line names `aapp group spec <gid>`
 - [ ] `t/verb/plan/start.t::test_plan_start_refuses_group_plan` -> `aapp plan start <group>`: exit 1, names `aapp group start`
@@ -304,7 +308,7 @@ Removed: `t/verb/plan/draft.t::test_draft_member_joins_group`, `t/verb/plan/draf
 - [ ] Task 2.4: Implement `Spec.pm` and `List.pm` (`NEW FILE`, scanning `current/`, `done/`, and `release/*/plans`).
 - [ ] Task 2.5: Move group lifecycle implementations out of `Plan::Draft`, `Plan::Start`, `Plan::FreezeStart`, `Plan::Done` into `Draft.pm`, `Start.pm`, `Done.pm` (`NEW FILE`), and remove the group-only branches from `Plan::*`; register `pre-group` and `post-group` in `lib/AAPP/Hook.pm`; a frozen group's next action in `lib/AAPP/Runner/Status.pm` names `aapp group start <gid>`.
 - [ ] Task 2.5a: `aapp plan commit` lets a group plan's `Members & Order` change while frozen or in development (#220): `locked_change` in `lib/AAPP/Runner/Plan/Commit.pm`, a case in `t/verb/plan/commit.t`, its line in `lib/docs/verbs/plan.md`.
-- [ ] Task 2.6: `aapp done <id>` resolves by kind (§2.7); ensure `aapp` dispatcher routes `group` cleanly (`known_topic` / `runner_module`).
+- [ ] Task 2.6: `aapp start`, `aapp freeze-start` and `aapp done` resolve by kind (§2.7); ensure `aapp` dispatcher routes `group` cleanly (`known_topic` / `runner_module`).
 
 ### Phase 3: Guidelines, Registry & Contracts
 - [ ] Task 3.1: Register `group` in `lib/verbs.tsv`.
@@ -366,6 +370,7 @@ Removed: `t/verb/plan/draft.t::test_draft_member_joins_group`, `t/verb/plan/draf
 - [ ] `t/verb/plan/draft.t` -> Move group draft tests to `t/verb/group.t`.
 - [ ] `t/verb/plan/start.t` -> Move group start tests to `t/verb/group.t`.
 - [ ] `t/verb/plan/done.t` -> `plan done <group>` refused; `aapp done <id>` resolves by kind.
+- [ ] `t/verb/plan/freeze-start.t` -> `plan freeze-start <group>` refused.
 - [ ] `t/verb/issue.t` -> A group's `done` through `group done`.
 - [ ] `lib/docs/verbs/issue.md` -> Its contract line follows.
 - [ ] `t/core/output_json.t` -> Group and member set up with `group draft`, `draft` and `group add`.
@@ -390,6 +395,7 @@ Removed: `t/verb/plan/draft.t::test_draft_member_joins_group`, `t/verb/plan/draf
 - [ ] `t/verb/plan/draft.t` -> Draft without groups.
 - [ ] `t/verb/plan/start.t` -> Member start; plan start refuses a group.
 - [ ] `t/verb/plan/done.t` -> Plan done refuses a group; the short form.
+- [ ] `t/verb/plan/freeze-start.t` -> Plan freeze-start refuses a group.
 - [ ] `t/verb/plan_restore.t` -> Restore comes back bare.
 - [ ] `t/verb/plan/commit.t` -> #220.
 - [ ] `t/verb/plan/freeze.t` -> Group block order.
@@ -416,6 +422,7 @@ Removed: `t/verb/plan/draft.t::test_draft_member_joins_group`, `t/verb/plan/draf
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** `aapp start` and `aapp freeze-start` resolve by kind as `aapp done` does; four tests and `t/verb/plan/freeze-start.t` added.
 * **2026-11-23:** Failure tests declared (76 in 14 files, two removed); `aapp done <id>` resolves by kind to `group done` or `plan done`, both kept distinct; Target Files: group done tests stay in `integrate.t`, the issue, JSON, pre-commit, hooks and freeze tests and their contracts join.
 * **2026-11-23:** Task 1.1a names a rule, not plans: every group in `current/` at start, those in development left to their sessions.
 * **2026-11-22:** Group done keeps P-205's `return_requests` call when it moves to `Group::Done`.
