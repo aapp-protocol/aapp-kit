@@ -25,9 +25,11 @@ This plan moves all review RFCs into a dedicated subfolder under `.plans/pickup/
 
 ## 2. Technical Blueprint
 
-### 1. Single Path Constant & Helper
+### 1. Single Path Constant & Helpers
 - **`lib/AAPP/Constants.pm`:** Declare `REVIEW_RFC_DIR => 'pickup/scratch/review'` (exported in `@DEFAULTS` alongside existing folder constants). Any future path change touches this single constant.
-- **`lib/AAPP/Paths.pm`:** Add `review_rfc_dir([$plans_dir])` (analogous to `scratch_path($plan_id, [$plans_dir])`), resolving `$plans //= resolve()->{plans_dir}` and returning `"$plans/" . REVIEW_RFC_DIR` (or `undef` without a plans worktree).
+- **`lib/AAPP/Paths.pm`:**
+  - Add `review_rfc_dir([$plans_dir])` (analogous to `scratch_path($plan_id, [$plans_dir])`), resolving `$plans //= resolve()->{plans_dir}` and returning `"$plans/" . REVIEW_RFC_DIR` (or `undef` without a plans worktree).
+  - Add `remove_plan_rfcs($num [, $plans_dir])` to unlink any `p<num>-*-rfc.md` files inside `review_rfc_dir($plans_dir)` without duplicating glob/unlink logic across callers.
 
 ### 2. Review RFC Writer (`lib/AAPP/Runner/Review/Draft.pm`)
 - Remove the module-local `$PICKUP_DIR = 'pickup'` constant.
@@ -37,30 +39,30 @@ This plan moves all review RFCs into a dedicated subfolder under `.plans/pickup/
   - Topic with no plan yet: `<slug>-rfc.md`
 
 ### 3. Lifecycle Cleanup (`lib/AAPP/Runner/Plan/Done.pm` & `lib/AAPP/Runner/Plan/Abort.pm`)
-- **`done` (`Done.pm`):** When `aapp plan done` unlinks `AAPP::Paths::scratch_path($pid)` after the archive commit succeeds, also unlink any matching plan RFC files in `AAPP::Paths::review_rfc_dir()` matching `p<num>-*-rfc.md` (where `<num>` is the plan's integer number).
-- **`abort` (`Abort.pm`):** Add `keep-review` to `%FLAGS` (`'keep-review' => 'keep_review'`) and `$USAGE`. When `abort` cleans up each aborted plan's scratch file (`scratch_path($did)`), unlink matching `p<num>-*-rfc.md` files in `AAPP::Paths::review_rfc_dir()` by default; when `keep-review` is set, leave them in place.
+- **`done` (`Done.pm`):** When `aapp plan done` unlinks `AAPP::Paths::scratch_path($pid)` after the archive commit succeeds, call `AAPP::Paths::remove_plan_rfcs($num)` (where `<num>` is the plan's integer number).
+- **`abort` (`Abort.pm`):** Add `keep-review` to `%FLAGS` (`'keep-review' => 'keep_review'`) and `$USAGE`. Inside the `@{ $ab->{dests} }` loop (covering both single-plan and group/member aborts), call `AAPP::Paths::remove_plan_rfcs($num)` alongside `unlink($scratch)` unless `$ab->{keep_review}` is set.
 - Topic RFCs (`<slug>-rfc.md` without a `p<n>-` prefix) are untouched by both `done` and `abort` and remain for manual cleanup.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
-- **Fallback Inventory**: `None (Clean Break)` — `aapp review draft` writes only to `pickup/scratch/review/`; pre-existing RFC files in `.plans/pickup/` are left in place as existing local files.
+- **Fallback Inventory**: `None (Clean Break)` — `aapp review draft` writes only to `pickup/scratch/review/`; pre-existing RFC files in `.plans/pickup/` are left in place for manual retention/cleanup.
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 
-### Phase 1: Path Constant & Helper
+### Phase 1: Path Constant & Helpers
 - [ ] Task 1.1: Add `REVIEW_RFC_DIR` constant to `lib/AAPP/Constants.pm` and export it.
-- [ ] Task 1.2: Add `review_rfc_dir([$plans_dir])` to `lib/AAPP/Paths.pm` and document it in `lib/docs/core/paths.md` (`t/core/paths.t::test_review_rfc_dir`).
+- [ ] Task 1.2: Add `review_rfc_dir([$plans_dir])` and `remove_plan_rfcs($num [, $plans_dir])` to `lib/AAPP/Paths.pm` and document them in `lib/docs/core/paths.md` (`t/core/paths.t::test_review_rfc_dir`, `t/core/paths.t::test_remove_plan_rfcs`).
 
 ### Phase 2: Review Draft & Lifecycle Cleanup
 - [ ] Task 2.1: Update `lib/AAPP/Runner/Review/Draft.pm` to use `AAPP::Paths::review_rfc_dir` instead of `$PICKUP_DIR`.
-- [ ] Task 2.2: Update `lib/AAPP/Runner/Plan/Done.pm` to unlink matching `p<num>-*-rfc.md` files in `review_rfc_dir` when cleaning up the plan's scratch file.
-- [ ] Task 2.3: Update `lib/AAPP/Runner/Plan/Abort.pm` to add the `keep-review` flag and unlink matching `p<num>-*-rfc.md` files in `review_rfc_dir` by default (preserving them when `keep-review` is given).
+- [ ] Task 2.2: Update `lib/AAPP/Runner/Plan/Done.pm` to call `AAPP::Paths::remove_plan_rfcs` when cleaning up the plan's scratch file.
+- [ ] Task 2.3: Update `lib/AAPP/Runner/Plan/Abort.pm` to add the `keep-review` flag and call `AAPP::Paths::remove_plan_rfcs` inside the `dests` loop unless `keep-review` is set.
 
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: Update `lib/docs/verbs/review.md`, `lib/docs/verbs/plan.md`, `t/core/paths.t`, `t/verb/review.t`, `t/verb/plan/done.t` (`test_done_removes_plan_rfc`), and `t/verb/plan/abort.t` (`test_abort_removes_plan_rfc`, `test_abort_keep_review_preserves_rfc`); run `aapp test verb review`, `aapp test verb plan`, and `aapp test core paths`.
-- [ ] Task 3.2: Update `.agents/CODEMAP.md` §6 to document `REVIEW_RFC_DIR` and `review_rfc_dir`.
+- [ ] Task 3.2: Update `templates/skills/aapp-review/SKILL.md` (synced to `.agents/skills/aapp-review/SKILL.md` via `aapp init`) and `.agents/CODEMAP.md` §6 (`REVIEW_RFC_DIR`, `review_rfc_dir`, `remove_plan_rfcs`).
 - [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
@@ -69,23 +71,24 @@ This plan moves all review RFCs into a dedicated subfolder under `.plans/pickup/
 
 ### 📂 Target Files (Modifications & Additions)
 - [ ] `lib/AAPP/Constants.pm` -> Declare and export `REVIEW_RFC_DIR`.
-- [ ] `lib/AAPP/Paths.pm` -> Add `review_rfc_dir([$plans_dir])` helper.
+- [ ] `lib/AAPP/Paths.pm` -> Add `review_rfc_dir([$plans_dir])` and `remove_plan_rfcs($num [, $plans_dir])`.
 - [ ] `lib/AAPP/Runner/Review/Draft.pm` -> Write RFCs into `AAPP::Paths::review_rfc_dir`.
-- [ ] `lib/AAPP/Runner/Plan/Done.pm` -> Unlink matching `p<num>-*-rfc.md` files on `done`.
-- [ ] `lib/AAPP/Runner/Plan/Abort.pm` -> Add `keep-review` flag; unlink matching `p<num>-*-rfc.md` files on `abort` unless `keep-review` is set.
-- [ ] `lib/docs/core/paths.md` -> Document `review_rfc_dir` contract and `t/core/paths.t::test_review_rfc_dir`.
+- [ ] `lib/AAPP/Runner/Plan/Done.pm` -> Call `AAPP::Paths::remove_plan_rfcs` on `done`.
+- [ ] `lib/AAPP/Runner/Plan/Abort.pm` -> Add `keep-review` flag; call `AAPP::Paths::remove_plan_rfcs` in `dests` loop unless `keep-review` is set.
+- [ ] `lib/docs/core/paths.md` -> Document `review_rfc_dir` and `remove_plan_rfcs` contracts and tests.
 - [ ] `lib/docs/verbs/review.md` -> Update RFC path in `review draft` contract.
 - [ ] `lib/docs/verbs/plan.md` -> Document plan RFC removal on `done` and `abort` (`keep-review`).
-- [ ] `t/core/paths.t` -> Add `test_review_rfc_dir`.
+- [ ] `templates/skills/aapp-review/SKILL.md` -> Update RFC directory path in Step 2 (synced via `aapp init`).
+- [ ] `t/core/paths.t` -> Add `test_review_rfc_dir` and `test_remove_plan_rfcs`.
 - [ ] `t/verb/review.t` -> Update expected RFC paths to `pickup/scratch/review/`.
 - [ ] `t/verb/plan/done.t` -> Verify `done` removes `p<num>-*-rfc.md` while keeping topic RFCs.
-- [ ] `t/verb/plan/abort.t` -> Verify `abort` removes `p<num>-*-rfc.md` by default and keeps it with `keep-review`.
-- [ ] `.agents/CODEMAP.md` -> Document `REVIEW_RFC_DIR` and `review_rfc_dir` in §6.
+- [ ] `t/verb/plan/abort.t` -> Verify `abort` removes `p<num>-*-rfc.md` by default (including group aborts) and keeps it with `keep-review`.
+- [ ] `.agents/CODEMAP.md` -> Document `REVIEW_RFC_DIR`, `review_rfc_dir`, and `remove_plan_rfcs` in §6.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Runner/Pickup/Draft.pm` -> Pickup detail files copied during `aapp pickup draft` stay in `pickup/`.
 - [ ] `.githooks/*` -> Self-protected; never listed in Target Files.
-- [ ] `.agents/skills/aapp-*` -> Self-protected; update skill prose separately if needed.
+- [ ] `.agents/skills/aapp-*` -> Self-protected; updated via `aapp init` from `templates/skills/`.
 
 ---
 
@@ -97,3 +100,4 @@ This plan moves all review RFCs into a dedicated subfolder under `.plans/pickup/
 ## 📦 6. Change Log & Refinement History
 * **2026-11-23:** Plan scaffolded and initial blueprint authored.
 * **2026-11-23:** Resolved open questions: subfolder set to `pickup/scratch/review`; `abort` deletes plan RFCs by default and preserves them with `keep-review`.
+* **2026-11-23:** Added `AAPP::Paths::remove_plan_rfcs` helper, group `abort` `keep-review` coverage, and `templates/skills/aapp-review/SKILL.md` to Target Files.
