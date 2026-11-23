@@ -54,16 +54,16 @@ Wave 2 member of `P-187`. Deep-verifies and updates `docs/reference/01-lifecycle
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Check Against Code & Contracts
-- [ ] Task 1.1: Audit every state transition, verb, and rule in `docs/reference/01-lifecycle-state-machine.md` against `AAPP::Plan`, `AAPP::Runner::Plan`, and `lib/docs/core/plan_states.md` + `lib/docs/verbs/plan.md`.
-- [ ] Task 1.2: Audit every issue command, ledger rule, and mini-plan constraint in `docs/reference/07-issue-protocol.md` against `AAPP::Issue`, `AAPP::MiniPlan`, `AAPP::Runner::Issue`, and `lib/docs/verbs/issue.md`.
+- [x] Task 1.1: Audit every state transition, verb, and rule in `docs/reference/01-lifecycle-state-machine.md` against `AAPP::Plan`, `AAPP::Runner::Plan`, and `lib/docs/core/plan_states.md` + `lib/docs/verbs/plan.md`.
+- [x] Task 1.2: Audit every issue command, ledger rule, and mini-plan constraint in `docs/reference/07-issue-protocol.md` against `AAPP::Issue`, `AAPP::MiniPlan`, `AAPP::Runner::Issue`, and `lib/docs/verbs/issue.md`.
 
 ### Phase 2: Update Documentation
-- [ ] Task 2.1: Update `docs/reference/01-lifecycle-state-machine.md` with verified Perl behavior and zero legacy references.
-- [ ] Task 2.2: Update `docs/reference/07-issue-protocol.md` with verified Perl behavior and zero legacy references.
+- [x] Task 2.1: Update `docs/reference/01-lifecycle-state-machine.md` with verified Perl behavior and zero legacy references.
+- [x] Task 2.2: Update `docs/reference/07-issue-protocol.md` with verified Perl behavior and zero legacy references.
 
 ### Phase 3: Verification
-- [ ] Task 3.1: Verify zero broken relative links, zero machine paths, and zero stale `.sh`/`aapp refine`/`state_matrix` references.
-- [ ] Task 3.2: Log any out-of-bounds code or `lib/docs/` discrepancies via `aapp issue log`.
+- [x] Task 3.1: Verify zero broken relative links, zero machine paths, and zero stale `.sh`/`aapp refine`/`state_matrix` references.
+- [x] Task 3.2: Log any out-of-bounds code or `lib/docs/` discrepancies via `aapp issue log`.
 
 ---
 
@@ -85,6 +85,7 @@ Wave 2 member of `P-187`. Deep-verifies and updates `docs/reference/01-lifecycle
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Verified and updated `01-lifecycle-state-machine.md` and `07-issue-protocol.md`; `core/doc_links` and `core/*` passed (44/44 files, 517 tests).
 * **2026-11-23:** Plan activated into ⚡ In Development via start.
 * **2026-11-23:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-22:** Plan drafted as Wave 2 member of `P-187`.
