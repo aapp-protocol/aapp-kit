@@ -21,11 +21,11 @@ An agent or developer attempts to edit a file, and the IDE or git hook returns:
 The file being modified is not declared in the plan's `### 📂 Target Files` list under Section 4. The `blast-radius-guard` tool hook (pre-tool use) and `pre-commit` hook mechanically prevent modifications outside declared boundaries.
 
 ### Resolution
-- **If the file should be modified:** The plan must be amended before editing. In the development worktree, run:
+- **If the file should be modified:** An in-development plan's `§4` is locked—request an amendment instead:
   ```bash
-  aapp refine <plan-id> target src/components/Nav.jsx "Navigation header updates"
+  aapp plan amend <plan-id> request "Navigation header updates" file src/components/Nav.jsx
   ```
-  Or edit Section 4 in the plan file directly and commit the plan refinement.
+  (Or `aapp plan amend group <group-id> request …` for a group member; to widen Target Files permanently, unfreeze back to `📝 Refining` and commit with `aapp plan commit`.)
 - **If the modification was accidental:** Revert the file changes immediately:
   ```bash
   git checkout -- src/components/Nav.jsx
@@ -67,13 +67,13 @@ Running `aapp status` inside a worktree reports `No active plan in development`,
 The local worktree buffer (`.git/aapp_active_plan` or worktree gitdir pointer) is missing or out of sync.
 
 ### Resolution
-Explicitly set the active plan pointer for the current worktree:
+Explicitly bind the active plan pointer for the current checkout:
 ```bash
-aapp start <plan-id>
+aapp plan active <plan-id>
 ```
-Or check existing active branches and plans:
+Or check existing active plans and worktrees:
 ```bash
-aapp plan list
+aapp plan status
 git worktree list
 ```
 
@@ -151,7 +151,7 @@ Shared files are only half of it: two plans can also disagree on behaviour. To s
 2. Each agent **appends** a dated block signed with its agent, vendor and model, and never edits another block; corrections stay beside the claims they answer.
 3. Decisions are recorded only as `USER DECISION` blocks, written from your own words. Agents tend to present their shared view as yours.
 4. Agreement between agents is not evidence: settle claims against the code (`grep`, tests).
-5. Once settled, amend each plan as usual (`aapp refine`), one commit per plan, then delete the RFC. The plans stay the only source of truth.
+5. Once settled, commit each plan as usual (`aapp plan commit`), one commit per plan, then delete the RFC. The plans stay the only source of truth.
 
 Teams that need shared or signed-off RFCs can build that as a plugin.
 

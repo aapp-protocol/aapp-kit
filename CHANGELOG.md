@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- verify and update docs/concepts/*.md and docs/guides/01-troubleshooting.md against verified reference docs and Perl code (`P-200`)
 - verify and update docs/reference/14-agent-skills-and-slash-commands.md against .agents/skills/ and Perl CLI (`P-199`)
 - verify and update docs/reference/16-group-amendments.md against aapp plan amend and AAPP::GroupDocs (including F34) (`P-198`)
 - verify and update docs/reference/04-plugin-and-hook-engine.md, 06-plugin-protocol.md, and 09-event-telemetry.md against Perl hook/plugin/logger modules (`P-197`)

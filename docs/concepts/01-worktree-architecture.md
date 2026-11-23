@@ -34,7 +34,7 @@ AAPP solves this structurally through native Git plumbing: **Git Worktrees mount
 │ • pickup.md      │      │ • rules/*.md     │       │ • blast-radius-   │
 │ • issues_road_   │      │                  │       │   guard           │
 │   map.md         │      │                  │       │                   │
-│ • state_matrix.md│      │                  │       │                   │
+│ • plans_road_map │      │                  │       │                   │
 └──────────────────┘      └──────────────────┘       └───────────────────┘
 ```
 
@@ -60,7 +60,7 @@ By decoupling these concerns into independent Git worktrees:
 | `.claude/` | Gitignored Bridge | Granular symlinks to canonical settings and skills in `.agents/`. |
 | `.plans/ISSUES.md` | `plans` worktree *(or root)* | Active flat technical backlog & defect ledger (Relocation Invariant). |
 | `.plans/done/000-issues-archive.md` | `plans` worktree | Master historical archive ledger of verified and resolved issues. |
-| `.plans/` | `plans` worktree | Active blueprints (`current/`), historical archives (`done/000-archive-ledger.md` & `done/000-issues-archive.md`), scratchpad (`pickup.md`), the work queue (`issues_road_map.md`), and state matrix (`state_matrix.md`). |
+| `.plans/` | `plans` worktree | Active blueprints (`current/`), historical archives (`done/000-archive-ledger.md` & `done/000-issues-archive.md`), scratchpad (`pickup.md`), the issue work queue (`issues_road_map.md`), and the plans queue (`plans_road_map.md`). |
 | `.githooks/` | `githooks` worktree | Dual-layer blast radius enforcement scripts (`aapp-pre-commit`, `pre-commit`, `blast-radius-guard`). |
 
 ## Git Plumbing Under the Hood
