@@ -13,5 +13,4 @@
 ## 📋 Queued
 ### 🔺 Urgent
 ### Normal
-- [ ] #284 -> owner_check refuses refining an unstarted member (Under Review, Refining) of a group in development from any checkout not bound to the group; only the group plan and started members should be owner-only (queued 2026-11-23)
 ### Low
