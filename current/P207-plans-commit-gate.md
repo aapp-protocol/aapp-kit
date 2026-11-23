@@ -27,20 +27,39 @@ The lease (P-180) does not cover it: its snapshot is taken when the lease starts
 
 ### 2.1 The gate (`plans_commit`, through `AAPP::Plan::commit_leases`)
 For each plan path a commit names (`is_plan_path`):
-1. **Clean at lease start:** the lease's snapshot (the bytes when this command first leased the file) equals the committed version of the lease's origin, `HEAD:<origin rel>` in `.plans`, read through the git accessors. The origin covers a moved plan (`done`, `abort`, `restore`, `rename`): it is compared with the path it was committed at. A file whose origin is not tracked (a new draft) has no committed version and passes.
-2. **Unchanged since the kit's last write:** at commit, the file's content equals what this command's lease last wrote (§2.2).
-3. Either fails: the commit refuses before staging, naming the file and `aapp plan commit <id> "<what changed>"`; nothing is staged or committed, and the caller's own undo runs as for any failed commit.
+1. **Clean at lease start:** the content the file had when its lease was taken (the start hash on the lease line, §2.2) equals the committed version of the lease's origin, `HEAD:<origin rel>` in `.plans`, read through the git accessors (History's `cat-file --batch` reader). The origin covers a moved plan (`done`, `abort`, `restore`, `rename`): it is compared with the path it was committed at. A file whose origin is not tracked (a new draft) has no committed version and passes.
+2. **Unchanged since the kit's last write:** at commit, the file's content equals what the lease last wrote (the last-write hash on the lease line, §2.2).
+3. Either fails: the commit refuses before staging, with one line naming the file and `aapp plan commit <id> "<what changed>"`; nothing is staged or committed, and the caller's own undo runs as for any failed commit.
 
 ### 2.2 The lock records content, not only size and mtime
-`AAPP::LockBroker::stamp` records the file's SHA-256 on the holder's line beside its size and mtime; `check`'s state test compares the hash too. The record is on the lease list (on disk), so a lent lease's write (an `on-refine` handler, another process) is seen by its lender. Check 2 of §2.1 is `lease_check` with that state test.
+The lease line on the lease list (on disk) holds two content hashes beside its size and mtime:
+- **The start hash:** the file's SHA-256 when the lease was taken (`AAPP::LockBroker::lock`).
+- **The last-write hash:** the file's SHA-256 after the holder's last write (`stamp`); `check`'s state test compares it too.
+
+Both live on the lease line, not in the process: a lent lease (the `aapp` a hook runs on the verb's behalf, another process) checks against the lender's start hash, so the delegate commits the verb's own writes, and the lender sees the delegate's writes. A write while the lease is lent stays the hook's, as today (the state test is skipped while lent); when the hook returns, the lender stamps the file as the hook left it. Check 1 of §2.1 reads the start hash, check 2 is `lease_check` with the content test.
 
 ### 2.3 The one way in for hand edits
 - `plans_commit` takes an option `approved => 1`: the gate's check 1 is skipped (check 2 still runs: nothing may change the file during the commit).
-- Only `aapp plan commit` passes it (through `AAPP::Plan::edit_commit`), after `locked_change` and the block-order check.
+- Two channels pass it, each after its own check of the edit:
+  - `aapp plan commit` (through `AAPP::Plan::edit_commit`), after `locked_change` and the block-order check.
+  - `aapp plan amend group <gid> decision <n>`, after its design lock accepts a change to the section named only.
 - Every other caller keeps calling `plans_commit` unchanged and gets the gate.
-- The per-verb refusals of `freeze`, `freeze-start`, `rename` and `amend` stay: they refuse before any change, with their own wording.
 
-### 2.4 The hash store (#278)
+### 2.4 Refuse before the main operation
+The gate is the last line. A verb whose plan commit comes after a change it cannot undo checks first, with the existing `AAPP::Plan::refuse_uncommitted`, before any change:
+- `aapp commit` (`Runner/Commit.pm`): before the code commit, so a refused record never leaves a code commit out of the plan's Commits.
+- `start` (`Runner/Plan/Start.pm`): before the branch, the worktree or the status change.
+- `done` (`Runner/Plan/Done.pm`): before the archive and the integration.
+- The squash record (`AAPP::Plan`, `done`'s squash): covered by `done`'s check.
+- `aapp plan rebase` (`Runner/Plan/Rebase.pm`): before the rebase, so only a raw `git rebase` reaches §2.5.
+- The refusals of `freeze`, `freeze-start`, `rename` and `amend` stay as they are.
+
+### 2.5 The post-rewrite record: logged, never refused
+The `post-rewrite` hook records the rewritten hashes after a rebase git has already made: it cannot refuse. When the gate refuses its plans commit (the plan has uncommitted edits):
+- It warns on stderr, naming the plan and the repair: `aapp plan commit <id> "<what changed>"`, then the record again.
+- `plans_commit`'s refused `commits` event carries the plan, the reason (`uncommitted`) and the hashes it could not record, so a log watcher can follow the transaction and dispatch the repair or write a note for a person.
+
+### 2.6 The hash store (#278)
 - `write_check_report` keeps the hash it warned about in its own record (`<rel>.sha256.warned` beside the recorded hash) and leaves the recorded hash as it is: a stray write still warns once.
 - After a successful `plans_commit`, the recorded hash of each plan path is set to the committed content (`AAPP::Doc::record_text`), so the store means "the last version the kit wrote or committed"; an approved hand edit no longer warns.
 - The gate never reads the store.
@@ -54,33 +73,50 @@ For each plan path a commit names (`is_plan_path`):
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### 🧪 Test inventory
-To be completed at refine (the refine checklist's check 3): every test whose fixture edits a plan by hand (`AAPP::Tests::plan_hand_edit`, `plan_change`) and then runs a kit verb other than `aapp plan commit` is altered to commit its edit first, or recorded here as checked.
+From a full run with a stub gate (check 1 against `HEAD`, `aapp plan commit` approved; 2026-11-23): 5 refused plans commits, 3 failing tests, all accounted for below.
 
-**New** (names to be confirmed at refine):
+**New:**
 - `t/core/doc_plan.t::test_kit_commit_refuses_hand_edit`: a plans commit of a plan edited by hand, without `approved`, refuses naming `aapp plan commit`; nothing staged.
 - `t/core/doc_plan.t::test_moved_plan_checked_at_origin`: a plan edited by hand, then moved by the kit, refuses at the commit.
 - `t/core/doc_plan.t::test_hand_edit_during_command_refused`: a hand edit landing after the kit's write, same size and mtime, refuses the commit.
-- `t/core/lock_broker.t::test_check_compares_content`: same size and mtime, other content: `check` fails.
-- `t/verb/commit.t::test_record_refuses_dirty_plan`: `aapp commit` with an uncommitted plan edit refuses its record step, naming `aapp plan commit`.
+- `t/core/lock_broker.t::test_check_compares_content`: same size and mtime, other content: `check` fails; the start hash is on the line from `lock`.
+- `t/verb/commit.t::test_commit_refuses_dirty_plan_first`: `aapp commit` with an uncommitted plan edit refuses before the code commit, naming `aapp plan commit`; no code commit made.
+- `t/verb/plan/start.t::test_start_refuses_dirty_plan`: `start` of a plan with uncommitted edits refuses before any change.
+- `t/verb/plan/done.t::test_done_refuses_dirty_plan`: `done` of a plan with uncommitted edits refuses before the archive.
+- `t/verb/plan/rebase.t::test_rebase_refuses_dirty_plan`: `aapp plan rebase` of a plan with uncommitted edits refuses before rebasing.
+- `t/verb/plan/rebase.t::test_post_rewrite_dirty_plan_warns_and_logs`: a raw `git rebase` in the plan's worktree, the plan holding uncommitted edits: the post-rewrite record warns naming the repair and logs the refused `commits` event with the plan, the reason and the hashes.
 - `t/verb/plan/commit.t::test_plan_commit_records_hash`: an approved hand edit leaves no stray-write warning after it.
 - `t/core/doc.t::test_write_check_report_keeps_recorded_hash`: a reported stray write leaves the recorded hash unchanged and warns once.
 
-**Altered:** `t/core/doc_plan.t::test_hand_edit_commit_waits_for_holder` (commits with `approved => 1`); `t/core/doc.t::test_write_check_report_warns_once` (the warned record, not the recorded hash).
+**Altered:**
+- `t/core/doc_plan.t::test_hand_edit_commit_waits_for_holder`: commits with `approved => 1` (refused by the stub).
+- `t/core/doc.t::test_write_check_report_warns_once`: the warned record, not the recorded hash.
+- `t/verb/plan/start.t::test_worktree_failing_on_start_rolls_back` and its case in `t/actions/E3.pm` (A082 `on_start`): the fixture's uncommitted note (`plan_change`) is committed first, so the case still tests the on-start rollback (the early check would refuse it otherwise).
+
+**Checked, unchanged:**
+| Test | Why it stays |
+| :--- | :--- |
+| `t/verb/plan/amend.t::test_amend_group_requests_decisions_and_waits_for`, `::test_amend_decision_stamps_its_section` | refused by the stub: `decision` is an approved channel (§2.3) |
+| `t/core/hooks.t::test_hook_child_writes_lent_file`, `::test_hook_direct_edit_then_aapp_accepted`, `::test_hook_timeout_capped_while_lent` | refused by the stub (a lent file holding the verb's write): the lender's start hash on the lease line (§2.2) |
+| `t/verb/issue.t::test_agent_docs_rules` | failed in the stub's clone only: it reads `.agents/skills`, which a clone has no worktree for |
 
 ### Phase 1: The lock and the gate
-- [ ] Task 1.1: `LockBroker::stamp` and `check` record and compare the content hash (§2.2). **Tests:** `t/core/lock_broker.t::test_check_compares_content`.
-- [ ] Task 1.2: The gate in `commit_leases` / `plans_commit`: snapshot against `HEAD:<origin>`, content against the last stamp; the `approved` option (§2.1, §2.3). **Tests:** `t/core/doc_plan.t::test_kit_commit_refuses_hand_edit`, `::test_moved_plan_checked_at_origin`, `::test_hand_edit_during_command_refused`; `::test_hand_edit_commit_waits_for_holder` altered.
-- [ ] Task 1.3: `aapp plan commit` passes `approved` through `edit_commit`. **Tests:** `t/verb/commit.t::test_record_refuses_dirty_plan`.
+- [ ] Task 1.1: The lease line holds the start hash (`LockBroker::lock`) and the last-write hash (`stamp`); `check` compares content; the lender stamps a lent file when its hook returns (§2.2). **Tests:** `t/core/lock_broker.t::test_check_compares_content`; the `t/core/hooks.t` lent cases checked.
+- [ ] Task 1.2: The gate in `commit_leases` / `plans_commit`: the start hash against `HEAD:<origin>`, content against the last write; the one-line refusal; the `approved` option (§2.1, §2.3). **Tests:** `t/core/doc_plan.t::test_kit_commit_refuses_hand_edit`, `t/core/doc_plan.t::test_moved_plan_checked_at_origin`, `t/core/doc_plan.t::test_hand_edit_during_command_refused`; `t/core/doc_plan.t::test_hand_edit_commit_waits_for_holder` altered.
+- [ ] Task 1.3: `aapp plan commit` (through `edit_commit`) and `amend group … decision` pass `approved` (§2.3). **Tests:** the `t/verb/plan/amend.t` decision cases checked.
 
-### Phase 2: The hash store
-- [ ] Task 2.1: `write_check_report` keeps the warned hash apart; `plans_commit` records the committed content's hash (§2.4). **Tests:** `t/core/doc.t::test_write_check_report_keeps_recorded_hash`, `t/verb/plan/commit.t::test_plan_commit_records_hash`; `t/core/doc.t::test_write_check_report_warns_once` altered.
+### Phase 2: Early refusals and the post-rewrite record
+- [ ] Task 2.1: `aapp commit`, `start`, `done` and `aapp plan rebase` refuse a dirty plan before any change (§2.4). **Tests:** `t/verb/commit.t::test_commit_refuses_dirty_plan_first`, `t/verb/plan/start.t::test_start_refuses_dirty_plan`, `t/verb/plan/done.t::test_done_refuses_dirty_plan`, `t/verb/plan/rebase.t::test_rebase_refuses_dirty_plan`; `t/verb/plan/start.t::test_worktree_failing_on_start_rolls_back` altered (its A082 case in `t/actions/E3.pm` commits its note first).
+- [ ] Task 2.2: The post-rewrite record warns and logs when refused (§2.5). **Tests:** `t/verb/plan/rebase.t::test_post_rewrite_dirty_plan_warns_and_logs`.
 
-### Phase 3: Fixtures, docs, verification
-- [ ] Task 3.1: The fixtures of the test inventory commit their hand edits before running a kit verb.
-- [ ] Task 3.2: Contract lines: `lib/docs/core/doc_plan.md`, `lib/docs/core/doc.md`, `lib/docs/core/lock_broker.md`, `lib/docs/verbs/commit.md`, `lib/docs/verbs/plan.md` (the refusal every plan-writing verb now gives).
-- [ ] Task 3.3: `ARCHITECTURE.md` and `.agents/CODEMAP.md`: the gate in `plans_commit`, the content hash in the lock, the hash store's meaning.
-- [ ] Task 3.4: `./aapp test strict quiet`.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`).
+### Phase 3: The hash store
+- [ ] Task 3.0: `write_check_report` keeps the warned hash apart; `plans_commit` records the committed content's hash (§2.6). **Tests:** `t/core/doc.t::test_write_check_report_keeps_recorded_hash`, `t/verb/plan/commit.t::test_plan_commit_records_hash`; `t/core/doc.t::test_write_check_report_warns_once` altered.
+
+### Phase 4: Docs and verification
+- [ ] Task 4.1: Contract lines: `lib/docs/core/doc_plan.md`, `lib/docs/core/doc.md`, `lib/docs/core/lock_broker.md`, `lib/docs/verbs/commit.md`, `lib/docs/verbs/plan.md` (the refusal of plan-writing verbs; start, done, rebase).
+- [ ] Task 4.2: `ARCHITECTURE.md` and `.agents/CODEMAP.md`: the gate in `plans_commit`, the two hashes on the lease line, the approved channels, the hash store's meaning.
+- [ ] Task 4.3: `./aapp test strict quiet`.
+- [ ] Task 4.4: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
 
@@ -93,14 +129,23 @@ To be completed at refine (the refine checklist's check 3): every test whose fix
 - [ ] `lib/AAPP/CommitEngine.pm` -> The gate; the `approved` option; the hash recorded after a commit.
 - [ ] `lib/AAPP/Plan.pm` -> `commit_leases` runs the two checks; `edit_commit` passes `approved`.
 - [ ] `lib/AAPP/LockBroker.pm` -> The content hash in `stamp` and `check`.
-- [ ] `lib/AAPP/Runner/Plan/Commit.pm` -> `aapp plan commit` is the approved channel.
+- [ ] `lib/AAPP/Runner/Plan/Commit.pm` -> `aapp plan commit` is an approved channel.
+- [ ] `lib/AAPP/Runner/Plan/Amend.pm` -> `decision` is an approved channel.
+- [ ] `lib/AAPP/Runner/Commit.pm` -> `aapp commit` refuses a dirty plan before the code commit.
+- [ ] `lib/AAPP/Runner/Plan/Start.pm` -> `start` refuses a dirty plan first.
+- [ ] `lib/AAPP/Runner/Plan/Done.pm` -> `done` refuses a dirty plan first.
+- [ ] `lib/AAPP/Runner/Plan/Rebase.pm` -> `aapp plan rebase` refuses a dirty plan first.
+- [ ] `lib/AAPP/Hooks/PostRewrite.pm` -> The refused record warns and logs.
 - [ ] `lib/AAPP/Doc.pm` -> `write_check_report` keeps the warned hash apart.
-- [ ] `lib/AAPP/Tests.pm` -> Fixture helpers that commit their hand edits, if the inventory needs one.
 - [ ] `t/core/doc_plan.t` -> The gate.
-- [ ] `t/core/lock_broker.t` -> The content check.
+- [ ] `t/core/lock_broker.t` -> The content check, the start hash.
 - [ ] `t/core/doc.t` -> The hash store.
-- [ ] `t/verb/commit.t` -> The record step's refusal.
-- [ ] `t/verb/plan/commit.t` -> The approved channel.
+- [ ] `t/verb/commit.t` -> `aapp commit`'s early refusal.
+- [ ] `t/verb/plan/commit.t` -> The approved channel's recorded hash.
+- [ ] `t/verb/plan/start.t` -> `start`'s early refusal; the on-start rollback case.
+- [ ] `t/verb/plan/done.t` -> `done`'s early refusal.
+- [ ] `t/verb/plan/rebase.t` -> `rebase`'s early refusal; the post-rewrite warning and event.
+- [ ] `t/actions/E3.pm` -> A082's on-start case commits its note first.
 - [ ] `lib/docs/core/doc_plan.md` -> Contract lines.
 - [ ] `lib/docs/core/doc.md` -> Contract lines.
 - [ ] `lib/docs/core/lock_broker.md` -> Contract lines.
@@ -110,15 +155,16 @@ To be completed at refine (the refine checklist's check 3): every test whose fix
 - [ ] `.agents/CODEMAP.md` -> `plans_commit`, `commit_leases`, `LockBroker::stamp`/`check`, the hash store.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `lib/AAPP/Runner/Plan/Freeze.pm` -> Its refusal of a dirty plan stays as it is (§2.3).
+- [ ] `lib/AAPP/Runner/Plan/Freeze.pm` -> Its refusal of a dirty plan stays as it is (§2.4).
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Question 1:** Which test fixtures hand-edit a plan and then run a kit verb: the test inventory, from a run of the suite with the gate in place, at refine.
-* [ ] **Question 2:** The refusal text: one line naming the file and `aapp plan commit <id> "<what changed>"`, or also a second line naming how to drop the edit (`git -C .plans restore`, which the kit otherwise never tells an agent to run)?
+* [x] **Question 1:** The test inventory: from a full run with a stub gate (2026-11-23), recorded in §3.
+* [x] **Question 2:** The refusal text: one line naming the file and `aapp plan commit <id> "<what changed>"`; no raw git hint.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 * **2026-11-22:** Drafted from #277 and #278: one gate in `plans_commit`, checked against the committed version and the lock's content hash; `aapp plan commit` the one approved channel; the hash store records only kit writes and commits.
+* **2026-11-23:** Stub-gate run: `decision` is a second approved channel; the lease line holds the start and last-write hashes, so a lent lease checks against its lender; `aapp commit`, `start`, `done` and `aapp plan rebase` refuse a dirty plan before any change; the post-rewrite record warns and logs for a log watcher; the test inventory recorded; Q1 and Q2 resolved.
