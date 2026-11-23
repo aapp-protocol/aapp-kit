@@ -52,6 +52,9 @@
 - [ ] Task 3.2: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the changes.
 - [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
+
+### Phase 4: User documentation
+- [ ] Task 4.1: The user pages this plan's change touches, in its own Target Files (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/01-lifecycle-state-machine.md`, `docs/reference/09-event-telemetry.md`, `docs/reference/13-planning-health-engine.md`, `docs/reference/14-agent-skills-and-slash-commands.md`, `docs/recipes/workflows/multi-agent-worktrees.md`, `README.md`, `MANUAL.md`; each re-checked against the code at refine.
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
@@ -68,6 +71,14 @@
 - [ ] `CHEATSHEET.md` -> The forms.
 - [ ] `templates/seeds/AGENTS.md` -> Pause commands.
 - [ ] `templates/skills/aapp-pause/SKILL.md` -> Pause commands.
+- [ ] `docs/reference/02-cli-commands-and-verbs.md` -> `pause hold`.
+- [ ] `docs/reference/01-lifecycle-state-machine.md` -> The brake engaged by `pause hold`.
+- [ ] `docs/reference/09-event-telemetry.md` -> The pause event's command.
+- [ ] `docs/reference/13-planning-health-engine.md` -> Hints naming `aapp pause`.
+- [ ] `docs/reference/14-agent-skills-and-slash-commands.md` -> `aapp-pause` skill.
+- [ ] `docs/recipes/workflows/multi-agent-worktrees.md` -> `aapp pause hold`.
+- [ ] `README.md` -> `aapp pause hold`.
+- [ ] `MANUAL.md` -> `aapp pause hold`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Unchanged.
@@ -80,4 +91,5 @@
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** The user documentation its change touches is this plan's own work: the pages join the Target Files, with a task (P-204 §2).
 * **2026-11-23:** Cut from P-156 (Argument Order) for group P-204; command forms agreed in chat; the test inventory follows at refine, once the members before it have landed.
