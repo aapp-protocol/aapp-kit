@@ -118,7 +118,7 @@ This plan moves all review RFCs into a dedicated subfolder under `.plans/pickup/
 - [ ] `.agents/skills/aapp-*` -> Self-protected; updated via `aapp init` from `templates/skills/`.
 
 ### Amendments
-- **R1** 2026-11-23 · P-215 · `t/actions/E6.pm` · add t/actions/E6.pm for done and abort RFC snapshot checks — pending
+- **R1** 2026-11-23 · P-215 · `t/actions/E6.pm` · add t/actions/E6.pm for done and abort RFC snapshot checks — approved (Lorand Veres)
 
 ---
 
