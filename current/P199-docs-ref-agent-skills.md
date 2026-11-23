@@ -54,14 +54,14 @@ Wave 2 member of `P-187`. Verifies and updates `docs/reference/14-agent-skills-a
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Check Against Code & Contracts
-- [ ] Task 1.1: Audit `docs/reference/14-agent-skills-and-slash-commands.md` against `.agents/skills/*/SKILL.md` and `lib/docs/verbs/*.md`.
+- [x] Task 1.1: Audit `docs/reference/14-agent-skills-and-slash-commands.md` against `.agents/skills/*/SKILL.md` and `lib/docs/verbs/*.md`.
 
 ### Phase 2: Update Documentation
-- [ ] Task 2.1: Update `docs/reference/14-agent-skills-and-slash-commands.md` with verified skills, commands, and zero legacy references.
+- [x] Task 2.1: Update `docs/reference/14-agent-skills-and-slash-commands.md` with verified skills, commands, and zero legacy references.
 
 ### Phase 3: Verification
-- [ ] Task 3.1: Verify zero broken relative links, zero machine paths, and zero stale `.sh`/`aapp refine` references.
-- [ ] Task 3.2: Log any out-of-bounds code or `lib/docs/` discrepancies via `aapp issue log`.
+- [x] Task 3.1: Verify zero broken relative links, zero machine paths, and zero stale `.sh`/`aapp refine` references.
+- [x] Task 3.2: Log any out-of-bounds code or `lib/docs/` discrepancies via `aapp issue log`.
 
 ---
 
@@ -82,6 +82,7 @@ Wave 2 member of `P-187`. Verifies and updates `docs/reference/14-agent-skills-a
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Updated `14-agent-skills-and-slash-commands.md` (`aapp plan commit`, `P-173` scratch checklists, removed `state_matrix.md`); `core/doc_links` passed (`4/4`).
 * **2026-11-23:** Plan activated into ⚡ In Development via start.
 * **2026-11-23:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-23:** Updated coordination references to `P-173` (done) and group `P-204` (`P-205`, `P-153`, `P-206`).
