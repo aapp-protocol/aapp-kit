@@ -1,8 +1,8 @@
 # 🗺️ Plan P-214: Plan Arguments
 * **Created:** 2026-11-23 | **Last Refined:** 2026-11-23
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue / Milestone:** none
 * **Plan ID:** P-214
-* **Changelog:** Changed: Plan Arguments
+* **Changelog:** Changed: plan abort and restore take a bare reason last; plan closes names the plan first; review flag takes its finding last; plan block, unblock, rename and queue commits name their event
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -14,65 +14,94 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+A few plan and review commands are off P-204 §2's grammar: `plan abort` and `plan restore` take a `reason "<text>"` keyword, `plan closes add|remove <id> <num>` puts the action before the plan, `review flag <id> "<finding>" [file <path>]` puts its text before a keyword. Their commits, and those of `block`, `unblock`, `rename` and `queue`, are subjected `plan(refine): …` or `roadmap: …`.
+
+**Goal:** these commands follow the grammar through P-156's argument reader, and their commits name their event.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 Command forms
+| Today | After |
+| :--- | :--- |
+| `plan abort <id> [reason "<text>"] [keep-branch] [force] [force-cleanup] [confirm]` | `plan abort <id> [keep-branch] [force] [force-cleanup] [confirm] ["<reason>"]` |
+| `plan restore <id> [reason "<text>"]` | `plan restore <id> ["<reason>"]` |
+| `plan closes add\|remove <id> <num>` | `plan closes <id> add\|remove <num>` |
+| `review flag <id> "<finding>" [file <path>]` | `review flag <id> [file <path>] "<finding>"` |
+
+`block`, `unblock`, `rename`, `queue`, `commit`, `tdd` and the other review words stay.
+
+### 2.2 Commit subjects
+| Command | Today | After |
+| :--- | :--- | :--- |
+| `plan block` / `unblock` | `plan(refine): <id> blocked on #<n>` / `unblocked from #<n>` | `plan(block): <id> on #<n>` / `plan(unblock): <id> from #<n>` |
+| `plan rename` | `plan(refine): <id> renamed to <file>` | `plan(rename): <id> to <file>` |
+| `plan queue` | `roadmap: queue <id>` / `roadmap: queue <id> removed` | `plan(queue): <id> …` / `plan(queue): <id> removed` |
+
+`refine` stays the event of `plan commit`, `plan closes` and `plan tdd`.
+
+### 2.3 Arguments
+`AAPP::Util::args_read` (P-156).
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
-- **Fallback Inventory**: `None (Clean Break)`
-  *If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden.*
+- **Compatibility Mode**: `Clean Break`.
+- **Fallback Inventory**: `None (Clean Break)`: the `reason` keyword, the leading `closes` action and the leading finding leave the kit.
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Commands and subjects
+- [ ] Task 1.1: `abort`, `restore`, `closes`, `review flag` (§2.1) through the reader.
+- [ ] Task 1.2: The `plan(block|unblock|rename|queue):` subjects (§2.2).
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: Docs
+- [ ] Task 2.1: Contracts `lib/docs/verbs/plan.md`, `review.md`; `CHEATSHEET.md`; the seed and the review skill; the lifecycle prefix table in `templates/seeds/AGENTS.md`.
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 3: Verification
+- [ ] Task 3.1: Test inventory at refine (`aapp tdd`), against the test files as the members before it leave them; full suite (`aapp test strict quiet`).
+- [ ] Task 3.2: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the changes.
+- [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
-> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose.
+- [ ] `lib/AAPP/Runner/Plan/Abort.pm` -> Reason last.
+- [ ] `lib/AAPP/Runner/Plan/Restore.pm` -> Reason last.
+- [ ] `lib/AAPP/Runner/Plan/Closes.pm` -> Plan first.
+- [ ] `lib/AAPP/Runner/Review/Flag.pm` -> Finding last.
+- [ ] `lib/AAPP/Runner/Plan/Block.pm` -> Subject.
+- [ ] `lib/AAPP/Runner/Plan/Unblock.pm` -> Subject.
+- [ ] `lib/AAPP/Runner/Plan/Rename.pm` -> Subject.
+- [ ] `lib/AAPP/Runner/Plan/Queue.pm` -> Subjects.
+- [ ] `lib/docs/verbs/plan.md` -> The forms and subjects.
+- [ ] `lib/docs/verbs/review.md` -> `flag` form.
+- [ ] `t/verb/plan/abort.t` -> Reason last.
+- [ ] `t/verb/plan_restore.t` -> Reason last.
+- [ ] `t/verb/plan/closes.t` -> Plan first.
+- [ ] `t/verb/review.t` -> `flag` form.
+- [ ] `t/verb/plan/rename.t` -> Subject.
+- [ ] `t/verb/plan/queue.t` -> Subjects.
+- [ ] `t/verb/plan/block.t` -> Subjects.
+- [ ] `CHEATSHEET.md` -> The forms.
+- [ ] `templates/seeds/AGENTS.md` -> Commands and the lifecycle prefix table.
+- [ ] `templates/skills/aapp-review/SKILL.md` -> `flag` form.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Unchanged.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
-*Tracks how the plan evolved across sessions.*
-* **2026-11-23:** Plan initialized from `pickup.md`.
-* **2026-11-23:** Refined blast radius and locked module boundaries.
-
+* **2026-11-23:** Cut from P-156 (Argument Order) for group P-204; command forms agreed in chat; the test inventory follows at refine, once the members before it have landed.
