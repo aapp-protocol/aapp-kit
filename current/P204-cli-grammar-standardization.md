@@ -27,6 +27,7 @@ Merge criterion: every member archived and the pre-done gate green on the featur
 - **Grammar:** `aapp <noun> <action> <target> [<keyword> <value>]… ["free text"]`; verbs and modifiers are bare tokens; free text comes last.
 - **One argument reader:** every command the group adds or changes reads its arguments through `AAPP::Util::args_read` (P-156): keyword pairs and bare tokens in any order, the free text last; the refusals come from the command's spec, before any write.
 - **Kind and state decide short forms:** `aapp start`, `aapp freeze-start` and `aapp done` run the group command for a group plan (P-153); `aapp issue abort` ends an open fix, or withdraws the issue when none is open (P-210). Each resolution is an in-process call, one place.
+- **Each plan documents its own change:** a member updates the user pages its change touches (`README.md`, `MANUAL.md`, `CHEATSHEET.md`, `docs/`) in its own Target Files, while its context and internals are known; no documentation plan waits for the group.
 - **Clean break:** an old form leaves the kit; nothing detects, names or migrates it.
 - **One amendments verb:** `aapp amend <action> <pid> …` for every plan and every action, `heading` and `decision` included; `<pid>` is the plan you work on, which links the entry to it. No `for <owner-id>`, no `group` scope token.
 - **The ledger follows the plan named:** found by the one resolver, `AAPP::State::ledger_file`, on the one plan reader: its kind from its title (`is_group_plan`), its group from its header (`plan_field($file, 'Group')`). A group plan's entries go to its own `## 📋 Amendments Ledger`; a plan's go to its group's ledger when it has a group (where the other members see them), else to its own `### Amendments`. A group id therefore names the group's ledger.
@@ -251,6 +252,7 @@ A group plan (`# 🧩 Group Plan P-<n>:`, the one marker verbs read) is a planni
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** §2: each member documents its own change.
 * **2026-11-23:** P-156 cut into the shared argument reader (first) and P-210 to P-214; §2 gains the reader and the short-form resolution; §3 orders ten members; the sections gain `args_read`, the issue lane's `abort` and `pause hold`.
 * **2026-11-23:** P-208 joins, second in order: `aapp amend archived`; §2 names it as the second kit write into archived plans; its lines in the sections.
 * **2026-11-23:** Architecture & Codemap sections written for P-153, P-205 and P-206; the gate ticked; `* **Members:**` follows §3; the P-152 waits leave (archived).
