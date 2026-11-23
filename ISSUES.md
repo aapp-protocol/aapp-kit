@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #282 | `High` | `BUG` | 2026-11-23 | `lib/AAPP/Runner/Plan/Done.pm`, `lib/AAPP/Plan.pm` | group done merges the parent into the feature branch, releases buffers and writes Worktree before its tdd, commits, governance and preflight checks; a later refusal or gate veto leaves the merge |  | 🟡 `Incubated` |  |
 | #281 | `High` | `BUG` | 2026-11-23 | `lib/AAPP/Runner/Plan/Amend.pm`, `lib/AAPP/GroupDocs.pm` | group done refuses a section the file changed meanwhile, but once every member is archived no channel can update it: requests need a member checkout |  | 🟡 `Incubated` |  |
 | #280 | `Low` | `BUG` | 2026-11-23 | `lib/AAPP/Logger.pm` | print_msg warns 'Wide character in printf' (Logger.pm line 83) when a message holds non-ASCII text such as a heading with an emoji: STDERR has no UTF-8 layer |  | 🟡 `Incubated` |  |
 | #279 | `Low` | `CLEANUP` | 2026-11-22 | `lib/AAPP/Plan.pm`, `lib/AAPP/MiniPlan.pm`, `lib/AAPP/Runner/Plan/Closes.pm`, `lib/AAPP/Runner/Plan/Draft.pm` | 15 calls pass a fourth 'insert after' field name to AAPP::Plan::write_plan_field, which takes three and lets set_field place the field by %FIELDS; drop the stray argument |  | 🟡 `Incubated` |  |
