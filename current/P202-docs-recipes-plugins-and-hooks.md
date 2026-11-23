@@ -9,7 +9,7 @@
 * **Base:** `111bfb5a` (feature/post-port-docs-overhaul)
 * **Worktree:** .workspace/P202 (plan/P202-docs-recipes-plugins-and-hooks)
 * **Group:** P-187
-* **Commits:** none
+* **Commits:** `2bfb2b34`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
