@@ -43,7 +43,7 @@ Wave 2 standalone member of `P-187`. Deep-verifies and updates `docs/reference/0
 - [ ] Task 1.3: Run a completeness sweep across `lib/verbs.tsv` and `lib/AAPP/Runner/*/` to list every newly ported verb/word that had no prior documentation (`review`, `help`, `test`, `offline`, `pause status|resume`, `plan` words, `issue commit|branch|note`, `pickup commit`).
 
 ### Phase 2: Update Documentation
-- [ ] Task 2.1: Rewrite outdated sections and add all newly ported verbs/words in `docs/reference/02-cli-commands-and-verbs.md`.
+- [ ] Task 2.1: Rewrite outdated sections and add all newly ported verbs/words in `docs/reference/02-cli-commands-and-verbs.md`, including an explicit contrast between `aapp commit` (staged code) and `aapp plan commit` (blueprint edits in `.plans/`).
 
 ### Phase 3: Verification
 - [ ] Task 3.1: Verify zero broken relative links, zero machine paths, and zero stale `.sh`/`aapp refine`/`aapp matrix` references.
@@ -68,5 +68,6 @@ Wave 2 standalone member of `P-187`. Deep-verifies and updates `docs/reference/0
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Task 2.1 notes the `aapp commit` (code) vs. `aapp plan commit` (plan files) contrast.
 * **2026-11-23:** Updated coordination references to group `P-204` (`P-205`, `P-208`, `P-153`, `P-206`, `P-156` splits).
 * **2026-11-22:** Plan drafted as Wave 2 member of `P-187`.
