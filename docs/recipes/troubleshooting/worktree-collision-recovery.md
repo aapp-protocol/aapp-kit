@@ -52,7 +52,7 @@ cd .plans
 # Pull remote changes
 git pull origin plans
 
-# If conflicts occur (e.g. in state_matrix.md or pickup.md):
+# If conflicts occur (e.g. in plans_road_map.md or pickup.md):
 # 1. Edit the file to resolve conflict markers (<<<<<<< / >>>>>>>)
 # 2. Stage the resolution:
 git add -A

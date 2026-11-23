@@ -55,7 +55,7 @@ Create a master group coordinator plan or section:
 ### 4. Carry Decisions to Every Member at Once
 When an architectural decision evolves during review:
 - Update the master group blueprint immediately.
-- Refine each member plan (`aapp refine <id> ...`) to align target files and interfaces before freezing.
+- Refine each member plan (`aapp plan commit <id> "<what>"`) to align target files and interfaces before freezing.
 - Never allow one member plan to proceed on outdated assumptions.
 
 ### 5. Run Verification Checks
@@ -73,10 +73,10 @@ Planning for the group is done when:
 - Every member plan has `Status: 🔷 Frozen`.
 - Every member has resolved all Open Questions.
 - Blast radius target files are disjoint or strictly ordered by wave.
-- `aapp matrix --check` exits with 0.
+- `aapp status` reports no planning health errors.
 
 ## ⚠️ Critical Invariants & Gotchas
-- **Never Cross-Amend in Development**: Once Wave 1 starts (`⚡ In Development`), never edit its blueprint from another session's worktree. Amend it only from within its own checkout. A file or correction outside a started member goes through the group's amendments member: see [Group Amendments](../../reference/16-group-amendments.md).
+- **Never Cross-Amend in Development**: Once a member starts (`⚡ In Development`), never edit its blueprint from another session's worktree. Amend it only from within its own checkout. A file or correction outside a started member goes through the group's amendments ledger: see [Group Amendments](../../reference/16-group-amendments.md).
 - **Clean Breaks Over Shims**: If a plan group migrates an API, enforce clean breaks across all member plans. Do not introduce temporary compatibility wrappers between group phases unless explicitly justified in Section 2.
 
 ## 🔗 Related References

@@ -43,9 +43,9 @@ If the file should be modified:
 #### Scenario B: The Plan is Frozen (Design Locked)
 If you attempted to edit Section 2 (Technical Blueprint) or Section 4 (Blast Radius) while the plan was `🔷 Frozen`:
 1. Revert changes to Section 2 and Section 4.
-2. If the architecture truly needs changes, unfreeze the plan by changing its status line to `📝 Refining`:
+2. If the architecture truly needs changes, unfreeze the plan by changing its `* **Status:**` line to `📝 Refining` (leaving §2 and §4 untouched in that commit) and running:
    ```bash
-   aapp refine <plan-id> status refining
+   aapp plan commit <plan-id> "unfreeze to refining"
    ```
 3. Update the design, then re-freeze with `aapp freeze <plan-id>`.
 
