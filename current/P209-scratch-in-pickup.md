@@ -5,7 +5,7 @@
 * **Changelog:** Changed: a plan's scratch file lives in .plans/pickup/scratch/, kept out of git by pickup/*; aapp init no longer adds a scratch/ ignore line
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -96,4 +96,5 @@ P-152 put a plan's scratch file at `.plans/scratch/<plan-id>.md`, with its own `
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-23:** Drafted from #285: the scratch file under `.plans/pickup/scratch/`, no ignore line of its own, the texts following, the tests reading the path in one place.
