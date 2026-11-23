@@ -13,37 +13,37 @@ AAPP supports both conversational AI agent workflows and pure-human standalone t
 
 | Command | CLI? | Role & Purpose |
 | :--- | :---: | :--- |
-| `aapp status [short]` | **✅ Yes** | 4-pillar context recovery briefing (or 'short' for 1-line remote pulse; counts open adoption tasks); unblocks a plan once its blocker's fix commit is in the plan's parent branch |
+| `aapp status [short \| plans]` | **✅ Yes** | 4-pillar context recovery briefing (`short` for 1-line remote pulse; `plans` for the plan board and queue); unblocks a plan once its blocker's fix commit is in the plan's parent branch |
 | `aapp status json` \| `aapp issue list [<n> \| all] json` | **✅ Yes** | The briefing, or the issue list, as one JSON document for scripts (P-94); fields in `docs/reference/08-output-json.md` |
-| `aapp draft [slug]` | **✅ Yes** | Scaffold blueprint from template, stamp ID & date, register in matrix |
+| `aapp draft [slug]` | **✅ Yes** | Scaffold blueprint from template, stamp ID & date, write refine checklist to `.plans/pickup/scratch/` |
 | `aapp draft <slug> issue <num>` | **✅ Yes** | Promote issue `#<num>`: Target Issue, Planned row and link in the draft commit |
-| `aapp draft <slug> group [<id>] [why "<text>"]` | **✅ Yes** | A group plan (`🧩 Group Plan`, with its `## 📋 Amendments Ledger`), or a member of group `<id>` (`why` required into a group in development under `strict`); `aapp refine <id> group <gid>\|none` joins or leaves before start |
+| `aapp draft <slug> group [<id>] [why "<text>"]` | **✅ Yes** | A group plan (`🧩 Group Plan`, with its `## 📋 Amendments Ledger`), or a member of group `<id>` (`why` required into a group in development under `strict`); `aapp plan join <id> <gid>` / `leave <id>` moves before start |
 | `aapp plan amend group <gid> request "<why>" [file <path> [for <id>] [land now] \| heading "<h>"]` | **✅ Yes** | A member asks its group's ledger for a file (`for` the plan it belongs to) or a correction of the group's text; then `approve <n>\|<a>..<b>\|all [land now]` / `refuse <n> "<reason>"` (`aapp.amendmentApprovalRequired`; off: approved at once), `decision <n> "<reason>"` for the group's text, `withdraw <n> "<why>"` (the requester closes its own unused request; an approver, an archived requester's), `status [json]`; one open request per file and requester |
 | `aapp plan amend <id> deviation "<why>" [file <path>]` | **✅ Yes** | Logs when and why the plan departs from its §2; a plan in no group also has `request`, `approve`, `refuse`, `withdraw`, `status` on its own `### Amendments` |
 | `aapp commit "<msg>" amendment <n>` | **✅ Yes** | Approved request R<n>'s one commit: in the requester's worktree it lands with the requester's `done`; approved `land now`, in `.workspace/amend-P<ledger>-R<n>` it lands on the parent at once and closes R<n> |
-| `aapp refine <id> "<msg>"` | **✅ Yes** | Commit an edit to an active plan's content through the plans commit engine |
-| `aapp refine <id> slug <new-slug>` | **✅ Yes** | Rename a plan file; issue links and the matrix follow |
-| `aapp refine pickup\|issues "<msg>"` | **✅ Yes** | Commit a validated hand edit of `pickup.md`, or a change to existing rows of `ISSUES.md` (new rows: `aapp issue log`; the work queue: `aapp issue queue`) |
-| `aapp refine <id> closes <num> [remove]` | **✅ Yes** | List a further issue the plan sorts (`Also Closes:`), or take it off; `aapp done` closes it with the plan's commit (P-86) |
-| `aapp refine <id> blocked <num>` | **✅ Yes** | Block a plan on active issue `#<num>` (Status + `Blocked On:`); chain `&& aapp matrix` |
-| `aapp refine <id> unblocked <num>` | **✅ Yes** | Remove closed issue `#<num>` from a plan's `Blocked On:` by hand: for a fix that reached the plan's parent branch as another commit (squash, cherry-pick, rebase) |
-| `aapp refine issues "<msg>" branch <num> <name>` | **✅ Yes** | Name the branch issue `#<num>`'s fix must land on (the development branch clears it) |
+| `aapp plan commit <id> "<msg>"` | **✅ Yes** | Commit hand/agent edits to a blueprint file in `.plans/` (`plan(refine): …`). **Not for code**: use `aapp commit` for staged code in the code worktree |
+| `aapp plan rename <id> <new-slug>` | **✅ Yes** | Rename a plan file; issue and road-map links follow |
+| `aapp pickup commit "<msg>"` \| `aapp issue commit "<msg>"` | **✅ Yes** | Commit validated hand edits to `pickup.md`, or existing rows of `ISSUES.md` and `issues_road_map.md` (new rows: `aapp issue log`) |
+| `aapp plan closes (add \| remove) <id> <num>` | **✅ Yes** | List a further issue the plan sorts (`Also Closes:`), or take it off; `aapp done` closes it with the plan's commit (P-86) |
+| `aapp plan block <id> <num>` | **✅ Yes** | Block a plan on active issue `#<num>` (Status + `Blocked On:`) |
+| `aapp plan unblock <id> <num>` | **✅ Yes** | Remove closed issue `#<num>` from a plan's `Blocked On:` by hand: for a fix that reached the plan's parent branch as another commit (squash, cherry-pick, rebase) |
+| `aapp plan queue <id> [top \| normal \| low \| before <id> \| remove]` | **✅ Yes** | Order `.plans/plans_road_map.md` (a person's decision) |
+| `aapp issue branch <num> <name>` | **✅ Yes** | Name the branch issue `#<num>`'s fix must land on (the development branch clears it) |
 | `aapp tdd [id]` | **✅ Yes** | Declare a plan's failure-first tests (§3 identifiers, §4 test files) before freeze |
 | `aapp plan [query]` | **✅ Yes** | Educational planning switchboard or query blueprints |
 | `aapp plan conflict-check <id> <id>… [json]` | **✅ Yes** | Can these plans run at the same time? A group checks its members; exit 1 on a collision |
 | `aapp plan conflict-free [<id>\|<group>] [json]` | **✅ Yes** | Plans free to start now, compatible with `<id>`, or a group's members in waves for parallel agents |
 | `aapp plan abort <id> [reason "<text>"] [keep-branch] [force] [force-cleanup] [confirm]` | **✅ Yes** | Abandon a plan: archived to `aborted/`, worktree and branch removed, its issue back to 🟡 `Incubated`; a group plan takes its open members and feature branch after a confirmation |
-| `aapp plan-status [id]` | **✅ Yes** | Inspect plan lane matrix or specific blueprint details |
+| `aapp plan status [id]` (`aapp plan-status`) | **✅ Yes** | Inspect plan lane overview or specific blueprint details |
 | `aapp review draft <id> \| <slug>` | **✅ Yes** | Design review: write a plan's (or a topic's) RFC in `.plans/pickup/`, from the template; local, not committed (`/aapp-review`) |
 | `aapp review flag <id> "<finding>" [file <path>]` | **✅ Yes** | Implementation review: sign a finding into the ⚡ plan's §7, from any checkout |
 | `aapp review fix <id> F<n> "<task>"` / `fix done <id> F<n>` / `fix decline <id> F<n> "<reason>"` | **✅ Yes** | The implementer answers a finding from the plan's own checkout: a task in §8, ticked, or declined with a reason |
 | `aapp review check <id>` | **✅ Yes** | Lists open findings and unticked fixes; exit 1 while any is open |
-| `aapp matrix [check]` | **✅ Yes** | Re-derive state matrix from plan Status lines ('check' to audit) |
 | `aapp freeze [id]` | **✅ Yes** | Lock blueprint blast radius & design into frozen backlog spec |
 | `aapp start [id] [worktree <path> [branch <name>]]` | **✅ Yes** | Bind execution buffer & transition to ⚡ In Development (refused while a queued Plan Blocker names a Target File); with `aapp.planWorktrees on` (or `worktree`), in the plan's own branch and worktree, all or nothing |
 | `aapp start <group> [base <branch>]` | **✅ Yes** | Cut the group's feature branch from its parent; members then start from it; the group's `aapp done` gates and merges it into the parent |
 | `aapp freeze-start [id] [worktree <path> [branch <name>]]` | **✅ Yes** | Atomically freeze blueprint and activate execution buffer (same pending-fix gate and plan worktree) |
-| `aapp commit "<msg>"` | **✅ Yes** | Commit implementation code and record SHA into active plan |
+| `aapp commit "<msg>"` | **✅ Yes** | Commit staged code in the code worktree and record SHA into active plan (**not for plan edits**: use `aapp plan commit`) |
 | `aapp done <id> [squash\|ff\|hook]` | **✅ Yes** | Archive an implemented plan, repair its issue links, and land a worktree plan in its Base's parent: by `aapp.integrate`, or the strategy named; under `manual` it asks in a terminal and errors without one (name a strategy, or `no-integrate`); on an archived plan it retries the landing |
 | `aapp done <id> … [target <b>] [no-cleanup] [force-cleanup] [override-hotfix-cap]` / `no-integrate` | **✅ Yes** | `target <b>`: land a plan in no group elsewhere when its parent is gone (must contain `<b>`); `no-integrate`: archive only |
 | `aapp release <version-or-bump> [unverified] [yes] [check] [push] [json] [no-archive] [no-changelog]` | **✅ Yes** | Milestone release bundling, tag ledgers, changelog rollup & hook-based versioning |
@@ -60,7 +60,7 @@ AAPP supports both conversational AI agent workflows and pure-human standalone t
 | `aapp issue abort <num> [reason "<text>"] [keep-branch] [force] [force-cleanup] [confirm]` | **✅ Yes** | Withdraw an issue (wrong, invalid, unwanted): archived as `aborted`; its plan (through `plan abort`) or open mini plan goes with it; plans it blocked resume |
 | `aapp issue log <sev> <type> "<symptom>" [file <path>]… [branch <name>] [note "<text>"]` | **✅ Yes** | Log an issue: the id (the tracker's, or the kit's counter) and the row in `ISSUES.md`, one commit (no road-map line; queue with `aapp issue queue`); `note` is kept outside Git |
 | `aapp issue close <id>` \| `list [<n> \| all] [confirm]` \| `list note <num>` | **✅ Yes** | Close an issue; list the open ones (syncing with a provider that lists); show one with its description and notes |
-| `aapp refine issues "<msg>" note <num> "<text>"` | **✅ Yes** | Add a note to an issue (never committed) |
+| `aapp issue note <num> "<text>"` | **✅ Yes** | Add a note to an issue (never committed) |
 | `aapp companion [add \| status \| push \| remove \| list]` | **✅ Yes** | Cross-repo bridge across 3 topologies (`checkout`, `worktree`, `clone`); delegates write guards per G1; bounded push & offline status |
 
 AI agent counterparts: `/aapp-status`, `/aapp-digest [idea]`, `/aapp-freeze [plan]`, `/aapp-start [plan]`, `/aapp-done [plan]`, `/aapp-pause [reason]`, `/aapp-release`, `/aapp-plan` (and `/plan`), `/aapp-tdd [plan]`.
@@ -188,7 +188,7 @@ Four pillars — what `aapp status` reads:
 | :--- | :--- | :--- |
 | Shipped | `CHANGELOG.md` | what already landed |
 | Issues | `.plans/ISSUES.md` | open defects (resolved ones move to the archive) |
-| Plans | `.plans/state_matrix.md` | every active blueprint and its status |
+| Plans | `.plans/plans_road_map.md` & `.plans/current/` | queued plans and active blueprints |
 | Pickup | `.plans/pickup.md` | raw ideas, unprocessed |
 
 ---

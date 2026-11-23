@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- overhaul README.md, MANUAL.md and CHEATSHEET.md to document pure Perl 5.26+ runtime, noun-first CLI hierarchy, layered configuration, lifecycle governance, and group amendments (`P-137`)
 - verify and update workflow and troubleshooting recipes against noun-first Perl CLI (`P-203`)
 - verify and update docs/recipes/plugins-and-hooks/*.md against Perl HookDispatcher and plugin protocol (`P-202`)
 - verify and update getting-started and integrations recipes against Perl install, init, and hook setup (`P-201`)
