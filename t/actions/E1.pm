@@ -73,9 +73,9 @@ sub drafted
 }
 
 # Usage     : my $text = scratch_text('P-3')
-# Purpose   : A plan's scratch file (.plans/scratch/<id>.md).
+# Purpose   : A plan's scratch file's text (AAPP::Tests::scratch_read, the one reader).
 # Returns   : Its text; undef when the file is missing.
-sub scratch_text { my ($id) = @_; return -f ".plans/scratch/$id.md" ? AAPP::Tests::read_text(".plans/scratch/$id.md") : undef; }
+sub scratch_text { my ($id) = @_; return AAPP::Tests::scratch_read($id); }
 
 AAPP::Tests::register_action(
     'A010',

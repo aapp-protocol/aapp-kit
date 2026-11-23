@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- a plan's scratch file lives in .plans/pickup/scratch/, kept out of git by pickup/*; aapp init no longer adds a scratch/ ignore line (`P-209`)
 - templates are read from the kit's templates folder only, through one resolver; aapp draft runs the refine hooks (kind draft) and post-draft leaves; the refine payload carries r_num and why; aapp.templateSync and .new copies removed (`P-182`)
 - aapp done lands per aapp.integrate or a strategy word (squash, ff, hook); the integrate word and aapp.integrateTarget are gone; plans, members and groups land in their Base's parent; target <branch> is for a plan in no group only (`P-179`)
 - port the kit runtime, hooks and test harness from bash to Perl 5.26+ with a single-pass workspace state model, decorative-only emojis and a built-in JSON engine (`P-111`)

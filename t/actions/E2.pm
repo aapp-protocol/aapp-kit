@@ -5,7 +5,9 @@ use warnings;
 use utf8;
 use 5.026;
 
-use POSIX        ();
+use File::Basename ();
+use File::Path     ();
+use POSIX          ();
 use AAPP::Config ();
 use AAPP::Tests  ();
 
@@ -75,9 +77,21 @@ sub start_case
 }
 
 # Usage     : my $text = scratch_text('P-3')
-# Purpose   : A plan's scratch file (.plans/scratch/<id>.md).
+# Purpose   : A plan's scratch file's text (AAPP::Tests::scratch_read, the one reader).
 # Returns   : Its text; undef when the file is missing.
-sub scratch_text { my ($id) = @_; return -f ".plans/scratch/$id.md" ? AAPP::Tests::read_text(".plans/scratch/$id.md") : undef; }
+sub scratch_text { my ($id) = @_; return AAPP::Tests::scratch_read($id); }
+
+# Usage     : scratch_write('P-3', $text)
+# Purpose   : Writes a plan's scratch file, as an agent's notes, its folder made when missing.
+# Returns   : 1
+sub scratch_write
+{
+    my ( $id, $text ) = @_;
+    my $f = AAPP::Tests::scratch_file($id);
+    File::Path::make_path( File::Basename::dirname($f) );
+    AAPP::Tests::write_text( $f, $text );
+    return 1;
+}
 
 # Usage     : my $inner = protocol_inner($text)
 # Purpose   : The text between a plan's protocol markers (the first pair).
@@ -183,10 +197,10 @@ AAPP::Tests::register_action(
                     $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'protocol block of P-1', '--no-verify' );
                 };
                 $block->("<!-- AAPP-INVARIANTS v0.0.1 -->\n> 1. Old rule.\n");
-                AAPP::Tests::write_text( '.plans/scratch/P-1.md', "# notes\n" );
+                scratch_write( 'P-1', "# notes\n" );
                 my %c = ( restart => start_case( $self, 'P-1' ) );
                 $block->('');
-                unlink('.plans/scratch/P-1.md');
+                unlink( AAPP::Tests::scratch_file('P-1') );
                 $c{restart_bare} = start_case( $self, 'P-1' );
                 my ( $r, $f ) = cases(%c);
                 return { results => $r, facts => $f };
@@ -288,13 +302,13 @@ AAPP::Tests::register_action(
                 my $bf   = AAPP::T::Actions::E0::plan_file($bare);
                 AAPP::Tests::plan_hand_edit( $bf, AAPP::Tests::plan_text($bf) =~ s/^<!-- AAPP-PROTOCOL:(?:START[^\n]*|END -->)\n//mgr );
                 $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "no markers in $bare" );
-                AAPP::Tests::write_text( ".plans/scratch/$bare.md", "# notes\n" );
+                scratch_write( $bare, "# notes\n" );
                 $c{bare} = start_case( $self, $bare );
-                unlink(".plans/scratch/$bare.md");
+                unlink( AAPP::Tests::scratch_file($bare) );
 
                 AAPP::T::Actions::E1::set_status( $ff, '📝 Refining' );
                 $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "re-scope $full" );
-                unlink(".plans/scratch/$full.md");
+                unlink( AAPP::Tests::scratch_file($full) );
                 AAPP::T::Actions::E0::verb_ok( $self, 'active', 'P-1' );
                 my ( $r, $f ) = cases(%c);
                 return { results => $r, facts => $f };

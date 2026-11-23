@@ -596,17 +596,17 @@ sub test_claude_settings_decoupled
     return 1;
 }
 
-sub test_init_plans_gitignore_lists_scratch
+sub test_init_writes_no_scratch_ignore
 {
     my ($self) = @_;
     my $p      = initialized();
     my $ignore = "$p/.plans/.gitignore";
     my $lines  = sub { return grep { $_ eq 'scratch/' } split( /\n/, text($ignore) ) };
-    $self->eq_or_die( scalar( $lines->() ), 1, 'init writes scratch/ into .plans/.gitignore' );
-    AAPP::Tests::write_text( $ignore, join( '', map {"$_\n"} grep { $_ ne 'scratch/' } split( /\n/, text($ignore) ) ) );
+    $self->eq_or_die( scalar( $lines->() ), 0, 'a new .plans/.gitignore has no scratch/ line' );
+    $self->eq_or_die( scalar( grep { $_ eq 'pickup/*' } split( /\n/, text($ignore) ) ), 1, 'pickup/* keeps the scratch files out of git' );
     my $r = init_in( $self, $p );
     $self->eq_or_die( $r->{exit}, 0, 'init reruns', $r->{all} );
-    $self->eq_or_die( scalar( $lines->() ), 1, 'a rerun adds it back, once' );
+    $self->eq_or_die( scalar( $lines->() ), 0, 'a rerun adds none' );
     return 1;
 }
 

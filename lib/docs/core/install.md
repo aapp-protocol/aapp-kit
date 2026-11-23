@@ -24,7 +24,7 @@ Run: `aapp test install`
 - `t/core/install.t::test_install_after_develop` -> `install` after `develop` replaces the links with copies and deletes no source
 - `t/core/install.t::test_uninstall_cleans_dangling_links` -> `uninstall` removes links left dangling by a deleted clone
 - `t/core/install.t::test_claude_settings_decoupled` -> `.claude/settings.json` links to `.agents/claude/settings.json`, and `.claude/` is ignored on the code branch
-- `t/core/install.t::test_init_plans_gitignore_lists_scratch` -> `aapp init` writes `scratch/` into `.plans/.gitignore`, and a rerun adds it back once when it is missing
+- `t/core/install.t::test_init_writes_no_scratch_ignore` -> `aapp init` writes no `scratch/` line into `.plans/.gitignore`, new or on a rerun: `pickup/*` keeps the scratch files (`.plans/pickup/scratch/`) out of git
 - `t/core/install.t::test_skills_installed_and_bridged` -> the kit's skills are installed in `.agents/skills/` and linked from `.claude/skills/`; a user's own skills and local settings are kept; stale files go on resync
 - `t/core/install.t::test_skill_frontmatter` -> every kit skill has its name, description and invocation flag; retired skills are gone; fork and inline contexts are as specified; `aapp-fix` names its verbs
 - `t/core/install.t::test_init_issue_ledgers` -> `init` provides the issue archive and keeps a custom `ISSUES.md` with a notice

@@ -223,15 +223,16 @@ sub checklist { my ($self) = @_; return AAPP::Tests::read_text("$self->{kit}/tem
 # Usage     : my $text = scratch()
 # Purpose   : P-1's scratch file.
 # Returns   : Its text; undef when it is missing.
-sub scratch { return -f '.plans/scratch/P-1.md' ? AAPP::Tests::read_text('.plans/scratch/P-1.md') : undef; }
+sub scratch { return AAPP::Tests::scratch_read('P-1'); }
 
 # Usage     : notes()
 # Purpose   : P-1's scratch file holding an agent's notes.
 # Returns   : 1
 sub notes
 {
-    File::Path::make_path('.plans/scratch');
-    AAPP::Tests::write_text( '.plans/scratch/P-1.md', "# notes\n" );
+    my $f = AAPP::Tests::scratch_file('P-1');
+    File::Path::make_path( File::Basename::dirname($f) );
+    AAPP::Tests::write_text( $f, "# notes\n" );
     return 1;
 }
 
@@ -263,7 +264,7 @@ sub test_missing_checklist_written
 {
     my ($self) = @_;
     my $pf = seed_plan( $self, 'P1-demo.md' );
-    unlink('.plans/scratch/P-1.md');
+    unlink( AAPP::Tests::scratch_file('P-1') );
     edited($pf);
     my $r = $self->verb_call( 'plan', 'commit', 'P-1', 'change log only' );
     $self->eq_or_die( $r->{exit}, 0, 'commits: ' . $r->{err} );
@@ -277,7 +278,7 @@ sub test_commit_in_development_keeps_scratch
     my $pf = seed_plan( $self, 'P1-dev.md', status => '⚡ In Development' );
     my ( undef, $gd ) = AAPP::Git::git_dir( { dir => '.' } );
     AAPP::Tests::write_text( "$gd/aapp_active_plan", "P-1\n" );
-    unlink('.plans/scratch/P-1.md');
+    unlink( AAPP::Tests::scratch_file('P-1') );
     AAPP::Tests::plan_change( $pf, sub { return $_[0]->replace_line( '- [ ] Task 1: demo', '- [x] Task 1: demo' ); } );
     my $r = $self->verb_call( 'plan', 'commit', 'P-1', 'tick' );
     $self->eq_or_die( $r->{exit}, 0, 'commits: ' . $r->{err} );

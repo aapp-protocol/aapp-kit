@@ -7,6 +7,7 @@ use 5.026;
 
 use Cwd          ();
 use Digest::SHA  ();
+use File::Basename ();
 use File::Path   ();
 use POSIX        ();
 use Time::HiRes  ();
@@ -115,7 +116,7 @@ sub done_case
 {
     my ( $self, $p, @args ) = @_;
     my $before  = AAPP::Tests::plan_text( $p->{file} );
-    my $scratch = ".plans/scratch/$p->{id}.md";
+    my $scratch = AAPP::Tests::scratch_file( $p->{id} );
     my $had     = -f $scratch ? 1 : 0;
     my $call    = $self->verb_call( 'done', $p->{id}, @args );
     my $done    = ".plans/done/$p->{base}";
@@ -129,8 +130,9 @@ sub done_case
 sub scratch_put
 {
     my ($p) = @_;
-    File::Path::make_path('.plans/scratch');
-    AAPP::Tests::write_text( ".plans/scratch/$p->{id}.md", "## Handoff State\nnotes\n" );
+    my $f = AAPP::Tests::scratch_file( $p->{id} );
+    File::Path::make_path( File::Basename::dirname($f) );
+    AAPP::Tests::write_text( $f, "## Handoff State\nnotes\n" );
     return 1;
 }
 
@@ -921,12 +923,13 @@ sub abort_case
 {
     my ( $self, $p, @args ) = @_;
     my $opt  = ref( $args[0] ) eq 'HASH' ? shift(@args) : {};
-    my $had  = -f ".plans/scratch/$p->{id}.md" ? 1 : 0;
+    my $sf   = AAPP::Tests::scratch_file( $p->{id} );
+    my $had  = -f $sf ? 1 : 0;
     my $call = $self->verb_call( $opt, 'plan', 'abort', $p->{id}, @args );
     my $ab   = ".plans/aborted/$p->{base}";
     my $head = AAPP::T::Actions::E1::plans_head($self);
     return { call => $call, id => $p->{id}, base => $p->{base}, aborted => -f $ab ? 1 : 0, current => -f $p->{file} ? 1 : 0, text => AAPP::Tests::plan_text($ab), %{$head},
-        scratch_before => $had, scratch => -f ".plans/scratch/$p->{id}.md" ? 1 : 0 };
+        scratch_before => $had, scratch => -f $sf ? 1 : 0 };
 }
 
 # Usage     : my $text = aborted_ledger()

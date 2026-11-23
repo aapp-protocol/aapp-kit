@@ -453,14 +453,14 @@ sub doc_hash_dir
 }
 
 # Usage     : my $file = scratch_path('P-12' [, $plans_dir])
-# Purpose   : A plan's scratch file, <plans>/scratch/<plan-id>.md (local and git-ignored), the plans
-#             worktree being the one given, else this repository's.
+# Purpose   : A plan's scratch file, <plans>/pickup/scratch/<plan-id>.md (local: pickup/* is kept out
+#             of git), the plans worktree being the one given, else this repository's.
 # Returns   : The file path; undef without a plans worktree.
 sub scratch_path
 {
     my ( $plan_id, $plans ) = @_;
     $plans //= resolve()->{plans_dir};
-    return defined $plans ? "$plans/scratch/$plan_id.md" : undef;
+    return defined $plans ? "$plans/pickup/scratch/$plan_id.md" : undef;
 }
 
 # Usage     : my $file = doc_gate_log($plans_dir)
