@@ -59,6 +59,7 @@ Update `CHEATSHEET.md` with modern command syntax:
 - Document governance configuration flags (`git config aapp.governance*`).
 - `aapp done <id>` archives only; `aapp done <id> integrate [squash | ff | hook]` lands the plan, the strategy from `aapp.integrate` when none is named (`squash` when unset or `manual`); `aapp.integrate` set to a strategy makes `done <id>` integrate (§2.2).
 - Clarify pure-Perl test execution via `aapp test` and `prove -l t/`.
+- Contrast `aapp commit` (commits staged code in the code worktree and records the SHA) vs. `aapp plan commit` (commits hand/agent edits to a blueprint in `.plans/`) in `CHEATSHEET.md`, `MANUAL.md`, and `.agents/AGENTS.md`.
 - The plan board and queue (`.plans/pickup/perl-port-rfc.md` §3, 2026-10-31): `aapp status plans` prints the board; `aapp plan queue <id> [top | normal | low | before <id> | remove]` orders `.plans/plans_road_map.md`; `aapp matrix` and `state_matrix.md` are gone, and no verb "registers in matrix" (`P-118`, `P-119`).
 
 ### 2.4 The Passes
@@ -129,6 +130,7 @@ The docs are made right in four passes, each finished before the next starts:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Added explicit `aapp commit` (code) vs. `aapp plan commit` (plan files) contrast for `CHEATSHEET.md`, `MANUAL.md`, and `.agents/AGENTS.md` (§2.3).
 * **2026-11-17:** Four passes (§2.4): inventory, contracts against code, user docs against contracts, final check against code; `docs/` and `.agents/` pages in the targets; findings F34, F35.
 * **2026-10-31:** `CHEATSHEET.md` documents `aapp status plans` and `aapp plan queue`, and drops `aapp matrix` and `state_matrix.md` (`perl-port-rfc.md` §3).
 * **2026-10-28:** Aligned documentation scope with noun-first CLI command hierarchy (`aapp plan`, `aapp issue`, `aapp pickup`, `aapp review`).
