@@ -49,6 +49,9 @@ Every runner in `lib/AAPP/Runner/` reads its own arguments, each in its own way,
 - [ ] Task 2.2: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the reader.
 - [ ] Task 2.3: Full suite (`aapp test strict quiet`); log every finding outside the Target Files as an issue.
 
+
+### Phase 3: User documentation
+- [ ] Task 3.1: The user pages this plan's change touches, in its own Target Files (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`; each re-checked against the code at refine.
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
@@ -61,6 +64,7 @@ Every runner in `lib/AAPP/Runner/` reads its own arguments, each in its own way,
 - [ ] `NEW FILE` -> `lib/docs/core/util.md` -> Its contract.
 - [ ] `NEW FILE` -> `t/core/util.t` -> Its tests.
 - [ ] `lib/AAPP/Tests.pm` -> Register `util => 'AAPP::Util'` in `%MODULES`.
+- [ ] `docs/reference/02-cli-commands-and-verbs.md` -> The grammar every command follows and the refusals of the reader.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Runner/` -> No runner changes here; each member moves its own commands to the reader.
@@ -73,6 +77,7 @@ Every runner in `lib/AAPP/Runner/` reads its own arguments, each in its own way,
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** The user documentation its change touches is this plan's own work: the pages join the Target Files, with a task (P-204 §2).
 * **2026-11-23:** Q1: the commands no member changes move to the reader in a later plan.
 * **2026-11-23:** Cut down for group P-204: the shared argument reader only, first in the group; the command changes went to P-210 (issue lane), P-211 (commit), P-212 (pause), P-213 (pickup), P-214 (plan and review arguments, subjects).
 * **2026-11-22:** File renamed from P156-cli-grammar-standardization.md to P156-argument-order.md.
