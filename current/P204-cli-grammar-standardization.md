@@ -7,7 +7,7 @@
 * **Status:** 🟣 Under Review
 * **Base:** none
 * **Feature Branch:** none
-* **Members:** P-205, P-208, P-153, P-206, P-156, P-210, P-211, P-212, P-213, P-214
+* **Members:** P-156, P-205, P-208, P-153, P-206, P-210, P-211, P-212, P-213, P-214
 * **Commits:** none
 <!-- A group plan writes no code. `aapp start <group> [base <branch>]` cuts `feature/<slug>` from the parent
      branch; members are planned with `aapp draft <slug> group P-204` (or `aapp plan join <id> P-204`) and
@@ -25,6 +25,8 @@ Merge criterion: every member archived and the pre-done gate green on the featur
 
 ## 2. Shared Decisions
 - **Grammar:** `aapp <noun> <action> <target> [<keyword> <value>]… ["free text"]`; verbs and modifiers are bare tokens; free text comes last.
+- **One argument reader:** every command the group adds or changes reads its arguments through `AAPP::Util::args_read` (P-156): keyword pairs and bare tokens in any order, the free text last; the refusals come from the command's spec, before any write.
+- **Kind and state decide short forms:** `aapp start`, `aapp freeze-start` and `aapp done` run the group command for a group plan (P-153); `aapp issue abort` ends an open fix, or withdraws the issue when none is open (P-210). Each resolution is an in-process call, one place.
 - **Clean break:** an old form leaves the kit; nothing detects, names or migrates it.
 - **One amendments verb:** `aapp amend <action> <pid> …` for every plan and every action, `heading` and `decision` included; `<pid>` is the plan you work on, which links the entry to it. No `for <owner-id>`, no `group` scope token.
 - **The ledger follows the plan named:** found by the one resolver, `AAPP::State::ledger_file`, on the one plan reader: its kind from its title (`is_group_plan`), its group from its header (`plan_field($file, 'Group')`). A group plan's entries go to its own `## 📋 Amendments Ledger`; a plan's go to its group's ledger when it has a group (where the other members see them), else to its own `### Amendments`. A group id therefore names the group's ledger.
@@ -37,11 +39,16 @@ Merge criterion: every member archived and the pre-done gate green on the featur
 ## 3. Members & Order
 Members run one after another; each lands on the feature branch before the next starts.
 
-1. **P-205** (`P205-amend-verb.md`): `aapp amend request | approve | refuse | withdraw | decision | deviation | status`, the ledger from the plan's header, and the move of requests into their plans at a group's `done`. First: it takes the ledger words P-153 drops, and both change group `done`.
-2. **P-208** (`P208-amend-archived-plans.md`): `aapp amend archived`, a small correction to an archived plan, worked in a mini plan from the development branch and recorded in that plan. After P-205: it is an action of the amend verb.
-3. **P-153** (`P153-group-noun-and-architecture-spec.md`): the `aapp group` noun without the ledger words. After the amend verb.
-4. **P-206** (`P206-group-landing-switch.md`): a group's `* **Landing:** feature | parent`, set only by `aapp group landing <gid> feature|parent` before freeze; `parent` lands each member on the group's parent. After P-153 (the `aapp group` noun).
-5. **Small plans cut from P-156** (`P156-argument-order.md`): one per command family (issue lane, commit, pause, pickup, commit subjects).
+1. **P-156** (`P156-argument-order.md`): the shared argument reader, `AAPP::Util::args_read`. First: every other member reads its commands through it.
+2. **P-205** (`P205-amend-verb.md`): `aapp amend request | approve | refuse | withdraw | decision | deviation | status`, the ledger from the plan's header, and the move of requests into their plans at a group's `done`. It takes the ledger words P-153 drops, and both change group `done`.
+3. **P-208** (`P208-amend-archived-plans.md`): `aapp amend archived`, a small correction to an archived plan, worked in a mini plan from the development branch and recorded in that plan. After P-205: it is an action of the amend verb; it waits for #286 (the `pre-done` gate on mini plan landings).
+4. **P-153** (`P153-group-noun-and-architecture-spec.md`): the `aapp group` noun without the ledger words; `aapp start`, `freeze-start` and `done` resolve by kind. After the amend verb.
+5. **P-206** (`P206-group-landing-switch.md`): a group's `* **Landing:** feature | parent`, set only by `aapp group landing <gid> feature|parent` before freeze; `parent` lands each member on the group's parent. After P-153 (the `aapp group` noun).
+6. **P-210** (`P210-issue-lane-grammar.md`): `issue log`, `hotfix` and `fix` with the free text last; `issue abort` resolves by state. After P-206 (both change `Issue/Fix.pm`).
+7. **P-211** (`P211-commit-grammar.md`): `aapp commit [options] "<msg>"`, `aapp commit amendment <n> "<msg>"`, every hint naming it. After P-208 (the C mini plan's hint) and P-210 (the fix commit hints).
+8. **P-212** (`P212-pause-hold.md`): `aapp pause hold [shared] ["<reason>"]`.
+9. **P-213** (`P213-pickup-grammar.md`): `pickup add`, `edit`, `draft` with the free texts last; `pickup(<event>):` subjects.
+10. **P-214** (`P214-plan-arguments.md`): `plan abort` and `restore` with a bare reason last, `plan closes <id> add|remove <num>`, `review flag` with its finding last; `plan(block|unblock|rename|queue):` subjects. After P-153 (`Plan/Restore.pm`).
 
 ## Architecture & Codemap
 *Every changed section of `ARCHITECTURE.md` and `.agents/CODEMAP.md`, written out whole in a ```` fence, under the exact heading it has (or will have) in the file. Members do not edit these files; read the sections here as the target architecture. At the group's `done` a section replaces the file's section with the same heading, or is added at the end. `aapp plan commit` records a base line above each fence: `done` refuses a section the file changed meanwhile. Write `No changes.` under a file that keeps its content.*
@@ -60,7 +67,7 @@ Members run one after another; each lands on the feature branch before the next 
 │   ├── docs/core/         # Per-module core behaviour contracts: `## Tests` (P-113)
 │   └── AAPP/              # Core Perl 5.26+ runtime & verb modules (hooks load them from the installed kit; never copied)
 │       ├── Constants.pm   # Every default, return numbers & their exit codes
-│       ├── Util.pm        # Central reused helpers (plan_number, plan_sort); one implementation each
+│       ├── Util.pm        # Central reused helpers (plan_number, plan_sort, args_read: the one argument reader); one implementation each
 │       ├── Logger.pm      # The one agent output line, structured event emitter (`log_event`) & log file (`aapp.logFile`, no emoji)
 │       ├── Runner.pm      # CLI entry, signals, crash handling, exit codes
 │       ├── Config.pm      # Multi-level INI (`main.conf`) & single-pass git config reader, plan status registry (`aapp.planState.*`)
@@ -160,7 +167,7 @@ A group plan (`# 🧩 Group Plan P-<n>:`, the one marker verbs read) is a planni
 ````markdown
 ### 🧱 Core State, Config, Paths, Text & JSON (`lib/AAPP/`)
 * **`lib/AAPP/Constants.pm`:** Every default the modules use (widths, limits, waits, retries, remote, branches, modes, kit and state folder names, JSON format version) and the declared return numbers with their exit codes; no module hard-codes a default.
-* **`lib/AAPP/Util.pm`:** Central reused helpers, one implementation each: `plan_number`, `plan_sort` (plans by number, not as text).
+* **`lib/AAPP/Util.pm`:** Central reused helpers, one implementation each: `plan_number`, `plan_sort` (plans by number, not as text), `args_read` (P-156: a command's keyword pairs, bare tokens and trailing texts from its spec, the refusals before any write). Contract `lib/docs/core/util.md`.
 * **`lib/AAPP/Logger.pm` & `lib/AAPP/Runner.pm`:** The one agent output line (`print_msg`, `[ TAG ] text`), structured event emitter (`log_event($command, $event, \%data)`), and optional log file (`aapp.logFile`, UTF-8, no emoji); the CLI entry with signal handling, crash reporting, universal single-parameter layered dispatch (`run`), and exit codes from return numbers.
 * **`lib/AAPP/Config.pm`:** Multi-level INI (`main.conf`, `System > User > Repo` inverted precedence with upper-level allowlist) over `AAPP::Git::Config`'s one `git config --list -z`, plus Plan Status Registry (`aapp.planState.*`, matching by canonical name after `AAPP::Text` emoji stripping). No module runs `git config --get`: git's own layer (`git_get`, `git_get_all`), writes that keep the cache current (`set`, `add`, `unset`), the remotes (`remotes`, `remote_url` with `insteadOf`), and `override` for a test's settings in memory (P-155).
 * **`lib/AAPP/Paths.pm`:** Single-pass repository and worktree path resolver (through `AAPP::Git::repo_paths`; it starts no git of its own), the one kit locator (`kit_dir`, OS-aware; the installed kit as its real path), the one template resolver (`template_path`) and the scratch file's path (`scratch_path`) (§6), the kit worktree a path lies in (`kit_worktree`, from `%KIT_WORKTREES`), glob matcher (`glob_to_regex`, `match_pattern_list`), platform detector (`aapp_os`), named lock engine (`lock_acquire`, `lock_release`, `lock_held`, `holder_alive`), and the kit's one lock wait and lease age (`lock_wait` from `aapp.lockWait`, `lock_max_age`). Paths derived without git (P-155): `git_dir_of` (a worktree's `.git` entry), `buffer_path`, `exclude_path`, `current_branch` and `branch_of` (the `HEAD` file).
@@ -199,6 +206,24 @@ A group plan (`# 🧩 Group Plan P-<n>:`, the one marker verbs read) is a planni
 * **Amend verb (P-205):** `AAPP::Runner::Amend` (`aapp amend request | archived | approve | refuse | withdraw | decision | deviation | status <pid> …`, `archived` from P-208): the ledger from `AAPP::State::ledger_file`, the requester as owner, subjects `amend(<action>):`, `post-amend`; `return_requests` at a group's `done`, with `AAPP::Plan::archived_file` finding an archived requester; `ledger_file` gives an archived plan its own ledger (P-208).
 ````
 
+<!-- aapp-base: 2d3fd4f0051addfb239ed69180fd3ef3043743eddf1634928f7163021aa19032 -->
+````markdown
+### 🐛 Issue & Offline Lane (`lib/AAPP/Issue.pm`, `lib/AAPP/Runner/Issue.pm`, `lib/AAPP/Runner/Issue/*.pm`, `lib/AAPP/Runner/Offline.pm`)
+* **Purpose:** Implements `aapp issue` (`log`, `hotfix`, `fix`, `queue`, `close`, `abort` (P-210: an open fix ends, otherwise the issue is withdrawn), `list`, `list note <num>`, `commit`, `branch`, `note`) and `aapp offline` (`mount`, `unmount`, `on`, `off`, `status`, `sync`), including `issue_provider` plugin exchange (`aapp-issue-tracker`, `aapp-issue-note-filter`, `aapp-issue-branch`), `.workspace/fix-<num>` worktrees, mini-plans (`current/fix-<num>.md`), and single-commit fix landing (`_issue_land_fix`); the fix landing rebases with `AAPP::Rebase::rebase_onto`, and a single-checkout `hotfix` sets work aside as `hotfix-<n>` that `close` puts back.
+````
+
+<!-- aapp-base: 71cc98e75e2ee4fcdfb9e182c0c53c549b0041a190230cc9fc5321bacb94a84f -->
+````markdown
+### 📊 Read-Only, Review, Pickup, Commit, Note, AI, Setup & Release Modules (`lib/AAPP/Runner/*.pm`)
+* **`AAPP::Runner::Status`, `AAPP::Runner::Help`, `AAPP::Runner::Review`, `AAPP::Runner::Pickup`:** 4-pillar recovery briefing (`aapp status [short | json]`), contract-backed help (`aapp help [<verb> [full]]`), review noun with RFC/findings/fixes (`aapp review ...`), and pickup noun (`aapp pickup [list | add | edit | delete | categories | draft | commit]`).
+* **`AAPP::Runner::Commit`, `AAPP::Runner::Note`, `AAPP::Runner::Ai`:** Plan-bound code commit helper (`commit`, `amend`, `adopt`, `land`, distinguished from `plan commit`), Git notes manager (`note [status | stage | push | pull]`), and AI attribution switchboard (`ai [status | none | lax | strict | notes | credits]`).
+* **`AAPP::Runner::Init`, `Install`, `Upgrade`, `Uninstall`, `Develop`:** Workspace initializer (merging `.claude/settings.json` via `AAPP::JSON`; it copies no Perl modules or shell libraries into `.githooks/`), global installer (no tests in the installed kit), upgrade from the upstream clone, uninstaller, and live develop links.
+* **`AAPP::Runner::Push`, `Pull`, `Sync`, `Release`, `Companion`, `Test`:** Worktree transport over `AAPP::Sync`, milestone release engine (`release`), companion repo manager (`companion`), and test runner (`test`: runs `lib/AAPP/Tests.pm` over `t/` in parallel with `strict`/`quiet`/`bail`/`list`/`jobs` selection; P-125).
+* **`AAPP::Runner::Hooks`, `HookStatus`, `Plugins`, `PluginStatus`, `HookTest`, `HookRun`, `HookHash`, `Pause` (`Pause::Status`, `Pause::Resume`):** Thin runners over `AAPP::Hook` and `AAPP::Pause`; `pause` is a noun: `hold [shared] ["<reason>"]` engages the brake (P-212), `status` and `resume` take no arguments; the bare noun prints the usage.
+
+---
+````
+
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
@@ -226,6 +251,7 @@ A group plan (`# 🧩 Group Plan P-<n>:`, the one marker verbs read) is a planni
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** P-156 cut into the shared argument reader (first) and P-210 to P-214; §2 gains the reader and the short-form resolution; §3 orders ten members; the sections gain `args_read`, the issue lane's `abort` and `pause hold`.
 * **2026-11-23:** P-208 joins, second in order: `aapp amend archived`; §2 names it as the second kit write into archived plans; its lines in the sections.
 * **2026-11-23:** Architecture & Codemap sections written for P-153, P-205 and P-206; the gate ticked; `* **Members:**` follows §3; the P-152 waits leave (archived).
 * **2026-11-22:** Group drafted: goal, shared decisions, member order.
