@@ -9,7 +9,7 @@
 * **Base:** `5435d43a` (feature/post-port-docs-overhaul)
 * **Worktree:** .workspace/P199 (plan/P199-docs-ref-agent-skills)
 * **Group:** P-187
-* **Commits:** none
+* **Commits:** `6a0814e6`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
