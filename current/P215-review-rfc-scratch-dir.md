@@ -5,7 +5,7 @@
 * **Changelog:** Changed: Store review RFCs under `.plans/pickup/scratch/review/` and remove plan-bound RFCs on `done` and `abort`
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -109,6 +109,7 @@ This plan moves all review RFCs into a dedicated subfolder under `.plans/pickup/
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-23:** Plan scaffolded and initial blueprint authored.
 * **2026-11-23:** Resolved open questions: subfolder set to `pickup/scratch/review`; `abort` deletes plan RFCs by default and preserves them with `keep-review`.
 * **2026-11-23:** Added `AAPP::Paths::remove_plan_rfcs` helper, group `abort` `keep-review` coverage, and `templates/skills/aapp-review/SKILL.md` to Target Files.
