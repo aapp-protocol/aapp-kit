@@ -24,49 +24,56 @@ A plan in `done/` or `release/*/plans/` is finished: nothing reopens it. When it
 
 ### 2.1 Command line
 ```text
-aapp amend archived <pid> file <path> "<why>"
+aapp amend archived <pid> file <path> [file <path>]… "<why>"
 ```
-Then the actions P-205 defines, on the archived plan: `approve <pid> <n>`, `refuse <pid> <n> "<reason>"`, `withdraw <pid> <n> "<why>"`, `status <pid>`. Free text last (P-204 §2).
+Then P-205's actions on the archived plan, by C number: `approve <pid> <n>`, `refuse <pid> <n> "<reason>"`, `withdraw <pid> <n> "<why>"`, `status <pid>`; and `aapp commit "<msg>" amendment <n>` in the correction's mini plan. A C number is `1`, `C1` or `c1`, as P-205 takes `73`, `R73` or `r73`; on an archived plan a number always means its C line. Free text last (P-204 §2). Run from a plan in development's own checkout (that plan is the requester, `AAPP::Plan::owner_check`) or ad hoc from the main checkout (requester `—`).
 
-### 2.2 The archived plan's ledger
-- `<pid>` is found by `AAPP::Plan::archived_file` (P-205): `done/`, then `release/*/plans/`. A plan in `current/` is refused, naming `aapp amend request`; an unknown id is refused.
-- An archived plan's ledger is its own `### Amendments`, whatever its `* **Group:**`: `AAPP::State::ledger_file` answers so for a file in `done/` or `release/*/plans/`, the one resolver.
-- The request line is P-205's, the archived plan as requester: `- **R<n>** <date> · P-<n> · `<path>` · <why> — requested`.
-- The ledger lock is `amend/<pid>`, as for any plan.
+### 2.2 The correction line, `C<n>`, the one record
+- `<pid>` is found by `AAPP::Plan::archived_file` (P-205): `done/`, then `release/*/plans/`; a file-name lookup, no archive scan. A plan in `current/` is refused, naming `aapp amend request`; an unknown id is refused.
+- Corrections are their own series in the archived plan's `### Amendments`, beside the R lines (group numbers, kept as history), the `D<k>` and `DEV-<n>` lines: `ledger_next($file, 'C')` counts the C lines of that one file, under the lock `amend/<pid>`.
+- The line, written in the archived file and changed there only; it is the whole record (no landing line, no Target Files line):
+  ```
+  - **C1** 2026-11-23 · P-210 · files 3 · `lib/AAPP/Paths.pm`, `t/core/paths.t`, `ARCHITECTURE.md` · <why> — requested
+  ```
+  The fields: date · requester (`P-<n>` or `—`) · `files <N>` · exactly N backticked paths, `, `-separated · the why; the state after the last ` — `: `requested`, `approved`, `committed`, `landed `<sha>``, `refused · <reason>`, `withdrawn · <why>`. A count that does not match the paths fails the parse: the line is reported, never misread.
+- `AAPP::Doc::Plan::correction_parse` / `correction_render` are the one parser and renderer; R lines and their readers are untouched (a request stays one file, P-205).
 
-### 2.3 Approve, work, land
-- `approve <pid> <n>` passes the governance gate as any approval, then opens the amendment mini plan (`AAPP::MiniPlan::amendment`, `amend-P<n>-R<k>`) in its worktree on a branch cut from the development branch (`AAPP::State::dev_branch`); its Target File is the request's path.
-- The correction is made there and committed once, `aapp commit "<msg>" amendment <n>` (trailer `Amendment: R<n>`): the mini plan lands it on the development branch under the `integrate/<branch>` lock (`AAPP::MiniPlan::land`), refused when the file moved there.
-- The landing records it in the archived plan (`AAPP::Plan::record_in_owner`): the file in its Target Files and the `### Amendments` line with the landed hash; the request line becomes `closed · landed`. The commit carries the archived plan's changelog entry, under the next release.
-- `refuse` and `withdraw` close the line and drop an open mini plan, as for any request.
+### 2.3 The live pointer: the Plans Queue
+- An open correction has one line in `.plans/plans_road_map.md`, in a level-2 section of its own, `## 🔧 Corrections`, outside `## 📋 Queued`: `AAPP::Plan::queue_entries` reads only the Queued section, and `queue_set` rewrites it up to the next `## ` heading, so a correction line is never read as a queued plan nor dropped by a reorder. The line: `` - `P-152` C1 · by `P-210` ``. It holds no state: the C line does.
+- The section is added at the end of the file by the first correction when the queue lacks it (the seed is copied once and never synced).
+- Written in the commit that writes the C line, removed in the commit that closes it (landed, refused, withdrawn). Lines move by verbs only, as the queue's rule says.
+- `aapp status` reads it, never the archive: a line with an open mini plan in `current/` is in work, one without waits for approval (`aapp amend approve <pid> <n>`).
 
-### 2.4 Status
-- `aapp amend status <pid>` shows an archived plan's requests (P-205: any plan).
-- `aapp status` lists the open requests of archived plans under a line of their own, with the next action (`aapp amend approve <pid> <n>`, or the mini plan's worktree).
+### 2.4 Approve, work, land
+- `approve <pid> <n>` passes the governance gate as any approval, sets the C line `approved` and opens the amendment mini plan `amend-P<n>-C<k>` (`AAPP::MiniPlan::amendment`, the C key) with its worktree on a branch cut from the development branch (`AAPP::State::dev_branch`); its Target Files are the correction's paths, so claims and the write guard see them only from approval on.
+- The correction is committed once, `aapp commit "<msg>" amendment <n>` (trailer `Amendment: C<n>`), and lands on the development branch through `AAPP::MiniPlan::land` under the `integrate/<branch>` lock. The landing runs the project's `pre-done` gate with `kind` `correction` and the changed `files` (#286); a veto lands nothing and keeps the mini plan for the fix-up.
+- On landing: the C line becomes `landed `<sha>``, the queue line goes, the mini plan and worktree go; the commit carries the archived plan's changelog entry, under the next release.
+- `refuse` and `withdraw` close the C line, remove the queue line and drop an open mini plan.
+- Subjects follow P-205 §2.6 with the C number: `amend(archived): P-152 C1`, `amend(approve): P-152 C1`, `amend(refuse): P-152 C1`, `amend(withdraw): P-152 C1`; the landing is the amendment commit's own.
 
 ### 2.5 Writes into archived plans
-The kit writes into a plan file in `done/` or `release/*/plans/` in two places: returning requests at a group's `done` (P-205) and this action's request, approval and landing records. P-204 §2 names both.
+The kit writes into a plan file in `done/` or `release/*/plans/` in two places: returning requests at a group's `done` (P-205) and this plan's C lines. P-204 §2 names both.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break`.
-- **Fallback Inventory**: `None (Clean Break)`: a new action; nothing older to keep.
+- **Fallback Inventory**: `None (Clean Break)`: a new line kind and a new queue section; R lines unchanged.
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 
-### Phase 1: Request and ledger
-- [ ] Task 1.1: `ledger_file` gives an archived plan its own ledger (§2.2).
-- [ ] Task 1.2: `aapp amend archived <pid> file <path> "<why>"` in `lib/AAPP/Runner/Amend.pm`: the refusals, the request line under the lock, the commit `amend(archived): P-<n> R<k>`, `post-amend` with event `archived`.
+### Phase 1: The record and the pointer
+- [ ] Task 1.1: `correction_parse` / `correction_render` in `AAPP::Doc::Plan`; `ledger_next(..., 'C')`; `AAPP::State` reads an archived plan's C lines (§2.2); the C number forms `1`, `C1`, `c1`.
+- [ ] Task 1.2: `aapp amend archived` in `lib/AAPP/Runner/Amend.pm`: requester, refusals, the C line and the queue line in one commit `amend(archived): P-<n> C<k>`, `post-amend` with event `archived`.
 
 ### Phase 2: Approve, work, land
-- [ ] Task 2.1: `approve` on an archived plan opens the mini plan from the development branch (§2.3).
-- [ ] Task 2.2: The amendment commit lands it through the mini plan and records it in the archived plan, with its changelog entry; `refuse` and `withdraw` drop an open mini plan.
+- [ ] Task 2.1: `approve` on an archived plan: the mini plan from the development branch (§2.4).
+- [ ] Task 2.2: The amendment commit of a C mini plan: landing through the `pre-done` gate (#286), the C line `landed`, the queue line removed, the changelog entry; `refuse` and `withdraw` close and clean up.
 
 ### Phase 3: Status, verification & documentation
-- [ ] Task 3.1: `aapp status` lists open requests of archived plans (§2.4).
-- [ ] Task 3.2: Contract lines for every new test (`lib/docs/verbs/amend.md`, `commit.md`, `status.md`); full suite (`aapp test strict quiet`).
-- [ ] Task 3.3: `CHEATSHEET.md` and `docs/reference/16-group-amendments.md`: the action and the rule for small corrections.
+- [ ] Task 3.1: `aapp status` shows the `## 🔧 Corrections` lines and their state (§2.3).
+- [ ] Task 3.2: Contract lines for every new test (`lib/docs/core/doc_plan.md`, `lib/docs/verbs/amend.md`, `commit.md`, `status.md`); full suite (`aapp test strict quiet`).
+- [ ] Task 3.3: The queue's role note and the seed (`templates/seeds/plans_road_map.md`), `CHEATSHEET.md`, `docs/reference/16-group-amendments.md`: the action, C lines, the small-correction rule.
 - [ ] Task 3.4: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the action and the second writer into archived plans.
 - [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
@@ -78,18 +85,22 @@ The kit writes into a plan file in `done/` or `release/*/plans/` in two places: 
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose.
-- [ ] `lib/AAPP/Runner/Amend.pm` -> The `archived` action; approve, refuse and withdraw on an archived plan.
-- [ ] `lib/AAPP/State.pm` -> `ledger_file`: an archived plan's own ledger.
-- [ ] `lib/AAPP/Plan.pm` -> Request writes and records in an archived plan file.
+- [ ] `lib/AAPP/Runner/Amend.pm` -> The `archived` action; approve, refuse and withdraw on C numbers.
+- [ ] `lib/AAPP/Doc/Plan.pm` -> `correction_parse`, `correction_render`.
+- [ ] `lib/docs/core/doc_plan.md` -> Their contract lines.
+- [ ] `t/core/doc_plan.t` -> The C line: round trip, the count check.
+- [ ] `lib/AAPP/State.pm` -> An archived plan's C lines; the queue's correction lines.
+- [ ] `lib/AAPP/Plan.pm` -> `ledger_next` for C; C line writes in an archived plan file; the queue line.
+- [ ] `templates/seeds/plans_road_map.md` -> The `## 🔧 Corrections` section and the queue's role note.
 - [ ] `lib/AAPP/MiniPlan.pm` -> The amendment mini plan of an archived plan, cut from the development branch.
 - [ ] `lib/AAPP/Runner/Commit.pm` -> The amendment commit of an archived plan: landing, record, changelog entry.
-- [ ] `lib/AAPP/Runner/Status.pm` -> Open requests of archived plans.
+- [ ] `lib/AAPP/Runner/Status.pm` -> The queue's correction lines and their state.
 - [ ] `lib/docs/verbs/amend.md` -> The action and its contract lines.
 - [ ] `lib/docs/verbs/commit.md` -> The amendment commit of an archived plan.
-- [ ] `lib/docs/verbs/status.md` -> The line of archived requests.
+- [ ] `lib/docs/verbs/status.md` -> The correction lines.
 - [ ] `t/verb/amend.t` -> The action, its refusals, approve, refuse, withdraw.
 - [ ] `t/verb/commit.t` -> Landing and record in the archived plan.
-- [ ] `t/verb/status.t` -> The line of archived requests.
+- [ ] `t/verb/status.t` -> The correction lines.
 - [ ] `CHEATSHEET.md` -> The action.
 - [ ] `docs/reference/16-group-amendments.md` -> The action and the small-correction rule.
 
@@ -99,9 +110,10 @@ The kit writes into a plan file in `done/` or `release/*/plans/` in two places: 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Question 1 (Files per request):** a request names one file and lands as one commit (P-205). A correction often spans a few files (a path change: the module, its contract, its test, the docs). Options: (a) one request per file, each its own commit; (b) `file <path>` repeatable on `archived`, one request and one commit for all, the request line listing the paths (a change to P-205's request line format and its parser).
+* [x] **Question 1 (Files per request):** a correction names its files with `files <N>` and the paths (§2.2); a request (R) stays one file. Decided 2026-11-23.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Corrections are `C<n>` lines in the archived plan, one record, `files <N>` with their paths; the Plans Queue's `## 🔧 Corrections` (outside `## 📋 Queued`) is the live pointer; C numbers as `1`, `C1`, `c1`; subjects per P-205; the mini plan at approval; landing through the `pre-done` gate (#286); requester a plan in development or `—`.
 * **2026-11-23:** Drafted from the chat on corrections to archived plans: `aapp amend archived`, a mini plan from the development branch, the record in the archived plan; a member of P-204 after P-205.
