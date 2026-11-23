@@ -27,7 +27,7 @@ Wave 2 member of `P-187`. Verifies and updates `docs/reference/14-agent-skills-a
 - **Verification rules (per `P-187 §2`):**
   - Verify every listed skill name, slash command, and underlying `aapp` verb matches `.agents/skills/` and `lib/AAPP/Runner/`.
   - Remove all stale `aapp refine` / bash references.
-  - Note coordination with `P-173` (agent lifecycle checklists) and `P-153` (`aapp group`).
+  - Note coordination with `P-173` (done: agent lifecycle checklists) and group `P-204` (`P-205` `aapp amend`, `P-153` `aapp group` & spec delimiter, `P-206` `group landing`).
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
@@ -66,4 +66,5 @@ Wave 2 member of `P-187`. Verifies and updates `docs/reference/14-agent-skills-a
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Updated coordination references to `P-173` (done) and group `P-204` (`P-205`, `P-153`, `P-206`).
 * **2026-11-22:** Plan drafted as Wave 2 member of `P-187`.
