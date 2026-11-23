@@ -64,3 +64,4 @@
 | 2026-11-22 | `P-152` | [`P152-execution-invariants-template-lifecycle.md`](P152-execution-invariants-template-lifecycle.md) | none | `82ec6c37` | Execution Invariants Template Lifecycle |
 | 2026-11-22 | `P-174` | [`P174-refine-compliance-checklist.md`](P174-refine-compliance-checklist.md) | none | `0e259d91` | Refine Compliance Checklist |
 | 2026-11-23 | `P-173` | [`P173-agent-lifecycle-checklists.md`](P173-agent-lifecycle-checklists.md) | None | `765bd74` | Agent Lifecycle Checklists |
+| 2026-11-23 | `P-207` | [`P207-plans-commit-gate.md`](P207-plans-commit-gate.md) | #277 | `5a7a0f3c` | Plans Commit Gate |
