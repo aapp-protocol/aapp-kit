@@ -65,6 +65,9 @@ A few plan and review commands are off P-204 §2's grammar: `plan abort` and `pl
 - [ ] Task 3.2: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the changes.
 - [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
+
+### Phase 4: User documentation
+- [ ] Task 4.1: The user pages this plan's change touches, in its own Target Files (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/01-lifecycle-state-machine.md`, `docs/reference/03-configuration-matrix.md`, `docs/reference/07-issue-protocol.md`, `docs/reference/14-agent-skills-and-slash-commands.md`, `docs/reference/16-group-amendments.md`, `docs/recipes/troubleshooting/worktree-collision-recovery.md`, `MANUAL.md`; each re-checked against the code at refine.
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
@@ -93,6 +96,14 @@ A few plan and review commands are off P-204 §2's grammar: `plan abort` and `pl
 - [ ] `CHEATSHEET.md` -> The forms.
 - [ ] `templates/seeds/AGENTS.md` -> Commands and the lifecycle prefix table.
 - [ ] `templates/skills/aapp-review/SKILL.md` -> `flag` form.
+- [ ] `docs/reference/02-cli-commands-and-verbs.md` -> `plan abort`, `restore`, `closes`, `review flag` forms and the subjects.
+- [ ] `docs/reference/01-lifecycle-state-machine.md` -> `plan abort` and `restore` forms.
+- [ ] `docs/reference/03-configuration-matrix.md` -> Forms named beside the keys.
+- [ ] `docs/reference/07-issue-protocol.md` -> `plan closes` form.
+- [ ] `docs/reference/14-agent-skills-and-slash-commands.md` -> `aapp-review` skill.
+- [ ] `docs/reference/16-group-amendments.md` -> `plan abort` of a member.
+- [ ] `docs/recipes/troubleshooting/worktree-collision-recovery.md` -> `plan abort`.
+- [ ] `MANUAL.md` -> The plan commands.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Unchanged.
@@ -105,4 +116,5 @@ A few plan and review commands are off P-204 §2's grammar: `plan abort` and `pl
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** The user documentation its change touches is this plan's own work: the pages join the Target Files, with a task (P-204 §2).
 * **2026-11-23:** Cut from P-156 (Argument Order) for group P-204; command forms agreed in chat; the test inventory follows at refine, once the members before it have landed.
