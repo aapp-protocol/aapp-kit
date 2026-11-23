@@ -29,7 +29,7 @@ AAPP blueprints progress through a deterministic, version-controlled state machi
 
 ## 2. Status Taxonomy
 
-Every blueprint in `.plans/current/` records its exact lifecycle state in its header (`* **Status:** <badge>`). The status badge is the authoritative single source of truth; `.plans/state_matrix.md` is derived from it via `aapp matrix`.
+Every blueprint in `.plans/current/` records its exact lifecycle state in its header (`* **Status:** <badge>`). The status badge is the authoritative single source of truth; `aapp status plans` (or `aapp plan status`) derives the board directly from `.plans/current/*.md`.
 
 | Status Badge | Phase | Allowed Operations | Blast Radius |
 | :--- | :--- | :--- | :--- |
@@ -39,7 +39,7 @@ Every blueprint in `.plans/current/` records its exact lifecycle state in its he
 | `🔷 Frozen` | Backlog (Frozen) | Alias for Ready for Execution | **LOCKED** |
 | `⚡ In Development` | Active Implementation | Task checklist ticks, git commits within target files | **LOCKED** (Pre-commit enforced) |
 | `⏸️ Paused` | Emergency Brake / Pause | `aapp pause status`, `aapp pause resume` | **LOCKED** |
-| `🟥 BLOCKED` | Blocked on Issue / Dep | Issue resolution, unblocking via `aapp refine` | **LOCKED** (Zero tool writes allowed) |
+| `🟥 BLOCKED` | Blocked on Issue / Dep | Issue resolution, unblocking via `aapp plan unblock` / `aapp issue close` | **LOCKED** (Zero tool writes allowed) |
 | `❌ Aborted` | Abandoned | Read-only historical audit in `.plans/aborted/` | Sealed |
 | `✅ Done` | Archived Milestone | Read-only historical audit in `.plans/done/` or `release/` | Sealed |
 
@@ -52,8 +52,8 @@ Every blueprint in `.plans/current/` records its exact lifecycle state in its he
 - **Target**: `🟣 Under Review` in `.plans/current/P<num>-<slug>.md`.
 - **Preconditions**:
   - Valid alphanumeric slug (`^[a-z0-9-]+$`).
-  - Next monotonic Plan ID allocated via `allocate_plan_id`.
-  - Stamped with ISO 8601 date, target issue (if promoted), and default modes.
+  - Next monotonic Plan ID allocated via `aapp.planId` (or the `aapp-planid` plugin).
+  - Stamped with ISO 8601 date, target issue (if promoted), and default modes; writes the refine checklist to `.plans/pickup/scratch/<plan-id>.md`.
 - **Commit**: Automatic atomic commit to `.plans` worktree (`plan(draft): scaffold <slug>`).
 
 ### 3.2 Freezing (`/aapp-freeze` or `aapp freeze`)
@@ -66,7 +66,7 @@ Every blueprint in `.plans/current/` records its exact lifecycle state in its he
   - No Target File may be one the plan's own `### 🛑 Out of Bounds` covers (`lib/docs/x.md` under `lib/`): the write guard applies Out of Bounds first and would refuse it. A broad Target with a narrower Out of Bounds (`src/` with `src/secret.py`) is fine.
   - Pair 5 Self-Protection Gate: Target files must NOT touch `.githooks/*`, `.agents/skills/aapp-*`, `.claude/settings*`, or `.cursor/rules/*`.
   - Mode records (`* **Commit Mode:**` and `* **Changelog Mode:**`) and `* **Changelog:**` line must be valid.
-- **Design Lock**: Once frozen, Section 2 (Technical Blueprint) and Section 4 (Blast Radius) become strictly immutable. Pre-commit hooks reject any commit modifying these sections unless explicitly unfrozen first.
+- **Design Lock**: Once frozen, `Header`, `§1`, `§2`, `§3` task prose, `§4`, and `§5` become immutable (`aapp plan commit` allows only checkbox ticks and appended `## 6. Change Log` lines unless explicitly unfrozen back to `📝 Refining`).
 
 ### 3.3 Activation (`/aapp-start` or `aapp start`)
 - **Source**: `🔷 Ready for Execution`.
@@ -74,20 +74,20 @@ Every blueprint in `.plans/current/` records its exact lifecycle state in its he
 - **Preconditions**:
   - Blueprint must be frozen.
   - Disjointness Gate: Declared target files must not overlap with another plan currently marked `⚡ In Development` (except registered shared documentation files).
-  - Active Plan Buffer: Binds the local execution buffer (`.git/aapp_active_plan`).
+  - Active Plan Buffer: Binds the local execution buffer (`.git/aapp_active_plan`) and replaces `.plans/pickup/scratch/<plan-id>.md` with the execution-invariants checklist.
 
-### 3.4 Committing Plan Edits (`aapp refine`)
-Lifecycle verbs commit their own changes; `aapp refine` commits the rest. Nobody, agent or person, needs raw `git` in the plans worktree.
+### 3.4 Committing Plan Edits (`aapp plan commit`)
+Lifecycle verbs commit their own changes; `aapp plan commit` commits hand/agent edits to a blueprint. Nobody, agent or person, needs raw `git` in the plans worktree.
 
-- **Content:** `aapp refine <id> "<what changed>"` commits only that plan file, with the configured attribution, as `plan(refine): <id> <what changed>`, and prints `📝 [Refine] <id> committed (<sha>): <what changed>`. It refuses a missing message, an unknown plan and a plan with no changes.
+- **Content:** `aapp plan commit <id> "<what changed>"` commits only that plan file, with the configured attribution, as `plan(refine): <id> <what changed>`, and prints `📝 [Plan] <id> committed (<sha>): <what changed>`. It refuses a missing message, an unknown plan and a plan with no changes.
 - **One line, within the limit:** the message becomes the commit subject, so `plan(refine): <id> <msg>` must fit `aapp.subjectMaxLen` (default 72). The overrun is named before any Git work: `Commit subject is 81 characters; the limit is 72 (aapp.subjectMaxLen).` and `Shorten the message by 9 characters`.
-- **Owner only:** a plan in development is refined only from its own worktree, or from the checkout whose active-plan buffer holds it. In a group in development, every plan of the group is refined only from a checkout bound to one of its plans. Elsewhere the refusal names what to do instead: tell the developer, log an issue, or add a pickup line.
-- **Design lock:** on a frozen plan, the pre-commit hook still refuses changes to §2 and §4; ticks in §3, §5 and §6 are allowed.
-- **Blocking:** `aapp refine <id> blocked <num>` sets the Status to `🟥 BLOCKED` and adds `#<num>` to `* **Blocked On:**` (the first block records the previous status, e.g. `#41 (was ⚡ In Development)`); an unknown or archived issue is refused. `aapp refine <id> unblocked <num>` takes a closed issue off, for a fix that reached the plan's parent branch as another commit (squash, cherry-pick, rebase), which `aapp issue close` and `aapp status` cannot recognise. Neither touches `state_matrix.md`: run `aapp matrix` after them.
-- **Renaming:** `aapp refine <id> slug <new-slug>` renames `current/P<N>-<old>.md` (the `P<N>-` prefix and Plan ID never change). In one commit it repairs every issue and work-queue link to the file, re-derives the matrix, follows the active buffer and logs `File renamed from <old> to <new>` in the plan's §6. It refuses an empty slug, an existing target and a plan with uncommitted edits. The title line is content: reword it with a normal refine.
-- **Also closes:** `aapp refine <id> closes <num> [remove]` lists a further issue the plan sorts; `aapp done` closes it with the plan's commit.
-- **Groups:** `aapp refine <id> group <group>|none` moves a plan into a group or out of it before it starts; the amendments member has its own forms ([16. Group Amendments](16-group-amendments.md)).
-- **Ledgers:** `aapp refine pickup "<msg>"` commits a hand edit of `pickup.md`; `aapp refine issues "<msg>"` commits changes to existing rows of `ISSUES.md` and `issues_road_map.md` (new rows come only from `aapp issue log`). `pickup` and `issues` are reserved words, checked before plan names. The edit is checked first and nothing is committed on a failure; each message names the line to fix ([13. Planning Health](13-planning-health-engine.md)).
+- **Owner only:** a plan in development, or an in-development group plan itself, is amended only from its owning checkout (its recorded worktree, else a bound checkout). Unstarted members of an in-development group may still be refined from any checkout. Elsewhere the refusal names what to do instead: tell the developer, log an issue, or add a pickup line.
+- **Design lock:** on a frozen or in-development plan, `aapp plan commit` refuses changes outside checkbox ticks (`[ ]` ↔ `[x]`) and lines appended to `## 6. Change Log`.
+- **Blocking:** `aapp plan block <id> <num>` sets the Status to `🟥 BLOCKED` and adds `#<num>` to `* **Blocked On:**` (the first block records the previous status, e.g. `#41 (was ⚡ In Development)`); an unknown or archived issue is refused. `aapp plan unblock <id> <num>` takes a closed issue off, for a fix that reached the plan's parent branch as another commit (squash, cherry-pick, rebase), which `aapp issue close` and `aapp status` cannot recognise.
+- **Renaming:** `aapp plan rename <id> <new-slug>` renames `current/P<N>-<old>.md` (the `P<N>-` prefix and Plan ID never change). In one commit it repairs every issue and work-queue link to the file, follows the active buffer and logs `File renamed from <old> to <new>` in the plan's §6. It refuses an empty slug, an existing target and a plan with uncommitted edits. The title line is content: reword it with `aapp plan commit`.
+- **Also closes:** `aapp plan closes add <id> <num>` / `closes remove <id> <num>` updates `* **Also Closes:**`; `aapp done` closes those issues with the plan's commit.
+- **Groups:** `aapp plan join <id> <group> [why "<text>"]` / `aapp plan leave <id>` moves an unstarted plan into a group or out of it; group amendments have their own forms ([16. Group Amendments](16-group-amendments.md)).
+- **Ledgers:** `aapp pickup commit "<msg>"` commits a hand edit of `pickup.md`; `aapp issue commit "<msg>"` commits changes to existing rows of `ISSUES.md` and `issues_road_map.md` (new rows come only from `aapp issue log`). Each edit is checked first and nothing is committed on a failure; each message names the line to fix ([13. Planning Health](13-planning-health-engine.md)).
 
 ### 3.4a One Changelog Entry per Plan (`aapp.changelogMode`)
 A tool cannot know which commit completes a plan, but the plan knows what it delivers, so it declares its release note once, in its header:
@@ -111,7 +111,7 @@ A tool cannot know which commit completes a plan, but the plan knows what it del
 
 - Working on the development branch directly, a plan's line sits below anything committed after the plan started, and `git log CHANGELOG.md` shows it in the plan's first commit.
 - A plan worktree integrated with `squash` arrives as one commit carrying its one line, so the question does not arise.
-- To change the wording, edit the `**Changelog:**` line, commit it with `aapp refine`, and the next `aapp commit` updates the bullet in place.
+- To change the wording, edit the `**Changelog:**` line, commit it with `aapp plan commit`, and the next `aapp commit` updates the bullet in place.
 
 Settings: [Commits & Changelog](03-configuration-matrix.md#commits--changelog).
 
@@ -126,7 +126,7 @@ Settings: [Commits & Changelog](03-configuration-matrix.md#commits--changelog).
 - **Mutations**:
   - Moves blueprint file to `.plans/done/`.
   - Appends 1-line completion record to archive ledger.
-  - Prunes row from `.plans/state_matrix.md`.
+  - Removes `.plans/pickup/scratch/<plan-id>.md` and prunes the plan from `.plans/plans_road_map.md` (done and abort).
   - Relocates resolved target issues from `ISSUES.md` to `000-issues-archive.md`.
   - Dispatches `post-done` lifecycle event.
 
@@ -153,7 +153,7 @@ When adopting AAPP in an existing codebase, onboarding is executed as a **real A
    ```
 2. **Context Discovery**: Opening your AI assistant and running `/aapp-status` reports the queued `Onboarding` item in Pillar 4 (Pickup).
 3. **Blueprint Scaffolding**: Running `/aapp-digest Onboarding` drafts a blueprint whose Target Files are strictly confined to `.agents/CODEMAP.md`, `ARCHITECTURE.md`, and `.agents/PROJECT.MD`.
-4. **Execution & Self-Cleanup**: Running `/aapp-freeze-start <plan>` greenlights the agent to inspect the codebase and replace generic template placeholders with real project context.
+4. **Execution & Self-Cleanup**: Running `aapp plan freeze-start <plan>` (or `/aapp-freeze` then `/aapp-start`) greenlights the agent to inspect the codebase and replace generic template placeholders with real project context.
 5. **Archival**: Running `/aapp-done <plan>` archives the completed plan to `.plans/done/000-archive-ledger.md`.
 
 ---

@@ -15,7 +15,7 @@ Every issue step goes to the provider with the **whole issue**. The provider dec
 | Event | Sent by | `data` | The plugin answers | When the plugin fails |
 | :--- | :--- | :--- | :--- | :--- |
 | `issue.log` | `aapp issue log`, `aapp issue hotfix`; before the row is written | The issue **without `id`**, with `description` when a note was given | `id`: the issue's id, the tracker's own key or number (`PROJ-101`, `101`). `ok` without `id` is refused. `declined`: the kit numbers the issue from its counter | The command refuses; nothing is logged and nothing is numbered here |
-| `issue.refine` | `aapp refine issues` for each row it changed; a note added (`note <num> "<text>"`); a status change by `aapp draft … issue` (Planned) and `aapp plan abort` (back to Incubated); after the local write | The issue; `notes`: the notes just added | `handled` | A warning; the change stays made here |
+| `issue.refine` | `aapp issue commit` for each row it changed; `aapp issue branch <num> <name>`; a note added (`note <num> "<text>"`); a status change by `aapp draft … issue` (Planned) and `aapp plan abort` (back to Incubated); after the local write | The issue; `notes`: the notes just added | `handled` | A warning; the change stays made here |
 | `issue.fix` | `aapp issue fix`, once the fix is open | The issue | `description`, and the issue's notes in the list file, when the provider keeps them; `url` | A warning; the fix stays open |
 | `issue.fix-abort` | `aapp issue fix <num> abort`; the issue stays open | The issue | `status`, `message` | A warning |
 | `issue.queue` | `aapp issue queue <num>`: a person queues the issue for work (P-89) | The issue | `status`, `message` | Where the tracker keeps the record: refused, nothing changes. Otherwise a warning |
@@ -41,7 +41,7 @@ A second plugin, `.agents/skills/aapp-issue-branch/`, answers one question: on w
 | :--- | :--- |
 | `ok` with `branch` | Takes that branch and writes it to the row's `Branch` cell (nothing is written for the development branch); the plugin is not asked again for that issue |
 | `declined` | Takes the development branch; nothing is written |
-| `failed`, a timeout, `ok` without `branch`, a branch that exists neither here nor on a remote | Refuses, shows the plugin's `message` and names the way past: `aapp refine issues "<msg>" branch <num> <name>` |
+| `failed`, a timeout, `ok` without `branch`, a branch that exists neither here nor on a remote | Refuses, shows the plugin's `message` and names the way past: `aapp issue branch <num> <name>` |
 
 The plugin gives direction and enforces nothing: a `failed` answer's `message` says where the fix should go or who should make it, and what a branch accepts is enforced where the branch is hosted. A branch a person names (`branch <name>`) is not put to the plugin, and neither is a fix opened with `group <group>`. The views (`aapp status`, `aapp issue list`) never ask. Files that belong to two branches are the plugin's call: one branch, or `failed` naming the owners. Without the plugin installed every fix lands on the development branch. The sample in `examples/plugins/aapp-issue-branch/` maps path prefixes to branches from a list kept beside it.
 
