@@ -52,16 +52,16 @@ Wave 3 member of `P-187`. Verifies and updates the getting-started and CI/hook-i
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Check Against Code & Reference Docs
-- [ ] Task 1.1: Audit `docs/recipes/getting-started/adopt-existing-repo.md` and `solo-developer-workflow.md` against `AAPP::Runner::{Init,Install}`, `AAPP::Adoption`, and `docs/reference/`.
-- [ ] Task 1.2: Audit `docs/recipes/integrations/{github-actions-ci,husky-git-hooks,lefthook-git-hooks}.md` against `AAPP::Runner::{Hooks,HookRun,Test}` and Perl 5.26+ prerequisites.
+- [x] Task 1.1: Audit `docs/recipes/getting-started/adopt-existing-repo.md` and `solo-developer-workflow.md` against `AAPP::Runner::{Init,Install}`, `AAPP::Adoption`, and `docs/reference/`.
+- [x] Task 1.2: Audit `docs/recipes/integrations/{github-actions-ci,husky-git-hooks,lefthook-git-hooks}.md` against `AAPP::Runner::{Hooks,HookRun,Test}` and Perl 5.26+ prerequisites.
 
 ### Phase 2: Update Documentation
-- [ ] Task 2.1: Update `docs/recipes/getting-started/adopt-existing-repo.md` and `solo-developer-workflow.md`.
-- [ ] Task 2.2: Update `docs/recipes/integrations/{github-actions-ci,husky-git-hooks,lefthook-git-hooks}.md`.
+- [x] Task 2.1: Update `docs/recipes/getting-started/adopt-existing-repo.md` and `solo-developer-workflow.md`.
+- [x] Task 2.2: Update `docs/recipes/integrations/{github-actions-ci,husky-git-hooks,lefthook-git-hooks}.md`.
 
 ### Phase 3: Verification
-- [ ] Task 3.1: Verify zero broken relative links, zero machine paths, and zero stale `.sh`/`aapp refine` references.
-- [ ] Task 3.2: Log any out-of-bounds code or `lib/docs/` discrepancies via `aapp issue log`.
+- [x] Task 3.1: Verify zero broken relative links, zero machine paths, and zero stale `.sh`/`aapp refine` references.
+- [x] Task 3.2: Log any out-of-bounds code or `lib/docs/` discrepancies via `aapp issue log`.
 
 ---
 
@@ -86,6 +86,7 @@ Wave 3 member of `P-187`. Verifies and updates the getting-started and CI/hook-i
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Updated `solo-developer-workflow.md`, `adopt-existing-repo.md`, and `github-actions-ci.md`; `core/doc_links` passed (`4/4`).
 * **2026-11-23:** Plan activated into ⚡ In Development via start.
 * **2026-11-23:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-22:** Plan drafted as Wave 3 member of `P-187`.
