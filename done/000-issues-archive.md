@@ -2,6 +2,7 @@
 
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #285 | `Medium` | `BUG` | 2026-11-23 | 2026-11-23 | `67f38799` | [P-209](P209-scratch-in-pickup.md) - Scratch In Pickup |  |
 | #278 | `Medium` | `BUG` | 2026-11-22 | 2026-11-23 | `5a7a0f3c` | [P-207](P207-plans-commit-gate.md) - Plans Commit Gate |  |
 | #277 | `High` | `BUG` | 2026-11-22 | 2026-11-23 | `5a7a0f3c` | [P-207](P207-plans-commit-gate.md) - Plans Commit Gate |  |
 | #271 | `Medium` | `BUG` | 2026-11-22 | 2026-11-22 | `f7c3ac37` | [P-194](P194-restore-clears-start-fields.md) - Restore Clears Start Fields |  |
