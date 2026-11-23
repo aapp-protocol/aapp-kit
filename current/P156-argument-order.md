@@ -68,11 +68,12 @@ Every runner in `lib/AAPP/Runner/` reads its own arguments, each in its own way,
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Question 1 (Commands no member changes):** the commands the group's members do not touch (`status`, `release`, `sync`, `test`, `note`, `ai`, `companion`, …) keep their own parsing after the group (`AAPP::Sync::parse_args`, `AAPP::Tests::parse_args` among them). Options: (a) a later plan moves them to the reader, one implementation in the end; (b) this plan moves them now, a larger first member.
+* [x] **Question 1 (Commands no member changes):** they keep their own parsing after the group (`AAPP::Sync::parse_args`, `AAPP::Tests::parse_args` among them); a later plan moves them to the reader. Decided 2026-11-23.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-23:** Q1: the commands no member changes move to the reader in a later plan.
 * **2026-11-23:** Cut down for group P-204: the shared argument reader only, first in the group; the command changes went to P-210 (issue lane), P-211 (commit), P-212 (pause), P-213 (pickup), P-214 (plan and review arguments, subjects).
 * **2026-11-22:** File renamed from P156-cli-grammar-standardization.md to P156-argument-order.md.
 * **2026-11-19:** Aligned with P-153: group joining (`plan join`/`leave`, `draft … group`, `restore … group`) leaves `aapp plan`; `GroupDoc.pm` is `lib/AAPP/Doc/Group.pm`.
