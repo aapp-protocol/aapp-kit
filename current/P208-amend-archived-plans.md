@@ -26,18 +26,18 @@ A plan in `done/` or `release/*/plans/` is finished: nothing reopens it. When it
 ### 2.1 Command line
 In the help notation of P-204 §2:
 ```text
-aapp amend archived <pid> file <path> [ file <path> ]... "<why>"
+aapp amend archived <pid> file <path> [ file <path> ]... "<reason>"
 ```
-Then P-205's actions on the archived plan, by C number: `approve <pid> <n>`, `refuse <pid> <n> "<reason>"`, `withdraw <pid> <n> "<why>"`, `status <pid>`; and the amendment commit in the correction's mini plan (`aapp commit "<msg>" amendment <n>` at this plan's turn; P-211 later moves the message last, hints included). A C number is `1`, `C1` or `c1`, as P-205 takes `73`, `R73` or `r73`; on an archived plan a number always means its C line. The form is read by P-205's `AAPP::Doc::Plan::ledger_number` with series `C` (`my @correction_numbers = AAPP::Doc::Plan::ledger_number($arg, 'C')`), one implementation for both series (P-156 §2.1). The `archived` action is built on P-156 (P-204 §2): its spec in `Amend.pm`'s, `args_read`, and its result (`data`: the archived plan, the C number, its files and state); `approve`, `refuse`, `withdraw` and `status` already read through it (P-205) and return the C line in their results. Run from a plan in development's own checkout (that plan is the requester, `AAPP::Plan::owner_check`) or ad hoc from the main checkout (requester `—`).
+Then P-205's actions on the archived plan, by C number: `approve <pid> <n>`, `refuse <pid> <n> "<reason>"`, `withdraw <pid> <n> "<reason>"`, `status <pid>`; and the amendment commit in the correction's mini plan (`aapp commit "<msg>" amendment <n>` at this plan's turn; P-211 later moves the message last, hints included). A C number is `1`, `C1` or `c1`, as P-205 takes `73`, `R73` or `r73`; on an archived plan a number always means its C line. The form is read by P-205's `AAPP::Doc::Plan::ledger_number` with series `C` (`my @correction_numbers = AAPP::Doc::Plan::ledger_number($arg, 'C')`), one implementation for both series (P-156 §2.1). The `archived` action is built on P-156 (P-204 §2): its spec in `Amend.pm`'s, `args_read`, and its result (`data`: the archived plan, the C number, its files and state); `approve`, `refuse`, `withdraw` and `status` already read through it (P-205) and return the C line in their results. Run from a plan in development's own checkout (that plan is the requester, `AAPP::Plan::owner_check`) or ad hoc from the main checkout (requester `—`).
 
 ### 2.2 The correction line, `C<n>`, the one record
 - `<pid>` is found by `AAPP::Plan::archived_file` (P-205): `done/`, then `release/*/plans/`; a file-name lookup, no archive scan. A plan in `current/` is refused, naming `aapp amend request`; an unknown id is refused.
 - Corrections are their own series in the archived plan's `### Amendments`, beside the R lines (group numbers, kept as history), the `D<k>` and `DEV-<n>` lines: `ledger_next($file, 'C')` counts the C lines of that one file, under the lock `amend/<pid>`.
 - The line, written in the archived file and changed there only; it is the whole record (no landing line, no Target Files line):
   ```
-  - **C1** 2026-11-23 · P-210 · files 3 · `lib/AAPP/Paths.pm`, `t/core/paths.t`, `ARCHITECTURE.md` · <why> — requested
+  - **C1** 2026-11-23 · P-210 · files 3 · `lib/AAPP/Paths.pm`, `t/core/paths.t`, `ARCHITECTURE.md` · <reason> — requested
   ```
-  The fields: date · requester (`P-<n>` or `—`) · `files <N>` · exactly N backticked paths, `, `-separated · the why; the state after the last ` — `: `requested`, `approved`, `committed`, `landed `<sha>``, `refused · <reason>`, `withdrawn · <why>`. A count that does not match the paths fails the parse: the line is reported, never misread.
+  The fields: date · requester (`P-<n>` or `—`) · `files <N>` · exactly N backticked paths, `, `-separated · the reason; the state after the last ` — `: `requested`, `approved`, `committed`, `landed `<sha>``, `refused · <reason>`, `withdrawn · <reason>`. A count that does not match the paths fails the parse: the line is reported, never misread.
 - `AAPP::Doc::Plan::correction_parse` / `correction_render` are the one parser and renderer; R lines and their readers are untouched (a request stays one file, P-205).
 
 ### 2.3 The live pointer: the Plans Queue
@@ -66,10 +66,10 @@ The kit writes into a plan file in `done/` or `release/*/plans/` in two places: 
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
-- [ ] `t/core/doc_plan.t::test_correction_line_round_trip` -> a line with `files 3` and three paths parses and renders back byte-identical: date, requester, count, paths, why, state
+- [ ] `t/core/doc_plan.t::test_correction_line_round_trip` -> a line with `files 3` and three paths parses and renders back byte-identical: date, requester, count, paths, reason, state
 - [ ] `t/core/doc_plan.t::test_correction_count_mismatch_fails` -> `files 3` with two or four paths does not parse
-- [ ] `t/core/doc_plan.t::test_correction_states` -> `requested`, `approved`, `committed`, `landed `<sha>``, `refused · <reason>`, `withdrawn · <why>` parse
-- [ ] `t/core/doc_plan.t::test_correction_backticks_in_why` -> a backtick in the why leaves the paths unchanged
+- [ ] `t/core/doc_plan.t::test_correction_states` -> `requested`, `approved`, `committed`, `landed `<sha>``, `refused · <reason>`, `withdrawn · <reason>` parse
+- [ ] `t/core/doc_plan.t::test_correction_backticks_in_reason` -> a backtick in the reason leaves the paths unchanged
 - [ ] `t/core/doc_plan.t::test_line_kinds_round_trip` -> gains a C line; the R line beside it parses as before
 - [ ] `t/core/miniplan.t::test_amendment_mini_plan_c_key` -> `amendment('P-152', 'C1')` names `amend-P152-C1`, its hint `aapp commit "<msg>" amendment 1`; `of_name` reads it back
 - [ ] `t/verb/amend.t::test_archived_writes_c_line_and_queue_line` -> one commit `amend(archived): P-152 C1` writes the C line in the `done/` file and the line in `## 🔧 Corrections`
@@ -77,14 +77,14 @@ The kit writes into a plan file in `done/` or `release/*/plans/` in two places: 
 - [ ] `t/verb/amend.t::test_archived_finds_released_plan` -> a plan in `release/*/plans/` is found and written there
 - [ ] `t/verb/amend.t::test_archived_refuses_current_plan` -> a plan in `current/`: exit 1, names `aapp amend request`
 - [ ] `t/verb/amend.t::test_archived_refuses_unknown_id` -> an unknown id: exit 1, nothing written
-- [ ] `t/verb/amend.t::test_archived_needs_file_and_why_last` -> no `file`, no why, or the why before `file`: refused, nothing written
+- [ ] `t/verb/amend.t::test_archived_needs_file_and_reason_last` -> no `file`, no reason, or the reason before `file`: refused, nothing written
 - [ ] `t/verb/amend.t::test_archived_requester_dev_plan_or_ad_hoc` -> from P-210's worktree the requester is `P-210`; from the main checkout `—`
 - [ ] `t/verb/amend.t::test_archived_adds_queue_section_when_missing` -> a queue without `## 🔧 Corrections` gets it at the end
-- [ ] `t/verb/amend.t::test_archived_event_payload` -> `post-amend` carries event `archived`, `plan_id`, the C number, `files`, `by`, `why`
+- [ ] `t/verb/amend.t::test_archived_event_payload` -> `post-amend` carries event `archived`, `plan_id`, the C number, `files`, `by`, `reason`
 - [ ] `t/verb/amend.t::test_approve_correction_opens_mini_plan` -> the C line becomes `approved`; `amend-P152-C1` opens from the development branch, the paths its Target Files
 - [ ] `t/verb/amend.t::test_approve_number_forms` -> `1`, `C1` and `c1` approve the same correction
 - [ ] `t/verb/amend.t::test_refuse_correction` -> the C line becomes `refused · <reason>`, the queue line goes, no mini plan is opened
-- [ ] `t/verb/amend.t::test_withdraw_correction_drops_mini_plan` -> after approval: `withdrawn · <why>`, the queue line, mini plan and worktree go
+- [ ] `t/verb/amend.t::test_withdraw_correction_drops_mini_plan` -> after approval: `withdrawn · <reason>`, the queue line, mini plan and worktree go
 - [ ] `t/verb/amend.t::test_correction_subjects` -> `amend(approve|refuse|withdraw): P-152 C1`
 - [ ] `t/verb/amend.t::test_amend_status_archived_plan` -> `amend status P-152` lists its C lines and states
 - [ ] `t/verb/commit.t::test_correction_commit_lands_on_dev_branch` -> `amendment 1` in the mini plan lands on the development branch; the C line becomes `landed `<sha>``, the queue line and mini plan go; no other line is added to the archived plan
@@ -101,11 +101,11 @@ Checked unchanged: `t/core/miniplan.t::test_names_per_kind` (the R key still nam
 Order: step 4 of P-204, beside P-206; it starts once #286 is fixed.
 
 ### Phase 1: The record and the pointer
-- [ ] Task 1.1: `correction_parse` / `correction_render` in `AAPP::Doc::Plan`; `ledger_next(..., 'C')`; `AAPP::State` reads an archived plan's C lines (§2.2); the C number forms `1`, `C1`, `c1`. Tests: `t/core/doc_plan.t::test_correction_line_round_trip`, `t/core/doc_plan.t::test_correction_count_mismatch_fails`, `t/core/doc_plan.t::test_correction_states`, `t/core/doc_plan.t::test_correction_backticks_in_why`, `t/core/doc_plan.t::test_line_kinds_round_trip`.
+- [ ] Task 1.1: `correction_parse` / `correction_render` in `AAPP::Doc::Plan`; `ledger_next(..., 'C')`; `AAPP::State` reads an archived plan's C lines (§2.2); the C number forms `1`, `C1`, `c1`. Tests: `t/core/doc_plan.t::test_correction_line_round_trip`, `t/core/doc_plan.t::test_correction_count_mismatch_fails`, `t/core/doc_plan.t::test_correction_states`, `t/core/doc_plan.t::test_correction_backticks_in_reason`, `t/core/doc_plan.t::test_line_kinds_round_trip`.
 - [ ] Task 1.2: The queue's `## 🔧 Corrections` section kept apart from `## 📋 Queued`. Tests: `t/verb/plan/queue.t::test_queue_ignores_corrections_section`, `t/verb/amend.t::test_archived_adds_queue_section_when_missing`.
 
 ### Phase 2: The commands, one task each
-- [ ] Task 2.1: `aapp amend archived` (§2.1): spec, `args_read`, result; requester, refusals, the C line and the queue line in one commit `amend(archived): P-<n> C<k>`, `post-amend` with event `archived`. Tests: `t/verb/amend.t::test_archived_writes_c_line_and_queue_line`, `t/verb/amend.t::test_archived_numbers_from_its_file`, `t/verb/amend.t::test_archived_finds_released_plan`, `t/verb/amend.t::test_archived_refuses_current_plan`, `t/verb/amend.t::test_archived_refuses_unknown_id`, `t/verb/amend.t::test_archived_needs_file_and_why_last`, `t/verb/amend.t::test_archived_requester_dev_plan_or_ad_hoc`, `t/verb/amend.t::test_archived_event_payload`.
+- [ ] Task 2.1: `aapp amend archived` (§2.1): spec, `args_read`, result; requester, refusals, the C line and the queue line in one commit `amend(archived): P-<n> C<k>`, `post-amend` with event `archived`. Tests: `t/verb/amend.t::test_archived_writes_c_line_and_queue_line`, `t/verb/amend.t::test_archived_numbers_from_its_file`, `t/verb/amend.t::test_archived_finds_released_plan`, `t/verb/amend.t::test_archived_refuses_current_plan`, `t/verb/amend.t::test_archived_refuses_unknown_id`, `t/verb/amend.t::test_archived_needs_file_and_reason_last`, `t/verb/amend.t::test_archived_requester_dev_plan_or_ad_hoc`, `t/verb/amend.t::test_archived_event_payload`.
 - [ ] Task 2.2: `aapp amend approve` on a C number: the mini plan from the development branch (§2.4). Tests: `t/verb/amend.t::test_approve_correction_opens_mini_plan`, `t/verb/amend.t::test_approve_number_forms`, `t/core/miniplan.t::test_amendment_mini_plan_c_key`.
 - [ ] Task 2.3: `aapp amend refuse` on a C number. Test: `t/verb/amend.t::test_refuse_correction`.
 - [ ] Task 2.4: `aapp amend withdraw` on a C number. Test: `t/verb/amend.t::test_withdraw_correction_drops_mini_plan`.
@@ -179,6 +179,7 @@ Order: step 4 of P-204, beside P-206; it starts once #286 is fixed.
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-24:** `reason` replaces `why`: the placeholders, the C line's field and state, the payload field, two test names.
 * **2026-11-24:** §2.1: P-205's `AAPP::Doc::Plan::ledger_number`, series `C`, reads the C forms.
 * **2026-11-24:** Aligned with P-204 §2: `amend archived` built on P-156's reader and result, the help notation; one task per command with its tests; `status`'s `corrections` in its result; the queue seed goes to the final member.
 * **2026-11-23:** The user documentation its change touches is this plan's own work: the pages join the Target Files, with a task (P-204 §2).
