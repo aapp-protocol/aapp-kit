@@ -123,6 +123,9 @@ Per RFC decisions `D1`–`D6`, this plan aligns the entire blocking mechanism ar
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `.githooks/*` -> Self-protected; refreshed via `aapp init` after landing.
 
+### Amendments
+- **R1** 2026-11-24 · P-216 · `t/actions/E1.pm` · add freeze and conflict-free blocked-plan snapshot checks — pending
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
