@@ -27,14 +27,14 @@ Amendments are made today through `aapp plan amend`, in two scopes: `aapp plan a
 ### 2.1 Command line
 The grammar, the help notation and the texts of P-204 §2: each action declares its spec, reads its arguments through `AAPP::Util::args_read` and returns its result (`{ rc, message, data, notices }`) to the renderer (P-156).
 ```text
-aapp amend request   <pid> file <path> [ land-now ] "<why>"
-aapp amend request   <pid> heading "<heading>" "<why>"
+aapp amend request   <pid> file <path> [ land-now ] "<reason>"
+aapp amend request   <pid> heading "<heading>" "<reason>"
 aapp amend approve   <pid> <n> [ <n> ]... [ land-now ]
 aapp amend refuse    <pid> <n> "<reason>"
-aapp amend withdraw  <pid> <n> "<why>"
+aapp amend withdraw  <pid> <n> "<reason>"
 aapp amend decision  <pid> <n> "<reason>"
 aapp amend decision  <pid> heading "<heading>" "<reason>"    # aapp.amendmentApprovalRequired false
-aapp amend deviation <pid> [ file <path> ] "<why>"
+aapp amend deviation <pid> [ file <path> ] "<reason>"
 aapp amend status    <pid> [ json ]
 ```
 A request number `<n>` is `73`, `R73`, `r73`, a range `73..75`, or `all`, as today. Its form is read by one silent function in the module that parses ledger lines, `AAPP::Doc::Plan::ledger_number($given, $series)`, split out of `_numbered`: series `R` here, `C` for P-208's corrections, one implementation for both. A call site names its intent (`my @request_numbers = AAPP::Doc::Plan::ledger_number($arg, 'R')`), and a spec's target check calls it (`sub { AAPP::Doc::Plan::ledger_number( $_[0], 'R' ) }`, P-156 §2.1); `_numbered` keeps the lookup of the requests the numbers name.
@@ -63,7 +63,7 @@ A request number `<n>` is `73`, `R73`, `r73`, a range `73..75`, or `all`, as tod
 
 ### 2.6 Commit subjects, hook and event
 - Subjects `amend(<action>): <ledger-id> …` (P-204 §2): `amend(request): P-204 R7 from P-205`, `amend(approve): P-204 R7..R9 land-now`, `amend(refuse): P-204 R7`, `amend(withdraw): P-204 R7`, `amend(decision): P-204 D3 (R7)`, `amend(deviation): P-205 DEV-2`. They replace `plan(amend): …`.
-- `post-amend` and the log event: command `amend`, event the action; payload `plan_id` (the plan named), `ledger` (the ledger's plan), `r_num`, `by` (the requester, or the approver), `why`, `file`. `scope`, `subaction`, `target_id` and `owner` leave.
+- `post-amend` and the log event: command `amend`, event the action; payload `plan_id` (the plan named), `ledger` (the ledger's plan), `r_num`, `by` (the requester, or the approver), `reason`, `file`. `scope`, `subaction`, `target_id`, `owner` and `why` leave.
 
 ### 2.7 Module and catalog
 `lib/AAPP/Runner/Amend.pm` is `AAPP::Runner::Plan::Amend` moved, one module; `amend` leaves `AAPP::Runner::Plan`'s words; `lib/verbs.tsv` gains the `amend` row and contract `lib/docs/verbs/amend.md`. The ledger lock stays `amend/<ledger plan>`.
@@ -100,12 +100,12 @@ Order: step 2 of P-204, after P-156, beside the core member; before P-153 (it ta
 - [ ] `t/verb/amend.t::test_requester_is_the_plan_named` -> the request line names the pid as requester and carries no `· for`
 - [ ] `t/verb/amend.t::test_request_from_another_checkout_refused` -> a request outside the requester's own checkout is refused
 - [ ] `t/verb/amend.t::test_for_and_group_tokens_refused` -> `for P-<n>` and the `group` token are unknown words: exit 1, nothing written
-- [ ] `t/verb/amend.t::test_free_text_last` -> the why before `file` is refused
+- [ ] `t/verb/amend.t::test_free_text_last` -> the reason before `file` is refused
 - [ ] `t/verb/amend.t::test_approve_by_member_or_group_id` -> approve through a member id and through the group id act on the same ledger
 - [ ] `t/verb/amend.t::test_status_any_plan_any_status` -> `status` answers for a plan in any status
 - [ ] `t/verb/amend.t::test_number_forms` -> `73`, `R73` and `r73` act on the same request
 - [ ] `t/verb/amend.t::test_land_now_branch_from_ledger_plan` -> `land-now` on a group ledger lands on its feature branch; on a lone plan, on its Base's parent
-- [ ] `t/verb/amend.t::test_subjects_and_event` -> subjects `amend(<action>): <ledger-id> …`; `post-amend` and the log event carry `plan_id`, `ledger`, `r_num`, `by`, `why`, `file`, and no `scope`, `subaction`, `target_id` or `owner`
+- [ ] `t/verb/amend.t::test_subjects_and_event` -> subjects `amend(<action>): <ledger-id> …`; `post-amend` and the log event carry `plan_id`, `ledger`, `r_num`, `by`, `reason`, `file`, and no `scope`, `subaction`, `target_id`, `owner` or `why`
 - [ ] `t/verb/commit.t::test_amend_commit_for_itself` -> new call forms
 - [ ] `t/verb/commit.t::test_amend_commit_takes_its_file_once` -> new call forms
 - [ ] `t/verb/commit.t::test_amend_land_now_lands_through_its_mini_plan` -> new call forms
@@ -220,6 +220,7 @@ Each action declares its spec, reads through `args_read` and returns its result 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-24:** `reason` replaces `why`: the texts' placeholders and the `post-amend` payload field.
 * **2026-11-24:** §2.1: the ledger number's form is one function, `AAPP::Doc::Plan::ledger_number($given, $series)`, split out of `_numbered`, for R and C; the specs' target check calls it.
 * **2026-11-24:** Aligned with P-204 §2: `land-now`, the help notation, each action through `args_read` and the result renderer, one task per action with its tests; `templates/seeds/AGENTS.md` goes to the final member.
 * **2026-11-23:** The user documentation its change touches is this plan's own work: the pages join the Target Files, with a task (P-204 §2).
