@@ -1,4 +1,4 @@
-# 🗺️ Plan P-156: Argument Order
+# 🗺️ Plan P-156: Command Reader And Result
 * **Created:** 2026-11-12 | **Last Refined:** 2026-11-24
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-156
@@ -182,6 +182,7 @@ P-156 moves no command of its own: each member moves its commands to these found
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-24:** File renamed from P156-argument-order.md to P156-command-reader-and-result.md.
 * **2026-11-24:** The foundations of P-204: the reader refuses any unknown argument and prints nothing; the trailing flags; one result and one renderer; `snake_word` and the issue-field constants; the second path; #200 and #280. Q1 reversed: every command moves inside the group.
 * **2026-11-24:** Design review refinements: dropped `lib/AAPP/Tests.pm` (already in `%LIBRARIES`), specified `args_read` return/error contract and multi-word token matching, and added §3 test inventory.
 * **2026-11-23:** The user documentation its change touches is this plan's own work: the pages join the Target Files, with a task (P-204 §2).
