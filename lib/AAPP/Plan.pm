@@ -2568,12 +2568,11 @@ sub group_stamp
     return AAPP::GroupDocs::group_docs_stamp( $gf, '.agents/CODEMAP.md', -f $map ? $map : File::Spec->devnull ) == RETURN_OK ? RETURN_OK : RETURN_FAIL;
 }
 
-# Usage     : my $rc = group_done_prepare($group_file, 'P-9')
-# Purpose   : Before a group's `done`: members archived, the feature branch checked out nowhere else, the
-#             sections applying (dry runs); other buffers holding the group released, the parent merged
-#             in, the feature branch in .workspace/P<n> recorded as the group's Worktree and bound there.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line, the branches unchanged.
-sub group_done_prepare
+# Usage     : my $rc = group_done_check($group_file, 'P-9')
+# Purpose   : Read-only checks before a group's `done`: members archived, branches valid, feature
+#             branch not checked out elsewhere, existing worktree clean on it, and sections applying.
+# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line, nothing changed.
+sub group_done_check
 {
     my ( $gf, $gid ) = @_;
     require AAPP::GroupDocs;
@@ -2589,15 +2588,25 @@ sub group_done_prepare
         AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Group $gid: feature branch '$fb' or parent '" . ( $parent // '?' ) . "' not found." );
         return RETURN_FAIL;
     }
-    my $prim   = AAPP::Paths::resolve()->{primary_root};
-    my $wt_rel = '.workspace/P' . ( $gid =~ s/^P-//r );
-    my $wt     = "$prim/$wt_rel";
+    my $prim      = AAPP::Paths::resolve()->{primary_root};
+    my $wt_rel    = '.workspace/P' . ( $gid =~ s/^P-//r );
+    my $wt        = "$prim/$wt_rel";
     my @worktrees = _worktrees();
     my ($elsewhere) = grep { $_->{branch} eq $fb && $_->{path} ne $wt } @worktrees;
     if ( defined $elsewhere ) {
         AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Group $gid: '$fb' is checked out in " . _worktree_name( $elsewhere->{path} )
                 . "; switch it to another branch there ('git -C $elsewhere->{path} switch $parent'), then run 'aapp plan done $gid' again." );
         return RETURN_FAIL;
+    }
+    if ( -d $wt ) {
+        if ( ( AAPP::Paths::branch_of($wt) // '' ) ne $fb ) {
+            AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] $wt_rel exists and is not on '$fb'." );
+            return RETURN_FAIL;
+        }
+        if ( ( AAPP::Git::Index::has_changes( { dir => $wt } ) )[1] ) {
+            AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] The plan's worktree $wt_rel has uncommitted changes; commit or discard them first." );
+            return RETURN_FAIL;
+        }
     }
     my $tmp = File::Temp::tempdir( 'aapp-group-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
     my ( undef, $blobs ) = AAPP::Git::History::show_many( ["$pref:ARCHITECTURE.md"] );
@@ -2611,50 +2620,131 @@ sub group_done_prepare
     my $arch_rc = AAPP::GroupDocs::group_docs_check( $gf, 'ARCHITECTURE.md', "$tmp/arch" );
     my $map_rc  = $arch_rc == RETURN_OK ? AAPP::GroupDocs::group_docs_check( $gf, '.agents/CODEMAP.md', "$tmp/map" ) : RETURN_FAIL;
     File::Path::remove_tree($tmp);
-    if ( $arch_rc != RETURN_OK || $map_rc != RETURN_OK ) {
-        return RETURN_FAIL;
+    return $arch_rc == RETURN_OK && $map_rc == RETURN_OK ? RETURN_OK : RETURN_FAIL;
+}
+
+sub _snap_buffer
+{
+    my ($buf) = @_;
+    return undef if !defined $buf;
+    my $val  = buffer_value($buf);
+    my $prev = -f "$buf.prev" ? AAPP::Util::slurp("$buf.prev") : undef;
+    return { buf => $buf, val => $val, prev => $prev };
+}
+
+sub _restore_buffer
+{
+    my ($snap) = @_;
+    return if !defined $snap;
+    my $buf = $snap->{buf};
+    if ( $snap->{val} ne '' ) {
+        _write_raw( $buf, "$snap->{val}\n" );
+    } else {
+        unlink($buf);
     }
-    foreach my $entry (@worktrees) {
+    if ( defined $snap->{prev} ) {
+        _write_raw( "$buf.prev", $snap->{prev} );
+    } else {
+        unlink("$buf.prev");
+    }
+    return;
+}
+
+# Usage     : my ($rc, $prep) = group_done_prepare($group_file, 'P-9')
+# Purpose   : Releases other buffers holding the group, ensures .workspace/P<n>, merges the parent
+#             in, and writes Worktree and the worktree's buffer. Captures state for rollback.
+# Returns   : (RETURN_OK, \%prep); (RETURN_FAIL, \%prep) after an [ ERROR ] line.
+sub group_done_prepare
+{
+    my ( $gf, $gid ) = @_;
+    my $fb     = AAPP::State::plan_field( $gf, 'Feature Branch' ) // '';
+    my $parent = AAPP::State::integrate_target($gf);
+    my $pref   = defined $parent ? AAPP::State::branch_ref($parent) : undef;
+    my $prim   = AAPP::Paths::resolve()->{primary_root};
+    my $wt_rel = '.workspace/P' . ( $gid =~ s/^P-//r );
+    my $wt     = "$prim/$wt_rel";
+    my %prep   = (
+        wt            => $wt,
+        fb            => $fb,
+        created_wt    => 0,
+        pre_merge_sha => undef,
+        prev_worktree => AAPP::State::plan_field( $gf, 'Worktree' ) // '',
+        released      => [],
+        wt_buf        => undef,
+    );
+    foreach my $entry ( _worktrees() ) {
         if ( $entry->{path} eq $wt || $entry->{kind} eq 'kit' ) {
             next;
         }
         my $buf = buffer_of( $entry->{path} );
         if ( buffer_holds( buffer_value($buf), $gid ) ) {
+            my $snap = _snap_buffer($buf);
             if ( release_buffer($buf) != RETURN_OK ) {
                 AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Group $gid: could not release the active-plan buffer of " . _worktree_name( $entry->{path} ) . ": $!" );
-                return RETURN_FAIL;
+                return ( RETURN_FAIL, \%prep );
             }
+            push @{ $prep{released} }, $snap;
             AAPP::Logger::print_msg( 'NOTICE', "🧹 [Done] Released group $gid from the active-plan buffer of " . _worktree_name( $entry->{path} ) . '.' );
         }
     }
-    if ( -d $wt ) {
-        if ( ( AAPP::Paths::branch_of($wt) // '' ) ne $fb ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] $wt_rel exists and is not on '$fb'." );
-            return RETURN_FAIL;
-        }
-    } else {
+    if ( !-d $wt ) {
         if ( ( AAPP::Git::Worktree::worktree_add( $wt, $fb ) )[0] != RETURN_OK ) {
             AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] git worktree add failed for '$wt_rel': " . AAPP::Git::last_error() );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, \%prep );
         }
+        $prep{created_wt} = 1;
         if ( link_kit( $wt, 'Done Refusal', $fb ) != RETURN_OK ) {
-            drop_worktree($wt);
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, \%prep );
         }
     }
+    $prep{pre_merge_sha} = full_sha("refs/heads/$fb");
     if ( !( AAPP::Git::History::is_ancestor( $pref, $fb ) )[1] ) {
         if ( _merge_in( $wt, $pref ) != RETURN_OK ) {
-            drop_worktree($wt);
             AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] '$parent' does not merge cleanly into '$fb'; resolve it on the feature branch (a group-caused fix), then run 'aapp plan done $gid' again." );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, \%prep );
         }
         AAPP::Logger::print_msg( 'NOTICE', "🔀 [Done] Merged '$parent' into '$fb'." );
     }
     if ( write_plan_field( $gf, 'Worktree', "$wt_rel ($fb)", 'Feature Branch' ) != RETURN_OK ) {
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, \%prep );
     }
     my $buf = buffer_of($wt);
-    return defined $buf ? write_active_buffer( $gid, $buf ) : RETURN_FAIL;
+    $prep{wt_buf} = _snap_buffer($buf) if !$prep{created_wt};
+    my $rc = defined $buf ? write_active_buffer( $gid, $buf ) : RETURN_FAIL;
+    return ( $rc, \%prep );
+}
+
+# Usage     : group_done_rollback($group_file, 'P-9', \%prep)
+# Purpose   : Undoes group_done_prepare's branch merge, worktree, Worktree field, and released buffers
+#             when a pre-done gate or post-merge check refuses before archiving.
+# Returns   : 1.
+sub group_done_rollback
+{
+    my ( $gf, $gid, $prep ) = @_;
+    return 1 if !$prep;
+    my ( $wt, $fb ) = @{$prep}{qw(wt fb)};
+    if ( defined $prep->{pre_merge_sha} && $prep->{pre_merge_sha} ne '' ) {
+        my $cur = full_sha("refs/heads/$fb") // '';
+        if ( $cur ne $prep->{pre_merge_sha} ) {
+            if ( !$prep->{created_wt} && -d $wt ) {
+                AAPP::Git::run_git( { dir => $wt }, 'reset', '--hard', $prep->{pre_merge_sha} );
+            } else {
+                drop_worktree($wt) if $prep->{created_wt} && -d $wt;
+                AAPP::Git::run_git( {}, 'branch', '-f', $fb, $prep->{pre_merge_sha} );
+            }
+        }
+    }
+    if ( $prep->{created_wt} && -d $wt ) {
+        drop_worktree($wt);
+    } elsif ( defined $prep->{wt_buf} ) {
+        _restore_buffer( $prep->{wt_buf} );
+    }
+    if ( -f $gf && ( AAPP::State::plan_field( $gf, 'Worktree' ) // '' ) ne ( $prep->{prev_worktree} // '' ) ) {
+        write_plan_field( $gf, 'Worktree', $prep->{prev_worktree} // '' );
+    }
+    _restore_buffer($_) for @{ $prep->{released} // [] };
+    AAPP::State::forget($gf);
+    return 1;
 }
 
 # Usage     : _write_raw($file, $text)
@@ -2897,7 +2987,12 @@ sub ig_hook_registered
 sub ig_preflight
 {
     my ( $pf, $pid, $ig ) = @_;
+    my $is_group = AAPP::State::is_group_plan($pf);
     my ( $wt, $br ) = worktree_abs($pf);
+    if ( $is_group && !defined $br ) {
+        $br = AAPP::State::plan_field( $pf, 'Feature Branch' );
+        $wt = AAPP::Paths::resolve()->{primary_root} . '/.workspace/P' . ( $pid =~ s/^P-//r );
+    }
     @{$ig}{qw(wt plan_br already auto_rebased)} = ( $wt, $br, 0, 0 );
     if ( !_ref_exists("refs/heads/$br") ) {
         AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Plan branch '$br' not found; integrate it by hand or archive with 'no-integrate'." );
@@ -2944,7 +3039,7 @@ sub ig_preflight
     if ( _is_ancestor( $br, $t ) || ( AAPP::Git::History::same_tree( $t, $br ) )[1] ) {
         # Integrated already (a retry after a refused cleanup): nothing to merge.
         $ig->{already} = 1;
-    } elsif ( !_is_ancestor( $t, $br ) ) {
+    } elsif ( !$is_group && !_is_ancestor( $t, $br ) ) {
         if ( ( AAPP::Config::get('aapp.autoRebase') // 'false' ) ne 'true' || !-d $wt ) {
             AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] '$br' does not contain '$t'; rebase it first: aapp plan rebase $pid" );
             return ig_release( $ig, RETURN_FAIL );

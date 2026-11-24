@@ -63,10 +63,9 @@ sub run
             AAPP::Logger::print_msg( 'ERROR', "   $_" ) foreach @open;
             return RETURN_FAIL;
         }
-        if ( AAPP::Plan::group_done_prepare( $pf, $d{pid} ) != RETURN_OK ) {
+        if ( AAPP::Plan::group_done_check( $pf, $d{pid} ) != RETURN_OK ) {
             return RETURN_FAIL;
         }
-        AAPP::State::forget($pf);
     }
     @d{qw(wt wt_br wt_rel)} = AAPP::Plan::worktree_abs($pf);
     if ( defined $d{wt} && -d $d{wt} && ( AAPP::Git::Index::has_changes( { dir => $d{wt} } ) )[1] ) {
@@ -81,7 +80,7 @@ sub run
         return RETURN_FAIL;
     }
     if ( $d{group} ) {
-        # A group always fast-forwards its parent: its merge already happened.
+        # A group always fast-forwards its parent: its merge happens in group_done_prepare.
         @{$ig}{qw(do mode)} = ( 1, 'ff' );
     }
     if ( $ig->{do} ) {
@@ -93,7 +92,22 @@ sub run
             read_commits( \%d );
         }
     }
+    my $prep;
+    if ( $d{group} ) {
+        my $prep_rc;
+        ( $prep_rc, $prep ) = AAPP::Plan::group_done_prepare( $pf, $d{pid} );
+        if ( $prep_rc != RETURN_OK ) {
+            AAPP::Plan::group_done_rollback( $pf, $d{pid}, $prep );
+            return AAPP::Plan::ig_release( $ig, RETURN_FAIL );
+        }
+        AAPP::State::forget($pf);
+        @d{qw(wt wt_br wt_rel)} = AAPP::Plan::worktree_abs($pf);
+        read_commits( \%d );
+    }
     my $result = archive( \%d );
+    if ( $result != RETURN_OK && $d{group} && -f $pf ) {
+        AAPP::Plan::group_done_rollback( $pf, $d{pid}, $prep );
+    }
     return AAPP::Plan::ig_release( $ig, $result );
 }
 
@@ -190,7 +204,11 @@ sub read_commits
     $d->{commits} = \@shas;
     $d->{sha}     = @shas ? $shas[-1] : ( AAPP::Git::Refs::short( 'HEAD', { len => 7 } ) )[1] || '0000000';
     if ( $d->{group} ) {
-        my ( undef, $tip ) = AAPP::Git::Refs::short( 'HEAD', { len => 7, dir => $d->{wt} } );
+        my $has_wt = defined $d->{wt} && -d $d->{wt};
+        my $ref    = $has_wt ? 'HEAD' : ( AAPP::State::plan_field( $d->{pf}, 'Feature Branch' ) // 'HEAD' );
+        my %opt    = ( len => 7 );
+        $opt{dir}  = $d->{wt} if $has_wt;
+        my ( undef, $tip ) = AAPP::Git::Refs::short( $ref, \%opt );
         $d->{sha}     = $tip;
         $d->{commits} = [$tip];
     }

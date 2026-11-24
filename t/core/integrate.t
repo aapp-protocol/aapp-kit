@@ -34,6 +34,7 @@ our $MODULE   = 'module/auth';
 our %TIMEOUT = map { ( $_ => 240 ) } qw(test_ff_keeps_microcommits_and_deletes_branch test_group_done_gates_merges_and_writes_docs
     test_group_done_commits_nothing_before_every_check_passed test_group_done_conflict_refuses_unchanged
     test_group_done_refuses_open_member test_group_done_refuses_feature_branch_checked_out test_group_done_releases_buffer_and_writes_utf8
+    test_group_done_checks_before_merge test_group_done_veto_rolls_back_parent_merge
     test_auto_rebase_setting_refuses_or_rebases test_auto_rebase_conflict_aborts_cleanly
     test_concurrent_integrations_different_parents_proceed test_parent_lock_contended_wait_and_integration
     test_archive_failure_rolls_back_cas_and_preserves_active_buffer test_hook_strategy_refuses_without_handler_then_delegates
@@ -963,7 +964,7 @@ act(
 );
 act(
     'A557',
-    ['A556'],
+    ['A561'],
     sub {
         my ($self) = @_;
         set( $self, 'aapp.integrate' => 'ff' );
@@ -1421,6 +1422,93 @@ sub test_group_done_releases_buffer_and_writes_utf8
     $self->true_or_die( index( all($r), 'Wide character' ) < 0, 'no Wide character warning', all($r) );
     $self->true_or_die( index( $f->{arch}, "# Architecture 🧭\n\nPréambule.\n" ) == 0, "the parent's non-ASCII text is kept as it was", $f->{arch} );
     $self->match_or_die( $f->{arch}, qr/^## Seed K 56 Architecture$/m, 'the section is added' );
+    return 1;
+}
+
+act(
+    'A560',
+    ['A556'],
+    sub {
+        my ($self) = @_;
+        set( $self, 'aapp.integrate' => 'ff' );
+        on_branch( $self, $MODULE, 'ahead_check.txt', "1\n", 'parent ahead' );
+        require AAPP::Paths;
+        my $buf = AAPP::Paths::buffer_path( Cwd::getcwd() );
+        AAPP::Tests::write_text( $buf, "$GROUP\n" );
+        my $gf           = pfile($GROUP);
+        my $plans_before = trim( $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out} );
+        AAPP::Tests::plan_change( $gf, sub {
+            my ($doc) = @_;
+            $doc->add_sub( 'Blast Radius', '### 🧪 Required Test Files' );
+            return $doc->sub_append( 'Blast Radius', 'Required Test Files', '- `t/missing.t`' );
+        } );
+        my $fb_before = rev( $self, feature_of($GROUP) );
+        my $r         = done( $self, $GROUP );
+        my %f         = (
+            fb_kept => rev( $self, feature_of($GROUP) ) eq $fb_before ? 1 : 0,
+            wt      => -d wt_of($GROUP) ? 1 : 0,
+            buffer  => -e $buf ? AAPP::Tests::read_text($buf) : '',
+        );
+        $self->ok_cmd( 'git', '-C', '.plans', 'reset', '--hard', $plans_before );
+        unlink($buf);
+        return with_facts( $r, %f );
+    }
+);
+act(
+    'A561',
+    ['A560'],
+    sub {
+        my ($self) = @_;
+        set( $self, 'aapp.integrate' => 'ff' );
+        on_branch( $self, $MODULE, 'ahead_veto.txt', "1\n", 'parent ahead' );
+        require AAPP::Paths;
+        my $buf = AAPP::Paths::buffer_path( Cwd::getcwd() );
+        AAPP::Tests::write_text( $buf, "$GROUP\n" );
+        my $fb_before = rev( $self, feature_of($GROUP) );
+        my $veto      = Cwd::getcwd() . '/.git/gi-veto';
+        AAPP::Tests::write_text( $veto, '' );
+        my $r   = eval { done( $self, $GROUP ) };
+        my $err = $@;
+        unlink($veto);
+        die $err if !$r;
+        my %f = (
+            fb_kept => rev( $self, feature_of($GROUP) ) eq $fb_before ? 1 : 0,
+            wt      => -d wt_of($GROUP) ? 1 : 0,
+            field   => AAPP::State::plan_field( pfile($GROUP), 'Worktree' ) // '',
+            buffer  => -e $buf ? AAPP::Tests::read_text($buf) : '',
+        );
+        unlink($buf);
+        return with_facts( $r, %f );
+    }
+);
+
+sub test_group_done_checks_before_merge
+{
+    my ($self) = @_;
+    repo($self);
+    my $r = $self->action('A560');
+    my $f = $r->{facts};
+    $self->true_or_die( $r->{exit} != 0, 'tdd gate refuses group done', all($r) );
+    $self->eq_or_die( $f->{fb_kept}, 1,          'feature branch is not merged before checks' );
+    $self->eq_or_die( $f->{wt},      0,          'group worktree is not created before checks' );
+    $self->eq_or_die( $f->{buffer},  "$GROUP\n", 'main checkout buffer is not released before checks' );
+    return 1;
+}
+
+sub test_group_done_veto_rolls_back_parent_merge
+{
+    my ($self) = @_;
+    repo($self);
+    my $r = $self->action('A561');
+    my $f = $r->{facts};
+    $self->true_or_die( $r->{exit} != 0, 'pre-done veto refuses group done', all($r) );
+    $self->event_or_die( $r, 'hook', 'dispatch', step => 'pre-done', status => 'veto' );
+    $self->eq_or_die( $f->{fb_kept}, 1,          'feature branch rolled back to pre-merge commit' );
+    $self->eq_or_die( $f->{wt},      0,          'newly created group worktree removed on veto' );
+    $self->eq_or_die( $f->{field},   '',         'Worktree field restored on veto' );
+    $self->eq_or_die( $f->{buffer},  "$GROUP\n", 'released buffer restored on veto' );
+    my $ok = $self->action('A559');
+    $self->eq_or_die( $ok->{facts}{where}, 'done', 'subsequent run archives group', all($ok) );
     return 1;
 }
 
