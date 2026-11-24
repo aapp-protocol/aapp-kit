@@ -2,6 +2,7 @@
 
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #282 | `High` | `BUG` | 2026-11-23 | 2026-11-24 | `9a26a275` | [P-221](P221-group-done-checks-before-merge.md) - Group Done Checks Before Merge |  |
 | #281 | `High` | `BUG` | 2026-11-23 | 2026-11-24 | `55e86037` | allow heading requests from a group checkout and point GroupDocs drift refusals to decision |  |
 | #288 | `High` | `HOOK` | 2026-11-23 | 2026-11-24 | `4810add9` | [P-216](P216-blocked-plan-guard-scope.md) - Blocked Plan Guard Scope |  |
 | #289 | `Medium` | `DOCS` | 2026-11-24 | 2026-11-24 | `37c5a700` | clarify RFC counter-argument and plan-edit gate in rfc-template and aapp-review skill |  |
