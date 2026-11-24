@@ -72,20 +72,20 @@ For a group plan (`$d{group}`):
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
-- [ ] `t/core/integrate.t::test_group_done_checks_before_merge` -> `tdd_gate`, `commits_gate`, and governance refusals happen before releasing buffers, creating `.workspace/P<n>`, or merging the parent into the feature branch
-- [ ] `t/core/integrate.t::test_group_done_veto_rolls_back_parent_merge` -> with parent commits ahead of the feature branch, a `pre-done` veto resets the feature branch to its pre-merge commit, removes a newly created worktree, restores `Worktree` and released buffers, and a subsequent run lands the group
+- [x] `t/core/integrate.t::test_group_done_checks_before_merge` -> `tdd_gate`, `commits_gate`, and governance refusals happen before releasing buffers, creating `.workspace/P<n>`, or merging the parent into the feature branch
+- [x] `t/core/integrate.t::test_group_done_veto_rolls_back_parent_merge` -> with parent commits ahead of the feature branch, a `pre-done` veto resets the feature branch to its pre-merge commit, removes a newly created worktree, restores `Worktree` and released buffers, and a subsequent run lands the group
 
 ### Phase 1: Split check, prepare, and rollback
-- [ ] Task 1.1: Extract `group_done_check`, update `group_done_prepare` to return `($rc, $prep)`, and add `group_done_rollback` in `lib/AAPP/Plan.pm`.
-- [ ] Task 1.2: Allow `commits_gate` and `ig_preflight` to resolve a group's `Feature Branch` before `Worktree` is written.
+- [x] Task 1.1: Extract `group_done_check`, update `group_done_prepare` to return `($rc, $prep)`, and add `group_done_rollback` in `lib/AAPP/Plan.pm`.
+- [x] Task 1.2: Allow `commits_gate` and `ig_preflight` to resolve a group's `Feature Branch` before `Worktree` is written.
 
 ### Phase 2: Reorder `Done::run`
-- [ ] Task 2.1: Reorder `AAPP::Runner::Plan::Done::run` in `lib/AAPP/Runner/Plan/Done.pm` so all read-only checks and `ig_preflight` precede `group_done_prepare`, refresh `%d` for `pre-done`, and invoke `group_done_rollback` when `archive` fails before archiving.
+- [x] Task 2.1: Reorder `AAPP::Runner::Plan::Done::run` in `lib/AAPP/Runner/Plan/Done.pm` so all read-only checks and `ig_preflight` precede `group_done_prepare`, refresh `%d` for `pre-done`, and invoke `group_done_rollback` when `archive` fails before archiving.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Add `test_group_done_checks_before_merge` and `test_group_done_veto_rolls_back_parent_merge` in `t/core/integrate.t` and register them in `lib/docs/core/integrate.md`.
-- [ ] Task 3.2: Run `prove -l t/core/integrate.t t/verb/plan/done.t` and `./aapp test strict quiet`.
-- [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 3.1: Add `test_group_done_checks_before_merge` and `test_group_done_veto_rolls_back_parent_merge` in `t/core/integrate.t` and register them in `lib/docs/core/integrate.md`.
+- [x] Task 3.2: Run `prove -l t/core/integrate.t t/verb/plan/done.t` and `./aapp test strict quiet`.
+- [x] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -113,4 +113,5 @@ For a group plan (`$d{group}`):
 * **2026-11-24:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-24:** Plan initialized from `#282`.
 * **2026-11-24:** Refined §1–§4: run read-only checks before `group_done_prepare` and roll back parent merge, worktree, header, and buffers on `pre-done` veto or post-merge failure.
+* **2026-11-24:** Implemented §3 tasks; `./aapp test strict quiet` passed (79/79 files, 1148/1148 tests).
 
