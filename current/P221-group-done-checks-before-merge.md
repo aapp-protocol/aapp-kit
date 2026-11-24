@@ -5,7 +5,7 @@
 * **Changelog:** Changed: Group Done Checks Before Merge
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -93,6 +93,7 @@ For a group plan (`$d{group}`):
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-24:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-24:** Plan initialized from `#282`.
 * **2026-11-24:** Refined §1–§4: run read-only checks before `group_done_prepare` and roll back parent merge, worktree, header, and buffers on `pre-done` veto or post-merge failure.
 
