@@ -96,7 +96,7 @@ Order: step 8 of P-204, alone and last; the group's `done` follows.
   - `t/core/doc_links.t::test_legend_same_everywhere` -> the legend in `aapp help` and in `CHEATSHEET.md` is the same line
 
 ### Phase 4: The clean-up log
-- [ ] *(tasks added by the members, each with its §2.4 line)*
+*Tasks added by the members land here, each with its §2.4 line.*
 
 ### Phase 5: Verification
 - [ ] Task 5.1: Full suite (`aapp test strict quiet`), on the feature branch with every member landed; log every finding outside the Target Files as an issue (`aapp issue log`).
