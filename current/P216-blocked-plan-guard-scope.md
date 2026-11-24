@@ -125,7 +125,7 @@ Per RFC decisions `D1`–`D6`, this plan aligns the entire blocking mechanism ar
 
 ### Amendments
 - **R1** 2026-11-24 · P-216 · `t/actions/E1.pm` · add freeze and conflict-free blocked-plan snapshot checks — committed
-- **R2** 2026-11-24 · P-216 · `t/actions/E2.pm` · add freeze-start blocked-plan snapshot check — approved (Lorand Veres)
+- **R2** 2026-11-24 · P-216 · `t/actions/E2.pm` · add freeze-start blocked-plan snapshot check — committed
 
 ---
 
