@@ -78,6 +78,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Perl 5.26+ foundation modules (`AAPP::Constants`, `AAPP::Paths`, `AAPP::Config`, `AAPP::Logger`, `AAPP::Runner`) with declared return numbers, signal and crash handling, and an optional log file (`aapp.perlLogFile`) (P-127) (`P-127`)
 
 ### Fixed
+- allow heading requests from a group checkout and point GroupDocs drift refusals to decision (`#281`)
 - clarify RFC counter-argument and plan-edit gate in rfc-template and aapp-review skill (`#289`)
 - allow refining unstarted members of an in-development group from any checkout and align AGENTS.md locked/permitted regions (`#284`)
 - a kit command commits a plan only when every change in it came through the kit; hand and agent edits go in through aapp plan commit alone, past its design lock (`P-207`)

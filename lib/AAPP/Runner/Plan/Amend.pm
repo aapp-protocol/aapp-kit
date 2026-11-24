@@ -236,17 +236,18 @@ sub deviation
 # Requests (group scope, or a plan in no group)
 # ------------------------------------------------------------------------------
 
-# Usage     : my ($id, $file) = _requester($c)
-# Purpose   : Who asks: at group scope the plan this checkout is bound to, a member of the group; at
-#             plan scope the plan itself, from its own checkout.
+# Usage     : my ($id, $file) = _requester($c, $is_heading)
+# Purpose   : Who asks: at group scope the plan this checkout is bound to (a member, or the group
+#             itself for a heading request); at plan scope the plan itself, from its own checkout.
 # Returns   : (id, plan file), or () after an [ ERROR ] line.
 sub _requester
 {
-    my ($c) = @_;
+    my ( $c, $is_heading ) = @_;
     if ( $c->{scope} eq 'plan' ) {
         return AAPP::Plan::owner_check( $c->{pf}, $c->{id} ) == RETURN_OK ? ( $c->{id}, $c->{pf} ) : ();
     }
     my $bound = AAPP::Plan::buffer_value( AAPP::State::active_buffer_file() );
+    return ( $c->{id}, $c->{pf} ) if $is_heading && $bound eq $c->{id};
     if ( $bound eq '' || $bound eq $c->{id} || !grep { $_ eq $bound } AAPP::State::group_members( $c->{pf} ) ) {
         _refuse( "A request comes from the checkout of a member of group $c->{id}, for itself; this checkout is bound to " . ( $bound ne '' ? $bound : 'no plan' ) . '.' );
         return ();
@@ -330,7 +331,7 @@ sub request
     if ( $c->{scope} eq 'plan' && defined $o{for} ) {
         return _refuse("'for' is a group word; a plan in no group owns its own requests.");
     }
-    my ( $requester, $rf ) = _requester($c);
+    my ( $requester, $rf ) = _requester( $c, defined $o{heading} );
     if ( !defined $requester ) {
         return RETURN_FAIL;
     }

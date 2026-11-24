@@ -195,6 +195,13 @@ sub test_amend_decision_stamps_its_section
     my ( undef, $committed ) = AAPP::Git::History::show_many( ['HEAD:current/P10-group.md'], { dir => '.plans' } );
     $self->match_or_die( $committed->{'HEAD:current/P10-group.md'} // '', qr/^<!-- aapp-base: new -->\n````markdown\n## Décision Module 🧩$/m,
         'the committed section carries its base line' );
+    $self->eq_or_die( $self->verb_call( 'active', 'P-10' )->{exit}, 0, 'bind checkout to group P-10' );
+    my $greq = $self->verb_call( 'plan', 'amend', 'group', 'P-10', 'request', 'update shared', 'heading', 'Shared Decisions' );
+    $self->eq_or_die( $greq->{exit}, 0, 'heading request from group checkout succeeds: ' . $greq->{err} );
+    $self->eq_or_die( $self->verb_call( 'plan', 'amend', 'group', 'P-10', 'approve', '2' )->{exit}, 0, 'approve R2' );
+    AAPP::Tests::plan_change( '.plans/current/P10-group.md', sub { return $_[0]->replace_line( 'Original shared decision.', 'Group updated.' ); } );
+    my $gdec = $self->verb_call( 'plan', 'amend', 'group', 'P-10', 'decision', '2', 'sync shared' );
+    $self->eq_or_die( $gdec->{exit}, 0, 'decision D2 from group checkout commits: ' . $gdec->{out} . $gdec->{err} );
     return 1;
 }
 
