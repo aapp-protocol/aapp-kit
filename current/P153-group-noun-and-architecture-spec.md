@@ -184,7 +184,15 @@ Group-specific logic moves out of `AAPP::Runner::Plan::*` into `AAPP::Runner::Gr
 - **Hook payloads:** `post-draft` and the `draft` log event lose `group`, `r_num` and `why` (a draft joins no group). `post-group` for `add` carries `group`, `plan_id`, `position`, `r_num` (empty unless recorded) and `text`.
 - `Draft`, `Start`, `Done`: group plan drafting (bare `group`), feature-branch start (`FreezeStart.pm`'s group branch included), and group done (codemap application, P-205's `return_requests` before archiving, feature-branch merge) move out of `AAPP::Runner::Plan::Draft` / `Start` / `FreezeStart` / `Done` into `Group::*`. `Plan::Abort` and `Plan::Restore` stay on `aapp plan` (`plan abort <group>` and `plan restore` remain plan-lifecycle archival/recovery actions).
 - **Commit subjects name their noun and event** (`<noun>(<event>): <text>`, P-204 §2): `group(draft): scaffold P-<n> <slug>`, `group(start): <gid> on <branch>`, `group(done): archive <gid> to done/`, `group(add): <pid> to <gid>`, `group(remove): <pid> from <gid>`, `group(order): <pid> in <gid>`; they replace `plan(refine): … joins/leaves group` and `plan(start): start group …`. `lib/docs/verbs/group.md` names them.
-- **`aapp start`, `aapp freeze-start` and `aapp done` resolve by kind:** for a group plan (`AAPP::State::is_group_plan` on the resolved file) the short form runs the group command (`aapp start <gid>` → `aapp group start <gid>`, with its `base <branch>`; `aapp freeze-start <gid>` → `aapp plan freeze <gid>`, then `aapp group start <gid>`; `aapp done <gid>` → `aapp group done <gid>`), for any other plan the plan command, so a script calling the short forms keeps working; the resolution sits beside `AAPP::Runner::Plan::short_form`, one place. It is an in-process call of the noun's module (`AAPP::Runner::Group::Start->run`, `AAPP::Runner::Group::Done->run`, the freeze through its own module): no second `aapp` process, no shell; the events, locks and leases are the ones the `aapp group` command takes, once. The noun commands stay distinct: `aapp plan start|freeze-start|done <group>` is refused, naming the `aapp group` command, and `aapp group start|done <pid>` for a plan that is not a group is refused, naming the `aapp plan` command. An unknown id gets the plan command's refusal.
+- **The kind switch:** `aapp plan start`, `aapp plan freeze-start` and `aapp plan done` pass through one switch in `AAPP::Runner::Plan`, in front of their modules:
+  1. the id's form, by `AAPP::Util::plan_number`; a malformed id is refused by the switch;
+  2. the file, by `AAPP::State::resolve_plan_path`; an unknown id is refused by the switch;
+  3. the kind, `AAPP::State::plan_kind($file)`: `group` from the title (the document model's kind, as `is_group_plan` reads it), `mini` from the file name (`AAPP::MiniPlan::is_mini`), else `plan`; no new matching;
+  4. the delegate, in process: `Plan::Start` / `Group::Start`, `Plan::FreezeStart` (freeze, then start's delegate), `Plan::Done` / `Group::Done`; from there every error is the right kind's own;
+  5. a `mini` plan is refused, naming the command that lands it (`aapp issue close <num>`, the amendment commit).
+
+  No runner holds an `if group` any more: the group branches leave `Plan::Start`, `Plan::FreezeStart` and `Plan::Done` for `Group::Start` and `Group::Done`. The steps both `done`s share (the landing mode, the status check, the worktree check, the test and commit gates) are one helper both call. No second `aapp` process, no shell; the events, locks and leases are the ones the delegate takes, once. `aapp group start|done <pid>` for a plan that is not a group stays refused, naming the `aapp plan` command. `aapp plan freeze` needs no switch: one implementation for both kinds.
+- **The short forms are aliases:** `aapp plan <word>` is canonical. `%SHORT_FORMS` and `short_form` leave `AAPP::Runner::Plan`; `lib/aliases.tsv` (P-156) gains `draft`, `tdd`, `freeze`, `start`, `freeze-start`, `done` and `active`, each forwarding to `plan <word>` with its reason (a daily lifecycle verb the skills use). Through the alias, `aapp start <gid>` reaches the switch like `aapp plan start <gid>`. `plan-status` leaves; `aapp plan status` stays.
 - **Noun-level events:** `AAPP::Runner::Group->run` dispatches `pre-group` (gate) and `post-group` (observer) for words without lifecycle events of their own, with `{ command => 'group', event => $word, args => \@rest }`, plus `AAPP::Logger::log_event('group', $word, ...)`. `draft`, `start`, and `done` keep their own lifecycle events.
 
 ### 2.8 Guideline & Agent Protocol Sync
@@ -267,11 +275,15 @@ Both lose their `group` options, so this plan changes their commands and moves t
 - [ ] `t/verb/group.t::test_short_forms_run_in_process` -> `aapp start <gid>` and `aapp done <gid>` start no second `aapp` process: one `start` / `done` event each, no nested dispatch in the log
 - [ ] `t/verb/group.t::test_short_freeze_start_resolves_group` -> `aapp freeze-start <gid>` freezes the group, then runs `group start`
 - [ ] `t/verb/group.t::test_group_start_refuses_plain_plan` -> `aapp group start <pid>` for a plan that is not a group: exit 1, names `aapp plan start <pid>`
-- [ ] `t/verb/plan/freeze-start.t::test_plan_freeze_start_refuses_group_plan` -> `aapp plan freeze-start <group>`: exit 1, names `aapp freeze-start` / `aapp group start`
+- [ ] `t/verb/plan/freeze-start.t::test_plan_freeze_start_switches_group` -> `aapp plan freeze-start <group>` freezes the group, then delegates to `Group::Start`
 - [ ] `t/verb/plan/draft.t::test_post_draft_payload_has_no_group` -> `post-draft` and the `draft` event carry no `group`, `r_num` or `why`
 - [ ] `t/verb/plan/start.t::test_member_start_points_at_group_guide` -> the guide line names `aapp group spec <gid>`
-- [ ] `t/verb/plan/start.t::test_plan_start_refuses_group_plan` -> `aapp plan start <group>`: exit 1, names `aapp group start`
-- [ ] `t/verb/plan/done.t::test_plan_done_refuses_group_plan` -> `aapp plan done <group>`: exit 1, names `aapp group done`
+- [ ] `t/verb/plan/start.t::test_plan_start_switches_group` -> `aapp plan start <group>` delegates to `Group::Start`: same branch, events and commit as `aapp group start`
+- [ ] `t/verb/plan/done.t::test_plan_done_switches_group` -> `aapp plan done <group>` delegates to `Group::Done`: same events and archive as `aapp group done`
+- [ ] `t/verb/plan/start.t::test_switch_refuses_malformed_and_unknown_id` -> a malformed id and an unknown id are refused by the switch, never by a delegate
+- [ ] `t/verb/plan/done.t::test_switch_refuses_mini_plan_naming_its_command` -> `aapp plan done fix-12` is refused naming `aapp issue close 12`
+- [ ] `t/core/doc_group.t::test_plan_kind` -> `plan_kind` gives `group` for a group title, `mini` for a mini plan file name, `plan` otherwise; a direct call on fixture text
+- [ ] `t/verb/plan.t::test_plan_status_short_form_gone` -> `aapp plan-status` is an unknown command; `aapp plan status` runs
 - [ ] `t/verb/plan/done.t::test_short_done_resolves_plan` -> `aapp done <pid>` still runs `plan done` for a plan that is not a group
 - [ ] `t/verb/plan_restore.t::test_restore_comes_back_bare` -> from `test_restore_group_membership`: a restored member has no `Group` field
 - [ ] `t/verb/plan_restore.t::test_restore_has_no_group_token` -> `restore <id> group <gid>` and `group none` are refused
@@ -321,7 +333,8 @@ Each word is built on P-156 (§2.0): its spec, `args_read`, its result.
 ### Phase 3: The `plan` commands this plan changes
 - [ ] Task 3.1: `aapp plan draft`, moved to its spec, `args_read` and its result (§2.9); `group` leaves. Tests: `t/verb/group.t::test_draft_has_no_group_token`, `t/verb/plan/draft.t::test_post_draft_payload_has_no_group`.
 - [ ] Task 3.2: `aapp plan restore`, moved (§2.9); `group` leaves, a restored plan comes back bare (`AAPP::Plan::plan_restore`). Tests: `t/verb/plan_restore.t::test_restore_comes_back_bare`, `t/verb/plan_restore.t::test_restore_has_no_group_token`.
-- [ ] Task 3.3: `aapp start`, `aapp freeze-start` and `aapp done` resolve by kind (§2.7); `plan start|freeze-start|done <group>` refused. Tests: `t/verb/group.t::test_short_done_resolves_group`, `t/verb/group.t::test_short_start_resolves_group`, `t/verb/group.t::test_short_forms_run_in_process`, `t/verb/group.t::test_short_freeze_start_resolves_group`, `t/verb/plan/freeze-start.t::test_plan_freeze_start_refuses_group_plan`, `t/verb/plan/start.t::test_plan_start_refuses_group_plan`, `t/verb/plan/done.t::test_plan_done_refuses_group_plan`, `t/verb/plan/done.t::test_short_done_resolves_plan`.
+- [ ] Task 3.3: The kind switch (§2.7): `AAPP::State::plan_kind`, the switch in `AAPP::Runner::Plan` in front of `start`, `freeze-start` and `done`, the group branches moved out of `Plan::Start`, `Plan::FreezeStart` and `Plan::Done`, `done`'s shared steps one helper. Tests: `t/core/doc_group.t::test_plan_kind`, `t/verb/plan/start.t::test_plan_start_switches_group`, `t/verb/plan/freeze-start.t::test_plan_freeze_start_switches_group`, `t/verb/plan/done.t::test_plan_done_switches_group`, `t/verb/plan/start.t::test_switch_refuses_malformed_and_unknown_id`, `t/verb/plan/done.t::test_switch_refuses_mini_plan_naming_its_command`, `t/verb/plan/done.t::test_short_done_resolves_plan`.
+- [ ] Task 3.3a: The short forms become aliases (§2.7): `%SHORT_FORMS` and `short_form` leave, `lib/aliases.tsv` gains `draft`, `tdd`, `freeze`, `start`, `freeze-start`, `done`, `active`; `plan-status` leaves; the `aapp` entry's two `short_form` calls (the rewrite at `aapp:85`, `known_topic` at `aapp:178`) go through P-156's `canonical_name`, so `aapp draft help` stays a help topic. Tests: `t/verb/group.t::test_short_done_resolves_group`, `t/verb/group.t::test_short_start_resolves_group`, `t/verb/group.t::test_short_forms_run_in_process`, `t/verb/group.t::test_short_freeze_start_resolves_group`, `t/verb/plan.t::test_plan_status_short_form_gone`.
 - [ ] Task 3.4: #220, `aapp plan commit` lets a group plan's `Members & Order` change while frozen or in development (`locked_change` in `lib/AAPP/Runner/Plan/Commit.pm`). Tests: `t/verb/plan/commit.t::test_members_order_commits_while_in_development`, `t/verb/plan/commit.t::test_shared_decisions_still_locked`.
 - [ ] Task 3.5: The member guide names `aapp group spec <gid>`. Tests: `t/verb/plan/start.t::test_member_start_points_at_group_guide`, `t/verb/status.t::test_status_member_rereads_group_guide`.
 
@@ -359,10 +372,13 @@ Each word is built on P-156 (§2.0): its spec, `args_read`, its result.
 - [ ] `NEW FILE` -> `t/verb/group.t` -> Unit and integration tests for `aapp group` commands.
 - [ ] `lib/verbs.tsv` -> Register `group` verb and contract path.
 - [ ] `templates/documents/group-template.md` -> Add `<!-- AAPP-GROUP-SPEC:END -->` delimiter; its comment names the `aapp group` commands.
-- [ ] `aapp` -> Ensure primary CLI dispatcher routes `group` noun cleanly.
+- [ ] `aapp` -> Ensure primary CLI dispatcher routes `group` noun cleanly; the `short_form` calls (`aapp:85`, `known_topic` at `aapp:178`) go through `canonical_name`.
 - [ ] `lib/AAPP/Plan.pm` -> Use `AAPP::Doc::Group` in `group_start`, `group_done`, `members_of`, `set_member`; keep shared group primitives for `Group::*`; `join_*` helpers renamed `member_*`; `plan_restore` without a group.
 - [ ] `lib/AAPP/Hook.pm` -> Register `pre-group` and `post-group` in the event catalog.
-- [ ] `lib/AAPP/Runner/Plan.pm` -> Remove `join`, `leave` from `@WORDS` (moved to `Group`).
+- [ ] `lib/AAPP/Runner/Plan.pm` -> Remove `join`, `leave` from `@WORDS` (moved to `Group`); the kind switch; `%SHORT_FORMS` and `short_form` leave.
+- [ ] `lib/AAPP/State.pm` -> `plan_kind`, from the document model's kind and `AAPP::MiniPlan::is_mini`; nothing else.
+- [ ] `lib/aliases.tsv` -> The short forms' alias lines.
+- [ ] `t/verb/plan.t` -> `plan-status` gone.
 - [ ] `lib/AAPP/Runner/Status.pm` -> A frozen group's next action names `aapp group start <gid>`.
 - [ ] `t/verb/status.t` -> A frozen group's next action names `aapp group start <gid>`.
 - [ ] `t/actions/E4.pm` -> Update `plan join` call to `aapp group add`.
@@ -429,7 +445,6 @@ Each word is built on P-156 (§2.0): its spec, `args_read`, its result.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Write guard remains untouched.
-- [ ] `lib/AAPP/State.pm` -> State claims checking remains untouched.
 - [ ] `lib/AAPP/Runner/Commit.pm` -> Commit engine remains untouched.
 
 ---
@@ -443,6 +458,7 @@ Each word is built on P-156 (§2.0): its spec, `args_read`, its result.
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-24:** §2.7: the kind switch in `AAPP::Runner::Plan` in front of `start`, `freeze-start` and `done` (id form, file, `plan_kind`, delegate; a mini plan refused naming its command); the group branches leave the `plan` runners; `done`'s shared steps one helper; the short forms become aliases, `plan-status` leaves. `State.pm` joins the Target Files for `plan_kind`.
 * **2026-11-24:** Aligned with P-204 §2: every group word built on P-156's reader and result, `json` the trailing flag, the help notation; one task per command with its tests; `plan draft` and `plan restore` move here (§2.9); the shared texts go to the final member; the Phase 5 block that sat inside §2.1's example moved to §3.
 * **2026-11-23:** The user documentation its change touches is this plan's own work: the pages join the Target Files, with a task (P-204 §2).
 * **2026-11-23:** `aapp start` and `aapp freeze-start` resolve by kind as `aapp done` does; five tests and `t/verb/plan/freeze-start.t` added; the resolution calls the group modules in process.
