@@ -1,5 +1,5 @@
 # 🗺️ Plan P-156: Argument Order
-* **Created:** 2026-11-12 | **Last Refined:** 2026-11-23
+* **Created:** 2026-11-12 | **Last Refined:** 2026-11-24
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-156
 * **Changelog:** Changed: one argument reader for every command: action, target, keyword pairs and bare tokens, free text last
@@ -24,10 +24,10 @@ Every runner in `lib/AAPP/Runner/` reads its own arguments, each in its own way,
 ## 2. Technical Blueprint
 
 ### 2.1 `AAPP::Util::args_read($spec, @args)`
-- **The spec**, declared at the top of each runner: the keywords that take a value (`file`, `branch`, `note`, `sev`, …; repeatable or once; required or optional), the bare tokens (`force`, `json`, `land now` as one two-word token, …), and the number of trailing texts (0, 1 or 2; optional or required).
-- **The reading**, after the runner took its action and target: keyword pairs and bare tokens in any order, then the trailing texts. A value is the next argument as given, quoted text included, so `note "<text>"` holds a text without making it a trailing one.
-- **Refusals**, each before any write, naming the command's form from its spec: an unknown token, a keyword without its value, a keyword given twice that is not repeatable, a required keyword missing, a text that is not last (a known keyword or token after it), too many or too few trailing texts.
-- **The answer**: a hash of the keywords (a list for a repeatable one), the bare tokens set, and the trailing texts in order.
+- **The spec**, declared at the top of each runner: the command's usage/synopsis string, the keywords that take a value (`file`, `branch`, `note`, `sev`, …; repeatable or once; required or optional; whether empty `""` is allowed), the bare tokens (`force`, `json`, `'land now'` as a space-separated multi-word token, …), and the number of trailing texts (0, 1 or 2; optional or required).
+- **The reading**, after the runner took its action and target: keyword pairs and bare tokens in any order, then the trailing texts. Multi-word bare tokens are matched by longest-match lookahead before single-word tokens or trailing text. A keyword consumes the next argument unconditionally (quoted text included, so `note "force"` holds `"force"` without treating it as a bare token or trailing text).
+- **Refusals**, each before any write, printing `[ ERROR ]` via `AAPP::Logger::print_msg` naming the command's usage from `$spec`: an unknown token, a keyword without its value (or empty `""` unless allowed), a keyword given twice that is not repeatable, a required keyword missing, a text that is not last (a known keyword or token after it), too many or too few trailing texts.
+- **The answer**: returns `(RETURN_OK, \%parsed)` on success (hash of keywords with list refs for repeatable ones, bare tokens set, and trailing texts in order) or `(RETURN_FAIL, undef)` on refusal.
 - One implementation in `AAPP::Util`, beside `plan_number` and `plan_sort`; no runner keeps a parser of its own for the commands the group changes.
 
 ### 2.2 The grammar contract
@@ -45,7 +45,10 @@ Every runner in `lib/AAPP/Runner/` reads its own arguments, each in its own way,
 - [ ] Task 1.1: `AAPP::Util::args_read` (§2.1), its spec form and its refusals.
 
 ### Phase 2: Contract and verification
-- [ ] Task 2.1: Contract `lib/docs/core/util.md`; tests `t/core/util.t`; test inventory at refine (`aapp tdd`).
+- [ ] Task 2.1: Contract `lib/docs/core/util.md`; tests `t/core/util.t`:
+  - `t/core/util.t::test_args_read_keywords_and_tokens` -> parses single/repeatable keyword pairs and bare tokens (including multi-word `'land now'`) in any order, plus 0/1/2 trailing texts last.
+  - `t/core/util.t::test_args_read_keyword_value_quoting` -> a keyword value matching a token name (`note "force"`) stays a keyword value and is not read as a bare token.
+  - `t/core/util.t::test_args_read_refusals` -> refuses unknown token, missing/empty keyword value, duplicate non-repeatable keyword, missing required keyword, text before keyword/token, and wrong trailing text count, printing `[ ERROR ]` with usage and returning `RETURN_FAIL`.
 - [ ] Task 2.2: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the reader.
 - [ ] Task 2.3: Full suite (`aapp test strict quiet`); log every finding outside the Target Files as an issue.
 
@@ -63,7 +66,6 @@ Every runner in `lib/AAPP/Runner/` reads its own arguments, each in its own way,
 - [ ] `lib/AAPP/Util.pm` -> `args_read`.
 - [ ] `NEW FILE` -> `lib/docs/core/util.md` -> Its contract.
 - [ ] `NEW FILE` -> `t/core/util.t` -> Its tests.
-- [ ] `lib/AAPP/Tests.pm` -> Register `util => 'AAPP::Util'` in `%MODULES`.
 - [ ] `docs/reference/02-cli-commands-and-verbs.md` -> The grammar every command follows and the refusals of the reader.
 
 ### 🛑 Out of Bounds (Do Not Touch)
@@ -77,6 +79,7 @@ Every runner in `lib/AAPP/Runner/` reads its own arguments, each in its own way,
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-24:** Design review refinements: dropped `lib/AAPP/Tests.pm` (already in `%LIBRARIES`), specified `args_read` return/error contract and multi-word token matching, and added §3 test inventory.
 * **2026-11-23:** The user documentation its change touches is this plan's own work: the pages join the Target Files, with a task (P-204 §2).
 * **2026-11-23:** Q1: the commands no member changes move to the reader in a later plan.
 * **2026-11-23:** Cut down for group P-204: the shared argument reader only, first in the group; the command changes went to P-210 (issue lane), P-211 (commit), P-212 (pause), P-213 (pickup), P-214 (plan and review arguments, subjects).
