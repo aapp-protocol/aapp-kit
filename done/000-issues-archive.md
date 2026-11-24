@@ -2,6 +2,7 @@
 
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #288 | `High` | `HOOK` | 2026-11-23 | 2026-11-24 | `4810add9` | [P-216](P216-blocked-plan-guard-scope.md) - Blocked Plan Guard Scope |  |
 | #289 | `Medium` | `DOCS` | 2026-11-24 | 2026-11-24 | `37c5a700` | clarify RFC counter-argument and plan-edit gate in rfc-template and aapp-review skill |  |
 | #284 | `Medium` | `BUG` | 2026-11-23 | 2026-11-23 | `9f8bdf0a` | allow refining unstarted members of an in-development group from any checkout and align AGENTS.md locked/permitted regions |  |
 | #285 | `Medium` | `BUG` | 2026-11-23 | 2026-11-23 | `67f38799` | [P-209](P209-scratch-in-pickup.md) - Scratch In Pickup |  |
