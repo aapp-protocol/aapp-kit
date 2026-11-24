@@ -1,8 +1,8 @@
 # 🗺️ Plan P-218: Setup And Hook Commands
 * **Created:** 2026-11-24 | **Last Refined:** 2026-11-24
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue / Milestone:** none
 * **Plan ID:** P-218
-* **Changelog:** Changed: Setup And Hook Commands
+* **Changelog:** Changed: the setup commands read the grammar and answer through the result renderer; hooks and plugins are nouns (hooks list, events, test, hash; plugins list); hooks test sets dry_run and AAPP_DRY_RUN; aliases come from one table
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -15,65 +15,175 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+The setup commands (`init`, `install`, `upgrade`, `uninstall`, `version`) refuse an argument each in their own words. The hook and plugin commands are top-level verbs with duplicates:
+- `hook-run` is `hook-test`; `hook-status` is `hooks`; `plugin-status` is `plugins` (same function, same arguments);
+- `hook-run`'s catalog text says it executes a handler; it runs the same test;
+- `hook-test` prints "dry-run mode" while the handlers run for real unless they honour an undocumented `"test": true`;
+- `hook-hash` takes three optional positional values in a row.
+
+The `aapp` entry rewrites `update`, `-v`, `--version`, `-h` and `--help` in its own lines. `aapp init` stages everything in the plans worktree (#275).
+
+**Goal:** these commands follow P-204 §2. Each declares its spec, reads through `AAPP::Util::args_read` and returns its result to the renderer (P-156). `hooks` and `plugins` become nouns with one name per command, `hooks test` runs a documented dry run, and the conventional aliases live in `lib/aliases.tsv` (P-156).
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 Command forms
+In the help notation of P-204 §2; `[ json ]` and `[ quiet ]` are the trailing flags.
+
+| Today | After |
+| :--- | :--- |
+| `init`, `install`, `upgrade`, `uninstall`, `version` | unchanged forms, no arguments |
+| `hooks [events]`, `hook-status [events]` | `hooks list`, `hooks events` |
+| `hook-test <event> [plan-id]`, `hook-run <event> [plan-id]` | `hooks test <event> [ <plan-id> ]` |
+| `hook-hash <path> [event] [timeout] [mode]` | `hooks hash <path> [ event <event> ] [ timeout <seconds> ] [ mode <mode> ]` |
+| `plugins`, `plugin-status` | `plugins list` |
+
+- `hooks` and `plugins` are nouns: `AAPP::Runner::Hooks` with `Hooks::List`, `Hooks::Events`, `Hooks::Test`, `Hooks::Hash`; `AAPP::Runner::Plugins` with `Plugins::List`. A bare `aapp hooks` or `aapp plugins` prints its help (P-204 §2).
+- The targets and their checks (P-156 §2.1): `hooks test`'s `<event>` (`one`) is checked against `AAPP::Hook::events`; its `<plan-id>` (`optional`) by `AAPP::Util::plan_number`; `hooks hash`'s `<path>` (`one`) refuses only an empty argument, the command checks the file. `event` (`optional`) is checked against `AAPP::Hook::events`; `timeout` (`optional`) and `mode` (`optional`) by the hook registry's own rules.
+- `HookHash.pm`, `HookRun.pm`, `HookStatus.pm`, `HookTest.pm` and `PluginStatus.pm` leave; their names leave the catalogs, the entry's plugin-step read list and the docs.
+- `aapp <plugin-name> …` stays: it runs an installed plugin.
+
+### 2.2 `hooks test`, a documented dry run
+- `hooks test` dispatches the event with `"dry_run": true` in the payload, in place of `"test": true`, and with `AAPP_DRY_RUN=1` in the handler's environment (`AAPP::HookDispatcher`'s environment block). Both are set only by `hooks test`.
+- The handler contract on a dry run: change nothing (no file writes, commits, network calls or notifications), say what it would do, and exit as it would for real (0 passes, non-zero vetoes), so the test shows the gate's real decision.
+- The command says it: "Handlers ran with dry_run set; a handler that ignores it acts for real." The "dry-run mode" line leaves.
+- `docs/reference/04-plugin-and-hook-engine.md` gains a section "Dry runs: `aapp hooks test`" with the contract and a short shell and Perl handler that honour it; `docs/reference/09-event-telemetry.md` names `dry_run` in the payload and `AAPP_DRY_RUN` in the environment.
+- The hook samples in `examples/hooks/` honour `AAPP_DRY_RUN`.
+
+### 2.3 The aliases move into the table
+- `lib/aliases.tsv` (P-156) gains, each with its reason:
+  - `update` → `upgrade`, the usual name of a self-update;
+  - `-v` and `--version` → `version`, the Unix convention every command line answers;
+  - `-h` and `--help` → `help`, the same convention.
+- The `aapp` entry's own rewrites (`aapp:87-89`) leave; its lists (`@OUTSIDE_REPO`, `@PLUGIN_STEP_READS`, `@HELP_WORDS`) name canonical commands only and resolve aliases through `canonical_name`.
+
+### 2.4 The results
+- `hooks list` returns the registered hooks (event, path, mode, timeout, state), the local overrides and the samples; `hooks events` the catalog (gates, delegates, observers); `hooks test` the event, the handlers and their exits; `hooks hash` the registry line's five fields.
+- `plugins list` returns the kit's reserved plugins with their state, your own plugins and the samples.
+- `init`, `install`, `upgrade` and `uninstall` return what they wrote, linked or removed; `version` the version.
+- `docs/reference/08-output-json.md` gains these documents.
+
+### 2.5 #275: `aapp init` commits only what it wrote
+`AAPP::Runner::Init` stages the paths it wrote or changed (`AAPP::Git::Index::stage` with that list), never `['.']` (`Init.pm:303`): another session's uncommitted plan edits and `pickup/` files stay out of its commit.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
-- **Fallback Inventory**: `None (Clean Break)`
-  *If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden.*
+- **Compatibility Mode**: `Clean Break`.
+- **Fallback Inventory**: `None (Clean Break)`: `hook-test`, `hook-run`, `hook-hash`, `hook-status`, `plugin-status`, the bare `hooks`/`plugins` listings, the payload's `test` field and the entry's own alias lines leave the kit. The conventional aliases are not fallbacks: they are lines of `lib/aliases.tsv`, each with its reason (P-204 §2).
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
+Order: step 6 of P-204, beside P-211. Each task moves one command to its spec, `args_read` and its result. The tests already in `t/core/hooks.t`, `t/core/install.t` and `t/core/adoption.t` for each command are listed at refine with `aapp tdd`; the new and changed tests are named here.
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: The setup commands, one task each
+- [ ] Task 1.1: `aapp init`; #275. Test: `t/core/install.t::test_init_commits_only_its_files` -> an uncommitted plan edit and a `pickup/` file in the plans worktree stay out of `init`'s commit.
+- [ ] Task 1.2: `aapp install`. Test: `t/core/install.t::test_install_refuses_argument` -> any argument is refused; nothing is installed.
+- [ ] Task 1.3: `aapp upgrade`. Test: `t/core/install.t::test_update_alias_runs_upgrade` -> `aapp update` runs `upgrade` through the alias table.
+- [ ] Task 1.4: `aapp uninstall`. Tests: its tests in `t/core/install.t`, named at refine.
+- [ ] Task 1.5: `aapp version`. Test: `t/core/install.t::test_version_aliases` -> `aapp -v` and `aapp --version` print the version through the alias table.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: The `hooks` noun, one task per word
+- [ ] Task 2.1: `lib/AAPP/Runner/Hooks.pm`, the noun; a bare `aapp hooks` prints its help. Test: `t/core/hooks.t::test_hooks_bare_prints_help` -> `aapp hooks` prints `aapp help hooks`'s text and exits 0.
+- [ ] Task 2.2: `hooks list`. Test: `t/core/hooks.t::test_hooks_list_states` -> registered hooks with mode, timeout and state, local overrides and samples; under `json` one document.
+- [ ] Task 2.3: `hooks events`. Test: `t/core/hooks.t::test_hooks_events_catalog` -> gates, delegates and observers, in the catalog's order.
+- [ ] Task 2.4: `hooks test`, the dry run (§2.2). Tests:
+  - `t/core/hooks.t::test_hooks_test_sets_dry_run` -> the handler reads `"dry_run": true` on stdin and `AAPP_DRY_RUN=1` in its environment
+  - `t/core/hooks.t::test_dry_run_only_from_hooks_test` -> a real lifecycle event carries neither
+  - `t/core/hooks.t::test_hooks_test_unknown_event_refused` -> an event outside the catalog is refused by its check
+- [ ] Task 2.5: `hooks hash`, its keywords. Test: `t/core/hooks.t::test_hooks_hash_keywords` -> `hash <path> event pre-freeze timeout 30 mode gate` prints the five-column line; positional values after the path are refused.
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 3: The `plugins` noun
+- [ ] Task 3.1: `lib/AAPP/Runner/Plugins.pm`, the noun, and `plugins list`. Tests:
+  - `t/core/hooks.t::test_plugins_list` -> the kit's reserved plugins, your own and the samples
+  - `t/core/hooks.t::test_plugins_bare_prints_help` -> `aapp plugins` prints its help
+
+### Phase 4: The aliases and the old names
+- [ ] Task 4.1: `lib/aliases.tsv` gains `update`, `-v`, `--version`, `-h`, `--help`; the entry's own rewrites leave; its lists name canonical commands (§2.3). Test: `t/core/install.t::test_help_aliases` -> `aapp -h` and `aapp --help` print the catalog.
+- [ ] Task 4.2: `HookHash.pm`, `HookRun.pm`, `HookStatus.pm`, `HookTest.pm`, `PluginStatus.pm` deleted; every caller in the kit's code and tests uses the new words: `AAPP::Adoption`'s hint, `t/actions/E1.pm`, `E3.pm`, `E6.pm`, `t/core/event_telemetry.t`, `t/core/integrate.t`, `t/verb/group.t`. Test: `t/core/hooks.t::test_old_hook_names_unknown` -> `hook-test`, `hook-run`, `hook-hash`, `hook-status`, `plugin-status` are unknown commands.
+
+### Phase 5: Contracts and documentation
+- [ ] Task 5.1: Contracts `lib/docs/core/hooks.md`, `lib/docs/core/install.md`, `lib/docs/core/adoption.md`, each form in the help notation; `lib/verbs.tsv` (the `hooks` and `plugins` rows, the old rows leave); `CHEATSHEET.md`.
+- [ ] Task 5.2: The user pages this plan's change touches (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md` (the forms and the alias list), `docs/reference/03-configuration-matrix.md`, `docs/reference/04-plugin-and-hook-engine.md` (the dry-run section), `docs/reference/06-plugin-protocol.md`, `docs/reference/08-output-json.md`, `docs/reference/09-event-telemetry.md`, `docs/recipes/plugins-and-hooks/01-deploy-on-done-hook.md`, `docs/recipes/plugins-and-hooks/02-custom-pre-gate-hooks.md`, `docs/recipes/plugins-and-hooks/04-authoring-custom-action-plugins.md`; each re-checked against the code at refine.
+- [ ] Task 5.3: The samples in `examples/hooks/` name `aapp hooks hash` and honour `AAPP_DRY_RUN`.
+- [ ] Task 5.4: The final member of P-204 gets the clean-up task for `templates/skills/aapp-hooks/registry.tsv` (its comment names `aapp hooks list` and `aapp hooks hash`).
+- [ ] Task 5.5: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the changes.
+
+### Phase 6: Verification
+- [ ] Task 6.1: Full suite (`aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
-> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose.
+- [ ] `lib/AAPP/Runner/Init.pm` -> Spec and result; stages only its own paths (#275).
+- [ ] `lib/AAPP/Runner/Install.pm` -> Spec and result.
+- [ ] `lib/AAPP/Runner/Upgrade.pm` -> Spec and result.
+- [ ] `lib/AAPP/Runner/Uninstall.pm` -> Spec and result.
+- [ ] `lib/AAPP/Runner/Version.pm` -> Spec and result.
+- [ ] `lib/AAPP/Runner/Hooks.pm` -> The `hooks` noun.
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Hooks/List.pm` -> `hooks list`.
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Hooks/Events.pm` -> `hooks events`.
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Hooks/Test.pm` -> `hooks test`.
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Hooks/Hash.pm` -> `hooks hash`.
+- [ ] `lib/AAPP/Runner/Plugins.pm` -> The `plugins` noun.
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Plugins/List.pm` -> `plugins list`.
+- [ ] `lib/AAPP/Runner/HookHash.pm` -> Deleted.
+- [ ] `lib/AAPP/Runner/HookRun.pm` -> Deleted.
+- [ ] `lib/AAPP/Runner/HookStatus.pm` -> Deleted.
+- [ ] `lib/AAPP/Runner/HookTest.pm` -> Deleted.
+- [ ] `lib/AAPP/Runner/PluginStatus.pm` -> Deleted.
+- [ ] `lib/AAPP/Hook.pm` -> `hooks` split into list and catalog values; `test_hook` sets `dry_run`; `hash_line` from keywords; results.
+- [ ] `lib/AAPP/HookDispatcher.pm` -> `AAPP_DRY_RUN` in the handler's environment.
+- [ ] `lib/AAPP/Adoption.pm` -> Its hint names `aapp hooks hash`.
+- [ ] `lib/aliases.tsv` -> The conventional aliases.
+- [ ] `aapp` -> Its own alias rewrites leave; its lists name canonical commands.
+- [ ] `lib/verbs.tsv` -> The `hooks` and `plugins` rows; the old rows leave.
+- [ ] `lib/docs/core/hooks.md` -> The forms and tests.
+- [ ] `lib/docs/core/install.md` -> The forms and tests.
+- [ ] `lib/docs/core/adoption.md` -> The hint's form.
+- [ ] `t/core/hooks.t` -> The nouns, the dry run.
+- [ ] `t/core/install.t` -> The setup commands, the aliases, #275.
+- [ ] `t/actions/E1.pm` -> `aapp hooks hash` calls.
+- [ ] `t/actions/E3.pm` -> `aapp hooks hash` calls.
+- [ ] `t/actions/E6.pm` -> `aapp hooks hash` calls.
+- [ ] `t/core/event_telemetry.t` -> `aapp hooks hash` calls.
+- [ ] `t/core/integrate.t` -> `aapp hooks hash` calls.
+- [ ] `t/verb/group.t` -> `aapp hooks hash` calls.
+- [ ] `examples/hooks/event-logger.sample` -> `aapp hooks hash`; honours `AAPP_DRY_RUN`.
+- [ ] `examples/hooks/fallback-ratchet.sh.sample` -> `aapp hooks hash`; honours `AAPP_DRY_RUN`.
+- [ ] `examples/hooks/on-done-sync.sh.sample` -> `aapp hooks hash`; honours `AAPP_DRY_RUN`.
+- [ ] `examples/hooks/pickup-sync.sh.sample` -> `aapp hooks hash`; honours `AAPP_DRY_RUN`.
+- [ ] `examples/hooks/test-gate.sh.sample` -> `aapp hooks hash`; honours `AAPP_DRY_RUN`.
+- [ ] `examples/hooks/doc-write-check.sample` -> Honours `AAPP_DRY_RUN`.
+- [ ] `examples/hooks/plan-calls-check.sample` -> Honours `AAPP_DRY_RUN`.
+- [ ] `examples/hooks/on-release.sh.sample` -> Honours `AAPP_DRY_RUN`.
+- [ ] `CHEATSHEET.md` -> The forms.
+- [ ] `docs/reference/02-cli-commands-and-verbs.md` -> The forms and the alias list.
+- [ ] `docs/reference/03-configuration-matrix.md` -> `aapp hooks list`.
+- [ ] `docs/reference/04-plugin-and-hook-engine.md` -> The nouns; "Dry runs: `aapp hooks test`".
+- [ ] `docs/reference/06-plugin-protocol.md` -> `aapp plugins list`.
+- [ ] `docs/reference/08-output-json.md` -> The setup, hooks and plugins documents.
+- [ ] `docs/reference/09-event-telemetry.md` -> `dry_run` and `AAPP_DRY_RUN`.
+- [ ] `docs/recipes/plugins-and-hooks/01-deploy-on-done-hook.md` -> `aapp hooks hash`, `aapp hooks test`.
+- [ ] `docs/recipes/plugins-and-hooks/02-custom-pre-gate-hooks.md` -> `aapp hooks hash`, `aapp hooks test`.
+- [ ] `docs/recipes/plugins-and-hooks/04-authoring-custom-action-plugins.md` -> `aapp plugins list`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Unchanged.
+- [ ] `templates/` -> The shared texts are the final member's (Task 5.4).
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
-*Tracks how the plan evolved across sessions.*
-* **2026-11-24:** Plan initialized from `pickup.md`.
-* **2026-11-24:** Refined blast radius and locked module boundaries.
-
+* **2026-11-24:** Drafted for group P-204: the setup commands one task each; `hooks` (`list`, `events`, `test`, `hash`) and `plugins` (`list`) as nouns, the duplicate names leave; `hooks test` sets `dry_run` and `AAPP_DRY_RUN`, documented, the samples honour it; the conventional aliases move into `lib/aliases.tsv`; #275.
