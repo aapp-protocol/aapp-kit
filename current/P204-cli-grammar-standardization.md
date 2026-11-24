@@ -63,7 +63,7 @@ Members run in eight steps, at most two at once; each lands on the feature branc
 | 7 | P-214 | remote member |
 | 8 | final member | — |
 
-1. **P-156** (`P156-argument-order.md`): the reader (`args_read`), the flags in `Runner.pm`, the result and its renderer, the second path, `snake_word` and the issue-field constants; #200, #280. First: every other member builds on it.
+1. **P-156** (`P156-command-reader-and-result.md`): the reader (`args_read`), the flags in `Runner.pm`, the result and its renderer, the second path, `snake_word` and the issue-field constants; #200, #280. First: every other member builds on it.
 2. **P-205** (`P205-amend-verb.md`): `aapp amend request | approve | refuse | withdraw | decision | deviation | status`, the ledger from the plan's header, and the move of requests into their plans at a group's `done`. It takes the ledger words P-153 drops, and both change group `done`.
 3. **P-208** (`P208-amend-archived-plans.md`): `aapp amend archived`, a small correction to an archived plan, worked in a mini plan from the development branch and recorded in that plan. After P-205: it is an action of the amend verb; it waits for #286 (the `pre-done` gate on mini plan landings).
 4. **P-153** (`P153-group-noun-and-architecture-spec.md`): the `aapp group` noun without the ledger words; `aapp start`, `freeze-start` and `done` resolve by kind. After the amend verb.
