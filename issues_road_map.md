@@ -14,4 +14,5 @@
 ### 🔺 Urgent
 ### Normal
 - [ ] #281 -> group done refuses a section the file changed meanwhile, but once every member is archived no channel can update it: requests need a member checkout (queued 2026-11-24)
+- [ ] #282 -> group done merges the parent into the feature branch, releases buffers and writes Worktree before its tdd, commits, governance and preflight checks; a later refusal or gate veto leaves the merge (queued 2026-11-24)
 ### Low
