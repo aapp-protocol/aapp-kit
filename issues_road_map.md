@@ -13,4 +13,5 @@
 ## 📋 Queued
 ### 🔺 Urgent
 ### Normal
+- [ ] #281 -> group done refuses a section the file changed meanwhile, but once every member is archived no channel can update it: requests need a member checkout (queued 2026-11-24)
 ### Low
