@@ -56,7 +56,7 @@ In the help notation of P-204 §2; `[ json ]` and `[ quiet ]` are the trailing f
 | `review fix <id> F<n> "<task>"`, `fix done <id> F<n>`, `fix decline <id> F<n> "<reason>"` | unchanged forms |
 | `review check <id>` | unchanged form |
 
-- The short forms (`aapp draft`, `aapp freeze`, `aapp start`, `aapp freeze-start`, `aapp done`, `aapp tdd`, `aapp active`, `aapp plan-status`) read the same specs; P-153 resolves `start`, `freeze-start` and `done` by kind.
+- The short forms (`aapp draft`, `aapp tdd`, `aapp freeze`, `aapp start`, `aapp freeze-start`, `aapp done`, `aapp active`) are aliases of `aapp plan <word>` in `lib/aliases.tsv` (P-153), so they read the same specs. `plan start`, `freeze-start` and `done` pass through P-153's kind switch; this plan moves the plan-kind modules behind it (`Plan::Start`, `Plan::FreezeStart`, `Plan::Done`) to their specs and results.
 - `plan [ <id> ]` keeps the switchboard. An id that names no plan is refused (the switchboard's own hints no longer echo an unknown name).
 - `conflict-check` and `conflict-free` lose their own `json` checks; their documents stay as `lib/docs/verbs/plan.md` describes them.
 
@@ -145,7 +145,7 @@ Order: step 7 of P-204, beside the remote member, after P-153. The tests already
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose.
-- [ ] `lib/AAPP/Runner/Plan.pm` -> `plan [ <id> ]`, the words and the short forms.
+- [ ] `lib/AAPP/Runner/Plan.pm` -> `plan [ <id> ]` and the words (the switch and the aliases are P-153's).
 - [ ] `lib/AAPP/Plan.pm` -> `refuse_unless_incubator` names the verb that refused (#287).
 - [ ] `lib/AAPP/Runner/Plan/Status.pm` -> Spec and result; #239.
 - [ ] `lib/AAPP/Runner/Plan/Active.pm` -> Spec and result.
@@ -215,6 +215,7 @@ Order: step 7 of P-204, beside the remote member, after P-153. The tests already
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-24:** The short forms are aliases (P-153); `plan start`, `freeze-start` and `done` pass through P-153's kind switch, and this plan moves the plan-kind modules behind it.
 * **2026-11-24:** Aligned with P-204 §2: every `plan` and `review` command no member before it moves, one task each, through `args_read` and the result renderer; `plan abort` keeps `[ reason "<text>" ]`; the help notation; #260, #239, #272, #273, #287 (its refusal text); `plan <unknown-id>` refused; the shared texts go to the final member.
 * **2026-11-23:** The user documentation its change touches is this plan's own work: the pages join the Target Files, with a task (P-204 §2).
 * **2026-11-23:** Cut from P-156 (Argument Order) for group P-204; command forms agreed in chat; the test inventory follows at refine, once the members before it have landed.
