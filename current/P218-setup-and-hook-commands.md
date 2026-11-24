@@ -58,7 +58,7 @@ In the help notation of P-204 §2; `[ json ]` and `[ quiet ]` are the trailing f
   - `update` → `upgrade`, the usual name of a self-update;
   - `-v` and `--version` → `version`, the Unix convention every command line answers;
   - `-h` and `--help` → `help`, the same convention.
-- The `aapp` entry's own rewrites (`aapp:87-89`) leave; its lists (`@OUTSIDE_REPO`, `@PLUGIN_STEP_READS`, `@HELP_WORDS`) name canonical commands only and resolve aliases through `canonical_name`.
+- The `aapp` entry's own rewrites (`aapp:88-90`) leave; its lists (`@OUTSIDE_REPO`, `@PLUGIN_STEP_READS`, `@HELP_WORDS`) name canonical commands only and resolve aliases through `canonical_name`.
 
 ### 2.4 The results
 - `hooks list` returns the registered hooks (event, path, mode, timeout, state), the local overrides and the samples; `hooks events` the catalog (gates, delegates, observers); `hooks test` the event, the handlers and their exits; `hooks hash` the registry line's five fields.
