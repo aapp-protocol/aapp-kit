@@ -642,30 +642,30 @@ sub run
             }
         }
 
-        foreach my $pf (@all_pfs) {
-            my $full = "$plans_dir/current/$pf";
-            if ( AAPP::Config::plan_status_is( $full, 'blocked' ) ) {
+        # Enforce blast radius for active plan (or halted blocked plan when unbound)
+        if ( $active_plan_path eq '' ) {
+            foreach my $pf (@all_pfs) {
+                my $full = "$plans_dir/current/$pf";
+                next unless AAPP::Config::plan_status_is( $full, 'blocked' ) && AAPP::State::is_in_flight($full);
                 my @bt = AAPP::State::plan_target_paths($full);
-                if (@bt) {
-                    foreach my $staged (@staged_files) {
-                        next if $staged =~ $ALWAYS_ALLOWED_REGEX;
-                        next if $staged =~ m{^\.(?:plans|agents|offline)/};
-                        next if $current_wt_name eq '.plans' || $current_wt_name eq '.agents';
-                        if ( @mini_targets && AAPP::Paths::match_pattern_list( $staged, @mini_targets ) ) {
-                            next;
-                        }
-                        if ( AAPP::Paths::match_pattern_list( $staged, @bt ) ) {
-                            print STDOUT "\n❌ [Pre-Commit Blast Radius Violation] Plan '$pf' is BLOCKED! Staged file '$staged' belongs to a blocked plan.\n";
-                            print STDOUT "   All commits against a BLOCKED plan are refused.\n\n";
-                            AAPP::Logger::log_event( 'guard', 'check', { decision => 'deny', path => $staged, reason => 'blocked' } );
-                            return 1;
-                        }
+                next unless @bt;
+                foreach my $staged (@staged_files) {
+                    next if $staged =~ $ALWAYS_ALLOWED_REGEX;
+                    next if $staged =~ m{^\.(?:plans|agents|offline)/};
+                    next if $current_wt_name eq '.plans' || $current_wt_name eq '.agents';
+                    if ( @mini_targets && AAPP::Paths::match_pattern_list( $staged, @mini_targets ) ) {
+                        next;
+                    }
+                    if ( AAPP::Paths::match_pattern_list( $staged, @bt ) ) {
+                        print STDOUT "\n❌ [Pre-Commit Blast Radius Violation] Plan '$pf' is BLOCKED! Staged file '$staged' belongs to a blocked plan.\n";
+                        print STDOUT "   All commits against a BLOCKED plan are refused.\n\n";
+                        AAPP::Logger::log_event( 'guard', 'check', { decision => 'deny', path => $staged, reason => 'blocked' } );
+                        return 1;
                     }
                 }
             }
         }
 
-        # Enforce blast radius for active plan
         if ( $active_plan_path ne '' ) {
             my $active_bname = File::Basename::basename($active_plan_path);
             if ( AAPP::Config::plan_status_is( $active_plan_path, 'blocked' ) ) {
@@ -738,14 +738,22 @@ sub run
         my $head_content = $plan_blobs->{"HEAD:$staged"};
         next unless defined $head_content && $head_content ne '';
 
-        my $head_line = AAPP::Config::status_line_of_lines( split( /\n/, $head_content ) );
-        my $head_st   = defined $head_line ? ( AAPP::Config::plan_state_for_status_line($head_line) // '' ) : '';
+        my @head_lines = split( /\n/, $head_content );
+        my $head_line  = AAPP::Config::status_line_of_lines(@head_lines);
+        my $head_st    = defined $head_line ? ( AAPP::Config::plan_state_for_status_line($head_line) // '' ) : '';
+        my $head_doc   = AAPP::Doc::Plan->from_text( $head_content, '' );
+        if ( $head_st eq 'blocked' ) {
+            my $bon = $head_doc->field('Blocked On') // '';
+            my ( undef, $was ) = AAPP::Doc::Plan::blocked_on_parse($bon);
+            $was //= '';
+            my $ws  = $was ne '' ? ( AAPP::Config::plan_state_for_status_line("**Status:** $was") // '' ) : '';
+            $head_st = $ws if $ws ne '';
+        }
         next unless $head_st eq 'frozen' || $head_st eq 'in-development' || $head_st eq 'done';
 
         my $idx_content = $plan_blobs->{":$staged"};
         next unless defined $idx_content && $idx_content ne '';
 
-        my $head_doc = AAPP::Doc::Plan->from_text( $head_content, '' );
         my $idx_doc  = AAPP::Doc::Plan->from_text( $idx_content,  '' );
         my $is_group = ( $head_doc->kind() // '' ) eq 'group' ? 1 : 0;
         my $key2     = $is_group ? 'Shared Decisions' : 'Technical Blueprint';

@@ -233,14 +233,70 @@ sub test_blocked_plan_grants_nothing
 {
     my ($self) = @_;
     plan( 'blocked.md', <<'EOF' );
+* **Plan ID:** P-30
 * **Status:** 🟥 BLOCKED
-* **Blocked On:** BUG-042
+* **Blocked On:** BUG-042 (was ⚡ In Development)
 ### 📂 Target Files (Modifications & Additions)
 - [ ] `src/blocked_target.py` -> would be allowed if not blocked
 ### 🛑 Out of Bounds (Do Not Touch)
 ## end
 EOF
-    decision( $self, 'own target refused while blocked', 'DENY', 'src/blocked_target.py', 'blocked' );
+    decision( $self, 'unbound write to halted plan denied', 'DENY', 'src/blocked_target.py', 'blocked' );
+    AAPP::Tests::write_text( '.git/aapp_active_plan', 'P-30' );
+    decision( $self, 'bound blocked plan target denied', 'DENY', 'src/blocked_target.py', 'blocked' );
+    unlink('.git/aapp_active_plan');
+    return 1;
+}
+
+sub test_blocked_plan_does_not_block_active_plan
+{
+    my ($self) = @_;
+    plan( 'P30-blocked.md', <<'EOF' );
+* **Plan ID:** P-30
+* **Status:** 🟥 BLOCKED
+* **Blocked On:** #286 (was 🟣 Under Review)
+### 📂 Target Files (Modifications & Additions)
+- [ ] `src/shared.py` -> blocked plan target
+### 🛑 Out of Bounds (Do Not Touch)
+## end
+EOF
+    plan( 'P31-active.md', <<'EOF' );
+* **Plan ID:** P-31
+* **Status:** ⚡ In Development
+### 📂 Target Files (Modifications & Additions)
+- [ ] `src/shared.py` -> active plan target
+### 🛑 Out of Bounds (Do Not Touch)
+## end
+EOF
+    AAPP::Tests::write_text( '.git/aapp_active_plan', 'P-31' );
+    decision( $self, 'active plan writes shared target despite pre-start blocked plan', 'ALLOW', 'src/shared.py' );
+    AAPP::Tests::plan_write( '.plans/current/P30-blocked.md', <<'EOF' );
+* **Plan ID:** P-30
+* **Status:** 🟥 BLOCKED
+* **Blocked On:** #286 (was ⚡ In Development)
+### 📂 Target Files (Modifications & Additions)
+- [ ] `src/shared.py` -> halted plan target
+### 🛑 Out of Bounds (Do Not Touch)
+## end
+EOF
+    decision( $self, 'active plan writes shared target despite halted blocked plan', 'ALLOW', 'src/shared.py' );
+    unlink('.git/aapp_active_plan');
+    return 1;
+}
+
+sub test_pre_start_blocked_restricts_nothing
+{
+    my ($self) = @_;
+    plan( 'P32-prestart.md', <<'EOF' );
+* **Plan ID:** P-32
+* **Status:** 🟥 BLOCKED
+* **Blocked On:** #286 (was 🟣 Under Review)
+### 📂 Target Files (Modifications & Additions)
+- [ ] `src/prestart.py` -> pre-start blocked target
+### 🛑 Out of Bounds (Do Not Touch)
+## end
+EOF
+    decision( $self, 'pre-start blocked plan restricts no unbound write', 'ALLOW', 'src/prestart.py' );
     return 1;
 }
 
@@ -251,6 +307,7 @@ sub test_guard_follows_adopter_statuses
     $self->ok_cmd( 'git', 'config', 'aapp.planState.in-development', '🚧|Building|🚧 Building|30' );
     plan( 'halted.md', <<'EOF' );
 * **Status:** ⛔ Halted
+* **Blocked On:** #1 (was 🚧 Building)
 ### 📂 Target Files (Modifications & Additions)
 - [ ] `src/halted_target.py` -> would be allowed if not halted
 ### 🛑 Out of Bounds (Do Not Touch)

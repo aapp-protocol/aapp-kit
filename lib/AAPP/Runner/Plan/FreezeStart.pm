@@ -23,6 +23,13 @@ sub run
     if ( !defined $pf ) {
         return RETURN_FAIL;
     }
+    if ( AAPP::Config::plan_status_is( $pf, 'blocked' ) ) {
+        my $pid = AAPP::Plan::id_of($pf);
+        my $bon = AAPP::State::plan_field( $pf, 'Blocked On' ) // '';
+        my $why = $bon ne '' ? " (Blocked On: $bon)" : '';
+        AAPP::Logger::print_msg( 'ERROR', "[Freeze-Start Refusal] Plan $pid is 🟥 BLOCKED$why and cannot start yet; run 'aapp plan freeze $pid' to lock it while waiting." );
+        return RETURN_FAIL;
+    }
     if ( AAPP::Plan::refuse_unless_incubator( $pf, 'Freeze-Start' ) != RETURN_OK || AAPP::Plan::refuse_uncommitted( $pf, 'Freeze-Start' ) != RETURN_OK ) {
         return RETURN_FAIL;
     }

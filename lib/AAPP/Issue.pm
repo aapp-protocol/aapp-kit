@@ -2214,8 +2214,7 @@ sub check_collisions
     my $setting = AAPP::Config::get('aapp.fixCollision') // DEFAULT_FIX_COLLISION;
     my @hits;
     foreach my $pf ( grep { !AAPP::MiniPlan::is_mini($_) } _current_plans($plans) ) {
-        if ( ( AAPP::Config::plan_status_slug($pf) // '' ) ne 'in-development' || AAPP::Config::plan_status_is( $pf, 'blocked' )
-            || grep { $_ eq "#$n" } plan_blocked_ids($pf) ) {
+        if ( !AAPP::State::is_in_flight($pf) || grep { $_ eq "#$n" } plan_blocked_ids($pf) ) {
             next;
         }
         my $pid = ( AAPP::State::plan_field( $pf, 'Plan ID' ) // File::Basename::basename( $pf, '.md' ) ) =~ s/\s.*//r;

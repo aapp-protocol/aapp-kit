@@ -2873,7 +2873,14 @@ sub test_blocked_plan_is_no_collision
     $self->verb_call( 'issue', 'hotfix', 'Own target', 'file', 'a.sh' );
     $self->git_or_die( 'cfg', AAPP::Git::Config::config_set( 'aapp.fixCollision', 'refuse' ) );
     my $fx = $self->verb_call( 'issue', 'fix', 'next-blocker' );
-    $self->eq_or_die( $fx->{exit}, 0, 'blocked plan is not a collision' );
+    $self->eq_or_die( $fx->{exit}, 0, 'blocker fix is not a collision' );
+    $self->verb_call( 'issue', 'fix', 'next-blocker', 'abort' );
+
+    my $log = $self->verb_call( 'issue', 'log', 'Medium', 'CORE', 'Unrelated fix', 'file', 'a.sh' );
+    my ($un) = ( $log->{out} . $log->{err} ) =~ /#([0-9]+)/;
+    $self->verb_call( 'issue', 'queue', $un );
+    my $hit = $self->verb_call( 'issue', 'fix', $un );
+    $self->true_or_die( $hit->{exit} != 0, 'unrelated fix collides with halted (was ⚡) plan' );
     return 1;
 }
 

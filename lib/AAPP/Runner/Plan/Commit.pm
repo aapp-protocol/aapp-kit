@@ -54,7 +54,8 @@ sub run
         AAPP::Logger::print_msg( 'ERROR', "[Plan] Nothing to commit: $rel has no changes." );
         return RETURN_FAIL;
     }
-    if ( AAPP::Config::plan_status_is( $pf, 'frozen', 'in-development' ) ) {
+    my $eff = AAPP::State::effective_status($pf);
+    if ( $eff eq 'frozen' || $eff eq 'in-development' ) {
         my $section = locked_change( $plans, $rel, $pf );
         if ( defined $section ) {
             AAPP::Logger::print_msg( 'ERROR', "[Plan] $pid is " . AAPP::Config::plan_status_text($pf) . ": only task ticks and Change Log lines change; '$section' changed." );

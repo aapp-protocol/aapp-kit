@@ -453,23 +453,8 @@ sub run
         }
     }
 
-    # Check blocked plans
-    my @plan_files = glob("$plans_dir/current/*.md");
-    foreach my $pf (@plan_files) {
-        my $bname = File::Basename::basename($pf);
-        next if $bname =~ /^000-/;
-        if ( @mini_targets && AAPP::Paths::match_pattern_list( $target_file, @mini_targets ) ) {
-            last;
-        }
-        if ( AAPP::Config::plan_status_is( $pf, 'blocked' ) ) {
-            my @bt = AAPP::State::plan_target_paths($pf);
-            if ( @bt && AAPP::Paths::match_pattern_list( $target_file, @bt ) ) {
-                deny_action( "Plan '$bname' is BLOCKED. All modifications are refused.", $tool_name, 'blocked', $target_file, $bname );
-            }
-        }
-    }
-
     # Resolve active plan
+    my @plan_files = glob("$plans_dir/current/*.md");
     my $active_plan_path = '';
     my $active_id = '';
     if ( $mini_id ne '' ) {
@@ -518,7 +503,16 @@ sub run
             my $list = join( ',', map { File::Basename::basename($_, '.md') } @dev_plans );
             deny_action( "Multiple plans in development [$list]. Run 'aapp plan <id>' to select context.", $tool_name, 'multiple_dev', $target_file );
         } else {
-            # Zero plans in development
+            # Zero plans in development: protect halted (was ⚡ In Development) blocked plans from unbound writes
+            foreach my $pf (@plan_files) {
+                my $bname = File::Basename::basename($pf);
+                next if $bname =~ /^000-/;
+                next unless AAPP::Config::plan_status_is( $pf, 'blocked' ) && AAPP::State::is_in_flight($pf);
+                my @bt = AAPP::State::plan_target_paths($pf);
+                if ( @bt && AAPP::Paths::match_pattern_list( $target_file, @bt ) ) {
+                    deny_action( "Plan '$bname' is BLOCKED. All modifications are refused.", $tool_name, 'blocked', $target_file, $bname );
+                }
+            }
             if ($is_same_repo) {
                 exit 0;
             } else {

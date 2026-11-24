@@ -542,7 +542,26 @@ AAPP::Tests::register_action(
                 my %c    = ( ready => freeze_case( $self, 'ready-plan', { resolve => 1 } ) );
                 my $head = plans_head($self);
                 $c{cl_ok} = freeze_case( $self, 'cl-ok', { resolve => 1, edit => changelog_to('Fixed: Parser handles empty input') } );
+                my $pre_id = AAPP::T::Actions::E0::draft( $self, 'blk-pre' );
+                AAPP::T::Actions::E0::prep( $self, $pre_id );
+                my $pre_pf = AAPP::T::Actions::E0::plan_file($pre_id);
+                AAPP::Tests::plan_change( $pre_pf, sub { $_[0]->set_field( 'Status', '🟥 BLOCKED' ); $_[0]->set_field( 'Blocked On', '#10 (was 🟣 Under Review)' ); } );
+                $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'pre-start blocked' );
+                my $r_pre = $self->verb_call( 'freeze', $pre_id );
+                my $pre_bon = AAPP::Tests::plan_value( $pre_pf, 'Blocked On' ) // '';
+
+                my $hlt_id = AAPP::T::Actions::E0::draft( $self, 'blk-hlt' );
+                AAPP::T::Actions::E0::prep( $self, $hlt_id );
+                my $hlt_pf = AAPP::T::Actions::E0::plan_file($hlt_id);
+                AAPP::Tests::plan_change( $hlt_pf, sub { $_[0]->set_field( 'Status', '🟥 BLOCKED' ); $_[0]->set_field( 'Blocked On', '#10 (was ⚡ In Development)' ); } );
+                $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'halted blocked' );
+                my $r_hlt = $self->verb_call( 'freeze', $hlt_id );
+
                 my ( $results, $facts ) = split_cases(%c);
+                $results->{blocked_pre}    = $r_pre;
+                $facts->{blocked_pre}      = { status => AAPP::Tests::plan_value( $pre_pf, 'Status' ) // '', blocked_on => $pre_bon };
+                $results->{blocked_halted} = $r_hlt;
+                $facts->{blocked_halted}   = { status => AAPP::Tests::plan_value( $hlt_pf, 'Status' ) // '' };
                 my $before = AAPP::Tests::plan_text( AAPP::T::Actions::E0::plan_file( $c{ready}{id} ) );
                 $results->{again} = $self->verb_call( 'freeze', $c{ready}{id} );
                 $facts->{again_same} = AAPP::Tests::plan_text( AAPP::T::Actions::E0::plan_file( $c{ready}{id} ) ) eq $before ? 1 : 0;
@@ -692,6 +711,12 @@ AAPP::Tests::register_action(
                 $r{json_overlap}  = $self->verb_call( 'plan', 'conflict-check', @id{qw(a c)}, 'json' );
                 $r{json_group}    = $self->verb_call( 'plan', 'conflict-free', $id{g2}, 'json' );
                 $r{json_free}     = $self->verb_call( 'plan', 'conflict-free', 'json' );
+                my $fa = AAPP::T::Actions::E0::plan_file( $id{a} );
+                my $fb = AAPP::T::Actions::E0::plan_file( $id{b} );
+                AAPP::Tests::plan_change( $fa, sub { $_[0]->set_field( 'Status', '🟥 BLOCKED' ); $_[0]->set_field( 'Blocked On', '#10 (was ⚡ In Development)' ); } );
+                AAPP::Tests::plan_change( $fb, sub { $_[0]->set_field( 'Status', '🟥 BLOCKED' ); $_[0]->set_field( 'Blocked On', '#11 (was 🟣 Under Review)' ); } );
+                $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'cf blocked fixture' );
+                $r{blocked} = $self->verb_call( 'plan', 'conflict-free' );
                 return { results => \%r, facts => { id => \%id } };
             }
         );

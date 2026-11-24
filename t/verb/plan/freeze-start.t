@@ -12,7 +12,8 @@ use AAPP::Tests     ();
 # Checks only: each reads the snapshot of A049 (t/actions/E2.pm; inventory .plans/pickup/salvage/freeze-start.md).
 
 our %NEEDS = map { ( $_ => ['A049'] ) } qw(test_freezes_and_activates test_refuses_unresolved_questions test_refuses_non_incubator_plan
-    test_records_base_sha_and_branch test_refuses_target_with_pending_fix test_worktree_freeze_start_creates_and_records test_refuses_uncommitted_plan_edits test_freeze_start_fills_invariants);
+    test_records_base_sha_and_branch test_refuses_target_with_pending_fix test_worktree_freeze_start_creates_and_records test_refuses_uncommitted_plan_edits test_freeze_start_fills_invariants
+    test_freeze_start_refuses_blocked_plan);
 
 # Usage     : my $r = call($self, 'ready')
 # Purpose   : One named call of A049; 'all' holds stdout and stderr.
@@ -121,6 +122,17 @@ sub test_refuses_uncommitted_plan_edits
     $self->true_or_die( $f->{same},      'the plan unchanged' );
     $self->true_or_die( $f->{head_same}, 'nothing committed' );
     $self->eq_or_die( $f->{status}, '🟣 Under Review', 'still under review' );
+    return 1;
+}
+
+sub test_freeze_start_refuses_blocked_plan
+{
+    my ($self) = @_;
+    my $f = facts( $self, 'blocked' );
+    my $r = call( $self, 'blocked' );
+    $self->eq_or_die( $r->{exit}, 1, 'exit 1' );
+    $self->true_or_die( has_line( $r->{all}, '#10' ) || index( $r->{all}, '#10' ) >= 0, 'names the blocker', $r->{all} );
+    $self->true_or_die( $f->{same}, 'plan untouched' );
     return 1;
 }
 

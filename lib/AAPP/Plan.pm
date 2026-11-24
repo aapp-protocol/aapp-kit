@@ -750,7 +750,7 @@ sub set_status
 sub refuse_unless_incubator
 {
     my ( $pf, $label ) = @_;
-    my $slug = AAPP::Config::plan_status_slug($pf) // '';
+    my $slug = AAPP::State::effective_status($pf);
     if ( $slug eq '' || $slug eq 'frozen' || $slug eq 'in-development' || $slug eq 'blocked' ) {
         AAPP::Logger::print_msg( 'ERROR', "[$label Refusal] Plan is not in the incubator (current status: " . AAPP::Config::plan_status_text($pf) . ').' );
         AAPP::Logger::print_msg( 'ERROR', '   Only 🟣 Under Review or 📝 Refining plans can be frozen.' );
@@ -1959,7 +1959,7 @@ sub member_files
 sub inflight
 {
     my ($except) = @_;
-    return grep { ( !defined $except || !same_file( $_, $except ) ) && ( AAPP::Config::plan_status_slug($_) // '' ) eq 'in-development' } current_files();
+    return grep { ( !defined $except || !same_file( $_, $except ) ) && AAPP::State::is_in_flight($_) } current_files();
 }
 
 # Usage     : my $state = conflict_state($plan_file)

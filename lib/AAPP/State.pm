@@ -182,6 +182,33 @@ sub plan_id
     return;
 }
 
+# Usage     : my $slug = effective_status($plan_file)
+# Purpose   : For a blocked plan, the status slug recorded under '(was ...)' in Blocked On; otherwise
+#             the plan's own status slug.
+# Returns   : Status slug string, or ''.
+sub effective_status
+{
+    my ($file) = @_;
+    my $slug = AAPP::Config::plan_status_slug($file) // '';
+    return $slug unless $slug eq 'blocked';
+    my $raw = plan_field( $file, 'Blocked On' );
+    return $slug unless defined $raw && $raw ne '';
+    my ( undef, $was ) = AAPP::Doc::Plan::blocked_on_parse($raw);
+    $was //= '';
+    return $slug unless $was ne '';
+    my $was_slug = AAPP::Config::plan_state_for_status_line("**Status:** $was");
+    return ( defined $was_slug && $was_slug ne '' ) ? $was_slug : $slug;
+}
+
+# Usage     : if ( is_in_flight($plan_file) ) { ... }
+# Purpose   : Whether a plan is in flight: ⚡ In Development, or 🟥 BLOCKED with (was ⚡ In Development).
+# Returns   : 1 or 0.
+sub is_in_flight
+{
+    my ($file) = @_;
+    return ( effective_status($file) // '' ) eq 'in-development' ? 1 : 0;
+}
+
 # Usage     : if ( is_group_plan($plan_file) ) { ... }
 # Purpose   : Tells a group plan by its title ('Group Plan P-<n>: …').
 # Returns   : 1 for a group plan, 0 otherwise.

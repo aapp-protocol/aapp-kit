@@ -147,6 +147,11 @@ sub test_commit_refuses_locked_section_edit
     my $r = $self->verb_call( 'plan', 'commit', 'P-1', 'edit blueprint' );
     $self->true_or_die( $r->{exit} != 0, 'locked §2 edit on frozen plan refused' );
     $self->match_or_die( $r->{out} . $r->{err}, qr/Technical Blueprint|locked/i, 'names locked section' );
+
+    my $bf = seed_plan( $self, 'P2-blk.md', status => '🟥 BLOCKED', fields => [ 'Blocked On' => '#10 (was 🔷 Frozen)' ] );
+    AAPP::Tests::plan_change( $bf, sub { return $_[0]->replace_line( 'Demo text.', 'Changed blueprint.' ); } );
+    my $rb = $self->verb_call( 'plan', 'commit', 'P-2', 'edit blocked frozen' );
+    $self->true_or_die( $rb->{exit} != 0, 'locked §2 edit on (was 🔷 Frozen) blocked plan refused' );
     return 1;
 }
 

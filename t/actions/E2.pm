@@ -394,6 +394,13 @@ AAPP::Tests::register_action(
                 $self->ok_cmd( 'git', 'config', 'aapp.planWorktrees', 'off' );
                 my $dir = '.workspace/P' . AAPP::T::Actions::E1::num( $wt->{id} );
                 $f{worktree} = { id => $wt->{id}, slug => $wt->{file} =~ s{.*/P[0-9]+-}{}r =~ s/\.md\z//r, text => AAPP::Tests::plan_text( $wt->{file} ), link => -l "$dir/.plans" ? 1 : 0, buffer => -d $dir ? buffer( $self, $dir ) : undef };
+
+                my $blk = ready_plan( $self, 'fs-blocked', 'l05.py' );
+                AAPP::Tests::plan_change( $blk->{file}, sub { $_[0]->set_field( 'Status', '🟥 BLOCKED' ); $_[0]->set_field( 'Blocked On', '#10 (was 🟣 Under Review)' ); } );
+                $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'fs blocked fixture' );
+                my $blk_before = AAPP::Tests::plan_text( $blk->{file} );
+                $r{blocked} = $self->verb_call( 'freeze-start', $blk->{id} );
+                $f{blocked} = { same => AAPP::Tests::plan_text( $blk->{file} ) eq $blk_before ? 1 : 0 };
                 return { results => \%r, facts => \%f };
             }
         );

@@ -13,7 +13,7 @@ use AAPP::Tests ();
 
 our %NEEDS = map { ( $_ => ['A042'] ) } qw(test_conflict_free_against_active_in_flight_plans test_conflict_free_with_reference_plan
     test_conflict_free_group_orders_members_in_waves test_group_waves_respect_in_flight_plans test_group_waves_filters_done_and_inflight_members
-    test_conflict_subcommands_json_token_output);
+    test_conflict_subcommands_json_token_output test_conflict_free_blocked_plans);
 
 # Usage     : my $r = call($self, 'waves')
 # Purpose   : One named call of A042; 'all' holds stdout and stderr.
@@ -143,6 +143,18 @@ sub test_conflict_subcommands_json_token_output
     $self->true_or_die( $doc{json_overlap} =~ /"clean": false/ && has( $doc{json_overlap}, '"target": "src/cf-a.sh"' ), 'the collision' );
     $self->true_or_die( has( $doc{json_group}, '"waves"' ) && has( $doc{json_group}, '"group": "' . id( $self, 'g2' ) . '"' ), 'the waves' );
     $self->true_or_die( has( $doc{json_free}, '"conflict_free"' ), 'the conflict-free list' );
+    return 1;
+}
+
+sub test_conflict_free_blocked_plans
+{
+    my ($self) = @_;
+    my $r = call( $self, 'blocked' );
+    my ( $pa, $pb, $pc ) = map { id( $self, $_ ) } qw(a b c);
+    my $free = section( $r->{all}, qr/Conflict-Free/, qr/Conflicting/ );
+    $self->eq_or_die( $r->{exit}, 0, 'exit' );
+    $self->true_or_die( has( $free, "$pb (blocked)" ), 'pre-start blocked plan stays candidate marked (blocked)', $r->{all} );
+    $self->true_or_die( line_with( section( $r->{all}, qr/Conflicting/ ), $pc, 'src/cf-a.sh', $pa ), 'halted (was ⚡) plan blocks overlapping candidate' );
     return 1;
 }
 

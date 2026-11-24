@@ -170,6 +170,7 @@ Run: `aapp test verb plan`
 - `t/verb/plan/conflict-free.t::test_conflict_free_with_reference_plan` -> compatible and incompatible against `<id>` (P-65)
 - `t/verb/plan/conflict-check.t::test_conflict_check_many_plans_and_group_expands` -> three plans pairwise; a group ID checks its members (P-65)
 - `t/verb/plan/conflict-free.t::test_conflict_free_group_orders_members_in_waves` -> two waves, the held-back member names the file and member (P-65)
+- `t/verb/plan/conflict-free.t::test_conflict_free_blocked_plans` -> a halted (`was ⚡`) plan blocks overlapping candidates, while a pre-start blocked (`was 🟣`) plan stays a candidate marked `(blocked)`
 - `t/verb/plan/conflict-free.t::test_group_waves_respect_in_flight_plans` -> a member colliding with a ⚡ plan outside the group waits for wave 2 (P-65)
 - `t/verb/plan/conflict-free.t::test_group_waves_filters_done_and_inflight_members` -> archived members left out, ⚡ members in flight (P-65)
 - `t/verb/plan/conflict-free.t::test_conflict_subcommands_json_token_output` -> valid JSON, same exit codes (P-65)
@@ -230,6 +231,7 @@ Run: `aapp test verb plan`
 - `t/verb/plan/closes.t::test_closes_add_and_remove_without_owner_block` -> adds and removes `#<num>` on `Also Closes` without owner-checkout refusal
 - `t/verb/plan/join.t::test_join_refusals` -> missing args, nesting a group plan, started plans, and `strict` join into an in-development group without `why` exit non-zero
 - `t/verb/plan/join.t::test_join_updates_group_and_strict_why` -> sets `Group`, updates `Members`, records `why` in the group ledger, and is idempotent on repeat
+- `t/verb/plan/join.t::test_join_pre_start_blocked_allowed` -> a pre-start blocked plan can join/leave a group; a halted (`was ⚡`) plan is refused
 - `t/verb/plan/join.t::test_strict_join_reports_r_num` -> a strict-mode join's `post-refine` (kind `group`) carries the R-line it wrote (`r_num` `R<n>`) and its `why`
 - `t/verb/plan/leave.t::test_leave_refuses_started_and_removes_membership` -> refuses started plans, clears `Group` and `Members`, and is idempotent when ungrouped
 - `t/verb/plan/queue.t::test_queue_refusals` -> unknown tokens, missing `before` targets, self-before, unqueued `before`/`remove` targets exit non-zero
@@ -303,6 +305,7 @@ Run: `aapp test verb plan`
 - `t/verb/plan/freeze.t::test_human_freeze_commits_in_lax` -> lax, no identity: the freeze commit lands (#81)
 - `t/verb/plan/freeze.t::test_freeze_refuses_bad_changelog_declaration` -> missing, malformed or over-long `**Changelog:**` field refuses freeze
 - `t/verb/plan/freeze.t::test_freeze_accepts_valid_changelog_declaration` -> a valid declaration freezes
+- `t/verb/plan/freeze.t::test_freeze_pre_start_blocked_plan` -> a pre-start blocked plan freezes with `Status: 🟥 BLOCKED` and `Blocked On: #<n> (was 🔷 Frozen)`; a halted (`was ⚡`) plan is refused
 - `t/verb/plan/freeze.t::test_refuses_plan_out_of_order` -> a plan out of the block order (a default section carrying another's number): exit 1 naming the section, plan unchanged (P-163)
 - `t/verb/plan/freeze.t::test_refuses_uncommitted_plan_edits` -> uncommitted plan edits: exit 1, nothing committed (#107)
 - `t/verb/plan/freeze.t::test_refuses_target_under_out_of_bounds` -> a Target File its own Out of Bounds covers (`lib/docs/x.md` under `lib/`): exit 1 naming both, plan stays `🟣`; a broad Target with a narrower Out of Bounds (`src/`, `src/secret.py`) freezes (#216)
@@ -355,6 +358,7 @@ Run: `aapp test verb plan`
 - `t/verb/plan/freeze-start.t::test_worktree_freeze_start_creates_and_records` -> with `on`, the worktree and links are created, Worktree and Base (develop) recorded, the plan bound there (P-54)
 - `t/verb/plan/freeze-start.t::test_refuses_uncommitted_plan_edits` -> uncommitted plan edits: exit 1, nothing committed (#107)
 - `t/verb/plan/freeze-start.t::test_freeze_start_fills_invariants` -> `freeze-start` fills the kit's invariants between the markers and writes the execution skeleton into the scratch file, as `start` does
+- `t/verb/plan/freeze-start.t::test_freeze_start_refuses_blocked_plan` -> `freeze-start` on a blocked plan refuses before freezing, naming its blocker, leaving the plan untouched
 - `t/verb/plan/done.t::test_archives_and_commits` -> move, `✅ Done`, buffer cleared, one commit
 - `t/verb/plan/done.t::test_done_empties_protocol_block` -> the archived plan keeps its two protocol markers with nothing between them
 - `t/verb/plan/done.t::test_done_removes_scratch` -> `done` removes the plan's scratch file

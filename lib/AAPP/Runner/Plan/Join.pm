@@ -52,8 +52,7 @@ sub regroup
         AAPP::Logger::print_msg( 'ERROR', "[Plan] $pid is a group plan; groups do not nest." );
         return RETURN_FAIL;
     }
-    my $slug = AAPP::Config::plan_status_slug($pf) // '';
-    if ( $slug eq 'in-development' || $slug eq 'blocked' ) {
+    if ( AAPP::State::is_in_flight($pf) ) {
         AAPP::Logger::print_msg( 'ERROR', "[Plan] $pid is already started; its group can no longer change." );
         return RETURN_FAIL;
     }

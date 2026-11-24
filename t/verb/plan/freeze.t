@@ -15,7 +15,7 @@ our %NEEDS = (
     ( map { ( $_ => ['A037'] ) } qw(test_refuses_unresolved_questions test_refuses_without_target_files test_refuses_unknown_plan
           test_freeze_refuses_bad_changelog_declaration test_refuses_uncommitted_plan_edits test_refuses_plan_out_of_order) ),
     ( map { ( $_ => ['A038'] ) } qw(test_freezes_and_commits test_refuses_non_incubator_plan test_human_freeze_commits_in_lax
-          test_freeze_accepts_valid_changelog_declaration) ),
+          test_freeze_accepts_valid_changelog_declaration test_freeze_pre_start_blocked_plan) ),
     test_commit_failure_is_loud                            => ['A039'],
     test_group_freeze_refuses_missing_architecture_section => ['A041'],
 );
@@ -124,6 +124,19 @@ sub test_freeze_refuses_bad_changelog_declaration
 }
 
 sub test_freeze_accepts_valid_changelog_declaration { my ($self) = @_; return frozen( $self, 'A038', 'cl_ok' ); }
+
+sub test_freeze_pre_start_blocked_plan
+{
+    my ($self) = @_;
+    my $r = call( $self, 'A038', 'blocked_pre' );
+    my $f = $self->action('A038')->{facts}{blocked_pre};
+    $self->eq_or_die( $r->{exit}, 0, 'pre-start blocked plan freezes', $r->{all} );
+    $self->true_or_die( index( $f->{status}, 'BLOCKED' ) >= 0, 'stays BLOCKED', $f->{status} );
+    $self->true_or_die( index( $f->{blocked_on}, '(was 🔷 Frozen)' ) >= 0, 'Blocked On records (was 🔷 Frozen)', $f->{blocked_on} );
+    my $rh = call( $self, 'A038', 'blocked_halted' );
+    $self->true_or_die( $rh->{exit} != 0, 'halted (was ⚡) blocked plan refused by freeze' );
+    return 1;
+}
 
 sub test_refuses_plan_out_of_order
 {

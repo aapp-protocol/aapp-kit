@@ -9,7 +9,9 @@ Run: `aapp test pre-commit`
 - `t/core/pre-commit.t::test_own_out_of_bounds_wins` -> a plan's own Out of Bounds wins over its broad target
 - `t/core/pre-commit.t::test_out_of_bounds_only_plan` -> with no targets, Out of Bounds still refuses and other files commit
 - `t/core/pre-commit.t::test_decides_from_text` -> the pre-commit decision, given plan text and staged paths, refuses and grants with no repository
-- `t/core/pre-commit.t::test_blocked_plan_refused` -> a blocked plan's own target is refused
+- `t/core/pre-commit.t::test_blocked_plan_refused` -> work bound to a blocked plan, or unbound work targeting a halted (`was ⚡ In Development`) plan, is refused (`blocked`)
+- `t/core/pre-commit.t::test_blocked_plan_does_not_block_active_plan` -> a `🟥 BLOCKED` plan (pre-start or halted) does not block a different active `⚡ In Development` plan from committing its own targets
+- `t/core/pre-commit.t::test_pre_start_blocked_restricts_nothing` -> a plan blocked before starting (`was 🟣 Under Review`) restricts no unbound commits
 - `t/core/pre-commit.t::test_hook_follows_adopter_statuses` -> adopter statuses from `aapp.planState.*` block or grant as the kit's do
 - `t/core/pre-commit.t::test_syntax_check_spaced_path` -> broken Python in a spaced path is refused by the syntax check
 - `t/core/pre-commit.t::test_deleting_out_of_bounds_file_refused` -> deleting an Out of Bounds file is refused

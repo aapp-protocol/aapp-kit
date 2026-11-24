@@ -33,21 +33,22 @@ sub run
     my ( @free, @hit );
     foreach my $p ( _plans() ) {
         my $state = AAPP::Plan::conflict_state($p);
-        if ( $state eq 'in-development' || $state eq 'done' || $state eq 'blocked' ) {
+        if ( $state eq 'done' || AAPP::State::is_in_flight($p) ) {
             next;
         }
+        my $label = AAPP::Config::plan_status_is( $p, 'blocked' ) ? _id($p) . ' (blocked)' : _id($p);
         my $col;
         foreach my $i (@fly) {
             my @c = AAPP::Plan::compare_targets( $p, $i );
             if (@c) {
-                $col = [ _id($p), _id($i), $c[0] ];
+                $col = [ $label, _id($i), $c[0] ];
                 last;
             }
         }
         if ( defined $col ) {
             push @hit, $col;
         } else {
-            push @free, _id($p);
+            push @free, $label;
         }
     }
     return report( 'Conflict-Free (can start now)', 'Conflicting (blocked by in-flight work)', \@free, \@hit, $json );

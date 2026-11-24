@@ -40,17 +40,31 @@ sub run
         AAPP::Logger::print_msg( 'ERROR', "[Freeze Refusal] pre-freeze hook vetoed freezing of plan '$pid'." );
         return RETURN_FAIL;
     }
-    if ( AAPP::Plan::set_status( $pf, 'frozen' ) != RETURN_OK ) {
+    my $was_blocked = AAPP::Config::plan_status_is( $pf, 'blocked' );
+    if ($was_blocked) {
+        require AAPP::Doc::Plan;
+        my ( $ids, undef, $perm ) = AAPP::Doc::Plan::blocked_on_parse( AAPP::State::plan_field( $pf, 'Blocked On' ) // '' );
+        my $frozen_txt = AAPP::Config::plan_status_render('frozen');
+        my $rendered   = AAPP::Doc::Plan::blocked_on_render( $ids, $frozen_txt, $perm );
+        if ( AAPP::Plan::write_plan_field( $pf, 'Blocked On', $rendered ) != RETURN_OK ) {
+            return RETURN_ERROR;
+        }
+        AAPP::State::forget($pf);
+    } elsif ( AAPP::Plan::set_status( $pf, 'frozen' ) != RETURN_OK ) {
         return RETURN_ERROR;
     }
     AAPP::Plan::lock_marked($pf);
-    AAPP::Plan::change_log_add( $pf, 'Plan locked and frozen into 🔷 Frozen via freeze.' );
+    my $log_msg = $was_blocked ? 'Plan locked and frozen (was 🔷 Frozen) while 🟥 BLOCKED via freeze.' : 'Plan locked and frozen into 🔷 Frozen via freeze.';
+    AAPP::Plan::change_log_add( $pf, $log_msg );
     my $rel = 'current/' . File::Basename::basename($pf);
     if ( AAPP::CommitEngine::plans_commit( "plan(freeze): lock blast radius and greenlight $pid", $rel ) != RETURN_OK ) {
         return RETURN_ERROR;
     }
     observe( $pf, $pid );
-    AAPP::Logger::print_msg( 'NOTICE', "🔷 [Freeze] Plan '$pid' locked and transitioned to 🔷 Frozen." );
+    my $notice = $was_blocked
+        ? "🔷 [Freeze] Plan '$pid' locked and frozen (stays 🟥 BLOCKED with (was 🔷 Frozen))."
+        : "🔷 [Freeze] Plan '$pid' locked and transitioned to 🔷 Frozen.";
+    AAPP::Logger::print_msg( 'NOTICE', $notice );
     AAPP::Plan::say_line("   Blueprint    : $pf");
     return RETURN_OK;
 }

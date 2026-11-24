@@ -65,6 +65,23 @@ sub test_join_updates_group_and_strict_why
     return 1;
 }
 
+sub test_join_pre_start_blocked_allowed
+{
+    my ($self) = @_;
+    my $pf = '.plans/current/P1-solo.md';
+    AAPP::Tests::plan_set( $pf, 'Status', '🟥 BLOCKED' );
+    AAPP::Tests::plan_change( $pf, sub { return $_[0]->set_field( 'Blocked On', '#10 (was 🟣 Under Review)' ); } );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'block P-1 pre-start' );
+    my $ok = $self->verb_call( { config => { 'aapp.governance' => 'lax' } }, 'plan', 'join', 'P-1', 'P-10' );
+    $self->eq_or_die( $ok->{exit}, 0, 'pre-start blocked plan can join: ' . $ok->{err} );
+
+    AAPP::Tests::plan_change( $pf, sub { return $_[0]->set_field( 'Blocked On', '#10 (was ⚡ In Development)' ); } );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'block P-1 halted' );
+    my $bad = $self->verb_call( 'plan', 'join', 'P-1', 'none' );
+    $self->true_or_die( $bad->{exit} != 0, 'halted (was ⚡) blocked plan refused by join' );
+    return 1;
+}
+
 sub test_strict_join_reports_r_num
 {
     my ($self) = @_;

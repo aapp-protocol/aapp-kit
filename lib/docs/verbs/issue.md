@@ -303,5 +303,5 @@ Run: `aapp test verb issue`
 - `t/verb/issue.t::test_close_refuses_undeclared_file` -> changed file neither in row nor declared refuses `close`, naming it (P-82)
 - `t/verb/issue.t::test_collision_notice` -> `fix` notices a plan in development that lists one of its files and opens (P-82)
 - `t/verb/issue.t::test_collision_refuse_setting` -> `aapp.fixCollision refuse` refuses on active plan collision; `force` allows it through (P-82)
-- `t/verb/issue.t::test_blocked_plan_is_no_collision` -> plan a hotfix blocks listing the hotfix's file neither warns nor refuses (P-82)
+- `t/verb/issue.t::test_blocked_plan_is_no_collision` -> plan a hotfix blocks listing the hotfix's file neither warns nor refuses, while an unrelated fix collides with a halted (`was ⚡`) plan (P-82)
 - `t/verb/issue.t::test_protected_file_refused` -> `fix <n> file` of a protected file is refused with nothing written (P-82)
