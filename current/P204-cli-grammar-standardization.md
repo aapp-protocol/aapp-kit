@@ -38,7 +38,7 @@ Merge criterion: every member archived and the pre-done gate green on the featur
 - **One pass over every command:** every runner under `lib/AAPP/Runner/` moves in this group; no member leaves a command for a later plan. Each member's §3 has one task per command, naming that command's tests.
 - **The first member to change a command moves its runner:** a runner moves to its spec, the reader and its result, whole, in the first member that changes its command: its arguments or its answer. A member that only edits a runner's internals, a hint or a message does not move it. A new runner is built on the reader from the start.
 - **A second path until the last member:** a command not yet moved still prints and returns a bare number, and the renderer accepts it, so the suite stays green on the feature branch. The final member removes that path and checks that no command returns a bare number. Develop keeps today's commands until the group merges.
-- **The final member is the clean-up log:** it stays `📝 Refining` until its turn; any member adds a clean-up task to it with a §2 line saying what is removed and why. It owns the kit's shared texts (`templates/seeds/AGENTS.md`, the skills and seeds that name command forms) and a test that every form follows the help notation.
+- **The final member (P-220) is the clean-up log:** it stays `📝 Refining` until its turn; any member adds a clean-up task to it with a §2 line saying what is removed and why. It owns the kit's shared texts (`templates/seeds/AGENTS.md`, the skills and seeds that name command forms) and a test that every form follows the help notation.
 - **Issues in the group's way:** #286, #282, #281 and #283 are fixed before the group starts. An issue in a member's files is closed by that member (`aapp plan closes add`).
 - **Kind and state decide short forms:** `aapp start`, `aapp freeze-start` and `aapp done` run the group command for a group plan (P-153); `aapp issue abort` ends an open fix, or withdraws the issue when none is open (P-210). Each resolution is an in-process call, one place.
 - **Each plan documents its own change:** a member updates the user pages its change touches (`README.md`, `MANUAL.md`, `CHEATSHEET.md`, `docs/`) in its own Target Files, while its context and internals are known; no documentation plan waits for the group.
@@ -57,13 +57,13 @@ Members run in eight steps, at most two at once; each lands on the feature branc
 | Step | Lane A | Lane B |
 | :--- | :--- | :--- |
 | 1 | P-156 | — |
-| 2 | P-205 | core member |
+| 2 | P-205 | P-217 |
 | 3 | P-153 | P-213 |
 | 4 | P-206 | P-208 |
 | 5 | P-210 | P-212 |
-| 6 | P-211 | setup and hooks member |
-| 7 | P-214 | remote member |
-| 8 | final member | — |
+| 6 | P-211 | P-218 |
+| 7 | P-214 | P-219 |
+| 8 | P-220 | — |
 
 1. **P-156** (`P156-command-reader-and-result.md`): the reader (`args_read`), the flags in `Runner.pm`, the result and its renderer, the second path, `snake_word` and the issue-field constants; #200, #280. First: every other member builds on it.
 2. **P-205** (`P205-amend-verb.md`): `aapp amend request | approve | refuse | withdraw | decision | deviation | status`, the ledger from the plan's header, and the move of requests into their plans at a group's `done`. It takes the ledger words P-153 drops, and both change group `done`.
@@ -75,10 +75,10 @@ Members run in eight steps, at most two at once; each lands on the feature branc
 8. **P-212** (`P212-pause-hold.md`): `aapp pause hold [ shared ] [ reason "<text>" ]`, `status`, `resume`.
 9. **P-213** (`P213-pickup-grammar.md`): every pickup command; `add`, `edit`, `draft` with the texts last, `draft … issue <sev> <type>` through `snake_word`; `pickup(<event>):` subjects.
 10. **P-214** (`P214-plan-arguments.md`): every `plan` and `review` command no member before it changes (`Plan/Abort`, `Active`, `Block`, `Unblock`, `Closes`, `Commit`, `ConflictCheck`, `ConflictFree`, `Done`, `Freeze`, `FreezeStart`, `Queue`, `Rebase`, `Rename`, `Start`, `Status`, `Tdd`, `Review/*`); `plan abort … [ reason "<text>" ]`, `plan closes <id> ( add | remove ) <num>`, `review flag` with its finding last; `plan(block|unblock|rename|queue):` subjects; #260, #239, #272, #273, #287. After P-153.
-11. **core member** (to be drafted): `status`, `help`, `test` (its declared stream), `release`, `develop`; #233, #214.
-12. **setup and hooks member** (to be drafted): `init`, `install`, `upgrade`, `uninstall`, `version`, the hook commands, `plugins`, `plugin-status`; #275.
-13. **remote member** (to be drafted): `sync`, `pull`, `push`, `companion`, `note` (`stage` with its text last), `ai`; #266, #225.
-14. **final member** (to be drafted, `📝 Refining` until its turn): removes the second path; the shared texts; the notation test; the clean-up tasks the members add.
+11. **P-217** (`P217-core-commands.md`): `status`, `help`, `test` (its declared stream), `release`, `develop`; #233, #214.
+12. **P-218** (`P218-setup-and-hook-commands.md`): `init`, `install`, `upgrade`, `uninstall`, `version`, the hook commands, `plugins`, `plugin-status`; #275.
+13. **P-219** (`P219-remote-commands.md`): `sync`, `pull`, `push`, `companion`, `note` (`stage` with its text last), `ai`; #266, #225.
+14. **P-220** (`P220-cli-grammar-cleanup.md`, `📝 Refining` until its turn): removes the second path; the shared texts; the notation test; the clean-up tasks the members add.
 
 ## Architecture & Codemap
 *Every changed section of `ARCHITECTURE.md` and `.agents/CODEMAP.md`, written out whole in a ```` fence, under the exact heading it has (or will have) in the file. Members do not edit these files; read the sections here as the target architecture. At the group's `done` a section replaces the file's section with the same heading, or is added at the end. `aapp plan commit` records a base line above each fence: `done` refuses a section the file changed meanwhile. Write `No changes.` under a file that keeps its content.*
