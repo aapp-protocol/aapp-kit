@@ -6,7 +6,7 @@
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
-* **Also Closes:** #260, #239, #272, #273
+* **Also Closes:** #260, #239, #272, #273, #287
 * **Base:** none
 * **Group:** P-204
 * **Commits:** none
