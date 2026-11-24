@@ -1,8 +1,8 @@
 # 🗺️ Plan P-213: Pickup Grammar
-* **Created:** 2026-11-23 | **Last Refined:** 2026-11-23
+* **Created:** 2026-11-23 | **Last Refined:** 2026-11-24
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-213
-* **Changelog:** Changed: pickup add, edit and draft take the grammar: the file a keyword, title and description last; draft issue with sev and type keywords; pickup commit subjects name their event
+* **Changelog:** Changed: every pickup command reads the grammar and answers through the result renderer: the file a keyword, title and description last; pickup commit subjects name their event
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -15,52 +15,72 @@
 ---
 
 ## 1. Context & Architectural Goal
-`pickup add "<title>" "<file>" "<description>"` and `pickup edit "<key>" "<new title>" "<file>" "<description>"` hold the optional file between two texts; `pickup draft "<key>" issue <sev> <type>` takes positional severity and type where `issue log` will take keywords (P-210); pickup commits are subjected `plan(refine): pickup …`.
+Today:
+- `pickup add "<title>" "<file>" "<description>"` and `pickup edit "<key>" "<new title>" "<file>" "<description>"` hold the optional file between two texts;
+- `pickup draft "<key>" issue <sev> <type>` checks severity and type with its own copies of the lists;
+- pickup commits are subjected `plan(refine): pickup …`.
 
-**Goal:** the pickup commands follow P-204 §2's grammar through P-156's argument reader, and their commits name their event.
+**Goal:** every pickup command follows P-204 §2. Each declares its spec, reads through `AAPP::Util::args_read` and returns its result to the renderer (P-156), and its commits name their event.
 
 ---
 
 ## 2. Technical Blueprint
 
 ### 2.1 Command forms
+In the help notation of P-204 §2.
+
 | Today | After |
 | :--- | :--- |
-| `pickup add "<title>" "<file>" "<description>"` | `pickup add [file <path>] "<title>" "<description>"` |
-| `pickup edit "<key>" "<new title>" "<file>" "<description>"` | `pickup edit <key> [file <path>] "<title>" "<description>"` |
-| `pickup draft "<key>" [plan <slug> \| issue <sev> <type>]` | `pickup draft <key> [plan <slug> \| issue sev <sev> type <type>]` |
+| `pickup add "<title>" "<file>" "<description>"` | `pickup add [ file <path> ] "<title>" "<description>"` |
+| `pickup add stdin [json]` | `pickup add stdin` |
+| `pickup edit "<key>" "<new title>" "<file>" "<description>"` | `pickup edit <key> [ file <path> ] "<title>" "<description>"` |
+| `pickup draft "<key>" [plan <slug> \| issue <sev> <type>]` | `pickup draft <key> [ plan <slug> \| issue <sev> <type> ]` |
+| `pickup delete "<key>"` | `pickup delete <key>` |
+| `pickup [list [<n> \| all] [category <cat>] [older-than <N>d] [sort age] [json]]` | `pickup [ list [ <n> \| all ] [ category <cat> ] [ older-than <N>d ] [ sort age ] ]` |
+| `pickup categories [json]` | `pickup categories` |
+| `pickup commit "<msg>"` | unchanged form |
 
-The file is optional, as today. The two trailing texts are title, then description. `list`, `categories`, `add stdin`, `delete` and `commit` stay.
+- `<key>` is the idea's title or its fingerprint-guarded index, as today: a target, not a text.
+- The two trailing texts are the title, then the description; the file is optional, as today.
+- `json` is the trailing flag, so `list`, `categories`, `edit` and `add stdin` lose their own `json` checks; their documents stay as `docs/reference/08-output-json.md` describes them.
+- `draft … issue <sev> <type>` checks both through `AAPP::Util::snake_word` with `ISSUE_SEVERITIES` and `aapp.issueTypes` (P-156, P-210), as `issue log` does; the type is stored in uppercase. `Draft.pm`'s reading of `@AAPP::Runner::Issue::Log::SEVERITIES` and its type regex leave.
 
 ### 2.2 Commit subjects
-`pickup(add): …`, `pickup(edit): …`, `pickup(delete): …`, `pickup(commit): …` replace `plan(refine): pickup …` (P-156 §2.4's rule, `<noun>(<event>):`).
+`pickup(add): …`, `pickup(edit): …`, `pickup(delete): …`, `pickup(draft): …`, `pickup(commit): …` replace `plan(refine): pickup …` (the `<noun>(<event>):` rule).
 
-### 2.3 Arguments
-`AAPP::Util::args_read` (P-156), with two trailing texts.
+### 2.3 The result
+- `add`, `edit`, `delete` and `draft` return the idea they touched (and, for `draft`, the plan or issue it made).
+- `list` and `categories` keep their documents.
+- `commit` returns the commit's hash.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break`.
-- **Fallback Inventory**: `None (Clean Break)`: the positional file and the positional severity and type leave the kit.
+- **Fallback Inventory**: `None (Clean Break)`: the positional file and `Draft.pm`'s own lists leave the kit.
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
+Order: step 3 of P-204, beside P-153. The tests already in `t/verb/pickup.t` for each command (`lib/docs/verbs/pickup.md`) are listed at refine with `aapp tdd`; the new and changed tests are named here.
 
-### Phase 1: Commands and subjects
-- [ ] Task 1.1: `add`, `edit`, `draft` (§2.1) through the reader.
-- [ ] Task 1.2: The `pickup(<event>):` subjects (§2.2).
+### Phase 1: The commands, one task each
+- [ ] Task 1.1: `pickup add`, with `file` and `stdin`. Test: `t/verb/pickup.t::test_add_file_keyword_texts_last` -> `file <path>` before title and description; three texts are refused; the subject is `pickup(add): …`.
+- [ ] Task 1.2: `pickup edit`. Test: `t/verb/pickup.t::test_edit_key_file_texts_last` -> `<key>`, then `file`, then title and description; the subject is `pickup(edit): …`.
+- [ ] Task 1.3: `pickup draft`, the issue fields through `snake_word`. Tests:
+  - `t/verb/pickup.t::test_draft_issue_fields_from_lists` -> `issue high core` makes an issue with `High` and `CORE`; a type off `aapp.issueTypes` is refused before any write
+  - `t/verb/pickup.t::test_draft_subject` -> the subject is `pickup(draft): …`
+- [ ] Task 1.4: `pickup delete`. Test: `t/verb/pickup.t::test_delete_subject` -> the subject is `pickup(delete): …`.
+- [ ] Task 1.5: `pickup list`. Test: `t/core/output_json.t::test_pickup_objects` -> checked unchanged.
+- [ ] Task 1.6: `pickup categories`. Tests: its tests in `pickup.t`, named at refine.
+- [ ] Task 1.7: `pickup commit`. Test: `t/verb/pickup.t::test_commit_subject` -> the subject is `pickup(commit): …`.
 
-### Phase 2: Docs
-- [ ] Task 2.1: Contract `lib/docs/verbs/pickup.md`; `CHEATSHEET.md`.
+### Phase 2: Contracts and documentation
+- [ ] Task 2.1: Contract `lib/docs/verbs/pickup.md`, each form in the help notation; `CHEATSHEET.md`.
+- [ ] Task 2.2: The user pages this plan's change touches (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/08-output-json.md`; each re-checked against the code at refine.
+- [ ] Task 2.3: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the changes.
 
 ### Phase 3: Verification
-- [ ] Task 3.1: Test inventory at refine (`aapp tdd`), against the test files as the members before it leave them; full suite (`aapp test strict quiet`).
-- [ ] Task 3.2: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the changes.
-- [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`).
+- [ ] Task 3.1: Full suite (`aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
 
-
-### Phase 4: User documentation
-- [ ] Task 4.1: The user pages this plan's change touches, in its own Target Files (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`; each re-checked against the code at refine.
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
@@ -69,15 +89,20 @@ The file is optional, as today. The two trailing texts are title, then descripti
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose.
-- [ ] `lib/AAPP/Runner/Pickup/Add.pm` -> Form, subject.
-- [ ] `lib/AAPP/Runner/Pickup/Edit.pm` -> Form, subject.
-- [ ] `lib/AAPP/Runner/Pickup/Draft.pm` -> `issue sev <sev> type <type>`.
-- [ ] `lib/AAPP/Runner/Pickup/Delete.pm` -> Subject.
-- [ ] `lib/AAPP/Runner/Pickup/Commit.pm` -> Subject.
+- [ ] `lib/AAPP/Runner/Pickup.pm` -> The pickup words.
+- [ ] `lib/AAPP/Runner/Pickup/Add.pm` -> Form, subject, result.
+- [ ] `lib/AAPP/Runner/Pickup/Edit.pm` -> Form, subject, result; its `json` check leaves.
+- [ ] `lib/AAPP/Runner/Pickup/Draft.pm` -> The issue fields through `snake_word`; subject, result.
+- [ ] `lib/AAPP/Runner/Pickup/Delete.pm` -> Subject, result.
+- [ ] `lib/AAPP/Runner/Pickup/List.pm` -> Spec, result.
+- [ ] `lib/AAPP/Runner/Pickup/Categories.pm` -> Spec, result.
+- [ ] `lib/AAPP/Runner/Pickup/Commit.pm` -> Subject, result.
 - [ ] `lib/docs/verbs/pickup.md` -> The forms and subjects.
 - [ ] `t/verb/pickup.t` -> The forms and subjects.
+- [ ] `t/core/output_json.t` -> Checked unchanged.
 - [ ] `CHEATSHEET.md` -> The forms.
-- [ ] `docs/reference/02-cli-commands-and-verbs.md` -> The pickup forms (none named today; the page gains them with the grammar).
+- [ ] `docs/reference/02-cli-commands-and-verbs.md` -> The pickup forms.
+- [ ] `docs/reference/08-output-json.md` -> The pickup documents.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Unchanged.
@@ -90,5 +115,6 @@ The file is optional, as today. The two trailing texts are title, then descripti
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-24:** Aligned with P-204 §2: every pickup command one task each, through `args_read` and the result renderer; `draft … issue <sev> <type>` stays positional, checked by `snake_word`; `json` the trailing flag; the help notation.
 * **2026-11-23:** The user documentation its change touches is this plan's own work: the pages join the Target Files, with a task (P-204 §2).
 * **2026-11-23:** Cut from P-156 (Argument Order) for group P-204; command forms agreed in chat; the test inventory follows at refine, once the members before it have landed.
