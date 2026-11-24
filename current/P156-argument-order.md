@@ -2,7 +2,7 @@
 * **Created:** 2026-11-12 | **Last Refined:** 2026-11-24
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-156
-* **Changelog:** Changed: one argument reader for every command: action, target, keyword pairs and bare tokens, free text last
+* **Changelog:** Changed: one argument reader, trailing json and quiet flags, and one result renderer for every command
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -15,46 +15,137 @@
 ---
 
 ## 1. Context & Architectural Goal
-Every runner in `lib/AAPP/Runner/` reads its own arguments, each in its own way, so the grammar of P-204 §2 (`aapp <noun> <action> <target> [<keyword> <value>]… ["free text"]`) is a convention each runner may break: a free text in the middle, a keyword mistaken for text, an unknown token taken as a reason.
+Every runner in `lib/AAPP/Runner/` reads its own arguments, prints its own output and refuses in its own words. `AAPP::Runner::run` removes `json` and `quiet` from any position, so a text or keyword value that is exactly `json` swallows itself, and the `json` checks in six runners never see the word. 27 runners keep a usage string of their own beside the verb contract's form. Only `status` and `issue list` can answer in JSON.
 
-**Goal:** one argument reader, `AAPP::Util::args_read`, that every command of group P-204 reads its arguments through. It is first in the group: P-205, P-208, P-153, P-206 and the plans cut from this one (P-210 to P-214) use it for every command they add or change.
+**Goal:** the foundations of group P-204, which every other member builds on:
+- one argument reader against an allow-list spec;
+- the trailing flags `json` and `quiet`;
+- one result per command and one renderer, text or JSON;
+- one word check (`snake_word`) and the issue-field constants;
+- a temporary second path, so that commands not yet moved still run.
+
+P-156 moves no command of its own: each member moves its commands to these foundations.
 
 ---
 
 ## 2. Technical Blueprint
 
-### 2.1 `AAPP::Util::args_read($spec, @args)`
-- **The spec**, declared at the top of each runner: the command's usage/synopsis string, the keywords that take a value (`file`, `branch`, `note`, `sev`, …; repeatable or once; required or optional; whether empty `""` is allowed), the bare tokens (`force`, `json`, `'land now'` as a space-separated multi-word token, …), and the number of trailing texts (0, 1 or 2; optional or required).
-- **The reading**, after the runner took its action and target: keyword pairs and bare tokens in any order, then the trailing texts. Multi-word bare tokens are matched by longest-match lookahead before single-word tokens or trailing text. A keyword consumes the next argument unconditionally (quoted text included, so `note "force"` holds `"force"` without treating it as a bare token or trailing text).
-- **Refusals**, each before any write, printing `[ ERROR ]` via `AAPP::Logger::print_msg` naming the command's usage from `$spec`: an unknown token, a keyword without its value (or empty `""` unless allowed), a keyword given twice that is not repeatable, a required keyword missing, a text that is not last (a known keyword or token after it), too many or too few trailing texts.
-- **The answer**: returns `(RETURN_OK, \%parsed)` on success (hash of keywords with list refs for repeatable ones, bare tokens set, and trailing texts in order) or `(RETURN_FAIL, undef)` on refusal.
-- One implementation in `AAPP::Util`, beside `plan_number` and `plan_sort`; no runner keeps a parser of its own for the commands the group changes.
+### 2.1 The spec and the reader: `AAPP::Util::args_read($spec, @args)`
+- **The spec**, declared at the top of each runner (P-204 §2, the allow-list):
+  - `verb`: the command's words, as `aapp help` names them (`issue log`), for the refusal's pointer;
+  - `keywords`: each with `repeat` (once or repeatable) and `required`;
+  - `tokens`: the one-word tokens the command takes;
+  - `texts`: the number of positional texts, 0, 1 or 2, each required and non-empty;
+  - `quiet`: whether the command takes the `quiet` flag.
+- **The reading**, after the dispatcher took the action and the target:
+  - keyword pairs and tokens in any order; a keyword takes the next argument as its value, whatever it says;
+  - an argument equal to a keyword or token of the spec is that word;
+  - the remaining arguments are the texts and come last.
+- **Refusals**, each before any write, each a message ending `see 'aapp help <verb>'`:
+  - an unknown argument (anything the spec does not name), even when every other argument is valid;
+  - a keyword without its value, or with an empty value;
+  - a keyword given twice that is not repeatable;
+  - a required keyword missing;
+  - a keyword or token after a text;
+  - too many or too few texts, or an empty one;
+  - `quiet` given to a command whose spec does not take it.
+- **The answer:** `(RETURN_OK, \%parsed)`: keywords (a list for a repeatable one), tokens set, texts in order. Or `(RETURN_FAIL, $message)`. It prints nothing.
 
-### 2.2 The grammar contract
-`lib/docs/core/util.md` holds the reader's contract; P-204 §2 holds the grammar. The members' verb contracts name their forms.
+### 2.2 The trailing flags in `AAPP::Runner::run`
+- `json` and `quiet` are taken from the end of the arguments only, in either order, each at most once; a trailing `json` or `quiet` is always the flag.
+- Anywhere else they are ordinary arguments, so the command's spec refuses them as unknown.
+- `json` is accepted by every command and sets `$AAPP::Runner::global_json`; `quiet` sets `$AAPP::Runner::global_quiet`, and the reader refuses it when the spec does not take it.
+
+### 2.3 One result and one renderer
+- **The result:** every command's `run` returns `{ rc, message, data, notices }`:
+  - `rc`: a return number of `AAPP::Constants`;
+  - `message`: the one line a person reads;
+  - `data`: the command's own fields, as `docs/reference/08-output-json.md` lists them;
+  - `notices`: `[ level, section, text ]` items, as `AAPP::JSON::notices_json` takes them.
+
+  A refusal is a result with its `rc` and `message`.
+- **The renderer** in `AAPP::Runner`, after the command returns:
+  - text: the message and the notices through `AAPP::Logger::print_msg`, the info lines left out under `quiet`;
+  - JSON: the envelope (`AAPP::JSON::envelope_pairs`) with the command's `data` fields at the top level and `message` for a command without fields of its own; on failure the error document, with the message also on stderr. `status` and `issue list` keep their documents as they are; version `1.0` stays, since fields are only added.
+- **The dispatcher:** `delegate`'s refusal of an unknown or missing word is a result too, so `aapp bogus json` prints the error document.
+- **A declared stream:** a command may declare that it streams its own protocol while it runs (`aapp test`, TAP): the stream is printed as it comes (to stderr under `json`), and the command's result is rendered at the end. The core member builds `aapp test` on it.
+- **The second path (temporary):** a command not yet moved returns a bare number and prints for itself; the renderer passes the number through as the exit code. The final member of P-204 removes this path.
+
+### 2.4 One word check and the issue fields
+- `AAPP::Util::snake_word($given, $allowed, $max_len)`:
+  - accepts one snake word (`^[A-Za-z0-9_]+$`) of at most `$max_len` characters;
+  - matches it regardless of case against `$allowed`, a list (array ref) or a single text;
+  - returns `(RETURN_OK, $spelling)` with the allowed value's own spelling, or `(RETURN_FAIL, $message)`.
+- `AAPP::Constants` gains `ISSUE_SEVERITIES` (`Critical High Medium Low`), `ISSUE_TYPE_MAX_LEN` (32) and `DEFAULT_ISSUE_TYPES` (`CORE`). P-210 and P-213 call `snake_word` with them; neither writes a check of its own.
+
+### 2.5 Explicit returns and the issues in these files
+- The code this plan writes or changes returns explicit values: no `return undef`; a failure travels as `(RETURN_FAIL, $message)`.
+- #200: `AAPP::Util::plan_number` accepts a bare number (`128`); `AAPP::State::resolve_plan_path` reuses it instead of matching on its own.
+- #280: `AAPP::Logger` prints to STDERR through a UTF-8 layer, so a message with non-ASCII text prints without the `Wide character` warning.
+
+### 2.6 The contracts
+- `lib/docs/core/util.md`: `args_read`, `snake_word`, `plan_number`, `plan_sort`.
+- `lib/docs/core/runner.md`: the trailing flags, the result, the renderer, the dispatcher's refusal, the declared stream, the second path.
+- `docs/reference/02-cli-commands-and-verbs.md`: the grammar, the help notation (P-204 §2) and the reader's refusals, in its introduction; the forms themselves are each member's.
+- `docs/reference/08-output-json.md`: the JSON document of every command (`message`, the error document on any failure).
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break`.
-- **Fallback Inventory**: `None (Clean Break)`: a new function; the runners move to it with the member that changes them.
+- **Compatibility Mode**: `Clean Break` for the flags and the reader.
+- **Fallback Inventory**:
+  - **The second path** (§2.3): `AAPP::Runner` accepts a bare return number from a command not yet moved. Why: the suite stays green on the feature branch while the members move their commands. Retired by the final member of P-204, before the group's `done`.
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: The reader
-- [ ] Task 1.1: `AAPP::Util::args_read` (§2.1), its spec form and its refusals.
+- [ ] Task 1.1: `AAPP::Util::args_read` (§2.1). Tests:
+  - `t/core/util.t::test_args_read_keywords_and_tokens` -> keyword pairs (once and repeatable) and tokens in any order, then 0, 1 or 2 texts
+  - `t/core/util.t::test_args_read_keyword_takes_next` -> a keyword value equal to a token name (`note force`) stays the keyword's value
+  - `t/core/util.t::test_args_read_word_is_word` -> a lone argument equal to a token of the spec is the token, so a missing text is refused
+  - `t/core/util.t::test_args_read_unknown_refuses_all` -> one unknown argument refuses the whole command, with every other argument valid
+  - `t/core/util.t::test_args_read_refusals` -> keyword without value or with an empty one, repeated once-only keyword, missing required keyword, keyword or token after a text, too many or too few texts, an empty text; each message ends `see 'aapp help <verb>'`
+  - `t/core/util.t::test_args_read_prints_nothing` -> a refusal returns `(RETURN_FAIL, $message)` and prints nothing
 
-### Phase 2: Contract and verification
-- [ ] Task 2.1: Contract `lib/docs/core/util.md`; tests `t/core/util.t`:
-  - `t/core/util.t::test_args_read_keywords_and_tokens` -> parses single/repeatable keyword pairs and bare tokens (including multi-word `'land now'`) in any order, plus 0/1/2 trailing texts last.
-  - `t/core/util.t::test_args_read_keyword_value_quoting` -> a keyword value matching a token name (`note "force"`) stays a keyword value and is not read as a bare token.
-  - `t/core/util.t::test_args_read_refusals` -> refuses unknown token, missing/empty keyword value, duplicate non-repeatable keyword, missing required keyword, text before keyword/token, and wrong trailing text count, printing `[ ERROR ]` with usage and returning `RETURN_FAIL`.
-- [ ] Task 2.2: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the reader.
-- [ ] Task 2.3: Full suite (`aapp test strict quiet`); log every finding outside the Target Files as an issue.
+### Phase 2: The flags
+- [ ] Task 2.1: `AAPP::Runner::run` takes `json` and `quiet` from the end only (§2.2); the reader refuses `quiet` where the spec does not take it. Tests:
+  - `t/core/runner.t::test_flags_from_the_end` -> `json`, `quiet`, `json quiet` and `quiet json` at the end set the flags
+  - `t/core/runner.t::test_flag_not_last_is_an_argument` -> `json` before another argument reaches the command as an argument
+  - `t/core/runner.t::test_flag_twice_refused` -> `json json` is refused
+  - `t/core/util.t::test_args_read_quiet_by_spec` -> `quiet` is refused unless the spec takes it
 
+### Phase 3: The result and the renderer
+- [ ] Task 3.1: The result and the renderer (§2.3). Tests:
+  - `t/core/runner.t::test_render_text` -> a result prints its message and its notices; under `quiet` the info lines are left out
+  - `t/core/runner.t::test_render_json_fields_top_level` -> under `json` the envelope holds the command's fields at the top level, or `message`
+  - `t/core/runner.t::test_render_failure_error_document` -> a failed result prints the error document on stdout and its message on stderr
+  - `t/core/output_json.t::test_status_json_parses`, `t/core/output_json.t::test_issue_list_json_parses` -> checked unchanged: both documents as before
+- [ ] Task 3.2: The dispatcher's refusal as a result. Test:
+  - `t/core/runner.t::test_unknown_word_json_error_document` -> `aapp bogus json` prints the error document
+- [ ] Task 3.3: The declared stream. Test:
+  - `t/core/runner.t::test_declared_stream_to_stderr_under_json` -> a command that declares a stream prints it to stderr under `json`, and stdout holds one object
+- [ ] Task 3.4: The second path. Test:
+  - `t/core/runner.t::test_bare_number_passes_through` -> a command returning a bare number exits with its code, its own output unchanged
 
-### Phase 3: User documentation
-- [ ] Task 3.1: The user pages this plan's change touches, in its own Target Files (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`; each re-checked against the code at refine.
+### Phase 4: The word check, the constants and the issues
+- [ ] Task 4.1: `AAPP::Util::snake_word` and the issue-field constants (§2.4). Tests:
+  - `t/core/util.t::test_snake_word_list_and_text` -> a list and a single text are matched regardless of case; the allowed spelling is returned
+  - `t/core/util.t::test_snake_word_refusals` -> a hyphen, a space, an empty value and a value over `$max_len` are refused
+- [ ] Task 4.2: #200, `plan_number` accepts a bare number and `resolve_plan_path` reuses it. Tests:
+  - `t/core/util.t::test_plan_number_bare` -> `128`, `P-128`, `P128` and `P128-slug.md` give 128
+  - `t/core/plan_resolver.t::test_resolver_bare_number` -> a bare number resolves the plan
+- [ ] Task 4.3: #280, the UTF-8 layer on STDERR. Test:
+  - `t/core/runner.t::test_print_msg_non_ascii_no_warning` -> an `[ ERROR ]` line with an emoji and accented letters prints without a warning
+
+### Phase 5: Contracts and documentation
+- [ ] Task 5.1: `lib/docs/core/util.md` and `lib/docs/core/runner.md` (§2.6), each naming its tests.
+- [ ] Task 5.2: `docs/reference/02-cli-commands-and-verbs.md`: the grammar, the help notation and the reader's refusals.
+- [ ] Task 5.3: `docs/reference/08-output-json.md`: every command's document, `message`, the error document.
+- [ ] Task 5.4: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds them.
+
+### Phase 6: Verification
+- [ ] Task 6.1: Full suite (`aapp test strict quiet`); log every finding outside the Target Files as an issue.
+
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
@@ -63,22 +154,34 @@ Every runner in `lib/AAPP/Runner/` reads its own arguments, each in its own way,
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose.
-- [ ] `lib/AAPP/Util.pm` -> `args_read`.
+- [ ] `lib/AAPP/Util.pm` -> `args_read`, `snake_word`, `plan_number` (#200).
+- [ ] `lib/AAPP/Constants.pm` -> The issue-field constants.
+- [ ] `lib/AAPP/Runner.pm` -> The trailing flags, the renderer, the dispatcher's refusal, the declared stream, the second path.
+- [ ] `lib/AAPP/Logger.pm` -> `quiet` in the renderer; the UTF-8 layer on STDERR (#280).
+- [ ] `lib/AAPP/JSON.pm` -> The document with the command's fields and `message`.
+- [ ] `lib/AAPP/State.pm` -> `resolve_plan_path` reuses `plan_number` (#200).
 - [ ] `NEW FILE` -> `lib/docs/core/util.md` -> Its contract.
+- [ ] `NEW FILE` -> `lib/docs/core/runner.md` -> Its contract.
 - [ ] `NEW FILE` -> `t/core/util.t` -> Its tests.
-- [ ] `docs/reference/02-cli-commands-and-verbs.md` -> The grammar every command follows and the refusals of the reader.
+- [ ] `NEW FILE` -> `t/core/runner.t` -> Its tests.
+- [ ] `t/core/plan_resolver.t` -> The bare-number test.
+- [ ] `lib/docs/core/plan_resolver.md` -> Names the bare-number test.
+- [ ] `t/core/output_json.t` -> Checked unchanged.
+- [ ] `docs/reference/02-cli-commands-and-verbs.md` -> The grammar, the notation and the refusals.
+- [ ] `docs/reference/08-output-json.md` -> Every command's document.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `lib/AAPP/Runner/` -> No runner changes here; each member moves its own commands to the reader.
+- [ ] `lib/AAPP/Runner/` -> No runner moves here; each member moves its own commands.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [x] **Question 1 (Commands no member changes):** they keep their own parsing after the group (`AAPP::Sync::parse_args`, `AAPP::Tests::parse_args` among them); a later plan moves them to the reader. Decided 2026-11-23.
+* [x] **Question 1 (Every command):** every command moves to the reader and the renderer inside group P-204, each in the member that owns it; none is left for a later plan. Decided 2026-11-24.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-24:** The foundations of P-204: the reader refuses any unknown argument and prints nothing; the trailing flags; one result and one renderer; `snake_word` and the issue-field constants; the second path; #200 and #280. Q1 reversed: every command moves inside the group.
 * **2026-11-24:** Design review refinements: dropped `lib/AAPP/Tests.pm` (already in `%LIBRARIES`), specified `args_read` return/error contract and multi-word token matching, and added §3 test inventory.
 * **2026-11-23:** The user documentation its change touches is this plan's own work: the pages join the Target Files, with a task (P-204 §2).
 * **2026-11-23:** Q1: the commands no member changes move to the reader in a later plan.
