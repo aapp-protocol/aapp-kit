@@ -82,6 +82,7 @@ P-156 moves no command of its own: each member moves its commands to these found
   - text: the message and the notices through `AAPP::Logger::print_msg`, the info lines left out under `quiet`;
   - JSON: the envelope (`AAPP::JSON::envelope_pairs`) with the command's `data` fields at the top level and `message` for a command without fields of its own; on failure the error document, with the message also on stderr. `status` and `issue list` keep their documents as they are; version `1.0` stays, since fields are only added.
 - **The alias table:** `lib/aliases.tsv`, beside `lib/verbs.tsv`, one line per alias: `alias<TAB>canonical<TAB>reason`. One lookup, `AAPP::Runner::canonical_name($word)`, used by the dispatcher and the `aapp` entry: the canonical name first, then the table, which forwards; else the refusal. This plan writes the table with its header line only; P-218 moves today's aliases into it (`update`, `-v`, `--version`, `-h`, `--help`, each with its reason). The 02 reference page lists the table's aliases, read from it.
+- **A trailing `help`:** at every layer, a last argument `help` (or its aliases `-h`, `--help`) after a noun or a word prints that command's help and runs nothing: `aapp plan draft help` is `aapp help plan`. It is read from the end with the flags, so `help` is never a value or a text, as `json` and `quiet` are not. The `aapp` entry's first-word-only rule (`@HELP_WORDS`, `aapp:56-62`) leaves for this one.
 - **The dispatcher:** a noun given without a word prints its help, as `aapp help <noun>` does, and exits 0 (`aapp hooks`, `aapp pause`). An unknown word is refused; that refusal is a result too, so `aapp bogus json` prints the error document.
 - **A declared stream:** a command may declare that it streams its own protocol while it runs (`aapp test`, TAP): the stream is printed as it comes (to stderr under `json`), and the command's result is rendered at the end. The core member builds `aapp test` on it.
 - **The second path (temporary):** a command not yet moved returns a bare number and prints for itself; the renderer passes the number through as the exit code. The final member of P-204 removes this path.
@@ -150,6 +151,7 @@ P-156 moves no command of its own: each member moves its commands to these found
 - [ ] Task 3.2: The dispatcher: a bare noun prints its help; an unknown word's refusal is a result. Tests:
   - `t/core/runner.t::test_unknown_word_json_error_document` -> `aapp bogus json` prints the error document
   - `t/core/runner.t::test_bare_noun_prints_its_help` -> a noun without a word prints the same text as `aapp help <noun>` and exits 0
+  - `t/core/runner.t::test_trailing_help_at_every_layer` -> `aapp plan draft help` and `aapp issue log help` print their help and write nothing; `-h` and `--help` do the same
 - [ ] Task 3.5: The alias table and `canonical_name`. Tests:
   - `t/core/runner.t::test_alias_forwards_to_canonical` -> a fixture table line `old	new	renamed` makes `old` run `new`; a canonical name is found before the table
   - `t/core/runner.t::test_alias_table_lines_need_reason` -> a line without a reason, or naming an unknown canonical name, fails the table check
@@ -216,7 +218,7 @@ P-156 moves no command of its own: each member moves its commands to these found
 ---
 
 ## 📦 6. Change Log & Refinement History
-* **2026-11-24:** §2.3: a noun given without a word prints its help (exit 0); an unknown word is refused; the alias table `lib/aliases.tsv` and its one lookup `canonical_name`.
+* **2026-11-24:** §2.3: a noun given without a word prints its help (exit 0); an unknown word is refused; the alias table `lib/aliases.tsv` and its one lookup `canonical_name`; a trailing `help` at every layer prints that command's help.
 * **2026-11-24:** §2.1: the spec gains `targets`, each with a count and a check (the existing function of its kind, passed by the runner); one set of counts for targets and keywords (`one`, `optional`, `one-plus`, `optional-plus`); only the last target may be optional or repeated; three tests. §2.6: "How to read a command line" in the 02 page, the CHEATSHEET legend and the MANUAL pointer. A kind whose names hold hyphens keeps its own lookup, never `snake_word`.
 * **2026-11-24:** File renamed from P156-argument-order.md to P156-command-reader-and-result.md.
 * **2026-11-24:** The foundations of P-204: the reader refuses any unknown argument and prints nothing; the trailing flags; one result and one renderer; `snake_word` and the issue-field constants; the second path; #200 and #280. Q1 reversed: every command moves inside the group.
