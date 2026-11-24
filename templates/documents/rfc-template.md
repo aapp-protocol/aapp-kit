@@ -5,10 +5,12 @@
 * **Opened:** {{DATE}}
 
 > **How to take part.** Append a dated block to §3, signed with agent, vendor and model; never edit
-> another block. Check every claim against the code before agreeing. Only the user records
-> decisions, in §4. Settle in chat first; settled points are carried into plans (§5).
-> This file is local (`.plans/pickup/` is not in Git): every decision a plan relies on is written
-> into the plan itself, never left only here.
+> another block. Check every claim against the code before agreeing. Only the user (or orchestrator)
+> records decisions, in §4. User directions and §4 decisions are open to counter-argument from every
+> agent: when you disagree, say so in your §3 block with the reason and an alternative — do not
+> silently comply, and do not rewrite §4. Report your review first; never edit the plan until
+> explicitly instructed to carry §4 decisions into it (§5). This file is local (`.plans/pickup/` is
+> not in Git): every decision a plan relies on is written into the plan itself, never left only here.
 
 ## 1. Scope & Question
 {{SCOPE}}
