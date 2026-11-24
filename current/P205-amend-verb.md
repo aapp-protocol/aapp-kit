@@ -61,7 +61,7 @@ A request number `<n>` is `73`, `R73`, `r73`, a range `73..75`, or `all`, as tod
 - Heading requests, decisions and the `new member` lines (`AAPP::Plan::join_record`: requester the group, no file) stay on the group plan.
 
 ### 2.6 Commit subjects, hook and event
-- Subjects `amend(<action>): <ledger-id> …` (P-156 §2.4): `amend(request): P-204 R7 from P-205`, `amend(approve): P-204 R7..R9 land-now`, `amend(refuse): P-204 R7`, `amend(withdraw): P-204 R7`, `amend(decision): P-204 D3 (R7)`, `amend(deviation): P-205 DEV-2`. They replace `plan(amend): …`.
+- Subjects `amend(<action>): <ledger-id> …` (P-204 §2): `amend(request): P-204 R7 from P-205`, `amend(approve): P-204 R7..R9 land-now`, `amend(refuse): P-204 R7`, `amend(withdraw): P-204 R7`, `amend(decision): P-204 D3 (R7)`, `amend(deviation): P-205 DEV-2`. They replace `plan(amend): …`.
 - `post-amend` and the log event: command `amend`, event the action; payload `plan_id` (the plan named), `ledger` (the ledger's plan), `r_num`, `by` (the requester, or the approver), `why`, `file`. `scope`, `subaction`, `target_id` and `owner` leave.
 
 ### 2.7 Module and catalog
