@@ -21,7 +21,7 @@ Since P-64 a group cuts `feature/<slug>` from its parent; its members start from
 - `* **Landing:** feature` (the default the group template writes): today's behaviour.
 - `* **Landing:** parent`: no feature branch; members are cut from the group's parent and land there one by one; the group's `done` archives the group and writes its Architecture & Codemap sections and umbrella changelog entry, merging nothing.
 
-The field is never edited by hand: one command writes it, `aapp group landing <gid> feature|parent`.
+The field is never edited by hand: one command writes it, `aapp group landing <gid> ( feature | parent )`.
 
 ---
 
@@ -33,12 +33,12 @@ The field is never edited by hand: one command writes it, `aapp group landing <g
 - The field is one of the group kind's head fields, `AAPP::Doc::Group` (P-153), after `Feature Branch`.
 - One accessor reads it, `AAPP::State::group_landing($group_file)`: the value, or `feature` when the field is missing (a group drafted before this plan).
 
-### 2.2 `aapp group landing <gid> feature|parent`
-A word of P-153's `aapp group` noun, `lib/AAPP/Runner/Group/Landing.pm`: `landing` joins `AAPP::Runner::Group`'s words, so `pre-group`, `post-group` and the log event carry `event => 'landing'`; its contract lines go in `lib/docs/verbs/group.md`.
+### 2.2 `aapp group landing <gid> ( feature | parent )`
+A word of P-153's `aapp group` noun, `lib/AAPP/Runner/Group/Landing.pm`, built on P-156 from the start (P-204 §2): its spec takes the two values as tokens, it reads through `AAPP::Util::args_read` and returns `{ rc, message, data, notices }` (`data`: the group and its landing value). `landing` joins `AAPP::Runner::Group`'s words, so `pre-group`, `post-group` and the log event carry `event => 'landing'`; its contract lines go in `lib/docs/verbs/group.md`, its form in the help notation.
 - Allowed while the group is 🟣 Under Review or 📝 Refining.
 - Refused from 🔷 Frozen on, naming the way back: send the group back to Refining, then run it again.
 - Refused for a plan that is not a group, and for a value not in the allow-list, naming both values.
-- Writes the field through `AAPP::Doc::Group` under the plan's lock (`AAPP::Plan::plan_edit`), inserting it when missing, and commits the group plan alone as `group(landing): <gid> <value>` (P-153's `<noun>(<event>)` subjects).
+- Writes the field through `AAPP::Doc::Group` under the plan's lock (`AAPP::Plan::plan_edit`), inserting it when missing, and commits the group plan alone as `group(landing): <gid> <value>` (the `<noun>(<event>)` subjects of P-204 §2).
 - The value already set: nothing changes, and it says so.
 
 ### 2.3 The landing branch, one accessor
@@ -49,7 +49,7 @@ A word of P-153's `aapp group` noun, `lib/AAPP/Runner/Group/Landing.pm`: `landin
 The readers of a group's `Feature Branch` that mean "where members go" switch to it:
 - member start: the worktree base in `AAPP::Plan` (`start_in_worktree`);
 - group-caused fixes: the group check of `aapp issue fix <num> group <gid>` (`lib/AAPP/Runner/Issue/Fix.pm`) and `AAPP::Issue::fix_target_branch` (`issue close` lands there);
-- `land now`: the branch of a group ledger in `lib/AAPP/Runner/Amend.pm` (P-205);
+- `land-now`: the branch of a group ledger in `lib/AAPP/Runner/Amend.pm` (P-205);
 - the group board (`aapp group <gid>`, `Group/Info.pm`) names the landing mode and branch; `group list` shows each group's mode; `group check` expects a feature branch only for `feature`;
 - status: the branch shown for a group (`lib/AAPP/Runner/Status.pm`); its JSON gains `landing` (`feature` | `parent`), and `feature_branch` stays `null` for a `parent` group (`docs/reference/08-output-json.md`).
 
@@ -114,11 +114,11 @@ The readers that find a group by its branch stay on `Feature Branch`; a `parent`
 - [ ] `t/verb/plan/abort.t::test_abort_parent_group_drops_no_branch` -> no branch is deleted; members' landed commits stay on the parent
 - [ ] `t/verb/status.t::test_status_group_shows_landing_branch` -> the group line names its feature branch or its parent
 - [ ] `t/core/output_json.t::test_json_group_landing` -> a group carries `landing`; `feature_branch` is `null` for a `parent` group
-- [ ] `t/verb/amend.t::test_land_now_parent_group_lands_on_parent` -> `land now` on a `parent` group's ledger lands on the parent
+- [ ] `t/verb/amend.t::test_land_now_parent_group_lands_on_parent` -> `land-now` on a `parent` group's ledger lands on the parent
 
 ### Phase 1: The field and the command
 - [ ] Task 1.1: The group template writes `* **Landing:** feature`; `AAPP::State::group_landing`. **Tests:** `doc_group.t` landing tests, `test_draft_writes_landing_feature`.
-- [ ] Task 1.2: `aapp group landing <gid> feature|parent` (§2.2): the status gate, the refusals, the write under lock, the commit, the no-change case. **Tests:** `group.t` `test_landing_*`.
+- [ ] Task 1.2: `aapp group landing <gid> ( feature | parent )` (§2.2): the spec, `args_read` and the result; the status gate, the refusals, the write under lock, the commit, the no-change case. **Tests:** `t/verb/group.t::test_landing_sets_parent_and_commits`, `t/verb/group.t::test_landing_allowed_while_refining`, `t/verb/group.t::test_landing_refused_from_frozen`, `t/verb/group.t::test_landing_refuses_non_group`, `t/verb/group.t::test_landing_refuses_unknown_value`, `t/verb/group.t::test_landing_inserts_missing_field`, `t/verb/group.t::test_landing_same_value_no_commit`, `t/verb/group.t::test_landing_fires_noun_events`.
 
 ### Phase 2: The landing branch
 - [ ] Task 2.1: `AAPP::State::group_branch`; the readers that switch and the ones that stay (§2.3), status JSON `landing`. **Tests:** `issue.t`, `status.t`, `output_json.t`, `amend.t`, the `group.t` board, check and list tests.
@@ -172,7 +172,7 @@ The readers that find a group by its branch stay on `Feature Branch`; a `parent`
 - [ ] `t/core/output_json.t` -> The `landing` key.
 - [ ] `lib/docs/core/output_json.md` -> Contract line.
 - [ ] `docs/reference/08-output-json.md` -> The `landing` key.
-- [ ] `lib/AAPP/Runner/Amend.pm` -> `land now` on a group ledger reads the landing branch.
+- [ ] `lib/AAPP/Runner/Amend.pm` -> `land-now` on a group ledger reads the landing branch.
 - [ ] `t/verb/amend.t` -> Same.
 - [ ] `lib/docs/verbs/amend.md` -> Contract line.
 - [ ] `CHEATSHEET.md` -> The command.
@@ -192,7 +192,7 @@ The readers that find a group by its branch stay on `Feature Branch`; a `parent`
 - [ ] `t/verb/plan/abort.t` -> Group abort under `parent`.
 - [ ] `t/verb/status.t` -> The landing branch shown.
 - [ ] `t/core/output_json.t` -> The `landing` key.
-- [ ] `t/verb/amend.t` -> `land now` under `parent`.
+- [ ] `t/verb/amend.t` -> `land-now` under `parent`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Runner/Plan/Done.pm` -> A plan's own done is unchanged; its Base already names where it lands (P-179).
@@ -206,6 +206,7 @@ The readers that find a group by its branch stay on `Feature Branch`; a `parent`
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-24:** Aligned with P-204 §2: `group landing` built on P-156's reader and result, its form in the help notation, its tests named in its task; `land-now`; the subject rule from P-204 §2. `Plan/Abort` keeps its command here (only its internals change); P-214 moves it.
 * **2026-11-23:** The user documentation its change touches is this plan's own work: the pages join the Target Files, with a task (P-204 §2).
 * **2026-11-23:** After P-153's later decisions: the board, `group check` and `group list` show or respect the landing mode; `aapp start <gid>` on a `parent` group; four tests (42 in 9 files), `Group/Info.pm`, `Check.pm`, `List.pm` join the Target Files.
 * **2026-11-23:** Failure tests declared (38 in 9 files); the block check refuses an unknown Landing value; status JSON gains `landing`; a `parent` group's `done` lands its docs commit through the same integration as `feature` (its preconditions apply); contract and JSON reference pages join the Target Files.
