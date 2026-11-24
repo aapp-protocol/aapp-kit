@@ -49,7 +49,7 @@ P-156 moves no command of its own: each member moves its commands to these found
   | `optional-plus` | zero, one or more | `[ <id> [ <id> ]... ]` |
 
   Only the last target may be `optional`, `one-plus` or `optional-plus`; the reader refuses a spec that breaks this, so no command can declare an ambiguous form.
-- **The checks:** a target's `check` is a reference to the existing function of its kind, passed by the runner: `AAPP::Util::plan_number` (a plan id's form), `AAPP::State::issue_id_valid` (an issue id), `AAPP::Git::Refs::rev` (a commit), a request or correction number's form check (P-205, P-208), or `snake_word` with a list (a word from a list, such as the test engine's suite names). The reader knows no kinds; it calls the check, silent, and refuses naming the target when it fails. Whether the thing named exists stays the command's decision.
+- **The checks:** a target's `check` is a reference to the existing function of its kind, passed by the runner: `AAPP::Util::plan_number` (a plan id's form), `AAPP::State::issue_id_valid` (an issue id), `AAPP::Git::Refs::rev` (a commit), a request or correction number's form check (P-205, P-208), or `snake_word` with a list (a snake word from a list, such as an issue type). A kind whose names hold hyphens (verbs, test files) keeps its own lookup (`AAPP::Runner::Help`'s verb catalog, `AAPP::Tests::select_tests`). The reader knows no kinds; it calls the check, silent, and refuses naming the target when it fails. Whether the thing named exists stays the command's decision.
 - **The reading**, after the dispatcher took the action:
   - the targets first, each read by its count and its check;
   - then keyword pairs and tokens in any order; a keyword takes the next argument as its value, whatever it says;
@@ -209,7 +209,7 @@ P-156 moves no command of its own: each member moves its commands to these found
 ---
 
 ## 📦 6. Change Log & Refinement History
-* **2026-11-24:** §2.1: the spec gains `targets`, each with a count and a check (the existing function of its kind, passed by the runner); one set of counts for targets and keywords (`one`, `optional`, `one-plus`, `optional-plus`); only the last target may be optional or repeated; three tests. §2.6: "How to read a command line" in the 02 page, the CHEATSHEET legend and the MANUAL pointer.
+* **2026-11-24:** §2.1: the spec gains `targets`, each with a count and a check (the existing function of its kind, passed by the runner); one set of counts for targets and keywords (`one`, `optional`, `one-plus`, `optional-plus`); only the last target may be optional or repeated; three tests. §2.6: "How to read a command line" in the 02 page, the CHEATSHEET legend and the MANUAL pointer. A kind whose names hold hyphens keeps its own lookup, never `snake_word`.
 * **2026-11-24:** File renamed from P156-argument-order.md to P156-command-reader-and-result.md.
 * **2026-11-24:** The foundations of P-204: the reader refuses any unknown argument and prints nothing; the trailing flags; one result and one renderer; `snake_word` and the issue-field constants; the second path; #200 and #280. Q1 reversed: every command moves inside the group.
 * **2026-11-24:** Design review refinements: dropped `lib/AAPP/Tests.pm` (already in `%LIBRARIES`), specified `args_read` return/error contract and multi-word token matching, and added §3 test inventory.
