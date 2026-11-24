@@ -70,27 +70,27 @@ Per RFC decisions `D1`–`D6`, this plan aligns the entire blocking mechanism ar
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Accessors, Design Locks & Plan/Issue Readers
-- [ ] Task 1.1: Add `AAPP::State::effective_status($pf)` and `AAPP::State::is_in_flight($pf)`, and update `AAPP::Plan::inflight`, `AAPP::Issue::check_collisions`, `AAPP::Runner::Plan::Join`, and `AAPP::Runner::Plan::ConflictFree`.
+- [x] Task 1.1: Add `AAPP::State::effective_status($pf)` and `AAPP::State::is_in_flight($pf)`, and update `AAPP::Plan::inflight`, `AAPP::Issue::check_collisions`, `AAPP::Runner::Plan::Join`, and `AAPP::Runner::Plan::ConflictFree`.
   - `t/verb/plan/conflict-free.t::test_conflict_free_blocked_plans` -> halted (`was ⚡`) plan blocks overlapping candidates; pre-start blocked (`was 🟣`) plan stays a candidate and is marked as blocked in the report.
   - `t/verb/plan/join.t::test_join_pre_start_blocked_allowed` -> pre-start blocked plan can join/leave; halted (`was ⚡`) plan is refused.
   - `t/verb/issue.t::test_blocked_plan_is_no_collision` -> fix for the blocker issue `#X` is exempt via `plan_blocked_ids`, while an unrelated issue `#Y` collides with a halted (`was ⚡`) plan (and ignores pre-start blocked plans).
-- [ ] Task 1.2: Update `AAPP::Runner::Plan::Commit` and `AAPP::Hooks::PreCommit` design locks to read `effective_status`.
+- [x] Task 1.2: Update `AAPP::Runner::Plan::Commit` and `AAPP::Hooks::PreCommit` design locks to read `effective_status`.
   - `t/verb/plan/commit.t::test_commit_refuses_locked_section_edit` -> `(was 🔷 Frozen)` and `(was ⚡ In Development)` blocked plans refuse §2/§4 edits, while pre-start `(was 🟣)` blocked plans allow them.
   - `t/core/pre-commit.t::test_frozen_design_lock` -> pre-commit design lock enforces §2/§4 immutability on `(was 🔷 Frozen)` / `(was ⚡ In Development)` blocked plans.
-- [ ] Task 1.3: Update `AAPP::Plan::refuse_unless_incubator`, `Freeze.pm`, and `FreezeStart.pm`.
+- [x] Task 1.3: Update `AAPP::Plan::refuse_unless_incubator`, `Freeze.pm`, and `FreezeStart.pm`.
   - `t/verb/plan/freeze.t::test_freeze_pre_start_blocked_plan` -> pre-start blocked plan freezes with `Status: 🟥 BLOCKED` and `Blocked On: #<n> (was 🔷 Frozen)`; `was ⚡` remains refused.
   - `t/verb/plan/freeze-start.t::test_freeze_start_refuses_blocked_plan` -> `freeze-start` on a blocked plan refuses before freezing, naming the blocker, leaving the plan untouched.
 
 ### Phase 2: Hook Enforcement Scope
-- [ ] Task 2.1: Remove the global `blocked` scans in `lib/AAPP/Hooks/WriteGuard.pm` and `lib/AAPP/Hooks/PreCommit.pm`; enforce `blocked` on the active/bound plan and on unbound work targeting a halted (`is_in_flight` + `blocked`) plan.
+- [x] Task 2.1: Remove the global `blocked` scans in `lib/AAPP/Hooks/WriteGuard.pm` and `lib/AAPP/Hooks/PreCommit.pm`; enforce `blocked` on the active/bound plan and on unbound work targeting a halted (`is_in_flight` + `blocked`) plan.
   - `t/core/write-guard.t::test_blocked_plan_grants_nothing` & `t/core/pre-commit.t::test_blocked_plan_refused` -> work bound to a blocked plan (and unbound work targeting a halted `was ⚡` plan) is denied/refused with `reason => 'blocked'`.
   - `t/core/write-guard.t::test_blocked_plan_does_not_block_active_plan` & `t/core/pre-commit.t::test_blocked_plan_does_not_block_active_plan` -> an active `⚡` plan sharing a target with a `🟥 BLOCKED` plan (pre-start or halted) writes and commits freely.
   - `t/core/write-guard.t::test_pre_start_blocked_restricts_nothing` & `t/core/pre-commit.t::test_pre_start_blocked_restricts_nothing` -> unbound work on a pre-start blocked plan's targets is not refused as `blocked`.
 
 ### Phase 3: Contracts & Verification
-- [ ] Task 3.1: Update `lib/docs/core/pre-commit.md`, `lib/docs/core/write-guard.md`, `lib/docs/verbs/plan.md`, and `lib/docs/verbs/issue.md`.
-- [ ] Task 3.2: Run `aapp test core pre-commit`, `aapp test core write-guard`, `aapp test core verb_contracts`, `aapp test verb plan`, and `aapp test verb issue`.
-- [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 3.1: Update `lib/docs/core/pre-commit.md`, `lib/docs/core/write-guard.md`, `lib/docs/verbs/plan.md`, and `lib/docs/verbs/issue.md`.
+- [x] Task 3.2: Run `aapp test core pre-commit`, `aapp test core write-guard`, `aapp test core verb_contracts`, `aapp test verb plan`, and `aapp test verb issue`.
+- [x] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
