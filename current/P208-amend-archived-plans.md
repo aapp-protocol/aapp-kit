@@ -28,7 +28,7 @@ In the help notation of P-204 §2:
 ```text
 aapp amend archived <pid> file <path> [ file <path> ]... "<why>"
 ```
-Then P-205's actions on the archived plan, by C number: `approve <pid> <n>`, `refuse <pid> <n> "<reason>"`, `withdraw <pid> <n> "<why>"`, `status <pid>`; and the amendment commit in the correction's mini plan (`aapp commit "<msg>" amendment <n>` at this plan's turn; P-211 later moves the message last, hints included). A C number is `1`, `C1` or `c1`, as P-205 takes `73`, `R73` or `r73`; on an archived plan a number always means its C line. The `archived` action is built on P-156 (P-204 §2): its spec in `Amend.pm`'s, `args_read`, and its result (`data`: the archived plan, the C number, its files and state); `approve`, `refuse`, `withdraw` and `status` already read through it (P-205) and return the C line in their results. Run from a plan in development's own checkout (that plan is the requester, `AAPP::Plan::owner_check`) or ad hoc from the main checkout (requester `—`).
+Then P-205's actions on the archived plan, by C number: `approve <pid> <n>`, `refuse <pid> <n> "<reason>"`, `withdraw <pid> <n> "<why>"`, `status <pid>`; and the amendment commit in the correction's mini plan (`aapp commit "<msg>" amendment <n>` at this plan's turn; P-211 later moves the message last, hints included). A C number is `1`, `C1` or `c1`, as P-205 takes `73`, `R73` or `r73`; on an archived plan a number always means its C line. The form is read by P-205's `AAPP::Doc::Plan::ledger_number` with series `C` (`my @correction_numbers = AAPP::Doc::Plan::ledger_number($arg, 'C')`), one implementation for both series (P-156 §2.1). The `archived` action is built on P-156 (P-204 §2): its spec in `Amend.pm`'s, `args_read`, and its result (`data`: the archived plan, the C number, its files and state); `approve`, `refuse`, `withdraw` and `status` already read through it (P-205) and return the C line in their results. Run from a plan in development's own checkout (that plan is the requester, `AAPP::Plan::owner_check`) or ad hoc from the main checkout (requester `—`).
 
 ### 2.2 The correction line, `C<n>`, the one record
 - `<pid>` is found by `AAPP::Plan::archived_file` (P-205): `done/`, then `release/*/plans/`; a file-name lookup, no archive scan. A plan in `current/` is refused, naming `aapp amend request`; an unknown id is refused.
@@ -179,6 +179,7 @@ Order: step 4 of P-204, beside P-206; it starts once #286 is fixed.
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-24:** §2.1: P-205's `AAPP::Doc::Plan::ledger_number`, series `C`, reads the C forms.
 * **2026-11-24:** Aligned with P-204 §2: `amend archived` built on P-156's reader and result, the help notation; one task per command with its tests; `status`'s `corrections` in its result; the queue seed goes to the final member.
 * **2026-11-23:** The user documentation its change touches is this plan's own work: the pages join the Target Files, with a task (P-204 §2).
 * **2026-11-23:** Failure tests declared (29 in 7 files); `status json` gains `corrections`; the mini plan, queue and JSON tests and their contracts join the Target Files.
