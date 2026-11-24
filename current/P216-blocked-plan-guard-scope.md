@@ -5,7 +5,7 @@
 * **Changelog:** Changed: Align `BLOCKED` plan semantics across hooks, design locks, `inflight`, `check_collisions`, `freeze`, `freeze-start`, `join`, and `conflict-free`
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -115,6 +115,7 @@ Per RFC decisions `D1`–`D6`, this plan aligns the entire blocking mechanism ar
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-24:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-23:** Plan scaffolded from `#288` and initial blueprint authored.
 * **2026-11-24:** Carried RFC decisions `D1`–`D3` into §1–§4 (`is_in_flight` accessor, hooks, `inflight`, `check_collisions`, `freeze`, `join`, `conflict-free`, contracts, and tests).
 * **2026-11-24:** Carried RFC decisions `D4`–`D6` into §1–§4 (`effective_status` design locks in `Plan::Commit` & `PreCommit`, `freeze-start` refusal before freeze, and `conflict-free` blocked candidate marking).
