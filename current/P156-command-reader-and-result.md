@@ -34,23 +34,36 @@ P-156 moves no command of its own: each member moves its commands to these found
 ### 2.1 The spec and the reader: `AAPP::Util::args_read($spec, @args)`
 - **The spec**, declared at the top of each runner (P-204 §2, the allow-list):
   - `verb`: the command's words, as `aapp help` names them (`issue log`), for the refusal's pointer;
-  - `keywords`: each with `repeat` (once or repeatable) and `required`;
+  - `targets`: in order, each with a `count` and a `check` (below);
+  - `keywords`: each with a `count`;
   - `tokens`: the one-word tokens the command takes;
   - `texts`: the number of positional texts, 0, 1 or 2, each required and non-empty;
   - `quiet`: whether the command takes the `quiet` flag.
-- **The reading**, after the dispatcher took the action and the target:
-  - keyword pairs and tokens in any order; a keyword takes the next argument as its value, whatever it says;
+- **The counts**, one set for targets and keywords, each the form of the help notation (P-204 §2):
+
+  | Count | Means | Notation |
+  | :--- | :--- | :--- |
+  | `one` | exactly one | `<id>` |
+  | `optional` | zero or one | `[ <id> ]` |
+  | `one-plus` | one or more | `<id> [ <id> ]...` |
+  | `optional-plus` | zero, one or more | `[ <id> [ <id> ]... ]` |
+
+  Only the last target may be `optional`, `one-plus` or `optional-plus`; the reader refuses a spec that breaks this, so no command can declare an ambiguous form.
+- **The checks:** a target's `check` is a reference to the existing function of its kind, passed by the runner: `AAPP::Util::plan_number` (a plan id's form), `AAPP::State::issue_id_valid` (an issue id), `AAPP::Git::Refs::rev` (a commit), a request or correction number's form check (P-205, P-208), or `snake_word` with a list (a word from a list, such as the test engine's suite names). The reader knows no kinds; it calls the check, silent, and refuses naming the target when it fails. Whether the thing named exists stays the command's decision.
+- **The reading**, after the dispatcher took the action:
+  - the targets first, each read by its count and its check;
+  - then keyword pairs and tokens in any order; a keyword takes the next argument as its value, whatever it says;
   - an argument equal to a keyword or token of the spec is that word;
   - the remaining arguments are the texts and come last.
 - **Refusals**, each before any write, each a message ending `see 'aapp help <verb>'`:
   - an unknown argument (anything the spec does not name), even when every other argument is valid;
+  - a target missing, or one its check refuses (the target named);
   - a keyword without its value, or with an empty value;
-  - a keyword given twice that is not repeatable;
-  - a required keyword missing;
+  - a keyword given more often than its count allows, or a required one missing;
   - a keyword or token after a text;
   - too many or too few texts, or an empty one;
   - `quiet` given to a command whose spec does not take it.
-- **The answer:** `(RETURN_OK, \%parsed)`: keywords (a list for a repeatable one), tokens set, texts in order. Or `(RETURN_FAIL, $message)`. It prints nothing.
+- **The answer:** `(RETURN_OK, \%parsed)`: targets in order (a list for a `-plus` one), keywords (a list for a `-plus` one), tokens set, texts in order. Or `(RETURN_FAIL, $message)`. It prints nothing.
 
 ### 2.2 The trailing flags in `AAPP::Runner::run`
 - `json` and `quiet` are taken from the end of the arguments only, in either order, each at most once; a trailing `json` or `quiet` is always the flag.
@@ -87,7 +100,15 @@ P-156 moves no command of its own: each member moves its commands to these found
 ### 2.6 The contracts
 - `lib/docs/core/util.md`: `args_read`, `snake_word`, `plan_number`, `plan_sort`.
 - `lib/docs/core/runner.md`: the trailing flags, the result, the renderer, the dispatcher's refusal, the declared stream, the second path.
-- `docs/reference/02-cli-commands-and-verbs.md`: the grammar, the help notation (P-204 §2) and the reader's refusals, in its introduction; the forms themselves are each member's.
+- `docs/reference/02-cli-commands-and-verbs.md` gains, before the commands, a section **How to read a command line**, for people:
+  - the order of a command: noun, action, targets, keywords and tokens (in any order), texts, then `json` and `quiet`;
+  - the notation, each with an example: no brackets = required; `[ … ]` = optional; `( a | b )` = one of; `[ x [ x ]... ]` = zero, one or more; `x [ x ]...` = one or more; the four counts by name;
+  - texts: their number is fixed, each required; an optional text is a keyword value (`reason "<text>"`);
+  - quotes: the shell removes them, so an argument equal to a word of the command is that word, and a trailing `json` or `quiet` is the flag;
+  - refusals: an unknown word refuses the whole command before any write, and each refusal points to `aapp help <verb>`.
+
+  The forms themselves are each member's.
+- `CHEATSHEET.md` gains a one-line legend of the notation above its tables, and `MANUAL.md` a short section pointing to the 02 page.
 - `docs/reference/08-output-json.md`: the JSON document of every command (`message`, the error document on any failure).
 
 ### 🔄 Migration & Compatibility Strategy
@@ -100,12 +121,16 @@ P-156 moves no command of its own: each member moves its commands to these found
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: The reader
+`t/core/util.t` calls `AAPP::Util` directly on arguments and text: no repository, no git, no sandbox (the text class of P-159), as `t/core/doc_plan.t` does. `t/core/runner.t` runs the renderer in process on a result hash; only the dispatcher's refusal (`aapp bogus json`) runs `aapp`, in an empty directory.
 - [ ] Task 1.1: `AAPP::Util::args_read` (§2.1). Tests:
-  - `t/core/util.t::test_args_read_keywords_and_tokens` -> keyword pairs (once and repeatable) and tokens in any order, then 0, 1 or 2 texts
+  - `t/core/util.t::test_args_read_keywords_and_tokens` -> keyword pairs of each count and tokens in any order, then 0, 1 or 2 texts
+  - `t/core/util.t::test_args_read_targets_by_count` -> `one`, `optional`, `one-plus` and `optional-plus` targets read before the keywords, a list for a `-plus` one
+  - `t/core/util.t::test_args_read_target_check_refused` -> a target its check refuses is named in the refusal; the check is called silent
+  - `t/core/util.t::test_args_read_spec_last_target_only` -> a spec with an `optional` or `-plus` target before another target is refused
   - `t/core/util.t::test_args_read_keyword_takes_next` -> a keyword value equal to a token name (`note force`) stays the keyword's value
   - `t/core/util.t::test_args_read_word_is_word` -> a lone argument equal to a token of the spec is the token, so a missing text is refused
   - `t/core/util.t::test_args_read_unknown_refuses_all` -> one unknown argument refuses the whole command, with every other argument valid
-  - `t/core/util.t::test_args_read_refusals` -> keyword without value or with an empty one, repeated once-only keyword, missing required keyword, keyword or token after a text, too many or too few texts, an empty text; each message ends `see 'aapp help <verb>'`
+  - `t/core/util.t::test_args_read_refusals` -> keyword without value or with an empty one, a keyword more often than its count allows, missing required keyword, keyword or token after a text, too many or too few texts, an empty text; each message ends `see 'aapp help <verb>'`
   - `t/core/util.t::test_args_read_prints_nothing` -> a refusal returns `(RETURN_FAIL, $message)` and prints nothing
 
 ### Phase 2: The flags
@@ -140,7 +165,7 @@ P-156 moves no command of its own: each member moves its commands to these found
 
 ### Phase 5: Contracts and documentation
 - [ ] Task 5.1: `lib/docs/core/util.md` and `lib/docs/core/runner.md` (§2.6), each naming its tests.
-- [ ] Task 5.2: `docs/reference/02-cli-commands-and-verbs.md`: the grammar, the help notation and the reader's refusals.
+- [ ] Task 5.2: `docs/reference/02-cli-commands-and-verbs.md`: the section "How to read a command line" (§2.6); `CHEATSHEET.md`: the notation legend; `MANUAL.md`: its pointer to the 02 page.
 - [ ] Task 5.3: `docs/reference/08-output-json.md`: every command's document, `message`, the error document.
 - [ ] Task 5.4: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds them.
 
@@ -168,7 +193,9 @@ P-156 moves no command of its own: each member moves its commands to these found
 - [ ] `t/core/plan_resolver.t` -> The bare-number test.
 - [ ] `lib/docs/core/plan_resolver.md` -> Names the bare-number test.
 - [ ] `t/core/output_json.t` -> Checked unchanged.
-- [ ] `docs/reference/02-cli-commands-and-verbs.md` -> The grammar, the notation and the refusals.
+- [ ] `docs/reference/02-cli-commands-and-verbs.md` -> "How to read a command line": the order, the notation, texts, quotes, refusals.
+- [ ] `CHEATSHEET.md` -> The notation legend.
+- [ ] `MANUAL.md` -> A short section pointing to "How to read a command line".
 - [ ] `docs/reference/08-output-json.md` -> Every command's document.
 
 ### 🛑 Out of Bounds (Do Not Touch)
@@ -182,6 +209,7 @@ P-156 moves no command of its own: each member moves its commands to these found
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-24:** §2.1: the spec gains `targets`, each with a count and a check (the existing function of its kind, passed by the runner); one set of counts for targets and keywords (`one`, `optional`, `one-plus`, `optional-plus`); only the last target may be optional or repeated; three tests. §2.6: "How to read a command line" in the 02 page, the CHEATSHEET legend and the MANUAL pointer.
 * **2026-11-24:** File renamed from P156-argument-order.md to P156-command-reader-and-result.md.
 * **2026-11-24:** The foundations of P-204: the reader refuses any unknown argument and prints nothing; the trailing flags; one result and one renderer; `snake_word` and the issue-field constants; the second path; #200 and #280. Q1 reversed: every command moves inside the group.
 * **2026-11-24:** Design review refinements: dropped `lib/AAPP/Tests.pm` (already in `%LIBRARIES`), specified `args_read` return/error contract and multi-word token matching, and added §3 test inventory.
