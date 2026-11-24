@@ -1,8 +1,8 @@
 # 🗺️ Plan P-219: Remote Commands
 * **Created:** 2026-11-24 | **Last Refined:** 2026-11-24
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue / Milestone:** none
 * **Plan ID:** P-219
-* **Changelog:** Changed: Remote Commands
+* **Changelog:** Changed: sync, pull, push, companion, note and ai read the grammar and answer through the result renderer; note stage takes its text last
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -15,65 +15,139 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+The commands that reach other repositories, or record attribution, read and print each in their own way:
+- `sync`, `pull` and `push` take `[remote] [strategy]`, two optional values in a row, read by their own parser (`AAPP::Sync::parse_args`): a strategy word counts as a remote when a remote of that name exists;
+- `note stage "<text>"` takes its text before its keywords;
+- `note` and `ai` run their `status` when given no word;
+- `notes.rewriteRef` names `refs/notes/ai` before the ref exists (#266);
+- the defaults of `aapp.aiAttribution`, `aapp.syncWorktrees` and `aapp.protectedBranches` are literals outside `AAPP::Constants` (#225).
+
+**Goal:** these commands follow P-204 §2. Each declares its spec, reads through `AAPP::Util::args_read` and returns its result to the renderer (P-156).
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 Command forms
+In the help notation of P-204 §2; `[ json ]` and `[ quiet ]` are the trailing flags.
+
+| Today | After |
+| :--- | :--- |
+| `push \| pull \| sync [remote] [builtin \| hook]` | `push [ <remote> ] [ builtin \| hook ]`, the same for `pull` and `sync` |
+| `note [status]` | `note status` |
+| `note stage "<text>" [agent <A> vendor <V> model <M>] [msg "<msg>" \| msg-file <path>]` | `note stage [ agent <A> vendor <V> model <M> ] [ msg "<msg>" \| msg-file <path> ] "<text>"` |
+| `note push [remote]`, `note pull [remote]` | `note push [ <remote> ]`, `note pull [ <remote> ]` |
+| `companion add <name> <path> [worktree] \| add <name> <url>` | `companion add <name> ( <path> [ worktree ] \| <url> )` |
+| `companion list \| status [name] \| push <name> \| remove <name> [force]` | `companion list`, `companion status [ <name> ]`, `companion push <name>`, `companion remove <name> [ force ]` |
+| `ai [status \| none \| lax \| strict \| notes [on \| off] \| credits]` | `ai ( status \| none \| lax \| strict \| credits )`, `ai notes [ on \| off ]` |
+
+- **The remote is one optional target** (`optional`, the only and last target), the strategy two tokens. `builtin` and `hook` are words of the spec, so they win over a remote of the same name (P-204 §2); the contracts say so in one line. `AAPP::Sync::parse_args` with its remote-or-strategy guess leaves (one reader). Without a remote the default remote applies, as today (`AAPP::Sync::default_remote`).
+- A bare `aapp note`, `aapp ai` or `aapp companion` prints its help (P-204 §2); `status` is named.
+- The targets and their checks (P-156 §2.1): `companion`'s `<name>` by `AAPP::Runner::Companion`'s `$NAME_RE` (a snake word with `-`), its `<path>` and `<url>` refuse only an empty argument (the command checks them); `<remote>` by `AAPP::Config::remotes`' list, refused when unknown, before any fetch.
+- `agent`, `vendor` and `model` come together, as in `aapp commit` (P-211).
+
+### 2.2 The results
+- `push`, `pull` and `sync` return the remote, the strategy and each worktree's outcome.
+- `note status` returns the notes ref, the staged note and the remote; `stage`, `push` and `pull` the ref and the hashes.
+- `companion` returns the companion records; `ai` the mode, the notes switch and, for `credits`, the roster.
+- `docs/reference/08-output-json.md` gains these documents.
+
+### 2.3 The issues in these runners
+- #266: `aapp note` sets `notes.rewriteRef` only once `refs/notes/ai` exists, so git no longer warns on every amend and rebase.
+- #225: the defaults of `aapp.aiAttribution`, `aapp.syncWorktrees` and `aapp.protectedBranches` move into `AAPP::Constants`; `AAPP::Attribution`, `AAPP::Adoption` and `AAPP::Runner::Ai` read them there.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
-- **Fallback Inventory**: `None (Clean Break)`
-  *If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden.*
+- **Compatibility Mode**: `Clean Break`.
+- **Fallback Inventory**: `None (Clean Break)`: the positional remote, `AAPP::Sync::parse_args`, the leading `stage` text and the bare `note`/`ai` status leave the kit.
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
+Order: step 7 of P-204, beside P-214. Each task moves one command to its spec, `args_read` and its result. The tests already in `t/core/sync.t`, `t/verb/note.t`, `t/verb/companion.t`, `t/verb/ai.t`, `t/core/notes.t` and `t/core/ai_attribution.t` for each command are listed at refine with `aapp tdd`; the new and changed tests are named here.
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Transport, one task per command
+- [ ] Task 1.1: `aapp push`. Test: `t/core/sync.t::test_push_remote_and_strategy` -> `push origin hook` uses that remote and strategy; `push hook` uses the default remote with the `hook` strategy.
+- [ ] Task 1.2: `aapp pull`. Tests: its tests in `t/core/sync.t`, named at refine.
+- [ ] Task 1.3: `aapp sync`; `AAPP::Sync::parse_args` leaves. Test: `t/core/sync.t::test_sync_unknown_remote_refused` -> `sync nosuch` is refused before any fetch.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: Notes, one task per word
+- [ ] Task 2.1: `note status`; a bare `aapp note` prints its help. Test: `t/verb/note.t::test_note_bare_prints_help` -> `aapp note` prints `aapp help note`'s text.
+- [ ] Task 2.2: `note stage`, the text last. Test: `t/verb/note.t::test_stage_text_last` -> keywords before the text; the text before `msg` is refused.
+- [ ] Task 2.3: `note push`. Test: `t/verb/note.t::test_note_push_remote` -> `note push origin` pushes the notes ref there; an unknown remote is refused.
+- [ ] Task 2.4: `note pull`. Tests: its tests in `t/verb/note.t`, named at refine.
+- [ ] Task 2.5: #266. Test: `t/core/notes.t::test_rewrite_ref_only_once_ref_exists` -> before the first note, `notes.rewriteRef` is unset and an amend prints no warning.
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 3: Companions, one task per word
+- [ ] Task 3.1: `companion add`. Test: `t/verb/companion.t::test_add_path_or_url` -> a path (with `worktree`) and a URL are added; a third value is refused.
+- [ ] Task 3.2: `companion list`. Tests: its tests in `t/verb/companion.t`, named at refine.
+- [ ] Task 3.3: `companion status`. Tests: its tests in `t/verb/companion.t`, named at refine.
+- [ ] Task 3.4: `companion push`. Tests: its tests in `t/verb/companion.t`, named at refine.
+- [ ] Task 3.5: `companion remove`. Tests: its tests in `t/verb/companion.t`, named at refine.
+
+### Phase 4: Attribution, one task per word
+- [ ] Task 4.1: `ai status`, `none`, `lax`, `strict`, `credits`; a bare `aapp ai` prints its help. Test: `t/verb/ai.t::test_ai_bare_prints_help` -> `aapp ai` prints `aapp help ai`'s text; `aapp ai status` the mode.
+- [ ] Task 4.2: `ai notes [ on | off ]`. Tests: its tests in `t/verb/ai.t`, named at refine.
+- [ ] Task 4.3: #225, the defaults in `AAPP::Constants`. Test: `t/core/ai_attribution.t::test_defaults_from_constants` -> with no setting, each of the three reads its `AAPP::Constants` default; a direct call, no repository.
+
+### Phase 5: Contracts and documentation
+- [ ] Task 5.1: Contracts `lib/docs/verbs/note.md`, `ai.md`, `companion.md`, `lib/docs/core/sync.md`, `lib/docs/core/notes.md`, `lib/docs/core/ai_attribution.md`, each form in the help notation; `CHEATSHEET.md`.
+- [ ] Task 5.2: The user pages this plan's change touches (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/03-configuration-matrix.md`, `docs/reference/05-ai-attribution-and-notes.md`, `docs/reference/08-output-json.md`, `docs/reference/12-git-plumbing.md`, `docs/reference/17-companion-development.md`, `docs/concepts/01-worktree-architecture.md`, `README.md`; each re-checked against the code at refine.
+- [ ] Task 5.3: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the changes.
+
+### Phase 6: Verification
+- [ ] Task 6.1: Full suite (`aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
-> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose.
+- [ ] `lib/AAPP/Runner/Push.pm` -> Spec and result.
+- [ ] `lib/AAPP/Runner/Pull.pm` -> Spec and result.
+- [ ] `lib/AAPP/Runner/Sync.pm` -> Spec and result.
+- [ ] `lib/AAPP/Sync.pm` -> `parse_args` leaves; results.
+- [ ] `lib/AAPP/Runner/Note.pm` -> Spec and result; `stage` text last; #266.
+- [ ] `lib/AAPP/Runner/Companion.pm` -> Spec and result.
+- [ ] `lib/AAPP/Runner/Ai.pm` -> Spec and result; #225.
+- [ ] `lib/AAPP/Attribution.pm` -> #225.
+- [ ] `lib/AAPP/Adoption.pm` -> #225.
+- [ ] `lib/AAPP/Constants.pm` -> The three defaults (#225).
+- [ ] `lib/docs/verbs/note.md` -> The forms and tests.
+- [ ] `lib/docs/verbs/ai.md` -> The forms and tests.
+- [ ] `lib/docs/verbs/companion.md` -> The forms and tests.
+- [ ] `lib/docs/core/sync.md` -> The forms and tests.
+- [ ] `lib/docs/core/notes.md` -> #266.
+- [ ] `lib/docs/core/ai_attribution.md` -> #225.
+- [ ] `t/core/sync.t` -> The transport forms.
+- [ ] `t/verb/note.t` -> The note forms.
+- [ ] `t/verb/companion.t` -> The companion forms.
+- [ ] `t/verb/ai.t` -> The ai forms.
+- [ ] `t/core/notes.t` -> #266.
+- [ ] `t/core/ai_attribution.t` -> #225.
+- [ ] `CHEATSHEET.md` -> The forms.
+- [ ] `docs/reference/02-cli-commands-and-verbs.md` -> The remote forms.
+- [ ] `docs/reference/03-configuration-matrix.md` -> The defaults' home.
+- [ ] `docs/reference/05-ai-attribution-and-notes.md` -> `note` and `ai` forms.
+- [ ] `docs/reference/08-output-json.md` -> The remote documents.
+- [ ] `docs/reference/12-git-plumbing.md` -> The transport forms.
+- [ ] `docs/reference/17-companion-development.md` -> `companion` forms.
+- [ ] `docs/concepts/01-worktree-architecture.md` -> `push`, `pull`, `sync` forms.
+- [ ] `README.md` -> The remote commands.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Unchanged.
+- [ ] `lib/AAPP/Runner/Offline.pm` -> P-210's.
+- [ ] `templates/` -> The shared texts are the final member's.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
-*Tracks how the plan evolved across sessions.*
-* **2026-11-24:** Plan initialized from `pickup.md`.
-* **2026-11-24:** Refined blast radius and locked module boundaries.
-
+* **2026-11-24:** Drafted for group P-204: `push`, `pull`, `sync`, `note`, `companion` and `ai`, one task each, through `args_read` and the result renderer; the remote one optional target, the strategy tokens, `AAPP::Sync::parse_args` leaves; `note stage` text last; bare nouns print their help; #266, #225.
