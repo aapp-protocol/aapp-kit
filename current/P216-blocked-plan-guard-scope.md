@@ -124,8 +124,8 @@ Per RFC decisions `D1`–`D6`, this plan aligns the entire blocking mechanism ar
 - [ ] `.githooks/*` -> Self-protected; refreshed via `aapp init` after landing.
 
 ### Amendments
-- **R1** 2026-11-24 · P-216 · `t/actions/E1.pm` · add freeze and conflict-free blocked-plan snapshot checks — pending
-- **R2** 2026-11-24 · P-216 · `t/actions/E2.pm` · add freeze-start blocked-plan snapshot check — pending
+- **R1** 2026-11-24 · P-216 · `t/actions/E1.pm` · add freeze and conflict-free blocked-plan snapshot checks — approved (Lorand Veres)
+- **R2** 2026-11-24 · P-216 · `t/actions/E2.pm` · add freeze-start blocked-plan snapshot check — approved (Lorand Veres)
 
 ---
 
