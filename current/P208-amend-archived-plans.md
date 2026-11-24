@@ -24,10 +24,11 @@ A plan in `done/` or `release/*/plans/` is finished: nothing reopens it. When it
 ## 2. Technical Blueprint
 
 ### 2.1 Command line
+In the help notation of P-204 §2:
 ```text
-aapp amend archived <pid> file <path> [file <path>]… "<why>"
+aapp amend archived <pid> file <path> [ file <path> ]... "<why>"
 ```
-Then P-205's actions on the archived plan, by C number: `approve <pid> <n>`, `refuse <pid> <n> "<reason>"`, `withdraw <pid> <n> "<why>"`, `status <pid>`; and `aapp commit "<msg>" amendment <n>` in the correction's mini plan. A C number is `1`, `C1` or `c1`, as P-205 takes `73`, `R73` or `r73`; on an archived plan a number always means its C line. Free text last (P-204 §2). Run from a plan in development's own checkout (that plan is the requester, `AAPP::Plan::owner_check`) or ad hoc from the main checkout (requester `—`).
+Then P-205's actions on the archived plan, by C number: `approve <pid> <n>`, `refuse <pid> <n> "<reason>"`, `withdraw <pid> <n> "<why>"`, `status <pid>`; and the amendment commit in the correction's mini plan (`aapp commit "<msg>" amendment <n>` at this plan's turn; P-211 later moves the message last, hints included). A C number is `1`, `C1` or `c1`, as P-205 takes `73`, `R73` or `r73`; on an archived plan a number always means its C line. The `archived` action is built on P-156 (P-204 §2): its spec in `Amend.pm`'s, `args_read`, and its result (`data`: the archived plan, the C number, its files and state); `approve`, `refuse`, `withdraw` and `status` already read through it (P-205) and return the C line in their results. Run from a plan in development's own checkout (that plan is the requester, `AAPP::Plan::owner_check`) or ad hoc from the main checkout (requester `—`).
 
 ### 2.2 The correction line, `C<n>`, the one record
 - `<pid>` is found by `AAPP::Plan::archived_file` (P-205): `done/`, then `release/*/plans/`; a file-name lookup, no archive scan. A plan in `current/` is refused, naming `aapp amend request`; an unknown id is refused.
@@ -41,9 +42,9 @@ Then P-205's actions on the archived plan, by C number: `approve <pid> <n>`, `re
 
 ### 2.3 The live pointer: the Plans Queue
 - An open correction has one line in `.plans/plans_road_map.md`, in a level-2 section of its own, `## 🔧 Corrections`, outside `## 📋 Queued`: `AAPP::Plan::queue_entries` reads only the Queued section, and `queue_set` rewrites it up to the next `## ` heading, so a correction line is never read as a queued plan nor dropped by a reorder. The line: `` - `P-152` C1 · by `P-210` ``. It holds no state: the C line does.
-- The section is added at the end of the file by the first correction when the queue lacks it (the seed is copied once and never synced).
+- The section is added at the end of the file by the first correction when the queue lacks it (the seed is copied once and never synced). The seed `templates/seeds/plans_road_map.md` and its role note are the final member's (P-204 §2): this plan gives it the clean-up task (the `## 🔧 Corrections` section and the note).
 - Written in the commit that writes the C line, removed in the commit that closes it (landed, refused, withdrawn). Lines move by verbs only, as the queue's rule says.
-- `aapp status` reads it, never the archive: a line with an open mini plan in `current/` is in work, one without waits for approval (`aapp amend approve <pid> <n>`). `aapp status json` lists them under a top-level `corrections`: `plan_id`, `correction`, `by`, `in_work`.
+- `aapp status` reads it, never the archive: a line with an open mini plan in `current/` is in work, one without waits for approval (`aapp amend approve <pid> <n>`). Its result gains `corrections` (`plan_id`, `correction`, `by`, `in_work`), a top-level field of `aapp status json`. `status` is moved to the result by the core member (step 2), before this plan.
 
 ### 2.4 Approve, work, land
 - `approve <pid> <n>` passes the governance gate as any approval, sets the C line `approved` and opens the amendment mini plan `amend-P<n>-C<k>` (`AAPP::MiniPlan::amendment`, the C key) with its worktree on a branch cut from the development branch (`AAPP::State::dev_branch`); its Target Files are the correction's paths, so claims and the write guard see them only from approval on.
@@ -97,24 +98,29 @@ The kit writes into a plan file in `done/` or `release/*/plans/` in two places: 
 
 Checked unchanged: `t/core/miniplan.t::test_names_per_kind` (the R key still names `amend-P111-R125`), `t/verb/plan/queue.t::test_queue_seeds_places_moves_and_removes`.
 
+Order: step 4 of P-204, beside P-206; it starts once #286 is fixed.
+
 ### Phase 1: The record and the pointer
-- [ ] Task 1.1: `correction_parse` / `correction_render` in `AAPP::Doc::Plan`; `ledger_next(..., 'C')`; `AAPP::State` reads an archived plan's C lines (§2.2); the C number forms `1`, `C1`, `c1`.
-- [ ] Task 1.2: `aapp amend archived` in `lib/AAPP/Runner/Amend.pm`: requester, refusals, the C line and the queue line in one commit `amend(archived): P-<n> C<k>`, `post-amend` with event `archived`.
+- [ ] Task 1.1: `correction_parse` / `correction_render` in `AAPP::Doc::Plan`; `ledger_next(..., 'C')`; `AAPP::State` reads an archived plan's C lines (§2.2); the C number forms `1`, `C1`, `c1`. Tests: `t/core/doc_plan.t::test_correction_line_round_trip`, `t/core/doc_plan.t::test_correction_count_mismatch_fails`, `t/core/doc_plan.t::test_correction_states`, `t/core/doc_plan.t::test_correction_backticks_in_why`, `t/core/doc_plan.t::test_line_kinds_round_trip`.
+- [ ] Task 1.2: The queue's `## 🔧 Corrections` section kept apart from `## 📋 Queued`. Tests: `t/verb/plan/queue.t::test_queue_ignores_corrections_section`, `t/verb/amend.t::test_archived_adds_queue_section_when_missing`.
 
-### Phase 2: Approve, work, land
-- [ ] Task 2.1: `approve` on an archived plan: the mini plan from the development branch (§2.4).
-- [ ] Task 2.2: The amendment commit of a C mini plan: landing through the `pre-done` gate (#286), the C line `landed`, the queue line removed, the changelog entry; `refuse` and `withdraw` close and clean up.
+### Phase 2: The commands, one task each
+- [ ] Task 2.1: `aapp amend archived` (§2.1): spec, `args_read`, result; requester, refusals, the C line and the queue line in one commit `amend(archived): P-<n> C<k>`, `post-amend` with event `archived`. Tests: `t/verb/amend.t::test_archived_writes_c_line_and_queue_line`, `t/verb/amend.t::test_archived_numbers_from_its_file`, `t/verb/amend.t::test_archived_finds_released_plan`, `t/verb/amend.t::test_archived_refuses_current_plan`, `t/verb/amend.t::test_archived_refuses_unknown_id`, `t/verb/amend.t::test_archived_needs_file_and_why_last`, `t/verb/amend.t::test_archived_requester_dev_plan_or_ad_hoc`, `t/verb/amend.t::test_archived_event_payload`.
+- [ ] Task 2.2: `aapp amend approve` on a C number: the mini plan from the development branch (§2.4). Tests: `t/verb/amend.t::test_approve_correction_opens_mini_plan`, `t/verb/amend.t::test_approve_number_forms`, `t/core/miniplan.t::test_amendment_mini_plan_c_key`.
+- [ ] Task 2.3: `aapp amend refuse` on a C number. Test: `t/verb/amend.t::test_refuse_correction`.
+- [ ] Task 2.4: `aapp amend withdraw` on a C number. Test: `t/verb/amend.t::test_withdraw_correction_drops_mini_plan`.
+- [ ] Task 2.5: `aapp amend status` of an archived plan. Test: `t/verb/amend.t::test_amend_status_archived_plan`.
+- [ ] Task 2.6: The amendment commit of a C mini plan (`aapp commit … amendment <n>`): landing through the `pre-done` gate (#286), the C line `landed`, the queue line removed, the changelog entry. Tests: `t/verb/commit.t::test_correction_commit_lands_on_dev_branch`, `t/verb/commit.t::test_correction_commit_carries_archived_changelog`, `t/verb/commit.t::test_correction_commit_refuses_other_files`, `t/verb/commit.t::test_correction_landing_vetoed_by_pre_done`, `t/verb/commit.t::test_correction_refused_when_file_moved`, `t/verb/amend.t::test_correction_subjects`.
+- [ ] Task 2.7: `aapp status`: the `## 🔧 Corrections` lines and their state; `corrections` in its result (§2.3). Tests: `t/verb/status.t::test_status_lists_open_corrections`, `t/core/output_json.t::test_json_open_corrections`.
 
-### Phase 3: Status, verification & documentation
-- [ ] Task 3.1: `aapp status` shows the `## 🔧 Corrections` lines and their state, and `status json` its `corrections` (§2.3).
-- [ ] Task 3.2: Contract lines for every new test (`lib/docs/core/doc_plan.md`, `lib/docs/core/miniplan.md`, `lib/docs/core/output_json.md`, `lib/docs/verbs/amend.md`, `commit.md`, `status.md`, `plan.md`); full suite (`aapp test strict quiet`).
-- [ ] Task 3.3: The queue's role note and the seed (`templates/seeds/plans_road_map.md`), `CHEATSHEET.md`, `docs/reference/16-group-amendments.md`: the action, C lines, the small-correction rule.
+### Phase 3: Contracts and documentation
+- [ ] Task 3.1: Contract lines for every new test (`lib/docs/core/doc_plan.md`, `lib/docs/core/miniplan.md`, `lib/docs/core/output_json.md`, `lib/docs/verbs/amend.md`, `commit.md`, `status.md`, `plan.md`), each form in the help notation.
+- [ ] Task 3.2: `CHEATSHEET.md` and the user pages this plan's change touches (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/08-output-json.md`, `docs/reference/09-event-telemetry.md`, `docs/reference/16-group-amendments.md`, `MANUAL.md`: the action, C lines, the small-correction rule; each re-checked against the code at refine.
+- [ ] Task 3.3: The final member of P-204 gets the clean-up task for `templates/seeds/plans_road_map.md`: the `## 🔧 Corrections` section and the queue's role note.
 - [ ] Task 3.4: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the action and the second writer into archived plans.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
-
-### Phase 4: User documentation
-- [ ] Task 4.1: The user pages this plan's change touches, in its own Target Files (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/09-event-telemetry.md`, `MANUAL.md`; each re-checked against the code at refine.
+### Phase 4: Verification
+- [ ] Task 4.1: Full suite (`aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
@@ -129,7 +135,6 @@ Checked unchanged: `t/core/miniplan.t::test_names_per_kind` (the R key still nam
 - [ ] `t/core/doc_plan.t` -> The C line: round trip, the count check.
 - [ ] `lib/AAPP/State.pm` -> An archived plan's C lines; the queue's correction lines.
 - [ ] `lib/AAPP/Plan.pm` -> `ledger_next` for C; C line writes in an archived plan file; the queue line.
-- [ ] `templates/seeds/plans_road_map.md` -> The `## 🔧 Corrections` section and the queue's role note.
 - [ ] `lib/AAPP/MiniPlan.pm` -> The amendment mini plan of an archived plan, cut from the development branch.
 - [ ] `lib/AAPP/Runner/Commit.pm` -> The amendment commit of an archived plan: landing, record, changelog entry.
 - [ ] `lib/AAPP/Runner/Status.pm` -> The queue's correction lines and their state.
@@ -164,6 +169,7 @@ Checked unchanged: `t/core/miniplan.t::test_names_per_kind` (the R key still nam
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> The mini plan's Target File already lets the correction through.
+- [ ] `templates/` -> The seed is the final member's (Task 3.3).
 
 ---
 
@@ -173,6 +179,7 @@ Checked unchanged: `t/core/miniplan.t::test_names_per_kind` (the R key still nam
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-24:** Aligned with P-204 §2: `amend archived` built on P-156's reader and result, the help notation; one task per command with its tests; `status`'s `corrections` in its result; the queue seed goes to the final member.
 * **2026-11-23:** The user documentation its change touches is this plan's own work: the pages join the Target Files, with a task (P-204 §2).
 * **2026-11-23:** Failure tests declared (29 in 7 files); `status json` gains `corrections`; the mini plan, queue and JSON tests and their contracts join the Target Files.
 * **2026-11-23:** Corrections are `C<n>` lines in the archived plan, one record, `files <N>` with their paths; the Plans Queue's `## 🔧 Corrections` (outside `## 📋 Queued`) is the live pointer; C numbers as `1`, `C1`, `c1`; subjects per P-205; the mini plan at approval; landing through the `pre-done` gate (#286); requester a plan in development or `—`.
