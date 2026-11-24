@@ -7,7 +7,7 @@
 * **Status:** 🟣 Under Review
 * **Base:** none
 * **Feature Branch:** none
-* **Members:** P-156, P-205, P-208, P-153, P-206, P-210, P-211, P-212, P-213, P-214, P-217
+* **Members:** P-156, P-205, P-208, P-153, P-206, P-210, P-211, P-212, P-213, P-214, P-217, P-218
 * **Commits:** none
 <!-- A group plan writes no code. `aapp start <group> [base <branch>]` cuts `feature/<slug>` from the parent
      branch; members are planned with `aapp draft <slug> group P-204` (or `aapp plan join <id> P-204`) and
