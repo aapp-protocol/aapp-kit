@@ -13,5 +13,4 @@
 ## 📋 Queued
 ### 🔺 Urgent
 ### Normal
-- [ ] #289 -> rfc-template.md and aapp-review/SKILL.md lack explicit rules that §4 decisions stay open to §3 counter-argument and agents must report first without editing the plan until instructed (queued 2026-11-24)
 ### Low
