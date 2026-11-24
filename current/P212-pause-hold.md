@@ -32,7 +32,7 @@ In the help notation of P-204 §2.
 | `pause status` | `pause status` |
 | `pause resume` | `pause resume` |
 
-A bare `aapp pause` is refused as a missing word, naming `hold`, `status` and `resume` (the dispatcher's refusal, P-156).
+A bare `aapp pause` prints its help, as `aapp help pause` does, and changes nothing (P-156's dispatcher: a noun without a word prints its help).
 
 ### 2.2 The result
 - `hold` returns the worktrees whose work it set aside and the reason.
@@ -54,7 +54,7 @@ Order: step 5 of P-204, beside P-210. The tests already in `t/verb/pause.t` (`li
 - [ ] Task 1.1: `pause hold` (`lib/AAPP/Runner/Pause/Hold.pm`), the brake moved out of the bare noun. Tests:
   - `t/verb/pause.t::test_hold_engages_brake` -> `hold` sets the work aside and writes `PAUSED.md`; `shared` and `reason` are recorded
   - `t/verb/pause.t::test_hold_reason_keyword` -> a reason starting with `status` or `resume` is given whole; a bare text is refused
-  - `t/verb/pause.t::test_bare_noun_refused` -> `aapp pause` alone changes nothing and names `hold`, `status` and `resume`
+  - `t/verb/pause.t::test_bare_noun_prints_help` -> `aapp pause` alone prints `aapp help pause`'s text, exits 0 and changes nothing
 - [ ] Task 1.2: `pause status`. Test: `t/verb/pause.t::test_status_document` -> under `json`, one object with the pause state.
 - [ ] Task 1.3: `pause resume`. Tests: its tests in `pause.t`, named at refine.
 
@@ -105,6 +105,7 @@ Order: step 5 of P-204, beside P-210. The tests already in `t/verb/pause.t` (`li
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-24:** A bare `aapp pause` prints its help (P-156's dispatcher).
 * **2026-11-24:** Aligned with P-204 §2: `hold [ shared ] [ reason "<text>" ]`; `hold`, `status` and `resume` one task each, through `args_read` and the result renderer; a bare `pause` is the dispatcher's refusal; the shared texts go to the final member.
 * **2026-11-23:** The user documentation its change touches is this plan's own work: the pages join the Target Files, with a task (P-204 §2).
 * **2026-11-23:** Cut from P-156 (Argument Order) for group P-204; command forms agreed in chat; the test inventory follows at refine, once the members before it have landed.
