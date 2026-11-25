@@ -64,7 +64,7 @@ In the help notation of P-204 §2; `[ json ]` and `[ quiet ]` are the trailing f
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-Order: step 3 of P-204, beside P-153. Each task moves one command to its spec, `args_read` and its result.
+Order: step 7 of P-204, alone (it shares `t/core/hooks.t` with P-153 and P-205, `lib/AAPP/Adoption.pm` with P-210), before P-211 (both change `lib/AAPP/Runner/Ai.pm`). Each task moves one command to its spec, `args_read` and its result.
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
