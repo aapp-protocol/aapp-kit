@@ -81,36 +81,60 @@ The `docs/reference/08-output-json.md` page gains these documents.
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-Order: step 5 of P-204, beside P-212, after P-206 (both change `Issue/Fix.pm`). Each task moves one command to its spec, `args_read` and its result. The tests already in `t/verb/issue.t` for each command (`lib/docs/verbs/issue.md`) are listed at refine with `aapp tdd`, against the test files the members before it leave; the new and changed tests are named here.
+Order: step 5 of P-204, beside P-212, after P-206 (both change `Issue/Fix.pm`). Each task moves one command to its spec, `args_read` and its result. The `sandbox` helpers of `t/verb/issue.t` and `t/verb/offline.t` set `aapp.issueTypes` to `CORE CLI DOCS BUG`, the types their calls use, as a project declares its list; the few calls elsewhere log `CORE`. An altered line names the tests of its file that change in the same way.
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
 
+Task 1.1, severity and type:
+- [ ] `t/verb/issue.t::test_log_default_type_core` -> with `aapp.issueTypes` unset, `CORE` is the one type
+- [ ] `t/verb/issue.t::test_log_type_any_case_stored_upper` -> `core` and `Core` are stored as `CORE`
+- [ ] `t/verb/issue.t::test_log_type_not_on_list_refused` -> a type off the list, with a hyphen, or over 32 characters is refused before any write
+- [ ] `t/verb/issue.t::test_log_severity_from_kit_list` -> `high` is stored as `High`; an unknown severity is refused
+- [ ] `t/verb/issue.t::test_health_warns_type_off_list` -> a row whose type is off the list makes `Health` warn and exit 0; the `[Issue Row]` hint names `issue log <sev> <type> … "<symptom>"`
+
+Task 1.2, the adoption item:
+- [ ] `t/core/adoption.t::test_issue_types_item` -> `aapp init` lists `[SET-ISSUE-TYPES]` under "⚙️ Settings to Review"
+
+Task 2.1, `issue log`:
+- [ ] `t/verb/issue.t::test_log_symptom_last` -> keywords in any order before the symptom; the symptom before a keyword is refused
+- [ ] `t/verb/issue.t::test_log_writes_row_with_kit_id` -> altered, the symptom after its keywords; the same in `test_allocate_claims_and_advances`, `test_blocked_plan_is_no_collision`, `test_clone_first_allocate_continues_ledgers`, `test_close_relocates_prunes_and_commits`, `test_close_takes_kit_worktree_branch`, `test_declined_log_refuses_with_record`, `test_declined_log_uses_counter`, `test_declined_shows_note_unchanged`, `test_failing_provider_refuses_allocation`, `test_failure_withholds_note`, `test_filtered_text_is_shown`, `test_filter_runs_for_issue_list`, `test_fix_refuses_kit_worktree_files`, `test_handover_block`, `test_log_does_not_append_to_road_map`, `test_log_note_is_description`, `test_log_refuses_ok_without_id`, `test_log_sends_whole_issue_without_id`, `test_log_takes_provider_id`, `test_new_project_first_issue_is_1`, `test_no_ledger_in_commits_or_push`, `test_no_ledgers_without_provider_refuses`, `test_no_ledgers_with_provider_allocates`, `test_non_integer_counter_fails_closed`, `test_offline_sync_rewrites_queued_id`, `test_provider_allocate_ratchets_counter`, `test_sample_maps_paths`, `test_store_is_private`, `test_store_unreachable_carries_on`, `test_text_in_no_tracked_file`, `test_unhandled_text_stays_local`
+- [ ] `t/verb/offline.t::test_offline_issue_in_every_view` -> altered, the symptom after its keywords; the same in `test_allocate_subsequent_increments_by_one`, `test_allocate_uses_offset`, `test_custom_offset_configuration`, `test_former_id_lookup_resolves_to_canonical`, `test_offline_disabled_fails_closed`, `test_offline_issue_abort_archives_row`, `test_offline_issue_local_archive`, `test_offline_only_skips_network`, `test_offline_sync_promotes_and_relinks`, `test_plugin_smart_fallback_on_timeout`, `test_status_reports_staged_offline_work`, `test_sync_commits_by_record`, `test_sync_keeps_failed_row_staged`, `test_sync_preserves_offline_commit_messages`, `test_sync_sends_description_and_notes`, `test_unmount_refuses_when_dirty`
+- [ ] `t/core/event_telemetry.t::test_issue_lifecycle_events` -> altered: `issue log Medium CORE file src/issue1.txt "<symptom>"`; the withdrawn issue logged as `CORE`
+- [ ] `t/verb/plan_restore.t::test_restore_relinks_issue` -> altered: the issue logged as `CORE`
+
+Task 2.2, `issue hotfix`:
+- [ ] `t/verb/issue.t::test_hotfix_text_last` -> `plan`, files, branch and note before the text
+- [ ] `t/verb/issue.t::test_hotfix_logs_queues_records_and_blocks` -> altered, the text last; the same in `test_blocked_plan_is_no_collision`, `test_branch_token_adds_column`, `test_close_archives_and_unblocks`, `test_close_reapplies_stash_on_top_of_fix`, `test_concurrent_hotfixes_get_distinct_ids`, `test_done_of_promoted_plan_unblocks`, `test_fix_abort_keeps_hotfix_queued`, `test_fix_next_blocker_opens_mini_plan`, `test_hotfix_outside_plan_files_names_no_branch`, `test_hotfix_over_limit_blocks_permanently`, `test_hotfix_own_file_stashes_only_its_files`, `test_hotfix_plan_token_promotes`, `test_hotfix_refusals`, `test_hotfix_takes_plan_parent_branch`, `test_mini_plan_edits_file_listed_by_blocked_plan`, `test_permanent_block_survives_close`
+
+Task 2.3, `issue fix`:
+- [ ] `t/verb/issue.t::test_fix_one_reason_for_its_files` -> the reason is recorded in the mini plan and mirrored to the issue as a note
+- [ ] `t/verb/issue.t::test_added_file_needs_a_reason` -> altered: `fix 10 file d.sh reason "Needed for test"`; a file without `reason` still refused; the same in `test_close_refuses_over_file_limit` (three files, one reason), `test_fix_adds_files_to_open_mini_plan`, `test_payload_carries_issue_and_files`, `test_protected_file_refused`
+
+Task 2.4, `issue abort`:
+- [ ] `t/verb/issue.t::test_abort_ends_open_fix` -> with an open fix, the fix ends and the issue stays queued; the message names the second `abort`
+- [ ] `t/verb/issue.t::test_abort_withdraws_without_fix` -> without an open fix, the issue is withdrawn
+- [ ] `t/verb/issue.t::test_abort_do_line_resolves_by_state` -> a plugin's `do` line acts as the command does
+- [ ] `t/verb/issue.t::test_abort_drops_mini_plan` -> altered: the first `abort` drops the mini plan and keeps the issue; a second `abort` withdraws it
+- [ ] `t/verb/issue.t::test_fix_abort_keeps_issue` -> altered, `issue abort 10` for `issue fix 10 abort`; the same in `test_answer_recorded_once`, `test_blocked_plan_is_no_collision`, `test_failure_falls_back_and_warns`, `test_failure_withholds_note`, `test_fix_abort_keeps_hotfix_queued`, `test_fix_abort_sends_fix_abort`, `test_sample_maps_paths`; `fix next-blocker abort` becomes `abort <num>`
+- [ ] `t/verb/plan/abort.t::test_abort_refuses_mini_plan` -> altered: the refusal of a mini plan names `aapp issue abort <num>`
+
 ### Phase 1: Severity and type
-- [ ] Task 1.1: `aapp.issueTypes`, the type and severity checks through `snake_word`, and `Health` warning (§2.2). Tests:
-  - `t/verb/issue.t::test_log_default_type_core` -> with no `aapp.issueTypes`, `CORE` is the one type
-  - `t/verb/issue.t::test_log_type_any_case_stored_upper` -> `core` and `Core` are stored as `CORE`
-  - `t/verb/issue.t::test_log_type_not_on_list_refused` -> a type off the list, with a hyphen, or over 32 characters is refused before any write
-  - `t/verb/issue.t::test_log_severity_from_kit_list` -> `high` is stored as `High`; an unknown severity is refused
-  - `t/verb/issue.t::test_health_warns_type_off_list` -> a row whose type is off the list makes `Health` warn and exit 0
-- [ ] Task 1.2: The adoption item `[SET-ISSUE-TYPES]`. Test:
-  - `t/core/adoption.t::test_issue_types_item` -> `aapp init` lists `[SET-ISSUE-TYPES]` under "⚙️ Settings to Review"
+- [ ] Task 1.1: `aapp.issueTypes`, the type and severity checks through `snake_word`, and `Health` warning (§2.2); the `[Issue Row]` hint in `Health` names the new `issue log` form. Tests: Required Tests, Task 1.1. Checked unchanged: `t/core/plan_resolver.t::test_planning_health_overall`, `t/core/plan_resolver.t::test_pair8_issue_id_integrity` (rows off the list warn, never fail).
+- [ ] Task 1.2: The adoption item `[SET-ISSUE-TYPES]`. Tests: Required Tests, Task 1.2. Checked unchanged: the other tests of `t/core/adoption.t`.
 
 ### Phase 2: The commands, one task each
-- [ ] Task 2.1: `issue log`. Test: `t/verb/issue.t::test_log_symptom_last` -> keywords in any order before the symptom; the symptom before a keyword is refused.
-- [ ] Task 2.2: `issue hotfix`. Test: `t/verb/issue.t::test_hotfix_text_last` -> `plan`, files, branch and note before the text.
-- [ ] Task 2.3: `issue fix` (`<num>` and `next-blocker`, `group`, `force`, `reason`). Test: `t/verb/issue.t::test_fix_one_reason_for_its_files` -> the reason is recorded in the mini plan and mirrored to the issue as a note.
-- [ ] Task 2.4: `issue abort`, by state (§2.3), the `do` line and the offline replay. Tests:
-  - `t/verb/issue.t::test_abort_ends_open_fix` -> with an open fix, the fix ends and the issue stays queued; the message names the second `abort`
-  - `t/verb/issue.t::test_abort_withdraws_without_fix` -> without an open fix, the issue is withdrawn
-  - `t/verb/issue.t::test_abort_do_line_resolves_by_state` -> a plugin's `do` line acts as the command does
-- [ ] Task 2.5: `issue queue`. Tests: its tests in `issue.t`, named at refine.
-- [ ] Task 2.6: `issue close`. Tests: its tests in `issue.t`, named at refine.
-- [ ] Task 2.7: `issue list` and `issue list note`; the `json` check leaves. Test: `t/core/output_json.t::test_issue_list_json_parses` -> checked unchanged.
-- [ ] Task 2.8: `issue commit`. Tests: its tests in `issue.t`, named at refine.
-- [ ] Task 2.9: `issue branch`. Tests: its tests in `issue.t`, named at refine.
-- [ ] Task 2.10: `issue note`. Tests: its tests in `issue.t`, named at refine.
-- [ ] Task 2.11: `aapp offline` (`mount`, `unmount`, `on`, `off`, `status`, `sync`). Tests: its tests in `t/verb/offline.t`, named at refine.
+- [ ] Task 2.1: `issue log`; the `aapp help` example (`lib/AAPP/Runner/Help.pm`) shows the new form. Tests: Required Tests, Task 2.1. Checked unchanged: `t/verb/issue.t::test_log_refuses_long_symptom`, `t/verb/issue.t::test_refused_row_never_sent`; `t/verb/issue.t::test_do_issue_log_refused` (a `do` line still may not log); the actions on E6's `mk_issue` helper, whose call takes the new order (A107, A108, A110 to A113, A120), and their tests in `t/verb/plan/done.t` and `t/verb/plan/abort.t`.
+- [ ] Task 2.2: `issue hotfix`. Tests: Required Tests, Task 2.2. E6's A120 hotfix call takes the new order; its tests in `t/verb/plan/abort.t` checked unchanged.
+- [ ] Task 2.3: `issue fix` (`<num>` and `next-blocker`, `group`, `force`, `reason`). Tests: Required Tests, Task 2.3. Checked unchanged: the other `test_fix_*` tests of `issue.t` (no file declared).
+- [ ] Task 2.4: `issue abort`, by state (§2.3), the `do` line and the offline replay; `lib/AAPP/Runner/Plan/Abort.pm`'s mini plan refusal names `aapp issue abort <num>`. Tests: Required Tests, Task 2.4. Checked unchanged: `t/verb/issue.t::test_abort_refuses_mini_plan_with_commits` (still points to `issue close`), the other `test_abort_*` tests, `test_do_abort_withdraws`, `test_issue_abort_sends_abort`; `t/core/plugin_protocol.t`'s `do` lines (`issue abort 13 reason "…"`).
+- [ ] Task 2.5: `issue queue`. Checked unchanged: the `test_queue_*` tests of `issue.t`.
+- [ ] Task 2.6: `issue close`. Checked unchanged: the `test_close_*` tests of `issue.t` not altered above.
+- [ ] Task 2.7: `issue list` and `issue list note`; the `json` check leaves. Checked unchanged: the `test_list_*` tests of `issue.t`; `t/core/output_json.t::test_issue_list_json_parses`, `test_error_codes`, `test_notices_grouped_by_level`.
+- [ ] Task 2.8: `issue commit`. Checked unchanged: `t/verb/issue.t::test_refine_refuses_added_row`, `t/verb/issue.t::test_no_counter_check`.
+- [ ] Task 2.9: `issue branch`. Checked unchanged: `t/verb/issue.t::test_refine_sets_branch`, `test_named_branch_is_not_asked`, `test_gone_branch_falls_back_to_dev`.
+- [ ] Task 2.10: `issue note`. Checked unchanged: `t/verb/issue.t::test_list_notes_hint`, `test_log_note_is_description`.
+- [ ] Task 2.11: `aapp offline` (`mount`, `unmount`, `on`, `off`, `status`, `sync`); a bare `offline` prints its help (P-156). Checked unchanged: `t/verb/offline.t::test_mount_creates_orphan_worktree`, `test_offline_dir_excluded_locally`, `test_offline_draft_takes_temporary_plan_id`, `test_sync_gives_draft_real_plan_id`, `test_sync_writes_draft_checklist`, `test_outbox_sent_before_tracker_read`, `test_push_verbs_refuse_offline`.
 
 ### Phase 3: Contracts and documentation
 - [ ] Task 3.1: Contracts `lib/docs/verbs/issue.md`, `lib/docs/verbs/offline.md`, `lib/docs/core/adoption.md`, each form in the help notation; `CHEATSHEET.md`.
@@ -152,7 +176,14 @@ Order: step 5 of P-204, beside P-212, after P-206 (both change `Issue/Fix.pm`). 
 - [ ] `t/verb/issue.t` -> The commands' tests.
 - [ ] `t/verb/offline.t` -> The offline tests.
 - [ ] `t/core/adoption.t` -> The adoption item.
-- [ ] `t/core/output_json.t` -> Checked unchanged.
+- [ ] `t/core/event_telemetry.t` -> The issue calls in the new order, type `CORE`.
+- [ ] `lib/docs/core/event_telemetry.md` -> Its contract line.
+- [ ] `t/verb/plan_restore.t` -> The issue logged as `CORE`.
+- [ ] `t/actions/E6.pm` -> `mk_issue` and the A120 hotfix in the new order.
+- [ ] `lib/AAPP/Runner/Plan/Abort.pm` -> The mini plan refusal names `aapp issue abort <num>`.
+- [ ] `t/verb/plan/abort.t` -> The refusal's pointer.
+- [ ] `lib/docs/verbs/plan.md` -> The refusal's line names `aapp issue abort <num>`.
+- [ ] `lib/AAPP/Runner/Help.pm` -> The `issue log` example.
 - [ ] `CHEATSHEET.md` -> The forms.
 - [ ] `docs/reference/02-cli-commands-and-verbs.md` -> The issue and offline forms.
 - [ ] `docs/reference/01-lifecycle-state-machine.md` -> `issue abort` by state.
@@ -172,6 +203,12 @@ Order: step 5 of P-204, beside P-212, after P-206 (both change `Issue/Fix.pm`). 
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
+- `t/verb/issue.t`
+- `t/verb/offline.t`
+- `t/core/adoption.t`
+- `t/core/event_telemetry.t`
+- `t/verb/plan_restore.t`
+- `t/verb/plan/abort.t`
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Unchanged.
@@ -186,6 +223,7 @@ Order: step 5 of P-204, beside P-212, after P-206 (both change `Issue/Fix.pm`). 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-25:** Test inventory: the tests sandboxes declare `aapp.issueTypes`; the `log`, `hotfix`, `fix … file`, `fix … abort` callers altered by file and named; `test_abort_drops_mini_plan` altered to abort by state; `plan abort`'s mini plan refusal and the `aapp help` example name the new forms (`Plan/Abort.pm`, `Help.pm`, `plan_restore.t`, `event_telemetry.t`, `E6.pm` join the targets); the tests kept green named per task.
 * **2026-11-24:** Aligned with P-204 §2: every issue command and `offline`, one task each, through `args_read` and the result renderer; severity and type positional through `snake_word`, the type list in `aapp.issueTypes`, uppercase, `Health` warns only, the adoption item; `fix` and `abort` take `reason "<text>"`; the shared texts go to the final member.
 * **2026-11-23:** The user documentation its change touches is this plan's own work: the pages join the Target Files, with a task (P-204 §2).
 * **2026-11-23:** Cut from P-156 (Argument Order) for group P-204; command forms agreed in chat; the test inventory follows at refine, once the members before it have landed.
