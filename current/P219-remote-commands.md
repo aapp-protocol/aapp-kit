@@ -66,6 +66,9 @@ In the help notation of P-204 §2; `[ json ]` and `[ quiet ]` are the trailing f
 ## 🔨 3. Implementation Steps & Execution Checklist
 Order: step 3 of P-204, beside P-153. Each task moves one command to its spec, `args_read` and its result. The tests already in `t/core/sync.t`, `t/verb/note.t`, `t/verb/companion.t`, `t/verb/ai.t`, `t/core/notes.t` and `t/core/ai_attribution.t` for each command are listed at refine with `aapp tdd`; the new and changed tests are named here.
 
+### 🧪 Required Tests (Failure & Boundary Assertions)
+> Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
+
 ### Phase 1: Transport, one task per command
 - [ ] Task 1.1: `aapp push`. Test: `t/core/sync.t::test_push_remote_and_strategy` -> `push origin hook` uses that remote and strategy; `push hook` uses the default remote with the `hook` strategy.
 - [ ] Task 1.2: `aapp pull`. Tests: its tests in `t/core/sync.t`, named at refine.
@@ -137,6 +140,9 @@ Order: step 3 of P-204, beside P-153. Each task moves one command to its spec, `
 - [ ] `docs/reference/17-companion-development.md` -> `companion` forms.
 - [ ] `docs/concepts/01-worktree-architecture.md` -> `push`, `pull`, `sync` forms.
 - [ ] `README.md` -> The remote commands.
+
+### 🧪 Required Test Files
+> Test files that must prove this plan's failure cases. Frozen with the blast radius.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Unchanged.
