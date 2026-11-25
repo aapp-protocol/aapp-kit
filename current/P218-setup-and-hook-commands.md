@@ -78,6 +78,9 @@ In the help notation of P-204 §2; `[ json ]` and `[ quiet ]` are the trailing f
 ## 🔨 3. Implementation Steps & Execution Checklist
 Order: step 7 of P-204, beside P-211. Each task moves one command to its spec, `args_read` and its result. The tests already in `t/core/hooks.t`, `t/core/install.t` and `t/core/adoption.t` for each command are listed at refine with `aapp tdd`; the new and changed tests are named here.
 
+### 🧪 Required Tests (Failure & Boundary Assertions)
+> Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
+
 ### Phase 1: The setup commands, one task each
 - [ ] Task 1.1: `aapp init`; #275. Test: `t/core/install.t::test_init_commits_only_its_files` -> an uncommitted plan edit and a `pickup/` file in the plans worktree stay out of `init`'s commit.
 - [ ] Task 1.2: `aapp install`. Test: `t/core/install.t::test_install_refuses_argument` -> any argument is refused; nothing is installed.
@@ -174,6 +177,9 @@ Order: step 7 of P-204, beside P-211. Each task moves one command to its spec, `
 - [ ] `docs/recipes/plugins-and-hooks/01-deploy-on-done-hook.md` -> `aapp hooks hash`, `aapp hooks test`.
 - [ ] `docs/recipes/plugins-and-hooks/02-custom-pre-gate-hooks.md` -> `aapp hooks hash`, `aapp hooks test`.
 - [ ] `docs/recipes/plugins-and-hooks/04-authoring-custom-action-plugins.md` -> `aapp plugins list`.
+
+### 🧪 Required Test Files
+> Test files that must prove this plan's failure cases. Frozen with the blast radius.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Unchanged.
