@@ -2,7 +2,7 @@
 * **Created:** 2026-11-23 | **Last Refined:** 2026-11-24
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-210
-* **Changelog:** Changed: every issue command reads the grammar and answers through the result renderer; issue type from the project's list, stored in uppercase; one abort ends an open fix or withdraws the issue
+* **Changelog:** Changed: every issue command reads the grammar and answers through the result renderer; issue type from the project's list, in its own letters; one abort ends an open fix or withdraws the issue
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -51,13 +51,13 @@ In the help notation of P-204 §2; `[ json ]` and `[ quiet ]` are the trailing f
 - `list` loses its own `json` check: `json` is the trailing flag, and the document stays as `docs/reference/08-output-json.md` describes it.
 
 ### 2.2 Severity and type
-- Both are positional and required in `issue log <sev> <type>`, each checked through `AAPP::Util::snake_word` (P-156).
-- **Severity:** against `ISSUE_SEVERITIES` (`Critical High Medium Low`), stored in the list's spelling.
+- Both are positional and required in `issue log <sev> <type>`, each checked through `AAPP::Util::allow_list`: exact membership, no pattern, no case folding (P-213).
+- **Severity:** against `ISSUE_SEVERITIES` (`Critical High Medium Low`).
 - **Type:**
-  - checked against `aapp.issueTypes` (git config, a space-separated list, read in uppercase; default `DEFAULT_ISSUE_TYPES`, `CORE`), at most `ISSUE_TYPE_MAX_LEN` (32) characters, one snake word;
-  - any case is accepted, and it is stored and printed in uppercase;
+  - checked against `aapp.issueTypes` (git config, a space-separated list, each word one snake word of at most `ISSUE_TYPE_MAX_LEN` (32) characters, checked through `AAPP::Util::snake_word` when the list is read; default `DEFAULT_ISSUE_TYPES`, `CORE`);
+  - the list's own letters only: stored and printed as the list writes it;
   - it says the area, the where, or what the issue is, as one short hint, never a description.
-- Only `issue log` checks the list. `AAPP::Health` reads a row's type through the same helper and warns, never refuses, for a type not on the list: a row from a tracker, an old row, or a type removed from the list. Issue rows are historic and never change. `Health`'s own `@SEVERITIES` and `$TYPE_RE` leave; it uses the constants.
+- `issue log` and `pickup draft … issue` (P-213) check the lists. `AAPP::Health` reads a row's type through the same helper and warns, never refuses, for a type not on the list: a row from a tracker, an old row, or a type removed from the list. Issue rows are historic and never change. `Health`'s own `@SEVERITIES` and `$TYPE_RE` leave; it uses the constants.
 - Adoption gains `[SET-ISSUE-TYPES]` under "⚙️ Settings to Review": set `aapp.issueTypes`, the same on every clone of a team. `docs/reference/03-configuration-matrix.md` gains the key.
 
 ### 2.3 `issue abort` resolves by state
@@ -88,7 +88,7 @@ Order: step 6 of P-204, beside P-208, after P-206 (both change `Issue/Fix.pm`), 
 
 Task 1.1, severity and type:
 - [ ] `t/verb/issue.t::test_log_default_type_core` -> with `aapp.issueTypes` unset, `CORE` is the one type
-- [ ] `t/verb/issue.t::test_log_type_any_case_stored_upper` -> `core` and `Core` are stored as `CORE`
+- [ ] `t/verb/issue.t::test_log_type_exact_letters` -> with the list `CORE Cli`, `CORE` and `Cli` are stored as written; `core` and `CLI` are refused before any write
 - [ ] `t/verb/issue.t::test_log_type_not_on_list_refused` -> a type off the list, with a hyphen, or over 32 characters is refused before any write
 - [ ] `t/verb/issue.t::test_log_severity_from_kit_list` -> `high` is stored as `High`; an unknown severity is refused
 - [ ] `t/verb/issue.t::test_health_warns_type_off_list` -> a row whose type is off the list makes `Health` warn and exit 0; the `[Issue Row]` hint names `issue log <sev> <type> … "<symptom>"`
@@ -120,7 +120,7 @@ Task 2.4, `issue abort`:
 - [ ] `t/verb/plan/abort.t::test_abort_refuses_mini_plan` -> altered: the refusal of a mini plan names `aapp issue abort <num>`
 
 ### Phase 1: Severity and type
-- [ ] Task 1.1: `aapp.issueTypes`, the type and severity checks through `snake_word`, and `Health` warning (§2.2); the `[Issue Row]` hint in `Health` names the new `issue log` form. Tests: Required Tests, Task 1.1. Checked unchanged: `t/core/plan_resolver.t::test_planning_health_overall`, `t/core/plan_resolver.t::test_pair8_issue_id_integrity` (rows off the list warn, never fail).
+- [ ] Task 1.1: `aapp.issueTypes`, the type and severity checks through `allow_list`, the list's words through `snake_word`, and `Health` warning (§2.2); the `[Issue Row]` hint in `Health` names the new `issue log` form. Tests: Required Tests, Task 1.1. Checked unchanged: `t/core/plan_resolver.t::test_planning_health_overall`, `t/core/plan_resolver.t::test_pair8_issue_id_integrity` (rows off the list warn, never fail).
 - [ ] Task 1.2: The adoption item `[SET-ISSUE-TYPES]`. Tests: Required Tests, Task 1.2. Checked unchanged: the other tests of `t/core/adoption.t`.
 
 ### Phase 2: The commands, one task each
