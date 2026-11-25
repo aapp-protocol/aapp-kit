@@ -66,12 +66,18 @@ The kit writes into a plan file in `done/` or `release/*/plans/` in two places: 
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
+Task 1.1, the C line:
 - [ ] `t/core/doc_plan.t::test_correction_line_round_trip` -> a line with `files 3` and three paths parses and renders back byte-identical: date, requester, count, paths, reason, state
 - [ ] `t/core/doc_plan.t::test_correction_count_mismatch_fails` -> `files 3` with two or four paths does not parse
 - [ ] `t/core/doc_plan.t::test_correction_states` -> `requested`, `approved`, `committed`, `landed `<sha>``, `refused · <reason>`, `withdrawn · <reason>` parse
 - [ ] `t/core/doc_plan.t::test_correction_backticks_in_reason` -> a backtick in the reason leaves the paths unchanged
 - [ ] `t/core/doc_plan.t::test_line_kinds_round_trip` -> gains a C line; the R line beside it parses as before
-- [ ] `t/core/miniplan.t::test_amendment_mini_plan_c_key` -> `amendment('P-152', 'C1')` names `amend-P152-C1`, its hint `aapp commit "<msg>" amendment 1`; `of_name` reads it back
+
+Task 1.2, the queue section:
+- [ ] `t/verb/plan/queue.t::test_queue_ignores_corrections_section` -> `queue_entries` never reads a correction line; a reorder keeps the `## 🔧 Corrections` lines
+- [ ] `t/verb/amend.t::test_archived_adds_queue_section_when_missing` -> a queue without `## 🔧 Corrections` gets it at the end
+
+Task 2.1, `aapp amend archived`:
 - [ ] `t/verb/amend.t::test_archived_writes_c_line_and_queue_line` -> one commit `amend(archived): P-152 C1` writes the C line in the `done/` file and the line in `## 🔧 Corrections`
 - [ ] `t/verb/amend.t::test_archived_numbers_from_its_file` -> a file holding R4 and R5 landing records gets C1, then C2; R numbers are ignored
 - [ ] `t/verb/amend.t::test_archived_finds_released_plan` -> a plan in `release/*/plans/` is found and written there
@@ -79,39 +85,48 @@ The kit writes into a plan file in `done/` or `release/*/plans/` in two places: 
 - [ ] `t/verb/amend.t::test_archived_refuses_unknown_id` -> an unknown id: exit 1, nothing written
 - [ ] `t/verb/amend.t::test_archived_needs_file_and_reason_last` -> no `file`, no reason, or the reason before `file`: refused, nothing written
 - [ ] `t/verb/amend.t::test_archived_requester_dev_plan_or_ad_hoc` -> from P-210's worktree the requester is `P-210`; from the main checkout `—`
-- [ ] `t/verb/amend.t::test_archived_adds_queue_section_when_missing` -> a queue without `## 🔧 Corrections` gets it at the end
 - [ ] `t/verb/amend.t::test_archived_event_payload` -> `post-amend` carries event `archived`, `plan_id`, the C number, `files`, `by`, `reason`
+
+Task 2.2, `aapp amend approve` on a C number:
 - [ ] `t/verb/amend.t::test_approve_correction_opens_mini_plan` -> the C line becomes `approved`; `amend-P152-C1` opens from the development branch, the paths its Target Files
 - [ ] `t/verb/amend.t::test_approve_number_forms` -> `1`, `C1` and `c1` approve the same correction
+- [ ] `t/core/miniplan.t::test_amendment_mini_plan_c_key` -> `amendment('P-152', 'C1')` names `amend-P152-C1`, its hint `aapp commit "<msg>" amendment 1`; `of_name` reads it back
+
+Task 2.3, `aapp amend refuse` on a C number:
 - [ ] `t/verb/amend.t::test_refuse_correction` -> the C line becomes `refused · <reason>`, the queue line goes, no mini plan is opened
+
+Task 2.4, `aapp amend withdraw` on a C number:
 - [ ] `t/verb/amend.t::test_withdraw_correction_drops_mini_plan` -> after approval: `withdrawn · <reason>`, the queue line, mini plan and worktree go
-- [ ] `t/verb/amend.t::test_correction_subjects` -> `amend(approve|refuse|withdraw): P-152 C1`
+
+Task 2.5, `aapp amend status` of an archived plan:
 - [ ] `t/verb/amend.t::test_amend_status_archived_plan` -> `amend status P-152` lists its C lines and states
+
+Task 2.6, the amendment commit of a C mini plan:
+- [ ] `t/verb/amend.t::test_correction_subjects` -> `amend(approve|refuse|withdraw): P-152 C1`
 - [ ] `t/verb/commit.t::test_correction_commit_lands_on_dev_branch` -> `amendment 1` in the mini plan lands on the development branch; the C line becomes `landed `<sha>``, the queue line and mini plan go; no other line is added to the archived plan
 - [ ] `t/verb/commit.t::test_correction_commit_carries_archived_changelog` -> the changelog entry names the archived plan
 - [ ] `t/verb/commit.t::test_correction_commit_refuses_other_files` -> a staged file outside the correction's paths is refused
 - [ ] `t/verb/commit.t::test_correction_landing_vetoed_by_pre_done` -> a `pre-done` veto (payload kind `correction`, `files`) lands nothing; the C line and the mini plan stay (#286)
 - [ ] `t/verb/commit.t::test_correction_refused_when_file_moved` -> a path changed on the development branch meanwhile is refused
+
+Task 2.7, `aapp status`:
 - [ ] `t/verb/status.t::test_status_lists_open_corrections` -> a queue line without a mini plan waits for approval (next action `aapp amend approve P-152 1`); with one it is in work
 - [ ] `t/core/output_json.t::test_json_open_corrections` -> `corrections` lists `plan_id`, `correction`, `by`, `in_work`
-- [ ] `t/verb/plan/queue.t::test_queue_ignores_corrections_section` -> `queue_entries` never reads a correction line; a reorder keeps the `## 🔧 Corrections` lines
-
-Checked unchanged: `t/core/miniplan.t::test_names_per_kind` (the R key still names `amend-P111-R125`), `t/verb/plan/queue.t::test_queue_seeds_places_moves_and_removes`.
 
 Order: step 4 of P-204, beside P-206; it starts once #286 is fixed.
 
 ### Phase 1: The record and the pointer
-- [ ] Task 1.1: `correction_parse` / `correction_render` in `AAPP::Doc::Plan`; `ledger_next(..., 'C')`; `AAPP::State` reads an archived plan's C lines (§2.2); the C number forms `1`, `C1`, `c1`. Tests: `t/core/doc_plan.t::test_correction_line_round_trip`, `t/core/doc_plan.t::test_correction_count_mismatch_fails`, `t/core/doc_plan.t::test_correction_states`, `t/core/doc_plan.t::test_correction_backticks_in_reason`, `t/core/doc_plan.t::test_line_kinds_round_trip`.
-- [ ] Task 1.2: The queue's `## 🔧 Corrections` section kept apart from `## 📋 Queued`. Tests: `t/verb/plan/queue.t::test_queue_ignores_corrections_section`, `t/verb/amend.t::test_archived_adds_queue_section_when_missing`.
+- [ ] Task 1.1: `correction_parse` / `correction_render` in `AAPP::Doc::Plan`; `ledger_next(..., 'C')`; `AAPP::State` reads an archived plan's C lines (§2.2); the C number forms `1`, `C1`, `c1`. Tests: Required Tests, Task 1.1. Checked unchanged: `t/core/doc_plan.t::test_ledger_number_forms` (P-205; series `C` already there).
+- [ ] Task 1.2: The queue's `## 🔧 Corrections` section kept apart from `## 📋 Queued`. Tests: Required Tests, Task 1.2. Checked unchanged: `t/verb/plan/queue.t::test_queue_refusals`, `t/verb/plan/queue.t::test_queue_seeds_places_moves_and_removes`.
 
 ### Phase 2: The commands, one task each
-- [ ] Task 2.1: `aapp amend archived` (§2.1): spec, `args_read`, result; requester, refusals, the C line and the queue line in one commit `amend(archived): P-<n> C<k>`, `post-amend` with event `archived`. Tests: `t/verb/amend.t::test_archived_writes_c_line_and_queue_line`, `t/verb/amend.t::test_archived_numbers_from_its_file`, `t/verb/amend.t::test_archived_finds_released_plan`, `t/verb/amend.t::test_archived_refuses_current_plan`, `t/verb/amend.t::test_archived_refuses_unknown_id`, `t/verb/amend.t::test_archived_needs_file_and_reason_last`, `t/verb/amend.t::test_archived_requester_dev_plan_or_ad_hoc`, `t/verb/amend.t::test_archived_event_payload`.
-- [ ] Task 2.2: `aapp amend approve` on a C number: the mini plan from the development branch (§2.4). Tests: `t/verb/amend.t::test_approve_correction_opens_mini_plan`, `t/verb/amend.t::test_approve_number_forms`, `t/core/miniplan.t::test_amendment_mini_plan_c_key`.
-- [ ] Task 2.3: `aapp amend refuse` on a C number. Test: `t/verb/amend.t::test_refuse_correction`.
-- [ ] Task 2.4: `aapp amend withdraw` on a C number. Test: `t/verb/amend.t::test_withdraw_correction_drops_mini_plan`.
-- [ ] Task 2.5: `aapp amend status` of an archived plan. Test: `t/verb/amend.t::test_amend_status_archived_plan`.
-- [ ] Task 2.6: The amendment commit of a C mini plan (`aapp commit … amendment <n>`): landing through the `pre-done` gate (#286), the C line `landed`, the queue line removed, the changelog entry. Tests: `t/verb/commit.t::test_correction_commit_lands_on_dev_branch`, `t/verb/commit.t::test_correction_commit_carries_archived_changelog`, `t/verb/commit.t::test_correction_commit_refuses_other_files`, `t/verb/commit.t::test_correction_landing_vetoed_by_pre_done`, `t/verb/commit.t::test_correction_refused_when_file_moved`, `t/verb/amend.t::test_correction_subjects`.
-- [ ] Task 2.7: `aapp status`: the `## 🔧 Corrections` lines and their state; `corrections` in its result (§2.3). Tests: `t/verb/status.t::test_status_lists_open_corrections`, `t/core/output_json.t::test_json_open_corrections`.
+- [ ] Task 2.1: `aapp amend archived` (§2.1): spec, `args_read`, result; requester, refusals, the C line and the queue line in one commit `amend(archived): P-<n> C<k>`, `post-amend` with event `archived`. Tests: Required Tests, Task 2.1. Checked unchanged: `t/verb/amend.t::test_amend_refusals` and the other R tests P-205 moved into `t/verb/amend.t`.
+- [ ] Task 2.2: `aapp amend approve` on a C number: the mini plan from the development branch (§2.4). Tests: Required Tests, Task 2.2. Checked unchanged: `t/core/miniplan.t::test_names_per_kind` (the R key still names `amend-P111-R125`), `test_matcher_knows_mini_plans_only`, `test_two_kinds_open_at_once`, `test_open_plan_writes_and_binds`, `test_discard_drops_worktree_branch_and_file`; `t/verb/amend.t::test_amend_land_now_worktree_and_lease`, `t/verb/amend.t::test_approve_by_member_or_group_id`.
+- [ ] Task 2.3: `aapp amend refuse` on a C number. Tests: Required Tests, Task 2.3.
+- [ ] Task 2.4: `aapp amend withdraw` on a C number. Tests: Required Tests, Task 2.4. Checked unchanged: `t/verb/amend.t::test_amend_withdraw_requests`.
+- [ ] Task 2.5: `aapp amend status` of an archived plan. Tests: Required Tests, Task 2.5. Checked unchanged: `t/verb/amend.t::test_status_any_plan_any_status`.
+- [ ] Task 2.6: The amendment commit of a C mini plan (`aapp commit … amendment <n>`): landing through the `pre-done` gate (#286), the C line `landed`, the queue line removed, the changelog entry. Tests: Required Tests, Task 2.6. Checked unchanged, an R request's commit as before: `t/verb/commit.t::test_amend_commit_for_itself`, `test_amend_commit_takes_its_file_once`, `test_amend_land_now_lands_through_its_mini_plan`, `test_amend_group_done_refuses_open_requests`; `t/core/pre-commit.t::test_amendment_commit_names_r_number`.
+- [ ] Task 2.7: `aapp status`: the `## 🔧 Corrections` lines and their state; `corrections` in its result (§2.3). Tests: Required Tests, Task 2.7. Checked unchanged: `t/verb/status.t::test_status_shows_requests_waiting_for_approval`; `t/core/output_json.t::test_fields_match_reference` (the 08 page gains `corrections` with the key).
 
 ### Phase 3: Contracts and documentation
 - [ ] Task 3.1: Contract lines for every new test (`lib/docs/core/doc_plan.md`, `lib/docs/core/miniplan.md`, `lib/docs/core/output_json.md`, `lib/docs/verbs/amend.md`, `commit.md`, `status.md`, `plan.md`), each form in the help notation.
@@ -179,6 +194,7 @@ Order: step 4 of P-204, beside P-206; it starts once #286 is fixed.
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-25:** Test inventory: Required Tests grouped by task; each task names the R-request, mini plan, queue and status tests it keeps green.
 * **2026-11-24:** `reason` replaces `why`: the placeholders, the C line's field and state, the payload field, two test names.
 * **2026-11-24:** §2.1: P-205's `AAPP::Doc::Plan::ledger_number`, series `C`, reads the C forms.
 * **2026-11-24:** Aligned with P-204 §2: `amend archived` built on P-156's reader and result, the help notation; one task per command with its tests; `status`'s `corrections` in its result; the queue seed goes to the final member.
