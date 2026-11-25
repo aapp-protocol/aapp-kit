@@ -291,6 +291,7 @@ A group plan (`# 🧩 Group Plan P-<n>:`, the one marker verbs read) is a planni
 - **R7** 2026-11-25 · P-213 · `lib/AAPP/Util.pm` · allow_list: exact membership of a kit or project list, for issue severity and type (pickup draft first) · for P-156 — approved (Lorand Veres)
 - **R8** 2026-11-25 · P-213 · `lib/docs/core/util.md` · allow_list: exact membership of a kit or project list, for issue severity and type (pickup draft first) · for P-156 — approved (Lorand Veres)
 - **R9** 2026-11-25 · P-213 · `t/core/util.t` · allow_list: exact membership of a kit or project list, for issue severity and type (pickup draft first) · for P-156 — approved (Lorand Veres)
+- **R10** 2026-11-25 · P-213 · `lib/AAPP/Config.pm` · issue_types: the aapp.issueTypes reader (default DEFAULT_ISSUE_TYPES, each word a snake word), for every module — pending
 
 ### Decisions
 - **D1** 2026-11-25 · § 2. Shared Decisions · R5 · Word checks: allow_list for severity and type, the type in the list's own letters; both row-writing commands check the lists
