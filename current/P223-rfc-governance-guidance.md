@@ -5,7 +5,7 @@
 * **Changelog:** Changed: Rfc Governance Guidance
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -93,6 +93,7 @@
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-25:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-25:** Plan initialized.
 * **2026-11-25:** Refined §1–§4: dynamic `{{GOVERNANCE_GUIDANCE}}` in `rfc-template.md` via `Review::Draft`, general rules + RFC-header hint in `aapp-review/SKILL.md`, and `aapp.governance` in `03-configuration-matrix.md`.
 
