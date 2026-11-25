@@ -236,6 +236,9 @@ Task 4.3, #280:
 - [ ] `CHEATSHEET.md` -> The notation legend.
 - [ ] `MANUAL.md` -> A short section pointing to "How to read a command line".
 - [ ] `docs/reference/08-output-json.md` -> Every command's document.
+- [x] `lib/AAPP/Util.pm` -> R7 (by P-213)
+- [x] `lib/docs/core/util.md` -> R8 (by P-213)
+- [x] `t/core/util.t` -> R9 (by P-213)
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
@@ -248,6 +251,9 @@ Task 4.3, #280:
 ### Amendments
 - **DEV-1** 2026-11-25 · `lib/AAPP/Tests.pm` · verb_call runs a command through AAPP::Runner::call_module (flags taken, a result rendered) so the members' moved commands render in tests as through aapp
 - **DEV-2** 2026-11-25 · `t/core/runner.t` · test_unknown_word_json_error_document runs aapp bogus json in an empty repository, not an empty directory: outside a repository an unknown word may be a project's plugin and keeps the repository diagnostic
+- R7 2026-11-25 · `lib/AAPP/Util.pm` · allow_list: exact membership of a kit or project list, for issue severity and type (pickup draft first) (by P-213, landed `37e10df4`)
+- R8 2026-11-25 · `lib/docs/core/util.md` · allow_list: exact membership of a kit or project list, for issue severity and type (pickup draft first) (by P-213, landed `37e10df4`)
+- R9 2026-11-25 · `t/core/util.t` · allow_list: exact membership of a kit or project list, for issue severity and type (pickup draft first) (by P-213, landed `37e10df4`)
 
 ---
 
