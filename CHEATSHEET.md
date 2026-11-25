@@ -5,6 +5,8 @@ One page. For the full story see [README.md](README.md), [MANUAL.md](MANUAL.md),
 AAPP keeps **planning, agent rules, and git hooks out of your source tree** — in separate
 git worktrees — and stops an AI agent from editing files your plan never declared.
 
+**Reading a form:** `aapp <noun> <action> <target> [ <keyword> <value> ]... [ <token> ]... "<text>" [ json ] [ quiet ]` · no brackets = required · `[ … ]` = optional · `( a | b )` = one of · `[ x [ x ]... ]` = zero or more · `x [ x ]...` = one or more · a last `help` prints the command's help ([How to read a command line](docs/reference/02-cli-commands-and-verbs.md#how-to-read-a-command-line)).
+
 ---
 
 ## ⚡ The Daily Working Loop (Run Anytime in Shell or Chat)

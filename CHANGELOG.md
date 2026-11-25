@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- one argument reader, trailing json and quiet flags, and one result renderer for every command (`P-156`)
 - Pre Done Miniplan And Payload (`P-226`)
 - Review Process Docs (`P-224`)
 - Rfc Governance Guidance (`P-223`)

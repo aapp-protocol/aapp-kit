@@ -6,7 +6,7 @@ category: reference
 
 # JSON Output
 
-`aapp status` and `aapp issue list` print a terminal layout for people. With the bare token `json` they print the same records as one JSON document for scripts: a web CMS building its pages, a dashboard, a bot. The fields on this page are a contract. A test keeps this page equal to the code.
+`aapp status` and `aapp issue list` print a terminal layout for people. With the bare token `json` they print the same records as one JSON document for scripts: a web CMS building its pages, a dashboard, a bot. Every command answers the same way through one renderer ([A command's document](#a-commands-document)), and a failed run, an unknown command included, prints the [error document](#error-document). `json` is read only as the last argument (or before `quiet`). The fields on this page are a contract. A test keeps this page equal to the code.
 
 ```bash
 aapp status json
@@ -286,6 +286,9 @@ A plan in `status.plans.items`, or a member in a group's `members`.
 | `text` | string | the suggestion |
 | `command` | string | the command it suggests |
 
+### A command's document
+A command answers through one renderer: with the trailing `json` its result is one document, the envelope (its `repository` is `null` when the project cannot be read) followed by the command's own fields at the top level, named on this page under the command. A command without fields of its own (a rebase, a rename) adds one field, `message`: the line a person reads at the terminal, without its emoji. `aapp status` and `aapp issue list` keep the documents above. A failed run prints the [error document](#error-document) instead.
+
 ### `error document`
 What a failed run prints: the envelope (its `repository` is `null` when the project cannot be read), then:
 
@@ -306,7 +309,7 @@ The values of `error.code`:
 
 | Code | When |
 | :--- | :--- |
-| `usage` | a token, or a combination of tokens, the command refuses (`aapp status short json`) |
+| `usage` | a token, or a combination of tokens, the command refuses (`aapp status short json`); every refusal that ends `see 'aapp help <verb>'`, an unknown command (`aapp bogus json`) included |
 | `invalid-setting` | an `aapp.*` setting holds a value it cannot have; `aapp_config` names it |
 | `confirm-needed` | the tracker's sync asks a question (letting the tracker keep the record): run again with `confirm` |
 | `sync-failed` | the tracker's sync refuses (it does not know issues open here) |

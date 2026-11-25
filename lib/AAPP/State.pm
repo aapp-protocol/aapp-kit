@@ -2491,12 +2491,7 @@ sub resolve_plan_path
         }
     }
 
-    my $num;
-    if ( $query =~ /^[pP]-?([0-9]+)$/ ) {
-        $num = 0 + $1;
-    } elsif ( $query =~ /^[0-9]+$/ ) {
-        $num = 0 + $query;
-    }
+    my $num = AAPP::Util::plan_number($query);
     my @matches;
     if ( defined $num ) {
         foreach my $file ( _scope_files(@search) ) {

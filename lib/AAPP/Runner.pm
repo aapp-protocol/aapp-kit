@@ -10,6 +10,7 @@ use AAPP::Logger ();
 
 our $return = RETURN_OK;
 our @args;
+our @words;
 our $global_json  = 0;
 our $global_quiet = 0;
 our @cleanups;
@@ -141,52 +142,311 @@ sub logger
 }
 
 # Usage     : AAPP::Runner::run(@run_args)
-# Purpose   : CLI entry point. Takes the global tokens (json, quiet), installs the handlers,
-#             hands the first parameter to delegate() under AAPP::Runner, and exits with the return number.
+# Purpose   : CLI entry point: installs the handlers, runs the command through call() and exits with
+#             its return number.
 # Returns   : Does not return.
 sub run
 {
     my (@run_args) = @_;
-    @args = ();
-    foreach my $arg (@run_args) {
-        if    ( $arg eq 'json' )  { $global_json  = 1; }
-        elsif ( $arg eq 'quiet' ) { $global_quiet = 1; }
-        else                      { push @args, $arg; }
-    }
-    $AAPP::Logger::quiet = $global_quiet;
-
     init_signals();
-
-    if ( !@args ) {
-        push @args, DEFAULT_VERB;
-    }
-    $return = delegate( 'AAPP::Runner', 'command', [], @args );
+    $return = call(@run_args);
     exit_code();
     return;
 }
 
-# Usage     : my $rc = AAPP::Runner::delegate('AAPP::Runner::Review', 'review word', \@words, @args)
+# Usage     : my $rc = AAPP::Runner::call(@run_args)
+# Purpose   : Takes the trailing flags (json, quiet) and a trailing help, hands the first parameter to
+#             delegate() under AAPP::Runner, and renders what the command returns.
+# Returns   : The return number.
+sub call
+{
+    my (@run_args) = @_;
+    @words = ();
+    my ( $rc, $flags ) = read_flags(@run_args);
+    if ( $rc != RETURN_OK ) {
+        return render( 'aapp', refusal($flags) );
+    }
+    set_flags($flags);
+    @args = @{ $flags->{args} };
+    if ( $flags->{help} && @args && $args[0] ne DEFAULT_VERB ) {
+        @args = ( DEFAULT_VERB, $args[0], $flags->{full} ? ('full') : () );
+    }
+    if ( !@args ) {
+        push @args, DEFAULT_VERB;
+    }
+    return finish( delegate( 'AAPP::Runner', 'command', [], @args ) );
+}
+
+# Usage     : my $rc = AAPP::Runner::call_module('AAPP::Runner::Status', @args)
+# Purpose   : Runs one command module as the dispatcher would after its words: the trailing flags taken,
+#             its result rendered (what a test calls in place of the whole entry).
+# Returns   : The return number.
+sub call_module
+{
+    my ( $module, @run_args ) = @_;
+    require( ( $module =~ s{::}{/}gr ) . '.pm' );
+    @words = split( / /, name_of($module) );
+    my ( $rc, $flags ) = read_flags(@run_args);
+    if ( $rc != RETURN_OK ) {
+        return render( name_of($module), refusal($flags) );
+    }
+    set_flags($flags);
+    return finish( run_module( $module, @{ $flags->{args} } ) );
+}
+
+# Usage     : my ($rc, $flags) = AAPP::Runner::read_flags(@args)
+# Purpose   : Takes json and quiet from the end of the arguments only, in either order, each at most once;
+#             before them a last help (-h, --help), or help full, after a command asks for its help.
+# Returns   : (RETURN_OK, { args, json, quiet, help, full }), or (RETURN_FAIL, $message) for a flag given twice.
+sub read_flags
+{
+    my (@given) = @_;
+    my %flags = ( json => 0, quiet => 0, help => 0, full => 0 );
+    while ( @given && ( $given[-1] eq 'json' || $given[-1] eq 'quiet' ) ) {
+        my $flag = pop(@given);
+        if ( $flags{$flag} ) {
+            return ( RETURN_FAIL, "'$flag' is given more than once; it is taken at most once, at the end; see 'aapp help'" );
+        }
+        $flags{$flag} = 1;
+    }
+    if ( @given >= 3 && $given[-1] eq 'full' && is_help_word( $given[-2] ) ) {
+        splice( @given, -2 );
+        @flags{qw(help full)} = ( 1, 1 );
+    } elsif ( @given >= 2 && is_help_word( $given[-1] ) ) {
+        pop(@given);
+        $flags{help} = 1;
+    }
+    return ( RETURN_OK, { %flags, args => \@given } );
+}
+
+# Usage     : if (is_help_word($word)) { ... }
+# Purpose   : Tells whether a word asks for help: help, -h or --help.
+# Returns   : 1 or 0.
+sub is_help_word
+{
+    my ($word) = @_;
+    return ( $word eq 'help' || $word eq '-h' || $word eq '--help' ) ? 1 : 0;
+}
+
+# Usage     : set_flags($flags)
+# Purpose   : Sets the global flags read_flags found; quiet reaches AAPP::Logger.
+# Returns   : 1
+sub set_flags
+{
+    my ($flags) = @_;
+    $global_json         = $flags->{json};
+    $global_quiet        = $flags->{quiet};
+    $AAPP::Logger::quiet = $global_quiet;
+    return 1;
+}
+
+# Usage     : return refusal($message)
+# Purpose   : The result of a refusal.
+# Returns   : { rc => RETURN_FAIL, message, data => {}, notices => [] }.
+sub refusal
+{
+    my ($message) = @_;
+    return { rc => RETURN_FAIL, message => $message, data => {}, notices => [] };
+}
+
+# Usage     : my $rc = finish($answer)
+# Purpose   : What a command returned: a result is rendered; a bare number (a command not yet moved,
+#             the second path) passes through.
+# Returns   : The return number.
+sub finish
+{
+    my ($answer) = @_;
+    if ( ref($answer) eq 'HASH' ) {
+        return render( join( ' ', @words ) || 'aapp', $answer );
+    }
+    return $answer;
+}
+
+# Usage     : my $rc = AAPP::Runner::render('plan freeze', $result)
+# Purpose   : Renders a command's result: as text, the message and the notices through
+#             AAPP::Logger::print_msg (info lines left out under quiet); under json, one document on stdout,
+#             the error document on failure with the message also on stderr.
+# Returns   : The result's return number.
+sub render
+{
+    my ( $command, $result ) = @_;
+    my $rc      = $result->{rc};
+    my $message = $result->{message} // '';
+    if ( !defined $rc || !exists $EXIT_FOR{$rc} ) {
+        die( "AAPP: '$command' returned an undeclared rc '" . ( $rc // 'undef' ) . "'" );
+    }
+    if ($global_json) {
+        require AAPP::JSON;
+        if ( $rc == RETURN_OK ) {
+            print STDOUT AAPP::JSON::result_document( $command, $result );
+        } else {
+            print STDOUT AAPP::JSON::error_document( $command, $message );
+            AAPP::Logger::print_msg( 'ERROR', $message );
+        }
+        return $rc;
+    }
+    if ( $message ne '' ) {
+        AAPP::Logger::print_msg( $rc == RETURN_OK ? 'NOTICE' : 'ERROR', $message );
+    }
+    foreach my $notice ( @{ $result->{notices} // [] } ) {
+        my ( $level, undef, $text ) = @{$notice};
+        AAPP::Logger::print_msg( $level eq 'warning' ? 'WARN' : 'INFO', $text );
+    }
+    return $rc;
+}
+
+# Usage     : my $answer = AAPP::Runner::delegate('AAPP::Runner::Review', 'review word', \@words, @args)
 # Purpose   : The one dispatch step of every CLI layer: reads one parameter, loads <namespace>::<Name>
-#             ('freeze-start' -> FreezeStart) and calls its run() with the rest. An unknown or missing
-#             word is refused naming the words; a module that fails to load is a crash.
-# Returns   : The module's return number; RETURN_FAIL when the word is unknown or missing.
+#             ('freeze-start' -> FreezeStart) and runs it with the rest. A noun given no word prints its
+#             help; an unknown word is refused, naming the words; a module that fails to load is a crash.
+# Returns   : What the module returns (a result, or a bare number); RETURN_OK after the help; a refusal
+#             result for an unknown word.
 sub delegate
 {
-    my ( $namespace, $label, $words, @rest ) = @_;
-    my $word   = shift(@rest);
-    my @known  = @{$words} ? @{$words} : layer_words($namespace);
-    my $module = defined $word && $word =~ /^[a-z][a-z0-9-]*$/ ? join( '', map { ucfirst } split( /-/, $word ) ) : '';
+    my ( $namespace, $label, $known_words, @rest ) = @_;
+    my $word = shift(@rest);
+    if ( !defined $word ) {
+        require AAPP::Runner::Help;
+        return AAPP::Runner::Help->run( noun_of($namespace) );
+    }
+    push @words, $word;
+    my $module = $word =~ /^[a-z][a-z0-9-]*$/ ? join( '', map { ucfirst } split( /-/, $word ) ) : '';
     my $file   = ( $namespace =~ s{::}{/}gr ) . "/$module.pm";
     my $found  = $module ne '' && eval { require $file; 1 };
     if ($found) {
-        return "${namespace}::$module"->run(@rest);
+        return run_module( "${namespace}::$module", @rest );
     }
     if ( $module ne '' && $@ !~ /^Can't locate \Q$file\E in \@INC/ ) {
         die $@;
     }
-    my $named = defined $word ? "Unknown $label '$word'." : "No $label given.";
-    AAPP::Logger::print_msg( 'ERROR', "$named Known: " . join( ', ', @known ) . '.' );
-    return RETURN_FAIL;
+    if ( $namespace eq 'AAPP::Runner' ) {
+        return refusal("Unknown command '$word'; see 'aapp help'");
+    }
+    my @known = @{$known_words} ? @{$known_words} : layer_words($namespace);
+    return refusal( "Unknown $label '$word'. Known: " . join( ', ', @known ) . "; see 'aapp help " . noun_of($namespace) . "'" );
+}
+
+# Usage     : my $answer = run_module('AAPP::Runner::Test', @args)
+# Purpose   : Runs a loaded command module; one that declares a stream (a 'stream' sub returning true)
+#             prints it to stderr under json, so stdout holds the one result document.
+# Returns   : What the module's run returns.
+sub run_module
+{
+    my ( $module, @rest ) = @_;
+    if ( !$global_json || !$module->can('stream') || !$module->stream() ) {
+        return $module->run(@rest);
+    }
+    STDOUT->flush();
+    open( my $saved, '>&', \*STDOUT ) or die "System: cannot keep stdout for a stream: $!\n";
+    open( STDOUT, '>&', \*STDERR ) or die "System: cannot send a stream to stderr: $!\n";
+    my @answer = eval { $module->run(@rest) };
+    my $error  = $@;
+    STDOUT->flush();
+    open( STDOUT, '>&', $saved ) or die "System: cannot restore stdout after a stream: $!\n";
+    binmode( STDOUT, ':utf8' );
+    die $error if $error;
+    return $answer[0];
+}
+
+# Usage     : my $name = name_of('AAPP::Runner::Issue::List')
+# Purpose   : A command module's words as aapp help names them ('issue list'; FreezeStart -> freeze-start).
+# Returns   : The words.
+sub name_of
+{
+    my ($module) = @_;
+    my @parts = split( /::/, $module =~ s/^AAPP::Runner:://r );
+    return join( ' ', map { lc( $_ =~ s/(?<=[a-z0-9])([A-Z])/-$1/gr ) } @parts );
+}
+
+# Usage     : my $noun = noun_of('AAPP::Runner::Issue')
+# Purpose   : The command a layer belongs to, its help topic.
+# Returns   : The command's word ('help' for the top layer).
+sub noun_of
+{
+    my ($namespace) = @_;
+    if ( $namespace eq 'AAPP::Runner' ) {
+        return DEFAULT_VERB;
+    }
+    return ( split( / /, name_of($namespace) ) )[0];
+}
+
+# Usage     : my ($rc, $name) = AAPP::Runner::canonical_name('update' [, $table])
+# Purpose   : The one lookup of a command's name: a command with its module first, then the alias table
+#             (lib/aliases.tsv), which forwards.
+# Returns   : (RETURN_OK, the canonical name, its words joined by a space), or (RETURN_FAIL, $message).
+sub canonical_name
+{
+    my ( $word, $table ) = @_;
+    if ( command_exists($word) ) {
+        return ( RETURN_OK, $word );
+    }
+    my ( $rc, $map ) = alias_table( $table // alias_table_path() );
+    if ( $rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $map );
+    }
+    if ( exists $map->{$word} ) {
+        return ( RETURN_OK, $map->{$word} );
+    }
+    return ( RETURN_FAIL, "Unknown command '$word'; see 'aapp help'" );
+}
+
+# Usage     : my ($rc, $map) = AAPP::Runner::alias_table($path)
+# Purpose   : Reads the alias table: alias<TAB>canonical<TAB>reason per line, # lines and blank lines
+#             left out; every line needs its reason and a canonical command that exists.
+# Returns   : (RETURN_OK, { alias => canonical }), or (RETURN_FAIL, $message) naming the line.
+sub alias_table
+{
+    my ($path) = @_;
+    my %map;
+    open( my $fh, '<:encoding(UTF-8)', $path ) or return ( RETURN_FAIL, "Cannot read the alias table $path: $!" );
+    my $n = 0;
+    while ( my $line = <$fh> ) {
+        $n++;
+        chomp($line);
+        if ( $line =~ /^\s*(?:#|$)/ ) {
+            next;
+        }
+        my @fields = split( /\t/, $line, -1 );
+        if ( @fields != 3 || grep { $_ eq '' } @fields ) {
+            close($fh);
+            return ( RETURN_FAIL, "$path line $n: an alias line is alias<TAB>canonical<TAB>reason, each given" );
+        }
+        my ( $alias, $canonical ) = @fields;
+        if ( !command_exists( ( split( / /, $canonical ) )[0] ) ) {
+            close($fh);
+            return ( RETURN_FAIL, "$path line $n: '$alias' names the unknown command '$canonical'" );
+        }
+        $map{$alias} = $canonical;
+    }
+    close($fh);
+    return ( RETURN_OK, \%map );
+}
+
+# Usage     : my $path = alias_table_path()
+# Purpose   : The kit's alias table, lib/aliases.tsv beside the AAPP modules this process loaded.
+# Returns   : The path.
+sub alias_table_path
+{
+    my $lib = $INC{'AAPP/Runner.pm'} =~ s{/AAPP/Runner\.pm$}{}r;
+    return "$lib/aliases.tsv";
+}
+
+# Usage     : if (command_exists('status')) { ... }
+# Purpose   : Tells whether a word is a command: lib/AAPP/Runner/<Name>.pm on the module path.
+# Returns   : 1 or 0.
+sub command_exists
+{
+    my ($word) = @_;
+    if ( !defined $word || $word !~ /^[a-z][a-z0-9-]*$/ ) {
+        return 0;
+    }
+    my $file = 'AAPP/Runner/' . join( '', map { ucfirst } split( /-/, $word ) ) . '.pm';
+    foreach my $base (@INC) {
+        if ( !ref($base) && -f "$base/$file" ) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 # Usage     : my @words = AAPP::Runner::layer_words('AAPP::Runner::Review')

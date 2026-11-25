@@ -75,6 +75,9 @@ Authoritative, exhaustive specifications, schemas, tables, and lookup dictionari
 
 ## ⚡ 3. Quick Operational Cheat Matrix
 
+### Reading a command line
+Every command is written in one order, `aapp <noun> <action> <target> [ <keyword> <value> ]... [ <token> ]... "<text>" [ json ] [ quiet ]`, and every form uses one notation (`[ … ]` optional, `( a | b )` one of, `...` repeated). An unknown argument refuses the whole command before any write, pointing to `aapp help <verb>`; a last `help` prints the command's help. The order, the notation, texts, quotes and refusals are explained in [How to read a command line](docs/reference/02-cli-commands-and-verbs.md#how-to-read-a-command-line).
+
 | Objective | CLI Command | Slash Command | Enforced Precondition |
 | :--- | :--- | :--- | :--- |
 | **Morning Briefing** | `aapp status` | `/aapp` or `/aapp-status` | Clean git status |

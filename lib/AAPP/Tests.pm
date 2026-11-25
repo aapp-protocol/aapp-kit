@@ -40,6 +40,7 @@ our @AREAS = ( [ 'core', 'core', 'lib/docs/core' ], [ 'verb', 'verb', 'lib/docs/
 # Libraries for lib_call: each a Perl module, called in a fork of the test process.
 our %LIBRARIES = (
     util            => 'AAPP::Util',
+    runner          => 'AAPP::Runner',
     config          => 'AAPP::Config',
     paths           => 'AAPP::Paths',
     text            => 'AAPP::Text',
@@ -1868,9 +1869,10 @@ sub run_aapp
 }
 
 # Usage     : my $r = $self->verb_call([{ stdin => $text },] $verb, @args)
-# Purpose   : Runs a verb through its module, AAPP::Runner::<Verb>->run(@args), in a fork; a short form of
+# Purpose   : Runs a verb through its module in a fork, as the dispatcher runs it after its words
+#             (AAPP::Runner::call_module: the trailing flags taken, a result rendered); a short form of
 #             the plan noun runs as its plan word. A verb with no module dies.
-# Returns   : { exit, out, err, events, log_lines }; a module's return value gives the exit.
+# Returns   : { exit, out, err, events, log_lines }; the return number gives the exit.
 sub verb_call
 {
     my ( $self, @call ) = @_;
@@ -1884,7 +1886,8 @@ sub verb_call
     my $module = $verb =~ /^[a-z][a-z0-9-]*$/ ? 'AAPP::Runner::' . join( '', map { ucfirst } split( /-/, $verb ) ) : '';
     my $found  = $module ne '' && grep { -f "$_/" . ( $module =~ s{::}{/}gr ) . '.pm' } @INC;
     die where() . ": verb_call: unknown verb '$verb': no module of AAPP::Runner\n" if !$found;
-    my $r  = $self->perl_call( { %$opt, env => $self->verb_env(), release_leases => 0 }, $module, 'run', $module, @args );
+    require AAPP::Runner;
+    my $r  = $self->perl_call( { %$opt, env => $self->verb_env(), release_leases => 0 }, 'AAPP::Runner', 'call_module', $module, @args );
     my $rc = $r->{ret}[0];
     die where() . ": verb_call: $module->run returned an undeclared value\n" if !defined $rc || !exists $EXIT_FOR{$rc};
     $r->{exit} = $EXIT_FOR{$rc};
@@ -2314,6 +2317,11 @@ sub perl_call
         my %r;
         AAPP::Logger::clear_events();
         $AAPP::Logger::quiet = 0;
+        {
+            no warnings 'once';
+            $AAPP::Runner::global_json  = 0;
+            $AAPP::Runner::global_quiet = 0;
+        }
 
         # A new aapp run starts with no cache: what the calling process read (paths, settings, files) is dropped.
         %AAPP::Paths::paths      = ();

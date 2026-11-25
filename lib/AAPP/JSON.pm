@@ -721,7 +721,7 @@ sub error_document
     my $text = join( ' ', @parts );
     my $code = 'failed';
     my $key;
-    if ( $message =~ /[Uu]sage:/ ) {
+    if ( $message =~ /[Uu]sage:|see 'aapp help\b/ ) {
         $code = 'usage';
     } elsif ( $message =~ /needs a confirmation|issue list confirm/ ) {
         $code = 'confirm-needed';
@@ -731,19 +731,46 @@ sub error_document
         $code = 'invalid-setting';
         $key  = $1;
     }
-    my $empty = json_obj( warning => '[]', info => '[]' );
-    my ( $rc, @envelope ) = envelope_pairs( $command, $empty );
-    if ( $rc != RETURN_OK ) {
-        @envelope = (
-            version      => json_str(JSON_FORMAT_VERSION),
-            command      => json_str($command),
-            generated_at => json_str( utc_now() ),
-            repository   => 'null',
-            notices      => $empty,
-        );
-    }
-    my $error = json_obj( code => json_str($code), message => json_str($text), aapp_config => json_strn($key) );
+    my $empty    = json_obj( warning => '[]', info => '[]' );
+    my @envelope = envelope_or_bare( $command, $empty );
+    my $error    = json_obj( code => json_str($code), message => json_str($text), aapp_config => json_strn($key) );
     return pretty( json_obj( @envelope, error => $error ) );
+}
+
+# Usage     : my $doc = result_document('plan freeze', { rc, message, data, notices })
+# Purpose   : The JSON document of a command's result: the envelope, then the command's own fields
+#             (data, in its key order) at the top level, or message for a command without fields of its own.
+# Returns   : The pretty-printed document.
+sub result_document
+{
+    my ( $command, $result ) = @_;
+    my @envelope = envelope_or_bare( $command, notices_json( @{ $result->{notices} // [] } ) );
+    my $data     = $result->{data} // {};
+    my @fields   = map { ( $_ => encode( $data->{$_} ) ) } key_order($data);
+    if ( !@fields ) {
+        @fields = ( message => json_str( plain( $result->{message} // '' ) ) );
+    }
+    return pretty( json_obj( @envelope, @fields ) );
+}
+
+# Usage     : my @pairs = envelope_or_bare('status', $notices_json)
+# Purpose   : The envelope's members; without a repository object (outside a repository, or an invalid
+#             aapp.jsonLocalPath) the same members with repository null.
+# Returns   : The pairs.
+sub envelope_or_bare
+{
+    my ( $command, $notices ) = @_;
+    my ( $rc, @envelope ) = envelope_pairs( $command, $notices );
+    if ( $rc == RETURN_OK ) {
+        return @envelope;
+    }
+    return (
+        version      => json_str(JSON_FORMAT_VERSION),
+        command      => json_str($command),
+        generated_at => json_str( utc_now() ),
+        repository   => 'null',
+        notices      => $notices,
+    );
 }
 
 1;

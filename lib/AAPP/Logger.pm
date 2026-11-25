@@ -80,11 +80,26 @@ sub print_msg
     my ( $tag, $message ) = @_;
     my $to_err = $tag =~ /^(?:WARN|ERROR|FATAL)$/;
     if ($to_err) {
+        utf8_layer( \*STDERR );
         printf STDERR "[ %-6s ] %s\n", $tag, $message;
     } elsif ( !$quiet ) {
+        utf8_layer( \*STDOUT );
         printf STDOUT "[ %-6s ] %s\n", $tag, $message;
     }
     log_output( 0, $tag, $message );
+    return 1;
+}
+
+# Usage     : utf8_layer(\*STDERR)
+# Purpose   : Gives an output handle a UTF-8 layer when it has none, so a non-ASCII message prints
+#             without a 'Wide character' warning in a library call as in a command (#280).
+# Returns   : 1
+sub utf8_layer
+{
+    my ($fh) = @_;
+    if ( !grep { /^(?:utf8|encoding)/ } PerlIO::get_layers( $fh, output => 1 ) ) {
+        binmode( $fh, ':encoding(UTF-8)' );
+    }
     return 1;
 }
 

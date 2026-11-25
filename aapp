@@ -24,7 +24,8 @@ our @PLUGIN_STEP_READS = (
     qr/^(?:plan status|issue list|note show|companion list|companion status)$/,
 );
 
-# The words that ask for a command's help: `aapp <command> help` is `aapp help <command>` (P-87).
+# The words that ask for help: as the command they are `aapp help`; last, `aapp <command> … help` is
+# `aapp help <command>` (P-156, read by AAPP::Runner::read_flags).
 our @HELP_WORDS = qw(help -h --help);
 
 exit main(@ARGV);
@@ -52,16 +53,16 @@ sub main
     require AAPP::Git;
     require AAPP::Runner;
     require AAPP::Runner::Plan;
+    my ( $flags_rc, $flags ) = AAPP::Runner::read_flags(@args);
     my $cmd = shift(@args) // 'help';
 
-    if ( !grep { $_ eq $cmd } @HELP_WORDS ) {
-        my $asks = @args && grep { $_ eq $args[0] } @HELP_WORDS;
-        my $full = @args == 2 && $args[1] eq 'full';
-        if ( $asks && ( @args == 1 || $full ) && known_topic( $base, $cmd ) ) {
-            return run_perl( 'help', $cmd, $full ? 'full' : () );
+    if ( $flags_rc == AAPP::Constants::RETURN_OK() && $flags->{help} && !grep { $_ eq $cmd } @HELP_WORDS ) {
+        if ( known_topic( $base, $cmd ) ) {
+            return run_perl( 'help', $cmd, $flags->{full} ? 'full' : () );
         }
     }
 
+    my @words = command_words($cmd);
     if ( !grep { $_ eq $cmd } @OUTSIDE_REPO ) {
         my $root = repo_root();
         if ( !defined $root ) {
@@ -82,15 +83,25 @@ sub main
         }
     }
 
+    return run_perl( @words, @args ) if @words;
+    return run_plugin( $cmd, @args );
+}
+
+# Usage     : my @words = command_words($cmd)
+# Purpose   : The command a first word names: a short form of the plan noun, a conventional alias, or its
+#             name through AAPP::Runner::canonical_name (its module, then lib/aliases.tsv).
+# Returns   : The command's words ('plan', 'draft'); an empty list for a word that names no command.
+sub command_words
+{
+    my ($cmd) = @_;
     if ( my $word = AAPP::Runner::Plan::short_form($cmd) ) {
-        ( $cmd, @args ) = ( 'plan', $word, @args );
+        return ( 'plan', $word );
     }
     $cmd = 'upgrade' if $cmd eq 'update';
     $cmd = 'version' if $cmd eq '-v' || $cmd eq '--version';
     $cmd = 'help'    if $cmd eq '-h' || $cmd eq '--help';
-
-    return run_perl( $cmd, @args ) if runner_module( $base, $cmd );
-    return run_plugin( $cmd, @args );
+    my ( $rc, $name ) = AAPP::Runner::canonical_name($cmd);
+    return $rc == AAPP::Constants::RETURN_OK() ? split( / /, $name ) : ();
 }
 
 # Usage     : my $version = kit_version()
@@ -195,17 +206,6 @@ sub repo_root
     return $ok == AAPP::Constants::RETURN_OK() ? $root : undef;
 }
 
-# Usage     : if (runner_module($base, $cmd)) { ... }
-# Purpose   : Tells whether a command has its module: lib/AAPP/Runner/<Name>.pm ('hook-run' -> HookRun).
-# Returns   : 1 or 0.
-sub runner_module
-{
-    my ( $base, $cmd ) = @_;
-    return 0 if $cmd !~ /^[a-z][a-z0-9-]*$/;
-    my $module = join( '', map {ucfirst} split( /-/, $cmd ) );
-    return -f "$base/lib/AAPP/Runner/$module.pm" ? 1 : 0;
-}
-
 # Usage     : run_perl($cmd, @args)
 # Purpose   : Runs a command through AAPP::Runner, its input and arguments as UTF-8.
 # Returns   : Does not return (AAPP::Runner::run exits).
@@ -220,8 +220,9 @@ sub run_perl
 
 # Usage     : return run_plugin($cmd, @args)
 # Purpose   : Runs the action plugin .agents/skills/<command>/ of the repository; a command that is
-#             none, or a sample, is unknown and gets the catalog.
-# Returns   : Does not return when the plugin starts; 127 for a sample; 1 for an unknown command.
+#             none is refused by AAPP::Runner as an unknown command (a result: text, or the JSON error
+#             document); a sample never runs.
+# Returns   : Does not return when the plugin starts or the refusal runs; 127 for a sample.
 sub run_plugin
 {
     my ( $cmd, @args ) = @_;
@@ -236,10 +237,7 @@ sub run_plugin
             return 1;
         }
     }
-    print "❌ Unknown command: '$cmd'\n\n";
-    require AAPP::Runner::Help;
-    AAPP::Runner::Help->run();
-    return 1;
+    return run_perl( $cmd, @args );
 }
 
 __DATA__

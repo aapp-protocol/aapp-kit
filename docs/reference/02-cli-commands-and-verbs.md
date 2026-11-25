@@ -9,7 +9,45 @@ Every chore has a verb. Arguments are bare tokens (`aapp done P-7 squash`), neve
 
 A plan is named by `P-<N>`, a bare `<N>`, its file name, or a slug prefix. An issue is named by its number (`79`, `#79`) or a tracker's key (`PROJ-101`); quote a `#` form, which the shell otherwise treats as a comment.
 
-**Groups:** [Daily](#1-daily-working-loop) · [Setup & Maintenance](#2-setup--maintenance) · [Sync & Emergency Brake](#3-sync--emergency-brake) · [Hooks & Plugins](#4-hooks--plugins) · [A Terminal-Only Day](#5-a-terminal-only-day)
+**Groups:** [How to read a command line](#how-to-read-a-command-line) · [Daily](#1-daily-working-loop) · [Setup & Maintenance](#2-setup--maintenance) · [Sync & Emergency Brake](#3-sync--emergency-brake) · [Hooks & Plugins](#4-hooks--plugins) · [A Terminal-Only Day](#5-a-terminal-only-day)
+
+---
+
+## How to read a command line
+
+A command is written in one order:
+
+```text
+aapp <noun> <action> <target> [ <keyword> <value> ]... [ <token> ]... "<text>" [ json ] [ quiet ]
+```
+
+1. The noun and its action (`aapp issue log`, `aapp plan freeze`); some commands are one word (`aapp status`).
+2. The targets: what the command acts on (a plan id, an issue number, a commit), in their fixed order.
+3. Keywords with their values (`reason "<text>"`, `file <path>`) and one-word tokens (`force`, `keep-branch`), in any order.
+4. The texts, last.
+5. The flags `json` and `quiet`, at the very end.
+
+**The notation.** Each command's form in `aapp help <verb>` and on this page uses one notation:
+
+| Written | Means | Example |
+| :--- | :--- | :--- |
+| no brackets | required | `aapp plan freeze <id>` |
+| `[ … ]` | optional | `aapp plan abort <id> [ reason "<text>" ]` |
+| `( a \| b )` | one of these | `aapp plan closes <id> ( add \| remove ) <num>` |
+| `[ x [ x ]... ]` | zero, one or more | `[ file <path> [ file <path> ]... ]` |
+| `x [ x ]...` | one or more | `aapp commit adopt <sha> [ <sha> ]...` |
+
+A target or keyword is taken by one of four counts: `one` (exactly one), `optional` (zero or one), `one-plus` (one or more), `optional-plus` (zero, one or more). Only a command's last target can be optional or repeated.
+
+**Texts.** A command takes a fixed number of texts (none, one or two), each required and not empty. An optional text is always a keyword's value (`reason "<text>"`), never a text on its own.
+
+**Quotes.** The shell removes quotes before `aapp` sees the arguments, so the kit cannot tell a quoted text from a word: an argument equal to a word of the command is that word, and a trailing `json` or `quiet` is the flag. `json` and `quiet` are read only from the end, each at most once; anywhere else they are ordinary arguments.
+
+**Help.** A last `help` (or `-h`, `--help`) prints the command's help and runs nothing: `aapp issue log help` is `aapp help issue`, and `help full` adds the refusals and effects. A noun given without an action prints its help.
+
+**Refusals.** An argument the command does not know refuses the whole command before anything is written, even when every other argument is valid; each refusal ends with `see 'aapp help <verb>'`. Under `json` a refusal is the error document with the code `usage` ([08. JSON Output](08-output-json.md)).
+
+**Aliases.** A command has one name. The conventional aliases are lines of `lib/aliases.tsv`, each with its reason; `aapp` looks a name up there after the commands themselves.
 
 ---
 
