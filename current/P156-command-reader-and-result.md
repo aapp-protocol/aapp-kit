@@ -82,7 +82,7 @@ P-156 moves no command of its own: each member moves its commands to these found
   - text: the message and the notices through `AAPP::Logger::print_msg`, the info lines left out under `quiet`;
   - JSON: the envelope (`AAPP::JSON::envelope_pairs`) with the command's `data` fields at the top level and `message` for a command without fields of its own; on failure the error document, with the message also on stderr. `status` and `issue list` keep their documents as they are; version `1.0` stays, since fields are only added.
 - **The alias table:** `lib/aliases.tsv`, beside `lib/verbs.tsv`, one line per alias: `alias<TAB>canonical<TAB>reason`. One lookup, `AAPP::Runner::canonical_name($word)`, used by the dispatcher and the `aapp` entry: the canonical name first, then the table, which forwards; else the refusal. This plan writes the table with its header line only; P-218 moves today's aliases into it (`update`, `-v`, `--version`, `-h`, `--help`, each with its reason). The 02 reference page lists the table's aliases, read from it.
-- **A trailing `help`:** at every layer, a last argument `help` (or its aliases `-h`, `--help`) after a noun or a word prints that command's help and runs nothing: `aapp plan draft help` is `aapp help plan`. It is read from the end with the flags, so `help` is never a value or a text, as `json` and `quiet` are not. The `aapp` entry's first-word-only rule (`@HELP_WORDS`, `aapp:56-62`) leaves for this one.
+- **A trailing `help`:** at every layer, a last argument `help` (or its aliases `-h`, `--help`) after a noun or a word prints that command's help and runs nothing: `aapp plan draft help` is `aapp help plan`. A trailing `help full` (or `-h full`, `--help full`) prints the full help, as `aapp help <verb> full` does. It is read from the end with the flags, so `help` is never a value or a text, as `json` and `quiet` are not. The `aapp` entry's first-word-only rule (`@HELP_WORDS`, `aapp:56-62`) leaves for this one.
 - **The dispatcher:** a noun given without a word prints its help, as `aapp help <noun>` does, and exits 0 (`aapp hooks`, `aapp pause`). An unknown word is refused; that refusal is a result too, so `aapp bogus json` prints the error document.
 - **A declared stream:** a command may declare that it streams its own protocol while it runs (`aapp test`, TAP): the stream is printed as it comes (to stderr under `json`), and the command's result is rendered at the end. The core member builds `aapp test` on it.
 - **The second path (temporary):** a command not yet moved returns a bare number and prints for itself; the renderer passes the number through as the exit code. The final member of P-204 removes this path.
@@ -152,7 +152,7 @@ Task 3.1, the result and the renderer:
 Task 3.2, the dispatcher and a trailing `help`:
 - [ ] `t/core/runner.t::test_unknown_word_json_error_document` -> `aapp bogus json` prints the error document
 - [ ] `t/core/runner.t::test_bare_noun_prints_its_help` -> a noun without a word prints the same text as `aapp help <noun>` and exits 0
-- [ ] `t/core/runner.t::test_trailing_help_at_every_layer` -> `aapp plan draft help` and `aapp issue log help` print their help and write nothing; `-h` and `--help` do the same
+- [ ] `t/core/runner.t::test_trailing_help_at_every_layer` -> `aapp plan draft help` and `aapp issue log help` print their help and write nothing; `-h` and `--help` do the same; a trailing `help full` prints the full help
 
 Task 3.3, the alias table:
 - [ ] `t/core/runner.t::test_alias_forwards_to_canonical` -> a fixture table line `old	new	renamed` makes `old` run `new`; a canonical name is found before the table
@@ -187,7 +187,7 @@ Task 4.3, #280:
 - [ ] Task 3.1: The result and the renderer (§2.3). Tests: Required Tests, Task 3.1. Checked unchanged:
   - `t/core/output_json.t::test_status_json_parses`, `t/core/output_json.t::test_issue_list_json_parses`, `t/core/output_json.t::test_failure_is_error_document`, `t/core/output_json.t::test_notices_grouped_by_level` -> the `status` and `issue list` documents as before
 - [ ] Task 3.2: The dispatcher: a bare noun prints its help; an unknown word's refusal is a result; a trailing `help` at every layer. Tests: Required Tests, Task 3.2. Checked unchanged:
-  - `t/verb/help.t::test_help_after_verb`, `t/verb/help.t::test_help_unknown_verb`, `t/core/verb_contracts.t::test_help_unknown_verb_refuses` -> `aapp <verb> help`, `-h`, `--help`, and the unknown verb's refusal
+  - `t/verb/help.t::test_help_after_verb`, `t/verb/help.t::test_help_flag_full`, `t/verb/help.t::test_help_unknown_verb`, `t/core/verb_contracts.t::test_help_unknown_verb_refuses` -> `aapp <verb> help`, `-h`, `--help`, `--help full`, and the unknown verb's refusal
   - `t/core/hooks.t::test_action_plugin_fallthrough` -> an unknown command is refused; a plugin answers its own `help`
 - [ ] Task 3.3: The alias table and `canonical_name`. Tests: Required Tests, Task 3.3.
 - [ ] Task 3.4: The declared stream. Tests: Required Tests, Task 3.4.
