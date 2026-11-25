@@ -71,18 +71,18 @@
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
-- [ ] `t/verb/review.t::test_draft_governance_guidance` -> `aapp review draft` renders `hitl` chat-settle/context-sharing/stop guidance by default (and when `aapp.governance` is invalid), `autonomous` headless guidance under `aapp.governance = autonomous`, and `strict` guidance under `strict`
+- [x] `t/verb/review.t::test_draft_governance_guidance` -> `aapp review draft` renders `hitl` chat-settle/context-sharing/stop guidance by default (and when `aapp.governance` is invalid), `autonomous` headless guidance under `aapp.governance = autonomous`, and `strict` guidance under `strict`
 
 ### Phase 1: Template, Draft Runner, and Skill
-- [ ] Task 1.1: Add `{{GOVERNANCE_GUIDANCE}}` and the plan-as-source-of-truth line to `templates/documents/rfc-template.md`.
-- [ ] Task 1.2: Read `AAPP::Governance::governance_mode()` in `lib/AAPP/Runner/Review/Draft.pm` and populate `GOVERNANCE_GUIDANCE` (falling back to `hitl` when unset or invalid).
-- [ ] Task 1.3: Add the RFC header-block hint to `templates/skills/aapp-review/SKILL.md`.
+- [x] Task 1.1: Add `{{GOVERNANCE_GUIDANCE}}` and the plan-as-source-of-truth line to `templates/documents/rfc-template.md`.
+- [x] Task 1.2: Read `AAPP::Governance::governance_mode()` in `lib/AAPP/Runner/Review/Draft.pm` and populate `GOVERNANCE_GUIDANCE` (falling back to `hitl` when unset or invalid).
+- [x] Task 1.3: Add the RFC header-block hint to `templates/skills/aapp-review/SKILL.md`.
 
 ### Phase 2: Documentation & Tests
-- [ ] Task 2.1: Create `docs/reference/20-lifecycle-governance.md`, document `aapp.governance*` in `docs/reference/03-configuration-matrix.md`, index it in `MANUAL.md`, and update `lib/docs/verbs/review.md`.
-- [ ] Task 2.2: Add `test_draft_governance_guidance` in `t/verb/review.t`.
-- [ ] Task 2.3: Run `prove -l t/verb/review.t` and `./aapp test strict quiet`.
-- [ ] Task 2.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 2.1: Create `docs/reference/20-lifecycle-governance.md`, document `aapp.governance*` in `docs/reference/03-configuration-matrix.md`, index it in `MANUAL.md`, and update `lib/docs/verbs/review.md`.
+- [x] Task 2.2: Add `test_draft_governance_guidance` in `t/verb/review.t`.
+- [x] Task 2.3: Run `prove -l t/verb/review.t` and `./aapp test strict quiet`.
+- [x] Task 2.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -113,4 +113,5 @@
 * **2026-11-25:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-25:** Plan initialized.
 * **2026-11-25:** Refined §1–§4: dynamic `{{GOVERNANCE_GUIDANCE}}` in `rfc-template.md` via `Review::Draft`, general rules + RFC-header hint in `aapp-review/SKILL.md`, and `aapp.governance` in `03-configuration-matrix.md`.
+* **2026-11-25:** Implemented §3 tasks; `./aapp test strict quiet` passed (79/79 files, 1151/1151 tests).
 
