@@ -28,7 +28,7 @@ When `AAPP::Hooks::PostRewrite` cannot commit an updated `* **Commits:**` line a
 - **Behavior:**
   - When `none` is given: sets `* **Commits:**` to `none` via `AAPP::Plan::write_plan_commits($pf)`.
   - When `<sha>...` are given: validates each `<sha>` exists (`$s^{commit}`) and is contained in a branch or remote ref (`refs/heads`, `refs/remotes`), normalizes each to its short SHA (preserving order, deduplicating), and replaces `* **Commits:**` with those SHAs via `AAPP::Plan::write_plan_commits($pf, @short)` (unlike `adopt`, no `[Adopt Warning]` is printed).
-  - Commits the plan file in `.plans/` via `record_plan($c, "plan(record): record commits for $c->{pid}")` and logs `observed('record', $c, '', '', 0)`.
+  - Commits the plan file in `.plans/` via `record_plan($c, "plan(record): record " . (@short ? scalar(@short) . " commit(s)" : "none") . " for $c->{pid}")` (matching `adopt`'s `plan(record): adopt <n> commit(s) for P-NN` subject format) and logs `observed('record', $c, '', '', 0)`.
 - **Atomic mode:** Like `adopt`, `record` is unaffected by `aapp.commitMode = atomic`.
 
 ### 2.2 `PostRewrite.pm` recovery hints (`lib/AAPP/Hooks/PostRewrite.pm`)
