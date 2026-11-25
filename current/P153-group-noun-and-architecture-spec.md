@@ -242,6 +242,7 @@ Both lose their `group` options, so this plan changes their commands and moves t
 - [ ] `t/verb/group.t::test_add_refusals` -> moved from `t/verb/plan/join.t` (`test_join_refusals`): `group add`
 - [ ] `t/verb/group.t::test_add_updates_header_and_order` -> moved (`test_join_updates_group_and_strict_why`): header and §3 updated, the strict record
 - [ ] `t/verb/group.t::test_strict_add_reports_r_num` -> moved (`test_strict_join_reports_r_num`)
+- [ ] `t/verb/group.t::test_add_pre_start_blocked_allowed` -> moved (`test_join_pre_start_blocked_allowed`): a blocked plan not yet started is added
 - [ ] `t/verb/group.t::test_remove_refuses_started_and_removes_membership` -> moved from `t/verb/plan/leave.t`: `group remove`
 - [ ] `t/verb/group.t::test_bare_group_runs_info` -> `aapp group <gid>` prints the same board as `group info <gid>`
 - [ ] `t/verb/group.t::test_info_board_order_and_tails` -> rows in §3 order; tails: worktree, archive folder and commit, blocking issue, `current/`
@@ -305,8 +306,13 @@ Both lose their `group` options, so this plan changes their commands and moves t
 - [ ] `t/core/output_json.t::test_group_nests_members` -> set up with `group draft`, `draft` and `group add`
 - [ ] `t/core/pre-commit.t::test_spec_delimiter_passes_fence_lock` -> `<!-- AAPP-GROUP-SPEC:END -->` in a frozen group is not text outside the fences
 - [ ] `t/core/hooks.t::test_group_noun_events_in_catalog` -> `pre-group` and `post-group` are in the events catalog
+- [ ] `t/core/event_telemetry.t::test_refine_payload_shape` -> altered: the group drafted by `group draft`, the member placed by `group add`; `post-draft` carries no `group`, `r_num` or `why`; `post-group` for `add` carries its payload
 
-Removed: `t/verb/plan/draft.t::test_draft_member_joins_group`, `t/verb/plan/draft.t::test_draft_strict_join_records_its_why` (`draft … group` leaves; `group add` covers them); `t/verb/plan/join.t` and `t/verb/plan/leave.t` deleted. New call forms, no new test: `t/actions/E1.pm`, `t/actions/E4.pm`. Checked unchanged: the group tests of `t/verb/plan/abort.t` and `t/verb/plan/conflict-free.t`, `t/verb/plan/freeze.t::test_group_freeze_refuses_missing_architecture_section`, `t/core/pre-commit.t::test_group_and_amendments_lock`, `t/core/pre-commit.t::test_member_leaves_architecture_to_group`.
+Removed: `t/verb/plan/draft.t::test_draft_member_joins_group`, `t/verb/plan/draft.t::test_draft_strict_join_records_its_why`, `t/verb/plan/draft.t::test_strict_draft_reports_r_num` (`draft … group` leaves; `group add` covers them); `t/verb/plan/join.t` and `t/verb/plan/leave.t` deleted.
+
+New call forms, no new test: the two draft helpers, `t/actions/E0.pm::draft` and `t/actions/E1.pm::drafted`, write a group with `group draft <slug>` and a member with `draft <slug>` then `group add <gid> <pid> last "<text>"`; the actions on them follow: E0 (A002, A203, A218), E1 (A015, A016, A042, A043; the `why` cases leave for `t/verb/group.t`), E4 (A070, A072; its `plan join` becomes `group add`), E6 (A106, A122, through `ab_plan`). `aapp start <gid>` and `aapp done <gid>` in E0 and E6 stay, through the aliases and the kind switch.
+
+Checked unchanged, on those actions: the tests of `t/verb/plan/status.t` (A002); `t/verb/status.t::test_members_listed_under_group` (A203), `t/verb/status.t::test_status_shows_requests_waiting_for_approval` (A218); the tests of `t/verb/plan/conflict-check.t` (A042); `t/verb/plan/done.t::test_done_closes_the_requests`, `t/verb/plan/done.t::test_done_records_own_amendment_in_the_squash` (A106); the group tests of `t/verb/plan/abort.t` (A122) and `t/verb/plan/conflict-free.t`; `t/verb/plan/start.t::test_member_start_branches_from_feature_branch`, `t/verb/plan/start.t::test_member_start_refuses_unstarted_group`; `t/verb/plan/freeze.t::test_group_freeze_refuses_missing_architecture_section`, `t/core/pre-commit.t::test_group_and_amendments_lock`, `t/core/pre-commit.t::test_member_leaves_architecture_to_group`.
 
 ### Phase 1: Delimiter & Modular Chapter Model
 - [ ] Task 1.1: Insert `<!-- AAPP-GROUP-SPEC:END -->` in `templates/documents/group-template.md` immediately following `## Architecture & Codemap`, update its comment's command names (`aapp group start`, `aapp group add`, `aapp group done`), and point its "Read this whole plan" note at the specification above the delimiter (`aapp group spec <group-id>`).
@@ -323,7 +329,7 @@ Each word is built on P-156 (§2.0): its spec, `args_read`, its result.
 - [ ] Task 2.4: `group check`. Tests: `t/verb/group.t::test_check_header_order_mismatch`, `t/verb/group.t::test_check_orphans`, `t/verb/group.t::test_check_dangling_leases`, `t/verb/group.t::test_check_pre_done_readiness`.
 - [ ] Task 2.5: `group spec`. Tests: `t/verb/group.t::test_spec_suppresses_requests_and_change_log`, `t/verb/group.t::test_spec_json_envelope`, `t/verb/group.t::test_spec_refuses_missing_delimiter`.
 - [ ] Task 2.6: `group list`. Tests: `t/verb/group.t::test_list_current_groups`, `t/verb/group.t::test_list_all_with_release_tags`.
-- [ ] Task 2.7: `group add`, moved out of `Plan::Join`; `join_why_check` / `join_record` / `join_recorded` become `member_desc_check` / `member_record` / `member_recorded` in `lib/AAPP/Plan.pm`. Tests: `t/verb/group.t::test_add_refusals`, `t/verb/group.t::test_add_updates_header_and_order`, `t/verb/group.t::test_strict_add_reports_r_num`, `t/verb/group.t::test_add_positions_keep_header_and_order_in_sync`, `t/verb/group.t::test_add_refuses_missing_or_dashed_text`, `t/verb/group.t::test_add_refuses_a_slug`, `t/verb/group.t::test_add_payload`, `t/core/output_json.t::test_group_nests_members`.
+- [ ] Task 2.7: `group add`, moved out of `Plan::Join`; `join_why_check` / `join_record` / `join_recorded` become `member_desc_check` / `member_record` / `member_recorded` in `lib/AAPP/Plan.pm`. Tests: `t/verb/group.t::test_add_refusals`, `t/verb/group.t::test_add_updates_header_and_order`, `t/verb/group.t::test_add_pre_start_blocked_allowed`, `t/core/event_telemetry.t::test_refine_payload_shape`, `t/verb/group.t::test_strict_add_reports_r_num`, `t/verb/group.t::test_add_positions_keep_header_and_order_in_sync`, `t/verb/group.t::test_add_refuses_missing_or_dashed_text`, `t/verb/group.t::test_add_refuses_a_slug`, `t/verb/group.t::test_add_payload`, `t/core/output_json.t::test_group_nests_members`.
 - [ ] Task 2.8: `group order`. Test: `t/verb/group.t::test_order_moves_member`.
 - [ ] Task 2.9: `group remove`, moved out of `Plan::Leave`; `Join.pm` and `Leave.pm` deleted, `join` and `leave` leave `Plan.pm`'s words. Tests: `t/verb/group.t::test_remove_refuses_started_and_removes_membership`, `t/verb/group.t::test_plan_words_lose_join_and_leave`.
 - [ ] Task 2.10: `group draft`, moved out of `Plan::Draft`. Tests: `t/verb/group.t::test_group_draft_writes_refine_checklist`, `t/verb/group.t::test_draft_group_scaffolds_group_plan`, `t/verb/group.t::test_draft_group_carries_its_ledger`, `t/verb/group.t::test_template_delimiter_and_commands`.
@@ -386,6 +392,10 @@ Each word is built on P-156 (§2.0): its spec, `args_read`, its result.
 - [ ] `lib/AAPP/Runner/Plan/Restore.pm` -> Spec, `args_read` and result; `group <gid> | group none` leaves, a restored plan comes back bare.
 - [ ] `t/verb/plan_restore.t` -> Restore cases without `group`; a restored member comes back bare.
 - [ ] `t/actions/E1.pm` -> `draft … group <id>` becomes `draft` then `group add`; the `why` case moves to `t/verb/group.t`.
+- [ ] `t/actions/E0.pm` -> The `draft` helper: a group by `group draft`, a member by `draft` then `group add`.
+- [ ] `t/actions/E6.pm` -> Its group drafts through the helper.
+- [ ] `t/core/event_telemetry.t` -> The refine payload without group fields; `group add`.
+- [ ] `lib/docs/core/event_telemetry.md` -> Its contract line.
 - [ ] `t/core/integrate.t` -> The group's acts use `group start` and `group done`.
 - [ ] `lib/docs/core/integrate.md` -> Its contract lines follow.
 - [ ] `lib/AAPP/Runner/Plan/Start.pm` -> Remove group-plan start branch (moved to `Group::Start`).
@@ -442,6 +452,8 @@ Each word is built on P-156 (§2.0): its spec, `args_read`, its result.
 - [ ] `t/core/output_json.t` -> Group setup.
 - [ ] `t/core/pre-commit.t` -> The delimiter.
 - [ ] `t/core/hooks.t` -> The noun events.
+- [ ] `t/verb/plan.t` -> `plan-status` gone.
+- [ ] `t/core/event_telemetry.t` -> The refine payload.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Write guard remains untouched.
@@ -458,6 +470,7 @@ Each word is built on P-156 (§2.0): its spec, `args_read`, its result.
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-25:** Test inventory checked against the code: `test_join_pre_start_blocked_allowed` moves to `group add`; `test_strict_draft_reports_r_num` removed; `event_telemetry.t`'s refine payload altered; the two draft helpers (E0, E1) carry the new group forms for every action, E0 and E6 join the targets, the tests on those actions kept green; `t/verb/plan.t` and `t/core/event_telemetry.t` in the Required Test Files.
 * **2026-11-24:** §2.7: the kind switch in `AAPP::Runner::Plan` in front of `start`, `freeze-start` and `done` (id form, file, `plan_kind`, delegate; a mini plan refused naming its command); the group branches leave the `plan` runners; `done`'s shared steps one helper; the short forms become aliases, `plan-status` leaves. `State.pm` joins the Target Files for `plan_kind`.
 * **2026-11-24:** Aligned with P-204 §2: every group word built on P-156's reader and result, `json` the trailing flag, the help notation; one task per command with its tests; `plan draft` and `plan restore` move here (§2.9); the shared texts go to the final member; the Phase 5 block that sat inside §2.1's example moved to §3.
 * **2026-11-23:** The user documentation its change touches is this plan's own work: the pages join the Target Files, with a task (P-204 §2).
