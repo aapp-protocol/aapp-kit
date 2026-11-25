@@ -81,7 +81,7 @@ The `docs/reference/08-output-json.md` page gains these documents.
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-Order: step 5 of P-204, beside P-212, after P-206 (both change `Issue/Fix.pm`). Each task moves one command to its spec, `args_read` and its result. The `sandbox` helpers of `t/verb/issue.t` and `t/verb/offline.t` set `aapp.issueTypes` to `CORE CLI DOCS BUG`, the types their calls use, as a project declares its list; the few calls elsewhere log `CORE`. An altered line names the tests of its file that change in the same way.
+Order: step 6 of P-204, beside P-208, after P-206 (both change `Issue/Fix.pm`), P-212 (`event_telemetry.t`) and P-214 (`Plan/Abort.pm`). Each task moves one command to its spec, `args_read` and its result. The `sandbox` helpers of `t/verb/issue.t` and `t/verb/offline.t` set `aapp.issueTypes` to `CORE CLI DOCS BUG`, the types their calls use, as a project declares its list; the few calls elsewhere log `CORE`. An altered line names the tests of its file that change in the same way.
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
