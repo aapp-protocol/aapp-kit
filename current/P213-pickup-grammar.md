@@ -60,21 +60,46 @@ In the help notation of P-204 §2.
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-Order: step 3 of P-204, beside P-153. The tests already in `t/verb/pickup.t` for each command (`lib/docs/verbs/pickup.md`) are listed at refine with `aapp tdd`; the new and changed tests are named here.
+Order: step 3 of P-204, beside P-153. Every test of `t/verb/pickup.t` adds its ideas with the file as the middle text, so each is altered to `add [ file <path> ] "<title>" "<description>"`.
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
 
+Task 1.1, `pickup add`:
+- [ ] `t/verb/pickup.t::test_add_file_keyword_texts_last` -> `file <path>` before title and description; three texts are refused; the subject is `pickup(add): …`
+- [ ] `t/verb/pickup.t::test_add_cli_and_stdin` -> altered: `add "CLI Title" "CLI Description"` writes an empty file cell; `add stdin` as before; a duplicate title still refused
+
+Task 1.2, `pickup edit`:
+- [ ] `t/verb/pickup.t::test_edit_key_file_texts_last` -> `<key>`, then `file`, then title and description; the subject is `pickup(edit): …`
+- [ ] `t/verb/pickup.t::test_edit_and_delete` -> altered: `add file note.md …`, then `edit "Editable Idea" "Renamed Idea" "New description"` keeps `note.md`; delete as before
+- [ ] `t/verb/pickup.t::test_fingerprint_guard` -> altered: `edit 1 "Hacked Title" "Desc"` still refused on a fingerprint mismatch
+
+Task 1.3, `pickup draft`:
+- [ ] `t/verb/pickup.t::test_draft_issue_fields_from_lists` -> `issue high core` makes an issue with `High` and `CORE`; a type off `aapp.issueTypes` is refused before any write
+- [ ] `t/verb/pickup.t::test_draft_subject` -> the subject is `pickup(draft): …`
+- [ ] `t/verb/pickup.t::test_draft_promotion_to_plan` -> altered: the idea added without a file
+- [ ] `t/verb/pickup.t::test_draft_promotion_to_issue` -> altered: the idea added with `file parser.pl`; `issue High CORE` as before
+
+Task 1.4, `pickup delete`:
+- [ ] `t/verb/pickup.t::test_delete_subject` -> the subject is `pickup(delete): …`
+
+Task 1.5, `pickup list`:
+- [ ] `t/verb/pickup.t::test_list_empty_and_populated` -> altered: the idea added with `file note.md`; `list` and `list json` as before
+
+Task 1.6, `pickup categories`:
+- [ ] `t/verb/pickup.t::test_categories_discovery` -> altered: the idea added with `file sort/database/db.md`; `categories` and `categories json` as before
+
+Task 1.7, `pickup commit`:
+- [ ] `t/verb/pickup.t::test_commit_subject` -> the subject is `pickup(commit): …`
+
 ### Phase 1: The commands, one task each
-- [ ] Task 1.1: `pickup add`, with `file` and `stdin`. Test: `t/verb/pickup.t::test_add_file_keyword_texts_last` -> `file <path>` before title and description; three texts are refused; the subject is `pickup(add): …`.
-- [ ] Task 1.2: `pickup edit`. Test: `t/verb/pickup.t::test_edit_key_file_texts_last` -> `<key>`, then `file`, then title and description; the subject is `pickup(edit): …`.
-- [ ] Task 1.3: `pickup draft`, the issue fields through `snake_word`. Tests:
-  - `t/verb/pickup.t::test_draft_issue_fields_from_lists` -> `issue high core` makes an issue with `High` and `CORE`; a type off `aapp.issueTypes` is refused before any write
-  - `t/verb/pickup.t::test_draft_subject` -> the subject is `pickup(draft): …`
-- [ ] Task 1.4: `pickup delete`. Test: `t/verb/pickup.t::test_delete_subject` -> the subject is `pickup(delete): …`.
-- [ ] Task 1.5: `pickup list`. Test: `t/core/output_json.t::test_pickup_objects` -> checked unchanged.
-- [ ] Task 1.6: `pickup categories`. Tests: its tests in `pickup.t`, named at refine.
-- [ ] Task 1.7: `pickup commit`. Test: `t/verb/pickup.t::test_commit_subject` -> the subject is `pickup(commit): …`.
+- [ ] Task 1.1: `pickup add`, with `file` and `stdin`. Tests: Required Tests, Task 1.1.
+- [ ] Task 1.2: `pickup edit`. Tests: Required Tests, Task 1.2.
+- [ ] Task 1.3: `pickup draft`, the issue fields through `snake_word`. Tests: Required Tests, Task 1.3.
+- [ ] Task 1.4: `pickup delete`. Tests: Required Tests, Task 1.4.
+- [ ] Task 1.5: `pickup list`. Tests: Required Tests, Task 1.5. Checked unchanged: `t/core/output_json.t::test_pickup_objects`, the pickup tests of `t/verb/status.t` (fixtures written as text), the parser tests of `t/core/pickup.t`.
+- [ ] Task 1.6: `pickup categories`. Tests: Required Tests, Task 1.6. Checked unchanged: `t/core/pickup.t::test_category_discovery`.
+- [ ] Task 1.7: `pickup commit`. Tests: Required Tests, Task 1.7. Checked unchanged: `t/verb/pickup.t::test_pickup_commit_validation`.
 
 ### Phase 2: Contracts and documentation
 - [ ] Task 2.1: Contract `lib/docs/verbs/pickup.md`, each form in the help notation; `CHEATSHEET.md`.
@@ -102,13 +127,13 @@ Order: step 3 of P-204, beside P-153. The tests already in `t/verb/pickup.t` for
 - [ ] `lib/AAPP/Runner/Pickup/Commit.pm` -> Subject, result.
 - [ ] `lib/docs/verbs/pickup.md` -> The forms and subjects.
 - [ ] `t/verb/pickup.t` -> The forms and subjects.
-- [ ] `t/core/output_json.t` -> Checked unchanged.
 - [ ] `CHEATSHEET.md` -> The forms.
 - [ ] `docs/reference/02-cli-commands-and-verbs.md` -> The pickup forms.
 - [ ] `docs/reference/08-output-json.md` -> The pickup documents.
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
+- `t/verb/pickup.t`
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Unchanged.
@@ -121,6 +146,7 @@ Order: step 3 of P-204, beside P-153. The tests already in `t/verb/pickup.t` for
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-25:** Test inventory: the eight tests of `t/verb/pickup.t` altered to the `file` keyword, six new ones, in §3 Required Tests by task; the tests kept green named per task; `t/verb/pickup.t` in §4.
 * **2026-11-24:** Aligned with P-204 §2: every pickup command one task each, through `args_read` and the result renderer; `draft … issue <sev> <type>` stays positional, checked by `snake_word`; `json` the trailing flag; the help notation.
 * **2026-11-23:** The user documentation its change touches is this plan's own work: the pages join the Target Files, with a task (P-204 §2).
 * **2026-11-23:** Cut from P-156 (Argument Order) for group P-204; command forms agreed in chat; the test inventory follows at refine, once the members before it have landed.
