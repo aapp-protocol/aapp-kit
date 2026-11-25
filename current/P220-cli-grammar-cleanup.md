@@ -75,7 +75,7 @@ The same one-line legend stands in `aapp help` (P-217) and `CHEATSHEET.md` (P-15
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-Order: step 9 of P-204, alone and last; the group's `done` follows.
+Order: step 10 of P-204, alone and last; the group's `done` follows.
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
