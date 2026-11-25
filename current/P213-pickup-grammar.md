@@ -82,48 +82,48 @@ Order: step 2 of P-204, beside P-205. Every test of `t/verb/pickup.t` adds its i
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
 
 Task 1.1, `pickup add`:
-- [ ] `t/verb/pickup.t::test_add_file_keyword_texts_last` -> `file <path>` before title and description; three texts are refused; the subject is `pickup(add): …`
-- [ ] `t/verb/pickup.t::test_add_cli_and_stdin` -> altered: `add "CLI Title" "CLI Description"` writes an empty file cell; `add stdin` as before; a duplicate title still refused
+- [x] `t/verb/pickup.t::test_add_file_keyword_texts_last` -> `file <path>` before title and description; three texts are refused; the subject is `pickup(add): …`
+- [x] `t/verb/pickup.t::test_add_cli_and_stdin` -> altered: `add "CLI Title" "CLI Description"` writes an empty file cell; `add stdin` as before; a duplicate title still refused
 
 Task 1.2, `pickup edit`:
-- [ ] `t/verb/pickup.t::test_edit_key_file_texts_last` -> `<key>`, then `file`, then title and description; the subject is `pickup(edit): …`
-- [ ] `t/verb/pickup.t::test_edit_and_delete` -> altered: `add file note.md …`, then `edit "Editable Idea" "Renamed Idea" "New description"` keeps `note.md`; delete as before
-- [ ] `t/verb/pickup.t::test_fingerprint_guard` -> altered: `edit 1 "Hacked Title" "Desc"` still refused on a fingerprint mismatch
+- [x] `t/verb/pickup.t::test_edit_key_file_texts_last` -> `<key>`, then `file`, then title and description; the subject is `pickup(edit): …`
+- [x] `t/verb/pickup.t::test_edit_and_delete` -> altered: `add file note.md …`, then `edit "Editable Idea" "Renamed Idea" "New description"` keeps `note.md`; delete as before
+- [x] `t/verb/pickup.t::test_fingerprint_guard` -> altered: `edit 1 "Hacked Title" "Desc"` still refused on a fingerprint mismatch
 
 Task 1.3, `pickup draft`:
-- [ ] `t/verb/pickup.t::test_draft_issue_fields_from_lists` -> `issue high core` makes an issue with `High` and `CORE`; a type off `aapp.issueTypes` is refused before any write
-- [ ] `t/verb/pickup.t::test_draft_subject` -> the subject is `pickup(draft): …`
-- [ ] `t/verb/pickup.t::test_draft_promotion_to_plan` -> altered: the idea added without a file
-- [ ] `t/verb/pickup.t::test_draft_promotion_to_issue` -> altered: the idea added with `file parser.pl`; `issue High CORE` as before
+- [x] `t/verb/pickup.t::test_draft_issue_fields_from_lists` -> `issue high core` makes an issue with `High` and `CORE`; a type off `aapp.issueTypes` is refused before any write
+- [x] `t/verb/pickup.t::test_draft_subject` -> the subject is `pickup(draft): …`
+- [x] `t/verb/pickup.t::test_draft_promotion_to_plan` -> altered: the idea added without a file
+- [x] `t/verb/pickup.t::test_draft_promotion_to_issue` -> altered: the idea added with `file parser.pl`; `issue High CORE` as before
 
 Task 1.4, `pickup delete`:
-- [ ] `t/verb/pickup.t::test_delete_subject` -> the subject is `pickup(delete): …`
+- [x] `t/verb/pickup.t::test_delete_subject` -> the subject is `pickup(delete): …`
 
 Task 1.5, `pickup list`:
-- [ ] `t/verb/pickup.t::test_list_empty_and_populated` -> altered: the idea added with `file note.md`; `list` and `list json` as before
+- [x] `t/verb/pickup.t::test_list_empty_and_populated` -> altered: the idea added with `file note.md`; `list` and `list json` as before
 
 Task 1.6, `pickup categories`:
-- [ ] `t/verb/pickup.t::test_categories_discovery` -> altered: the idea added with `file sort/database/db.md`; `categories` and `categories json` as before
+- [x] `t/verb/pickup.t::test_categories_discovery` -> altered: the idea added with `file sort/database/db.md`; `categories` and `categories json` as before
 
 Task 1.7, `pickup commit`:
-- [ ] `t/verb/pickup.t::test_commit_subject` -> the subject is `pickup(commit): …`
+- [x] `t/verb/pickup.t::test_commit_subject` -> the subject is `pickup(commit): …`
 
 ### Phase 1: The commands, one task each
-- [ ] Task 1.1: `pickup add`, with `file` and `stdin`. Tests: Required Tests, Task 1.1.
-- [ ] Task 1.2: `pickup edit`. Tests: Required Tests, Task 1.2.
-- [ ] Task 1.3: `pickup draft`, the issue fields through `snake_word`. Tests: Required Tests, Task 1.3.
-- [ ] Task 1.4: `pickup delete`. Tests: Required Tests, Task 1.4.
-- [ ] Task 1.5: `pickup list`. Tests: Required Tests, Task 1.5. Checked unchanged: `t/core/output_json.t::test_pickup_objects`, the pickup tests of `t/verb/status.t` (fixtures written as text), the parser tests of `t/core/pickup.t`.
-- [ ] Task 1.6: `pickup categories`. Tests: Required Tests, Task 1.6. Checked unchanged: `t/core/pickup.t::test_category_discovery`.
-- [ ] Task 1.7: `pickup commit`. Tests: Required Tests, Task 1.7. Checked unchanged: `t/verb/pickup.t::test_pickup_commit_validation`.
+- [x] Task 1.1: `pickup add`, with `file` and `stdin`. Tests: Required Tests, Task 1.1.
+- [x] Task 1.2: `pickup edit`. Tests: Required Tests, Task 1.2.
+- [x] Task 1.3: `pickup draft`, the issue fields through `snake_word`. Tests: Required Tests, Task 1.3.
+- [x] Task 1.4: `pickup delete`. Tests: Required Tests, Task 1.4.
+- [x] Task 1.5: `pickup list`. Tests: Required Tests, Task 1.5. Checked unchanged: `t/core/output_json.t::test_pickup_objects`, the pickup tests of `t/verb/status.t` (fixtures written as text), the parser tests of `t/core/pickup.t`.
+- [x] Task 1.6: `pickup categories`. Tests: Required Tests, Task 1.6. Checked unchanged: `t/core/pickup.t::test_category_discovery`.
+- [x] Task 1.7: `pickup commit`. Tests: Required Tests, Task 1.7. Checked unchanged: `t/verb/pickup.t::test_pickup_commit_validation`.
 
 ### Phase 2: Contracts and documentation
-- [ ] Task 2.1: Contract `lib/docs/verbs/pickup.md`, each form in the help notation; `CHEATSHEET.md`.
+- [x] Task 2.1: Contract `lib/docs/verbs/pickup.md`, each form in the help notation; `CHEATSHEET.md`.
 - [ ] Task 2.2: The user pages this plan's change touches (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/08-output-json.md`; each re-checked against the code at refine.
-- [ ] Task 2.3: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the changes.
+- [x] Task 2.3: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the changes.
 
 ### Phase 3: Verification
-- [ ] Task 3.1: Full suite (`aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
+- [x] Task 3.1: Full suite (`aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
 
