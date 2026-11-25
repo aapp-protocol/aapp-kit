@@ -1,6 +1,7 @@
 # verb	tier	standalone	description	contract
 status	daily	yes	4-pillar recovery briefing (or 'status short' for 1-line pulse)	lib/docs/verbs/status.md
 plan	daily	yes	Display educational planning switchboard or query blueprints	lib/docs/verbs/plan.md
+amend	daily	yes	Every plan's amendments: requests, approvals, decisions and deviations, in the ledger of the plan named	lib/docs/verbs/amend.md
 review	daily	yes	Review a plan: its RFC while in design, signed findings and their fixes while in development	lib/docs/verbs/review.md
 commit	daily	yes	Plan-bound commit helper: commit code, add attribution, record SHA in active plan	lib/docs/verbs/commit.md
 note	daily	yes	Inspect, stage, push, or pull general and AI Git notes	lib/docs/verbs/note.md

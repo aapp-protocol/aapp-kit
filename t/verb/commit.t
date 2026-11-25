@@ -74,16 +74,16 @@ sub req_state { my ( $file, $n ) = @_; my ($r) = grep { $_->{n} == $n } AAPP::Te
 # Returns   : The numbers.
 sub owner_records { my ($file) = @_; return map { $_->{n} } grep {defined} map { AAPP::Doc::Plan::owner_record_parse($_) } split( /\n/, AAPP::Tests::plan_text($file) ); }
 
-# Usage     : my $line = request([ 1, 'P-2', 'src/x.py', 'need x', 'approved (human)', 'P-10' ])
+# Usage     : my $line = request([ 1, 'P-2', 'src/x.py', 'need x', 'approved (human)', 1 ])
 # Purpose   : An amendment request line, rendered by AAPP::Doc::Plan (dated 2026-11-15; land now when a
-#             seventh element is true).
+#             sixth element is true).
 # Returns   : The line.
 sub request
 {
     my ($r) = @_;
-    my ( $n, $requester, $path, $summary, $state, $owner, $land ) = @{$r};
+    my ( $n, $requester, $path, $summary, $state, $land ) = @{$r};
     return AAPP::Doc::Plan::request_render(
-        { n => $n, date => '2026-11-15', requester => $requester, path => $path, heading => '', summary => $summary, state => $state, owner => $owner // $requester, land_now => $land ? 1 : 0 } );
+        { n => $n, date => '2026-11-15', requester => $requester, path => $path, heading => '', summary => $summary, state => $state, land_now => $land ? 1 : 0 } );
 }
 
 sub bind_plan
@@ -617,32 +617,6 @@ sub test_amend_commit_takes_its_file_once
     return 1;
 } ## end sub test_amend_commit_takes_its_file_once
 
-sub test_amend_commit_for_another_plan_waits_for_done
-{
-    my ($self) = @_;
-    wire_pre_commit($self);
-    $self->ok_cmd( 'git', 'branch', 'feature/g10', 'HEAD' );
-    my $pg = seed_plan(
-        $self, 'P10-group.md', 'P-10',
-        is_group => 1,
-        fields   => [ 'Feature Branch' => 'feature/g10', Members => 'P-2' ],
-        requests => [ [ 1, 'P-2', 'src/shared.py', 'for P-10 · need shared', 'approved (human)' ] ]
-    );
-    seed_plan( $self, 'P2-m.md', 'P-2', group => 'P-10', base => 'feature/g10', fields => [ Worktree => '.workspace/P2 (plan/P2)' ] );
-    File::Path::make_path('.workspace');
-    $self->git_or_die( 'wt P2', AAPP::Git::Worktree::worktree_add( '.workspace/P2', 'plan/P2', { base => 'feature/g10' } ) );
-    bind_plan( $self, 'P-2', '.workspace/P2' );
-
-    my ( undef, $feat_before ) = AAPP::Git::Refs::rev('feature/g10');
-    stage_code( $self, 'src/shared.py', "s=1\n", '.workspace/P2' );
-    my $r = $self->in_dir( '.workspace/P2', sub { return $self->verb_call( 'commit', 'feat: R1 for group', 'amendment', '1' ); } );
-    $self->eq_or_die( $r->{exit}, 0, 'group amendment commit on requester branch succeeds: ' . $r->{err} );
-    my ( undef, $feat_after ) = AAPP::Git::Refs::rev('feature/g10');
-    $self->eq_or_die( $feat_after, $feat_before, 'feature branch unchanged until done' );
-    $self->match_or_die( req_state( $pg, 1 ), qr/committed/, 'group ledger R1 marked committed' );
-    return 1;
-} ## end sub test_amend_commit_for_another_plan_waits_for_done
-
 sub test_amend_land_now_lands_through_its_mini_plan
 {
     my ($self) = @_;
@@ -653,15 +627,15 @@ sub test_amend_land_now_lands_through_its_mini_plan
         $self, 'P10-group.md', 'P-10',
         is_group => 1,
         fields   => [ 'Feature Branch' => 'feature/g10', Members => 'P-2' ],
-        requests => [ [ 1, 'P-2', 'src/land.py', 'land helper', 'pending', 'P-10', 1 ] ]
+        requests => [ [ 1, 'P-2', 'src/land.py', 'land helper', 'pending', 1 ] ]
     );
     seed_plan( $self, 'P2-m.md', 'P-2', group => 'P-10', base => "`$feat0` (feature/g10)", fields => [ Worktree => '.workspace/P2 (plan/P2)' ] );
     File::Path::make_path('.workspace');
     $self->git_or_die( 'wt P2', AAPP::Git::Worktree::worktree_add( '.workspace/P2', 'plan/P2', { base => 'feature/g10' } ) );
     bind_plan( $self, 'P-2', '.workspace/P2' );
 
-    my $app = $self->verb_call( 'plan', 'amend', 'group', 'P-10', 'approve', '1', 'land', 'now' );
-    $self->eq_or_die( $app->{exit}, 0, 'approve land now opens mini plan: ' . $app->{err} );
+    my $app = $self->verb_call( 'amend', 'approve', 'P-10', '1', 'land-now' );
+    $self->eq_or_die( $app->{exit}, 0, 'approve land-now opens mini plan: ' . $app->{out} . $app->{err} );
     $self->true_or_die( -d '.workspace/amend-P10-R1', 'amendment mini-plan worktree exists' );
 
     stage_code( $self, 'src/land.py', "l=1\n", '.workspace/P2' );
@@ -676,8 +650,10 @@ sub test_amend_land_now_lands_through_its_mini_plan
     $self->true_or_die( !-d '.workspace/amend-P10-R1',        'mini-plan worktree removed after landing' );
     $self->true_or_die( !-f '.plans/current/amend-P10-R1.md', 'mini-plan file removed after landing' );
     $self->match_or_die( req_state( $pg, 1 ), qr/^closed · landed/, 'group ledger R1 closed landed' );
-    $self->true_or_die( index( AAPP::Tests::plan_text($pg), AAPP::Doc::Plan::target_render( { done => 1, path => 'src/land.py', why => 'R1 (by P-2)' } ) ) >= 0, 'group plan records file -> R1 (by P-2)' );
-    $self->true_or_die( ( grep { $_ == 1 } owner_records($pg) ), 'group plan records R1 under ### Amendments' );
+    my $p2 = '.plans/current/P2-m.md';
+    $self->true_or_die( index( AAPP::Tests::plan_text($p2), AAPP::Doc::Plan::target_render( { done => 1, path => 'src/land.py', why => 'R1 (by P-2)' } ) ) >= 0, 'its requester records file -> R1 (by P-2)' );
+    $self->true_or_die( ( grep { $_ == 1 } owner_records($p2) ), 'its requester records R1 under ### Amendments' );
+    $self->true_or_die( !( grep { $_ == 1 } owner_records($pg) ), 'the group plan records none' );
     my ( undef, $feat_msg ) = AAPP::Git::run_git( {}, 'log', '-1', '--format=%B', 'feature/g10' );
     $self->match_or_die( $feat_msg // '', qr/Amendment:\s*R1/, 'feature/g10 commit carries Amendment: R1' );
     my ( undef, $feat_file ) = AAPP::Git::run_git( {}, 'show', 'feature/g10:src/land.py' );
@@ -688,54 +664,6 @@ sub test_amend_land_now_lands_through_its_mini_plan
     $self->ok_cmd( 'git', 'merge-base', '--is-ancestor', $feat_sha, $p2_sha );
     return 1;
 } ## end sub test_amend_land_now_lands_through_its_mini_plan
-
-sub test_amend_commit_for_an_archived_plan
-{
-    my ($self) = @_;
-    wire_pre_commit($self);
-    $self->ok_cmd( 'git', 'branch', 'feature/g10', 'HEAD' );
-    AAPP::Tests::plan_write(
-        '.plans/done/P5-arch.md',
-        AAPP::Tests::plan_fixture(
-            'Plan P-5: Archived',
-            [ 'Plan ID' => 'P-5', Status => '✅ Done', Group => 'P-10', Commits => 'none' ],
-            [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { done => 1, path => 'src/old.py', why => 'old' } ) ]
-        )
-    );
-    $self->git_or_die( 'stage arch',  AAPP::Git::Index::stage( ['done/P5-arch.md'], { dir => '.plans' } ) );
-    $self->git_or_die( 'commit arch', AAPP::Git::Index::commit( 'plan(done): P-5', { dir => '.plans', hooks => 0 } ) );
-
-    my $pg = seed_plan(
-        $self, 'P10-group.md', 'P-10',
-        is_group => 1,
-        fields   => [ 'Feature Branch' => 'feature/g10', Members => 'P-2, P-5' ],
-        requests => [ [ 3, 'P-2', 'src/g.py', 'need g', 'approved (human)', 'P-10' ], [ 5, 'P-2', 'src/arch.py', 'need arch', 'approved (human)', 'P-5' ] ]
-    );
-    seed_plan( $self, 'P2-m.md', 'P-2', group => 'P-10', base => 'feature/g10', fields => [ Worktree => '.workspace/P2 (plan/P2)' ] );
-    File::Path::make_path('.workspace');
-    $self->git_or_die( 'wt P2', AAPP::Git::Worktree::worktree_add( '.workspace/P2', 'plan/P2', { base => 'feature/g10' } ) );
-    bind_plan( $self, 'P-2', '.workspace/P2' );
-
-    stage_code( $self, 'src/a.py', "a=1\n", '.workspace/P2' );
-    my $cm = $self->in_dir( '.workspace/P2', sub { return $self->verb_call( 'commit', 'feat: P2 main' ); } );
-    $self->eq_or_die( $cm->{exit}, 0, 'P2 main commit succeeds: ' . $cm->{err} );
-    stage_code( $self, 'src/g.py', "g=1\n", '.workspace/P2' );
-    my $c3 = $self->in_dir( '.workspace/P2', sub { return $self->verb_call( 'commit', 'feat: R3', 'amendment', '3' ); } );
-    $self->eq_or_die( $c3->{exit}, 0, 'R3 commit succeeds: ' . $c3->{err} );
-    stage_code( $self, 'src/arch.py', "ar=1\n", '.workspace/P2' );
-    my $c5 = $self->in_dir( '.workspace/P2', sub { return $self->verb_call( 'commit', 'feat: R5', 'amendment', '5' ); } );
-    $self->eq_or_die( $c5->{exit}, 0, 'R5 commit succeeds: ' . $c5->{err} );
-
-    my $done = $self->verb_call( 'plan', 'done', 'P-2', 'no-integrate' );
-    $self->eq_or_die( $done->{exit}, 0, 'done P-2 lands amendments: ' . $done->{err} );
-    $self->eq_or_die( AAPP::Tests::plan_value( '.plans/done/P5-arch.md', 'Status' ), '✅ Done', 'archived plan stays Done' );
-    $self->true_or_die( ( grep { $_ == 5 } owner_records('.plans/done/P5-arch.md') ), 'R5 recorded in archived owner P5-arch.md' );
-    $self->match_or_die( req_state( $pg, 3 ), qr/^closed · landed/, 'R3 closed landed' );
-    $self->match_or_die( req_state( $pg, 5 ), qr/^closed · landed/, 'R5 closed landed' );
-    $self->true_or_die( ( grep { $_ == 3 } owner_records($pg) ), 'R3 recorded in group owner P10-group.md' );
-    $self->eq_or_die( AAPP::Tests::plan_value( '.plans/done/P2-m.md', 'Status' ), '✅ Done', 'member P2 archived' );
-    return 1;
-} ## end sub test_amend_commit_for_an_archived_plan
 
 sub test_amend_group_done_refuses_open_requests
 {
@@ -806,13 +734,13 @@ sub test_land_now_runs_pre_done_gate
         $self, 'P10-group.md', 'P-10',
         is_group => 1,
         fields   => [ 'Feature Branch' => 'feature/g10', Members => 'P-2' ],
-        requests => [ [ 1, 'P-2', 'src/shared.py', 'update shared', 'pending', 'P-10', 1 ] ]
+        requests => [ [ 1, 'P-2', 'src/shared.py', 'update shared', 'pending', 1 ] ]
     );
     seed_plan( $self, 'P2-m.md', 'P-2', group => 'P-10', base => "`$feat0` (feature/g10)", fields => [ Worktree => '.workspace/P2 (plan/P2)' ] );
     File::Path::make_path('.workspace');
     $self->git_or_die( 'wt P2', AAPP::Git::Worktree::worktree_add( '.workspace/P2', 'plan/P2', { base => 'feature/g10' } ) );
     bind_plan( $self, 'P-2', '.workspace/P2' );
-    $self->eq_or_die( $self->verb_call( 'plan', 'amend', 'group', 'P-10', 'approve', '1', 'land', 'now' )->{exit}, 0, 'approve land now opens mini plan' );
+    $self->eq_or_die( $self->verb_call( 'amend', 'approve', 'P-10', '1', 'land-now' )->{exit}, 0, 'approve land-now opens mini plan' );
 
     my $cap  = Cwd::getcwd() . '/.git/predone-amend.json';
     my $veto = Cwd::getcwd() . '/.git/predone-amend-veto';

@@ -380,6 +380,25 @@ act(
     }
 );
 
+sub test_post_amend_in_catalog
+{
+    my ($self) = @_;
+    repo($self);
+    require AAPP::Hook;
+    $self->true_or_die( ( grep { $_ eq 'post-amend' } AAPP::Hook::events() ) ? 1 : 0, 'post-amend is a lifecycle event' );
+    my $catalog = verb_all( $self, 'hooks', 'events' );
+    $self->match_or_die( $catalog, qr/post-amend/, 'the catalog lists post-amend' );
+    my $file = script( 'amend_post.sh', "cat > /dev/null\n" );
+    undoing(
+        sub {
+            my $out = verb_all( $self, 'hook-hash', 'amend_post.sh', 'post-amend', '10', 'notify' );
+            $self->match_or_die( $out, qr/^post-amend\tamend_post\.sh\tsha256:[0-9a-f]{64}\t10\tnotify$/m, 'a handler for post-amend registers' );
+        },
+        sub { unlink($file) }
+    );
+    return 1;
+}
+
 sub test_hook_hash_formats_registry_line
 {
     my ($self) = @_;

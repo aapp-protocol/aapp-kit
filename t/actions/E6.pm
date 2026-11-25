@@ -1130,9 +1130,9 @@ AAPP::Tests::register_action(
                 my $m2  = ab_plan( $self, 'mem-two', 'group', $g->{id}, { start => 1, commit => 1 } );
                 my $fb0 = AAPP::T::Actions::E1::git_out( $self, 'rev-parse', $g->{feature} );
                 my $commits2 = field_of( $m2->{file}, 'Commits' );
-                my $heading  = sub { my ( $why, $h ) = @_; $self->in_dir( $m2->{wt}, sub { AAPP::T::Actions::E0::verb_ok( $self, 'plan', 'amend', 'group', $g->{id}, 'request', $why, 'heading', $h ) } ) };
+                my $heading  = sub { my ( $reason, $h ) = @_; $self->in_dir( $m2->{wt}, sub { AAPP::T::Actions::E0::verb_ok( $self, 'amend', 'request', $m2->{id}, 'heading', $h, $reason ) } ) };
                 $heading->( 'approved heading', 'Shared Decisions' );
-                AAPP::T::Actions::E0::verb_ok( $self, 'plan', 'amend', 'group', $g->{id}, 'approve', 'all' );
+                AAPP::T::Actions::E0::verb_ok( $self, 'amend', 'approve', $g->{id}, 'all' );
                 $heading->( 'pending heading', 'Goal' );
                 $c{member_commits} = { %{ abort_case( $self, $m2 ) }, commits => $commits2, wt => -d $m2->{wt} ? 1 : 0, branch => $branch->( $m2->{branch} ),
                     feature_same => AAPP::T::Actions::E1::git_out( $self, 'rev-parse', $g->{feature} ) eq $fb0 ? 1 : 0, members => $members->( $g->{file} ), group_kept => -f $g->{file} ? 1 : 0,
@@ -1206,10 +1206,10 @@ AAPP::Tests::register_action(
                     return { id => $id, wt => $wt };
                 };
                 my $amend = sub {
-                    my ( $m, $n, $path, $summary, @for ) = @_;
-                    $self->in_dir( $m->{wt}, sub { AAPP::T::Actions::E0::verb_ok( $self, 'plan', 'amend', 'group', $gid, 'request', $summary, 'file', $path, @for ) } );
+                    my ( $m, $n, $path, $summary ) = @_;
+                    $self->in_dir( $m->{wt}, sub { AAPP::T::Actions::E0::verb_ok( $self, 'amend', 'request', $m->{id}, 'file', $path, $summary ) } );
                     my $last = () = AAPP::Tests::plan_entries( $af, 'request' );
-                    AAPP::T::Actions::E0::verb_ok( $self, 'plan', 'amend', 'group', $gid, 'approve', $last );
+                    AAPP::T::Actions::E0::verb_ok( $self, 'amend', 'approve', $gid, $last );
                     return 1 if $n eq '-';
                     $self->in_dir(
                         $m->{wt},
@@ -1224,12 +1224,12 @@ AAPP::Tests::register_action(
                 my $m1 = $member->('ga-one');
                 $amend->( $m1, 1,   'src/own.sh',    'own helper' );
                 $amend->( $m1, '-', 'src/unused.sh', 'never used' );
-                $amend->( $m1, 3,   'src/shared.sh', 'shared', 'for', $gid );
-                $self->in_dir( $m1->{wt}, sub { AAPP::T::Actions::E0::verb_ok( $self, 'plan', 'amend', 'group', $gid, 'request', 'still pending', 'file', 'src/pend.sh' ) } );
-                $self->in_dir( $m1->{wt}, sub { AAPP::T::Actions::E0::verb_ok( $self, 'plan', 'amend', 'group', $gid, 'request', 'heading unused', 'heading', 'Shared Decisions' ) } );
+                $amend->( $m1, 3,   'src/shared.sh', 'shared' );
+                $self->in_dir( $m1->{wt}, sub { AAPP::T::Actions::E0::verb_ok( $self, 'amend', 'request', $m1->{id}, 'file', 'src/pend.sh', 'still pending' ) } );
+                $self->in_dir( $m1->{wt}, sub { AAPP::T::Actions::E0::verb_ok( $self, 'amend', 'request', $m1->{id}, 'heading', 'Shared Decisions', 'heading unused' ) } );
                 my $hn = () = AAPP::Tests::plan_entries( $af, 'request' );
-                AAPP::T::Actions::E0::verb_ok( $self, 'plan', 'amend', 'group', $gid, 'approve', $hn );
-                $self->in_dir( $m1->{wt}, sub { AAPP::T::Actions::E0::verb_ok( $self, 'plan', 'amend', 'group', $gid, 'request', 'heading pending', 'heading', 'Goal' ) } );
+                AAPP::T::Actions::E0::verb_ok( $self, 'amend', 'approve', $gid, $hn );
+                $self->in_dir( $m1->{wt}, sub { AAPP::T::Actions::E0::verb_ok( $self, 'amend', 'request', $m1->{id}, 'heading', 'Goal', 'heading pending' ) } );
                 my %r    = ( ff => $self->verb_call( 'done', $m1->{id}, 'ff' ) );
                 my $grep = sub { ( split( /\n/, git_out( $self, 'log', '--format=%h', "--grep=^Amendment: $_[0]\$", $fb ) ) )[0] // '' };
                 my $done = sub { my ($id) = @_; my ($file) = glob( '.plans/done/P' . AAPP::T::Actions::E1::num($id) . '-*.md' ); return AAPP::Tests::plan_text($file); };
@@ -1237,9 +1237,38 @@ AAPP::Tests::register_action(
 
                 my $m2 = $member->('ga-two');
                 $amend->( $m2, 7, 'src/own2.sh', 'own two' );
+                $self->in_dir( $m2->{wt}, sub { AAPP::T::Actions::E0::verb_ok( $self, 'amend', 'request', $m2->{id}, 'file', 'src/nope.sh', 'not wanted' ) } );
+                my $nope = () = AAPP::Tests::plan_entries( $af, 'request' );
+                AAPP::T::Actions::E0::verb_ok( $self, 'amend', 'refuse', $gid, $nope, 'another way' );
                 $r{squash} = $self->verb_call( 'done', $m2->{id}, 'squash' );
                 $f{squash} = { id => $m2->{id}, s2 => git_out( $self, 'log', '-1', '--format=%h', $fb ), files => git_out( $self, 'show', '--name-only', '--format=', $fb ),
                     ledger => AAPP::Tests::plan_text($af), done_text => $done->( $m2->{id} ) };
+
+                # The group's done, P-205: m2 is released first; the file requests return to their plans.
+                my ($m2_file) = glob( '.plans/done/P' . AAPP::T::Actions::E1::num( $m2->{id} ) . '-*.md' );
+                my $m2_rel = 'release/v0.1/plans/' . File::Basename::basename($m2_file);
+                File::Path::make_path('.plans/release/v0.1/plans');
+                $self->ok_cmd( 'git', '-C', '.plans', 'mv', 'done/' . File::Basename::basename($m2_file), $m2_rel );
+                $self->git_or_die( 'release m2', AAPP::Git::Index::commit( "release: $m2->{id} to v0.1", { dir => '.plans', hooks => 0 } ) );
+                my $ledger_before = AAPP::Tests::plan_text($af);
+                $r{group} = $self->verb_call( 'done', $gid );
+                my ($gdone) = glob( '.plans/done/P' . AAPP::T::Actions::E1::num($gid) . '-*.md' );
+                my $archive = git_out( $self, '-C', '.plans', 'log', '-1', '--format=%h', "--grep=^plan(done): archive $gid to done/" );
+                $f{group} = { id => $gid, m1 => $m1->{id}, m2 => $m2->{id}, ledger_before => $ledger_before, group_text => defined $gdone ? AAPP::Tests::plan_text($gdone) : '',
+                    m1_text => $done->( $m1->{id} ), m2_text => AAPP::Tests::plan_text(".plans/$m2_rel"), m2_rel => $m2_rel,
+                    archive_files => $archive ne '' ? git_out( $self, '-C', '.plans', 'show', '--name-only', '--format=', $archive ) : '' };
+
+                # AAPP::Plan::archived_file: done/ first, then release/*/plans/; an unknown id names none.
+                my $found = sub { my ($id) = @_; my $p = $self->perl_call( {}, 'AAPP::Plan', 'archived_file', $id )->{ret}[0]; return defined $p ? File::Spec->abs2rel( $p, Cwd::getcwd() . '/.plans' ) : 'undef'; };
+                my %where = ( m1 => $found->( $m1->{id} ), m2 => $found->( $m2->{id} ), unknown => $found->('P-999') );
+                my $twin  = '.plans/done/' . File::Basename::basename($m2_file);
+                require File::Copy;
+                File::Copy::copy( ".plans/$m2_rel", $twin ) or die "cannot copy $m2_rel: $!\n";
+                $where{both} = $found->( $m2->{id} );
+                unlink($twin) or die "cannot remove $twin: $!\n";
+                $f{archived} = { %where, m1_rel => 'done/' . File::Basename::basename( glob( '.plans/done/P' . AAPP::T::Actions::E1::num( $m1->{id} ) . '-*.md' ) ), m2_rel => $m2_rel,
+                    twin_rel => 'done/' . File::Basename::basename($m2_file) };
+                $r{archived} = { exit => 0, out => '', err => '' };
                 return { results => \%r, facts => \%f };
             }
         );

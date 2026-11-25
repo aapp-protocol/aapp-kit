@@ -1,13 +1,23 @@
 ---
 title: Group Amendments Reference
-description: How a member of a plan group asks for a file or a correction outside its own plan, who approves it, and how the change is made and recorded.
+description: How a plan asks for a file or a correction outside its own plan, who approves it, and how the change is made and recorded.
 ---
 
 # 🧩 Group Amendments Reference
 
-A plan group (`aapp draft <slug> group`) splits one feature into member plans. Once a member starts, its plan is never amended: its Target Files are locked. Development still finds things the planning missed: a test outside the member that asserts the behaviour it changes, a file of a member already archived, or a wrong sentence in the group's shared decisions.
+A plan in development is never amended: its Target Files are locked. Development still finds things the planning missed: a test outside the plan that asserts the behaviour it changes, a file of a plan already archived, or a wrong sentence in a group's shared decisions.
 
-Those needs go into the group plan's own **`## 📋 Amendments Ledger`** (`### Scope Requests` and `### Decisions`). The group is started by `aapp start <group> [base <branch>]` and archived by `aapp done <group>` once every member is done.
+Every plan's amendments go through one verb, `aapp amend <action> <pid> …`. `<pid>` is the plan you work on; the kit finds the ledger from it:
+
+| The plan named | Its ledger |
+| :--- | :--- |
+| A member of a group | The group plan's **`## 📋 Amendments Ledger`** (`### Scope Requests`, `R<n>`; `### Decisions`, `D<k>`), where every member sees it |
+| The group plan itself | The same ledger: a member id and its group id name one ledger |
+| A plan in no group | Its own **`### Amendments`**, at the end of its §4 |
+
+A deviation (`aapp amend deviation`) is the exception: it departs from the plan's own §2, so it always goes to the plan's own `### Amendments`.
+
+A group is started by `aapp start <group> [base <branch>]` and archived by `aapp done <group>` once every member is done.
 
 ---
 
@@ -15,40 +25,40 @@ Those needs go into the group plan's own **`## 📋 Amendments Ledger`** (`### S
 
 | Role | Who | Does |
 | :--- | :--- | :--- |
-| **Requester** | A member in development, from its own checkout | Asks for a file or a correction (`request`); withdraws its own unused request (`withdraw`) |
+| **Requester** | The plan named in `request`, in development, from its own checkout | Asks for a file or a correction (`request`); withdraws its own unused request (`withdraw`) |
 | **Approver** | A person or a managing agent, from any checkout | Approves or refuses (`approve`, `refuse`); withdraws an archived requester's request (`withdraw`) |
-| **Owner** | The plan the change belongs to: the requester itself (default), another member (in `current/` or archived), or the group plan | Records the landed file in its `§4` |
-| **Group ledger** | The group plan's `## 📋 Amendments Ledger` | Holds the request lines (`### Scope Requests`, `R<n>`) and the corrections of the group's text (`### Decisions`, `D<k>`) |
+| **Owner** | Always the requester: a request belongs to the plan that makes it | Records the landed file in its `§4` |
+| **Ledger** | The group plan's `## 📋 Amendments Ledger`, or a lone plan's `### Amendments` | Holds the request lines and the corrections of the group's text |
 
 ---
 
 ## 2. A file request, step by step
 
-1. **Request** (requester's checkout):
+1. **Request** (the requester's checkout):
    ```bash
-   aapp plan amend group <group-id> request "<summary>" file <path> [for <owner-id>] [land now]
+   aapp amend request <pid> file <path> [ land-now ] "<reason>"
    ```
-   Adds `R<n>` as `pending` (or `approved (auto)` when `aapp.amendmentApprovalRequired` is `false`). `for` names the owner when the file belongs to another plan of the group (or when several members declare it); without it, the single declaring member or the requester owns it. Until `R<n>` is approved, do not touch the file: continue with your own Target Files, or stop.
-2. **Approve or refuse** (any checkout):
+   Adds `R<n>`, naming `<pid>` as its requester, as `pending` (or `approved (auto)` when `aapp.amendmentApprovalRequired` is `false`). A group plan writes no code, so a file request comes from the member that needs the file. Until `R<n>` is approved, do not touch the file: continue with your own Target Files, or stop.
+2. **Approve or refuse** (any checkout; `<pid>` is the group or any of its members):
    ```bash
-   aapp plan amend group <group-id> approve <n>… [land now]
-   aapp plan amend group <group-id> refuse <n> "<reason>"
+   aapp amend approve <pid> <n> [ <n> ]... [ land-now ]
+   aapp amend refuse <pid> <n> "<reason>"
    ```
-   `<n>` accepts `73`, `R73`, ranges (`73..78`), or `all`. `approve` is refused when another plan in development lists the file, or another open request holds it. Approval adds the file to no plan; it lets the requester write that one file until its commit.
+   `<n>` accepts `73`, `R73`, `r73`, ranges (`73..78`), or `all`. `approve` is refused when another plan in development lists the file, or another open request holds it. Approval adds the file to no plan; it lets the requester write that one file until its commit.
 3. **Make the change in one commit**:
    ```bash
    aapp commit "<msg>" amendment <n>
    ```
    The commit carries `Amendment: R<n>` and is not listed in the requester's `Commits`.
-   - **Normal (requester's worktree):** the commit stays on the requester's branch; `R<n>` becomes `committed`, and the requester's `done` records it in the owner's plan and marks `R<n>` `closed · landed <sha>`.
-   - **Immediate (`land now`):** `request ... land now` or `approve ... land now` opens a temporary mini plan (`current/amend-<owner>-R<n>.md`) so the change lands at once on the group's feature branch as `landed <sha>`, updating the owner's plan (`Target Files` and `### Amendments`) immediately.
-4. **Close** (requester's `done` or `abort`): every request of the member, file or heading, is closed in its archive commit.
+   - **Normal (requester's worktree):** the commit stays on the requester's branch; `R<n>` becomes `committed`, and the requester's `done` records it in its own plan and marks `R<n>` `closed · landed <sha>`.
+   - **Immediate (`land-now`):** `request … land-now` or `approve … land-now` opens a temporary mini plan (`current/amend-<ledger>-R<n>.md`) so the change lands at once on the ledger plan's branch (a group's feature branch, or a lone plan's Base branch), recording it in the requester's plan (`Target Files` and `### Amendments`) immediately.
+4. **Close** (requester's `done` or `abort`): every request of the plan, file or heading, is closed in its archive commit.
 
 A later change to the same file is a new request. A requester has one open request per file (`pending`, `approved`, or `committed`): a second one is refused until the first is closed. A request for a file the requester's own Out of Bounds covers is refused, naming the entry: the write guard would refuse that file even when granted. A request no longer needed (`pending` or `approved`, not yet committed) is withdrawn:
 ```bash
-aapp plan amend group <group-id> withdraw <n> "<why>"
+aapp amend withdraw <pid> <n> "<reason>"
 ```
-The requester withdraws its own from its checkout; an approver withdraws one whose requester is archived. A `land now` request's mini plan goes with it.
+The requester withdraws its own from its checkout; an approver withdraws one whose requester is archived. A `land-now` request's mini plan goes with it.
 
 ---
 
@@ -58,48 +68,70 @@ The group plan's `## Architecture & Codemap` and shared decisions are every memb
 
 1. The member asks (from its checkout):
    ```bash
-   aapp plan amend group <group-id> request "<summary>" heading "<heading>"
+   aapp amend request <pid> heading "<heading>" "<reason>"
    ```
-2. The approver approves it (`aapp plan amend group <group-id> approve <n>`).
+   A heading request is the only request against a group plan; a plan in no group has none.
+2. The approver approves it (`aapp amend approve <pid> <n>`).
 3. From a checkout bound to a plan of the group, the corrected section is written into the group plan, then:
    ```bash
-   aapp plan amend group <group-id> decision <n> "<reason>"
+   aapp amend decision <pid> <n> "<reason>"
    ```
-   One plans commit holds the group plan and a `D<k>` line under `### Decisions`; `R<n>` becomes `applied`. A change outside the named section is refused, and so is a decision with the group plan unchanged: a request an earlier decision already satisfied is withdrawn.
+   One plans commit holds the group plan and a `D<k>` line under `### Decisions`; `R<n>` becomes `applied`. A change outside the named section is refused, and so is a decision with the group plan unchanged: a request an earlier decision already satisfied is withdrawn by its requester.
 
 Members re-read the group plan at start and at every session start or resume.
 
 ---
 
-## 4. Request states
+## 4. A deviation
+
+When the work departs from the plan's own §2, log when and why without rewriting it:
+```bash
+aapp amend deviation <pid> [ file <path> ] "<reason>"
+```
+The line `DEV-<n>` goes to the plan's own `### Amendments`, a member's too; a file named is one of its Target Files.
+
+---
+
+## 5. Request states
 
 | State | Meaning |
 | :--- | :--- |
 | `pending` | Waiting for the approver |
 | `approved (<approver>)` / `approved (auto)` | The requester may write the file until its amendment commit |
 | `refused: <reason>` | Not granted |
-| `committed` | Committed on the requester's branch; recorded in owner at requester's `done` |
-| `landed <sha>` | Landed immediately on the group's feature branch via `land now` |
+| `committed` | Committed on the requester's branch; recorded in the requester at its `done` |
 | `applied` | A heading correction written into the group plan |
-| `closed · landed <sha>` | Closed by the requester's `done`, with its commit |
+| `closed · landed <sha>` | Landed: at the requester's `done` with its commit, or at once via `land-now` |
 | `closed · unused` | Approved, never committed |
 | `closed · withdrawn` | Still pending at `done`, or the requester was aborted (`aapp plan abort`) |
-| `closed · withdrawn: <why>` | Withdrawn with `withdraw`, pending or approved and never committed |
+| `closed · withdrawn: <reason>` | Withdrawn with `withdraw`, pending or approved and never committed |
 
 States move by verbs only; never edit the request lines by hand.
 
 ---
 
-## 5. Seeing requests
+## 6. Requests return to their plans
 
-- `aapp status`: under the group, `<k> request(s) wait for approval`; waiting approvals come first in Next Action. JSON: `requests`, `must_rebase` ([08. JSON Output Schemas](08-output-json.md)).
-- `aapp plan status <group-id>` (or `aapp plan amend group <group-id> status [json]`): every `R<n>` with its state, and the `Decisions`.
+At a group's `done`, before the group is archived, its file requests return to the plans that made them, so a plan's file holds its own history:
+
+- a landed request's line leaves the group: its requester already records it;
+- a refused, withdrawn or unused request's line is appended, as it reads, to its requester's `### Amendments`, in `done/` or in `release/*/plans/`;
+- heading requests, decisions and `new member` lines stay on the group plan.
+
+The writes ride in the group's archive commit.
 
 ---
 
-## 6. Settings and rules
+## 7. Seeing requests
 
-- `aapp.amendmentApprovalRequired` (`true` by default): with `false`, a file request is `approved (auto)` when made, and a heading correction is recorded with `decision "<heading>" "<reason>"`.
+- `aapp status`: under the plan, `<k> request(s) wait for approval: aapp amend status <id>`; waiting approvals come first in Next Action. JSON: `requests`, `must_rebase` ([08. JSON Output Schemas](08-output-json.md)).
+- `aapp amend status <pid> [ json ]` (any plan, in any status) or `aapp plan status <id>`: every `R<n>` with its state, and a group's `Decisions`.
+
+---
+
+## 8. Settings and rules
+
+- `aapp.amendmentApprovalRequired` (`true` by default): with `false`, a file request is `approved (auto)` when made, and a heading correction is recorded with `aapp amend decision <pid> heading "<heading>" "<reason>"`.
 - A group's `done` is refused while any member is still in `current/`, or while any request is `pending`, `approved`, or `committed`.
 - The write guard and the pre-commit hook enforce the approval: before it, the file is outside the requester's plan; after the amendment commit, it is again.
 

@@ -12,7 +12,7 @@ use AAPP::Runner ();
 # The words of the plan noun, in the order help shows them. They are reserved after 'aapp plan':
 # a plan named like one is named by its id.
 our @WORDS = qw(draft tdd freeze start freeze-start done active status queue commit rename block unblock closes
-    join leave amend abort restore rebase conflict-check conflict-free);
+    join leave abort restore rebase conflict-check conflict-free);
 
 # The top-level short forms of plan words: 'aapp <short> ...' runs 'aapp plan <word> ...'.
 our %SHORT_FORMS = (
@@ -27,13 +27,14 @@ our %SHORT_FORMS = (
 );
 
 # Usage     : AAPP::Runner::Plan->run(@args)
-# Purpose   : The plan noun: a first parameter that is one of its words goes to the delegate step;
-#             anything else (or nothing) is the planning switchboard's query.
-# Returns   : The word's return number; RETURN_OK for the switchboard.
+# Purpose   : The plan noun: a first parameter that is one of its words goes to the delegate step, and
+#             so does any call of more than one parameter (an unknown word is refused there); a lone
+#             other parameter (or nothing) is the planning switchboard's query.
+# Returns   : The word's answer; RETURN_OK for the switchboard.
 sub run
 {
     my ( $class, @args ) = @_;
-    if ( @args && grep { $_ eq $args[0] } @WORDS ) {
+    if ( @args > 1 || ( @args && grep { $_ eq $args[0] } @WORDS ) ) {
         return AAPP::Runner::delegate( 'AAPP::Runner::Plan', 'plan word', \@WORDS, @args );
     }
     return switchboard( $args[0] );

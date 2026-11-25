@@ -37,6 +37,7 @@ Run: `aapp test pre-commit`
 - `t/core/pre-commit.t::test_failure_test_declaration` -> a plan without required tests commits freely; §3 and §4 test lists that differ, or a declared test file missing in development, refuse; a refining plan tolerates unwritten tests
 - `t/core/pre-commit.t::test_reminder_outside_helper_is_warning_only` -> a raw commit for a plan passes with a reminder to record it; the helper's commit prints none
 - `t/core/pre-commit.t::test_changelog_bullet_rules` -> a changelog bullet over 300 characters (or `aapp.changelogMaxLen`) or an unbulleted continuation line is refused
+- `t/core/pre-commit.t::test_amendment_commit_names_r_number` -> an amendment commit (`AAPP_AMENDMENT` holding `R<n>`) passes the changelog check before its requester's entry is written; a value that is no `R<n>`, or `AAPP_AMENDMENT_OWNER`, does not; the requester's entry, once written, is read
 - `t/core/pre-commit.t::test_plan_declared_changelog_entry` -> in `plan` mode code commits pass once the plan's entry is in the changelog, naming `aapp commit` otherwise; `commit` mode and a commit with no plan need a changelog change
 - `t/core/pre-commit.t::test_plans_held_by_another_worktree` -> an unbound checkout cannot commit a plan held elsewhere and commits other files freely
 - `t/core/pre-commit.t::test_gitattributes_always_allowed` -> `.gitattributes` commits while a plan is in development

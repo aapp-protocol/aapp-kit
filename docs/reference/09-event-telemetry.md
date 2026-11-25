@@ -235,6 +235,21 @@ Dispatched after any pickup operation completes.
 | Draft | `"draft"` | `target` (string: `"plan"` or `"issue"`), `commit` (string SHA), `plan_id` or `issue_id` |
 | Commit | `"commit"` | `commit` (string SHA), `message` (string) |
 
+### 15. `post-amend`
+Dispatched after an `aapp amend` action's plans commit lands (`request`, `approve`, `refuse`, `withdraw`, `decision`, `deviation`). The log records the same fields as the event `amend` with the action as its name.
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `command` | string | `"amend"` |
+| `event` | string | the action (`"request"`, `"approve"`, `"refuse"`, `"withdraw"`, `"decision"`, `"deviation"`) |
+| `plan_id` | string | the plan named in the command |
+| `ledger` | string | the plan whose ledger holds the entry (the group plan, or the plan itself) |
+| `r_num` | string | the request or requests (`"R7"`, `"R7..R9"`), or `""` |
+| `by` | string | the requester, or the approver for `approve` and `refuse` |
+| `reason` | string | the reason given (`"land-now"` or `"with done"` for `approve`) |
+| `file` | string | the file requested or named, or `""` |
+| `commit` | string | the plans commit's short SHA |
+
 **Settings on this page:** [Hooks & Plugins](03-configuration-matrix.md#hooks--plugins)
 
 ---

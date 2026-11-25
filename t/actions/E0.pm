@@ -769,7 +769,7 @@ AAPP::Tests::register_action(
                 my $member = $self->in_dir(
                     $wt,
                     sub {
-                        verb_ok( $self, 'plan', 'amend', 'group', $gid, 'request', 'helper', 'file', 'src/helper.sh' );
+                        verb_ok( $self, 'amend', 'request', $mid, 'file', 'src/helper.sh', 'helper' );
                         return status($self);
                     }
                 );

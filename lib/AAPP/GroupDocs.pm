@@ -99,12 +99,12 @@ sub group_docs_apply
             # Already applied (a 'done' retried after a refused gate): nothing to check.
             if ( _trim($cur) eq _trim( $s->{body} ) ) {
             } elsif ( $base eq 'new' ) {
-                push @bad, "$key: '$h' is new in the plan but now exists in the file; merge it into the plan's section, clear its base line, and apply it with 'aapp plan amend group $gid decision'.";
+                push @bad, "$key: '$h' is new in the plan but now exists in the file; merge it into the plan's section, clear its base line, and apply it with 'aapp amend decision $gid <n> \"<reason>\"'.";
             } elsif ( checksum($cur) ne $base ) {
-                push @bad, "$key: '$h' changed in the file since the plan took it over; update the plan's section, clear its base line, and apply it with 'aapp plan amend group $gid decision'.";
+                push @bad, "$key: '$h' changed in the file since the plan took it over; update the plan's section, clear its base line, and apply it with 'aapp amend decision $gid <n> \"<reason>\"'.";
             }
         } elsif ( $base ne 'new' ) {
-            push @bad, "$key: '$h' is no longer in the file; update the plan's section, clear its base line, and apply it with 'aapp plan amend group $gid decision'.";
+            push @bad, "$key: '$h' is no longer in the file; update the plan's section, clear its base line, and apply it with 'aapp amend decision $gid <n> \"<reason>\"'.";
         }
         if ( $base eq '' ) {
             push @bad, "$key: '$h' has no base line; run 'aapp plan commit' on the group first.";

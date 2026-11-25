@@ -1137,6 +1137,40 @@ sub test_changelog_bullet_rules
     return 1;
 }
 
+sub test_amendment_commit_names_r_number
+{
+    my ($self) = @_;
+    my $code = sub {
+        my ( $label, $want, $env ) = @_;
+        $STAMP++;
+        append( 'src/a.py', "# touch $STAMP\n" );
+        $self->ok_cmd( 'git', 'add', 'src/a.py' );
+        watch_log($self);
+        my $r = $self->commit_with_hooks( { msg => 't', env => $env } );
+        my $got = $r->{exit} == 0 ? 'PASS' : 'BLOCK';
+        $self->true_or_die( $got eq $want, "$label: want $want", "got $got\n$r->{out}$r->{err}" );
+        $self->run_cmd( 'git', 'reset', '-q' );
+        $self->run_cmd( 'git', 'checkout', '-q', '.' );
+        return $r;
+    };
+    plan( 'P8-amend.md',
+        "* **Plan ID:** P-8\n* **Status:** ⚡ In Development\n* **Changelog:** Added: Amend thing\n### 📂 Target Files (Modifications & Additions)\n- [ ] `src/a.py` -> change a\n### 🛑 Out of Bounds (Do Not Touch)\n## end\n" );
+    AAPP::Tests::write_text( 'CHANGELOG.md', "# Changelog\n\n## [Unreleased]\n\n### Added\n- Other thing (`P-3`)\n" );
+    $self->ok_cmd( 'git', 'add', 'CHANGELOG.md' );
+    $self->ok_cmd( 'git', 'commit', '-qm', 'changelog without P-8', '--no-verify' );
+    $self->ok_cmd( 'git', 'commit', '-q', '--allow-empty', '-m', 'spacer', '--no-verify' );
+    $code->( 'an amendment commit, AAPP_AMENDMENT=R5', 'PASS', { AAPP_COMMIT_HELPER => 1, AAPP_AMENDMENT => 'R5' } );
+    $code->( 'AAPP_AMENDMENT naming a plan, not R<n>', 'BLOCK', { AAPP_COMMIT_HELPER => 1, AAPP_AMENDMENT => 'P-8' } );
+    $code->( 'the old owner variable', 'BLOCK', { AAPP_COMMIT_HELPER => 1, AAPP_AMENDMENT_OWNER => 'P-8' } );
+    append( 'CHANGELOG.md', "- Amend thing (`P-8`)\n" );
+    $self->ok_cmd( 'git', 'add', 'CHANGELOG.md' );
+    $self->ok_cmd( 'git', 'commit', '-qm', 'add P-8 entry', '--no-verify' );
+    $self->ok_cmd( 'git', 'commit', '-q', '--allow-empty', '-m', 'spacer', '--no-verify' );
+    $code->( "the requester's entry is read", 'PASS', { AAPP_COMMIT_HELPER => 1 } );
+    unlink('.plans/current/P8-amend.md') or die "cannot remove the plan: $!\n";
+    return 1;
+}
+
 sub test_plan_declared_changelog_entry
 {
     my ($self) = @_;

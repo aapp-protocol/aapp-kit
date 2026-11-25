@@ -1299,6 +1299,27 @@ sub member_file
     return $f;
 }
 
+# Usage     : my $file = archived_file('P-12')
+# Purpose   : An archived plan's file: in done/, else in the first release/*/plans/ that holds it.
+# Returns   : The path, or undef when no archived plan has that id.
+sub archived_file
+{
+    my ($id) = @_;
+    if ( !defined AAPP::Util::plan_number( $id // '' ) ) {
+        return;
+    }
+    my $done = member_file( $id, 'done' );
+    if ( defined $done ) {
+        return $done;
+    }
+    my $plans = AAPP::State::plans_root();
+    foreach my $dir ( sort map { substr( $_, length($plans) + 1 ) } glob("\Q$plans\E/release/*/plans") ) {
+        my $file = member_file( $id, $dir );
+        return $file if defined $file;
+    }
+    return;
+}
+
 # Usage     : my $ok = _ledger_ready($doc, $which)
 # Purpose   : A ledger document has its sections: a group plan the Amendments Ledger with Scope Requests
 #             and Decisions (the section before its Change Log); with 'amends', or for any other plan,
@@ -1400,10 +1421,10 @@ sub target_line_add
     return $rc == RETURN_OK && $ok ? RETURN_OK : RETURN_ERROR;
 }
 
-# Usage     : my $rc = record_in_owner($owner_file, $r, $sha)
-# Purpose   : The owner's record of a landed amendment: '- [x] `<path>` -> R<n> (by <requester>)' in its
-#             Target Files, and '- R<n> <date> · `<path>` · <summary> (by <requester>, landed `<sha>`)'
-#             under its '### Amendments'. An archived owner is written the same way.
+# Usage     : my $rc = record_in_owner($requester_file, $r, $sha)
+# Purpose   : The requester's record of a landed amendment (its owner): '- [x] `<path>` -> R<n> (by
+#             <requester>)' in its Target Files, and '- R<n> <date> · `<path>` · <summary> (by <requester>,
+#             landed `<sha>`)' under its '### Amendments'. An archived requester is written the same way.
 # Returns   : RETURN_OK, or RETURN_ERROR.
 sub record_in_owner
 {
@@ -1436,7 +1457,8 @@ sub drop_land_now
 # Purpose   : Closes the file and heading requests a plan made, as its done or abort ends them: landed ones
 #             stay landed; pending ones are withdrawn; approved ones unused (withdrawn at abort), their
 #             'land now' mini plan removed; at done a committed one is found by its 'Amendment: R<n>'
-#             trailer on $branch since the plan's Base (or is $squash_sha) and recorded in its owner.
+#             trailer on $branch since the plan's Base (or is $squash_sha) and recorded in the plan itself,
+#             its requester.
 # Returns   : (RETURN_OK, the plans paths changed besides $plan_file); (RETURN_FAIL) after an [ ERROR ] line.
 sub close_requests
 {
@@ -1474,12 +1496,10 @@ sub close_requests
                 AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] R$r->{n} is committed, but no commit with 'Amendment: R$r->{n}' is on '$br'." );
                 return (RETURN_FAIL);
             }
-            my $of = $r->{owner} eq $pid ? $pf : member_file( $r->{owner} ) // member_file( $r->{owner}, 'done' );
-            if ( !defined $of || record_in_owner( $of, $r, $sha ) != RETURN_OK ) {
-                AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] R$r->{n}'s owner $r->{owner} could not record it." );
+            if ( record_in_owner( $pf, $r, $sha ) != RETURN_OK ) {
+                AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] R$r->{n} could not be recorded in its requester $pid." );
                 return (RETURN_FAIL);
             }
-            $rels{ File::Spec->abs2rel( $of, $plans ) } = 1 if !same_file( $of, $pf );
             $new = "closed · landed `$sha`";
         } else {
             next;
@@ -1556,9 +1576,8 @@ sub freed_notice
         foreach my $lf ( AAPP::State::open_ledgers() ) {
             my ($w) = sort { $a->{n} <=> $b->{n} } grep { $_->{path} eq $path && $_->{state} eq 'pending' } AAPP::State::amend_requests($lf);
             next if !defined $w;
-            my $id    = id_of($lf);
-            my $scope = AAPP::State::is_group_plan($lf) ? "group $id" : $id;
-            AAPP::Logger::print_msg( 'NOTICE', "🔓 [Amend] `$path` is free: R$w->{n} ($w->{requester}) can be approved now: aapp plan amend $scope approve $w->{n}" );
+            my $id = id_of($lf);
+            AAPP::Logger::print_msg( 'NOTICE', "🔓 [Amend] `$path` is free: R$w->{n} ($w->{requester}) can be approved now: aapp amend approve $id $w->{n}" );
             last;
         }
     }

@@ -289,6 +289,8 @@ A plan in `status.plans.items`, or a member in a group's `members`.
 ### A command's document
 A command answers through one renderer: with the trailing `json` its result is one document, the envelope (its `repository` is `null` when the project cannot be read) followed by the command's own fields at the top level, named on this page under the command. A command without fields of its own (a rebase, a rename) adds one field, `message`: the line a person reads at the terminal, without its emoji. `aapp status` and `aapp issue list` keep the documents above. A failed run prints the [error document](#error-document) instead.
 
+`aapp amend status <pid> json` adds the ledger of the plan named ([16. Group Amendments](16-group-amendments.md)): `id`, the ledger's plan (the group plan for a member or a group, else the plan itself); `requests`, a list of `{date, requester, path, heading, summary, state, n, land_now, waits_for}` (`path` empty for a heading request, `heading` empty for a file request, `n` a number, `land_now` a boolean, `waits_for` the plans or requests a pending file request waits for); and `decisions`, a list of `{k, date, heading, r, reason}`, empty for a plan in no group.
+
 ### `error document`
 What a failed run prints: the envelope (its `repository` is `null` when the project cannot be read), then:
 

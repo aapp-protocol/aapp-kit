@@ -565,15 +565,11 @@ sub amendment
         my $mm = AAPP::MiniPlan::amendment( AAPP::Plan::id_of($lf), $r->{n} );
         return refuse("R$r->{n} lands now: make it in $mm->{wt_rel} and commit there.");
     }
-    if ( staged_only( $r, $r->{owner} eq $c->{pid} ) != RETURN_OK ) {
+    if ( staged_only( $r, 1 ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
-    my $written = 0;
-    if ( $r->{owner} eq $c->{pid} ) {
-        my $rc;
-        ( $rc, $written ) = changelog_sync( $c->{pf}, $c->{pid} );
-        return RETURN_FAIL if $rc != RETURN_OK;
-    }
+    my ( $rc, $written ) = changelog_sync( $c->{pf}, $c->{pid} );
+    return RETURN_FAIL if $rc != RETURN_OK;
     my $sha = amendment_commit( $c, $r ) // return RETURN_ERROR;
     my $rel = File::Spec->abs2rel( $lf, AAPP::State::plans_root() );
     if ( AAPP::Plan::request_set_state( $lf, $r->{n}, 'committed' ) != RETURN_OK || AAPP::CommitEngine::plans_commit( "plan(record): R$r->{n} committed for $c->{pid}", $rel ) != RETURN_OK ) {
@@ -581,7 +577,7 @@ sub amendment
         return RETURN_ERROR;
     }
     print "🧩 [Amendment] R$r->{n} committed ($sha) on " . branch_name() . "; $c->{pid}'s 'done' records it in its plan.\n";
-    observed( 'amendment', $c, $sha, branch_name(), $written, owner => $r->{owner} );
+    observed( 'amendment', $c, $sha, branch_name(), $written, owner => $r->{requester} );
     return RETURN_OK;
 }
 
@@ -640,7 +636,7 @@ sub amendment_commit
         refuse('Could not write the commit message (attribution or the Amendment trailer).');
         return;
     }
-    my ( $ok, $sha ) = AAPP::Git::Index::commit( read_text($tmp), { show => 1, short => 1, env => { AAPP_COMMIT_HELPER => 1, AAPP_AMENDMENT_OWNER => $r->{owner} } } );
+    my ( $ok, $sha ) = AAPP::Git::Index::commit( read_text($tmp), { show => 1, short => 1, env => { AAPP_COMMIT_HELPER => 1, AAPP_AMENDMENT => "R$r->{n}" } } );
     unlink($tmp);
     if ( $ok != RETURN_OK ) {
         return;
@@ -688,7 +684,7 @@ sub land_now
         print STDERR "   R$r->{n}'s commit $sha0 stays in $m->{wt_rel}; fix what is named, then land it with 'aapp commit amend' there.\n";
         return RETURN_FAIL;
     }
-    my $of = $r->{owner} eq AAPP::Plan::id_of($lf) ? $lf : AAPP::Plan::member_file( $r->{owner} ) // AAPP::Plan::member_file( $r->{owner}, 'done' );
+    my $of = $r->{requester} eq AAPP::Plan::id_of($lf) ? $lf : AAPP::Plan::member_file( $r->{requester} ) // AAPP::Plan::archived_file( $r->{requester} );
     my @rels = ( File::Spec->abs2rel( $lf, $plans ), $m->{file_rel} );
     push @rels, File::Spec->abs2rel( $of, $plans ) if defined $of && !AAPP::Plan::same_file( $of, $lf );
     unlink($mp);
@@ -700,11 +696,11 @@ sub land_now
         print STDERR "❌ [Plan Commit Failure] R$r->{n} landed on $parent ($sha), but its records were not committed; record it by hand: R$r->{n} closed · landed `$sha`.\n";
         return RETURN_ERROR;
     }
-    print "🧩 [Amendment] R$r->{n} landed on $parent ($sha); it is closed and recorded in $r->{owner}.\n";
+    print "🧩 [Amendment] R$r->{n} landed on $parent ($sha); it is closed and recorded in $r->{requester}.\n";
     my $data = AAPP::Plan::hook_data( command => '"commit"', event => '"land"', group_id => AAPP::JSON::json_str( AAPP::Plan::id_of($lf) ),
         amendment_id => AAPP::JSON::json_str("R$r->{n}"), feature_branch => AAPP::JSON::json_str($parent), commit_sha => AAPP::JSON::json_str($sha) );
     print STDERR "⚠️  [Amendment] A post-land hook failed; the landing stands.\n" if AAPP::Plan::hook( 'post-land', $data ) != RETURN_OK;
-    observed( 'land', $c, $sha, $parent, 0, owner => $r->{owner}, landed_on => $parent );
+    observed( 'land', $c, $sha, $parent, 0, owner => $r->{requester}, landed_on => $parent );
     rebase_after_landing( $r->{requester}, $parent );
     AAPP::Plan::freed_notice( $r->{path} );
     return RETURN_OK;

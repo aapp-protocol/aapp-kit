@@ -786,24 +786,51 @@ sub add_section_before
 sub replace_line
 {
     my ( $self, $old, $new ) = @_;
+    return $self->_line_at(
+        $old,
+        sub {
+            my ( $list, $i ) = @_;
+            my $end = substr( $list->[$i], length( AAPP::Doc::bare( $list->[$i] ) ) );
+            $list->[$i] = $new . ( $end eq '' ? '' : $end );
+            return 1;
+        }
+    );
+}
+
+# Usage     : my $ok = $doc->remove_line($old)
+# Purpose   : Removes the first line of a section (or sub-block) that reads $old (endings aside).
+# Returns   : 1, or 0 when no line reads $old.
+sub remove_line
+{
+    my ( $self, $old ) = @_;
+    return $self->_line_at( $old, sub { my ( $list, $i ) = @_; splice( @{$list}, $i, 1 ); return 1; } );
+}
+
+# Usage     : my $ok = $doc->_line_at($old, sub { my ($list, $index) = @_; ... })
+# Purpose   : Finds the first line after the head block that reads $old (endings aside) and hands its
+#             list and index to the code.
+# Returns   : The code's answer, or 0 when no line reads $old.
+sub _line_at
+{
+    my ( $self, $old, $code ) = @_;
     my $walk;
     $walk = sub {
         my ($list) = @_;
         foreach my $i ( 0 .. $#{$list} ) {
             my $item = $list->[$i];
             if ( ref($item) eq 'ARRAY' ) {
-                return 1 if $walk->($item);
+                my $found = $walk->($item);
+                return $found if $found;
                 next;
             }
             next if ref($item) || AAPP::Doc::bare($item) ne $old;
-            my $end = substr( $item, length( AAPP::Doc::bare($item) ) );
-            $list->[$i] = $new . ( $end eq '' ? '' : $end );
-            return 1;
+            return $code->( $list, $i );
         }
         return 0;
     };
     foreach my $b ( 1 .. $#{ $self->{blocks} } ) {
-        return 1 if $walk->( $self->{blocks}[$b] );
+        my $found = $walk->( $self->{blocks}[$b] );
+        return $found if $found;
     }
     return 0;
 }
@@ -1113,10 +1140,10 @@ sub fix_render
     return '- [' . ( $t->{done} ? 'x' : ' ' ) . "] F$t->{n}: $t->{task}";
 }
 
-# Usage     : my $r = request_parse('- **R73** 2026-11-01 · P-125 · `t/x.t` · why · for P-111 — pending')
+# Usage     : my $r = request_parse('- **R73** 2026-11-01 · P-125 · `t/x.t` · reason · land now — pending')
 # Purpose   : An amendment request: the state after its last ' — ', the target (a backticked path,
-#             '§ <heading>' or '—'), the summary with its ' · for <owner>' and ' · land now' marks taken off.
-# Returns   : { n, date, requester, path, heading, summary, owner, land_now, state }, or undef.
+#             '§ <heading>' or '—'), the summary with its ' · land now' mark taken off.
+# Returns   : { n, date, requester, path, heading, summary, land_now, state }, or undef.
 sub request_parse
 {
     my ($line) = @_;
@@ -1147,12 +1174,6 @@ sub request_parse
         $r{land_now} = 1;
         $summary = substr( $summary, 0, -11 );
     }
-    my $for = rindex( $summary, ' · for P-' );
-    if ( $for >= 0 && substr( $summary, $for + 9 ) !~ /[^0-9]/ && length($summary) > $for + 9 ) {
-        $r{owner} = substr( $summary, $for + 7 );
-        $summary = substr( $summary, 0, $for );
-    }
-    $r{owner} //= $r{requester};
     $r{summary} = $summary;
     return \%r;
 }
@@ -1165,9 +1186,38 @@ sub request_render
     my ($r) = @_;
     my $target = $r->{path} ne '' ? "`$r->{path}`" : $r->{heading} ne '' ? "§ $r->{heading}" : '—';
     my $line   = "- **R$r->{n}** $r->{date} · $r->{requester} · $target · $r->{summary}";
-    $line .= " · for $r->{owner}" if defined $r->{owner} && $r->{owner} ne $r->{requester};
     $line .= ' · land now' if $r->{land_now};
     return "$line — $r->{state}";
+}
+
+# The ledger series a number may name, and whether a series takes ranges and 'all'.
+our %LEDGER_SERIES = ( R => { ranges => 1 }, C => { ranges => 0 } );
+
+# Usage     : my @request_numbers = ledger_number($given, 'R')
+# Purpose   : The numbers a ledger argument names, from its text alone: '73', 'R73', 'r73', and for
+#             series R a range '73..75' or 'all'. Prints nothing.
+# Returns   : The numbers in order, ('all'), or () when the text names none.
+sub ledger_number
+{
+    my ( $given, $series ) = @_;
+    my $kind = $LEDGER_SERIES{ $series // '' };
+    if ( !defined $kind || !defined $given ) {
+        return ();
+    }
+    my $mark = '[' . lc($series) . $series . ']?';
+    if ( $given =~ /^$mark([1-9][0-9]*)$/ ) {
+        return ( $1 + 0 );
+    }
+    if ( !$kind->{ranges} ) {
+        return ();
+    }
+    if ( $given eq 'all' ) {
+        return ('all');
+    }
+    if ( $given =~ /^$mark([1-9][0-9]*)\.\.$mark([1-9][0-9]*)$/ && $1 <= $2 ) {
+        return ( $1 .. $2 );
+    }
+    return ();
 }
 
 # Usage     : my $d = decision_parse('- **D4** 2026-11-01 · § Shared Decisions · R70 · reason')

@@ -107,9 +107,6 @@ aapp plan closes (add | remove) <id> <num>
 aapp plan join <id> <group> [why "<text>"] | leave <id>
 aapp plan queue <id> [top | normal | low | before <id> | remove]
 aapp plan rebase <id>
-aapp plan amend <id> deviation "<why>" [file <path>]
-aapp plan amend <id> request "<why>" file <path> [land now] | approve <n>… [land now] | refuse <n> "<reason>" | withdraw <n> "<why>" | status [json]
-aapp plan amend group <gid> request "<why>" (file <path> [for <owner-id>] [land now] | heading "<heading>") | approve <n>… [land now] | refuse <n> "<reason>" | withdraw <n> "<why>" | decision (<n> | "<heading>") "<reason>" | status [json]
 aapp plan conflict-check <id> <id>… [json]
 aapp plan conflict-free [<id> | <group>] [json]
 aapp plan abort <id> [reason "<text>"] [keep-branch] [force] [force-cleanup] [confirm]
@@ -123,12 +120,32 @@ aapp plan restore <id> [reason "<text>"] [group (<group-id> | none)]
 - `join <id> <group>` / `leave <id>`: moves an unstarted plan into or out of a group.
 - `queue <id>`: orders `.plans/plans_road_map.md` (a person's decision).
 - `rebase <id>`: rebases an in-development worktree plan onto its parent branch.
-- `amend`: plan and group amendments ([16. Group Amendments](16-group-amendments.md)).
 - `conflict-check <id> <id>…`: compares the Target Files of two or more plans, any status (a group expands to its members). Exit 0 when disjoint (shared docs are noted, not counted), 1 naming each colliding file.
 - `conflict-free`: every pending plan against the plans in development; `conflict-free <id>`: every other plan against `<id>`; `conflict-free <group>`: the group's members placed in waves that can run side by side.
 - `json`: the same result as one JSON document.
 - `abort <id>`: abandons a plan, any status: archived to `.plans/aborted/`, its worktree and branch removed (`keep-branch` keeps the branch), its issue back to `🟡 Incubated`. `force` discards uncommitted work in its worktree; `force-cleanup` deletes ignored files there too; `confirm` skips the prompt for a group. Run it from the main checkout, and only when a person asks.
 - `restore <id>`: brings an aborted plan back from `.plans/aborted/`.
+
+### `aapp amend`
+```text
+aapp amend request <pid> file <path> [ land-now ] "<reason>"
+aapp amend request <pid> heading "<heading>" "<reason>"
+aapp amend approve <pid> <n> [ <n> ]... [ land-now ]
+aapp amend refuse <pid> <n> "<reason>"
+aapp amend withdraw <pid> <n> "<reason>"
+aapp amend decision <pid> <n> "<reason>"
+aapp amend decision <pid> heading "<heading>" "<reason>"
+aapp amend deviation <pid> [ file <path> ] "<reason>"
+aapp amend status <pid> [ json ]
+```
+Every plan's amendments ([16. Group Amendments](16-group-amendments.md)). `<pid>` is the plan you work on; the ledger follows it: a member's and a group's own go to the group plan's `## 📋 Amendments Ledger` (a member id and its group id name one ledger), a plan in no group's to its own `### Amendments`. A request belongs to the plan that makes it.
+- `request`: the plan, from its own checkout, asks for a file outside its Target Files, or (in a group) for a correction of a group heading; `land-now` asks for the file to land at once.
+- `approve` / `refuse`: a person or a managing agent decides; `<n>` is `73`, `R73` or `r73`, `approve` also takes ranges (`73..75`) and `all`.
+- `withdraw`: the requester closes its own unused request; an approver, an archived requester's.
+- `decision`: applies an approved heading request after the section is written into the group plan; `heading` without a request only while `aapp.amendmentApprovalRequired` is `false`.
+- `deviation`: logs a departure from the plan's own §2, always in its own `### Amendments`.
+- `status`: the ledger's requests and decisions, for any plan in any status.
+- The reason is always last. At a group's `done` its file requests return to the plans that made them.
 
 ### `aapp plan-status`
 ```text

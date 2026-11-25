@@ -791,12 +791,11 @@ sub _determine_next_action
     # Amendments pending approval
     foreach my $p ( @{ $plans->{items} } ) {
         if ( defined $p->{requests} && ( $p->{requests}{pending} // 0 ) > 0 ) {
-            my $cnt   = $p->{requests}{pending};
-            my $scope = $p->{kind} eq 'group' ? "group $p->{id}" : $p->{id};
+            my $cnt = $p->{requests}{pending};
             return {
                 kind    => 'approve',
-                text    => "$cnt amendment request(s) wait for approval in $p->{id}: review them with 'aapp plan amend $scope status', then 'aapp plan amend $scope approve <n>' or 'refuse <n> \"<reason>\"'.",
-                command => "aapp plan amend $scope status",
+                text    => "$cnt amendment request(s) wait for approval in $p->{id}: review them with 'aapp amend status $p->{id}', then 'aapp amend approve $p->{id} <n>' or 'aapp amend refuse $p->{id} <n> \"<reason>\"'.",
+                command => "aapp amend status $p->{id}",
             };
         }
     }
@@ -1106,10 +1105,9 @@ sub _render_plan_board_lines
         }
 
         if ( defined $p->{requests} ) {
-            my $req   = $p->{requests};
-            my $scope = $p->{kind} eq 'group' ? "group $p->{id}" : $p->{id};
+            my $req = $p->{requests};
             if ( ( $req->{pending} // 0 ) > 0 ) {
-                foreach my $l ( AAPP::Text::out_wrap( "$req->{pending} request(s) wait for approval: aapp plan amend $scope status", 10, 12, $width ) ) {
+                foreach my $l ( AAPP::Text::out_wrap( "$req->{pending} request(s) wait for approval: aapp amend status $p->{id}", 10, 12, $width ) ) {
                     print "$l\n";
                 }
             }

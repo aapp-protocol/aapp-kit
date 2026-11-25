@@ -23,9 +23,9 @@ The file being modified is not declared in the plan's `### 📂 Target Files` li
 ### Resolution
 - **If the file should be modified:** An in-development plan's `§4` is locked—request an amendment instead:
   ```bash
-  aapp plan amend <plan-id> request "Navigation header updates" file src/components/Nav.jsx
+  aapp amend request <plan-id> file src/components/Nav.jsx "Navigation header updates"
   ```
-  (Or `aapp plan amend group <group-id> request …` for a group member; to widen Target Files permanently, unfreeze back to `📝 Refining` and commit with `aapp plan commit`.)
+  (A group member names itself too: the request goes to its group's ledger. To widen Target Files permanently, unfreeze back to `📝 Refining` and commit with `aapp plan commit`.)
 - **If the modification was accidental:** Revert the file changes immediately:
   ```bash
   git checkout -- src/components/Nav.jsx

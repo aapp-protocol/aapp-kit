@@ -33,6 +33,7 @@ our @OBSERVERS = (
     [ 'post-abort',  'Runs after a plan is archived to .plans/aborted/' ],
     [ 'post-active', 'Runs after the active plan buffer changes' ],
     [ 'post-tdd',    'Runs after failure tests are declared in a plan' ],
+    [ 'post-amend',  'Runs after an amendment commit lands (request, approve, refuse, withdraw, decision, deviation)' ],
     [ 'post-commit', 'Runs after a plan-bound code commit lands' ],
     [ 'post-land',   'Runs after group member commits land on feature branch' ],
     [ 'post-issue',  'Runs after issue state transitions (log, queue, fix, close, hotfix, withdraw)' ],

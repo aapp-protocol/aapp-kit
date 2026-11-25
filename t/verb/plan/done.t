@@ -18,7 +18,8 @@ our %NEEDS = (
     ( map { ( $_ => ['A101'] ) } qw(test_archives_and_commits test_ledger_row_populated test_done_repairs_issue_links) ),
     ( map { ( $_ => ['A102'] ) } qw(test_matrix_row_removed_exactly test_ledger_uses_recorded_commit test_commit_takes_only_its_paths) ),
     test_accepts_commit_on_deleted_branch => ['A105'],
-    ( map { ( $_ => ['A106'] ) } qw(test_done_closes_the_requests test_done_records_own_amendment_in_the_squash) ),
+    ( map { ( $_ => ['A106'] ) } qw(test_done_closes_the_requests test_done_records_own_amendment_in_the_squash test_group_done_returns_requests
+          test_return_finds_released_requester test_return_rides_in_archive_commit test_archived_file_order) ),
     ( map { ( $_ => ['A107'] ) } qw(test_done_refuses_dirty_plan_worktree test_done_from_primary_clears_holding_buffer_and_advises
           test_done_from_plan_worktree_archives test_done_finds_test_files_in_plan_worktree test_pre_done_payload_names_plan_worktree
           test_pre_done_payload_worktree_empty_in_single_checkout) ),
@@ -280,16 +281,66 @@ sub test_done_closes_the_requests
     $self->true_or_die( $c->{s1} ne '', 'R1 committed on the feature branch' );
     $self->true_or_die( has( $c->{ledger}, "· own helper — closed · landed `$c->{s1}`" ),     'its own: landed with its commit', $c->{ledger} );
     $self->true_or_die( has( $c->{ledger}, '· never used — closed · unused' ),               'unused approval' );
-    $self->true_or_die( has( $c->{ledger}, "· for $c->{group} — closed · landed `$c->{s3}`" ), 'the group one: landed' );
+    $self->true_or_die( has( $c->{ledger}, "· shared — closed · landed `$c->{s3}`" ), 'its second: landed' );
+    $self->true_or_die( !has( $c->{ledger}, '· for ' ), 'no request line names an owner', $c->{ledger} );
     $self->true_or_die( has( $c->{ledger}, '· still pending — closed · withdrawn' ),          'pending: withdrawn' );
     $self->true_or_die( has( $c->{ledger}, '· § Shared Decisions · heading unused — closed · unused' ), 'an approved heading request never applied: unused' );
     $self->true_or_die( has( $c->{ledger}, '· § Goal · heading pending — closed · withdrawn' ),          'a pending heading request: withdrawn' );
     $self->true_or_die( has( $c->{done_text}, AAPP::Doc::Plan::target_render( { done => 1, path => 'src/own.sh', why => "R1 (by $c->{id})" } ) ), 'recorded in the archived plan' );
     my ($record) = grep {defined} map { AAPP::Doc::Plan::owner_record_parse($_) } split( /\n/, $c->{done_text} );
     $self->eq_or_die( $record ? "$record->{path} · $record->{summary} · $record->{requester} · $record->{sha}" : '', "src/own.sh · own helper · $c->{id} · $c->{s1}", 'its amendment line' );
-    $self->true_or_die( !has( $c->{done_text}, 'src/shared.sh' ), 'the group one not in the plan' );
+    $self->true_or_die( has( $c->{done_text}, AAPP::Doc::Plan::target_render( { done => 1, path => 'src/shared.sh', why => "R3 (by $c->{id})" } ) ), 'its second recorded in the plan too' );
     my $commits = AAPP::Tests::text_value( $c->{done_text}, 'Commits' ) // '';
     $self->true_or_die( !( grep { $_->{sha} eq $c->{s1} } AAPP::Doc::Plan::commits_parse($commits) ), 'not in Commits:', $commits );
+    return 1;
+}
+
+sub test_group_done_returns_requests
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A106', 'group' );
+    $self->true_or_die( $c->{exit} == 0, 'the group is done', $c->{all} );
+    my @file_lines = grep { /^- \*\*R[0-9]+\*\* \S+ · P-[0-9]+ · `/ } lines( $c->{group_text} );
+    $self->eq_or_die( join( "\n", @file_lines ), '', 'no file request line stays on the group', $c->{group_text} );
+    $self->true_or_die( has( $c->{ledger_before}, '· own helper — closed · landed' ), 'a landed line was on the group before' );
+    $self->true_or_die( !has( $c->{group_text}, '· own helper' ), 'the landed line left the group' );
+    $self->true_or_die( has( $c->{m1_text}, "· $c->{m1} · `src/unused.sh` · never used — closed · unused" ), 'the unused one is appended to its requester', $c->{m1_text} );
+    $self->true_or_die( has( $c->{m1_text}, "· $c->{m1} · `src/pend.sh` · still pending — closed · withdrawn" ), 'the withdrawn one too', $c->{m1_text} );
+    $self->true_or_die( !has( $c->{m1_text}, '- **R1** ' ), 'the landed one is not appended again (its record stands)', $c->{m1_text} );
+    $self->true_or_die( has( $c->{group_text}, '· § Shared Decisions · heading unused — closed · unused' ), 'a heading request stays on the group' );
+    $self->true_or_die( has( $c->{group_text}, '· § Goal · heading pending — closed · withdrawn' ),        'every heading request stays' );
+    return 1;
+}
+
+sub test_return_finds_released_requester
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A106', 'group' );
+    $self->true_or_die( $c->{exit} == 0, 'the group is done', $c->{all} );
+    $self->true_or_die( has( $c->{m2_text}, "· $c->{m2} · `src/nope.sh` · not wanted — refused: another way" ), "a requester in $c->{m2_rel} receives its line", $c->{m2_text} );
+    return 1;
+}
+
+sub test_return_rides_in_archive_commit
+{
+    my ($self) = @_;
+    my $c     = case( $self, 'A106', 'group' );
+    my %files = map { $_ => 1 } lines( $c->{archive_files} );
+    $self->true_or_die( $files{ $c->{m2_rel} }, 'the released requester is written in the archive commit', $c->{archive_files} );
+    my ($m1_done) = grep { m{^done/P[0-9]+-ga-one\.md$} } keys %files;
+    $self->true_or_die( defined $m1_done, 'the archived requester too', $c->{archive_files} );
+    $self->true_or_die( ( grep { m{^done/P[0-9]+-ga\.md$} } keys %files ) ? 1 : 0, 'with the group plan', $c->{archive_files} );
+    return 1;
+}
+
+sub test_archived_file_order
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A106', 'archived' );
+    $self->eq_or_die( $c->{m1},      $c->{m1_rel},   'a plan in done/' );
+    $self->eq_or_die( $c->{m2},      $c->{m2_rel},   'a plan in release/*/plans/' );
+    $self->eq_or_die( $c->{both},    $c->{twin_rel}, 'done/ comes first' );
+    $self->eq_or_die( $c->{unknown}, 'undef',        'an unknown id names none' );
     return 1;
 }
 

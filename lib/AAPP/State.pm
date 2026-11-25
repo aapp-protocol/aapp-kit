@@ -503,7 +503,7 @@ sub request_holders
 
 # Usage     : my @paths = granted_paths($plan_file)
 # Purpose   : The files a plan may write by its approved requests not yet committed (one commit each);
-#             a 'land now' request is made in its own mini plan, never in the requester's checkout.
+#             a 'land-now' request is made in its own mini plan, never in the requester's checkout.
 # Returns   : List of paths.
 sub granted_paths
 {

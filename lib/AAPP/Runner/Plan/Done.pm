@@ -354,6 +354,17 @@ sub archive
     if ( $arc != RETURN_OK ) {
         return $undo->();
     }
+    if ( $d->{group} ) {
+        require AAPP::Runner::Amend;
+        my $keep = sub { my ($rel) = @_; $snap{$rel} //= AAPP::Plan::snapshot("$plans/$rel") if -f "$plans/$rel"; return 1; };
+        my ( $rrc, $rels, $told ) = AAPP::Runner::Amend::return_requests( $done, $keep );
+        if ( $rrc != RETURN_OK ) {
+            AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] $_" ) foreach @{$told};
+            return $undo->();
+        }
+        AAPP::Logger::print_msg( 'NOTICE', "🧩 [Done] $_" ) foreach @{$told};
+        push @amend_rels, grep { $_ ne "done/$bname" } @{$rels};
+    }
     my $own_ledger   = AAPP::State::ledger_file($done);
     my @own_requests = defined $own_ledger ? grep { $_->{requester} eq $pid && ( $_->{path} ne '' || $_->{heading} ne '' ) } AAPP::State::amend_requests($own_ledger) : ();
     AAPP::State::forget($done);

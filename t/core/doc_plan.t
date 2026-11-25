@@ -320,7 +320,7 @@ sub test_line_kinds_round_trip
         [ 'finding',   '- **F3** 2026-11-16 · Claude · `lib/x.pm` · text quoting · `x` · here — declined: not now — later' ],
         [ 'finding',   '- **F4** 2026-11-16 · Claude · plain text — open' ],
         [ 'fix',       '- [x] F3: rewrite the parser' ],
-        [ 'request',   '- **R73** 2026-11-01 · P-125 · `t/x.t` · why it is needed · for P-111 · land now — approved (user)' ],
+        [ 'request',   '- **R73** 2026-11-01 · P-125 · `t/x.t` · why it is needed · land now — approved (user)' ],
         [ 'request',   '- **R74** 2026-11-01 · P-125 · § Shared Decisions · why — pending' ],
         [ 'decision',  '- **D4** 2026-11-01 · § Shared Decisions · R70 · the reason' ],
         [ 'deviation', '- **DEV-2** 2026-11-16 · `lib/x.pm` · why it departs' ],
@@ -335,7 +335,7 @@ sub test_line_kinds_round_trip
     my $f = AAPP::Doc::Plan::finding_parse( $lines[3][1] );
     $self->eq_or_die( "$f->{n}|$f->{state}|$f->{path}", '3|declined: not now — later|lib/x.pm', 'a decline reason may hold " — "' );
     my $r = AAPP::Doc::Plan::request_parse( $lines[6][1] );
-    $self->eq_or_die( "$r->{owner}|$r->{land_now}|$r->{summary}", 'P-111|1|why it is needed', 'a request with owner and land now' );
+    $self->eq_or_die( "$r->{requester}|$r->{land_now}|$r->{summary}", 'P-125|1|why it is needed', 'a request with its requester and land now' );
     my @c = AAPP::Doc::Plan::commits_parse('`8e6e9dc1`, `ab71`');
     $self->eq_or_die( join( ' ', map {"$_->{sha}:$_->{quoted}"} @c ), '8e6e9dc1:1 ab71:1', 'commits' );
     $self->eq_or_die( AAPP::Doc::Plan::commits_render( map { $_->{sha} } @c ), '`8e6e9dc1`, `ab71`', 'commits render back unchanged' );
@@ -343,6 +343,43 @@ sub test_line_kinds_round_trip
     my $b = AAPP::Doc::Plan::base_parse('`8e6e9dc1` (feature/x)');
     $self->eq_or_die( "$b->{sha}|$b->{branch}", '8e6e9dc1|feature/x', 'base' );
     $self->eq_or_die( AAPP::Doc::Plan::base_render( $b->{sha}, $b->{branch} ), '`8e6e9dc1` (feature/x)', 'base renders back unchanged' );
+    return 1;
+}
+
+sub test_ledger_number_forms
+{
+    my ($self) = @_;
+    my $forms = sub {
+        my ( $series, @given ) = @_;
+        my $printed = '';
+        my @answers;
+        {
+            local *STDOUT;
+            local *STDERR;
+            open( STDOUT, '>', \$printed ) or die "cannot catch stdout: $!\n";
+            open( STDERR, '>>', \$printed ) or die "cannot catch stderr: $!\n";
+            @answers = map { join( ',', AAPP::Doc::Plan::ledger_number( $_, $series ) ) } @given;
+        }
+        $self->eq_or_die( $printed, '', "ledger_number prints nothing for series $series" );
+        return join( ' | ', @answers );
+    };
+    $self->eq_or_die( $forms->( 'R', qw(73 R73 r73 73..75 R3..r5 all) ), '73 | 73 | 73 | 73,74,75 | 3,4,5 | all', 'the forms of series R' );
+    $self->eq_or_die( $forms->( 'C', qw(1 C1 c1) ), '1 | 1 | 1', 'the forms of series C' );
+    $self->eq_or_die( $forms->( 'R', '0', '5..3', 'x1', 'C1', 'R-1', '', ' 7' ), ' |  |  |  |  |  | ', 'anything else names no request' );
+    $self->eq_or_die( $forms->( 'C', '1..2', 'all', 'R1' ), ' |  | ', 'series C takes no range, no all, no R' );
+    $self->eq_or_die( $forms->( 'X', '1' ), '', 'an unknown series names nothing' );
+    return 1;
+}
+
+sub test_request_line_has_no_owner_part
+{
+    my ($self) = @_;
+    my $line = '- **R5** 2026-11-01 · P-125 · `t/x.t` · keep it · for P-111 — pending';
+    my $r    = AAPP::Doc::Plan::request_parse($line);
+    $self->eq_or_die( $r->{summary}, 'keep it · for P-111', "'· for P-111' is part of the summary" );
+    $self->true_or_die( !exists $r->{owner}, 'the request has no owner key' );
+    $self->eq_or_die( AAPP::Doc::Plan::request_render($r), $line, 'it renders back as read' );
+    $self->eq_or_die( AAPP::Doc::Plan::request_render( { %{$r}, summary => 'keep it', owner => 'P-111' } ), '- **R5** 2026-11-01 · P-125 · `t/x.t` · keep it — pending', 'an owner given is never written' );
     return 1;
 }
 

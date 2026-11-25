@@ -422,8 +422,9 @@ sub test_status_shows_requests_waiting_for_approval
     my @lines = split( /\n/, $out );
     my ($g) = grep { $lines[$_] =~ /\Q$f->{group}\E: / } 0 .. $#lines;
     $self->true_or_die( defined $g, 'the group is listed', $out );
-    $self->match_or_die( $lines[ $g + 1 ] // '', qr/^ +1 request\(s\) wait for approval: aapp plan amend group \Q$f->{group}\E status$/, 'the waiting line under the group' );
+    $self->match_or_die( $lines[ $g + 1 ] // '', qr/^ +1 request\(s\) wait for approval: aapp amend status \Q$f->{group}\E$/, 'the waiting line under the group' );
     $self->true_or_die( index( flat($out), "amendment request(s) wait for approval in $f->{group}" ) >= 0, 'the next action names the group' );
+    $self->true_or_die( index( flat($out), "aapp amend approve $f->{group} <n>" ) >= 0, 'the next action names aapp amend approve', flat($out) );
     my $doc   = json_of( $self, 'A218', 'json' );
     my $group = json_plan( $doc, $f->{group} );
     $self->true_or_die( defined $group, "$f->{group} in the JSON" );

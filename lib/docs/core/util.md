@@ -53,4 +53,5 @@ Run: `aapp test util`
 - `t/core/util.t::test_snake_word_list_and_text` -> a list and a single text are matched regardless of case; the allowed spelling is returned; a word off the list is refused naming the allowed ones
 - `t/core/util.t::test_snake_word_refusals` -> a hyphen, a space, an empty value and a value over `$max_len` are refused
 - `t/core/util.t::test_allow_list_exact` -> a member of the list is accepted and returned as given; another case, a space, a part, an empty or no value are refused, naming the allowed values
+- `t/core/util.t::test_call_with_message` -> a helper's `[ ERROR ]` lines (with their indented follow-ups) become one message, even after the helper swapped stderr itself; its other lines become notices without their tags (stderr's before stdout's); nothing is printed; a silent helper gives its value, no message, no notices; a helper's die passes through (P-205 DEV-1)
 - `t/core/util.t::test_plan_number_bare` -> `128`, `P-128`, `P128`, `p128`, `P-0128` and `P128-slug.md` give 128; `#128`, `128x` and an empty value give none

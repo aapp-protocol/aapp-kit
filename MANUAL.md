@@ -60,7 +60,7 @@ Authoritative, exhaustive specifications, schemas, tables, and lookup dictionari
 * [13. Planning Health Engine](docs/reference/13-planning-health-engine.md): The ledger and plan integrity checks, what each refuses, and which verbs run them.
 * [14. Agent Skills & Slash Commands](docs/reference/14-agent-skills-and-slash-commands.md): The kit's skills, their slash commands and CLI actions, how they reach each agent, custom skills and context efficiency.
 * [15. Configuration Hierarchy](docs/reference/15-configuration-hierarchy.md): Where a setting comes from: Git configuration and the system and user `main.conf` policy files.
-* [16. Group Amendments](docs/reference/16-group-amendments.md): How a group member asks for a file or a correction outside its plan, approval, the amendment commit, and request states.
+* [16. Group Amendments](docs/reference/16-group-amendments.md): How a plan asks for a file or a correction outside its own plan (`aapp amend`, the ledger found from the plan named), approval, the amendment commit, request states, and requests returning to their plans at a group's `done`.
 * [17. Companion Development](docs/reference/17-companion-development.md): Working on several repositories at once: the three companion topologies, the write guard, status and push.
 * [18. Plan ID Allocation](docs/reference/18-plan-id-allocation.md): The Plan ID counter, the `aapp-planid` provider a team needs, its contract, and what happens when it fails.
 * [19. Platform Verification](docs/reference/19-platform-verification.md): Where the kit is tested, the known risks elsewhere, how to check it on your machine and how to report (always the last page).
@@ -128,7 +128,7 @@ External authorities (web consoles, orchestrators, daemons) communicate with AAP
 When refining design-locked sections of a group plan in development, `AAPP::Hooks::PreCommit` queries the governance handler for authorization tokens:
 - External authority signs off on amendment decision `R<n>` and issues a verification `token`.
 - Pre-commit hook invokes the governance handler with action `verify_amendment`, exempting authorized changes from the design lock without requiring `git commit --no-verify`.
-- Falls back to manual CLI approval (`aapp plan amend approve <n>`) when no handler is configured.
+- Falls back to manual CLI approval (`aapp amend approve <pid> <n>`) when no handler is configured.
 
 ---
 
