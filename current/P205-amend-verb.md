@@ -98,47 +98,47 @@ Order: step 2 of P-204, after P-156, beside P-213; before P-153 (it takes the le
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
-- [ ] `t/verb/amend.t::test_amend_refusals` -> moved from `t/verb/plan/amend.t`, new call forms: the refusals list gains this plan's refusals and loses `group P-1 status`
-- [ ] `t/verb/amend.t::test_amend_deviation_and_solo_requests` -> moved, new call forms: a lone plan's deviation and requests
-- [ ] `t/verb/amend.t::test_amend_group_requests_decisions_and_waits_for` -> moved: requests through the member id (`P-2`), not `group P-10`; approvals, decisions and waits as before
-- [ ] `t/verb/amend.t::test_amend_decision_stamps_its_section` -> moved, new call forms
-- [ ] `t/verb/amend.t::test_amend_withdraw_requests` -> moved, new call forms
-- [ ] `t/verb/amend.t::test_amend_request_refuses_second_open_request` -> moved, new call forms
-- [ ] `t/verb/amend.t::test_amend_request_refuses_out_of_bounds_file` -> moved, new call forms
-- [ ] `t/verb/amend.t::test_amend_unchanged_decision_names_withdraw` -> moved, new call forms
-- [ ] `t/verb/amend.t::test_amend_land_now_worktree_and_lease` -> moved, new call forms
-- [ ] `t/verb/amend.t::test_amend_is_its_own_verb` -> `aapp amend` runs; `aapp plan amend` is refused as an unknown word; `aapp help amend` is known
-- [ ] `t/verb/amend.t::test_member_and_group_id_name_one_ledger` -> a request through `P-2` lands in P-10's ledger; `status` answers the same through either id
-- [ ] `t/verb/amend.t::test_lone_plan_uses_own_amendments` -> a plan in no group writes its own `### Amendments`
-- [ ] `t/verb/amend.t::test_group_not_in_current_refused` -> a member whose group is not in `current/` is refused, the group named
-- [ ] `t/verb/amend.t::test_deviation_stays_in_own_amendments` -> a member's deviation goes to its own `### Amendments`, never the group ledger
-- [ ] `t/verb/amend.t::test_heading_refused_for_lone_plan` -> a heading request from a plan in no group is refused
-- [ ] `t/verb/amend.t::test_requester_is_the_plan_named` -> the request line names the pid as requester and carries no `· for`
-- [ ] `t/verb/amend.t::test_request_from_another_checkout_refused` -> a request outside the requester's own checkout is refused
-- [ ] `t/verb/amend.t::test_for_and_group_tokens_refused` -> `for P-<n>` and the `group` token are unknown words: exit 1, nothing written
-- [ ] `t/verb/amend.t::test_free_text_last` -> the reason before `file` is refused
-- [ ] `t/verb/amend.t::test_approve_by_member_or_group_id` -> approve through a member id and through the group id act on the same ledger
-- [ ] `t/verb/amend.t::test_status_any_plan_any_status` -> `status` answers for a plan in any status
-- [ ] `t/verb/amend.t::test_number_forms` -> `73`, `R73` and `r73` act on the same request
-- [ ] `t/verb/amend.t::test_land_now_branch_from_ledger_plan` -> `land-now` on a group ledger lands on its feature branch; on a lone plan, on its Base's parent
-- [ ] `t/verb/amend.t::test_subjects_and_event` -> subjects `amend(<action>): <ledger-id> …`; `post-amend` and the log event carry `plan_id`, `ledger`, `r_num`, `by`, `reason`, `file`, and no `scope`, `subaction`, `target_id`, `owner` or `why`
-- [ ] `t/verb/commit.t::test_amend_commit_for_itself` -> new call forms
-- [ ] `t/verb/commit.t::test_amend_commit_takes_its_file_once` -> new call forms
-- [ ] `t/verb/commit.t::test_amend_land_now_lands_through_its_mini_plan` -> new call forms
-- [ ] `t/verb/commit.t::test_amend_group_done_refuses_open_requests` -> new call forms
-- [ ] `t/verb/plan/done.t::test_done_closes_the_requests` -> new call forms
-- [ ] `t/verb/plan/done.t::test_done_records_own_amendment_in_the_squash` -> new call forms
-- [ ] `t/verb/plan/done.t::test_group_done_returns_requests` -> landed lines leave the group; refused, withdrawn and unused ones are appended to the requester's `### Amendments`; heading requests, decisions and `new member` lines stay
-- [ ] `t/verb/plan/done.t::test_return_finds_released_requester` -> a requester in `release/*/plans/` receives its lines
-- [ ] `t/verb/plan/done.t::test_return_rides_in_archive_commit` -> the returned lines are in the group's one archive commit
-- [ ] `t/verb/plan/done.t::test_archived_file_order` -> `archived_file` looks in `done/`, then `release/*/plans/`; an unknown id is undef
-- [ ] `t/verb/status.t::test_status_shows_requests_waiting_for_approval` -> the hints name `aapp amend status <id>` and `aapp amend approve <pid> <n>`
-- [ ] `t/core/doc_plan.t::test_line_kinds_round_trip` -> the request line round-trips without `· for P-111`
-- [ ] `t/core/doc_plan.t::test_ledger_number_forms` -> `73`, `R73`, `r73`, `73..75`, `all` for series `R`; `1`, `C1`, `c1` for `C`; anything else refused, nothing printed; a direct call on text, no repository
-- [ ] `t/core/doc_plan.t::test_request_line_has_no_owner_part` -> `· for P-111` in a line is read as part of the summary; the request has no owner key
-- [ ] `t/core/pre-commit.t::test_amendment_commit_names_r_number` -> `AAPP_AMENDMENT` holds `R<n>`; the changelog check reads the requester's entry
-- [ ] `t/core/hooks.t::test_post_amend_in_catalog` -> `post-amend` is in the lifecycle events catalog; a handler for it registers
-- [ ] `t/core/group_docs.t::test_changed_section_refuses` -> altered: the refusal also names `aapp amend decision <group-id>`, never `aapp plan amend group`
+- [x] `t/verb/amend.t::test_amend_refusals` -> moved from `t/verb/plan/amend.t`, new call forms: the refusals list gains this plan's refusals and loses `group P-1 status`
+- [x] `t/verb/amend.t::test_amend_deviation_and_solo_requests` -> moved, new call forms: a lone plan's deviation and requests
+- [x] `t/verb/amend.t::test_amend_group_requests_decisions_and_waits_for` -> moved: requests through the member id (`P-2`), not `group P-10`; approvals, decisions and waits as before
+- [x] `t/verb/amend.t::test_amend_decision_stamps_its_section` -> moved, new call forms
+- [x] `t/verb/amend.t::test_amend_withdraw_requests` -> moved, new call forms
+- [x] `t/verb/amend.t::test_amend_request_refuses_second_open_request` -> moved, new call forms
+- [x] `t/verb/amend.t::test_amend_request_refuses_out_of_bounds_file` -> moved, new call forms
+- [x] `t/verb/amend.t::test_amend_unchanged_decision_names_withdraw` -> moved, new call forms
+- [x] `t/verb/amend.t::test_amend_land_now_worktree_and_lease` -> moved, new call forms
+- [x] `t/verb/amend.t::test_amend_is_its_own_verb` -> `aapp amend` runs; `aapp plan amend` is refused as an unknown word; `aapp help amend` is known
+- [x] `t/verb/amend.t::test_member_and_group_id_name_one_ledger` -> a request through `P-2` lands in P-10's ledger; `status` answers the same through either id
+- [x] `t/verb/amend.t::test_lone_plan_uses_own_amendments` -> a plan in no group writes its own `### Amendments`
+- [x] `t/verb/amend.t::test_group_not_in_current_refused` -> a member whose group is not in `current/` is refused, the group named
+- [x] `t/verb/amend.t::test_deviation_stays_in_own_amendments` -> a member's deviation goes to its own `### Amendments`, never the group ledger
+- [x] `t/verb/amend.t::test_heading_refused_for_lone_plan` -> a heading request from a plan in no group is refused
+- [x] `t/verb/amend.t::test_requester_is_the_plan_named` -> the request line names the pid as requester and carries no `· for`
+- [x] `t/verb/amend.t::test_request_from_another_checkout_refused` -> a request outside the requester's own checkout is refused
+- [x] `t/verb/amend.t::test_for_and_group_tokens_refused` -> `for P-<n>` and the `group` token are unknown words: exit 1, nothing written
+- [x] `t/verb/amend.t::test_free_text_last` -> the reason before `file` is refused
+- [x] `t/verb/amend.t::test_approve_by_member_or_group_id` -> approve through a member id and through the group id act on the same ledger
+- [x] `t/verb/amend.t::test_status_any_plan_any_status` -> `status` answers for a plan in any status
+- [x] `t/verb/amend.t::test_number_forms` -> `73`, `R73` and `r73` act on the same request
+- [x] `t/verb/amend.t::test_land_now_branch_from_ledger_plan` -> `land-now` on a group ledger lands on its feature branch; on a lone plan, on its Base's parent
+- [x] `t/verb/amend.t::test_subjects_and_event` -> subjects `amend(<action>): <ledger-id> …`; `post-amend` and the log event carry `plan_id`, `ledger`, `r_num`, `by`, `reason`, `file`, and no `scope`, `subaction`, `target_id`, `owner` or `why`
+- [x] `t/verb/commit.t::test_amend_commit_for_itself` -> new call forms
+- [x] `t/verb/commit.t::test_amend_commit_takes_its_file_once` -> new call forms
+- [x] `t/verb/commit.t::test_amend_land_now_lands_through_its_mini_plan` -> new call forms
+- [x] `t/verb/commit.t::test_amend_group_done_refuses_open_requests` -> new call forms
+- [x] `t/verb/plan/done.t::test_done_closes_the_requests` -> new call forms
+- [x] `t/verb/plan/done.t::test_done_records_own_amendment_in_the_squash` -> new call forms
+- [x] `t/verb/plan/done.t::test_group_done_returns_requests` -> landed lines leave the group; refused, withdrawn and unused ones are appended to the requester's `### Amendments`; heading requests, decisions and `new member` lines stay
+- [x] `t/verb/plan/done.t::test_return_finds_released_requester` -> a requester in `release/*/plans/` receives its lines
+- [x] `t/verb/plan/done.t::test_return_rides_in_archive_commit` -> the returned lines are in the group's one archive commit
+- [x] `t/verb/plan/done.t::test_archived_file_order` -> `archived_file` looks in `done/`, then `release/*/plans/`; an unknown id is undef
+- [x] `t/verb/status.t::test_status_shows_requests_waiting_for_approval` -> the hints name `aapp amend status <id>` and `aapp amend approve <pid> <n>`
+- [x] `t/core/doc_plan.t::test_line_kinds_round_trip` -> the request line round-trips without `· for P-111`
+- [x] `t/core/doc_plan.t::test_ledger_number_forms` -> `73`, `R73`, `r73`, `73..75`, `all` for series `R`; `1`, `C1`, `c1` for `C`; anything else refused, nothing printed; a direct call on text, no repository
+- [x] `t/core/doc_plan.t::test_request_line_has_no_owner_part` -> `· for P-111` in a line is read as part of the summary; the request has no owner key
+- [x] `t/core/pre-commit.t::test_amendment_commit_names_r_number` -> `AAPP_AMENDMENT` holds `R<n>`; the changelog check reads the requester's entry
+- [x] `t/core/hooks.t::test_post_amend_in_catalog` -> `post-amend` is in the lifecycle events catalog; a handler for it registers
+- [x] `t/core/group_docs.t::test_changed_section_refuses` -> altered: the refusal also names `aapp amend decision <group-id>`, never `aapp plan amend group`
 
 Removed with their contract lines (a request has no owner but its requester): `t/verb/commit.t::test_amend_commit_for_another_plan_waits_for_done`, `t/verb/commit.t::test_amend_commit_for_an_archived_plan`. New call forms, no new test: `t/actions/E0.pm` (A218), `t/actions/E6.pm` (A106, A122; E6 drops `'for', $gid`).
 
@@ -146,32 +146,32 @@ Checked unchanged, on the actions whose calls change: `t/verb/status.t::test_sta
 
 ### Phase 1: The verb, one task per action
 Each action declares its spec, reads through `args_read` and returns its result (§2.1).
-- [ ] Task 1.1: The verb: move `lib/AAPP/Runner/Plan/Amend.pm` to `lib/AAPP/Runner/Amend.pm`, the ledger from `AAPP::State::ledger_file`, the §2.6 subjects, hook and event; remove `amend` from `AAPP::Runner::Plan`'s words; add the `amend` row to `lib/verbs.tsv`, tier `daily`, and its row to the CLI Reference table of `templates/seeds/AGENTS.md` (P-204 §2's exception; the rest of the seed stays P-220's); `post-amend` joins the events catalog in `lib/AAPP/Hook.pm`. Tests: `t/verb/amend.t::test_amend_is_its_own_verb`, `t/verb/amend.t::test_amend_refusals`, `t/verb/amend.t::test_for_and_group_tokens_refused`, `t/verb/amend.t::test_subjects_and_event`, `t/core/hooks.t::test_post_amend_in_catalog`. Checked unchanged: `t/core/verb_contracts.t::test_daily_verbs_in_agent_reference` (the seed names `aapp amend`).
-- [ ] Task 1.2: `amend request` (file and heading). Tests: `t/verb/amend.t::test_requester_is_the_plan_named`, `t/verb/amend.t::test_request_from_another_checkout_refused`, `t/verb/amend.t::test_free_text_last`, `t/verb/amend.t::test_heading_refused_for_lone_plan`, `t/verb/amend.t::test_member_and_group_id_name_one_ledger`, `t/verb/amend.t::test_lone_plan_uses_own_amendments`, `t/verb/amend.t::test_group_not_in_current_refused`, `t/verb/amend.t::test_amend_request_refuses_second_open_request`, `t/verb/amend.t::test_amend_request_refuses_out_of_bounds_file`.
-- [ ] Task 1.3: `amend approve`, with `land-now`; `AAPP::Doc::Plan::ledger_number` split out of `_numbered`, with `t/core/doc_plan.t::test_ledger_number_forms` (`73`, `R73`, `r73`, `73..75`, `all` for `R`; `1`, `C1`, `c1` for `C`; anything else refused, silent). Tests: `t/verb/amend.t::test_approve_by_member_or_group_id`, `t/verb/amend.t::test_number_forms`, `t/verb/amend.t::test_land_now_branch_from_ledger_plan`, `t/verb/amend.t::test_amend_land_now_worktree_and_lease`, `t/verb/amend.t::test_amend_group_requests_decisions_and_waits_for`.
-- [ ] Task 1.4: `amend refuse`. Tests: `t/verb/amend.t::test_amend_refusals` (its refusals), `t/verb/amend.t::test_amend_group_requests_decisions_and_waits_for` (a refused request).
-- [ ] Task 1.5: `amend withdraw`. Test: `t/verb/amend.t::test_amend_withdraw_requests`.
-- [ ] Task 1.6: `amend decision`; the drift refusals of `lib/AAPP/GroupDocs.pm` name `aapp amend decision <group-id>`. Tests: `t/verb/amend.t::test_amend_decision_stamps_its_section`, `t/verb/amend.t::test_amend_unchanged_decision_names_withdraw`, `t/core/group_docs.t::test_changed_section_refuses`.
-- [ ] Task 1.7: `amend deviation`. Tests: `t/verb/amend.t::test_amend_deviation_and_solo_requests`, `t/verb/amend.t::test_deviation_stays_in_own_amendments`.
-- [ ] Task 1.8: `amend status`, its JSON document. Test: `t/verb/amend.t::test_status_any_plan_any_status`.
-- [ ] Task 1.9: Owner = requester (§2.4) in `lib/AAPP/Doc/Plan.pm`, `lib/AAPP/Plan.pm` (`close_requests`, `freed_notice`'s hint), `lib/AAPP/Runner/Commit.pm` and `lib/AAPP/Hooks/PreCommit.pm` (`AAPP_AMENDMENT`). Tests: `t/core/doc_plan.t::test_line_kinds_round_trip`, `t/core/doc_plan.t::test_request_line_has_no_owner_part`, `t/core/pre-commit.t::test_amendment_commit_names_r_number`, `t/verb/commit.t::test_amend_commit_for_itself`, `t/verb/commit.t::test_amend_commit_takes_its_file_once`, `t/verb/commit.t::test_amend_land_now_lands_through_its_mini_plan`, `t/verb/commit.t::test_amend_group_done_refuses_open_requests`.
-- [ ] Task 1.10: `lib/AAPP/Runner/Status.pm` hints name `aapp amend status <id>` and `aapp amend approve <id> <n>`; the core member (step 4) moves `Status.pm` after it. Test: `t/verb/status.t::test_status_shows_requests_waiting_for_approval`.
+- [x] Task 1.1: The verb: move `lib/AAPP/Runner/Plan/Amend.pm` to `lib/AAPP/Runner/Amend.pm`, the ledger from `AAPP::State::ledger_file`, the §2.6 subjects, hook and event; remove `amend` from `AAPP::Runner::Plan`'s words; add the `amend` row to `lib/verbs.tsv`, tier `daily`, and its row to the CLI Reference table of `templates/seeds/AGENTS.md` (P-204 §2's exception; the rest of the seed stays P-220's); `post-amend` joins the events catalog in `lib/AAPP/Hook.pm`. Tests: `t/verb/amend.t::test_amend_is_its_own_verb`, `t/verb/amend.t::test_amend_refusals`, `t/verb/amend.t::test_for_and_group_tokens_refused`, `t/verb/amend.t::test_subjects_and_event`, `t/core/hooks.t::test_post_amend_in_catalog`. Checked unchanged: `t/core/verb_contracts.t::test_daily_verbs_in_agent_reference` (the seed names `aapp amend`).
+- [x] Task 1.2: `amend request` (file and heading). Tests: `t/verb/amend.t::test_requester_is_the_plan_named`, `t/verb/amend.t::test_request_from_another_checkout_refused`, `t/verb/amend.t::test_free_text_last`, `t/verb/amend.t::test_heading_refused_for_lone_plan`, `t/verb/amend.t::test_member_and_group_id_name_one_ledger`, `t/verb/amend.t::test_lone_plan_uses_own_amendments`, `t/verb/amend.t::test_group_not_in_current_refused`, `t/verb/amend.t::test_amend_request_refuses_second_open_request`, `t/verb/amend.t::test_amend_request_refuses_out_of_bounds_file`.
+- [x] Task 1.3: `amend approve`, with `land-now`; `AAPP::Doc::Plan::ledger_number` split out of `_numbered`, with `t/core/doc_plan.t::test_ledger_number_forms` (`73`, `R73`, `r73`, `73..75`, `all` for `R`; `1`, `C1`, `c1` for `C`; anything else refused, silent). Tests: `t/verb/amend.t::test_approve_by_member_or_group_id`, `t/verb/amend.t::test_number_forms`, `t/verb/amend.t::test_land_now_branch_from_ledger_plan`, `t/verb/amend.t::test_amend_land_now_worktree_and_lease`, `t/verb/amend.t::test_amend_group_requests_decisions_and_waits_for`.
+- [x] Task 1.4: `amend refuse`. Tests: `t/verb/amend.t::test_amend_refusals` (its refusals), `t/verb/amend.t::test_amend_group_requests_decisions_and_waits_for` (a refused request).
+- [x] Task 1.5: `amend withdraw`. Test: `t/verb/amend.t::test_amend_withdraw_requests`.
+- [x] Task 1.6: `amend decision`; the drift refusals of `lib/AAPP/GroupDocs.pm` name `aapp amend decision <group-id>`. Tests: `t/verb/amend.t::test_amend_decision_stamps_its_section`, `t/verb/amend.t::test_amend_unchanged_decision_names_withdraw`, `t/core/group_docs.t::test_changed_section_refuses`.
+- [x] Task 1.7: `amend deviation`. Tests: `t/verb/amend.t::test_amend_deviation_and_solo_requests`, `t/verb/amend.t::test_deviation_stays_in_own_amendments`.
+- [x] Task 1.8: `amend status`, its JSON document. Test: `t/verb/amend.t::test_status_any_plan_any_status`.
+- [x] Task 1.9: Owner = requester (§2.4) in `lib/AAPP/Doc/Plan.pm`, `lib/AAPP/Plan.pm` (`close_requests`, `freed_notice`'s hint), `lib/AAPP/Runner/Commit.pm` and `lib/AAPP/Hooks/PreCommit.pm` (`AAPP_AMENDMENT`). Tests: `t/core/doc_plan.t::test_line_kinds_round_trip`, `t/core/doc_plan.t::test_request_line_has_no_owner_part`, `t/core/pre-commit.t::test_amendment_commit_names_r_number`, `t/verb/commit.t::test_amend_commit_for_itself`, `t/verb/commit.t::test_amend_commit_takes_its_file_once`, `t/verb/commit.t::test_amend_land_now_lands_through_its_mini_plan`, `t/verb/commit.t::test_amend_group_done_refuses_open_requests`.
+- [x] Task 1.10: `lib/AAPP/Runner/Status.pm` hints name `aapp amend status <id>` and `aapp amend approve <id> <n>`; the core member (step 4) moves `Status.pm` after it. Test: `t/verb/status.t::test_status_shows_requests_waiting_for_approval`.
 
 ### Phase 2: Requests return to their plans
-- [ ] Task 2.1: `AAPP::Plan::archived_file($id)` (`done/`, then `release/*/plans/`), reused by the callers of `record_in_owner`. Test: `t/verb/plan/done.t::test_archived_file_order`.
-- [ ] Task 2.2: `AAPP::Runner::Amend::return_requests($group_file)` (§2.5), called by the group's `done` in `lib/AAPP/Runner/Plan/Done.pm` before the archive. Tests: `t/verb/plan/done.t::test_group_done_returns_requests`, `t/verb/plan/done.t::test_return_finds_released_requester`, `t/verb/plan/done.t::test_return_rides_in_archive_commit`, `t/verb/plan/done.t::test_done_closes_the_requests`, `t/verb/plan/done.t::test_done_records_own_amendment_in_the_squash`.
+- [x] Task 2.1: `AAPP::Plan::archived_file($id)` (`done/`, then `release/*/plans/`), reused by the callers of `record_in_owner`. Test: `t/verb/plan/done.t::test_archived_file_order`.
+- [x] Task 2.2: `AAPP::Runner::Amend::return_requests($group_file)` (§2.5), called by the group's `done` in `lib/AAPP/Runner/Plan/Done.pm` before the archive. Tests: `t/verb/plan/done.t::test_group_done_returns_requests`, `t/verb/plan/done.t::test_return_finds_released_requester`, `t/verb/plan/done.t::test_return_rides_in_archive_commit`, `t/verb/plan/done.t::test_done_closes_the_requests`, `t/verb/plan/done.t::test_done_records_own_amendment_in_the_squash`.
 - [ ] Task 2.3: Bring the group plans in `.plans/current/` to the new form (§2.8).
 
 ### Phase 3: Tests and contracts
-- [ ] Task 3.1: `t/verb/amend.t` from `t/verb/plan/amend.t` (deleted): both ledgers through one command, member id and group id naming one ledger, heading refused for a lone plan, no `for`, free text last, the subjects and the event payload.
-- [ ] Task 3.2: A group `done` returns its requests to archived members in `done/` and `release/*/plans/` and keeps heading requests (`t/verb/plan/done.t`); request lines without `for` (`t/core/doc_plan.t`); callers updated in `t/verb/commit.t`, `t/verb/status.t`, `t/actions/E0.pm`, `t/actions/E6.pm`.
-- [ ] Task 3.3: Contract `lib/docs/verbs/amend.md`; `lib/docs/verbs/plan.md` loses `amend`; `lib/docs/verbs/status.md` and `lib/docs/verbs/commit.md` follow, each form in the help notation; `CHEATSHEET.md` (with the `aapp commit` vs. `aapp plan commit` contrast), `templates/documents/group-template.md`; `templates/seeds/AGENTS.md` is the final member's (P-204 §2), which gets a clean-up task naming the amend commands, `land-now` and the commit contrast, as does `templates/skills/aapp-done/SKILL.md`; the always-allowed pages `MANUAL.md`, `docs/reference/16-group-amendments.md`, `docs/reference/09-event-telemetry.md`.
-- [ ] Task 3.4: `./aapp test strict quiet` passes.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 3.1: `t/verb/amend.t` from `t/verb/plan/amend.t` (deleted): both ledgers through one command, member id and group id naming one ledger, heading refused for a lone plan, no `for`, free text last, the subjects and the event payload.
+- [x] Task 3.2: A group `done` returns its requests to archived members in `done/` and `release/*/plans/` and keeps heading requests (`t/verb/plan/done.t`); request lines without `for` (`t/core/doc_plan.t`); callers updated in `t/verb/commit.t`, `t/verb/status.t`, `t/actions/E0.pm`, `t/actions/E6.pm`.
+- [x] Task 3.3: Contract `lib/docs/verbs/amend.md`; `lib/docs/verbs/plan.md` loses `amend`; `lib/docs/verbs/status.md` and `lib/docs/verbs/commit.md` follow, each form in the help notation; `CHEATSHEET.md` (with the `aapp commit` vs. `aapp plan commit` contrast), `templates/documents/group-template.md`; `templates/seeds/AGENTS.md` is the final member's (P-204 §2), which gets a clean-up task naming the amend commands, `land-now` and the commit contrast, as does `templates/skills/aapp-done/SKILL.md`; the always-allowed pages `MANUAL.md`, `docs/reference/16-group-amendments.md`, `docs/reference/09-event-telemetry.md`.
+- [x] Task 3.4: `./aapp test strict quiet` passes.
+- [x] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 
 ### Phase 4: User documentation
-- [ ] Task 4.1: The user pages this plan's change touches, in its own Target Files (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/08-output-json.md`, `docs/reference/09-event-telemetry.md`, `docs/reference/14-agent-skills-and-slash-commands.md`, `docs/reference/16-group-amendments.md`, `MANUAL.md`, `docs/recipes/workflows/refining-a-plan-to-freeze.md`, `docs/guides/01-troubleshooting.md`; each re-checked against the code at refine.
+- [x] Task 4.1: The user pages this plan's change touches, in its own Target Files (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/08-output-json.md`, `docs/reference/09-event-telemetry.md`, `docs/reference/14-agent-skills-and-slash-commands.md`, `docs/reference/16-group-amendments.md`, `MANUAL.md`, `docs/recipes/workflows/refining-a-plan-to-freeze.md`, `docs/guides/01-troubleshooting.md`; each re-checked against the code at refine.
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
