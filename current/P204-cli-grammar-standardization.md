@@ -290,6 +290,7 @@ A group plan (`# 🧩 Group Plan P-<n>:`, the one marker verbs read) is a planni
 - **R6** 2026-11-25 · P-213 · § 🧱 Core State, Config, Paths, Text & JSON (`lib/AAPP/`) · Util line names allow_list — pending
 - **R7** 2026-11-25 · P-213 · `lib/AAPP/Util.pm` · allow_list: exact membership of a kit or project list, for issue severity and type (pickup draft first) · for P-156 — pending
 - **R8** 2026-11-25 · P-213 · `lib/docs/core/util.md` · allow_list: exact membership of a kit or project list, for issue severity and type (pickup draft first) · for P-156 — pending
+- **R9** 2026-11-25 · P-213 · `t/core/util.t` · allow_list: exact membership of a kit or project list, for issue severity and type (pickup draft first) · for P-156 — pending
 
 ### Decisions
 
