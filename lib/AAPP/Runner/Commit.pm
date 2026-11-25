@@ -30,7 +30,7 @@ our %ADOPT_END = map { $_ => 1 } qw(agent vendor model note changelog);
 # The tokens that take the next argument as their value.
 our %VALUE_OF = ( agent => 'agent', vendor => 'vendor', model => 'model', note => 'note', changelog => 'changelog' );
 
-# Usage     : AAPP::Runner::Commit->run("<msg>" [amend | amendment <n> | adopt <sha>…] [agent <A> vendor <V> model <M>] [note "<text>"] [changelog "<text>"])
+# Usage     : AAPP::Runner::Commit->run("<msg>" [amend | amendment <n> | adopt <sha>… | record (<sha>… | none)] [agent <A> vendor <V> model <M>] [note "<text>"] [changelog "<text>"])
 # Purpose   : 'aapp commit': the plan-bound code commit. It commits the staged change with the
 #             attribution the mode asks for, writes the plan's CHANGELOG.md entry, and records the
 #             commit in the plan's '* **Commits:**' in a plans commit of the plan file alone.
@@ -38,7 +38,7 @@ our %VALUE_OF = ( agent => 'agent', vendor => 'vendor', model => 'model', note =
 sub run
 {
     my ( $class, @args ) = @_;
-    my %c = ( amend => 0, adopt => 0, msg => '', shas => [], agent => '', vendor => '', model => '', note => '', changelog => '', amendment => '' );
+    my %c = ( amend => 0, adopt => 0, record => 0, msg => '', shas => [], agent => '', vendor => '', model => '', note => '', changelog => '', amendment => '' );
     while (@args) {
         my $t = shift(@args);
         if ( $t eq 'amend' ) {
@@ -51,9 +51,12 @@ sub run
         } elsif ( $t eq 'adopt' ) {
             $c{adopt} = 1;
             push @{ $c{shas} }, shift(@args) while @args && !$ADOPT_END{ $args[0] };
+        } elsif ( $t eq 'record' ) {
+            $c{record} = 1;
+            push @{ $c{shas} }, shift(@args) while @args && !$ADOPT_END{ $args[0] };
         } elsif ( exists $VALUE_OF{$t} ) {
             $c{ $VALUE_OF{$t} } = shift(@args) // '';
-        } elsif ( $c{adopt} ) {
+        } elsif ( $c{adopt} || $c{record} ) {
             push @{ $c{shas} }, $t;
         } else {
             $c{msg} = $c{msg} eq '' ? $t : "$c{msg} $t";
@@ -76,10 +79,19 @@ sub run
         return RETURN_FAIL;
     }
     if ( $c{amendment} ne '' ) {
-        if ( $c{amend} || $c{adopt} || $c{changelog} ne '' ) {
-            return refuse(q{'amendment' takes a message and the attribution tokens only; not 'amend', 'adopt' or 'changelog'.});
+        if ( $c{amend} || $c{adopt} || $c{record} || $c{changelog} ne '' ) {
+            return refuse(q{'amendment' takes a message and the attribution tokens only; not 'amend', 'adopt', 'record' or 'changelog'.});
         }
         return amendment( \%c );
+    }
+    if ( $c{record} ) {
+        if ( $c{amend} || $c{adopt} || $c{changelog} ne '' || $c{msg} ne '' ) {
+            return refuse( q{'record' takes commit SHAs or 'none' only; not 'amend', 'adopt', 'changelog' or a message.}, 'Record Refusal' );
+        }
+        if ( identity( \%c ) != RETURN_OK ) {
+            return RETURN_FAIL;
+        }
+        return record( \%c );
     }
     if ( !$c{amend} && !$c{adopt} && AAPP::State::plan_commit_mode($pf) eq 'atomic' ) {
         my ($first) = AAPP::State::plan_commits($pf);
@@ -252,6 +264,47 @@ sub adopt
         return RETURN_ERROR;
     }
     observed( 'adopt', $c, '', '', 0 );
+    return RETURN_OK;
+}
+
+# Usage     : my $rc = record(\%c)
+# Purpose   : Replaces the plan's '* **Commits:**' with validated SHAs (or 'none') after a rewrite.
+# Returns   : RETURN_OK; RETURN_FAIL when refused; RETURN_ERROR when plans_commit fails.
+sub record
+{
+    my ($c) = @_;
+    my @args = @{ $c->{shas} };
+    if ( !@args ) {
+        return refuse( "Specify commit SHA(s) or 'none': aapp commit record (<sha>... | none).", 'Record Refusal' );
+    }
+    my @short;
+    if ( grep { $_ eq 'none' } @args ) {
+        if ( @args > 1 ) {
+            return refuse( "'none' cannot be combined with commit SHAs.", 'Record Refusal' );
+        }
+        AAPP::Plan::write_plan_commits( $c->{pf} );
+    } else {
+        my %seen;
+        foreach my $s (@args) {
+            if ( ( AAPP::Git::Refs::rev("$s^{commit}") )[0] != RETURN_OK ) {
+                return refuse( "Unknown or invalid commit object: '$s'.", 'Record Refusal' );
+            }
+            my ( undef, $refs ) = AAPP::Git::Refs::refs_containing( $s, [ 'refs/heads', 'refs/remotes' ] );
+            if ( !@{$refs} ) {
+                return refuse( "Commit '$s' is not contained in any branch or ref.", 'Record Refusal' );
+            }
+            my ( undef, $sh ) = AAPP::Git::Refs::short($s);
+            next if $seen{$sh}++;
+            push @short, $sh;
+        }
+        AAPP::Plan::write_plan_commits( $c->{pf}, @short );
+    }
+    my $what = @short ? scalar(@short) . ' commit(s)' : 'none';
+    if ( record_plan( $c, "plan(record): record $what for $c->{pid}" ) != RETURN_OK ) {
+        print STDERR "❌ [Plan Commit Failure] Failed to commit plan record in .plans worktree.\n";
+        return RETURN_ERROR;
+    }
+    observed( 'record', $c, '', '', 0 );
     return RETURN_OK;
 }
 

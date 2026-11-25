@@ -321,6 +321,49 @@ sub test_put_back_after_resolving_finishes
     return 1;
 }
 
+sub test_post_rewrite_refusal_names_commit_record
+{
+    my ($self) = @_;
+    in_repo(
+        $self,
+        sub {
+            my $p    = pair( $self, 'prref' );
+            my $old  = $self->commit_in( $p->{wt}, 'pr.txt', "1\n", 'orig' );
+            my ( undef, $old_s ) = AAPP::Git::Refs::short($old);
+            my $pf = '.plans/current/P1-prref.md';
+            AAPP::Tests::write_text( $pf, join( "\n",
+                '# 🗺️ Plan P-1: Prref',
+                '* **Plan ID:** P-1',
+                '* **Status:** ⚡ In Development',
+                "* **Commits:** `$old_s`",
+                '<!-- AAPP-PROTOCOL:START v0.9.0 -->',
+                '<!-- AAPP-PROTOCOL:END -->',
+                '## 6. Change Log',
+                '' ) );
+            $self->ok_cmd( 'git', '-C', '.plans', 'add', 'current/P1-prref.md' );
+            $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'seed P-1', '--no-verify' );
+            my $gdir = $self->ok_cmd( 'git', '-C', $p->{wt}, 'rev-parse', '--git-dir' )->{out} =~ s/\s+\z//r;
+            $gdir = "$p->{wt}/$gdir" unless File::Spec->file_name_is_absolute($gdir);
+            AAPP::Tests::write_text( "$gdir/aapp_active_plan", "P-1\n" );
+
+            AAPP::Tests::write_text( "$p->{wt}/pr.txt", "2\n" );
+            $self->ok_cmd( 'git', '-C', $p->{wt}, 'add', 'pr.txt' );
+            $self->ok_cmd( 'git', '-C', $p->{wt}, 'commit', '-q', '--amend', '--no-edit', '--no-verify' );
+            my $new = $self->ok_cmd( 'git', '-C', $p->{wt}, 'rev-parse', 'HEAD' )->{out} =~ s/\s+\z//r;
+            my ( undef, $new_s ) = AAPP::Git::Refs::short($new);
+
+            # Dirty plan -> post-rewrite refuses and prints aapp commit record <new_s>
+            AAPP::Tests::write_text( $pf, AAPP::Tests::read_text($pf) . "* dirty\n" );
+            my $kit = $self->{kit};
+            my $res = $self->run_cmd( 'sh', '-c', "cd '$p->{wt}' && printf '%s %s\\n' '$old' '$new' | perl -I'$kit/lib' -MAAPP::Hooks::PostRewrite -e 'exit AAPP::Hooks::PostRewrite->run(\"amend\")'", );
+            my $msg = $res->{out} . $res->{err};
+            $self->match_or_die( $msg, qr/aapp commit record \Q$new_s\E/, 'dirty refusal names aapp commit record' );
+            $self->true_or_die( index( $msg, "set '* **Commits:" ) < 0, 'does not tell user to edit Commits by hand', $msg );
+        }
+    );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

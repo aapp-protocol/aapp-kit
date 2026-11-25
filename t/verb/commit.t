@@ -768,4 +768,32 @@ sub test_amend_group_done_refuses_open_requests
     return 1;
 } ## end sub test_amend_group_done_refuses_open_requests
 
+sub test_record_replaces_commits
+{
+    my ($self) = @_;
+    my $pf = seed_plan( $self, 'P1-demo.md', 'P-1', commits => '`deadbeef` (main)' );
+    bind_plan( $self, 'P-1' );
+    File::Path::make_path('src');
+    my $s1 = $self->commit_in( '.', 'src/a.py', "a=1\n", 'first' );
+    my $s2 = $self->commit_in( '.', 'src/b.py', "b=1\n", 'second' );
+    my ( undef, $sh1 ) = AAPP::Git::Refs::short($s1);
+    my ( undef, $sh2 ) = AAPP::Git::Refs::short($s2);
+
+    $self->true_or_die( $self->verb_call( 'commit', 'record' )->{exit} != 0, 'record without args refuses' );
+    $self->true_or_die( $self->verb_call( 'commit', 'record', 'badbeef' )->{exit} != 0, 'record with unknown SHA refuses' );
+    $self->true_or_die( $self->verb_call( 'commit', 'record', 'none', $sh1 )->{exit} != 0, 'record none with SHA refuses' );
+
+    my $r = $self->verb_call( 'commit', 'record', $sh1, $sh2, $sh1 );
+    $self->eq_or_die( $r->{exit}, 0, 'record succeeds: ' . $r->{err} );
+    $self->true_or_die( index( $r->{out} . $r->{err}, 'Adopt Warning' ) < 0, 'record prints no adopt warning', $r->{out} . $r->{err} );
+    my @got = map { $_->{sha} } commits_of($pf);
+    $self->eq_or_die( join( ',', @got ), "$sh1,$sh2", 'record replaces stale SHA and deduplicates' );
+
+    my $rn = $self->verb_call( 'commit', 'record', 'none' );
+    $self->eq_or_die( $rn->{exit}, 0, 'record none succeeds: ' . $rn->{err} );
+    my @cleared = commits_of($pf);
+    $self->eq_or_die( scalar(@cleared), 0, 'record none clears recorded commits' );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;

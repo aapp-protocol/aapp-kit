@@ -138,13 +138,14 @@ sub run
     return 0 unless $changed;
 
     my $val = AAPP::Doc::Plan::commits_render(@shas);
+    my $rec = @shas ? join( ' ', @shas ) : 'none';
     my $rel = 'current/' . File::Basename::basename($plan_file);
     # The rebase is made and cannot be refused: a plan with uncommitted edits is left as it is, and the
     # record it could not make is said and logged, for a person or a log watcher to repair.
     my ( undef, $dirty ) = AAPP::Git::Index::has_changes( { dir => AAPP::State::plans_root(), untracked => 0, paths => [$rel] } );
     if ($dirty) {
         print STDERR "⚠️  [AAPP Post-Rewrite] ${bound} has uncommitted edits; its Commits were not rewritten after the $mode (now: $val).\n";
-        print STDERR "   Commit the edits with 'aapp plan commit $bound \"<what changed>\"', then record the commits again.\n";
+        print STDERR "   Commit the edits with 'aapp plan commit $bound \"<what changed>\"', then run 'aapp commit record $rec'.\n";
         AAPP::Logger::log_event( 'commits', 'record', { status => 'refused', reason => 'uncommitted', plan_id => $bound, plan_file => $rel, mode => $mode, commits => [@shas] } );
         return 0;
     }
@@ -160,7 +161,7 @@ sub run
         my $prc = AAPP::CommitEngine::plans_commit( "plan(record): ${bound} commits after $mode", $rel );
         if ( $prc != RETURN_OK ) {
             print STDERR "⚠️  [AAPP Post-Rewrite] Could not record ${bound}'s rewritten commits ($val).\n";
-            print STDERR "   Fix the record: set '* **Commits:** $val' in .plans/$rel and run 'aapp plan commit $bound \"record commits after $mode\"'.\n";
+            print STDERR "   Fix the record: run 'aapp commit record $rec'.\n";
             return 0;
         }
     }

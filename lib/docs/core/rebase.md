@@ -20,3 +20,4 @@ Run: `aapp test rebase`
 - `t/core/rebase.t::test_index_falls_back_to_plain_apply` -> a staged change the index cannot take on the rebased file comes back by a plain apply
 - `t/core/rebase.t::test_apply_conflict_keeps_markers_and_ref` -> a conflicting put-back keeps the markers on disk and the ref, and names the files, the ref and the finishing command
 - `t/core/rebase.t::test_put_back_after_resolving_finishes` -> put_back again refuses while markers remain; once resolved it keeps the resolution, leaves no file in conflict and drops the stash and both refs
+- `t/core/rebase.t::test_post_rewrite_refusal_names_commit_record` -> when `post-rewrite` cannot commit (dirty plan or `plans_commit` failure), its stderr names `aapp commit record` and does not tell the user to edit `* **Commits:**` by hand

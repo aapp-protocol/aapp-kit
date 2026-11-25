@@ -1,10 +1,11 @@
-# commit ["<msg>"] [amend] [adopt <sha>...] [amendment <n>] [agent <A> vendor <V> model <M>] [note "<text>"] [changelog "<text>"]
+# commit ["<msg>"] [amend] [adopt <sha>...] [record (<sha>... | none)] [amendment <n>] [agent <A> vendor <V> model <M>] [note "<text>"] [changelog "<text>"]
 
 ## Ingress
 - positional forms:
     - `"<message>"`: commits staged files in current worktree, attributes commit, and records `sha (branch)` in active plan
     - `amend ["<message>"]`: amends last commit (message kept when omitted), updates recorded SHA in active plan
     - `adopt <sha>...`: records existing commit(s) in active plan without code commit (repair path)
+    - `record (<sha>... | none)`: replaces the active plan's `* **Commits:**` with the given SHAs or `none` (post-rewrite repair path)
     - `"<message>" amendment <n>` (P-130): the one commit of approved request R<n> of the active plan's ledger (its group plan's `## 📋 Amendments Ledger`, or its own `### Amendments` when in no group), made by its requester (the active plan); the staged files are R<n>'s file (and `CHANGELOG.md` when the requester owns it); the commit carries `Amendment: R<n>`. `with done` (the default): it stays on the requester's branch and lands with its `done`. `land now` (set at approval): made in R<n>'s amendment mini plan (`.workspace/amend-P<ledger>-R<n>`, bound there), it lands at once on the parent
 - optional attribution tokens:
     - `agent <Agent>`: AI agent name override
@@ -105,3 +106,4 @@ Run: `aapp test verb commit`
 - `t/verb/commit.t::test_amend_land_now_lands_through_its_mini_plan` -> `approve <n> land now` opens `.workspace/amend-P<group>-R<n>`; a commit from the requester's worktree is refused; the commit in the mini plan lands on the feature branch (followed by a worktree holding it), the request `closed · landed`, the group plan gains both record lines, the mini plan's file and worktree go, and the requester is rebased onto the feature branch (P-130)
 - `t/verb/commit.t::test_amend_commit_for_an_archived_plan` -> for an archived member: the requester's `done` lands it, closes R3 and R5 with their hashes, and records each in its owner (the group plan, the archived plan in `done/` still `✅ Done`, the requester's own archive) (P-130)
 - `t/verb/commit.t::test_amend_group_done_refuses_open_requests` -> a member's `done` closes its pending request; a line left open by hand refuses the group's `done`, listed (P-130)
+- `t/verb/commit.t::test_record_replaces_commits` -> `aapp commit record <sha>...` replaces existing `* **Commits:**` (dropping stale SHAs) without printing `[Adopt Warning]`, `aapp commit record none` sets `none`, and unknown/unreachable SHAs or missing args refuse
