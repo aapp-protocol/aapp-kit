@@ -62,6 +62,9 @@ In the help notation of P-204 §2.
 ## 🔨 3. Implementation Steps & Execution Checklist
 Order: step 3 of P-204, beside P-153. The tests already in `t/verb/pickup.t` for each command (`lib/docs/verbs/pickup.md`) are listed at refine with `aapp tdd`; the new and changed tests are named here.
 
+### 🧪 Required Tests (Failure & Boundary Assertions)
+> Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
+
 ### Phase 1: The commands, one task each
 - [ ] Task 1.1: `pickup add`, with `file` and `stdin`. Test: `t/verb/pickup.t::test_add_file_keyword_texts_last` -> `file <path>` before title and description; three texts are refused; the subject is `pickup(add): …`.
 - [ ] Task 1.2: `pickup edit`. Test: `t/verb/pickup.t::test_edit_key_file_texts_last` -> `<key>`, then `file`, then title and description; the subject is `pickup(edit): …`.
@@ -103,6 +106,9 @@ Order: step 3 of P-204, beside P-153. The tests already in `t/verb/pickup.t` for
 - [ ] `CHEATSHEET.md` -> The forms.
 - [ ] `docs/reference/02-cli-commands-and-verbs.md` -> The pickup forms.
 - [ ] `docs/reference/08-output-json.md` -> The pickup documents.
+
+### 🧪 Required Test Files
+> Test files that must prove this plan's failure cases. Frozen with the blast radius.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Unchanged.
