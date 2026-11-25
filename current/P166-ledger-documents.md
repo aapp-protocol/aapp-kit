@@ -78,6 +78,8 @@ No changes.
 ### .agents/CODEMAP.md
 No changes.
 
+<!-- AAPP-GROUP-SPEC:END -->
+
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
