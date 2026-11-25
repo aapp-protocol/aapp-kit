@@ -84,6 +84,9 @@ Other rules:
 ## 🔨 3. Implementation Steps & Execution Checklist
 Order: step 2 of P-204, beside P-205; its `Status.pm` work after P-205's `done`. Each task moves one command to its spec, `args_read` and its result. The tests already in each command's test file (`lib/docs/verbs/status.md`, `help.md`, `test.md`, `lib/docs/core/release.md`, `lib/docs/core/install.md`) are listed at refine with `aapp tdd`; the new and changed tests are named here. `version_or_bump` is tested by a direct call on text (P-204 §2).
 
+### 🧪 Required Tests (Failure & Boundary Assertions)
+> Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
+
 ### Phase 1: The commands, one task each
 - [ ] Task 1.1: `aapp help`, the legend, the readable contract (#233). Tests:
   - `t/verb/help.t::test_catalog_starts_with_legend` -> `aapp help` prints the notation legend above the verbs
@@ -140,6 +143,9 @@ Order: step 2 of P-204, beside P-205; its `Status.pm` work after P-205's `done`.
 - [ ] `CHEATSHEET.md` -> The forms.
 - [ ] `docs/reference/02-cli-commands-and-verbs.md` -> The core forms.
 - [ ] `docs/reference/08-output-json.md` -> The core documents.
+
+### 🧪 Required Test Files
+> Test files that must prove this plan's failure cases. Frozen with the blast radius.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Unchanged.
