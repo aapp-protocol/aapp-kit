@@ -10,7 +10,7 @@
 * **Base:** `37e10df4` (feature/cli-grammar-standardization)
 * **Worktree:** .workspace/P205 (plan/P205-amend-verb)
 * **Group:** P-204
-* **Commits:** none
+* **Commits:** `da04520a`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
