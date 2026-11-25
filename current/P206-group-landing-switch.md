@@ -73,10 +73,14 @@ The readers that find a group by its branch stay on `Feature Branch`; a `parent`
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
+Task 1.1, the field:
 - [ ] `t/core/doc_group.t::test_landing_field_parses_and_renders` -> `* **Landing:** parent` reads back as a head field after `Feature Branch`; a round trip writes the same bytes
 - [ ] `t/core/doc_group.t::test_landing_field_missing_stays_missing` -> a group without the field round-trips unchanged; nothing inserts it
 - [ ] `t/core/doc_group.t::test_landing_unknown_value_refused` -> the group block check refuses a Landing value outside the allow-list, naming both values
 - [ ] `t/verb/group.t::test_draft_writes_landing_feature` -> `group draft` writes `* **Landing:** feature`
+- [ ] `t/core/doc_group.t::test_head_fields_in_definition_order` -> altered (P-153's): `Members`, `Feature Branch`, then `Landing`, the protocol block last
+
+Task 1.2, `aapp group landing`:
 - [ ] `t/verb/group.t::test_landing_sets_parent_and_commits` -> on a group Under Review the field becomes `parent` in one commit `group(landing): P-<n> parent` holding the group plan alone
 - [ ] `t/verb/group.t::test_landing_allowed_while_refining` -> a group 📝 Refining is accepted
 - [ ] `t/verb/group.t::test_landing_refused_from_frozen` -> Frozen and In Development: exit 1, plan unchanged, the message names going back to Refining
@@ -85,14 +89,13 @@ The readers that find a group by its branch stay on `Feature Branch`; a `parent`
 - [ ] `t/verb/group.t::test_landing_inserts_missing_field` -> a group without the field gets it after `Feature Branch`
 - [ ] `t/verb/group.t::test_landing_same_value_no_commit` -> the value already set: a notice, exit 0, no commit
 - [ ] `t/verb/group.t::test_landing_fires_noun_events` -> a `pre-group` veto writes nothing; `post-group` and the log event carry `landing`, the group and the value
+
+Task 2.2, the lifecycle under `parent`:
 - [ ] `t/verb/group.t::test_group_without_landing_starts_as_feature` -> a group without the field cuts `feature/<slug>` at start
 - [ ] `t/verb/group.t::test_parent_group_start_cuts_no_branch` -> Base records the parent; no `feature/<slug>` ref, `Feature Branch: none`, no worktree
 - [ ] `t/verb/group.t::test_parent_group_start_refuses_missing_parent` -> a missing parent branch is refused, as for `feature`
 - [ ] `t/verb/group.t::test_group_starts_beside_parent_group` -> with a `parent` group in development on the development branch, another group starts from it
-- [ ] `t/verb/group.t::test_info_shows_landing_branch` -> the board header names the landing mode and its branch: `feature/<slug>` or the parent
-- [ ] `t/verb/group.t::test_check_parent_group_has_no_branch_finding` -> `group check` reports no missing feature branch for a `parent` group
 - [ ] `t/verb/group.t::test_short_start_parent_group` -> `aapp start <gid>` on a `parent` group cuts no branch, as `group start` does
-- [ ] `t/verb/group.t::test_list_shows_landing` -> `group list` shows each group's landing mode
 - [ ] `t/verb/plan/start.t::test_parent_member_start_branches_from_parent` -> the member's worktree is cut from the parent's tip; its Base records the parent
 - [ ] `t/verb/plan/start.t::test_parent_member_start_refuses_unstarted_group` -> a member of an unstarted `parent` group is refused
 - [ ] `t/core/integrate.t::test_parent_member_integrates_into_parent` -> a member's `done` lands on the parent; the next member starts with it
@@ -102,6 +105,12 @@ The readers that find a group by its branch stay on `Feature Branch`; a `parent`
 - [ ] `t/core/integrate.t::test_parent_group_done_drift_commits_nothing` -> a drifted section is refused; the parent unchanged, the group not archived
 - [ ] `t/core/integrate.t::test_parent_group_done_dirty_primary_refused` -> the integration's preconditions apply: a dirty primary checkout is refused, the parent unchanged
 - [ ] `t/core/integrate.t::test_parent_group_done_returns_requests` -> P-205's return of requests runs before the archive, as for `feature`
+- [ ] `t/verb/plan/abort.t::test_abort_parent_group_drops_no_branch` -> no branch is deleted; members' landed commits stay on the parent
+
+Task 2.1, the landing branch and its readers:
+- [ ] `t/verb/group.t::test_info_shows_landing_branch` -> the board header names the landing mode and its branch: `feature/<slug>` or the parent
+- [ ] `t/verb/group.t::test_check_parent_group_has_no_branch_finding` -> `group check` reports no missing feature branch for a `parent` group
+- [ ] `t/verb/group.t::test_list_shows_landing` -> `group list` shows each group's landing mode
 - [ ] `t/verb/issue.t::test_fix_group_parent_cuts_from_parent` -> `fix <n> group <gid>` cuts `fix/<n>` from the parent; the mini plan's Group names the group
 - [ ] `t/verb/issue.t::test_fix_group_parent_close_lands_on_parent` -> `close` lands the fix on the parent, no feature-branch step
 - [ ] `t/verb/issue.t::test_fix_group_parent_refuses_not_in_development` -> a group not in development is refused; the message names no feature branch
@@ -111,18 +120,23 @@ The readers that find a group by its branch stay on `Feature Branch`; a `parent`
 - [ ] `t/verb/issue.t::test_close_merges_nothing_for_parent_group` -> a fix's `close` merges nothing for a `parent` group
 - [ ] `t/verb/issue.t::test_done_merges_nothing_for_parent_group` -> a plan's `done` merges nothing for a `parent` group
 - [ ] `t/verb/issue.t::test_parent_group_done_moves_no_issues` -> a `parent` group's `done` moves no issue branch
-- [ ] `t/verb/plan/abort.t::test_abort_parent_group_drops_no_branch` -> no branch is deleted; members' landed commits stay on the parent
 - [ ] `t/verb/status.t::test_status_group_shows_landing_branch` -> the group line names its feature branch or its parent
 - [ ] `t/core/output_json.t::test_json_group_landing` -> a group carries `landing`; `feature_branch` is `null` for a `parent` group
 - [ ] `t/verb/amend.t::test_land_now_parent_group_lands_on_parent` -> `land-now` on a `parent` group's ledger lands on the parent
 
 ### Phase 1: The field and the command
-- [ ] Task 1.1: The group template writes `* **Landing:** feature`; `AAPP::State::group_landing`. **Tests:** `doc_group.t` landing tests, `test_draft_writes_landing_feature`.
-- [ ] Task 1.2: `aapp group landing <gid> ( feature | parent )` (§2.2): the spec, `args_read` and the result; the status gate, the refusals, the write under lock, the commit, the no-change case. **Tests:** `t/verb/group.t::test_landing_sets_parent_and_commits`, `t/verb/group.t::test_landing_allowed_while_refining`, `t/verb/group.t::test_landing_refused_from_frozen`, `t/verb/group.t::test_landing_refuses_non_group`, `t/verb/group.t::test_landing_refuses_unknown_value`, `t/verb/group.t::test_landing_inserts_missing_field`, `t/verb/group.t::test_landing_same_value_no_commit`, `t/verb/group.t::test_landing_fires_noun_events`.
+- [ ] Task 1.1: The group template writes `* **Landing:** feature`; `AAPP::State::group_landing`. Tests: Required Tests, Task 1.1. Checked unchanged: `t/verb/group.t::test_draft_group_scaffolds_group_plan`, `t/verb/group.t::test_template_delimiter_and_commands`; the group fixtures written without the field (`t/verb/commit.t`'s amendment tests, `t/verb/amend.t`'s group) read as `feature`.
+- [ ] Task 1.2: `aapp group landing <gid> ( feature | parent )` (§2.2): the spec, `args_read` and the result; the status gate, the refusals, the write under lock, the commit, the no-change case. Tests: Required Tests, Task 1.2.
 
 ### Phase 2: The landing branch
-- [ ] Task 2.1: `AAPP::State::group_branch`; the readers that switch and the ones that stay (§2.3), status JSON `landing`. **Tests:** `issue.t`, `status.t`, `output_json.t`, `amend.t`, the `group.t` board, check and list tests.
-- [ ] Task 2.2: Group `start`, member `start`, group-caused fixes, group `done` and `abort` under `parent` (§2.4). **Tests:** `group.t` start tests, `start.t`, `integrate.t`, `abort.t`.
+- [ ] Task 2.1: `AAPP::State::group_branch`; the readers that switch and the ones that stay (§2.3), status JSON `landing`. Tests: Required Tests, Task 2.1. Checked unchanged, a `feature` group as before:
+  - `t/verb/issue.t::test_fix_group_opens_worktree_and_close_integrates`, `test_fix_hints_group_for_group_files`, `test_close_merges_group_parent_into_feature`, `test_done_merges_group_parent_into_feature`, `test_group_done_moves_issues_to_parent`
+  - `t/verb/amend.t::test_land_now_branch_from_ledger_plan`, `t/verb/amend.t::test_amend_land_now_worktree_and_lease`
+  - `t/verb/status.t::test_members_listed_under_group`; `t/core/output_json.t::test_group_nests_members`, `t/core/output_json.t::test_fields_match_reference` (the 08 page gains `landing` with the key)
+- [ ] Task 2.2: Group `start`, member `start`, group-caused fixes, group `done` and `abort` under `parent` (§2.4). Tests: Required Tests, Task 2.2. Checked unchanged, a `feature` group as before:
+  - `t/verb/group.t::test_group_start_cuts_feature_branch_from_parent`, `test_group_start_refuses_missing_branch`, `test_group_start_provisions_no_worktree`, `test_groups_do_not_nest`
+  - `t/verb/plan/start.t::test_member_start_branches_from_feature_branch`, `t/verb/plan/start.t::test_member_start_refuses_unstarted_group`
+  - the group tests of `t/core/integrate.t` (`test_member_integrates_into_feature_branch`, the `test_group_done_*` tests, `test_target_refused_for_group_and_member`) and of `t/verb/plan/abort.t` (`test_abort_group_removes_feature_branch` and the other A122 tests)
 
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: Contract lines for every new test; full suite (`aapp test strict quiet`).
@@ -206,6 +220,7 @@ The readers that find a group by its branch stay on `Feature Branch`; a `parent`
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-25:** Test inventory: Required Tests grouped by task; P-153's head-field order test altered for `Landing`; each task names the `feature` group tests it keeps green, the fixtures without the field reading `feature`.
 * **2026-11-24:** Aligned with P-204 §2: `group landing` built on P-156's reader and result, its form in the help notation, its tests named in its task; `land-now`; the subject rule from P-204 §2. `Plan/Abort` keeps its command here (only its internals change); P-214 moves it.
 * **2026-11-23:** The user documentation its change touches is this plan's own work: the pages join the Target Files, with a task (P-204 §2).
 * **2026-11-23:** After P-153's later decisions: the board, `group check` and `group list` show or respect the landing mode; `aapp start <gid>` on a `parent` group; four tests (42 in 9 files), `Group/Info.pm`, `Check.pm`, `List.pm` join the Target Files.
