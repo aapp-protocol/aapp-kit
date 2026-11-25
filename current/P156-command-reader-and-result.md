@@ -260,6 +260,9 @@ Task 4.3, #280:
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Runner/` -> No runner moves here; each member moves its own commands.
 
+### Amendments
+- **DEV-1** 2026-11-25 · `lib/AAPP/Tests.pm` · verb_call runs a command through AAPP::Runner::call_module (flags taken, a result rendered) so the members' moved commands render in tests as through aapp
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
