@@ -59,7 +59,7 @@ Each form returns `{ rc, message, data, notices }`: `data` holds the commit's ha
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-Order: step 7 of P-204, beside the setup and hooks member, after P-208 (the C mini plan's hint) and P-210 (the fix commit hints). A call that gives only a message (`commit "<msg>"`) keeps its form; a call with an option after its message changes.
+Order: step 7 of P-204, alone (it shares test files with P-218), after P-208 (the C mini plan's hint) and P-210 (the fix commit hints). A call that gives only a message (`commit "<msg>"`) keeps its form; a call with an option after its message changes.
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
