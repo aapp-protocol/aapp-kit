@@ -96,7 +96,7 @@ Every command returns `{ rc, message, data, notices }`:
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-Order: step 7 of P-204, beside the remote member, after P-153. The tests already in `t/verb/plan/*.t`, `t/verb/plan_restore.t` and `t/verb/review.t` for each command (`lib/docs/verbs/plan.md`, `review.md`) are listed at refine with `aapp tdd`, against the test files the members before it leave; the new and changed tests are named here.
+Order: step 4 of P-204, beside P-217, after P-153; P-206, P-208 and P-210 change files of its runners after it. The tests already in `t/verb/plan/*.t`, `t/verb/plan_restore.t` and `t/verb/review.t` for each command (`lib/docs/verbs/plan.md`, `review.md`) are listed at refine with `aapp tdd`, against the test files the members before it leave; the new and changed tests are named here.
 
 ### Phase 1: The `plan` commands, one task each
 - [ ] Task 1.1: `aapp plan [ <id> ]` (`lib/AAPP/Runner/Plan.pm`). Test: `t/verb/plan.t::test_plan_unknown_id_refused` -> an id that names no plan is refused, nothing printed but the refusal.
