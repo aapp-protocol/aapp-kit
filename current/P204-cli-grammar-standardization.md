@@ -1,5 +1,5 @@
 # 🧩 Group Plan P-204: CLI Grammar Standardization
-* **Created:** 2026-11-22 | **Last Refined:** 2026-11-24
+* **Created:** 2026-11-22 | **Last Refined:** 2026-11-25
 * **Plan ID:** P-204
 * **Changelog:** Changed: one command grammar, action before target and free text last; `aapp amend` for every plan's ledger; an `aapp group` noun
 * **Commit Mode:** microcommits
@@ -42,7 +42,7 @@ Merge criterion: every member archived and the pre-done gate green on the featur
 - **One pass over every command:** every runner under `lib/AAPP/Runner/` moves in this group; no member leaves a command for a later plan. Each member's §3 has one task per command, naming that command's tests.
 - **The first member to change a command moves its runner:** a runner moves to its spec, the reader and its result, whole, in the first member that changes its command: its arguments or its answer. A member that only edits a runner's internals, a hint or a message does not move it. A new runner is built on the reader from the start.
 - **A second path until the last member:** a command not yet moved still prints and returns a bare number, and the renderer accepts it, so the suite stays green on the feature branch. The final member removes that path and checks that no command returns a bare number. Develop keeps today's commands until the group merges.
-- **The final member (P-220) is the clean-up log:** it stays `📝 Refining` until its turn; any member adds a clean-up task to it with a §2 line saying what is removed and why. It owns the kit's shared texts (`templates/seeds/AGENTS.md`, the skills and seeds that name command forms) and a test that every form follows the help notation.
+- **The final member (P-220) is the clean-up log:** it stays `📝 Refining` until its turn; any member adds a clean-up task to it with a §2 line saying what is removed and why. It owns the kit's shared texts (`templates/seeds/AGENTS.md`, the skills and seeds that name command forms) and a test that every form follows the help notation. One exception: a member that adds a `daily` verb to `lib/verbs.tsv` adds that verb's row to the seed's CLI Reference table itself, since `t/core/verb_contracts.t::test_daily_verbs_in_agent_reference` checks every daily verb is there and the suite stays green at each step.
 - **Issues in the group's way:** #286, #282, #281 and #283 are fixed before the group starts. An issue in a member's files is closed by that member (`aapp plan closes add`).
 - **A kind switch, not a forward chain:** `aapp plan start`, `aapp plan freeze-start` and `aapp plan done` pass through one switch in `AAPP::Runner::Plan` (P-153): the id's form, the file, its kind (`plan`, `group`, `mini`, from the title or the file name), then the delegate of that kind, in process; a mini plan is refused, naming the command that lands it. No runner branches on kind. `aapp issue abort` ends an open fix, or withdraws the issue when none is open (P-210). Each resolution is one place.
 - **`aapp plan <word>` is canonical; the short forms are aliases:** `draft`, `tdd`, `freeze`, `start`, `freeze-start`, `done` and `active` are lines of `lib/aliases.tsv` forwarding to `plan <word>`, for the skills and daily use; a new plan word needs no top-level name. `plan-status` leaves.
@@ -287,6 +287,7 @@ A group plan (`# 🧩 Group Plan P-<n>:`, the one marker verbs read) is a planni
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-25:** §2: a member adding a `daily` verb adds its row to `templates/seeds/AGENTS.md`'s CLI Reference table (P-205 `amend`, P-153 `group`); the rest of the seed stays P-220's.
 * **2026-11-24:** §2: a trailing `help` prints that command's help at every layer.
 * **2026-11-24:** §2: a kind switch in front of `plan start`, `freeze-start` and `done` (P-153); `aapp plan <word>` canonical, the short forms aliases, `plan-status` leaves.
 * **2026-11-24:** §2: a bare noun prints its help; one name per command, conventional aliases in `lib/aliases.tsv`. The Codemap's hook, plugin and pause runners follow (`hooks` and `plugins` nouns).
