@@ -1,5 +1,5 @@
 # 🗺️ Plan P-153: Group Noun & Architecture Specification Projection
-* **Created:** 2026-11-11 | **Last Refined:** 2026-11-22
+* **Created:** 2026-11-11 | **Last Refined:** 2026-11-25
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-153
 * **Changelog:** Added: aapp group noun with pipeline board, ordering, check audit, chapter parser, and spec projection
@@ -323,7 +323,7 @@ Checked unchanged, on those actions: the tests of `t/verb/plan/status.t` (A002);
 
 ### Phase 2: The group noun, one task per word
 Each word is built on P-156 (§2.0): its spec, `args_read`, its result.
-- [ ] Task 2.1: `lib/AAPP/Runner/Group.pm`: the dispatcher, `pre-group` / `post-group` and `log_event('group', …)`; `pre-group` and `post-group` registered in `lib/AAPP/Hook.pm`; `group` in `lib/verbs.tsv`; the `aapp` entry routes `group`. Tests: `t/verb/group.t::test_noun_events_and_log`, `t/verb/group.t::test_commit_subjects`, `t/core/hooks.t::test_group_noun_events_in_catalog`.
+- [ ] Task 2.1: `lib/AAPP/Runner/Group.pm`: the dispatcher, `pre-group` / `post-group` and `log_event('group', …)`; `pre-group` and `post-group` registered in `lib/AAPP/Hook.pm`; `group` in `lib/verbs.tsv`, tier `daily`, and its row in the CLI Reference table of `templates/seeds/AGENTS.md` (P-204 §2's exception; the rest of the seed stays P-220's); the `aapp` entry routes `group`. Tests: `t/verb/group.t::test_noun_events_and_log`, `t/verb/group.t::test_commit_subjects`, `t/core/hooks.t::test_group_noun_events_in_catalog`. Checked unchanged: `t/core/verb_contracts.t::test_daily_verbs_in_agent_reference` (the seed names `aapp group`).
 - [ ] Task 2.2: `group info` (and the bare `group <gid>`). Tests: `t/verb/group.t::test_bare_group_runs_info`, `t/verb/group.t::test_info_board_order_and_tails`, `t/verb/group.t::test_info_status_by_name_not_glyph`, `t/verb/group.t::test_info_finds_done_and_released_members`, `t/verb/group.t::test_info_verbose_shows_descriptions`.
 - [ ] Task 2.3: `group next`. Tests: `t/verb/group.t::test_next_names_first_unstarted`, `t/verb/group.t::test_next_none_left`.
 - [ ] Task 2.4: `group check`. Tests: `t/verb/group.t::test_check_header_order_mismatch`, `t/verb/group.t::test_check_orphans`, `t/verb/group.t::test_check_dangling_leases`, `t/verb/group.t::test_check_pre_done_readiness`.
@@ -377,6 +377,7 @@ Each word is built on P-156 (§2.0): its spec, `args_read`, its result.
 - [ ] `NEW FILE` -> `lib/docs/verbs/group.md` -> Author comprehensive contract for the `group` noun.
 - [ ] `NEW FILE` -> `t/verb/group.t` -> Unit and integration tests for `aapp group` commands.
 - [ ] `lib/verbs.tsv` -> Register `group` verb and contract path.
+- [ ] `templates/seeds/AGENTS.md` -> The `aapp group` row of the CLI Reference table only.
 - [ ] `templates/documents/group-template.md` -> Add `<!-- AAPP-GROUP-SPEC:END -->` delimiter; its comment names the `aapp group` commands.
 - [ ] `aapp` -> Ensure primary CLI dispatcher routes `group` noun cleanly; the `short_form` calls (`aapp:85`, `known_topic` at `aapp:178`) go through `canonical_name`.
 - [ ] `lib/AAPP/Plan.pm` -> Use `AAPP::Doc::Group` in `group_start`, `group_done`, `members_of`, `set_member`; keep shared group primitives for `Group::*`; `join_*` helpers renamed `member_*`; `plan_restore` without a group.
@@ -470,6 +471,7 @@ Each word is built on P-156 (§2.0): its spec, `args_read`, its result.
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-25:** The `group` row is tier `daily`; its row in `templates/seeds/AGENTS.md`'s CLI Reference table is this plan's (P-204 §2), so `test_daily_verbs_in_agent_reference` stays green.
 * **2026-11-25:** Test inventory checked against the code: `test_join_pre_start_blocked_allowed` moves to `group add`; `test_strict_draft_reports_r_num` removed; `event_telemetry.t`'s refine payload altered; the two draft helpers (E0, E1) carry the new group forms for every action, E0 and E6 join the targets, the tests on those actions kept green; `t/verb/plan.t` and `t/core/event_telemetry.t` in the Required Test Files.
 * **2026-11-24:** §2.7: the kind switch in `AAPP::Runner::Plan` in front of `start`, `freeze-start` and `done` (id form, file, `plan_kind`, delegate; a mini plan refused naming its command); the group branches leave the `plan` runners; `done`'s shared steps one helper; the short forms become aliases, `plan-status` leaves. `State.pm` joins the Target Files for `plan_kind`.
 * **2026-11-24:** Aligned with P-204 §2: every group word built on P-156's reader and result, `json` the trailing flag, the help notation; one task per command with its tests; `plan draft` and `plan restore` move here (§2.9); the shared texts go to the final member; the Phase 5 block that sat inside §2.1's example moved to §3.
