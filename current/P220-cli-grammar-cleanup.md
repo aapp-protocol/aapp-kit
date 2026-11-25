@@ -1,5 +1,5 @@
 # 🗺️ Plan P-220: CLI Grammar Cleanup
-* **Created:** 2026-11-24 | **Last Refined:** 2026-11-24
+* **Created:** 2026-11-24 | **Last Refined:** 2026-11-25
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-220
 * **Changelog:** Changed: every command answers through the result renderer, the temporary second path removed; the seeds, skills and checklists name the new command forms; every help form follows the notation
@@ -55,13 +55,13 @@ The texts the members handed to this plan, each brought to the forms their plans
 At its turn this plan also searches every file under `templates/` for each old form the members' Fallback Inventories list (`hook-hash`, `hook-test`, `hook-run`, `hook-status`, `plugin-status`, `plan-status`, `plan amend`, `plan join`, `plan leave`, `land now`, `why "`, the leading `commit` message, `issue fix <n> abort`, the bare `pause <reason>`); a hit outside the list above joins it, with a §2.4 line. The installed copies under `.agents/` follow the templates through the kit's template sync (`aapp init`); this plan never edits `.agents/` itself.
 
 ### 2.3 The notation, checked
-A test reads every verb contract's first line (`lib/docs/verbs/*.md`) and every form in `docs/reference/02-cli-commands-and-verbs.md`, and fails on:
+A test in `t/core/verb_contracts.t`, the file that checks the contracts, reads every verb contract's first line (`lib/docs/verbs/*.md`) and every form in `docs/reference/02-cli-commands-and-verbs.md`, and fails on:
 - unbalanced `[ ]` or `( )`;
 - a bracket without a space inside (`[x]`, `( a|b )`);
 - `…` anywhere in a form;
 - `...` not right after a `]`.
 
-The same one-line legend stands in `aapp help` (P-217) and `CHEATSHEET.md` (P-156); the test checks they are equal.
+The same one-line legend stands in `aapp help` (P-217) and `CHEATSHEET.md` (P-156); P-217's `t/verb/help.t::test_catalog_starts_with_legend` checks they are equal.
 
 ### 2.4 The clean-up log
 *Each task a member adds to §3 gets a line here: what is removed, why, and the member that found it.*
@@ -80,23 +80,34 @@ Order: step 9 of P-204, alone and last; the group's `done` follows.
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
 
+**Provisional (2026-11-25):** written before any member landed. Redo this inventory at this plan's turn, before freeze (§5): the members' clean-up tasks (Phase 4) bring their own tests, and the test files the members leave may differ from today's.
+
+Task 1.1, the second path:
+- [ ] `t/core/runner.t::test_bare_number_refused` -> a command returning a bare number is refused naming it, exit 1
+- [ ] `t/core/runner.t::test_bare_number_passes_through` -> removed with the second path (P-156's)
+
+Task 2.4, the skills:
+- [ ] `t/core/install.t::test_skill_frontmatter` -> altered: `aapp-fix` names `aapp issue abort <num>` in place of `aapp issue fix <num> abort` (P-210)
+
+Task 2.6, the old forms:
+- [ ] `t/core/template_sync.t::test_templates_name_no_removed_form` -> no file under `templates/` names a form from the members' Fallback Inventories
+
+Task 3.1, the notation:
+- [ ] `t/core/verb_contracts.t::test_forms_follow_notation` -> every contract's first line and every 02 form: balanced brackets, a space inside each, no `…`, `...` only after `]`; a direct read of the files, no repository
+
 ### Phase 1: The second path
-- [ ] Task 1.1: The renderer accepts only a result hash (§2.1); P-156's Fallback Inventory entry closed. Tests:
-  - `t/core/runner.t::test_bare_number_refused` -> a command returning a bare number is refused naming it, exit 1
-  - `t/core/runner.t::test_bare_number_passes_through` -> removed with the second path
+- [ ] Task 1.1: The renderer accepts only a result hash (§2.1); P-156's Fallback Inventory entry closed. Tests: Required Tests, Task 1.1. Checked unchanged: every other test of `t/core/runner.t`; the full suite (a runner left behind fails its own tests).
 
 ### Phase 2: The shared texts
-- [ ] Task 2.1: `templates/seeds/AGENTS.md` (§2.2).
+- [ ] Task 2.1: `templates/seeds/AGENTS.md` (§2.2). Tests: checked unchanged: `t/core/verb_contracts.t::test_daily_verbs_in_agent_reference` and its other `templates/seeds/AGENTS.md` tests; `t/core/template_sync.t::test_agents_sync_keeps_project_rules`.
 - [ ] Task 2.2: `templates/seeds/issues.md` and `templates/seeds/plans_road_map.md`.
 - [ ] Task 2.3: `templates/checklists/execution-invariants.md`.
-- [ ] Task 2.4: The skills: `aapp-fix`, `aapp-digest`, `aapp-plan`, `aapp-start`, `aapp-done`, `aapp-pause`, `aapp-review`.
+- [ ] Task 2.4: The skills: `aapp-fix`, `aapp-digest`, `aapp-plan`, `aapp-start`, `aapp-done`, `aapp-pause`, `aapp-review`. Tests: Required Tests, Task 2.4. Checked unchanged: `t/core/install.t::test_skills_drive_the_verbs`, `test_skills_installed_and_bridged`; `t/core/template_sync.t::test_start_skill_text`.
 - [ ] Task 2.5: `templates/skills/aapp-hooks/registry.tsv`.
-- [ ] Task 2.6: The search for old forms under `templates/` (§2.2); each hit outside the list joins it with a §2.4 line. Test: `t/core/template_sync.t::test_templates_name_no_removed_form` -> no file under `templates/` names a form from the members' Fallback Inventories.
+- [ ] Task 2.6: The search for old forms under `templates/` (§2.2); each hit outside the list joins it with a §2.4 line. Tests: Required Tests, Task 2.6.
 
 ### Phase 3: The notation
-- [ ] Task 3.1: The notation check (§2.3). Tests:
-  - `t/core/doc_links.t::test_forms_follow_notation` -> every contract's first line and every 02 form: balanced brackets, a space inside each, no `…`, `...` only after `]`; a direct read of the files, no repository
-  - `t/core/doc_links.t::test_legend_same_everywhere` -> the legend in `aapp help` and in `CHEATSHEET.md` is the same line
+- [ ] Task 3.1: The notation check (§2.3). Tests: Required Tests, Task 3.1. Checked unchanged: `t/verb/help.t::test_catalog_starts_with_legend` (P-217, the legend).
 
 ### Phase 4: The clean-up log
 *Tasks added by the members land here, each with its §2.4 line.*
@@ -130,11 +141,16 @@ Order: step 9 of P-204, alone and last; the group's `done` follows.
 - [ ] `templates/skills/aapp-hooks/registry.tsv` -> Its comment.
 - [ ] `t/core/template_sync.t` -> No removed form under `templates/`.
 - [ ] `lib/docs/core/template_sync.md` -> Its contract line.
-- [ ] `t/core/doc_links.t` -> The notation check, the legend.
-- [ ] `lib/docs/core/doc_links.md` -> Its contract lines.
+- [ ] `t/core/verb_contracts.t` -> The notation check.
+- [ ] `lib/docs/core/verb_contracts.md` -> Its contract line.
+- [ ] `t/core/install.t` -> `aapp-fix`'s abort form.
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
+- `t/core/runner.t`
+- `t/core/install.t`
+- `t/core/template_sync.t`
+- `t/core/verb_contracts.t`
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `.agents/` -> The installed copies follow the templates through `aapp init`.
@@ -143,9 +159,11 @@ Order: step 9 of P-204, alone and last; the group's `done` follows.
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*(None — design is fully specified; the clean-up log grows until this plan's turn)*
+*(Design fully specified; the clean-up log grows until this plan's turn)*
+* [ ] Redo the test inventory at this plan's turn, after every other member has landed: the §3 Required Tests and the §4 test files, against the clean-up tasks and the test files the members leave.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-25:** Provisional test inventory in §3 Required Tests by task, the tests kept green named per task; the notation test moves to `t/core/verb_contracts.t`, the legend check stays P-217's in `t/verb/help.t`; `t/core/install.t` joins for `aapp-fix`'s abort form; §5 holds the redo before freeze.
 * **2026-11-24:** Drafted as group P-204's final member: the second path leaves; the shared texts the members handed over (seeds, skills, checklists, the hooks registry template), with a search for old forms; the notation check and the legend; the clean-up log, kept 📝 Refining until its turn.
