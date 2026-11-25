@@ -31,7 +31,7 @@
 - Add `{{GOVERNANCE_GUIDANCE}}` inside the header callout, filled by `AAPP::Runner::Review::Draft`.
 
 ### 2.2 `lib/AAPP/Runner/Review/Draft.pm`
-- Call `AAPP::Governance::governance_mode()` (which fails closed on invalid values, returning `undef` / `RETURN_FAIL` after printing an `[ ERROR ]` line).
+- Call `AAPP::Governance::governance_mode()`, which returns `hitl`, `lax`, `strict`, or `autonomous` (falling back to `hitl` when unset or invalid, matching the rest of the kit).
 - Render `GOVERNANCE_GUIDANCE` by mode:
   - **`hitl` / `lax`:** Settle in chat with the user first; never edit the plan until explicitly instructed to carry §4 decisions into it. Record any user direction, reasoning, or context from chat here so other agents in separate chats don't lack it. Once settled and carried into the plan, stop unless instructed.
   - **`strict`:** Same turn-yield, chat-context sharing, and explicit carry-over gate (user or authorized `aapp.governanceHandler` orchestrator).
@@ -53,11 +53,11 @@
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
-- [ ] `t/verb/review.t::test_draft_governance_guidance` -> `aapp review draft` renders `hitl` chat-settle/context-sharing/stop guidance by default, `autonomous` headless guidance under `aapp.governance = autonomous`, `strict` guidance under `strict`, and refuses invalid `aapp.governance` without writing an RFC
+- [ ] `t/verb/review.t::test_draft_governance_guidance` -> `aapp review draft` renders `hitl` chat-settle/context-sharing/stop guidance by default (and when `aapp.governance` is invalid), `autonomous` headless guidance under `aapp.governance = autonomous`, and `strict` guidance under `strict`
 
 ### Phase 1: Template, Draft Runner, and Skill
 - [ ] Task 1.1: Add `{{GOVERNANCE_GUIDANCE}}` and the plan-as-source-of-truth line to `templates/documents/rfc-template.md`.
-- [ ] Task 1.2: Read `AAPP::Governance::governance_mode()` in `lib/AAPP/Runner/Review/Draft.pm` and populate `GOVERNANCE_GUIDANCE` (failing closed on invalid config).
+- [ ] Task 1.2: Read `AAPP::Governance::governance_mode()` in `lib/AAPP/Runner/Review/Draft.pm` and populate `GOVERNANCE_GUIDANCE` (falling back to `hitl` when unset or invalid).
 - [ ] Task 1.3: Add the RFC header-block hint to `templates/skills/aapp-review/SKILL.md`.
 
 ### Phase 2: Documentation & Tests
