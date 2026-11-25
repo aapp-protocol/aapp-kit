@@ -14,65 +14,83 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+The kit has a full `aapp review` CLI (`draft`, `flag`, `fix`, `check`) and `/aapp-review` skill, but no dedicated user-facing reference page or cookbook recipe explaining how design reviews (RFCs) and implementation reviews work end-to-end.
+
+**Goal:** Add `docs/reference/21-review-process.md` as the authoritative reference for both review phases, add `docs/recipes/workflows/plan-and-code-review.md` (indexed in `COOKBOOK.md`) capturing the practical multi-agent RFC and implementation-review patterns learned from earlier RFCs (`p39`, `p103`, `p180`), and link them from `MANUAL.md` and `docs/reference/02-cli-commands-and-verbs.md`. *(Start after `P-223` lands so `MANUAL.md` and `21-review-process.md` link cleanly to `20-lifecycle-governance.md`.)*
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 Reference page (`docs/reference/21-review-process.md`, `NEW FILE`)
+Follow the standard `docs/reference/` front-matter and `## 🧭 Continuous Navigation` contract (`t/core/doc_links.t`):
+1. **Two Review Phases by Plan Status:**
+   - **Design Review** (`🟣 Under Review` / `📝 Refining` or topic/pickup slug): `aapp review draft <id | slug>`.
+   - **Implementation Review** (`⚡ In Development`): `aapp review flag`, `aapp review fix`, `aapp review check`.
+   - Refused statuses (`🔷 Frozen`, `🟥 BLOCKED`, `✅ Done`).
+2. **Design Review (RFCs):**
+   - Storage under `.plans/pickup/scratch/review/` (local, ignored by Git, removed automatically on `done` or `abort` unless `keep-review`).
+   - §1–§5 structure: Scope & Question, Current State (code-checked facts), Findings Log (signed, append-only blocks), User Decisions (§4, user/orchestrator only; counter-arguments go in §3), Carried Into Plans (§5).
+   - Mode-aware guidance from `aapp.governance` (linking to `20-lifecycle-governance.md`).
+3. **Implementation Review (`flag` → `fix` → `check`):**
+   - `aapp review flag <id> "<what, where, why>" [file <path>]` appends `F<n>` to `## Implementation Review` (`§7`, or `## Implementation Review` beside a custom `## 7.`). Outside-target files are marked for amendment; reviewer never opens amendment requests.
+   - `aapp review fix <id> F<n> "<task>"` / `fix done <id> F<n>` / `fix decline <id> F<n> "<reason>"` from the plan's owning checkout/worktree, with `§8 Review Fixes`.
+   - `aapp review check <id>` exit codes (`0` when no §7 or all resolved/ticked, `1` otherwise) and wiring into `pre-done` gates.
+4. **Events & Telemetry:** `review.draft`, `review.flag`, `review.fix` (`aapp.logFile`).
+
+### 2.2 Cookbook recipe (`docs/recipes/workflows/plan-and-code-review.md`, `NEW FILE`)
+Follow the `docs/recipes/workflows/` front-matter and `## 🧭 Continuous Navigation` format:
+- **Design review across multiple agents/chats:** one shared local RFC (`aapp review draft`), signed append-only §3 blocks, verifying every claim against the code ("agreement is not evidence", `p180` inventory), recording user chat context in the RFC (`p103`), challenging directions/§4 decisions in §3 before settling, and carrying settled §4 decisions into the plan before `aapp freeze`.
+- **Implementation review handoff:** reviewer flags (`aapp review flag`), implementer fixes in its own worktree (`aapp review fix`) and handles any outside-target amendments, and `aapp review check` gates `aapp done`.
+
+### 2.3 Indexes & cross-links
+- **`MANUAL.md`:** Add `21. Review Process` under `### 📚 Reference Manuals`.
+- **`COOKBOOK.md`:** Add `Plan and Code Review` under `### 🟣 Track 3: Advanced Lifecycle Workflows`.
+- **`docs/reference/02-cli-commands-and-verbs.md`:** Add a reference link under `### aapp review` to `21-review-process.md`.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break`
 - **Fallback Inventory**: `None (Clean Break)`
-  *If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden.*
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### 🧪 Required Tests (Failure & Boundary Assertions)
+- [ ] `t/core/doc_links.t` -> `21-review-process.md` and `plan-and-code-review.md` carry valid front matter, `## 🧭 Continuous Navigation`, zero `file:///` or home paths, and all relative links resolve
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 1: Author Reference and Cookbook
+- [ ] Task 1.1: Create `docs/reference/21-review-process.md` covering Design Review (RFCs) and Implementation Review (`flag`, `fix`, `check`, events).
+- [ ] Task 1.2: Create `docs/recipes/workflows/plan-and-code-review.md` covering multi-agent RFC review and implementation-review handoff.
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 2: Index & Verify
+- [ ] Task 2.1: Link `21-review-process.md` in `MANUAL.md` and `docs/reference/02-cli-commands-and-verbs.md`, and link `plan-and-code-review.md` in `COOKBOOK.md`.
+- [ ] Task 2.2: Run `./aapp test file doc_links` and `./aapp test strict quiet`.
+- [ ] Task 2.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
-> **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
->
-> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `NEW FILE` -> `docs/reference/21-review-process.md` -> Dedicated reference for design review (RFCs) and implementation review (`flag`, `fix`, `check`).
+- [ ] `NEW FILE` -> `docs/recipes/workflows/plan-and-code-review.md` -> Cookbook recipe for multi-agent RFC review and implementation-review handoff.
+- [ ] `MANUAL.md` -> Index `21-review-process.md` under Reference.
+- [ ] `COOKBOOK.md` -> Index `plan-and-code-review.md` under Track 3.
+- [ ] `docs/reference/02-cli-commands-and-verbs.md` -> Link `### aapp review` to `21-review-process.md`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/Review.pm` -> Review CLI behavior is unchanged.
+- [ ] `templates/documents/rfc-template.md` -> Owned by `P-223`.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
-*Tracks how the plan evolved across sessions.*
-* **2026-11-25:** Plan initialized from `pickup.md`.
-* **2026-11-25:** Refined blast radius and locked module boundaries.
+* **2026-11-25:** Plan initialized.
+* **2026-11-25:** Refined §1–§4: added `docs/reference/21-review-process.md`, `docs/recipes/workflows/plan-and-code-review.md`, and index links in `MANUAL.md`, `COOKBOOK.md`, and `02-cli-commands-and-verbs.md`.
 
