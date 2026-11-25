@@ -65,19 +65,19 @@ Add a shared helper `AAPP::Plan::pre_done_data(%args)` used by `Done::archive`, 
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
-- [ ] `t/core/hooks.t::test_pre_done_payload_carries_type_and_files` -> `pre-done` payload carries `type` (`plan`, `group`) and `files`, and `test-gate.sh.sample` uses `files` for `DOCS_PATHS`
-- [ ] `t/verb/issue.t::test_close_runs_pre_done_after_rebase` -> `aapp issue close` fires `pre-done` with `type: "fix"` and `files` after rebase; a veto leaves the issue open and parent branch untouched
-- [ ] `t/verb/commit.t::test_land_now_runs_pre_done_gate` -> `land now` amendment commit fires `pre-done` with `type: "amendment"` and `files`; a veto leaves the commit in the mini-plan worktree
+- [x] `t/core/hooks.t::test_pre_done_payload_carries_type_and_files` -> `pre-done` payload carries `type` (`plan`, `group`) and `files`, and `test-gate.sh.sample` uses `files` for `DOCS_PATHS`
+- [x] `t/verb/issue.t::test_close_runs_pre_done_after_rebase` -> `aapp issue close` fires `pre-done` with `type: "fix"` and `files` after rebase; a veto leaves the issue open and parent branch untouched
+- [x] `t/verb/commit.t::test_land_now_runs_pre_done_gate` -> `land now` amendment commit fires `pre-done` with `type: "amendment"` and `files`; a veto leaves the commit in the mini-plan worktree
 
 ### Phase 1: Payload helper and `MiniPlan` gate
-- [ ] Task 1.1: Add `pre_done_data` in `lib/AAPP/Plan.pm` and wire `type` and `files` in `lib/AAPP/Runner/Plan/Done.pm`.
-- [ ] Task 1.2: Dispatch `pre-done` after `rebase_onto` in `lib/AAPP/MiniPlan.pm`, passing `type` (`fix` / `amendment`) from `lib/AAPP/Issue.pm` and `lib/AAPP/Runner/Commit.pm`.
+- [x] Task 1.1: Add `pre_done_data` in `lib/AAPP/Plan.pm` and wire `type` and `files` in `lib/AAPP/Runner/Plan/Done.pm`.
+- [x] Task 1.2: Dispatch `pre-done` after `rebase_onto` in `lib/AAPP/MiniPlan.pm`, passing `type` (`fix` / `amendment`) from `lib/AAPP/Issue.pm` and `lib/AAPP/Runner/Commit.pm`.
 
 ### Phase 2: Samples, docs, and tests
-- [ ] Task 2.1: Update `examples/hooks/test-gate.sh.sample`, `docs/recipes/workflows/plan-and-code-review.md`, and `docs/reference/04-plugin-and-hook-engine.md`.
-- [ ] Task 2.2: Add the three required tests in `t/core/hooks.t`, `t/verb/issue.t`, and `t/verb/commit.t` and register them in `lib/docs/core/hooks.md`, `lib/docs/verbs/issue.md`, and `lib/docs/verbs/commit.md`.
-- [ ] Task 2.3: Run `./aapp test file hooks issue commit` and `./aapp test strict quiet`.
-- [ ] Task 2.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 2.1: Update `examples/hooks/test-gate.sh.sample`, `docs/recipes/workflows/plan-and-code-review.md`, and `docs/reference/04-plugin-and-hook-engine.md`.
+- [x] Task 2.2: Add the three required tests in `t/core/hooks.t`, `t/verb/issue.t`, and `t/verb/commit.t` and register them in `lib/docs/core/hooks.md`, `lib/docs/verbs/issue.md`, and `lib/docs/verbs/commit.md`.
+- [x] Task 2.3: Run `./aapp test file hooks issue commit` and `./aapp test strict quiet`.
+- [x] Task 2.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -114,4 +114,5 @@ Add a shared helper `AAPP::Plan::pre_done_data(%args)` used by `Done::archive`, 
 * **2026-11-25:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-25:** Plan initialized from `#286`.
 * **2026-11-25:** Refined §1–§4: added `pre-done` on mini-plan landings after rebase and `type` + `files` in `pre-done` payloads, plus sample/recipe/reference updates.
+* **2026-11-25:** Implemented §3 tasks; `./aapp test strict quiet` passed (79/79 files, 1154/1154 tests).
 
