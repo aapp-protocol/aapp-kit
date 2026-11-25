@@ -62,7 +62,7 @@ Other rules:
 - `short` and `plans` are tokens; `json` is the trailing flag, and the dead check (`Status.pm:38`) leaves.
 - Its result is the briefing's records: `data` holds the document of `docs/reference/08-output-json.md`, unchanged (`t/core/output_json.t`).
 - #214: the plan board and the Overview's Roadmap follow `plans_road_map.md` for members nested under their group too; the Roadmap names the first three plans of the queue, not of the file.
-- `Status.pm` is changed in step 2 by P-205 first (its hints); this plan starts its `Status.pm` work after P-205's `done` and rebases onto it.
+- `Status.pm` is changed by P-205 (step 2, its hints) and P-153 (step 3, a frozen group's next action) before this plan, which moves it to the result.
 
 ### 2.4 `aapp test`, the declared stream
 - The run declares its stream (P-156 §2.3): each module's TAP results print as the module ends, and to stderr under `json`.
@@ -83,7 +83,7 @@ Other rules:
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-Order: step 2 of P-204, beside P-205; its `Status.pm` work after P-205's `done`. Each task moves one command to its spec, `args_read` and its result. `version_or_bump` is tested by a direct call on text (P-204 §2).
+Order: step 4 of P-204, beside P-214, after P-205 and P-153 (both change `Status.pm`); before P-208 (the `status` result) and P-210 (`Help.pm`). Each task moves one command to its spec, `args_read` and its result. `version_or_bump` is tested by a direct call on text (P-204 §2).
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
