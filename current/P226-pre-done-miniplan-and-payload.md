@@ -14,65 +14,86 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+`aapp plan done` dispatches `pre-done` before landing, which is where projects wire their test gate (`examples/hooks/test-gate.sh.sample`) and review gate. However, mini-plan landings — `aapp issue close <num>` (`Issue::land_fix`) and `land now` amendment commits (`Commit::land_now`), both via `AAPP::MiniPlan::land` — never fire `pre-done`, so the project's test gate is bypassed. Furthermore, the `pre-done` payload carries neither a `type` (`plan`, `group`, `fix`, `amendment`) nor the changed `files` list.
+
+**Goal:** Dispatch `pre-done` in `AAPP::MiniPlan::_land_locked` after rebase and before squash/fast-forward, and enrich every `pre-done` payload (`Done.pm` and `MiniPlan.pm`) with `type` (`plan`, `group`, `fix`, `amendment`) and `files` (list of changed file paths). Update `test-gate.sh.sample`, the `review-gate.sh` recipe example, and `04-plugin-and-hook-engine.md` to use them.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 Unified `pre-done` payload (`lib/AAPP/Plan.pm`, `lib/AAPP/Runner/Plan/Done.pm`, `lib/AAPP/MiniPlan.pm`)
+Add a shared helper `AAPP::Plan::pre_done_data(%args)` used by `Done::archive`, `Done::standalone` (on `auto_rebased`), and `MiniPlan::_land_locked`:
+- Fields: `plan_id`, `plan_file`, `type` (`plan` | `group` | `fix` | `amendment`), `commit_hash`, `commits` (JSON array), `worktree`, and `files` (JSON array of repo-relative changed file paths).
+- Computing `files`:
+  - In `MiniPlan::_land_locked`: `AAPP::Git::Index::diff_paths($ref, $br)` after `rebase_onto`.
+  - In `Done.pm`: `diff_paths` against the integration target (or union of changed paths across `@{$d->{commits}}` when there is no target branch), deduplicated and sorted.
+
+### 2.2 `pre-done` in `MiniPlan::_land_locked` (`lib/AAPP/MiniPlan.pm`)
+- After `AAPP::Rebase::rebase_onto($wt, $ref, ...)` succeeds and before `squash(...)`:
+  - Compute `@files` (`diff_paths($ref, $br)`), tip short SHA (`HEAD` in `$wt`), and `type` (`fix` for issue fixes, `amendment` for `land now` amendments, passed via `$m`).
+  - Call `AAPP::Plan::hook('pre-done', $data)`.
+  - If non-`RETURN_OK`, print `[ ERROR ]` naming `pre-done` veto and return `(RETURN_FAIL)` (leaving the rebased branch in `$m->{wt_rel}`, the parent branch untouched, and `integrate/$fb` released by `land`).
+
+### 2.3 Hook samples & documentation
+- **`examples/hooks/test-gate.sh.sample`:** When `DOCS_PATHS` is set, read `files` from the `pre-done` payload first (falling back to `commits` when `files` is empty/absent).
+- **`docs/recipes/workflows/plan-and-code-review.md`:** Update `review-gate.sh` to read `type` from `pre-done` and skip `aapp review check` when `type` is `fix` or `amendment`.
+- **`docs/reference/04-plugin-and-hook-engine.md`:** Document `type` (`plan`, `group`, `fix`, `amendment`), `files`, and mini-plan landing triggers under `pre-done`.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break`
 - **Fallback Inventory**: `None (Clean Break)`
-  *If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden.*
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### 🧪 Required Tests (Failure & Boundary Assertions)
+- [ ] `t/core/hooks.t::test_pre_done_payload_carries_type_and_files` -> `pre-done` payload carries `type` (`plan`, `group`) and `files`, and `test-gate.sh.sample` uses `files` for `DOCS_PATHS`
+- [ ] `t/verb/issue.t::test_close_runs_pre_done_after_rebase` -> `aapp issue close` fires `pre-done` with `type: "fix"` and `files` after rebase; a veto leaves the issue open and parent branch untouched
+- [ ] `t/verb/commit.t::test_land_now_runs_pre_done_gate` -> `land now` amendment commit fires `pre-done` with `type: "amendment"` and `files`; a veto leaves the commit in the mini-plan worktree
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 1: Payload helper and `MiniPlan` gate
+- [ ] Task 1.1: Add `pre_done_data` in `lib/AAPP/Plan.pm` and wire `type` and `files` in `lib/AAPP/Runner/Plan/Done.pm`.
+- [ ] Task 1.2: Dispatch `pre-done` after `rebase_onto` in `lib/AAPP/MiniPlan.pm`, passing `type` (`fix` / `amendment`) from `lib/AAPP/Issue.pm` and `lib/AAPP/Runner/Commit.pm`.
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 2: Samples, docs, and tests
+- [ ] Task 2.1: Update `examples/hooks/test-gate.sh.sample`, `docs/recipes/workflows/plan-and-code-review.md`, and `docs/reference/04-plugin-and-hook-engine.md`.
+- [ ] Task 2.2: Add the three required tests in `t/core/hooks.t`, `t/verb/issue.t`, and `t/verb/commit.t` and register them in `lib/docs/core/hooks.md`, `lib/docs/verbs/issue.md`, and `lib/docs/verbs/commit.md`.
+- [ ] Task 2.3: Run `./aapp test file hooks issue commit` and `./aapp test strict quiet`.
+- [ ] Task 2.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
-> **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
->
-> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/Plan.pm` -> Add `pre_done_data` helper for `pre-done` payloads (`type`, `files`).
+- [ ] `lib/AAPP/Runner/Plan/Done.pm` -> Pass `type` (`plan`/`group`) and `files` via `pre_done_data`.
+- [ ] `lib/AAPP/MiniPlan.pm` -> Dispatch `pre-done` after `rebase_onto` in `_land_locked` with `type` and `files`.
+- [ ] `lib/AAPP/Issue.pm` -> Pass `type => 'fix'` metadata to `MiniPlan::land`.
+- [ ] `lib/AAPP/Runner/Commit.pm` -> Pass `type => 'amendment'` metadata to `MiniPlan::land`.
+- [ ] `examples/hooks/test-gate.sh.sample` -> Read `files` from `pre-done` payload for `DOCS_PATHS`.
+- [ ] `docs/recipes/workflows/plan-and-code-review.md` -> Skip `aapp review check` for `fix`/`amendment` in `review-gate.sh`.
+- [ ] `docs/reference/04-plugin-and-hook-engine.md` -> Document `type`, `files`, and mini-plan `pre-done` triggers.
+- [ ] `lib/docs/core/hooks.md` -> Document `test_pre_done_payload_carries_type_and_files`.
+- [ ] `lib/docs/verbs/issue.md` -> Document `test_close_runs_pre_done_after_rebase`.
+- [ ] `lib/docs/verbs/commit.md` -> Document `test_land_now_runs_pre_done_gate`.
+- [ ] `t/core/hooks.t` -> Add `test_pre_done_payload_carries_type_and_files`.
+- [ ] `t/verb/issue.t` -> Add `test_close_runs_pre_done_after_rebase`.
+- [ ] `t/verb/commit.t` -> Add `test_land_now_runs_pre_done_gate`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/HookDispatcher.pm` -> Envelope format is unchanged.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
-*Tracks how the plan evolved across sessions.*
-* **2026-11-25:** Plan initialized from `pickup.md`.
-* **2026-11-25:** Refined blast radius and locked module boundaries.
+* **2026-11-25:** Plan initialized from `#286`.
+* **2026-11-25:** Refined §1–§4: added `pre-done` on mini-plan landings after rebase and `type` + `files` in `pre-done` payloads, plus sample/recipe/reference updates.
 
