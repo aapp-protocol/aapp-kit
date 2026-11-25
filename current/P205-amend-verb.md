@@ -236,6 +236,9 @@ Each action declares its spec, reads through `args_read` and returns its result 
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Grants of approved requests read the ledger as today.
 - [ ] `lib/AAPP/MiniPlan.pm` -> The amendment mini plan stays as it is.
 
+### Amendments
+- **DEV-1** 2026-11-25 · Shared helpers that print their own refusal run through one AAPP::Util wrapper that turns their [ ERROR ] text into the result's message; P-220 removes it once helpers return their message
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
