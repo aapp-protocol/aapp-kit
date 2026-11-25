@@ -157,6 +157,7 @@ Task 1.7, `pickup commit`:
 ### Amendments
 - **DEV-1** 2026-11-25 · `lib/AAPP/Runner/Pickup/List.pm` · pickup list keeps its substring search as the keyword [ search <text> [ search <text> ]... ] (optional-plus); free words are refused by the allow-list
 - **DEV-2** 2026-11-25 · `lib/AAPP/Runner/Pickup/Draft.pm` · draft … issue <sev> <type> checks both by AAPP::Util::allow_list (exact, no case folding; group R5–R9): severity against ISSUE_SEVERITIES, type against aapp.issueTypes in the list's own letters, not uppercased
+- **DEV-3** 2026-11-25 · `docs/reference/08-output-json.md` · the pickup documents in 08-output-json.md and their fixture go to P-220 (Task 4.2): the test file is declared by other members, so P-213 cannot request it
 
 ---
 
