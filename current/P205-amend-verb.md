@@ -78,7 +78,7 @@ Every group plan in `.plans/current/` is brought to the new form once: its reque
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-Order: step 2 of P-204, after P-156, beside the core member; before P-153 (it takes the ledger words P-153 drops; both change group `done`). `ARCHITECTURE.md` and `.agents/CODEMAP.md` changes are written in P-204's `## Architecture & Codemap`.
+Order: step 2 of P-204, after P-156, beside P-213; before P-153 (it takes the ledger words P-153 drops; both change group `done`). `ARCHITECTURE.md` and `.agents/CODEMAP.md` changes are written in P-204's `## Architecture & Codemap`.
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
@@ -139,7 +139,7 @@ Each action declares its spec, reads through `args_read` and returns its result 
 - [ ] Task 1.7: `amend deviation`. Tests: `t/verb/amend.t::test_amend_deviation_and_solo_requests`, `t/verb/amend.t::test_deviation_stays_in_own_amendments`.
 - [ ] Task 1.8: `amend status`, its JSON document. Test: `t/verb/amend.t::test_status_any_plan_any_status`.
 - [ ] Task 1.9: Owner = requester (§2.4) in `lib/AAPP/Doc/Plan.pm`, `lib/AAPP/Plan.pm` (`close_requests`, `freed_notice`'s hint), `lib/AAPP/Runner/Commit.pm` and `lib/AAPP/Hooks/PreCommit.pm` (`AAPP_AMENDMENT`). Tests: `t/core/doc_plan.t::test_line_kinds_round_trip`, `t/core/doc_plan.t::test_request_line_has_no_owner_part`, `t/core/pre-commit.t::test_amendment_commit_names_r_number`, `t/verb/commit.t::test_amend_commit_for_itself`, `t/verb/commit.t::test_amend_commit_takes_its_file_once`, `t/verb/commit.t::test_amend_land_now_lands_through_its_mini_plan`, `t/verb/commit.t::test_amend_group_done_refuses_open_requests`.
-- [ ] Task 1.10: `lib/AAPP/Runner/Status.pm` hints name `aapp amend status <id>` and `aapp amend approve <id> <n>`; this lane owns `Status.pm` in step 2, the core member waits for it. Test: `t/verb/status.t::test_status_shows_requests_waiting_for_approval`.
+- [ ] Task 1.10: `lib/AAPP/Runner/Status.pm` hints name `aapp amend status <id>` and `aapp amend approve <id> <n>`; the core member (step 4) moves `Status.pm` after it. Test: `t/verb/status.t::test_status_shows_requests_waiting_for_approval`.
 
 ### Phase 2: Requests return to their plans
 - [ ] Task 2.1: `AAPP::Plan::archived_file($id)` (`done/`, then `release/*/plans/`), reused by the callers of `record_in_owner`. Test: `t/verb/plan/done.t::test_archived_file_order`.
