@@ -270,8 +270,20 @@ sub archive
     my $pid   = $d->{pid};
     my $ig    = $d->{ig};
     my $plans = AAPP::State::plans_root();
-    my $data  = AAPP::Plan::hook_data( plan_id => AAPP::JSON::json_str($pid), plan_file => AAPP::JSON::json_str($pf), commit_hash => AAPP::JSON::json_str( $d->{sha} ),
-        commits => AAPP::Plan::hook_list( @{ $d->{commits} } ), worktree => AAPP::JSON::json_str( $d->{wt} // '' ) );
+    my $files;
+    if ( $ig->{do} && defined $ig->{target_br} && defined $ig->{plan_br} ) {
+        ( undef, $files ) = AAPP::Git::Index::diff_paths( $ig->{target_br}, $ig->{plan_br} );
+    }
+    my $data = AAPP::Plan::pre_done_data(
+        plan_id     => $pid,
+        plan_file   => $pf,
+        type        => ( $d->{group} ? 'group' : 'plan' ),
+        commit_hash => $d->{sha},
+        commits     => $d->{commits},
+        worktree    => $d->{wt} // '',
+        files       => $files,
+        dir         => ( defined $d->{wt} && -d $d->{wt} ? $d->{wt} : undef ),
+    );
     if ( AAPP::Plan::hook( 'pre-done', $data ) != RETURN_OK ) {
         AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] pre-done hook vetoed archiving of plan '$pid'." );
         return RETURN_FAIL;
@@ -482,8 +494,17 @@ sub standalone
         return RETURN_FAIL;
     }
     if ( $ig->{auto_rebased} ) {
-        my $data = AAPP::Plan::hook_data( plan_id => AAPP::JSON::json_str($pid), plan_file => AAPP::JSON::json_str($pf),
-            commit_hash => AAPP::JSON::json_str( ( AAPP::Git::Refs::short( $ig->{plan_br}, { len => 7 } ) )[1] ), commits => '[]', worktree => AAPP::JSON::json_str( $ig->{wt} ) );
+        my ( undef, $tip )   = AAPP::Git::Refs::short( $ig->{plan_br}, { len => 7 } );
+        my ( undef, $files ) = defined $ig->{target_br} ? AAPP::Git::Index::diff_paths( $ig->{target_br}, $ig->{plan_br} ) : ( RETURN_OK, [] );
+        my $data = AAPP::Plan::pre_done_data(
+            plan_id     => $pid,
+            plan_file   => $pf,
+            type        => ( AAPP::State::is_group_plan($pf) ? 'group' : 'plan' ),
+            commit_hash => $tip // '',
+            commits     => [],
+            worktree    => $ig->{wt} // '',
+            files       => $files,
+        );
         if ( AAPP::Plan::hook( 'pre-done', $data ) != RETURN_OK ) {
             AAPP::Logger::print_msg( 'ERROR', '[Integrate] pre-done hook vetoed integration after rebase.' );
             return AAPP::Plan::ig_release( $ig, RETURN_FAIL );

@@ -107,3 +107,4 @@ Run: `aapp test verb commit`
 - `t/verb/commit.t::test_amend_commit_for_an_archived_plan` -> for an archived member: the requester's `done` lands it, closes R3 and R5 with their hashes, and records each in its owner (the group plan, the archived plan in `done/` still `✅ Done`, the requester's own archive) (P-130)
 - `t/verb/commit.t::test_amend_group_done_refuses_open_requests` -> a member's `done` closes its pending request; a line left open by hand refuses the group's `done`, listed (P-130)
 - `t/verb/commit.t::test_record_replaces_commits` -> `aapp commit record <sha>...` replaces existing `* **Commits:**` (dropping stale SHAs) without printing `[Adopt Warning]`, `aapp commit record none` sets `none`, and unknown/unreachable SHAs or missing args refuse
+- `t/verb/commit.t::test_land_now_runs_pre_done_gate` -> `land now` amendment commit fires `pre-done` with `type: "amendment"` and `files`; a veto leaves the commit in the mini-plan worktree

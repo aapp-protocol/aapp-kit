@@ -2037,6 +2037,36 @@ sub hook_list
     return '[' . join( ', ', map { AAPP::JSON::json_str($_) } @texts ) . ']';
 }
 
+# Usage     : my $data = pre_done_data(plan_id => $id, plan_file => $pf, type => $type,
+#                 commit_hash => $sha, commits => \@shas, worktree => $wt, files => \@files, dir => $dir)
+# Purpose   : Builds the pre-done hook payload with type ('plan'|'group'|'fix'|'amendment') and
+#             changed files (derived from commits when files is empty).
+# Returns   : JSON object string.
+sub pre_done_data
+{
+    my (%o) = @_;
+    my @files = @{ $o{files} // [] };
+    if ( !@files && @{ $o{commits} // [] } ) {
+        my %seen;
+        foreach my $sha ( @{ $o{commits} } ) {
+            my ( $rc, $out ) = AAPP::Git::run_git( { dir => $o{dir} }, 'diff-tree', '--root', '--no-commit-id', '--name-only', '-r', '-z', $sha );
+            if ( $rc == 0 ) {
+                $seen{$_} = 1 for AAPP::Git::Index::nul_list($out);
+            }
+        }
+        @files = sort keys %seen;
+    }
+    return hook_data(
+        plan_id     => AAPP::JSON::json_str( $o{plan_id} // '' ),
+        plan_file   => AAPP::JSON::json_str( $o{plan_file} // '' ),
+        type        => AAPP::JSON::json_str( $o{type} // 'plan' ),
+        commit_hash => AAPP::JSON::json_str( $o{commit_hash} // '' ),
+        commits     => hook_list( @{ $o{commits} // [] } ),
+        worktree    => AAPP::JSON::json_str( $o{worktree} // '' ),
+        files       => hook_list(@files),
+    );
+}
+
 # Usage     : my $rc = hook($event, $json)
 # Purpose   : Dispatches a lifecycle hook.
 # Returns   : RETURN_OK, or RETURN_FAIL when a gate or handler refused.

@@ -394,6 +394,23 @@ sub _land_locked
         AAPP::Logger::print_msg( 'ERROR', "$m->{branch} does not rebase cleanly onto $fb; resolve it in $m->{wt_rel}, then close again." );
         return (RETURN_FAIL);
     }
+    my ( undef, $files ) = AAPP::Git::Index::diff_paths( $ref, $br );
+    my ( undef, $tip )   = AAPP::Git::Refs::short( 'HEAD', { len => 7, dir => $wt } );
+    my ( undef, $raw )   = AAPP::Git::History::log_lines( { range => "$ref..$br", format => '%h', dir => $wt } );
+    my $data = AAPP::Plan::pre_done_data(
+        plan_id     => $m->{binding},
+        plan_file   => $mp,
+        type        => $m->{what},
+        commit_hash => $tip // '',
+        commits     => $raw // [],
+        worktree    => $wt,
+        files       => $files,
+        dir         => $wt,
+    );
+    if ( AAPP::Plan::hook( 'pre-done', $data ) != RETURN_OK ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Land Refusal] pre-done hook vetoed landing of $m->{label}." );
+        return (RETURN_FAIL);
+    }
     my ( $s_rc, $old ) = squash( $m, $mp, $wt, $br, $ref, $subject, $entry );
     if ( $s_rc != RETURN_OK ) {
         return (RETURN_FAIL);

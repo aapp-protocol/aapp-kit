@@ -76,6 +76,8 @@ Alternatively, wire it into a `pre-done` gate hook so `aapp done` blocks automat
 #!/usr/bin/env bash
 set -euo pipefail
 payload="$(cat)"
+type="$(printf '%s' "$payload" | sed -nE 's/.*"type": *"([^"]*)".*/\1/p' | head -1)"
+case "$type" in fix|amendment) exit 0 ;; esac
 plan_id="$(printf '%s' "$payload" | sed -nE 's/.*"id": *"([^"]*)".*/\1/p' | head -1)"
 [ -n "$plan_id" ] || exit 0
 

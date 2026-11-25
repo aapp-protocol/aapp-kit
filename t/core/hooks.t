@@ -1151,6 +1151,37 @@ sub test_verb_sees_hook_change
     return 1;
 }
 
+sub test_pre_done_payload_carries_type_and_files
+{
+    my ($self) = @_;
+    my $dir = "$self->{scratch}/pre-done-payload";
+    File::Path::make_path("$dir/docs");
+    chdir($dir) or die "cannot enter $dir: $!\n";
+    $self->init_repo();
+    my $sha = $self->commit_in( '.', 'docs/guide.md', "hi\n", 'docs change' );
+    my ($short) = substr( $sha, 0, 7 );
+
+    my $kit = $self->{kit};
+    my $plan_json  = $self->ok_cmd( 'perl', "-I$kit/lib", '-MAAPP::Plan', '-e',
+        'print AAPP::Plan::pre_done_data(plan_id => "P-1", plan_file => ".plans/current/P1.md", type => "plan", commit_hash => $ARGV[0], commits => [$ARGV[0]], worktree => "")', $short )->{out};
+    my $group_json = $self->ok_cmd( 'perl', "-I$kit/lib", '-MAAPP::Plan', '-e',
+        'print AAPP::Plan::pre_done_data(plan_id => "P-2", plan_file => ".plans/current/P2.md", type => "group", commit_hash => $ARGV[0], commits => [], worktree => "", files => ["docs/guide.md"])', $short )->{out};
+    $self->match_or_die( $plan_json,  qr/"type": *"plan"/,          'plan payload has type plan' );
+    $self->match_or_die( $plan_json,  qr/"files": *\["docs\/guide\.md"\]/, 'plan payload derives files from commits' );
+    $self->match_or_die( $group_json, qr/"type": *"group"/,         'group payload has type group' );
+    $self->match_or_die( $group_json, qr/"files": *\["docs\/guide\.md"\]/, 'group payload carries explicit files' );
+
+    my $sample = AAPP::Tests::read_text("$self->{kit}/examples/hooks/test-gate.sh.sample");
+    $sample =~ s/^TEST_CMD=.*$/TEST_CMD='echo FULL-SUITE'/m;
+    $sample =~ s/^DOCS_PATHS=.*$/DOCS_PATHS='docs\/'/m;
+    $sample =~ s/^DOCS_TEST_CMD=.*$/DOCS_TEST_CMD='echo DOCS-ONLY'/m;
+    my $gate = script( 'files-gate.sh', $sample, $self->{scratch} );
+    my $r   = $self->run_cmd( { stdin => qq({"plan_id": "P-2", "type": "group", "commits": [], "files": ["docs/guide.md"], "worktree": "$dir"}) }, 'bash', $gate );
+    my $out = $r->{out} . $r->{err};
+    $self->match_or_die( $out, qr/DOCS-ONLY/, 'sample gate uses files from payload even when commits is empty' );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

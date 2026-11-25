@@ -796,4 +796,46 @@ sub test_record_replaces_commits
     return 1;
 }
 
+sub test_land_now_runs_pre_done_gate
+{
+    my ($self) = @_;
+    wire_pre_commit($self);
+    $self->ok_cmd( 'git', 'branch', 'feature/g10', 'HEAD' );
+    my ( undef, $feat0 ) = AAPP::Git::Refs::short('feature/g10');
+    my $pg = seed_plan(
+        $self, 'P10-group.md', 'P-10',
+        is_group => 1,
+        fields   => [ 'Feature Branch' => 'feature/g10', Members => 'P-2' ],
+        requests => [ [ 1, 'P-2', 'src/shared.py', 'update shared', 'pending', 'P-10', 1 ] ]
+    );
+    seed_plan( $self, 'P2-m.md', 'P-2', group => 'P-10', base => "`$feat0` (feature/g10)", fields => [ Worktree => '.workspace/P2 (plan/P2)' ] );
+    File::Path::make_path('.workspace');
+    $self->git_or_die( 'wt P2', AAPP::Git::Worktree::worktree_add( '.workspace/P2', 'plan/P2', { base => 'feature/g10' } ) );
+    bind_plan( $self, 'P-2', '.workspace/P2' );
+    $self->eq_or_die( $self->verb_call( 'plan', 'amend', 'group', 'P-10', 'approve', '1', 'land', 'now' )->{exit}, 0, 'approve land now opens mini plan' );
+
+    my $cap  = Cwd::getcwd() . '/.git/predone-amend.json';
+    my $veto = Cwd::getcwd() . '/.git/predone-amend-veto';
+    File::Path::make_path('.agents/hooks');
+    AAPP::Tests::write_text( '.agents/hooks/amend-gate.sh', "#!/usr/bin/env bash\ncat > '$cap'\n[ ! -f '$veto' ]\n" );
+    chmod( 0755, '.agents/hooks/amend-gate.sh' );
+    my $hh = $self->verb_call( 'hook-hash', '.agents/hooks/amend-gate.sh', 'pre-done', '10', 'gate' );
+    AAPP::Tests::write_text( '.agents/skills/aapp-hooks/registry.tsv', $hh->{out} );
+
+    my $fb_before = $self->ok_cmd( 'git', 'rev-parse', 'feature/g10' )->{out} =~ s/\s+\z//r;
+    AAPP::Tests::write_text( $veto, '1' );
+    stage_code( $self, 'src/shared.py', "x=1\n", '.workspace/amend-P10-R1' );
+    my $r1 = $self->in_dir( '.workspace/amend-P10-R1', sub { return $self->verb_call( 'commit', 'fix shared', 'amendment', '1' ); } );
+    $self->true_or_die( $r1->{exit} != 0, 'pre-done veto blocks land-now commit landing' );
+    my $payload = AAPP::Tests::read_text($cap);
+    $self->match_or_die( $payload, qr/"type":\s*"amendment"/, 'pre-done payload carries type amendment' );
+    $self->match_or_die( $payload, qr/"files":\s*\[[^\]]*"src\/shared\.py"/, 'pre-done payload carries changed file' );
+    $self->eq_or_die( $self->ok_cmd( 'git', 'rev-parse', 'feature/g10' )->{out} =~ s/\s+\z//r, $fb_before, 'feature branch untouched on veto' );
+
+    unlink($veto);
+    my $r2 = $self->in_dir( '.workspace/amend-P10-R1', sub { return $self->verb_call( 'commit', 'amend' ); } );
+    $self->eq_or_die( $r2->{exit}, 0, 'amend retry lands when pre-done passes: ' . $r2->{err} );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;

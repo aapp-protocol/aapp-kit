@@ -38,3 +38,4 @@ Run: `aapp test hooks`
 - `t/core/hooks.t::test_hook_direct_edit_then_aapp_accepted` -> a hook's direct edit followed by an `aapp` it runs is no foreign write; both changes stand
 - `t/core/hooks.t::test_stale_envelope_refused` -> a lent lease the verb released, or whose lender is dead, is refused by the child, which takes no lock of its own
 - `t/core/hooks.t::test_verb_sees_hook_change` -> after the hook the verb reads its plan fresh and commits the hook's change with its own
+- `t/core/hooks.t::test_pre_done_payload_carries_type_and_files` -> `pre-done` payload carries `type` (`plan`, `group`) and `files`, and `test-gate.sh.sample` uses `files` for `DOCS_PATHS`

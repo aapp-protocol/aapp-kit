@@ -2897,4 +2897,39 @@ sub test_protected_file_refused
     return 1;
 }
 
+sub test_close_runs_pre_done_after_rebase
+{
+    my ($self) = @_;
+    sandbox($self);
+    $self->eq_or_die( $self->verb_call( 'issue', 'fix', '10' )->{exit}, 0, 'open fix' );
+
+    my $wt = '.workspace/fix-10';
+    AAPP::Tests::write_text( "$wt/a.sh", "a=fixed\n" );
+    $self->ok_cmd( 'git', '-C', $wt, 'add', 'a.sh' );
+    my $c = $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'fix: a (#10)', 'changelog', 'fix a.sh' ); } );
+    $self->eq_or_die( $c->{exit}, 0, 'commit fix: ' . $c->{err} );
+
+    my $cap  = Cwd::getcwd() . '/.git/predone-fix.json';
+    my $veto = Cwd::getcwd() . '/.git/predone-veto';
+    File::Path::make_path('.agents/hooks');
+    AAPP::Tests::write_text( '.agents/hooks/fix-gate.sh', "#!/usr/bin/env bash\ncat > '$cap'\n[ ! -f '$veto' ]\n" );
+    chmod( 0755, '.agents/hooks/fix-gate.sh' );
+    my $hh = $self->verb_call( 'hook-hash', '.agents/hooks/fix-gate.sh', 'pre-done', '10', 'gate' );
+    AAPP::Tests::write_text( '.agents/skills/aapp-hooks/registry.tsv', $hh->{out} );
+
+    my $parent_before = $self->ok_cmd( 'git', 'rev-parse', 'HEAD' )->{out} =~ s/\s+\z//r;
+    AAPP::Tests::write_text( $veto, '1' );
+    my $cl1 = $self->verb_call( 'issue', 'close', '10' );
+    $self->true_or_die( $cl1->{exit} != 0, 'pre-done veto refuses issue close' );
+    my $payload = AAPP::Tests::read_text($cap);
+    $self->match_or_die( $payload, qr/"type":\s*"fix"/,    'pre-done payload carries type fix' );
+    $self->match_or_die( $payload, qr/"files":\s*\[[^\]]*"a\.sh"/, 'pre-done payload carries changed file' );
+    $self->eq_or_die( $self->ok_cmd( 'git', 'rev-parse', 'HEAD' )->{out} =~ s/\s+\z//r, $parent_before, 'parent branch untouched on veto' );
+
+    unlink($veto);
+    my $cl2 = $self->verb_call( 'issue', 'close', '10' );
+    $self->eq_or_die( $cl2->{exit}, 0, 'issue close succeeds when pre-done passes: ' . $cl2->{err} );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
