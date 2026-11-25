@@ -64,8 +64,8 @@ Members run in ten steps, at most two at once; each lands on the feature branch,
 | 1 | P-156 | — |
 | 2 | P-205 | P-213 |
 | 3 | P-153 | — |
-| 4 | P-217 | P-214 |
-| 5 | P-206 | P-212 |
+| 4 | P-206 | P-212 |
+| 5 | P-217 | P-214 |
 | 6 | P-210 | P-208 |
 | 7 | P-219 | — |
 | 8 | P-211 | — |
