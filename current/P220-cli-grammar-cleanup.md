@@ -67,6 +67,7 @@ The same one-line legend stands in `aapp help` (P-217) and `CHEATSHEET.md` (P-15
 *Each task a member adds to §3 gets a line here: what is removed, why, and the member that found it.*
 
 - `AAPP::Util::call_with_message` leaves (P-205, DEV-1): it turns the `[ ERROR ]` text of a shared helper that prints its own refusal into a result's message. The helpers still wrapped return `(RETURN_FAIL, $message)` instead, and their callers take it; the modules they live in join the Target Files at this plan's turn.
+- The pickup documents join `docs/reference/08-output-json.md` (P-213): the fields after the envelope of `pickup list` (`total`, `shown`, `fingerprint`, `items`), `pickup categories` (`total`, `categories`), `pickup add` (`commit`, `ideas`), `pickup edit` and `pickup delete` (`commit`, `idea`), `pickup draft` (`commit`, `idea`, `plan`, `issue`) and `pickup commit` (`commit`, `paths`), each a `` ### `pickup <command>` `` table; `t/core/output_json.t`'s fixture gains a document of each, so `test_fields_match_reference` checks them. P-213 could not take that test file: the amend verb before P-205 lets no member request a file other members declare for its own change.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break`.
@@ -95,6 +96,9 @@ Task 2.6, the old forms:
 Task 3.1, the notation:
 - [ ] `t/core/verb_contracts.t::test_forms_follow_notation` -> every contract's first line and every 02 form: balanced brackets, a space inside each, no `…`, `...` only after `]`; a direct read of the files, no repository
 
+Task 4.2, the pickup documents:
+- [ ] `t/core/output_json.t::test_fields_match_reference` -> altered: the fixture holds a document of each pickup command, and each matches its `` ### `pickup <command>` `` table
+
 ### Phase 1: The second path
 - [ ] Task 1.1: The renderer accepts only a result hash (§2.1); P-156's Fallback Inventory entry closed. Tests: Required Tests, Task 1.1. Checked unchanged: every other test of `t/core/runner.t`; the full suite (a runner left behind fails its own tests).
 
@@ -112,6 +116,7 @@ Task 3.1, the notation:
 ### Phase 4: The clean-up log
 *Tasks added by the members land here, each with its §2.4 line.*
 - [ ] Task 4.1: No caller of `AAPP::Util::call_with_message` remains; the wrapped helpers return their message, and the wrapper, its test and its contract line leave (§2.4, P-205).
+- [ ] Task 4.2: The pickup documents in `docs/reference/08-output-json.md`, one table per command, and in `t/core/output_json.t`'s fixture (§2.4, P-213). Tests: Required Tests, Task 4.2.
 
 ### Phase 5: Verification
 - [ ] Task 5.1: Full suite (`aapp test strict quiet`), on the feature branch with every member landed; log every finding outside the Target Files as an issue (`aapp issue log`).
@@ -148,6 +153,8 @@ Task 3.1, the notation:
 - [ ] `lib/AAPP/Util.pm` -> `call_with_message` leaves (Task 4.1).
 - [ ] `t/core/util.t` -> Its test leaves.
 - [ ] `lib/docs/core/util.md` -> Its contract line leaves.
+- [ ] `docs/reference/08-output-json.md` -> The pickup documents (Task 4.2).
+- [ ] `t/core/output_json.t` -> The pickup documents in the fixture (Task 4.2).
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
