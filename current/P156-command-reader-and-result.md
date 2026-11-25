@@ -125,56 +125,84 @@ P-156 moves no command of its own: each member moves its commands to these found
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
 
+`t/core/util.t` calls `AAPP::Util` directly on arguments and text: no repository, no git, no sandbox (the text class of P-159), as `t/core/doc_plan.t` does. `t/core/runner.t` runs the run step and the renderer in process on arguments and result hashes; only the entry's refusal (`aapp bogus json`) and the help runs call `aapp`, in an empty directory.
+
+Task 1.1, the reader:
+- [ ] `t/core/util.t::test_args_read_keywords_and_tokens` -> keyword pairs of each count and tokens in any order, then 0, 1 or 2 texts
+- [ ] `t/core/util.t::test_args_read_targets_by_count` -> `one`, `optional`, `one-plus` and `optional-plus` targets read before the keywords, a list for a `-plus` one
+- [ ] `t/core/util.t::test_args_read_target_check_refused` -> a target its check refuses is named in the refusal; the check is called silent
+- [ ] `t/core/util.t::test_args_read_spec_last_target_only` -> a spec with an `optional` or `-plus` target before another target is refused
+- [ ] `t/core/util.t::test_args_read_keyword_takes_next` -> a keyword value equal to a token name (`note force`) stays the keyword's value
+- [ ] `t/core/util.t::test_args_read_word_is_word` -> a lone argument equal to a token of the spec is the token, so a missing text is refused
+- [ ] `t/core/util.t::test_args_read_unknown_refuses_all` -> one unknown argument refuses the whole command, with every other argument valid
+- [ ] `t/core/util.t::test_args_read_refusals` -> keyword without value or with an empty one, a keyword more often than its count allows, missing required keyword, keyword or token after a text, too many or too few texts, an empty text; each message ends `see 'aapp help <verb>'`
+- [ ] `t/core/util.t::test_args_read_prints_nothing` -> a refusal returns `(RETURN_FAIL, $message)` and prints nothing
+
+Task 2.1, the flags:
+- [ ] `t/core/runner.t::test_flags_from_the_end` -> `json`, `quiet`, `json quiet` and `quiet json` at the end set the flags
+- [ ] `t/core/runner.t::test_flag_not_last_is_an_argument` -> `json` before another argument reaches the command as an argument
+- [ ] `t/core/runner.t::test_flag_twice_refused` -> `json json` is refused
+- [ ] `t/core/util.t::test_args_read_quiet_by_spec` -> `quiet` is refused unless the spec takes it
+
+Task 3.1, the result and the renderer:
+- [ ] `t/core/runner.t::test_render_text` -> a result prints its message and its notices; under `quiet` the info lines are left out
+- [ ] `t/core/runner.t::test_render_json_fields_top_level` -> under `json` the envelope holds the command's fields at the top level, or `message`
+- [ ] `t/core/runner.t::test_render_failure_error_document` -> a failed result prints the error document on stdout and its message on stderr
+
+Task 3.2, the dispatcher and a trailing `help`:
+- [ ] `t/core/runner.t::test_unknown_word_json_error_document` -> `aapp bogus json` prints the error document
+- [ ] `t/core/runner.t::test_bare_noun_prints_its_help` -> a noun without a word prints the same text as `aapp help <noun>` and exits 0
+- [ ] `t/core/runner.t::test_trailing_help_at_every_layer` -> `aapp plan draft help` and `aapp issue log help` print their help and write nothing; `-h` and `--help` do the same
+
+Task 3.3, the alias table:
+- [ ] `t/core/runner.t::test_alias_forwards_to_canonical` -> a fixture table line `old	new	renamed` makes `old` run `new`; a canonical name is found before the table
+- [ ] `t/core/runner.t::test_alias_table_lines_need_reason` -> a line without a reason, or naming an unknown canonical name, fails the table check
+
+Task 3.4, the declared stream:
+- [ ] `t/core/runner.t::test_declared_stream_to_stderr_under_json` -> a command that declares a stream prints it to stderr under `json`, and stdout holds one object
+
+Task 3.5, the second path:
+- [ ] `t/core/runner.t::test_bare_number_passes_through` -> a command returning a bare number exits with its code, its own output unchanged
+
+Task 4.1, the word check:
+- [ ] `t/core/util.t::test_snake_word_list_and_text` -> a list and a single text are matched regardless of case; the allowed spelling is returned
+- [ ] `t/core/util.t::test_snake_word_refusals` -> a hyphen, a space, an empty value and a value over `$max_len` are refused
+
+Task 4.2, #200:
+- [ ] `t/core/util.t::test_plan_number_bare` -> `128`, `P-128`, `P128`, `p128`, `P-0128` and `P128-slug.md` give 128; `#128`, `128x` and an empty value give none
+
+Task 4.3, #280:
+- [ ] `t/core/runner.t::test_print_msg_non_ascii_no_warning` -> an `[ ERROR ]` line with an emoji and accented letters prints without a warning
+
 ### Phase 1: The reader
-`t/core/util.t` calls `AAPP::Util` directly on arguments and text: no repository, no git, no sandbox (the text class of P-159), as `t/core/doc_plan.t` does. `t/core/runner.t` runs the renderer in process on a result hash; only the dispatcher's refusal (`aapp bogus json`) runs `aapp`, in an empty directory.
-- [ ] Task 1.1: `AAPP::Util::args_read` (§2.1). Tests:
-  - `t/core/util.t::test_args_read_keywords_and_tokens` -> keyword pairs of each count and tokens in any order, then 0, 1 or 2 texts
-  - `t/core/util.t::test_args_read_targets_by_count` -> `one`, `optional`, `one-plus` and `optional-plus` targets read before the keywords, a list for a `-plus` one
-  - `t/core/util.t::test_args_read_target_check_refused` -> a target its check refuses is named in the refusal; the check is called silent
-  - `t/core/util.t::test_args_read_spec_last_target_only` -> a spec with an `optional` or `-plus` target before another target is refused
-  - `t/core/util.t::test_args_read_keyword_takes_next` -> a keyword value equal to a token name (`note force`) stays the keyword's value
-  - `t/core/util.t::test_args_read_word_is_word` -> a lone argument equal to a token of the spec is the token, so a missing text is refused
-  - `t/core/util.t::test_args_read_unknown_refuses_all` -> one unknown argument refuses the whole command, with every other argument valid
-  - `t/core/util.t::test_args_read_refusals` -> keyword without value or with an empty one, a keyword more often than its count allows, missing required keyword, keyword or token after a text, too many or too few texts, an empty text; each message ends `see 'aapp help <verb>'`
-  - `t/core/util.t::test_args_read_prints_nothing` -> a refusal returns `(RETURN_FAIL, $message)` and prints nothing
+- [ ] Task 1.1: `AAPP::Util::args_read` (§2.1). Tests: Required Tests, Task 1.1.
 
 ### Phase 2: The flags
-- [ ] Task 2.1: `AAPP::Runner::run` takes `json` and `quiet` from the end only (§2.2); the reader refuses `quiet` where the spec does not take it. Tests:
-  - `t/core/runner.t::test_flags_from_the_end` -> `json`, `quiet`, `json quiet` and `quiet json` at the end set the flags
-  - `t/core/runner.t::test_flag_not_last_is_an_argument` -> `json` before another argument reaches the command as an argument
-  - `t/core/runner.t::test_flag_twice_refused` -> `json json` is refused
-  - `t/core/util.t::test_args_read_quiet_by_spec` -> `quiet` is refused unless the spec takes it
+- [ ] Task 2.1: `AAPP::Runner::run` takes `json` and `quiet` from the end only (§2.2); the reader refuses `quiet` where the spec does not take it. Tests: Required Tests, Task 2.1. Checked unchanged, as a runner not yet moved reads a mid-line word itself:
+  - `t/core/release.t::test_json_contract` -> `release <version> json check`: the `json` reaches `release` as its own option
+  - `t/verb/test.t::test_runs_kit_suites_never_the_repos`, `t/core/install.t::test_linked_kit_runs_as_real_path`, `t/core/install.t::test_test_verb_runs_a_named_suite` -> `test quiet …`: the `quiet` reaches `aapp test` as its own modifier
+  - `t/core/output_json.t::test_error_codes` -> `issue list sideways json` and `status short json` stay usage errors
 
 ### Phase 3: The result and the renderer
-- [ ] Task 3.1: The result and the renderer (§2.3). Tests:
-  - `t/core/runner.t::test_render_text` -> a result prints its message and its notices; under `quiet` the info lines are left out
-  - `t/core/runner.t::test_render_json_fields_top_level` -> under `json` the envelope holds the command's fields at the top level, or `message`
-  - `t/core/runner.t::test_render_failure_error_document` -> a failed result prints the error document on stdout and its message on stderr
-  - `t/core/output_json.t::test_status_json_parses`, `t/core/output_json.t::test_issue_list_json_parses` -> checked unchanged: both documents as before
-- [ ] Task 3.2: The dispatcher: a bare noun prints its help; an unknown word's refusal is a result. Tests:
-  - `t/core/runner.t::test_unknown_word_json_error_document` -> `aapp bogus json` prints the error document
-  - `t/core/runner.t::test_bare_noun_prints_its_help` -> a noun without a word prints the same text as `aapp help <noun>` and exits 0
-  - `t/core/runner.t::test_trailing_help_at_every_layer` -> `aapp plan draft help` and `aapp issue log help` print their help and write nothing; `-h` and `--help` do the same
-- [ ] Task 3.5: The alias table and `canonical_name`. Tests:
-  - `t/core/runner.t::test_alias_forwards_to_canonical` -> a fixture table line `old	new	renamed` makes `old` run `new`; a canonical name is found before the table
-  - `t/core/runner.t::test_alias_table_lines_need_reason` -> a line without a reason, or naming an unknown canonical name, fails the table check
-- [ ] Task 3.3: The declared stream. Test:
-  - `t/core/runner.t::test_declared_stream_to_stderr_under_json` -> a command that declares a stream prints it to stderr under `json`, and stdout holds one object
-- [ ] Task 3.4: The second path. Test:
-  - `t/core/runner.t::test_bare_number_passes_through` -> a command returning a bare number exits with its code, its own output unchanged
+- [ ] Task 3.1: The result and the renderer (§2.3). Tests: Required Tests, Task 3.1. Checked unchanged:
+  - `t/core/output_json.t::test_status_json_parses`, `t/core/output_json.t::test_issue_list_json_parses`, `t/core/output_json.t::test_failure_is_error_document`, `t/core/output_json.t::test_notices_grouped_by_level` -> the `status` and `issue list` documents as before
+- [ ] Task 3.2: The dispatcher: a bare noun prints its help; an unknown word's refusal is a result; a trailing `help` at every layer. Tests: Required Tests, Task 3.2. Checked unchanged:
+  - `t/verb/help.t::test_help_after_verb`, `t/verb/help.t::test_help_unknown_verb`, `t/core/verb_contracts.t::test_help_unknown_verb_refuses` -> `aapp <verb> help`, `-h`, `--help`, and the unknown verb's refusal
+  - `t/core/hooks.t::test_action_plugin_fallthrough` -> an unknown command is refused; a plugin answers its own `help`
+- [ ] Task 3.3: The alias table and `canonical_name`. Tests: Required Tests, Task 3.3.
+- [ ] Task 3.4: The declared stream. Tests: Required Tests, Task 3.4.
+- [ ] Task 3.5: The second path. Tests: Required Tests, Task 3.5.
 
 ### Phase 4: The word check, the constants and the issues
-- [ ] Task 4.1: `AAPP::Util::snake_word` and the issue-field constants (§2.4). Tests:
-  - `t/core/util.t::test_snake_word_list_and_text` -> a list and a single text are matched regardless of case; the allowed spelling is returned
-  - `t/core/util.t::test_snake_word_refusals` -> a hyphen, a space, an empty value and a value over `$max_len` are refused
-- [ ] Task 4.2: #200, `plan_number` accepts a bare number and `resolve_plan_path` reuses it. Tests:
-  - `t/core/util.t::test_plan_number_bare` -> `128`, `P-128`, `P128` and `P128-slug.md` give 128
-  - `t/core/plan_resolver.t::test_resolver_bare_number` -> a bare number resolves the plan
-- [ ] Task 4.3: #280, the UTF-8 layer on STDERR. Test:
-  - `t/core/runner.t::test_print_msg_non_ascii_no_warning` -> an `[ ERROR ]` line with an emoji and accented letters prints without a warning
+- [ ] Task 4.1: `AAPP::Util::snake_word` and the issue-field constants (§2.4). Tests: Required Tests, Task 4.1.
+- [ ] Task 4.2: #200, `plan_number` accepts a bare number and `resolve_plan_path` reuses it. Tests: Required Tests, Task 4.2. Checked unchanged:
+  - `t/core/plan_resolver.t::test_resolve_numeric_id_forms` -> `P-13`, `p-13`, `P13`, `13` and zero-padded forms still resolve plan 13, now through `plan_number`
+  - `t/core/plan_resolver.t::test_resolve_refuses_issue_reference` -> `#13` still refused
+- [ ] Task 4.3: #280, the UTF-8 layer on STDERR. Tests: Required Tests, Task 4.3. Checked unchanged:
+  - `t/verb/plan/amend.t::test_amend_decision_stamps_its_section`, `t/core/integrate.t::test_group_done_releases_buffer_and_writes_utf8` -> no `Wide character` warning
 
 ### Phase 5: Contracts and documentation
-- [ ] Task 5.1: `lib/docs/core/util.md` and `lib/docs/core/runner.md` (§2.6), each naming its tests.
+- [ ] Task 5.1: `lib/docs/core/util.md` and `lib/docs/core/runner.md` (§2.6), each naming every test of its file. Checked unchanged: `t/core/verb_contracts.t::test_core_contract_per_suite` and `t/core/verb_contracts.t::test_every_core_test_named_by_contract` pass with the two new files.
 - [ ] Task 5.2: `docs/reference/02-cli-commands-and-verbs.md`: the section "How to read a command line" (§2.6); `CHEATSHEET.md`: the notation legend; `MANUAL.md`: its pointer to the 02 page.
 - [ ] Task 5.3: `docs/reference/08-output-json.md`: every command's document, `message`, the error document.
 - [ ] Task 5.4: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds them.
@@ -202,9 +230,6 @@ P-156 moves no command of its own: each member moves its commands to these found
 - [ ] `NEW FILE` -> `lib/docs/core/runner.md` -> Its contract.
 - [ ] `NEW FILE` -> `t/core/util.t` -> Its tests.
 - [ ] `NEW FILE` -> `t/core/runner.t` -> Its tests.
-- [ ] `t/core/plan_resolver.t` -> The bare-number test.
-- [ ] `lib/docs/core/plan_resolver.md` -> Names the bare-number test.
-- [ ] `t/core/output_json.t` -> Checked unchanged.
 - [ ] `docs/reference/02-cli-commands-and-verbs.md` -> "How to read a command line": the order, the notation, texts, quotes, refusals.
 - [ ] `CHEATSHEET.md` -> The notation legend.
 - [ ] `MANUAL.md` -> A short section pointing to "How to read a command line".
@@ -212,6 +237,8 @@ P-156 moves no command of its own: each member moves its commands to these found
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
+- `t/core/util.t`
+- `t/core/runner.t`
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Runner/` -> No runner moves here; each member moves its own commands.
@@ -224,6 +251,7 @@ P-156 moves no command of its own: each member moves its commands to these found
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-25:** Test inventory: the new tests in §3 Required Tests by task, `t/core/util.t` and `t/core/runner.t` in §4; each task names the existing tests it keeps green; the bare-number resolver test dropped, as `test_resolve_numeric_id_forms` covers it.
 * **2026-11-24:** §2.3: a noun given without a word prints its help (exit 0); an unknown word is refused; the alias table `lib/aliases.tsv` and its one lookup `canonical_name`; a trailing `help` at every layer prints that command's help.
 * **2026-11-24:** §2.1: the spec gains `targets`, each with a count and a check (the existing function of its kind, passed by the runner); one set of counts for targets and keywords (`one`, `optional`, `one-plus`, `optional-plus`); only the last target may be optional or repeated; three tests. §2.6: "How to read a command line" in the 02 page, the CHEATSHEET legend and the MANUAL pointer. A kind whose names hold hyphens keeps its own lookup, never `snake_word`.
 * **2026-11-24:** File renamed from P156-argument-order.md to P156-command-reader-and-result.md.
