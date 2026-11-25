@@ -10,7 +10,7 @@
 * **Base:** `56591719` (feature/cli-grammar-standardization)
 * **Worktree:** .workspace/P153 (plan/P153-group-noun-and-architecture-spec)
 * **Group:** P-204
-* **Commits:** none
+* **Commits:** `232eec19`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
