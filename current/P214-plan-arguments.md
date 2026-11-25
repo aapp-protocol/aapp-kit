@@ -98,6 +98,9 @@ Every command returns `{ rc, message, data, notices }`:
 ## 🔨 3. Implementation Steps & Execution Checklist
 Order: step 4 of P-204, beside P-217, after P-153; P-206, P-208 and P-210 change files of its runners after it. The tests already in `t/verb/plan/*.t`, `t/verb/plan_restore.t` and `t/verb/review.t` for each command (`lib/docs/verbs/plan.md`, `review.md`) are listed at refine with `aapp tdd`, against the test files the members before it leave; the new and changed tests are named here.
 
+### 🧪 Required Tests (Failure & Boundary Assertions)
+> Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
+
 ### Phase 1: The `plan` commands, one task each
 - [ ] Task 1.1: `aapp plan [ <id> ]` (`lib/AAPP/Runner/Plan.pm`). Test: `t/verb/plan.t::test_plan_unknown_id_refused` -> an id that names no plan is refused, nothing printed but the refusal.
 - [ ] Task 1.2: `plan status` (#239). Test: `t/verb/plan/status.t::test_status_unreadable_header_refused` -> a stray line before the title: the header named, exit 1.
@@ -200,6 +203,9 @@ Order: step 4 of P-204, beside P-217, after P-153; P-206, P-208 and P-210 change
 - [ ] `docs/reference/16-group-amendments.md` -> `plan abort` of a member.
 - [ ] `docs/recipes/troubleshooting/worktree-collision-recovery.md` -> `plan abort`.
 - [ ] `MANUAL.md` -> The plan commands.
+
+### 🧪 Required Test Files
+> Test files that must prove this plan's failure cases. Frozen with the blast radius.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Unchanged.
