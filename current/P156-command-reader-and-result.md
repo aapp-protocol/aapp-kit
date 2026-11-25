@@ -262,6 +262,7 @@ Task 4.3, #280:
 
 ### Amendments
 - **DEV-1** 2026-11-25 · `lib/AAPP/Tests.pm` · verb_call runs a command through AAPP::Runner::call_module (flags taken, a result rendered) so the members' moved commands render in tests as through aapp
+- **DEV-2** 2026-11-25 · `t/core/runner.t` · test_unknown_word_json_error_document runs aapp bogus json in an empty repository, not an empty directory: outside a repository an unknown word may be a project's plugin and keeps the repository diagnostic
 
 ---
 
