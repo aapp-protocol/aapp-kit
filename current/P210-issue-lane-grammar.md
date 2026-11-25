@@ -54,7 +54,7 @@ In the help notation of P-204 §2; `[ json ]` and `[ quiet ]` are the trailing f
 - Both are positional and required in `issue log <sev> <type>`, each checked through `AAPP::Util::allow_list`: exact membership, no pattern, no case folding (P-213).
 - **Severity:** against `ISSUE_SEVERITIES` (`Critical High Medium Low`).
 - **Type:**
-  - checked against `aapp.issueTypes` (git config, a space-separated list, each word one snake word of at most `ISSUE_TYPE_MAX_LEN` (32) characters, checked through `AAPP::Util::snake_word` when the list is read; default `DEFAULT_ISSUE_TYPES`, `CORE`);
+  - checked against `aapp.issueTypes` (git config, a space-separated list, each word one snake word of at most `ISSUE_TYPE_MAX_LEN` (32) characters, checked through `AAPP::Util::snake_word` when the list is read; default `DEFAULT_ISSUE_TYPES`, `CORE`), read by `AAPP::Config::issue_types` (P-213);
   - the list's own letters only: stored and printed as the list writes it;
   - it says the area, the where, or what the issue is, as one short hint, never a description.
 - `issue log` and `pickup draft … issue` (P-213) check the lists. `AAPP::Health` reads a row's type through the same helper and warns, never refuses, for a type not on the list: a row from a tracker, an old row, or a type removed from the list. Issue rows are historic and never change. `Health`'s own `@SEVERITIES` and `$TYPE_RE` leave; it uses the constants.
