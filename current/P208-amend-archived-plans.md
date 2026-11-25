@@ -112,7 +112,7 @@ Task 2.7, `aapp status`:
 - [ ] `t/verb/status.t::test_status_lists_open_corrections` -> a queue line without a mini plan waits for approval (next action `aapp amend approve P-152 1`); with one it is in work
 - [ ] `t/core/output_json.t::test_json_open_corrections` -> `corrections` lists `plan_id`, `correction`, `by`, `in_work`
 
-Order: step 6 of P-204, beside P-210, after P-217 (the `status` result); it starts once #286 is fixed.
+Order: step 6 of P-204, beside P-210, after P-217 (the `status` result).
 
 ### Phase 1: The record and the pointer
 - [ ] Task 1.1: `correction_parse` / `correction_render` in `AAPP::Doc::Plan`; `ledger_next(..., 'C')`; `AAPP::State` reads an archived plan's C lines (§2.2); the C number forms `1`, `C1`, `c1`. Tests: Required Tests, Task 1.1. Checked unchanged: `t/core/doc_plan.t::test_ledger_number_forms` (P-205; series `C` already there).
