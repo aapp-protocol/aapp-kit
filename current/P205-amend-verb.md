@@ -7,7 +7,7 @@
 * **Changelog Mode:** plan
 * **Status:** ⚡ In Development
 * **Also Closes:** #276
-* **Base:** `52e8aa77` (feature/cli-grammar-standardization)
+* **Base:** `37e10df4` (feature/cli-grammar-standardization)
 * **Worktree:** .workspace/P205 (plan/P205-amend-verb)
 * **Group:** P-204
 * **Commits:** none
