@@ -44,7 +44,7 @@ Then P-205's actions on the archived plan, by C number: `approve <pid> <n>`, `re
 - An open correction has one line in `.plans/plans_road_map.md`, in a level-2 section of its own, `## 🔧 Corrections`, outside `## 📋 Queued`: `AAPP::Plan::queue_entries` reads only the Queued section, and `queue_set` rewrites it up to the next `## ` heading, so a correction line is never read as a queued plan nor dropped by a reorder. The line: `` - `P-152` C1 · by `P-210` ``. It holds no state: the C line does.
 - The section is added at the end of the file by the first correction when the queue lacks it (the seed is copied once and never synced). The seed `templates/seeds/plans_road_map.md` and its role note are the final member's (P-204 §2): this plan gives it the clean-up task (the `## 🔧 Corrections` section and the note).
 - Written in the commit that writes the C line, removed in the commit that closes it (landed, refused, withdrawn). Lines move by verbs only, as the queue's rule says.
-- `aapp status` reads it, never the archive: a line with an open mini plan in `current/` is in work, one without waits for approval (`aapp amend approve <pid> <n>`). Its result gains `corrections` (`plan_id`, `correction`, `by`, `in_work`), a top-level field of `aapp status json`. `status` is moved to the result by the core member (step 2), before this plan.
+- `aapp status` reads it, never the archive: a line with an open mini plan in `current/` is in work, one without waits for approval (`aapp amend approve <pid> <n>`). Its result gains `corrections` (`plan_id`, `correction`, `by`, `in_work`), a top-level field of `aapp status json`. `status` is moved to the result by the core member (step 4), before this plan.
 
 ### 2.4 Approve, work, land
 - `approve <pid> <n>` passes the governance gate as any approval, sets the C line `approved` and opens the amendment mini plan `amend-P<n>-C<k>` (`AAPP::MiniPlan::amendment`, the C key) with its worktree on a branch cut from the development branch (`AAPP::State::dev_branch`); its Target Files are the correction's paths, so claims and the write guard see them only from approval on.
@@ -113,7 +113,7 @@ Task 2.7, `aapp status`:
 - [ ] `t/verb/status.t::test_status_lists_open_corrections` -> a queue line without a mini plan waits for approval (next action `aapp amend approve P-152 1`); with one it is in work
 - [ ] `t/core/output_json.t::test_json_open_corrections` -> `corrections` lists `plan_id`, `correction`, `by`, `in_work`
 
-Order: step 4 of P-204, beside P-206; it starts once #286 is fixed.
+Order: step 6 of P-204, beside P-210, after P-217 (the `status` result); it starts once #286 is fixed.
 
 ### Phase 1: The record and the pointer
 - [ ] Task 1.1: `correction_parse` / `correction_render` in `AAPP::Doc::Plan`; `ledger_next(..., 'C')`; `AAPP::State` reads an archived plan's C lines (§2.2); the C number forms `1`, `C1`, `c1`. Tests: Required Tests, Task 1.1. Checked unchanged: `t/core/doc_plan.t::test_ledger_number_forms` (P-205; series `C` already there).
