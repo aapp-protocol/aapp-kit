@@ -83,6 +83,9 @@ The `docs/reference/08-output-json.md` page gains these documents.
 ## 🔨 3. Implementation Steps & Execution Checklist
 Order: step 5 of P-204, beside P-212, after P-206 (both change `Issue/Fix.pm`). Each task moves one command to its spec, `args_read` and its result. The tests already in `t/verb/issue.t` for each command (`lib/docs/verbs/issue.md`) are listed at refine with `aapp tdd`, against the test files the members before it leave; the new and changed tests are named here.
 
+### 🧪 Required Tests (Failure & Boundary Assertions)
+> Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
+
 ### Phase 1: Severity and type
 - [ ] Task 1.1: `aapp.issueTypes`, the type and severity checks through `snake_word`, and `Health` warning (§2.2). Tests:
   - `t/verb/issue.t::test_log_default_type_core` -> with no `aapp.issueTypes`, `CORE` is the one type
@@ -166,6 +169,9 @@ Order: step 5 of P-204, beside P-212, after P-206 (both change `Issue/Fix.pm`). 
 - [ ] `docs/recipes/workflows/emergency-hotfixes.md` -> `issue hotfix`, `issue abort`.
 - [ ] `docs/recipes/workflows/refining-a-plan-to-freeze.md` -> `issue log`.
 - [ ] `MANUAL.md` -> The issue commands.
+
+### 🧪 Required Test Files
+> Test files that must prove this plan's failure cases. Frozen with the blast radius.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Unchanged.
