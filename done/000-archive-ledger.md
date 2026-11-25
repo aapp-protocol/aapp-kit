@@ -82,3 +82,4 @@
 | 2026-11-24 | `P-221` | [`P221-group-done-checks-before-merge.md`](P221-group-done-checks-before-merge.md) | #282 | `9a26a275` | Group Done Checks Before Merge |
 | 2026-11-25 | `P-222` | [`P222-commit-record-after-rewrite.md`](P222-commit-record-after-rewrite.md) | #283 | `69395957` | Commit Record After Rewrite |
 | 2026-11-25 | `P-223` | [`P223-rfc-governance-guidance.md`](P223-rfc-governance-guidance.md) | None | `9b97c91a` | Rfc Governance Guidance |
+| 2026-11-25 | `P-224` | [`P224-review-process-docs.md`](P224-review-process-docs.md) | None | `4a8bb4cf` | Review Process Docs |
