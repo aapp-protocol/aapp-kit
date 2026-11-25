@@ -284,6 +284,7 @@ A group plan (`# 🧩 Group Plan P-<n>:`, the one marker verbs read) is a planni
 ### Scope Requests
 - **R1** 2026-11-25 · P-205 · `lib/AAPP/Util.pm` · DEV-1: the helper-message wrapper in AAPP::Util, its test and contract line · for P-156 — pending
 - **R2** 2026-11-25 · P-205 · `t/core/util.t` · DEV-1: the helper-message wrapper in AAPP::Util, its test and contract line · for P-156 — pending
+- **R3** 2026-11-25 · P-205 · `lib/docs/core/util.md` · DEV-1: the helper-message wrapper in AAPP::Util, its test and contract line · for P-156 — pending
 
 ### Decisions
 
