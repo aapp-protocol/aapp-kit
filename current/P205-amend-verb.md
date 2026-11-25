@@ -122,8 +122,11 @@ Order: step 2 of P-204, after P-156, beside the core member; before P-153 (it ta
 - [ ] `t/core/doc_plan.t::test_request_line_has_no_owner_part` -> `· for P-111` in a line is read as part of the summary; the request has no owner key
 - [ ] `t/core/pre-commit.t::test_amendment_commit_names_r_number` -> `AAPP_AMENDMENT` holds `R<n>`; the changelog check reads the requester's entry
 - [ ] `t/core/hooks.t::test_post_amend_in_catalog` -> `post-amend` is in the lifecycle events catalog; a handler for it registers
+- [ ] `t/core/group_docs.t::test_changed_section_refuses` -> altered: the refusal also names `aapp amend decision <group-id>`, never `aapp plan amend group`
 
-Removed with their contract lines (a request has no owner but its requester): `t/verb/commit.t::test_amend_commit_for_another_plan_waits_for_done`, `t/verb/commit.t::test_amend_commit_for_an_archived_plan`. New call forms, no new test: `t/actions/E0.pm`, `t/actions/E6.pm` (E6 drops `'for', $gid`).
+Removed with their contract lines (a request has no owner but its requester): `t/verb/commit.t::test_amend_commit_for_another_plan_waits_for_done`, `t/verb/commit.t::test_amend_commit_for_an_archived_plan`. New call forms, no new test: `t/actions/E0.pm` (A218), `t/actions/E6.pm` (A106, A122; E6 drops `'for', $gid`).
+
+Checked unchanged, on the actions whose calls change: `t/verb/status.t::test_status_member_rereads_group_guide` (A218); the group tests of `t/verb/plan/abort.t` on A122 (`test_abort_group_member_unlinked`, `test_abort_group_member_with_commits`, `test_abort_group_needs_confirm`, `test_abort_group_aborts_open_members`, `test_abort_group_lists_archived_members`, `test_abort_group_removes_feature_branch`, `test_abort_group_rfcs`); `t/core/test_engine.t::test_plan_words_are_files_of_the_noun`, with `amend.t` leaving `t/verb/plan/`.
 
 ### Phase 1: The verb, one task per action
 Each action declares its spec, reads through `args_read` and returns its result (§2.1).
@@ -132,7 +135,7 @@ Each action declares its spec, reads through `args_read` and returns its result 
 - [ ] Task 1.3: `amend approve`, with `land-now`; `AAPP::Doc::Plan::ledger_number` split out of `_numbered`, with `t/core/doc_plan.t::test_ledger_number_forms` (`73`, `R73`, `r73`, `73..75`, `all` for `R`; `1`, `C1`, `c1` for `C`; anything else refused, silent). Tests: `t/verb/amend.t::test_approve_by_member_or_group_id`, `t/verb/amend.t::test_number_forms`, `t/verb/amend.t::test_land_now_branch_from_ledger_plan`, `t/verb/amend.t::test_amend_land_now_worktree_and_lease`, `t/verb/amend.t::test_amend_group_requests_decisions_and_waits_for`.
 - [ ] Task 1.4: `amend refuse`. Tests: `t/verb/amend.t::test_amend_refusals` (its refusals), `t/verb/amend.t::test_amend_group_requests_decisions_and_waits_for` (a refused request).
 - [ ] Task 1.5: `amend withdraw`. Test: `t/verb/amend.t::test_amend_withdraw_requests`.
-- [ ] Task 1.6: `amend decision`. Tests: `t/verb/amend.t::test_amend_decision_stamps_its_section`, `t/verb/amend.t::test_amend_unchanged_decision_names_withdraw`.
+- [ ] Task 1.6: `amend decision`; the drift refusals of `lib/AAPP/GroupDocs.pm` name `aapp amend decision <group-id>`. Tests: `t/verb/amend.t::test_amend_decision_stamps_its_section`, `t/verb/amend.t::test_amend_unchanged_decision_names_withdraw`, `t/core/group_docs.t::test_changed_section_refuses`.
 - [ ] Task 1.7: `amend deviation`. Tests: `t/verb/amend.t::test_amend_deviation_and_solo_requests`, `t/verb/amend.t::test_deviation_stays_in_own_amendments`.
 - [ ] Task 1.8: `amend status`, its JSON document. Test: `t/verb/amend.t::test_status_any_plan_any_status`.
 - [ ] Task 1.9: Owner = requester (§2.4) in `lib/AAPP/Doc/Plan.pm`, `lib/AAPP/Plan.pm` (`close_requests`, `freed_notice`'s hint), `lib/AAPP/Runner/Commit.pm` and `lib/AAPP/Hooks/PreCommit.pm` (`AAPP_AMENDMENT`). Tests: `t/core/doc_plan.t::test_line_kinds_round_trip`, `t/core/doc_plan.t::test_request_line_has_no_owner_part`, `t/core/pre-commit.t::test_amendment_commit_names_r_number`, `t/verb/commit.t::test_amend_commit_for_itself`, `t/verb/commit.t::test_amend_commit_takes_its_file_once`, `t/verb/commit.t::test_amend_land_now_lands_through_its_mini_plan`, `t/verb/commit.t::test_amend_group_done_refuses_open_requests`.
@@ -152,7 +155,7 @@ Each action declares its spec, reads through `args_read` and returns its result 
 
 
 ### Phase 4: User documentation
-- [ ] Task 4.1: The user pages this plan's change touches, in its own Target Files (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/08-output-json.md`, `docs/reference/09-event-telemetry.md`, `docs/reference/14-agent-skills-and-slash-commands.md`, `docs/reference/16-group-amendments.md`, `MANUAL.md`, `docs/recipes/workflows/refining-a-plan-to-freeze.md`; each re-checked against the code at refine.
+- [ ] Task 4.1: The user pages this plan's change touches, in its own Target Files (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/08-output-json.md`, `docs/reference/09-event-telemetry.md`, `docs/reference/14-agent-skills-and-slash-commands.md`, `docs/reference/16-group-amendments.md`, `MANUAL.md`, `docs/recipes/workflows/refining-a-plan-to-freeze.md`, `docs/guides/01-troubleshooting.md`; each re-checked against the code at refine.
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
@@ -196,6 +199,10 @@ Each action declares its spec, reads through `args_read` and returns its result 
 - [ ] `docs/reference/16-group-amendments.md` -> One verb, the ledger from the plan, owner = requester, requests returning at done.
 - [ ] `MANUAL.md` -> The amendment commands.
 - [ ] `docs/recipes/workflows/refining-a-plan-to-freeze.md` -> Amendment commands in the recipe.
+- [ ] `docs/guides/01-troubleshooting.md` -> The amendment commands.
+- [ ] `lib/AAPP/GroupDocs.pm` -> The drift refusals name `aapp amend decision`.
+- [ ] `t/core/group_docs.t` -> The refusal names the new form.
+- [ ] `lib/docs/core/group_docs.md` -> Its contract line.
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
@@ -206,6 +213,7 @@ Each action declares its spec, reads through `args_read` and returns its result 
 - [ ] `t/core/doc_plan.t` -> The request line.
 - [ ] `t/core/pre-commit.t` -> `AAPP_AMENDMENT`.
 - [ ] `t/core/hooks.t` -> `post-amend` in the catalog.
+- [ ] `t/core/group_docs.t` -> The drift refusal.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Grants of approved requests read the ledger as today.
@@ -220,6 +228,7 @@ Each action declares its spec, reads through `args_read` and returns its result 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-25:** Test inventory checked against the code: the GroupDocs drift refusals name `aapp amend decision` (`group_docs.t`, its contract, the module); the troubleshooting guide joins the pages; the tests kept green on the changed actions named.
 * **2026-11-24:** `reason` replaces `why`: the texts' placeholders and the `post-amend` payload field.
 * **2026-11-24:** §2.1: the ledger number's form is one function, `AAPP::Doc::Plan::ledger_number($given, $series)`, split out of `_numbered`, for R and C; the specs' target check calls it.
 * **2026-11-24:** Aligned with P-204 §2: `land-now`, the help notation, each action through `args_read` and the result renderer, one task per action with its tests; `templates/seeds/AGENTS.md` goes to the final member.
