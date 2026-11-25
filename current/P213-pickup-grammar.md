@@ -60,7 +60,7 @@ In the help notation of P-204 §2.
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-Order: step 3 of P-204, beside P-153. Every test of `t/verb/pickup.t` adds its ideas with the file as the middle text, so each is altered to `add [ file <path> ] "<title>" "<description>"`.
+Order: step 2 of P-204, beside P-205. Every test of `t/verb/pickup.t` adds its ideas with the file as the middle text, so each is altered to `add [ file <path> ] "<title>" "<description>"`.
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
