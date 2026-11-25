@@ -4,7 +4,7 @@
 * **Changelog:** Changed: one command grammar, action before target and free text last; `aapp amend` for every plan's ledger; an `aapp group` noun
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Feature Branch:** none
 * **Members:** P-156, P-205, P-208, P-153, P-206, P-210, P-211, P-212, P-213, P-214, P-217, P-218, P-219, P-220
@@ -288,6 +288,7 @@ A group plan (`# 🧩 Group Plan P-<n>:`, the one marker verbs read) is a planni
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-25:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-25:** §2: a member adding a `daily` verb adds its row to `templates/seeds/AGENTS.md`'s CLI Reference table (P-205 `amend`, P-153 `group`); the rest of the seed stays P-220's.
 * **2026-11-24:** §2: a trailing `help` prints that command's help at every layer.
 * **2026-11-24:** §2: a kind switch in front of `plan start`, `freeze-start` and `done` (P-153); `aapp plan <word>` canonical, the short forms aliases, `plan-status` leaves.
