@@ -41,8 +41,10 @@
 - Keep the general review rules in Step 2 (plan-as-source-of-truth, code-checked §3, §4 ownership and counter-arguments, explicit plan-edit gate).
 - Add a concise hint in Step 2.1: after opening/creating the RFC, read its *How to take part* block for governance-mode and RFC-specific rules.
 
-### 2.4 `docs/reference/03-configuration-matrix.md`
-- Document `aapp.governance` (`hitl` default, `strict`, `lax`, `autonomous`) alongside `aapp.governanceHandler`.
+### 2.4 Dedicated governance reference & configuration docs
+- **`NEW FILE` `docs/reference/20-lifecycle-governance.md`:** Dedicated user-facing reference covering `aapp.governance` (`hitl` default, `lax`, `strict`, `autonomous`), `aapp.governanceHandler`, `aapp.governanceTimeout`, the external handler JSON IPC contract (`lib/docs/core/governance.md`), and how RFCs (`aapp review draft`) adapt to the active mode.
+- **`docs/reference/03-configuration-matrix.md`:** Document `aapp.governance`, `aapp.governanceHandler`, and `aapp.governanceTimeout` under `## Governance`, linking to `20-lifecycle-governance.md`.
+- **`MANUAL.md`:** Add `20. Lifecycle Governance` to the Reference index.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break`
@@ -61,7 +63,7 @@
 - [ ] Task 1.3: Add the RFC header-block hint to `templates/skills/aapp-review/SKILL.md`.
 
 ### Phase 2: Documentation & Tests
-- [ ] Task 2.1: Document `aapp.governance` in `docs/reference/03-configuration-matrix.md` and update `lib/docs/verbs/review.md`.
+- [ ] Task 2.1: Create `docs/reference/20-lifecycle-governance.md`, document `aapp.governance*` in `docs/reference/03-configuration-matrix.md`, index it in `MANUAL.md`, and update `lib/docs/verbs/review.md`.
 - [ ] Task 2.2: Add `test_draft_governance_guidance` in `t/verb/review.t`.
 - [ ] Task 2.3: Run `prove -l t/verb/review.t` and `./aapp test strict quiet`.
 - [ ] Task 2.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
@@ -74,7 +76,9 @@
 - [ ] `templates/documents/rfc-template.md` -> Add plan-as-source-of-truth line and `{{GOVERNANCE_GUIDANCE}}` placeholder.
 - [ ] `lib/AAPP/Runner/Review/Draft.pm` -> Resolve `AAPP::Governance::governance_mode()` and render `GOVERNANCE_GUIDANCE`.
 - [ ] `templates/skills/aapp-review/SKILL.md` -> Add hint in Step 2 to read the RFC's *How to take part* block for mode/RFC-specific rules.
-- [ ] `docs/reference/03-configuration-matrix.md` -> Document `aapp.governance`.
+- [ ] `NEW FILE` -> `docs/reference/20-lifecycle-governance.md` -> Dedicated reference for lifecycle governance modes, handler IPC, and RFC guidance.
+- [ ] `docs/reference/03-configuration-matrix.md` -> Document `aapp.governance`, `aapp.governanceHandler`, and `aapp.governanceTimeout`.
+- [ ] `MANUAL.md` -> Index `20-lifecycle-governance.md` under Reference.
 - [ ] `lib/docs/verbs/review.md` -> Document `aapp.governance` read and `test_draft_governance_guidance`.
 - [ ] `t/verb/review.t` -> Add `test_draft_governance_guidance`.
 
