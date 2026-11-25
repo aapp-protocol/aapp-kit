@@ -10,7 +10,7 @@
 * **Base:** `066fdcf0` (feature/cli-grammar-standardization)
 * **Worktree:** .workspace/P156 (plan/P156-command-reader-and-result)
 * **Group:** P-204
-* **Commits:** none
+* **Commits:** `2be0b36b`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
