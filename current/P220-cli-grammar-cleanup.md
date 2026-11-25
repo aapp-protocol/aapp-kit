@@ -75,7 +75,7 @@ The same one-line legend stands in `aapp help` (P-217) and `CHEATSHEET.md` (P-15
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-Order: step 8 of P-204, alone and last; the group's `done` follows.
+Order: step 9 of P-204, alone and last; the group's `done` follows.
 
 ### Phase 1: The second path
 - [ ] Task 1.1: The renderer accepts only a result hash (§2.1); P-156's Fallback Inventory entry closed. Tests:
