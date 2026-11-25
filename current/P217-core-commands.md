@@ -51,6 +51,7 @@ Other rules:
 - `test` takes `quiet`; `AAPP::Runner::Test` stops putting `quiet` back into the arguments, since the engine reads `$AAPP::Runner::global_quiet`. `file` and `verb` are its words, the names their last target (P-204 §2).
 - `aapp test help` leaves with `help` in `@MODIFIERS` and `AAPP::Tests::print_help`: `aapp help test` is the one help.
 - `AAPP::Tests::parse_args` leaves: the spec and `args_read` replace it (P-204 §2, one reader).
+- The repository's docs-only test gate (`.agents/hooks/test-gate.sh`) already runs `AAPP_TEST_SANDBOX_STRICT=1 ./aapp test file doc_links quiet`, a form both readers accept; its full gate, `./aapp test strict quiet`, stays valid.
 
 ### 2.2 `aapp help`
 - With no verb, the catalog starts with the one-line legend of the notation (P-204 §2), the same line as `CHEATSHEET.md`'s, pointing to "How to read a command line" in `docs/reference/02-cli-commands-and-verbs.md`.
