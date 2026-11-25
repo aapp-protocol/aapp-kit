@@ -77,6 +77,9 @@ The same one-line legend stands in `aapp help` (P-217) and `CHEATSHEET.md` (P-15
 ## 🔨 3. Implementation Steps & Execution Checklist
 Order: step 9 of P-204, alone and last; the group's `done` follows.
 
+### 🧪 Required Tests (Failure & Boundary Assertions)
+> Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
+
 ### Phase 1: The second path
 - [ ] Task 1.1: The renderer accepts only a result hash (§2.1); P-156's Fallback Inventory entry closed. Tests:
   - `t/core/runner.t::test_bare_number_refused` -> a command returning a bare number is refused naming it, exit 1
@@ -129,6 +132,9 @@ Order: step 9 of P-204, alone and last; the group's `done` follows.
 - [ ] `lib/docs/core/template_sync.md` -> Its contract line.
 - [ ] `t/core/doc_links.t` -> The notation check, the legend.
 - [ ] `lib/docs/core/doc_links.md` -> Its contract lines.
+
+### 🧪 Required Test Files
+> Test files that must prove this plan's failure cases. Frozen with the blast radius.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `.agents/` -> The installed copies follow the templates through `aapp init`.
