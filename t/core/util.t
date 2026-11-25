@@ -236,6 +236,22 @@ sub test_snake_word_refusals
     return 1;
 }
 
+sub test_allow_list_exact
+{
+    my ($self) = @_;
+    my @severities = qw(Critical High Medium Low);
+    my ( $rc, $value ) = AAPP::Util::allow_list( 'High', \@severities );
+    $self->eq_or_die( $rc,    RETURN_OK, 'a word of the list is accepted' );
+    $self->eq_or_die( $value, 'High',    'and returned as given' );
+    foreach my $given ( 'high', 'HIGH', ' High', 'Hi', '', undef ) {
+        my $shown = $given // 'undef';
+        ( $rc, $value ) = AAPP::Util::allow_list( $given, \@severities );
+        $self->eq_or_die( $rc, RETURN_FAIL, "'$shown' is refused: no case folding, no pattern" );
+        $self->match_or_die( $value, qr/Critical, High, Medium, Low/, "naming the allowed words for '$shown'" );
+    }
+    return 1;
+}
+
 sub test_plan_number_bare
 {
     my ($self) = @_;

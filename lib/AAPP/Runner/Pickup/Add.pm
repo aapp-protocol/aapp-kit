@@ -8,261 +8,197 @@ use 5.026;
 use File::Basename ();
 use File::Path ();
 
-use AAPP::CommitEngine ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL DEFAULT_PICKUP_TITLE_MAX PICKUP_DATE_REGEX);
+use AAPP::Constants qw(RETURN_OK RETURN_FAIL PICKUP_DATE_REGEX);
 use AAPP::HookDispatcher ();
 use AAPP::JSON ();
-use AAPP::Logger ();
-use AAPP::Paths ();
 use AAPP::Pickup ();
 use AAPP::Runner ();
-use AAPP::State ();
+use AAPP::Runner::Pickup ();
+use AAPP::Util ();
 
-our $USAGE = 'aapp pickup add "<title>" "<file>" "<description>" | aapp pickup add stdin [json]';
+# The two forms: an idea from the command line, or ideas from JSON on stdin.
+our %SPEC = (
+    verb     => 'pickup add',
+    keywords => { file => 'optional' },
+    texts    => 2,
+);
+our %SPEC_STDIN = (
+    verb   => 'pickup add',
+    tokens => ['stdin'],
+    texts  => 0,
+);
 
 # Usage     : AAPP::Runner::Pickup::Add->run(@args)
-# Purpose   : Adds one idea via positional CLI arguments, or single/batch ideas via strict stdin JSON.
-# Returns   : RETURN_OK; RETURN_FAIL on validation or hook refusal.
+# Purpose   : Adds one idea from 'add [ file <path> ] "<title>" "<description>"', or one or several from
+#             strict JSON on stdin ('add stdin'), and commits them.
+# Returns   : The result: the commit and the ideas added; a refusal on validation or hook refusal.
 sub run
 {
     my ( $class, @args ) = @_;
-    my @orig_args = @args;
-    my $json = $AAPP::Runner::global_json || grep { $_ eq 'json' } @args;
-    @args = grep { $_ ne 'json' } @args;
-
-    if ( !@args ) {
-        return _refuse( $json, "Usage: $USAGE" );
+    my $stdin = @args && $args[0] eq 'stdin';
+    my ( $rc, $parsed ) = AAPP::Util::args_read( $stdin ? \%SPEC_STDIN : \%SPEC, @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
     }
-
-    my $plans = AAPP::State::plans_root();
-    if ( !defined $plans || !-d $plans ) {
-        return _refuse( $json, ".plans directory not found. Run 'aapp init'." );
+    my $paths;
+    ( $rc, $paths ) = AAPP::Runner::Pickup::paths();
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($paths);
     }
+    File::Path::make_path( $paths->{dir} ) unless -d $paths->{dir};
 
-    my $pickup_file = "$plans/pickup.md";
-    my $pickup_dir  = "$plans/pickup";
-    File::Path::make_path($pickup_dir) unless -d $pickup_dir;
+    my ($existing) = AAPP::Pickup::read_pickup( $paths->{file}, $paths->{dir} );
+    my %seen_titles = map { lc( $_->{title} ) => 1 } @{$existing};
 
-    my ( $existing_items, $raw_lines ) = AAPP::Pickup::read_pickup( $pickup_file, $pickup_dir );
-    my %seen_titles = map { lc( $_->{title} ) => 1 } @$existing_items;
-
-    my @ideas_to_add;
-
-    if ( $args[0] eq 'stdin' ) {
-        my $input = do { local $/; <STDIN> };
-        if ( !defined $input || $input =~ /^\s*$/ ) {
-            return _refuse( $json, "No JSON input received on stdin." );
-        }
-        my ( $j_rc, $decoded ) = AAPP::JSON::decode($input); $decoded = undef if $j_rc != RETURN_OK;
-        if ( !$decoded ) {
-            return _refuse( $json, "Invalid JSON input on stdin: strictly JSON format required." );
-        }
-        my @raw_list = ref($decoded) eq 'ARRAY' ? @$decoded : ($decoded);
-        for my $raw (@raw_list) {
-            if ( ref($raw) ne 'HASH' ) {
-                return _refuse( $json, "JSON input must be an object or array of objects." );
-            }
-            my $v_rc = _validate_idea( $raw, \%seen_titles, $json );
-            return $v_rc if $v_rc != RETURN_OK;
-            push @ideas_to_add, $raw;
-        }
+    my $ideas;
+    if ($stdin) {
+        ( $rc, $ideas ) = stdin_ideas();
     } else {
-        if ( @args < 3 ) {
-            return _refuse( $json, "Usage: $USAGE" );
-        }
-        my ( $title, $file, $desc ) = splice( @args, 0, 3 );
-        my $idea = {
-            title       => $title,
-            file        => $file,
-            description => $desc,
-        };
-        my $v_rc = _validate_idea( $idea, \%seen_titles, $json );
-        return $v_rc if $v_rc != RETURN_OK;
-        push @ideas_to_add, $idea;
+        $ideas = [ { title => $parsed->{texts}[0], file => $parsed->{keywords}{file} // '', description => $parsed->{texts}[1] } ];
     }
-
-    # pre-pickup hook gate
-    my $pre_rc = AAPP::HookDispatcher::dispatch_hook(
-        'pre-pickup',
-        '{"command": "pickup", "event": "add", "args": [' . join( ', ', map { AAPP::JSON::json_str($_) } @orig_args ) . ']}'
-    );
-    if ( $pre_rc != 0 ) {
-        return RETURN_FAIL;
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($ideas);
     }
-
-    my @paths_to_commit = ('pickup.md');
-    my @new_lines;
-
-    for my $idea (@ideas_to_add) {
-        my $date = $idea->{date} // AAPP::Pickup::today_utc();
-        my $file = $idea->{file} // '';
-        my $cat  = $idea->{category} // '';
-
-        if ( $cat ne '' && $file ne '' && $file !~ m{^sort/} ) {
-            $file = "sort/$cat/$file";
-        }
-
-        # If content provided, write file
-        if ( defined $idea->{content} && $file ne '' ) {
-            my $target_path = "$pickup_dir/$file";
-            my $parent_dir  = File::Basename::dirname($target_path);
-            File::Path::make_path($parent_dir) unless -d $parent_dir;
-
-            if ( open my $cfh, '>:encoding(UTF-8)', $target_path ) {
-                print $cfh $idea->{content};
-                close $cfh;
-                
-            } else {
-                return _refuse( $json, "Could not write detail file '$target_path': $!" );
-            }
-        } elsif ( $file ne '' ) {
-            # Ensure sort/<cat> folder exists if path points to it
-            if ( $file =~ m{^sort/([^/]+)/} ) {
-                File::Path::make_path("$pickup_dir/sort/$1");
-            }
-        }
-
-        $idea->{date} = $date;
-        $idea->{file} = $file;
-        my $line = AAPP::Pickup::format_line( $date, $idea->{title}, $file, $idea->{description}, 0 );
-        push @new_lines, $line;
-    }
-
-    # Append lines to pickup.md
-    if ( open my $pfh, '>>:encoding(UTF-8)', $pickup_file ) {
-        for my $l (@new_lines) {
-            print $pfh "$l\n";
-        }
-        close $pfh;
-    } else {
-        return _refuse( $json, "Could not append to $pickup_file: $!" );
-    }
-
-    # Commit in .plans worktree
-    my $subj;
-    if ( @ideas_to_add == 1 ) {
-        $subj = "plan(refine): pickup add " . $ideas_to_add[0]->{title};
-    } else {
-        $subj = "plan(refine): pickup add batch (" . scalar(@ideas_to_add) . " ideas)";
-    }
-    # Enforce subject max len
-    if ( length($subj) > 72 ) {
-        $subj = substr( $subj, 0, 69 ) . '...';
-    }
-
-    my $c_rc = AAPP::CommitEngine::plans_commit( $subj, @paths_to_commit );
-    if ( $c_rc != RETURN_OK ) {
-        return RETURN_FAIL;
-    }
-
-    my $commit_sha = AAPP::Pickup::last_commit_sha($plans) // '';
-
-    # Output and post-pickup hook
-    if ($json) {
-        my @json_added;
-        for my $it (@ideas_to_add) {
-            push @json_added, AAPP::JSON::json_obj(
-                date        => AAPP::JSON::json_str( $it->{date} ),
-                title       => AAPP::JSON::json_str( $it->{title} ),
-                file        => AAPP::JSON::json_str( $it->{file} ),
-                description => AAPP::JSON::json_str( $it->{description} ),
-            );
-        }
-        my $doc = AAPP::JSON::json_obj(
-            command => AAPP::JSON::json_str('pickup'),
-            action  => AAPP::JSON::json_str('add'),
-            commit  => AAPP::JSON::json_str($commit_sha),
-            count   => AAPP::JSON::json_num( scalar(@ideas_to_add) ),
-            added   => AAPP::JSON::json_list(@json_added),
-        );
-        print STDOUT "$doc\n";
-    } else {
-        for my $it (@ideas_to_add) {
-            AAPP::Logger::print_msg( 'NOTICE', "Added pickup idea: $it->{title}" );
+    foreach my $idea ( @{$ideas} ) {
+        my ( $v_rc, $why ) = validate_idea( $idea, \%seen_titles );
+        if ( $v_rc != RETURN_OK ) {
+            return AAPP::Runner::refusal($why);
         }
     }
 
-    for my $it (@ideas_to_add) {
-        AAPP::HookDispatcher::dispatch_hook(
-            'post-pickup',
-            '{"command": "pickup", "event": "add", "commit": ' . AAPP::JSON::json_str($commit_sha)
-              . ', "idea": ' . AAPP::JSON::json_obj(
-                date        => AAPP::JSON::json_str( $it->{date} ),
-                title       => AAPP::JSON::json_str( $it->{title} ),
-                file        => AAPP::JSON::json_str( $it->{file} ),
-                description => AAPP::JSON::json_str( $it->{description} ),
-              ) . '}'
-        );
+    if ( AAPP::Runner::Pickup::gate( 'add', @args ) != RETURN_OK ) {
+        return AAPP::Runner::refusal("The pre-pickup hook refused 'pickup add'.");
     }
 
-    return RETURN_OK;
+    my @lines;
+    foreach my $idea ( @{$ideas} ) {
+        my ( $w_rc, $why ) = place_idea( $idea, $paths->{dir} );
+        if ( $w_rc != RETURN_OK ) {
+            return AAPP::Runner::refusal($why);
+        }
+        push @lines, AAPP::Pickup::format_line( $idea->{date}, $idea->{title}, $idea->{file}, $idea->{description}, 0 );
+    }
+
+    my $pfh;
+    if ( !open( $pfh, '>>:encoding(UTF-8)', $paths->{file} ) ) {
+        return AAPP::Runner::refusal("Could not append to $paths->{file}: $!");
+    }
+    print {$pfh} map { "$_\n" } @lines;
+    close($pfh);
+
+    my $text = @{$ideas} == 1 ? $ideas->[0]{title} : scalar( @{$ideas} ) . ' ideas';
+    my $sha;
+    ( $rc, $sha ) = AAPP::Runner::Pickup::commit( 'add', $text, 'pickup.md' );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($sha);
+    }
+
+    my @added = map { AAPP::Runner::Pickup::idea_data($_) } @{$ideas};
+    foreach my $idea (@added) {
+        AAPP::HookDispatcher::dispatch_hook( 'post-pickup',
+            '{"command": "pickup", "event": "add", "commit": ' . AAPP::JSON::json_str($sha) . ', "idea": ' . AAPP::JSON::encode($idea) . '}' );
+    }
+    my $message = @added == 1 ? "Added pickup idea: $added[0]{title}" : 'Added ' . scalar(@added) . ' pickup ideas: ' . join( ', ', map { $_->{title} } @added );
+    return AAPP::Runner::Pickup::result( $message, AAPP::Runner::Pickup::fields( commit => $sha, ideas => \@added ) );
 }
 
-sub _validate_idea
+# Usage     : my ($rc, $ideas) = stdin_ideas()
+# Purpose   : Reads one idea object, or a list of them, as strict JSON from stdin.
+# Returns   : (RETURN_OK, \@ideas), or (RETURN_FAIL, $message).
+sub stdin_ideas
 {
-    my ( $idea, $seen, $json ) = @_;
+    my $input = do { local $/; <STDIN> };
+    if ( !defined $input || $input =~ /^\s*$/ ) {
+        return ( RETURN_FAIL, "No JSON input received on stdin." );
+    }
+    my ( $j_rc, $decoded ) = AAPP::JSON::decode($input);
+    if ( $j_rc != RETURN_OK || !$decoded ) {
+        return ( RETURN_FAIL, "Invalid JSON input on stdin: strictly JSON format required." );
+    }
+    my @ideas = ref($decoded) eq 'ARRAY' ? @{$decoded} : ($decoded);
+    if ( grep { ref($_) ne 'HASH' } @ideas ) {
+        return ( RETURN_FAIL, "JSON input must be an object or array of objects." );
+    }
+    return ( RETURN_OK, \@ideas );
+}
+
+# Usage     : my ($rc, $why) = validate_idea($idea, \%seen_titles)
+# Purpose   : Checks and trims an idea's fields: a title without colons within aapp.pickupTitleMax and not
+#             taken, a one-line description, a file inside .plans/pickup/, a date YYYY-MM-DD.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, $message).
+sub validate_idea
+{
+    my ( $idea, $seen ) = @_;
 
     my $title = $idea->{title};
     if ( !defined $title || $title =~ /^\s*$/ ) {
-        return _refuse( $json, "Idea title is required." );
+        return ( RETURN_FAIL, "Idea title is required." );
     }
     $title =~ s/^\s+|\s+$//g;
     $idea->{title} = $title;
-
     if ( $title =~ /:/ ) {
-        return _refuse( $json, "Title '$title' cannot contain colons." );
+        return ( RETURN_FAIL, "Title '$title' cannot contain colons." );
     }
-
     my $max_len = AAPP::Pickup::pickup_title_max();
     if ( length($title) > $max_len ) {
-        return _refuse( $json, "Title '$title' is " . length($title) . " characters; at most $max_len (aapp.pickupTitleMax)." );
+        return ( RETURN_FAIL, "Title '$title' is " . length($title) . " characters; at most $max_len (aapp.pickupTitleMax)." );
     }
-
     if ( $seen->{ lc($title) } ) {
-        return _refuse( $json, "An idea with title '$title' already exists in pickup.md." );
+        return ( RETURN_FAIL, "An idea with title '$title' already exists in pickup.md." );
     }
     $seen->{ lc($title) } = 1;
 
     my $desc = $idea->{description};
     if ( !defined $desc || $desc =~ /^\s*$/ ) {
-        return _refuse( $json, "Idea description is required." );
+        return ( RETURN_FAIL, "Idea description is required." );
     }
     $desc =~ s/^\s+|\s+$//g;
     if ( $desc =~ /\n/ ) {
-        return _refuse( $json, "Idea description must be a single line without newlines." );
+        return ( RETURN_FAIL, "Idea description must be a single line without newlines." );
     }
     $idea->{description} = $desc;
 
     my $file = $idea->{file} // '';
     $file =~ s/^\s+|\s+$//g;
     $idea->{file} = $file;
-
     if ( $file ne '' && !AAPP::Pickup::validate_file_path($file) ) {
-        return _refuse( $json, "Invalid file path '$file': traversal (.. or leading /) is prohibited." );
+        return ( RETURN_FAIL, "Invalid file path '$file': traversal (.. or leading /) is prohibited." );
     }
 
     if ( defined $idea->{date} && $idea->{date} !~ PICKUP_DATE_REGEX ) {
-        return _refuse( $json, "Invalid date format '$idea->{date}'; expected YYYY-MM-DD." );
+        return ( RETURN_FAIL, "Invalid date format '$idea->{date}'; expected YYYY-MM-DD." );
     }
-
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
-sub _refuse
+# Usage     : my ($rc, $why) = place_idea($idea, $pickup_dir)
+# Purpose   : Settles an idea's date and file: a category puts the file under sort/<category>/; content
+#             given is written to the file; a sort/<category>/ folder named is created.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, $message) when the file cannot be written.
+sub place_idea
 {
-    my ( $json, $msg ) = @_;
-    if ($json) {
-        my $doc = AAPP::JSON::json_obj(
-            command => AAPP::JSON::json_str('pickup'),
-            action  => AAPP::JSON::json_str('add'),
-            status  => AAPP::JSON::json_str('refused'),
-            error   => AAPP::JSON::json_str($msg),
-        );
-        print STDOUT "$doc\n";
-    } else {
-        AAPP::Logger::print_msg( 'ERROR', $msg );
+    my ( $idea, $pickup_dir ) = @_;
+    $idea->{date} //= AAPP::Pickup::today_utc();
+    my $file = $idea->{file} // '';
+    my $cat  = $idea->{category} // '';
+    if ( $cat ne '' && $file ne '' && $file !~ m{^sort/} ) {
+        $file = "sort/$cat/$file";
     }
-    return RETURN_FAIL;
+    $idea->{file} = $file;
+    if ( defined $idea->{content} && $file ne '' ) {
+        my $target = "$pickup_dir/$file";
+        my $parent = File::Basename::dirname($target);
+        File::Path::make_path($parent) unless -d $parent;
+        my $cfh;
+        if ( !open( $cfh, '>:encoding(UTF-8)', $target ) ) {
+            return ( RETURN_FAIL, "Could not write detail file '$target': $!" );
+        }
+        print {$cfh} $idea->{content};
+        close($cfh);
+    } elsif ( $file =~ m{^sort/([^/]+)/} ) {
+        File::Path::make_path("$pickup_dir/sort/$1");
+    }
+    return ( RETURN_OK, '' );
 }
 
 1;

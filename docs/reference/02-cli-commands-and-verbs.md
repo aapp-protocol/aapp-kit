@@ -242,19 +242,21 @@ Settings: [Issues & Fixes](03-configuration-matrix.md#issues--fixes). Background
 
 ### `aapp pickup`
 ```text
-aapp pickup [list [<n> | all] [category <cat>] [older-than <N>d] [sort age] [json]]
-aapp pickup categories [json]
-aapp pickup add "<title>" "<file>" "<description>"
-aapp pickup add stdin [json]
-aapp pickup edit "<key>" "<new title>" "<file>" "<description>"
-aapp pickup delete "<key>"
-aapp pickup draft "<key>" [plan <slug> | issue <sev> <type>]
+aapp pickup [ list [ <n> | all ] [ category <cat> ] [ older-than <N>d ] [ sort age ] [ search <text> [ search <text> ]... ] ]
+aapp pickup categories
+aapp pickup add [ file <path> ] "<title>" "<description>"
+aapp pickup add stdin
+aapp pickup edit <key> [ file <path> ] "<title>" "<description>"
+aapp pickup delete <key>
+aapp pickup draft <key> [ plan <slug> | issue <sev> <type> ]
 aapp pickup commit "<msg>"
 ```
-- `list` (default) / `categories`: lists ideas in `.plans/pickup.md` and categories under `.plans/pickup/sort/`.
-- `add` / `edit` / `delete`: manages ideas in `pickup.md` (and optional detail files under `.plans/pickup/`).
-- `draft`: promotes an idea to a draft plan or an issue.
+- `list` (default) / `categories`: lists ideas in `.plans/pickup.md` and categories under `.plans/pickup/sort/`; `search <text>` keeps the ideas whose title or description holds every text given.
+- `add` / `edit` / `delete`: manages ideas in `pickup.md`; `file <path>` names an idea's detail file under `.plans/pickup/` (`file none` on `edit` removes it). `edit` replaces the title and the description; without `file` the file stays.
+- `<key>`: an idea's exact title, or its index from the last `list`.
+- `draft`: promotes an idea to a draft plan, or to an issue: `<sev>` one of `Critical`, `High`, `Medium`, `Low` and `<type>` one of the project's `aapp.issueTypes` (default `CORE`), each exactly as its list writes it.
 - `commit "<msg>"`: validates and commits hand edits to `pickup.md`.
+- Each command is one commit in `.plans`, its subject `pickup(<command>): …`.
 
 ### `aapp offline`
 ```text

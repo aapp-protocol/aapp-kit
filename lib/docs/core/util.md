@@ -28,6 +28,9 @@
 - **`snake_word($given, $allowed, $max_len)`** accepts one snake word (`^[A-Za-z0-9_]+$`) of at most
   `$max_len` characters, matched regardless of case against `$allowed`, a list or a single text. It
   returns `(RETURN_OK, $spelling)` with the allowed value's own spelling, or `(RETURN_FAIL, $message)`.
+- **`allow_list($given, $allowed)`** accepts only a value that is a member of the list `$allowed`, exactly
+  as written: a hash lookup, with no pattern and no case folding. It returns `(RETURN_OK, $given)`, or
+  `(RETURN_FAIL, $message)` naming the allowed values. Issue severity and type are checked by it (P-213).
 - **`plan_number($item)`** gives the number of a plan from its id (`128`, `P-128`, `P128`, `p-128`,
   zero-padded) or its file name (`P128-slug.md`, with or without a folder); nothing for any other text.
   `AAPP::State::resolve_plan_path` reads a plan id through it.
@@ -49,4 +52,5 @@ Run: `aapp test util`
 - `t/core/util.t::test_args_read_quiet_by_spec` -> `quiet` is refused unless the spec takes it
 - `t/core/util.t::test_snake_word_list_and_text` -> a list and a single text are matched regardless of case; the allowed spelling is returned; a word off the list is refused naming the allowed ones
 - `t/core/util.t::test_snake_word_refusals` -> a hyphen, a space, an empty value and a value over `$max_len` are refused
+- `t/core/util.t::test_allow_list_exact` -> a member of the list is accepted and returned as given; another case, a space, a part, an empty or no value are refused, naming the allowed values
 - `t/core/util.t::test_plan_number_bare` -> `128`, `P-128`, `P128`, `p128`, `P-0128` and `P128-slug.md` give 128; `#128`, `128x` and an empty value give none

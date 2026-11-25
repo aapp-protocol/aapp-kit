@@ -1,19 +1,23 @@
-# pickup <word> [args]
+# pickup [ list [ <n> | all ] [ category <cat> ] [ older-than <N>d ] [ sort age ] [ search <text> [ search <text> ]... ] ] | categories | add [ file <path> ] "<title>" "<description>" | add stdin | edit <key> [ file <path> ] "<title>" "<description>" | delete <key> | draft <key> [ plan <slug> | issue <sev> <type> ] | commit "<msg>"
 
 ## Ingress
-- `list [<n> | all] [category <cat>] [older-than <N>d] [sort age] [json]`: list ideas
-- `categories [json]`: scan sort/ and list categories and idea counts
-- `add "<title>" "<file>" "<description>"`: append new idea with today's date
-- `add stdin [json]`: add idea(s) via strict stdin JSON (optional content written to file)
-- `edit "<key>" "<new title>" "<file>" "<description>"`: edit idea by exact title or fingerprint-guarded 1-based index
-- `delete "<key>"`: remove idea and unlink detail file
-- `draft "<key>" [plan <slug> | issue <sev> <type>]`: promotion bridge to plan or issue
-- `commit "<msg>"`: validate manual edits to pickup.md and commit
+- `pickup` alone runs `pickup list`
+- `list [ <n> | all ] [ category <cat> ] [ older-than <N>d ] [ sort age ] [ search <text> [ search <text> ]... ]`: list ideas (20 by default); `search` keeps the ideas whose title or description holds every text given, in any case
+- `categories`: scan `sort/` and list the categories with their idea counts
+- `add [ file <path> ] "<title>" "<description>"`: append a new idea with today's date; `file` names its detail file under `.plans/pickup/`
+- `add stdin`: add one idea or several from strict JSON on stdin (an object or a list of objects: `title`, `description`, optional `file`, `category`, `date`, `content`; `content` is written to the file)
+- `edit <key> [ file <path> ] "<title>" "<description>"`: replace an idea's title and description; `file` replaces its file (`file none` removes it and its detail file); without `file` the file stays
+- `delete <key>`: remove the idea and its detail file
+- `draft <key> [ plan <slug> | issue <sev> <type> ]`: promote the idea to a plan (the slug from its title by default) or an issue, removing its line, in one commit
+- `commit "<msg>"`: check hand edits of `pickup.md` and commit them
+- `<key>`: the idea's exact title, or its 1-based index from the last `list` (refused when `pickup.md` changed since)
+- `<sev>`: one of `ISSUE_SEVERITIES` (`Critical`, `High`, `Medium`, `Low`), exactly as written; `<type>`: one of the project's `aapp.issueTypes` (default `CORE`), exactly as written (`AAPP::Util::allow_list`)
 
 ## Preconditions
 - Inside a Git repository whose `.plans/` exists
 
 ## Failure modes
+- an argument the command does not take, a missing or extra text -> exit 1, ending `see 'aapp help pickup'`
 - unknown subcommand -> exit 1, error naming known words
 - malformed line in pickup.md during commit -> exit 1, error naming line number
 - title exceeding `aapp.pickupTitleMax` -> exit 1
@@ -21,10 +25,12 @@
 - index addressing with modified pickup.md (fingerprint mismatch) -> exit 1
 - stdin non-JSON input -> exit 1, strict JSON error
 - traversal path in file -> exit 1, traversal prohibited
+- a severity or type not on its list, in other letters included -> exit 1 before any write, naming the list
 
 ## Effects (happy path)
 - mutates `.plans/pickup.md` and related detail files under `.plans/pickup/`
-- commits changes in `.plans/` worktree with atomic lifecycle commits
+- commits in the `.plans/` worktree, one commit per command, subjects `pickup(add): <title>` (`pickup(add): <n> ideas` for several), `pickup(edit): <title>`, `pickup(delete): <title>`, `pickup(draft): P-<n> <slug>` or `pickup(draft): #<n> <title>`, `pickup(commit): <msg>`
+- answers through the result renderer; with `json` the fields after the envelope: `list` `total`, `shown`, `fingerprint`, `items`; `categories` `total`, `categories`; `add` `commit`, `ideas`; `edit` and `delete` `commit`, `idea`; `draft` `commit`, `idea`, `plan`, `issue`; `commit` `commit`, `paths` (`docs/reference/08-output-json.md`)
 - emits `pre-pickup` (gate) and `post-pickup` (observer) hook events
 
 ## Exit
@@ -33,11 +39,18 @@
 ## Tests
 Run: `aapp test verb pickup`
 
-- `t/verb/pickup.t::test_list_empty_and_populated` -> listing open ideas displays relative age and category
-- `t/verb/pickup.t::test_add_cli_and_stdin` -> adding via positional CLI and stdin JSON appends 4-field line and writes content file
-- `t/verb/pickup.t::test_edit_and_delete` -> editing fields and deleting with detail file unlinking
+- `t/verb/pickup.t::test_list_empty_and_populated` -> listing open ideas displays relative age and category; `list json` is the `pickup list` document
+- `t/verb/pickup.t::test_list_search_keyword` -> `search <text>` keeps the ideas holding every text given; a bare word is refused
+- `t/verb/pickup.t::test_add_file_keyword_texts_last` -> `file <path>` before title and description; three texts are refused; the subject is `pickup(add): …`
+- `t/verb/pickup.t::test_add_cli_and_stdin` -> adding with title and description writes an empty file cell; stdin JSON appends 4-field lines and writes content files; a duplicate title is refused
+- `t/verb/pickup.t::test_edit_key_file_texts_last` -> `<key>`, then `file`, then title and description; the subject is `pickup(edit): …`
+- `t/verb/pickup.t::test_edit_and_delete` -> editing title and description keeps the file; deleting removes the line
 - `t/verb/pickup.t::test_fingerprint_guard` -> index addressing refuses when pickup.md has changed since last listing
 - `t/verb/pickup.t::test_categories_discovery` -> categories scans sort/ directory and aggregates counts
 - `t/verb/pickup.t::test_draft_promotion_to_plan` -> draft promotes idea to new plan blueprint atomically
+- `t/verb/pickup.t::test_draft_subject` -> the subject is `pickup(draft): P-<n> <slug>`
 - `t/verb/pickup.t::test_draft_promotion_to_issue` -> draft promotes idea to new issue in ISSUES.md atomically
+- `t/verb/pickup.t::test_draft_issue_fields_from_lists` -> a severity or type in other letters is refused before any write, naming its list; a type of `aapp.issueTypes` is stored as the list writes it
+- `t/verb/pickup.t::test_delete_subject` -> the subject is `pickup(delete): …`
+- `t/verb/pickup.t::test_commit_subject` -> the subject is `pickup(commit): …`
 - `t/verb/pickup.t::test_pickup_commit_validation` -> pickup commit validates all 4 fields before committing manual edits

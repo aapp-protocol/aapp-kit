@@ -10,9 +10,10 @@ BEGIN {
 }
 
 use Cwd ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR CONFIG_FILE_NAME);
+use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR CONFIG_FILE_NAME DEFAULT_ISSUE_TYPES ISSUE_TYPE_MAX_LEN);
 use AAPP::Logger ();
 use AAPP::Paths ();
+use AAPP::Util ();
 
 our %config;
 our %config_source;
@@ -430,6 +431,26 @@ sub get_bool
     }
     AAPP::Logger::print_msg( 'ERROR', "$key is '$v'; it must be true or false." );
     return ( RETURN_ERROR, undef );
+}
+
+# Usage     : my ($rc, $types) = AAPP::Config::issue_types()
+# Purpose   : The project's issue types from aapp.issueTypes, a space-separated list in its own letters
+#             (DEFAULT_ISSUE_TYPES when unset); each word one snake word of at most ISSUE_TYPE_MAX_LEN.
+# Returns   : (RETURN_OK, \@types), or (RETURN_FAIL, $message) naming the setting.
+sub issue_types
+{
+    my $value = get('aapp.issueTypes') // DEFAULT_ISSUE_TYPES;
+    my @types = split( ' ', $value );
+    if ( !@types ) {
+        return ( RETURN_FAIL, "aapp.issueTypes is '$value'; it must list at least one type." );
+    }
+    foreach my $type (@types) {
+        my ( $rc, $why ) = AAPP::Util::snake_word( $type, $type, ISSUE_TYPE_MAX_LEN );
+        if ( $rc != RETURN_OK ) {
+            return ( RETURN_FAIL, "aapp.issueTypes is '$value'; $why." );
+        }
+    }
+    return ( RETURN_OK, \@types );
 }
 
 # Usage     : my $rc = AAPP::Config::set('aapp.planId', 128)

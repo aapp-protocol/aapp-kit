@@ -5,289 +5,213 @@ use warnings;
 use utf8;
 use 5.026;
 
-use File::Basename ();
 use File::Copy ();
 use File::Path ();
 
-use AAPP::CommitEngine ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL DEFAULT_PICKUP_TITLE_MAX ISSUE_SYMPTOM_MAX);
+use AAPP::Config ();
+use AAPP::Constants qw(RETURN_OK RETURN_FAIL ISSUE_SYMPTOM_MAX ISSUE_SEVERITIES);
 use AAPP::HookDispatcher ();
 use AAPP::Issue ();
 use AAPP::JSON ();
-use AAPP::Logger ();
 use AAPP::Paths ();
 use AAPP::Pickup ();
 use AAPP::Runner ();
-use AAPP::Runner::Issue::Log ();
+use AAPP::Runner::Pickup ();
 use AAPP::State ();
+use AAPP::Util ();
 
-our $USAGE = 'aapp pickup draft "<key>" [plan <slug> | issue <sev> <type>]';
+# The two forms: 'draft <key> [ plan <slug> ]' and 'draft <key> issue <sev> <type>'.
+our %SPEC = (
+    verb     => 'pickup draft',
+    targets  => [ { name => 'key', count => 'one' } ],
+    keywords => { plan => 'optional' },
+    texts    => 0,
+);
+our %SPEC_ISSUE = (
+    verb    => 'pickup draft',
+    targets => [
+        { name => 'key',  count => 'one' },
+        { name => 'kind', count => 'one', check => sub { return $_[0] eq 'issue' ? 1 : 0; } },
+        { name => 'sev',  count => 'one' },
+        { name => 'type', count => 'one' },
+    ],
+    texts => 0,
+);
 
-# Usage     : AAPP::Runner::Pickup::Draft->run($key, [plan <slug> | issue <sev> <type>])
-# Purpose   : Promotion Bridge: Scaffolds a new plan or issue from the idea, copies detail file,
-#             and removes the pickup line in one atomic commit.
-# Returns   : RETURN_OK; RETURN_FAIL on error.
+# Usage     : AAPP::Runner::Pickup::Draft->run($key, [plan => $slug | issue => $sev, $type])
+# Purpose   : Promotion bridge: scaffolds a new plan or logs a new issue from the idea, copies its detail
+#             file to a plan, and removes the pickup line, in one commit.
+# Returns   : The result: the commit, the idea, and the plan or issue made; a refusal on error.
 sub run
 {
     my ( $class, @args ) = @_;
-    my @orig_args = @args;
-    my $json = $AAPP::Runner::global_json || grep { $_ eq 'json' } @args;
-    @args = grep { $_ ne 'json' } @args;
-
-    if ( !@args ) {
-        return _refuse( $json, "Usage: $USAGE" );
+    my $issue = @args > 1 && $args[1] eq 'issue';
+    my ( $rc, $parsed ) = AAPP::Util::args_read( $issue ? \%SPEC_ISSUE : \%SPEC, @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
     }
-
-    my $key = shift(@args);
-
-    my $mode = 'plan';
-    my $slug = undef;
-    my ( $sev, $type ) = ( 'Medium', 'CORE' );
-
-    if (@args) {
-        if ( $args[0] eq 'plan' ) {
-            shift(@args);
-            $slug = shift(@args) if @args;
-        } elsif ( $args[0] eq 'issue' ) {
-            $mode = 'issue';
-            shift(@args);
-            $sev  = shift(@args) if @args;
-            $type = shift(@args) if @args;
-        } else {
-            $slug = shift(@args);
+    my ( $key, undef, $sev, $type ) = @{ $parsed->{targets} };
+    if ($issue) {
+        my ( $f_rc, $why ) = issue_fields( $sev, $type );
+        if ( $f_rc != RETURN_OK ) {
+            return AAPP::Runner::refusal($why);
         }
     }
-
-    my $plans = AAPP::State::plans_root();
-    if ( !defined $plans || !-d $plans ) {
-        return _refuse( $json, ".plans directory not found. Run 'aapp init'." );
+    my $paths;
+    ( $rc, $paths ) = AAPP::Runner::Pickup::paths();
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($paths);
     }
 
-    my $pickup_file = "$plans/pickup.md";
-    my $pickup_dir  = "$plans/pickup";
-
-    my ( $r_rc, $target_item, $err_msg ) = AAPP::Pickup::resolve_key( $key, $pickup_file, $pickup_dir );
+    my ( $r_rc, $item, $err ) = AAPP::Pickup::resolve_key( $key, $paths->{file}, $paths->{dir} );
     if ( $r_rc != RETURN_OK ) {
-        return _refuse( $json, $err_msg );
+        return AAPP::Runner::refusal($err);
     }
 
-    # pre-pickup hook gate
-    my $pre_rc = AAPP::HookDispatcher::dispatch_hook(
-        'pre-pickup',
-        '{"command": "pickup", "event": "draft", "args": [' . join( ', ', map { AAPP::JSON::json_str($_) } @orig_args ) . ']}'
-    );
-    if ( $pre_rc != 0 ) {
-        return RETURN_FAIL;
+    if ( AAPP::Runner::Pickup::gate( 'draft', @args ) != RETURN_OK ) {
+        return AAPP::Runner::refusal("The pre-pickup hook refused 'pickup draft'.");
     }
 
-    if ( $mode eq 'issue' ) {
-        if ( !grep { $_ eq $sev } @AAPP::Runner::Issue::Log::SEVERITIES ) {
-            return _refuse( $json, "Severity '$sev' is not one of " . join( ', ', @AAPP::Runner::Issue::Log::SEVERITIES ) . ". Usage: $USAGE" );
-        }
-        if ( $type !~ /^[A-Z0-9_-]+$/ ) {
-            return _refuse( $json, "Type '$type' is not an uppercase token (CORE, CLI, DOCS, …). Usage: $USAGE" );
-        }
+    if ($issue) {
+        return to_issue( $item, $paths, $sev, $type );
+    }
+    return to_plan( $item, $paths, $parsed->{keywords}{plan} );
+}
 
-        my $symptom = $target_item->{description};
-        if ( length($symptom) > ISSUE_SYMPTOM_MAX ) {
-            $symptom = substr( $symptom, 0, ISSUE_SYMPTOM_MAX - 3 ) . '...';
-        }
+# Usage     : my ($rc, $why) = issue_fields($sev, $type)
+# Purpose   : A severity of ISSUE_SEVERITIES and a type of the project's aapp.issueTypes, each exactly as
+#             its list writes it.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, $message) naming the list.
+sub issue_fields
+{
+    my ( $sev, $type ) = @_;
+    my ( $rc, $why ) = AAPP::Util::allow_list( $sev, [ISSUE_SEVERITIES] );
+    if ( $rc != RETURN_OK ) {
+        return ( RETURN_FAIL, "Severity $why; see 'aapp help pickup'" );
+    }
+    my $types;
+    ( $rc, $types ) = AAPP::Config::issue_types();
+    if ( $rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $types );
+    }
+    ( $rc, $why ) = AAPP::Util::allow_list( $type, $types );
+    if ( $rc != RETURN_OK ) {
+        return ( RETURN_FAIL, "Type $why (aapp.issueTypes); see 'aapp help pickup'" );
+    }
+    return ( RETURN_OK, '' );
+}
 
-        my $loc = $target_item->{file} ne '' ? $target_item->{file} : '—';
-
-        if ( AAPP::Issue::issue_lock() != RETURN_OK ) {
-            return RETURN_FAIL;
-        }
-
-        my ( $l_rc, $n, $offline ) = AAPP::Issue::issue_log_row(
-            $sev, $type, $symptom, $loc, '', '', "Promoted from pickup idea: $target_item->{title}"
-        );
-        if ( $l_rc != RETURN_OK ) {
-            AAPP::Issue::issue_unlock();
-            return $l_rc;
-        }
-
-        # Remove line from pickup.md
-        my ( $items, $raw_lines ) = AAPP::Pickup::read_pickup( $pickup_file, $pickup_dir );
-        my $target_raw = $target_item->{raw_line};
-        my @remaining = grep { $_ ne $target_raw } @$raw_lines;
-
-        if ( open my $pfh, '>:encoding(UTF-8)', $pickup_file ) {
-            for my $l (@remaining) {
-                print $pfh "$l\n";
-            }
-            close $pfh;
-        } else {
-            AAPP::Issue::issue_unlock();
-            return _refuse( $json, "Could not write $pickup_file: $!" );
-        }
-
-        my @paths_to_commit = ( 'pickup.md', AAPP::State::ledger_commit_paths(qw(issues roadmap)) );
-        my $subj = "issue(log): #$n from pickup";
-        if ( AAPP::CommitEngine::plans_commit( $subj, @paths_to_commit ) != RETURN_OK ) {
-            AAPP::Issue::issue_unlock();
-            return RETURN_FAIL;
-        }
+# Usage     : my $result = to_issue($item, $paths, $sev, $type)
+# Purpose   : Logs the idea as a new issue (its description the symptom, its file the location) and
+#             removes its line, in one commit.
+# Returns   : The result, or a refusal.
+sub to_issue
+{
+    my ( $item, $paths, $sev, $type ) = @_;
+    my $symptom = $item->{description};
+    if ( length($symptom) > ISSUE_SYMPTOM_MAX ) {
+        $symptom = substr( $symptom, 0, ISSUE_SYMPTOM_MAX - 3 ) . '...';
+    }
+    my $loc = $item->{file} ne '' ? $item->{file} : '—';
+    if ( AAPP::Issue::issue_lock() != RETURN_OK ) {
+        return AAPP::Runner::refusal('The issue ledger is locked by another process.');
+    }
+    my ( $l_rc, $n ) = AAPP::Issue::issue_log_row( $sev, $type, $symptom, $loc, '', '', "Promoted from pickup idea: $item->{title}" );
+    if ( $l_rc != RETURN_OK ) {
         AAPP::Issue::issue_unlock();
-
-        my $commit_sha = AAPP::Pickup::last_commit_sha($plans) // '';
-
-        if ($json) {
-            my $doc = AAPP::JSON::json_obj(
-                command  => AAPP::JSON::json_str('pickup'),
-                action   => AAPP::JSON::json_str('draft'),
-                target   => AAPP::JSON::json_str('issue'),
-                issue_id => AAPP::JSON::json_str("#$n"),
-                commit   => AAPP::JSON::json_str($commit_sha),
-                title    => AAPP::JSON::json_str( $target_item->{title} ),
-            );
-            print STDOUT "$doc\n";
-        } else {
-            AAPP::Logger::print_msg( 'NOTICE', "Promoted pickup idea '$target_item->{title}' to issue #$n" );
-        }
-
-        AAPP::HookDispatcher::dispatch_hook(
-            'post-pickup',
-            '{"command": "pickup", "event": "draft", "target": "issue", "issue_id": ' . AAPP::JSON::json_str("#$n")
-              . ', "commit": ' . AAPP::JSON::json_str($commit_sha) . '}'
-        );
-
-        return RETURN_OK;
+        return AAPP::Runner::refusal("The issue could not be logged from '$item->{title}'.");
     }
+    my ( $w_rc, $why ) = AAPP::Runner::Pickup::remove_line( $item, $paths );
+    if ( $w_rc != RETURN_OK ) {
+        AAPP::Issue::issue_unlock();
+        return AAPP::Runner::refusal($why);
+    }
+    my ( $rc, $sha ) = AAPP::Runner::Pickup::commit( 'draft', "#$n $item->{title}", 'pickup.md', AAPP::State::ledger_commit_paths(qw(issues roadmap)) );
+    AAPP::Issue::issue_unlock();
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($sha);
+    }
+    AAPP::HookDispatcher::dispatch_hook( 'post-pickup',
+        '{"command": "pickup", "event": "draft", "target": "issue", "issue_id": ' . AAPP::JSON::json_str("#$n") . ', "commit": ' . AAPP::JSON::json_str($sha) . '}' );
+    my $data = AAPP::Runner::Pickup::fields( commit => $sha, idea => AAPP::Runner::Pickup::idea_data($item), plan => undef, issue => "#$n" );
+    return AAPP::Runner::Pickup::result( "Promoted pickup idea '$item->{title}' to issue #$n", $data );
+}
 
-    # Mode: plan
-    unless ( defined $slug && $slug ne '' ) {
-        $slug = lc( $target_item->{title} );
-        $slug =~ s/[^a-z0-9]+/-/g;
-        $slug =~ s/^-+|-+$//g;
+# Usage     : my $result = to_plan($item, $paths, $slug)
+# Purpose   : Scaffolds a plan from the idea (the slug from its title when none is given), copies its
+#             detail file beside the plan, and removes its line, in one commit.
+# Returns   : The result, or a refusal.
+sub to_plan
+{
+    my ( $item, $paths, $slug ) = @_;
+    my $plans = $paths->{plans};
+    if ( !defined $slug || $slug eq '' ) {
+        $slug = lc( $item->{title} ) =~ s/[^a-z0-9]+/-/gr =~ s/^-+|-+$//gr;
         if ( length($slug) > 60 ) {
             $slug = substr( $slug, 0, 60 );
             $slug =~ s/-[^-]*$// if $slug =~ /-/;
         }
     }
-
     if ( $slug eq '' ) {
-        return _refuse( $json, "Could not derive a valid slug from title '$target_item->{title}'. Provide 'plan <slug>'." );
+        return AAPP::Runner::refusal("Could not derive a valid slug from title '$item->{title}'. Provide 'plan <slug>'.");
     }
 
     my ( $a_rc, $plan_id ) = AAPP::State::allocate_plan_id();
     if ( $a_rc != RETURN_OK ) {
-        return _refuse( $json, "Failed to allocate Plan ID." );
+        return AAPP::Runner::refusal('Failed to allocate a Plan ID.');
     }
-
-    my $num = $plan_id =~ s/^P-//r;
+    my $num      = $plan_id =~ s/^P-//r;
     my $plan_rel = "current/P${num}-${slug}.md";
-    my $target_plan_file = "$plans/$plan_rel";
 
-    my $full_tpl = AAPP::Paths::template_path('documents/plan-template.md');
-    if ( !defined $full_tpl ) {
-        return $json ? _refuse( $json, "Template templates/documents/plan-template.md not found." ) : RETURN_FAIL;
+    my $tpl = AAPP::Paths::template_path('documents/plan-template.md');
+    if ( !defined $tpl ) {
+        return AAPP::Runner::refusal('Template templates/documents/plan-template.md not found.');
     }
-
-    open my $tfh, '<:encoding(UTF-8)', $full_tpl or return _refuse( $json, "Cannot read $full_tpl: $!" );
-    my $tpl_content = do { local $/; <$tfh> };
-    close $tfh;
+    my $tfh;
+    if ( !open( $tfh, '<:encoding(UTF-8)', $tpl ) ) {
+        return AAPP::Runner::refusal("Cannot read $tpl: $!");
+    }
+    my $text = do { local $/; <$tfh> };
+    close($tfh);
 
     my $today = AAPP::Pickup::today_utc();
-    my $title = $target_item->{title};
+    $text =~ s/P-XX/P-$num/g;
+    $text =~ s/\[Feature or Refactor Name\]/$item->{title}/g;
+    $text =~ s/\[YYYY-MM-DD\]/$today/g;
 
-    # Render template
-    $tpl_content =~ s/P-XX/P-$num/g;
-    $tpl_content =~ s/\[Feature or Refactor Name\]/$title/g;
-    $tpl_content =~ s/\[YYYY-MM-DD\]/$today/g;
-
-    my $context_addition = $target_item->{description};
-    my @paths_to_commit = ( $plan_rel, 'pickup.md' );
-
-    # Copy detail file if present
-    if ( $target_item->{file} ne '' ) {
-        my $source_detail = "$pickup_dir/$target_item->{file}";
-        if ( -f $source_detail ) {
-            my $ext = $target_item->{file} =~ /(\.[^.]+)$/ ? $1 : '.md';
-            my $detail_dest_rel = "pickup/P${num}-${slug}-rfc$ext";
-            my $detail_dest = "$plans/$detail_dest_rel";
-            File::Copy::copy( $source_detail, $detail_dest );
-            push @paths_to_commit, $detail_dest_rel;
-            $context_addition .= "\n\nDetail RFC file copied to:\n- `.plans/$detail_dest_rel`";
-        }
+    my $context      = $item->{description};
+    my @commit_paths = ( $plan_rel, 'pickup.md' );
+    if ( $item->{file} ne '' && -f "$paths->{dir}/$item->{file}" ) {
+        my $ext      = $item->{file} =~ /(\.[^.]+)$/ ? $1 : '.md';
+        my $dest_rel = "pickup/P${num}-${slug}-rfc$ext";
+        File::Copy::copy( "$paths->{dir}/$item->{file}", "$plans/$dest_rel" );
+        push @commit_paths, $dest_rel;
+        $context .= "\n\nDetail RFC file copied to:\n- `.plans/$dest_rel`";
     }
-
-    $tpl_content =~ s/(\*Provide a concise summary of WHAT is being built[^\n]*)/$context_addition/;
+    $text =~ s/(\*Provide a concise summary of WHAT is being built[^\n]*)/$context/;
 
     File::Path::make_path("$plans/current") unless -d "$plans/current";
-    if ( open my $ofh, '>:encoding(UTF-8)', $target_plan_file ) {
-        print $ofh $tpl_content;
-        close $ofh;
-    } else {
-        return _refuse( $json, "Cannot write $target_plan_file: $!" );
+    my $ofh;
+    if ( !open( $ofh, '>:encoding(UTF-8)', "$plans/$plan_rel" ) ) {
+        return AAPP::Runner::refusal("Cannot write $plans/$plan_rel: $!");
     }
+    print {$ofh} $text;
+    close($ofh);
 
-    # Remove line from pickup.md
-    my ( $items, $raw_lines ) = AAPP::Pickup::read_pickup( $pickup_file, $pickup_dir );
-    my $target_raw = $target_item->{raw_line};
-    my @remaining = grep { $_ ne $target_raw } @$raw_lines;
-
-    if ( open my $pfh, '>:encoding(UTF-8)', $pickup_file ) {
-        for my $l (@remaining) {
-            print $pfh "$l\n";
-        }
-        close $pfh;
-    } else {
-        return _refuse( $json, "Could not write $pickup_file: $!" );
+    my ( $w_rc, $why ) = AAPP::Runner::Pickup::remove_line( $item, $paths );
+    if ( $w_rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($why);
     }
-
-    my $subj = "plan(draft): scaffold P-$num $slug from pickup";
-    if ( length($subj) > 72 ) {
-        $subj = substr( $subj, 0, 69 ) . '...';
+    my ( $rc, $sha ) = AAPP::Runner::Pickup::commit( 'draft', "P-$num $slug", @commit_paths );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($sha);
     }
-
-    my $c_rc = AAPP::CommitEngine::plans_commit( $subj, @paths_to_commit );
-    if ( $c_rc != RETURN_OK ) {
-        return RETURN_FAIL;
-    }
-
-    my $commit_sha = AAPP::Pickup::last_commit_sha($plans) // '';
-
-    if ($json) {
-        my $doc = AAPP::JSON::json_obj(
-            command => AAPP::JSON::json_str('pickup'),
-            action  => AAPP::JSON::json_str('draft'),
-            target  => AAPP::JSON::json_str('plan'),
-            plan_id => AAPP::JSON::json_str("P-$num"),
-            slug    => AAPP::JSON::json_str($slug),
-            file    => AAPP::JSON::json_str($plan_rel),
-            commit  => AAPP::JSON::json_str($commit_sha),
-            title   => AAPP::JSON::json_str($title),
-        );
-        print STDOUT "$doc\n";
-    } else {
-        AAPP::Logger::print_msg( 'NOTICE', "Promoted pickup idea '$title' to plan P-$num ($plan_rel)" );
-    }
-
-    AAPP::HookDispatcher::dispatch_hook(
-        'post-pickup',
+    AAPP::HookDispatcher::dispatch_hook( 'post-pickup',
         '{"command": "pickup", "event": "draft", "target": "plan", "plan_id": ' . AAPP::JSON::json_str("P-$num")
-          . ', "slug": ' . AAPP::JSON::json_str($slug) . ', "commit": ' . AAPP::JSON::json_str($commit_sha) . '}'
-    );
-
-    return RETURN_OK;
-}
-
-sub _refuse
-{
-    my ( $json, $msg ) = @_;
-    if ($json) {
-        my $doc = AAPP::JSON::json_obj(
-            command => AAPP::JSON::json_str('pickup'),
-            action  => AAPP::JSON::json_str('draft'),
-            status  => AAPP::JSON::json_str('refused'),
-            error   => AAPP::JSON::json_str($msg),
-        );
-        print STDOUT "$doc\n";
-    } else {
-        AAPP::Logger::print_msg( 'ERROR', $msg );
-    }
-    return RETURN_FAIL;
+          . ', "slug": ' . AAPP::JSON::json_str($slug) . ', "commit": ' . AAPP::JSON::json_str($sha) . '}' );
+    my $plan = AAPP::Runner::Pickup::fields( id => "P-$num", slug => $slug, file => ".plans/$plan_rel" );
+    my $data = AAPP::Runner::Pickup::fields( commit => $sha, idea => AAPP::Runner::Pickup::idea_data($item), plan => $plan, issue => undef );
+    return AAPP::Runner::Pickup::result( "Promoted pickup idea '$item->{title}' to plan P-$num ($plan_rel)", $data );
 }
 
 1;

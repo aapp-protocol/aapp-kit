@@ -5,150 +5,112 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::CommitEngine ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL DEFAULT_PICKUP_TITLE_MAX DEFAULT_SUBJECT_MAX_LEN);
+use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 use AAPP::HookDispatcher ();
 use AAPP::JSON ();
-use AAPP::Logger ();
-use AAPP::Paths ();
 use AAPP::Pickup ();
 use AAPP::Runner ();
+use AAPP::Runner::Pickup ();
 use AAPP::State ();
+use AAPP::Util ();
 
-our $USAGE = 'aapp pickup commit "<msg>"';
+# 'commit "<msg>"'
+our %SPEC = (
+    verb  => 'pickup commit',
+    texts => 1,
+);
 
 # Usage     : AAPP::Runner::Pickup::Commit->run($msg)
-# Purpose   : Validates manual edits to .plans/pickup.md (all 4 cells valid) and commits. Sole successor to refine pickup.
-# Returns   : RETURN_OK; RETURN_FAIL on error.
+# Purpose   : Checks hand edits of .plans/pickup.md (every line's 4 fields, title length, no duplicate)
+#             and commits them with the changed files under .plans/pickup/.
+# Returns   : The result: the commit and its paths; a refusal on error.
 sub run
 {
     my ( $class, @args ) = @_;
-    my @orig_args = @args;
-    my $json = $AAPP::Runner::global_json || grep { $_ eq 'json' } @args;
-    @args = grep { $_ ne 'json' } @args;
-
-    if ( !@args ) {
-        return _refuse( $json, "Usage: $USAGE" );
+    my ( $rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
     }
-
-    my $msg = shift(@args);
-    $msg =~ s/^\s+|\s+$//g;
+    my $msg = $parsed->{texts}[0] =~ s/^\s+|\s+$//gr;
     if ( $msg eq '' ) {
-        return _refuse( $json, "Commit message cannot be empty. Usage: $USAGE" );
+        return AAPP::Runner::refusal("Commit message cannot be empty; see 'aapp help pickup'");
+    }
+    my $paths;
+    ( $rc, $paths ) = AAPP::Runner::Pickup::paths();
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($paths);
+    }
+    if ( !-f $paths->{file} ) {
+        return AAPP::Runner::refusal("File $paths->{file} not found.");
     }
 
-    my $plans = AAPP::State::plans_root();
-    if ( !defined $plans || !-d $plans ) {
-        return _refuse( $json, ".plans directory not found. Run 'aapp init'." );
+    my $why;
+    ( $rc, $why ) = check_lines($paths);
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($why);
     }
 
-    my $pickup_file = "$plans/pickup.md";
-    my $pickup_dir  = "$plans/pickup";
-
-    unless ( -f $pickup_file ) {
-        return _refuse( $json, "File $pickup_file not found." );
-    }
-
-    # Validate all lines in pickup.md
-    open my $fh, '<:encoding(UTF-8)', $pickup_file or return _refuse( $json, "Cannot read $pickup_file: $!" );
-    my @lines = <$fh>;
-    close $fh;
-
-    my %seen_titles;
-    my $line_num = 0;
-    my $max_title_len = AAPP::Pickup::pickup_title_max();
-
-    for my $line (@lines) {
-        $line_num++;
-        chomp $line;
-        next if $line =~ /^\s*$/ || $line =~ /^#/;
-
-        if ( $line =~ /^\s*-\s*\[([ xX])\]/ ) {
-            my $parsed = AAPP::Pickup::parse_line( $line, $pickup_dir );
-            unless ($parsed) {
-                return _refuse( $json, "Line $line_num in pickup.md is malformed; expected 4 fields: - [ ] <Date> : <Title> : <file> : <description>" );
-            }
-            if ( length( $parsed->{title} ) > $max_title_len ) {
-                return _refuse( $json, "Line $line_num: title '$parsed->{title}' is " . length( $parsed->{title} ) . " characters; at most $max_title_len (aapp.pickupTitleMax)." );
-            }
-            if ( $seen_titles{ lc( $parsed->{title} ) } ) {
-                return _refuse( $json, "Line $line_num: duplicate title '$parsed->{title}' found in pickup.md." );
-            }
-            $seen_titles{ lc( $parsed->{title} ) } = 1;
-        }
-    }
-
-    # Check git status of pickup.md and pickup/
     require AAPP::Git::Index;
-    my ( $st_ok, $records ) = AAPP::Git::Index::status( { dir => $plans, paths => [ 'pickup.md', 'pickup/' ] } );
+    my ( $st_ok, $records ) = AAPP::Git::Index::status( { dir => $paths->{plans}, paths => [ 'pickup.md', 'pickup/' ] } );
     if ( $st_ok != RETURN_OK || !@{$records} ) {
-        return _refuse( $json, "Nothing to commit: .plans/pickup.md and .plans/pickup/ have no changes." );
+        return AAPP::Runner::refusal("Nothing to commit: .plans/pickup.md and .plans/pickup/ have no changes.");
     }
-
-    # The changed paths
-    my @paths_to_commit = ('pickup.md');
+    my @commit_paths = ('pickup.md');
     foreach my $p ( map { $_->{path} } @{$records} ) {
-        push @paths_to_commit, $p unless grep { $_ eq $p } @paths_to_commit;
+        push @commit_paths, $p unless grep { $_ eq $p } @commit_paths;
     }
 
-    my $subject = "plan(refine): pickup $msg";
-    if ( length($subject) > DEFAULT_SUBJECT_MAX_LEN ) {
-        return _refuse( $json, "Commit subject '$subject' exceeds 72 characters (" . length($subject) . ")." );
+    my ( $m_rc, $max ) = AAPP::State::subject_max_len();
+    my $subject = "pickup(commit): $msg";
+    if ( $m_rc == RETURN_OK && length($subject) > $max ) {
+        return AAPP::Runner::refusal( "Commit subject '$subject' exceeds $max characters (" . length($subject) . ")." );
     }
 
-    # pre-pickup hook gate
-    my $pre_rc = AAPP::HookDispatcher::dispatch_hook(
-        'pre-pickup',
-        '{"command": "pickup", "event": "commit", "args": [' . join( ', ', map { AAPP::JSON::json_str($_) } @orig_args ) . ']}'
-    );
-    if ( $pre_rc != 0 ) {
-        return RETURN_FAIL;
+    if ( AAPP::Runner::Pickup::gate( 'commit', @args ) != RETURN_OK ) {
+        return AAPP::Runner::refusal("The pre-pickup hook refused 'pickup commit'.");
     }
 
-    my $c_rc = AAPP::CommitEngine::plans_commit( $subject, @paths_to_commit );
-    if ( $c_rc != RETURN_OK ) {
-        return RETURN_FAIL;
+    my $sha;
+    ( $rc, $sha ) = AAPP::Runner::Pickup::commit( 'commit', $msg, @commit_paths );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($sha);
     }
 
-    my $commit_sha = AAPP::Pickup::last_commit_sha($plans) // '';
-
-    if ($json) {
-        my $doc = AAPP::JSON::json_obj(
-            command => AAPP::JSON::json_str('pickup'),
-            action  => AAPP::JSON::json_str('commit'),
-            commit  => AAPP::JSON::json_str($commit_sha),
-            message => AAPP::JSON::json_str($msg),
-            paths   => AAPP::JSON::json_list( map { AAPP::JSON::json_str($_) } @paths_to_commit ),
-        );
-        print STDOUT "$doc\n";
-    } else {
-        AAPP::Logger::print_msg( 'NOTICE', "Committed pickup edits ($commit_sha): $msg" );
-    }
-
-    AAPP::HookDispatcher::dispatch_hook(
-        'post-pickup',
-        '{"command": "pickup", "event": "commit", "commit": ' . AAPP::JSON::json_str($commit_sha)
-          . ', "message": ' . AAPP::JSON::json_str($msg) . '}'
-    );
-
-    return RETURN_OK;
+    AAPP::HookDispatcher::dispatch_hook( 'post-pickup',
+        '{"command": "pickup", "event": "commit", "commit": ' . AAPP::JSON::json_str($sha) . ', "message": ' . AAPP::JSON::json_str($msg) . '}' );
+    return AAPP::Runner::Pickup::result( "Committed pickup edits ($sha): $msg", AAPP::Runner::Pickup::fields( commit => $sha, paths => \@commit_paths ) );
 }
 
-sub _refuse
+# Usage     : my ($rc, $why) = check_lines($paths)
+# Purpose   : Every checkbox line of pickup.md parses into its 4 fields, with a title within
+#             aapp.pickupTitleMax that no other line has.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, $message) naming the line.
+sub check_lines
 {
-    my ( $json, $msg ) = @_;
-    if ($json) {
-        my $doc = AAPP::JSON::json_obj(
-            command => AAPP::JSON::json_str('pickup'),
-            action  => AAPP::JSON::json_str('commit'),
-            status  => AAPP::JSON::json_str('refused'),
-            error   => AAPP::JSON::json_str($msg),
-        );
-        print STDOUT "$doc\n";
-    } else {
-        AAPP::Logger::print_msg( 'ERROR', $msg );
+    my ($paths) = @_;
+    my $fh;
+    if ( !open( $fh, '<:encoding(UTF-8)', $paths->{file} ) ) {
+        return ( RETURN_FAIL, "Cannot read $paths->{file}: $!" );
     }
-    return RETURN_FAIL;
+    my @lines = <$fh>;
+    close($fh);
+    my %seen;
+    my $max = AAPP::Pickup::pickup_title_max();
+    foreach my $n ( 1 .. @lines ) {
+        my $line = $lines[ $n - 1 ] =~ s/\n\z//r;
+        next if $line !~ /^\s*-\s*\[[ xX]\]/;
+        my $parsed = AAPP::Pickup::parse_line( $line, $paths->{dir} );
+        if ( !$parsed ) {
+            return ( RETURN_FAIL, "Line $n in pickup.md is malformed; expected 4 fields: - [ ] <Date> : <Title> : <file> : <description>" );
+        }
+        if ( length( $parsed->{title} ) > $max ) {
+            return ( RETURN_FAIL, "Line $n: title '$parsed->{title}' is " . length( $parsed->{title} ) . " characters; at most $max (aapp.pickupTitleMax)." );
+        }
+        if ( $seen{ lc( $parsed->{title} ) }++ ) {
+            return ( RETURN_FAIL, "Line $n: duplicate title '$parsed->{title}' found in pickup.md." );
+        }
+    }
+    return ( RETURN_OK, '' );
 }
 
 1;

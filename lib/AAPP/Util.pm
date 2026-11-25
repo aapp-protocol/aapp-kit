@@ -8,7 +8,7 @@ use 5.026;
 use Exporter 'import';
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 
-our @EXPORT_OK = qw(plan_number plan_sort args_read snake_word);
+our @EXPORT_OK = qw(plan_number plan_sort args_read snake_word allow_list);
 
 # The counts a spec gives its targets and keywords, each with how many values it takes at least and at most.
 our %COUNTS = ( 'one' => [ 1, 1 ], 'optional' => [ 0, 1 ], 'one-plus' => [ 1, 0 ], 'optional-plus' => [ 0, 0 ] );
@@ -49,6 +49,19 @@ sub snake_word
         }
     }
     return ( RETURN_FAIL, "'$given' is not one of: " . join( ', ', @allowed ) );
+}
+
+# Usage     : my ($rc, $value) = allow_list('High', [ISSUE_SEVERITIES])
+# Purpose   : Exact membership of a list: a hash lookup, no pattern, no case folding.
+# Returns   : (RETURN_OK, $given), or (RETURN_FAIL, $message) naming the allowed values.
+sub allow_list
+{
+    my ( $given, $allowed ) = @_;
+    my %member = map { ( $_ => 1 ) } @{$allowed};
+    if ( defined $given && $member{$given} ) {
+        return ( RETURN_OK, $given );
+    }
+    return ( RETURN_FAIL, "'" . ( $given // '' ) . "' is not one of: " . join( ', ', @{$allowed} ) );
 }
 
 # Usage     : my ($rc, $parsed) = args_read(\%spec, @args)

@@ -7,190 +7,140 @@ use 5.026;
 
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL DEFAULT_PICKUP_LIST_CAP);
 use AAPP::HookDispatcher ();
-use AAPP::JSON ();
-use AAPP::Logger ();
-use AAPP::Paths ();
 use AAPP::Pickup ();
 use AAPP::Runner ();
-use AAPP::State ();
+use AAPP::Runner::Pickup ();
+use AAPP::Util ();
 
-our $USAGE = 'aapp pickup list [<n> | all] [category <cat>] [older-than <N>d] [sort age] [json]';
+# 'list [ <n> | all ] [ category <cat> ] [ older-than <N>d ] [ sort age ] [ search <text> [ search <text> ]... ]'
+our %SPEC = (
+    verb     => 'pickup list',
+    targets  => [ { name => 'n', count => 'optional', check => sub { return $_[0] =~ /^(?:[0-9]+|all)$/ ? 1 : 0; } } ],
+    keywords => { category => 'optional', 'older-than' => 'optional', sort => 'optional', search => 'optional-plus' },
+    texts    => 0,
+);
 
 # Usage     : AAPP::Runner::Pickup::List->run(@args)
-# Purpose   : Lists open ideas with age, category filtering, fragment search, sorting, and fingerprint recording.
-# Returns   : RETURN_OK; RETURN_FAIL on error.
+# Purpose   : Lists open ideas with their age, filtered by category, age and search texts, oldest first
+#             with 'sort age', and records the content fingerprint index keys are checked against.
+# Returns   : The result: total, shown, fingerprint and the items; a refusal on error.
 sub run
 {
     my ( $class, @args ) = @_;
-    my $json = $AAPP::Runner::global_json || grep { $_ eq 'json' } @args;
-
-    my $cap        = DEFAULT_PICKUP_LIST_CAP;
-    my $category   = undef;
-    my $older_than = undef;
-    my $sort_age   = 0;
-    my @fragments;
-
-    while (@args) {
-        my $token = shift(@args);
-        next if $token eq 'json';
-
-        if ( $token eq 'all' ) {
-            $cap = 0;
-        } elsif ( $token =~ /^[0-9]+$/ ) {
-            $cap = int($token);
-        } elsif ( $token eq 'category' ) {
-            if ( !@args ) {
-                return _refuse( $json, "Option 'category' requires a category name. Usage: $USAGE" );
-            }
-            $category = shift(@args);
-        } elsif ( $token =~ /^older-than$/ ) {
-            if ( !@args ) {
-                return _refuse( $json, "Option 'older-than' requires a duration like 14d. Usage: $USAGE" );
-            }
-            my $val = shift(@args);
-            if ( $val =~ /^([0-9]+)d$/ ) {
-                $older_than = int($1);
-            } else {
-                return _refuse( $json, "Invalid older-than duration '$val'; expected <N>d. Usage: $USAGE" );
-            }
-        } elsif ( $token =~ /^older-than:([0-9]+)d$/ || $token =~ /^older-than=([0-9]+)d$/ ) {
-            $older_than = int($1);
-        } elsif ( $token eq 'sort' ) {
-            if ( !@args || $args[0] ne 'age' ) {
-                return _refuse( $json, "Option 'sort' currently supports only 'age'. Usage: $USAGE" );
-            }
-            shift(@args);
-            $sort_age = 1;
-        } else {
-            push @fragments, $token;
+    my ( $rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
+    }
+    my $n   = $parsed->{targets}[0];
+    my $cap = !defined $n ? DEFAULT_PICKUP_LIST_CAP : $n eq 'all' ? 0 : int($n);
+    my %kw  = %{ $parsed->{keywords} };
+    my $older_than;
+    if ( defined $kw{'older-than'} ) {
+        if ( $kw{'older-than'} !~ /^([0-9]+)d$/ ) {
+            return AAPP::Runner::refusal("Invalid older-than duration '$kw{'older-than'}'; expected <N>d; see 'aapp help pickup'");
         }
+        $older_than = int($1);
+    }
+    if ( defined $kw{sort} && $kw{sort} ne 'age' ) {
+        return AAPP::Runner::refusal("'sort' takes only 'age', not '$kw{sort}'; see 'aapp help pickup'");
+    }
+    my $paths;
+    ( $rc, $paths ) = AAPP::Runner::Pickup::paths();
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($paths);
     }
 
-    my $plans = AAPP::State::plans_root();
-    if ( !defined $plans || !-d $plans ) {
-        return _refuse( $json, ".plans directory not found. Run 'aapp init'." );
-    }
+    my ($all) = AAPP::Pickup::read_pickup( $paths->{file}, $paths->{dir} );
+    my $fingerprint = record_fingerprint( $paths->{file} );
 
-    my $pickup_file = "$plans/pickup.md";
-    my $pickup_dir  = "$plans/pickup";
-
-    my ( $all_items, $raw_lines ) = AAPP::Pickup::read_pickup( $pickup_file, $pickup_dir );
-
-    # Record content fingerprint in checkout buffer $(git rev-parse --git-path aapp_pickup_fingerprint)
-    my $blob_sha = '';
-    if ( -f $pickup_file ) {
-        require AAPP::Git;
-        require AAPP::Git::Index;
-        my ( $h_ok, $h_out ) = AAPP::Git::Index::hash_file($pickup_file);
-        if ( $h_ok == RETURN_OK ) {
-            $blob_sha = $h_out;
-            my ( $g_ok, $buf_path ) = AAPP::Git::git_path('aapp_pickup_fingerprint');
-            if ( $g_ok == RETURN_OK ) {
-                if ( open my $fh, '>', $buf_path ) {
-                    print $fh "$blob_sha\n";
-                    close $fh;
-                }
-            }
-        }
-    }
-
-    # Filter items
+    my @searches = map { lc } @{ $kw{search} // [] };
     my @filtered;
-    for my $item (@$all_items) {
-        if ( defined $category && $category ne '' ) {
-            next unless defined $item->{category} && lc( $item->{category} ) eq lc($category);
+    foreach my $item ( @{$all} ) {
+        if ( defined $kw{category} && $kw{category} ne '' ) {
+            next unless defined $item->{category} && lc( $item->{category} ) eq lc( $kw{category} );
         }
         if ( defined $older_than ) {
             next unless AAPP::Pickup::is_older_than( $item->{date}, $older_than );
         }
-        if (@fragments) {
-            my $match = 1;
-            for my $frag (@fragments) {
-                my $q = lc($frag);
-                my $in_title = index( lc( $item->{title} // '' ), $q ) >= 0;
-                my $in_desc  = index( lc( $item->{description} // '' ), $q ) >= 0;
-                unless ( $in_title || $in_desc ) {
-                    $match = 0;
-                    last;
-                }
-            }
-            next unless $match;
-        }
+        my $text = lc( ( $item->{title} // '' ) . "\n" . ( $item->{description} // '' ) );
+        next if grep { index( $text, $_ ) < 0 } @searches;
         push @filtered, $item;
     }
-
-    # Sort if requested
-    if ($sort_age) {
-        # Oldest first (chronological order)
+    if ( defined $kw{sort} ) {
         @filtered = sort { $a->{date} cmp $b->{date} } @filtered;
     }
 
     my $total = scalar(@filtered);
     my @shown = ( $cap > 0 && @filtered > $cap ) ? @filtered[ 0 .. $cap - 1 ] : @filtered;
-
-    if ($json) {
-        my @json_items;
-        for my $it (@shown) {
-            my $age = AAPP::Pickup::calculate_age( $it->{date} );
-            push @json_items, AAPP::JSON::json_obj(
-                index        => AAPP::JSON::json_num( $it->{index} ),
-                date         => AAPP::JSON::json_str( $it->{date} ),
-                age          => AAPP::JSON::json_str($age),
-                title        => AAPP::JSON::json_str( $it->{title} ),
-                file         => AAPP::JSON::json_str( $it->{file} ),
-                category     => AAPP::JSON::json_str( $it->{category} ),
-                description  => AAPP::JSON::json_str( $it->{description} ),
-                file_missing => AAPP::JSON::json_bool( $it->{file_missing} ),
-            );
-        }
-        my $doc = AAPP::JSON::json_obj(
-            command     => AAPP::JSON::json_str('pickup'),
-            action      => AAPP::JSON::json_str('list'),
-            total       => AAPP::JSON::json_num($total),
-            shown       => AAPP::JSON::json_num( scalar(@shown) ),
-            fingerprint => AAPP::JSON::json_str($blob_sha),
-            items       => AAPP::JSON::json_list(@json_items),
+    my @items;
+    foreach my $it (@shown) {
+        my $idea = AAPP::Runner::Pickup::fields(
+            index        => $it->{index},
+            date         => $it->{date},
+            age          => AAPP::Pickup::calculate_age( $it->{date} ),
+            title        => $it->{title},
+            file         => $it->{file},
+            category     => $it->{category} // '',
+            description  => $it->{description},
+            file_missing => $it->{file_missing} ? $AAPP::JSON::true : $AAPP::JSON::false,
         );
-        print STDOUT "$doc\n";
-    } else {
-        if ( !@shown ) {
-            print STDOUT "No open pickup ideas found.\n";
-        } else {
-            for my $it (@shown) {
-                my $age = AAPP::Pickup::calculate_age( $it->{date} );
-                my $age_str = $age ne '' ? " ($age)" : '';
-                my $cat_str = $it->{category} ne '' ? " [$it->{category}]" : '';
-                my $file_str = $it->{file} ne '' ? " ($it->{file})" : '';
-                print STDOUT sprintf( "  %2d. %s%s%s%s\n", $it->{index}, $it->{title}, $cat_str, $file_str, $age_str );
-                print STDOUT sprintf( "      %s\n", $it->{description} );
-            }
-            if ( $total > @shown ) {
-                my $rem = $total - scalar(@shown);
-                print STDOUT "  ... and $rem more ideas (use 'aapp pickup list all' to see all)\n";
-            }
-        }
+        push @items, $idea;
+    }
+    if ( !$AAPP::Runner::global_json ) {
+        print_items( \@items, $total );
     }
 
-    AAPP::HookDispatcher::dispatch_hook( 'post-pickup',
-        '{"command": "pickup", "event": "list", "shown": ' . scalar(@shown) . ', "total": ' . $total . '}' );
-
-    return RETURN_OK;
+    AAPP::HookDispatcher::dispatch_hook( 'post-pickup', '{"command": "pickup", "event": "list", "shown": ' . scalar(@shown) . ', "total": ' . $total . '}' );
+    my $data = AAPP::Runner::Pickup::fields( total => 0 + @filtered, shown => 0 + @shown, fingerprint => $fingerprint, items => \@items );
+    return AAPP::Runner::Pickup::result( '', $data );
 }
 
-sub _refuse
+# Usage     : my $sha = record_fingerprint($pickup_file)
+# Purpose   : Records pickup.md's blob hash in the checkout's aapp_pickup_fingerprint buffer, which index
+#             keys of edit, delete and draft are checked against.
+# Returns   : The hash, or '' when the file is missing.
+sub record_fingerprint
 {
-    my ( $json, $msg ) = @_;
-    if ($json) {
-        my $doc = AAPP::JSON::json_obj(
-            command => AAPP::JSON::json_str('pickup'),
-            status  => AAPP::JSON::json_str('refused'),
-            error   => AAPP::JSON::json_str($msg),
-        );
-        print STDOUT "$doc\n";
-    } else {
-        AAPP::Logger::print_msg( 'ERROR', $msg );
+    my ($file) = @_;
+    if ( !-f $file ) {
+        return '';
     }
-    return RETURN_FAIL;
+    require AAPP::Git;
+    require AAPP::Git::Index;
+    my ( $h_ok, $sha ) = AAPP::Git::Index::hash_file($file);
+    if ( $h_ok != RETURN_OK ) {
+        return '';
+    }
+    my ( $g_ok, $buffer ) = AAPP::Git::git_path('aapp_pickup_fingerprint');
+    if ( $g_ok == RETURN_OK && open( my $fh, '>', $buffer ) ) {
+        print {$fh} "$sha\n";
+        close($fh);
+    }
+    return $sha;
+}
+
+# Usage     : print_items(\@items, $total)
+# Purpose   : The terminal list: index, title, category, file and age, then the description.
+# Returns   : 1
+sub print_items
+{
+    my ( $items, $total ) = @_;
+    if ( !@{$items} ) {
+        print STDOUT "No open pickup ideas found.\n";
+        return 1;
+    }
+    foreach my $it ( @{$items} ) {
+        my $age  = $it->{age} ne ''      ? " ($it->{age})"      : '';
+        my $cat  = $it->{category} ne '' ? " [$it->{category}]" : '';
+        my $file = $it->{file} ne ''     ? " ($it->{file})"     : '';
+        print STDOUT sprintf( "  %2d. %s%s%s%s\n", $it->{index}, $it->{title}, $cat, $file, $age );
+        print STDOUT sprintf( "      %s\n", $it->{description} );
+    }
+    if ( $total > @{$items} ) {
+        my $rest = $total - scalar( @{$items} );
+        print STDOUT "  ... and $rest more ideas (use 'aapp pickup list all' to see all)\n";
+    }
+    return 1;
 }
 
 1;

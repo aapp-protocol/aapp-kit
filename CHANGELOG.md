@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- every pickup command reads the grammar and answers through the result renderer: the file a keyword, title and description last; pickup commit subjects name their event (`P-213`)
 - one argument reader, trailing json and quiet flags, and one result renderer for every command (`P-156`)
 - Pre Done Miniplan And Payload (`P-226`)
 - Review Process Docs (`P-224`)

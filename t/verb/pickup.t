@@ -25,6 +25,17 @@ sub fixture
     return 1;
 }
 
+# Usage     : my $subject = last_subject($self)
+# Purpose   : The subject of the last commit in the .plans worktree.
+# Returns   : The subject line.
+sub last_subject
+{
+    my ($self) = @_;
+    my $out = $self->ok_cmd( 'git', '-C', '.plans', 'log', '-1', '--format=%s' )->{out};
+    chomp($out);
+    return $out;
+}
+
 sub test_list_empty_and_populated
 {
     my ($self) = @_;
@@ -33,18 +44,58 @@ sub test_list_empty_and_populated
     $self->eq_or_die( $r_empty->{exit}, 0, 'list empty exits 0' );
     $self->match_or_die( $r_empty->{out}, qr/No open pickup ideas found/, 'mentions no ideas' );
 
-    my $r_add = $self->verb_call( 'pickup', 'add', 'Test Listing Idea', 'note.md', 'Description for listing' );
-    $self->true_or_die( $r_add->{exit} == 0, "add exits 0: " . ($r_add->{err} // "") . " " . ($r_add->{out} // "") );
+    my $r_add = $self->verb_call( 'pickup', 'add', 'file', 'note.md', 'Test Listing Idea', 'Description for listing' );
+    $self->true_or_die( $r_add->{exit} == 0, "add exits 0: " . ( $r_add->{err} // "" ) . " " . ( $r_add->{out} // "" ) );
 
     my $r_list = $self->verb_call( 'pickup', 'list' );
     $self->eq_or_die( $r_list->{exit}, 0, 'list exits 0' );
     $self->match_or_die( $r_list->{out}, qr/Test Listing Idea/, 'lists idea title' );
-    $self->match_or_die( $r_list->{out}, qr/today/, 'displays relative age today' );
+    $self->match_or_die( $r_list->{out}, qr/today/,             'displays relative age today' );
 
     my $r_json = $self->verb_call( 'pickup', 'list', 'json' );
     $self->eq_or_die( $r_json->{exit}, 0, 'list json exits 0' );
-    $self->match_or_die( $r_json->{out}, qr/"command":\s*"pickup"/, 'json command pickup' );
+    $self->match_or_die( $r_json->{out}, qr/"command":\s*"pickup list"/,     'json command pickup list' );
     $self->match_or_die( $r_json->{out}, qr/"title":\s*"Test Listing Idea"/, 'json has idea title' );
+    $self->match_or_die( $r_json->{out}, qr/"total":\s*1,\s*"shown":\s*1,/,  'the counts are numbers' );
+
+    return 1;
+}
+
+sub test_list_search_keyword
+{
+    my ($self) = @_;
+
+    $self->verb_call( 'pickup', 'add', 'Parser Rewrite', 'Rewrite the parser' );
+    $self->verb_call( 'pickup', 'add', 'Faster Status', 'Cache the briefing' );
+
+    my $r = $self->verb_call( 'pickup', 'list', 'search', 'parser' );
+    $self->eq_or_die( $r->{exit}, 0, 'search exits 0' );
+    $self->match_or_die( $r->{out}, qr/Parser Rewrite/, 'the matching idea is listed' );
+    $self->true_or_die( index( $r->{out}, 'Faster Status' ) < 0, 'the other idea is not' );
+
+    my $both = $self->verb_call( 'pickup', 'list', 'search', 'cache', 'search', 'briefing' );
+    $self->match_or_die( $both->{out}, qr/Faster Status/, 'every search word must match' );
+
+    my $bare = $self->verb_call( 'pickup', 'list', 'parser' );
+    $self->eq_or_die( $bare->{exit}, 1, 'a bare word is refused' );
+    $self->match_or_die( $bare->{err}, qr/see 'aapp help pickup'/, 'pointing to the help' );
+
+    return 1;
+}
+
+sub test_add_file_keyword_texts_last
+{
+    my ($self) = @_;
+
+    my $r = $self->verb_call( 'pickup', 'add', 'file', 'note.md', 'Keyword Idea', 'Its description' );
+    $self->eq_or_die( $r->{exit}, 0, 'add with file keyword exits 0' );
+    $self->match_or_die( AAPP::Tests::read_text('.plans/pickup.md'), qr/Keyword Idea : note\.md : Its description/, 'the file in its cell' );
+    $self->eq_or_die( last_subject($self), 'pickup(add): Keyword Idea', 'the subject names its event' );
+
+    my $three = $self->verb_call( 'pickup', 'add', 'Three Texts', 'other.md', 'A description' );
+    $self->eq_or_die( $three->{exit}, 1, 'three texts are refused' );
+    $self->match_or_die( $three->{err}, qr/see 'aapp help pickup'/, 'pointing to the help' );
+    $self->true_or_die( index( AAPP::Tests::read_text('.plans/pickup.md'), 'Three Texts' ) < 0, 'nothing written' );
 
     return 1;
 }
@@ -54,7 +105,7 @@ sub test_add_cli_and_stdin
     my ($self) = @_;
 
     # CLI positional
-    my $r_add = $self->verb_call( 'pickup', 'add', 'CLI Title', '', 'CLI Description' );
+    my $r_add = $self->verb_call( 'pickup', 'add', 'CLI Title', 'CLI Description' );
     $self->eq_or_die( $r_add->{exit}, 0, 'cli add exits 0' );
     my $text = AAPP::Tests::read_text('.plans/pickup.md');
     $self->match_or_die( $text, qr/CLI Title :  : CLI Description/, 'line formatted with empty file cell' );
@@ -67,8 +118,21 @@ sub test_add_cli_and_stdin
     $self->eq_or_die( AAPP::Tests::read_text('.plans/pickup/sort/auth/stdin.md'), "# Hello Auth", 'detail content written' );
 
     # Refuse duplicate title
-    my $r_dup = $self->verb_call( 'pickup', 'add', 'CLI Title', '', 'Another Desc' );
+    my $r_dup = $self->verb_call( 'pickup', 'add', 'CLI Title', 'Another Desc' );
     $self->eq_or_die( $r_dup->{exit}, 1, 'duplicate title refused' );
+
+    return 1;
+}
+
+sub test_edit_key_file_texts_last
+{
+    my ($self) = @_;
+
+    $self->verb_call( 'pickup', 'add', 'Old Idea', 'Old description' );
+    my $r = $self->verb_call( 'pickup', 'edit', 'Old Idea', 'file', 'other.md', 'New Idea', 'New description' );
+    $self->eq_or_die( $r->{exit}, 0, 'edit with file keyword exits 0' );
+    $self->match_or_die( AAPP::Tests::read_text('.plans/pickup.md'), qr/New Idea : other\.md : New description/, 'every field written' );
+    $self->eq_or_die( last_subject($self), 'pickup(edit): New Idea', 'the subject names its event' );
 
     return 1;
 }
@@ -77,14 +141,14 @@ sub test_edit_and_delete
 {
     my ($self) = @_;
 
-    $self->verb_call( 'pickup', 'add', 'Editable Idea', 'note.md', 'Old description' );
-    $self->verb_call( 'pickup', 'list' ); # Record fingerprint
+    $self->verb_call( 'pickup', 'add', 'file', 'note.md', 'Editable Idea', 'Old description' );
+    $self->verb_call( 'pickup', 'list' );    # Record fingerprint
 
     # Edit by title
-    my $r_edit = $self->verb_call( 'pickup', 'edit', 'Editable Idea', 'Renamed Idea', '', 'New description' );
+    my $r_edit = $self->verb_call( 'pickup', 'edit', 'Editable Idea', 'Renamed Idea', 'New description' );
     $self->eq_or_die( $r_edit->{exit}, 0, 'edit exits 0' );
     my $text = AAPP::Tests::read_text('.plans/pickup.md');
-    $self->match_or_die( $text, qr/Renamed Idea : note\.md : New description/, 'updated fields in pickup.md' );
+    $self->match_or_die( $text, qr/Renamed Idea : note\.md : New description/, 'updated fields in pickup.md, the file kept' );
 
     # Delete by exact title
     my $r_del = $self->verb_call( 'pickup', 'delete', 'Renamed Idea' );
@@ -99,15 +163,15 @@ sub test_fingerprint_guard
 {
     my ($self) = @_;
 
-    $self->verb_call( 'pickup', 'add', 'Guarded Idea', '', 'Desc' );
-    $self->verb_call( 'pickup', 'list' ); # Records fingerprint
+    $self->verb_call( 'pickup', 'add', 'Guarded Idea', 'Desc' );
+    $self->verb_call( 'pickup', 'list' );    # Records fingerprint
 
     # Tamper with pickup.md directly behind git's back
     my $raw = AAPP::Tests::read_text('.plans/pickup.md');
     AAPP::Tests::write_text( '.plans/pickup.md', $raw . "\n<!-- comment -->\n" );
 
     # Attempting to edit by index must refuse due to fingerprint mismatch
-    my $r_edit = $self->verb_call( 'pickup', 'edit', '1', 'Hacked Title', '', 'Desc' );
+    my $r_edit = $self->verb_call( 'pickup', 'edit', '1', 'Hacked Title', 'Desc' );
     $self->eq_or_die( $r_edit->{exit}, 1, 'fingerprint mismatch refuses edit by index' );
     $self->match_or_die( $r_edit->{err}, qr/fingerprint mismatch/, 'diagnostic names fingerprint mismatch' );
 
@@ -121,11 +185,11 @@ sub test_categories_discovery
     File::Path::make_path('.plans/pickup/sort/database');
     File::Path::make_path('.plans/pickup/sort/network');
 
-    $self->verb_call( 'pickup', 'add', 'DB Idea', 'sort/database/db.md', 'Database optimization' );
+    $self->verb_call( 'pickup', 'add', 'file', 'sort/database/db.md', 'DB Idea', 'Database optimization' );
 
     my $r_cat = $self->verb_call( 'pickup', 'categories' );
     $self->eq_or_die( $r_cat->{exit}, 0, 'categories exits 0' );
-    $self->match_or_die( $r_cat->{out}, qr/database\s+\(1 idea\)/, 'database count 1' );
+    $self->match_or_die( $r_cat->{out}, qr/database\s+\(1 idea\)/,  'database count 1' );
     $self->match_or_die( $r_cat->{out}, qr/network\s+\(0 ideas\)/, 'network count 0' );
 
     my $r_cat_json = $self->verb_call( 'pickup', 'categories', 'json' );
@@ -139,7 +203,7 @@ sub test_draft_promotion_to_plan
 {
     my ($self) = @_;
 
-    $self->verb_call( 'pickup', 'add', 'OAuth Token Flow', '', 'Flow for tokens' );
+    $self->verb_call( 'pickup', 'add', 'OAuth Token Flow', 'Flow for tokens' );
     $self->verb_call( 'pickup', 'list' );
 
     my $r_draft = $self->verb_call( 'pickup', 'draft', 'OAuth Token Flow', 'plan', 'oauth-flow' );
@@ -156,11 +220,23 @@ sub test_draft_promotion_to_plan
     return 1;
 }
 
+sub test_draft_subject
+{
+    my ($self) = @_;
+
+    $self->verb_call( 'pickup', 'add', 'Subject Idea', 'For the subject' );
+    my $r = $self->verb_call( 'pickup', 'draft', 'Subject Idea', 'plan', 'subject-idea' );
+    $self->eq_or_die( $r->{exit}, 0, 'draft exits 0' );
+    $self->match_or_die( last_subject($self), qr/^pickup\(draft\): P-[0-9]+ subject-idea$/, 'the subject names its event' );
+
+    return 1;
+}
+
 sub test_draft_promotion_to_issue
 {
     my ($self) = @_;
 
-    $self->verb_call( 'pickup', 'add', 'Bug In Parser', 'parser.pl', 'Parser crashes on empty input' );
+    $self->verb_call( 'pickup', 'add', 'file', 'parser.pl', 'Bug In Parser', 'Parser crashes on empty input' );
 
     my $r_draft = $self->verb_call( 'pickup', 'draft', 'Bug In Parser', 'issue', 'High', 'CORE' );
     $self->eq_or_die( $r_draft->{exit}, 0, 'draft promotion to issue exits 0' );
@@ -176,12 +252,64 @@ sub test_draft_promotion_to_issue
     return 1;
 }
 
+sub test_draft_issue_fields_from_lists
+{
+    my ($self) = @_;
+
+    $self->ok_cmd( 'git', 'config', 'aapp.issueTypes', 'CORE Cli' );
+    $self->verb_call( 'pickup', 'add', 'Lower Severity', 'Severity in lower case' );
+    $self->verb_call( 'pickup', 'add', 'Type Letters', 'Type in other letters' );
+    $self->verb_call( 'pickup', 'add', 'Project Type', 'A type of the project' );
+    my $before = AAPP::Tests::read_text('.plans/ISSUES.md');
+
+    my $sev = $self->verb_call( 'pickup', 'draft', 'Lower Severity', 'issue', 'high', 'CORE' );
+    $self->eq_or_die( $sev->{exit}, 1, 'a severity in other letters is refused' );
+    $self->match_or_die( $sev->{err}, qr/Critical, High, Medium, Low/, 'naming the severities' );
+
+    my $type = $self->verb_call( 'pickup', 'draft', 'Type Letters', 'issue', 'High', 'CLI' );
+    $self->eq_or_die( $type->{exit}, 1, 'a type in other letters is refused' );
+    $self->match_or_die( $type->{err}, qr/CORE, Cli/, "naming the project's types" );
+    $self->eq_or_die( AAPP::Tests::read_text('.plans/ISSUES.md'), $before, 'nothing written before the checks' );
+    $self->match_or_die( AAPP::Tests::read_text('.plans/pickup.md'), qr/Lower Severity.*Type Letters/s, 'the ideas stay' );
+
+    my $ok = $self->verb_call( 'pickup', 'draft', 'Project Type', 'issue', 'Low', 'Cli' );
+    $self->eq_or_die( $ok->{exit}, 0, "a type of the project's list is accepted" );
+    $self->match_or_die( AAPP::Tests::read_text('.plans/ISSUES.md'), qr/\|\s*`Low`\s*\|\s*`Cli`\s*\|.*A type of the project/, 'stored in the lists\' letters' );
+
+    return 1;
+}
+
+sub test_delete_subject
+{
+    my ($self) = @_;
+
+    $self->verb_call( 'pickup', 'add', 'Doomed Idea', 'To be deleted' );
+    my $r = $self->verb_call( 'pickup', 'delete', 'Doomed Idea' );
+    $self->eq_or_die( $r->{exit}, 0, 'delete exits 0' );
+    $self->eq_or_die( last_subject($self), 'pickup(delete): Doomed Idea', 'the subject names its event' );
+
+    return 1;
+}
+
+sub test_commit_subject
+{
+    my ($self) = @_;
+
+    my $date = AAPP::Pickup::today_utc();
+    AAPP::Tests::write_text( '.plans/pickup.md', "# 💡 Pickup Queue\n\n- [ ] $date : Hand Title :  : Hand Description\n" );
+    my $r = $self->verb_call( 'pickup', 'commit', 'hand additions' );
+    $self->eq_or_die( $r->{exit}, 0, 'commit exits 0' );
+    $self->eq_or_die( last_subject($self), 'pickup(commit): hand additions', 'the subject names its event' );
+
+    return 1;
+}
+
 sub test_pickup_commit_validation
 {
     my ($self) = @_;
 
     # Valid manual edit
-    my $date = AAPP::Pickup::today_utc();
+    my $date      = AAPP::Pickup::today_utc();
     my $good_line = "- [ ] $date : Manual Title :  : Manual Description\n";
     AAPP::Tests::write_text( '.plans/pickup.md', "# 💡 Pickup Queue\n\n$good_line" );
 

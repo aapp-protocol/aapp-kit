@@ -267,6 +267,31 @@ sub test_override_stays_in_memory
     return 1;
 }
 
+sub test_issue_types_list
+{
+    my ($self) = @_;
+    my @seen = $self->in_dir(
+        '.',
+        sub {
+            my @r;
+            foreach my $value ( undef, 'CORE  Cli docs', 'CORE bad-word', 'CORE ' . ( 'X' x 33 ), '' ) {
+                AAPP::Config::reset();
+                AAPP::Config::override( 'aapp.issueTypes' => $value ) if defined $value;
+                my ( $rc, $types ) = AAPP::Config::issue_types();
+                push @r, $rc == RETURN_OK ? join( ',', @{$types} ) : "FAIL:$types";
+            }
+            AAPP::Config::reset();
+            return @r;
+        }
+    );
+    $self->eq_or_die( $seen[0], 'CORE',          'unset: the default' );
+    $self->eq_or_die( $seen[1], 'CORE,Cli,docs', "the project's words in their own letters" );
+    $self->match_or_die( $seen[2], qr/^FAIL:aapp\.issueTypes is 'CORE bad-word'.*bad-word/, 'a word not snake is refused, naming the setting' );
+    $self->match_or_die( $seen[3], qr/^FAIL:aapp\.issueTypes is .*32/, 'a word over 32 characters is refused' );
+    $self->match_or_die( $seen[4], qr/^FAIL:aapp\.issueTypes is ''/, 'an empty list is refused' );
+    return 1;
+}
+
 sub test_remotes_and_their_urls
 {
     my ($self) = @_;

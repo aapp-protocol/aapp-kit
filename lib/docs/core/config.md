@@ -1,5 +1,11 @@
 # config
 
+- **`issue_types()`** (P-213): the project's issue types from `aapp.issueTypes`, a space-separated list kept
+  in its own letters; `DEFAULT_ISSUE_TYPES` (`CORE`) when unset. Each word is one snake word of at most
+  `ISSUE_TYPE_MAX_LEN` characters (`AAPP::Util::snake_word`). It prints nothing and returns
+  `(RETURN_OK, \@types)`, or `(RETURN_FAIL, "aapp.issueTypes is '<value>'; …")` for an empty list or a word
+  that is not one.
+
 ## Tests
 Run: `aapp test config`
 
@@ -14,4 +20,5 @@ Run: `aapp test config`
 - `t/core/config.t::test_git_layer_apart_from_main_conf` -> `git_get` and `git_get_all` read what git alone holds (any git level, no main.conf), every value in config order; `get` still lets main.conf win
 - `t/core/config.t::test_writes_keep_the_cache_current` -> `set`, `add` (one more value) and `unset` write the repository's config and the loaded values, so the same process reads them back at once
 - `t/core/config.t::test_override_stays_in_memory` -> `override` sets values in the loaded settings only, for every reader (`get`, `git_get`, `source`, `remotes`); git's config never sees them
+- `t/core/config.t::test_issue_types_list` -> unset gives `CORE`; the project's words in their own letters; a word not snake, one over 32 characters, or an empty list is refused naming `aapp.issueTypes`
 - `t/core/config.t::test_remotes_and_their_urls` -> `remotes` lists the remotes from the `remote.<name>.url` settings, sorted as `git remote` lists them; `remote_url` gives what `git remote get-url` gives (the longest `url.<base>.insteadOf` rewritten), undef for an unknown remote
