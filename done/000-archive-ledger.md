@@ -86,3 +86,4 @@
 | 2026-11-25 | `P-226` | [`P226-pre-done-miniplan-and-payload.md`](P226-pre-done-miniplan-and-payload.md) | #286 | `066fdcf0` | Pre Done Miniplan And Payload |
 | 2026-11-25 | `P-156` | [`P156-command-reader-and-result.md`](P156-command-reader-and-result.md) | none | `52e8aa77` | Command Reader And Result (tdd (27/27)) |
 | 2026-11-25 | `P-213` | [`P213-pickup-grammar.md`](P213-pickup-grammar.md) | none | `37e10df4` | Pickup Grammar (tdd (13/13)) |
+| 2026-11-25 | `P-205` | [`P205-amend-verb.md`](P205-amend-verb.md) | none | `56591719` | Amend Verb (tdd (41/41)) |

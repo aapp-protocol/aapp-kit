@@ -239,6 +239,9 @@ Task 4.3, #280:
 - [x] `lib/AAPP/Util.pm` -> R7 (by P-213)
 - [x] `lib/docs/core/util.md` -> R8 (by P-213)
 - [x] `t/core/util.t` -> R9 (by P-213)
+- [x] `lib/AAPP/Util.pm` -> R1 (by P-205)
+- [x] `t/core/util.t` -> R2 (by P-205)
+- [x] `lib/docs/core/util.md` -> R3 (by P-205)
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
@@ -254,6 +257,9 @@ Task 4.3, #280:
 - R7 2026-11-25 · `lib/AAPP/Util.pm` · allow_list: exact membership of a kit or project list, for issue severity and type (pickup draft first) (by P-213, landed `37e10df4`)
 - R8 2026-11-25 · `lib/docs/core/util.md` · allow_list: exact membership of a kit or project list, for issue severity and type (pickup draft first) (by P-213, landed `37e10df4`)
 - R9 2026-11-25 · `t/core/util.t` · allow_list: exact membership of a kit or project list, for issue severity and type (pickup draft first) (by P-213, landed `37e10df4`)
+- R1 2026-11-25 · `lib/AAPP/Util.pm` · DEV-1: the helper-message wrapper in AAPP::Util, its test and contract line (by P-205, landed `56591719`)
+- R2 2026-11-25 · `t/core/util.t` · DEV-1: the helper-message wrapper in AAPP::Util, its test and contract line (by P-205, landed `56591719`)
+- R3 2026-11-25 · `lib/docs/core/util.md` · DEV-1: the helper-message wrapper in AAPP::Util, its test and contract line (by P-205, landed `56591719`)
 
 ---
 

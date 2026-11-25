@@ -435,6 +435,7 @@ Each word is built on P-156 (§2.0): its spec, `args_read`, its result.
 - [ ] `docs/recipes/workflows/planning-a-plan-group.md` -> `group draft`, `group add`, `group start`, `group spec`.
 - [ ] `README.md` -> Group commands in the overview.
 - [ ] `MANUAL.md` -> The group noun.
+- [x] `lib/docs/core/hooks.md` -> R4 (by P-205)
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
@@ -459,6 +460,9 @@ Each word is built on P-156 (§2.0): its spec, `args_read`, its result.
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Write guard remains untouched.
 - [ ] `lib/AAPP/Runner/Commit.pm` -> Commit engine remains untouched.
+
+### Amendments
+- R4 2026-11-25 · `lib/docs/core/hooks.md` · The contract line of hooks.t::test_post_amend_in_catalog (hooks.t is a P-205 Target File, its contract was missed) (by P-205, landed `56591719`)
 
 ---
 
