@@ -48,18 +48,32 @@ A bare `aapp pause` prints its help, as `aapp help pause` does, and changes noth
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-Order: step 5 of P-204, beside P-210. The tests already in `t/verb/pause.t` (`lib/docs/verbs/pause.md`) are listed at refine with `aapp tdd`; the new and changed tests are named here.
+Order: step 5 of P-204, beside P-210; its `t/core/event_telemetry.t` change after P-210's `done`, rebased onto it (P-210 changes the same file). Every test that pauses the project with a bare reason is altered to `pause hold [ shared ] reason "<text>"`.
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
 
+Task 1.1, `pause hold`:
+- [ ] `t/verb/pause.t::test_hold_engages_brake` -> `hold` sets the work aside and writes `PAUSED.md`; `shared` and `reason` are recorded
+- [ ] `t/verb/pause.t::test_hold_reason_keyword` -> a reason starting with `status` or `resume` is given whole; a bare text is refused
+- [ ] `t/verb/pause.t::test_bare_noun_prints_help` -> `aapp pause` alone prints `aapp help pause`'s text, exits 0 and changes nothing
+- [ ] `t/verb/pause.t::test_pause_sets_work_aside_in_every_worktree` -> altered, `pause hold reason "…"`; the same in `test_pause_when_paused_reports`, `test_pause_refused_during_merge`, `test_pause_shared_commits_marker` (`pause hold shared reason "…"`)
+- [ ] `t/core/pre-commit.t::test_pause_blocks_code_commits` -> altered, `pause hold reason "…"`; the same in `test_pause_inside_plans_worktree`, `test_pause_quarantines_every_worktree`, `test_resume_conflict_loses_nothing`
+- [ ] `t/core/write-guard.t::test_pause_blocks_code_writes` -> altered, `pause hold reason "away on vacation"`
+- [ ] `t/core/event_telemetry.t::test_pause_resume_events` -> altered, `pause hold reason "switching tasks"`; `post-pause` and its log event as before
+
+Task 1.2, `pause status`:
+- [ ] `t/verb/pause.t::test_status_document` -> under `json`, one object with the pause state
+- [ ] `t/verb/pause.t::test_status_reports` -> altered: the project paused by `pause hold reason "db migration"`
+- [ ] `t/verb/pause.t::test_words_take_no_arguments` -> altered: `pause status extra` and `pause resume now` refused by their specs, each pointing to `aapp help pause`; the pause set by `pause hold`
+
+Task 1.3, `pause resume`:
+- [ ] `t/verb/pause.t::test_resume_puts_work_back` -> altered: paused by `pause hold reason "brake"`; the same in `test_resume_names_drift`, `test_resume_conflict_stays_paused`
+
 ### Phase 1: The commands, one task each
-- [ ] Task 1.1: `pause hold` (`lib/AAPP/Runner/Pause/Hold.pm`), the brake moved out of the bare noun. Tests:
-  - `t/verb/pause.t::test_hold_engages_brake` -> `hold` sets the work aside and writes `PAUSED.md`; `shared` and `reason` are recorded
-  - `t/verb/pause.t::test_hold_reason_keyword` -> a reason starting with `status` or `resume` is given whole; a bare text is refused
-  - `t/verb/pause.t::test_bare_noun_prints_help` -> `aapp pause` alone prints `aapp help pause`'s text, exits 0 and changes nothing
-- [ ] Task 1.2: `pause status`. Test: `t/verb/pause.t::test_status_document` -> under `json`, one object with the pause state.
-- [ ] Task 1.3: `pause resume`. Tests: its tests in `pause.t`, named at refine.
+- [ ] Task 1.1: `pause hold` (`lib/AAPP/Runner/Pause/Hold.pm`), the brake moved out of the bare noun; `AAPP::Pause`'s usage and examples name `pause hold`. Tests: Required Tests, Task 1.1. Checked unchanged: `t/verb/help.t::test_help_after_verb_without_contract` (`aapp pause help` is `aapp help pause`, P-156).
+- [ ] Task 1.2: `pause status`. Tests: Required Tests, Task 1.2.
+- [ ] Task 1.3: `pause resume`. Tests: Required Tests, Task 1.3. Checked unchanged: `t/verb/pause.t::test_resume_when_active`, `t/verb/pause.t::test_resume_bad_snapshot_refused`; the hints naming `aapp pause status` and `aapp pause resume` (`Status.pm`, `WriteGuard.pm`, `PreCommit.pm`) keep their text.
 
 ### Phase 2: Contracts and documentation
 - [ ] Task 2.1: Contract `lib/docs/verbs/pause.md`, each form in the help notation; `CHEATSHEET.md`.
@@ -85,6 +99,10 @@ Order: step 5 of P-204, beside P-210. The tests already in `t/verb/pause.t` (`li
 - [ ] `lib/AAPP/Pause.pm` -> Messages naming the command; values for the results.
 - [ ] `lib/docs/verbs/pause.md` -> The forms.
 - [ ] `t/verb/pause.t` -> The forms.
+- [ ] `t/core/pre-commit.t` -> The pause tests use `pause hold`.
+- [ ] `lib/docs/core/pre-commit.md` -> `test_pause_inside_plans_worktree`'s line names `pause hold shared`.
+- [ ] `t/core/write-guard.t` -> The pause test uses `pause hold`.
+- [ ] `t/core/event_telemetry.t` -> The pause event through `pause hold`.
 - [ ] `CHEATSHEET.md` -> The forms.
 - [ ] `docs/reference/02-cli-commands-and-verbs.md` -> `pause hold`.
 - [ ] `docs/reference/01-lifecycle-state-machine.md` -> The brake engaged by `pause hold`.
@@ -98,6 +116,10 @@ Order: step 5 of P-204, beside P-210. The tests already in `t/verb/pause.t` (`li
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
+- `t/verb/pause.t`
+- `t/core/pre-commit.t`
+- `t/core/write-guard.t`
+- `t/core/event_telemetry.t`
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Unchanged.
@@ -111,6 +133,7 @@ Order: step 5 of P-204, beside P-210. The tests already in `t/verb/pause.t` (`li
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-25:** Test inventory: every test pausing with a bare reason altered to `pause hold` (`pause.t`, `pre-commit.t`, `write-guard.t`, `event_telemetry.t`, which join the targets); the tests kept green named per task; the `event_telemetry.t` change waits for P-210's `done`.
 * **2026-11-24:** A bare `aapp pause` prints its help (P-156's dispatcher).
 * **2026-11-24:** Aligned with P-204 §2: `hold [ shared ] [ reason "<text>" ]`; `hold`, `status` and `resume` one task each, through `args_read` and the result renderer; a bare `pause` is the dispatcher's refusal; the shared texts go to the final member.
 * **2026-11-23:** The user documentation its change touches is this plan's own work: the pages join the Target Files, with a task (P-204 §2).
