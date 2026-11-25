@@ -1,5 +1,5 @@
 # 🗺️ Plan P-205: Amend Verb
-* **Created:** 2026-11-22 | **Last Refined:** 2026-11-23
+* **Created:** 2026-11-22 | **Last Refined:** 2026-11-25
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-205
 * **Changelog:** Changed: one `aapp amend` verb for every plan's amendments, its ledger found from the plan named; a request belongs to the plan that makes it; requests return to their plans at a group's done
@@ -130,7 +130,7 @@ Checked unchanged, on the actions whose calls change: `t/verb/status.t::test_sta
 
 ### Phase 1: The verb, one task per action
 Each action declares its spec, reads through `args_read` and returns its result (§2.1).
-- [ ] Task 1.1: The verb: move `lib/AAPP/Runner/Plan/Amend.pm` to `lib/AAPP/Runner/Amend.pm`, the ledger from `AAPP::State::ledger_file`, the §2.6 subjects, hook and event; remove `amend` from `AAPP::Runner::Plan`'s words; add the `amend` row to `lib/verbs.tsv`; `post-amend` joins the events catalog in `lib/AAPP/Hook.pm`. Tests: `t/verb/amend.t::test_amend_is_its_own_verb`, `t/verb/amend.t::test_amend_refusals`, `t/verb/amend.t::test_for_and_group_tokens_refused`, `t/verb/amend.t::test_subjects_and_event`, `t/core/hooks.t::test_post_amend_in_catalog`.
+- [ ] Task 1.1: The verb: move `lib/AAPP/Runner/Plan/Amend.pm` to `lib/AAPP/Runner/Amend.pm`, the ledger from `AAPP::State::ledger_file`, the §2.6 subjects, hook and event; remove `amend` from `AAPP::Runner::Plan`'s words; add the `amend` row to `lib/verbs.tsv`, tier `daily`, and its row to the CLI Reference table of `templates/seeds/AGENTS.md` (P-204 §2's exception; the rest of the seed stays P-220's); `post-amend` joins the events catalog in `lib/AAPP/Hook.pm`. Tests: `t/verb/amend.t::test_amend_is_its_own_verb`, `t/verb/amend.t::test_amend_refusals`, `t/verb/amend.t::test_for_and_group_tokens_refused`, `t/verb/amend.t::test_subjects_and_event`, `t/core/hooks.t::test_post_amend_in_catalog`. Checked unchanged: `t/core/verb_contracts.t::test_daily_verbs_in_agent_reference` (the seed names `aapp amend`).
 - [ ] Task 1.2: `amend request` (file and heading). Tests: `t/verb/amend.t::test_requester_is_the_plan_named`, `t/verb/amend.t::test_request_from_another_checkout_refused`, `t/verb/amend.t::test_free_text_last`, `t/verb/amend.t::test_heading_refused_for_lone_plan`, `t/verb/amend.t::test_member_and_group_id_name_one_ledger`, `t/verb/amend.t::test_lone_plan_uses_own_amendments`, `t/verb/amend.t::test_group_not_in_current_refused`, `t/verb/amend.t::test_amend_request_refuses_second_open_request`, `t/verb/amend.t::test_amend_request_refuses_out_of_bounds_file`.
 - [ ] Task 1.3: `amend approve`, with `land-now`; `AAPP::Doc::Plan::ledger_number` split out of `_numbered`, with `t/core/doc_plan.t::test_ledger_number_forms` (`73`, `R73`, `r73`, `73..75`, `all` for `R`; `1`, `C1`, `c1` for `C`; anything else refused, silent). Tests: `t/verb/amend.t::test_approve_by_member_or_group_id`, `t/verb/amend.t::test_number_forms`, `t/verb/amend.t::test_land_now_branch_from_ledger_plan`, `t/verb/amend.t::test_amend_land_now_worktree_and_lease`, `t/verb/amend.t::test_amend_group_requests_decisions_and_waits_for`.
 - [ ] Task 1.4: `amend refuse`. Tests: `t/verb/amend.t::test_amend_refusals` (its refusals), `t/verb/amend.t::test_amend_group_requests_decisions_and_waits_for` (a refused request).
@@ -165,6 +165,7 @@ Each action declares its spec, reads through `args_read` and returns its result 
 - [ ] `lib/AAPP/Runner/Plan/Amend.pm` -> Deleted (moved to `Runner/Amend.pm`).
 - [ ] `lib/AAPP/Runner/Plan.pm` -> `amend` leaves its words.
 - [ ] `lib/verbs.tsv` -> The `amend` row.
+- [ ] `templates/seeds/AGENTS.md` -> The `aapp amend` row of the CLI Reference table only.
 - [ ] `NEW FILE` -> `lib/docs/verbs/amend.md` -> The `amend` contract.
 - [ ] `lib/docs/verbs/plan.md` -> `amend` lines leave.
 - [ ] `lib/docs/verbs/status.md` -> Hints name `aapp amend`.
@@ -228,6 +229,7 @@ Each action declares its spec, reads through `args_read` and returns its result 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-25:** The `amend` row is tier `daily`; its row in `templates/seeds/AGENTS.md`'s CLI Reference table is this plan's (P-204 §2), so `test_daily_verbs_in_agent_reference` stays green.
 * **2026-11-25:** Test inventory checked against the code: the GroupDocs drift refusals name `aapp amend decision` (`group_docs.t`, its contract, the module); the troubleshooting guide joins the pages; the tests kept green on the changed actions named.
 * **2026-11-24:** `reason` replaces `why`: the texts' placeholders and the `post-amend` payload field.
 * **2026-11-24:** §2.1: the ledger number's form is one function, `AAPP::Doc::Plan::ledger_number($given, $series)`, split out of `_numbered`, for R and C; the specs' target check calls it.
