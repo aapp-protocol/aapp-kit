@@ -57,17 +57,17 @@ Merge criterion: every member archived and the pre-done gate green on the featur
 - **Existing groups:** every group plan in `.plans/current/` is brought to the new form once (its request lines lose `· for P-<n>`), and its `done` moves its requests like any other group's. Archived groups stay as they are.
 
 ## 3. Members & Order
-Members run in eight steps, at most two at once; each lands on the feature branch, and the other lane rebases onto it (`aapp plan rebase`). Before a step, `aapp plan conflict-check` on its two members: a shared code file is owned by the member listed first in the step, and the other waits or requests it through the ledger.
+Members run in eight steps, at most two at once; each lands on the feature branch, and the other lane rebases onto it (`aapp plan rebase`). The two members of a step share no file: `aapp plan conflict-check` on them passes. A file found shared during development is owned by the member listed first in the step; the other waits or requests it through the ledger.
 
 | Step | Lane A | Lane B |
 | :--- | :--- | :--- |
 | 1 | P-156 | — |
-| 2 | P-205 | P-217 |
-| 3 | P-153 | P-213 |
-| 4 | P-206 | P-208 |
-| 5 | P-210 | P-212 |
-| 6 | P-211 | P-218 |
-| 7 | P-214 | P-219 |
+| 2 | P-205 | P-213 |
+| 3 | P-153 | P-219 |
+| 4 | P-217 | P-214 |
+| 5 | P-206 | P-212 |
+| 6 | P-210 | P-208 |
+| 7 | P-211 | P-218 |
 | 8 | P-220 | — |
 
 1. **P-156** (`P156-command-reader-and-result.md`): the reader (`args_read`), the flags in `Runner.pm`, the result and its renderer, the second path, `snake_word` and the issue-field constants; #200, #280. First: every other member builds on it.
