@@ -255,11 +255,11 @@ Both lose their `group` options, so this plan changes their commands and moves t
 - [ ] `t/verb/group.t::test_group_start_refuses_missing_branch` -> moved: `group start`
 - [ ] `t/verb/group.t::test_group_start_provisions_no_worktree` -> moved: `group start`
 - [ ] `t/verb/group.t::test_groups_do_not_nest` -> moved: `group start`
-- [ ] `t/verb/group.t::test_add_refusals` -> moved from `t/verb/plan/join.t` (`test_join_refusals`): `group add`
-- [ ] `t/verb/group.t::test_add_updates_header_and_order` -> moved (`test_join_updates_group_and_strict_why`): header and §3 updated, the strict record
-- [ ] `t/verb/group.t::test_strict_add_reports_r_num` -> moved (`test_strict_join_reports_r_num`)
-- [ ] `t/verb/group.t::test_add_pre_start_blocked_allowed` -> moved (`test_join_pre_start_blocked_allowed`): a blocked plan not yet started is added
-- [ ] `t/verb/group.t::test_remove_refuses_started_and_removes_membership` -> moved from `t/verb/plan/leave.t`: `group remove`
+- [x] `t/verb/group.t::test_add_refusals` -> moved from `t/verb/plan/join.t` (`test_join_refusals`): `group add`
+- [x] `t/verb/group.t::test_add_updates_header_and_order` -> moved (`test_join_updates_group_and_strict_why`): header and §3 updated, the strict record
+- [x] `t/verb/group.t::test_strict_add_reports_r_num` -> moved (`test_strict_join_reports_r_num`)
+- [x] `t/verb/group.t::test_add_pre_start_blocked_allowed` -> moved (`test_join_pre_start_blocked_allowed`): a blocked plan not yet started is added
+- [x] `t/verb/group.t::test_remove_refuses_started_and_removes_membership` -> moved from `t/verb/plan/leave.t`: `group remove`
 - [x] `t/verb/group.t::test_bare_group_runs_info` -> `aapp group <gid>` prints the same board as `group info <gid>`
 - [x] `t/verb/group.t::test_info_board_order_and_tails` -> rows in §3 order; tails: worktree, archive folder and commit, blocking issue, `current/`
 - [x] `t/verb/group.t::test_info_status_by_name_not_glyph` -> a status is read by its name; a changed glyph changes nothing
@@ -276,15 +276,15 @@ Both lose their `group` options, so this plan changes their commands and moves t
 - [x] `t/verb/group.t::test_spec_refuses_missing_delimiter` -> exit 1, the delimiter named
 - [x] `t/verb/group.t::test_list_current_groups` -> `group list` shows the groups in `current/`
 - [x] `t/verb/group.t::test_list_all_with_release_tags` -> `group list all` adds `done/` and `release/*/plans/`, released ones tagged
-- [ ] `t/verb/group.t::test_add_positions_keep_header_and_order_in_sync` -> each position writes header and §3 in one commit
-- [ ] `t/verb/group.t::test_add_refuses_missing_or_dashed_text` -> no text, or text with ` — `: refused before any write
-- [ ] `t/verb/group.t::test_add_refuses_a_slug` -> only an existing plan id is added
-- [ ] `t/verb/group.t::test_order_moves_member` -> `group order` moves a member and renumbers
-- [ ] `t/verb/group.t::test_noun_events_and_log` -> a `pre-group` veto writes nothing; `post-group` and `log_event('group', <word>)` fire for words without lifecycle events
-- [ ] `t/verb/group.t::test_add_payload` -> `post-group` for `add` carries `group`, `plan_id`, `position`, `r_num`, `text`
+- [x] `t/verb/group.t::test_add_positions_keep_header_and_order_in_sync` -> each position writes header and §3 in one commit
+- [x] `t/verb/group.t::test_add_refuses_missing_or_dashed_text` -> no text, or text with ` — `: refused before any write
+- [x] `t/verb/group.t::test_add_refuses_a_slug` -> only an existing plan id is added
+- [x] `t/verb/group.t::test_order_moves_member` -> `group order` moves a member and renumbers
+- [x] `t/verb/group.t::test_noun_events_and_log` -> a `pre-group` veto writes nothing; `post-group` and `log_event('group', <word>)` fire for words without lifecycle events
+- [x] `t/verb/group.t::test_add_payload` -> `post-group` for `add` carries `group`, `plan_id`, `position`, `r_num`, `text`
 - [ ] `t/verb/group.t::test_commit_subjects` -> `group(draft|start|done|add|remove|order):` subjects
 - [ ] `t/verb/group.t::test_template_delimiter_and_commands` -> `group draft` writes the delimiter after `## Architecture & Codemap`; the comment names the `aapp group` commands
-- [ ] `t/verb/group.t::test_plan_words_lose_join_and_leave` -> `aapp plan join` and `aapp plan leave` are unknown words
+- [x] `t/verb/group.t::test_plan_words_lose_join_and_leave` -> `aapp plan join` and `aapp plan leave` are unknown words
 - [ ] `t/verb/group.t::test_draft_has_no_group_token` -> `aapp draft <slug> group <gid>` is refused
 - [ ] `t/verb/group.t::test_short_done_resolves_group` -> `aapp done <gid>` runs `group done`: same events and archive as `aapp group done <gid>`
 - [ ] `t/verb/group.t::test_group_done_refuses_plain_plan` -> `aapp group done <pid>` for a plan that is not a group: exit 1, names `aapp plan done <pid>`
