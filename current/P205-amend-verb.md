@@ -160,7 +160,7 @@ Each action declares its spec, reads through `args_read` and returns its result 
 ### Phase 2: Requests return to their plans
 - [x] Task 2.1: `AAPP::Plan::archived_file($id)` (`done/`, then `release/*/plans/`), reused by the callers of `record_in_owner`. Test: `t/verb/plan/done.t::test_archived_file_order`.
 - [x] Task 2.2: `AAPP::Runner::Amend::return_requests($group_file)` (§2.5), called by the group's `done` in `lib/AAPP/Runner/Plan/Done.pm` before the archive. Tests: `t/verb/plan/done.t::test_group_done_returns_requests`, `t/verb/plan/done.t::test_return_finds_released_requester`, `t/verb/plan/done.t::test_return_rides_in_archive_commit`, `t/verb/plan/done.t::test_done_closes_the_requests`, `t/verb/plan/done.t::test_done_records_own_amendment_in_the_squash`.
-- [ ] Task 2.3: Bring the group plans in `.plans/current/` to the new form (§2.8).
+- [x] Task 2.3: Bring the group plans in `.plans/current/` to the new form (§2.8).
 
 ### Phase 3: Tests and contracts
 - [x] Task 3.1: `t/verb/amend.t` from `t/verb/plan/amend.t` (deleted): both ledgers through one command, member id and group id naming one ledger, heading refused for a lone plan, no `for`, free text last, the subjects and the event payload.
