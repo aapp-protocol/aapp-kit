@@ -4,9 +4,9 @@
 * **Changelog:** Changed: one command grammar, action before target and free text last; `aapp amend` for every plan's ledger; an `aapp group` noun
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🔷 Frozen
-* **Base:** none
-* **Feature Branch:** none
+* **Status:** ⚡ In Development
+* **Base:** `066fdcf0` (develop)
+* **Feature Branch:** feature/cli-grammar-standardization
 * **Members:** P-156, P-205, P-208, P-153, P-206, P-210, P-211, P-212, P-213, P-214, P-217, P-218, P-219, P-220
 * **Commits:** none
 <!-- A group plan writes no code. `aapp start <group> [base <branch>]` cuts `feature/<slug>` from the parent
@@ -288,6 +288,7 @@ A group plan (`# 🧩 Group Plan P-<n>:`, the one marker verbs read) is a planni
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-25:** Group started: `feature/cli-grammar-standardization` from `develop`.
 * **2026-11-25:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-25:** §2: a member adding a `daily` verb adds its row to `templates/seeds/AGENTS.md`'s CLI Reference table (P-205 `amend`, P-153 `group`); the rest of the seed stays P-220's.
 * **2026-11-24:** §2: a trailing `help` prints that command's help at every layer.
