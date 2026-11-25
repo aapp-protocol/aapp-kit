@@ -14,65 +14,81 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+`aapp review draft` renders `templates/documents/rfc-template.md` statically without considering `aapp.governance` (`hitl`, `lax`, `strict`, `autonomous`). Meanwhile, `hitl`-specific rules (settling in chat first, recording chat context for other agents, and when to stop re-reviewing) do not belong in the static `aapp-review` skill template, because `aapp-review` serves all governance modes and individual RFCs may carry RFC-specific rules in their header block. Also, `aapp.governance` is currently missing from `docs/reference/03-configuration-matrix.md`.
+
+**Goal:** Keep general review rules in `templates/skills/aapp-review/SKILL.md` with a pointer to read the RFC's *How to take part* block for mode-specific and RFC-specific rules; render mode-specific guidance dynamically into `templates/documents/rfc-template.md` (`{{GOVERNANCE_GUIDANCE}}`) via `AAPP::Runner::Review::Draft` using `AAPP::Governance::governance_mode()`; and document `aapp.governance` in `docs/reference/03-configuration-matrix.md`.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 `templates/documents/rfc-template.md`
+- Keep the shared static rules in `> **How to take part.**`:
+  - Read the plan first (the plan is the source of truth; this file is the discussion).
+  - Append a dated, signed block to §3; check every claim against the code before agreeing; never edit another block.
+  - Only the user (or orchestrator) records decisions in §4; user/orchestrator directions and §4 decisions remain open to counter-argument in §3 (with reason and alternative) — never silently comply and never rewrite §4.
+  - This file is local (`.plans/pickup/` is not in Git): every decision a plan relies on must be written into the plan itself.
+- Add `{{GOVERNANCE_GUIDANCE}}` inside the header callout, filled by `AAPP::Runner::Review::Draft`.
+
+### 2.2 `lib/AAPP/Runner/Review/Draft.pm`
+- Call `AAPP::Governance::governance_mode()` (which fails closed on invalid values, returning `undef` / `RETURN_FAIL` after printing an `[ ERROR ]` line).
+- Render `GOVERNANCE_GUIDANCE` by mode:
+  - **`hitl` / `lax`:** Settle in chat with the user first; never edit the plan until explicitly instructed to carry §4 decisions into it. Record any user direction, reasoning, or context from chat here so other agents in separate chats don't lack it. Once settled and carried into the plan, stop unless instructed.
+  - **`strict`:** Same turn-yield, chat-context sharing, and explicit carry-over gate (user or authorized `aapp.governanceHandler` orchestrator).
+  - **`autonomous`:** No chat yield; append §3 findings (and counter-arguments to §4 if needed); once §4 is settled by the orchestrator, carry decisions into the plan (§5) and stop without re-review loops.
+
+### 2.3 `templates/skills/aapp-review/SKILL.md`
+- Keep the general review rules in Step 2 (plan-as-source-of-truth, code-checked §3, §4 ownership and counter-arguments, explicit plan-edit gate).
+- Add a concise hint in Step 2.1: after opening/creating the RFC, read its *How to take part* block for governance-mode and RFC-specific rules.
+
+### 2.4 `docs/reference/03-configuration-matrix.md`
+- Document `aapp.governance` (`hitl` default, `strict`, `lax`, `autonomous`) alongside `aapp.governanceHandler`.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break`
 - **Fallback Inventory**: `None (Clean Break)`
-  *If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden.*
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### 🧪 Required Tests (Failure & Boundary Assertions)
+- [ ] `t/verb/review.t::test_draft_governance_guidance` -> `aapp review draft` renders `hitl` chat-settle/context-sharing/stop guidance by default, `autonomous` headless guidance under `aapp.governance = autonomous`, `strict` guidance under `strict`, and refuses invalid `aapp.governance` without writing an RFC
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 1: Template, Draft Runner, and Skill
+- [ ] Task 1.1: Add `{{GOVERNANCE_GUIDANCE}}` and the plan-as-source-of-truth line to `templates/documents/rfc-template.md`.
+- [ ] Task 1.2: Read `AAPP::Governance::governance_mode()` in `lib/AAPP/Runner/Review/Draft.pm` and populate `GOVERNANCE_GUIDANCE` (failing closed on invalid config).
+- [ ] Task 1.3: Add the RFC header-block hint to `templates/skills/aapp-review/SKILL.md`.
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 2: Documentation & Tests
+- [ ] Task 2.1: Document `aapp.governance` in `docs/reference/03-configuration-matrix.md` and update `lib/docs/verbs/review.md`.
+- [ ] Task 2.2: Add `test_draft_governance_guidance` in `t/verb/review.t`.
+- [ ] Task 2.3: Run `prove -l t/verb/review.t` and `./aapp test strict quiet`.
+- [ ] Task 2.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
-> **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
->
-> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `templates/documents/rfc-template.md` -> Add plan-as-source-of-truth line and `{{GOVERNANCE_GUIDANCE}}` placeholder.
+- [ ] `lib/AAPP/Runner/Review/Draft.pm` -> Resolve `AAPP::Governance::governance_mode()` and render `GOVERNANCE_GUIDANCE`.
+- [ ] `templates/skills/aapp-review/SKILL.md` -> Add hint in Step 2 to read the RFC's *How to take part* block for mode/RFC-specific rules.
+- [ ] `docs/reference/03-configuration-matrix.md` -> Document `aapp.governance`.
+- [ ] `lib/docs/verbs/review.md` -> Document `aapp.governance` read and `test_draft_governance_guidance`.
+- [ ] `t/verb/review.t` -> Add `test_draft_governance_guidance`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `.agents/skills/aapp-review/SKILL.md` -> Protected by Guard Section 2; synced via `aapp init`/template sync, not edited directly.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
-*Tracks how the plan evolved across sessions.*
-* **2026-11-25:** Plan initialized from `pickup.md`.
-* **2026-11-25:** Refined blast radius and locked module boundaries.
+* **2026-11-25:** Plan initialized.
+* **2026-11-25:** Refined §1–§4: dynamic `{{GOVERNANCE_GUIDANCE}}` in `rfc-template.md` via `Review::Draft`, general rules + RFC-header hint in `aapp-review/SKILL.md`, and `aapp.governance` in `03-configuration-matrix.md`.
 
