@@ -82,29 +82,52 @@ Other rules:
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-Order: step 2 of P-204, beside P-205; its `Status.pm` work after P-205's `done`. Each task moves one command to its spec, `args_read` and its result. The tests already in each command's test file (`lib/docs/verbs/status.md`, `help.md`, `test.md`, `lib/docs/core/release.md`, `lib/docs/core/install.md`) are listed at refine with `aapp tdd`; the new and changed tests are named here. `version_or_bump` is tested by a direct call on text (P-204 §2).
+Order: step 2 of P-204, beside P-205; its `Status.pm` work after P-205's `done`. Each task moves one command to its spec, `args_read` and its result. `version_or_bump` is tested by a direct call on text (P-204 §2).
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
 
+Task 1.1, `aapp help`:
+- [ ] `t/verb/help.t::test_catalog_starts_with_legend` -> `aapp help` prints the notation legend above the verbs, the same line as `CHEATSHEET.md`'s
+- [ ] `t/verb/help.t::test_verb_text_wrapped_one_form_per_line` -> `aapp help issue` prints each form on its own line, the text wrapped to the width, no backticks
+- [ ] `t/verb/help.t::test_help_json_document` -> `aapp help commit json` prints one object with the verb, its forms and the text unwrapped
+- [ ] `t/verb/help.t::test_help_verb_is_short` -> altered: the synopsis and each Ingress line as `aapp help` renders them (wrapped, no backticks), not the contract's raw lines
+- [ ] `t/verb/help.t::test_help_verb_full` -> altered: `full` prints the whole contract rendered the same way
+- [ ] `t/verb/help.t::test_help_flag_full` -> altered: `aapp commit --help full` prints the same text as `aapp help commit full`
+- [ ] `t/verb/help.t::test_help_unknown_verb` -> altered: `aapp help nosuch` is refused by the verb catalog check, its message ending `see 'aapp help'`
+
+Task 1.2, `aapp status`:
+- [ ] `t/verb/status.t::test_board_follows_queue_for_members` -> queued members nested under their group appear in the queue's order
+- [ ] `t/verb/status.t::test_roadmap_first_three_of_queue` -> the Overview's Roadmap names the first three plans of `plans_road_map.md`
+- [ ] `t/verb/status.t::test_unknown_token_refused` -> `aapp status sideways` is refused before any output, pointing to `aapp help status`
+
+Task 1.3, `aapp test`:
+- [ ] `t/verb/test.t::test_modifiers_after_names` -> `test file a strict bail` runs `a` with both modifiers; `test strict file a` is refused
+- [ ] `t/verb/test.t::test_json_result_stream_to_stderr` -> under `json` stdout holds one object with the counts, the failed and the skipped tests; the TAP lines are on stderr
+- [ ] `t/verb/test.t::test_help_is_the_one_help` -> `aapp test help` prints the same text as `aapp help test` (P-156's trailing `help`); the engine's own usage is gone
+- [ ] `t/verb/test.t::test_file_runs_named_files_only` -> altered: `test file note list`, `test file doc_plan list`; a bare `test file` is refused by the `one-plus` count
+- [ ] `t/verb/test.t::test_verb_token_selects_one_suite` -> altered: `test verb note list`
+- [ ] `t/verb/test.t::test_parts_listed_under_their_verb` -> altered: `test verb plan list`
+- [ ] `t/verb/test.t::test_runs_kit_suites_never_the_repos` -> altered: `test mini quiet`
+- [ ] `t/verb/test.t::test_interrupt_cleans_up` -> altered: `test m1 jobs 1`
+- [ ] `t/core/install.t::test_linked_kit_runs_as_real_path` -> altered: `test file test_engine quiet`
+- [ ] `t/core/install.t::test_test_verb_runs_a_named_suite` -> altered: `test verb_contracts quiet`
+
+Task 1.4, `aapp release`:
+- [ ] `t/core/release.t::test_version_or_bump_forms` -> `1.0`, `1.0.0`, `v1.0.0-rc.1`, `patch`, `minor`, `major` pass; anything else fails, silent; a direct call
+- [ ] `t/core/release.t::test_json_contract` -> altered: `release 1.0.0 check json` prints one object, the tag and the version at the top level; `release 1.0.0 json check` is refused, `json` not being last; the `json_field` helper calls `check json`
+
+Task 1.5, `aapp develop`:
+- [ ] `t/core/install.t::test_develop_refuses_argument` -> any argument is refused; nothing is linked
+
 ### Phase 1: The commands, one task each
-- [ ] Task 1.1: `aapp help`, the legend, the readable contract (#233). Tests:
-  - `t/verb/help.t::test_catalog_starts_with_legend` -> `aapp help` prints the notation legend above the verbs
-  - `t/verb/help.t::test_verb_text_wrapped_one_form_per_line` -> `aapp help issue` prints each form on its own line, the text wrapped to the width, no backticks
-  - `t/verb/help.t::test_unknown_verb_refused` -> `aapp help nosuch` is refused by the verb catalog check
-- [ ] Task 1.2: `aapp status`, its `json` check leaves; #214. Tests:
-  - `t/verb/status.t::test_board_follows_queue_for_members` -> queued members nested under their group appear in the queue's order
-  - `t/verb/status.t::test_roadmap_first_three_of_queue` -> the Overview's Roadmap names the first three plans of `plans_road_map.md`
-  - `t/core/output_json.t::test_status_json_parses` -> checked unchanged
-- [ ] Task 1.3: `aapp test`, its spec in place of `AAPP::Tests::parse_args`, the declared stream. Tests:
-  - `t/verb/test.t::test_file_names_one_plus` -> `test file a b` selects both; `test file` alone is refused
-  - `t/verb/test.t::test_modifiers_after_names` -> `test file a strict bail` runs `a` with both modifiers
-  - `t/verb/test.t::test_json_result_stream_to_stderr` -> under `json` stdout holds one object with the counts and failures; the TAP lines are on stderr
-  - `t/verb/test.t::test_help_word_gone` -> `aapp test help` is refused as an unknown selector match
-- [ ] Task 1.4: `aapp release`, `version_or_bump` split out. Tests:
-  - `t/core/release.t::test_version_or_bump_forms` -> `1.0`, `1.0.0`, `v1.0.0-rc.1`, `patch`, `minor`, `major` pass; anything else fails, silent; a direct call
-  - `t/core/release.t::test_release_json_last` -> `release patch check json` prints one object; `json` before an option is refused
-- [ ] Task 1.5: `aapp develop`. Test: `t/core/install.t::test_develop_refuses_argument` -> any argument is refused; nothing is linked.
+- [ ] Task 1.1: `aapp help`, the legend, the readable contract (#233). Tests: Required Tests, Task 1.1. Checked unchanged: `t/verb/help.t::test_help_names_full`, `t/verb/help.t::test_help_after_verb`, `t/verb/help.t::test_help_after_verb_without_contract`, `t/core/verb_contracts.t::test_help_unknown_verb_refuses`.
+- [ ] Task 1.2: `aapp status`, its `json` check leaves; #214. Tests: Required Tests, Task 1.2. Checked unchanged:
+  - the other tests of `t/verb/status.t`: the briefing's text is the result's message, as before; `test_short_json_refused` keeps `status short json` a usage error, `short` being the one-line terminal briefing
+  - `t/core/output_json.t::test_status_json_parses`, `test_fields_match_reference`, `test_failure_is_error_document`, `test_error_codes`: the status document as before
+- [ ] Task 1.3: `aapp test`, its spec in place of `AAPP::Tests::parse_args`, the declared stream. Tests: Required Tests, Task 1.3. Checked unchanged: the other tests of `t/verb/test.t` (`test list`, a selector, `jobs <n>` before a trailing `quiet`, `test_jobs_refuses_non_number`); `t/core/test_engine.t`.
+- [ ] Task 1.4: `aapp release`, `version_or_bump` split out. Tests: Required Tests, Task 1.4. Checked unchanged: `t/core/release.t::test_version_forms`, `test_bump_tokens_from_last_tag` (through the altered helper), `test_phase_a_gates`, `test_reachability_and_bundling`, `test_rollback_on_hook_failure`.
+- [ ] Task 1.5: `aapp develop`. Tests: Required Tests, Task 1.5. Checked unchanged: `t/core/install.t::test_develop_links_live_clone`, `test_develop_hook_seeding`, `test_install_after_develop`.
 
 ### Phase 2: Contracts and documentation
 - [ ] Task 2.1: Contracts `lib/docs/verbs/status.md`, `help.md`, `test.md`, `lib/docs/core/release.md`, `lib/docs/core/install.md`, `lib/docs/core/test_engine.md`, each form in the help notation; `CHEATSHEET.md`.
@@ -132,20 +155,24 @@ Order: step 2 of P-204, beside P-205; its `Status.pm` work after P-205's `done`.
 - [ ] `lib/docs/verbs/help.md` -> The form and tests.
 - [ ] `lib/docs/verbs/test.md` -> The forms and tests.
 - [ ] `lib/docs/core/release.md` -> The form and tests.
-- [ ] `lib/docs/core/install.md` -> `develop`'s test.
+- [ ] `lib/docs/core/install.md` -> `develop`'s test; the two `aapp test` lines in the new order.
 - [ ] `lib/docs/core/test_engine.md` -> The stream and the result.
 - [ ] `t/verb/status.t` -> #214.
 - [ ] `t/verb/help.t` -> The legend, #233.
 - [ ] `t/verb/test.t` -> The forms, the stream.
 - [ ] `t/core/release.t` -> `version_or_bump`, `json` last.
-- [ ] `t/core/install.t` -> `develop` refuses an argument.
-- [ ] `t/core/output_json.t` -> Checked unchanged.
+- [ ] `t/core/install.t` -> `develop` refuses an argument; the `aapp test` calls in the new order.
 - [ ] `CHEATSHEET.md` -> The forms.
 - [ ] `docs/reference/02-cli-commands-and-verbs.md` -> The core forms.
 - [ ] `docs/reference/08-output-json.md` -> The core documents.
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
+- `t/verb/help.t`
+- `t/verb/status.t`
+- `t/verb/test.t`
+- `t/core/release.t`
+- `t/core/install.t`
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Unchanged.
@@ -159,4 +186,5 @@ Order: step 2 of P-204, beside P-205; its `Status.pm` work after P-205's `done`.
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-25:** Test inventory: new and altered tests in §3 Required Tests by task (the `aapp test` callers with modifiers before names, `release`'s `json` before `check`, the help tests on the rendered contract); the planned `file` and `json last` tests folded into the existing ones; `aapp test help` prints `aapp help test` (P-156); the tests kept green named per task; five test files in §4.
 * **2026-11-24:** Drafted for group P-204: `status`, `help`, `test`, `release` and `develop`, one task each, through `args_read` and the result renderer; `help` shows the notation legend and a readable contract (#233); `status` follows the queue for group members (#214); `test` is the declared stream, `file` and `verb` its words, `parse_args` and `test help` leave; `release`'s `version_or_bump`.
