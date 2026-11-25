@@ -64,7 +64,7 @@ In the help notation of P-204 §2; `[ json ]` and `[ quiet ]` are the trailing f
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-Order: step 7 of P-204, beside P-214. Each task moves one command to its spec, `args_read` and its result. The tests already in `t/core/sync.t`, `t/verb/note.t`, `t/verb/companion.t`, `t/verb/ai.t`, `t/core/notes.t` and `t/core/ai_attribution.t` for each command are listed at refine with `aapp tdd`; the new and changed tests are named here.
+Order: step 3 of P-204, beside P-153. Each task moves one command to its spec, `args_read` and its result. The tests already in `t/core/sync.t`, `t/verb/note.t`, `t/verb/companion.t`, `t/verb/ai.t`, `t/core/notes.t` and `t/core/ai_attribution.t` for each command are listed at refine with `aapp tdd`; the new and changed tests are named here.
 
 ### Phase 1: Transport, one task per command
 - [ ] Task 1.1: `aapp push`. Test: `t/core/sync.t::test_push_remote_and_strategy` -> `push origin hook` uses that remote and strategy; `push hook` uses the default remote with the `hook` strategy.
