@@ -5,7 +5,7 @@
 * **Changelog:** Changed: one argument reader, trailing json and quiet flags, and one result renderer for every command
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Also Closes:** #200, #280
 * **Base:** none
 * **Group:** P-204
@@ -252,6 +252,7 @@ Task 4.3, #280:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-25:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-25:** `lib/AAPP/Tests.pm` joins the Target Files: `%LIBRARIES` gains `runner`, so `t/core/runner.t` tests the flags, the alias table check and the renderers by direct call (P-204 §2, text tested as text).
 * **2026-11-25:** Test inventory: the new tests in §3 Required Tests by task, `t/core/util.t` and `t/core/runner.t` in §4; each task names the existing tests it keeps green; the bare-number resolver test dropped, as `test_resolve_numeric_id_forms` covers it.
 * **2026-11-24:** §2.3: a noun given without a word prints its help (exit 0); an unknown word is refused; the alias table `lib/aliases.tsv` and its one lookup `canonical_name`; a trailing `help` at every layer prints that command's help.
