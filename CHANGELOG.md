@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Review Process Docs (`P-224`)
 - Rfc Governance Guidance (`P-223`)
 - Commit Record After Rewrite (`P-222`)
 - Group Done Checks Before Merge (`P-221`)

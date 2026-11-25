@@ -34,6 +34,8 @@ Disciplined execution techniques for complex codebases:
    *Decompose large architectural initiatives into aligned, sequential or parallel plan groups.*
 5. [Refining a Plan to Freeze](docs/recipes/workflows/refining-a-plan-to-freeze.md) `Advanced`
    *Bring a large plan to a settled design before code: check against the code, inventories, issues, tests, a pause and one review.*
+6. [Plan and Code Review](docs/recipes/workflows/plan-and-code-review.md) `Intermediate`
+   *Run multi-agent RFC design reviews (`aapp review draft`) and implementation-review handoffs (`flag`, `fix`, `check`).*
 
 ### 🟠 Track 4: Extensibility, Plugins & Lifecycle Hooks
 Supercharge AAPP with project-specific automation:

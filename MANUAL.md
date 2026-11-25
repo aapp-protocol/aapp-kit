@@ -65,6 +65,7 @@ Authoritative, exhaustive specifications, schemas, tables, and lookup dictionari
 * [18. Plan ID Allocation](docs/reference/18-plan-id-allocation.md): The Plan ID counter, the `aapp-planid` provider a team needs, its contract, and what happens when it fails.
 * [19. Platform Verification](docs/reference/19-platform-verification.md): Where the kit is tested, the known risks elsewhere, how to check it on your machine and how to report (always the last page).
 * [20. Lifecycle Governance](docs/reference/20-lifecycle-governance.md): Governance modes (`hitl`, `lax`, `strict`, `autonomous`), external handler JSON IPC contracts, and mode-aware RFC review guidance.
+* [21. Review Process](docs/reference/21-review-process.md): Design reviews via local RFCs (`aapp review draft`) and implementation reviews via signed findings, fixes, and pre-done checks (`flag`, `fix`, `check`).
 
 ### 🍳 Practical Recipes & Operations
 * [AAPP Cookbook](COOKBOOK.md): Hands-on recipes organized by topic under `docs/recipes/`.

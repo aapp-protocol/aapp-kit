@@ -52,7 +52,7 @@ aapp review flag <id> "<finding>" [file <path>]
 aapp review fix <id> F<n> "<task>" | fix done <id> F<n> | fix decline <id> F<n> "<reason>"
 aapp review check <id>
 ```
-The kind of review follows the plan's Status. Skill: `/aapp-review`.
+The kind of review follows the plan's Status. Reference: [21. Review Process](21-review-process.md). Skill: `/aapp-review`.
 - `draft <id>`: a design review of a plan `🟣 Under Review` or `📝 Refining`: writes its RFC, `.plans/pickup/p<n>-<slug>-rfc.md`, with five sections (scope, current state, a signed findings log, the user's decisions, the plans it was carried into). `draft <slug>`: the same for a topic with no plan yet, quoting the pickup idea with that title. Local, never committed; an existing RFC is not overwritten.
 - `flag <id> "<finding>"`: an implementation review of a `⚡ In Development` plan, from any checkout: appends a signed finding `F<n>` (date, reviewer, text, state `open`) to the plan's `## 🔍 7. Implementation Review`. `file <path>` names the file; one outside the Target Files is marked as needing an amendment, which the implementer requests, never the reviewer.
 - `fix <id> F<n> "<task>"`, from the plan's own checkout: the answer, a task in `## 🧩 8. Review Fixes`; the finding becomes `planned`. `fix done`: the task ticked, the finding `done` (for a file outside the targets, once its amendment request, named in the task as `(R<n>)`, has landed). `fix decline … "<reason>"`: the finding `declined: <reason>`.
