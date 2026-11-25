@@ -55,7 +55,7 @@ Each form returns `{ rc, message, data, notices }`: `data` holds the commit's ha
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-Order: step 6 of P-204, beside the setup and hooks member, after P-208 (the C mini plan's hint) and P-210 (the fix commit hints). The tests already in `t/verb/commit.t` for each form (`lib/docs/verbs/commit.md`) are listed at refine with `aapp tdd`, against the test files the members before it leave; the new and changed tests are named here.
+Order: step 7 of P-204, beside the setup and hooks member, after P-208 (the C mini plan's hint) and P-210 (the fix commit hints). The tests already in `t/verb/commit.t` for each form (`lib/docs/verbs/commit.md`) are listed at refine with `aapp tdd`, against the test files the members before it leave; the new and changed tests are named here.
 
 ### Phase 1: The forms, one task each
 - [ ] Task 1.1: `aapp commit`, the message last. Tests:
