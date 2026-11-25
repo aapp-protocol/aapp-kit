@@ -238,6 +238,7 @@ Each action declares its spec, reads through `args_read` and returns its result 
 
 ### Amendments
 - **DEV-1** 2026-11-25 · Shared helpers that print their own refusal run through one AAPP::Util wrapper that turns their [ ERROR ] text into the result's message; P-220 removes it once helpers return their message
+- **DEV-2** 2026-11-25 · Task 2.3 converts nothing: P-204's ledger is run by develop's aapp, in the old format, until the group lands; no other group in current/ has request lines
 
 ---
 
