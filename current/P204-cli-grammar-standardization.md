@@ -291,7 +291,7 @@ A group plan (`# 🧩 Group Plan P-<n>:`, the one marker verbs read) is a planni
 - **R7** 2026-11-25 · P-213 · `lib/AAPP/Util.pm` · allow_list: exact membership of a kit or project list, for issue severity and type (pickup draft first) · for P-156 — committed
 - **R8** 2026-11-25 · P-213 · `lib/docs/core/util.md` · allow_list: exact membership of a kit or project list, for issue severity and type (pickup draft first) · for P-156 — committed
 - **R9** 2026-11-25 · P-213 · `t/core/util.t` · allow_list: exact membership of a kit or project list, for issue severity and type (pickup draft first) · for P-156 — committed
-- **R10** 2026-11-25 · P-213 · `lib/AAPP/Config.pm` · issue_types: the aapp.issueTypes reader (default DEFAULT_ISSUE_TYPES, each word a snake word), for every module — approved (Lorand Veres)
+- **R10** 2026-11-25 · P-213 · `lib/AAPP/Config.pm` · issue_types: the aapp.issueTypes reader (default DEFAULT_ISSUE_TYPES, each word a snake word), for every module — committed
 - **R11** 2026-11-25 · P-213 · `lib/docs/core/config.md` · issue_types: the aapp.issueTypes reader (default DEFAULT_ISSUE_TYPES, each word a snake word), for every module — approved (Lorand Veres)
 - **R12** 2026-11-25 · P-213 · `t/core/config.t` · issue_types: the aapp.issueTypes reader (default DEFAULT_ISSUE_TYPES, each word a snake word), for every module — approved (Lorand Veres)
 - **R13** 2026-11-25 · P-213 · § 🧱 Core State, Config, Paths, Text & JSON (`lib/AAPP/`) · Config line names issue_types — applied
