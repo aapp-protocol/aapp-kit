@@ -28,7 +28,7 @@ set -u
 
 TEST_CMD='./aapp test strict quiet'
 DOCS_PATHS='docs/ *.md'
-DOCS_TEST_CMD='./aapp test strict quiet file doc_links'
+DOCS_TEST_CMD='AAPP_TEST_SANDBOX_STRICT=1 ./aapp test file doc_links quiet'
 
 envelope="$(cat)"
 field() { printf '%s\n' "$envelope" | sed -nE "s/.*\"$1\":[[:space:]]*\"([^\"]*)\".*/\1/p" | head -n 1; }
@@ -78,8 +78,8 @@ if [ -n "$DOCS_PATHS" ]; then
         local p
         for p in "${docs_patterns[@]}"; do
             case "$p" in
-                */) case "$1" in "$p"*) return 0 ;; esac ;;
-                *) case "$1" in */*) ;; $p) return 0 ;; esac ;;
+            */) case "$1" in "$p"*) return 0 ;; esac ;;
+            *) case "$1" in */*) ;; $p) return 0 ;; esac ;;
             esac
         done
         return 1
@@ -101,7 +101,10 @@ if [ -n "$DOCS_PATHS" ]; then
     fi
     if [ -z "$why" ]; then
         while IFS= read -r f; do
-            docs_path "$f" || { why="$f is not documentation"; break; }
+            docs_path "$f" || {
+                why="$f is not documentation"
+                break
+            }
         done <<<"$files"
     fi
     if [ -z "$why" ]; then
