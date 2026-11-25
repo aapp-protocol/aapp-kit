@@ -80,3 +80,4 @@
 | 2026-11-23 | `P-215` | [`P215-review-rfc-scratch-dir.md`](P215-review-rfc-scratch-dir.md) | none | `449848e3` | Move Review RFCs to Scratch Subfolder |
 | 2026-11-24 | `P-216` | [`P216-blocked-plan-guard-scope.md`](P216-blocked-plan-guard-scope.md) | #288 | `4810add9` | Blocked Plan Guard Scope |
 | 2026-11-24 | `P-221` | [`P221-group-done-checks-before-merge.md`](P221-group-done-checks-before-merge.md) | #282 | `9a26a275` | Group Done Checks Before Merge |
+| 2026-11-25 | `P-222` | [`P222-commit-record-after-rewrite.md`](P222-commit-record-after-rewrite.md) | #283 | `69395957` | Commit Record After Rewrite |
