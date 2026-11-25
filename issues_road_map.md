@@ -13,5 +13,4 @@
 ## 📋 Queued
 ### 🔺 Urgent
 ### Normal
-- [ ] #286 -> mini plan landings (issue close of a fix, a land now amendment commit) fire no pre-done hook, so the project's test gate never runs before they land; the payload names no kind and no changed files (queued 2026-11-24)
 ### Low

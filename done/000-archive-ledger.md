@@ -83,3 +83,4 @@
 | 2026-11-25 | `P-222` | [`P222-commit-record-after-rewrite.md`](P222-commit-record-after-rewrite.md) | #283 | `69395957` | Commit Record After Rewrite |
 | 2026-11-25 | `P-223` | [`P223-rfc-governance-guidance.md`](P223-rfc-governance-guidance.md) | None | `9b97c91a` | Rfc Governance Guidance |
 | 2026-11-25 | `P-224` | [`P224-review-process-docs.md`](P224-review-process-docs.md) | None | `4a8bb4cf` | Review Process Docs |
+| 2026-11-25 | `P-226` | [`P226-pre-done-miniplan-and-payload.md`](P226-pre-done-miniplan-and-payload.md) | #286 | `066fdcf0` | Pre Done Miniplan And Payload |

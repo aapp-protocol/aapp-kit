@@ -5,8 +5,7 @@
 * **Changelog:** Added: aapp amend archived, a small correction to an archived plan, landed on the development branch and recorded in that plan
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟥 BLOCKED
-* **Blocked On:** #286 (was 🟣 Under Review)
+* **Status:** 🟣 Under Review
 * **Base:** none
 * **Group:** P-204
 * **Commits:** none

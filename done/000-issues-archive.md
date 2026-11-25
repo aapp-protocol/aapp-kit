@@ -2,6 +2,7 @@
 
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #286 | `High` | `GAP` | 2026-11-23 | 2026-11-25 | `066fdcf0` | [P-226](P226-pre-done-miniplan-and-payload.md) - Pre Done Miniplan And Payload |  |
 | #283 | `Medium` | `GAP` | 2026-11-23 | 2026-11-25 | `69395957` | [P-222](P222-commit-record-after-rewrite.md) - Commit Record After Rewrite |  |
 | #282 | `High` | `BUG` | 2026-11-23 | 2026-11-24 | `9a26a275` | [P-221](P221-group-done-checks-before-merge.md) - Group Done Checks Before Merge |  |
 | #281 | `High` | `BUG` | 2026-11-23 | 2026-11-24 | `55e86037` | allow heading requests from a group checkout and point GroupDocs drift refusals to decision |  |
