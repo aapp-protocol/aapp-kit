@@ -236,18 +236,18 @@ Both lose their `group` options, so this plan changes their commands and moves t
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
-- [ ] `t/core/doc_group.t::test_kind_from_title` -> a title starting `Group Plan P-` selects the group kind; `Plan P-` does not
-- [ ] `t/core/doc_group.t::test_head_fields_in_definition_order` -> `Members` and `Feature Branch` read and render in the definition order, the protocol block last
-- [ ] `t/core/doc_group.t::test_chapters_by_name` -> each chapter (goal, decisions, members & order, architecture & codemap, blast radius, open questions, ledger, change log) is found by name
-- [ ] `t/core/doc_group.t::test_members_order_records` -> §3 entries parse to order, id, slug and description
-- [ ] `t/core/doc_group.t::test_add_member_positions` -> `before`, `after`, `top`, `last` place the member and renumber
-- [ ] `t/core/doc_group.t::test_reorder_renumbers` -> a moved member renumbers §3
-- [ ] `t/core/doc_group.t::test_sync_members_header` -> `* **Members:**` follows §3
-- [ ] `t/core/doc_group.t::test_fixed_forms_without_regex` -> Members, §3 entries, request and decision lines parse on their separators
-- [ ] `t/core/doc_group.t::test_block_order_rules` -> default sections once, in order; numbered headings carry their default names; headings inside the fences are text
+- [x] `t/core/doc_group.t::test_kind_from_title` -> a title starting `Group Plan P-` selects the group kind; `Plan P-` does not
+- [x] `t/core/doc_group.t::test_head_fields_in_definition_order` -> `Members` and `Feature Branch` read and render in the definition order, the protocol block last
+- [x] `t/core/doc_group.t::test_chapters_by_name` -> each chapter (goal, decisions, members & order, architecture & codemap, blast radius, open questions, ledger, change log) is found by name
+- [x] `t/core/doc_group.t::test_members_order_records` -> §3 entries parse to order, id, slug and description
+- [x] `t/core/doc_group.t::test_add_member_positions` -> `before`, `after`, `top`, `last` place the member and renumber
+- [x] `t/core/doc_group.t::test_reorder_renumbers` -> a moved member renumbers §3
+- [x] `t/core/doc_group.t::test_sync_members_header` -> `* **Members:**` follows §3
+- [x] `t/core/doc_group.t::test_fixed_forms_without_regex` -> Members, §3 entries, request and decision lines parse on their separators
+- [x] `t/core/doc_group.t::test_block_order_rules` -> default sections once, in order; numbered headings carry their default names; headings inside the fences are text
 - [ ] `t/core/doc_group.t::test_nested_fences` -> a four-backtick fence holding a three-backtick block stays one fence
-- [ ] `t/core/doc_group.t::test_render_spec_stops_at_delimiter` -> `render_spec` holds nothing after `<!-- AAPP-GROUP-SPEC:END -->`
-- [ ] `t/core/doc_group.t::test_render_spec_appends_decisions` -> the D lines follow the spec; R lines and the change log never
+- [x] `t/core/doc_group.t::test_render_spec_stops_at_delimiter` -> `render_spec` holds nothing after `<!-- AAPP-GROUP-SPEC:END -->`
+- [x] `t/core/doc_group.t::test_render_spec_appends_decisions` -> the D lines follow the spec; R lines and the change log never
 - [ ] `t/verb/group.t::test_group_draft_writes_refine_checklist` -> moved from `t/verb/plan/draft.t`: `group draft`
 - [ ] `t/verb/group.t::test_draft_group_scaffolds_group_plan` -> moved: `group draft` scaffolds the group plan
 - [ ] `t/verb/group.t::test_draft_group_carries_its_ledger` -> moved: the drafted group has its ledger
@@ -306,7 +306,7 @@ Both lose their `group` options, so this plan changes their commands and moves t
 - [ ] `t/verb/plan_restore.t::test_restore_has_no_group_token` -> `restore <id> group <gid>` and `group none` are refused
 - [ ] `t/verb/plan/commit.t::test_members_order_commits_while_in_development` -> #220: §3 of an in-development group commits
 - [ ] `t/verb/plan/commit.t::test_shared_decisions_still_locked` -> #220: §2 of an in-development group is still refused
-- [ ] `t/verb/plan/freeze.t::test_group_freeze_refuses_block_order` -> a group with misordered default sections is refused at freeze
+- [x] `t/verb/plan/freeze.t::test_group_freeze_refuses_block_order` -> a group with misordered default sections is refused at freeze
 - [ ] `t/verb/status.t::test_status_member_rereads_group_guide` -> the guide names `aapp group spec <gid>`
 - [ ] `t/verb/status.t::test_frozen_group_next_action_names_group_start` -> a frozen group's next action is `aapp group start <gid>`
 - [ ] `t/core/integrate.t::test_member_integrates_into_feature_branch` -> the group's acts use `group start`
@@ -320,7 +320,7 @@ Both lose their `group` options, so this plan changes their commands and moves t
 - [ ] `t/core/integrate.t::test_group_done_releases_buffer_and_writes_utf8` -> `group done`
 - [ ] `t/verb/issue.t::test_group_done_moves_issues_to_parent` -> through `group done`
 - [ ] `t/core/output_json.t::test_group_nests_members` -> set up with `group draft`, `draft` and `group add`
-- [ ] `t/core/pre-commit.t::test_spec_delimiter_passes_fence_lock` -> `<!-- AAPP-GROUP-SPEC:END -->` in a frozen group is not text outside the fences
+- [x] `t/core/pre-commit.t::test_spec_delimiter_passes_fence_lock` -> `<!-- AAPP-GROUP-SPEC:END -->` in a frozen group is not text outside the fences
 - [ ] `t/core/hooks.t::test_group_noun_events_in_catalog` -> `pre-group` and `post-group` are in the events catalog
 - [ ] `t/core/event_telemetry.t::test_refine_payload_shape` -> altered: the group drafted by `group draft`, the member placed by `group add`; `post-draft` carries no `group`, `r_num` or `why`; `post-group` for `add` carries its payload
 
@@ -331,11 +331,11 @@ New call forms, no new test: the two draft helpers, `t/actions/E0.pm::draft` and
 Checked unchanged, on those actions: the tests of `t/verb/plan/status.t` (A002); `t/verb/status.t::test_members_listed_under_group` (A203), `t/verb/status.t::test_status_shows_requests_waiting_for_approval` (A218); the tests of `t/verb/plan/conflict-check.t` (A042); `t/verb/plan/done.t::test_done_closes_the_requests`, `t/verb/plan/done.t::test_done_records_own_amendment_in_the_squash` (A106); the group tests of `t/verb/plan/abort.t` (A122) and `t/verb/plan/conflict-free.t`; `t/verb/plan/start.t::test_member_start_branches_from_feature_branch`, `t/verb/plan/start.t::test_member_start_refuses_unstarted_group`; `t/verb/plan/freeze.t::test_group_freeze_refuses_missing_architecture_section`, `t/core/pre-commit.t::test_group_and_amendments_lock`, `t/core/pre-commit.t::test_member_leaves_architecture_to_group`.
 
 ### Phase 1: Delimiter & Modular Chapter Model
-- [ ] Task 1.1: Insert `<!-- AAPP-GROUP-SPEC:END -->` in `templates/documents/group-template.md` immediately following `## Architecture & Codemap`, update its comment's command names (`aapp group start`, `aapp group add`, `aapp group done`), and point its "Read this whole plan" note at the specification above the delimiter (`aapp group spec <group-id>`).
-- [ ] Task 1.1a: Add `<!-- AAPP-GROUP-SPEC:END -->` once to every group plan in `.plans/current/` when this plan starts, via `aapp plan commit`; a group in development is left to the session that owns it.
-- [ ] Task 1.2: Implement `lib/AAPP/Doc/Group.pm` (`NEW FILE`, `use parent 'AAPP::Doc'`) providing chapter-based parsing/writing for group blueprints, the head block definition, the fixed forms by `index`/`substr`, the block order check for groups, nested fences (a four-backtick fence holding a three-backtick block stays one fence, a fixture in `t/core/doc_group.t`), and specification projection up to the delimiter; contract `lib/docs/core/doc_group.md`, tests `t/core/doc_group.t`.
-- [ ] Task 1.2a: Wire the block order check for groups into the `AAPP::Health` plan Pair (`aapp plan commit`, `aapp freeze`).
-- [ ] Task 1.3: Update `_lock_group_fences` in `lib/AAPP/Hooks/PreCommit.pm` to recognize `<!-- AAPP-GROUP-SPEC:END -->`, and register `doc_group => 'AAPP::Doc::Group'` in `lib/AAPP/Tests.pm`.
+- [x] Task 1.1: Insert `<!-- AAPP-GROUP-SPEC:END -->` in `templates/documents/group-template.md` immediately following `## Architecture & Codemap`, update its comment's command names (`aapp group start`, `aapp group add`, `aapp group done`), and point its "Read this whole plan" note at the specification above the delimiter (`aapp group spec <group-id>`).
+- [x] Task 1.1a: Add `<!-- AAPP-GROUP-SPEC:END -->` once to every group plan in `.plans/current/` when this plan starts, via `aapp plan commit`; a group in development is left to the session that owns it.
+- [x] Task 1.2: Implement `lib/AAPP/Doc/Group.pm` (`NEW FILE`, `use parent 'AAPP::Doc'`) providing chapter-based parsing/writing for group blueprints, the head block definition, the fixed forms by `index`/`substr`, the block order check for groups, nested fences (a four-backtick fence holding a three-backtick block stays one fence, a fixture in `t/core/doc_group.t`), and specification projection up to the delimiter; contract `lib/docs/core/doc_group.md`, tests `t/core/doc_group.t`.
+- [x] Task 1.2a: Wire the block order check for groups into the `AAPP::Health` plan Pair (`aapp plan commit`, `aapp freeze`).
+- [x] Task 1.3: Update `_lock_group_fences` in `lib/AAPP/Hooks/PreCommit.pm` to recognize `<!-- AAPP-GROUP-SPEC:END -->`, and register `doc_group => 'AAPP::Doc::Group'` in `lib/AAPP/Tests.pm`.
 
 ### Phase 2: The group noun, one task per word
 Each word is built on P-156 (§2.0): its spec, `args_read`, its result.
