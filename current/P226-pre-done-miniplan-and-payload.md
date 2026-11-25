@@ -5,7 +5,7 @@
 * **Changelog:** Changed: Pre Done Miniplan And Payload
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -94,6 +94,7 @@ Add a shared helper `AAPP::Plan::pre_done_data(%args)` used by `Done::archive`, 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-25:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-25:** Plan initialized from `#286`.
 * **2026-11-25:** Refined §1–§4: added `pre-done` on mini-plan landings after rebase and `type` + `files` in `pre-done` payloads, plus sample/recipe/reference updates.
 
