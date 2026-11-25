@@ -66,7 +66,7 @@ The same one-line legend stands in `aapp help` (P-217) and `CHEATSHEET.md` (P-15
 ### 2.4 The clean-up log
 *Each task a member adds to §3 gets a line here: what is removed, why, and the member that found it.*
 
-- None yet.
+- `AAPP::Util::call_with_message` leaves (P-205, DEV-1): it turns the `[ ERROR ]` text of a shared helper that prints its own refusal into a result's message. The helpers still wrapped return `(RETURN_FAIL, $message)` instead, and their callers take it; the modules they live in join the Target Files at this plan's turn.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break`.
@@ -111,6 +111,7 @@ Task 3.1, the notation:
 
 ### Phase 4: The clean-up log
 *Tasks added by the members land here, each with its §2.4 line.*
+- [ ] Task 4.1: No caller of `AAPP::Util::call_with_message` remains; the wrapped helpers return their message, and the wrapper, its test and its contract line leave (§2.4, P-205).
 
 ### Phase 5: Verification
 - [ ] Task 5.1: Full suite (`aapp test strict quiet`), on the feature branch with every member landed; log every finding outside the Target Files as an issue (`aapp issue log`).
@@ -144,6 +145,9 @@ Task 3.1, the notation:
 - [ ] `t/core/verb_contracts.t` -> The notation check.
 - [ ] `lib/docs/core/verb_contracts.md` -> Its contract line.
 - [ ] `t/core/install.t` -> `aapp-fix`'s abort form.
+- [ ] `lib/AAPP/Util.pm` -> `call_with_message` leaves (Task 4.1).
+- [ ] `t/core/util.t` -> Its test leaves.
+- [ ] `lib/docs/core/util.md` -> Its contract line leaves.
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
