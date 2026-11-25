@@ -296,7 +296,7 @@ A group plan (`# 🧩 Group Plan P-<n>:`, the one marker verbs read) is a planni
 - **R12** 2026-11-25 · P-213 · `t/core/config.t` · issue_types: the aapp.issueTypes reader (default DEFAULT_ISSUE_TYPES, each word a snake word), for every module — closed · landed `37e10df4`
 - **R13** 2026-11-25 · P-213 · § 🧱 Core State, Config, Paths, Text & JSON (`lib/AAPP/`) · Config line names issue_types — applied
 - **R14** 2026-11-25 · P-153 · `t/core/template_sync.t` · The group template's spec delimiter line (P-153 §2.1) is an allowed HTML comment, beside its version line · for P-220 — committed
-- **R15** 2026-11-25 · P-153 · `lib/docs/core/template_sync.md` · Its test line names the group template's spec delimiter as allowed · for P-220 — approved (Lorand Veres)
+- **R15** 2026-11-25 · P-153 · `lib/docs/core/template_sync.md` · Its test line names the group template's spec delimiter as allowed · for P-220 — committed
 
 ### Decisions
 - **D1** 2026-11-25 · § 2. Shared Decisions · R5 · Word checks: allow_list for severity and type, the type in the list's own letters; both row-writing commands check the lists
