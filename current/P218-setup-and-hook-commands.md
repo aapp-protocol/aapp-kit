@@ -100,7 +100,7 @@ Task 2.2, `hooks list`:
 - [ ] `t/core/install.t::test_linked_kit_runs_as_real_path` -> altered: `hooks list`
 
 Task 2.3, `hooks events`:
-- [ ] `t/core/install.t::test_hooks_events_catalog` -> altered: gates, delegates and observers, in the catalog's order
+- [ ] `t/core/hooks.t::test_hooks_events_catalog` -> moved from `t/core/install.t` (its line from `lib/docs/core/install.md` to `lib/docs/core/hooks.md`): gates, delegates and observers, in the catalog's order
 
 Task 2.4, `hooks test`:
 - [ ] `t/core/hooks.t::test_hooks_test_sets_dry_run` -> the handler reads `"dry_run": true` on stdin and `AAPP_DRY_RUN=1` in its environment; the command says a handler that ignores it acts for real
@@ -237,5 +237,5 @@ Task 4.2, the old names:
 ---
 
 ## 📦 6. Change Log & Refinement History
-* **2026-11-25:** Test inventory: new and altered tests in §3 Required Tests by task, the tests kept green named per task; existing `install.t` tests cover `hooks events`, `version` and the install refusal; `test_event_logger_sample` checks the dry run and moves its destination checks to a real event; `t/verb/commit.t` and `t/verb/issue.t` join the Target Files; the test files in §4.
+* **2026-11-25:** Test inventory: new and altered tests in §3 Required Tests by task, the tests kept green named per task; existing `install.t` tests cover `version` and the install refusal; `test_hooks_events_catalog` moves to `t/core/hooks.t`, beside the command it tests; `test_event_logger_sample` checks the dry run and moves its destination checks to a real event; `t/verb/commit.t` and `t/verb/issue.t` join the Target Files; the test files in §4.
 * **2026-11-24:** Drafted for group P-204: the setup commands one task each; `hooks` (`list`, `events`, `test`, `hash`) and `plugins` (`list`) as nouns, the duplicate names leave; `hooks test` sets `dry_run` and `AAPP_DRY_RUN`, documented, the samples honour it; the conventional aliases move into `lib/aliases.tsv`; #275.
