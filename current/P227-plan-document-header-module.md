@@ -16,7 +16,7 @@
 ## 1. Context & Architectural Goal
 A plan, a group plan and a mini plan share almost the whole header (a few fields differ per kind), the Blast Radius section (plans, groups, mini plans) and the amendment lines (plans and groups). Today all of it lives in `AAPP::Doc::Plan`: about 23 of its 58 functions (~460 of ~1,430 lines) are header or generic work, so reading a group plan loads the whole plan body, and the group kind (P-153's `AAPP::Doc::Group`) can only sit on `Doc::Plan`.
 
-**Goal:** each shared part in one module, each body in its kind's module; save writes the header, then the body. A pure move: function bodies, names, arguments and returns stay as they are; only callers change their package prefix or reader. Runs after group P-204 lands.
+**Goal:** each shared part in one module, each body in its kind's module; save writes the header, then the body. A pure move: function bodies, names, arguments and returns stay as they are; only callers change their package prefix or reader. Runs after group P-204 lands and after P-228 (fences held as one item in the cut, #292), so the move works on a document already cut into sections and fence items.
 
 ---
 
@@ -181,4 +181,5 @@ Checked unchanged: the other tests of `t/core/doc_plan.t` (sections by `@HEADERS
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-25:** Runs after P-228 (fence items in the cut).
 * **2026-11-25:** Drafted while P-153 builds `AAPP::Doc::Group` on `AAPP::Doc::Plan`: the header to `AAPP::Doc::Head`, the Blast Radius lines to `AAPP::Doc::Targets`, the amendment lines to `AAPP::Doc::Ledger`, the bodies in their kind modules; a pure move after group P-204 lands.
