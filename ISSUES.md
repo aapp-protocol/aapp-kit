@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #290 | `Low` | `DOCS` | 2026-11-25 | `docs/reference/04-plugin-and-hook-engine.md` | 04-plugin-and-hook-engine.md hook table omits 11 hooks the code fires (post-active, post-ai-mode, post-amend, post-commit, post-issue, post-land, post-pickup, post-release, post-restore, post-tdd, pre-release); post-ai-mode is in no doc |  | 🟡 `Incubated` |  |
 | #287 | `Medium` | `BUG` | 2026-11-23 | `lib/AAPP/Plan.pm`, `lib/AAPP/Runner/Plan/Block.pm` | plan block on an incubator plan sets BLOCKED, so tdd and freeze refuse it (refuse_unless_incubator) and unblock refuses while the issue is open: its design work stops; the tdd refusal also says 'can be frozen' |  | 🟡 `Incubated` |  |
 | #286 | `High` | `GAP` | 2026-11-23 | `lib/AAPP/MiniPlan.pm`, `lib/AAPP/Runner/Commit.pm`, `lib/AAPP/Issue.pm` | mini plan landings (issue close of a fix, a land now amendment commit) fire no pre-done hook, so the project's test gate never runs before they land; the payload names no kind and no changed files |  | 🟡 `Incubated` |  |
 | #280 | `Low` | `BUG` | 2026-11-23 | `lib/AAPP/Logger.pm` | print_msg warns 'Wide character in printf' (Logger.pm line 83) when a message holds non-ASCII text such as a heading with an emoji: STDERR has no UTF-8 layer |  | 🟡 `Incubated` |  |
