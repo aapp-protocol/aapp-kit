@@ -1,5 +1,5 @@
 # 🗺️ Plan P-156: Command Reader And Result
-* **Created:** 2026-11-12 | **Last Refined:** 2026-11-24
+* **Created:** 2026-11-12 | **Last Refined:** 2026-11-25
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-156
 * **Changelog:** Changed: one argument reader, trailing json and quiet flags, and one result renderer for every command
@@ -225,6 +225,7 @@ Task 4.3, #280:
 - [ ] `aapp` -> The entry looks a command up through `canonical_name`.
 - [ ] `lib/AAPP/Logger.pm` -> `quiet` in the renderer; the UTF-8 layer on STDERR (#280).
 - [ ] `lib/AAPP/JSON.pm` -> The document with the command's fields and `message`.
+- [ ] `lib/AAPP/Tests.pm` -> `%LIBRARIES` gains `runner => 'AAPP::Runner'`, so `t/core/runner.t` calls its functions directly (`lib_call`).
 - [ ] `lib/AAPP/State.pm` -> `resolve_plan_path` reuses `plan_number` (#200).
 - [ ] `NEW FILE` -> `lib/docs/core/util.md` -> Its contract.
 - [ ] `NEW FILE` -> `lib/docs/core/runner.md` -> Its contract.
@@ -251,6 +252,7 @@ Task 4.3, #280:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-25:** `lib/AAPP/Tests.pm` joins the Target Files: `%LIBRARIES` gains `runner`, so `t/core/runner.t` tests the flags, the alias table check and the renderers by direct call (P-204 §2, text tested as text).
 * **2026-11-25:** Test inventory: the new tests in §3 Required Tests by task, `t/core/util.t` and `t/core/runner.t` in §4; each task names the existing tests it keeps green; the bare-number resolver test dropped, as `test_resolve_numeric_id_forms` covers it.
 * **2026-11-24:** §2.3: a noun given without a word prints its help (exit 0); an unknown word is refused; the alias table `lib/aliases.tsv` and its one lookup `canonical_name`; a trailing `help` at every layer prints that command's help.
 * **2026-11-24:** §2.1: the spec gains `targets`, each with a count and a check (the existing function of its kind, passed by the runner); one set of counts for targets and keywords (`one`, `optional`, `one-plus`, `optional-plus`); only the last target may be optional or repeated; three tests. §2.6: "How to read a command line" in the 02 page, the CHEATSHEET legend and the MANUAL pointer. A kind whose names hold hyphens keeps its own lookup, never `snake_word`.
