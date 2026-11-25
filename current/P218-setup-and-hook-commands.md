@@ -1,5 +1,5 @@
 # 🗺️ Plan P-218: Setup And Hook Commands
-* **Created:** 2026-11-24 | **Last Refined:** 2026-11-24
+* **Created:** 2026-11-24 | **Last Refined:** 2026-11-25
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-218
 * **Changelog:** Changed: the setup commands read the grammar and answer through the result renderer; hooks and plugins are nouns (hooks list, events, test, hash; plugins list); hooks test sets dry_run and AAPP_DRY_RUN; aliases come from one table
@@ -76,36 +76,76 @@ In the help notation of P-204 §2; `[ json ]` and `[ quiet ]` are the trailing f
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-Order: step 7 of P-204, beside P-211. Each task moves one command to its spec, `args_read` and its result. The tests already in `t/core/hooks.t`, `t/core/install.t` and `t/core/adoption.t` for each command are listed at refine with `aapp tdd`; the new and changed tests are named here.
+Order: step 7 of P-204, beside P-211. Each task moves one command to its spec, `args_read` and its result.
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
 
+Task 1.1, `aapp init`:
+- [ ] `t/core/install.t::test_init_commits_only_its_files` -> an uncommitted plan edit and a `pickup/` file in the plans worktree stay out of `init`'s commit
+
+Task 1.2, `aapp install`:
+- [ ] `t/core/install.t::test_install_keeps_folders_it_must_not_consume` -> altered: `install --keep` is refused naming `--keep` and `see 'aapp help install'`; nothing is installed, the folder kept
+
+Task 1.3, `aapp upgrade`:
+- [ ] `t/core/install.t::test_update_alias_runs_upgrade` -> `aapp update` runs `upgrade` through the alias table
+
+Task 2.1, the `hooks` noun:
+- [ ] `t/core/hooks.t::test_hooks_bare_prints_help` -> `aapp hooks` prints `aapp help hooks`'s text and exits 0
+
+Task 2.2, `hooks list`:
+- [ ] `t/core/hooks.t::test_hooks_list_states` -> registered hooks with mode, timeout and state, local overrides and samples; under `json` one document
+- [ ] `t/core/hooks.t::test_hooks_inspector_audits_hashes` -> altered: `hooks list`
+- [ ] `t/core/hooks.t::test_inspectors_show_samples` -> altered: `hooks list`, `plugins list`
+- [ ] `t/core/install.t::test_linked_kit_runs_as_real_path` -> altered: `hooks list`
+
+Task 2.3, `hooks events`:
+- [ ] `t/core/install.t::test_hooks_events_catalog` -> altered: gates, delegates and observers, in the catalog's order
+
+Task 2.4, `hooks test`:
+- [ ] `t/core/hooks.t::test_hooks_test_sets_dry_run` -> the handler reads `"dry_run": true` on stdin and `AAPP_DRY_RUN=1` in its environment; the command says a handler that ignores it acts for real
+- [ ] `t/core/hooks.t::test_dry_run_only_from_hooks_test` -> a real lifecycle event carries neither
+- [ ] `t/core/hooks.t::test_hooks_test_unknown_event_refused` -> an event outside the catalog is refused by its check
+- [ ] `t/core/hooks.t::test_event_logger_sample` -> altered: under `hooks test` the sample prints the line it would write and writes no file; the destination checks (the git dir by default, `aapp.logFile`) run on a real lifecycle event
+- The helper `hook_test` runs `hooks test`; its readers keep their assertions: `test_gate_hook_receives_envelope_and_environment`, `test_tampered_hook_aborts`, `test_gate_hook_failure_halts`, `test_notify_hook_failure_warns`, `test_exit_two_warns_in_gate_mode`, `test_watchdog_timeout`, `test_malformed_registry_line_refused`, `test_local_config_hooks`
+
+Task 2.5, `hooks hash`:
+- [ ] `t/core/hooks.t::test_hooks_hash_keywords` -> `hash <path> event pre-freeze timeout 30 mode gate` prints the five-column line; positional values after the path are refused
+- [ ] `t/core/hooks.t::test_hook_hash_formats_registry_line` -> altered: `hooks hash test_script.sh event pre-freeze timeout 25 mode gate`
+- Every other registration moves to `hooks hash <path> event … timeout … mode …` and keeps its assertions: the helpers `tg_lines`, `act` and `draft_with` of `t/core/hooks.t`; A044 and A043 (`t/actions/E1.pm`), A082 (`t/actions/E3.pm`), A107 and A120 (`t/actions/E6.pm`); the fixture of `t/core/event_telemetry.t`; `register_hook` of `t/core/integrate.t`; `t/verb/commit.t::test_land_now_runs_pre_done_gate`; `t/verb/issue.t::test_close_runs_pre_done_after_rebase`; `t/verb/group.t::test_strict_add_reports_r_num` (the file P-153 leaves)
+
+Task 3.1, `plugins list`:
+- [ ] `t/core/hooks.t::test_plugins_list` -> the kit's reserved plugins, your own and the samples; under `json` one document
+- [ ] `t/core/hooks.t::test_plugins_bare_prints_help` -> `aapp plugins` prints its help
+- [ ] `t/core/hooks.t::test_plugins_inspector_discovers_plugins` -> altered: `plugins list`
+- [ ] `t/core/hooks.t::test_plugin_registry_listing` -> altered: `plugins list` (four calls)
+
+Task 4.1, the aliases:
+- [ ] `t/core/install.t::test_help_aliases` -> `aapp -h` and `aapp --help` print the catalog
+
+Task 4.2, the old names:
+- [ ] `t/core/hooks.t::test_old_hook_names_unknown` -> `hook-test`, `hook-run`, `hook-hash`, `hook-status`, `plugin-status` are unknown commands
+
 ### Phase 1: The setup commands, one task each
-- [ ] Task 1.1: `aapp init`; #275. Test: `t/core/install.t::test_init_commits_only_its_files` -> an uncommitted plan edit and a `pickup/` file in the plans worktree stay out of `init`'s commit.
-- [ ] Task 1.2: `aapp install`. Test: `t/core/install.t::test_install_refuses_argument` -> any argument is refused; nothing is installed.
-- [ ] Task 1.3: `aapp upgrade`. Test: `t/core/install.t::test_update_alias_runs_upgrade` -> `aapp update` runs `upgrade` through the alias table.
-- [ ] Task 1.4: `aapp uninstall`. Tests: its tests in `t/core/install.t`, named at refine.
-- [ ] Task 1.5: `aapp version`. Test: `t/core/install.t::test_version_aliases` -> `aapp -v` and `aapp --version` print the version through the alias table.
+- [ ] Task 1.1: `aapp init`; #275. Tests: Required Tests, Task 1.1. Checked unchanged: the other `test_init_*` tests of `t/core/install.t`, `test_front_door_repository_check`.
+- [ ] Task 1.2: `aapp install`. Tests: Required Tests, Task 1.2. Checked unchanged: `t/core/install.t::test_install_creates_and_consumes`, `test_installed_kit_runs_from_path`, `test_install_fresh_bin_advises_relogin`, `test_install_keeps_develop_kit_folder`, `test_install_after_develop`, `test_install_copies_examples_and_docs`.
+- [ ] Task 1.3: `aapp upgrade`. Tests: Required Tests, Task 1.3. Checked unchanged: `t/core/install.t::test_agents_protocol_block_adopt_upgrade_migrate`.
+- [ ] Task 1.4: `aapp uninstall`. Tests: checked unchanged: `t/core/install.t::test_uninstall_leaves_no_trace`, `test_uninstall_cleans_dangling_links`.
+- [ ] Task 1.5: `aapp version`. Tests: checked unchanged: `t/core/install.t::test_version_and_help` (`version`, `-v`, `--version` through the alias table).
 
 ### Phase 2: The `hooks` noun, one task per word
-- [ ] Task 2.1: `lib/AAPP/Runner/Hooks.pm`, the noun; a bare `aapp hooks` prints its help. Test: `t/core/hooks.t::test_hooks_bare_prints_help` -> `aapp hooks` prints `aapp help hooks`'s text and exits 0.
-- [ ] Task 2.2: `hooks list`. Test: `t/core/hooks.t::test_hooks_list_states` -> registered hooks with mode, timeout and state, local overrides and samples; under `json` one document.
-- [ ] Task 2.3: `hooks events`. Test: `t/core/hooks.t::test_hooks_events_catalog` -> gates, delegates and observers, in the catalog's order.
-- [ ] Task 2.4: `hooks test`, the dry run (§2.2). Tests:
-  - `t/core/hooks.t::test_hooks_test_sets_dry_run` -> the handler reads `"dry_run": true` on stdin and `AAPP_DRY_RUN=1` in its environment
-  - `t/core/hooks.t::test_dry_run_only_from_hooks_test` -> a real lifecycle event carries neither
-  - `t/core/hooks.t::test_hooks_test_unknown_event_refused` -> an event outside the catalog is refused by its check
-- [ ] Task 2.5: `hooks hash`, its keywords. Test: `t/core/hooks.t::test_hooks_hash_keywords` -> `hash <path> event pre-freeze timeout 30 mode gate` prints the five-column line; positional values after the path are refused.
+- [ ] Task 2.1: `lib/AAPP/Runner/Hooks.pm`, the noun; a bare `aapp hooks` prints its help. Tests: Required Tests, Task 2.1.
+- [ ] Task 2.2: `hooks list`. Tests: Required Tests, Task 2.2.
+- [ ] Task 2.3: `hooks events`. Tests: Required Tests, Task 2.3.
+- [ ] Task 2.4: `hooks test`, the dry run (§2.2). Tests: Required Tests, Task 2.4.
+- [ ] Task 2.5: `hooks hash`, its keywords. Tests: Required Tests, Task 2.5.
 
 ### Phase 3: The `plugins` noun
-- [ ] Task 3.1: `lib/AAPP/Runner/Plugins.pm`, the noun, and `plugins list`. Tests:
-  - `t/core/hooks.t::test_plugins_list` -> the kit's reserved plugins, your own and the samples
-  - `t/core/hooks.t::test_plugins_bare_prints_help` -> `aapp plugins` prints its help
+- [ ] Task 3.1: `lib/AAPP/Runner/Plugins.pm`, the noun, and `plugins list`. Tests: Required Tests, Task 3.1.
 
 ### Phase 4: The aliases and the old names
-- [ ] Task 4.1: `lib/aliases.tsv` gains `update`, `-v`, `--version`, `-h`, `--help`; the entry's own rewrites leave; its lists name canonical commands (§2.3). Test: `t/core/install.t::test_help_aliases` -> `aapp -h` and `aapp --help` print the catalog.
-- [ ] Task 4.2: `HookHash.pm`, `HookRun.pm`, `HookStatus.pm`, `HookTest.pm`, `PluginStatus.pm` deleted; every caller in the kit's code and tests uses the new words: `AAPP::Adoption`'s hint, `t/actions/E1.pm`, `E3.pm`, `E6.pm`, `t/core/event_telemetry.t`, `t/core/integrate.t`, `t/verb/group.t`. Test: `t/core/hooks.t::test_old_hook_names_unknown` -> `hook-test`, `hook-run`, `hook-hash`, `hook-status`, `plugin-status` are unknown commands.
+- [ ] Task 4.1: `lib/aliases.tsv` gains `update`, `-v`, `--version`, `-h`, `--help`; the entry's own rewrites leave; its lists name canonical commands (§2.3). Tests: Required Tests, Task 4.1. Checked unchanged: `t/core/install.t::test_manifest_and_help_tiers`, `test_cheatsheet_lists_every_verb`.
+- [ ] Task 4.2: `HookHash.pm`, `HookRun.pm`, `HookStatus.pm`, `HookTest.pm`, `PluginStatus.pm` deleted; every caller in the kit's code and tests uses the new words: `AAPP::Adoption`'s hint, `AAPP::Hook`'s sample hint, the test files of Task 2.5. Tests: Required Tests, Task 4.2. Checked unchanged: `t/core/adoption.t`.
 
 ### Phase 5: Contracts and documentation
 - [ ] Task 5.1: Contracts `lib/docs/core/hooks.md`, `lib/docs/core/install.md`, `lib/docs/core/adoption.md`, each form in the help notation; `lib/verbs.tsv` (the `hooks` and `plugins` rows, the old rows leave); `CHEATSHEET.md`.
@@ -159,6 +199,8 @@ Order: step 7 of P-204, beside P-211. Each task moves one command to its spec, `
 - [ ] `t/core/event_telemetry.t` -> `aapp hooks hash` calls.
 - [ ] `t/core/integrate.t` -> `aapp hooks hash` calls.
 - [ ] `t/verb/group.t` -> `aapp hooks hash` calls.
+- [ ] `t/verb/commit.t` -> `aapp hooks hash` call.
+- [ ] `t/verb/issue.t` -> `aapp hooks hash` call.
 - [ ] `examples/hooks/event-logger.sample` -> `aapp hooks hash`; honours `AAPP_DRY_RUN`.
 - [ ] `examples/hooks/fallback-ratchet.sh.sample` -> `aapp hooks hash`; honours `AAPP_DRY_RUN`.
 - [ ] `examples/hooks/on-done-sync.sh.sample` -> `aapp hooks hash`; honours `AAPP_DRY_RUN`.
@@ -180,6 +222,8 @@ Order: step 7 of P-204, beside P-211. Each task moves one command to its spec, `
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
+- `t/core/install.t`
+- `t/core/hooks.t`
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Unchanged.
@@ -193,4 +237,5 @@ Order: step 7 of P-204, beside P-211. Each task moves one command to its spec, `
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-25:** Test inventory: new and altered tests in §3 Required Tests by task, the tests kept green named per task; existing `install.t` tests cover `hooks events`, `version` and the install refusal; `test_event_logger_sample` checks the dry run and moves its destination checks to a real event; `t/verb/commit.t` and `t/verb/issue.t` join the Target Files; the test files in §4.
 * **2026-11-24:** Drafted for group P-204: the setup commands one task each; `hooks` (`list`, `events`, `test`, `hash`) and `plugins` (`list`) as nouns, the duplicate names leave; `hooks test` sets `dry_run` and `AAPP_DRY_RUN`, documented, the samples honour it; the conventional aliases move into `lib/aliases.tsv`; #275.
