@@ -84,3 +84,4 @@
 | 2026-11-25 | `P-223` | [`P223-rfc-governance-guidance.md`](P223-rfc-governance-guidance.md) | None | `9b97c91a` | Rfc Governance Guidance |
 | 2026-11-25 | `P-224` | [`P224-review-process-docs.md`](P224-review-process-docs.md) | None | `4a8bb4cf` | Review Process Docs |
 | 2026-11-25 | `P-226` | [`P226-pre-done-miniplan-and-payload.md`](P226-pre-done-miniplan-and-payload.md) | #286 | `066fdcf0` | Pre Done Miniplan And Payload |
+| 2026-11-25 | `P-156` | [`P156-command-reader-and-result.md`](P156-command-reader-and-result.md) | none | `52e8aa77` | Command Reader And Result (tdd (27/27)) |
