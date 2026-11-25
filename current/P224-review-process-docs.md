@@ -73,16 +73,16 @@ Follow the `docs/recipes/workflows/` front-matter and `## 🧭 Continuous Naviga
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
-- [ ] `t/core/doc_links.t` -> `21-review-process.md` and `plan-and-code-review.md` carry valid front matter, `## 🧭 Continuous Navigation`, zero `file:///` or home paths, and all relative links resolve
+- [x] `t/core/doc_links.t` -> `21-review-process.md` and `plan-and-code-review.md` carry valid front matter, `## 🧭 Continuous Navigation`, zero `file:///` or home paths, and all relative links resolve
 
 ### Phase 1: Author Reference and Cookbook
-- [ ] Task 1.1: Create `docs/reference/21-review-process.md` covering Design Review (RFCs) and Implementation Review (`flag`, `fix`, `check`, events).
-- [ ] Task 1.2: Create `docs/recipes/workflows/plan-and-code-review.md` covering multi-agent RFC review and implementation-review handoff.
+- [x] Task 1.1: Create `docs/reference/21-review-process.md` covering Design Review (RFCs) and Implementation Review (`flag`, `fix`, `check`, events).
+- [x] Task 1.2: Create `docs/recipes/workflows/plan-and-code-review.md` covering multi-agent RFC review and implementation-review handoff.
 
 ### Phase 2: Index & Verify
-- [ ] Task 2.1: Link `21-review-process.md` in `MANUAL.md` and `docs/reference/02-cli-commands-and-verbs.md`, and link `plan-and-code-review.md` in `COOKBOOK.md`.
-- [ ] Task 2.2: Run `./aapp test file doc_links` and `./aapp test strict quiet`.
-- [ ] Task 2.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 2.1: Link `21-review-process.md` in `MANUAL.md` and `docs/reference/02-cli-commands-and-verbs.md`, and link `plan-and-code-review.md` in `COOKBOOK.md`.
+- [x] Task 2.2: Run `./aapp test file doc_links` and `./aapp test strict quiet`.
+- [x] Task 2.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -111,4 +111,5 @@ Follow the `docs/recipes/workflows/` front-matter and `## 🧭 Continuous Naviga
 * **2026-11-25:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-25:** Plan initialized.
 * **2026-11-25:** Refined §1–§4: added `docs/reference/21-review-process.md`, `docs/recipes/workflows/plan-and-code-review.md`, and index links in `MANUAL.md`, `COOKBOOK.md`, and `02-cli-commands-and-verbs.md`.
+* **2026-11-25:** Implemented §3 tasks; `./aapp test strict quiet` passed (79/79 files, 1151/1151 tests).
 
