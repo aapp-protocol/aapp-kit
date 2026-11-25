@@ -48,7 +48,7 @@ A bare `aapp pause` prints its help, as `aapp help pause` does, and changes noth
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-Order: step 5 of P-204, beside P-210; its `t/core/event_telemetry.t` change after P-210's `done`, rebased onto it (P-210 changes the same file). Every test that pauses the project with a bare reason is altered to `pause hold [ shared ] reason "<text>"`.
+Order: step 5 of P-204, beside P-206. Every test that pauses the project with a bare reason is altered to `pause hold [ shared ] reason "<text>"`.
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
@@ -133,7 +133,7 @@ Task 1.3, `pause resume`:
 ---
 
 ## 📦 6. Change Log & Refinement History
-* **2026-11-25:** Test inventory: every test pausing with a bare reason altered to `pause hold` (`pause.t`, `pre-commit.t`, `write-guard.t`, `event_telemetry.t`, which join the targets); the tests kept green named per task; the `event_telemetry.t` change waits for P-210's `done`.
+* **2026-11-25:** Test inventory: every test pausing with a bare reason altered to `pause hold` (`pause.t`, `pre-commit.t`, `write-guard.t`, `event_telemetry.t`, which join the targets); the tests kept green named per task.
 * **2026-11-24:** A bare `aapp pause` prints its help (P-156's dispatcher).
 * **2026-11-24:** Aligned with P-204 §2: `hold [ shared ] [ reason "<text>" ]`; `hold`, `status` and `resume` one task each, through `args_read` and the result renderer; a bare `pause` is the dispatcher's refusal; the shared texts go to the final member.
 * **2026-11-23:** The user documentation its change touches is this plan's own work: the pages join the Target Files, with a task (P-204 §2).
