@@ -260,22 +260,22 @@ Both lose their `group` options, so this plan changes their commands and moves t
 - [ ] `t/verb/group.t::test_strict_add_reports_r_num` -> moved (`test_strict_join_reports_r_num`)
 - [ ] `t/verb/group.t::test_add_pre_start_blocked_allowed` -> moved (`test_join_pre_start_blocked_allowed`): a blocked plan not yet started is added
 - [ ] `t/verb/group.t::test_remove_refuses_started_and_removes_membership` -> moved from `t/verb/plan/leave.t`: `group remove`
-- [ ] `t/verb/group.t::test_bare_group_runs_info` -> `aapp group <gid>` prints the same board as `group info <gid>`
-- [ ] `t/verb/group.t::test_info_board_order_and_tails` -> rows in §3 order; tails: worktree, archive folder and commit, blocking issue, `current/`
-- [ ] `t/verb/group.t::test_info_status_by_name_not_glyph` -> a status is read by its name; a changed glyph changes nothing
-- [ ] `t/verb/group.t::test_info_finds_done_and_released_members` -> members in `done/` and `release/*/plans/` are found and counted
-- [ ] `t/verb/group.t::test_info_verbose_shows_descriptions` -> `verbose` adds each member's description
-- [ ] `t/verb/group.t::test_next_names_first_unstarted` -> `group next` names the first unstarted, unblocked member
-- [ ] `t/verb/group.t::test_next_none_left` -> `group next` says when none is left
-- [ ] `t/verb/group.t::test_check_header_order_mismatch` -> `group check` reports `* **Members:**` and §3 out of step
-- [ ] `t/verb/group.t::test_check_orphans` -> a plan naming the group but not in its roster, and a member not naming it back
-- [ ] `t/verb/group.t::test_check_dangling_leases` -> an archived member's open file lease is reported
-- [ ] `t/verb/group.t::test_check_pre_done_readiness` -> open members and drifted sections are reported
-- [ ] `t/verb/group.t::test_spec_suppresses_requests_and_change_log` -> `group spec` prints up to the delimiter and the D lines; no R line, no change log
-- [ ] `t/verb/group.t::test_spec_json_envelope` -> `group spec json`: `goal`, `shared_decisions`, `members`, `architecture_and_codemap`, `decisions`
-- [ ] `t/verb/group.t::test_spec_refuses_missing_delimiter` -> exit 1, the delimiter named
-- [ ] `t/verb/group.t::test_list_current_groups` -> `group list` shows the groups in `current/`
-- [ ] `t/verb/group.t::test_list_all_with_release_tags` -> `group list all` adds `done/` and `release/*/plans/`, released ones tagged
+- [x] `t/verb/group.t::test_bare_group_runs_info` -> `aapp group <gid>` prints the same board as `group info <gid>`
+- [x] `t/verb/group.t::test_info_board_order_and_tails` -> rows in §3 order; tails: worktree, archive folder and commit, blocking issue, `current/`
+- [x] `t/verb/group.t::test_info_status_by_name_not_glyph` -> a status is read by its name; a changed glyph changes nothing
+- [x] `t/verb/group.t::test_info_finds_done_and_released_members` -> members in `done/` and `release/*/plans/` are found and counted
+- [x] `t/verb/group.t::test_info_verbose_shows_descriptions` -> `verbose` adds each member's description
+- [x] `t/verb/group.t::test_next_names_first_unstarted` -> `group next` names the first unstarted, unblocked member
+- [x] `t/verb/group.t::test_next_none_left` -> `group next` says when none is left
+- [x] `t/verb/group.t::test_check_header_order_mismatch` -> `group check` reports `* **Members:**` and §3 out of step
+- [x] `t/verb/group.t::test_check_orphans` -> a plan naming the group but not in its roster, and a member not naming it back
+- [x] `t/verb/group.t::test_check_dangling_leases` -> an archived member's open file lease is reported
+- [x] `t/verb/group.t::test_check_pre_done_readiness` -> open members and drifted sections are reported
+- [x] `t/verb/group.t::test_spec_suppresses_requests_and_change_log` -> `group spec` prints up to the delimiter and the D lines; no R line, no change log
+- [x] `t/verb/group.t::test_spec_json_envelope` -> `group spec json`: `goal`, `shared_decisions`, `members`, `architecture_and_codemap`, `decisions`
+- [x] `t/verb/group.t::test_spec_refuses_missing_delimiter` -> exit 1, the delimiter named
+- [x] `t/verb/group.t::test_list_current_groups` -> `group list` shows the groups in `current/`
+- [x] `t/verb/group.t::test_list_all_with_release_tags` -> `group list all` adds `done/` and `release/*/plans/`, released ones tagged
 - [ ] `t/verb/group.t::test_add_positions_keep_header_and_order_in_sync` -> each position writes header and §3 in one commit
 - [ ] `t/verb/group.t::test_add_refuses_missing_or_dashed_text` -> no text, or text with ` — `: refused before any write
 - [ ] `t/verb/group.t::test_add_refuses_a_slug` -> only an existing plan id is added
@@ -321,7 +321,7 @@ Both lose their `group` options, so this plan changes their commands and moves t
 - [ ] `t/verb/issue.t::test_group_done_moves_issues_to_parent` -> through `group done`
 - [ ] `t/core/output_json.t::test_group_nests_members` -> set up with `group draft`, `draft` and `group add`
 - [x] `t/core/pre-commit.t::test_spec_delimiter_passes_fence_lock` -> `<!-- AAPP-GROUP-SPEC:END -->` in a frozen group is not text outside the fences
-- [ ] `t/core/hooks.t::test_group_noun_events_in_catalog` -> `pre-group` and `post-group` are in the events catalog
+- [x] `t/core/hooks.t::test_group_noun_events_in_catalog` -> `pre-group` and `post-group` are in the events catalog
 - [ ] `t/core/event_telemetry.t::test_refine_payload_shape` -> altered: the group drafted by `group draft`, the member placed by `group add`; `post-draft` carries no `group`, `r_num` or `why`; `post-group` for `add` carries its payload
 
 Removed: `t/verb/plan/draft.t::test_draft_member_joins_group`, `t/verb/plan/draft.t::test_draft_strict_join_records_its_why`, `t/verb/plan/draft.t::test_strict_draft_reports_r_num` (`draft … group` leaves; `group add` covers them); `t/verb/plan/join.t` and `t/verb/plan/leave.t` deleted.
