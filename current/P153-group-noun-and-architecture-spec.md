@@ -479,6 +479,7 @@ Each word is built on P-156 (§2.0): its spec, `args_read`, its result.
 
 ### Amendments
 - R4 2026-11-25 · `lib/docs/core/hooks.md` · The contract line of hooks.t::test_post_amend_in_catalog (hooks.t is a P-205 Target File, its contract was missed) (by P-205, landed `56591719`)
+- **DEV-1** 2026-11-25 · `lib/AAPP/Doc/Group.pm` · §2.2: AAPP::Doc::Group takes the group's body parsing out of Doc::Plan now but subclasses AAPP::Doc::Plan, sharing its header and body line parsers until P-227 adds Doc::Head, Doc::Targets and Doc::Ledger
 
 ---
 
