@@ -1,5 +1,5 @@
 # 🗺️ Plan P-219: Remote Commands
-* **Created:** 2026-11-24 | **Last Refined:** 2026-11-24
+* **Created:** 2026-11-24 | **Last Refined:** 2026-11-25
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-219
 * **Changelog:** Changed: sync, pull, push, companion, note and ai read the grammar and answer through the result renderer; note stage takes its text last
@@ -36,7 +36,7 @@ In the help notation of P-204 §2; `[ json ]` and `[ quiet ]` are the trailing f
 | :--- | :--- |
 | `push \| pull \| sync [remote] [builtin \| hook]` | `push [ <remote> ] [ builtin \| hook ]`, the same for `pull` and `sync` |
 | `note [status]` | `note status` |
-| `note stage "<text>" [agent <A> vendor <V> model <M>] [msg "<msg>" \| msg-file <path>]` | `note stage [ agent <A> vendor <V> model <M> ] [ msg "<msg>" \| msg-file <path> ] "<text>"` |
+| `note stage "<text>" [agent <A> vendor <V> model <M>] [msg "<msg>" \| msg-file <path>]` | `note stage ( msg "<msg>" \| msg-file <path> ) [ agent <A> vendor <V> model <M> ] [ "<text>" ]` |
 | `note push [remote]`, `note pull [remote]` | `note push [ <remote> ]`, `note pull [ <remote> ]` |
 | `companion add <name> <path> [worktree] \| add <name> <url>` | `companion add <name> ( <path> [ worktree ] \| <url> )` |
 | `companion list \| status [name] \| push <name> \| remove <name> [force]` | `companion list`, `companion status [ <name> ]`, `companion push <name>`, `companion remove <name> [ force ]` |
@@ -64,34 +64,82 @@ In the help notation of P-204 §2; `[ json ]` and `[ quiet ]` are the trailing f
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-Order: step 3 of P-204, beside P-153. Each task moves one command to its spec, `args_read` and its result. The tests already in `t/core/sync.t`, `t/verb/note.t`, `t/verb/companion.t`, `t/verb/ai.t`, `t/core/notes.t` and `t/core/ai_attribution.t` for each command are listed at refine with `aapp tdd`; the new and changed tests are named here.
+Order: step 3 of P-204, beside P-153. Each task moves one command to its spec, `args_read` and its result.
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
 
+Task 1.1, `aapp push`:
+- [ ] `t/core/sync.t::test_push_remote_and_strategy` -> `push origin hook` uses that remote and strategy; `push hook` the default remote with the `hook` strategy; `push nosuch` is refused before any push
+
+Task 1.2, `aapp pull`:
+- [ ] `t/core/sync.t::test_pull_unknown_remote_refused` -> `pull nosuch` is refused before any fetch
+
+Task 1.3, `aapp sync`:
+- [ ] `t/core/sync.t::test_sync_unknown_remote_refused` -> `sync nosuch` is refused before any fetch
+- [ ] `t/core/hooks.t::test_pre_hooks_abort_with_no_change` -> altered: `sync` without a remote (the sandbox has no `origin`); `pre-sync` still stops it
+
+Task 2.1, `note status`:
+- [ ] `t/verb/note.t::test_note_bare_prints_help` -> `aapp note` prints `aapp help note`'s text
+
+Task 2.2, `note stage`:
+- [ ] `t/verb/note.t::test_stage_text_last` -> `stage msg <m> "<text>"` stages the text; `stage "<text>" msg <m>` is refused; `stage msg <m>` with the three identity keywords and no text passes; `agent` without `vendor` and `model` is refused
+- [ ] `t/verb/note.t::test_note_stage_creates_buffer` -> altered: `stage msg … "hello note"`
+- [ ] `t/verb/note.t::test_note_stage_ai_routes_to_ai_ref` -> altered: `msg`, the identity, then the text
+- [ ] `t/core/notes.t::test_notes_land_in_their_own_ref` -> altered: `noted_commit` stages `msg`, the identity, then the text
+- [ ] `t/core/notes.t::test_note_appends_and_survives_amend` -> altered: through `noted_commit`
+- [ ] `t/core/notes.t::test_note_push_pull_union_merge` -> altered: A600 through `noted_commit`
+- [ ] `t/core/notes.t::test_note_pull_manual_conflict_fails_closed` -> altered: A600 through `noted_commit`
+- [ ] `t/core/ai_attribution.t::test_staged_note_attaches_to_its_commit` -> altered: the custom body after `msg`
+- [ ] `t/core/ai_attribution.t::test_staged_note_kept_when_attaching_fails` -> altered: `agent Claude` with `vendor` and `model`
+- [ ] `t/core/ai_attribution.t::test_stale_note_buffer_reaped` -> altered: `agent StaleAgent` with `vendor` and `model`
+
+Task 2.3, `note push`:
+- [ ] `t/verb/note.t::test_note_push_remote` -> `note push origin` pushes the notes refs there; an unknown remote is refused before any push
+
+Task 2.4, `note pull`:
+- [ ] `t/verb/note.t::test_note_pull_unknown_remote_refused` -> `note pull nosuch` is refused before any fetch
+
+Task 2.5, #266:
+- [ ] `t/core/notes.t::test_rewrite_ref_only_once_ref_exists` -> before the first AI note `notes.rewriteRef` holds no `refs/notes/ai`, an amend prints no warning and `note status` reports no rewriteRef finding; after it the ref is listed
+
+Task 3.1, `companion add`:
+- [ ] `t/verb/companion.t::test_add_path_or_url` -> a path (with `worktree`) and a URL are added; a third value is refused
+
+Task 3.2, `companion list`:
+- [ ] `t/verb/companion.t::test_companion_list_and_bare_help` -> `companion list` lists the added companions; a bare `aapp companion` prints `aapp help companion`'s text
+
+Task 4.1, `ai status`, `none`, `lax`, `strict`, `credits`:
+- [ ] `t/verb/ai.t::test_ai_bare_prints_help` -> `aapp ai` prints `aapp help ai`'s text; `aapp ai status` the mode
+- [ ] `t/verb/ai.t::test_ai_status_default` -> altered: `ai status` only (the bare form is the help test's)
+- [ ] `t/verb/ai.t::test_ai_refuses_legacy_off_alias` -> removed: it names a former form; `test_ai_refuses_invalid_subcommand` covers an unknown word
+
+Task 4.3, #225:
+- [ ] `t/core/ai_attribution.t::test_defaults_from_constants` -> with no setting, each of the three reads its `AAPP::Constants` default; a direct call, no repository
+
 ### Phase 1: Transport, one task per command
-- [ ] Task 1.1: `aapp push`. Test: `t/core/sync.t::test_push_remote_and_strategy` -> `push origin hook` uses that remote and strategy; `push hook` uses the default remote with the `hook` strategy.
-- [ ] Task 1.2: `aapp pull`. Tests: its tests in `t/core/sync.t`, named at refine.
-- [ ] Task 1.3: `aapp sync`; `AAPP::Sync::parse_args` leaves. Test: `t/core/sync.t::test_sync_unknown_remote_refused` -> `sync nosuch` is refused before any fetch.
+- [ ] Task 1.1: `aapp push`. Tests: Required Tests, Task 1.1. Checked unchanged: `t/core/sync.t::test_push_pull_sync_round_trip` (`push`, `push upstream`), `t/core/sync.t::test_hook_strategy_and_precedence`, `t/verb/offline.t::test_push_verbs_refuse_offline`.
+- [ ] Task 1.2: `aapp pull`. Tests: Required Tests, Task 1.2. Checked unchanged: `t/core/sync.t::test_push_pull_sync_round_trip` (`pull`, the dirty refusal).
+- [ ] Task 1.3: `aapp sync`; `AAPP::Sync::parse_args` leaves. Tests: Required Tests, Task 1.3. Checked unchanged: `t/core/sync.t::test_push_pull_sync_round_trip` (`sync`), `t/verb/offline.t::test_push_verbs_refuse_offline`, `t/core/event_telemetry.t::test_sync_event` (`sync origin`, the remote added).
 
 ### Phase 2: Notes, one task per word
-- [ ] Task 2.1: `note status`; a bare `aapp note` prints its help. Test: `t/verb/note.t::test_note_bare_prints_help` -> `aapp note` prints `aapp help note`'s text.
-- [ ] Task 2.2: `note stage`, the text last. Test: `t/verb/note.t::test_stage_text_last` -> keywords before the text; the text before `msg` is refused.
-- [ ] Task 2.3: `note push`. Test: `t/verb/note.t::test_note_push_remote` -> `note push origin` pushes the notes ref there; an unknown remote is refused.
-- [ ] Task 2.4: `note pull`. Tests: its tests in `t/verb/note.t`, named at refine.
-- [ ] Task 2.5: #266. Test: `t/core/notes.t::test_rewrite_ref_only_once_ref_exists` -> before the first note, `notes.rewriteRef` is unset and an amend prints no warning.
+- [ ] Task 2.1: `note status`; a bare `aapp note` prints its help. Tests: Required Tests, Task 2.1. Checked unchanged: `t/verb/note.t::test_note_status_runs_cleanly`, `t/core/notes.t::test_note_audit_guard`.
+- [ ] Task 2.2: `note stage`, `msg` first, the text last. Tests: Required Tests, Task 2.2. Checked unchanged: `t/verb/note.t::test_note_stage_requires_message` (text alone, still refused naming `msg`).
+- [ ] Task 2.3: `note push`. Tests: Required Tests, Task 2.3. Checked unchanged: `t/verb/note.t::test_note_push_refuses_without_remote`.
+- [ ] Task 2.4: `note pull`. Tests: Required Tests, Task 2.4. Checked unchanged: `t/verb/note.t::test_note_pull_refuses_without_remote`.
+- [ ] Task 2.5: #266. Tests: Required Tests, Task 2.5. Checked unchanged: `t/verb/ai.t::test_ai_notes_preserves_notes_config`.
 
 ### Phase 3: Companions, one task per word
-- [ ] Task 3.1: `companion add`. Test: `t/verb/companion.t::test_add_path_or_url` -> a path (with `worktree`) and a URL are added; a third value is refused.
-- [ ] Task 3.2: `companion list`. Tests: its tests in `t/verb/companion.t`, named at refine.
-- [ ] Task 3.3: `companion status`. Tests: its tests in `t/verb/companion.t`, named at refine.
-- [ ] Task 3.4: `companion push`. Tests: its tests in `t/verb/companion.t`, named at refine.
-- [ ] Task 3.5: `companion remove`. Tests: its tests in `t/verb/companion.t`, named at refine.
+- [ ] Task 3.1: `companion add`. Tests: Required Tests, Task 3.1. Checked unchanged: `t/verb/companion.t::test_companion_add_checkout_validates_repo` (the bad name now refused by the reader), `test_companion_add_worktree_non_aapp`, `test_companion_add_worktree_refuses_aapp_repo`, `test_companion_guard_delegation_aapp`.
+- [ ] Task 3.2: `companion list`; a bare `aapp companion` prints its help. Tests: Required Tests, Task 3.2.
+- [ ] Task 3.3: `companion status`. Tests: checked unchanged: `t/verb/companion.t::test_companion_status_offline_metrics`.
+- [ ] Task 3.4: `companion push`. Tests: checked unchanged: `t/verb/companion.t::test_companion_push_bounded`.
+- [ ] Task 3.5: `companion remove`. Tests: checked unchanged: `t/verb/companion.t::test_companion_remove_checkout_unlinks_only`, `test_companion_remove_worktree_guards_unpushed`.
 
 ### Phase 4: Attribution, one task per word
-- [ ] Task 4.1: `ai status`, `none`, `lax`, `strict`, `credits`; a bare `aapp ai` prints its help. Test: `t/verb/ai.t::test_ai_bare_prints_help` -> `aapp ai` prints `aapp help ai`'s text; `aapp ai status` the mode.
-- [ ] Task 4.2: `ai notes [ on | off ]`. Tests: its tests in `t/verb/ai.t`, named at refine.
-- [ ] Task 4.3: #225, the defaults in `AAPP::Constants`. Test: `t/core/ai_attribution.t::test_defaults_from_constants` -> with no setting, each of the three reads its `AAPP::Constants` default; a direct call, no repository.
+- [ ] Task 4.1: `ai status`, `none`, `lax`, `strict`, `credits`; a bare `aapp ai` prints its help. Tests: Required Tests, Task 4.1. Checked unchanged: `t/verb/ai.t::test_ai_mode_transitions`, `test_ai_refuses_invalid_subcommand`, `test_ai_credits_runs_cleanly`, `test_ai_status_reports_dual_policy`; `t/core/ai_attribution.t::test_credits_follow_mode_and_history`, `test_credits_refuse_broken_block`, `test_credits_alias_map`.
+- [ ] Task 4.2: `ai notes [ on | off ]`. Tests: checked unchanged: `t/verb/ai.t::test_ai_notes_toggle`, `test_ai_notes_preserves_notes_config`; `t/core/ai_attribution.t::test_ai_notes_leaves_remote_refspecs`.
+- [ ] Task 4.3: #225, the defaults in `AAPP::Constants`. Tests: Required Tests, Task 4.3. Checked unchanged: `t/core/ai_attribution.t::test_init_defaults_and_hooks`, `t/core/sync.t::test_init_seeds_sync_defaults`.
 
 ### Phase 5: Contracts and documentation
 - [ ] Task 5.1: Contracts `lib/docs/verbs/note.md`, `ai.md`, `companion.md`, `lib/docs/core/sync.md`, `lib/docs/core/notes.md`, `lib/docs/core/ai_attribution.md`, each form in the help notation; `CHEATSHEET.md`.
@@ -130,7 +178,8 @@ Order: step 3 of P-204, beside P-153. Each task moves one command to its spec, `
 - [ ] `t/verb/companion.t` -> The companion forms.
 - [ ] `t/verb/ai.t` -> The ai forms.
 - [ ] `t/core/notes.t` -> #266.
-- [ ] `t/core/ai_attribution.t` -> #225.
+- [ ] `t/core/ai_attribution.t` -> #225; the staged notes.
+- [ ] `t/core/hooks.t` -> `pre-sync` test without a remote.
 - [ ] `CHEATSHEET.md` -> The forms.
 - [ ] `docs/reference/02-cli-commands-and-verbs.md` -> The remote forms.
 - [ ] `docs/reference/03-configuration-matrix.md` -> The defaults' home.
@@ -143,6 +192,13 @@ Order: step 3 of P-204, beside P-153. Each task moves one command to its spec, `
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
+- `t/core/sync.t`
+- `t/core/hooks.t`
+- `t/verb/note.t`
+- `t/core/notes.t`
+- `t/core/ai_attribution.t`
+- `t/verb/companion.t`
+- `t/verb/ai.t`
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Unchanged.
@@ -157,4 +213,5 @@ Order: step 3 of P-204, beside P-153. Each task moves one command to its spec, `
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-25:** Test inventory: new and altered tests in §3 Required Tests by task, the tests kept green named per task; `note stage` takes `msg` first and its text optional and last; `t/core/hooks.t` joins the Target Files; the test files in §4.
 * **2026-11-24:** Drafted for group P-204: `push`, `pull`, `sync`, `note`, `companion` and `ai`, one task each, through `args_read` and the result renderer; the remote one optional target, the strategy tokens, `AAPP::Sync::parse_args` leaves; `note stage` text last; bare nouns print their help; #266, #225.
