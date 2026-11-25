@@ -448,6 +448,30 @@ sub test_events_are_logged
     return 1;
 }
 
+sub test_draft_governance_guidance
+{
+    my ($self) = @_;
+    my %cases = (
+        default    => [ undef,        qr/Settle in chat with the user first/ ],
+        invalid    => [ 'bogus',      qr/Settle in chat with the user first/ ],
+        strict     => [ 'strict',     qr/configured governance orchestrator/ ],
+        autonomous => [ 'autonomous', qr/without re-review loops/ ],
+    );
+    foreach my $name ( sort keys %cases ) {
+        my ( $mode, $want ) = @{ $cases{$name} };
+        $self->run_isolated( sub {
+            $self->ok_cmd( 'git', 'config', 'aapp.governance', $mode ) if defined $mode;
+            my $r = $self->verb_call( 'review', 'draft', "gov-$name" );
+            $self->eq_or_die( $r->{exit}, 0, "$name draft exits 0: $r->{err}" );
+            my $rfc = AAPP::Tests::read_text(".plans/pickup/scratch/review/gov-$name-rfc.md");
+            $self->match_or_die( $rfc, qr/Read the plan first/, "$name RFC keeps shared rule" );
+            $self->match_or_die( $rfc, $want, "$name RFC has $name guidance" );
+            $self->true_or_die( index( $rfc, '{{GOVERNANCE}}' ) < 0, "$name RFC has no raw placeholder" );
+        } );
+    }
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

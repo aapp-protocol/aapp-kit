@@ -8,6 +8,7 @@ use 5.026;
 use File::Path ();
 use POSIX ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
+use AAPP::Governance ();
 use AAPP::Logger ();
 use AAPP::Paths ();
 use AAPP::Review ();
@@ -170,7 +171,7 @@ sub _write_rfc
     }
     my $text = do { local $/; <$in> };
     close($in);
-    my %f = ( %{$fields}, DATE => POSIX::strftime( '%Y-%m-%d', localtime ) );
+    my %f = ( %{$fields}, DATE => POSIX::strftime( '%Y-%m-%d', localtime ), GOVERNANCE => _governance_guidance( AAPP::Governance::governance_mode() ) );
     $text =~ s/\{\{([A-Z]+)\}\}/$f{$1} \/\/ ''/ge;
     File::Path::make_path($dir);
     my $out;
@@ -181,6 +182,19 @@ sub _write_rfc
     print {$out} $text;
     close($out);
     return ( RETURN_OK, $rel );
+}
+
+# Usage     : my $text = _governance_guidance($mode)
+# Purpose   : Mode-specific RFC participation and stopping guidance for {{GOVERNANCE}}.
+# Returns   : Prose string.
+sub _governance_guidance
+{
+    my ($mode) = @_;
+    return 'Append §3 findings and any counter-arguments to §4; once §4 is settled by the orchestrator, carry decisions into the plan (§5) and stop without re-review loops.'
+        if $mode eq 'autonomous';
+    return 'Settle with the user or configured governance orchestrator first; never edit the plan until explicitly instructed or authorized to carry §4 decisions into it (§5). Record any direction, reasoning, or context from chat here so other agents don\'t lack it. Once settled and carried into the plan, stop unless instructed.'
+        if $mode eq 'strict';
+    return 'Settle in chat with the user first; never edit the plan until explicitly instructed to carry §4 decisions into it (§5). Record any user direction, reasoning, or context from chat here so other agents in separate chats don\'t lack it. Once settled and carried into the plan, stop unless instructed.';
 }
 
 1;

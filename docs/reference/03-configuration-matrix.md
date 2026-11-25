@@ -406,6 +406,27 @@ Path · default none · read by the kit · allowed in system and user files
 
 ---
 
+## Governance
+
+Lifecycle transition gates and mode-aware RFC review guidance. Background: [20. Lifecycle Governance](20-lifecycle-governance.md).
+
+### `aapp.governance`
+Word · default `hitl` · read by `aapp freeze`, `start`, `done`, `abort`, `plan amend`, `review draft`
+- `hitl`: human-in-the-loop pairing; queries `aapp.governanceHandler` if set, allows internal pairing when unset. Unrecognized values fall back to `hitl`.
+- `lax`: advisory; warns on non-zero handler exit and proceeds.
+- `strict`: fail-closed; requires `aapp.governanceHandler` to exit `0`.
+- `autonomous`: headless execution; auto-approves when internal invariants pass.
+
+### `aapp.governanceHandler`
+Path or command · default none · read by `AAPP::Governance`
+- Executable invoked on lifecycle and amendment gates with JSON on `stdin`.
+
+### `aapp.governanceTimeout`
+Seconds · default `10` · read by `AAPP::Governance`
+- Watchdog timeout for `aapp.governanceHandler`.
+
+---
+
 ## Environment Variables
 
 | Variable | Read by | Effect |

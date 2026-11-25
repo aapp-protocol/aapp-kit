@@ -64,6 +64,7 @@ Authoritative, exhaustive specifications, schemas, tables, and lookup dictionari
 * [17. Companion Development](docs/reference/17-companion-development.md): Working on several repositories at once: the three companion topologies, the write guard, status and push.
 * [18. Plan ID Allocation](docs/reference/18-plan-id-allocation.md): The Plan ID counter, the `aapp-planid` provider a team needs, its contract, and what happens when it fails.
 * [19. Platform Verification](docs/reference/19-platform-verification.md): Where the kit is tested, the known risks elsewhere, how to check it on your machine and how to report (always the last page).
+* [20. Lifecycle Governance](docs/reference/20-lifecycle-governance.md): Governance modes (`hitl`, `lax`, `strict`, `autonomous`), external handler JSON IPC contracts, and mode-aware RFC review guidance.
 
 ### 🍳 Practical Recipes & Operations
 * [AAPP Cookbook](COOKBOOK.md): Hands-on recipes organized by topic under `docs/recipes/`.

@@ -17,7 +17,7 @@
     - `F<n>` continues from the highest number in §7; findings are never renumbered
 - `<reviewer>`: the agent identity (`AAPP::Attribution::resolve_ai_identity`: agent tokens, `AAPP_AGENT_*`, the worktree's `aapp.aiAgent`), else `git config user.name`
 - an amendment a fix needs: the request number written in the task as `(R<n>)`; a finding about a file outside the Target Files needs one
-- reads: the plan file, its ledger for `fix done` (its group plan's `## 📋 Amendments Ledger` `### Scope Requests`, or a plan in no group's own `### Amendments`, P-130), the kit's `templates/documents/rfc-template.md`, `.plans/pickup.md`, the active buffer and the other worktrees' buffers (the owner rule)
+- reads: the plan file, its ledger for `fix done` (its group plan's `## 📋 Amendments Ledger` `### Scope Requests`, or a plan in no group's own `### Amendments`, P-130), the kit's `templates/documents/rfc-template.md`, `aapp.governance`, `.plans/pickup.md`, the active buffer and the other worktrees' buffers (the owner rule)
 - reads config: `user.name`, `aapp.aiAgent` (per worktree), `aapp.logFile`
 
 ## Preconditions
@@ -69,3 +69,4 @@ Run: `aapp test verb review`
 - `t/verb/review.t::test_flag_beside_own_numbered_section` -> `flag` on a plan with its own `## 7.` section writes the finding under `Implementation Review` and leaves that section untouched (P-163)
 - `t/verb/review.t::test_check_reads_decline_with_dash` -> a finding declined with a reason holding ` — `, its text quoting `` · `x` · ``, reads as declined: `check` lists only the open one (P-163)
 - `t/verb/review.t::test_events_are_logged` -> `review.draft`, `review.flag` and `review.fix` events reach the log with their fields
+- `t/verb/review.t::test_draft_governance_guidance` -> `aapp review draft` renders `hitl` chat-settle/context-sharing/stop guidance by default (and when `aapp.governance` is invalid), `autonomous` headless guidance under `aapp.governance = autonomous`, and `strict` guidance under `strict`
