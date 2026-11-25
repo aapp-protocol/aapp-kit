@@ -9,7 +9,7 @@
 * **Base:** `52e8aa77` (feature/cli-grammar-standardization)
 * **Worktree:** .workspace/P213 (plan/P213-pickup-grammar)
 * **Group:** P-204
-* **Commits:** `ab62e77a`
+* **Commits:** `ab62e77a`, `a261e8b4`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
