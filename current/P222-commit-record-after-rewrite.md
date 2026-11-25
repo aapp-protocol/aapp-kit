@@ -61,19 +61,19 @@ When `AAPP::Hooks::PostRewrite` cannot commit an updated `* **Commits:**` line a
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
-- [ ] `t/verb/commit.t::test_record_replaces_commits` -> `aapp commit record <sha>...` replaces existing `* **Commits:**` (dropping stale SHAs) without printing `[Adopt Warning]`, `aapp commit record none` sets `none`, and unknown/unreachable SHAs or missing args refuse
-- [ ] `t/core/rebase.t::test_post_rewrite_refusal_names_commit_record` -> when `post-rewrite` cannot commit (dirty plan or `plans_commit` failure), its stderr names `aapp commit record` and does not tell the user to edit `* **Commits:**` by hand
+- [x] `t/verb/commit.t::test_record_replaces_commits` -> `aapp commit record <sha>...` replaces existing `* **Commits:**` (dropping stale SHAs) without printing `[Adopt Warning]`, `aapp commit record none` sets `none`, and unknown/unreachable SHAs or missing args refuse
+- [x] `t/core/rebase.t::test_post_rewrite_refusal_names_commit_record` -> when `post-rewrite` cannot commit (dirty plan or `plans_commit` failure), its stderr names `aapp commit record` and does not tell the user to edit `* **Commits:**` by hand
 
 ### Phase 1: `aapp commit record`
-- [ ] Task 1.1: Parse `record` in `AAPP::Runner::Commit::run` and implement `record($c)` in `lib/AAPP/Runner/Commit.pm`.
+- [x] Task 1.1: Parse `record` in `AAPP::Runner::Commit::run` and implement `record($c)` in `lib/AAPP/Runner/Commit.pm`.
 
 ### Phase 2: `PostRewrite.pm` hints
-- [ ] Task 2.1: Update both refusal hints in `lib/AAPP/Hooks/PostRewrite.pm` to print `aapp commit record <shas|none>`.
+- [x] Task 2.1: Update both refusal hints in `lib/AAPP/Hooks/PostRewrite.pm` to print `aapp commit record <shas|none>`.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Add `test_record_replaces_commits` in `t/verb/commit.t` and `test_post_rewrite_refusal_names_commit_record` in `t/core/rebase.t`; update `lib/docs/verbs/commit.md` and `lib/docs/core/rebase.md`.
-- [ ] Task 3.2: Run `prove -l t/verb/commit.t t/core/rebase.t` and `./aapp test strict quiet`.
-- [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 3.1: Add `test_record_replaces_commits` in `t/verb/commit.t` and `test_post_rewrite_refusal_names_commit_record` in `t/core/rebase.t`; update `lib/docs/verbs/commit.md` and `lib/docs/core/rebase.md`.
+- [x] Task 3.2: Run `prove -l t/verb/commit.t t/core/rebase.t` and `./aapp test strict quiet`.
+- [x] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -102,4 +102,5 @@ When `AAPP::Hooks::PostRewrite` cannot commit an updated `* **Commits:**` line a
 * **2026-11-25:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-24:** Plan initialized from `#283`.
 * **2026-11-24:** Refined §1–§4: specified `aapp commit record (<sha>... | none)` and updated `PostRewrite.pm` recovery hints.
+* **2026-11-25:** Implemented §3 tasks; `./aapp test strict quiet` passed (79/79 files, 1150/1150 tests).
 
