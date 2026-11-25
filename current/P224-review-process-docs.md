@@ -5,7 +5,7 @@
 * **Changelog:** Changed: Review Process Docs
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -91,6 +91,7 @@ Follow the `docs/recipes/workflows/` front-matter and `## 🧭 Continuous Naviga
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-25:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-25:** Plan initialized.
 * **2026-11-25:** Refined §1–§4: added `docs/reference/21-review-process.md`, `docs/recipes/workflows/plan-and-code-review.md`, and index links in `MANUAL.md`, `COOKBOOK.md`, and `02-cli-commands-and-verbs.md`.
 
