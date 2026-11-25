@@ -5,7 +5,7 @@
 * **Changelog:** Changed: Commit Record After Rewrite
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -82,6 +82,7 @@ When `AAPP::Hooks::PostRewrite` cannot commit an updated `* **Commits:**` line a
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-25:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-24:** Plan initialized from `#283`.
 * **2026-11-24:** Refined §1–§4: specified `aapp commit record (<sha>... | none)` and updated `PostRewrite.pm` recovery hints.
 
