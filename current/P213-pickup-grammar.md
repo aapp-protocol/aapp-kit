@@ -154,6 +154,9 @@ Task 1.7, `pickup commit`:
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Unchanged.
 
+### Amendments
+- **DEV-1** 2026-11-25 · `lib/AAPP/Runner/Pickup/List.pm` · pickup list keeps its substring search as the keyword [ search <text> [ search <text> ]... ] (optional-plus); free words are refused by the allow-list
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
