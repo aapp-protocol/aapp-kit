@@ -50,6 +50,9 @@ A bare `aapp pause` prints its help, as `aapp help pause` does, and changes noth
 ## 🔨 3. Implementation Steps & Execution Checklist
 Order: step 5 of P-204, beside P-210. The tests already in `t/verb/pause.t` (`lib/docs/verbs/pause.md`) are listed at refine with `aapp tdd`; the new and changed tests are named here.
 
+### 🧪 Required Tests (Failure & Boundary Assertions)
+> Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
+
 ### Phase 1: The commands, one task each
 - [ ] Task 1.1: `pause hold` (`lib/AAPP/Runner/Pause/Hold.pm`), the brake moved out of the bare noun. Tests:
   - `t/verb/pause.t::test_hold_engages_brake` -> `hold` sets the work aside and writes `PAUSED.md`; `shared` and `reason` are recorded
@@ -92,6 +95,9 @@ Order: step 5 of P-204, beside P-210. The tests already in `t/verb/pause.t` (`li
 - [ ] `docs/recipes/workflows/multi-agent-worktrees.md` -> `aapp pause hold`.
 - [ ] `README.md` -> `aapp pause hold`.
 - [ ] `MANUAL.md` -> `aapp pause hold`.
+
+### 🧪 Required Test Files
+> Test files that must prove this plan's failure cases. Frozen with the blast radius.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Unchanged.
