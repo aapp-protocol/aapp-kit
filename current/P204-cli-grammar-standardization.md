@@ -285,6 +285,7 @@ A group plan (`# 🧩 Group Plan P-<n>:`, the one marker verbs read) is a planni
 - **R1** 2026-11-25 · P-205 · `lib/AAPP/Util.pm` · DEV-1: the helper-message wrapper in AAPP::Util, its test and contract line · for P-156 — pending
 - **R2** 2026-11-25 · P-205 · `t/core/util.t` · DEV-1: the helper-message wrapper in AAPP::Util, its test and contract line · for P-156 — pending
 - **R3** 2026-11-25 · P-205 · `lib/docs/core/util.md` · DEV-1: the helper-message wrapper in AAPP::Util, its test and contract line · for P-156 — pending
+- **R4** 2026-11-25 · P-205 · `lib/docs/core/hooks.md` · The contract line of hooks.t::test_post_amend_in_catalog (hooks.t is a P-205 Target File, its contract was missed) · for P-153 — pending
 
 ### Decisions
 
