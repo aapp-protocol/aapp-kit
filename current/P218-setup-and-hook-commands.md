@@ -76,7 +76,7 @@ In the help notation of P-204 §2; `[ json ]` and `[ quiet ]` are the trailing f
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-Order: step 6 of P-204, beside P-211. Each task moves one command to its spec, `args_read` and its result. The tests already in `t/core/hooks.t`, `t/core/install.t` and `t/core/adoption.t` for each command are listed at refine with `aapp tdd`; the new and changed tests are named here.
+Order: step 7 of P-204, beside P-211. Each task moves one command to its spec, `args_read` and its result. The tests already in `t/core/hooks.t`, `t/core/install.t` and `t/core/adoption.t` for each command are listed at refine with `aapp tdd`; the new and changed tests are named here.
 
 ### Phase 1: The setup commands, one task each
 - [ ] Task 1.1: `aapp init`; #275. Test: `t/core/install.t::test_init_commits_only_its_files` -> an uncommitted plan edit and a `pickup/` file in the plans worktree stay out of `init`'s commit.
