@@ -122,6 +122,9 @@ P-156 moves no command of its own: each member moves its commands to these found
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 
+### 🧪 Required Tests (Failure & Boundary Assertions)
+> Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
+
 ### Phase 1: The reader
 `t/core/util.t` calls `AAPP::Util` directly on arguments and text: no repository, no git, no sandbox (the text class of P-159), as `t/core/doc_plan.t` does. `t/core/runner.t` runs the renderer in process on a result hash; only the dispatcher's refusal (`aapp bogus json`) runs `aapp`, in an empty directory.
 - [ ] Task 1.1: `AAPP::Util::args_read` (§2.1). Tests:
@@ -206,6 +209,9 @@ P-156 moves no command of its own: each member moves its commands to these found
 - [ ] `CHEATSHEET.md` -> The notation legend.
 - [ ] `MANUAL.md` -> A short section pointing to "How to read a command line".
 - [ ] `docs/reference/08-output-json.md` -> Every command's document.
+
+### 🧪 Required Test Files
+> Test files that must prove this plan's failure cases. Frozen with the blast radius.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Runner/` -> No runner moves here; each member moves its own commands.
