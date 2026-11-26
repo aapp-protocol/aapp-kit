@@ -68,6 +68,7 @@ The same one-line legend stands in `aapp help` (P-217) and `CHEATSHEET.md` (P-15
 
 - `AAPP::Util::call_with_message` leaves (P-205, DEV-1): it turns the `[ ERROR ]` text of a shared helper that prints its own refusal into a result's message. The helpers still wrapped return `(RETURN_FAIL, $message)` instead, and their callers take it; the modules they live in join the Target Files at this plan's turn.
 - The pickup documents join `docs/reference/08-output-json.md` (P-213): the fields after the envelope of `pickup list` (`total`, `shown`, `fingerprint`, `items`), `pickup categories` (`total`, `categories`), `pickup add` (`commit`, `ideas`), `pickup edit` and `pickup delete` (`commit`, `idea`), `pickup draft` (`commit`, `idea`, `plan`, `issue`) and `pickup commit` (`commit`, `paths`), each a `` ### `pickup <command>` `` table; `t/core/output_json.t`'s fixture gains a document of each, so `test_fields_match_reference` checks them. P-213 could not take that test file: the amend verb before P-205 lets no member request a file other members declare for its own change.
+- `AAPP::Runner::Status`'s own pause reader (`_collect_pause`) leaves (P-212): it reads the snapshot and `.plans/PAUSED.md` a second time; the briefing takes `AAPP::Pause::pause_state`, the one reader `pause status` uses, and `status.pause` keeps its fields. `lib/AAPP/Runner/Status.pm` joins the Target Files at this plan's turn.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break`.
@@ -117,6 +118,7 @@ Task 4.2, the pickup documents:
 *Tasks added by the members land here, each with its §2.4 line.*
 - [ ] Task 4.1: No caller of `AAPP::Util::call_with_message` remains; the wrapped helpers return their message, and the wrapper, its test and its contract line leave (§2.4, P-205).
 - [ ] Task 4.2: The pickup documents in `docs/reference/08-output-json.md`, one table per command, and in `t/core/output_json.t`'s fixture (§2.4, P-213). Tests: Required Tests, Task 4.2.
+- [ ] Task 4.3: `aapp status` reads the pause through `AAPP::Pause::pause_state`; `_collect_pause` leaves (§2.4, P-212). Checked unchanged: the `status.pause` fields in `docs/reference/08-output-json.md` and their tests.
 
 ### Phase 5: Verification
 - [ ] Task 5.1: Full suite (`aapp test strict quiet`), on the feature branch with every member landed; log every finding outside the Target Files as an issue (`aapp issue log`).
@@ -182,5 +184,6 @@ Task 4.2, the pickup documents:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-26:** §2.4 and Task 4.3: the status briefing takes the one pause reader (P-212).
 * **2026-11-25:** Provisional test inventory in §3 Required Tests by task, the tests kept green named per task; the notation test moves to `t/core/verb_contracts.t`, the legend check stays P-217's in `t/verb/help.t`; `t/core/install.t` joins for `aapp-fix`'s abort form; §5 holds the redo before freeze.
 * **2026-11-24:** Drafted as group P-204's final member: the second path leaves; the shared texts the members handed over (seeds, skills, checklists, the hooks registry template), with a search for old forms; the notation check and the legend; the clean-up log, kept 📝 Refining until its turn.
