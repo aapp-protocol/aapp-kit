@@ -54,6 +54,7 @@ New, the only new code:
 ### 2.4 Out of scope
 - `AAPP::State` keeps its view and readers (`_view`, `_subsection_lines`, …); "State reports, never parses" is a plan of its own.
 - `AAPP::Ledger` (P-167, ledger files) is unrelated: no `Doc` layer.
+- The doc-header updater (missing protocol markers and doc-header lines across `current/`, `done/`, `aborted/`) is the first plan of the `aapp-adm` companion, an administrative tool outside the kit; it runs before this plan's strict reader lands.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
