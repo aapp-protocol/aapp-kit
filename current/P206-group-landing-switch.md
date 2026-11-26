@@ -90,11 +90,11 @@ The readers that find a group by its branch stay on `Feature Branch`; a `parent`
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
 Task 1.1, the field:
-- [ ] `t/core/doc_group.t::test_landing_field_parses_and_renders` -> `* **Landing:** parent` reads back as a head field after `Feature Branch`; a round trip writes the same bytes
-- [ ] `t/core/doc_group.t::test_landing_field_missing_stays_missing` -> a group without the field round-trips unchanged; nothing inserts it
-- [ ] `t/core/doc_group.t::test_landing_unknown_value_refused` -> the group block check refuses a Landing value outside the allow-list, naming both values
-- [ ] `t/verb/group.t::test_draft_writes_landing_feature` -> `group draft` writes `* **Landing:** feature`
-- [ ] `t/core/doc_group.t::test_head_fields_in_definition_order` -> altered (P-153's): `Members`, `Feature Branch`, then `Landing`, the protocol block last
+- [x] `t/core/doc_group.t::test_landing_field_parses_and_renders` -> `* **Landing:** parent` reads back as a head field after `Feature Branch`; a round trip writes the same bytes
+- [x] `t/core/doc_group.t::test_landing_field_missing_stays_missing` -> a group without the field round-trips unchanged; nothing inserts it
+- [x] `t/core/doc_group.t::test_landing_unknown_value_refused` -> the group block check refuses a Landing value outside the allow-list, naming both values
+- [x] `t/verb/group.t::test_draft_writes_landing_feature` -> `group draft` writes `* **Landing:** feature`
+- [x] `t/core/doc_group.t::test_head_fields_in_definition_order` -> altered (P-153's): `Members`, `Feature Branch`, then `Landing`, the protocol block last
 
 Task 1.2, `aapp group landing`:
 - [ ] `t/verb/group.t::test_landing_sets_parent_and_commits` -> on a group Under Review the field becomes `parent` in one commit `group(landing): P-<n> parent` holding the group plan alone
@@ -141,7 +141,7 @@ Task 2.1, the landing branch and its readers:
 - [ ] `t/verb/amend.t::test_land_now_parent_group_lands_on_parent` -> `land-now` on a `parent` group's ledger lands on the parent
 
 ### Phase 1: The field and the command
-- [ ] Task 1.1: The group template writes `* **Landing:** feature`; `AAPP::State::group_landing`. Tests: Required Tests, Task 1.1. Checked unchanged: `t/verb/group.t::test_draft_group_scaffolds_group_plan`, `t/verb/group.t::test_template_delimiter_and_commands`; the group fixtures written without the field (`t/verb/commit.t`'s amendment tests, `t/verb/amend.t`'s group) read as `feature`.
+- [x] Task 1.1: The group template writes `* **Landing:** feature`; `AAPP::State::group_landing`. Tests: Required Tests, Task 1.1. Checked unchanged: `t/verb/group.t::test_draft_group_scaffolds_group_plan`, `t/verb/group.t::test_template_delimiter_and_commands`; the group fixtures written without the field (`t/verb/commit.t`'s amendment tests, `t/verb/amend.t`'s group) read as `feature`.
 - [ ] Task 1.2: `aapp group landing <gid> ( feature | parent )` (§2.2): the spec, `args_read` and the result; the status gate, the refusals, the write under lock, the commit, the no-change case. Tests: Required Tests, Task 1.2.
 
 ### Phase 2: The landing branch
