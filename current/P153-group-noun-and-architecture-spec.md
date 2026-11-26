@@ -309,16 +309,16 @@ Both lose their `group` options, so this plan changes their commands and moves t
 - [x] `t/verb/plan/freeze.t::test_group_freeze_refuses_block_order` -> a group with misordered default sections is refused at freeze
 - [x] `t/verb/status.t::test_status_member_rereads_group_guide` -> the guide names `aapp group spec <gid>`
 - [x] `t/verb/status.t::test_frozen_group_next_action_names_group_start` -> a frozen group's next action is `aapp group start <gid>`
-- [ ] `t/core/integrate.t::test_member_integrates_into_feature_branch` -> the group's acts use `group start`
-- [ ] `t/core/integrate.t::test_target_refused_for_group_and_member` -> `target` on `group done` and on a member's `done` is refused
-- [ ] `t/core/integrate.t::test_group_done_refuses_open_member` -> `group done`
-- [ ] `t/core/integrate.t::test_group_done_gates_merges_and_writes_docs` -> `group done`
-- [ ] `t/core/integrate.t::test_group_done_keeps_version_line` -> `group done`
-- [ ] `t/core/integrate.t::test_group_done_conflict_refuses_unchanged` -> `group done`
-- [ ] `t/core/integrate.t::test_group_done_commits_nothing_before_every_check_passed` -> `group done`
-- [ ] `t/core/integrate.t::test_group_done_refuses_feature_branch_checked_out` -> `group done`
-- [ ] `t/core/integrate.t::test_group_done_releases_buffer_and_writes_utf8` -> `group done`
-- [ ] `t/verb/issue.t::test_group_done_moves_issues_to_parent` -> through `group done`
+- [x] `t/core/integrate.t::test_member_integrates_into_feature_branch` -> the group's acts use `group start`
+- [x] `t/core/integrate.t::test_target_refused_for_group_and_member` -> `target` on `group done` and on a member's `done` is refused
+- [x] `t/core/integrate.t::test_group_done_refuses_open_member` -> `group done`
+- [x] `t/core/integrate.t::test_group_done_gates_merges_and_writes_docs` -> `group done`
+- [x] `t/core/integrate.t::test_group_done_keeps_version_line` -> `group done`
+- [x] `t/core/integrate.t::test_group_done_conflict_refuses_unchanged` -> `group done`
+- [x] `t/core/integrate.t::test_group_done_commits_nothing_before_every_check_passed` -> `group done`
+- [x] `t/core/integrate.t::test_group_done_refuses_feature_branch_checked_out` -> `group done`
+- [x] `t/core/integrate.t::test_group_done_releases_buffer_and_writes_utf8` -> `group done`
+- [x] `t/verb/issue.t::test_group_done_moves_issues_to_parent` -> through `group done`
 - [x] `t/core/output_json.t::test_group_nests_members` -> set up with `group draft`, `draft` and `group add`
 - [x] `t/core/pre-commit.t::test_spec_delimiter_passes_fence_lock` -> `<!-- AAPP-GROUP-SPEC:END -->` in a frozen group is not text outside the fences
 - [x] `t/core/hooks.t::test_group_noun_events_in_catalog` -> `pre-group` and `post-group` are in the events catalog
@@ -349,8 +349,8 @@ Each word is built on P-156 (§2.0): its spec, `args_read`, its result.
 - [ ] Task 2.8: `group order`. Test: `t/verb/group.t::test_order_moves_member`.
 - [ ] Task 2.9: `group remove`, moved out of `Plan::Leave`; `Join.pm` and `Leave.pm` deleted, `join` and `leave` leave `Plan.pm`'s words. Tests: `t/verb/group.t::test_remove_refuses_started_and_removes_membership`, `t/verb/group.t::test_plan_words_lose_join_and_leave`.
 - [x] Task 2.10: `group draft`, moved out of `Plan::Draft`. Tests: `t/verb/group.t::test_group_draft_writes_refine_checklist`, `t/verb/group.t::test_draft_group_scaffolds_group_plan`, `t/verb/group.t::test_draft_group_carries_its_ledger`, `t/verb/group.t::test_template_delimiter_and_commands`.
-- [ ] Task 2.11: `group start`, moved out of `Plan::Start` and `Plan::FreezeStart`; a frozen group's next action in `lib/AAPP/Runner/Status.pm` names `aapp group start <gid>`. Tests: `t/verb/group.t::test_group_start_cuts_feature_branch_from_parent`, `t/verb/group.t::test_group_start_refuses_missing_branch`, `t/verb/group.t::test_group_start_provisions_no_worktree`, `t/verb/group.t::test_groups_do_not_nest`, `t/verb/group.t::test_group_start_refuses_plain_plan`, `t/verb/status.t::test_frozen_group_next_action_names_group_start`, `t/core/integrate.t::test_member_integrates_into_feature_branch`.
-- [ ] Task 2.12: `group done`, moved out of `Plan::Done`, with P-205's `return_requests`. Tests: `t/verb/group.t::test_group_done_refuses_plain_plan`, `t/core/integrate.t::test_target_refused_for_group_and_member`, `t/core/integrate.t::test_group_done_refuses_open_member`, `t/core/integrate.t::test_group_done_gates_merges_and_writes_docs`, `t/core/integrate.t::test_group_done_keeps_version_line`, `t/core/integrate.t::test_group_done_conflict_refuses_unchanged`, `t/core/integrate.t::test_group_done_commits_nothing_before_every_check_passed`, `t/core/integrate.t::test_group_done_refuses_feature_branch_checked_out`, `t/core/integrate.t::test_group_done_releases_buffer_and_writes_utf8`, `t/verb/issue.t::test_group_done_moves_issues_to_parent`.
+- [x] Task 2.11: `group start`, moved out of `Plan::Start` and `Plan::FreezeStart`; a frozen group's next action in `lib/AAPP/Runner/Status.pm` names `aapp group start <gid>`. Tests: `t/verb/group.t::test_group_start_cuts_feature_branch_from_parent`, `t/verb/group.t::test_group_start_refuses_missing_branch`, `t/verb/group.t::test_group_start_provisions_no_worktree`, `t/verb/group.t::test_groups_do_not_nest`, `t/verb/group.t::test_group_start_refuses_plain_plan`, `t/verb/status.t::test_frozen_group_next_action_names_group_start`, `t/core/integrate.t::test_member_integrates_into_feature_branch`.
+- [x] Task 2.12: `group done`, moved out of `Plan::Done`, with P-205's `return_requests`. Tests: `t/verb/group.t::test_group_done_refuses_plain_plan`, `t/core/integrate.t::test_target_refused_for_group_and_member`, `t/core/integrate.t::test_group_done_refuses_open_member`, `t/core/integrate.t::test_group_done_gates_merges_and_writes_docs`, `t/core/integrate.t::test_group_done_keeps_version_line`, `t/core/integrate.t::test_group_done_conflict_refuses_unchanged`, `t/core/integrate.t::test_group_done_commits_nothing_before_every_check_passed`, `t/core/integrate.t::test_group_done_refuses_feature_branch_checked_out`, `t/core/integrate.t::test_group_done_releases_buffer_and_writes_utf8`, `t/verb/issue.t::test_group_done_moves_issues_to_parent`.
 
 ### Phase 3: The `plan` commands this plan changes
 - [x] Task 3.1: `aapp plan draft`, moved to its spec, `args_read` and its result (§2.9); `group` leaves. Tests: `t/verb/group.t::test_draft_has_no_group_token`, `t/verb/plan/draft.t::test_post_draft_payload_has_no_group`.
