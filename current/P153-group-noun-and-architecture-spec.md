@@ -248,9 +248,9 @@ Both lose their `group` options, so this plan changes their commands and moves t
 - [ ] `t/core/doc_group.t::test_nested_fences` -> a four-backtick fence holding a three-backtick block stays one fence
 - [x] `t/core/doc_group.t::test_render_spec_stops_at_delimiter` -> `render_spec` holds nothing after `<!-- AAPP-GROUP-SPEC:END -->`
 - [x] `t/core/doc_group.t::test_render_spec_appends_decisions` -> the D lines follow the spec; R lines and the change log never
-- [ ] `t/verb/group.t::test_group_draft_writes_refine_checklist` -> moved from `t/verb/plan/draft.t`: `group draft`
-- [ ] `t/verb/group.t::test_draft_group_scaffolds_group_plan` -> moved: `group draft` scaffolds the group plan
-- [ ] `t/verb/group.t::test_draft_group_carries_its_ledger` -> moved: the drafted group has its ledger
+- [x] `t/verb/group.t::test_group_draft_writes_refine_checklist` -> moved from `t/verb/plan/draft.t`: `group draft`
+- [x] `t/verb/group.t::test_draft_group_scaffolds_group_plan` -> moved: `group draft` scaffolds the group plan
+- [x] `t/verb/group.t::test_draft_group_carries_its_ledger` -> moved: the drafted group has its ledger
 - [ ] `t/verb/group.t::test_group_start_cuts_feature_branch_from_parent` -> moved from `t/verb/plan/start.t`: `group start`
 - [ ] `t/verb/group.t::test_group_start_refuses_missing_branch` -> moved: `group start`
 - [ ] `t/verb/group.t::test_group_start_provisions_no_worktree` -> moved: `group start`
@@ -283,9 +283,9 @@ Both lose their `group` options, so this plan changes their commands and moves t
 - [x] `t/verb/group.t::test_noun_events_and_log` -> a `pre-group` veto writes nothing; `post-group` and `log_event('group', <word>)` fire for words without lifecycle events
 - [x] `t/verb/group.t::test_add_payload` -> `post-group` for `add` carries `group`, `plan_id`, `position`, `r_num`, `text`
 - [ ] `t/verb/group.t::test_commit_subjects` -> `group(draft|start|done|add|remove|order):` subjects
-- [ ] `t/verb/group.t::test_template_delimiter_and_commands` -> `group draft` writes the delimiter after `## Architecture & Codemap`; the comment names the `aapp group` commands
+- [x] `t/verb/group.t::test_template_delimiter_and_commands` -> `group draft` writes the delimiter after `## Architecture & Codemap`; the comment names the `aapp group` commands
 - [x] `t/verb/group.t::test_plan_words_lose_join_and_leave` -> `aapp plan join` and `aapp plan leave` are unknown words
-- [ ] `t/verb/group.t::test_draft_has_no_group_token` -> `aapp draft <slug> group <gid>` is refused
+- [x] `t/verb/group.t::test_draft_has_no_group_token` -> `aapp draft <slug> group <gid>` is refused
 - [ ] `t/verb/group.t::test_short_done_resolves_group` -> `aapp done <gid>` runs `group done`: same events and archive as `aapp group done <gid>`
 - [ ] `t/verb/group.t::test_group_done_refuses_plain_plan` -> `aapp group done <pid>` for a plan that is not a group: exit 1, names `aapp plan done <pid>`
 - [ ] `t/verb/group.t::test_short_start_resolves_group` -> `aapp start <gid> [base <branch>]` runs `group start`: same branch, events and commit as `aapp group start`
@@ -293,7 +293,7 @@ Both lose their `group` options, so this plan changes their commands and moves t
 - [ ] `t/verb/group.t::test_short_freeze_start_resolves_group` -> `aapp freeze-start <gid>` freezes the group, then runs `group start`
 - [ ] `t/verb/group.t::test_group_start_refuses_plain_plan` -> `aapp group start <pid>` for a plan that is not a group: exit 1, names `aapp plan start <pid>`
 - [ ] `t/verb/plan/freeze-start.t::test_plan_freeze_start_switches_group` -> `aapp plan freeze-start <group>` freezes the group, then delegates to `Group::Start`
-- [ ] `t/verb/plan/draft.t::test_post_draft_payload_has_no_group` -> `post-draft` and the `draft` event carry no `group`, `r_num` or `why`
+- [x] `t/verb/plan/draft.t::test_post_draft_payload_has_no_group` -> `post-draft` and the `draft` event carry no `group`, `r_num` or `why`
 - [ ] `t/verb/plan/start.t::test_member_start_points_at_group_guide` -> the guide line names `aapp group spec <gid>`
 - [ ] `t/verb/plan/start.t::test_plan_start_switches_group` -> `aapp plan start <group>` delegates to `Group::Start`: same branch, events and commit as `aapp group start`
 - [ ] `t/verb/plan/done.t::test_plan_done_switches_group` -> `aapp plan done <group>` delegates to `Group::Done`: same events and archive as `aapp group done`
@@ -302,8 +302,8 @@ Both lose their `group` options, so this plan changes their commands and moves t
 - [ ] `t/core/doc_group.t::test_plan_kind` -> `plan_kind` gives `group` for a group title, `mini` for a mini plan file name, `plan` otherwise; a direct call on fixture text
 - [ ] `t/verb/plan.t::test_plan_status_short_form_gone` -> `aapp plan-status` is an unknown command; `aapp plan status` runs
 - [ ] `t/verb/plan/done.t::test_short_done_resolves_plan` -> `aapp done <pid>` still runs `plan done` for a plan that is not a group
-- [ ] `t/verb/plan_restore.t::test_restore_comes_back_bare` -> from `test_restore_group_membership`: a restored member has no `Group` field
-- [ ] `t/verb/plan_restore.t::test_restore_has_no_group_token` -> `restore <id> group <gid>` and `group none` are refused
+- [x] `t/verb/plan_restore.t::test_restore_comes_back_bare` -> from `test_restore_group_membership`: a restored member has no `Group` field
+- [x] `t/verb/plan_restore.t::test_restore_has_no_group_token` -> `restore <id> group <gid>` and `group none` are refused
 - [ ] `t/verb/plan/commit.t::test_members_order_commits_while_in_development` -> #220: §3 of an in-development group commits
 - [ ] `t/verb/plan/commit.t::test_shared_decisions_still_locked` -> #220: §2 of an in-development group is still refused
 - [x] `t/verb/plan/freeze.t::test_group_freeze_refuses_block_order` -> a group with misordered default sections is refused at freeze
@@ -319,10 +319,10 @@ Both lose their `group` options, so this plan changes their commands and moves t
 - [ ] `t/core/integrate.t::test_group_done_refuses_feature_branch_checked_out` -> `group done`
 - [ ] `t/core/integrate.t::test_group_done_releases_buffer_and_writes_utf8` -> `group done`
 - [ ] `t/verb/issue.t::test_group_done_moves_issues_to_parent` -> through `group done`
-- [ ] `t/core/output_json.t::test_group_nests_members` -> set up with `group draft`, `draft` and `group add`
+- [x] `t/core/output_json.t::test_group_nests_members` -> set up with `group draft`, `draft` and `group add`
 - [x] `t/core/pre-commit.t::test_spec_delimiter_passes_fence_lock` -> `<!-- AAPP-GROUP-SPEC:END -->` in a frozen group is not text outside the fences
 - [x] `t/core/hooks.t::test_group_noun_events_in_catalog` -> `pre-group` and `post-group` are in the events catalog
-- [ ] `t/core/event_telemetry.t::test_refine_payload_shape` -> altered: the group drafted by `group draft`, the member placed by `group add`; `post-draft` carries no `group`, `r_num` or `why`; `post-group` for `add` carries its payload
+- [x] `t/core/event_telemetry.t::test_refine_payload_shape` -> altered: the group drafted by `group draft`, the member placed by `group add`; `post-draft` carries no `group`, `r_num` or `why`; `post-group` for `add` carries its payload
 
 Removed: `t/verb/plan/draft.t::test_draft_member_joins_group`, `t/verb/plan/draft.t::test_draft_strict_join_records_its_why`, `t/verb/plan/draft.t::test_strict_draft_reports_r_num` (`draft … group` leaves; `group add` covers them); `t/verb/plan/join.t` and `t/verb/plan/leave.t` deleted.
 
@@ -345,16 +345,16 @@ Each word is built on P-156 (§2.0): its spec, `args_read`, its result.
 - [ ] Task 2.4: `group check`. Tests: `t/verb/group.t::test_check_header_order_mismatch`, `t/verb/group.t::test_check_orphans`, `t/verb/group.t::test_check_dangling_leases`, `t/verb/group.t::test_check_pre_done_readiness`.
 - [ ] Task 2.5: `group spec`. Tests: `t/verb/group.t::test_spec_suppresses_requests_and_change_log`, `t/verb/group.t::test_spec_json_envelope`, `t/verb/group.t::test_spec_refuses_missing_delimiter`.
 - [ ] Task 2.6: `group list`. Tests: `t/verb/group.t::test_list_current_groups`, `t/verb/group.t::test_list_all_with_release_tags`.
-- [ ] Task 2.7: `group add`, moved out of `Plan::Join`; `join_why_check` / `join_record` / `join_recorded` become `member_desc_check` / `member_record` / `member_recorded` in `lib/AAPP/Plan.pm`. Tests: `t/verb/group.t::test_add_refusals`, `t/verb/group.t::test_add_updates_header_and_order`, `t/verb/group.t::test_add_pre_start_blocked_allowed`, `t/core/event_telemetry.t::test_refine_payload_shape`, `t/verb/group.t::test_strict_add_reports_r_num`, `t/verb/group.t::test_add_positions_keep_header_and_order_in_sync`, `t/verb/group.t::test_add_refuses_missing_or_dashed_text`, `t/verb/group.t::test_add_refuses_a_slug`, `t/verb/group.t::test_add_payload`, `t/core/output_json.t::test_group_nests_members`.
+- [x] Task 2.7: `group add`, moved out of `Plan::Join`; `join_why_check` / `join_record` / `join_recorded` become `member_desc_check` / `member_record` / `member_recorded` in `lib/AAPP/Plan.pm`. Tests: `t/verb/group.t::test_add_refusals`, `t/verb/group.t::test_add_updates_header_and_order`, `t/verb/group.t::test_add_pre_start_blocked_allowed`, `t/core/event_telemetry.t::test_refine_payload_shape`, `t/verb/group.t::test_strict_add_reports_r_num`, `t/verb/group.t::test_add_positions_keep_header_and_order_in_sync`, `t/verb/group.t::test_add_refuses_missing_or_dashed_text`, `t/verb/group.t::test_add_refuses_a_slug`, `t/verb/group.t::test_add_payload`, `t/core/output_json.t::test_group_nests_members`.
 - [ ] Task 2.8: `group order`. Test: `t/verb/group.t::test_order_moves_member`.
 - [ ] Task 2.9: `group remove`, moved out of `Plan::Leave`; `Join.pm` and `Leave.pm` deleted, `join` and `leave` leave `Plan.pm`'s words. Tests: `t/verb/group.t::test_remove_refuses_started_and_removes_membership`, `t/verb/group.t::test_plan_words_lose_join_and_leave`.
-- [ ] Task 2.10: `group draft`, moved out of `Plan::Draft`. Tests: `t/verb/group.t::test_group_draft_writes_refine_checklist`, `t/verb/group.t::test_draft_group_scaffolds_group_plan`, `t/verb/group.t::test_draft_group_carries_its_ledger`, `t/verb/group.t::test_template_delimiter_and_commands`.
+- [x] Task 2.10: `group draft`, moved out of `Plan::Draft`. Tests: `t/verb/group.t::test_group_draft_writes_refine_checklist`, `t/verb/group.t::test_draft_group_scaffolds_group_plan`, `t/verb/group.t::test_draft_group_carries_its_ledger`, `t/verb/group.t::test_template_delimiter_and_commands`.
 - [ ] Task 2.11: `group start`, moved out of `Plan::Start` and `Plan::FreezeStart`; a frozen group's next action in `lib/AAPP/Runner/Status.pm` names `aapp group start <gid>`. Tests: `t/verb/group.t::test_group_start_cuts_feature_branch_from_parent`, `t/verb/group.t::test_group_start_refuses_missing_branch`, `t/verb/group.t::test_group_start_provisions_no_worktree`, `t/verb/group.t::test_groups_do_not_nest`, `t/verb/group.t::test_group_start_refuses_plain_plan`, `t/verb/status.t::test_frozen_group_next_action_names_group_start`, `t/core/integrate.t::test_member_integrates_into_feature_branch`.
 - [ ] Task 2.12: `group done`, moved out of `Plan::Done`, with P-205's `return_requests`. Tests: `t/verb/group.t::test_group_done_refuses_plain_plan`, `t/core/integrate.t::test_target_refused_for_group_and_member`, `t/core/integrate.t::test_group_done_refuses_open_member`, `t/core/integrate.t::test_group_done_gates_merges_and_writes_docs`, `t/core/integrate.t::test_group_done_keeps_version_line`, `t/core/integrate.t::test_group_done_conflict_refuses_unchanged`, `t/core/integrate.t::test_group_done_commits_nothing_before_every_check_passed`, `t/core/integrate.t::test_group_done_refuses_feature_branch_checked_out`, `t/core/integrate.t::test_group_done_releases_buffer_and_writes_utf8`, `t/verb/issue.t::test_group_done_moves_issues_to_parent`.
 
 ### Phase 3: The `plan` commands this plan changes
-- [ ] Task 3.1: `aapp plan draft`, moved to its spec, `args_read` and its result (§2.9); `group` leaves. Tests: `t/verb/group.t::test_draft_has_no_group_token`, `t/verb/plan/draft.t::test_post_draft_payload_has_no_group`.
-- [ ] Task 3.2: `aapp plan restore`, moved (§2.9); `group` leaves, a restored plan comes back bare (`AAPP::Plan::plan_restore`). Tests: `t/verb/plan_restore.t::test_restore_comes_back_bare`, `t/verb/plan_restore.t::test_restore_has_no_group_token`.
+- [x] Task 3.1: `aapp plan draft`, moved to its spec, `args_read` and its result (§2.9); `group` leaves. Tests: `t/verb/group.t::test_draft_has_no_group_token`, `t/verb/plan/draft.t::test_post_draft_payload_has_no_group`.
+- [x] Task 3.2: `aapp plan restore`, moved (§2.9); `group` leaves, a restored plan comes back bare (`AAPP::Plan::plan_restore`). Tests: `t/verb/plan_restore.t::test_restore_comes_back_bare`, `t/verb/plan_restore.t::test_restore_has_no_group_token`.
 - [ ] Task 3.3: The kind switch (§2.7): `AAPP::State::plan_kind`, the switch in `AAPP::Runner::Plan` in front of `start`, `freeze-start` and `done`, the group branches moved out of `Plan::Start`, `Plan::FreezeStart` and `Plan::Done`, `done`'s shared steps one helper. Tests: `t/core/doc_group.t::test_plan_kind`, `t/verb/plan/start.t::test_plan_start_switches_group`, `t/verb/plan/freeze-start.t::test_plan_freeze_start_switches_group`, `t/verb/plan/done.t::test_plan_done_switches_group`, `t/verb/plan/start.t::test_switch_refuses_malformed_and_unknown_id`, `t/verb/plan/done.t::test_switch_refuses_mini_plan_naming_its_command`, `t/verb/plan/done.t::test_short_done_resolves_plan`.
 - [ ] Task 3.3a: The short forms become aliases (§2.7): `%SHORT_FORMS` and `short_form` leave, `lib/aliases.tsv` gains `draft`, `tdd`, `freeze`, `start`, `freeze-start`, `done`, `active`; `plan-status` leaves; the `aapp` entry's two `short_form` calls (the rewrite at `aapp:85`, `known_topic` at `aapp:178`) go through P-156's `canonical_name`, so `aapp draft help` stays a help topic. Tests: `t/verb/group.t::test_short_done_resolves_group`, `t/verb/group.t::test_short_start_resolves_group`, `t/verb/group.t::test_short_forms_run_in_process`, `t/verb/group.t::test_short_freeze_start_resolves_group`, `t/verb/plan.t::test_plan_status_short_form_gone`.
 - [ ] Task 3.4: #220, `aapp plan commit` lets a group plan's `Members & Order` change while frozen or in development (`locked_change` in `lib/AAPP/Runner/Plan/Commit.pm`). Tests: `t/verb/plan/commit.t::test_members_order_commits_while_in_development`, `t/verb/plan/commit.t::test_shared_decisions_still_locked`.
