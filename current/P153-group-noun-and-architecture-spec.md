@@ -251,10 +251,10 @@ Both lose their `group` options, so this plan changes their commands and moves t
 - [x] `t/verb/group.t::test_group_draft_writes_refine_checklist` -> moved from `t/verb/plan/draft.t`: `group draft`
 - [x] `t/verb/group.t::test_draft_group_scaffolds_group_plan` -> moved: `group draft` scaffolds the group plan
 - [x] `t/verb/group.t::test_draft_group_carries_its_ledger` -> moved: the drafted group has its ledger
-- [ ] `t/verb/group.t::test_group_start_cuts_feature_branch_from_parent` -> moved from `t/verb/plan/start.t`: `group start`
-- [ ] `t/verb/group.t::test_group_start_refuses_missing_branch` -> moved: `group start`
-- [ ] `t/verb/group.t::test_group_start_provisions_no_worktree` -> moved: `group start`
-- [ ] `t/verb/group.t::test_groups_do_not_nest` -> moved: `group start`
+- [x] `t/verb/group.t::test_group_start_cuts_feature_branch_from_parent` -> moved from `t/verb/plan/start.t`: `group start`
+- [x] `t/verb/group.t::test_group_start_refuses_missing_branch` -> moved: `group start`
+- [x] `t/verb/group.t::test_group_start_provisions_no_worktree` -> moved: `group start`
+- [x] `t/verb/group.t::test_groups_do_not_nest` -> moved: `group start`
 - [x] `t/verb/group.t::test_add_refusals` -> moved from `t/verb/plan/join.t` (`test_join_refusals`): `group add`
 - [x] `t/verb/group.t::test_add_updates_header_and_order` -> moved (`test_join_updates_group_and_strict_why`): header and §3 updated, the strict record
 - [x] `t/verb/group.t::test_strict_add_reports_r_num` -> moved (`test_strict_join_reports_r_num`)
@@ -282,33 +282,33 @@ Both lose their `group` options, so this plan changes their commands and moves t
 - [x] `t/verb/group.t::test_order_moves_member` -> `group order` moves a member and renumbers
 - [x] `t/verb/group.t::test_noun_events_and_log` -> a `pre-group` veto writes nothing; `post-group` and `log_event('group', <word>)` fire for words without lifecycle events
 - [x] `t/verb/group.t::test_add_payload` -> `post-group` for `add` carries `group`, `plan_id`, `position`, `r_num`, `text`
-- [ ] `t/verb/group.t::test_commit_subjects` -> `group(draft|start|done|add|remove|order):` subjects
+- [x] `t/verb/group.t::test_commit_subjects` -> `group(draft|start|done|add|remove|order):` subjects
 - [x] `t/verb/group.t::test_template_delimiter_and_commands` -> `group draft` writes the delimiter after `## Architecture & Codemap`; the comment names the `aapp group` commands
 - [x] `t/verb/group.t::test_plan_words_lose_join_and_leave` -> `aapp plan join` and `aapp plan leave` are unknown words
 - [x] `t/verb/group.t::test_draft_has_no_group_token` -> `aapp draft <slug> group <gid>` is refused
-- [ ] `t/verb/group.t::test_short_done_resolves_group` -> `aapp done <gid>` runs `group done`: same events and archive as `aapp group done <gid>`
-- [ ] `t/verb/group.t::test_group_done_refuses_plain_plan` -> `aapp group done <pid>` for a plan that is not a group: exit 1, names `aapp plan done <pid>`
-- [ ] `t/verb/group.t::test_short_start_resolves_group` -> `aapp start <gid> [base <branch>]` runs `group start`: same branch, events and commit as `aapp group start`
-- [ ] `t/verb/group.t::test_short_forms_run_in_process` -> `aapp start <gid>` and `aapp done <gid>` start no second `aapp` process: one `start` / `done` event each, no nested dispatch in the log
-- [ ] `t/verb/group.t::test_short_freeze_start_resolves_group` -> `aapp freeze-start <gid>` freezes the group, then runs `group start`
-- [ ] `t/verb/group.t::test_group_start_refuses_plain_plan` -> `aapp group start <pid>` for a plan that is not a group: exit 1, names `aapp plan start <pid>`
-- [ ] `t/verb/plan/freeze-start.t::test_plan_freeze_start_switches_group` -> `aapp plan freeze-start <group>` freezes the group, then delegates to `Group::Start`
+- [x] `t/verb/group.t::test_short_done_resolves_group` -> `aapp done <gid>` runs `group done`: same events and archive as `aapp group done <gid>`
+- [x] `t/verb/group.t::test_group_done_refuses_plain_plan` -> `aapp group done <pid>` for a plan that is not a group: exit 1, names `aapp plan done <pid>`
+- [x] `t/verb/group.t::test_short_start_resolves_group` -> `aapp start <gid> [base <branch>]` runs `group start`: same branch, events and commit as `aapp group start`
+- [x] `t/verb/group.t::test_short_forms_run_in_process` -> `aapp start <gid>` and `aapp done <gid>` start no second `aapp` process: one `start` / `done` event each, no nested dispatch in the log
+- [x] `t/verb/group.t::test_short_freeze_start_resolves_group` -> `aapp freeze-start <gid>` freezes the group, then runs `group start`
+- [x] `t/verb/group.t::test_group_start_refuses_plain_plan` -> `aapp group start <pid>` for a plan that is not a group: exit 1, names `aapp plan start <pid>`
+- [x] `t/verb/plan/freeze-start.t::test_plan_freeze_start_switches_group` -> `aapp plan freeze-start <group>` freezes the group, then delegates to `Group::Start`
 - [x] `t/verb/plan/draft.t::test_post_draft_payload_has_no_group` -> `post-draft` and the `draft` event carry no `group`, `r_num` or `why`
-- [ ] `t/verb/plan/start.t::test_member_start_points_at_group_guide` -> the guide line names `aapp group spec <gid>`
-- [ ] `t/verb/plan/start.t::test_plan_start_switches_group` -> `aapp plan start <group>` delegates to `Group::Start`: same branch, events and commit as `aapp group start`
-- [ ] `t/verb/plan/done.t::test_plan_done_switches_group` -> `aapp plan done <group>` delegates to `Group::Done`: same events and archive as `aapp group done`
-- [ ] `t/verb/plan/start.t::test_switch_refuses_malformed_and_unknown_id` -> a malformed id and an unknown id are refused by the switch, never by a delegate
-- [ ] `t/verb/plan/done.t::test_switch_refuses_mini_plan_naming_its_command` -> `aapp plan done fix-12` is refused naming `aapp issue close 12`
-- [ ] `t/core/doc_group.t::test_plan_kind` -> `plan_kind` gives `group` for a group title, `mini` for a mini plan file name, `plan` otherwise; a direct call on fixture text
+- [x] `t/verb/plan/start.t::test_member_start_points_at_group_guide` -> the guide line names `aapp group spec <gid>`
+- [x] `t/verb/plan/start.t::test_plan_start_switches_group` -> `aapp plan start <group>` delegates to `Group::Start`: same branch, events and commit as `aapp group start`
+- [x] `t/verb/plan/done.t::test_plan_done_switches_group` -> `aapp plan done <group>` delegates to `Group::Done`: same events and archive as `aapp group done`
+- [x] `t/verb/plan/start.t::test_switch_refuses_malformed_and_unknown_id` -> a malformed id and an unknown id are refused by the switch, never by a delegate
+- [x] `t/verb/plan/done.t::test_switch_refuses_mini_plan_naming_its_command` -> `aapp plan done fix-12` is refused naming `aapp issue close 12`
+- [x] `t/core/doc_group.t::test_plan_kind` -> `plan_kind` gives `group` for a group title, `mini` for a mini plan file name, `plan` otherwise; a direct call on fixture text
 - [ ] `t/verb/plan.t::test_plan_status_short_form_gone` -> `aapp plan-status` is an unknown command; `aapp plan status` runs
-- [ ] `t/verb/plan/done.t::test_short_done_resolves_plan` -> `aapp done <pid>` still runs `plan done` for a plan that is not a group
+- [x] `t/verb/plan/done.t::test_short_done_resolves_plan` -> `aapp done <pid>` still runs `plan done` for a plan that is not a group
 - [x] `t/verb/plan_restore.t::test_restore_comes_back_bare` -> from `test_restore_group_membership`: a restored member has no `Group` field
 - [x] `t/verb/plan_restore.t::test_restore_has_no_group_token` -> `restore <id> group <gid>` and `group none` are refused
 - [ ] `t/verb/plan/commit.t::test_members_order_commits_while_in_development` -> #220: §3 of an in-development group commits
 - [ ] `t/verb/plan/commit.t::test_shared_decisions_still_locked` -> #220: §2 of an in-development group is still refused
 - [x] `t/verb/plan/freeze.t::test_group_freeze_refuses_block_order` -> a group with misordered default sections is refused at freeze
-- [ ] `t/verb/status.t::test_status_member_rereads_group_guide` -> the guide names `aapp group spec <gid>`
-- [ ] `t/verb/status.t::test_frozen_group_next_action_names_group_start` -> a frozen group's next action is `aapp group start <gid>`
+- [x] `t/verb/status.t::test_status_member_rereads_group_guide` -> the guide names `aapp group spec <gid>`
+- [x] `t/verb/status.t::test_frozen_group_next_action_names_group_start` -> a frozen group's next action is `aapp group start <gid>`
 - [ ] `t/core/integrate.t::test_member_integrates_into_feature_branch` -> the group's acts use `group start`
 - [ ] `t/core/integrate.t::test_target_refused_for_group_and_member` -> `target` on `group done` and on a member's `done` is refused
 - [ ] `t/core/integrate.t::test_group_done_refuses_open_member` -> `group done`
@@ -339,7 +339,7 @@ Checked unchanged, on those actions: the tests of `t/verb/plan/status.t` (A002);
 
 ### Phase 2: The group noun, one task per word
 Each word is built on P-156 (§2.0): its spec, `args_read`, its result.
-- [ ] Task 2.1: `lib/AAPP/Runner/Group.pm`: the dispatcher, `pre-group` / `post-group` and `log_event('group', …)`; `pre-group` and `post-group` registered in `lib/AAPP/Hook.pm`; `group` in `lib/verbs.tsv`, tier `daily`, and its row in the CLI Reference table of `templates/seeds/AGENTS.md` (P-204 §2's exception; the rest of the seed stays P-220's); the `aapp` entry routes `group`. Tests: `t/verb/group.t::test_noun_events_and_log`, `t/verb/group.t::test_commit_subjects`, `t/core/hooks.t::test_group_noun_events_in_catalog`. Checked unchanged: `t/core/verb_contracts.t::test_daily_verbs_in_agent_reference` (the seed names `aapp group`).
+- [x] Task 2.1: `lib/AAPP/Runner/Group.pm`: the dispatcher, `pre-group` / `post-group` and `log_event('group', …)`; `pre-group` and `post-group` registered in `lib/AAPP/Hook.pm`; `group` in `lib/verbs.tsv`, tier `daily`, and its row in the CLI Reference table of `templates/seeds/AGENTS.md` (P-204 §2's exception; the rest of the seed stays P-220's); the `aapp` entry routes `group`. Tests: `t/verb/group.t::test_noun_events_and_log`, `t/verb/group.t::test_commit_subjects`, `t/core/hooks.t::test_group_noun_events_in_catalog`. Checked unchanged: `t/core/verb_contracts.t::test_daily_verbs_in_agent_reference` (the seed names `aapp group`).
 - [ ] Task 2.2: `group info` (and the bare `group <gid>`). Tests: `t/verb/group.t::test_bare_group_runs_info`, `t/verb/group.t::test_info_board_order_and_tails`, `t/verb/group.t::test_info_status_by_name_not_glyph`, `t/verb/group.t::test_info_finds_done_and_released_members`, `t/verb/group.t::test_info_verbose_shows_descriptions`.
 - [ ] Task 2.3: `group next`. Tests: `t/verb/group.t::test_next_names_first_unstarted`, `t/verb/group.t::test_next_none_left`.
 - [ ] Task 2.4: `group check`. Tests: `t/verb/group.t::test_check_header_order_mismatch`, `t/verb/group.t::test_check_orphans`, `t/verb/group.t::test_check_dangling_leases`, `t/verb/group.t::test_check_pre_done_readiness`.
@@ -355,10 +355,10 @@ Each word is built on P-156 (§2.0): its spec, `args_read`, its result.
 ### Phase 3: The `plan` commands this plan changes
 - [x] Task 3.1: `aapp plan draft`, moved to its spec, `args_read` and its result (§2.9); `group` leaves. Tests: `t/verb/group.t::test_draft_has_no_group_token`, `t/verb/plan/draft.t::test_post_draft_payload_has_no_group`.
 - [x] Task 3.2: `aapp plan restore`, moved (§2.9); `group` leaves, a restored plan comes back bare (`AAPP::Plan::plan_restore`). Tests: `t/verb/plan_restore.t::test_restore_comes_back_bare`, `t/verb/plan_restore.t::test_restore_has_no_group_token`.
-- [ ] Task 3.3: The kind switch (§2.7): `AAPP::State::plan_kind`, the switch in `AAPP::Runner::Plan` in front of `start`, `freeze-start` and `done`, the group branches moved out of `Plan::Start`, `Plan::FreezeStart` and `Plan::Done`, `done`'s shared steps one helper. Tests: `t/core/doc_group.t::test_plan_kind`, `t/verb/plan/start.t::test_plan_start_switches_group`, `t/verb/plan/freeze-start.t::test_plan_freeze_start_switches_group`, `t/verb/plan/done.t::test_plan_done_switches_group`, `t/verb/plan/start.t::test_switch_refuses_malformed_and_unknown_id`, `t/verb/plan/done.t::test_switch_refuses_mini_plan_naming_its_command`, `t/verb/plan/done.t::test_short_done_resolves_plan`.
+- [x] Task 3.3: The kind switch (§2.7): `AAPP::State::plan_kind`, the switch in `AAPP::Runner::Plan` in front of `start`, `freeze-start` and `done`, the group branches moved out of `Plan::Start`, `Plan::FreezeStart` and `Plan::Done`, `done`'s shared steps one helper. Tests: `t/core/doc_group.t::test_plan_kind`, `t/verb/plan/start.t::test_plan_start_switches_group`, `t/verb/plan/freeze-start.t::test_plan_freeze_start_switches_group`, `t/verb/plan/done.t::test_plan_done_switches_group`, `t/verb/plan/start.t::test_switch_refuses_malformed_and_unknown_id`, `t/verb/plan/done.t::test_switch_refuses_mini_plan_naming_its_command`, `t/verb/plan/done.t::test_short_done_resolves_plan`.
 - [ ] Task 3.3a: The short forms become aliases (§2.7): `%SHORT_FORMS` and `short_form` leave, `lib/aliases.tsv` gains `draft`, `tdd`, `freeze`, `start`, `freeze-start`, `done`, `active`; `plan-status` leaves; the `aapp` entry's two `short_form` calls (the rewrite at `aapp:85`, `known_topic` at `aapp:178`) go through P-156's `canonical_name`, so `aapp draft help` stays a help topic. Tests: `t/verb/group.t::test_short_done_resolves_group`, `t/verb/group.t::test_short_start_resolves_group`, `t/verb/group.t::test_short_forms_run_in_process`, `t/verb/group.t::test_short_freeze_start_resolves_group`, `t/verb/plan.t::test_plan_status_short_form_gone`.
 - [ ] Task 3.4: #220, `aapp plan commit` lets a group plan's `Members & Order` change while frozen or in development (`locked_change` in `lib/AAPP/Runner/Plan/Commit.pm`). Tests: `t/verb/plan/commit.t::test_members_order_commits_while_in_development`, `t/verb/plan/commit.t::test_shared_decisions_still_locked`.
-- [ ] Task 3.5: The member guide names `aapp group spec <gid>`. Tests: `t/verb/plan/start.t::test_member_start_points_at_group_guide`, `t/verb/status.t::test_status_member_rereads_group_guide`.
+- [x] Task 3.5: The member guide names `aapp group spec <gid>`. Tests: `t/verb/plan/start.t::test_member_start_points_at_group_guide`, `t/verb/status.t::test_status_member_rereads_group_guide`.
 
 ### Phase 4: Contracts and documentation
 - [ ] Task 4.1: Contract `lib/docs/verbs/group.md` (`NEW FILE`), each form in the help notation; `lib/docs/verbs/plan.md` (`draft`, `restore`, `join`/`leave` lines); `CHEATSHEET.md`.
