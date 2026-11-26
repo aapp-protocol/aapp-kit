@@ -83,6 +83,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Perl 5.26+ foundation modules (`AAPP::Constants`, `AAPP::Paths`, `AAPP::Config`, `AAPP::Logger`, `AAPP::Runner`) with declared return numbers, signal and crash handling, and an optional log file (`aapp.perlLogFile`) (P-127) (`P-127`)
 
 ### Fixed
+- a group fix's mini plan keeps its Group field in its header (#294) (`#294`)
 - allow heading requests from a group checkout and point GroupDocs drift refusals to decision (`#281`)
 - clarify RFC counter-argument and plan-edit gate in rfc-template and aapp-review skill (`#289`)
 - allow refining unstarted members of an in-development group from any checkout and align AGENTS.md locked/permitted regions (`#284`)

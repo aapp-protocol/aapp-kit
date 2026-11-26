@@ -33,7 +33,8 @@ our %FIELDS = (
     ],
     fix => [
         [ 'Plan ID', 'default' ], [ 'Target Issue / Milestone', 'default' ], [ 'Changelog', 'default' ],
-        [ 'Status', 'default' ], [ 'Base', 'when-set' ], [ 'Worktree', 'when-set' ], [ 'Commits', 'default' ],
+        [ 'Status', 'default' ], [ 'Base', 'when-set' ], [ 'Worktree', 'when-set' ], [ 'Group', 'when-set' ],
+        [ 'Commits', 'default' ],
     ],
     amendment => [
         [ 'Plan ID', 'default' ], [ 'Amendment', 'default' ], [ 'Status', 'default' ],
