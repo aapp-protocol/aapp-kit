@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #295 | `High` | `HOOK` | 2026-11-26 | `.agents/hooks/test-gate.sh` | The test gate runs 'aapp review check' on every pre-done payload; an issue fix's landing sends plan_id '#<n>', the review check refuses it, so every issue close is vetoed |  | 🟡 `Incubated` |  |
 | #294 | `High` | `CORE` | 2026-11-26 | `lib/AAPP/Doc/Plan.pm` | Doc::Plan's fix kind lacks a Group head field: a group fix's mini plan Group line moves to the custom section, so the fix is not linked to its group | blocks [P-206](current/P206-group-landing-switch.md) | 🟡 `Incubated` |  |
 | #293 | `Medium` | `CLI` | 2026-11-26 | `lib/AAPP/Runner/Amend.pm` | A requester whose amendment R<n> is committed cannot request the same file again before its done: request is refused as held by R<n>, and withdraw refuses a committed request |  | 🟡 `Incubated` |  |
 | #292 | `High` | `CORE` | 2026-11-25 | `lib/AAPP/Doc.pm` | AAPP::Doc::fenced flips inside/outside on every backtick line: an inner code block in a longer fence ends it, so its lines are read as body (a ## line there cuts a section); a fence must end only on its own closing marker | [P-228](current/P228-fence-items-in-the-document.md) | 🔵 `Planned` |  |
