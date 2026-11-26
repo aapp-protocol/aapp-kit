@@ -26,7 +26,8 @@ our @OPEN_STATES = qw(pending approved committed);
 # Usage     : AAPP::Runner::Group::Check->run($gid)
 # Purpose   : The group's integrity: '* **Members:**' against §3, plans naming the group outside its roster
 #             and members not naming it back, open file requests of archived members, and readiness for
-#             'done' (members not done, sections the files changed). Each finding is a warning.
+#             'done' (members not done, sections the landing branch changed), and a 'feature' group in
+#             development without its feature branch. Each finding is a warning.
 # Returns   : The result: group and findings ({ kind, text }); a refusal on error.
 sub run
 {
@@ -70,8 +71,13 @@ sub run
     foreach my $row ( grep { $_->{status_name} ne 'Done' } @board ) {
         $add->( 'open', "$row->{id} is not done ($row->{status_name})" );
     }
-    my $fb  = $doc->field('Feature Branch') // 'none';
-    my $ref = ( $fb ne 'none' && $fb ne '' ) ? AAPP::State::branch_ref($fb) // 'HEAD' : 'HEAD';
+    my $lb = AAPP::State::group_branch($file);
+    if ( AAPP::State::group_landing($file) eq 'feature' && AAPP::Runner::Group::status_name( $doc->field('Status') ) eq 'In Development' ) {
+        if ( !defined $lb || !defined AAPP::State::branch_ref($lb) ) {
+            $add->( 'branch', 'its feature branch ' . ( defined $lb ? "'$lb' does not exist" : 'is not recorded' ) );
+        }
+    }
+    my $ref = defined $lb ? AAPP::State::branch_ref($lb) // 'HEAD' : 'HEAD';
     my ( $d_rc, $drift ) = AAPP::Plan::group_docs_drift( $file, $ref );
     if ( $d_rc != RETURN_OK ) {
         return AAPP::Runner::refusal($drift);

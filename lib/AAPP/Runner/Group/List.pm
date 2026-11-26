@@ -23,7 +23,8 @@ our %SPEC = (
 # Usage     : AAPP::Runner::Group::List->run(['all'])
 # Purpose   : The group plans in current/; with 'all' also those in done/ and release/*/plans/, a
 #             released one tagged with its release.
-# Returns   : The result: groups ({ id, title, status, location, release, done, total }); a refusal on error.
+# Returns   : The result: groups ({ id, title, status, landing, location, release, done, total }); a
+#             refusal on error.
 sub run
 {
     my ( $class, @args ) = @_;
@@ -49,6 +50,7 @@ sub run
             AAPP::JSON::set_key( \%g, 'id',       $doc->field('Plan ID') // '' );
             AAPP::JSON::set_key( \%g, 'title',    $doc->title_name() // '' );
             AAPP::JSON::set_key( \%g, 'status',   AAPP::Runner::Group::status_name( $doc->field('Status') ) );
+            AAPP::JSON::set_key( \%g, 'landing',  AAPP::State::group_landing($pf) );
             AAPP::JSON::set_key( \%g, 'location', $dir =~ s{/plans\z}{}r );
             AAPP::JSON::set_key( \%g, 'release',  $dir =~ m{^release/([^/]+)/plans\z} ? $1 : '' );
             AAPP::JSON::set_key( \%g, 'done',     scalar( grep { $_->{status_name} eq 'Done' } @board ) );
@@ -58,7 +60,7 @@ sub run
     }
     if ( !$AAPP::Runner::global_json ) {
         foreach my $g (@groups) {
-            printf( "%-6s %-15s %s/%s  %s%s\n", $g->{id}, $g->{status}, $g->{done}, $g->{total}, $g->{title}, $g->{release} ne '' ? " [$g->{release}]" : $g->{location} ne 'current' ? " [$g->{location}]" : '' );
+            printf( "%-6s %-15s %-7s %s/%s  %s%s\n", $g->{id}, $g->{status}, $g->{landing}, $g->{done}, $g->{total}, $g->{title}, $g->{release} ne '' ? " [$g->{release}]" : $g->{location} ne 'current' ? " [$g->{location}]" : '' );
         }
     }
     my %data;

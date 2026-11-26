@@ -504,6 +504,24 @@ sub test_frozen_group_next_action_names_group_start
     return 1;
 }
 
+sub test_status_group_shows_landing_branch
+{
+    my ($self) = @_;
+    $self->fresh_repo('landing-branch');
+    my ( $fid, undef, $parent ) = $self->group_drafted('feature-group');
+    my ($pid) = $self->group_drafted( 'parent-group', 'unfrozen' );
+    $self->eq_or_die( $self->verb_call( 'group', 'landing', $pid, 'parent' )->{exit}, 0, 'the second group lands on its parent' );
+    $self->eq_or_die( $self->verb_call( 'plan', 'freeze', $pid )->{exit}, 0, 'frozen' );
+    foreach my $gid ( $fid, $pid ) {
+        my $s = $self->verb_call( 'group', 'start', $gid, 'base', $parent );
+        $self->eq_or_die( $s->{exit}, 0, "$gid started: $s->{out}$s->{err}" );
+    }
+    my $out = $self->verb_call('status')->{out};
+    $self->match_or_die( $out, qr/\Q$fid\E: \S+  \(⚡ In Development · on feature\/feature-group/, 'the feature group names its feature branch' );
+    $self->match_or_die( $out, qr/\Q$pid\E: \S+  \(⚡ In Development · on \Q$parent\E/, 'the parent group names its parent' );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

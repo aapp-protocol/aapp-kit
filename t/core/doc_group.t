@@ -110,9 +110,42 @@ sub test_head_fields_in_definition_order
 {
     my ($self) = @_;
     my $doc = group_doc( $GROUP =~ s/\* \*\*Feature Branch:\*\* none\n//r );
+    $doc->set_field( 'Landing',        'parent' );
     $doc->set_field( 'Feature Branch', 'feature/fixture-group' );
-    $self->eq_or_die( join( ',', $doc->field_names() ), 'Created,Last Refined,Plan ID,Changelog,Commit Mode,Changelog Mode,Status,Base,Feature Branch,Members,Commits', 'the group fields in the definition order' );
-    $self->match_or_die( $doc->text(), qr/\* \*\*Base:\*\* none\n\* \*\*Feature Branch:\*\* feature\/fixture-group\n\* \*\*Members:\*\* P-41, P-42\n\* \*\*Commits:\*\* none\n<!-- AAPP-PROTOCOL v0\.9\.0 -->\n/, 'rendered in that order, the protocol block last' );
+    $self->eq_or_die( join( ',', $doc->field_names() ), 'Created,Last Refined,Plan ID,Changelog,Commit Mode,Changelog Mode,Status,Base,Feature Branch,Landing,Members,Commits', 'the group fields in the definition order' );
+    $self->match_or_die( $doc->text(), qr/\* \*\*Base:\*\* none\n\* \*\*Feature Branch:\*\* feature\/fixture-group\n\* \*\*Landing:\*\* parent\n\* \*\*Members:\*\* P-41, P-42\n\* \*\*Commits:\*\* none\n<!-- AAPP-PROTOCOL v0\.9\.0 -->\n/, 'rendered in that order, the protocol block last' );
+    return 1;
+}
+
+sub test_landing_field_parses_and_renders
+{
+    my ($self) = @_;
+    my $text = $GROUP =~ s/(\* \*\*Feature Branch:\*\* none\n)/$1* **Landing:** parent\n/r;
+    my $doc  = group_doc($text);
+    $self->eq_or_die( $doc->field('Landing'), 'parent', 'the Landing field reads back' );
+    $self->eq_or_die( join( ',', ( $doc->field_names() )[ 8 .. 10 ] ), 'Feature Branch,Landing,Members', 'a head field after Feature Branch' );
+    $self->eq_or_die( $doc->text(), $text, 'a round trip writes the same bytes' );
+    $doc->set_field( 'Landing', 'feature' );
+    $self->match_or_die( $doc->text(), qr/\* \*\*Feature Branch:\*\* none\n\* \*\*Landing:\*\* feature\n\* \*\*Members:\*\*/, 'a new value renders in place' );
+    return 1;
+}
+
+sub test_landing_field_missing_stays_missing
+{
+    my ($self) = @_;
+    my $doc = group_doc($GROUP);
+    $self->true_or_die( !defined $doc->field('Landing'), 'a group without the field reads none' );
+    $self->eq_or_die( $doc->text(), $GROUP, 'it round-trips unchanged; nothing inserts the field' );
+    return 1;
+}
+
+sub test_landing_unknown_value_refused
+{
+    my ($self) = @_;
+    my $at = sub { $GROUP =~ s/(\* \*\*Feature Branch:\*\* none\n)/$1* **Landing:** $_[0]\n/r };
+    $self->eq_or_die( join( '|', group_doc( $at->('parent') )->order_check() ),  '', 'parent passes' );
+    $self->eq_or_die( join( '|', group_doc( $at->('feature') )->order_check() ), '', 'feature passes' );
+    $self->eq_or_die( join( '|', group_doc( $at->('Parent') )->order_check() ), "line 10: the Landing value 'Parent' is not one of: feature, parent", 'any other value is refused, naming both values' );
     return 1;
 }
 

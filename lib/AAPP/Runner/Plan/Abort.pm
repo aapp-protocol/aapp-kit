@@ -107,7 +107,7 @@ sub gather
                 push @{ $ab->{done} }, $m;
             }
         }
-        my $fb = AAPP::State::plan_field( $pf, 'Feature Branch' ) // '';
+        my $fb = AAPP::State::group_landing($pf) eq 'parent' ? '' : AAPP::State::plan_field( $pf, 'Feature Branch' ) // '';
         $ab->{fb}        = $fb ne '' && _branch_exists($fb) ? $fb : '';
         $ab->{fb_parent} = AAPP::State::plan_base_branch($pf) // '';
     }
@@ -129,7 +129,8 @@ sub gather
         push @out, $ab->{keep} ? "   • feature branch '$ab->{fb}' ($short) is kept (keep-branch)" : "   • feature branch '$ab->{fb}' ($short) is deleted with every commit on it";
         push @out, "   • archived members whose code is on it: $done" if $done ne '';
     } elsif ( $done ne '' ) {
-        push @out, "   • archived members: $done";
+        my $on = AAPP::State::group_landing($pf) eq 'parent' && $ab->{fb_parent} ne '' ? " (their code stays on '$ab->{fb_parent}')" : '';
+        push @out, "   • archived members: $done$on";
     }
     AAPP::Plan::say_line(@out);
     if ( $ab->{confirm} ) {

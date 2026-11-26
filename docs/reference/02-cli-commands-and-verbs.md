@@ -157,15 +157,17 @@ aapp group list [ all ]
 aapp group add <gid> <pid> ( top | last | before <id> | after <id> ) "<text>"
 aapp group order <gid> <pid> ( top | last | before <id> | after <id> )
 aapp group remove <gid> <pid>
+aapp group landing <gid> ( feature | parent )
 aapp group draft <slug>
 aapp group start <gid> [ base <branch> ]
 aapp group done <gid>
 ```
 Group plans and their members ([16. Group Amendments](16-group-amendments.md)); a bare `aapp group` prints its help.
-- `<gid>` (or `info <gid>`): the member pipeline in `## 3. Members & Order` order: each member's status (read by its name), where it is (`current/`, `done/`, a release) and its tail (its worktree, its last commit, the issue blocking it), the progress and the next member; `verbose` adds each description.
-- `next`: the first member not started and not blocked. `check`: `* **Members:**` against §3, plans naming the group outside its roster, open file requests of archived members, members not done and sections the files changed, each a warning. `spec`: the group's specification, everything above `<!-- AAPP-GROUP-SPEC:END -->`, then the ledger's decisions: what a member reads at start and at every resume. `list`: the groups in `current/`; `all` adds `done/` and the releases.
+- `<gid>` (or `info <gid>`): the group's landing and its branch, then the member pipeline in `## 3. Members & Order` order: each member's status (read by its name), where it is (`current/`, `done/`, a release) and its tail (its worktree, its last commit, the issue blocking it), the progress and the next member; `verbose` adds each description.
+- `next`: the first member not started and not blocked. `check`: `* **Members:**` against §3, plans naming the group outside its roster, open file requests of archived members, members not done, sections the files changed and a `feature` group in development without its feature branch, each a warning. `spec`: the group's specification, everything above `<!-- AAPP-GROUP-SPEC:END -->`, then the ledger's decisions: what a member reads at start and at every resume. `list`: the groups in `current/`, each with its landing; `all` adds `done/` and the releases.
 - `add`: an existing plan not started (never a slug) joins at a place in §3, the text its description (one line, no ` — `): a new member is `aapp draft <slug>`, then `aapp group add`. `order` moves a member; `remove` takes a member not started out. Each is one `group(<word>):` commit of the group (and the plan).
-- `draft`: a group plan from the kit's group template, with its Amendments Ledger. `start`: cuts `feature/<slug>` from the development branch (or `base`), no worktree. `done`: every member archived, the requests returned to their plans, the gate on the feature branch, the sections applied, the feature branch fast-forwarded into the parent. `aapp start`, `aapp freeze-start` and `aapp done` on a group run these.
+- `landing`: where the group's members start and land, its `* **Landing:**` field, set only before freeze (🟣 Under Review or 📝 Refining; later it names the way back to Refining), one `group(landing): <gid> <value>` commit. `feature`, the template's default: its own feature branch. `parent`: the group's parent; no feature branch is cut, and each member lands there with its own `done`. A group without the field is `feature`.
+- `draft`: a group plan from the kit's group template, with its Amendments Ledger. `start`: cuts `feature/<slug>` from the development branch (or `base`), no worktree; a `parent` group records its parent only. `done`: every member archived, the requests returned to their plans, the gate on the feature branch, the sections applied, the feature branch fast-forwarded into the parent; a `parent` group commits its sections and changelog entry on a temporary branch cut from the parent and fast-forwards the parent to it, the branch and its worktree removed after. `aapp start`, `aapp freeze-start` and `aapp done` on a group run these.
 - The words without events of their own run between `pre-group` and `post-group` ([09. Event Telemetry](09-event-telemetry.md)).
 
 ### `aapp freeze`

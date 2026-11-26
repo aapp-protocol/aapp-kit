@@ -8,6 +8,10 @@ category: reference
 
 When an active plan blueprint finishes implementation, `aapp done <id> [squash|ff|hook]` verifies worktree invariants, archives the plan into `.plans/done/`, and integrates the plan branch into the parent branch its `Base:` names (e.g. `develop`, a module branch, or a group's feature branch). A group lands with `aapp group done <gid>` (`aapp done <gid>` runs it): its feature branch is fast-forwarded into its parent once every member is archived.
 
+Where a group's members start and land is the group's `* **Landing:**`, set with `aapp group landing <gid> ( feature | parent )` before freeze:
+- `feature` (the template's default; a group without the field too): members start from the group's feature branch and land on it; the group's `done` gates the feature branch and fast-forwards its parent. Right for members that only work together.
+- `parent`: no feature branch is cut; members start from the group's parent and land there one by one, each with its own `done`. The group's `done` commits its `ARCHITECTURE.md` sections and changelog entry on a temporary branch cut from the parent and fast-forwards the parent to it (the same preconditions: a dirty primary checkout is refused); `.agents/CODEMAP.md` sections follow, and the temporary branch and worktree go, after a refusal too. Right for independent plans under one architecture: their code reaches the parent at once, and only the group's docs wait for its `done`.
+
 During parallel multi-plan execution, multiple plan branches branch from the same parent base. Because Plan P-65 (Disjointness Activation Gate) mathematically guarantees that concurrent active plans touch non-overlapping target files, code conflicts between independent plan branches are structurally impossible.
 
 However, as plans land sequentially on the parent branch, subsequent plan branches diverge from the tip of the parent branch. This reference documents the integration strategies, automated clean rebase engine, fail-closed conflict circuit breaker, and documentation governance.
@@ -25,7 +29,7 @@ The integration mode determines how `aapp done` merges code from the plan's bran
 | `ff` | `aapp done <id> ff` | Fast-forwards the parent branch, preserving individual microcommits. Deletes branch and worktree upon success. |
 | `hook` | `aapp done <id> hook` | Delegates merge execution to a registered `on-integrate` hook. |
 
-`aapp done <id> no-integrate` archives only and keeps the branch and worktree; `aapp done <id>` on the archived plan lands it later. A plan in no group whose parent branch is gone lands with `target <branch>` (its branch must contain `<branch>`); a group lands in its parent and a member on its group's feature branch, and `target` is refused for both.
+`aapp done <id> no-integrate` archives only and keeps the branch and worktree; `aapp done <id>` on the archived plan lands it later. A plan in no group whose parent branch is gone lands with `target <branch>` (its branch must contain `<branch>`); a group lands in its parent and a member on its group's landing branch (its feature branch, or its parent under `parent`), and `target` is refused for both.
 
 ### Recorded Commits & Amendments (`squash` vs. `ff`)
 - **`squash`:** rewrites the plan's `* **Commits:**` header field to the single squash commit SHA alone.

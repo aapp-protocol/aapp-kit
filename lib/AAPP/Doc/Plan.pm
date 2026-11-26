@@ -29,7 +29,7 @@ our %FIELDS = (
         [ 'Status', 'default' ], [ 'Aborted', 'when-set', 'Reason' ], [ 'Reason', 'when-set' ],
         [ 'Emergency Hotfixes', 'when-set' ], [ 'Blocked On', 'when-set' ], [ 'Also Closes', 'when-set' ],
         [ 'Base', 'default' ], [ 'Worktree', 'when-set' ], [ 'Feature Branch', 'when-set' ],
-        [ 'Members', 'default' ], [ 'Commits', 'default' ],
+        [ 'Landing', 'default' ], [ 'Members', 'default' ], [ 'Commits', 'default' ],
     ],
     fix => [
         [ 'Plan ID', 'default' ], [ 'Target Issue / Milestone', 'default' ], [ 'Changelog', 'default' ],

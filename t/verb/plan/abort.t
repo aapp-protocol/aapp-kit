@@ -385,6 +385,28 @@ sub test_abort_group_rfcs
     return 1;
 }
 
+sub test_abort_parent_group_drops_no_branch
+{
+    my ($self) = @_;
+    $self->fresh_repo('abort-parent');
+    my ( $gid, $file, $parent ) = $self->group_drafted( 'abort-parent', 'unfrozen' );
+    foreach my $call ( [ 'group', 'landing', $gid, 'parent' ], [ 'plan', 'freeze', $gid ], [ 'group', 'start', $gid, 'base', $parent ] ) {
+        my $r = $self->verb_call( @{$call} );
+        die AAPP::Tests::where() . ": @{$call} exited $r->{exit}\n" . AAPP::Tests::output_text($r) if $r->{exit} != 0;
+    }
+    AAPP::Tests::write_text( 'landed.txt', "a member's landed work\n" );
+    $self->ok_cmd( 'git', 'add', 'landed.txt' );
+    $self->ok_cmd( 'git', 'commit', '-qm', 'feat: a landed member', '--no-verify' );
+    my $refs = sub { return join( "\n", grep { !m{^refs/heads/(?:plans|agents|githooks) } } split( /\n/, $self->ok_cmd( 'git', 'for-each-ref', '--format=%(refname) %(objectname)', 'refs/heads/' )->{out} ) ) };
+    my $before = $refs->();
+    my $r      = $self->verb_call( 'plan', 'abort', $gid, 'confirm' );
+    $self->eq_or_die( $r->{exit}, 0, 'the group is aborted: ' . AAPP::Tests::output_text($r) );
+    $self->eq_or_die( $refs->(), $before, 'no branch deleted or moved' );
+    $self->eq_or_die( $self->ok_cmd( 'git', 'show', "$parent:landed.txt" )->{out}, "a member's landed work\n", "the landed commit stays on the parent" );
+    $self->true_or_die( -f ".plans/aborted/" . ( $file =~ s{.*/}{}r ), 'the group archived to aborted/' );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

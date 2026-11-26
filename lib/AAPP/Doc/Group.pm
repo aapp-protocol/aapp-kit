@@ -8,6 +8,7 @@ use 5.026;
 use parent 'AAPP::Doc::Plan';
 
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::Util ();
 
 # A group plan's default sections in their order: [ number (undef: none), name (the key it is found by),
 # heading, optional ].
@@ -37,6 +38,9 @@ our %CHAPTERS = (
 # The line that ends a group plan's specification, and the positions a member is placed at.
 our $SPEC_END  = '<!-- AAPP-GROUP-SPEC:END -->';
 our @POSITIONS = ( 'top', 'last', 'before', 'after' );
+
+# The values of a group's '* **Landing:**' field: where its members start and land.
+our @LANDINGS = ( 'feature', 'parent' );
 
 # The group kind over AAPP::Doc::Plan, whose head block, sections by name and line kinds it shares;
 # it adds the group's own sections, its members and its specification. Read with
@@ -332,13 +336,21 @@ sub spec_data
 # Usage     : my @problems = $doc->order_check()
 # Purpose   : The block order check of a group plan: its default sections once each, in their order, the
 #             required ones present; a numbered level-2 heading carries its default section's name; the
-#             group's own sections carry no number. Headings inside code fences are text.
+#             group's own sections carry no number; a Landing field holds a value of @LANDINGS. Headings
+#             inside code fences are text.
 # Returns   : The problems, each "line <n>: <what>"; none for a standard group plan.
 sub order_check
 {
     my ($self) = @_;
     return () if ( $self->{kind} // '' ) ne 'group';
     my @problems;
+    my $landing = $self->field('Landing');
+    my ( $ok, $why ) = defined $landing ? AAPP::Util::allow_list( $landing, \@LANDINGS ) : (RETURN_OK);
+    if ( $ok != RETURN_OK ) {
+        my @lines = $self->lines();
+        my ($at) = grep { index( $lines[$_], '* **Landing:**' ) == 0 } 0 .. $#lines;
+        push @problems, 'line ' . ( $at + 1 ) . ": the Landing value $why";
+    }
     my $note = sub { my ( $order, $what ) = @_; push @problems, 'line ' . $self->line_number( $order, 0 ) . ": $what" };
     my %rank = map { $SECTIONS[$_][1] => $_ } 0 .. $#SECTIONS;
     my %num  = map { defined $_->[0] ? ( $_->[1] => $_->[0] ) : () } @SECTIONS;

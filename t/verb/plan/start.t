@@ -492,6 +492,61 @@ sub test_switch_refuses_malformed_and_unknown_id
     return 1;
 }
 
+# Usage     : my ($gid, $member_file, $parent) = parent_member($self, $start_group)
+# Purpose   : In a fresh repository with plan worktrees on: a group under '* **Landing:** parent', frozen
+#             (and started on the current branch when $start_group), and a frozen member P-90 of it.
+# Returns   : The group's id, the member's file and the parent branch.
+sub parent_member
+{
+    my ( $self, $start_group ) = @_;
+    $self->fresh_repo( $start_group ? 'parent-member' : 'parent-unstarted' );
+    $self->ok_cmd( 'git', 'config', 'aapp.planWorktrees', 'on' );
+    my ( $gid, undef, $parent ) = $self->group_drafted( 'landing-parent', 'unfrozen' );
+    foreach my $call ( [ 'group', 'landing', $gid, 'parent' ], [ 'plan', 'freeze', $gid ], $start_group ? [ 'group', 'start', $gid, 'base', $parent ] : () ) {
+        my $r = $self->verb_call( @{$call} );
+        die AAPP::Tests::where() . ": @{$call} exited $r->{exit}\n" . AAPP::Tests::output_text($r) if $r->{exit} != 0;
+    }
+    my $file = '.plans/current/P90-member.md';
+    AAPP::Tests::plan_write(
+        $file,
+        AAPP::Tests::plan_fixture(
+            'Plan P-90: Member',
+            [ 'Target Issue / Milestone' => 'none', 'Plan ID' => 'P-90', Status => '🔷 Frozen', Base => 'none', Group => $gid ],
+            [ '<!-- AAPP-PROTOCOL:START v0.9.0 -->', '<!-- AAPP-PROTOCOL:END -->' ],
+            [ 'Technical Blueprint', 'Member text.' ],
+            [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { path => 'src/member.py', why => 'the member' } ) ]
+        )
+    );
+    $self->ok_cmd( 'git', '-C', '.plans', 'add', '-A' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'fixture: a member of a parent group' );
+    return ( $gid, $file, $parent );
+}
+
+sub test_parent_member_start_branches_from_parent
+{
+    my ($self) = @_;
+    my ( $gid, $file, $parent ) = parent_member( $self, 1 );
+    my $sha = $self->ok_cmd( 'git', 'rev-parse', '--short', $parent )->{out} =~ s/\s+\z//r;
+    my $r   = $self->verb_call( 'plan', 'start', 'P-90' );
+    $self->eq_or_die( $r->{exit}, 0, 'the member starts: ' . AAPP::Tests::output_text($r) );
+    $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.workspace/P90', 'rev-parse', '--short', 'HEAD' )->{out} =~ s/\s+\z//r, $sha, "its worktree cut at the parent's tip" );
+    $self->eq_or_die( AAPP::Tests::plan_value( $file, 'Base' ), "`$sha` ($parent)", 'its Base records the parent' );
+    return 1;
+}
+
+sub test_parent_member_start_refuses_unstarted_group
+{
+    my ($self) = @_;
+    my ( $gid, $file ) = parent_member( $self, 0 );
+    my $before = AAPP::Tests::read_text($file);
+    my $r      = $self->verb_call( 'plan', 'start', 'P-90' );
+    $self->true_or_die( $r->{exit} != 0, 'refused' );
+    $self->match_or_die( AAPP::Tests::output_text($r), qr/\Q$gid\E/, 'naming the group' );
+    $self->eq_or_die( AAPP::Tests::read_text($file), $before, 'the member unchanged' );
+    $self->true_or_die( !-d '.workspace/P90', 'no worktree' );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

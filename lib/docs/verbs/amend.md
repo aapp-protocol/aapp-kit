@@ -3,7 +3,7 @@
 ## Ingress
 - `<pid>` (every action): the plan you work on (`P-205`, `205`, slug or file name). Its ledger is found from it (`AAPP::State::ledger_file`): a group plan's own `## 📋 Amendments Ledger`; a member's, its group's; any other plan's, its own `### Amendments`. A member id and its group id name the same ledger. A `deviation` always goes to the plan's own `### Amendments` (P-205)
 - `<n>`: a request number, `73`, `R73` or `r73`; `approve` takes several, ranges (`73..75`) and `all` (every pending one); read by `AAPP::Doc::Plan::ledger_number`
-- `request <pid> file <path> [ land-now ] "<reason>"`: the plan asks for a file outside its Target Files; `land-now` asks for it to land at once on the ledger plan's branch
+- `request <pid> file <path> [ land-now ] "<reason>"`: the plan asks for a file outside its Target Files; `land-now` asks for it to land at once on the ledger plan's branch (a group's landing branch: its feature branch, or its parent under `* **Landing:** parent`, P-206)
 - `request <pid> heading "<heading>" "<reason>"`: a member (or the group itself) asks to correct a section of its group plan; the only request against a group plan
 - `approve <pid> <n> [ <n> ]... [ land-now ]`: approves pending requests of the ledger; a person's or a managing agent's step
 - `refuse <pid> <n> "<reason>"`: refuses a pending request
@@ -75,5 +75,6 @@ Run: `aapp test verb amend`
 - `t/verb/amend.t::test_approve_by_member_or_group_id` -> approve through a member id and through the group id act on the same ledger
 - `t/verb/amend.t::test_status_any_plan_any_status` -> `status` answers for a plan in any status
 - `t/verb/amend.t::test_number_forms` -> `73`, `R73` and `r73` act on the same request
-- `t/verb/amend.t::test_land_now_branch_from_ledger_plan` -> `land-now` on a group ledger lands on its feature branch; on a lone plan, on its Base's parent
+- `t/verb/amend.t::test_land_now_branch_from_ledger_plan` -> `land-now` on a group ledger lands on its feature branch
+- `t/verb/amend.t::test_land_now_parent_group_lands_on_parent` -> `land-now` on a `parent` group's ledger lands on the group's parent (P-206); on a lone plan, on its Base's parent
 - `t/verb/amend.t::test_subjects_and_event` -> subjects `amend(<action>): <ledger-id> …`; `post-amend` and the log event carry `plan_id`, `ledger`, `r_num`, `by`, `reason`, `file`, and no `scope`, `subaction`, `target_id`, `owner` or `why`

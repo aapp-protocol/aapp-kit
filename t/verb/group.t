@@ -18,7 +18,7 @@ my $GROUP = '.plans/current/P10-pipeline.md';
 
 # The tests that read an action's snapshot (t/actions/E1.pm).
 our %NEEDS = (
-    ( map { ( $_ => ['A015'] ) } qw(test_group_draft_writes_refine_checklist test_draft_group_scaffolds_group_plan test_draft_group_carries_its_ledger) ),
+    ( map { ( $_ => ['A015'] ) } qw(test_group_draft_writes_refine_checklist test_draft_group_scaffolds_group_plan test_draft_writes_landing_feature test_draft_group_carries_its_ledger) ),
     ( map { ( $_ => ['A070'] ) } qw(test_group_start_cuts_feature_branch_from_parent test_group_start_refuses_missing_branch test_group_start_provisions_no_worktree) ),
     test_groups_do_not_nest => ['A072'],
 );
@@ -71,7 +71,8 @@ sub fixture
 # Purpose   : Group P-10 with five members in §3 order: P-2 done (done/), P-3 in development in its
 #             worktree, P-4 blocked on #7, P-5 under review, P-6 released (release/v1.0.0/plans/); the
 #             Status of a member may be given in its place. %opt: members (the Members field), arch (the
-#             Architecture & Codemap lines), requests (more request lines), no_delimiter.
+#             Architecture & Codemap lines), requests (more request lines), no_delimiter, landing (the
+#             Landing field; 'parent' records Feature Branch none).
 # Returns   : 1
 sub seed_group
 {
@@ -96,7 +97,11 @@ sub seed_group
         $GROUP,
         AAPP::Tests::plan_fixture(
             'Group Plan P-10: Pipeline',
-            [ 'Plan ID' => 'P-10', Status => '⚡ In Development', Base => '`aaaa1111` (main)', 'Feature Branch' => 'feature/pipeline', Members => $opt->{members} // 'P-2, P-3, P-4, P-5, P-6' ],
+            [   'Plan ID' => 'P-10', Status => '⚡ In Development', Base => '`aaaa1111` (main)',
+                'Feature Branch' => ( ( $opt->{landing} // '' ) eq 'parent' ? 'none' : 'feature/pipeline' ),
+                ( defined $opt->{landing} ? ( Landing => $opt->{landing} ) : () ),
+                Members => $opt->{members} // 'P-2, P-3, P-4, P-5, P-6'
+            ],
             [ '## 1. Goal',                 'The goal.' ],
             [ '## 2. Shared Decisions',     'A decision.' ],
             [ '## 3. Members & Order',      @lines ],
@@ -269,6 +274,44 @@ sub test_check_pre_done_readiness
     return 1;
 }
 
+sub test_info_shows_landing_branch
+{
+    my ($self) = @_;
+    seed_group($self);
+    $self->match_or_die( group( $self, 'P-10' )->{out}, qr/^   Landing: feature, on feature\/pipeline$/m, 'a feature group names its feature branch' );
+    seed_group( $self, {}, { landing => 'parent' } );
+    my $r = group( $self, 'P-10' );
+    $self->match_or_die( $r->{out}, qr/^   Landing: parent, on main$/m, 'a parent group names its parent', $r->{out} );
+    my ( undef, $doc ) = AAPP::JSON::decode( group( $self, 'P-10', 'json' )->{out} );
+    $self->eq_or_die( join( ',', map { $doc->{$_} // '<undef>' } qw(landing landing_branch feature_branch) ), 'parent,main,none', 'the JSON names the landing and its branch' );
+    return 1;
+}
+
+sub test_check_parent_group_has_no_branch_finding
+{
+    my ($self) = @_;
+    seed_group($self);
+    my %f = findings($self);
+    $self->match_or_die( $f{branch} // '', qr/feature branch 'feature\/pipeline' does not exist/, 'a feature group without its feature branch is reported' );
+    seed_group( $self, {}, { landing => 'parent' } );
+    %f = findings($self);
+    $self->true_or_die( !defined $f{branch}, 'a parent group has no missing feature branch finding', join( ' | ', %f ) );
+    return 1;
+}
+
+sub test_list_shows_landing
+{
+    my ($self) = @_;
+    seed_group( $self, {}, { landing => 'parent' } );
+    archived_group( $self, 'done', 'P-20', 'Old Group' );
+    my $r = group( $self, 'list', 'all' );
+    $self->match_or_die( $r->{out}, qr/^P-10\s+In Development\s+parent\s+2\/5\s+Pipeline$/m, 'a parent group shows parent', $r->{out} );
+    $self->match_or_die( $r->{out}, qr/^P-20\s+Done\s+feature\s+0\/0\s+Old Group \[done\]$/m, 'a group without the field shows feature' );
+    my ( undef, $doc ) = AAPP::JSON::decode( group( $self, 'list', 'json' )->{out} );
+    $self->eq_or_die( join( ',', map { "$_->{id}=$_->{landing}" } @{ $doc->{groups} } ), 'P-10=parent', 'each group carries its landing' );
+    return 1;
+}
+
 sub test_spec_suppresses_requests_and_change_log
 {
     my ($self) = @_;
@@ -324,7 +367,7 @@ sub test_list_current_groups
     archived_group( $self, 'done', 'P-20', 'Old Group' );
     my $r = group( $self, 'list' );
     $self->eq_or_die( $r->{exit}, 0, 'list runs', $r->{all} );
-    $self->match_or_die( $r->{out}, qr/^P-10\s+In Development\s+2\/5\s+Pipeline$/m, 'the group in current/ with its progress' );
+    $self->match_or_die( $r->{out}, qr/^P-10\s+In Development\s+feature\s+2\/5\s+Pipeline$/m, 'the group in current/ with its progress' );
     $self->true_or_die( index( $r->{out}, 'P-20' ) < 0, 'no archived group', $r->{out} );
     return 1;
 }
@@ -336,8 +379,8 @@ sub test_list_all_with_release_tags
     archived_group( $self, 'done',                 'P-20', 'Old Group' );
     archived_group( $self, 'release/v1.0.0/plans', 'P-21', 'Shipped Group' );
     my $r = group( $self, 'list', 'all' );
-    $self->match_or_die( $r->{out}, qr/^P-20\s+Done\s+0\/0\s+Old Group \[done\]$/m,              'done/ added' );
-    $self->match_or_die( $r->{out}, qr/^P-21\s+Done\s+0\/0\s+Shipped Group \[v1\.0\.0\]$/m,     'a released group tagged with its release' );
+    $self->match_or_die( $r->{out}, qr/^P-20\s+Done\s+feature\s+0\/0\s+Old Group \[done\]$/m,          'done/ added' );
+    $self->match_or_die( $r->{out}, qr/^P-21\s+Done\s+feature\s+0\/0\s+Shipped Group \[v1\.0\.0\]$/m, 'a released group tagged with its release' );
     return 1;
 }
 
@@ -613,6 +656,136 @@ sub test_noun_events_and_log
     return 1;
 }
 
+# Usage     : seed_landing($self)
+# Purpose   : seed_membership's plans, and groups P-12 (🟣, Landing feature), P-13 (🔷, Landing feature)
+#             and P-14 (📝, no Landing field), each with Feature Branch none, committed.
+# Returns   : 1
+sub seed_landing
+{
+    my ($self) = @_;
+    seed_membership($self);
+    foreach my $g ( [ 12, 'review', '🟣 Under Review', 'feature' ], [ 13, 'frozen', '🔷 Frozen', 'feature' ], [ 14, 'refining', '📝 Refining', undef ] ) {
+        my ( $n, $slug, $status, $landing ) = @{$g};
+        AAPP::Tests::plan_write(
+            ".plans/current/P$n-$slug.md",
+            AAPP::Tests::plan_fixture(
+                "Group Plan P-$n: " . ucfirst($slug),
+                [ 'Plan ID' => "P-$n", Status => $status, Base => 'none', 'Feature Branch' => 'none', ( defined $landing ? ( Landing => $landing ) : () ), Members => 'none' ],
+                [ '## 1. Goal',              'Goal.' ],
+                [ '## 3. Members & Order',   'Members in order.' ],
+                [ '## 📋 Amendments Ledger', '### Scope Requests', '', '### Decisions' ]
+            )
+        );
+    }
+    $self->ok_cmd( 'git', '-C', '.plans', 'add', '-A' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'plan(draft): seed landing fixture' );
+    return 1;
+}
+
+sub test_landing_sets_parent_and_commits
+{
+    my ($self) = @_;
+    seed_landing($self);
+    my $r = group( $self, 'landing', 'P-12', 'parent' );
+    $self->eq_or_die( $r->{exit}, 0, 'set', $r->{all} );
+    $self->eq_or_die( AAPP::Tests::text_value( AAPP::Tests::read_text('.plans/current/P12-review.md'), 'Landing' ), 'parent', 'the field holds parent' );
+    $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'log', '-1', '--format=%s' )->{out}, "group(landing): P-12 parent\n", 'its commit' );
+    $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'show', '--name-only', '--format=', 'HEAD' )->{out}, "current/P12-review.md\n", 'the commit holds the group plan alone' );
+    return 1;
+}
+
+sub test_landing_allowed_while_refining
+{
+    my ($self) = @_;
+    seed_landing($self);
+    my $r = group( $self, 'landing', 'P-14', 'parent' );
+    $self->eq_or_die( $r->{exit}, 0, 'a group 📝 Refining is accepted', $r->{all} );
+    return 1;
+}
+
+sub test_landing_refused_from_frozen
+{
+    my ($self) = @_;
+    seed_landing($self);
+    foreach my $g ( [ 'P-13', 'P13-frozen.md' ], [ 'P-10', 'P10-group.md' ] ) {
+        my $before = AAPP::Tests::read_text(".plans/current/$g->[1]");
+        my $r      = group( $self, 'landing', $g->[0], 'parent' );
+        $self->eq_or_die( $r->{exit}, 1, "$g->[0] refused", $r->{all} );
+        $self->match_or_die( $r->{all}, qr/Refining/, 'the message names going back to Refining' );
+        $self->eq_or_die( AAPP::Tests::read_text(".plans/current/$g->[1]"), $before, 'the plan unchanged' );
+    }
+    return 1;
+}
+
+sub test_landing_refuses_non_group
+{
+    my ($self) = @_;
+    seed_landing($self);
+    my $before = plans_head($self);
+    foreach my $pid ( 'P-1', 'P-3' ) {
+        my $r = group( $self, 'landing', $pid, 'parent' );
+        $self->eq_or_die( $r->{exit}, 1, "$pid is no group plan", $r->{all} );
+    }
+    $self->eq_or_die( plans_head($self), $before, 'nothing changes' );
+    $self->true_or_die( AAPP::Tests::read_text('.plans/current/P1-solo.md') !~ /Landing/, 'no field written' );
+    return 1;
+}
+
+sub test_landing_refuses_unknown_value
+{
+    my ($self) = @_;
+    seed_landing($self);
+    my $before = plans_head($self);
+    foreach my $args ( [ 'P-12', 'sideways' ], ['P-12'], [ 'P-12', 'feature', 'parent' ] ) {
+        my $r = group( $self, 'landing', @{$args} );
+        $self->eq_or_die( $r->{exit}, 1, "landing @{$args} refused", $r->{all} );
+        $self->match_or_die( $r->{all}, qr/feature.*parent/s, 'both values named' );
+    }
+    $self->eq_or_die( plans_head($self), $before, 'nothing changes' );
+    return 1;
+}
+
+sub test_landing_inserts_missing_field
+{
+    my ($self) = @_;
+    seed_landing($self);
+    $self->eq_or_die( group( $self, 'landing', 'P-14', 'parent' )->{exit}, 0, 'set' );
+    $self->match_or_die( AAPP::Tests::read_text('.plans/current/P14-refining.md'), qr/^\* \*\*Feature Branch:\*\* none\n\* \*\*Landing:\*\* parent\n\* \*\*Members:\*\* none\n/m, 'the field inserted after Feature Branch' );
+    return 1;
+}
+
+sub test_landing_same_value_no_commit
+{
+    my ($self) = @_;
+    seed_landing($self);
+    my $before = plans_head($self);
+    my $r      = group( $self, 'landing', 'P-12', 'feature' );
+    $self->eq_or_die( $r->{exit}, 0, 'the value already set is exit 0', $r->{all} );
+    $self->match_or_die( $r->{all}, qr/already/, 'a notice says so' );
+    $self->eq_or_die( plans_head($self), $before, 'no commit' );
+    return 1;
+}
+
+sub test_landing_fires_noun_events
+{
+    my ($self) = @_;
+    seed_landing($self);
+    $self->enable_log( Cwd::getcwd() );
+    register( $self, 'pre-group', 'gate', 1 );
+    my $before = plans_head($self);
+    $self->eq_or_die( group( $self, 'landing', 'P-12', 'parent' )->{exit}, 1, 'a pre-group veto refuses' );
+    $self->eq_or_die( plans_head($self), $before, 'and writes nothing' );
+    $self->true_or_die( AAPP::Tests::read_text('.plans/current/P12-review.md') =~ /\* \*\*Landing:\*\* feature\n/, 'the field unchanged' );
+    AAPP::Tests::write_text( '.agents/skills/aapp-hooks/registry.tsv', '' );
+    my $post = register( $self, 'post-group', 'notify' );
+    my $call = group( $self, 'landing', 'P-12', 'parent' );
+    $self->eq_or_die( $call->{exit}, 0, 'set', $call->{all} );
+    my $payload = AAPP::Tests::read_text($post);
+    $self->true_or_die( AAPP::Tests::json_holds( $payload, '"event": "landing"' ) && AAPP::Tests::json_holds( $payload, '"group": "P-12"' ) && AAPP::Tests::json_holds( $payload, '"landing": "parent"' ), 'post-group carries landing, the group and the value', $payload );
+    $self->event_or_die( $call, 'group', 'landing' );
+    return 1;
+}
+
 sub test_group_draft_writes_refine_checklist
 {
     my ($self) = @_;
@@ -635,6 +808,14 @@ sub test_draft_group_scaffolds_group_plan
     $self->eq_or_die( join( "\n", grep {/P-XX|\[YYYY-MM-DD\]|\[Group Name\]/} split( /\n/, $f->{text} ) ), '', 'no placeholder' );
     $self->eq_or_die( ( $f->{next} =~ /([0-9]+)/ )[0], $n + 1, 'one Plan ID taken' );
     $self->eq_or_die( $f->{porcelain}, '', 'committed' );
+    return 1;
+}
+
+sub test_draft_writes_landing_feature
+{
+    my ($self) = @_;
+    my $f = facts( $self, 'A015' );
+    $self->match_or_die( $f->{text}, qr/^\* \*\*Feature Branch:\*\* none\n\* \*\*Landing:\*\* feature\n\* \*\*Members:\*\* none\n/m, 'the draft writes Landing feature after Feature Branch' );
     return 1;
 }
 
@@ -701,6 +882,89 @@ sub branch_here { my ($self) = @_; require AAPP::Paths; return AAPP::Paths::bran
 # Purpose   : The plans worktree's commit subjects, newest first.
 # Returns   : The subjects.
 sub subjects { my ($self) = @_; return split( /\n/, $self->ok_cmd( 'git', '-C', '.plans', 'log', '--format=%s' )->{out} ); }
+
+# Usage     : my ($gid, $file) = parent_frozen($self, 'pg')
+# Purpose   : A group drafted, set to '* **Landing:** parent' and frozen.
+# Returns   : The group's id and its file.
+sub parent_frozen
+{
+    my ( $self, $slug ) = @_;
+    my ( $gid, $file ) = $self->group_drafted( $slug, 'unfrozen' );
+    my $l = group( $self, 'landing', $gid, 'parent' );
+    die AAPP::Tests::where() . ": landing $gid exited $l->{exit}\n$l->{all}" if $l->{exit} != 0;
+    my $f = $self->verb_call( 'plan', 'freeze', $gid );
+    die AAPP::Tests::where() . ": freeze $gid exited $f->{exit}\n" . AAPP::Tests::output_text($f) if $f->{exit} != 0;
+    return ( $gid, $file );
+}
+
+sub test_group_without_landing_starts_as_feature
+{
+    my ($self) = @_;
+    my ( $gid, $file ) = $self->group_drafted( 'no-landing', 'unfrozen' );
+    AAPP::Tests::plan_hand_edit( $file, AAPP::Tests::read_text($file) =~ s/^\* \*\*Landing:\*\* feature\n//mr );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'fixture: a group without Landing' );
+    $self->eq_or_die( $self->verb_call( 'plan', 'freeze', $gid )->{exit}, 0, 'frozen' );
+    my $r = group( $self, 'start', $gid, 'base', branch_here($self) );
+    $self->eq_or_die( $r->{exit}, 0, 'started', $r->{all} );
+    $self->eq_or_die( $self->run_cmd( 'git', 'rev-parse', '--verify', '-q', 'feature/no-landing' )->{exit}, 0, 'feature/<slug> is cut' );
+    return 1;
+}
+
+sub test_parent_group_start_cuts_no_branch
+{
+    my ($self) = @_;
+    my ( $gid, $file ) = parent_frozen( $self, 'parent-start' );
+    my $parent = branch_here($self);
+    my $sha    = $self->ok_cmd( 'git', 'rev-parse', '--short', $parent )->{out} =~ s/\s+\z//r;
+    my $paths  = sub { return join( "\n", grep {/^worktree /} split( /\n/, $self->ok_cmd( 'git', 'worktree', 'list', '--porcelain' )->{out} ) ) };
+    my $wts    = $paths->();
+    my $r      = group( $self, 'start', $gid, 'base', $parent );
+    $self->eq_or_die( $r->{exit}, 0, 'started', $r->{all} );
+    $self->eq_or_die( AAPP::Tests::plan_value( $file, 'Base' ), "`$sha` ($parent)", 'Base records the parent' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $file, 'Feature Branch' ), 'none', 'Feature Branch none' );
+    $self->true_or_die( $self->run_cmd( 'git', 'rev-parse', '--verify', '-q', 'feature/parent-start' )->{exit} != 0, 'no feature branch cut' );
+    $self->eq_or_die( $paths->(), $wts, 'no worktree' );
+    $self->eq_or_die( ( subjects($self) )[0], "group(start): $gid on $parent", 'its commit names the parent' );
+    return 1;
+}
+
+sub test_parent_group_start_refuses_missing_parent
+{
+    my ($self) = @_;
+    my ( $gid, $file ) = parent_frozen( $self, 'parent-missing' );
+    my $before = AAPP::Tests::read_text($file);
+    my $r      = group( $self, 'start', $gid, 'base', 'no-such-branch' );
+    $self->eq_or_die( $r->{exit}, 1, 'refused', $r->{all} );
+    $self->match_or_die( $r->{all}, qr/no-such-branch/, 'naming the branch' );
+    $self->eq_or_die( AAPP::Tests::read_text($file), $before, 'the group unchanged' );
+    return 1;
+}
+
+sub test_group_starts_beside_parent_group
+{
+    my ($self) = @_;
+    my $parent = branch_here($self);
+    my ($pg) = parent_frozen( $self, 'beside-parent' );
+    $self->eq_or_die( group( $self, 'start', $pg, 'base', $parent )->{exit}, 0, 'the parent group started' );
+    my ($fg) = frozen_group( $self, 'beside-feature' );
+    my $r = group( $self, 'start', $fg, 'base', $parent );
+    $self->eq_or_die( $r->{exit}, 0, 'another group starts from the same branch', $r->{all} );
+    $self->eq_or_die( $self->run_cmd( 'git', 'rev-parse', '--verify', '-q', 'feature/beside-feature' )->{exit}, 0, 'its feature branch cut' );
+    return 1;
+}
+
+sub test_short_start_parent_group
+{
+    my ($self) = @_;
+    my ( $gid, $file ) = parent_frozen( $self, 'short-parent' );
+    my $parent = branch_here($self);
+    my $r      = $self->verb_call( 'start', $gid, 'base', $parent );
+    $self->eq_or_die( $r->{exit}, 0, 'aapp start <gid> runs', AAPP::Tests::output_text($r) );
+    $self->eq_or_die( AAPP::Tests::plan_value( $file, 'Feature Branch' ), 'none', 'no feature branch recorded' );
+    $self->true_or_die( $self->run_cmd( 'git', 'rev-parse', '--verify', '-q', 'feature/short-parent' )->{exit} != 0, 'no branch cut' );
+    $self->eq_or_die( ( subjects($self) )[0], "group(start): $gid on $parent", "group start's commit" );
+    return 1;
+}
 
 sub test_group_start_refuses_plain_plan
 {

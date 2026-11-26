@@ -495,6 +495,22 @@ sub test_land_now_branch_from_ledger_plan
     return 1;
 }
 
+sub test_land_now_parent_group_lands_on_parent
+{
+    my ($self) = @_;
+    seed_solo_and_group($self);
+    my $tip = sub { my ($ref) = @_; return $self->ok_cmd( 'git', 'rev-parse', $ref )->{out} =~ s/\s+\z//r; };
+    $self->ok_cmd( 'git', 'branch', 'main', 'HEAD' ) if $self->run_cmd( 'git', 'rev-parse', '--verify', '-q', 'refs/heads/main' )->{exit} != 0;
+    my $short = $self->ok_cmd( 'git', 'rev-parse', '--short', 'main' )->{out} =~ s/\s+\z//r;
+    AAPP::Tests::plan_change( $GROUP, sub { $_[0]->set_field( 'Base', "`$short` (main)" ); $_[0]->set_field( 'Feature Branch', 'none' ); $_[0]->set_field( 'Landing', 'parent' ); return 1; } );
+    $self->git_or_die( 'stage group',  AAPP::Git::Index::stage( ['current/P10-group.md'], { dir => '.plans' } ) );
+    $self->git_or_die( 'commit group', AAPP::Git::Index::commit( 'plan(refine): P-10 lands on its parent', { dir => '.plans', hooks => 0 } ) );
+    ok_call( $self, amend_in( $self, '.workspace/P2', 'request', 'P-2', 'file', 'src/land.py', 'land-now', 'land it' ), 'group R1' );
+    ok_call( $self, amend_in( $self, '.', 'approve', 'P-2', '1', 'land-now' ), 'approve R1 land-now' );
+    $self->eq_or_die( $tip->('amend/P10-R1'), $tip->('main'), "a parent group's request lands on its parent" );
+    return 1;
+}
+
 sub test_subjects_and_event
 {
     my ($self) = @_;

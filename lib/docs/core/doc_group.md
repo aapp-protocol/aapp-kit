@@ -22,13 +22,17 @@ are `AAPP::Doc::Plan`'s (P-227 moves them to their own modules); this kind adds 
   `architecture_and_codemap`, `decisions`. Both refuse a plan without the delimiter.
 - **Block order check:** `order_check` (group kind only): default sections once each, in order, the
   required ones present; a numbered heading carries its default section's number; the group's own
-  sections carry none; headings inside code fences are text. Each problem is `line <n>: <what>`.
+  sections carry none; headings inside code fences are text; a `* **Landing:**` field holds a value of
+  `@LANDINGS` (`feature`, `parent`, matched exactly). Each problem is `line <n>: <what>`.
 
 ## Tests
 Run: `aapp test doc_group`
 
 - `t/core/doc_group.t::test_kind_from_title` -> a title starting `Group Plan P-` selects the group kind; `Plan P-` does not
-- `t/core/doc_group.t::test_head_fields_in_definition_order` -> `Members` and `Feature Branch` read and render in the definition order, the protocol block last
+- `t/core/doc_group.t::test_head_fields_in_definition_order` -> `Feature Branch`, `Landing` and `Members` read and render in the definition order, the protocol block last
+- `t/core/doc_group.t::test_landing_field_parses_and_renders` -> `* **Landing:** parent` reads back as a head field after `Feature Branch`; a round trip writes the same bytes
+- `t/core/doc_group.t::test_landing_field_missing_stays_missing` -> a group without the field round-trips unchanged; nothing inserts it
+- `t/core/doc_group.t::test_landing_unknown_value_refused` -> the group block check refuses a Landing value outside the allow-list, naming both values
 - `t/core/doc_group.t::test_chapters_by_name` -> each chapter (goal, decisions, members & order, architecture & codemap, blast radius, open questions, ledger, change log) is found by name; `header` is the head block
 - `t/core/doc_group.t::test_members_order_records` -> §3 entries parse to order, id, number, slug and description
 - `t/core/doc_group.t::test_add_member_positions` -> `before`, `after`, `top`, `last` place the member, renumber and sync the header; an unknown anchor or a member added twice is refused, the document unchanged; a first member goes after the section's text

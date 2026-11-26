@@ -2322,7 +2322,7 @@ sub fix_changes
 }
 
 # Usage     : my $branch = fix_target_branch($mini_plan)
-# Purpose   : The branch a fix lands on: its Base; a group's feature branch; the development branch;
+# Purpose   : The branch a fix lands on: its Base; a group's landing branch; the development branch;
 #             the current one.
 # Returns   : The branch, or undef.
 sub fix_target_branch
@@ -2333,7 +2333,7 @@ sub fix_target_branch
         my $gid = AAPP::State::plan_field( $mp, 'Group' );
         my ( $rc, $gf ) = defined $gid ? quietly( 1, sub { AAPP::State::resolve_plan_path( $gid, 'close' ) } ) : (RETURN_FAIL);
         if ( $rc == RETURN_OK ) {
-            $b = AAPP::State::plan_field( AAPP::Paths::resolve()->{root} . "/$gf", 'Feature Branch' );
+            $b = AAPP::State::group_branch( AAPP::Paths::resolve()->{root} . "/$gf" );
         }
     }
     $b //= issue_dev_branch();

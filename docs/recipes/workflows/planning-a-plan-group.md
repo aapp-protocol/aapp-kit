@@ -52,6 +52,7 @@ Each `group add` writes the member's line in the group's `## 3. Members & Order`
 1. **Shared Decisions** (`## 2.`): common conventions (naming standards, error types, exit codes) in one place.
 2. **Order with Reasons** (`## 3.`): the member lines, and which can run in parallel and which wait for others.
 3. **End-State Architecture** (`## Architecture & Codemap`): every changed section of `ARCHITECTURE.md` and `.agents/CODEMAP.md`, whole. Everything above `<!-- AAPP-GROUP-SPEC:END -->` is the specification a member reads (`aapp group spec P-72`).
+4. **Where Members Land** (`* **Landing:**`): choose before freeze. Keep `feature` (the default) when members only work together: they land on the group's feature branch and reach the parent at the group's `done`. Choose `parent` when they are independent plans under one architecture: `aapp group landing P-72 parent` cuts no feature branch, and each member lands on the parent with its own `done`.
 
 ### 4. Carry Decisions to Every Member at Once
 When an architectural decision evolves during review:
@@ -72,7 +73,7 @@ aapp plan conflict-free P-72
 aapp group P-72
 aapp group check P-72
 ```
-Once frozen, `aapp group start P-72` cuts its feature branch; each member starts from it, reads `aapp group spec P-72`, and lands there with its `done`. `aapp group done P-72` lands the group on its parent once every member is archived.
+Once frozen, `aapp group start P-72` cuts its feature branch; each member starts from it, reads `aapp group spec P-72`, and lands there with its `done`. `aapp group done P-72` lands the group on its parent once every member is archived. A `parent` group's start cuts nothing: members start from the parent and land there, and `aapp group done P-72` writes the group's sections and changelog entry on the parent.
 
 ### 6. When Is Planning Done?
 Planning for the group is done when:

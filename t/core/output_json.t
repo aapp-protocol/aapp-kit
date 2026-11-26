@@ -442,6 +442,23 @@ sub test_error_codes
     return 1;
 }
 
+sub test_json_group_landing
+{
+    my ($self) = @_;
+    $self->fresh_repo('json-landing');
+    my ($fid) = $self->group_drafted( 'json-feature', 'unfrozen' );
+    my ( $pid, undef, $parent ) = $self->group_drafted( 'json-parent', 'unfrozen' );
+    $self->eq_or_die( $self->verb_call( 'group', 'landing', $pid, 'parent' )->{exit}, 0, 'the second group lands on its parent' );
+    $self->eq_or_die( $self->verb_call( 'plan', 'freeze', $pid )->{exit}, 0, 'frozen' );
+    $self->eq_or_die( $self->verb_call( 'group', 'start', $pid, 'base', $parent )->{exit}, 0, 'started' );
+    my ( undef, $doc ) = AAPP::JSON::decode( $self->verb_call( 'status', 'json' )->{out} );
+    my %g = map { ( $_->{id} => $_ ) } grep { $_->{kind} eq 'group' } @{ $doc->{plans}{items} };
+    $self->eq_or_die( $g{$fid}{landing}, 'feature', 'a feature group carries landing feature' );
+    $self->eq_or_die( $g{$pid}{landing}, 'parent',  'a parent group carries landing parent' );
+    $self->true_or_die( exists $g{$pid}{feature_branch} && !defined $g{$pid}{feature_branch}, 'feature_branch is null for a parent group' );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

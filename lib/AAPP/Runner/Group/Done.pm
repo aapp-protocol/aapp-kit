@@ -26,9 +26,10 @@ our %SPEC = (
 # Usage     : AAPP::Runner::Group::Done->run($gid)
 # Purpose   : 'aapp group done': every member archived and no request open, the requests returned to
 #             their plans, the gate on the feature branch, the sections applied, the group archived and
-#             the feature branch fast-forwarded into the parent; the steps a plan's 'done' shares are
-#             AAPP::Runner::Plan::Done::done_flow's. A plan that is no group is refused, naming
-#             'aapp plan done'.
+#             the feature branch fast-forwarded into the parent; a 'parent' group's sections are committed
+#             on a temporary branch cut from the parent, which is fast-forwarded the same way. The steps a
+#             plan's 'done' shares are AAPP::Runner::Plan::Done::done_flow's. A plan that is no group is
+#             refused, naming 'aapp plan done'.
 # Returns   : The result; a refusal before any change on error.
 sub run
 {

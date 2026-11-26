@@ -504,13 +504,13 @@ sub _ranges
 }
 
 # Usage     : my ($branch, $message) = _parent($c)
-# Purpose   : The branch a 'land-now' change lands on, from the ledger plan: a group's feature branch,
-#             or the parent named in the plan's Base.
+# Purpose   : The branch a 'land-now' change lands on, from the ledger plan: a group's landing branch
+#             (AAPP::State::group_branch), or the parent named in the plan's Base.
 # Returns   : ($branch, ''), or (undef, $message).
 sub _parent
 {
     my ($c) = @_;
-    my $br = $c->{in_group} ? AAPP::State::plan_field( $c->{lf}, 'Feature Branch' ) : AAPP::State::plan_base_branch( $c->{lf} );
+    my $br = $c->{in_group} ? AAPP::State::group_branch( $c->{lf} ) : AAPP::State::plan_base_branch( $c->{lf} );
     if ( !defined $br || $br eq '' || !defined AAPP::State::branch_ref($br) ) {
         return ( undef, "$c->{ledger} has no parent branch to land on" . ( defined $br && $br ne '' ? " ('$br' does not exist)" : '' ) . "; approve without 'land-now'." );
     }

@@ -68,6 +68,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - slim the test suites to verb behaviour and core wrappers, fold `#nnn` regressions into behaviour tests, and add `lib/docs/core/` contracts (P-113) (`P-113`)
 
 ### Added
+- a group's Landing field (feature or parent), set with aapp group landing before freeze; parent groups land each member on the group's parent and cut no feature branch (`P-206`)
 - aapp group noun with pipeline board, ordering, check audit, chapter parser, and spec projection (`P-153`)
 - Agent Lifecycle Checklists (`P-173`)
 - a refine checklist, written once into a plan's scratch file at draft; the digest, review and freeze skills read it through (`P-174`)

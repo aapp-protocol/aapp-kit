@@ -23,8 +23,9 @@ our %SPEC = (
 # Usage     : AAPP::Runner::Group::Start->run($gid [, base <branch>])
 # Purpose   : 'aapp group start': a frozen group cuts 'feature/<slug>' from its parent branch (the
 #             development branch, or 'base'), records Base and Feature Branch and goes ⚡ In Development in
-#             one commit 'group(start): <gid> on <branch>'; no worktree. A plan that is no group is refused,
-#             naming 'aapp plan start'.
+#             one commit 'group(start): <gid> on <branch>'; no worktree. Under '* **Landing:** parent' no
+#             branch is cut and <branch> is the parent. A plan that is no group is refused, naming
+#             'aapp plan start'.
 # Returns   : The result: group, branch, parent, base_sha; a refusal before any change on error.
 sub run
 {
@@ -46,7 +47,7 @@ sub run
     AAPP::State::forget($gf);
     my %data = (
         group    => AAPP::Plan::id_of($gf),
-        branch   => AAPP::State::plan_field( $gf, 'Feature Branch' ) // '',
+        branch   => AAPP::State::group_branch($gf) // '',
         parent   => AAPP::State::plan_base_branch($gf) // '',
         base_sha => AAPP::State::plan_base($gf) // '',
     );

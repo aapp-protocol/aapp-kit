@@ -1252,6 +1252,162 @@ sub test_fix_group_opens_worktree_and_close_integrates
     return 1;
 } ## end sub test_fix_group_opens_worktree_and_close_integrates
 
+# Usage     : my $file = parent_group($self [, status => $status, members => $members])
+# Purpose   : Group P-1 under 'Landing: parent' on main (Feature Branch none), in development unless told.
+# Returns   : The group plan's path.
+sub parent_group
+{
+    my ( $self, %opt ) = @_;
+    return seed_plan(
+        $self, 'P1-grp.md', 'P-1',
+        is_group => 1,
+        base     => 'main',
+        ( defined $opt{status} ? ( status => $opt{status} ) : () ),
+        fields => [ 'Feature Branch' => 'none', Landing => 'parent', Members => $opt{members} // 'none' ]
+    );
+}
+
+# Usage     : fix_commit($self, $n, $text)
+# Purpose   : Writes a.sh in fix-<n>'s worktree and commits it there.
+# Returns   : 1
+sub fix_commit
+{
+    my ( $self, $n, $text ) = @_;
+    my $wt = ".workspace/fix-$n";
+    AAPP::Tests::write_text( "$wt/a.sh", "a=$text\n" );
+    $self->git_or_die( 'st', AAPP::Git::Index::stage( ['a.sh'], { dir => $wt } ) );
+    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', "fix: $text (#$n)", 'changelog', 'Fix.' ); } );
+    return 1;
+}
+
+sub test_fix_group_parent_cuts_from_parent
+{
+    my ($self) = @_;
+    sandbox($self);
+    parent_group($self);
+    my $r = $self->verb_call( 'issue', 'fix', '10', 'group', 'P-1' );
+    $self->eq_or_die( $r->{exit}, 0, 'a parent group fix opens', $r->{out} . $r->{err} );
+    $self->match_or_die( AAPP::Tests::plan_value( '.plans/current/fix-10.md', 'Base' ), qr/\(main\)$/, 'cut from the parent' );
+    $self->eq_or_die( AAPP::Tests::plan_value( '.plans/current/fix-10.md', 'Group' ), 'P-1', "the mini plan's Group names the group" );
+    return 1;
+}
+
+sub test_fix_group_parent_close_lands_on_parent
+{
+    my ($self) = @_;
+    sandbox($self);
+    parent_group($self);
+    $self->verb_call( 'issue', 'fix', '10', 'group', 'P-1' );
+    fix_commit( $self, 10, 'parent' );
+    my $cl = $self->verb_call( 'issue', 'close', '10' );
+    $self->eq_or_die( $cl->{exit}, 0, 'close succeeds', $cl->{out} . $cl->{err} );
+    my ( undef, $blob ) = AAPP::Git::run_git( {}, 'show', 'main:a.sh' );
+    $self->match_or_die( $blob, qr/a=parent/, 'the fix landed on the parent' );
+    my ( undef, $refs ) = AAPP::Git::run_git( {}, 'for-each-ref', '--format=%(refname:short)', 'refs/heads/feature/' );
+    $self->eq_or_die( $refs, '', 'no feature branch involved' );
+    return 1;
+}
+
+sub test_fix_group_parent_refuses_not_in_development
+{
+    my ($self) = @_;
+    sandbox($self);
+    parent_group( $self, status => '🔷 Frozen' );
+    my $r = $self->verb_call( 'issue', 'fix', '10', 'group', 'P-1' );
+    $self->true_or_die( $r->{exit} != 0, 'a group not in development is refused' );
+    $self->true_or_die( ( $r->{out} . $r->{err} ) !~ /feature branch/, 'the message names no feature branch', $r->{out} . $r->{err} );
+    $self->true_or_die( !-d '.workspace/fix-10', 'no worktree' );
+    return 1;
+}
+
+sub test_fix_without_group_not_owned_by_parent_group
+{
+    my ($self) = @_;
+    sandbox($self);
+    parent_group($self);
+    my $r = $self->verb_call( 'issue', 'fix', '10' );
+    $self->eq_or_die( $r->{exit}, 0, 'a plain fix opens', $r->{err} );
+    $self->true_or_die( !defined AAPP::Tests::plan_value( '.plans/current/fix-10.md', 'Group' ), 'no Group field while a parent group is in development' );
+    return 1;
+}
+
+sub test_fix_hint_skips_parent_group
+{
+    my ($self) = @_;
+    sandbox($self);
+    parent_group( $self, members => 'P-2' );
+    seed_plan( $self, 'P2-mem.md', 'P-2', status => '🔷 Frozen', base => 'main', fields => [ Group => 'P-1' ], files => ['a.sh'] );
+    my $r = $self->verb_call( 'issue', 'fix', '10' );
+    $self->eq_or_die( $r->{exit}, 0, 'fix opens' );
+    $self->true_or_die( ( $r->{out} . $r->{err} ) !~ /group P-1/, 'no group hint for a parent group', $r->{out} . $r->{err} );
+    return 1;
+}
+
+sub test_parent_member_blocker_as_lone_plan
+{
+    my ($self) = @_;
+    sandbox($self);
+    parent_group( $self, members => 'P-2' );
+    my $pm = seed_plan( $self, 'P2-mem.md', 'P-2', base => 'main', status => '🟥 BLOCKED', blocked => '#10 (was ⚡ In Development)', fields => [ Group => 'P-1' ] );
+    $self->verb_call( 'issue', 'fix', '10' );
+    fix_commit( $self, 10, 'lone' );
+    my $cl = $self->verb_call( 'issue', 'close', '10' );
+    $self->eq_or_die( $cl->{exit}, 0, 'close succeeds', $cl->{out} . $cl->{err} );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pm, 'Status' ), '⚡ In Development', 'the member unblocked as a lone plan on its parent' );
+    return 1;
+}
+
+sub test_close_merges_nothing_for_parent_group
+{
+    my ($self) = @_;
+    sandbox($self);
+    parent_group( $self, members => 'P-2' );
+    seed_plan( $self, 'P2-mem.md', 'P-2', base => 'main', status => '🟥 BLOCKED', blocked => '#10 (was ⚡ In Development)', fields => [ Group => 'P-1' ] );
+    $self->verb_call( 'issue', 'fix', '10' );
+    fix_commit( $self, 10, 'nomerge' );
+    $self->eq_or_die( $self->verb_call( 'issue', 'close', '10' )->{exit}, 0, 'close succeeds' );
+    my ( undef, $merges ) = AAPP::Git::run_git( {}, 'rev-list', '--merges', '--all' );
+    $self->eq_or_die( $merges, '', 'no merge commit anywhere' );
+    return 1;
+}
+
+sub test_done_merges_nothing_for_parent_group
+{
+    my ($self) = @_;
+    sandbox($self);
+    parent_group( $self, members => 'P-2' );
+    my $pm = seed_plan( $self, 'P2-mem.md', 'P-2', base => 'main', status => '🟥 BLOCKED', blocked => '#10 (was ⚡ In Development)', fields => [ Group => 'P-1' ] );
+    File::Path::make_path('.workspace');
+    $self->git_or_die( 'wt P3', AAPP::Git::Worktree::worktree_add( '.workspace/P3', 'plan/P3', { base => 'main' } ) );
+    seed_plan( $self, 'P3-fix.md', 'P-3', base => 'main', issue => '#10', files => ['a.sh'], fields => [ Worktree => '.workspace/P3 (plan/P3)' ] );
+    my ( undef, $p3_buf ) = AAPP::Git::git_path( 'aapp_active_plan', { dir => '.workspace/P3' } );
+    AAPP::Tests::write_text( $p3_buf,                      "P-3\n" );
+    AAPP::Tests::write_text( '.workspace/P3/a.sh',         "a=done-parent\n" );
+    AAPP::Tests::write_text( '.workspace/P3/CHANGELOG.md', "# Changelog\n\n## [Unreleased]\n\n### Fixed\n- Done parent.\n" );
+    $self->git_or_die( 'st P3', AAPP::Git::Index::stage( [ 'a.sh', 'CHANGELOG.md' ], { dir => '.workspace/P3' } ) );
+    $self->in_dir( '.workspace/P3', sub { return $self->verb_call( 'commit', 'fix: done parent (#10)' ); } );
+    my $r = $self->verb_call( 'plan', 'done', 'P-3', 'squash' );
+    $self->eq_or_die( $r->{exit}, 0, 'done closes #10', $r->{out} . $r->{err} );
+    my ( undef, $merges ) = AAPP::Git::run_git( {}, 'rev-list', '--merges', '--all' );
+    $self->eq_or_die( $merges, '', 'no merge commit anywhere' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pm, 'Status' ), '⚡ In Development', 'the member unblocked' );
+    return 1;
+}
+
+sub test_parent_group_done_moves_no_issues
+{
+    my ($self) = @_;
+    sandbox($self);
+    $self->git_or_die( 'cfg', AAPP::Git::Config::config_set( 'aapp.commitMode', 'microcommits' ) );
+    $self->ok_cmd( 'git', 'branch', 'team/x', 'HEAD' );
+    $self->verb_call( 'issue', 'branch', '10', 'team/x' );
+    parent_group($self);
+    my $r = $self->verb_call( 'group', 'done', 'P-1' );
+    $self->eq_or_die( $r->{exit}, 0, 'a parent group done succeeds', $r->{out} . $r->{err} );
+    $self->match_or_die( AAPP::Tests::read_text('.plans/ISSUES.md'), qr/team\/x/, 'the issue keeps its branch' );
+    return 1;
+}
+
 sub test_fix_opens_with_empty_changelog
 {
     my ($self) = @_;

@@ -29,6 +29,13 @@ Run: `aapp test integrate`
 - `t/core/integrate.t::test_group_done_releases_buffer_and_writes_utf8` -> a group's `done` releases the main checkout's buffer holding the group (`.prev` keeps it, a notice names it) and lands; the parent's non-ASCII ARCHITECTURE.md text stays byte-equal, no `Wide character` warning
 - `t/core/integrate.t::test_group_done_checks_before_merge` -> `tdd_gate`, `commits_gate`, and governance refusals happen before releasing buffers, creating `.workspace/P<n>`, or merging the parent into the feature branch
 - `t/core/integrate.t::test_group_done_veto_rolls_back_parent_merge` -> with parent commits ahead of the feature branch, a `pre-done` veto resets the feature branch to its pre-merge commit, removes a newly created worktree, restores `Worktree` and released buffers, and a subsequent run lands the group
+- `t/core/integrate.t::test_parent_member_integrates_into_parent` -> a member of a `parent` group lands on the parent with no merge; the next member starts with it (P-206)
+- `t/core/integrate.t::test_parent_group_done_writes_docs_on_parent` -> a `parent` group's `done`: the parent gains one ARCHITECTURE.md and changelog commit, CODEMAP.md lands in `.agents`, the group is archived; no feature-branch merge (P-206)
+- `t/core/integrate.t::test_parent_group_done_leaves_no_worktree` -> no temporary worktree or branch remains, after a refusal and after success (P-206)
+- `t/core/integrate.t::test_parent_group_done_refuses_open_member` -> an open member is refused, naming it; the parent unchanged, nothing committed (P-206)
+- `t/core/integrate.t::test_parent_group_done_drift_commits_nothing` -> a drifted section is refused; the parent unchanged, the group not archived (P-206)
+- `t/core/integrate.t::test_parent_group_done_dirty_primary_refused` -> the integration's preconditions apply: a dirty primary checkout is refused, the parent unchanged (P-206)
+- `t/core/integrate.t::test_parent_group_done_returns_requests` -> P-205's return of requests runs before the archive, as for `feature`: a refused request moves to its plan's `### Amendments` (P-206)
 - `t/core/integrate.t::test_auto_rebase_setting_refuses_or_rebases` -> a plan behind its parent is refused with `aapp.autoRebase false` and rebased and integrated with `true`
 - `t/core/integrate.t::test_auto_rebase_conflict_aborts_cleanly` -> an automated rebase that conflicts aborts, leaving the worktree clean and the plan open
 - `t/core/integrate.t::test_named_lock_acquire_and_release` -> `AAPP::Paths::lock_acquire` creates the named lock with its PID and `AAPP::Paths::lock_release` removes it

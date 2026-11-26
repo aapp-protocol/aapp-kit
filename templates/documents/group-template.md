@@ -7,11 +7,12 @@
 * **Status:** 🟣 Under Review
 * **Base:** none
 * **Feature Branch:** none
+* **Landing:** feature
 * **Members:** none
 * **Commits:** none
 <!-- AAPP-PROTOCOL v0.9.0 -->
 
-*A group plan writes no code. `aapp group start P-XX [ base <branch> ]` cuts `feature/<slug>` from the parent branch; a member is planned with `aapp draft <slug>`, placed with `aapp group add P-XX <pid> <position> "<text>"` and starts from the feature branch. `aapp group done P-XX` refuses while a member is open, applies the sections below, runs the pre-done gate on the feature branch and merges it into the parent.*
+*A group plan writes no code. `aapp group start P-XX [ base <branch> ]` cuts `feature/<slug>` from the parent branch; a member is planned with `aapp draft <slug>`, placed with `aapp group add P-XX <pid> <position> "<text>"` and starts from the feature branch. `aapp group done P-XX` refuses while a member is open, applies the sections below, runs the pre-done gate on the feature branch and merges it into the parent. With `aapp group landing P-XX parent` (before freeze) no feature branch is cut: members start from the parent and land there one by one.*
 
 > **Read this plan's specification before starting or resuming any member:** everything above the specification's end line (after `## Architecture & Codemap`), or `aapp group spec P-XX`. §1 says why the group exists and how its success is measured; §2 holds the decisions every member keeps; `## Architecture & Codemap` is the target architecture. A member's own plan is read against them.
 

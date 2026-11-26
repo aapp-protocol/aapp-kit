@@ -2196,7 +2196,7 @@ sub wt_prepare
         if ( !defined $gf ) {
             return RETURN_FAIL;
         }
-        $base = AAPP::State::plan_field( $gf, 'Feature Branch' ) // '';
+        $base = AAPP::State::group_branch($gf) // '';
     } else {
         require AAPP::Issue;
         $base = AAPP::Issue::issue_dev_branch() // '';
@@ -2537,7 +2537,7 @@ sub start_in_worktree
 
 # Usage     : my $rc = group_start($group_file, @args)
 # Purpose   : Cuts 'feature/<slug>' from the parent (default: the development branch), records Base and
-#             Feature Branch, greenlights the amendments member and starts it in its own worktree. A
+#             Feature Branch; under '* **Landing:** parent' it cuts no branch (_group_start_on_parent). A
 #             group writes no code: no worktree, no buffer. Groups do not nest.
 # Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
 sub group_start
@@ -2572,6 +2572,9 @@ sub group_start
         AAPP::Logger::print_msg( 'ERROR', "[Start Refusal] '$parent' is the feature branch of group $owner; groups do not nest." );
         return RETURN_FAIL;
     }
+    if ( AAPP::State::group_landing($gf) eq 'parent' ) {
+        return _group_start_on_parent( $gf, $gid, $parent, $ref );
+    }
     my $num  = $gid =~ s/^P-//r;
     my $slug = File::Basename::basename( $gf, '.md' ) =~ s/^P\Q$num\E-//r;
     my $fb   = "feature/$slug";
@@ -2603,6 +2606,37 @@ sub group_start
     AAPP::Logger::print_msg( 'NOTICE', "🧩 [Start] Group $gid started: $fb from $parent ($sha)." );
     say_line("Members start from $fb; 'aapp group done $gid' merges it into $parent.");
     AAPP::Logger::log_event( 'start', 'start', { id => $gid, kind => 'group', worktree => '', branch => $fb, base_sha => $sha, base_branch => $parent,
+        group => '', restarted => 0 } );
+    return RETURN_OK;
+}
+
+# Usage     : my $rc = _group_start_on_parent($group_file, 'P-9', 'develop', $ref)
+# Purpose   : group_start under '* **Landing:** parent': records Base and goes ⚡ In Development in one
+#             commit; no branch is cut, Feature Branch stays none, members start from the parent.
+# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+sub _group_start_on_parent
+{
+    my ( $gf, $gid, $parent, $ref ) = @_;
+    my $sha = short_sha($ref);
+    if ( !defined $sha ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Start Refusal] Could not read '$parent': " . AAPP::Git::last_error() );
+        return RETURN_FAIL;
+    }
+    write_plan_base( $gf, $sha, $parent );
+    if ( set_status( $gf, 'in-development' ) != RETURN_OK ) {
+        return RETURN_FAIL;
+    }
+    change_log_add( $gf, "Group started on `$parent`: its members land there." );
+    if ( ledger_ensure($gf) != RETURN_OK ) {
+        return RETURN_FAIL;
+    }
+    require AAPP::CommitEngine;
+    if ( AAPP::CommitEngine::plans_commit( "group(start): $gid on $parent", 'current/' . File::Basename::basename($gf) ) != RETURN_OK ) {
+        return RETURN_FAIL;
+    }
+    AAPP::Logger::print_msg( 'NOTICE', "🧩 [Start] Group $gid started on $parent ($sha); no feature branch." );
+    say_line("Members start from $parent and land there one by one; 'aapp group done $gid' writes the group's sections on $parent.");
+    AAPP::Logger::log_event( 'start', 'start', { id => $gid, kind => 'group', worktree => '', branch => $parent, base_sha => $sha, base_branch => $parent,
         group => '', restarted => 0 } );
     return RETURN_OK;
 }
@@ -2646,9 +2680,12 @@ sub group_done_check
         AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Group $gid has members not archived: @open. Archive them first ('aapp plan done <id>')." );
         return RETURN_FAIL;
     }
-    my $fb     = AAPP::State::plan_field( $gf, 'Feature Branch' ) // '';
     my $parent = AAPP::State::integrate_target($gf);
     my $pref   = defined $parent ? AAPP::State::branch_ref($parent) : undef;
+    if ( AAPP::State::group_landing($gf) eq 'parent' ) {
+        return _parent_group_done_check( $gf, $gid, $parent, $pref );
+    }
+    my $fb = AAPP::State::plan_field( $gf, 'Feature Branch' ) // '';
     if ( $fb eq '' || !( AAPP::Git::Refs::ref_exists("refs/heads/$fb") )[1] || !defined $pref ) {
         AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Group $gid: feature branch '$fb' or parent '" . ( $parent // '?' ) . "' not found." );
         return RETURN_FAIL;
@@ -2680,6 +2717,45 @@ sub group_done_check
     }
     AAPP::Logger::print_msg( 'ERROR', $_ ) foreach @{$drift};
     return @{$drift} ? RETURN_FAIL : RETURN_OK;
+}
+
+# Usage     : my $rc = _parent_group_done_check($group_file, 'P-9', 'develop', $ref)
+# Purpose   : group_done_check under '* **Landing:** parent': the parent found, the temporary docs branch
+#             and .workspace/P<n> not there yet, and the sections applying on the parent.
+# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line, nothing changed.
+sub _parent_group_done_check
+{
+    my ( $gf, $gid, $parent, $pref ) = @_;
+    if ( !defined $pref ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Group $gid: parent '" . ( $parent // '?' ) . "' not found." );
+        return RETURN_FAIL;
+    }
+    my $br     = group_docs_branch( $gf, $gid );
+    my $wt_rel = '.workspace/P' . ( $gid =~ s/^P-//r );
+    if ( ( AAPP::Git::Refs::ref_exists("refs/heads/$br") )[1] || -e AAPP::Paths::resolve()->{primary_root} . "/$wt_rel" ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Group $gid: '$br' or $wt_rel already exists; remove it ('git worktree remove $wt_rel', 'git branch -D $br'), then run 'aapp group done $gid' again." );
+        return RETURN_FAIL;
+    }
+    my ( $d_rc, $drift ) = group_docs_drift( $gf, $pref );
+    if ( $d_rc != RETURN_OK ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Group $gid: $drift" );
+        return RETURN_FAIL;
+    }
+    AAPP::Logger::print_msg( 'ERROR', $_ ) foreach @{$drift};
+    return @{$drift} ? RETURN_FAIL : RETURN_OK;
+}
+
+# Usage     : my $branch = group_docs_branch($group_file, 'P-9')
+# Purpose   : The temporary branch a 'parent' group's done commits its sections and changelog entry on,
+#             named as a plan worktree's branch (aapp.planBranch).
+# Returns   : The branch name.
+sub group_docs_branch
+{
+    my ( $gf, $gid ) = @_;
+    my $num  = $gid =~ s/^P-//r;
+    my $slug = File::Basename::basename( $gf, '.md' ) =~ s/^P\Q$num\E-//r;
+    my $repo = File::Basename::basename( AAPP::Paths::resolve()->{primary_root} );
+    return render_template( AAPP::Config::get('aapp.planBranch') // DEFAULT_PLAN_BRANCH, $gid, $slug, $repo );
 }
 
 # Usage     : my ($rc, $drift) = group_docs_drift($group_file, 'feature/x')
@@ -2739,7 +2815,8 @@ sub _restore_buffer
 
 # Usage     : my ($rc, $prep) = group_done_prepare($group_file, 'P-9')
 # Purpose   : Releases other buffers holding the group, ensures .workspace/P<n>, merges the parent
-#             in, and writes Worktree and the worktree's buffer. Captures state for rollback.
+#             in, and writes Worktree and the worktree's buffer. Captures state for rollback. A 'parent'
+#             group's worktree is new, on a temporary branch cut from the parent (group_docs_branch).
 # Returns   : (RETURN_OK, \%prep); (RETURN_FAIL, \%prep) after an [ ERROR ] line.
 sub group_done_prepare
 {
@@ -2774,7 +2851,17 @@ sub group_done_prepare
             AAPP::Logger::print_msg( 'NOTICE', "🧹 [Done] Released group $gid from the active-plan buffer of " . _worktree_name( $entry->{path} ) . '.' );
         }
     }
-    if ( !-d $wt ) {
+    if ( AAPP::State::group_landing($gf) eq 'parent' ) {
+        $fb = $prep{fb} = group_docs_branch( $gf, $gid );
+        if ( ( AAPP::Git::Worktree::worktree_add( $wt, $fb, { base => $pref } ) )[0] != RETURN_OK ) {
+            AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] git worktree add failed for '$wt_rel' ($fb from $parent): " . AAPP::Git::last_error() );
+            return ( RETURN_FAIL, \%prep );
+        }
+        @prep{qw(created_wt created_branch)} = ( 1, 1 );
+        if ( link_kit( $wt, 'Done Refusal', $fb ) != RETURN_OK ) {
+            return ( RETURN_FAIL, \%prep );
+        }
+    } elsif ( !-d $wt ) {
         if ( ( AAPP::Git::Worktree::worktree_add( $wt, $fb ) )[0] != RETURN_OK ) {
             AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] git worktree add failed for '$wt_rel': " . AAPP::Git::last_error() );
             return ( RETURN_FAIL, \%prep );
@@ -2802,8 +2889,8 @@ sub group_done_prepare
 }
 
 # Usage     : group_done_rollback($group_file, 'P-9', \%prep)
-# Purpose   : Undoes group_done_prepare's branch merge, worktree, Worktree field, and released buffers
-#             when a pre-done gate or post-merge check refuses before archiving.
+# Purpose   : Undoes group_done_prepare's branch merge, worktree, Worktree field, released buffers and a
+#             temporary branch it cut, when a pre-done gate or post-merge check refuses before archiving.
 # Returns   : 1.
 sub group_done_rollback
 {
@@ -2825,6 +2912,9 @@ sub group_done_rollback
         drop_worktree($wt);
     } elsif ( defined $prep->{wt_buf} ) {
         _restore_buffer( $prep->{wt_buf} );
+    }
+    if ( $prep->{created_branch} && ( AAPP::Git::Refs::branch_delete($fb) )[0] != RETURN_OK ) {
+        AAPP::Logger::print_msg( 'WARN', "[Done] Could not delete the temporary branch '$fb'; delete it with 'git branch -D $fb'." );
     }
     if ( -f $gf && ( AAPP::State::plan_field( $gf, 'Worktree' ) // '' ) ne ( $prep->{prev_worktree} // '' ) ) {
         write_plan_field( $gf, 'Worktree', $prep->{prev_worktree} // '' );
@@ -3076,12 +3166,15 @@ sub ig_preflight
     my ( $pf, $pid, $ig ) = @_;
     my $is_group = AAPP::State::is_group_plan($pf);
     my ( $wt, $br ) = worktree_abs($pf);
+    my $cut_later = 0;
     if ( $is_group && !defined $br ) {
-        $br = AAPP::State::plan_field( $pf, 'Feature Branch' );
+        $cut_later = AAPP::State::group_landing($pf) eq 'parent' ? 1 : 0;
+        $br = $cut_later ? group_docs_branch( $pf, $pid ) : AAPP::State::plan_field( $pf, 'Feature Branch' );
         $wt = AAPP::Paths::resolve()->{primary_root} . '/.workspace/P' . ( $pid =~ s/^P-//r );
     }
     @{$ig}{qw(wt plan_br already auto_rebased)} = ( $wt, $br, 0, 0 );
-    if ( !_ref_exists("refs/heads/$br") ) {
+    # A 'parent' group's docs branch is cut from the target by group_done_prepare, after these checks.
+    if ( !$cut_later && !_ref_exists("refs/heads/$br") ) {
         AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Plan branch '$br' not found; integrate it by hand or archive with 'no-integrate'." );
         return RETURN_FAIL;
     }

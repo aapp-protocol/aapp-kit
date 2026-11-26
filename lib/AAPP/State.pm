@@ -218,6 +218,32 @@ sub is_group_plan
     return ( _view($file)->{kind} // '' ) eq 'group' ? 1 : 0;
 }
 
+# Usage     : my $landing = group_landing($group_file)
+# Purpose   : Where a group's members start and land: its '* **Landing:**' value, or the first value of
+#             AAPP::Doc::Group's @LANDINGS ('feature') when the field is missing.
+# Returns   : 'feature' or 'parent'.
+sub group_landing
+{
+    my ($file) = @_;
+    require AAPP::Doc::Group;
+    my $value = plan_field( $file, 'Landing' ) // '';
+    return $value ne '' ? $value : $AAPP::Doc::Group::LANDINGS[0];
+}
+
+# Usage     : my $branch = group_branch($group_file)
+# Purpose   : The branch a group's members start from and land on: its Feature Branch under 'feature',
+#             its parent (the branch its Base records) under 'parent'.
+# Returns   : The branch, or undef while the group has none (not started, or Feature Branch none).
+sub group_branch
+{
+    my ($file) = @_;
+    if ( group_landing($file) eq 'parent' ) {
+        return plan_base_branch($file);
+    }
+    my $fb = plan_field( $file, 'Feature Branch' ) // '';
+    return $fb ne '' && $fb ne 'none' ? $fb : undef;
+}
+
 # Usage     : my $kind = plan_kind($plan_file)
 # Purpose   : The kind a plan file is, for the commands that resolve by kind: 'mini' from its file name
 #             (AAPP::MiniPlan::is_mini), 'group' from its title (the document model's kind), else 'plan'.

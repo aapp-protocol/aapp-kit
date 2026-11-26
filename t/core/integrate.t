@@ -1644,6 +1644,180 @@ sub test_archive_failure_rolls_back_cas_and_preserves_active_buffer
     return 1;
 }
 
+# Usage     : my $s = parent_scene($self, 'name' [, member_done => 1, request => 1])
+# Purpose   : A fresh repository with plan worktrees on: ARCHITECTURE.md and .agents/CODEMAP.md each with
+#             one section, a group P-<g> under '* **Landing:** parent' whose Architecture & Codemap
+#             replaces both (stamped), started on the current branch, and member P-90 started from it with
+#             one commit; with member_done it is done (squash); with request, R1 of P-90 refused first.
+# Returns   : { gid, gfile, parent, member }.
+sub parent_scene
+{
+    my ( $self, $name, %opt ) = @_;
+    my $must = sub {
+        my ( $label, $r ) = @_;
+        die AAPP::Tests::where() . ": $label exited $r->{exit}\n" . all($r) if $r->{exit} != 0;
+        return $r;
+    };
+    $self->fresh_repo($name);
+    $self->enable_log( Cwd::getcwd() );
+    $self->ok_cmd( 'git', 'config', 'aapp.planWorktrees', 'on' );
+    $self->ok_cmd( 'git', 'config', 'aapp.commitMode',    'microcommits' );
+    AAPP::Tests::write_text( 'ARCHITECTURE.md', "# Architecture\n\n## Parent Section\nold architecture\n" );
+    AAPP::Tests::write_text( 'CHANGELOG.md',    "# Changelog\n\n## [Unreleased]\n" );
+    $self->ok_cmd( 'git', 'add', 'ARCHITECTURE.md', 'CHANGELOG.md' );
+    $self->ok_cmd( 'git', 'commit', '-qm', 'docs: architecture', '--no-verify' );
+    AAPP::Tests::write_text( '.agents/CODEMAP.md', "# Codemap\n\n## Map Section\nold codemap\n" );
+    $self->ok_cmd( 'git', '-C', '.agents', 'add', 'CODEMAP.md' );
+    $self->ok_cmd( 'git', '-C', '.agents', 'commit', '-qm', 'rules(agents): codemap', '--no-verify' );
+    my ( $gid, $gfile, $parent ) = $self->group_drafted( 'landing-parent', 'unfrozen' );
+    $self->ok_cmd( 'git', 'config', 'aapp.devBranch', $parent );
+    my $sections = join( "\n",
+        '### ARCHITECTURE.md', '````markdown', '## Parent Section', 'new architecture', '````', '',
+        '### .agents/CODEMAP.md', '````markdown', '## Map Section', 'new codemap', '````', '' );
+    AAPP::Tests::plan_hand_edit( $gfile, AAPP::Tests::read_text($gfile) =~ s/### ARCHITECTURE\.md\nNo changes\.\n\n### \.agents\/CODEMAP\.md\nNo changes\.\n/$sections/r );
+    $must->( 'plan commit', $self->verb_call( 'plan', 'commit', $gid, 'the sections' ) );
+    $must->( 'landing', $self->verb_call( 'group', 'landing', $gid, 'parent' ) );
+    $must->( 'freeze',  $self->verb_call( 'plan', 'freeze', $gid ) );
+    $must->( 'start',   $self->verb_call( 'group', 'start', $gid, 'base', $parent ) );
+    my $member = '.plans/current/P90-member.md';
+    foreach my $m ( [ 90, 'member', 'src/member.py' ], [ 91, 'second', 'src/second.py' ] ) {
+        AAPP::Tests::plan_write(
+            ".plans/current/P$m->[0]-$m->[1].md",
+            AAPP::Tests::plan_fixture(
+                "Plan P-$m->[0]: " . ucfirst( $m->[1] ),
+                [   'Target Issue / Milestone' => 'none', 'Plan ID' => "P-$m->[0]", Changelog => "Added: $m->[1] work", 'Commit Mode' => 'microcommits',
+                    'Changelog Mode' => 'plan', Status => '🔷 Frozen', Base => 'none', Group => $gid
+                ],
+                [ '<!-- AAPP-PROTOCOL:START v0.9.0 -->', '<!-- AAPP-PROTOCOL:END -->' ],
+                [ 'Technical Blueprint', 'Member text.' ],
+                [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { path => $m->[2], why => 'the work' } ) ]
+            )
+        );
+    }
+    $self->ok_cmd( 'git', '-C', '.plans', 'add', '-A' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'fixture: members', '--no-verify' );
+    $must->( 'add', $self->verb_call( 'group', 'add', $gid, 'P-90', 'last', 'the member' ) );
+    $must->( 'member start', $self->verb_call( 'plan', 'start', 'P-90' ) );
+    File::Path::make_path('.workspace/P90/src');
+    AAPP::Tests::write_text( '.workspace/P90/src/member.py', "member=1\n" );
+    $self->ok_cmd( 'git', '-C', '.workspace/P90', 'add', 'src/member.py' );
+    $must->( 'member commit', $self->in_dir( '.workspace/P90', sub { return $self->verb_call( 'commit', 'feat: member work' ) } ) );
+    if ( $opt{request} ) {
+        $must->( 'request', $self->in_dir( '.workspace/P90', sub { return $self->verb_call( 'amend', 'request', 'P-90', 'file', 'src/other.py', 'another file' ) } ) );
+        $must->( 'refuse', $self->verb_call( 'amend', 'refuse', $gid, '1', 'not needed' ) );
+    }
+    if ( $opt{member_done} ) {
+        $must->( 'member done', $self->verb_call( 'plan', 'done', 'P-90', 'squash' ) );
+    }
+    return { gid => $gid, gfile => $gfile, parent => $parent, member => $member };
+}
+
+sub test_parent_member_integrates_into_parent
+{
+    my ($self) = @_;
+    my $s = parent_scene( $self, 'parent-member', member_done => 1 );
+    $self->eq_or_die( show( $self, $s->{parent}, 'src/member.py' ), "member=1\n", "the member's work is on the parent" );
+    $self->eq_or_die( $self->run_cmd( 'git', 'rev-list', '--merges', $s->{parent} )->{out}, '', 'no merge commit' );
+    my $r = $self->verb_call( 'group', 'add', $s->{gid}, 'P-91', 'last', 'the second' );
+    $self->eq_or_die( $r->{exit}, 0, 'the second member joins', all($r) );
+    $r = $self->verb_call( 'plan', 'start', 'P-91' );
+    $self->eq_or_die( $r->{exit}, 0, 'the next member starts', all($r) );
+    $self->eq_or_die( AAPP::Tests::read_text('.workspace/P91/src/member.py'), "member=1\n", 'with the first member in it' );
+    return 1;
+}
+
+sub test_parent_group_done_writes_docs_on_parent
+{
+    my ($self) = @_;
+    my $s      = parent_scene( $self, 'parent-docs', member_done => 1 );
+    my $before = rev( $self, $s->{parent} );
+    my $r      = group_done( $self, $s->{gid} );
+    $self->eq_or_die( $r->{exit}, 0, 'the group is done', all($r) );
+    $self->match_or_die( show( $self, $s->{parent}, 'ARCHITECTURE.md' ), qr/^## Parent Section\nnew architecture$/m, 'the ARCHITECTURE.md section on the parent' );
+    $self->match_or_die( show( $self, $s->{parent}, 'CHANGELOG.md' ), qr/\(`\Q$s->{gid}\E`\)/, 'the umbrella changelog entry on the parent' );
+    $self->eq_or_die( trim( $self->ok_cmd( 'git', 'rev-list', '--count', "$before..$s->{parent}" )->{out} ), 1, 'one docs commit on the parent' );
+    $self->eq_or_die( $self->run_cmd( 'git', 'rev-list', '--merges', $s->{parent} )->{out}, '', 'no feature-branch merge' );
+    $self->match_or_die( AAPP::Tests::read_text('.agents/CODEMAP.md'), qr/^## Map Section\nnew codemap$/m, 'CODEMAP.md lands in .agents' );
+    $self->eq_or_die( status_of( $self, '.agents' ), '', 'and is committed' );
+    $self->eq_or_die( where_is( $s->{gid} ), 'done', 'the group is archived' );
+    return 1;
+}
+
+sub test_parent_group_done_leaves_no_worktree
+{
+    my ($self) = @_;
+    my $s   = parent_scene( $self, 'parent-clean', member_done => 1 );
+    my ($n) = $s->{gid} =~ /([0-9]+)/;
+    my $br  = "plan/P$n-landing-parent";
+    my $hook = "$self->{scratch}/veto.sh";
+    AAPP::Tests::write_text( $hook, "#!/bin/sh\ncat >/dev/null\nexit 1\n" );
+    chmod( 0755, $hook ) or die "cannot chmod $hook: $!\n";
+    my ($row) = grep {/^pre-done\t/} split( /\n/, $self->verb_call( 'hook-hash', $hook, 'pre-done', '10', 'gate' )->{out} );
+    File::Path::make_path($HOOKS);
+    AAPP::Tests::write_text( $REGISTRY, "$row\n" );
+    my $r = group_done( $self, $s->{gid} );
+    $self->true_or_die( $r->{exit} != 0, 'a pre-done veto refuses', all($r) );
+    $self->true_or_die( !-e ".workspace/P$n" && rev( $self, $br ) eq '', 'no worktree or branch after a refusal', all($r) );
+    $self->eq_or_die( where_is( $s->{gid} ), 'current', 'the group stays current' );
+    AAPP::Tests::write_text( $REGISTRY, '' );
+    $r = group_done( $self, $s->{gid} );
+    $self->eq_or_die( $r->{exit}, 0, 'the next run lands it', all($r) );
+    $self->true_or_die( !-e ".workspace/P$n" && rev( $self, $br ) eq '', 'no worktree or branch after success', all($r) );
+    return 1;
+}
+
+sub test_parent_group_done_refuses_open_member
+{
+    my ($self) = @_;
+    my $s      = parent_scene( $self, 'parent-open' );
+    my $before = rev( $self, $s->{parent} );
+    my $plans  = trim( $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out} );
+    my $r      = group_done( $self, $s->{gid} );
+    $self->true_or_die( $r->{exit} != 0 && index( all($r), 'P-90' ) >= 0, 'refused, naming the open member', all($r) );
+    $self->eq_or_die( rev( $self, $s->{parent} ), $before, 'the parent unchanged' );
+    $self->eq_or_die( trim( $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out} ), $plans, 'nothing committed' );
+    return 1;
+}
+
+sub test_parent_group_done_drift_commits_nothing
+{
+    my ($self) = @_;
+    my $s = parent_scene( $self, 'parent-drift', member_done => 1 );
+    AAPP::Tests::write_text( 'ARCHITECTURE.md', "# Architecture\n\n## Parent Section\nchanged meanwhile\n" );
+    $self->ok_cmd( 'git', 'commit', '-qam', 'docs: changed meanwhile', '--no-verify' );
+    my $before = rev( $self, $s->{parent} );
+    my $r      = group_done( $self, $s->{gid} );
+    $self->true_or_die( $r->{exit} != 0 && index( all($r), 'Parent Section' ) >= 0, 'a drifted section is refused, naming it', all($r) );
+    $self->eq_or_die( rev( $self, $s->{parent} ), $before, 'the parent unchanged' );
+    $self->eq_or_die( where_is( $s->{gid} ), 'current', 'the group not archived' );
+    return 1;
+}
+
+sub test_parent_group_done_dirty_primary_refused
+{
+    my ($self) = @_;
+    my $s = parent_scene( $self, 'parent-dirty', member_done => 1 );
+    AAPP::Tests::write_text( 'ARCHITECTURE.md', AAPP::Tests::read_text('ARCHITECTURE.md') . "uncommitted\n" );
+    my $before = rev( $self, $s->{parent} );
+    my $r      = group_done( $self, $s->{gid} );
+    $self->true_or_die( $r->{exit} != 0, 'a dirty primary checkout is refused', all($r) );
+    $self->eq_or_die( rev( $self, $s->{parent} ), $before, 'the parent unchanged' );
+    $self->eq_or_die( where_is( $s->{gid} ), 'current', 'the group not archived' );
+    return 1;
+}
+
+sub test_parent_group_done_returns_requests
+{
+    my ($self) = @_;
+    my $s = parent_scene( $self, 'parent-requests', member_done => 1, request => 1 );
+    my $r = group_done( $self, $s->{gid} );
+    $self->eq_or_die( $r->{exit}, 0, 'the group is done', all($r) );
+    $self->match_or_die( AAPP::Tests::read_text('.plans/done/P90-member.md'), qr/^### Amendments\n(?:.*\n)*- \*\*R1\*\* .*`src\/other\.py`.*refused/m, "the refused request returned to P-90's own Amendments" );
+    my ($archived) = glob(".plans/done/P*-landing-parent.md");
+    $self->true_or_die( AAPP::Tests::read_text($archived) !~ /src\/other\.py/, "and left the group's ledger" );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

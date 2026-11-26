@@ -9,6 +9,7 @@ use AAPP::Constants qw(RETURN_OK);
 use AAPP::JSON ();
 use AAPP::Runner ();
 use AAPP::Runner::Group ();
+use AAPP::State ();
 use AAPP::Util ();
 
 # 'info <gid> [ verbose ]'
@@ -22,7 +23,8 @@ our %SPEC = (
 # Usage     : AAPP::Runner::Group::Info->run($gid [, 'verbose'])
 # Purpose   : The Member Execution Pipeline board: the group's header, its progress, a row per member in
 #             §3 order (status read by name, tail), the next member; 'verbose' adds each description.
-# Returns   : The result: group, title, feature_branch, members, done, total, next; a refusal on error.
+# Returns   : The result: group, title, status, feature_branch, landing, landing_branch, done, total,
+#             members, next; a refusal on error.
 sub run
 {
     my ( $class, @args ) = @_;
@@ -43,6 +45,8 @@ sub run
     AAPP::JSON::set_key( \%data, 'title',          $doc->title_name() // '' );
     AAPP::JSON::set_key( \%data, 'status',         $doc->field('Status') // '' );
     AAPP::JSON::set_key( \%data, 'feature_branch', $doc->field('Feature Branch') // 'none' );
+    AAPP::JSON::set_key( \%data, 'landing',        AAPP::State::group_landing($file) );
+    AAPP::JSON::set_key( \%data, 'landing_branch', AAPP::State::group_branch($file) // 'none' );
     AAPP::JSON::set_key( \%data, 'done',           $done );
     AAPP::JSON::set_key( \%data, 'total',          scalar(@board) );
     AAPP::JSON::set_key( \%data, 'members',        [ map { row_data($_) } @board ] );
@@ -80,7 +84,7 @@ sub print_board
         $slugs = length( $row->{slug} )        if length( $row->{slug} ) > $slugs;
     }
     print "🧩 Group $data->{group}: $data->{title}  ($data->{status})\n";
-    print "   Feature branch: $data->{feature_branch}\n";
+    print "   Landing: $data->{landing}, on $data->{landing_branch}\n";
     print "   Progress: $data->{done}/$total members completed ($pct%)\n\n";
     foreach my $row ( @{$board} ) {
         my $glyph = substr( $row->{status}, 0, length( $row->{status} ) - length( $row->{status_name} ) ) =~ s/\s+\z//r;

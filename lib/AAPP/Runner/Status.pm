@@ -613,6 +613,7 @@ sub _build_plan_record
     my ( $wt, $wtb ) = AAPP::State::plan_worktree($pf);
     my $fb = AAPP::State::plan_field( $pf, 'Feature Branch' );
     $fb = undef if defined $fb && $fb eq 'none';
+    my ( $landing, $landing_branch ) = $kind eq 'group' ? ( AAPP::State::group_landing($pf), AAPP::State::group_branch($pf) ) : ();
 
     my ( $done, $total, $unit ) = AAPP::State::plan_progress($pf);
     my $progress;
@@ -657,6 +658,8 @@ sub _build_plan_record
         worktree       => $wt,
         branch         => $wtb,
         feature_branch => $fb,
+        landing        => $landing,
+        landing_branch => $landing_branch,
         depth          => $depth,
         members        => [],
         requests       => $requests,
@@ -1094,6 +1097,7 @@ sub _render_plan_board_lines
     foreach my $p ( @{ $plans->{items} } ) {
         my $lbl = $p->{status_label};
         $lbl .= " → $p->{worktree}" if defined $p->{worktree} && $p->{worktree} ne '';
+        $lbl .= " · on $p->{landing_branch}" if $p->{kind} eq 'group' && defined $p->{landing_branch};
         if ( defined $p->{progress} ) {
             if ( $p->{kind} eq 'group' || $p->{status} eq 'in-development' || $p->{status} eq 'blocked' ) {
                 $lbl .= " · $p->{progress}{unit} $p->{progress}{done}/$p->{progress}{total}";
@@ -1333,6 +1337,7 @@ sub _plan_to_json
         worktree       => AAPP::JSON::json_strn( $p->{worktree} ),
         branch         => AAPP::JSON::json_strn( $p->{branch} ),
         feature_branch => AAPP::JSON::json_strn( $p->{feature_branch} ),
+        landing        => AAPP::JSON::json_strn( $p->{landing} ),
         members        => AAPP::JSON::json_list(@member_objs),
         requests       => $req,
         must_rebase    => $must_rebase,

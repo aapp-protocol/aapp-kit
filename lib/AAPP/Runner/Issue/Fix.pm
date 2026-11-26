@@ -117,7 +117,8 @@ sub _options
 }
 
 # Usage     : my ($gfile, $branch) = _group_branch($query)
-# Purpose   : A group plan in development and its feature branch; any other plan refuses.
+# Purpose   : A group plan in development and its landing branch (AAPP::State::group_branch: its feature
+#             branch, or its parent); any other plan refuses.
 # Returns   : (file, branch), or () after an [ ERROR ] line.
 sub _group_branch
 {
@@ -131,10 +132,10 @@ sub _group_branch
         AAPP::Logger::print_msg( 'ERROR', File::Basename::basename( $gf, '.md' ) . ' is not a group plan.' );
         return ();
     }
-    my $fb = AAPP::State::plan_field( $gf, 'Feature Branch' ) // '';
+    my $fb = AAPP::State::group_branch($gf) // '';
     my $has = $fb ne '' ? ( AAPP::Git::Refs::ref_exists("refs/heads/$fb") )[1] : 0;
     if ( ( AAPP::Config::plan_status_slug($gf) // '' ) ne 'in-development' || !$has ) {
-        AAPP::Logger::print_msg( 'ERROR', 'Group ' . ( AAPP::State::plan_field( $gf, 'Plan ID' ) // '' ) . ' is not ⚡ In Development with a feature branch.' );
+        AAPP::Logger::print_msg( 'ERROR', 'Group ' . ( AAPP::State::plan_field( $gf, 'Plan ID' ) // '' ) . ' is not ⚡ In Development with a landing branch.' );
         return ();
     }
     return ( $gf, $fb );

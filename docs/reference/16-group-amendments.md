@@ -19,6 +19,8 @@ A deviation (`aapp amend deviation`) is the exception: it departs from the plan'
 
 A group is drafted by `aapp group draft <slug>`, started by `aapp group start <gid> [ base <branch> ]` and archived by `aapp group done <gid>` once every member is done (`aapp start` and `aapp done` on a group run the same). A plan joins it with `aapp group add <gid> <pid> <position> "<text>"`, the text its line in `## 3. Members & Order`; `aapp group order` moves a member, `aapp group remove` takes one not started out. The group's specification ends at `<!-- AAPP-GROUP-SPEC:END -->`: a member reads it with `aapp group spec <gid>` at start and at every resume, and `aapp group <gid>` shows the member pipeline ([02. CLI](02-cli-commands-and-verbs.md#aapp-group)).
 
+Before freeze, `aapp group landing <gid> ( feature | parent )` sets the group's `* **Landing:**`, where its members start and land: `feature` (the default) its own feature branch, merged into the parent by the group's `done`; `parent` the group's parent itself, no feature branch, each member landing there with its own `done` ([10. Integration](10-integration-and-rebase.md)). The ledger works the same under both; only the branch a `land-now` change lands on follows the landing.
+
 ---
 
 ## 1. Roles
@@ -51,7 +53,7 @@ A group is drafted by `aapp group draft <slug>`, started by `aapp group start <g
    ```
    The commit carries `Amendment: R<n>` and is not listed in the requester's `Commits`.
    - **Normal (requester's worktree):** the commit stays on the requester's branch; `R<n>` becomes `committed`, and the requester's `done` records it in its own plan and marks `R<n>` `closed · landed <sha>`.
-   - **Immediate (`land-now`):** `request … land-now` or `approve … land-now` opens a temporary mini plan (`current/amend-<ledger>-R<n>.md`) so the change lands at once on the ledger plan's branch (a group's feature branch, or a lone plan's Base branch), recording it in the requester's plan (`Target Files` and `### Amendments`) immediately.
+   - **Immediate (`land-now`):** `request … land-now` or `approve … land-now` opens a temporary mini plan (`current/amend-<ledger>-R<n>.md`) so the change lands at once on the ledger plan's branch (a group's landing branch: its feature branch, or its parent under `* **Landing:** parent`; a lone plan's Base branch), recording it in the requester's plan (`Target Files` and `### Amendments`) immediately.
 4. **Close** (requester's `done` or `abort`): every request of the plan, file or heading, is closed in its archive commit.
 
 A later change to the same file is a new request. A requester has one open request per file (`pending`, `approved`, or `committed`): a second one is refused until the first is closed. A request for a file the requester's own Out of Bounds covers is refused, naming the entry: the write guard would refuse that file even when granted. A request no longer needed (`pending` or `approved`, not yet committed) is withdrawn:
