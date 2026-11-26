@@ -7,7 +7,7 @@
 * **Changelog Mode:** plan
 * **Status:** ⚡ In Development
 * **Emergency Hotfixes:** #294
-* **Base:** `3e560551` (feature/cli-grammar-standardization)
+* **Base:** `21016cfb` (feature/cli-grammar-standardization)
 * **Worktree:** .workspace/P206 (plan/P206-group-landing-switch)
 * **Group:** P-204
 * **Commits:** `87369270`, `dcc6f590`
