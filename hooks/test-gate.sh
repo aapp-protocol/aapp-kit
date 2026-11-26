@@ -33,6 +33,7 @@ DOCS_TEST_CMD='AAPP_TEST_SANDBOX_STRICT=1 ./aapp test file doc_links quiet'
 envelope="$(cat)"
 field() { printf '%s\n' "$envelope" | sed -nE "s/.*\"$1\":[[:space:]]*\"([^\"]*)\".*/\1/p" | head -n 1; }
 plan_id="$(field plan_id)"
+payload_type="$(field type)"
 worktree="$(field worktree)"
 root="${AAPP_REPO_ROOT:-$(git rev-parse --show-toplevel)}"
 
@@ -55,7 +56,7 @@ fi
 
 # Open review findings and unticked review fixes refuse `done` (P-138), until the Perl `done` checks
 # them itself (P-119). The kit's own checkout runs its own aapp, which knows `review`.
-if [ -n "$plan_id" ]; then
+if [ -n "$plan_id" ] && { [ "$payload_type" = "plan" ] || [ "$payload_type" = "group" ]; }; then
     aapp_bin="aapp"
     [ -x ./aapp ] && aapp_bin="./aapp"
     if ! review_out="$("$aapp_bin" review check "$plan_id" 2>&1)"; then

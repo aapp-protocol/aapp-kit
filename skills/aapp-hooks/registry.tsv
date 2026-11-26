@@ -26,4 +26,4 @@
 # Register hooks using: aapp hook-hash <path> [event] [timeout] [mode]
 # Audit hooks using:    aapp hooks
 # ==============================================================================
-pre-done	.agents/hooks/test-gate.sh	sha256:3c3ac9560c115c0d2a8faf30530a6122fffa90b22089d85db6f085206d3a7b3c	900	gate
+pre-done	.agents/hooks/test-gate.sh	sha256:0ca4ad1267d75c5b37da9ebc132260d49eb5c1f2cccf607327a952200aa587f5	900	gate
