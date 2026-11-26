@@ -2,6 +2,7 @@
 
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #293 | `Medium` | `CLI` | 2026-11-26 | 2026-11-26 |  | Duplicate of #276 |  |
 | #294 | `High` | `CORE` | 2026-11-26 | 2026-11-26 | `7a63903d` | a group fix's mini plan keeps its Group field in its header (#294); unblocks P-206 |  |
 | #295 | `High` | `HOOK` | 2026-11-26 | 2026-11-26 | `8bf8da65` | Direct fix (no plan) |  |
 | #286 | `High` | `GAP` | 2026-11-23 | 2026-11-25 | `066fdcf0` | [P-226](P226-pre-done-miniplan-and-payload.md) - Pre Done Miniplan And Payload |  |
