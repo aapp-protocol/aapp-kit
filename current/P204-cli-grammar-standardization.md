@@ -300,7 +300,7 @@ A group plan (`# 🧩 Group Plan P-<n>:`, the one marker verbs read) is a planni
 - **R16** 2026-11-25 · P-153 · `lib/AAPP/Runner/Plan/Tdd.pm` · plan draft returns a result (P-153 §2.9): tdd's auto-draft renders it and takes its return number · for P-214 — committed
 - **R17** 2026-11-25 · P-153 · `lib/AAPP/Runner/Issue/Hotfix.pm` · plan draft returns a result (P-153 §2.9): hotfix's plan draft renders it and takes its return number · for P-210 — committed
 - **R18** 2026-11-26 · P-153 · `lib/docs/verbs/status.md` · The member guide now names 'aapp group spec <gid>' (P-153 Task 3.5): the Plans pillar's guide line · for P-206 — committed
-- **R19** 2026-11-26 · P-153 · `lib/AAPP/Runner/Help.pm` · The short forms become lib/aliases.tsv lines (P-153 Task 3.3a): help resolves a topic through AAPP::Runner::canonical_name, not short_form · for P-217 — approved (Lorand Veres)
+- **R19** 2026-11-26 · P-153 · `lib/AAPP/Runner/Help.pm` · The short forms become lib/aliases.tsv lines (P-153 Task 3.3a): help resolves a topic through AAPP::Runner::canonical_name, not short_form · for P-217 — committed
 - **R20** 2026-11-26 · P-153 · `docs/reference/06-plugin-protocol.md` · plan-status leaves (P-153 Task 3.3a): the plugin protocol's list of read-only verbs names plan status · for P-210 — approved (Lorand Veres)
 
 ### Decisions
