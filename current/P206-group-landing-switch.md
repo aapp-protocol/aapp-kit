@@ -97,14 +97,14 @@ Task 1.1, the field:
 - [x] `t/core/doc_group.t::test_head_fields_in_definition_order` -> altered (P-153's): `Members`, `Feature Branch`, then `Landing`, the protocol block last
 
 Task 1.2, `aapp group landing`:
-- [ ] `t/verb/group.t::test_landing_sets_parent_and_commits` -> on a group Under Review the field becomes `parent` in one commit `group(landing): P-<n> parent` holding the group plan alone
-- [ ] `t/verb/group.t::test_landing_allowed_while_refining` -> a group 📝 Refining is accepted
-- [ ] `t/verb/group.t::test_landing_refused_from_frozen` -> Frozen and In Development: exit 1, plan unchanged, the message names going back to Refining
-- [ ] `t/verb/group.t::test_landing_refuses_non_group` -> a lone plan or a member: exit 1, nothing changes
-- [ ] `t/verb/group.t::test_landing_refuses_unknown_value` -> an unknown or missing value: exit 1, both values named, nothing changes
-- [ ] `t/verb/group.t::test_landing_inserts_missing_field` -> a group without the field gets it after `Feature Branch`
-- [ ] `t/verb/group.t::test_landing_same_value_no_commit` -> the value already set: a notice, exit 0, no commit
-- [ ] `t/verb/group.t::test_landing_fires_noun_events` -> a `pre-group` veto writes nothing; `post-group` and the log event carry `landing`, the group and the value
+- [x] `t/verb/group.t::test_landing_sets_parent_and_commits` -> on a group Under Review the field becomes `parent` in one commit `group(landing): P-<n> parent` holding the group plan alone
+- [x] `t/verb/group.t::test_landing_allowed_while_refining` -> a group 📝 Refining is accepted
+- [x] `t/verb/group.t::test_landing_refused_from_frozen` -> Frozen and In Development: exit 1, plan unchanged, the message names going back to Refining
+- [x] `t/verb/group.t::test_landing_refuses_non_group` -> a lone plan or a member: exit 1, nothing changes
+- [x] `t/verb/group.t::test_landing_refuses_unknown_value` -> an unknown or missing value: exit 1, both values named, nothing changes
+- [x] `t/verb/group.t::test_landing_inserts_missing_field` -> a group without the field gets it after `Feature Branch`
+- [x] `t/verb/group.t::test_landing_same_value_no_commit` -> the value already set: a notice, exit 0, no commit
+- [x] `t/verb/group.t::test_landing_fires_noun_events` -> a `pre-group` veto writes nothing; `post-group` and the log event carry `landing`, the group and the value
 
 Task 2.2, the lifecycle under `parent`:
 - [ ] `t/verb/group.t::test_group_without_landing_starts_as_feature` -> a group without the field cuts `feature/<slug>` at start
@@ -142,7 +142,7 @@ Task 2.1, the landing branch and its readers:
 
 ### Phase 1: The field and the command
 - [x] Task 1.1: The group template writes `* **Landing:** feature`; `AAPP::State::group_landing`. Tests: Required Tests, Task 1.1. Checked unchanged: `t/verb/group.t::test_draft_group_scaffolds_group_plan`, `t/verb/group.t::test_template_delimiter_and_commands`; the group fixtures written without the field (`t/verb/commit.t`'s amendment tests, `t/verb/amend.t`'s group) read as `feature`.
-- [ ] Task 1.2: `aapp group landing <gid> ( feature | parent )` (§2.2): the spec, `args_read` and the result; the status gate, the refusals, the write under lock, the commit, the no-change case. Tests: Required Tests, Task 1.2.
+- [x] Task 1.2: `aapp group landing <gid> ( feature | parent )` (§2.2): the spec, `args_read` and the result; the status gate, the refusals, the write under lock, the commit, the no-change case. Tests: Required Tests, Task 1.2.
 
 ### Phase 2: The landing branch
 - [ ] Task 2.1: `AAPP::State::group_branch`; the readers that switch and the ones that stay (§2.3), status JSON `landing`. Tests: Required Tests, Task 2.1. Checked unchanged, a `feature` group as before:
