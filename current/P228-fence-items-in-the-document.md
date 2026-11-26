@@ -31,11 +31,11 @@ The document is also held as flat lines per section, so every walk scans its lin
 - `$FENCE_CHAR` becomes `@FENCE_CHARS` (`` ` ``, `~`); `$FENCE_MIN` stays 3. `_fence_open` and `_fence_closes` are private to the cutter; `fenced` and `is_fence` leave.
 
 ### 2.2 The section cutter (`AAPP::Doc`)
-- **One cutter for every type:** `$doc->cut_blocks(\@raw, $stop)` traverses the list it is given and moves the lines from one part to another by reference (spliced off the raw list into the blocks, no copies): the head lines (up to the first `## ` outside a fence), then one block per `## ` heading outside a fence.
+- **One cutter for every type:** `$doc->cut_sections(\@raw, $stop)` traverses the list it is given and moves the lines from one part to another by reference (spliced off the raw list into the blocks, no copies): the head lines (up to the first `## ` outside a fence), then one block per `## ` heading outside a fence.
 - **Fence items:** inside every block, each fence is one item, `{ kind => 'fence', lines => [ <opener>, …, <closer> ] }`. `AAPP::Doc::render_item` renders it (its lines unchanged), so a read and save is byte-identical; a type's `render_item` passes a fence item to it.
 - **The stop line:** `$stop`, checked only outside fences, ends the cut: from it to the end is one block, uncut. The type's cut passes its custom marker, so `AAPP::Doc` never knows the custom block.
 - **Section keys:** each block's key comes from `$self->section_key($heading)`. The default, in `AAPP::Doc`, is the heading's own name (glyph and number removed); `Doc::Plan` overrides it with `@HEADERS`, `Doc::Group` with `@SECTIONS` (method dispatch, no callback).
-- **The type's cut** (`Doc::Plan::cut`, inherited by `Doc::Group`): `cut_blocks` with `$CUSTOM_MARKER`, then `_cut_head` on block 0 and the custom block's order, as now.
+- **The type's cut** (`Doc::Plan::cut`, inherited by `Doc::Group`): `cut_sections` with `$CUSTOM_MARKER`, then `_cut_head` on block 0 and the custom block's order, as now.
 - **Line numbers:** `line_number($order, $i)` counts the flattened lines of the blocks before `$order` and of the first `$i` items of block `$order` (a fence item or a sub-block stands for many lines), so `order_check` (`Doc::Plan`, `Doc::Group`) and `_lines_check` report true file lines.
 
 ### 2.3 Readers walk the document's own lists
@@ -78,7 +78,7 @@ Task 2.1
 Altered: `t/core/doc.t::test_selectors_skip_fences` (the selectors see fence items, not `fenced`). Checked unchanged: the other tests of `t/core/doc.t`, `t/core/doc_plan.t` and `t/core/doc_group.t`; `t/core/pre-commit.t::test_spec_delimiter_passes_fence_lock` and the other design-lock tests; `t/core/group_docs.t` (base hashes unchanged); the full suite for `State`'s readers, `required_ticks` and every round trip.
 
 ### Phase 1: The fence rule and the cutter
-- [ ] Task 1.1: The fence rule (§2.1), `cut_blocks` with fence items, the stop line, the default `section_key` and `line_number` (§2.2) in `lib/AAPP/Doc.pm`; `Doc::Plan::cut` calls `cut_blocks`. Tests: Required Tests, Task 1.1; contract `lib/docs/core/doc.md`.
+- [ ] Task 1.1: The fence rule (§2.1), `cut_sections` with fence items, the stop line, the default `section_key` and `line_number` (§2.2) in `lib/AAPP/Doc.pm`; `Doc::Plan::cut` calls `cut_sections`. Tests: Required Tests, Task 1.1; contract `lib/docs/core/doc.md`.
 
 ### Phase 2: The walks
 - [ ] Task 2.1: `Doc::Plan`'s and `Doc::Group`'s walks over `section_list`, skipping fence items (§2.3). Tests: Required Tests, Task 2.1; contracts `lib/docs/core/doc_plan.md`, `lib/docs/core/doc_group.md`.
@@ -93,8 +93,8 @@ Altered: `t/core/doc.t::test_selectors_skip_fences` (the selectors see fence ite
 ## 💥 4. Blast Radius & System Boundaries
 
 ### 📂 Target Files (Modifications & Additions)
-- [ ] `lib/AAPP/Doc.pm` -> The fence rule; `cut_blocks`, fence items, the stop line, the default `section_key`, `line_number`; fence functions private.
-- [ ] `lib/AAPP/Doc/Plan.pm` -> Its cut calls `cut_blocks`; its walks skip fence items.
+- [ ] `lib/AAPP/Doc.pm` -> The fence rule; `cut_sections`, fence items, the stop line, the default `section_key`, `line_number`; fence functions private.
+- [ ] `lib/AAPP/Doc/Plan.pm` -> Its cut calls `cut_sections`; its walks skip fence items.
 - [ ] `lib/AAPP/Doc/Group.pm` -> `_spec_lines` skips fence items.
 - [ ] `lib/AAPP/State.pm` -> The view keeps items; its readers skip fence items.
 - [ ] `lib/AAPP/Runner/Plan/Done.pm` -> `required_ticks` skips fence items.
