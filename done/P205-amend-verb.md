@@ -205,6 +205,7 @@ Each action declares its spec, reads through `args_read` and returns its result 
 - [ ] `lib/AAPP/GroupDocs.pm` -> The drift refusals name `aapp amend decision`.
 - [ ] `t/core/group_docs.t` -> The refusal names the new form.
 - [ ] `lib/docs/core/group_docs.md` -> Its contract line.
+- [x] `lib/AAPP/Doc/Plan.pm` -> R21 (by P-206)
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
@@ -224,6 +225,7 @@ Each action declares its spec, reads through `args_read` and returns its result 
 ### Amendments
 - **DEV-1** 2026-11-25 · Shared helpers that print their own refusal run through one AAPP::Util wrapper that turns their [ ERROR ] text into the result's message; P-220 removes it once helpers return their message
 - **DEV-2** 2026-11-25 · Task 2.3 converts nothing: P-204's ledger is run by develop's aapp, in the old format, until the group lands; no other group in current/ has request lines
+- R21 2026-11-26 · `lib/AAPP/Doc/Plan.pm` · Landing joins the group kind's head fields, defined in Doc::Plan's %FIELDS{group} (P-206 §2.1): one line after Feature Branch (by P-206, landed `e5ab17fb`)
 
 ---
 

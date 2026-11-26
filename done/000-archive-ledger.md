@@ -88,3 +88,4 @@
 | 2026-11-25 | `P-213` | [`P213-pickup-grammar.md`](P213-pickup-grammar.md) | none | `37e10df4` | Pickup Grammar (tdd (13/13)) |
 | 2026-11-25 | `P-205` | [`P205-amend-verb.md`](P205-amend-verb.md) | none | `56591719` | Amend Verb (tdd (41/41)) |
 | 2026-11-26 | `P-153` | [`P153-group-noun-and-architecture-spec.md`](P153-group-noun-and-architecture-spec.md) | none | `3e560551` | Group Noun & Architecture Specification Projection (tdd (87/87)) |
+| 2026-11-26 | `P-206` | [`P206-group-landing-switch.md`](P206-group-landing-switch.md) | none | `e5ab17fb` | Group Landing Switch (tdd (43/43)) |
