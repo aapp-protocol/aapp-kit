@@ -13,5 +13,6 @@
 
 ## 📋 Queued
 ### 🔺 Urgent
+- [ ] #295 -> The test gate runs 'aapp review check' on every pre-done payload; an issue fix's landing sends plan_id '#<n>', the review check refuses it, so every issue close is vetoed (queued 2026-11-26)
 ### Normal
 ### Low
