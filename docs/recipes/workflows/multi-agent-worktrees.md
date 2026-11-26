@@ -68,7 +68,7 @@ aapp done P-2 squash
 ## ⚠️ Critical Invariants & Gotchas
 - **No Shared Working Trees**: Never point two active agents to the same worktree directory. Each agent must have its own `.workspace/<slug>` directory.
 - **Never Cross-Amend Plans**: An agent in `.workspace/P1` must never edit `.plans/current/P2-*.md`. Plans in development are amended only by the session working them.
-- **Circuit Breaker (`aapp pause`)**: If you need to step away or pause all active agents at once, run `aapp pause "lunch break"`. It discovers all active worktrees and quarantines uncommitted changes into SHA-addressed stashes simultaneously.
+- **Circuit Breaker (`aapp pause hold`)**: If you need to step away or pause all active agents at once, run `aapp pause hold reason "lunch break"`. It discovers all active worktrees and quarantines uncommitted changes into SHA-addressed stashes simultaneously.
 
 ## 🔗 Related References
 - 📖 [Technical Manual: Multi-Worktree Architecture](../../../MANUAL.md#linked-worktree-hook-architecture--universal-dispatching)

@@ -880,7 +880,7 @@ sub test_pause_blocks_code_commits
     bump();
     $self->ok_cmd( 'git', 'add', 'src/pause_code.py', 'CHANGELOG.md', '.plans' );
     commit_says( $self, 'before pause', 'PASS', 'feat: add pause target' );
-    verb_ok( $self, 'pause', 'focusing on another project' );
+    verb_ok( $self, 'pause', 'hold', 'reason', 'focusing on another project' );
     append( 'src/pause_code.py', "def f2(): pass\n" );
     bump();
     $self->ok_cmd( 'git', 'add', 'src/pause_code.py', 'CHANGELOG.md' );
@@ -903,7 +903,8 @@ sub test_pause_blocks_code_commits
     verb_ok( $self, 'pause', 'resume' );
     my $merge = $self->ok_cmd( 'git', 'rev-parse', '--git-path', 'MERGE_HEAD' )->{out} =~ s/\s+\z//r;
     AAPP::Tests::write_text( $merge, '' );
-    verb_fails( $self, 'pause', 'in-flight test' );
+    my $refused = verb_fails( $self, 'pause', 'hold', 'reason', 'in-flight test' );
+    $self->match_or_die( $refused->{err}, qr/merge in progress/, 'the pause is refused for the merge' );
     unlink($merge) or die "cannot remove $merge: $!\n";
     append( 'src/pause_code.py', "def f3(): pass\n" );
     bump();
@@ -927,7 +928,7 @@ sub test_pause_inside_plans_worktree
         $self->true_or_die( $got eq $want, "$label, $file: want $want", "got $got\n$r->{out}$r->{err}" );
         return 1;
     };
-    verb_ok( $self, 'pause', 'drafting while paused' );
+    verb_ok( $self, 'pause', 'hold', 'reason', 'drafting while paused' );
     $commit_in_plans->( 'while paused', @{$_} ) foreach ( [ 'current/draft.md', 'PASS' ], [ 'pickup.md', 'PASS' ], [ 'pickup/idea.md', 'PASS' ],
         [ 'ISSUES.md', 'PASS' ], [ 'issues/x.md', 'PASS' ], [ 'done/P01.md', 'BLOCK' ] );
     verb_ok( $self, 'pause', 'resume' );
@@ -947,7 +948,7 @@ sub test_pause_quarantines_every_worktree
     $self->ok_cmd( 'git', 'worktree', 'add', '-q', $other, '-b', 'branch2' );
     AAPP::Tests::write_text( 'src/dirty_dev.txt',       "dirty develop\n" );
     AAPP::Tests::write_text( "$other/src/dirty_wt.txt", "dirty wt2\n" );
-    verb_ok( $self, 'pause', 'quarantine multi-worktree' );
+    verb_ok( $self, 'pause', 'hold', 'reason', 'quarantine multi-worktree' );
     $self->eq_or_die( $self->ok_cmd( 'git', 'status', '--porcelain' )->{out},                 '', 'the main checkout is clean' );
     $self->eq_or_die( $self->ok_cmd( 'git', '-C', $other, 'status', '--porcelain' )->{out}, '', 'the second worktree is clean' );
     verb_ok( $self, 'pause', 'resume' );
@@ -964,7 +965,7 @@ sub test_resume_conflict_loses_nothing
     $self->ok_cmd( 'git', 'add', 'src/conflict.txt' );
     $self->ok_cmd( 'git', 'commit', '-qm', 'add conflict base', '--no-verify' );
     AAPP::Tests::write_text( 'src/conflict.txt', "modified for stash\n" );
-    verb_ok( $self, 'pause', 'conflict test' );
+    verb_ok( $self, 'pause', 'hold', 'reason', 'conflict test' );
     AAPP::Tests::write_text( 'src/conflict.txt', "conflicting change while away\n" );
     $self->ok_cmd( 'git', 'commit', '--no-verify', '-qam', 'upstream conflicting commit' );
     verb_fails( $self, 'pause', 'resume' );

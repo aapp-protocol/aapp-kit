@@ -5,23 +5,19 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Pause  ();
 use AAPP::Runner ();
 
-# The words of 'aapp pause'; any other first word starts the reason.
-our @WORDS = qw(status resume);
+# The words of 'aapp pause'.
+our @WORDS = qw(hold status resume);
 
-# Usage     : AAPP::Runner::Pause->run([shared] [<reason>…] | status | resume)
-# Purpose   : The pause noun: 'status' and 'resume' go to their modules (AAPP::Runner::Pause::*);
-#             anything else engages the pause with AAPP::Pause::pause.
-# Returns   : RETURN_OK; RETURN_FAIL when refused.
+# Usage     : AAPP::Runner::Pause->run( ( hold | status | resume ) …)
+# Purpose   : The pause noun: reads its first parameter and runs AAPP::Runner::Pause::<Word>; a bare noun
+#             prints its help.
+# Returns   : The word's result; a refusal for an unknown word.
 sub run
 {
     my ( $class, @args ) = @_;
-    if ( @args && grep { $_ eq $args[0] } @WORDS ) {
-        return AAPP::Runner::delegate( 'AAPP::Runner::Pause', 'pause word', \@WORDS, @args );
-    }
-    return AAPP::Pause::pause(@args);
+    return AAPP::Runner::delegate( 'AAPP::Runner::Pause', 'pause word', \@WORDS, @args );
 }
 
 1;

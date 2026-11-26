@@ -55,7 +55,7 @@ The kit is built on plain Git features, and they stay useful on their own:
 * **Orphan branches as worktrees**: `plans`, `agents` and `githooks` share no history with your code. Switching, rebasing or merging code branches never touches your plans.
 * **Versioned hooks**: `aapp init` sets `core.hooksPath` to `.githooks`, so the hooks are tracked and shared like any other branch.
 * **Safe sync**: `aapp push`, `aapp pull` (`--ff-only` by default) and `aapp sync` move all three worktrees in one step.
-* **Named stashes**: `aapp pause` sets in-flight work aside in every worktree as named stashes; `aapp pause resume` restores it.
+* **Named stashes**: `aapp pause hold` sets in-flight work aside in every worktree as named stashes; `aapp pause resume` restores it.
 * **Notes that survive rewrites**: `aapp note` sets `notes.rewriteRef` so notes in `refs/notes/commits` and `refs/notes/ai` follow amends and rebases.
 * **Rebase, not merge**: plan branches take fixes with `git rebase --autostash <parent>`, which keeps their history linear.
 

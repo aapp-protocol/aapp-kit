@@ -180,7 +180,7 @@ Unified observer hook dispatched across all issue operations and transitions.
 | Withdraw | `"withdraw"` | `issue_id` (string), `reason` (string) |
 
 ### 11. `post-pause`
-Dispatched after the master emergency brake pauses the project.
+Dispatched after `aapp pause hold` pauses the project.
 
 | Field | Type | Holds |
 | :--- | :--- | :--- |

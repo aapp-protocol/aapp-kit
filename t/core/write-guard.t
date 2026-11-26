@@ -618,7 +618,7 @@ sub test_pause_blocks_code_writes
 EOF
     verb_ok( $self, 'active', 'P-50' );
     decision( $self, 'before pause: the target', 'ALLOW', 'src/paused_target.py' );
-    verb_ok( $self, 'pause', 'away on vacation' );
+    verb_ok( $self, 'pause', 'hold', 'reason', 'away on vacation' );
     decisions(
         $self,
         [ 'paused: the target',               'DENY',  'src/paused_target.py', 'circuit_breaker' ],

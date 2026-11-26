@@ -376,11 +376,11 @@ Details: [12. Git Plumbing](12-git-plumbing.md#push-pull-and-sync). Settings: [B
 
 ### `aapp pause`
 ```text
-aapp pause [shared] [reason]
+aapp pause hold [ shared ] [ reason "<text>" ]
 aapp pause status
 aapp pause resume
 ```
-- `pause`: the emergency brake. In-flight changes in every mounted worktree are set aside into named stashes, leaving the trees clean, and writes to code, rules, templates and hooks are refused until `pause resume`. Running it again while paused prints one line (since when, why) and changes nothing. Only this form reads a reason.
+- `pause hold`: the emergency brake. In-flight changes in every mounted worktree are set aside into named stashes, leaving the trees clean, and writes to code, rules, templates and hooks are refused until `pause resume`. Running it again while paused prints one line (since when, why) and changes nothing. `reason "<text>"` is the one text, taken whole (default `developer paused project`).
   - It refuses while a merge, rebase or cherry-pick is unfinished in any worktree.
   - Stashes include untracked files but never ignored ones (`git stash push --include-untracked`, never `--all`), so private files such as `.plans/pickup/` stay where they are. Which files were staged is recorded, and restored as unstaged.
   - All or nothing: if one worktree cannot be stashed, every stash made by that run is undone.
@@ -388,6 +388,7 @@ aapp pause resume
 - `shared`: also commits `.plans/PAUSED.md`, so the pause reaches the team through `aapp push`.
 - `pause status` (no arguments): whether the project is paused; when it is, the reason, time and user, the stashes and the worktrees.
 - `pause resume` (no arguments): checks for commits made since the pause, restores the stashes, runs the planning health check and lifts the brake.
+- `aapp pause` alone prints this help and changes nothing. With `json` each command answers with one document ([08. JSON Output](08-output-json.md#a-commands-document)).
 
 Skill: `/aapp-pause`.
 
