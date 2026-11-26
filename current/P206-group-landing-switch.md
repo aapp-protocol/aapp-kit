@@ -231,6 +231,7 @@ Task 2.1, the landing branch and its readers:
 
 ### Amendments
 - R18 2026-11-26 · `lib/docs/verbs/status.md` · The member guide now names 'aapp group spec <gid>' (P-153 Task 3.5): the Plans pillar's guide line (by P-153, landed `3e560551`)
+- **DEV-1** 2026-11-26 · Landing is defined in Doc::Plan's %FIELDS{group}, where the group kind's head fields live until P-227 (R21), not in Doc::Group; its allow-list and value check are in Doc::Group
 
 ---
 
