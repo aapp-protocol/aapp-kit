@@ -1,8 +1,8 @@
 # 🗺️ Plan P-227: Plan Document Header Module
-* **Created:** 2026-11-25 | **Last Refined:** 2026-11-25
+* **Created:** 2026-11-25 | **Last Refined:** 2026-11-26
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-227
-* **Changelog:** Changed: plan documents split into a shared header module, Blast Radius and ledger line modules, and per-kind body modules
+* **Changelog:** Changed: plan documents are read by one reader that takes the type from the title; the doc header is owned by Doc::Head with one getter and one setter; Blast Radius and ledger lines get shared modules; each type has its body module
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -14,51 +14,95 @@
 ---
 
 ## 1. Context & Architectural Goal
-A plan, a group plan and a mini plan share almost the whole header (a few fields differ per kind), the Blast Radius section (plans, groups, mini plans) and the amendment lines (plans and groups). Today all of it lives in `AAPP::Doc::Plan`: about 23 of its 58 functions (~460 of ~1,430 lines) are header or generic work, so reading a group plan loads the whole plan body, and the group kind (P-153's `AAPP::Doc::Group`) can only sit on `Doc::Plan`.
+A plan document is read today as one kind, `AAPP::Doc::Plan`, whatever its title: a group plan read by `AAPP::State` gets the plan's section keys. The header has no owner: `%FIELDS`, the shared-line code (`partner`, `joined`, `_dirty`) and the slot search live in `Doc::Plan`, five modules build header lines as text (`field_render`, 14 calls), and others reach into the header block. About 23 of `Doc::Plan`'s functions are header or generic work, so reading a group loads the whole plan body.
 
-**Goal:** each shared part in one module, each body in its kind's module; save writes the header, then the body. A pure move: function bodies, names, arguments and returns stay as they are; only callers change their package prefix or reader. Runs after group P-204 lands and after P-228 (fences held as one item in the cut, #292), so the move works on a document already cut into sections and fence items.
+**Goal:** one reader; line 1 gives the document's **type** and the module that reads it. The **doc header** is owned by `AAPP::Doc::Head`: one declared list, one getter, one setter, one function that puts its lines in a list; `save` only writes. The Blast Radius lines and the ledger lines are shared modules; each type's body is its module. Runs after group P-204 lands and after P-228 (the document is already cut into sections and fence items).
 
 ---
 
 ## 2. Technical Blueprint
 
-### 2.1 Modules
+### 2.1 Words
+- A document has a **type**, read from its title, and is read by a **module**: never "class" or "kind" for a document. "kind" stays only for an item inside a block (header, protocol, fence).
+- Four types, each with its own job and doc header: **plan**, **group**, **miniplan** (an issue fix, `# 🩹 Issue Fix #<n>`), **amendment** (`# 🧩 Amendment <label>: <summary>`, written by `aapp plan amend` for a land-now amendment; it cuts its own branch and worktree). The Amendments Ledger is a section of a plan or group body, not a document.
+- The lines under the title are the **doc header**.
+
+### 2.2 Modules
 | Module | Parent | Owns |
 | :--- | :--- | :--- |
-| `AAPP::Doc` | — | Generic, unchanged: read, lines, headings, fences, the forms, save, move, the hash record |
-| `AAPP::Doc::Head` (`NEW`) | `AAPP::Doc` | The plan-document header and the section access every kind shares (§2.2) |
-| `AAPP::Doc::Targets` (`NEW`) | functions | The Blast Radius lines: `target_path`, `target_parse`, `target_render`, `owner_target_parse`, `$TARGETS_HEADING`, `$OOB_HEADING` |
-| `AAPP::Doc::Ledger` (`NEW`) | functions | The amendment lines: `request_parse`, `request_render`, `%LEDGER_SERIES`, `ledger_number`, `decision_parse`, `decision_render`, `deviation_parse`, `deviation_render`, `owner_record_parse`, and any line kind P-204's members add (P-208's correction lines) |
-| `AAPP::Doc::Plan` | `AAPP::Doc::Head` | The plan body: `@HEADERS`, `section_key`, `default_heading`, `add_section`, `lock_marked`, `order_check`, `_lines_check`, `finding_*`, `fix_*` (plans and mini plans) |
-| `AAPP::Doc::Group` | `AAPP::Doc::Head` | The group body (P-153); only its parent line changes |
+| `AAPP::Doc` | — | Read, lines, the forms (`insert`, `append`, `remove`, `replace`, and `content_end` from `Doc::Plan::_content_end`), headings, the cutter (P-228), save, move, the hash record; the title: `title`, `set_title($text)`, `title_name`; `type_module($first_line)` (default: the module called) |
+| `AAPP::Doc::Head` (`NEW`) | `AAPP::Doc` | The types (`@TYPES`, `type_of_title`, `type`, `type_module`), the doc header (§2.4), the protocol block, the custom section, sections by name |
+| `AAPP::Doc::Targets` (`NEW`) | functions | Target Files and Out of Bounds lines: `target_path`, `target_parse`, `target_render`, `owner_target_parse`, `$TARGETS_HEADING`, `$OOB_HEADING`, `@TARGET_MARKERS` |
+| `AAPP::Doc::Ledger` (`NEW`) | functions | Amendment lines: `request_parse`, `request_render`, `%LEDGER_SERIES`, `ledger_number`, `decision_parse`, `decision_render`, `deviation_parse`, `deviation_render`, `owner_record_parse`, and any line kind P-204's members add (P-208's correction lines) |
+| `AAPP::Doc::Plan` | `AAPP::Doc::Head` | The plan body, read also for miniplan and amendment: `@HEADERS`, `section_key`, `default_heading`, `add_section`, `order_check`, `_lines_check`, `finding_*`, `fix_*`, `@FINDING_STATES` |
+| `AAPP::Doc::Group` | `AAPP::Doc::Head` | The group body (P-153); adjusted to this design at implementation (§2.7) |
 
-### 2.2 `AAPP::Doc::Head`
-Moved from `Doc::Plan` unchanged:
-- **Kinds and fields:** `@KINDS`, `%FIELDS` (each kind's ordered field list), `kind_of_title`, `kind`, `title`, `title_name`.
-- **The head block:** `cut`, `_cut_head`, `_index_head`, `_head_item`, `field_parse`, `field_render`, `render_item`, `field`, `field_names`, `set_field`, `_dirty`, `_field_slot`.
-- **Header values:** `blocked_on_parse`, `blocked_on_render`, `commits_parse`, `commits_render`, `base_parse`, `base_render`, `_sha_entry`.
-- **The protocol block:** `$PROTOCOL_START`, `$PROTOCOL_END`, `protocol_lines`, `protocol_version`, `marker_pair`, `protocol_fill`, `protocol_filled`, `protocol_empty`.
-- **Custom fields and save:** `$CUSTOM_MARKER`, `$CUSTOM_HEADING`, `save`, `_move_custom_fields`.
-- **Sections by name:** `section_of_line`, `section`, `sections`, `section_lines`, `section_list`, `remove_section`, `sub_blocks`, `sub_block`, `_content_end`, `sub_append`, `add_sub`, `add_section_before`, `replace_line`, `remove_line`, `_line_at`, `change_log_add`, `open_questions`.
+Constants stay package constants, read straight from their owning module; callers change only their package prefix.
 
-New, the only new code:
-- **The one reader:** `AAPP::Doc::Head->plan_read($file)` and `from_text($text, $file)` read the title and bless the document into its kind's class: `plan`, `fix` and `amendment` into `AAPP::Doc::Plan`, `group` into `AAPP::Doc::Group`; an unknown title stays `AAPP::Doc::Head`. `plan_read` keeps its name (`read` is a Perl built-in).
-- **A default `section_key`:** the heading's own name, glyph and number removed; a kind with default sections overrides it (`Doc::Plan` with `@HEADERS`, `Doc::Group` with its own).
+### 2.3 The reader
+In the order of the file:
+1. `AAPP::Doc::doc_read` / `from_text` read the file and cut it into lines; line 1 is the title. `$class->type_module($first_line)` gives the module: `Doc::Head` maps the title by `@TYPES` to `Doc::Plan` (plan, miniplan, amendment) or `Doc::Group`, else `Doc::Head`; the type is set there. The document is then blessed and cut. Every reader calls `AAPP::Doc::Head->plan_read` / `from_text` (`read` is a Perl built-in).
+2. The next lines, while they start with `* **` (by `index` / `substr`), are the doc-header lines, handed to the doc-header parser (§2.4).
+3. The next line must be the protocol marker, a line starting `<!-- AAPP-PROTOCOL`: the plan's START/END pair, or the version line `<!-- AAPP-PROTOCOL v<version> -->` of group, miniplan and amendment. A document without it is malformed, outside the standard: the read fails with an `[ ERROR ]` line, as for malformed UTF-8. Any line between the last `* **` line and the marker goes to the custom section; empty lines there are dropped.
+4. After the marker is the body: the type's cut calls P-228's `cut_blocks` (stop line: the custom marker) and its `section_key` names the sections from the type's own list.
 
-### 2.3 Callers
-- Function calls change their package prefix only: about 155 in `lib/` and 85 in `t/` (snapshot 2026-11-25; P-204 changes the callers, so the scan is redone before freeze).
-- Every `AAPP::Doc::Plan->plan_read` / `from_text` becomes `AAPP::Doc::Head->plan_read` / `from_text` (about 21 in `lib/`, 25 in `t/`).
-- Method calls on a document (`->field`, `->set_field`, `->sub_block`, … about 230) stay unchanged: inherited.
-- A group read loads `Doc`, `Doc::Head`, `Doc::Targets`, `Doc::Ledger` and `Doc::Group`, never `Doc::Plan`.
+### 2.4 The doc header
+- **The definition**, hardcoded in `Doc::Head`: `@DOC_HEADER`, one ordered list for all four types. Each item is `{ name, value, plan => { set, part }, group => { set, part }, issue => { set, part }, amend => { set, part } }`: `part` 1 = the item belongs to the type, `set` 1 = mandatory, 0 = optional. `value` is undef in the list and while reading until the document gives it one.
 
-### 2.4 Out of scope
-- `AAPP::State` keeps its view and readers (`_view`, `_subsection_lines`, …); "State reports, never parses" is a plan of its own.
+| # | name | plan | group | issue | amend |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | Created | M | M | – | – |
+| 2 | Last Refined | M | M | – | – |
+| 3 | Target Issue | M | – | M | – |
+| 4 | Milestone | O | O | – | – |
+| 5 | Plan ID | M | M | M | M |
+| 6 | Amendment | – | – | – | M |
+| 7 | Changelog | M | M | M | – |
+| 8 | Commit Mode | M | M | – | – |
+| 9 | Changelog Mode | M | M | – | – |
+| 10 | Status | M | M | M | M |
+| 11 | Aborted | O | O | – | – |
+| 12 | Abort Reason | O | O | – | – |
+| 13 | Emergency Hotfixes | O | O | – | – |
+| 14 | Blocked On | O | O | – | – |
+| 15 | Also Closes | O | O | – | – |
+| 16 | Base | M | M | O | O |
+| 17 | Worktree | O | O | O | O |
+| 18 | Group | O | – | – | – |
+| 19 | Feature Branch | – | O | – | – |
+| 20 | Members | – | M | – | – |
+| 21 | Commits | M | M | M | M |
+
+(M: `set` 1, `part` 1; O: `set` 0, `part` 1; –: `part` 0.)
+- **Ownership:** the list and each document's header values (`{doc_header}`, name to value) stay inside `Doc::Head`; no other module imports, reads or writes them.
+- **The public interface, nothing else:** the getter `header($name)` gives a value; `header()` without a name gives the names present in the declared order, never file order. The setter `set_header($name, $value)` only sets a value.
+- **Reading:** each doc-header line is read once; a known item's value goes into `{doc_header}`; every unknown line (a name not part of the type, or no doc-header line) goes into a list that is put at the beginning of the custom section (unshift, after its heading, in the order found; the section is made when missing), at read time.
+- **Writing:** `doc_header_lines` puts the doc header's lines in a list for save: each item part of the type, in declared order; `set` 1 is always written, an undef value as an empty string (`* **<name>:**`); `set` 0 only with a value; then the protocol item's lines. `lines()` is the title, then `doc_header_lines`, then the body blocks. `save` only writes that list: no text is computed from hashes at save, and `Doc::Plan::save` (`_move_custom_fields`) goes.
+- **One line per item:** `Created | Last Refined` and `Aborted | Reason` become two lines each; `Reason` is renamed `Abort Reason`; the shared-line code goes. `Target Issue / Milestone` becomes two items, Target Issue and Milestone (Milestone not used yet).
+- **Values from config** (Status, Commit Mode, Changelog Mode): the code creating a document reads config and calls `set_header`; `Doc::Head` never reads config.
+- **Value forms** stay with the header: `blocked_on_*`, `commits_*`, `base_*`, `_sha_entry`. The line parser and renderer are private; the Change Log line (`* **<date>:** <text>`) gets its own private renderer in `change_log_add`.
+
+### 2.5 Writers and readers outside `Doc::Head`
+- **No outside header text:** `Issue.pm` (the miniplan head, Blocked On, Status), `MiniPlan.pm`, `Runner/Amend.pm`, `Config.pm` (the Status line built to match a status), `Tests.pm`, `Runner/Plan/Abort.pm` stop building or setting header text by hand; values go in through `set_header`, out through `header`.
+- **Templates:** `templates/documents/miniplan-template.md` and `amendment-template.md` (`NEW`: title, doc header in declared order, the version line, the note line, the Blast Radius section with Target Files and Out of Bounds); `AAPP::MiniPlan::write_file` (the one writer of both) reads them and fills them with `set_title` / `set_header`. `plan-template.md` and `group-template.md` follow the one-line-per-item rule; the group template stops writing `Feature Branch: none` (the line comes when the branch is cut). The kit release hook bumps the two new version lines as it does the group template's.
+- **The title:** `title()` / `set_title()` in `AAPP::Doc`: `Runner/Plan/Rename.pm`, `Doc::Group::chapter('header')` and two tests stop touching block 0.
+- **Type values:** `kind()` -> `type()`, `{kind}` -> `{type}`, `@KINDS` -> `@TYPES`, `kind_of_title` -> `type_of_title`; the type value `fix` -> `miniplan` (the header list key, `Runner/Plan/Start.pm`, the pre-done payload's `type` in `AAPP::Plan`).
+- **`AAPP::State`** changes only as a caller (the reader, prefixes, `header()`, `type()`); its per-process copy and its plan readers leave in P-229.
+
+### 2.6 Removed
+- The PROPOSED/LOCKED note: the Status doc-header line locks a plan for edits, so the note only repeats it. `Doc::Plan::lock_marked`, `AAPP::Plan::lock_marked` and its three calls (`Runner/Plan/Freeze.pm`, `Runner/Plan/Start.pm`, `AAPP::Plan`'s worktree start); the "Mark it **PROPOSED**" sentence in `templates/skills/aapp-digest/SKILL.md`; "locks `PROPOSED` marker" in `lib/docs/verbs/plan.md`.
+
+### 2.7 `AAPP::Doc::Group`
+Adjusted at implementation, as the design above says: parent `Doc::Head`; its `section_key` overrides `AAPP::Doc`'s default; `chapter('header')` reads through `header()` / `title()`; `content_end` from `AAPP::Doc`; `decision_parse` from `Doc::Ledger`. The caller scan before freeze lists its subs as they are then.
+
+### 2.8 Out of scope
+- `AAPP::State`'s plan readers: P-229.
+- The doc-header updater (missing protocol markers and doc-header lines across `current/`, `done/`, `aborted/`; the one-line-per-item split; the renames in existing documents) is the first plan of the `aapp-adm` companion, an administrative tool outside the kit; it runs before this plan's strict reader lands.
 - `AAPP::Ledger` (P-167, ledger files) is unrelated: no `Doc` layer.
-- The doc-header updater (missing protocol markers and doc-header lines across `current/`, `done/`, `aborted/`) is the first plan of the `aapp-adm` companion, an administrative tool outside the kit; it runs before this plan's strict reader lands.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
-- **Fallback Inventory**: `None (Clean Break)` — no forwarding subs or package aliases in `Doc::Plan`; every caller names the new module.
+- **Fallback Inventory**: `None (Clean Break)` — no forwarding subs, package aliases or old names (`kind`, `fix`, `field*`, `Target Issue / Milestone`, `Reason`, shared lines); every caller names the new module and the new names. Existing documents are brought to the standard by the `aapp-adm` updater (§2.8), never by the kit.
 
 ---
 
@@ -66,37 +110,52 @@ New, the only new code:
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
-- [ ] `t/core/doc_head.t::test_reader_blesses_by_kind` -> a plan, fix and amendment read as `AAPP::Doc::Plan`, a group as `AAPP::Doc::Group`
+
+Task 1.1
+- [ ] `t/core/miniplan.t::test_writer_writes_protocol_line` -> a miniplan and an amendment written by `write_file` carry `<!-- AAPP-PROTOCOL v<version> -->` after their doc header
+
+Task 2.1
+- [ ] `t/core/doc_head.t::test_reader_blesses_by_type` -> a plan, miniplan and amendment read as `AAPP::Doc::Plan`, a group as `AAPP::Doc::Group`, an unknown title as `AAPP::Doc::Head`
 - [ ] `t/core/doc_head.t::test_group_read_loads_no_plan_body` -> after reading a group in a fresh process, `AAPP/Doc/Plan.pm` is not in `%INC`
-- [ ] `t/core/doc_head.t::test_save_writes_head_then_body` -> a plan and a group save byte-identical after a read
-- [ ] `t/core/doc_head.t::test_default_section_key` -> without a kind's override, the key is the heading's own name
+- [ ] `t/core/doc_head.t::test_missing_marker_is_malformed` -> a document without a protocol marker after its doc header is refused with an `[ ERROR ]` line
+- [ ] `t/core/doc_head.t::test_stray_lines_go_to_custom` -> unknown doc-header lines and lines before the marker go first into the custom section, in order; empty lines there are dropped
 
-Moved with their functions, names unchanged: from `t/core/doc_plan.t` to `t/core/doc_head.t`: `test_headings_by_name`, `test_level3_inside_their_section`, `test_sections_added_and_removed_keep_sub_blocks`, `test_head_block_fields`, `test_kind_from_the_title`, `test_custom_block`, `test_protocol_fill_replaces_exactly`, `test_protocol_fill_writes_version_line`, `test_protocol_fill_is_idempotent`, `test_protocol_refuses_missing_duplicate_or_misordered_markers`, `test_protocol_empty_keeps_markers`; to `t/core/doc_ledger.t`: `test_ledger_number_forms`, `test_request_line_has_no_owner_part` and P-208's correction tests; `test_line_kinds_round_trip` is cut into one per module (`doc_head.t` header values, `doc_targets.t` Target Files lines, `doc_ledger.t` amendment lines, `doc_plan.t` findings and fixes).
+Task 2.2
+- [ ] `t/core/doc_head.t::test_header_getter_and_setter` -> `header($name)` gives a value, `header()` the names present in declared order, `set_header` sets a value
+- [ ] `t/core/doc_head.t::test_doc_header_lines_write_rule` -> a mandatory item without a value is written empty, an optional one is left out, one line per item, in declared order
+- [ ] `t/core/doc_head.t::test_save_writes_only` -> a standard plan, group, miniplan and amendment save byte-identical after a read
 
-Checked unchanged: the other tests of `t/core/doc_plan.t` (sections by `@HEADERS`, order check, standard plan round trip, the lease tests), `t/core/doc.t`, and every test file whose only change is a package prefix (the full suite).
+Task 2.3
+- [ ] `t/core/doc.t::test_title_getter_and_setter` -> `title()` gives line 1's text, `set_title` rewrites it
 
-### Phase 1: `AAPP::Doc::Head`
-- [ ] Task 1.1: Move the header, protocol, custom-field and section functions (§2.2) into `lib/AAPP/Doc/Head.pm`; `Doc::Plan` and `Doc::Group` take it as parent; the reader and the default `section_key`. Tests: `t/core/doc_head.t` (new and moved), contract `lib/docs/core/doc_head.md`.
-- [ ] Task 1.2: Every reader call and every header function prefix to `AAPP::Doc::Head` (§2.3). Suite green.
+Moved with their functions, names unchanged: from `t/core/doc_plan.t` to `t/core/doc_head.t`: `test_headings_by_name`, `test_level3_inside_their_section`, `test_sections_added_and_removed_keep_sub_blocks`, `test_custom_block`, `test_protocol_fill_replaces_exactly`, `test_protocol_fill_writes_version_line`, `test_protocol_fill_is_idempotent`, `test_protocol_refuses_missing_duplicate_or_misordered_markers`, `test_protocol_empty_keeps_markers`; to `t/core/doc_ledger.t`: `test_ledger_number_forms`, `test_request_line_has_no_owner_part` and P-208's correction tests. Altered: `test_head_block_fields` and `test_kind_from_the_title` (to `t/core/doc_head.t`, one line per item, the type); `test_line_kinds_round_trip` is cut into one per module (`doc_head.t` header values, `doc_targets.t` Target Files lines, `doc_ledger.t` amendment lines, `doc_plan.t` findings and fixes). Checked unchanged: the other tests of `t/core/doc_plan.t` and `t/core/doc_group.t`, `t/core/doc.t`, and every test file whose change is a package prefix or a renamed header item (the full suite).
 
-### Phase 2: `AAPP::Doc::Targets`
-- [ ] Task 2.1: Move the Blast Radius lines; every caller's prefix. Tests: `t/core/doc_targets.t`, contract `lib/docs/core/doc_targets.md`. Suite green.
+### Phase 1: The marker and the templates
+- [ ] Task 1.1: `AAPP::MiniPlan::write_file` writes the version line after the doc header; `templates/documents/miniplan-template.md` and `amendment-template.md`; `plan-template.md` and `group-template.md` one line per item. Tests: Required Tests, Task 1.1; contract `lib/docs/core/miniplan.md`.
 
-### Phase 3: `AAPP::Doc::Ledger`
-- [ ] Task 3.1: Move the amendment lines (P-208's included); every caller's prefix. Tests: `t/core/doc_ledger.t`, contract `lib/docs/core/doc_ledger.md`. Suite green.
+### Phase 2: `AAPP::Doc::Head`
+- [ ] Task 2.1: The reader and the types (§2.3) in `lib/AAPP/Doc/Head.pm` and `lib/AAPP/Doc.pm`; `Doc::Plan` and `Doc::Group` take `Doc::Head` as parent; every reader call to `AAPP::Doc::Head`. Tests: Required Tests, Task 2.1; contract `lib/docs/core/doc_head.md`.
+- [ ] Task 2.2: The doc header (§2.4): `@DOC_HEADER`, `header`, `set_header`, `doc_header_lines`; the protocol block, the custom section and sections by name moved from `Doc::Plan`; `kind` and field names to `type` and `header` (§2.5) in every caller. Tests: Required Tests, Task 2.2; contract `lib/docs/core/doc_head.md`.
+- [ ] Task 2.3: The title getter and setter and `content_end` in `AAPP::Doc`; `Rename.pm`, `Doc::Group` and the tests through them. Tests: Required Tests, Task 2.3; contract `lib/docs/core/doc.md`.
+- [ ] Task 2.4: The writers outside `Doc::Head` (§2.5) through `header` / `set_header` and the templates; the renamed items in every caller. Suite green.
 
-### Phase 4: Verification & Documentation
-- [ ] Task 4.1: `lib/docs/core/doc_plan.md` and `lib/docs/core/doc.md` follow the moved tests; `lib/docs/verbs/amend.md` its module name.
-- [ ] Task 4.2: `ARCHITECTURE.md` (structure tree, the plan text owner) and `.agents/CODEMAP.md` (`Doc::Head`, `Doc::Targets`, `Doc::Ledger`, `Doc::Plan`, `Doc::Group` lines).
-- [ ] Task 4.3: Full suite (`./aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
+### Phase 3: `AAPP::Doc::Targets` and `AAPP::Doc::Ledger`
+- [ ] Task 3.1: Move the Blast Radius lines; every caller's prefix. Tests: `t/core/doc_targets.t`, contract `lib/docs/core/doc_targets.md`. Suite green.
+- [ ] Task 3.2: Move the amendment lines (P-208's included); every caller's prefix. Tests: `t/core/doc_ledger.t`, contract `lib/docs/core/doc_ledger.md`. Suite green.
+
+### Phase 4: Removal, verification and documentation
+- [ ] Task 4.1: Remove the PROPOSED/LOCKED note (§2.6).
+- [ ] Task 4.2: `lib/docs/core/doc_plan.md`, `lib/docs/core/doc_group.md` and `lib/docs/core/doc.md` follow the moved tests; `lib/docs/verbs/plan.md` and `lib/docs/verbs/amend.md` their names; the pre-done payload's `type` in `lib/docs/core/hooks.md` and `docs/reference/04-plugin-and-hook-engine.md`.
+- [ ] Task 4.3: `ARCHITECTURE.md` (structure tree, the plan text owner) and `.agents/CODEMAP.md` (`Doc`, `Doc::Head`, `Doc::Targets`, `Doc::Ledger`, `Doc::Plan`, `Doc::Group` lines).
+- [ ] Task 4.4: Full suite (`./aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
 
 ### 📂 Target Files (Modifications & Additions)
-> Snapshot of 2026-11-25; the caller scan is redone on the development branch after P-204 lands (§5).
-- [ ] `NEW FILE` -> `lib/AAPP/Doc/Head.pm` -> The header, protocol block, custom fields, sections by name, the reader.
+> Snapshot of 2026-11-26 (feature branch of P-204); the caller scan is redone on the development branch after P-204 lands (§5).
+- [ ] `NEW FILE` -> `lib/AAPP/Doc/Head.pm` -> The types, the reader, the doc header, the protocol block, the custom section, sections by name.
 - [ ] `NEW FILE` -> `lib/AAPP/Doc/Targets.pm` -> The Blast Radius lines.
 - [ ] `NEW FILE` -> `lib/AAPP/Doc/Ledger.pm` -> The amendment lines.
 - [ ] `NEW FILE` -> `lib/docs/core/doc_head.md` -> Its contract.
@@ -105,71 +164,96 @@ Checked unchanged: the other tests of `t/core/doc_plan.t` (sections by `@HEADERS
 - [ ] `NEW FILE` -> `t/core/doc_head.t` -> Its tests.
 - [ ] `NEW FILE` -> `t/core/doc_targets.t` -> Its tests.
 - [ ] `NEW FILE` -> `t/core/doc_ledger.t` -> Its tests.
+- [ ] `NEW FILE` -> `templates/documents/miniplan-template.md` -> The miniplan's starting document.
+- [ ] `NEW FILE` -> `templates/documents/amendment-template.md` -> The amendment's starting document.
+- [ ] `templates/documents/plan-template.md` -> One line per item; Target Issue and Milestone.
+- [ ] `templates/documents/group-template.md` -> One line per item; no `Feature Branch: none`.
+- [ ] `templates/skills/aapp-digest/SKILL.md` -> The PROPOSED sentence leaves.
+- [ ] `lib/AAPP/Doc.pm` -> `type_module`, the title getter and setter, `content_end`.
 - [ ] `lib/AAPP/Doc/Plan.pm` -> The plan body only.
-- [ ] `lib/AAPP/Doc/Group.pm` -> Parent `AAPP::Doc::Head`.
-- [ ] `lib/AAPP/Doc.pm` -> The reader reference in its comments.
-- [ ] `lib/AAPP/State.pm` -> Reader and prefixes.
-- [ ] `lib/AAPP/Plan.pm` -> Reader and prefixes.
-- [ ] `lib/AAPP/Config.pm` -> Reader and prefixes.
+- [ ] `lib/AAPP/Doc/Group.pm` -> Parent `Doc::Head`; §2.7.
+- [ ] `lib/AAPP/State.pm` -> Reader, prefixes, `header()`, `type()`.
+- [ ] `lib/AAPP/Plan.pm` -> Reader, prefixes, `header()`; `lock_marked` leaves; the pre-done payload's `type`.
+- [ ] `lib/AAPP/Config.pm` -> The Status value through `header`.
 - [ ] `lib/AAPP/Health.pm` -> Reader and prefixes.
 - [ ] `lib/AAPP/GroupDocs.pm` -> Reader.
-- [ ] `lib/AAPP/Issue.pm` -> Prefixes.
-- [ ] `lib/AAPP/MiniPlan.pm` -> Reader and prefixes.
+- [ ] `lib/AAPP/Issue.pm` -> The miniplan head through the template and `set_header`; prefixes.
+- [ ] `lib/AAPP/MiniPlan.pm` -> `write_file` reads the templates; the version line.
 - [ ] `lib/AAPP/Review.pm` -> Prefixes.
-- [ ] `lib/AAPP/TestRepo.pm` -> Reader and prefixes.
-- [ ] `lib/AAPP/Tests.pm` -> Reader and prefixes; `%LIBRARIES` gains `doc_head`, `doc_targets`, `doc_ledger`.
-- [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Reader and prefixes.
+- [ ] `lib/AAPP/TestRepo.pm` -> Reader, prefixes, renamed items.
+- [ ] `lib/AAPP/Tests.pm` -> Reader, prefixes; the header line helper through `header`; `%LIBRARIES` gains `doc_head`, `doc_targets`, `doc_ledger`.
+- [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Reader, prefixes, `type()`.
 - [ ] `lib/AAPP/Hooks/PostRewrite.pm` -> Reader and prefixes.
-- [ ] `lib/AAPP/Runner/Amend.pm` -> Prefixes.
+- [ ] `lib/AAPP/Runner/Amend.pm` -> The amendment head through the template and `set_header`; prefixes.
 - [ ] `lib/AAPP/Runner/Offline.pm` -> Reader.
-- [ ] `lib/AAPP/Runner/Release.pm` -> Reader.
+- [ ] `lib/AAPP/Runner/Release.pm` -> Reader, renamed items.
+- [ ] `lib/AAPP/Runner/Status.pm` -> Renamed items.
+- [ ] `lib/AAPP/Runner/Plan/Abort.pm` -> Aborted and Abort Reason through `set_header`.
+- [ ] `lib/AAPP/Runner/Plan/Closes.pm` -> Renamed items.
 - [ ] `lib/AAPP/Runner/Plan/Commit.pm` -> Reader.
 - [ ] `lib/AAPP/Runner/Plan/Done.pm` -> Reader and prefixes.
-- [ ] `lib/AAPP/Runner/Plan/Freeze.pm` -> Prefixes.
+- [ ] `lib/AAPP/Runner/Plan/Draft.pm` -> Renamed items.
+- [ ] `lib/AAPP/Runner/Plan/Freeze.pm` -> Prefixes; `lock_marked` call leaves.
 - [ ] `lib/AAPP/Runner/Plan/Rebase.pm` -> Prefixes.
-- [ ] `lib/AAPP/Runner/Plan/Start.pm` -> Reader.
-- [ ] `lib/docs/core/doc.md` -> Moved test lines.
+- [ ] `lib/AAPP/Runner/Plan/Rename.pm` -> The title through `set_title`.
+- [ ] `lib/AAPP/Runner/Plan/Start.pm` -> Reader, `type()`; `lock_marked` call leaves.
+- [ ] `lib/docs/core/doc.md` -> Moved test lines; the title.
 - [ ] `lib/docs/core/doc_plan.md` -> Moved test lines.
+- [ ] `lib/docs/core/doc_group.md` -> Parent and names.
+- [ ] `lib/docs/core/miniplan.md` -> The version line and the templates.
+- [ ] `lib/docs/core/hooks.md` -> The pre-done payload's `type`.
+- [ ] `lib/docs/verbs/plan.md` -> Renamed items; the PROPOSED note leaves.
 - [ ] `lib/docs/verbs/amend.md` -> Module name.
+- [ ] `docs/reference/04-plugin-and-hook-engine.md` -> The pre-done payload's `type`.
+- [ ] `docs/concepts/03-two-lane-governance.md` -> Target Issue.
+- [ ] `t/core/doc.t` -> The title.
 - [ ] `t/core/doc_plan.t` -> Tests moved out.
+- [ ] `t/core/doc_group.t` -> Type and header names.
+- [ ] `t/core/miniplan.t` -> The version line; prefixes.
 - [ ] `t/core/pre-commit.t` -> Prefixes.
-- [ ] `t/core/plan_resolver.t` -> Prefixes.
+- [ ] `t/core/plan_resolver.t` -> Prefixes, renamed items.
 - [ ] `t/core/write-guard.t` -> Prefixes.
-- [ ] `t/core/test_repo.t` -> Reader and prefixes.
+- [ ] `t/core/test_repo.t` -> Reader, prefixes, renamed items.
 - [ ] `t/core/install.t` -> Reader and prefixes.
-- [ ] `t/core/miniplan.t` -> Prefixes.
 - [ ] `t/core/issue_id.t` -> Prefixes.
 - [ ] `t/core/hooks.t` -> Prefixes.
 - [ ] `t/core/event_telemetry.t` -> Prefixes.
 - [ ] `t/core/worktree_hooks.t` -> Prefixes.
+- [ ] `t/core/kit_release_hook.t` -> Renamed items; the new version lines.
+- [ ] `t/core/release.t` -> Renamed items.
 - [ ] `t/actions/E0.pm` -> Prefixes.
 - [ ] `t/actions/E1.pm` -> Prefixes.
-- [ ] `t/actions/E6.pm` -> Prefixes.
-- [ ] `t/verb/commit.t` -> Reader and prefixes.
+- [ ] `t/actions/E6.pm` -> Prefixes, renamed items.
+- [ ] `t/verb/commit.t` -> Reader, prefixes, renamed items.
 - [ ] `t/verb/review.t` -> Reader and prefixes.
 - [ ] `t/verb/plan_restore.t` -> Reader and prefixes.
-- [ ] `t/verb/amend.t` -> Prefixes.
-- [ ] `t/verb/issue.t` -> Prefixes.
+- [ ] `t/verb/amend.t` -> Prefixes, renamed items.
+- [ ] `t/verb/group.t` -> Renamed items.
+- [ ] `t/verb/issue.t` -> Prefixes, renamed items; the title.
 - [ ] `t/verb/offline.t` -> Prefixes.
 - [ ] `t/verb/companion.t` -> Prefixes.
-- [ ] `t/verb/plan/commit.t` -> Reader and prefixes.
+- [ ] `t/verb/plan/commit.t` -> Reader, prefixes, renamed items; the header block.
 - [ ] `t/verb/plan/done.t` -> Prefixes.
 - [ ] `t/verb/plan/start.t` -> Reader and prefixes.
-- [ ] `t/verb/plan/draft.t` -> Reader and prefixes.
+- [ ] `t/verb/plan/draft.t` -> Reader, prefixes, renamed items.
 - [ ] `t/verb/plan/freeze-start.t` -> Reader and prefixes.
-- [ ] `t/verb/plan/rename.t` -> Reader.
+- [ ] `t/verb/plan/rename.t` -> Reader, renamed items.
 - [ ] `t/verb/plan/tdd.t` -> Reader.
 - [ ] `t/verb/plan/rebase.t` -> Prefixes.
-- [ ] `t/verb/plan/block.t` -> Prefixes.
-- [ ] `t/verb/plan/unblock.t` -> Prefixes.
+- [ ] `t/verb/plan/abort.t` -> Abort Reason.
+- [ ] `t/verb/plan/block.t` -> Prefixes, renamed items.
+- [ ] `t/verb/plan/unblock.t` -> Prefixes, renamed items.
+- [ ] `t/verb/plan/closes.t` -> Renamed items.
 - [ ] `ARCHITECTURE.md` -> Structure tree and the plan text owner.
 - [ ] `.agents/CODEMAP.md` -> The document modules' lines.
 
 ### 🧪 Required Test Files
-- [ ] `t/core/doc_head.t` -> The header module and the reader.
+- [ ] `t/core/doc_head.t` -> The reader, the types, the doc header.
 - [ ] `t/core/doc_targets.t` -> The Blast Radius lines.
 - [ ] `t/core/doc_ledger.t` -> The amendment lines.
 - [ ] `t/core/doc_plan.t` -> The plan body.
+- [ ] `t/core/doc.t` -> The title.
+- [ ] `t/core/miniplan.t` -> The version line.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Ledger.pm` -> Ledger files (P-167) have no `Doc` layer.
@@ -177,10 +261,13 @@ Checked unchanged: the other tests of `t/core/doc_plan.t` (sections by `@HEADERS
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Caller scan (gate, before freeze):** after P-204 lands, redo the scan on the development branch (every `AAPP::Doc::Plan::` call, every `AAPP::Doc::Plan->plan_read` / `from_text`, in `lib/`, `t/`, `aapp`); Target Files and §2.3's counts follow it; add what P-204's members put into `Doc::Plan` to §2.1; refine P-165 and P-172 to the new module names if they are still open.
+* [ ] **Caller scan (gate, before freeze):** after P-204 lands, redo the scan on the development branch (every `AAPP::Doc::Plan::` call, every `AAPP::Doc::Plan->plan_read` / `from_text`, every `->kind`, `field*`, `Target Issue / Milestone`, `Reason`, `lock_marked`, `_content_end` and header block access, in `lib/`, `t/`, `docs/`, `templates/`, `aapp`); Target Files follow; add what P-204's members put into `Doc::Plan` to §2.2; refine P-165 and P-172 to the new module names if they are still open.
+* [ ] **Ledger columns (before freeze):** the archive and aborted ledgers have a `Target Issue / Milestone` column (`Runner/Plan/Abort.pm`, `templates/seeds/000-archive-ledger.md`): it stays as it is, or follows the split.
+* [ ] **The updater (gate, before the strict reader lands):** the `aapp-adm` updater has brought every document in `current/`, `done/` and `aborted/` to the standard (§2.8).
 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-26:** Refined: one reader by type, the doc header owned by `Doc::Head` (one declared list, one getter, one setter, `doc_header_lines`), one line per item, the protocol marker as the header's hard stop for every type, miniplan and amendment templates, the PROPOSED note removed; `AAPP::State` only as a caller (P-229).
 * **2026-11-25:** Runs after P-228 (fence items in the cut).
-* **2026-11-25:** Drafted while P-153 builds `AAPP::Doc::Group` on `AAPP::Doc::Plan`: the header to `AAPP::Doc::Head`, the Blast Radius lines to `AAPP::Doc::Targets`, the amendment lines to `AAPP::Doc::Ledger`, the bodies in their kind modules; a pure move after group P-204 lands.
+* **2026-11-25:** Drafted while P-153 builds `AAPP::Doc::Group` on `AAPP::Doc::Plan`: the header to `AAPP::Doc::Head`, the Blast Radius lines to `AAPP::Doc::Targets`, the amendment lines to `AAPP::Doc::Ledger`, the bodies in their kind modules.
