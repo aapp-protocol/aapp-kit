@@ -36,8 +36,9 @@ sub run
             AAPP::Logger::print_msg( 'ERROR', "[Plan Switchboard] Plan '$query' not found in " . AAPP::State::plans_root() . '/current/.' );
             return RETURN_FAIL;
         }
+        require AAPP::Runner;
         require AAPP::Runner::Plan::Draft;
-        if ( AAPP::Runner::Plan::Draft->run($query) != RETURN_OK ) {
+        if ( AAPP::Runner::render( 'plan draft', AAPP::Runner::Plan::Draft->run($query) ) != RETURN_OK ) {
             return RETURN_FAIL;
         }
         $pf = AAPP::Plan::plan_file( $query, 'tdd' );

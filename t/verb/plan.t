@@ -42,6 +42,21 @@ sub test_changes_nothing
     return 1;
 }
 
+sub test_plan_status_short_form_gone
+{
+    my ($self) = @_;
+    $self->fresh_repo('plan-status-gone');
+    my $gone = $self->run_aapp('plan-status');
+    $self->eq_or_die( $gone->{exit}, 1, 'aapp plan-status is refused' );
+    $self->match_or_die( ( $gone->{out} // '' ) . ( $gone->{err} // '' ), qr/Unknown command 'plan-status'/, 'as an unknown command' );
+    my $kept = $self->run_aapp( 'plan', 'status' );
+    $self->eq_or_die( $kept->{exit}, 0, 'aapp plan status runs', ( $kept->{out} // '' ) . ( $kept->{err} // '' ) );
+    my $alias = $self->run_aapp( 'draft', 'through-the-alias' );
+    $self->eq_or_die( $alias->{exit}, 0, 'aapp draft runs plan draft through lib/aliases.tsv', ( $alias->{out} // '' ) . ( $alias->{err} // '' ) );
+    $self->true_or_die( scalar( glob('.plans/current/P*-through-the-alias.md') ), 'the plan drafted' );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

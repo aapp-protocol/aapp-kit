@@ -299,14 +299,16 @@ sub check_pair4_plan_id_integrity
 }
 
 # Usage     : my $n = check_plan_block_order($plan_file, 'Freeze Refusal')
-# Purpose   : The block order check of one plan (AAPP::Doc::Plan::order_check; plans of the plan kind
-#             only): each problem an [ ERROR ] line naming the plan, its line and what is wrong.
+# Purpose   : The block order check of one plan (order_check of AAPP::Doc::Plan, or of AAPP::Doc::Group for
+#             a group plan): each problem an [ ERROR ] line naming the plan, its line and what is wrong.
 # Returns   : The number of problems.
 sub check_plan_block_order
 {
     my ( $pf, $label ) = @_;
     require AAPP::Doc::Plan;
-    my $doc = -f $pf ? AAPP::Doc::Plan->plan_read($pf) : undef;
+    require AAPP::Doc::Group;
+    my $class = AAPP::State::is_group_plan($pf) ? 'AAPP::Doc::Group' : 'AAPP::Doc::Plan';
+    my $doc   = -f $pf ? $class->plan_read($pf) : undef;
     return 1 if !$doc;
     my @problems = $doc->order_check();
     my $name     = $pf =~ s{.*/}{}r;

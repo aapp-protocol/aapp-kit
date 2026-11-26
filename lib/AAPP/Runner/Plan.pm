@@ -8,23 +8,15 @@ use 5.026;
 use AAPP::Constants qw(RETURN_OK);
 use AAPP::Plan   ();
 use AAPP::Runner ();
+use AAPP::Runner::Group ();
 
 # The words of the plan noun, in the order help shows them. They are reserved after 'aapp plan':
 # a plan named like one is named by its id.
 our @WORDS = qw(draft tdd freeze start freeze-start done active status queue commit rename block unblock closes
-    join leave abort restore rebase conflict-check conflict-free);
+    abort restore rebase conflict-check conflict-free);
 
-# The top-level short forms of plan words: 'aapp <short> ...' runs 'aapp plan <word> ...'.
-our %SHORT_FORMS = (
-    'draft'        => 'draft',
-    'tdd'          => 'tdd',
-    'freeze'       => 'freeze',
-    'start'        => 'start',
-    'freeze-start' => 'freeze-start',
-    'done'         => 'done',
-    'active'       => 'active',
-    'plan-status'  => 'status',
-);
+# The words that resolve by kind: a group goes to its 'group' word, a plan to its own module.
+our %KIND_WORDS = ( start => 'start', 'freeze-start' => 'start', done => 'done' );
 
 # Usage     : AAPP::Runner::Plan->run(@args)
 # Purpose   : The plan noun: a first parameter that is one of its words goes to the delegate step, and
@@ -34,10 +26,53 @@ our %SHORT_FORMS = (
 sub run
 {
     my ( $class, @args ) = @_;
+    if ( @args > 1 && exists $KIND_WORDS{ $args[0] } ) {
+        return kind_switch(@args);
+    }
     if ( @args > 1 || ( @args && grep { $_ eq $args[0] } @WORDS ) ) {
         return AAPP::Runner::delegate( 'AAPP::Runner::Plan', 'plan word', \@WORDS, @args );
     }
     return switchboard( $args[0] );
+}
+
+# Usage     : my $answer = kind_switch('start', 'P-12', @rest)
+# Purpose   : The one switch in front of 'start', 'freeze-start' and 'done': a mini plan's name is refused
+#             naming the command that lands it; then the id's form (AAPP::Util::plan_number), the file in
+#             current/ (for 'done' also an archived plan, its landing retried by Plan::Done), the kind
+#             (AAPP::State::plan_kind), and the delegate, in process: a group's 'group' word (frozen first
+#             for 'freeze-start'), else the plan word's module.
+# Returns   : The delegate's answer; a refusal for a mini plan, a malformed id or an unknown plan.
+sub kind_switch
+{
+    my ( $word, $query, @rest ) = @_;
+    require AAPP::MiniPlan;
+    require AAPP::State;
+    require AAPP::Util;
+    if ( my $mini = AAPP::MiniPlan::of_name($query) ) {
+        return AAPP::Runner::refusal("$query is a mini plan; it lands with '$mini->{retry}', not 'aapp plan $word'.");
+    }
+    my $num = AAPP::Util::plan_number($query);
+    if ( !defined $num || $query =~ m{/} ) {
+        return AAPP::Runner::refusal("'$query' is no plan id (P-<n>, <n> or its file name); see 'aapp help plan'");
+    }
+    my $file = AAPP::Plan::plan_file_quiet( $query, $word );
+    if ( !defined $file ) {
+        if ( $word eq 'done' && defined AAPP::Plan::plan_file_quiet( $query, $word, 'done' ) ) {
+            return AAPP::Runner::delegate( 'AAPP::Runner::Plan', 'plan word', \@WORDS, $word, $query, @rest );
+        }
+        return AAPP::Runner::refusal("No plan P-$num in .plans/current/.");
+    }
+    my $kind = AAPP::State::plan_kind($file);
+    if ( $kind eq 'group' ) {
+        if ( $word eq 'freeze-start' ) {
+            require AAPP::Runner::Plan::Freeze;
+            my $frozen = AAPP::Runner::finish( AAPP::Runner::Plan::Freeze->run($query) );
+            return $frozen if $frozen != RETURN_OK;
+        }
+        require AAPP::Runner::Group;
+        return AAPP::Runner::delegate( 'AAPP::Runner::Group', 'group word', \@AAPP::Runner::Group::WORDS, $KIND_WORDS{$word}, $query, @rest );
+    }
+    return AAPP::Runner::delegate( 'AAPP::Runner::Plan', 'plan word', \@WORDS, $word, $query, @rest );
 }
 
 # Usage     : if ( is_word('status') ) { ... }
@@ -47,15 +82,6 @@ sub is_word
 {
     my ($text) = @_;
     return ( defined $text && grep { $_ eq $text } @WORDS ) ? 1 : 0;
-}
-
-# Usage     : my $word = short_form('plan-status')
-# Purpose   : The plan word a top-level short form stands for.
-# Returns   : The word ('status'), or undef for any other text.
-sub short_form
-{
-    my ($text) = @_;
-    return defined $text ? $SHORT_FORMS{$text} : undef;
 }
 
 # Usage     : switchboard($query)

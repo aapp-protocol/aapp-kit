@@ -48,11 +48,12 @@ sub fixture
     $self->ok_cmd( 'aapp', 'issue', 'note', '1', 'secret first note' );
     $self->ok_cmd( 'aapp', 'issue', 'note', '1', 'secret second note' );
     my %id;
-    foreach my $draft ( [ 'gid', 'json-group', 'group' ], [ 'mid', 'json-member', 'group', 'GID' ], [ 'pid', 'json-plan' ] ) {
-        my ( $key, $slug, @rest ) = @{$draft};
+    foreach my $draft ( [ 'gid', 'group', 'draft', 'json-group' ], [ 'mid', 'draft', 'json-member' ], [ 'pid', 'draft', 'json-plan' ] ) {
+        my ( $key, @call ) = @{$draft};
         $id{$key} = 'P-' . ( $self->ok_cmd( 'git', 'config', 'aapp.planId' )->{out} =~ s/\s+$//r );
-        $self->ok_cmd( 'aapp', 'draft', $slug, map { $_ eq 'GID' ? $id{gid} : $_ } @rest );
+        $self->ok_cmd( 'aapp', @call );
     }
+    $self->ok_cmd( 'aapp', 'group', 'add', $id{gid}, $id{mid}, 'last', 'the json member' );
     AAPP::Tests::write_text( 'ids.txt', "$id{gid} $id{mid} $id{pid}\n" );
     File::Path::make_path('.plans/pickup');
     AAPP::Tests::write_text( '.plans/pickup/kept.md', "notes\n" );

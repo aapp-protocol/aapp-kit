@@ -177,7 +177,7 @@ sub run
 
     # Telemetry data
     my $bound_plan = AAPP::State::active_plan_id() // '';
-    my $group_guide_shown = ( grep { ref($_) eq 'HASH' && ( $_->{text} // '' ) =~ /re-read the whole group plan/ } @notices ) ? 1 : 0;
+    my $group_guide_shown = ( grep { ref($_) eq 'HASH' && ( $_->{text} // '' ) =~ /re-read the group's specification/ } @notices ) ? 1 : 0;
     my @pending_requests;
     foreach my $p ( @{ $plans->{items} } ) {
         if ( defined $p->{requests} && ( $p->{requests}{pending} // 0 ) > 0 ) {
@@ -570,7 +570,7 @@ sub _collect_plans
                 level   => 'info',
                 section => 'plans',
                 place   => 'after',
-                text    => "📖 Bound to $bound, member of group $bg: re-read the whole group plan (§1 Goal, §2 Shared Decisions, ## Architecture & Codemap) in $gfile before continuing.",
+                text    => "📖 Bound to $bound, member of group $bg: re-read the group's specification before continuing: 'aapp group spec $bg' (or $gfile up to <!-- AAPP-GROUP-SPEC:END -->).",
             };
         }
     }
@@ -820,6 +820,13 @@ sub _determine_next_action
     my ($frozen) = grep { $_->{status} eq 'frozen' } @{ $plans->{items} };
     if ($frozen) {
         my $id = $frozen->{id} // $frozen->{file};
+        if ( ( $frozen->{kind} // '' ) eq 'group' ) {
+            return {
+                kind    => 'start',
+                text    => "Start frozen group $id: run 'aapp group start $id' (members then start from its feature branch).",
+                command => "aapp group start $id",
+            };
+        }
         return {
             kind    => 'start',
             text    => "Activate frozen plan $id: run '/aapp-start $id' (or 'aapp start $id').",

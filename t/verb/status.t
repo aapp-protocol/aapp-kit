@@ -439,8 +439,8 @@ sub test_status_member_rereads_group_guide
     my ($self) = @_;
     my $f    = $self->action('A218')->{facts};
     my $mout = flat( output( $self, 'A218', 'member' ) );
-    $self->true_or_die( index( $mout, "Bound to $f->{member}, member of group $f->{group}: re-read the whole group plan (§1 Goal, §2 Shared Decisions, ## Architecture & Codemap)" ) >= 0,
-        'the member is told to re-read the whole group plan', $mout );
+    $self->true_or_die( index( $mout, "Bound to $f->{member}, member of group $f->{group}: re-read the group's specification before continuing: 'aapp group spec $f->{group}'" ) >= 0,
+        'the member is told to re-read the specification through aapp group spec', $mout );
     $self->true_or_die( index( output( $self, 'A218', 'full' ), 'Bound to' ) < 0, 'not in the main checkout' );
     return 1;
 }
@@ -487,6 +487,20 @@ sub test_plan_progress_empty_when_no_tasks
     my $p4 = json_plan( json_of( $self, 'A219', 'json' ), 'P-4' );
     $self->true_or_die( defined $p4, 'P-4 in the JSON' );
     $self->eq_or_die( progress_text( $p4->{progress} ), 'null', 'its progress' );
+    return 1;
+}
+
+sub test_frozen_group_next_action_names_group_start
+{
+    my ($self) = @_;
+    $self->fresh_repo('frozen-group-next');
+    my ($gid) = $self->group_drafted('next-group');
+    AAPP::Tests::write_text( '.plans/pickup.md', "# Pickup\n" );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'fixture: no pickup idea' );
+    my $r = $self->verb_call( 'status', 'json' );
+    my ( undef, $doc ) = AAPP::JSON::decode( $r->{out} );
+    my $next = ref($doc) eq 'HASH' ? $doc->{next_action} // {} : {};
+    $self->eq_or_die( $next->{command} // '', "aapp group start $gid", 'the next action starts the group', $r->{out} );
     return 1;
 }
 

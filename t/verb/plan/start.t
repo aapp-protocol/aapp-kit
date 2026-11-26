@@ -27,9 +27,7 @@ our %NEEDS = (
           test_start_refuses_dirty_plan) ),
     ( map { ( $_ => ['A083'] ) } qw(test_worktree_session_runs_detached_with_placeholders test_worktree_session_failure_only_warns
           test_worktree_base_remote_only_no_track test_worktree_base_falls_back_to_default_branch test_worktree_refuses_without_base_branch) ),
-    ( map { ( $_ => ['A070'] ) } qw(test_group_start_cuts_feature_branch_from_parent test_group_start_refuses_missing_branch test_group_start_provisions_no_worktree) ),
     ( map { ( $_ => ['A071'] ) } qw(test_member_start_branches_from_feature_branch test_member_start_refuses_unstarted_group test_member_start_points_at_group_guide) ),
-    test_groups_do_not_nest => ['A072'],
     ( map { ( $_ => ['A046'] ) } qw(test_start_fills_invariants test_start_writes_execution_skeleton) ),
     ( map { ( $_ => ['A054'] ) } qw(test_start_replaces_a_full_block test_start_refuses_plan_without_markers test_refused_start_keeps_scratch) ),
 );
@@ -435,43 +433,6 @@ sub test_worktree_refuses_without_base_branch
     return 1;
 }
 
-sub test_group_start_cuts_feature_branch_from_parent
-{
-    my ($self) = @_;
-    my $c = case( $self, 'A070', 'develop' );
-    started( $self, $c );
-    $self->eq_or_die( $c->{feature},     "feature/$c->{slug}", 'the feature branch' );
-    $self->eq_or_die( $c->{feature_sha}, $c->{parent_sha},     'cut at develop' );
-    $self->eq_or_die( value_of( $c, 'Base' ), "`$c->{parent_sha}` (develop)", 'the Base line' );
-    $self->eq_or_die( $c->{worktrees}, $c->{worktrees_before}, 'no worktree' );
-    $self->true_or_die( $c->{buffer_same}, 'none bound in the main checkout' );
-    my $b = case( $self, 'A070', 'base' );
-    started( $self, $b );
-    $self->eq_or_die( $b->{feature_sha}, $b->{parent_sha}, 'cut at module/auth' );
-    $self->eq_or_die( value_of( $b, 'Base' ), "`$b->{parent_sha}` (module/auth)", 'the Base line' );
-    return 1;
-}
-
-sub test_group_start_refuses_missing_branch
-{
-    my ($self) = @_;
-    my $c = case( $self, 'A070', 'missing' );
-    $self->true_or_die( $c->{exit} != 0, 'refused' );
-    $self->true_or_die( !$c->{branch_made}, 'no feature branch' );
-    $self->true_or_die( $c->{same},         'the plan unchanged' );
-    return 1;
-}
-
-sub test_group_start_provisions_no_worktree
-{
-    my ($self) = @_;
-    my $c = case( $self, 'A070', 'develop' );
-    $self->eq_or_die( $c->{worktrees},        $c->{worktrees_before}, 'no worktree' );
-    $self->eq_or_die( $c->{amendments_files}, 0,                      'no amendments member' );
-    $self->true_or_die( AAPP::Doc::Plan->from_text( $c->{text}, undef )->sub_block( 'Amendments Ledger', 'Scope Requests' ), 'the group plan carries its ledger' );
-    return 1;
-}
-
 sub test_member_start_branches_from_feature_branch
 {
     my ($self) = @_;
@@ -500,22 +461,34 @@ sub test_member_start_points_at_group_guide
     my $c    = case( $self, 'A071', 'member' );
     my $file = $c->{group_file} =~ s{^\.plans/}{}r;
     $self->true_or_die(
-        has( $c->{all}, "Guide        : member of group P-9: read the whole group plan (§1 Goal, §2 Shared Decisions, ## Architecture & Codemap) in .plans/$file before coding." ),
+        has( $c->{all}, "Guide        : member of group P-9: read its specification before coding: 'aapp group spec P-9', or .plans/$file up to <!-- AAPP-GROUP-SPEC:END -->." ),
         'the Guide line', $c->{all} );
     return 1;
 }
 
-sub test_groups_do_not_nest
+sub test_plan_start_switches_group
 {
     my ($self) = @_;
-    my $c = case( $self, 'A072', 'nested' );
-    $self->true_or_die( $c->{exit} != 0, 'a group from a feature branch: refused' );
-    $self->true_or_die( !$c->{branch_made}, 'no feature branch' );
-    $self->true_or_die( $c->{same},         'the plan unchanged' );
-    my $j = case( $self, 'A072', 'join' );
-    $self->true_or_die( $j->{exit} != 0, 'a group joining a group: refused' );
-    $self->true_or_die( $j->{same}, 'the plan unchanged' );
-    $self->true_or_die( !( grep { $_ eq $j->{id} } split( /, /, AAPP::Tests::text_value( $j->{group_text}, 'Members' ) // '' ) ), 'not a member' );
+    $self->fresh_repo('plan-start-group');
+    my ( $gid, $file, $branch ) = $self->group_drafted('switch-start');
+    my $r = $self->verb_call( 'plan', 'start', $gid, 'base', $branch );
+    $self->eq_or_die( $r->{exit}, 0, 'aapp plan start <gid> runs', AAPP::Tests::output_text($r) );
+    $self->eq_or_die( AAPP::Tests::plan_value( $file, 'Feature Branch' ), 'feature/switch-start', "group start's feature branch" );
+    $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'log', '-1', '--format=%s' )->{out} =~ s/\s+\z//r, "group(start): $gid on feature/switch-start", "group start's commit" );
+    $self->eq_or_die( scalar( grep { $_->{command} eq 'start' && $_->{event} eq 'start' && ( $_->{data}{kind} // '' ) eq 'group' } @{ $r->{events} } ), 1, 'its one start event, of a group' );
+    return 1;
+}
+
+sub test_switch_refuses_malformed_and_unknown_id
+{
+    my ($self) = @_;
+    $self->fresh_repo('switch-ids');
+    my $bad = $self->verb_call( 'plan', 'start', 'no-such-slug' );
+    $self->eq_or_die( $bad->{exit}, 1, 'a malformed id is refused' );
+    $self->match_or_die( AAPP::Tests::output_text($bad), qr/'no-such-slug' is no plan id/, 'by the switch' );
+    my $unknown = $self->verb_call( 'plan', 'start', 'P-999' );
+    $self->eq_or_die( $unknown->{exit}, 1, 'an unknown id is refused' );
+    $self->match_or_die( AAPP::Tests::output_text($unknown), qr/No plan P-999 in \.plans\/current\//, 'by the switch' );
     return 1;
 }
 

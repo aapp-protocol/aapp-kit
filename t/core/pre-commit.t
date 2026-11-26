@@ -805,6 +805,28 @@ sub test_group_and_amendments_lock
     return 1;
 }
 
+sub test_spec_delimiter_passes_fence_lock
+{
+    my ($self) = @_;
+    plan_full(
+        'g.md',
+        AAPP::Tests::plan_fixture(
+            '🧩 Group Plan P-2: Grp',
+            [ 'Plan ID' => 'P-2', Status => '⚡ In Development' ],
+            [ '## 1. Goal', 'Group goal.' ],
+            [ '## Architecture & Codemap', '### ARCHITECTURE.md', '<!-- aapp-base: new -->', '````markdown', '## Sec One', 'text one', '````' ],
+            [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { path => 'ARCHITECTURE.md' } ), $AAPP::Doc::Plan::OOB_HEADING ],
+            [ 'Change Log', AAPP::Tests::field_line( '2026-10-17', 'Initial entry.' ) ]
+        )
+    );
+    $self->ok_cmd( 'git', 'add', '.plans/current/g.md' );
+    $self->ok_cmd( 'git', 'commit', '-qm', 'group in development' );
+    my $base = $self->ok_cmd( 'git', 'rev-parse', 'HEAD' )->{out} =~ s/\s+\z//r;
+    plans_commit( $self, $base, 'the spec delimiter after the fences', 'PASS', [ 'g.md', qr/^text one\n````\n/m, "text one\n````\n\n<!-- AAPP-GROUP-SPEC:END -->\n" ] );
+    plans_commit( $self, $base, 'other text after the fences', 'BLOCK', [ 'g.md', qr/^text one\n````\n/m, "text one\n````\n\nstray text\n" ] );
+    return 1;
+}
+
 sub test_active_plan_buffer
 {
     my ($self) = @_;

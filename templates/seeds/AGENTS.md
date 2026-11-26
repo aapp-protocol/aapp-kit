@@ -204,6 +204,7 @@ Every chore has a verb; use it instead of editing ledgers or running git on `.pl
 | `aapp plan` | `/aapp-plan`, `/plan` | Planning switchboard. `aapp plan abort` abandons a plan (archived to `aborted/`). Plan edits: `commit` (an edit of its text), `rename`, `block`, `unblock`, `closes`, `join`, `leave`, `amend`. |
 | `aapp plan status` | — | Read-only plan lane by status, or one plan's details. `aapp status plans` prints the board. |
 | `aapp amend` | — | Every plan's amendments, in the ledger of the plan named: `request`, `approve`, `refuse`, `withdraw`, `decision`, `deviation`, `status`. |
+| `aapp group` | — | Group plans: `<gid>` (or `info`) shows the member pipeline; `next`, `check`, `spec` (the target architecture), `list`; `add`, `order`, `remove` members; `draft`, `start`, `done` a group. |
 | `aapp review` | `/aapp-review` | Plan review: `draft` writes RFC; `flag` signs finding; `fix` addresses tasks; `check` audits. |
 | `aapp freeze` | `/aapp-freeze` | Lock design and Blast Radius. |
 | `aapp start` | `/aapp-start` | Activate a frozen plan for implementation in its own worktree. Begin §3 immediately upon success. |

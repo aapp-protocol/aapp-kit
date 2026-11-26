@@ -136,6 +136,20 @@ sub test_freeze_start_refuses_blocked_plan
     return 1;
 }
 
+sub test_plan_freeze_start_switches_group
+{
+    my ($self) = @_;
+    $self->fresh_repo('plan-freeze-start-group');
+    my ( $gid, $file, $branch ) = $self->group_drafted( 'switch-fs', 'unfrozen' );
+    my $r = $self->verb_call( 'plan', 'freeze-start', $gid, 'base', $branch );
+    $self->eq_or_die( $r->{exit}, 0, 'aapp plan freeze-start <gid> runs', AAPP::Tests::output_text($r) );
+    my @s = split( /\n/, $self->ok_cmd( 'git', '-C', '.plans', 'log', '-2', '--format=%s' )->{out} );
+    $self->match_or_die( $s[1] // '', qr/^plan\(freeze\):/, 'the group frozen first' );
+    $self->eq_or_die( $s[0], "group(start): $gid on feature/switch-fs", 'then started by group start' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $file, 'Status' ), '⚡ In Development', 'in development' );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

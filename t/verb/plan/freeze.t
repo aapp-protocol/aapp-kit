@@ -212,6 +212,30 @@ sub test_refuses_target_under_out_of_bounds
     return 1;
 }
 
+sub test_group_freeze_refuses_block_order
+{
+    my ($self) = @_;
+    my $dir = "$self->{scratch}/group-order-freeze";
+    File::Path::make_path($dir);
+    chdir($dir) or die "cannot enter $dir: $!\n";
+    $self->init_project();
+    $self->hookless();
+    my $id = 'P-' . ( $self->ok_cmd( 'git', 'config', 'aapp.planId' )->{out} =~ s/\s+\z//r );
+    $self->true_or_die( $self->verb_call( 'group', 'draft', 'grp-order' )->{exit} == 0, 'group drafted' );
+    my ($file) = glob('.plans/current/P*-grp-order.md');
+    my $text = AAPP::Tests::read_text($file);
+    $text =~ s/(## 1\. Goal\n.*?\n)(## 2\. Shared Decisions\n.*?\n)(## 3\.)/$2$1$3/s;
+    $text =~ s/^\* \[ \] \*\*Question 1:\*\*/* [x] **Question 1:**/m;
+    AAPP::Tests::write_text( $file, $text );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'fixture: goal after shared decisions' );
+    my $r   = $self->verb_call( 'freeze', $id );
+    my $all = AAPP::Tests::output_text($r);
+    $self->true_or_die( $r->{exit} == 1, 'a group with misordered default sections is refused', $all );
+    $self->match_or_die( $all, qr/the section 'Goal' is out of order/, 'naming the section' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $file, 'Status' ), '🟣 Under Review', 'the group stays in the incubator' );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

@@ -15,6 +15,6 @@ Run: `aapp test template_sync`
 - `t/core/template_sync.t::test_status_reports_synced` -> `aapp status` reports all templates synced
 - `t/core/template_sync.t::test_status_reports_no_template_drift` -> a `.plans/plan-template.md` left in a project is not reported: `aapp status` reports all templates synced
 - `t/core/template_sync.t::test_status_reports_drift` -> a drifted protocol block in `.agents/AGENTS.md` is counted by `aapp status`, which names the file and points to `aapp init`
-- `t/core/template_sync.t::test_templates_have_no_comments` -> no template under `templates/documents/` or `templates/checklists/` holds an HTML comment but the protocol markers and the group template's version line
+- `t/core/template_sync.t::test_templates_have_no_comments` -> no template under `templates/documents/` or `templates/checklists/` holds an HTML comment but the protocol markers and the group template's version and spec delimiter (`<!-- AAPP-GROUP-SPEC:END -->`) lines
 - `t/core/template_sync.t::test_start_skill_text` -> the start skill names itself, the rules file, `aapp status` and `aapp help`, and no machine path or tool
 - `t/core/template_sync.t::test_init_installs_start_skill_and_onboarding` -> `aapp init` installs the start skill for every agent and seeds the onboarding pickup item with its instruction

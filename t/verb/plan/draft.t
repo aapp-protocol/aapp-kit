@@ -5,6 +5,8 @@ use warnings;
 use utf8;
 use 5.026;
 
+use Cwd             ();
+use File::Path      ();
 use AAPP::Doc::Plan ();
 use AAPP::Tests     ();
 
@@ -17,11 +19,7 @@ our %NEEDS = (
     ( map { ( $_ => ['A012'] ) } qw(test_bare_draft_commits test_bare_draft_takes_title_only test_bare_draft_slug_bounded test_bare_draft_copies_text test_draft_subject_fits_limit) ),
     test_bare_draft_without_notes_refuses => ['A013'],
     ( map { ( $_ => ['A014'] ) } qw(test_draft_issue_promotes test_draft_issue_refuses_archived_or_unknown) ),
-    ( map { ( $_ => ['A015'] ) } qw(test_draft_group_scaffolds_group_plan test_draft_group_carries_its_ledger) ),
-    test_draft_member_joins_group          => ['A016'],
-    ( map { ( $_ => ['A043'] ) } qw(test_draft_strict_join_records_its_why test_strict_draft_reports_r_num) ),
     test_draft_writes_refine_checklist       => ['A010'],
-    test_group_draft_writes_refine_checklist => ['A015'],
     ( map { ( $_ => ['A044'] ) } qw(test_draft_refuses_without_checklist test_failed_draft_leaves_no_checklist) ),
 );
 
@@ -35,14 +33,6 @@ sub test_draft_writes_refine_checklist
     my ($self) = @_;
     my $f = facts( $self, 'A010' );
     $self->eq_or_die( $f->{scratch} // '', checklist($self), "$f->{id}: the scratch file holds the refine checklist" );
-    return 1;
-}
-
-sub test_group_draft_writes_refine_checklist
-{
-    my ($self) = @_;
-    my $f = facts( $self, 'A015' );
-    $self->eq_or_die( $f->{scratch} // '', checklist($self), "$f->{id}: the group plan's scratch file holds the refine checklist" );
     return 1;
 }
 
@@ -269,79 +259,30 @@ sub test_draft_issue_refuses_archived_or_unknown
     return 1;
 }
 
-sub test_draft_group_scaffolds_group_plan
+sub test_post_draft_payload_has_no_group
 {
     my ($self) = @_;
-    my $f = facts( $self, 'A015' );
-    my $n = num( $f->{id} );
-    $self->eq_or_die( call( $self, 'A015', 'draft' )->{exit}, 0, 'exit' );
-    my $doc = AAPP::Doc::Plan->from_text( $f->{text}, undef );
-    $self->eq_or_die( $doc->kind() . ' ' . $doc->title_name(), 'group Auth Rework', 'the group heading' );
-    $self->eq_or_die( $doc->field('Feature Branch'), 'none', 'no feature branch' );
-    $self->eq_or_die( $doc->field('Members'),        'none', 'no members' );
-    $self->true_or_die( defined $doc->section('Architecture & Codemap'), 'the Architecture & Codemap section' );
-    $self->eq_or_die( join( "\n", placeholders( $f->{text} ) ), '', 'no placeholder' );
-    $self->eq_or_die( num( $f->{next} ), $n + 1, 'one Plan ID taken' );
-    $self->eq_or_die( $f->{porcelain}, '', 'committed' );
-    return 1;
-}
-
-sub test_draft_group_carries_its_ledger
-{
-    my ($self) = @_;
-    my $f = facts( $self, 'A015' );
-    my $doc   = AAPP::Doc::Plan->from_text( $f->{text}, undef );
-    my @keys  = $doc->sections();
-    my %at    = map { $keys[$_] => $_ } reverse 0 .. $#keys;
-    my $order = defined $at{'Amendments Ledger'} && defined $at{'Change Log'} && $at{'Amendments Ledger'} < $at{'Change Log'};
-    $self->true_or_die( $order && $doc->sub_block( 'Amendments Ledger', 'Scope Requests' ) && $doc->sub_block( 'Amendments Ledger', 'Decisions' ), 'the ledger with requests and decisions before §6' );
-    $self->eq_or_die( $f->{amendments_files}, 0, 'no amendments member' );
-    $self->eq_or_die( join( ' ', @{ $f->{files} } ), "current/$f->{file}", 'the commit holds the group plan alone' );
-    return 1;
-}
-
-sub test_draft_member_joins_group
-{
-    my ($self) = @_;
-    my $f = facts( $self, 'A016' );
-    $self->eq_or_die( call( $self, 'A016', 'draft' )->{exit}, 0, 'exit' );
-    $self->eq_or_die( AAPP::Tests::text_value( $f->{text},       'Group' ),   $f->{group}, 'Group: in the member' );
-    $self->eq_or_die( AAPP::Tests::text_value( $f->{group_text}, 'Members' ), $f->{id},    'listed in the group' );
-    $self->true_or_die( has( $f->{group_text}, '🟣 Under Review' ), 'the group not started' );
-    $self->eq_or_die( $f->{porcelain}, '', 'committed' );
-    return 1;
-}
-
-sub test_draft_strict_join_records_its_why
-{
-    my ($self) = @_;
-    my $f  = facts( $self, 'A043' );
-    my $no = call( $self, 'A043', 'no_why' );
-    $self->true_or_die( $no->{exit} != 0, 'without why: refused' );
-    $self->true_or_die( has( $no->{all}, 'why "<text>"' ), 'naming why', $no->{all} );
-    $self->eq_or_die( $f->{id_after}, $f->{id_before}, 'refused before a Plan ID is taken' );
-    $self->eq_or_die( call( $self, 'A043', 'why' )->{exit}, 0, 'with why: exit' );
-    my ($sj_b) = grep {/new member \Q$f->{with_why}\E/} split( /\n/, $f->{ledger} );
-    $self->true_or_die( has( $sj_b // '', "· $f->{group} · — · new member $f->{with_why} (Sj B): the parser needs a member of its own — applied" ), 'the new member line', $sj_b );
-    $self->true_or_die( ( grep { $_ eq "current/$f->{group_file}" } @{ $f->{why_files} } ), 'the group plan in the draft commit', "@{ $f->{why_files} }" );
-    $self->eq_or_die( call( $self, 'A043', 'hitl' )->{exit}, 0, 'under hitl: exit' );
-    $self->true_or_die( !has( $f->{ledger}, "new member $f->{without}" ), 'under hitl: no line' );
-    my ($members) = grep {/Members:/} split( /\n/, $f->{ledger} );
-    $self->true_or_die( has( $members, $f->{without} ), 'under hitl: still a member', $members );
-    return 1;
-}
-
-sub test_strict_draft_reports_r_num
-{
-    my ($self) = @_;
-    my $f = facts( $self, 'A043' );
-    my ($line) = grep {/new member \Q$f->{with_why}\E/} split( /\n/, $f->{ledger} );
-    my $n = ( AAPP::Doc::Plan::request_parse( $line // '' ) // {} )->{n} // 0;
-    my $post = $f->{why_post};
-    $self->true_or_die( $n > 0, 'the draft wrote its R-line', $line );
-    $self->true_or_die( AAPP::Tests::json_holds( $post, '"kind": "draft"' ),  'post-refine of kind draft',   $post );
-    $self->true_or_die( AAPP::Tests::json_holds( $post, qq{"r_num": "R$n"} ), 'naming the R-line it wrote', $post );
-    $self->true_or_die( AAPP::Tests::json_holds( $post, '"why": "the parser needs a member of its own"' ), 'and its why', $post );
+    my $dir = "$self->{scratch}/draft-payload";
+    File::Path::make_path($dir);
+    chdir($dir) or die "cannot enter $dir: $!\n";
+    $self->init_project();
+    $self->hookless();
+    my $kept    = Cwd::getcwd() . '/.git/draft-post.json';
+    my $handler = "$self->{scratch}/draft-post.sh";
+    AAPP::Tests::write_text( $handler, "#!/bin/sh\ncat > '$kept'\n" );
+    chmod( 0755, $handler ) or die "cannot chmod $handler: $!\n";
+    my $out = $self->verb_call( 'hook-hash', $handler, 'post-refine', '10', 'notify' )->{out};
+    File::Path::make_path('.agents/skills/aapp-hooks');
+    AAPP::Tests::write_text( '.agents/skills/aapp-hooks/registry.tsv', join( '', map {"$_\n"} grep {/^post-refine\t/} split( /\n/, $out ) ) );
+    my $r = $self->verb_call( 'draft', 'payload-check' );
+    $self->eq_or_die( $r->{exit}, 0, 'drafted', AAPP::Tests::output_text($r) );
+    my $payload = AAPP::Tests::read_text($kept);
+    $self->true_or_die( AAPP::Tests::json_holds( $payload, '"kind": "draft"' ), 'post-refine of kind draft', $payload );
+    $self->true_or_die( index( $payload, '"group"' ) < 0, 'no group in post-refine', $payload );
+    $self->true_or_die( AAPP::Tests::json_holds( $payload, '"r_num": ""' ) && AAPP::Tests::json_holds( $payload, '"why": ""' ), 'r_num and why empty', $payload );
+    my ($event) = grep { $_->{command} eq 'draft' && $_->{event} eq 'draft' } @{ $r->{events} // [] };
+    $self->true_or_die( defined $event, 'the draft event is logged' );
+    $self->eq_or_die( join( ',', grep { exists $event->{data}{$_} } qw(group r_num why) ), '', 'the draft event carries no group, r_num or why' );
     return 1;
 }
 

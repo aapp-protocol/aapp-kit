@@ -11,9 +11,9 @@
 * **Commits:** none
 <!-- AAPP-PROTOCOL v0.9.0 -->
 
-*A group plan writes no code. `aapp start <group> [base <branch>]` cuts `feature/<slug>` from the parent branch; members are planned with `aapp draft <slug> group P-XX` (or `aapp plan join <id> P-XX`) and start from the feature branch. `aapp done <group>` refuses while a member is open, applies the sections below, runs the pre-done gate on the feature branch and merges it into the parent.*
+*A group plan writes no code. `aapp group start P-XX [ base <branch> ]` cuts `feature/<slug>` from the parent branch; a member is planned with `aapp draft <slug>`, placed with `aapp group add P-XX <pid> <position> "<text>"` and starts from the feature branch. `aapp group done P-XX` refuses while a member is open, applies the sections below, runs the pre-done gate on the feature branch and merges it into the parent.*
 
-> **Read this whole plan before starting or resuming any member.** §1 says why the group exists and how its success is measured; §2 holds the decisions every member keeps; `## Architecture & Codemap` is the target architecture. A member's own plan is read against them.
+> **Read this plan's specification before starting or resuming any member:** everything above the specification's end line (after `## Architecture & Codemap`), or `aapp group spec P-XX`. §1 says why the group exists and how its success is measured; §2 holds the decisions every member keeps; `## Architecture & Codemap` is the target architecture. A member's own plan is read against them.
 
 ---
 
@@ -24,7 +24,7 @@
 *Decisions every member follows: interfaces, naming, data formats, order constraints.*
 
 ## 3. Members & Order
-*Which members can run in parallel and which wait for others. Membership itself is the `* **Members:**` line, written by the verbs. What development finds outside a member's Target Files goes through the group's `## 📋 Amendments Ledger` (`aapp amend <action> <member-id> …`).*
+*Which members can run in parallel and which wait for others. Each member is one numbered line (its order, `**P-<id>**`, its file in backticks in brackets, then `: ` and its text), written with the `* **Members:**` line by `aapp group add`, `order` and `remove`. What development finds outside a member's Target Files goes through the group's `## 📋 Amendments Ledger` (`aapp amend <action> <member-id> …`).*
 
 ## Architecture & Codemap
 *Every changed section of `ARCHITECTURE.md` and `.agents/CODEMAP.md`, written out whole in a ```` fence, under the exact heading it has (or will have) in the file. Members do not edit these files; read the sections here as the target architecture. At the group's `done` a section replaces the file's section with the same heading, or is added at the end. `aapp plan commit` records a base line above each fence: `done` refuses a section the file changed meanwhile. Write `No changes.` under a file that keeps its content.*
@@ -34,6 +34,8 @@ No changes.
 
 ### .agents/CODEMAP.md
 No changes.
+
+<!-- AAPP-GROUP-SPEC:END -->
 
 ---
 

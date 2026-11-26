@@ -227,7 +227,7 @@ sub test_templates_have_no_comments
     my $allowed = sub {
         my ( $file, $line ) = @_;
         return 1 if $line =~ /^<!-- AAPP-PROTOCOL:START v\S+ -->$/ || $line eq '<!-- AAPP-PROTOCOL:END -->';
-        return 1 if $file =~ m{/group-template\.md\z} && $line =~ /^<!-- AAPP-PROTOCOL v\S+ -->$/;
+        return 1 if $file =~ m{/group-template\.md\z} && ( $line =~ /^<!-- AAPP-PROTOCOL v\S+ -->$/ || $line eq '<!-- AAPP-GROUP-SPEC:END -->' );
         return 0;
     };
     my @files = ( glob("$self->{kit}/templates/documents/*.md"), glob("$self->{kit}/templates/checklists/*.md") );
@@ -240,7 +240,7 @@ sub test_templates_have_no_comments
             push @bad, ( $file =~ s{.*/templates/}{}r ) . ':' . ( $i + 1 ) . ": $lines[$i]";
         }
     }
-    $self->eq_or_die( join( "\n", @bad ), '', 'no HTML comment but the protocol markers and the group template\'s version line' );
+    $self->eq_or_die( join( "\n", @bad ), '', 'no HTML comment but the protocol markers and the group template\'s version and spec delimiter lines' );
     return 1;
 }
 

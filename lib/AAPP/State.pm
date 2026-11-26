@@ -218,6 +218,20 @@ sub is_group_plan
     return ( _view($file)->{kind} // '' ) eq 'group' ? 1 : 0;
 }
 
+# Usage     : my $kind = plan_kind($plan_file)
+# Purpose   : The kind a plan file is, for the commands that resolve by kind: 'mini' from its file name
+#             (AAPP::MiniPlan::is_mini), 'group' from its title (the document model's kind), else 'plan'.
+# Returns   : 'mini', 'group' or 'plan'.
+sub plan_kind
+{
+    my ($file) = @_;
+    require AAPP::MiniPlan;
+    if ( AAPP::MiniPlan::is_mini($file) ) {
+        return 'mini';
+    }
+    return is_group_plan($file) ? 'group' : 'plan';
+}
+
 # Usage     : my @shas = plan_commits($plan_file)
 # Purpose   : The commits the header records: the hash of each Commits entry.
 # Returns   : List of hashes; empty for 'none' or no field.

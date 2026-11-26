@@ -87,8 +87,8 @@ Dispatched after the plans commit of a plan edit, a new plan's draft included (k
 | `kind` | string | refinement kind (e.g. `"draft"`, `"message"`, `"slug"`, `"group"`) |
 | `args` | list | arguments passed to the refine operation (for a draft, its arguments as given) |
 | `files` | list | every path the commit holds |
-| `r_num` | string | the R-line a strict-mode join wrote into its group's ledger (`"R7"`), from `draft … group` and `plan join`; `""` when none |
-| `why` | string | that join's why; `""` when no R-line was written |
+| `r_num` | string | the R-line a strict-mode `group add` wrote into its group's ledger (`"R7"`); `""` when none (a draft never writes one) |
+| `why` | string | that addition's text; `""` when no R-line was written |
 | `commit` | string | short SHA of the refinement commit |
 
 ### 4. `post-done`
@@ -249,6 +249,16 @@ Dispatched after an `aapp amend` action's plans commit lands (`request`, `approv
 | `reason` | string | the reason given (`"land-now"` or `"with done"` for `approve`) |
 | `file` | string | the file requested or named, or `""` |
 | `commit` | string | the plans commit's short SHA |
+
+### 16. `pre-group` and `post-group`
+Dispatched around the `aapp group` words without lifecycle events of their own (`info`, `next`, `check`, `spec`, `list`, `add`, `order`, `remove`): `pre-group` is a gate (a refusing handler stops the word before any write), `post-group` an observer after it succeeded. The log records the event `group` with the word as its name. `group draft`, `start` and `done` keep their own events (`post-refine` of kind `draft`, `pre-start` / `post-start`, `pre-done` / `post-done`).
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `command` | string | `"group"` |
+| `event` | string | the word (`"info"`, `"add"`, …) |
+| `args` | list | the word's arguments as given |
+| `group`, `plan_id`, `position`, `r_num`, `text` | string | `post-group` for `add`: the group, the plan added, its position (`"top"`, `"before P-12"`, …), the R-line a strict-mode addition wrote (`""` when none) and its text; `order` carries `group`, `plan_id`, `position`, `remove` `group`, `plan_id` |
 
 **Settings on this page:** [Hooks & Plugins](03-configuration-matrix.md#hooks--plugins)
 

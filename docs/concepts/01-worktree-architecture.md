@@ -40,7 +40,7 @@ AAPP solves this structurally through native Git plumbing: **Git Worktrees mount
 
 By decoupling these concerns into independent Git worktrees:
 - Planning notes, task checklists, and architectural matrices **never appear in your application git history**.
-- You can switch, rebase, cherry-pick, or reset feature branches in your application code **without losing your active planning scratchpads or agent state**.
+- You can switch, rebase, cherry-pick, or reset feature branches in your application code **without losing your active planning scratchpads or agent state**. A plan group's feature branch is cut by `aapp group start <gid>` and merged into its parent by `aapp group done <gid>`; its members branch from it and land on it, and the group plan stays in `.plans/` throughout.
 - All AI assistants share the exact same ground truth on disk.
 
 ## Directory Map and Ownership Model

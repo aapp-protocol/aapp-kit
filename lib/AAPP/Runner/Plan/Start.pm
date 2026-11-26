@@ -16,10 +16,11 @@ use AAPP::Paths  ();
 use AAPP::Plan   ();
 use AAPP::State  ();
 
-# Usage     : AAPP::Runner::Plan::Start->run($id, [worktree <path> [branch <name>]]) | run($group, [base <branch>])
+# Usage     : AAPP::Runner::Plan::Start->run($id, [worktree <path> [branch <name>]])
 # Purpose   : 'aapp plan start': a 🔷 Frozen plan goes ⚡ In Development, in its own branch and worktree
-#             (aapp.planWorktrees, 'worktree', or a plan made for an issue) or in this checkout; a group
-#             gets its feature branch. Refuses plans held elsewhere or colliding with in-flight work.
+#             (aapp.planWorktrees, 'worktree', or a plan made for an issue) or in this checkout. Refuses
+#             plans held elsewhere or colliding with in-flight work. A group reaches 'aapp group start'
+#             through the kind switch of AAPP::Runner::Plan.
 # Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
 sub run
 {
@@ -27,9 +28,6 @@ sub run
     my $pf = AAPP::Plan::plan_file( $query, 'start' );
     if ( !defined $pf || AAPP::Plan::refuse_uncommitted( $pf, 'Start' ) != RETURN_OK ) {
         return RETURN_FAIL;
-    }
-    if ( AAPP::State::is_group_plan($pf) ) {
-        return AAPP::Plan::group_start( $pf, @args );
     }
     my ( $rc, $wt ) = AAPP::Plan::wt_tokens( 'Start Refusal', @args );
     if ( $rc != RETURN_OK || AAPP::Plan::refuse_planning_worktree('Start Refusal') != RETURN_OK ) {

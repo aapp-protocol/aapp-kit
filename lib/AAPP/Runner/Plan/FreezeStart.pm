@@ -9,12 +9,11 @@ use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 use AAPP::Logger ();
 use AAPP::Plan   ();
 use AAPP::State  ();
-use AAPP::Runner::Plan::Freeze ();
 use AAPP::Runner::Plan::Start  ();
 
-# Usage     : AAPP::Runner::Plan::FreezeStart->run($id, [worktree <path> [branch <name>]]) | run($group, [base <branch>])
-# Purpose   : 'aapp plan freeze-start': freeze and start in one step, every check of both first; a group
-#             is frozen, then started.
+# Usage     : AAPP::Runner::Plan::FreezeStart->run($id, [worktree <path> [branch <name>]])
+# Purpose   : 'aapp plan freeze-start': freeze and start in one step, every check of both first. A group is
+#             frozen, then started by 'aapp group start', through the kind switch of AAPP::Runner::Plan.
 # Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
 sub run
 {
@@ -32,12 +31,6 @@ sub run
     }
     if ( AAPP::Plan::refuse_unless_incubator( $pf, 'Freeze-Start' ) != RETURN_OK || AAPP::Plan::refuse_uncommitted( $pf, 'Freeze-Start' ) != RETURN_OK ) {
         return RETURN_FAIL;
-    }
-    if ( AAPP::State::is_group_plan($pf) ) {
-        if ( AAPP::Runner::Plan::Freeze->run($query) != RETURN_OK ) {
-            return RETURN_FAIL;
-        }
-        return AAPP::Plan::group_start( $pf, @args );
     }
     my ( $rc, $wt ) = AAPP::Plan::wt_tokens( 'Freeze-Start Refusal', @args );
     if ( $rc != RETURN_OK || AAPP::Plan::refuse_planning_worktree('Freeze-Start Refusal') != RETURN_OK ) {

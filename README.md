@@ -41,7 +41,7 @@ It is not a good fit for weekend projects, quick prototypes or throwaway experim
 * 🛡️ **Blast Radius checks**: an agent's write tools are checked against the plan's `### 📂 Target Files`, and the pre-commit hook refuses staged files outside them. Drift can still happen; the checks are there to catch it early.
 * 🐛 **Two lanes**: bugs go to an issue ledger (`ISSUES.md`), new work goes to plans. A small fix runs as a mini plan in its own worktree; a large one is promoted to a full plan.
 * 🌳 **A worktree per plan**: with `aapp.planWorktrees = on`, each plan gets its own branch and checkout under `.workspace/`, and `aapp done` lands it as one commit.
-* 🧩 **Plan groups**: a feature that needs several plans shares one goal and one feature branch; each member lands there, and the group lands on its parent branch.
+* 🧩 **Plan groups**: a feature that needs several plans shares one goal and one feature branch; each member lands there, and the group lands on its parent branch. `aapp group` drafts, orders, starts and lands a group, shows its member pipeline, and gives each member the group's specification (`aapp group spec`).
 * 🧭 **Session briefing**: `aapp status` shows what shipped, the issue queue, open plans and unworked ideas, so a new session or a returning developer can pick up where things stand.
 * 📝 **Changelog with every change**: a plan declares its changelog line up front, and `aapp commit` writes it on the plan's first commit.
 * 🔍 **Honest attribution**: optional emailless trailers (`AI-Agent:`, `AI-Vendor:`, `AI-Model:`) or private Git notes record which agent helped. Off by default.

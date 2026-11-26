@@ -19,7 +19,7 @@ our @OUTSIDE_REPO = qw(version -v --version help -h --help install upgrade updat
 
 # The commands a plugin step may run: they only read (P-77). A pattern matches "<command> <word>".
 our @PLUGIN_STEP_READS = (
-    qr/^(?:status|plan-status|plugins|plugin-status|hooks|hook-status) /,
+    qr/^(?:status|plugins|plugin-status|hooks|hook-status) /,
     qr/^(?:version|-v|--version|help|-h|--help) /,
     qr/^(?:plan status|issue list|note show|companion list|companion status)$/,
 );
@@ -52,7 +52,6 @@ sub main
     require AAPP::Constants;
     require AAPP::Git;
     require AAPP::Runner;
-    require AAPP::Runner::Plan;
     my ( $flags_rc, $flags ) = AAPP::Runner::read_flags(@args);
     my $cmd = shift(@args) // 'help';
 
@@ -88,15 +87,13 @@ sub main
 }
 
 # Usage     : my @words = command_words($cmd)
-# Purpose   : The command a first word names: a short form of the plan noun, a conventional alias, or its
-#             name through AAPP::Runner::canonical_name (its module, then lib/aliases.tsv).
+# Purpose   : The command a first word names: a conventional alias, or its name through
+#             AAPP::Runner::canonical_name (its module, then lib/aliases.tsv, where the plan words' short
+#             forms are).
 # Returns   : The command's words ('plan', 'draft'); an empty list for a word that names no command.
 sub command_words
 {
     my ($cmd) = @_;
-    if ( my $word = AAPP::Runner::Plan::short_form($cmd) ) {
-        return ( 'plan', $word );
-    }
     $cmd = 'upgrade' if $cmd eq 'update';
     $cmd = 'version' if $cmd eq '-v' || $cmd eq '--version';
     $cmd = 'help'    if $cmd eq '-h' || $cmd eq '--help';
@@ -186,7 +183,7 @@ sub no_kit
 sub known_topic
 {
     my ( $base, $cmd ) = @_;
-    return 1 if defined AAPP::Runner::Plan::short_form($cmd);
+    return 1 if ( AAPP::Runner::canonical_name($cmd) )[0] == AAPP::Constants::RETURN_OK();
     if ( open( my $fh, '<:encoding(UTF-8)', "$base/lib/verbs.tsv" ) ) {
         while ( my $line = <$fh> ) {
             return 1 if index( $line, "$cmd\t" ) == 0;

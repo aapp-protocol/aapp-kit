@@ -1,0 +1,90 @@
+package AAPP::Runner::Group::Check;
+
+use strict;
+use warnings;
+use utf8;
+use 5.026;
+
+use AAPP::Constants qw(RETURN_OK);
+use AAPP::JSON ();
+use AAPP::Plan ();
+use AAPP::Runner ();
+use AAPP::Runner::Group ();
+use AAPP::State ();
+use AAPP::Util ();
+
+# 'check <gid>'
+our %SPEC = (
+    verb    => 'group check',
+    targets => [$AAPP::Runner::Group::GROUP_ID],
+    texts   => 0,
+);
+
+# The request states that still hold a file.
+our @OPEN_STATES = qw(pending approved committed);
+
+# Usage     : AAPP::Runner::Group::Check->run($gid)
+# Purpose   : The group's integrity: '* **Members:**' against §3, plans naming the group outside its roster
+#             and members not naming it back, open file requests of archived members, and readiness for
+#             'done' (members not done, sections the files changed). Each finding is a warning.
+# Returns   : The result: group and findings ({ kind, text }); a refusal on error.
+sub run
+{
+    my ( $class, @args ) = @_;
+    my ( $rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
+    }
+    my ( $g_rc, $file, $doc ) = AAPP::Runner::Group::group_doc( $parsed->{targets}[0] );
+    if ( $g_rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($file);
+    }
+    my $gid = $doc->field('Plan ID') // '';
+    my @findings;
+    my $add = sub { my ( $kind, $text ) = @_; my %f; AAPP::JSON::set_key( \%f, 'kind', $kind ); AAPP::JSON::set_key( \%f, 'text', $text ); push @findings, \%f };
+
+    my @order  = map { $_->{id} } $doc->members_order();
+    my @header = $doc->header_members();
+    if ( join( ',', @order ) ne join( ',', @header ) ) {
+        $add->( 'members', '* **Members:** lists ' . ( join( ', ', @header ) || 'none' ) . '; §3 orders ' . ( join( ', ', @order ) || 'none' ) );
+    }
+    my %roster = map { ( $_ => 1 ) } @order, @header;
+    foreach my $pf ( AAPP::Plan::current_files() ) {
+        my $id = AAPP::State::plan_id($pf) // next;
+        next if $id eq $gid;
+        my $claims = ( AAPP::State::plan_field( $pf, 'Group' ) // '' ) eq $gid;
+        if ( $claims && !$roster{$id} ) {
+            $add->( 'orphan', "$id names $gid in its Group field but is not in its roster" );
+        } elsif ( !$claims && $roster{$id} ) {
+            $add->( 'orphan', "$id is in the roster but does not name $gid in its Group field" );
+        }
+    }
+    foreach my $r ( AAPP::State::amend_requests($file) ) {
+        next if ( $r->{path} // '' ) eq '';
+        my $state = ( split( / /, $r->{state} // '' ) )[0] // '';
+        next if !grep { $_ eq $state } @OPEN_STATES;
+        next if defined AAPP::Plan::member_file( $r->{requester} );
+        $add->( 'lease', "R$r->{n} of archived $r->{requester} still holds `$r->{path}` ($state)" );
+    }
+    my @board = AAPP::Runner::Group::member_board($doc);
+    foreach my $row ( grep { $_->{status_name} ne 'Done' } @board ) {
+        $add->( 'open', "$row->{id} is not done ($row->{status_name})" );
+    }
+    my $fb  = $doc->field('Feature Branch') // 'none';
+    my $ref = ( $fb ne 'none' && $fb ne '' ) ? AAPP::State::branch_ref($fb) // 'HEAD' : 'HEAD';
+    my ( $d_rc, $drift ) = AAPP::Plan::group_docs_drift( $file, $ref );
+    if ( $d_rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($drift);
+    }
+    $add->( 'drift', $_ ) foreach @{$drift};
+
+    my %data;
+    AAPP::JSON::set_key( \%data, 'group',    $gid );
+    AAPP::JSON::set_key( \%data, 'findings', \@findings );
+    my $message = @findings ? "Group $gid: " . scalar(@findings) . ' finding(s).' : "Group $gid: no findings.";
+    my $result  = AAPP::Runner::Group::result( $message, \%data );
+    $result->{notices} = [ map { [ 'warning', 'group', "[$_->{kind}] $_->{text}" ] } @findings ];
+    return $result;
+}
+
+1;

@@ -76,12 +76,14 @@ sub run
 
 # Usage     : my $section = locked_change($plans_dir, 'current/P1-x.md', $plan_file)
 # Purpose   : The first change to the plan since its last commit that is neither a task tick ('[ ]' <->
-#             '[x]' on the same line) nor a line added under '## 📦 6. Change Log'.
+#             '[x]' on the same line), nor a line added under '## 📦 6. Change Log', nor, in a group plan,
+#             a change of '## 3. Members & Order' (its member list is edited directly, #220).
 # Returns   : The heading of the section it is in, or undef when every change is allowed.
 sub locked_change
 {
     my ( $plans, $rel, $pf ) = @_;
     my $doc = AAPP::Doc::Plan->plan_read($pf) // return 'header';
+    my $group = ( $doc->kind() // '' ) eq 'group' ? 1 : 0;
     my ( @minus, @plus, $at );
     my $check = sub {
         my ( $key, $where ) = $doc->section_of_line( $at // 1 );
@@ -89,6 +91,9 @@ sub locked_change
             return;
         }
         if ( !@minus && $key eq 'Change Log' ) {
+            return;
+        }
+        if ( $group && $key eq 'Members & Order' ) {
             return;
         }
         return $where;

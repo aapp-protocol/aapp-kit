@@ -153,14 +153,14 @@ sub test_refine_payload_shape
         last_has( $self, $step, '"event": "post-refine"', "\"kind\": \"$kind\"", '"r_num": ""', '"why": ""', @keys );
         return 1;
     };
-    posted( $self, 'post-refine', 'draft', 'shape-group', 'group' );
+    posted( $self, 'post-refine', 'group', 'draft', 'shape-group' );
     $shape->( 'draft of a group', 'draft' );
     my ($gid) = drafted('shape-group');
     posted( $self, 'post-refine', 'draft', 'shape-member' );
     $shape->( 'draft', 'draft' );
     my ( $id, $file ) = drafted('shape-member');
-    posted( $self, 'post-refine', 'plan', 'join', $id, $gid );
-    $shape->( 'join', 'group' );
+    posted( $self, 'post-refine', 'group', 'add', $gid, $id, 'last', 'the shape member' );
+    $shape->( 'group add', 'group' );
     AAPP::Tests::plan_change( $file, sub { return $_[0]->change_log_add( '2026-01-01', 'Shape check.' ); } );
     posted( $self, 'post-refine', 'plan', 'commit', $id, 'shape check' );
     $shape->( 'plan commit', 'message' );

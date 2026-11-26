@@ -1,1 +1,8 @@
 # alias	canonical	reason
+draft	plan draft	a daily lifecycle verb the skills use
+tdd	plan tdd	a daily lifecycle verb the skills use
+freeze	plan freeze	a daily lifecycle verb the skills use
+start	plan start	a daily lifecycle verb the skills use
+freeze-start	plan freeze-start	a daily lifecycle verb the skills use
+done	plan done	a daily lifecycle verb the skills use
+active	plan active	a daily lifecycle verb the skills use

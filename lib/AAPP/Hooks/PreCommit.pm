@@ -14,6 +14,7 @@ use AAPP::Constants qw(RETURN_OK RETURN_ERROR RETURN_FAIL RETURN_NOT_FOUND DEFAU
 use AAPP::Paths ();
 use AAPP::Config ();
 use AAPP::Doc::Plan ();
+use AAPP::Doc::Group ();
 use AAPP::Text ();
 use AAPP::JSON ();
 use AAPP::Logger ();
@@ -194,6 +195,7 @@ sub _lock_group_fences
     my @lines = map { AAPP::Doc::bare($_) } AAPP::Doc::Plan->from_text( $text, '' )->section_lines('Architecture & Codemap');
     foreach my $line (@lines) {
         next if !$infence && index( $line, '<!--' ) == 0 && index( $line =~ s/^<!--\s*//r, 'aapp-base:' ) == 0;
+        next if !$infence && $line eq $AAPP::Doc::Group::SPEC_END;
 
         if ( substr( $line, 0, 4 ) eq '````' ) {
             if ($infence) {

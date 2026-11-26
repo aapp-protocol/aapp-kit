@@ -399,6 +399,19 @@ sub test_post_amend_in_catalog
     return 1;
 }
 
+sub test_group_noun_events_in_catalog
+{
+    my ($self) = @_;
+    repo($self);
+    require AAPP::Hook;
+    my $catalog = verb_all( $self, 'hooks', 'events' );
+    foreach my $event (qw(pre-group post-group)) {
+        $self->true_or_die( ( grep { $_ eq $event } AAPP::Hook::events() ) ? 1 : 0, "$event is a lifecycle event" );
+        $self->match_or_die( $catalog, qr/\Q$event\E/, "the catalog lists $event" );
+    }
+    return 1;
+}
+
 sub test_hook_hash_formats_registry_line
 {
     my ($self) = @_;

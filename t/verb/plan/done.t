@@ -675,6 +675,42 @@ sub test_issue_on_another_branch_stays_open
     return 1;
 }
 
+sub test_plan_done_switches_group
+{
+    my ($self) = @_;
+    $self->fresh_repo('plan-done-group');
+    my ( $gid, $file, $branch ) = $self->group_drafted('switch-done');
+    $self->eq_or_die( $self->verb_call( 'group', 'start', $gid, 'base', $branch )->{exit}, 0, 'started' );
+    my $r = $self->verb_call( 'plan', 'done', $gid );
+    $self->eq_or_die( $r->{exit}, 0, 'aapp plan done <gid> runs', AAPP::Tests::output_text($r) );
+    $self->true_or_die( !-f $file && scalar( glob('.plans/done/P*-switch-done.md') ), 'archived to done/' );
+    $self->match_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'log', '--format=%s' )->{out}, qr/^group\(done\): archive \Q$gid\E to done\/$/m, "group done's archive commit" );
+    $self->eq_or_die( scalar( grep { $_->{command} eq 'done' && $_->{event} eq 'done' && ( $_->{data}{kind} // '' ) eq 'group' } @{ $r->{events} } ), 1, 'its one done event, of a group' );
+    return 1;
+}
+
+sub test_switch_refuses_mini_plan_naming_its_command
+{
+    my ($self) = @_;
+    $self->fresh_repo('switch-mini');
+    my $r = $self->verb_call( 'plan', 'done', 'fix-12' );
+    $self->eq_or_die( $r->{exit}, 1, 'a mini plan is refused' );
+    $self->match_or_die( AAPP::Tests::output_text($r), qr/fix-12 is a mini plan; it lands with 'aapp issue close 12'/, 'naming its command' );
+    return 1;
+}
+
+sub test_short_done_resolves_plan
+{
+    my ($self) = @_;
+    $self->fresh_repo('short-done-plan');
+    my $pid = 'P-' . ( $self->ok_cmd( 'git', 'config', 'aapp.planId' )->{out} =~ s/\s+\z//r );
+    $self->eq_or_die( $self->verb_call( 'draft', 'a-plain-plan' )->{exit}, 0, 'drafted' );
+    my $r = $self->verb_call( 'done', $pid );
+    $self->eq_or_die( $r->{exit}, 1, 'refused' );
+    $self->match_or_die( AAPP::Tests::output_text($r), qr/Plan is not ⚡ In Development/, "by plan done's own check: a plan reaches 'plan done'" );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

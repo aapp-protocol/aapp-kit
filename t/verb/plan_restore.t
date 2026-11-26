@@ -123,25 +123,49 @@ sub test_restore_relinks_issue
     return 1;
 }
 
-sub test_restore_group_membership
+# Usage     : my ($gid, $gname) = group_with_member($self, $mid)
+# Purpose   : A group drafted through 'aapp group draft' with the plan added through 'aapp group add'.
+# Returns   : The group's id and its file under .plans/.
+sub group_with_member
+{
+    my ( $self, $mid ) = @_;
+    exits_ok( $self, $self->verb_call( 'group', 'draft', 'the-group' ), 'group drafted' );
+    my $gname = ( glob('.plans/current/P*-the-group.md') )[0] =~ s{^\.plans/}{}r;
+    my ($n) = $gname =~ m{/P([0-9]+)-};
+    exits_ok( $self, $self->verb_call( 'group', 'add', "P-$n", $mid, 'last', 'the member' ), 'member added' );
+    return ( "P-$n", $gname );
+}
+
+sub test_restore_comes_back_bare
 {
     my ($self) = @_;
-    my ($gid) = drafted( $self, 'the-group', 'group' );
-    my ( $mid, $mrel ) = drafted( $self, 'the-member', 'group', $gid );
-    my $gname = ( glob('.plans/current/P*-the-group.md') )[0] =~ s{^\.plans/}{}r;
+    my ( $mid, $mrel ) = drafted( $self, 'the-member' );
+    my ( $gid, $gname ) = group_with_member( $self, $mid );
     aborted( $self, $mid );
+    $self->true_or_die( !( grep { $_ eq $mid } split( /, /, AAPP::Tests::plan_value( ".plans/$gname", 'Members' ) // '' ) ), 'the abort took it off its group' );
     my $r = $self->verb_call( 'plan', 'restore', $mid );
     exits_ok( $self, $r, 'the member is restored' );
-    $self->true_or_die( ( grep { $_ eq $mid } split( /, /, AAPP::Tests::plan_value( ".plans/$gname", 'Members' ) // '' ) ), 'and is in its group again' );
+    $self->true_or_die( !defined AAPP::Tests::plan_value( ".plans/$mrel", 'Group' ), 'with no Group field' );
+    $self->true_or_die( !( grep { $_ eq $mid } split( /, /, AAPP::Tests::plan_value( ".plans/$gname", 'Members' ) // '' ) ), 'and not in its old group' );
+    $self->match_or_die( $r->{out} . $r->{err}, qr/aapp group add <gid> \Q$mid\E/, 'naming how to rejoin' );
     aborted( $self, $gid, 'confirm' );
     $r = $self->verb_call( 'plan', 'restore', $gid );
     $self->eq_or_die( $r->{exit}, 1, 'an aborted group plan is refused' );
-    $r = $self->verb_call( 'plan', 'restore', $mid );
-    $self->eq_or_die( $r->{exit}, 1, 'a member of a group that is not active is refused' );
-    $self->match_or_die( $r->{out} . $r->{err}, qr/group none/, "naming 'group none'" );
-    $r = $self->verb_call( 'plan', 'restore', $mid, 'group', 'none' );
-    exits_ok( $self, $r, "with 'group none' it is restored" );
-    $self->true_or_die( !defined AAPP::Tests::plan_value( ".plans/$mrel", 'Group' ), 'outside any group' );
+    return 1;
+}
+
+sub test_restore_has_no_group_token
+{
+    my ($self) = @_;
+    my ($mid) = drafted( $self, 'the-member' );
+    aborted( $self, $mid );
+    my $before = $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out};
+    foreach my $tokens ( [ 'group', 'P-9' ], [ 'group', 'none' ] ) {
+        my $r = $self->verb_call( 'plan', 'restore', $mid, @$tokens );
+        $self->eq_or_die( $r->{exit}, 1, "restore @$tokens refused" );
+        $self->match_or_die( $r->{out} . $r->{err}, qr/Unknown argument 'group'|'group'/, 'as an unknown argument' );
+    }
+    $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out}, $before, 'nothing restored' );
     return 1;
 }
 

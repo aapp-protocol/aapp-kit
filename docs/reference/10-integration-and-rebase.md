@@ -6,7 +6,7 @@ category: reference
 
 # Integration and Automated Rebase
 
-When an active plan blueprint finishes implementation, `aapp done <id> [squash|ff|hook]` verifies worktree invariants, archives the plan into `.plans/done/`, and integrates the plan branch into the parent branch its `Base:` names (e.g. `develop`, a module branch, or a group's feature branch).
+When an active plan blueprint finishes implementation, `aapp done <id> [squash|ff|hook]` verifies worktree invariants, archives the plan into `.plans/done/`, and integrates the plan branch into the parent branch its `Base:` names (e.g. `develop`, a module branch, or a group's feature branch). A group lands with `aapp group done <gid>` (`aapp done <gid>` runs it): its feature branch is fast-forwarded into its parent once every member is archived.
 
 During parallel multi-plan execution, multiple plan branches branch from the same parent base. Because Plan P-65 (Disjointness Activation Gate) mathematically guarantees that concurrent active plans touch non-overlapping target files, code conflicts between independent plan branches are structurally impossible.
 

@@ -104,27 +104,27 @@ aapp plan commit <id> "<what changed>"
 aapp plan rename <id> <new-slug>
 aapp plan block <id> <num> | unblock <id> <num>
 aapp plan closes (add | remove) <id> <num>
-aapp plan join <id> <group> [why "<text>"] | leave <id>
 aapp plan queue <id> [top | normal | low | before <id> | remove]
 aapp plan rebase <id>
 aapp plan conflict-check <id> <id>… [json]
 aapp plan conflict-free [<id> | <group>] [json]
 aapp plan abort <id> [reason "<text>"] [keep-branch] [force] [force-cleanup] [confirm]
-aapp plan restore <id> [reason "<text>"] [group (<group-id> | none)]
+aapp plan restore <id> [ reason "<text>" ]
+aapp plan status [id]
 ```
-- *(no argument)* / `<query>`: the planning switchboard: how to plan, and the plans that match. (`draft`, `tdd`, `freeze`, `start`, `freeze-start`, `done`, `active`, `status` are also words under `aapp plan`.)
+- *(no argument)* / `<query>`: the planning switchboard: how to plan, and the plans that match. (`draft`, `tdd`, `freeze`, `start`, `freeze-start`, `done`, `active`, `status` are also words under `aapp plan`; `aapp draft`, `tdd`, `freeze`, `start`, `freeze-start`, `done` and `active` are their aliases, in `lib/aliases.tsv`.)
 - `commit "<what changed>"`: commits hand/agent edits to that plan file alone in `.plans/` (`plan(refine): <id> <what changed>`). **Not to be confused with `aapp commit`, which commits staged code in the code worktree.** Details: [01. Lifecycle §3.4](01-lifecycle-state-machine.md#34-committing-plan-edits-aapp-plan-commit).
 - `rename <id> <new-slug>`: renames the plan file and repairs every link to it.
 - `block <id> <num>` / `unblock <id> <num>`: blocks the plan on an active issue, or takes a closed issue off by hand.
 - `closes (add | remove) <id> <num>`: updates `* **Also Closes:**`; `done` closes those issues with the plan's commit.
-- `join <id> <group>` / `leave <id>`: moves an unstarted plan into or out of a group.
 - `queue <id>`: orders `.plans/plans_road_map.md` (a person's decision).
 - `rebase <id>`: rebases an in-development worktree plan onto its parent branch.
 - `conflict-check <id> <id>…`: compares the Target Files of two or more plans, any status (a group expands to its members). Exit 0 when disjoint (shared docs are noted, not counted), 1 naming each colliding file.
 - `conflict-free`: every pending plan against the plans in development; `conflict-free <id>`: every other plan against `<id>`; `conflict-free <group>`: the group's members placed in waves that can run side by side.
 - `json`: the same result as one JSON document.
 - `abort <id>`: abandons a plan, any status: archived to `.plans/aborted/`, its worktree and branch removed (`keep-branch` keeps the branch), its issue back to `🟡 Incubated`. `force` discards uncommitted work in its worktree; `force-cleanup` deletes ignored files there too; `confirm` skips the prompt for a group. Run it from the main checkout, and only when a person asks.
-- `restore <id>`: brings an aborted plan back from `.plans/aborted/`.
+- `restore <id>`: brings an aborted plan back from `.plans/aborted/`, in no group (it rejoins one with `aapp group add`).
+- `status [id]`: the lane overview of every plan in `.plans/current/`, or one plan: title, Status, file, unresolved open questions, Target Files. Read-only. Custom statuses: `aapp.planState.<slug>` ([Plans & Worktrees](03-configuration-matrix.md#plans--worktrees)).
 
 ### `aapp amend`
 ```text
@@ -147,14 +147,26 @@ Every plan's amendments ([16. Group Amendments](16-group-amendments.md)). `<pid>
 - `status`: the ledger's requests and decisions, for any plan in any status.
 - The reason is always last. At a group's `done` its file requests return to the plans that made them.
 
-### `aapp plan-status`
+### `aapp group`
 ```text
-aapp plan-status [id]
+aapp group [ info ] <gid> [ verbose ]
+aapp group next <gid>
+aapp group check <gid>
+aapp group spec <gid>
+aapp group list [ all ]
+aapp group add <gid> <pid> ( top | last | before <id> | after <id> ) "<text>"
+aapp group order <gid> <pid> ( top | last | before <id> | after <id> )
+aapp group remove <gid> <pid>
+aapp group draft <slug>
+aapp group start <gid> [ base <branch> ]
+aapp group done <gid>
 ```
-- *(no argument)*: the lane overview of every plan in `.plans/current/`.
-- `<id>`: one plan: title, Status, file, unresolved open questions, Target Files; for an amendments member also its requests and decisions. Read-only.
-
-Custom statuses: `aapp.planState.<slug>` ([Plans & Worktrees](03-configuration-matrix.md#plans--worktrees)).
+Group plans and their members ([16. Group Amendments](16-group-amendments.md)); a bare `aapp group` prints its help.
+- `<gid>` (or `info <gid>`): the member pipeline in `## 3. Members & Order` order: each member's status (read by its name), where it is (`current/`, `done/`, a release) and its tail (its worktree, its last commit, the issue blocking it), the progress and the next member; `verbose` adds each description.
+- `next`: the first member not started and not blocked. `check`: `* **Members:**` against §3, plans naming the group outside its roster, open file requests of archived members, members not done and sections the files changed, each a warning. `spec`: the group's specification, everything above `<!-- AAPP-GROUP-SPEC:END -->`, then the ledger's decisions: what a member reads at start and at every resume. `list`: the groups in `current/`; `all` adds `done/` and the releases.
+- `add`: an existing plan not started (never a slug) joins at a place in §3, the text its description (one line, no ` — `): a new member is `aapp draft <slug>`, then `aapp group add`. `order` moves a member; `remove` takes a member not started out. Each is one `group(<word>):` commit of the group (and the plan).
+- `draft`: a group plan from the kit's group template, with its Amendments Ledger. `start`: cuts `feature/<slug>` from the development branch (or `base`), no worktree. `done`: every member archived, the requests returned to their plans, the gate on the feature branch, the sections applied, the feature branch fast-forwarded into the parent. `aapp start`, `aapp freeze-start` and `aapp done` on a group run these.
+- The words without events of their own run between `pre-group` and `post-group` ([09. Event Telemetry](09-event-telemetry.md)).
 
 ### `aapp freeze`
 ```text
@@ -165,11 +177,10 @@ aapp freeze <id>
 ### `aapp start`
 ```text
 aapp start <id> [worktree <path> [branch <name>]]
-aapp start <group> [base <branch>]
 ```
 - `<id>`: a frozen plan becomes `⚡ In Development`; the commit and changelog modes are recorded in its header. With `aapp.planWorktrees on` (and always for a group member or a plan made for an issue) it gets its own branch and worktree; otherwise the active-plan buffer of this checkout is bound to it. A plan whose Target Files overlap another plan in development is refused.
 - `worktree <path>`: a worktree at `<path>` for this start, whatever the setting says; `branch <name>`: the plan branch's name.
-- `<group> [base <branch>]`: starts a group: cuts its feature branch from the development branch (or `<branch>`) and starts its amendments member.
+- A group id runs `aapp group start <gid> [ base <branch> ]`; a mini plan is refused, naming the command that lands it.
 
 Settings: [Plans & Worktrees](03-configuration-matrix.md#plans--worktrees) (`aapp.planWorktrees`, `aapp.planBranch`, `aapp.planWorktreePath`, `aapp.planSession`). Skill: `/aapp-start`.
 
@@ -188,7 +199,7 @@ aapp done <id> [squash | ff | hook] [target <branch>] [no-cleanup] [force-cleanu
 - On an archived plan, `done <id>` retries its landing.
 - `target <branch>` lands a plan in no group elsewhere when the branch it was cut from is gone (the plan branch must contain `<branch>`); refused for a group and for a member.
 - `no-cleanup` keeps the worktree and branch; `force-cleanup` removes them even with ignored files inside; `override-hotfix-cap` is a person's sign-off past `aapp.maxEmergencyHotfixes`.
-- A group's `done` merges its feature branch into its parent; its amendments member is archived last.
+- A group id runs `aapp group done <gid>`: its feature branch fast-forwarded into its parent once every member is archived. A mini plan is refused, naming the command that lands it (`aapp issue close <num>`, an amendment's commit).
 
 Settings: [Integration](03-configuration-matrix.md#integration). Background: [10. Integration & Rebase](10-integration-and-rebase.md). Skill: `/aapp-done`.
 

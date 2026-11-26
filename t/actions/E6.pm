@@ -1253,7 +1253,7 @@ AAPP::Tests::register_action(
                 my $ledger_before = AAPP::Tests::plan_text($af);
                 $r{group} = $self->verb_call( 'done', $gid );
                 my ($gdone) = glob( '.plans/done/P' . AAPP::T::Actions::E1::num($gid) . '-*.md' );
-                my $archive = git_out( $self, '-C', '.plans', 'log', '-1', '--format=%h', "--grep=^plan(done): archive $gid to done/" );
+                my $archive = git_out( $self, '-C', '.plans', 'log', '-1', '--format=%h', "--grep=^group(done): archive $gid to done/" );
                 $f{group} = { id => $gid, m1 => $m1->{id}, m2 => $m2->{id}, ledger_before => $ledger_before, group_text => defined $gdone ? AAPP::Tests::plan_text($gdone) : '',
                     m1_text => $done->( $m1->{id} ), m2_text => AAPP::Tests::plan_text(".plans/$m2_rel"), m2_rel => $m2_rel,
                     archive_files => $archive ne '' ? git_out( $self, '-C', '.plans', 'show', '--name-only', '--format=', $archive ) : '' };

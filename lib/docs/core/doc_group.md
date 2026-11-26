@@ -1,0 +1,41 @@
+# doc_group
+
+`AAPP::Doc::Group` (`use parent 'AAPP::Doc::Plan'`): the group kind. It reads a group plan with
+`AAPP::Doc::Group->plan_read($file)` (or `from_text`); the head block, sections by name and line kinds
+are `AAPP::Doc::Plan`'s (P-227 moves them to their own modules); this kind adds what a group plan holds.
+
+- **Sections:** `@SECTIONS`, the group's default sections in their order (Goal, Shared Decisions,
+  Members & Order, Architecture & Codemap, Blast Radius, Open Questions, Amendments Ledger, Change Log);
+  `section_key` finds them by name. `chapter($name)` gives a chapter's lines (`header`, `goal`,
+  `decisions`, `members_order`, `architecture_codemap`, `blast_radius`, `open_questions`, `ledger`,
+  `change_log`).
+- **Members:** a member line of `## 3. Members & Order` is `<n>. **P-<id>** (`<file>`): <text>`, read by
+  `member_parse` and written by `member_render` on their separators (`index`/`substr`).
+  `members_order` gives `{ order, n, id, number, file, slug, description }` in their order;
+  `header_members` the `* **Members:**` IDs; `sync_members` writes that field from §3;
+  `add_member($pid, $file, $where, $anchor, $text)`, `reorder_member($pid, $where, $anchor)` and
+  `remove_member($pid)` (`$where`: `top`, `last`, `before`, `after`) renumber the lines and sync the
+  field, returning `(RETURN_OK, '')` or `(RETURN_FAIL, $message)` with the document unchanged.
+- **Specification:** everything above `<!-- AAPP-GROUP-SPEC:END -->`. `render_spec` gives it with
+  `## Approved Decisions` and the ledger's decision lines (`decision_lines`) after it, never a request
+  line or the change log; `spec_data` the same as `goal`, `shared_decisions`, `members`,
+  `architecture_and_codemap`, `decisions`. Both refuse a plan without the delimiter.
+- **Block order check:** `order_check` (group kind only): default sections once each, in order, the
+  required ones present; a numbered heading carries its default section's number; the group's own
+  sections carry none; headings inside code fences are text. Each problem is `line <n>: <what>`.
+
+## Tests
+Run: `aapp test doc_group`
+
+- `t/core/doc_group.t::test_kind_from_title` -> a title starting `Group Plan P-` selects the group kind; `Plan P-` does not
+- `t/core/doc_group.t::test_head_fields_in_definition_order` -> `Members` and `Feature Branch` read and render in the definition order, the protocol block last
+- `t/core/doc_group.t::test_chapters_by_name` -> each chapter (goal, decisions, members & order, architecture & codemap, blast radius, open questions, ledger, change log) is found by name; `header` is the head block
+- `t/core/doc_group.t::test_members_order_records` -> §3 entries parse to order, id, number, slug and description
+- `t/core/doc_group.t::test_add_member_positions` -> `before`, `after`, `top`, `last` place the member, renumber and sync the header; an unknown anchor or a member added twice is refused, the document unchanged; a first member goes after the section's text
+- `t/core/doc_group.t::test_reorder_renumbers` -> a moved member renumbers §3 and syncs the header; an unknown anchor keeps the order; a removed member leaves both
+- `t/core/doc_group.t::test_sync_members_header` -> `* **Members:**` follows §3
+- `t/core/doc_group.t::test_fixed_forms_without_regex` -> member lines, the Members field and decision lines parse on their separators; a member line renders back unchanged; other lines are no member line
+- `t/core/doc_group.t::test_block_order_rules` -> a standard group passes; out of order, twice, a wrong number, a number on an unnumbered default section, a numbered own section and a missing section are refused; a heading inside a fence is text
+- `t/core/doc_group.t::test_render_spec_stops_at_delimiter` -> `render_spec` holds nothing after `<!-- AAPP-GROUP-SPEC:END -->`; a plan without it is refused, the delimiter named
+- `t/core/doc_group.t::test_render_spec_appends_decisions` -> the D lines follow the spec; R lines and the change log never; `spec_data` gives the same
+- `t/core/doc_group.t::test_plan_kind` -> `AAPP::State::plan_kind` gives `group` for a group title, `mini` for a mini plan file name (issue fix, amendment), `plan` otherwise; a direct call on fixture files

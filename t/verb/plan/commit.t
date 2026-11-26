@@ -313,4 +313,56 @@ sub test_plan_commit_records_hash
     return 1;
 }
 
+# Usage     : my $file = group_in_development($self)
+# Purpose   : Group P-10 in development with members P-11 and P-12 in §3, committed and bound in this
+#             checkout (its owner).
+# Returns   : The group's file.
+sub group_in_development
+{
+    my ($self) = @_;
+    my $file = '.plans/current/P10-grp.md';
+    AAPP::Tests::plan_write(
+        $file,
+        AAPP::Tests::plan_fixture(
+            'Group Plan P-10: Grp',
+            [ 'Plan ID' => 'P-10', Status => '⚡ In Development', Base => 'none', Members => 'P-11, P-12' ],
+            [ '## 1. Goal',              'Goal.' ],
+            [ '## 2. Shared Decisions',  '- one decision' ],
+            [ '## 3. Members & Order',   '1. **P-11** (`P11-a.md`): the first', '2. **P-12** (`P12-b.md`): the second' ],
+            [ '## Architecture & Codemap', '### ARCHITECTURE.md', 'No changes.', '', '### .agents/CODEMAP.md', 'No changes.' ],
+            [ 'Blast Radius',            $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { path => 'ARCHITECTURE.md' } ) ],
+            [ '## 📋 Amendments Ledger', '### Scope Requests', '', '### Decisions' ],
+            [ 'Change Log',              AAPP::Tests::field_line( '2026-11-15', 'Group drafted.' ) ]
+        )
+    );
+    $self->ok_cmd( 'git', '-C', '.plans', 'add', 'current/P10-grp.md' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'fixture: group in development' );
+    AAPP::Tests::write_text( '.git/aapp_active_plan', "P-10\n" );
+    return $file;
+}
+
+sub test_members_order_commits_while_in_development
+{
+    my ($self) = @_;
+    my $file = group_in_development($self);
+    my $text = AAPP::Tests::read_text($file);
+    $text =~ s/^1\. \*\*P-11\*\* \(`P11-a\.md`\): the first\n2\. \*\*P-12\*\* \(`P12-b\.md`\): the second$/1. **P-12** (`P12-b.md`): the second\n2. **P-11** (`P11-a.md`): the first/m or die "no member lines\n";
+    AAPP::Tests::plan_hand_edit( $file, $text );
+    my $r = $self->verb_call( 'plan', 'commit', 'P-10', 'member order' );
+    $self->eq_or_die( $r->{exit}, 0, "an in-development group's §3 commits", $r->{out} . $r->{err} );
+    $self->match_or_die( AAPP::Tests::read_text($file), qr/^1\. \*\*P-12\*\*/m, 'the new order committed' );
+    return 1;
+}
+
+sub test_shared_decisions_still_locked
+{
+    my ($self) = @_;
+    my $file = group_in_development($self);
+    AAPP::Tests::plan_hand_edit( $file, AAPP::Tests::read_text($file) =~ s/^- one decision$/- another decision/mr );
+    my $r = $self->verb_call( 'plan', 'commit', 'P-10', 'shared decision' );
+    $self->eq_or_die( $r->{exit}, 1, "an in-development group's §2 is refused" );
+    $self->match_or_die( $r->{out} . $r->{err}, qr/'## 2\. Shared Decisions' changed/, 'naming the section' );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;

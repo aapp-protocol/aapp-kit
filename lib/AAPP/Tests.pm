@@ -56,6 +56,7 @@ our %LIBRARIES = (
     group_docs      => 'AAPP::GroupDocs',
     doc             => 'AAPP::Doc',
     doc_plan        => 'AAPP::Doc::Plan',
+    doc_group       => 'AAPP::Doc::Group',
 );
 
 # Kit parts installed into a sandbox kit, next to the aapp executable: what an install ships (no tests).
@@ -1592,6 +1593,42 @@ sub scratch_file { my ($id) = @_; return AAPP::Paths::scratch_path( $id, '.plans
 # Returns   : The text; undef when the file is missing.
 sub scratch_read { my ($id) = @_; my $f = scratch_file($id); return -f $f ? read_text($f) : undef; }
 
+# Usage     : $self->fresh_repo('group-switch')
+# Purpose   : A test of its own repository: a folder under the test's scratch, entered, an initialized
+#             project in it without hooks.
+# Returns   : 1
+sub fresh_repo
+{
+    my ( $self, $name ) = @_;
+    my $dir = "$self->{scratch}/$name";
+    File::Path::make_path($dir);
+    chdir($dir) or die where() . ": cannot enter $dir: $!\n";
+    $self->init_project();
+    $self->hookless();
+    return 1;
+}
+
+# Usage     : my ($gid, $file, $branch) = $self->group_drafted('gx' [, 'unfrozen'])
+# Purpose   : In the current test repository, a group drafted with 'aapp group draft', its question ticked
+#             and committed, and frozen (unless 'unfrozen'); the branch the repository is on, its parent.
+# Returns   : The group's id, its file and the branch; dies when a step fails.
+sub group_drafted
+{
+    my ( $self, $slug, $unfrozen ) = @_;
+    my $r = $self->verb_call( 'group', 'draft', $slug );
+    die where() . ": group draft $slug exited $r->{exit}\n" . output_text($r) if $r->{exit} != 0;
+    my ($file) = glob(".plans/current/P*-$slug.md");
+    my ($n)    = $file =~ m{/P([0-9]+)-};
+    plan_hand_edit( $file, read_text($file) =~ s/^\* \[ \] \*\*Question 1:\*\*/* [x] **Question 1:**/mr );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "fixture: $slug ready" );
+    if ( !$unfrozen ) {
+        my $f = $self->verb_call( 'plan', 'freeze', "P-$n" );
+        die where() . ": freeze P-$n exited $f->{exit}\n" . output_text($f) if $f->{exit} != 0;
+    }
+    require AAPP::Paths;
+    return ( "P-$n", $file, AAPP::Paths::branch_of( Cwd::getcwd() ) // '' );
+}
+
 # Usage     : plan_hand_edit('.plans/current/P1-demo.md', $text)
 # Purpose   : Writes a plan as an agent's hand edit would leave it, the text exactly as given (a plan out of
 #             order, a malformed line): the bytes straight to the file, no save and no lock.
@@ -1870,8 +1907,9 @@ sub run_aapp
 
 # Usage     : my $r = $self->verb_call([{ stdin => $text },] $verb, @args)
 # Purpose   : Runs a verb through its module in a fork, as the dispatcher runs it after its words
-#             (AAPP::Runner::call_module: the trailing flags taken, a result rendered); a short form of
-#             the plan noun runs as its plan word. A verb with no module dies.
+#             (AAPP::Runner::call_module: the trailing flags taken, a result rendered); an alias of
+#             lib/aliases.tsv runs as its canonical command ('start' as 'plan start'). A verb with no
+#             module dies.
 # Returns   : { exit, out, err, events, log_lines }; the return number gives the exit.
 sub verb_call
 {
@@ -1879,9 +1917,11 @@ sub verb_call
     my $opt = ref( $call[0] ) eq 'HASH' ? shift(@call) : {};
     my ( $verb, @args ) = @call;
     die where() . ": verb_call: no verb given\n" if !defined $verb;
-    require AAPP::Runner::Plan;
-    if ( my $word = AAPP::Runner::Plan::short_form($verb) ) {
-        ( $verb, @args ) = ( 'plan', $word, @args );
+    require AAPP::Runner;
+    my ( $named, $name ) = AAPP::Runner::canonical_name($verb);
+    if ( $named == RETURN_OK && $name ne $verb ) {
+        my @words = split( / /, $name );
+        ( $verb, @args ) = ( @words, @args );
     }
     my $module = $verb =~ /^[a-z][a-z0-9-]*$/ ? 'AAPP::Runner::' . join( '', map { ucfirst } split( /-/, $verb ) ) : '';
     my $found  = $module ne '' && grep { -f "$_/" . ( $module =~ s{::}{/}gr ) . '.pm' } @INC;

@@ -24,12 +24,25 @@ use AAPP::Git::Index   ();
 #             [force-cleanup] [override-hotfix-cap] | no-integrate)
 # Purpose   : 'aapp plan done': archives an implemented plan to done/ with its ledger row, closes its
 #             issues, and integrates its branch (squash / fast-forward / handler) with every check made
-#             first; on an archived plan it retries the integration.
+#             first; on an archived plan it retries the integration. A group reaches 'aapp group done'
+#             through the kind switch of AAPP::Runner::Plan.
 # Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
 sub run
 {
     my ( $class, $query, @args ) = @_;
-    my ( $rc, $ig ) = AAPP::Plan::ig_tokens(@args);
+    return done_flow( $query, \@args, {} );
+}
+
+# Usage     : my $rc = done_flow($id, \@args, \%kind)
+# Purpose   : The steps both 'done's share: the landing mode, the status, protocol, worktree, TDD,
+#             commits and governance checks, the landing's preflight, the archive and the integration.
+#             %kind is empty for a plan; AAPP::Runner::Group::Done gives a group's steps: group (1),
+#             landing (sets the landing), checks, prepare, commits, docs, requests, rollback.
+# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+sub done_flow
+{
+    my ( $query, $args, $kind ) = @_;
+    my ( $rc, $ig ) = AAPP::Plan::ig_tokens( @{$args} );
     if ( $rc != RETURN_OK ) {
         return RETURN_FAIL;
     }
@@ -52,20 +65,12 @@ sub run
         AAPP::Logger::print_msg( 'ERROR', "   Start it with 'aapp plan start $query' and implement it before archiving." );
         return RETURN_FAIL;
     }
-    my %d = ( pf => $pf, pid => AAPP::Plan::id_of($pf), ig => $ig, group => AAPP::State::is_group_plan($pf) ? 1 : 0 );
+    my %d = ( pf => $pf, pid => AAPP::Plan::id_of($pf), ig => $ig, group => $kind->{group} ? 1 : 0, kind => $kind );
     if ( protocol_check($pf) != RETURN_OK ) {
         return RETURN_FAIL;
     }
-    if ( $d{group} ) {
-        my @open = AAPP::Plan::open_requests($pf);
-        if (@open) {
-            AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Requests still open in $d{pid}'s Amendments Ledger; refuse each, or let its requester's 'done' close it:" );
-            AAPP::Logger::print_msg( 'ERROR', "   $_" ) foreach @open;
-            return RETURN_FAIL;
-        }
-        if ( AAPP::Plan::group_done_check( $pf, $d{pid} ) != RETURN_OK ) {
-            return RETURN_FAIL;
-        }
+    if ( $kind->{checks} && $kind->{checks}->( \%d ) != RETURN_OK ) {
+        return RETURN_FAIL;
     }
     @d{qw(wt wt_br wt_rel)} = AAPP::Plan::worktree_abs($pf);
     if ( defined $d{wt} && -d $d{wt} && ( AAPP::Git::Index::has_changes( { dir => $d{wt} } ) )[1] ) {
@@ -79,10 +84,7 @@ sub run
     if ( AAPP::Governance::check_gate( 'done', $d{pid}, $pf ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
-    if ( $d{group} ) {
-        # A group always fast-forwards its parent: its merge happens in group_done_prepare.
-        @{$ig}{qw(do mode)} = ( 1, 'ff' );
-    }
+    $kind->{landing}->($ig) if $kind->{landing};
     if ( $ig->{do} ) {
         if ( AAPP::Plan::ig_preflight( $pf, $d{pid}, $ig ) != RETURN_OK ) {
             return RETURN_FAIL;
@@ -92,21 +94,13 @@ sub run
             read_commits( \%d );
         }
     }
-    my $prep;
-    if ( $d{group} ) {
-        my $prep_rc;
-        ( $prep_rc, $prep ) = AAPP::Plan::group_done_prepare( $pf, $d{pid} );
-        if ( $prep_rc != RETURN_OK ) {
-            AAPP::Plan::group_done_rollback( $pf, $d{pid}, $prep );
-            return AAPP::Plan::ig_release( $ig, RETURN_FAIL );
-        }
-        AAPP::State::forget($pf);
-        @d{qw(wt wt_br wt_rel)} = AAPP::Plan::worktree_abs($pf);
-        read_commits( \%d );
+    if ( $kind->{prepare} && $kind->{prepare}->( \%d ) != RETURN_OK ) {
+        $kind->{rollback}->( \%d ) if $kind->{rollback};
+        return AAPP::Plan::ig_release( $ig, RETURN_FAIL );
     }
     my $result = archive( \%d );
-    if ( $result != RETURN_OK && $d{group} && -f $pf ) {
-        AAPP::Plan::group_done_rollback( $pf, $d{pid}, $prep );
+    if ( $result != RETURN_OK && $kind->{rollback} && -f $pf ) {
+        $kind->{rollback}->( \%d );
     }
     return AAPP::Plan::ig_release( $ig, $result );
 }
@@ -203,15 +197,7 @@ sub read_commits
     my @shas = AAPP::State::plan_commits( $d->{pf} );
     $d->{commits} = \@shas;
     $d->{sha}     = @shas ? $shas[-1] : ( AAPP::Git::Refs::short( 'HEAD', { len => 7 } ) )[1] || '0000000';
-    if ( $d->{group} ) {
-        my $has_wt = defined $d->{wt} && -d $d->{wt};
-        my $ref    = $has_wt ? 'HEAD' : ( AAPP::State::plan_field( $d->{pf}, 'Feature Branch' ) // 'HEAD' );
-        my %opt    = ( len => 7 );
-        $opt{dir}  = $d->{wt} if $has_wt;
-        my ( undef, $tip ) = AAPP::Git::Refs::short( $ref, \%opt );
-        $d->{sha}     = $tip;
-        $d->{commits} = [$tip];
-    }
+    $d->{kind}{commits}->($d) if $d->{kind} && $d->{kind}{commits};
     return 1;
 }
 
@@ -288,11 +274,8 @@ sub archive
         AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] pre-done hook vetoed archiving of plan '$pid'." );
         return RETURN_FAIL;
     }
-    if ( $d->{group} ) {
-        if ( AAPP::Plan::group_done_docs( $pf, $pid ) != RETURN_OK ) {
-            return RETURN_FAIL;
-        }
-        read_commits($d);
+    if ( $d->{kind}{docs} && $d->{kind}{docs}->($d) != RETURN_OK ) {
+        return RETURN_FAIL;
     }
     my $bname = File::Basename::basename($pf);
     my $done  = "$plans/done/$bname";
@@ -354,16 +337,13 @@ sub archive
     if ( $arc != RETURN_OK ) {
         return $undo->();
     }
-    if ( $d->{group} ) {
-        require AAPP::Runner::Amend;
+    if ( $d->{kind}{requests} ) {
         my $keep = sub { my ($rel) = @_; $snap{$rel} //= AAPP::Plan::snapshot("$plans/$rel") if -f "$plans/$rel"; return 1; };
-        my ( $rrc, $rels, $told ) = AAPP::Runner::Amend::return_requests( $done, $keep );
+        my ( $rrc, @rels ) = $d->{kind}{requests}->( $done, $keep );
         if ( $rrc != RETURN_OK ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] $_" ) foreach @{$told};
             return $undo->();
         }
-        AAPP::Logger::print_msg( 'NOTICE', "🧩 [Done] $_" ) foreach @{$told};
-        push @amend_rels, grep { $_ ne "done/$bname" } @{$rels};
+        push @amend_rels, grep { $_ ne "done/$bname" } @rels;
     }
     my $own_ledger   = AAPP::State::ledger_file($done);
     my @own_requests = defined $own_ledger ? grep { $_->{requester} eq $pid && ( $_->{path} ne '' || $_->{heading} ne '' ) } AAPP::State::amend_requests($own_ledger) : ();
@@ -425,9 +405,10 @@ sub archive
     push @paths, $AAPP::Plan::QUEUE_FILE if AAPP::Plan::queue_prune($pid);
     my %seen;
     @paths = grep { !$seen{$_}++ } @paths;
-    if ( AAPP::CommitEngine::plans_commit( "plan(done): archive $pid to done/", @paths ) != RETURN_OK ) {
+    my $noun = $d->{kind}{noun} // 'plan';
+    if ( AAPP::CommitEngine::plans_commit( "$noun(done): archive $pid to done/", @paths ) != RETURN_OK ) {
         $undo->();
-        AAPP::Logger::print_msg( 'ERROR', "[Done] The archive commit failed; the plan and ledgers are restored. Run 'aapp plan done $pid' again." );
+        AAPP::Logger::print_msg( 'ERROR', "[Done] The archive commit failed; the plan and ledgers are restored. Run 'aapp $noun done $pid' again." );
         return RETURN_FAIL;
     }
     AAPP::Plan::clear_buffers( $pid, $bname );

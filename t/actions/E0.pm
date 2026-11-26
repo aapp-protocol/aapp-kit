@@ -43,14 +43,23 @@ sub scenario
 # Returns   : The call result.
 sub status { my ( $self, @args ) = @_; return $self->verb_call( 'status', @args ); }
 
-# Usage     : my $id = draft($self, @args)
-# Purpose   : Drafts a plan and names the id it claimed.
-# Returns   : 'P-<n>'; dies when the draft fails.
+# Usage     : my $id = draft($self, $slug [, 'group' [, $group_id]] | @args)
+# Purpose   : Drafts a plan and names the id it claimed: ($slug, 'group') a group plan through 'group draft',
+#             ($slug, 'group', $gid) a plan through 'draft' then placed last in the group through 'group add'.
+# Returns   : 'P-<n>'; dies when a call fails.
 sub draft
 {
     my ( $self, @args ) = @_;
     my $id = 'P-' . ( $self->ok_cmd( 'git', 'config', 'aapp.planId' )->{out} =~ s/\s+\z//r );
-    verb_ok( $self, 'draft', @args );
+    my ( $slug, $kind, $gid ) = @args;
+    if ( ( $kind // '' ) ne 'group' ) {
+        verb_ok( $self, 'draft', @args );
+    } elsif ( !defined $gid ) {
+        verb_ok( $self, 'group', 'draft', $slug );
+    } else {
+        verb_ok( $self, 'draft', $slug );
+        verb_ok( $self, 'group', 'add', $gid, $id, 'last', "the $slug member" );
+    }
     return $id;
 }
 

@@ -19,6 +19,7 @@ our @GATES = (
     [ 'pre-done',   'Runs before archiving plan to .plans/done/' ],
     [ 'pre-refine', 'Runs before any refine commits (every kind)' ],
     [ 'pre-sync',   'Runs before synchronizing remote worktrees' ],
+    [ 'pre-group',  'Runs before a group word without events of its own (info, next, check, spec, list, add, order, remove)' ],
 );
 our @DELEGATES = (
     [ 'on-start',  'Action delegate for plan start (rolls back on failure)' ],
@@ -34,6 +35,7 @@ our @OBSERVERS = (
     [ 'post-active', 'Runs after the active plan buffer changes' ],
     [ 'post-tdd',    'Runs after failure tests are declared in a plan' ],
     [ 'post-amend',  'Runs after an amendment commit lands (request, approve, refuse, withdraw, decision, deviation)' ],
+    [ 'post-group',  'Runs after a group word without events of its own succeeds (info, next, check, spec, list, add, order, remove)' ],
     [ 'post-commit', 'Runs after a plan-bound code commit lands' ],
     [ 'post-land',   'Runs after group member commits land on feature branch' ],
     [ 'post-issue',  'Runs after issue state transitions (log, queue, fix, close, hotfix, withdraw)' ],

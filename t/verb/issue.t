@@ -2019,7 +2019,7 @@ sub test_group_done_moves_issues_to_parent
         commits  => "`$gsha` (feature/g1)",
         fields   => [ 'Feature Branch' => 'feature/g1', Worktree => '.workspace/P1 (feature/g1)', Members => 'none' ]
     );
-    my $r = $self->verb_call( 'plan', 'done', 'P-1' );
+    my $r = $self->verb_call( 'group', 'done', 'P-1' );
     $self->eq_or_die( $r->{exit}, 0, 'group done succeeds: ' . $r->{err} );
     $self->true_or_die( AAPP::Tests::read_text('.plans/ISSUES.md') !~ /feature\/g1/, 'issue #10 retargeted away from feature/g1' );
     return 1;

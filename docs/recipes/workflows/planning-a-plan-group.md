@@ -41,16 +41,17 @@ aapp draft epic-part-3-docs
 ```
 
 ### 3. Establish the Group Blueprint
-Create a master group coordinator plan or section:
-1. **Shared Decisions**: Document common conventions (naming standards, error types, exit codes) in one place.
-2. **Order with Reasons**: Explicitly define execution order and dependencies:
-   ```markdown
-   ### 🌊 Execution Waves
-   - **Wave 1**: `P-72A` (Core Protocol & Types) -> Must land first to establish types.
-   - **Wave 2**: `P-72B` (CLI & Verbs) & `P-72C` (Engine Hooks) -> Can execute in parallel.
-   - **Wave 3**: `P-72D` (Documentation & Guides) -> Verifies working shipped system.
-   ```
-3. **End-State Architecture**: Describe the holistic state of the repository once all members complete.
+Draft the group plan, then place each sibling in it, with a one-line description:
+```bash
+aapp group draft epic
+aapp group add P-72 P-73 last "the protocol and its types; lands first"
+aapp group add P-72 P-74 last "the CLI and its verbs"
+aapp group add P-72 P-75 after P-74 "the documentation, on the shipped system"
+```
+Each `group add` writes the member's line in the group's `## 3. Members & Order` and its `* **Members:**`; `aapp group order` moves one, `aapp group remove` takes one not started out. In the group plan:
+1. **Shared Decisions** (`## 2.`): common conventions (naming standards, error types, exit codes) in one place.
+2. **Order with Reasons** (`## 3.`): the member lines, and which can run in parallel and which wait for others.
+3. **End-State Architecture** (`## Architecture & Codemap`): every changed section of `ARCHITECTURE.md` and `.agents/CODEMAP.md`, whole. Everything above `<!-- AAPP-GROUP-SPEC:END -->` is the specification a member reads (`aapp group spec P-72`).
 
 ### 4. Carry Decisions to Every Member at Once
 When an architectural decision evolves during review:
@@ -66,7 +67,12 @@ aapp plan conflict-check P-72A P-72B
 
 # 2. Check which group plans are free to start
 aapp plan conflict-free P-72
+
+# 3. The member pipeline, and the group's integrity
+aapp group P-72
+aapp group check P-72
 ```
+Once frozen, `aapp group start P-72` cuts its feature branch; each member starts from it, reads `aapp group spec P-72`, and lands there with its `done`. `aapp group done P-72` lands the group on its parent once every member is archived.
 
 ### 6. When Is Planning Done?
 Planning for the group is done when:

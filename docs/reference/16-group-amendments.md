@@ -17,7 +17,7 @@ Every plan's amendments go through one verb, `aapp amend <action> <pid> …`. `<
 
 A deviation (`aapp amend deviation`) is the exception: it departs from the plan's own §2, so it always goes to the plan's own `### Amendments`.
 
-A group is started by `aapp start <group> [base <branch>]` and archived by `aapp done <group>` once every member is done.
+A group is drafted by `aapp group draft <slug>`, started by `aapp group start <gid> [ base <branch> ]` and archived by `aapp group done <gid>` once every member is done (`aapp start` and `aapp done` on a group run the same). A plan joins it with `aapp group add <gid> <pid> <position> "<text>"`, the text its line in `## 3. Members & Order`; `aapp group order` moves a member, `aapp group remove` takes one not started out. The group's specification ends at `<!-- AAPP-GROUP-SPEC:END -->`: a member reads it with `aapp group spec <gid>` at start and at every resume, and `aapp group <gid>` shows the member pipeline ([02. CLI](02-cli-commands-and-verbs.md#aapp-group)).
 
 ---
 

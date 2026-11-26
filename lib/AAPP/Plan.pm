@@ -398,9 +398,9 @@ sub lease_files
 }
 
 # Usage     : my $rc = plan_edit($plan_file, sub { my ($doc) = @_; ...; return 1 })
-# Purpose   : Leases the plan, reads it fresh (AAPP::Doc::Plan), lets the code change it, and saves it
-#             when the code returns true (false: nothing to write; the code re-checks its preconditions
-#             on the fresh document).
+# Purpose   : Leases the plan, reads it fresh (AAPP::Doc::Group for a group plan, else AAPP::Doc::Plan),
+#             lets the code change it, and saves it when the code returns true (false: nothing to write;
+#             the code re-checks its preconditions on the fresh document).
 # Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
 sub plan_edit
 {
@@ -413,7 +413,9 @@ sub plan_edit
         return RETURN_FAIL;
     }
     AAPP::State::forget($pf);
-    my $doc = AAPP::Doc::Plan->plan_read($pf) // return RETURN_ERROR;
+    require AAPP::Doc::Group;
+    my $class = AAPP::State::is_group_plan($pf) ? 'AAPP::Doc::Group' : 'AAPP::Doc::Plan';
+    my $doc   = $class->plan_read($pf) // return RETURN_ERROR;
     if ( !$code->($doc) ) {
         return RETURN_OK;
     }
@@ -1513,51 +1515,53 @@ sub close_requests
     return ( RETURN_OK, sort keys %rels );
 }
 
-# Usage     : if ( join_recorded($group_file) ) { ... }
-# Purpose   : Whether joining the group writes its R line: 'strict' governance and the group in development.
+# Usage     : if ( member_recorded($group_file) ) { ... }
+# Purpose   : Whether adding a member writes the group's R line: 'strict' governance and the group in
+#             development.
 # Returns   : 1 or 0.
-sub join_recorded
+sub member_recorded
 {
     my ($gf) = @_;
     require AAPP::Governance;
     return AAPP::Governance::governance_mode() eq 'strict' && ( AAPP::Config::plan_status_slug($gf) // '' ) eq 'in-development' ? 1 : 0;
 }
 
-# Usage     : my $rc = join_why_check($group_file, 'P-12', $why)
-# Purpose   : A recorded join's why: one line, given (checked before anything is allocated or written).
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
-sub join_why_check
+# Usage     : my ($rc, $message) = member_desc_check($text)
+# Purpose   : A member's §3 description, in every mode: given, one line, without ' — '. Prints nothing.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, $message).
+sub member_desc_check
 {
-    my ( $gf, $pid, $why ) = @_;
-    if ( !join_recorded($gf) || ( defined $why && $why !~ /^\s*$/ && $why !~ /[\n\r]/ && $why !~ / — / ) ) {
-        return RETURN_OK;
+    my ($text) = @_;
+    if ( !defined $text || $text =~ /^\s*$/ ) {
+        return ( RETURN_FAIL, "A member's description is required: one line, its text in '## 3. Members & Order'." );
     }
-    AAPP::Logger::print_msg( 'ERROR', '[Plan] Group ' . id_of($gf) . " is in development and governance is strict: say why $pid joins it, in one line: why \"<text>\"." );
-    return RETURN_FAIL;
+    if ( $text =~ /[\n\r]/ || $text =~ / — / ) {
+        return ( RETURN_FAIL, "A member's description is one line without ' — '." );
+    }
+    return ( RETURN_OK, '' );
 }
 
-# Usage     : my ($rc, $n) = join_record($group_file, 'P-12', $title, $why)
-# Purpose   : A plan joining a group in development under 'strict' governance (P-130): its why is required
-#             and passes verify_amendment, and the group's ledger gains
-#             '- **R<n>** <date> · <group> · — · new member <id> (<title>): <why> — applied'. Under any
-#             other mode, or for a group not started, the join is free and nothing is written.
+# Usage     : my ($rc, $n) = member_record($group_file, 'P-12', $title, $text)
+# Purpose   : A plan added to a group in development under 'strict' governance (P-130): the addition
+#             passes verify_amendment and the group's ledger gains
+#             '- **R<n>** <date> · <group> · — · new member <id> (<title>): <text> — applied'. Under any
+#             other mode, or for a group not started, nothing is written.
 # Returns   : (RETURN_OK, R number or undef); (RETURN_FAIL) after an [ ERROR ] line.
-sub join_record
+sub member_record
 {
-    my ( $gf, $pid, $title, $why ) = @_;
-    my $rc = join_why_check( $gf, $pid, $why );
-    if ( $rc != RETURN_OK || !join_recorded($gf) ) {
-        return ($rc);
+    my ( $gf, $pid, $title, $text ) = @_;
+    if ( !member_recorded($gf) ) {
+        return ( RETURN_OK, undef );
     }
     my $gid = id_of($gf);
     my $n   = ledger_next( $gf, 'R' );
     if ( AAPP::Governance::check_gate( 'verify_amendment', $gid, $gf, decision_num => $n, token => 'join', heading => '' ) != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Plan] The governance handler refused $pid joining $gid; nothing changed." );
+        AAPP::Logger::print_msg( 'ERROR', "[Group] The governance handler refused adding $pid to $gid; nothing changed." );
         return (RETURN_FAIL);
     }
-    my $line = "- **R$n** " . today() . " · $gid · — · new member $pid ($title): " . ( $why =~ s/^\s+|\s+$//gr ) . ' — applied';
+    my $line = "- **R$n** " . today() . " · $gid · — · new member $pid ($title): " . ( $text =~ s/^\s+|\s+$//gr ) . ' — applied';
     if ( ledger_append( $gf, 'requests', $line ) != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Plan] Could not write ${gid}'s Amendments Ledger." );
+        AAPP::Logger::print_msg( 'ERROR', "[Group] Could not write ${gid}'s Amendments Ledger." );
         return (RETURN_FAIL);
     }
     return ( RETURN_OK, $n );
@@ -1593,15 +1597,27 @@ sub open_requests
     return map { $_->{line} } grep { $_->{state} eq 'pending' || $_->{state} eq 'committed' || $_->{state} =~ /^approved\b/ } AAPP::State::amend_requests($lf);
 }
 
-# Usage     : my $rc = set_member($group_file, 'P-12', 'add' | 'remove')
-# Purpose   : Adds a plan to the group's '* **Members:**' or takes it off.
-# Returns   : RETURN_OK, or RETURN_ERROR.
+# Usage     : my $rc = set_member($group_file, 'P-12', 'remove')
+# Purpose   : Takes a plan off the group: its line off '## 3. Members & Order' and its entry off
+#             '* **Members:**' (AAPP::Doc::Group). A plan enters a group only through 'aapp group add'.
+# Returns   : RETURN_OK, or RETURN_ERROR (also for any other $how).
 sub set_member
 {
     my ( $gf, $id, $how ) = @_;
-    my @list = grep { $_ ne $id } AAPP::State::group_members($gf);
-    push @list, $id if $how eq 'add';
-    return write_plan_field( $gf, 'Members', @list ? join( ', ', @list ) : 'none' );
+    if ( ( $how // '' ) ne 'remove' ) {
+        return RETURN_ERROR;
+    }
+    return plan_edit(
+        $gf,
+        sub {
+            my ($doc) = @_;
+            if ( ( $doc->remove_member($id) )[0] == RETURN_OK ) {
+                return 1;
+            }
+            my @list = grep { $_ ne $id } $doc->header_members();
+            return $doc->set_field( 'Members', @list ? join( ', ', @list ) : 'none' );
+        }
+    );
 }
 
 # Usage     : my @files = current_files()
@@ -2441,8 +2457,8 @@ sub member_guide
     my $grp = AAPP::State::plan_field( $pf, 'Group' ) // '';
     my $gf  = $grp ne '' ? member_file($grp) : undef;
     if ( defined $gf ) {
-        say_line( "   Guide        : member of group $grp: read the whole group plan (§1 Goal, §2 Shared Decisions, ## Architecture & Codemap) in .plans/current/"
-                . File::Basename::basename($gf) . ' before coding.' );
+        say_line( "   Guide        : member of group $grp: read its specification before coding: 'aapp group spec $grp', or .plans/current/"
+                . File::Basename::basename($gf) . ' up to <!-- AAPP-GROUP-SPEC:END -->.' );
     }
     return 1;
 }
@@ -2579,13 +2595,13 @@ sub group_start
     }
     my @paths = ( 'current/' . File::Basename::basename($gf) );
     require AAPP::CommitEngine;
-    if ( AAPP::CommitEngine::plans_commit( "plan(start): start group $gid on $fb", @paths ) != RETURN_OK ) {
+    if ( AAPP::CommitEngine::plans_commit( "group(start): $gid on $fb", @paths ) != RETURN_OK ) {
         my ($deleted) = AAPP::Git::Refs::branch_delete($fb);
         AAPP::Logger::print_msg( 'WARN', "Could not delete '$fb'; delete it with 'git branch -D $fb'." ) if $deleted != RETURN_OK;
         return RETURN_FAIL;
     }
     AAPP::Logger::print_msg( 'NOTICE', "🧩 [Start] Group $gid started: $fb from $parent ($sha)." );
-    say_line("   Members start from $fb; 'aapp plan done $gid' merges it into $parent.");
+    say_line("Members start from $fb; 'aapp group done $gid' merges it into $parent.");
     AAPP::Logger::log_event( 'start', 'start', { id => $gid, kind => 'group', worktree => '', branch => $fb, base_sha => $sha, base_branch => $parent,
         group => '', restarted => 0 } );
     return RETURN_OK;
@@ -2644,7 +2660,7 @@ sub group_done_check
     my ($elsewhere) = grep { $_->{branch} eq $fb && $_->{path} ne $wt } @worktrees;
     if ( defined $elsewhere ) {
         AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Group $gid: '$fb' is checked out in " . _worktree_name( $elsewhere->{path} )
-                . "; switch it to another branch there ('git -C $elsewhere->{path} switch $parent'), then run 'aapp plan done $gid' again." );
+                . "; switch it to another branch there ('git -C $elsewhere->{path} switch $parent'), then run 'aapp group done $gid' again." );
         return RETURN_FAIL;
     }
     if ( -d $wt ) {
@@ -2657,19 +2673,41 @@ sub group_done_check
             return RETURN_FAIL;
         }
     }
-    my $tmp = File::Temp::tempdir( 'aapp-group-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
-    my ( undef, $blobs ) = AAPP::Git::History::show_many( ["$pref:ARCHITECTURE.md"] );
-    _write_raw( "$tmp/arch", $blobs->{"$pref:ARCHITECTURE.md"} // '' );
+    my ( $d_rc, $drift ) = group_docs_drift( $gf, $pref );
+    if ( $d_rc != RETURN_OK ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Group $gid: $drift" );
+        return RETURN_FAIL;
+    }
+    AAPP::Logger::print_msg( 'ERROR', $_ ) foreach @{$drift};
+    return @{$drift} ? RETURN_FAIL : RETURN_OK;
+}
+
+# Usage     : my ($rc, $drift) = group_docs_drift($group_file, 'feature/x')
+# Purpose   : The group's Architecture & Codemap sections checked against ARCHITECTURE.md at the ref
+#             given and the checkout's .agents/CODEMAP.md (AAPP::GroupDocs::group_docs_check), each
+#             section the files changed named; nothing is written.
+# Returns   : (RETURN_OK, \@messages), none when every section applies; (RETURN_FAIL, $message) when
+#             CODEMAP.md cannot be copied for the check.
+sub group_docs_drift
+{
+    my ( $gf, $ref ) = @_;
+    require AAPP::GroupDocs;
+    my $prim = AAPP::Paths::resolve()->{primary_root};
+    my $tmp  = File::Temp::tempdir( 'aapp-group-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
+    my ( undef, $blobs ) = AAPP::Git::History::show_many( ["$ref:ARCHITECTURE.md"] );
+    _write_raw( "$tmp/arch", $blobs->{"$ref:ARCHITECTURE.md"} // '' );
     my $map = "$prim/.agents/CODEMAP.md";
     if ( -f $map ? !File::Copy::copy( $map, "$tmp/map" ) : !_write_raw( "$tmp/map", '' ) ) {
         File::Path::remove_tree($tmp);
-        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Group $gid: could not copy .agents/CODEMAP.md for the check: $!" );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "could not copy .agents/CODEMAP.md for the check: $!" );
     }
-    my $arch_rc = AAPP::GroupDocs::group_docs_check( $gf, 'ARCHITECTURE.md', "$tmp/arch" );
-    my $map_rc  = $arch_rc == RETURN_OK ? AAPP::GroupDocs::group_docs_check( $gf, '.agents/CODEMAP.md', "$tmp/map" ) : RETURN_FAIL;
+    my @drift;
+    foreach my $pair ( [ 'ARCHITECTURE.md', "$tmp/arch" ], [ '.agents/CODEMAP.md', "$tmp/map" ] ) {
+        my ( undef, $message ) = AAPP::Util::call_with_message( sub { return AAPP::GroupDocs::group_docs_check( $gf, @{$pair} ) } );
+        push @drift, grep { $_ ne '' } split( /\n\s*/, $message );
+    }
     File::Path::remove_tree($tmp);
-    return $arch_rc == RETURN_OK && $map_rc == RETURN_OK ? RETURN_OK : RETURN_FAIL;
+    return ( RETURN_OK, \@drift );
 }
 
 sub _snap_buffer
@@ -2749,7 +2787,7 @@ sub group_done_prepare
     $prep{pre_merge_sha} = full_sha("refs/heads/$fb");
     if ( !( AAPP::Git::History::is_ancestor( $pref, $fb ) )[1] ) {
         if ( _merge_in( $wt, $pref ) != RETURN_OK ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] '$parent' does not merge cleanly into '$fb'; resolve it on the feature branch (a group-caused fix), then run 'aapp plan done $gid' again." );
+            AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] '$parent' does not merge cleanly into '$fb'; resolve it on the feature branch (a group-caused fix), then run 'aapp group done $gid' again." );
             return ( RETURN_FAIL, \%prep );
         }
         AAPP::Logger::print_msg( 'NOTICE', "🔀 [Done] Merged '$parent' into '$fb'." );
@@ -2841,7 +2879,7 @@ sub group_done_docs
         if ( ( AAPP::Git::Tree::reset_hard( 'HEAD', { dir => $wt } ) )[0] != RETURN_OK ) {
             AAPP::Logger::print_msg( 'WARN', "[Done] Could not restore $wt_rel; run 'git -C $wt_rel reset --hard HEAD'." );
         }
-        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Could not commit the group's ARCHITECTURE.md and changelog in $wt_rel; nothing archived. Run 'aapp plan done $gid' again once the cause is fixed." );
+        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Could not commit the group's ARCHITECTURE.md and changelog in $wt_rel; nothing archived. Run 'aapp group done $gid' again once the cause is fixed." );
         return RETURN_FAIL;
     }
     AAPP::State::forget($gf);
@@ -3643,13 +3681,14 @@ sub aborted_file
     return;
 }
 
-# Usage     : my ($rc, $r) = plan_restore('P-12', 'needed after all', 'P-9' | 'none' | undef)
-# Purpose   : Moves an aborted plan back to current/ as Under Review, rejoins its group, relinks its
-#             issue and drops its aborted ledger row, in one plans commit; every refusal comes first.
-# Returns   : (RETURN_OK, {id, file, from, group, issue}); (RETURN_FAIL) after an [ ERROR ] line.
+# Usage     : my ($rc, $r) = plan_restore('P-12', 'needed after all')
+# Purpose   : Moves an aborted plan back to current/ as Under Review, in no group (it rejoins one with
+#             'aapp group add'), relinks its issue and drops its aborted ledger row, in one plans commit;
+#             every refusal comes first.
+# Returns   : (RETURN_OK, {id, file, from, issue}); (RETURN_FAIL) after an [ ERROR ] line.
 sub plan_restore
 {
-    my ( $query, $reason, $group ) = @_;
+    my ( $query, $reason ) = @_;
     my $plans = AAPP::State::plans_root();
     my $af    = aborted_file($query);
     if ( !defined $af ) {
@@ -3668,16 +3707,11 @@ sub plan_restore
         AAPP::Logger::print_msg( 'ERROR', "[Restore Refusal] $pid is a group plan; its members were aborted with it. Restore them one by one." );
         return (RETURN_FAIL);
     }
-    my ( $gf, $gid ) = _restore_group( $af, $pid, $group );
-    if ( !defined $gid ) {
-        return (RETURN_FAIL);
-    }
     require AAPP::Issue;
     my $issue = target_issue($af);
     $issue = undef if defined $issue && index( AAPP::State::ledger_row($issue) // '', "](aborted/$bname)" ) < 0;
     my @paths = ( "aborted/$bname", "current/$bname", $ABORTED_LEDGER );
     push @paths, AAPP::State::ledger_commit_paths( 'issues', 'roadmap' ) if defined $issue;
-    push @paths, 'current/' . File::Basename::basename($gf) if defined $gf;
     my ( undef, $dirty ) = AAPP::Git::Index::status( { dir => $plans, paths => \@paths } );
     if ( @{$dirty} ) {
         AAPP::Logger::print_msg( 'ERROR', "[Restore Refusal] Uncommitted changes in files the restore writes:\n" . join( "\n", map {"$_->{xy} $_->{path}"} @{$dirty} ) );
@@ -3696,7 +3730,7 @@ sub plan_restore
         AAPP::Logger::print_msg( 'ERROR', "[Restore] Cannot move aborted/$bname to current/." );
         return (RETURN_FAIL);
     }
-    if ( _restore_edits( $cf, $pid, $reason, $gf, $gid ) != RETURN_OK
+    if ( _restore_edits( $cf, $reason ) != RETURN_OK
         || _aborted_ledger_drop( "$plans/$ABORTED_LEDGER", $pid ) != RETURN_OK
         || ( defined $issue && ( !defined ledger_relink( "aborted/$bname", "current/$bname" ) || AAPP::Issue::mark_planned( $issue, "[$pid](current/$bname)" ) != RETURN_OK ) ) )
     {
@@ -3711,41 +3745,16 @@ sub plan_restore
         AAPP::Logger::print_msg( 'ERROR', "[Restore] The restore commit failed; the plan is back in aborted/. Run 'aapp plan restore $pid' again." );
         return $undo->();
     }
-    return ( RETURN_OK, { id => $pid, file => "current/$bname", from => "aborted/$bname", group => $gid, issue => $issue } );
+    return ( RETURN_OK, { id => $pid, file => "current/$bname", from => "aborted/$bname", issue => $issue } );
 }
 
-# Usage     : my ($gf, $gid) = _restore_group($aborted_file, 'P-12', 'P-9' | 'none' | undef)
-# Purpose   : The group a restored plan joins: the one given, none, or its own when that group is active.
-# Returns   : (group file or undef, group id or ''); (undef, undef) after an [ ERROR ] line.
-sub _restore_group
-{
-    my ( $af, $pid, $group ) = @_;
-    if ( defined $group && $group eq 'none' ) {
-        return ( undef, '' );
-    }
-    if ( defined $group ) {
-        my $gf = group_file( $group, 'Restore Refusal' );
-        return defined $gf ? ( $gf, id_of($gf) ) : ( undef, undef );
-    }
-    my $own = AAPP::State::plan_field( $af, 'Group' ) // '';
-    if ( $own eq '' ) {
-        return ( undef, '' );
-    }
-    my $gf = member_file($own);
-    if ( defined $gf && AAPP::State::is_group_plan($gf) ) {
-        return ( $gf, id_of($gf) );
-    }
-    AAPP::Logger::print_msg( 'ERROR', "[Restore Refusal] $pid belongs to group $own, which is not active. Add 'group <id>' to join another, or 'group none'." );
-    return ( undef, undef );
-}
-
-# Usage     : my $rc = _restore_edits($plan_file, 'P-12', $reason, $group_file, $group_id)
+# Usage     : my $rc = _restore_edits($plan_file, $reason)
 # Purpose   : The restored plan's header as a draft's (every field reset, kept, or kept and named when
-#             unknown), its change log naming the aborted run's commits, and its group's Members.
+#             unknown) without its Group field, and its change log naming the aborted run's commits.
 # Returns   : RETURN_OK, or RETURN_ERROR.
 sub _restore_edits
 {
-    my ( $cf, $pid, $reason, $gf, $gid ) = @_;
+    my ( $cf, $reason ) = @_;
     my $status = AAPP::Config::plan_status_render('under-review');
     if ( !defined $status ) {
         return RETURN_ERROR;
@@ -3768,7 +3777,7 @@ sub _restore_edits
                 }
             }
             $doc->set_field( 'Last Refined', $today ) if defined $doc->field('Last Refined');
-            $doc->set_field( 'Group', $gid );
+            $doc->set_field( 'Group', '' );
             my $earlier = $commits ne '' && $commits ne 'none' ? "; earlier commits: $commits" : '';
             $doc->change_log_add( $today, "Plan restored: $reason$earlier" );
             return 1;
@@ -3778,9 +3787,6 @@ sub _restore_edits
         return RETURN_ERROR;
     }
     AAPP::Logger::print_msg( 'NOTICE', "[Restore] Header field '$_' is not one the kit knows; it is kept under '$AAPP::Doc::Plan::CUSTOM_HEADING'." ) foreach @unknown;
-    if ( defined $gf && set_member( $gf, $pid, 'add' ) != RETURN_OK ) {
-        return RETURN_ERROR;
-    }
     return RETURN_OK;
 }
 

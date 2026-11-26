@@ -57,16 +57,16 @@ sub plans_head
     return { porcelain => git_out( $self, '-C', '.plans', 'status', '--porcelain' ), subject => $subject, files => [ grep { $_ ne '' } @files ] };
 }
 
-# Usage     : my $p = drafted($self, sub { verb_call ... })
-# Purpose   : Runs one draft call and records the plan it made: the call, the ID it claimed, the file's
-#             name and text (none when the draft made no file).
+# Usage     : my $p = drafted($self, [\%opt,] $slug [, 'group'] | @args)
+# Purpose   : Runs one draft call (($slug, 'group'): 'group draft $slug') and records the plan it made: the
+#             call, the ID it claimed, the file's name and text (none when the draft made no file).
 # Returns   : { id, call, file, text }.
 sub drafted
 {
     my ( $self, @args ) = @_;
     my $opt  = ref( $args[0] ) eq 'HASH' ? shift(@args) : {};
     my $id   = next_id($self);
-    my $call = $self->verb_call( $opt, 'draft', @args );
+    my $call = @args == 2 && $args[1] eq 'group' ? $self->verb_call( $opt, 'group', 'draft', $args[0] ) : $self->verb_call( $opt, 'draft', @args );
     my ($n)  = $id =~ /([0-9]+)/;
     my ($file) = glob(".plans/current/P$n-*.md");
     return { id => $id, call => $call, file => defined $file ? $file =~ s{.*/}{}r : '', text => AAPP::Tests::plan_text($file), scratch => scratch_text($id) };
@@ -248,7 +248,7 @@ AAPP::Tests::register_action(
                 File::Path::make_path("$home/documents");
                 AAPP::Tests::write_text( "$home/documents/plan-template.md", AAPP::Tests::read_text("$env->{AAPP_TEMPLATES}/documents/plan-template.md") );
                 my $id0  = next_id($self);
-                my $call = $self->perl_call( { env => { %{$env}, AAPP_TEMPLATES => $home }, release_leases => 0 }, 'AAPP::Runner::Plan', 'run', 'AAPP::Runner::Plan', 'draft', 'no-checklist' );
+                my $call = $self->perl_call( { env => { %{$env}, AAPP_TEMPLATES => $home }, release_leases => 0 }, 'AAPP::Runner', 'call_module', 'AAPP::Runner::Plan', 'draft', 'no-checklist' );
                 $call->{exit} = $AAPP::Tests::EXIT_FOR{ $call->{ret}[0] // '' } // 2;
                 $r{unreadable} = $call;
                 my %f = ( unreadable => { id => $id0, next => next_id($self), plans => scalar( () = glob('.plans/current/P*-no-checklist.md') ), scratch => scratch_text($id0) } );
@@ -266,27 +266,6 @@ AAPP::Tests::register_action(
                 $r{refused} = $p->{call};
                 $f{refused} = { id => $p->{id}, file => $p->{file}, scratch => $p->{scratch} };
                 return { results => \%r, facts => \%f };
-            }
-        );
-    }
-);
-
-AAPP::Tests::register_action(
-    'A016',
-    epoch   => 'E1',
-    depends => ['A015'],
-    pools   => ['L'],
-    code    => sub {
-        my ($self) = @_;
-        my $group = $self->action('A015')->{facts};
-        return in_repo(
-            $self,
-            sub {
-                my $p = drafted( $self, 'login-form', 'group', $group->{id} );
-                return {
-                    results => { draft => $p->{call} },
-                    facts   => { %{$p}, %{ plans_head($self) }, call => undef, group => $group->{id}, group_text => AAPP::Tests::plan_text(".plans/current/$group->{file}") },
-                };
             }
         );
     }
@@ -613,7 +592,7 @@ AAPP::Tests::register_action(
             sub {
                 my $without = freeze_case( $self, 'grp-arch', { group => 1, resolve => 1, edit => sub { return $_[0]->remove_section('Architecture & Codemap'); } } );
                 my $file = AAPP::T::Actions::E0::plan_file( $without->{id} );
-                AAPP::T::Actions::E0::plan_section_add( $file, '## Architecture & Codemap', 'No changes.' );
+                AAPP::Tests::plan_change( $file, sub { return defined $_[0]->add_section_before( '## Architecture & Codemap', 'Blast Radius', 'No changes.' ); } );
                 $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'arch: no changes' );
                 my $r = $self->verb_call( 'freeze', $without->{id} );
                 return { results => { without => $without->{call}, with => $r }, facts => { without_status => $without->{status}, status => AAPP::Tests::plan_value( $file, 'Status' ) } };
@@ -718,55 +697,6 @@ AAPP::Tests::register_action(
                 $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'cf blocked fixture' );
                 $r{blocked} = $self->verb_call( 'plan', 'conflict-free' );
                 return { results => \%r, facts => { id => \%id } };
-            }
-        );
-    }
-);
-
-# Joining a group in development under strict governance (P-130): the group's Status is set by hand,
-# as the join reads only the Status and the governance mode; it is set back afterwards.
-AAPP::Tests::register_action(
-    'A043',
-    epoch => 'E1',
-    pools => ['L'],
-    code  => sub {
-        my ($self) = @_;
-        return in_repo(
-            $self,
-            sub {
-                my $g    = drafted( $self, 'sj', 'group' );
-                my $file = ".plans/current/$g->{file}";
-                set_status( $file, '⚡ In Development' );
-                $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "fixture: $g->{id} in development" );
-                $self->ok_cmd( 'git', 'config', 'aapp.governance', 'strict' );
-                my $before = next_id($self);
-                my %r      = ( no_why => $self->verb_call( 'draft', 'sj-a', 'group', $g->{id} ) );
-                my $after  = next_id($self);
-                # A post-refine handler keeps the strict-mode join draft's envelope in .git/sj-post.json.
-                my $kept     = Cwd::getcwd() . '/.git/sj-post.json';
-                my $handler  = "$self->{scratch}/sj-post.sh";
-                my $registry = '.agents/skills/aapp-hooks/registry.tsv';
-                AAPP::Tests::write_text( $handler, "#!/bin/sh\ncat > '$kept'\n" );
-                chmod( 0755, $handler ) or die "cannot chmod $handler: $!\n";
-                my $hash = $self->verb_call( 'hook-hash', $handler, 'post-refine', '10', 'notify' )->{out};
-                my $prev = -f $registry ? AAPP::Tests::read_text($registry) : undef;
-                File::Path::make_path('.agents/skills/aapp-hooks');
-                AAPP::Tests::write_text( $registry, join( '', map {"$_\n"} grep {/^post-refine\t/} split( /\n/, $hash ) ) );
-                my $b = drafted( $self, 'sj-b', 'group', $g->{id}, 'why', 'the parser needs a member of its own' );
-                defined $prev ? AAPP::Tests::write_text( $registry, $prev ) : unlink($registry);
-                $r{why} = $b->{call};
-                my $b_files = git_out( $self, '-C', '.plans', 'show', '--name-only', '--format=', 'HEAD' );
-                $self->ok_cmd( 'git', 'config', '--unset', 'aapp.governance' );
-                my $c = drafted( $self, 'sj-c', 'group', $g->{id} );
-                $r{hitl} = $c->{call};
-                my $ledger = AAPP::Tests::plan_text($file);
-                set_status( $file, '🟣 Under Review' );
-                $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "fixture: $g->{id} back in review" );
-                return {
-                    results => \%r,
-                    facts   => { group => $g->{id}, group_file => $g->{file}, ledger => $ledger, id_before => $before, id_after => $after, with_why => $b->{id}, without => $c->{id}, why_files => [ split( /\n/, $b_files ) ],
-                    why_post => AAPP::Tests::read_text($kept) },
-                };
             }
         );
     }

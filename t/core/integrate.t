@@ -165,6 +165,11 @@ sub verb_ok
 # Returns   : The call result.
 sub done { my ( $self, @args ) = @_; return $self->verb_call( 'done', @args ); }
 
+# Usage     : my $r = group_done($self, $gid)
+# Purpose   : Runs aapp group done.
+# Returns   : The call result.
+sub group_done { my ( $self, @args ) = @_; return $self->verb_call( 'group', 'done', @args ); }
+
 # Usage     : my $r = done_asked($self, "ff\n", @args)
 # Purpose   : Runs aapp done as on a terminal (AAPP::Plan::ig_terminal answers yes in the forked call),
 #             the text given as the person's answer.
@@ -826,7 +831,7 @@ act(
     ['A545'],
     sub {
         my ($self) = @_;
-        my $r = verb_ok( $self, 'start', $GROUP, 'base', $MODULE );
+        my $r = verb_ok( $self, 'group', 'start', $GROUP, 'base', $MODULE );
         $self->event_or_die( $r, 'start', 'start', id => $GROUP, kind => 'group', base_branch => $MODULE );
         return $r;
     }
@@ -890,7 +895,7 @@ act(
         my ($self) = @_;
         set( $self, 'aapp.integrate' => 'ff' );
         my ( $mod, $fb ) = ( rev( $self, $MODULE ), rev( $self, feature_of($GROUP) ) );
-        my $r = done( $self, $GROUP );
+        my $r = group_done( $self, $GROUP );
         return with_facts(
             $r,
             mod_kept => rev( $self, $MODULE ) eq $mod ? 1 : 0,
@@ -911,7 +916,7 @@ act(
         my $prim = current($self);
         my ( $mod, $fb ) = ( rev( $self, $MODULE ), rev( $self, feature_of($GROUP) ) );
         $self->ok_cmd( 'git', 'switch', '-q', feature_of($GROUP) );
-        my $r = eval { done( $self, $GROUP ) };
+        my $r = eval { group_done( $self, $GROUP ) };
         my $error = $@;
         $self->ok_cmd( 'git', 'switch', '-q', $prim );
         die $error if !$r;
@@ -933,7 +938,7 @@ act(
         my $prim = current($self);
         my $sha  = on_branch( $self, $MODULE, target_of('P-57'), "conflict=1\n", 'conflicting' );
         my $fb   = rev( $self, feature_of($GROUP) );
-        my $r    = done( $self, $GROUP );
+        my $r    = group_done( $self, $GROUP );
         return with_facts(
             $r,
             conflict => $sha,
@@ -971,7 +976,7 @@ act(
         my $veto = Cwd::getcwd() . '/.git/gi-veto';
         my $fb   = rev( $self, feature_of($GROUP) );
         AAPP::Tests::write_text( $veto, '' );
-        my $r = eval { done( $self, $GROUP ) };
+        my $r = eval { group_done( $self, $GROUP ) };
         my $error = $@;
         unlink($veto) or die "cannot remove the veto: $!\n";
         die $error if !$r;
@@ -986,7 +991,7 @@ act(
         set( $self, 'aapp.integrate' => 'ff' );
         my $hook = AAPP::Tests::read_text('.githooks/pre-commit');
         AAPP::Tests::write_text( '.githooks/pre-commit', "#!/usr/bin/env bash\nexit 1\n" );
-        my $r = eval { done( $self, $GROUP ) };
+        my $r = eval { group_done( $self, $GROUP ) };
         my $error = $@;
         AAPP::Tests::write_text( '.githooks/pre-commit', $hook );
         die $error if !$r;
@@ -1007,7 +1012,7 @@ act(
         require AAPP::Paths;
         my $buf = AAPP::Paths::buffer_path( Cwd::getcwd() );
         AAPP::Tests::write_text( $buf, "$GROUP\n" );
-        my $r = done( $self, $GROUP );
+        my $r = group_done( $self, $GROUP );
         return with_facts(
             $r,
             buffer    => -e $buf ? AAPP::Tests::read_text($buf) : '',
@@ -1130,7 +1135,7 @@ sub test_target_refused_for_group_and_member
     my ($self) = @_;
     repo($self);
     my $f = $self->action('A551')->{facts};
-    my %want = ( $GROUP => "A group lands in its parent from its Base; 'target' is for a plan in no group.", 'P-59' => "A member lands on its group's feature branch; 'target' is for a plan in no group." );
+    my %want = ( $GROUP => "Unknown argument 'target' for 'aapp group done'", 'P-59' => "A member lands on its group's feature branch; 'target' is for a plan in no group." );
     foreach my $id ( $GROUP, 'P-59' ) {
         $self->eq_or_die( $f->{$id}{exit}, 1, "$id with target refuses", $f->{$id}{text} );
         $self->true_or_die( index( $f->{$id}{text}, $want{$id} ) >= 0, "$id: the refusal says why", $f->{$id}{text} );
@@ -1443,7 +1448,7 @@ act(
             return $doc->sub_append( 'Blast Radius', 'Required Test Files', '- `t/missing.t`' );
         } );
         my $fb_before = rev( $self, feature_of($GROUP) );
-        my $r         = done( $self, $GROUP );
+        my $r         = group_done( $self, $GROUP );
         my %f         = (
             fb_kept => rev( $self, feature_of($GROUP) ) eq $fb_before ? 1 : 0,
             wt      => -d wt_of($GROUP) ? 1 : 0,
@@ -1467,7 +1472,7 @@ act(
         my $fb_before = rev( $self, feature_of($GROUP) );
         my $veto      = Cwd::getcwd() . '/.git/gi-veto';
         AAPP::Tests::write_text( $veto, '' );
-        my $r   = eval { done( $self, $GROUP ) };
+        my $r   = eval { group_done( $self, $GROUP ) };
         my $err = $@;
         unlink($veto);
         die $err if !$r;

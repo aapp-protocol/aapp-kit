@@ -209,8 +209,9 @@ sub _draft
     my $slug = lc($text) =~ s/[ _]/-/gr =~ s/[^a-z0-9-]//gr =~ s/-+/-/gr =~ s/^-//r =~ s/-$//r;
     $slug = substr( $slug, 0, 40 );
     $slug = "issue-$n" if $slug eq '';
+    require AAPP::Runner;
     require AAPP::Runner::Plan::Draft;
-    return AAPP::Runner::Plan::Draft->run( $slug, 'issue', $n ) == RETURN_OK ? RETURN_OK : RETURN_FAIL;
+    return AAPP::Runner::render( 'plan draft', AAPP::Runner::Plan::Draft->run( $slug, 'issue', $n ) ) == RETURN_OK ? RETURN_OK : RETURN_FAIL;
 }
 
 1;
