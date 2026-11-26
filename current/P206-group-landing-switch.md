@@ -156,14 +156,14 @@ Task 2.1, the landing branch and its readers:
   - the group tests of `t/core/integrate.t` (`test_member_integrates_into_feature_branch`, the `test_group_done_*` tests, `test_target_refused_for_group_and_member`) and of `t/verb/plan/abort.t` (`test_abort_group_removes_feature_branch` and the other A122 tests)
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Contract lines for every new test; full suite (`aapp test strict quiet`).
-- [ ] Task 3.2: `CHEATSHEET.md` and the group reference page: the field, the command, the two landing modes.
-- [ ] Task 3.3: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds `Runner/Group/Landing.pm`, `group_landing` and `group_branch`.
-- [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`).
+- [x] Task 3.1: Contract lines for every new test; full suite (`aapp test strict quiet`).
+- [x] Task 3.2: `CHEATSHEET.md` and the group reference page: the field, the command, the two landing modes.
+- [x] Task 3.3: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds `Runner/Group/Landing.pm`, `group_landing` and `group_branch`.
+- [x] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 
 ### Phase 4: User documentation
-- [ ] Task 4.1: The user pages this plan's change touches, in its own Target Files (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/10-integration-and-rebase.md`, `docs/reference/16-group-amendments.md`, `docs/recipes/workflows/planning-a-plan-group.md`, `MANUAL.md`; each re-checked against the code at refine.
+- [x] Task 4.1: The user pages this plan's change touches, in its own Target Files (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/10-integration-and-rebase.md`, `docs/reference/16-group-amendments.md`, `docs/recipes/workflows/planning-a-plan-group.md`, `MANUAL.md`; each re-checked against the code at refine.
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
