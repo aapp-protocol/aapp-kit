@@ -166,6 +166,7 @@ Task 1.5, `aapp develop`:
 - [ ] `CHEATSHEET.md` -> The forms.
 - [ ] `docs/reference/02-cli-commands-and-verbs.md` -> The core forms.
 - [ ] `docs/reference/08-output-json.md` -> The core documents.
+- [x] `lib/AAPP/Runner/Help.pm` -> R19 (by P-153)
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
@@ -178,6 +179,9 @@ Task 1.5, `aapp develop`:
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Unchanged.
 - [ ] `templates/` -> The shared texts are the final member's.
+
+### Amendments
+- R19 2026-11-26 · `lib/AAPP/Runner/Help.pm` · The short forms become lib/aliases.tsv lines (P-153 Task 3.3a): help resolves a topic through AAPP::Runner::canonical_name, not short_form (by P-153, landed `3e560551`)
 
 ---
 

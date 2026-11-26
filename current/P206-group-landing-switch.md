@@ -195,6 +195,7 @@ Task 2.1, the landing branch and its readers:
 - [ ] `docs/reference/16-group-amendments.md` -> The Landing field and the two modes.
 - [ ] `docs/recipes/workflows/planning-a-plan-group.md` -> Choosing a group's landing.
 - [ ] `MANUAL.md` -> The landing switch.
+- [x] `lib/docs/verbs/status.md` -> R18 (by P-153)
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
@@ -210,6 +211,9 @@ Task 2.1, the landing branch and its readers:
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Runner/Plan/Done.pm` -> A plan's own done is unchanged; its Base already names where it lands (P-179).
+
+### Amendments
+- R18 2026-11-26 · `lib/docs/verbs/status.md` · The member guide now names 'aapp group spec <gid>' (P-153 Task 3.5): the Plans pillar's guide line (by P-153, landed `3e560551`)
 
 ---
 

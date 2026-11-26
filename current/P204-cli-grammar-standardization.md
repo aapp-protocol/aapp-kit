@@ -295,13 +295,13 @@ A group plan (`# 🧩 Group Plan P-<n>:`, the one marker verbs read) is a planni
 - **R11** 2026-11-25 · P-213 · `lib/docs/core/config.md` · issue_types: the aapp.issueTypes reader (default DEFAULT_ISSUE_TYPES, each word a snake word), for every module — closed · landed `37e10df4`
 - **R12** 2026-11-25 · P-213 · `t/core/config.t` · issue_types: the aapp.issueTypes reader (default DEFAULT_ISSUE_TYPES, each word a snake word), for every module — closed · landed `37e10df4`
 - **R13** 2026-11-25 · P-213 · § 🧱 Core State, Config, Paths, Text & JSON (`lib/AAPP/`) · Config line names issue_types — applied
-- **R14** 2026-11-25 · P-153 · `t/core/template_sync.t` · The group template's spec delimiter line (P-153 §2.1) is an allowed HTML comment, beside its version line · for P-220 — committed
-- **R15** 2026-11-25 · P-153 · `lib/docs/core/template_sync.md` · Its test line names the group template's spec delimiter as allowed · for P-220 — committed
-- **R16** 2026-11-25 · P-153 · `lib/AAPP/Runner/Plan/Tdd.pm` · plan draft returns a result (P-153 §2.9): tdd's auto-draft renders it and takes its return number · for P-214 — committed
-- **R17** 2026-11-25 · P-153 · `lib/AAPP/Runner/Issue/Hotfix.pm` · plan draft returns a result (P-153 §2.9): hotfix's plan draft renders it and takes its return number · for P-210 — committed
-- **R18** 2026-11-26 · P-153 · `lib/docs/verbs/status.md` · The member guide now names 'aapp group spec <gid>' (P-153 Task 3.5): the Plans pillar's guide line · for P-206 — committed
-- **R19** 2026-11-26 · P-153 · `lib/AAPP/Runner/Help.pm` · The short forms become lib/aliases.tsv lines (P-153 Task 3.3a): help resolves a topic through AAPP::Runner::canonical_name, not short_form · for P-217 — committed
-- **R20** 2026-11-26 · P-153 · `docs/reference/06-plugin-protocol.md` · plan-status leaves (P-153 Task 3.3a): the plugin protocol's list of read-only verbs names plan status · for P-210 — committed
+- **R14** 2026-11-25 · P-153 · `t/core/template_sync.t` · The group template's spec delimiter line (P-153 §2.1) is an allowed HTML comment, beside its version line · for P-220 — closed · landed `3e560551`
+- **R15** 2026-11-25 · P-153 · `lib/docs/core/template_sync.md` · Its test line names the group template's spec delimiter as allowed · for P-220 — closed · landed `3e560551`
+- **R16** 2026-11-25 · P-153 · `lib/AAPP/Runner/Plan/Tdd.pm` · plan draft returns a result (P-153 §2.9): tdd's auto-draft renders it and takes its return number · for P-214 — closed · landed `3e560551`
+- **R17** 2026-11-25 · P-153 · `lib/AAPP/Runner/Issue/Hotfix.pm` · plan draft returns a result (P-153 §2.9): hotfix's plan draft renders it and takes its return number · for P-210 — closed · landed `3e560551`
+- **R18** 2026-11-26 · P-153 · `lib/docs/verbs/status.md` · The member guide now names 'aapp group spec <gid>' (P-153 Task 3.5): the Plans pillar's guide line · for P-206 — closed · landed `3e560551`
+- **R19** 2026-11-26 · P-153 · `lib/AAPP/Runner/Help.pm` · The short forms become lib/aliases.tsv lines (P-153 Task 3.3a): help resolves a topic through AAPP::Runner::canonical_name, not short_form · for P-217 — closed · landed `3e560551`
+- **R20** 2026-11-26 · P-153 · `docs/reference/06-plugin-protocol.md` · plan-status leaves (P-153 Task 3.3a): the plugin protocol's list of read-only verbs names plan status · for P-210 — closed · landed `3e560551`
 
 ### Decisions
 - **D1** 2026-11-25 · § 2. Shared Decisions · R5 · Word checks: allow_list for severity and type, the type in the list's own letters; both row-writing commands check the lists

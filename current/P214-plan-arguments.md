@@ -247,6 +247,7 @@ Task 2.2, `review flag`:
 - [ ] `docs/reference/16-group-amendments.md` -> `plan abort` of a member.
 - [ ] `docs/recipes/troubleshooting/worktree-collision-recovery.md` -> `plan abort`.
 - [ ] `MANUAL.md` -> The plan commands.
+- [x] `lib/AAPP/Runner/Plan/Tdd.pm` -> R16 (by P-153)
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
@@ -269,6 +270,9 @@ Task 2.2, `review flag`:
 - [ ] `lib/AAPP/Runner/Plan/Draft.pm` -> Moved by P-153.
 - [ ] `lib/AAPP/Runner/Plan/Restore.pm` -> Moved by P-153.
 - [ ] `templates/` -> The shared texts are the final member's (Task 3.3).
+
+### Amendments
+- R16 2026-11-26 · `lib/AAPP/Runner/Plan/Tdd.pm` · plan draft returns a result (P-153 §2.9): tdd's auto-draft renders it and takes its return number (by P-153, landed `3e560551`)
 
 ---
 

@@ -200,6 +200,8 @@ Task 2.4, `issue abort`:
 - [ ] `docs/recipes/workflows/emergency-hotfixes.md` -> `issue hotfix`, `issue abort`.
 - [ ] `docs/recipes/workflows/refining-a-plan-to-freeze.md` -> `issue log`.
 - [ ] `MANUAL.md` -> The issue commands.
+- [x] `lib/AAPP/Runner/Issue/Hotfix.pm` -> R17 (by P-153)
+- [x] `docs/reference/06-plugin-protocol.md` -> R20 (by P-153)
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
@@ -214,6 +216,10 @@ Task 2.4, `issue abort`:
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Unchanged.
 - [ ] `lib/AAPP/Runner/Pickup/Draft.pm` -> P-213 moves `pickup draft … issue <sev> <type>` to `snake_word`.
 - [ ] `templates/` -> The shared texts are the final member's (Task 3.3).
+
+### Amendments
+- R17 2026-11-26 · `lib/AAPP/Runner/Issue/Hotfix.pm` · plan draft returns a result (P-153 §2.9): hotfix's plan draft renders it and takes its return number (by P-153, landed `3e560551`)
+- R20 2026-11-26 · `docs/reference/06-plugin-protocol.md` · plan-status leaves (P-153 Task 3.3a): the plugin protocol's list of read-only verbs names plan status (by P-153, landed `3e560551`)
 
 ---
 

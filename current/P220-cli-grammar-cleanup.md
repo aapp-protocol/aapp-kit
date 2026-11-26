@@ -155,6 +155,8 @@ Task 4.2, the pickup documents:
 - [ ] `lib/docs/core/util.md` -> Its contract line leaves.
 - [ ] `docs/reference/08-output-json.md` -> The pickup documents (Task 4.2).
 - [ ] `t/core/output_json.t` -> The pickup documents in the fixture (Task 4.2).
+- [x] `t/core/template_sync.t` -> R14 (by P-153)
+- [x] `lib/docs/core/template_sync.md` -> R15 (by P-153)
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
@@ -166,6 +168,10 @@ Task 4.2, the pickup documents:
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `.agents/` -> The installed copies follow the templates through `aapp init`.
 - [ ] `lib/AAPP/Runner/` -> Every runner is its member's; a defect found here is logged, or added to Phase 4 with the user's OK.
+
+### Amendments
+- R14 2026-11-26 · `t/core/template_sync.t` · The group template's spec delimiter line (P-153 §2.1) is an allowed HTML comment, beside its version line (by P-153, landed `3e560551`)
+- R15 2026-11-26 · `lib/docs/core/template_sync.md` · Its test line names the group template's spec delimiter as allowed (by P-153, landed `3e560551`)
 
 ---
 
