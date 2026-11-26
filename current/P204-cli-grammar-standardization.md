@@ -299,7 +299,7 @@ A group plan (`# 🧩 Group Plan P-<n>:`, the one marker verbs read) is a planni
 - **R15** 2026-11-25 · P-153 · `lib/docs/core/template_sync.md` · Its test line names the group template's spec delimiter as allowed · for P-220 — committed
 - **R16** 2026-11-25 · P-153 · `lib/AAPP/Runner/Plan/Tdd.pm` · plan draft returns a result (P-153 §2.9): tdd's auto-draft renders it and takes its return number · for P-214 — committed
 - **R17** 2026-11-25 · P-153 · `lib/AAPP/Runner/Issue/Hotfix.pm` · plan draft returns a result (P-153 §2.9): hotfix's plan draft renders it and takes its return number · for P-210 — committed
-- **R18** 2026-11-26 · P-153 · `lib/docs/verbs/status.md` · The member guide now names 'aapp group spec <gid>' (P-153 Task 3.5): the Plans pillar's guide line · for P-206 — pending
+- **R18** 2026-11-26 · P-153 · `lib/docs/verbs/status.md` · The member guide now names 'aapp group spec <gid>' (P-153 Task 3.5): the Plans pillar's guide line · for P-206 — approved (Lorand Veres)
 
 ### Decisions
 - **D1** 2026-11-25 · § 2. Shared Decisions · R5 · Word checks: allow_list for severity and type, the type in the list's own letters; both row-writing commands check the lists
