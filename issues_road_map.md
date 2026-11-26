@@ -9,6 +9,7 @@
 ---
 
 ## 🧱 Plan Blockers
+- [ ] #294 -> Doc::Plan's fix kind lacks a Group head field: a group fix's mini plan Group line moves to the custom section, so the fix is not linked to its group (blocks P-206)
 
 ## 📋 Queued
 ### 🔺 Urgent
