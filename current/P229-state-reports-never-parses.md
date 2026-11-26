@@ -1,8 +1,8 @@
 # 🗺️ Plan P-229: State Reports Never Parses
 * **Created:** 2026-11-26 | **Last Refined:** 2026-11-26
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue / Milestone:** none
 * **Plan ID:** P-229
-* **Changelog:** Changed: State Reports Never Parses
+* **Changelog:** Changed: AAPP::State reports repository facts only; plan documents are read through their type modules, with no State step between
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -14,65 +14,86 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+`AAPP::State` (2,529 lines, 126 subs) holds work that is not its own. About 40 of its subs read plans: a per-process copy of each document (`_view`, bare lines per section, flattened from the document) and readers that parse what the type modules own: header values, ledger lines, Target Files and Out of Bounds, required tests, sections and progress, with fence scans of their own. Callers go through State to read one header value, and State's tests check parsing that belongs to the type modules.
+
+**Goal:** one cleaning pass of `AAPP::State`. Its plan readers leave; callers read a plan through its type modules (`Doc::Head`, `Doc::Targets`, `Doc::Ledger`, `Doc::Plan`, `Doc::Group`, as P-227 builds them), e.g. a header value by `$doc->header($name)`, with no State step between. The document is read once, by the `AAPP::Doc` reader: its type's module holds the full list of lines, and the sections `cut_blocks` gives are passed as lists to the parsers that own them (`Doc::Targets`, `Doc::Ledger`, the type's body parser). No module reads a plan again or keeps a copy of it: the caller that read the document holds it and passes it on. State holds facts about the repository and the process at that moment, never a worker distribution engine: the repository's state (the plans root, the plan lists, branches, worktrees, buffers), never plan lines or header values; it may compound numbers (counts across plans) from what the `Doc::` modules answer, and parses nothing. The tests written for the readers that leave go with them. Runs after P-227 and after group P-166 (ledger files to `AAPP::Ledger`), so one pass covers what both leave in State.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 What leaves `AAPP::State` (snapshot 2026-11-26, develop; calls in `lib/` and `t/`)
+| Group | State subs today | Calls |
+| :--- | :--- | :--- |
+| Header values | `plan_field` (91), `plan_id` (12), `plan_commits` (14), `plan_base` (5), `plan_base_branch` (13), `plan_worktree` (11), `plan_also_closes` (2), `plan_emergency_hotfix_count` (1), `plan_changelog_decl` (9), `plan_commit_mode` (4), `effective_status` (2), `header_lines` | ~165 |
+| Type | `is_group_plan` (36) | 36 |
+| Ledger lines | `amend_requests` (17), `amend_decisions` (3), `amend_deviations` (2), `parse_request` (4), `request_holders` (5), `granted_paths` (2), `claims_for_path` (3), `open_ledgers` (1), `ledger_file` | ~37 |
+| Target Files and Out of Bounds | `plan_target_paths` (36), `plan_oob_paths` (1), `oob_covered` (2), `text_section_paths` (2), `_section_paths`, `_paths_in` | ~41 |
+| Required tests | `plan_required_test_files` (2), `plan_has_required_test_files` (2), `plan_required_tests`, `plan_tdd_correspondence` (3) | ~7 |
+| Sections and progress | `plan_section` (3), `plan_progress` (1), `group_members` (8), `_subsection_lines`, `_sub_lines` | ~12 |
+| The copy | `_view` | — |
+
+Ledger files (`ledger_rel`, `ledger_path`, `ledger_archive_files`, `ledger_table`, `ledger_column`, `ledger_row*`, `ledger_rows`, `ledger_resolved_rows`) leave State with group P-166 (`AAPP::Ledger`).
+
+A sub that only counts (`plan_emergency_hotfix_count`, `plan_progress`) may stay in State as a number it compounds from the `Doc::` modules' answers (§2.3); its parsing leaves.
+
+### 2.2 One read, no copy
+- `_view` and its cache (`%plan_views`) leave: no second list of a document exists anywhere.
+- A caller reads a plan with `AAPP::Doc::Head->plan_read` and holds the document; what it needs it asks of the document (`header()`, `type()`) or of the parser owning a section, given that section's list. `status` reads each plan once and takes most of what it shows from `header()`.
+- `forget` keeps only the repository facts' cache.
+
+### 2.3 What stays in `AAPP::State`
+- Each document's facts at load time (its file, type, Status as read), so a later change in the same process cannot use a changed header to escape its lock: a document loaded frozen or in development may not change its locked sections even if its Status was set later (the save path asks State; §5).
+- Numbers it compounds from the parsers' answers, as statistics of that moment (a plan's progress, its emergency hotfix count, its amendment requests by state from `Doc::Ledger`, the board's totals): it asks, it never parses, and keeps no rows.
+- The repository facts: `plans_root`, the plan lists (`current_plans`), branches, worktrees, buffers, the commit mode setting (`commit_mode`).
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
-- **Fallback Inventory**: `None (Clean Break)`
-  *If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden.*
+- **Compatibility Mode**: `Clean Break` (Default)
+- **Fallback Inventory**: `None (Clean Break)` — no forwarding subs in State; every caller reads through the type modules.
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### 🧪 Required Tests (Failure & Boundary Assertions)
+> Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
+- [ ] Written with the design (§5).
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 1: One read
+- [ ] Task 1.1: `_view` and `%plan_views` leave; callers read the document once and hold it (§2.2).
+
+### Phase 2: The readers, one group at a time (§2.1)
+- [ ] Task 2.1: Header values and the type: callers read `header()` / `type()` on the cached document.
+- [ ] Task 2.2: Ledger lines.
+- [ ] Task 2.3: Target Files and Out of Bounds.
+- [ ] Task 2.4: Required tests, sections and progress.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 3.1: State's tests for the readers that left go; the type modules' tests cover them.
+- [ ] Task 3.2: `ARCHITECTURE.md` and `.agents/CODEMAP.md`: State's line.
+- [ ] Task 3.3: Full suite (`./aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
-> **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
->
-> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+> Written from the caller scan after P-227 and group P-166 land (§5).
+- [ ] `lib/AAPP/State.pm` -> Its plan readers leave; the cache holds the document.
+- [ ] `ARCHITECTURE.md` -> State's role.
+- [ ] `.agents/CODEMAP.md` -> State's line.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/Ledger.pm` -> Ledger files (P-167) have no `Doc` layer.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [ ] **Where each group goes:** for every group of §2.1, the document method that serves it and its owning module (e.g. ledger readers as `Doc::Ledger` functions over a document's section, Target Files paths in `Doc::Targets`, required tests and progress in `Doc::Plan`), and how a caller that holds no document today gets one (read it once where the command starts, and pass it on).
+* [ ] **The load-time snapshot:** what State records per document at load (Status; a hash of each locked section?), who checks it at save (`AAPP::Doc::save`, `plan_edit`), and whether it lands here or in a plan of its own.
+* [ ] **Caller scan (gate, before freeze):** after P-227 and group P-166 land, every call of the subs in §2.1 in `lib/`, `t/`, `aapp`; Target Files and the test inventory (new, altered, removed, checked unchanged) follow.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
-*Tracks how the plan evolved across sessions.*
-* **2026-11-26:** Plan initialized from `pickup.md`.
-* **2026-11-26:** Refined blast radius and locked module boundaries.
-
+* **2026-11-26:** Drafted: State's plan readers and its copy of each document leave; a plan is read once by the `AAPP::Doc` reader and its sections passed as lists to the parsers that own them; State keeps the repository facts; after P-227 and group P-166.
