@@ -245,7 +245,7 @@ Both lose their `group` options, so this plan changes their commands and moves t
 - [x] `t/core/doc_group.t::test_sync_members_header` -> `* **Members:**` follows §3
 - [x] `t/core/doc_group.t::test_fixed_forms_without_regex` -> Members, §3 entries, request and decision lines parse on their separators
 - [x] `t/core/doc_group.t::test_block_order_rules` -> default sections once, in order; numbered headings carry their default names; headings inside the fences are text
-- [ ] `t/core/doc_group.t::test_nested_fences` -> a four-backtick fence holding a three-backtick block stays one fence
+- [x] `t/core/doc_group.t::test_nested_fences` -> a four-backtick fence holding a three-backtick block stays one fence
 - [x] `t/core/doc_group.t::test_render_spec_stops_at_delimiter` -> `render_spec` holds nothing after `<!-- AAPP-GROUP-SPEC:END -->`
 - [x] `t/core/doc_group.t::test_render_spec_appends_decisions` -> the D lines follow the spec; R lines and the change log never
 - [x] `t/verb/group.t::test_group_draft_writes_refine_checklist` -> moved from `t/verb/plan/draft.t`: `group draft`
