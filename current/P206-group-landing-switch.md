@@ -9,7 +9,7 @@
 * **Base:** `3e560551` (feature/cli-grammar-standardization)
 * **Worktree:** .workspace/P206 (plan/P206-group-landing-switch)
 * **Group:** P-204
-* **Commits:** `49c41556`
+* **Commits:** `49c41556`, `d9aedfc1`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
