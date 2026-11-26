@@ -5,9 +5,8 @@
 * **Changelog:** Added: a group's Landing field (feature or parent), set with aapp group landing before freeze; parent groups land each member on the group's parent and cut no feature branch
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟥 BLOCKED
+* **Status:** ⚡ In Development
 * **Emergency Hotfixes:** #294
-* **Blocked On:** #294 (was ⚡ In Development)
 * **Base:** `3e560551` (feature/cli-grammar-standardization)
 * **Worktree:** .workspace/P206 (plan/P206-group-landing-switch)
 * **Group:** P-204
