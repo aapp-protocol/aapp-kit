@@ -141,6 +141,9 @@ Task 1.3, `pause resume`:
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Unchanged.
 - [ ] `templates/` -> The shared texts are the final member's (Task 2.3).
 
+### Amendments
+- **DEV-1** 2026-11-26 · `lib/AAPP/Pause.pm` · AAPP::Pause::help() leaves: help comes from the contract's first line (P-204 §2), no caller is left once hold reads through args_read
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
