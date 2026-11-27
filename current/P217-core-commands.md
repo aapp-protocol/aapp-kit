@@ -147,9 +147,9 @@ Task 1.5, `aapp develop`:
 - [x] Task 1.5: `aapp develop`. Tests: Required Tests, Task 1.5. Checked unchanged: `t/core/install.t::test_develop_links_live_clone`, `test_develop_hook_seeding`, `test_install_after_develop`.
 
 ### Phase 2: Contracts and documentation
-- [ ] Task 2.1: Contracts `lib/docs/verbs/status.md`, `help.md`, `test.md`, `lib/docs/core/release.md`, `lib/docs/core/install.md`, `lib/docs/core/test_engine.md`, each form in the help notation; `CHEATSHEET.md`.
-- [ ] Task 2.2: The user pages this plan's change touches (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/08-output-json.md` (the `help`, `test`, `release` and `develop` documents); each re-checked against the code at refine.
-- [ ] Task 2.3: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the changes.
+- [x] Task 2.1: Contracts `lib/docs/verbs/status.md`, `help.md`, `test.md`, `lib/docs/core/release.md`, `lib/docs/core/install.md`, `lib/docs/core/test_engine.md`, each form in the help notation; `CHEATSHEET.md`.
+- [x] Task 2.2: The user pages this plan's change touches (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/08-output-json.md` (the `help`, `test`, `release` and `develop` documents); each re-checked against the code at refine.
+- [x] Task 2.3: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the changes.
 
 ### Phase 3: Verification
 - [ ] Task 3.1: Full suite (`aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
