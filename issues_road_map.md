@@ -12,6 +12,5 @@
 
 ## 📋 Queued
 ### 🔺 Urgent
-- [ ] #276 -> a requester's committed file request still holds its file, so a second request for it is refused naming 'use it, or withdraw it first', though the write guard no longer allows using it (queued 2026-11-27)
 ### Normal
 ### Low
