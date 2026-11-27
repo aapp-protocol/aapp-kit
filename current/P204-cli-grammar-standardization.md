@@ -307,14 +307,14 @@ A group plan (`# 🧩 Group Plan P-<n>:`, the one marker verbs read) is a planni
 - **R23** 2026-11-26 · P-217 · `t/core/hooks.t` · P-217 help is catalog only: test_action_plugin_fallthrough drops the 'help <plugin>' checks; 'aapp <plugin> help' reaches the plugin · for P-218 — closed · withdrawn: relied on R22; replaced by a request without the trailing help
 - **R24** 2026-11-26 · P-217 · `lib/docs/core/hooks.md` · P-217 help is catalog only: the fallthrough line names 'aapp <plugin> help' only · for P-218 — closed · withdrawn: relied on R22; replaced by a request without the trailing help
 - **R25** 2026-11-26 · P-217 · `lib/docs/core/runner.md` · P-217 help is catalog only: a plugin's trailing help reaches the plugin, not 'aapp help <plugin>' · for P-220 — closed · withdrawn: trailing help is P-220 Task 4.4's; P-217 does not touch it
-- **R26** 2026-11-27 · P-217 · `t/core/runner.t` · P-217 help returns a result: test_bare_noun_prints_its_help checks the result's rc, not a bare RETURN_OK · for P-220 — committed
-- **R27** 2026-11-27 · P-217 · `lib/AAPP/Runner.pm` · P-217 help returns a result: delegate's Returns comment names help's result in place of RETURN_OK · for P-220 — committed
-- **R28** 2026-11-27 · P-217 · `t/core/hooks.t` · P-217 help is catalog only: test_action_plugin_fallthrough drops its 'help <plugin>', 'help <plugin> full' and 'aapp <plugin> help' checks; the plugin run checks stay · for P-218 — committed
-- **R29** 2026-11-27 · P-217 · `lib/docs/core/hooks.md` · P-217 help is catalog only: the fallthrough test line names the plugin runs only · for P-218 — committed
-- **R30** 2026-11-27 · P-217 · `lib/AAPP/JSON.pm` · P-217 a failed result with fields: the error document adds them after error (aapp test json keeps its counts and failed tests) · for P-156 — committed
-- **R31** 2026-11-27 · P-217 · `lib/docs/core/runner.md` · P-217 a failed result with fields: the error document adds them after error (aapp test json keeps its counts and failed tests) · for P-220 — committed
-- **R32** 2026-11-27 · P-217 · `lib/AAPP/Runner.pm` · P-217 a failed result with fields: render passes the result's data to the error document (R30) · for P-220 — committed
-- **R33** 2026-11-27 · P-217 · `t/core/runner.t` · P-217 a failed result with fields: test_render_failure_error_document checks the fields after error · for P-220 — committed
+- **R26** 2026-11-27 · P-217 · `t/core/runner.t` · P-217 help returns a result: test_bare_noun_prints_its_help checks the result's rc, not a bare RETURN_OK · for P-220 — closed · landed `22596726`
+- **R27** 2026-11-27 · P-217 · `lib/AAPP/Runner.pm` · P-217 help returns a result: delegate's Returns comment names help's result in place of RETURN_OK · for P-220 — closed · landed `22596726`
+- **R28** 2026-11-27 · P-217 · `t/core/hooks.t` · P-217 help is catalog only: test_action_plugin_fallthrough drops its 'help <plugin>', 'help <plugin> full' and 'aapp <plugin> help' checks; the plugin run checks stay · for P-218 — closed · landed `22596726`
+- **R29** 2026-11-27 · P-217 · `lib/docs/core/hooks.md` · P-217 help is catalog only: the fallthrough test line names the plugin runs only · for P-218 — closed · landed `22596726`
+- **R30** 2026-11-27 · P-217 · `lib/AAPP/JSON.pm` · P-217 a failed result with fields: the error document adds them after error (aapp test json keeps its counts and failed tests) · for P-156 — closed · landed `22596726`
+- **R31** 2026-11-27 · P-217 · `lib/docs/core/runner.md` · P-217 a failed result with fields: the error document adds them after error (aapp test json keeps its counts and failed tests) · for P-220 — closed · landed `22596726`
+- **R32** 2026-11-27 · P-217 · `lib/AAPP/Runner.pm` · P-217 a failed result with fields: render passes the result's data to the error document (R30) · for P-220 — closed · landed `22596726`
+- **R33** 2026-11-27 · P-217 · `t/core/runner.t` · P-217 a failed result with fields: test_render_failure_error_document checks the fields after error · for P-220 — closed · landed `22596726`
 
 ### Decisions
 - **D1** 2026-11-25 · § 2. Shared Decisions · R5 · Word checks: allow_list for severity and type, the type in the list's own letters; both row-writing commands check the lists

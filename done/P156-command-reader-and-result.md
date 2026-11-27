@@ -242,6 +242,7 @@ Task 4.3, #280:
 - [x] `lib/AAPP/Util.pm` -> R1 (by P-205)
 - [x] `t/core/util.t` -> R2 (by P-205)
 - [x] `lib/docs/core/util.md` -> R3 (by P-205)
+- [x] `lib/AAPP/JSON.pm` -> R30 (by P-217)
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
@@ -260,6 +261,7 @@ Task 4.3, #280:
 - R1 2026-11-25 · `lib/AAPP/Util.pm` · DEV-1: the helper-message wrapper in AAPP::Util, its test and contract line (by P-205, landed `56591719`)
 - R2 2026-11-25 · `t/core/util.t` · DEV-1: the helper-message wrapper in AAPP::Util, its test and contract line (by P-205, landed `56591719`)
 - R3 2026-11-25 · `lib/docs/core/util.md` · DEV-1: the helper-message wrapper in AAPP::Util, its test and contract line (by P-205, landed `56591719`)
+- R30 2026-11-27 · `lib/AAPP/JSON.pm` · P-217 a failed result with fields: the error document adds them after error (aapp test json keeps its counts and failed tests) (by P-217, landed `22596726`)
 
 ---
 

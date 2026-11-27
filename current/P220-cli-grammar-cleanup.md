@@ -168,6 +168,11 @@ Task 4.2, the pickup documents:
 - [ ] `templates/skills/aapp-release/SKILL.md` -> `json` last (Task 4.5).
 - [x] `t/core/template_sync.t` -> R14 (by P-153)
 - [x] `lib/docs/core/template_sync.md` -> R15 (by P-153)
+- [x] `t/core/runner.t` -> R26 (by P-217)
+- [x] `lib/AAPP/Runner.pm` -> R27 (by P-217)
+- [x] `lib/docs/core/runner.md` -> R31 (by P-217)
+- [x] `lib/AAPP/Runner.pm` -> R32 (by P-217)
+- [x] `t/core/runner.t` -> R33 (by P-217)
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
@@ -182,6 +187,11 @@ Task 4.2, the pickup documents:
 ### Amendments
 - R14 2026-11-26 · `t/core/template_sync.t` · The group template's spec delimiter line (P-153 §2.1) is an allowed HTML comment, beside its version line (by P-153, landed `3e560551`)
 - R15 2026-11-26 · `lib/docs/core/template_sync.md` · Its test line names the group template's spec delimiter as allowed (by P-153, landed `3e560551`)
+- R26 2026-11-27 · `t/core/runner.t` · P-217 help returns a result: test_bare_noun_prints_its_help checks the result's rc, not a bare RETURN_OK (by P-217, landed `22596726`)
+- R27 2026-11-27 · `lib/AAPP/Runner.pm` · P-217 help returns a result: delegate's Returns comment names help's result in place of RETURN_OK (by P-217, landed `22596726`)
+- R31 2026-11-27 · `lib/docs/core/runner.md` · P-217 a failed result with fields: the error document adds them after error (aapp test json keeps its counts and failed tests) (by P-217, landed `22596726`)
+- R32 2026-11-27 · `lib/AAPP/Runner.pm` · P-217 a failed result with fields: render passes the result's data to the error document (R30) (by P-217, landed `22596726`)
+- R33 2026-11-27 · `t/core/runner.t` · P-217 a failed result with fields: test_render_failure_error_document checks the fields after error (by P-217, landed `22596726`)
 
 ---
 

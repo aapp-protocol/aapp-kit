@@ -219,6 +219,8 @@ Task 4.2, the old names:
 - [ ] `docs/recipes/plugins-and-hooks/01-deploy-on-done-hook.md` -> `aapp hooks hash`, `aapp hooks test`.
 - [ ] `docs/recipes/plugins-and-hooks/02-custom-pre-gate-hooks.md` -> `aapp hooks hash`, `aapp hooks test`.
 - [ ] `docs/recipes/plugins-and-hooks/04-authoring-custom-action-plugins.md` -> `aapp plugins list`.
+- [x] `t/core/hooks.t` -> R28 (by P-217)
+- [x] `lib/docs/core/hooks.md` -> R29 (by P-217)
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
@@ -228,6 +230,10 @@ Task 4.2, the old names:
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Unchanged.
 - [ ] `templates/` -> The shared texts are the final member's (Task 5.4).
+
+### Amendments
+- R28 2026-11-27 · `t/core/hooks.t` · P-217 help is catalog only: test_action_plugin_fallthrough drops its 'help <plugin>', 'help <plugin> full' and 'aapp <plugin> help' checks; the plugin run checks stay (by P-217, landed `22596726`)
+- R29 2026-11-27 · `lib/docs/core/hooks.md` · P-217 help is catalog only: the fallthrough test line names the plugin runs only (by P-217, landed `22596726`)
 
 ---
 
