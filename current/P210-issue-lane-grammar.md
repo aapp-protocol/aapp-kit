@@ -1,5 +1,5 @@
 # 🗺️ Plan P-210: Issue Lane Grammar
-* **Created:** 2026-11-23 | **Last Refined:** 2026-11-24
+* **Created:** 2026-11-23 | **Last Refined:** 2026-11-27
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-210
 * **Changelog:** Changed: every issue command reads the grammar and answers through the result renderer; issue type from the project's list, in its own letters; one abort ends an open fix or withdraws the issue
@@ -51,20 +51,22 @@ In the help notation of P-204 §2; `[ json ]` and `[ quiet ]` are the trailing f
 - `list` loses its own `json` check: `json` is the trailing flag, and the document stays as `docs/reference/08-output-json.md` describes it.
 
 ### 2.2 Severity and type
-- Both are positional and required in `issue log <sev> <type>`, each checked through `AAPP::Util::allow_list`: exact membership, no pattern, no case folding (P-213).
-- **Severity:** against `ISSUE_SEVERITIES` (`Critical High Medium Low`).
+- Both are positional and required in `issue log <sev> <type>`. One check reads both: `issue_fields`, moved from `lib/AAPP/Runner/Pickup/Draft.pm` into `AAPP::Issue`; `issue log`, `pickup draft … issue` and `AAPP::Health` call it.
+- **Severity:** the kit's list, `ISSUE_SEVERITIES` (`Critical High Medium Low`), through `AAPP::Util::allow_list`: exact membership, in the kit's letters (`high` is refused).
 - **Type:**
+  - its form through `AAPP::Util::snake_word` (one snake word of at most `ISSUE_TYPE_MAX_LEN` characters), then its membership through `AAPP::Util::allow_list`;
   - checked against `aapp.issueTypes` (git config, a space-separated list, each word one snake word of at most `ISSUE_TYPE_MAX_LEN` (32) characters, checked through `AAPP::Util::snake_word` when the list is read; default `DEFAULT_ISSUE_TYPES`, `CORE`), read by `AAPP::Config::issue_types` (P-213);
   - the list's own letters only: stored and printed as the list writes it;
   - it says the area, the where, or what the issue is, as one short hint, never a description.
-- `issue log` and `pickup draft … issue` (P-213) check the lists. `AAPP::Health` reads a row's type through the same helper and warns, never refuses, for a type not on the list: a row from a tracker, an old row, or a type removed from the list. Issue rows are historic and never change. `Health`'s own `@SEVERITIES` and `$TYPE_RE` leave; it uses the constants.
+- `issue log` and `pickup draft … issue` refuse a severity or type off its list. `AAPP::Health` reads a row's severity and type through `issue_fields` and warns, never refuses, for a type not on the list: a row from a tracker, an old row, or a type removed from the list. Issue rows are historic and never change. `Health`'s own `@SEVERITIES` and `$TYPE_RE` leave; it uses the constants.
 - Adoption gains `[SET-ISSUE-TYPES]` under "⚙️ Settings to Review": set `aapp.issueTypes`, the same on every clone of a team. `docs/reference/03-configuration-matrix.md` gains the key.
 
 ### 2.3 `issue abort` resolves by state
 - An issue with an open fix (its mini plan `current/fix-<num>.md`): the fix ends, as `issue fix <num> abort` did. The mini plan, worktree and branch go, the issue stays queued, and the plugin step stays `issue.fix-abort`. The result's message names the second `abort` that withdraws the issue.
 - An issue without an open fix: it is withdrawn, as today; the plugin step stays `issue.abort`.
+- With an open fix, `abort` takes `force` only, as `issue fix <num> abort [force]` did (it drops a fix with recorded commits). `reason`, `keep-branch`, `force-cleanup` and `confirm` withdraw an issue: while a fix is open they are refused, the message naming the fix to end first.
 - Withdrawing an issue with an open fix is two steps: each undoes one thing.
-- A plugin's `do` line `issue abort <num>` (`lib/plugin_do.tsv`) resolves the same way, its reason as `reason "<text>"`; the offline replay follows.
+- A plugin's `do` line `issue abort <num>` (`lib/plugin_do.tsv`) resolves the same way, its reason as `reason "<text>"`, refused the same way while a fix is open; the offline replay follows.
 
 ### 2.4 The result of each command
 Every command returns `{ rc, message, data, notices }`:
@@ -90,7 +92,7 @@ Task 1.1, severity and type:
 - [ ] `t/verb/issue.t::test_log_default_type_core` -> with `aapp.issueTypes` unset, `CORE` is the one type
 - [ ] `t/verb/issue.t::test_log_type_exact_letters` -> with the list `CORE Cli`, `CORE` and `Cli` are stored as written; `core` and `CLI` are refused before any write
 - [ ] `t/verb/issue.t::test_log_type_not_on_list_refused` -> a type off the list, with a hyphen, or over 32 characters is refused before any write
-- [ ] `t/verb/issue.t::test_log_severity_from_kit_list` -> `high` is stored as `High`; an unknown severity is refused
+- [ ] `t/verb/issue.t::test_log_severity_from_kit_list` -> `High` is stored as written; `high` and an unknown severity are refused before any write
 - [ ] `t/verb/issue.t::test_health_warns_type_off_list` -> a row whose type is off the list makes `Health` warn and exit 0; the `[Issue Row]` hint names `issue log <sev> <type> … "<symptom>"`
 
 Task 1.2, the adoption item:
@@ -114,13 +116,14 @@ Task 2.3, `issue fix`:
 Task 2.4, `issue abort`:
 - [ ] `t/verb/issue.t::test_abort_ends_open_fix` -> with an open fix, the fix ends and the issue stays queued; the message names the second `abort`
 - [ ] `t/verb/issue.t::test_abort_withdraws_without_fix` -> without an open fix, the issue is withdrawn
+- [ ] `t/verb/issue.t::test_abort_open_fix_takes_force_only` -> with an open fix, `force` drops a fix with recorded commits; `reason`, `keep-branch`, `force-cleanup` or `confirm` is refused before any change, naming the fix to end first
 - [ ] `t/verb/issue.t::test_abort_do_line_resolves_by_state` -> a plugin's `do` line acts as the command does
 - [ ] `t/verb/issue.t::test_abort_drops_mini_plan` -> altered: the first `abort` drops the mini plan and keeps the issue; a second `abort` withdraws it
 - [ ] `t/verb/issue.t::test_fix_abort_keeps_issue` -> altered, `issue abort 10` for `issue fix 10 abort`; the same in `test_answer_recorded_once`, `test_blocked_plan_is_no_collision`, `test_failure_falls_back_and_warns`, `test_failure_withholds_note`, `test_fix_abort_keeps_hotfix_queued`, `test_fix_abort_sends_fix_abort`, `test_sample_maps_paths`; `fix next-blocker abort` becomes `abort <num>`
 - [ ] `t/verb/plan/abort.t::test_abort_refuses_mini_plan` -> altered: the refusal of a mini plan names `aapp issue abort <num>`
 
 ### Phase 1: Severity and type
-- [ ] Task 1.1: `aapp.issueTypes`, the type and severity checks through `allow_list`, the list's words through `snake_word`, and `Health` warning (§2.2); the `[Issue Row]` hint in `Health` names the new `issue log` form. Tests: Required Tests, Task 1.1. Checked unchanged: `t/core/plan_resolver.t::test_planning_health_overall`, `t/core/plan_resolver.t::test_pair8_issue_id_integrity` (rows off the list warn, never fail).
+- [ ] Task 1.1: `issue_fields` into `AAPP::Issue` (severity through `allow_list`, type through `snake_word` then `allow_list`), called by `issue log`, `pickup draft … issue` and `Health`, which warns (§2.2); the `[Issue Row]` hint in `Health` names the new `issue log` form. Tests: Required Tests, Task 1.1. Checked unchanged: `t/core/plan_resolver.t::test_planning_health_overall`, `t/core/plan_resolver.t::test_pair8_issue_id_integrity` (rows off the list warn, never fail); `t/verb/pickup.t::test_draft_issue_fields_from_lists`.
 - [ ] Task 1.2: The adoption item `[SET-ISSUE-TYPES]`. Tests: Required Tests, Task 1.2. Checked unchanged: the other tests of `t/core/adoption.t`.
 
 ### Phase 2: The commands, one task each
@@ -165,8 +168,9 @@ Task 2.4, `issue abort`:
 - [ ] `lib/AAPP/Runner/Issue/Branch.pm` -> Spec and result.
 - [ ] `lib/AAPP/Runner/Issue/Note.pm` -> Spec and result.
 - [ ] `lib/AAPP/Runner/Offline.pm` -> Spec and result; the replay of `abort`.
-- [ ] `lib/AAPP/Issue.pm` -> The fix abort shared by `abort`.
-- [ ] `lib/AAPP/Health.pm` -> Severity and type through `snake_word`, a warning only.
+- [ ] `lib/AAPP/Issue.pm` -> The fix abort shared by `abort`; `issue_fields`, the one severity and type check.
+- [ ] `lib/AAPP/Health.pm` -> Severity and type through `issue_fields`, a warning only.
+- [ ] `lib/AAPP/Runner/Pickup/Draft.pm` -> `issue_fields` leaves for `AAPP::Issue`; the draft calls it there.
 - [ ] `lib/AAPP/Adoption.pm` -> `[SET-ISSUE-TYPES]`.
 - [ ] `lib/AAPP/HookDispatcher.pm` -> The `do` line form.
 - [ ] `lib/plugin_do.tsv` -> The `issue abort` line.
@@ -215,7 +219,6 @@ Task 2.4, `issue abort`:
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Unchanged.
-- [ ] `lib/AAPP/Runner/Pickup/Draft.pm` -> P-213 moves `pickup draft … issue <sev> <type>` to `snake_word`.
 - [ ] `templates/` -> The shared texts are the final member's (Task 3.3).
 
 ### Amendments
@@ -231,6 +234,7 @@ Task 2.4, `issue abort`:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-27:** One severity and type check, `issue_fields` in `AAPP::Issue`, for `issue log`, `pickup draft` and `Health`: severity through `allow_list` in the kit's letters, type through `snake_word` then `allow_list`; `Pickup/Draft.pm` joins the targets; an open fix's `abort` takes `force` only.
 * **2026-11-25:** Test inventory: the tests sandboxes declare `aapp.issueTypes`; the `log`, `hotfix`, `fix … file`, `fix … abort` callers altered by file and named; `test_abort_drops_mini_plan` altered to abort by state; `plan abort`'s mini plan refusal and the `aapp help` example name the new forms (`Plan/Abort.pm`, `Help.pm`, `plan_restore.t`, `event_telemetry.t`, `E6.pm` join the targets); the tests kept green named per task.
 * **2026-11-24:** Aligned with P-204 §2: every issue command and `offline`, one task each, through `args_read` and the result renderer; severity and type positional through `snake_word`, the type list in `aapp.issueTypes`, uppercase, `Health` warns only, the adoption item; `fix` and `abort` take `reason "<text>"`; the shared texts go to the final member.
 * **2026-11-23:** The user documentation its change touches is this plan's own work: the pages join the Target Files, with a task (P-204 §2).
