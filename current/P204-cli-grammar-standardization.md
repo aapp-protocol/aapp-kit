@@ -303,12 +303,12 @@ A group plan (`# 🧩 Group Plan P-<n>:`, the one marker verbs read) is a planni
 - **R19** 2026-11-26 · P-153 · `lib/AAPP/Runner/Help.pm` · The short forms become lib/aliases.tsv lines (P-153 Task 3.3a): help resolves a topic through AAPP::Runner::canonical_name, not short_form · for P-217 — closed · landed `3e560551`
 - **R20** 2026-11-26 · P-153 · `docs/reference/06-plugin-protocol.md` · plan-status leaves (P-153 Task 3.3a): the plugin protocol's list of read-only verbs names plan status · for P-210 — closed · landed `3e560551`
 - **R21** 2026-11-26 · P-206 · `lib/AAPP/Doc/Plan.pm` · Landing joins the group kind's head fields, defined in Doc::Plan's %FIELDS{group} (P-206 §2.1): one line after Feature Branch · for P-205 — closed · landed `e5ab17fb`
-- **R22** 2026-11-26 · P-217 · `aapp` · P-217 help is catalog only: known_topic drops the skill branch, so 'aapp <plugin> help' reaches the plugin · for P-218 — pending
-- **R23** 2026-11-26 · P-217 · `t/core/hooks.t` · P-217 help is catalog only: test_action_plugin_fallthrough drops the 'help <plugin>' checks; 'aapp <plugin> help' reaches the plugin · for P-218 — pending
-- **R24** 2026-11-26 · P-217 · `lib/docs/core/hooks.md` · P-217 help is catalog only: the fallthrough line names 'aapp <plugin> help' only · for P-218 — pending
-- **R25** 2026-11-26 · P-217 · `lib/docs/core/runner.md` · P-217 help is catalog only: a plugin's trailing help reaches the plugin, not 'aapp help <plugin>' · for P-220 — pending
-- **R26** 2026-11-27 · P-217 · `t/core/runner.t` · P-217 help returns a result: test_bare_noun_prints_its_help checks the result's rc, not a bare RETURN_OK · for P-220 — pending
-- **R27** 2026-11-27 · P-217 · `lib/AAPP/Runner.pm` · P-217 help returns a result: delegate's Returns comment names help's result in place of RETURN_OK · for P-220 — pending
+- **R22** 2026-11-26 · P-217 · `aapp` · P-217 help is catalog only: known_topic drops the skill branch, so 'aapp <plugin> help' reaches the plugin · for P-218 — approved (Lorand Veres)
+- **R23** 2026-11-26 · P-217 · `t/core/hooks.t` · P-217 help is catalog only: test_action_plugin_fallthrough drops the 'help <plugin>' checks; 'aapp <plugin> help' reaches the plugin · for P-218 — approved (Lorand Veres)
+- **R24** 2026-11-26 · P-217 · `lib/docs/core/hooks.md` · P-217 help is catalog only: the fallthrough line names 'aapp <plugin> help' only · for P-218 — approved (Lorand Veres)
+- **R25** 2026-11-26 · P-217 · `lib/docs/core/runner.md` · P-217 help is catalog only: a plugin's trailing help reaches the plugin, not 'aapp help <plugin>' · for P-220 — approved (Lorand Veres)
+- **R26** 2026-11-27 · P-217 · `t/core/runner.t` · P-217 help returns a result: test_bare_noun_prints_its_help checks the result's rc, not a bare RETURN_OK · for P-220 — approved (Lorand Veres)
+- **R27** 2026-11-27 · P-217 · `lib/AAPP/Runner.pm` · P-217 help returns a result: delegate's Returns comment names help's result in place of RETURN_OK · for P-220 — approved (Lorand Veres)
 
 ### Decisions
 - **D1** 2026-11-25 · § 2. Shared Decisions · R5 · Word checks: allow_list for severity and type, the type in the list's own letters; both row-writing commands check the lists
