@@ -272,6 +272,20 @@ sub test_amend_request_refuses_second_open_request
     my $again = $p1->( 'request', 'other intent', 'file', 'src/b.py' );
     $self->eq_or_die( $again->{exit}, 0, 'after the withdrawal a new request is recorded: ' . $again->{err} );
     $self->eq_or_die( request_state( '.plans/current/P1-solo.md', 2 ), 'pending', 'R2 pending' );
+    $self->eq_or_die( $self->verb_call( 'plan', 'amend', 'P-1', 'approve', '2' )->{exit}, 0, 'R2 approved' );
+    my $commit = $self->in_dir(
+        '.workspace/P1',
+        sub {
+            File::Path::make_path('src');
+            AAPP::Tests::write_text( 'src/b.py', "b = 1\n" );
+            $self->ok_cmd( 'git', 'add', 'src/b.py' );
+            return $self->verb_call( 'commit', 'feat: b', 'amendment', '2' );
+        }
+    );
+    $self->eq_or_die( $commit->{exit}, 0, 'R2 committed: ' . $commit->{err} );
+    my $next = $p1->( 'request', 'a further change', 'file', 'src/b.py' );
+    $self->eq_or_die( $next->{exit}, 0, 'a committed request holds its file no more: ' . $next->{out} . $next->{err} );
+    $self->eq_or_die( request_state( '.plans/current/P1-solo.md', 3 ), 'pending', 'R3 pending' );
     return 1;
 }
 

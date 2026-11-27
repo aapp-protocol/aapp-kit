@@ -345,7 +345,7 @@ sub request
         if ( defined $covered ) {
             return _refuse("`$o{file}` is under $requester\'s Out of Bounds '$covered->[1]'; the write guard refuses it even when granted.");
         }
-        my ($open) = grep { $_->{requester} eq $requester && $_->{path} eq $o{file} && $_->{state} =~ /^(?:pending|approved\b|committed)/ }
+        my ($open) = grep { $_->{requester} eq $requester && $_->{path} eq $o{file} && $_->{state} =~ /^(?:pending|approved\b)/ }
             AAPP::State::amend_requests( $c->{lf} );
         if ( defined $open ) {
             return _refuse( "R$open->{n} holds `$o{file}`; use it, or withdraw it first: aapp plan amend " . _scope_words($c) . " withdraw $open->{n} \"<why>\"." );
