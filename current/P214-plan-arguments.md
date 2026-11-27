@@ -289,6 +289,7 @@ Task 2.2, `review flag`:
 - R16 2026-11-26 · `lib/AAPP/Runner/Plan/Tdd.pm` · plan draft returns a result (P-153 §2.9): tdd's auto-draft renders it and takes its return number (by P-153, landed `3e560551`)
 - **DEV-1** 2026-11-27 · #273: a start on a plan already in development writes nothing to it and commits nothing: no protocol block check or fill. A missing or broken block is the plan reader's refusal (P-227). It binds the buffer and writes the scratch file only when missing. This removes P-152 DEV-1's fill of what is missing.
 - **DEV-2** 2026-11-27 · #260: plan rename's subject is always 'plan(rename): <id> file renamed', the new file name in the body; nothing is shortened, so every rename subject is the same.
+- **DEV-3** 2026-11-27 · Task 2.1: a bare 'aapp review' answers the short advisory 'aapp review <word>: draft, flag, fix, check; see aapp help review', exit 0, not the whole help; the same advisory kit-wide is P-220 Task 4.6.
 
 ---
 
