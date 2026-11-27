@@ -55,12 +55,12 @@ A target or keyword is taken by one of four counts: `one` (exactly one), `option
 
 ### `aapp status`
 ```text
-aapp status [short | plans | json]
+aapp status [ short | plans ]
 ```
-- *(no argument)*: the four-pillar briefing: Shipped (unreleased changelog), Issues (work queue, then the count of the rest), Plans (the plans queue, active plans, groups with their members) and Pickup (ideas), then the adoption tasks and the next action.
-- `short` (or `summary`): one line.
+- *(no argument)*: the four-pillar briefing: Shipped (unreleased changelog), Issues (work queue, then the count of the rest), Plans (the plans queue, active plans, groups with their members, the queued members first in the queue's order) and Pickup (ideas), then the adoption tasks and the next action. The Overview's Roadmap names the first three plans of the queue.
+- `short`: one line.
 - `plans`: the plan board and queue.
-- `json`: the briefing as one JSON document ([08. JSON Output](08-output-json.md)).
+- `json` (last): the briefing as one JSON document ([08. JSON Output](08-output-json.md)); not with `short` or `plans`.
 
 Settings: [Status & Output](03-configuration-matrix.md#status--output), [Issues & Fixes](03-configuration-matrix.md#issues--fixes) (`aapp.issueSyncWindow`).
 
@@ -308,15 +308,18 @@ Registers other repositories worked on together with this one: [17. Companion De
 
 ### `aapp test`
 ```text
-aapp test [modifier…] [verb [name] | suite…]
+aapp test [ <selector> [ <selector> ]... ] [ list ] [ strict ] [ bail ] [ jobs <n> ]
+aapp test verb [ <name> [ <name> ]... ] [ list ] [ strict ] [ bail ] [ jobs <n> ]
+aapp test file <name> [ <name> ]... [ list ] [ strict ] [ bail ] [ jobs <n> ]
 ```
-- Runs the **kit's own** Perl test suites (`t/core/*.t` and `t/verb/*.t`), never your project's tests. Modifiers: `list`, `strict`, `quiet`, `bail`, `jobs <n>`. `verb [name]` runs the verb suites; a suite name runs that suite ([CONTRIBUTING.md](../../CONTRIBUTING.md)).
+- Runs the **kit's own** Perl test suites (`t/core/*.t` and `t/verb/*.t`), never your project's tests ([CONTRIBUTING.md](../../CONTRIBUTING.md)). A selector names an area, a file, a list number or a text; `verb` runs the verb suites, `file` the named files only. The modifiers come after the names: `list`, `strict`, `bail`, `jobs <n>`, then the flags `json` and `quiet`.
+- Each file's lines print as it ends; the counts come last. With `json` the run's lines go to standard error and standard output holds one document: the counts, the failed tests (with their messages) and the skipped ones, also when tests fail ([08. JSON Output](08-output-json.md#a-commands-document)).
 
 ### `aapp help`
 ```text
-aapp help [<verb> [full]]
+aapp help [ <verb> [ full ] ]
 ```
-- The catalog of verbs; `<verb>` its arguments; `full` its refusals, effects and tests. `aapp <verb> help`, `-h` and `--help` work too.
+- The catalog of verbs, after the legend of the notation; `<verb>` its synopsis, each of its forms on a line of its own and its arguments, wrapped to the width (`aapp.statusOutputWidth`); `full` its refusals, effects and tests; an unknown verb is refused. With `json`: the verb, its synopsis, its forms and the text ([08. JSON Output](08-output-json.md#a-commands-document)). `aapp <verb> help`, `-h` and `--help` work too.
 
 ### `aapp ai`
 ```text
@@ -342,7 +345,7 @@ Settings: [Attribution & Notes](03-configuration-matrix.md#attribution--notes). 
 - Fetches the latest kit (`AAPP_UPSTREAM_URL`, default the public repository) and installs it; then run `aapp init` in each project.
 
 ### `aapp develop`
-- Makes this clone the installed kit, through links, so edits are live everywhere ([CONTRIBUTING.md](../../CONTRIBUTING.md)).
+- Makes this clone the installed kit, through links, so edits are live everywhere ([CONTRIBUTING.md](../../CONTRIBUTING.md)). Takes no argument; with `json` the document names the links it made ([08. JSON Output](08-output-json.md#a-commands-document)).
 
 ### `aapp uninstall`
 - Removes the installed kit (`~/.local/bin/aapp` and its files). Projects keep their `.plans`, `.agents` and `.githooks`.
@@ -352,12 +355,12 @@ Settings: [Attribution & Notes](03-configuration-matrix.md#attribution--notes). 
 
 ### `aapp release`
 ```text
-aapp release <version-or-bump> [check] [yes] [push] [json] [unverified] [no-archive] [no-changelog]
+aapp release <version-or-bump> [ check ] [ yes ] [ push ] [ unverified ] [ no-archive ] [ no-changelog ]
 ```
 - `<version-or-bump>`: an explicit version (`1.2.0`, `v1.0.1.alpha`) or `patch`, `minor`, `major`.
 - Phase A, pre-flight (read-only): clean worktrees (plan worktrees in flight excepted), the test gate (`aapp.testCommand`), the `pre-release` gate hook, whether tags can be signed (`tag.gpgSign`), the changelog, that each recorded commit is reachable (an ancestor of the release, or carried by a `Plan-ID:` trailer), and that the branches fast-forward.
 - Phase B: `on-release` handlers (the kit itself uses one, `scripts/kit-on-release.sh`, to stamp its version), the changelog rolled up under the version, completed plans moved from `.plans/done/` to `.plans/release/<tag>/plans/` with the archived issues, the release's own ledger plus `manifest.md` and `manifest.json`, a one-line summary left in the master ledger, the merge to the release branch and the tag. Any failure rolls everything back. Then `post-release` fires and the publication commands are printed (or run, with `push`).
-- `check`: Phase A only, nothing changed. `yes`: no confirmation prompt. `push`: pushes the release branch, tags and plans branch afterwards. `json`: the result as a document. `unverified`: records the release as unverified instead of refusing unreachable commits. `no-archive`: no bundling. `no-changelog`: no changelog check or rollup.
+- `check`: Phase A only, nothing changed. `yes`: no confirmation prompt. `push`: pushes the release branch, tags and plans branch afterwards. `json` (last): the release document, with its `outcome` and whether it was `pushed` ([08. JSON Output](08-output-json.md#a-commands-document)). `unverified`: records the release as unverified instead of refusing unreachable commits. `no-archive`: no bundling. `no-changelog`: no changelog check or rollup.
 
 Settings: [Release & Templates](03-configuration-matrix.md#release--templates). Skill: `/aapp-release`.
 

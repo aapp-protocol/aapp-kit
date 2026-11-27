@@ -15,7 +15,7 @@ AAPP supports both conversational AI agent workflows and pure-human standalone t
 
 | Command | CLI? | Role & Purpose |
 | :--- | :---: | :--- |
-| `aapp status [short \| plans]` | **✅ Yes** | 4-pillar context recovery briefing (`short` for 1-line remote pulse; `plans` for the plan board and queue); unblocks a plan once its blocker's fix commit is in the plan's parent branch |
+| `aapp status [ short \| plans ]` | **✅ Yes** | 4-pillar context recovery briefing (`short` for 1-line remote pulse; `plans` for the plan board and queue); unblocks a plan once its blocker's fix commit is in the plan's parent branch |
 | `aapp status json` \| `aapp issue list [<n> \| all] json` | **✅ Yes** | The briefing, or the issue list, as one JSON document for scripts (P-94); fields in `docs/reference/08-output-json.md` |
 | `aapp draft [slug]` | **✅ Yes** | Scaffold blueprint from template, stamp ID & date, write refine checklist to `.plans/pickup/scratch/` |
 | `aapp draft <slug> issue <num>` | **✅ Yes** | Promote issue `#<num>`: Target Issue, Planned row and link in the draft commit |
@@ -54,15 +54,15 @@ AAPP supports both conversational AI agent workflows and pure-human standalone t
 | `aapp commit "<msg>"` | **✅ Yes** | Commit staged code in the code worktree and record SHA into active plan (**not for plan edits**: use `aapp plan commit`) |
 | `aapp done <id> [squash\|ff\|hook]` | **✅ Yes** | Archive an implemented plan, repair its issue links, and land a worktree plan in its Base's parent: by `aapp.integrate`, or the strategy named; under `manual` it asks in a terminal and errors without one (name a strategy, or `no-integrate`); on an archived plan it retries the landing |
 | `aapp done <id> … [target <b>] [no-cleanup] [force-cleanup] [override-hotfix-cap]` / `no-integrate` | **✅ Yes** | `target <b>`: land a plan in no group elsewhere when its parent is gone (must contain `<b>`); `no-integrate`: archive only |
-| `aapp release <version-or-bump> [unverified] [yes] [check] [push] [json] [no-archive] [no-changelog]` | **✅ Yes** | Milestone release bundling, tag ledgers, changelog rollup & hook-based versioning |
+| `aapp release <version-or-bump> [ check ] [ yes ] [ push ] [ unverified ] [ no-archive ] [ no-changelog ]` | **✅ Yes** | Milestone release bundling, tag ledgers, changelog rollup & hook-based versioning; `json` last for the release document |
 | `aapp issue hotfix "<text>" [file <path>]… [branch <name>] [plan]` | **✅ Yes** | Log a blocking bug, queue it, block the plan (one commit; >`aapp.maxEmergencyHotfixes` blocks for good); its fix lands on the plan's parent branch when every file is one of the plan's Target Files, otherwise where the team's `aapp-issue-branch` plugin says (or the development branch), or on `<name>` |
 | `aapp issue fix next-blocker \| <num> [file <path> ["<why>"]]… [force] \| <num> abort` | **✅ Yes** | Temporary mini plan for one fix; files outside Location require a reason; held to at most 3 files (`aapp.fixMaxFiles`) and 25 lines (`aapp.fixMaxLines`); collision notice on active plan overlap (`aapp.fixCollision`); made in `.workspace/fix-<num>`; `close` lands it as one commit (P-82) |
 | `aapp issue fix <num> group <id>` | **✅ Yes** | A group-caused bug: the issue is retargeted to the group's landing branch (its feature branch, or its parent), the fix opens in `.workspace/fix-<num>` cut from it; `close` lands it there |
 | `aapp active [id]` | **✅ Yes** | Inspect, swap, or clear active plan execution buffer |
-| `aapp test [<selector>…]` | **✅ Yes** | Run kit suites by area (`core`/`verb`), `<file>`, index `<n>`, or `<text>` substring (`list` shows indices) |
-| `aapp test verb [<name>…]` | **✅ Yes** | Run contract-derived verb suites (`t/verb/<name>.t` or `t/verb/<name>/*.t`) plus `core` |
-| `aapp test file <name>…` | **✅ Yes** | Run the named test files only (a core file when named), never the whole core: a quick run of one test file |
-| `aapp test jobs <n>` | **✅ Yes** | Run up to `<n>` suites at once (`aapp.testMode` `parallel`/`linear`, `aapp.testWorkers`; default: CPU count rounded down to a multiple of 4) |
+| `aapp test [ <selector> [ <selector> ]... ] [ list ] [ strict ] [ bail ] [ jobs <n> ]` | **✅ Yes** | Run kit suites by area (`core`/`verb`), `<file>`, index `<n>`, or `<text>` substring (`list` shows indices); the modifiers come after the names; `json` gives the counts and failed tests |
+| `aapp test verb [ <name> [ <name> ]... ]` | **✅ Yes** | Run contract-derived verb suites (`t/verb/<name>.t` or `t/verb/<name>/*.t`) plus `core` |
+| `aapp test file <name> [ <name> ]...` | **✅ Yes** | Run the named test files only (a core file when named), never the whole core: a quick run of one test file |
+| `aapp test … jobs <n>` | **✅ Yes** | Run up to `<n>` suites at once (`aapp.testMode` `parallel`/`linear`, `aapp.testWorkers`; default: CPU count rounded down to a multiple of 4) |
 | `aapp note [cmd]` | **✅ Yes** | Inspect, stage, push, or pull general and AI Git notes |
 | `aapp issue queue <num> [urgent \| low \| remove]` | **✅ Yes** | A person clears an issue for work in a level of `## 📋 Queued` (Normal by default; another level moves it), or takes it off; `aapp issue fix` opens only queued issues and plan blockers (P-89) |
 | `aapp issue abort <num> [reason "<text>"] [keep-branch] [force] [force-cleanup] [confirm]` | **✅ Yes** | Withdraw an issue (wrong, invalid, unwanted): archived as `aborted`; its plan (through `plan abort`) or open mini plan goes with it; plans it blocked resume |
@@ -106,8 +106,8 @@ Plans are `P-[num]`, issues are `#[num]`. `aapp freeze P-9`, `aapp freeze 9`, an
 | `aapp develop` | Link local development clone globally via symlinks |
 | `aapp uninstall` | Remove global AAPP binaries and shared directories |
 | `aapp version` | Show installed AAPP version (`-v`, `--version`) |
-| `aapp help` | Show grouped command catalog (`-h`, `--help`) |
-| `aapp help <verb>` | Print that verb's synopsis and arguments, from its installed contract; `aapp <verb> help` is the same |
+| `aapp help` | Show the notation legend and the grouped command catalog (`-h`, `--help`) |
+| `aapp help <verb>` | Print that verb's synopsis, each of its forms on a line of its own, and its arguments, wrapped, from its installed contract; `aapp <verb> help` is the same |
 | `aapp help <verb> full` | Print the verb's whole contract (arguments, refusals, effects, tests) |
 
 `aapp init` is idempotent — re-run it after any template change to propagate engines into `.githooks/` and `.agents/`. It never overwrites your own content and updates `.plans/adoption.md` verification ticks.

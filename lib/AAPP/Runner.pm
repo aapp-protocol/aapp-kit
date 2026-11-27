@@ -265,7 +265,8 @@ sub finish
 # Usage     : my $rc = AAPP::Runner::render('plan freeze', $result)
 # Purpose   : Renders a command's result: as text, the message and the notices through
 #             AAPP::Logger::print_msg (info lines left out under quiet); under json, one document on stdout,
-#             the error document on failure with the message also on stderr.
+#             the error document on failure (the result's own fields after error) with the message also on
+#             stderr.
 # Returns   : The result's return number.
 sub render
 {
@@ -280,7 +281,7 @@ sub render
         if ( $rc == RETURN_OK ) {
             print STDOUT AAPP::JSON::result_document( $command, $result );
         } else {
-            print STDOUT AAPP::JSON::error_document( $command, $message );
+            print STDOUT AAPP::JSON::error_document( $command, $message, $result->{data} );
             AAPP::Logger::print_msg( 'ERROR', $message );
         }
         return $rc;
@@ -299,7 +300,7 @@ sub render
 # Purpose   : The one dispatch step of every CLI layer: reads one parameter, loads <namespace>::<Name>
 #             ('freeze-start' -> FreezeStart) and runs it with the rest. A noun given no word prints its
 #             help; an unknown word is refused, naming the words; a module that fails to load is a crash.
-# Returns   : What the module returns (a result, or a bare number); RETURN_OK after the help; a refusal
+# Returns   : What the module returns (a result, or a bare number); help's result for a bare noun; a refusal
 #             result for an unknown word.
 sub delegate
 {

@@ -701,13 +701,14 @@ sub remarks
     return @items;
 }
 
-# Usage     : my $doc = error_document('status', $message)
+# Usage     : my $doc = error_document('status', $message [, $data])
 # Purpose   : The error document of a failed JSON run; error.code from the message: usage,
-#             confirm-needed, sync-failed, invalid-setting (with aapp_config), or failed.
+#             confirm-needed, sync-failed, invalid-setting (with aapp_config), or failed. The fields of a
+#             failed result that has its own ($data, in its key order) follow error.
 # Returns   : The pretty-printed document.
 sub error_document
 {
-    my ( $command, $message ) = @_;
+    my ( $command, $message, $data ) = @_;
     if ( !defined $message || $message eq '' ) {
         $message = 'The command failed.';
     }
@@ -734,7 +735,8 @@ sub error_document
     my $empty    = json_obj( warning => '[]', info => '[]' );
     my @envelope = envelope_or_bare( $command, $empty );
     my $error    = json_obj( code => json_str($code), message => json_str($text), aapp_config => json_strn($key) );
-    return pretty( json_obj( @envelope, error => $error ) );
+    my @fields = map { ( $_ => encode( $data->{$_} ) ) } key_order( $data // {} );
+    return pretty( json_obj( @envelope, error => $error, @fields ) );
 }
 
 # Usage     : my $doc = result_document('plan freeze', { rc, message, data, notices })

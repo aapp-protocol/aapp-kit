@@ -19,6 +19,7 @@ use AAPP::Plan           ();
 use AAPP::Runner         ();
 use AAPP::Runner::Init   ();
 use AAPP::State          ();
+use AAPP::Util           ();
 use AAPP::Git            ();
 use AAPP::Git::Refs      ();
 use AAPP::Git::History   ();
@@ -27,13 +28,24 @@ use AAPP::Git::Tree      ();
 use AAPP::Git::Remote    ();
 
 # The bare tokens of 'aapp release'.
-our @OPTIONS = qw(unverified yes check push json no-archive no-changelog);
+our @OPTIONS = qw(unverified yes check push no-archive no-changelog);
 
 # A release version: two or three numbers, an optional 'v', an optional suffix of at most 30 characters.
 our $VERSION_RE = qr/^v?[0-9]+\.[0-9]+(?:\.[0-9]+)?(?:[.-][a-zA-Z0-9_.-]{1,30})?$/;
 
 # The bump tokens.
 our @BUMPS = qw(patch minor major);
+
+# The refusal a release step kept for the run's result.
+our $REFUSAL = '';
+
+# 'release <version-or-bump> [ check ] [ yes ] [ push ] [ unverified ] [ no-archive ] [ no-changelog ]'
+our %SPEC = (
+    verb    => 'release',
+    targets => [ { name => 'version-or-bump', count => 'one', check => \&version_or_bump } ],
+    tokens  => \@OPTIONS,
+    texts   => 0,
+);
 
 # The release document's schema version and the version asked for when there is no release yet.
 our $SCHEMA_VERSION  = '1.0.0';
@@ -46,48 +58,38 @@ our $RULE = '═' x 76;
 our $SHIPPED_HEADING    = '## 🏷️ Shipped Releases';
 our $UNRELEASED_HEADING = '## ⚡ Current Unreleased Cycle';
 
-# Usage     : AAPP::Runner::Release->run(<version-or-bump> [unverified] [yes] [check] [push] [json] [no-archive] [no-changelog])
+# Usage     : AAPP::Runner::Release->run(<version-or-bump> [check] [yes] [push] [unverified] [no-archive] [no-changelog])
 # Purpose   : 'aapp release': Phase A checks the trees, the test command, the pre-release gate, the
 #             changelog, the reachability of the done plans' commits and branch parity, then prints the
-#             simulation (or its JSON); Phase B, after confirmation, runs the on-release hook, rolls up
-#             the changelog, bundles the done plans and issue archive into .plans/release/<tag>/, rolls
-#             the master ledger, merges into the release branch and tags; a failure there rolls all back.
-# Returns   : RETURN_OK; RETURN_FAIL when refused or a step fails.
+#             simulation; Phase B, after confirmation, runs the on-release hook, rolls up the changelog,
+#             bundles the done plans and issue archive into .plans/release/<tag>/, rolls the master
+#             ledger, merges into the release branch and tags; a failure there rolls all back.
+# Returns   : The result: the release document (tag, version, bump, ...) with its outcome (simulated,
+#             not-confirmed, released) and whether it was pushed; a refusal when refused or a step fails.
 sub run
 {
     my ( $class, @args ) = @_;
-    my ( %opt, $version_arg );
-    # The dispatcher takes 'json' as the global output flag.
-    $opt{json} = 1 if $AAPP::Runner::global_json;
-    foreach my $arg (@args) {
-        if ( $arg eq '-h' || $arg eq '--help' ) {
-            help();
-            return RETURN_OK;
-        }
-        if ( grep { $_ eq $arg } @OPTIONS ) {
-            $opt{$arg} = 1;
-        } elsif ( !defined $version_arg ) {
-            $version_arg = $arg;
-        } else {
-            return _refuse("Unexpected argument: $arg");
-        }
+    my ( $a_rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
+    if ( $a_rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
     }
-    my $r = _context( \%opt, $version_arg ) // return RETURN_FAIL;
-    phase_a($r) or return RETURN_FAIL;
+    my %opt = map { ( $_ => 1 ) } keys %{ $parsed->{tokens} };
+    $opt{json} = $AAPP::Runner::global_json ? 1 : 0;
+    $REFUSAL = '';
+    my $r = _context( \%opt, $parsed->{targets}[0] ) // return AAPP::Runner::refusal($REFUSAL);
+    phase_a($r) or return AAPP::Runner::refusal($REFUSAL);
     if ( $opt{check} ) {
         _say( $r, '✅ [Check Contract] Pre-flight simulation completed successfully. Zero mutations applied.' );
-        return RETURN_OK;
+        return _result( $r, 'simulated', 1 );
     }
     if ( !$opt{yes} ) {
         if ( !-t STDIN ) {
-            print "ℹ️  Non-interactive session: pass 'yes' bare token to proceed with mutations.\n";
-            return RETURN_OK;
+            return _result( $r, 'not-confirmed', 1, "ℹ️  Non-interactive session: pass 'yes' bare token to proceed with mutations." );
         }
         print "Proceed with release $r->{tag}? [y/N]: ";
         my $reply = <STDIN> // '';
         if ( $reply !~ /^\s*y(?:es)?\s*$/i ) {
-            print "Release cancelled by user.\n";
-            return RETURN_OK;
+            return _result( $r, 'not-confirmed', 1, 'Release cancelled by user.' );
         }
     }
     my $snap = _snapshot($r);
@@ -95,12 +97,34 @@ sub run
     if ( !$ok ) {
         print STDERR "❌ [Release Error] $@" if $@;
         rollback( $r, $snap );
-        return RETURN_FAIL;
+        return AAPP::Runner::refusal("Release $r->{tag} aborted; the repository is restored.");
     }
     publish($r);
     my $post = _payload( $r, 'post-release', commitSha => $r->{head} );
     AAPP::HookDispatcher::dispatch_hook( 'post-release', $post, $r->{root} );
-    return RETURN_OK;
+    return _result( $r, 'released', 0 );
+}
+
+# Usage     : my $ok = version_or_bump('1.2.0')
+# Purpose   : The target check of <version-or-bump>: a bump token (patch, minor, major) or a version
+#             ($VERSION_RE); silent.
+# Returns   : 1 or 0.
+sub version_or_bump
+{
+    my ($given) = @_;
+    return ( grep { $_ eq $given } @BUMPS ) || $given =~ $VERSION_RE ? 1 : 0;
+}
+
+# Usage     : return _result($r, 'simulated', $in_flight [, $message])
+# Purpose   : The result of a release run: the release document, its outcome and whether it was pushed.
+# Returns   : { rc => RETURN_OK, message, data, notices }.
+sub _result
+{
+    my ( $r, $outcome, $in_flight, $message ) = @_;
+    my $data = document( $r, $in_flight );
+    AAPP::JSON::set_key( $data, 'outcome', $outcome );
+    AAPP::JSON::set_key( $data, 'pushed', $outcome eq 'released' && $r->{opt}{push} ? $AAPP::JSON::true : $AAPP::JSON::false );
+    return { rc => RETURN_OK, message => $message // '', data => $data, notices => [] };
 }
 
 # Usage     : my $r = _context(\%opt, $version_arg)
@@ -125,7 +149,7 @@ sub _context
         $prev_tag = "$prefix$prev";
     }
     my ( $raw, $bump );
-    if ( !defined $version_arg || grep { $_ eq $version_arg } @BUMPS ) {
+    if ( grep { $_ eq $version_arg } @BUMPS ) {
         if ( $prev eq '' ) {
             if ( !-t STDIN ) {
                 _refuse("No previous release tag found. Specify an explicit version or set 'git config aapp.initialVersion <ver>'.");
@@ -135,20 +159,12 @@ sub _context
             my $given = <STDIN> // '';
             $given =~ s/^\s+|\s+$//g;
             $raw  = ( $given eq '' ? $INITIAL_VERSION : $given ) =~ s/^v//r;
-            $bump = $version_arg // 'release';
-        } elsif ( !defined $version_arg ) {
-            _refuse('Missing version or bump token. Specify <version-or-bump> (e.g. patch, minor, major, 1.0.0).');
-            return;
+            $bump = $version_arg;
         } else {
             $raw = bump( $version_arg, $prev ) // return;
             $bump = $version_arg;
         }
     } else {
-        if ( $version_arg !~ $VERSION_RE ) {
-            print STDERR "❌ [Release] Invalid version format: '$version_arg'.\n",
-                "   Supported: 3-segment (1.0.0), 2-segment (1.0), with optional suffix up to 30 chars (1.0.0-rc.1).\n";
-            return;
-        }
         $raw  = $version_arg =~ s/^v//r;
         $bump = 'explicit';
     }
@@ -276,9 +292,7 @@ sub phase_a
     my $archive = "$r->{plans}/done/000-issues-archive.md";
     $r->{issues} = [ AAPP::State::ledger_ids( 'archive', $archive ) ] if !$opt->{'no-archive'} && -f $archive;
     $r->{inflight} = [ grep { !/^(?:000-|fix-)/ } map { File::Basename::basename($_) } sort glob("$r->{plans}/current/*.md") ];
-    if ( $opt->{json} ) {
-        print AAPP::JSON::pretty( document( $r, 1 ) );
-    } else {
+    if ( !$opt->{json} ) {
         simulation($r);
     }
     return 1;
@@ -318,32 +332,40 @@ sub simulation
     return 1;
 }
 
-# Usage     : my $json = document($r [, $with_inflight])
+# Usage     : my $data = document($r [, $with_inflight])
 # Purpose   : The release document: tag, versions, bump, date, branches, head, signing, metrics, plans
 #             and issues; the simulation's also counts the plans in flight.
-# Returns   : The JSON text (compact).
+# Returns   : An ordered hash.
 sub document
 {
     my ( $r, $with_inflight ) = @_;
-    my $j = \&AAPP::JSON::json_str;
-    my @metrics = ( plansCount => AAPP::JSON::json_num( scalar @{ $r->{plans_out} } ), issuesCount => AAPP::JSON::json_num( scalar @{ $r->{issues} } ) );
-    push @metrics, inFlightPlansCount => AAPP::JSON::json_num( scalar @{ $r->{inflight} } ) if $with_inflight;
-    return AAPP::JSON::json_obj(
-        schemaVersion   => $j->($SCHEMA_VERSION),
-        tag             => $j->( $r->{tag} ),
-        version         => $j->( $r->{raw} ),
-        rawVersion      => $j->( $r->{raw} ),
-        previousVersion => $j->( $r->{prev} ),
-        bump            => $j->( $r->{bump} ),
-        releaseDate     => $j->( $r->{date} ),
-        devBranch       => $j->( $r->{dev} ne '' ? $r->{dev} : $r->{current} ),
-        releaseBranch   => $j->( $r->{release} ),
-        commitSha       => $j->( $r->{head} ),
-        signedTag       => AAPP::JSON::json_bool( $r->{signed} ),
-        unverified      => AAPP::JSON::json_bool( $r->{opt}{unverified} ),
-        metrics         => AAPP::JSON::json_obj(@metrics),
-        plans           => AAPP::JSON::json_list( map { AAPP::JSON::json_obj( id => $j->( $_->{id} ), slug => $j->( $_->{slug} ), file => $j->( $_->{name} ), commit => $j->( $_->{sha} ) ) } @{ $r->{plans_out} } ),
-        issues          => AAPP::JSON::json_list( map { AAPP::JSON::json_obj( id => $j->("#$_") ) } @{ $r->{issues} } ),
+    my $obj = sub {
+        my (@pairs) = @_;
+        my %hash;
+        while (@pairs) {
+            my $key = shift(@pairs);
+            AAPP::JSON::set_key( \%hash, $key, shift(@pairs) );
+        }
+        return \%hash;
+    };
+    my $metrics = $obj->( plansCount => 0 + @{ $r->{plans_out} }, issuesCount => 0 + @{ $r->{issues} } );
+    AAPP::JSON::set_key( $metrics, 'inFlightPlansCount', 0 + @{ $r->{inflight} } ) if $with_inflight;
+    return $obj->(
+        schemaVersion   => $SCHEMA_VERSION,
+        tag             => "$r->{tag}",
+        version         => "$r->{raw}",
+        rawVersion      => "$r->{raw}",
+        previousVersion => "$r->{prev}",
+        bump            => "$r->{bump}",
+        releaseDate     => "$r->{date}",
+        devBranch       => $r->{dev} ne '' ? "$r->{dev}" : "$r->{current}",
+        releaseBranch   => "$r->{release}",
+        commitSha       => "$r->{head}",
+        signedTag       => $r->{signed}             ? $AAPP::JSON::true : $AAPP::JSON::false,
+        unverified      => $r->{opt}{unverified}    ? $AAPP::JSON::true : $AAPP::JSON::false,
+        metrics         => $metrics,
+        plans           => [ map { $obj->( id => "$_->{id}", slug => "$_->{slug}", file => "$_->{name}", commit => "$_->{sha}" ) } @{ $r->{plans_out} } ],
+        issues          => [ map { $obj->( id => "#$_" ) } @{ $r->{issues} } ],
     );
 }
 
@@ -444,7 +466,7 @@ sub bundle
         "## 📊 Milestone Metrics\n* **Bundled Plans:** " . scalar(@plans) . "\n* **Resolved Issues:** " . scalar( @{ $r->{issues} } ) . "\n\n",
         "## 🗺️ Bundled Architecture Plans\n", ( map {"* `$_->{id}`: [`$_->{name}`](plans/$_->{name})\n"} @plans ),
         "\n## 🐛 Resolved Issues\n", ( map {"* #$_\n"} @{ $r->{issues} } ) );
-    _write( "$dir/manifest.json", AAPP::JSON::pretty( document($r) ) );
+    _write( "$dir/manifest.json", AAPP::JSON::pretty( AAPP::JSON::encode( document($r) ) ) );
     push @paths, map {"$rel/$_"} qw(000-archive-ledger.md manifest.md manifest.json);
     return @paths;
 }
@@ -598,31 +620,13 @@ sub _say
 }
 
 # Usage     : return _refuse($message)
-# Purpose   : Prints a release error on stderr.
+# Purpose   : Keeps a release refusal for the run's result (the renderer prints it).
 # Returns   : RETURN_FAIL
 sub _refuse
 {
     my ($message) = @_;
-    print STDERR "❌ [Release] $message\n";
+    $REFUSAL = "[Release] $message";
     return RETURN_FAIL;
-}
-
-# Usage     : help()
-# Purpose   : Prints the usage of 'aapp release'.
-# Returns   : 1
-sub help
-{
-    print "Usage: aapp release <version-or-bump> [unverified] [yes] [check] [push] [json] [no-archive] [no-changelog]\n\n",
-        "Execute milestone release bundling, changelog rollup, and hook-based versioning.\n\n", "Arguments:\n",
-        "  <version-or-bump>  Explicit version (e.g. 1.2.0, v1.0.1.alpha) or bump token (patch, minor, major)\n",
-        "  unverified         Bypass commit reachability gate and record unverified status\n",
-        "  yes                Bypass interactive confirmation prompt\n",
-        "  check              Execute Phase A pre-flight simulation only without mutating\n",
-        "  push               Push release branch, tags, and plans branch to remote after release\n",
-        "  json               Output machine-readable JSON release manifest/simulation\n",
-        "  no-archive         Skip bundling completed plans and archived issues into release folder\n",
-        "  no-changelog       Skip root CHANGELOG.md existence check and rollup\n";
-    return 1;
 }
 
 1;

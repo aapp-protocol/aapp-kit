@@ -8,6 +8,7 @@ use 5.026;
 use Cwd ();
 use Digest::SHA ();
 use File::Path ();
+use AAPP::JSON  ();
 use AAPP::Tests ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/release.md. Run alone: prove -l t/core/release.t
@@ -47,12 +48,13 @@ sub release
 }
 
 # Usage     : my $value = json_field($self, $field, @args)
-# Purpose   : The first value of a field in 'release <args> json check'.
+# Purpose   : A top-level field of the document 'release <args> check json' prints.
 # Returns   : The value, or ''.
 sub json_field
 {
     my ( $self, $field, @args ) = @_;
-    return release( $self, @args, 'json', 'check' )->{out} =~ /"\Q$field\E": "([^"]+)"/ ? $1 : '';
+    my ( undef, $doc ) = AAPP::JSON::decode( release( $self, @args, 'check', 'json' )->{out} );
+    return ref($doc) eq 'HASH' ? $doc->{$field} // '' : '';
 }
 
 # Usage     : my $tag = tag_of($self, $name)
@@ -141,12 +143,36 @@ sub test_reachability_and_bundling
 sub test_json_contract
 {
     my ($self) = @_;
-    my $out = release( $self, '1.0.0', 'json', 'check' )->{out};
-    $self->eq_or_die( ( split( /\n/, $out ) )[0] // '', '{', 'a JSON document' );
-    my %want = ( schemaVersion => '1.0.0', tag => 'v1.0.0', version => '1.0.0' );
+    my $r = release( $self, '1.0.0', 'check', 'json' );
+    my ( $rc, $doc ) = AAPP::JSON::decode( $r->{out} );
+    $self->true_or_die( $rc == 1 && ref($doc) eq 'HASH', 'one JSON object', $r->{out} );
+    $self->eq_or_die( $doc->{command} // '', 'release', 'the envelope' );
+    my %want = ( schemaVersion => '1.0.0', tag => 'v1.0.0', version => '1.0.0', outcome => 'simulated' );
     foreach my $field ( sort keys %want ) {
-        $self->eq_or_die( $out =~ /"\Q$field\E": "([^"]+)"/ ? $1 : '', $want{$field}, $field );
+        $self->eq_or_die( $doc->{$field} // '', $want{$field}, "$field at the top level" );
     }
+    my $late = release( $self, '1.0.0', 'json', 'check' );
+    $self->eq_or_die( $late->{exit}, 1, "'json' not last is refused" );
+    $self->match_or_die( $late->{all}, qr/'json'.*see 'aapp help release'/, 'as an unknown argument' );
+    return 1;
+}
+
+sub test_version_or_bump_forms
+{
+    my ($self) = @_;
+    require AAPP::Runner::Release;
+    my @errors;
+    my ( $out, $err ) = ( '', '' );
+    {
+        local *STDOUT;
+        local *STDERR;
+        open( STDOUT, '>', \$out ) or die "cannot catch STDOUT: $!\n";
+        open( STDERR, '>', \$err ) or die "cannot catch STDERR: $!\n";
+        push @errors, map {"$_ refused"} grep { !AAPP::Runner::Release::version_or_bump($_) } qw(1.0 1.0.0 v1.0.0-rc.1 patch minor major);
+        push @errors, map {"$_ passed"} grep { AAPP::Runner::Release::version_or_bump($_) } ( '1', 'v1', 'invalid', 'Patch', '', '1.0.0-abcdefghijklmnopqrstuvwxyz0123456789' );
+    }
+    $self->eq_or_die( join( ', ', @errors ), '', 'the forms' );
+    $self->eq_or_die( $out . $err, '', 'silent' );
     return 1;
 }
 

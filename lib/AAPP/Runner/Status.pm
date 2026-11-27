@@ -18,36 +18,41 @@ use AAPP::State ();
 use AAPP::Adoption ();
 use AAPP::JSON ();
 use AAPP::Runner ();
+use AAPP::Util ();
 
 our $COMMAND = 'status';
 
-# Usage     : AAPP::Runner::Status->run(@args)
-# Purpose   : Context Recovery briefing across all 4 pillars (Shipped, Issues, Plans, Pickup).
-#             Supports 'short' (1-line overview), 'json' (JSON document), and 'plans' (plan board alone).
-# Returns   : RETURN_OK (exit 0) on success, RETURN_FAIL (exit 1) on error.
+# 'status [ short | plans ]'
+our %SPEC = (
+    verb   => 'status',
+    tokens => [qw(short plans)],
+    texts  => 0,
+);
+
+# Usage     : AAPP::Runner::Status->run([ 'short' | 'plans' ])
+# Purpose   : Context Recovery briefing across all 4 pillars (Shipped, Issues, Plans, Pickup):
+#             'short' the one-line overview, 'plans' the plan board alone; under json the document of
+#             docs/reference/08-output-json.md.
+# Returns   : The result: the briefing's document as data (the text printed when not json); a refusal
+#             for a usage error or an invalid setting.
 sub run
 {
     my ( $class, @args ) = @_;
-
-    my $is_short = 0;
-    my $is_json  = $AAPP::Runner::global_json // 0;
-    my $is_plans = 0;
-
-    foreach my $arg (@args) {
-        if    ( $arg eq 'short' || $arg eq 'summary' ) { $is_short = 1; }
-        elsif ( $arg eq 'json' )                       { $is_json  = 1; }
-        elsif ( $arg eq 'plans' )                      { $is_plans = 1; }
+    my ( $a_rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
+    if ( $a_rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
     }
-
-    my $modes = ( $is_short ? 1 : 0 ) + ( $is_json ? 1 : 0 ) + ( $is_plans ? 1 : 0 );
-    if ( $modes > 1 ) {
-        return _refuse( $is_json, "Usage: aapp status [short | json | plans]; the overview is the JSON's `overview`." );
+    my $is_json  = $AAPP::Runner::global_json ? 1 : 0;
+    my $is_short = $parsed->{tokens}{short} ? 1 : 0;
+    my $is_plans = $parsed->{tokens}{plans} ? 1 : 0;
+    if ( $is_short + $is_plans + $is_json > 1 ) {
+        return AAPP::Runner::refusal("Usage: aapp status [ short | plans ]: one of them, and neither with json (the overview is the JSON's `overview`); see 'aapp help status'");
     }
 
     my $paths = AAPP::Paths::resolve();
     my $root  = $paths->{root};
     if ( !defined $root || !-d $root ) {
-        return _refuse( $is_json, "Error: Not inside a git repository." );
+        return AAPP::Runner::refusal("Error: Not inside a git repository.");
     }
 
     # Configuration limits
@@ -56,31 +61,31 @@ sub run
         if ($is_json) {
             my $v = AAPP::Config::get('aapp.statusItemsMax');
             if ( defined $v && $v ne '' && ( $v =~ /\D/ || $v < 1 ) ) {
-                return _refuse( 1, "aapp.statusItemsMax is '$v'; it must be a whole number of at least 1." );
+                return AAPP::Runner::refusal("aapp.statusItemsMax is '$v'; it must be a whole number of at least 1.");
             }
             $items_max = defined $v && $v ne '' ? int($v) : 5;
 
             my $local_path = AAPP::Config::get('aapp.jsonLocalPath');
             if ( defined $local_path && $local_path ne '' && $local_path ne 'true' && $local_path ne 'false' ) {
-                return _refuse( 1, "aapp.jsonLocalPath is '$local_path'; it must be true or false." );
+                return AAPP::Runner::refusal("aapp.jsonLocalPath is '$local_path'; it must be true or false.");
             }
         } else {
             my ( $w_rc, $w_val ) = AAPP::Output::out_width();
             if ( $w_rc != RETURN_OK ) {
                 my $v = AAPP::Config::get('aapp.statusOutputWidth') // '';
-                return _refuse( 0, "aapp.statusOutputWidth is '$v'; it must be a whole number of at least 40." );
+                return AAPP::Runner::refusal("aapp.statusOutputWidth is '$v'; it must be a whole number of at least 40.");
             }
             $width = $w_val;
 
             my $iv = AAPP::Config::get('aapp.statusItemsMax');
             if ( defined $iv && $iv ne '' && ( $iv =~ /\D/ || $iv < 1 ) ) {
-                return _refuse( 0, "aapp.statusItemsMax is '$iv'; it must be a whole number of at least 1." );
+                return AAPP::Runner::refusal("aapp.statusItemsMax is '$iv'; it must be a whole number of at least 1.");
             }
             $items_max = defined $iv && $iv ne '' ? int($iv) : 5;
 
             my $tv = AAPP::Config::get('aapp.statusTextMax');
             if ( defined $tv && $tv ne '' && ( $tv =~ /\D/ || $tv < 1 ) ) {
-                return _refuse( 0, "aapp.statusTextMax is '$tv'; it must be a whole number of at least 1." );
+                return AAPP::Runner::refusal("aapp.statusTextMax is '$tv'; it must be a whole number of at least 1.");
             }
             $text_max = defined $tv && $tv ne '' ? int($tv) : 220;
         }
@@ -162,7 +167,7 @@ sub run
 
     # Overview counts
     my $next_issue_ids = [ map { $_->{id} } @{ $issues->{queue} }[ 0 .. ( @{ $issues->{queue} } > 3 ? 2 : $#{ $issues->{queue} } ) ] ];
-    my $roadmap_plan_ids = [ map { $_->{id} } grep { defined $_->{id} && $_->{id} ne '' } @{ $plans->{items} }[ 0 .. ( @{ $plans->{items} } > 3 ? 2 : $#{ $plans->{items} } ) ] ];
+    my $roadmap_plan_ids = [ @{ $plans->{queue} }[ 0 .. ( @{ $plans->{queue} } > 3 ? 2 : $#{ $plans->{queue} } ) ] ];
 
     my $overview = {
         issues        => ( scalar( AAPP::State::ledger_rows() ) // 0 ),
@@ -199,43 +204,19 @@ sub run
         next_action         => $next_action->{kind},
     };
 
-    # 1. Output mode: short
-    if ($is_short) {
-        print _render_overview_line($overview), "\n";
-        AAPP::Logger::log_event( $COMMAND, $event_name, $telemetry_data );
-        return RETURN_OK;
-    }
-
-    # 2. Output mode: plans board alone
-    if ($is_plans) {
-        _render_plans_board( $ctx, $plans, \@notices );
-        AAPP::Logger::log_event( $COMMAND, $event_name, $telemetry_data );
-        return RETURN_OK;
-    }
-
-    # 3. Output mode: json
+    my $data = _briefing_data( $overview, $templates, $pause, $shipped, $issues, $plans, $pickup, $adoption, $offline, $next_action );
+    my @notice_items;
     if ($is_json) {
-        _render_json( $ctx, $overview, $templates, $pause, $shipped, $issues, $plans, $pickup, $adoption, $offline, $next_action, \@notices );
-        AAPP::Logger::log_event( $COMMAND, $event_name, $telemetry_data );
-        return RETURN_OK;
+        @notice_items = map { [ $_->{level}, $_->{section}, $_->{text} ] } @notices;
+    } elsif ($is_short) {
+        print _render_overview_line($overview), "\n";
+    } elsif ($is_plans) {
+        _render_plans_board( $ctx, $plans, \@notices );
+    } else {
+        _render_terminal( $ctx, $overview, $templates, $pause, $shipped, $issues, $plans, $pickup, $adoption, $offline, $next_action, \@notices );
     }
-
-    # 4. Output mode: full terminal briefing
-    _render_terminal( $ctx, $overview, $templates, $pause, $shipped, $issues, $plans, $pickup, $adoption, $offline, $next_action, \@notices );
     AAPP::Logger::log_event( $COMMAND, $event_name, $telemetry_data );
-    return RETURN_OK;
-}
-
-sub _refuse
-{
-    my ( $json, $message ) = @_;
-    print STDERR "$message\n";
-    if ($json) {
-        print STDOUT AAPP::JSON::error_document( $COMMAND, $message ), "\n";
-        return RETURN_FAIL;
-    }
-    AAPP::Logger::print_msg( 'ERROR', $message );
-    return RETURN_FAIL;
+    return { rc => RETURN_OK, message => '', data => $data, notices => \@notice_items };
 }
 
 sub _render_overview_line
@@ -545,7 +526,12 @@ sub _collect_plans
 
         # Nest members if group plan
         if ( AAPP::State::is_group_plan($pf) ) {
-            my @members = AAPP::State::group_members($pf);
+            my %rank;
+            foreach my $i ( 0 .. $#queued_ids ) {
+                $rank{ $queued_ids[$i] } //= $i;
+            }
+            my @listed  = AAPP::State::group_members($pf);
+            my @members = ( ( sort { $rank{$a} <=> $rank{$b} } grep { exists $rank{$_} } @listed ), grep { !exists $rank{$_} } @listed );
             my @nested_objs;
             foreach my $m (@members) {
                 if ( my $mpf = $plan_map{$m} ) {
@@ -575,7 +561,8 @@ sub _collect_plans
         }
     }
 
-    return { items => \@items };
+    my %seen_queued;
+    return { items => \@items, queue => [ grep { exists $plan_map{$_} && !$seen_queued{$_}++ } @queued_ids ] };
 }
 
 sub _build_plan_record
@@ -1143,206 +1130,142 @@ sub _print_notices
     return;
 }
 
-sub _render_json
+# Usage     : my $data = _briefing_data($overview, $templates, $pause, $shipped, $issues, $plans, $pickup, $adoption, $offline, $next_action)
+# Purpose   : The briefing's document after the envelope (docs/reference/08-output-json.md), as ordered data.
+# Returns   : An ordered hash: overview, templates, pause, shipped, issues, plans, pickup, adoption, offline,
+#             next_action.
+sub _briefing_data
 {
-    my ( $ctx, $ov, $templates, $pause, $shipped, $issues, $plans, $pickup, $adoption, $offline, $next_action, $notices ) = @_;
-
-    my @notice_items;
-    foreach my $n ( @{$notices} ) {
-        push @notice_items, [ $n->{level}, $n->{section}, $n->{text} ];
-    }
-    my $notices_json = AAPP::JSON::notices_json(@notice_items);
-
-    my ( $rc, @envelope ) = AAPP::JSON::envelope_pairs( $COMMAND, $notices_json );
-    if ( $rc != RETURN_OK ) {
-        _refuse( 1, "Failed to build JSON envelope." );
-        return;
-    }
-
-    # Overview
-    my $overview_obj = AAPP::JSON::json_obj(
-        issues        => AAPP::JSON::json_num( $ov->{issues} ),
-        next_issues   => AAPP::JSON::json_strlist( @{ $ov->{next_issues} } ),
-        plans         => AAPP::JSON::json_num( $ov->{plans} ),
-        roadmap_plans => AAPP::JSON::json_strlist( @{ $ov->{roadmap_plans} } ),
-        pickup        => AAPP::JSON::json_num( $ov->{pickup} ),
-        adoption      => AAPP::JSON::json_num( $ov->{adoption} ),
-    );
-
-    # Templates
-    my @drifted_objs = map {
-        AAPP::JSON::json_obj(
-            file   => AAPP::JSON::json_str( $_->{file} ),
-            reason => AAPP::JSON::json_str( $_->{reason} ),
-        )
-    } @{ $templates->{drifted} };
-    my $templates_obj = AAPP::JSON::json_obj(
-        synced  => AAPP::JSON::json_bool( $templates->{synced} ),
-        version => AAPP::JSON::json_str( $templates->{version} ),
-        drifted => AAPP::JSON::json_list(@drifted_objs),
-    );
-
-    # Pause
-    my $pause_obj = 'null';
+    my ( $ov, $templates, $pause, $shipped, $issues, $plans, $pickup, $adoption, $offline, $next_action ) = @_;
+    my $pause_obj;
     if ( defined $pause ) {
-        my @stashes_objs = map {
-            AAPP::JSON::json_obj(
-                worktree => AAPP::JSON::json_str( $_->{worktree} ),
-                branch   => AAPP::JSON::json_strn( $_->{branch} ),
-            )
-        } @{ $pause->{stashes} };
-        $pause_obj = AAPP::JSON::json_obj(
-            scope     => AAPP::JSON::json_str( $pause->{scope} ),
-            reason    => AAPP::JSON::json_strn( $pause->{reason} ),
-            paused_at => AAPP::JSON::json_strn( $pause->{paused_at} ),
-            stashes   => AAPP::JSON::json_list(@stashes_objs),
+        $pause_obj = _obj(
+            scope     => _str( $pause->{scope} ),
+            reason    => _strn( $pause->{reason} ),
+            paused_at => _strn( $pause->{paused_at} ),
+            stashes   => [ map { _obj( worktree => _str( $_->{worktree} ), branch => _strn( $_->{branch} ) ) } @{ $pause->{stashes} } ],
         );
     }
-
-    # Shipped
-    my @entry_objs = map {
-        AAPP::JSON::json_obj(
-            section => AAPP::JSON::json_strn( $_->{section} ),
-            text    => AAPP::JSON::json_str( $_->{text} ),
-            plan    => AAPP::JSON::json_strn( $_->{plan} ),
-            issue   => AAPP::JSON::json_strn( $_->{issue} ),
-            commit  => AAPP::JSON::json_strn( $_->{commit} ),
-            date    => AAPP::JSON::json_strn( $_->{date} ),
-        )
-    } @{ $shipped->{entries} };
-    my $shipped_obj = AAPP::JSON::json_obj(
-        source  => AAPP::JSON::json_strn( $shipped->{source} ),
-        entries => AAPP::JSON::json_list(@entry_objs),
-        more    => AAPP::JSON::json_num( $shipped->{more} ),
-    );
-
-    # Issues
-    my $queue_json = AAPP::Output::issue_render_json( $issues->{queue} );
-    my $issues_obj = AAPP::JSON::json_obj(
-        queue    => $queue_json,
-        unqueued => AAPP::JSON::json_num( $issues->{unqueued} ),
-    );
-
-    # Plans
-    my @plan_objs;
-    foreach my $p ( grep { $_->{depth} == 0 } @{ $plans->{items} } ) {
-        push @plan_objs, _plan_to_json($p);
-    }
-    my $plans_obj = AAPP::JSON::json_obj(
-        items => AAPP::JSON::json_list(@plan_objs),
-    );
-
-    # Pickup
-    my @pickup_objs = map {
-        AAPP::JSON::json_obj(
-            title => AAPP::JSON::json_strn( $_->{title} ),
-            text  => AAPP::JSON::json_str( $_->{text} ),
-            files => AAPP::JSON::json_strlist( @{ $_->{files} } ),
-        )
-    } @{ $pickup->{items} };
-    my $pickup_obj = AAPP::JSON::json_obj(
-        source => AAPP::JSON::json_strn( $pickup->{source} ),
-        items  => AAPP::JSON::json_list(@pickup_objs),
-        total  => AAPP::JSON::json_num( $pickup->{total} ),
-    );
-
-    # Adoption
-    my $adoption_obj = AAPP::JSON::json_obj(
-        source => AAPP::JSON::json_str( $adoption->{source} ),
-        open   => AAPP::JSON::json_num( $adoption->{open} ),
-    );
-
-    # Offline
-    my $offline_obj = 'null';
+    my $offline_obj;
     if ( defined $offline ) {
-        $offline_obj = AAPP::JSON::json_obj(
-            issues   => AAPP::JSON::json_strlist( @{ $offline->{issues} } ),
-            archived => AAPP::JSON::json_strlist( @{ $offline->{archived} } ),
-            plans    => AAPP::JSON::json_strlist( @{ $offline->{plans} } ),
-            outbox   => AAPP::JSON::json_num( $offline->{outbox} ),
+        $offline_obj = _obj(
+            issues   => [ map { _str($_) } @{ $offline->{issues} } ],
+            archived => [ map { _str($_) } @{ $offline->{archived} } ],
+            plans    => [ map { _str($_) } @{ $offline->{plans} } ],
+            outbox   => _num( $offline->{outbox} ),
         );
     }
-
-    # Next Action
-    my $next_obj = AAPP::JSON::json_obj(
-        kind    => AAPP::JSON::json_str( $next_action->{kind} ),
-        text    => AAPP::JSON::json_str( $next_action->{text} ),
-        command => AAPP::JSON::json_str( $next_action->{command} ),
-    );
-
-    my $doc = AAPP::JSON::json_obj(
-        @envelope,
-        overview    => $overview_obj,
-        templates   => $templates_obj,
-        pause       => $pause_obj,
-        shipped     => $shipped_obj,
-        issues      => $issues_obj,
-        plans       => $plans_obj,
-        pickup      => $pickup_obj,
-        adoption    => $adoption_obj,
+    my ( undef, $queue ) = AAPP::JSON::decode( AAPP::Output::issue_render_json( $issues->{queue} ) );
+    return _obj(
+        overview => _obj(
+            issues        => _num( $ov->{issues} ),
+            next_issues   => [ map { _str($_) } @{ $ov->{next_issues} } ],
+            plans         => _num( $ov->{plans} ),
+            roadmap_plans => [ map { _str($_) } @{ $ov->{roadmap_plans} } ],
+            pickup        => _num( $ov->{pickup} ),
+            adoption      => _num( $ov->{adoption} ),
+        ),
+        templates => _obj(
+            synced  => $templates->{synced} ? $AAPP::JSON::true : $AAPP::JSON::false,
+            version => _str( $templates->{version} ),
+            drifted => [ map { _obj( file => _str( $_->{file} ), reason => _str( $_->{reason} ) ) } @{ $templates->{drifted} } ],
+        ),
+        pause   => $pause_obj,
+        shipped => _obj(
+            source  => _strn( $shipped->{source} ),
+            entries => [
+                map {
+                    _obj(
+                        section => _strn( $_->{section} ),
+                        text    => _str( $_->{text} ),
+                        plan    => _strn( $_->{plan} ),
+                        issue   => _strn( $_->{issue} ),
+                        commit  => _strn( $_->{commit} ),
+                        date    => _strn( $_->{date} ),
+                    )
+                } @{ $shipped->{entries} }
+            ],
+            more => _num( $shipped->{more} ),
+        ),
+        issues => _obj( queue => $queue // [], unqueued => _num( $issues->{unqueued} ) ),
+        plans  => _obj( items => [ map { _plan_data($_) } grep { $_->{depth} == 0 } @{ $plans->{items} } ] ),
+        pickup => _obj(
+            source => _strn( $pickup->{source} ),
+            items  => [ map { _obj( title => _strn( $_->{title} ), text => _str( $_->{text} ), files => [ map { _str($_) } @{ $_->{files} } ] ) } @{ $pickup->{items} } ],
+            total  => _num( $pickup->{total} ),
+        ),
+        adoption    => _obj( source => _str( $adoption->{source} ), open => _num( $adoption->{open} ) ),
         offline     => $offline_obj,
-        next_action => $next_obj,
+        next_action => _obj( kind => _str( $next_action->{kind} ), text => _str( $next_action->{text} ), command => _str( $next_action->{command} ) ),
     );
-
-    print AAPP::JSON::pretty($doc), "\n";
-    return;
 }
 
-sub _plan_to_json
+# Usage     : my $data = _plan_data($record)
+# Purpose   : One plan of the board as the document gives it, its members nested.
+# Returns   : An ordered hash.
+sub _plan_data
 {
     my ($p) = @_;
-    my $prog = 'null';
+    my ( $prog, $req, $must_rebase );
     if ( defined $p->{progress} ) {
-        $prog = AAPP::JSON::json_obj(
-            done  => AAPP::JSON::json_num( $p->{progress}{done} ),
-            total => AAPP::JSON::json_num( $p->{progress}{total} ),
-            unit  => AAPP::JSON::json_str( $p->{progress}{unit} ),
-        );
+        $prog = _obj( done => _num( $p->{progress}{done} ), total => _num( $p->{progress}{total} ), unit => _str( $p->{progress}{unit} ) );
     }
-
-    my $req = 'null';
     if ( defined $p->{requests} ) {
-        $req = AAPP::JSON::json_obj(
-            pending  => AAPP::JSON::json_num( $p->{requests}{pending} ),
-            approved => AAPP::JSON::json_num( $p->{requests}{approved} ),
-            refused  => AAPP::JSON::json_num( $p->{requests}{refused} ),
-            landed   => AAPP::JSON::json_num( $p->{requests}{landed} ),
-            applied  => AAPP::JSON::json_num( $p->{requests}{applied} ),
-        );
+        $req = _obj( map { ( $_ => _num( $p->{requests}{$_} ) ) } qw(pending approved refused landed applied) );
     }
-
-    my $must_rebase = 'null';
     if ( defined $p->{must_rebase} ) {
-        $must_rebase = AAPP::JSON::json_strlist( @{ $p->{must_rebase} // [] } );
+        $must_rebase = [ map { _str($_) } @{ $p->{must_rebase} // [] } ];
     }
-
-    my @member_objs;
-    foreach my $m ( @{ $p->{member_records} // [] } ) {
-        push @member_objs, _plan_to_json($m);
-    }
-
-    my $clean_lbl = $p->{status_label};
+    my $clean_lbl = $p->{status_label} // '';
     $clean_lbl =~ s/^[^A-Za-z]+//;
-
-    return AAPP::JSON::json_obj(
-        id             => AAPP::JSON::json_strn( $p->{id} ),
-        file           => AAPP::JSON::json_str( $p->{file} ),
-        title          => AAPP::JSON::json_str( $p->{title} ),
-        kind           => AAPP::JSON::json_str( $p->{kind} ),
-        status         => AAPP::JSON::json_strn( $p->{status} ),
-        status_label   => AAPP::JSON::json_str($clean_lbl),
-        group          => AAPP::JSON::json_strn( $p->{group} ),
-        target_issue   => AAPP::JSON::json_strn( $p->{target_issue} ),
-        blocked_on     => AAPP::JSON::json_strlist( @{ $p->{blocked_on} } ),
-        worktree       => AAPP::JSON::json_strn( $p->{worktree} ),
-        branch         => AAPP::JSON::json_strn( $p->{branch} ),
-        feature_branch => AAPP::JSON::json_strn( $p->{feature_branch} ),
-        landing        => AAPP::JSON::json_strn( $p->{landing} ),
-        members        => AAPP::JSON::json_list(@member_objs),
+    return _obj(
+        id             => _strn( $p->{id} ),
+        file           => _str( $p->{file} ),
+        title          => _str( $p->{title} ),
+        kind           => _str( $p->{kind} ),
+        status         => _strn( $p->{status} ),
+        status_label   => _str($clean_lbl),
+        group          => _strn( $p->{group} ),
+        target_issue   => _strn( $p->{target_issue} ),
+        blocked_on     => [ map { _str($_) } @{ $p->{blocked_on} } ],
+        worktree       => _strn( $p->{worktree} ),
+        branch         => _strn( $p->{branch} ),
+        feature_branch => _strn( $p->{feature_branch} ),
+        landing        => _strn( $p->{landing} ),
+        members        => [ map { _plan_data($_) } @{ $p->{member_records} // [] } ],
         requests       => $req,
         must_rebase    => $must_rebase,
         progress       => $prog,
     );
 }
+
+# Usage     : my $hash = _obj(key => $value, ...)
+# Purpose   : An ordered hash of the pairs, as the document writes them.
+# Returns   : The hash.
+sub _obj
+{
+    my (@pairs) = @_;
+    my %hash;
+    while (@pairs) {
+        my $key = shift(@pairs);
+        AAPP::JSON::set_key( \%hash, $key, shift(@pairs) );
+    }
+    return \%hash;
+}
+
+# Usage     : my $text = _str($value)
+# Purpose   : A value the document writes as a string ('' for none).
+# Returns   : The string.
+sub _str { my ($value) = @_; return '' . ( $value // '' ); }
+
+# Usage     : my $text = _strn($value)
+# Purpose   : A value the document writes as a string, or null when there is none.
+# Returns   : The string, or undef.
+sub _strn { my ($value) = @_; return defined $value ? "$value" : undef; }
+
+# Usage     : my $n = _num($value)
+# Purpose   : A value the document writes as a number (0 for none).
+# Returns   : The number.
+sub _num { my ($value) = @_; return 0 + ( $value // 0 ); }
 
 1;

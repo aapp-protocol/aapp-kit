@@ -522,6 +522,66 @@ sub test_status_group_shows_landing_branch
     return 1;
 }
 
+# Usage     : my $id = drafted($self, 'slug')
+# Purpose   : A plan drafted in the current test repository.
+# Returns   : Its id.
+sub drafted
+{
+    my ( $self, $slug ) = @_;
+    my $id = 'P-' . ( $self->ok_cmd( 'git', 'config', 'aapp.planId' )->{out} =~ s/\s+$//r );
+    $self->ok_cmd( 'aapp', 'draft', $slug );
+    return $id;
+}
+
+# Usage     : my $doc = status_json($self)
+# Purpose   : The briefing's JSON document in the current test repository.
+# Returns   : The data, {} when it is not one object.
+sub status_json
+{
+    my ($self) = @_;
+    my ( undef, $doc ) = AAPP::JSON::decode( $self->verb_call( 'status', 'json' )->{out} );
+    return ref($doc) eq 'HASH' ? $doc : {};
+}
+
+sub test_board_follows_queue_for_members
+{
+    my ($self) = @_;
+    $self->fresh_repo('queued-members');
+    my ($gid) = $self->group_drafted( 'queue-group', 'unfrozen' );
+    my @mid = map { drafted( $self, "member-$_" ) } qw(a b c);
+    $self->ok_cmd( 'aapp', 'group', 'add', $gid, $_, 'last', "member $_" ) for @mid;
+    $self->ok_cmd( 'aapp', 'plan', 'queue', $_ ) for @mid[ 2, 1 ];
+    my ($group) = grep { ( $_->{id} // '' ) eq $gid } @{ status_json($self)->{plans}{items} // [] };
+    my @shown = map { $_->{id} } @{ ( $group // {} )->{members} // [] };
+    $self->eq_or_die( "@shown", "@mid[2, 1, 0]", 'the queued members first, in the queue\'s order, then the rest' );
+    my @lines = grep {/\b(?:\Q$mid[0]\E|\Q$mid[1]\E|\Q$mid[2]\E): /} split( /\n/, $self->verb_call( 'status', 'plans' )->{out} );
+    $self->eq_or_die( join( ' ', map { /\b(P-[0-9]+): / ? $1 : '' } @lines ), "@mid[2, 1, 0]", 'the board in the same order' );
+    return 1;
+}
+
+sub test_roadmap_first_three_of_queue
+{
+    my ($self) = @_;
+    $self->fresh_repo('roadmap-queue');
+    my @id = map { drafted( $self, "road-$_" ) } 1 .. 4;
+    $self->ok_cmd( 'aapp', 'plan', 'queue', $_ ) for reverse @id;
+    my $roadmap = status_json($self)->{overview}{roadmap_plans} // [];
+    $self->eq_or_die( "@{$roadmap}", "@id[3, 2, 1]", 'the first three of plans_road_map.md' );
+    $self->match_or_die( $self->verb_call( 'status', 'short' )->{out}, qr/Roadmap: \Q$id[3], $id[2], $id[1]\E\)/, 'the overview line names them' );
+    return 1;
+}
+
+sub test_unknown_token_refused
+{
+    my ($self) = @_;
+    $self->fresh_repo('status-sideways');
+    my $r = $self->verb_call( 'status', 'sideways' );
+    $self->eq_or_die( $r->{exit}, 1,  'exit' );
+    $self->eq_or_die( $r->{out},  '', 'no output' );
+    $self->match_or_die( $r->{err}, qr/'sideways'.*see 'aapp help status'/, 'pointing to aapp help status' );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

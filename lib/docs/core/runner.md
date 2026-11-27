@@ -25,7 +25,7 @@ renderer.
     `see 'aapp help <verb>'` has the error code `usage`.
 - **The dispatcher** (`delegate($namespace, $label, \@words, @args)`): reads one word, loads its module
   and calls its `run`. A noun given without a word prints its help, as `aapp help <noun>` does, and
-  returns `RETURN_OK`; an unknown word is refused as a result, naming the known words. `aapp bogus json`
+  returns help's result; an unknown word is refused as a result, naming the known words. `aapp bogus json`
   prints the error document.
 - **A declared stream:** a command module with a `stream` sub returning true streams its own protocol
   while it runs (`aapp test`, TAP): under `json` that output goes to stderr, so stdout holds the one
@@ -48,7 +48,7 @@ Run: `aapp test runner`
 - `t/core/runner.t::test_flag_twice_refused` -> `json json` is refused
 - `t/core/runner.t::test_render_text` -> a result prints its message and its notices; under `quiet` the info lines are left out
 - `t/core/runner.t::test_render_json_fields_top_level` -> under `json` the envelope holds the command's fields at the top level, or `message`
-- `t/core/runner.t::test_render_failure_error_document` -> a failed result prints the error document on stdout and its message on stderr
+- `t/core/runner.t::test_render_failure_error_document` -> a failed result prints the error document on stdout and its message on stderr; a failed result with fields of its own adds them after `error`
 - `t/core/runner.t::test_unknown_word_json_error_document` -> `aapp bogus json` prints the error document
 - `t/core/runner.t::test_bare_noun_prints_its_help` -> a noun without a word prints the same text as `aapp help <noun>` and exits 0
 - `t/core/runner.t::test_trailing_help_at_every_layer` -> `aapp plan draft help` and `aapp issue log help` print their help and write nothing; `-h` and `--help` do the same; a trailing `help full` prints the full help

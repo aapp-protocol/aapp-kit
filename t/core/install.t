@@ -517,6 +517,18 @@ sub test_develop_links_live_clone
     return 1;
 }
 
+sub test_develop_refuses_argument
+{
+    my ($self) = @_;
+    my $home = new_home('t34r_home');
+    my $kit  = kit_clone( $self, 't34r_dev_kit' );
+    my $r    = run_in( $self, $kit, { home_env( $home, $SYSTEM_PATH ) }, './aapp', 'develop', 'extra' );
+    $self->eq_or_die( $r->{exit}, 1, 'refused', $r->{all} );
+    $self->match_or_die( $r->{all}, qr/'extra'.*see 'aapp help develop'/, 'naming the argument and aapp help develop' );
+    $self->true_or_die( !-e "$home/.local/bin/aapp" && !-e "$home/.local/share/aapp-kit", 'nothing is linked' );
+    return 1;
+}
+
 sub test_linked_kit_runs_as_real_path
 {
     my ($self) = @_;
@@ -528,7 +540,7 @@ sub test_linked_kit_runs_as_real_path
     my $real = Cwd::realpath($kit);
     $r = run_in( $self, initialized(), \%env, 'aapp', 'hooks' );
     $self->match_or_die( $r->{all}, qr/Location:\s+\Q$real\E\/examples\/hooks\//, 'the kit is named by its real path, not the link' );
-    $r = run_in( $self, $kit, \%env, 'aapp', 'test', 'quiet', 'file', 'test_engine' );
+    $r = run_in( $self, $kit, \%env, 'aapp', 'test', 'file', 'test_engine', 'quiet' );
     $self->match_or_die( $r->{all}, qr/Test Summary: 1\/1 files passed/, 'a test run through the link loads each test file once', $r->{all} );
     return 1;
 }
@@ -780,7 +792,7 @@ sub test_test_verb_runs_a_named_suite
 {
     my ($self) = @_;
     my $p   = project( $self, 't65_proj' );
-    my $out = run_in( $self, $p, {}, "$self->{kit}/aapp", 'test', 'quiet', 'verb_contracts' )->{all};
+    my $out = run_in( $self, $p, {}, "$self->{kit}/aapp", 'test', 'verb_contracts', 'quiet' )->{all};
     $self->match_or_die( $out, qr/\Q$_\E/, "the run says '$_'" ) for 'in 1 files', 'core/verb_contracts', 'Test Summary: 1/1 files passed';
     return 1;
 }

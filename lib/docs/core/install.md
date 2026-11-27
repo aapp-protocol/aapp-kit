@@ -19,6 +19,7 @@ Run: `aapp test install`
 - `t/core/install.t::test_install_keeps_develop_kit_folder` -> `install` never consumes an `aapp-develop-kit` folder
 - `t/core/install.t::test_unclosed_protocol_marker_preserves_file` -> an unclosed protocol block in `AGENTS.md` is reported and the file left intact
 - `t/core/install.t::test_develop_links_live_clone` -> `aapp develop` links the clone into the path and share directory, so edits are live and nothing is copied or consumed
+- `t/core/install.t::test_develop_refuses_argument` -> any argument is refused; nothing is linked
 - `t/core/install.t::test_linked_kit_runs_as_real_path` -> run through the `aapp-kit` link `aapp develop` made, `aapp` names the kit by the clone's real path, and a test run through it loads each test file once
 - `t/core/install.t::test_develop_hook_seeding` -> the develop-only pre-commit engine is absent after `init`, seeded once by `develop` and removed with its wrapper block by `uninstall`
 - `t/core/install.t::test_install_after_develop` -> `install` after `develop` replaces the links with copies and deletes no source
@@ -36,7 +37,7 @@ Run: `aapp test install`
 - `t/core/install.t::test_cheatsheet_lists_every_verb` -> every verb in `lib/verbs.tsv` appears in `CHEATSHEET.md`
 - `t/core/install.t::test_install_copies_examples_and_docs` -> `install` copies `examples/`, `docs/`, `COOKBOOK.md` and `MANUAL.md`, and drops stale examples
 - `t/core/install.t::test_init_installs_no_samples` -> `init` puts no sample plugin into `.agents/skills/`
-- `t/core/install.t::test_test_verb_runs_a_named_suite` -> `aapp test quiet <suite>` runs that suite alone and reports its summary
+- `t/core/install.t::test_test_verb_runs_a_named_suite` -> `aapp test <suite> quiet` runs that suite alone and reports its summary
 - `t/core/install.t::test_front_door_repository_check` -> operational verbs outside a repository exit 1 with the diagnostic; `version`, `help` and `install` work there
 - `t/core/install.t::test_init_seeds_settings_only_when_absent` -> `init` seeds attribution, changelog mode, the union merge line, fix limits, commit mode and the plan worktree keys only when absent; `aapp.planSession` never
 - `t/core/install.t::test_init_installs_and_wires_post_rewrite` -> `init` installs the post-rewrite engine and wires an existing post-rewrite hook without overwriting it

@@ -9,36 +9,46 @@ use File::Basename ();
 use File::Copy     ();
 use File::Path     ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::JSON            ();
 use AAPP::Paths           ();
+use AAPP::Runner          ();
 use AAPP::Runner::Install ();
+use AAPP::Util            ();
+
+# 'develop'
+our %SPEC = ( verb => 'develop', texts => 0 );
 
 # The develop-only block of the pre-commit wrapper (P-34), copied from templates/pre-commit.
 our $DEV_BEGIN = '# >>> aapp-pre-commit-develop (P-34) >>>';
 our $DEV_END   = '# <<< aapp-pre-commit-develop (P-34) <<<';
 
+# Usage     : if ( AAPP::Runner::Develop->stream() ) { ... }
+# Purpose   : Declares the linking a stream: its progress lines print as they come, to stderr under json.
+# Returns   : 1
+sub stream { return 1; }
+
 # Usage     : AAPP::Runner::Develop->run()
 # Purpose   : 'aapp develop': links the kit clone this aapp runs from into the share and bin folders,
 #             so its edits are live; seeds the develop-only pre-commit engine and its wrapper block in
 #             the clone's .githooks (never done by 'aapp init').
-# Returns   : RETURN_OK; RETURN_FAIL for an argument, a source that is not a kit, or a failed link.
+# Returns   : The result: the links it made (link, target); a refusal for an argument, a source that is
+#             not a kit, or a failed link.
 sub run
 {
     my ( $class, @args ) = @_;
-    if (@args) {
-        print "❌ Error: Unknown option '$args[0]'.\nUsage: aapp develop\n";
-        return RETURN_FAIL;
+    my ( $rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
     }
     my $src   = $ENV{AAPP_SCRIPT_DIR} // '';
     my $share = AAPP::Paths::install_dir();
     my $bin   = AAPP::Paths::bin_dir();
     if ( $src eq '' || !-d "$src/templates" || !-f "$src/templates/pre-commit" || !-d "$src/lib" ) {
-        print "❌ Error: AAPP development signatures (templates/ and lib/) not found in '$src'.\n"
-            . "   Run 'aapp develop' from the root of an AAPP development repository (e.g., aapp-develop-kit).\n";
-        return RETURN_FAIL;
+        return AAPP::Runner::refusal( "AAPP development signatures (templates/ and lib/) not found in '$src'.\n"
+                . "   Run 'aapp develop' from the root of an AAPP development repository (e.g., aapp-develop-kit)." );
     }
     if ( !defined $share || !defined $bin ) {
-        print STDERR "❌ Error: No home folder is known (HOME is not set); nothing was linked.\n";
-        return RETURN_FAIL;
+        return AAPP::Runner::refusal('No home folder is known (HOME is not set); nothing was linked.');
     }
     print "🛠️  Linking AAPP Development Environment (v" . ( $ENV{AAPP_VERSION} // '' ) . ")...\n📍 Source Repository: $src\n";
     my $bin_created = -d $bin ? 0 : 1;
@@ -48,8 +58,7 @@ sub run
     print "🔧 Symlinking global binary to $bin/aapp...\n";
     unlink("$bin/aapp") if -e "$bin/aapp" || -l "$bin/aapp";
     if ( !symlink( $src, $share ) || !symlink( "$src/aapp", "$bin/aapp" ) ) {
-        print STDERR "❌ Error: Cannot link the clone into $share and $bin: $!\n";
-        return RETURN_FAIL;
+        return AAPP::Runner::refusal("Cannot link the clone into $share and $bin: $!");
     }
     chmod( 0755, "$src/aapp" );
     AAPP::Runner::Install::path_advice( $bin, $bin_created );
@@ -57,7 +66,16 @@ sub run
     print "\n✨ AAPP Development Environment Successfully Linked!\n";
     print "➡️  Binary Symlink:  $bin/aapp -> $src/aapp\n➡️  Share Symlink:   $share -> $src\n\n";
     print "Live development mode active — all local edits are immediately testable globally.\n";
-    return RETURN_OK;
+    my @links;
+    foreach my $pair ( [ "$bin/aapp", "$src/aapp" ], [ $share, $src ] ) {
+        my %link;
+        AAPP::JSON::set_key( \%link, 'link',   $pair->[0] );
+        AAPP::JSON::set_key( \%link, 'target', $pair->[1] );
+        push @links, \%link;
+    }
+    my %data;
+    AAPP::JSON::set_key( \%data, 'links', \@links );
+    return { rc => RETURN_OK, message => '', data => \%data, notices => [] };
 }
 
 # Usage     : _seed_develop_hook($src)

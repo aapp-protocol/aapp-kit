@@ -121,30 +121,10 @@ our @ENV_DROP_NAMES = qw(REPO_ROOT PLANS_DIR);
 # The words aapp.testMode takes: parallel runs files on several workers, linear on one.
 our @TEST_MODES = qw(parallel linear);
 
-# Bare-word modifiers of aapp test.
-our @MODIFIERS = qw(strict quiet bail list help);
-
 # The summary line's title; the test gate prints from this line to the end.
 our $SUMMARY_TITLE = 'Test Summary';
 
 my $RULE = '=' x 60;
-
-# Usage     : AAPP::Tests::main(@ARGV)
-# Purpose   : aapp test's entry: installs the Runner's handlers, runs the selection, and exits
-#             with the run's return number.
-# Returns   : Does not return.
-sub main
-{
-    my (@argv) = map { Encode::decode( 'UTF-8', $_ ) } @_;
-    AAPP::Runner::init_signals();
-    binmode( $_, ':encoding(UTF-8)' ) for \*STDOUT, \*STDERR;
-    STDOUT->autoflush(1);
-    STDERR->autoflush(1);
-    my $self = __PACKAGE__->new();
-    $AAPP::Runner::return = $self->run_cli(@argv);
-    AAPP::Runner::exit_code();
-    return;
-}
 
 # Usage     : AAPP::Tests::run_file(__FILE__) unless caller;   (the last line of a t/<area>/<name>.t)
 # Purpose   : Runs one test file alone, as 'prove -l t/' or 'perl -Ilib t/core/output.t' does: its tests
@@ -172,6 +152,7 @@ sub run_file
         my @tests = map { +{ %{$_}, index => ++$n } } grep { Cwd::abs_path( $_->{file} ) eq $abs } @{ $self->{tests} };
         if (@tests) {
             $AAPP::Runner::return = $self->run_tests( { jobs => 1 }, @tests );
+            AAPP::Logger::print_msg( $AAPP::Runner::return == RETURN_OK ? 'INFO' : 'ERROR', $self->{summary}{message} ) if $self->{summary};
         } else {
             AAPP::Logger::print_msg( 'ERROR', "No contract names a test of $file." );
         }
@@ -192,118 +173,30 @@ sub new
     return bless { kit => $opt{kit} || $ENV{AAPP_BASE} || $KIT_ROOT, owner => $$, live => {}, counter => 0 }, $class;
 }
 
-# Usage     : my $rc = $tests->run_cli(@argv)
-# Purpose   : Parses the selection and modifiers, checks every contract against its module both ways,
-#             and lists or runs the selected tests.
-# Returns   : RETURN_OK when every selected test passed or was skipped, RETURN_FAIL otherwise.
+# Usage     : my ($rc, $summary_or_message) = $tests->run_cli(\%opt)
+# Purpose   : Checks every contract against its module both ways, then lists or runs the tests the
+#             options select (select, verbs, files; strict, quiet, bail, list, jobs).
+# Returns   : (RETURN_OK, $summary) when every selected test passed or was skipped, (RETURN_FAIL, $summary)
+#             when one failed; (RETURN_FAIL, $message) when nothing ran ('' after the [ ERROR ] lines of a
+#             contract check).
 sub run_cli
 {
-    my ( $self, @argv ) = @_;
+    my ( $self, $opt ) = @_;
     if ( $^O eq 'MSWin32' ) {
-        AAPP::Logger::print_msg( 'ERROR', 'aapp test needs a POSIX Perl (fork and process groups): run it from Git Bash, WSL, Linux, macOS or BSD.' );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, 'aapp test needs a POSIX Perl (fork and process groups): run it from Git Bash, WSL, Linux, macOS or BSD.' );
     }
-    my $opt = parse_args(@argv) // return RETURN_FAIL;
-    if ( $opt->{help} ) {
-        print_help();
-        return RETURN_OK;
-    }
-    $self->load_tests() or return RETURN_FAIL;
+    $self->load_tests() or return ( RETURN_FAIL, '' );
     my @selected = $self->select_tests($opt);
     if ( !@selected ) {
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, $self->{refusal} );
     }
     if ( $opt->{list} ) {
         print_list(@selected);
-        return RETURN_OK;
+        return ( RETURN_OK, { listed => [ map { "$TEST_DIR/$_->{key}.t::$_->{name}" } @selected ] } );
     }
-    return $self->run_tests( $opt, @selected );
-} ## end sub run_cli
-
-# Usage     : my $opt = parse_args(@argv)
-# Purpose   : Reads the bare-word modifiers, 'jobs <n>', 'verb [<name>…]' and the selectors.
-# Returns   : The options hash, or undef after an [ ERROR ] line.
-sub parse_args
-{
-    my (@argv)      = @_;
-    my %is_modifier = map { $_ => 1 } @MODIFIERS;
-    my %opt         = ( select => [] );
-    while (@argv) {
-        my $arg = shift @argv;
-        if ( $is_modifier{$arg} ) {
-            $opt{$arg} = 1;
-        } elsif ( $arg eq 'jobs' ) {
-            my $n = shift @argv;
-            if ( !defined $n || $n !~ /^[1-9][0-9]*$/ ) {
-                AAPP::Logger::print_msg( 'ERROR', "'jobs' needs a positive number: aapp test jobs <n>." );
-                return;
-            }
-            $opt{jobs} = $n;
-        } elsif ( $arg eq 'verb' ) {
-            $opt{verbs} //= [];
-        } elsif ( $arg eq 'file' ) {
-            $opt{files} //= [];
-        } elsif ( defined $opt{verbs} ) {
-            push @{ $opt{verbs} }, $arg;
-        } elsif ( defined $opt{files} ) {
-            push @{ $opt{files} }, $arg;
-        } else {
-            push @{ $opt{select} }, $arg;
-        }
-    } ## end while (@argv)
-    if ( defined $opt{verbs} && ( @{ $opt{select} } || defined $opt{files} ) ) {
-        AAPP::Logger::print_msg( 'ERROR', "'verb' selects verb files only; other selectors cannot come with it." );
-        return;
-    }
-    if ( defined $opt{files} && ( @{ $opt{select} } || !@{ $opt{files} } ) ) {
-        AAPP::Logger::print_msg( 'ERROR', "'file' takes test file names only: aapp test file <name>…" );
-        return;
-    }
-    return \%opt;
-} ## end sub parse_args
-
-# Usage     : print_help()
-# Purpose   : Prints aapp test's usage.
-# Returns   : 1
-sub print_help
-{
-    print <<'EOF';
-Usage: aapp test [modifier…] [selector…]
-       aapp test [modifier…] verb [<verb>…]
-       aapp test [modifier…] file <name>…
-
-Runs the kit's Perl test files (t/core/*.t, t/verb/*.t) in the order their
-contracts list them (lib/docs/core, lib/docs/verbs). One file alone, with a
-TAP plan: prove -l t/core/output.t
-
-Selectors (any number; a test matching one of them runs):
-  core | verb        every file of the area
-  <file>             one file, e.g. output, pre-commit
-  <n>                the n-th test as 'list' numbers it
-  <text>             tests whose name or description contains the text
-  verb <verb>…       the verb files of the named verbs
-  file <name>…       the named files only (a core file when named), never
-                     the whole core
-
-Modifiers:
-  strict             fail-closed sandbox containment (AAPP_TEST_SANDBOX_STRICT=1)
-  quiet              one line per file instead of one per test
-  bail               start nothing more after the first failure
-  list               list the selected tests without running them
-  jobs <n>           run up to <n> files at once for this run
-  help               this text
-
-Settings (git config):
-  aapp.testMode      parallel (default) or linear (one file at a time,
-                     the core first)
-  aapp.testWorkers   files at once in parallel mode, 2 or more (default:
-                     the CPU count rounded down to a multiple of 4)
-
-A selection holding a file outside the core runs the whole core too. With
-both waiting, the core runs on one worker of its own, a file at a time.
-EOF
-    return 1;
-} ## end sub print_help
+    my $rc = $self->run_tests( $opt, @selected );
+    return ( $rc, $self->{summary} // {} );
+}
 
 # Usage     : $tests->load_tests() or return RETURN_FAIL
 # Purpose   : Reads every contract's '## Tests' lines naming t/<area>/<name>.t::test_<name>, loads
@@ -581,10 +474,11 @@ sub package_stash
 # Purpose   : The tests the selectors name, in list order: an area, a module, a list number, or text
 #             in a test's name or description; or the verb modules 'verb' names. A selection holding
 #             any test outside the core holds every core test too.
-# Returns   : The selected tests; empty after an [ ERROR ] line.
+# Returns   : The selected tests; empty when none matches, the reason in $tests->{refusal}.
 sub select_tests
 {
     my ( $self, $opt ) = @_;
+    $self->{refusal} = '';
     my @all = @{ $self->{tests} };
     my %picked;
     if ( defined $opt->{verbs} ) {
@@ -595,7 +489,7 @@ sub select_tests
         foreach my $name ( @{ $opt->{verbs} } ) {
             my @match = grep { module_matches( $_->{module}, $name ) } @verb;
             if ( !@match ) {
-                AAPP::Logger::print_msg( 'ERROR', "No verb file for '$name' ($TEST_DIR/verb/)." );
+                $self->{refusal} = "No verb file for '$name' ($TEST_DIR/verb/).";
                 return;
             }
             $picked{ $_->{index} } = 1 for @match;
@@ -604,7 +498,7 @@ sub select_tests
         foreach my $name ( @{ $opt->{files} } ) {
             my @match = grep { module_matches( $_->{module}, $name ) } @all;
             if ( !@match ) {
-                AAPP::Logger::print_msg( 'ERROR', "No test file for '$name' ($TEST_DIR/). See: aapp test list" );
+                $self->{refusal} = "No test file for '$name' ($TEST_DIR/). See: aapp test list";
                 return;
             }
             $picked{ $_->{index} } = 1 for @match;
@@ -628,7 +522,7 @@ sub select_tests
             @match = grep { index( lc( $_->{name} ), lc($token) ) >= 0 || index( lc( $_->{desc} ), lc($token) ) >= 0 } @all;
         }
         if ( !@match ) {
-            AAPP::Logger::print_msg( 'ERROR', "No test matches '$token'. See: aapp test list" );
+            $self->{refusal} = "No test matches '$token'. See: aapp test list";
             return;
         }
         $picked{ $_->{index} } = 1 for @match;
@@ -640,7 +534,7 @@ sub select_tests
     }
     my @selected = grep { $picked{ $_->{index} } } @all;
     if ( !@selected ) {
-        AAPP::Logger::print_msg( 'ERROR', "No tests selected: no contract names a $TEST_DIR/ file of this selection." );
+        $self->{refusal} = "No tests selected: no contract names a $TEST_DIR/ file of this selection.";
     }
     return @selected;
 } ## end sub select_tests
@@ -736,7 +630,7 @@ sub run_tests
     print "$RULE\n";
 
     my %queue = ( core => [ grep { is_core($_) } @modules ], rest => [ grep { !is_core($_) } @modules ] );
-    my ( %running, %row_for, $actions_row, @failed );
+    my ( %running, %row_for, $actions_row, @failed, @skipped );
     my %count = ( pass => 0, fail => 0, skip => 0 );
     my ( $modules_passed, $stop ) = ( 0, 0 );
 
@@ -781,7 +675,8 @@ sub run_tests
         my %n = ( pass => 0, fail => 0, skip => 0 );
         foreach my $r ( @{ $result->{tests} } ) {
             $n{ $r->{status} }++;
-            push @failed, $r if $r->{status} eq 'fail';
+            push @failed,  $r if $r->{status} eq 'fail';
+            push @skipped, $r if $r->{status} eq 'skip';
             print tap_line($r) if !$opt->{quiet};
         }
         $count{$_} += $n{$_} for keys %n;
@@ -826,13 +721,43 @@ sub run_tests
         }
     }
     $self->remove_sandbox();
-    if ( $modules_passed == @modules ) {
-        AAPP::Logger::print_msg( 'INFO', 'All tests passed.' );
-        return RETURN_OK;
-    }
-    AAPP::Logger::print_msg( 'ERROR', sprintf( '%d test(s) failed in %d file(s).', $count{fail}, @modules - $modules_passed ) );
-    return RETURN_FAIL;
+    $self->{summary} = run_summary( scalar(@modules), $modules_passed, \%count, \@failed, \@skipped );
+    return $modules_passed == @modules ? RETURN_OK : RETURN_FAIL;
 } ## end sub run_tests
+
+# Usage     : my $summary = run_summary($files, $files_passed, \%count, \@failed, \@skipped)
+# Purpose   : A run's outcome as aapp test's result gives it: the line that says it, the counts, each
+#             failed test with its message, each skipped one with its reason.
+# Returns   : An ordered hash: message, files, files_passed, passed, failed, skipped, failed_tests,
+#             skipped_tests.
+sub run_summary
+{
+    my ( $files, $files_passed, $count, $failed, $skipped ) = @_;
+    my $message = $files_passed == $files ? 'All tests passed.' : sprintf( '%d test(s) failed in %d file(s).', $count->{fail}, $files - $files_passed );
+    my %summary;
+    AAPP::JSON::set_key( \%summary, 'message',       $message );
+    AAPP::JSON::set_key( \%summary, 'files',         0 + $files );
+    AAPP::JSON::set_key( \%summary, 'files_passed',  0 + $files_passed );
+    AAPP::JSON::set_key( \%summary, 'passed',        0 + $count->{pass} );
+    AAPP::JSON::set_key( \%summary, 'failed',        0 + $count->{fail} );
+    AAPP::JSON::set_key( \%summary, 'skipped',       0 + $count->{skip} );
+    AAPP::JSON::set_key( \%summary, 'failed_tests',  [ map { test_record( $_, 'message', $_->{error} // 'failed' ) } sort { $a->{index} <=> $b->{index} } @{$failed} ] );
+    AAPP::JSON::set_key( \%summary, 'skipped_tests', [ map { test_record( $_, 'reason',  $_->{reason} // '' ) } sort { $a->{index} <=> $b->{index} } @{$skipped} ] );
+    return \%summary;
+}
+
+# Usage     : my $record = test_record($result, 'message', $text)
+# Purpose   : One test of a run's summary: its file, its name and one more field.
+# Returns   : An ordered hash: file, name, and the field.
+sub test_record
+{
+    my ( $r, $field, $text ) = @_;
+    my %record;
+    AAPP::JSON::set_key( \%record, 'file',  "$TEST_DIR/$r->{key}.t" );
+    AAPP::JSON::set_key( \%record, 'name',  $r->{name} );
+    AAPP::JSON::set_key( \%record, $field, $text );
+    return \%record;
+}
 
 # Usage     : $tests->build_prepared(@modules) or return RETURN_FAIL
 # Purpose   : Before the workers start: builds the prepared repository once, in the sandbox's

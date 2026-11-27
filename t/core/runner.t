@@ -156,6 +156,14 @@ sub test_render_failure_error_document
     $self->eq_or_die( $rc, RETURN_OK, 'the error document on stdout', $r->{out} );
     $self->eq_or_die( $doc->{error}{code}, 'usage', "a refusal pointing to aapp help is a usage error" );
     $self->match_or_die( $r->{err}, qr/Unknown argument 'x'/, 'the message on stderr' );
+    $self->eq_or_die( join( ' ', AAPP::JSON::key_order($doc) ), 'version command generated_at repository notices error', 'nothing after error for a refusal' );
+    my %data;
+    AAPP::JSON::set_key( \%data, 'failed', 2 );
+    AAPP::JSON::set_key( \%data, 'failed_tests', ['t/core/a.t'] );
+    $r = captured( sub { local $AAPP::Runner::global_json = 1; AAPP::Runner::render( 'test', { rc => RETURN_FAIL, message => '2 test(s) failed in 1 file(s).', data => \%data, notices => [] } ) } );
+    ( $rc, $doc ) = AAPP::JSON::decode( $r->{out} );
+    $self->eq_or_die( join( ' ', ( AAPP::JSON::key_order($doc) )[ 5 .. 7 ] ), 'error failed failed_tests', "a failed result's own fields follow error" );
+    $self->eq_or_die( $doc->{failed}, 2, 'their values' );
     return 1;
 }
 
@@ -177,7 +185,7 @@ sub test_bare_noun_prints_its_help
     my ($self) = @_;
     my $want = $self->lib_call( 'runner', 'delegate', 'AAPP::Runner', 'command', [], 'help', 'issue' );
     my $r    = $self->lib_call( 'runner', 'delegate', 'AAPP::Runner::Issue', 'issue word', [qw(log list)] );
-    $self->eq_or_die( $r->{ret}[0], RETURN_OK, 'a noun without a word exits 0' );
+    $self->eq_or_die( ref( $r->{ret}[0] ) eq 'HASH' ? $r->{ret}[0]{rc} : 'no result', RETURN_OK, 'a noun without a word returns help\'s result' );
     $self->eq_or_die( $r->{out}, $want->{out}, 'printing what aapp help issue prints' );
     return 1;
 }

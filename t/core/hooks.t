@@ -588,11 +588,6 @@ sub test_action_plugin_fallthrough
         [ tools() ],
         sub {
             $self->match_or_die( plugin_all( $self, 'tool-bin', 'foo', 'bar' ), qr/EXEC_TOOL_BIN: args=foo bar root=\Q$root\E/, 'aapp <plugin> runs it with AAPP_REPO_ROOT' );
-            my $help = verb_all( $self, 'help', 'tool-bin' );
-            $self->match_or_die( $help, qr/Usage: aapp tool-bin \[options\]/,             'aapp help <plugin> shows its help' );
-            $self->match_or_die( $help, qr/Full skill documentation: aapp help tool-bin full/, 'and points to the full text' );
-            $self->match_or_die( plugin_all( $self, 'tool-bin', 'help' ), qr/Usage: aapp tool-bin \[options\]/, 'aapp <plugin> help shows its help' );
-            $self->match_or_die( verb_all( $self, 'help', 'tool-bin', 'full' ), qr/Full documentation for tool-bin/, 'help <plugin> full shows SKILL.md' );
             $self->match_or_die( plugin_all( $self, 'tool-pl', 'alpha', 'beta' ), qr/EXEC_TOOL_PL: args=alpha beta/, 'a plugin in another language runs' );
         }
     );

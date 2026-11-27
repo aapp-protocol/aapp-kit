@@ -17,7 +17,7 @@ Run: `aapp test hooks`
 - `t/core/hooks.t::test_local_config_hooks` -> hooks from local git config run in notify mode and cannot gate; `aapp.allowLocalHooks false` turns them off
 - `t/core/hooks.t::test_hooks_inspector_audits_hashes` -> `aapp hooks` lists registered hooks with their hash check
 - `t/core/hooks.t::test_plugins_inspector_discovers_plugins` -> `aapp plugins` finds extensionless and any-language action plugins
-- `t/core/hooks.t::test_action_plugin_fallthrough` -> `aapp <plugin>` runs an action plugin with `AAPP_REPO_ROOT`; `aapp help <plugin>`, `aapp <plugin> help` and `help <plugin> full` show its help and `SKILL.md`
+- `t/core/hooks.t::test_action_plugin_fallthrough` -> `aapp <plugin>` runs an action plugin with `AAPP_REPO_ROOT`, and one in another language runs
 - `t/core/hooks.t::test_sample_plugins_never_run` -> a `run.sample` is never taken as an entry point, even executable, and `aapp` refuses to run a sample
 - `t/core/hooks.t::test_inspectors_show_samples` -> `aapp hooks` marks a registered sample INERT SAMPLE; both inspectors show the extension points and the samples available
 - `t/core/hooks.t::test_plugin_registry_listing` -> `aapp plugins` lists the kit's registry under Kit Plugins (planned rows RESERVED, early installs marked) and others under Your Plugins with a prefix warning; a missing `plugins.tsv` fails closed

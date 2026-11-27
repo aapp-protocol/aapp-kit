@@ -1,11 +1,10 @@
-# status [short | json | plans]
+# status [ short | plans ]
 
 ## Ingress
-- `short` (positional, optional; alias `summary`): print the one-line pulse instead of the briefing
-- `json` (bare token, optional, P-94): print the briefing's records as one JSON document instead of the terminal layout; its fields: `docs/reference/08-output-json.md`. With `short` or `plans` -> refused
-- `plans` (bare token, optional, P-118): print the plan board alone, for a terminal or a `post-*` hook redirecting it to a file. With `short` or `json` -> refused
-    constraints: any other value is refused
-    ⚠️ Divergence: any other argument is ignored silently and the full briefing prints.
+- `short` (token, optional): print the one-line pulse instead of the briefing
+- `plans` (token, optional, P-118): print the plan board alone, for a terminal or a `post-*` hook redirecting it to a file. With `short` -> refused
+- `json` (the trailing flag, P-94): print the briefing's records as one JSON document instead of the terminal layout; its fields: `docs/reference/08-output-json.md`. With `short` or `plans` -> refused
+- any other argument is refused before any output, pointing to `aapp help status`
 - reads: `.plans/ISSUES.md`, `.plans/issues_road_map.md`, `.plans/current/`, `.plans/plans_road_map.md`, `.plans/pickup.md`, `.plans/adoption.md`, `CHANGELOG.md` (or `.plans/CHANGELOG.md`), `.plans/PAUSED.md`, the active buffer
 - reads config: `aapp.planState.*` (plan lane bucketing), `aapp.devBranch` (the branch of an issue that names none), `aapp.issueSyncWindow`, `aapp.issueCacheMax`, `aapp.statusOutputWidth` (the briefing's width, default 85, P-92), `aapp.statusItemsMax` (Shipped entries and pickup ideas listed, default 5, P-88), `aapp.statusTextMax` (the characters of an item's text shown, default 220, P-88), `aapp.jsonLocalPath` (`json`: write the checkout's path, default `true`, P-94)
 - reads: the Git history of the changelog (`git log -n 15 --first-parent -m -p --unified=0`; of the plans worktree for `.plans/CHANGELOG.md`, P-88)
@@ -19,11 +18,13 @@
 - a missing pillar file -> no failure: the pillar reports it as absent
 - `aapp.statusOutputWidth` not a whole number of at least 40 -> exit 1, stderr names the key; `short` is not affected (P-92)
 - `aapp.statusItemsMax` or `aapp.statusTextMax` not a whole number of at least 1 -> exit 1, stderr names the key; `short` is not affected (P-88)
-- `short json`, `short plans`, or `json plans` -> exit 1, usage on stderr, and on stdout the error document with `error.code` `usage` (P-94, P-100)
+- an unknown argument -> exit 1, nothing on stdout, stderr names it and `aapp help status`
+- `short json`, `short plans`, or `plans json` -> exit 1, usage on stderr, and on stdout the error document with `error.code` `usage` (P-94, P-100)
 - `json`: any failure -> exit non-zero; stdout holds the error document (`error.code`: `usage`, `invalid-setting` with `aapp_config`, `confirm-needed`, `sync-failed`, `failed`) and stderr the message (P-100); `aapp.jsonLocalPath` other than `true` or `false` -> `invalid-setting`, `repository` `null`. `aapp.statusOutputWidth` and `aapp.statusTextMax` are the terminal's and are not read (P-94)
 
 ## Effects (happy path)
-- the plan board is built from the plan files (`AAPP::State`, the plan-state registry in `AAPP::Config`), ordered by the plans queue `.plans/plans_road_map.md`. Nothing writes the board: no other module or verb renders it
+- the plan board is built from the plan files (`AAPP::State`, the plan-state registry in `AAPP::Config`), ordered by the plans queue `.plans/plans_road_map.md`; the members nested under their group too: the queued ones first, in the queue's order, then the others in the group's §3 order (#214). Nothing writes the board: no other module or verb renders it
+- the Overview's Roadmap (`short`, the briefing, JSON `overview.roadmap_plans`) names the first three plans of the queue that are in `.plans/current/`; none when the queue is empty (#214)
 - a queued plan ID that is not in `.plans/current/` is a notice in the briefing
 - `plans`: stdout carries the plan board alone, for a terminal or redirection to a file
 - `short`: stdout is exactly one line beginning `📊 Overview:` with issue, plan and pickup counts; appends ` | <N> adoption` when `.plans/adoption.md` has open tasks (P-63)
@@ -78,6 +79,9 @@ Run: `aapp test verb status`
 - `t/verb/status.t::test_status_shows_requests_waiting_for_approval` -> the waiting line under the group naming `aapp amend status <id>`, Next Action `approve` naming `aapp amend approve <id> <n>`, JSON `requests` and `must_rebase` on the group (P-130)
 - `t/verb/status.t::test_status_member_rereads_group_guide` -> in a member's worktree the briefing says to re-read the group's specification through `aapp group spec <gid>`; not in the main checkout (P-101, P-153)
 - `t/verb/status.t::test_frozen_group_next_action_names_group_start` -> a frozen group's next action is `aapp group start <gid>` (P-153)
+- `t/verb/status.t::test_board_follows_queue_for_members` -> queued members nested under their group appear in the queue's order
+- `t/verb/status.t::test_roadmap_first_three_of_queue` -> the Overview's Roadmap names the first three plans of `plans_road_map.md`
+- `t/verb/status.t::test_unknown_token_refused` -> `aapp status sideways` is refused before any output, pointing to `aapp help status`
 - `t/verb/status.t::test_plan_progress_tasks_count` -> plan §3 tasks done and total count (P-98)
 - `t/verb/status.t::test_plan_progress_group_members_count` -> group members done and total count (P-98)
 - `t/verb/status.t::test_status_briefing_shows_progress_rules` -> progress display rules in terminal briefing (P-98)

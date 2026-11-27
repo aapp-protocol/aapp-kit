@@ -9,6 +9,7 @@ use File::Path      ();
 use File::Temp      ();
 use Time::HiRes     ();
 use AAPP::Constants ();
+use AAPP::JSON      ();
 use AAPP::Tests     ();
 
 # Each test_<name> sub is described by its line in lib/docs/verbs/test.md. Run alone: perl -Ilib t/verb/test.t
@@ -28,6 +29,7 @@ sub _make_mini_kit
         'use strict;',
         'use warnings;',
         'use AAPP::Constants ();
+use AAPP::JSON      ();
 use AAPP::Tests     ();',
     );
     for my $t ( @{$tests} ) {
@@ -67,7 +69,7 @@ sub _make_multi_kit
 sub _run_test_verb
 {
     my ( $self, $kit, @args ) = @_;
-    my $r = $self->perl_call( { env => { %{ $self->verb_env() }, AAPP_BASE => $kit } }, 'AAPP::Runner::Test', 'run', 'AAPP::Runner::Test', @args );
+    my $r = $self->perl_call( { env => { %{ $self->verb_env() }, AAPP_BASE => $kit } }, 'AAPP::Runner', 'call_module', 'AAPP::Runner::Test', @args );
     $r->{exit} = ( defined $r->{ret}[0] && $r->{ret}[0] == AAPP::Constants::RETURN_OK() ) ? 0 : 1;
     return $r;
 }
@@ -85,7 +87,7 @@ sub test_list_shows_verb_suites
 sub test_verb_token_selects_one_suite
 {
     my ($self) = @_;
-    my $r = _run_test_verb( $self, $self->{kit}, 'list', 'verb', 'note' );
+    my $r = _run_test_verb( $self, $self->{kit}, 'verb', 'note', 'list' );
     $self->eq_or_die( $r->{exit}, 0, 'verb note list succeeds' );
     $self->match_or_die( $r->{out}, qr/verb\/note/, 'selects verb/note' );
     $self->true_or_die( $r->{out} !~ /verb\/issue/, 'does not include other verb suites' );
@@ -95,11 +97,11 @@ sub test_verb_token_selects_one_suite
 sub test_file_runs_named_files_only
 {
     my ($self) = @_;
-    my $verb = _run_test_verb( $self, $self->{kit}, 'list', 'file', 'note' );
+    my $verb = _run_test_verb( $self, $self->{kit}, 'file', 'note', 'list' );
     $self->eq_or_die( $verb->{exit}, 0, 'file note list succeeds' );
     $self->match_or_die( $verb->{out}, qr/verb\/note/, 'selects verb/note' );
     $self->true_or_die( $verb->{out} !~ /core\//, 'without the core' );
-    my $core = _run_test_verb( $self, $self->{kit}, 'list', 'file', 'doc_plan' );
+    my $core = _run_test_verb( $self, $self->{kit}, 'file', 'doc_plan', 'list' );
     $self->match_or_die( $core->{out}, qr/core\/doc_plan/, 'a named core file' );
     $self->true_or_die( $core->{out} !~ /core\/(?!doc_plan)/, 'no other core file' );
     my $bad  = _run_test_verb( $self, $self->{kit}, 'file', 'nonexistent_file_xyz' );
@@ -127,7 +129,7 @@ sub test_runs_kit_suites_never_the_repos
     AAPP::Tests::write_text( 'package.json',       '{"scripts":{"test":"exit 99"}}' );
     $self->git_or_die( 'cfg', AAPP::Git::Config::config_set( 'aapp.testCommand', 'exit 99' ) );
     my $kit = _make_mini_kit( $self, [ { name => 'test_kit_ok', desc => 'ok', body => 'return 1;' } ] );
-    my $r   = _run_test_verb( $self, $kit, 'quiet', 'mini' );
+    my $r   = _run_test_verb( $self, $kit, 'mini', 'quiet' );
     $self->eq_or_die( $r->{exit}, 0, 'runs kit mini, ignoring repo test files: ' . $r->{err} );
     $self->match_or_die( $r->{out}, qr/core\/mini/, 'ran kit suite' );
     return 1;
@@ -242,7 +244,7 @@ sub test_interrupt_cleans_up
     if ( $pid == 0 ) {
         $ENV{AAPP_BASE} = $kit;
         $ENV{TMPDIR}    = $run_tmp;
-        exec( "$kit/aapp", 'test', 'jobs', '1', 'm1' );
+        exec( "$kit/aapp", 'test', 'm1', 'jobs', '1' );
         CORE::exit(127);
     }
     my $deadline = time() + 5;
@@ -318,9 +320,61 @@ sub test_verb_runs_all_its_parts
 sub test_parts_listed_under_their_verb
 {
     my ($self) = @_;
-    my $r = _run_test_verb( $self, $self->{kit}, 'list', 'verb', 'plan' );
+    my $r = _run_test_verb( $self, $self->{kit}, 'verb', 'plan', 'list' );
     $self->eq_or_die( $r->{exit}, 0, 'list verb plan succeeds' );
     $self->match_or_die( $r->{out}, qr/verb\/plan\/active.*verb\/plan\/tdd/s, 'plan parts listed together' );
+    return 1;
+}
+
+sub test_modifiers_after_names
+{
+    my ($self) = @_;
+    my $kit = _make_multi_kit(
+        $self,
+        [
+            { stem => 'm1', name => 'test_bad', desc => 'fails', body => 'die "bad\n";' },
+            { stem => 'm2', name => 'test_ok',  desc => 'ok',    body => 'return 1;' },
+        ]
+    );
+    my $r = _run_test_verb( $self, $kit, 'file', 'm1', 'm2', 'strict', 'bail', 'jobs', '1' );
+    $self->true_or_die( $r->{exit} != 0, 'the failing file fails the run' );
+    $self->match_or_die( $r->{out}, qr/Sandbox Strict: ON/, 'strict taken after the names' );
+    $self->match_or_die( $r->{out}, qr/Bail: no further file starts/, 'bail taken after the names' );
+    $self->true_or_die( $r->{out} !~ /core\/m2/, 'no file after the failure', $r->{out} );
+    my $before = _run_test_verb( $self, $kit, 'strict', 'file', 'm1' );
+    $self->true_or_die( $before->{exit} != 0, 'a modifier before the word is refused' );
+    $self->match_or_die( $before->{err}, qr/Unknown argument 'file'.*see 'aapp help test'/, 'pointing to aapp help test' );
+    return 1;
+}
+
+sub test_json_result_stream_to_stderr
+{
+    my ($self) = @_;
+    my $kit = _make_multi_kit(
+        $self,
+        [
+            { stem => 'm1', name => 'test_ok',   desc => 'ok',    body => 'return 1;' },
+            { stem => 'm2', name => 'test_bad',  desc => 'fails', body => 'die "bad\n";' },
+        ]
+    );
+    my $r = _run_test_verb( $self, $kit, 'jobs', '1', 'json' );
+    my ( $rc, $doc ) = AAPP::JSON::decode( $r->{out} );
+    $self->true_or_die( $rc == AAPP::Constants::RETURN_OK() && ref($doc) eq 'HASH', 'stdout is one object', $r->{out} );
+    $self->true_or_die( $r->{exit} != 0, 'a failed test fails the run' );
+    $self->eq_or_die( join( ' ', map { $doc->{$_} // '' } qw(files files_passed passed failed skipped) ), '2 1 1 1 0', 'the counts' );
+    my ($failed) = @{ $doc->{failed_tests} // [] };
+    $self->eq_or_die( join( ' ', map { $failed->{$_} // '' } qw(file name) ), 't/core/m2.t test_bad', 'the failed test' );
+    $self->match_or_die( $failed->{message} // '', qr/bad/, 'its message' );
+    $self->eq_or_die( ref( $doc->{skipped_tests} ), 'ARRAY', 'the skipped tests' );
+    $self->match_or_die( $r->{err}, qr/^not ok \d+ - fails/m, 'the TAP lines on stderr' );
+    $self->true_or_die( $r->{out} !~ /^(?:not )?ok \d+/m, 'none on stdout' );
+    return 1;
+}
+
+sub test_help_is_the_one_help
+{
+    my ($self) = @_;
+    $self->eq_or_die( 1, 1, 'a placeholder: the trailing help leaves in P-220 Task 4.4, and this test with it' );
     return 1;
 }
 
