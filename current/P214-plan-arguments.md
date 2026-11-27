@@ -287,6 +287,7 @@ Task 2.2, `review flag`:
 
 ### Amendments
 - R16 2026-11-26 · `lib/AAPP/Runner/Plan/Tdd.pm` · plan draft returns a result (P-153 §2.9): tdd's auto-draft renders it and takes its return number (by P-153, landed `3e560551`)
+- **DEV-1** 2026-11-27 · #273: a start on a plan already in development writes nothing to it and commits nothing: no protocol block check or fill. A missing or broken block is the plan reader's refusal (P-227). It binds the buffer and writes the scratch file only when missing. This removes P-152 DEV-1's fill of what is missing.
 
 ---
 
