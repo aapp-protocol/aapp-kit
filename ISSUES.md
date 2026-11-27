@@ -4,7 +4,6 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| #296 | `Medium` | `BUG` | 2026-11-27 | `lib/AAPP/Runner/Amend.pm`, `lib/AAPP/Runner/Commit.pm` | A committed request still holds its file: amend request refuses a new one ('use it'), commit amendment refuses a second commit ('a new request'); no way to change the file again before done |  | 🟡 `Incubated` |  |
 | #292 | `High` | `CORE` | 2026-11-25 | `lib/AAPP/Doc.pm` | AAPP::Doc::fenced flips inside/outside on every backtick line: an inner code block in a longer fence ends it, so its lines are read as body (a ## line there cuts a section); a fence must end only on its own closing marker | [P-228](current/P228-fence-items-in-the-document.md) | 🔵 `Planned` |  |
 | #291 | `Low` | `CORE` | 2026-11-25 | `lib/AAPP/Health.pm` | Health conflict check reads Plan ID with its own regex on raw lines (id_of) instead of AAPP::State::plan_id; a second header parser |  | 🟡 `Incubated` |  |
 | #290 | `Low` | `DOCS` | 2026-11-25 | `docs/reference/04-plugin-and-hook-engine.md` | 04-plugin-and-hook-engine.md hook table omits 11 hooks the code fires (post-active, post-ai-mode, post-amend, post-commit, post-issue, post-land, post-pickup, post-release, post-restore, post-tdd, pre-release); post-ai-mode is in no doc |  | 🟡 `Incubated` |  |
