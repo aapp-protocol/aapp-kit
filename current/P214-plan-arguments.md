@@ -86,7 +86,7 @@ Every command returns `{ rc, message, data, notices }`:
 ### 2.4 The issues in these runners
 - #260: `plan rename`'s own subject fits `aapp.subjectMaxLen` (a long slug is shortened in the subject, never refused).
 - #239: `plan status` of a plan whose first line is not its title names the unreadable header and exits 1.
-- #273: `plan start` on a plan already in development only checks its protocol block: no change-log line, no plans commit.
+- #273: `plan start` on a plan already in development only checks its protocol block: no change-log line, no plans commit. The `aapp-start` skill says so: a restart of a plan in development continues its work.
 - #272: `plan start` of a blocked plan whose `Blocked On` names only closed issues unblocks it first.
 - #287: P-216 lets a blocked incubator plan through `tdd` and `freeze`, so its design work goes on; `unblock` refusing an open issue is the rule and stays. What remains: `AAPP::Plan::refuse_unless_incubator` says "…plans can be frozen" for `tdd` too. Its refusal names the verb that refused (`tdd`, `freeze`).
 
@@ -107,6 +107,7 @@ Task 1.1, `aapp plan [ <id> ]`:
 
 Task 1.2, `plan status`:
 - [ ] `t/verb/plan/status.t::test_status_unreadable_header_refused` -> a stray line before the title: the header named, exit 1
+- [ ] `t/verb/plan/status.t::test_status_refusal_names_status` -> `plan status P-999` is refused naming `status`, never `plan-status`
 
 Task 1.4, `plan tdd`:
 - [ ] `t/verb/plan/tdd.t::test_tdd_refusal_names_tdd` -> `tdd` of a frozen plan is refused naming `tdd`, never "can be frozen"
@@ -154,11 +155,11 @@ Task 2.2, `review flag`:
 
 ### Phase 1: The `plan` commands, one task each
 - [ ] Task 1.1: `aapp plan [ <id> ]` (`lib/AAPP/Runner/Plan.pm`). Tests: Required Tests, Task 1.1. Checked unchanged: `t/verb/plan.t::test_prints_switchboard`, `test_changes_nothing`.
-- [ ] Task 1.2: `plan status` (#239). Tests: Required Tests, Task 1.2. Checked unchanged: every test of `t/verb/plan/status.t`.
+- [ ] Task 1.2: `plan status` (#239); its refusals name `status`. Tests: Required Tests, Task 1.2. Checked unchanged: every test of `t/verb/plan/status.t`.
 - [ ] Task 1.3: `plan active`. Tests: checked unchanged: every test of `t/verb/plan/active.t`.
 - [ ] Task 1.4: `plan tdd` (#287, the refusal names `tdd`). Tests: Required Tests, Task 1.4. Checked unchanged: every test of `t/verb/plan/tdd.t`; `t/verb/plan/freeze.t::test_refuses_non_incubator_plan` (the freeze refusal keeps its words).
 - [ ] Task 1.5: `plan freeze`. Tests: checked unchanged: every test of `t/verb/plan/freeze.t`.
-- [ ] Task 1.6: `plan start` (#272, #273). Tests: Required Tests, Task 1.6. Checked unchanged: every other test of `t/verb/plan/start.t`, among them `test_restart_keeps_first_base`, `test_restart_keeps_filled_block_and_scratch`, `test_restart_fills_missing_block_and_scratch`, `test_restart_of_started_plan_not_gated_by_blocker`.
+- [ ] Task 1.6: `plan start` (#272, #273); the `aapp-start` skill: a restart continues development (#273). Tests: Required Tests, Task 1.6. Checked unchanged: every other test of `t/verb/plan/start.t`, among them `test_restart_keeps_first_base`, `test_restart_keeps_filled_block_and_scratch`, `test_restart_fills_missing_block_and_scratch`, `test_restart_of_started_plan_not_gated_by_blocker`.
 - [ ] Task 1.7: `plan freeze-start`. Tests: checked unchanged: every test of `t/verb/plan/freeze-start.t`.
 - [ ] Task 1.8: `plan done`. Tests: Required Tests, Task 1.8. Checked unchanged: the other tests of `t/verb/plan/done.t` (one integrate word each, `no-integrate` alone in `t/actions/E6.pm`), `t/verb/commit.t`'s `plan done P-2 no-integrate` calls.
 - [ ] Task 1.9: `plan abort`, `reason` a keyword among the tokens. Tests: Required Tests, Task 1.9. Checked unchanged: every other test of `t/verb/plan/abort.t` (`reason` with `confirm` in any order), `t/verb/plan_restore.t`.
@@ -180,7 +181,7 @@ Task 2.2, `review flag`:
 
 ### Phase 3: Contracts and documentation
 - [ ] Task 3.1: Contracts `lib/docs/verbs/plan.md`, `lib/docs/verbs/review.md`, each form in the help notation; `CHEATSHEET.md`; the group expansion of `conflict-check` and the three scopes of `conflict-free` in plain words (§2.1).
-- [ ] Task 3.2: The user pages this plan's change touches (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/01-lifecycle-state-machine.md`, `docs/reference/03-configuration-matrix.md`, `docs/reference/07-issue-protocol.md`, `docs/reference/08-output-json.md`, `docs/reference/14-agent-skills-and-slash-commands.md`, `docs/reference/16-group-amendments.md`, `docs/recipes/troubleshooting/worktree-collision-recovery.md`, `MANUAL.md`; each re-checked against the code at refine.
+- [ ] Task 3.2: The user pages this plan's change touches (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/01-lifecycle-state-machine.md`, `docs/reference/03-configuration-matrix.md`, `docs/reference/07-issue-protocol.md`, `docs/reference/08-output-json.md`, `docs/reference/14-agent-skills-and-slash-commands.md`, `docs/reference/16-group-amendments.md`, `docs/reference/21-review-process.md`, `docs/recipes/troubleshooting/worktree-collision-recovery.md`, `docs/recipes/workflows/plan-and-code-review.md`, `MANUAL.md`; each re-checked against the code at refine.
 - [ ] Task 3.3: The final member of P-204 gets the clean-up task for the shared texts: the plan and review commands and the lifecycle prefix table in `templates/seeds/AGENTS.md`, and `templates/skills/aapp-review/SKILL.md`.
 - [ ] Task 3.4: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the changes.
 
@@ -245,8 +246,11 @@ Task 2.2, `review flag`:
 - [ ] `docs/reference/08-output-json.md` -> The plan and review documents.
 - [ ] `docs/reference/14-agent-skills-and-slash-commands.md` -> `aapp-review` skill.
 - [ ] `docs/reference/16-group-amendments.md` -> `plan abort` of a member.
+- [ ] `docs/reference/21-review-process.md` -> `review flag` form.
 - [ ] `docs/recipes/troubleshooting/worktree-collision-recovery.md` -> `plan abort`.
+- [ ] `docs/recipes/workflows/plan-and-code-review.md` -> `review flag` form.
 - [ ] `MANUAL.md` -> The plan commands.
+- [ ] `templates/skills/aapp-start/SKILL.md` -> A restart continues development (#273).
 - [x] `lib/AAPP/Runner/Plan/Tdd.pm` -> R16 (by P-153)
 
 ### 🧪 Required Test Files
@@ -269,7 +273,8 @@ Task 2.2, `review flag`:
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Unchanged.
 - [ ] `lib/AAPP/Runner/Plan/Draft.pm` -> Moved by P-153.
 - [ ] `lib/AAPP/Runner/Plan/Restore.pm` -> Moved by P-153.
-- [ ] `templates/` -> The shared texts are the final member's (Task 3.3).
+- [ ] `templates/seeds/AGENTS.md` -> A shared text, the final member's (Task 3.3).
+- [ ] `templates/skills/aapp-review/SKILL.md` -> A shared text, the final member's (Task 3.3).
 
 ### Amendments
 - R16 2026-11-26 · `lib/AAPP/Runner/Plan/Tdd.pm` · plan draft returns a result (P-153 §2.9): tdd's auto-draft renders it and takes its return number (by P-153, landed `3e560551`)
@@ -282,6 +287,7 @@ Task 2.2, `review flag`:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-27:** Checked against the landed members: `plan status` refusals name `status`; the review pages `21-review-process.md` and `plan-and-code-review.md` join Task 3.2; #273's skill half (`aapp-start`) joins Task 1.6, Out of Bounds names the two shared texts.
 * **2026-11-25:** Test inventory: new and altered tests in §3 Required Tests by task, the tests kept green named per task; `conflict-check` takes one or more ids (a group id counts as its members) and its help explains it; three action files join the Target Files, the six checked-only test files leave them; the test files in §4.
 * **2026-11-24:** The short forms are aliases (P-153); `plan start`, `freeze-start` and `done` pass through P-153's kind switch, and this plan moves the plan-kind modules behind it.
 * **2026-11-24:** Aligned with P-204 §2: every `plan` and `review` command no member before it moves, one task each, through `args_read` and the result renderer; `plan abort` keeps `[ reason "<text>" ]`; the help notation; #260, #239, #272, #273, #287 (its refusal text); `plan <unknown-id>` refused; the shared texts go to the final member.
