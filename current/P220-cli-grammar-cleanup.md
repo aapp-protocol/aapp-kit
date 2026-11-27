@@ -79,6 +79,7 @@ The same one-line legend stands in `aapp help` (P-217) and `CHEATSHEET.md` (P-15
   These files join the Target Files at this plan's turn.
 - The release skill's form (P-217): `templates/skills/aapp-release/SKILL.md` line 37 shows `aapp release <version-or-bump> json yes`; `json` is the trailing flag, so it reads `aapp release <version-or-bump> yes json`. P-217 has `templates/` out of bounds.
 - The checks that name a removed form leave (P-214): a clean break leaves nothing that names the old form, a test included. `t/verb/plan.t::test_plan_status_short_form_gone` drops its `aapp plan-status` check (P-153) and is named for what it keeps; `t/verb/amend.t::test_amend_is_its_own_verb` drops its `aapp plan amend` check (P-205); `t/core/group_docs.t`'s "no old form" check of the amend refusal leaves (P-205); their test lines in `lib/docs/verbs/plan.md` and `lib/docs/verbs/amend.md` follow. These files join the Target Files at this plan's turn.
+- A bare noun answers the same short advisory kit-wide (P-214): `aapp <noun> <word>: <its words>; see 'aapp help <noun>'`, exit 0, in place of printing the noun's whole help (P-204 §2) or a noun's own answer. `aapp review` answers so since P-214; today `group`, `pause` and `amend` print their forms through `AAPP::Runner::delegate`, `issue` prints an `[ ERROR ]` advisory, and `pickup` and `hooks` run a default word. The one advisory lives in `AAPP::Runner::delegate`, and `review`'s own leaves; the bare-noun tests and their contract lines follow. These files join the Target Files at this plan's turn.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break`.
@@ -129,6 +130,7 @@ Task 4.2, the pickup documents:
 - [ ] Task 4.4: The trailing `help` leaves the kit; `aapp plan draft help` drafts and points to `aapp help draft` and `aapp plan rename` (§2.4, P-217). Tests: the trailing-help tests listed in §2.4 leave; a new `t/verb/plan` draft test for the pointer.
 - [ ] Task 4.5: The release skill's form puts `json` last (§2.4, P-217). Checked unchanged: `t/core/template_sync.t`.
 - [ ] Task 4.5: The checks that name a removed form leave (§2.4, P-214): `plan-status` in `t/verb/plan.t`, `aapp plan amend` in `t/verb/amend.t` and `t/core/group_docs.t`, with their contract lines. Checked unchanged: the other checks of those tests.
+- [ ] Task 4.6: A bare noun answers the one short advisory, kit-wide, from `AAPP::Runner::delegate` (§2.4, P-214). Tests: the bare-noun test of each noun, with its contract line.
 
 ### Phase 5: Verification
 - [ ] Task 5.1: Full suite (`aapp test strict quiet`), on the feature branch with every member landed; log every finding outside the Target Files as an issue (`aapp issue log`).
