@@ -308,6 +308,7 @@ A group plan (`# 🧩 Group Plan P-<n>:`, the one marker verbs read) is a planni
 - **R24** 2026-11-26 · P-217 · `lib/docs/core/hooks.md` · P-217 help is catalog only: the fallthrough line names 'aapp <plugin> help' only · for P-218 — pending
 - **R25** 2026-11-26 · P-217 · `lib/docs/core/runner.md` · P-217 help is catalog only: a plugin's trailing help reaches the plugin, not 'aapp help <plugin>' · for P-220 — pending
 - **R26** 2026-11-27 · P-217 · `t/core/runner.t` · P-217 help returns a result: test_bare_noun_prints_its_help checks the result's rc, not a bare RETURN_OK · for P-220 — pending
+- **R27** 2026-11-27 · P-217 · `lib/AAPP/Runner.pm` · P-217 help returns a result: delegate's Returns comment names help's result in place of RETURN_OK · for P-220 — pending
 
 ### Decisions
 - **D1** 2026-11-25 · § 2. Shared Decisions · R5 · Word checks: allow_list for severity and type, the type in the list's own letters; both row-writing commands check the lists
