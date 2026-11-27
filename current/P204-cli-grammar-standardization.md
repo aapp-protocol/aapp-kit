@@ -308,7 +308,7 @@ A group plan (`# 🧩 Group Plan P-<n>:`, the one marker verbs read) is a planni
 - **R24** 2026-11-26 · P-217 · `lib/docs/core/hooks.md` · P-217 help is catalog only: the fallthrough line names 'aapp <plugin> help' only · for P-218 — closed · withdrawn: relied on R22; replaced by a request without the trailing help
 - **R25** 2026-11-26 · P-217 · `lib/docs/core/runner.md` · P-217 help is catalog only: a plugin's trailing help reaches the plugin, not 'aapp help <plugin>' · for P-220 — closed · withdrawn: trailing help is P-220 Task 4.4's; P-217 does not touch it
 - **R26** 2026-11-27 · P-217 · `t/core/runner.t` · P-217 help returns a result: test_bare_noun_prints_its_help checks the result's rc, not a bare RETURN_OK · for P-220 — committed
-- **R27** 2026-11-27 · P-217 · `lib/AAPP/Runner.pm` · P-217 help returns a result: delegate's Returns comment names help's result in place of RETURN_OK · for P-220 — approved (Lorand Veres)
+- **R27** 2026-11-27 · P-217 · `lib/AAPP/Runner.pm` · P-217 help returns a result: delegate's Returns comment names help's result in place of RETURN_OK · for P-220 — committed
 - **R28** 2026-11-27 · P-217 · `t/core/hooks.t` · P-217 help is catalog only: test_action_plugin_fallthrough drops its 'help <plugin>', 'help <plugin> full' and 'aapp <plugin> help' checks; the plugin run checks stay · for P-218 — approved (Lorand Veres)
 - **R29** 2026-11-27 · P-217 · `lib/docs/core/hooks.md` · P-217 help is catalog only: the fallthrough test line names the plugin runs only · for P-218 — approved (Lorand Veres)
 
