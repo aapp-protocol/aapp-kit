@@ -199,6 +199,7 @@ Task 1.5, `aapp develop`:
 ### Amendments
 - R19 2026-11-26 · `lib/AAPP/Runner/Help.pm` · The short forms become lib/aliases.tsv lines (P-153 Task 3.3a): help resolves a topic through AAPP::Runner::canonical_name, not short_form (by P-153, landed `3e560551`)
 - **DEV-1** 2026-11-27 · `lib/AAPP/Tests.pm` · The trailing help is taken out of this plan (P-220 Task 4.4 removes it): test_help_is_the_one_help is not written, and test's own help word leaves with no claim on what 'aapp test help' prints
+- **DEV-2** 2026-11-27 · `lib/docs/core/test_engine.md` · test_engine.md is left unchanged: a core contract lists its tests only, and the stream and the result are described in lib/docs/verbs/test.md (Task 1.3)
 
 ---
 
