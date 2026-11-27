@@ -105,13 +105,13 @@ Order: step 4 of P-204, beside P-214, after P-205 and P-153 (both change `Status
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
 
 Task 1.1, `aapp help`:
-- [ ] `t/verb/help.t::test_catalog_starts_with_legend` -> `aapp help` prints the notation legend above the verbs, the same line as `CHEATSHEET.md`'s
-- [ ] `t/verb/help.t::test_verb_text_wrapped_one_form_per_line` -> `aapp help issue` prints each form on its own line, the text wrapped to the width, no backticks
-- [ ] `t/verb/help.t::test_help_json_document` -> `aapp help commit json` prints one object with the verb, its forms and the text unwrapped
-- [ ] `t/verb/help.t::test_help_verb_is_short` -> altered: the synopsis and each Ingress line as `aapp help` renders them (wrapped, no backticks), not the contract's raw lines
-- [ ] `t/verb/help.t::test_help_verb_full` -> altered: `full` prints the whole contract rendered the same way
-- [ ] `t/verb/help.t::test_help_flag_full` -> altered: `aapp commit --help full` prints the same text as `aapp help commit full`
-- [ ] `t/verb/help.t::test_help_unknown_verb` -> altered: `aapp help nosuch` is refused by the verb catalog check, its message ending `see 'aapp help'`
+- [x] `t/verb/help.t::test_catalog_starts_with_legend` -> `aapp help` prints the notation legend above the verbs, the same line as `CHEATSHEET.md`'s
+- [x] `t/verb/help.t::test_verb_text_wrapped_one_form_per_line` -> `aapp help issue` prints each form on its own line, the text wrapped to the width, no backticks
+- [x] `t/verb/help.t::test_help_json_document` -> `aapp help commit json` prints one object with the verb, its forms and the text unwrapped
+- [x] `t/verb/help.t::test_help_verb_is_short` -> altered: the synopsis and each Ingress line as `aapp help` renders them (wrapped, no backticks), not the contract's raw lines
+- [x] `t/verb/help.t::test_help_verb_full` -> altered: `full` prints the whole contract rendered the same way
+- [x] `t/verb/help.t::test_help_flag_full` -> altered: `aapp commit --help full` prints the same text as `aapp help commit full`
+- [x] `t/verb/help.t::test_help_unknown_verb` -> altered: `aapp help nosuch` is refused by the verb catalog check, its message ending `see 'aapp help'`
 
 Task 1.2, `aapp status`:
 - [ ] `t/verb/status.t::test_board_follows_queue_for_members` -> queued members nested under their group appear in the queue's order
@@ -138,7 +138,7 @@ Task 1.5, `aapp develop`:
 - [ ] `t/core/install.t::test_develop_refuses_argument` -> any argument is refused; nothing is linked
 
 ### Phase 1: The commands, one task each
-- [ ] Task 1.1: `aapp help`, the legend, the readable contract (#233). Tests: Required Tests, Task 1.1. Checked unchanged: `t/verb/help.t::test_help_names_full`, `t/verb/help.t::test_help_after_verb`, `t/verb/help.t::test_help_after_verb_without_contract`, `t/core/verb_contracts.t::test_help_unknown_verb_refuses`.
+- [x] Task 1.1: `aapp help`, the legend, the readable contract (#233). Tests: Required Tests, Task 1.1. Checked unchanged: `t/verb/help.t::test_help_names_full`, `t/verb/help.t::test_help_after_verb`, `t/verb/help.t::test_help_after_verb_without_contract`, `t/core/verb_contracts.t::test_help_unknown_verb_refuses`.
 - [ ] Task 1.2: `aapp status`, its `json` check leaves; #214. Tests: Required Tests, Task 1.2. Checked unchanged:
   - the other tests of `t/verb/status.t`: the briefing's text is the result's message, as before; `test_short_json_refused` keeps `status short json` a usage error, `short` being the one-line terminal briefing
   - `t/core/output_json.t::test_status_json_parses`, `test_fields_match_reference`, `test_failure_is_error_document`, `test_error_codes`: the status document as before
