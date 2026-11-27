@@ -104,9 +104,11 @@ Order: step 4 of P-204, beside P-217, after P-153; P-206, P-208 and P-210 change
 
 Task 1.1, `aapp plan [ <id> ]`:
 - [ ] `t/verb/plan.t::test_plan_unknown_id_refused` -> `plan P-999` is refused naming the id, no hints printed, nothing changed (a new call of A003 in `t/actions/E0.pm`)
+- [ ] `t/verb/plan.t::test_prints_switchboard` -> altered: matches `aapp plan status` alone
 
 Task 1.2, `plan status`:
 - [ ] `t/verb/plan/status.t::test_status_unreadable_header_refused` -> a stray line before the title: the header named, exit 1
+
 Task 1.4, `plan tdd`:
 - [ ] `t/verb/plan/tdd.t::test_tdd_refusal_names_tdd` -> `tdd` of a frozen plan is refused naming `tdd`, never "can be frozen"
 
@@ -117,27 +119,23 @@ Task 1.6, `plan start`:
 Task 1.8, `plan done`:
 - [ ] `t/verb/plan/done.t::test_done_integrate_words_one_of` -> two of `squash`, `ff`, `hook`, `no-integrate` together are refused before any check
 
-Task 1.9, `plan abort`:
-- [ ] `t/verb/plan/abort.t::test_abort_reason_keyword` -> `reason "<text>"` among the tokens is recorded; a bare text is refused
-
 Task 1.11, `plan rename`:
 - [ ] `t/verb/plan/rename.t::test_rename_long_slug_fits_subject` -> a slug that makes the subject too long still renames; the subject fits `aapp.subjectMaxLen`
 - [ ] `t/verb/plan/rename.t::test_rename_moves_file_and_repairs_links` -> altered: the subject is `plan(rename): P-1 to P1-fresh-slug.md`
 
 Task 1.12, `plan block`:
-- [ ] `t/verb/plan/block.t::test_block_subject` -> `plan(block): <id> on #<n>`
+- [ ] `t/verb/plan/block.t::test_block_sets_status_appends_and_is_idempotent` -> altered: the subject is `plan(block): <id> on #<n>`
 
 Task 1.13, `plan unblock`:
-- [ ] `t/verb/plan/unblock.t::test_unblock_subject` -> `plan(unblock): <id> from #<n>`
+- [ ] `t/verb/plan/unblock.t::test_unblock_removes_and_restores_status` -> altered: the subject is `plan(unblock): <id> from #<n>`
 
 Task 1.14, `plan closes`:
-- [ ] `t/verb/plan/closes.t::test_closes_plan_first` -> `closes <id> add <num>` and `closes <id> remove <num>` work; `closes add <id> <num>` is refused
 - [ ] `t/verb/plan/closes.t::test_closes_refusals` -> altered: each refused call in the plan-first form
 - [ ] `t/verb/plan/closes.t::test_closes_add_and_remove_without_owner_block` -> altered: `closes P-1 add 2`, `closes P-1 remove 2`
 - A113 in `t/actions/E6.pm` calls `closes <id> add|remove <num>`; its readers in `t/verb/plan/done.t` keep their assertions: `test_refine_closes_lists_the_issue`, `test_refine_closes_refusals`, `test_refine_closes_remove`, `test_listed_row_is_untouched`, `test_done_archives_listed_issues`, `test_done_unblocks_and_notifies`, `test_plan_not_squashed_for_listed_issue`, `test_already_archived_is_skipped`, `test_issue_on_another_branch_stays_open`
 
 Task 1.15, `plan queue`:
-- [ ] `t/verb/plan/queue.t::test_queue_subjects` -> `plan(queue): <id> …` and `plan(queue): <id> removed`
+- [ ] `t/verb/plan/queue.t::test_queue_seeds_places_moves_and_removes` -> altered: the subjects are `plan(queue): <id> …` and `plan(queue): <id> removed`
 
 Task 1.17, `plan conflict-check`:
 - [ ] `t/verb/plan/conflict-check.t::test_conflict_check_needs_two` -> one plain plan id is refused with `needs two or more plans`; one group id with two members is checked
@@ -146,13 +144,12 @@ Task 2.1, `review draft` and the review words:
 - [ ] `t/verb/review.t::test_bare_lists_words` -> altered: a bare `aapp review` prints `aapp help review`'s text; `review frob P-5` is refused naming `frob` and `see 'aapp help review'`
 
 Task 2.2, `review flag`:
-- [ ] `t/verb/review.t::test_flag_finding_last` -> `file <path>` before the finding; the finding before `file` is refused
 - [ ] `t/verb/review.t::test_flag_numbers_and_marks_outside_targets` -> altered: A611's `flag2` and `flag3` give `file` first
 - [ ] `t/verb/review.t::test_fix_done_waits_for_amendment` -> altered: its three flags give `file` first
 - [ ] `t/verb/review.t::test_events_are_logged` -> altered: through A611's `flag3`
 
 ### Phase 1: The `plan` commands, one task each
-- [ ] Task 1.1: `aapp plan [ <id> ]` (`lib/AAPP/Runner/Plan.pm`). Tests: Required Tests, Task 1.1. Checked unchanged: `t/verb/plan.t::test_prints_switchboard`, `test_changes_nothing`.
+- [ ] Task 1.1: `aapp plan [ <id> ]` (`lib/AAPP/Runner/Plan.pm`). Tests: Required Tests, Task 1.1. Checked unchanged: `t/verb/plan.t::test_changes_nothing`.
 - [ ] Task 1.2: `plan status` (#239); its refusals name `status`. Tests: Required Tests, Task 1.2. Checked unchanged: every test of `t/verb/plan/status.t`.
 - [ ] Task 1.3: `plan active`. Tests: checked unchanged: every test of `t/verb/plan/active.t`.
 - [ ] Task 1.4: `plan tdd` (#287, the refusal names `tdd`). Tests: Required Tests, Task 1.4. Checked unchanged: every test of `t/verb/plan/tdd.t`; `t/verb/plan/freeze.t::test_refuses_non_incubator_plan` (the freeze refusal keeps its words).
@@ -160,13 +157,13 @@ Task 2.2, `review flag`:
 - [ ] Task 1.6: `plan start` (#272, #273); the `aapp-start` skill: a restart continues development (#273). Tests: Required Tests, Task 1.6. Checked unchanged: every other test of `t/verb/plan/start.t`, among them `test_restart_keeps_first_base`, `test_restart_keeps_filled_block_and_scratch`, `test_restart_fills_missing_block_and_scratch`, `test_restart_of_started_plan_not_gated_by_blocker`.
 - [ ] Task 1.7: `plan freeze-start`. Tests: checked unchanged: every test of `t/verb/plan/freeze-start.t`.
 - [ ] Task 1.8: `plan done`. Tests: Required Tests, Task 1.8. Checked unchanged: the other tests of `t/verb/plan/done.t` (one integrate word each, `no-integrate` alone in `t/actions/E6.pm`), `t/verb/commit.t`'s `plan done P-2 no-integrate` calls.
-- [ ] Task 1.9: `plan abort`, `reason` a keyword among the tokens. Tests: Required Tests, Task 1.9. Checked unchanged: every other test of `t/verb/plan/abort.t` (`reason` with `confirm` in any order), `t/verb/plan_restore.t`.
+- [ ] Task 1.9: `plan abort`, `reason` a keyword among the tokens. Tests: checked unchanged: every test of `t/verb/plan/abort.t` (`reason` with `confirm` in any order), `t/verb/plan_restore.t`.
 - [ ] Task 1.10: `plan commit`. Tests: checked unchanged: every test of `t/verb/plan/commit.t`.
 - [ ] Task 1.11: `plan rename` (#260), subject `plan(rename):`. Tests: Required Tests, Task 1.11. Checked unchanged: `t/verb/plan/rename.t::test_rename_refusals`.
-- [ ] Task 1.12: `plan block`, subject `plan(block):`. Tests: Required Tests, Task 1.12. Checked unchanged: both tests of `t/verb/plan/block.t`.
-- [ ] Task 1.13: `plan unblock`, subject `plan(unblock):`. Tests: Required Tests, Task 1.13. Checked unchanged: both tests of `t/verb/plan/unblock.t`.
+- [ ] Task 1.12: `plan block`, subject `plan(block):`. Tests: Required Tests, Task 1.12. Checked unchanged: `t/verb/plan/block.t::test_block_refuses_unknown_or_closed_issue`.
+- [ ] Task 1.13: `plan unblock`, subject `plan(unblock):`. Tests: Required Tests, Task 1.13. Checked unchanged: `t/verb/plan/unblock.t::test_unblock_refusals`.
 - [ ] Task 1.14: `plan closes`, the plan first. Tests: Required Tests, Task 1.14.
-- [ ] Task 1.15: `plan queue`, subject `plan(queue):`. Tests: Required Tests, Task 1.15. Checked unchanged: both tests of `t/verb/plan/queue.t`.
+- [ ] Task 1.15: `plan queue`, subject `plan(queue):`. Tests: Required Tests, Task 1.15. Checked unchanged: `t/verb/plan/queue.t::test_queue_refusals`.
 - [ ] Task 1.16: `plan rebase`. Tests: checked unchanged: every test of `t/verb/plan/rebase.t`.
 - [ ] Task 1.17: `plan conflict-check`, one or more ids, its `json` check leaves; its help explains the group expansion (§2.1). Tests: Required Tests, Task 1.17. Checked unchanged: every test of `t/verb/plan/conflict-check.t`, among them `test_conflict_check_many_plans_and_group_expands` (one group id).
 - [ ] Task 1.18: `plan conflict-free`, its `json` check leaves; its help explains the three scopes (§2.1). Tests: checked unchanged: every test of `t/verb/plan/conflict-free.t`, among them `test_conflict_subcommands_json_token_output`.
@@ -225,7 +222,6 @@ Task 2.2, `review flag`:
 - [ ] `t/verb/plan/tdd.t` -> #287.
 - [ ] `t/verb/plan/start.t` -> #272, #273.
 - [ ] `t/verb/plan/done.t` -> The integrate words.
-- [ ] `t/verb/plan/abort.t` -> `reason` keyword.
 - [ ] `t/verb/plan/rename.t` -> Subject; #260.
 - [ ] `t/verb/plan/block.t` -> Subject.
 - [ ] `t/verb/plan/unblock.t` -> Subject.
@@ -258,7 +254,6 @@ Task 2.2, `review flag`:
 - `t/verb/plan/tdd.t`
 - `t/verb/plan/start.t`
 - `t/verb/plan/done.t`
-- `t/verb/plan/abort.t`
 - `t/verb/plan/rename.t`
 - `t/verb/plan/block.t`
 - `t/verb/plan/unblock.t`
@@ -285,6 +280,7 @@ Task 2.2, `review flag`:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-27:** Tests trimmed: the old-form refusals (`closes`, `flag`) and the bare-text `abort` refusal go with their tests; the block, unblock and queue subjects are checked in their existing tests; the switchboard test matches `aapp plan status` alone.
 * **2026-11-27:** Checked against the landed members: `plan status` refusals name `status` (no test: a clean break); the review pages `21-review-process.md` and `plan-and-code-review.md` join Task 3.2; #273's skill half (`aapp-start`) joins Task 1.6, Out of Bounds names the two shared texts.
 * **2026-11-25:** Test inventory: new and altered tests in §3 Required Tests by task, the tests kept green named per task; `conflict-check` takes one or more ids (a group id counts as its members) and its help explains it; three action files join the Target Files, the six checked-only test files leave them; the test files in §4.
 * **2026-11-24:** The short forms are aliases (P-153); `plan start`, `freeze-start` and `done` pass through P-153's kind switch, and this plan moves the plan-kind modules behind it.
