@@ -8,46 +8,54 @@ use 5.026;
 use File::Copy ();
 use AAPP::CommitEngine ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
+use AAPP::Git::Refs ();
 use AAPP::Logger ();
 use AAPP::Paths  ();
 use AAPP::Plan   ();
+use AAPP::Runner ();
+use AAPP::Runner::Plan ();
 use AAPP::State  ();
+use AAPP::Util   ();
 
-our $USAGE = 'aapp plan queue <id> [top | normal | low | before <id> | remove]';
+# 'queue <id> [ top | normal | low | before <id> | remove ]'
+our %SPEC = (
+    verb     => 'plan queue',
+    targets  => [$AAPP::Runner::Plan::PLAN],
+    keywords => { before => 'optional' },
+    tokens   => [qw(top normal low remove)],
+    texts    => 0,
+);
 
 # Usage     : AAPP::Runner::Plan::Queue->run($id, [top | normal | low | before <id> | remove])
 # Purpose   : 'aapp plan queue': a person places a plan in the plans queue (.plans/plans_road_map.md) at a
 #             level (Normal by default) or just before another queued plan, moves it, or takes it off;
 #             the queue alone is committed. `aapp status` orders the board by it.
-# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+# Returns   : The result: plan_id, level ('remove' when taken off), before, commit; a refusal on error.
 sub run
 {
-    my ( $class, $query, @args ) = @_;
-    if ( !defined $query || $query eq '' ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Plan] Usage: $USAGE" );
-        return RETURN_FAIL;
+    my ( $class, @args ) = @_;
+    my ( $rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
     }
-    my ( $level, $before, $remove ) = ( 'normal', undef, 0 );
-    my $word = shift(@args);
-    if ( defined $word && $word eq 'remove' ) {
-        $remove = 1;
-    } elsif ( defined $word && $word eq 'before' ) {
-        $before = shift(@args);
-        if ( !defined $before || $before eq '' ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Plan] 'before' needs a plan. Usage: $USAGE" );
-            return RETURN_FAIL;
-        }
-    } elsif ( defined $word && exists $AAPP::Plan::QUEUE_HEADING{$word} ) {
-        $level = $word;
-    } elsif ( defined $word ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Plan] Unknown token '$word'. Usage: $USAGE" );
-        return RETURN_FAIL;
+    my @given = ( sort( keys %{ $parsed->{tokens} } ), ( defined $parsed->{keywords}{before} ? ('before') : () ) );
+    if ( @given > 1 ) {
+        return AAPP::Runner::refusal( 'One of top, normal, low, before <id> or remove, not ' . join( ' and ', @given ) . "; see 'aapp help plan'" );
     }
-    if (@args) {
-        AAPP::Logger::print_msg( 'ERROR', "[Plan] Usage: $USAGE" );
-        return RETURN_FAIL;
-    }
-    my $pf = AAPP::Plan::plan_file( $query, 'queue' );
+    my $word = $given[0] // 'normal';
+    my %data;
+    return AAPP::Runner::Plan::outcome( sub { return queue( $parsed->{targets}[0], $word, $parsed->{keywords}{before}, \%data ) }, 'The plans queue was not changed.', sub { return \%data } );
+}
+
+# Usage     : my $rc = queue($id, 'normal' | 'remove' | 'before' | ..., $before_id, \%data)
+# Purpose   : The queue's new order and its commit; %data gets plan_id, level, before and commit.
+# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+sub queue
+{
+    my ( $query, $word, $before, $data ) = @_;
+    my $remove = $word eq 'remove' ? 1 : 0;
+    my $level  = ( $remove || $word eq 'before' ) ? 'normal' : $word;
+    my $pf     = AAPP::Plan::plan_file( $query, 'queue' );
     if ( !defined $pf ) {
         return RETURN_FAIL;
     }
@@ -64,7 +72,7 @@ sub run
             AAPP::Logger::print_msg( 'ERROR', "[Plan] $pid is not queued." );
             return RETURN_FAIL;
         }
-        ( $subject, $said ) = ( "roadmap: queue $pid removed", "$pid is off the plans queue." );
+        ( $subject, $said ) = ( "plan(queue): $pid removed", "$pid is off the plans queue." );
     } else {
         my $line = defined $old ? $old->[1] : "- `$pid` " . AAPP::Plan::title_of($pf) . ' (queued ' . AAPP::Plan::today() . ')';
         if ( defined $before ) {
@@ -84,16 +92,15 @@ sub run
             }
             $level = $kept[$at][0];
             splice( @kept, $at, 0, [ $level, $line, $pid ] );
-            $said = "$pid is queued before $bid ($level).";
+            ( $subject, $said ) = ( "plan(queue): $pid before $bid", "$pid is queued before $bid ($level)." );
         } else {
             if ( defined $old && $old->[0] eq $level ) {
                 AAPP::Logger::print_msg( 'ERROR', "[Plan] $pid is already queued ($level)." );
                 return RETURN_FAIL;
             }
             push @kept, [ $level, $line, $pid ];
-            $said = defined $old ? "$pid moved to $level in the plans queue." : "$pid is queued ($level).";
+            ( $subject, $said ) = ( "plan(queue): $pid $level", defined $old ? "$pid moved to $level in the plans queue." : "$pid is queued ($level)." );
         }
-        $subject = "roadmap: queue $pid";
     }
     if ( AAPP::Plan::queue_set(@kept) != RETURN_OK ) {
         AAPP::Logger::print_msg( 'ERROR', "[Plan] Could not write $AAPP::Plan::QUEUE_FILE." );
@@ -103,6 +110,8 @@ sub run
         return RETURN_ERROR;
     }
     AAPP::Logger::log_event( 'plan', 'queue', { id => $pid, level => $remove ? 'remove' : $level, before => $before // '' } );
+    my ( undef, $sha ) = AAPP::Git::Refs::rev( 'HEAD', { dir => AAPP::State::plans_root() } );
+    %{$data} = ( plan_id => $pid, level => $remove ? 'remove' : $level, before => $before // '', commit => $sha // '' );
     AAPP::Logger::print_msg( 'NOTICE', "🗺️  [Plan] $said" );
     return RETURN_OK;
 }

@@ -12,26 +12,61 @@ use AAPP::JSON   ();
 use AAPP::Logger ();
 use AAPP::Paths  ();
 use AAPP::Plan   ();
+use AAPP::Runner ();
+use AAPP::Runner::Plan ();
 use AAPP::State  ();
+use AAPP::Util   ();
+
+# 'active [ <id> | swap | clear ]'
+our %SPEC = (
+    verb    => 'plan active',
+    targets => [ { name => 'id', count => 'optional' } ],
+    tokens  => [qw(swap clear)],
+    texts   => 0,
+);
 
 # Usage     : AAPP::Runner::Plan::Active->run([$id | 'swap' | 'clear'])
 # Purpose   : 'aapp plan active': shows this checkout's active plan (or the one plan in development it
 #             would find), binds a plan, swaps with the previous one, or clears the buffer.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+# Returns   : The result: active, previous, buffer; a refusal on error.
 sub run
 {
-    my ( $class, $sub ) = @_;
+    my ( $class, @args ) = @_;
+    my ( $rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
+    }
+    my @given = ( ( defined $parsed->{targets}[0] ? ('<id>') : () ), sort keys %{ $parsed->{tokens} } );
+    if ( @given > 1 ) {
+        return AAPP::Runner::refusal( 'One of <id>, swap or clear, not ' . join( ' and ', @given ) . "; see 'aapp help plan'" );
+    }
     my $buf  = AAPP::State::active_buffer_file();
     my $prev = "$buf.prev";
-    if ( !defined $sub || $sub eq '' ) {
-        return show($buf);
+    my $data = sub { return { active => AAPP::Plan::buffer_value($buf), previous => -f $prev ? AAPP::Plan::buffer_value($prev) : '', buffer => $buf } };
+    my $word = $given[0] // '';
+    if ( $word eq '' ) {
+        # The report prints as it is, unless json.
+        if ($AAPP::Runner::global_json) {
+            AAPP::Util::call_with_message( sub { return show($buf) } );
+        } else {
+            show($buf);
+        }
+        return { rc => RETURN_OK, message => '', data => $data->(), notices => [] };
     }
-    if ( $sub eq 'swap' ) {
-        return swap( $buf, $prev );
-    }
-    if ( $sub eq 'clear' ) {
-        return clear( $buf, $prev );
-    }
+    my %step = (
+        swap   => sub { return swap( $buf, $prev ) },
+        clear  => sub { return clear( $buf, $prev ) },
+        '<id>' => sub { return bind_plan( $parsed->{targets}[0], $buf ) },
+    );
+    return AAPP::Runner::Plan::outcome( $step{$word}, 'The active plan buffer was not changed.', $data );
+}
+
+# Usage     : my $rc = bind_plan($id, $buffer)
+# Purpose   : Binds a plan no other worktree holds.
+# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+sub bind_plan
+{
+    my ( $sub, $buf ) = @_;
     my $pf = AAPP::Plan::plan_file( $sub, 'active' );
     if ( !defined $pf ) {
         return RETURN_FAIL;

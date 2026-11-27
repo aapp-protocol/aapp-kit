@@ -31,7 +31,7 @@ sub fixture
 sub test_closes_refusals
 {
     my ($self) = @_;
-    foreach my $args ( [ 'closes', 'add', 'P-1' ], [ 'closes', 'add', 'P-1', '1' ], [ 'closes', 'add', 'P-1', '999' ], [ 'closes', 'remove', 'P-1', '2' ] ) {
+    foreach my $args ( [ 'closes', 'P-1', 'add' ], [ 'closes', 'P-1', 'add', '1' ], [ 'closes', 'P-1', 'add', '999' ], [ 'closes', 'P-1', 'remove', '2' ] ) {
         my $r = $self->verb_call( 'plan', @$args );
         $self->true_or_die( $r->{exit} != 0, "closes @$args refused" );
     }
@@ -41,11 +41,11 @@ sub test_closes_refusals
 sub test_closes_add_and_remove_without_owner_block
 {
     my ($self) = @_;
-    my $add = $self->verb_call( 'plan', 'closes', 'add', 'P-1', '2' );
+    my $add = $self->verb_call( 'plan', 'closes', 'P-1', 'add', '2' );
     $self->eq_or_die( $add->{exit}, 0, 'closes add succeeds from main checkout: ' . $add->{err} );
     $self->eq_or_die( AAPP::Tests::plan_value( '.plans/current/P1-demo.md', 'Also Closes' ), '#2', 'Also Closes lists #2' );
 
-    my $rem = $self->verb_call( 'plan', 'closes', 'remove', 'P-1', '2' );
+    my $rem = $self->verb_call( 'plan', 'closes', 'P-1', 'remove', '2' );
     $self->eq_or_die( $rem->{exit}, 0, 'closes remove succeeds: ' . $rem->{err} );
     $self->true_or_die( !defined AAPP::Tests::plan_value( '.plans/current/P1-demo.md', 'Also Closes' ), 'Also Closes no longer lists #2' );
     return 1;

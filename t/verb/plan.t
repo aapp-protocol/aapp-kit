@@ -11,7 +11,7 @@ use AAPP::Tests ();
 # Checks only: each reads the snapshot of A003 (t/actions/E0.pm). The words are in t/verb/plan/.
 # Classes (P-159): test_prints_switchboard TEXT; test_changes_nothing TEXT + git state.
 
-our %NEEDS = map { ( $_ => ['A003'] ) } qw(test_prints_switchboard test_changes_nothing);
+our %NEEDS = map { ( $_ => ['A003'] ) } qw(test_prints_switchboard test_changes_nothing test_plan_unknown_id_refused);
 
 # Usage     : my $r = call($self, 'switchboard')
 # Purpose   : One named call of A003; 'all' holds stdout and stderr.
@@ -28,8 +28,18 @@ sub test_prints_switchboard
     my ($self) = @_;
     my $r = call( $self, 'switchboard' );
     $self->eq_or_die( $r->{exit}, 0, 'exit' );
-    $self->true_or_die( $r->{all} =~ /aapp plan[- ]status/, 'names plan status', $r->{all} );
-    $self->true_or_die( $r->{all} =~ /aapp (?:plan )?active/, 'names plan active', $r->{all} );
+    $self->true_or_die( $r->{all} =~ /aapp plan status/, 'names plan status', $r->{all} );
+    return 1;
+}
+
+sub test_plan_unknown_id_refused
+{
+    my ($self) = @_;
+    my $r = call( $self, 'unknown' );
+    $self->eq_or_die( $r->{exit}, 1, 'exit', $r->{all} );
+    $self->match_or_die( $r->{all}, qr/No plan 'P-999'/, 'the refusal names the id' );
+    $self->true_or_die( $r->{all} !~ /To inspect plan status|Planning Switchboard/, 'no hints printed', $r->{all} );
+    $self->eq_or_die( $self->action('A003')->{facts}{same}, 1, 'nothing changed' );
     return 1;
 }
 

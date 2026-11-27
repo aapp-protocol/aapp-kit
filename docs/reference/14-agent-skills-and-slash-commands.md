@@ -23,7 +23,7 @@ The kit ships 12 skills and one alias in `templates/skills/`; `aapp init` and `a
 | **`aapp-tdd`** | `.agents/skills/aapp-tdd/SKILL.md` | Declares a plan's failure-first tests (§3 identifiers, §4 test files) before freeze. |
 | **`aapp-review`** | `.agents/skills/aapp-review/SKILL.md` | Reviews a plan by its Status: in design, through its RFC (`aapp review draft`); in development, through signed findings (`aapp review flag`) the implementer answers with fixes. Never opens amendment requests. |
 | **`aapp-freeze`** | `.agents/skills/aapp-freeze/SKILL.md` | Reviews the refine checklist (`.plans/pickup/scratch/<plan-id>.md`), checks open questions, and locks design/Blast Radius with `aapp freeze`. |
-| **`aapp-start`** | `.agents/skills/aapp-start/SKILL.md` | Starts a frozen plan (`⚡ In Development`), writes the execution-invariants checklist to `.plans/pickup/scratch/<plan-id>.md`, opens its worktree when `aapp.planWorktrees` is on, and begins §3; a group member first reads its group's specification (`aapp group spec <gid>`). `aapp start` on a group runs `aapp group start`. |
+| **`aapp-start`** | `.agents/skills/aapp-start/SKILL.md` | Starts a frozen plan (`⚡ In Development`), writes the execution-invariants checklist to `.plans/pickup/scratch/<plan-id>.md`, opens its worktree when `aapp.planWorktrees` is on, and begins §3; a group member first reads its group's specification (`aapp group spec <gid>`). `aapp start` on a group runs `aapp group start`; on a plan already `⚡ In Development` it is a restart, and the agent continues the plan's work. |
 | **`aapp-fix`** | `.agents/skills/aapp-fix/SKILL.md` | Fixes one queued issue (or the next plan blocker) through a temporary mini plan in `.workspace/fix-<num>`. |
 | **`aapp-done`** | `.agents/skills/aapp-done/SKILL.md` | Archives an implemented plan: moves it to `.plans/done/`, appends the archive ledger, closes its issue. `aapp done <id>` resolves by kind: a group runs `aapp group done`, a plan `aapp plan done`. |
 | **`aapp-pause`** | `.agents/skills/aapp-pause/SKILL.md` | Emergency brake: quarantines in-flight work per worktree into stashes, shows the pause state, resumes. |
@@ -44,7 +44,7 @@ An agent that supports skills exposes each one as a slash command. The skill the
 | `/aapp-plan [slug]`, `/plan` | `aapp-plan` | `aapp draft <slug>` |
 | `/aapp-digest [idea \| #<num>]` | `aapp-digest` | `aapp draft <slug>` or `aapp draft <slug> issue <num>` |
 | `/aapp-tdd <id>` | `aapp-tdd` | `aapp tdd <id>` |
-| `/aapp-review <id \| slug>` | `aapp-review` | `aapp review draft <id>` in design; `aapp review flag <id> "<finding>"` in development |
+| `/aapp-review <id \| slug>` | `aapp-review` | `aapp review draft ( <id> \| <slug> )` in design; `aapp review flag <id> [ file <path> ] "<finding>"` in development |
 | `/aapp-freeze <id>` | `aapp-freeze` | `aapp freeze <id>` |
 | `/aapp-start <id>` | `aapp-start` | `aapp start <id>` |
 | `/aapp-fix [#<num>]` | `aapp-fix` | `aapp issue fix <num>` (or `next-blocker`), `aapp commit`, `aapp issue close <num>` |

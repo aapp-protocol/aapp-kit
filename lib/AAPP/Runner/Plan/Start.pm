@@ -14,22 +14,97 @@ use AAPP::JSON   ();
 use AAPP::Logger ();
 use AAPP::Paths  ();
 use AAPP::Plan   ();
+use AAPP::Runner ();
+use AAPP::Runner::Plan ();
 use AAPP::State  ();
+use AAPP::Util   ();
+
+# 'start <id> [ worktree <path> [ branch <name> ] ]', the form freeze-start shares.
+our %SPEC = (
+    verb     => 'plan start',
+    targets  => [$AAPP::Runner::Plan::PLAN],
+    keywords => { worktree => 'optional', branch => 'optional' },
+    texts    => 0,
+);
 
 # Usage     : AAPP::Runner::Plan::Start->run($id, [worktree <path> [branch <name>]])
 # Purpose   : 'aapp plan start': a 🔷 Frozen plan goes ⚡ In Development, in its own branch and worktree
 #             (aapp.planWorktrees, 'worktree', or a plan made for an issue) or in this checkout. Refuses
 #             plans held elsewhere or colliding with in-flight work. A group reaches 'aapp group start'
 #             through the kind switch of AAPP::Runner::Plan.
-# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+# Returns   : The result: plan_id, file, status, branch, commit; a refusal before any change on error.
 sub run
 {
-    my ( $class, $query, @args ) = @_;
-    my $pf = AAPP::Plan::plan_file( $query, 'start' );
+    my ( $class, @args ) = @_;
+    my ( $rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
+    }
+    my %data;
+    return AAPP::Runner::Plan::outcome( sub { return start( $parsed, \%data ) }, 'The plan was not started.', sub { return \%data } );
+}
+
+# Usage     : my $rc = start(\%parsed, \%data)
+# Purpose   : The checks and the start; a plan blocked only on closed issues is unblocked first, and put
+#             back when a check refuses. %data gets the plan's fields (lifecycle_data).
+# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+sub start
+{
+    my ( $parsed, $data ) = @_;
+    my $query = $parsed->{targets}[0];
+    my $pf    = AAPP::Plan::plan_file( $query, 'start' );
     if ( !defined $pf || AAPP::Plan::refuse_uncommitted( $pf, 'Start' ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
-    my ( $rc, $wt ) = AAPP::Plan::wt_tokens( 'Start Refusal', @args );
+    my $before = AAPP::Plan::snapshot($pf) // return RETURN_ERROR;
+    my $unblocked = unblock_closed($pf);
+    if ( !defined $unblocked ) {
+        return RETURN_ERROR;
+    }
+    my $rc = start_checked( $pf, $query, $parsed->{keywords} );
+    if ( $rc != RETURN_OK && $unblocked && ( AAPP::Config::plan_status_slug($pf) // '' ) ne 'in-development' ) {
+        AAPP::Plan::plan_rollback( $pf, $before );
+    }
+    if ( $rc == RETURN_OK ) {
+        %{$data} = %{ AAPP::Runner::Plan::lifecycle_data($pf) };
+    }
+    return $rc;
+}
+
+# Usage     : my $done = unblock_closed($plan_file)
+# Purpose   : A 🟥 BLOCKED plan whose Blocked On names only closed issues (no permanent hotfix-limit mark)
+#             is unblocked: each id leaves, its recorded status comes back (AAPP::Issue::plan_unblock). No
+#             commit: the start commits the plan.
+# Returns   : 1 when it unblocked the plan, 0 when there was nothing to do; undef after an [ ERROR ] line.
+sub unblock_closed
+{
+    my ($pf) = @_;
+    if ( !AAPP::Config::plan_status_is( $pf, 'blocked' ) ) {
+        return 0;
+    }
+    require AAPP::Issue;
+    my ( $ids, undef, $perm ) = AAPP::Issue::blocked_on_parse( AAPP::State::plan_field( $pf, 'Blocked On' ) // '' );
+    if ( !@{$ids} || $perm ne '' || grep { defined AAPP::State::ledger_row( s/^#//r ) } @{$ids} ) {
+        return 0;
+    }
+    foreach my $id ( @{$ids} ) {
+        if ( AAPP::Issue::plan_unblock( $pf, $id ) != RETURN_OK ) {
+            AAPP::Logger::print_msg( 'ERROR', '[Start Refusal] Could not unblock ' . File::Basename::basename($pf) . " from $id." );
+            return;
+        }
+    }
+    AAPP::State::forget($pf);
+    AAPP::Logger::print_msg( 'INFO', '[Start] ' . AAPP::Plan::id_of($pf) . ' unblocked: ' . join( ', ', @{$ids} ) . ( @{$ids} == 1 ? ' is' : ' are' ) . ' closed.' );
+    return 1;
+}
+
+# Usage     : my $rc = start_checked($plan_file, $query, \%keywords)
+# Purpose   : Every check of a start, then its activation (a restart only checks its protocol block).
+# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+sub start_checked
+{
+    my ( $pf, $query, $keywords ) = @_;
+    my ( $rc, $wt ) = AAPP::Plan::wt_request( 'Start Refusal', $keywords->{worktree}, $keywords->{branch} );
     if ( $rc != RETURN_OK || AAPP::Plan::refuse_planning_worktree('Start Refusal') != RETURN_OK ) {
         return RETURN_FAIL;
     }
@@ -66,41 +141,48 @@ sub run
 # Usage     : my $rc = activate($plan_file, 'P-12', 'Start', $log_line, $subject, $freeze, $wt, $gate_json)
 # Purpose   : Fills the kit's execution invariants between the plan's protocol markers, starts the plan
 #             (in its worktree or here) and writes the execution skeleton into its scratch file; a plan
-#             already ⚡ keeps a filled block and an existing scratch file. A start that fails puts the
-#             plan back as it was and leaves the scratch file alone.
+#             already ⚡ is resumed, its scratch file written only when missing. A start that fails puts
+#             the plan back as it was and leaves the scratch file alone.
 # Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
 sub activate
 {
     my ( $pf, $pid, $label, $log_line, $subject, $freeze, $wt, $data ) = @_;
-    my $before = AAPP::Plan::snapshot($pf) // return RETURN_ERROR;
-    my $resume = AAPP::Config::plan_status_is( $pf, 'in-development' );
     my $skeleton = template_text('checklists/execution-scratch.md') // return RETURN_FAIL;
-    if ( invariants_fill( $pf, $label, $resume ) != RETURN_OK ) {
+    my $scratch  = AAPP::Paths::scratch_path($pid);
+    if ( AAPP::Config::plan_status_is( $pf, 'in-development' ) ) {
+        resume( $pf, $pid, $label );
+        if ( defined $scratch && !-f $scratch ) {
+            scratch_write( $scratch, $skeleton );
+        }
+        return RETURN_OK;
+    }
+    my $before = AAPP::Plan::snapshot($pf) // return RETURN_ERROR;
+    if ( invariants_fill( $pf, $label ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
     my $filled = AAPP::Plan::snapshot($pf) // return RETURN_ERROR;
-    my $rc = $wt->{mode} ? AAPP::Plan::start_in_worktree( $pf, $pid, $label, $log_line, $subject, $freeze, $wt ) : in_place( $pf, $pid, $label, $log_line, $subject, $freeze, $data );
+    my $rc = $wt->{mode} ? AAPP::Plan::start_in_worktree( $pf, $pid, $label, $log_line, $subject, $freeze, $wt )
+        :                  in_place( $pf, $pid, $label, $log_line, $subject, $freeze, $data );
     if ( $rc != RETURN_OK ) {
         if ( ( AAPP::Plan::snapshot($pf) // '' ) eq $filled ) {
             AAPP::Plan::plan_rollback( $pf, $before );
         }
         return $rc;
     }
-    my $scratch = AAPP::Paths::scratch_path($pid);
-    if ( defined $scratch && !( $resume && -f $scratch ) ) {
+    if ( defined $scratch ) {
         scratch_write( $scratch, $skeleton );
     }
     return RETURN_OK;
 }
 
-# Usage     : my $rc = invariants_fill($plan_file, 'Start', $resume)
+# Usage     : my $rc = invariants_fill($plan_file, 'Start')
 # Purpose   : The kit's execution invariants (templates/checklists/execution-invariants.md) between the
-#             plan's one protocol marker pair; a group or a mini plan takes none, nor a resumed plan whose
-#             block is filled. A missing or broken marker pair refuses, naming the fault, the plan unchanged.
+#             plan's one protocol marker pair; a group or a mini plan takes none. A missing or broken
+#             marker pair refuses, naming the fault, the plan unchanged.
 # Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
 sub invariants_fill
 {
-    my ( $pf, $label, $resume ) = @_;
+    my ( $pf, $label ) = @_;
     if ( !protocol_kind($pf) ) {
         return RETURN_OK;
     }
@@ -108,7 +190,6 @@ sub invariants_fill
     my @faults;
     my $rc = AAPP::Plan::plan_edit( $pf, sub {
             my ($doc) = @_;
-            return 0 if $resume && $doc->protocol_filled();
             @faults = $doc->protocol_fill($text);
             return !@faults;
         } );
@@ -196,6 +277,23 @@ sub where
         }
         $wt->{mode} = 0;
     }
+    return RETURN_OK;
+}
+
+# Usage     : resume($plan_file, 'P-12', 'Start')
+# Purpose   : The restart of a plan already ⚡ In Development (#273): the buffer bound here; the plan
+#             not written, no commit, no hooks.
+# Returns   : RETURN_OK.
+sub resume
+{
+    my ( $pf, $pid, $label ) = @_;
+    my $buf = AAPP::State::active_buffer_file();
+    AAPP::Plan::write_active_buffer( $pid, $buf );
+    AAPP::Logger::log_event( 'start', 'start', { id => $pid, kind => 'plan', worktree => '', branch => '', base_sha => AAPP::State::plan_base($pf) // '', base_branch => '',
+        group => AAPP::State::plan_field( $pf, 'Group' ) // '', restarted => 1 } );
+    AAPP::Logger::print_msg( 'NOTICE', "⚡ [$label] Plan '$pid' is already ⚡ In Development: continue its work." );
+    AAPP::Plan::say_line("   Active Buffer: $buf");
+    AAPP::Plan::member_guide($pf);
     return RETURN_OK;
 }
 

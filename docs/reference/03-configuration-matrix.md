@@ -197,7 +197,7 @@ How `aapp done` lands a plan's branch. Background: [10. Integration & Rebase](10
 
 ### `aapp.integrate`
 Enum · default `manual` · read by `aapp done`
-- `manual`: a person decides each landing: `done` asks on a terminal (squash, ff, hook, or none to archive only) and, without one, refuses naming `aapp done <id> squash|ff|hook` and `aapp done <id> no-integrate`. A strategy word lands that way, and `no-integrate` archives only, whatever this setting says.
+- `manual`: a person decides each landing: `done` asks on a terminal (squash, ff, hook, or none to archive only) and, without one, refuses naming `aapp done <id> ( squash | ff | hook )` and `aapp done <id> no-integrate`. A strategy word lands that way, and `no-integrate` archives only, whatever this setting says.
 - `squash`: the branch lands as one commit on the target.
 - `ff`: the target fast-forwards to the branch, keeping its commits.
 - `hook`: an `on-integrate` handler does the merge; refused when none is registered.

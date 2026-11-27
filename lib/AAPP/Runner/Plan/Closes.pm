@@ -9,23 +9,41 @@ use File::Basename ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 use AAPP::Logger ();
 use AAPP::Plan   ();
+use AAPP::Runner ();
+use AAPP::Runner::Plan ();
 use AAPP::State  ();
+use AAPP::Util   ();
 
-our $USAGE = "aapp plan closes add <id> <num> | closes remove <id> <num> (an issue's id without the '#')";
+# 'closes <id> ( add | remove ) <num>': an issue's id without the '#'.
+our %SPEC = (
+    verb    => 'plan closes',
+    targets => [ $AAPP::Runner::Plan::PLAN, { name => 'action', count => 'one', check => sub { return ( $_[0] eq 'add' || $_[0] eq 'remove' ) ? 1 : 0 } }, $AAPP::Runner::Plan::ISSUE ],
+    texts   => 0,
+);
 
-# Usage     : AAPP::Runner::Plan::Closes->run('add' | 'remove', $id, $num)
+# Usage     : AAPP::Runner::Plan::Closes->run($id, 'add' | 'remove', $num)
 # Purpose   : 'aapp plan closes': adds an active issue to the plan's '* **Also Closes:**' list (its `done`
 #             closes it too), or takes one off; the issue's row is not touched. One commit.
-# Returns   : RETURN_OK (also when already listed); RETURN_FAIL after an [ ERROR ] line.
+# Returns   : The result: plan_id, also_closes, commit ('' when already listed); a refusal on error.
 sub run
 {
-    my ( $class, $how, $query, $raw, @rest ) = @_;
-    my $num = defined $raw && !@rest ? AAPP::Plan::silently( sub { return AAPP::State::issue_id_body($raw) } ) : undef;
-    if ( !defined $how || ( $how ne 'add' && $how ne 'remove' ) || !defined $num ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Plan] Usage: $USAGE" );
-        return RETURN_FAIL;
+    my ( $class, @args ) = @_;
+    my ( $rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
     }
-    my $pf = AAPP::Plan::plan_file( $query, 'closes' );
+    my %data;
+    return AAPP::Runner::Plan::outcome( sub { return closes( @{ $parsed->{targets} }, \%data ) }, 'The Also Closes list was not changed.', sub { return \%data } );
+}
+
+# Usage     : my $rc = closes($id, 'add' | 'remove', $num, \%data)
+# Purpose   : The checks, the Also Closes line and its commit; %data gets plan_id, also_closes and commit.
+# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+sub closes
+{
+    my ( $query, $how, $raw, $data ) = @_;
+    my $num = AAPP::State::issue_id_body($raw);
+    my $pf  = AAPP::Plan::plan_file( $query, 'closes' );
     if ( !defined $pf ) {
         return RETURN_FAIL;
     }
@@ -35,6 +53,7 @@ sub run
         return RETURN_FAIL;
     }
     my @list = map { s/^#//r } AAPP::State::plan_also_closes($pf);
+    %{$data} = ( plan_id => $pid, also_closes => [ map {"#$_"} @list ], commit => '' );
     my $what;
     if ( $how eq 'remove' ) {
         if ( !grep { $_ eq $num } @list ) {
@@ -66,6 +85,7 @@ sub run
     if ( $rc != RETURN_OK ) {
         return RETURN_FAIL;
     }
+    %{$data} = ( plan_id => $pid, also_closes => [ map {"#$_"} @list ], commit => $sha );
     AAPP::Logger::print_msg( 'NOTICE', "📝 [Plan] $pid committed ($sha): $what" );
     return RETURN_OK;
 }

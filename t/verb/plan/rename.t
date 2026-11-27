@@ -92,7 +92,23 @@ sub test_rename_moves_file_and_repairs_links
     $self->match_or_die( $rm, qr/current\/P1-fresh-slug\.md/, 'road-map link repaired' );
     $self->match_or_die( AAPP::Tests::read_text("$gd/aapp_active_plan"), qr/P1-fresh-slug/, 'active buffer updated' );
     my ( undef, $subj ) = AAPP::Git::History::message( 'HEAD', { dir => '.plans' } );
-    $self->match_or_die( $subj, qr/^plan\(refine\): P-1 renamed to P1-fresh-slug\.md/, 'rename commit subject' );
+    $self->match_or_die( $subj, qr/\Aplan\(rename\): P-1 file renamed\n\nThe plan file is now current\/P1-fresh-slug\.md\./, 'rename commit subject and body' );
+    return 1;
+}
+
+sub test_rename_long_slug_fits_subject
+{
+    my ($self) = @_;
+    seed_plans($self);
+    $self->ok_cmd( 'git', 'config', 'aapp.subjectMaxLen', '50' );
+    my $slug = 'a-very-long-new-name-for-this-plan-that-overflows-the-subject';
+    my $r    = $self->verb_call( 'plan', 'rename', 'P1-old-name.md', $slug );
+    $self->eq_or_die( $r->{exit}, 0, 'a long slug still renames: ' . AAPP::Tests::output_text($r) );
+    $self->true_or_die( -f ".plans/current/P1-$slug.md", 'the file has the whole slug' );
+    my ( undef, $message ) = AAPP::Git::History::message( 'HEAD', { dir => '.plans' } );
+    my ($subj) = split( /\n/, $message );
+    $self->eq_or_die( $subj, 'plan(rename): P-1 file renamed', 'the subject says what happened, not cut' );
+    $self->match_or_die( $message, qr/^The plan file is now current\/P1-\Q$slug\E\.md\.$/m, 'the body names the new file' );
     return 1;
 }
 

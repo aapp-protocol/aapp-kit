@@ -12,23 +12,43 @@ use AAPP::Governance ();
 use AAPP::Logger ();
 use AAPP::Paths ();
 use AAPP::Review ();
+use AAPP::Runner ();
+use AAPP::Runner::Plan ();
 use AAPP::State ();
 use AAPP::Text ();
+use AAPP::Util  ();
 
 # The RFC template, relative to the template home.
 our $TEMPLATE = 'documents/rfc-template.md';
 
+# 'draft ( <id> | <slug> )'
+our %SPEC = (
+    verb    => 'review draft',
+    targets => [ { name => 'target', count => 'one' } ],
+    texts   => 0,
+);
+
 # Usage     : AAPP::Runner::Review::Draft->run($target)
 # Purpose   : 'aapp review draft <id> | <slug>': writes the RFC of a plan in design, or of a topic with no
 #             plan, from the template; local, never committed.
-# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line; RETURN_NOT_FOUND for an unknown plan.
+# Returns   : The result: target, rfc; a refusal on error (RETURN_NOT_FOUND for an unknown plan).
 sub run
 {
-    my ( $class, $target, @extra ) = @_;
-    if ( !defined $target || @extra ) {
-        AAPP::Logger::print_msg( 'ERROR', 'Usage: aapp review draft <id> | <slug>' );
-        return RETURN_FAIL;
+    my ( $class, @args ) = @_;
+    my ( $rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
     }
+    my %data;
+    return AAPP::Runner::Plan::outcome( sub { return draft( $parsed->{targets}[0], \%data ) }, 'No RFC was written.', sub { return \%data } );
+}
+
+# Usage     : my $rc = draft($target, \%data)
+# Purpose   : The RFC of a plan in design or of a topic; %data gets target and rfc.
+# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line; RETURN_NOT_FOUND for an unknown plan.
+sub draft
+{
+    my ( $target, $data ) = @_;
     my ( $rc, $rel );
     if ( _names_a_plan($target) ) {
         my ( $prc, $plan ) = AAPP::Review::plan($target);
@@ -47,6 +67,7 @@ sub run
         return $rc;
     }
     AAPP::Logger::log_event( 'review', 'draft', { target => "$target", file => "$rel" } );
+    %{$data} = ( target => $target, rfc => $rel );
     AAPP::Logger::print_msg( 'INFO', "RFC written: $rel (local, not committed)." );
     return RETURN_OK;
 }

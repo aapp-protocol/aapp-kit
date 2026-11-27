@@ -11,26 +11,38 @@ use AAPP::Logger ();
 use AAPP::Plan   ();
 use AAPP::Runner ();
 use AAPP::State  ();
+use AAPP::Util   ();
 
-# Usage     : AAPP::Runner::Plan::ConflictCheck->run($id, $id, …, ['json'])
-# Purpose   : 'aapp plan conflict-check': whether plans can be in development at the same time (a group
-#             counts its members): the Target Files each pair shares, shared docs exempt. Read-only.
-# Returns   : RETURN_OK when disjoint; RETURN_FAIL on a collision or after an [ ERROR ] line.
+# 'conflict-check <id> [ <id> ]...': a group id counts as its members.
+our %SPEC = (
+    verb    => 'plan conflict-check',
+    targets => [ { name => 'id', count => 'one-plus' } ],
+    texts   => 0,
+);
+
+# Usage     : AAPP::Runner::Plan::ConflictCheck->run($id [, $id]...)
+# Purpose   : 'aapp plan conflict-check': whether plans can be in development at the same time: every
+#             group id expands to its members, then fewer than two plans are refused; the Target Files
+#             each pair shares, shared docs exempt. Read-only; printed unless json.
+# Returns   : The result: clean, plans, collisions, shared_docs; RETURN_FAIL with them on a collision; a
+#             refusal for an unknown plan or fewer than two.
 sub run
 {
     my ( $class, @args ) = @_;
-    my $json = $AAPP::Runner::global_json || grep { $_ eq 'json' } @args;
+    my ( $rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
+    }
     my @files;
-    foreach my $q ( grep { $_ ne 'json' } @args ) {
-        my $f = AAPP::Plan::plan_file( $q, 'conflict-check' );
+    foreach my $q ( @{ $parsed->{targets}[0] } ) {
+        my ( $f, $why ) = AAPP::Util::call_with_message( sub { return AAPP::Plan::plan_file( $q, 'conflict-check' ) } );
         if ( !defined $f ) {
-            return RETURN_FAIL;
+            return AAPP::Runner::refusal( $why ne '' ? $why : "No plan '$q' in .plans/current/." );
         }
         push @files, AAPP::State::is_group_plan($f) ? AAPP::Plan::member_files($f) : $f;
     }
     if ( @files < 2 ) {
-        AAPP::Logger::print_msg( 'ERROR', '[Plan] conflict-check needs two or more plans (a group counts its members).' );
-        return RETURN_FAIL;
+        return AAPP::Runner::refusal("conflict-check needs two or more plans (a group id counts as its members); see 'aapp help plan'");
     }
     my @ids = map { AAPP::State::plan_field( $_, 'Plan ID' ) // '' } @files;
     my @cols;
@@ -45,16 +57,17 @@ sub run
         $count{$_}++ foreach grep { !$seen{$_}++ } AAPP::Plan::targets( $f, 'shared' );
     }
     my @shared = sort grep { $count{$_} > 1 } keys %count;
-    if ($json) {
-        my @cj = map { AAPP::Plan::hook_data( plan_a => AAPP::JSON::json_str( $_->[0] ), plan_b => AAPP::JSON::json_str( $_->[1] ), target => AAPP::JSON::json_str( $_->[2] ) ) } @cols;
-        print STDOUT AAPP::Plan::hook_data( clean => @cols ? 'false' : 'true', plans => AAPP::Plan::hook_list(@ids), collisions => '[' . join( ', ', @cj ) . ']',
-            shared_docs => AAPP::Plan::hook_list(@shared) ), "\n";
-    } elsif ( !@cols ) {
-        AAPP::Plan::say_line( "✔ Plans @ids are disjoint and can run concurrently.", map {"  ℹ️  [Shared Doc] $_ (exempt; union merge)"} @shared );
-    } else {
-        AAPP::Plan::say_line( ( map {"✘ Collision between $_->[0] and $_->[1]: $_->[2]"} @cols ), '  These plans cannot be in development at the same time.' );
+    my %data;
+    AAPP::JSON::set_key( \%data, 'clean',       @cols ? $AAPP::JSON::false : $AAPP::JSON::true );
+    AAPP::JSON::set_key( \%data, 'plans',       \@ids );
+    AAPP::JSON::set_key( \%data, 'collisions',  [ map { +{ plan_a => $_->[0], plan_b => $_->[1], target => $_->[2] } } @cols ] );
+    AAPP::JSON::set_key( \%data, 'shared_docs', \@shared );
+    if ( !@cols ) {
+        AAPP::Plan::say_line( "✔ Plans @ids are disjoint and can run concurrently.", map {"  ℹ️  [Shared Doc] $_ (exempt; union merge)"} @shared ) if !$AAPP::Runner::global_json;
+        return { rc => RETURN_OK, message => '', data => \%data, notices => [] };
     }
-    return @cols ? RETURN_FAIL : RETURN_OK;
+    AAPP::Plan::say_line( map {"✘ Collision between $_->[0] and $_->[1]: $_->[2]"} @cols ) if !$AAPP::Runner::global_json;
+    return { rc => RETURN_FAIL, message => 'These plans cannot be in development at the same time.', data => \%data, notices => [] };
 }
 
 1;

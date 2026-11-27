@@ -45,8 +45,10 @@ sub test_queue_seeds_places_moves_and_removes
     unlink('.plans/plans_road_map.md');
     my $r1 = $self->verb_call( 'plan', 'queue', 'P-1', 'top' );
     $self->eq_or_die( $r1->{exit}, 0, 'queue top seeds and adds P-1: ' . $r1->{err} );
+    $self->match_or_die( subject(), qr/^plan\(queue\): P-1 top$/, 'the queue commit names its event' );
     my $r2 = $self->verb_call( 'plan', 'queue', 'P-2', 'before', 'P-1' );
     $self->eq_or_die( $r2->{exit}, 0, 'queue before places P-2 above P-1: ' . $r2->{err} );
+    $self->match_or_die( subject(), qr/^plan\(queue\): P-2 before P-1$/, 'the before commit names its event' );
 
     my $rm = AAPP::Tests::read_text('.plans/plans_road_map.md');
     $self->match_or_die( $rm, qr/### 🔺 Top.*- `P-2` Beta.*- `P-1` Alpha/s, 'P-2 placed before P-1 under Top' );
@@ -61,9 +63,19 @@ sub test_queue_seeds_places_moves_and_removes
 
     my $r4 = $self->verb_call( 'plan', 'queue', 'P-1', 'remove' );
     $self->eq_or_die( $r4->{exit}, 0, 'queue remove deletes P-1: ' . $r4->{err} );
+    $self->match_or_die( subject(), qr/^plan\(queue\): P-1 removed$/, 'the remove commit names its event' );
     $rm = AAPP::Tests::read_text('.plans/plans_road_map.md');
     $self->true_or_die( $rm !~ /`P-1`/, 'P-1 removed from road map' );
     return 1;
+}
+
+# Usage     : my $subject = subject()
+# Purpose   : The subject of the plans worktree's last commit.
+# Returns   : The subject line.
+sub subject
+{
+    my ( undef, $message ) = AAPP::Git::History::message( 'HEAD', { dir => '.plans' } );
+    return ( split( /\n/, $message // '' ) )[0] // '';
 }
 
 AAPP::Tests::run_file(__FILE__) unless caller;

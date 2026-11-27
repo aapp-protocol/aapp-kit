@@ -8,17 +8,38 @@ use 5.026;
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 use AAPP::Logger ();
 use AAPP::Plan   ();
+use AAPP::Runner ();
+use AAPP::Runner::Plan ();
 use AAPP::State  ();
+use AAPP::Util   ();
 use AAPP::Runner::Plan::Start  ();
+
+# 'freeze-start <id> [ worktree <path> [ branch <name> ] ]'
+our %SPEC = ( %AAPP::Runner::Plan::Start::SPEC, verb => 'plan freeze-start' );
 
 # Usage     : AAPP::Runner::Plan::FreezeStart->run($id, [worktree <path> [branch <name>]])
 # Purpose   : 'aapp plan freeze-start': freeze and start in one step, every check of both first. A group is
 #             frozen, then started by 'aapp group start', through the kind switch of AAPP::Runner::Plan.
-# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+# Returns   : The result: plan_id, file, status, branch, commit; a refusal before any change on error.
 sub run
 {
-    my ( $class, $query, @args ) = @_;
-    my $pf = AAPP::Plan::plan_file( $query, 'freeze-start' );
+    my ( $class, @args ) = @_;
+    my ( $rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
+    }
+    my %data;
+    return AAPP::Runner::Plan::outcome( sub { return freeze_start( $parsed, \%data ) }, 'The plan was not frozen or started.', sub { return \%data } );
+}
+
+# Usage     : my $rc = freeze_start(\%parsed, \%data)
+# Purpose   : Every check of freeze and start, then the activation; %data gets the plan's fields.
+# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+sub freeze_start
+{
+    my ( $parsed, $result ) = @_;
+    my $query = $parsed->{targets}[0];
+    my $pf    = AAPP::Plan::plan_file( $query, 'freeze-start' );
     if ( !defined $pf ) {
         return RETURN_FAIL;
     }
@@ -32,7 +53,7 @@ sub run
     if ( AAPP::Plan::refuse_unless_incubator( $pf, 'Freeze-Start' ) != RETURN_OK || AAPP::Plan::refuse_uncommitted( $pf, 'Freeze-Start' ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
-    my ( $rc, $wt ) = AAPP::Plan::wt_tokens( 'Freeze-Start Refusal', @args );
+    my ( $rc, $wt ) = AAPP::Plan::wt_request( 'Freeze-Start Refusal', $parsed->{keywords}{worktree}, $parsed->{keywords}{branch} );
     if ( $rc != RETURN_OK || AAPP::Plan::refuse_planning_worktree('Freeze-Start Refusal') != RETURN_OK ) {
         return RETURN_FAIL;
     }
@@ -72,7 +93,11 @@ sub run
     }
     my $line    = 'Plan frozen and activated into ⚡ In Development via freeze-start.';
     my $subject = "plan(start): freeze and activate $pid into development";
-    return AAPP::Runner::Plan::Start::activate( $pf, $pid, 'Freeze-Start', $line, $subject, 1, $wt, $data );
+    my $started = AAPP::Runner::Plan::Start::activate( $pf, $pid, 'Freeze-Start', $line, $subject, 1, $wt, $data );
+    if ( $started == RETURN_OK ) {
+        %{$result} = %{ AAPP::Runner::Plan::lifecycle_data($pf) };
+    }
+    return $started;
 }
 
 1;

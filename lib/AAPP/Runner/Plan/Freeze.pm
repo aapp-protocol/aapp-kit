@@ -12,15 +12,39 @@ use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
 use AAPP::JSON   ();
 use AAPP::Logger ();
 use AAPP::Plan   ();
+use AAPP::Runner ();
+use AAPP::Runner::Plan ();
 use AAPP::State  ();
+use AAPP::Util   ();
+
+# 'freeze <id>'
+our %SPEC = (
+    verb    => 'plan freeze',
+    targets => [$AAPP::Runner::Plan::PLAN],
+    texts   => 0,
+);
 
 # Usage     : AAPP::Runner::Plan::Freeze->run($id)
 # Purpose   : 'aapp plan freeze': locks an incubator plan's design as 🔷 Frozen, once its questions are
 #             answered, its Target Files declared, its tests and changelog entry valid; one commit.
-# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+# Returns   : The result: plan_id, file, status, commit; a refusal before any change on error.
 sub run
 {
-    my ( $class, $query ) = @_;
+    my ( $class, @args ) = @_;
+    my ( $rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
+    }
+    my %data;
+    return AAPP::Runner::Plan::outcome( sub { return freeze( $parsed->{targets}[0], \%data ) }, 'The plan was not frozen.', sub { return \%data } );
+}
+
+# Usage     : my $rc = freeze($id, \%data)
+# Purpose   : The checks, the status and its commit; %data gets the plan's fields (lifecycle_data).
+# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+sub freeze
+{
+    my ( $query, $data ) = @_;
     my $pf = AAPP::Plan::plan_file( $query, 'freeze' );
     if ( !defined $pf ) {
         return RETURN_FAIL;
@@ -61,6 +85,7 @@ sub run
         return RETURN_ERROR;
     }
     observe( $pf, $pid );
+    %{$data} = %{ AAPP::Runner::Plan::lifecycle_data($pf) };
     my $notice = $was_blocked
         ? "🔷 [Freeze] Plan '$pid' locked and frozen (stays 🟥 BLOCKED with (was 🔷 Frozen))."
         : "🔷 [Freeze] Plan '$pid' locked and transitioned to 🔷 Frozen.";

@@ -10,23 +10,41 @@ use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 use AAPP::Issue  ();
 use AAPP::Logger ();
 use AAPP::Plan   ();
+use AAPP::Runner ();
+use AAPP::Runner::Plan ();
 use AAPP::State  ();
+use AAPP::Util   ();
 
-our $USAGE = "aapp plan block <id> <num> (an issue's id without the '#': a number or a tracker's key, e.g. 101 or PROJ-101)";
+# 'block <id> <num>': an issue's id without the '#', a number or a tracker's key (101, PROJ-101).
+our %SPEC = (
+    verb    => 'plan block',
+    targets => [ $AAPP::Runner::Plan::PLAN, $AAPP::Runner::Plan::ISSUE ],
+    texts   => 0,
+);
 
 # Usage     : AAPP::Runner::Plan::Block->run($id, $num)
 # Purpose   : 'aapp plan block': the plan waits for an active issue: its Status becomes 🟥 BLOCKED and the
 #             issue joins its '* **Blocked On:**' line (the status it had is kept there), one commit.
-# Returns   : RETURN_OK (also when already blocked on it); RETURN_FAIL after an [ ERROR ] line.
+# Returns   : The result: plan_id, issue, commit ('' when already blocked on it); a refusal on error.
 sub run
 {
-    my ( $class, $query, $raw, @rest ) = @_;
-    my $num = defined $raw && !@rest ? AAPP::Plan::silently( sub { return AAPP::State::issue_id_body($raw) } ) : undef;
-    if ( !defined $num ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Plan] Usage: $USAGE" );
-        return RETURN_FAIL;
+    my ( $class, @args ) = @_;
+    my ( $rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
     }
-    my $pf = AAPP::Plan::plan_file( $query, 'block' );
+    my %data;
+    return AAPP::Runner::Plan::outcome( sub { return block( @{ $parsed->{targets} }, \%data ) }, 'The plan was not blocked.', sub { return \%data } );
+}
+
+# Usage     : my $rc = block($id, $num, \%data)
+# Purpose   : The checks, the Blocked On line and its commit; %data gets plan_id, issue and commit.
+# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+sub block
+{
+    my ( $query, $raw, $data ) = @_;
+    my $num = AAPP::State::issue_id_body($raw);
+    my $pf  = AAPP::Plan::plan_file( $query, 'block' );
     if ( !defined $pf ) {
         return RETURN_FAIL;
     }
@@ -35,14 +53,15 @@ sub run
     if ( AAPP::Plan::edit_event( 'pre-refine', \%edit ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
-    my $subject = "plan(refine): $pid blocked on #$num";
-    if ( AAPP::Plan::check_subject( $subject, "blocked on #$num" ) != RETURN_OK ) {
+    my $subject = "plan(block): $pid on #$num";
+    if ( AAPP::Plan::check_subject( $subject, "on #$num" ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
     if ( !defined AAPP::State::ledger_row($num) ) {
         AAPP::Logger::print_msg( 'ERROR', "[Plan] #$num is not an active issue in ISSUES.md." );
         return RETURN_FAIL;
     }
+    %{$data} = ( plan_id => $pid, issue => "#$num", commit => '' );
     my ($ids) = AAPP::Issue::blocked_on_parse( AAPP::State::plan_field( $pf, 'Blocked On' ) // '' );
     if ( grep { $_ eq "#$num" } @{$ids} ) {
         AAPP::Logger::print_msg( 'INFO', "[Plan] $pid is already blocked on #$num; nothing changed." );
@@ -57,6 +76,7 @@ sub run
     if ( $rc != RETURN_OK ) {
         return RETURN_FAIL;
     }
+    $data->{commit} = $sha;
     AAPP::Logger::print_msg( 'NOTICE', "📝 [Plan] $pid committed ($sha): blocked on #$num" );
     return RETURN_OK;
 }

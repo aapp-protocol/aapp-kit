@@ -68,6 +68,8 @@ sub test_block_sets_status_appends_and_is_idempotent
     my $pf = '.plans/current/P1-demo.md';
     $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Status' ), AAPP::Config::plan_status_render('blocked'), 'status becomes BLOCKED' );
     $self->eq_or_die( join( ' ', blocked_on($pf) ), '#1', 'Blocked On records #1' );
+    my ( undef, $subj ) = AAPP::Git::History::message( 'HEAD', { dir => '.plans' } );
+    $self->match_or_die( $subj, qr/^plan\(block\): P-1 on #1$/m, 'the commit subject names its event' );
 
     my $r2 = $self->verb_call( 'plan', 'block', 'P-1', '2' );
     $self->eq_or_die( $r2->{exit}, 0, 'second block succeeds: ' . $r2->{err} );

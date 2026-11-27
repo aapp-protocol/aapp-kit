@@ -843,25 +843,25 @@ AAPP::Tests::register_action(
                 my $closes = sub { return $self->verb_call( 'plan', 'closes', @_ ) };
                 my $row1 = $row->( $n[0] );
                 my $p    = mk_plan( $self, 'cl-alpha' );
-                $c{add} = { call => $closes->( 'add', $p->{id}, $n[0] ), id => $p->{id}, files => git_out( $self, '-C', '.plans', 'show', '--name-only', '--format=', 'HEAD' ), base => $p->{file} =~ s{.*/}{}r };
-                $c{add2} = { call => $closes->( 'add', $p->{id}, $n[1] ), id => $p->{id}, also => $also->( $p->{id} ), n1 => $n[0], n2 => $n[1] };
+                $c{add} = { call => $closes->( $p->{id}, 'add', $n[0] ), id => $p->{id}, files => git_out( $self, '-C', '.plans', 'show', '--name-only', '--format=', 'HEAD' ), base => $p->{file} =~ s{.*/}{}r };
+                $c{add2} = { call => $closes->( $p->{id}, 'add', $n[1] ), id => $p->{id}, also => $also->( $p->{id} ), n1 => $n[0], n2 => $n[1] };
 
                 AAPP::T::Actions::E0::verb_ok( $self, 'issue', 'abort', $n[2], 'reason', 'Not a bug' );
                 my $q = mk_plan( $self, 'cl-beta', 'issue', $n[3] );
                 my ( $h0, $before ) = ( $head->(), $also->( $p->{id} ) );
-                $c{unknown}  = { call => $closes->( 'add', $p->{id}, '999' ), id => $p->{id} };
-                $c{archived} = { call => $closes->( 'add', $p->{id}, $n[2] ), id => $p->{id} };
-                $c{own}      = { call => $closes->( 'add', $q->{id}, $n[3] ), id => $q->{id} };
+                $c{unknown}  = { call => $closes->( $p->{id}, 'add', '999' ), id => $p->{id} };
+                $c{archived} = { call => $closes->( $p->{id}, 'add', $n[2] ), id => $p->{id} };
+                $c{own}      = { call => $closes->( $q->{id}, 'add', $n[3] ), id => $q->{id} };
                 my $h1 = $head->();
-                $c{listed} = { call => $closes->( 'add', $p->{id}, $n[0] ), id => $p->{id}, head_after_refusals => $h1 eq $h0 ? 1 : 0,
+                $c{listed} = { call => $closes->( $p->{id}, 'add', $n[0] ), id => $p->{id}, head_after_refusals => $h1 eq $h0 ? 1 : 0,
                     also_same => $also->( $p->{id} ) eq $before ? 1 : 0, q_also => $also->( $q->{id} ) };
                 $c{listed}{head_same} = $head->() eq $h0 ? 1 : 0;
 
-                $c{remove} = { call => $closes->( 'remove', $p->{id}, $n[1] ), id => $p->{id}, also => $also->( $p->{id} ), n1 => $n[0] };
-                $c{remove_last} = { call => $closes->( 'remove', $p->{id}, $n[0] ), id => $p->{id} };
+                $c{remove} = { call => $closes->( $p->{id}, 'remove', $n[1] ), id => $p->{id}, also => $also->( $p->{id} ), n1 => $n[0] };
+                $c{remove_last} = { call => $closes->( $p->{id}, 'remove', $n[0] ), id => $p->{id} };
                 $c{remove_last}{line_gone} = defined AAPP::Tests::plan_value( AAPP::T::Actions::E0::plan_file( $p->{id} ), 'Also Closes' ) ? 0 : 1;
-                $c{remove_none} = { call => $closes->( 'remove', $p->{id}, $n[0] ), id => $p->{id} };
-                $closes->( 'add', $p->{id}, $_ ) for @n[ 0, 1 ];
+                $c{remove_none} = { call => $closes->( $p->{id}, 'remove', $n[0] ), id => $p->{id} };
+                $closes->( $p->{id}, 'add', $_ ) for @n[ 0, 1 ];
                 $c{remove_none}{row_same} = $row->( $n[0] ) eq $row1 ? 1 : 0;
 
                 # done of the plan listing #one and #two, with a plan waiting on #one and the tracker on.
@@ -893,7 +893,7 @@ AAPP::Tests::register_action(
                 AAPP::T::Actions::E0::verb_ok( $self, 'issue', 'branch', $n6, 'core' );
                 my $g = mk_plan( $self, 'cl-gamma' );
                 work( $self, $g, 'cl-gamma', 1 );
-                $closes->( 'add', $g->{id}, $_ ) for $n5, $n6;
+                $closes->( $g->{id}, 'add', $_ ) for $n5, $n6;
                 AAPP::T::Actions::E0::verb_ok( $self, 'issue', 'abort', $n5, 'reason', 'Withdrawn meanwhile' );
                 $c{left} = { call => $self->verb_call( 'done', $g->{id} ), id => $g->{id}, n5 => $n5, n6 => $n6 };
                 $c{left}{row6} = $row->($n6);

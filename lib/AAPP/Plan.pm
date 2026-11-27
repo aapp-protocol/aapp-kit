@@ -746,8 +746,9 @@ sub set_status
 }
 
 # Usage     : my $rc = refuse_unless_incubator($plan_file, 'Freeze')
-# Purpose   : Freezing starts from the incubator: frozen, in-development, blocked and unrecognised plans
-#             are refused; custom statuses count as incubator.
+# Purpose   : Freezing and declaring tests start from the incubator: frozen, in-development, blocked and
+#             unrecognised plans are refused, naming the verb that refused; custom statuses count as
+#             incubator.
 # Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
 sub refuse_unless_incubator
 {
@@ -755,7 +756,7 @@ sub refuse_unless_incubator
     my $slug = AAPP::State::effective_status($pf);
     if ( $slug eq '' || $slug eq 'frozen' || $slug eq 'in-development' || $slug eq 'blocked' ) {
         AAPP::Logger::print_msg( 'ERROR', "[$label Refusal] Plan is not in the incubator (current status: " . AAPP::Config::plan_status_text($pf) . ').' );
-        AAPP::Logger::print_msg( 'ERROR', '   Only 🟣 Under Review or 📝 Refining plans can be frozen.' );
+        AAPP::Logger::print_msg( 'ERROR', "   Only 🟣 Under Review or 📝 Refining plans take '" . lc($label) . "'." );
         return RETURN_FAIL;
     }
     return RETURN_OK;
@@ -2130,27 +2131,14 @@ sub gate_data
 # Plan worktrees: `start` and `freeze-start` create the plan's branch and worktree, all or nothing.
 # ------------------------------------------------------------------------------
 
-# Usage     : my ($rc, $wt) = wt_tokens('Start Refusal', @args)
-# Purpose   : Reads [worktree <path>] [branch <name>]; a plan worktree is made when a path is given or
-#             aapp.planWorktrees is on.
+# Usage     : my ($rc, $wt) = wt_request('Start Refusal', $path, $branch)
+# Purpose   : The 'worktree <path>' and 'branch <name>' a start was given (either may be undef); a plan
+#             worktree is made when a path is given or aapp.planWorktrees is on.
 # Returns   : (RETURN_OK, {req_path, req_branch, mode}); (RETURN_FAIL) after an [ ERROR ] line.
-sub wt_tokens
+sub wt_request
 {
-    my ( $label, @args ) = @_;
-    my %wt = ( req_path => '', req_branch => '', mode => 0 );
-    while (@args) {
-        my $t = shift(@args);
-        if ( $t eq 'worktree' || $t eq 'branch' ) {
-            if ( !@args ) {
-                AAPP::Logger::print_msg( 'ERROR', "[$label] '$t' needs a " . ( $t eq 'worktree' ? 'path' : 'name' ) . '.' );
-                return (RETURN_FAIL);
-            }
-            $wt{ $t eq 'worktree' ? 'req_path' : 'req_branch' } = shift(@args);
-        } else {
-            AAPP::Logger::print_msg( 'ERROR', "[$label] Unknown token '$t'. Usage: <id> [worktree <path> [branch <name>]]" );
-            return (RETURN_FAIL);
-        }
-    }
+    my ( $label, $path, $branch ) = @_;
+    my %wt = ( req_path => $path // '', req_branch => $branch // '', mode => 0 );
     if ( $wt{req_path} ne '' || ( AAPP::Config::get('aapp.planWorktrees') // '' ) eq 'on' ) {
         $wt{mode} = 1;
     } elsif ( $wt{req_branch} ne '' ) {
@@ -3031,35 +3019,33 @@ sub member_group_check
 # Integration on `done`: squash / fast-forward / on-integrate, every check before the archive.
 # ------------------------------------------------------------------------------
 
-# Usage     : my ($rc, $ig) = ig_tokens(@args)
-# Purpose   : Reads [squash|ff|hook] [target <b>] [no-cleanup] [force-cleanup] [override-hotfix-cap]
-#             | [no-integrate].
-# Returns   : (RETURN_OK, \%ig); (RETURN_FAIL) after an [ ERROR ] line.
-sub ig_tokens
+# Usage     : my ($rc, $ig) = ig_new(\%tokens, $target)
+# Purpose   : How a `done` was asked to land, from its tokens (squash, ff, hook, no-integrate, no-cleanup,
+#             force-cleanup, override-hotfix-cap) and its 'target' branch (undef when not given): at most
+#             one landing word, and 'no-integrate' with no 'target'.
+# Returns   : (RETURN_OK, \%ig), or (RETURN_FAIL, $message).
+sub ig_new
 {
-    my (@args) = @_;
-    my %ig = ( req => 0, no => 0, strategy => '', target => '', noclean => 0, forceclean => 0, override_cap => 0, do => 0, mode => '', already => 0 );
-    my %flag = ( 'no-integrate' => 'no', 'no-cleanup' => 'noclean', 'force-cleanup' => 'forceclean', 'override-hotfix-cap' => 'override_cap' );
-    while (@args) {
-        my $t = shift(@args);
-        if ( $t eq 'squash' || $t eq 'ff' || $t eq 'hook' ) {
-            @ig{qw(strategy req)} = ( $t, 1 );
-        } elsif ( $t eq 'target' ) {
-            if ( !@args ) {
-                AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] 'target' needs a branch." );
-                return (RETURN_FAIL);
-            }
-            @ig{qw(target req)} = ( shift(@args), 1 );
-        } elsif ( exists $flag{$t} ) {
-            $ig{ $flag{$t} } = 1;
-        } else {
-            AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Unknown token '$t'. Usage: aapp plan done <id> [squash|ff|hook] [target <branch>] [no-cleanup] [force-cleanup] [override-hotfix-cap] | no-integrate" );
-            return (RETURN_FAIL);
-        }
+    my ( $tokens, $target ) = @_;
+    my @landing = grep { $tokens->{$_} } qw(squash ff hook no-integrate);
+    if ( @landing > 1 ) {
+        return ( RETURN_FAIL, 'One of squash, ff, hook or no-integrate, not ' . join( ' and ', @landing ) . '.' );
     }
+    my $strategy = ( grep { $_ ne 'no-integrate' } @landing )[0] // '';
+    my %ig = (
+        no           => $tokens->{'no-integrate'}        ? 1 : 0,
+        strategy     => $strategy,
+        target       => $target // '',
+        noclean      => $tokens->{'no-cleanup'}          ? 1 : 0,
+        forceclean   => $tokens->{'force-cleanup'}       ? 1 : 0,
+        override_cap => $tokens->{'override-hotfix-cap'} ? 1 : 0,
+        do           => 0,
+        mode         => '',
+        already      => 0,
+    );
+    $ig{req} = ( $strategy ne '' || $ig{target} ne '' ) ? 1 : 0;
     if ( $ig{no} && $ig{req} ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] 'no-integrate' cannot be combined with integration tokens." );
-        return (RETURN_FAIL);
+        return ( RETURN_FAIL, "'no-integrate' cannot be combined with 'target'." );
     }
     return ( RETURN_OK, \%ig );
 }
@@ -3115,6 +3101,10 @@ sub ig_decide
     return RETURN_OK;
 }
 
+# The handle the landing question goes to: the command's own standard output, kept by a command whose
+# output is caught (AAPP::Runner::Plan::Done), else STDOUT.
+our $ASK_OUT;
+
 # Usage     : my $mode = ig_ask('P-12')
 # Purpose   : Under aapp.integrate = manual: asks a terminal how to land the plan; without one, refuses
 #             naming the words that say it.
@@ -3126,7 +3116,9 @@ sub ig_ask
         AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] aapp.integrate is manual: name how to land: 'aapp done $pid squash | ff | hook', or 'aapp done $pid no-integrate' to archive only." );
         return;
     }
-    print STDOUT "Land $pid with: squash / ff / hook / none (archive only)? ";
+    my $out = $ASK_OUT // \*STDOUT;
+    print {$out} "Land $pid with: squash / ff / hook / none (archive only)? ";
+    $out->flush();
     my $answer = <STDIN> // '';
     $answer =~ s/^\s+|\s+$//g;
     if ( $answer ne 'none' && !( $INTEGRATE_MODES{$answer} && $answer ne 'manual' ) ) {

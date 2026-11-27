@@ -72,6 +72,19 @@ sub test_plan_status_lists_requests
     return 1;
 }
 
+sub test_status_unreadable_header_refused
+{
+    my ($self) = @_;
+    $self->fresh_repo('status-unreadable-header');
+    AAPP::Tests::write_text( '.plans/current/P7-stray.md', "69\n# Plan P-7: Stray\n* **Plan ID:** P-7\n* **Status:** 🟣 Under Review\n" );
+    my $r   = $self->verb_call( 'plan', 'status', 'P-7' );
+    my $all = ( $r->{out} // '' ) . ( $r->{err} // '' );
+    $self->eq_or_die( $r->{exit}, 1, 'exit', $all );
+    $self->match_or_die( $all, qr/header of P7-stray\.md is unreadable/, 'the header named' );
+    $self->true_or_die( $all !~ /Status      :/, 'no empty report printed', $all );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

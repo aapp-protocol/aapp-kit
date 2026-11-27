@@ -72,9 +72,10 @@ sub run
     if ( ( AAPP::State::ledger_cell( $n, 'link' ) // '' ) =~ m{^\[(P-[0-9]+)\]\(current/([^)]+)\)$} && -f "$plans/current/$2" ) {
         my $pid = $1;
         require AAPP::Runner::Plan::Abort;
-        my $rc = AAPP::Runner::Plan::Abort->run( $pid, 'reason', "Issue #$n aborted: $reason", @pass );
+        my $result = AAPP::Runner::Plan::Abort->run( $pid, 'reason', "Issue #$n aborted: $reason", @pass );
         AAPP::Issue::forget_ledgers();
-        if ( $rc != RETURN_OK ) {
+        if ( $result->{rc} != RETURN_OK ) {
+            AAPP::Logger::print_msg( 'ERROR', $_ ) foreach split( /\n/, $result->{message} );
             return RETURN_FAIL;
         }
         push @went, "plan $pid";

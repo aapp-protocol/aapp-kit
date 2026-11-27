@@ -6,22 +6,20 @@ use utf8;
 use 5.026;
 
 use AAPP::Constants qw(RETURN_OK);
-use AAPP::Logger ();
 use AAPP::Runner ();
 
 # The words of the review noun, in the order help shows them.
 our @WORDS = qw(draft flag fix check);
 
 # Usage     : AAPP::Runner::Review->run(@args)
-# Purpose   : The review noun: hands its first parameter, the word, to the delegate step; with no word,
-#             lists the words.
-# Returns   : The word's return number; RETURN_OK for the list; RETURN_FAIL for an unknown word.
+# Purpose   : The review noun: hands its first parameter, the word, to the delegate step; a bare noun
+#             answers with a short advisory naming its words and its help; an unknown word is refused.
+# Returns   : The word's result; the advisory's result for a bare noun; a refusal for an unknown word.
 sub run
 {
     my ( $class, @args ) = @_;
     if ( !@args ) {
-        AAPP::Logger::print_msg( 'INFO', 'aapp review <word>: ' . join( ', ', @WORDS ) . '. Arguments: aapp help review.' );
-        return RETURN_OK;
+        return { rc => RETURN_OK, message => 'aapp review <word>: ' . join( ', ', @WORDS ) . "; see 'aapp help review'", data => {}, notices => [] };
     }
     return AAPP::Runner::delegate( 'AAPP::Runner::Review', 'review word', \@WORDS, @args );
 }

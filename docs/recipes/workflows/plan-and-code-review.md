@@ -51,7 +51,7 @@ Agents in separate chat windows never talk to each other directly — **you** pa
 
 1. **Reviewer flags defects without touching code** (from any checkout):
    ```bash
-   aapp review flag P-204 "missing error check on empty token" file lib/AAPP/Util.pm
+   aapp review flag P-204 file lib/AAPP/Util.pm "missing error check on empty token"
    ```
    If the file is outside `### 📂 Target Files`, `flag` marks it `(outside targets: needs an amendment)`. **The reviewer never opens an amendment request.**
 2. **Implementer plans and resolves findings** (from the plan's owning worktree):

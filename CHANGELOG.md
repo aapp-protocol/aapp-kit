@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- every plan and review command reads the grammar and answers through the result renderer; plan closes names the plan first; review flag takes its finding last; plan block, unblock, rename and queue commits name their event (`P-214`)
 - status, help, test, release and develop read the grammar and answer through the result renderer; aapp help shows how to read a command line; test streams its run (`P-217`)
 - aapp pause hold [ shared ] [ reason "<text>" ] engages the brake; pause status and resume answer through the result renderer (`P-212`)
 - one `aapp amend` verb for every plan's amendments, its ledger found from the plan named; a request belongs to the plan that makes it; requests return to their plans at a group's done (`P-205`)

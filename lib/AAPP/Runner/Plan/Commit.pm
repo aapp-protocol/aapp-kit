@@ -14,22 +14,41 @@ use AAPP::Paths  ();
 use AAPP::Plan   ();
 use AAPP::State  ();
 use AAPP::Git::Index ();
+use AAPP::Runner ();
+use AAPP::Runner::Plan ();
 use AAPP::Runner::Plan::Start ();
+use AAPP::Util   ();
 
-our $USAGE = 'aapp plan commit <id> "<what changed>"';
+# 'commit <id> "<what changed>"'
+our %SPEC = (
+    verb    => 'plan commit',
+    targets => [$AAPP::Runner::Plan::PLAN],
+    texts   => 1,
+);
 
 # Usage     : AAPP::Runner::Plan::Commit->run($id, "<what changed>")
 # Purpose   : 'aapp plan commit': commits an edit of a plan's text as 'plan(refine): <id> <what changed>',
-#             from the plan's owning checkout. A frozen or in-development plan takes only task ticks and
-#             Change Log lines. A group plan's new sections get their base lines first.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+#             from the plan's owning checkout (a code change is committed with 'aapp commit'). A frozen or
+#             in-development plan takes only task ticks and Change Log lines. A group plan's new sections
+#             get their base lines first.
+# Returns   : The result: plan_id, commit; a refusal before any change on error.
 sub run
 {
-    my ( $class, $query, $msg, @rest ) = @_;
-    if ( !defined $query || $query eq '' || !defined $msg || $msg eq '' || @rest ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Plan] Usage: $USAGE (a code change is committed with 'aapp commit')" );
-        return RETURN_FAIL;
+    my ( $class, @args ) = @_;
+    my ( $rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
     }
+    my %data;
+    return AAPP::Runner::Plan::outcome( sub { return commit_edit( $parsed->{targets}[0], $parsed->{texts}[0], \%data ) }, 'Nothing was committed.', sub { return \%data } );
+}
+
+# Usage     : my $rc = commit_edit($id, "<what changed>", \%data)
+# Purpose   : The checks and the plans commit; %data gets plan_id and commit.
+# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+sub commit_edit
+{
+    my ( $query, $msg, $data ) = @_;
     my $pf = AAPP::Plan::plan_file( $query, 'commit' );
     if ( !defined $pf ) {
         return RETURN_FAIL;
@@ -70,6 +89,7 @@ sub run
         return RETURN_FAIL;
     }
     checklist_after( $pf, $pid );
+    %{$data} = ( plan_id => $pid, commit => $sha );
     AAPP::Logger::print_msg( 'NOTICE', "📝 [Plan] $pid committed ($sha): $msg" );
     return RETURN_OK;
 }

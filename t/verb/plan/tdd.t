@@ -69,6 +69,20 @@ sub test_refuses_unknown_plan
     return 1;
 }
 
+sub test_tdd_refusal_names_tdd
+{
+    my ($self) = @_;
+    $self->fresh_repo('tdd-refusal-names-tdd');
+    AAPP::Tests::plan_write( '.plans/current/P1-frozen.md',
+        AAPP::Tests::plan_fixture( 'Plan P-1: Frozen', [ 'Target Issue / Milestone' => 'none', 'Plan ID' => 'P-1', Status => '🔷 Frozen', Base => 'none' ] ) );
+    my $r   = $self->verb_call( 'plan', 'tdd', 'P-1' );
+    my $all = AAPP::Tests::output_text($r);
+    $self->eq_or_die( $r->{exit}, 1, 'exit', $all );
+    $self->match_or_die( $all, qr/plans take 'tdd'/, 'the refusal names tdd' );
+    $self->true_or_die( $all !~ /can be frozen/, 'never "can be frozen"', $all );
+    return 1;
+}
+
 sub test_refuses_outside_repo
 {
     my ($self) = @_;

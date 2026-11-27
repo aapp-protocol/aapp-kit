@@ -12,7 +12,17 @@ use AAPP::Doc::Plan ();
 use AAPP::JSON   ();
 use AAPP::Logger ();
 use AAPP::Plan   ();
+use AAPP::Runner ();
+use AAPP::Runner::Plan ();
 use AAPP::State  ();
+use AAPP::Util   ();
+
+# 'tdd ( <id> | <slug> )'
+our %SPEC = (
+    verb    => 'plan tdd',
+    targets => [ { name => 'id', count => 'one' } ],
+    texts   => 0,
+);
 
 # The headings and notes the word adds.
 our @TESTS_HEAD = ( '### 🧪 Required Tests (Failure & Boundary Assertions)',
@@ -22,14 +32,24 @@ our @FILES_HEAD = ( '### 🧪 Required Test Files', "> Test files that must prov
 # Usage     : AAPP::Runner::Plan::Tdd->run($id | $new_slug)
 # Purpose   : 'aapp plan tdd': adds the failure-first test sections to an incubator plan (§3 Required
 #             Tests, §4 Required Test Files) and commits them; a new slug is drafted first.
-# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+# Returns   : The result: plan_id, file; a refusal on error.
 sub run
 {
-    my ( $class, $query ) = @_;
-    if ( !defined $query || $query eq '' ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Plan Switchboard] You must specify a target plan for 'tdd'." );
-        return RETURN_FAIL;
+    my ( $class, @args ) = @_;
+    my ( $rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
     }
+    my %data;
+    return AAPP::Runner::Plan::outcome( sub { return declare( $parsed->{targets}[0], \%data ) }, 'No test sections were declared.', sub { return \%data } );
+}
+
+# Usage     : my $rc = declare($id_or_slug, \%data)
+# Purpose   : The sections added and committed; %data gets the plan's id and file.
+# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+sub declare
+{
+    my ( $query, $data ) = @_;
     my $pf = AAPP::Plan::plan_file_quiet( $query, 'tdd' );
     if ( !defined $pf ) {
         if ( $query =~ /^[0-9]+$|^P-?[0-9]+$|^P[0-9]+-|\.md$|^#/ ) {
@@ -76,6 +96,7 @@ sub run
     }
     AAPP::Plan::hook( 'post-tdd', AAPP::Plan::hook_data( command => '"plan"', event => '"tdd"', plan_id => AAPP::JSON::json_str($pid), plan_file => AAPP::JSON::json_str($rel) ) );
     AAPP::Logger::log_event( 'tdd', 'tdd', { id => $pid, file => $rel } );
+    @{$data}{qw(plan_id file)} = ( $pid, $rel );
     AAPP::Logger::print_msg( 'NOTICE', '🧪 [TDD] Declared failure test sections in ' . File::Basename::basename($pf) . '.' );
     AAPP::Plan::say_line("   Next: Enumerate failure assertions in §3 and declared test files in §4 (via '/aapp-tdd' or manual edit).");
     return RETURN_OK;

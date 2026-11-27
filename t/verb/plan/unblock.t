@@ -64,6 +64,8 @@ sub test_unblock_removes_and_restores_status
     my ($self) = @_;
     my $r1 = $self->verb_call( 'plan', 'unblock', 'P-1', '2' );
     $self->eq_or_die( $r1->{exit}, 0, 'unblock first blocker: ' . $r1->{err} );
+    my ( undef, $subj ) = AAPP::Git::History::message( 'HEAD', { dir => '.plans' } );
+    $self->match_or_die( $subj, qr/^plan\(unblock\): P-1 from #2$/m, 'the commit subject names its event' );
     $self->eq_or_die( AAPP::Tests::plan_value( '.plans/current/P1-demo.md', 'Status' ), AAPP::Config::plan_status_render('blocked'), 'still BLOCKED while #3 remains' );
 
     my $r2 = $self->verb_call( 'plan', 'unblock', 'P-1', '3' );

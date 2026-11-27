@@ -1,15 +1,15 @@
-# review [draft <id> | draft <slug> | flag <id> "<finding>" [file <path>] | fix <id> F<n> "<task>" | fix done <id> F<n> | fix decline <id> F<n> "<reason>" | check <id>]
+# review draft ( <id> | <slug> ) | review flag <id> [ file <path> ] "<finding>" | review fix <id> F<n> "<task>" | review fix done <id> F<n> | review fix decline <id> F<n> "<reason>" | review check <id>
 
 ## Ingress
-- words (bare tokens, P-138):
+- words (bare tokens, P-138); each reads its arguments through the one reader and answers through the result renderer (P-156), with `json` its document (`docs/reference/08-output-json.md`):
     - `draft <id>`: a design review of plan `<id>` (🟣 Under Review or 📝 Refining): writes its RFC, `.plans/pickup/scratch/review/p<n>-<slug>-rfc.md`, from the kit's `templates/documents/rfc-template.md` (`AAPP::Paths::template_path`); nothing is committed (`pickup/` is local and ignored)
     - `draft <slug>`: an RFC for a topic with no plan yet, `.plans/pickup/scratch/review/<slug>-rfc.md` (`<slug>` normalised as `aapp draft` does); its §1 quotes the open pickup line whose title normalises to `<slug>`, when there is one
-    - `flag <id> "<finding>" [file <path>]`: an implementation review of plan `<id>` (⚡ In Development): appends finding `F<n>` to its `## 🔍 7. Implementation Review`; `file` names the file the finding is about
+    - `flag <id> [ file <path> ] "<finding>"`: an implementation review of plan `<id>` (⚡ In Development): appends finding `F<n>` to its `## 🔍 7. Implementation Review`; `file` names the file the finding is about
     - `fix <id> F<n> "<task>"`: the implementer's answer: appends `- [ ] F<n>: <task>` to `## 🧩 8. Review Fixes`; the finding becomes `planned`
     - `fix done <id> F<n>`: ticks the task; the finding becomes `done`
     - `fix decline <id> F<n> "<reason>"`: the finding becomes `declined: <reason>`; no task
     - `check <id>`: read only; any Status
-    - no word: lists the words
+    - no word: the advisory `aapp review <word>: draft, flag, fix, check; see 'aapp help review'`, exit 0
 - `<id>`: `P-<N>`, bare `<N>`, the filename stem, or a slug prefix, as every plan verb takes it
 - line formats:
     - finding: `- **F<n>** <date> · <reviewer> · ` + (`` `<path>` · `` inside the Target Files, `` `<path>` (outside targets: needs an amendment) · `` outside them, nothing without `file`) + `<finding> — <state>`; `<state>` is `open`, `planned`, `done` or `declined: <reason>`; only the state ever changes
@@ -26,7 +26,7 @@
 - `fix`: run from the plan's own checkout: its recorded `* **Worktree:**`, else the checkout whose active buffer holds it (P-99)
 
 ## Failure modes
-- an unknown word or no `<id>` -> exit 1, stderr naming the words; nothing written
+- an unknown word -> exit 1, stderr naming it and `see 'aapp help review'`; an argument its form does not name, or no `<id>` -> exit 1 naming it; nothing written
 - `<id>` resolves to no plan -> exit 1, stderr `Plan '<id>' not found`; nothing written
 - `flag` or `fix` on a 🟣 / 📝 plan -> exit 1, stderr `design findings go in the plan's RFC: aapp review draft <id>`; on 🔷 / 🟥 / ✅ (and `draft <id>` on anything but 🟣 / 📝) -> exit 1 naming the Status; nothing written
 - `draft`: the RFC file exists -> exit 1 naming it; `<slug>` empty after normalising -> exit 1; nothing written
@@ -43,6 +43,7 @@
 - `fix done`: the task ticked, the finding `done`; one plans commit `plan(review): <id> F<n> done`
 - `fix decline`: the finding `declined: <reason>`; one plans commit `plan(review): <id> F<n> declined`
 - `check`: stdout lists each open or planned finding and each unticked task; `review check: <id> clear` when there is none
+- the results: `draft` `target`, `rfc`; `flag` `plan_id`, `finding`, `file`, `outside_targets`; `fix` `plan_id`, `finding`, `state`; `check` `plan_id`, `open` (the error document with them when items are open)
 - commits go through `AAPP::CommitEngine::plans_commit`, with the configured attribution; only the plan file is committed
 - events (`aapp.logFile`): `review.draft` (`target`, `file`), `review.flag` (`plan_id`, `finding`, `file`, `outside_targets`), `review.fix` (`plan_id`, `finding`, `action`: `task`, `done` or `decline`)
 
@@ -54,7 +55,7 @@
 ## Tests
 Run: `aapp test verb review`
 
-- `t/verb/review.t::test_bare_lists_words` -> bare `aapp review` lists draft, flag, fix and check; an unknown word is refused naming them
+- `t/verb/review.t::test_bare_lists_words` -> bare `aapp review` answers `aapp review <word>: draft, flag, fix, check; see 'aapp help review'`, exit 0; an unknown word is refused naming it and `see 'aapp help review'`
 - `t/verb/review.t::test_draft_by_id_writes_rfc` -> `review draft <id>` on a 🟣 plan writes `.plans/pickup/scratch/review/p<n>-<slug>-rfc.md` with the template's five sections and the plan named; nothing committed
 - `t/verb/review.t::test_draft_by_slug_quotes_pickup_line` -> `review draft <slug>` writes `<slug>-rfc.md` whose §1 quotes the pickup line with that title
 - `t/verb/review.t::test_draft_refusals` -> an existing RFC, an empty slug and a ⚡ plan are refused; nothing written

@@ -224,8 +224,8 @@ AAPP::Tests::register_action(
             $self, $WIDGET,
             [ 'check0', 'check', 'P-5' ],
             { name => 'flag1', args => [ 'flag', 'P-5', 'the widget leaks a handle' ], commit => 1 },
-            [ 'flag2',         'flag', 'P-5', 'first',  'file', 'src/widget.py' ],
-            [ 'flag3',         'flag', 'P-5', 'second', 'file', 'lib/other.py' ],
+            [ 'flag2',         'flag', 'P-5', 'file', 'src/widget.py', 'first' ],
+            [ 'flag3',         'flag', 'P-5', 'file', 'lib/other.py',  'second' ],
             [ 'fix1',          'fix', 'P-5', 'F1', 'close the handle in finally' ],
             [ 'again',         'fix', 'P-5', 'F1', 'again' ],
             [ 'done_open',     'fix', 'done', 'P-5', 'F2' ],
@@ -244,10 +244,10 @@ sub test_bare_lists_words
     my ($self) = @_;
     my $r = review($self);
     $self->eq_or_die( $r->{exit}, 0, 'bare review exits 0' );
-    $self->match_or_die( $r->{all}, qr/\bdraft\b.*\bflag\b.*\bfix\b.*\bcheck\b/s, 'bare review lists the words' );
+    $self->match_or_die( $r->{all}, qr/aapp review <word>: draft, flag, fix, check; see 'aapp help review'/, 'bare review names its words and its help' );
     $r = review( $self, 'frob', 'P-5' );
     $self->eq_or_die( $r->{exit}, 1, 'an unknown word exits 1' );
-    $self->match_or_die( $r->{all}, qr/frob.*draft.*flag.*fix.*check/s, 'an unknown word is refused naming the words' );
+    $self->match_or_die( $r->{all}, qr/frob.*see 'aapp help review'/s, 'an unknown word is refused naming it and the help' );
     return 1;
 }
 
@@ -370,9 +370,9 @@ sub test_fix_done_waits_for_amendment
 {
     my ($self) = @_;
     $self->ok_cmd( 'aapp', 'active', 'P-7' );
-    review( $self, 'flag', 'P-7', 'outside one', 'file', 'lib/pending.py' );
-    review( $self, 'flag', 'P-7', 'outside two', 'file', 'lib/landed.py' );
-    review( $self, 'flag', 'P-7', 'outside three', 'file', 'lib/none.py' );
+    review( $self, 'flag', 'P-7', 'file', 'lib/pending.py', 'outside one' );
+    review( $self, 'flag', 'P-7', 'file', 'lib/landed.py',  'outside two' );
+    review( $self, 'flag', 'P-7', 'file', 'lib/none.py',    'outside three' );
     review( $self, 'fix', 'P-7', 'F1', 'write pending (R1)' );
     review( $self, 'fix', 'P-7', 'F2', 'write landed (R2)' );
     review( $self, 'fix', 'P-7', 'F3', 'write it without a request' );

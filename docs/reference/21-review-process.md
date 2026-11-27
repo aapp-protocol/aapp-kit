@@ -9,8 +9,8 @@ AAPP separates **Design Review** (while a blueprint is open for design) from **I
 
 | Plan Status | Phase | Entry Command | Where Output Lives |
 | :--- | :--- | :--- | :--- |
-| `🟣 Under Review`, `📝 Refining`, or no plan yet | **Design Review** | `aapp review draft <id \| slug>` | `.plans/pickup/scratch/review/` (local, not committed) |
-| `⚡ In Development` | **Implementation Review** | `aapp review flag <id> "<finding>"` | `## 🔍 7. Implementation Review` & `## 🧩 8. Review Fixes` in the plan |
+| `🟣 Under Review`, `📝 Refining`, or no plan yet | **Design Review** | `aapp review draft ( <id> \| <slug> )` | `.plans/pickup/scratch/review/` (local, not committed) |
+| `⚡ In Development` | **Implementation Review** | `aapp review flag <id> [ file <path> ] "<finding>"` | `## 🔍 7. Implementation Review` & `## 🧩 8. Review Fixes` in the plan |
 | `🔷 Frozen`, `🟥 BLOCKED`, `✅ Done` | **Closed to Review** | — | Refused (`check` remains readable) |
 
 ---
@@ -40,7 +40,7 @@ Once a plan is `⚡ In Development`, design findings are closed and review shift
 ### Flagging Findings (`aapp review flag`)
 Any checkout may flag a defect in an in-development plan:
 ```bash
-aapp review flag P-12 "missing null guard in parse()" file lib/Parser.pm
+aapp review flag P-12 file lib/Parser.pm "missing null guard in parse()"
 ```
 - Appends `- **F<n>** <date> · <reviewer> · \`<path>\` · <finding> — open` under `## 🔍 7. Implementation Review` (creating §7 on first use, or `## Implementation Review` beside a custom `## 7.` section) in a single `.plans/` commit `plan(review): <id> F<n> flagged`.
 - **Outside Target Files:** If `file <path>` is not in the plan's `### 📂 Target Files`, the finding is marked `` `<path>` (outside targets: needs an amendment) ``. The reviewer never opens an amendment request; the implementer does.

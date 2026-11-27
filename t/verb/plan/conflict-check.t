@@ -11,7 +11,7 @@ use AAPP::Tests ();
 # Checks only: each reads the snapshot of A042 (t/actions/E1.pm; inventory .plans/pickup/salvage/conflict.md).
 
 our %NEEDS = map { ( $_ => ['A042'] ) } qw(test_conflict_check_disjoint_plans_exit_zero test_conflict_check_overlapping_plans_exit_one_and_names_target
-    test_conflict_check_exempts_shared_docs test_conflict_check_many_plans_and_group_expands);
+    test_conflict_check_exempts_shared_docs test_conflict_check_many_plans_and_group_expands test_conflict_check_needs_two);
 
 # Usage     : my $r = call($self, 'disjoint')
 # Purpose   : One named call of A042; 'all' holds stdout and stderr.
@@ -69,6 +69,20 @@ sub test_conflict_check_many_plans_and_group_expands
     my $group = call( $self, 'group' );
     $self->eq_or_die( $group->{exit}, 0, 'a group: exit' );
     $self->true_or_die( has( $group->{all}, id( $self, 'm1' ) ) && has( $group->{all}, id( $self, 'm2' ) ), 'its members checked', $group->{all} );
+    return 1;
+}
+
+sub test_conflict_check_needs_two
+{
+    my ($self) = @_;
+    my $group = call( $self, 'group' );
+    $self->eq_or_die( $group->{exit}, 0, 'one group id with two members is checked', $group->{all} );
+    $self->fresh_repo('conflict-check-needs-two');
+    AAPP::Tests::plan_write( '.plans/current/P1-alone.md', AAPP::Tests::plan_fixture( 'Plan P-1: Alone', [ 'Plan ID' => 'P-1', Status => '🟣 Under Review' ] ) );
+    my $one = $self->verb_call( 'plan', 'conflict-check', 'P-1' );
+    my $all = AAPP::Tests::output_text($one);
+    $self->eq_or_die( $one->{exit}, 1, 'one plain plan id: exit', $all );
+    $self->match_or_die( $all, qr/needs two or more plans/, 'refused with needs two or more plans' );
     return 1;
 }
 

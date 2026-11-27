@@ -47,6 +47,21 @@ sub refused_kept
     return 1;
 }
 
+sub test_done_integrate_words_one_of
+{
+    my ($self) = @_;
+    $self->fresh_repo('done-integrate-words');
+    AAPP::Tests::plan_write( '.plans/current/P1-draft.md', AAPP::Tests::plan_fixture( 'Plan P-1: Draft', [ 'Plan ID' => 'P-1', Status => '🟣 Under Review', Base => 'none' ] ) );
+    foreach my $pair ( [qw(squash ff)], [qw(ff hook)], [qw(hook no-integrate)], [qw(squash no-integrate)] ) {
+        my $r   = $self->verb_call( 'plan', 'done', 'P-1', @{$pair} );
+        my $all = AAPP::Tests::output_text($r);
+        $self->eq_or_die( $r->{exit}, 1, "@$pair: exit", $all );
+        $self->match_or_die( $all, qr/One of squash, ff, hook or no-integrate, not \Q$pair->[0] and $pair->[1]\E/, "@$pair: refused" );
+        $self->true_or_die( $all !~ /In Development/, "@$pair: before the status check", $all );
+    }
+    return 1;
+}
+
 sub test_done_empties_protocol_block
 {
     my ($self) = @_;

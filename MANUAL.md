@@ -86,7 +86,7 @@ Every command is written in one order, `aapp <noun> <action> <target> [ <keyword
 | **Freeze Design** | `aapp freeze <id>` | `/aapp-freeze` | Questions resolved |
 | **Activate Execution** | `aapp start <id>` | `/aapp-start` | Plan in `🔷 Frozen` |
 | **Design Review** | `aapp review draft <id>` | `/aapp-review` | Plan in `🟣 Under Review` or `📝 Refining`; the RFC is local |
-| **Implementation Review** | `aapp review flag <id> "<finding>"` | `/aapp-review` | Plan in `⚡ In Development`; the implementer answers with `aapp review fix` |
+| **Implementation Review** | `aapp review flag <id> [ file <path> ] "<finding>"` | `/aapp-review` | Plan in `⚡ In Development`; the implementer answers with `aapp review fix` |
 | **Plan-Bound Commit** | `aapp commit "<msg>"` | — | Inside Target Files |
 | **Close & Archive** | `aapp done <id>` | `/aapp-done` | Verification complete |
 | **Plan Group** | `aapp group draft <slug>`, `group add <gid> <pid> <position> "<text>"`, `group landing <gid> ( feature \| parent )`, `group start <gid>`, `group done <gid>`; `aapp group <gid>` shows the member pipeline, `group spec <gid>` the specification a member reads | — | A member added before it starts; the landing set before freeze: `feature` (default) members land on the group's feature branch, `parent` on the group's parent, no feature branch cut; `aapp start` / `aapp done` on a group run `group start` / `group done` |

@@ -9,14 +9,24 @@ use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
 use AAPP::CommitEngine ();
 use AAPP::Logger ();
 use AAPP::Review ();
+use AAPP::Runner ();
+use AAPP::Runner::Plan ();
+use AAPP::Util   ();
 
 # The states each form starts from.
 our %NEEDS = ( task => ['open'], done => ['planned'], decline => [ 'open', 'planned' ] );
 
+# 'fix <id> F<n> "<task>"', 'fix done <id> F<n>', 'fix decline <id> F<n> "<reason>"': one spec per form,
+# the action ('done', 'decline') before its target.
+our %SPECS = map {
+    my ( $action, $texts ) = @{$_};
+    ( $action => { verb => 'review fix', targets => [ { name => 'id', count => 'one' }, { name => 'F<n>', count => 'one' } ], texts => $texts } )
+} ( [ task => 1 ], [ done => 0 ], [ decline => 1 ] );
+
 # Usage     : AAPP::Runner::Review::Fix->run($id, 'F<n>', "<task>") | run('done', $id, 'F<n>') | run('decline', $id, 'F<n>', "<reason>")
 # Purpose   : The implementer's answer to a finding, from the plan's own checkout: a task in §8 (planned),
 #             the task ticked (done), or the finding declined with a reason; one plans commit each.
-# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line; RETURN_NOT_FOUND for an unknown plan.
+# Returns   : The result: plan_id, finding, state; a refusal on error (RETURN_NOT_FOUND for an unknown plan).
 sub run
 {
     my ( $class, @args ) = @_;
@@ -24,12 +34,24 @@ sub run
     if ( @args && ( $args[0] eq 'done' || $args[0] eq 'decline' ) ) {
         $action = shift(@args);
     }
-    my ( $id, $label, $text, @extra ) = @args;
-    my $wants_text = $action ne 'done';
-    if ( !defined $label || @extra || ( $wants_text && !defined $text ) || ( !$wants_text && defined $text ) ) {
-        AAPP::Logger::print_msg( 'ERROR', 'Usage: aapp review fix <id> F<n> "<task>" | fix done <id> F<n> | fix decline <id> F<n> "<reason>"' );
-        return RETURN_FAIL;
+    if ( $action ne 'done' && @args > 2 && $args[-1] =~ /^\s*$/ ) {
+        return AAPP::Runner::refusal( $action eq 'task' ? 'A fix needs its task.' : 'Declining a finding needs its reason.' );
     }
+    my ( $rc, $parsed ) = AAPP::Util::args_read( $SPECS{$action}, @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
+    }
+    my %data;
+    return AAPP::Runner::Plan::outcome( sub { return answer( $action, @{ $parsed->{targets} }, $parsed->{texts}[0], \%data ) }, 'The finding was not answered.', sub { return \%data } );
+}
+
+# Usage     : my $rc = answer('task' | 'done' | 'decline', $id, 'F<n>', $text, \%data)
+# Purpose   : The answer written and committed; %data gets plan_id, finding and state.
+# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line; RETURN_NOT_FOUND for an unknown plan.
+sub answer
+{
+    my ( $action, $id, $label, $text, $data ) = @_;
+    my $wants_text = $action ne 'done';
     my ( $rc, $plan ) = AAPP::Review::plan($id);
     if ( $rc != RETURN_OK ) {
         return $rc;
@@ -84,6 +106,7 @@ sub run
         return $rc;
     }
     AAPP::Logger::log_event( 'review', 'fix', { plan_id => "$plan->{id}", finding => "F$n", action => $action } );
+    %{$data} = ( plan_id => "$plan->{id}", finding => "F$n", state => $state );
     AAPP::Logger::print_msg( 'INFO', "F$n on $plan->{id} is $state." );
     return RETURN_OK;
 }

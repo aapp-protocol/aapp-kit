@@ -19,49 +19,62 @@ use AAPP::Paths    ();
 use AAPP::Plan   ();
 use AAPP::Rebase ();
 use AAPP::State  ();
+use AAPP::Runner ();
+use AAPP::Runner::Plan ();
 use AAPP::Runner::Plan::Start ();
+use AAPP::Util   ();
 use AAPP::Git        ();
 use AAPP::Git::Index ();
 use AAPP::Git::Refs  ();
 
-our $USAGE  = 'aapp plan abort <id> [reason "<text>"] [keep-branch] [keep-review] [force] [force-cleanup] [confirm]';
 our $LEDGER = 'aborted/000-aborted-ledger.md';
 
-# The flags after the plan.
+# The tokens after the plan, by the field of %ab each sets.
 our %FLAGS = ( 'keep-branch' => 'keep', 'keep-review' => 'keep_review', force => 'force', 'force-cleanup' => 'forceclean', confirm => 'confirm' );
 
-# Usage     : AAPP::Runner::Plan::Abort->run($id, [reason "<text>"], [keep-branch], [keep-review], [force], [force-cleanup], [confirm])
+# 'abort <id> [ keep-branch ] [ keep-review ] [ force ] [ force-cleanup ] [ confirm ] [ reason "<text>" ]'
+our %SPEC = (
+    verb     => 'plan abort',
+    targets  => [ { name => 'id', count => 'one' } ],
+    keywords => { reason => 'optional' },
+    tokens   => [ sort keys %FLAGS ],
+    texts    => 0,
+);
+
+# The handle a group abort's summary and question go to while the rest of the output is caught: the
+# command's own standard output.
+our $ASK_OUT;
+
+# Usage     : AAPP::Runner::Plan::Abort->run($id, [keep-branch], [keep-review], [force], [force-cleanup], [confirm], [reason "<text>"])
 # Purpose   : 'aapp plan abort': `done` without the code. The plan (a group with its open members) moves
 #             to aborted/ with a ledger row, its issue back to Incubated, in one commit; then its worktree
 #             and branch go. Every refusal comes before any change.
-# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+# Returns   : The result: plan_id, file, status, branch, commit; a refusal before any change on error.
 sub run
 {
-    my ( $class, $query, @args ) = @_;
-    my %ab = ( reason => 'Abandoned', keep => 0, keep_review => 0, force => 0, forceclean => 0, confirm => 0 );
-    while (@args) {
-        my $t = shift(@args);
-        if ( $t eq 'reason' ) {
-            if ( !@args || $args[0] eq '' ) {
-                AAPP::Logger::print_msg( 'ERROR', "[Abort Refusal] 'reason' needs a text." );
-                return RETURN_FAIL;
-            }
-            $ab{reason} = shift(@args);
-        } elsif ( exists $FLAGS{$t} ) {
-            $ab{ $FLAGS{$t} } = 1;
-        } else {
-            AAPP::Logger::print_msg( 'ERROR', "[Abort Refusal] Unknown token '$t'. Usage: $USAGE" );
-            return RETURN_FAIL;
-        }
+    my ( $class, @args ) = @_;
+    my ( $rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
     }
+    my %ab = ( reason => $parsed->{keywords}{reason} // 'Abandoned', map { ( $FLAGS{$_} => $parsed->{tokens}{$_} ? 1 : 0 ) } keys %FLAGS );
     if ( $ab{reason} =~ /\n/ ) {
-        AAPP::Logger::print_msg( 'ERROR', '[Abort Refusal] The reason must be a single line.' );
-        return RETURN_FAIL;
+        return AAPP::Runner::refusal('The reason must be a single line.');
     }
-    if ( !defined $query || $query eq '' ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Abort Refusal] Usage: $USAGE" );
-        return RETURN_FAIL;
-    }
+    STDOUT->flush();
+    open( my $terminal, '>&', \*STDOUT ) or die "System: cannot keep stdout for the abort question: $!\n";
+    local $ASK_OUT = $terminal;
+    my %data;
+    return AAPP::Runner::Plan::outcome( sub { return abort_plan( $parsed->{targets}[0], \%ab, \%data ) }, 'Nothing was aborted.', sub { return \%data } );
+}
+
+# Usage     : my $rc = abort_plan($id, \%ab, \%data)
+# Purpose   : The checks and the abort; %data gets the aborted plan's fields (lifecycle_data).
+# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+sub abort_plan
+{
+    my ( $query, $abref, $data ) = @_;
+    my %ab = %{$abref};
     my $n = $query =~ s/\.md$//r;
     my $mini = AAPP::MiniPlan::of_name($n);
     if ( defined $mini && $mini->{kind} eq 'issue' && defined AAPP::Plan::silently( sub { return AAPP::State::issue_fix_id($n) } ) ) {
@@ -85,7 +98,12 @@ sub run
     if ( AAPP::Governance::check_gate( 'abort', $ab{pid}, $pf ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
-    return archive( \%ab );
+    my $rc = archive( \%ab );
+    if ( $rc == RETURN_OK ) {
+        my $aborted = AAPP::State::plans_root() . '/aborted/' . File::Basename::basename($pf);
+        %{$data} = %{ AAPP::Runner::Plan::lifecycle_data( -f $aborted ? $aborted : $pf ) };
+    }
+    return $rc;
 }
 
 # Usage     : my $rc = gather(\%ab)
@@ -132,7 +150,9 @@ sub gather
         my $on = AAPP::State::group_landing($pf) eq 'parent' && $ab->{fb_parent} ne '' ? " (their code stays on '$ab->{fb_parent}')" : '';
         push @out, "   • archived members: $done$on";
     }
-    AAPP::Plan::say_line(@out);
+    if ( $ab->{confirm} || !-t STDIN ) {
+        AAPP::Plan::say_line(@out);
+    }
     if ( $ab->{confirm} ) {
         return RETURN_OK;
     }
@@ -140,11 +160,15 @@ sub gather
         AAPP::Logger::print_msg( 'ERROR', "[Abort Refusal] A group abort needs a confirmation: answer the prompt on a terminal, or add 'confirm'. Nothing changed." );
         return RETURN_FAIL;
     }
-    print STDOUT "Abort group $ab->{pid}? [y/N] ";
+    # The person reads the summary and answers on the terminal, while the rest of the output is caught.
+    my $out = $ASK_OUT // \*STDOUT;
+    print {$out} map {"$_\n"} @out;
+    print {$out} "Abort group $ab->{pid}? [y/N] ";
+    $out->flush();
     my $answer = <STDIN> // '';
     chomp $answer;
     if ( $answer ne 'y' && $answer ne 'Y' ) {
-        AAPP::Plan::say_line('Nothing changed.');
+        AAPP::Logger::print_msg( 'ERROR', '[Abort Refusal] Nothing changed.' );
         return RETURN_FAIL;
     }
     return RETURN_OK;

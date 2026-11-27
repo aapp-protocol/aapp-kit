@@ -391,7 +391,7 @@ AAPP::Tests::register_action(
                         [ '-C', '.plans', 'rev-parse', 'HEAD' ] );
                 };
                 my $before = $snap->();
-                my %r      = ( switchboard => $self->verb_call('plan'), query => $self->verb_call( 'plan', $id ) );
+                my %r      = ( switchboard => $self->verb_call('plan'), query => $self->verb_call( 'plan', $id ), unknown => $self->verb_call( 'plan', 'P-999' ) );
                 return { results => \%r, facts => { same => $snap->() eq $before ? 1 : 0 } };
             }
         );

@@ -33,6 +33,8 @@ Parse and explain the exact CLI diagnostic:
 ### Step 3: Begin Implementation Immediately (Continuous Execution)
 On exit 0, `aapp start` has updated the plan status to `⚡ In Development`, recorded the base commit, and bound the local worktree buffer.
 
+**Plan already in development?** `aapp start` on a `⚡ In Development` plan is a restart: it binds the buffer and writes the scratch file when it is missing; it does not touch the plan and commits nothing. Continue the plan's work where it stands: read its §3 ticks and its scratch file, then go on with the next open task.
+
 **Plan worktree?** With `aapp.planWorktrees = on` (or `worktree <path>`), `aapp start` created the plan's own branch and worktree and bound the plan **there**, printing its path. Continue in that path (`cd <path>`); the primary checkout stays on the development branch, where issue fixes are started. `aapp issue fix` is refused inside a plan worktree.
 
 **Group member?** A plan with `* **Group:** <id>` starts from that group's feature branch (the group must be started first: `aapp start <group>`). It never edits `ARCHITECTURE.md` or `.agents/CODEMAP.md`: read the whole group plan (§1 Goal, §2 Shared Decisions, `## Architecture & Codemap` as the target architecture), and ask for changes there.

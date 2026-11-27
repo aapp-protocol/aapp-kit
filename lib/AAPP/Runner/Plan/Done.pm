@@ -14,42 +14,87 @@ use AAPP::JSON   ();
 use AAPP::Logger ();
 use AAPP::Paths  ();
 use AAPP::Plan   ();
+use AAPP::Runner ();
+use AAPP::Runner::Plan ();
 use AAPP::State  ();
+use AAPP::Util   ();
 use AAPP::Git          ();
 use AAPP::Git::Refs    ();
 use AAPP::Git::History ();
 use AAPP::Git::Index   ();
 
-# Usage     : AAPP::Runner::Plan::Done->run($id, [squash|ff|hook] [target <b>] [no-cleanup]
-#             [force-cleanup] [override-hotfix-cap] | no-integrate)
+# 'done <id> [ squash | ff | hook | no-integrate ] [ target <branch> ] [ no-cleanup ] [ force-cleanup ]
+# [ override-hotfix-cap ]'
+our %SPEC = (
+    verb     => 'plan done',
+    targets  => [$AAPP::Runner::Plan::PLAN],
+    keywords => { target => 'optional' },
+    tokens   => [qw(squash ff hook no-integrate no-cleanup force-cleanup override-hotfix-cap)],
+    texts    => 0,
+);
+
+# Usage     : AAPP::Runner::Plan::Done->run($id, [squash|ff|hook|no-integrate] [target <b>] [no-cleanup]
+#             [force-cleanup] [override-hotfix-cap])
 # Purpose   : 'aapp plan done': archives an implemented plan to done/ with its ledger row, closes its
 #             issues, and integrates its branch (squash / fast-forward / handler) with every check made
 #             first; on an archived plan it retries the integration. A group reaches 'aapp group done'
-#             through the kind switch of AAPP::Runner::Plan.
-# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+#             through the kind switch of AAPP::Runner::Plan. The landing question under manual goes to
+#             the terminal while the rest of the output is caught.
+# Returns   : The result: plan_id, file, status, branch, commit; a refusal before any change on error.
 sub run
 {
-    my ( $class, $query, @args ) = @_;
-    return done_flow( $query, \@args, {} );
+    my ( $class, @args ) = @_;
+    my ( $rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
+    }
+    my $ig;
+    ( $rc, $ig ) = AAPP::Plan::ig_new( $parsed->{tokens}, $parsed->{keywords}{target} );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal("$ig See 'aapp help plan'");
+    }
+    my $query = $parsed->{targets}[0];
+    STDOUT->flush();
+    open( my $terminal, '>&', \*STDOUT ) or die "System: cannot keep stdout for the landing question: $!\n";
+    local $AAPP::Plan::ASK_OUT = $terminal;
+    my %data;
+    return AAPP::Runner::Plan::outcome( sub { return done_steps( $query, $ig, {}, \%data ) }, 'The plan was not archived.', sub { return \%data } );
 }
 
 # Usage     : my $rc = done_flow($id, \@args, \%kind)
-# Purpose   : The steps both 'done's share: the landing mode, the status, protocol, worktree, TDD,
-#             commits and governance checks, the landing's preflight, the archive and the integration.
-#             %kind is empty for a plan; AAPP::Runner::Group::Done gives a group's steps: group (1),
-#             landing (sets the landing), checks, prepare, commits, docs, requests, rollback.
+# Purpose   : A 'done' from another runner (AAPP::Runner::Group::Done): its words read by the plan's
+#             spec, then the steps.
 # Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
 sub done_flow
 {
     my ( $query, $args, $kind ) = @_;
-    my ( $rc, $ig ) = AAPP::Plan::ig_tokens( @{$args} );
+    my ( $rc, $parsed ) = AAPP::Util::args_read( \%SPEC, $query, @{$args} );
+    my $ig = $parsed;
+    ( $rc, $ig ) = AAPP::Plan::ig_new( $parsed->{tokens}, $parsed->{keywords}{target} ) if $rc == RETURN_OK;
     if ( $rc != RETURN_OK ) {
+        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] $ig" );
         return RETURN_FAIL;
     }
+    return done_steps( $query, $ig, $kind, {} );
+}
+
+# Usage     : my $rc = done_steps($id, \%ig, \%kind, \%data)
+# Purpose   : The steps both 'done's share: the landing mode, the status, protocol, worktree, TDD,
+#             commits and governance checks, the landing's preflight, the archive and the integration.
+#             %kind is empty for a plan; AAPP::Runner::Group::Done gives a group's steps: group (1),
+#             landing (sets the landing), checks, prepare, commits, docs, requests, rollback. %data gets
+#             the archived plan's fields (lifecycle_data).
+# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+sub done_steps
+{
+    my ( $query, $ig, $kind, $data ) = @_;
+    my $rc;
     if ( !$ig->{no} && defined $query && $query ne '' && !defined AAPP::Plan::plan_file_quiet( $query, 'done' ) ) {
         my $df = AAPP::Plan::plan_file_quiet( $query, 'done', 'done' );
         if ( defined $df ) {
-            return standalone( $df, $ig );
+            $rc = standalone( $df, $ig );
+            %{$data} = %{ AAPP::Runner::Plan::lifecycle_data($df) } if $rc == RETURN_OK;
+            return $rc;
         }
     }
     my $pf = AAPP::Plan::plan_file( $query, 'done' );
@@ -102,7 +147,12 @@ sub done_flow
     if ( $result != RETURN_OK && $kind->{rollback} && -f $pf ) {
         $kind->{rollback}->( \%d );
     }
-    return AAPP::Plan::ig_release( $ig, $result );
+    $rc = AAPP::Plan::ig_release( $ig, $result );
+    if ( $rc == RETURN_OK ) {
+        my $archived = AAPP::Plan::archived_file( $d{pid} );
+        %{$data} = %{ AAPP::Runner::Plan::lifecycle_data( $archived // $pf ) };
+    }
+    return $rc;
 }
 
 # Usage     : my $rc = protocol_check($plan_file)

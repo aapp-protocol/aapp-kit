@@ -15,7 +15,8 @@ our %NEEDS = (
     ( map { ( $_ => ['A045'] ) } qw(test_refuses_unfrozen_plan test_refuses_from_planning_worktree) ),
     ( map { ( $_ => ['A046'] ) } qw(test_activates_frozen_plan test_records_base_sha_and_branch) ),
     test_restart_keeps_first_base => [ 'A046', 'A047' ],
-    ( map { ( $_ => ['A047'] ) } qw(test_restart_keeps_filled_block_and_scratch test_restart_fills_missing_block_and_scratch) ),
+    ( map { ( $_ => ['A047'] ) } qw(test_restart_keeps_filled_block_and_scratch test_restart_writes_missing_scratch_only test_restart_in_development_writes_nothing) ),
+    test_start_unblocks_when_issues_closed => ['A052'],
     ( map { ( $_ => ['A048'] ) } qw(test_refuses_shared_target test_shared_docs_do_not_block_start test_shared_code_file_still_blocks_start) ),
     ( map { ( $_ => ['A052'] ) } qw(test_refuses_target_with_pending_fix test_starts_once_blocker_promoted_shared_docs_never_gate
           test_restart_of_started_plan_not_gated_by_blocker) ),
@@ -206,13 +207,34 @@ sub test_restart_keeps_filled_block_and_scratch
     return 1;
 }
 
-sub test_restart_fills_missing_block_and_scratch
+sub test_restart_writes_missing_scratch_only
 {
     my ($self) = @_;
     my $c = case( $self, 'A047', 'restart_bare' );
     $self->eq_or_die( $c->{exit}, 0, 'exit', $c->{all} );
-    filled( $self, $c );
-    $self->eq_or_die( $c->{scratch} // '', AAPP::Tests::read_text("$self->{kit}/templates/checklists/execution-scratch.md"), 'the execution skeleton written' );
+    $self->true_or_die( $c->{same},      'the plan text unchanged: the empty block not filled' );
+    $self->true_or_die( $c->{head_same}, 'the plans HEAD unchanged: no commit' );
+    $self->eq_or_die( $c->{scratch} // '', AAPP::Tests::read_text("$self->{kit}/templates/checklists/execution-scratch.md"), 'the missing scratch file written' );
+    return 1;
+}
+
+sub test_restart_in_development_writes_nothing
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A047', 'restart' );
+    $self->eq_or_die( $c->{exit}, 0, 'exit', $c->{all} );
+    $self->true_or_die( $c->{same},      'the plan text unchanged: no change-log line' );
+    $self->true_or_die( $c->{head_same}, 'the plans HEAD unchanged: no commit' );
+    return 1;
+}
+
+sub test_start_unblocks_when_issues_closed
+{
+    my ($self) = @_;
+    my $c = case( $self, 'A052', 'closed_block' );
+    started( $self, $c );
+    $self->eq_or_die( value_of( $c, 'Blocked On' ), '', 'Blocked On gone' );
+    $self->true_or_die( has( $c->{all}, 'unblocked' ), 'the unblock named', $c->{all} );
     return 1;
 }
 

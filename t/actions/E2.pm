@@ -8,8 +8,9 @@ use 5.026;
 use File::Basename ();
 use File::Path     ();
 use POSIX          ();
-use AAPP::Config ();
-use AAPP::Tests  ();
+use AAPP::Config    ();
+use AAPP::Doc::Plan ();
+use AAPP::Tests     ();
 
 # Epoch E2: activation in the single checkout (planWorktrees off), on the action worker's one copy of the
 # prepared repository. Inventories: .plans/pickup/salvage/freeze-start.md, active.md.
@@ -272,6 +273,16 @@ AAPP::Tests::register_action(
                 AAPP::Tests::write_text( '.plans/ISSUES.md', $issues );
                 AAPP::Tests::write_text( '.plans/issues_road_map.md', $roadmap );
                 $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'fixture: blockers #80 #81 removed' );
+
+                # Blocked On names only a closed issue (#79, in no ledger row): start unblocks it first (#272).
+                my $closed = frozen_plan( $self, 'closed-block', ['src/closed_block.py'] );
+                my $cf     = AAPP::T::Actions::E0::plan_file($closed);
+                AAPP::Tests::plan_change( $cf, sub {
+                    $_[0]->set_field( 'Status', AAPP::Config::plan_status_render('blocked') );
+                    return $_[0]->set_field( 'Blocked On', AAPP::Doc::Plan::blocked_on_render( ['#79'], '🔷 Frozen', '' ) );
+                } );
+                $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "block $closed on closed #79" );
+                $c{closed_block} = start_case( $self, $closed );
                 AAPP::T::Actions::E0::verb_ok( $self, 'active', 'P-1' );
                 my ( $r, $f ) = cases(%c);
                 return { results => $r, facts => $f };

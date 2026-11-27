@@ -12,19 +12,49 @@ use AAPP::Logger ();
 use AAPP::Plan   ();
 use AAPP::State  ();
 use AAPP::Git::Index ();
+use AAPP::Runner ();
+use AAPP::Runner::Plan ();
 use AAPP::Runner::Plan::Draft ();
+use AAPP::Util   ();
+
+# 'rename <id> <new-slug>'
+our %SPEC = (
+    verb    => 'plan rename',
+    targets => [ $AAPP::Runner::Plan::PLAN, { name => 'new-slug', count => 'one' } ],
+    texts   => 0,
+);
 
 # Usage     : AAPP::Runner::Plan::Rename->run($id, $new_slug)
 # Purpose   : 'aapp plan rename': renames a plan's file to P<n>-<new-slug>.md, repairs the issue and queue
 #             links that point at it and a buffer that names it, in one commit.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+# Returns   : The result: plan_id, file, commit, links; a refusal before any change on error.
 sub run
 {
-    my ( $class, $query, $raw, @rest ) = @_;
-    if ( !defined $raw || $raw eq '' || @rest ) {
-        AAPP::Logger::print_msg( 'ERROR', '[Plan] Usage: aapp plan rename <id> <new-slug>' );
-        return RETURN_FAIL;
+    my ( $class, @args ) = @_;
+    my ( $rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
     }
+    my %data;
+    return AAPP::Runner::Plan::outcome( sub { return rename_plan( @{ $parsed->{targets} }, \%data ) }, 'The plan was not renamed.', sub { return \%data } );
+}
+
+# Usage     : my $message = subject('P-12', 'P12-new-slug.md')
+# Purpose   : The rename's commit message: always the subject 'plan(rename): <id> file renamed', the new
+#             name in the body, so no slug makes the subject too long (#260).
+# Returns   : The message.
+sub subject
+{
+    my ( $pid, $new ) = @_;
+    return "plan(rename): $pid file renamed\n\nThe plan file is now current/$new.";
+}
+
+# Usage     : my $rc = rename_plan($id, $new_slug, \%data)
+# Purpose   : The checks, the move and the link repairs, in one commit; %data gets the plan's fields.
+# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+sub rename_plan
+{
+    my ( $query, $raw, $data ) = @_;
     my $pf = AAPP::Plan::plan_file( $query, 'rename' );
     if ( !defined $pf ) {
         return RETURN_FAIL;
@@ -60,10 +90,7 @@ sub run
         AAPP::Logger::print_msg( 'ERROR', "[Plan] current/$old has uncommitted edits; commit them with 'aapp plan commit $query \"<what changed>\"' first." );
         return RETURN_FAIL;
     }
-    my $subject = "plan(refine): $pid renamed to $new";
-    if ( AAPP::Plan::check_subject( $subject, "renamed to $new" ) != RETURN_OK ) {
-        return RETURN_FAIL;
-    }
+    my $subject = subject( $pid, $new );
     if ( AAPP::Plan::plan_move( "$plans/current/$old", "$plans/current/$new" ) != RETURN_OK ) {
         AAPP::Logger::print_msg( 'ERROR', "[Plan] Could not rename current/$old." );
         return RETURN_FAIL;
@@ -92,6 +119,7 @@ sub run
     if ( $rc != RETURN_OK ) {
         return RETURN_FAIL;
     }
+    %{$data} = ( plan_id => $pid, file => "current/$new", commit => $sha, links => $count );
     AAPP::Logger::print_msg( 'NOTICE', "📝 [Plan] $pid renamed to $new ($sha); $count issue " . ( $count == 1 ? 'link' : 'links' ) . ' repaired' );
     return RETURN_OK;
 }
