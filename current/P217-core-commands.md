@@ -121,7 +121,7 @@ Task 1.2, `aapp status`:
 Task 1.3, `aapp test`:
 - [x] `t/verb/test.t::test_modifiers_after_names` -> `test file a strict bail` runs `a` with both modifiers; `test strict file a` is refused
 - [x] `t/verb/test.t::test_json_result_stream_to_stderr` -> under `json` stdout holds one object with the counts, the failed and the skipped tests; the TAP lines are on stderr
-- [ ] `t/verb/test.t::test_help_is_the_one_help` -> `aapp test help` prints the same text as `aapp help test` (P-156's trailing `help`); the engine's own usage is gone
+- [x] `t/verb/test.t::test_help_is_the_one_help` -> `aapp test help` prints the same text as `aapp help test` (P-156's trailing `help`); the engine's own usage is gone
 - [x] `t/verb/test.t::test_file_runs_named_files_only` -> altered: `test file note list`, `test file doc_plan list`; a bare `test file` is refused by the `one-plus` count
 - [x] `t/verb/test.t::test_verb_token_selects_one_suite` -> altered: `test verb note list`
 - [x] `t/verb/test.t::test_parts_listed_under_their_verb` -> altered: `test verb plan list`
