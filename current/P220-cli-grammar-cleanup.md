@@ -77,6 +77,7 @@ The same one-line legend stands in `aapp help` (P-217) and `CHEATSHEET.md` (P-15
     - docs: `lib/docs/core/runner.md` (lines 8, 12, the test line 54), `lib/docs/verbs/help.md` (the `aapp <verb> help` Ingress and Effects lines, the three test lines), `lib/docs/verbs/pause.md` ("a trailing `help` prints it too"), `lib/docs/core/hooks.md` (`aapp <plugin> help`), `docs/reference/02-cli-commands-and-verbs.md` (the **Help.** paragraph, line 46; "`aapp <verb> help`, `-h` and `--help` work too", line 319), `CHEATSHEET.md` line 110, `templates/seeds/AGENTS.md` line 224 ("the same as `aapp <verb> help`");
     - `aapp plan draft help` drafts a plan named `help` and then points to `aapp help draft` and to renaming the plan (`aapp plan rename`).
   These files join the Target Files at this plan's turn.
+- The release skill's form (P-217): `templates/skills/aapp-release/SKILL.md` line 37 shows `aapp release <version-or-bump> json yes`; `json` is the trailing flag, so it reads `aapp release <version-or-bump> yes json`. P-217 has `templates/` out of bounds.
 - The checks that name a removed form leave (P-214): a clean break leaves nothing that names the old form, a test included. `t/verb/plan.t::test_plan_status_short_form_gone` drops its `aapp plan-status` check (P-153) and is named for what it keeps; `t/verb/amend.t::test_amend_is_its_own_verb` drops its `aapp plan amend` check (P-205); `t/core/group_docs.t`'s "no old form" check of the amend refusal leaves (P-205); their test lines in `lib/docs/verbs/plan.md` and `lib/docs/verbs/amend.md` follow. These files join the Target Files at this plan's turn.
 
 ### 🔄 Migration & Compatibility Strategy
@@ -126,6 +127,7 @@ Task 4.2, the pickup documents:
 - [ ] Task 4.2: The pickup documents in `docs/reference/08-output-json.md`, one table per command, and in `t/core/output_json.t`'s fixture (§2.4, P-213). Tests: Required Tests, Task 4.2.
 - [ ] Task 4.3: `aapp status` reads the pause through `AAPP::Pause::pause_state`; `_collect_pause` leaves (§2.4, P-212). Checked unchanged: the `status.pause` fields in `docs/reference/08-output-json.md` and their tests.
 - [ ] Task 4.4: The trailing `help` leaves the kit; `aapp plan draft help` drafts and points to `aapp help draft` and `aapp plan rename` (§2.4, P-217). Tests: the trailing-help tests listed in §2.4 leave; a new `t/verb/plan` draft test for the pointer.
+- [ ] Task 4.5: The release skill's form puts `json` last (§2.4, P-217). Checked unchanged: `t/core/template_sync.t`.
 - [ ] Task 4.5: The checks that name a removed form leave (§2.4, P-214): `plan-status` in `t/verb/plan.t`, `aapp plan amend` in `t/verb/amend.t` and `t/core/group_docs.t`, with their contract lines. Checked unchanged: the other checks of those tests.
 
 ### Phase 5: Verification
@@ -163,6 +165,7 @@ Task 4.2, the pickup documents:
 - [ ] `lib/docs/core/util.md` -> Its contract line leaves.
 - [ ] `docs/reference/08-output-json.md` -> The pickup documents (Task 4.2).
 - [ ] `t/core/output_json.t` -> The pickup documents in the fixture (Task 4.2).
+- [ ] `templates/skills/aapp-release/SKILL.md` -> `json` last (Task 4.5).
 - [x] `t/core/template_sync.t` -> R14 (by P-153)
 - [x] `lib/docs/core/template_sync.md` -> R15 (by P-153)
 
@@ -191,6 +194,7 @@ Task 4.2, the pickup documents:
 ## 📦 6. Change Log & Refinement History
 * **2026-11-27:** Task 2.6 has no test: `test_templates_name_no_removed_form` and its `template_sync` targets leave.
 * **2026-11-27:** §2.4 and Task 4.5: the checks that name a removed form (`plan-status`, `aapp plan amend`) leave (P-214).
+* **2026-11-27:** §2.4 and Task 4.5: the release skill's form puts `json` last (P-217).
 * **2026-11-27:** §2.4 and Task 4.4: the trailing `help` leaves (P-217).
 * **2026-11-26:** §2.4 and Task 4.3: the status briefing takes the one pause reader (P-212).
 * **2026-11-25:** Provisional test inventory in §3 Required Tests by task, the tests kept green named per task; the notation test moves to `t/core/verb_contracts.t`, the legend check stays P-217's in `t/verb/help.t`; `t/core/install.t` joins for `aapp-fix`'s abort form; §5 holds the redo before freeze.
