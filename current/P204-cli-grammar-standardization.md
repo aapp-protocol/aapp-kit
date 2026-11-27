@@ -313,8 +313,8 @@ A group plan (`# 🧩 Group Plan P-<n>:`, the one marker verbs read) is a planni
 - **R29** 2026-11-27 · P-217 · `lib/docs/core/hooks.md` · P-217 help is catalog only: the fallthrough test line names the plugin runs only · for P-218 — committed
 - **R30** 2026-11-27 · P-217 · `lib/AAPP/JSON.pm` · P-217 a failed result with fields: the error document adds them after error (aapp test json keeps its counts and failed tests) · for P-156 — committed
 - **R31** 2026-11-27 · P-217 · `lib/docs/core/runner.md` · P-217 a failed result with fields: the error document adds them after error (aapp test json keeps its counts and failed tests) · for P-220 — committed
-- **R32** 2026-11-27 · P-217 · `lib/AAPP/Runner.pm` · P-217 a failed result with fields: render passes the result's data to the error document (R30) · for P-220 — pending
-- **R33** 2026-11-27 · P-217 · `t/core/runner.t` · P-217 a failed result with fields: test_render_failure_error_document checks the fields after error · for P-220 — pending
+- **R32** 2026-11-27 · P-217 · `lib/AAPP/Runner.pm` · P-217 a failed result with fields: render passes the result's data to the error document (R30) · for P-220 — approved (Lorand Veres)
+- **R33** 2026-11-27 · P-217 · `t/core/runner.t` · P-217 a failed result with fields: test_render_failure_error_document checks the fields after error · for P-220 — approved (Lorand Veres)
 
 ### Decisions
 - **D1** 2026-11-25 · § 2. Shared Decisions · R5 · Word checks: allow_list for severity and type, the type in the list's own letters; both row-writing commands check the lists
