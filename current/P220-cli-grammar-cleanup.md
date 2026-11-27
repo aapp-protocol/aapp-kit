@@ -100,9 +100,6 @@ Task 1.1, the second path:
 Task 2.4, the skills:
 - [ ] `t/core/install.t::test_skill_frontmatter` -> altered: `aapp-fix` names `aapp issue abort <num>` in place of `aapp issue fix <num> abort` (P-210)
 
-Task 2.6, the old forms:
-- [ ] `t/core/template_sync.t::test_templates_name_no_removed_form` -> no file under `templates/` names a form from the members' Fallback Inventories
-
 Task 3.1, the notation:
 - [ ] `t/core/verb_contracts.t::test_forms_follow_notation` -> every contract's first line and every 02 form: balanced brackets, a space inside each, no `…`, `...` only after `]`; a direct read of the files, no repository
 
@@ -118,7 +115,7 @@ Task 4.2, the pickup documents:
 - [ ] Task 2.3: `templates/checklists/execution-invariants.md`.
 - [ ] Task 2.4: The skills: `aapp-fix`, `aapp-digest`, `aapp-plan`, `aapp-start`, `aapp-done`, `aapp-pause`, `aapp-review`. Tests: Required Tests, Task 2.4. Checked unchanged: `t/core/install.t::test_skills_drive_the_verbs`, `test_skills_installed_and_bridged`; `t/core/template_sync.t::test_start_skill_text`.
 - [ ] Task 2.5: `templates/skills/aapp-hooks/registry.tsv`.
-- [ ] Task 2.6: The search for old forms under `templates/` (§2.2); each hit outside the list joins it with a §2.4 line. Tests: Required Tests, Task 2.6.
+- [ ] Task 2.6: The search for old forms under `templates/` (§2.2); each hit outside the list joins it with a §2.4 line. No test: a clean break leaves no list of old forms behind.
 
 ### Phase 3: The notation
 - [ ] Task 3.1: The notation check (§2.3). Tests: Required Tests, Task 3.1. Checked unchanged: `t/verb/help.t::test_catalog_starts_with_legend` (P-217, the legend).
@@ -158,8 +155,6 @@ Task 4.2, the pickup documents:
 - [ ] `templates/skills/aapp-pause/SKILL.md` -> `pause hold`; the commit form.
 - [ ] `templates/skills/aapp-review/SKILL.md` -> `review flag`.
 - [ ] `templates/skills/aapp-hooks/registry.tsv` -> Its comment.
-- [ ] `t/core/template_sync.t` -> No removed form under `templates/`.
-- [ ] `lib/docs/core/template_sync.md` -> Its contract line.
 - [ ] `t/core/verb_contracts.t` -> The notation check.
 - [ ] `lib/docs/core/verb_contracts.md` -> Its contract line.
 - [ ] `t/core/install.t` -> `aapp-fix`'s abort form.
@@ -175,7 +170,6 @@ Task 4.2, the pickup documents:
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
 - `t/core/runner.t`
 - `t/core/install.t`
-- `t/core/template_sync.t`
 - `t/core/verb_contracts.t`
 
 ### 🛑 Out of Bounds (Do Not Touch)
@@ -195,6 +189,7 @@ Task 4.2, the pickup documents:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-27:** Task 2.6 has no test: `test_templates_name_no_removed_form` and its `template_sync` targets leave.
 * **2026-11-27:** §2.4 and Task 4.5: the checks that name a removed form (`plan-status`, `aapp plan amend`) leave (P-214).
 * **2026-11-27:** §2.4 and Task 4.4: the trailing `help` leaves (P-217).
 * **2026-11-26:** §2.4 and Task 4.3: the status briefing takes the one pause reader (P-212).
