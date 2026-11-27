@@ -114,9 +114,9 @@ Task 1.1, `aapp help`:
 - [x] `t/verb/help.t::test_help_unknown_verb` -> altered: `aapp help nosuch` is refused by the verb catalog check, its message ending `see 'aapp help'`
 
 Task 1.2, `aapp status`:
-- [ ] `t/verb/status.t::test_board_follows_queue_for_members` -> queued members nested under their group appear in the queue's order
-- [ ] `t/verb/status.t::test_roadmap_first_three_of_queue` -> the Overview's Roadmap names the first three plans of `plans_road_map.md`
-- [ ] `t/verb/status.t::test_unknown_token_refused` -> `aapp status sideways` is refused before any output, pointing to `aapp help status`
+- [x] `t/verb/status.t::test_board_follows_queue_for_members` -> queued members nested under their group appear in the queue's order
+- [x] `t/verb/status.t::test_roadmap_first_three_of_queue` -> the Overview's Roadmap names the first three plans of `plans_road_map.md`
+- [x] `t/verb/status.t::test_unknown_token_refused` -> `aapp status sideways` is refused before any output, pointing to `aapp help status`
 
 Task 1.3, `aapp test`:
 - [ ] `t/verb/test.t::test_modifiers_after_names` -> `test file a strict bail` runs `a` with both modifiers; `test strict file a` is refused
@@ -139,7 +139,7 @@ Task 1.5, `aapp develop`:
 
 ### Phase 1: The commands, one task each
 - [x] Task 1.1: `aapp help`, the legend, the readable contract (#233). Tests: Required Tests, Task 1.1. Checked unchanged: `t/verb/help.t::test_help_names_full`, `t/verb/help.t::test_help_after_verb`, `t/verb/help.t::test_help_after_verb_without_contract`, `t/core/verb_contracts.t::test_help_unknown_verb_refuses`.
-- [ ] Task 1.2: `aapp status`, its `json` check leaves; #214. Tests: Required Tests, Task 1.2. Checked unchanged:
+- [x] Task 1.2: `aapp status`, its `json` check leaves; #214. Tests: Required Tests, Task 1.2. Checked unchanged:
   - the other tests of `t/verb/status.t`: the briefing's text is the result's message, as before; `test_short_json_refused` keeps `status short json` a usage error, `short` being the one-line terminal briefing
   - `t/core/output_json.t::test_status_json_parses`, `test_fields_match_reference`, `test_failure_is_error_document`, `test_error_codes`: the status document as before
 - [ ] Task 1.3: `aapp test`, its spec in place of `AAPP::Tests::parse_args`, the declared stream. Tests: Required Tests, Task 1.3. Checked unchanged: the other tests of `t/verb/test.t` (`test list`, a selector, `jobs <n>` before a trailing `quiet`, `test_jobs_refuses_non_number`); `t/core/test_engine.t`.
