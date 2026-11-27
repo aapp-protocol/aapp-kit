@@ -107,8 +107,6 @@ Task 1.1, `aapp plan [ <id> ]`:
 
 Task 1.2, `plan status`:
 - [ ] `t/verb/plan/status.t::test_status_unreadable_header_refused` -> a stray line before the title: the header named, exit 1
-- [ ] `t/verb/plan/status.t::test_status_refusal_names_status` -> `plan status P-999` is refused naming `status`, never `plan-status`
-
 Task 1.4, `plan tdd`:
 - [ ] `t/verb/plan/tdd.t::test_tdd_refusal_names_tdd` -> `tdd` of a frozen plan is refused naming `tdd`, never "can be frozen"
 
@@ -287,7 +285,7 @@ Task 2.2, `review flag`:
 ---
 
 ## 📦 6. Change Log & Refinement History
-* **2026-11-27:** Checked against the landed members: `plan status` refusals name `status`; the review pages `21-review-process.md` and `plan-and-code-review.md` join Task 3.2; #273's skill half (`aapp-start`) joins Task 1.6, Out of Bounds names the two shared texts.
+* **2026-11-27:** Checked against the landed members: `plan status` refusals name `status` (no test: a clean break); the review pages `21-review-process.md` and `plan-and-code-review.md` join Task 3.2; #273's skill half (`aapp-start`) joins Task 1.6, Out of Bounds names the two shared texts.
 * **2026-11-25:** Test inventory: new and altered tests in §3 Required Tests by task, the tests kept green named per task; `conflict-check` takes one or more ids (a group id counts as its members) and its help explains it; three action files join the Target Files, the six checked-only test files leave them; the test files in §4.
 * **2026-11-24:** The short forms are aliases (P-153); `plan start`, `freeze-start` and `done` pass through P-153's kind switch, and this plan moves the plan-kind modules behind it.
 * **2026-11-24:** Aligned with P-204 §2: every `plan` and `review` command no member before it moves, one task each, through `args_read` and the result renderer; `plan abort` keeps `[ reason "<text>" ]`; the help notation; #260, #239, #272, #273, #287 (its refusal text); `plan <unknown-id>` refused; the shared texts go to the final member.
