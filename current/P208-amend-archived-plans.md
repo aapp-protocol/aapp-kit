@@ -9,7 +9,7 @@
 * **Base:** `1648df3e` (feature/cli-grammar-standardization)
 * **Worktree:** .workspace/P208 (plan/P208-amend-archived-plans)
 * **Group:** P-204
-* **Commits:** `0f047911`, `ff655b57`
+* **Commits:** `0f047911`, `ff655b57`, `56c66aee`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
