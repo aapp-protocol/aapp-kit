@@ -200,6 +200,8 @@ Order: step 6 of P-204, beside P-210, after P-217 (the `status` result).
 - [ ] `lib/AAPP/Hook.pm` -> `post-land` leaves the hook catalog.
 - [ ] `t/core/event_telemetry.t` -> `post-land` leaves the sample logger's event list.
 - [ ] `examples/hooks/doc-write-check.sample` -> `post-land` leaves its event loop.
+- [x] `lib/AAPP/MiniPlan.pm` -> R37 (by P-210)
+- [x] `lib/docs/core/miniplan.md` -> R38 (by P-210)
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
@@ -216,6 +218,10 @@ Order: step 6 of P-204, beside P-210, after P-217 (the `status` result).
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> The mini plan's Target File already lets the correction through.
 - [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Its `R<n>` bypass already refuses a C commit without its changelog line.
 - [ ] `templates/` -> The seed is the final member's (Task 3.3).
+
+### Amendments
+- R37 2026-11-28 · `lib/AAPP/MiniPlan.pm` · P-210: the entry comment names <path>\t<why>; why leaves the kit (P-204 §2), reason replaces it (by P-210, landed `1648df3e`)
+- R38 2026-11-28 · `lib/docs/core/miniplan.md` · P-210: the write_file line names <path>\t<why>; reason replaces it (by P-210, landed `1648df3e`)
 
 ---
 

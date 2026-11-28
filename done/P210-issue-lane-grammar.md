@@ -5,27 +5,12 @@
 * **Changelog:** Changed: every issue command reads the grammar and answers through the result renderer; issue type from the project's list, in its own letters; one abort ends an open fix or withdraws the issue
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `5513cda5` (feature/cli-grammar-standardization)
 * **Worktree:** .workspace/P210 (plan/P210-issue-lane-grammar)
 * **Group:** P-204
-* **Commits:** `774bd0bf`
+* **Commits:** `1648df3e`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
-<!-- AAPP-INVARIANTS v0.9.0 -->
-> ### ⚡ Critical Execution Invariants (Read Before Writing Code)
-> 1. **Blast Radius Lock**: You are strictly confined to the files listed under `### 📂 Target Files`. If write-guard refuses an edit, **do NOT bypass it** with shell scripts or sed — ask the user to add the file to Target Files first.
-> 2. **Changelog Requirement**: Every commit touching source code **must** update `CHANGELOG.md` (or `.plans/CHANGELOG.md`). Run syntax checks and automated tests *before* updating the changelog.
-> 3. **Attribution Trailer**: Respect configured repo attribution (`git config aapp.aiAttribution`: `none | lax | strict | notes`). When operating in `lax` or `strict` mode, AI commits must carry standard emailless semantic trailers (`AI-Agent:`, `AI-Vendor:`, `AI-Model:`). Synthetic emails are forbidden.
-> 4. **Plan-Bound Commits**: Commit implementation with `aapp commit "<msg>" [agent <Agent> vendor <Vendor> model <Model>] [note "<text>"]` (or set `AAPP_AGENT_*`) so the plan records its commits. Never stage or commit the plan file yourself — the helper commits it alone. `aapp done` archives only recorded work.
-> 5. **Mid-Execution Bugs**:
->    - *Non-blocking* (a bug, gap or stale text, including outside your Target Files): do not fix it; log it as an issue (`aapp issue log <sev> <type> "<symptom>" file <path>…`) and continue your plan.
->    - *Blocking and unrelated to this plan's change* (even in one of your own Target Files): run `aapp issue hotfix "<text>" file <path>…` (add `plan` when it clearly needs its own plan) and stop; it logs the issue, queues it and blocks this plan (in a single checkout it also stashes your uncommitted work in those files). The fix runs in the main checkout (`aapp issue fix next-blocker`).
->    - *Caused by this plan's change, or in code it must rewrite anyway*: that is plan work; fix it here.
-> 6. **User Documentation Sync**: If your implementation introduces or alters user-facing behavior, CLI commands/options, configuration flags, or operational workflows, you **must** update documentation in accordance with the locations and conventions defined in `.agents/PROJECT.MD` (e.g. `MANUAL.md`, `README.md`, or `docs/`). End users and adopters must never be left guessing about new or changed system behavior. Documentation files and `.agents/PROJECT.MD` are always-allowed workspace invariants.
-> 7. **Architecture & Codemap Sync**: If your implementation introduces new files, functions, CLI verbs, or alters architectural boundaries, you **must** update `ARCHITECTURE.md` and `.agents/CODEMAP.md` (or repo-root `CODEMAP.md`). Both files are always-allowed workspace invariants. A group member (`* **Group:**`) leaves both to its group plan's `## Architecture & Codemap` section, which the group's `done` applies.
-> 8. **Fail-Closed Invariant**: Silent fallbacks (`|| true`, `|| pwd`, unchecked defaults, empty catch blocks) are strictly prohibited. Every operation must fail closed with a clear diagnostic unless a fallback is explicitly justified in code comments and registered under §2's Fallback Inventory.
-> 9. **Execution Scratchpad (Optional Helper)**: Use `.plans/pickup/scratch/<plan-id>.md` as a shared working board when a task benefits from it—jotting notes, edge cases, or breaking a large §3 task into micro-tasks to resume across sessions or delegate to subagents (tick the §3 task only once its micro-tasks are verified). Check it when resuming if non-empty, and update its `Handoff State` before yielding. Out-of-scope findings still follow Invariant 5 at once, and anything that must last goes into the plan or a commit before done/abort removes the file; never cite the scratch file in a plan, a commit or the changelog.
-> 10. **Project Rules**: Apply every rule in `.agents/PROJECT.MD` while implementing: its conventions, checks and documentation targets bind this plan as much as the invariants above.
 <!-- AAPP-PROTOCOL:END -->
 
 ---
@@ -223,6 +208,7 @@ Task 2.4, `issue abort`:
 - [x] `lib/AAPP/Runner/Issue/Hotfix.pm` -> R17 (by P-153)
 - [x] `docs/reference/06-plugin-protocol.md` -> R20 (by P-153)
 - [x] `lib/AAPP/Runner/Issue/Abort.pm` -> R34 (by P-214)
+- [x] `CONTRIBUTING.md` -> R35 (by P-210)
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
@@ -241,6 +227,7 @@ Task 2.4, `issue abort`:
 - R17 2026-11-26 · `lib/AAPP/Runner/Issue/Hotfix.pm` · plan draft returns a result (P-153 §2.9): hotfix's plan draft renders it and takes its return number (by P-153, landed `3e560551`)
 - R20 2026-11-26 · `docs/reference/06-plugin-protocol.md` · plan-status leaves (P-153 Task 3.3a): the plugin protocol's list of read-only verbs names plan status (by P-153, landed `3e560551`)
 - R34 2026-11-27 · `lib/AAPP/Runner/Issue/Abort.pm` · plan abort returns a result (P-214): the in-process caller reads its rc (by P-214, landed `5513cda5`)
+- R35 2026-11-28 · `CONTRIBUTING.md` · P-210: the bug line names the old issue log order; symptom last (by P-210, landed `1648df3e`)
 
 ---
 
@@ -250,6 +237,7 @@ Task 2.4, `issue abort`:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-28:** Plan implementation completed and archived to done/.
 * **2026-11-27:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-11-27:** One severity and type check, `issue_fields` in `AAPP::Issue`, for `issue log`, `pickup draft` and `Health`: severity through `allow_list` in the kit's letters, type through `snake_word` then `allow_list`; `Pickup/Draft.pm` joins the targets; an open fix's `abort` takes `force` only.
 * **2026-11-25:** Test inventory: the tests sandboxes declare `aapp.issueTypes`; the `log`, `hotfix`, `fix … file`, `fix … abort` callers altered by file and named; `test_abort_drops_mini_plan` altered to abort by state; `plan abort`'s mini plan refusal and the `aapp help` example name the new forms (`Plan/Abort.pm`, `Help.pm`, `plan_restore.t`, `event_telemetry.t`, `E6.pm` join the targets); the tests kept green named per task.

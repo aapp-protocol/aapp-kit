@@ -92,3 +92,4 @@
 | 2026-11-26 | `P-212` | [`P212-pause-hold.md`](P212-pause-hold.md) | none | `e722637f` | Pause Hold (tdd (11/11)) |
 | 2026-11-27 | `P-217` | [`P217-core-commands.md`](P217-core-commands.md) | none | `22596726` | Core Commands (tdd (23/23)) |
 | 2026-11-27 | `P-214` | [`P214-plan-arguments.md`](P214-plan-arguments.md) | none | `5513cda5` | Plan Arguments (tdd (19/19)) |
+| 2026-11-28 | `P-210` | [`P210-issue-lane-grammar.md`](P210-issue-lane-grammar.md) | none | `1648df3e` | Issue Lane Grammar (tdd (22/22)) |
