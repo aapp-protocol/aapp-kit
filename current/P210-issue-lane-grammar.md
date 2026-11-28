@@ -9,7 +9,7 @@
 * **Base:** `5513cda5` (feature/cli-grammar-standardization)
 * **Worktree:** .workspace/P210 (plan/P210-issue-lane-grammar)
 * **Group:** P-204
-* **Commits:** none
+* **Commits:** `774bd0bf`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
