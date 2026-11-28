@@ -159,10 +159,10 @@ Task 2.4, `issue abort`:
 - [x] Task 3.1: Contracts `lib/docs/verbs/issue.md`, `lib/docs/verbs/offline.md`, `lib/docs/core/adoption.md`, each form in the help notation; `CHEATSHEET.md`.
 - [x] Task 3.2: The user pages this plan's change touches (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/01-lifecycle-state-machine.md`, `docs/reference/03-configuration-matrix.md`, `docs/reference/06-plugin-protocol.md`, `docs/reference/07-issue-protocol.md`, `docs/reference/08-output-json.md`, `docs/reference/13-planning-health-engine.md`, `docs/reference/14-agent-skills-and-slash-commands.md`, `docs/concepts/03-two-lane-governance.md`, `docs/guides/01-troubleshooting.md`, `docs/recipes/getting-started/solo-developer-workflow.md`, `docs/recipes/plugins-and-hooks/03-github-issues-tracker-plugin.md`, `docs/recipes/workflows/emergency-hotfixes.md`, `docs/recipes/workflows/refining-a-plan-to-freeze.md`, `MANUAL.md`; each re-checked against the code at refine. The type is described as the area, the where, or what the issue is, in one word.
 - [x] Task 3.3: The final member of P-204 gets the clean-up task for the shared texts that name issue commands: `templates/seeds/AGENTS.md`, `templates/seeds/issues.md`, `templates/checklists/execution-invariants.md`, `templates/skills/aapp-fix/SKILL.md`, `templates/skills/aapp-digest/SKILL.md`, `templates/skills/aapp-plan/SKILL.md`, `templates/skills/aapp-start/SKILL.md`.
-- [ ] Task 3.4: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the changes.
+- [x] Task 3.4: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the changes.
 
 ### Phase 4: Verification
-- [ ] Task 4.1: Full suite (`aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
+- [x] Task 4.1: Full suite (`aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
 
