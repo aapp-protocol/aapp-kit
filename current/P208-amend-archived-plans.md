@@ -97,11 +97,11 @@ A landing is a step of the amend lifecycle and reports through `post-amend` too,
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
 Task 1.1, the C line:
-- [ ] `t/core/doc_plan.t::test_correction_line_round_trip` -> a line with `files 3` and three paths parses and renders back byte-identical: date, requester, count, paths, reason, state
-- [ ] `t/core/doc_plan.t::test_correction_count_mismatch_fails` -> `files 3` with two or four paths does not parse
-- [ ] `t/core/doc_plan.t::test_correction_states` -> `requested`, `approved`, `committed`, `landed `<sha>``, `refused · <reason>`, `withdrawn · <reason>` parse
-- [ ] `t/core/doc_plan.t::test_correction_backticks_in_reason` -> a backtick in the reason leaves the paths unchanged
-- [ ] `t/core/doc_plan.t::test_line_kinds_round_trip` -> gains a C line; the R line beside it parses as before
+- [x] `t/core/doc_plan.t::test_correction_line_round_trip` -> a line with `files 3` and three paths parses and renders back byte-identical: date, requester, count, paths, reason, state
+- [x] `t/core/doc_plan.t::test_correction_count_mismatch_fails` -> `files 3` with two or four paths does not parse
+- [x] `t/core/doc_plan.t::test_correction_states` -> `requested`, `approved`, `committed`, `landed `<sha>``, `refused · <reason>`, `withdrawn · <reason>` parse
+- [x] `t/core/doc_plan.t::test_correction_backticks_in_reason` -> a backtick in the reason leaves the paths unchanged
+- [x] `t/core/doc_plan.t::test_line_kinds_round_trip` -> gains a C line; the R line beside it parses as before
 
 Task 1.2, the queue section:
 - [ ] `t/verb/plan/queue.t::test_queue_ignores_corrections_section` -> `queue_entries` never reads a correction line; a reorder keeps the `## 🔧 Corrections` lines
@@ -155,7 +155,7 @@ Task 2.7, `aapp status`:
 Order: step 6 of P-204, beside P-210, after P-217 (the `status` result).
 
 ### Phase 1: The record and the pointer
-- [ ] Task 1.1: `correction_parse` / `correction_render` in `AAPP::Doc::Plan`; `ledger_next(..., 'C')`; `AAPP::State` reads an archived plan's C lines and `ledger_file` returns an archived plan's own file (§2.2); the C number forms `1`, `C1`, `c1`. Tests: Required Tests, Task 1.1. Checked unchanged: `t/core/doc_plan.t::test_ledger_number_forms` (P-205; series `C` already there).
+- [x] Task 1.1: `correction_parse` / `correction_render` in `AAPP::Doc::Plan`; `ledger_next(..., 'C')`; `AAPP::State` reads an archived plan's C lines and `ledger_file` returns an archived plan's own file (§2.2); the C number forms `1`, `C1`, `c1`. Tests: Required Tests, Task 1.1. Checked unchanged: `t/core/doc_plan.t::test_ledger_number_forms` (P-205; series `C` already there).
 - [ ] Task 1.2: The queue's `## 🔧 Corrections` section kept apart from `## 📋 Queued`; its one reader and writer, `AAPP::Plan::corrections` and `correction_set` (§2.3). Tests: Required Tests, Task 1.2. Checked unchanged: `t/verb/plan/queue.t::test_queue_refusals`, `t/verb/plan/queue.t::test_queue_seeds_places_moves_and_removes`.
 
 ### Phase 2: The commands, one task each
