@@ -1,5 +1,5 @@
 # 🗺️ Plan P-219: Remote Commands
-* **Created:** 2026-11-24 | **Last Refined:** 2026-11-25
+* **Created:** 2026-11-24 | **Last Refined:** 2026-11-28
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-219
 * **Changelog:** Changed: sync, pull, push, companion, note and ai read the grammar and answer through the result renderer; note stage takes its text last
@@ -36,14 +36,18 @@ In the help notation of P-204 §2; `[ json ]` and `[ quiet ]` are the trailing f
 | :--- | :--- |
 | `push \| pull \| sync [remote] [builtin \| hook]` | `push [ <remote> ] [ builtin \| hook ]`, the same for `pull` and `sync` |
 | `note [status]` | `note status` |
-| `note stage "<text>" [agent <A> vendor <V> model <M>] [msg "<msg>" \| msg-file <path>]` | `note stage ( msg "<msg>" \| msg-file <path> ) [ agent <A> vendor <V> model <M> ] [ "<text>" ]` |
+| `note stage "<text>" [agent <A> vendor <V> model <M>] [msg "<msg>" \| msg-file <path>]` | `note stage ( msg "<msg>" \| msg-file <path> ) [ text "<text>" ] [ agent <A> vendor <V> model <M> ]` |
 | `note push [remote]`, `note pull [remote]` | `note push [ <remote> ]`, `note pull [ <remote> ]` |
 | `companion add <name> <path> [worktree] \| add <name> <url>` | `companion add <name> ( <path> [ worktree ] \| <url> )` |
-| `companion list \| status [name] \| push <name> \| remove <name> [force]` | `companion list`, `companion status [ <name> ]`, `companion push <name>`, `companion remove <name> [ force ]` |
+| `companion list \| ls \| status [name] \| push <name> \| remove \| rm <name> [force]` | `companion list`, `companion status [ <name> ]`, `companion push <name>`, `companion remove <name> [ force ]` |
 | `ai [status \| none \| lax \| strict \| notes [on \| off] \| credits]` | `ai ( status \| none \| lax \| strict \| credits )`, `ai notes [ on \| off ]` |
 
 - **The remote is one optional target** (`optional`, the only and last target), the strategy two tokens. `builtin` and `hook` are words of the spec, so they win over a remote of the same name (P-204 §2); the contracts say so in one line. `AAPP::Sync::parse_args` with its remote-or-strategy guess leaves (one reader). Without a remote the default remote applies, as today (`AAPP::Sync::default_remote`).
-- A bare `aapp note`, `aapp ai` or `aapp companion` prints its help (P-204 §2); `status` is named.
+- **The note's text is a keyword value** (P-204 §2, Texts): `text "<text>"`, optional. Without it the note holds the identity alone, or the text read from STDIN, as today.
+- **`note`, `ai` and `companion` are `delegate` layers**, as `pause`: the noun module declares its words (`@WORDS`) and its `run` calls `AAPP::Runner::delegate`; each word is its own module: `Note/Status`, `Note/Stage`, `Note/Push`, `Note/Pull`; `Ai/Status`, `Ai/None`, `Ai/Lax`, `Ai/Strict`, `Ai/Notes`, `Ai/Credits`; `Companion/Add`, `Companion/List`, `Companion/Status`, `Companion/Push`, `Companion/Remove`. Each holds its command's spec and result. The noun modules keep the helpers other modules call (`AAPP::Runner::Note::push_notes` and `pull_notes` for `AAPP::Sync`, `strip_hash_bytes` for `AAPP::Hooks::CommitMsg`, `stripspace_bytes`) and lose their `%ACTIONS` tables, default words, own refusals and `help` actions.
+- A bare `aapp note`, `aapp ai` or `aapp companion` prints its help through `delegate` (P-204 §2); `status` is named. The bare noun, the unknown word and their answers live in `delegate` alone.
+- `companion`'s `ls` and `rm` leave (one name per command, P-204 §2).
+- A hint naming one of these commands points to its help and never spells its form: the notes-mode hint of `AAPP::Hooks::CommitMsg` reads `aapp note stage …; see 'aapp help note'`.
 - The targets and their checks (P-156 §2.1): `companion`'s `<name>` by `AAPP::Runner::Companion`'s `$NAME_RE` (a snake word with `-`), its `<path>` and `<url>` refuse only an empty argument (the command checks them); `<remote>` by `AAPP::Config::remotes`' list, refused when unknown, before any fetch.
 - `agent`, `vendor` and `model` come together, as in `aapp commit` (P-211).
 
@@ -55,16 +59,16 @@ In the help notation of P-204 §2; `[ json ]` and `[ quiet ]` are the trailing f
 
 ### 2.3 The issues in these runners
 - #266: `aapp note` sets `notes.rewriteRef` only once `refs/notes/ai` exists, so git no longer warns on every amend and rebase.
-- #225: the defaults of `aapp.aiAttribution`, `aapp.syncWorktrees` and `aapp.protectedBranches` move into `AAPP::Constants`; `AAPP::Attribution`, `AAPP::Adoption` and `AAPP::Runner::Ai` read them there.
+- #225: the defaults of `aapp.aiAttribution`, `aapp.syncWorktrees` and `aapp.protectedBranches` are `AAPP::Constants`' `DEFAULT_AI_ATTRIBUTION`, `DEFAULT_SYNC_WORKTREES` and `DEFAULT_PROTECTED_BRANCHES`; every reader takes them there and no literal default is left: `AAPP::Attribution`, `AAPP::Adoption`, `AAPP::Runner::Ai`, `AAPP::Hooks::CommitMsg`, `AAPP::Hooks::PreCommit`, `AAPP::Runner::Commit`.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break`.
-- **Fallback Inventory**: `None (Clean Break)`: the positional remote, `AAPP::Sync::parse_args`, the leading `stage` text and the bare `note`/`ai` status leave the kit.
+- **Fallback Inventory**: `None (Clean Break)`: the positional remote, `AAPP::Sync::parse_args`, the bare `stage` text, the bare `note`/`ai`/`companion` default word, the runners' own word tables and `help` actions, and `companion`'s `ls` and `rm` leave the kit.
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-Order: step 7 of P-204, alone (it shares `t/core/hooks.t` with P-153 and P-205, `lib/AAPP/Adoption.pm` with P-210), before P-211 (both change `lib/AAPP/Runner/Ai.pm`). Each task moves one command to its spec, `args_read` and its result.
+Order: step 7 of P-204, alone (it shares `t/core/hooks.t` with P-153 and P-205, `lib/AAPP/Adoption.pm` with P-210), before P-211 (both change `lib/AAPP/Runner/Ai.pm`, `lib/AAPP/Runner/Commit.pm` and `lib/AAPP/Hooks/PreCommit.pm`). Each task moves one command into its word module, to its spec, `args_read` and its result.
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
@@ -83,14 +87,14 @@ Task 2.1, `note status`:
 - [ ] `t/verb/note.t::test_note_bare_prints_help` -> `aapp note` prints `aapp help note`'s text
 
 Task 2.2, `note stage`:
-- [ ] `t/verb/note.t::test_stage_text_last` -> `stage msg <m> "<text>"` stages the text; `stage "<text>" msg <m>` is refused; `stage msg <m>` with the three identity keywords and no text passes; `agent` without `vendor` and `model` is refused
-- [ ] `t/verb/note.t::test_note_stage_creates_buffer` -> altered: `stage msg … "hello note"`
-- [ ] `t/verb/note.t::test_note_stage_ai_routes_to_ai_ref` -> altered: `msg`, the identity, then the text
-- [ ] `t/core/notes.t::test_notes_land_in_their_own_ref` -> altered: `noted_commit` stages `msg`, the identity, then the text
+- [ ] `t/verb/note.t::test_stage_text_keyword` -> `stage msg <m> text "<t>"` stages the text; a bare text is refused; `stage msg <m>` with the three identity keywords and no `text` passes; `agent` without `vendor` and `model` is refused
+- [ ] `t/verb/note.t::test_note_stage_creates_buffer` -> altered: `stage msg … text "hello note"`
+- [ ] `t/verb/note.t::test_note_stage_ai_routes_to_ai_ref` -> altered: `msg`, `text`, then the identity
+- [ ] `t/core/notes.t::test_notes_land_in_their_own_ref` -> altered: `noted_commit` stages `msg`, `text`, then the identity
 - [ ] `t/core/notes.t::test_note_appends_and_survives_amend` -> altered: through `noted_commit`
 - [ ] `t/core/notes.t::test_note_push_pull_union_merge` -> altered: A600 through `noted_commit`
 - [ ] `t/core/notes.t::test_note_pull_manual_conflict_fails_closed` -> altered: A600 through `noted_commit`
-- [ ] `t/core/ai_attribution.t::test_staged_note_attaches_to_its_commit` -> altered: the custom body after `msg`
+- [ ] `t/core/ai_attribution.t::test_staged_note_attaches_to_its_commit` -> altered: the custom body as `text`, after `msg`
 - [ ] `t/core/ai_attribution.t::test_staged_note_kept_when_attaching_fails` -> altered: `agent Claude` with `vendor` and `model`
 - [ ] `t/core/ai_attribution.t::test_stale_note_buffer_reaped` -> altered: `agent StaleAgent` with `vendor` and `model`
 
@@ -124,7 +128,7 @@ Task 4.3, #225:
 
 ### Phase 2: Notes, one task per word
 - [ ] Task 2.1: `note status`; a bare `aapp note` prints its help. Tests: Required Tests, Task 2.1. Checked unchanged: `t/verb/note.t::test_note_status_runs_cleanly`, `t/core/notes.t::test_note_audit_guard`.
-- [ ] Task 2.2: `note stage`, `msg` first, the text last. Tests: Required Tests, Task 2.2. Checked unchanged: `t/verb/note.t::test_note_stage_requires_message` (text alone, still refused naming `msg`).
+- [ ] Task 2.2: `note stage`, the text as `text`; the `CommitMsg` notes-mode hint points to `aapp help note`. Tests: Required Tests, Task 2.2. Checked unchanged: `t/verb/note.t::test_note_stage_requires_message` (text alone, still refused naming `msg`).
 - [ ] Task 2.3: `note push`. Tests: Required Tests, Task 2.3. Checked unchanged: `t/verb/note.t::test_note_push_refuses_without_remote`.
 - [ ] Task 2.4: `note pull`. Tests: Required Tests, Task 2.4. Checked unchanged: `t/verb/note.t::test_note_pull_refuses_without_remote`.
 - [ ] Task 2.5: #266. Tests: Required Tests, Task 2.5. Checked unchanged: `t/verb/ai.t::test_ai_notes_preserves_notes_config`.
@@ -139,12 +143,12 @@ Task 4.3, #225:
 ### Phase 4: Attribution, one task per word
 - [ ] Task 4.1: `ai status`, `none`, `lax`, `strict`, `credits`; a bare `aapp ai` prints its help. Tests: Required Tests, Task 4.1. Checked unchanged: `t/verb/ai.t::test_ai_mode_transitions`, `test_ai_refuses_invalid_subcommand`, `test_ai_credits_runs_cleanly`, `test_ai_status_reports_dual_policy`; `t/core/ai_attribution.t::test_credits_follow_mode_and_history`, `test_credits_refuse_broken_block`, `test_credits_alias_map`.
 - [ ] Task 4.2: `ai notes [ on | off ]`. Tests: checked unchanged: `t/verb/ai.t::test_ai_notes_toggle`, `test_ai_notes_preserves_notes_config`; `t/core/ai_attribution.t::test_ai_notes_leaves_remote_refspecs`.
-- [ ] Task 4.3: #225, the defaults in `AAPP::Constants`. Tests: Required Tests, Task 4.3. Checked unchanged: `t/core/ai_attribution.t::test_init_defaults_and_hooks`, `t/core/sync.t::test_init_seeds_sync_defaults`.
+- [ ] Task 4.3: #225, every reader takes the `AAPP::Constants` defaults. Tests: Required Tests, Task 4.3. Checked unchanged: `t/core/ai_attribution.t::test_init_defaults_and_hooks`, `t/core/sync.t::test_init_seeds_sync_defaults`.
 
 ### Phase 5: Contracts and documentation
 - [ ] Task 5.1: Contracts `lib/docs/verbs/note.md`, `ai.md`, `companion.md`, `lib/docs/core/sync.md`, `lib/docs/core/notes.md`, `lib/docs/core/ai_attribution.md`, each form in the help notation; `CHEATSHEET.md`.
 - [ ] Task 5.2: The user pages this plan's change touches (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/03-configuration-matrix.md`, `docs/reference/05-ai-attribution-and-notes.md`, `docs/reference/08-output-json.md`, `docs/reference/12-git-plumbing.md`, `docs/reference/17-companion-development.md`, `docs/concepts/01-worktree-architecture.md`, `README.md`; each re-checked against the code at refine.
-- [ ] Task 5.3: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the changes.
+- [ ] Task 5.3: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the changes. At start, a heading request on `### 📊 Read-Only, Review, Pickup, Commit, Note, AI, Setup & Release Modules` names the word modules of `AAPP::Runner::Note`, `Ai` and `Companion`, as `Pause` (`Pause::Hold`, …), and their new forms.
 
 ### Phase 6: Verification
 - [ ] Task 6.1: Full suite (`aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
@@ -161,12 +165,29 @@ Task 4.3, #225:
 - [ ] `lib/AAPP/Runner/Pull.pm` -> Spec and result.
 - [ ] `lib/AAPP/Runner/Sync.pm` -> Spec and result.
 - [ ] `lib/AAPP/Sync.pm` -> `parse_args` leaves; results.
-- [ ] `lib/AAPP/Runner/Note.pm` -> Spec and result; `stage` text last; #266.
-- [ ] `lib/AAPP/Runner/Companion.pm` -> Spec and result.
-- [ ] `lib/AAPP/Runner/Ai.pm` -> Spec and result; #225.
+- [ ] `lib/AAPP/Runner/Note.pm` -> Words and `delegate`; the shared helpers; #266.
+- [ ] `lib/AAPP/Runner/Note/Status.pm` -> New: `note status`.
+- [ ] `lib/AAPP/Runner/Note/Stage.pm` -> New: `note stage`, `text`.
+- [ ] `lib/AAPP/Runner/Note/Push.pm` -> New: `note push`.
+- [ ] `lib/AAPP/Runner/Note/Pull.pm` -> New: `note pull`.
+- [ ] `lib/AAPP/Runner/Companion.pm` -> Words and `delegate`; the shared helpers.
+- [ ] `lib/AAPP/Runner/Companion/Add.pm` -> New: `companion add`.
+- [ ] `lib/AAPP/Runner/Companion/List.pm` -> New: `companion list`.
+- [ ] `lib/AAPP/Runner/Companion/Status.pm` -> New: `companion status`.
+- [ ] `lib/AAPP/Runner/Companion/Push.pm` -> New: `companion push`.
+- [ ] `lib/AAPP/Runner/Companion/Remove.pm` -> New: `companion remove`.
+- [ ] `lib/AAPP/Runner/Ai.pm` -> Words and `delegate`; the shared helpers; #225.
+- [ ] `lib/AAPP/Runner/Ai/Status.pm` -> New: `ai status`.
+- [ ] `lib/AAPP/Runner/Ai/None.pm` -> New: `ai none`.
+- [ ] `lib/AAPP/Runner/Ai/Lax.pm` -> New: `ai lax`.
+- [ ] `lib/AAPP/Runner/Ai/Strict.pm` -> New: `ai strict`.
+- [ ] `lib/AAPP/Runner/Ai/Notes.pm` -> New: `ai notes`.
+- [ ] `lib/AAPP/Runner/Ai/Credits.pm` -> New: `ai credits`.
+- [ ] `lib/AAPP/Hooks/CommitMsg.pm` -> The notes-mode hint; #225.
+- [ ] `lib/AAPP/Hooks/PreCommit.pm` -> #225.
+- [ ] `lib/AAPP/Runner/Commit.pm` -> #225.
 - [ ] `lib/AAPP/Attribution.pm` -> #225.
 - [ ] `lib/AAPP/Adoption.pm` -> #225.
-- [ ] `lib/AAPP/Constants.pm` -> The three defaults (#225).
 - [ ] `lib/docs/verbs/note.md` -> The forms and tests.
 - [ ] `lib/docs/verbs/ai.md` -> The forms and tests.
 - [ ] `lib/docs/verbs/companion.md` -> The forms and tests.
@@ -213,5 +234,6 @@ Task 4.3, #225:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-28:** Freeze check: `note stage` takes its text as `text`; `note`, `ai` and `companion` become `delegate` layers with one module per word; `ls`, `rm` leave; the `CommitMsg` hint points to the help; #225 is every reader on the existing constants (`CommitMsg`, `PreCommit`, `Commit` join, `Constants` leaves).
 * **2026-11-25:** Test inventory: new and altered tests in §3 Required Tests by task, the tests kept green named per task; `note stage` takes `msg` first and its text optional and last; `t/core/hooks.t` joins the Target Files; the test files in §4.
 * **2026-11-24:** Drafted for group P-204: `push`, `pull`, `sync`, `note`, `companion` and `ai`, one task each, through `args_read` and the result renderer; the remote one optional target, the strategy tokens, `AAPP::Sync::parse_args` leaves; `note stage` text last; bare nouns print their help; #266, #225.
