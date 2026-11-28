@@ -133,7 +133,7 @@ sub binding_file
 
 # Usage     : my $rc = write_file($file, \@head, $note, @entries)
 # Purpose   : Writes a mini plan: its head lines (title and fields), In Development, no commits, a note,
-#             and the Target Files given ('<path>' or "<path>\t<why>").
+#             and the Target Files given ('<path>' or "<path>\t<reason>").
 # Returns   : RETURN_OK, or RETURN_ERROR after an [ ERROR ] line.
 sub write_file
 {
@@ -155,7 +155,7 @@ sub write_file
 }
 
 # Usage     : my @entries = entries($mini_plan)
-# Purpose   : The Target Files of a mini plan, as write_file takes them ('<path>' or "<path>\t<why>").
+# Purpose   : The Target Files of a mini plan, as write_file takes them ('<path>' or "<path>\t<reason>").
 # Returns   : List of entries.
 sub entries
 {

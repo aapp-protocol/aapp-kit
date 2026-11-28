@@ -175,7 +175,7 @@ sub test_issue_lifecycle_events
     AAPP::Tests::write_text( 'src/issue1.txt', '' );
     $self->ok_cmd( 'git', 'add', 'src/issue1.txt' );
     $self->ok_cmd( 'git', 'commit', '-qm', 'feat: add issue1 file', '--no-verify' );
-    posted( $self, 'post-issue', 'issue', 'log', 'Medium', 'CLI', 'Telemetry issue symptom', 'file', 'src/issue1.txt' );
+    posted( $self, 'post-issue', 'issue', 'log', 'Medium', 'CORE', 'file', 'src/issue1.txt', 'Telemetry issue symptom' );
     last_has( $self, 'log', '"event": "post-issue"', '"command": "issue"', '"event": "log"' );
     posted( $self, 'post-issue', 'issue', 'queue', '1', 'urgent' );
     last_has( $self, 'queue', '"command": "issue"', '"event": "queue"', '"level": "urgent"' );
@@ -194,7 +194,7 @@ sub test_issue_lifecycle_events
     );
     posted( $self, 'post-issue', 'issue', 'close', '1' );
     last_has( $self, 'close', '"command": "issue"', '"event": "close"' );
-    $self->ok_cmd( 'aapp', 'issue', 'log', 'Low', 'CLI', 'Withdrawn issue symptom' );
+    $self->ok_cmd( 'aapp', 'issue', 'log', 'Low', 'CORE', 'Withdrawn issue symptom' );
     posted( $self, 'post-issue', 'issue', 'abort', '2', 'reason', 'Not needed', 'confirm' );
     last_has( $self, 'abort', '"command": "issue"', '"event": "abort"' );
     return 1;

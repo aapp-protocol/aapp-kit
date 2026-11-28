@@ -34,7 +34,7 @@ The planning health engine (`AAPP::Health`) checks that the planning records agr
 | **Pair 7** | Plans `⚡ In Development` | Two plans in development that share a Target File |
 | **Pair 8** | `ISSUES.md`, the archive | An issue id that appears twice within one ledger |
 | **Fix cells** | `ISSUES.md` | A *Target Plan / Fix* cell holding anything but nothing or a link written by a verb |
-| **Schema** | `ISSUES.md` | A `Type` that is not an uppercase token (`^[A-Z0-9_-]+$`); a Severity other than Critical, High, Medium or Low is a warning |
+| **Schema** | `ISSUES.md` | Warns (never fails) about a Severity other than the kit's `Critical`, `High`, `Medium` or `Low`, or a `Type` not on the project's `aapp.issueTypes`, each in its list's letters: a row from a tracker, an old row, or a type removed from the list. Rows are historic and never change |
 
 `aapp pickup commit` checks each line on its own: a `- [ ] ` or `- [x] ` entry; an open entry written `- [ ] <title>: <text>`, with a title of at most `aapp.pickupTitleMax` characters ([Plans & worktrees settings](03-configuration-matrix.md#plans--worktrees)) and every `.plans/pickup/` file it names present.
 

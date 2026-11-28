@@ -61,7 +61,7 @@
 - `abort`, every refusal before any change (exit 1):
     - `reason` of several lines
     - a plan in `done/` or `aborted/` -> `Plan '<id>' not found`
-    - a mini plan (`fix-<num>`) -> points to `aapp issue fix <num> abort`
+    - a mini plan (`fix-<num>`) -> points to `aapp issue abort <num>`
     - run from inside the plan's own worktree -> names the main checkout
     - the plan's worktree has tracked or untracked changes, without `force` -> lists them
     - the plan's worktree holds sensitive ignored files, without `force-cleanup` or `aapp.quarantineIgnored true` -> lists them
@@ -154,7 +154,7 @@ Run: `aapp test verb plan`
 - `t/verb/plan/abort.t::test_abort_writes_ledger_row` -> the ledger is created and gains the row, `|` escaped (P-69)
 - `t/verb/plan/abort.t::test_abort_frozen_plan` -> one `plan(abort)` commit, default reason (P-69)
 - `t/verb/plan/abort.t::test_abort_refuses_archived_plan` -> a plan outside `current/` is not found (P-69)
-- `t/verb/plan/abort.t::test_abort_refuses_mini_plan` -> `fix-<num>` points to `issue fix <num> abort` (P-69)
+- `t/verb/plan/abort.t::test_abort_refuses_mini_plan` -> `fix-<num>` points to `issue abort <num>` (P-69, P-210)
 - `t/verb/plan/abort.t::test_abort_single_checkout_keeps_commits` -> commits stay, are listed and reach the ledger (P-69)
 - `t/verb/plan/abort.t::test_abort_clears_buffers` -> no buffer names the plan (P-69)
 - `t/verb/plan/abort.t::test_abort_target_issue_incubated_with_aborted_link` -> the issue row is `Incubated` and links `aborted/` (P-69)

@@ -31,6 +31,7 @@ sub sandbox
     $self->git_or_die( "cfg", AAPP::Git::Config::config_set( 'aapp.issueFixWait',  '0' ) );
     $self->git_or_die( "cfg", AAPP::Git::Config::config_set( 'aapp.pluginTimeout', $opt{timeout} // '2' ) );
     $self->git_or_die( "cfg", AAPP::Git::Config::config_set( 'aapp.issueId',       '8' ) );
+    $self->git_or_die( "cfg", AAPP::Git::Config::config_set( 'aapp.issueTypes',    'CORE CLI DOCS BUG' ) );
 
     AAPP::Tests::write_text( '.plans/ISSUES.md', join( "\n", '# Issues', '', $HDR, $SEP, _row( 1, 'a' ), _row( 2, 'b' ), _row( 3, 'c' ) ) . "\n" );
     AAPP::Tests::write_text( '.plans/issues_road_map.md',
@@ -128,7 +129,7 @@ sub test_allocate_uses_offset
     my $ctl = sandbox($self);
     set_ctl( $ctl, 'fail.log' );
     my ( undef, $plans0 ) = AAPP::Git::Refs::rev( 'HEAD', { dir => '.plans' } );
-    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'First offline defect', 'file', 'src/a.sh' );
+    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'src/a.sh', 'First offline defect' );
     $self->eq_or_die( $r->{exit}, 0, 'offline fallback log succeeds: ' . $r->{err} );
     my ($id) = off_ids();
     $self->eq_or_die( $id, 1007, 'first offline id is max(7) + 1000' );
@@ -142,8 +143,8 @@ sub test_allocate_subsequent_increments_by_one
     my ($self) = @_;
     my $ctl = sandbox($self);
     set_ctl( $ctl, 'fail.log' );
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'First offline',  'file', 'src/a.sh' );
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Second offline', 'file', 'src/b.sh' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'src/a.sh', 'First offline' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'src/b.sh', 'Second offline' );
     my @ids = sort { $a <=> $b } off_ids();
     $self->eq_or_die( join( ',', @ids ), '1007,1008', 'subsequent id increments by 1' );
     return 1;
@@ -155,7 +156,7 @@ sub test_custom_offset_configuration
     my $ctl = sandbox($self);
     set_ctl( $ctl, 'fail.log' );
     $self->git_or_die( "cfg", AAPP::Git::Config::config_set( 'aapp.offlineIdOffset', '5000' ) );
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Custom offset', 'file', 'src/a.sh' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'src/a.sh', 'Custom offset' );
     my ($id) = off_ids();
     $self->eq_or_die( $id, 5007, 'uses custom offlineIdOffset 5000' );
     return 1;
@@ -166,7 +167,7 @@ sub test_plugin_smart_fallback_on_timeout
     my ($self) = @_;
     my $ctl = sandbox( $self, timeout => '1' );
     set_ctl( $ctl, 'hang.log' );
-    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'The tracker hangs', 'file', 'src/a.sh' );
+    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'src/a.sh', 'The tracker hangs' );
     $self->eq_or_die( $r->{exit}, 0, 'timeout falls back to offline: ' . $r->{err} );
     $self->match_or_die( $r->{out} . $r->{err}, qr/offline/i, 'timeout fallback prints advisory' );
     my @ids = off_ids();
@@ -179,7 +180,7 @@ sub test_offline_only_skips_network
     my ($self) = @_;
     my $ctl = sandbox($self);
     $self->verb_call( 'offline', 'on' );
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Offline only', 'file', 'src/a.sh' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'src/a.sh', 'Offline only' );
     my @ids = off_ids();
     $self->true_or_die( scalar(@ids) == 1, 'staged while offlineOnly' );
     my $log = AAPP::Tests::read_text("$ctl/log");
@@ -194,7 +195,7 @@ sub test_offline_disabled_fails_closed
     my $ctl = sandbox($self);
     set_ctl( $ctl, 'fail.log' );
     $self->git_or_die( "cfg", AAPP::Git::Config::config_set( 'aapp.offlineEnabled', 'false' ) );
-    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Should fail', 'file', 'src/a.sh' );
+    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'src/a.sh', 'Should fail' );
     $self->true_or_die( $r->{exit} != 0, 'fails closed when offlineEnabled=false' );
     $self->true_or_die( !off_ids(),      'nothing staged' );
     return 1;
@@ -205,7 +206,7 @@ sub test_offline_issue_in_every_view
     my ($self) = @_;
     my $ctl = sandbox($self);
     set_ctl( $ctl, 'fail.log' );
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Visible everywhere', 'file', 'src/a.sh' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'src/a.sh', 'Visible everywhere' );
     my ($id) = off_ids();
     my $d = $self->verb_call( 'draft', 'waits-offline' );
     $self->eq_or_die( $d->{exit}, 0, 'draft succeeds' );
@@ -224,7 +225,7 @@ sub test_status_reports_staged_offline_work
     my ($self) = @_;
     my $ctl = sandbox($self);
     set_ctl( $ctl, 'fail.log' );
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Staged row', 'file', 'src/a.sh' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'src/a.sh', 'Staged row' );
     my ($id) = off_ids();
     my $r = $self->verb_call( 'offline', 'status' );
     $self->eq_or_die( $r->{exit}, 0, 'offline status succeeds' );
@@ -240,7 +241,7 @@ sub test_offline_issue_local_archive
     my ($self) = @_;
     my $ctl = sandbox($self);
     set_ctl( $ctl, 'fail.log' );
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Close offline', 'file', 'src/a.sh' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'src/a.sh', 'Close offline' );
     my ($id) = off_ids();
     my ( undef, $sha ) = AAPP::Git::Refs::short('HEAD');
     my $r = $self->verb_call( 'issue', 'close', $id, 'sha', $sha, 'summary', 'Closed offline.' );
@@ -255,7 +256,7 @@ sub test_offline_issue_abort_archives_row
     my ($self) = @_;
     my $ctl = sandbox($self);
     set_ctl( $ctl, 'fail.log' );
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Abort offline', 'file', 'src/a.sh' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'src/a.sh', 'Abort offline' );
     my ($id)  = off_ids();
     my $d     = $self->verb_call( 'draft', 'blocked-by-abort' );
     my ($pid) = ( $d->{out} . $d->{err} ) =~ /(P-\d+)/;
@@ -272,7 +273,7 @@ sub test_unmount_refuses_when_dirty
     my ($self) = @_;
     my $ctl = sandbox($self);
     set_ctl( $ctl, 'fail.log' );
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Dirty worktree', 'file', 'src/a.sh' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'src/a.sh', 'Dirty worktree' );
     my $bad = $self->verb_call( 'offline', 'unmount' );
     $self->true_or_die( $bad->{exit} != 0, 'unmount refused when dirty' );
     $self->true_or_die( -d '.offline',     '.offline kept' );
@@ -289,7 +290,7 @@ sub test_offline_sync_promotes_and_relinks
     my ($self) = @_;
     my $ctl = sandbox($self);
     set_ctl( $ctl, 'fail.log' );
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Promote me', 'file', 'src/a.sh' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'src/a.sh', 'Promote me' );
     my ($tmp) = off_ids();
     my $d     = $self->verb_call( 'draft', 'waits-for-sync' );
     my ($pid) = ( $d->{out} . $d->{err} ) =~ /(P-\d+)/;
@@ -310,7 +311,7 @@ sub test_sync_preserves_offline_commit_messages
     my ($self) = @_;
     my $ctl = sandbox($self);
     set_ctl( $ctl, 'fail.log' );
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Commit msg stays', 'file', 'src/a.sh' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'src/a.sh', 'Commit msg stays' );
     my ($tmp) = off_ids();
     my $sha = $self->commit_in( '.', 'src/a.sh', "a=2\n", "fix(#$tmp): local fix" );
     $self->verb_call( 'issue', 'close', $tmp, 'sha', $sha, 'summary', 'Fixed offline.' );
@@ -330,7 +331,7 @@ sub test_former_id_lookup_resolves_to_canonical
     my ($self) = @_;
     my $ctl = sandbox($self);
     set_ctl( $ctl, 'fail.log' );
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Lookup test', 'file', 'src/a.sh' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'src/a.sh', 'Lookup test' );
     my ($tmp) = off_ids();
     rm_ctl( $ctl, 'fail.log' );
     set_ctl( $ctl, 'ids', "#403\n" );
@@ -353,7 +354,7 @@ sub test_sync_sends_description_and_notes
     my ($self) = @_;
     my $ctl = sandbox($self);
     set_ctl( $ctl, 'fail.log' );
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'With notes', 'file', 'src/a.sh', 'note', 'initial desc' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'src/a.sh', 'note', 'initial desc', 'With notes' );
     my ($tmp) = off_ids();
     $self->verb_call( 'issue', 'note', $tmp, 'extra clue' );
 
@@ -374,8 +375,8 @@ sub test_sync_keeps_failed_row_staged
     my ($self) = @_;
     my $ctl = sandbox($self);
     set_ctl( $ctl, 'fail.log' );
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Good one',              'file', 'src/a.sh' );
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'This has BADWORD here', 'file', 'src/b.sh' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'src/a.sh', 'Good one' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'src/b.sh', 'This has BADWORD here' );
     rm_ctl( $ctl, 'fail.log' );
     set_ctl( $ctl, 'failword', 'BADWORD' );
     set_ctl( $ctl, 'ids',      "#405\n" );
@@ -497,7 +498,7 @@ sub test_sync_commits_by_record
     my $d2 = $self->verb_call( 'draft', 'commits-ledgers' );
     my ($pid2) = ( $d2->{out} . $d2->{err} ) =~ /(P-\d+)/;
     set_ctl( $ctl, 'fail.log' );
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Committed ledgers branch', 'file', 'src/e.sh' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'src/e.sh', 'Committed ledgers branch' );
     my ($tmp2) = off_ids();
     $self->verb_call( 'plan', 'block', $pid2, $tmp2 );
     rm_ctl( $ctl, 'fail.log' );
@@ -517,7 +518,7 @@ sub test_sync_commits_by_record
     my ($pid) = ( $d->{out} . $d->{err} ) =~ /(P-\d+)/;
 
     set_ctl( $ctl, 'fail.log' );
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Tracker keeps record', 'file', 'src/d.sh' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'src/d.sh', 'Tracker keeps record' );
     my ($tmp) = off_ids();
     $self->verb_call( 'plan', 'block', $pid, $tmp );
 

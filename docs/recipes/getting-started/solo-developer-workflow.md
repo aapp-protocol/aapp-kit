@@ -21,7 +21,7 @@ Master the end-to-end plan lifecycle as a solo developer: capture ideas rapidly,
 When an idea or bug surfaces, record it instantly without interrupting your current focus:
 ```bash
 # Log a defect into the flat issue ledger (ISSUES.md)
-aapp issue log normal BUG "Authentication fails on empty password string" file src/auth/login.ts
+aapp issue log Medium CORE file src/auth/login.ts "Authentication fails on empty password string"
 
 # Or append a quick idea to pickup.md
 aapp pickup add "OAuth2" "" "add GitHub provider support"

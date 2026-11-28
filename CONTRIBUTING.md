@@ -43,7 +43,7 @@ Add `strict` to either for fail-closed sandbox containment, and `quiet` for one 
 ## 3. How a Change Is Made
 
 - **A new capability or a refactor** is a plan: `aapp draft <slug>` (or `/aapp-plan`), refined until it has no open questions, then `aapp freeze-start <id>`. Work happens in the plan's worktree, inside its Target Files; commit with `aapp commit "<msg>"`; archive with `aapp done <id>`. Lifecycle: [01. Lifecycle State Machine](docs/reference/01-lifecycle-state-machine.md).
-- **A bug** is an issue first: `aapp issue log <sev> <type> "<symptom>" file <path>`. A small fix is made through `aapp issue fix <num>` once a maintainer queues it; a larger one is promoted to a plan. Lanes: [03. Two-Lane Governance](docs/concepts/03-two-lane-governance.md).
+- **A bug** is an issue first: `aapp issue log <sev> <type> file <path> "<symptom>"`. A small fix is made through `aapp issue fix <num>` once a maintainer queues it; a larger one is promoted to a plan. Lanes: [03. Two-Lane Governance](docs/concepts/03-two-lane-governance.md).
 - **Several plans for one feature** form a group with an amendments member: [Planning a Plan Group](docs/recipes/workflows/planning-a-plan-group.md), [16. Group Amendments](docs/reference/16-group-amendments.md).
 
 Every code commit is covered by `CHANGELOG.md` (one entry per plan, declared in its header), and agent commits carry the attribution the repository asks for ([05. AI Attribution](docs/reference/05-ai-attribution-and-notes.md)).

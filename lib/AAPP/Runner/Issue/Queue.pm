@@ -11,43 +11,50 @@ use AAPP::HookDispatcher ();
 use AAPP::Issue          ();
 use AAPP::JSON           ();
 use AAPP::Logger         ();
+use AAPP::Runner         ();
+use AAPP::Runner::Issue  ();
 use AAPP::State          ();
+use AAPP::Util           ();
 
-our $USAGE = 'aapp issue queue <num> [urgent | low | remove]';
-
-# The words after the number.
-our %LEVELS = ( urgent => 1, normal => 1, low => 1 );
+# 'queue <num> [ urgent | low | remove ]'; `normal` moves a queued issue back to the Normal level.
+our %SPEC = (
+    verb    => 'issue queue',
+    targets => [$AAPP::Runner::Issue::ISSUE],
+    tokens  => [qw(urgent normal low remove)],
+    texts   => 0,
+);
 
 # Usage     : AAPP::Runner::Issue::Queue->run($num, [urgent | normal | low | remove])
 # Purpose   : 'aapp issue queue': a person queues an Incubated or Planned issue for work at a level, moves
 #             it, or takes it off the queue. Where a tracker keeps the record, its queue is the queue:
 #             the step must succeed there.
-# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+# Returns   : The result: the issue and its level ('' when taken off); a refusal on error.
 sub run
 {
-    my ( $class, $num, @args ) = @_;
-    if ( !defined $num || $num eq '' ) {
-        AAPP::Logger::print_msg( 'ERROR', "Usage: $USAGE" );
-        return RETURN_FAIL;
+    my ( $class, @args ) = @_;
+    my ( $rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
     }
+    my @words = grep { $parsed->{tokens}{$_} } @{ $SPEC{tokens} };
+    if ( @words > 1 ) {
+        return AAPP::Runner::refusal("'@words': give one of urgent, low or remove; see 'aapp help issue'");
+    }
+    my %data;
+    return AAPP::Runner::Issue::outcome( sub { return queue( $parsed->{targets}[0], $words[0] // 'normal', \%data ) }, 'Nothing was queued.', sub { return \%data } );
+}
+
+# Usage     : my $answer = queue($num, $word, \%data)
+# Purpose   : The checks, the work queue line and its commit.
+# Returns   : The result; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+sub queue
+{
+    my ( $num, $word, $data ) = @_;
     my $n = AAPP::State::issue_id_body($num);
     if ( !defined $n ) {
         return RETURN_FAIL;
     }
-    my ( $remove, $lv ) = ( 0, 'normal' );
-    my $word = shift(@args);
-    if ( defined $word && $word eq 'remove' ) {
-        $remove = 1;
-    } elsif ( defined $word && $LEVELS{$word} ) {
-        $lv = $word;
-    } elsif ( defined $word ) {
-        AAPP::Logger::print_msg( 'ERROR', "Unknown token '$word'. Usage: $USAGE" );
-        return RETURN_FAIL;
-    }
-    if (@args) {
-        AAPP::Logger::print_msg( 'ERROR', "Usage: $USAGE" );
-        return RETURN_FAIL;
-    }
+    my ( $remove, $lv ) = $word eq 'remove' ? ( 1, 'normal' ) : ( 0, $word );
     if ( AAPP::Issue::enter_offline($n) != RETURN_OK ) {
         return RETURN_ERROR;
     }
@@ -113,15 +120,14 @@ sub run
         }
         AAPP::Issue::issue_step( $step, $n, $issue );
     }
+    %{$data} = ( id => "#$n", level => $remove ? '' : $lv );
     if ($remove) {
-        AAPP::Logger::print_msg( 'NOTICE', "#$n is off the work queue." );
         AAPP::HookDispatcher::dispatch_hook( 'post-issue', '{"command": "issue", "event": "unqueue", "issue_id": ' . AAPP::JSON::json_str("#$n") . '}' );
-    } else {
-        AAPP::Logger::print_msg( 'NOTICE', "#$n is queued for work ($lv): 'aapp issue fix $n' (or 'next-blocker') may take it." );
-        AAPP::HookDispatcher::dispatch_hook( 'post-issue', '{"command": "issue", "event": "queue", "issue_id": ' . AAPP::JSON::json_str("#$n")
-            . ', "level": ' . AAPP::JSON::json_str($lv) . '}' );
+        return AAPP::Runner::Issue::result( "#$n is off the work queue.", $data );
     }
-    return RETURN_OK;
+    AAPP::HookDispatcher::dispatch_hook( 'post-issue', '{"command": "issue", "event": "queue", "issue_id": ' . AAPP::JSON::json_str("#$n")
+        . ', "level": ' . AAPP::JSON::json_str($lv) . '}' );
+    return AAPP::Runner::Issue::result( "#$n is queued for work ($lv): 'aapp issue fix $n' (or 'next-blocker') may take it.", $data );
 }
 
 1;

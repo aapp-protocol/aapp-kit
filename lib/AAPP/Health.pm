@@ -18,10 +18,6 @@ use AAPP::Util ();
 my $ID_BODY      = qr/(?:[0-9]+|[A-Z][A-Z0-9]*-[0-9]+)/;
 my $REF_PREFIXED = qr/(?:(?:#|ISSUE-)[0-9]+|#$ID_BODY)/;
 
-# Issue severities the schema check accepts, and the shape of an issue type token.
-our @SEVERITIES = qw(Critical High Medium Low);
-our $TYPE_RE    = qr/^[A-Z0-9_-]+$/;
-
 # How long a recorded commit hash may be, in hex digits (Pair 6).
 our $SHA_MIN_LEN = 7;
 our $SHA_MAX_LEN = 40;
@@ -32,8 +28,6 @@ our @SELF_PROTECTED = (
     [ qr{(?:^|/)\.githooks/|(?:^|/)\.git/hooks/}, 'Tampering with the AAPP git hooks engine is strictly prohibited. Move it to Out of Bounds.' ],
     [ qr{(?:^|/)\.cursor/rules/}, 'Tampering with agent rule files (.cursor/rules/) is strictly prohibited. Move it to Out of Bounds.' ],
 );
-
-my $SEVERITY_RE = join( '|', map { quotemeta } @SEVERITIES );
 
 # Usage     : my $root = repo_root($explicit)
 # Purpose   : The repository the checks look at: the one given, else this checkout.
@@ -224,31 +218,31 @@ sub check_pair3_pickup_routing
 }
 
 # Usage     : my $n = check_taxonomy_and_schema($issues_file)
-# Purpose   : Each active row's Severity is Critical/High/Medium/Low (a warning otherwise) and its Type an
-#             uppercase token (an error otherwise).
-# Returns   : The number of errors.
+# Purpose   : Each active row's Severity and Type through AAPP::Issue::issue_fields: a row off the lists (a
+#             tracker's, an old row, a type removed from the list) is a warning, never an error.
+# Returns   : 0, the number of errors.
 sub check_taxonomy_and_schema
 {
     my ($issues_file) = @_;
     if ( !defined $issues_file || !-f $issues_file ) {
         return 0;
     }
-    my $errors = 0;
+    require AAPP::Issue;
     local $ENV{AAPP_LEDGER_ISSUES} = $issues_file;
     foreach my $line ( AAPP::State::ledger_row_lines() ) {
         my @parts = split( /\|/, $line, -1 );
         my $id    = ( $parts[1] // '' ) =~ s/ //gr;
         my $sev   = ( $parts[2] // '' ) =~ s/[ `]//gr;
         my $type  = ( $parts[3] // '' ) =~ s/[ `]//gr;
-        if ( $sev ne '' && $sev !~ /^(?:$SEVERITY_RE)$/ ) {
-            AAPP::Logger::print_msg( 'WARN', "[Schema Warning] Issue $id has non-standard Severity: '$sev' (expected " . join( '|', @SEVERITIES ) . ')' );
+        if ( $sev eq '' && $type eq '' ) {
+            next;
         }
-        if ( $type ne '' && $type !~ $TYPE_RE ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Schema Error] Issue $id has invalid Type token: '$type' (must match ^[A-Z0-9_-]+\$)" );
-            $errors++;
+        my ( $rc, $why ) = AAPP::Issue::issue_fields( $sev, $type );
+        if ( $rc != RETURN_OK ) {
+            AAPP::Logger::print_msg( 'WARN', "[Schema Warning] Issue $id: $why" );
         }
     }
-    return $errors;
+    return 0;
 }
 
 # Usage     : my @plans = _plans_in($dir, $skip_fix)
@@ -638,7 +632,7 @@ sub check_issues_added_rows
         if ( $known{$id} ) {
             next;
         }
-        AAPP::Logger::print_msg( 'ERROR', "[Issue Row] #$id was added by hand; log an issue with 'aapp issue log <sev> <type> \"<symptom>\" [file <path>]…', which numbers it and writes the row." );
+        AAPP::Logger::print_msg( 'ERROR', "[Issue Row] #$id was added by hand; log an issue with 'aapp issue log <sev> <type> [ file <path> [ file <path> ]... ] \"<symptom>\"', which numbers it and writes the row." );
         $bad++;
     }
     return $bad;

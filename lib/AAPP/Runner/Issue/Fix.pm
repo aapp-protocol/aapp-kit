@@ -16,21 +16,64 @@ use AAPP::Logger         ();
 use AAPP::MiniPlan       ();
 use AAPP::Paths          ();
 use AAPP::Plan           ();
+use AAPP::Runner         ();
+use AAPP::Runner::Issue  ();
 use AAPP::State          ();
+use AAPP::Util           ();
 use AAPP::Git::Refs      ();
 use AAPP::Git::Index     ();
 
-our $USAGE = 'aapp issue fix next-blocker | <num> [file <path> ["<why>"]]… [group <group>] [force] | <num> abort [force]';
+# 'fix ( <num> | next-blocker ) [ file <path> [ file <path> ]... ] [ group <gid> ] [ force ] [ reason "<text>" ]'.
+our %SPEC = (
+    verb    => 'issue fix',
+    targets => [
+        {   name  => 'num',
+            count => 'one',
+            check => sub { return $_[0] eq 'next-blocker' || defined AAPP::State::issue_id_body( $_[0] ) ? 1 : 0; }
+        },
+    ],
+    keywords => { file => 'optional-plus', group => 'optional', reason => 'optional' },
+    tokens   => ['force'],
+    texts    => 0,
+);
 
-# Usage     : AAPP::Runner::Issue::Fix->run(next-blocker | <num>, [file <path> [<why>]]…, [group <g>], [force])
+# Usage     : AAPP::Runner::Issue::Fix->run(<num> | next-blocker, [file <path>]..., [group <gid>], [force], [reason <text>])
 # Purpose   : 'aapp issue fix': opens the fix of a queued issue (or the next one: the provider's pick,
 #             else the first plan blocker, else the first queued) in .workspace/fix-<n> on fix/<n>, cut
 #             from the branch it lands on, with a mini plan; one fix at a time. On an open fix, `file`
-#             adds files; `abort` drops a fix with nothing recorded.
-# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+#             adds files. `reason` is the one reason for the files declared outside the issue's Location.
+# Returns   : The result: the issue, its mini plan and worktree; a refusal on error.
 sub run
 {
-    my ( $class, $sub, @args ) = @_;
+    my ( $class, @args ) = @_;
+    my ( $p_rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
+    if ( $p_rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
+    }
+    my $reason = $parsed->{keywords}{reason} // '';
+    my @given  = @{ $parsed->{keywords}{file} // [] };
+    if ( $reason ne '' && !@given ) {
+        return AAPP::Runner::refusal("'reason' is the reason for the files declared with 'file'; see 'aapp help issue'");
+    }
+    if ( $reason =~ /\n/ ) {
+        return AAPP::Runner::refusal('The reason must be a single line.');
+    }
+    my %opt = (
+        files  => [ map { [ $_, $reason ] } @given ],
+        group  => $parsed->{keywords}{group},
+        force  => $parsed->{tokens}{force} ? 1 : 0,
+        reason => $reason,
+    );
+    my %data;
+    return AAPP::Runner::Issue::outcome( sub { return fix( $parsed->{targets}[0], \%opt, \%data ) }, 'No fix was opened.', sub { return \%data } );
+}
+
+# Usage     : my $answer = fix($num_or_next, \%opt, \%data)
+# Purpose   : The checks, then the files added to an open fix or a new fix opened.
+# Returns   : The result; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+sub fix
+{
+    my ( $sub, $opt, $data ) = @_;
     my $plans = AAPP::State::plans_root();
     if ( !defined $plans || !-d $plans ) {
         AAPP::Logger::print_msg( 'ERROR', ".plans directory not found. Run 'aapp init'." );
@@ -41,11 +84,7 @@ sub run
         my $pid  = ( AAPP::State::plan_field( $here, 'Plan ID' ) // File::Basename::basename( $here, '.md' ) ) =~ s/\s.*//r;
         my $prim = AAPP::Paths::resolve()->{primary_root};
         AAPP::Logger::print_msg( 'ERROR', "This is the plan worktree of $pid; issue fixes are made in the main checkout: cd $prim. "
-            . "A blocking bug here: 'aapp issue hotfix \"<text>\" file <path>…', then stop." );
-        return RETURN_FAIL;
-    }
-    if ( !defined $sub || $sub eq '' ) {
-        AAPP::Logger::print_msg( 'ERROR', "Usage: $USAGE" );
+            . "A blocking bug here: 'aapp issue hotfix file <path> \"<symptom>\"', then stop." );
         return RETURN_FAIL;
     }
     my $n;
@@ -54,13 +93,6 @@ sub run
         if ( !defined $n || AAPP::Issue::enter_offline($n) != RETURN_OK ) {
             return RETURN_FAIL;
         }
-        if ( ( $args[0] // '' ) eq 'abort' ) {
-            return AAPP::Issue::fix_abort( $plans, $n, ( $args[1] // '' ) eq 'force' );
-        }
-    }
-    my ( $rc, $opt ) = _options(@args);
-    if ( $rc != RETURN_OK ) {
-        return $rc;
     }
     my ( $gfile, $gbr );
     if ( defined $opt->{group} ) {
@@ -74,46 +106,25 @@ sub run
         }
     }
     if ( defined $n && -f "$plans/" . AAPP::MiniPlan::mini( 'issue', $n )->{file_rel} ) {
-        return _add_files( $plans, $n, $opt );
+        return _add_files( $plans, $n, $opt, $data );
     }
     if ( defined $n && !grep { $_ eq $n } AAPP::State::roadmap_blockers(), AAPP::State::roadmap_queued() ) {
         AAPP::Logger::print_msg( 'ERROR', "#$n is not queued for work. A person queues it with 'aapp issue queue $n'." );
         return RETURN_FAIL;
     }
-    return _open( $plans, $n, $opt, $gfile, $gbr );
+    return _open( $plans, $n, $opt, $gfile, $gbr, $data );
 }
 
-# Usage     : my ($rc, $opt) = _options(@tokens)
-# Purpose   : Reads file <path> [<why>] (repeatable), group <group>, force.
-# Returns   : (RETURN_OK, {files => [[path, why]], group, force}); (RETURN_FAIL) after an [ ERROR ] line.
-sub _options
+# Usage     : _note_reason($n, $opt, @paths)
+# Purpose   : The one reason for the files declared, mirrored to the issue as one note.
+# Returns   : Nothing.
+sub _note_reason
 {
-    my (@args) = @_;
-    my %opt = ( files => [], group => undef, force => 0 );
-    while (@args) {
-        my $token = shift(@args);
-        if ( $token eq 'file' ) {
-            if ( !@args ) {
-                AAPP::Logger::print_msg( 'ERROR', "'file' needs a path." );
-                return (RETURN_FAIL);
-            }
-            my $path = shift(@args);
-            my $why  = @args && $args[0] !~ /^(?:file|group|force)$/ ? shift(@args) : '';
-            push @{ $opt{files} }, [ $path, $why ];
-        } elsif ( $token eq 'group' ) {
-            if ( !@args ) {
-                AAPP::Logger::print_msg( 'ERROR', "'group' needs a group plan." );
-                return (RETURN_FAIL);
-            }
-            $opt{group} = shift(@args);
-        } elsif ( $token eq 'force' ) {
-            $opt{force} = 1;
-        } else {
-            AAPP::Logger::print_msg( 'ERROR', "Unknown token '$token'." );
-            return (RETURN_FAIL);
-        }
+    my ( $n, $opt, @paths ) = @_;
+    if ( $opt->{reason} ne '' && @paths ) {
+        AAPP::Issue::keep_text( $n, 'note', 'file ' . join( ', ', @paths ) . ": $opt->{reason}" );
     }
-    return ( RETURN_OK, \%opt );
+    return;
 }
 
 # Usage     : my ($gfile, $branch) = _group_branch($query)
@@ -153,20 +164,20 @@ sub _check_declared
             return RETURN_FAIL;
         }
         if ( !$in_loc{ $f->[0] } && $f->[1] eq '' ) {
-            AAPP::Logger::print_msg( 'ERROR', "Declaring '$f->[0]' outside #${n}'s Location requires a reason: aapp issue fix $n file $f->[0] \"<why>\"." );
+            AAPP::Logger::print_msg( 'ERROR', "Declaring '$f->[0]' outside #${n}'s Location requires a reason: aapp issue fix $n file $f->[0] reason \"<text>\"." );
             return RETURN_FAIL;
         }
     }
     return RETURN_OK;
 }
 
-# Usage     : my $rc = _add_files($plans, $n, $opt)
+# Usage     : my $answer = _add_files($plans, $n, $opt, \%data)
 # Purpose   : Adds the files given to #<n>'s open mini plan, keeping its entries, commits, Base, Worktree
-#             and Group; a reason becomes a note.
-# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+#             and Group; the reason becomes a note.
+# Returns   : The result; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
 sub _add_files
 {
-    my ( $plans, $n, $opt ) = @_;
+    my ( $plans, $n, $opt, $data ) = @_;
     my @files = @{ $opt->{files} };
     if ( !@files ) {
         AAPP::Logger::print_msg( 'ERROR', "#$n is already being fixed; add files with 'file <path>'." );
@@ -190,10 +201,8 @@ sub _add_files
         if ( !$have{ $f->[0] }++ ) {
             push @entries, $f->[1] ne '' ? "$f->[0]\t$f->[1]" : $f->[0];
         }
-        if ( $f->[1] ne '' ) {
-            AAPP::Issue::keep_text( $n, 'note', "file $f->[0]: $f->[1]" );
-        }
     }
+    _note_reason( $n, $opt, map { $_->[0] } @files );
     my $cl      = ( AAPP::State::plan_field( $mp, 'Changelog' ) // '' ) =~ s/^Fixed: ?//r;
     my %keep    = map { $_ => AAPP::State::plan_field( $mp, $_ ) } qw(Commits Base Worktree Group);
     if ( AAPP::Issue::write_mini( $plans, $n, $cl, @entries ) != RETURN_OK ) {
@@ -206,17 +215,17 @@ sub _add_files
     if ( AAPP::CommitEngine::plans_commit( "fix(files): #$n", $m->{file_rel} ) != RETURN_OK ) {
         return RETURN_ERROR;
     }
-    AAPP::Logger::print_msg( 'NOTICE', "#$n: files added (" . join( ' ', map { $_->[0] } @files ) . ').' );
-    return RETURN_OK;
+    %{$data} = ( id => "#$n", mini_plan => $m->{file_rel}, worktree => $keep{Worktree} // $m->{wt_rel}, files => [ map { $_->[0] } @files ] );
+    return AAPP::Runner::Issue::result( "#$n: files added (" . join( ' ', map { $_->[0] } @files ) . ').', $data );
 }
 
-# Usage     : my $rc = _open($plans, $n, $opt, $gfile, $gbr)
+# Usage     : my $answer = _open($plans, $n, $opt, $gfile, $gbr, \%data)
 # Purpose   : Waits while another fix is open (aapp.issueFixWait), claims the issue under the issue lock,
 #             finds the branch it lands on, cuts the worktree and commits the mini plan.
-# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+# Returns   : The result; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
 sub _open
 {
-    my ( $plans, $n, $opt, $gfile, $gbr ) = @_;
+    my ( $plans, $n, $opt, $gfile, $gbr, $data ) = @_;
     my $limit = AAPP::Config::get('aapp.issueFixWait') // '';
     $limit = DEFAULT_ISSUE_FIX_WAIT if $limit !~ /^[0-9]+$/;
     $limit *= 60;
@@ -281,7 +290,7 @@ sub _open
                 AAPP::Issue::issue_unlock();
                 return RETURN_FAIL;
             }
-            AAPP::Issue::keep_text( $n, 'note', "file $_->[0]: $_->[1]" ) foreach grep { $_->[1] ne '' } @{ $opt->{files} };
+            _note_reason( $n, $opt, map { $_->[0] } @{ $opt->{files} } );
         }
         if ( defined $gbr ) {
             ( $fixbr, $gone ) = ( $gbr, '' );
@@ -307,7 +316,7 @@ sub _open
         }
         last;
     }
-    return _start( $plans, $n, $fixbr, $gone, $gfile, $gbr, $asked_branch, \@entries, \@bare );
+    return _start( $plans, $n, $fixbr, $gone, $gfile, $gbr, $asked_branch, \@entries, \@bare, $data );
 }
 
 # Usage     : my $n = _next($plans)
@@ -339,13 +348,13 @@ sub _next
     return $n;
 }
 
-# Usage     : my $rc = _start($plans, $n, $fixbr, $gone, $gfile, $gbr, $asked_branch, \@entries, \@bare)
+# Usage     : my $answer = _start($plans, $n, $fixbr, $gone, $gfile, $gbr, $asked_branch, \@entries, \@bare, \%data)
 # Purpose   : Opens the fix's mini plan (AAPP::MiniPlan::open_plan), records the branch in the row when
 #             it changed, adds the Group field, commits, and hands the issue over.
-# Returns   : RETURN_OK; RETURN_ERROR after an [ ERROR ] line, the worktree removed. Releases the issue lock.
+# Returns   : The result; RETURN_ERROR after an [ ERROR ] line, the worktree removed. Releases the issue lock.
 sub _start
 {
-    my ( $plans, $n, $fixbr, $gone, $gfile, $gbr, $asked_branch, $entries, $bare ) = @_;
+    my ( $plans, $n, $fixbr, $gone, $gfile, $gbr, $asked_branch, $entries, $bare, $data ) = @_;
     my $m   = AAPP::MiniPlan::mini( 'issue', $n );
     my $mp  = "$plans/$m->{file_rel}";
     my $gwt = AAPP::MiniPlan::open_plan( $plans, $m, $fixbr, 'Issue', AAPP::Issue::mini_head( $n, '' ), @{$entries} );
@@ -385,13 +394,14 @@ sub _start
         return RETURN_ERROR;
     }
     AAPP::Issue::issue_unlock();
-    AAPP::Logger::print_msg( 'NOTICE', "Fixing #$n" . ( $owner ne '' ? " for group $owner" : '' )
-        . " in $m->{wt_rel} ($m->{branch} from $fixbr, files: @{$bare}). Work and 'aapp commit' there; '$m->{retry}' lands it on $fixbr as one commit." );
+    my $message = "Fixing #$n" . ( $owner ne '' ? " for group $owner" : '' )
+        . " in $m->{wt_rel} ($m->{branch} from $fixbr, files: @{$bare}). Work and 'aapp commit' there; '$m->{retry}' lands it on $fixbr as one commit.";
     AAPP::Issue::group_hint( $plans, @{$bare} ) if $owner eq '';
     AAPP::HookDispatcher::dispatch_hook( 'post-issue', '{"command": "issue", "event": "fix", "issue_id": ' . AAPP::JSON::json_str("#$n")
         . ', "worktree": ' . AAPP::JSON::json_str($gwt) . ', "branch": ' . AAPP::JSON::json_str( $m->{branch} ) . '}' );
     AAPP::Issue::fix_handover($n);
-    return RETURN_OK;
+    %{$data} = ( id => "#$n", mini_plan => $m->{file_rel}, worktree => $m->{wt_rel}, branch => $m->{branch}, lands_on => $fixbr, group => $owner, files => [ @{$bare} ] );
+    return AAPP::Runner::Issue::result( $message, $data );
 }
 
 # Usage     : my @names = _plan_names($plans)

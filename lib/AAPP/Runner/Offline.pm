@@ -15,34 +15,46 @@ use AAPP::JSON         ();
 use AAPP::Logger       ();
 use AAPP::Paths        ();
 use AAPP::Plan         ();
+use AAPP::Runner       ();
 use AAPP::State        ();
+use AAPP::Util         ();
 
-our $USAGE = 'aapp offline [mount | unmount [force] | on | off | status | sync]';
-
-# The words of `aapp offline`, each to its handler.
+# 'offline ( mount | unmount [ force ] | on | off | status | sync )': each word to its handler, with the
+# tokens it takes.
 our %WORDS = (
-    mount   => \&_mount,
-    unmount => \&_unmount,
-    on      => \&_on,
-    off     => \&_off,
-    status  => \&_status,
-    sync    => \&_sync,
+    mount   => [ \&_mount,   [] ],
+    unmount => [ \&_unmount, ['force'] ],
+    on      => [ \&_on,      [] ],
+    off     => [ \&_off,     [] ],
+    status  => [ \&_status,  [] ],
+    sync    => [ \&_sync,    [] ],
 );
 
-# Usage     : AAPP::Runner::Offline->run([mount | unmount [force] | on | off | status | sync])
+# Usage     : AAPP::Runner::Offline->run(mount | unmount [force] | on | off | status | sync)
 # Purpose   : 'aapp offline': the .offline worktree (orphan branch `offline`, never pushed) where issues and
-#             draft plans are staged while the team's provider is unreachable, and their publishing.
-# Returns   : The word's return number; RETURN_FAIL for an unknown word.
+#             draft plans are staged while the team's provider is unreachable, and their publishing. A bare
+#             'offline' prints its help. Each word prints its own lines.
+# Returns   : The result: the word and, for status, what is staged; a refusal for an unknown word.
 sub run
 {
-    my ( $class, $word, @args ) = @_;
-    $word //= 'status';
-    my $handler = $WORDS{$word};
-    if ( !defined $handler ) {
-        AAPP::Logger::print_msg( 'ERROR', "Unknown subcommand '$word'. Usage: $USAGE" );
-        return RETURN_FAIL;
+    my ( $class, @args ) = @_;
+    if ( !@args ) {
+        require AAPP::Runner::Help;
+        return AAPP::Runner::Help->run('offline');
     }
-    return $handler->(@args);
+    my $word  = shift(@args);
+    my $entry = $WORDS{$word};
+    if ( !defined $entry ) {
+        return AAPP::Runner::refusal( "Unknown offline word '$word'. Known: " . join( ', ', qw(mount unmount on off status sync) ) . "; see 'aapp help offline'" );
+    }
+    my ( $handler, $tokens ) = @{$entry};
+    my ( $rc, $parsed ) = AAPP::Util::args_read( { verb => "offline $word", tokens => $tokens, texts => 0 }, @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
+    }
+    my %data = ( word => $word );
+    my $answer = $handler->( ( $parsed->{tokens}{force} ? 1 : 0 ), \%data );
+    return { rc => $answer, message => '', data => \%data, notices => [] };
 }
 
 # Usage     : my $dir = _dir()
@@ -119,7 +131,7 @@ sub _unmount
         return RETURN_OK;
     }
     my @staged = staged();
-    if ( @staged && ( $force // '' ) ne 'force' ) {
+    if ( @staged && !$force ) {
         AAPP::Logger::print_msg( 'ERROR', '.offline still holds what was not published: ' . join( ', ', @staged )
             . ". Publish it with 'aapp offline sync', or unmount anyway with 'aapp offline unmount force' (the branch 'offline' keeps it)." );
         return RETURN_FAIL;
@@ -136,17 +148,24 @@ sub _unmount
     return RETURN_OK;
 }
 
-# Usage     : my $rc = _status()
-# Purpose   : Whether .offline is mounted, the mode, and what is staged.
+# Usage     : my $rc = _status(undef, \%data)
+# Purpose   : Whether .offline is mounted, the mode, and what is staged; %data gets mounted, mode and
+#             staged. Under json nothing is printed: the renderer prints the document.
 # Returns   : RETURN_OK.
 sub _status
 {
-    my $mode = AAPP::Issue::offline_mode();
-    if ( !AAPP::State::offline_mounted() ) {
+    my ( undef, $data ) = @_;
+    my $mode    = AAPP::Issue::offline_mode();
+    my $mounted = AAPP::State::offline_mounted() ? 1 : 0;
+    my @staged  = $mounted ? staged() : ();
+    %{$data} = ( %{$data}, mounted => $mounted, mode => $mode, staged => \@staged );
+    if ($AAPP::Runner::global_json) {
+        return RETURN_OK;
+    }
+    if ( !$mounted ) {
         print STDOUT "📡 [Offline] .offline is not mounted. Mode: $mode.\n";
         return RETURN_OK;
     }
-    my @staged = staged();
     print STDOUT "📡 [Offline] .offline is mounted. Mode: $mode.\n";
     if ( !@staged ) {
         print STDOUT "   Nothing is staged.\n";

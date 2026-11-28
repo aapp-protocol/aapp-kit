@@ -13,7 +13,7 @@ use File::Temp     ();
 use POSIX          ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR RETURN_NOT_FOUND ISSUE_TEXT_MAX_LINES
     ISSUE_SYMPTOM_MAX DEFAULT_ISSUE_FIX_WAIT DEFAULT_OFFLINE_ID_OFFSET DEFAULT_ISSUE_SYNC_WINDOW DEFAULT_ISSUE_CACHE_MAX
-    DEFAULT_FIX_MAX_FILES DEFAULT_FIX_MAX_LINES DEFAULT_FIX_COLLISION);
+    DEFAULT_FIX_MAX_FILES DEFAULT_FIX_MAX_LINES DEFAULT_FIX_COLLISION ISSUE_SEVERITIES ISSUE_TYPE_MAX_LEN);
 use AAPP::Attribution    ();
 use AAPP::CommitEngine   ();
 use AAPP::Config         ();
@@ -27,6 +27,7 @@ use AAPP::Paths          ();
 use AAPP::Plan           ();
 use AAPP::Rebase         ();
 use AAPP::State          ();
+use AAPP::Util           ();
 use AAPP::Git            ();
 use AAPP::Git::Refs      ();
 use AAPP::Git::History   ();
@@ -1426,7 +1427,7 @@ sub _sync_apply
             if ( ( AAPP::State::ledger_locate($n) // '' ) eq 'active' ) {
                 quietly( 1, sub { ledger_archive_row( $n, _field( $obj, 'commit' ) // 'tracker', _field( $obj, 'summary' ) // 'Closed on the tracker' ) } );
                 if ( -f "$plans/current/" . AAPP::State::issue_fix_name($n) ) {
-                    AAPP::Logger::print_msg( 'INFO', "#$n was closed on the tracker while its fix is open here; drop the fix with 'aapp issue fix $n abort'." );
+                    AAPP::Logger::print_msg( 'INFO', "#$n was closed on the tracker while its fix is open here; drop the fix with 'aapp issue abort $n'." );
                 }
             }
             next;
@@ -1770,6 +1771,32 @@ sub issue_symptom
         return;
     }
     return $s;
+}
+
+# Usage     : my ($rc, $why) = AAPP::Issue::issue_fields($sev, $type)
+# Purpose   : The one check of an issue's severity and type: the severity one of the kit's ISSUE_SEVERITIES,
+#             the type one snake word of the project's aapp.issueTypes, each exactly as its list writes it.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, $message) naming the list.
+sub issue_fields
+{
+    my ( $sev, $type ) = @_;
+    my ( $rc, $why ) = AAPP::Util::allow_list( $sev, [ISSUE_SEVERITIES] );
+    if ( $rc != RETURN_OK ) {
+        return ( RETURN_FAIL, "Severity $why" );
+    }
+    my $types;
+    ( $rc, $types ) = AAPP::Config::issue_types();
+    if ( $rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $types );
+    }
+    ( $rc, $why ) = AAPP::Util::snake_word( $type, $types, ISSUE_TYPE_MAX_LEN );
+    if ( $rc == RETURN_OK ) {
+        ( $rc, $why ) = AAPP::Util::allow_list( $type, $types );
+    }
+    if ( $rc != RETURN_OK ) {
+        return ( RETURN_FAIL, "Type $why (aapp.issueTypes)" );
+    }
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : my $rc = issue_state_set('aapp_issue_meta', '12', @fields)
@@ -2261,7 +2288,7 @@ sub _fixable
 
 # Usage     : my $rc = write_mini($plans_dir, '12', $changelog_text, @entries)
 # Purpose   : Writes the mini plan current/fix-<n>.md: In Development, no commits, the Target Files
-#             given ('<path>' or "<path>\t<why>").
+#             given ('<path>' or "<path>\t<reason>").
 # Returns   : RETURN_OK, or RETURN_ERROR.
 sub write_mini
 {
@@ -2303,7 +2330,6 @@ sub fix_abort
     if ( AAPP::MiniPlan::discard( $plans, AAPP::MiniPlan::mini( 'issue', $n ), "fix(abort): #$n" ) != RETURN_OK ) {
         return RETURN_ERROR;
     }
-    AAPP::Logger::print_msg( 'NOTICE', "#${n}'s fix abandoned; the issue stays open." );
     my $issue = issue_payload($n);
     if ( defined $issue ) {
         issue_step( 'fix-abort', $n, $issue );

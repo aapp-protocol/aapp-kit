@@ -155,16 +155,20 @@ The issue lane: ids, fixes and their limits. Background: [07. Issue Tracker Prot
 Whole number · unset in a fresh clone · written by `aapp issue log`, `aapp issue hotfix`
 - The next issue id the kit's counter gives when no tracker numbers the issue. When unset, it is seeded from both issue ledgers on first use.
 
+### `aapp.issueTypes`
+Words · default `CORE` · read by `aapp issue log`, `aapp pickup draft … issue`, the planning health check
+- The project's issue types, a space-separated list (`CORE CLI DOCS`): each one word of letters, digits and `_`, at most 32 characters. A type says the area, the where, or what the issue is, as one short hint, never a description. `log` and `pickup draft` take a type of the list only, in the list's own letters, and the row keeps it so; a row whose type is off the list (a tracker's, an old row, one removed from the list) is a health warning. A team keeps the list the same on every clone (adoption item `[SET-ISSUE-TYPES]`).
+
 ### `aapp.issueFixWait`
 Minutes · default `5` · read by `aapp issue fix`, the issue lock
 - How long `fix` waits, printing each wait, while another fix is open. `0`: fail at once (for dispatch runners).
 
 ### `aapp.fixMaxFiles`
-Files · default `3` · read by `aapp issue close`, `aapp issue fix <num> abort` · allowed in system and user files
+Files · default `3` · read by `aapp issue close`, `aapp issue abort <num>` · allowed in system and user files
 - The most files an issue fix may change. `0` disables the limit. A fix over it is aborted and promoted to a plan.
 
 ### `aapp.fixMaxLines`
-Lines · default `25` · read by `aapp issue close`, `aapp issue fix <num> abort` · allowed in system and user files
+Lines · default `25` · read by `aapp issue close`, `aapp issue abort <num>` · allowed in system and user files
 - The most lines (added plus deleted, `CHANGELOG.md` excluded) an issue fix may change. `0` disables the limit.
 
 ### `aapp.fixCollision`

@@ -108,7 +108,7 @@ One issue, the same in both documents.
 | `release` | string or `null` | the release it is planned for |
 
 ### `issue list`
-`aapp issue list json`: the envelope, then:
+`aapp issue list json`: the envelope, then (the other issue commands return the issue they touched with its `id`, and `fix` its `mini_plan` and `worktree`, under the same envelope):
 
 | Field | Type | Holds |
 | :--- | :--- | :--- |

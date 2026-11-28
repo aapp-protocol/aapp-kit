@@ -10,21 +10,39 @@ use AAPP::HookDispatcher ();
 use AAPP::Issue          ();
 use AAPP::JSON           ();
 use AAPP::Logger         ();
+use AAPP::Runner         ();
+use AAPP::Runner::Issue  ();
 use AAPP::State          ();
+use AAPP::Util           ();
 
-our $USAGE = 'aapp issue note <num> "<text>"';
+# 'note <num> "<text>"'.
+our %SPEC = (
+    verb    => 'issue note',
+    targets => [$AAPP::Runner::Issue::ISSUE],
+    texts   => 1,
+);
 
 # Usage     : AAPP::Runner::Issue::Note->run($num, $text)
 # Purpose   : 'aapp issue note': adds a dated, signed note to an active issue: sent to the tracker with the
 #             row; kept in the kit's store (outside Git, never in the ledger) when the tracker does not take it.
-# Returns   : RETURN_OK, or RETURN_FAIL after an [ ERROR ] line.
+# Returns   : The result: the issue, the note's author and date; a refusal on error.
 sub run
 {
-    my ( $class, $num, $text, @rest ) = @_;
-    if ( !defined $text || $text eq '' || @rest ) {
-        AAPP::Logger::print_msg( 'ERROR', "Usage: $USAGE" );
-        return RETURN_FAIL;
+    my ( $class, @args ) = @_;
+    my ( $rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
     }
+    my %data;
+    return AAPP::Runner::Issue::outcome( sub { return note( $parsed->{targets}[0], $parsed->{texts}[0], \%data ) }, 'No note was added.', sub { return \%data } );
+}
+
+# Usage     : my $answer = note($num, $text, \%data)
+# Purpose   : The note on an active issue, its refine step and the post-issue hook.
+# Returns   : The result; RETURN_FAIL after an [ ERROR ] line.
+sub note
+{
+    my ( $num, $text, $data ) = @_;
     my $n = AAPP::State::issue_id_body($num);
     if ( !defined $n ) {
         return RETURN_FAIL;
@@ -34,10 +52,11 @@ sub run
         return RETURN_FAIL;
     }
     AAPP::Issue::issue_refine_step( $n, $text );
-    AAPP::Logger::print_msg( 'NOTICE', "#$n: note added." );
+    my ( $author, $date ) = ( AAPP::Issue::issue_author(), AAPP::Issue::today() );
     AAPP::HookDispatcher::dispatch_hook( 'post-issue', '{"command": "issue", "event": "note", "issue_id": ' . AAPP::JSON::json_str("#$n")
-        . ', "author": ' . AAPP::JSON::json_str( AAPP::Issue::issue_author() ) . ', "date": ' . AAPP::JSON::json_str( AAPP::Issue::today() ) . '}' );
-    return RETURN_OK;
+        . ', "author": ' . AAPP::JSON::json_str($author) . ', "date": ' . AAPP::JSON::json_str($date) . '}' );
+    %{$data} = ( id => "#$n", author => $author, date => $date );
+    return AAPP::Runner::Issue::result( "#$n: note added.", $data );
 }
 
 1;

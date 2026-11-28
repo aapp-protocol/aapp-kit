@@ -21,7 +21,7 @@ Execute an urgent, out-of-band hotfix for a production defect while one or more 
 If not already logged, record the issue and prioritize it:
 ```bash
 # Log the issue into the flat ledger
-aapp issue log critical BUG "SQL injection vulnerability in search filter" file src/db/search.ts
+aapp issue log Critical CORE file src/db/search.ts "SQL injection vulnerability in search filter"
 
 # Queue as urgent plan blocker
 aapp issue queue 42 urgent

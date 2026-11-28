@@ -8,8 +8,7 @@ use 5.026;
 use File::Copy ();
 use File::Path ();
 
-use AAPP::Config ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL ISSUE_SYMPTOM_MAX ISSUE_SEVERITIES);
+use AAPP::Constants qw(RETURN_OK ISSUE_SYMPTOM_MAX);
 use AAPP::HookDispatcher ();
 use AAPP::Issue ();
 use AAPP::JSON ();
@@ -52,9 +51,9 @@ sub run
     }
     my ( $key, undef, $sev, $type ) = @{ $parsed->{targets} };
     if ($issue) {
-        my ( $f_rc, $why ) = issue_fields( $sev, $type );
+        my ( $f_rc, $why ) = AAPP::Issue::issue_fields( $sev, $type );
         if ( $f_rc != RETURN_OK ) {
-            return AAPP::Runner::refusal($why);
+            return AAPP::Runner::refusal("$why; see 'aapp help pickup'");
         }
     }
     my $paths;
@@ -76,29 +75,6 @@ sub run
         return to_issue( $item, $paths, $sev, $type );
     }
     return to_plan( $item, $paths, $parsed->{keywords}{plan} );
-}
-
-# Usage     : my ($rc, $why) = issue_fields($sev, $type)
-# Purpose   : A severity of ISSUE_SEVERITIES and a type of the project's aapp.issueTypes, each exactly as
-#             its list writes it.
-# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, $message) naming the list.
-sub issue_fields
-{
-    my ( $sev, $type ) = @_;
-    my ( $rc, $why ) = AAPP::Util::allow_list( $sev, [ISSUE_SEVERITIES] );
-    if ( $rc != RETURN_OK ) {
-        return ( RETURN_FAIL, "Severity $why; see 'aapp help pickup'" );
-    }
-    my $types;
-    ( $rc, $types ) = AAPP::Config::issue_types();
-    if ( $rc != RETURN_OK ) {
-        return ( RETURN_FAIL, $types );
-    }
-    ( $rc, $why ) = AAPP::Util::allow_list( $type, $types );
-    if ( $rc != RETURN_OK ) {
-        return ( RETURN_FAIL, "Type $why (aapp.issueTypes); see 'aapp help pickup'" );
-    }
-    return ( RETURN_OK, '' );
 }
 
 # Usage     : my $result = to_issue($item, $paths, $sev, $type)

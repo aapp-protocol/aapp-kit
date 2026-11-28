@@ -498,7 +498,7 @@ AAPP::Tests::register_action(
 sub mk_issue
 {
     my ( $self, $name ) = @_;
-    my $r = AAPP::T::Actions::E0::verb_ok( $self, 'issue', 'log', 'Low', 'CORE', "Defect in $name shows.", 'file', "src/$name.sh" );
+    my $r = AAPP::T::Actions::E0::verb_ok( $self, 'issue', 'log', 'Low', 'CORE', 'file', "src/$name.sh", "Defect in $name shows." );
     my ($n) = AAPP::Tests::output_text($r) =~ /#([0-9]+) logged/ or die AAPP::Tests::where() . ": no issue logged for $name\n";
     return $n;
 }
@@ -1009,7 +1009,7 @@ AAPP::Tests::register_action(
 
                 my $pe = ab_plan( $self, 'ab-blocked', { start => 1, commit => 1 } );
                 AAPP::Tests::write_text( 'src/ab-blocked.sh', "v=2\n" );
-                my $hot = AAPP::T::Actions::E0::verb_ok( $self, 'issue', 'hotfix', 'Parser crashes', 'file', 'src/ab-blocked.sh' );
+                my $hot = AAPP::T::Actions::E0::verb_ok( $self, 'issue', 'hotfix', 'file', 'src/ab-blocked.sh', 'Parser crashes' );
                 my ($hn) = AAPP::Tests::output_text($hot) =~ /#([0-9]+)/;
                 AAPP::T::Actions::E0::append( '.plans/issues_road_map.md', "- [ ] #$n7 -> see [the plan](current/$pe->{base})" );
                 $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'road-map link fixture' );

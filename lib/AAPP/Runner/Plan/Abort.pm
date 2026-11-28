@@ -78,7 +78,7 @@ sub abort_plan
     my $n = $query =~ s/\.md$//r;
     my $mini = AAPP::MiniPlan::of_name($n);
     if ( defined $mini && $mini->{kind} eq 'issue' && defined AAPP::Plan::silently( sub { return AAPP::State::issue_fix_id($n) } ) ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Abort Refusal] $n is an issue's mini plan; drop it with 'aapp issue fix $mini->{key} abort'." );
+        AAPP::Logger::print_msg( 'ERROR', "[Abort Refusal] $n is an issue's mini plan; drop it with 'aapp issue abort $mini->{key}'." );
         return RETURN_FAIL;
     }
     if ( defined $mini && $mini->{kind} ne 'issue' ) {

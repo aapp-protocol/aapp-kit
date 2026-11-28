@@ -80,7 +80,7 @@ description: Runs the company security scanner and logs its findings as issues.
 
 # Instructions
 1. Run `./scripts/corp-security-scan.sh` against the plan's Target Files.
-2. For each finding, log an issue: `aapp issue log High SEC "<symptom>" file <path>`.
+2. For each finding, log an issue: `aapp issue log High <type> file <path> "<symptom>"` (`<type>` one word of the project's `aapp.issueTypes`).
 3. If clean, note the scan in the plan's §6 and commit it with `aapp plan commit <id> "<what changed>"`.
 ```
 

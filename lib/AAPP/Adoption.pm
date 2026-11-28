@@ -581,6 +581,9 @@ our @RULES = (
     [ 'SET-ATTRIBUTION', '⚙️ Settings to Review', 'docs/reference/03-configuration-matrix.md',
       \&_trig_always, undef,
       "Record which agent wrote a commit: `git config aapp.aiAttribution <none|lax|strict|notes>`." ],
+    [ 'SET-ISSUE-TYPES', '⚙️ Settings to Review', 'docs/reference/03-configuration-matrix.md',
+      \&_trig_always, undef,
+      "The issue types, one word each for the area or what the issue is, the same on every clone: `git config aapp.issueTypes \"CORE CLI DOCS\"` (default: CORE)." ],
 );
 
 # Helper: insert or append task under markdown section

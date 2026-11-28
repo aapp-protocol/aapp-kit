@@ -11,37 +11,47 @@ use AAPP::Logger   ();
 use AAPP::MiniPlan ();
 use AAPP::Paths    ();
 use AAPP::Rebase ();
+use AAPP::Runner ();
+use AAPP::Runner::Issue ();
 use AAPP::State  ();
+use AAPP::Util   ();
 use AAPP::Git::History ();
 
-our $USAGE = 'aapp issue close <id> [sha <sha>] [summary "<text>"]';
+# 'close <id> [ sha <sha> ] [ summary "<text>" ]'.
+our %SPEC = (
+    verb     => 'issue close',
+    targets  => [$AAPP::Runner::Issue::ISSUE],
+    keywords => { sha => 'optional', summary => 'optional' },
+    texts    => 0,
+);
 
 # Usage     : AAPP::Runner::Issue::Close->run($id, [sha <sha>], [summary <text>])
 # Purpose   : 'aapp issue close': closing follows the code. An open fix lands on its branch as one
 #             commit (within its declared files and the fix limits); the row moves to the archive with
 #             that commit, the plans waiting on it resume, and the tracker is told. A row closed already
 #             only re-notifies the tracker.
-# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+# Returns   : The result: the issue and the commit recorded ('' for none); a refusal on error.
 sub run
 {
-    my ( $class, $raw, @args ) = @_;
-    if ( !defined $raw || $raw eq '' ) {
-        AAPP::Logger::print_msg( 'ERROR', "Usage: $USAGE" );
-        return RETURN_FAIL;
+    my ( $class, @args ) = @_;
+    my ( $rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
     }
-    my ( $sha, $summary ) = ( '', '' );
-    while (@args) {
-        my $token = shift(@args);
-        if ( $token ne 'sha' && $token ne 'summary' ) {
-            AAPP::Logger::print_msg( 'ERROR', "Unknown token '$token'. Usage: $USAGE" );
-            return RETURN_FAIL;
-        }
-        if ( !@args ) {
-            AAPP::Logger::print_msg( 'ERROR', "'$token' needs a value." );
-            return RETURN_FAIL;
-        }
-        ( $token eq 'sha' ? $sha : $summary ) = shift(@args);
-    }
+    my %data;
+    return AAPP::Runner::Issue::outcome(
+        sub { return close_issue( $parsed->{targets}[0], $parsed->{keywords}{sha} // '', $parsed->{keywords}{summary} // '', \%data ) },
+        'The issue was not closed.',
+        sub { return \%data }
+    );
+}
+
+# Usage     : my $answer = close_issue($id, $sha, $summary, \%data)
+# Purpose   : The landing of an open fix, the archive and the tracker's step.
+# Returns   : The result; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+sub close_issue
+{
+    my ( $raw, $sha, $summary, $data ) = @_;
     my $n = AAPP::State::issue_id_body($raw);
     if ( !defined $n || AAPP::Issue::enter_offline($n) != RETURN_OK ) {
         return RETURN_FAIL;
@@ -56,8 +66,9 @@ sub run
         if ( AAPP::Rebase::put_back( AAPP::Paths::resolve()->{root}, "hotfix-$n", "aapp issue close $n" ) != RETURN_OK ) {
             return RETURN_FAIL;
         }
-        AAPP::Logger::print_msg( 'INFO', "#$n is already archived; re-notifying the aapp-issue-tracker plugin only." );
-        return AAPP::Issue::issue_notify_close( $n, $sha, $summary, undef, undef );
+        %{$data} = ( id => "#$n", commit => $sha, archived => 'already' );
+        my $n_rc = AAPP::Issue::issue_notify_close( $n, $sha, $summary, undef, undef );
+        return $n_rc != RETURN_OK ? $n_rc : AAPP::Runner::Issue::result( "#$n is already archived; re-notified the aapp-issue-tracker plugin only.", $data );
     }
     my $mp = "$plans/" . AAPP::MiniPlan::mini( 'issue', $n )->{file_rel};
     $mp = undef if !-f $mp;
@@ -82,7 +93,7 @@ sub run
     if ( defined $mp ) {
         my @commits = AAPP::State::plan_commits($mp);
         if ( !@commits ) {
-            AAPP::Logger::print_msg( 'ERROR', "#${n}'s fix recorded no commit; commit it with 'aapp commit' (or drop it with 'aapp issue fix $n abort')." );
+            AAPP::Logger::print_msg( 'ERROR', "#${n}'s fix recorded no commit; commit it with 'aapp commit' (or drop it with 'aapp issue abort $n')." );
             return RETURN_FAIL;
         }
         ( undef, $entry ) = AAPP::State::plan_changelog_decl($mp);
@@ -123,10 +134,12 @@ sub run
     if ( $a_rc != RETURN_OK ) {
         return RETURN_ERROR;
     }
-    AAPP::Logger::print_msg( 'NOTICE', "#$n archived to done/000-issues-archive.md (" . ( $sha ne '' ? "commit `$sha`" : 'no commit' ) . ').' );
+    my $message = "#$n archived to done/000-issues-archive.md (" . ( $sha ne '' ? "commit `$sha`" : 'no commit' ) . ').';
     AAPP::Issue::report_unblocked( @{$touched} );
     AAPP::Issue::notice_listing_plans(@fixed) if @fixed;
-    return AAPP::Issue::issue_notify_close( $n, $sha, $said // '', undef, $issue );
+    %{$data} = ( id => "#$n", commit => $sha, archived => 'now', files => \@fixed );
+    my $n_rc = AAPP::Issue::issue_notify_close( $n, $sha, $said // '', undef, $issue );
+    return $n_rc != RETURN_OK ? $n_rc : AAPP::Runner::Issue::result( $message, $data );
 }
 
 # Usage     : my $rc = _within_limits($n, $mini_plan)
@@ -143,13 +156,13 @@ sub _within_limits
     my %known = map { $_ => 1 } AAPP::State::plan_target_paths($mp), AAPP::Issue::location_paths( AAPP::State::ledger_row($n) );
     my ($undeclared) = grep { !$known{$_} } @changed;
     if ( defined $undeclared ) {
-        AAPP::Logger::print_msg( 'ERROR', "#$n changed undeclared file '$undeclared'; #$n stays open. Declare it first: 'aapp issue fix $n file $undeclared \"<why>\"'." );
+        AAPP::Logger::print_msg( 'ERROR', "#$n changed undeclared file '$undeclared'; #$n stays open. Declare it first: 'aapp issue fix $n file $undeclared reason \"<text>\"'." );
         return RETURN_FAIL;
     }
     if ( AAPP::Issue::fix_over_limits($mp) ) {
         my ( $files, $lines, $max_files, $max_lines ) = AAPP::Issue::fix_size($mp);
         my $advice = "#$n changed $files files (limit: $max_files) and $lines lines (limit: $max_lines); #$n stays open. "
-            . "Abort it and promote to a plan: 'aapp issue fix $n abort', then 'aapp draft <slug> issue $n'.";
+            . "Abort it and promote to a plan: 'aapp issue abort $n', then 'aapp draft <slug> issue $n'.";
         require AAPP::Governance;
         my $mode = AAPP::Governance::governance_mode();
         if ( $mode ne 'autonomous' ) {

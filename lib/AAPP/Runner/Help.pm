@@ -151,7 +151,7 @@ sub print_catalog
     }
     print "Examples:\n";
     print "  aapp status                     # Quick context recovery and next recommended step\n";
-    print "  aapp issue log sev2 bug \"...\"   # Record an issue with sanitized symptom\n";
+    print "  aapp issue log High CORE \"...\"  # Record an issue: severity, type, then the symptom\n";
     print "  aapp plan draft my-feature      # Scaffold a new blueprint in .plans/current/\n";
     print "  aapp plan freeze P-12           # Lock design and verify open questions\n";
     print "  aapp plan start P-12            # Activate execution branch and worktree\n";

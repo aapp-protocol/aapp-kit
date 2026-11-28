@@ -139,7 +139,7 @@ sub test_abort_refuses_mini_plan
     my ($self) = @_;
     my $c = case( $self, 'A120', 'mini' );
     $self->true_or_die( $c->{exit} != 0, 'refused' );
-    $self->true_or_die( has( $c->{all}, 'aapp issue fix 21 abort' ), 'pointing to the fix abort', $c->{all} );
+    $self->true_or_die( has( $c->{all}, 'aapp issue abort 21' ), 'pointing to the issue abort', $c->{all} );
     $self->true_or_die( $c->{kept}, 'the mini plan kept' );
     return 1;
 }

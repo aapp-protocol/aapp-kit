@@ -8,74 +8,68 @@ use 5.026;
 use File::Spec ();
 use File::Temp ();
 use IO::Handle ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR ISSUE_LIST_DEFAULT_CAP);
+use AAPP::Constants qw(RETURN_OK RETURN_FAIL ISSUE_LIST_DEFAULT_CAP);
 use AAPP::Issue  ();
 use AAPP::JSON   ();
-use AAPP::Logger ();
 use AAPP::Output ();
 use AAPP::Runner ();
+use AAPP::Runner::Issue ();
 use AAPP::State  ();
+use AAPP::Util   ();
 
-our $USAGE   = 'aapp issue list [<n> | all] [confirm] [json] | list note <num>';
-our $COMMAND = 'issue list';
+# 'list [ <n> | all ] [ confirm ]' and 'list note <num>'.
+our %SPEC = (
+    verb    => 'issue list',
+    targets => [ { name => 'n', count => 'optional', check => sub { return $_[0] =~ /^(?:[0-9]+|all)\z/ ? 1 : 0; } } ],
+    tokens  => ['confirm'],
+    texts   => 0,
+);
+our %SPEC_NOTE = (
+    verb    => 'issue list',
+    targets => [ { name => 'note', count => 'one', check => sub { return $_[0] eq 'note' ? 1 : 0; } }, $AAPP::Runner::Issue::ISSUE ],
+    texts   => 0,
+);
 
-# Usage     : AAPP::Runner::Issue::List->run([<n> | all], [confirm], [note <num>])
+# Usage     : AAPP::Runner::Issue::List->run([<n> | all], [confirm]) / ->run('note', $num)
 # Purpose   : 'aapp issue list': brings the issues up from a tracker that lists them, then shows every
 #             active issue (the ledger's order, then those staged offline; this branch's first once any
 #             names one), at most <n> (default 20; `all`). `note <num>` shows one with its description and
-#             notes. With the global `json`, one document on stdout; every refusal is its error document.
-# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after the refusal.
+#             notes. As text the list is printed; under json the renderer prints the document.
+# Returns   : The result: shown, total and issues (the listing), or the issue (note); a refusal on error.
 sub run
 {
     my ( $class, @args ) = @_;
-    # With json anywhere among the tokens, every refusal is the error document.
-    my $json = $AAPP::Runner::global_json || grep { $_ eq 'json' } @args;
-    my ( $cap, $confirm, $note ) = ( ISSUE_LIST_DEFAULT_CAP, 0, undef );
-    while (@args) {
-        my $token = shift(@args);
-        if ( $token eq 'all' ) {
-            $cap = 0;
-        } elsif ( $token eq 'confirm' ) {
-            $confirm = 1;
-        } elsif ( $token eq 'json' ) {
-            $json = 1;
-        } elsif ( $token eq 'note' ) {
-            if ( !@args ) {
-                return _refuse( $json, "'note' needs an issue. Usage: $USAGE" );
-            }
-            $note = AAPP::State::issue_id_body( shift(@args) );
-            if ( !defined $note ) {
-                return RETURN_FAIL;
-            }
-        } elsif ( $token =~ /^[0-9]+$/ ) {
-            $cap = $token;
-        } else {
-            return _refuse( $json, "Usage: $USAGE" );
-        }
+    my $is_note = @args && $args[0] eq 'note';
+    my ( $rc, $parsed ) = AAPP::Util::args_read( $is_note ? \%SPEC_NOTE : \%SPEC, @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
     }
     my $plans = AAPP::State::plans_root();
     if ( !defined $plans || !-d $plans ) {
-        return _refuse( $json, ".plans directory not found. Run 'aapp init'." );
+        return AAPP::Runner::refusal(".plans directory not found. Run 'aapp init'.");
     }
-    if ( defined $note ) {
-        return _show_note($note);
+    if ($is_note) {
+        return _show_note( AAPP::State::issue_id_body( $parsed->{targets}[1] ) );
     }
-    if ($json) {
+    my $given = $parsed->{targets}[0];
+    my $cap   = !defined $given ? ISSUE_LIST_DEFAULT_CAP : $given eq 'all' ? 0 : $given;
+    my $confirm = $parsed->{tokens}{confirm} ? 1 : 0;
+    if ($AAPP::Runner::global_json) {
         return _json( $cap, $confirm );
     }
     my ( $w_rc, $width ) = AAPP::Output::out_width();
     if ( $w_rc != RETURN_OK ) {
-        return RETURN_FAIL;
+        return { rc => RETURN_FAIL, message => '', data => {}, notices => [] };
     }
     if ( AAPP::Issue::issue_sync( 1, $confirm ) != RETURN_OK ) {
-        return RETURN_FAIL;
+        return { rc => RETURN_FAIL, message => '', data => {}, notices => [] };
     }
-    my @recs = _records(1);
+    my @recs  = _records(1);
+    my $total = @recs;
     if ( !@recs ) {
         print STDOUT "  (No open issues in ISSUES.md)\n";
-        return RETURN_OK;
+        return _listed( [], 0 );
     }
-    my $total = @recs;
     if ( $cap && $total > $cap ) {
         splice( @recs, $cap );
     }
@@ -83,7 +77,22 @@ sub run
     if ( $cap && $total > $cap ) {
         print STDOUT '  … ' . ( $total - $cap ) . " more (aapp issue list all)\n";
     }
-    return RETURN_OK;
+    return _listed( \@recs, $total );
+}
+
+# Usage     : my $result = _listed(\@recs, $total [, @notices])
+# Purpose   : The listing as a result: issues (the records as docs/reference/08-output-json.md has them),
+#             shown and total, in that order.
+# Returns   : The result.
+sub _listed
+{
+    my ( $recs, $total, @notices ) = @_;
+    my ( undef, $issues ) = AAPP::JSON::decode( AAPP::Output::issue_render_json($recs) );
+    my %data;
+    AAPP::JSON::set_key( \%data, issues => $issues // [] );
+    AAPP::JSON::set_key( \%data, shown  => scalar( @{$recs} ) );
+    AAPP::JSON::set_key( \%data, total  => $total );
+    return { rc => RETURN_OK, message => '', data => \%data, notices => \@notices };
 }
 
 # Usage     : my @recs = _records($fill)
@@ -96,28 +105,27 @@ sub _records
     return AAPP::State::records_by_branch( \@recs, AAPP::Issue::issue_view_branch(), AAPP::Issue::issue_dev_branch(), $fill );
 }
 
-# Usage     : my $rc = _show_note($n)
+# Usage     : my $result = _show_note($n)
 # Purpose   : One issue's row, what the tracker calls it, and its description and notes as `fix` hands them over.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line when it is not active.
+# Returns   : The result: the issue's id; a refusal when it is not active.
 sub _show_note
 {
     my ($n) = @_;
     my $row = AAPP::State::ledger_row($n);
     if ( !defined $row ) {
-        AAPP::Logger::print_msg( 'ERROR', "#$n is not an active issue in ISSUES.md." );
-        return RETURN_FAIL;
+        return AAPP::Runner::refusal("#$n is not an active issue in ISSUES.md.");
     }
     my ( $name, $url, $release ) = AAPP::Issue::issue_meta($n);
     my $named = join( ' ', grep { $_ ne '' } $name, $url, $release ne '' ? "($release)" : '' );
     print STDOUT $row . ( $named ne '' ? "  · $named" : '' ) . "\n";
     AAPP::Issue::show_text( $n, '', $url );
-    return RETURN_OK;
+    return { rc => RETURN_OK, message => '', data => { id => "#$n" }, notices => [] };
 }
 
-# Usage     : my $rc = _json($cap, $confirm)
-# Purpose   : The JSON document: the envelope (what the sync said as notices), the issues, shown and
-#             total. The sync never waits for an answer; its refusal is the error document.
-# Returns   : RETURN_OK, or RETURN_FAIL after the error document.
+# Usage     : my $result = _json($cap, $confirm)
+# Purpose   : The listing for the JSON document: what the sync said as notices, the issues, shown and
+#             total. The sync never waits for an answer; its refusal is the error document's message.
+# Returns   : The result, or a refusal.
 sub _json
 {
     my ( $cap, $confirm ) = @_;
@@ -129,24 +137,14 @@ sub _json
         $rc = _capture( \$said, sub { AAPP::Issue::issue_sync( 1, $confirm ) } );
     }
     if ( $rc != RETURN_OK ) {
-        return _refuse( 1, $said );
+        return AAPP::Runner::refusal($said);
     }
     my @recs  = _records(0);
     my $total = @recs;
     if ( $cap && $total > $cap ) {
         splice( @recs, $cap );
     }
-    my ( $e_rc, @envelope ) = AAPP::JSON::envelope_pairs( $COMMAND, AAPP::JSON::notices_json( AAPP::JSON::remarks( 'issues', $said ) ) );
-    if ( $e_rc != RETURN_OK ) {
-        return _refuse( 1, 'The JSON envelope could not be built.' );
-    }
-    print STDOUT AAPP::JSON::pretty( AAPP::JSON::json_obj(
-        @envelope,
-        issues => AAPP::Output::issue_render_json( \@recs ),
-        shown  => scalar(@recs),
-        total  => $total,
-    ) ), "\n";
-    return RETURN_OK;
+    return _listed( \@recs, $total, AAPP::JSON::remarks( 'issues', $said ) );
 }
 
 # Usage     : my @r = _capture(\$text, sub { ... })
@@ -177,21 +175,6 @@ sub _capture
     ${$text} = do { local $/; <$fh> } // '';
     close($fh);
     return wantarray ? @r : $r[0];
-}
-
-# Usage     : my $rc = _refuse($json, $message)
-# Purpose   : A refusal: the [ ERROR ] line, or with json the error document on stdout and the message on stderr.
-# Returns   : RETURN_FAIL.
-sub _refuse
-{
-    my ( $json, $message ) = @_;
-    if ($json) {
-        print STDERR "$message\n";
-        print STDOUT AAPP::JSON::error_document( $COMMAND, $message ), "\n";
-        return RETURN_FAIL;
-    }
-    AAPP::Logger::print_msg( 'ERROR', $message );
-    return RETURN_FAIL;
 }
 
 1;

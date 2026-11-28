@@ -94,7 +94,7 @@ chmod +x .agents/skills/aapp-issue-tracker/run
 ### 3. Test the Provider
 Log an issue using the standard AAPP CLI:
 ```bash
-aapp issue log normal BUG "Navbar collapses unexpectedly on mobile" note "Tested on Safari iOS 17"
+aapp issue log Medium CORE note "Tested on Safari iOS 17" "Navbar collapses unexpectedly on mobile"
 ```
 AAPP dispatches `issue.log` to `.agents/skills/aapp-issue-tracker/run`, which creates the issue on GitHub and records `#<num>` in `.plans/ISSUES.md`.
 

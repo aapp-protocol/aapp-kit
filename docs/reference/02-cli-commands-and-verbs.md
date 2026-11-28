@@ -250,27 +250,25 @@ Settings: [Attribution & Notes](03-configuration-matrix.md#attribution--notes). 
 
 ### `aapp issue`
 ```text
-aapp issue log <sev> <type> "<symptom>" [file <path>]… [branch <name>] [note "<text>"]
-aapp issue hotfix "<text>" [file <path>]… [branch <name>] [note "<text>"] [plan]
-aapp issue fix next-blocker
-aapp issue fix <num> [file <path> ["<why>"]]… [group <group>] [force]
-aapp issue fix <num> abort
-aapp issue queue <num> [urgent | low | remove]
-aapp issue close <id> [sha <sha>] [summary "<text>"]
-aapp issue abort <num> [reason "<text>"] [keep-branch] [force] [force-cleanup] [confirm]
-aapp issue list [<n> | all] [confirm] [json]
+aapp issue log <sev> <type> [ file <path> [ file <path> ]... ] [ branch <name> ] [ note "<text>" ] "<symptom>"
+aapp issue hotfix [ plan ] [ file <path> [ file <path> ]... ] [ branch <name> ] [ note "<text>" ] "<symptom>"
+aapp issue fix ( <num> | next-blocker ) [ file <path> [ file <path> ]... ] [ group <gid> ] [ force ] [ reason "<text>" ]
+aapp issue queue <num> [ urgent | low | remove ]
+aapp issue close <id> [ sha <sha> ] [ summary "<text>" ]
+aapp issue abort <num> [ keep-branch ] [ force ] [ force-cleanup ] [ confirm ] [ reason "<text>" ]
+aapp issue list [ <n> | all ] [ confirm ]
 aapp issue list note <num>
 aapp issue commit "<msg>"
 aapp issue branch <num> <name>
 aapp issue note <num> "<text>"
 ```
-- `log`: logs an issue: takes its id, writes the row (`<sev>`: Critical, High, Medium or Low; `<type>`: an uppercase token) and commits. `file` fills its Location; `branch` names where its fix must land; `note` is its description, kept outside Git.
-- `hotfix`: from a plan's worktree, logs a bug that blocks the plan, queues it as a plan blocker and blocks the plan, in one commit; `plan` drafts a plan for it instead of queueing.
-- `fix <num>` / `fix next-blocker`: from the main checkout, opens a temporary mini plan for one queued issue in `.workspace/fix-<num>`, one fix at a time. `file <path> "<why>"` declares a file beyond the issue's Location; `group <group>` makes the fix land on a group's feature branch; `force` overrides a `refuse` collision setting. `fix <num> abort` drops the mini plan.
+- `log`: logs an issue: takes its id, writes the row and commits. `<sev>` is one of the kit's `Critical`, `High`, `Medium` or `Low`, in these letters; `<type>` is one word of the project's `aapp.issueTypes` (default `CORE`), in the list's letters: the area, the where, or what the issue is, a short hint and never a description. `file` fills its Location; `branch` names where its fix must land; `note` is its description, kept outside Git; the symptom comes last.
+- `hotfix`: from a plan's worktree, logs a bug that blocks the plan, queues it as a plan blocker and blocks the plan, in one commit; `plan` drafts a plan for it instead of queueing; the symptom comes last.
+- `fix <num>` / `fix next-blocker`: from the main checkout, opens a temporary mini plan for one queued issue in `.workspace/fix-<num>`, one fix at a time. `file <path>` declares a file beyond the issue's Location, with one `reason "<text>"` for the files declared; `group <gid>` makes the fix land on a group's feature branch; `force` overrides a `refuse` collision setting.
 - `queue <num>`: clears an issue for work, at Normal, `urgent` or `low` level; `remove` takes it off. **A person's decision: agents never run it.**
 - `close <id>`: closes a fixed issue: its fix lands as one commit and the row moves to the archive. `sha` and `summary` set what the archive records.
-- `abort <num>`: withdraws an issue that is wrong or unwanted, with its plan or open mini plan; only when a person asks. The other tokens pass to `aapp plan abort`.
-- `list`: the open issues (20 by default; `<n>` or `all`); `json` as a document; `list note <num>`: one issue with its description and notes.
+- `abort <num>`: by the issue's state. With an open fix, the fix ends (its mini plan, worktree and branch) and the issue stays queued; only `force` is taken, for a fix with recorded commits. Without one, the issue is withdrawn as wrong or unwanted, with its plan; only when a person asks. The tokens pass to `aapp plan abort`.
+- `list`: the open issues (20 by default; `<n>` or `all`); with the trailing `json`, one document; `list note <num>`: one issue with its description and notes.
 - `commit "<msg>"`: commits hand edits to existing rows of `ISSUES.md` and `issues_road_map.md` (new rows come only from `aapp issue log`).
 - `branch <num> <name>`: names the branch an issue's fix must land on.
 - `note <num> "<text>"`: adds a dated, signed note kept outside Git.
@@ -297,9 +295,9 @@ aapp pickup commit "<msg>"
 
 ### `aapp offline`
 ```text
-aapp offline [status | mount | unmount [force] | on | off | sync]
+aapp offline ( mount | unmount [ force ] | on | off | status | sync )
 ```
-- `status` (default): what is staged in `.offline` while the team's provider is unreachable.
+- `status`: what is staged in `.offline` while the team's provider is unreachable. A bare `aapp offline` prints its help.
 - `mount` / `unmount [force]`: creates or removes the `.offline` worktree (`force` when something is still staged).
 - `on` / `off`: offline-only: the provider is not asked at all, until `off`.
 - `sync`: publishes what is staged, giving each item its real id, once the provider answers.

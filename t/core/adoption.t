@@ -146,6 +146,14 @@ sub test_review_tasks_only_user_ticks
     return 1;
 }
 
+sub test_issue_types_item
+{
+    my ($self) = @_;
+    my $text = checklist();
+    $self->match_or_die( $text, qr/## ⚙️ Settings to Review\n(?:[^#][^\n]*\n|\n)*?- \[ \] `\[SET-ISSUE-TYPES\]`[^\n]*aapp\.issueTypes/, '[SET-ISSUE-TYPES] under Settings to Review, naming aapp.issueTypes' );
+    return 1;
+}
+
 sub test_rerun_is_quiet
 {
     my ($self) = @_;

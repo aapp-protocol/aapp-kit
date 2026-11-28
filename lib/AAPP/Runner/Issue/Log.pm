@@ -11,38 +11,52 @@ use AAPP::HookDispatcher ();
 use AAPP::Issue          ();
 use AAPP::JSON           ();
 use AAPP::Logger         ();
+use AAPP::Runner         ();
+use AAPP::Runner::Issue  ();
 use AAPP::State          ();
+use AAPP::Util           ();
 
-our $USAGE = 'aapp issue log <sev> <type> "<symptom>" [file <path>]… [branch <name>] [note "<text>"]';
+# 'log <sev> <type> [ file <path> [ file <path> ]... ] [ branch <name> ] [ note "<text>" ] "<symptom>"'.
+our %SPEC = (
+    verb     => 'issue log',
+    targets  => [ { name => 'sev', count => 'one' }, { name => 'type', count => 'one' } ],
+    keywords => { file => 'optional-plus', branch => 'optional', note => 'optional' },
+    texts    => 1,
+);
 
-# The severities an issue takes.
-our @SEVERITIES = qw(Critical High Medium Low);
-
-# Usage     : AAPP::Runner::Issue::Log->run($sev, $type, $symptom, [file <path>]…, [branch <name>], [note <text>])
+# Usage     : AAPP::Runner::Issue::Log->run($sev, $type, [file <path>]..., [branch <name>], [note <text>], $symptom)
 # Purpose   : 'aapp issue log': the handler and the one writer of new rows: takes the id, writes the
 #             row and commits under the issue lock; then the post-issue hook and the tracker's `do` list.
-# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+# Returns   : The result: the issue logged (id, sev, type, symptom, location, branch, offline); a refusal
+#             on error.
 sub run
 {
     my ( $class, @args ) = @_;
-    if ( @args < 3 ) {
-        AAPP::Logger::print_msg( 'ERROR', "Usage: $USAGE" );
-        return RETURN_FAIL;
-    }
-    my ( $sev, $type, $symptom ) = splice( @args, 0, 3 );
-    my ( $rc, $opt ) = _options(@args);
+    my ( $rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
     if ( $rc != RETURN_OK ) {
-        return $rc;
+        return AAPP::Runner::refusal($parsed);
     }
-    if ( !grep { $_ eq $sev } @SEVERITIES ) {
-        AAPP::Logger::print_msg( 'ERROR', "Severity '$sev' is not one of " . join( ', ', @SEVERITIES ) . ". Usage: $USAGE" );
-        return RETURN_FAIL;
+    my ( $sev, $type ) = @{ $parsed->{targets} };
+    my ( $f_rc, $why ) = AAPP::Issue::issue_fields( $sev, $type );
+    if ( $f_rc != RETURN_OK ) {
+        return AAPP::Runner::refusal("$why; see 'aapp help issue'");
     }
-    if ( $type !~ /^[A-Z0-9_-]+$/ ) {
-        AAPP::Logger::print_msg( 'ERROR', "Type '$type' is not an uppercase token (CORE, CLI, DOCS, …). Usage: $USAGE" );
-        return RETURN_FAIL;
-    }
-    $symptom = AAPP::Issue::issue_symptom($symptom);
+    my %opt = (
+        files  => $parsed->{keywords}{file} // [],
+        branch => $parsed->{keywords}{branch} // '',
+        note   => $parsed->{keywords}{note} // '',
+    );
+    my %data;
+    return AAPP::Runner::Issue::outcome( sub { return log_issue( $sev, $type, $parsed->{texts}[0], \%opt, \%data ) }, 'The issue was not logged.', sub { return \%data } );
+}
+
+# Usage     : my $rc = log_issue($sev, $type, $symptom, \%opt, \%data)
+# Purpose   : The symptom and branch checks, the row and its commit; %data gets the issue's fields.
+# Returns   : The result; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+sub log_issue
+{
+    my ( $sev, $type, $text, $opt, $data ) = @_;
+    my $symptom = AAPP::Issue::issue_symptom($text);
     if ( !defined $symptom ) {
         return RETURN_FAIL;
     }
@@ -65,10 +79,10 @@ sub run
         AAPP::Issue::issue_unlock();
         return $l_rc;
     }
+    %{$data} = ( id => "#$n", sev => $sev, type => $type, symptom => $symptom, files => $opt->{files}, branch => $opt->{branch}, offline => $offline ? 1 : 0 );
     if ($offline) {
         AAPP::Issue::issue_unlock();
-        AAPP::Logger::print_msg( 'NOTICE', "#$n logged (offline): $symptom" );
-        return RETURN_OK;
+        return AAPP::Runner::Issue::result( "#$n logged (offline): $symptom", $data );
     }
     my @paths = AAPP::State::ledger_commit_paths(qw(issues roadmap));
     if ( @paths && AAPP::CommitEngine::plans_commit( "issue(log): #$n", @paths ) != RETURN_OK ) {
@@ -76,7 +90,6 @@ sub run
         return RETURN_ERROR;
     }
     AAPP::Issue::issue_unlock();
-    AAPP::Logger::print_msg( 'NOTICE', "#$n logged: $symptom" );
     AAPP::HookDispatcher::dispatch_hook( 'post-issue', '{"command": "issue", "event": "log", "issue_id": ' . AAPP::JSON::json_str("#$n")
         . ', "sev": ' . AAPP::JSON::json_str($sev) . ', "type": ' . AAPP::JSON::json_str($type)
         . ', "symptom": ' . AAPP::JSON::json_str($symptom) . ', "branch": ' . AAPP::JSON::json_str( $opt->{branch} )
@@ -84,37 +97,7 @@ sub run
     if ($AAPP::Issue::PROVIDER_SEEN) {
         AAPP::Issue::provider_run_do();
     }
-    return RETURN_OK;
-}
-
-# Usage     : my ($rc, $opt) = _options(@tokens)
-# Purpose   : Reads the optional tokens: file <path> (repeatable), branch <name>, note "<text>".
-# Returns   : (RETURN_OK, {files, branch, note}); (RETURN_FAIL) after an [ ERROR ] line.
-sub _options
-{
-    my (@args) = @_;
-    my %opt = ( files => [], branch => '', note => '' );
-    while (@args) {
-        my $token = shift(@args);
-        my $value = shift(@args);
-        if ( $token eq 'file' ) {
-            if ( !defined $value ) {
-                AAPP::Logger::print_msg( 'ERROR', "'file' needs a path." );
-                return (RETURN_FAIL);
-            }
-            push @{ $opt{files} }, $value;
-        } elsif ( $token eq 'branch' || $token eq 'note' ) {
-            if ( !defined $value || $value eq '' ) {
-                AAPP::Logger::print_msg( 'ERROR', $token eq 'branch' ? "'branch' needs a branch name." : "'note' needs a text." );
-                return (RETURN_FAIL);
-            }
-            $opt{$token} = $value;
-        } else {
-            AAPP::Logger::print_msg( 'ERROR', "Unknown token '$token'. Usage: $USAGE" );
-            return (RETURN_FAIL);
-        }
-    }
-    return ( RETURN_OK, \%opt );
+    return AAPP::Runner::Issue::result( "#$n logged: $symptom", $data );
 }
 
 1;

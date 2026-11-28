@@ -17,10 +17,10 @@ Every issue step goes to the provider with the **whole issue**. The provider dec
 | `issue.log` | `aapp issue log`, `aapp issue hotfix`; before the row is written | The issue **without `id`**, with `description` when a note was given | `id`: the issue's id, the tracker's own key or number (`PROJ-101`, `101`). `ok` without `id` is refused. `declined`: the kit numbers the issue from its counter | The command refuses; nothing is logged and nothing is numbered here |
 | `issue.refine` | `aapp issue commit` for each row it changed; `aapp issue branch <num> <name>`; a note added (`note <num> "<text>"`); a status change by `aapp draft … issue` (Planned) and `aapp plan abort` (back to Incubated); after the local write | The issue; `notes`: the notes just added | `handled` | A warning; the change stays made here |
 | `issue.fix` | `aapp issue fix`, once the fix is open | The issue | `description`, and the issue's notes in the list file, when the provider keeps them; `url` | A warning; the fix stays open |
-| `issue.fix-abort` | `aapp issue fix <num> abort`; the issue stays open | The issue | `status`, `message` | A warning |
+| `issue.fix-abort` | `aapp issue abort <num>` of an issue with an open fix: the fix ends, the issue stays open | The issue | `status`, `message` | A warning |
 | `issue.queue` | `aapp issue queue <num>`: a person queues the issue for work (P-89) | The issue | `status`, `message` | Where the tracker keeps the record: refused, nothing changes. Otherwise a warning |
 | `issue.unqueue` | `aapp issue queue <num> remove`: the issue leaves the work queue (P-89) | The issue | `status`, `message` | Where the tracker keeps the record: refused, nothing changes. Otherwise a warning |
-| `issue.abort` | `aapp issue abort`; the issue is withdrawn | The issue; `reason` | `status`, `message` | A warning; the issue stays withdrawn here |
+| `issue.abort` | `aapp issue abort <num>` of an issue with no open fix; the issue is withdrawn | The issue; `reason` | `status`, `message` | A warning; the issue stays withdrawn here |
 | `issue.close` | `aapp issue close`, and `aapp done` for a plan's issue; once, after the local close | The issue; `commit`, `summary`, `plan` | `status` (shown), `message` | A warning; the issue stays closed locally |
 | `issue.list` | `aapp issue list`, and `aapp status` at most once per `aapp.issueSyncWindow` minutes | `open`, `limit`, `since`, `ids` | `handled`: `list` when it keeps the record; the open issues in the list file, one object per line | A warning; the ledgers are left exactly as they were |
 | `issue.next-blocker` | `aapp issue fix next-blocker` | `{}` | `id`: the queued blocker to claim. `declined`: the kit picks from its own queue | The command refuses; nothing is claimed |
@@ -50,7 +50,7 @@ The plugin gives direction and enforces nothing: a `failed` answer's `message` s
 | Field | Type | Values |
 | :--- | :--- | :--- |
 | `id` | text | The issue's id, `#<number>` or `#<KEY>-<number>`. Absent on `issue.log` |
-| `sev`, `type`, `date`, `location`, `symptom`, `link`, `status` | text | The issue's row, cell by cell, as `ISSUES.md` holds it |
+| `sev`, `type`, `date`, `location`, `symptom`, `link`, `status` | text | The issue's row, cell by cell, as `ISSUES.md` holds it; `type` one word of the project's `aapp.issueTypes`, in its letters (a tracker's own type is kept as it comes and only warned about) |
 | `branch` | text | The branch the fix must land on. Absent means the development branch. In an answer to `issue.branch`: the branch the fix lands on |
 | `description` | text | The text given with `note` when the issue was logged. In an answer to `issue.fix`: the description the provider keeps |
 | `notes` | list of text | The notes just added, each `<date> <author>: <text>` |
@@ -116,8 +116,8 @@ A filter that breaks never lets unfiltered text through. Without the plugin inst
 
 | Command | Arguments | Does |
 | :--- | :--- | :--- |
-| `issue close` | `<id> [sha <sha>] [summary "<text>"]` | Closes an active issue. A closure made on the tracker may arrive this way or as a `closed` line of the listing; either way the issue is closed here at once, also when the commit is not here yet: the tracker is the record. A plan waiting on the issue follows the code: it resumes once that commit is in its parent branch, and at once when no commit is named |
-| `issue abort` | `<id> [reason "<text>"]` | Withdraws an active issue, as `aapp issue abort` does |
+| `issue close` | `<id> [ sha <sha> ] [ summary "<text>" ]` | Closes an active issue. A closure made on the tracker may arrive this way or as a `closed` line of the listing; either way the issue is closed here at once, also when the commit is not here yet: the tracker is the record. A plan waiting on the issue follows the code: it resumes once that commit is in its parent branch, and at once when no commit is named |
+| `issue abort` | `<id> [ reason "<text>" ]` | As `aapp issue abort` does, by the issue's state: ends an open fix (a line with `reason` is then refused), or withdraws an issue with none |
 
 Any other line of a `do` list is refused and reported; the lines after it still run. A tracker's new issues arrive through the list, never as an `issue log` line.
 

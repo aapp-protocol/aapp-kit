@@ -16,27 +16,48 @@ use AAPP::Logger         ();
 use AAPP::MiniPlan       ();
 use AAPP::Paths          ();
 use AAPP::Rebase         ();
+use AAPP::Runner         ();
+use AAPP::Runner::Issue  ();
 use AAPP::State          ();
+use AAPP::Util           ();
 
-our $USAGE = 'aapp issue hotfix "<text>" [file <path>]… [branch <name>] [note "<text>"] [plan]';
+# 'hotfix [ plan ] [ file <path> [ file <path> ]... ] [ branch <name> ] [ note "<text>" ] "<symptom>"'.
+our %SPEC = (
+    verb     => 'issue hotfix',
+    keywords => { file => 'optional-plus', branch => 'optional', note => 'optional' },
+    tokens   => ['plan'],
+    texts    => 1,
+);
 
-# Usage     : AAPP::Runner::Issue::Hotfix->run($text, [file <path>]…, [branch <name>], [note <text>], [plan])
+# Usage     : AAPP::Runner::Issue::Hotfix->run([plan], [file <path>]..., [branch <name>], [note <text>], $text)
 # Purpose   : 'aapp issue hotfix': from a plan's checkout, logs the bug blocking it, queues it under Plan
 #             Blockers (or drafts a plan from it with `plan`), records it in the plan's Emergency
 #             Hotfixes and blocks the plan, in one commit; past aapp.maxEmergencyHotfixes the block is
 #             permanent. In a single checkout the plan's uncommitted work in the files is set aside.
-# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+# Returns   : The result: the issue logged and the plan it blocks; a refusal on error.
 sub run
 {
-    my ( $class, $text, @args ) = @_;
-    if ( !defined $text || $text eq '' ) {
-        AAPP::Logger::print_msg( 'ERROR', "Usage: $USAGE" );
-        return RETURN_FAIL;
-    }
-    my ( $rc, $opt ) = _options(@args);
+    my ( $class, @args ) = @_;
+    my ( $rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
     if ( $rc != RETURN_OK ) {
-        return $rc;
+        return AAPP::Runner::refusal($parsed);
     }
+    my %opt = (
+        files  => $parsed->{keywords}{file} // [],
+        branch => $parsed->{keywords}{branch} // '',
+        note   => $parsed->{keywords}{note} // '',
+        plan   => $parsed->{tokens}{plan} ? 1 : 0,
+    );
+    my %data;
+    return AAPP::Runner::Issue::outcome( sub { return hotfix( $parsed->{texts}[0], \%opt, \%data ) }, 'No hotfix was logged.', sub { return \%data } );
+}
+
+# Usage     : my $answer = hotfix($text, \%opt, \%data)
+# Purpose   : The checks, the row, the block and their one commit; %data gets the issue and the plan.
+# Returns   : The result; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+sub hotfix
+{
+    my ( $text, $opt, $data ) = @_;
     if ( $opt->{branch} ne '' && !defined AAPP::State::branch_ref( $opt->{branch} ) ) {
         AAPP::Logger::print_msg( 'ERROR', "Branch '$opt->{branch}' does not exist, here or on a remote." );
         return RETURN_FAIL;
@@ -121,47 +142,19 @@ sub run
     if ($AAPP::Issue::PROVIDER_SEEN) {
         AAPP::Issue::provider_run_do();
     }
-    AAPP::Logger::print_msg( 'NOTICE', "#$n logged; $pid is blocked on it. Stop here: the fix runs in the main checkout ('aapp issue fix next-blocker')." );
+    %{$data} = ( id => "#$n", symptom => $text, files => \@files, branch => $target, blocked_plan => $pid, offline => $offline ? 1 : 0, plan => undef );
     AAPP::HookDispatcher::dispatch_hook( 'post-issue', '{"command": "issue", "event": "hotfix", "issue_id": ' . AAPP::JSON::json_str("#$n")
         . ', "blocked_plan": ' . AAPP::JSON::json_str($pid) . ', "files": [' . join( ', ', map { AAPP::JSON::json_str($_) } @files ) . ']}' );
+    my $message = "#$n logged; $pid is blocked on it. Stop here: the fix runs in the main checkout ('aapp issue fix next-blocker').";
     if ( $opt->{plan} ) {
-        return _draft( $text, $n );
-    }
-    return RETURN_OK;
-}
-
-# Usage     : my ($rc, $opt) = _options(@tokens)
-# Purpose   : Reads the optional tokens: file <path> (repeatable), branch <name>, note "<text>", plan.
-# Returns   : (RETURN_OK, {files, branch, note, plan}); (RETURN_FAIL) after an [ ERROR ] line.
-sub _options
-{
-    my (@args) = @_;
-    my %opt = ( files => [], branch => '', note => '', plan => 0 );
-    while (@args) {
-        my $token = shift(@args);
-        if ( $token eq 'plan' ) {
-            $opt{plan} = 1;
-            next;
+        my $draft = _draft( $text, $n );
+        if ( $draft->{rc} != RETURN_OK ) {
+            return $draft;
         }
-        my $value = shift(@args);
-        if ( $token eq 'file' ) {
-            if ( !defined $value ) {
-                AAPP::Logger::print_msg( 'ERROR', "'file' needs a path." );
-                return (RETURN_FAIL);
-            }
-            push @{ $opt{files} }, $value;
-        } elsif ( $token eq 'branch' || $token eq 'note' ) {
-            if ( !defined $value || $value eq '' ) {
-                AAPP::Logger::print_msg( 'ERROR', $token eq 'branch' ? "'branch' needs a branch name." : "'note' needs a text." );
-                return (RETURN_FAIL);
-            }
-            $opt{$token} = $value;
-        } else {
-            AAPP::Logger::print_msg( 'ERROR', "Unknown token '$token'. Usage: $USAGE" );
-            return (RETURN_FAIL);
-        }
+        $data->{plan} = $draft->{data};
+        return AAPP::Runner::Issue::result( "$message $draft->{message}", $data, map { $_->[2] } @{ $draft->{notices} } );
     }
-    return ( RETURN_OK, \%opt );
+    return AAPP::Runner::Issue::result( $message, $data );
 }
 
 # Usage     : my $rc = _set_aside($pid, $n, @files)
@@ -196,22 +189,21 @@ sub _check_limit
         return RETURN_OK;
     }
     AAPP::Issue::mark_hotfix_limit( $pf, \@ids );
-    AAPP::Logger::print_msg( 'ERROR', "$pid has had " . scalar(@ids) . " emergency hotfixes (limit $max): it stays BLOCKED until you re-scope it." );
+    AAPP::Logger::print_msg( 'WARN', "$pid has had " . scalar(@ids) . " emergency hotfixes (limit $max): it stays BLOCKED until you re-scope it." );
     return RETURN_OK;
 }
 
-# Usage     : my $rc = _draft($text, $n)
-# Purpose   : `plan`: drafts a plan from the issue, as 'aapp draft <slug> issue <n>' does, in-process.
-# Returns   : RETURN_OK, or RETURN_FAIL when the draft fails.
+# Usage     : my $result = _draft($text, $n)
+# Purpose   : `plan`: drafts a plan from the issue, as 'aapp plan draft <slug> issue <n>' does, in-process.
+# Returns   : The draft's result.
 sub _draft
 {
     my ( $text, $n ) = @_;
     my $slug = lc($text) =~ s/[ _]/-/gr =~ s/[^a-z0-9-]//gr =~ s/-+/-/gr =~ s/^-//r =~ s/-$//r;
     $slug = substr( $slug, 0, 40 );
     $slug = "issue-$n" if $slug eq '';
-    require AAPP::Runner;
     require AAPP::Runner::Plan::Draft;
-    return AAPP::Runner::render( 'plan draft', AAPP::Runner::Plan::Draft->run( $slug, 'issue', $n ) ) == RETURN_OK ? RETURN_OK : RETURN_FAIL;
+    return AAPP::Runner::Plan::Draft->run( $slug, 'issue', $n );
 }
 
 1;

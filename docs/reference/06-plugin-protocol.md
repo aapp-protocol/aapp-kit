@@ -89,6 +89,8 @@ issue close 12 summary "closed on the tracker"
 issue abort 14 reason "won't fix: superseded"
 ```
 
+`issue abort` resolves by the issue's state, as on the command line: it ends an open fix (a line with `reason` is then refused), or withdraws an issue with none.
+
 The kit runs them after the plugin has exited and the step is over and has released its lock:
 
 - in order, through the same code the command line runs, each command taking the lock it needs;

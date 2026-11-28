@@ -1,11 +1,11 @@
-# offline [mount | unmount [force] | on | off | status | sync]
+# offline ( mount | unmount [ force ] | on | off | status | sync )
 
 ## Ingress
-- positional forms:
+- positional forms (P-210: each word read against its spec; a bare `offline` prints this help):
     - `mount`: creates or mounts the `.offline` worktree on orphan branch `offline`
-    - `unmount [force]`: removes the worktree; `force` when something is still staged
+    - `unmount [ force ]`: removes the worktree; `force` when something is still staged
     - `on` / `off`: sets or clears `aapp.offlineOnly` (the provider is not asked at all)
-    - `status` (default when no subcommand is given): what is staged
+    - `status`: what is staged; with the trailing `json` its result: `word`, `mounted`, `mode`, `staged`
     - `sync`: publishes what is staged, once the provider answers
 - reads config: `aapp.offlineEnabled` (default on; `false` = a failing provider refuses and nothing is staged), `aapp.offlineOnly` (default off; `true` = the provider is skipped, with no wait), `aapp.offlineIdOffset` (default 1000), `aapp.pluginTimeout` (seconds a provider may take, default 10; a timeout is a failure)
 - reads: `.offline/` (`ISSUES.md`, `done/000-issues-archive.md`, `issues_road_map.md`, `outbox`, `closed.rows`, `current/`), the ledgers and plans in `.plans/`, the kit's store of descriptions and notes
@@ -16,7 +16,7 @@
 - `sync`: the `.plans/` worktree exists
 
 ## Failure modes
-- an unknown subcommand -> exit 1, usage on stderr
+- an unknown word, or an argument the word does not take -> exit 1, stderr names it and `see 'aapp help offline'` (P-210)
 - `mount` when `.offline` exists and is not the worktree -> exit 1; nothing changed
 - `unmount` while anything is staged (an issue, an issue closed or withdrawn offline, a draft plan, a step in the outbox) -> exit 1, each item listed, naming `aapp offline sync` and `unmount force`; the worktree stays
 - `sync` while `aapp.offlineOnly` is on -> exit 1, naming `aapp offline off`

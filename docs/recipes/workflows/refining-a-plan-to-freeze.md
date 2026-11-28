@@ -44,7 +44,7 @@ List every place the change touches, with file and line. Unify on one implementa
 ### 4. Log Bad Code Found Along the Way as Issues
 Refining reads a lot of code, and finds defects that are not the plan's job. Log each one, and have it fixed before the plan starts:
 ```bash
-aapp issue log High BUG "<symptom>" file <path>
+aapp issue log High CORE file <path> "<symptom>"
 aapp issue queue <num>
 ```
 The plan stays on its own job, and each fix lands small and separately.

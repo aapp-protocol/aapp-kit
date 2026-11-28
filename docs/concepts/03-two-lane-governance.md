@@ -69,8 +69,8 @@ AAPP enforces a strict conceptual separation between **fixing what exists** and 
   - `High`: Major functionality failure or unexpected crash.
   - `Medium`: Isolated feature failure, CLI ergonomics, portability issue.
   - `Low`: Formatting, cosmetic, or documentation drift.
-- **`Type` (Extensible Domain Taxonomy)**: Uppercase token conforming to `^[A-Z0-9_-]+$`.
-  - **Recommended Core Vocabulary**:
+- **`Type` (Project Taxonomy)**: one word of the project's list, `aapp.issueTypes` (default `CORE`), stored in the list's own letters: the area, the where, or what the issue is, as one short hint, never a description. A team keeps the list the same on every clone.
+  - **A vocabulary to start from**:
     - `CORE`: Core execution engine, runtime algorithms, language internals.
     - `CLI`: Command-line interface, argument parsing, terminal output, prompts.
     - `UI`: User interface, web views, components, layout, styling, UX.
@@ -159,9 +159,9 @@ If an agent discovers an unexpected bug while executing a frozen plan:
 
 1. **Plan work vs hotfix is decided by scope, not by file**: a bug the plan's change causes, or code it must rewrite anyway, is plan work. A bug unrelated to the change is a hotfix even in one of the plan's own files; otherwise the plan would stall for good.
 2. **Evaluate Triage Path** for a bug outside them:
-   - **Path A: Non-Blocking Bug**: Continue the assigned plan. Do not touch the bug. Log it with one command, `aapp issue log <sev> <type> "<symptom>" file <path>…`.
-   - **Path B: Blocking**: `aapp issue hotfix "<text>" file <path>…`, one command, then stop.
-   - **Path C: Blocking & Substantial**: `aapp issue hotfix "<text>" file <path>… plan` drafts an empty plan linked to the issue instead of queueing a small fix. Stop, present open questions to the human and wait: the design is theirs.
+   - **Path A: Non-Blocking Bug**: Continue the assigned plan. Do not touch the bug. Log it with one command, `aapp issue log <sev> <type> file <path> "<symptom>"`.
+   - **Path B: Blocking**: `aapp issue hotfix file <path> "<symptom>"`, one command, then stop.
+   - **Path C: Blocking & Substantial**: `aapp issue hotfix plan file <path> "<symptom>"` drafts an empty plan linked to the issue instead of queueing a small fix. Stop, present open questions to the human and wait: the design is theirs.
 
 **Settings on this page:** [Issues & Fixes](../reference/03-configuration-matrix.md#issues--fixes)
 

@@ -48,6 +48,7 @@ sub sandbox
     $self->git_or_die( 'cfg',        AAPP::Git::Config::config_set( 'aapp.issueFixWait',   '0' ) );
     $self->git_or_die( 'cfg',        AAPP::Git::Config::config_set( 'aapp.planWorktrees',  $opt{plan_wt} // 'off' ) );
     $self->git_or_die( 'cfg',        AAPP::Git::Config::config_set( 'aapp.issueId',        '13' ) );
+    $self->git_or_die( 'cfg',        AAPP::Git::Config::config_set( 'aapp.issueTypes',     $opt{types} // 'CORE CLI DOCS BUG' ) );
 
     my $rows = $opt{rows} // join( "\n",
         _row( 10, '`Low`',    '`CLI`',  '2026-09-01', '`a.sh`', 'Pipe `a\|b` breaks.' ),
@@ -135,7 +136,7 @@ sub test_allocate_claims_and_advances
 {
     my ($self) = @_;
     sandbox($self);
-    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'The counter numbers this one', 'file', 'a.sh' );
+    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'The counter numbers this one' );
     $self->eq_or_die( $r->{exit}, 0, 'log succeeds: ' . $r->{err} );
     $self->true_or_die( has_row(13), 'row #13 written' );
     $self->eq_or_die( cfg_get('aapp.issueId'), '14', 'counter advanced to 14' );
@@ -147,7 +148,7 @@ sub test_non_integer_counter_fails_closed
     my ($self) = @_;
     sandbox($self);
     $self->git_or_die( 'cfg', AAPP::Git::Config::config_set( 'aapp.issueId', 'abc' ) );
-    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Bad counter', 'file', 'a.sh' );
+    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'Bad counter' );
     $self->true_or_die( $r->{exit} != 0, 'non-integer counter refused' );
     $self->match_or_die( $r->{out} . $r->{err}, qr/git config --unset aapp\.issueId/, 'names unset command' );
     $self->eq_or_die( cfg_get('aapp.issueId'), 'abc', 'counter untouched' );
@@ -159,7 +160,7 @@ sub test_provider_allocate_ratchets_counter
     my ($self) = @_;
     sandbox($self);
     write_plugin( 'aapp-issue-tracker', qq{#!/bin/sh\necho '{"status":"ok","id":"#40"}'\n} );
-    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Tracker id', 'file', 'a.sh' );
+    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'Tracker id' );
     $self->eq_or_die( $r->{exit}, 0, 'provider log succeeds: ' . $r->{err} );
     $self->true_or_die( has_row(40), 'row #40 written' );
     $self->eq_or_die( cfg_get('aapp.issueId'), '41', 'counter ratcheted to 41' );
@@ -171,7 +172,7 @@ sub test_failing_provider_refuses_allocation
     my ($self) = @_;
     sandbox($self);
     write_plugin( 'aapp-issue-tracker', qq{#!/bin/sh\nexit 3\n} );
-    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Should fail', 'file', 'a.sh' );
+    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'Should fail' );
     $self->true_or_die( $r->{exit} != 0, 'failing provider refuses' );
     $self->true_or_die( !has_row(13),    'no row written' );
     return 1;
@@ -251,7 +252,7 @@ sub test_log_does_not_append_to_road_map
     my ($self) = @_;
     sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n" );
     my $before = AAPP::Tests::read_text('.plans/issues_road_map.md');
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Unqueued defect', 'file', 'a.sh' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'Unqueued defect' );
     $self->eq_or_die( AAPP::Tests::read_text('.plans/issues_road_map.md'), $before, 'road map unchanged by log' );
     return 1;
 }
@@ -439,8 +440,8 @@ else
   echo '{"status":"ok"}'
 fi
 EOF
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Offline queued',   'file', 'a.sh' );
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Offline unqueued', 'file', 'b.sh' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'Offline queued' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'b.sh', 'Offline unqueued' );
     my ($tmp) = ( AAPP::Tests::read_text('.offline/ISSUES.md') =~ /^\| #(\d+) \|.*Offline queued/m );
     $self->verb_call( 'issue', 'queue', $tmp );
     unlink "$ctl/fail";
@@ -465,7 +466,7 @@ sub test_close_relocates_prunes_and_commits
 
     # Kind 3 wired repo flow: log -> queue -> fix -> real .githooks commit -> close
     sandbox( $self, wired => 1, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n" );
-    my $log = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'E2E issue lane bug', 'file', 'a.sh' );
+    my $log = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'E2E issue lane bug' );
     $self->eq_or_die( $log->{exit}, 0, 'log succeeds' );
     $self->verb_call( 'issue', 'queue', '13' );
     my $fix = $self->verb_call( 'issue', 'fix', '13' );
@@ -702,7 +703,7 @@ sub test_new_project_first_issue_is_1
     AAPP::Tests::write_text( 'a.sh', "1\n" );
     $self->git_or_die( 'st', AAPP::Git::Index::stage( ['a.sh'] ) );
     $self->git_or_die( 'cm', AAPP::Git::Index::commit( 'init', { hooks => 0 } ) );
-    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'First ever', 'file', 'a.sh' );
+    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CORE', 'file', 'a.sh', 'First ever' );
     $self->eq_or_die( $r->{exit}, 0, 'first log succeeds: ' . $r->{err} );
     $self->true_or_die( has_row(1), 'first issue is #1' );
     return 1;
@@ -713,7 +714,7 @@ sub test_clone_first_allocate_continues_ledgers
     my ($self) = @_;
     sandbox($self);
     $self->git_or_die( 'cfg', AAPP::Git::Config::config_unset('aapp.issueId') );
-    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'After clone', 'file', 'a.sh' );
+    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'After clone' );
     $self->eq_or_die( $r->{exit}, 0, 'continues from ledgers: ' . $r->{err} );
     $self->true_or_die( has_row(13), 'numbered #13 after #12' );
     return 1;
@@ -725,7 +726,7 @@ sub test_no_ledgers_without_provider_refuses
     sandbox($self);
     unlink '.plans/ISSUES.md', '.plans/done/000-issues-archive.md';
     $self->git_or_die( 'cfg', AAPP::Git::Config::config_unset('aapp.issueId') );
-    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'No ledgers', 'file', 'a.sh' );
+    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'No ledgers' );
     $self->true_or_die( $r->{exit} != 0, 'refuses when no ledgers and no provider' );
     return 1;
 }
@@ -738,7 +739,7 @@ sub test_no_ledgers_with_provider_allocates
     unlink '.plans/done/000-issues-archive.md';
     $self->git_or_die( 'cfg', AAPP::Git::Config::config_unset('aapp.issueId') );
     write_plugin( 'aapp-issue-tracker', qq{#!/bin/sh\necho '{"status":"ok","id":"#88"}'\n} );
-    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'With provider', 'file', 'a.sh' );
+    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'With provider' );
     $self->eq_or_die( $r->{exit}, 0, 'provider allocates without ledgers: ' . $r->{err} );
     $self->true_or_die( has_row(88), 'row #88 written' );
     return 1;
@@ -752,13 +753,13 @@ sub test_hotfix_refusals
 {
     my ($self) = @_;
     sandbox($self);
-    my $no_plan = $self->verb_call( 'issue', 'hotfix', 'No active plan', 'file', 'b.sh' );
+    my $no_plan = $self->verb_call( 'issue', 'hotfix', 'file', 'b.sh', 'No active plan' );
     $self->true_or_die( $no_plan->{exit} != 0, 'no bound plan refused' );
     $self->eq_or_die( cfg_get('aapp.issueId'), '13', 'no ID spent' );
 
     my $fx = $self->verb_call( 'issue', 'fix', '10' );
     $self->eq_or_die( $fx->{exit}, 0, 'fix #10 opens: ' . $fx->{err} );
-    my $mini = $self->in_dir( '.workspace/fix-10', sub { return $self->verb_call( 'issue', 'hotfix', 'From mini plan', 'file', 'b.sh' ); } );
+    my $mini = $self->in_dir( '.workspace/fix-10', sub { return $self->verb_call( 'issue', 'hotfix', 'file', 'b.sh', 'From mini plan' ); } );
     $self->true_or_die( $mini->{exit} != 0, 'hotfix from bound mini plan refused' );
     $self->eq_or_die( cfg_get('aapp.issueId'), '13', 'no ID spent when mini plan bound' );
     return 1;
@@ -770,12 +771,29 @@ sub test_hotfix_logs_queues_records_and_blocks
     sandbox($self);
     my $pf = seed_plan( $self, 'P1-demo.md', 'P-1' );
     bind_plan( $self, 'P-1' );
-    my $r = $self->verb_call( 'issue', 'hotfix', 'Urgent blocker', 'file', 'b.sh' );
+    my $r = $self->verb_call( 'issue', 'hotfix', 'file', 'b.sh', 'Urgent blocker' );
     $self->eq_or_die( $r->{exit}, 0, 'hotfix succeeds: ' . $r->{err} );
     $self->true_or_die( has_row(13), 'row #13 logged' );
     $self->match_or_die( AAPP::Tests::read_text('.plans/issues_road_map.md'), qr/## 🧱 Plan Blockers\n- \[ \] #13/, 'queued at top of Plan Blockers' );
     $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Status' ), $BLOCKED, 'plan marked BLOCKED' );
     $self->true_or_die( defined AAPP::Tests::plan_value( $pf, 'Emergency Hotfixes' ), 'Emergency Hotfixes recorded' );
+    return 1;
+}
+
+sub test_hotfix_text_last
+{
+    my ($self) = @_;
+    sandbox($self);
+    my $pf = seed_plan( $self, 'P1-demo.md', 'P-1' );
+    bind_plan( $self, 'P-1' );
+    my $before = AAPP::Tests::read_text('.plans/ISSUES.md');
+    my $late   = $self->verb_call( 'issue', 'hotfix', 'Text first', 'file', 'b.sh' );
+    $self->true_or_die( $late->{exit} != 0, 'the text before a keyword is refused' );
+    $self->eq_or_die( AAPP::Tests::read_text('.plans/ISSUES.md'), $before, 'nothing written' );
+    my $r = $self->verb_call( 'issue', 'hotfix', 'note', 'The detail', 'plan', 'file', 'b.sh', 'Blocker text last' );
+    $self->eq_or_die( $r->{exit}, 0, '`plan`, files and note before the text: ' . $r->{err} );
+    $self->match_or_die( AAPP::Tests::read_text('.plans/ISSUES.md'), qr/\| #13 \|[^\n]*`b\.sh` \| Blocker text last \|/, 'the row holds the file and the text' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Status' ), $BLOCKED, 'the plan is blocked' );
     return 1;
 }
 
@@ -785,7 +803,7 @@ sub test_fix_next_blocker_opens_mini_plan
     sandbox($self);
     seed_plan( $self, 'P1-demo.md', 'P-1' );
     bind_plan( $self, 'P-1' );
-    $self->verb_call( 'issue', 'hotfix', 'Blocker bug', 'file', 'b.sh' );
+    $self->verb_call( 'issue', 'hotfix', 'file', 'b.sh', 'Blocker bug' );
     my $r = $self->verb_call( 'issue', 'fix', 'next-blocker' );
     $self->eq_or_die( $r->{exit}, 0, 'fix next-blocker succeeds: ' . $r->{err} );
     $self->true_or_die( -f '.plans/current/fix-13.md', 'mini plan fix-13.md opened' );
@@ -810,7 +828,7 @@ sub test_close_archives_and_unblocks
     sandbox($self);
     my $pf = seed_plan( $self, 'P1-demo.md', 'P-1' );
     bind_plan( $self, 'P-1' );
-    $self->verb_call( 'issue', 'hotfix', 'Blocker', 'file', 'b.sh' );
+    $self->verb_call( 'issue', 'hotfix', 'file', 'b.sh', 'Blocker' );
     $self->verb_call( 'issue', 'fix', 'next-blocker' );
     my $wt = '.workspace/fix-13';
     AAPP::Tests::write_text( "$wt/b.sh", "b=2\n" );
@@ -831,7 +849,7 @@ sub test_hotfix_over_limit_blocks_permanently
     my $pf = seed_plan( $self, 'P1-demo.md', 'P-1' );
     bind_plan( $self, 'P-1' );
     for my $n ( 1 .. 3 ) {
-        my $r = $self->verb_call( 'issue', 'hotfix', "Hotfix $n", 'file', 'b.sh' );
+        my $r = $self->verb_call( 'issue', 'hotfix', 'file', 'b.sh', "Hotfix $n" );
         $self->eq_or_die( $r->{exit}, 0, "hotfix $n ok" );
     }
     my ( undef, undef, $perm ) = AAPP::Doc::Plan::blocked_on_parse( AAPP::Tests::plan_value( $pf, 'Blocked On' ) // '' );
@@ -845,9 +863,9 @@ sub test_fix_abort_keeps_hotfix_queued
     sandbox($self);
     seed_plan( $self, 'P1-demo.md', 'P-1' );
     bind_plan( $self, 'P-1' );
-    $self->verb_call( 'issue', 'hotfix', 'Keep queued', 'file', 'b.sh' );
+    $self->verb_call( 'issue', 'hotfix', 'file', 'b.sh', 'Keep queued' );
     $self->verb_call( 'issue', 'fix', 'next-blocker' );
-    my $r = $self->verb_call( 'issue', 'fix', '13', 'abort' );
+    my $r = $self->verb_call( 'issue', 'abort', '13' );
     $self->eq_or_die( $r->{exit}, 0, 'fix abort succeeds: ' . $r->{err} );
     $self->true_or_die( !-f '.plans/current/fix-13.md', 'mini plan dropped' );
     $self->match_or_die( AAPP::Tests::read_text('.plans/issues_road_map.md'), qr/#13/, 'hotfix stays queued' );
@@ -860,7 +878,7 @@ sub test_permanent_block_survives_close
     sandbox($self);
     my $pf = seed_plan( $self, 'P1-demo.md', 'P-1' );
     bind_plan( $self, 'P-1' );
-    for my $n ( 1 .. 3 ) { $self->verb_call( 'issue', 'hotfix', "HF $n", 'file', 'b.sh' ); }
+    for my $n ( 1 .. 3 ) { $self->verb_call( 'issue', 'hotfix', 'file', 'b.sh', "HF $n" ); }
     my ( undef, $sha ) = AAPP::Git::Refs::short('HEAD');
     $self->verb_call( 'issue', 'close', '13', 'sha', $sha, 'summary', 'Fixed one.' );
     $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Status' ), $BLOCKED,'permanent block stays BLOCKED' );
@@ -889,8 +907,8 @@ sub test_concurrent_hotfixes_get_distinct_ids
     $self->git_or_die( 'wt', AAPP::Git::Worktree::worktree_add( '.workspace/P2', 'plan/P2', { base => 'HEAD' } ) );
     bind_plan( $self, 'P-1' );
     bind_plan( $self, 'P-2', '.workspace/P2' );
-    $self->verb_call( 'issue', 'hotfix', 'First concurrent', 'file', 'b.sh' );
-    $self->in_dir( '.workspace/P2', sub { return $self->verb_call( 'issue', 'hotfix', 'Second concurrent', 'file', 'c.sh' ); } );
+    $self->verb_call( 'issue', 'hotfix', 'file', 'b.sh', 'First concurrent' );
+    $self->in_dir( '.workspace/P2', sub { return $self->verb_call( 'issue', 'hotfix', 'file', 'c.sh', 'Second concurrent' ); } );
     $self->true_or_die( has_row(13) && has_row(14), 'distinct IDs #13 and #14' );
     return 1;
 }
@@ -901,7 +919,7 @@ sub test_hotfix_plan_token_promotes
     sandbox($self);
     seed_plan( $self, 'P1-demo.md', 'P-1' );
     bind_plan( $self, 'P-1' );
-    my $r = $self->verb_call( 'issue', 'hotfix', 'Promote me', 'file', 'b.sh', 'plan' );
+    my $r = $self->verb_call( 'issue', 'hotfix', 'file', 'b.sh', 'plan', 'Promote me' );
     $self->eq_or_die( $r->{exit}, 0, 'hotfix plan promotes: ' . $r->{err} );
     $self->match_or_die( AAPP::Tests::read_text('.plans/ISSUES.md'), qr/#13.*Planned/s, 'row marked Planned' );
     $self->true_or_die( AAPP::Tests::read_text('.plans/issues_road_map.md') !~ /#13\b/, 'not queued' );
@@ -926,7 +944,7 @@ sub test_done_of_promoted_plan_unblocks
     sandbox($self);
     my $pf1 = seed_plan( $self, 'P1-demo.md', 'P-1' );
     bind_plan( $self, 'P-1' );
-    $self->verb_call( 'issue', 'hotfix', 'Promoted blocker', 'file', 'b.sh', 'plan' );
+    $self->verb_call( 'issue', 'hotfix', 'file', 'b.sh', 'plan', 'Promoted blocker' );
     my ($pf2) = glob('.plans/current/P2-*.md');
     my ( undef, $sha ) = AAPP::Git::Refs::short('HEAD');
     AAPP::Tests::plan_set( $pf2, Status => '⚡ In Development', Commits => "`$sha`" );
@@ -944,7 +962,7 @@ sub test_fix_adds_files_to_open_mini_plan
     my ($self) = @_;
     sandbox($self);
     $self->verb_call( 'issue', 'fix', '10' );
-    my $r = $self->verb_call( 'issue', 'fix', '10', 'file', 'd.sh', 'Need d.sh too' );
+    my $r = $self->verb_call( 'issue', 'fix', '10', 'file', 'd.sh', 'reason', 'Need d.sh too' );
     $self->eq_or_die( $r->{exit}, 0, 'add file to open mini plan succeeds: ' . $r->{err} );
     $self->true_or_die( mini_targets( '.plans/current/fix-10.md', 'd.sh' ), 'd.sh added to mini plan' );
     return 1;
@@ -958,7 +976,7 @@ sub test_hotfix_own_file_stashes_only_its_files
     bind_plan( $self, 'P-1' );
     AAPP::Tests::write_text( 'a.sh', "a=dirty\n" );
     AAPP::Tests::write_text( 'd.sh', "d=dirty\n" );
-    my $r = $self->verb_call( 'issue', 'hotfix', 'Own file hotfix', 'file', 'a.sh' );
+    my $r = $self->verb_call( 'issue', 'hotfix', 'file', 'a.sh', 'Own file hotfix' );
     $self->eq_or_die( $r->{exit}, 0, 'hotfix own file succeeds: ' . $r->{err} );
     my ( undef, $exists ) = AAPP::Git::Refs::ref_exists('refs/aapp/stash/hotfix-13');
     $self->true_or_die( $exists, 'stash ref refs/aapp/stash/hotfix-13 created' );
@@ -972,7 +990,7 @@ sub test_mini_plan_edits_file_listed_by_blocked_plan
     sandbox($self);
     seed_plan( $self, 'P1-demo.md', 'P-1' );
     bind_plan( $self, 'P-1' );
-    $self->verb_call( 'issue', 'hotfix', 'Own file', 'file', 'a.sh' );
+    $self->verb_call( 'issue', 'hotfix', 'file', 'a.sh', 'Own file' );
     $self->verb_call( 'issue', 'fix', 'next-blocker' );
     my $wt = '.workspace/fix-13';
     my $g  = $self->in_dir(
@@ -997,7 +1015,7 @@ sub test_close_reapplies_stash_on_top_of_fix
     seed_plan( $self, 'P1-demo.md', 'P-1' );
     bind_plan( $self, 'P-1' );
     AAPP::Tests::write_text( 'a.sh', "line1\nline2\nline3\nline4\nline5\n# wip\n" );
-    $self->verb_call( 'issue', 'hotfix', 'Stash roundtrip', 'file', 'a.sh' );
+    $self->verb_call( 'issue', 'hotfix', 'file', 'a.sh', 'Stash roundtrip' );
     $self->verb_call( 'issue', 'fix', 'next-blocker' );
     my $wt = '.workspace/fix-13';
     AAPP::Tests::write_text( "$wt/a.sh", "line1-fixed\nline2\nline3\nline4\nline5\n" );
@@ -1490,7 +1508,7 @@ sub test_fix_abort_keeps_issue
     my ($self) = @_;
     sandbox($self);
     $self->verb_call( 'issue', 'fix', '10' );
-    my $r = $self->verb_call( 'issue', 'fix', '10', 'abort' );
+    my $r = $self->verb_call( 'issue', 'abort', '10' );
     $self->eq_or_die( $r->{exit}, 0, 'fix abort succeeds' );
     $self->true_or_die( has_row(10) && !-f '.plans/current/fix-10.md', 'issue kept, mini plan gone' );
     return 1;
@@ -1501,9 +1519,59 @@ sub test_abort_drops_mini_plan
     my ($self) = @_;
     sandbox($self);
     $self->verb_call( 'issue', 'fix', '10' );
-    my $r = $self->verb_call( 'issue', 'abort', '10', 'reason', 'Drop all.' );
-    $self->eq_or_die( $r->{exit}, 0, 'abort drops mini plan' );
-    $self->true_or_die( !-f '.plans/current/fix-10.md', 'mini plan removed' );
+    my $r = $self->verb_call( 'issue', 'abort', '10' );
+    $self->eq_or_die( $r->{exit}, 0, 'the first abort drops the mini plan: ' . $r->{err} );
+    $self->true_or_die( !-f '.plans/current/fix-10.md' && has_row(10), 'mini plan removed, the issue kept' );
+    my $again = $self->verb_call( 'issue', 'abort', '10', 'reason', 'Drop all.' );
+    $self->eq_or_die( $again->{exit}, 0, 'a second abort withdraws it: ' . $again->{err} );
+    $self->true_or_die( !has_row(10), 'the issue is withdrawn' );
+    return 1;
+}
+
+sub test_abort_ends_open_fix
+{
+    my ($self) = @_;
+    sandbox($self);
+    $self->verb_call( 'issue', 'fix', '10' );
+    my $r = $self->verb_call( 'issue', 'abort', '10' );
+    $self->eq_or_die( $r->{exit}, 0, 'abort ends the open fix: ' . $r->{err} );
+    $self->true_or_die( !-f '.plans/current/fix-10.md' && !-d '.workspace/fix-10', 'mini plan and worktree gone' );
+    $self->true_or_die( has_row(10) && AAPP::Tests::read_text('.plans/issues_road_map.md') =~ /#10 /, 'the issue stays queued' );
+    $self->match_or_die( $r->{out} . $r->{err}, qr/second 'aapp issue abort 10'/, 'the message names the second abort' );
+    return 1;
+}
+
+sub test_abort_withdraws_without_fix
+{
+    my ($self) = @_;
+    sandbox($self);
+    my $r = $self->verb_call( 'issue', 'abort', '10', 'reason', 'Not a bug' );
+    $self->eq_or_die( $r->{exit}, 0, 'abort withdraws an issue with no open fix: ' . $r->{err} );
+    $self->true_or_die( !has_row(10), 'the row left ISSUES.md' );
+    $self->match_or_die( AAPP::Tests::read_text('.plans/done/000-issues-archive.md'), qr/#10 .*Aborted: Not a bug/, 'archived with its reason' );
+    return 1;
+}
+
+sub test_abort_open_fix_takes_force_only
+{
+    my ($self) = @_;
+    sandbox($self);
+    $self->verb_call( 'issue', 'fix', '10' );
+    my $wt = '.workspace/fix-10';
+    AAPP::Tests::write_text( "$wt/a.sh", "a=fixed\n" );
+    $self->git_or_die( 'st', AAPP::Git::Index::stage( ['a.sh'], { dir => $wt } ) );
+    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'fix: a (#10)', 'changelog', 'A.' ); } );
+    foreach my $words ( [ 'reason', 'Drop it' ], ['keep-branch'], ['force-cleanup'], ['confirm'] ) {
+        my $r = $self->verb_call( 'issue', 'abort', '10', @{$words} );
+        $self->true_or_die( $r->{exit} != 0, "'$words->[0]' is refused while a fix is open" );
+        $self->match_or_die( $r->{err}, qr/open fix: end it first/, 'naming the fix to end first' );
+        $self->true_or_die( -f '.plans/current/fix-10.md' && has_row(10), 'nothing changed' );
+    }
+    my $plain = $self->verb_call( 'issue', 'abort', '10' );
+    $self->true_or_die( $plain->{exit} != 0 && -f '.plans/current/fix-10.md', 'a fix with recorded commits needs force' );
+    my $forced = $self->verb_call( 'issue', 'abort', '10', 'force' );
+    $self->eq_or_die( $forced->{exit}, 0, 'force drops it: ' . $forced->{err} );
+    $self->true_or_die( !-f '.plans/current/fix-10.md' && has_row(10), 'the fix went, the issue stays' );
     return 1;
 }
 
@@ -1691,7 +1759,7 @@ sub test_branch_token_adds_column
     $self->ok_cmd( 'git', 'branch', 'feat-x', 'HEAD' );
     seed_plan( $self, 'P1-demo.md', 'P-1' );
     bind_plan( $self, 'P-1' );
-    my $r = $self->verb_call( 'issue', 'hotfix', 'On feat-x', 'file', 'b.sh', 'branch', 'feat-x' );
+    my $r = $self->verb_call( 'issue', 'hotfix', 'file', 'b.sh', 'branch', 'feat-x', 'On feat-x' );
     $self->eq_or_die( $r->{exit}, 0, 'hotfix branch adds column: ' . $r->{err} );
     $self->match_or_die( AAPP::Tests::read_text('.plans/ISSUES.md'), qr/\| Branch \|/, 'Branch column added' );
     $self->match_or_die( AAPP::Tests::read_text('.plans/ISSUES.md'), qr/feat-x/,       'cell has feat-x' );
@@ -1705,7 +1773,7 @@ sub test_hotfix_takes_plan_parent_branch
     $self->ok_cmd( 'git', 'branch', 'release-2', 'HEAD' );
     seed_plan( $self, 'P1-demo.md', 'P-1', base => 'release-2' );
     bind_plan( $self, 'P-1' );
-    my $r = $self->verb_call( 'issue', 'hotfix', 'Own target on release-2', 'file', 'a.sh' );
+    my $r = $self->verb_call( 'issue', 'hotfix', 'file', 'a.sh', 'Own target on release-2' );
     $self->eq_or_die( $r->{exit}, 0, 'hotfix succeeds' );
     $self->match_or_die( AAPP::Tests::read_text('.plans/ISSUES.md'), qr/release-2/, 'carries plan parent branch' );
     return 1;
@@ -1718,7 +1786,7 @@ sub test_hotfix_outside_plan_files_names_no_branch
     $self->ok_cmd( 'git', 'branch', 'release-2', 'HEAD' );
     seed_plan( $self, 'P1-demo.md', 'P-1', base => 'release-2' );
     bind_plan( $self, 'P-1' );
-    $self->verb_call( 'issue', 'hotfix', 'Outside target', 'file', 'b.sh' );
+    $self->verb_call( 'issue', 'hotfix', 'file', 'b.sh', 'Outside target' );
     $self->true_or_die( AAPP::Tests::read_text('.plans/ISSUES.md') !~ /release-2/, 'no branch for outside file' );
     return 1;
 }
@@ -1783,7 +1851,7 @@ sub test_close_takes_kit_worktree_branch
 {
     my ($self) = @_;
     sandbox($self);
-    my ($n) = $self->verb_call( 'issue', 'log', 'Low', 'DOCS', 'stale note in the agents worktree', 'file', '.agents/notes.md' )->{out} =~ /#([0-9]+) logged/;
+    my ($n) = $self->verb_call( 'issue', 'log', 'Low', 'DOCS', 'file', '.agents/notes.md', 'stale note in the agents worktree' )->{out} =~ /#([0-9]+) logged/;
     my $sha = $self->commit_in( '.agents', 'notes.md', "fixed\n", 'rules(agents): fix the note' );
     my $r   = $self->verb_call( 'issue', 'close', $n, 'sha', $sha, 'summary', 'Fixed in .agents.' );
     $self->eq_or_die( $r->{exit}, 0, 'a commit on the kit worktree branch closes the issue, no branch named', $r->{err} );
@@ -1795,7 +1863,7 @@ sub test_fix_refuses_kit_worktree_files
 {
     my ($self) = @_;
     sandbox($self);
-    my ($n) = $self->verb_call( 'issue', 'log', 'Low', 'DOCS', 'stale note in the agents worktree', 'file', '.agents/notes.md' )->{out} =~ /#([0-9]+) logged/;
+    my ($n) = $self->verb_call( 'issue', 'log', 'Low', 'DOCS', 'file', '.agents/notes.md', 'stale note in the agents worktree' )->{out} =~ /#([0-9]+) logged/;
     $self->verb_call( 'issue', 'queue', $n );
     my $r = $self->verb_call( 'issue', 'fix', $n );
     $self->true_or_die( $r->{exit} != 0, 'fix refuses a file in a kit worktree' );
@@ -1849,7 +1917,7 @@ sub test_answer_recorded_once
     my $ctl = File::Temp::tempdir( 'aapp-bp-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
     write_plugin( 'aapp-issue-branch', qq{#!/bin/sh\ncat >> "$ctl/log"\necho '{"status":"ok","branch":"plugin-br"}'\n} );
     $self->verb_call( 'issue', 'fix', '10' );
-    $self->verb_call( 'issue', 'fix', '10', 'abort' );
+    $self->verb_call( 'issue', 'abort', '10' );
     $self->verb_call( 'issue', 'fix', '10' );
     my $cnt =()= ( AAPP::Tests::read_text("$ctl/log") =~ /issue\.branch/g );
     $self->eq_or_die( $cnt, 1, 'plugin asked only once' );
@@ -1924,7 +1992,7 @@ sub test_payload_carries_issue_and_files
     $self->ok_cmd( 'git', 'remote', 'add', 'origin', 'https://u:tok@example.com/r.git' );
     my $ctl = File::Temp::tempdir( 'aapp-py-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
     write_plugin( 'aapp-issue-branch', qq{#!/bin/sh\ncat > "$ctl/env"\necho '{"status":"declined"}'\n} );
-    $self->verb_call( 'issue', 'fix', '10', 'file', 'd.sh', 'extra' );
+    $self->verb_call( 'issue', 'fix', '10', 'file', 'd.sh', 'reason', 'extra' );
     my $env = AAPP::Tests::read_text("$ctl/env");
     $self->match_or_die( $env, qr/"files"/, 'payload has files' );
     $self->true_or_die( $env !~ /tok@/, 'no credentials in payload' );
@@ -1968,9 +2036,9 @@ sub test_sample_maps_paths
     AAPP::Tests::write_text( '.agents/skills/aapp-issue-branch/branches', "a.sh\tteam/a\nb.sh\tteam/b\n" );
     my $r = $self->verb_call( 'issue', 'fix', '10' );
     $self->eq_or_die( $r->{exit}, 0, 'sample maps a.sh to team/a: ' . $r->{err} );
-    $self->verb_call( 'issue', 'fix', '10', 'abort' );
+    $self->verb_call( 'issue', 'abort', '10' );
 
-    $self->verb_call( 'issue', 'log', 'Low', 'CORE', 'Mixed files', 'file', 'a.sh', 'file', 'b.sh' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CORE', 'file', 'a.sh', 'file', 'b.sh', 'Mixed files' );
     my $multi = $self->verb_call( 'issue', 'fix', '13' );
     $self->true_or_die( $multi->{exit} != 0, 'sample refuses multi-branch issue' );
     return 1;
@@ -2189,9 +2257,104 @@ sub test_log_writes_row_with_kit_id
 {
     my ($self) = @_;
     sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n" );
-    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Kit id row', 'file', 'a.sh' );
+    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'Kit id row' );
     $self->eq_or_die( $r->{exit}, 0, 'log succeeds' );
     $self->true_or_die( has_row(13) && AAPP::Tests::read_text('.plans/issues_road_map.md') !~ /#13/, 'row #13 written, not queued' );
+    return 1;
+}
+
+sub test_log_default_type_core
+{
+    my ($self) = @_;
+    sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n" );
+    $self->ok_cmd( 'git', 'config', '--unset', 'aapp.issueTypes' );
+    my $core = $self->verb_call( 'issue', 'log', 'Low', 'CORE', 'Default type' );
+    $self->eq_or_die( $core->{exit}, 0, 'CORE is the type without a list: ' . $core->{err} );
+    my $before = AAPP::Tests::read_text('.plans/ISSUES.md');
+    my $cli    = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Not the default' );
+    $self->true_or_die( $cli->{exit} != 0, 'any other type is refused' );
+    $self->match_or_die( $cli->{err}, qr/not one of: CORE\b/, 'naming the one type' );
+    $self->eq_or_die( AAPP::Tests::read_text('.plans/ISSUES.md'), $before, 'nothing written' );
+    return 1;
+}
+
+sub test_log_symptom_last
+{
+    my ($self) = @_;
+    sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n" );
+    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CORE', 'note', 'The detail', 'file', 'a.sh', 'file', 'b.sh', 'Keywords in any order' );
+    $self->eq_or_die( $r->{exit}, 0, 'keywords in any order before the symptom: ' . $r->{err} );
+    $self->match_or_die( AAPP::Tests::read_text('.plans/ISSUES.md'), qr/\| #13 \|[^\n]*`a\.sh`, `b\.sh` \| Keywords in any order \|/, 'both files and the symptom in the row' );
+    my $before = AAPP::Tests::read_text('.plans/ISSUES.md');
+    my $late   = $self->verb_call( 'issue', 'log', 'Low', 'CORE', 'Symptom first', 'file', 'a.sh' );
+    $self->true_or_die( $late->{exit} != 0, 'a symptom before a keyword is refused' );
+    $self->match_or_die( $late->{err}, qr/'file' comes after a text/, 'naming the keyword after the text' );
+    $self->eq_or_die( AAPP::Tests::read_text('.plans/ISSUES.md'), $before, 'nothing written' );
+    return 1;
+}
+
+sub test_log_type_exact_letters
+{
+    my ($self) = @_;
+    sandbox( $self, types => 'CORE Cli', roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n" );
+    my $before = AAPP::Tests::read_text('.plans/ISSUES.md');
+    foreach my $type (qw(core CLI)) {
+        my $r = $self->verb_call( 'issue', 'log', 'Low', $type, "Type $type" );
+        $self->true_or_die( $r->{exit} != 0, "'$type' is refused" );
+        $self->match_or_die( $r->{err}, qr/CORE, Cli/, "naming the project's types" );
+    }
+    $self->eq_or_die( AAPP::Tests::read_text('.plans/ISSUES.md'), $before, 'nothing written before the checks' );
+    foreach my $type (qw(CORE Cli)) {
+        my $r = $self->verb_call( 'issue', 'log', 'Low', $type, "Type $type stored" );
+        $self->eq_or_die( $r->{exit}, 0, "'$type' is accepted: " . $r->{err} );
+        $self->match_or_die( AAPP::Tests::read_text('.plans/ISSUES.md'), qr/\|\s*`\Q$type\E`\s*\|[^\n]*Type \Q$type\E stored/, 'stored as the list writes it' );
+    }
+    return 1;
+}
+
+sub test_log_type_not_on_list_refused
+{
+    my ($self) = @_;
+    sandbox($self);
+    my $before = AAPP::Tests::read_text('.plans/ISSUES.md');
+    foreach my $type ( 'UI', 'CO-RE', 'X' x 33 ) {
+        my $r = $self->verb_call( 'issue', 'log', 'Low', $type, 'Off the list' );
+        $self->true_or_die( $r->{exit} != 0, "'$type' is refused" );
+        $self->match_or_die( $r->{err}, qr/^.*Type /m, 'naming the type' );
+    }
+    $self->eq_or_die( AAPP::Tests::read_text('.plans/ISSUES.md'), $before, 'nothing written' );
+    return 1;
+}
+
+sub test_log_severity_from_kit_list
+{
+    my ($self) = @_;
+    sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n" );
+    my $before = AAPP::Tests::read_text('.plans/ISSUES.md');
+    foreach my $sev (qw(high Severe)) {
+        my $r = $self->verb_call( 'issue', 'log', $sev, 'CORE', "Severity $sev" );
+        $self->true_or_die( $r->{exit} != 0, "'$sev' is refused" );
+        $self->match_or_die( $r->{err}, qr/Critical, High, Medium, Low/, 'naming the severities' );
+    }
+    $self->eq_or_die( AAPP::Tests::read_text('.plans/ISSUES.md'), $before, 'nothing written before the checks' );
+    my $ok = $self->verb_call( 'issue', 'log', 'High', 'CORE', 'Severity stored' );
+    $self->eq_or_die( $ok->{exit}, 0, 'High is accepted: ' . $ok->{err} );
+    $self->match_or_die( AAPP::Tests::read_text('.plans/ISSUES.md'), qr/\|\s*`High`\s*\|[^\n]*Severity stored/, 'stored as written' );
+    return 1;
+}
+
+sub test_health_warns_type_off_list
+{
+    my ($self) = @_;
+    sandbox( $self, rows => join( "\n", _row( 10, '`Low`', '`UI`' ), _row( 11, '`Low`', '`CORE`' ) ) );
+    my $r = $self->lib_call( 'health', 'check_taxonomy_and_schema', '.plans/ISSUES.md' );
+    $self->eq_or_die( $r->{ret}[0], 0, 'a type off the list is no error' );
+    $self->match_or_die( $r->{out} . $r->{err}, qr/WARN.*#10.*Type 'UI'/, 'it is a warning naming the row' );
+    $self->true_or_die( ( $r->{out} . $r->{err} ) !~ /#11/, 'a row on the list passes' );
+    AAPP::Tests::write_text( 'old-issues.md', AAPP::Tests::read_text('.plans/ISSUES.md') );
+    AAPP::Tests::write_text( '.plans/ISSUES.md', AAPP::Tests::read_text('.plans/ISSUES.md') . _row(99) . "\n" );
+    my $hint = $self->lib_call( 'health', 'check_issues_added_rows', '.plans/ISSUES.md', 'old-issues.md' );
+    $self->match_or_die( $hint->{out} . $hint->{err}, qr/\[Issue Row\][^\n]*issue log <sev> <type> \[ file <path>[^\n]*"<symptom>"/, 'the hint names the new form' );
     return 1;
 }
 
@@ -2199,7 +2362,7 @@ sub test_log_refuses_long_symptom
 {
     my ($self) = @_;
     sandbox($self);
-    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'x' x 251, 'file', 'a.sh' );
+    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'x' x 251 );
     $self->true_or_die( $r->{exit} != 0, 'long symptom refused' );
     $self->match_or_die( $r->{out} . $r->{err}, qr/note/i, 'names note' );
     return 1;
@@ -2247,7 +2410,7 @@ sub test_log_note_is_description
 {
     my ($self) = @_;
     sandbox($self);
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Symptom only', 'file', 'a.sh', 'note', 'SENSITIVE_DATA_123' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'note', 'SENSITIVE_DATA_123', 'Symptom only' );
     $self->verb_call( 'issue', 'note', '13', 'MORE_CLUE_456' );
     $self->true_or_die( AAPP::Tests::read_text('.plans/ISSUES.md') !~ /SENSITIVE_DATA_123|MORE_CLUE_456/, 'notes not in ISSUES.md' );
     my $n = $self->verb_call( 'issue', 'list', 'note', '13' );
@@ -2259,7 +2422,7 @@ sub test_store_is_private
 {
     my ($self) = @_;
     sandbox($self);
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Private store', 'file', 'a.sh', 'note', 'secret' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'note', 'secret', 'Private store' );
     my $state_dir = $ENV{AAPP_STATE_DIR} // $ENV{XDG_STATE_HOME} // "$ENV{HOME}/.local/state";
     my ($store) = glob("$state_dir/aapp/*/issues-data.md");
     $self->true_or_die( defined($store) && -f $store, 'issues-data.md store file exists' );
@@ -2274,7 +2437,7 @@ sub test_text_in_no_tracked_file
 {
     my ($self) = @_;
     sandbox($self);
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'No leak', 'file', 'a.sh', 'note', 'PRIVATE_TOKEN_XYZ' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'note', 'PRIVATE_TOKEN_XYZ', 'No leak' );
     $self->verb_call( 'issue', 'queue', '13' );
     my $fx = $self->verb_call( 'issue', 'fix', '13' );
     $self->eq_or_die( $fx->{exit}, 0, 'fix 13 succeeds' );
@@ -2306,7 +2469,7 @@ sub test_handover_block
 {
     my ($self) = @_;
     sandbox($self);
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Handover', 'file', 'a.sh', 'note', 'HANDOVER_NOTE' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'note', 'HANDOVER_NOTE', 'Handover' );
     $self->verb_call( 'issue', 'queue', '13' );
     my $fx = $self->verb_call( 'issue', 'fix', '13' );
     $self->match_or_die( $fx->{out}, qr/HANDOVER_NOTE/, 'fix prints handover block' );
@@ -2320,7 +2483,7 @@ sub test_store_unreachable_carries_on
     my ($self) = @_;
     sandbox($self);
     local $ENV{AAPP_STATE_DIR} = '/proc/1/nonexistent-aapp';
-    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Carry on', 'file', 'a.sh', 'note', 'dropped' );
+    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'note', 'dropped', 'Carry on' );
     $self->eq_or_die( $r->{exit}, 0, 'carries on when store unwritable' );
     $self->true_or_die( has_row(13), 'row still logged' );
     return 1;
@@ -2331,12 +2494,12 @@ sub test_unhandled_text_stays_local
     my ($self) = @_;
     sandbox($self);
     write_plugin( 'aapp-issue-tracker', qq{#!/bin/sh\ncat >/dev/null\necho '{"status":"ok","id":"#50"}'\n} );
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Unhandled note', 'file', 'a.sh', 'note', 'LOCAL_KEEP' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'note', 'LOCAL_KEEP', 'Unhandled note' );
     my $ln = $self->verb_call( 'issue', 'list', 'note', '50' );
     $self->match_or_die( $ln->{out}, qr/LOCAL_KEEP/, 'unhandled note kept locally' );
 
     write_plugin( 'aapp-issue-tracker', qq{#!/bin/sh\ncat >/dev/null\necho '{"status":"ok","id":"#51","handled":"description"}'\n} );
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Handled note', 'file', 'a.sh', 'note', 'REMOTE_DROP' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'note', 'REMOTE_DROP', 'Handled note' );
     my $ln2 = $self->verb_call( 'issue', 'list', 'note', '51' );
     $self->true_or_die( $ln2->{out} !~ /REMOTE_DROP/, 'handled description not kept locally' );
     return 1;
@@ -2348,7 +2511,7 @@ sub test_log_sends_whole_issue_without_id
     sandbox($self);
     my $ctl = File::Temp::tempdir( 'aapp-lw-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
     write_plugin( 'aapp-issue-tracker', qq{#!/bin/sh\ncat > "$ctl/env"\necho '{"status":"ok","id":"#51"}'\n} );
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Whole issue', 'file', 'a.sh' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'Whole issue' );
     my $env = AAPP::Tests::read_text("$ctl/env");
     $self->match_or_die( $env, qr/"sev".*"type".*"date".*"location".*"symptom".*"status"/s, 'sends all issue fields' );
     $self->true_or_die( $env !~ /"id":\s*"#/, 'no pre-assigned id' );
@@ -2361,7 +2524,7 @@ sub test_log_takes_provider_id
     sandbox($self);
     write_plugin( 'aapp-issue-tracker',
         qq{#!/bin/sh\ncat >/dev/null\necho '{"status":"ok","id":"PROJ-101","tracker":"Jira","url":"https://jira.example/PROJ-101","release":"v1.2"}'\n} );
-    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Key id from provider', 'file', 'a.sh' );
+    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'Key id from provider' );
     $self->eq_or_die( $r->{exit}, 0, 'log succeeds' );
     $self->true_or_die( has_row('PROJ-101'), 'row #PROJ-101 written' );
     my $lst = $self->verb_call( 'issue', 'list' );
@@ -2376,7 +2539,7 @@ sub test_log_refuses_ok_without_id
     my ($self) = @_;
     sandbox($self);
     write_plugin( 'aapp-issue-tracker', qq{#!/bin/sh\ncat >/dev/null\necho '{"status":"ok"}'\n} );
-    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Missing id', 'file', 'a.sh' );
+    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'Missing id' );
     $self->true_or_die( $r->{exit} != 0 && !has_row(13), 'refuses ok without id' );
     return 1;
 }
@@ -2388,7 +2551,7 @@ sub test_declined_log_uses_counter
     my ($self) = @_;
     sandbox($self);
     write_plugin( 'aapp-issue-tracker', qq{#!/bin/sh\ncat >/dev/null\necho '{"status":"declined"}'\n} );
-    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Declined fallback', 'file', 'a.sh' );
+    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'Declined fallback' );
     $self->eq_or_die( $r->{exit}, 0, 'declined uses counter' );
     $self->true_or_die( has_row(13), 'row #13 written' );
     return 1;
@@ -2400,7 +2563,7 @@ sub test_refused_row_never_sent
     sandbox($self);
     my $ctl = File::Temp::tempdir( 'aapp-nr-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
     write_plugin( 'aapp-issue-tracker', qq{#!/bin/sh\ncat >> "$ctl/log"\necho '{"status":"ok","id":"#60"}'\n} );
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'x' x 251, 'file', 'a.sh' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'x' x 251 );
     $self->true_or_die( !-s "$ctl/log", 'refused log never calls provider' );
 
     my $issues = AAPP::Tests::read_text('.plans/ISSUES.md');
@@ -2436,7 +2599,7 @@ sub test_fix_abort_sends_fix_abort
     my $ctl = File::Temp::tempdir( 'aapp-fa-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
     write_plugin( 'aapp-issue-tracker', qq{#!/bin/sh\ncat >> "$ctl/log"\necho '{"status":"ok"}'\n} );
     $self->verb_call( 'issue', 'fix', '10' );
-    $self->verb_call( 'issue', 'fix', '10', 'abort' );
+    $self->verb_call( 'issue', 'abort', '10' );
     my $log = AAPP::Tests::read_text("$ctl/log");
     $self->match_or_die( $log, qr/issue\.fix.*#10.*issue\.fix-abort.*#10/s, 'sends issue.fix and issue.fix-abort with #10' );
     $self->true_or_die( has_row(10), 'issue #10 still open after fix abort' );
@@ -2477,7 +2640,7 @@ sub test_failure_falls_back_and_warns
     my @checks = (
         [ 'note',      [ 'issue', 'note',  '10', 'Something.' ] ],
         [ 'fix',       [ 'issue', 'fix',   '10' ] ],
-        [ 'fix-abort', [ 'issue', 'fix',   '10', 'abort' ] ],
+        [ 'fix-abort', [ 'issue', 'abort', '10' ] ],
         [ 'abort',     [ 'issue', 'abort', '11', 'reason', 'Withdrawn anyway' ] ],
         [ 'close',     [ 'issue', 'close', '10', 'sha',    $sha, 'summary', 'Closed anyway.' ] ],
         [ 'list',      [ 'issue', 'list' ] ],
@@ -2581,7 +2744,7 @@ sub test_declined_log_refuses_with_record
     my $ctl = File::Temp::tempdir( 'aapp-dl-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
     _enable_tracker_mode( $self, $ctl );
     AAPP::Tests::write_text( "$ctl/decline_log", '1' );
-    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Declined', 'file', 'a.sh' );
+    my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'Declined' );
     $self->true_or_die( $r->{exit} != 0, 'declined log refused when tracker keeps record' );
     return 1;
 }
@@ -2593,7 +2756,7 @@ sub test_no_ledger_in_commits_or_push
     my $ctl = File::Temp::tempdir( 'aapp-nl-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
     _enable_tracker_mode( $self, $ctl );
     my ( undef, $switch_sha ) = AAPP::Git::Refs::rev( 'HEAD', { dir => '.plans' } );
-    my $lr = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'No ledger commit', 'file', 'a.sh' );
+    my $lr = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'No ledger commit' );
     $self->eq_or_die( $lr->{exit}, 0, 'tracker log succeeds' );
     my ( undef, $sha ) = AAPP::Git::Refs::rev( 'HEAD', { short => 1 } );
     my $cr = $self->verb_call( 'issue', 'close', '12', 'sha', $sha, 'summary', 'Closed here.' );
@@ -2802,6 +2965,22 @@ sub test_do_abort_withdraws
     return 1;
 }
 
+sub test_abort_do_line_resolves_by_state
+{
+    my ($self) = @_;
+    sandbox($self);
+    $self->verb_call( 'issue', 'fix', '10' );
+    my $ctl = File::Temp::tempdir( 'aapp-ds-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
+    _enable_tracker_mode( $self, $ctl );
+    AAPP::Tests::write_text( "$ctl/do", "issue abort 10\n" );
+    $self->verb_call( 'issue', 'list' );
+    $self->true_or_die( !-f '.plans/current/fix-10.md' && has_row(10), 'the do line ends the open fix, the issue stays' );
+    AAPP::Tests::write_text( "$ctl/do", qq(issue abort 10 reason "Done upstream"\n) );
+    $self->verb_call( 'issue', 'list' );
+    $self->true_or_die( has_archived(10), 'with no fix open, the do line withdraws the issue' );
+    return 1;
+}
+
 sub test_do_issue_log_refused
 {
     my ($self) = @_;
@@ -2840,7 +3019,7 @@ sub test_filtered_text_is_shown
 {
     my ($self) = @_;
     sandbox($self);
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Filter test', 'file', 'a.sh', 'note', 'RAW_SECRET' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'note', 'RAW_SECRET', 'Filter test' );
     $self->verb_call( 'issue', 'queue', '13' );
     write_plugin( 'aapp-issue-note-filter', qq{#!/bin/sh\ncat >/dev/null\necho '{"status":"ok","note":"REDACTED_TEXT"}'\n} );
     my $fx = $self->verb_call( 'issue', 'fix', '13' );
@@ -2863,7 +3042,7 @@ sub test_filter_runs_for_issue_list
 {
     my ($self) = @_;
     sandbox($self);
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Filter list', 'file', 'a.sh', 'note', 'RAW_1' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'note', 'RAW_1', 'Filter list' );
     write_plugin( 'aapp-issue-note-filter', qq{#!/bin/sh\ncat >/dev/null\necho '{"status":"ok","note":"FILTERED_1"}'\n} );
     my $ln = $self->verb_call( 'issue', 'list', 'note', '13' );
     $self->match_or_die( $ln->{out}, qr/FILTERED_1/, 'filter runs for issue list note' );
@@ -2874,7 +3053,7 @@ sub test_declined_shows_note_unchanged
 {
     my ($self) = @_;
     sandbox($self);
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Declined filter', 'file', 'a.sh', 'note', 'ORIG_TEXT' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'note', 'ORIG_TEXT', 'Declined filter' );
     write_plugin( 'aapp-issue-note-filter', qq{#!/bin/sh\ncat >/dev/null\necho '{"status":"declined"}'\n} );
     my $ln = $self->verb_call( 'issue', 'list', 'note', '13' );
     $self->match_or_die( $ln->{out}, qr/ORIG_TEXT/, 'declined shows unchanged note' );
@@ -2886,7 +3065,7 @@ sub test_failure_withholds_note
     my ($self) = @_;
     sandbox($self);
     $self->git_or_die( 'cfg', AAPP::Git::Config::config_set( 'aapp.pluginTimeout', '1' ) );
-    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'Fail filter', 'file', 'a.sh', 'note', 'WITHHELD' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'note', 'WITHHELD', 'Fail filter' );
     $self->verb_call( 'issue', 'queue', '13' );
     my @modes = (
         [ 'exit 3',  "#!/bin/sh\nexit 3\n" ],
@@ -2902,7 +3081,7 @@ sub test_failure_withholds_note
         $self->eq_or_die( $fx->{exit}, 0, "fix still opens on filter $label" );
         $self->true_or_die( ( $fx->{out} . $fx->{err} ) !~ /WITHHELD/, "raw note withheld on filter $label" );
         $self->match_or_die( $fx->{out} . $fx->{err}, qr/filter/i, "diagnostic mentions filter failure on $label" );
-        $self->verb_call( 'issue', 'fix', '13', 'abort' );
+        $self->verb_call( 'issue', 'abort', '13' );
     }
     return 1;
 } ## end sub test_failure_withholds_note
@@ -2924,7 +3103,7 @@ sub test_close_refuses_over_file_limit
 {
     my ($self) = @_;
     sandbox($self);
-    $self->verb_call( 'issue', 'fix', '10', 'file', 'b.sh', 'r', 'file', 'c.sh', 'r', 'file', 'd.sh', 'r' );
+    $self->verb_call( 'issue', 'fix', '10', 'file', 'b.sh', 'file', 'c.sh', 'file', 'd.sh', 'reason', 'r' );
     my $wt = '.workspace/fix-10';
     for my $f (qw(a.sh b.sh c.sh d.sh)) { AAPP::Tests::write_text( "$wt/$f", "$f=2\n" ); }
     $self->git_or_die( 'st', AAPP::Git::Index::stage( [qw(a.sh b.sh c.sh d.sh)], { dir => $wt } ) );
@@ -2969,11 +3148,27 @@ sub test_added_file_needs_a_reason
     sandbox($self);
     my $bad = $self->verb_call( 'issue', 'fix', '10', 'file', 'd.sh' );
     $self->true_or_die( $bad->{exit} != 0, 'added file without reason refused' );
-    my $ok = $self->verb_call( 'issue', 'fix', '10', 'file', 'd.sh', 'Needed for test' );
+    my $ok = $self->verb_call( 'issue', 'fix', '10', 'file', 'd.sh', 'reason', 'Needed for test' );
     $self->eq_or_die( $ok->{exit}, 0, 'added file with reason succeeds: ' . $ok->{err} );
     $self->match_or_die( AAPP::Tests::read_text('.plans/current/fix-10.md'), qr/Needed for test/, 'reason in mini plan' );
     my $note = $self->verb_call( 'issue', 'list', 'note', '10' );
     $self->match_or_die( $note->{out}, qr/Needed for test/, 'reason recorded as issue note' );
+    return 1;
+}
+
+sub test_fix_one_reason_for_its_files
+{
+    my ($self) = @_;
+    sandbox($self);
+    my $r = $self->verb_call( 'issue', 'fix', '10', 'reason', 'Both callers', 'file', 'c.sh', 'file', 'd.sh' );
+    $self->eq_or_die( $r->{exit}, 0, 'one reason for two files: ' . $r->{err} );
+    my $mp = AAPP::Tests::read_text('.plans/current/fix-10.md');
+    $self->match_or_die( $mp, qr/`c\.sh` -> Both callers/,  'the first file carries the reason' );
+    $self->match_or_die( $mp, qr/`d\.sh` -> Both callers/, 'the second file carries the reason' );
+    my $note = $self->verb_call( 'issue', 'list', 'note', '10' );
+    $self->match_or_die( $note->{out}, qr/file c\.sh, d\.sh: Both callers/, 'one note names both files' );
+    my $alone = $self->verb_call( 'issue', 'fix', '11', 'reason', 'No file' );
+    $self->true_or_die( $alone->{exit} != 0, 'a reason without a file is refused' );
     return 1;
 }
 
@@ -3026,13 +3221,13 @@ sub test_blocked_plan_is_no_collision
     sandbox($self);
     seed_plan( $self, 'P1-blk.md', 'P-1' );
     bind_plan( $self, 'P-1' );
-    $self->verb_call( 'issue', 'hotfix', 'Own target', 'file', 'a.sh' );
+    $self->verb_call( 'issue', 'hotfix', 'file', 'a.sh', 'Own target' );
     $self->git_or_die( 'cfg', AAPP::Git::Config::config_set( 'aapp.fixCollision', 'refuse' ) );
     my $fx = $self->verb_call( 'issue', 'fix', 'next-blocker' );
     $self->eq_or_die( $fx->{exit}, 0, 'blocker fix is not a collision' );
-    $self->verb_call( 'issue', 'fix', 'next-blocker', 'abort' );
+    $self->verb_call( 'issue', 'abort', '13' );
 
-    my $log = $self->verb_call( 'issue', 'log', 'Medium', 'CORE', 'Unrelated fix', 'file', 'a.sh' );
+    my $log = $self->verb_call( 'issue', 'log', 'Medium', 'CORE', 'file', 'a.sh', 'Unrelated fix' );
     my ($un) = ( $log->{out} . $log->{err} ) =~ /#([0-9]+)/;
     $self->verb_call( 'issue', 'queue', $un );
     my $hit = $self->verb_call( 'issue', 'fix', $un );
@@ -3045,7 +3240,7 @@ sub test_protected_file_refused
     my ($self) = @_;
     sandbox($self);
     my ( undef, $before ) = AAPP::Git::Refs::rev( 'HEAD', { dir => '.plans' } );
-    my $r = $self->verb_call( 'issue', 'fix', '10', 'file', '.githooks/pre-commit', 'hack' );
+    my $r = $self->verb_call( 'issue', 'fix', '10', 'file', '.githooks/pre-commit', 'reason', 'hack' );
     $self->true_or_die( $r->{exit} != 0, 'protected file refused' );
     my ( undef, $after ) = AAPP::Git::Refs::rev( 'HEAD', { dir => '.plans' } );
     $self->eq_or_die( $after, $before, 'nothing written on protected file refusal' );

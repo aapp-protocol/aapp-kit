@@ -108,7 +108,7 @@ sub test_restore_refusals
 sub test_restore_relinks_issue
 {
     my ($self) = @_;
-    my $r = $self->verb_call( 'issue', 'log', 'Medium', 'BUG', 'the parser drops lines' );
+    my $r = $self->verb_call( 'issue', 'log', 'Medium', 'CORE', 'the parser drops lines' );
     exits_ok( $self, $r, 'the issue is logged' );
     my ($n) = ( $r->{out} . $r->{err} ) =~ /#([0-9]+) logged/;
     my ( $id, $rel ) = drafted( $self, 'parser-fix', 'issue', $n );
