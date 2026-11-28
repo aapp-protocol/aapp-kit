@@ -105,20 +105,20 @@ Task 1.1, the C line:
 
 Task 1.2, the queue section:
 - [x] `t/verb/plan/queue.t::test_queue_ignores_corrections_section` -> `queue_entries` never reads a correction line; a reorder keeps the `## 🔧 Corrections` lines
-- [ ] `t/verb/amend.t::test_archived_adds_queue_section_when_missing` -> a queue without `## 🔧 Corrections` gets it at the end
+- [x] `t/verb/amend.t::test_archived_adds_queue_section_when_missing` -> a queue without `## 🔧 Corrections` gets it at the end
 - [x] `t/verb/plan/queue.t::test_corrections_read_and_write` -> `corrections` returns each line's `plan_id`, `correction`, `by`; `correction_set` rewrites `## 🔧 Corrections` only, `## 📋 Queued` byte-identical
 
 Task 2.1, `aapp amend archived`:
-- [ ] `t/verb/amend.t::test_archived_writes_c_line_and_queue_line` -> one commit `amend(archived): P-152 C1` writes the C line in the `done/` file and the line in `## 🔧 Corrections`
-- [ ] `t/verb/amend.t::test_archived_numbers_from_its_file` -> a file holding R4 and R5 landing records gets C1, then C2; R numbers are ignored
-- [ ] `t/verb/amend.t::test_archived_finds_released_plan` -> a plan in `release/*/plans/` is found and written there
-- [ ] `t/verb/amend.t::test_archived_refuses_current_plan` -> a plan in `current/`: exit 1, names `aapp amend request`
-- [ ] `t/verb/amend.t::test_archived_refuses_unknown_id` -> an unknown id: exit 1, nothing written
-- [ ] `t/verb/amend.t::test_archived_needs_file_and_reason_last` -> no `file`, no reason, or the reason before `file`: refused, nothing written
-- [ ] `t/verb/amend.t::test_archived_requester_dev_plan_or_ad_hoc` -> from P-210's worktree the requester is `P-210`; from the main checkout `—`
-- [ ] `t/verb/amend.t::test_archived_event_payload` -> `post-amend` carries event `archived`, `plan_id`, `record` `correction`, `record_id` `C1`, `file` (the paths), `by`, `reason`
-- [ ] `t/verb/amend.t::test_archived_ledger_is_its_own_file` -> an archived member of a group (its group in `current/`, or archived too) gets its C line in its own file, never in the group's
-- [ ] `t/verb/amend.t::test_archived_refuses_reason_too_long_for_changelog` -> a reason that makes the changelog line longer than `aapp.changelogMaxLen`: refused, nothing written
+- [x] `t/verb/amend.t::test_archived_writes_c_line_and_queue_line` -> one commit `amend(archived): P-152 C1` writes the C line in the `done/` file and the line in `## 🔧 Corrections`
+- [x] `t/verb/amend.t::test_archived_numbers_from_its_file` -> a file holding R4 and R5 landing records gets C1, then C2; R numbers are ignored
+- [x] `t/verb/amend.t::test_archived_finds_released_plan` -> a plan in `release/*/plans/` is found and written there
+- [x] `t/verb/amend.t::test_archived_refuses_current_plan` -> a plan in `current/`: exit 1, names `aapp amend request`
+- [x] `t/verb/amend.t::test_archived_refuses_unknown_id` -> an unknown id: exit 1, nothing written
+- [x] `t/verb/amend.t::test_archived_needs_file_and_reason_last` -> no `file`, no reason, or the reason before `file`: refused, nothing written
+- [x] `t/verb/amend.t::test_archived_requester_dev_plan_or_ad_hoc` -> from P-210's worktree the requester is `P-210`; from the main checkout `—`
+- [x] `t/verb/amend.t::test_archived_event_payload` -> `post-amend` carries event `archived`, `plan_id`, `record` `correction`, `record_id` `C1`, `file` (the paths), `by`, `reason`
+- [x] `t/verb/amend.t::test_archived_ledger_is_its_own_file` -> an archived member of a group (its group in `current/`, or archived too) gets its C line in its own file, never in the group's
+- [x] `t/verb/amend.t::test_archived_refuses_reason_too_long_for_changelog` -> a reason that makes the changelog line longer than `aapp.changelogMaxLen`: refused, nothing written
 - [ ] `t/verb/amend.t::test_payload_record_per_kind` -> `request` (`R1`), range `approve` (`R1..R3`), `decision` (`D1`, `answers` `R1`), `deviation` (`DEV-1`), and `approve`, `refuse`, `withdraw` of a correction (`C1`): `record` and `record_id` name each; no `r_num` in payload or event; `branch` and `landed` absent
 
 Task 2.2, `aapp amend approve` on a C number:
@@ -156,7 +156,7 @@ Order: step 6 of P-204, beside P-210, after P-217 (the `status` result).
 
 ### Phase 1: The record and the pointer
 - [x] Task 1.1: `correction_parse` / `correction_render` in `AAPP::Doc::Plan`; `ledger_next(..., 'C')`; `AAPP::State` reads an archived plan's C lines and `ledger_file` returns an archived plan's own file (§2.2); the C number forms `1`, `C1`, `c1`. Tests: Required Tests, Task 1.1. Checked unchanged: `t/core/doc_plan.t::test_ledger_number_forms` (P-205; series `C` already there).
-- [ ] Task 1.2: The queue's `## 🔧 Corrections` section kept apart from `## 📋 Queued`; its one reader and writer, `AAPP::Plan::corrections` and `correction_set` (§2.3). Tests: Required Tests, Task 1.2. Checked unchanged: `t/verb/plan/queue.t::test_queue_refusals`, `t/verb/plan/queue.t::test_queue_seeds_places_moves_and_removes`.
+- [x] Task 1.2: The queue's `## 🔧 Corrections` section kept apart from `## 📋 Queued`; its one reader and writer, `AAPP::Plan::corrections` and `correction_set` (§2.3). Tests: Required Tests, Task 1.2. Checked unchanged: `t/verb/plan/queue.t::test_queue_refusals`, `t/verb/plan/queue.t::test_queue_seeds_places_moves_and_removes`.
 
 ### Phase 2: The commands, one task each
 - [ ] Task 2.1: `aapp amend archived` (§2.1): spec, `args_read`, result; requester, refusals (the changelog line's length included), the C line and the queue line in one commit `amend(archived): P-<n> C<k>`, `post-amend` with event `archived`; the amend payload's `record`, `record_id` and `answers` for every action, `r_num` gone (§2.6). Tests: Required Tests, Task 2.1. Altered: `t/verb/amend.t::test_subjects_and_event` (`record`, `record_id` in place of `r_num`) and the payload checks of the request and refuse tests at its side. Checked unchanged: `t/verb/amend.t::test_amend_refusals` and the other R tests P-205 moved into `t/verb/amend.t`; the refine and `post-group` payloads' `r_num` (`t/core/event_telemetry.t::test_refine_payload_shape`, `t/verb/group.t::test_add_payload`, `t/verb/group.t::test_strict_add_reports_r_num`).
