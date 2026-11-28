@@ -133,7 +133,7 @@ Task 2.6, the amendment commit of a C mini plan:
 Task 2.7, `aapp status`:
 - [ ] `t/verb/status.t::test_status_lists_open_corrections` -> a queue line without a mini plan waits for approval (next action `aapp amend approve P-152 1`); with one it is in work
 - [ ] `t/core/output_json.t::test_json_open_corrections` -> `corrections` lists `plan_id`, `correction`, `by`, `in_work`
-- [ ] `t/verb/status.t::test_status_corrections_not_queued_plans` -> a correction line for an archived plan raises no "Queued plan … is not in .plans/current/" notice; the board's order is `queue_entries`'
+- [ ] `t/verb/status.t::test_status_corrections_not_queued_plans` -> a correction line for an archived plan raises no "Queued plan … is not in .plans/current/" notice; a queued plan missing from `current/` still raises it; the board's order is `queue_entries`'
 
 Order: step 6 of P-204, beside P-210, after P-217 (the `status` result).
 
