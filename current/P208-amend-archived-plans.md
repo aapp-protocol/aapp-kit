@@ -42,16 +42,17 @@ Then P-205's actions on the archived plan, by C number: `approve <pid> <n>`, `re
 
 ### 2.3 The live pointer: the Plans Queue
 - An open correction has one line in `.plans/plans_road_map.md`, in a level-2 section of its own, `## 🔧 Corrections`, outside `## 📋 Queued`: `AAPP::Plan::queue_entries` reads only the Queued section, and `queue_set` rewrites it up to the next `## ` heading, so a correction line is never read as a queued plan nor dropped by a reorder. The line: `` - `P-152` C1 · by `P-210` ``. It holds no state: the C line does.
-- The section is added at the end of the file by the first correction when the queue lacks it (the seed is copied once and never synced). The seed `templates/seeds/plans_road_map.md` and its role note are the final member's (P-204 §2): this plan gives it the clean-up task (the `## 🔧 Corrections` section and the note).
+- `AAPP::Plan::corrections` (each: `plan_id`, `correction`, `by`) and `AAPP::Plan::correction_set` (rewrites the section only) are the section's one reader and writer, beside `queue_entries` / `queue_set`: `Amend.pm`, `Commit.pm` and `Status.pm` use only them, so the section can later move to a file of its own in that module alone.
+- The section is added at the end of the file by the first correction when the queue lacks it (the seed is copied once and never synced). The seed `templates/seeds/plans_road_map.md` and its role note are the final member's (P-204 §2): this plan gives it the clean-up task (the `## 🔧 Corrections` section and the note). The note says the section's lines are written by `aapp amend archived` and its follow-ups, carry no order and are no person's queueing.
 - Written in the commit that writes the C line, removed in the commit that closes it (landed, refused, withdrawn). Lines move by verbs only, as the queue's rule says.
-- `aapp status` reads it, never the archive: a line with an open mini plan in `current/` is in work, one without waits for approval (`aapp amend approve <pid> <n>`). Its result gains `corrections` (`plan_id`, `correction`, `by`, `in_work`), a top-level field of `aapp status json`. `status` is moved to the result by the core member (step 4), before this plan.
+- `aapp status` reads it, never the archive, and reads the whole file through these readers only: the plan order through `queue_entries`, the corrections through `corrections`; its own pattern over every line of the file goes, so a correction line never raises "Queued plan P-<n> is not in .plans/current/". A line with an open mini plan in `current/` is in work, one without waits for approval (`aapp amend approve <pid> <n>`). Its result gains `corrections` (`plan_id`, `correction`, `by`, `in_work`), a top-level field of `aapp status json`. `status` is moved to the result by the core member (step 4), before this plan.
 
 ### 2.4 Approve, work, land
 - `approve <pid> <n>` passes the governance gate as any approval, sets the C line `approved` and opens the amendment mini plan `amend-P<n>-C<k>` with its worktree on a branch cut from the development branch (`AAPP::State::dev_branch`); its Target Files are the correction's paths, so claims and the write guard see them only from approval on.
 - The mini plan's names: `AAPP::MiniPlan::amendment($ledger_id, $record)` takes the record as the ledger writes it, `R125` or `C1` (a bare number stays `R`: `amendment('P-111', 125)` names `amend-P111-R125` as before); `mini`'s key matcher reads `P<n>-R<n>` and `P<n>-C<n>`; label `C1 (P-152)`, retry hint `aapp commit "<msg>" amendment 1`. The kind stays `amendment`; its `what` (the word in its messages and the `pre-done` payload's `type`) is `correction` for a C key, `amendment` for an R key.
 - The correction is committed once, `aapp commit "<msg>" amendment <n>` (trailer `Amendment: C<n>`), and lands on the development branch through `AAPP::MiniPlan::land` under the `integrate/<branch>` lock. The landing runs the project's `pre-done` gate with `type` `correction` and the changed `files` (#286); a veto lands nothing and keeps the mini plan for the fix-up. `type` gains the value `correction` (`plan`, `group`, `fix`, `amendment`, `correction`). The kit's sample gate (`examples/hooks/test-gate.sh.sample`) reads no `type`; the project's own gate runs its review check for `plan` and `group` only and its suite for every type; neither changes. Any adopter's gate that matches `amendment` must add `correction` (the hook reference page says so).
 - The changelog: the correction commit writes its own line, as a direct fix does: `aapp commit … amendment <n>` in a C mini plan adds `- <reason>, correction C<k> (`P-<n>`)` under `## [Unreleased]` / `### Fixed` and stages it with the correction's paths (`CHANGELOG.md` is the one file allowed beside them). The archived plan's own entry stays in its release, untouched. The tag at the end is the plan's, so `aapp status`'s shipped list reads it as today. `archived` refuses a reason that would make the line longer than `aapp.changelogMaxLen`, before anything is written. The pre-commit hook needs no new path: the commit changes `CHANGELOG.md`, and the `AAPP_AMENDMENT` bypass stays for `R<n>` only, so a C commit without its line is refused.
-- On landing: the C line becomes `landed `<sha>``, the queue line goes, the mini plan and worktree go.
+- On landing: the C line becomes `landed `<sha>``, the queue line goes, the mini plan and worktree go; `post-amend` reports it with event `land` (§2.6).
 - `refuse` and `withdraw` close the C line, remove the queue line and drop an open mini plan.
 - Subjects follow P-205 §2.6 with the C number: `amend(archived): P-152 C1`, `amend(approve): P-152 C1`, `amend(refuse): P-152 C1`, `amend(withdraw): P-152 C1`; the landing is the amendment commit's own.
 
@@ -59,11 +60,19 @@ Then P-205's actions on the archived plan, by C number: `approve <pid> <n>`, `re
 The kit writes into a plan file in `done/` or `release/*/plans/` in two places: returning requests at a group's `done` (P-205) and this plan's C lines. P-204 §2 names both.
 
 ### 2.6 The amend payload: `record` and `record_id`
-`post-amend` and the `amend` log event name the ledger line acted on by two fields, the same for every action: `record`, its kind (`request`, `decision`, `deviation`, `correction`), and `record_id`, its number as the ledger writes it (`R7`, `R7..R9` for a range approval, `D4`, `DEV-2`, `C1`). They replace `r_num` (P-205), which named R lines only and left deviations unnamed. A decision that answers a request names that request in `answers` (`R70`; `""` when none), the one extra field. `plan_id`, `ledger`, `by`, `reason` and `file` stay; `file` carries a correction's paths `, `-separated. Scope: the amend payload only. The refine hooks' and `post-group`'s `r_num` (P-182, P-153) are other payloads and stay as they are.
+`post-amend` and the `amend` log event name the ledger line acted on by two fields, the same for every action: `record`, its kind (`request`, `decision`, `deviation`, `correction`), and `record_id`, its number as the ledger writes it (`R7`, `R7..R9` for a range approval, `D4`, `DEV-2`, `C1`). They replace `r_num` (P-205), which named R lines only and left deviations unnamed. A decision that answers a request names that request in `answers` (`R70`; `""` when none), the one extra field. `plan_id`, `ledger`, `by`, `reason`, `file` and `commit` (the plans commit of the step) stay; `file` carries a correction's paths `, `-separated. Scope: the amend payload only. The refine hooks' and `post-group`'s `r_num` (P-182, P-153) are other payloads and stay as they are.
+
+A landing is a step of the amend lifecycle and reports through `post-amend` too, event `land`, for a C correction and for an R request's `land-now` alike: one reporter in `AAPP::Runner::Amend`, which `Commit.pm`'s landings call. Two fields are on `land` only: `branch`, where it landed (the development branch for a C, the ledger plan's parent for an R), and `landed`, the landed code commit; `commit` stays the plans commit that records it. `post-land` (P-104), whose only caller was the R landing, is removed: from `AAPP::Hook`'s catalog, `Commit.pm`, the `09-event-telemetry.md` page, the telemetry test's event list and `examples/hooks/doc-write-check.sample`.
+
+```json
+{ "command": "amend", "event": "land", "plan_id": "P-152", "ledger": "P-152",
+  "record": "correction", "record_id": "C1", "by": "P-210", "reason": "<reason>",
+  "file": "lib/AAPP/Paths.pm, t/core/paths.t", "branch": "develop", "landed": "5f3e9b1", "commit": "a07d4e2" }
+```
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break`.
-- **Fallback Inventory**: `None (Clean Break)`: a new line kind and a new queue section; R lines unchanged. The amend payload's `r_num` becomes `record` / `record_id` with no alias: it exists only on the group's feature branch (P-205) and has never been on the development branch.
+- **Fallback Inventory**: `None (Clean Break)`: a new line kind and a new queue section; R lines unchanged. The amend payload's `r_num` becomes `record` / `record_id` with no alias: it exists only on the group's feature branch (P-205) and has never been on the development branch. `post-land` goes with no alias and nothing names it: its one landing reports through `post-amend` event `land`.
 
 ---
 
@@ -81,6 +90,7 @@ Task 1.1, the C line:
 Task 1.2, the queue section:
 - [ ] `t/verb/plan/queue.t::test_queue_ignores_corrections_section` -> `queue_entries` never reads a correction line; a reorder keeps the `## 🔧 Corrections` lines
 - [ ] `t/verb/amend.t::test_archived_adds_queue_section_when_missing` -> a queue without `## 🔧 Corrections` gets it at the end
+- [ ] `t/verb/plan/queue.t::test_corrections_read_and_write` -> `corrections` returns each line's `plan_id`, `correction`, `by`; `correction_set` rewrites `## 🔧 Corrections` only, `## 📋 Queued` byte-identical
 
 Task 2.1, `aapp amend archived`:
 - [ ] `t/verb/amend.t::test_archived_writes_c_line_and_queue_line` -> one commit `amend(archived): P-152 C1` writes the C line in the `done/` file and the line in `## 🔧 Corrections`
@@ -93,7 +103,7 @@ Task 2.1, `aapp amend archived`:
 - [ ] `t/verb/amend.t::test_archived_event_payload` -> `post-amend` carries event `archived`, `plan_id`, `record` `correction`, `record_id` `C1`, `file` (the paths), `by`, `reason`
 - [ ] `t/verb/amend.t::test_archived_ledger_is_its_own_file` -> an archived member of a group (its group in `current/`, or archived too) gets its C line in its own file, never in the group's
 - [ ] `t/verb/amend.t::test_archived_refuses_reason_too_long_for_changelog` -> a reason that makes the changelog line longer than `aapp.changelogMaxLen`: refused, nothing written
-- [ ] `t/verb/amend.t::test_payload_record_per_kind` -> `request` (`R1`), range `approve` (`R1..R3`), `decision` (`D1`, `answers` `R1`), `deviation` (`DEV-1`): `record` and `record_id` name each; no `r_num` in payload or event
+- [ ] `t/verb/amend.t::test_payload_record_per_kind` -> `request` (`R1`), range `approve` (`R1..R3`), `decision` (`D1`, `answers` `R1`), `deviation` (`DEV-1`), and `approve`, `refuse`, `withdraw` of a correction (`C1`): `record` and `record_id` name each; no `r_num` in payload or event; `branch` and `landed` absent
 
 Task 2.2, `aapp amend approve` on a C number:
 - [ ] `t/verb/amend.t::test_approve_correction_opens_mini_plan` -> the C line becomes `approved`; `amend-P152-C1` opens from the development branch, the paths its Target Files
@@ -117,16 +127,19 @@ Task 2.6, the amendment commit of a C mini plan:
 - [ ] `t/verb/commit.t::test_correction_landing_vetoed_by_pre_done` -> a `pre-done` veto (payload `type` `correction`, `files`) lands nothing; the C line and the mini plan stay (#286)
 - [ ] `t/core/pre-commit.t::test_amendment_commit_names_r_number` -> altered: gains the case `AAPP_AMENDMENT=C1` without a `CHANGELOG.md` change, refused; the R cases as before
 - [ ] `t/verb/commit.t::test_correction_refused_when_file_moved` -> a path changed on the development branch meanwhile is refused
+- [ ] `t/verb/commit.t::test_correction_landing_reports_post_amend` -> `post-amend` event `land`: `record` `correction`, `record_id` `C1`, `branch` the development branch, `landed` the code commit, `commit` the plans commit recording it; no `post-land` hook runs
+- [ ] `t/verb/commit.t::test_land_now_reports_post_amend` -> an R request's `land-now`: `post-amend` event `land`, `record` `request`, `record_id` `R<n>`, `branch` the ledger plan's parent, `landed`, `commit`; no `post-land` hook runs
 
 Task 2.7, `aapp status`:
 - [ ] `t/verb/status.t::test_status_lists_open_corrections` -> a queue line without a mini plan waits for approval (next action `aapp amend approve P-152 1`); with one it is in work
 - [ ] `t/core/output_json.t::test_json_open_corrections` -> `corrections` lists `plan_id`, `correction`, `by`, `in_work`
+- [ ] `t/verb/status.t::test_status_corrections_not_queued_plans` -> a correction line for an archived plan raises no "Queued plan … is not in .plans/current/" notice; the board's order is `queue_entries`'
 
 Order: step 6 of P-204, beside P-210, after P-217 (the `status` result).
 
 ### Phase 1: The record and the pointer
 - [ ] Task 1.1: `correction_parse` / `correction_render` in `AAPP::Doc::Plan`; `ledger_next(..., 'C')`; `AAPP::State` reads an archived plan's C lines and `ledger_file` returns an archived plan's own file (§2.2); the C number forms `1`, `C1`, `c1`. Tests: Required Tests, Task 1.1. Checked unchanged: `t/core/doc_plan.t::test_ledger_number_forms` (P-205; series `C` already there).
-- [ ] Task 1.2: The queue's `## 🔧 Corrections` section kept apart from `## 📋 Queued`. Tests: Required Tests, Task 1.2. Checked unchanged: `t/verb/plan/queue.t::test_queue_refusals`, `t/verb/plan/queue.t::test_queue_seeds_places_moves_and_removes`.
+- [ ] Task 1.2: The queue's `## 🔧 Corrections` section kept apart from `## 📋 Queued`; its one reader and writer, `AAPP::Plan::corrections` and `correction_set` (§2.3). Tests: Required Tests, Task 1.2. Checked unchanged: `t/verb/plan/queue.t::test_queue_refusals`, `t/verb/plan/queue.t::test_queue_seeds_places_moves_and_removes`.
 
 ### Phase 2: The commands, one task each
 - [ ] Task 2.1: `aapp amend archived` (§2.1): spec, `args_read`, result; requester, refusals (the changelog line's length included), the C line and the queue line in one commit `amend(archived): P-<n> C<k>`, `post-amend` with event `archived`; the amend payload's `record`, `record_id` and `answers` for every action, `r_num` gone (§2.6). Tests: Required Tests, Task 2.1. Altered: `t/verb/amend.t::test_subjects_and_event` (`record`, `record_id` in place of `r_num`) and the payload checks of the request and refuse tests at its side. Checked unchanged: `t/verb/amend.t::test_amend_refusals` and the other R tests P-205 moved into `t/verb/amend.t`; the refine and `post-group` payloads' `r_num` (`t/core/event_telemetry.t::test_refine_payload_shape`, `t/verb/group.t::test_add_payload`, `t/verb/group.t::test_strict_add_reports_r_num`).
@@ -134,12 +147,12 @@ Order: step 6 of P-204, beside P-210, after P-217 (the `status` result).
 - [ ] Task 2.3: `aapp amend refuse` on a C number. Tests: Required Tests, Task 2.3.
 - [ ] Task 2.4: `aapp amend withdraw` on a C number. Tests: Required Tests, Task 2.4. Checked unchanged: `t/verb/amend.t::test_amend_withdraw_requests`.
 - [ ] Task 2.5: `aapp amend status` of an archived plan. Tests: Required Tests, Task 2.5. Checked unchanged: `t/verb/amend.t::test_status_any_plan_any_status`.
-- [ ] Task 2.6: The amendment commit of a C mini plan (`aapp commit … amendment <n>`): its own changelog line (§2.4), landing through the `pre-done` gate with `type` `correction` (#286), the C line `landed`, the queue line removed. `PreCommit.pm` is not changed: its `R<n>` bypass already refuses a C commit without its line, which the altered pre-commit test proves. Tests: Required Tests, Task 2.6. Checked unchanged, an R request's commit as before: `t/verb/commit.t::test_amend_commit_for_itself`, `test_amend_commit_takes_its_file_once`, `test_amend_land_now_lands_through_its_mini_plan`, `test_amend_group_done_refuses_open_requests`, `test_land_now_runs_pre_done_gate` (`type` `amendment`).
-- [ ] Task 2.7: `aapp status`: the `## 🔧 Corrections` lines and their state; `corrections` in its result (§2.3). Tests: Required Tests, Task 2.7. Checked unchanged: `t/verb/status.t::test_status_shows_requests_waiting_for_approval`; `t/core/output_json.t::test_fields_match_reference` (the 08 page gains `corrections` with the key).
+- [ ] Task 2.6: The amendment commit of a C mini plan (`aapp commit … amendment <n>`): its own changelog line (§2.4), landing through the `pre-done` gate with `type` `correction` (#286), the C line `landed`, the queue line removed. Both landings, C and an R request's `land-now`, report through `post-amend` event `land` with `branch` and `landed`; `post-land` is removed from `AAPP::Hook`'s catalog, `Commit.pm`, `examples/hooks/doc-write-check.sample` and the event list of `t/core/event_telemetry.t` (§2.6). `PreCommit.pm` is not changed: its `R<n>` bypass already refuses a C commit without its line, which the altered pre-commit test proves. Tests: Required Tests, Task 2.6. Checked unchanged, an R request's commit as before: `t/verb/commit.t::test_amend_commit_for_itself`, `test_amend_commit_takes_its_file_once`, `test_amend_land_now_lands_through_its_mini_plan`, `test_amend_group_done_refuses_open_requests`, `test_land_now_runs_pre_done_gate` (`type` `amendment`).
+- [ ] Task 2.7: `aapp status`: the `## 🔧 Corrections` lines and their state; `corrections` in its result; the plans order read through `queue_entries` in place of its own pattern (§2.3). Tests: Required Tests, Task 2.7. Checked unchanged: `t/verb/status.t::test_status_shows_requests_waiting_for_approval`; `t/core/output_json.t::test_fields_match_reference` (the 08 page gains `corrections` with the key).
 
 ### Phase 3: Contracts and documentation
 - [ ] Task 3.1: Contract lines for every new or altered test (`lib/docs/core/doc_plan.md`, `lib/docs/core/miniplan.md` with the C row of its kinds table, `lib/docs/core/output_json.md`, `lib/docs/core/pre-commit.md`, `lib/docs/verbs/amend.md` with the payload's `record` / `record_id` / `answers`, `commit.md`, `status.md`, `plan.md`), each form in the help notation.
-- [ ] Task 3.2: `CHEATSHEET.md` and the user pages this plan's change touches (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/04-plugin-and-hook-engine.md` (`pre-done`'s `type` `correction`), `docs/reference/08-output-json.md`, `docs/reference/09-event-telemetry.md` (the amend payload's fields), `docs/reference/16-group-amendments.md`, `MANUAL.md`: the action, C lines, the correction's changelog line, the small-correction rule; each re-checked against the code at refine.
+- [ ] Task 3.2: `CHEATSHEET.md` and the user pages this plan's change touches (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/04-plugin-and-hook-engine.md` (`pre-done`'s `type` `correction`), `docs/reference/08-output-json.md`, `docs/reference/09-event-telemetry.md` (the amend payload's fields, event `land`, the `post-land` section removed), `docs/reference/16-group-amendments.md`, `MANUAL.md`: the action, C lines, the correction's changelog line, the small-correction rule; each re-checked against the code at refine.
 - [ ] Task 3.3: The final member of P-204 gets the clean-up task for `templates/seeds/plans_road_map.md`: the `## 🔧 Corrections` section and the queue's role note.
 - [ ] Task 3.4: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the action and the second writer into archived plans.
 
@@ -183,6 +196,9 @@ Order: step 6 of P-204, beside P-210, after P-217 (the `status` result).
 - [ ] `t/core/pre-commit.t` -> The C case of the amendment changelog test.
 - [ ] `lib/docs/core/pre-commit.md` -> Its contract line.
 - [ ] `docs/reference/04-plugin-and-hook-engine.md` -> `pre-done`'s `type` `correction`.
+- [ ] `lib/AAPP/Hook.pm` -> `post-land` leaves the hook catalog.
+- [ ] `t/core/event_telemetry.t` -> `post-land` leaves the sample logger's event list.
+- [ ] `examples/hooks/doc-write-check.sample` -> `post-land` leaves its event loop.
 
 ### 🧪 Required Test Files
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
@@ -208,6 +224,7 @@ Order: step 6 of P-204, beside P-210, after P-217 (the `status` result).
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-28:** `status` reads the queue through `queue_entries`; `corrections` / `correction_set` own the Corrections section; landings (C and R `land-now`) report through `post-amend` event `land` with `branch` and `landed`, `post-land` removed; `Hook.pm`, the telemetry test and the doc-write sample join the Target Files.
 * **2026-11-28:** Pre-freeze audit against the feature branch: a correction writes its own changelog line (`<reason>, correction C<k> (P-<n>)`, `### Fixed`); `pre-done` `type` `correction`; the amend payload names its line by `record` / `record_id` (`answers` for a decision), `r_num` gone (§2.6); `ledger_file` returns an archived plan's own file; `MiniPlan::amendment` takes the record; the pre-commit test gains the C case; `04-plugin-and-hook-engine.md`, `t/core/pre-commit.t` and its contract join the Target Files.
 * **2026-11-25:** Test inventory: Required Tests grouped by task; each task names the R-request, mini plan, queue and status tests it keeps green.
 * **2026-11-24:** `reason` replaces `why`: the placeholders, the C line's field and state, the payload field, two test names.
