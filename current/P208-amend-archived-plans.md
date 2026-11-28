@@ -104,9 +104,9 @@ Task 1.1, the C line:
 - [x] `t/core/doc_plan.t::test_line_kinds_round_trip` -> gains a C line; the R line beside it parses as before
 
 Task 1.2, the queue section:
-- [ ] `t/verb/plan/queue.t::test_queue_ignores_corrections_section` -> `queue_entries` never reads a correction line; a reorder keeps the `## 🔧 Corrections` lines
+- [x] `t/verb/plan/queue.t::test_queue_ignores_corrections_section` -> `queue_entries` never reads a correction line; a reorder keeps the `## 🔧 Corrections` lines
 - [ ] `t/verb/amend.t::test_archived_adds_queue_section_when_missing` -> a queue without `## 🔧 Corrections` gets it at the end
-- [ ] `t/verb/plan/queue.t::test_corrections_read_and_write` -> `corrections` returns each line's `plan_id`, `correction`, `by`; `correction_set` rewrites `## 🔧 Corrections` only, `## 📋 Queued` byte-identical
+- [x] `t/verb/plan/queue.t::test_corrections_read_and_write` -> `corrections` returns each line's `plan_id`, `correction`, `by`; `correction_set` rewrites `## 🔧 Corrections` only, `## 📋 Queued` byte-identical
 
 Task 2.1, `aapp amend archived`:
 - [ ] `t/verb/amend.t::test_archived_writes_c_line_and_queue_line` -> one commit `amend(archived): P-152 C1` writes the C line in the `done/` file and the line in `## 🔧 Corrections`
