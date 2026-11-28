@@ -148,9 +148,9 @@ Task 2.6, the amendment commit of a C mini plan:
 - [x] `t/verb/commit.t::test_land_now_reports_post_amend` -> an R request's `land-now`: `post-amend` event `land`, `record` `request`, `record_id` `R<n>`, `branch` the ledger plan's parent, `landed`, `commit`; no `post-land` hook runs
 
 Task 2.7, `aapp status`:
-- [ ] `t/verb/status.t::test_status_lists_open_corrections` -> a queue line without a mini plan waits for approval (next action `aapp amend approve P-152 1`); with one it is in work
-- [ ] `t/core/output_json.t::test_json_open_corrections` -> `corrections` lists `plan_id`, `correction`, `by`, `in_work`
-- [ ] `t/verb/status.t::test_status_corrections_not_queued_plans` -> a correction line for an archived plan raises no "Queued plan … is not in .plans/current/" notice; a queued plan missing from `current/` still raises it; the board's order is `queue_entries`'
+- [x] `t/verb/status.t::test_status_lists_open_corrections` -> a queue line without a mini plan waits for approval (next action `aapp amend approve P-152 1`); with one it is in work
+- [x] `t/core/output_json.t::test_json_open_corrections` -> `corrections` lists `plan_id`, `correction`, `by`, `in_work`
+- [x] `t/verb/status.t::test_status_corrections_not_queued_plans` -> a correction line for an archived plan raises no "Queued plan … is not in .plans/current/" notice; a queued plan missing from `current/` still raises it; the board's order is `queue_entries`'
 
 Order: step 6 of P-204, beside P-210, after P-217 (the `status` result).
 
@@ -165,7 +165,7 @@ Order: step 6 of P-204, beside P-210, after P-217 (the `status` result).
 - [x] Task 2.4: `aapp amend withdraw` on a C number. Tests: Required Tests, Task 2.4. Checked unchanged: `t/verb/amend.t::test_amend_withdraw_requests`.
 - [x] Task 2.5: `aapp amend status` of an archived plan. Tests: Required Tests, Task 2.5. Checked unchanged: `t/verb/amend.t::test_status_any_plan_any_status`.
 - [x] Task 2.6: The amendment commit of a C mini plan (`aapp commit … amendment <n>`): its own changelog line (§2.4), landing through the `pre-done` gate with `type` `correction` (#286), the C line `landed`, the queue line removed; after a veto the C line `committed`, and `aapp commit amend` in the mini plan folds the fix in and lands again, for a C and an R `land-now` (§2.4). Both landings, C and an R request's `land-now`, report through `post-amend` event `land` with `branch` and `landed`; `post-land` is removed from `AAPP::Hook`'s catalog, `Commit.pm`, `examples/hooks/doc-write-check.sample` and the event list of `t/core/event_telemetry.t` (§2.6). `PreCommit.pm` is not changed: its `R<n>` bypass already refuses a C commit without its line, which the altered pre-commit test proves. Tests: Required Tests, Task 2.6. Checked unchanged, an R request's commit as before: `t/verb/commit.t::test_amend_commit_for_itself`, `test_amend_commit_takes_its_file_once`, `test_amend_land_now_lands_through_its_mini_plan`, `test_amend_group_done_refuses_open_requests`, `test_land_now_runs_pre_done_gate` (`type` `amendment`).
-- [ ] Task 2.7: `aapp status`: the `## 🔧 Corrections` lines and their state; `corrections` in its result; the plans order read through `queue_entries` in place of its own pattern (§2.3). Tests: Required Tests, Task 2.7. Checked unchanged: `t/verb/status.t::test_status_shows_requests_waiting_for_approval`; `t/core/output_json.t::test_fields_match_reference` (the 08 page gains `corrections` with the key).
+- [x] Task 2.7: `aapp status`: the `## 🔧 Corrections` lines and their state; `corrections` in its result; the plans order read through `queue_entries` in place of its own pattern (§2.3). Tests: Required Tests, Task 2.7. Checked unchanged: `t/verb/status.t::test_status_shows_requests_waiting_for_approval`; `t/core/output_json.t::test_fields_match_reference` (the 08 page gains `corrections` with the key).
 
 ### Phase 3: Contracts and documentation
 - [ ] Task 3.1: Contract lines for every new or altered test (`lib/docs/core/doc_plan.md`, `lib/docs/core/miniplan.md` with the C row of its kinds table, `lib/docs/core/output_json.md`, `lib/docs/core/pre-commit.md`, `lib/docs/verbs/amend.md` with the payload's `record` / `record_id` / `answers`, `commit.md`, `status.md`, `plan.md`), each form in the help notation.
