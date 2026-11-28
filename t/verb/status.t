@@ -5,8 +5,9 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::JSON  ();
-use AAPP::Tests ();
+use AAPP::Doc::Plan ();
+use AAPP::JSON      ();
+use AAPP::Tests     ();
 
 # Each test_<name> sub is described by its line in lib/docs/verbs/status.md. Run alone: perl -Ilib t/verb/status.t
 # Checks only: each reads the snapshot of the action %NEEDS names (t/actions/E0.pm; inventory
@@ -568,6 +569,60 @@ sub test_roadmap_first_three_of_queue
     my $roadmap = status_json($self)->{overview}{roadmap_plans} // [];
     $self->eq_or_die( "@{$roadmap}", "@id[3, 2, 1]", 'the first three of plans_road_map.md' );
     $self->match_or_die( $self->verb_call( 'status', 'short' )->{out}, qr/Roadmap: \Q$id[3], $id[2], $id[1]\E\)/, 'the overview line names them' );
+    return 1;
+}
+
+# Usage     : seed_corrections($self, 'repo-name')
+# Purpose   : In a fresh repository: archived plan P-152 in done/, the development branch 'develop', its
+#             correction C1 requested and C2 approved (its mini plan open), each through the verbs; the
+#             pickup queue emptied.
+# Returns   : 1
+sub seed_corrections
+{
+    my ( $self, $name ) = @_;
+    $self->fresh_repo($name);
+    AAPP::Tests::plan_write(
+        '.plans/done/P152-old.md',
+        AAPP::Tests::plan_fixture(
+            'Plan P-152: Old', [ 'Target Issue / Milestone' => 'none', 'Plan ID' => 'P-152', Status => '✅ Done', Base => 'main' ],
+            [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, '- [x] `src/a.py` -> shipped' ]
+        )
+    );
+    AAPP::Tests::write_text( '.plans/pickup.md', "# Pickup\n" );
+    $self->ok_cmd( 'git', '-C', '.plans', 'add', '-A' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'fixture: archived P-152', '--no-verify' );
+    my $branch = $self->ok_cmd( 'git', 'rev-parse', '--abbrev-ref', 'HEAD' )->{out} =~ s/\s+\z//r;
+    $self->ok_cmd( 'git', 'branch', 'develop', 'HEAD' ) if $branch ne 'develop';
+    $self->eq_or_die( $self->verb_call( 'amend', 'archived', 'P-152', 'file', 'src/a.py', 'fix a' )->{exit}, 0, 'C1 requested' );
+    $self->eq_or_die( $self->verb_call( 'amend', 'archived', 'P-152', 'file', 'src/b.py', 'fix b' )->{exit}, 0, 'C2 requested' );
+    my $app = $self->verb_call( 'amend', 'approve', 'P-152', '2' );
+    $self->eq_or_die( $app->{exit}, 0, 'C2 approved: ' . $app->{err} );
+    return 1;
+}
+
+sub test_status_lists_open_corrections
+{
+    my ($self) = @_;
+    seed_corrections( $self, 'open-corrections' );
+    my $out = flat( $self->verb_call('status')->{out} );
+    $self->true_or_die( index( $out, 'P-152 C1 (by —): waits for approval: aapp amend approve P-152 1' ) >= 0, 'C1 waits for approval', $out );
+    $self->true_or_die( index( $out, 'P-152 C2 (by —): in work in .workspace/amend-P152-C2' ) >= 0, 'C2 is in work', $out );
+    my $doc = status_json($self);
+    $self->eq_or_die( $doc->{next_action}{command} // '', 'aapp amend approve P-152 1', 'the next action approves C1' );
+    $self->eq_or_die( $doc->{next_action}{kind} // '', 'approve', 'its kind' );
+    return 1;
+}
+
+sub test_status_corrections_not_queued_plans
+{
+    my ($self) = @_;
+    seed_corrections( $self, 'corrections-not-queued' );
+    my $rm = AAPP::Tests::read_text('.plans/plans_road_map.md') =~ s/^### Normal$/### Normal\n- `P-77` Gone/mr;
+    AAPP::Tests::write_text( '.plans/plans_road_map.md', $rm );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'fixture: a queued plan that left current/', '--no-verify' );
+    my $out = flat( $self->verb_call('status')->{out} );
+    $self->true_or_die( index( $out, 'Queued plan P-152 is not in .plans/current/' ) < 0, 'a correction line raises no notice', $out );
+    $self->true_or_die( index( $out, 'Queued plan P-77 is not in .plans/current/' ) >= 0, 'a queued plan missing from current/ still does', $out );
     return 1;
 }
 

@@ -83,6 +83,21 @@ sub test_names_per_kind
     return 1;
 }
 
+sub test_amendment_mini_plan_c_key
+{
+    my ($self) = @_;
+    my ($c) = call( $self, 'amendment', 'P-152', 'C1' );
+    $self->eq_or_die( join( '|', @{$c}{qw(name file_rel wt_rel branch label binding what retry)} ),
+        'amend-P152-C1|current/amend-P152-C1.md|.workspace/amend-P152-C1|amend/P152-C1|C1 (P-152)|amend-P152-C1|correction|aapp commit "<msg>" amendment 1', 'a correction\'s names' );
+    my ($back) = call( $self, 'of_name', 'current/amend-P152-C1.md' );
+    $self->eq_or_die( "$back->{kind} $back->{key} $back->{what}", 'amendment P152-C1 correction', 'of_name reads it back' );
+    foreach my $record ( 125, 'R125' ) {
+        my ($r) = call( $self, 'amendment', 'P-111', $record );
+        $self->eq_or_die( "$r->{name} $r->{what}", 'amend-P111-R125 amendment', "amendment('P-111', '$record') names the request's mini plan" );
+    }
+    return 1;
+}
+
 sub test_matcher_knows_mini_plans_only
 {
     my ($self) = @_;

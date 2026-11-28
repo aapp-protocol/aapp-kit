@@ -8,6 +8,7 @@ use 5.026;
 use Cwd ();
 use File::Path ();
 use AAPP::Constants qw(RETURN_OK);
+use AAPP::Doc::Plan ();
 use AAPP::JSON ();
 use AAPP::Tests ();
 
@@ -456,6 +457,36 @@ sub test_json_group_landing
     $self->eq_or_die( $g{$fid}{landing}, 'feature', 'a feature group carries landing feature' );
     $self->eq_or_die( $g{$pid}{landing}, 'parent',  'a parent group carries landing parent' );
     $self->true_or_die( exists $g{$pid}{feature_branch} && !defined $g{$pid}{feature_branch}, 'feature_branch is null for a parent group' );
+    return 1;
+}
+
+sub test_json_open_corrections
+{
+    my ($self) = @_;
+    $self->fresh_repo('json-corrections');
+    AAPP::Tests::plan_write(
+        '.plans/done/P152-old.md',
+        AAPP::Tests::plan_fixture(
+            'Plan P-152: Old', [ 'Target Issue / Milestone' => 'none', 'Plan ID' => 'P-152', Status => '✅ Done', Base => 'main' ],
+            [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, '- [x] `src/a.py` -> shipped' ]
+        )
+    );
+    $self->ok_cmd( 'git', '-C', '.plans', 'add', '-A' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'fixture: archived P-152', '--no-verify' );
+    my $branch = $self->ok_cmd( 'git', 'rev-parse', '--abbrev-ref', 'HEAD' )->{out} =~ s/\s+\z//r;
+    $self->ok_cmd( 'git', 'branch', 'develop', 'HEAD' ) if $branch ne 'develop';
+    my ( undef, $none ) = AAPP::JSON::decode( $self->verb_call( 'status', 'json' )->{out} );
+    $self->true_or_die( ref( $none->{corrections} ) eq 'ARRAY' && !@{ $none->{corrections} }, 'no correction: an empty list' );
+    $self->eq_or_die( $self->verb_call( 'amend', 'archived', 'P-152', 'file', 'src/a.py', 'fix a' )->{exit}, 0, 'C1 requested' );
+    $self->eq_or_die( $self->verb_call( 'amend', 'archived', 'P-152', 'file', 'src/b.py', 'fix b' )->{exit}, 0, 'C2 requested' );
+    $self->eq_or_die( $self->verb_call( 'amend', 'approve', 'P-152', '2' )->{exit}, 0, 'C2 approved' );
+    my ( undef, $doc ) = AAPP::JSON::decode( $self->verb_call( 'status', 'json' )->{out} );
+    my @c = @{ $doc->{corrections} // [] };
+    $self->eq_or_die( join( ',', AAPP::JSON::key_order( $c[0] // {} ) ), 'plan_id,correction,by,in_work', 'each correction\'s keys, in order' );
+    $self->eq_or_die( join( ' ', map { "$_->{plan_id}:$_->{correction}:$_->{by}:" . ( $_->{in_work} ? 'true' : 'false' ) } @c ), 'P-152:1:—:false P-152:2:—:true', 'the open corrections' );
+    my @keys = AAPP::JSON::key_order($doc);
+    my ($at) = grep { $keys[$_] eq 'corrections' } 0 .. $#keys;
+    $self->eq_or_die( defined $at ? $keys[ $at - 1 ] : '', 'plans', '`corrections` follows `plans`' );
     return 1;
 }
 

@@ -1191,6 +1191,55 @@ sub request_render
     return "$line — $r->{state}";
 }
 
+# Usage     : my $c = correction_parse('- **C1** 2026-11-23 · P-210 · files 2 · `a.pm`, `b.pm` · reason — requested')
+# Purpose   : A correction to an archived plan: the state after its last ' — ', 'files <N>' and exactly N
+#             backticked paths joined by ', ', then the reason. A count that does not match fails.
+# Returns   : { n, date, requester, files (array ref), reason, state }, or undef.
+sub correction_parse
+{
+    my ($line) = @_;
+    my $bare = AAPP::Doc::bare($line);
+    my $dash = rindex( $bare, ' — ' );
+    if ( substr( $bare, 0, 5 ) ne '- **C' || $dash < 0 ) {
+        return;
+    }
+    my $state = substr( $bare, $dash + 3 );
+    $state =~ s/\s+\z//;
+    my $stars = index( $bare, '** ', 5 );
+    return if $stars < 6 || $state eq '';
+    my $n = substr( $bare, 5, $stars - 5 );
+    return if $n =~ /[^0-9]/;
+    my $body = substr( $bare, $stars + 3, $dash - $stars - 3 );
+    my ( $date, $requester, $count, $rest ) = split( / · /, $body, 4 );
+    return if !defined $rest || $date =~ /\s/ || $requester =~ /\s/ || $count !~ /^files ([1-9][0-9]*)\z/;
+    my $want = $1;
+    my ( @files, $at );
+    $at = 0;
+    foreach my $i ( 1 .. $want ) {
+        return if substr( $rest, $at, 1 ) ne '`';
+        my $close = index( $rest, '`', $at + 1 );
+        return if $close < $at + 2;
+        push @files, substr( $rest, $at + 1, $close - $at - 1 );
+        $at = $close + 1;
+        my $sep = $i < $want ? ', ' : ' · ';
+        return if substr( $rest, $at, length($sep) ) ne $sep;
+        $at += length($sep);
+    }
+    my $reason = substr( $rest, $at );
+    return if $reason eq '';
+    return { n => $n + 0, date => $date, requester => $requester, files => \@files, reason => $reason, state => $state };
+}
+
+# Usage     : my $line = correction_render(\%c)
+# Purpose   : A correction line with its state, the form correction_parse reads back.
+# Returns   : The line.
+sub correction_render
+{
+    my ($c) = @_;
+    my @files = @{ $c->{files} };
+    return "- **C$c->{n}** $c->{date} · $c->{requester} · files " . scalar(@files) . ' · ' . join( ', ', map {"`$_`"} @files ) . " · $c->{reason} — $c->{state}";
+}
+
 # The ledger series a number may name, and whether a series takes ranges and 'all'.
 our %LEDGER_SERIES = ( R => { ranges => 1 }, C => { ranges => 0 } );
 

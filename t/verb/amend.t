@@ -511,6 +511,345 @@ sub test_land_now_parent_group_lands_on_parent
     return 1;
 }
 
+# The archived plans of the correction fixture.
+my $DONE     = '.plans/done/P152-old.md';
+my $RELEASED = '.plans/release/v0.9.0/plans/P90-rel.md';
+
+# Usage     : seed_archived($self)
+# Purpose   : seed_solo_and_group's plans, and two archived plans: P-152 in done/, a member of group P-10,
+#             whose '### Amendments' holds the landing records of R4 and R5; P-90 in release/v0.9.0/plans/.
+#             The development branch 'develop' at main.
+# Returns   : 1
+sub seed_archived
+{
+    my ($self) = @_;
+    seed_solo_and_group($self);
+    return seed_archived_plans($self);
+}
+
+# Usage     : seed_archived_plans($self)
+# Purpose   : seed_archived's archived plans and development branch, on a project seed_solo_and_group made.
+# Returns   : 1
+sub seed_archived_plans
+{
+    my ($self) = @_;
+    my @done = ( 'Target Issue / Milestone' => 'none', Status => '✅ Done', Base => 'main' );
+    AAPP::Tests::plan_write(
+        $DONE,
+        AAPP::Tests::plan_fixture(
+            'Plan P-152: Old', [ @done, 'Plan ID' => 'P-152', Group => 'P-10' ],
+            [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, '- [x] `lib/old.pm` -> shipped', '### Amendments',
+                '- R4 2026-11-01 · `lib/x.pm` · first (by P-152, landed `abc1234`)', '- R5 2026-11-02 · `lib/y.pm` · second (by P-152, landed `abc1235`)' ]
+        )
+    );
+    AAPP::Tests::plan_write( $RELEASED, AAPP::Tests::plan_fixture( 'Plan P-90: Released', [ @done, 'Plan ID' => 'P-90' ], [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, '- [x] `README.md` -> shipped' ] ) );
+    $self->git_or_die( 'stage archived', AAPP::Git::Index::stage( [ 'done/P152-old.md', 'release/v0.9.0/plans/P90-rel.md' ], { dir => '.plans' } ) );
+    $self->git_or_die( 'commit archived', AAPP::Git::Index::commit( 'plan(done): seed archived plans', { dir => '.plans', hooks => 0 } ) );
+    $self->ok_cmd( 'git', 'branch', 'develop', 'main' );
+    return 1;
+}
+
+# Usage     : my @c = corrections_of($file)
+# Purpose   : An archived plan's C lines, read through their parser.
+# Returns   : List of hash refs (as AAPP::Doc::Plan::correction_parse).
+sub corrections_of
+{
+    my ($file) = @_;
+    return grep {defined} map { AAPP::Doc::Plan::correction_parse($_) } split( /\n/, AAPP::Tests::read_text($file) );
+}
+
+# Usage     : my $line = queue_corrections()
+# Purpose   : The lines of the plans queue's '## 🔧 Corrections' section.
+# Returns   : The lines joined by newlines; '' without the section.
+sub queue_corrections
+{
+    my $text = AAPP::Tests::read_text('.plans/plans_road_map.md');
+    my ($section) = $text =~ /^## 🔧 Corrections\n(.*?)(?=^## |\z)/ms;
+    return join( "\n", grep {/^- /} split( /\n/, $section // '' ) );
+}
+
+sub test_archived_writes_c_line_and_queue_line
+{
+    my ($self) = @_;
+    seed_archived($self);
+    ok_call( $self, amend_in( $self, '.workspace/P1', 'archived', 'P-152', 'file', 'lib/AAPP/Paths.pm', 'file', 't/core/paths.t', 'Paths owns the kit dir' ), 'archived' );
+    my @c = corrections_of($DONE);
+    $self->eq_or_die( join( '|', map { "C$_->{n} $_->{requester} " . join( ',', @{ $_->{files} } ) . " $_->{reason} $_->{state}" } @c ),
+        'C1 P-1 lib/AAPP/Paths.pm,t/core/paths.t Paths owns the kit dir requested', 'the C line in the done/ file' );
+    $self->eq_or_die( queue_corrections(), '- `P-152` C1 · by `P-1`', 'its line in the queue' );
+    my $last = $self->ok_cmd( 'git', '-C', '.plans', 'show', '--name-only', '--format=%s', 'HEAD' )->{out};
+    $self->eq_or_die( $last, "amend(archived): P-152 C1\n\ndone/P152-old.md\nplans_road_map.md\n", 'one commit holds both' );
+    return 1;
+}
+
+sub test_archived_adds_queue_section_when_missing
+{
+    my ($self) = @_;
+    seed_archived($self);
+    my $before = AAPP::Tests::read_text('.plans/plans_road_map.md');
+    $self->true_or_die( index( $before, '## 🔧 Corrections' ) < 0, 'the seed queue has no Corrections section' );
+    ok_call( $self, amend_in( $self, '.', 'archived', 'P-90', 'file', 'README.md', 'a path' ), 'archived' );
+    $self->eq_or_die( AAPP::Tests::read_text('.plans/plans_road_map.md'), $before . "\n## 🔧 Corrections\n- `P-90` C1 · by —\n", 'the section is added at the end' );
+    return 1;
+}
+
+sub test_archived_numbers_from_its_file
+{
+    my ($self) = @_;
+    seed_archived($self);
+    ok_call( $self, amend_in( $self, '.', 'archived', 'P-152', 'file', 'a.pm', 'one' ), 'C1' );
+    ok_call( $self, amend_in( $self, '.', 'archived', 'P-152', 'file', 'b.pm', 'two' ), 'C2' );
+    $self->eq_or_die( join( ',', map {"C$_->{n}"} corrections_of($DONE) ), 'C1,C2', 'C numbers count the C lines only, not R4 and R5' );
+    ok_call( $self, amend_in( $self, '.', 'archived', 'P-90', 'file', 'c.pm', 'three' ), 'C1 of P-90' );
+    $self->eq_or_die( join( ',', map {"C$_->{n}"} corrections_of($RELEASED) ), 'C1', 'each archived plan numbers its own' );
+    return 1;
+}
+
+sub test_archived_finds_released_plan
+{
+    my ($self) = @_;
+    seed_archived($self);
+    ok_call( $self, amend_in( $self, '.', 'archived', 'P-90', 'file', 'README.md', 'a path' ), 'archived P-90' );
+    $self->eq_or_die( scalar( corrections_of($RELEASED) ), 1, 'the C line is written in release/v0.9.0/plans/' );
+    $self->match_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'log', '-1', '--format=%s' )->{out}, qr/^amend\(archived\): P-90 C1$/, 'its subject' );
+    return 1;
+}
+
+sub test_archived_refuses_current_plan
+{
+    my ($self) = @_;
+    seed_archived($self);
+    my $head = plans_head($self);
+    my $r    = amend_in( $self, '.', 'archived', 'P-1', 'file', 'a.pm', 'reason' );
+    $self->eq_or_die( $r->{exit}, 1, 'a plan in current/ is refused' );
+    $self->match_or_die( $r->{all}, qr/aapp amend request/, 'naming aapp amend request' );
+    $self->eq_or_die( plans_head($self), $head, 'nothing committed' );
+    return 1;
+}
+
+sub test_archived_refuses_unknown_id
+{
+    my ($self) = @_;
+    seed_archived($self);
+    my $head = plans_head($self);
+    my $r    = amend_in( $self, '.', 'archived', 'P-999', 'file', 'a.pm', 'reason' );
+    $self->eq_or_die( $r->{exit}, 1, 'an unknown id is refused' );
+    $self->eq_or_die( plans_head($self), $head, 'nothing committed' );
+    $self->true_or_die( index( AAPP::Tests::read_text('.plans/plans_road_map.md'), 'Corrections' ) < 0, 'nothing written' );
+    return 1;
+}
+
+sub test_archived_needs_file_and_reason_last
+{
+    my ($self) = @_;
+    seed_archived($self);
+    my $head = plans_head($self);
+    foreach my $args ( [ 'P-152', 'reason' ], [ 'P-152', 'file', 'a.pm' ], [ 'P-152', 'reason', 'file', 'a.pm' ] ) {
+        my $r = amend_in( $self, '.', 'archived', @{$args} );
+        $self->eq_or_die( $r->{exit}, 1, "archived @{$args} is refused" );
+    }
+    $self->eq_or_die( plans_head($self), $head, 'nothing committed' );
+    $self->eq_or_die( scalar( corrections_of($DONE) ), 0, 'nothing written' );
+    return 1;
+}
+
+sub test_archived_requester_dev_plan_or_ad_hoc
+{
+    my ($self) = @_;
+    seed_archived($self);
+    ok_call( $self, amend_in( $self, '.workspace/P2', 'archived', 'P-152', 'file', 'a.pm', 'from a member' ), 'from P-2' );
+    ok_call( $self, amend_in( $self, '.', 'archived', 'P-152', 'file', 'b.pm', 'ad hoc' ), 'from the main checkout' );
+    $self->eq_or_die( join( ',', map { $_->{requester} } corrections_of($DONE) ), 'P-2,—', 'the plan in development, or — ad hoc' );
+    $self->eq_or_die( queue_corrections(), "- `P-152` C1 · by `P-2`\n- `P-152` C2 · by —", 'the queue names each requester' );
+    return 1;
+}
+
+sub test_archived_event_payload
+{
+    my ($self) = @_;
+    seed_archived($self);
+    my $r = ok_call( $self, amend_in( $self, '.workspace/P1', 'archived', 'P-152', 'file', 'a.pm', 'file', 'b.pm', 'two files' ), 'archived' );
+    my $data = $self->event_or_die( $r, 'amend', 'archived', plan_id => 'P-152', ledger => 'P-152', record => 'correction', record_id => 'C1', by => 'P-1', reason => 'two files', file => 'a.pm, b.pm' );
+    $self->true_or_die( !exists $data->{r_num} && !exists $data->{branch} && !exists $data->{landed}, 'no r_num, branch or landed' );
+    return 1;
+}
+
+sub test_archived_ledger_is_its_own_file
+{
+    my ($self) = @_;
+    seed_archived($self);
+    my $group = AAPP::Tests::read_text($GROUP);
+    ok_call( $self, amend_in( $self, '.', 'archived', 'P-152', 'file', 'a.pm', 'group in current/' ), 'group in current/' );
+    $self->eq_or_die( scalar( corrections_of($DONE) ), 1, 'the C line is in the member\'s own file' );
+    $self->eq_or_die( AAPP::Tests::read_text($GROUP), $group, 'never in the group\'s' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'mv', 'current/P10-group.md', 'done/P10-group.md' );
+    $self->git_or_die( 'commit group archived', AAPP::Git::Index::commit( 'plan(done): archive P-10', { dir => '.plans', hooks => 0 } ) );
+    ok_call( $self, amend_in( $self, '.', 'archived', 'P-152', 'file', 'b.pm', 'group archived too' ), 'group archived' );
+    $self->eq_or_die( scalar( corrections_of($DONE) ), 2, 'still its own file' );
+    $self->eq_or_die( scalar( corrections_of('.plans/done/P10-group.md') ), 0, 'none in the archived group' );
+    return 1;
+}
+
+sub test_archived_refuses_reason_too_long_for_changelog
+{
+    my ($self) = @_;
+    seed_archived($self);
+    $self->ok_cmd( 'git', 'config', 'aapp.changelogMaxLen', '40' );
+    my $head = plans_head($self);
+    my $r    = amend_in( $self, '.', 'archived', 'P-152', 'file', 'a.pm', 'a reason long enough to pass the limit' );
+    $self->eq_or_die( $r->{exit}, 1, 'refused' );
+    $self->match_or_die( $r->{all}, qr/aapp\.changelogMaxLen/, 'naming the setting' );
+    $self->eq_or_die( plans_head($self), $head, 'nothing committed' );
+    $self->eq_or_die( scalar( corrections_of($DONE) ), 0, 'nothing written' );
+    ok_call( $self, amend_in( $self, '.', 'archived', 'P-152', 'file', 'a.pm', 'short' ), 'a short reason passes' );
+    return 1;
+}
+
+sub test_approve_correction_opens_mini_plan
+{
+    my ($self) = @_;
+    seed_archived($self);
+    ok_call( $self, amend_in( $self, '.workspace/P1', 'archived', 'P-152', 'file', 'src/a.py', 'file', 'src/b.py', 'two paths' ), 'C1' );
+    my $app = ok_call( $self, amend_in( $self, '.', 'approve', 'P-152', '1' ), 'approve C1' );
+    my ($c1) = corrections_of($DONE);
+    $self->eq_or_die( $c1->{state}, 'approved', 'the C line is approved' );
+    my $mp = '.plans/current/amend-P152-C1.md';
+    $self->true_or_die( -f $mp && -d '.workspace/amend-P152-C1', 'its mini plan and worktree are open' );
+    my $dev = $self->ok_cmd( 'git', 'rev-parse', 'develop' )->{out};
+    $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.workspace/amend-P152-C1', 'rev-parse', 'HEAD' )->{out}, $dev, 'cut from the development branch' );
+    my @targets = map { $_->{path} } grep { !$_->{done} } AAPP::Tests::plan_entries( $mp, 'target' );
+    $self->eq_or_die( join( ',', @targets ), 'src/a.py,src/b.py', "the correction's paths are its Target Files" );
+    $self->match_or_die( $app->{all}, qr/aapp commit "<msg>" amendment 1/, 'the message names the commit' );
+    my $last = $self->ok_cmd( 'git', '-C', '.plans', 'show', '--name-only', '--format=%s', 'HEAD' )->{out};
+    $self->eq_or_die( $last, "amend(approve): P-152 C1\n\ncurrent/amend-P152-C1.md\ndone/P152-old.md\n", 'one commit: the C line and the mini plan' );
+    $self->eq_or_die( queue_corrections(), '- `P-152` C1 · by `P-1`', 'the queue line stays' );
+    my $again = amend_in( $self, '.', 'approve', 'P-152', '1' );
+    $self->eq_or_die( $again->{exit}, 1, 'an approved correction is not approved again' );
+    return 1;
+}
+
+sub test_approve_number_forms
+{
+    my ($self) = @_;
+    seed_archived($self);
+    foreach my $form ( '1', 'C2', 'c3' ) {
+        ok_call( $self, amend_in( $self, '.', 'archived', 'P-152', 'file', "src/$form.py", "form $form" ), "a correction for $form" );
+    }
+    foreach my $form ( '1', 'C2', 'c3' ) {
+        ok_call( $self, amend_in( $self, '.', 'approve', 'P-152', $form ), "approve $form" );
+    }
+    $self->eq_or_die( join( ',', map { "C$_->{n}:$_->{state}" } corrections_of($DONE) ), 'C1:approved,C2:approved,C3:approved', '1, C2 and c3 each approve their correction' );
+    foreach my $bad ( 'R1', '1..2', 'all' ) {
+        $self->eq_or_die( amend_in( $self, '.', 'approve', 'P-152', $bad )->{exit}, 1, "'$bad' names no correction" );
+    }
+    return 1;
+}
+
+sub test_refuse_correction
+{
+    my ($self) = @_;
+    seed_archived($self);
+    ok_call( $self, amend_in( $self, '.workspace/P1', 'archived', 'P-152', 'file', 'src/a.py', 'a fix' ), 'C1' );
+    ok_call( $self, amend_in( $self, '.', 'archived', 'P-152', 'file', 'src/b.py', 'another' ), 'C2' );
+    ok_call( $self, amend_in( $self, '.', 'refuse', 'P-152', 'C1', 'a new plan instead' ), 'refuse C1' );
+    my ($c1) = corrections_of($DONE);
+    $self->eq_or_die( $c1->{state}, 'refused · a new plan instead', 'the C line is refused with its reason' );
+    $self->eq_or_die( queue_corrections(), '- `P-152` C2 · by —', 'its queue line goes, the other stays' );
+    $self->true_or_die( !-e '.plans/current/amend-P152-C1.md' && !-e '.workspace/amend-P152-C1', 'no mini plan is opened' );
+    $self->match_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'log', '-1', '--format=%s' )->{out}, qr/^amend\(refuse\): P-152 C1$/, 'its subject' );
+    $self->eq_or_die( amend_in( $self, '.', 'refuse', 'P-152', '1', 'again' )->{exit}, 1, 'a refused correction is not refused again' );
+    return 1;
+}
+
+sub test_withdraw_correction_drops_mini_plan
+{
+    my ($self) = @_;
+    seed_archived($self);
+    ok_call( $self, amend_in( $self, '.workspace/P1', 'archived', 'P-152', 'file', 'src/a.py', 'a fix' ), 'C1' );
+    ok_call( $self, amend_in( $self, '.', 'approve', 'P-152', '1' ), 'approve C1' );
+    $self->eq_or_die( amend_in( $self, '.workspace/P2', 'withdraw', 'P-152', '1', 'not mine' )->{exit}, 1, 'another plan cannot withdraw P-1\'s correction' );
+    ok_call( $self, amend_in( $self, '.workspace/P1', 'withdraw', 'P-152', '1', 'done another way' ), 'P-1 withdraws C1' );
+    my ($c1) = corrections_of($DONE);
+    $self->eq_or_die( $c1->{state}, 'withdrawn · done another way', 'the C line is withdrawn with its reason' );
+    $self->eq_or_die( queue_corrections(), '', 'its queue line goes' );
+    $self->true_or_die( !-e '.plans/current/amend-P152-C1.md' && !-e '.workspace/amend-P152-C1', 'the mini plan and its worktree go' );
+    my $br = $self->ok_cmd( 'git', 'branch', '--list', 'amend/P152-C1' )->{out};
+    $self->eq_or_die( $br, '', 'and its branch' );
+    my $last = $self->ok_cmd( 'git', '-C', '.plans', 'show', '--name-only', '--format=%s', 'HEAD' )->{out};
+    $self->eq_or_die( $last, "amend(withdraw): P-152 C1\n\ncurrent/amend-P152-C1.md\ndone/P152-old.md\nplans_road_map.md\n", 'one commit' );
+    ok_call( $self, amend_in( $self, '.', 'archived', 'P-152', 'file', 'src/b.py', 'ad hoc' ), 'C2, ad hoc' );
+    ok_call( $self, amend_in( $self, '.', 'withdraw', 'P-152', '2', 'not needed' ), 'an ad hoc correction is withdrawn from any checkout' );
+    return 1;
+}
+
+sub test_amend_status_archived_plan
+{
+    my ($self) = @_;
+    seed_archived($self);
+    ok_call( $self, amend_in( $self, '.workspace/P1', 'archived', 'P-152', 'file', 'src/a.py', 'file', 'src/b.py', 'two paths' ), 'C1' );
+    ok_call( $self, amend_in( $self, '.', 'archived', 'P-152', 'file', 'src/c.py', 'one path' ), 'C2' );
+    ok_call( $self, amend_in( $self, '.', 'refuse', 'P-152', '2', 'not this' ), 'refuse C2' );
+    my $st = ok_call( $self, amend_in( $self, '.', 'status', 'P-152' ), 'status' );
+    $self->match_or_die( $st->{out}, qr/C1 \S+ · P-1 · `src\/a\.py`, `src\/b\.py` · two paths — requested/, 'C1 with its paths and state' );
+    $self->match_or_die( $st->{out}, qr/C2 \S+ · — · `src\/c\.py` · one path — refused · not this/, 'C2 refused' );
+    my $json = ok_call( $self, amend_in( $self, '.', 'status', 'P-152', 'json' ), 'status json' );
+    my $doc  = AAPP::JSON::decode( $json->{out} );
+    $self->eq_or_die( join( '|', map { "$_->{n}:$_->{requester}:" . join( ',', @{ $_->{files} } ) . ":$_->{state}" } @{ $doc->{corrections} } ),
+        '1:P-1:src/a.py,src/b.py:requested|2:—:src/c.py:refused · not this', 'json lists the corrections' );
+    $self->eq_or_die( $doc->{id}, 'P-152', 'its id' );
+    return 1;
+}
+
+sub test_correction_subjects
+{
+    my ($self) = @_;
+    seed_archived($self);
+    ok_call( $self, amend_in( $self, '.', 'archived', 'P-152', 'file', 'a.pm', 'one' ), 'C1' );
+    ok_call( $self, amend_in( $self, '.', 'archived', 'P-152', 'file', 'b.pm', 'two' ), 'C2' );
+    ok_call( $self, amend_in( $self, '.', 'approve',  'P-152', '1' ),        'approve C1' );
+    ok_call( $self, amend_in( $self, '.', 'refuse',   'P-152', '2', 'no' ),  'refuse C2' );
+    ok_call( $self, amend_in( $self, '.', 'withdraw', 'P-152', '1', 'off' ), 'withdraw C1' );
+    my @subjects = reverse split( /\n/, $self->ok_cmd( 'git', '-C', '.plans', 'log', '-5', '--format=%s' )->{out} );
+    $self->eq_or_die( join( "\n", @subjects ),
+        join( "\n", 'amend(archived): P-152 C1', 'amend(archived): P-152 C2', 'amend(approve): P-152 C1', 'amend(refuse): P-152 C2', 'amend(withdraw): P-152 C1' ),
+        'each subject names the noun, the action, the archived plan and the C number' );
+    return 1;
+}
+
+sub test_payload_record_per_kind
+{
+    my ($self) = @_;
+    seed_solo_and_group($self);
+    my $req = ok_call( $self, amend_in( $self, '.workspace/P2', 'request', 'P-2', 'file', 'src/x.py', 'need x' ), 'R1' );
+    $self->event_or_die( $req, 'amend', 'request', record => 'request', record_id => 'R1' );
+    ok_call( $self, amend_in( $self, '.workspace/P2', 'request', 'P-2', 'file', 'src/y.py', 'need y' ), 'R2' );
+    ok_call( $self, amend_in( $self, '.workspace/P2', 'request', 'P-2', 'file', 'src/z.py', 'need z' ), 'R3' );
+    my $app = ok_call( $self, amend_in( $self, '.', 'approve', 'P-10', '1..3' ), 'approve R1..R3' );
+    $self->event_or_die( $app, 'amend', 'approve', record => 'request', record_id => 'R1..R3' );
+    ok_call( $self, amend_in( $self, '.workspace/P2', 'request', 'P-2', 'heading', 'Shared Decisions', 'fix it' ), 'R4' );
+    ok_call( $self, amend_in( $self, '.', 'approve', 'P-10', '4' ), 'approve R4' );
+    AAPP::Tests::plan_change( $GROUP, sub { return $_[0]->replace_line( 'Original shared decision.', 'Corrected shared decision.' ) } );
+    my $dec = ok_call( $self, amend_in( $self, '.workspace/P2', 'decision', 'P-10', '4', 'corrected' ), 'D1' );
+    $self->event_or_die( $dec, 'amend', 'decision', record => 'decision', record_id => 'D1', answers => 'R4' );
+    my $dev = ok_call( $self, amend_in( $self, '.workspace/P2', 'deviation', 'P-2', 'departs' ), 'DEV-1' );
+    my $d   = $self->event_or_die( $dev, 'amend', 'deviation', record => 'deviation', record_id => 'DEV-1' );
+    $self->true_or_die( !exists $d->{r_num} && !exists $d->{answers} && !exists $d->{branch} && !exists $d->{landed}, 'a deviation has no r_num, answers, branch or landed' );
+
+    seed_archived_plans($self);
+    ok_call( $self, amend_in( $self, '.', 'archived', 'P-152', 'file', 'a.pm', 'one' ), 'C1' );
+    ok_call( $self, amend_in( $self, '.', 'archived', 'P-152', 'file', 'b.pm', 'two' ), 'C2' );
+    my %c = (
+        approve  => ok_call( $self, amend_in( $self, '.', 'approve',  'P-152', '1' ),        'approve C1' ),
+        refuse   => ok_call( $self, amend_in( $self, '.', 'refuse',   'P-152', '2', 'no' ),  'refuse C2' ),
+        withdraw => ok_call( $self, amend_in( $self, '.', 'withdraw', 'P-152', '1', 'off' ), 'withdraw C1' ),
+    );
+    foreach my $action ( sort keys %c ) {
+        my $e = $self->event_or_die( $c{$action}, 'amend', $action, plan_id => 'P-152', ledger => 'P-152', record => 'correction', record_id => $action eq 'refuse' ? 'C2' : 'C1' );
+        $self->true_or_die( !exists $e->{r_num} && !exists $e->{branch} && !exists $e->{landed}, "a correction's $action has no r_num, branch or landed" );
+    }
+    return 1;
+}
+
 sub test_subjects_and_event
 {
     my ($self) = @_;
@@ -526,19 +865,19 @@ sub test_subjects_and_event
     AAPP::Tests::write_text( $registry, "$row\n" );
 
     my $req = ok_call( $self, amend_in( $self, '.workspace/P2', 'request', 'P-2', 'file', 'src/x.py', 'need x' ), 'request' );
-    my $data = $self->event_or_die( $req, 'amend', 'request', plan_id => 'P-2', ledger => 'P-10', r_num => 'R1', by => 'P-2', reason => 'need x', file => 'src/x.py' );
-    $self->eq_or_die( join( ',', grep { exists $data->{$_} } qw(scope subaction target_id owner why) ), '', 'no old fields in the event' );
+    my $data = $self->event_or_die( $req, 'amend', 'request', plan_id => 'P-2', ledger => 'P-10', record => 'request', record_id => 'R1', by => 'P-2', reason => 'need x', file => 'src/x.py' );
+    $self->eq_or_die( join( ',', grep { exists $data->{$_} } qw(scope subaction target_id owner why r_num) ), '', 'no old fields in the event' );
 
     ok_call( $self, amend_in( $self, '.workspace/P2', 'request', 'P-2', 'file', 'src/w.py', 'need w' ), 'R2' );
     ok_call( $self, amend_in( $self, '.', 'approve', 'P-10', '1..2' ), 'approve R1..R2' );
     ok_call( $self, amend_in( $self, '.workspace/P2', 'request', 'P-2', 'file', 'src/v.py', 'need v' ), 'R3' );
     ok_call( $self, amend_in( $self, '.', 'refuse', 'P-2', '3', 'no' ), 'refuse R3 through the member id, from the checkout holding the hook' );
     my $post = AAPP::Tests::read_text("$flags/amend-post.json");
-    foreach my $pair ( [ command => 'amend' ], [ event => 'refuse' ], [ plan_id => 'P-2' ], [ ledger => 'P-10' ], [ r_num => 'R3' ], [ reason => 'no' ], [ file => 'src/v.py' ] ) {
+    foreach my $pair ( [ command => 'amend' ], [ event => 'refuse' ], [ plan_id => 'P-2' ], [ ledger => 'P-10' ], [ record => 'request' ], [ record_id => 'R3' ], [ reason => 'no' ], [ file => 'src/v.py' ] ) {
         $self->true_or_die( AAPP::Tests::json_holds( $post, qq{"$pair->[0]": "$pair->[1]"} ), "post-amend carries $pair->[0]", $post );
     }
     $self->true_or_die( $post =~ /"by": "[^"]+"/,                                   'post-amend carries by', $post );
-    $self->true_or_die( $post !~ /"(?:scope|subaction|target_id|owner|why)":/, 'post-amend has no old fields', $post );
+    $self->true_or_die( $post !~ /"(?:scope|subaction|target_id|owner|why|r_num)":/, 'post-amend has no old fields', $post );
     ok_call( $self, amend_in( $self, '.workspace/P2', 'withdraw', 'P-2', '2', 'not needed' ), 'withdraw R2' );
     ok_call( $self, amend_in( $self, '.workspace/P2', 'deviation', 'P-2', 'kept it' ), 'deviation' );
     my @subjects = split( /\n/, $self->ok_cmd( 'git', '-C', '.plans', 'log', '-7', '--format=%s' )->{out} );

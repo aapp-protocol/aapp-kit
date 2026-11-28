@@ -5,6 +5,7 @@ use warnings;
 use utf8;
 use 5.026;
 
+use AAPP::Constants qw(RETURN_OK);
 use AAPP::Tests ();
 
 # Each test_<name> sub is described by its line in lib/docs/verbs/plan.md. Run alone: perl -Ilib t/verb/plan/queue.t
@@ -66,6 +67,40 @@ sub test_queue_seeds_places_moves_and_removes
     $self->match_or_die( subject(), qr/^plan\(queue\): P-1 removed$/, 'the remove commit names its event' );
     $rm = AAPP::Tests::read_text('.plans/plans_road_map.md');
     $self->true_or_die( $rm !~ /`P-1`/, 'P-1 removed from road map' );
+    return 1;
+}
+
+sub test_queue_ignores_corrections_section
+{
+    my ($self) = @_;
+    $self->eq_or_die( $self->verb_call( 'plan', 'queue', 'P-1', 'top' )->{exit}, 0, 'P-1 queued' );
+    my $corrections = "\n## 🔧 Corrections\n- `P-152` C1 · by `P-210`\n- `P-90` C2 · by —\n";
+    AAPP::Tests::write_text( '.plans/plans_road_map.md', AAPP::Tests::read_text('.plans/plans_road_map.md') . $corrections );
+    my $ids = $self->perl_call( {}, 'AAPP::Plan', 'queue_entries' )->{ret};
+    $self->eq_or_die( join( ',', map { $_->[2] } @{$ids} ), 'P-1', 'queue_entries reads the Queued section only' );
+    $self->eq_or_die( $self->verb_call( 'plan', 'queue', 'P-2', 'before', 'P-1' )->{exit}, 0, 'a reorder' );
+    my $rm = AAPP::Tests::read_text('.plans/plans_road_map.md');
+    $self->true_or_die( index( $rm, $corrections ) >= 0, 'the reorder keeps the Corrections lines', $rm );
+    $self->match_or_die( $rm, qr/### 🔺 Top\n- `P-2` Beta[^\n]*\n- `P-1` Alpha/, 'and reorders the Queued section' );
+    return 1;
+}
+
+sub test_corrections_read_and_write
+{
+    my ($self) = @_;
+    $self->eq_or_die( $self->verb_call( 'plan', 'queue', 'P-1', 'top' )->{exit}, 0, 'P-1 queued' );
+    my $before = AAPP::Tests::read_text('.plans/plans_road_map.md');
+    my $none   = $self->perl_call( {}, 'AAPP::Plan', 'corrections' )->{ret};
+    $self->eq_or_die( scalar( @{$none} ), 0, 'no section: no corrections' );
+    my $set = $self->perl_call( {}, 'AAPP::Plan', 'correction_set', { plan_id => 'P-152', correction => 1, by => 'P-210' }, { plan_id => 'P-90', correction => 2, by => '—' } );
+    $self->eq_or_die( $set->{ret}[0], RETURN_OK, 'correction_set writes: ' . $set->{err} );
+    my $rm = AAPP::Tests::read_text('.plans/plans_road_map.md');
+    $self->eq_or_die( $rm, $before . "\n## 🔧 Corrections\n- `P-152` C1 · by `P-210`\n- `P-90` C2 · by —\n", 'the section added at the end; Queued byte-identical' );
+    my $got = $self->perl_call( {}, 'AAPP::Plan', 'corrections' )->{ret};
+    $self->eq_or_die( join( ' ', map {"$_->{plan_id}:$_->{correction}:$_->{by}"} @{$got} ), 'P-152:1:P-210 P-90:2:—', 'corrections reads each line back' );
+    $set = $self->perl_call( {}, 'AAPP::Plan', 'correction_set', { plan_id => 'P-90', correction => 2, by => '—' } );
+    $self->eq_or_die( AAPP::Tests::read_text('.plans/plans_road_map.md'), $before . "\n## 🔧 Corrections\n- `P-90` C2 · by —\n", 'a rewrite changes the section only' );
+    $self->eq_or_die( scalar( @{ $self->perl_call( {}, 'AAPP::Plan', 'queue_entries' )->{ret} } ), 1, 'the queue still holds P-1' );
     return 1;
 }
 

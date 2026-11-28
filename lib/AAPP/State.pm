@@ -452,6 +452,22 @@ sub amend_requests
     return grep {defined} map { parse_request($_) } @lines;
 }
 
+# Usage     : my @corrections = amend_corrections($archived_plan_file)
+# Purpose   : An archived plan's corrections: its C lines under '### Amendments'
+#             (AAPP::Doc::Plan::correction_parse), each with the line itself.
+# Returns   : List of hash refs (n, date, requester, files, reason, state, line).
+sub amend_corrections
+{
+    my ($pf) = @_;
+    my @out;
+    require AAPP::Doc::Plan;
+    foreach my $line ( _subsection_lines( $pf, undef, $AMENDS_HEADING ) ) {
+        my $c = AAPP::Doc::Plan::correction_parse($line) // next;
+        push @out, { %{$c}, line => $line };
+    }
+    return @out;
+}
+
 # Usage     : my @decisions = amend_decisions($group_file)
 # Purpose   : A group ledger's decisions: '- **D<k>** <date> · § <heading> · [R<n> · ]<reason>'.
 # Returns   : List of hash refs (k, date, heading, r, reason, line).

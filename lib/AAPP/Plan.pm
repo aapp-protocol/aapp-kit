@@ -934,6 +934,16 @@ sub changelog_bullet
     return "- $text (`$pid`)";
 }
 
+# Usage     : my $line = correction_bullet('the reason', 1, 'P-152')
+# Purpose   : The CHANGELOG.md bullet of a correction to an archived plan, under '### Fixed'; its tag is
+#             the archived plan's, as its own entry's.
+# Returns   : '- <reason>, correction C<k> (`P-152`)'.
+sub correction_bullet
+{
+    my ( $reason, $k, $pid ) = @_;
+    return changelog_bullet( "$reason, correction C$k", $pid );
+}
+
 # Usage     : my $text = render_template('plan/{id}-{slug}', 'P-12', 'x', 'repo')
 # Purpose   : Fills {id} (P12), {num} (12), {slug} and {repo}.
 # Returns   : The text.
@@ -1384,14 +1394,16 @@ sub ledger_append
     return $rc == RETURN_OK && $ok ? RETURN_OK : RETURN_ERROR;
 }
 
-# Usage     : my $n = ledger_next($ledger_file, 'R' | 'D' | 'DEV')
-# Purpose   : The next number of a ledger's requests, decisions or deviations.
+# Usage     : my $n = ledger_next($ledger_file, 'R' | 'D' | 'DEV' | 'C')
+# Purpose   : The next number of a ledger's requests, decisions, deviations or corrections (an archived
+#             plan's C lines, counted in that one file).
 # Returns   : The number.
 sub ledger_next
 {
     my ( $lf, $kind ) = @_;
     my @nums = $kind eq 'R' ? map { $_->{n} } AAPP::State::amend_requests($lf)
         : $kind eq 'D' ? map { $_->{k} } AAPP::State::amend_decisions($lf)
+        : $kind eq 'C' ? map { $_->{n} } AAPP::State::amend_corrections($lf)
         :                map { $_->{n} } AAPP::State::amend_deviations($lf);
     my ($max) = sort { $b <=> $a } @nums;
     return ( $max // 0 ) + 1;
@@ -1859,6 +1871,9 @@ our @QUEUE_LEVELS = qw(top normal low);
 our %QUEUE_HEADING = ( top => '### 🔺 Top', normal => '### Normal', low => '### Low' );
 our $QUEUE_FILE    = 'plans_road_map.md';
 
+# The queue's section of open corrections to archived plans, apart from '## 📋 Queued' (P-208).
+our $CORRECTIONS_HEADING = '## 🔧 Corrections';
+
 # Usage     : my $file = queue_file()
 # Purpose   : The plans queue's path.
 # Returns   : The path, or undef without a plans worktree.
@@ -1942,6 +1957,59 @@ sub queue_prune
         return 0;
     }
     return queue_set(@kept) == RETURN_OK ? 1 : 0;
+}
+
+# Usage     : my @open = corrections()
+# Purpose   : The open corrections to archived plans: the lines of the queue's '## 🔧 Corrections'
+#             section, '- `P-152` C1 · by `P-210`' (by '—' for one made ad hoc). The one reader.
+# Returns   : List of hash refs (plan_id, correction, by); empty without the section or a queue.
+sub corrections
+{
+    my $file = queue_file();
+    my ( $in, @out );
+    foreach my $line ( @{ defined $file ? read_lines($file) // [] : [] } ) {
+        if ( $line =~ /^## / ) {
+            $in = $line eq $CORRECTIONS_HEADING ? 1 : 0;
+            next;
+        }
+        if ( $in && $line =~ /^- `(P-[0-9]+)` C([0-9]+) · by (?:`(P-[0-9]+)`|(—))\z/ ) {
+            push @out, { plan_id => $1, correction => $2 + 0, by => $3 // $4 };
+        }
+    }
+    return @out;
+}
+
+# Usage     : my $rc = correction_set(@corrections)
+# Purpose   : Rewrites the queue's '## 🔧 Corrections' section with the corrections given (as corrections
+#             returns them), the section added at the end when missing. The one writer; the queue exists.
+# Returns   : RETURN_OK, or RETURN_ERROR.
+sub correction_set
+{
+    my (@open) = @_;
+    my $file  = queue_file();
+    my $lines = defined $file ? read_lines($file) : undef;
+    if ( !defined $lines ) {
+        return RETURN_ERROR;
+    }
+    my @body = ( $CORRECTIONS_HEADING, map { "- `$_->{plan_id}` C$_->{correction} · by " . ( $_->{by} eq '—' ? '—' : "`$_->{by}`" ) } @open );
+    my ( @out, $in, $done );
+    foreach my $line ( @{$lines} ) {
+        if ( !$done && $line eq $CORRECTIONS_HEADING ) {
+            push @out, @body;
+            ( $in, $done ) = ( 1, 1 );
+            next;
+        }
+        if ( $in && $line =~ /^## / ) {
+            push @out, '';
+            $in = 0;
+        }
+        if ($in) {
+            next;
+        }
+        push @out, $line;
+    }
+    push @out, '', @body if !$done;
+    return write_lines( $file, \@out );
 }
 
 # ------------------------------------------------------------------------------

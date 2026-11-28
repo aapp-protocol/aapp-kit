@@ -7,7 +7,7 @@ use 5.026;
 
 use File::Basename ();
 use File::Spec     ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL DEFAULT_AMENDMENT_APPROVAL);
+use AAPP::Constants qw(RETURN_OK RETURN_FAIL DEFAULT_AMENDMENT_APPROVAL DEFAULT_CHANGELOG_MAX_LEN);
 use AAPP::CommitEngine ();
 use AAPP::Config       ();
 use AAPP::Doc::Plan    ();
@@ -25,17 +25,22 @@ use AAPP::Git          ();
 use AAPP::Git::Index   ();
 
 # The actions of the amend verb, in the order help shows them.
-our @ACTIONS = qw(request approve refuse withdraw decision deviation status);
+our @ACTIONS = qw(request archived approve refuse withdraw decision deviation status);
+
+# The actions an archived plan takes: its corrections (C lines) only.
+our @ARCHIVED_ACTIONS = qw(archived approve refuse withdraw status);
 
 # The plan an action names: its number, read by the one plan-number reader.
 my $PLAN = { name => 'pid', count => 'one', check => sub { return defined AAPP::Util::plan_number( $_[0] ) ? 1 : 0 } };
 
-# A request number: '73', 'R73', 'r73', a range '73..75', or 'all'.
-my $CHECK_NUMBER = sub { return scalar( AAPP::Doc::Plan::ledger_number( $_[0], 'R' ) ) };
+# A ledger number: a request '73', 'R73', 'r73', a range '73..75' or 'all'; on an archived plan a
+# correction '1', 'C1' or 'c1'. Which series it names follows the plan.
+my $CHECK_NUMBER = sub { return scalar( AAPP::Doc::Plan::ledger_number( $_[0], 'R' ) ) || scalar( AAPP::Doc::Plan::ledger_number( $_[0], 'C' ) ) };
 
 # The allow-list of each action (P-204 §2): its targets, keywords, tokens and texts.
 our %SPECS = (
     request => { verb => 'amend request', targets => [$PLAN], keywords => { file => 'optional', heading => 'optional' }, tokens => ['land-now'], texts => 1 },
+    archived => { verb => 'amend archived', targets => [$PLAN], keywords => { file => 'one-plus' }, texts => 1 },
     approve => { verb => 'amend approve', targets => [ $PLAN, { name => 'n', count => 'one-plus', check => $CHECK_NUMBER } ], tokens => ['land-now'] },
     refuse   => { verb => 'amend refuse',   targets => [ $PLAN, { name => 'n', count => 'one', check => $CHECK_NUMBER } ], texts => 1 },
     withdraw => { verb => 'amend withdraw', targets => [ $PLAN, { name => 'n', count => 'one', check => $CHECK_NUMBER } ], texts => 1 },
@@ -89,8 +94,11 @@ sub run
         return _fail($why);
     }
     my %run = ( deviation => \&deviation, request => \&request, approve => \&approve, refuse => \&refuse, withdraw => \&withdraw, decision => \&decision );
+    if ( $c->{archived} ) {
+        %run = ( archived => \&archived, approve => \&correction_approve, refuse => \&correction_refuse, withdraw => \&correction_withdraw );
+    }
     if ( $action eq 'status' ) {
-        return status($c);
+        return $c->{archived} ? correction_status($c) : status($c);
     }
     if ( $action ne 'decision' ) {
         my ( $clean, $msg ) = _helper( sub { return AAPP::Plan::refuse_uncommitted( $c->{lf}, 'Amend' ) } );
@@ -113,6 +121,26 @@ sub run
 sub _context
 {
     my ( $action, $parsed ) = @_;
+    my $num  = AAPP::Util::plan_number( $parsed->{targets}[0] );
+    my $live = defined $num ? AAPP::Plan::member_file("P-$num") : undef;
+    my $af   = defined $num && !defined $live ? AAPP::Plan::archived_file("P-$num") : undef;
+    if ( $action eq 'archived' && defined $live ) {
+        return ( undef, "P-$num is in current/; a change to a plan not yet archived is a request: aapp amend request P-$num file <path> \"<reason>\"." );
+    }
+    if ( $action eq 'archived' && !defined $af ) {
+        return ( undef, "No archived plan P-$num in done/ or release/*/plans/." );
+    }
+    if ( defined $af ) {
+        if ( !grep { $_ eq $action } @ARCHIVED_ACTIONS ) {
+            return ( undef, "P-$num is archived; it takes corrections only: aapp amend archived P-$num file <path> \"<reason>\"." );
+        }
+        my $plans = AAPP::State::plans_root();
+        my $c     = {
+            action => $action, parsed => $parsed, pf => $af, id => "P-$num", archived => 1, is_group => 0, lf => $af, ledger => "P-$num", in_group => 0,
+            rel    => File::Spec->abs2rel( $af, $plans ), texts => $parsed->{texts}, keywords => $parsed->{keywords}, tokens => $parsed->{tokens},
+        };
+        return ( $c, '' );
+    }
     my ( $pf, $msg ) = _helper( sub { return AAPP::Plan::plan_file( $parsed->{targets}[0], 'amend' ) } );
     if ( !defined $pf ) {
         return ( undef, $msg );
@@ -214,19 +242,22 @@ sub _commit
         AAPP::State::forget( $c->{lf} );
         return ( undef, "$msg\n   Nothing committed; $c->{rel} is as it was." );
     }
-    return ( _report( $c, $ev ), '' );
+    return ( report( $c, $ev ), '' );
 }
 
-# Usage     : my $sha = _report($c, \%event)
-# Purpose   : After an amend commit: the post-amend hook and the amend event (plan_id, ledger, r_num,
-#             by, reason, file).
+# Usage     : my $sha = report({ action, id, ledger }, { record, record_id, by, reason, file, [answers], [branch, landed] })
+# Purpose   : After an amend commit, a landing's too: the post-amend hook and the amend event (event: the
+#             action, or 'land'), naming the ledger line by record and record_id; 'answers' on a decision,
+#             'branch' and 'landed' on a landing only. The one reporter of the amend lifecycle.
 # Returns   : The plans commit's short sha.
-sub _report
+sub report
 {
     my ( $c, $ev ) = @_;
     my $sha = AAPP::Plan::short_sha( 'HEAD', AAPP::State::plans_root() ) // '';
-    my %f   = ( plan_id => $c->{id}, ledger => $c->{ledger}, r_num => '', by => $c->{id}, reason => '', file => '', %{$ev} );
-    my @keys = qw(plan_id ledger r_num by reason file);
+    my %f   = ( plan_id => $c->{id}, ledger => $c->{ledger}, record => '', record_id => '', by => $c->{id}, reason => '', file => '', %{$ev} );
+    my @keys = qw(plan_id ledger record record_id by reason file);
+    push @keys, 'answers' if exists $ev->{answers};
+    push @keys, qw(branch landed) if exists $ev->{landed};
     my $data = AAPP::Plan::hook_data( command => '"amend"', event => AAPP::JSON::json_str( $c->{action} ), ( map { $_ => AAPP::JSON::json_str( $f{$_} ) } @keys ),
         commit => AAPP::JSON::json_str($sha) );
     if ( AAPP::Plan::hook( 'post-amend', $data ) != RETURN_OK ) {
@@ -236,19 +267,21 @@ sub _report
     return $sha;
 }
 
-# Usage     : my ($rc, $message) = _verify($c, $n, $token, $heading)
+# Usage     : my ($rc, $message) = _verify($c, $n, $token, $heading [, 'C1'])
 # Purpose   : P-131's governance gate for an amendment (verify_amendment): with aapp.governanceHandler set
-#             the handler decides; without one the approval recorded in the ledger stands.
+#             the handler decides; without one the approval recorded in the ledger stands. The label
+#             names the line in the refusal (R<n> by default).
 # Returns   : (RETURN_OK, ''), or (RETURN_FAIL, $message).
 sub _verify
 {
-    my ( $c, $n, $token, $heading ) = @_;
+    my ( $c, $n, $token, $heading, $label ) = @_;
     my ($rc) = AAPP::Util::call_with_message(
         sub { return AAPP::Governance::check_gate( 'verify_amendment', $c->{ledger}, $c->{lf}, decision_num => $n, token => $token, heading => $heading ) } );
     if ( $rc == RETURN_OK ) {
         return ( RETURN_OK, '' );
     }
-    return ( RETURN_FAIL, "The governance handler (aapp.governanceHandler) refused $c->{action}" . ( $n ? " R$n" : '' ) . '; nothing changed.' );
+    $label //= $n ? "R$n" : '';
+    return ( RETURN_FAIL, "The governance handler (aapp.governanceHandler) refused $c->{action}" . ( $label ne '' ? " $label" : '' ) . '; nothing changed.' );
 }
 
 # ------------------------------------------------------------------------------
@@ -283,7 +316,7 @@ sub deviation
     if ( AAPP::Plan::ledger_append( $c->{lf}, 'amends', $line ) != RETURN_OK ) {
         return _fail("Could not write $c->{rel}.");
     }
-    my ( $sha, $why ) = _commit( $c, "amend(deviation): $c->{id} DEV-$k", { reason => $reason, file => $path } );
+    my ( $sha, $why ) = _commit( $c, "amend(deviation): $c->{id} DEV-$k", { record => 'deviation', record_id => "DEV-$k", reason => $reason, file => $path } );
     return _fail($why) if !defined $sha;
     return _done("📝 [Amend] DEV-$k logged in $c->{id} ($sha).");
 }
@@ -361,7 +394,7 @@ sub request
     if ( AAPP::Plan::ledger_append( $c->{lf}, $c->{in_group} ? 'requests' : 'amends', AAPP::Doc::Plan::request_render( \%r ) ) != RETURN_OK ) {
         return _fail("Could not write $c->{rel}.");
     }
-    my ( $sha, $why ) = _commit( $c, "amend(request): $c->{ledger} R$n from $requester", { r_num => "R$n", reason => $reason, file => $file // '' } );
+    my ( $sha, $why ) = _commit( $c, "amend(request): $c->{ledger} R$n from $requester", { record => 'request', record_id => "R$n", reason => $reason, file => $file // '' } );
     return _fail($why) if !defined $sha;
     if ($auto) {
         return _done("📝 [Amend] R$n recorded in $c->{ledger} and approved ($sha): make it from your worktree in one commit, 'aapp commit \"<msg>\" amendment $n'.");
@@ -465,7 +498,7 @@ sub approve
         }
     }
     my $list = _ranges( map { $_->{n} } @reqs );
-    my ( $sha, $why ) = _commit( $c, "amend(approve): $c->{ledger} $list" . ( $land ? ' land-now' : '' ), { r_num => $list, by => $approver, reason => $land ? 'land-now' : 'with done' }, @extra );
+    my ( $sha, $why ) = _commit( $c, "amend(approve): $c->{ledger} $list" . ( $land ? ' land-now' : '' ), { record => 'request', record_id => $list, by => $approver, reason => $land ? 'land-now' : 'with done' }, @extra );
     if ( !defined $sha ) {
         _rollback( $c, @extra );
         return _fail($why);
@@ -598,7 +631,7 @@ sub refuse
     if ( AAPP::Plan::request_set_state( $c->{lf}, $r->{n}, "refused: $reason" ) != RETURN_OK ) {
         return _fail("Could not write $c->{rel}.");
     }
-    my ( $sha, $why ) = _commit( $c, "amend(refuse): $c->{ledger} R$r->{n}", { r_num => "R$r->{n}", by => AAPP::Issue::issue_author(), reason => $reason, file => $r->{path} } );
+    my ( $sha, $why ) = _commit( $c, "amend(refuse): $c->{ledger} R$r->{n}", { record => 'request', record_id => "R$r->{n}", by => AAPP::Issue::issue_author(), reason => $reason, file => $r->{path} } );
     return _fail($why) if !defined $sha;
     return _done("📝 [Amend] R$r->{n} refused ($sha): $reason");
 }
@@ -641,7 +674,7 @@ sub withdraw
         my $rel = AAPP::Plan::drop_land_now( $c->{lf}, $n );
         push @extra, $rel if defined $rel;
     }
-    my ( $sha, $why ) = _commit( $c, "amend(withdraw): $c->{ledger} R$n", { r_num => "R$n", by => $r->{requester}, reason => $reason, file => $r->{path} }, @extra );
+    my ( $sha, $why ) = _commit( $c, "amend(withdraw): $c->{ledger} R$n", { record => 'request', record_id => "R$n", by => $r->{requester}, reason => $reason, file => $r->{path} }, @extra );
     if ( !defined $sha ) {
         _restore( AAPP::State::plans_root(), $_ ) foreach @extra;
         $why .= "\n   R${n}'s amendment worktree is removed; 'aapp amend withdraw $c->{id} $n \"<reason>\"' again closes it." if @extra;
@@ -649,6 +682,278 @@ sub withdraw
     }
     my ( undef, undef, $freed ) = $r->{path} ne '' ? AAPP::Util::call_with_message( sub { return AAPP::Plan::freed_notice( $r->{path} ) } ) : ( 1, '', [] );
     return _done( "📝 [Amend] R$n withdrawn ($sha): $reason", {}, @{$freed} );
+}
+
+# ------------------------------------------------------------------------------
+# Corrections to archived plans (P-208)
+# ------------------------------------------------------------------------------
+
+# Usage     : my ($requester, $message) = _requester()
+# Purpose   : Who asks for a correction: the plan in development bound in this checkout (its own
+#             checkout, owner-checked), or '—' when the checkout is bound to no such plan.
+# Returns   : ('P-<n>' or '—', ''), or (undef, $message).
+sub _requester
+{
+    my $bound = AAPP::Plan::buffer_value( AAPP::State::active_buffer_file() ) // '';
+    my $bpf   = $bound =~ /^P-[0-9]+\z/ ? AAPP::Plan::member_file($bound) : undef;
+    if ( !defined $bpf || ( AAPP::Config::plan_status_slug($bpf) // '' ) ne 'in-development' ) {
+        return ( '—', '' );
+    }
+    my ( $own, $msg ) = _helper( sub { return AAPP::Plan::owner_check( $bpf, $bound ) } );
+    return $own == RETURN_OK ? ( $bound, '' ) : ( undef, $msg );
+}
+
+# Usage     : my $restore = _queue_keep()
+# Purpose   : The plans queue as it is before a correction's write (seeded first when missing), and the
+#             code that puts it back when the commit does not happen.
+# Returns   : (RETURN_OK, the restore code), or (RETURN_FAIL, $message).
+sub _queue_keep
+{
+    my $qf  = AAPP::Plan::queue_file();
+    my $had = defined $qf && -f $qf;
+    my $old = $had ? AAPP::Plan::read_lines($qf) : undef;
+    require AAPP::Runner::Plan::Queue;
+    my ( $seeded, $msg ) = _helper( sub { return AAPP::Runner::Plan::Queue::seed() } );
+    if ( $seeded != RETURN_OK ) {
+        return ( RETURN_FAIL, $msg );
+    }
+    return ( RETURN_OK, sub { return $had ? AAPP::Plan::write_lines( $qf, $old ) : unlink($qf) } );
+}
+
+# Usage     : archived($c)   # aapp amend archived <pid> file <path> [ file <path> ]... "<reason>"
+# Purpose   : Records a correction to an archived plan, requested: its C line in the plan's own
+#             '### Amendments' and its pointer in the plans queue's '## 🔧 Corrections', in one commit.
+# Returns   : The result; nothing changed on a refusal.
+sub archived
+{
+    my ($c) = @_;
+    my ( $ok, $reason ) = _one_line( $c->{texts}[0], 'reason' );
+    return _fail($reason) if $ok != RETURN_OK;
+    my @files = @{ $c->{keywords}{file} };
+    my %seen;
+    foreach my $f (@files) {
+        if ( $f =~ /^\s*$/ || index( $f, '`' ) >= 0 || index( $f, ', ' ) >= 0 ) {
+            return _fail("'$f' is no path a correction line can hold.");
+        }
+        if ( $seen{$f}++ ) {
+            return _fail("`$f` is named twice.");
+        }
+    }
+    my ( $requester, $msg ) = _requester();
+    return _fail($msg) if !defined $requester;
+    my $k = AAPP::Plan::ledger_next( $c->{lf}, 'C' );
+    my ( $max, $bad ) = _helper( sub { my ( $rc, $v ) = AAPP::Config::get_int( 'aapp.changelogMaxLen', DEFAULT_CHANGELOG_MAX_LEN, 1 ); return $rc == RETURN_OK ? $v : undef } );
+    return _fail($bad) if !defined $max;
+    my $bullet = AAPP::Plan::correction_bullet( $reason, $k, $c->{id} );
+    if ( length($bullet) > $max ) {
+        return _fail( "C${k}'s changelog line would be " . length($bullet) . " characters; the limit is $max (aapp.changelogMaxLen). Shorten the reason." );
+    }
+    my $restore;
+    ( $ok, $restore ) = _queue_keep();
+    return _fail($restore) if $ok != RETURN_OK;
+    my $line = AAPP::Doc::Plan::correction_render( { n => $k, date => AAPP::Plan::today(), requester => $requester, files => \@files, reason => $reason, state => 'requested' } );
+    if ( AAPP::Plan::ledger_append( $c->{lf}, 'amends', $line ) != RETURN_OK ) {
+        $restore->();
+        return _fail("Could not write $c->{rel}.");
+    }
+    if ( AAPP::Plan::correction_set( AAPP::Plan::corrections(), { plan_id => $c->{id}, correction => $k, by => $requester } ) != RETURN_OK ) {
+        _restore( AAPP::State::plans_root(), $c->{rel} );
+        $restore->();
+        return _fail("Could not write $AAPP::Plan::QUEUE_FILE.");
+    }
+    my ( $sha, $why ) = _commit( $c, "amend(archived): $c->{id} C$k", { record => 'correction', record_id => "C$k", by => $requester, reason => $reason, file => join( ', ', @files ) },
+        $AAPP::Plan::QUEUE_FILE );
+    if ( !defined $sha ) {
+        $restore->();
+        return _fail($why);
+    }
+    return _done( "📝 [Amend] C$k recorded in $c->{id} ($sha), waiting for approval: aapp amend approve $c->{id} $k", {},
+        'Do not change ' . join( ', ', @files ) . " yet; approval opens the correction's mini plan. Check: aapp amend status $c->{id}" );
+}
+
+# Usage     : my ($rc, $correction) = _one_correction($c)
+# Purpose   : The one correction an action's <n> names on an archived plan: '1', 'C1' or 'c1'.
+# Returns   : (RETURN_OK, the correction, as AAPP::State::amend_corrections), or (RETURN_FAIL, $message).
+sub _one_correction
+{
+    my ($c) = @_;
+    my $given = $c->{parsed}{targets}[1];
+    my @given = ref($given) eq 'ARRAY' ? @{$given} : ($given);
+    my @n     = @given == 1 ? AAPP::Doc::Plan::ledger_number( $given[0], 'C' ) : ();
+    if ( @n != 1 ) {
+        return ( RETURN_FAIL, "'@given' names no correction of $c->{id}; $c->{action} takes one: 1, C1 or c1$SEE" );
+    }
+    my ($cl) = grep { $_->{n} == $n[0] } AAPP::State::amend_corrections( $c->{lf} );
+    if ( !defined $cl ) {
+        return ( RETURN_FAIL, "$c->{id} has no correction C$n[0]." );
+    }
+    return ( RETURN_OK, $cl );
+}
+
+# Usage     : my $rc = _correction_state($c, $correction, 'approved')
+# Purpose   : Rewrites a C line's state in the archived plan, its other fields as they are.
+# Returns   : RETURN_OK, or RETURN_FAIL.
+sub _correction_state
+{
+    my ( $c, $cl, $state ) = @_;
+    return _set_line( $c->{lf}, $cl->{line}, AAPP::Doc::Plan::correction_render( { %{$cl}, state => $state } ) );
+}
+
+# Usage     : correction_approve($c)   # aapp amend approve <pid> <n>, <pid> archived
+# Purpose   : Approves a requested correction through the governance gate, and opens its amendment mini
+#             plan cut from the development branch, the correction's paths its Target Files, in one commit.
+# Returns   : The result; nothing changed on a refusal.
+sub correction_approve
+{
+    my ($c) = @_;
+    if ( $c->{tokens}{'land-now'} ) {
+        return _fail("A correction always lands at once on the development branch; 'land-now' is for requests$SEE");
+    }
+    my ( $ok, $cl ) = _one_correction($c);
+    return _fail($cl) if $ok != RETURN_OK;
+    my $k = $cl->{n};
+    if ( $cl->{state} ne 'requested' ) {
+        return _fail("C$k is not requested ($cl->{state}).");
+    }
+    my ( $passed, $why ) = _verify( $c, $k, 'correction', '', "C$k" );
+    return _fail($why) if $passed != RETURN_OK;
+    my $dev = AAPP::State::dev_branch();
+    if ( !defined $dev ) {
+        return _fail('No development branch to cut the correction from (aapp.devBranch).');
+    }
+    if ( _correction_state( $c, $cl, 'approved' ) != RETURN_OK ) {
+        return _fail("Could not write $c->{rel}.");
+    }
+    my $m    = AAPP::MiniPlan::amendment( $c->{id}, "C$k" );
+    my @head = (
+        "# 🧩 Amendment $m->{label}: $cl->{reason}",
+        AAPP::Doc::Plan::field_render( 'Plan ID',   $m->{binding} ),
+        AAPP::Doc::Plan::field_render( 'Amendment', "C$k of $c->{id} (by $cl->{requester})" ),
+    );
+    my $note = "Temporary mini plan (P-208): deleted when C$k lands on $dev; $c->{id}'s C$k line is the record.";
+    my ( $wt, $msg ) = _helper( sub { return AAPP::MiniPlan::open_plan( AAPP::State::plans_root(), $m, $dev, 'Amendment', \@head, $note, map {"$_\tC$k"} @{ $cl->{files} } ) } );
+    if ( !defined $wt ) {
+        _rollback($c);
+        return _fail($msg);
+    }
+    my $approver = AAPP::Issue::issue_author();
+    my $sha;
+    ( $sha, $why ) = _commit( $c, "amend(approve): $c->{id} C$k", { record => 'correction', record_id => "C$k", by => $approver, reason => '', file => join( ', ', @{ $cl->{files} } ) }, $m->{file_rel} );
+    if ( !defined $sha ) {
+        _rollback( $c, $m->{file_rel} );
+        return _fail($why);
+    }
+    return _done("📝 [Amend] C$k approved ($sha): make it in $m->{wt_rel} ($m->{branch} from $dev), in one commit: aapp commit \"<msg>\" amendment $k");
+}
+
+# Usage     : my ($sha, $message) = _correction_close($c, $correction, 'refuse' | 'withdraw', $state, $by, $reason)
+# Purpose   : Closes a correction: its C line's state, its queue line gone and its open mini plan
+#             (worktree, branch, file) dropped, in one commit; the queue put back when nothing commits.
+# Returns   : (the short sha, ''), or (undef, $message).
+sub _correction_close
+{
+    my ( $c, $cl, $action, $state, $by, $reason ) = @_;
+    my $k     = $cl->{n};
+    my $plans = AAPP::State::plans_root();
+    my ( $ok, $restore ) = _queue_keep();
+    return ( undef, $restore ) if $ok != RETURN_OK;
+    if ( _correction_state( $c, $cl, $state ) != RETURN_OK ) {
+        return ( undef, "Could not write $c->{rel}." );
+    }
+    if ( AAPP::Plan::correction_set( grep { !( $_->{plan_id} eq $c->{id} && $_->{correction} == $k ) } AAPP::Plan::corrections() ) != RETURN_OK ) {
+        _restore( $plans, $c->{rel} );
+        $restore->();
+        return ( undef, "Could not write $AAPP::Plan::QUEUE_FILE." );
+    }
+    my $m  = AAPP::MiniPlan::amendment( $c->{id}, "C$k" );
+    my $mp = "$plans/$m->{file_rel}";
+    my @extra = ($AAPP::Plan::QUEUE_FILE);
+    if ( -f $mp ) {
+        my ( $wt_rel, $br ) = AAPP::State::plan_worktree($mp);
+        AAPP::MiniPlan::drop_worktree( AAPP::Paths::abs_path( $wt_rel, AAPP::Paths::resolve()->{primary_root} ), $br ) if defined $wt_rel;
+        AAPP::Plan::plan_remove($mp);
+        push @extra, $m->{file_rel};
+    }
+    my ( $sha, $why ) = _commit( $c, "amend($action): $c->{id} C$k", { record => 'correction', record_id => "C$k", by => $by, reason => $reason, file => join( ', ', @{ $cl->{files} } ) }, @extra );
+    if ( !defined $sha ) {
+        $restore->();
+        $why .= "\n   C${k}'s mini plan is removed; 'aapp amend $action $c->{id} $k \"<reason>\"' again closes it." if @extra > 1;
+        return ( undef, $why );
+    }
+    return ( $sha, '' );
+}
+
+# Usage     : correction_refuse($c)   # aapp amend refuse <pid> <n> "<reason>", <pid> archived
+# Purpose   : Refuses a requested correction with its reason: 'refused · <reason>', its queue line gone.
+# Returns   : The result.
+sub correction_refuse
+{
+    my ($c) = @_;
+    my ( $ok, $cl ) = _one_correction($c);
+    return _fail($cl) if $ok != RETURN_OK;
+    if ( $cl->{state} ne 'requested' ) {
+        return _fail("C$cl->{n} is not requested ($cl->{state}).");
+    }
+    my $reason;
+    ( $ok, $reason ) = _one_line( $c->{texts}[0], 'reason' );
+    return _fail($reason) if $ok != RETURN_OK;
+    my ( $sha, $why ) = _correction_close( $c, $cl, 'refuse', "refused · $reason", AAPP::Issue::issue_author(), $reason );
+    return _fail($why) if !defined $sha;
+    return _done("📝 [Amend] C$cl->{n} refused ($sha): $reason");
+}
+
+# Usage     : correction_withdraw($c)   # aapp amend withdraw <pid> <n> "<reason>", <pid> archived
+# Purpose   : Withdraws a correction not yet landed: 'withdrawn · <reason>', its queue line and mini plan
+#             gone. A requester in development withdraws it from its own checkout; an ad hoc one, or one
+#             whose requester left development, through the governance gate.
+# Returns   : The result; nothing changed on a refusal.
+sub correction_withdraw
+{
+    my ($c) = @_;
+    my ( $ok, $cl ) = _one_correction($c);
+    return _fail($cl) if $ok != RETURN_OK;
+    my $k = $cl->{n};
+    if ( $cl->{state} !~ /^(?:requested|approved|committed)\z/ ) {
+        return _fail("C$k is $cl->{state}; only a correction not yet landed is withdrawn.");
+    }
+    my $reason;
+    ( $ok, $reason ) = _one_line( $c->{texts}[0], 'reason' );
+    return _fail($reason) if $ok != RETURN_OK;
+    my $rf = $cl->{requester} =~ /^P-[0-9]+\z/ ? AAPP::Plan::member_file( $cl->{requester} ) : undef;
+    if ( defined $rf && ( AAPP::Config::plan_status_slug($rf) // '' ) eq 'in-development' ) {
+        if ( AAPP::Plan::buffer_value( AAPP::State::active_buffer_file() ) ne $cl->{requester} ) {
+            return _fail("C$k is $cl->{requester}'s correction; $cl->{requester} withdraws it from its own checkout.");
+        }
+    } else {
+        my ( $passed, $why ) = _verify( $c, $k, 'withdraw', '', "C$k" );
+        return _fail($why) if $passed != RETURN_OK;
+    }
+    my ( $sha, $why ) = _correction_close( $c, $cl, 'withdraw', "withdrawn · $reason", $cl->{requester}, $reason );
+    return _fail($why) if !defined $sha;
+    my ( undef, undef, $freed ) = AAPP::Util::call_with_message( sub { return AAPP::Plan::freed_notice( @{ $cl->{files} } ) } );
+    return _done( "📝 [Amend] C$k withdrawn ($sha): $reason", {}, @{ $freed // [] } );
+}
+
+# Usage     : correction_status($c)   # aapp amend status <pid> [ json ], <pid> archived
+# Purpose   : An archived plan's corrections: each C line's number, date, requester, paths, reason and state.
+# Returns   : The result; its data { id, corrections } is the JSON document.
+sub correction_status
+{
+    my ($c) = @_;
+    my @cs = AAPP::State::amend_corrections( $c->{lf} );
+    my @cj = map {
+        my $cl = $_;
+        _ordered( n => $cl->{n} + 0, ( map { $_ => $cl->{$_} } qw(date requester) ), files => [ @{ $cl->{files} } ], reason => $cl->{reason}, state => $cl->{state} )
+    } @cs;
+    my $data = _ordered( id => $c->{id}, corrections => \@cj );
+    if ($AAPP::Runner::global_json) {
+        return _done( '', $data );
+    }
+    my @lines = ( "🧩 Corrections of $c->{id}", '--------------------------------------------------' );
+    push @lines, '  none' if !@cs;
+    push @lines, map { "  C$_->{n} $_->{date} · $_->{requester} · " . join( ', ', map {"`$_`"} @{ $_->{files} } ) . " · $_->{reason} — $_->{state}" } @cs;
+    AAPP::Plan::say_line(@lines);
+    return _done( '', $data );
 }
 
 # ------------------------------------------------------------------------------
@@ -723,7 +1028,7 @@ sub decision
         my $expect = $r->{heading} =~ /Architecture & Codemap/i ? "each changed fenced section heading under '$r->{heading}'" : "the section named '$r->{heading}'";
         return _fail("Nothing committed; $c->{rel} keeps your edit. The lock accepts a change to $expect only.");
     }
-    my $sha = _report( $c, { r_num => $rn, by => $c->{id}, reason => $reason } );
+    my $sha = report( $c, { record => 'decision', record_id => "D$k", answers => $rn, by => $c->{id}, reason => $reason } );
     return _done("📝 [Amend] D$k ($sha): group $c->{ledger}'s section '$r->{heading}' corrected; members re-read it at their next start or session start.");
 }
 

@@ -16,7 +16,7 @@ use AAPP::Tests     ();
 
 # The post-* events the sample logger is registered for.
 our @EVENTS = qw(post-freeze post-start post-refine post-done post-abort post-active post-tdd
-    post-commit post-land post-issue post-pause post-resume post-sync);
+    post-commit post-issue post-pause post-resume post-sync);
 
 our $LOGGER   = '.agents/hooks/event-logger';
 our $REGISTRY = '.agents/skills/aapp-hooks/registry.tsv';

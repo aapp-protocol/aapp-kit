@@ -154,19 +154,7 @@ Dispatched after `aapp commit` records a code commit in the active plan.
 | `vendor` | string | AI vendor name, or `""` |
 | `model` | string | AI model ID, or `""` |
 
-### 9. `post-land`
-Dispatched after an amendments member's commits land onto its group's feature branch.
-
-| Field | Type | Holds |
-| :--- | :--- | :--- |
-| `command` | string | `"commit"` |
-| `event` | string | `"land"` |
-| `group_id` | string | the owning Group Plan ID |
-| `amendment_id` | string | the amendments member Plan ID |
-| `feature_branch` | string | target feature branch name |
-| `commit_sha` | string | landed commit SHA |
-
-### 10. `post-issue`
+### 9. `post-issue`
 Unified observer hook dispatched across all issue operations and transitions.
 
 | Operation | `event` | Additional Fields in `data` |
@@ -179,7 +167,7 @@ Unified observer hook dispatched across all issue operations and transitions.
 | Hotfix | `"hotfix"` | `issue_id` (string), `blocked_plan` (string), `files` (list) |
 | Withdraw | `"withdraw"` | `issue_id` (string), `reason` (string) |
 
-### 11. `post-pause`
+### 10. `post-pause`
 Dispatched after `aapp pause hold` pauses the project.
 
 | Field | Type | Holds |
@@ -189,7 +177,7 @@ Dispatched after `aapp pause hold` pauses the project.
 | `reason` | string | pause reason or description |
 | `shared` | boolean | `true` if paused with shared lock file |
 
-### 12. `post-resume`
+### 11. `post-resume`
 Dispatched after normal velocity is restored by `aapp pause resume`.
 
 | Field | Type | Holds |
@@ -199,7 +187,7 @@ Dispatched after normal velocity is restored by `aapp pause resume`.
 | `restored_count` | number | count of worktree stashes restored |
 | `drift_found` | number | count of worktrees with detected drift |
 
-### 13. `post-sync`
+### 12. `post-sync`
 Dispatched after worktree synchronization completes with remote.
 
 | Field | Type | Holds |
@@ -210,7 +198,7 @@ Dispatched after worktree synchronization completes with remote.
 | `remote` | string | remote repository name |
 | `worktrees` | list | list of worktrees synchronized |
 
-### 14. `pre-pickup` and `post-pickup`
+### 13. `pre-pickup` and `post-pickup`
 Observer and gate lifecycle hooks dispatched across pickup operations (`list`, `categories`, `add`, `edit`, `delete`, `draft`, `commit`).
 
 #### `pre-pickup` (Gate)
@@ -235,22 +223,26 @@ Dispatched after any pickup operation completes.
 | Draft | `"draft"` | `target` (string: `"plan"` or `"issue"`), `commit` (string SHA), `plan_id` or `issue_id` |
 | Commit | `"commit"` | `commit` (string SHA), `message` (string) |
 
-### 15. `post-amend`
-Dispatched after an `aapp amend` action's plans commit lands (`request`, `approve`, `refuse`, `withdraw`, `decision`, `deviation`). The log records the same fields as the event `amend` with the action as its name.
+### 14. `post-amend`
+Dispatched after each step of the amend lifecycle: an `aapp amend` action's plans commit (`request`, `archived`, `approve`, `refuse`, `withdraw`, `decision`, `deviation`), and an amendment's landing (`land`: an R request's `land-now`, or a correction to an archived plan). The log records the same fields as the event `amend` with the step as its name.
 
 | Field | Type | Holds |
 | :--- | :--- | :--- |
 | `command` | string | `"amend"` |
-| `event` | string | the action (`"request"`, `"approve"`, `"refuse"`, `"withdraw"`, `"decision"`, `"deviation"`) |
-| `plan_id` | string | the plan named in the command |
-| `ledger` | string | the plan whose ledger holds the entry (the group plan, or the plan itself) |
-| `r_num` | string | the request or requests (`"R7"`, `"R7..R9"`), or `""` |
+| `event` | string | the step (`"request"`, `"archived"`, `"approve"`, `"refuse"`, `"withdraw"`, `"decision"`, `"deviation"`, `"land"`) |
+| `plan_id` | string | the plan named in the command (for a landing, the requester of an R, the archived plan of a C) |
+| `ledger` | string | the plan whose ledger holds the line (the group plan, the plan itself, or the archived plan) |
+| `record` | string | the kind of the line acted on: `"request"`, `"decision"`, `"deviation"`, `"correction"` |
+| `record_id` | string | its number as the ledger writes it: `"R7"`, `"R7..R9"` for a range approval, `"D4"`, `"DEV-2"`, `"C1"` |
+| `answers` | string | on `decision` only: the request it applies (`"R70"`), or `""` |
 | `by` | string | the requester, or the approver for `approve` and `refuse` |
-| `reason` | string | the reason given (`"land-now"` or `"with done"` for `approve`) |
-| `file` | string | the file requested or named, or `""` |
-| `commit` | string | the plans commit's short SHA |
+| `reason` | string | the reason given (`"land-now"` or `"with done"` for a request's `approve`) |
+| `file` | string | the file requested or named (a correction's paths, `", "`-separated), or `""` |
+| `branch` | string | on `land` only: where it landed (the ledger plan's parent for an R, the development branch for a C) |
+| `landed` | string | on `land` only: the landed code commit's short SHA |
+| `commit` | string | the plans commit's short SHA (on `land`, the commit that records the landing) |
 
-### 16. `pre-group` and `post-group`
+### 15. `pre-group` and `post-group`
 Dispatched around the `aapp group` words without lifecycle events of their own (`info`, `next`, `check`, `spec`, `list`, `add`, `order`, `remove`): `pre-group` is a gate (a refusing handler stops the word before any write), `post-group` an observer after it succeeded. The log records the event `group` with the word as its name. `group draft`, `start` and `done` keep their own events (`post-refine` of kind `draft`, `pre-start` / `post-start`, `pre-done` / `post-done`).
 
 | Field | Type | Holds |

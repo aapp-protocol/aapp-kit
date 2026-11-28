@@ -324,6 +324,7 @@ sub test_line_kinds_round_trip
         [ 'request',   '- **R74** 2026-11-01 · P-125 · § Shared Decisions · why — pending' ],
         [ 'decision',  '- **D4** 2026-11-01 · § Shared Decisions · R70 · the reason' ],
         [ 'deviation', '- **DEV-2** 2026-11-16 · `lib/x.pm` · why it departs' ],
+        [ 'correction', '- **C1** 2026-11-23 · P-210 · files 2 · `lib/AAPP/Paths.pm`, `t/core/paths.t` · the reason — requested' ],
     );
     foreach my $l (@lines) {
         my ( $kind, $line ) = @{$l};
@@ -336,6 +337,8 @@ sub test_line_kinds_round_trip
     $self->eq_or_die( "$f->{n}|$f->{state}|$f->{path}", '3|declined: not now — later|lib/x.pm', 'a decline reason may hold " — "' );
     my $r = AAPP::Doc::Plan::request_parse( $lines[6][1] );
     $self->eq_or_die( "$r->{requester}|$r->{land_now}|$r->{summary}", 'P-125|1|why it is needed', 'a request with its requester and land now' );
+    $self->true_or_die( !defined AAPP::Doc::Plan::request_parse( $lines[10][1] ), 'a correction line is no request' );
+    $self->true_or_die( !defined AAPP::Doc::Plan::correction_parse( $lines[6][1] ), 'a request line is no correction' );
     my @c = AAPP::Doc::Plan::commits_parse('`8e6e9dc1`, `ab71`');
     $self->eq_or_die( join( ' ', map {"$_->{sha}:$_->{quoted}"} @c ), '8e6e9dc1:1 ab71:1', 'commits' );
     $self->eq_or_die( AAPP::Doc::Plan::commits_render( map { $_->{sha} } @c ), '`8e6e9dc1`, `ab71`', 'commits render back unchanged' );
@@ -343,6 +346,61 @@ sub test_line_kinds_round_trip
     my $b = AAPP::Doc::Plan::base_parse('`8e6e9dc1` (feature/x)');
     $self->eq_or_die( "$b->{sha}|$b->{branch}", '8e6e9dc1|feature/x', 'base' );
     $self->eq_or_die( AAPP::Doc::Plan::base_render( $b->{sha}, $b->{branch} ), '`8e6e9dc1` (feature/x)', 'base renders back unchanged' );
+    return 1;
+}
+
+sub test_correction_line_round_trip
+{
+    my ($self) = @_;
+    my $line = '- **C1** 2026-11-23 · P-210 · files 3 · `lib/AAPP/Paths.pm`, `t/core/paths.t`, `ARCHITECTURE.md` · Paths.pm owns the kit dir — requested';
+    my $c    = AAPP::Doc::Plan::correction_parse($line);
+    $self->true_or_die( defined $c, 'a correction line parses', $line );
+    $self->eq_or_die( join( '|', $c->{n}, $c->{date}, $c->{requester}, join( ',', @{ $c->{files} } ), $c->{reason}, $c->{state} ),
+        '1|2026-11-23|P-210|lib/AAPP/Paths.pm,t/core/paths.t,ARCHITECTURE.md|Paths.pm owns the kit dir|requested', 'its fields' );
+    $self->eq_or_die( AAPP::Doc::Plan::correction_render($c), $line, 'it renders back byte-identical' );
+    my $adhoc = '- **C12** 2026-11-24 · — · files 1 · `README.md` · a path — approved';
+    my $a     = AAPP::Doc::Plan::correction_parse($adhoc);
+    $self->eq_or_die( "$a->{n}|$a->{requester}|" . scalar( @{ $a->{files} } ), '12|—|1', 'an ad hoc correction with one file' );
+    $self->eq_or_die( AAPP::Doc::Plan::correction_render($a), $adhoc, 'and back' );
+    return 1;
+}
+
+sub test_correction_count_mismatch_fails
+{
+    my ($self) = @_;
+    my %lines = (
+        'two paths for files 3'  => '- **C1** 2026-11-23 · P-210 · files 3 · `a.pm`, `b.pm` · reason — requested',
+        'four paths for files 3' => '- **C1** 2026-11-23 · P-210 · files 3 · `a.pm`, `b.pm`, `c.pm`, `d.pm` · reason — requested',
+        'files 0'                => '- **C1** 2026-11-23 · P-210 · files 0 · reason — requested',
+        'no files part'          => '- **C1** 2026-11-23 · P-210 · `a.pm` · reason — requested',
+        'no state'               => '- **C1** 2026-11-23 · P-210 · files 1 · `a.pm` · reason',
+        'no reason'              => '- **C1** 2026-11-23 · P-210 · files 1 · `a.pm` — requested',
+    );
+    foreach my $name ( sort keys %lines ) {
+        $self->true_or_die( !defined AAPP::Doc::Plan::correction_parse( $lines{$name} ), "$name does not parse", $lines{$name} );
+    }
+    return 1;
+}
+
+sub test_correction_states
+{
+    my ($self) = @_;
+    foreach my $state ( 'requested', 'approved', 'committed', 'landed `5f3e9b1`', 'refused · not a correction', 'withdrawn · done another way' ) {
+        my $line = "- **C2** 2026-11-23 · — · files 1 · `a.pm` · reason — $state";
+        my $c    = AAPP::Doc::Plan::correction_parse($line);
+        $self->eq_or_die( defined $c ? $c->{state} : '<undef>', $state, "state '$state' parses" );
+        $self->eq_or_die( AAPP::Doc::Plan::correction_render($c), $line, "state '$state' renders back" );
+    }
+    return 1;
+}
+
+sub test_correction_backticks_in_reason
+{
+    my ($self) = @_;
+    my $line = '- **C3** 2026-11-23 · P-210 · files 2 · `a.pm`, `b.pm` · move `kit_dir` to `Paths` — requested';
+    my $c    = AAPP::Doc::Plan::correction_parse($line);
+    $self->eq_or_die( join( ',', @{ $c->{files} } ) . "|$c->{reason}", 'a.pm,b.pm|move `kit_dir` to `Paths`', 'the reason keeps its backticks, the paths stay two' );
+    $self->eq_or_die( AAPP::Doc::Plan::correction_render($c), $line, 'and renders back' );
     return 1;
 }
 

@@ -15,7 +15,7 @@ Every plan's amendments go through one verb, `aapp amend <action> <pid> …`. `<
 | The group plan itself | The same ledger: a member id and its group id name one ledger |
 | A plan in no group | Its own **`### Amendments`**, at the end of its §4 |
 
-A deviation (`aapp amend deviation`) is the exception: it departs from the plan's own §2, so it always goes to the plan's own `### Amendments`.
+A deviation (`aapp amend deviation`) is the exception: it departs from the plan's own §2, so it always goes to the plan's own `### Amendments`. So is a correction to an archived plan (`aapp amend archived`, [7](#7-a-correction-to-an-archived-plan)): it is recorded in that plan's own `### Amendments`, whatever group it belonged to.
 
 A group is drafted by `aapp group draft <slug>`, started by `aapp group start <gid> [ base <branch> ]` and archived by `aapp group done <gid>` once every member is done (`aapp start` and `aapp done` on a group run the same). A plan joins it with `aapp group add <gid> <pid> <position> "<text>"`, the text its line in `## 3. Members & Order`; `aapp group order` moves a member, `aapp group remove` takes one not started out. The group's specification ends at `<!-- AAPP-GROUP-SPEC:END -->`: a member reads it with `aapp group spec <gid>` at start and at every resume, and `aapp group <gid>` shows the member pipeline ([02. CLI](02-cli-commands-and-verbs.md#aapp-group)).
 
@@ -124,14 +124,36 @@ The writes ride in the group's archive commit.
 
 ---
 
-## 7. Seeing requests
+## 7. A correction to an archived plan
 
-- `aapp status`: under the plan, `<k> request(s) wait for approval: aapp amend status <id>`; waiting approvals come first in Next Action. JSON: `requests`, `must_rebase` ([08. JSON Output Schemas](08-output-json.md)).
-- `aapp amend status <pid> [ json ]` (any plan, in any status) or `aapp plan status <id>`: every `R<n>` with its state, and a group's `Decisions`.
+A plan in `done/` or `release/*/plans/` is finished: nothing reopens it. A small correction to its shipped work, such as a path in the wrong place or a leftover the plan should have removed, belongs to that plan, so its history shows it. A change that meets a promotion criterion (new modules, a design change, a refactor) is a new plan instead.
+
+1. **Request.** `aapp amend archived <pid> file <path> [ file <path> ]... "<reason>"`, from the checkout of a plan in development (it becomes the requester) or from a checkout bound to none (requester `—`). One commit writes `- **C<k>** <date> · <requester> · files <N> · <paths> · <reason> — requested` in the archived plan's own `### Amendments`, whatever group it belonged to, and `` - `<pid>` C<k> · by `<requester>` `` in the plans queue's `## 🔧 Corrections`. That line points to the C line only: it has no order and is not a person's queueing.
+2. **Approve or refuse.** `aapp amend approve <pid> <k>` (a person or a managing agent, through the governance gate) opens the correction's mini plan, `.workspace/amend-P<n>-C<k>`, cut from the development branch, its paths its Target Files. `aapp amend refuse <pid> <k> "<reason>"` closes it.
+3. **Make it.** In the mini plan, `aapp commit "<msg>" amendment <k>`: one commit of the paths, with its own changelog line, `- <reason>, correction C<k> (`P-<n>`)` under `### Fixed`; the archived plan's own entry is left alone.
+4. **Land.** The commit lands on the development branch through the `pre-done` gate (`type` `correction`). The C line becomes `landed `<sha>``; the queue line and the mini plan go. If the gate refuses, the line is `committed` and the mini plan stays: fix what it names, stage it, and `aapp commit amend` there folds the fix in and lands again.
+
+`aapp amend withdraw <pid> <k> "<reason>"` closes a correction not yet landed (its requester, from its own checkout while it is in development; otherwise through the governance gate), its mini plan with it. `aapp amend status <pid>` lists an archived plan's corrections.
+
+| State | Meaning |
+| :--- | :--- |
+| `requested` | Waiting for the approver |
+| `approved` | Its mini plan is open |
+| `committed` | Its commit is made, but the landing was refused; `aapp commit amend` retries |
+| `landed `<sha>`` | On the development branch |
+| `refused · <reason>` / `withdrawn · <reason>` | Closed without landing |
 
 ---
 
-## 8. Settings and rules
+## 8. Seeing requests
+
+- `aapp status`: under the plan, `<k> request(s) wait for approval: aapp amend status <id>`; waiting approvals come first in Next Action. JSON: `requests`, `must_rebase` ([08. JSON Output Schemas](08-output-json.md)).
+- `aapp amend status <pid> [ json ]` (any plan, in any status) or `aapp plan status <id>`: every `R<n>` with its state, and a group's `Decisions`; for an archived plan, its corrections.
+- `aapp status`: under the board, `🔧 Corrections to archived plans:`, each one waiting for approval (`aapp amend approve <pid> <k>`, also a Next Action) or in work in its mini plan. JSON: `corrections`.
+
+---
+
+## 9. Settings and rules
 
 - `aapp.amendmentApprovalRequired` (`true` by default): with `false`, a file request is `approved (auto)` when made, and a heading correction is recorded with `aapp amend decision <pid> heading "<heading>" "<reason>"`.
 - A group's `done` is refused while any member is still in `current/`, or while any request is `pending`, `approved`, or `committed`.

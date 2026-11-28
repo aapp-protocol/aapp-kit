@@ -127,6 +127,7 @@ One issue, the same in both documents.
 | `shipped` | object | what landed last |
 | `issues` | object | the work queue |
 | `plans` | object | the active plans |
+| `corrections` | array | the open corrections to archived plans, from the plans queue's `## 🔧 Corrections`, each `{plan_id, correction, by, in_work}`: the archived plan, the C number, the requester (`P-<n>` or `—`), and whether its amendment mini plan is open (P-208); `[]` when none |
 | `pickup` | object | the ideas waiting |
 | `adoption` | object | the open adoption tasks |
 | `offline` | object or `null` | what waits in `.offline` for the provider |

@@ -61,19 +61,22 @@ sub mini
     if ( $kind eq 'issue' ) {
         @m{qw(label binding retry)} = ( "#$key", "#$key", "aapp issue close $key" );
     } else {
-        my ( $owner, $r ) = $key =~ /^(P[0-9]+)-(R[0-9]+)\z/ ? ( $1, $2 ) : ( '', $key );
-        @m{qw(label binding retry)} = ( $owner ne '' ? "$r (" . ( $owner =~ s/^P/P-/r ) . ')' : $r, $name, "aapp commit \"<msg>\" amendment " . ( $r =~ s/^R//r ) );
+        my ( $owner, $r ) = $key =~ /^(P[0-9]+)-([RC][0-9]+)\z/ ? ( $1, $2 ) : ( '', $key );
+        @m{qw(label binding retry)} = ( $owner ne '' ? "$r (" . ( $owner =~ s/^P/P-/r ) . ')' : $r, $name, "aapp commit \"<msg>\" amendment " . ( $r =~ s/^[RC]//r ) );
+        $m{what} = 'correction' if substr( $r, 0, 1 ) eq 'C';
     }
     return \%m;
 }
 
-# Usage     : my $m = amendment('P-111', 125)
-# Purpose   : The mini plan of request R<n> of a ledger (the group plan, or a plan in no group).
+# Usage     : my $m = amendment('P-111', 125)   /   amendment('P-152', 'C1')
+# Purpose   : The mini plan of a ledger line, the record as the ledger writes it: a request (R<n>; a bare
+#             number is one) of a ledger, or a correction (C<k>) of an archived plan.
 # Returns   : As mini.
 sub amendment
 {
-    my ( $ledger_id, $n ) = @_;
-    return mini( 'amendment', ( $ledger_id =~ s/^P-/P/r ) . "-R$n" );
+    my ( $ledger_id, $record ) = @_;
+    my $rec = $record =~ /^[RC][0-9]+\z/ ? $record : "R$record";
+    return mini( 'amendment', ( $ledger_id =~ s/^P-/P/r ) . "-$rec" );
 }
 
 # Usage     : my $m = of_name('fix-221.md')   /   of_name('current/amend-P111-R125.md')

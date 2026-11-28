@@ -133,6 +133,7 @@ aapp plan status [ <id> ]
 ```text
 aapp amend request <pid> file <path> [ land-now ] "<reason>"
 aapp amend request <pid> heading "<heading>" "<reason>"
+aapp amend archived <pid> file <path> [ file <path> ]... "<reason>"
 aapp amend approve <pid> <n> [ <n> ]... [ land-now ]
 aapp amend refuse <pid> <n> "<reason>"
 aapp amend withdraw <pid> <n> "<reason>"
@@ -143,6 +144,7 @@ aapp amend status <pid> [ json ]
 ```
 Every plan's amendments ([16. Group Amendments](16-group-amendments.md)). `<pid>` is the plan you work on; the ledger follows it: a member's and a group's own go to the group plan's `## 📋 Amendments Ledger` (a member id and its group id name one ledger), a plan in no group's to its own `### Amendments`. A request belongs to the plan that makes it.
 - `request`: the plan, from its own checkout, asks for a file outside its Target Files, or (in a group) for a correction of a group heading; `land-now` asks for the file to land at once.
+- `archived`: a small correction to an archived plan (in `done/` or `release/*/plans/`): a `C<k>` line in that plan's own `### Amendments` and a line in the plans queue's `## 🔧 Corrections`. Approved, it is made in a mini plan cut from the development branch and lands there as one commit with its own changelog line. On an archived plan, `approve`, `refuse`, `withdraw` and `status` act on its corrections (`1`, `C1` or `c1`). A change that needs new modules, a design change or a refactor is a new plan.
 - `approve` / `refuse`: a person or a managing agent decides; `<n>` is `73`, `R73` or `r73`, `approve` also takes ranges (`73..75`) and `all`.
 - `withdraw`: the requester closes its own unused request; an approver, an archived requester's.
 - `decision`: applies an approved heading request after the section is written into the group plan; `heading` without a request only while `aapp.amendmentApprovalRequired` is `false`.
@@ -225,7 +227,8 @@ aapp commit "<msg>" amendment <n>
 - `changelog "<text>"`: the entry for a fix's mini plan.
 - `amend`: folds staged changes into the plan's last commit and replaces the recorded hash (the way to change an `atomic` plan after its first commit).
 - `adopt <sha>…`: records commits made with raw `git commit`.
-- `amendment <n>`: the one commit of an approved group amendment request ([16](16-group-amendments.md)).
+- `amendment <n>`: the one commit of an approved group amendment request, or, in its mini plan, of an approved correction to an archived plan ([16](16-group-amendments.md)).
+- `amend` in an amendment's mini plan (a correction, or a `land-now` request) whose commit did not land (a `pre-done` veto): folds the staged fix into that one commit and lands it again.
 
 Settings: [Commits & Changelog](03-configuration-matrix.md#commits--changelog), [Attribution & Notes](03-configuration-matrix.md#attribution--notes).
 

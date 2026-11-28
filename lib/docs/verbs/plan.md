@@ -212,6 +212,8 @@ Run: `aapp test verb plan`
 - `t/verb/plan/closes.t::test_closes_add_and_remove_without_owner_block` -> `closes P-1 add 2` and `closes P-1 remove 2` add and remove `#<num>` on `Also Closes` without owner-checkout refusal
 - `t/verb/plan/queue.t::test_queue_refusals` -> unknown tokens, missing `before` targets, self-before, unqueued `before`/`remove` targets exit non-zero
 - `t/verb/plan/queue.t::test_queue_seeds_places_moves_and_removes` -> seeds missing `plans_road_map.md`, places `top`/`before`/`low`, refuses same level, and removes entries; the commits are `plan(queue): <id> …` and `plan(queue): <id> removed`
+- `t/verb/plan/queue.t::test_queue_ignores_corrections_section` -> `queue_entries` never reads a `## 🔧 Corrections` line; a reorder keeps those lines and rewrites `## 📋 Queued` only (P-208)
+- `t/verb/plan/queue.t::test_corrections_read_and_write` -> `corrections` returns each line's `plan_id`, `correction`, `by`; `correction_set` adds `## 🔧 Corrections` at the end when missing and rewrites that section only, `## 📋 Queued` byte-identical (P-208)
 - `t/verb/plan/rebase.t::test_rebase_refusals` -> non-in-development, missing worktree, missing `Base`, and unknown plans exit non-zero
 - `t/verb/plan/rebase.t::test_rebase_stashes_rebases_and_resolves_conflict` -> stashes uncommitted work, rebases onto `Base`, pauses on conflict, and finishes on re-run
 - `t/verb/plan/rebase.t::test_rebase_refuses_dirty_plan` -> `rebase` of a plan with uncommitted edits refuses before rebasing, naming `aapp plan commit`; the plan as it was

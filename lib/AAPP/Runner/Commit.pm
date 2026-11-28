@@ -84,6 +84,13 @@ sub run
         }
         return amendment( \%c );
     }
+    my $mini = $c{amend} ? AAPP::MiniPlan::of_name($pf) : undef;
+    if ( defined $mini && $mini->{kind} eq 'amendment' ) {
+        if ( $c{adopt} || $c{record} || $c{changelog} ne '' || $c{msg} ne '' ) {
+            return refuse(q{'amend' in an amendment's mini plan folds the staged fix into its one commit and lands it; it takes no message, 'adopt', 'record' or 'changelog'.});
+        }
+        return land_retry( \%c, $mini );
+    }
     if ( $c{record} ) {
         if ( $c{amend} || $c{adopt} || $c{changelog} ne '' || $c{msg} ne '' ) {
             return refuse( q{'record' takes commit SHAs or 'none' only; not 'amend', 'adopt', 'changelog' or a message.}, 'Record Refusal' );
@@ -480,12 +487,6 @@ sub changelog_sync
         return ( refuse( "${pid}'s changelog entry is " . length($bullet) . " characters; the limit is $max." ) );
     }
     my $lines = AAPP::Plan::read_lines($cl) // [];
-    if ( !grep {/^## \[Unreleased\]/} @{$lines} ) {
-        return ( refuse("CHANGELOG.md has no '## [Unreleased]' heading for ${pid}'s entry.") );
-    }
-    if ( @{ ( AAPP::Git::Index::changed_paths( { paths => [$cl] } ) )[1] } ) {
-        return ( refuse('CHANGELOG.md has unstaged edits; stage or discard them first.') );
-    }
     my ( $in, $current ) = ( 0, '' );
     foreach my $line ( @{$lines} ) {
         if ( $line =~ /^## / ) {
@@ -500,9 +501,33 @@ sub changelog_sync
     if ( $current eq $bullet ) {
         return ( RETURN_OK, 0 );
     }
+    if ( changelog_put( $cl, $section, $bullet, $current, "${pid}'s entry" ) != RETURN_OK ) {
+        return (RETURN_FAIL);
+    }
+    print $current ne ''
+        ? "📜 [Commit] Updated ${pid}'s CHANGELOG.md entry to the plan's declaration.\n"
+        : "📜 [Commit] Wrote ${pid}'s declared entry to CHANGELOG.md.\n";
+    return ( RETURN_OK, 1 );
+}
+
+# Usage     : my $rc = changelog_put($changelog, 'Fixed', $bullet, $current_line, "P-12's entry")
+# Purpose   : Writes a bullet under '## [Unreleased]' and stages CHANGELOG.md: in place of $current when
+#             given, else as the first bullet of '### <section>' (made at the end of Unreleased when missing).
+#             The one writer of a kit changelog line.
+# Returns   : RETURN_OK; RETURN_FAIL after a refusal.
+sub changelog_put
+{
+    my ( $cl, $section, $bullet, $current, $what ) = @_;
+    my $lines = AAPP::Plan::read_lines($cl) // [];
+    if ( !grep {/^## \[Unreleased\]/} @{$lines} ) {
+        return refuse("CHANGELOG.md has no '## [Unreleased]' heading for $what.");
+    }
+    if ( @{ ( AAPP::Git::Index::changed_paths( { paths => [$cl] } ) )[1] } ) {
+        return refuse('CHANGELOG.md has unstaged edits; stage or discard them first.');
+    }
+    my $in      = 0;
     my $heading = "### $section";
     my ( @out, $done );
-    $in = 0;
     foreach my $line ( @{$lines} ) {
         if ( $line =~ /^## / ) {
             if ( $in && !$done && $current eq '' ) {
@@ -527,15 +552,12 @@ sub changelog_sync
     }
     push @out, $heading, $bullet if $in && !$done && $current eq '';
     if ( AAPP::Plan::write_lines( $cl, \@out ) != RETURN_OK ) {
-        return ( refuse('Could not update CHANGELOG.md.') );
+        return refuse('Could not update CHANGELOG.md.');
     }
     if ( ( AAPP::Git::Index::stage( [$cl] ) )[0] != RETURN_OK ) {
-        return ( refuse( 'Could not stage CHANGELOG.md: ' . AAPP::Git::last_error() ) );
+        return refuse( 'Could not stage CHANGELOG.md: ' . AAPP::Git::last_error() );
     }
-    print $current ne ''
-        ? "📜 [Commit] Updated ${pid}'s CHANGELOG.md entry to the plan's declaration.\n"
-        : "📜 [Commit] Wrote ${pid}'s declared entry to CHANGELOG.md.\n";
-    return ( RETURN_OK, 1 );
+    return RETURN_OK;
 }
 
 # Usage     : my $rc = amendment(\%c)
@@ -570,7 +592,7 @@ sub amendment
     }
     my ( $rc, $written ) = changelog_sync( $c->{pf}, $c->{pid} );
     return RETURN_FAIL if $rc != RETURN_OK;
-    my $sha = amendment_commit( $c, $r ) // return RETURN_ERROR;
+    my $sha = amendment_commit( $c, "R$r->{n}" ) // return RETURN_ERROR;
     my $rel = File::Spec->abs2rel( $lf, AAPP::State::plans_root() );
     if ( AAPP::Plan::request_set_state( $lf, $r->{n}, 'committed' ) != RETURN_OK || AAPP::CommitEngine::plans_commit( "plan(record): R$r->{n} committed for $c->{pid}", $rel ) != RETURN_OK ) {
         print STDERR "❌ [Plan Commit Failure] R$r->{n}'s commit $sha is made, but the request was not marked; its 'done' still finds it by the trailer.\n";
@@ -621,22 +643,23 @@ sub staged_only
     return @extra ? refuse("R$r->{n}'s commit holds `$r->{path}` only; also staged: @extra") : RETURN_OK;
 }
 
-# Usage     : my $sha = amendment_commit(\%c, $r)
-# Purpose   : The git commit of R<n>: the message decorated, an 'Amendment: R<n>' trailer, the note.
+# Usage     : my $sha = amendment_commit(\%c, 'R5' | 'C1')
+# Purpose   : The git commit of a ledger line, a request or a correction: the message decorated, an
+#             'Amendment: <record>' trailer, the note.
 # Returns   : The short sha, or undef after a refusal.
 sub amendment_commit
 {
-    my ( $c, $r ) = @_;
+    my ( $c, $record ) = @_;
     if ( identity($c) != RETURN_OK ) {
         return;
     }
     my $tmp = message_file( $c->{msg} );
-    if ( AAPP::Attribution::attribution_decorate( $tmp, $c->{identity} ) != 0 || _add_trailer_to_file( $tmp, "Amendment: R$r->{n}" ) != RETURN_OK ) {
+    if ( AAPP::Attribution::attribution_decorate( $tmp, $c->{identity} ) != 0 || _add_trailer_to_file( $tmp, "Amendment: $record" ) != RETURN_OK ) {
         unlink($tmp);
         refuse('Could not write the commit message (attribution or the Amendment trailer).');
         return;
     }
-    my ( $ok, $sha ) = AAPP::Git::Index::commit( read_text($tmp), { show => 1, short => 1, env => { AAPP_COMMIT_HELPER => 1, AAPP_AMENDMENT => "R$r->{n}" } } );
+    my ( $ok, $sha ) = AAPP::Git::Index::commit( read_text($tmp), { show => 1, short => 1, env => { AAPP_COMMIT_HELPER => 1, AAPP_AMENDMENT => $record } } );
     unlink($tmp);
     if ( $ok != RETURN_OK ) {
         return;
@@ -649,36 +672,106 @@ sub amendment_commit
 }
 
 # Usage     : my $rc = land_now(\%c, $m)
-# Purpose   : R<n> made in its amendment mini plan: its one commit lands on the parent under the
-#             integration lock; R<n> closes, its owner records it and the mini plan goes, in one plans
-#             commit; the requester is rebased onto the parent, and the plans whose branch lacks the new
-#             tip are named.
+# Purpose   : A ledger line made in its amendment mini plan, in one commit: R<n> ('land-now') lands on
+#             the ledger plan's parent, a correction C<k> on the development branch (see correction_commit).
 # Returns   : RETURN_OK; RETURN_FAIL when refused or failed; RETURN_ERROR when git fails.
 sub land_now
 {
     my ( $c, $m ) = @_;
-    my ( $owner_key, $n ) = $m->{key} =~ /^(P[0-9]+)-R([0-9]+)\z/;
+    my ( $owner_key, $series, $n ) = $m->{key} =~ /^(P[0-9]+)-([RC])([0-9]+)\z/;
     if ( !defined $n || $n != $c->{amendment} ) {
         return refuse( "This is the mini plan of $m->{label}; commit it with 'amendment " . ( $n // '?' ) . "'." );
     }
-    my $plans = AAPP::State::plans_root();
-    my $lf    = AAPP::Plan::member_file( $owner_key =~ s/^P/P-/r ) // return refuse("$m->{label}'s ledger is not in current/.");
-    my $r     = request_of( $c, $lf ) // return RETURN_FAIL;
+    if ( $series eq 'C' ) {
+        return correction_commit( $c, $m, $owner_key =~ s/^P/P-/r, $n );
+    }
+    my $lf = AAPP::Plan::member_file( $owner_key =~ s/^P/P-/r ) // return refuse("$m->{label}'s ledger is not in current/.");
+    my $r  = request_of( $c, $lf ) // return RETURN_FAIL;
     if ( staged_only( $r, 0 ) != RETURN_OK ) {
         return RETURN_FAIL;
     }
-    my $sha0 = amendment_commit( $c, $r ) // return RETURN_ERROR;
-    my $parent = AAPP::State::plan_base_branch( $c->{pf} ) // '';
-    # The landing removes this worktree, its .plans link with it: go on from the primary checkout,
-    # with the plans worktree by its own path.
-    my $real = Cwd::abs_path($plans);
-    my ( $lf_rel, $mp_rel ) = map { File::Spec->abs2rel( $_, $plans ) } ( $lf, $c->{pf} );
-    if ( !defined $real || !chdir( AAPP::Paths::resolve()->{primary_root} ) ) {
-        return refuse("Could not leave $m->{wt_rel} for the primary checkout; R$r->{n}'s commit $sha0 stays there.");
+    my $sha0 = amendment_commit( $c, "R$r->{n}" ) // return RETURN_ERROR;
+    return land_request( $c, $m, $lf, $r, $sha0 );
+}
+
+# Usage     : my $rc = land_retry(\%c, $m)
+# Purpose   : 'aapp commit amend' in an amendment mini plan whose one commit did not land (a pre-done veto,
+#             a moved branch): the staged fix is folded into that commit, its message kept, and the
+#             landing runs again, for a correction and for a 'land-now' request alike.
+# Returns   : As land_now.
+sub land_retry
+{
+    my ( $c, $m ) = @_;
+    my ( $owner_key, $series, $n ) = $m->{key} =~ /^(P[0-9]+)-([RC])([0-9]+)\z/;
+    if ( !defined $n ) {
+        return refuse("$m->{label} is no amendment of a ledger line.");
     }
+    my $pid = $owner_key =~ s/^P/P-/r;
+    my ( $lf, $line );
+    if ( $series eq 'C' ) {
+        $lf = AAPP::Plan::archived_file($pid) // return refuse("$pid is no archived plan; $m->{label} has no ledger.");
+        ($line) = grep { $_->{n} == $n } AAPP::State::amend_corrections($lf);
+        if ( !defined $line || $line->{state} ne 'committed' ) {
+            return refuse( "C$n has no commit waiting to land (" . ( defined $line ? $line->{state} : 'no such correction' ) . "); make it with 'aapp commit \"<msg>\" amendment $n'." );
+        }
+    } else {
+        $lf = AAPP::Plan::member_file($pid) // return refuse("$m->{label}'s ledger is not in current/.");
+        ($line) = grep { $_->{n} == $n } AAPP::State::amend_requests($lf);
+        my $base = AAPP::Doc::Plan::base_parse( AAPP::State::plan_field( $c->{pf}, 'Base' ) // '' );
+        my ( undef, $ahead ) = defined $base && $base->{sha} ne '' ? AAPP::Git::History::log_lines( { range => "$base->{sha}..HEAD", format => '%h' } ) : ( 0, [] );
+        if ( !defined $line || $line->{state} !~ /^approved\b/ || !@{ $ahead // [] } ) {
+            return refuse("R$n has no commit waiting to land; make it with 'aapp commit \"<msg>\" amendment $n'.");
+        }
+    }
+    my $record = "$series$n";
+    my ( undef, $staged ) = AAPP::Git::Index::staged_paths();
+    my %allowed = map { $_ => 1 } ( $series eq 'C' ? ( @{ $line->{files} }, 'CHANGELOG.md' ) : ( $line->{path} ) );
+    my @extra = grep { !$allowed{$_} } @{$staged};
+    if (@extra) {
+        return refuse("$record\'s commit holds " . join( ', ', map {"`$_`"} sort keys %allowed ) . " only; also staged: @extra");
+    }
+    my ( undef, $msg ) = AAPP::Git::History::message('HEAD');
+    $c->{msg} = ( split( /\n/, $msg // '' ) )[0] // '';
+    if ( @{$staged} ) {
+        my ($ok) = AAPP::Git::Index::commit( $msg, { amend => 1, short => 1, env => { AAPP_COMMIT_HELPER => 1, AAPP_AMENDMENT => $record } } );
+        return RETURN_ERROR if $ok != RETURN_OK;
+    }
+    my ( undef, $sha0 ) = AAPP::Git::Refs::short('HEAD');
+    return $series eq 'C' ? land_correction( $c, $m, $pid, $lf, $line, $sha0 ) : land_request( $c, $m, $lf, $line, $sha0 );
+}
+
+# Usage     : my ($real, $mp) = leave_worktree($c, $m, $sha0, 'R5')
+# Purpose   : The landing removes the mini plan's worktree, its .plans link with it: the command goes on
+#             from the primary checkout, with the plans worktree by its own path.
+# Returns   : (the plans worktree's real path, the mini plan file there), or () after a refusal.
+sub leave_worktree
+{
+    my ( $c, $m, $sha0, $record ) = @_;
+    my $plans  = AAPP::State::plans_root();
+    my $real   = Cwd::abs_path($plans);
+    my $mp_rel = File::Spec->abs2rel( $c->{pf}, $plans );
+    if ( !defined $real || !chdir( AAPP::Paths::resolve()->{primary_root} ) ) {
+        refuse("Could not leave $m->{wt_rel} for the primary checkout; $record\'s commit $sha0 stays there.");
+        return;
+    }
+    return ( $real, "$real/$mp_rel" );
+}
+
+# Usage     : my $rc = land_request(\%c, $m, $ledger_file, $r, $sha0)
+# Purpose   : R<n>'s commit, made in its mini plan, lands on the parent under the integration lock; R<n>
+#             closes, its owner records it and the mini plan goes, in one plans commit; post-amend reports
+#             the landing; the requester is rebased onto the parent, and the plans behind it are named.
+# Returns   : As land_now.
+sub land_request
+{
+    my ( $c, $m, $lf, $r, $sha0 ) = @_;
+    my $parent = AAPP::State::plan_base_branch( $c->{pf} ) // '';
+    my $lf_rel = File::Spec->abs2rel( $lf, AAPP::State::plans_root() );
+    my ( $real, $mp ) = leave_worktree( $c, $m, $sha0, "R$r->{n}" );
+    return RETURN_FAIL if !defined $real;
     local $AAPP::State::plans_dir = $real;
-    ( $plans, $lf ) = ( $real, "$real/$lf_rel" );
-    my $mp = "$real/$mp_rel";
+    my $plans = $real;
+    $lf = "$real/$lf_rel";
     my ( $rc, $sha ) = AAPP::MiniPlan::land( $m, $mp, $parent, $c->{msg}, "R$r->{n}: $r->{summary}" );
     if ( $rc != RETURN_OK ) {
         print STDERR "   R$r->{n}'s commit $sha0 stays in $m->{wt_rel}; fix what is named, then land it with 'aapp commit amend' there.\n";
@@ -697,12 +790,102 @@ sub land_now
         return RETURN_ERROR;
     }
     print "🧩 [Amendment] R$r->{n} landed on $parent ($sha); it is closed and recorded in $r->{requester}.\n";
-    my $data = AAPP::Plan::hook_data( command => '"commit"', event => '"land"', group_id => AAPP::JSON::json_str( AAPP::Plan::id_of($lf) ),
-        amendment_id => AAPP::JSON::json_str("R$r->{n}"), feature_branch => AAPP::JSON::json_str($parent), commit_sha => AAPP::JSON::json_str($sha) );
-    print STDERR "⚠️  [Amendment] A post-land hook failed; the landing stands.\n" if AAPP::Plan::hook( 'post-land', $data ) != RETURN_OK;
+    require AAPP::Runner::Amend;
+    AAPP::Runner::Amend::report( { action => 'land', id => $r->{requester}, ledger => AAPP::Plan::id_of($lf) },
+        { record => 'request', record_id => "R$r->{n}", by => $r->{requester}, reason => $r->{summary}, file => $r->{path}, branch => $parent, landed => $sha } );
     observed( 'land', $c, $sha, $parent, 0, owner => $r->{requester}, landed_on => $parent );
     rebase_after_landing( $r->{requester}, $parent );
     AAPP::Plan::freed_notice( $r->{path} );
+    return RETURN_OK;
+}
+
+# Usage     : my $rc = correction_commit(\%c, $m, 'P-152', 1)
+# Purpose   : Correction C<k> of an archived plan, made in its mini plan: its one commit holds the
+#             correction's paths and its own CHANGELOG.md line ('- <reason>, correction C<k> (`P-<n>`)',
+#             under '### Fixed'), with an 'Amendment: C<k>' trailer; then it lands (land_correction).
+# Returns   : As land_now.
+sub correction_commit
+{
+    my ( $c, $m, $pid, $k ) = @_;
+    my $af = AAPP::Plan::archived_file($pid) // return refuse("$pid is no archived plan; $m->{label} has no ledger.");
+    my ($cl) = grep { $_->{n} == $k } AAPP::State::amend_corrections($af);
+    if ( !defined $cl ) {
+        return refuse("$pid has no correction C$k.");
+    }
+    if ( $cl->{state} eq 'committed' ) {
+        return refuse("C$k has its commit, which did not land; fold a fix in and land it with 'aapp commit amend' here.");
+    }
+    if ( $cl->{state} ne 'approved' ) {
+        return refuse("C$k is not approved ($cl->{state}).");
+    }
+    my %allowed = map { $_ => 1 } ( @{ $cl->{files} }, 'CHANGELOG.md' );
+    my ( undef, $staged ) = AAPP::Git::Index::staged_paths();
+    my @extra = grep { !$allowed{$_} } @{$staged};
+    if (@extra) {
+        return refuse( "C$k\'s commit holds " . join( ', ', map {"`$_`"} @{ $cl->{files} } ) . " and CHANGELOG.md only; also staged: @extra" );
+    }
+    if ( !grep { $allowed{$_} && $_ ne 'CHANGELOG.md' } @{$staged} ) {
+        return refuse( "Stage C$k\'s files first: git add " . join( ' ', @{ $cl->{files} } ) );
+    }
+    my $root   = AAPP::Paths::resolve()->{root} // '.';
+    my $bullet = AAPP::Plan::correction_bullet( $cl->{reason}, $k, $pid );
+    if ( !grep { $_ eq $bullet } @{ AAPP::Plan::read_lines("$root/CHANGELOG.md") // [] } ) {
+        if ( changelog_put( "$root/CHANGELOG.md", 'Fixed', $bullet, '', "C$k\'s line" ) != RETURN_OK ) {
+            return RETURN_FAIL;
+        }
+        print "📜 [Commit] Wrote C$k\'s line to CHANGELOG.md.\n";
+    }
+    my $sha0 = amendment_commit( $c, "C$k" ) // return RETURN_ERROR;
+    return land_correction( $c, $m, $pid, $af, $cl, $sha0 );
+}
+
+# Usage     : my $rc = land_correction(\%c, $m, 'P-152', $archived_file, $correction, $sha0)
+# Purpose   : C<k>'s commit lands on the development branch (its mini plan's Base) through the pre-done
+#             gate, under the integration lock: the C line 'landed `<sha>`', its queue line and the mini plan
+#             gone, in one plans commit; post-amend reports it. A refused landing leaves the C line
+#             'committed' and the mini plan for the fix-up ('aapp commit amend').
+# Returns   : As land_now.
+sub land_correction
+{
+    my ( $c, $m, $pid, $af, $cl, $sha0 ) = @_;
+    my $k      = $cl->{n};
+    my $dev    = AAPP::State::plan_base_branch( $c->{pf} ) // '';
+    my $af_rel = File::Spec->abs2rel( $af, AAPP::State::plans_root() );
+    my ( $real, $mp ) = leave_worktree( $c, $m, $sha0, "C$k" );
+    return RETURN_FAIL if !defined $real;
+    local $AAPP::State::plans_dir = $real;
+    $af = "$real/$af_rel";
+    my $set = sub {
+        my ($state) = @_;
+        my $old = $cl->{line};
+        my $new = AAPP::Doc::Plan::correction_render( { %{$cl}, state => $state } );
+        my $ok  = 0;
+        return AAPP::Plan::plan_edit( $af, sub { return $ok = $_[0]->replace_line( $old, $new ) ? 1 : 0 } ) == RETURN_OK && $ok ? RETURN_OK : RETURN_FAIL;
+    };
+    my ( $rc, $sha ) = AAPP::MiniPlan::land( $m, $mp, $dev, $c->{msg}, "C$k: $cl->{reason}" );
+    if ( $rc != RETURN_OK ) {
+        if ( $cl->{state} ne 'committed' && ( $set->('committed') != RETURN_OK || AAPP::CommitEngine::plans_commit( "plan(record): C$k committed for $pid", $af_rel ) != RETURN_OK ) ) {
+            print STDERR "⚠️  [Amendment] C${k}'s line could not be marked committed.\n";
+        }
+        print STDERR "   C${k}'s commit $sha0 stays in $m->{wt_rel}; fix what is named, then land it with 'aapp commit amend' there.\n";
+        return RETURN_FAIL;
+    }
+    unlink($mp);
+    my @open = grep { !( $_->{plan_id} eq $pid && $_->{correction} == $k ) } AAPP::Plan::corrections();
+    if (   $set->("landed `$sha`") != RETURN_OK
+        || AAPP::Plan::correction_set(@open) != RETURN_OK
+        || AAPP::CommitEngine::plans_commit( "plan(record): C$k landed on $dev", $af_rel, $AAPP::Plan::QUEUE_FILE, $m->{file_rel} ) != RETURN_OK )
+    {
+        print STDERR "❌ [Plan Commit Failure] C$k landed on $dev ($sha), but its records were not committed; record it by hand: C$k landed `$sha`.\n";
+        return RETURN_ERROR;
+    }
+    print "🧩 [Amendment] C$k landed on $dev ($sha); it is recorded in $pid.\n";
+    require AAPP::Runner::Amend;
+    AAPP::Runner::Amend::report( { action => 'land', id => $pid, ledger => $pid },
+        { record => 'correction', record_id => "C$k", by => $cl->{requester}, reason => $cl->{reason}, file => join( ', ', @{ $cl->{files} } ), branch => $dev, landed => $sha } );
+    observed( 'land', $c, $sha, $dev, 0, owner => $pid, landed_on => $dev );
+    rebase_after_landing( $cl->{requester}, $dev );
+    AAPP::Plan::freed_notice( @{ $cl->{files} } );
     return RETURN_OK;
 }
 

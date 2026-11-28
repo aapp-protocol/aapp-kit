@@ -459,20 +459,9 @@ sub _collect_plans
         $plan_map{ File::Basename::basename($p) } = $p;
     }
 
-    # Queue ordering via .plans/plans_road_map.md (P-118/P-119)
-    my @queued_ids;
-    my $rdm_file = "$ctx->{plans_dir}/plans_road_map.md";
-    if ( -f $rdm_file ) {
-        open my $fh, '<:encoding(UTF-8)', $rdm_file;
-        if ($fh) {
-            while ( my $line = <$fh> ) {
-                if ( $line =~ /^\s*-\s*`?(P-[0-9]+)`?/ || $line =~ /\b(P-[0-9]+)\b/ ) {
-                    push @queued_ids, $1;
-                }
-            }
-            close $fh;
-        }
-    }
+    # Queue ordering: the plans queue's own reader (its '## 📋 Queued' section only; P-118/P-119, P-208)
+    require AAPP::Plan;
+    my @queued_ids = map { $_->[2] } AAPP::Plan::queue_entries();
 
     # Notice for queued plan IDs missing from .plans/current/
     foreach my $qid (@queued_ids) {
@@ -562,7 +551,23 @@ sub _collect_plans
     }
 
     my %seen_queued;
-    return { items => \@items, queue => [ grep { exists $plan_map{$_} && !$seen_queued{$_}++ } @queued_ids ] };
+    return { items => \@items, queue => [ grep { exists $plan_map{$_} && !$seen_queued{$_}++ } @queued_ids ], corrections => [ _collect_corrections($ctx) ] };
+}
+
+# Usage     : my @corrections = _collect_corrections($ctx)
+# Purpose   : The open corrections to archived plans, from the plans queue's '## 🔧 Corrections' (never the
+#             archive): each in work when its amendment mini plan is in current/, else waiting for approval.
+# Returns   : List of hash refs (plan_id, correction, by, in_work, worktree).
+sub _collect_corrections
+{
+    my ($ctx) = @_;
+    require AAPP::MiniPlan;
+    my @out;
+    foreach my $c ( AAPP::Plan::corrections() ) {
+        my $m = AAPP::MiniPlan::amendment( $c->{plan_id}, "C$c->{correction}" );
+        push @out, { %{$c}, in_work => -f "$ctx->{plans_dir}/$m->{file_rel}" ? 1 : 0, worktree => $m->{wt_rel} };
+    }
+    return @out;
 }
 
 sub _build_plan_record
@@ -788,6 +793,17 @@ sub _determine_next_action
                 command => "aapp amend status $p->{id}",
             };
         }
+    }
+
+    # Corrections to archived plans waiting for approval (P-208)
+    my ($waiting) = grep { !$_->{in_work} } @{ $plans->{corrections} // [] };
+    if ( defined $waiting ) {
+        my ( $pid, $k ) = @{$waiting}{qw(plan_id correction)};
+        return {
+            kind    => 'approve',
+            text    => "Correction C$k of $pid waits for approval: review it with 'aapp amend status $pid', then 'aapp amend approve $pid $k' or 'aapp amend refuse $pid $k \"<reason>\"'.",
+            command => "aapp amend approve $pid $k",
+        };
     }
 
     if ( $pickup->{total} > 0 ) {
@@ -1114,6 +1130,12 @@ sub _render_plan_board_lines
             }
         }
     }
+    my @corrections = @{ $plans->{corrections} // [] };
+    print "  🔧 Corrections to archived plans:\n" if @corrections;
+    foreach my $c (@corrections) {
+        my $state = $c->{in_work} ? "in work in $c->{worktree}" : "waits for approval: aapp amend approve $c->{plan_id} $c->{correction}";
+        print "$_\n" foreach AAPP::Text::out_wrap( "• $c->{plan_id} C$c->{correction} (by $c->{by}): $state", 4, 6, $width );
+    }
     return;
 }
 
@@ -1188,7 +1210,11 @@ sub _briefing_data
             more => _num( $shipped->{more} ),
         ),
         issues => _obj( queue => $queue // [], unqueued => _num( $issues->{unqueued} ) ),
-        plans  => _obj( items => [ map { _plan_data($_) } grep { $_->{depth} == 0 } @{ $plans->{items} } ] ),
+        plans       => _obj( items => [ map { _plan_data($_) } grep { $_->{depth} == 0 } @{ $plans->{items} } ] ),
+        corrections => [
+            map { _obj( plan_id => _str( $_->{plan_id} ), correction => _num( $_->{correction} ), by => _str( $_->{by} ), in_work => $_->{in_work} ? $AAPP::JSON::true : $AAPP::JSON::false ) }
+                @{ $plans->{corrections} // [] }
+        ],
         pickup => _obj(
             source => _strn( $pickup->{source} ),
             items  => [ map { _obj( title => _strn( $_->{title} ), text => _str( $_->{text} ), files => [ map { _str($_) } @{ $_->{files} } ] ) } @{ $pickup->{items} } ],

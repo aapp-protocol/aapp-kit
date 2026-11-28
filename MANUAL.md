@@ -60,7 +60,7 @@ Authoritative, exhaustive specifications, schemas, tables, and lookup dictionari
 * [13. Planning Health Engine](docs/reference/13-planning-health-engine.md): The ledger and plan integrity checks, what each refuses, and which verbs run them.
 * [14. Agent Skills & Slash Commands](docs/reference/14-agent-skills-and-slash-commands.md): The kit's skills, their slash commands and CLI actions, how they reach each agent, custom skills and context efficiency.
 * [15. Configuration Hierarchy](docs/reference/15-configuration-hierarchy.md): Where a setting comes from: Git configuration and the system and user `main.conf` policy files.
-* [16. Group Amendments](docs/reference/16-group-amendments.md): How a plan asks for a file or a correction outside its own plan (`aapp amend`, the ledger found from the plan named), approval, the amendment commit, request states, and requests returning to their plans at a group's `done`.
+* [16. Group Amendments](docs/reference/16-group-amendments.md): How a plan asks for a file or a correction outside its own plan (`aapp amend`, the ledger found from the plan named), approval, the amendment commit, request states, requests returning to their plans at a group's `done`, and small corrections to an archived plan (`aapp amend archived`).
 * [17. Companion Development](docs/reference/17-companion-development.md): Working on several repositories at once: the three companion topologies, the write guard, status and push.
 * [18. Plan ID Allocation](docs/reference/18-plan-id-allocation.md): The Plan ID counter, the `aapp-planid` provider a team needs, its contract, and what happens when it fails.
 * [19. Platform Verification](docs/reference/19-platform-verification.md): Where the kit is tested, the known risks elsewhere, how to check it on your machine and how to report (always the last page).
@@ -91,6 +91,7 @@ Every command is written in one order, `aapp <noun> <action> <target> [ <keyword
 | **Close & Archive** | `aapp done <id>` | `/aapp-done` | Verification complete |
 | **Plan Group** | `aapp group draft <slug>`, `group add <gid> <pid> <position> "<text>"`, `group landing <gid> ( feature \| parent )`, `group start <gid>`, `group done <gid>`; `aapp group <gid>` shows the member pipeline, `group spec <gid>` the specification a member reads | — | A member added before it starts; the landing set before freeze: `feature` (default) members land on the group's feature branch, `parent` on the group's parent, no feature branch cut; `aapp start` / `aapp done` on a group run `group start` / `group done` |
 | **Fix Queued Bug** | `aapp issue fix <num>` | `/aapp-fix` | Cleared on roadmap |
+| **Correct an Archived Plan** | `aapp amend archived <pid> file <path> "<reason>"`, then `aapp amend approve <pid> <k>` and, in its mini plan, `aapp commit "<msg>" amendment <k>` | — | The plan in `done/` or `release/*/plans/`; a small correction only (no new module, design change or refactor); it lands on the development branch with its own changelog line, recorded as a `C<k>` line in that plan |
 | **Emergency Brake** | `aapp pause hold [ reason "<text>" ]` | `/aapp-pause` | Quarantines stashes |
 
 ### Execution Invariants

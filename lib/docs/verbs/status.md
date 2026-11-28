@@ -25,7 +25,8 @@
 ## Effects (happy path)
 - the plan board is built from the plan files (`AAPP::State`, the plan-state registry in `AAPP::Config`), ordered by the plans queue `.plans/plans_road_map.md`; the members nested under their group too: the queued ones first, in the queue's order, then the others in the group's §3 order (#214). Nothing writes the board: no other module or verb renders it
 - the Overview's Roadmap (`short`, the briefing, JSON `overview.roadmap_plans`) names the first three plans of the queue that are in `.plans/current/`; none when the queue is empty (#214)
-- a queued plan ID that is not in `.plans/current/` is a notice in the briefing
+- a queued plan ID that is not in `.plans/current/` is a notice in the briefing; the queue is read through `AAPP::Plan::queue_entries` only (its `## 📋 Queued` section), never by a pattern of its own
+- the open corrections to archived plans (P-208), read from the queue's `## 🔧 Corrections` through `AAPP::Plan::corrections`, never from the archive: under the board, `🔧 Corrections to archived plans:` and one line each, `• <pid> C<k> (by <requester>): waits for approval: aapp amend approve <pid> <k>`, or `in work in .workspace/amend-P<n>-C<k>` when its mini plan is in `current/`; JSON `corrections` (`plan_id`, `correction`, `by`, `in_work`). A correction waiting for approval is a Next Action of kind `approve` after the requests, naming `aapp amend approve <pid> <k>`
 - `plans`: stdout carries the plan board alone, for a terminal or redirection to a file
 - `short`: stdout is exactly one line beginning `📊 Overview:` with issue, plan and pickup counts; appends ` | <N> adoption` when `.plans/adoption.md` has open tasks (P-63)
 - no argument: stdout carries the four pillars (Shipped, Issues, Plans, Pickup), open adoption tasks after pickup when present (`📋 Adoption: <N> open task(s) in .plans/adoption.md`), and one `➡️  Next Action:` line
@@ -82,6 +83,8 @@ Run: `aapp test verb status`
 - `t/verb/status.t::test_board_follows_queue_for_members` -> queued members nested under their group appear in the queue's order
 - `t/verb/status.t::test_roadmap_first_three_of_queue` -> the Overview's Roadmap names the first three plans of `plans_road_map.md`
 - `t/verb/status.t::test_unknown_token_refused` -> `aapp status sideways` is refused before any output, pointing to `aapp help status`
+- `t/verb/status.t::test_status_lists_open_corrections` -> a `## 🔧 Corrections` line without a mini plan waits for approval (`aapp amend approve P-152 1`, also the next action, kind `approve`); with one it is in work, naming its worktree (P-208)
+- `t/verb/status.t::test_status_corrections_not_queued_plans` -> a correction line for an archived plan raises no "Queued plan … is not in .plans/current/" notice; a queued plan missing from `current/` still raises it; the board's order is `queue_entries`' (P-208)
 - `t/verb/status.t::test_plan_progress_tasks_count` -> plan §3 tasks done and total count (P-98)
 - `t/verb/status.t::test_plan_progress_group_members_count` -> group members done and total count (P-98)
 - `t/verb/status.t::test_status_briefing_shows_progress_rules` -> progress display rules in terminal briefing (P-98)

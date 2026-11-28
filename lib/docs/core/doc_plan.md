@@ -36,7 +36,11 @@ Run: `aapp test doc_plan`
 - `t/core/doc_plan.t::test_protocol_fill_is_idempotent` -> filling a filled plan gives a byte-identical plan
 - `t/core/doc_plan.t::test_protocol_refuses_missing_duplicate_or_misordered_markers` -> a missing, duplicated or misordered marker refuses `protocol_fill` and `protocol_empty`, the fault named and the plan unchanged; a template without its marker pair is refused
 - `t/core/doc_plan.t::test_protocol_empty_keeps_markers` -> `protocol_empty` leaves the two markers with nothing between them
-- `t/core/doc_plan.t::test_line_kinds_round_trip` -> every line kind renders and parses back unchanged; a decline reason with ` — ` and a quoted `` · `x` · `` read right; a request line has no `· for P-<n>` part
+- `t/core/doc_plan.t::test_line_kinds_round_trip` -> every line kind (a correction included) renders and parses back unchanged; a correction line is no request and a request line no correction; a decline reason with ` — ` and a quoted `` · `x` · `` read right; a request line has no `· for P-<n>` part
+- `t/core/doc_plan.t::test_correction_line_round_trip` -> a correction line with `files 3` and three paths parses and renders back byte-identical: date, requester (`P-<n>` or `—`), count, paths, reason, state
+- `t/core/doc_plan.t::test_correction_count_mismatch_fails` -> `files 3` with two or four paths, `files 0`, no `files` part, no state or no reason: the line does not parse
+- `t/core/doc_plan.t::test_correction_states` -> `requested`, `approved`, `committed`, `landed `<sha>``, `refused · <reason>`, `withdrawn · <reason>` parse and render back
+- `t/core/doc_plan.t::test_correction_backticks_in_reason` -> a backtick in the reason leaves the paths unchanged
 - `t/core/doc_plan.t::test_ledger_number_forms` -> `73`, `R73`, `r73`, `73..75`, `all` for series `R`; `1`, `C1`, `c1` for `C`; anything else names nothing; nothing printed; a direct call on text
 - `t/core/doc_plan.t::test_request_line_has_no_owner_part` -> `· for P-111` in a line is read as part of the summary; the request has no owner key, and an owner given is never written
 - `t/core/doc_plan.t::test_standard_plan_round_trip` -> a standard plan read and saved with no change is byte-identical

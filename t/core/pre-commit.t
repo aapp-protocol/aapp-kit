@@ -1184,6 +1184,7 @@ sub test_amendment_commit_names_r_number
     $self->ok_cmd( 'git', 'commit', '-q', '--allow-empty', '-m', 'spacer', '--no-verify' );
     $code->( 'an amendment commit, AAPP_AMENDMENT=R5', 'PASS', { AAPP_COMMIT_HELPER => 1, AAPP_AMENDMENT => 'R5' } );
     $code->( 'AAPP_AMENDMENT naming a plan, not R<n>', 'BLOCK', { AAPP_COMMIT_HELPER => 1, AAPP_AMENDMENT => 'P-8' } );
+    $code->( 'a correction, AAPP_AMENDMENT=C1, without its changelog line', 'BLOCK', { AAPP_COMMIT_HELPER => 1, AAPP_AMENDMENT => 'C1' } );
     $code->( 'the old owner variable', 'BLOCK', { AAPP_COMMIT_HELPER => 1, AAPP_AMENDMENT_OWNER => 'P-8' } );
     append( 'CHANGELOG.md', "- Amend thing (`P-8`)\n" );
     $self->ok_cmd( 'git', 'add', 'CHANGELOG.md' );

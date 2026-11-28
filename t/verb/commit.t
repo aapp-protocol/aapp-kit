@@ -766,4 +766,230 @@ sub test_land_now_runs_pre_done_gate
     return 1;
 }
 
+# The correction fixture: archived plan P-152, its mini plan's worktree.
+my $DONE = '.plans/done/P152-old.md';
+my $CWT  = '.workspace/amend-P152-C1';
+
+# Usage     : seed_correction($self)
+# Purpose   : Archived plan P-152 (in done/) with its released CHANGELOG.md entry, the development branch
+#             'develop', and its correction C1 for src/fix.py requested and approved through the verbs:
+#             its mini plan open in .workspace/amend-P152-C1, cut from develop.
+# Returns   : 1
+sub seed_correction
+{
+    my ($self) = @_;
+    wire_pre_commit($self);
+    AAPP::Tests::write_text( 'CHANGELOG.md', "# Changelog\n\n## [Unreleased]\n\n## [v0.9.0]\n### Added\n- old feature (`P-152`)\n" );
+    $self->git_or_die( 'stage cl',  AAPP::Git::Index::stage( ['CHANGELOG.md'] ) );
+    $self->git_or_die( 'commit cl', AAPP::Git::Index::commit( 'chore: release v0.9.0', { hooks => 0 } ) );
+    AAPP::Tests::plan_write(
+        $DONE,
+        AAPP::Tests::plan_fixture(
+            'Plan P-152: Old', [ 'Target Issue / Milestone' => 'none', 'Plan ID' => 'P-152', Status => '✅ Done', Base => 'main' ],
+            [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, '- [x] `src/fix.py` -> shipped' ]
+        )
+    );
+    $self->git_or_die( 'stage done',  AAPP::Git::Index::stage( ['done/P152-old.md'], { dir => '.plans' } ) );
+    $self->git_or_die( 'commit done', AAPP::Git::Index::commit( 'plan(done): seed P-152', { dir => '.plans', hooks => 0 } ) );
+    $self->ok_cmd( 'git', 'branch', 'develop', 'HEAD' );
+    my $req = $self->verb_call( 'amend', 'archived', 'P-152', 'file', 'src/fix.py', 'fix the path' );
+    $self->eq_or_die( $req->{exit}, 0, 'C1 requested: ' . $req->{err} );
+    my $app = $self->verb_call( 'amend', 'approve', 'P-152', '1' );
+    $self->eq_or_die( $app->{exit}, 0, 'C1 approved: ' . $app->{err} );
+    $self->true_or_die( -d $CWT, 'its mini plan is open' );
+    return 1;
+}
+
+# Usage     : my $state = c_state()
+# Purpose   : The state of P-152's correction C1, read through its parser.
+# Returns   : The state; '' when there is no C1.
+sub c_state
+{
+    my ($c) = grep { $_->{n} == 1 } grep {defined} map { AAPP::Doc::Plan::correction_parse($_) } split( /\n/, AAPP::Tests::read_text($DONE) );
+    return $c ? $c->{state} : '';
+}
+
+# Usage     : my $r = commit_in($self, $dir, @args)
+# Purpose   : 'aapp commit …' run from a checkout.
+# Returns   : The call's result.
+sub commit_in
+{
+    my ( $self, $dir, @args ) = @_;
+    return $self->in_dir( $dir, sub { return $self->verb_call( 'commit', @args ); } );
+}
+
+# Usage     : my $veto = gate($self)
+# Purpose   : A registered pre-done gate that writes its payload to .git/predone.json and vetoes while
+#             the file it returns exists.
+# Returns   : The veto file's path.
+sub gate
+{
+    my ($self) = @_;
+    my $cap  = Cwd::getcwd() . '/.git/predone.json';
+    my $veto = Cwd::getcwd() . '/.git/predone-veto';
+    File::Path::make_path('.agents/hooks');
+    AAPP::Tests::write_text( '.agents/hooks/gate.sh', "#!/usr/bin/env bash\ncat > '$cap'\n[ ! -f '$veto' ]\n" );
+    chmod( 0755, '.agents/hooks/gate.sh' );
+    my $hh = $self->verb_call( 'hook-hash', '.agents/hooks/gate.sh', 'pre-done', '10', 'gate' );
+    AAPP::Tests::write_text( '.agents/skills/aapp-hooks/registry.tsv', $hh->{out} );
+    return $veto;
+}
+
+sub test_correction_commit_lands_on_dev_branch
+{
+    my ($self) = @_;
+    seed_correction($self);
+    my $before = AAPP::Tests::read_text($DONE);
+    stage_code( $self, 'src/fix.py', "fixed=1\n", $CWT );
+    my $r = commit_in( $self, $CWT, 'fix: the path', 'amendment', '1' );
+    $self->eq_or_die( $r->{exit}, 0, 'the correction commits and lands: ' . $r->{err} );
+    my $dev = $self->ok_cmd( 'git', 'rev-parse', '--short', 'develop' )->{out} =~ s/\s+\z//r;
+    $self->match_or_die( $self->ok_cmd( 'git', 'show', 'develop:src/fix.py' )->{out}, qr/fixed=1/, 'develop holds the fix' );
+    $self->match_or_die( $self->ok_cmd( 'git', 'log', '-1', '--format=%B', 'develop' )->{out}, qr/^Amendment: C1$/m, 'its commit carries Amendment: C1' );
+    $self->match_or_die( c_state(), qr/^landed `\Q$dev\E/, 'the C line is landed with its sha' );
+    $self->true_or_die( index( AAPP::Tests::read_text('.plans/plans_road_map.md'), '`P-152` C1' ) < 0, 'its queue line goes' );
+    $self->true_or_die( !-e '.plans/current/amend-P152-C1.md' && !-d $CWT, 'its mini plan and worktree go' );
+    my @added = grep { index( $before, $_ ) < 0 } split( /\n/, AAPP::Tests::read_text($DONE) );
+    $self->eq_or_die( scalar(@added), 1, 'no other line is added to the archived plan', join( "\n", @added ) );
+    return 1;
+}
+
+sub test_correction_commit_writes_its_changelog_line
+{
+    my ($self) = @_;
+    seed_correction($self);
+    stage_code( $self, 'src/fix.py', "fixed=1\n", $CWT );
+    my $r = commit_in( $self, $CWT, 'fix: the path', 'amendment', '1' );
+    $self->eq_or_die( $r->{exit}, 0, 'the correction lands: ' . $r->{err} );
+    my $cl = $self->ok_cmd( 'git', 'show', 'develop:CHANGELOG.md' )->{out};
+    $self->eq_or_die( $cl, "# Changelog\n\n## [Unreleased]\n\n### Fixed\n- fix the path, correction C1 (`P-152`)\n\n## [v0.9.0]\n### Added\n- old feature (`P-152`)\n",
+        'its line under Unreleased / Fixed; the released entry unchanged' );
+    return 1;
+}
+
+sub test_correction_commit_refuses_other_files
+{
+    my ($self) = @_;
+    seed_correction($self);
+    stage_code( $self, 'src/fix.py',   "fixed=1\n", $CWT );
+    stage_code( $self, 'src/other.py', "o=1\n",     $CWT );
+    my $r = commit_in( $self, $CWT, 'fix: too much', 'amendment', '1' );
+    $self->eq_or_die( $r->{exit}, 1, 'a staged file outside the correction is refused' );
+    $self->match_or_die( $r->{err}, qr/src\/other\.py/, 'naming it' );
+    $self->eq_or_die( c_state(), 'approved', 'nothing recorded' );
+    return 1;
+}
+
+sub test_correction_landing_vetoed_by_pre_done
+{
+    my ($self) = @_;
+    seed_correction($self);
+    my $veto = gate($self);
+    AAPP::Tests::write_text( $veto, '1' );
+    my $dev0 = $self->ok_cmd( 'git', 'rev-parse', 'develop' )->{out};
+    stage_code( $self, 'src/fix.py', "fixed=1\n", $CWT );
+    my $r = commit_in( $self, $CWT, 'fix: the path', 'amendment', '1' );
+    $self->eq_or_die( $r->{exit}, 1, 'a veto lands nothing' );
+    my $payload = AAPP::Tests::read_text( Cwd::getcwd() . '/.git/predone.json' );
+    $self->match_or_die( $payload, qr/"type":\s*"correction"/, 'the gate is told the type correction' );
+    $self->match_or_die( $payload, qr/"files":\s*\[[^\]]*"src\/fix\.py"/, 'and the changed files' );
+    $self->eq_or_die( $self->ok_cmd( 'git', 'rev-parse', 'develop' )->{out}, $dev0, 'develop is unchanged' );
+    $self->eq_or_die( c_state(), 'committed', 'the C line is committed' );
+    $self->true_or_die( -f '.plans/current/amend-P152-C1.md' && -d $CWT, 'the mini plan stays for the fix-up' );
+    $self->match_or_die( $r->{err}, qr/aapp commit amend/, 'naming the retry' );
+    return 1;
+}
+
+sub test_correction_refused_when_file_moved
+{
+    my ($self) = @_;
+    seed_correction($self);
+    $self->ok_cmd( 'git', 'switch', '-q', 'develop' );
+    stage_code( $self, 'src/fix.py', "moved=1\n" );
+    $self->git_or_die( 'develop moves', AAPP::Git::Index::commit( 'feat: moved meanwhile', { hooks => 0 } ) );
+    $self->ok_cmd( 'git', 'switch', '-q', 'main' );
+    my $dev0 = $self->ok_cmd( 'git', 'rev-parse', 'develop' )->{out};
+    stage_code( $self, 'src/fix.py', "fixed=1\n", $CWT );
+    my $r = commit_in( $self, $CWT, 'fix: the path', 'amendment', '1' );
+    $self->eq_or_die( $r->{exit}, 1, 'a path changed on develop meanwhile is refused' );
+    $self->eq_or_die( $self->ok_cmd( 'git', 'rev-parse', 'develop' )->{out}, $dev0, 'develop keeps its own change' );
+    $self->true_or_die( c_state() ne '' && c_state() !~ /^landed/, 'the correction is not landed' );
+    return 1;
+}
+
+sub test_correction_landing_reports_post_amend
+{
+    my ($self) = @_;
+    seed_correction($self);
+    stage_code( $self, 'src/fix.py', "fixed=1\n", $CWT );
+    my $r = commit_in( $self, $CWT, 'fix: the path', 'amendment', '1' );
+    $self->eq_or_die( $r->{exit}, 0, 'the correction lands: ' . $r->{err} );
+    my $dev  = $self->ok_cmd( 'git', 'rev-parse', '--short', 'develop' )->{out} =~ s/\s+\z//r;
+    my $plan = $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', '--short', 'HEAD' )->{out} =~ s/\s+\z//r;
+    $self->event_or_die( $r, 'amend', 'land', plan_id => 'P-152', ledger => 'P-152', record => 'correction', record_id => 'C1', by => '—', reason => 'fix the path', file => 'src/fix.py',
+        branch => 'develop', landed => $dev );
+    $self->match_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'log', '-1', '--format=%s' )->{out}, qr/^plan\(record\): C1 landed on develop$/, "the plans commit records it ($plan)" );
+    return 1;
+}
+
+sub test_land_now_reports_post_amend
+{
+    my ($self) = @_;
+    wire_pre_commit($self);
+    $self->ok_cmd( 'git', 'branch', 'feature/g10', 'HEAD' );
+    my ( undef, $feat0 ) = AAPP::Git::Refs::short('feature/g10');
+    seed_plan( $self, 'P10-group.md', 'P-10', is_group => 1, fields => [ 'Feature Branch' => 'feature/g10', Members => 'P-2' ], requests => [ [ 1, 'P-2', 'src/land.py', 'land helper', 'pending', 1 ] ] );
+    seed_plan( $self, 'P2-m.md', 'P-2', group => 'P-10', base => "`$feat0` (feature/g10)", fields => [ Worktree => '.workspace/P2 (plan/P2)' ] );
+    File::Path::make_path('.workspace');
+    $self->git_or_die( 'wt P2', AAPP::Git::Worktree::worktree_add( '.workspace/P2', 'plan/P2', { base => 'feature/g10' } ) );
+    bind_plan( $self, 'P-2', '.workspace/P2' );
+    $self->eq_or_die( $self->verb_call( 'amend', 'approve', 'P-10', '1', 'land-now' )->{exit}, 0, 'approve land-now' );
+    stage_code( $self, 'src/land.py', "l=1\n", '.workspace/amend-P10-R1' );
+    my $r = commit_in( $self, '.workspace/amend-P10-R1', 'feat: land R1', 'amendment', '1' );
+    $self->eq_or_die( $r->{exit}, 0, 'R1 lands: ' . $r->{err} );
+    my $feat = $self->ok_cmd( 'git', 'rev-parse', '--short', 'feature/g10' )->{out} =~ s/\s+\z//r;
+    $self->event_or_die( $r, 'amend', 'land', plan_id => 'P-2', ledger => 'P-10', record => 'request', record_id => 'R1', by => 'P-2', reason => 'land helper', file => 'src/land.py',
+        branch => 'feature/g10', landed => $feat );
+    return 1;
+}
+
+sub test_vetoed_landing_retries_with_commit_amend
+{
+    my ($self) = @_;
+    seed_correction($self);
+    my $veto = gate($self);
+    AAPP::Tests::write_text( $veto, '1' );
+    stage_code( $self, 'src/fix.py', "fixed=1\n", $CWT );
+    $self->eq_or_die( commit_in( $self, $CWT, 'fix: the path', 'amendment', '1' )->{exit}, 1, 'the first landing is vetoed' );
+    unlink($veto);
+    stage_code( $self, 'src/fix.py', "fixed=2\n", $CWT );
+    my $dev0 = $self->ok_cmd( 'git', 'rev-parse', 'develop' )->{out} =~ s/\s+\z//r;
+    my $r    = commit_in( $self, $CWT, 'amend' );
+    $self->eq_or_die( $r->{exit}, 0, 'commit amend folds the fix in and lands: ' . $r->{err} );
+    $self->eq_or_die( $self->ok_cmd( 'git', 'rev-list', '--count', "$dev0..develop" )->{out}, "1\n", 'one commit on develop' );
+    $self->match_or_die( $self->ok_cmd( 'git', 'show', 'develop:src/fix.py' )->{out}, qr/fixed=2/, 'holding the fix-up' );
+    $self->match_or_die( c_state(), qr/^landed `/, 'the C line is landed' );
+    $self->true_or_die( !-e '.plans/current/amend-P152-C1.md' && !-d $CWT, 'the mini plan is gone' );
+
+    $self->ok_cmd( 'git', 'branch', 'feature/g10', 'main' );
+    my ( undef, $feat0 ) = AAPP::Git::Refs::short('feature/g10');
+    my $pg = seed_plan( $self, 'P10-group.md', 'P-10', is_group => 1, fields => [ 'Feature Branch' => 'feature/g10', Members => 'P-2' ], requests => [ [ 1, 'P-2', 'src/land.py', 'land helper', 'pending', 1 ] ] );
+    seed_plan( $self, 'P2-m.md', 'P-2', group => 'P-10', base => "`$feat0` (feature/g10)", fields => [ Worktree => '.workspace/P2 (plan/P2)' ] );
+    $self->git_or_die( 'wt P2', AAPP::Git::Worktree::worktree_add( '.workspace/P2', 'plan/P2', { base => 'feature/g10' } ) );
+    bind_plan( $self, 'P-2', '.workspace/P2' );
+    $self->eq_or_die( $self->verb_call( 'amend', 'approve', 'P-10', '1', 'land-now' )->{exit}, 0, 'approve R1 land-now' );
+    AAPP::Tests::write_text( $veto, '1' );
+    stage_code( $self, 'src/land.py', "l=1\n", '.workspace/amend-P10-R1' );
+    $self->eq_or_die( commit_in( $self, '.workspace/amend-P10-R1', 'feat: land R1', 'amendment', '1' )->{exit}, 1, "R1's landing is vetoed" );
+    unlink($veto);
+    stage_code( $self, 'src/land.py', "l=2\n", '.workspace/amend-P10-R1' );
+    my $f0 = $self->ok_cmd( 'git', 'rev-parse', 'feature/g10' )->{out} =~ s/\s+\z//r;
+    my $r2 = commit_in( $self, '.workspace/amend-P10-R1', 'amend' );
+    $self->eq_or_die( $r2->{exit}, 0, "R1's commit amend lands: " . $r2->{err} );
+    $self->eq_or_die( $self->ok_cmd( 'git', 'rev-list', '--count', "$f0..feature/g10" )->{out}, "1\n", 'one commit on the feature branch' );
+    $self->match_or_die( $self->ok_cmd( 'git', 'show', 'feature/g10:src/land.py' )->{out}, qr/l=2/, 'holding the fix-up' );
+    $self->match_or_die( req_state( $pg, 1 ), qr/^closed · landed/, 'R1 is closed landed' );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
