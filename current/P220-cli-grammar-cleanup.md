@@ -41,14 +41,14 @@ The texts the members handed to this plan, each brought to the forms their plans
   - section "Plan groups": the target architecture read with `aapp group spec <group-id>`, or up to `<!-- AAPP-GROUP-SPEC:END -->`; the pipeline with `aapp group <group-id>`; the group commands under `aapp group` (P-153 §2.8);
   - the issue commands (P-210), the commit forms (P-211), `pause hold` (P-212);
   - the plan and review commands and the lifecycle prefix table (P-214).
-- `templates/seeds/issues.md`: the ledger role note and the fix commit form (P-210, P-211).
+- `templates/seeds/issues.md`: the ledger role note, the `Type` taxonomy (one word of `aapp.issueTypes`, the list's letters) and the fix commit form (P-210, P-211).
 - `templates/seeds/plans_road_map.md`: the `## 🔧 Corrections` section and the queue's role note (P-208).
 - `templates/checklists/execution-invariants.md`: the `hotfix` and commit forms (P-210, P-211).
 - `templates/skills/aapp-fix/SKILL.md`: `issue fix`, `issue abort`, the commit form (P-210, P-211).
 - `templates/skills/aapp-digest/SKILL.md` and `templates/skills/aapp-plan/SKILL.md`: the `issue log` form (P-210).
 - `templates/skills/aapp-start/SKILL.md`: `issue hotfix` (P-210); member agents run `aapp group spec <group-id>` on start and resume (P-153).
 - `templates/skills/aapp-done/SKILL.md`: `aapp done` as the alias of `aapp plan done`, through the kind switch; `land-now` (P-153, P-205).
-- `templates/skills/aapp-pause/SKILL.md`: `pause hold`, the commit form (P-211, P-212).
+- `templates/skills/aapp-pause/SKILL.md`: `pause hold`, the `issue log` form, the commit form (P-210, P-211, P-212).
 - `templates/skills/aapp-review/SKILL.md`: `review flag` with its finding last (P-214).
 - `templates/skills/aapp-hooks/registry.tsv`: its comment names `aapp hooks list` and `aapp hooks hash` (P-218).
 
