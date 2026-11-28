@@ -199,6 +199,12 @@ A group plan (`# 🧩 Group Plan P-<n>:`, the one marker verbs read) is a planni
 **A group's `done` gates before it claims delivery (P-102).** With every member archived and the requests returned to their plans, checks and the gate run on the feature branch first; only then are the `ARCHITECTURE.md` sections and the umbrella changelog entry committed, restored by `reset --hard` when a hook refuses that commit. The group is archived, the parent fast-forwarded, the `.agents/CODEMAP.md` sections committed, and cleanup runs last. A `parent` group (P-206) has no feature branch: its sections and changelog entry are committed in a temporary worktree on a branch cut from the parent and land through the same integration, its preconditions included; nothing else is merged, and the worktree and its branch are removed, after a refusal too.
 ````
 
+<!-- aapp-base: c56c15d6e99bf46d29cd03258f346f5c90b3291c5fa43673addc34e07d2ef012 -->
+````markdown
+#### Issue Fix Safeguards & Size Limits (P-82)
+An issue fix is small by measure, held to a bounded scope checked mechanically at `aapp issue close`: at most 3 changed files (`aapp.fixMaxFiles`, default 3) and 25 changed lines (`aapp.fixMaxLines`, default 25), with `0` disabling either limit. A fix exceeding limits cannot land: `close` prints the numbers and directs the developer to `aapp issue abort <n>` followed by `aapp draft <slug> issue <n>` to promote the fix to a blueprint. Every changed file must be declared before it is touched: files outside the issue row's `Location` require an explicit reason, one for the files declared (`aapp issue fix <n> file <path> reason "<text>"`), committed to the mini plan beside each file (`- [ ] `<path>` -> <reason>`) and mirrored to the issue's out-of-band notes as one note (`file <path>: <reason>`); undeclared changed files are refused at `close`. Guard Section 2 protected files (`.githooks/*`, skills, IDE rules) are barred from mini plans entirely. Finally, opening a fix or adding a file warns if an active plan in `⚡ In Development` already targets that file (`aapp.fixCollision refuse` turns this into a refusal overridden only by `force`), protecting concurrent plans from silent rebase collisions while ignoring blocked plans.
+````
+
 ### .agents/CODEMAP.md
 <!-- aapp-base: 10f3d13a5d7f2232c94dcb1676d473c91b5fd937ada1c5a791fbb1abc461d899 -->
 ````markdown
@@ -317,7 +323,7 @@ A group plan (`# 🧩 Group Plan P-<n>:`, the one marker verbs read) is a planni
 - **R33** 2026-11-27 · P-217 · `t/core/runner.t` · P-217 a failed result with fields: test_render_failure_error_document checks the fields after error · for P-220 — closed · landed `22596726`
 - **R34** 2026-11-27 · P-214 · `lib/AAPP/Runner/Issue/Abort.pm` · plan abort returns a result (P-214): the in-process caller reads its rc · for P-210 — closed · landed `5513cda5`
 - **R35** 2026-11-28 · P-210 · `CONTRIBUTING.md` · P-210: the bug line names the old issue log order; symptom last — committed
-- **R36** 2026-11-28 · P-210 · § Issue Fix Safeguards & Size Limits (P-82) · P-210: the section names issue fix <n> abort and file <path> "<why>"; abort <n> and one reason replace them — approved (Lorand Veres)
+- **R36** 2026-11-28 · P-210 · § Issue Fix Safeguards & Size Limits (P-82) · P-210: the section names issue fix <n> abort and file <path> "<why>"; abort <n> and one reason replace them — applied
 - **R37** 2026-11-28 · P-210 · `lib/AAPP/MiniPlan.pm` · P-210: the entry comment names <path>\t<why>; why leaves the kit (P-204 §2), reason replaces it · for P-208 — committed
 - **R38** 2026-11-28 · P-210 · `lib/docs/core/miniplan.md` · P-210: the write_file line names <path>\t<why>; reason replaces it · for P-208 — committed
 
@@ -325,6 +331,7 @@ A group plan (`# 🧩 Group Plan P-<n>:`, the one marker verbs read) is a planni
 - **D1** 2026-11-25 · § 2. Shared Decisions · R5 · Word checks: allow_list for severity and type, the type in the list's own letters; both row-writing commands check the lists
 - **D2** 2026-11-25 · § 🧱 Core State, Config, Paths, Text & JSON (`lib/AAPP/`) · R6 · Util line names allow_list
 - **D3** 2026-11-25 · § 🧱 Core State, Config, Paths, Text & JSON (`lib/AAPP/`) · R13 · Config line names issue_types
+- **D4** 2026-11-28 · § Issue Fix Safeguards & Size Limits (P-82) · R36 · P-210: abort <n> and one reason in the P-82 section
 
 ---
 
