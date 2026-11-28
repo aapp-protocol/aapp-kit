@@ -42,7 +42,7 @@ The texts the members handed to this plan, each brought to the forms their plans
   - the issue commands (P-210), the commit forms (P-211), `pause hold` (P-212);
   - the plan and review commands and the lifecycle prefix table (P-214).
 - `templates/seeds/issues.md`: the ledger role note, the `Type` taxonomy (one word of `aapp.issueTypes`, the list's letters) and the fix commit form (P-210, P-211).
-- `templates/seeds/plans_road_map.md`: the `## 🔧 Corrections` section and the queue's role note (P-208).
+- `templates/seeds/plans_road_map.md`: the `## 🔧 Corrections` section and the queue's role note, which says that section's lines are written by `aapp amend archived` and its follow-ups, carry no order and are no person's queueing (P-208).
 - `templates/checklists/execution-invariants.md`: the `hotfix` and commit forms (P-210, P-211).
 - `templates/skills/aapp-fix/SKILL.md`: `issue fix`, `issue abort`, the commit form (P-210, P-211).
 - `templates/skills/aapp-digest/SKILL.md` and `templates/skills/aapp-plan/SKILL.md`: the `issue log` form (P-210).
