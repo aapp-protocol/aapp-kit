@@ -238,6 +238,7 @@ Order: step 6 of P-204, beside P-210, after P-217 (the `status` result).
 ### Amendments
 - R37 2026-11-28 · `lib/AAPP/MiniPlan.pm` · P-210: the entry comment names <path>\t<why>; why leaves the kit (P-204 §2), reason replaces it (by P-210, landed `1648df3e`)
 - R38 2026-11-28 · `lib/docs/core/miniplan.md` · P-210: the write_file line names <path>\t<why>; reason replaces it (by P-210, landed `1648df3e`)
+- **DEV-1** 2026-11-28 · `lib/AAPP/Runner/Amend.pm` · §2.2: ledger_file stays unchanged; amend archived and its C actions take the archived file (AAPP::Plan::archived_file) as their ledger, since a member's done reads its group ledger through ledger_file on its file in done/
 
 ---
 
