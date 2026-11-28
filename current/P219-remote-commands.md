@@ -5,7 +5,7 @@
 * **Changelog:** Changed: sync, pull, push, companion, note and ai read the grammar and answer through the result renderer; note stage takes its text last
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Also Closes:** #266, #225
 * **Base:** none
 * **Group:** P-204
@@ -234,6 +234,7 @@ Task 4.3, #225:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-11-28:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-28:** Freeze check: `note stage` takes its text as `text`; `note`, `ai` and `companion` become `delegate` layers with one module per word; `ls`, `rm` leave; the `CommitMsg` hint points to the help; #225 is every reader on the existing constants (`CommitMsg`, `PreCommit`, `Commit` join, `Constants` leaves).
 * **2026-11-25:** Test inventory: new and altered tests in §3 Required Tests by task, the tests kept green named per task; `note stage` takes `msg` first and its text optional and last; `t/core/hooks.t` joins the Target Files; the test files in §4.
 * **2026-11-24:** Drafted for group P-204: `push`, `pull`, `sync`, `note`, `companion` and `ai`, one task each, through `args_read` and the result renderer; the remote one optional target, the strategy tokens, `AAPP::Sync::parse_args` leaves; `note stage` text last; bare nouns print their help; #266, #225.
