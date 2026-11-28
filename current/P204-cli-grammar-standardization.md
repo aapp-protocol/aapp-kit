@@ -318,7 +318,7 @@ A group plan (`# 🧩 Group Plan P-<n>:`, the one marker verbs read) is a planni
 - **R34** 2026-11-27 · P-214 · `lib/AAPP/Runner/Issue/Abort.pm` · plan abort returns a result (P-214): the in-process caller reads its rc · for P-210 — closed · landed `5513cda5`
 - **R35** 2026-11-28 · P-210 · `CONTRIBUTING.md` · P-210: the bug line names the old issue log order; symptom last — committed
 - **R36** 2026-11-28 · P-210 · § Issue Fix Safeguards & Size Limits (P-82) · P-210: the section names issue fix <n> abort and file <path> "<why>"; abort <n> and one reason replace them — approved (Lorand Veres)
-- **R37** 2026-11-28 · P-210 · `lib/AAPP/MiniPlan.pm` · P-210: the entry comment names <path>\t<why>; why leaves the kit (P-204 §2), reason replaces it · for P-208 — approved (Lorand Veres)
+- **R37** 2026-11-28 · P-210 · `lib/AAPP/MiniPlan.pm` · P-210: the entry comment names <path>\t<why>; why leaves the kit (P-204 §2), reason replaces it · for P-208 — committed
 - **R38** 2026-11-28 · P-210 · `lib/docs/core/miniplan.md` · P-210: the write_file line names <path>\t<why>; reason replaces it · for P-208 — approved (Lorand Veres)
 
 ### Decisions
