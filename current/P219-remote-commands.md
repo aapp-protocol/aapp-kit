@@ -242,6 +242,9 @@ Task 4.3, #225:
 - [ ] `lib/AAPP/Runner/Offline.pm` -> P-210's.
 - [ ] `templates/` -> The shared texts are the final member's.
 
+### Amendments
+- **DEV-1** 2026-11-28 · #266 covers refs/notes/commits too: git warns 'notes ref is invalid' for any missing rewriteRef, so each kit ref joins notes.rewriteRef once it exists
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
