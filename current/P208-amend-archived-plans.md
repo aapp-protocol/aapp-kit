@@ -174,7 +174,7 @@ Order: step 6 of P-204, beside P-210, after P-217 (the `status` result).
 - [x] Task 3.4: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the action and the second writer into archived plans.
 
 ### Phase 4: Verification
-- [ ] Task 4.1: Full suite (`aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
+- [x] Task 4.1: Full suite (`aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
