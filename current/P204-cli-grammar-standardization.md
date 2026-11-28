@@ -319,7 +319,7 @@ A group plan (`# 🧩 Group Plan P-<n>:`, the one marker verbs read) is a planni
 - **R35** 2026-11-28 · P-210 · `CONTRIBUTING.md` · P-210: the bug line names the old issue log order; symptom last — committed
 - **R36** 2026-11-28 · P-210 · § Issue Fix Safeguards & Size Limits (P-82) · P-210: the section names issue fix <n> abort and file <path> "<why>"; abort <n> and one reason replace them — approved (Lorand Veres)
 - **R37** 2026-11-28 · P-210 · `lib/AAPP/MiniPlan.pm` · P-210: the entry comment names <path>\t<why>; why leaves the kit (P-204 §2), reason replaces it · for P-208 — committed
-- **R38** 2026-11-28 · P-210 · `lib/docs/core/miniplan.md` · P-210: the write_file line names <path>\t<why>; reason replaces it · for P-208 — approved (Lorand Veres)
+- **R38** 2026-11-28 · P-210 · `lib/docs/core/miniplan.md` · P-210: the write_file line names <path>\t<why>; reason replaces it · for P-208 — committed
 
 ### Decisions
 - **D1** 2026-11-25 · § 2. Shared Decisions · R5 · Word checks: allow_list for severity and type, the type in the list's own letters; both row-writing commands check the lists
