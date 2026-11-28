@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #299 | `Low` | `CORE` | 2026-11-28 | `lib/AAPP/Git/Tree.pm`, `lib/AAPP/Plan.pm`, `lib/AAPP/Issue.pm` | group_merge_parent and group_done_prepare both call _merge_in -> Tree::merge without -m, producing identical 'Merge branch ... into ...' messages for two different lifecycle operations |  | 🟡 `Incubated` |  |
 | #298 | `Low` | `DOCS` | 2026-11-28 | `lib/verbs.tsv` | push, pull and sync have no verb contract in lib/verbs.tsv, so 'aapp help push' prints no form while their refusals point to it |  | 🟡 `Incubated` |  |
 | #297 | `Low` | `TEST` | 2026-11-27 | `t/core/install.t` | test_skill_frontmatter asserts the retired skills aapp-freeze-start, aapp-active, aapp-hooks are gone: a test naming an old form breaks the clean break; drop the check |  | 🟡 `Incubated` |  |
 | #292 | `High` | `CORE` | 2026-11-25 | `lib/AAPP/Doc.pm` | AAPP::Doc::fenced flips inside/outside on every backtick line: an inner code block in a longer fence ends it, so its lines are read as body (a ## line there cuts a section); a fence must end only on its own closing marker | [P-228](current/P228-fence-items-in-the-document.md) | 🔵 `Planned` |  |
