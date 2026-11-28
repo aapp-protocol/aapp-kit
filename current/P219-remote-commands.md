@@ -10,7 +10,7 @@
 * **Base:** `0271f957` (feature/cli-grammar-standardization)
 * **Worktree:** .workspace/P219 (plan/P219-remote-commands)
 * **Group:** P-204
-* **Commits:** `dd410625`
+* **Commits:** `dd410625`, `02ab8a4a`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
