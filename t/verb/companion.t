@@ -208,4 +208,39 @@ sub test_companion_guard_delegation_aapp
     return 1;
 }
 
+sub test_add_path_or_url
+{
+    my ($self) = @_;
+    my $comp = make_plain_repo( $self, "$self->{scratch}/comp_po.$$" );
+    my $r    = $self->verb_call( 'companion', 'add', 'comp_po', $comp, 'json' );
+    $self->eq_or_die( $r->{exit}, 0, 'a path is added: ' . $r->{err} );
+    $self->true_or_die( AAPP::Tests::json_holds( $r->{out}, '"mode": "checkout"' ) && AAPP::Tests::json_holds( $r->{out}, "\"path\": \"$comp\"" ), 'its result names the mode and path', $r->{out} );
+    $r = $self->verb_call( 'companion', 'add', 'comp_pw', $comp, 'worktree' );
+    $self->eq_or_die( $r->{exit}, 0, 'a path with worktree is added: ' . $r->{err} );
+    $self->true_or_die( -d '.workspace/companion/comp_pw', 'as a worktree' );
+    my $bare = "$self->{scratch}/comp_url.$$.git";
+    $self->ok_cmd( 'git', 'clone', '-q', '--bare', $comp, $bare );
+    $self->ok_cmd( 'git', 'config', '--global', "url.$bare.insteadOf", 'https://example.invalid/comp.git' );
+    $r = $self->verb_call( 'companion', 'add', 'comp_url', 'https://example.invalid/comp.git' );
+    $self->eq_or_die( $r->{exit}, 0, 'a URL is added: ' . $r->{err} );
+    $self->true_or_die( -f '.workspace/companion/comp_url/readme.md', 'as a clone' );
+    $r = $self->verb_call( 'companion', 'add', 'comp_three', $comp, 'extra' );
+    $self->true_or_die( $r->{exit} == 1 && "$r->{out}$r->{err}" =~ /extra/, 'a third value is refused, named', "$r->{out}$r->{err}" );
+    return 1;
+}
+
+sub test_companion_list_and_bare_help
+{
+    my ($self) = @_;
+    my $comp = make_plain_repo( $self, "$self->{scratch}/comp_ls.$$" );
+    $self->verb_call( 'companion', 'add', 'comp_ls', $comp );
+    my $r = $self->verb_call( 'companion', 'list' );
+    $self->eq_or_die( $r->{exit}, 0, 'companion list exits 0: ' . $r->{err} );
+    $self->match_or_die( $r->{out}, qr/comp_ls\s+\[checkout\s*\]/, 'it lists the added companion' );
+    my $bare = $self->verb_call('companion');
+    $self->eq_or_die( $bare->{exit}, 0, 'a bare companion exits 0' );
+    $self->eq_or_die( $bare->{out}, $self->verb_call( 'help', 'companion' )->{out}, "it prints 'aapp help companion'" );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;

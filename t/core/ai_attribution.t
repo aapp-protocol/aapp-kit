@@ -8,7 +8,9 @@ use 5.026;
 use Cwd ();
 use Digest::SHA ();
 use Encode ();
+use File::Path ();
 use AAPP::Attribution ();
+use AAPP::Constants ();
 use AAPP::Tests ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/ai_attribution.md. Run alone: prove -l t/core/ai_attribution.t
@@ -165,6 +167,27 @@ sub readme_sum { return Digest::SHA::sha256_hex( Encode::encode( 'UTF-8', AAPP::
 # Returns   : The text.
 sub block_with { my ($line) = @_; return sprintf( $BLOCK, $line ); }
 
+sub test_defaults_from_constants
+{
+    my ($self) = @_;
+    my $outside = "$self->{scratch}/no_repo.$$";
+    File::Path::make_path($outside);
+    my %got = $self->in_dir(
+        $outside,
+        sub {
+            return (
+                mode      => $self->perl_call( {}, 'AAPP::Attribution',       'mode_setting' )->{ret}[0],
+                worktrees => $self->perl_call( {}, 'AAPP::Sync',              'worktree_setting' )->{ret}[0],
+                protected => join( ' ', @{ $self->perl_call( {}, 'AAPP::Hooks::PreCommit', 'protected_branches' )->{ret} } ),
+            );
+        }
+    );
+    $self->eq_or_die( $got{mode},      AAPP::Constants::DEFAULT_AI_ATTRIBUTION,     'aapp.aiAttribution unset reads DEFAULT_AI_ATTRIBUTION' );
+    $self->eq_or_die( $got{worktrees}, AAPP::Constants::DEFAULT_SYNC_WORKTREES,     'aapp.syncWorktrees unset reads DEFAULT_SYNC_WORKTREES' );
+    $self->eq_or_die( $got{protected}, AAPP::Constants::DEFAULT_PROTECTED_BRANCHES, 'aapp.protectedBranches unset reads DEFAULT_PROTECTED_BRANCHES' );
+    return 1;
+}
+
 sub test_init_defaults_and_hooks
 {
     my ($self) = @_;
@@ -279,7 +302,7 @@ sub test_staged_note_attaches_to_its_commit
     $self->match_or_die( $note, qr/AI-Model: gemini-1\.5-pro/, 'and the model' );
     $self->true_or_die( !-e buffer_of( $self, $m ), 'the buffer is unlinked' );
     $m = 'feat: commit with custom note body';
-    verb( $self, 'note', 'stage', 'Custom Benchmarking Payload: benchmark_id=42', 'msg', $m );
+    verb( $self, 'note', 'stage', 'msg', $m, 'text', 'Custom Benchmarking Payload: benchmark_id=42' );
     $r = commit_file( $self, 'c3', $m );
     $self->eq_or_die( note_on( $self, 'commits' ), 'Custom Benchmarking Payload: benchmark_id=42', 'the note is verbatim' );
     $self->event_or_die( $r, 'notes', 'attach', sha => head($self), ref => 'refs/notes/commits', action => 'add' );
@@ -296,7 +319,7 @@ sub test_staged_note_kept_when_attaching_fails
     plain_hooks( $self, 'notes' );
     my $m = 'feat: intentional attachment failure test';
     logged($self);
-    verb( $self, 'note', 'stage', 'msg', $m, 'agent', 'Claude' );
+    verb( $self, 'note', 'stage', 'msg', $m, 'agent', 'Claude', 'vendor', 'Anthropic', 'model', 'claude-3-5' );
     my $lock = $self->ok_cmd( 'git', 'rev-parse', '--git-path', 'refs/notes/ai.lock' )->{out} =~ s/\s+\z//r;
     $self->ok_cmd( 'mkdir', '-p', $lock );
     my $r = commit_file( $self, 'fail', $m );
@@ -311,7 +334,7 @@ sub test_stale_note_buffer_reaped
     my ($self) = @_;
     plain_hooks( $self, 'notes' );
     my $m = 'feat: uncommitted idea that aged out';
-    verb( $self, 'note', 'stage', 'msg', $m, 'agent', 'StaleAgent' );
+    verb( $self, 'note', 'stage', 'msg', $m, 'agent', 'StaleAgent', 'vendor', 'Stale', 'model', 'stale-1' );
     my $buffer = buffer_of( $self, $m );
     my $old    = time() - 2 * 24 * 3600;
     utime( $old, $old, $buffer ) or die "cannot age $buffer: $!\n";

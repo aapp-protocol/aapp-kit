@@ -3,6 +3,7 @@
 ## Tests
 Run: `aapp test ai_attribution`
 
+- `t/core/ai_attribution.t::test_defaults_from_constants` -> with no setting, `aapp.aiAttribution`, `aapp.syncWorktrees` and `aapp.protectedBranches` each read their `AAPP::Constants` default (#225) through their one accessor (`AAPP::Attribution::mode_setting`, `AAPP::Sync::worktree_setting`, `AAPP::Hooks::PreCommit::protected_branches`); a direct call, no repository
 - `t/core/ai_attribution.t::test_init_defaults_and_hooks` -> `aapp init` sets attribution `none`, credits `false`, and installs the commit-msg and post-commit hooks executable
 - `t/core/ai_attribution.t::test_ai_notes_leaves_remote_refspecs` -> `aapp ai notes`, run twice, adds no push or fetch refspec to the remote
 - `t/core/ai_attribution.t::test_commit_msg_conciseness` -> the commit-msg hook refuses a subject over 72 characters (or `aapp.subjectMaxLen`), a missing blank line 2, a body line over 100 characters unless it holds a URL, and a body over 20 lines; a revert is exempt

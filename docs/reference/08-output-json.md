@@ -309,6 +309,14 @@ A command answers through one renderer: with the trailing `json` its result is o
 
 `aapp develop json` ([02. CLI](02-cli-commands-and-verbs.md#aapp-develop)) prints its progress on standard error and adds `links`, a list of `{link, target}`: the command on the path and the share folder, each to this clone.
 
+`aapp push`, `pull` and `sync … json` ([02. CLI](02-cli-commands-and-verbs.md#aapp-push-aapp-pull-aapp-sync)) print their progress and git's own lines on standard error and add: `action` (`push`, `pull` or `sync`), `remote`, `strategy` (`builtin` or `hook`) and `worktrees`, a list of `{name, outcome}` (`outcome` `pushed`, `synced`, `updated`, `up to date`, `through the hook`, `skipped: no active branch`, `failed`, or `not reached` when the run stopped before it); a failed run is the error document followed by these fields.
+
+`aapp note … json` ([02. CLI](02-cli-commands-and-verbs.md#aapp-note)) adds: for `status`, `remote`, `guard`, `merge_strategies` (`{commits, ai}`), `rewrite_refs` (a list), `rewrite_mode`, `findings` (a list of texts) and `pending` (a list of `{hash, kind}`, `kind` `General` or `AI Trace`); for `stage`, `msg_sha`, `ref` and `buffer`; for `push` and `pull`, `remote` and `refs` (the refs pushed or merged).
+
+`aapp companion … json` ([02. CLI](02-cli-commands-and-verbs.md#aapp-companion)) adds: for `add` and `push`, `name`, `mode` (`checkout`, `worktree` or `clone`) and `path`; for `list`, `companions` (a list of `{name, mode, branch, path}`); for `status`, `companions` (a list of `{name, mode, path, missing, branch, ahead, behind, dirty, fetched}`, `missing` a boolean, `fetched` `""` when it never fetched); for `remove`, `name`, `mode`, `path` and `kept` (a boolean: the folder stays, as for a checkout).
+
+`aapp ai … json` ([02. CLI](02-cli-commands-and-verbs.md#aapp-ai)) adds `mode`, `ai_notes` and `credits` (the settings as they now are); for `status`, also `subject_max_len` (a number) and `pending` (a list of `{hash, age_minutes}`); for `credits`, also `roster` (the contributors, sorted) and `updated` (a boolean: `README.md` changed).
+
 ### `error document`
 What a failed run prints: the envelope (its `repository` is `null` when the project cannot be read), then:
 

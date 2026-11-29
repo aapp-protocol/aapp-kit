@@ -8,6 +8,7 @@ use 5.026;
 use Cwd ();
 use Digest::SHA ();
 use File::Path ();
+use AAPP::JSON  ();
 use AAPP::Tests ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/sync.md. Run alone: prove -l t/core/sync.t
@@ -68,6 +69,39 @@ sub commit_in
 # Returns   : The branch name, or ''.
 sub branch_on { my ( $self, $bare, $branch ) = @_; return $self->ok_cmd( 'git', '-C', $bare, 'branch', '--list', $branch )->{out} =~ s/[\s*]//gr; }
 
+# Usage     : my $hook = on_sync_hook($self)
+# Purpose   : A registered on-sync handler that prints its action, remote and event, and the envelope.
+# Returns   : Its path.
+sub on_sync_hook
+{
+    my ($self) = @_;
+    my $hook = Cwd::getcwd() . '/mock_on_sync.sh';
+    AAPP::Tests::write_text( $hook,
+        "#!/usr/bin/env bash\nINPUT=\"\$(cat)\"\necho \"HOOK_INVOKED: action=\$AAPP_ACTION remote=\$AAPP_REMOTE event=\$AAPP_EVENT\"\necho \"HOOK_PAYLOAD: \$INPUT\"\n" );
+    chmod( 0755, $hook ) or die "cannot chmod the hook: $!\n";
+    File::Path::make_path('.agents/skills/aapp-hooks');
+    my $sha = Digest::SHA->new(256)->addfile( $hook, 'b' )->hexdigest;
+    AAPP::Tests::write_text( '.agents/skills/aapp-hooks/registry.tsv', "on-sync\t$hook\tsha256:$sha\t10\tgate\n" );
+    return $hook;
+}
+
+# Usage     : refused_before_transfer($self, $verb, $origin)
+# Purpose   : '<verb> nosuch' exits 1 naming the remote and 'aapp help <verb>', logs no sync event and
+#             leaves the remote without the kit branches.
+# Returns   : 1
+sub refused_before_transfer
+{
+    my ( $self, $verb, $origin ) = @_;
+    $self->enable_log( Cwd::getcwd() ) if !@{ $self->{logs} // [] };
+    my $r   = $self->verb_call( $verb, 'nosuch' );
+    my $all = $r->{out} . $r->{err};
+    $self->true_or_die( $r->{exit} == 1, "$verb nosuch exits 1", $all );
+    $self->match_or_die( $all, qr/<remote> 'nosuch' is not accepted; see 'aapp help \Q$verb\E'/, 'naming the remote and the help' );
+    $self->no_event_or_die( $r, 'sync', 'sync' );
+    $self->eq_or_die( branch_on( $self, $origin, 'plans' ), '', 'nothing reached the remote' );
+    return 1;
+}
+
 sub test_init_seeds_sync_defaults
 {
     my ($self) = @_;
@@ -122,13 +156,7 @@ sub test_hook_strategy_and_precedence
             '❌ aapp.syncStrategy=hook but no executable handler is registered for on-sync in .agents/skills/aapp-hooks/registry.tsv or git config.' ) >= 0,
         'the hook strategy without a handler is refused'
     );
-    my $hook = Cwd::getcwd() . '/mock_on_sync.sh';
-    AAPP::Tests::write_text( $hook,
-        "#!/usr/bin/env bash\nINPUT=\"\$(cat)\"\necho \"HOOK_INVOKED: action=\$AAPP_ACTION remote=\$AAPP_REMOTE event=\$AAPP_EVENT\"\necho \"HOOK_PAYLOAD: \$INPUT\"\n" );
-    chmod( 0755, $hook ) or die "cannot chmod the hook: $!\n";
-    File::Path::make_path('.agents/skills/aapp-hooks');
-    my $sha = Digest::SHA->new(256)->addfile( $hook, 'b' )->hexdigest;
-    AAPP::Tests::write_text( '.agents/skills/aapp-hooks/registry.tsv', "on-sync\t$hook\tsha256:$sha\t10\tgate\n" );
+    my $hook = on_sync_hook($self);
     $self->ok_cmd( 'git', 'config', '--unset', 'aapp.syncStrategy' );
     $self->enable_log( Cwd::getcwd() ) if !@{ $self->{logs} // [] };
     my $r   = $self->verb_call('push');
@@ -141,6 +169,40 @@ sub test_hook_strategy_and_precedence
     $out = aapp_all( $self, undef, 'push' );
     $self->true_or_die( $out !~ /HOOK_INVOKED/ && $out =~ /All AAPP worktrees pushed successfully/, 'git config overrides the registry', $out );
     $self->match_or_die( aapp_all( $self, undef, 'push', 'origin', 'hook' ), qr/HOOK_INVOKED: action=push remote=origin/, 'a CLI token overrides git config' );
+    return 1;
+}
+
+sub test_push_remote_and_strategy
+{
+    my ($self) = @_;
+    my ( $origin, $upstream ) = remotes($self);
+    on_sync_hook($self);
+    $self->ok_cmd( 'git', 'config', 'aapp.remote', 'upstream' );
+    my $r   = $self->verb_call( 'push', 'origin', 'hook', 'json' );
+    my $all = $r->{out} . $r->{err};
+    $self->true_or_die( $r->{exit} == 0, 'push origin hook succeeds', $all );
+    $self->match_or_die( $r->{err}, qr/HOOK_INVOKED: action=push remote=origin/, 'the handler gets the remote given, its lines on stderr under json' );
+    my ( undef, $doc ) = AAPP::JSON::decode( $r->{out} );
+    $self->true_or_die( ref($doc) eq 'HASH' && $doc->{remote} eq 'origin' && $doc->{strategy} eq 'hook' && $doc->{action} eq 'push', 'the result names the remote and strategy', $r->{out} );
+    $self->true_or_die( ( grep { $_->{name} eq 'plans' && $_->{outcome} eq 'through the hook' } @{ $doc->{worktrees} } ) ? 1 : 0, 'and each worktree\'s outcome', $r->{out} );
+    $self->match_or_die( aapp_all( $self, undef, 'push', 'hook' ), qr/HOOK_INVOKED: action=push remote=upstream/, 'push hook: the default remote with the hook strategy' );
+    refused_before_transfer( $self, 'push', $origin );
+    return 1;
+}
+
+sub test_pull_unknown_remote_refused
+{
+    my ($self) = @_;
+    my ($origin) = remotes($self);
+    refused_before_transfer( $self, 'pull', $origin );
+    return 1;
+}
+
+sub test_sync_unknown_remote_refused
+{
+    my ($self) = @_;
+    my ($origin) = remotes($self);
+    refused_before_transfer( $self, 'sync', $origin );
     return 1;
 }
 

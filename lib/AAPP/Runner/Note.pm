@@ -7,36 +7,26 @@ use 5.026;
 
 use Digest::SHA ();
 use Encode      ();
-use File::Path  ();
 use AAPP::Config ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
 use AAPP::JSON   ();
 use AAPP::Logger ();
-use AAPP::Paths  ();
+use AAPP::Runner ();
 
-# The words of 'aapp note'; with none, status.
-our %ACTIONS = ( status => \&status, stage => \&stage, push => \&push_notes, pull => \&pull_notes, help => \&help );
+# The words of 'aapp note'.
+our @WORDS = qw(status stage push pull);
 
 # The notes refs the kit keeps: general notes and AI audit traces.
 our @REFS = qw(refs/notes/commits refs/notes/ai);
 
-our $USAGE = 'aapp note [status | stage | push | pull]';
-
-# Usage     : AAPP::Runner::Note->run([status | stage "<text>" msg "<message>" [agent <A> vendor <V> model <M>] | push [remote] | pull [remote] | help])
-# Purpose   : 'aapp note': the notes settings and pending buffers, a note staged for the next commit,
-#             and the notes refs pushed to or merged from the notes remote.
-# Returns   : RETURN_OK; RETURN_FAIL when refused; RETURN_ERROR when git fails.
+# Usage     : AAPP::Runner::Note->run( ( status | stage | push | pull ) …)
+# Purpose   : The note noun: reads its first parameter and runs AAPP::Runner::Note::<Word>; a bare noun
+#             prints its help.
+# Returns   : The word's result; a refusal for an unknown word.
 sub run
 {
-    my ( $class, $action, @args ) = @_;
-    $action //= 'status';
-    $action = 'help' if $action eq '-h' || $action eq '--help';
-    my $code = $ACTIONS{$action};
-    if ( !defined $code ) {
-        print STDERR "❌ [Error] Unknown note command: '$action'\n   Usage: $USAGE\n";
-        return RETURN_FAIL;
-    }
-    return $code->(@args);
+    my ( $class, @args ) = @_;
+    return AAPP::Runner::delegate( 'AAPP::Runner::Note', 'note word', \@WORDS, @args );
 }
 
 # Usage     : say_lines(@lines)
@@ -88,13 +78,15 @@ sub notes_remote
 }
 
 # Usage     : ensure_setup()
-# Purpose   : Both notes refs in notes.rewriteRef, refs/notes/ai in notes.displayRef, the AI notes merged by
-#             union unless set, and rewriteMode concatenate when the guard enforces.
+# Purpose   : Each kit notes ref that exists in notes.rewriteRef (git warns on every amend and rebase
+#             for a listed ref that does not), refs/notes/ai in notes.displayRef, the AI notes merged by
+#             union unless set, and rewriteMode concatenate when the guard enforces. Called by every
+#             note command and after a note is attached, so a ref is listed from its first note on.
 # Returns   : 1
 sub ensure_setup
 {
     my %rewrite = map { $_ => 1 } git_config_all('notes.rewriteRef');
-    foreach my $ref (@REFS) {
+    foreach my $ref ( local_refs() ) {
         AAPP::Config::add( 'notes.rewriteRef', $ref ) if !$rewrite{$ref};
     }
     if ( !grep { $_ eq 'refs/notes/ai' } git_config_all('notes.displayRef') ) {
@@ -123,125 +115,6 @@ sub observed
         AAPP::Logger::print_msg( 'WARN', "[Note] A post-note-$action hook failed; the $action stands." );
     }
     return RETURN_OK;
-}
-
-# Usage     : status()
-# Purpose   : The notes remote, merge strategies, rewrite settings, the audit guard's findings and the
-#             staged buffers. An enforcing guard with findings refuses.
-# Returns   : RETURN_OK; RETURN_FAIL for an enforce violation.
-sub status
-{
-    ensure_setup();
-    my $remote = AAPP::Config::get('aapp.notesRemote') // '';
-    my $guard  = guard();
-    my $cm     = merge_strategy( 'commits', 'git default (manual)' );
-    my $am     = merge_strategy( 'ai',      'union' );
-    my $refs   = join( ' ', git_config_all('notes.rewriteRef') );
-    $refs .= ' ' if $refs ne '';
-    my $mode = git_config('notes.rewriteMode') // 'concatenate (git default)';
-    say_lines(
-        '📋 AAPP Git Notes Subsystem Status',
-        '============================================================',
-        '  🌐 Notes Remote   : ' . ( $remote ne '' ? $remote : '(unset / local-first)' ),
-        "  🛡️ Audit Guard    : $guard",
-        '',
-        '  📍 Configured Note Refs:',
-        '     • refs/notes/commits (General Notes)',
-        "       Merge Strategy: $cm",
-        '     • refs/notes/ai      (AI Audit Traces)',
-        "       Merge Strategy: $am",
-        '',
-        '  🔄 Rewrite Config :',
-        '     • rewriteRef   : ' . ( $refs ne '' ? $refs : 'none' ),
-        "     • rewriteMode  : $mode"
-    );
-    my @findings;
-    push @findings, "Lossy merge strategy for refs/notes/ai: '$am' (may drop audit records or scramble headers)." if $am =~ /^(?:ours|theirs|cat_sort_uniq)$/;
-    push @findings, "Lossy rewriteMode: '$mode' (will lose historical notes on amend/rebase)." if $mode eq 'ignore' || $mode eq 'overwrite';
-    push @findings, 'refs/notes/ai is missing from notes.rewriteRef (amends will drop AI audit notes).' if index( $refs, 'refs/notes/ai' ) < 0;
-    my $env = $ENV{GIT_NOTES_REWRITE_MODE} // '';
-    push @findings, "Environment override GIT_NOTES_REWRITE_MODE='$env' is lossy." if $env ne '' && $env ne 'concatenate';
-    if (@findings) {
-        say_lines('');
-        if ( $guard eq 'enforce' ) {
-            print STDERR "❌ [Audit Guard: ENFORCE Violation]\n", map {"   • $_\n"} @findings;
-            return RETURN_FAIL;
-        }
-        say_lines( '⚠️  [Audit Guard: Advisory Warning]', map {"   • $_"} @findings );
-    }
-    my $dir     = AAPP::Paths::resolve()->{git_dir};
-    my @pending = defined $dir && -d $dir ? sort glob("$dir/aapp_pending_note.*") : ();
-    say_lines( '', '  📝 Staged Note Buffers: ' . scalar(@pending) . ' pending' );
-    foreach my $pf (@pending) {
-        my $hash = $pf =~ s{.*/aapp_pending_note\.}{}r;
-        my $kind = 'General';
-        if ( open( my $in, '<:encoding(UTF-8)', $pf ) ) {
-            $kind = 'AI Trace' if grep {/^AI-Agent:/} <$in>;
-            close($in);
-        }
-        say_lines("     • SHA256: $hash ($kind)");
-    }
-    say_lines('============================================================');
-    return observed( 'status', remote => $remote );
-}
-
-# Usage     : stage("<text>", msg => "<message>" | msg-file => <path>, agent => <A>, vendor => <V>, model => <M>)
-# Purpose   : Writes the note buffer the next commit with that message attaches: an AI trace in
-#             refs/notes/ai when an identity is given, else a general note.
-# Returns   : RETURN_OK; RETURN_FAIL when the message or the body is missing.
-sub stage
-{
-    my (@args) = @_;
-    ensure_setup();
-    my %opt = ( content => '', msg => '', 'msg-file' => '', agent => '', vendor => '', model => '' );
-    while (@args) {
-        my $t = shift(@args);
-        if ( exists $opt{$t} && $t ne 'content' ) {
-            $opt{$t} = shift(@args) // '';
-        } elsif ( $opt{content} eq '' ) {
-            $opt{content} = $t;
-        } elsif ( $opt{msg} eq '' ) {
-            $opt{msg} = $t;
-        }
-    }
-    if ( $opt{'msg-file'} ne '' && -f $opt{'msg-file'} && open( my $mf, '<:encoding(UTF-8)', $opt{'msg-file'} ) ) {
-        $opt{msg} = do { local $/; <$mf> } =~ s/\n+\z//r;
-        close($mf);
-    }
-    if ( $opt{msg} eq '' ) {
-        print STDERR "❌ [Error] A planned commit message is required to key the staged note buffer.\n",
-            "   Usage: aapp note stage \"<content>\" msg \"<commit-message>\" [agent <A> vendor <V> model <M>]\n";
-        return RETURN_FAIL;
-    }
-    my $hash = strip_hash( $opt{msg} );
-    if ( $hash eq '' ) {
-        print STDERR "❌ [Error] Failed to compute commit message hash.\n";
-        return RETURN_FAIL;
-    }
-    if ( $opt{content} eq '' && !-t STDIN ) {
-        $opt{content} = do { local $/; <STDIN> } // '';
-        $opt{content} =~ s/\n+\z//;
-    }
-    my ( $ref, $body ) = ( 'refs/notes/commits', '' );
-    my @id = map { $opt{$_} ne '' ? ( { agent => 'AI-Agent', vendor => 'AI-Vendor', model => 'AI-Model' }->{$_} . ": $opt{$_}" ) : () } qw(agent vendor model);
-    if (@id) {
-        $ref  = 'refs/notes/ai';
-        $body = "X-AAPP-Ref: refs/notes/ai\n" . join( "\n", @id ) . ( $opt{content} ne '' ? "\n\n$opt{content}" : '' );
-    } else {
-        $body = "X-AAPP-Ref: refs/notes/commits\n$opt{content}";
-    }
-    my $dir = AAPP::Paths::resolve()->{git_dir};
-    File::Path::make_path($dir) if defined $dir && !-d $dir;
-    my $buffer = "$dir/aapp_pending_note.$hash";
-    open( my $fh, '>:encoding(UTF-8)', $buffer ) or do {
-        print STDERR "❌ [Error] Cannot write $buffer: $!\n";
-        return RETURN_ERROR;
-    };
-    print {$fh} "$body\n";
-    close($fh) or return RETURN_ERROR;
-    say_lines( "✅ Staged note buffer for message SHA-256 ($hash):", "   Target Ref : $ref", "   Buffer File: $buffer",
-        '   Next commit matching this message will automatically attach this note.' );
-    return observed( 'stage', msg_sha => $hash, buffer_path => $buffer, ref => $ref );
 }
 
 # Usage     : my $hash = strip_hash($message)
@@ -300,45 +173,45 @@ sub local_refs
     return grep { $found->{$_} } @REFS;
 }
 
-# Usage     : push_notes([remote])
-# Purpose   : Pushes the notes refs to the notes remote, never forced.
-# Returns   : RETURN_OK; RETURN_FAIL without a remote; RETURN_ERROR when the push fails.
+# Usage     : my ($rc, $message, $data) = push_notes([remote])
+# Purpose   : Pushes the notes refs to the notes remote, never forced; prints its progress.
+# Returns   : RETURN_OK, RETURN_FAIL without a remote, or RETURN_ERROR when the push fails; the message
+#             ('' on a push); the data: remote, refs pushed.
 sub push_notes
 {
     my ($given) = @_;
     ensure_setup();
     my $remote = notes_remote($given);
     if ( $remote eq '' ) {
-        no_remote();
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, no_remote(), { remote => '', refs => [] } );
     }
     my @refs = local_refs();
     if ( !@refs ) {
-        say_lines('ℹ️  No local notes refs (refs/notes/commits or refs/notes/ai) exist to push.');
-        return RETURN_OK;
+        return ( RETURN_OK, 'ℹ️  No local notes refs (refs/notes/commits or refs/notes/ai) exist to push.', { remote => $remote, refs => [] } );
     }
     say_lines("🚀 Pushing notes to '$remote' (@refs)...");
     require AAPP::Git::Remote;
     if ( ( AAPP::Git::Remote::push_refs( $remote, \@refs, { show => 1 } ) )[0] != RETURN_OK ) {
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, "Pushing the notes to '$remote' failed.", { remote => $remote, refs => [] } );
     }
     say_lines('✨ Notes pushed successfully.');
-    return observed( 'push', ref => join( ' ', @refs ), remote => $remote );
+    observed( 'push', ref => join( ' ', @refs ), remote => $remote );
+    return ( RETURN_OK, '', { remote => $remote, refs => \@refs } );
 }
 
-# Usage     : pull_notes([remote])
+# Usage     : my ($rc, $message, $data) = pull_notes([remote])
 # Purpose   : Fetches the remote's notes into refs/notes/remote/<remote>/ and merges each into its
-#             local ref by its merge strategy; a missing local ref starts from the remote one.
-# Returns   : RETURN_OK; RETURN_FAIL without a remote or on a manual merge conflict; RETURN_ERROR when a
-#             merge fails.
+#             local ref by its merge strategy; a missing local ref starts from the remote one. Prints
+#             its progress.
+# Returns   : RETURN_OK, RETURN_FAIL without a remote or on a manual merge conflict, or RETURN_ERROR when
+#             a merge fails; the message ('' on a pull); the data: remote, refs merged.
 sub pull_notes
 {
     my ($given) = @_;
     ensure_setup();
     my $remote = notes_remote($given);
     if ( $remote eq '' ) {
-        no_remote();
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, no_remote(), { remote => '', refs => [] } );
     }
     say_lines("📥 Fetching notes from '$remote'...");
     require AAPP::Git::Refs;
@@ -352,66 +225,63 @@ sub pull_notes
         my $theirs = "refs/notes/remote/$remote/$name";
         my ( $has, $sha ) = AAPP::Git::Refs::rev($theirs);
         next if $has != RETURN_OK;
-        my $ours = "refs/notes/$name";
+        my $ours     = "refs/notes/$name";
         my $strategy = merge_strategy( $name, 'union' );
         say_lines("  🔄 Merging $name (strategy: $strategy)...");
         push @merged, $ours;
         if ( !( AAPP::Git::Refs::ref_exists($ours) )[1] ) {
             if ( ( AAPP::Git::Refs::update_ref( $ours, $sha ) )[0] != RETURN_OK ) {
-                print STDERR "❌ [Error] Could not start $ours from $theirs: " . AAPP::Git::last_error() . "\n";
-                return RETURN_ERROR;
+                return ( RETURN_ERROR, "Could not start $ours from $theirs: " . AAPP::Git::last_error(), { remote => $remote, refs => \@merged } );
             }
             say_lines("     • Initialized $ours from $theirs");
             next;
         }
         if ( $strategy eq 'manual' ) {
             if ( ( AAPP::Git::History::notes_merge( $ours, $theirs, { show => 1 } ) )[0] != RETURN_OK ) {
-                print STDERR "❌ [Error] Merge conflict in $ours.\n",
-                    "   👉 Resolve conflict with 'git notes merge --commit' or abort with 'git notes merge --abort'.\n";
-                return RETURN_FAIL;
+                return ( RETURN_FAIL, "Merge conflict in $ours. Resolve conflict with 'git notes merge --commit' or abort with 'git notes merge --abort'.",
+                    { remote => $remote, refs => \@merged } );
             }
         } elsif ( ( AAPP::Git::History::notes_merge( $ours, $theirs, { strategy => $strategy, show => 1 } ) )[0] != RETURN_OK ) {
-            return RETURN_ERROR;
+            return ( RETURN_ERROR, "Merging $theirs into $ours failed.", { remote => $remote, refs => \@merged } );
         }
     }
+    ensure_setup();
     say_lines('✨ Notes pulled and merged successfully.');
-    return observed( 'pull', ref => join( ' ', @merged ), remote => $remote );
+    observed( 'pull', ref => join( ' ', @merged ), remote => $remote );
+    return ( RETURN_OK, '', { remote => $remote, refs => \@merged } );
 }
 
-# Usage     : no_remote()
+# Usage     : my $message = no_remote()
 # Purpose   : The refusal of a push or pull without a notes remote.
-# Returns   : 1
+# Returns   : The message.
 sub no_remote
 {
-    print STDERR "❌ [Error] No notes remote configured.\n",
-        "   Set 'aapp.notesRemote' (e.g. 'git config aapp.notesRemote origin') or pass [remote] explicitly.\n";
-    return 1;
+    return "No notes remote configured. Set 'aapp.notesRemote' (e.g. 'git config aapp.notesRemote origin') or name the remote; see 'aapp help note'";
 }
 
-sub help
+# Usage     : my $spec = remote_spec('note push')
+# Purpose   : The spec of 'note push | note pull [ <remote> ]': one optional remote, a known one.
+# Returns   : The spec.
+sub remote_spec
 {
-    say_lines(
-        "Usage: $USAGE",
-        '',
-        'Manage general developer notes and AI audit traces.',
-        '',
-        'Commands:',
-        '  status                       Display notes remote, merge strategies, and pending buffers',
-        '  stage "<text>" [options]     Pre-stage a note buffer for the next commit',
-        '  push [remote]                Push notes refs (refs/notes/commits, refs/notes/ai) to remote',
-        '  pull [remote]                Fetch and merge remote notes safely (union default)',
-        '',
-        'Stage Options:',
-        '  msg "<commit-message>"       Planned commit message (required to key the buffer)',
-        '  agent <name>                 AI Agent name (targets refs/notes/ai)',
-        '  vendor <vendor>              AI Vendor name',
-        '  model <model>                AI Model identifier',
-        '',
-        'Configuration:',
-        '  git config aapp.notesRemote <remote>     Set remote for notes push/pull (unset = local only)',
-        '  git config aapp.aiNotesGuard warn|enforce Audit guard level (default: warn)'
-    );
-    return RETURN_OK;
+    my ($verb) = @_;
+    require AAPP::Sync;
+    return { verb => $verb, targets => [ { name => 'remote', count => 'optional', check => \&AAPP::Sync::remote_known } ], texts => 0 };
+}
+
+# Usage     : my $answer = transfer($verb, \&push_notes, @args)
+# Purpose   : 'aapp note push | pull': reads the remote by remote_spec, then runs the transfer.
+# Returns   : The result: remote, refs; a refusal.
+sub transfer
+{
+    my ( $verb, $code, @args ) = @_;
+    require AAPP::Util;
+    my ( $rc, $parsed ) = AAPP::Util::args_read( remote_spec($verb), @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
+    }
+    my ( $t_rc, $message, $data ) = $code->( $parsed->{targets}[0] );
+    return { rc => $t_rc, message => $message, data => $data, notices => [] };
 }
 
 1;

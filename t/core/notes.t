@@ -51,7 +51,7 @@ sub noted_commit
     my ( $self, $file, $text, @identity ) = @_;
     AAPP::Tests::write_text( $file, "$file\n" );
     $self->ok_cmd( 'git', 'add', $file );
-    my $stage = $self->verb_call( 'note', 'stage', $text, 'msg', "feat: add $file", @identity );
+    my $stage = $self->verb_call( 'note', 'stage', 'msg', "feat: add $file", 'text', $text, @identity );
     $self->true_or_die( $stage->{exit} == 0, "aapp note stage for $file exits 0", "$stage->{out}$stage->{err}" );
     my $ref = @identity ? 'refs/notes/ai' : 'refs/notes/commits';
     $self->event_or_die( $stage, 'note', 'stage', ref => $ref );
@@ -235,6 +235,23 @@ sub test_note_pull_manual_conflict_fails_closed
     my $r = $self->action('A600');
     $self->true_or_die( $r->{exit} != 0, 'the conflicting pull fails' );
     $self->match_or_die( $r->{out} . $r->{err}, qr/conflict|git notes merge --commit/i, 'the refusal says how to resolve it' );
+    return 1;
+}
+
+sub test_rewrite_ref_only_once_ref_exists
+{
+    my ($self) = @_;
+    my $listed = sub { return $self->run_cmd( 'git', 'config', '--get-all', 'notes.rewriteRef' )->{out} };
+    my $status = $self->verb_call( 'note', 'status' );
+    $self->true_or_die( $status->{exit} == 0 && $status->{out} !~ /missing from notes\.rewriteRef/, 'note status reports no rewriteRef finding', "$status->{out}$status->{err}" );
+    $self->true_or_die( $listed->() !~ m{refs/notes/ai}, 'before the first AI note, rewriteRef holds no refs/notes/ai', $listed->() );
+    AAPP::Tests::write_text( 'delta.txt', "delta\n" );
+    $self->ok_cmd( 'git', 'add', 'delta.txt' );
+    $self->ok_cmd( 'git', 'commit', '-qm', 'feat: add delta' );
+    my $amend = $self->ok_cmd( 'git', 'commit', '-q', '--amend', '--no-edit' );
+    $self->true_or_die( "$amend->{out}$amend->{err}" !~ /is invalid/, 'an amend prints no notes ref warning', "$amend->{out}$amend->{err}" );
+    ai_commit( $self, 'epsilon.txt' );
+    $self->match_or_die( $listed->(), qr{refs/notes/ai}, 'after the first AI note the ref is listed' );
     return 1;
 }
 

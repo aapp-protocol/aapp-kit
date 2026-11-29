@@ -17,11 +17,20 @@ sub fixture
     return 1;
 }
 
+sub test_ai_bare_prints_help
+{
+    my ($self) = @_;
+    my $r = $self->verb_call('ai');
+    $self->eq_or_die( $r->{exit}, 0, 'a bare ai exits 0' );
+    $self->eq_or_die( $r->{out}, $self->verb_call( 'help', 'ai' )->{out}, "it prints 'aapp help ai'" );
+    my $status = $self->verb_call( 'ai', 'status' );
+    $self->match_or_die( $status->{out}, qr/Commit Trailers\s*:\s*\S+ \(aapp\.aiAttribution\)/, 'ai status prints the mode' );
+    return 1;
+}
+
 sub test_ai_status_default
 {
     my ($self) = @_;
-    my $r1 = $self->verb_call( 'ai' );
-    $self->eq_or_die( $r1->{exit}, 0, 'aapp ai exits 0' );
     my $r2 = $self->verb_call( 'ai', 'status' );
     $self->eq_or_die( $r2->{exit}, 0, 'aapp ai status exits 0' );
     $self->match_or_die( $r2->{out}, qr/Commit Trailers|Attribution/i, 'prints status block' );
@@ -47,15 +56,6 @@ sub test_ai_refuses_invalid_subcommand
     my $r = $self->verb_call( 'ai', 'bogus' );
     $self->true_or_die( $r->{exit} != 0, 'unknown subcommand exits non-zero' );
     $self->match_or_die( $r->{out} . $r->{err}, qr/Usage|Unknown/i, 'prints diagnostic' );
-    return 1;
-}
-
-sub test_ai_refuses_legacy_off_alias
-{
-    my ($self) = @_;
-    my $r = $self->verb_call( 'ai', 'off' );
-    $self->true_or_die( $r->{exit} != 0, 'legacy off alias refused' );
-    $self->match_or_die( $r->{out} . $r->{err}, qr/Unknown AI mode or command/i, 'diagnostic names unknown command' );
     return 1;
 }
 

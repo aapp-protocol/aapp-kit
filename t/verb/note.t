@@ -5,6 +5,7 @@ use warnings;
 use utf8;
 use 5.026;
 
+use Cwd ();
 use AAPP::Tests ();
 
 # Each test_<name> sub is described by its line in lib/docs/verbs/note.md. Run alone: perl -Ilib t/verb/note.t
@@ -35,10 +36,40 @@ sub test_note_stage_requires_message
     return 1;
 }
 
+sub test_note_bare_prints_help
+{
+    my ($self) = @_;
+    my $r = $self->verb_call('note');
+    $self->eq_or_die( $r->{exit}, 0, 'a bare note exits 0' );
+    $self->eq_or_die( $r->{out}, $self->verb_call( 'help', 'note' )->{out}, "it prints 'aapp help note'" );
+    $self->match_or_die( $r->{out}, qr/note stage \( msg "<msg>" \| msg-file <path> \) \[ text "<text>" \]/, 'which names note stage' );
+    return 1;
+}
+
+sub test_stage_text_keyword
+{
+    my ($self) = @_;
+    my ( undef, $gd ) = AAPP::Git::git_dir();
+    my $r = $self->verb_call( 'note', 'stage', 'msg', 'feat: keyed', 'text', 'kept text' );
+    $self->eq_or_die( $r->{exit}, 0, 'stage msg <m> text <t> succeeds: ' . $r->{err} );
+    my ($buf) = glob("$gd/aapp_pending_note.*");
+    $self->match_or_die( AAPP::Tests::read_text($buf), qr/kept text/, 'the text is staged' );
+    unlink( glob("$gd/aapp_pending_note.*") );
+    $r = $self->verb_call( 'note', 'stage', 'msg', 'feat: keyed', 'bare text' );
+    $self->true_or_die( $r->{exit} == 1 && "$r->{out}$r->{err}" =~ /bare text/, 'a bare text is refused, named', "$r->{out}$r->{err}" );
+    $r = $self->verb_call( 'note', 'stage', 'msg', 'feat: identity only', 'agent', 'Claude', 'vendor', 'Anthropic', 'model', 'claude-x' );
+    $self->eq_or_die( $r->{exit}, 0, 'the identity without text passes: ' . $r->{err} );
+    ($buf) = glob("$gd/aapp_pending_note.*");
+    $self->match_or_die( AAPP::Tests::read_text($buf), qr/AI-Agent: Claude/, 'and stages the identity' );
+    $r = $self->verb_call( 'note', 'stage', 'msg', 'feat: half identity', 'agent', 'Claude' );
+    $self->true_or_die( $r->{exit} == 1 && "$r->{out}$r->{err}" =~ /agent, vendor and model come together/, 'agent without vendor and model is refused', "$r->{out}$r->{err}" );
+    return 1;
+}
+
 sub test_note_stage_creates_buffer
 {
     my ($self) = @_;
-    my $r = $self->verb_call( 'note', 'stage', 'hello note', 'msg', 'feat: planned commit' );
+    my $r = $self->verb_call( 'note', 'stage', 'msg', 'feat: planned commit', 'text', 'hello note' );
     $self->eq_or_die( $r->{exit}, 0, 'note stage succeeds: ' . $r->{err} );
     my ( undef, $gd ) = AAPP::Git::git_dir();
     my @buf = glob("$gd/aapp_pending_note.*");
@@ -50,7 +81,7 @@ sub test_note_stage_creates_buffer
 sub test_note_stage_ai_routes_to_ai_ref
 {
     my ($self) = @_;
-    my $r = $self->verb_call( 'note', 'stage', 'agent trace', 'msg', 'feat: planned commit', 'agent', 'Antigravity', 'vendor', 'Google', 'model', 'gemini-3.1-pro' );
+    my $r = $self->verb_call( 'note', 'stage', 'msg', 'feat: planned commit', 'text', 'agent trace', 'agent', 'Antigravity', 'vendor', 'Google', 'model', 'gemini-3.1-pro' );
     $self->eq_or_die( $r->{exit}, 0, 'note stage with AI identity succeeds: ' . $r->{err} );
     my ( undef, $gd ) = AAPP::Git::git_dir();
     my @buf = glob("$gd/aapp_pending_note.*");
@@ -76,6 +107,30 @@ sub test_note_pull_refuses_without_remote
     my $r = $self->verb_call( 'note', 'pull' );
     $self->true_or_die( $r->{exit} != 0, 'note pull without remote exits non-zero' );
     $self->match_or_die( $r->{out} . $r->{err}, qr/No notes remote configured/i, 'diagnostic names missing remote' );
+    return 1;
+}
+
+sub test_note_push_remote
+{
+    my ($self) = @_;
+    my $bare = Cwd::getcwd() . '/.git/notes-origin.git';
+    $self->ok_cmd( 'git', 'init', '--bare', '-q', $bare );
+    $self->ok_cmd( 'git', 'remote', 'add', 'origin', $bare );
+    $self->ok_cmd( 'git', 'notes', '--ref=refs/notes/commits', 'add', '-m', 'a review', 'HEAD' );
+    my $r = $self->verb_call( 'note', 'push', 'origin' );
+    $self->eq_or_die( $r->{exit}, 0, 'note push origin succeeds: ' . $r->{err} );
+    $self->true_or_die( $self->run_cmd( 'git', '-C', $bare, 'show-ref', 'refs/notes/commits' )->{exit} == 0, 'the notes refs are on that remote' );
+    $r = $self->verb_call( 'note', 'push', 'nosuch' );
+    $self->true_or_die( $r->{exit} == 1 && "$r->{out}$r->{err}" =~ /<remote> 'nosuch' is not accepted; see 'aapp help note'/, 'an unknown remote is refused before any push', "$r->{out}$r->{err}" );
+    return 1;
+}
+
+sub test_note_pull_unknown_remote_refused
+{
+    my ($self) = @_;
+    my $r = $self->verb_call( 'note', 'pull', 'nosuch' );
+    $self->true_or_die( $r->{exit} == 1 && "$r->{out}$r->{err}" =~ /<remote> 'nosuch' is not accepted; see 'aapp help note'/, 'note pull nosuch is refused', "$r->{out}$r->{err}" );
+    $self->true_or_die( "$r->{out}$r->{err}" !~ /Fetching notes/, 'before any fetch', "$r->{out}$r->{err}" );
     return 1;
 }
 

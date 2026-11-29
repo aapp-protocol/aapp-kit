@@ -210,7 +210,7 @@ sub identity
         my ($v) = $c->{identity} =~ /^AI-$k:\s*(.*)$/m;
         $c->{ 'id_' . lc($k) } = $v // '';
     }
-    $c->{mode} = AAPP::Config::get('aapp.aiAttribution') // 'none';
+    $c->{mode} = AAPP::Attribution::mode_setting();
     if ( $c->{mode} eq 'strict' && $c->{identity} eq '' ) {
         print STDERR "❌ [Commit Refusal] Strict attribution mode requires valid AI identity.\n",
             "   Pass 'agent <A> vendor <V> model <M>' or set AAPP_AGENT_* environment variables.\n";

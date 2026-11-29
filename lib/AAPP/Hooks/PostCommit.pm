@@ -61,6 +61,9 @@ sub run
         my ($rc) = AAPP::Git::History::notes_add( $target_ref, 'HEAD', $note_content, { append => 1 } );
         if ( $rc == RETURN_OK ) {
             unlink($note_file);
+            # A first note creates its ref: it joins notes.rewriteRef now, so an amend keeps it.
+            require AAPP::Runner::Note;
+            AAPP::Runner::Note::ensure_setup();
             AAPP::Logger::log_event( 'notes', 'attach', {
                 sha    => "$head_sha",
                 ref    => $target_ref,

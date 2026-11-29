@@ -64,13 +64,13 @@ AAPP supports both conversational AI agent workflows and pure-human standalone t
 | `aapp test verb [ <name> [ <name> ]... ]` | **✅ Yes** | Run contract-derived verb suites (`t/verb/<name>.t` or `t/verb/<name>/*.t`) plus `core` |
 | `aapp test file <name> [ <name> ]...` | **✅ Yes** | Run the named test files only (a core file when named), never the whole core: a quick run of one test file |
 | `aapp test … jobs <n>` | **✅ Yes** | Run up to `<n>` suites at once (`aapp.testMode` `parallel`/`linear`, `aapp.testWorkers`; default: CPU count rounded down to a multiple of 4) |
-| `aapp note [cmd]` | **✅ Yes** | Inspect, stage, push, or pull general and AI Git notes |
+| `aapp note ( status \| stage … \| push [ <remote> ] \| pull [ <remote> ] )` | **✅ Yes** | Inspect, stage, push, or pull general and AI Git notes; `note stage ( msg "<msg>" \| msg-file <path> ) [ text "<text>" ] [ agent <A> vendor <V> model <M> ]` |
 | `aapp issue queue <num> [ urgent \| low \| remove ]` | **✅ Yes** | A person clears an issue for work in a level of `## 📋 Queued` (Normal by default; another level moves it), or takes it off; `aapp issue fix` opens only queued issues and plan blockers (P-89) |
 | `aapp issue abort <num> [ keep-branch ] [ force ] [ force-cleanup ] [ confirm ] [ reason "<text>" ]` | **✅ Yes** | By state: an open fix ends (`force` only; the issue stays queued); without one, the issue is withdrawn (wrong, invalid, unwanted): archived as `aborted`, its plan goes through `plan abort`, plans it blocked resume |
 | `aapp issue log <sev> <type> [ file <path> [ file <path> ]... ] [ branch <name> ] [ note "<text>" ] "<symptom>"` | **✅ Yes** | Log an issue: the id (the tracker's, or the kit's counter) and the row in `ISSUES.md`, one commit (no road-map line; queue with `aapp issue queue`); `<sev>` as the kit writes it (`High`), `<type>` one word of `aapp.issueTypes` as the list writes it (default `CORE`); `note` is kept outside Git |
 | `aapp issue close <id> [ sha <sha> ] [ summary "<text>" ]` \| `list [ <n> \| all ] [ confirm ]` \| `list note <num>` | **✅ Yes** | Close an issue; list the open ones (syncing with a provider that lists); show one with its description and notes |
 | `aapp issue note <num> "<text>"` | **✅ Yes** | Add a note to an issue (never committed) |
-| `aapp companion [add \| status \| push \| remove \| list]` | **✅ Yes** | Cross-repo bridge across 3 topologies (`checkout`, `worktree`, `clone`); delegates write guards per G1; bounded push & offline status |
+| `aapp companion ( add \| list \| status \| push \| remove ) …` | **✅ Yes** | Cross-repo bridge across 3 topologies (`checkout`, `worktree`, `clone`); delegates write guards per G1; bounded push & offline status |
 
 AI agent counterparts: `/aapp-status`, `/aapp-digest [idea]`, `/aapp-freeze [plan]`, `/aapp-start [plan]`, `/aapp-done [plan]`, `/aapp-pause [reason]`, `/aapp-release`, `/aapp-plan` (and `/plan`), `/aapp-tdd [plan]`.
 
@@ -82,17 +82,17 @@ Plans are `P-[num]`, issues are `#[num]`. `aapp freeze P-9`, `aapp freeze 9`, an
 
 | Command | Role & Purpose |
 | :--- | :--- |
-| `aapp push` | Push active worktrees (`.plans`, `.agents`, `.githooks`) to remote |
-| `aapp pull` | Pull remote updates for active worktrees with non-negotiable `--ff-only` |
-| `aapp sync` | Bi-directional sync: pull updates followed by push |
+| `aapp push [ <remote> ] [ builtin \| hook ]` | Push active worktrees (`.plans`, `.agents`, `.githooks`) to remote |
+| `aapp pull [ <remote> ] [ builtin \| hook ]` | Pull remote updates for active worktrees with non-negotiable `--ff-only` |
+| `aapp sync [ <remote> ] [ builtin \| hook ]` | Bi-directional sync: pull updates followed by push |
 | `aapp offline ( mount \| unmount [ force ] \| on \| off \| status \| sync )` | The `.offline` worktree: issues and draft plans staged while a provider is unreachable (or skipped with `on`), under temporary ids; `sync` publishes them and gives them their real ids. Never pushed |
 | `aapp pause hold [ shared ] [ reason "<text>" ]` | Emergency brake: quarantine in-flight changes into stashes across worktrees |
 | `aapp pause status` | Show whether the project is paused, and the pause |
 | `aapp pause resume` | Disengage brake, verify commit drift, and restore stashes by SHA |
-| `aapp companion add <name> <path> [worktree] \| <url>` | Register checkout, dedicated non-AAPP worktree, or clone under `.workspace/companion/` |
-| `aapp companion status [name] [json]` | Offline telemetry: active branch, dirty count, ahead/behind vs upstream, last fetch |
+| `aapp companion add <name> ( <path> [ worktree ] \| <url> )` | Register checkout, dedicated non-AAPP worktree, or clone under `.workspace/companion/` |
+| `aapp companion status [ <name> ]` | Offline telemetry: active branch, dirty count, ahead/behind vs upstream, last fetch |
 | `aapp companion push <name>` | Bounded push: delegates to companion's upstream tracking branch (refuses dirty) |
-| `aapp companion remove <name> [force]` | Unlinks checkout, or cleans worktree/clone (guards unpushed commits unless force) |
+| `aapp companion remove <name> [ force ]` | Unlinks checkout, or cleans worktree/clone (guards unpushed commits unless force) |
 | `aapp companion list` | List all registered companion repositories, modes, and paths |
 
 ---
@@ -148,7 +148,7 @@ Attribution mode is governed by repository configuration (`git config aapp.aiAtt
 | :--- | :--- | :--- |
 | `aapp ai lax` | Lax attribution | Switch to lax attribution (validates trailers if present; human commits pass freely) |
 | `aapp ai strict` | Strict attribution | Switch to strict attribution (enforces valid trailers on every commit) |
-| `aapp ai notes` | Local-first attribution | Switch to local-first git notes mode (`refs/notes/commits`) — pristine commit messages |
+| `aapp ai notes [ on \| off ]` | Local-first attribution | Alone, switch to local-first git notes mode (`refs/notes/commits`) — pristine commit messages; `on` / `off` toggle parallel AI Git Notes beside any mode |
 | `aapp ai none` | Pure human | Disable AI attribution (pure human authoring) |
 | `aapp ai credits` | Contributors block | Generate or update alphabetical `AI Contributors` block in `README.md` |
 | `aapp ai status` | Status inspection | Display current AI attribution mode and pending notes |

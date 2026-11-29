@@ -59,10 +59,12 @@ git config aapp.remote plans-remote             # default target for aapp push/p
 ### Push, Pull and Sync
 
 ```bash
-aapp push [remote] [strategy]   # push every planning worktree; sets upstream tracking on the first push
-aapp pull [remote] [strategy]   # pull every planning worktree, fast-forward only
-aapp sync [remote] [strategy]   # pull, then push
+aapp push [ <remote> ] [ builtin | hook ]   # push every planning worktree; sets upstream tracking on the first push
+aapp pull [ <remote> ] [ builtin | hook ]   # pull every planning worktree, fast-forward only
+aapp sync [ <remote> ] [ builtin | hook ]   # pull, then push
 ```
+
+- **Which remote:** the one named, which must exist (an unknown one is refused before any fetch), else `aapp.remote`. `builtin` and `hook` choose the strategy and are never read as a remote's name.
 
 - **Which worktrees:** those in `aapp.syncWorktrees` (default `plans agents githooks`); `.offline` never travels. Git notes travel too when `aapp.notesRemote` is set.
 - **Clean first:** before `pull` or `sync`, every planning worktree must be clean. One with uncommitted changes stops the whole run before any branch is touched, so drafts are never caught in a merge.

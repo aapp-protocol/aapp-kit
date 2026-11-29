@@ -18,7 +18,7 @@ The kit's settings are Git configuration keys under `aapp.*`, set per repository
 How commits record which agent wrote them. Background: [05. AI Attribution & Notes](05-ai-attribution-and-notes.md).
 
 ### `aapp.aiAttribution`
-Enum · default `none` · read by `aapp commit`, the `commit-msg` hook, `aapp ai` · set by `aapp ai <mode>` · allowed in system and user files
+Enum · default `none` (`DEFAULT_AI_ATTRIBUTION`, read through `AAPP::Attribution::mode_setting`) · read by `aapp commit`, the `commit-msg` hook, `aapp ai` · set by `aapp ai <mode>` · allowed in system and user files
 - `none`: human authoring only; AI trailers in a commit message are refused. Notes still work through `aapp note` and `note "<text>"`.
 - `lax`: AI trailers (`AI-Agent:`, `AI-Vendor:`, `AI-Model:`) are checked when present; commits without them pass.
 - `strict`: every commit must carry the three trailers.
@@ -240,7 +240,7 @@ Branch names, space-separated · default `develop dev development` · read by th
 - The development branch: the first name that exists, locally or on a remote, wins. Plans branch from it, fixes land on it, and branch protection steers commits to it. No match: the repository's default branch is used.
 
 ### `aapp.protectedBranches`
-Branch names, space-separated · default `main master production` · read by the `pre-commit` hook, `aapp release`
+Branch names, space-separated · default `main master production` (`DEFAULT_PROTECTED_BRANCHES`, read through `AAPP::Hooks::PreCommit::protected_branches`) · read by the `pre-commit` hook, `aapp release`
 - Branches where direct commits are refused while a development branch exists (`aapp.protectStable`), and the candidates for the release branch.
 
 ### `aapp.protectStable`
@@ -253,7 +253,7 @@ Remote name · default `origin` (set by `aapp init` to the remote it finds) · r
 - The remote the planning worktrees are pushed to and pulled from, and whose URL names the repository's local state folder.
 
 ### `aapp.syncWorktrees`
-Worktree names, space-separated · default `plans agents githooks` · read by `aapp push`, `aapp pull`, `aapp sync`
+Worktree names, space-separated · default `plans agents githooks` (`DEFAULT_SYNC_WORKTREES`, read through `AAPP::Sync::worktree_setting`) · read by `aapp push`, `aapp pull`, `aapp sync`
 - Which of the kit's worktrees travel. `offline` is refused: the `.offline` worktree never leaves the machine.
 
 ### `aapp.syncStrategy`

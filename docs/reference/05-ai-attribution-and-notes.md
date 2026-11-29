@@ -31,7 +31,7 @@ The `aapp ai` command family manages configuration and credits without manual co
 - **`aapp ai status`**: Displays active attribution mode, `aapp.aiNotes` policy, `aapp.subjectMaxLen`, `aapp.aiCredits` toggle status, and scans for pending note buffers reporting count, message hash, and age.
 - **`aapp ai lax`**: Enables lax attribution (validates trailers if present; human commits pass freely; parallel notes attach when provided).
 - **`aapp ai strict`**: Enables strict attribution (requires valid trailers on every commit; parallel notes attach when provided).
-- **`aapp ai notes [on|off]`**: Switches to private git notes mode, or toggles parallel AI Git Notes (`aapp.aiNotes = true|false`) so AI commits automatically record traces in `refs/notes/ai`.
+- **`aapp ai notes [ on | off ]`**: Switches to private git notes mode, or toggles parallel AI Git Notes (`aapp.aiNotes = true|false`) so AI commits automatically record traces in `refs/notes/ai`.
 - **`aapp ai none`**: Disables AI attribution (pure human authoring; does not erase existing `README.md` blocks).
 - **`aapp ai credits`**: Generates or updates the `AI Contributors` block in `README.md`.
 
@@ -83,9 +83,10 @@ AAPP provides a general-purpose Git Notes infrastructure decoupled from AI attri
 
 ### Note CLI Commands (`aapp note`)
 - **`aapp note status`**: Inspects configured notes remote, active merge strategies, rewrite settings, audit guard status, and pending note buffers.
-- **`aapp note stage "<text>" [msg "<commit-msg>"] [agent <A> vendor <V> model <M>]`**: Pre-stages a hash-keyed note buffer. Identity tokens route the note to `refs/notes/ai`; omitting identity routes to `refs/notes/commits`.
-- **`aapp note push [remote]`**: Pushes local notes refs (`refs/notes/commits`, `refs/notes/ai`) to target remote without force.
-- **`aapp note pull [remote]`**: Fetches remote notes into tracking namespace and merges into local refs (defaulting to `union` merge).
+- **`aapp note stage ( msg "<msg>" | msg-file <path> ) [ text "<text>" ] [ agent <A> vendor <V> model <M> ]`**: Pre-stages a hash-keyed note buffer for the planned commit message. `text` is the note's text; without it the note is the identity alone, or the text piped on standard input. The identity (all three keywords) routes the note to `refs/notes/ai`; omitting it routes to `refs/notes/commits`.
+- **`aapp note push [ <remote> ]`**: Pushes local notes refs (`refs/notes/commits`, `refs/notes/ai`) to the remote, or `aapp.notesRemote`, without force.
+- **`aapp note pull [ <remote> ]`**: Fetches remote notes into tracking namespace and merges into local refs (defaulting to `union` merge).
+- Each notes ref joins `notes.rewriteRef` once it exists, from its first note on, so notes follow amends and rebases and git never warns about a ref that is not there yet.
 
 ---
 

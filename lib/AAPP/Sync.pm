@@ -15,7 +15,9 @@ use AAPP::Paths          ();
 use AAPP::Git::Refs      ();
 use AAPP::Git::Index     ();
 use AAPP::Git::Remote    ();
+use AAPP::Runner         ();
 use AAPP::Runner::Note   ();
+use AAPP::Util           ();
 
 # The sync strategies: core git, or a registered on-sync handler.
 our @STRATEGIES = qw(builtin hook);
@@ -26,111 +28,128 @@ our @NEVER_SYNCED = qw(offline .offline);
 # The telemetry action of each verb.
 our %EVENT_ACTION = ( push => 'push', pull => 'pull', sync => 'pull_push' );
 
-# Usage     : my $code = AAPP::Sync::run($action, @args)
-# Purpose   : 'aapp push|pull|sync [remote] [strategy]': moves the kit worktrees named by
-#             aapp.syncWorktrees to or from the remote, with core git or through the on-sync handler;
-#             a pre-sync handler may refuse; pull and sync refuse a dirty worktree. Logs the sync
-#             event with its outcome and, after success, dispatches post-sync.
-# Returns   : RETURN_OK; RETURN_FAIL when refused or a transfer fails.
-sub run
+# Usage     : my $spec = spec('push')
+# Purpose   : The spec of 'push | pull | sync [ <remote> ] [ builtin | hook ]': one optional remote, a
+#             known one, and the strategy tokens, which win over a remote of the same name.
+# Returns   : The spec.
+sub spec
+{
+    my ($action) = @_;
+    return { verb => $action, targets => [ { name => 'remote', count => 'optional', check => \&remote_known } ], tokens => [@STRATEGIES], texts => 0 };
+}
+
+# Usage     : if ( remote_known($name) ) { ... }
+# Purpose   : The check of a <remote>: one of the repository's remotes.
+# Returns   : 1 or 0.
+sub remote_known
+{
+    my ($given) = @_;
+    return ( grep { $_ eq $given } AAPP::Config::remotes() ) ? 1 : 0;
+}
+
+# Usage     : my $answer = AAPP::Sync::command('push', @args)
+# Purpose   : 'aapp push | pull | sync': reads the arguments by spec(), then run().
+# Returns   : The result: action, remote, strategy, worktrees (each name and outcome); a refusal.
+sub command
 {
     my ( $action, @args ) = @_;
-    if ( grep { $_ eq '-h' || $_ eq '--help' } @args ) {
-        help($action);
-        return RETURN_OK;
+    my ( $rc, $parsed ) = AAPP::Util::args_read( spec($action), @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
     }
+    my @strategy = grep { $parsed->{tokens}{$_} } @STRATEGIES;
+    if ( @strategy > 1 ) {
+        return AAPP::Runner::refusal("'builtin' and 'hook' are one choice: give one; see 'aapp help $action'");
+    }
+    my ( $code, $message, $data ) = run( $action, $parsed->{targets}[0] // '', $strategy[0] // '' );
+    return { rc => $code, message => $message, data => $data, notices => [] };
+}
+
+# Usage     : my ($code, $message, $data) = AAPP::Sync::run($action, $remote, $strategy)
+# Purpose   : Moves the kit worktrees named by aapp.syncWorktrees to or from the remote ('' for the
+#             default one), with core git or through the on-sync handler ('' for the configured
+#             strategy); a pre-sync handler may refuse; pull and sync refuse a dirty worktree. Prints its
+#             progress. Logs the sync event with its outcome and, after success, dispatches post-sync.
+# Returns   : RETURN_OK or RETURN_FAIL, the refusal ('' on success), and the data: action, remote,
+#             strategy, worktrees (each name and outcome).
+sub run
+{
+    my ( $action, $remote, $strategy ) = @_;
     my $root = AAPP::Paths::resolve()->{root};
-    my $s    = { action => $action, root => $root, remote => '', worktrees => [] };
-    my $code = _run($s, @args);
+    my $s    = { action => $action, root => $root, remote => $remote, strategy => $strategy, worktrees => [], outcomes => {} };
+    my ( $code, $message ) = _run($s);
     AAPP::Logger::log_event( 'sync', 'sync', {
         action    => $EVENT_ACTION{$action},
         remote    => $s->{remote},
         worktrees => [ map { _bare($_) } @{ $s->{worktrees} } ],
         status    => $code == RETURN_OK ? 'ok' : 'failed',
     } );
-    return $code;
+    my $data = {
+        action    => $action,
+        remote    => $s->{remote},
+        strategy  => $s->{strategy},
+        worktrees => [ map { { name => _bare($_), outcome => $s->{outcomes}{$_} // 'not reached' } } @{ $s->{worktrees} } ],
+    };
+    return ( $code, $message, $data );
 }
 
-# Usage     : my $code = _run($s, @args)
-# Purpose   : The steps of run: arguments, remote, worktrees, strategy, pre-flight, transfer.
-# Returns   : RETURN_OK or RETURN_FAIL.
+# Usage     : my ($code, $message) = _run($s)
+# Purpose   : The steps of run: remote, worktrees, strategy, pre-flight, transfer.
+# Returns   : RETURN_OK and '', or RETURN_FAIL and the refusal.
 sub _run
 {
-    my ( $s, @args ) = @_;
-    my ( $remote, $strategy ) = parse_args( $s, @args );
-    return RETURN_FAIL if !defined $remote;
-    $s->{remote} = $remote eq '' ? default_remote() : $remote;
-    if ( !grep { $_ eq $s->{remote} } AAPP::Config::remotes() ) {
-        print STDERR "❌ Error: Git remote '$s->{remote}' does not exist.\n   Configure a remote using 'git remote add $s->{remote} <url>'.\n";
-        return RETURN_FAIL;
+    my ($s) = @_;
+    $s->{remote} = default_remote() if $s->{remote} eq '';
+    if ( !remote_known( $s->{remote} ) ) {
+        return ( RETURN_FAIL, "Git remote '$s->{remote}' does not exist. Configure a remote using 'git remote add $s->{remote} <url>'." );
     }
-    my $wanted = AAPP::Config::get('aapp.syncWorktrees') // DEFAULT_SYNC_WORKTREES;
+    my $wanted = worktree_setting();
     my @tokens = split( ' ', $wanted );
     if ( grep { my $t = $_; grep { $_ eq $t } @NEVER_SYNCED } @tokens ) {
-        print STDERR "❌ Error: aapp.syncWorktrees names 'offline'. The .offline worktree is never pushed or pulled:\n",
-            "   it holds what was staged while a provider was unreachable. Publish it with 'aapp offline sync',\n",
-            "   and remove 'offline' from the list: git config aapp.syncWorktrees \"" . DEFAULT_SYNC_WORKTREES . "\"\n";
-        return RETURN_FAIL;
+        return ( RETURN_FAIL,
+            "aapp.syncWorktrees names 'offline'. The .offline worktree is never pushed or pulled: it holds what was staged while a provider "
+                . "was unreachable. Publish it with 'aapp offline sync', and remove 'offline' from the list: git config aapp.syncWorktrees \""
+                . DEFAULT_SYNC_WORKTREES
+                . '"' );
     }
     $s->{worktrees} = [ grep {defined} map { -d "$s->{root}/.$_" ? ".$_" : -d "$s->{root}/$_" ? $_ : undef } @tokens ];
     if ( !@{ $s->{worktrees} } ) {
         print "⚠️  No active AAPP worktrees found on disk from '$wanted'.\n";
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
-    $strategy = resolve_strategy( $s->{root}, $strategy );
-    if ( !grep { $_ eq $strategy } @STRATEGIES ) {
-        print STDERR "❌ Error: Invalid sync strategy '$strategy'. Supported: 'builtin', 'hook'.\n";
-        return RETURN_FAIL;
+    $s->{strategy} = resolve_strategy( $s->{root}, $s->{strategy} );
+    if ( !grep { $_ eq $s->{strategy} } @STRATEGIES ) {
+        return ( RETURN_FAIL, "Invalid sync strategy '$s->{strategy}'. Supported: 'builtin', 'hook'." );
     }
-    my $handler = $strategy eq 'hook' ? on_sync_handler( $s->{root} ) : undef;
-    if ( $strategy eq 'hook' && !defined $handler ) {
-        print STDERR "❌ aapp.syncStrategy=hook but no executable handler is registered for on-sync in .agents/skills/aapp-hooks/registry.tsv or git config.\n";
-        return RETURN_FAIL;
+    my $handler = $s->{strategy} eq 'hook' ? on_sync_handler( $s->{root} ) : undef;
+    if ( $s->{strategy} eq 'hook' && !defined $handler ) {
+        return ( RETURN_FAIL, '❌ aapp.syncStrategy=hook but no executable handler is registered for on-sync in .agents/skills/aapp-hooks/registry.tsv or git config.' );
     }
     if ( $s->{action} ne 'push' ) {
         foreach my $wt ( @{ $s->{worktrees} } ) {
             my ( undef, $dirty ) = AAPP::Git::Index::has_changes( { dir => "$s->{root}/$wt" } );
             next if !$dirty;
-            print STDERR "❌ Pre-flight check failed: uncommitted changes detected in $wt ($s->{root}/$wt).\n",
-                "   Aborting $s->{action} to preserve uncommitted work and prevent merge conflicts.\n";
-            return RETURN_FAIL;
+            return ( RETURN_FAIL,
+                "Pre-flight check failed: uncommitted changes detected in $wt ($s->{root}/$wt). Aborting $s->{action} to preserve uncommitted work and prevent merge conflicts." );
         }
     }
     if ( AAPP::HookDispatcher::dispatch_hook( 'pre-sync', _data($s), $s->{root} ) != 0 ) {
-        print STDERR "❌ [pre-sync Refusal] Hook 'pre-sync' vetoed '$s->{action}'.\n";
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[pre-sync Refusal] Hook 'pre-sync' vetoed '$s->{action}'." );
     }
-    my $code = $strategy eq 'hook' ? _through_hook( $s, $handler ) : _builtin($s);
-    return $code if $code != RETURN_OK;
+    my ( $code, $message ) = $s->{strategy} eq 'hook' ? _through_hook( $s, $handler ) : _builtin($s);
+    return ( $code, $message ) if $code != RETURN_OK;
     AAPP::HookDispatcher::dispatch_hook( 'post-sync', _data( $s, command => 'sync', event => 'sync' ), $s->{root} );
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
-# Usage     : my ($remote, $strategy) = parse_args($s, @args)
-# Purpose   : Reads [remote] [strategy]: a strategy word is the strategy unless a remote of that name
-#             exists and no remote was given yet.
-# Returns   : The remote ('' when none) and the strategy ('' when none); undef after an error line.
-sub parse_args
+# Usage     : my $names = AAPP::Sync::worktree_setting()
+# Purpose   : The kit worktrees push, pull and sync move (aapp.syncWorktrees), DEFAULT_SYNC_WORKTREES when
+#             unset or empty.
+# Returns   : The space-separated names.
+sub worktree_setting
 {
-    my ( $s, @args ) = @_;
-    my ( $remote, $strategy ) = ( '', '' );
-    foreach my $arg (@args) {
-        if ( grep { $_ eq $arg } @STRATEGIES ) {
-            if ( $remote eq '' && grep { $_ eq $arg } AAPP::Config::remotes() ) {
-                $remote = $arg;
-            } else {
-                $strategy = $arg;
-            }
-        } elsif ( $remote eq '' ) {
-            $remote = $arg;
-        } elsif ( $strategy eq '' ) {
-            $strategy = $arg;
-        } else {
-            print STDERR "❌ Error: Unexpected argument '$arg'.\nUsage: aapp $s->{action} [remote] [strategy]\n";
-            return;
-        }
-    }
-    return ( $remote, $strategy );
+    my $names = AAPP::Config::get('aapp.syncWorktrees') // '';
+    return $names ne '' ? $names : DEFAULT_SYNC_WORKTREES;
 }
 
 # Usage     : my $remote = default_remote()
@@ -180,10 +199,10 @@ sub on_sync_handler
     return;
 }
 
-# Usage     : my $code = _through_hook($s, $handler)
+# Usage     : my ($code, $message) = _through_hook($s, $handler)
 # Purpose   : Hands the transfer to the on-sync handler, its action, remote and worktrees in the
 #             environment and the envelope on its stdin.
-# Returns   : RETURN_OK, or RETURN_FAIL when the handler fails.
+# Returns   : RETURN_OK and '', or RETURN_FAIL and the refusal when the handler fails.
 sub _through_hook
 {
     my ( $s, $handler ) = @_;
@@ -194,16 +213,17 @@ sub _through_hook
     local $ENV{AAPP_WORKTREES} = join( ' ', @{ $s->{worktrees} } );
     local $ENV{AAPP_MODE}      = 'gate';
     if ( AAPP::HookDispatcher::dispatch_hook( 'on-sync', _data($s), $s->{root} ) != 0 ) {
-        print STDERR "❌ Hook transport failed during $s->{action}.\n";
-        return RETURN_FAIL;
+        $s->{outcomes}{$_} = 'failed' foreach @{ $s->{worktrees} };
+        return ( RETURN_FAIL, "Hook transport failed during $s->{action}." );
     }
+    $s->{outcomes}{$_} = 'through the hook' foreach @{ $s->{worktrees} };
     print "✨ All AAPP worktrees synchronized successfully via hook.\n";
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
-# Usage     : my $code = _builtin($s)
+# Usage     : my ($code, $message) = _builtin($s)
 # Purpose   : Pulls and/or pushes each worktree with core git, then the notes when aapp.notesRemote is set.
-# Returns   : RETURN_OK, or RETURN_FAIL when a worktree fails.
+# Returns   : RETURN_OK and '', or RETURN_FAIL and the refusal when a worktree fails.
 sub _builtin
 {
     my ($s)      = @_;
@@ -218,19 +238,19 @@ sub _builtin
     if ( $s->{action} ne 'push' ) {
         print "  📥 Pulling updates (--$strategy)...\n" if $s->{action} eq 'sync';
         foreach my $wt ( @{ $s->{worktrees} } ) {
-            pull_worktree( $s, $wt, $strategy ) or return RETURN_FAIL;
+            pull_worktree( $s, $wt, $strategy ) or return ( RETURN_FAIL, "Error pulling $wt from $s->{remote}. Fast-forward or network failure." );
         }
         _notes( 'pull', \&AAPP::Runner::Note::pull_notes );
     }
     if ( $s->{action} ne 'pull' ) {
         print "  📤 Pushing worktrees...\n" if $s->{action} eq 'sync';
         foreach my $wt ( @{ $s->{worktrees} } ) {
-            push_worktree( $s, $wt ) or return RETURN_FAIL;
+            push_worktree( $s, $wt ) or return ( RETURN_FAIL, "Error pushing $wt to $s->{remote}." );
         }
         _notes( 'push', \&AAPP::Runner::Note::push_notes );
     }
     print "✨ All AAPP worktrees $done{$s->{action}} successfully.\n";
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : my $ok = pull_worktree($s, $wt, $strategy)
@@ -244,10 +264,12 @@ sub pull_worktree
     my $before = _head($dir);
     # Quiet: git's own error lines reach stderr as they are.
     if ( ( AAPP::Git::Remote::pull( $s->{remote}, $branch, { mode => $strategy, dir => $dir, show => 1, quiet => 1 } ) )[0] != RETURN_OK ) {
-        print STDERR "    • $wt/    --> ❌ pull failed\n", "❌ Error pulling $wt from $s->{remote}/$branch. Fast-forward or network failure.\n";
+        print STDERR "    • $wt/    --> ❌ pull failed\n";
+        $s->{outcomes}{$wt} = 'failed';
         return 0;
     }
-    print( _head($dir) eq $before ? "    • $wt/    --> up to date\n" : "    • $wt/    --> updated from $s->{remote}/$branch\n" );
+    $s->{outcomes}{$wt} = _head($dir) eq $before ? 'up to date' : 'updated';
+    print( $s->{outcomes}{$wt} eq 'up to date' ? "    • $wt/    --> up to date\n" : "    • $wt/    --> updated from $s->{remote}/$branch\n" );
     return 1;
 }
 
@@ -261,9 +283,11 @@ sub push_worktree
     my $branch = _branch( $s, $wt ) // return 1;
     my ( undef, $tracked ) = AAPP::Git::Refs::upstream( { dir => $dir } );
     if ( ( AAPP::Git::Remote::push_refs( $s->{remote}, [$branch], { upstream => $tracked eq '' ? 1 : 0, dir => $dir, show => 1, quiet => 1 } ) )[0] != RETURN_OK ) {
-        print STDERR "    • $wt/    --> ❌ push failed\n", "❌ Error pushing $wt to $s->{remote}/$branch.\n";
+        print STDERR "    • $wt/    --> ❌ push failed\n";
+        $s->{outcomes}{$wt} = 'failed';
         return 0;
     }
+    $s->{outcomes}{$wt} = $s->{action} eq 'sync' ? 'synced' : 'pushed';
     print "    • $wt/    --> $s->{remote}/$branch (synced)\n";
     return 1;
 }
@@ -286,6 +310,7 @@ sub _branch
     my ( $s, $wt ) = @_;
     my $branch = AAPP::Paths::branch_of("$s->{root}/$wt") // '';
     return $branch if $branch ne '';
+    $s->{outcomes}{$wt} = 'skipped: no active branch';
     print "    • $wt/    --> (skip: no active branch)\n";
     return;
 }
@@ -298,7 +323,7 @@ sub _notes
     my ( $verb, $code ) = @_;
     my $remote = AAPP::Config::get('aapp.notesRemote') // '';
     return 1 if $remote eq '';
-    print STDERR "⚠️  [Warning] Failed to $verb notes with '$remote'.\n" if $code->($remote) != RETURN_OK;
+    print STDERR "⚠️  [Warning] Failed to $verb notes with '$remote'.\n" if ( $code->($remote) )[0] != RETURN_OK;
     return 1;
 }
 
@@ -315,20 +340,5 @@ sub _data
 # Purpose   : A worktree's name without its folder and leading dot.
 # Returns   : The name.
 sub _bare { return File::Basename::basename( $_[0] ) =~ s/^\.//r; }
-
-# Usage     : help($action)
-# Purpose   : Prints the usage of push, pull or sync.
-# Returns   : 1
-sub help
-{
-    my ($action) = @_;
-    print "Usage: aapp $action [remote] [strategy]\n\n",
-        "Synchronize active AAPP worktrees (.plans, .agents, .githooks) with remote.\n\n",
-        "Arguments:\n",
-        "  [remote]    Target git remote (default: git config aapp.remote or '" . DEFAULT_REMOTE . "')\n",
-        "  [strategy]  Sync transport strategy: 'builtin' (core git) or 'hook' (delegated)\n\n",
-        "Examples:\n", map {"  aapp $action$_\n"} ( '', ' origin', ' origin builtin', ' hook' );
-    return 1;
-}
 
 1;

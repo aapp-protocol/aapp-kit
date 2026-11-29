@@ -7,13 +7,18 @@ use 5.026;
 
 use AAPP::Sync ();
 
-# Usage     : AAPP::Runner::Push->run([remote] [strategy])
-# Purpose   : 'aapp push': AAPP::Sync::run with the push action.
-# Returns   : RETURN_OK; RETURN_FAIL when refused or a transfer fails.
+# Usage     : if ( AAPP::Runner::Push->stream() ) { ... }
+# Purpose   : Declares the run a stream: the progress and git's own lines, to stderr under json.
+# Returns   : 1
+sub stream { return 1; }
+
+# Usage     : AAPP::Runner::Push->run( [ <remote> ], [ builtin | hook ] )
+# Purpose   : 'aapp push': the kit worktrees to the remote, through AAPP::Sync::command.
+# Returns   : The result: action, remote, strategy, worktrees; a refusal.
 sub run
 {
     my ( $class, @args ) = @_;
-    return AAPP::Sync::run( 'push', @args );
+    return AAPP::Sync::command( 'push', @args );
 }
 
 1;

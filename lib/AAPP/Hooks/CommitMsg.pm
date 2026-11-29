@@ -143,7 +143,7 @@ sub run
     }
 
     # Check 2: Attribution Policy
-    my $attr_mode = AAPP::Config::get('aapp.aiAttribution') // 'none';
+    my $attr_mode = AAPP::Attribution::mode_setting();
     my $has_ai_trailer = 0;
     if ( $raw_content =~ /^\s*AI-(?:Agent|Vendor|Model):/m ) {
         $has_ai_trailer = 1;
@@ -229,7 +229,7 @@ sub run
             print STDERR "   Repository attribution mode is set to 'notes' (aapp.aiAttribution=notes).\n";
             print STDERR "   Commit messages in 'notes' mode must remain human-only.\n\n";
             print STDERR "   👉 Remove AI trailers from the commit message and stage notes via:\n";
-            print STDERR "      aapp note stage \"<content>\" msg \"<commit-msg>\"\n";
+            print STDERR "      aapp note stage …; see 'aapp help note'\n";
             print STDERR "   👉 To include public AI trailers alongside notes, switch mode:\n";
             print STDERR "      aapp ai lax     (optional trailers + notes)\n";
             print STDERR "      aapp ai strict  (mandatory trailers + notes)\n\n";

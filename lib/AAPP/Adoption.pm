@@ -13,7 +13,7 @@ use Cwd ();
 use File::Basename ();
 use File::Copy ();
 use File::Spec ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
+use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR DEFAULT_PROTECTED_BRANCHES DEFAULT_SYNC_WORKTREES);
 use AAPP::Logger ();
 use AAPP::Paths ();
 use AAPP::Config ();
@@ -121,7 +121,7 @@ sub _trig_stable_branch
             $sym = $curr eq 'HEAD' ? '' : $curr;
         }
         $sym = 'main' if !defined $sym || $sym eq '';
-        if ( $sym =~ /^(?:main|master|production)$/ ) {
+        if ( grep { $_ eq $sym } split( ' ', DEFAULT_PROTECTED_BRANCHES ) ) {
             return 0;
         }
         return 1;
@@ -171,7 +171,7 @@ sub _first_push_done
 {
     my ($root) = @_;
     my $rmt      = AAPP::Config::get('aapp.remote') || 'origin';
-    my $sync_wts = AAPP::Config::get('aapp.syncWorktrees') || 'plans agents githooks';
+    my $sync_wts = AAPP::Config::get('aapp.syncWorktrees') || DEFAULT_SYNC_WORKTREES;
     my @refs     = map {"refs/remotes/$rmt/$_"} grep { $_ ne '' } split( /\s+/, $sync_wts );
     require AAPP::Git::Refs;
     my ( undef, $found ) = AAPP::Git::Refs::refs_present( \@refs );

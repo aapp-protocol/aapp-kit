@@ -5,7 +5,7 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Constants qw(RETURN_OK RETURN_ERROR RETURN_FAIL);
+use AAPP::Constants qw(RETURN_OK RETURN_ERROR RETURN_FAIL DEFAULT_AI_ATTRIBUTION);
 use AAPP::Paths ();
 use AAPP::Config ();
 use AAPP::Logger ();
@@ -184,15 +184,22 @@ sub format_identity_lines
     }
 }
 
+# Usage     : my $mode = AAPP::Attribution::mode_setting()
+# Purpose   : The attribution mode (aapp.aiAttribution), DEFAULT_AI_ATTRIBUTION when unset or empty.
+# Returns   : The mode.
+sub mode_setting
+{
+    my $mode = AAPP::Config::get('aapp.aiAttribution') // '';
+    return $mode ne '' ? $mode : DEFAULT_AI_ATTRIBUTION;
+}
+
 # Usage     : my $rc = attribution_decorate($msg_file, $identity)
 # Purpose   : Decorates a commit message file with trailers according to configured attribution mode.
 # Returns   : 0 on success, 1 on strict attribution violation or failure.
 sub attribution_decorate
 {
     my ( $msg_file, $identity ) = @_;
-    # Read configured attribution mode in-process via AAPP::Config
-    my $mode = AAPP::Config::get('aapp.aiAttribution') // 'none';
-    $mode = 'none' if $mode eq '';
+    my $mode = mode_setting();
 
     my ( $agent, $vendor, $model ) = ( '', '', '' );
     if ( defined $identity && $identity ne '' ) {
@@ -286,9 +293,7 @@ sub attribution_decorate
 sub attribution_note
 {
     my ( $sha, $identity, $text ) = @_;
-    # Read configured attribution mode in-process via AAPP::Config
-    my $mode = AAPP::Config::get('aapp.aiAttribution') // 'none';
-    $mode = 'none' if $mode eq '';
+    my $mode = mode_setting();
 
     if ( $mode eq 'notes' && ( !defined $identity || $identity eq '' ) && ( defined $text && $text ne '' ) ) {
         print STDERR "❌ [Error] Note text provided without a resolved AI identity in 'notes' mode.\n";
@@ -363,6 +368,9 @@ sub attribution_note
         }
     }
 
+    # A first note creates its ref: it joins notes.rewriteRef now, so an amend keeps it.
+    require AAPP::Runner::Note;
+    AAPP::Runner::Note::ensure_setup();
     return 0;
 }
 

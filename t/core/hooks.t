@@ -764,7 +764,7 @@ sub test_pre_hooks_abort_with_no_change
         sub {
             AAPP::Tests::write_text( $REGISTRY, rows( [ 'pre-sync', $veto, 10, 'gate' ] ) );
             agents_commit( $self, 'register pre-sync' );
-            both( $self->verb_call( 'sync', 'origin' ) );
+            both( $self->verb_call('sync') );
         },
         sub { AAPP::Tests::write_text( $REGISTRY, $kept ); agents_commit( $self, 'unregister pre-sync' ) }
     );

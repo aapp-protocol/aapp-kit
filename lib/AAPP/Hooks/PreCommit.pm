@@ -10,7 +10,7 @@ use File::Spec ();
 use File::Temp ();
 use Cwd ();
 
-use AAPP::Constants qw(RETURN_OK RETURN_ERROR RETURN_FAIL RETURN_NOT_FOUND DEFAULT_CHANGELOG_MAX_LEN);
+use AAPP::Constants qw(RETURN_OK RETURN_ERROR RETURN_FAIL RETURN_NOT_FOUND DEFAULT_CHANGELOG_MAX_LEN DEFAULT_PROTECTED_BRANCHES);
 use AAPP::Paths ();
 use AAPP::Config ();
 use AAPP::Doc::Plan ();
@@ -30,6 +30,16 @@ our $ALWAYS_ALLOWED_REGEX = qr{^(?:README\.md|MANUAL\.md|CHEATSHEET\.md|COOKBOOK
 our $CORE_CODE_REGEX     = qr{\.(?:pm|pl|t|php|js|jsx|ts|tsx|py|go|rs|c|cpp|h|hpp|java|rb|css|scss|sql|html|sh|bash|zsh)$|^schema/.*\.json$|^aapp$};
 my $_f_uri = "file:" . "///";
 our $PORTABILITY_PATTERN  = qr{(\]\($_f_uri|<$_f_uri|$_f_uri(?:home|Users|root|tmp|var|etc|opt|usr|srv|[a-zA-Z]:)|\]\((?:/home/|/Users/|/root/|[a-zA-Z]:[/\\\\]))};
+
+# Usage     : my @names = AAPP::Hooks::PreCommit::protected_branches()
+# Purpose   : The branches a direct commit is refused on (aapp.protectedBranches), DEFAULT_PROTECTED_BRANCHES
+#             when unset or empty.
+# Returns   : The branch names.
+sub protected_branches
+{
+    my $names = AAPP::Config::get('aapp.protectedBranches') // '';
+    return split( ' ', $names ne '' ? $names : DEFAULT_PROTECTED_BRANCHES );
+}
 
 # Usage     : my $text = _read_text($filepath)
 # Purpose   : Reads an entire file as UTF-8 encoded text.
@@ -324,7 +334,7 @@ sub run
     if ( ( $ENV{ALLOW_MAIN_COMMIT} // '0' ) ne '1' ) {
         my $protect_stable = AAPP::Config::get('aapp.protectStable') // 'true';
         if ( $protect_stable ne 'false' && $cur_branch ne '' ) {
-            my %protected = map { $_ => 1 } split( /\s+/, AAPP::Config::get('aapp.protectedBranches') // 'main master production' );
+            my %protected = map { $_ => 1 } protected_branches();
             if ( $protected{$cur_branch} ) {
                 my @dev_candidates = grep { $_ ne '' } split( /\s+/, AAPP::Config::get('aapp.devBranch') // 'develop dev development' );
                 my ( undef, $found ) = AAPP::Git::Refs::refs_present( [ map { ( "refs/heads/$_", "refs/remotes/*/$_" ) } @dev_candidates ] );

@@ -241,13 +241,14 @@ aapp active [ <id> | swap | clear ]
 
 ### `aapp note`
 ```text
-aapp note [status]
-aapp note stage "<text>" msg "<commit-msg>" | msg-file <path> [agent <A> vendor <V> model <M>]
-aapp note push [remote] | pull [remote]
+aapp note status
+aapp note stage ( msg "<msg>" | msg-file <path> ) [ text "<text>" ] [ agent <A> vendor <V> model <M> ]
+aapp note push [ <remote> ]
+aapp note pull [ <remote> ]
 ```
-- `status` (default): the notes remote, merge and rewrite settings, guard level and pending note buffers.
-- `stage`: prepares a note for a commit you are about to make, keyed by its message; the `post-commit` hook attaches it. With `agent`, the note goes to `refs/notes/ai`, else `refs/notes/commits`.
-- `push` / `pull`: notes to and from a remote (`aapp.notesRemote` by default); pulls merge as a union.
+- `status`: the notes remote, merge and rewrite settings, guard level and pending note buffers. A bare `aapp note` prints this help.
+- `stage`: prepares a note for a commit you are about to make, keyed by its message; the `post-commit` hook attaches it. `text` is the note's text (without it, the identity alone, or the text piped on standard input). With `agent`, `vendor` and `model` (all three), the note goes to `refs/notes/ai`, else `refs/notes/commits`.
+- `push` / `pull`: notes to and from a remote (`aapp.notesRemote` by default; a remote named must exist); pulls merge as a union.
 
 Settings: [Attribution & Notes](03-configuration-matrix.md#attribution--notes). Background: [05. AI Attribution](05-ai-attribution-and-notes.md).
 
@@ -309,10 +310,13 @@ Settings: [Offline](03-configuration-matrix.md#offline).
 
 ### `aapp companion`
 ```text
-aapp companion add <name> <path> [worktree] | add <name> <url>
-aapp companion list | status [name] | push <name> | remove <name> [force]
+aapp companion add <name> ( <path> [ worktree ] | <url> )
+aapp companion list
+aapp companion status [ <name> ]
+aapp companion push <name>
+aapp companion remove <name> [ force ]
 ```
-Registers other repositories worked on together with this one: [17. Companion Development](17-companion-development.md).
+Registers other repositories worked on together with this one: [17. Companion Development](17-companion-development.md). A bare `aapp companion` prints this help.
 
 ### `aapp test`
 ```text
@@ -331,9 +335,10 @@ aapp help [ <verb> [ full ] ]
 
 ### `aapp ai`
 ```text
-aapp ai [status | none | lax | strict | notes [on | off] | credits]
+aapp ai ( status | none | lax | strict | credits )
+aapp ai notes [ on | off ]
 ```
-- `status` (default): the attribution mode, notes and credits settings.
+- `status`: the attribution mode, notes and credits settings. A bare `aapp ai` prints this help.
 - `none` / `lax` / `strict` / `notes`: sets `aapp.aiAttribution`. `notes on|off`: turns parallel notes on or off (`aapp.aiNotes`) without changing the mode.
 - `credits`: writes the `AI Contributors` block into `README.md`.
 
@@ -378,10 +383,13 @@ Settings: [Release & Templates](03-configuration-matrix.md#release--templates). 
 
 ### `aapp push`, `aapp pull`, `aapp sync`
 ```text
-aapp push | pull | sync [remote] [builtin | hook]
+aapp push [ <remote> ] [ builtin | hook ]
+aapp pull [ <remote> ] [ builtin | hook ]
+aapp sync [ <remote> ] [ builtin | hook ]
 ```
 - `push`: the planning worktrees to the remote; `pull`: from it, fast-forward only; `sync`: pull, then push. Every worktree must be clean first.
-- `[remote]`: overrides `aapp.remote`; `builtin` / `hook`: overrides `aapp.syncStrategy` for this run.
+- `<remote>`: overrides `aapp.remote`; it must be one of the repository's remotes, else the command is refused before any fetch. `builtin` / `hook`: overrides `aapp.syncStrategy` for this run; they are words of the command, so a remote named `hook` is never meant.
+- The progress prints as the run goes (to standard error with `json`); the result names the remote, the strategy and each worktree's outcome ([08. JSON Output](08-output-json.md#a-commands-document)).
 
 Details: [12. Git Plumbing](12-git-plumbing.md#push-pull-and-sync). Settings: [Branches, Remote & Sync](03-configuration-matrix.md#branches-remote--sync).
 

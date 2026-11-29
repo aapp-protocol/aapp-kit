@@ -16,10 +16,12 @@ aapp companion add <name> <path>             # an existing checkout, where it is
 aapp companion add <name> <path> worktree    # a worktree of a non-AAPP repository
 aapp companion add <name> <url>              # a clone of a remote repository
 aapp companion list                          # every companion, its topology and branch
-aapp companion status [name]                 # branch, uncommitted files, ahead/behind, last fetch
+aapp companion status [ <name> ]             # branch, uncommitted files, ahead/behind, last fetch
 aapp companion push <name>                   # push the companion to its upstream
-aapp companion remove <name> [force]         # unregister it
+aapp companion remove <name> [ force ]       # unregister it
 ```
+
+A bare `aapp companion` prints its help.
 
 `<name>` is lowercase letters, digits, `-` and `_`, and unique. Each companion is recorded in `.git/config` (`aapp.companion.<name>.path` and `.mode`, [settings](03-configuration-matrix.md#companion)) and its path is added to `aapp.allowPath`.
 
