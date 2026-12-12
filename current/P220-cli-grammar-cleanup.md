@@ -308,6 +308,7 @@ Task 4.6, the bare noun:
 - R31 2026-11-27 · `lib/docs/core/runner.md` · P-217 a failed result with fields: the error document adds them after error (aapp test json keeps its counts and failed tests) (by P-217, landed `22596726`)
 - R32 2026-11-27 · `lib/AAPP/Runner.pm` · P-217 a failed result with fields: render passes the result's data to the error document (R30) (by P-217, landed `22596726`)
 - R33 2026-11-27 · `t/core/runner.t` · P-217 a failed result with fields: test_render_failure_error_document checks the fields after error (by P-217, landed `22596726`)
+- **DEV-1** 2026-12-12 · `lib/docs/verbs/plan.md` · §2.3's form ends in a bare '...', against the notation rule; the words are followed by '[ <argument> ]...' instead (the user's choice)
 
 ---
 
