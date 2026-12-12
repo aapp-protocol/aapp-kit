@@ -207,6 +207,18 @@ A group plan (`# 🧩 Group Plan P-<n>:`, the one marker verbs read) is a planni
 An issue fix is small by measure, held to a bounded scope checked mechanically at `aapp issue close`: at most 3 changed files (`aapp.fixMaxFiles`, default 3) and 25 changed lines (`aapp.fixMaxLines`, default 25), with `0` disabling either limit. A fix exceeding limits cannot land: `close` prints the numbers and directs the developer to `aapp issue abort <n>` followed by `aapp draft <slug> issue <n>` to promote the fix to a blueprint. Every changed file must be declared before it is touched: files outside the issue row's `Location` require an explicit reason, one for the files declared (`aapp issue fix <n> file <path> reason "<text>"`), committed to the mini plan beside each file (`- [ ] `<path>` -> <reason>`) and mirrored to the issue's out-of-band notes as one note (`file <path>: <reason>`); undeclared changed files are refused at `close`. Guard Section 2 protected files (`.githooks/*`, skills, IDE rules) are barred from mini plans entirely. Finally, opening a fix or adding a file warns if an active plan in `⚡ In Development` already targets that file (`aapp.fixCollision refuse` turns this into a refusal overridden only by `force`), protecting concurrent plans from silent rebase collisions while ignoring blocked plans.
 ````
 
+<!-- aapp-base: 93f4ddb04666eea278cccc9aeac674f7a9ebfdb8299e97053faf0823abb09b3a -->
+````markdown
+## Output: Records, Terminal, JSON (P-91)
+
+`aapp status` and `aapp issue list` collect what they show into records first: structured records holding raw values (slugs, ids, dates, full text). Two renderers in `AAPP::Output` and `AAPP::JSON` print the records and compute nothing, so the outputs cannot disagree.
+
+* **Terminal.** Every line within `aapp.statusOutputWidth` characters (default 85). An item's long text wraps with a hanging indent (`AAPP::Text::out_wrap`); an issue's facts stand on a line of their own, the symptom below it. The briefing cuts long text (`aapp.statusTextMax`, `AAPP::Text::out_cut`) and caps long lists (`aapp.statusItemsMax`); `issue list` never cuts. The full text stays in its file.
+* **JSON.** A bare `json` token prints one JSON object on stdout and nothing else: the document, or, when the run fails, an error document (`error.code`, `message`, `aapp_config`, P-100), the exit code saying which. A JSON run never waits for input; the lines its steps print on the way, warnings among them, go to stderr. Its `state` (`notice`, `warning` or `error`, from the final return code) says how it ended: a run that warned still exits 0, so a reader checks `state` every time. Its fields are a contract, versioned and documented in `docs/reference/08-output-json.md`; adding a field keeps the version, renaming or removing one raises it. Text is verbatim (inline Markdown as written), absent values are `null`, enums are lowercase slugs.
+
+`AAPP::JSON` is the kit's single JSON builder, 2-space pretty-printer, and reader (taking ordered `@_` key-value pairs so keys always appear in the order documented in `08-output-json.md`, without `JSON::PP` or `python3`).
+````
+
 ### .agents/CODEMAP.md
 <!-- aapp-base: 10f3d13a5d7f2232c94dcb1676d473c91b5fd937ada1c5a791fbb1abc461d899 -->
 ````markdown
@@ -343,7 +355,7 @@ An issue fix is small by measure, held to a bounded scope checked mechanically a
 - **R51** 2026-12-12 · P-220 · § 🎯 Plan Lifecycle & Integration Engine (`lib/AAPP/Plan.pm`, `lib/AAPP/Runner/Plan.pm`, `lib/AAPP/Runner/Plan/*.pm`) · The Amend verb line: 'amend archived' and its C actions take an archived plan's own file as their ledger (AAPP::Plan::archived_file, P-208); ledger_file is unchanged — applied
 - **R52** 2026-12-12 · P-220 · § 📊 Read-Only, Review, Pickup, Commit, Note, AI, Setup & Release Modules (`lib/AAPP/Runner/*.pm`) · A bare noun answers the advisory (three lines); 'aapp pickup ( list | add | … )'; 'aapp status [ short | plans ]' — applied
 - **R53** 2026-12-12 · P-230 · § 🧱 Core State, Config, Paths, Text & JSON (`lib/AAPP/`) · The Logger.pm & Runner.pm line: print_msg($rc, $message, $level), the tag from the rc, the command named, aapp.verbosity, the log line; the result { rc, message, data, view } — applied
-- **R54** 2026-12-12 · P-230 · § Output: Records, Terminal, JSON (P-91) · Add the section: the JSON line names state in place of notices, and a run's step lines on stderr — approved (Lorand Veres)
+- **R54** 2026-12-12 · P-230 · § Output: Records, Terminal, JSON (P-91) · Add the section: the JSON line names state in place of notices, and a run's step lines on stderr — applied
 
 ### Decisions
 - **D1** 2026-11-25 · § 2. Shared Decisions · R5 · Word checks: allow_list for severity and type, the type in the list's own letters; both row-writing commands check the lists
@@ -358,6 +370,7 @@ An issue fix is small by measure, held to a bounded scope checked mechanically a
 - **D10** 2026-12-12 · § 🎯 Plan Lifecycle & Integration Engine (`lib/AAPP/Plan.pm`, `lib/AAPP/Runner/Plan.pm`, `lib/AAPP/Runner/Plan/*.pm`) · R51 · The Amend verb line names amend archived and its C actions with the archived plan's own file as ledger; ledger_file unchanged (P-208)
 - **D11** 2026-12-12 · § 📊 Read-Only, Review, Pickup, Commit, Note, AI, Setup & Release Modules (`lib/AAPP/Runner/*.pm`) · R52 · A bare noun answers the advisory (P-214); aapp pickup ( list | add | … ) and aapp status [ short | plans ] in the help notation
 - **D12** 2026-12-12 · § 🧱 Core State, Config, Paths, Text & JSON (`lib/AAPP/`) · R53 · The Logger.pm & Runner.pm line: print_msg($rc, $message, $level), the tag from the rc, the command named, aapp.verbosity, the log line; the result { rc, message, data, view }
+- **D13** 2026-12-12 · § Output: Records, Terminal, JSON (P-91) · R54 · Output: Records, Terminal, JSON (P-91) added: the JSON line names state in place of notices, and a run's step lines on stderr
 
 ---
 
