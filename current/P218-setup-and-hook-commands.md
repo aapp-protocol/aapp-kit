@@ -5,7 +5,7 @@
 * **Changelog:** Changed: the setup commands read the grammar and answer through the result renderer; hooks and plugins are nouns (hooks list, events, test, hash; plugins list); hooks test sets dry_run and AAPP_DRY_RUN; aliases come from one table
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Also Closes:** #275
 * **Base:** none
 * **Group:** P-204
@@ -266,6 +266,7 @@ Task 4.1, the aliases:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-12:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-12-12:** Verb contracts for `hooks` and `plugins`, their tests in `t/verb/`; the missing `hooks hash` callers, `scripts/kit-on-release.sh`, `lib/plugins.tsv` and the review recipe join the Target Files; no test names the old words; `hooks hash` checks `timeout` and `mode`, one default-mode function; a plugin step reads `hooks list`, `events`, `hash` and `plugins list` only; `init` commits only the paths it wrote or removed; the group's two architecture headings requested at start.
 * **2026-11-25:** Test inventory: new and altered tests in §3 Required Tests by task, the tests kept green named per task; existing `install.t` tests cover `version` and the install refusal; `test_hooks_events_catalog` moves to `t/core/hooks.t`, beside the command it tests; `test_event_logger_sample` checks the dry run and moves its destination checks to a real event; `t/verb/commit.t` and `t/verb/issue.t` join the Target Files; the test files in §4.
 * **2026-11-24:** Drafted for group P-204: the setup commands one task each; `hooks` (`list`, `events`, `test`, `hash`) and `plugins` (`list`) as nouns, the duplicate names leave; `hooks test` sets `dry_run` and `AAPP_DRY_RUN`, documented, the samples honour it; the conventional aliases move into `lib/aliases.tsv`; #275.
