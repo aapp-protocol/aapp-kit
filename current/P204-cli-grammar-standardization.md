@@ -332,7 +332,7 @@ An issue fix is small by measure, held to a bounded scope checked mechanically a
 - **R42** 2026-11-28 · P-219 · `lib/AAPP/Hooks/PostCommit.pm` · P-219 #266: the staged note's first attach creates its notes ref; post-commit then lists it in notes.rewriteRef (AAPP::Runner::Note::ensure_setup), so an amend keeps it — closed · landed `5bbf8e8a`
 - **R43** 2026-12-12 · P-211 · § Group Lifecycle: Ownership, Amendments, Done (P-103) · P-211: the request commit is aapp commit request <n> "<msg>" — approved (Lorand Veres)
 - **R44** 2026-12-12 · P-211 · § 📊 Read-Only, Review, Pickup, Commit, Note, AI, Setup & Release Modules (`lib/AAPP/Runner/*.pm`) · P-211: the Commit line names its word modules (Commit::Request, Amend, Adopt, Record) and its forms, as R41 — approved (Lorand Veres)
-- **R45** 2026-12-12 · P-211 · `t/verb/help.t` · test_help_json_document reads commit's contract as one form; commit now has five forms, so its expected forms follow the split — pending
+- **R45** 2026-12-12 · P-211 · `t/verb/help.t` · test_help_json_document reads commit's contract as one form; commit now has five forms, so its expected forms follow the split — approved (Lorand Veres)
 
 ### Decisions
 - **D1** 2026-11-25 · § 2. Shared Decisions · R5 · Word checks: allow_list for severity and type, the type in the list's own letters; both row-writing commands check the lists
