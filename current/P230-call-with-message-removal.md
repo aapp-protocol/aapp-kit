@@ -5,7 +5,7 @@
 * **Changelog:** Changed: every function returns its message to its caller; one `print_msg` prints and logs it, its tag from the return code and the command named, by `aapp.verbosity`
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Group:** P-204
 * **Commits:** none
@@ -297,6 +297,7 @@ None open.
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-12:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-12-12:** Drafted as a P-204 member: `call_with_message` (P-220's Task 4.1) and `outcome` (P-220's Task 4.7) moved here from P-220; `AAPP::Runner::Issue::outcome` added.
 * **2026-12-12:** Refined for freeze: one message path (every function returns its message; one `print_msg` derives the tag from the rc, names the command, prints and logs by `aapp.verbosity`); messages and views; every `ERROR` print a returned refusal; the hooks' banners; the Target Files and the test inventory.
 * **2026-12-12:** The JSON envelope: `state` from the final rc in place of `notices`, version `2.0`; a warning returns `RETURN_WARN` up, exit 0.
