@@ -118,70 +118,70 @@ Order: step 10 of P-204, alone; P-230 follows, then the group's `done`.
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
 
 Task 1.1, the second path:
-- [ ] `t/core/runner.t::test_bare_number_refused` -> a command returning a bare number is refused naming it, exit 1
-- [ ] `t/core/runner.t::test_bare_number_passes_through` -> removed with the second path
+- [x] `t/core/runner.t::test_bare_number_refused` -> a command returning a bare number is refused naming it, exit 1
+- [x] `t/core/runner.t::test_bare_number_passes_through` -> removed with the second path
 
 Task 2.4, the skills:
-- [ ] `t/core/install.t::test_skill_frontmatter` -> altered: `aapp-fix` names `aapp issue abort <num>` in place of `aapp issue fix <num> abort` (P-210)
+- [x] `t/core/install.t::test_skill_frontmatter` -> altered: `aapp-fix` names `aapp issue abort <num>` in place of `aapp issue fix <num> abort` (P-210)
 
 Task 3.1, the notation:
-- [ ] `t/core/verb_contracts.t::test_forms_follow_notation` -> every contract's first-line form and every 02 form: balanced brackets, a space inside each, no `…`, `...` only after `]`; a direct read of the files, no repository
+- [x] `t/core/verb_contracts.t::test_forms_follow_notation` -> every contract's first-line form and every 02 form: balanced brackets, a space inside each, no `…`, `...` only after `]`; a direct read of the files, no repository
 
 Task 4.1, the pickup documents:
-- [ ] `t/core/output_json.t::test_fields_match_reference` -> altered: the fixture holds a document of each pickup command, and each matches its `` ### `pickup <command>` `` table
+- [x] `t/core/output_json.t::test_fields_match_reference` -> altered: the fixture holds a document of each pickup command, and each matches its `` ### `pickup <command>` `` table
 
 Task 4.3, the trailing `help`:
-- [ ] `t/core/runner.t::test_last_help_is_an_argument` -> `aapp hooks list help` is refused naming `help`, ending `see 'aapp help hooks'`, nothing run; `aapp -h` and `aapp --help` print the catalog
-- [ ] `t/core/runner.t::test_trailing_help_at_every_layer` -> removed
-- [ ] `t/verb/help.t::test_help_after_verb`, `test_help_after_verb_without_contract`, `test_help_flag_full` -> removed, with their A004 runs
-- [ ] `t/verb/test.t::test_help_is_the_one_help` -> removed
+- [x] `t/core/runner.t::test_last_help_is_an_argument` -> `aapp hooks list help` is refused naming `help`, ending `see 'aapp help hooks'`, nothing run; `aapp -h` and `aapp --help` print the catalog
+- [x] `t/core/runner.t::test_trailing_help_at_every_layer` -> removed
+- [x] `t/verb/help.t::test_help_after_verb`, `test_help_after_verb_without_contract`, `test_help_flag_full` -> removed, with their A004 runs
+- [x] `t/verb/test.t::test_help_is_the_one_help` -> removed
 
 Task 4.5, the checks that name a removed form:
-- [ ] `t/verb/plan.t::test_plan_status_short_form_gone` -> becomes `test_plan_status_and_draft_alias`, without the `plan-status` check
-- [ ] `t/verb/amend.t::test_amend_is_its_own_verb` -> altered: no `aapp plan amend` check
-- [ ] `t/core/group_docs.t::test_changed_section_refuses` -> altered: no "no old form" check
-- [ ] `t/verb/group.t::test_plan_words_lose_join_and_leave` -> removed
+- [x] `t/verb/plan.t::test_plan_status_short_form_gone` -> becomes `test_plan_status_and_draft_alias`, without the `plan-status` check
+- [x] `t/verb/amend.t::test_amend_is_its_own_verb` -> altered: no `aapp plan amend` check
+- [x] `t/core/group_docs.t::test_changed_section_refuses` -> altered: no "no old form" check
+- [x] `t/verb/group.t::test_plan_words_lose_join_and_leave` -> removed
 
 Task 4.6, the bare noun:
-- [ ] `t/core/runner.t::test_bare_noun_prints_its_help` -> becomes `test_bare_noun_answers_advisory`: `delegate` with no word returns `aapp issue <word>: <words>; see 'aapp help issue'`, rc OK, nothing else printed
-- [ ] `t/verb/hooks.t::test_hooks_bare_prints_help` -> becomes `test_hooks_bare_advisory`
-- [ ] `t/verb/plugins.t::test_plugins_bare_prints_help` -> becomes `test_plugins_bare_advisory`
-- [ ] `t/verb/pause.t::test_bare_noun_prints_help` -> becomes `test_bare_noun_advisory`
-- [ ] `t/verb/note.t::test_note_bare_prints_help` -> becomes `test_note_bare_advisory`
-- [ ] `t/verb/ai.t::test_ai_bare_prints_help` -> becomes `test_ai_bare_advisory`
-- [ ] `t/verb/companion.t::test_companion_list_and_bare_help` -> becomes `test_companion_list_and_bare_advisory`
-- [ ] `t/verb/group.t::test_bare_group_runs_info` -> altered: `aapp group` alone answers the advisory
-- [ ] `t/verb/amend.t::test_amend_is_its_own_verb` -> altered: `aapp amend` alone answers the advisory
-- [ ] `t/verb/commit.t::test_commit_message_last` -> altered: `aapp commit` alone answers the advisory
-- [ ] `t/verb/offline.t::test_bare_offline_advisory` -> `aapp offline` alone answers the advisory, exit 0
-- [ ] `t/verb/pickup.t::test_bare_pickup_advisory` -> `aapp pickup` alone answers the advisory and lists nothing; `aapp pickup list` lists
+- [x] `t/core/runner.t::test_bare_noun_prints_its_help` -> becomes `test_bare_noun_answers_advisory`: `delegate` with no word returns `aapp issue <word>: <words>; see 'aapp help issue'`, rc OK, nothing else printed
+- [x] `t/verb/hooks.t::test_hooks_bare_prints_help` -> becomes `test_hooks_bare_advisory`
+- [x] `t/verb/plugins.t::test_plugins_bare_prints_help` -> becomes `test_plugins_bare_advisory`
+- [x] `t/verb/pause.t::test_bare_noun_prints_help` -> becomes `test_bare_noun_advisory`
+- [x] `t/verb/note.t::test_note_bare_prints_help` -> becomes `test_note_bare_advisory`
+- [x] `t/verb/ai.t::test_ai_bare_prints_help` -> becomes `test_ai_bare_advisory`
+- [x] `t/verb/companion.t::test_companion_list_and_bare_help` -> becomes `test_companion_list_and_bare_advisory`
+- [x] `t/verb/group.t::test_bare_group_runs_info` -> altered: `aapp group` alone answers the advisory
+- [x] `t/verb/amend.t::test_amend_is_its_own_verb` -> altered: `aapp amend` alone answers the advisory
+- [x] `t/verb/commit.t::test_commit_message_last` -> altered: `aapp commit` alone answers the advisory
+- [x] `t/verb/offline.t::test_bare_offline_advisory` -> `aapp offline` alone answers the advisory, exit 0
+- [x] `t/verb/pickup.t::test_bare_pickup_advisory` -> `aapp pickup` alone answers the advisory and lists nothing; `aapp pickup list` lists
 
 ### Phase 1: The second path
-- [ ] Task 1.1: `finish` accepts only a result hash (§2.1). Tests: Required Tests, Task 1.1. Checked unchanged: every other test of `t/core/runner.t`; the full suite (a runner left behind fails its own tests).
+- [x] Task 1.1: `finish` accepts only a result hash (§2.1). Tests: Required Tests, Task 1.1. Checked unchanged: every other test of `t/core/runner.t`; the full suite (a runner left behind fails its own tests).
 
 ### Phase 2: The shared texts
-- [ ] Task 2.1: `templates/seeds/AGENTS.md` (§2.2). Tests: checked unchanged: `t/core/verb_contracts.t::test_daily_verbs_in_agent_reference` and its other `templates/seeds/AGENTS.md` tests; `t/core/template_sync.t::test_agents_sync_keeps_project_rules`.
-- [ ] Task 2.2: `templates/seeds/issues.md`, `templates/seeds/plans_road_map.md` and `templates/seeds/release_checklist.md`.
-- [ ] Task 2.3: `templates/checklists/execution-invariants.md`.
-- [ ] Task 2.4: The skills: `aapp-fix`, `aapp-digest`, `aapp-plan`, `aapp-start`, `aapp-done`, `aapp-pause`, `aapp-review`. Tests: Required Tests, Task 2.4. Checked unchanged: `t/core/install.t::test_skills_drive_the_verbs`, `test_skills_installed_and_bridged`; `t/core/template_sync.t::test_start_skill_text`.
-- [ ] Task 2.5: `templates/skills/aapp-hooks/registry.tsv`.
+- [x] Task 2.1: `templates/seeds/AGENTS.md` (§2.2). Tests: checked unchanged: `t/core/verb_contracts.t::test_daily_verbs_in_agent_reference` and its other `templates/seeds/AGENTS.md` tests; `t/core/template_sync.t::test_agents_sync_keeps_project_rules`.
+- [x] Task 2.2: `templates/seeds/issues.md`, `templates/seeds/plans_road_map.md` and `templates/seeds/release_checklist.md`.
+- [x] Task 2.3: `templates/checklists/execution-invariants.md`.
+- [x] Task 2.4: The skills: `aapp-fix`, `aapp-digest`, `aapp-plan`, `aapp-start`, `aapp-done`, `aapp-pause`, `aapp-review`. Tests: Required Tests, Task 2.4. Checked unchanged: `t/core/install.t::test_skills_drive_the_verbs`, `test_skills_installed_and_bridged`; `t/core/template_sync.t::test_start_skill_text`.
+- [x] Task 2.5: `templates/skills/aapp-hooks/registry.tsv`.
 
 ### Phase 3: The notation
-- [ ] Task 3.1: The notation check and the two forms it finds (§2.3). Tests: Required Tests, Task 3.1. Checked unchanged: `t/verb/help.t::test_catalog_starts_with_legend` (P-217, the legend); `t/verb/help.t` (`aapp help plan` prints the new form).
+- [x] Task 3.1: The notation check and the two forms it finds (§2.3). Tests: Required Tests, Task 3.1. Checked unchanged: `t/verb/help.t::test_catalog_starts_with_legend` (P-217, the legend); `t/verb/help.t` (`aapp help plan` prints the new form).
 
 ### Phase 4: The clean-up log
-- [ ] Task 4.1: The pickup documents in `docs/reference/08-output-json.md`, one table per command, and in `t/core/output_json.t`'s fixture (§2.4, P-213). Tests: Required Tests, Task 4.1.
-- [ ] Task 4.2: `aapp status` reads the pause through `AAPP::Pause::pause_state`; `_collect_pause` leaves (§2.4, P-212). Checked unchanged: the `status.pause` fields in `docs/reference/08-output-json.md`, `t/core/output_json.t`, `t/verb/status.t`.
-- [ ] Task 4.3: The trailing `help` leaves the kit; `aapp plan draft help` drafts a plan named `help`, like any other slug (§2.4, P-217). Tests: Required Tests, Task 4.3.
-- [ ] Task 4.4: The release skill's form puts `json` last (§2.4, P-217). Checked unchanged: `t/core/template_sync.t`.
-- [ ] Task 4.5: The checks that name a removed form leave (§2.4, P-214), with their contract lines. Tests: Required Tests, Task 4.5. Checked unchanged: the other checks of those tests.
-- [ ] Task 4.6: A bare noun answers the one short advisory, kit-wide, from `AAPP::Runner::delegate`; `review`, `offline` and `pickup` lose their own answer; each noun's comment, contract line and doc line follow (§2.4, P-214). Tests: Required Tests, Task 4.6. Checked unchanged: `t/verb/review.t::test_bare_lists_words`.
-- [ ] Task 4.7: The Amend verb line of P-204's Codemap section (§2.4, P-208): a heading request on `🎯 Plan Lifecycle & Integration Engine`, then its decision with the corrected sentence. No test: a group plan's text.
-- [ ] Task 4.8: The group's text follows (§2.5): a deviation for each of the two Shared Decisions; a heading request on `📊 Read-Only, Review, Pickup, Commit, Note, AI, Setup & Release Modules`, then its decision with the corrected lines. No test: a group plan's text.
+- [x] Task 4.1: The pickup documents in `docs/reference/08-output-json.md`, one table per command, and in `t/core/output_json.t`'s fixture (§2.4, P-213). Tests: Required Tests, Task 4.1.
+- [x] Task 4.2: `aapp status` reads the pause through `AAPP::Pause::pause_state`; `_collect_pause` leaves (§2.4, P-212). Checked unchanged: the `status.pause` fields in `docs/reference/08-output-json.md`, `t/core/output_json.t`, `t/verb/status.t`.
+- [x] Task 4.3: The trailing `help` leaves the kit; `aapp plan draft help` drafts a plan named `help`, like any other slug (§2.4, P-217). Tests: Required Tests, Task 4.3.
+- [x] Task 4.4: The release skill's form puts `json` last (§2.4, P-217). Checked unchanged: `t/core/template_sync.t`.
+- [x] Task 4.5: The checks that name a removed form leave (§2.4, P-214), with their contract lines. Tests: Required Tests, Task 4.5. Checked unchanged: the other checks of those tests.
+- [x] Task 4.6: A bare noun answers the one short advisory, kit-wide, from `AAPP::Runner::delegate`; `review`, `offline` and `pickup` lose their own answer; each noun's comment, contract line and doc line follow (§2.4, P-214). Tests: Required Tests, Task 4.6. Checked unchanged: `t/verb/review.t::test_bare_lists_words`.
+- [x] Task 4.7: The Amend verb line of P-204's Codemap section (§2.4, P-208): a heading request on `🎯 Plan Lifecycle & Integration Engine`, then its decision with the corrected sentence. No test: a group plan's text.
+- [x] Task 4.8: The group's text follows (§2.5): a deviation for each of the two Shared Decisions; a heading request on `📊 Read-Only, Review, Pickup, Commit, Note, AI, Setup & Release Modules`, then its decision with the corrected lines. No test: a group plan's text.
 
 ### Phase 5: Verification
-- [ ] Task 5.1: Full suite (`aapp test strict quiet`), on the feature branch; log every finding outside the Target Files as an issue (`aapp issue log`).
-- [ ] Task 5.2: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the changes (Tasks 4.7, 4.8).
+- [x] Task 5.1: Full suite (`aapp test strict quiet`), on the feature branch; log every finding outside the Target Files as an issue (`aapp issue log`).
+- [x] Task 5.2: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the changes (Tasks 4.7, 4.8).
 
 ---
 
