@@ -266,7 +266,6 @@ Task 4.6, the bare noun:
 - `t/verb/offline.t`
 - `t/verb/pickup.t`
 - `t/core/group_docs.t`
-- `t/core/template_sync.t`
 - `t/verb/ai.t`
 - `t/verb/amend.t`
 - `t/verb/commit.t`
@@ -278,8 +277,6 @@ Task 4.6, the bare noun:
 - `t/verb/pause.t`
 - `t/verb/plan.t`
 - `t/verb/plugins.t`
-- `t/verb/review.t`
-- `t/verb/status.t`
 - `t/verb/test.t`
 
 ### 🛑 Out of Bounds (Do Not Touch)
