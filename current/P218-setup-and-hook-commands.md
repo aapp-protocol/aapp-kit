@@ -180,7 +180,7 @@ Task 4.1, the aliases:
 - [x] Task 5.6: At start, the two heading requests of §2.6 on P-204 (`aapp amend request P-218 heading "<heading>" "<reason>"`). No test: a group plan's text.
 
 ### Phase 6: Verification
-- [ ] Task 6.1: Full suite (`aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
+- [x] Task 6.1: Full suite (`aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
 
