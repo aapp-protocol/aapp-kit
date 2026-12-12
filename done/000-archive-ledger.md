@@ -95,3 +95,4 @@
 | 2026-11-28 | `P-210` | [`P210-issue-lane-grammar.md`](P210-issue-lane-grammar.md) | none | `1648df3e` | Issue Lane Grammar (tdd (22/22)) |
 | 2026-11-28 | `P-208` | [`P208-amend-archived-plans.md`](P208-amend-archived-plans.md) | none | `0271f957` | Amend Archived Plans (tdd (38/38)) |
 | 2026-11-29 | `P-219` | [`P219-remote-commands.md`](P219-remote-commands.md) | none | `5bbf8e8a` | Remote Commands (tdd (24/24)) |
+| 2026-12-12 | `P-211` | [`P211-commit-grammar.md`](P211-commit-grammar.md) | none | `ded110a3` | Commit Grammar (tdd (30/30)) |
