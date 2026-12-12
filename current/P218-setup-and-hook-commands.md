@@ -42,7 +42,8 @@ In the help notation of P-204 §2; `[ json ]` and `[ quiet ]` are the trailing f
 | `plugins`, `plugin-status` | `plugins list` |
 
 - `hooks` and `plugins` are nouns: `AAPP::Runner::Hooks` with `Hooks::List`, `Hooks::Events`, `Hooks::Test`, `Hooks::Hash`; `AAPP::Runner::Plugins` with `Plugins::List`. A bare `aapp hooks` or `aapp plugins` prints its help (P-204 §2).
-- The targets and their checks (P-156 §2.1): `hooks test`'s `<event>` (`one`) is checked against `AAPP::Hook::events`; its `<plan-id>` (`optional`) by `AAPP::Util::plan_number`; `hooks hash`'s `<path>` (`one`) refuses only an empty argument, the command checks the file. `event` (`optional`) is checked against `AAPP::Hook::events`; `timeout` (`optional`) and `mode` (`optional`) by the hook registry's own rules.
+- The targets and their checks (P-156 §2.1): `hooks test`'s `<event>` (`one`) is checked against `AAPP::Hook::events`; its `<plan-id>` (`optional`) by `AAPP::Util::plan_number`; `hooks hash`'s `<path>` (`one`) refuses only an empty argument, the command checks the file. `event` (`optional`) is checked against `AAPP::Hook::events`; the command checks the values of `timeout` (`optional`: a whole number of seconds, 1 or more) and `mode` (`optional`: one of `AAPP::Hook`'s allow-list `gate notify`, at the module's top).
+- A handler's mode when none is given comes from one function in `AAPP::Hook`: `notify` for a `post-*` event, else `gate`. `hooks hash`, `hooks list` and `AAPP::HookDispatcher` call it; `$DEFAULT_MODE` leaves, so `hooks hash` no longer writes `gate` for a `post-*` event.
 - `HookHash.pm`, `HookRun.pm`, `HookStatus.pm`, `HookTest.pm` and `PluginStatus.pm` leave; their names leave the catalogs, the entry's plugin-step read list and the docs.
 - `aapp <plugin-name> …` stays: it runs an installed plugin.
 
@@ -110,7 +111,7 @@ Task 2.4, `hooks test`:
 - The helper `hook_test` runs `hooks test`; its readers keep their assertions: `test_gate_hook_receives_envelope_and_environment`, `test_tampered_hook_aborts`, `test_gate_hook_failure_halts`, `test_notify_hook_failure_warns`, `test_exit_two_warns_in_gate_mode`, `test_watchdog_timeout`, `test_malformed_registry_line_refused`, `test_local_config_hooks`
 
 Task 2.5, `hooks hash`:
-- [ ] `t/verb/hooks.t::test_hooks_hash_keywords` -> `hash <path> event pre-freeze timeout 30 mode gate` prints the five-column line; positional values after the path are refused
+- [ ] `t/verb/hooks.t::test_hooks_hash_keywords` -> `hash <path> event pre-freeze timeout 30 mode gate` prints the five-column line; positional values after the path are refused; a mode outside `gate notify` and a timeout of 0 are refused; `event post-done` without `mode` writes `notify`
 - [ ] `t/core/hooks.t::test_hook_hash_formats_registry_line` -> altered: `hooks hash test_script.sh event pre-freeze timeout 25 mode gate`
 - Every other registration moves to `hooks hash <path> event … timeout … mode …` and keeps its assertions: the helpers `tg_lines`, `act` and `draft_with` and `test_post_amend_in_catalog` of `t/core/hooks.t`; A044 and A043 (`t/actions/E1.pm`), A082 (`t/actions/E3.pm`), A107 and A120 (`t/actions/E6.pm`); the fixture of `t/core/event_telemetry.t`; `register_hook` and `test_parent_group_done_leaves_no_worktree` of `t/core/integrate.t`; `t/verb/commit.t::test_land_now_runs_pre_done_gate` and the helper `gate`; `t/verb/issue.t::test_close_runs_pre_done_after_rebase`; the helper `register` of `t/verb/group.t`; `t/verb/amend.t::test_subjects_and_event`; `t/verb/plan/draft.t::test_post_draft_payload_has_no_group`
 
@@ -179,8 +180,8 @@ Task 4.1, the aliases:
 - [ ] `lib/AAPP/Runner/HookStatus.pm` -> Deleted.
 - [ ] `lib/AAPP/Runner/HookTest.pm` -> Deleted.
 - [ ] `lib/AAPP/Runner/PluginStatus.pm` -> Deleted.
-- [ ] `lib/AAPP/Hook.pm` -> `hooks` split into list and catalog values; `test_hook` sets `dry_run`; `hash_line` from keywords; results.
-- [ ] `lib/AAPP/HookDispatcher.pm` -> `AAPP_DRY_RUN` in the handler's environment.
+- [ ] `lib/AAPP/Hook.pm` -> `hooks` split into list and catalog values; `test_hook` sets `dry_run`; `hash_line` from keywords; the mode allow-list and the default-mode function; results.
+- [ ] `lib/AAPP/HookDispatcher.pm` -> `AAPP_DRY_RUN` in the handler's environment; a blank mode from `AAPP::Hook`'s default-mode function.
 - [ ] `lib/AAPP/Adoption.pm` -> Its hint names `aapp hooks hash`.
 - [ ] `lib/aliases.tsv` -> The conventional aliases.
 - [ ] `aapp` -> Its own alias rewrites leave; its lists name canonical commands.
@@ -251,6 +252,6 @@ Task 4.1, the aliases:
 ---
 
 ## 📦 6. Change Log & Refinement History
-* **2026-12-12:** Verb contracts for `hooks` and `plugins`, their tests in `t/verb/`; the missing `hooks hash` callers, `scripts/kit-on-release.sh`, `lib/plugins.tsv` and the review recipe join the Target Files; no test names the old words.
+* **2026-12-12:** Verb contracts for `hooks` and `plugins`, their tests in `t/verb/`; the missing `hooks hash` callers, `scripts/kit-on-release.sh`, `lib/plugins.tsv` and the review recipe join the Target Files; no test names the old words; `hooks hash` checks `timeout` and `mode`, one default-mode function.
 * **2026-11-25:** Test inventory: new and altered tests in §3 Required Tests by task, the tests kept green named per task; existing `install.t` tests cover `version` and the install refusal; `test_hooks_events_catalog` moves to `t/core/hooks.t`, beside the command it tests; `test_event_logger_sample` checks the dry run and moves its destination checks to a real event; `t/verb/commit.t` and `t/verb/issue.t` join the Target Files; the test files in §4.
 * **2026-11-24:** Drafted for group P-204: the setup commands one task each; `hooks` (`list`, `events`, `test`, `hash`) and `plugins` (`list`) as nouns, the duplicate names leave; `hooks test` sets `dry_run` and `AAPP_DRY_RUN`, documented, the samples honour it; the conventional aliases move into `lib/aliases.tsv`; #275.
