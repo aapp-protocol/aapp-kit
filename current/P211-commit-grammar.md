@@ -210,6 +210,9 @@ Task 2.1, the hints:
 - [ ] `lib/AAPP/Plan.pm` -> Calls `changelog_sync` as today (§2.3); P-220 §2.4 makes it return its lines for both callers.
 - [ ] `templates/` -> The shared texts are the final member's (P-220).
 
+### Amendments
+- **DEV-1** 2026-12-12 · lib/AAPP/Plan.pm (Out of Bounds by mistake; only changelog_sync was meant): group done (group_done_docs) compared AAPP::Runner::Commit->run with a number; it now reads the result rc and prints its message and notices; committed by the developer by hand
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
