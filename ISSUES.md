@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #300 | `Low` | `CORE` | 2026-12-12 | `docs/reference/14-agent-skills-and-slash-commands.md` | The /aapp-pause row gives the old 'aapp pause [shared] [reason]' form; the command is 'aapp pause hold [ shared ] [ reason "<text>" ]'. |  | 🟡 `Incubated` |  |
 | #299 | `Low` | `CORE` | 2026-11-28 | `lib/AAPP/Git/Tree.pm`, `lib/AAPP/Plan.pm`, `lib/AAPP/Issue.pm` | group_merge_parent and group_done_prepare both call _merge_in -> Tree::merge without -m, producing identical 'Merge branch ... into ...' messages for two different lifecycle operations |  | 🟡 `Incubated` |  |
 | #298 | `Low` | `DOCS` | 2026-11-28 | `lib/verbs.tsv` | push, pull and sync have no verb contract in lib/verbs.tsv, so 'aapp help push' prints no form while their refusals point to it |  | 🟡 `Incubated` |  |
 | #297 | `Low` | `TEST` | 2026-11-27 | `t/core/install.t` | test_skill_frontmatter asserts the retired skills aapp-freeze-start, aapp-active, aapp-hooks are gone: a test naming an old form breaks the clean break; drop the check |  | 🟡 `Incubated` |  |
