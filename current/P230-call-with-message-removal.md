@@ -305,6 +305,9 @@ Checked unchanged: the message and data checks of `t/verb/` (each command's fina
 - [ ] `.agents/` -> The installed copies follow the templates through `aapp init`.
 - [ ] `ARCHITECTURE.md` -> P-204's `## Architecture & Codemap` holds the changes.
 
+### Amendments
+- **DEV-1** 2026-12-12 · P-204 §2 'One result and one renderer': the result becomes { rc, message, data, view } and notices leave; step lines print as they return; the JSON document drops notices and gains state, version 2.0, where §2 says fields are only added
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
