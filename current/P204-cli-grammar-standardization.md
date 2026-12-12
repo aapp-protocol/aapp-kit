@@ -7,7 +7,7 @@
 * **Status:** ⚡ In Development
 * **Base:** `066fdcf0` (develop)
 * **Feature Branch:** feature/cli-grammar-standardization
-* **Members:** P-156, P-205, P-208, P-153, P-206, P-210, P-211, P-212, P-213, P-214, P-217, P-218, P-219, P-220
+* **Members:** P-156, P-205, P-208, P-153, P-206, P-210, P-211, P-212, P-213, P-214, P-217, P-218, P-219, P-220, P-230
 * **Commits:** none
 <!-- A group plan writes no code. `aapp start <group> [base <branch>]` cuts `feature/<slug>` from the parent
      branch; members are planned with `aapp draft <slug> group P-204` (or `aapp plan join <id> P-204`) and
@@ -86,6 +86,7 @@ Members run in ten steps, at most two at once; each lands on the feature branch,
 12. **P-218** (`P218-setup-and-hook-commands.md`): `init`, `install`, `upgrade`, `uninstall`, `version`, the hook commands, `plugins`, `plugin-status`; #275.
 13. **P-219** (`P219-remote-commands.md`): `sync`, `pull`, `push`, `companion`, `note` (`stage` with its text last), `ai`; #266, #225.
 14. **P-220** (`P220-cli-grammar-cleanup.md`, `📝 Refining` until its turn): removes the second path; the shared texts; the notation test; the clean-up tasks the members add.
+15. **P-230** (`P230-call-with-message-removal.md`): call_with_message and outcome leave; engine functions return their message
 
 ## Architecture & Codemap
 *Every changed section of `ARCHITECTURE.md` and `.agents/CODEMAP.md`, written out whole in a ```` fence, under the exact heading it has (or will have) in the file. Members do not edit these files; read the sections here as the target architecture. At the group's `done` a section replaces the file's section with the same heading, or is added at the end. `aapp plan commit` records a base line above each fence: `done` refuses a section the file changed meanwhile. Write `No changes.` under a file that keeps its content.*
