@@ -5,7 +5,7 @@
 * **Changelog:** Changed: every command answers through the result renderer; a bare noun answers a short advisory and a last `help` is an argument like any other; the seeds, skills and checklists name the new command forms; every help form follows the notation
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 📝 Refining
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Group:** P-204
 * **Commits:** none
@@ -301,6 +301,7 @@ Task 4.6, the bare noun:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-12:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-12-12:** `aapp plan draft help` drafts a plan named `help` with no pointer: the clean break names no old form.
 * **2026-12-12:** Refined against the code after every member before it landed: the test inventory redone; the files each §2.4 line named "at this plan's turn" in §4; the template search done (`release_checklist.md` joins); two forms fail the notation check (`plan.md`, 02's `aapp draft`); `t/verb/group.t`'s `plan join`/`leave` check joins the removed forms; the bare-noun list as it stands (`offline`, `pickup`, every `delegate` noun); §2.5 the group's text: two deviations and a heading request on 📊; Phase 4 renumbered.
 * **2026-12-12:** `call_with_message` and `outcome` moved to P-230.
