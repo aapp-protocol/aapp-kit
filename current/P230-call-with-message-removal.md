@@ -2,7 +2,7 @@
 * **Created:** 2026-12-12 | **Last Refined:** 2026-12-12
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-230
-* **Changelog:** Changed: the commands build their results from the values the engine functions return, no longer from their printed lines
+* **Changelog:** Changed: every function returns its message to its caller; one `print_msg` prints and logs it, its tag from the return code and the command named, by `aapp.verbosity`
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -15,21 +15,35 @@
 ---
 
 ## 1. Context & Architectural Goal
-While group P-204 moved each command to the result renderer, engine functions that print their own lines stayed as they were: `AAPP::Util::call_with_message` catches their output and rebuilds a message and notices from the `[ ERROR ]` and `[ <LEVEL> ]` text, and `AAPP::Runner::Plan::outcome` builds a result from that. A result built from parsed log text breaks silently when the Logger's format changes, and the kit keeps two output paths.
+While group P-204 moved each command to the result renderer, the kit kept two output paths. Engine functions print their own lines (about 580 `print_msg` calls with a hand-picked tag, and about 550 direct `print STDERR` / `print STDOUT` lines, the hooks' banners among them); `AAPP::Util::call_with_message` catches that text and rebuilds a message and notices from the `[ ERROR ]` and `[ <LEVEL> ]` tags, and `AAPP::Runner::Plan::outcome` (with `AAPP::Runner::Issue::outcome`) builds a result from it. A result built from parsed log text breaks silently when the line format changes, and a message has no trace of the command that made it.
 
-**Goal:** the engine functions return their message and data; every caller builds its result from them; `call_with_message` and `outcome` leave the kit. It stays 🟣 Under Review until its turn (P-204 §3, after P-220).
+**Goal:** one message path. Every function returns its rc and its message to its caller and never prints; the caller prints what it receives through the one `AAPP::Logger::print_msg`, which derives the tag from the rc, names the command, and prints and logs by a verbosity level. Views (the status board, help, list tables, the JSON document, the test stream) are data the renderer prints. `call_with_message`, both `outcome`s and the result's notice helpers leave the kit.
 
 ---
 
 ## 2. Technical Blueprint
 
-### 2.1 The wrapped helpers return their message
-- `AAPP::Util::call_with_message` leaves (P-205, DEV-1): it turns the `[ ERROR ]` text of a shared helper that prints its own refusal into a result's message. The helpers still wrapped return `(RETURN_FAIL, $message)` instead, and their callers take it; the modules they live in join the Target Files at this plan's turn.
-- `AAPP::Runner::Commit::changelog_sync` stops printing (P-211): it prints its `[Commit]` lines (the entry written or updated, no declaration, no `CHANGELOG.md`) and returns `(rc, written)`. P-211 wraps it in `call_with_message`, because a group's `done` also calls it (`lib/AAPP/Plan.pm`, the `changelog_sync( $gf, $gid, $wt )` call) and `lib/AAPP/Plan.pm` is out of P-211's bounds. It returns its lines as notices instead; both callers, `AAPP::Runner::Commit` and `AAPP::Plan`, take them.
+### 2.1 The one message line
+- **`print_msg($rc, $message, $level)`** in `AAPP::Logger` is the only function that prints a message and the only one that logs it. `$message` may hold several lines (continuations indented by three spaces, as today); `''` prints nothing.
+- **The tag comes from the rc**, never from the caller: `RETURN_FAIL`, `RETURN_ERROR`, `RETURN_DENY`, `RETURN_NOT_FOUND` give `ERROR`; `RETURN_WARN` (new in `AAPP::Constants`, in `%EXIT_FOR` with exit 0: the step went on, with a warning) gives `WARN`; `RETURN_OK` gives `NOTICE` at level 0 and `INFO` at level 1. The rc is also what tells the caller to go on to its next step or to return.
+- **The line:** `[ TAG ] [ <command>:<word> ] <message>`: the command as the dispatcher read it (`plan:freeze`, `issue:log`, `status` for a command without a word), set once by `AAPP::Runner` before the command runs; a hook sets its own name (`pre-commit`, `commit-msg`, `write-guard`). `ERROR` and `WARN` lines go to stderr, `NOTICE` and `INFO` to stdout, as today.
+- **The log line** is the time, then the printed line: `<YYYY-mm-dd HH:MM:SS> [ TAG ] [ <command>:<word> ] <message>`, written once by `print_msg`; no emoji, as today.
+- **The levels:** level 0 is the command's final message, level 1 every step's message on the way. `aapp.verbosity` (`0` or `1`; its default `DEFAULT_VERBOSITY` = 1 in `AAPP::Constants`) decides what is printed and logged: at 0 only level 0, at 1 both. The trailing `quiet` flag is verbosity 0 for that run; there is no second flag. Under `quiet` the final message is printed (today `quiet` also hides it).
+- **Under `json`** the step lines go to stderr, so stdout holds the one document (P-204 §2, A declared stream); the final message is the document's `message` or the error document.
 
-### 2.2 `outcome` leaves
-- `AAPP::Runner::Plan::outcome` leaves with `call_with_message` (P-214): the `plan` and `review` runners wrap the engine functions that print their own lines (`start`, `freeze`, `done_steps`, `abort_plan`, `rename_plan` and the others) and take the first caught line as the message. Those functions return `(rc, message, data)` instead and the runners build the result from it; `outcome` and its wrapping leave. Tests unchanged: the `t/verb/plan/` and `t/verb/review.t` checks of each command's message and data.
-- `AAPP::Runner::Issue::outcome` leaves with it: it calls `AAPP::Runner::Plan::outcome` for the issue runners (`log`, `commit`, `hotfix`, `branch` and the others). Their engine functions return `(rc, message, data)` the same way. Tests unchanged: the `t/verb/issue/` checks of each command's message and data.
+### 2.2 Every function returns its message
+- **Actions** (a step that changes something or checks something) return `(rc, $message)`: `''` when the step has nothing to say. **Queries** (a step that answers a value) return `(RETURN_OK, $value)`, or `(rc, $message)` when they fail (P-204 §2, a failure travels as `(RETURN_FAIL, $message)` up to the result). A query that would warn and go on returns `(RETURN_WARN, $message)`; its caller prints the message and takes the default.
+- **A caller prints what it receives, never what it makes itself:** as each step returns, the caller prints its message with `print_msg($rc, $message, 1)` and goes on or returns by the rc; or, where its own caller must decide, it passes the message up unprinted. A command's final message is its result's `message`, printed at level 0 by the renderer.
+- **Every `print_msg('ERROR', …)` becomes a returned refusal** (each is a failure path already); no tag string stays in the code. A scan test keeps it so (§2.4).
+
+### 2.3 Messages and views
+- **Messages** go through `print_msg`: every step's line, the progress of `init`, `install`, `uninstall`, `upgrade`, `develop`, `release`, `sync`, `offline` and `pause`, and the hooks' banners (`PreCommit`, `PreCommitDevelop`, `CommitMsg`, `PostCommit`, `PostRewrite`, `WriteGuard`, `HookDispatcher`, the `aapp` entry's guard lines).
+- **Views** are data the renderer prints: the status board, the help pages, the list tables (issue, pickup, plugins, hooks, group info and list, companion list), the JSON document, and the TAP stream of `aapp test` (a declared stream, P-204 §2). The result is `{ rc, message, data, view }`: `view` the lines of the command's view, printed by the renderer in text mode as they are (no tag), left out under `json`; a command without a view has none.
+- **The crash report** (`AAPP::Runner`'s die handler, `FATAL`) stays the renderer's own: it runs when the code that would return a message has died.
+
+### 2.4 What leaves, and what keeps it out
+- **Leave:** `AAPP::Util::call_with_message` (its export, its test, its contract line), `AAPP::Runner::Plan::outcome`, `AAPP::Runner::Issue::outcome`, `AAPP::Runner::Commit::kit` and `notice`, the `@notices` argument of the runners' `result` helpers, and the result's `notices` field with the renderer's notice loop.
+- **The scan** (`t/core/runner.t::test_one_printer_scan`): in `lib/` and the `aapp` entry, no `print` or `printf` to STDOUT or STDERR and no tag string in a `print_msg` call, outside `AAPP::Logger` (`print_msg`), `AAPP::Runner` (the renderer and the crash report) and `AAPP::Tests` (the TAP stream). Writes to files are not output.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break`.
@@ -38,23 +52,63 @@ While group P-204 moved each command to the result renderer, engine functions th
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-Order: P-204 §3, after P-220; the group's `done` follows.
+Order: P-204 §3, the last member; the group's `done` follows. Each task takes along the callers of what it changes, so the suite is green after each commit; the engine (Phase 2) comes before the commands (Phase 3).
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
 
-Written at this plan's turn (§5).
+Task 1.1
+- [ ] `t/core/runner.t::test_tag_from_rc` -> `print_msg` prints `ERROR` for `RETURN_FAIL`, `RETURN_ERROR`, `RETURN_DENY` and `RETURN_NOT_FOUND`, `WARN` for `RETURN_WARN`, `NOTICE` for `RETURN_OK` at level 0 and `INFO` at level 1; `RETURN_WARN` exits 0
+- [ ] `t/core/runner.t::test_line_names_command` -> a line reads `[ NOTICE ] [ plan:freeze ] <text>` while `plan freeze` runs; a hook's line names the hook
+- [ ] `t/core/runner.t::test_log_line_time_then_line` -> with `aapp.logFile` set the log line is the time, then the printed line; a message is logged once
+- [ ] `t/core/runner.t::test_verbosity_levels` -> at `aapp.verbosity` 0 only level 0 is printed and logged, at 1 both levels; unset is 1
+- [ ] `t/core/runner.t::test_quiet_is_verbosity_zero` -> a trailing `quiet` prints the final message and no step line, whatever `aapp.verbosity` says
+- [ ] `t/core/runner.t::test_json_step_lines_to_stderr` -> under `json` the step lines are on stderr and stdout holds one document
+- [ ] `t/core/runner.t::test_render_prints_view` -> a result's `view` is printed as it is in text mode and left out under `json`
+- [ ] `t/core/runner.t::test_one_printer_scan` -> no print to STDOUT or STDERR and no tag string in a `print_msg` call in `lib/` or `aapp` outside `AAPP::Logger`, `AAPP::Runner` and `AAPP::Tests`
+- [ ] `t/core/runner.t::test_render_text` -> (altered) a result prints its message at level 0 and its view; it has no notices
+- [ ] `t/core/runner.t::test_print_msg_non_ascii_no_warning` -> (altered) the call takes `($rc, $message, $level)`
+- [ ] `t/core/output_json.t` -> (altered) the document's `notices` as §5 decides
 
-### Phase 1: The wrapped helpers
-- [ ] Task 1.1: No caller of `AAPP::Util::call_with_message` remains; the wrapped helpers return their message, `changelog_sync` among them for both its callers, and the wrapper, its test and its contract line leave (§2.1, P-205, P-211).
+Task 3.8
+- [ ] `t/core/util.t::test_call_with_message` -> (removed) with the function
 
-### Phase 2: `outcome`
-- [ ] Task 2.1: The `plan` and `review` engine functions return `(rc, message, data)`; `AAPP::Runner::Plan::outcome` leaves (§2.2, P-214). Checked unchanged: the message and data checks of `t/verb/plan/` and `t/verb/review.t`.
-- [ ] Task 2.2: The issue engine functions return `(rc, message, data)`; `AAPP::Runner::Issue::outcome` leaves (§2.2). Checked unchanged: the message and data checks of `t/verb/issue/`.
+Checked, altered where they read a function's printed text (they read its returned message instead) or a notice (a printed step line instead):
+- Task 2.1: `t/core/aapp_lib.t` (`plan_tdd_correspondence`), `t/core/plan_resolver.t` (the resolvers), `t/core/paths.t`, `t/core/config.t`, `t/core/plan_states.t`, `t/core/doc_plan.t`, `t/core/lock_broker.t`.
+- Task 2.2: `t/core/plan_resolver.t` (the Health pairs), `t/core/rebase.t`, `t/core/group_docs.t`, `t/core/sync.t`, `t/verb/issue.t` (Health's checks), `t/verb/commit.t` (`MiniPlan::land`).
+- Tasks 3.1–3.7: `t/verb/plan/abort.t`, `t/verb/issue.t`, `t/verb/commit.t`, `t/verb/hooks.t`, `t/verb/status.t`, `t/core/test_engine.t`.
+- Task 4.1: `t/core/pre-commit.t`, `t/core/write-guard.t`, `t/core/notes.t`.
 
-### Phase 3: Verification
-- [ ] Task 3.1: Full suite (`aapp test strict quiet`), on the feature branch; log every finding outside the Target Files as an issue (`aapp issue log`).
-- [ ] Task 3.2: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the changes.
+Checked unchanged: the message and data checks of `t/verb/` (each command's final message and its data stay).
+
+### Phase 0: Group text
+- [ ] Task 0.1: At start, a deviation against P-204 §2 "One result and one renderer" (the result becomes `{ rc, message, data, view }`; `notices` leave; step lines print as they return) and a heading request on P-204's "🧱 Core State, Config, Paths, Text & JSON" section for the `Logger.pm & Runner.pm` line (`print_msg($rc, $message, $level)`, the tag from the rc, the command named, `aapp.verbosity`, the view).
+
+### Phase 1: The message line
+- [ ] Task 1.1: `print_msg($rc, $message, $level)`, `RETURN_WARN`, `DEFAULT_VERBOSITY`, the command name, the log line, `quiet` as verbosity 0, step lines to stderr under `json`; the renderer prints the final message at level 0 and the view; the result's `notices` and the notice loop leave; the scan test (§2.1, §2.3, §2.4). Tests: Required Tests, Task 1.1. Docs: `runner.md`, `output_json.md`, the `quiet` flag in `02-cli-commands-and-verbs.md`, `aapp.verbosity` and the log line in `03-configuration-matrix.md`, `notices` in `08-output-json.md`.
+
+### Phase 2: The engine returns its messages
+- [ ] Task 2.1: The foundation modules return their messages: `Config`, `Paths`, `Doc`, `JSON`, `State`, `Text`, `Output`, `LockBroker`, `Pickup`, `Attribution`, `Adoption` (§2.2). Checked: Task 2.1's files above.
+- [ ] Task 2.2: `Health`, `Governance`, `GroupDocs`, `Review`, `CommitEngine`, `Rebase`, `MiniPlan`, `Pause`, `Sync` return their messages; `Sync`'s progress through `print_msg` (§2.2, §2.3). Checked: Task 2.2's files above.
+- [ ] Task 2.3: `AAPP::Plan` returns its messages; its multi-step functions print their steps' messages at level 1 (§2.2).
+- [ ] Task 2.4: `AAPP::Issue` returns its messages; its multi-step functions print their steps' messages at level 1 (§2.2).
+
+### Phase 3: The commands
+- [ ] Task 3.1: The plan words (`Runner/Plan.pm` and `Runner/Plan/*`): steps printed as they return, the final message returned; `AAPP::Runner::Plan::outcome` leaves (§2.2, §2.4). Docs: `plan.md`, the sample refusal lines of `10-integration-and-rebase.md`.
+- [ ] Task 3.2: The review words (`Runner/Review/*`), the same (§2.2).
+- [ ] Task 3.3: The issue words (`Runner/Issue.pm` and `Runner/Issue/*`), the same; `AAPP::Runner::Issue::outcome` leaves (§2.4). Docs: `issue.md`.
+- [ ] Task 3.4: The group words (`Runner/Group.pm` and `Runner/Group/*`), the same. Docs: `group.md`.
+- [ ] Task 3.5: `commit` and `amend` (`Runner/Commit.pm`, `Runner/Commit/Request.pm`, `Runner/Amend.pm`); `kit` and `notice` leave (§2.4). Docs: `commit.md`.
+- [ ] Task 3.6: The setup commands (`init`, `install`, `uninstall`, `upgrade`, `develop`, `version`, `help`, `hooks`, `plugins`): progress through `print_msg`, views through the renderer (§2.3). Docs: `install.md`, `hooks.md` (verb).
+- [ ] Task 3.7: The other commands (`note`, `companion`, `ai`, `offline`, `pause`, `pickup`, `status`, `release`, `test`) and the test engine's summary line (`AAPP::Tests`, `AAPP::TestRepo`), the same (§2.3). Docs: `pause.md`, `status.md`, `test.md`, `test_engine.md`.
+- [ ] Task 3.8: `AAPP::Util::call_with_message` leaves with its export, its test and its contract line, no caller being left (§2.4).
+
+### Phase 4: The hooks
+- [ ] Task 4.1: The hooks and the `aapp` entry print their banners through `print_msg` under their own names, and print the messages of the helpers they call (§2.3). Docs: `hooks.md` (core).
+
+### Phase 5: Verification
+- [ ] Task 5.1: Full suite (`aapp test strict quiet`), on the feature branch; log every finding outside the Target Files as an issue (`aapp issue log`).
+- [ ] Task 5.2: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the changes (Task 0.1).
 
 ---
 
@@ -64,23 +118,182 @@ Written at this plan's turn (§5).
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose.
-- [ ] `lib/AAPP/Util.pm` -> `call_with_message` leaves (Task 1.1).
-- [ ] `t/core/util.t` -> Its test leaves (Task 1.1).
-- [ ] `lib/docs/core/util.md` -> Its contract line leaves (Task 1.1).
-- [ ] `lib/AAPP/Runner/Commit.pm` -> Takes `changelog_sync`'s notices (Task 1.1).
-- [ ] `lib/AAPP/Plan.pm` -> Takes `changelog_sync`'s notices; its engine functions return their message (Tasks 1.1, 2.1).
-- [ ] `lib/AAPP/Runner/Plan.pm` -> `outcome` leaves (Task 2.1).
-- [ ] `lib/AAPP/Runner/Issue.pm` -> `outcome` leaves (Task 2.2).
+- [ ] `lib/AAPP/Constants.pm` -> The one message line (Task 1.1).
+- [ ] `lib/AAPP/Logger.pm` -> The one message line (Task 1.1).
+- [ ] `lib/AAPP/Runner.pm` -> The one message line (Task 1.1).
+- [ ] `lib/AAPP/Adoption.pm` -> Returns its messages; takes its callees' messages (Task 2.1).
+- [ ] `lib/AAPP/Attribution.pm` -> Returns its messages; takes its callees' messages (Task 2.1).
+- [ ] `lib/AAPP/Config.pm` -> Returns its messages; takes its callees' messages (Task 2.1).
+- [ ] `lib/AAPP/Doc.pm` -> Returns its messages; takes its callees' messages (Task 2.1).
+- [ ] `lib/AAPP/JSON.pm` -> Returns its messages; takes its callees' messages (Task 2.1).
+- [ ] `lib/AAPP/LockBroker.pm` -> Returns its messages; takes its callees' messages (Task 2.1).
+- [ ] `lib/AAPP/Output.pm` -> Returns its messages; takes its callees' messages (Task 2.1).
+- [ ] `lib/AAPP/Paths.pm` -> Returns its messages; takes its callees' messages (Task 2.1).
+- [ ] `lib/AAPP/Pickup.pm` -> Returns its messages; takes its callees' messages (Task 2.1).
+- [ ] `lib/AAPP/State.pm` -> Returns its messages; takes its callees' messages (Task 2.1).
+- [ ] `lib/AAPP/Text.pm` -> Returns its messages; takes its callees' messages (Task 2.1).
+- [ ] `lib/AAPP/CommitEngine.pm` -> Returns its messages; takes its callees' messages (Task 2.2).
+- [ ] `lib/AAPP/Governance.pm` -> Returns its messages; takes its callees' messages (Task 2.2).
+- [ ] `lib/AAPP/GroupDocs.pm` -> Returns its messages; takes its callees' messages (Task 2.2).
+- [ ] `lib/AAPP/Health.pm` -> Returns its messages; takes its callees' messages (Task 2.2).
+- [ ] `lib/AAPP/MiniPlan.pm` -> Returns its messages; takes its callees' messages (Task 2.2).
+- [ ] `lib/AAPP/Pause.pm` -> Returns its messages; takes its callees' messages (Task 2.2).
+- [ ] `lib/AAPP/Rebase.pm` -> Returns its messages; takes its callees' messages (Task 2.2).
+- [ ] `lib/AAPP/Review.pm` -> Returns its messages; takes its callees' messages (Task 2.2).
+- [ ] `lib/AAPP/Sync.pm` -> Returns its messages; takes its callees' messages (Task 2.2).
+- [ ] `lib/AAPP/Plan.pm` -> Returns its messages; prints its steps' messages (Task 2.3).
+- [ ] `lib/AAPP/Issue.pm` -> Returns its messages; prints its steps' messages (Task 2.4).
+- [ ] `lib/AAPP/Runner/Plan/Abort.pm` -> Plan word: steps printed as they return, final message returned (Task 3.1).
+- [ ] `lib/AAPP/Runner/Plan/Active.pm` -> Plan word: steps printed as they return, final message returned (Task 3.1).
+- [ ] `lib/AAPP/Runner/Plan/Block.pm` -> Plan word: steps printed as they return, final message returned (Task 3.1).
+- [ ] `lib/AAPP/Runner/Plan/Closes.pm` -> Plan word: steps printed as they return, final message returned (Task 3.1).
+- [ ] `lib/AAPP/Runner/Plan/Commit.pm` -> Plan word: steps printed as they return, final message returned (Task 3.1).
+- [ ] `lib/AAPP/Runner/Plan/ConflictCheck.pm` -> Plan word: steps printed as they return, final message returned (Task 3.1).
+- [ ] `lib/AAPP/Runner/Plan/ConflictFree.pm` -> Plan word: steps printed as they return, final message returned (Task 3.1).
+- [ ] `lib/AAPP/Runner/Plan/Done.pm` -> Plan word: steps printed as they return, final message returned (Task 3.1).
+- [ ] `lib/AAPP/Runner/Plan/Draft.pm` -> Plan word: steps printed as they return, final message returned (Task 3.1).
+- [ ] `lib/AAPP/Runner/Plan/Freeze.pm` -> Plan word: steps printed as they return, final message returned (Task 3.1).
+- [ ] `lib/AAPP/Runner/Plan/FreezeStart.pm` -> Plan word: steps printed as they return, final message returned (Task 3.1).
+- [ ] `lib/AAPP/Runner/Plan.pm` -> Plan word: steps printed as they return, final message returned (Task 3.1).
+- [ ] `lib/AAPP/Runner/Plan/Queue.pm` -> Plan word: steps printed as they return, final message returned (Task 3.1).
+- [ ] `lib/AAPP/Runner/Plan/Rebase.pm` -> Plan word: steps printed as they return, final message returned (Task 3.1).
+- [ ] `lib/AAPP/Runner/Plan/Rename.pm` -> Plan word: steps printed as they return, final message returned (Task 3.1).
+- [ ] `lib/AAPP/Runner/Plan/Restore.pm` -> Plan word: steps printed as they return, final message returned (Task 3.1).
+- [ ] `lib/AAPP/Runner/Plan/Start.pm` -> Plan word: steps printed as they return, final message returned (Task 3.1).
+- [ ] `lib/AAPP/Runner/Plan/Status.pm` -> Plan word: steps printed as they return, final message returned (Task 3.1).
+- [ ] `lib/AAPP/Runner/Plan/Tdd.pm` -> Plan word: steps printed as they return, final message returned (Task 3.1).
+- [ ] `lib/AAPP/Runner/Plan/Unblock.pm` -> Plan word: steps printed as they return, final message returned (Task 3.1).
+- [ ] `lib/AAPP/Runner/Review/Check.pm` -> Review word: steps printed as they return, final message returned (Task 3.2).
+- [ ] `lib/AAPP/Runner/Review/Draft.pm` -> Review word: steps printed as they return, final message returned (Task 3.2).
+- [ ] `lib/AAPP/Runner/Review/Fix.pm` -> Review word: steps printed as they return, final message returned (Task 3.2).
+- [ ] `lib/AAPP/Runner/Review/Flag.pm` -> Review word: steps printed as they return, final message returned (Task 3.2).
+- [ ] `lib/AAPP/Runner/Issue/Abort.pm` -> Issue word: steps printed as they return, final message returned (Task 3.3).
+- [ ] `lib/AAPP/Runner/Issue/Branch.pm` -> Issue word: steps printed as they return, final message returned (Task 3.3).
+- [ ] `lib/AAPP/Runner/Issue/Close.pm` -> Issue word: steps printed as they return, final message returned (Task 3.3).
+- [ ] `lib/AAPP/Runner/Issue/Commit.pm` -> Issue word: steps printed as they return, final message returned (Task 3.3).
+- [ ] `lib/AAPP/Runner/Issue/Fix.pm` -> Issue word: steps printed as they return, final message returned (Task 3.3).
+- [ ] `lib/AAPP/Runner/Issue/Hotfix.pm` -> Issue word: steps printed as they return, final message returned (Task 3.3).
+- [ ] `lib/AAPP/Runner/Issue/List.pm` -> Issue word: steps printed as they return, final message returned (Task 3.3).
+- [ ] `lib/AAPP/Runner/Issue/Log.pm` -> Issue word: steps printed as they return, final message returned (Task 3.3).
+- [ ] `lib/AAPP/Runner/Issue/Note.pm` -> Issue word: steps printed as they return, final message returned (Task 3.3).
+- [ ] `lib/AAPP/Runner/Issue.pm` -> Issue word: steps printed as they return, final message returned (Task 3.3).
+- [ ] `lib/AAPP/Runner/Issue/Queue.pm` -> Issue word: steps printed as they return, final message returned (Task 3.3).
+- [ ] `lib/AAPP/Runner/Group/Add.pm` -> Group word: steps printed as they return, final message returned (Task 3.4).
+- [ ] `lib/AAPP/Runner/Group/Check.pm` -> Group word: steps printed as they return, final message returned (Task 3.4).
+- [ ] `lib/AAPP/Runner/Group/Done.pm` -> Group word: steps printed as they return, final message returned (Task 3.4).
+- [ ] `lib/AAPP/Runner/Group/Info.pm` -> Group word: steps printed as they return, final message returned (Task 3.4).
+- [ ] `lib/AAPP/Runner/Group/Landing.pm` -> Group word: steps printed as they return, final message returned (Task 3.4).
+- [ ] `lib/AAPP/Runner/Group/Order.pm` -> Group word: steps printed as they return, final message returned (Task 3.4).
+- [ ] `lib/AAPP/Runner/Group.pm` -> Group word: steps printed as they return, final message returned (Task 3.4).
+- [ ] `lib/AAPP/Runner/Group/Remove.pm` -> Group word: steps printed as they return, final message returned (Task 3.4).
+- [ ] `lib/AAPP/Runner/Group/Spec.pm` -> Group word: steps printed as they return, final message returned (Task 3.4).
+- [ ] `lib/AAPP/Runner/Group/Start.pm` -> Group word: steps printed as they return, final message returned (Task 3.4).
+- [ ] `lib/AAPP/Runner/Amend.pm` -> Commit and amend: steps printed as they return (Task 3.5).
+- [ ] `lib/AAPP/Runner/Commit.pm` -> Commit and amend: steps printed as they return (Task 3.5).
+- [ ] `lib/AAPP/Runner/Commit/Request.pm` -> Commit and amend: steps printed as they return (Task 3.5).
+- [ ] `lib/AAPP/Runner/Develop.pm` -> Setup command: progress through print_msg, view through the renderer (Task 3.6).
+- [ ] `lib/AAPP/Runner/Help.pm` -> Setup command: progress through print_msg, view through the renderer (Task 3.6).
+- [ ] `lib/AAPP/Runner/Hooks/Events.pm` -> Setup command: progress through print_msg, view through the renderer (Task 3.6).
+- [ ] `lib/AAPP/Runner/Hooks/Hash.pm` -> Setup command: progress through print_msg, view through the renderer (Task 3.6).
+- [ ] `lib/AAPP/Runner/Hooks/List.pm` -> Setup command: progress through print_msg, view through the renderer (Task 3.6).
+- [ ] `lib/AAPP/Runner/Hooks.pm` -> Setup command: progress through print_msg, view through the renderer (Task 3.6).
+- [ ] `lib/AAPP/Runner/Hooks/Test.pm` -> Setup command: progress through print_msg, view through the renderer (Task 3.6).
+- [ ] `lib/AAPP/Runner/Init.pm` -> Setup command: progress through print_msg, view through the renderer (Task 3.6).
+- [ ] `lib/AAPP/Runner/Install.pm` -> Setup command: progress through print_msg, view through the renderer (Task 3.6).
+- [ ] `lib/AAPP/Runner/Plugins/List.pm` -> Setup command: progress through print_msg, view through the renderer (Task 3.6).
+- [ ] `lib/AAPP/Runner/Uninstall.pm` -> Setup command: progress through print_msg, view through the renderer (Task 3.6).
+- [ ] `lib/AAPP/Runner/Upgrade.pm` -> Setup command: progress through print_msg, view through the renderer (Task 3.6).
+- [ ] `lib/AAPP/Runner/Version.pm` -> Setup command: progress through print_msg, view through the renderer (Task 3.6).
+- [ ] `lib/AAPP/Runner/Ai/Credits.pm` -> Command: messages through print_msg, view through the renderer (Task 3.7).
+- [ ] `lib/AAPP/Runner/Ai.pm` -> Command: messages through print_msg, view through the renderer (Task 3.7).
+- [ ] `lib/AAPP/Runner/Ai/Status.pm` -> Command: messages through print_msg, view through the renderer (Task 3.7).
+- [ ] `lib/AAPP/Runner/Companion/Add.pm` -> Command: messages through print_msg, view through the renderer (Task 3.7).
+- [ ] `lib/AAPP/Runner/Companion/List.pm` -> Command: messages through print_msg, view through the renderer (Task 3.7).
+- [ ] `lib/AAPP/Runner/Companion.pm` -> Command: messages through print_msg, view through the renderer (Task 3.7).
+- [ ] `lib/AAPP/Runner/Companion/Push.pm` -> Command: messages through print_msg, view through the renderer (Task 3.7).
+- [ ] `lib/AAPP/Runner/Companion/Remove.pm` -> Command: messages through print_msg, view through the renderer (Task 3.7).
+- [ ] `lib/AAPP/Runner/Companion/Status.pm` -> Command: messages through print_msg, view through the renderer (Task 3.7).
+- [ ] `lib/AAPP/Runner/Note.pm` -> Command: messages through print_msg, view through the renderer (Task 3.7).
+- [ ] `lib/AAPP/Runner/Note/Stage.pm` -> Command: messages through print_msg, view through the renderer (Task 3.7).
+- [ ] `lib/AAPP/Runner/Note/Status.pm` -> Command: messages through print_msg, view through the renderer (Task 3.7).
+- [ ] `lib/AAPP/Runner/Offline.pm` -> Command: messages through print_msg, view through the renderer (Task 3.7).
+- [ ] `lib/AAPP/Runner/Pause/Hold.pm` -> Command: messages through print_msg, view through the renderer (Task 3.7).
+- [ ] `lib/AAPP/Runner/Pause/Resume.pm` -> Command: messages through print_msg, view through the renderer (Task 3.7).
+- [ ] `lib/AAPP/Runner/Pause/Status.pm` -> Command: messages through print_msg, view through the renderer (Task 3.7).
+- [ ] `lib/AAPP/Runner/Pickup/Categories.pm` -> Command: messages through print_msg, view through the renderer (Task 3.7).
+- [ ] `lib/AAPP/Runner/Pickup/Draft.pm` -> Command: messages through print_msg, view through the renderer (Task 3.7).
+- [ ] `lib/AAPP/Runner/Pickup/List.pm` -> Command: messages through print_msg, view through the renderer (Task 3.7).
+- [ ] `lib/AAPP/Runner/Pickup.pm` -> Command: messages through print_msg, view through the renderer (Task 3.7).
+- [ ] `lib/AAPP/Runner/Release.pm` -> Command: messages through print_msg, view through the renderer (Task 3.7).
+- [ ] `lib/AAPP/Runner/Status.pm` -> Command: messages through print_msg, view through the renderer (Task 3.7).
+- [ ] `lib/AAPP/Runner/Test.pm` -> Command: messages through print_msg, view through the renderer (Task 3.7).
+- [ ] `lib/AAPP/TestRepo.pm` -> Command: messages through print_msg, view through the renderer (Task 3.7).
+- [ ] `lib/AAPP/Tests.pm` -> Command: messages through print_msg, view through the renderer (Task 3.7).
+- [ ] `lib/AAPP/Util.pm` -> call_with_message leaves (Task 3.8).
+- [ ] `aapp` -> Hook: its banners through print_msg under its hook name (Task 4.1).
+- [ ] `lib/AAPP/HookDispatcher.pm` -> Hook: its banners through print_msg under its hook name (Task 4.1).
+- [ ] `lib/AAPP/Hooks/CommitMsg.pm` -> Hook: its banners through print_msg under its hook name (Task 4.1).
+- [ ] `lib/AAPP/Hooks/PostCommit.pm` -> Hook: its banners through print_msg under its hook name (Task 4.1).
+- [ ] `lib/AAPP/Hooks/PostRewrite.pm` -> Hook: its banners through print_msg under its hook name (Task 4.1).
+- [ ] `lib/AAPP/Hooks/PreCommitDevelop.pm` -> Hook: its banners through print_msg under its hook name (Task 4.1).
+- [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Hook: its banners through print_msg under its hook name (Task 4.1).
+- [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Hook: its banners through print_msg under its hook name (Task 4.1).
+- [ ] `t/core/runner.t` -> The message line's tests (Task 1.1).
+- [ ] `t/core/output_json.t` -> The document's `notices` (Task 1.1).
+- [ ] `t/core/aapp_lib.t` -> `plan_tdd_correspondence` returns its message (Task 2.1).
+- [ ] `t/core/plan_resolver.t` -> The resolvers and the Health pairs return their messages (Tasks 2.1, 2.2).
+- [ ] `t/core/paths.t` -> Paths returns its messages (Task 2.1).
+- [ ] `t/core/config.t` -> Config returns its messages (Task 2.1).
+- [ ] `t/core/plan_states.t` -> `plan_set_status` returns its message (Task 2.1).
+- [ ] `t/core/doc_plan.t` -> Doc returns its messages (Task 2.1).
+- [ ] `t/core/lock_broker.t` -> LockBroker returns its messages (Task 2.1).
+- [ ] `t/core/rebase.t` -> Rebase returns its messages (Task 2.2).
+- [ ] `t/core/group_docs.t` -> GroupDocs returns its messages (Task 2.2).
+- [ ] `t/core/sync.t` -> Sync's progress through print_msg (Task 2.2).
+- [ ] `t/verb/issue.t` -> Health's checks and the issue words (Tasks 2.2, 3.3).
+- [ ] `t/verb/commit.t` -> `MiniPlan::land` and the commit words (Tasks 2.2, 3.5).
+- [ ] `t/verb/plan/abort.t` -> The abort word's lines (Task 3.1).
+- [ ] `t/verb/hooks.t` -> The hooks words' lines (Task 3.6).
+- [ ] `t/verb/status.t` -> The board as a view (Task 3.7).
+- [ ] `t/core/test_engine.t` -> The test summary through print_msg (Task 3.7).
+- [ ] `t/core/util.t` -> `test_call_with_message` leaves (Task 3.8).
+- [ ] `t/core/pre-commit.t` -> The hook's banners (Task 4.1).
+- [ ] `t/core/write-guard.t` -> The guard's banners (Task 4.1).
+- [ ] `t/core/notes.t` -> The note hooks' lines (Task 4.1).
+- [ ] `lib/docs/core/runner.md` -> The message line, verbosity, the view, the result (Task 1.1).
+- [ ] `lib/docs/core/output_json.md` -> The document's `notices` (Task 1.1).
+- [ ] `lib/docs/core/doc.md` -> Returned messages (Task 2.1).
+- [ ] `lib/docs/core/plan_resolver.md` -> Returned messages (Task 2.1).
+- [ ] `lib/docs/core/lock_broker.md` -> Returned messages (Task 2.1).
+- [ ] `lib/docs/core/integrate.md` -> Returned messages (Task 2.2).
+- [ ] `lib/docs/verbs/plan.md` -> The plan words' lines (Task 3.1).
+- [ ] `lib/docs/verbs/issue.md` -> The issue words' lines (Task 3.3).
+- [ ] `lib/docs/verbs/group.md` -> The group words' lines (Task 3.4).
+- [ ] `lib/docs/verbs/commit.md` -> The commit words' lines (Task 3.5).
+- [ ] `lib/docs/core/install.md` -> Setup progress lines (Task 3.6).
+- [ ] `lib/docs/verbs/hooks.md` -> The hooks words' lines (Task 3.6).
+- [ ] `lib/docs/verbs/pause.md` -> The pause words' lines (Task 3.7).
+- [ ] `lib/docs/verbs/status.md` -> The board as a view (Task 3.7).
+- [ ] `lib/docs/verbs/test.md` -> The summary line (Task 3.7).
+- [ ] `lib/docs/core/test_engine.md` -> The summary line (Task 3.7).
+- [ ] `lib/docs/core/util.md` -> `call_with_message`'s line leaves (Task 3.8).
+- [ ] `lib/docs/core/hooks.md` -> The hooks' banners (Task 4.1).
+- [ ] `docs/reference/02-cli-commands-and-verbs.md` -> `quiet` is verbosity 0 for the run (Task 1.1).
+- [ ] `docs/reference/03-configuration-matrix.md` -> `aapp.verbosity`; the log line (Task 1.1).
+- [ ] `docs/reference/08-output-json.md` -> `notices` (Task 1.1).
+- [ ] `docs/reference/10-integration-and-rebase.md` -> Its sample refusal lines name the command (Task 3.1).
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `.agents/` -> The installed copies follow the templates through `aapp init`.
+- [ ] `ARCHITECTURE.md` -> P-204's `## Architecture & Codemap` holds the changes.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] Write the test inventory and complete the Target Files at this plan's turn, after P-220 has landed: every caller of `call_with_message` and `outcome` (runners and the engine modules they wrap), their tests and contract lines.
+* [ ] The JSON document's `notices` field: with step lines printed as they return (to stderr under `json`), nothing fills it. `docs/reference/08-output-json.md` stays at `1.0` and only adds fields (P-204 §2). Keep the field, always empty, or another way?
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 * **2026-12-12:** Drafted as a P-204 member: `call_with_message` (P-220's Task 4.1) and `outcome` (P-220's Task 4.7) moved here from P-220; `AAPP::Runner::Issue::outcome` added.
+* **2026-12-12:** Refined for freeze: one message path (every function returns its message; one `print_msg` derives the tag from the rc, names the command, prints and logs by `aapp.verbosity`); messages and views; every `ERROR` print a returned refusal; the hooks' banners; the Target Files and the test inventory.
