@@ -61,6 +61,19 @@ sub test_list_empty_and_populated
     return 1;
 }
 
+sub test_bare_pickup_advisory
+{
+    my ($self) = @_;
+    my $r_add = $self->verb_call( 'pickup', 'add', 'Bare Noun Idea', 'Listed only by list' );
+    $self->eq_or_die( $r_add->{exit}, 0, 'add exits 0', $r_add->{err} );
+    my $bare = $self->verb_call('pickup');
+    $self->eq_or_die( $bare->{exit}, 0, 'a bare pickup exits 0', $bare->{err} );
+    $self->match_or_die( $bare->{out}, qr/aapp pickup <word>: list, categories, .*; see 'aapp help pickup'/, 'it answers the advisory' );
+    $self->true_or_die( $bare->{out} !~ /Bare Noun Idea/, 'and lists nothing', $bare->{out} );
+    $self->match_or_die( $self->verb_call( 'pickup', 'list' )->{out}, qr/Bare Noun Idea/, 'pickup list lists' );
+    return 1;
+}
+
 sub test_list_search_keyword
 {
     my ($self) = @_;

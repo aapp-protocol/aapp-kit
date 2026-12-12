@@ -23,7 +23,7 @@
 
 ## Failure modes
 Every refusal comes before any change (exit 1):
-- a bare `aapp group` prints the help (exit 0); an unknown word -> names the known ones and `aapp help group`
+- a bare `aapp group` answers `aapp group <word>: <its words>; see 'aapp help group'` (exit 0); an unknown word -> names the known ones and `aapp help group`
 - an unknown argument, a missing `<gid>`, `<pid>` or position, a missing or empty text -> names the argument and `aapp help group`
 - `<gid>` names no plan, or a plan that is no group plan -> `start` and `done` name `aapp plan start <pid>` / `aapp plan done <pid>`
 - `landing`: no value, more than one, or another value -> names `feature` and `parent`; the group frozen or later -> names the way back (its Status to 📝 Refining, then `landing` again)
@@ -41,7 +41,7 @@ Every refusal comes before any change (exit 1):
 ## Tests
 Run: `aapp test verb group`
 
-- `t/verb/group.t::test_bare_group_runs_info` -> `aapp group <gid>` prints the same board as `group info <gid>`; a bare `aapp group` prints its help
+- `t/verb/group.t::test_bare_group_runs_info` -> `aapp group <gid>` prints the same board as `group info <gid>`; a bare `aapp group` answers the advisory
 - `t/verb/group.t::test_info_board_order_and_tails` -> rows in §3 order; tails: worktree, archive folder and commit, blocking issue, `current/`; the progress and the next member
 - `t/verb/group.t::test_info_status_by_name_not_glyph` -> a status is read by its name; another glyph, or none, changes nothing
 - `t/verb/group.t::test_info_finds_done_and_released_members` -> members in `done/` and `release/*/plans/` are found and counted
@@ -65,7 +65,6 @@ Run: `aapp test verb group`
 - `t/verb/group.t::test_strict_add_reports_r_num` -> a strict-mode add's `post-refine` (kind `group`) carries the R line it wrote (`r_num` `R<n>`) and its text
 - `t/verb/group.t::test_add_pre_start_blocked_allowed` -> a blocked plan not yet started is added; a halted (`was ⚡`) plan is refused
 - `t/verb/group.t::test_remove_refuses_started_and_removes_membership` -> refuses a started member; clears `Group`, the `Members` entry and the §3 line in one `group(remove):` commit; a plan not in the group: exit 0, no commit
-- `t/verb/group.t::test_plan_words_lose_join_and_leave` -> `aapp plan join` and `aapp plan leave` are unknown words
 - `t/verb/group.t::test_add_positions_keep_header_and_order_in_sync` -> `top`, `last`, `before <id>`, `after <id>` each write header and §3 in one `group(add):` commit of the plan and the group
 - `t/verb/group.t::test_add_refuses_missing_or_dashed_text` -> no text, an empty text, or text with ` — `: refused before any write
 - `t/verb/group.t::test_add_refuses_a_slug` -> only an existing plan id is added; a slug or an unknown id is refused

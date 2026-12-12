@@ -34,7 +34,7 @@ aapp release <version-or-bump> yes push
 ### 4. Headless CI/CD JSON Mode
 Emit structured machine-readable JSON release data directly to stdout:
 ```bash
-aapp release <version-or-bump> json yes
+aapp release <version-or-bump> yes json
 ```
 
 ## Execution Pipeline

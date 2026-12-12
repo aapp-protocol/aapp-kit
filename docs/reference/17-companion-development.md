@@ -21,7 +21,7 @@ aapp companion push <name>                   # push the companion to its upstrea
 aapp companion remove <name> [ force ]       # unregister it
 ```
 
-A bare `aapp companion` prints its help.
+A bare `aapp companion` answers one line: its words and `see 'aapp help companion'`.
 
 `<name>` is lowercase letters, digits, `-` and `_`, and unique. Each companion is recorded in `.git/config` (`aapp.companion.<name>.path` and `.mode`, [settings](03-configuration-matrix.md#companion)) and its path is added to `aapp.allowPath`.
 

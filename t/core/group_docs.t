@@ -128,7 +128,6 @@ sub test_changed_section_refuses
     $self->eq_or_die( AAPP::Tests::read_text('ARCH.md'), $before, 'the file is left as it was' );
     $self->match_or_die( $r->{err}, qr/## Modules/, 'the refusal names the section' );
     $self->match_or_die( $r->{err}, qr/'aapp amend decision \S* *<n> "<reason>"'/, 'the refusal names aapp amend decision (the fixture group has no id)' );
-    $self->true_or_die( index( $r->{err}, 'aapp plan amend' ) < 0, 'and no old form', $r->{err} );
 
     files($self);
     stamp( $self, 'ARCHITECTURE.md', 'ARCH.md' );

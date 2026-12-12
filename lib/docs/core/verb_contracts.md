@@ -14,4 +14,5 @@ Run: `aapp test verb_contracts`
 - `t/core/verb_contracts.t::test_rules_file_has_no_walkthroughs` -> the rules file holds no verb walkthroughs and keeps the planning invariant
 - `t/core/verb_contracts.t::test_rules_file_points_to_help` -> the rules file names `/aapp` and `aapp help <verb>`
 - `t/core/verb_contracts.t::test_every_skill_in_rules_index` -> every kit skill has a row in the rules file's skill index
+- `t/core/verb_contracts.t::test_forms_follow_notation` -> every contract's first-line form (split at each `|` outside brackets) and every `aapp ` line of a `text` block in `docs/reference/02-cli-commands-and-verbs.md` has balanced `[ ]` and `( )`, a space inside each, no `…`, and `...` only right after a `]`; a direct read of the files
 - `t/core/verb_contracts.t::test_help_unknown_verb_refuses` -> `aapp help` with an unknown verb exits non-zero

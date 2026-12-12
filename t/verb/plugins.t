@@ -40,13 +40,12 @@ sub test_plugins_list
     return 1;
 }
 
-sub test_plugins_bare_prints_help
+sub test_plugins_bare_advisory
 {
     my ($self) = @_;
     my $r = $self->verb_call('plugins');
     $self->eq_or_die( $r->{exit}, 0, 'a bare plugins exits 0' );
-    $self->eq_or_die( $r->{out}, $self->verb_call( 'help', 'plugins' )->{out}, "it prints 'aapp help plugins'" );
-    $self->match_or_die( $r->{out}, qr/plugins list/, 'its form included' );
+    $self->match_or_die( $r->{out}, qr/aapp plugins <word>: list; see 'aapp help plugins'/, 'it answers the advisory' );
     return 1;
 }
 

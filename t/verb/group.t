@@ -140,8 +140,8 @@ sub test_bare_group_runs_info
     $self->eq_or_die( $bare->{exit}, 0, 'the bare group id runs', $bare->{all} );
     $self->eq_or_die( $bare->{out}, $info->{out}, 'the same board as group info' );
     my $help = group($self);
-    $self->eq_or_die( $help->{exit}, 0, 'a bare noun prints its help' );
-    $self->match_or_die( $help->{out}, qr/^aapp group \[ info \] <gid>/m, 'the help form' );
+    $self->eq_or_die( $help->{exit}, 0, 'a bare noun exits 0' );
+    $self->match_or_die( $help->{out}, qr/aapp group <word>: info, .*; see 'aapp help group'/, 'it answers the advisory' );
     return 1;
 }
 
@@ -542,18 +542,6 @@ sub test_remove_refuses_started_and_removes_membership
     my $again  = group( $self, 'remove', 'P-10', 'P-3' );
     $self->eq_or_die( $again->{exit}, 0, 'removing a plan not in the group is exit 0' );
     $self->eq_or_die( plans_head($self), $before, 'and creates no commit' );
-    return 1;
-}
-
-sub test_plan_words_lose_join_and_leave
-{
-    my ($self) = @_;
-    seed_membership($self);
-    foreach my $word (qw(join leave)) {
-        my $r = $self->verb_call( 'plan', $word, 'P-1', 'P-10' );
-        $self->eq_or_die( $r->{exit}, 1, "plan $word refused" );
-        $self->match_or_die( $r->{out} . $r->{err}, qr/Unknown plan word '\Q$word\E'/, 'as an unknown word' );
-    }
     return 1;
 }
 

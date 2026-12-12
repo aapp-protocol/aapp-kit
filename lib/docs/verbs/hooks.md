@@ -11,7 +11,7 @@
     - `event <event>` (optional): an event of the catalog; default `pre-freeze`
     - `timeout <seconds>` (optional): a whole number of seconds, 1 or more; default 10
     - `mode <mode>` (optional): one of `gate notify` (`AAPP::Hook::MODES`); default `notify` for a `post-*` event, else `gate` (`AAPP::Hook::default_mode`)
-- `aapp hooks` alone prints `aapp help hooks`'s text and changes nothing; an unknown word is refused, naming the words
+- `aapp hooks` alone answers `aapp hooks <word>: <its words>; see 'aapp help hooks'` and changes nothing; an unknown word is refused, naming the words
 - `json` and `quiet` are read from the end; any other argument refuses the command before any write
 - configuration keys read: `aapp.hook.<event>` (local overrides), `aapp.allowLocalHooks`
 
@@ -40,7 +40,7 @@
 ## Tests
 Run: `aapp test verb hooks`
 
-- `t/verb/hooks.t::test_hooks_bare_prints_help` -> `aapp hooks` prints `aapp help hooks`'s text, its forms included, and exits 0
+- `t/verb/hooks.t::test_hooks_bare_advisory` -> `aapp hooks` answers the advisory, naming its words, and exits 0
 - `t/verb/hooks.t::test_hooks_list_states` -> registered hooks with mode, timeout and state, local overrides and samples; under `json` one document
 - `t/verb/hooks.t::test_hooks_test_sets_dry_run` -> the handler reads `"dry_run": true` on stdin and `AAPP_DRY_RUN=1` in its environment; the command says a handler that ignores it acts for real
 - `t/verb/hooks.t::test_hooks_test_unknown_event_refused` -> an event outside the catalog is refused by its check

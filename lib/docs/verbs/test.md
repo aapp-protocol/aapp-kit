@@ -57,4 +57,3 @@ Run: `aapp test verb test`
 - `t/verb/test.t::test_file_runs_named_files_only` -> `file <name>` selects the named file only: a verb file without the core, a core file alone; an unknown name or a bare `file` (the `one-plus` count): exit 1 (P-163)
 - `t/verb/test.t::test_modifiers_after_names` -> `test file a strict bail` runs `a` with both modifiers; `test strict file a` is refused
 - `t/verb/test.t::test_json_result_stream_to_stderr` -> under `json` stdout holds one object with the counts, the failed and the skipped tests; the TAP lines are on stderr
-- `t/verb/test.t::test_help_is_the_one_help` -> a placeholder (1 = 1) for P-217's required test; P-220 Task 4.4 removes it with the trailing `help`

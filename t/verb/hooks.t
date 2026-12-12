@@ -48,13 +48,12 @@ sub registered_line
     return $line;
 }
 
-sub test_hooks_bare_prints_help
+sub test_hooks_bare_advisory
 {
     my ($self) = @_;
     my $r = $self->verb_call('hooks');
     $self->eq_or_die( $r->{exit}, 0, 'a bare hooks exits 0' );
-    $self->eq_or_die( $r->{out}, $self->verb_call( 'help', 'hooks' )->{out}, "it prints 'aapp help hooks'" );
-    $self->match_or_die( $r->{out}, qr/hooks hash <path> \[ event <event> \] \[ timeout <seconds> \] \[ mode <mode> \]/, 'its forms included' );
+    $self->match_or_die( $r->{out}, qr/aapp hooks <word>: .*\bhash\b.*; see 'aapp help hooks'/, 'it answers the advisory, naming its words' );
     return 1;
 }
 

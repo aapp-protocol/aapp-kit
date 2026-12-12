@@ -266,7 +266,7 @@ aapp hooks hash .agents/hooks/event-logger event post-done timeout 10 mode notif
 | `aapp hooks hash <path> [ event <event> ] [ timeout <seconds> ] [ mode <gate\|notify> ]` | Prints the file's SHA-256 as a ready `registry.tsv` line on stdout (its title on stderr); append it with `>> .agents/skills/aapp-hooks/registry.tsv`. Defaults: `event pre-freeze`, `timeout 10`, `mode notify` for a `post-*` event, else `gate`. Run it again whenever the handler changes. |
 | `aapp plugins list` | The kit's reserved plugin names (installed or not), then your own plugins in `.agents/skills/` with the entrypoint each one resolves to. |
 
-`aapp hooks` or `aapp plugins` alone prints its help. During a plugin step, `hooks list`, `hooks events`, `hooks hash` and `plugins list` run; `hooks test` runs handlers and is refused.
+`aapp hooks` or `aapp plugins` alone answers one line: its words and `see 'aapp help hooks'` (or `plugins`). During a plugin step, `hooks list`, `hooks events`, `hooks hash` and `plugins list` run; `hooks test` runs handlers and is refused.
 
 Example audit:
 ```text

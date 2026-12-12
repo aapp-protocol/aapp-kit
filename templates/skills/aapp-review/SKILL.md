@@ -29,7 +29,7 @@ Review one plan, or a topic that has no plan yet. The plan's Status decides the 
 1. Read the plan's §2 (design) and §4 (Target Files), then the code it changed (`aapp plan status <id>` lists the commits).
 2. For each defect, flag one finding, from any checkout:
    ```bash
-   aapp review flag <id> "<what is wrong, where, why>" [file <path>]
+   aapp review flag <id> [ file <path> ] "<what is wrong, where, why>"
    ```
    Name the `file` the finding is about. A file outside the plan's Target Files is marked as needing an amendment: **never open the amendment request yourself**; the implementer does.
 3. Do not fix anything: the implementer answers each finding from the plan's own checkout:

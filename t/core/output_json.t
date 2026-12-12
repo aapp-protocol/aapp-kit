@@ -7,6 +7,7 @@ use 5.026;
 
 use Cwd ();
 use File::Path ();
+use POSIX ();
 use AAPP::Constants qw(RETURN_OK);
 use AAPP::Doc::Plan ();
 use AAPP::JSON ();
@@ -23,7 +24,8 @@ our %TIMEOUT = ( test_error_codes => 120, test_sync_warning_in_notices => 120 );
 # Purpose   : A project with a changelog entry, three issues (two queued, one with tracker names and two
 #             notes), a group with a member, a plan, and a pickup idea naming a kept and a gone file; then
 #             the documents every test reads: status.json, list.json, list1.json, listall.json,
-#             paused.json, error.json (with status.err), and ids.txt (the group, member and plan ids).
+#             paused.json, error.json (with status.err), ids.txt (the group, member and plan ids), and a
+#             pickup-<command>.json of each pickup command, run last.
 # Returns   : 1
 sub fixture
 {
@@ -74,6 +76,32 @@ sub fixture
     AAPP::Tests::write_text( 'status.err', $r->{err} );
     AAPP::Tests::write_text( 'error.exit', "$r->{exit}\n" );
     $self->ok_cmd( 'git', 'config', '--unset', 'aapp.statusItemsMax' );
+    my $here = Cwd::getcwd();
+    File::Path::make_path('pickup-project');
+    $self->in_dir( 'pickup-project', sub { pickup_documents( $self, $here ) } );
+    return 1;
+}
+
+# Usage     : pickup_documents($self, $dir)
+# Purpose   : In a project of its own (the briefing's documents stay as saved), a document of each pickup
+#             command, kept as $dir/pickup-<command>.json.
+# Returns   : 1
+sub pickup_documents
+{
+    my ( $self, $dir ) = @_;
+    $self->init_project();
+    File::Path::make_path('.plans/pickup/sort/tooling');
+    save( $self, "$dir/pickup-list.json",       'pickup', 'list', 'json' );
+    save( $self, "$dir/pickup-categories.json", 'pickup', 'categories', 'json' );
+    save( $self, "$dir/pickup-add.json",        'pickup', 'add', 'Json Kept Idea', 'kept for edit', 'json' );
+    $self->ok_cmd( 'aapp', 'pickup', 'add', 'Json Gone Idea', 'gone by delete' );
+    $self->ok_cmd( 'aapp', 'pickup', 'add', 'Json Draft Idea', 'drafted as a plan' );
+    save( $self, "$dir/pickup-edit.json",   'pickup', 'edit', 'Json Kept Idea', 'Json Kept Idea', 'edited', 'json' );
+    save( $self, "$dir/pickup-delete.json", 'pickup', 'delete', 'Json Gone Idea', 'json' );
+    save( $self, "$dir/pickup-draft.json",  'pickup', 'draft', 'Json Draft Idea', 'json' );
+    my $date = POSIX::strftime( '%Y-%m-%d', localtime() );
+    AAPP::Tests::write_text( '.plans/pickup.md', AAPP::Tests::read_text('.plans/pickup.md') . "- [ ] $date : Hand Idea :  : added by hand\n" );
+    save( $self, "$dir/pickup-commit.json", 'pickup', 'commit', 'a hand edit', 'json' );
     return 1;
 }
 
@@ -218,6 +246,17 @@ sub test_fields_match_reference
     };
     $plan->( $_, 'plans.items[]' ) for @{ $st->{plans}{items} };
     $check->( 'status.pickup.items[]', $_, 'pickup.items[]' ) for @{ $st->{pickup}{items} };
+    foreach my $command (qw(list categories add edit delete draft commit)) {
+        my $d    = doc( $self, "pickup-$command.json" );
+        my @keys = AAPP::JSON::key_order($d);
+        push @errors, "pickup $command: [@keys[ @env .. $#keys ]] != `pickup $command`" if join( ',', @keys[ @env .. $#keys ] ) ne join( ',', @{ $tables{"pickup $command"} // [] } );
+        $seen{"pickup $command"} = 1;
+        $check->( 'pickup idea', $d->{idea}, "pickup $command.idea" );
+        $check->( 'pickup idea', $_, "pickup $command.ideas[]" ) for @{ $d->{ideas} // [] };
+    }
+    $check->( 'pickup list.items[]',            $_, 'pickup list.items[]' )            for @{ doc( $self, 'pickup-list.json' )->{items} };
+    $check->( 'pickup categories.categories[]', $_, 'pickup categories.categories[]' ) for @{ doc( $self, 'pickup-categories.json' )->{categories} };
+    $check->( 'pickup draft.plan', doc( $self, 'pickup-draft.json' )->{plan}, 'pickup draft.plan' );
     my $e    = doc( $self, 'error.json' );
     my @keys = AAPP::JSON::key_order($e);
     push @errors, 'error document: envelope differs' if join( ',', @keys[ 0 .. $#env ] ) ne join( ',', @env );

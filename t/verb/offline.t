@@ -108,6 +108,17 @@ sub test_mount_creates_orphan_worktree
     return 1;
 } ## end sub test_mount_creates_orphan_worktree
 
+sub test_bare_offline_advisory
+{
+    my ($self) = @_;
+    sandbox($self);
+    my $r = $self->verb_call('offline');
+    $self->eq_or_die( $r->{exit}, 0, 'a bare offline exits 0', $r->{err} );
+    $self->match_or_die( $r->{out}, qr/aapp offline <word>: mount, unmount, on, off, status, sync; see 'aapp help offline'/, 'it answers the advisory' );
+    $self->true_or_die( !-d '.offline', 'nothing mounted' );
+    return 1;
+}
+
 sub test_offline_dir_excluded_locally
 {
     my ($self) = @_;

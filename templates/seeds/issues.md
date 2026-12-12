@@ -1,6 +1,6 @@
 # 🐛 Issues: Active Technical Backlog
 
-> **Rows are written by `aapp issue log`, never by hand:** `aapp issue log <sev> <type> "<symptom>" [file <path>]… [note "<text>"]` takes the id and writes the row (queueing for work is a person's step with `aapp issue queue`).
+> **Rows are written by `aapp issue log`, never by hand:** `aapp issue log <sev> <type> [ file <path> [ file <path> ]... ] [ note "<text>" ] "<symptom>"` takes the id and writes the row (queueing for work is a person's step with `aapp issue queue <num>`).
 >
 > **Active Backlog Only:** Every row below is an unresolved defect or gap. When resolved, issues are relocated to `.plans/done/000-issues-archive.md` and their line, if they were on the work queue (`issues_road_map.md`), goes.
 
@@ -19,8 +19,8 @@
   - `High`: Major functionality failure or unexpected crash.
   - `Medium`: Isolated feature failure, CLI ergonomics, portability issue.
   - `Low`: Formatting, cosmetic, or documentation drift.
-* **`Type` (Extensible Domain Taxonomy)**: Uppercase token conforming to `^[A-Z0-9_-]+$`.
-  - **Recommended Core Vocabulary**:
+* **`Type` (Extensible Domain Taxonomy)**: One word of the project's list, `aapp.issueTypes` (default `CORE`), written in the list's letters; `aapp issue log` refuses any other.
+  - **Recommended Core Vocabulary** (for the list):
     - `CORE`: Core execution engine, runtime algorithms, language internals.
     - `CLI`: Command-line interface, argument parsing, terminal output, prompts.
     - `UI`: User interface, web views, components, layout, styling, UX.
@@ -35,7 +35,7 @@
 * **`Date`**: Date discovered (`YYYY-MM-DD`).
 * **`Location`**: File path and line reference (`path/to/file.ext:123`).
 * **`Symptom / Problem`**: What is wrong, in one line of at most 250 characters. **No real data**: nothing copied from a live system (record contents, log lines, identifiers, host names). Real data goes in the note (`aapp issue log … note "<text>"`, or later `aapp issue note <num> "<text>"`), which is kept outside Git and never in this file.
-* **`Target Plan / Fix`**: Written by verbs only, never notes: empty until the issue is promoted (`aapp draft <slug> issue <num>` writes `[P-xx](current/…)`) or blocks a plan (`aapp issue hotfix` writes `blocks [P-xx](…)`). A direct fix writes its changelog entry at its first commit (`aapp commit "<msg>" changelog "<what the fix changed>"`), and `aapp issue commit` refuses any other text here.
+* **`Target Plan / Fix`**: Written by verbs only, never notes: empty until the issue is promoted (`aapp draft <slug> issue <num>` writes `[P-xx](current/…)`) or blocks a plan (`aapp issue hotfix` writes `blocks [P-xx](…)`). A direct fix writes its changelog entry at its first commit (`aapp commit changelog "<what the fix changed>" "<msg>"`), and `aapp issue commit` refuses any other text here.
 * **`Status`**: `🟡 Incubated` (recorded, unscheduled) · `🔵 Planned` (promoted to a blueprint) · `🟠 In Progress` (active execution).
   *(Note: `✅ Resolved` does NOT exist in this table; resolved items are relocated to `.plans/done/000-issues-archive.md`).*
 * **`Branch`**: The branch the issue's fix must land on. Empty means the development branch (`aapp.devBranch`). Optional, and written by verbs only: leave it empty when logging a row. `aapp issue branch <num> <name>` names a branch; `aapp issue hotfix` names the blocked plan's parent branch, or `<name>` with `branch <name>`. `aapp issue fix` opens on it, `aapp issue close` requires the fix commit in it, and a plan blocked on the issue resumes once that commit is in the plan's parent branch.

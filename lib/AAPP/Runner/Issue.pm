@@ -17,9 +17,9 @@ our @WORDS = qw(log hotfix fix queue close abort list commit branch note);
 our $ISSUE = { name => 'num', count => 'one', check => sub { return defined AAPP::State::issue_id_body( $_[0] ) ? 1 : 0; } };
 
 # Usage     : AAPP::Runner::Issue->run(@args)
-# Purpose   : The issue noun: hands its first parameter, the word, to the delegate step; a bare noun prints
-#             its help.
-# Returns   : The word's result; help's result for a bare noun; a refusal for an unknown word.
+# Purpose   : The issue noun: hands its first parameter, the word, to the delegate step; a bare noun answers
+#             the advisory.
+# Returns   : The word's result; the advisory for a bare noun; a refusal for an unknown word.
 sub run
 {
     my ( $class, @args ) = @_;

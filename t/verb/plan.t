@@ -52,13 +52,10 @@ sub test_changes_nothing
     return 1;
 }
 
-sub test_plan_status_short_form_gone
+sub test_plan_status_and_draft_alias
 {
     my ($self) = @_;
-    $self->fresh_repo('plan-status-gone');
-    my $gone = $self->run_aapp('plan-status');
-    $self->eq_or_die( $gone->{exit}, 1, 'aapp plan-status is refused' );
-    $self->match_or_die( ( $gone->{out} // '' ) . ( $gone->{err} // '' ), qr/Unknown command 'plan-status'/, 'as an unknown command' );
+    $self->fresh_repo('plan-status-alias');
     my $kept = $self->run_aapp( 'plan', 'status' );
     $self->eq_or_die( $kept->{exit}, 0, 'aapp plan status runs', ( $kept->{out} // '' ) . ( $kept->{err} // '' ) );
     my $alias = $self->run_aapp( 'draft', 'through-the-alias' );

@@ -155,8 +155,8 @@ sub run
 }
 
 # Usage     : my $rc = AAPP::Runner::call(@run_args)
-# Purpose   : Takes the trailing flags (json, quiet) and a trailing help, hands the first parameter to
-#             delegate() under AAPP::Runner, and renders what the command returns.
+# Purpose   : Takes the trailing flags (json, quiet), hands the first parameter to delegate() under
+#             AAPP::Runner, and renders what the command returns.
 # Returns   : The return number.
 sub call
 {
@@ -168,9 +168,6 @@ sub call
     }
     set_flags($flags);
     @args = @{ $flags->{args} };
-    if ( $flags->{help} && @args && $args[0] ne DEFAULT_VERB ) {
-        @args = ( DEFAULT_VERB, $args[0], $flags->{full} ? ('full') : () );
-    }
     if ( !@args ) {
         push @args, DEFAULT_VERB;
     }
@@ -195,13 +192,12 @@ sub call_module
 }
 
 # Usage     : my ($rc, $flags) = AAPP::Runner::read_flags(@args)
-# Purpose   : Takes json and quiet from the end of the arguments only, in either order, each at most once;
-#             before them a last help (-h, --help), or help full, after a command asks for its help.
-# Returns   : (RETURN_OK, { args, json, quiet, help, full }), or (RETURN_FAIL, $message) for a flag given twice.
+# Purpose   : Takes json and quiet from the end of the arguments only, in either order, each at most once.
+# Returns   : (RETURN_OK, { args, json, quiet }), or (RETURN_FAIL, $message) for a flag given twice.
 sub read_flags
 {
     my (@given) = @_;
-    my %flags = ( json => 0, quiet => 0, help => 0, full => 0 );
+    my %flags = ( json => 0, quiet => 0 );
     while ( @given && ( $given[-1] eq 'json' || $given[-1] eq 'quiet' ) ) {
         my $flag = pop(@given);
         if ( $flags{$flag} ) {
@@ -209,23 +205,7 @@ sub read_flags
         }
         $flags{$flag} = 1;
     }
-    if ( @given >= 3 && $given[-1] eq 'full' && is_help_word( $given[-2] ) ) {
-        splice( @given, -2 );
-        @flags{qw(help full)} = ( 1, 1 );
-    } elsif ( @given >= 2 && is_help_word( $given[-1] ) ) {
-        pop(@given);
-        $flags{help} = 1;
-    }
     return ( RETURN_OK, { %flags, args => \@given } );
-}
-
-# Usage     : if (is_help_word($word)) { ... }
-# Purpose   : Tells whether a word asks for help: help, -h or --help.
-# Returns   : 1 or 0.
-sub is_help_word
-{
-    my ($word) = @_;
-    return ( $word eq 'help' || $word eq '-h' || $word eq '--help' ) ? 1 : 0;
 }
 
 # Usage     : set_flags($flags)
@@ -250,16 +230,26 @@ sub refusal
 }
 
 # Usage     : my $rc = finish($answer)
-# Purpose   : What a command returned: a result is rendered; a bare number (a command not yet moved,
-#             the second path) passes through.
+# Purpose   : Renders what a command returned; anything but a result is a defect of the command, refused
+#             naming it.
 # Returns   : The return number.
 sub finish
 {
     my ($answer) = @_;
-    if ( ref($answer) eq 'HASH' ) {
-        return render( join( ' ', @words ) || 'aapp', $answer );
+    my $command = join( ' ', @words ) || 'aapp';
+    if ( ref($answer) ne 'HASH' ) {
+        return render( $command, { rc => RETURN_ERROR, message => "'$command' returned no result; it is a defect of the command", data => {}, notices => [] } );
     }
-    return $answer;
+    return render( $command, $answer );
+}
+
+# Usage     : return AAPP::Runner::advisory('issue', qw(log list))
+# Purpose   : The one answer of a bare noun: its words and its help, one line.
+# Returns   : { rc => RETURN_OK, message, data => {}, notices => [] }.
+sub advisory
+{
+    my ( $noun, @known ) = @_;
+    return { rc => RETURN_OK, message => "aapp $noun <word>: " . join( ', ', @known ) . "; see 'aapp help $noun'", data => {}, notices => [] };
 }
 
 # Usage     : my $rc = AAPP::Runner::render('plan freeze', $result)
@@ -298,17 +288,15 @@ sub render
 
 # Usage     : my $answer = AAPP::Runner::delegate('AAPP::Runner::Review', 'review word', \@words, @args)
 # Purpose   : The one dispatch step of every CLI layer: reads one parameter, loads <namespace>::<Name>
-#             ('freeze-start' -> FreezeStart) and runs it with the rest. A noun given no word prints its
-#             help; an unknown word is refused, naming the words; a module that fails to load is a crash.
-# Returns   : What the module returns (a result, or a bare number); help's result for a bare noun; a refusal
-#             result for an unknown word.
+#             ('freeze-start' -> FreezeStart) and runs it with the rest. A noun given no word answers the
+#             advisory; an unknown word is refused, naming the words; a module that fails to load is a crash.
+# Returns   : The module's result; the advisory for a bare noun; a refusal for an unknown word.
 sub delegate
 {
     my ( $namespace, $label, $known_words, @rest ) = @_;
     my $word = shift(@rest);
     if ( !defined $word ) {
-        require AAPP::Runner::Help;
-        return AAPP::Runner::Help->run( noun_of($namespace) );
+        return advisory( noun_of($namespace), @{$known_words} ? @{$known_words} : layer_words($namespace) );
     }
     push @words, $word;
     my $module = $word =~ /^[a-z][a-z0-9-]*$/ ? join( '', map { ucfirst } split( /-/, $word ) ) : '';

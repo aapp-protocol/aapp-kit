@@ -26,14 +26,13 @@ our @PLUGIN_STEP_READS = (
     qr/^(?:plan status|issue list|note show|companion list|companion status)$/,
 );
 
-# The words that ask for help: as the command they are `aapp help`; last, `aapp <command> … help` is
-# `aapp help <command>` (P-156, read by AAPP::Runner::read_flags).
+# The words that ask for help, as the command: `aapp help`, `aapp -h`, `aapp --help`.
 our @HELP_WORDS = qw(help -h --help);
 
 exit main(@ARGV);
 
 # Usage     : exit main(@ARGV)
-# Purpose   : Finds the kit, exports its paths, then answers help, asserts the repository, applies the
+# Purpose   : Finds the kit, exports its paths, then asserts the repository, applies the
 #             plugin-step gate and runs the command: a Runner module or an action plugin.
 # Returns   : The exit code (a Runner command exits itself).
 sub main
@@ -54,14 +53,7 @@ sub main
     require AAPP::Constants;
     require AAPP::Git;
     require AAPP::Runner;
-    my ( $flags_rc, $flags ) = AAPP::Runner::read_flags(@args);
     my $cmd = shift(@args) // 'help';
-
-    if ( $flags_rc == AAPP::Constants::RETURN_OK() && $flags->{help} && !grep { $_ eq $cmd } @HELP_WORDS ) {
-        if ( known_topic( $base, $cmd ) ) {
-            return run_perl( 'help', $cmd, $flags->{full} ? 'full' : () );
-        }
-    }
 
     my @words = command_words($cmd);
     my $name  = @words ? join( ' ', @words ) : $cmd;
@@ -174,23 +166,6 @@ sub no_kit
     print "   To install AAPP globally on this system, run:\n";
     print "     git clone https://github.com/aapp-protocol/aapp-kit.git\n     ./aapp-kit/aapp install\n\n";
     return 1;
-}
-
-# Usage     : if (known_topic($base, $cmd)) { ... }
-# Purpose   : Tells whether help knows the command: a row of lib/verbs.tsv or a skill in .agents/skills/.
-# Returns   : 1 or 0.
-sub known_topic
-{
-    my ( $base, $cmd ) = @_;
-    return 1 if ( AAPP::Runner::canonical_name($cmd) )[0] == AAPP::Constants::RETURN_OK();
-    if ( open( my $fh, '<:encoding(UTF-8)', "$base/lib/verbs.tsv" ) ) {
-        while ( my $line = <$fh> ) {
-            return 1 if index( $line, "$cmd\t" ) == 0;
-        }
-        close($fh);
-    }
-    my $root = repo_root();
-    return ( defined $root && -d "$root/.agents/skills/$cmd" ) ? 1 : 0;
 }
 
 # Usage     : my $root = repo_root()

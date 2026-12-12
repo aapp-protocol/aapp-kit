@@ -22,7 +22,7 @@ our %BADGE = (
 
 # Usage     : AAPP::Runner::Hooks->run( ( list | events | test | hash ) …)
 # Purpose   : The hooks noun: reads its first parameter and runs AAPP::Runner::Hooks::<Word>; a bare noun
-#             prints its help.
+#             answers the advisory.
 # Returns   : The word's result; a refusal for an unknown word.
 sub run
 {

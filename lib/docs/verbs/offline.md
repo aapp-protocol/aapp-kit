@@ -1,7 +1,7 @@
 # offline ( mount | unmount [ force ] | on | off | status | sync )
 
 ## Ingress
-- positional forms (P-210: each word read against its spec; a bare `offline` prints this help):
+- positional forms (P-210: each word read against its spec; a bare `offline` answers `aapp offline <word>: mount, unmount, on, off, status, sync; see 'aapp help offline'`, exit 0):
     - `mount`: creates or mounts the `.offline` worktree on orphan branch `offline`
     - `unmount [ force ]`: removes the worktree; `force` when something is still staged
     - `on` / `off`: sets or clears `aapp.offlineOnly` (the provider is not asked at all)
@@ -47,6 +47,7 @@
 Run: `aapp test verb offline`
 
 - `t/verb/offline.t::test_mount_creates_orphan_worktree` -> `mount` creates `.offline` on orphan branch `offline`, with its ledgers
+- `t/verb/offline.t::test_bare_offline_advisory` -> `aapp offline` alone answers the advisory, exit 0, and mounts nothing
 - `t/verb/offline.t::test_offline_dir_excluded_locally` -> `.offline/` is in `.git/info/exclude`; no commit on the code or plans branch
 - `t/verb/offline.t::test_allocate_uses_offset` -> the first staged issue is numbered highest main id plus the offset; nothing changes in `.plans`
 - `t/verb/offline.t::test_allocate_subsequent_increments_by_one` -> the next ones follow the highest offline id

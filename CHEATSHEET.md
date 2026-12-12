@@ -5,7 +5,7 @@ One page. For the full story see [README.md](README.md), [MANUAL.md](MANUAL.md),
 AAPP keeps **planning, agent rules, and git hooks out of your source tree** — in separate
 git worktrees — and stops an AI agent from editing files your plan never declared.
 
-**Reading a form:** `aapp <noun> <action> <target> [ <keyword> <value> ]... [ <token> ]... "<text>" [ json ] [ quiet ]` · no brackets = required · `[ … ]` = optional · `( a | b )` = one of · `[ x [ x ]... ]` = zero or more · `x [ x ]...` = one or more · a last `help` prints the command's help ([How to read a command line](docs/reference/02-cli-commands-and-verbs.md#how-to-read-a-command-line)).
+**Reading a form:** `aapp <noun> <action> <target> [ <keyword> <value> ]... [ <token> ]... "<text>" [ json ] [ quiet ]` · no brackets = required · `[ … ]` = optional · `( a | b )` = one of · `[ x [ x ]... ]` = zero or more · `x [ x ]...` = one or more ([How to read a command line](docs/reference/02-cli-commands-and-verbs.md#how-to-read-a-command-line)).
 
 ---
 
@@ -108,7 +108,7 @@ Plans are `P-[num]`, issues are `#[num]`. `aapp freeze P-9`, `aapp freeze 9`, an
 | `aapp uninstall` | Remove global AAPP binaries and shared directories |
 | `aapp version` | Show installed AAPP version (`-v`, `--version`) |
 | `aapp help` | Show the notation legend and the grouped command catalog (`-h`, `--help`) |
-| `aapp help <verb>` | Print that verb's synopsis, each of its forms on a line of its own, and its arguments, wrapped, from its installed contract; `aapp <verb> help` is the same |
+| `aapp help <verb>` | Print that verb's synopsis, each of its forms on a line of its own, and its arguments, wrapped, from its installed contract |
 | `aapp help <verb> full` | Print the verb's whole contract (arguments, refusals, effects, tests) |
 
 `aapp init` is idempotent — re-run it after any template change to propagate engines into `.githooks/` and `.agents/`. It never overwrites your own content and updates `.plans/adoption.md` verification ticks.

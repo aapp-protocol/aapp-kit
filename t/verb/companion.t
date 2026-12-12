@@ -229,7 +229,7 @@ sub test_add_path_or_url
     return 1;
 }
 
-sub test_companion_list_and_bare_help
+sub test_companion_list_and_bare_advisory
 {
     my ($self) = @_;
     my $comp = make_plain_repo( $self, "$self->{scratch}/comp_ls.$$" );
@@ -239,7 +239,7 @@ sub test_companion_list_and_bare_help
     $self->match_or_die( $r->{out}, qr/comp_ls\s+\[checkout\s*\]/, 'it lists the added companion' );
     my $bare = $self->verb_call('companion');
     $self->eq_or_die( $bare->{exit}, 0, 'a bare companion exits 0' );
-    $self->eq_or_die( $bare->{out}, $self->verb_call( 'help', 'companion' )->{out}, "it prints 'aapp help companion'" );
+    $self->match_or_die( $bare->{out}, qr/aapp companion <word>: .*\blist\b.*; see 'aapp help companion'/, 'it answers the advisory' );
     return 1;
 }
 

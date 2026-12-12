@@ -1,7 +1,7 @@
-# pickup [ list [ <n> | all ] [ category <cat> ] [ older-than <N>d ] [ sort age ] [ search <text> [ search <text> ]... ] ] | categories | add [ file <path> ] "<title>" "<description>" | add stdin | edit <key> [ file <path> ] "<title>" "<description>" | delete <key> | draft <key> [ plan <slug> | issue <sev> <type> ] | commit "<msg>"
+# pickup list [ <n> | all ] [ category <cat> ] [ older-than <N>d ] [ sort age ] [ search <text> [ search <text> ]... ] | categories | add [ file <path> ] "<title>" "<description>" | add stdin | edit <key> [ file <path> ] "<title>" "<description>" | delete <key> | draft <key> [ plan <slug> | issue <sev> <type> ] | commit "<msg>"
 
 ## Ingress
-- `pickup` alone runs `pickup list`
+- `aapp pickup` alone answers `aapp pickup <word>: <its words>; see 'aapp help pickup'` and lists nothing
 - `list [ <n> | all ] [ category <cat> ] [ older-than <N>d ] [ sort age ] [ search <text> [ search <text> ]... ]`: list ideas (20 by default); `search` keeps the ideas whose title or description holds every text given, in any case
 - `categories`: scan `sort/` and list the categories with their idea counts
 - `add [ file <path> ] "<title>" "<description>"`: append a new idea with today's date; `file` names its detail file under `.plans/pickup/`
@@ -40,6 +40,7 @@
 Run: `aapp test verb pickup`
 
 - `t/verb/pickup.t::test_list_empty_and_populated` -> listing open ideas displays relative age and category; `list json` is the `pickup list` document
+- `t/verb/pickup.t::test_bare_pickup_advisory` -> `aapp pickup` alone answers the advisory and lists nothing; `aapp pickup list` lists
 - `t/verb/pickup.t::test_list_search_keyword` -> `search <text>` keeps the ideas holding every text given; a bare word is refused
 - `t/verb/pickup.t::test_add_file_keyword_texts_last` -> `file <path>` before title and description; three texts are refused; the subject is `pickup(add): …`
 - `t/verb/pickup.t::test_add_cli_and_stdin` -> adding with title and description writes an empty file cell; stdin JSON appends 4-field lines and writes content files; a duplicate title is refused

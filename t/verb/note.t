@@ -36,13 +36,12 @@ sub test_note_stage_requires_message
     return 1;
 }
 
-sub test_note_bare_prints_help
+sub test_note_bare_advisory
 {
     my ($self) = @_;
     my $r = $self->verb_call('note');
     $self->eq_or_die( $r->{exit}, 0, 'a bare note exits 0' );
-    $self->eq_or_die( $r->{out}, $self->verb_call( 'help', 'note' )->{out}, "it prints 'aapp help note'" );
-    $self->match_or_die( $r->{out}, qr/note stage \( msg "<msg>" \| msg-file <path> \) \[ text "<text>" \]/, 'which names note stage' );
+    $self->match_or_die( $r->{out}, qr/aapp note <word>: .*\bstage\b.*; see 'aapp help note'/, 'it answers the advisory, naming stage' );
     return 1;
 }
 

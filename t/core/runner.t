@@ -180,32 +180,31 @@ sub test_unknown_word_json_error_document
     return 1;
 }
 
-sub test_bare_noun_prints_its_help
+sub test_bare_noun_answers_advisory
 {
     my ($self) = @_;
-    my $want = $self->lib_call( 'runner', 'delegate', 'AAPP::Runner', 'command', [], 'help', 'issue' );
-    my $r    = $self->lib_call( 'runner', 'delegate', 'AAPP::Runner::Issue', 'issue word', [qw(log list)] );
-    $self->eq_or_die( ref( $r->{ret}[0] ) eq 'HASH' ? $r->{ret}[0]{rc} : 'no result', RETURN_OK, 'a noun without a word returns help\'s result' );
-    $self->eq_or_die( $r->{out}, $want->{out}, 'printing what aapp help issue prints' );
+    my $r = $self->lib_call( 'runner', 'delegate', 'AAPP::Runner::Issue', 'issue word', [qw(log list)] );
+    my $result = ref( $r->{ret}[0] ) eq 'HASH' ? $r->{ret}[0] : { rc => 'no result', message => '' };
+    $self->eq_or_die( $result->{rc},      RETURN_OK,                                            'a noun without a word answers rc OK' );
+    $self->eq_or_die( $result->{message}, "aapp issue <word>: log, list; see 'aapp help issue'", 'the advisory names its words and its help' );
+    $self->eq_or_die( $r->{out}, '', 'nothing else printed' );
     return 1;
 }
 
-sub test_trailing_help_at_every_layer
+sub test_last_help_is_an_argument
 {
     my ($self) = @_;
-    my $dir = empty_dir( $self,'help');
-    my %want = ( plan => kit_run( $self, $dir, 'help', 'plan' ), issue => kit_run( $self, $dir, 'help', 'issue' ), full => kit_run( $self, $dir, 'help', 'issue', 'full' ) );
-    my @errors;
-    foreach my $case ( [ plan => qw(plan draft help) ], [ issue => qw(issue log help) ], [ issue => qw(issue log -h) ], [ issue => qw(issue log --help) ], [ full => qw(issue log help full) ], [ full => qw(issue log --help full) ] ) {
-        my ( $key, @args ) = @{$case};
-        my $r = kit_run( $self, $dir, @args );
-        push @errors, "@args (exit $r->{exit})" if $r->{exit} != 0 || $r->{all} ne $want{$key}{all};
+    my $repo = empty_dir( $self, 'lasthelp' );
+    $self->in_dir( $repo, sub { $self->init_repo() } );
+    my $r = kit_run( $self, $repo, qw(hooks list help) );
+    $self->eq_or_die( $r->{exit}, 1, 'a last help is refused', $r->{all} );
+    $self->match_or_die( $r->{all}, qr/'help'.*see 'aapp help hooks'/s, "naming help, ending see 'aapp help hooks'" );
+    my $want = kit_run( $self, $repo, 'help' );
+    foreach my $word (qw(-h --help)) {
+        my $h = kit_run( $self, $repo, $word );
+        $self->eq_or_die( $h->{exit}, 0, "aapp $word exits 0", $h->{all} );
+        $self->eq_or_die( $h->{all}, $want->{all}, "aapp $word prints the catalog" );
     }
-    $self->eq_or_die( join( ', ', @errors ), '', 'forms that differ from aapp help <verb>' );
-    opendir( my $dh, $dir ) or die "cannot read $dir: $!\n";
-    my @written = grep { !/^\.\.?$/ } readdir($dh);
-    closedir($dh);
-    $self->eq_or_die( join( ',', @written ), '', 'nothing written' );
     return 1;
 }
 
@@ -259,16 +258,16 @@ END
     return 1;
 }
 
-sub test_bare_number_passes_through
+sub test_bare_number_refused
 {
     my ($self) = @_;
     my $code = <<'END';
 use AAPP::Constants qw(RETURN_NOT_FOUND);
-sub run { print "its own output\n"; return RETURN_NOT_FOUND; }
+sub run { return RETURN_NOT_FOUND; }
 END
     my $r = fixture_command( $self, 'oldstyle', $code );
-    $self->eq_or_die( $r->{exit}, 3, 'the bare number gives the exit code' );
-    $self->eq_or_die( $r->{out},  "its own output\n", 'its own output unchanged' );
+    $self->eq_or_die( $r->{exit}, 1, 'a bare number is refused, exit 1', $r->{err} );
+    $self->match_or_die( $r->{err}, qr/\[ ERROR\s*\].*'oldstyle' returned no result/, 'naming the command' );
     return 1;
 }
 

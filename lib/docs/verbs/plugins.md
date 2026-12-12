@@ -2,7 +2,7 @@
 
 ## Ingress
 - `plugins list` (no arguments): the kit's reserved plugins (from the kit's `lib/plugins.tsv`) with their state, your own plugins in `.agents/skills/`, and the plugin samples the kit ships
-- `aapp plugins` alone prints `aapp help plugins`'s text and changes nothing; an unknown word is refused, naming the words
+- `aapp plugins` alone answers `aapp plugins <word>: list; see 'aapp help plugins'` and changes nothing; an unknown word is refused, naming the words
 - `json` and `quiet` are read from the end; any other argument refuses the command
 - configuration keys read: each kit plugin's counter setting (its fallback, shown when the plugin is not active)
 - `aapp <plugin-name> …` runs an installed plugin; it is no word of this noun
@@ -26,4 +26,4 @@
 Run: `aapp test verb plugins`
 
 - `t/verb/plugins.t::test_plugins_list` -> the kit's reserved plugins, your own and the samples; under `json` one document
-- `t/verb/plugins.t::test_plugins_bare_prints_help` -> `aapp plugins` prints its help, its form included
+- `t/verb/plugins.t::test_plugins_bare_advisory` -> `aapp plugins` answers the advisory, exit 0

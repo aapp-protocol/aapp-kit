@@ -103,13 +103,12 @@ sub test_hold_reason_keyword
     return 1;
 }
 
-sub test_bare_noun_prints_help
+sub test_bare_noun_advisory
 {
     my ($self) = @_;
     my $r = $self->verb_call('pause');
     $self->eq_or_die( $r->{exit}, 0, 'a bare pause exits 0' );
-    $self->eq_or_die( $r->{out}, $self->verb_call( 'help', 'pause' )->{out}, "it prints 'aapp help pause'" );
-    $self->match_or_die( $r->{out}, qr/pause hold \[ shared \] \[ reason "<text>" \]/, 'which names pause hold' );
+    $self->match_or_die( $r->{out}, qr/aapp pause <word>: .*\bhold\b.*; see 'aapp help pause'/, 'it answers the advisory, naming hold' );
     $self->true_or_die( !-e _snapshot(), 'nothing is paused' );
     return 1;
 }

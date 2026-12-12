@@ -12,7 +12,7 @@ our @WORDS = qw(hold status resume);
 
 # Usage     : AAPP::Runner::Pause->run( ( hold | status | resume ) …)
 # Purpose   : The pause noun: reads its first parameter and runs AAPP::Runner::Pause::<Word>; a bare noun
-#             prints its help.
+#             answers the advisory.
 # Returns   : The word's result; a refusal for an unknown word.
 sub run
 {

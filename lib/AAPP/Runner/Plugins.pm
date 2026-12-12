@@ -12,7 +12,7 @@ our @WORDS = qw(list);
 
 # Usage     : AAPP::Runner::Plugins->run( list )
 # Purpose   : The plugins noun: reads its first parameter and runs AAPP::Runner::Plugins::<Word>; a bare
-#             noun prints its help.
+#             noun answers the advisory.
 # Returns   : The word's result; a refusal for an unknown word.
 sub run
 {

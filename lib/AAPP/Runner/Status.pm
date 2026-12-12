@@ -12,6 +12,7 @@ use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
 use AAPP::Config ();
 use AAPP::Logger ();
 use AAPP::Paths ();
+use AAPP::Pause ();
 use AAPP::Output ();
 use AAPP::Text ();
 use AAPP::State ();
@@ -231,59 +232,36 @@ sub _render_overview_line
     return $line;
 }
 
+# Usage     : my $pause = _collect_pause($ctx)
+# Purpose   : The briefing's pause, read by AAPP::Pause::pause_state, the one reader 'pause status' uses:
+#             local when this clone's snapshot exists, else team (.plans/PAUSED.md).
+# Returns   : { scope, reason, paused_at, label, initiator, stashes }, or undef when not paused.
 sub _collect_pause
 {
     my ($ctx) = @_;
-    my $local_f = "$ctx->{common_dir}/aapp_paused";
-    if ( -f $local_f ) {
-        my ( $rc, $d, $why ) = AAPP::JSON::decode_file($local_f);
-        if ( $rc == 1 && ref($d) eq 'HASH' ) {
-            my $reason = $d->{reason} // 'unspecified';
-            my $ts     = $d->{timestamp} // '';
-            my $label  = $ts;
-            if ( $ts =~ /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)/ ) {
-                my $epoch = Time::Local::timegm( $6, $5, $4, $3, $2 - 1, $1 );
-                my $mins  = int( ( time() - $epoch ) / 60 );
-                my $rel   = $mins < 1 ? 'just now' : $mins == 1 ? '1 minute ago' : $mins < 60 ? "$mins minutes ago"
-                    : $mins < 1440 ? int( $mins / 60 ) . ' hour(s) ago' : int( $mins / 1440 ) . ' day(s) ago';
-                $label = "$1-$2-$3 $4:$5:$6 ($rel)";
-            }
-            my @stashes;
-            my $snap = ref( $d->{snapshot} ) eq 'HASH' ? $d->{snapshot} : {};
-            foreach my $s ( ref( $snap->{stashes} ) eq 'ARRAY' ? @{ $snap->{stashes} } : () ) {
-                my $wt     = $s->{worktree} // '.';
-                my $rel_wt = $wt ne '' ? AAPP::Paths::rel_path( $ctx->{root}, $wt ) : '.';
-                push @stashes, { worktree => $rel_wt, branch => $s->{branch} };
-            }
-            return {
-                scope     => 'local',
-                reason    => $reason,
-                paused_at => $ts,
-                label     => $label,
-                stashes   => \@stashes,
-            };
-        }
+    my $p = { root => $ctx->{root}, plans => $ctx->{plans_dir}, snapshot => "$ctx->{common_dir}/$AAPP::Pause::SNAPSHOT_NAME" };
+    my ($state) = AAPP::Pause::pause_state($p);
+    if ( !$state->{paused} ) {
+        return;
     }
-
-    my $shared_f = "$ctx->{plans_dir}/PAUSED.md";
-    if ( -f $shared_f ) {
-        open my $fh, '<:encoding(UTF-8)', $shared_f or return;
-        my ( $reason, $ts, $init );
-        while ( my $line = <$fh> ) {
-            if ( $line =~ /^\*\s+\*\*Reason:\*\*\s*(.*)/ )    { $reason = $1; chomp($reason); }
-            if ( $line =~ /^\*\s+\*\*Timestamp:\*\*\s*(.*)/ ) { $ts     = $1; chomp($ts); }
-            if ( $line =~ /^\*\s+\*\*Initiator:\*\*\s*(.*)/ ) { $init   = $1; chomp($init); }
-        }
-        close $fh;
-        return {
-            scope     => 'team',
-            reason    => $reason,
-            paused_at => $ts,
-            initiator => $init,
-            stashes   => [],
-        };
+    my $local = -f $p->{snapshot} ? 1 : 0;
+    my $ts    = $state->{paused_at} // '';
+    my $label = $ts;
+    if ( $ts =~ /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)/ ) {
+        my $epoch = Time::Local::timegm( $6, $5, $4, $3, $2 - 1, $1 );
+        my $mins  = int( ( time() - $epoch ) / 60 );
+        my $rel   = $mins < 1 ? 'just now' : $mins == 1 ? '1 minute ago' : $mins < 60 ? "$mins minutes ago"
+            : $mins < 1440 ? int( $mins / 60 ) . ' hour(s) ago' : int( $mins / 1440 ) . ' day(s) ago';
+        $label = "$1-$2-$3 $4:$5:$6 ($rel)";
     }
-    return;
+    return {
+        scope     => $local ? 'local' : 'team',
+        reason    => $local ? $state->{reason} // 'unspecified' : $state->{reason},
+        paused_at => $state->{paused_at},
+        label     => $label,
+        initiator => $state->{user},
+        stashes   => [ map { { worktree => $_->{worktree}, branch => $_->{branch} } } @{ $state->{stashes} } ],
+    };
 }
 
 sub _collect_templates

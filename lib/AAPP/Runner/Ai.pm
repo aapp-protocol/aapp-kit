@@ -20,8 +20,8 @@ our @WORDS = qw(status none lax strict notes credits);
 our @TRAILERS = ( '     AI-Agent: <Agent Name>', '     AI-Vendor: <Vendor Name>', '     AI-Model: <Model ID>' );
 
 # Usage     : AAPP::Runner::Ai->run( ( status | none | lax | strict | notes | credits ) …)
-# Purpose   : The ai noun: reads its first parameter and runs AAPP::Runner::Ai::<Word>; a bare noun prints
-#             its help. The words show or set the AI attribution mode, the AI notes switch and the README
+# Purpose   : The ai noun: reads its first parameter and runs AAPP::Runner::Ai::<Word>; a bare noun answers
+#             the advisory. The words show or set the AI attribution mode, the AI notes switch and the README
 #             credits block.
 # Returns   : The word's result; a refusal for an unknown word.
 sub run

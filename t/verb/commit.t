@@ -1020,7 +1020,7 @@ sub test_commit_message_last
     $self->match_or_die( $self->ok_cmd( 'git', 'log', '-1', '--format=%s' )->{out}, qr/^feat: any order$/, 'the last text is the message' );
     my $help = $self->verb_call('commit');
     $self->eq_or_die( $help->{exit}, 0, 'a bare commit exits 0' );
-    $self->match_or_die( $help->{out}, qr/commit request <n>/, 'and prints its help' );
+    $self->match_or_die( $help->{out}, qr/aapp commit <word>: .*\brequest\b.*; see 'aapp help commit'/, 'and answers the advisory' );
     return 1;
 }
 

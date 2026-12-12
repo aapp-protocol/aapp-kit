@@ -317,10 +317,8 @@ sub test_amend_is_its_own_verb
     my ($self) = @_;
     seed_solo_and_group($self);
     my $bare = amend_in( $self, '.' );
-    $self->eq_or_die( $bare->{exit}, 0, 'a bare aapp amend prints its help' );
-    $self->match_or_die( $bare->{out}, qr/amend request <pid>/, 'the help names the forms' );
-    my $old = $self->verb_call( 'plan', 'amend', 'P-1', 'status' );
-    $self->true_or_die( $old->{exit} != 0 && index( $old->{out} . $old->{err}, "Unknown plan word 'amend'" ) >= 0, 'aapp plan amend is an unknown word', $old->{out} . $old->{err} );
+    $self->eq_or_die( $bare->{exit}, 0, 'a bare aapp amend exits 0' );
+    $self->match_or_die( $bare->{out}, qr/aapp amend <word>: request, .*; see 'aapp help amend'/, 'it answers the advisory, naming its actions' );
     my $help = $self->verb_call( 'help', 'amend' );
     $self->eq_or_die( $help->{exit}, 0, 'aapp help amend is known' );
     $self->match_or_die( $help->{out}, qr/^aapp amend request/m, 'it prints the contract' );
@@ -586,8 +584,10 @@ sub test_archived_adds_queue_section_when_missing
 {
     my ($self) = @_;
     seed_archived($self);
-    my $before = AAPP::Tests::read_text('.plans/plans_road_map.md');
-    $self->true_or_die( index( $before, '## 🔧 Corrections' ) < 0, 'the seed queue has no Corrections section' );
+    my $before = AAPP::Tests::read_text('.plans/plans_road_map.md') =~ s/\n+## 🔧 Corrections\n*\z/\n/r;
+    AAPP::Tests::write_text( '.plans/plans_road_map.md', $before );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'a queue seeded before the Corrections section' );
+    $self->true_or_die( $before !~ /^## 🔧 Corrections$/m, 'a queue without the Corrections section', $before );
     ok_call( $self, amend_in( $self, '.', 'archived', 'P-90', 'file', 'README.md', 'a path' ), 'archived' );
     $self->eq_or_die( AAPP::Tests::read_text('.plans/plans_road_map.md'), $before . "\n## 🔧 Corrections\n- `P-90` C1 · by —\n", 'the section is added at the end' );
     return 1;
@@ -631,11 +631,12 @@ sub test_archived_refuses_unknown_id
 {
     my ($self) = @_;
     seed_archived($self);
-    my $head = plans_head($self);
-    my $r    = amend_in( $self, '.', 'archived', 'P-999', 'file', 'a.pm', 'reason' );
+    my $head   = plans_head($self);
+    my $before = AAPP::Tests::read_text('.plans/plans_road_map.md');
+    my $r      = amend_in( $self, '.', 'archived', 'P-999', 'file', 'a.pm', 'reason' );
     $self->eq_or_die( $r->{exit}, 1, 'an unknown id is refused' );
     $self->eq_or_die( plans_head($self), $head, 'nothing committed' );
-    $self->true_or_die( index( AAPP::Tests::read_text('.plans/plans_road_map.md'), 'Corrections' ) < 0, 'nothing written' );
+    $self->eq_or_die( AAPP::Tests::read_text('.plans/plans_road_map.md'), $before, 'nothing written' );
     return 1;
 }
 

@@ -715,7 +715,7 @@ sub test_skill_frontmatter
     $self->match_or_die( text("$dir/plan/SKILL.md"), qr/aapp-plan/, 'plan delegates to aapp-plan' );
     my $fix = text("$dir/aapp-fix/SKILL.md");
     $self->true_or_die( index( $fix, $_ ) >= 0, "aapp-fix names '$_'" )
-        for 'aapp issue fix next-blocker', 'aapp issue fix <num>', 'aapp commit', 'aapp issue close <num>', 'aapp issue fix <num> abort', 'Fail Closed';
+        for 'aapp issue fix next-blocker', 'aapp issue fix <num>', 'aapp commit', 'aapp issue close <num>', 'aapp issue abort <num>', 'Fail Closed';
     return 1;
 }
 

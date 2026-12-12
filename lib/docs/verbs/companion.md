@@ -7,7 +7,7 @@
 - `companion push <name>`: delegates push to the companion's upstream branch
 - `companion remove <name> [ force ]`: unlinks a checkout without deleting its directory; removes a worktree or clone (guarded against unpushed or uncommitted work unless `force`)
 - `<name>` (target): lowercase letters, digits, `-` and `_` (`^[a-z0-9_-]+$`), refused otherwise; `<path>` and `<url>` (target) refuse only an empty argument
-- `aapp companion` alone prints `aapp help companion`'s text and changes nothing; an unknown word is refused, naming the words
+- `aapp companion` alone answers `aapp companion <word>: <its words>; see 'aapp help companion'` and changes nothing; an unknown word is refused, naming the words
 - `json` and `quiet` are read from the end; any other argument refuses the command before any write
 - reads config: `aapp.companion.<name>.path`, `aapp.companion.<name>.mode`, `aapp.allowPath`
 - reads: companion git directory, refs, and working trees
@@ -56,4 +56,4 @@ Run: `aapp test verb companion`
 - `t/verb/companion.t::test_companion_remove_worktree_guards_unpushed` -> remove on worktree refuses unpushed commits unless force specified
 - `t/verb/companion.t::test_companion_guard_delegation_aapp` -> blast-radius-guard delegates check to companion AAPP guard per G1
 - `t/verb/companion.t::test_add_path_or_url` -> a path (its result naming mode and path), a path with `worktree` and a URL are added; a third value is refused
-- `t/verb/companion.t::test_companion_list_and_bare_help` -> `companion list` lists the added companions; a bare `aapp companion` prints `aapp help companion`'s text
+- `t/verb/companion.t::test_companion_list_and_bare_advisory` -> `companion list` lists the added companions; a bare `aapp companion` answers the advisory

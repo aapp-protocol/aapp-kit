@@ -73,13 +73,12 @@ sub approval_required
 # Usage     : AAPP::Runner::Amend->run($action, $pid, @args)
 # Purpose   : 'aapp amend': every plan's amendments. The ledger follows the plan named (its group's,
 #             or its own); each change is one plans commit, and every refusal comes before any change.
-# Returns   : The result { rc, message, data, notices }; a bare action prints the verb's help.
+# Returns   : The result { rc, message, data, notices }; the advisory without an action.
 sub run
 {
     my ( $class, $action, @args ) = @_;
     if ( !defined $action ) {
-        require AAPP::Runner::Help;
-        return AAPP::Runner::Help->run('amend');
+        return AAPP::Runner::advisory( 'amend', @ACTIONS );
     }
     if ( !$SPECS{$action} ) {
         return _fail( "Unknown amend action '$action'. Known: " . join( ', ', @ACTIONS ) . $SEE );

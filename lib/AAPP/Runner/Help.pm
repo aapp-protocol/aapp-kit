@@ -26,7 +26,7 @@ our %SPEC = (
 # The notation legend the catalog starts with; CHEATSHEET.md carries the same line.
 our $LEGEND = '**Reading a form:** `aapp <noun> <action> <target> [ <keyword> <value> ]... [ <token> ]... "<text>" [ json ] [ quiet ]`'
     . ' · no brackets = required · `[ … ]` = optional · `( a | b )` = one of · `[ x [ x ]... ]` = zero or more'
-    . ' · `x [ x ]...` = one or more · a last `help` prints the command\'s help'
+    . ' · `x [ x ]...` = one or more'
     . ' ([How to read a command line](docs/reference/02-cli-commands-and-verbs.md#how-to-read-a-command-line)).';
 
 # The catalog's tiers, in the order it prints them.

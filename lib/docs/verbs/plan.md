@@ -1,4 +1,4 @@
-# plan [ <id> ] | plan <word> ... (draft, tdd, status, freeze, start, freeze-start, done, active, conflict-check, conflict-free, abort, restore, commit, rename, block, unblock, closes, queue, rebase)
+# plan [ <id> ] | plan ( draft | tdd | status | freeze | start | freeze-start | done | active | conflict-check | conflict-free | abort | restore | commit | rename | block | unblock | closes | queue | rebase ) [ <argument> ]...
 
 ## Ingress
 - `<word>` (positional): a plan word; the words are reserved after `aapp plan`, and a plan named like one is named by its id. `draft`, `tdd`, `freeze`, `start`, `freeze-start`, `done`, `active` and `status` are words too; `aapp draft`, `tdd`, `freeze`, `start`, `freeze-start`, `done` and `active` are aliases in `lib/aliases.tsv`, each running `aapp plan <word>`; `start`, `freeze-start` and `done` pass the kind switch: a group goes to `aapp group start` / `aapp group done`, a mini plan is refused naming the command that lands it (P-153)
@@ -137,7 +137,7 @@ Run: `aapp test verb plan`
 - `t/verb/plan.t::test_prints_switchboard` -> the switchboard names `plan status`, exit 0
 - `t/verb/plan.t::test_plan_unknown_id_refused` -> `plan P-999` is refused naming the id: no hints printed, nothing changed
 - `t/verb/plan.t::test_changes_nothing` -> the working trees and the plans worktree are byte-identical afterwards
-- `t/verb/plan.t::test_plan_status_short_form_gone` -> `aapp plan-status` is an unknown command; `aapp plan status` runs; `aapp draft` runs `plan draft` through `lib/aliases.tsv` (P-153)
+- `t/verb/plan.t::test_plan_status_and_draft_alias` -> `aapp plan status` runs; `aapp draft` runs `plan draft` through `lib/aliases.tsv` (P-153)
 - `t/verb/plan/conflict-check.t::test_conflict_check_disjoint_plans_exit_zero` -> two disjoint plans: exit 0 (P-65)
 - `t/verb/plan/conflict-check.t::test_conflict_check_overlapping_plans_exit_one_and_names_target` -> an overlap: exit 1 naming the file and both plans (P-65)
 - `t/verb/plan/conflict-check.t::test_conflict_check_exempts_shared_docs` -> a shared doc alone: exit 0, noted (P-65)

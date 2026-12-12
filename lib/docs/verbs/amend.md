@@ -23,7 +23,7 @@
 
 ## Failure modes
 Every refusal comes before any change (exit 1):
-- a bare `aapp amend` prints the help (exit 0); an unknown action -> names the known ones and `aapp help amend`
+- a bare `aapp amend` answers `aapp amend <word>: <its actions>; see 'aapp help amend'` (exit 0); an unknown action -> names the known ones and `aapp help amend`
 - an unknown argument (`for`, `group`, a second text, a keyword after the text), a missing `<pid>` or `<n>`, a missing or empty reason -> names the argument and `aapp help amend`
 - the plan is not ⚡ In Development (`status` aside); a member whose group is not in `current/` -> names the group
 - a reason or heading of several lines, or holding ` — `
@@ -71,7 +71,7 @@ Run: `aapp test verb amend`
 - `t/verb/amend.t::test_amend_request_refuses_out_of_bounds_file` -> a file request for a path the requester's Out of Bounds covers is refused, naming the entry, and nothing is recorded; a path outside it is recorded (#216)
 - `t/verb/amend.t::test_amend_unchanged_decision_names_withdraw` -> a `decision` with the group plan unchanged is refused, naming `aapp amend withdraw <requester> <n> "<reason>"`; the request stays approved
 - `t/verb/amend.t::test_amend_land_now_worktree_and_lease` -> `approve … land-now` creates `.workspace/amend-P<ledger>-R<n>` and `current/amend-P<ledger>-R<n>.md`
-- `t/verb/amend.t::test_amend_is_its_own_verb` -> `aapp amend` runs; `aapp plan amend` is refused as an unknown word; `aapp help amend` is known
+- `t/verb/amend.t::test_amend_is_its_own_verb` -> a bare `aapp amend` answers the advisory; `aapp help amend` is known; `aapp amend status` runs
 - `t/verb/amend.t::test_member_and_group_id_name_one_ledger` -> a request through `P-2` lands in P-10's ledger; `status` answers the same through either id
 - `t/verb/amend.t::test_lone_plan_uses_own_amendments` -> a plan in no group writes its own `### Amendments`
 - `t/verb/amend.t::test_group_not_in_current_refused` -> a member whose group is not in `current/` is refused, the group named

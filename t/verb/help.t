@@ -13,8 +13,8 @@ use AAPP::Tests         ();
 # Each test_<name> sub is described by its line in lib/docs/verbs/help.md. Run alone: perl -Ilib t/verb/help.t
 # Checks only: each reads the snapshot of A004 (t/actions/E0.pm; inventory .plans/pickup/salvage/help.md).
 
-our %NEEDS = map { ( $_ => ['A004'] ) } qw(test_help_verb_is_short test_help_names_full test_help_verb_full test_help_flag_full
-    test_help_after_verb test_help_after_verb_without_contract test_help_unknown_verb);
+our %NEEDS = map { ( $_ => ['A004'] ) } qw(test_help_verb_is_short test_help_names_full test_help_verb_full
+    test_help_unknown_verb);
 
 # Usage     : my $text = contract($self)
 # Purpose   : The commit contract the help prints, without its final newlines.
@@ -77,44 +77,6 @@ sub test_help_verb_full
     $self->eq_or_die( join( "\n", grep { !$line{$_} } @headings ), '', 'headings missing' );
     $self->eq_or_die( join( "\n", grep { /\S/ && !/^## / && index( $shown, flat($_) ) < 0 } @contract ), '', 'contract lines missing' );
     $self->eq_or_die( join( "\n", grep {/`/} @lines ), '', 'no backticks' );
-    return 1;
-}
-
-sub test_help_flag_full
-{
-    my ($self) = @_;
-    my $r = run( $self, 'flag_full' );
-    $self->eq_or_die( $r->{exit}, 0, 'exit' );
-    $self->eq_or_die( $r->{all}, run( $self, 'help_commit_full' )->{all}, 'the same as aapp help commit full' );
-    return 1;
-}
-
-sub test_help_after_verb
-{
-    my ($self) = @_;
-    my @errors;
-    foreach my $verb (qw(tdd draft issue commit)) {
-        my $want = run( $self, "help_$verb" )->{all};
-        foreach my $flag (qw(help -h --help)) {
-            my $r = run( $self, "${verb}_$flag" );
-            push @errors, "$verb $flag (exit $r->{exit})" if $r->{exit} != 0 || $r->{all} ne $want;
-        }
-    }
-    my $f = $self->action('A004')->{facts};
-    $self->eq_or_die( join( ', ', @errors ), '', 'forms that differ from aapp help <verb>' );
-    $self->eq_or_die( $f->{plans_after}, $f->{plans_before}, 'no new plan' );
-    $self->eq_or_die( $f->{head_after},  $f->{head_before},  'no new plans commit' );
-    return 1;
-}
-
-sub test_help_after_verb_without_contract
-{
-    my ($self) = @_;
-    my $r = run( $self, 'pause_help' );
-    $self->eq_or_die( $r->{exit}, 0, 'exit' );
-    $self->eq_or_die( $r->{all}, run( $self, 'help_pause' )->{all}, 'the same as aapp help pause' );
-    $self->true_or_die( index( $r->{all}, 'aapp pause' ) >= 0, 'it names aapp pause', $r->{all} );
-    $self->true_or_die( !$self->action('A004')->{facts}{paused}, 'the repository is not paused' );
     return 1;
 }
 

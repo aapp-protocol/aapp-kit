@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- every command answers through the result renderer; a bare noun answers a short advisory and a last `help` is an argument like any other; the seeds, skills and checklists name the new command forms; every help form follows the notation (`P-220`)
 - the setup commands read the grammar and answer through the result renderer; hooks and plugins are nouns (hooks list, events, test, hash; plugins list); hooks test sets dry_run and AAPP_DRY_RUN; aliases come from one table (`P-218`)
 - aapp commit takes its message last, after its options; a request commit is aapp commit request <n> "<msg>"; amend takes msg "<msg>" (`P-211`)
 - sync, pull, push, companion, note and ai read the grammar and answer through the result renderer; note stage takes its text last (`P-219`)

@@ -43,7 +43,7 @@ A target or keyword is taken by one of four counts: `one` (exactly one), `option
 
 **Quotes.** The shell removes quotes before `aapp` sees the arguments, so the kit cannot tell a quoted text from a word: an argument equal to a word of the command is that word, and a trailing `json` or `quiet` is the flag. `json` and `quiet` are read only from the end, each at most once; anywhere else they are ordinary arguments.
 
-**Help.** A last `help` (or `-h`, `--help`) prints the command's help and runs nothing: `aapp issue log help` is `aapp help issue`, and `help full` adds the refusals and effects. A noun given without an action prints its help.
+**Help.** `aapp help <command>` prints a command's help, and `help full` adds the refusals and effects; `aapp -h` and `aapp --help` are `aapp help`. After a command, `help` is an argument like any other. A noun given without an action answers one line, its actions and its help: `aapp issue <word>: log, list, …; see 'aapp help issue'`.
 
 **Refusals.** An argument the command does not know refuses the whole command before anything is written, even when every other argument is valid; each refusal ends with `see 'aapp help <verb>'`. Under `json` a refusal is the error document with the code `usage` ([08. JSON Output](08-output-json.md)).
 
@@ -66,12 +66,12 @@ Settings: [Status & Output](03-configuration-matrix.md#status--output), [Issues 
 
 ### `aapp draft`
 ```text
-aapp draft [slug] [issue <num> | group [<id>] [why "<text>"]]
+aapp draft [ <slug> ] [ issue <num> ]
 ```
+The alias of `aapp plan draft`; a group plan is `aapp group draft`, a member a plan placed by `aapp group add`.
 - `<slug>`: takes the next Plan ID, writes `.plans/current/P<N>-<slug>.md` from the plan template (title from the slug), writes the refine checklist to `.plans/pickup/scratch/P-<N>.md`, and commits. The plan is `🟣 Under Review`.
 - *(no slug)*: offers the open pickup ideas and issues to draft from.
 - `issue <num>`: the plan is made for an issue: its `Target Issue` is set, the issue's row links the plan and becomes `🔵 Planned` (promotion, [03. Two Lanes](../concepts/03-two-lane-governance.md)).
-- `group`: drafts a group plan; `group <id> [why "<text>"]` drafts a member of group `<id>`.
 
 Plan IDs: [18. Plan ID Allocation](18-plan-id-allocation.md). A provider that cannot be reached stages the draft offline ([Offline](03-configuration-matrix.md#offline)).
 
@@ -167,7 +167,7 @@ aapp group draft <slug>
 aapp group start <gid> [ base <branch> ]
 aapp group done <gid>
 ```
-Group plans and their members ([16. Group Amendments](16-group-amendments.md)); a bare `aapp group` prints its help.
+Group plans and their members ([16. Group Amendments](16-group-amendments.md)).
 - `<gid>` (or `info <gid>`): the group's landing and its branch, then the member pipeline in `## 3. Members & Order` order: each member's status (read by its name), where it is (`current/`, `done/`, a release) and its tail (its worktree, its last commit, the issue blocking it), the progress and the next member; `verbose` adds each description.
 - `next`: the first member not started and not blocked. `check`: `* **Members:**` against §3, plans naming the group outside its roster, open file requests of archived members, members not done, sections the files changed and a `feature` group in development without its feature branch, each a warning. `spec`: the group's specification, everything above `<!-- AAPP-GROUP-SPEC:END -->`, then the ledger's decisions: what a member reads at start and at every resume. `list`: the groups in `current/`, each with its landing; `all` adds `done/` and the releases.
 - `add`: an existing plan not started (never a slug) joins at a place in §3, the text its description (one line, no ` — `): a new member is `aapp draft <slug>`, then `aapp group add`. `order` moves a member; `remove` takes a member not started out. Each is one `group(<word>):` commit of the group (and the plan).
@@ -222,7 +222,7 @@ aapp commit amend [ msg "<msg>" ] [ changelog "<text>" ] [ note "<text>" ] [ age
 aapp commit adopt <sha> [ <sha> ]...
 aapp commit record ( <sha> [ <sha> ]... | none )
 ```
-- The message is the one text, last; the keywords come before it, in any order. A bare `aapp commit` prints its help.
+- The message is the one text, last; the keywords come before it, in any order.
 - `"<msg>"`: commits the staged code for the active plan in the code worktree with the attribution the repository asks for, records its hash in the plan's `Commits:`, and on the plan's first commit writes its changelog entry. **Not to be confused with `aapp plan commit`, which commits hand/agent edits to a blueprint in `.plans/`.**
 - `agent`/`vendor`/`model`: the AI identity for the trailers, all three or none (or `AAPP_AGENT_*`, or `aapp.aiAgent`/`aiVendor`/`aiModel`).
 - `note "<text>"`: attaches a Git note to the commit.
@@ -249,7 +249,7 @@ aapp note stage ( msg "<msg>" | msg-file <path> ) [ text "<text>" ] [ agent <A> 
 aapp note push [ <remote> ]
 aapp note pull [ <remote> ]
 ```
-- `status`: the notes remote, merge and rewrite settings, guard level and pending note buffers. A bare `aapp note` prints this help.
+- `status`: the notes remote, merge and rewrite settings, guard level and pending note buffers. A bare `aapp note` answers one line: its words and `see 'aapp help note'`.
 - `stage`: prepares a note for a commit you are about to make, keyed by its message; the `post-commit` hook attaches it. `text` is the note's text (without it, the identity alone, or the text piped on standard input). With `agent`, `vendor` and `model` (all three), the note goes to `refs/notes/ai`, else `refs/notes/commits`.
 - `push` / `pull`: notes to and from a remote (`aapp.notesRemote` by default; a remote named must exist); pulls merge as a union.
 
@@ -284,7 +284,7 @@ Settings: [Issues & Fixes](03-configuration-matrix.md#issues--fixes). Background
 
 ### `aapp pickup`
 ```text
-aapp pickup [ list [ <n> | all ] [ category <cat> ] [ older-than <N>d ] [ sort age ] [ search <text> [ search <text> ]... ] ]
+aapp pickup list [ <n> | all ] [ category <cat> ] [ older-than <N>d ] [ sort age ] [ search <text> [ search <text> ]... ]
 aapp pickup categories
 aapp pickup add [ file <path> ] "<title>" "<description>"
 aapp pickup add stdin
@@ -293,7 +293,7 @@ aapp pickup delete <key>
 aapp pickup draft <key> [ plan <slug> | issue <sev> <type> ]
 aapp pickup commit "<msg>"
 ```
-- `list` (default) / `categories`: lists ideas in `.plans/pickup.md` and categories under `.plans/pickup/sort/`; `search <text>` keeps the ideas whose title or description holds every text given.
+- `list` / `categories`: lists ideas in `.plans/pickup.md` and categories under `.plans/pickup/sort/`; `search <text>` keeps the ideas whose title or description holds every text given.
 - `add` / `edit` / `delete`: manages ideas in `pickup.md`; `file <path>` names an idea's detail file under `.plans/pickup/` (`file none` on `edit` removes it). `edit` replaces the title and the description; without `file` the file stays.
 - `<key>`: an idea's exact title, or its index from the last `list`.
 - `draft`: promotes an idea to a draft plan, or to an issue: `<sev>` one of `Critical`, `High`, `Medium`, `Low` and `<type>` one of the project's `aapp.issueTypes` (default `CORE`), each exactly as its list writes it.
@@ -304,7 +304,7 @@ aapp pickup commit "<msg>"
 ```text
 aapp offline ( mount | unmount [ force ] | on | off | status | sync )
 ```
-- `status`: what is staged in `.offline` while the team's provider is unreachable. A bare `aapp offline` prints its help.
+- `status`: what is staged in `.offline` while the team's provider is unreachable.
 - `mount` / `unmount [force]`: creates or removes the `.offline` worktree (`force` when something is still staged).
 - `on` / `off`: offline-only: the provider is not asked at all, until `off`.
 - `sync`: publishes what is staged, giving each item its real id, once the provider answers.
@@ -319,7 +319,7 @@ aapp companion status [ <name> ]
 aapp companion push <name>
 aapp companion remove <name> [ force ]
 ```
-Registers other repositories worked on together with this one: [17. Companion Development](17-companion-development.md). A bare `aapp companion` prints this help.
+Registers other repositories worked on together with this one: [17. Companion Development](17-companion-development.md). A bare `aapp companion` answers one line: its words and `see 'aapp help companion'`.
 
 ### `aapp test`
 ```text
@@ -334,14 +334,14 @@ aapp test file <name> [ <name> ]... [ list ] [ strict ] [ bail ] [ jobs <n> ]
 ```text
 aapp help [ <verb> [ full ] ]
 ```
-- The catalog of verbs, after the legend of the notation; `<verb>` its synopsis, each of its forms on a line of its own and its arguments, wrapped to the width (`aapp.statusOutputWidth`); `full` its refusals, effects and tests; an unknown verb is refused. With `json`: the verb, its synopsis, its forms and the text ([08. JSON Output](08-output-json.md#a-commands-document)). `aapp <verb> help`, `-h` and `--help` work too.
+- The catalog of verbs, after the legend of the notation; `<verb>` its synopsis, each of its forms on a line of its own and its arguments, wrapped to the width (`aapp.statusOutputWidth`); `full` its refusals, effects and tests; an unknown verb is refused. With `json`: the verb, its synopsis, its forms and the text ([08. JSON Output](08-output-json.md#a-commands-document)). `aapp -h` and `aapp --help` print the catalog too.
 
 ### `aapp ai`
 ```text
 aapp ai ( status | none | lax | strict | credits )
 aapp ai notes [ on | off ]
 ```
-- `status`: the attribution mode, notes and credits settings. A bare `aapp ai` prints this help.
+- `status`: the attribution mode, notes and credits settings. A bare `aapp ai` answers one line: its words and `see 'aapp help ai'`.
 - `none` / `lax` / `strict` / `notes`: sets `aapp.aiAttribution`. `notes on|off`: turns parallel notes on or off (`aapp.aiNotes`) without changing the mode.
 - `credits`: writes the `AI Contributors` block into `README.md`.
 
@@ -410,7 +410,7 @@ aapp pause resume
 - `shared`: also commits `.plans/PAUSED.md`, so the pause reaches the team through `aapp push`.
 - `pause status` (no arguments): whether the project is paused; when it is, the reason, time and user, the stashes and the worktrees.
 - `pause resume` (no arguments): checks for commits made since the pause, restores the stashes, runs the planning health check and lifts the brake.
-- `aapp pause` alone prints this help and changes nothing. With `json` each command answers with one document ([08. JSON Output](08-output-json.md#a-commands-document)).
+- `aapp pause` alone changes nothing. With `json` each command answers with one document ([08. JSON Output](08-output-json.md#a-commands-document)).
 
 Skill: `/aapp-pause`.
 
@@ -427,7 +427,6 @@ aapp plugins list
 - `hooks test <event> [ <plan-id> ]`: a dry run of the event's handlers; `<event>` must be in the catalog.
 - `hooks hash <path> …`: the handler's registry line; `event` defaults to `pre-freeze`, `timeout` to 10, `mode` to `notify` for a `post-*` event, else `gate`.
 - `plugins list`: the kit's reserved plugins, then your own.
-- `aapp hooks` or `aapp plugins` alone prints its help.
 
 What each does: [04. Plugin & Hook Engine §9](04-plugin-and-hook-engine.md#9-hook-and-plugin-commands). Any other word that names a plugin in `.agents/skills/<name>/` runs that plugin: `aapp <name> [args…]` ([§10](04-plugin-and-hook-engine.md#10-plugins-as-commands)).
 

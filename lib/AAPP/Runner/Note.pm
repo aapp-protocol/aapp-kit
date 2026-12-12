@@ -21,7 +21,7 @@ our @REFS = qw(refs/notes/commits refs/notes/ai);
 
 # Usage     : AAPP::Runner::Note->run( ( status | stage | push | pull ) …)
 # Purpose   : The note noun: reads its first parameter and runs AAPP::Runner::Note::<Word>; a bare noun
-#             prints its help.
+#             answers the advisory.
 # Returns   : The word's result; a refusal for an unknown word.
 sub run
 {

@@ -288,6 +288,103 @@ A plan in `status.plans.items`, or a member in a group's `members`.
 | `text` | string | the suggestion |
 | `command` | string | the command it suggests |
 
+### `pickup list`
+`aapp pickup list json` ([02. CLI](02-cli-commands-and-verbs.md#aapp-pickup)): the envelope, then:
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `total` | number | the ideas that match |
+| `shown` | number | how many are listed |
+| `fingerprint` | string | the listing's fingerprint, which a `<key>` given as an index is checked against |
+| `items` | list | the ideas listed, below |
+
+### `pickup list.items[]`
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `index` | number | its index, a `<key>` |
+| `date` | string | when it was added |
+| `age` | string | how long ago |
+| `title` | string | its title |
+| `file` | string | its detail file under `.plans/pickup/`, `""` when none |
+| `category` | string | its category, `""` when none |
+| `description` | string | its description |
+| `file_missing` | boolean | the detail file named is gone |
+
+### `pickup categories`
+`aapp pickup categories json`: the envelope, then:
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `total` | number | how many categories |
+| `categories` | list | the categories, below |
+
+### `pickup categories.categories[]`
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `category` | string | its name, a folder under `.plans/pickup/sort/` |
+| `count` | number | the ideas in it |
+
+### `pickup add`
+`aapp pickup add … json`: the envelope, then:
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `commit` | string | the plans commit made |
+| `ideas` | list | the ideas added, each a [`pickup idea`](#pickup-idea) |
+
+### `pickup edit`
+`aapp pickup edit … json`: the envelope, then:
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `commit` | string | the plans commit made |
+| `idea` | object | the idea as it now is, a [`pickup idea`](#pickup-idea) |
+
+### `pickup delete`
+`aapp pickup delete … json`: the envelope, then:
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `commit` | string | the plans commit made |
+| `idea` | object | the idea removed, a [`pickup idea`](#pickup-idea) |
+
+### `pickup draft`
+`aapp pickup draft … json`: the envelope, then:
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `commit` | string | the plans commit made |
+| `idea` | object | the idea promoted, a [`pickup idea`](#pickup-idea) |
+| `plan` | object or `null` | the plan drafted, below; `null` for an issue |
+| `issue` | string or `null` | the issue logged, `#<num>`; `null` for a plan |
+
+### `pickup draft.plan`
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `id` | string | `P-<num>` |
+| `slug` | string | its slug |
+| `file` | string | its file, under `.plans/` |
+
+### `pickup commit`
+`aapp pickup commit "<msg>" json`: the envelope, then:
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `commit` | string | the plans commit made |
+| `paths` | list | the paths committed |
+
+### `pickup idea`
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `date` | string | when it was added |
+| `title` | string | its title |
+| `file` | string | its detail file under `.plans/pickup/`, `""` when none |
+| `description` | string | its description |
+
 ### A command's document
 A command answers through one renderer: with the trailing `json` its result is one document, the envelope (its `repository` is `null` when the project cannot be read) followed by the command's own fields at the top level, named on this page under the command. A command without fields of its own (a rebase, a rename) adds one field, `message`: the line a person reads at the terminal, without its emoji. `aapp status` and `aapp issue list` keep the documents above. A failed run prints the [error document](#error-document) instead; a failed result with fields of its own (a test run with failures) adds them after `error`.
 

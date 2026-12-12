@@ -5,7 +5,7 @@
 - `shared` (bare token): also write and commit `.plans/PAUSED.md`, so the pause reaches the team
 - `pause status` (no arguments): show whether the project is paused and, when it is, the pause
 - `pause resume` (no arguments): lift the brake and put the work set aside back
-- `aapp pause` alone prints `aapp help pause`'s text and changes nothing; a trailing `help` prints it too
+- `aapp pause` alone answers `aapp pause <word>: <its words>; see 'aapp help pause'` and changes nothing
 - `json` and `quiet` are read from the end; any other argument refuses the command before any write
 - reads: `git worktree list` (every worktree of the repository), each worktree's status and HEAD, the pause snapshot `<git-common-dir>/aapp_paused`, `.plans/PAUSED.md`
 
@@ -36,7 +36,7 @@ Run: `aapp test verb pause`
 
 - `t/verb/pause.t::test_hold_engages_brake` -> `pause hold shared reason "…" json` sets the work aside, writes the snapshot and `.plans/PAUSED.md`; the result names the reason, `shared` and the entry set aside
 - `t/verb/pause.t::test_hold_reason_keyword` -> a reason starting with `resume` or `status` is given whole; a bare text after `hold` is refused, naming it and `aapp help pause`
-- `t/verb/pause.t::test_bare_noun_prints_help` -> `aapp pause` alone prints `aapp help pause`'s text, exits 0 and changes nothing
+- `t/verb/pause.t::test_bare_noun_advisory` -> `aapp pause` alone answers the advisory, which names `hold`, exits 0 and changes nothing
 - `t/verb/pause.t::test_pause_sets_work_aside_in_every_worktree` -> tracked and untracked work in two worktrees is set aside; the snapshot holds the reason and both worktrees; `pause.pause` names the set-aside entries
 - `t/verb/pause.t::test_resume_puts_work_back` -> `pause resume` restores the files, drops the entries, deletes the snapshot and lists the staged files; `resume.resume` counts them
 - `t/verb/pause.t::test_pause_when_paused_reports` -> a second `pause hold` exits 0 with one line naming the first reason and `aapp pause status`, and changes nothing

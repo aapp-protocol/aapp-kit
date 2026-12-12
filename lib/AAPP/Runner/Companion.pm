@@ -35,7 +35,7 @@ our $NAME = { name => 'name', count => 'one', check => \&name_ok };
 
 # Usage     : AAPP::Runner::Companion->run( ( add | list | status | push | remove ) …)
 # Purpose   : The companion noun: reads its first parameter and runs AAPP::Runner::Companion::<Word>; a
-#             bare noun prints its help. Companions come in three topologies (checkout, worktree,
+#             bare noun answers the advisory. Companions come in three topologies (checkout, worktree,
 #             clone), each allowed to the write guard.
 # Returns   : The word's result; a refusal for an unknown word.
 sub run

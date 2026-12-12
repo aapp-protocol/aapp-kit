@@ -334,8 +334,8 @@ AAPP::Tests::register_action(
     }
 );
 
-# Help: every CLI form once, on a copy of the base project; the verb's help forms are answered by the
-# aapp dispatcher, so they run through the CLI (run_aapp). Inventory: .plans/pickup/salvage/help.md.
+# Help: every CLI form once, on a copy of the base project, through the CLI (run_aapp). Inventory:
+# .plans/pickup/salvage/help.md.
 AAPP::Tests::register_action(
     'A004',
     epoch   => 'E0',
@@ -346,29 +346,12 @@ AAPP::Tests::register_action(
             $self,
             'help',
             sub {
-                my $plans_head = sub { $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out} =~ s/\s+\z//r };
-                my %facts = ( plans_before => join( ' ', glob('.plans/current/*') ), head_before => $plans_head->() );
                 my %r = (
                     help_commit      => $self->run_aapp( 'help', 'commit' ),
                     help_commit_full => $self->run_aapp( 'help', 'commit', 'full' ),
-                    flag_full        => $self->run_aapp( 'commit', '--help', 'full' ),
-                    pause_help       => $self->run_aapp( 'pause', 'help' ),
-                    help_pause       => $self->run_aapp( 'help', 'pause' ),
                     help_nosuch      => $self->run_aapp( 'help', 'nosuch' ),
                 );
-                foreach my $verb (qw(tdd draft issue)) {
-                    $r{"help_$verb"} = $self->run_aapp( 'help', $verb );
-                }
-                foreach my $verb (qw(tdd draft issue commit)) {
-                    foreach my $flag (qw(help -h --help)) {
-                        $r{"${verb}_$flag"} = $self->run_aapp( $verb, $flag );
-                    }
-                }
-                $facts{plans_after} = join( ' ', glob('.plans/current/*') );
-                $facts{head_after}  = $plans_head->();
-                my $common = $self->ok_cmd( 'git', 'rev-parse', '--git-common-dir' )->{out} =~ s/\s+\z//r;
-                $facts{paused} = -e "$common/aapp_paused" ? 1 : 0;
-                return { results => \%r, facts => \%facts };
+                return { results => \%r, facts => {} };
             }
         );
     }

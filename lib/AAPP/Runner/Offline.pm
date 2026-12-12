@@ -33,14 +33,13 @@ our %WORDS = (
 # Usage     : AAPP::Runner::Offline->run(mount | unmount [force] | on | off | status | sync)
 # Purpose   : 'aapp offline': the .offline worktree (orphan branch `offline`, never pushed) where issues and
 #             draft plans are staged while the team's provider is unreachable, and their publishing. A bare
-#             'offline' prints its help. Each word prints its own lines.
+#             'offline' answers the advisory. Each word prints its own lines.
 # Returns   : The result: the word and, for status, what is staged; a refusal for an unknown word.
 sub run
 {
     my ( $class, @args ) = @_;
     if ( !@args ) {
-        require AAPP::Runner::Help;
-        return AAPP::Runner::Help->run('offline');
+        return AAPP::Runner::advisory( 'offline', qw(mount unmount on off status sync) );
     }
     my $word  = shift(@args);
     my $entry = $WORDS{$word};

@@ -9,7 +9,7 @@
 - `note push [ <remote> ]`: pushes the local notes refs (`refs/notes/commits`, `refs/notes/ai`) to the remote, never forced
 - `note pull [ <remote> ]`: fetches the remote's notes into `refs/notes/remote/<remote>/*` and merges them into the local refs (union by default)
 - `<remote>` (target, optional): one of the repository's remotes, refused when unknown before any fetch or push; without it, `aapp.notesRemote`
-- `aapp note` alone prints `aapp help note`'s text and changes nothing; an unknown word is refused, naming the words
+- `aapp note` alone answers `aapp note <word>: <its words>; see 'aapp help note'` and changes nothing; an unknown word is refused, naming the words
 - `json` and `quiet` are read from the end; any other argument refuses the command before any write
 - configuration keys read:
     - `aapp.notesRemote`: the remote of push and pull (unset = local-first)
@@ -51,7 +51,7 @@ Run: `aapp test verb note`
 
 - `t/verb/note.t::test_note_status_runs_cleanly` -> note status exits 0 and prints status block
 - `t/verb/note.t::test_note_stage_requires_message` -> staging without planned commit message exits 1 with diagnostic
-- `t/verb/note.t::test_note_bare_prints_help` -> `aapp note` alone prints `aapp help note`'s text, which names `note stage`, and exits 0
+- `t/verb/note.t::test_note_bare_advisory` -> `aapp note` alone answers the advisory, which names `stage`, and exits 0
 - `t/verb/note.t::test_stage_text_keyword` -> `stage msg <m> text "<t>"` stages the text; a bare text is refused; `stage msg <m>` with the three identity keywords and no `text` passes; `agent` without `vendor` and `model` is refused
 - `t/verb/note.t::test_note_stage_creates_buffer` -> staging with message creates hash-keyed buffer file
 - `t/verb/note.t::test_note_stage_ai_routes_to_ai_ref` -> staging with agent token formats AI headers

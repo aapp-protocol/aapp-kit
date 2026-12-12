@@ -50,7 +50,7 @@ sub stream { return 1; }
 # Purpose   : 'aapp commit': the plan-bound code commit of the staged change, with the attribution the mode
 #             asks for, the plan's CHANGELOG.md entry and the commit recorded in the plan's '* **Commits:**'
 #             in a plans commit of the plan file alone. A first argument that is a word runs
-#             AAPP::Runner::Commit::<Word>; a bare noun prints its help.
+#             AAPP::Runner::Commit::<Word>; a bare noun answers the advisory.
 # Returns   : The result: plan_id, sha, branch; a refusal.
 sub run
 {

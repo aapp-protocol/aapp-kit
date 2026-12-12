@@ -21,7 +21,7 @@ our @NOUN_EVENTS = qw(info next check spec list add order remove landing);
 # Purpose   : The group noun: reads its first parameter only. A group id first runs 'info'; a word
 #             without events of its own runs between the pre-group gate and the post-group observer,
 #             logged as log_event('group', <word>); draft, start and done run as they are. A bare noun
-#             prints its help.
+#             answers the advisory.
 # Returns   : The word's result; a refusal when the gate refuses.
 sub run
 {

@@ -7,7 +7,7 @@
 - `ai strict`: mandatory trailers mode (`aapp.aiAttribution = strict`)
 - `ai notes [ on | off ]`: alone, private git notes mode (`aapp.aiAttribution = notes`, `aapp.aiNotes = true`); `on` / `off` toggle parallel AI Git Notes (`aapp.aiNotes = true | false`) beside any mode
 - `ai credits`: generates or updates the alphabetical AI Contributors block in README.md
-- `aapp ai` alone prints `aapp help ai`'s text and changes nothing; an unknown word is refused, naming the words
+- `aapp ai` alone answers `aapp ai <word>: <its words>; see 'aapp help ai'` and changes nothing; an unknown word is refused, naming the words
 - `json` and `quiet` are read from the end; any other argument refuses the command before any write
 - configuration keys read:
     - `aapp.aiAttribution`: current attribution policy mode (`none`, `lax`, `strict`, `notes`), `none` when unset (`DEFAULT_AI_ATTRIBUTION`)
@@ -41,7 +41,7 @@
 ## Tests
 Run: `aapp test verb ai`
 
-- `t/verb/ai.t::test_ai_bare_prints_help` -> `aapp ai` prints `aapp help ai`'s text; `aapp ai status` the mode
+- `t/verb/ai.t::test_ai_bare_advisory` -> `aapp ai` answers the advisory, exit 0; `aapp ai status` the mode
 - `t/verb/ai.t::test_ai_status_default` -> `aapp ai status` prints status block and exits 0
 - `t/verb/ai.t::test_ai_mode_transitions` -> `aapp ai none/lax/strict/notes` sets git config and exits 0
 - `t/verb/ai.t::test_ai_refuses_invalid_subcommand` -> unknown subcommand exits 1 with diagnostic

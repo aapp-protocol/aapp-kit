@@ -89,8 +89,10 @@ sub test_corrections_read_and_write
 {
     my ($self) = @_;
     $self->eq_or_die( $self->verb_call( 'plan', 'queue', 'P-1', 'top' )->{exit}, 0, 'P-1 queued' );
-    my $before = AAPP::Tests::read_text('.plans/plans_road_map.md');
-    my $none   = $self->perl_call( {}, 'AAPP::Plan', 'corrections' )->{ret};
+    my $before = AAPP::Tests::read_text('.plans/plans_road_map.md') =~ s/\n+## 🔧 Corrections\n*\z/\n/r;
+    AAPP::Tests::write_text( '.plans/plans_road_map.md', $before );
+    $self->true_or_die( $before !~ /^## 🔧 Corrections$/m, 'a queue seeded before the Corrections section', $before );
+    my $none = $self->perl_call( {}, 'AAPP::Plan', 'corrections' )->{ret};
     $self->eq_or_die( scalar( @{$none} ), 0, 'no section: no corrections' );
     my $set = $self->perl_call( {}, 'AAPP::Plan', 'correction_set', { plan_id => 'P-152', correction => 1, by => 'P-210' }, { plan_id => 'P-90', correction => 2, by => '—' } );
     $self->eq_or_die( $set->{ret}[0], RETURN_OK, 'correction_set writes: ' . $set->{err} );

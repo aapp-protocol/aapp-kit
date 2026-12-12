@@ -254,6 +254,73 @@ sub test_every_skill_in_rules_index
     return 1;
 } ## end sub test_every_skill_in_rules_index
 
+# Usage     : my @forms = _forms_of($line)
+# Purpose   : A contract's first line, without '# ', split into its forms at each '|' outside brackets.
+# Returns   : The forms, trimmed.
+sub _forms_of
+{
+    my ($line) = @_;
+    my ( $depth, $form, @forms ) = ( 0, '' );
+    for my $c ( split //, $line =~ s/^# //r ) {
+        $depth++ if $c eq '[' || $c eq '(';
+        $depth-- if $c eq ']' || $c eq ')';
+        if ( $c eq '|' && $depth == 0 ) {
+            push @forms, $form;
+            $form = '';
+        } else {
+            $form .= $c;
+        }
+    }
+    return map { s/^\s+|\s+$//gr } @forms, $form;
+}
+
+# Usage     : my @faults = _notation_faults($form)
+# Purpose   : What a form breaks of the notation: balanced brackets, a space inside each, no '…', '...'
+#             only right after ']'.
+# Returns   : The faults, none for a sound form.
+sub _notation_faults
+{
+    my ($form) = @_;
+    my ( $depth, @faults ) = (0);
+    for my $c ( split //, $form ) {
+        $depth++ if $c eq '[' || $c eq '(';
+        $depth-- if $c eq ']' || $c eq ')';
+        push @faults, 'unbalanced' if $depth < 0;
+    }
+    push @faults, 'unbalanced'       if $depth > 0;
+    push @faults, 'no space inside'  if $form =~ /\[[^ \]]|[^ \[]\]|\([^ )]|[^ (]\)/;
+    push @faults, '… used'           if $form =~ /…/;
+    push @faults, '... not after ]'  if $form =~ /(?<!\])\.\.\./;
+    return @faults;
+}
+
+sub test_forms_follow_notation
+{
+    my ($self) = @_;
+    my $kit = $self->{kit};
+    my @errors;
+    for my $f ( sort glob("$kit/lib/docs/verbs/*.md") ) {
+        my ($first) = split /\n/, AAPP::Tests::read_text($f);
+        for my $form ( _forms_of( $first // '' ) ) {
+            my @faults = _notation_faults($form);
+            push @errors, File::Basename::basename($f) . ": @faults: $form" if @faults;
+        }
+    }
+    my ( $in, $n ) = ( 0, 0 );
+    for my $line ( split /\n/, AAPP::Tests::read_text("$kit/docs/reference/02-cli-commands-and-verbs.md") ) {
+        $n++;
+        if ( $line =~ /^```/ ) {
+            $in = $line =~ /^```text/ ? 1 : 0;
+            next;
+        }
+        next if !$in || $line !~ /^aapp /;
+        my @faults = _notation_faults($line);
+        push @errors, "02 line $n: @faults: $line" if @faults;
+    }
+    $self->eq_or_die( join( "\n", @errors ), '', 'every form follows the notation' );
+    return 1;
+}
+
 sub test_help_unknown_verb_refuses
 {
     my ($self) = @_;

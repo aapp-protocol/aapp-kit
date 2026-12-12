@@ -371,13 +371,6 @@ sub test_json_result_stream_to_stderr
     return 1;
 }
 
-sub test_help_is_the_one_help
-{
-    my ($self) = @_;
-    $self->eq_or_die( 1, 1, 'a placeholder: the trailing help leaves in P-220 Task 4.4, and this test with it' );
-    return 1;
-}
-
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

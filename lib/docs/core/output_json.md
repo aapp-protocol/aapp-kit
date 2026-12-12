@@ -5,7 +5,7 @@ Run: `aapp test output_json`
 
 - `t/core/output_json.t::test_status_json_parses` -> `aapp status json` prints one JSON object for `status`, with no terminal briefing
 - `t/core/output_json.t::test_issue_list_json_parses` -> `aapp issue list json` (also with a count and `all`) prints one object with `shown`, `total` and `issues`
-- `t/core/output_json.t::test_fields_match_reference` -> every object's keys, in order, are those of its table in `docs/reference/08-output-json.md`, and every table has an object in the fixture
+- `t/core/output_json.t::test_fields_match_reference` -> every object's keys, in order, are those of its table in `docs/reference/08-output-json.md`, and every table has an object in the fixture, a document of each pickup command (`list`, `categories`, `add`, `edit`, `delete`, `draft`, `commit`) included
 - `t/core/output_json.t::test_absent_values_are_null` -> absent values are `null` (or empty lists), never left out
 - `t/core/output_json.t::test_text_verbatim` -> a symptom with quotes, backticks, backslashes and `…` comes out verbatim in both documents
 - `t/core/output_json.t::test_issue_notes_count` -> an issue carries its note count, never a note's text
