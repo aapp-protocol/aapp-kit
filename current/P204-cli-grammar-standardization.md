@@ -333,6 +333,7 @@ An issue fix is small by measure, held to a bounded scope checked mechanically a
 - **R43** 2026-12-12 · P-211 · § Group Lifecycle: Ownership, Amendments, Done (P-103) · P-211: the request commit is aapp commit request <n> "<msg>" — applied
 - **R44** 2026-12-12 · P-211 · § 📊 Read-Only, Review, Pickup, Commit, Note, AI, Setup & Release Modules (`lib/AAPP/Runner/*.pm`) · P-211: the Commit line names its word modules (Commit::Request, Amend, Adopt, Record) and its forms, as R41 — applied
 - **R45** 2026-12-12 · P-211 · `t/verb/help.t` · test_help_json_document reads commit's contract as one form; commit now has five forms, so its expected forms follow the split — closed · landed `ded110a3`
+- **R46** 2026-12-12 · P-204 · § ## 📂 3. Global Structural Mapping · P-218: the tree's Hook.pm line names hooks test and hooks hash in place of hook-test and hook-hash — pending
 
 ### Decisions
 - **D1** 2026-11-25 · § 2. Shared Decisions · R5 · Word checks: allow_list for severity and type, the type in the list's own letters; both row-writing commands check the lists
