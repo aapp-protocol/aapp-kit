@@ -275,6 +275,7 @@ Task 4.1, the aliases:
 - R29 2026-11-27 · `lib/docs/core/hooks.md` · P-217 help is catalog only: the fallthrough test line names the plugin runs only (by P-217, landed `22596726`)
 - **DEV-1** 2026-12-12 · `lib/AAPP/Hook.pm` · The catalog gains the 17 events the kit dispatches but did not list (pre-release, on-release, on-integrate, post-release, pre-pickup, post-pickup, post-ai-mode, post-restore, post-note-<status|stage|push|pull>, post-companion-<add|remove|status|push>): hooks hash and hooks test check the event against AAPP::Hook::events, which would refuse registering them, the kit's own on-release hook included.
 - **DEV-2** 2026-12-12 · `t/core/install.t` · test_manifest_and_help_tiers (checked unchanged in Task 4.1) now asks for 27 verbs rows, not 28: the plan removes hook-test, hook-run and hook-hash from lib/verbs.tsv, which leaves 27.
+- **DEV-3** 2026-12-12 · `lib/AAPP/Runner/Hooks/Hash.pm` · hooks hash prints its title line on stderr and the registry line alone on stdout: the documented 'aapp hooks hash … >> registry.tsv' otherwise appends the title as a broken registry row.
 
 ---
 
