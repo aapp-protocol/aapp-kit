@@ -69,7 +69,10 @@ In the help notation of P-204 §2; `[ json ]` and `[ quiet ]` are the trailing f
 - `docs/reference/08-output-json.md` gains these documents.
 
 ### 2.5 #275: `aapp init` commits only what it wrote
-`AAPP::Runner::Init` stages the paths it wrote or changed (`AAPP::Git::Index::stage` with that list), never `['.']` (`Init.pm:303`): another session's uncommitted plan edits and `pickup/` files stay out of its commit.
+`AAPP::Runner::Init` commits only the paths it wrote, changed or removed, never `['.']` (`Init.pm:303`):
+- its write helpers (`write_file`, `_copy`, `_append_line`, `_remove` and its tree removals) record each path in one list per worktree;
+- `_commit_worktree` stages that list, deletions included (`AAPP::Git::Index::stage` with `all`), and commits those paths only (`AAPP::Git::Index::commit` with `paths`);
+- another session's uncommitted or already staged plan edits and `pickup/` files stay out of its commit.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break`.
@@ -84,7 +87,7 @@ Order: step 9 of P-204, alone, after P-211 (both change `t/actions/E6.pm`, `t/co
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
 
 Task 1.1, `aapp init`:
-- [ ] `t/core/install.t::test_init_commits_only_its_files` -> an uncommitted plan edit and a `pickup/` file in the plans worktree stay out of `init`'s commit
+- [ ] `t/core/install.t::test_init_commits_only_its_files` -> an uncommitted plan edit, a staged plan edit and a `pickup/` file in the plans worktree stay out of `init`'s commit; a file `init` removes is committed as removed
 
 Task 1.2, `aapp install`:
 - [ ] `t/core/install.t::test_install_keeps_folders_it_must_not_consume` -> altered: `install --keep` is refused naming `--keep` and `see 'aapp help install'`; nothing is installed, the folder kept
@@ -257,6 +260,6 @@ Task 4.1, the aliases:
 ---
 
 ## 📦 6. Change Log & Refinement History
-* **2026-12-12:** Verb contracts for `hooks` and `plugins`, their tests in `t/verb/`; the missing `hooks hash` callers, `scripts/kit-on-release.sh`, `lib/plugins.tsv` and the review recipe join the Target Files; no test names the old words; `hooks hash` checks `timeout` and `mode`, one default-mode function; a plugin step reads `hooks list`, `events`, `hash` and `plugins list` only.
+* **2026-12-12:** Verb contracts for `hooks` and `plugins`, their tests in `t/verb/`; the missing `hooks hash` callers, `scripts/kit-on-release.sh`, `lib/plugins.tsv` and the review recipe join the Target Files; no test names the old words; `hooks hash` checks `timeout` and `mode`, one default-mode function; a plugin step reads `hooks list`, `events`, `hash` and `plugins list` only; `init` commits only the paths it wrote or removed.
 * **2026-11-25:** Test inventory: new and altered tests in §3 Required Tests by task, the tests kept green named per task; existing `install.t` tests cover `version` and the install refusal; `test_hooks_events_catalog` moves to `t/core/hooks.t`, beside the command it tests; `test_event_logger_sample` checks the dry run and moves its destination checks to a real event; `t/verb/commit.t` and `t/verb/issue.t` join the Target Files; the test files in §4.
 * **2026-11-24:** Drafted for group P-204: the setup commands one task each; `hooks` (`list`, `events`, `test`, `hash`) and `plugins` (`list`) as nouns, the duplicate names leave; `hooks test` sets `dry_run` and `AAPP_DRY_RUN`, documented, the samples honour it; the conventional aliases move into `lib/aliases.tsv`; #275.
