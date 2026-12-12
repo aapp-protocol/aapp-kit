@@ -9,7 +9,7 @@
 * **Base:** `5bbf8e8a` (feature/cli-grammar-standardization)
 * **Worktree:** .workspace/P211 (plan/P211-commit-grammar)
 * **Group:** P-204
-* **Commits:** `ee3721eb`
+* **Commits:** `ee3721eb`, `c907a27f`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
