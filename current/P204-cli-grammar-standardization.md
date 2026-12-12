@@ -340,6 +340,7 @@ An issue fix is small by measure, held to a bounded scope checked mechanically a
 - **R48** 2026-12-12 · P-220 · `t/verb/plan/queue.t` · The plans queue seed now carries an empty '## 🔧 Corrections' section (§2.2): test_corrections_read_and_write starts from a queue seeded before it, the section stripped — approved (Lorand Veres)
 - **R49** 2026-12-12 · P-220 · § 🎯 Plan Lifecycle & Integration Engine · The Amend verb line: 'amend archived' and its C actions take an archived plan's own file as their ledger (AAPP::Plan::archived_file, P-208); ledger_file is unchanged — closed · withdrawn: The heading lacks its paths; requested again with the full heading
 - **R50** 2026-12-12 · P-220 · § 📊 Read-Only, Review, Pickup, Commit, Note, AI, Setup & Release Modules · A bare noun answers the advisory (three lines); 'aapp pickup ( list | add | … )'; 'aapp status [ short | plans ]' — closed · withdrawn: The heading lacks its paths; requested again with the full heading
+- **R51** 2026-12-12 · P-220 · § 🎯 Plan Lifecycle & Integration Engine (`lib/AAPP/Plan.pm`, `lib/AAPP/Runner/Plan.pm`, `lib/AAPP/Runner/Plan/*.pm`) · The Amend verb line: 'amend archived' and its C actions take an archived plan's own file as their ledger (AAPP::Plan::archived_file, P-208); ledger_file is unchanged — pending
 
 ### Decisions
 - **D1** 2026-11-25 · § 2. Shared Decisions · R5 · Word checks: allow_list for severity and type, the type in the list's own letters; both row-writing commands check the lists
