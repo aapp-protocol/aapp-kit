@@ -132,7 +132,7 @@ Members run in ten steps, at most two at once; each lands on the feature branch,
 │       ├── Plan.pm        # Plan lifecycle, worktree (wt_*), squash (sq_*) & integration (ig_*)
 │       ├── Rebase.pm      # Named stash set-aside/put-back (refs/aapp/stash/<id>) & rebase onto a parent
 │       ├── Sync.pm        # Kit worktree push, pull & sync (core git or the on-sync handler)
-│       ├── Hook.pm        # Lifecycle events catalog, hook registry & plugin audit, hook-test, hook-hash
+│       ├── Hook.pm        # Lifecycle events catalog, hook registry & plugin audit, hooks test, hooks hash
 │       ├── Pause.pm       # Emergency brake: snapshot, work set aside through Rebase, status & resume
 │       ├── TestRepo.pm    # Single prepared mock repository builder (setup_shared_repo, pools L, S, C, G, I, D)
 │       ├── Tests.pm       # Test engine (`aapp test`): shared repo (`setup_shared_repo`), log-event slicing, fixture copies, watchdog, parallel workers, recap
@@ -333,7 +333,7 @@ An issue fix is small by measure, held to a bounded scope checked mechanically a
 - **R43** 2026-12-12 · P-211 · § Group Lifecycle: Ownership, Amendments, Done (P-103) · P-211: the request commit is aapp commit request <n> "<msg>" — applied
 - **R44** 2026-12-12 · P-211 · § 📊 Read-Only, Review, Pickup, Commit, Note, AI, Setup & Release Modules (`lib/AAPP/Runner/*.pm`) · P-211: the Commit line names its word modules (Commit::Request, Amend, Adopt, Record) and its forms, as R41 — applied
 - **R45** 2026-12-12 · P-211 · `t/verb/help.t` · test_help_json_document reads commit's contract as one form; commit now has five forms, so its expected forms follow the split — closed · landed `ded110a3`
-- **R46** 2026-12-12 · P-204 · § ## 📂 3. Global Structural Mapping · P-218: the tree's Hook.pm line names hooks test and hooks hash in place of hook-test and hook-hash — approved (Lorand Veres)
+- **R46** 2026-12-12 · P-204 · § ## 📂 3. Global Structural Mapping · P-218: the tree's Hook.pm line names hooks test and hooks hash in place of hook-test and hook-hash — applied
 - **R47** 2026-12-12 · P-204 · § ### 🧱 Core State, Config, Paths, Text & JSON (`lib/AAPP/`) · P-218: the Hook.pm line names hooks test, hooks hash, the mode allow-list and the default-mode function; the HookDispatcher.pm line names dry_run and AAPP_DRY_RUN — approved (Lorand Veres)
 
 ### Decisions
@@ -344,6 +344,7 @@ An issue fix is small by measure, held to a bounded scope checked mechanically a
 - **D5** 2026-11-28 · § 📊 Read-Only, Review, Pickup, Commit, Note, AI, Setup & Release Modules (`lib/AAPP/Runner/*.pm`) · R41 · P-219: Note, Ai and Companion named with their word modules and new forms, as Pause
 - **D6** 2026-12-12 · § Group Lifecycle: Ownership, Amendments, Done (P-103) · R43 · P-211: the request commit is aapp commit request <n> "<msg>"
 - **D7** 2026-12-12 · § 📊 Read-Only, Review, Pickup, Commit, Note, AI, Setup & Release Modules (`lib/AAPP/Runner/*.pm`) · R44 · P-211: the Commit line names its word modules and forms, as R41
+- **D8** 2026-12-12 · § ## 📂 3. Global Structural Mapping · R46 · R46: the tree's Hook.pm line names hooks test and hooks hash
 
 ---
 
