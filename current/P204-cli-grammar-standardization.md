@@ -337,6 +337,7 @@ An issue fix is small by measure, held to a bounded scope checked mechanically a
 - **R45** 2026-12-12 · P-211 · `t/verb/help.t` · test_help_json_document reads commit's contract as one form; commit now has five forms, so its expected forms follow the split — closed · landed `ded110a3`
 - **R46** 2026-12-12 · P-204 · § ## 📂 3. Global Structural Mapping · P-218: the tree's Hook.pm line names hooks test and hooks hash in place of hook-test and hook-hash — applied
 - **R47** 2026-12-12 · P-204 · § ### 🧱 Core State, Config, Paths, Text & JSON (`lib/AAPP/`) · P-218: the Hook.pm line names hooks test, hooks hash, the mode allow-list and the default-mode function; the HookDispatcher.pm line names dry_run and AAPP_DRY_RUN — applied
+- **R48** 2026-12-12 · P-220 · `t/verb/plan/queue.t` · The plans queue seed now carries an empty '## 🔧 Corrections' section (§2.2): test_corrections_read_and_write starts from a queue seeded before it, the section stripped — pending
 
 ### Decisions
 - **D1** 2026-11-25 · § 2. Shared Decisions · R5 · Word checks: allow_list for severity and type, the type in the list's own letters; both row-writing commands check the lists
