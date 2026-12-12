@@ -123,9 +123,6 @@ Task 3.1, `plugins list`:
 Task 4.1, the aliases:
 - [ ] `t/core/install.t::test_help_aliases` -> `aapp -h` and `aapp --help` print the catalog
 
-Task 4.2, the old names:
-- [ ] `t/core/hooks.t::test_old_hook_names_unknown` -> `hook-test`, `hook-run`, `hook-hash`, `hook-status`, `plugin-status` are unknown commands
-
 ### Phase 1: The setup commands, one task each
 - [ ] Task 1.1: `aapp init`; #275. Tests: Required Tests, Task 1.1. Checked unchanged: the other `test_init_*` tests of `t/core/install.t`, `test_front_door_repository_check`.
 - [ ] Task 1.2: `aapp install`. Tests: Required Tests, Task 1.2. Checked unchanged: `t/core/install.t::test_install_creates_and_consumes`, `test_installed_kit_runs_from_path`, `test_install_fresh_bin_advises_relogin`, `test_install_keeps_develop_kit_folder`, `test_install_after_develop`, `test_install_copies_examples_and_docs`.
@@ -145,7 +142,7 @@ Task 4.2, the old names:
 
 ### Phase 4: The aliases and the old names
 - [ ] Task 4.1: `lib/aliases.tsv` gains `update`, `-v`, `--version`, `-h`, `--help`; the entry's own rewrites leave; its lists name canonical commands (§2.3). Tests: Required Tests, Task 4.1. Checked unchanged: `t/core/install.t::test_manifest_and_help_tiers`, `test_cheatsheet_lists_every_verb`.
-- [ ] Task 4.2: `HookHash.pm`, `HookRun.pm`, `HookStatus.pm`, `HookTest.pm`, `PluginStatus.pm` deleted; every caller in the kit's code and tests uses the new words: `AAPP::Adoption`'s hint, `AAPP::Hook`'s sample hint, the test files of Task 2.5. Tests: Required Tests, Task 4.2. Checked unchanged: `t/core/adoption.t`.
+- [ ] Task 4.2: `HookHash.pm`, `HookRun.pm`, `HookStatus.pm`, `HookTest.pm`, `PluginStatus.pm` deleted; every caller in the kit's code and tests uses the new words: `AAPP::Adoption`'s hint, `AAPP::Hook`'s sample hint, the test files of Task 2.5. No test names the old words (clean break). Tests: checked unchanged: `t/core/adoption.t`.
 
 ### Phase 5: Contracts and documentation
 - [ ] Task 5.1: Verb contracts `lib/docs/verbs/hooks.md` and `lib/docs/verbs/plugins.md` (each form in the help notation on the first line, the verb contract shape, their tests in `t/verb/hooks.t` and `t/verb/plugins.t`); core contracts `lib/docs/core/hooks.md`, `lib/docs/core/install.md`, `lib/docs/core/adoption.md`; `lib/verbs.tsv` (the `hooks` and `plugins` rows name their contracts, the old rows leave); `lib/plugins.tsv` (its comment names `aapp plugins list`); `CHEATSHEET.md`.
@@ -254,6 +251,6 @@ Task 4.2, the old names:
 ---
 
 ## 📦 6. Change Log & Refinement History
-* **2026-12-12:** Verb contracts for `hooks` and `plugins`, their tests in `t/verb/`; the missing `hooks hash` callers, `scripts/kit-on-release.sh`, `lib/plugins.tsv` and the review recipe join the Target Files.
+* **2026-12-12:** Verb contracts for `hooks` and `plugins`, their tests in `t/verb/`; the missing `hooks hash` callers, `scripts/kit-on-release.sh`, `lib/plugins.tsv` and the review recipe join the Target Files; no test names the old words.
 * **2026-11-25:** Test inventory: new and altered tests in §3 Required Tests by task, the tests kept green named per task; existing `install.t` tests cover `version` and the install refusal; `test_hooks_events_catalog` moves to `t/core/hooks.t`, beside the command it tests; `test_event_logger_sample` checks the dry run and moves its destination checks to a real event; `t/verb/commit.t` and `t/verb/issue.t` join the Target Files; the test files in §4.
 * **2026-11-24:** Drafted for group P-204: the setup commands one task each; `hooks` (`list`, `events`, `test`, `hash`) and `plugins` (`list`) as nouns, the duplicate names leave; `hooks test` sets `dry_run` and `AAPP_DRY_RUN`, documented, the samples honour it; the conventional aliases move into `lib/aliases.tsv`; #275.
