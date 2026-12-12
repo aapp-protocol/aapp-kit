@@ -343,6 +343,7 @@ An issue fix is small by measure, held to a bounded scope checked mechanically a
 - **R51** 2026-12-12 · P-220 · § 🎯 Plan Lifecycle & Integration Engine (`lib/AAPP/Plan.pm`, `lib/AAPP/Runner/Plan.pm`, `lib/AAPP/Runner/Plan/*.pm`) · The Amend verb line: 'amend archived' and its C actions take an archived plan's own file as their ledger (AAPP::Plan::archived_file, P-208); ledger_file is unchanged — applied
 - **R52** 2026-12-12 · P-220 · § 📊 Read-Only, Review, Pickup, Commit, Note, AI, Setup & Release Modules (`lib/AAPP/Runner/*.pm`) · A bare noun answers the advisory (three lines); 'aapp pickup ( list | add | … )'; 'aapp status [ short | plans ]' — applied
 - **R53** 2026-12-12 · P-230 · § 🧱 Core State, Config, Paths, Text & JSON (`lib/AAPP/`) · The Logger.pm & Runner.pm line: print_msg($rc, $message, $level), the tag from the rc, the command named, aapp.verbosity, the log line; the result { rc, message, data, view } — pending
+- **R54** 2026-12-12 · P-230 · § Output: Records, Terminal, JSON (P-91) · Add the section: the JSON line names state in place of notices, and a run's step lines on stderr — pending
 
 ### Decisions
 - **D1** 2026-11-25 · § 2. Shared Decisions · R5 · Word checks: allow_list for severity and type, the type in the list's own letters; both row-writing commands check the lists
