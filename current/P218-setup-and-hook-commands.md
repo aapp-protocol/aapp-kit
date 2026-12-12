@@ -10,7 +10,7 @@
 * **Base:** `ded110a3` (feature/cli-grammar-standardization)
 * **Worktree:** .workspace/P218 (plan/P218-setup-and-hook-commands)
 * **Group:** P-204
-* **Commits:** `a91268ee`, `476c5d84`, `17ae556c`, `48e82b9c`
+* **Commits:** `a91268ee`, `476c5d84`, `17ae556c`, `48e82b9c`, `5fed921b`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
