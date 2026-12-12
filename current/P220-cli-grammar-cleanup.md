@@ -1,5 +1,5 @@
 # 🗺️ Plan P-220: CLI Grammar Cleanup
-* **Created:** 2026-11-24 | **Last Refined:** 2026-11-25
+* **Created:** 2026-11-24 | **Last Refined:** 2026-12-12
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-220
 * **Changelog:** Changed: every command answers through the result renderer, the temporary second path removed; the seeds, skills and checklists name the new command forms; every help form follows the notation
@@ -66,8 +66,6 @@ The same one-line legend stands in `aapp help` (P-217) and `CHEATSHEET.md` (P-15
 ### 2.4 The clean-up log
 *Each task a member adds to §3 gets a line here: what is removed, why, and the member that found it.*
 
-- `AAPP::Util::call_with_message` leaves (P-205, DEV-1): it turns the `[ ERROR ]` text of a shared helper that prints its own refusal into a result's message. The helpers still wrapped return `(RETURN_FAIL, $message)` instead, and their callers take it; the modules they live in join the Target Files at this plan's turn.
-- `AAPP::Runner::Commit::changelog_sync` stops printing (P-211): it prints its `[Commit]` lines (the entry written or updated, no declaration, no `CHANGELOG.md`) and returns `(rc, written)`. P-211 wraps it in `call_with_message`, because a group's `done` also calls it (`lib/AAPP/Plan.pm`, the `changelog_sync( $gf, $gid, $wt )` call) and `lib/AAPP/Plan.pm` is out of P-211's bounds. It returns its lines as notices instead; both callers, `AAPP::Runner::Commit` and `AAPP::Plan`, take them. `lib/AAPP/Runner/Commit.pm` and `lib/AAPP/Plan.pm` join the Target Files at this plan's turn.
 - The pickup documents join `docs/reference/08-output-json.md` (P-213): the fields after the envelope of `pickup list` (`total`, `shown`, `fingerprint`, `items`), `pickup categories` (`total`, `categories`), `pickup add` (`commit`, `ideas`), `pickup edit` and `pickup delete` (`commit`, `idea`), `pickup draft` (`commit`, `idea`, `plan`, `issue`) and `pickup commit` (`commit`, `paths`), each a `` ### `pickup <command>` `` table; `t/core/output_json.t`'s fixture gains a document of each, so `test_fields_match_reference` checks them. P-213 could not take that test file: the amend verb before P-205 lets no member request a file other members declare for its own change.
 - `AAPP::Runner::Status`'s own pause reader (`_collect_pause`) leaves (P-212): it reads the snapshot and `.plans/PAUSED.md` a second time; the briefing takes `AAPP::Pause::pause_state`, the one reader `pause status` uses, and `status.pause` keeps its fields. `lib/AAPP/Runner/Status.pm` joins the Target Files at this plan's turn.
 - The trailing `help` leaves (P-217): `aapp <command> … help` (`-h`, `--help`, `help full`) prints the help in place of the command, so a name or text ending in `help` cannot be given (`aapp test file help`). Only `aapp help <command>`, `aapp -h` and `aapp --help` stay; a stray `help` is an argument like any other, refused by a fixed grammar with its `see 'aapp help <noun>'`. What leaves:
@@ -81,7 +79,6 @@ The same one-line legend stands in `aapp help` (P-217) and `CHEATSHEET.md` (P-15
 - The release skill's form (P-217): `templates/skills/aapp-release/SKILL.md` line 37 shows `aapp release <version-or-bump> json yes`; `json` is the trailing flag, so it reads `aapp release <version-or-bump> yes json`. P-217 has `templates/` out of bounds.
 - The checks that name a removed form leave (P-214): a clean break leaves nothing that names the old form, a test included. `t/verb/plan.t::test_plan_status_short_form_gone` drops its `aapp plan-status` check (P-153) and is named for what it keeps; `t/verb/amend.t::test_amend_is_its_own_verb` drops its `aapp plan amend` check (P-205); `t/core/group_docs.t`'s "no old form" check of the amend refusal leaves (P-205); their test lines in `lib/docs/verbs/plan.md` and `lib/docs/verbs/amend.md` follow. These files join the Target Files at this plan's turn.
 - A bare noun answers the same short advisory kit-wide (P-214): `aapp <noun> <word>: <its words>; see 'aapp help <noun>'`, exit 0, in place of printing the noun's whole help (P-204 §2) or a noun's own answer. `aapp review` answers so since P-214; today `group`, `pause` and `amend` print their forms through `AAPP::Runner::delegate`, `issue` prints an `[ ERROR ]` advisory, and `pickup` and `hooks` run a default word. The one advisory lives in `AAPP::Runner::delegate`, and `review`'s own leaves; the bare-noun tests and their contract lines follow. These files join the Target Files at this plan's turn.
-- `AAPP::Runner::Plan::outcome` leaves with `call_with_message` (P-214): the `plan` and `review` runners wrap the engine functions that print their own lines (`start`, `freeze`, `done_steps`, `abort_plan`, `rename_plan` and the others) and take the first caught line as the message. Those functions return `(rc, message, data)` instead and the runners build the result from it; `outcome` and its wrapping leave. Tests unchanged: the `t/verb/plan/` and `t/verb/review.t` checks of each command's message and data. These files join the Target Files at this plan's turn.
 - The Amend verb line of P-204's `## Architecture & Codemap` is corrected (P-208, DEV-1): under `🎯 Plan Lifecycle & Integration Engine`, "`ledger_file` gives an archived plan its own ledger (P-208)" becomes "`amend archived` and its C actions take an archived plan's own file as their ledger (`AAPP::Plan::archived_file`, P-208); `ledger_file` is unchanged". `ledger_file` keeps returning a member's group ledger for its file in `done/`, which the member's `done` reads; P-208's heading request was withdrawn at its `done`.
 
 ### 🔄 Migration & Compatibility Strategy
@@ -127,14 +124,12 @@ Task 4.2, the pickup documents:
 
 ### Phase 4: The clean-up log
 *Tasks added by the members land here, each with its §2.4 line.*
-- [ ] Task 4.1: No caller of `AAPP::Util::call_with_message` remains; the wrapped helpers return their message, `changelog_sync` among them for both its callers, and the wrapper, its test and its contract line leave (§2.4, P-205, P-211).
 - [ ] Task 4.2: The pickup documents in `docs/reference/08-output-json.md`, one table per command, and in `t/core/output_json.t`'s fixture (§2.4, P-213). Tests: Required Tests, Task 4.2.
 - [ ] Task 4.3: `aapp status` reads the pause through `AAPP::Pause::pause_state`; `_collect_pause` leaves (§2.4, P-212). Checked unchanged: the `status.pause` fields in `docs/reference/08-output-json.md` and their tests.
 - [ ] Task 4.4: The trailing `help` leaves the kit; `aapp plan draft help` drafts and points to `aapp help draft` and `aapp plan rename` (§2.4, P-217). Tests: the trailing-help tests listed in §2.4 leave; a new `t/verb/plan` draft test for the pointer.
 - [ ] Task 4.5: The release skill's form puts `json` last (§2.4, P-217). Checked unchanged: `t/core/template_sync.t`.
 - [ ] Task 4.5: The checks that name a removed form leave (§2.4, P-214): `plan-status` in `t/verb/plan.t`, `aapp plan amend` in `t/verb/amend.t` and `t/core/group_docs.t`, with their contract lines. Checked unchanged: the other checks of those tests.
 - [ ] Task 4.6: A bare noun answers the one short advisory, kit-wide, from `AAPP::Runner::delegate` (§2.4, P-214). Tests: the bare-noun test of each noun, with its contract line.
-- [ ] Task 4.7: The `plan` and `review` engine functions return `(rc, message, data)`; `AAPP::Runner::Plan::outcome` leaves, with Task 4.1 (§2.4, P-214). Checked unchanged: the message and data checks of `t/verb/plan/` and `t/verb/review.t`.
 - [ ] Task 4.8: The Amend verb line of P-204's Codemap section (§2.4, P-208): a heading request on `🎯 Plan Lifecycle & Integration Engine`, then its decision with the corrected sentence. No test: a group plan's text.
 
 ### Phase 5: Verification
@@ -167,9 +162,6 @@ Task 4.2, the pickup documents:
 - [ ] `t/core/verb_contracts.t` -> The notation check.
 - [ ] `lib/docs/core/verb_contracts.md` -> Its contract line.
 - [ ] `t/core/install.t` -> `aapp-fix`'s abort form.
-- [ ] `lib/AAPP/Util.pm` -> `call_with_message` leaves (Task 4.1).
-- [ ] `t/core/util.t` -> Its test leaves.
-- [ ] `lib/docs/core/util.md` -> Its contract line leaves.
 - [ ] `docs/reference/08-output-json.md` -> The pickup documents (Task 4.2).
 - [ ] `t/core/output_json.t` -> The pickup documents in the fixture (Task 4.2).
 - [ ] `templates/skills/aapp-release/SKILL.md` -> `json` last (Task 4.5).
@@ -209,6 +201,7 @@ Task 4.2, the pickup documents:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-12:** `call_with_message` (Task 4.1) and `outcome` (Task 4.7) moved to P-230.
 * **2026-11-27:** Task 2.6 has no test: `test_templates_name_no_removed_form` and its `template_sync` targets leave.
 * **2026-11-27:** §2.4 and Task 4.5: the checks that name a removed form (`plan-status`, `aapp plan amend`) leave (P-214).
 * **2026-11-27:** §2.4 and Task 4.5: the release skill's form puts `json` last (P-217).
