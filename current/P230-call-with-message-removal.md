@@ -1,8 +1,8 @@
 # 🗺️ Plan P-230: Call With Message Removal
 * **Created:** 2026-12-12 | **Last Refined:** 2026-12-12
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue / Milestone:** none
 * **Plan ID:** P-230
-* **Changelog:** Changed: Call With Message Removal
+* **Changelog:** Changed: the commands build their results from the values the engine functions return, no longer from their printed lines
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -14,65 +14,72 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+While group P-204 moved each command to the result renderer, engine functions that print their own lines stayed as they were: `AAPP::Util::call_with_message` catches their output and rebuilds a message and notices from the `[ ERROR ]` and `[ <LEVEL> ]` text, and `AAPP::Runner::Plan::outcome` builds a result from that. A result built from parsed log text breaks silently when the Logger's format changes, and the kit keeps two output paths.
+
+**Goal:** the engine functions return their message and data; every caller builds its result from them; `call_with_message` and `outcome` leave the kit. It stays 🟣 Under Review until its turn (P-204 §3, after P-220).
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 The wrapped helpers return their message
+- `AAPP::Util::call_with_message` leaves (P-205, DEV-1): it turns the `[ ERROR ]` text of a shared helper that prints its own refusal into a result's message. The helpers still wrapped return `(RETURN_FAIL, $message)` instead, and their callers take it; the modules they live in join the Target Files at this plan's turn.
+- `AAPP::Runner::Commit::changelog_sync` stops printing (P-211): it prints its `[Commit]` lines (the entry written or updated, no declaration, no `CHANGELOG.md`) and returns `(rc, written)`. P-211 wraps it in `call_with_message`, because a group's `done` also calls it (`lib/AAPP/Plan.pm`, the `changelog_sync( $gf, $gid, $wt )` call) and `lib/AAPP/Plan.pm` is out of P-211's bounds. It returns its lines as notices instead; both callers, `AAPP::Runner::Commit` and `AAPP::Plan`, take them.
+
+### 2.2 `outcome` leaves
+- `AAPP::Runner::Plan::outcome` leaves with `call_with_message` (P-214): the `plan` and `review` runners wrap the engine functions that print their own lines (`start`, `freeze`, `done_steps`, `abort_plan`, `rename_plan` and the others) and take the first caught line as the message. Those functions return `(rc, message, data)` instead and the runners build the result from it; `outcome` and its wrapping leave. Tests unchanged: the `t/verb/plan/` and `t/verb/review.t` checks of each command's message and data.
+- `AAPP::Runner::Issue::outcome` leaves with it: it calls `AAPP::Runner::Plan::outcome` for the issue runners (`log`, `commit`, `hotfix`, `branch` and the others). Their engine functions return `(rc, message, data)` the same way. Tests unchanged: the `t/verb/issue/` checks of each command's message and data.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
-- **Fallback Inventory**: `None (Clean Break)`
-  *If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden.*
+- **Compatibility Mode**: `Clean Break`.
+- **Fallback Inventory**: `None (Clean Break)`.
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
+Order: P-204 §3, after P-220; the group's `done` follows.
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### 🧪 Required Tests (Failure & Boundary Assertions)
+> Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+Written at this plan's turn (§5).
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 1: The wrapped helpers
+- [ ] Task 1.1: No caller of `AAPP::Util::call_with_message` remains; the wrapped helpers return their message, `changelog_sync` among them for both its callers, and the wrapper, its test and its contract line leave (§2.1, P-205, P-211).
+
+### Phase 2: `outcome`
+- [ ] Task 2.1: The `plan` and `review` engine functions return `(rc, message, data)`; `AAPP::Runner::Plan::outcome` leaves (§2.2, P-214). Checked unchanged: the message and data checks of `t/verb/plan/` and `t/verb/review.t`.
+- [ ] Task 2.2: The issue engine functions return `(rc, message, data)`; `AAPP::Runner::Issue::outcome` leaves (§2.2). Checked unchanged: the message and data checks of `t/verb/issue/`.
+
+### Phase 3: Verification
+- [ ] Task 3.1: Full suite (`aapp test strict quiet`), on the feature branch; log every finding outside the Target Files as an issue (`aapp issue log`).
+- [ ] Task 3.2: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the changes.
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
-> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose.
+- [ ] `lib/AAPP/Util.pm` -> `call_with_message` leaves (Task 1.1).
+- [ ] `t/core/util.t` -> Its test leaves (Task 1.1).
+- [ ] `lib/docs/core/util.md` -> Its contract line leaves (Task 1.1).
+- [ ] `lib/AAPP/Runner/Commit.pm` -> Takes `changelog_sync`'s notices (Task 1.1).
+- [ ] `lib/AAPP/Plan.pm` -> Takes `changelog_sync`'s notices; its engine functions return their message (Tasks 1.1, 2.1).
+- [ ] `lib/AAPP/Runner/Plan.pm` -> `outcome` leaves (Task 2.1).
+- [ ] `lib/AAPP/Runner/Issue.pm` -> `outcome` leaves (Task 2.2).
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `.agents/` -> The installed copies follow the templates through `aapp init`.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [ ] Write the test inventory and complete the Target Files at this plan's turn, after P-220 has landed: every caller of `call_with_message` and `outcome` (runners and the engine modules they wrap), their tests and contract lines.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
-*Tracks how the plan evolved across sessions.*
-* **2026-12-12:** Plan initialized from `pickup.md`.
-* **2026-12-12:** Refined blast radius and locked module boundaries.
-
+* **2026-12-12:** Drafted as a P-204 member: `call_with_message` (P-220's Task 4.1) and `outcome` (P-220's Task 4.7) moved here from P-220; `AAPP::Runner::Issue::outcome` added.
