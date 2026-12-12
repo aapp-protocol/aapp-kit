@@ -77,7 +77,6 @@ The same one-line legend stands in `aapp help` (P-217) and `CHEATSHEET.md` (P-15
     - `lib/AAPP/Runner/Help.pm`: "a last `help` prints the command's help" in `$LEGEND`, with the same words in `CHEATSHEET.md`'s legend line and `MANUAL.md`'s notation paragraph;
     - tests: `t/core/runner.t::test_trailing_help_at_every_layer`; `t/verb/help.t::test_help_after_verb`, `test_help_after_verb_without_contract`, `test_help_flag_full`; `t/verb/test.t::test_help_is_the_one_help` (P-217's placeholder) with its line in `lib/docs/verbs/test.md`; A004's `flag_full`, `pause_help` and `<verb>_<help word>` runs (`t/actions/E0.pm`);
     - docs: `lib/docs/core/runner.md` (the flags line, the **A trailing `help`** line, its test line), `lib/docs/verbs/help.md` (the `aapp <verb> help` Ingress and Effects lines, the three test lines), `lib/docs/verbs/pause.md` ("a trailing `help` prints it too"), `docs/reference/02-cli-commands-and-verbs.md` (the **Help.** paragraph), `CHEATSHEET.md` (the `aapp help <verb>` row: "`aapp <verb> help` is the same"), `templates/seeds/AGENTS.md` ("the same as `aapp <verb> help`");
-    - `aapp plan draft help` drafts a plan named `help` and then points to `aapp help draft` and to renaming the plan (`aapp plan rename`) (§5).
 - The release skill's form (P-217): `templates/skills/aapp-release/SKILL.md` shows `aapp release <version-or-bump> json yes`; `json` is the trailing flag, so it reads `aapp release <version-or-bump> yes json`.
 - The checks that name a removed form leave (P-214): a clean break leaves nothing that names the old form, a test included. `t/verb/plan.t::test_plan_status_short_form_gone` drops its `aapp plan-status` check (P-153) and becomes `test_plan_status_and_draft_alias`, named for what it keeps; `t/verb/amend.t::test_amend_is_its_own_verb` drops its `aapp plan amend` check (P-205); `t/core/group_docs.t::test_changed_section_refuses` drops its "no old form" check (P-205); `t/verb/group.t::test_plan_words_lose_join_and_leave` leaves (P-153); their test lines in `lib/docs/verbs/plan.md`, `lib/docs/verbs/amend.md` and `lib/docs/verbs/group.md` follow.
 - A bare noun answers the same short advisory kit-wide (P-214): `aapp <noun> <word>: <its words>; see 'aapp help <noun>'`, exit 0, in place of printing the noun's whole help (P-204 §2) or a noun's own answer. The one advisory lives in `AAPP::Runner::delegate`; `review`'s own leaves, `offline` stops calling help itself, and `pickup` stops running `list`: its contract's first form becomes `pickup list [ … ]` and `pickup` alone answers the advisory. Today:
@@ -117,7 +116,6 @@ Task 4.1, the pickup documents:
 
 Task 4.3, the trailing `help`:
 - [ ] `t/core/runner.t::test_last_help_is_an_argument` -> `aapp hooks list help` is refused naming `help`, ending `see 'aapp help hooks'`, nothing run; `aapp -h` and `aapp --help` print the catalog
-- [ ] `t/verb/plan/draft.t::test_draft_named_help_points_to_help` -> `aapp plan draft help` drafts `help` and names `aapp help draft` and `aapp plan rename` (§5)
 - [ ] `t/core/runner.t::test_trailing_help_at_every_layer` -> removed
 - [ ] `t/verb/help.t::test_help_after_verb`, `test_help_after_verb_without_contract`, `test_help_flag_full` -> removed, with their A004 runs
 - [ ] `t/verb/test.t::test_help_is_the_one_help` -> removed
@@ -158,7 +156,7 @@ Task 4.6, the bare noun:
 ### Phase 4: The clean-up log
 - [ ] Task 4.1: The pickup documents in `docs/reference/08-output-json.md`, one table per command, and in `t/core/output_json.t`'s fixture (§2.4, P-213). Tests: Required Tests, Task 4.1.
 - [ ] Task 4.2: `aapp status` reads the pause through `AAPP::Pause::pause_state`; `_collect_pause` leaves (§2.4, P-212). Checked unchanged: the `status.pause` fields in `docs/reference/08-output-json.md`, `t/core/output_json.t`, `t/verb/status.t`.
-- [ ] Task 4.3: The trailing `help` leaves the kit; `aapp plan draft help` drafts and points to `aapp help draft` and `aapp plan rename` (§2.4, P-217). Tests: Required Tests, Task 4.3.
+- [ ] Task 4.3: The trailing `help` leaves the kit; `aapp plan draft help` drafts a plan named `help`, like any other slug (§2.4, P-217). Tests: Required Tests, Task 4.3.
 - [ ] Task 4.4: The release skill's form puts `json` last (§2.4, P-217). Checked unchanged: `t/core/template_sync.t`.
 - [ ] Task 4.5: The checks that name a removed form leave (§2.4, P-214), with their contract lines. Tests: Required Tests, Task 4.5. Checked unchanged: the other checks of those tests.
 - [ ] Task 4.6: A bare noun answers the one short advisory, kit-wide, from `AAPP::Runner::delegate`; `review`, `offline` and `pickup` lose their own answer; each noun's comment, contract line and doc line follow (§2.4, P-214). Tests: Required Tests, Task 4.6. Checked unchanged: `t/verb/review.t::test_bare_lists_words`.
@@ -196,7 +194,7 @@ Task 4.6, the bare noun:
 - [ ] `t/core/install.t` -> `aapp-fix`'s abort form (Task 2.4).
 - [ ] `t/core/verb_contracts.t` -> The notation check (Task 3.1).
 - [ ] `lib/docs/core/verb_contracts.md` -> Its contract line (Task 3.1).
-- [ ] `lib/docs/verbs/plan.md` -> The plan words form; the draft pointer and removed-form test lines (Tasks 3.1, 4.3, 4.5).
+- [ ] `lib/docs/verbs/plan.md` -> The plan words form; the removed-form test line (Tasks 3.1, 4.5).
 - [ ] `docs/reference/02-cli-commands-and-verbs.md` -> The draft form; the **Help.** paragraph; the bare noun lines (Tasks 3.1, 4.3, 4.6).
 - [ ] `docs/reference/08-output-json.md` -> The pickup documents (Task 4.1).
 - [ ] `t/core/output_json.t` -> The pickup documents in the fixture (Task 4.1).
@@ -211,8 +209,6 @@ Task 4.6, the bare noun:
 - [ ] `t/verb/test.t` -> The placeholder leaves (Task 4.3).
 - [ ] `lib/docs/verbs/test.md` -> Its line leaves (Task 4.3).
 - [ ] `t/actions/E0.pm` -> A004's help-word runs leave (Task 4.3).
-- [ ] `lib/AAPP/Runner/Plan/Draft.pm` -> A plan drafted as `help` points to `aapp help draft` and `aapp plan rename` (Task 4.3).
-- [ ] `t/verb/plan/draft.t` -> The pointer (Task 4.3).
 - [ ] `templates/skills/aapp-release/SKILL.md` -> `json` last (Task 4.4).
 - [ ] `t/verb/plan.t` -> `plan-status` check leaves (Task 4.5).
 - [ ] `t/verb/amend.t` -> `aapp plan amend` check leaves; the advisory (Tasks 4.5, 4.6).
@@ -267,7 +263,6 @@ Task 4.6, the bare noun:
 - `t/core/install.t`
 - `t/core/verb_contracts.t`
 - `t/core/output_json.t`
-- `t/verb/plan/draft.t`
 - `t/verb/offline.t`
 - `t/verb/pickup.t`
 
@@ -288,11 +283,12 @@ Task 4.6, the bare noun:
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **The `draft help` pointer:** a pointer on a plan drafted as `help` names the old trailing form's intent, which a clean break leaves out (nothing detects the old form). Keep it, as P-217 asked, or drop it: `aapp plan draft help` is then a plan named `help`, like any other slug, and its test and `Plan/Draft.pm` leave the Target Files.
+*(None — design is fully specified)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-12:** `aapp plan draft help` drafts a plan named `help` with no pointer: the clean break names no old form.
 * **2026-12-12:** Refined against the code after every member before it landed: the test inventory redone; the files each §2.4 line named "at this plan's turn" in §4; the template search done (`release_checklist.md` joins); two forms fail the notation check (`plan.md`, 02's `aapp draft`); `t/verb/group.t`'s `plan join`/`leave` check joins the removed forms; the bare-noun list as it stands (`offline`, `pickup`, every `delegate` noun); §2.5 the group's text: two deviations and a heading request on 📊; Phase 4 renumbered.
 * **2026-12-12:** `call_with_message` and `outcome` moved to P-230.
 * **2026-11-27:** Task 2.6 has no test: `test_templates_name_no_removed_form` and its `template_sync` targets leave.
