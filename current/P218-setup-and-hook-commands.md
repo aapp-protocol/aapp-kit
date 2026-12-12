@@ -273,6 +273,7 @@ Task 4.1, the aliases:
 ### Amendments
 - R28 2026-11-27 · `t/core/hooks.t` · P-217 help is catalog only: test_action_plugin_fallthrough drops its 'help <plugin>', 'help <plugin> full' and 'aapp <plugin> help' checks; the plugin run checks stay (by P-217, landed `22596726`)
 - R29 2026-11-27 · `lib/docs/core/hooks.md` · P-217 help is catalog only: the fallthrough test line names the plugin runs only (by P-217, landed `22596726`)
+- **DEV-1** 2026-12-12 · `lib/AAPP/Hook.pm` · The catalog gains the 17 events the kit dispatches but did not list (pre-release, on-release, on-integrate, post-release, pre-pickup, post-pickup, post-ai-mode, post-restore, post-note-<status|stage|push|pull>, post-companion-<add|remove|status|push>): hooks hash and hooks test check the event against AAPP::Hook::events, which would refuse registering them, the kit's own on-release hook included.
 
 ---
 
