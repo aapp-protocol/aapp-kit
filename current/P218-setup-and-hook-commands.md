@@ -91,10 +91,10 @@ Task 1.3, `aapp upgrade`:
 - [ ] `t/core/install.t::test_update_alias_runs_upgrade` -> `aapp update` runs `upgrade` through the alias table
 
 Task 2.1, the `hooks` noun:
-- [ ] `t/core/hooks.t::test_hooks_bare_prints_help` -> `aapp hooks` prints `aapp help hooks`'s text and exits 0
+- [ ] `t/verb/hooks.t::test_hooks_bare_prints_help` -> `aapp hooks` prints `aapp help hooks`'s text, its forms included, and exits 0
 
 Task 2.2, `hooks list`:
-- [ ] `t/core/hooks.t::test_hooks_list_states` -> registered hooks with mode, timeout and state, local overrides and samples; under `json` one document
+- [ ] `t/verb/hooks.t::test_hooks_list_states` -> registered hooks with mode, timeout and state, local overrides and samples; under `json` one document
 - [ ] `t/core/hooks.t::test_hooks_inspector_audits_hashes` -> altered: `hooks list`
 - [ ] `t/core/hooks.t::test_inspectors_show_samples` -> altered: `hooks list`, `plugins list`
 - [ ] `t/core/install.t::test_linked_kit_runs_as_real_path` -> altered: `hooks list`
@@ -103,20 +103,20 @@ Task 2.3, `hooks events`:
 - [ ] `t/core/hooks.t::test_hooks_events_catalog` -> moved from `t/core/install.t` (its line from `lib/docs/core/install.md` to `lib/docs/core/hooks.md`): gates, delegates and observers, in the catalog's order
 
 Task 2.4, `hooks test`:
-- [ ] `t/core/hooks.t::test_hooks_test_sets_dry_run` -> the handler reads `"dry_run": true` on stdin and `AAPP_DRY_RUN=1` in its environment; the command says a handler that ignores it acts for real
+- [ ] `t/verb/hooks.t::test_hooks_test_sets_dry_run` -> the handler reads `"dry_run": true` on stdin and `AAPP_DRY_RUN=1` in its environment; the command says a handler that ignores it acts for real
 - [ ] `t/core/hooks.t::test_dry_run_only_from_hooks_test` -> a real lifecycle event carries neither
-- [ ] `t/core/hooks.t::test_hooks_test_unknown_event_refused` -> an event outside the catalog is refused by its check
+- [ ] `t/verb/hooks.t::test_hooks_test_unknown_event_refused` -> an event outside the catalog is refused by its check
 - [ ] `t/core/hooks.t::test_event_logger_sample` -> altered: under `hooks test` the sample prints the line it would write and writes no file; the destination checks (the git dir by default, `aapp.logFile`) run on a real lifecycle event
 - The helper `hook_test` runs `hooks test`; its readers keep their assertions: `test_gate_hook_receives_envelope_and_environment`, `test_tampered_hook_aborts`, `test_gate_hook_failure_halts`, `test_notify_hook_failure_warns`, `test_exit_two_warns_in_gate_mode`, `test_watchdog_timeout`, `test_malformed_registry_line_refused`, `test_local_config_hooks`
 
 Task 2.5, `hooks hash`:
-- [ ] `t/core/hooks.t::test_hooks_hash_keywords` -> `hash <path> event pre-freeze timeout 30 mode gate` prints the five-column line; positional values after the path are refused
+- [ ] `t/verb/hooks.t::test_hooks_hash_keywords` -> `hash <path> event pre-freeze timeout 30 mode gate` prints the five-column line; positional values after the path are refused
 - [ ] `t/core/hooks.t::test_hook_hash_formats_registry_line` -> altered: `hooks hash test_script.sh event pre-freeze timeout 25 mode gate`
-- Every other registration moves to `hooks hash <path> event … timeout … mode …` and keeps its assertions: the helpers `tg_lines`, `act` and `draft_with` of `t/core/hooks.t`; A044 and A043 (`t/actions/E1.pm`), A082 (`t/actions/E3.pm`), A107 and A120 (`t/actions/E6.pm`); the fixture of `t/core/event_telemetry.t`; `register_hook` of `t/core/integrate.t`; `t/verb/commit.t::test_land_now_runs_pre_done_gate`; `t/verb/issue.t::test_close_runs_pre_done_after_rebase`; `t/verb/group.t::test_strict_add_reports_r_num` (the file P-153 leaves)
+- Every other registration moves to `hooks hash <path> event … timeout … mode …` and keeps its assertions: the helpers `tg_lines`, `act` and `draft_with` and `test_post_amend_in_catalog` of `t/core/hooks.t`; A044 and A043 (`t/actions/E1.pm`), A082 (`t/actions/E3.pm`), A107 and A120 (`t/actions/E6.pm`); the fixture of `t/core/event_telemetry.t`; `register_hook` and `test_parent_group_done_leaves_no_worktree` of `t/core/integrate.t`; `t/verb/commit.t::test_land_now_runs_pre_done_gate` and the helper `gate`; `t/verb/issue.t::test_close_runs_pre_done_after_rebase`; the helper `register` of `t/verb/group.t`; `t/verb/amend.t::test_subjects_and_event`; `t/verb/plan/draft.t::test_post_draft_payload_has_no_group`
 
 Task 3.1, `plugins list`:
-- [ ] `t/core/hooks.t::test_plugins_list` -> the kit's reserved plugins, your own and the samples; under `json` one document
-- [ ] `t/core/hooks.t::test_plugins_bare_prints_help` -> `aapp plugins` prints its help
+- [ ] `t/verb/plugins.t::test_plugins_list` -> the kit's reserved plugins, your own and the samples; under `json` one document
+- [ ] `t/verb/plugins.t::test_plugins_bare_prints_help` -> `aapp plugins` prints its help, its form included
 - [ ] `t/core/hooks.t::test_plugins_inspector_discovers_plugins` -> altered: `plugins list`
 - [ ] `t/core/hooks.t::test_plugin_registry_listing` -> altered: `plugins list` (four calls)
 
@@ -148,9 +148,9 @@ Task 4.2, the old names:
 - [ ] Task 4.2: `HookHash.pm`, `HookRun.pm`, `HookStatus.pm`, `HookTest.pm`, `PluginStatus.pm` deleted; every caller in the kit's code and tests uses the new words: `AAPP::Adoption`'s hint, `AAPP::Hook`'s sample hint, the test files of Task 2.5. Tests: Required Tests, Task 4.2. Checked unchanged: `t/core/adoption.t`.
 
 ### Phase 5: Contracts and documentation
-- [ ] Task 5.1: Contracts `lib/docs/core/hooks.md`, `lib/docs/core/install.md`, `lib/docs/core/adoption.md`, each form in the help notation; `lib/verbs.tsv` (the `hooks` and `plugins` rows, the old rows leave); `CHEATSHEET.md`.
-- [ ] Task 5.2: The user pages this plan's change touches (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md` (the forms and the alias list), `docs/reference/03-configuration-matrix.md`, `docs/reference/04-plugin-and-hook-engine.md` (the dry-run section), `docs/reference/06-plugin-protocol.md`, `docs/reference/08-output-json.md`, `docs/reference/09-event-telemetry.md`, `docs/recipes/plugins-and-hooks/01-deploy-on-done-hook.md`, `docs/recipes/plugins-and-hooks/02-custom-pre-gate-hooks.md`, `docs/recipes/plugins-and-hooks/04-authoring-custom-action-plugins.md`; each re-checked against the code at refine.
-- [ ] Task 5.3: The samples in `examples/hooks/` name `aapp hooks hash` and honour `AAPP_DRY_RUN`.
+- [ ] Task 5.1: Verb contracts `lib/docs/verbs/hooks.md` and `lib/docs/verbs/plugins.md` (each form in the help notation on the first line, the verb contract shape, their tests in `t/verb/hooks.t` and `t/verb/plugins.t`); core contracts `lib/docs/core/hooks.md`, `lib/docs/core/install.md`, `lib/docs/core/adoption.md`; `lib/verbs.tsv` (the `hooks` and `plugins` rows name their contracts, the old rows leave); `lib/plugins.tsv` (its comment names `aapp plugins list`); `CHEATSHEET.md`.
+- [ ] Task 5.2: The user pages this plan's change touches (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md` (the forms and the alias list), `docs/reference/03-configuration-matrix.md`, `docs/reference/04-plugin-and-hook-engine.md` (the dry-run section), `docs/reference/06-plugin-protocol.md`, `docs/reference/08-output-json.md`, `docs/reference/09-event-telemetry.md`, `docs/recipes/plugins-and-hooks/01-deploy-on-done-hook.md`, `docs/recipes/plugins-and-hooks/02-custom-pre-gate-hooks.md`, `docs/recipes/plugins-and-hooks/04-authoring-custom-action-plugins.md`, `docs/recipes/workflows/plan-and-code-review.md`; each re-checked against the code at refine.
+- [ ] Task 5.3: The samples in `examples/hooks/` name `aapp hooks hash` and honour `AAPP_DRY_RUN`; the kit's own `scripts/kit-on-release.sh` honours `AAPP_DRY_RUN` in place of the payload's `test` field.
 - [ ] Task 5.4: The final member of P-204 gets the clean-up task for `templates/skills/aapp-hooks/registry.tsv` (its comment names `aapp hooks list` and `aapp hooks hash`).
 - [ ] Task 5.5: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the changes.
 
@@ -201,6 +201,15 @@ Task 4.2, the old names:
 - [ ] `t/verb/group.t` -> `aapp hooks hash` calls.
 - [ ] `t/verb/commit.t` -> `aapp hooks hash` call.
 - [ ] `t/verb/issue.t` -> `aapp hooks hash` call.
+- [ ] `t/verb/amend.t` -> `aapp hooks hash` call.
+- [ ] `t/verb/plan/draft.t` -> `aapp hooks hash` call.
+- [ ] `NEW FILE` -> `t/verb/hooks.t` -> The `hooks` command tests.
+- [ ] `NEW FILE` -> `t/verb/plugins.t` -> The `plugins` command tests.
+- [ ] `NEW FILE` -> `lib/docs/verbs/hooks.md` -> The `hooks` verb contract.
+- [ ] `NEW FILE` -> `lib/docs/verbs/plugins.md` -> The `plugins` verb contract.
+- [ ] `lib/plugins.tsv` -> Its comment names `aapp plugins list`.
+- [ ] `scripts/kit-on-release.sh` -> Honours `AAPP_DRY_RUN`.
+- [ ] `docs/recipes/workflows/plan-and-code-review.md` -> `aapp hooks hash`.
 - [ ] `examples/hooks/event-logger.sample` -> `aapp hooks hash`; honours `AAPP_DRY_RUN`.
 - [ ] `examples/hooks/fallback-ratchet.sh.sample` -> `aapp hooks hash`; honours `AAPP_DRY_RUN`.
 - [ ] `examples/hooks/on-done-sync.sh.sample` -> `aapp hooks hash`; honours `AAPP_DRY_RUN`.
@@ -226,6 +235,8 @@ Task 4.2, the old names:
 > Test files that must prove this plan's failure cases. Frozen with the blast radius.
 - `t/core/install.t`
 - `t/core/hooks.t`
+- `t/verb/hooks.t`
+- `t/verb/plugins.t`
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Unchanged.
@@ -243,5 +254,6 @@ Task 4.2, the old names:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-12:** Verb contracts for `hooks` and `plugins`, their tests in `t/verb/`; the missing `hooks hash` callers, `scripts/kit-on-release.sh`, `lib/plugins.tsv` and the review recipe join the Target Files.
 * **2026-11-25:** Test inventory: new and altered tests in §3 Required Tests by task, the tests kept green named per task; existing `install.t` tests cover `version` and the install refusal; `test_hooks_events_catalog` moves to `t/core/hooks.t`, beside the command it tests; `test_event_logger_sample` checks the dry run and moves its destination checks to a real event; `t/verb/commit.t` and `t/verb/issue.t` join the Target Files; the test files in §4.
 * **2026-11-24:** Drafted for group P-204: the setup commands one task each; `hooks` (`list`, `events`, `test`, `hash`) and `plugins` (`list`) as nouns, the duplicate names leave; `hooks test` sets `dry_run` and `AAPP_DRY_RUN`, documented, the samples honour it; the conventional aliases move into `lib/aliases.tsv`; #275.
