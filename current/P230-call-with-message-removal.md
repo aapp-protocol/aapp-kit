@@ -29,7 +29,8 @@ While group P-204 moved each command to the result renderer, the kit kept two ou
 - **The line:** `[ TAG ] [ <command>:<word> ] <message>`: the command as the dispatcher read it (`plan:freeze`, `issue:log`, `status` for a command without a word), set once by `AAPP::Runner` before the command runs; a hook sets its own name (`pre-commit`, `commit-msg`, `write-guard`). `ERROR` and `WARN` lines go to stderr, `NOTICE` and `INFO` to stdout, as today.
 - **The log line** is the time, then the printed line: `<YYYY-mm-dd HH:MM:SS> [ TAG ] [ <command>:<word> ] <message>`, written once by `print_msg`; no emoji, as today.
 - **The levels:** level 0 is the command's final message, level 1 every step's message on the way. `aapp.verbosity` (`0` or `1`; its default `DEFAULT_VERBOSITY` = 1 in `AAPP::Constants`) decides what is printed and logged: at 0 only level 0, at 1 both. The trailing `quiet` flag is verbosity 0 for that run; there is no second flag. Under `quiet` the final message is printed (today `quiet` also hides it).
-- **Under `json`** the step lines go to stderr, so stdout holds the one document (P-204 §2, A declared stream); the final message is the document's `message` or the error document.
+- **Under `json`** the step lines go to stderr, warnings among them, so stdout holds the one document (P-204 §2, A declared stream). The envelope's `notices` object leaves; it gains `state`, the final rc's tag in lowercase: `notice` (a clean success), `warning` (`RETURN_WARN`: a step warned and the command went on; exit 0) or `error` (the error document). The document's `message` is the command's own final message; a reader checks `state` every time. Removing `notices` raises the document's `version` to `2.0`, by `docs/reference/08-output-json.md`'s own rule.
+- **A warning travels up like a refusal:** a command that went on after a step's `RETURN_WARN` returns `RETURN_WARN` as its final rc.
 
 ### 2.2 Every function returns its message
 - **Actions** (a step that changes something or checks something) return `(rc, $message)`: `''` when the step has nothing to say. **Queries** (a step that answers a value) return `(RETURN_OK, $value)`, or `(rc, $message)` when they fail (P-204 §2, a failure travels as `(RETURN_FAIL, $message)` up to the result). A query that would warn and go on returns `(RETURN_WARN, $message)`; its caller prints the message and takes the default.
@@ -42,7 +43,7 @@ While group P-204 moved each command to the result renderer, the kit kept two ou
 - **The crash report** (`AAPP::Runner`'s die handler, `FATAL`) stays the renderer's own: it runs when the code that would return a message has died.
 
 ### 2.4 What leaves, and what keeps it out
-- **Leave:** `AAPP::Util::call_with_message` (its export, its test, its contract line), `AAPP::Runner::Plan::outcome`, `AAPP::Runner::Issue::outcome`, `AAPP::Runner::Commit::kit` and `notice`, the `@notices` argument of the runners' `result` helpers, and the result's `notices` field with the renderer's notice loop.
+- **Leave:** `AAPP::Util::call_with_message` (its export, its test, its contract line), `AAPP::Runner::Plan::outcome`, `AAPP::Runner::Issue::outcome`, `AAPP::Runner::Commit::kit` and `notice`, the `@notices` argument of the runners' `result` helpers, the result's `notices` field with the renderer's notice loop, and the JSON envelope's `notices` object (`state` takes its place, §2.1).
 - **The scan** (`t/core/runner.t::test_one_printer_scan`): in `lib/` and the `aapp` entry, no `print` or `printf` to STDOUT or STDERR and no tag string in a `print_msg` call, outside `AAPP::Logger` (`print_msg`), `AAPP::Runner` (the renderer and the crash report) and `AAPP::Tests` (the TAP stream). Writes to files are not output.
 
 ### 🔄 Migration & Compatibility Strategy
@@ -63,12 +64,13 @@ Task 1.1
 - [ ] `t/core/runner.t::test_log_line_time_then_line` -> with `aapp.logFile` set the log line is the time, then the printed line; a message is logged once
 - [ ] `t/core/runner.t::test_verbosity_levels` -> at `aapp.verbosity` 0 only level 0 is printed and logged, at 1 both levels; unset is 1
 - [ ] `t/core/runner.t::test_quiet_is_verbosity_zero` -> a trailing `quiet` prints the final message and no step line, whatever `aapp.verbosity` says
-- [ ] `t/core/runner.t::test_json_step_lines_to_stderr` -> under `json` the step lines are on stderr and stdout holds one document
+- [ ] `t/core/runner.t::test_json_step_lines_to_stderr` -> under `json` the step lines, a warning among them, are on stderr and stdout holds one document
+- [ ] `t/core/output_json.t::test_state_from_rc` -> the envelope's `state` is `notice` for `RETURN_OK`, `warning` for `RETURN_WARN` (exit 0), `error` in the error document; the envelope has no `notices`; `version` is `2.0`
 - [ ] `t/core/runner.t::test_render_prints_view` -> a result's `view` is printed as it is in text mode and left out under `json`
 - [ ] `t/core/runner.t::test_one_printer_scan` -> no print to STDOUT or STDERR and no tag string in a `print_msg` call in `lib/` or `aapp` outside `AAPP::Logger`, `AAPP::Runner` and `AAPP::Tests`
 - [ ] `t/core/runner.t::test_render_text` -> (altered) a result prints its message at level 0 and its view; it has no notices
 - [ ] `t/core/runner.t::test_print_msg_non_ascii_no_warning` -> (altered) the call takes `($rc, $message, $level)`
-- [ ] `t/core/output_json.t` -> (altered) the document's `notices` as §5 decides
+- [ ] `t/core/output_json.t` -> (altered) its checks of `notices` read `state` instead
 
 Task 3.8
 - [ ] `t/core/util.t::test_call_with_message` -> (removed) with the function
@@ -82,10 +84,10 @@ Checked, altered where they read a function's printed text (they read its return
 Checked unchanged: the message and data checks of `t/verb/` (each command's final message and its data stay).
 
 ### Phase 0: Group text
-- [ ] Task 0.1: At start, a deviation against P-204 §2 "One result and one renderer" (the result becomes `{ rc, message, data, view }`; `notices` leave; step lines print as they return) and a heading request on P-204's "🧱 Core State, Config, Paths, Text & JSON" section for the `Logger.pm & Runner.pm` line (`print_msg($rc, $message, $level)`, the tag from the rc, the command named, `aapp.verbosity`, the view).
+- [ ] Task 0.1: At start, a deviation against P-204 §2 "One result and one renderer" (the result becomes `{ rc, message, data, view }`; `notices` leave; step lines print as they return; the JSON document drops `notices`, gains `state`, version `2.0`, where §2 says fields are only added) and a heading request on P-204's "🧱 Core State, Config, Paths, Text & JSON" section for the `Logger.pm & Runner.pm` line (`print_msg($rc, $message, $level)`, the tag from the rc, the command named, `aapp.verbosity`, the view), and one adding `ARCHITECTURE.md`'s "Output: Records, Terminal, JSON (P-91)" section to P-204's `## Architecture & Codemap` (its JSON line: `state` in place of `notices`; a run's lines on stderr).
 
 ### Phase 1: The message line
-- [ ] Task 1.1: `print_msg($rc, $message, $level)`, `RETURN_WARN`, `DEFAULT_VERBOSITY`, the command name, the log line, `quiet` as verbosity 0, step lines to stderr under `json`; the renderer prints the final message at level 0 and the view; the result's `notices` and the notice loop leave; the scan test (§2.1, §2.3, §2.4). Tests: Required Tests, Task 1.1. Docs: `runner.md`, `output_json.md`, the `quiet` flag in `02-cli-commands-and-verbs.md`, `aapp.verbosity` and the log line in `03-configuration-matrix.md`, `notices` in `08-output-json.md`.
+- [ ] Task 1.1: `print_msg($rc, $message, $level)`, `RETURN_WARN`, `DEFAULT_VERBOSITY`, the command name, the log line, `quiet` as verbosity 0, step lines to stderr under `json`; the renderer prints the final message at level 0 and the view; the result's `notices` and the notice loop leave; the scan test (§2.1, §2.3, §2.4). Tests: Required Tests, Task 1.1. Docs: `runner.md`, `output_json.md`, the `quiet` flag in `02-cli-commands-and-verbs.md`, `aapp.verbosity` and the log line in `03-configuration-matrix.md`, `state` in place of `notices` and version `2.0` in `08-output-json.md`. The envelope in `AAPP::JSON`.
 
 ### Phase 2: The engine returns its messages
 - [ ] Task 2.1: The foundation modules return their messages: `Config`, `Paths`, `Doc`, `JSON`, `State`, `Text`, `Output`, `LockBroker`, `Pickup`, `Attribution`, `Adoption` (§2.2). Checked: Task 2.1's files above.
@@ -125,7 +127,7 @@ Checked unchanged: the message and data checks of `t/verb/` (each command's fina
 - [ ] `lib/AAPP/Attribution.pm` -> Returns its messages; takes its callees' messages (Task 2.1).
 - [ ] `lib/AAPP/Config.pm` -> Returns its messages; takes its callees' messages (Task 2.1).
 - [ ] `lib/AAPP/Doc.pm` -> Returns its messages; takes its callees' messages (Task 2.1).
-- [ ] `lib/AAPP/JSON.pm` -> Returns its messages; takes its callees' messages (Task 2.1).
+- [ ] `lib/AAPP/JSON.pm` -> The envelope's `state` (Task 1.1); returns its messages (Task 2.1).
 - [ ] `lib/AAPP/LockBroker.pm` -> Returns its messages; takes its callees' messages (Task 2.1).
 - [ ] `lib/AAPP/Output.pm` -> Returns its messages; takes its callees' messages (Task 2.1).
 - [ ] `lib/AAPP/Paths.pm` -> Returns its messages; takes its callees' messages (Task 2.1).
@@ -239,7 +241,7 @@ Checked unchanged: the message and data checks of `t/verb/` (each command's fina
 - [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Hook: its banners through print_msg under its hook name (Task 4.1).
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Hook: its banners through print_msg under its hook name (Task 4.1).
 - [ ] `t/core/runner.t` -> The message line's tests (Task 1.1).
-- [ ] `t/core/output_json.t` -> The document's `notices` (Task 1.1).
+- [ ] `t/core/output_json.t` -> The envelope's `state` (Task 1.1).
 - [ ] `t/core/aapp_lib.t` -> `plan_tdd_correspondence` returns its message (Task 2.1).
 - [ ] `t/core/plan_resolver.t` -> The resolvers and the Health pairs return their messages (Tasks 2.1, 2.2).
 - [ ] `t/core/paths.t` -> Paths returns its messages (Task 2.1).
@@ -261,7 +263,7 @@ Checked unchanged: the message and data checks of `t/verb/` (each command's fina
 - [ ] `t/core/write-guard.t` -> The guard's banners (Task 4.1).
 - [ ] `t/core/notes.t` -> The note hooks' lines (Task 4.1).
 - [ ] `lib/docs/core/runner.md` -> The message line, verbosity, the view, the result (Task 1.1).
-- [ ] `lib/docs/core/output_json.md` -> The document's `notices` (Task 1.1).
+- [ ] `lib/docs/core/output_json.md` -> The envelope's `state` (Task 1.1).
 - [ ] `lib/docs/core/doc.md` -> Returned messages (Task 2.1).
 - [ ] `lib/docs/core/plan_resolver.md` -> Returned messages (Task 2.1).
 - [ ] `lib/docs/core/lock_broker.md` -> Returned messages (Task 2.1).
@@ -280,7 +282,7 @@ Checked unchanged: the message and data checks of `t/verb/` (each command's fina
 - [ ] `lib/docs/core/hooks.md` -> The hooks' banners (Task 4.1).
 - [ ] `docs/reference/02-cli-commands-and-verbs.md` -> `quiet` is verbosity 0 for the run (Task 1.1).
 - [ ] `docs/reference/03-configuration-matrix.md` -> `aapp.verbosity`; the log line (Task 1.1).
-- [ ] `docs/reference/08-output-json.md` -> `notices` (Task 1.1).
+- [ ] `docs/reference/08-output-json.md` -> `state` in place of `notices`, version `2.0` (Task 1.1).
 - [ ] `docs/reference/10-integration-and-rebase.md` -> Its sample refusal lines name the command (Task 3.1).
 
 ### 🛑 Out of Bounds (Do Not Touch)
@@ -290,10 +292,11 @@ Checked unchanged: the message and data checks of `t/verb/` (each command's fina
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] The JSON document's `notices` field: with step lines printed as they return (to stderr under `json`), nothing fills it. `docs/reference/08-output-json.md` stays at `1.0` and only adds fields (P-204 §2). Keep the field, always empty, or another way?
+None open.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 * **2026-12-12:** Drafted as a P-204 member: `call_with_message` (P-220's Task 4.1) and `outcome` (P-220's Task 4.7) moved here from P-220; `AAPP::Runner::Issue::outcome` added.
 * **2026-12-12:** Refined for freeze: one message path (every function returns its message; one `print_msg` derives the tag from the rc, names the command, prints and logs by `aapp.verbosity`); messages and views; every `ERROR` print a returned refusal; the hooks' banners; the Target Files and the test inventory.
+* **2026-12-12:** The JSON envelope: `state` from the final rc in place of `notices`, version `2.0`; a warning returns `RETURN_WARN` up, exit 0.
