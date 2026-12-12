@@ -337,9 +337,9 @@ An issue fix is small by measure, held to a bounded scope checked mechanically a
 - **R45** 2026-12-12 · P-211 · `t/verb/help.t` · test_help_json_document reads commit's contract as one form; commit now has five forms, so its expected forms follow the split — closed · landed `ded110a3`
 - **R46** 2026-12-12 · P-204 · § ## 📂 3. Global Structural Mapping · P-218: the tree's Hook.pm line names hooks test and hooks hash in place of hook-test and hook-hash — applied
 - **R47** 2026-12-12 · P-204 · § ### 🧱 Core State, Config, Paths, Text & JSON (`lib/AAPP/`) · P-218: the Hook.pm line names hooks test, hooks hash, the mode allow-list and the default-mode function; the HookDispatcher.pm line names dry_run and AAPP_DRY_RUN — applied
-- **R48** 2026-12-12 · P-220 · `t/verb/plan/queue.t` · The plans queue seed now carries an empty '## 🔧 Corrections' section (§2.2): test_corrections_read_and_write starts from a queue seeded before it, the section stripped — pending
-- **R49** 2026-12-12 · P-220 · § 🎯 Plan Lifecycle & Integration Engine · The Amend verb line: 'amend archived' and its C actions take an archived plan's own file as their ledger (AAPP::Plan::archived_file, P-208); ledger_file is unchanged — pending
-- **R50** 2026-12-12 · P-220 · § 📊 Read-Only, Review, Pickup, Commit, Note, AI, Setup & Release Modules · A bare noun answers the advisory (three lines); 'aapp pickup ( list | add | … )'; 'aapp status [ short | plans ]' — pending
+- **R48** 2026-12-12 · P-220 · `t/verb/plan/queue.t` · The plans queue seed now carries an empty '## 🔧 Corrections' section (§2.2): test_corrections_read_and_write starts from a queue seeded before it, the section stripped — approved (Lorand Veres)
+- **R49** 2026-12-12 · P-220 · § 🎯 Plan Lifecycle & Integration Engine · The Amend verb line: 'amend archived' and its C actions take an archived plan's own file as their ledger (AAPP::Plan::archived_file, P-208); ledger_file is unchanged — approved (Lorand Veres)
+- **R50** 2026-12-12 · P-220 · § 📊 Read-Only, Review, Pickup, Commit, Note, AI, Setup & Release Modules · A bare noun answers the advisory (three lines); 'aapp pickup ( list | add | … )'; 'aapp status [ short | plans ]' — approved (Lorand Veres)
 
 ### Decisions
 - **D1** 2026-11-25 · § 2. Shared Decisions · R5 · Word checks: allow_list for severity and type, the type in the list's own letters; both row-writing commands check the lists
