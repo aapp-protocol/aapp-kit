@@ -330,6 +330,7 @@ An issue fix is small by measure, held to a bounded scope checked mechanically a
 - **R40** 2026-11-28 · P-208 · § 🎯 Plan Lifecycle & Integration Engine (`lib/AAPP/Plan.pm`, `lib/AAPP/Runner/Plan.pm`, `lib/AAPP/Runner/Plan/*.pm`) · P-208: the Amend verb line names amend archived and its C actions taking the archived plan's own file as their ledger (AAPP::Plan::archived_file); ledger_file is unchanged, as a member's done reads the group ledger from its file in done/ — closed · withdrawn
 - **R41** 2026-11-28 · P-219 · § 📊 Read-Only, Review, Pickup, Commit, Note, AI, Setup & Release Modules (`lib/AAPP/Runner/*.pm`) · P-219: the Runner line for Note, Ai and Companion names their word modules (Note::Stage, Ai::Credits, Companion::Add, as Pause) and their new forms — applied
 - **R42** 2026-11-28 · P-219 · `lib/AAPP/Hooks/PostCommit.pm` · P-219 #266: the staged note's first attach creates its notes ref; post-commit then lists it in notes.rewriteRef (AAPP::Runner::Note::ensure_setup), so an amend keeps it — closed · landed `5bbf8e8a`
+- **R43** 2026-12-12 · P-211 · § Group Lifecycle: Ownership, Amendments, Done (P-103) · P-211: the request commit is aapp commit request <n> "<msg>" — pending
 
 ### Decisions
 - **D1** 2026-11-25 · § 2. Shared Decisions · R5 · Word checks: allow_list for severity and type, the type in the list's own letters; both row-writing commands check the lists
