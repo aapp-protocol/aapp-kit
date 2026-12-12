@@ -93,68 +93,68 @@ Order: step 8 of P-204, alone (it shares test files with P-218), after P-219 (`l
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
 
 Task 1.1, `AAPP::Attribution::identity_keywords`:
-- [ ] `t/core/ai_attribution.t::test_identity_keywords_together` -> a direct call: none or all three pass; one or two of `agent`, `vendor`, `model` fail naming the rule
+- [x] `t/core/ai_attribution.t::test_identity_keywords_together` -> a direct call: none or all three pass; one or two of `agent`, `vendor`, `model` fail naming the rule
 
 Task 1.2, `aapp commit`:
-- [ ] `t/verb/commit.t::test_commit_message_last` -> options in any order before the message; a message before an option is refused before any write; a bare `aapp commit` prints its help
-- [ ] `t/verb/commit.t::test_commit_attribution_keywords_together` -> `agent` without `vendor` and `model` is refused before any write
-- [ ] `t/verb/commit.t::test_commit_json_document` -> `aapp commit "<msg>" json` prints one object with `plan_id`, `sha` and `branch`; git's lines on stderr
-- [ ] `t/verb/commit.t::test_strict_attributes_both_commits` -> altered: the attribution before the message
-- [ ] `t/verb/commit.t::test_note_token_attached_in_notes_mode` -> altered: the attribution before the message
-- [ ] `t/verb/commit.t::test_note_token_attached_in_none_mode` -> altered: `note` before the message
-- [ ] `t/verb/commit.t::test_note_token_attached_in_strict_mode` -> altered: `note` and the attribution before the message
-- [ ] `t/verb/commit.t::test_mini_plan_commit_writes_supplied_entry` -> altered: `changelog` before the message
-- [ ] `t/verb/commit.t::test_mini_plan_commit_retry_after_refusal_takes_changelog` -> altered: `changelog` before the message
-- [ ] `t/verb/commit.t::test_mini_plan_commit_refuses_changelog_after_first_commit` -> altered: `changelog` before the message
-- [ ] `t/verb/issue.t`: altered, `changelog` (and the attribution) before the message in every fix commit: `test_abort_open_fix_takes_force_only`, `test_abort_refuses_mini_plan_with_commits`, `test_attribution_is_the_last_commit`, `test_close_archives_and_unblocks`, `test_close_merges_group_parent_into_feature`, `test_close_reapplies_stash_on_top_of_fix`, `test_close_refuses_over_file_limit`, `test_close_refuses_over_line_limit`, `test_close_refuses_over_uncommitted_work`, `test_close_relocates_prunes_and_commits`, `test_close_resolution_is_changelog_entry`, `test_close_runs_pre_done_after_rebase`, `test_close_squashes_to_one_commit`, `test_fix_and_close_with_key_id`, `test_fix_group_opens_worktree_and_close_integrates`, `test_fix_opens_on_issue_branch`, `test_fix_strips_line_suffix_and_close_stays_quiet`, `test_fix_takes_location_paths_and_close_names_listing_plan`, `test_limits_are_configurable`, `test_main_checkout_left_alone`, `test_row_and_provider_name_the_commit`, `test_single_commit_fix_keeps_its_sha`, `test_text_in_no_tracked_file`; through the `fix_commit` helper: `test_fix_group_parent_close_lands_on_parent`, `test_parent_member_blocker_as_lone_plan`, `test_close_merges_nothing_for_parent_group`
-- [ ] `t/core/event_telemetry.t::test_plan_lifecycle_events` -> altered: the attribution before the message
-- [ ] `t/core/event_telemetry.t::test_issue_lifecycle_events` -> altered: `changelog` before the message
+- [x] `t/verb/commit.t::test_commit_message_last` -> options in any order before the message; a message before an option is refused before any write; a bare `aapp commit` prints its help
+- [x] `t/verb/commit.t::test_commit_attribution_keywords_together` -> `agent` without `vendor` and `model` is refused before any write
+- [x] `t/verb/commit.t::test_commit_json_document` -> `aapp commit "<msg>" json` prints one object with `plan_id`, `sha` and `branch`; git's lines on stderr
+- [x] `t/verb/commit.t::test_strict_attributes_both_commits` -> altered: the attribution before the message
+- [x] `t/verb/commit.t::test_note_token_attached_in_notes_mode` -> altered: the attribution before the message
+- [x] `t/verb/commit.t::test_note_token_attached_in_none_mode` -> altered: `note` before the message
+- [x] `t/verb/commit.t::test_note_token_attached_in_strict_mode` -> altered: `note` and the attribution before the message
+- [x] `t/verb/commit.t::test_mini_plan_commit_writes_supplied_entry` -> altered: `changelog` before the message
+- [x] `t/verb/commit.t::test_mini_plan_commit_retry_after_refusal_takes_changelog` -> altered: `changelog` before the message
+- [x] `t/verb/commit.t::test_mini_plan_commit_refuses_changelog_after_first_commit` -> altered: `changelog` before the message
+- [x] `t/verb/issue.t`: altered, `changelog` (and the attribution) before the message in every fix commit: `test_abort_open_fix_takes_force_only`, `test_abort_refuses_mini_plan_with_commits`, `test_attribution_is_the_last_commit`, `test_close_archives_and_unblocks`, `test_close_merges_group_parent_into_feature`, `test_close_reapplies_stash_on_top_of_fix`, `test_close_refuses_over_file_limit`, `test_close_refuses_over_line_limit`, `test_close_refuses_over_uncommitted_work`, `test_close_relocates_prunes_and_commits`, `test_close_resolution_is_changelog_entry`, `test_close_runs_pre_done_after_rebase`, `test_close_squashes_to_one_commit`, `test_fix_and_close_with_key_id`, `test_fix_group_opens_worktree_and_close_integrates`, `test_fix_opens_on_issue_branch`, `test_fix_strips_line_suffix_and_close_stays_quiet`, `test_fix_takes_location_paths_and_close_names_listing_plan`, `test_limits_are_configurable`, `test_main_checkout_left_alone`, `test_row_and_provider_name_the_commit`, `test_single_commit_fix_keeps_its_sha`, `test_text_in_no_tracked_file`; through the `fix_commit` helper: `test_fix_group_parent_close_lands_on_parent`, `test_parent_member_blocker_as_lone_plan`, `test_close_merges_nothing_for_parent_group`
+- [x] `t/core/event_telemetry.t::test_plan_lifecycle_events` -> altered: the attribution before the message
+- [x] `t/core/event_telemetry.t::test_issue_lifecycle_events` -> altered: `changelog` before the message
 - A109 in `t/actions/E6.pm` (`work` with tokens) gives the attribution and `note` before the message; its readers in `t/verb/plan/done.t` keep their assertions: `test_attribution_is_the_last_commit`, `test_notes_follow_the_squash`, `test_failed_squash_restores_branch`
 
 Task 1.3, `aapp commit request`:
-- [ ] `t/verb/commit.t::test_request_number_then_message` -> `request <n>` before the message; a message before it is refused; `amendment` is refused as an unknown word; `changelog` is refused
-- [ ] `t/verb/commit.t::test_amend_commit_for_itself` -> altered: `request 1`
-- [ ] `t/verb/commit.t::test_amend_commit_takes_its_file_once` -> altered: `request 1`
-- [ ] `t/verb/commit.t::test_amend_land_now_lands_through_its_mini_plan` -> altered: `request 1`
-- [ ] `t/verb/commit.t::test_land_now_runs_pre_done_gate` -> altered: `request 1`
-- [ ] `t/verb/commit.t`, through the `commit_in` helper, altered: `request 1`: `test_correction_commit_lands_on_dev_branch`, `test_correction_commit_writes_its_changelog_line`, `test_correction_commit_refuses_other_files`, `test_correction_landing_vetoed_by_pre_done`, `test_correction_refused_when_file_moved`, `test_correction_landing_reports_post_amend`, `test_land_now_reports_post_amend`, `test_vetoed_landing_retries_with_commit_amend`
-- [ ] `t/verb/amend.t::test_amend_withdraw_requests` -> altered: `request 4`
-- [ ] `t/verb/amend.t::test_approve_correction_opens_mini_plan` -> altered: the message names `aapp commit request 1 "<msg>"`
-- [ ] `t/core/miniplan.t::test_amendment_mini_plan_c_key` -> altered: the retry hint is `aapp commit request 1 "<msg>"`
+- [x] `t/verb/commit.t::test_request_number_then_message` -> `request <n>` before the message; a message before it is refused; `amendment` is refused as an unknown word; `changelog` is refused
+- [x] `t/verb/commit.t::test_amend_commit_for_itself` -> altered: `request 1`
+- [x] `t/verb/commit.t::test_amend_commit_takes_its_file_once` -> altered: `request 1`
+- [x] `t/verb/commit.t::test_amend_land_now_lands_through_its_mini_plan` -> altered: `request 1`
+- [x] `t/verb/commit.t::test_land_now_runs_pre_done_gate` -> altered: `request 1`
+- [x] `t/verb/commit.t`, through the `commit_in` helper, altered: `request 1`: `test_correction_commit_lands_on_dev_branch`, `test_correction_commit_writes_its_changelog_line`, `test_correction_commit_refuses_other_files`, `test_correction_landing_vetoed_by_pre_done`, `test_correction_refused_when_file_moved`, `test_correction_landing_reports_post_amend`, `test_land_now_reports_post_amend`, `test_vetoed_landing_retries_with_commit_amend`
+- [x] `t/verb/amend.t::test_amend_withdraw_requests` -> altered: `request 4`
+- [x] `t/verb/amend.t::test_approve_correction_opens_mini_plan` -> altered: the message names `aapp commit request 1 "<msg>"`
+- [x] `t/core/miniplan.t::test_amendment_mini_plan_c_key` -> altered: the retry hint is `aapp commit request 1 "<msg>"`
 - A106 in `t/actions/E6.pm` commits with `request <n>`; its readers in `t/verb/plan/done.t` keep their assertions: `test_done_closes_the_requests`, `test_done_records_own_amendment_in_the_squash`, `test_group_done_returns_requests`, `test_return_finds_released_requester`, `test_return_rides_in_archive_commit`, `test_archived_file_order`
 
 Task 1.4, `aapp commit amend`:
-- [ ] `t/verb/commit.t::test_amend_keeps_message` -> without `msg` the amended commit keeps its message
-- [ ] `t/verb/commit.t::test_amend_msg_keyword` -> `msg "<msg>"` replaces it; a bare text is refused; `note` and the attribution are taken
-- [ ] `t/verb/commit.t::test_amend_replaces_recorded_sha` -> altered: `amend msg …`
-- [ ] `t/verb/commit.t::test_reworded_declaration_replaces_the_line` -> altered: `amend msg …`
-- [ ] `t/verb/commit.t::test_atomic_amend_keeps_one_commit` -> altered: `amend msg …`
+- [x] `t/verb/commit.t::test_amend_keeps_message` -> without `msg` the amended commit keeps its message
+- [x] `t/verb/commit.t::test_amend_msg_keyword` -> `msg "<msg>"` replaces it; a bare text is refused; `note` and the attribution are taken
+- [x] `t/verb/commit.t::test_amend_replaces_recorded_sha` -> altered: `amend msg …`
+- [x] `t/verb/commit.t::test_reworded_declaration_replaces_the_line` -> altered: `amend msg …`
+- [x] `t/verb/commit.t::test_atomic_amend_keeps_one_commit` -> altered: `amend msg …`
 
 Task 1.5, `aapp commit adopt`:
-- [ ] `t/verb/commit.t::test_adopt_one_or_more` -> one hash and several hashes are recorded, `commits` in the json document; none is refused
+- [x] `t/verb/commit.t::test_adopt_one_or_more` -> one hash and several hashes are recorded, `commits` in the json document; none is refused
 
 Task 2.1, the hints:
-- [ ] `t/verb/commit.t::test_hints_name_message_last` -> a land retry without a waiting commit names `aapp commit request <n> "<msg>"`; the fix's changelog refusal names `aapp commit changelog "<what the fix changed>" "<msg>"`
+- [x] `t/verb/commit.t::test_hints_name_message_last` -> a land retry without a waiting commit names `aapp commit request <n> "<msg>"`; the fix's changelog refusal names `aapp commit changelog "<what the fix changed>" "<msg>"`
 
 ### Phase 1: The forms, one task each
-- [ ] Task 1.1: `AAPP::Attribution::identity_keywords` (§2.4); `AAPP::Runner::Note::Stage` calls it. Tests: Required Tests, Task 1.1. Checked unchanged: `t/verb/note.t::test_stage_text_keyword`.
-- [ ] Task 1.2: `aapp commit`, the message last, in `AAPP::Runner::Commit`, which hands the words to their modules (§2.2) and returns its result (§2.3). Tests: Required Tests, Task 1.2. Checked unchanged: the message-only calls of `t/verb/commit.t` (`test_records_sha`, `test_refuses_without_active_plan`, `test_preflight_fails_before_code_commit`, the changelog-mode and atomic-mode tests), `t/verb/help.t::test_help_flag_full`, `t/verb/help.t::test_help_after_verb`, `t/core/hooks.t`, `t/core/integrate.t`, `t/core/worktree_hooks.t`, the message-only calls of `t/actions/E6.pm`.
-- [ ] Task 1.3: `aapp commit request <n>`, `AAPP::Runner::Commit::Request`. Tests: Required Tests, Task 1.3. Checked unchanged: `t/verb/commit.t::test_amend_group_done_refuses_open_requests`.
-- [ ] Task 1.4: `aapp commit amend`, `AAPP::Runner::Commit::Amend`. Tests: Required Tests, Task 1.4. Checked unchanged: the bare `commit amend` of `test_land_now_runs_pre_done_gate` and `test_vetoed_landing_retries_with_commit_amend`.
-- [ ] Task 1.5: `aapp commit adopt`, `AAPP::Runner::Commit::Adopt`. Tests: Required Tests, Task 1.5. Checked unchanged: `t/verb/commit.t::test_adopt_records_existing_commit`, `test_adopt_refuses_unknown_sha`, `test_adopt_skips_recorded_sha`; `t/core/worktree_hooks.t` (`commit adopt`); `t/core/pre-commit.t::test_reminder_outside_helper_is_warning_only`.
-- [ ] Task 1.6: `aapp commit record`, `AAPP::Runner::Commit::Record`, form unchanged, through the reader and its result. Tests: checked unchanged: `t/verb/commit.t::test_record_replaces_commits`; `t/core/rebase.t::test_post_rewrite_refusal_names_commit_record`.
+- [x] Task 1.1: `AAPP::Attribution::identity_keywords` (§2.4); `AAPP::Runner::Note::Stage` calls it. Tests: Required Tests, Task 1.1. Checked unchanged: `t/verb/note.t::test_stage_text_keyword`.
+- [x] Task 1.2: `aapp commit`, the message last, in `AAPP::Runner::Commit`, which hands the words to their modules (§2.2) and returns its result (§2.3). Tests: Required Tests, Task 1.2. Checked unchanged: the message-only calls of `t/verb/commit.t` (`test_records_sha`, `test_refuses_without_active_plan`, `test_preflight_fails_before_code_commit`, the changelog-mode and atomic-mode tests), `t/verb/help.t::test_help_flag_full`, `t/verb/help.t::test_help_after_verb`, `t/core/hooks.t`, `t/core/integrate.t`, `t/core/worktree_hooks.t`, the message-only calls of `t/actions/E6.pm`.
+- [x] Task 1.3: `aapp commit request <n>`, `AAPP::Runner::Commit::Request`. Tests: Required Tests, Task 1.3. Checked unchanged: `t/verb/commit.t::test_amend_group_done_refuses_open_requests`.
+- [x] Task 1.4: `aapp commit amend`, `AAPP::Runner::Commit::Amend`. Tests: Required Tests, Task 1.4. Checked unchanged: the bare `commit amend` of `test_land_now_runs_pre_done_gate` and `test_vetoed_landing_retries_with_commit_amend`.
+- [x] Task 1.5: `aapp commit adopt`, `AAPP::Runner::Commit::Adopt`. Tests: Required Tests, Task 1.5. Checked unchanged: `t/verb/commit.t::test_adopt_records_existing_commit`, `test_adopt_refuses_unknown_sha`, `test_adopt_skips_recorded_sha`; `t/core/worktree_hooks.t` (`commit adopt`); `t/core/pre-commit.t::test_reminder_outside_helper_is_warning_only`.
+- [x] Task 1.6: `aapp commit record`, `AAPP::Runner::Commit::Record`, form unchanged, through the reader and its result. Tests: checked unchanged: `t/verb/commit.t::test_record_replaces_commits`; `t/core/rebase.t::test_post_rewrite_refusal_names_commit_record`.
 
 ### Phase 2: Every hint
-- [ ] Task 2.1: The hints and messages of §2.5. Tests: Required Tests, Task 2.1, and Task 1.3's `amend.t` and `miniplan.t` lines. Checked unchanged: `t/core/pre-commit.t::test_plan_declared_changelog_entry` (names `aapp commit`); `t/verb/ai.t::test_ai_notes_toggle`.
-- [ ] Task 2.2: At start, the two heading requests of §2.6 on P-204 (`aapp amend request P-211 heading "<heading>" "<reason>"`). No test: a group plan's text.
+- [x] Task 2.1: The hints and messages of §2.5. Tests: Required Tests, Task 2.1, and Task 1.3's `amend.t` and `miniplan.t` lines. Checked unchanged: `t/core/pre-commit.t::test_plan_declared_changelog_entry` (names `aapp commit`); `t/verb/ai.t::test_ai_notes_toggle`.
+- [x] Task 2.2: At start, the two heading requests of §2.6 on P-204 (`aapp amend request P-211 heading "<heading>" "<reason>"`). No test: a group plan's text.
 
 ### Phase 3: Contracts and documentation
-- [ ] Task 3.1: Contracts `lib/docs/verbs/commit.md`, `issue.md`, `amend.md`, each form in the help notation; `lib/docs/core/miniplan.md` (the retry hint) and `lib/docs/core/ai_attribution.md` (`identity_keywords` and its test); `CHEATSHEET.md`.
-- [ ] Task 3.2: The user pages this plan's change touches (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/03-configuration-matrix.md` (`agent`/`vendor`/`model` keywords), `docs/reference/08-output-json.md`, `docs/reference/16-group-amendments.md`, `docs/recipes/workflows/emergency-hotfixes.md`, `MANUAL.md`. Checked unchanged (message-only `aapp commit "<msg>"`, or no commit form): `README.md`, `docs/reference/05-ai-attribution-and-notes.md`, `docs/reference/13-planning-health-engine.md`, `lib/docs/verbs/plan.md`, `docs/recipes/getting-started/solo-developer-workflow.md`, `docs/recipes/troubleshooting/worktree-collision-recovery.md`, `docs/recipes/workflows/multi-agent-worktrees.md`, `docs/recipes/workflows/tdd-failure-assertions.md`.
-- [ ] Task 3.3: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` takes the changes through Task 2.2.
+- [x] Task 3.1: Contracts `lib/docs/verbs/commit.md`, `issue.md`, `amend.md`, each form in the help notation; `lib/docs/core/miniplan.md` (the retry hint) and `lib/docs/core/ai_attribution.md` (`identity_keywords` and its test); `CHEATSHEET.md`.
+- [x] Task 3.2: The user pages this plan's change touches (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/03-configuration-matrix.md` (`agent`/`vendor`/`model` keywords), `docs/reference/08-output-json.md`, `docs/reference/16-group-amendments.md`, `docs/recipes/workflows/emergency-hotfixes.md`, `MANUAL.md`. Checked unchanged (message-only `aapp commit "<msg>"`, or no commit form): `README.md`, `docs/reference/05-ai-attribution-and-notes.md`, `docs/reference/13-planning-health-engine.md`, `lib/docs/verbs/plan.md`, `docs/recipes/getting-started/solo-developer-workflow.md`, `docs/recipes/troubleshooting/worktree-collision-recovery.md`, `docs/recipes/workflows/multi-agent-worktrees.md`, `docs/recipes/workflows/tdd-failure-assertions.md`.
+- [x] Task 3.3: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` takes the changes through Task 2.2.
 
 ### Phase 4: Verification
-- [ ] Task 4.1: Full suite (`aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
+- [x] Task 4.1: Full suite (`aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
 
