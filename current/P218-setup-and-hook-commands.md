@@ -74,6 +74,11 @@ In the help notation of P-204 §2; `[ json ]` and `[ quiet ]` are the trailing f
 - `_commit_worktree` stages that list, deletions included (`AAPP::Git::Index::stage` with `all`), and commits those paths only (`AAPP::Git::Index::commit` with `paths`);
 - another session's uncommitted or already staged plan edits and `pickup/` files stay out of its commit.
 
+### 2.6 The group's architecture text
+P-204's `## Architecture & Codemap` names the old words under two headings; this plan requests both at start:
+- `## 📂 3. Global Structural Mapping`: the tree's `Hook.pm` line names `hooks test` and `hooks hash` in place of `hook-test` and `hook-hash`.
+- `` ### 🧱 Core State, Config, Paths, Text & JSON (`lib/AAPP/`) ``: the `Hook.pm` line names `hooks test`, `hooks hash`, the mode allow-list and the default-mode function; the `HookDispatcher.pm` line names `dry_run` in the payload and `AAPP_DRY_RUN` in the handler's environment.
+
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break`.
 - **Fallback Inventory**: `None (Clean Break)`: `hook-test`, `hook-run`, `hook-hash`, `hook-status`, `plugin-status`, the bare `hooks`/`plugins` listings, the payload's `test` field and the entry's own alias lines leave the kit. The conventional aliases are not fallbacks: they are lines of `lib/aliases.tsv`, each with its reason (P-204 §2).
@@ -155,7 +160,8 @@ Task 4.1, the aliases:
 - [ ] Task 5.2: The user pages this plan's change touches (P-204 §2): `docs/reference/02-cli-commands-and-verbs.md` (the forms and the alias list), `docs/reference/03-configuration-matrix.md`, `docs/reference/04-plugin-and-hook-engine.md` (the dry-run section), `docs/reference/06-plugin-protocol.md`, `docs/reference/08-output-json.md`, `docs/reference/09-event-telemetry.md`, `docs/recipes/plugins-and-hooks/01-deploy-on-done-hook.md`, `docs/recipes/plugins-and-hooks/02-custom-pre-gate-hooks.md`, `docs/recipes/plugins-and-hooks/04-authoring-custom-action-plugins.md`, `docs/recipes/workflows/plan-and-code-review.md`; each re-checked against the code at refine.
 - [ ] Task 5.3: The samples in `examples/hooks/` name `aapp hooks hash` and honour `AAPP_DRY_RUN`; the kit's own `scripts/kit-on-release.sh` honours `AAPP_DRY_RUN` in place of the payload's `test` field.
 - [ ] Task 5.4: The final member of P-204 gets the clean-up task for `templates/skills/aapp-hooks/registry.tsv` (its comment names `aapp hooks list` and `aapp hooks hash`).
-- [ ] Task 5.5: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the changes.
+- [ ] Task 5.5: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the changes, changed only through Task 5.6's requests.
+- [ ] Task 5.6: At start, the two heading requests of §2.6 on P-204 (`aapp amend request P-218 heading "<heading>" "<reason>"`). No test: a group plan's text.
 
 ### Phase 6: Verification
 - [ ] Task 6.1: Full suite (`aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
@@ -260,6 +266,6 @@ Task 4.1, the aliases:
 ---
 
 ## 📦 6. Change Log & Refinement History
-* **2026-12-12:** Verb contracts for `hooks` and `plugins`, their tests in `t/verb/`; the missing `hooks hash` callers, `scripts/kit-on-release.sh`, `lib/plugins.tsv` and the review recipe join the Target Files; no test names the old words; `hooks hash` checks `timeout` and `mode`, one default-mode function; a plugin step reads `hooks list`, `events`, `hash` and `plugins list` only; `init` commits only the paths it wrote or removed.
+* **2026-12-12:** Verb contracts for `hooks` and `plugins`, their tests in `t/verb/`; the missing `hooks hash` callers, `scripts/kit-on-release.sh`, `lib/plugins.tsv` and the review recipe join the Target Files; no test names the old words; `hooks hash` checks `timeout` and `mode`, one default-mode function; a plugin step reads `hooks list`, `events`, `hash` and `plugins list` only; `init` commits only the paths it wrote or removed; the group's two architecture headings requested at start.
 * **2026-11-25:** Test inventory: new and altered tests in §3 Required Tests by task, the tests kept green named per task; existing `install.t` tests cover `version` and the install refusal; `test_hooks_events_catalog` moves to `t/core/hooks.t`, beside the command it tests; `test_event_logger_sample` checks the dry run and moves its destination checks to a real event; `t/verb/commit.t` and `t/verb/issue.t` join the Target Files; the test files in §4.
 * **2026-11-24:** Drafted for group P-204: the setup commands one task each; `hooks` (`list`, `events`, `test`, `hash`) and `plugins` (`list`) as nouns, the duplicate names leave; `hooks test` sets `dry_run` and `AAPP_DRY_RUN`, documented, the samples honour it; the conventional aliases move into `lib/aliases.tsv`; #275.
