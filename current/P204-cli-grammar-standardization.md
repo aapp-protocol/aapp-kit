@@ -57,7 +57,7 @@ Merge criterion: every member archived and the pre-done gate green on the featur
 - **Existing groups:** every group plan in `.plans/current/` is brought to the new form once (its request lines lose `· for P-<n>`), and its `done` moves its requests like any other group's. Archived groups stay as they are.
 
 ## 3. Members & Order
-Members run in ten steps, at most two at once; each lands on the feature branch, and the other lane rebases onto it (`aapp plan rebase`). The two members of a step share no file: `aapp plan conflict-check` on them passes. A file found shared during development is owned by the member listed first in the step; the other waits or requests it through the ledger.
+Members run in eleven steps, at most two at once; each lands on the feature branch, and the other lane rebases onto it (`aapp plan rebase`). The two members of a step share no file: `aapp plan conflict-check` on them passes. A file found shared during development is owned by the member listed first in the step; the other waits or requests it through the ledger.
 
 | Step | Lane A | Lane B |
 | :--- | :--- | :--- |
@@ -71,6 +71,7 @@ Members run in ten steps, at most two at once; each lands on the feature branch,
 | 8 | P-211 | — |
 | 9 | P-218 | — |
 | 10 | P-220 | — |
+| 11 | P-230 | — |
 
 1. **P-156** (`P156-command-reader-and-result.md`): the reader (`args_read`), the flags in `Runner.pm`, the result and its renderer, the second path, `snake_word` and the issue-field constants; #200, #280. First: every other member builds on it.
 2. **P-205** (`P205-amend-verb.md`): `aapp amend request | approve | refuse | withdraw | decision | deviation | status`, the ledger from the plan's header, and the move of requests into their plans at a group's `done`. It takes the ledger words P-153 drops, and both change group `done`.
@@ -86,7 +87,7 @@ Members run in ten steps, at most two at once; each lands on the feature branch,
 12. **P-218** (`P218-setup-and-hook-commands.md`): `init`, `install`, `upgrade`, `uninstall`, `version`, the hook commands, `plugins`, `plugin-status`; #275.
 13. **P-219** (`P219-remote-commands.md`): `sync`, `pull`, `push`, `companion`, `note` (`stage` with its text last), `ai`; #266, #225.
 14. **P-220** (`P220-cli-grammar-cleanup.md`, `📝 Refining` until its turn): removes the second path; the shared texts; the notation test; the clean-up tasks the members add.
-15. **P-230** (`P230-call-with-message-removal.md`): call_with_message and outcome leave; engine functions return their message
+15. **P-230** (`P230-call-with-message-removal.md`): `call_with_message` and `outcome` leave; the engine functions return their message. After P-220.
 
 ## Architecture & Codemap
 *Every changed section of `ARCHITECTURE.md` and `.agents/CODEMAP.md`, written out whole in a ```` fence, under the exact heading it has (or will have) in the file. Members do not edit these files; read the sections here as the target architecture. At the group's `done` a section replaces the file's section with the same heading, or is added at the end. `aapp plan commit` records a base line above each fence: `done` refuses a section the file changed meanwhile. Write `No changes.` under a file that keeps its content.*
