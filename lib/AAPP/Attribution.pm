@@ -10,6 +10,23 @@ use AAPP::Paths ();
 use AAPP::Config ();
 use AAPP::Logger ();
 
+# The identity keywords a command takes, given together or not at all.
+our @IDENTITY_KEYWORDS = qw(agent vendor model);
+
+# Usage     : my ($rc, $value) = identity_keywords(\%keywords)
+# Purpose   : The rule of the identity keywords: 'agent', 'vendor' and 'model' come together, all three
+#             or none; the one check every command taking them calls.
+# Returns   : (RETURN_OK, 1 when given, 0 when not), or (RETURN_FAIL, $message).
+sub identity_keywords
+{
+    my ($keywords) = @_;
+    my $given = grep { exists $keywords->{$_} } @IDENTITY_KEYWORDS;
+    if ( $given && $given != @IDENTITY_KEYWORDS ) {
+        return ( RETURN_FAIL, 'agent, vendor and model come together' );
+    }
+    return ( RETURN_OK, $given ? 1 : 0 );
+}
+
 # Usage     : my $norm = apply_agent_aliases($identity)
 # Purpose   : Normalizes AI identities through aapp.aiAlias configuration.
 # Returns   : Transformed identity string, or original identity if untouched.

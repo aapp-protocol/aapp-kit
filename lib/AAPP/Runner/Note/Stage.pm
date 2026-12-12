@@ -6,6 +6,7 @@ use utf8;
 use 5.026;
 
 use File::Path ();
+use AAPP::Attribution ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
 use AAPP::Paths        ();
 use AAPP::Runner       ();
@@ -20,9 +21,8 @@ our %SPEC = (
     texts    => 0,
 );
 
-# The identity keywords, given together or not at all, and their trailer names.
-our @IDENTITY = qw(agent vendor model);
-our %TRAILER  = ( agent => 'AI-Agent', vendor => 'AI-Vendor', model => 'AI-Model' );
+# The trailer name of each identity keyword.
+our %TRAILER = ( agent => 'AI-Agent', vendor => 'AI-Vendor', model => 'AI-Model' );
 
 # The refusal when the planned commit message is missing.
 our $NEEDS_MESSAGE = "A planned commit message is required to key the staged note buffer: msg \"<msg>\" or msg-file <path>; see 'aapp help note'";
@@ -44,9 +44,9 @@ sub run
     if ( exists $kw{msg} && exists $kw{'msg-file'} ) {
         return AAPP::Runner::refusal("msg and msg-file are one choice: give one; see 'aapp help note'");
     }
-    my $given = grep { exists $kw{$_} } @IDENTITY;
-    if ( $given && $given != @IDENTITY ) {
-        return AAPP::Runner::refusal("agent, vendor and model come together; see 'aapp help note'");
+    my ( $id_rc, $given ) = AAPP::Attribution::identity_keywords( \%kw );
+    if ( $id_rc != RETURN_OK ) {
+        return AAPP::Runner::refusal("$given; see 'aapp help note'");
     }
     my ( $m_rc, $message ) = message( \%kw );
     if ( $m_rc != RETURN_OK ) {
@@ -62,7 +62,7 @@ sub run
     my ( $ref, $body ) = ( 'refs/notes/commits', '' );
     if ($given) {
         $ref  = 'refs/notes/ai';
-        $body = "X-AAPP-Ref: refs/notes/ai\n" . join( "\n", map {"$TRAILER{$_}: $kw{$_}"} @IDENTITY ) . ( $text ne '' ? "\n\n$text" : '' );
+        $body = "X-AAPP-Ref: refs/notes/ai\n" . join( "\n", map {"$TRAILER{$_}: $kw{$_}"} @AAPP::Attribution::IDENTITY_KEYWORDS ) . ( $text ne '' ? "\n\n$text" : '' );
     } else {
         $body = "X-AAPP-Ref: refs/notes/commits\n$text";
     }

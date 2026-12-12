@@ -237,7 +237,7 @@ sub test_amend_withdraw_requests
             File::Path::make_path('src');
             AAPP::Tests::write_text( 'src/y.py', "y = 1\n" );
             $self->ok_cmd( 'git', 'add', 'src/y.py' );
-            return $self->verb_call( 'commit', 'feat: y', 'amendment', '4' );
+            return $self->verb_call( 'commit', 'request', '4', 'feat: y' );
         }
     );
     $self->eq_or_die( $commit->{exit}, 0, 'R4 committed: ' . $commit->{out} . $commit->{err} );
@@ -719,7 +719,7 @@ sub test_approve_correction_opens_mini_plan
     $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.workspace/amend-P152-C1', 'rev-parse', 'HEAD' )->{out}, $dev, 'cut from the development branch' );
     my @targets = map { $_->{path} } grep { !$_->{done} } AAPP::Tests::plan_entries( $mp, 'target' );
     $self->eq_or_die( join( ',', @targets ), 'src/a.py,src/b.py', "the correction's paths are its Target Files" );
-    $self->match_or_die( $app->{all}, qr/aapp commit "<msg>" amendment 1/, 'the message names the commit' );
+    $self->match_or_die( $app->{all}, qr/aapp commit request 1 "<msg>"/, 'the message names the commit' );
     my $last = $self->ok_cmd( 'git', '-C', '.plans', 'show', '--name-only', '--format=%s', 'HEAD' )->{out};
     $self->eq_or_die( $last, "amend(approve): P-152 C1\n\ncurrent/amend-P152-C1.md\ndone/P152-old.md\n", 'one commit: the C line and the mini plan' );
     $self->eq_or_die( queue_corrections(), '- `P-152` C1 · by `P-1`', 'the queue line stays' );

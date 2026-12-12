@@ -49,7 +49,7 @@ Before freeze, `aapp group landing <gid> ( feature | parent )` sets the group's 
    `<n>` accepts `73`, `R73`, `r73`, ranges (`73..78`), or `all`. `approve` is refused when another plan in development lists the file, or another open request holds it. Approval adds the file to no plan; it lets the requester write that one file until its commit.
 3. **Make the change in one commit**:
    ```bash
-   aapp commit "<msg>" amendment <n>
+   aapp commit request <n> "<msg>"
    ```
    The commit carries `Amendment: R<n>` and is not listed in the requester's `Commits`.
    - **Normal (requester's worktree):** the commit stays on the requester's branch; `R<n>` becomes `committed`, and the requester's `done` records it in its own plan and marks `R<n>` `closed · landed <sha>`.
@@ -130,7 +130,7 @@ A plan in `done/` or `release/*/plans/` is finished: nothing reopens it. A small
 
 1. **Request.** `aapp amend archived <pid> file <path> [ file <path> ]... "<reason>"`, from the checkout of a plan in development (it becomes the requester) or from a checkout bound to none (requester `—`). One commit writes `- **C<k>** <date> · <requester> · files <N> · <paths> · <reason> — requested` in the archived plan's own `### Amendments`, whatever group it belonged to, and `` - `<pid>` C<k> · by `<requester>` `` in the plans queue's `## 🔧 Corrections`. That line points to the C line only: it has no order and is not a person's queueing.
 2. **Approve or refuse.** `aapp amend approve <pid> <k>` (a person or a managing agent, through the governance gate) opens the correction's mini plan, `.workspace/amend-P<n>-C<k>`, cut from the development branch, its paths its Target Files. `aapp amend refuse <pid> <k> "<reason>"` closes it.
-3. **Make it.** In the mini plan, `aapp commit "<msg>" amendment <k>`: one commit of the paths, with its own changelog line, `- <reason>, correction C<k> (`P-<n>`)` under `### Fixed`; the archived plan's own entry is left alone.
+3. **Make it.** In the mini plan, `aapp commit request <k> "<msg>"`: one commit of the paths, with its own changelog line, `- <reason>, correction C<k> (`P-<n>`)` under `### Fixed`; the archived plan's own entry is left alone.
 4. **Land.** The commit lands on the development branch through the `pre-done` gate (`type` `correction`). The C line becomes `landed `<sha>``; the queue line and the mini plan go. If the gate refuses, the line is `committed` and the mini plan stays: fix what it names, stage it, and `aapp commit amend` there folds the fix in and lands again.
 
 `aapp amend withdraw <pid> <k> "<reason>"` closes a correction not yet landed (its requester, from its own checkout while it is in development; otherwise through the governance gate), its mini plan with it. `aapp amend status <pid>` lists an archived plan's corrections.

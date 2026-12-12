@@ -178,7 +178,7 @@ sub test_help_json_document
     $doc = {} if ref($doc) ne 'HASH';
     $self->eq_or_die( $doc->{command} // '', 'help', 'one document', $r->{out} );
     $self->eq_or_die( $doc->{verb} // '', 'commit', 'the verb' );
-    $self->eq_or_die( join( "\n", @{ $doc->{forms} // [] } ), 'aapp ' . ( $contract[0] =~ s/^# //r =~ s/`//gr ), 'its one form' );
+    $self->eq_or_die( join( "\n", @{ $doc->{forms} // [] } ), join( "\n", map { "aapp $_" } split( / \| (?=commit )/, $contract[0] =~ s/^# //r =~ s/`//gr ) ), 'its forms' );
     $self->eq_or_die( $doc->{text} // '', join( "\n", @ingress ), 'the text unwrapped' );
     return 1;
 }

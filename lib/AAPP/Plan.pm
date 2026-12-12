@@ -3016,7 +3016,9 @@ sub group_done_docs
             my ($staged) = @docs ? AAPP::Git::Index::stage( \@docs ) : (RETURN_OK);
             $ok = $staged == RETURN_OK;
             if ( $ok && ( AAPP::Git::Index::has_staged() )[1] ) {
-                $ok = AAPP::Runner::Commit->run("docs: group $gid architecture and changelog") == RETURN_OK;
+                my $commit = AAPP::Runner::Commit->run("docs: group $gid architecture and changelog");
+                $ok = $commit->{rc} == RETURN_OK;
+                AAPP::Logger::print_msg( $ok ? 'INFO' : 'ERROR', $_ ) foreach grep { $_ ne '' } ( $commit->{message}, map { $_->[2] } @{ $commit->{notices} } );
             }
         }
         chdir($here);

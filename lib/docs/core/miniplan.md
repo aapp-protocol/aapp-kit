@@ -10,7 +10,7 @@
   | `amendment` | `current/amend-<owner>-R<n>.md` | `.workspace/amend-<owner>-R<n>` | `amend/<owner>-R<n>` | `R<n> (P-<owner>)` | `amend-<owner>-R<n>` |
   | `amendment`, a correction (P-208) | `current/amend-<plan>-C<k>.md` | `.workspace/amend-<plan>-C<k>` | `amend/<plan>-C<k>` | `C<k> (P-<plan>)` | `amend-<plan>-C<k>` |
 
-  An unknown kind or an empty key gives undef. `what`, the word of its messages and the `pre-done` payload's `type`, is `correction` for a C key, `amendment` for an R key; `retry` is `aapp commit "<msg>" amendment <n>` for both.
+  An unknown kind or an empty key gives undef. `what`, the word of its messages and the `pre-done` payload's `type`, is `correction` for a C key, `amendment` for an R key; `retry` is `aapp commit request <n> "<msg>"` for both.
 - `amendment($ledger_id, $record)`: the mini plan of a ledger line, the record as the ledger writes it (`R125`, `C1`); a bare number is a request (`amendment('P-111', 125)` is `amend-P111-R125`); the one place its key is made (P-130).
 - `of_name($name_or_path)`: the mini plan a file name stands for; undef for any other name. `is_mini($name_or_path)`: the one matcher, of any kind.
 - `open_keys($plans_dir[, $kind])`: the keys of the open mini plans of a kind (all kinds without one), in name order.
@@ -28,7 +28,7 @@ The hooks read mini plans on every call; `AAPP::Plan`, `AAPP::Rebase` and `AAPP:
 Run: `aapp test miniplan`
 
 - `t/core/miniplan.t::test_names_per_kind` -> an issue and an amendment get their file, worktree, branch, label and binding; a name maps back to its mini plan; an unknown kind or an empty key gives none
-- `t/core/miniplan.t::test_amendment_mini_plan_c_key` -> `amendment('P-152', 'C1')` names `amend-P152-C1`, label `C1 (P-152)`, `what` `correction`, its hint `aapp commit "<msg>" amendment 1`; `of_name` reads it back; `amendment('P-111', 125)` and `amendment('P-111', 'R125')` both name `amend-P111-R125`, `what` `amendment` (P-208)
+- `t/core/miniplan.t::test_amendment_mini_plan_c_key` -> `amendment('P-152', 'C1')` names `amend-P152-C1`, label `C1 (P-152)`, `what` `correction`, its hint `aapp commit request 1 "<msg>"`; `of_name` reads it back; `amendment('P-111', 125)` and `amendment('P-111', 'R125')` both name `amend-P111-R125`, `what` `amendment` (P-208)
 - `t/core/miniplan.t::test_matcher_knows_mini_plans_only` -> fix and amendment names match, with or without a folder; plan, register and look-alike names do not
 - `t/core/miniplan.t::test_two_kinds_open_at_once` -> an issue fix and an amendment are open together, each in its own worktree on its own branch; each kind lists its own key and each binding finds its file
 - `t/core/miniplan.t::test_open_plan_writes_and_binds` -> `open_plan` cuts the worktree from the branch it lands on, writes the file with its Base, Worktree and Target File, and binds the worktree to it (P-130)

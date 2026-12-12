@@ -62,7 +62,7 @@ sub mini
         @m{qw(label binding retry)} = ( "#$key", "#$key", "aapp issue close $key" );
     } else {
         my ( $owner, $r ) = $key =~ /^(P[0-9]+)-([RC][0-9]+)\z/ ? ( $1, $2 ) : ( '', $key );
-        @m{qw(label binding retry)} = ( $owner ne '' ? "$r (" . ( $owner =~ s/^P/P-/r ) . ')' : $r, $name, "aapp commit \"<msg>\" amendment " . ( $r =~ s/^[RC]//r ) );
+        @m{qw(label binding retry)} = ( $owner ne '' ? "$r (" . ( $owner =~ s/^P/P-/r ) . ')' : $r, $name, 'aapp commit request ' . ( $r =~ s/^[RC]//r ) . ' "<msg>"' );
         $m{what} = 'correction' if substr( $r, 0, 1 ) eq 'C';
     }
     return \%m;

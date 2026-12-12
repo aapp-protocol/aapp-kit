@@ -548,7 +548,7 @@ sub run
                 if ( $active_id ne '' && _changelog_plan_matches( $staged_cl, $active_id ) ) {
                     $changelog_updated = 1;
                 }
-                # An amendment commit (aapp commit ... amendment <n>, AAPP_AMENDMENT=R<n>) holds the requested
+                # An amendment commit (aapp commit request <n>, AAPP_AMENDMENT=R<n>) holds the requested
                 # path and, at most, its requester's entry; the requester writes the entry on its own commits.
                 if ( !$changelog_updated && $ENV{AAPP_COMMIT_HELPER} && ( $ENV{AAPP_AMENDMENT} // '' ) =~ /^R[0-9]+\z/ ) {
                     $changelog_updated = 1;

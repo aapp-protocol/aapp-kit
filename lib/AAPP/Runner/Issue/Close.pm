@@ -98,7 +98,7 @@ sub close_issue
         }
         ( undef, $entry ) = AAPP::State::plan_changelog_decl($mp);
         if ( !defined $entry || $entry eq '' ) {
-            AAPP::Logger::print_msg( 'ERROR', "#${n}'s fix has no changelog entry; commit it with 'aapp commit \"<msg>\" changelog \"<what the fix changed>\"'." );
+            AAPP::Logger::print_msg( 'ERROR', "#${n}'s fix has no changelog entry; commit it with 'aapp commit changelog \"<what the fix changed>\" \"<msg>\"'." );
             return RETURN_FAIL;
         }
         my $last   = $commits[-1];

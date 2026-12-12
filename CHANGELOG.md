@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- aapp commit takes its message last, after its options; a request commit is aapp commit request <n> "<msg>"; amend takes msg "<msg>" (`P-211`)
 - sync, pull, push, companion, note and ai read the grammar and answer through the result renderer; note stage takes its text last (`P-219`)
 - every issue command reads the grammar and answers through the result renderer; issue type from the project's list, in its own letters; one abort ends an open fix or withdraws the issue (`P-210`)
 - every plan and review command reads the grammar and answers through the result renderer; plan closes names the plan first; review flag takes its finding last; plan block, unblock, rename and queue commits name their event (`P-214`)

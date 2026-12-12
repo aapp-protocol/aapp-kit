@@ -51,7 +51,7 @@ npm test
 ### 4. Commit the Hotfix
 Commit using `aapp commit` with a mandatory changelog summary:
 ```bash
-aapp commit "fix(security): sanitize search query parameters (#42)" changelog "Fixed: SQL injection vulnerability in search filter"
+aapp commit changelog "Fixed: SQL injection vulnerability in search filter" "fix(security): sanitize search query parameters (#42)"
 ```
 The helper:
 - Writes the changelog entry under `## [Unreleased]`.

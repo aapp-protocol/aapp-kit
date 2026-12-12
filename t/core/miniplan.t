@@ -88,7 +88,7 @@ sub test_amendment_mini_plan_c_key
     my ($self) = @_;
     my ($c) = call( $self, 'amendment', 'P-152', 'C1' );
     $self->eq_or_die( join( '|', @{$c}{qw(name file_rel wt_rel branch label binding what retry)} ),
-        'amend-P152-C1|current/amend-P152-C1.md|.workspace/amend-P152-C1|amend/P152-C1|C1 (P-152)|amend-P152-C1|correction|aapp commit "<msg>" amendment 1', 'a correction\'s names' );
+        'amend-P152-C1|current/amend-P152-C1.md|.workspace/amend-P152-C1|amend/P152-C1|C1 (P-152)|amend-P152-C1|correction|aapp commit request 1 "<msg>"', 'a correction\'s names' );
     my ($back) = call( $self, 'of_name', 'current/amend-P152-C1.md' );
     $self->eq_or_die( "$back->{kind} $back->{key} $back->{what}", 'amendment P152-C1 correction', 'of_name reads it back' );
     foreach my $record ( 125, 'R125' ) {

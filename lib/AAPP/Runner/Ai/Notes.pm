@@ -39,7 +39,7 @@ sub run
     }
     if ( $t{off} ) {
         return AAPP::Runner::Ai::write_settings( [ [ 'aapp.aiNotes', 'false' ] ],
-            'notes', [ '✅ AI Git Notes disabled (aapp.aiNotes=false).', "   Notes will only be attached when explicitly requested via 'aapp commit ... note \"<text>\"'." ] );
+            'notes', [ '✅ AI Git Notes disabled (aapp.aiNotes=false).', "   Notes will only be attached when explicitly requested via 'aapp commit note \"<text>\" \"<msg>\"'." ] );
     }
     return AAPP::Runner::Ai::write_settings(
         [ [ 'aapp.aiAttribution', 'notes' ], [ 'aapp.aiNotes', 'true' ] ],

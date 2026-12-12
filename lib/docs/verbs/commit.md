@@ -1,18 +1,17 @@
-# commit ["<msg>"] [amend] [adopt <sha>...] [record (<sha>... | none)] [amendment <n>] [agent <A> vendor <V> model <M>] [note "<text>"] [changelog "<text>"]
+# commit [ changelog "<text>" ] [ note "<text>" ] [ agent <A> vendor <V> model <M> ] "<msg>" | commit request <n> [ note "<text>" ] [ agent <A> vendor <V> model <M> ] "<msg>" | commit amend [ msg "<msg>" ] [ changelog "<text>" ] [ note "<text>" ] [ agent <A> vendor <V> model <M> ] | commit adopt <sha> [ <sha> ]... | commit record ( <sha> [ <sha> ]... | none )
 
 ## Ingress
-- positional forms:
-    - `"<message>"`: commits staged files in current worktree, attributes commit, and records `sha (branch)` in active plan
-    - `amend ["<message>"]`: amends last commit (message kept when omitted), updates recorded SHA in active plan
-    - `adopt <sha>...`: records existing commit(s) in active plan without code commit (repair path)
-    - `record (<sha>... | none)`: replaces the active plan's `* **Commits:**` with the given SHAs or `none` (post-rewrite repair path)
-    - `"<message>" amendment <n>` (P-130): the one commit of approved request R<n> of the active plan's ledger (its group plan's `## 📋 Amendments Ledger`, or its own `### Amendments` when in no group), made by its requester (the active plan); the staged files are R<n>'s file (and `CHANGELOG.md`, the requester's entry); the commit carries `Amendment: R<n>`. `with done` (the default): it stays on the requester's branch and lands with its `done`. `land-now` (set at approval): made in R<n>'s amendment mini plan (`.workspace/amend-P<ledger>-R<n>`, bound there), it lands at once on the parent
-- optional attribution tokens:
-    - `agent <Agent>`: AI agent name override
-    - `vendor <Vendor>`: AI vendor name override
-    - `model <Model>`: AI model ID override
-    - `note "<text>"`: note text attached to commit (routes with identity to `refs/notes/ai`, without identity to `refs/notes/commits`; operates across all modes)
-- `changelog "<text>"` (bare token, issue fixes only, P-66): the fix's changelog entry, written into its mini plan's empty `Changelog: Fixed:` line at its first commit; what the fix changed, in one line
+- forms (P-211): a first argument `request`, `amend`, `adopt` or `record` runs that word's module (`AAPP::Runner::Commit::<Word>`); any other first argument is the commit of the staged change; a message equal to one of those words is that word. A bare `aapp commit` prints its help
+    - `[ options ] "<msg>"`: commits the staged files in the current worktree, attributes the commit, and records its hash in the active plan; the message is the one text, last
+    - `request <n> [ options ] "<msg>"` (P-130): the one commit of approved request R<n> of the active plan's ledger (its group plan's `## 📋 Amendments Ledger`, or its own `### Amendments` when in no group), made by its requester (the active plan); the staged files are R<n>'s file (and `CHANGELOG.md`, the requester's entry); the commit carries `Amendment: R<n>`. `with done` (the default): it stays on the requester's branch and lands with its `done`. `land-now` (set at approval): made in R<n>'s amendment mini plan (`.workspace/amend-P<ledger>-R<n>`, bound there), it lands at once on the parent. In a correction's mini plan (P-208) `<n>` is the correction C<n>. Takes no `changelog`
+    - `amend [ msg "<msg>" ] [ options ]`: amends the last commit, its message kept unless `msg` gives one, and replaces its recorded hash in the active plan
+    - `adopt <sha> [ <sha> ]...`: records existing commit(s) in the active plan without a code commit (repair path)
+    - `record ( <sha> [ <sha> ]... | none )`: replaces the active plan's `* **Commits:**` with the given hashes or `none` (post-rewrite repair path)
+- keywords, in any order before the message; the help writes them as `changelog`, `note`, then the attribution:
+    - `changelog "<text>"` (issue fixes only, P-66): the fix's changelog entry, written into its mini plan's empty `Changelog: Fixed:` line at its first commit; what the fix changed, in one line
+    - `note "<text>"`: note text attached to the commit (routes with identity to `refs/notes/ai`, without identity to `refs/notes/commits`; operates across all modes)
+    - `agent <A> vendor <V> model <M>`: the AI identity, all three or none (`AAPP::Attribution::identity_keywords`)
+- `json` and `quiet` are read from the end; any other argument refuses the command before any write, naming `aapp help commit`
 - reads: active execution buffer `$(git rev-parse --git-path aapp_active_plan)` (or the single `⚡ In Development` plan not held by another worktree's buffer, P-52)
 - reads: `.plans/current/<plan>.md` (`* **Commits:**` header line)
 - reads config: `aapp.aiAttribution` (attribution mode: `none`, `lax`, `strict`, `notes`)
@@ -22,28 +21,31 @@
 - Inside a Git worktree of an AAPP-governed repository
 - An active plan is bound in the current worktree's buffer (or exactly one `⚡ In Development` plan is not held by another worktree; plans held elsewhere are skipped, P-52)
 - The active plan is `⚡ In Development`
-- For standard commit: at least one file is staged (`git diff --cached --quiet` exits non-zero)
+- For the commit form: at least one file is staged (`git diff --cached --quiet` exits non-zero)
 - For `amend`: HEAD exists and has not been pushed to shared remote
 - For `adopt`: each specified `<sha>` must exist and be contained in some branch
-- In `strict` attribution mode: valid AI identity must resolve (via tokens, env, or worktree config)
+- In `strict` attribution mode: valid AI identity must resolve (via keywords, env, or worktree config)
 
 ## Failure modes
-- no active plan in development -> exit 1, stderr `[Commit Refusal] No plan is currently ⚡ In Development` (or names choices with `aapp active <id>`)
-- plan bound in another worktree -> exit 1, stderr naming the holding worktree
-- standard commit with nothing staged -> exit 1, stderr `Nothing staged to commit`
-- `amendment <n>` (P-130), each refusing before any commit: R<n> is not in the plan's ledger, not a file request, not approved, already committed or landed (`R<n> already has its commit`), or requested by another plan; a `land-now` request committed outside its mini plan (`R<n> lands now: make it in <worktree>`); in a mini plan, another number than its own; the staged files are not exactly R<n>'s file (each other one named); `amend` or `adopt` with it; the owner's or the requester's changelog entry missing from the staged `CHANGELOG.md` in `plan` mode -> the pre-commit hook refuses. A `land-now` landing that fails (the parent gone, a dirty worktree holding it, a rebase that stops) leaves the commit in the mini plan's worktree and names what to fix
-- the plan's commit mode (`aapp.commitMode`) is `atomic` (default) and the active plan already records a commit -> a standard commit exits 1, stderr `aapp.commitMode=atomic: <id> already has commit <sha>. Fold changes in with 'aapp commit amend', or set aapp.commitMode=microcommits.`; `amend`, `adopt` and `amendment <n>` are not affected (P-51)
+- a message before an option, a bare text for `amend`, one or two of `agent`, `vendor`, `model` (`agent, vendor and model come together`), an unknown word or a missing message -> exit 1 before any write, naming `aapp help commit`
+- no active plan in development -> exit 1, `No plan is currently ⚡ In Development` (or names choices with `aapp active <id>`)
+- plan bound in another worktree -> exit 1, naming the holding worktree
+- the commit form with nothing staged -> exit 1, `Nothing staged to commit`
+- `request <n>` (P-130), each refusing before any commit: R<n> is not in the plan's ledger, not a file request, not approved, already committed or landed (`R<n> already has its commit`), or requested by another plan; a `land-now` request committed outside its mini plan (`R<n> lands now: make it in <worktree>`); in a mini plan, another number than its own; the staged files are not exactly R<n>'s file (each other one named); the owner's or the requester's changelog entry missing from the staged `CHANGELOG.md` in `plan` mode -> the pre-commit hook refuses. A `land-now` landing that fails (the parent gone, a dirty worktree holding it, a rebase that stops) leaves the commit in the mini plan's worktree and names what to fix and the retry, `aapp commit amend`
+- `amend` in an amendment's mini plan with `msg` or `changelog`, or with no commit waiting to land -> exit 1, naming `aapp commit request <n> "<msg>"`
+- the plan's commit mode (`aapp.commitMode`) is `atomic` (default) and the active plan already records a commit -> the commit form exits 1, `aapp.commitMode=atomic: <id> already has commit <sha>. Fold changes in with 'aapp commit amend', or set aapp.commitMode=microcommits.`; `amend`, `adopt` and `request <n>` are not affected (P-51)
 - code commit hook refusal -> exit non-zero with hook output; active plan header remains untouched
-- plan commit index lock timeout -> retry up to 5 times; if exhausted, exit non-zero and print `aapp commit adopt <sha>` repair command
+- plan commit index lock timeout -> retry up to 5 times; if exhausted, exit non-zero naming the `aapp commit adopt <sha>` repair command
 - `strict` mode without identity -> exit 1 during pre-flight before code commit
-- `adopt` with unknown or branchless SHA -> exit 1, active plan header untouched
+- `adopt` or `record` with unknown or branchless SHA -> exit 1, active plan header untouched; `record none` with a hash -> exit 1
 - `plan` mode, the plan's rendered changelog bullet exceeds `aapp.changelogMaxLen` -> exit 1 before committing
 - `plan` mode, `CHANGELOG.md` has no `## [Unreleased]` heading, or has unstaged edits -> exit 1 before committing
 - `plan` mode, the plan declares no `**Changelog:**` entry (or there is no `CHANGELOG.md`) -> no failure: a notice, `CHANGELOG.md` left to the author (P-48)
-- an issue fix (`#<n>`) with no entry yet and no `changelog` -> exit 1 before committing, stderr names `aapp commit "<msg>" changelog "<what the fix changed>"` (P-66)
+- an issue fix (`#<n>`) with no entry yet and no `changelog` -> exit 1 before committing, naming `aapp commit changelog "<what the fix changed>" "<msg>"` (P-66)
 - `changelog` on a plan (not a fix), or on a fix that already has a commit -> exit 1 before committing, pointing at `aapp plan commit` (P-66)
 
 ## Effects (happy path)
+- every form answers through the result renderer (P-156); git's own lines and its hooks' go to standard error under `json`, so stdout holds one document. Result: for the commit form and `amend`, `plan_id`, `sha`, `branch`; for `request`, also `record` (`R<n>` or `C<n>`) and `landed_on` (`""` when it lands with the requester's `done`); for `adopt` and `record`, `plan_id` and `commits` (the plan's `* **Commits:**` afterwards)
 - the plan header records the modes in effect, `* **Commit Mode:** <atomic|microcommits>` and `* **Changelog Mode:** <plan|commit>` (inserted when absent); a value that changed since the plan's previous record adds a dated §6 line `<Field> switched to <value> (config) for <sha>.` The record is data only (P-51)
 - `plan` mode (`aapp.changelogMode`, default): `CHANGELOG.md` carries the plan's declared entry `- <text> (\`<plan-id>\`)` exactly once under `## [Unreleased]`, staged with the commit — inserted as the first bullet of its section when absent, that one line replaced when worded differently, untouched when current; `commit` mode leaves `CHANGELOG.md` alone (P-48)
 - code commit:
@@ -56,14 +58,14 @@
 - for `amend`:
     - old recorded SHA is replaced with new SHA in `* **Commits:**` header line
 - for `adopt`:
-    - existing SHAs not already in header are appended with their containing branch; prints a warning that commits did not pass through helper
-- for `amendment <n>` (P-130):
+    - existing SHAs not already in header are appended with their containing branch; a warning notice says the commits did not pass through the helper
+- for `request <n>` (P-130):
     - the commit is not recorded in the requester's `* **Commits:**`; the requester's `CHANGELOG.md` entry is written as on its own commits; the pre-commit hook reads `AAPP_AMENDMENT` (`R<n>`)
     - `with done`: the commit stays on the requester's branch; R<n> becomes `committed` in one plans commit `plan(record): R<n> committed for <id>`; the requester's `done` closes it and records it in the requester, its owner (lib/docs/verbs/plan.md)
-    - `land-now`: the commit is made in the mini plan's worktree and lands through `AAPP::MiniPlan` under the lock `integrate/<parent>` (rebased when the parent moved, one commit, the parent fast-forwarded; the worktree and branch go). In one plans commit `plan(record): R<n> landed on <parent>`: R<n> becomes `closed · landed \`<sha>\``, the requester, its owner, gains `- [x] \`<path>\` -> R<n> (by <requester>)` in `### 📂 Target Files` and `- R<n> <date> · \`<path>\` · <summary> (by <requester>, landed \`<sha>\`)` under `### Amendments` at the end of its §4 (in `current/` or, archived, in `done/`), and the mini plan file goes. The requester's worktree is rebased onto the parent through `AAPP::Rebase`; `post-amend` reports it, event `land` (`plan_id` the requester, `ledger`, `record` `request`, `record_id` `R<n>`, `by`, `reason`, `file`, `branch` the parent, `landed` the code commit, `commit` the plans commit); stdout names the other plans on that parent whose branch lacks the new tip: `aapp plan rebase <id>`
+    - `land-now`: the commit is made in the mini plan's worktree and lands through `AAPP::MiniPlan` under the lock `integrate/<parent>` (rebased when the parent moved, one commit, the parent fast-forwarded; the worktree and branch go). In one plans commit `plan(record): R<n> landed on <parent>`: R<n> becomes `closed · landed \`<sha>\``, the requester, its owner, gains `- [x] \`<path>\` -> R<n> (by <requester>)` in `### 📂 Target Files` and `- R<n> <date> · \`<path>\` · <summary> (by <requester>, landed \`<sha>\`)` under `### Amendments` at the end of its §4 (in `current/` or, archived, in `done/`), and the mini plan file goes. The requester's worktree is rebased onto the parent through `AAPP::Rebase`; `post-amend` reports it, event `land` (`plan_id` the requester, `ledger`, `record` `request`, `record_id` `R<n>`, `by`, `reason`, `file`, `branch` the parent, `landed` the code commit, `commit` the plans commit); a notice names the other plans on that parent whose branch lacks the new tip: `aapp plan rebase <id>`
     - the request's file is no longer the requester's to write: a further change is a new request
     - a correction (P-208), in its mini plan `amend-P<n>-C<k>`: the staged change holds the correction's paths and nothing else but `CHANGELOG.md`; the commit writes its own line, `- <reason>, correction C<k> (`P-<n>`)` under `## [Unreleased]` / `### Fixed` (the archived plan's own entry is left alone), with the trailer `Amendment: C<k>` (`AAPP_AMENDMENT` `C<k>`, which the hook's request bypass does not cover). It lands on the development branch, its mini plan's Base, through `AAPP::MiniPlan` and the `pre-done` gate (`type` `correction`, the changed `files`). In one plans commit `plan(record): C<k> landed on <branch>`: the C line becomes `landed `<sha>``, its `## 🔧 Corrections` queue line and the mini plan file go; nothing else is written in the archived plan. `post-amend` reports it, event `land` (`plan_id` and `ledger` the archived plan, `record` `correction`, `record_id` `C<k>`, `by` the requester, `reason`, `file` the paths, `branch`, `landed`, `commit`)
-- for `amend` in an amendment's mini plan (a correction, or a `land-now` request) whose one commit did not land (a `pre-done` veto, a branch that moved): the staged fix is folded into that commit, its message kept, and the landing runs again; it takes no message. A refused correction landing leaves the C line `committed` (`plan(record): C<k> committed for <pid>`) and the mini plan open, naming this retry
+- for `amend` in an amendment's mini plan (a correction, or a `land-now` request) whose one commit did not land (a `pre-done` veto, a branch that moved): the staged fix is folded into that commit, its message kept, and the landing runs again; it takes no `msg`. A refused correction landing leaves the C line `committed` (`plan(record): C<k> committed for <pid>`) and the mini plan open, naming this retry
 
 ## Exit
 - 0 on success
@@ -80,34 +82,34 @@ Run: `aapp test verb commit`
 - `t/verb/commit.t::test_detached_head_recorded` -> commit on detached HEAD recorded by its SHA
 - `t/verb/commit.t::test_refuses_nothing_staged` -> empty index: exit 1, no commit, header unchanged
 - `t/verb/commit.t::test_rejected_commit_records_nothing` -> refusing hook: exit non-zero, header unchanged
-- `t/verb/commit.t::test_amend_replaces_recorded_sha` -> amend swaps old SHA for new SHA in header
-- `t/verb/commit.t::test_strict_attributes_both_commits` -> trailers on code and plan commits
+- `t/verb/commit.t::test_amend_replaces_recorded_sha` -> `amend msg "<msg>"` swaps old SHA for new SHA in header
+- `t/verb/commit.t::test_strict_attributes_both_commits` -> the attribution before the message: trailers on code and plan commits
 - `t/verb/commit.t::test_lax_human_commit_needs_no_identity` -> lax without identity commits without trailers
-- `t/verb/commit.t::test_note_token_attached_in_notes_mode` -> notes mode attaches git note
+- `t/verb/commit.t::test_note_token_attached_in_notes_mode` -> the attribution before the message; notes mode attaches git note
 - `t/verb/commit.t::test_linked_worktree_records_its_own_plan` -> linked worktrees record into respective plans
 - `t/verb/commit.t::test_adopt_records_existing_commit` -> adopt records SHA with branch and warning
 - `t/verb/commit.t::test_adopt_refuses_unknown_sha` -> unknown SHA exits 1
 - `t/verb/commit.t::test_adopt_skips_recorded_sha` -> already-recorded SHA not duplicated
 - `t/verb/commit.t::test_first_code_commit_writes_declared_entry` -> first commit writes the plan's entry under its section, in the same commit
 - `t/verb/commit.t::test_later_commit_leaves_changelog_alone` -> a later commit adds no bullet and leaves `CHANGELOG.md` out of the commit
-- `t/verb/commit.t::test_reworded_declaration_replaces_the_line` -> a reworded declaration replaces the one plan line
+- `t/verb/commit.t::test_reworded_declaration_replaces_the_line` -> a reworded declaration replaces the one plan line (`amend msg "<msg>"`)
 - `t/verb/commit.t::test_commit_discovery_skips_plan_held_elsewhere` -> with no buffer, a plan bound in another worktree is not adopted; the other in-development plan records the commit (P-52)
 - `t/verb/commit.t::test_atomic_refuses_second_commit` -> a second standard commit for a plan with a recorded commit is refused with the amend hint (P-51)
-- `t/verb/commit.t::test_atomic_amend_keeps_one_commit` -> `amend` passes and the plan keeps one recorded commit (P-51)
+- `t/verb/commit.t::test_atomic_amend_keeps_one_commit` -> `amend msg "<msg>"` passes and the plan keeps one recorded commit (P-51)
 - `t/verb/commit.t::test_commit_stamps_modes` -> the plan header records both modes (P-51)
 - `t/verb/commit.t::test_microcommits_allows_and_switch_is_logged` -> `microcommits` allows another commit; the switch is logged in §6 (P-51)
-- `t/verb/commit.t::test_mini_plan_commit_refuses_empty_changelog` -> a fix's first commit without `changelog`: exit 1 naming the token, nothing committed (P-66)
-- `t/verb/commit.t::test_mini_plan_commit_writes_supplied_entry` -> `changelog "<text>"` lands in the mini plan and as the fix's `CHANGELOG.md` bullet (P-66)
+- `t/verb/commit.t::test_mini_plan_commit_refuses_empty_changelog` -> a fix's first commit without `changelog`: exit 1 naming the keyword, nothing committed (P-66)
+- `t/verb/commit.t::test_mini_plan_commit_writes_supplied_entry` -> `changelog "<text>"` before the message lands in the mini plan and as the fix's `CHANGELOG.md` bullet (P-66)
 - `t/verb/commit.t::test_mini_plan_commit_retry_after_refusal_takes_changelog` -> after a refused first commit, the retry's `changelog "<text>"` replaces the entry: one bullet, one commit
 - `t/verb/commit.t::test_mini_plan_commit_refuses_changelog_after_first_commit` -> `changelog` on a fix that has a commit: exit 1 pointing at `aapp plan commit`, nothing committed
-- `t/verb/commit.t::test_note_token_attached_in_none_mode` -> `note "<text>"` in `none` mode: no trailer, the text in `refs/notes/commits`
-- `t/verb/commit.t::test_note_token_attached_in_strict_mode` -> `note "<text>"` in `strict` mode: trailers kept, the text in `refs/notes/ai`
-- `t/verb/commit.t::test_amend_commit_for_itself` -> under `atomic` the amendment commit carries `Amendment: R<n>`, holds the file, is not recorded in the plan, and the plan's own first commit still passes; the request is `committed` (P-130)
+- `t/verb/commit.t::test_note_token_attached_in_none_mode` -> `note "<text>"` before the message in `none` mode: no trailer, the text in `refs/notes/commits`
+- `t/verb/commit.t::test_note_token_attached_in_strict_mode` -> `note "<text>"` and the attribution before the message in `strict` mode: trailers kept, the text in `refs/notes/ai`
+- `t/verb/commit.t::test_amend_commit_for_itself` -> under `atomic` the `request 1` commit carries `Amendment: R<n>`, holds the file, is not recorded in the plan, and the plan's own first commit still passes; the request is `committed` (P-130)
 - `t/verb/commit.t::test_amend_commit_takes_its_file_once` -> another staged file is refused, naming it; a second commit of the same request is refused, and the write guard no longer lets the file be written (P-130)
-- `t/verb/commit.t::test_amend_land_now_lands_through_its_mini_plan` -> `aapp amend approve <pid> <n> land-now` opens `.workspace/amend-P<group>-R<n>`; a commit from the requester's worktree is refused; the commit in the mini plan lands on the feature branch (followed by a worktree holding it), the request `closed · landed`, its requester gains both record lines, the group plan none, the mini plan's file and worktree go, and the requester is rebased onto the feature branch (P-130)
+- `t/verb/commit.t::test_amend_land_now_lands_through_its_mini_plan` -> `aapp amend approve <pid> <n> land-now` opens `.workspace/amend-P<group>-R<n>`; a `request <n>` commit from the requester's worktree is refused; the commit in the mini plan lands on the feature branch (followed by a worktree holding it), the request `closed · landed`, its requester gains both record lines, the group plan none, the mini plan's file and worktree go, and the requester is rebased onto the feature branch (P-130)
 - `t/verb/commit.t::test_amend_group_done_refuses_open_requests` -> a member's `done` closes its pending request; a line left open by hand refuses the group's `done`, listed (P-130)
-- `t/verb/commit.t::test_record_replaces_commits` -> `aapp commit record <sha>...` replaces existing `* **Commits:**` (dropping stale SHAs) without printing `[Adopt Warning]`, `aapp commit record none` sets `none`, and unknown/unreachable SHAs or missing args refuse
-- `t/verb/commit.t::test_correction_commit_lands_on_dev_branch` -> `amendment 1` in a correction's mini plan lands on the development branch with `Amendment: C1`; the C line becomes `landed `<sha>``, the queue line and the mini plan go; no other line is added to the archived plan (P-208)
+- `t/verb/commit.t::test_record_replaces_commits` -> `aapp commit record <sha>...` replaces existing `* **Commits:**` (dropping stale SHAs) without the adopt warning, `aapp commit record none` sets `none`, and unknown/unreachable SHAs or missing args refuse
+- `t/verb/commit.t::test_correction_commit_lands_on_dev_branch` -> `request 1` in a correction's mini plan lands on the development branch with `Amendment: C1`; the C line becomes `landed `<sha>``, the queue line and the mini plan go; no other line is added to the archived plan (P-208)
 - `t/verb/commit.t::test_correction_commit_writes_its_changelog_line` -> the commit adds `- <reason>, correction C1 (`P-152`)` under `## [Unreleased]` / `### Fixed`; the archived plan's released entry is unchanged (P-208)
 - `t/verb/commit.t::test_correction_commit_refuses_other_files` -> a staged file outside the correction's paths and `CHANGELOG.md` is refused, naming it; nothing recorded (P-208)
 - `t/verb/commit.t::test_correction_landing_vetoed_by_pre_done` -> a `pre-done` veto (payload `type` `correction`, `files`) lands nothing; the C line becomes `committed`, the mini plan stays, the retry named (#286, P-208)
@@ -115,4 +117,12 @@ Run: `aapp test verb commit`
 - `t/verb/commit.t::test_correction_landing_reports_post_amend` -> `post-amend` event `land`: `record` `correction`, `record_id` `C1`, `branch` the development branch, `landed` the code commit, `commit` the plans commit recording it (P-208)
 - `t/verb/commit.t::test_land_now_reports_post_amend` -> an R request's `land-now`: `post-amend` event `land`, `record` `request`, `record_id` `R<n>`, `branch` the ledger plan's parent, `landed` (P-208)
 - `t/verb/commit.t::test_vetoed_landing_retries_with_commit_amend` -> after a `pre-done` veto, a staged fix and `aapp commit amend` in the mini plan fold into the one commit and land it, for a C and for an R `land-now`: one commit on the branch, the line `landed`, the mini plan gone (P-208)
-- `t/verb/commit.t::test_land_now_runs_pre_done_gate` -> `land-now` amendment commit fires `pre-done` with `type: "amendment"` and `files`; a veto leaves the commit in the mini-plan worktree
+- `t/verb/commit.t::test_land_now_runs_pre_done_gate` -> `land-now` `request 1` commit fires `pre-done` with `type: "amendment"` and `files`; a veto leaves the commit in the mini-plan worktree
+- `t/verb/commit.t::test_commit_message_last` -> options in any order before the message; a message before an option is refused before any write; a bare `aapp commit` prints its help (P-211)
+- `t/verb/commit.t::test_commit_attribution_keywords_together` -> one or two of `agent`, `vendor`, `model` refuse the commit, `amend` and `request` forms before any write, naming the rule (P-211)
+- `t/verb/commit.t::test_commit_json_document` -> `aapp commit "<msg>" json` prints one document with `plan_id`, `sha` and `branch`; git's lines on stderr (P-211)
+- `t/verb/commit.t::test_request_number_then_message` -> `request <n>` before the message; a message before the number, the word `amendment` and `changelog` are refused before any write (P-211)
+- `t/verb/commit.t::test_amend_keeps_message` -> `amend` without `msg` keeps the amended commit's message (P-211)
+- `t/verb/commit.t::test_amend_msg_keyword` -> `amend msg "<msg>"` replaces it; a bare text is refused; `note` and the attribution are taken (P-211)
+- `t/verb/commit.t::test_adopt_one_or_more` -> one hash and several are recorded in order, `commits` in the document; none is refused (P-211)
+- `t/verb/commit.t::test_hints_name_message_last` -> a land retry without a waiting commit names `aapp commit request <n> "<msg>"`; a fix without an entry names `aapp commit changelog "<what the fix changed>" "<msg>"` (P-211)

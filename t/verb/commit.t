@@ -236,7 +236,7 @@ sub test_amend_replaces_recorded_sha
     my ( undef, $old ) = AAPP::Git::Refs::short('HEAD');
 
     stage_code( $self, 'src/a.py', "a=2\n" );
-    my $r = $self->verb_call( 'commit', 'amend', 'feat: v2' );
+    my $r = $self->verb_call( 'commit', 'amend', 'msg', 'feat: v2' );
     $self->eq_or_die( $r->{exit}, 0, 'amend succeeds: ' . $r->{err} );
     my ( undef, $new ) = AAPP::Git::Refs::short('HEAD');
     my %sha = map { ( $_->{sha} => 1 ) } commits_of($pf);
@@ -251,7 +251,7 @@ sub test_strict_attributes_both_commits
     bind_plan( $self, 'P-1' );
     stage_code( $self, 'src/a.py', "a=1\n" );
     my $r = $self->verb_call( { config => { 'aapp.aiAttribution' => 'strict' } },
-        'commit', 'feat: strict', 'agent', 'Antigravity', 'vendor', 'Google', 'model', 'gemini-3.1-pro' );
+        'commit', 'agent', 'Antigravity', 'vendor', 'Google', 'model', 'gemini-3.1-pro', 'feat: strict' );
     $self->eq_or_die( $r->{exit}, 0, 'strict commit succeeds: ' . $r->{err} );
     my ( undef, $cmsg ) = AAPP::Git::History::message('HEAD');
     my ( undef, $pmsg ) = AAPP::Git::History::message( 'HEAD', { dir => '.plans' } );
@@ -280,7 +280,7 @@ sub test_note_token_attached_in_notes_mode
     bind_plan( $self, 'P-1' );
     stage_code( $self, 'src/a.py', "a=1\n" );
     my $r = $self->verb_call( { config => { 'aapp.aiAttribution' => 'notes' } },
-        'commit', 'feat: noted', 'agent', 'Antigravity', 'vendor', 'Google', 'model', 'gemini-3.1-pro' );
+        'commit', 'agent', 'Antigravity', 'vendor', 'Google', 'model', 'gemini-3.1-pro', 'feat: noted' );
     $self->eq_or_die( $r->{exit}, 0, 'notes mode commit succeeds: ' . $r->{err} );
     my $n = $self->ok_cmd( 'git', 'notes', '--ref=refs/notes/ai', 'show', 'HEAD' );
     $self->match_or_die( $n->{out}, qr/AI-Agent:\s*Antigravity/, 'AI note attached' );
@@ -387,7 +387,7 @@ sub test_reworded_declaration_replaces_the_line
     $self->git_or_die( 'commit reword', AAPP::Git::Index::commit( 'plan(refine): P-1 reword changelog', { dir => '.plans', hooks => 0 } ) );
 
     stage_code( $self, 'src/b.py', "b=1\n" );
-    my $r = $self->verb_call( 'commit', 'amend', 'feat: reworded' );
+    my $r = $self->verb_call( 'commit', 'amend', 'msg', 'feat: reworded' );
     $self->eq_or_die( $r->{exit}, 0, 'amend succeeds: ' . $r->{err} );
     my $cl = AAPP::Tests::read_text('CHANGELOG.md');
     $self->true_or_die( $cl !~ /original entry/ && $cl =~ /reworded entry/, 'reworded entry replaces old line' );
@@ -434,7 +434,7 @@ sub test_atomic_amend_keeps_one_commit
     stage_code( $self, 'src/a.py', "a=1\n" );
     $self->verb_call( 'commit', 'feat: first' );
     stage_code( $self, 'src/b.py', "b=1\n" );
-    my $r = $self->verb_call( 'commit', 'amend', 'feat: amended' );
+    my $r = $self->verb_call( 'commit', 'amend', 'msg', 'feat: amended' );
     $self->eq_or_die( $r->{exit}, 0, 'atomic amend succeeds: ' . $r->{err} );
     my @shas = commits_of($pf);
     $self->eq_or_die( scalar(@shas), 1, 'plan keeps exactly one commit' );
@@ -489,7 +489,7 @@ sub test_mini_plan_commit_writes_supplied_entry
     my $pf = seed_plan( $self, 'fix-1.md', '#1', issue => '#1', changelog => '' );
     bind_plan( $self, '#1' );
     stage_code( $self, 'src/a.py', "a=1\n" );
-    my $r = $self->verb_call( 'commit', 'fix: bug', 'changelog', 'null deref' );
+    my $r = $self->verb_call( 'commit', 'changelog', 'null deref', 'fix: bug' );
     $self->eq_or_die( $r->{exit}, 0, 'mini plan commit with changelog succeeds: ' . $r->{err} );
     $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Changelog' ), 'Fixed: null deref', 'recorded in mini plan' );
     $self->match_or_die( AAPP::Tests::read_text('CHANGELOG.md'), qr/### Fixed\n- null deref/, 'written to CHANGELOG.md' );
@@ -505,7 +505,7 @@ sub test_mini_plan_commit_retry_after_refusal_takes_changelog
     my $bad = $self->verb_call( 'commit', 'fix: missing cl' );
     $self->true_or_die( $bad->{exit} != 0, 'first attempt refused' );
 
-    my $ok = $self->verb_call( 'commit', 'fix: retry', 'changelog', 'retry entry' );
+    my $ok = $self->verb_call( 'commit', 'changelog', 'retry entry', 'fix: retry' );
     $self->eq_or_die( $ok->{exit}, 0, 'retry succeeds: ' . $ok->{err} );
     my $cl      = AAPP::Tests::read_text('CHANGELOG.md');
     my $bullets =()= ( $cl =~ /^- retry entry/gm );
@@ -523,7 +523,7 @@ sub test_mini_plan_commit_refuses_changelog_after_first_commit
 
     stage_code( $self, 'src/b.py', "b=1\n" );
     my ( undef, $before ) = AAPP::Git::Refs::rev('HEAD');
-    my $r = $self->verb_call( { config => { 'aapp.commitMode' => 'microcommits' } }, 'commit', 'fix: second', 'changelog', 'extra' );
+    my $r = $self->verb_call( { config => { 'aapp.commitMode' => 'microcommits' } }, 'commit', 'changelog', 'extra', 'fix: second' );
     $self->true_or_die( $r->{exit} != 0, 'changelog after first commit refused' );
     $self->match_or_die( $r->{out} . $r->{err}, qr/aapp plan commit/, 'points at aapp plan commit' );
     my ( undef, $after ) = AAPP::Git::Refs::rev('HEAD');
@@ -537,7 +537,7 @@ sub test_note_token_attached_in_none_mode
     seed_plan( $self, 'P1-demo.md', 'P-1' );
     bind_plan( $self, 'P-1' );
     stage_code( $self, 'src/a.py', "a=1\n" );
-    my $r = $self->verb_call( { config => { 'aapp.aiAttribution' => 'none' } }, 'commit', 'feat: note none', 'note', 'why chosen' );
+    my $r = $self->verb_call( { config => { 'aapp.aiAttribution' => 'none' } }, 'commit', 'note', 'why chosen', 'feat: note none' );
     $self->eq_or_die( $r->{exit}, 0, 'note in none mode succeeds: ' . $r->{err} );
     my ( undef, $cmsg ) = AAPP::Git::History::message('HEAD');
     $self->true_or_die( $cmsg !~ /AI-Agent:/, 'no trailer in none mode' );
@@ -554,8 +554,7 @@ sub test_note_token_attached_in_strict_mode
     stage_code( $self, 'src/a.py', "a=1\n" );
     my $r = $self->verb_call(
         { config => { 'aapp.aiAttribution' => 'strict' } },
-        'commit', 'feat: note strict',
-        'agent',  'Antigravity', 'vendor', 'Google', 'model', 'gemini-3.1-pro', 'note', 'strict why'
+        'commit', 'note', 'strict why', 'agent', 'Antigravity', 'vendor', 'Google', 'model', 'gemini-3.1-pro', 'feat: note strict'
     );
     $self->eq_or_die( $r->{exit}, 0, 'note in strict mode succeeds: ' . $r->{err} );
     my $n = $self->ok_cmd( 'git', 'notes', '--ref=refs/notes/ai', 'show', 'HEAD' );
@@ -576,7 +575,7 @@ sub test_amend_commit_for_itself
     my $wg_before = $self->perl_call( { stdin => "src/extra.py\n" }, 'AAPP::Hooks::WriteGuard', 'run', 'AAPP::Hooks::WriteGuard' );
     $self->eq_or_die( $wg_before->{exit}, 0, 'write guard allows src/extra.py while R1 holds it' );
     stage_code( $self, 'src/extra.py', "e=1\n" );
-    my $r = $self->verb_call( 'commit', 'feat: amend R1', 'amendment', '1' );
+    my $r = $self->verb_call( 'commit', 'request', '1', 'feat: amend R1' );
     $self->eq_or_die( $r->{exit}, 0, 'amendment commit passes real pre-commit: ' . $r->{err} );
     my $held = $self->ok_cmd( 'git', 'show', '--name-only', '--format=', 'HEAD' )->{out};
     $self->match_or_die( $held, qr/\bsrc\/extra\.py\b/, 'amendment commit holds src/extra.py' );
@@ -601,16 +600,16 @@ sub test_amend_commit_takes_its_file_once
     bind_plan( $self, 'P-1' );
     stage_code( $self, 'src/extra.py', "e=1\n" );
     stage_code( $self, 'src/a.py',     "a=1\n" );
-    my $bad = $self->verb_call( 'commit', 'feat: two files', 'amendment', '1' );
+    my $bad = $self->verb_call( 'commit', 'request', '1', 'feat: two files' );
     $self->true_or_die( $bad->{exit} != 0, 'extra staged file refused' );
     $self->match_or_die( $bad->{out} . $bad->{err}, qr/src\/a\.py/, 'names extra file' );
 
     $self->ok_cmd( 'git', 'reset', '-q', 'HEAD', '--', 'src/a.py' );
-    my $ok = $self->verb_call( 'commit', 'feat: R1 once', 'amendment', '1' );
+    my $ok = $self->verb_call( 'commit', 'request', '1', 'feat: R1 once' );
     $self->eq_or_die( $ok->{exit}, 0, 'single-file R1 succeeds: ' . $ok->{err} );
 
     stage_code( $self, 'src/extra.py', "e=2\n" );
-    my $twice = $self->verb_call( 'commit', 'feat: R1 twice', 'amendment', '1' );
+    my $twice = $self->verb_call( 'commit', 'request', '1', 'feat: R1 twice' );
     $self->true_or_die( $twice->{exit} != 0, 'second commit of same request refused' );
     my $wg = $self->perl_call( { stdin => "src/extra.py\n" }, 'AAPP::Hooks::WriteGuard', 'run', 'AAPP::Hooks::WriteGuard' );
     $self->true_or_die( $wg->{exit} != 0, 'write guard refuses src/extra.py after R1 committed' );
@@ -639,13 +638,13 @@ sub test_amend_land_now_lands_through_its_mini_plan
     $self->true_or_die( -d '.workspace/amend-P10-R1', 'amendment mini-plan worktree exists' );
 
     stage_code( $self, 'src/land.py', "l=1\n", '.workspace/P2' );
-    my $wrong_wt = $self->in_dir( '.workspace/P2', sub { return $self->verb_call( 'commit', 'feat: wrong wt', 'amendment', '1' ); } );
+    my $wrong_wt = $self->in_dir( '.workspace/P2', sub { return $self->verb_call( 'commit', 'request', '1', 'feat: wrong wt' ); } );
     $self->true_or_die( $wrong_wt->{exit} != 0, 'commit from requester worktree refused for land now' );
     $self->ok_cmd( 'git', '-C', '.workspace/P2', 'reset', '-q', 'HEAD', 'src/land.py' );
     unlink('.workspace/P2/src/land.py');
 
     stage_code( $self, 'src/land.py', "l=1\n", '.workspace/amend-P10-R1' );
-    my $land = $self->in_dir( '.workspace/amend-P10-R1', sub { return $self->verb_call( 'commit', 'feat: land R1', 'amendment', '1' ); } );
+    my $land = $self->in_dir( '.workspace/amend-P10-R1', sub { return $self->verb_call( 'commit', 'request', '1', 'feat: land R1' ); } );
     $self->eq_or_die( $land->{exit}, 0, 'land now commit in mini plan succeeds: ' . $land->{err} );
     $self->true_or_die( !-d '.workspace/amend-P10-R1',        'mini-plan worktree removed after landing' );
     $self->true_or_die( !-f '.plans/current/amend-P10-R1.md', 'mini-plan file removed after landing' );
@@ -753,7 +752,7 @@ sub test_land_now_runs_pre_done_gate
     my $fb_before = $self->ok_cmd( 'git', 'rev-parse', 'feature/g10' )->{out} =~ s/\s+\z//r;
     AAPP::Tests::write_text( $veto, '1' );
     stage_code( $self, 'src/shared.py', "x=1\n", '.workspace/amend-P10-R1' );
-    my $r1 = $self->in_dir( '.workspace/amend-P10-R1', sub { return $self->verb_call( 'commit', 'fix shared', 'amendment', '1' ); } );
+    my $r1 = $self->in_dir( '.workspace/amend-P10-R1', sub { return $self->verb_call( 'commit', 'request', '1', 'fix shared' ); } );
     $self->true_or_die( $r1->{exit} != 0, 'pre-done veto blocks land-now commit landing' );
     my $payload = AAPP::Tests::read_text($cap);
     $self->match_or_die( $payload, qr/"type":\s*"amendment"/, 'pre-done payload carries type amendment' );
@@ -841,7 +840,7 @@ sub test_correction_commit_lands_on_dev_branch
     seed_correction($self);
     my $before = AAPP::Tests::read_text($DONE);
     stage_code( $self, 'src/fix.py', "fixed=1\n", $CWT );
-    my $r = commit_in( $self, $CWT, 'fix: the path', 'amendment', '1' );
+    my $r = commit_in( $self, $CWT, 'request', '1', 'fix: the path' );
     $self->eq_or_die( $r->{exit}, 0, 'the correction commits and lands: ' . $r->{err} );
     my $dev = $self->ok_cmd( 'git', 'rev-parse', '--short', 'develop' )->{out} =~ s/\s+\z//r;
     $self->match_or_die( $self->ok_cmd( 'git', 'show', 'develop:src/fix.py' )->{out}, qr/fixed=1/, 'develop holds the fix' );
@@ -859,7 +858,7 @@ sub test_correction_commit_writes_its_changelog_line
     my ($self) = @_;
     seed_correction($self);
     stage_code( $self, 'src/fix.py', "fixed=1\n", $CWT );
-    my $r = commit_in( $self, $CWT, 'fix: the path', 'amendment', '1' );
+    my $r = commit_in( $self, $CWT, 'request', '1', 'fix: the path' );
     $self->eq_or_die( $r->{exit}, 0, 'the correction lands: ' . $r->{err} );
     my $cl = $self->ok_cmd( 'git', 'show', 'develop:CHANGELOG.md' )->{out};
     $self->eq_or_die( $cl, "# Changelog\n\n## [Unreleased]\n\n### Fixed\n- fix the path, correction C1 (`P-152`)\n\n## [v0.9.0]\n### Added\n- old feature (`P-152`)\n",
@@ -873,7 +872,7 @@ sub test_correction_commit_refuses_other_files
     seed_correction($self);
     stage_code( $self, 'src/fix.py',   "fixed=1\n", $CWT );
     stage_code( $self, 'src/other.py', "o=1\n",     $CWT );
-    my $r = commit_in( $self, $CWT, 'fix: too much', 'amendment', '1' );
+    my $r = commit_in( $self, $CWT, 'request', '1', 'fix: too much' );
     $self->eq_or_die( $r->{exit}, 1, 'a staged file outside the correction is refused' );
     $self->match_or_die( $r->{err}, qr/src\/other\.py/, 'naming it' );
     $self->eq_or_die( c_state(), 'approved', 'nothing recorded' );
@@ -888,7 +887,7 @@ sub test_correction_landing_vetoed_by_pre_done
     AAPP::Tests::write_text( $veto, '1' );
     my $dev0 = $self->ok_cmd( 'git', 'rev-parse', 'develop' )->{out};
     stage_code( $self, 'src/fix.py', "fixed=1\n", $CWT );
-    my $r = commit_in( $self, $CWT, 'fix: the path', 'amendment', '1' );
+    my $r = commit_in( $self, $CWT, 'request', '1', 'fix: the path' );
     $self->eq_or_die( $r->{exit}, 1, 'a veto lands nothing' );
     my $payload = AAPP::Tests::read_text( Cwd::getcwd() . '/.git/predone.json' );
     $self->match_or_die( $payload, qr/"type":\s*"correction"/, 'the gate is told the type correction' );
@@ -910,7 +909,7 @@ sub test_correction_refused_when_file_moved
     $self->ok_cmd( 'git', 'switch', '-q', 'main' );
     my $dev0 = $self->ok_cmd( 'git', 'rev-parse', 'develop' )->{out};
     stage_code( $self, 'src/fix.py', "fixed=1\n", $CWT );
-    my $r = commit_in( $self, $CWT, 'fix: the path', 'amendment', '1' );
+    my $r = commit_in( $self, $CWT, 'request', '1', 'fix: the path' );
     $self->eq_or_die( $r->{exit}, 1, 'a path changed on develop meanwhile is refused' );
     $self->eq_or_die( $self->ok_cmd( 'git', 'rev-parse', 'develop' )->{out}, $dev0, 'develop keeps its own change' );
     $self->true_or_die( c_state() ne '' && c_state() !~ /^landed/, 'the correction is not landed' );
@@ -922,7 +921,7 @@ sub test_correction_landing_reports_post_amend
     my ($self) = @_;
     seed_correction($self);
     stage_code( $self, 'src/fix.py', "fixed=1\n", $CWT );
-    my $r = commit_in( $self, $CWT, 'fix: the path', 'amendment', '1' );
+    my $r = commit_in( $self, $CWT, 'request', '1', 'fix: the path' );
     $self->eq_or_die( $r->{exit}, 0, 'the correction lands: ' . $r->{err} );
     my $dev  = $self->ok_cmd( 'git', 'rev-parse', '--short', 'develop' )->{out} =~ s/\s+\z//r;
     my $plan = $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', '--short', 'HEAD' )->{out} =~ s/\s+\z//r;
@@ -945,7 +944,7 @@ sub test_land_now_reports_post_amend
     bind_plan( $self, 'P-2', '.workspace/P2' );
     $self->eq_or_die( $self->verb_call( 'amend', 'approve', 'P-10', '1', 'land-now' )->{exit}, 0, 'approve land-now' );
     stage_code( $self, 'src/land.py', "l=1\n", '.workspace/amend-P10-R1' );
-    my $r = commit_in( $self, '.workspace/amend-P10-R1', 'feat: land R1', 'amendment', '1' );
+    my $r = commit_in( $self, '.workspace/amend-P10-R1', 'request', '1', 'feat: land R1' );
     $self->eq_or_die( $r->{exit}, 0, 'R1 lands: ' . $r->{err} );
     my $feat = $self->ok_cmd( 'git', 'rev-parse', '--short', 'feature/g10' )->{out} =~ s/\s+\z//r;
     $self->event_or_die( $r, 'amend', 'land', plan_id => 'P-2', ledger => 'P-10', record => 'request', record_id => 'R1', by => 'P-2', reason => 'land helper', file => 'src/land.py',
@@ -960,7 +959,7 @@ sub test_vetoed_landing_retries_with_commit_amend
     my $veto = gate($self);
     AAPP::Tests::write_text( $veto, '1' );
     stage_code( $self, 'src/fix.py', "fixed=1\n", $CWT );
-    $self->eq_or_die( commit_in( $self, $CWT, 'fix: the path', 'amendment', '1' )->{exit}, 1, 'the first landing is vetoed' );
+    $self->eq_or_die( commit_in( $self, $CWT, 'request', '1', 'fix: the path' )->{exit}, 1, 'the first landing is vetoed' );
     unlink($veto);
     stage_code( $self, 'src/fix.py', "fixed=2\n", $CWT );
     my $dev0 = $self->ok_cmd( 'git', 'rev-parse', 'develop' )->{out} =~ s/\s+\z//r;
@@ -980,7 +979,7 @@ sub test_vetoed_landing_retries_with_commit_amend
     $self->eq_or_die( $self->verb_call( 'amend', 'approve', 'P-10', '1', 'land-now' )->{exit}, 0, 'approve R1 land-now' );
     AAPP::Tests::write_text( $veto, '1' );
     stage_code( $self, 'src/land.py', "l=1\n", '.workspace/amend-P10-R1' );
-    $self->eq_or_die( commit_in( $self, '.workspace/amend-P10-R1', 'feat: land R1', 'amendment', '1' )->{exit}, 1, "R1's landing is vetoed" );
+    $self->eq_or_die( commit_in( $self, '.workspace/amend-P10-R1', 'request', '1', 'feat: land R1' )->{exit}, 1, "R1's landing is vetoed" );
     unlink($veto);
     stage_code( $self, 'src/land.py', "l=2\n", '.workspace/amend-P10-R1' );
     my $f0 = $self->ok_cmd( 'git', 'rev-parse', 'feature/g10' )->{out} =~ s/\s+\z//r;
@@ -989,6 +988,162 @@ sub test_vetoed_landing_retries_with_commit_amend
     $self->eq_or_die( $self->ok_cmd( 'git', 'rev-list', '--count', "$f0..feature/g10" )->{out}, "1\n", 'one commit on the feature branch' );
     $self->match_or_die( $self->ok_cmd( 'git', 'show', 'feature/g10:src/land.py' )->{out}, qr/l=2/, 'holding the fix-up' );
     $self->match_or_die( req_state( $pg, 1 ), qr/^closed · landed/, 'R1 is closed landed' );
+    return 1;
+}
+
+# Usage     : my $same = unchanged($self, sub { ... })
+# Purpose   : Runs a call and tells whether HEAD and the plans worktree's HEAD stayed where they were.
+# Returns   : (1 or 0, the call's answer).
+sub unchanged
+{
+    my ( $self, $code ) = @_;
+    my ( undef, $head )  = AAPP::Git::Refs::rev('HEAD');
+    my ( undef, $plans ) = AAPP::Git::Refs::rev( 'HEAD', { dir => '.plans' } );
+    my $r = $code->();
+    AAPP::Git::forget();
+    my ( undef, $head2 )  = AAPP::Git::Refs::rev('HEAD');
+    my ( undef, $plans2 ) = AAPP::Git::Refs::rev( 'HEAD', { dir => '.plans' } );
+    return ( $head eq $head2 && $plans eq $plans2 ? 1 : 0, $r );
+}
+
+sub test_commit_message_last
+{
+    my ($self) = @_;
+    my $pf = seed_plan( $self, 'P1-demo.md', 'P-1', commit_mode => 'microcommits' );
+    bind_plan( $self, 'P-1' );
+    stage_code( $self, 'src/a.py', "a=1\n" );
+    my ( $same, $bad ) = unchanged( $self, sub { return $self->verb_call( 'commit', 'feat: late note', 'note', 'n' ) } );
+    $self->true_or_die( $bad->{exit} != 0 && $same, 'a message before an option is refused before any write', $bad->{err} );
+    $self->match_or_die( $bad->{err}, qr/comes after a text/, 'naming the order' );
+    my $r = $self->verb_call( 'commit', 'agent', 'A', 'note', 'first', 'model', 'M', 'vendor', 'V', 'feat: any order' );
+    $self->eq_or_die( $r->{exit}, 0, 'options in any order before the message: ' . $r->{err} );
+    $self->match_or_die( $self->ok_cmd( 'git', 'log', '-1', '--format=%s' )->{out}, qr/^feat: any order$/, 'the last text is the message' );
+    my $help = $self->verb_call('commit');
+    $self->eq_or_die( $help->{exit}, 0, 'a bare commit exits 0' );
+    $self->match_or_die( $help->{out}, qr/commit request <n>/, 'and prints its help' );
+    return 1;
+}
+
+sub test_commit_attribution_keywords_together
+{
+    my ($self) = @_;
+    seed_plan( $self, 'P1-demo.md', 'P-1' );
+    bind_plan( $self, 'P-1' );
+    stage_code( $self, 'src/a.py', "a=1\n" );
+    foreach my $form ( [ 'commit', 'agent', 'A', 'feat: x' ], [ 'commit', 'amend', 'agent', 'A', 'model', 'M' ], [ 'commit', 'request', '1', 'vendor', 'V', 'feat: x' ] ) {
+        my ( $same, $r ) = unchanged( $self, sub { return $self->verb_call( @{$form} ) } );
+        $self->true_or_die( $r->{exit} != 0 && $same, "@{$form}: refused before any write", $r->{err} );
+        $self->match_or_die( $r->{err}, qr/agent, vendor and model come together/, "@{$form}: naming the rule" );
+    }
+    return 1;
+}
+
+sub test_commit_json_document
+{
+    my ($self) = @_;
+    seed_plan( $self, 'P1-demo.md', 'P-1' );
+    bind_plan( $self, 'P-1' );
+    stage_code( $self, 'src/a.py', "a=1\n" );
+    my $r = $self->verb_call( 'commit', 'feat: json', 'json' );
+    $self->eq_or_die( $r->{exit}, 0, 'commit json exits 0: ' . $r->{err} );
+    my ( $ok, $doc ) = AAPP::JSON::decode( $r->{out} );
+    $self->true_or_die( $ok, 'stdout holds one document', $r->{out} );
+    my ( undef, $sha )    = AAPP::Git::Refs::short('HEAD');
+    my ( undef, $branch ) = AAPP::Git::Refs::current_branch();
+    $self->eq_or_die( join( ' ', map { $doc->{$_} // '' } qw(plan_id sha branch) ), "P-1 $sha $branch", 'plan_id, sha and branch' );
+    $self->match_or_die( $r->{err}, qr/feat: json/, "git's own lines on stderr" );
+    return 1;
+}
+
+sub test_request_number_then_message
+{
+    my ($self) = @_;
+    my $pf = seed_plan( $self, 'P1-demo.md', 'P-1', amends => [ [ 1, 'P-1', 'src/extra.py', 'need extra', 'approved (human)' ] ] );
+    bind_plan( $self, 'P-1' );
+    stage_code( $self, 'src/extra.py', "x=1\n" );
+    my %refused = (
+        'a message before the number' => [ 'request', 'feat: R1', '1' ],
+        'the word amendment'          => [ 'feat: R1', 'amendment', '1' ],
+        'changelog'                   => [ 'request', '1', 'changelog', 'c', 'feat: R1' ],
+    );
+    foreach my $name ( sort keys %refused ) {
+        my ( $same, $r ) = unchanged( $self, sub { return $self->verb_call( 'commit', @{ $refused{$name} } ) } );
+        $self->true_or_die( $r->{exit} != 0 && $same, "$name: refused before any write", $r->{err} );
+    }
+    my $r = $self->verb_call( 'commit', 'request', '1', 'feat: R1' );
+    $self->eq_or_die( $r->{exit}, 0, 'request <n> before the message: ' . $r->{err} );
+    $self->match_or_die( req_state( $pf, 1 ), qr/^committed/, 'R1 committed' );
+    return 1;
+}
+
+sub test_amend_keeps_message
+{
+    my ($self) = @_;
+    my $pf = seed_plan( $self, 'P1-demo.md', 'P-1' );
+    bind_plan( $self, 'P-1' );
+    stage_code( $self, 'src/a.py', "a=1\n" );
+    $self->verb_call( 'commit', 'feat: kept' );
+    my $count = $self->ok_cmd( 'git', 'rev-list', '--count', 'HEAD' )->{out};
+    stage_code( $self, 'src/a.py', "a=2\n" );
+    my $r = $self->verb_call( 'commit', 'amend' );
+    $self->eq_or_die( $r->{exit}, 0, 'amend without msg: ' . $r->{err} );
+    $self->match_or_die( $self->ok_cmd( 'git', 'log', '-1', '--format=%s' )->{out}, qr/^feat: kept$/, 'the message is kept' );
+    $self->eq_or_die( $self->ok_cmd( 'git', 'rev-list', '--count', 'HEAD' )->{out}, $count, 'the last commit amended, none added' );
+    return 1;
+}
+
+sub test_amend_msg_keyword
+{
+    my ($self) = @_;
+    seed_plan( $self, 'P1-demo.md', 'P-1' );
+    bind_plan( $self, 'P-1' );
+    stage_code( $self, 'src/a.py', "a=1\n" );
+    $self->verb_call( 'commit', 'feat: first' );
+    stage_code( $self, 'src/a.py', "a=2\n" );
+    my ( $same, $bad ) = unchanged( $self, sub { return $self->verb_call( 'commit', 'amend', 'feat: bare' ) } );
+    $self->true_or_die( $bad->{exit} != 0 && $same, 'a bare text is refused', $bad->{err} );
+    my $r = $self->verb_call( { config => { 'aapp.aiAttribution' => 'lax' } }, 'commit', 'amend', 'msg', 'feat: second', 'note', 'why', 'agent', 'A', 'vendor', 'V', 'model', 'M' );
+    $self->eq_or_die( $r->{exit}, 0, 'msg, note and the attribution: ' . $r->{err} );
+    my $body = $self->ok_cmd( 'git', 'log', '-1', '--format=%B' )->{out};
+    $self->match_or_die( $body, qr/^feat: second$/m,   'msg replaces the message' );
+    $self->match_or_die( $body, qr/^AI-Agent: A$/m,    'the attribution is taken' );
+    $self->match_or_die( $self->ok_cmd( 'git', 'notes', '--ref=refs/notes/ai', 'show', 'HEAD' )->{out}, qr/why/, 'the note is taken' );
+    return 1;
+}
+
+sub test_adopt_one_or_more
+{
+    my ($self) = @_;
+    my $pf = seed_plan( $self, 'P1-demo.md', 'P-1' );
+    bind_plan( $self, 'P-1' );
+    File::Path::make_path('src');
+    my @sha = map { ( AAPP::Git::Refs::short( $self->commit_in( '.', "src/$_.py", "$_=1\n", "raw $_" ) ) )[1] } qw(a b c);
+    my $one = $self->verb_call( 'commit', 'adopt', $sha[0], 'json' );
+    $self->eq_or_die( $one->{exit}, 0, 'one hash: ' . $one->{err} );
+    my ( undef, $doc ) = AAPP::JSON::decode( $one->{out} );
+    $self->eq_or_die( join( ' ', @{ $doc->{commits} // [] } ), $sha[0], 'commits in the document' );
+    my $more = $self->verb_call( 'commit', 'adopt', @sha[ 1, 2 ] );
+    $self->eq_or_die( $more->{exit}, 0, 'several hashes: ' . $more->{err} );
+    $self->eq_or_die( join( ' ', map { $_->{sha} } commits_of($pf) ), "@sha", 'all three recorded in order' );
+    my ( $same, $none ) = unchanged( $self, sub { return $self->verb_call( 'commit', 'adopt' ) } );
+    $self->true_or_die( $none->{exit} != 0 && $same, 'none is refused', $none->{err} );
+    return 1;
+}
+
+sub test_hints_name_message_last
+{
+    my ($self) = @_;
+    seed_plan( $self, 'P10-grp.md', 'P-10', requests => [ [ 1, 'P-2', 'src/x.py', 'need x', 'approved (human)', 1 ] ] );
+    seed_plan( $self, 'amend-P10-R1.md', 'amend-P10-R1' );
+    bind_plan( $self, 'amend-P10-R1' );
+    my $retry = $self->verb_call( 'commit', 'amend' );
+    $self->true_or_die( $retry->{exit} != 0, 'a land retry without a waiting commit is refused', $retry->{err} );
+    $self->match_or_die( $retry->{err}, qr/aapp commit request 1 "<msg>"/, 'naming the request commit' );
+    seed_plan( $self, 'fix-1.md', '#1', issue => '#1', changelog => '' );
+    bind_plan( $self, '#1' );
+    stage_code( $self, 'src/a.py', "a=1\n" );
+    my $fix = $self->verb_call( 'commit', 'fix: empty cl' );
+    $self->match_or_die( $fix->{err}, qr/aapp commit changelog "<what the fix changed>" "fix: empty cl"/, 'the fix names changelog before its message' );
     return 1;
 }
 

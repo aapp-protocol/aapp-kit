@@ -91,7 +91,7 @@ Every command is written in one order, `aapp <noun> <action> <target> [ <keyword
 | **Close & Archive** | `aapp done <id>` | `/aapp-done` | Verification complete |
 | **Plan Group** | `aapp group draft <slug>`, `group add <gid> <pid> <position> "<text>"`, `group landing <gid> ( feature \| parent )`, `group start <gid>`, `group done <gid>`; `aapp group <gid>` shows the member pipeline, `group spec <gid>` the specification a member reads | — | A member added before it starts; the landing set before freeze: `feature` (default) members land on the group's feature branch, `parent` on the group's parent, no feature branch cut; `aapp start` / `aapp done` on a group run `group start` / `group done` |
 | **Fix Queued Bug** | `aapp issue fix <num>` | `/aapp-fix` | Cleared on roadmap |
-| **Correct an Archived Plan** | `aapp amend archived <pid> file <path> "<reason>"`, then `aapp amend approve <pid> <k>` and, in its mini plan, `aapp commit "<msg>" amendment <k>` | — | The plan in `done/` or `release/*/plans/`; a small correction only (no new module, design change or refactor); it lands on the development branch with its own changelog line, recorded as a `C<k>` line in that plan |
+| **Correct an Archived Plan** | `aapp amend archived <pid> file <path> "<reason>"`, then `aapp amend approve <pid> <k>` and, in its mini plan, `aapp commit request <k> "<msg>"` | — | The plan in `done/` or `release/*/plans/`; a small correction only (no new module, design change or refactor); it lands on the development branch with its own changelog line, recorded as a `C<k>` line in that plan |
 | **Emergency Brake** | `aapp pause hold [ reason "<text>" ]` | `/aapp-pause` | Quarantines stashes |
 
 ### Execution Invariants

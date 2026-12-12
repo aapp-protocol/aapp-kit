@@ -136,7 +136,7 @@ sub test_plan_lifecycle_events
     last_has( $self, 'start', '"event": "post-start"', '"command": "plan"', '"event": "start"' );
     AAPP::Tests::write_text( 'main.py', AAPP::Tests::read_text('main.py') . "# app update\n" );
     $self->ok_cmd( 'git', 'add', 'main.py' );
-    posted( $self, 'post-commit', 'commit', 'feat: update main', 'agent', 'Antigravity', 'vendor', 'Google', 'model', 'gemini-3.8-flash' );
+    posted( $self, 'post-commit', 'commit', 'agent', 'Antigravity', 'vendor', 'Google', 'model', 'gemini-3.8-flash', 'feat: update main' );
     last_has( $self, 'commit', '"event": "post-commit"', '"command": "commit"', '"agent": "Antigravity"' );
     posted( $self, 'post-done', 'done', $id );
     last_has( $self, 'done', '"event": "post-done"', '"command": "plan"', '"event": "done"' );
@@ -189,7 +189,7 @@ sub test_issue_lifecycle_events
         sub {
             AAPP::Tests::write_text( 'src/issue1.txt', "# fix 1\n" );
             $self->ok_cmd( 'git', 'add', 'src/issue1.txt' );
-            $self->ok_cmd( 'aapp', 'commit', 'fix: fix issue 1', 'changelog', 'fixed telemetry issue' );
+            $self->ok_cmd( 'aapp', 'commit', 'changelog', 'fixed telemetry issue', 'fix: fix issue 1' );
         }
     );
     posted( $self, 'post-issue', 'issue', 'close', '1' );

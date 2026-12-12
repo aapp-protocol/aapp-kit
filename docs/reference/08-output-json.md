@@ -313,6 +313,8 @@ A command answers through one renderer: with the trailing `json` its result is o
 
 `aapp note … json` ([02. CLI](02-cli-commands-and-verbs.md#aapp-note)) adds: for `status`, `remote`, `guard`, `merge_strategies` (`{commits, ai}`), `rewrite_refs` (a list), `rewrite_mode`, `findings` (a list of texts) and `pending` (a list of `{hash, kind}`, `kind` `General` or `AI Trace`); for `stage`, `msg_sha`, `ref` and `buffer`; for `push` and `pull`, `remote` and `refs` (the refs pushed or merged).
 
+`aapp commit … json` ([02. CLI](02-cli-commands-and-verbs.md#aapp-commit)) prints git's own lines on standard error and adds: for a commit and for `amend`, `plan_id`, `sha` and `branch`; for `request`, also `record` (`R<n>` or `C<n>`) and `landed_on` (the branch it landed on, `""` when it lands with the requester's `done`); for `adopt` and `record`, `plan_id` and `commits` (the plan's `* **Commits:**` afterwards).
+
 `aapp companion … json` ([02. CLI](02-cli-commands-and-verbs.md#aapp-companion)) adds: for `add` and `push`, `name`, `mode` (`checkout`, `worktree` or `clone`) and `path`; for `list`, `companions` (a list of `{name, mode, branch, path}`); for `status`, `companions` (a list of `{name, mode, path, missing, branch, ahead, behind, dirty, fetched}`, `missing` a boolean, `fetched` `""` when it never fetched); for `remove`, `name`, `mode`, `path` and `kept` (a boolean: the folder stays, as for a checkout).
 
 `aapp ai … json` ([02. CLI](02-cli-commands-and-verbs.md#aapp-ai)) adds `mode`, `ai_notes` and `credits` (the settings as they now are); for `status`, also `subject_max_len` (a number) and `pending` (a list of `{hash, age_minutes}`); for `credits`, also `roster` (the contributors, sorted) and `updated` (a boolean: `README.md` changed).

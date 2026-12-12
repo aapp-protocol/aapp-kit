@@ -40,7 +40,7 @@ Multi-valued · default none · read by `aapp commit`, `aapp ai`
 
 ### `aapp.aiAgent`, `aapp.aiVendor`, `aapp.aiModel`
 Text · default none · per worktree (`git config --worktree`) · read by `aapp commit`
-- The agent identity for commits made in this worktree, used when neither `agent`/`vendor`/`model` tokens nor the `AAPP_AGENT_*` variables give it. Plain repository config is never read for these, so one checkout's identity never leaks into another.
+- The agent identity for commits made in this worktree, used when neither the `agent`/`vendor`/`model` keywords nor the `AAPP_AGENT_*` variables give it. Plain repository config is never read for these, so one checkout's identity never leaks into another.
 
 ### `aapp.aiCredits`
 Boolean · default `false` · set by `aapp ai credits`, cleared by `aapp ai none` · shown by `aapp ai`
@@ -435,7 +435,7 @@ Seconds · default `10` · read by `AAPP::Governance`
 
 | Variable | Read by | Effect |
 | :--- | :--- | :--- |
-| `AAPP_AGENT_NAME`, `AAPP_AGENT_VENDOR`, `AAPP_AGENT_MODEL` | `aapp commit` | The agent identity, when the `agent`/`vendor`/`model` tokens are not given; before `aapp.aiAgent`/`aiVendor`/`aiModel`. |
+| `AAPP_AGENT_NAME`, `AAPP_AGENT_VENDOR`, `AAPP_AGENT_MODEL` | `aapp commit` | The agent identity, when the `agent`/`vendor`/`model` keywords are not given; before `aapp.aiAgent`/`aiVendor`/`aiModel`. |
 | `SKIP_BLAST_RADIUS=1` | write guard, `pre-commit` hook | Emergency escape: skips the write guard and the commit-time Blast Radius and changelog checks. |
 | `ALLOW_MAIN_COMMIT=1` | `pre-commit` hook | Lets one commit through on a protected branch. |
 | `AAPP_STATE_DIR` | issue lane, `aapp status` | Where the kit keeps per-repository state outside Git (issue descriptions and notes, caches). Default `$XDG_STATE_HOME`, else `~/.local/state`, then `aapp/<key>/`. |

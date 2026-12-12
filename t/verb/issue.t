@@ -474,7 +474,7 @@ sub test_close_relocates_prunes_and_commits
     my $wt = '.workspace/fix-13';
     AAPP::Tests::write_text( "$wt/a.sh", "a=fixed\n" );
     $self->git_or_die( 'stage fix', AAPP::Git::Index::stage( ['a.sh'], { dir => $wt } ) );
-    my $c = $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'fix: resolve e2e (#13)', 'changelog', 'E2E fixed.' ); } );
+    my $c = $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'changelog', 'E2E fixed.', 'fix: resolve e2e (#13)' ); } );
     $self->eq_or_die( $c->{exit}, 0, 'wired fix commit succeeds: ' . $c->{err} );
     my $cl = $self->verb_call( 'issue', 'close', '13' );
     $self->eq_or_die( $cl->{exit}, 0, 'close succeeds: ' . $cl->{err} );
@@ -833,7 +833,7 @@ sub test_close_archives_and_unblocks
     my $wt = '.workspace/fix-13';
     AAPP::Tests::write_text( "$wt/b.sh", "b=2\n" );
     $self->git_or_die( 'st', AAPP::Git::Index::stage( ['b.sh'], { dir => $wt } ) );
-    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'fix: unblock (#13)', 'changelog', 'Fixed blocker.' ); } );
+    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'changelog', 'Fixed blocker.', 'fix: unblock (#13)' ); } );
     my $cl = $self->verb_call( 'issue', 'close', '13', 'summary', 'Blocker resolved.' );
     $self->eq_or_die( $cl->{exit}, 0, 'close succeeds: ' . $cl->{err} );
     $self->true_or_die( !-f '.plans/current/fix-13.md', 'mini plan deleted' );
@@ -1020,7 +1020,7 @@ sub test_close_reapplies_stash_on_top_of_fix
     my $wt = '.workspace/fix-13';
     AAPP::Tests::write_text( "$wt/a.sh", "line1-fixed\nline2\nline3\nline4\nline5\n" );
     $self->git_or_die( 'st', AAPP::Git::Index::stage( ['a.sh'], { dir => $wt } ) );
-    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'fix: top (#13)', 'changelog', 'Fixed top.' ); } );
+    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'changelog', 'Fixed top.', 'fix: top (#13)' ); } );
     my $cl = $self->verb_call( 'issue', 'close', '13' );
     $self->eq_or_die( $cl->{exit}, 0, 'close reapplies stash: ' . $cl->{err} );
     my ( undef, $exists ) = AAPP::Git::Refs::ref_exists('refs/aapp/stash/hotfix-13');
@@ -1041,7 +1041,7 @@ sub test_fix_takes_location_paths_and_close_names_listing_plan
     my $wt = '.workspace/fix-10';
     AAPP::Tests::write_text( "$wt/a.sh", "a=2\n" );
     $self->git_or_die( 'st', AAPP::Git::Index::stage( ['a.sh'], { dir => $wt } ) );
-    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'fix: a (#10)', 'changelog', 'Fixed a.' ); } );
+    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'changelog', 'Fixed a.', 'fix: a (#10)' ); } );
     my $cl = $self->verb_call( 'issue', 'close', '10' );
     $self->eq_or_die( $cl->{exit}, 0, 'close succeeds' );
     $self->match_or_die( $cl->{out} . $cl->{err}, qr/P-1/, 'names active plan listing a.sh' );
@@ -1057,7 +1057,7 @@ sub test_fix_strips_line_suffix_and_close_stays_quiet
     my $wt = '.workspace/fix-10';
     AAPP::Tests::write_text( "$wt/b.sh", "b=2\n" );
     $self->git_or_die( 'st', AAPP::Git::Index::stage( ['b.sh'], { dir => $wt } ) );
-    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'fix: b (#10)', 'changelog', 'Fixed b.' ); } );
+    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'changelog', 'Fixed b.', 'fix: b (#10)' ); } );
     my $cl = $self->verb_call( 'issue', 'close', '10' );
     $self->eq_or_die( $cl->{exit}, 0, 'close quiet succeeds' );
     $self->true_or_die( $cl->{out} !~ /P-\d+/, 'no plan notice when none lists file' );
@@ -1084,7 +1084,7 @@ sub test_main_checkout_left_alone
     my $wt = '.workspace/fix-10';
     AAPP::Tests::write_text( "$wt/a.sh", "a=2\n" );
     $self->git_or_die( 'st', AAPP::Git::Index::stage( ['a.sh'], { dir => $wt } ) );
-    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'fix: wt (#10)', 'changelog', 'Fixed wt.' ); } );
+    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'changelog', 'Fixed wt.', 'fix: wt (#10)' ); } );
     $self->eq_or_die( AAPP::Tests::read_text('a.sh'), "a.sh=1\n", 'main checkout a.sh untouched' );
     my ( undef, $gd ) = AAPP::Git::git_dir();
     $self->match_or_die( AAPP::Tests::read_text("$gd/aapp_active_plan"), qr/P-1/, 'main checkout active plan untouched' );
@@ -1100,7 +1100,7 @@ sub test_close_squashes_to_one_commit
     AAPP::Tests::write_text( "$wt/a.sh", "a=2\n" );
     $self->git_or_die( 'st1', AAPP::Git::Index::stage( ['a.sh'], { dir => $wt } ) );
     $self->in_dir( $wt,
-        sub { return $self->verb_call( { config => { 'aapp.commitMode' => 'microcommits' } }, 'commit', 'fix: part 1 (#10)', 'changelog', 'Full entry.' ); } );
+        sub { return $self->verb_call( { config => { 'aapp.commitMode' => 'microcommits' } }, 'commit', 'changelog', 'Full entry.', 'fix: part 1 (#10)' ); } );
     AAPP::Tests::write_text( "$wt/a.sh", "a=3\n" );
     $self->git_or_die( 'st2', AAPP::Git::Index::stage( ['a.sh'], { dir => $wt } ) );
     $self->in_dir( $wt, sub { return $self->verb_call( { config => { 'aapp.commitMode' => 'microcommits' } }, 'commit', 'fix: part 2 (#10)' ); } );
@@ -1124,7 +1124,7 @@ sub test_single_commit_fix_keeps_its_sha
     my $wt = '.workspace/fix-10';
     AAPP::Tests::write_text( "$wt/a.sh", "a=2\n" );
     $self->git_or_die( 'st', AAPP::Git::Index::stage( ['a.sh'], { dir => $wt } ) );
-    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'fix: one (#10)', 'changelog', 'One.' ); } );
+    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'changelog', 'One.', 'fix: one (#10)' ); } );
     my ( undef, $fix_sha ) = AAPP::Git::Refs::rev( 'HEAD', { dir => $wt } );
     $self->verb_call( 'issue', 'close', '10' );
     my ( undef, $head_sha ) = AAPP::Git::Refs::rev('HEAD');
@@ -1142,7 +1142,7 @@ sub test_row_and_provider_name_the_commit
     my $wt = '.workspace/fix-10';
     AAPP::Tests::write_text( "$wt/a.sh", "a=2\n" );
     $self->git_or_die( 'st', AAPP::Git::Index::stage( ['a.sh'], { dir => $wt } ) );
-    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'fix: named (#10)', 'changelog', 'Named.' ); } );
+    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'changelog', 'Named.', 'fix: named (#10)' ); } );
     $self->verb_call( 'issue', 'close', '10' );
     my ( undef, $short ) = AAPP::Git::Refs::short('HEAD');
     $self->match_or_die( AAPP::Tests::read_text('.plans/done/000-issues-archive.md'), qr/\Q$short\E/, 'archive row names commit' );
@@ -1165,8 +1165,7 @@ sub test_attribution_is_the_last_commit
         {
             return $self->verb_call(
                 { config => { 'aapp.commitMode' => 'microcommits' } },
-                'commit',    'fix: p1 (#10)',
-                'changelog', 'Entry.', 'agent', 'FirstBot', 'vendor', 'FirstVendor', 'model', 'm1'
+                'commit', 'changelog', 'Entry.', 'agent', 'FirstBot', 'vendor', 'FirstVendor', 'model', 'm1', 'fix: p1 (#10)'
             );
         }
     );
@@ -1179,8 +1178,7 @@ sub test_attribution_is_the_last_commit
         {
             return $self->verb_call(
                 { config => { 'aapp.commitMode' => 'microcommits' } },
-                'commit', 'fix: p2 (#10)',
-                'agent',  'Antigravity', 'vendor', 'Google', 'model', 'test-model'
+                'commit', 'agent', 'Antigravity', 'vendor', 'Google', 'model', 'test-model', 'fix: p2 (#10)'
             );
         }
     );
@@ -1211,7 +1209,7 @@ sub test_close_refuses_over_uncommitted_work
     my $wt = '.workspace/fix-10';
     AAPP::Tests::write_text( "$wt/a.sh", "a=2\n" );
     $self->git_or_die( 'st', AAPP::Git::Index::stage( ['a.sh'], { dir => $wt } ) );
-    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'fix: c (#10)', 'changelog', 'Entry.' ); } );
+    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'changelog', 'Entry.', 'fix: c (#10)' ); } );
     AAPP::Tests::write_text( 'a.sh', "a=dirty\n" );
     my $cl = $self->verb_call( 'issue', 'close', '10' );
     $self->true_or_die( $cl->{exit} != 0, 'close refuses over dirty files in main checkout' );
@@ -1259,7 +1257,7 @@ sub test_fix_group_opens_worktree_and_close_integrates
     my $wt = '.workspace/fix-10';
     AAPP::Tests::write_text( "$wt/a.sh", "a=grp\n" );
     $self->git_or_die( 'st', AAPP::Git::Index::stage( ['a.sh'], { dir => $wt } ) );
-    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'fix: grp (#10)', 'changelog', 'Grp.' ); } );
+    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'changelog', 'Grp.', 'fix: grp (#10)' ); } );
     my $cl = $self->verb_call( 'issue', 'close', '10' );
     $self->eq_or_die( $cl->{exit}, 0, 'group close succeeds: ' . $cl->{err} );
     my ( undef, $g1 ) = AAPP::Git::Refs::rev('feature/g1');
@@ -1294,7 +1292,7 @@ sub fix_commit
     my $wt = ".workspace/fix-$n";
     AAPP::Tests::write_text( "$wt/a.sh", "a=$text\n" );
     $self->git_or_die( 'st', AAPP::Git::Index::stage( ['a.sh'], { dir => $wt } ) );
-    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', "fix: $text (#$n)", 'changelog', 'Fix.' ); } );
+    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'changelog', 'Fix.', "fix: $text (#$n)" ); } );
     return 1;
 }
 
@@ -1454,7 +1452,7 @@ sub test_close_resolution_is_changelog_entry
     my $wt = '.workspace/fix-10';
     AAPP::Tests::write_text( "$wt/a.sh", "a=2\n" );
     $self->git_or_die( 'st', AAPP::Git::Index::stage( ['a.sh'], { dir => $wt } ) );
-    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'fix: res (#10)', 'changelog', 'Pipe fixed cleanly.' ); } );
+    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'changelog', 'Pipe fixed cleanly.', 'fix: res (#10)' ); } );
     $self->verb_call( 'issue', 'close', '10' );
     $self->match_or_die( AAPP::Tests::read_text('.plans/done/000-issues-archive.md'), qr/Pipe fixed cleanly\./, 'resolution uses changelog entry' );
     return 1;
@@ -1560,7 +1558,7 @@ sub test_abort_open_fix_takes_force_only
     my $wt = '.workspace/fix-10';
     AAPP::Tests::write_text( "$wt/a.sh", "a=fixed\n" );
     $self->git_or_die( 'st', AAPP::Git::Index::stage( ['a.sh'], { dir => $wt } ) );
-    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'fix: a (#10)', 'changelog', 'A.' ); } );
+    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'changelog', 'A.', 'fix: a (#10)' ); } );
     foreach my $words ( [ 'reason', 'Drop it' ], ['keep-branch'], ['force-cleanup'], ['confirm'] ) {
         my $r = $self->verb_call( 'issue', 'abort', '10', @{$words} );
         $self->true_or_die( $r->{exit} != 0, "'$words->[0]' is refused while a fix is open" );
@@ -1583,7 +1581,7 @@ sub test_abort_refuses_mini_plan_with_commits
     my $wt = '.workspace/fix-10';
     AAPP::Tests::write_text( "$wt/a.sh", "a=2\n" );
     $self->git_or_die( 'st', AAPP::Git::Index::stage( ['a.sh'], { dir => $wt } ) );
-    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'fix: c (#10)', 'changelog', 'C.' ); } );
+    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'changelog', 'C.', 'fix: c (#10)' ); } );
     my $r = $self->verb_call( 'issue', 'abort', '10', 'reason', 'Try abort.' );
     $self->true_or_die( $r->{exit} != 0, 'refused with commits' );
     $self->match_or_die( $r->{out} . $r->{err}, qr/issue close/, 'points to issue close' );
@@ -1682,7 +1680,7 @@ sub test_fix_and_close_with_key_id
     my $wt = '.workspace/fix-PROJ-101';
     AAPP::Tests::write_text( "$wt/a.sh", "a=key\n" );
     $self->git_or_die( 'st', AAPP::Git::Index::stage( ['a.sh'], { dir => $wt } ) );
-    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'fix: key (#PROJ-101)', 'changelog', 'Fixed key.' ); } );
+    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'changelog', 'Fixed key.', 'fix: key (#PROJ-101)' ); } );
     my $cl = $self->verb_call( 'issue', 'close', 'PROJ-101' );
     $self->eq_or_die( $cl->{exit}, 0, 'close PROJ-101 succeeds: ' . $cl->{err} );
     $self->true_or_die( has_archived('PROJ-101'), 'archived #PROJ-101' );
@@ -1814,7 +1812,7 @@ sub test_fix_opens_on_issue_branch
     my $wt = '.workspace/fix-10';
     AAPP::Tests::write_text( "$wt/a.sh", "a=z\n" );
     $self->git_or_die( 'st', AAPP::Git::Index::stage( ['a.sh'], { dir => $wt } ) );
-    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'fix: z (#10)', 'changelog', 'Z.' ); } );
+    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'changelog', 'Z.', 'fix: z (#10)' ); } );
     my $cl = $self->verb_call( 'issue', 'close', '10' );
     $self->eq_or_die( $cl->{exit}, 0, 'close on branch succeeds: ' . $cl->{err} );
     $self->match_or_die( AAPP::Tests::read_text('.plans/done/000-issues-archive.md'), qr/feat-z/, 'archive keeps branch' );
@@ -2061,7 +2059,7 @@ sub test_close_merges_group_parent_into_feature
     my $wt = '.workspace/fix-10';
     AAPP::Tests::write_text( "$wt/a.sh", "a=merged\n" );
     $self->git_or_die( 'st', AAPP::Git::Index::stage( ['a.sh'], { dir => $wt } ) );
-    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'fix: merge (#10)', 'changelog', 'Merge.' ); } );
+    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'changelog', 'Merge.', 'fix: merge (#10)' ); } );
     my ( undef, $fix_sha ) = AAPP::Git::Refs::rev( 'HEAD', { dir => $wt } );
     my $cl = $self->verb_call( 'issue', 'close', '10' );
     $self->eq_or_die( $cl->{exit}, 0, 'close merges group parent into feature: ' . $cl->{err} );
@@ -2444,7 +2442,7 @@ sub test_text_in_no_tracked_file
     my $wt = '.workspace/fix-13';
     AAPP::Tests::write_text( "$wt/a.sh", "a=2\n" );
     $self->git_or_die( 'st', AAPP::Git::Index::stage( ['a.sh'], { dir => $wt } ) );
-    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'fix: no leak (#13)', 'changelog', 'No leak.' ); } );
+    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'changelog', 'No leak.', 'fix: no leak (#13)' ); } );
     $self->file_exists_or_die( '.plans/current/fix-13.md', 'mini plan exists' );
     my $leaks = '';
     File::Find::find(
@@ -3107,7 +3105,7 @@ sub test_close_refuses_over_file_limit
     my $wt = '.workspace/fix-10';
     for my $f (qw(a.sh b.sh c.sh d.sh)) { AAPP::Tests::write_text( "$wt/$f", "$f=2\n" ); }
     $self->git_or_die( 'st', AAPP::Git::Index::stage( [qw(a.sh b.sh c.sh d.sh)], { dir => $wt } ) );
-    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'fix: 4 files (#10)', 'changelog', 'Big.' ); } );
+    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'changelog', 'Big.', 'fix: 4 files (#10)' ); } );
     my $cl = $self->verb_call( 'issue', 'close', '10' );
     $self->true_or_die( $cl->{exit} != 0 && has_row(10), 'refused over 4 files' );
     return 1;
@@ -3121,7 +3119,7 @@ sub test_close_refuses_over_line_limit
     my $wt = '.workspace/fix-10';
     AAPP::Tests::write_text( "$wt/a.sh", join( '', map { "line $_\n" } 1 .. 35 ) );
     $self->git_or_die( 'st', AAPP::Git::Index::stage( ['a.sh'], { dir => $wt } ) );
-    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'fix: 35 lines (#10)', 'changelog', 'Big lines.' ); } );
+    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'changelog', 'Big lines.', 'fix: 35 lines (#10)' ); } );
     my $cl = $self->verb_call( 'issue', 'close', '10' );
     $self->true_or_die( $cl->{exit} != 0 && has_row(10), 'refused over line limit' );
     return 1;
@@ -3136,7 +3134,7 @@ sub test_limits_are_configurable
     my $wt = '.workspace/fix-10';
     AAPP::Tests::write_text( "$wt/a.sh", join( '', map { "line $_\n" } 1 .. 35 ) );
     $self->git_or_die( 'st', AAPP::Git::Index::stage( ['a.sh'], { dir => $wt } ) );
-    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'fix: 35 lines (#10)', 'changelog', 'Unlimited.' ); } );
+    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'changelog', 'Unlimited.', 'fix: 35 lines (#10)' ); } );
     my $cl = $self->verb_call( 'issue', 'close', '10' );
     $self->eq_or_die( $cl->{exit}, 0, '0 disables line limit: ' . $cl->{err} );
     return 1;
@@ -3257,7 +3255,7 @@ sub test_close_runs_pre_done_after_rebase
     my $wt = '.workspace/fix-10';
     AAPP::Tests::write_text( "$wt/a.sh", "a=fixed\n" );
     $self->ok_cmd( 'git', '-C', $wt, 'add', 'a.sh' );
-    my $c = $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'fix: a (#10)', 'changelog', 'fix a.sh' ); } );
+    my $c = $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'changelog', 'fix a.sh', 'fix: a (#10)' ); } );
     $self->eq_or_die( $c->{exit}, 0, 'commit fix: ' . $c->{err} );
 
     my $cap  = Cwd::getcwd() . '/.git/predone-fix.json';

@@ -20,3 +20,4 @@ Run: `aapp test ai_attribution`
 - `t/core/ai_attribution.t::test_strict_decorate_without_identity_refused` -> `attribution_decorate` in `strict` without an identity fails
 - `t/core/ai_attribution.t::test_note_text_without_identity_refused` -> `attribution_note` with text but no identity fails and says why
 - `t/core/ai_attribution.t::test_note_identity_only_passes` -> `attribution_note` with an identity and no text writes the note
+- `t/core/ai_attribution.t::test_identity_keywords_together` -> `identity_keywords` takes none or all three of `agent`, `vendor` and `model` (and says whether they were given), and refuses one or two with `agent, vendor and model come together`; the one check `note stage` and every `commit` form call; a direct call, no repository

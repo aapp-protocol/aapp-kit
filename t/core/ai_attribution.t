@@ -464,6 +464,31 @@ sub test_note_identity_only_passes
     return 1;
 }
 
+sub test_identity_keywords_together
+{
+    my ($self) = @_;
+    my %sets = (
+        'none'            => [ {},                                               0, 0 ],
+        'all three'       => [ { agent => 'A', vendor => 'V', model => 'M' },    0, 1 ],
+        'agent alone'     => [ { agent => 'A' },                                 1, '' ],
+        'vendor alone'    => [ { vendor => 'V' },                                1, '' ],
+        'agent and model' => [ { agent => 'A', model => 'M' },                   1, '' ],
+        'other keywords'  => [ { note => 'n', changelog => 'c', msg => 'm' },    0, 0 ],
+    );
+    foreach my $name ( sort keys %sets ) {
+        my ( $kw, $fails, $given ) = @{ $sets{$name} };
+        my ( $rc, $value ) = AAPP::Attribution::identity_keywords($kw);
+        if ($fails) {
+            $self->eq_or_die( $rc, AAPP::Constants::RETURN_FAIL, "$name: refused" );
+            $self->eq_or_die( $value, 'agent, vendor and model come together', "$name: names the rule" );
+        } else {
+            $self->eq_or_die( $rc, AAPP::Constants::RETURN_OK, "$name: taken" );
+            $self->eq_or_die( $value, $given, "$name: given is $given" );
+        }
+    }
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

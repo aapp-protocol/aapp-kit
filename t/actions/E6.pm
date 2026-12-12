@@ -530,7 +530,7 @@ sub work
             File::Path::make_path('src');
             AAPP::Tests::write_text( "src/$name.sh", "v=$v\n" );
             $self->ok_cmd( 'git', 'add', "src/$name.sh" );
-            AAPP::T::Actions::E0::verb_ok( $self, 'commit', "feat: $name $v", @tokens );
+            AAPP::T::Actions::E0::verb_ok( $self, 'commit', @tokens, "feat: $name $v" );
         }
     );
     return 1;
@@ -1216,7 +1216,7 @@ AAPP::Tests::register_action(
                         sub {
                             AAPP::Tests::write_text( $path, "a=$n\n" );
                             $self->ok_cmd( 'git', 'add', $path );
-                            AAPP::T::Actions::E0::verb_ok( $self, 'commit', "feat: $summary", 'amendment', $n );
+                            AAPP::T::Actions::E0::verb_ok( $self, 'commit', 'request', $n, "feat: $summary" );
                         }
                     );
                     return 1;

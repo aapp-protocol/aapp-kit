@@ -397,7 +397,7 @@ sub request
     my ( $sha, $why ) = _commit( $c, "amend(request): $c->{ledger} R$n from $requester", { record => 'request', record_id => "R$n", reason => $reason, file => $file // '' } );
     return _fail($why) if !defined $sha;
     if ($auto) {
-        return _done("📝 [Amend] R$n recorded in $c->{ledger} and approved ($sha): make it from your worktree in one commit, 'aapp commit \"<msg>\" amendment $n'.");
+        return _done("📝 [Amend] R$n recorded in $c->{ledger} and approved ($sha): make it from your worktree in one commit, 'aapp commit request $n \"<msg>\"'.");
     }
     return _done( "📝 [Amend] R$n recorded in $c->{ledger} ($sha), waiting for approval" . ( @held ? '; it waits for ' . join( ', ', @held ) . ', which holds the file' : '' ) . '.',
         {}, 'Do not implement ' . ( $file // $heading ) . " yet; continue with your own Target Files, or stop. Check: aapp amend status $requester" );
@@ -510,10 +510,10 @@ sub approve
             push @lines, "📝 [Amend] R$r->{n} approved; write the section into $c->{ledger}, then apply it: aapp amend decision $c->{ledger} $r->{n} \"<reason>\"";
         } elsif ( defined $wt_of{ $r->{n} } ) {
             my $m = AAPP::MiniPlan::amendment( $c->{ledger}, $r->{n} );
-            push @lines, "📝 [Amend] R$r->{n} approved to land now: $r->{requester} makes it in $m->{wt_rel} ($m->{branch} from $parent), in one commit: aapp commit \"<msg>\" amendment $r->{n}";
+            push @lines, "📝 [Amend] R$r->{n} approved to land now: $r->{requester} makes it in $m->{wt_rel} ($m->{branch} from $parent), in one commit: aapp commit request $r->{n} \"<msg>\"";
         } else {
             my ( undef, undef, $rel ) = AAPP::Plan::worktree_abs( AAPP::Plan::member_file( $r->{requester} ) // '' );
-            push @lines, "📝 [Amend] R$r->{n} approved: $r->{requester} makes it" . ( defined $rel ? " in $rel" : '' ) . ", in one commit: aapp commit \"<msg>\" amendment $r->{n}";
+            push @lines, "📝 [Amend] R$r->{n} approved: $r->{requester} makes it" . ( defined $rel ? " in $rel" : '' ) . ", in one commit: aapp commit request $r->{n} \"<msg>\"";
         }
     }
     return _done( join( "\n", @lines ), {}, @told );
@@ -843,7 +843,7 @@ sub correction_approve
         _rollback( $c, $m->{file_rel} );
         return _fail($why);
     }
-    return _done("📝 [Amend] C$k approved ($sha): make it in $m->{wt_rel} ($m->{branch} from $dev), in one commit: aapp commit \"<msg>\" amendment $k");
+    return _done("📝 [Amend] C$k approved ($sha): make it in $m->{wt_rel} ($m->{branch} from $dev), in one commit: aapp commit request $k \"<msg>\"");
 }
 
 # Usage     : my ($sha, $message) = _correction_close($c, $correction, 'refuse' | 'withdraw', $state, $by, $reason)

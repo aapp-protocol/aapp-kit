@@ -216,18 +216,21 @@ Settings: [Integration](03-configuration-matrix.md#integration). Background: [10
 
 ### `aapp commit`
 ```text
-aapp commit "<msg>" [agent <A> vendor <V> model <M>] [note "<text>"] [changelog "<text>"]
-aapp commit amend ["<msg>"]
-aapp commit adopt <sha>…
-aapp commit "<msg>" amendment <n>
+aapp commit [ changelog "<text>" ] [ note "<text>" ] [ agent <A> vendor <V> model <M> ] "<msg>"
+aapp commit request <n> [ note "<text>" ] [ agent <A> vendor <V> model <M> ] "<msg>"
+aapp commit amend [ msg "<msg>" ] [ changelog "<text>" ] [ note "<text>" ] [ agent <A> vendor <V> model <M> ]
+aapp commit adopt <sha> [ <sha> ]...
+aapp commit record ( <sha> [ <sha> ]... | none )
 ```
+- The message is the one text, last; the keywords come before it, in any order. A bare `aapp commit` prints its help.
 - `"<msg>"`: commits the staged code for the active plan in the code worktree with the attribution the repository asks for, records its hash in the plan's `Commits:`, and on the plan's first commit writes its changelog entry. **Not to be confused with `aapp plan commit`, which commits hand/agent edits to a blueprint in `.plans/`.**
-- `agent`/`vendor`/`model`: the AI identity for the trailers (or `AAPP_AGENT_*`, or `aapp.aiAgent`/`aiVendor`/`aiModel`).
+- `agent`/`vendor`/`model`: the AI identity for the trailers, all three or none (or `AAPP_AGENT_*`, or `aapp.aiAgent`/`aiVendor`/`aiModel`).
 - `note "<text>"`: attaches a Git note to the commit.
 - `changelog "<text>"`: the entry for a fix's mini plan.
-- `amend`: folds staged changes into the plan's last commit and replaces the recorded hash (the way to change an `atomic` plan after its first commit).
+- `amend`: folds staged changes into the plan's last commit and replaces the recorded hash (the way to change an `atomic` plan after its first commit); its message is kept unless `msg` gives one.
 - `adopt <sha>…`: records commits made with raw `git commit`.
-- `amendment <n>`: the one commit of an approved group amendment request, or, in its mini plan, of an approved correction to an archived plan ([16](16-group-amendments.md)).
+- `record`: replaces the plan's `Commits:` with the given hashes, or `none` (after a history rewrite).
+- `request <n>`: the one commit of an approved group amendment request, or, in its mini plan, of an approved correction to an archived plan ([16](16-group-amendments.md)).
 - `amend` in an amendment's mini plan (a correction, or a `land-now` request) whose commit did not land (a `pre-done` veto): folds the staged fix into that one commit and lands it again.
 
 Settings: [Commits & Changelog](03-configuration-matrix.md#commits--changelog), [Attribution & Notes](03-configuration-matrix.md#attribution--notes).
