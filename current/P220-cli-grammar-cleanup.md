@@ -265,6 +265,22 @@ Task 4.6, the bare noun:
 - `t/core/output_json.t`
 - `t/verb/offline.t`
 - `t/verb/pickup.t`
+- `t/core/group_docs.t`
+- `t/core/template_sync.t`
+- `t/verb/ai.t`
+- `t/verb/amend.t`
+- `t/verb/commit.t`
+- `t/verb/companion.t`
+- `t/verb/group.t`
+- `t/verb/help.t`
+- `t/verb/hooks.t`
+- `t/verb/note.t`
+- `t/verb/pause.t`
+- `t/verb/plan.t`
+- `t/verb/plugins.t`
+- `t/verb/review.t`
+- `t/verb/status.t`
+- `t/verb/test.t`
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `.agents/` -> The installed copies follow the templates through `aapp init`.
