@@ -5,15 +5,19 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Hook ();
+use AAPP::Runner ();
 
-# Usage     : AAPP::Runner::Plugins->run()
-# Purpose   : 'aapp plugins': AAPP::Hook::plugins.
-# Returns   : RETURN_OK; RETURN_FAIL when the kit's plugin registry is missing.
+# The words of 'aapp plugins'.
+our @WORDS = qw(list);
+
+# Usage     : AAPP::Runner::Plugins->run( list )
+# Purpose   : The plugins noun: reads its first parameter and runs AAPP::Runner::Plugins::<Word>; a bare
+#             noun prints its help.
+# Returns   : The word's result; a refusal for an unknown word.
 sub run
 {
-    my ($class) = @_;
-    return AAPP::Hook::plugins();
+    my ( $class, @args ) = @_;
+    return AAPP::Runner::delegate( 'AAPP::Runner::Plugins', 'plugins word', \@WORDS, @args );
 }
 
 1;

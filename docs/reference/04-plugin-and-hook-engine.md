@@ -91,7 +91,7 @@ Handlers receive a structured JSON payload on standard input containing metadata
 
 ### 2. Exported POSIX Environment Variables
 For shell scripts that avoid parsing JSON, standard variables are exported into the handler's execution environment:
-* `AAPP_EVENT`: Name of the triggering lifecycle event (e.g. `on-done`).
+* `AAPP_EVENT`: Name of the triggering lifecycle event (e.g. `post-done`).
 * `AAPP_PLAN_ID`: Identifier of the associated plan (e.g. `P-12`).
 * `AAPP_PLAN_FILE`: Path to the plan blueprint.
 * `AAPP_ACTION`: Specific sub-action for composite events (e.g. `push`, `pull`, `sync`).
@@ -153,6 +153,14 @@ AAPP wires symmetric pre-mutation quality gates, in-transaction action delegates
 | `pre-sync` | Gate | Pre-network | `gate` | **YES** | Action (`push`/`pull`/`sync`), remote, worktrees. |
 | `on-sync` | Action Delegate | In-transport | `gate` | **YES** | Action, remote, worktrees (transports remote state). |
 | `post-sync` | Observer | Post-transport | `notify` | No | Action, remote, worktrees, transport result. |
+| `pre-pickup`, `post-pickup` | Gate, Observer | Around a pickup command | `gate`, `notify` | `pre-pickup` only | The pickup command and its arguments ([09](09-event-telemetry.md)). |
+| `pre-release`, `on-release`, `post-release` | Gate, Action Delegate, Observer | Around `aapp release` | `gate`, `gate`, `notify` | `pre-release`, `on-release` | Tag, version, previous version, bump; `on-release` changes the version files and rolls back on failure. |
+| `post-restore` | Observer | Post-commit | `notify` | No | The restored plan ([09](09-event-telemetry.md)). |
+| `post-ai-mode` | Observer | Post-config | `notify` | No | The AI attribution settings as they now are. |
+| `post-note-<status\|stage\|push\|pull>` | Observer | After the note command | `notify` | No | Message hash, buffer path, ref, remote. |
+| `post-companion-<add\|remove\|status\|push>` | Observer | After the companion command | `notify` | No | Companion name, mode, path. |
+
+`aapp hooks events` prints the whole catalog; `hooks hash` and `hooks test` accept only its events.
 
 ### Shaping New Plans
 The plan template is the kit's own (`templates/documents/plan-template.md`, read in place and replaced by every `aapp install`); a project never edits it. To give every new plan a project's own shape, such as an extra section, register an `on-refine` handler and act when `kind` is `draft`: `files[0]` is the new plan, and the handler edits it through `aapp` with the leases the draft lends it. The edit lands in the draft's commit. A project's own rules for agents belong in `.agents/PROJECT.MD`.
@@ -166,15 +174,15 @@ AAPP ships browsable, production-grade reference examples for action plugins and
 ### 1. The `.sample` Invariant
 Mirroring Git's canonical `.git/hooks/*.sample` pattern, all reference scripts and provider mocks strictly carry the `.sample` extension (e.g. `run.sample`, `on-done-sync.sh.sample`).
 - **Resolver Filtering**: `resolve_plugin_entrypoint` explicitly ignores `*.sample` files, ensuring that reference samples cannot be executed by accident even if marked executable.
-- **Hook Registry Audit**: If a `.sample` script is registered in `registry.tsv`, `aapp hooks` audits it with an advisory `⚠️  INERT SAMPLE` badge.
+- **Hook Registry Audit**: If a `.sample` script is registered in `registry.tsv`, `aapp hooks list` audits it with an advisory `⚠️  INERT SAMPLE` badge.
 
 ### 2. Centralized Storage & Project Isolation
 Samples are preserved centrally in `~/.local/share/aapp-kit/examples/` (`$SHARE_DIR/examples/`) and refreshed on each upgrade via `aapp upgrade`. Samples are never extracted into adopter projects by default during `aapp init`, protecting AI agent context windows from token bloat.
 
 ### 3. Dynamic CLI Discovery
-Run `aapp plugins` and `aapp hooks` to discover available samples:
-- `aapp plugins`: Lists kit plugins and local plugins in `.agents/skills/`.
-- `aapp hooks`: Displays registered lifecycle hooks, timing taxonomy, and available reference hook samples.
+Run `aapp plugins list` and `aapp hooks list` to discover available samples:
+- `aapp plugins list`: Lists kit plugins and local plugins in `.agents/skills/`.
+- `aapp hooks list`: Displays registered lifecycle hooks (the timing taxonomy when none is registered) and available reference hook samples.
 
 ### The Shipped Samples
 
@@ -203,7 +211,7 @@ chmod +x .agents/skills/hello-tool/run
 # Adopt lifecycle hook:
 cp ~/.local/share/aapp-kit/examples/hooks/on-done-sync.sh.sample .githooks/on-done-sync.sh
 chmod +x .githooks/on-done-sync.sh
-aapp hook-hash .githooks/on-done-sync.sh on-done 10 notify >> .agents/skills/aapp-hooks/registry.tsv
+aapp hooks hash .githooks/on-done-sync.sh event post-done timeout 10 mode notify >> .agents/skills/aapp-hooks/registry.tsv
 ```
 
 ---
@@ -215,7 +223,7 @@ aapp hook-hash .githooks/on-done-sync.sh on-done 10 notify >> .agents/skills/aap
 cp ~/.local/share/aapp-kit/examples/hooks/test-gate.sh.sample .agents/hooks/test-gate.sh
 chmod +x .agents/hooks/test-gate.sh
 # Set TEST_CMD in the script (npm test, pytest -q, cargo test, …), then:
-aapp hook-hash .agents/hooks/test-gate.sh pre-done 900 gate >> .agents/skills/aapp-hooks/registry.tsv
+aapp hooks hash .agents/hooks/test-gate.sh event pre-done timeout 900 mode gate >> .agents/skills/aapp-hooks/registry.tsv
 ```
 - **Where it runs:** a handler starts in the folder of the command that triggered it. The sample `cd`s to the plan's worktree when it has one (the payload's `worktree`), else to the repository root, so it tests the plan's code. A single checkout with uncommitted tracked changes is refused: the tests must run on committed code.
 - **Which tools it calls:** `TEST_CMD` runs the project's own tools from that checkout (`npm test`, `./gradlew test`, `./scripts/test.sh`), never a globally installed copy of them: a global copy tests its own code, not the plan's.
@@ -235,7 +243,7 @@ cp ~/.local/share/aapp-kit/examples/hooks/event-logger.sample .agents/hooks/even
 chmod +x .agents/hooks/event-logger
 
 # Register event-logger as an observer hook (notify mode)
-aapp hook-hash .agents/hooks/event-logger post-done 10 notify >> .agents/skills/aapp-hooks/registry.tsv
+aapp hooks hash .agents/hooks/event-logger event post-done timeout 10 mode notify >> .agents/skills/aapp-hooks/registry.tsv
 ```
 
 - **Out-of-Repo Storage Guarantee**: By default, logs write to `$(git rev-parse --git-path aapp_events.jsonl)` (the Git directory), remaining completely out of the working tree so file writes never dirty the workspace or trip blast-radius guards.
@@ -252,18 +260,58 @@ aapp hook-hash .agents/hooks/event-logger post-done 10 notify >> .agents/skills/
 
 | Command | What it does |
 | :--- | :--- |
-| `aapp hooks` | Audits `registry.tsv`: each handler's event, path, mode and timeout, whether the file exists and is executable, and whether its SHA-256 still matches the registry. Also lists local handlers (§11) and the reference samples. |
+| `aapp hooks list` | Audits `registry.tsv`: each handler's event, path, mode and timeout, whether the file exists and is executable, and whether its SHA-256 still matches the registry. Also lists local handlers (§11) and the reference samples. |
 | `aapp hooks events` | The catalog of lifecycle events (§5). |
-| `aapp plugins` | The kit's reserved plugin names (installed or not), then your own plugins in `.agents/skills/` with the entrypoint each one resolves to. |
-| `aapp hook-test <event> [plan-id]` | Runs the handlers registered for `<event>` with a mock payload, showing their output, exit codes and timeouts, without changing the repository. `aapp hook-run` is the same command. |
-| `aapp hook-hash <file> [event] [timeout] [mode]` | Prints the file's SHA-256 as a ready `registry.tsv` line; append it with `>> .agents/skills/aapp-hooks/registry.tsv`. Run it again whenever the handler changes. |
+| `aapp hooks test <event> [ <plan-id> ]` | A dry run of the handlers registered for `<event>` (§9.1), showing their output, exit codes and timeouts. The event must be in the catalog. |
+| `aapp hooks hash <path> [ event <event> ] [ timeout <seconds> ] [ mode <gate\|notify> ]` | Prints the file's SHA-256 as a ready `registry.tsv` line on stdout (its title on stderr); append it with `>> .agents/skills/aapp-hooks/registry.tsv`. Defaults: `event pre-freeze`, `timeout 10`, `mode notify` for a `post-*` event, else `gate`. Run it again whenever the handler changes. |
+| `aapp plugins list` | The kit's reserved plugin names (installed or not), then your own plugins in `.agents/skills/` with the entrypoint each one resolves to. |
+
+`aapp hooks` or `aapp plugins` alone prints its help. During a plugin step, `hooks list`, `hooks events`, `hooks hash` and `plugins list` run; `hooks test` runs handlers and is refused.
 
 Example audit:
 ```text
-🪝 AAPP Lifecycle Hook Registry (.agents/skills/aapp-hooks/registry.tsv)
-  • pre-freeze -> .agents/skills/migration-guard/scripts/check.sh [gate, 30s] (hash: valid)
-  • post-done  -> .agents/skills/archiver/scripts/push.sh [notify, 60s] (hash: valid)
+🪝 AAPP Lifecycle Hooks (.agents/skills/aapp-hooks/registry.tsv)
+  • pre-freeze   -> .agents/skills/migration-guard/scripts/check.sh      [gate, 30s] (✅ VALID)
+  • post-done    -> .agents/skills/archiver/scripts/push.sh              [notify, 60s] (✅ VALID)
 ```
+
+### 9.1 Dry runs: `aapp hooks test`
+
+`aapp hooks test <event>` runs the event's handlers as a dry run. Only this command sets the two signals; a real lifecycle event never carries them:
+- `"dry_run": true` in the payload's `data`;
+- `AAPP_DRY_RUN=1` in the handler's environment.
+
+The handler contract on a dry run:
+- **Change nothing:** no file writes, commits, network calls or notifications.
+- **Say what it would do:** one line is enough.
+- **Exit as it would for real:** 0 passes, non-zero vetoes, so the test shows the gate's real decision. A check that only reads runs as usual.
+
+A handler that ignores the signals acts for real; the command says so after every run.
+
+Shell:
+```bash
+#!/usr/bin/env bash
+payload="$(cat)"
+if [ "${AAPP_DRY_RUN:-}" = "1" ]; then
+    echo "[deploy] Dry run: would deploy ${AAPP_PLAN_ID:-the plan}."
+    exit 0
+fi
+./scripts/deploy.sh
+```
+
+Perl:
+```perl
+#!/usr/bin/env perl
+use strict; use warnings;
+my $payload = do { local $/; <STDIN> };
+if ( ( $ENV{AAPP_DRY_RUN} // '' ) eq '1' ) {
+    print "[notify] Dry run: would post the event to the team channel.\n";
+    exit 0;
+}
+system( 'curl', '-fsS', '--data-binary', $payload, $ENV{TEAM_HOOK_URL} ) == 0 or exit 1;
+```
+
+The shipped samples (§6) honour `AAPP_DRY_RUN`.
 
 ---
 
@@ -284,12 +332,12 @@ An action plugin in `.agents/skills/<name>/` is also a command: `aapp <name> [ar
 Besides the committed registry, a person can add handlers for their own clone without changing any tracked file:
 
 ```bash
-git config --add aapp.hook.on-done "/path/to/desktop-notify.sh"
+git config --add aapp.hook.post-done "/path/to/desktop-notify.sh"
 ```
 
 - **Observe only:** local handlers always run in `notify` mode. They can log, notify or play a sound, but never refuse a step; only handlers in the committed `registry.tsv` can gate.
 - **Time limit:** `aapp.hookTimeout` seconds (default 10).
-- **CI confinement:** on a build runner, turn them off so only the committed registry runs: `git config aapp.allowLocalHooks false`. `aapp hooks` then says local hooks are disabled.
+- **CI confinement:** on a build runner, turn them off so only the committed registry runs: `git config aapp.allowLocalHooks false`. `aapp hooks list` then says local hooks are disabled.
 
 Settings: [Hooks & Plugins](03-configuration-matrix.md#hooks--plugins).
 

@@ -140,7 +140,7 @@ AAPP::Tests::register_action(
                 my $registry = -f "$hooks/registry.tsv" ? AAPP::Tests::read_text("$hooks/registry.tsv") : undef;
                 my $register = sub {
                     my ($script) = @_;
-                    my $line = AAPP::T::Actions::E0::verb_ok( $self, 'hook-hash', $script, 'on-start', '10', 'gate' )->{out};
+                    my $line = AAPP::T::Actions::E0::verb_ok( $self, 'hooks', 'hash', $script, 'event', 'on-start', 'timeout', '10', 'mode', 'gate' )->{out};
                     AAPP::Tests::write_text( "$hooks/registry.tsv", join( '', map {"$_\n"} grep {/^on-start/} split( /\n/, $line ) ) );
                 };
                 AAPP::Tests::write_text( "$hooks/rename.sh", <<'EOF' );

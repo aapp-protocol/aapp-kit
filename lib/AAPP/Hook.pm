@@ -20,11 +20,15 @@ our @GATES = (
     [ 'pre-refine', 'Runs before any refine commits (every kind)' ],
     [ 'pre-sync',   'Runs before synchronizing remote worktrees' ],
     [ 'pre-group',  'Runs before a group word without events of its own (info, next, check, spec, list, add, order, remove)' ],
+    [ 'pre-pickup', 'Runs before a pickup command changes the queue' ],
+    [ 'pre-release', 'Runs in the release pre-flight, before anything changes' ],
 );
 our @DELEGATES = (
-    [ 'on-start',  'Action delegate for plan start (rolls back on failure)' ],
-    [ 'on-refine', 'In-transaction action of a refine (a failure commits nothing)' ],
-    [ 'on-sync',   'Custom transport delegate when aapp.syncStrategy = hook' ],
+    [ 'on-start',     'Action delegate for plan start (rolls back on failure)' ],
+    [ 'on-refine',    'In-transaction action of a refine (a failure commits nothing)' ],
+    [ 'on-sync',      'Custom transport delegate when aapp.syncStrategy = hook' ],
+    [ 'on-integrate', 'Custom integration of a plan on done, in place of squash or fast-forward' ],
+    [ 'on-release',   'Changes the project version files during a release (rolls back on failure)' ],
 );
 our @OBSERVERS = (
     [ 'post-freeze', 'Runs after plan freeze commits land' ],
@@ -41,15 +45,28 @@ our @OBSERVERS = (
     [ 'post-sync',   'Runs after worktree sync completes' ],
     [ 'post-pause',  'Runs after emergency pause stashes land' ],
     [ 'post-resume', 'Runs after emergency resume restore completes' ],
+    [ 'post-restore', 'Runs after an archived plan is restored' ],
+    [ 'post-pickup',  'Runs after a pickup command changes the queue' ],
+    [ 'post-release', 'Runs after a release is tagged' ],
+    [ 'post-ai-mode', 'Runs after the AI attribution settings change' ],
+    ( map { [ "post-note-$_", "Runs after 'aapp note $_'" ] } qw(status stage push pull) ),
+    ( map { [ "post-companion-$_", "Runs after 'aapp companion $_'" ] } qw(add remove status push) ),
 );
 
 # The hooks registry, relative to the repository root.
 our $REGISTRY = '.agents/skills/aapp-hooks/registry.tsv';
 
-# The default mode of a registered hook.
-our $DEFAULT_MODE = 'gate';
+# The modes a registered hook runs in: a gate refuses the step on failure, notify only warns.
+our @MODES = qw(gate notify);
 
-# The event hook-hash registers when none is given.
+# The catalog's three groups: their key, title, and events.
+our @CATALOG = (
+    [ 'gates',     '1. Pre-Mutation Gates (Gating, exit != 0 aborts before state change):', \@GATES ],
+    [ 'delegates', '2. Action Delegates (In-transaction execution, may abort or execute):',  \@DELEGATES ],
+    [ 'observers', '3. Post-Mutation Observers (Non-blocking background or reporting):',     \@OBSERVERS ],
+);
+
+# The event 'hooks hash' registers when none is given.
 our $DEFAULT_HASH_EVENT = 'pre-freeze';
 
 # Skill folders that are never plugins of the project's own.
@@ -63,80 +80,97 @@ our $SAMPLES_URL = ( DEFAULT_UPSTREAM_URL() =~ s/\.git$//r ) . '/tree/main/examp
 # Returns   : List of event names.
 sub events { return map { $_->[0] } @GATES, @DELEGATES, @OBSERVERS; }
 
-# Usage     : catalog()
-# Purpose   : Prints the lifecycle events catalog: gates, action delegates, observers.
-# Returns   : RETURN_OK
-sub catalog
+# Usage     : my $mode = default_mode('post-done')
+# Purpose   : The mode of a handler registered without one: notify for a post-* event, else gate. The
+#             one rule 'hooks hash', 'hooks list' and the dispatcher apply.
+# Returns   : 'notify' or 'gate'.
+sub default_mode
 {
-    print "📋 Supported Lifecycle Events Catalog (Pre/On/Post Timing Taxonomy):\n\n";
-    my @groups = (
-        [ '1. Pre-Mutation Gates (Gating, exit != 0 aborts before state change):',           \@GATES ],
-        [ '2. Action Delegates (In-transaction execution, may abort or execute):',            \@DELEGATES ],
-        [ '3. Post-Mutation Observers (Non-blocking background or reporting):',               \@OBSERVERS ],
-    );
-    foreach my $i ( 0 .. $#groups ) {
-        print "\n" if $i;
-        print "  $groups[$i][0]\n";
-        printf( "     • %-13s %s\n", @$_ ) foreach @{ $groups[$i][1] };
-    }
-    return RETURN_OK;
+    my ($event) = @_;
+    return ( $event // '' ) =~ /^post-/ ? 'notify' : 'gate';
 }
 
-# Usage     : hooks([events])
-# Purpose   : 'aapp hooks': each registered hook (registry and git config overrides) with its mode,
-#             timeout and state (valid, inert sample, missing, not executable, SHA mismatch); the
-#             catalog when none is registered; the samples the kit ships. 'events' prints the catalog.
-# Returns   : RETURN_OK
-sub hooks
+# Usage     : my @groups = catalog()
+# Purpose   : The lifecycle events catalog: gates, action delegates, observers.
+# Returns   : List of hash refs: key, title, events (list of { event, description }).
+sub catalog
 {
-    my ($what) = @_;
-    return catalog() if defined $what && $what eq 'events';
-    my $root  = _root();
-    my $found = 0;
-    print "🪝 AAPP Lifecycle Hooks ($REGISTRY)\n";
+    my @groups;
+    foreach my $group (@CATALOG) {
+        my ( $key, $title, $events ) = @{$group};
+        my @items;
+        foreach my $pair ( @{$events} ) {
+            my %item;
+            AAPP::JSON::set_key( \%item, 'event',       $pair->[0] );
+            AAPP::JSON::set_key( \%item, 'description', $pair->[1] );
+            push @items, \%item;
+        }
+        my %one;
+        AAPP::JSON::set_key( \%one, 'key',    $key );
+        AAPP::JSON::set_key( \%one, 'title',  $title );
+        AAPP::JSON::set_key( \%one, 'events', \@items );
+        push @groups, \%one;
+    }
+    return @groups;
+}
+
+# Usage     : my $data = hook_list()
+# Purpose   : Each registered hook (registry and git config overrides) with its mode, timeout and state
+#             (valid, inert_sample, missing, not_executable, sha_mismatch), and the hook samples the kit
+#             ships.
+# Returns   : Hash ref: registry, hooks [{ event, path, mode, timeout, state }], local [{ event, path,
+#             state }], local_disabled (boolean), samples (see samples()).
+sub hook_list
+{
+    my $root = _root();
+    my @hooks;
     if ( open( my $fh, '<:encoding(UTF-8)', "$root/$REGISTRY" ) ) {
         while ( my $line = <$fh> ) {
             $line =~ s/\r?\n\z//;
             my ( $event, $path, $hash, $timeout, $mode ) = split( /\t/, $line );
             next if ( $event // '' ) eq '' || $event =~ /^#/;
-            $found++;
             my $state = _state( $root, $path // '' );
-            if ( $state eq '✅ VALID' && ( $hash // '' ) =~ s/^sha256://r ne '' ) {
+            if ( $state eq 'valid' && ( $hash // '' ) =~ s/^sha256://r ne '' ) {
                 my $actual = AAPP::HookDispatcher::compute_file_sha256( _full( $root, $path ) ) // '';
-                $state = '⚠️  SHA MISMATCH' if $hash =~ s/^sha256://r ne $actual;
+                $state = 'sha_mismatch' if $hash =~ s/^sha256://r ne $actual;
             }
-            printf( "  • %-12s -> %-45s [%s, %ss] (%s)\n", $event, $path // '', ( $mode // '' ) eq '' ? $DEFAULT_MODE : $mode,
-                ( $timeout // '' ) eq '' ? DEFAULT_HOOK_TIMEOUT : $timeout, $state );
+            my %hook;
+            AAPP::JSON::set_key( \%hook, 'event',   $event );
+            AAPP::JSON::set_key( \%hook, 'path',    $path // '' );
+            AAPP::JSON::set_key( \%hook, 'mode',    ( $mode // '' ) eq '' ? default_mode($event) : $mode );
+            AAPP::JSON::set_key( \%hook, 'timeout', ( $timeout // '' ) eq '' ? DEFAULT_HOOK_TIMEOUT : $timeout );
+            AAPP::JSON::set_key( \%hook, 'state',   $state );
+            push @hooks, \%hook;
         }
         close($fh);
     }
-    my @local = map { my $key = $_; map {"$key $_"} AAPP::Config::git_get_all($key) } AAPP::Config::keys_with_prefix('aapp.hook.');
-    if (@local) {
-        print "\n🔧 Local Clone Overrides (git config aapp.hook.*, mode=notify)\n";
-        if ( ( AAPP::Config::get('aapp.allowLocalHooks') // 'true' ) eq 'false' ) {
-            print "  ⚠️  Local hooks disabled via git config aapp.allowLocalHooks false (CI confinement)\n";
-        }
-        foreach my $line (@local) {
-            my ( $key, $value ) = split( / /, $line, 2 );
-            $found++;
-            printf( "  • %-12s -> %-45s [notify, git config] (%s)\n", $key =~ s/^aapp\.hook\.//r, $value // '', _state( $root, $value // '' ) );
+    my @local;
+    foreach my $key ( AAPP::Config::keys_with_prefix('aapp.hook.') ) {
+        foreach my $value ( AAPP::Config::git_get_all($key) ) {
+            my %hook;
+            AAPP::JSON::set_key( \%hook, 'event', $key =~ s/^aapp\.hook\.//r );
+            AAPP::JSON::set_key( \%hook, 'path',  $value // '' );
+            AAPP::JSON::set_key( \%hook, 'state', _state( $root, $value // '' ) );
+            push @local, \%hook;
         }
     }
-    if ( !$found ) {
-        print "  ℹ️  No lifecycle hooks registered in registry.tsv or git config.\n\n";
-        catalog();
-    }
-    print "\n";
-    _samples( 'hooks', 'Hook', sub { -f $_[0] }, sub {"cp \"$_[0]/<file>\" .githooks/ && aapp hook-hash ..."} );
-    return RETURN_OK;
+    my %data;
+    AAPP::JSON::set_key( \%data, 'registry',       $REGISTRY );
+    AAPP::JSON::set_key( \%data, 'hooks',          \@hooks );
+    AAPP::JSON::set_key( \%data, 'local',          \@local );
+    AAPP::JSON::set_key( \%data, 'local_disabled', ( AAPP::Config::get('aapp.allowLocalHooks') // 'true' ) eq 'false' ? $AAPP::JSON::true : $AAPP::JSON::false );
+    AAPP::JSON::set_key( \%data, 'samples',        samples('hooks') );
+    return \%data;
 }
 
-# Usage     : plugins()
-# Purpose   : 'aapp plugins': the kit's reserved plugins (installed, configured, reserved or not
-#             installed, with a counter's fallback value), the project's own plugins (a reserved
-#             aapp- prefix warned), and the samples the kit ships.
-# Returns   : RETURN_OK; RETURN_FAIL when the kit's plugin registry is missing.
-sub plugins
+# Usage     : my ($rc, $data_or_message) = plugin_list()
+# Purpose   : The kit's reserved plugins (active, configured, reserved, sample_available or
+#             not_installed, with a counter's fallback setting), the project's own plugins (a reserved
+#             aapp- prefix marked), and the plugin samples the kit ships.
+# Returns   : (RETURN_OK, hash ref: skills, kit [{ name, role, state, path, planned, sample_location,
+#             counter, counter_value }], own [{ name, path, reserved_prefix }], samples), or
+#             (RETURN_FAIL, $message) when the kit's plugin registry is missing.
+sub plugin_list
 {
     my $root     = _root();
     my $base     = _base();
@@ -144,11 +178,9 @@ sub plugins
     my $registry = "$base/lib/plugins.tsv";
     my $fh;
     if ( !open( $fh, '<:encoding(UTF-8)', $registry ) ) {
-        print STDERR "❌ [Plugins] Kit plugin registry missing: $registry\n   Reinstall the kit: 'aapp install' (or 'aapp upgrade').\n";
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Plugins] Kit plugin registry missing: $registry. Reinstall the kit: 'aapp install' (or 'aapp upgrade')." );
     }
-    print "🔌 AAPP Action Plugins & Extension Points (.agents/skills/)\n\n  Kit Plugins (reserved names, from the kit registry):\n";
-    my %reserved;
+    my ( %reserved, @kit );
     while ( my $line = <$fh> ) {
         $line =~ s/\r?\n\z//;
         my ( $name, $role, $state, undef, $counter, $sample ) = split( /\t/, $line );
@@ -156,130 +188,141 @@ sub plugins
         $reserved{$name} = 1;
         ( $role, $state, $counter, $sample ) = map { $_ // '' } ( $role, $state, $counter, $sample );
         my $dir     = "$skills/$name";
-        my $planned = $state =~ /^planned:(.*)$/ ? $1 : undef;
+        my $planned = $state =~ /^planned:(.*)$/ ? $1 : '';
         my $entry   = -d $dir ? AAPP::HookDispatcher::resolve_plugin_entrypoint( $dir, $name ) : undef;
-        my $status
-            = defined $entry   ? _rel( $root, $entry ) . ' (ACTIVE)'
-            : -d $dir          ? ".agents/skills/$name/ (CONFIGURED BUT NOT EXECUTABLE)"
-            : defined $planned ? "RESERVED (planned, $planned)"
-            : ( $sample ne '-' && $sample ne '' && -e "$base/$sample" ) ? 'NOT INSTALLED (SAMPLE AVAILABLE in ' . _tilde($base) . '/' . File::Basename::dirname($sample) . '/)'
-            :                    'NOT INSTALLED';
-        my $note = ( defined $planned && -d $dir ) ? " — reserved for $planned; may be replaced" : '';
-        printf( "    • %-18s %-24s -> %s%s\n", $name, "[$role]", $status, $note );
-        if ( $status !~ /\(ACTIVE\)$|^RESERVED/ && $counter ne '-' && $counter ne '' ) {
-            printf( "      %-18s (Fallback Active: local git config %s = %s)\n", '', $counter, AAPP::Config::git_get($counter) // 'unset' );
-        }
+        my $has_sample = $sample ne '-' && $sample ne '' && -e "$base/$sample";
+        my ( $kind, $path )
+            = defined $entry     ? ( 'active',           _rel( $root, $entry ) )
+            : -d $dir            ? ( 'configured',       ".agents/skills/$name/" )
+            : $planned ne ''     ? ( 'reserved',         '' )
+            : $has_sample        ? ( 'sample_available', '' )
+            :                      ( 'not_installed',    '' );
+        my %plugin;
+        AAPP::JSON::set_key( \%plugin, 'name',            $name );
+        AAPP::JSON::set_key( \%plugin, 'role',            $role );
+        AAPP::JSON::set_key( \%plugin, 'state',           $kind );
+        AAPP::JSON::set_key( \%plugin, 'path',            $path );
+        AAPP::JSON::set_key( \%plugin, 'planned',         $planned );
+        AAPP::JSON::set_key( \%plugin, 'installed',       -d $dir ? $AAPP::JSON::true : $AAPP::JSON::false );
+        AAPP::JSON::set_key( \%plugin, 'sample_location', $has_sample ? _tilde($base) . '/' . File::Basename::dirname($sample) . '/' : '' );
+        AAPP::JSON::set_key( \%plugin, 'counter',         ( $counter eq '-' ) ? '' : $counter );
+        AAPP::JSON::set_key( \%plugin, 'counter_value',   ( $counter eq '-' || $counter eq '' ) ? '' : AAPP::Config::git_get($counter) // 'unset' );
+        push @kit, \%plugin;
     }
     close($fh);
-    print "\n==========================\n\n  Your Plugins (installed in .agents/skills/, not managed by the kit):\n";
-    my $own = 0;
+    my @own;
     foreach my $dir ( sort glob("$skills/*") ) {
         next if !-d $dir;
         my $name = File::Basename::basename($dir);
         next if $reserved{$name} || ( grep { $_ eq $name } @NOT_PLUGINS ) || $name =~ /\.sample$/;
         my $entry = AAPP::HookDispatcher::resolve_plugin_entrypoint( $dir, $name ) // next;
-        $own++;
-        printf( "    • %-18s -> %s (executable via 'aapp %s')\n", $name, _rel( $root, $entry ), $name );
-        if ( $name =~ /^aapp-/ ) {
-            print "      ⚠️ $name uses the reserved aapp- prefix but is not a kit plugin.\n",
-                "         A future kit release may claim this name and replace or shadow it; rename it.\n";
-        }
+        my %plugin;
+        AAPP::JSON::set_key( \%plugin, 'name',            $name );
+        AAPP::JSON::set_key( \%plugin, 'path',            _rel( $root, $entry ) );
+        AAPP::JSON::set_key( \%plugin, 'reserved_prefix', $name =~ /^aapp-/ ? $AAPP::JSON::true : $AAPP::JSON::false );
+        push @own, \%plugin;
     }
-    print "    ℹ️  No plugins of your own installed.\n" if !$own;
-    print "\n";
-    _samples( 'plugins', 'Plugin', sub { -d $_[0] }, sub {"cp -r \"$_[0]/<name>\" \"$skills/\""} );
-    return RETURN_OK;
+    my %data;
+    AAPP::JSON::set_key( \%data, 'skills',  $skills );
+    AAPP::JSON::set_key( \%data, 'kit',     \@kit );
+    AAPP::JSON::set_key( \%data, 'own',     \@own );
+    AAPP::JSON::set_key( \%data, 'samples', samples('plugins') );
+    return ( RETURN_OK, \%data );
 }
 
-# Usage     : test_hook($event [, $plan_id])
-# Purpose   : 'aapp hook-test' and 'aapp hook-run': dispatches an event with test data (and the plan
-#             id, also in AAPP_PLAN_ID) and says whether its handlers passed.
-# Returns   : RETURN_OK; RETURN_FAIL without an event or when a handler refused.
+# Usage     : my $samples = samples('hooks')
+# Purpose   : The kit's samples of a kind (examples/hooks files, examples/plugins folders); without them
+#             on disk, where they are documented.
+# Returns   : Hash ref: dir (the samples folder, '' without one), location (it with ~), names, url ('' when
+#             the folder is there).
+sub samples
+{
+    my ($kind) = @_;
+    my $dir = _base() . "/examples/$kind";
+    my %data;
+    if ( !( $ENV{AAPP_IS_DROP_IN} // 0 ) && -d $dir ) {
+        my $is_sample = $kind eq 'plugins' ? sub { -d $_[0] } : sub { -f $_[0] };
+        AAPP::JSON::set_key( \%data, 'dir',      $dir );
+        AAPP::JSON::set_key( \%data, 'location', _tilde( _base() ) . "/examples/$kind/" );
+        AAPP::JSON::set_key( \%data, 'names',    [ map { File::Basename::basename($_) } grep { $is_sample->($_) } sort glob("$dir/*") ] );
+        AAPP::JSON::set_key( \%data, 'url',      '' );
+        return \%data;
+    }
+    AAPP::JSON::set_key( \%data, 'dir',      '' );
+    AAPP::JSON::set_key( \%data, 'location', '' );
+    AAPP::JSON::set_key( \%data, 'names',    [] );
+    AAPP::JSON::set_key( \%data, 'url',      "$SAMPLES_URL/$kind" );
+    return \%data;
+}
+
+# Usage     : my ($rc, $data) = test_hook($event [, $plan_id])
+# Purpose   : 'aapp hooks test': dispatches an event as a dry run, "dry_run": true in its data and
+#             AAPP_DRY_RUN=1 in each handler's environment (and the plan id, also in AAPP_PLAN_ID). The
+#             handlers print as they run.
+# Returns   : (RETURN_OK, data) when the handlers passed, (RETURN_FAIL, data) when one refused; data:
+#             event, plan_id, handlers [{ handler, source, mode, status }].
 sub test_hook
 {
     my ( $event, $plan_id ) = @_;
-    if ( ( $event // '' ) eq '' ) {
-        print STDERR "❌ Error: Missing event name for hook-test.\nUsage: aapp hook-test <event> [plan-id]\n",
-            'Available events: ' . join( ', ', events() ) . "\n";
-        return RETURN_FAIL;
-    }
-    my @data = ( test => AAPP::JSON::json_bool(1) );
+    my @data = ( dry_run => AAPP::JSON::json_bool(1) );
     local $ENV{AAPP_PLAN_ID} = $ENV{AAPP_PLAN_ID};
     if ( ( $plan_id // '' ) ne '' ) {
         $ENV{AAPP_PLAN_ID} = $plan_id;
         unshift @data, plan_id => AAPP::JSON::json_str($plan_id);
     }
-    print "🧪 Testing lifecycle event '$event' (dry-run mode)...\n";
-    if ( AAPP::HookDispatcher::dispatch_hook( $event, AAPP::JSON::json_obj(@data), _root() ) == 0 ) {
-        print "✅ Hook execution succeeded for '$event'.\n";
-        return RETURN_OK;
-    }
-    print STDERR "❌ Hook execution failed or rejected '$event'.\n";
-    return RETURN_FAIL;
+    my @handlers;
+    my $failed = AAPP::HookDispatcher::dispatch_hook( $event, AAPP::JSON::json_obj(@data), _root(), \@handlers );
+    my %result;
+    AAPP::JSON::set_key( \%result, 'event',    $event );
+    AAPP::JSON::set_key( \%result, 'plan_id',  $plan_id // '' );
+    AAPP::JSON::set_key( \%result, 'handlers', \@handlers );
+    return ( $failed == 0 ? RETURN_OK : RETURN_FAIL, \%result );
 }
 
-# Usage     : hash_line($path [, $event, $timeout, $mode])
-# Purpose   : 'aapp hook-hash': prints the five-column registry line of a handler: event, path, its
-#             SHA-256, timeout and mode; warns when the file is not executable.
-# Returns   : RETURN_OK; RETURN_FAIL without a path, for a missing file, or when it cannot be hashed.
+# Usage     : my ($rc, $data_or_message) = hash_line($path [, $event, $timeout, $mode])
+# Purpose   : 'aapp hooks hash': the five-column registry line of a handler: event (default
+#             $DEFAULT_HASH_EVENT), path, its SHA-256, timeout (default DEFAULT_HOOK_TIMEOUT) and mode
+#             (default default_mode of the event).
+# Returns   : (RETURN_OK, hash ref: event, path, sha256, timeout, mode, executable, line), or
+#             (RETURN_FAIL, $message) for a missing file or one that cannot be hashed.
 sub hash_line
 {
     my ( $path, $event, $timeout, $mode ) = @_;
-    if ( ( $path // '' ) eq '' ) {
-        print STDERR "❌ Error: Missing handler file path.\nUsage: aapp hook-hash <path> [event] [timeout] [mode]\n",
-            "Example: aapp hook-hash .agents/skills/migration-guard/scripts/check.sh pre-freeze 30 gate\n";
-        return RETURN_FAIL;
-    }
     my $root = _root();
     my $full = _full( $root, $path );
     if ( !-f $full ) {
-        print STDERR "❌ Error: File '$path' does not exist.\n";
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "File '$path' does not exist." );
     }
-    print STDERR "⚠️  Warning: File '$path' is not executable. Run 'chmod +x $path'.\n" if !-x $full;
     my $hash = AAPP::HookDispatcher::compute_file_sha256($full);
     if ( !defined $hash ) {
-        print STDERR "❌ Error: Could not compute SHA256 for '$path'.\n";
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "Could not compute SHA256 for '$path'." );
     }
-    print "📋 Generated 5-column line for $REGISTRY:\n";
-    print join( "\t", $event // $DEFAULT_HASH_EVENT, ( $path =~ m{^/} ? $path =~ s{^\Q$root\E/}{}r : $path ), "sha256:$hash",
-        $timeout // DEFAULT_HOOK_TIMEOUT, $mode // $DEFAULT_MODE ) . "\n";
-    return RETURN_OK;
+    $event   //= $DEFAULT_HASH_EVENT;
+    $timeout //= DEFAULT_HOOK_TIMEOUT;
+    $mode    //= default_mode($event);
+    my $shown = $path =~ m{^/} ? $path =~ s{^\Q$root\E/}{}r : $path;
+    my %data;
+    AAPP::JSON::set_key( \%data, 'event',      $event );
+    AAPP::JSON::set_key( \%data, 'path',       $shown );
+    AAPP::JSON::set_key( \%data, 'sha256',     $hash );
+    AAPP::JSON::set_key( \%data, 'timeout',    $timeout );
+    AAPP::JSON::set_key( \%data, 'mode',       $mode );
+    AAPP::JSON::set_key( \%data, 'executable', -x $full ? $AAPP::JSON::true : $AAPP::JSON::false );
+    AAPP::JSON::set_key( \%data, 'line',       join( "\t", $event, $shown, "sha256:$hash", $timeout, $mode ) );
+    return ( RETURN_OK, \%data );
 }
 
 # Usage     : my $state = _state($root, $path)
 # Purpose   : A handler's state: inert sample, missing, not executable, or valid.
-# Returns   : The badge text.
+# Returns   : 'inert_sample', 'missing', 'not_executable' or 'valid'.
 sub _state
 {
     my ( $root, $path ) = @_;
-    return '⚠️  INERT SAMPLE' if $path =~ /\.sample$/;
+    return 'inert_sample' if $path =~ /\.sample$/;
     my $full = _full( $root, $path );
-    return '❌ MISSING'        if !-f $full;
-    return '❌ NOT EXECUTABLE' if !-x $full;
-    return '✅ VALID';
-}
-
-# Usage     : _samples($kind, $label, $is_sample, $adopt)
-# Purpose   : Lists the kit's samples of a kind (examples/hooks or examples/plugins) and how to adopt one;
-#             without them, where they are documented.
-# Returns   : 1
-sub _samples
-{
-    my ( $kind, $label, $is_sample, $adopt ) = @_;
-    my $dir = _base() . "/examples/$kind";
-    if ( !( $ENV{AAPP_IS_DROP_IN} // 0 ) && -d $dir ) {
-        my @names = map { File::Basename::basename($_) } grep { $is_sample->($_) } sort glob("$dir/*");
-        if (@names) {
-            print "  📦 Available $label Samples (" . scalar(@names) . "):\n", "    • Location:  " . _tilde( _base() ) . "/examples/$kind/\n",
-                "    • Available: " . join( ', ', @names ) . "\n", "    • To adopt:  " . $adopt->($dir) . "\n";
-        }
-        return 1;
-    }
-    print "  📦 Reference Samples:\n    • Documented in MANUAL.md and at:\n      $SAMPLES_URL/$kind\n",
-        "    • Install globally to retain local samples: 'aapp install'\n";
-    return 1;
+    return 'missing'        if !-f $full;
+    return 'not_executable' if !-x $full;
+    return 'valid';
 }
 
 # Usage     : my $root = _root()

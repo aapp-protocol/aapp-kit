@@ -746,7 +746,7 @@ sub test_land_now_runs_pre_done_gate
     File::Path::make_path('.agents/hooks');
     AAPP::Tests::write_text( '.agents/hooks/amend-gate.sh', "#!/usr/bin/env bash\ncat > '$cap'\n[ ! -f '$veto' ]\n" );
     chmod( 0755, '.agents/hooks/amend-gate.sh' );
-    my $hh = $self->verb_call( 'hook-hash', '.agents/hooks/amend-gate.sh', 'pre-done', '10', 'gate' );
+    my $hh = $self->verb_call( 'hooks', 'hash', '.agents/hooks/amend-gate.sh', 'event', 'pre-done', 'timeout', '10', 'mode', 'gate' );
     AAPP::Tests::write_text( '.agents/skills/aapp-hooks/registry.tsv', $hh->{out} );
 
     my $fb_before = $self->ok_cmd( 'git', 'rev-parse', 'feature/g10' )->{out} =~ s/\s+\z//r;
@@ -829,7 +829,7 @@ sub gate
     File::Path::make_path('.agents/hooks');
     AAPP::Tests::write_text( '.agents/hooks/gate.sh', "#!/usr/bin/env bash\ncat > '$cap'\n[ ! -f '$veto' ]\n" );
     chmod( 0755, '.agents/hooks/gate.sh' );
-    my $hh = $self->verb_call( 'hook-hash', '.agents/hooks/gate.sh', 'pre-done', '10', 'gate' );
+    my $hh = $self->verb_call( 'hooks', 'hash', '.agents/hooks/gate.sh', 'event', 'pre-done', 'timeout', '10', 'mode', 'gate' );
     AAPP::Tests::write_text( '.agents/skills/aapp-hooks/registry.tsv', $hh->{out} );
     return $veto;
 }

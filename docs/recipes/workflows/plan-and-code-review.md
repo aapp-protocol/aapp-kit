@@ -94,7 +94,7 @@ exec aapp review check "$plan_id"
 Register it as a hash-locked `pre-done` gate:
 ```bash
 chmod +x .agents/hooks/review-gate.sh
-aapp hook-hash .agents/hooks/review-gate.sh pre-done 30 gate >> .agents/skills/aapp-hooks/registry.tsv
+aapp hooks hash .agents/hooks/review-gate.sh event pre-done timeout 30 mode gate >> .agents/skills/aapp-hooks/registry.tsv
 ```
 
 ---

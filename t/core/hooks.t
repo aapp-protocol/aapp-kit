@@ -103,9 +103,9 @@ sub installed { my ( $dirs, $code ) = @_; return undoing( $code, sub { File::Pat
 sub both { my ($r) = @_; $r->{all} = $r->{out} . $r->{err}; return $r; }
 
 # Usage     : my $r = hook_test($self, @args)
-# Purpose   : Runs aapp hook-test.
+# Purpose   : Runs aapp hooks test.
 # Returns   : The call result, with 'all'.
-sub hook_test { my ( $self, @args ) = @_; return both( $self->verb_call( 'hook-test', @args ) ); }
+sub hook_test { my ( $self, @args ) = @_; return both( $self->verb_call( 'hooks', 'test', @args ) ); }
 
 # Usage     : my $all = verb_all($self, @args)
 # Purpose   : Runs a verb and gives its two streams together.
@@ -129,7 +129,7 @@ sub verb_ok
 }
 
 # Usage     : dispatched($self, $r, %want)
-# Purpose   : The hook.dispatch event of a hook-test call, with the data wanted, once hook-test is ported.
+# Purpose   : The hook.dispatch event of a hooks test call, with the data wanted.
 # Returns   : 1
 sub dispatched
 {
@@ -175,7 +175,7 @@ sub tg_lines
     my $sample = AAPP::Tests::read_text("$self->{kit}/examples/hooks/test-gate.sh.sample");
     $sample =~ s/^TEST_CMD=.*$/TEST_CMD='$command'/m;
     my $gate = script( 'test-gate.sh', $sample, $self->{scratch} );
-    my $out  = verb_ok( $self, 'hook-hash', $gate, 'pre-done', $timeout // 20, 'gate' )->{out};
+    my $out  = verb_ok( $self, 'hooks', 'hash', $gate, 'event', 'pre-done', 'timeout', $timeout // 20, 'mode', 'gate' )->{out};
     return join( '', map {"$_\n"} grep {/^pre-done\t/} split( /\n/, $out ) );
 }
 
@@ -289,7 +289,7 @@ act(
         script( 'rf-post.sh', "#!/usr/bin/env bash\ncat > \"$flags/rf-post.json\"\n", $dir );
         my $lines = '';
         foreach my $h ( [ 'rf-pre.sh', 'pre-refine', 'gate' ], [ 'rf-on.sh', 'on-refine', 'gate' ], [ 'rf-post.sh', 'post-refine', 'notify' ] ) {
-            my $out = verb_ok( $self, 'hook-hash', "$dir/$h->[0]", $h->[1], '10', $h->[2] )->{out};
+            my $out = verb_ok( $self, 'hooks', 'hash', "$dir/$h->[0]", 'event', $h->[1], 'timeout', '10', 'mode', $h->[2] )->{out};
             $lines .= join( '', map {"$_\n"} grep {/^\Q$h->[1]\E\t/} split( /\n/, $out ) );
         }
         my $num   = $self->ok_cmd( 'git', 'config', 'aapp.planId' )->{out} =~ s/\s+\z//r;
@@ -370,7 +370,7 @@ act(
         my $code = 'my $in = do { local $/; <STDIN> }; my ($f) = $in =~ /"files"\s*:\s*\[\s*"([^"]+)"/ or exit 2;'
             . ' AAPP::Plan::plan_edit( AAPP::State::plans_root() . "/$f", sub { $_[0]->change_log_add( "2026-11-22", "shaped by on-refine" ) } ) == RETURN_OK or exit 3;';
         my $path  = script( 'rf-shape.sh', "#!/bin/sh\n" . child_line( $self, $code ) . "\n", $self->{scratch} );
-        my $out   = verb_ok( $self, 'hook-hash', $path, 'on-refine', '30', 'gate' )->{out};
+        my $out   = verb_ok( $self, 'hooks', 'hash', $path, 'event', 'on-refine', 'timeout', '30', 'mode', 'gate' )->{out};
         my $lines = join( '', map {"$_\n"} grep {/^on-refine\t/} split( /\n/, $out ) );
         my $r     = draft_with( $self, $lines, '', 'rf-shaped' );
         my $rel   = $r->{facts}{file} =~ s{^\.plans/}{}r;
@@ -391,7 +391,7 @@ sub test_post_amend_in_catalog
     my $file = script( 'amend_post.sh', "cat > /dev/null\n" );
     undoing(
         sub {
-            my $out = verb_all( $self, 'hook-hash', 'amend_post.sh', 'post-amend', '10', 'notify' );
+            my $out = verb_all( $self, 'hooks', 'hash', 'amend_post.sh', 'event', 'post-amend', 'timeout', '10', 'mode', 'notify' );
             $self->match_or_die( $out, qr/^post-amend\tamend_post\.sh\tsha256:[0-9a-f]{64}\t10\tnotify$/m, 'a handler for post-amend registers' );
         },
         sub { unlink($file) }
@@ -422,8 +422,8 @@ sub test_hook_hash_formats_registry_line
             my $sha = AAPP::HookDispatcher::compute_file_sha256($file) =~ s/\s+\z//r;
             $self->match_or_die( $sha, qr/^[0-9a-f]{64}$/, 'compute_file_sha256 gives a 64-character hash' );
             $self->eq_or_die( $sha, sha_of($file), 'the SHA-256 of the file' );
-            my $out = verb_all( $self, 'hook-hash', 'test_script.sh', 'pre-freeze', '25', 'gate' );
-            $self->match_or_die( $out, qr/^pre-freeze\ttest_script\.sh\tsha256:\Q$sha\E\t25\tgate$/m, 'hook-hash prints the five-column line' );
+            my $out = verb_all( $self, 'hooks', 'hash', 'test_script.sh', 'event', 'pre-freeze', 'timeout', '25', 'mode', 'gate' );
+            $self->match_or_die( $out, qr/^pre-freeze\ttest_script\.sh\tsha256:\Q$sha\E\t25\tgate$/m, 'hooks hash prints the five-column line' );
         },
         sub { unlink($file) }
     );
@@ -564,7 +564,7 @@ sub test_hooks_inspector_audits_hashes
 {
     my ($self) = @_;
     repo($self);
-    my $out = registered( [ [ 'pre-freeze', pass_hook($self), 10, 'gate' ] ], sub { verb_all( $self, 'hooks' ) } );
+    my $out = registered( [ [ 'pre-freeze', pass_hook($self), 10, 'gate' ] ], sub { verb_all( $self, 'hooks', 'list' ) } );
     $self->match_or_die( $out, qr/pre-freeze/, 'the hook is listed' );
     $self->match_or_die( $out, qr/VALID/,      'with its hash check' );
     return 1;
@@ -574,7 +574,7 @@ sub test_plugins_inspector_discovers_plugins
 {
     my ($self) = @_;
     repo($self);
-    my $out = installed( [ tools() ], sub { verb_all( $self, 'plugins' ) } );
+    my $out = installed( [ tools() ], sub { verb_all( $self, 'plugins', 'list' ) } );
     $self->match_or_die( $out, qr/tool-bin/, 'the extensionless plugin' );
     $self->match_or_die( $out, qr/tool-pl/,  'the Perl plugin' );
     return 1;
@@ -617,11 +617,11 @@ sub test_inspectors_show_samples
 {
     my ($self) = @_;
     repo($self);
-    my $hooks = registered( join( "\t", 'pre-freeze', 'examples/hooks/fallback-ratchet.sh.sample', 'sha256:' . ( '0' x 64 ), '10', 'gate' ) . "\n", sub { verb_all( $self, 'hooks' ) } );
+    my $hooks = registered( join( "\t", 'pre-freeze', 'examples/hooks/fallback-ratchet.sh.sample', 'sha256:' . ( '0' x 64 ), '10', 'gate' ) . "\n", sub { verb_all( $self, 'hooks', 'list' ) } );
     $self->match_or_die( $hooks, qr/INERT SAMPLE/,                    'a registered sample is marked inert' );
-    $self->match_or_die( $hooks, qr/Hook Samples|Reference Samples/, 'aapp hooks shows the samples available' );
-    my $plugins = verb_all( $self, 'plugins' );
-    $self->match_or_die( $plugins, qr/Kit Plugins/, 'aapp plugins shows the extension points' );
+    $self->match_or_die( $hooks, qr/Hook Samples|Reference Samples/, 'aapp hooks list shows the samples available' );
+    my $plugins = verb_all( $self, 'plugins', 'list' );
+    $self->match_or_die( $plugins, qr/Kit Plugins/, 'aapp plugins list shows the extension points' );
     $self->match_or_die( $plugins, qr/aapp-planid/, 'and the plugins available' );
     return 1;
 }
@@ -636,7 +636,7 @@ sub test_plugin_registry_listing
         sub {
             File::Path::make_path('.agents/skills/aapp-deploy');
             script( 'run', "#!/bin/sh\necho deploy\n", Cwd::getcwd() . '/.agents/skills/aapp-deploy' );
-            verb_all( $self, 'plugins' );
+            verb_all( $self, 'plugins', 'list' );
         }
     );
     my @lines = split( /\n/, $out );
@@ -662,13 +662,13 @@ sub test_plugin_registry_listing
         sub {
             File::Path::make_path('.agents/skills/aapp-adversarial-review');
             script( 'run', "#!/bin/sh\nexit 0\n", Cwd::getcwd() . '/.agents/skills/aapp-adversarial-review' );
-            verb_all( $self, 'plugins' );
+            verb_all( $self, 'plugins', 'list' );
         }
     );
     ($review) = grep { index( $_, '• aapp-adversarial-review ' ) >= 0 } split( /\n/, $early );
     $self->match_or_die( $review // '', qr/ACTIVE.*reserved for P-15/, 'a reserved name installed early shows its state' );
 
-    my $empty_out = verb_all( $self, 'plugins' );
+    my $empty_out = verb_all( $self, 'plugins', 'list' );
     $self->true_or_die( grep( { $_ eq $DELIM } split( /\n/, $empty_out ) ) && $empty_out =~ /No plugins of your own installed/,
         'with no plugins of your own: the delimiter and the empty note', $empty_out );
 
@@ -678,7 +678,7 @@ sub test_plugin_registry_listing
     chmod( 0755, "$clone/aapp" ) or die "cannot chmod the clone's aapp: $!\n";
     AAPP::Tests::copy_tree( "$self->{kit}/$_", "$clone/$_" ) for qw(lib templates examples);
     unlink("$clone/lib/plugins.tsv") or die "cannot remove the registry: $!\n";
-    my $r = both( $self->run_cmd( "$clone/aapp", 'plugins' ) );
+    my $r = both( $self->run_cmd( "$clone/aapp", 'plugins', 'list' ) );
     $self->true_or_die( $r->{exit} != 0, 'a missing plugins.tsv fails closed' );
     $self->match_or_die( $r->{all}, qr/plugins\.tsv/, 'naming the file' );
     return 1;
@@ -920,8 +920,8 @@ sub test_event_logger_sample
     File::Path::make_path('.agents/hooks');
     File::Copy::copy( "$self->{kit}/examples/hooks/event-logger.sample", '.agents/hooks/event-logger' ) or die "cannot copy the logger: $!\n";
     chmod( 0755, '.agents/hooks/event-logger' ) or die "cannot chmod the logger: $!\n";
-    my ($line) = grep {/^post-freeze\t/} split( /\n/, verb_ok( $self, 'hook-hash', '.agents/hooks/event-logger', 'post-freeze', '10', 'notify' )->{out} );
-    $self->match_or_die( $line // '', qr/^post-freeze\s+\.agents\/hooks\/event-logger\s+sha256:[0-9a-f]{64}\s+10\s+notify$/, 'the registration line' );
+    my ($line) = grep {/^post-refine\t/} split( /\n/, verb_ok( $self, 'hooks', 'hash', '.agents/hooks/event-logger', 'event', 'post-refine', 'timeout', '10', 'mode', 'notify' )->{out} );
+    $self->match_or_die( $line // '', qr/^post-refine\s+\.agents\/hooks\/event-logger\s+sha256:[0-9a-f]{64}\s+10\s+notify$/, 'the registration line' );
     my $log = $self->ok_cmd( 'git', 'rev-parse', '--git-path', 'aapp_events.jsonl' )->{out} =~ s/\s+\z//r;
     my $custom = Cwd::getcwd() . '/.git/custom_events.jsonl';
     registered(
@@ -931,20 +931,54 @@ sub test_event_logger_sample
                 sub {
                     unlink($log);
                     $self->run_cmd( 'git', 'config', '--unset', 'aapp.logFile' );
-                    hook_test( $self, 'post-freeze', 'P-999' );
+                    my $dry = hook_test( $self, 'post-refine', 'P-999' );
+                    $self->match_or_die( $dry->{all}, qr/Dry run: would append to '\Q$log\E': .*"plan_id": ?"P-999"/, 'under hooks test it prints the line it would write' );
+                    $self->true_or_die( !-e $log, 'and writes no file' );
+                    verb_ok( $self, 'draft', 'logged-one' );
                     my @lines = split( /\n/, AAPP::Tests::read_text($log) );
-                    $self->eq_or_die( scalar(@lines), 1, 'one line in the git dir by default' );
+                    $self->eq_or_die( scalar(@lines), 1, 'a real event: one line in the git dir by default' );
                     my ( $rc, $event ) = AAPP::JSON::decode( $lines[0] // '' );
-                    $self->eq_or_die( ref($event) eq 'HASH' ? $event->{event} // '' : '', 'post-freeze', 'a JSON line naming the event' );
-                    $self->true_or_die( AAPP::Tests::json_holds( $lines[0], '"plan_id": "P-999"' ), 'and the plan', $lines[0] // '' );
+                    $self->eq_or_die( ref($event) eq 'HASH' ? $event->{event} // '' : '', 'post-refine', 'a JSON line naming the event' );
+                    $self->true_or_die( AAPP::Tests::json_holds( $lines[0], '"kind": "draft"' ), 'and its data', $lines[0] // '' );
                     $self->ok_cmd( 'git', 'config', 'aapp.logFile', $custom );
-                    hook_test( $self, 'post-freeze', 'P-888' );
-                    $self->true_or_die( AAPP::Tests::json_holds( AAPP::Tests::read_text($custom), '"plan_id": "P-888"' ), 'aapp.logFile names the destination' );
+                    verb_ok( $self, 'draft', 'logged-two' );
+                    $self->match_or_die( AAPP::Tests::read_text($custom), qr/logged-two/, 'aapp.logFile names the destination' );
                 },
                 sub { $self->run_cmd( 'git', 'config', 'aapp.logFile', 'aapp.log' ); unlink( '.agents/hooks/event-logger', $custom ) }
             );
         }
     );
+    return 1;
+}
+
+sub test_dry_run_only_from_hooks_test
+{
+    my ($self) = @_;
+    repo($self);
+    my $seen = "$self->{scratch}/real";
+    my $h    = script( 'real.sh', "#!/bin/sh\ncat > '$seen.json'\necho \"DRY=\${AAPP_DRY_RUN:-unset}\" > '$seen.env'\n", $self->{scratch} );
+    my ($line) = grep {/^post-refine\t/} split( /\n/, verb_ok( $self, 'hooks', 'hash', $h, 'event', 'post-refine', 'timeout', '10', 'mode', 'notify' )->{out} );
+    registered(
+        "$line\n",
+        sub {
+            local $ENV{AAPP_DRY_RUN} = '1';
+            verb_ok( $self, 'draft', 'real-event' );
+        }
+    );
+    my $payload = AAPP::Tests::read_text("$seen.json");
+    $self->true_or_die( $payload !~ /"dry_run"/, 'a real lifecycle event carries no dry_run', $payload );
+    $self->eq_or_die( AAPP::Tests::read_text("$seen.env"), "DRY=unset\n", 'and no AAPP_DRY_RUN, even set in the caller' );
+    return 1;
+}
+
+sub test_hooks_events_catalog
+{
+    my ($self) = @_;
+    repo($self);
+    my $out = verb_all( $self, 'hooks', 'events' );
+    $self->match_or_die( $out, qr/Supported Lifecycle Events Catalog/, 'the catalog' );
+    my @order = map { index( $out, $_ ) } ( '1. Pre-Mutation Gates', 'pre-freeze', '2. Action Delegates', 'on-sync', '3. Post-Mutation Observers', 'post-freeze' );
+    $self->true_or_die( !grep( { $_ < 0 } @order ) && join( ',', @order ) eq join( ',', sort { $a <=> $b } @order ), 'gates, delegates and observers, in the catalog order', $out );
     return 1;
 }
 

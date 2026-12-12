@@ -3,7 +3,7 @@
 #
 # Kit-owned: replaced on every `aapp install` / `aapp upgrade`. Never edit it in
 # an adopter project. Your own plugins need no row: put them in
-# .agents/skills/<name>/ and `aapp plugins` lists them under "Your Plugins".
+# .agents/skills/<name>/ and `aapp plugins list` lists them under "Your Plugins".
 #
 # Schema: 6 tab-separated columns
 # name<TAB>role<TAB>state<TAB>events<TAB>counter<TAB>sample

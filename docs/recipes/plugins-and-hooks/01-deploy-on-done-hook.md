@@ -37,6 +37,12 @@ if [ -z "$PLAN_ID" ]; then
   exit 0
 fi
 
+# Dry run (aapp hooks test): say what would happen, call nothing
+if [ "${AAPP_DRY_RUN:-}" = "1" ]; then
+  echo "🧪 [Deploy Hook] Dry run: would trigger the staging rollout for plan $PLAN_ID."
+  exit 0
+fi
+
 echo "🚀 [Deploy Hook] Detected completion of plan '$PLAN_ID' at commit '$VERIFICATION_COMMIT'..."
 
 # Define your deployment webhook endpoint (read from environment or secret)
@@ -78,15 +84,15 @@ git config aapp.hook.post-done "scripts/deploy-on-done.sh"
 #### Option B: Cryptographic Registry (`.agents/skills/aapp-hooks/registry.tsv`)
 Compute the hook hash and register it:
 ```bash
-aapp hook-hash scripts/deploy-on-done.sh post-done 30 notify >> .agents/skills/aapp-hooks/registry.tsv
+aapp hooks hash scripts/deploy-on-done.sh event post-done timeout 30 mode notify >> .agents/skills/aapp-hooks/registry.tsv
 ```
 
 ### 3. Test Hook Execution
-Test your handler safely using the built-in test harness:
+Run the handler as a dry run:
 ```bash
-aapp hook-test post-done
+aapp hooks test post-done P-12
 ```
-Verify that the script receives the mock payload and logs diagnostic messages without errors.
+The payload carries `"dry_run": true` and the environment `AAPP_DRY_RUN=1`; the script above says it would deploy and calls nothing. A handler that ignores them acts for real ([Dry runs](../../reference/04-plugin-and-hook-engine.md#91-dry-runs-aapp-hooks-test)).
 
 ## ⚠️ Critical Invariants & Gotchas
 - **Observer Semantics**: The `post-done` event is an *observer* hook (`notify` mode). It runs strictly *after* the plan has been archived, git notes attached, and ledgers updated. A failure in the deployment webhook will log an advisory warning, but will *never* undo the plan's archive state.

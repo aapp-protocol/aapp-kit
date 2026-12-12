@@ -3263,7 +3263,7 @@ sub test_close_runs_pre_done_after_rebase
     File::Path::make_path('.agents/hooks');
     AAPP::Tests::write_text( '.agents/hooks/fix-gate.sh', "#!/usr/bin/env bash\ncat > '$cap'\n[ ! -f '$veto' ]\n" );
     chmod( 0755, '.agents/hooks/fix-gate.sh' );
-    my $hh = $self->verb_call( 'hook-hash', '.agents/hooks/fix-gate.sh', 'pre-done', '10', 'gate' );
+    my $hh = $self->verb_call( 'hooks', 'hash', '.agents/hooks/fix-gate.sh', 'event', 'pre-done', 'timeout', '10', 'mode', 'gate' );
     AAPP::Tests::write_text( '.agents/skills/aapp-hooks/registry.tsv', $hh->{out} );
 
     my $parent_before = $self->ok_cmd( 'git', 'rev-parse', 'HEAD' )->{out} =~ s/\s+\z//r;

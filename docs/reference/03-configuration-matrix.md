@@ -285,12 +285,12 @@ Background: [04. Plugin & Hook Engine](04-plugin-and-hook-engine.md).
 
 ### `aapp.hook.<event>`
 Command, multi-valued · default none · read by every verb that fires `<event>` · allowed in system and user files
-- A local handler for a lifecycle event (`git config --add aapp.hook.on-done "<command>"`). Local handlers run in `notify` mode: they observe and can never refuse a step; only handlers in the committed `registry.tsv` can gate.
+- A local handler for a lifecycle event (`git config --add aapp.hook.post-done "<command>"`). Local handlers run in `notify` mode: they observe and can never refuse a step; only handlers in the committed `registry.tsv` can gate.
 
 ### `aapp.allowLocalHooks`
-Boolean · default `true` · read by the hook dispatcher, `aapp hooks`
+Boolean · default `true` · read by the hook dispatcher, `aapp hooks list`
 - `true`: `aapp.hook.<event>` handlers run.
-- `false`: they are ignored (CI confinement), and `aapp hooks` says so.
+- `false`: they are ignored (CI confinement), and `aapp hooks list` says so.
 
 ### `aapp.hookTimeout`
 Seconds · default `10` · read by the hook dispatcher

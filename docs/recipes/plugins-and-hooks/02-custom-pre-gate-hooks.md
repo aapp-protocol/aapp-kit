@@ -69,19 +69,19 @@ chmod +x .agents/hooks/compliance-gate.sh
 Register the script in `.agents/skills/aapp-hooks/registry.tsv` (or local git config):
 ```bash
 # Register as pre-freeze gate with 20 second timeout
-aapp hook-hash .agents/hooks/compliance-gate.sh pre-freeze 20 gate >> .agents/skills/aapp-hooks/registry.tsv
+aapp hooks hash .agents/hooks/compliance-gate.sh event pre-freeze timeout 20 mode gate >> .agents/skills/aapp-hooks/registry.tsv
 
 # Register as pre-done gate with 30 second timeout
-aapp hook-hash .agents/hooks/compliance-gate.sh pre-done 30 gate >> .agents/skills/aapp-hooks/registry.tsv
+aapp hooks hash .agents/hooks/compliance-gate.sh event pre-done timeout 30 mode gate >> .agents/skills/aapp-hooks/registry.tsv
 ```
 
 ### 3. Test Veto and Pass Behaviors
-Execute a pre-flight test:
+Execute a dry run:
 ```bash
 # Test pre-freeze event
-aapp hook-test pre-freeze
+aapp hooks test pre-freeze
 ```
-Observe that exit code 0 prints green success, exit code 1 vetoes and halts the command before touching disk, and exit code 2 displays an advisory warning while continuing.
+The gate gets `"dry_run": true` and `AAPP_DRY_RUN=1`; a check that only reads runs as for real, so the test shows its real decision. Observe that exit code 0 prints green success, exit code 1 vetoes and halts the command before touching disk, and exit code 2 displays an advisory warning while continuing.
 
 ## ⚠️ Critical Invariants & Gotchas
 - **The Pre-Mutation Guarantee**: All `pre-*` hooks run strictly *before* any Git commits, file relocations, or ledger writes happen. If your hook exits with `1`, the entire command aborts with zero modifications made to repository state.

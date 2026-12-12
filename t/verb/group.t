@@ -451,7 +451,7 @@ sub register
     my $handler = "$self->{scratch}/$event.sh";
     AAPP::Tests::write_text( $handler, "#!/bin/sh\ncat > '$kept'\nexit " . ( $exit // 0 ) . "\n" );
     chmod( 0755, $handler ) or die "cannot chmod $handler: $!\n";
-    my $out = $self->verb_call( 'hook-hash', $handler, $event, '10', $mode )->{out};
+    my $out = $self->verb_call( 'hooks', 'hash', $handler, 'event', $event, 'timeout', '10', 'mode', $mode )->{out};
     File::Path::make_path('.agents/skills/aapp-hooks');
     my $registry = '.agents/skills/aapp-hooks/registry.tsv';
     my $lines    = -f $registry ? AAPP::Tests::read_text($registry) : '';

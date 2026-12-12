@@ -23,9 +23,6 @@ push	sync	yes	Push active worktrees (.plans, .agents, .githooks) to remote
 pull	sync	yes	Pull remote updates for active worktrees with non-negotiable --ff-only
 sync	sync	yes	Bi-directional sync: pull updates followed by push
 pause	sync	yes	Emergency brake: quarantine in-flight changes into stashes; status shows it, resume lifts it	lib/docs/verbs/pause.md
-hooks	hooks	yes	Audit lifecycle hook registry and verify SHA256 integrity
-hook-test	hooks	yes	Dry-run test an event trigger with mock payload
-hook-run	hooks	yes	Execute a registered hook handler with specified payload
-hook-hash	hooks	yes	Compute SHA256 registration hash for hook script
-plugins	hooks	yes	Discover installed action plugins in .agents/skills/
+hooks	hooks	yes	Lifecycle hooks: list the registry and its integrity, the events catalog, a dry run of an event, a handler's registry line	lib/docs/verbs/hooks.md
+plugins	hooks	yes	List the kit's reserved plugins and your own in .agents/skills/	lib/docs/verbs/plugins.md
 ai	daily	yes	Configure or inspect AI attribution mode and credits	lib/docs/verbs/ai.md

@@ -222,12 +222,14 @@ sub resolve_plugin_entrypoint
     return undef;
 }
 
-# Usage     : my ($rc, $status) = dispatch_single_handler(...)
-# Purpose   : Dispatches a single lifecycle hook handler with integrity verification.
+# Usage     : my ($rc, $status) = dispatch_single_handler($event, $handler, $hash, $timeout, $mode, $source,
+#                                                         $payload, $root [, { dry_run => 1 }])
+# Purpose   : Dispatches a single lifecycle hook handler with integrity verification; a dry run
+#             ('aapp hooks test') sets AAPP_DRY_RUN=1 in its environment, any other run takes it away.
 # Returns   : ($exit_code, $status) where $exit_code is 0 (pass) or 1 (refusal), and status is ok/veto/timeout/failed.
 sub dispatch_single_handler
 {
-    my ( $event, $handler_rel, $expected_hash, $timeout, $mode, $source_type, $payload, $root ) = @_;
+    my ( $event, $handler_rel, $expected_hash, $timeout, $mode, $source_type, $payload, $root, $opt ) = @_;
     $root //= AAPP::Paths::resolve()->{root};
     return ( 1, 'failed' ) if !defined $root || $root eq '';
 
@@ -268,6 +270,7 @@ sub dispatch_single_handler
         AAPP_MODE      => $mode,
         AAPP_TIMEOUT   => $timeout,
         AAPP_ACTOR     => $ENV{AAPP_ACTOR}     // 'developer',
+        AAPP_DRY_RUN   => $opt->{dry_run} ? '1' : undef,
     );
 
     # While the verb holds leases, the hook gets them lent: 'locks' in its payload, AAPP_LOCK_LEASES for an
@@ -320,12 +323,16 @@ sub dispatch_single_handler
     }
 }
 
-# Usage     : my $rc = dispatch_hook($event, $data_json, $root)
-# Purpose   : Master lifecycle hook dispatcher.
+# Usage     : my $rc = dispatch_hook($event, $data_json, $root [, \@report])
+# Purpose   : Master lifecycle hook dispatcher. Data holding "dry_run": true (set by 'aapp hooks test'
+#             only) runs each handler as a dry run; a registry line without a mode takes
+#             AAPP::Hook::default_mode. Each handler run is pushed onto @report: { handler, source,
+#             mode, status }.
 # Returns   : 0 on success, 1 on gate refusal or error.
 sub dispatch_hook
 {
-    my ( $event, $data_json, $root ) = @_;
+    my ( $event, $data_json, $root, $report ) = @_;
+    $report //= [];
     $root //= AAPP::Paths::resolve()->{root};
     return 1 if !defined $root || $root eq '';
     $data_json = '{}' if !defined $data_json || $data_json eq '';
@@ -336,6 +343,7 @@ sub dispatch_hook
 
     my ( $d_rc, $dec_data ) = AAPP::JSON::decode($data_json);
     my $payload_keys = ( $d_rc && ref($dec_data) eq 'HASH' ) ? [ sort keys %$dec_data ] : [];
+    my $opt          = { dry_run => ( $d_rc && ref($dec_data) eq 'HASH' && $dec_data->{dry_run} ) ? 1 : 0 };
 
     if ( -f $reg_file ) {
         open( my $fh, '<:encoding(UTF-8)', $reg_file );
@@ -363,10 +371,12 @@ sub dispatch_hook
                 if ( defined $ev && $ev eq $event ) {
                     $to = DEFAULT_HOOK_TIMEOUT if !defined $to || $to eq '';
                     if ( !defined $md || $md eq '' ) {
-                        $md = $ev =~ /^post-/ ? 'notify' : 'gate';
+                        require AAPP::Hook;
+                        $md = AAPP::Hook::default_mode($ev);
                     }
                     $handlers++;
-                    my ( $h_rc, $status ) = dispatch_single_handler( $event, $hp, $expected_hash, $to, $md, 'registry', $payload, $root );
+                    my ( $h_rc, $status ) = dispatch_single_handler( $event, $hp, $expected_hash, $to, $md, 'registry', $payload, $root, $opt );
+                    push @{$report}, { handler => $hp, source => 'registry', mode => $md, status => $status };
                     AAPP::Logger::log_event( 'hook', 'dispatch', {
                         kind         => 'hook',
                         name         => $hp,
@@ -399,7 +409,8 @@ sub dispatch_hook
             $hp =~ s/^\s+|\s+$//g;
             next if $hp eq '';
             $handlers++;
-            my ( undef, $status ) = dispatch_single_handler( $event, $hp, '', $timeout, 'notify', 'local_config', $payload, $root );
+            my ( undef, $status ) = dispatch_single_handler( $event, $hp, '', $timeout, 'notify', 'local_config', $payload, $root, $opt );
+            push @{$report}, { handler => $hp, source => 'local_config', mode => 'notify', status => $status };
             AAPP::Logger::log_event( 'hook', 'dispatch', {
                 kind         => 'hook',
                 name         => $hp,

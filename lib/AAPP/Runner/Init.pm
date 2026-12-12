@@ -16,12 +16,24 @@ use AAPP::Constants qw(RETURN_OK RETURN_FAIL DEFAULT_AI_ATTRIBUTION DEFAULT_AI_C
     DEFAULT_COMMIT_MODE DEFAULT_ISSUE_FIX_WAIT DEFAULT_MAX_EMERGENCY_HOTFIXES DEFAULT_PLAN_WORKTREES
     DEFAULT_PLAN_BRANCH DEFAULT_PLAN_WORKTREE DEFAULT_INTEGRATE DEFAULT_INTEGRATE_CLEANUP
     DEFAULT_QUARANTINE_IGNORED DEFAULT_FIRST_PLAN_ID DEFAULT_DEV_BRANCHES DEFAULT_UPSTREAM_URL);
-use AAPP::JSON  ();
-use AAPP::Paths ();
+use AAPP::JSON   ();
+use AAPP::Paths  ();
+use AAPP::Runner ();
+use AAPP::Util   ();
 use AAPP::Git           ();
 use AAPP::Git::Refs     ();
 use AAPP::Git::Index    ();
 use AAPP::Git::Worktree ();
+
+# 'init'
+our %SPEC = ( verb => 'init', texts => 0 );
+
+# The paths this run wrote, copied, renamed or removed, relative to the repository root: each kit
+# worktree commits only its own of them (#275).
+my %touched;
+
+# The reason this run stopped, recorded by _fail for the refusal.
+my $failure = '';
 
 # Entries the code branch's .gitignore gets: the kit's worktrees and the Claude bridge.
 our @IGNORED = ( '.plans/', '.agents/', '.githooks/', '.claude/' );
@@ -73,41 +85,72 @@ our $GUARD_MATCHER = 'Write|Edit|MultiEdit|NotebookEdit';
 # Purpose   : 'aapp init': mounts the plans, agents and githooks worktrees on their orphan branches,
 #             syncs their seeds and managed documents (P-25 tiers), installs the hook engines and wrappers, wires
 #             core.hooksPath, seeds the repository settings that are absent, the root anchors, the
-#             Claude settings and skills, and the adoption checklist, then prints the summary.
-# Returns   : RETURN_OK; RETURN_FAIL when refused or a step fails.
+#             Claude settings and skills, and the adoption checklist, then prints the summary. Each
+#             kit worktree commits only the paths this run wrote or removed (#275).
+# Returns   : The result: root, kit_version, paths (written, copied, renamed or removed); a refusal for an
+#             argument, a refused repository, or a step that fails.
 sub run
 {
     my ( $class, @args ) = @_;
-    if (@args) {
-        print "❌ Error: Unknown option '$args[0]'.\nUsage: aapp init\n";
-        return RETURN_FAIL;
+    my ( $rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
     }
-    my $c = _context() // return RETURN_FAIL;
-    chdir( $c->{root} ) or return _fail("Cannot enter $c->{root}: $!");
+    %touched = ();
+    $failure = '';
+    my ( $c_rc, $c ) = _context();
+    if ( $c_rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($c);
+    }
+    chdir( $c->{root} ) or return AAPP::Runner::refusal("Cannot enter $c->{root}: $!");
     print "🚀 Initializing / Syncing Asymmetric Agent Planning Protocol (AAPP v$c->{version})...\n📍 Repository root: $c->{root}\n";
     _ignore_kit_folders();
-    _plans_phase($c)    or return RETURN_FAIL;
-    _agents_phase($c)   or return RETURN_FAIL;
-    _githooks_phase($c) or return RETURN_FAIL;
+    _plans_phase($c)    or return AAPP::Runner::refusal($failure);
+    _agents_phase($c)   or return AAPP::Runner::refusal($failure);
+    _githooks_phase($c) or return AAPP::Runner::refusal($failure);
     _wire_hooks_path($c);
     foreach my $wt (qw(.plans .agents)) {
-        symlink( '../.githooks', "$wt/.githooks" ) if -d $wt && !-e "$wt/.githooks" && !-l "$wt/.githooks";
+        next if !-d $wt || -e "$wt/.githooks" || -l "$wt/.githooks";
+        symlink( '../.githooks', "$wt/.githooks" ) and _touch("$wt/.githooks");
     }
     _seed_settings($c);
     _sync_tier3( 'architecture.md', 'ARCHITECTURE.md', '🏛️  Created starter ARCHITECTURE.md at project root.' );
     _sync_tier3( 'changelog.md',    'CHANGELOG.md',    '📜 Created starter CHANGELOG.md at project root.' );
-    _sync_claude_settings($c) or return RETURN_FAIL if -f '.githooks/blast-radius-guard';
+    if ( -f '.githooks/blast-radius-guard' ) {
+        _sync_claude_settings($c) or return AAPP::Runner::refusal($failure);
+    }
     _sync_skills($c);
     _commit_worktree( '.agents', 'chore: sync universal skills and claude configuration' ) if -e '.agents/.git';
     AAPP::Adoption::sync_adoption_checklist( $c->{root}, "$c->{root}/.plans" );
     _report($c);
-    return RETURN_OK;
+    my %data;
+    AAPP::JSON::set_key( \%data, 'root',    $c->{root} );
+    AAPP::JSON::set_key( \%data, 'kit_version', $c->{version} );
+    AAPP::JSON::set_key( \%data, 'paths',   [ sort keys %touched ] );
+    return { rc => RETURN_OK, message => '', data => \%data, notices => [] };
 }
 
-# Usage     : my $c = _context()
+# Usage     : if ( AAPP::Runner::Init->stream() ) { ... }
+# Purpose   : Declares the set-up a stream: its progress lines print as they come, to stderr under json.
+# Returns   : 1
+sub stream { return 1; }
+
+# Usage     : _touch($path, ...)
+# Purpose   : Records paths this run wrote, copied, renamed or removed (relative to the repository root).
+# Returns   : 1
+sub _touch
+{
+    my (@paths) = @_;
+    foreach my $path ( grep { defined $_ && $_ ne '' } @paths ) {
+        $touched{$path} = 1;
+    }
+    return 1;
+}
+
+# Usage     : my ($rc, $c_or_message) = _context()
 # Purpose   : The repository and kit paths init works with, after the checks that refuse: an
 #             uninstalled kit initializing another repository, a linked worktree, a detached HEAD.
-# Returns   : Hash ref (root, base, templates, lib, version, branch), or undef after an error line.
+# Returns   : (RETURN_OK, hash ref: root, base, templates, lib, version, branch), or (RETURN_FAIL, $message).
 sub _context
 {
     my $root = $ENV{REPO_ROOT};
@@ -118,16 +161,13 @@ sub _context
     my $phys_base = Cwd::realpath($base);
     my $phys_root = Cwd::realpath($root);
     if ( !defined $phys_base ) {
-        print STDERR "❌ Error: Could not resolve physical path for AAPP_BASE: $base\n";
-        return;
+        return ( RETURN_FAIL, "Could not resolve physical path for AAPP_BASE: $base" );
     }
     if ( !defined $phys_root ) {
-        print STDERR "❌ Error: Could not resolve physical path for REPO_ROOT: $root\n";
-        return;
+        return ( RETURN_FAIL, "Could not resolve physical path for REPO_ROOT: $root" );
     }
     if ( ( $ENV{AAPP_RUNTIME} // '' ) ne 'installed' && $phys_base ne $phys_root ) {
-        print STDERR "❌ Error: AAPP must be installed globally before initializing projects.\n   Run: ./aapp install\n";
-        return;
+        return ( RETURN_FAIL, 'AAPP must be installed globally before initializing projects. Run: ./aapp install' );
     }
     my $p = AAPP::Paths::resolve();
     my ( $git_dir, $common ) = ( $p->{git_dir} // '', $p->{common_dir} // '' );
@@ -136,16 +176,14 @@ sub _context
         ( undef, $common )  = AAPP::Git::common_dir( { dir => $root } );
     }
     if ( $git_dir ne '' && $common ne '' && Cwd::realpath($git_dir) ne Cwd::realpath($common) ) {
-        print "❌ Error: '$root' is a linked worktree, not the main working tree.\n   Run this script from the main working tree root.\n";
-        return;
+        return ( RETURN_FAIL, "'$root' is a linked worktree, not the main working tree. Run aapp init from the main working tree root." );
     }
     my $branch = AAPP::Paths::branch_of($root) // '';
     $branch = '' if $branch eq 'HEAD';
     if ( $branch eq '' ) {
-        print "❌ Error: HEAD is detached. Check out a branch before initializing AAPP.\n";
-        return;
+        return ( RETURN_FAIL, 'HEAD is detached. Check out a branch before initializing AAPP.' );
     }
-    return {
+    return ( RETURN_OK, {
         root      => $root,
         base      => $base,
         templates => $ENV{AAPP_TEMPLATES} // "$base/templates",
@@ -154,16 +192,16 @@ sub _context
         branch    => $branch,
         notice    => 0,
         non_shell => 0,
-    };
+    } );
 }
 
 # Usage     : my $ok = _fail($text)
-# Purpose   : Prints an error line.
+# Purpose   : Records why this run stops; the refusal names it.
 # Returns   : 0
 sub _fail
 {
     my ($text) = @_;
-    print STDERR "❌ [Init Error] $text\n";
+    $failure = $text;
     return 0;
 }
 
@@ -184,18 +222,40 @@ sub read_file
     return $text // '';
 }
 
-# Usage     : my $ok = write_file($file, $text [, $append])
-# Purpose   : Writes (or appends) UTF-8 text; says so on stderr when it cannot.
-# Returns   : 1 or 0.
-sub write_file
+# Usage     : my ($ok, $why) = write_text($file, $text [, $append])
+# Purpose   : Writes (or appends) UTF-8 text; prints nothing.
+# Returns   : (1, ''), or (0, the reason naming the file).
+sub write_text
 {
     my ( $file, $text, $append ) = @_;
     my $fh;
     if ( !open( $fh, $append ? '>>:encoding(UTF-8)' : '>:encoding(UTF-8)', $file ) || !print( {$fh} $text ) || !close($fh) ) {
-        print STDERR "❌ Cannot write $file: $!\n";
-        return 0;
+        return ( 0, "Cannot write $file: $!" );
     }
-    return 1;
+    return ( 1, '' );
+}
+
+# Usage     : my $ok = write_file($file, $text [, $append])
+# Purpose   : write_text that says so on stderr when it cannot (for callers outside init).
+# Returns   : 1 or 0.
+sub write_file
+{
+    my ( $ok, $why ) = write_text(@_);
+    if ( !$ok ) {
+        print STDERR "❌ $why\n";
+    }
+    return $ok;
+}
+
+# Usage     : my $ok = _write($file, $text [, $append])
+# Purpose   : init's own write: write_text with the path recorded; a failure stops the run.
+# Returns   : 1, or 0 after _fail.
+sub _write
+{
+    my ( $file, $text, $append ) = @_;
+    _touch($file);
+    my ( $ok, $why ) = write_text( $file, $text, $append );
+    return $ok ? 1 : _fail($why);
 }
 
 # Usage     : my $same = _same($a, $b)
@@ -209,14 +269,14 @@ sub _same
 }
 
 # Usage     : my $ok = _copy($src, $dest [, $mode])
-# Purpose   : Copies a file, setting its mode when given; says so on stderr when it cannot.
-# Returns   : 1 or 0.
+# Purpose   : Copies a file, setting its mode when given; the destination recorded.
+# Returns   : 1, or 0 after _fail.
 sub _copy
 {
     my ( $src, $dest, $mode ) = @_;
+    _touch($dest);
     if ( !File::Copy::copy( $src, $dest ) || ( defined $mode && !chmod( $mode, $dest ) ) ) {
-        print STDERR "❌ [Init Error] Cannot copy $src to $dest: $!\n";
-        return 0;
+        return _fail("Cannot copy $src to $dest: $!");
     }
     return 1;
 }
@@ -229,7 +289,7 @@ sub _append_line
     my ( $file, $line ) = @_;
     my $text = -f $file ? read_file($file) // '' : '';
     my $sep  = ( $text ne '' && $text !~ /\n\z/ ) ? "\n" : '';
-    return write_file( $file, "$sep$line\n", 1 );
+    return _write( $file, "$sep$line\n", 1 );
 }
 
 # Usage     : _ignore_kit_folders()
@@ -256,7 +316,7 @@ sub _ensure_ignore_lines
         my ( $comment, $line ) = @{$pair};
         my $text = read_file($file) // '';
         next if $text =~ /^\Q$line\E$/m;
-        write_file( $file, "\n# $comment\n$line\n", 1 );
+        _write( $file, "\n# $comment\n$line\n", 1 );
     }
     return 1;
 }
@@ -268,7 +328,7 @@ sub _ensure_ignore_lines
 # Usage     : my $ok = mount_worktree($branch, $dir)
 # Purpose   : Mounts the kit branch at its folder: the local branch, else the remote's (tracked), else
 #             a new orphan branch. A plain folder in its place is refused.
-# Returns   : 1, or 0 after an error line.
+# Returns   : 1, or 0 after _fail.
 sub mount_worktree
 {
     my ( $branch, $dir ) = @_;
@@ -277,8 +337,7 @@ sub mount_worktree
         return 1;
     }
     if ( -d $dir ) {
-        print "❌ Error: '$dir' exists as a normal directory, not an AAPP worktree.\n   Move or remove '$dir' before running aapp init.\n";
-        return 0;
+        return _fail("'$dir' exists as a normal directory, not an AAPP worktree. Move or remove '$dir' before running aapp init.");
     }
     my ( $rc, $how ) = AAPP::Git::Worktree::mount_orphan( $dir, $branch );
     if ( $rc != RETURN_OK ) {
@@ -294,18 +353,42 @@ sub mount_worktree
 }
 
 # Usage     : _commit_worktree($dir, $message)
-# Purpose   : Commits everything in a kit worktree when anything changed (or it has no commit yet),
-#             without the hooks; says so when the commit fails.
+# Purpose   : Commits, in a kit worktree, only the paths this run wrote, copied, renamed or removed
+#             there (#275), without the hooks, when they change anything: another session's edits,
+#             staged or not, stay out. The paths leave the record: a later commit of the worktree takes
+#             only what was written after. Says so when the commit fails.
 # Returns   : 1
 sub _commit_worktree
 {
     my ( $dir, $message ) = @_;
-    my ($staged) = AAPP::Git::Index::stage( ['.'], { dir => $dir } );
-    my ($ok) = $staged == RETURN_OK ? AAPP::Git::Index::commit( $message, { dir => $dir, hooks => 0, nothing_ok => 1, id => 0 } ) : (RETURN_FAIL);
+    my @mine = sort map { substr( $_, length($dir) + 1 ) } grep { index( $_, "$dir/" ) == 0 } keys %touched;
+    delete @touched{ map {"$dir/$_"} @mine };
+    my @paths = grep { _stageable( $dir, $_ ) } @mine;
+    if ( !@paths ) {
+        return 1;
+    }
+    my ($s_rc) = AAPP::Git::Index::stage( \@paths, { all => 1, dir => $dir } );
+    my ( $ok, $staged ) = $s_rc == RETURN_OK ? AAPP::Git::Index::staged_paths( { paths => \@paths, dir => $dir } ) : ( RETURN_FAIL, [] );
+    if ( $ok == RETURN_OK && @{$staged} ) {
+        ($ok) = AAPP::Git::Index::commit( $message, { dir => $dir, paths => \@paths, hooks => 0, nothing_ok => 1, id => 0 } );
+    }
     if ( $ok != RETURN_OK ) {
         print STDERR "⚠️  [Init] Could not commit '$dir' ($message); commit it by hand: " . AAPP::Git::last_error() . "\n";
     }
     return 1;
+}
+
+# Usage     : my $yes = _stageable($dir, $path)
+# Purpose   : Whether git can stage a recorded path of a worktree: present and not ignored, or gone
+#             but tracked (staged as removed).
+# Returns   : 1 or 0.
+sub _stageable
+{
+    my ( $dir, $path ) = @_;
+    if ( -e "$dir/$path" || -l "$dir/$path" ) {
+        return ( AAPP::Git::Index::is_ignored( $path, { dir => $dir } ) )[1] ? 0 : 1;
+    }
+    return ( AAPP::Git::Index::is_tracked( $path, { dir => $dir } ) )[1];
 }
 
 # ------------------------------------------------------------------------------
@@ -363,14 +446,14 @@ sub sync_block
             if ( $line =~ /$BLOCK_END_RE/ )   { $in = 0; next; }
             push @out, $line if !$in;
         }
-        write_file( $dest, join( "\n", @out ) );
+        _write( $dest, join( "\n", @out ) );
         print "$message\n" if defined $message && $message ne '';
     } elsif ($start) {
         print "⚠️  Warning: Found unclosed <!-- AAPP-PROTOCOL:START --> marker without matching END marker in $dest.\n";
         print "   Skipping protocol block replacement to prevent data loss. Please repair markers manually.\n";
     } else {
         my $sep = ( $text ne '' && $text !~ /\n\z/ ) ? "\n" : '';
-        write_file( $dest, "$sep\n$block\n\n", 1 );
+        _write( $dest, "$sep\n$block\n\n", 1 );
         print "➕ Appended AAPP protocol block to existing $dest (custom rules/content preserved).\n";
     }
     return 1;
@@ -410,14 +493,14 @@ sub _sync_tier3
 # Usage     : my $ok = _plans_phase($c)
 # Purpose   : The plans worktree: its folders, managed documents and seeds, its .gitignore, one commit.
 #             It seeds the plans queue (plans_road_map.md), no state matrix (perl-port-rfc.md §3).
-# Returns   : 1, or 0 after an error line.
+# Returns   : 1, or 0 after _fail.
 sub _plans_phase
 {
     my ($c) = @_;
     mount_worktree( 'plans', '.plans' ) or return 0;
     File::Path::make_path( map {".plans/$_"} qw(current release done aborted) );
     if ( -f 'ISSUES.md' && !-f '.plans/ISSUES.md' ) {
-        rename( 'ISSUES.md', '.plans/ISSUES.md' ) and print "📦 Migrated legacy project-root ISSUES.md to .plans/ISSUES.md.\n";
+        rename( 'ISSUES.md', '.plans/ISSUES.md' ) and _touch( 'ISSUES.md', '.plans/ISSUES.md' ) and print "📦 Migrated legacy project-root ISSUES.md to .plans/ISSUES.md.\n";
     }
     _sync_tier2( $c, 'pickup.md',            '.plans/pickup.md' );
     _sync_tier2( $c, 'release_checklist.md', '.plans/release/release_checklist.md' );
@@ -428,7 +511,7 @@ sub _plans_phase
     _sync_tier3( '000-archive-ledger.md',  '.plans/done/000-archive-ledger.md' );
     _sync_tier3( 'adoption.md',            '.plans/adoption.md' );
     if ( !-f '.plans/.gitignore' ) {
-        write_file( '.plans/.gitignore', join( "\n",
+        _write( '.plans/.gitignore', join( "\n",
                 '# AAPP .plans Worktree Git Ignore', '# Air-gapped local reference store (transcripts, chat dumps, private notes)',
                 'pickup/*', '!pickup/.gitkeep', '!pickup/.gitignore', '', '# Local worktree hook dispatcher symlink', '.githooks', '',
                 '# Adoption checklist (local setup guide)', 'adoption.md' ) . "\n" );
@@ -446,20 +529,20 @@ sub _plans_phase
 # Usage     : my $ok = _agents_phase($c)
 # Purpose   : The agents worktree: the rules, project context and codemap (root copies moved in), its
 #             .gitignore, one commit.
-# Returns   : 1, or 0 after an error line.
+# Returns   : 1, or 0 after _fail.
 sub _agents_phase
 {
     my ($c) = @_;
     mount_worktree( 'agents', '.agents' ) or return 0;
     foreach my $doc (qw(AGENTS.md CODEMAP.md)) {
         next if !-f $doc || -f ".agents/$doc";
-        rename( $doc, ".agents/$doc" ) and print "📦 Migrated legacy project-root $doc to .agents/$doc.\n";
+        rename( $doc, ".agents/$doc" ) and _touch( $doc, ".agents/$doc" ) and print "📦 Migrated legacy project-root $doc to .agents/$doc.\n";
     }
     _sync_tier2( $c, 'AGENTS.md', '.agents/AGENTS.md' );
     _sync_tier3( 'PROJECT.MD', '.agents/PROJECT.MD' );
     _sync_tier3( 'codemap.md', '.agents/CODEMAP.md' );
     if ( !-f '.agents/.gitignore' ) {
-        write_file( '.agents/.gitignore', "# Local worktree hook dispatcher symlink\n.githooks\n" );
+        _write( '.agents/.gitignore', "# Local worktree hook dispatcher symlink\n.githooks\n" );
     } else {
         _ensure_ignore_lines( '.agents/.gitignore', [ 'Local worktree hook dispatcher symlink', '.githooks' ] );
     }
@@ -471,7 +554,7 @@ sub _agents_phase
 # Purpose   : The githooks worktree: the hook engines copied from the kit (a kit missing one fails,
 #             naming the OS), the wrappers git calls installed, refreshed or wired, one commit. No
 #             library is copied: the engines load the installed kit's Perl modules (P-116).
-# Returns   : 1, or 0 after an error line.
+# Returns   : 1, or 0 after _fail.
 sub _githooks_phase
 {
     my ($c) = @_;
@@ -479,11 +562,8 @@ sub _githooks_phase
     foreach my $pair (@ENGINES) {
         my ( $src, $name ) = ( "$c->{templates}/$pair->[0]", ".githooks/$pair->[1]" );
         if ( !-f $src || !-r $src ) {
-            print STDERR "❌ [Init Error] Hook engine missing or unreadable: $src\n";
-            print STDERR "   Detected OS : " . AAPP::Paths::aapp_os() . "\n";
-            print STDERR "   The hooks cannot run without it. Reinstall the kit:\n";
-            print STDERR "     git clone " . DEFAULT_UPSTREAM_URL . " && ./aapp-kit/aapp install\n";
-            return 0;
+            return _fail( "Hook engine missing or unreadable: $src (OS: " . AAPP::Paths::aapp_os()
+                    . '). The hooks cannot run without it. Reinstall the kit: git clone ' . DEFAULT_UPSTREAM_URL . ' && ./aapp-kit/aapp install' );
         }
         _copy( $src, $name, 0755 ) or return 0;
     }
@@ -498,7 +578,7 @@ sub _githooks_phase
 # Purpose   : One hook wrapper: copied when absent; a kit-made one (DEV-1) refreshed from its template,
 #             the project's checks below the pre-commit checks line kept; a project's own shell hook
 #             that does not run the engine gets the wiring line; another hook is reported.
-# Returns   : 1, or 0 after an error line.
+# Returns   : 1, or 0 after _fail.
 sub _install_wrapper
 {
     my ( $c, $w ) = @_;
@@ -510,7 +590,7 @@ sub _install_wrapper
     if ( $text =~ $KIT_WRAPPER_RE ) {
         my $new = refreshed_wrapper( read_file($src) // '', $text );
         return 1 if $new eq $text;
-        write_file( $dest, $new ) or return 0;
+        _write( $dest, $new ) or return 0;
         chmod( 0755, $dest );
         print "🔄 Refreshed .githooks/$w->{name} from the kit's template.\n";
         return 1;
@@ -518,7 +598,7 @@ sub _install_wrapper
     return 1 if index( $text, $w->{engine} ) >= 0;
     if ( $text =~ /\A#!.*sh/ ) {
         _append_line( $dest, '' );
-        write_file( $dest, "# Wire $w->{label}\n$HOOK_DIR_SH/$w->{engine}\"$w->{args}$w->{fail}\n", 1 ) or return 0;
+        _write( $dest, "# Wire $w->{label}\n$HOOK_DIR_SH/$w->{engine}\"$w->{args}$w->{fail}\n", 1 ) or return 0;
         chmod( 0755, $dest );
         print "🛡️  Wired .githooks/$w->{engine} into existing .githooks/$w->{name}.\n";
     } elsif ( $w->{notice} ) {
@@ -652,7 +732,7 @@ sub seed_plan_id
 #             .claude/settings.json: a real bridge file is moved or merged in (backup .bak), the
 #             template seeds an absent file, the guard hook is merged in, the bridge leaves git's
 #             index, and the link is made (a copy where links do not work).
-# Returns   : 1, or 0 after an error line.
+# Returns   : 1, or 0 after _fail.
 sub _sync_claude_settings
 {
     my ($c) = @_;
@@ -661,21 +741,22 @@ sub _sync_claude_settings
     File::Path::make_path( '.agents/claude', '.claude' );
     if ( -f $bridge && !-l $bridge ) {
         if ( !-f $canon ) {
+            _touch( $bridge, $canon );
             rename( $bridge, $canon ) or return _fail("Cannot move $bridge to $canon: $!");
         } elsif ( !_same( $bridge, $canon ) ) {
             _copy( $bridge, "$canon.bak" ) or return 0;
             print "ℹ️  Merging diverged .claude/settings.json into canonical (backup: $canon.bak).\n";
             merge_guard( $canon, $bridge ) or return 0;
-            unlink($bridge);
+            unlink($bridge) and _touch($bridge);
         } else {
-            unlink($bridge);
+            unlink($bridge) and _touch($bridge);
         }
     }
     if ( !-f $canon ) {
         if ( -f "$c->{templates}/claude/settings.json" ) {
             _copy( "$c->{templates}/claude/settings.json", $canon ) or return 0;
         } else {
-            write_file( $canon, AAPP::JSON::pretty( AAPP::JSON::encode( _guard_settings() ) ) ) or return 0;
+            _write( $canon, AAPP::JSON::pretty( AAPP::JSON::encode( _guard_settings() ) ) ) or return 0;
         }
         print "🛡️  Wrote $canon (bridged to $bridge) - writes outside the Blast Radius are now refused.\n";
     }
@@ -688,7 +769,7 @@ sub _sync_claude_settings
         }
     }
     unlink($bridge) if -e $bridge || -l $bridge;
-    symlink( "../$canon", $bridge );
+    symlink( "../$canon", $bridge ) and _touch($bridge);
     if ( !-s $bridge || ( read_file($bridge) // '' ) !~ /blast-radius-guard/ ) {
         unlink($bridge);
         _copy( $canon, $bridge ) or return 0;
@@ -718,7 +799,7 @@ sub _guard_settings
 # Purpose   : Merges a second settings file into the target (its keys, sub-keys and list items the
 #             target lacks), then makes sure the guard hook is in PreToolUse, its matcher covering
 #             MultiEdit; key order is kept, the file written 2-space pretty.
-# Returns   : 1, or 0 after an error line (an invalid JSON file is left as it is).
+# Returns   : 1, or 0 after _fail (an invalid JSON file is left as it is).
 sub merge_guard
 {
     my ( $target_path, $source_path ) = @_;
@@ -753,19 +834,19 @@ sub merge_guard
     }
     push @{ $target->{hooks}{PreToolUse} }, _guard_settings()->{hooks}{PreToolUse}[0] if !$found;
     File::Path::make_path( File::Basename::dirname($target_path) );
-    return write_file( $target_path, AAPP::JSON::pretty( AAPP::JSON::encode($target) ) );
+    return _write( $target_path, AAPP::JSON::pretty( AAPP::JSON::encode($target) ) );
 }
 
 # Usage     : my $settings = _load_settings($file)
 # Purpose   : A settings file as a hash (absent: empty; not an object: empty).
-# Returns   : The hash ref, or undef after an error line when the file is not valid JSON.
+# Returns   : The hash ref, or undef after _fail when the file is not valid JSON.
 sub _load_settings
 {
     my ($file) = @_;
     return {} if !defined $file || !-f $file;
     my ( $rc, $d, $why ) = AAPP::JSON::decode_file($file);
     if ( $rc != RETURN_OK ) {
-        print STDERR "❌ [Init] $file is not valid JSON (" . ( $why // 'unreadable' ) . "); fix it, then run aapp init again. It was left as it is.\n";
+        _fail( "$file is not valid JSON (" . ( $why // 'unreadable' ) . '); fix it, then run aapp init again. It was left as it is.' );
         return;
     }
     return ref($d) eq 'HASH' ? $d : {};
@@ -783,23 +864,24 @@ sub _sync_skills
     return 1 if !-d $from;
     File::Path::make_path( '.agents/skills', '.claude/skills' );
     foreach my $retired (@RETIRED_SKILLS) {
-        File::Path::remove_tree( ".agents/skills/$retired", ".claude/skills/$retired" );
+        _remove($_) foreach ( ".agents/skills/$retired", ".claude/skills/$retired" );
     }
-    unlink('.agents/skills/aapp-hooks/SKILL.md');
+    _remove('.agents/skills/aapp-hooks/SKILL.md');
     _remove('.claude/skills/aapp-hooks');
     my @skills = grep {-d} ( "$from/aapp", sort( glob("\Q$from\E/aapp-*") ), "$from/plan" );
     foreach my $dir (@skills) {
         my $name  = File::Basename::basename($dir);
         my $dest  = ".agents/skills/$name";
         my $saved = $name eq 'aapp-hooks' && -f "$dest/registry.tsv" ? read_file("$dest/registry.tsv") : undef;
-        File::Path::remove_tree($dest);
+        _remove($dest);
+        _touch($dest);
         require AAPP::Runner::Install;
         AAPP::Runner::Install::copy_tree( $dir, $dest ) or print STDERR "⚠️  [Init] Could not copy the skill $name completely.\n";
-        write_file( "$dest/registry.tsv", $saved ) if defined $saved;
+        _write( "$dest/registry.tsv", $saved ) if defined $saved;
         my $link = ".claude/skills/$name";
         _remove($link);
         next if !-f "$dir/SKILL.md";
-        symlink( "../../.agents/skills/$name", $link );
+        symlink( "../../.agents/skills/$name", $link ) and _touch($link);
         if ( !-e "$link/SKILL.md" ) {
             _remove($link);
             AAPP::Runner::Install::copy_tree( $dest, $link ) or print STDERR "⚠️  [Init] Could not copy the skill $name into .claude/skills/.\n";
@@ -809,13 +891,17 @@ sub _sync_skills
 }
 
 # Usage     : _remove($path)
-# Purpose   : Removes a link, a file or a folder.
+# Purpose   : Removes a link, a file or a folder; a path removed is recorded.
 # Returns   : 1
 sub _remove
 {
     my ($path) = @_;
-    if ( -l $path || -f $path ) { unlink($path); }
-    elsif ( -d $path ) { File::Path::remove_tree($path); }
+    if ( -l $path || -f $path ) {
+        unlink($path) and _touch($path);
+    } elsif ( -d $path ) {
+        File::Path::remove_tree($path);
+        _touch($path);
+    }
     return 1;
 }
 

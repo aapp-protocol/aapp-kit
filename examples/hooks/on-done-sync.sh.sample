@@ -6,12 +6,19 @@
 # with origin upon plan completion (mode: notify, post-done observer).
 #
 # Registration:
-#   aapp hook-hash examples/hooks/on-done-sync.sh post-done 30 notify
+#   aapp hooks hash examples/hooks/on-done-sync.sh event post-done timeout 30 mode notify
+#
+# Dry run (`aapp hooks test`, AAPP_DRY_RUN=1): says it would push; pushes nothing.
 # ==============================================================================
 set -e
 
 # Discard STDIN envelope
 cat >/dev/null 2>&1 || true
+
+if [ "${AAPP_DRY_RUN:-}" = "1" ]; then
+    echo "🔄 [Hook: on-done-sync] Dry run: would run 'aapp push origin' for ${AAPP_PLAN_ID:-plan}."
+    exit 0
+fi
 
 echo "🔄 [Hook: post-done-sync] Archival detected for ${AAPP_PLAN_ID:-plan}. Initiating push..."
 

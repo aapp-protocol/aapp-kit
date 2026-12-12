@@ -12,6 +12,7 @@
 #   git config --add aapp.hook.pre-done "$PWD/examples/hooks/plan-calls-check.sample"
 # Muting: git config --unset-all aapp.hook.pre-done
 # Run by hand: examples/hooks/plan-calls-check.sample [<kit dir>]
+# Dry run (`aapp hooks test`, AAPP_DRY_RUN=1): the scan only reads, so it runs as for real.
 # ==============================================================================
 use strict;
 use warnings;

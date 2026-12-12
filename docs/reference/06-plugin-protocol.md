@@ -6,7 +6,7 @@ category: reference
 
 # Plugin Protocol
 
-A supported plugin is one the kit calls by a reserved name (`aapp plugins` lists them). The kit and such a plugin talk in one way, described here. Each subject has its own page with its events, fields and commands: [issues](07-issue-protocol.md).
+A supported plugin is one the kit calls by a reserved name (`aapp plugins list` lists them). The kit and such a plugin talk in one way, described here. Each subject has its own page with its events, fields and commands: [issues](07-issue-protocol.md).
 
 Plans are not covered yet: `aapp-planid` and its `plan.allocate` event keep the contract described in the [manual](../../MANUAL.md).
 

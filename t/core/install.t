@@ -203,6 +203,29 @@ sub test_version_and_help
     return 1;
 }
 
+sub test_help_aliases
+{
+    my ($self) = @_;
+    foreach my $alias (qw(-h --help)) {
+        my $out = $self->ok_cmd( "$self->{kit}/aapp", $alias )->{out};
+        $self->match_or_die( $out, qr/Usage: aapp <command>/, "aapp $alias prints the catalog" );
+    }
+    return 1;
+}
+
+sub test_update_alias_runs_upgrade
+{
+    my ($self) = @_;
+    my $empty = here('t_update_upstream');
+    File::Path::make_path($empty);
+    $self->in_dir( $empty, sub { $self->init_repo() } );
+    my $r = run_in( $self, here('.'), { AAPP_UPSTREAM_URL => $empty }, "$self->{kit}/aapp", 'update' );
+    $self->eq_or_die( $r->{exit}, 1, 'update runs upgrade, which refuses an upstream that is no kit', $r->{all} );
+    $self->match_or_die( $r->{all}, qr/Fetching latest AAPP release from \Q$empty\E/,           'update is upgrade' );
+    $self->match_or_die( $r->{all}, qr/Upstream repository does not contain valid AAPP files/, 'with its refusal' );
+    return 1;
+}
+
 sub test_init_confinement
 {
     my ($self) = @_;
@@ -407,7 +430,8 @@ sub test_install_keeps_folders_it_must_not_consume
     my $home = new_home('t25b_home');
     my $kit  = kit_clone( $self, 't25b_installer' );
     my $r    = run_in( $self, $kit, { home_env($home) }, './aapp', 'install', '--keep' );
-    $self->true_or_die( $r->{all} =~ /Unknown option '--keep'/ && -d $kit, '--keep is refused, the folder kept', $r->{all} );
+    $self->true_or_die( $r->{exit} != 0 && $r->{all} =~ /'--keep'.*see 'aapp help install'/ && -d $kit && !-e "$home/.local/bin/aapp",
+        '--keep is refused naming it, nothing installed, the folder kept', $r->{all} );
 
     $home = new_home('t25c_home');
     $kit  = kit_clone( $self, 't25c_installer' );
@@ -538,7 +562,7 @@ sub test_linked_kit_runs_as_real_path
     my $r    = run_in( $self, $kit, \%env, './aapp', 'develop' );
     $self->true_or_die( -l "$home/.local/share/aapp-kit", 'the share directory is a link', $r->{all} );
     my $real = Cwd::realpath($kit);
-    $r = run_in( $self, initialized(), \%env, 'aapp', 'hooks' );
+    $r = run_in( $self, initialized(), \%env, 'aapp', 'hooks', 'list' );
     $self->match_or_die( $r->{all}, qr/Location:\s+\Q$real\E\/examples\/hooks\//, 'the kit is named by its real path, not the link' );
     $r = run_in( $self, $kit, \%env, 'aapp', 'test', 'file', 'test_engine', 'quiet' );
     $self->match_or_die( $r->{all}, qr/Test Summary: 1\/1 files passed/, 'a test run through the link loads each test file once', $r->{all} );
@@ -619,6 +643,38 @@ sub test_init_writes_no_scratch_ignore
     my $r = init_in( $self, $p );
     $self->eq_or_die( $r->{exit}, 0, 'init reruns', $r->{all} );
     $self->eq_or_die( scalar( $lines->() ), 0, 'a rerun adds none' );
+    return 1;
+}
+
+sub test_init_commits_only_its_files
+{
+    my ($self) = @_;
+    my $p     = initialized();
+    my $git   = sub { my ( $dir, @args ) = @_; return trim( $self->ok_cmd( 'git', '-C', "$p/$dir", @args )->{out} ); };
+    my $plans = '.plans';
+    put( "$p/.plans/current/P1-mine.md", "# P-1\n" );
+    put( "$p/.plans/.gitignore", join( "\n", grep { $_ ne 'pickup/*' } split( /\n/, text("$p/.plans/.gitignore") ) ) . "\n" );
+    put( "$p/.agents/skills/aapp-active/SKILL.md", "retired\n" );
+    unlink("$p/.plans/plans_road_map.md");
+    $git->( $plans, 'add', 'current/P1-mine.md', '.gitignore', 'plans_road_map.md' );
+    $git->( $plans, 'commit', '-qm', 'test: a plan of another session' );
+    $git->( '.agents', 'add', '-f', 'skills/aapp-active/SKILL.md' );
+    $git->( '.agents', 'commit', '-qm', 'test: a retired skill' );
+    put( "$p/.plans/current/P1-mine.md", "# P-1\nAn uncommitted edit.\n" );
+    put( "$p/.plans/ISSUES.md", text("$p/.plans/ISSUES.md") . "A staged edit.\n" );
+    $git->( $plans, 'add', 'ISSUES.md' );
+    put( "$p/.plans/pickup/note.md", "a pickup file\n" );
+    my $r = init_in( $self, $p );
+    $self->eq_or_die( $r->{exit}, 0, 'init succeeds', $r->{all} );
+    my $made = $git->( $plans, 'show', '--name-status', '--format=', 'HEAD' );
+    $self->match_or_die( $made, qr/^A\tplans_road_map\.md$/m, "init commits the file it wrote" );
+    $self->true_or_die( $made !~ m{P1-mine|ISSUES\.md|pickup/}, "init's commit holds none of another session's files", $made );
+    my $status = $git->( $plans, 'status', '--porcelain' );
+    $self->match_or_die( $status, qr{^ M current/P1-mine\.md$}m, 'the uncommitted edit stays uncommitted' );
+    $self->match_or_die( $status, qr{^M  ISSUES\.md$}m,          'the staged edit stays staged' );
+    $self->match_or_die( $status, qr{^\?\? pickup/$}m,           'the pickup file stays untracked' );
+    $self->match_or_die( $git->( '.agents', 'show', '--name-status', '--format=', 'HEAD' ), qr{^D\tskills/aapp-active/SKILL\.md$}m,
+        'a file init removes is committed as removed' );
     return 1;
 }
 
@@ -730,7 +786,7 @@ sub test_manifest_and_help_tiers
     my ($self) = @_;
     my $manifest = text("$self->{kit}/lib/verbs.tsv");
     my $rows     = grep { /\S/ && !/^\s*#/ } split( /\n/, $manifest );
-    $self->true_or_die( $rows >= 28, 'lib/verbs.tsv holds the verbs', $rows );
+    $self->true_or_die( $rows >= 27, 'lib/verbs.tsv holds the verbs', $rows );
     $self->match_or_die( $manifest, qr/\Q$_\E/, "the $_ tier" ) for qw(daily setup sync hooks ai);
     my $r    = $self->run_cmd( "$self->{kit}/aapp", 'help' );
     my $help = $r->{out} . $r->{err};
@@ -739,14 +795,6 @@ sub test_manifest_and_help_tiers
         'Attribution & Metadata (AI Switchboard):';
     $self->true_or_die( $help !~ m{lib/docs/verbs/}, 'the contract column never shows' );
     $self->match_or_die( $help, qr/^  plan +Display educational planning switchboard or query blueprints$/m, 'a verb line' );
-    return 1;
-}
-
-sub test_hooks_events_catalog
-{
-    my ($self) = @_;
-    my $out = run_in( $self, project( $self, 't57_proj' ), {}, "$self->{kit}/aapp", 'hooks', 'events' )->{all};
-    $self->match_or_die( $out, qr/\Q$_\E/, "the catalog names $_" ) for 'Supported Lifecycle Events Catalog', 'pre-freeze', 'on-sync', 'post-freeze';
     return 1;
 }
 

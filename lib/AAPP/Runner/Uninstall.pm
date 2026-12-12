@@ -6,10 +6,18 @@ use utf8;
 use 5.026;
 
 use File::Path ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
-use AAPP::Paths ();
-# Loaded now: uninstall removes the installed kit's lib/ before it asks git where the hooks are.
-use AAPP::Git ();
+use AAPP::Constants qw(RETURN_OK);
+use AAPP::Paths  ();
+use AAPP::Runner ();
+use AAPP::Util   ();
+# Loaded now: uninstall removes the installed kit's lib/ before it asks git where the hooks are, and
+# before its result is rendered.
+use AAPP::Git    ();
+use AAPP::JSON   ();
+use AAPP::Logger ();
+
+# 'uninstall'
+our %SPEC = ( verb => 'uninstall', texts => 0 );
 
 # The executables an install puts into the bin folder, the current one and two retired names.
 our @BINARIES = qw(aapp aapp-init aapp-install);
@@ -22,46 +30,55 @@ our $DEV_END   = '# <<< aapp-pre-commit-develop (P-34) <<<';
 # Purpose   : 'aapp uninstall': removes the aapp executable from the bin folder and the installed kit;
 #             inside a repository also its develop-only pre-commit engine and wrapper block. Shell rc
 #             files are left as they are.
-# Returns   : RETURN_OK; RETURN_FAIL for an argument or when no home is known.
+# Returns   : The result: removed (the paths removed), develop_hook (whether the develop-only hook went);
+#             a refusal for an argument or when no home is known.
 sub run
 {
     my ( $class, @args ) = @_;
-    if (@args) {
-        print STDERR "❌ Error: Unknown option '$args[0]'.\nUsage: aapp uninstall\n";
-        return RETURN_FAIL;
+    my ( $rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
     }
     my $share = AAPP::Paths::install_dir();
     my $bin   = AAPP::Paths::bin_dir();
     if ( !defined $share || !defined $bin ) {
-        print STDERR "❌ Error: No home folder is known (HOME is not set); nothing was removed.\n";
-        return RETURN_FAIL;
+        return AAPP::Runner::refusal('No home folder is known (HOME is not set); nothing was removed.');
     }
     print "🗑️  Uninstalling AAPP global tools...\n";
-    my $removed = 0;
+    my @removed;
     foreach my $path ( map {"$bin/$_"} @BINARIES ) {
         next if !-e $path && !-l $path;
         unlink($path);
         print "   • Removed $path\n";
-        $removed = 1;
+        push @removed, $path;
     }
     if ( -l $share ) {
         unlink($share);
         print "   • Removed $share\n";
-        $removed = 1;
+        push @removed, $share;
     } elsif ( -e $share ) {
         File::Path::remove_tree($share);
         print "   • Removed $share\n";
-        $removed = 1;
+        push @removed, $share;
     }
-    $removed = 1 if _remove_develop_hook();
+    my $hook    = _remove_develop_hook();
+    my $removed = @removed || $hook;
     if ($removed) {
         print "✨ Uninstallation complete.\n";
         print "ℹ️  Note: Any PATH export lines added to your shell rc file were left untouched.\n";
     } else {
         print "ℹ️  No AAPP installation found in $bin or $share.\n";
     }
-    return RETURN_OK;
+    my %data;
+    AAPP::JSON::set_key( \%data, 'removed',      \@removed );
+    AAPP::JSON::set_key( \%data, 'develop_hook', $hook ? $AAPP::JSON::true : $AAPP::JSON::false );
+    return { rc => RETURN_OK, message => '', data => \%data, notices => [] };
 }
+
+# Usage     : if ( AAPP::Runner::Uninstall->stream() ) { ... }
+# Purpose   : Declares the removal a stream: its progress lines print as they come, to stderr under json.
+# Returns   : 1
+sub stream { return 1; }
 
 # Usage     : my $removed = _remove_develop_hook()
 # Purpose   : Inside a repository, removes the develop-only pre-commit engine and the wrapper's develop

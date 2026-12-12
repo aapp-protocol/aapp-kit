@@ -5,22 +5,31 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
-use AAPP::Logger ();
+use AAPP::Constants qw(RETURN_OK);
+use AAPP::JSON   ();
 use AAPP::Paths  ();
+use AAPP::Runner ();
+use AAPP::Util   ();
+
+# 'version' (aliases '-v', '--version', lib/aliases.tsv)
+our %SPEC = ( verb => 'version', texts => 0 );
 
 # Usage     : AAPP::Runner::Version->run()
-# Purpose   : 'aapp version' (-v, --version): prints the kit's version.
-# Returns   : RETURN_OK; RETURN_FAIL when an argument is given.
+# Purpose   : 'aapp version': the kit's version, printed as 'aapp version <v>'.
+# Returns   : The result: kit_version; a refusal for an argument.
 sub run
 {
     my ( $class, @args ) = @_;
-    if (@args) {
-        AAPP::Logger::print_msg( 'ERROR', "Unknown option '$args[0]'. Usage: aapp version" );
-        return RETURN_FAIL;
+    my ( $rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
     }
-    print 'aapp version ' . version() . "\n";
-    return RETURN_OK;
+    my %data;
+    AAPP::JSON::set_key( \%data, 'kit_version', version() );
+    if ( !$AAPP::Runner::global_json ) {
+        print "aapp version $data{kit_version}\n";
+    }
+    return { rc => RETURN_OK, message => '', data => \%data, notices => [] };
 }
 
 # Usage     : my $v = AAPP::Runner::Version::version()

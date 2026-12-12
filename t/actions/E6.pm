@@ -444,7 +444,7 @@ AAPP::Tests::register_action(
                 AAPP::Tests::write_text( '.agents/hooks/test-gate.sh',
                     AAPP::Tests::read_text("$self->{kit}/examples/hooks/test-gate.sh.sample") =~ s/^TEST_CMD=.*$/TEST_CMD='pwd > $dir\/cwd'/mr );
                 chmod( 0755, '.agents/hooks/rec.sh', '.agents/hooks/test-gate.sh' );
-                my $lines = join( '', map { AAPP::T::Actions::E0::verb_ok( $self, 'hook-hash', ".agents/hooks/$_", 'pre-done', '20', 'gate' )->{out} } qw(rec.sh test-gate.sh) );
+                my $lines = join( '', map { AAPP::T::Actions::E0::verb_ok( $self, 'hooks', 'hash', ".agents/hooks/$_", 'event', 'pre-done', 'timeout', '20', 'mode', 'gate' )->{out} } qw(rec.sh test-gate.sh) );
                 AAPP::Tests::write_text( $registry, $kept . join( '', map {"$_\n"} grep {/^pre-done/} split( /\n/, $lines ) ) );
                 my $pc = $wt_started->('dwc');
                 $c{payload} = done_case( $self, $pc, 'no-integrate' );
@@ -1024,7 +1024,7 @@ AAPP::Tests::register_action(
                 File::Path::make_path('.agents/hooks');
                 AAPP::Tests::write_text( '.agents/hooks/rec.sh', "#!/usr/bin/env bash\ncat > \"$payload\"\n" );
                 chmod( 0755, '.agents/hooks/rec.sh' );
-                my $line = AAPP::T::Actions::E0::verb_ok( $self, 'hook-hash', '.agents/hooks/rec.sh', 'post-abort', '20', 'notify' )->{out};
+                my $line = AAPP::T::Actions::E0::verb_ok( $self, 'hooks', 'hash', '.agents/hooks/rec.sh', 'event', 'post-abort', 'timeout', '20', 'mode', 'notify' )->{out};
                 AAPP::Tests::write_text( $registry, $kept . join( '', map {"$_\n"} grep {/^post-abort/} split( /\n/, $line ) ) );
                 my $ph = ab_plan( $self, 'ab-hook' );
                 $c{hook} = { %{ abort_case( $self, $ph, 'reason', 'Hooked' ) }, payload => -f $payload ? AAPP::Tests::read_text($payload) : '' };

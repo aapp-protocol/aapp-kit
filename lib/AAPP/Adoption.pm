@@ -546,10 +546,10 @@ our @RULES = (
       "Call `.githooks/aapp-pre-commit` from your pre-commit hook." ],
     [ 'GATE-TEST', '🛡️ Hooks & Gates', 'docs/reference/04-plugin-and-hook-engine.md',
       \&_trig_always, \&_chk_gate_test,
-      "Register a pre-done test gate from examples/hooks/test-gate.sh.sample with aapp hook-hash; tick it when you do not want one." ],
+      "Register a pre-done test gate from examples/hooks/test-gate.sh.sample with aapp hooks hash; tick it when you do not want one." ],
     [ 'EVENT-LOG', '🛡️ Hooks & Gates', 'docs/reference/09-event-telemetry.md',
       \&_trig_always, \&_chk_event_log,
-      "Register an observer event logger hook from examples/hooks/event-logger.sample with aapp hook-hash; tick it when you do not want one." ],
+      "Register an observer event logger hook from examples/hooks/event-logger.sample with aapp hooks hash; tick it when you do not want one." ],
 
     # 🛠️ Build Tools
     [ 'MONO-NX', '🛠️ Build Tools', 'docs/concepts/01-worktree-architecture.md',

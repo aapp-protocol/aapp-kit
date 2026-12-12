@@ -5,7 +5,9 @@
 # Listens to `post-pickup` observer events and synchronizes pickup changes.
 #
 # Registration:
-#   aapp hook-hash examples/hooks/pickup-sync.sh post-pickup 30 notify
+#   aapp hooks hash examples/hooks/pickup-sync.sh event post-pickup timeout 30 mode notify
+#
+# Dry run (`aapp hooks test`, AAPP_DRY_RUN=1): it only prints, so it runs as for real.
 # ==============================================================================
 set -e
 

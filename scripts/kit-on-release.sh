@@ -28,9 +28,9 @@ if [ ! -t 0 ]; then
     STDIN_DATA="$(cat)"
 fi
 
-# Dry-run test mode (e.g. `aapp hook-test on-release`)
-if printf '%s' "$STDIN_DATA" | grep -q '"test"[[:space:]]*:[[:space:]]*true'; then
-    echo "🧪 [kit-on-release] Dry-run mock test detected (test: true). Validating hook syntax and paths."
+# Dry run (`aapp hooks test on-release`): AAPP_DRY_RUN=1; change nothing.
+if [ "${AAPP_DRY_RUN:-}" = "1" ]; then
+    echo "🧪 [kit-on-release] Dry run: would set AAPP_VERSION in aapp and the protocol markers under templates/ to ${AAPP_RAW_VERSION:-<version>}."
     exit 0
 fi
 

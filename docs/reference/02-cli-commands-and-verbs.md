@@ -47,7 +47,7 @@ A target or keyword is taken by one of four counts: `one` (exactly one), `option
 
 **Refusals.** An argument the command does not know refuses the whole command before anything is written, even when every other argument is valid; each refusal ends with `see 'aapp help <verb>'`. Under `json` a refusal is the error document with the code `usage` ([08. JSON Output](08-output-json.md)).
 
-**Aliases.** A command has one name. The conventional aliases are lines of `lib/aliases.tsv`, each with its reason; `aapp` looks a name up there after the commands themselves.
+**Aliases.** A command has one name. The conventional aliases are lines of `lib/aliases.tsv`, each with its reason; `aapp` looks a name up there after the commands themselves. Among them: `update` for `upgrade` (the usual name of a self-update), `-v` and `--version` for `version`, `-h` and `--help` for `help` (the Unix convention).
 
 ---
 
@@ -358,7 +358,7 @@ Settings: [Attribution & Notes](03-configuration-matrix.md#attribution--notes). 
 - Installs the kit for your user: `aapp` in `~/.local/bin`, its files in `${XDG_DATA_HOME:-~/.local/share}/aapp-kit/`; offers to add `~/.local/bin` to `PATH`. It then deletes the clone it ran from, unless that is a development clone ([CONTRIBUTING.md](../../CONTRIBUTING.md)).
 
 ### `aapp upgrade`
-- Fetches the latest kit (`AAPP_UPSTREAM_URL`, default the public repository) and installs it; then run `aapp init` in each project.
+- Fetches the latest kit (`AAPP_UPSTREAM_URL`, default the public repository) and installs it; then run `aapp init` in each project. `aapp update` is the same command.
 
 ### `aapp develop`
 - Makes this clone the installed kit, through links, so edits are live everywhere ([CONTRIBUTING.md](../../CONTRIBUTING.md)). Takes no argument; with `json` the document names the links it made ([08. JSON Output](08-output-json.md#a-commands-document)).
@@ -419,11 +419,16 @@ Skill: `/aapp-pause`.
 ## 4. Hooks & Plugins
 
 ```text
-aapp hooks [events]
-aapp plugins
-aapp hook-test <event> [plan-id]      (also: aapp hook-run)
-aapp hook-hash <file> [event] [timeout] [mode]
+aapp hooks list | hooks events | hooks test <event> [ <plan-id> ] | hooks hash <path> [ event <event> ] [ timeout <seconds> ] [ mode <mode> ]
+aapp plugins list
 ```
+- `hooks list`: the registered hooks with their mode, timeout and state, the local overrides, the samples.
+- `hooks events`: the lifecycle events catalog.
+- `hooks test <event> [ <plan-id> ]`: a dry run of the event's handlers; `<event>` must be in the catalog.
+- `hooks hash <path> …`: the handler's registry line; `event` defaults to `pre-freeze`, `timeout` to 10, `mode` to `notify` for a `post-*` event, else `gate`.
+- `plugins list`: the kit's reserved plugins, then your own.
+- `aapp hooks` or `aapp plugins` alone prints its help.
+
 What each does: [04. Plugin & Hook Engine §9](04-plugin-and-hook-engine.md#9-hook-and-plugin-commands). Any other word that names a plugin in `.agents/skills/<name>/` runs that plugin: `aapp <name> [args…]` ([§10](04-plugin-and-hook-engine.md#10-plugins-as-commands)).
 
 ---

@@ -858,7 +858,7 @@ sub test_subjects_and_event
     my $hook  = "$self->{scratch}/amend-post.sh";
     AAPP::Tests::write_text( $hook, "#!/usr/bin/env bash\ncat > \"$flags/amend-post.json\"\n" );
     chmod( 0755, $hook ) or die "cannot chmod $hook: $!\n";
-    my $hashed = ok_call( $self, $self->verb_call( 'hook-hash', $hook, 'post-amend', '10', 'notify' ), 'hook-hash post-amend' );
+    my $hashed = ok_call( $self, $self->verb_call( 'hooks', 'hash', $hook, 'event', 'post-amend', 'timeout', '10', 'mode', 'notify' ), 'hooks hash post-amend' );
     my ($row) = grep {/^post-amend\t/} split( /\n/, $hashed->{out} );
     my $registry = '.agents/skills/aapp-hooks/registry.tsv';
     File::Path::make_path( $registry =~ s{/[^/]+\z}{}r );

@@ -9,8 +9,14 @@ use File::Basename ();
 use File::Copy     ();
 use File::Find     ();
 use File::Path     ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
-use AAPP::Paths ();
+use AAPP::Constants qw(RETURN_OK);
+use AAPP::JSON   ();
+use AAPP::Paths  ();
+use AAPP::Runner ();
+use AAPP::Util   ();
+
+# 'install'
+our %SPEC = ( verb => 'install', texts => 0 );
 
 # What an install copies from the kit into the share folder: folders, then files. No tests (P-126).
 our @KIT_FOLDERS = qw(lib templates examples docs);
@@ -29,24 +35,23 @@ our @DEVELOP_NAMES = qw(aapp-develop-kit agent-planning-kit);
 #             manuals) into the share folder and the executable into the bin folder, replacing links a
 #             develop install left; advises on PATH; removes the installer clone when it holds only the
 #             kit and no changes.
-# Returns   : RETURN_OK; RETURN_FAIL for an argument, a source without templates, or a failed copy.
+# Returns   : The result: kit_version, binary, share; a refusal for an argument, a source without
+#             templates, or a failed copy.
 sub run
 {
     my ( $class, @args ) = @_;
-    if (@args) {
-        print "❌ Error: Unknown option '$args[0]'.\nUsage: aapp install\n";
-        return RETURN_FAIL;
+    my ( $rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($parsed);
     }
     my $src   = $ENV{AAPP_SCRIPT_DIR} // '';
     my $share = AAPP::Paths::install_dir();
     my $bin   = AAPP::Paths::bin_dir();
     if ( $src eq '' || !-d "$src/templates" || !-f "$src/templates/pre-commit" ) {
-        print "❌ Error: templates/ not found next to this script ($src).\n   Re-clone the full AAPP repository and run 'aapp install' from inside it.\n";
-        return RETURN_FAIL;
+        return AAPP::Runner::refusal("templates/ not found next to this script ($src). Re-clone the full AAPP repository and run 'aapp install' from inside it.");
     }
     if ( !defined $share || !defined $bin ) {
-        print STDERR "❌ Error: No home folder is known (HOME is not set); nothing was installed.\n";
-        return RETURN_FAIL;
+        return AAPP::Runner::refusal('No home folder is known (HOME is not set); nothing was installed.');
     }
     print "🚀 Installing Asymmetric Agent Planning Protocol (AAPP v" . ( $ENV{AAPP_VERSION} // '' ) . ")...\n";
     my $bin_created = -d $bin ? 0 : 1;
@@ -56,8 +61,7 @@ sub run
         next if -d $dir;
         File::Path::make_path($dir);
         if ( !-d $dir ) {
-            print STDERR "❌ Error: Cannot create $dir.\n";
-            return RETURN_FAIL;
+            return AAPP::Runner::refusal("Cannot create $dir.");
         }
     }
     print "📦 Copying libraries and templates to $share...\n";
@@ -65,29 +69,35 @@ sub run
     foreach my $dir (@KIT_FOLDERS) {
         next if !-d "$src/$dir";
         if ( !copy_tree( "$src/$dir", "$share/$dir" ) ) {
-            print STDERR "❌ Error: Cannot copy $src/$dir to $share/$dir.\n";
-            return RETURN_FAIL;
+            return AAPP::Runner::refusal("Cannot copy $src/$dir to $share/$dir.");
         }
     }
     foreach my $file (@KIT_FILES) {
         next if !-f "$src/$file";
         if ( !File::Copy::copy( "$src/$file", "$share/$file" ) ) {
-            print STDERR "❌ Error: Cannot copy $src/$file: $!\n";
-            return RETURN_FAIL;
+            return AAPP::Runner::refusal("Cannot copy $src/$file: $!");
         }
     }
     chmod( 0755, grep {-f} glob("$share/templates/*") );
     print "🔧 Installing binary into $bin...\n";
     if ( !File::Copy::copy( "$src/aapp", "$bin/aapp" ) || !chmod( 0755, "$bin/aapp" ) ) {
-        print STDERR "❌ Error: Cannot install $bin/aapp: $!\n";
-        return RETURN_FAIL;
+        return AAPP::Runner::refusal("Cannot install $bin/aapp: $!");
     }
     path_advice( $bin, $bin_created );
     _consume($src) if !$ENV{AAPP_IS_UPGRADE};
     print "\n✨ AAPP successfully installed!\n➡️  Binary:   $bin/aapp\n➡️  Share:    $share\n\n";
     print "To initialize any git project with AAPP, run from your project root:\n  aapp init\n";
-    return RETURN_OK;
+    my %data;
+    AAPP::JSON::set_key( \%data, 'kit_version', $ENV{AAPP_VERSION} // '' );
+    AAPP::JSON::set_key( \%data, 'binary',  "$bin/aapp" );
+    AAPP::JSON::set_key( \%data, 'share',   $share );
+    return { rc => RETURN_OK, message => '', data => \%data, notices => [] };
 }
+
+# Usage     : if ( AAPP::Runner::Install->stream() ) { ... }
+# Purpose   : Declares the install a stream: its progress lines print as they come, to stderr under json.
+# Returns   : 1
+sub stream { return 1; }
 
 # Usage     : my $ok = copy_tree($from, $to)
 # Purpose   : Copies a folder recursively, keeping file modes and symbolic links as links.

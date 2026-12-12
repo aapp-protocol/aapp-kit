@@ -69,7 +69,7 @@ chmod +x .agents/skills/release-check/run
 ### 3. Discover and Execute Your Command
 List all installed action plugins:
 ```bash
-aapp plugins
+aapp plugins list
 ```
 Notice that `release-check` appears under **Your Plugins**.
 

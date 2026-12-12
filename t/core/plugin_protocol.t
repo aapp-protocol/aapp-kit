@@ -237,6 +237,27 @@ sub test_write_verb_refused_inside_plugin
     return 1;
 }
 
+sub test_hooks_reads_inside_plugin
+{
+    my ($self) = @_;
+    my ( $list, $plugins, $test ) = ( here('hooks.list'), here('plugins.list'), here('hooks.test') );
+    my $sha = short_head($self);
+    plugin( 'cat >/dev/null', '[ -n "$INNER" ] && { echo \'{"status": "ok"}\'; exit 0; }; export INNER=1',
+        qq{aapp hooks list > "$list" 2>&1; echo "rc=\$?" >> "$list"},
+        qq{aapp plugins list > "$plugins" 2>&1; echo "rc=\$?" >> "$plugins"},
+        qq{aapp hooks test pre-freeze > "$test" 2>&1; echo "rc=\$?" >> "$test"},
+        'echo \'{"status": "ok"}\'' );
+    $self->run_cmd( 'aapp', 'issue', 'close', '14', 'sha', $sha, 'summary', 'Fixed.' );
+    my $l = AAPP::Tests::read_text($list);
+    $self->true_or_die( $l =~ /^rc=0/m && $l =~ /AAPP Lifecycle Hooks/, 'hooks list runs during a plugin step', $l );
+    my $p = AAPP::Tests::read_text($plugins);
+    $self->true_or_die( $p =~ /^rc=0/m && $p =~ /Kit Plugins/, 'plugins list runs', $p );
+    my $t = AAPP::Tests::read_text($test);
+    $self->match_or_die( $t, qr/^rc=[1-9]/m,            'hooks test is refused' );
+    $self->match_or_die( $t, qr/AAPP_PLUGIN_DO|do list/, 'and pointed to the do list' );
+    return 1;
+}
+
 sub test_timeout_ends_plugin
 {
     my ($self) = @_;

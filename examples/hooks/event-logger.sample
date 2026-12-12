@@ -8,14 +8,16 @@
 # Registration (example across post-freeze, post-commit, post-issue):
 #   cp examples/hooks/event-logger.sample .agents/hooks/event-logger
 #   chmod +x .agents/hooks/event-logger
-#   aapp hook-hash .agents/hooks/event-logger post-freeze 10 notify
-#   aapp hook-hash .agents/hooks/event-logger post-commit 10 notify
-#   aapp hook-hash .agents/hooks/event-logger post-issue 10 notify
+#   aapp hooks hash .agents/hooks/event-logger event post-freeze timeout 10 mode notify
+#   aapp hooks hash .agents/hooks/event-logger event post-commit timeout 10 mode notify
+#   aapp hooks hash .agents/hooks/event-logger event post-issue timeout 10 mode notify
 #
 # Out-of-Repo Storage Resolution:
 #   1. Environment variable: AAPP_LOG_FILE
 #   2. Repository configuration: git config aapp.logFile
 #   3. Primary default: $(git rev-parse --git-path aapp_events.jsonl)
+#
+# Dry run (`aapp hooks test`, AAPP_DRY_RUN=1): prints the line it would append and where; writes nothing.
 # ==============================================================================
 
 # Fail-safe wrapper
@@ -40,7 +42,7 @@ log_event() {
 
     local log_dir
     log_dir="$(dirname "$target_log")"
-    if [ ! -d "$log_dir" ]; then
+    if [ ! -d "$log_dir" ] && [ "${AAPP_DRY_RUN:-}" != "1" ]; then
         mkdir -p "$log_dir" 2>/dev/null || {
             echo "⚠️  [Event Logger] Could not create log directory '$log_dir'." >&2
             return 0
@@ -59,6 +61,11 @@ log_event() {
         }
         END { print "" }
     ')"
+
+    if [ "${AAPP_DRY_RUN:-}" = "1" ]; then
+        echo "[Event Logger] Dry run: would append to '$target_log': $line"
+        return 0
+    fi
 
     if [ -n "$line" ]; then
         printf '%s\n' "$line" >> "$target_log" 2>/dev/null || {

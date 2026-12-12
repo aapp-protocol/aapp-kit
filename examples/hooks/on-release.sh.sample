@@ -15,8 +15,17 @@
 # Return code protocol:
 #   - 0: Success. Mutations accepted; release continues.
 #   - non-zero: Refusal/Failure. Triggers transactional rollback.
+#
+# Dry run (`aapp hooks test`, AAPP_DRY_RUN=1): says which files it would bump; changes nothing.
 # ==============================================================================
 set -e
+
+if [ "${AAPP_DRY_RUN:-}" = "1" ]; then
+    for f in package.json pyproject.toml Cargo.toml aapp; do
+        [ -f "$f" ] && echo "🧪 [on-release] Dry run: would bump $f to ${AAPP_RAW_VERSION:-<version>}."
+    done
+    exit 0
+fi
 
 # Example 1: Node.js project (package.json)
 if [ -f "package.json" ]; then

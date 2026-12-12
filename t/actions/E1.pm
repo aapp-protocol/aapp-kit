@@ -257,7 +257,7 @@ AAPP::Tests::register_action(
                 my $registry = '.agents/skills/aapp-hooks/registry.tsv';
                 AAPP::Tests::write_text( $handler, "#!/bin/sh\ncat > /dev/null\nexit 1\n" );
                 chmod( 0755, $handler ) or die "cannot chmod $handler: $!\n";
-                my $hash = $self->verb_call( 'hook-hash', $handler, 'on-refine', '10', 'gate' )->{out};
+                my $hash = $self->verb_call( 'hooks', 'hash', $handler, 'event', 'on-refine', 'timeout', '10', 'mode', 'gate' )->{out};
                 my $prev = -f $registry ? AAPP::Tests::read_text($registry) : undef;
                 File::Path::make_path('.agents/skills/aapp-hooks');
                 AAPP::Tests::write_text( $registry, join( '', map {"$_\n"} grep {/^on-refine\t/} split( /\n/, $hash ) ) );

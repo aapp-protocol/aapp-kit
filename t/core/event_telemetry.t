@@ -35,7 +35,7 @@ sub fixture
     chmod( 0755, $LOGGER ) or die "cannot chmod $LOGGER: $!\n";
     my $lines = AAPP::Tests::read_text($REGISTRY);
     foreach my $event (@EVENTS) {
-        my $out = $self->ok_cmd( 'aapp', 'hook-hash', $LOGGER, $event, '10', 'notify' )->{out};
+        my $out = $self->ok_cmd( 'aapp', 'hooks', 'hash', $LOGGER, 'event', $event, 'timeout', '10', 'mode', 'notify' )->{out};
         $lines .= join( '', map {"$_\n"} grep {/^\Q$event\E\t/} split( /\n/, $out ) );
     }
     AAPP::Tests::write_text( $REGISTRY, $lines );

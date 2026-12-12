@@ -13,6 +13,7 @@
 # Muting: git config --unset-all aapp.hook.<event>
 #
 # Log: AAPP_DOC_GATE_LOG when set, else .plans/pickup/doc-gate.log.
+# Dry run (`aapp hooks test`, AAPP_DRY_RUN=1): says it would check; reads and writes nothing.
 # ==============================================================================
 use strict;
 use warnings;
@@ -36,5 +37,9 @@ require AAPP::State;
 
 my $plans = AAPP::State::plans_root();
 exit 0 if !defined $plans || !-d "$plans/current";
+if ( ( $ENV{AAPP_DRY_RUN} // '' ) eq '1' ) {
+    print "[doc-write-check] Dry run: would check the plans in $plans/current and log stray writes.\n";
+    exit 0;
+}
 AAPP::Doc::write_check_report( $plans, { event => $ENV{AAPP_EVENT}, plan => $ENV{AAPP_PLAN_FILE}, test => $ENV{AAPP_DOC_TEST}, log => $ENV{AAPP_DOC_GATE_LOG} } );
 exit 0;

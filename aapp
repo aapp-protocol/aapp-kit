@@ -14,13 +14,15 @@ use Cwd            ();
 use File::Basename ();
 use File::Spec     ();
 
-# The commands that run outside a repository: terminal output or machine-level installers.
-our @OUTSIDE_REPO = qw(version -v --version help -h --help install upgrade update uninstall develop);
+# The commands that run outside a repository, by their canonical names (an alias resolves first):
+# terminal output or machine-level installers.
+our @OUTSIDE_REPO = qw(version help install upgrade uninstall develop);
 
-# The commands a plugin step may run: they only read (P-77). A pattern matches "<command> <word>".
+# The commands a plugin step may run, by their canonical names: they only read (P-77). A pattern
+# matches "<command> <word>"; 'hooks test' runs handlers, so it is no read.
 our @PLUGIN_STEP_READS = (
-    qr/^(?:status|plugins|plugin-status|hooks|hook-status) /,
-    qr/^(?:version|-v|--version|help|-h|--help) /,
+    qr/^(?:status|version|help) /,
+    qr/^(?:hooks list|hooks events|hooks hash|plugins list)$/,
     qr/^(?:plan status|issue list|note show|companion list|companion status)$/,
 );
 
@@ -62,7 +64,8 @@ sub main
     }
 
     my @words = command_words($cmd);
-    if ( !grep { $_ eq $cmd } @OUTSIDE_REPO ) {
+    my $name  = @words ? join( ' ', @words ) : $cmd;
+    if ( !grep { $_ eq $name } @OUTSIDE_REPO ) {
         my $root = repo_root();
         if ( !defined $root ) {
             print STDERR "❌ Error: 'aapp $cmd' must be run inside a Git repository.\n";
@@ -72,7 +75,7 @@ sub main
     }
 
     if ( ( $ENV{AAPP_PLUGIN_STEP} // '' ) ne '' ) {
-        my $line = $cmd . ' ' . ( $args[0] // '' );
+        my $line = $name . ' ' . ( $args[0] // '' );
         if ( !grep { $line =~ $_ } @PLUGIN_STEP_READS ) {
             my $shown = $cmd . ( @args ? " $args[0]" : '' );
             print STDERR "❌ [Plugin] 'aapp $shown' changes the project and cannot run during a plugin step ($ENV{AAPP_PLUGIN_STEP}).\n";
@@ -87,16 +90,12 @@ sub main
 }
 
 # Usage     : my @words = command_words($cmd)
-# Purpose   : The command a first word names: a conventional alias, or its name through
-#             AAPP::Runner::canonical_name (its module, then lib/aliases.tsv, where the plan words' short
-#             forms are).
+# Purpose   : The command a first word names, through AAPP::Runner::canonical_name (its module, then
+#             lib/aliases.tsv, where the conventional aliases and the plan words' short forms are).
 # Returns   : The command's words ('plan', 'draft'); an empty list for a word that names no command.
 sub command_words
 {
     my ($cmd) = @_;
-    $cmd = 'upgrade' if $cmd eq 'update';
-    $cmd = 'version' if $cmd eq '-v' || $cmd eq '--version';
-    $cmd = 'help'    if $cmd eq '-h' || $cmd eq '--help';
     my ( $rc, $name ) = AAPP::Runner::canonical_name($cmd);
     return $rc == AAPP::Constants::RETURN_OK() ? split( / /, $name ) : ();
 }

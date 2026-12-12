@@ -18,6 +18,7 @@ Observer hooks allow teams to track planning progress, audit commit attribution,
 - **Out-of-Repo Logging.** Observer hooks should record events strictly outside the Git-tracked workspace (for example, in `.git/aapp_events.jsonl` or an external logging directory) to preserve repository portability and prevent write-guard refusals.
 - **Shapes & Values.** All strings are UTF-8. Times are UTC ISO-8601 (`YYYY-MM-DDTHH:MM:SSZ`). Repository paths are relative to repository root, except `repository.root` which names the absolute path of the checkout.
 - **Unified Issue Telemetry.** All issue state transitions emit a single observer event, `post-issue`, using the `command: "issue"` and `event: "<action>"` model aligned with kit plugins.
+- **Dry Runs.** `aapp hooks test <event>` adds `"dry_run": true` to `data` and sets `AAPP_DRY_RUN=1` in the handler's environment; nothing else sets them. A handler on a dry run changes nothing, says what it would do and exits as it would for real ([04 §9.1](04-plugin-and-hook-engine.md#91-dry-runs-aapp-hooks-test)). A logging observer prints the line it would write instead of writing it.
 
 ## The objects
 

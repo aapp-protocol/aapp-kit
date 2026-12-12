@@ -6,3 +6,8 @@ start	plan start	a daily lifecycle verb the skills use
 freeze-start	plan freeze-start	a daily lifecycle verb the skills use
 done	plan done	a daily lifecycle verb the skills use
 active	plan active	a daily lifecycle verb the skills use
+update	upgrade	the usual name of a self-update
+-v	version	the Unix convention every command line answers
+--version	version	the Unix convention every command line answers
+-h	help	the Unix convention every command line answers
+--help	help	the Unix convention every command line answers

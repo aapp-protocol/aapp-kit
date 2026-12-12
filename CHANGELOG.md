@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- the setup commands read the grammar and answer through the result renderer; hooks and plugins are nouns (hooks list, events, test, hash; plugins list); hooks test sets dry_run and AAPP_DRY_RUN; aliases come from one table (`P-218`)
 - aapp commit takes its message last, after its options; a request commit is aapp commit request <n> "<msg>"; amend takes msg "<msg>" (`P-211`)
 - sync, pull, push, companion, note and ai read the grammar and answer through the result renderer; note stage takes its text last (`P-219`)
 - every issue command reads the grammar and answers through the result renderer; issue type from the project's list, in its own letters; one abort ends an open fix or withdraws the issue (`P-210`)

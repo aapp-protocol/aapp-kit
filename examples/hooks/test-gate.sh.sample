@@ -9,7 +9,10 @@
 # Setup:
 #   cp examples/hooks/test-gate.sh.sample .agents/hooks/test-gate.sh
 #   set TEST_CMD below, then register (timeout covers the whole suite):
-#   aapp hook-hash .agents/hooks/test-gate.sh pre-done 900 gate
+#   aapp hooks hash .agents/hooks/test-gate.sh event pre-done timeout 900 mode gate >> .agents/skills/aapp-hooks/registry.tsv
+#
+# Dry run (`aapp hooks test`, AAPP_DRY_RUN=1): the tests run, as the gate's decision depends on
+# them; a TEST_CMD that writes outside its build folders should check AAPP_DRY_RUN itself.
 #
 # TEST_CMD runs in the plan's checkout: call the project's own tools from it
 # (npm test, ./gradlew test, ./scripts/test.sh), never a globally installed copy

@@ -129,12 +129,12 @@ Centralizes hook triggers and plugin contracts structured around execution timin
 
 | Command | Role & Purpose |
 | :--- | :--- |
-| `aapp hooks` | Audit registered lifecycle hooks and verify SHA256 integrity (or `aapp hooks events`) |
-| `aapp hook-test` | Dry-run test a lifecycle event trigger with mock payload |
-| `aapp hook-run` | Execute a registered hook handler with specified payload |
-| `aapp hook-hash` | Compute SHA256 registration hash for hook script |
+| `aapp hooks list` | Audit registered lifecycle hooks and verify SHA256 integrity |
+| `aapp hooks events` | The lifecycle events catalog: gates, delegates, observers |
+| `aapp hooks test <event> [ <plan-id> ]` | Dry run of an event's handlers: `"dry_run": true` in the payload, `AAPP_DRY_RUN=1` in the environment; a handler that ignores it acts for real |
+| `aapp hooks hash <path> [ event <e> ] [ timeout <s> ] [ mode gate\|notify ]` | The handler's five-column `registry.tsv` line; append it with `>> .agents/skills/aapp-hooks/registry.tsv` |
 | Test gate | `examples/hooks/test-gate.sh.sample` on `pre-done`: `done` refuses unless `TEST_CMD` passes; with `DOCS_PATHS` set, a plan that changed only those files runs `DOCS_TEST_CMD` instead |
-| `aapp plugins` | List kit-reserved plugins (`lib/plugins.tsv`, installed or not), then your own from `.agents/skills/` |
+| `aapp plugins list` | List kit-reserved plugins (`lib/plugins.tsv`, installed or not), then your own from `.agents/skills/` |
 
 Action plugin entrypoints reside at `.agents/skills/{name}/run` (extension-agnostic executable: binary, `.sh`, `.py`). Kit-reserved names live in the shipped registry `lib/plugins.tsv` (never edit it; avoid the `aapp-` prefix for your own). Standard providers: `aapp-planid`, `aapp-issue-tracker` (JSON envelope on stdin, one JSON object on stdout).
 
