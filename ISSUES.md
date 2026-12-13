@@ -4,7 +4,6 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| #302 | `Medium` | `CORE` | 2026-12-13 | `lib/AAPP/Runner/Amend.pm`, `lib/AAPP/State.pm` | A committed file request holds its file until done, yet the write guard no longer grants it and withdraw refuses it: a plan cannot change the same requested file twice. |  | 🟡 `Incubated` | `feature/cli-grammar-standardization` |
 | #301 | `Medium` | `CORE` | 2026-12-12 | `lib/AAPP/Runner/Amend.pm` | 'aapp amend request <pid> heading' records a heading that names no section of the group plan (one without its path suffix); only 'decision' refuses it, after approval. |  | 🟡 `Incubated` |  |
 | #300 | `Low` | `CORE` | 2026-12-12 | `docs/reference/14-agent-skills-and-slash-commands.md` | The /aapp-pause row gives the old 'aapp pause [shared] [reason]' form; the command is 'aapp pause hold [ shared ] [ reason "<text>" ]'. |  | 🟡 `Incubated` |  |
 | #299 | `Low` | `CORE` | 2026-11-28 | `lib/AAPP/Git/Tree.pm`, `lib/AAPP/Plan.pm`, `lib/AAPP/Issue.pm` | group_merge_parent and group_done_prepare both call _merge_in -> Tree::merge without -m, producing identical 'Merge branch ... into ...' messages for two different lifecycle operations |  | 🟡 `Incubated` |  |

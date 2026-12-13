@@ -2,6 +2,7 @@
 
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #302 | `Medium` | `CORE` | 2026-12-13 | 2026-12-13 | `06743aa9` | aapp amend request: a committed request no longer holds its file against its own requester's next request | `feature/cli-grammar-standardization` |
 | #276 | `Low` | `BUG` | 2026-11-22 | 2026-11-27 | `70d7a085` | a committed file request no longer holds its file: the next change to it is a new request |  |
 | #296 | `Medium` | `BUG` | 2026-11-27 | 2026-11-27 |  | Duplicate of #276 |  |
 | #293 | `Medium` | `CLI` | 2026-11-26 | 2026-11-26 |  | Duplicate of #276 |  |
