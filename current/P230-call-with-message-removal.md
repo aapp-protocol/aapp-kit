@@ -125,8 +125,8 @@ Checked unchanged: the message and data checks of `t/verb/` (each command's fina
 - [x] Task 4.1: The hooks and the `aapp` entry print their banners through `print_msg` under their own names, and print the messages of the helpers they call (§2.3). Docs: `hooks.md` (core).
 
 ### Phase 5: Verification
-- [ ] Task 5.1: Full suite (`aapp test strict quiet`), on the feature branch; log every finding outside the Target Files as an issue (`aapp issue log`).
-- [ ] Task 5.2: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the changes (Task 0.1).
+- [x] Task 5.1: Full suite (`aapp test strict quiet`), on the feature branch; log every finding outside the Target Files as an issue (`aapp issue log`).
+- [x] Task 5.2: Nothing in `ARCHITECTURE.md` or `.agents/CODEMAP.md`: P-204's `## Architecture & Codemap` holds the changes (Task 0.1).
 
 ---
 
