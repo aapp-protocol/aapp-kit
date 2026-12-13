@@ -113,7 +113,7 @@ Checked unchanged: the message and data checks of `t/verb/` (each command's fina
 
 ### Phase 3: The commands
 - [ ] Task 3.1: The plan words (`Runner/Plan.pm` and `Runner/Plan/*`): steps printed as they return, the final message returned; `AAPP::Runner::Plan::outcome` leaves (§2.2, §2.4). Docs: `plan.md`, the sample refusal lines of `10-integration-and-rebase.md`.
-- [ ] Task 3.2: The review words (`Runner/Review/*`), the same (§2.2).
+- [x] Task 3.2: The review words (`Runner/Review/*`), the same (§2.2).
 - [ ] Task 3.3: The issue words (`Runner/Issue.pm` and `Runner/Issue/*`), the same; `AAPP::Runner::Issue::outcome` leaves (§2.4). Docs: `issue.md`.
 - [ ] Task 3.4: The group words (`Runner/Group.pm` and `Runner/Group/*`), the same. Docs: `group.md`.
 - [ ] Task 3.5: `commit` and `amend` (`Runner/Commit.pm`, `Runner/Commit/Request.pm`, `Runner/Amend.pm`); `kit` and `notice` leave (§2.4). Docs: `commit.md`.
