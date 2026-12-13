@@ -360,6 +360,7 @@ An issue fix is small by measure, held to a bounded scope checked mechanically a
 - **R56** 2026-12-13 · P-230 · `lib/AAPP/Runner/Pickup/Add.pm` · Calls AAPP::Pickup::pickup_title_max in scalar context; with get_int returning (rc, message) it must read the pair and refuse with the returned message (Task 2.1). — pending
 - **R57** 2026-12-13 · P-230 · `lib/AAPP/Runner/Pickup/Commit.pm` · Calls AAPP::Pickup::pickup_title_max in scalar context; with get_int returning (rc, message) it must read the pair and refuse with the returned message (Task 2.1). — pending
 - **R58** 2026-12-13 · P-230 · `lib/AAPP/Runner/Pickup/Edit.pm` · Calls AAPP::Pickup::pickup_title_max in scalar context; with get_int returning (rc, message) it must read the pair and refuse with the returned message (Task 2.1). — pending
+- **R59** 2026-12-13 · P-230 · `t/core/output.t` · test_width_setting reads out_width's refusal on stderr; out_width now returns it as (RETURN_FAIL, message), so the check reads ret[1] (Task 2.1). — pending
 
 ### Decisions
 - **D1** 2026-11-25 · § 2. Shared Decisions · R5 · Word checks: allow_list for severity and type, the type in the list's own letters; both row-writing commands check the lists
