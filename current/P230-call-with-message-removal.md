@@ -108,7 +108,7 @@ Checked unchanged: the message and data checks of `t/verb/` (each command's fina
 ### Phase 2: The engine returns its messages
 - [x] Task 2.1: The foundation modules return their messages: `Config`, `Paths`, `Doc`, `JSON`, `State`, `Text`, `Output`, `LockBroker`, `Pickup`, `Attribution`, `Adoption` (§2.2). Checked: Task 2.1's files above.
 - [x] Task 2.2: `Health`, `Governance`, `GroupDocs`, `Review`, `CommitEngine`, `Rebase`, `MiniPlan`, `Pause`, `Sync` return their messages; `Sync`'s progress through `print_msg` (§2.2, §2.3). Checked: Task 2.2's files above.
-- [ ] Task 2.3: `AAPP::Plan` returns its messages; its multi-step functions print their steps' messages at level 1 (§2.2).
+- [x] Task 2.3: `AAPP::Plan` returns its messages; its multi-step functions print their steps' messages at level 1 (§2.2).
 - [ ] Task 2.4: `AAPP::Issue` returns its messages; its multi-step functions print their steps' messages at level 1 (§2.2).
 
 ### Phase 3: The commands
