@@ -309,6 +309,7 @@ Checked unchanged: the message and data checks of `t/verb/` (each command's fina
 - **DEV-1** 2026-12-12 · P-204 §2 'One result and one renderer': the result becomes { rc, message, data, view } and notices leave; step lines print as they return; the JSON document drops notices and gains state, version 2.0, where §2 says fields are only added
 - **DEV-2** 2026-12-13 · Task 1.1's print_msg also reads a tag string until the last task removes it; each task converts its own files, and test_one_printer_scan lists the files not yet converted, the list emptied by the last task
 - **DEV-3** 2026-12-13 · As DEV-2 for notices: until Task 3.8 the renderer still reads a result's notices, printing them as level 1 step lines (stderr under json); the JSON envelope drops notices and gains state in Task 1.1
+- **DEV-4** 2026-12-13 · §2.2: an unreadable plan fails at the start. The plan resolver (AAPP::State::resolve_plan_path) reads the plan it found once into State's view and refuses with Doc's message when it cannot be read; later lookups read the view. Missing fields stay each caller's own case.
 
 ---
 
