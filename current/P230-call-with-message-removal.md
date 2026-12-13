@@ -106,7 +106,7 @@ Checked unchanged: the message and data checks of `t/verb/` (each command's fina
 - [x] Task 1.1: `print_msg($rc, $message, $level)`, `RETURN_WARN`, `DEFAULT_VERBOSITY`, the command name, the log line, `quiet` as verbosity 0, step lines to stderr under `json`; the renderer prints the final message at level 0 and the view; the result's `notices` and the notice loop leave; the scan test (§2.1, §2.3, §2.4). Tests: Required Tests, Task 1.1. Docs: `runner.md`, `output_json.md`, the `quiet` flag in `02-cli-commands-and-verbs.md`, `aapp.verbosity` and the log line in `03-configuration-matrix.md`, `state` in place of `notices` and version `2.0` in `08-output-json.md`. The envelope in `AAPP::JSON`.
 
 ### Phase 2: The engine returns its messages
-- [ ] Task 2.1: The foundation modules return their messages: `Config`, `Paths`, `Doc`, `JSON`, `State`, `Text`, `Output`, `LockBroker`, `Pickup`, `Attribution`, `Adoption` (§2.2). Checked: Task 2.1's files above.
+- [x] Task 2.1: The foundation modules return their messages: `Config`, `Paths`, `Doc`, `JSON`, `State`, `Text`, `Output`, `LockBroker`, `Pickup`, `Attribution`, `Adoption` (§2.2). Checked: Task 2.1's files above.
 - [ ] Task 2.2: `Health`, `Governance`, `GroupDocs`, `Review`, `CommitEngine`, `Rebase`, `MiniPlan`, `Pause`, `Sync` return their messages; `Sync`'s progress through `print_msg` (§2.2, §2.3). Checked: Task 2.2's files above.
 - [ ] Task 2.3: `AAPP::Plan` returns its messages; its multi-step functions print their steps' messages at level 1 (§2.2).
 - [ ] Task 2.4: `AAPP::Issue` returns its messages; its multi-step functions print their steps' messages at level 1 (§2.2).
