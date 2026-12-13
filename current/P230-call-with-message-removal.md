@@ -75,18 +75,18 @@ Order: P-204 §3, the last member; the group's `done` follows. Each task takes a
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
 
 Task 1.1
-- [ ] `t/core/runner.t::test_tag_from_rc` -> `print_msg` prints `ERROR` for `RETURN_FAIL`, `RETURN_ERROR`, `RETURN_DENY` and `RETURN_NOT_FOUND`, `WARN` for `RETURN_WARN`, `NOTICE` for `RETURN_OK` at level 0 and `INFO` at level 1; `RETURN_WARN` exits 0
+- [x] `t/core/runner.t::test_tag_from_rc` -> `print_msg` prints `ERROR` for `RETURN_FAIL`, `RETURN_ERROR`, `RETURN_DENY` and `RETURN_NOT_FOUND`, `WARN` for `RETURN_WARN`, `NOTICE` for `RETURN_OK` at level 0 and `INFO` at level 1; `RETURN_WARN` exits 0
 - [ ] `t/core/runner.t::test_line_names_command` -> a line reads `[ NOTICE ] [ plan:freeze ] <text>` while `plan freeze` runs; a hook's line names the hook
-- [ ] `t/core/runner.t::test_log_line_time_then_line` -> with `aapp.logFile` set the log line is the time, then the printed line; a message is logged once
-- [ ] `t/core/runner.t::test_verbosity_levels` -> at `aapp.verbosity` 0 only level 0 is printed and logged, at 1 both levels; unset is 1
-- [ ] `t/core/runner.t::test_quiet_is_verbosity_zero` -> a trailing `quiet` prints the final message and no step line, whatever `aapp.verbosity` says
-- [ ] `t/core/runner.t::test_json_step_lines_to_stderr` -> under `json` the step lines, a warning among them, are on stderr and stdout holds one document
-- [ ] `t/core/output_json.t::test_state_from_rc` -> the envelope's `state` is `notice` for `RETURN_OK`, `warning` for `RETURN_WARN` (exit 0), `error` in the error document; the envelope has no `notices`; `version` is `2.0`
-- [ ] `t/core/runner.t::test_render_prints_view` -> a result's `view` is printed as it is in text mode and left out under `json`
+- [x] `t/core/runner.t::test_log_line_time_then_line` -> with `aapp.logFile` set the log line is the time, then the printed line; a message is logged once
+- [x] `t/core/runner.t::test_verbosity_levels` -> at `aapp.verbosity` 0 only level 0 is printed and logged, at 1 both levels; unset is 1
+- [x] `t/core/runner.t::test_quiet_is_verbosity_zero` -> a trailing `quiet` prints the final message and no step line, whatever `aapp.verbosity` says
+- [x] `t/core/runner.t::test_json_step_lines_to_stderr` -> under `json` the step lines, a warning among them, are on stderr and stdout holds one document
+- [x] `t/core/output_json.t::test_state_from_rc` -> the envelope's `state` is `notice` for `RETURN_OK`, `warning` for `RETURN_WARN` (exit 0), `error` in the error document; the envelope has no `notices`; `version` is `2.0`
+- [x] `t/core/runner.t::test_render_prints_view` -> a result's `view` is printed as it is in text mode and left out under `json`
 - [ ] `t/core/runner.t::test_one_printer_scan` -> no print to STDOUT or STDERR and no tag string in a `print_msg` call in `lib/` or `aapp` outside `AAPP::Logger`, `AAPP::Runner` and `AAPP::Tests`
-- [ ] `t/core/runner.t::test_render_text` -> (altered) a result prints its message at level 0 and its view; it has no notices
-- [ ] `t/core/runner.t::test_print_msg_non_ascii_no_warning` -> (altered) the call takes `($rc, $message, $level)`
-- [ ] `t/core/output_json.t` -> (altered) its checks of `notices` read `state` instead
+- [x] `t/core/runner.t::test_render_text` -> (altered) a result prints its message at level 0 and its view; it has no notices
+- [x] `t/core/runner.t::test_print_msg_non_ascii_no_warning` -> (altered) the call takes `($rc, $message, $level)`
+- [x] `t/core/output_json.t` -> (altered) its checks of `notices` read `state` instead
 
 Task 3.8
 - [ ] `t/core/util.t::test_call_with_message` -> (removed) with the function
@@ -103,7 +103,7 @@ Checked unchanged: the message and data checks of `t/verb/` (each command's fina
 - [x] Task 0.1: At start, a deviation against P-204 §2 "One result and one renderer" (the result becomes `{ rc, message, data, view }`; `notices` leave; step lines print as they return; the JSON document drops `notices`, gains `state`, version `2.0`, where §2 says fields are only added) and a heading request on P-204's "🧱 Core State, Config, Paths, Text & JSON" section for the `Logger.pm & Runner.pm` line (`print_msg($rc, $message, $level)`, the tag from the rc, the command named, `aapp.verbosity`, the view), and one adding `ARCHITECTURE.md`'s "Output: Records, Terminal, JSON (P-91)" section to P-204's `## Architecture & Codemap` (its JSON line: `state` in place of `notices`; a run's lines on stderr).
 
 ### Phase 1: The message line
-- [ ] Task 1.1: `print_msg($rc, $message, $level)`, `RETURN_WARN`, `DEFAULT_VERBOSITY`, the command name, the log line, `quiet` as verbosity 0, step lines to stderr under `json`; the renderer prints the final message at level 0 and the view; the result's `notices` and the notice loop leave; the scan test (§2.1, §2.3, §2.4). Tests: Required Tests, Task 1.1. Docs: `runner.md`, `output_json.md`, the `quiet` flag in `02-cli-commands-and-verbs.md`, `aapp.verbosity` and the log line in `03-configuration-matrix.md`, `state` in place of `notices` and version `2.0` in `08-output-json.md`. The envelope in `AAPP::JSON`.
+- [x] Task 1.1: `print_msg($rc, $message, $level)`, `RETURN_WARN`, `DEFAULT_VERBOSITY`, the command name, the log line, `quiet` as verbosity 0, step lines to stderr under `json`; the renderer prints the final message at level 0 and the view; the result's `notices` and the notice loop leave; the scan test (§2.1, §2.3, §2.4). Tests: Required Tests, Task 1.1. Docs: `runner.md`, `output_json.md`, the `quiet` flag in `02-cli-commands-and-verbs.md`, `aapp.verbosity` and the log line in `03-configuration-matrix.md`, `state` in place of `notices` and version `2.0` in `08-output-json.md`. The envelope in `AAPP::JSON`.
 
 ### Phase 2: The engine returns its messages
 - [ ] Task 2.1: The foundation modules return their messages: `Config`, `Paths`, `Doc`, `JSON`, `State`, `Text`, `Output`, `LockBroker`, `Pickup`, `Attribution`, `Adoption` (§2.2). Checked: Task 2.1's files above.
