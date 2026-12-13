@@ -6,7 +6,7 @@
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** ⚡ In Development
-* **Base:** `72f1a478` (feature/cli-grammar-standardization)
+* **Base:** `06743aa9` (feature/cli-grammar-standardization)
 * **Worktree:** .workspace/P230 (plan/P230-call-with-message-removal)
 * **Group:** P-204
 * **Commits:** `038823a2`
