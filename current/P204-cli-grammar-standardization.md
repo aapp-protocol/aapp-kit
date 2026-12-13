@@ -356,7 +356,7 @@ An issue fix is small by measure, held to a bounded scope checked mechanically a
 - **R52** 2026-12-12 · P-220 · § 📊 Read-Only, Review, Pickup, Commit, Note, AI, Setup & Release Modules (`lib/AAPP/Runner/*.pm`) · A bare noun answers the advisory (three lines); 'aapp pickup ( list | add | … )'; 'aapp status [ short | plans ]' — applied
 - **R53** 2026-12-12 · P-230 · § 🧱 Core State, Config, Paths, Text & JSON (`lib/AAPP/`) · The Logger.pm & Runner.pm line: print_msg($rc, $message, $level), the tag from the rc, the command named, aapp.verbosity, the log line; the result { rc, message, data, view } — applied
 - **R54** 2026-12-12 · P-230 · § Output: Records, Terminal, JSON (P-91) · Add the section: the JSON line names state in place of notices, and a run's step lines on stderr — applied
-- **R55** 2026-12-13 · P-230 · `t/core/doc.t` · AAPP::Logger::quiet leaves the kit (aapp.verbosity, P-230 Task 1.1): two tests set it locally; they set $AAPP::Logger::verbosity to 0 instead — approved (Lorand Veres)
+- **R55** 2026-12-13 · P-230 · `t/core/doc.t` · AAPP::Logger::quiet leaves the kit (aapp.verbosity, P-230 Task 1.1): two tests set it locally; they set $AAPP::Logger::verbosity to 0 instead — committed
 
 ### Decisions
 - **D1** 2026-11-25 · § 2. Shared Decisions · R5 · Word checks: allow_list for severity and type, the type in the list's own letters; both row-writing commands check the lists
