@@ -365,6 +365,7 @@ An issue fix is small by measure, held to a bounded scope checked mechanically a
 - **R61** 2026-12-13 · P-230 · `lib/AAPP/Doc/Plan.pm` · AAPP::Doc->doc_read (and plan_read) now returns (RETURN_OK, $doc) or (RETURN_FAIL, message) instead of printing; this file reads its document from the pair (Task 2.1). — pending
 - **R62** 2026-12-13 · P-230 · `lib/AAPP/Runner/Group/List.pm` · AAPP::Doc->doc_read (and plan_read) now returns (RETURN_OK, $doc) or (RETURN_FAIL, message) instead of printing; this file reads its document from the pair (Task 2.1). — pending
 - **R63** 2026-12-13 · P-230 · `t/verb/plan_restore.t` · AAPP::Doc->doc_read (and plan_read) now returns (RETURN_OK, $doc) or (RETURN_FAIL, message) instead of printing; this file reads its document from the pair (Task 2.1). — pending
+- **R64** 2026-12-13 · P-230 · `t/verb/group.t` · AAPP::Doc->doc_read (and plan_read) now returns (RETURN_OK, $doc) or (RETURN_FAIL, message) instead of printing; this file reads its document from the pair (Task 2.1). — pending
 
 ### Decisions
 - **D1** 2026-11-25 · § 2. Shared Decisions · R5 · Word checks: allow_list for severity and type, the type in the list's own letters; both row-writing commands check the lists
