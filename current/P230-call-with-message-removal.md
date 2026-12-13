@@ -76,14 +76,14 @@ Order: P-204 §3, the last member; the group's `done` follows. Each task takes a
 
 Task 1.1
 - [x] `t/core/runner.t::test_tag_from_rc` -> `print_msg` prints `ERROR` for `RETURN_FAIL`, `RETURN_ERROR`, `RETURN_DENY` and `RETURN_NOT_FOUND`, `WARN` for `RETURN_WARN`, `NOTICE` for `RETURN_OK` at level 0 and `INFO` at level 1; `RETURN_WARN` exits 0
-- [ ] `t/core/runner.t::test_line_names_command` -> a line reads `[ NOTICE ] [ plan:freeze ] <text>` while `plan freeze` runs; a hook's line names the hook
+- [x] `t/core/runner.t::test_line_names_command` -> a line reads `[ NOTICE ] [ plan:freeze ] <text>` while `plan freeze` runs; a hook's line names the hook
 - [x] `t/core/runner.t::test_log_line_time_then_line` -> with `aapp.logFile` set the log line is the time, then the printed line; a message is logged once
 - [x] `t/core/runner.t::test_verbosity_levels` -> at `aapp.verbosity` 0 only level 0 is printed and logged, at 1 both levels; unset is 1
 - [x] `t/core/runner.t::test_quiet_is_verbosity_zero` -> a trailing `quiet` prints the final message and no step line, whatever `aapp.verbosity` says
 - [x] `t/core/runner.t::test_json_step_lines_to_stderr` -> under `json` the step lines, a warning among them, are on stderr and stdout holds one document
 - [x] `t/core/output_json.t::test_state_from_rc` -> the envelope's `state` is `notice` for `RETURN_OK`, `warning` for `RETURN_WARN` (exit 0), `error` in the error document; the envelope has no `notices`; `version` is `2.0`
 - [x] `t/core/runner.t::test_render_prints_view` -> a result's `view` is printed as it is in text mode and left out under `json`
-- [ ] `t/core/runner.t::test_one_printer_scan` -> no print to STDOUT or STDERR and no tag string in a `print_msg` call in `lib/` or `aapp` outside `AAPP::Logger`, `AAPP::Runner` and `AAPP::Tests`
+- [x] `t/core/runner.t::test_one_printer_scan` -> no print to STDOUT or STDERR and no tag string in a `print_msg` call in `lib/` or `aapp` outside `AAPP::Logger`, `AAPP::Runner` and `AAPP::Tests`
 - [x] `t/core/runner.t::test_render_text` -> (altered) a result prints its message at level 0 and its view; it has no notices
 - [x] `t/core/runner.t::test_print_msg_non_ascii_no_warning` -> (altered) the call takes `($rc, $message, $level)`
 - [x] `t/core/output_json.t` -> (altered) its checks of `notices` read `state` instead
@@ -122,7 +122,7 @@ Checked unchanged: the message and data checks of `t/verb/` (each command's fina
 - [x] Task 3.8: `AAPP::Util::call_with_message` leaves with its export, its test and its contract line, no caller being left (§2.4).
 
 ### Phase 4: The hooks
-- [ ] Task 4.1: The hooks and the `aapp` entry print their banners through `print_msg` under their own names, and print the messages of the helpers they call (§2.3). Docs: `hooks.md` (core).
+- [x] Task 4.1: The hooks and the `aapp` entry print their banners through `print_msg` under their own names, and print the messages of the helpers they call (§2.3). Docs: `hooks.md` (core).
 
 ### Phase 5: Verification
 - [ ] Task 5.1: Full suite (`aapp test strict quiet`), on the feature branch; log every finding outside the Target Files as an issue (`aapp issue log`).
