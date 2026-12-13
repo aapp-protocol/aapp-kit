@@ -373,7 +373,7 @@ An issue fix is small by measure, held to a bounded scope checked mechanically a
 - **R69** 2026-12-13 · P-230 · `t/core/issue_id.t` · Task 2.1: issue_id_body and issue_id_normalize return (rc, value or message); the test reads the pair and the returned message. — committed
 - **R70** 2026-12-13 · P-230 · `t/core/doc.t` · Task 2.1: doc_read, save and move return (rc, message); the tests read the pair and the returned message. — committed
 - **R71** 2026-12-13 · P-230 · `t/core/hooks.t` · Task 2.2: plans_commit returns (rc, message); the lease tests read its rc from the pair — approved (Lorand Veres)
-- **R72** 2026-12-13 · P-230 · `t/core/miniplan.t` · Task 2.2: MiniPlan's worktree and open_plan return (rc, path); the tests read the path from the pair — pending
+- **R72** 2026-12-13 · P-230 · `t/core/miniplan.t` · Task 2.2: MiniPlan's worktree and open_plan return (rc, path); the tests read the path from the pair — approved (Lorand Veres)
 
 ### Decisions
 - **D1** 2026-11-25 · § 2. Shared Decisions · R5 · Word checks: allow_list for severity and type, the type in the list's own letters; both row-writing commands check the lists
