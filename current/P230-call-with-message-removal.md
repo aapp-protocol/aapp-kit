@@ -307,6 +307,7 @@ Checked unchanged: the message and data checks of `t/verb/` (each command's fina
 
 ### Amendments
 - **DEV-1** 2026-12-12 · P-204 §2 'One result and one renderer': the result becomes { rc, message, data, view } and notices leave; step lines print as they return; the JSON document drops notices and gains state, version 2.0, where §2 says fields are only added
+- **DEV-2** 2026-12-13 · Task 1.1's print_msg also reads a tag string until the last task removes it; each task converts its own files, and test_one_printer_scan lists the files not yet converted, the list emptied by the last task
 
 ---
 
