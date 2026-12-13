@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #304 | `Low` | `CORE` | 2026-12-13 | `lib/AAPP/Hooks/WriteGuard.pm`, `lib/AAPP/Hooks/PreCommit.pm` | The designated-plan refusals point to 'aapp plan-clear' and 'aapp plan <id>'; the words are 'aapp plan active clear' and 'aapp plan active <id>'. |  | 🟡 `Incubated` |  |
 | #303 | `Medium` | `CORE` | 2026-12-13 | `lib/AAPP/CommitEngine.pm` | A failed plans commit rolls the file back but leaves it staged in .plans |  | 🟡 `Incubated` |  |
 | #301 | `Medium` | `CORE` | 2026-12-12 | `lib/AAPP/Runner/Amend.pm` | 'aapp amend request <pid> heading' records a heading that names no section of the group plan (one without its path suffix); only 'decision' refuses it, after approval. |  | 🟡 `Incubated` |  |
 | #300 | `Low` | `CORE` | 2026-12-12 | `docs/reference/14-agent-skills-and-slash-commands.md` | The /aapp-pause row gives the old 'aapp pause [shared] [reason]' form; the command is 'aapp pause hold [ shared ] [ reason "<text>" ]'. |  | 🟡 `Incubated` |  |
