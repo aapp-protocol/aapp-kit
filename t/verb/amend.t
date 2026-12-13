@@ -268,6 +268,19 @@ sub test_amend_request_refuses_second_open_request
     ok_call( $self, $p1->( 'withdraw', '1', 'other intent' ), 'R1 withdrawn by its requester' );
     ok_call( $self, $p1->( 'request', 'file', 'src/b.py', 'other intent' ), 'after the withdrawal a new request is recorded' );
     $self->eq_or_die( request_state( $SOLO, 2 ), 'pending', 'R2 pending' );
+    ok_call( $self, amend_in( $self, '.', 'approve', 'P-1', '2' ), 'R2 approved' );
+    my $commit = $self->in_dir(
+        '.workspace/P1',
+        sub {
+            File::Path::make_path('src');
+            AAPP::Tests::write_text( 'src/b.py', "b = 1\n" );
+            $self->ok_cmd( 'git', 'add', 'src/b.py' );
+            return $self->verb_call( 'commit', 'request', '2', 'feat: b' );
+        }
+    );
+    $self->eq_or_die( $commit->{exit}, 0, 'R2 committed: ' . $commit->{out} . $commit->{err} );
+    ok_call( $self, $p1->( 'request', 'file', 'src/b.py', 'a further change' ), 'a committed request holds its file no more' );
+    ok_call( $self, amend_in( $self, '.', 'approve', 'P-1', '3' ), 'R3 approved' );
     return 1;
 }
 
