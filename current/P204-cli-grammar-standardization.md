@@ -358,6 +358,7 @@ An issue fix is small by measure, held to a bounded scope checked mechanically a
 - **R54** 2026-12-12 · P-230 · § Output: Records, Terminal, JSON (P-91) · Add the section: the JSON line names state in place of notices, and a run's step lines on stderr — applied
 - **R55** 2026-12-13 · P-230 · `t/core/doc.t` · AAPP::Logger::quiet leaves the kit (aapp.verbosity, P-230 Task 1.1): two tests set it locally; they set $AAPP::Logger::verbosity to 0 instead — committed
 - **R56** 2026-12-13 · P-230 · `lib/AAPP/Runner/Pickup/Add.pm` · Calls AAPP::Pickup::pickup_title_max in scalar context; with get_int returning (rc, message) it must read the pair and refuse with the returned message (Task 2.1). — pending
+- **R57** 2026-12-13 · P-230 · `lib/AAPP/Runner/Pickup/Commit.pm` · Calls AAPP::Pickup::pickup_title_max in scalar context; with get_int returning (rc, message) it must read the pair and refuse with the returned message (Task 2.1). — pending
 
 ### Decisions
 - **D1** 2026-11-25 · § 2. Shared Decisions · R5 · Word checks: allow_list for severity and type, the type in the list's own letters; both row-writing commands check the lists
