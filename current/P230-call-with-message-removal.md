@@ -9,7 +9,7 @@
 * **Base:** `06743aa9` (feature/cli-grammar-standardization)
 * **Worktree:** .workspace/P230 (plan/P230-call-with-message-removal)
 * **Group:** P-204
-* **Commits:** `038823a2`, `681a5fc3`, `75c051fa`, `24abdc08`, `84a74130`, `2f334c06`, `b98ede0e`, `d148929c`, `12b82d0e`, `3b5becfc`, `fe6f2986`, `d6d3acb6`, `0394abc8`, `88a44533`, `02963abd`, `10b5f611`, `2705c2ff`, `ca5178c6`, `1cdda5ed`, `b04cf330`, `782a3013`, `fa63e914`
+* **Commits:** `038823a2`, `681a5fc3`, `75c051fa`, `24abdc08`, `84a74130`, `2f334c06`, `b98ede0e`, `d148929c`, `12b82d0e`, `3b5becfc`, `fe6f2986`, `d6d3acb6`, `0394abc8`, `88a44533`, `02963abd`, `10b5f611`, `2705c2ff`, `ca5178c6`, `1cdda5ed`, `b04cf330`, `782a3013`, `fa63e914`, `ab94c900`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
