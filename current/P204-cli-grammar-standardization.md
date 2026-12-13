@@ -382,6 +382,7 @@ An issue fix is small by measure, held to a bounded scope checked mechanically a
 - **R78** 2026-12-13 · P-230 · `t/verb/pause.t` · pause resume's drift is a warning step on stderr (Task 3.7); the test reads both streams — committed
 - **R79** 2026-12-13 · P-230 · `lib/docs/verbs/offline.md` · offline sync names an issue that stays staged in a warning step on stderr now, not on stdout — committed
 - **R80** 2026-12-13 · P-230 · `docs/recipes/troubleshooting/blast-radius-recovery.md` · Its diagnostic table quotes the guard and pre-commit banners; they now print without the emoji, so quote them as printed — pending
+- **R81** 2026-12-13 · P-230 · `docs/reference/15-configuration-hierarchy.md` · Its Config Refusal sample line now prints as an ERROR line without the emoji — pending
 
 ### Decisions
 - **D1** 2026-11-25 · § 2. Shared Decisions · R5 · Word checks: allow_list for severity and type, the type in the list's own letters; both row-writing commands check the lists
