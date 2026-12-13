@@ -371,7 +371,7 @@ An issue fix is small by measure, held to a bounded scope checked mechanically a
 - **R67** 2026-12-13 · P-230 · `t/verb/review.t` · AAPP::Doc->doc_read (and plan_read) now returns (RETURN_OK, $doc) or (RETURN_FAIL, message) instead of printing; this file reads its document from the pair (Task 2.1). — approved (Lorand Veres)
 - **R68** 2026-12-13 · P-230 · `t/core/ai_attribution.t` · Task 2.1: attribution_decorate and attribution_note return (rc, message); the test's helper reads the rc pair and the message. — approved (Lorand Veres)
 - **R69** 2026-12-13 · P-230 · `t/core/issue_id.t` · Task 2.1: issue_id_body and issue_id_normalize return (rc, value or message); the test reads the pair and the returned message. — approved (Lorand Veres)
-- **R70** 2026-12-13 · P-230 · `t/core/doc.t` · Task 2.1: doc_read, save and move return (rc, message); the tests read the pair and the returned message. — pending
+- **R70** 2026-12-13 · P-230 · `t/core/doc.t` · Task 2.1: doc_read, save and move return (rc, message); the tests read the pair and the returned message. — approved (Lorand Veres)
 
 ### Decisions
 - **D1** 2026-11-25 · § 2. Shared Decisions · R5 · Word checks: allow_list for severity and type, the type in the list's own letters; both row-writing commands check the lists
