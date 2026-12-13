@@ -372,7 +372,7 @@ An issue fix is small by measure, held to a bounded scope checked mechanically a
 - **R68** 2026-12-13 · P-230 · `t/core/ai_attribution.t` · Task 2.1: attribution_decorate and attribution_note return (rc, message); the test's helper reads the rc pair and the message. — committed
 - **R69** 2026-12-13 · P-230 · `t/core/issue_id.t` · Task 2.1: issue_id_body and issue_id_normalize return (rc, value or message); the test reads the pair and the returned message. — committed
 - **R70** 2026-12-13 · P-230 · `t/core/doc.t` · Task 2.1: doc_read, save and move return (rc, message); the tests read the pair and the returned message. — committed
-- **R71** 2026-12-13 · P-230 · `t/core/hooks.t` · Task 2.2: plans_commit returns (rc, message); the lease tests read its rc from the pair — approved (Lorand Veres)
+- **R71** 2026-12-13 · P-230 · `t/core/hooks.t` · Task 2.2: plans_commit returns (rc, message); the lease tests read its rc from the pair — committed
 - **R72** 2026-12-13 · P-230 · `t/core/miniplan.t` · Task 2.2: MiniPlan's worktree and open_plan return (rc, path); the tests read the path from the pair — approved (Lorand Veres)
 
 ### Decisions
