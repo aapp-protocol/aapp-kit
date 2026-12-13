@@ -9,7 +9,7 @@
 * **Base:** `72f1a478` (feature/cli-grammar-standardization)
 * **Worktree:** .workspace/P230 (plan/P230-call-with-message-removal)
 * **Group:** P-204
-* **Commits:** `545d592d`
+* **Commits:** `038823a2`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
