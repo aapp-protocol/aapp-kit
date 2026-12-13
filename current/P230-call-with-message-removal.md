@@ -118,7 +118,7 @@ Checked unchanged: the message and data checks of `t/verb/` (each command's fina
 - [x] Task 3.4: The group words (`Runner/Group.pm` and `Runner/Group/*`), the same. Docs: `group.md`.
 - [x] Task 3.5: `commit` and `amend` (`Runner/Commit.pm`, `Runner/Commit/Request.pm`, `Runner/Amend.pm`); `kit` and `notice` leave (§2.4). Docs: `commit.md`.
 - [x] Task 3.6: The setup commands (`init`, `install`, `uninstall`, `upgrade`, `develop`, `version`, `help`, `hooks`, `plugins`): progress through `print_msg`, views through the renderer (§2.3). Docs: `install.md`, `hooks.md` (verb).
-- [ ] Task 3.7: The other commands (`note`, `companion`, `ai`, `offline`, `pause`, `pickup`, `status`, `release`, `test`) and the test engine's summary line (`AAPP::Tests`, `AAPP::TestRepo`), the same (§2.3). Docs: `pause.md`, `status.md`, `test.md`, `test_engine.md`.
+- [x] Task 3.7: The other commands (`note`, `companion`, `ai`, `offline`, `pause`, `pickup`, `status`, `release`, `test`) and the test engine's summary line (`AAPP::Tests`, `AAPP::TestRepo`), the same (§2.3). Docs: `pause.md`, `status.md`, `test.md`, `test_engine.md`.
 - [ ] Task 3.8: `AAPP::Util::call_with_message` leaves with its export, its test and its contract line, no caller being left (§2.4).
 
 ### Phase 4: The hooks
