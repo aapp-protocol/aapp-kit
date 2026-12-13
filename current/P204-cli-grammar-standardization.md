@@ -377,7 +377,7 @@ An issue fix is small by measure, held to a bounded scope checked mechanically a
 - **R73** 2026-12-13 · P-230 · `t/core/doc.t` · plan_create and plan_move return (rc, message) (Task 2.3): test_hash_recorded_and_moved reads their rc — committed
 - **R74** 2026-12-13 · P-230 · `t/core/hooks.t` · plan_edit returns (rc, message) (Task 2.3): the lent-lease and on-refine tests read its rc, and print its message where they check it — committed
 - **R75** 2026-12-13 · P-230 · `lib/AAPP/Runner/Group/List.pm` · Task 3.4: 'group list' prints its rows itself; they become the result's view, and the file leaves %UNCONVERTED — committed
-- **R76** 2026-12-13 · P-230 · `lib/AAPP/Runner/Commit/Adopt.pm` · kit and notice leave Runner::Commit (Task 3.5); adopt's warning prints as a step — approved (Lorand Veres)
+- **R76** 2026-12-13 · P-230 · `lib/AAPP/Runner/Commit/Adopt.pm` · kit and notice leave Runner::Commit (Task 3.5); adopt's warning prints as a step — committed
 - **R77** 2026-12-13 · P-230 · `lib/AAPP/Runner/Commit/Record.pm` · kit leaves Runner::Commit (Task 3.5); record refuses when the Commits field is not written — approved (Lorand Veres)
 
 ### Decisions
