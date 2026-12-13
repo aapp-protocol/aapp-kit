@@ -13,4 +13,5 @@
 ## 📋 Queued
 ### 🔺 Urgent
 ### Normal
+- [ ] #302 -> A committed file request holds its file until done, yet the write guard no longer grants it and withdraw refuses it: a plan cannot change the same requested file twice. (queued 2026-12-13)
 ### Low
