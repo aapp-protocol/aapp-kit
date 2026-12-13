@@ -380,7 +380,7 @@ An issue fix is small by measure, held to a bounded scope checked mechanically a
 - **R76** 2026-12-13 · P-230 · `lib/AAPP/Runner/Commit/Adopt.pm` · kit and notice leave Runner::Commit (Task 3.5); adopt's warning prints as a step — committed
 - **R77** 2026-12-13 · P-230 · `lib/AAPP/Runner/Commit/Record.pm` · kit leaves Runner::Commit (Task 3.5); record refuses when the Commits field is not written — committed
 - **R78** 2026-12-13 · P-230 · `t/verb/pause.t` · pause resume's drift is a warning step on stderr (Task 3.7); the test reads both streams — committed
-- **R79** 2026-12-13 · P-230 · `lib/docs/verbs/offline.md` · offline sync names an issue that stays staged in a warning step on stderr now, not on stdout — pending
+- **R79** 2026-12-13 · P-230 · `lib/docs/verbs/offline.md` · offline sync names an issue that stays staged in a warning step on stderr now, not on stdout — approved (Lorand Veres)
 
 ### Decisions
 - **D1** 2026-11-25 · § 2. Shared Decisions · R5 · Word checks: allow_list for severity and type, the type in the list's own letters; both row-writing commands check the lists
