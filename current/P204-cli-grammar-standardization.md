@@ -4,9 +4,8 @@
 * **Changelog:** Changed: one command grammar, action before target and free text last; `aapp amend` for every plan's ledger; an `aapp group` noun
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟥 BLOCKED
+* **Status:** ⚡ In Development
 * **Emergency Hotfixes:** #306
-* **Blocked On:** #306 (was ⚡ In Development)
 * **Base:** `066fdcf0` (develop)
 * **Feature Branch:** feature/cli-grammar-standardization
 * **Members:** P-156, P-205, P-208, P-153, P-206, P-210, P-211, P-212, P-213, P-214, P-217, P-218, P-219, P-220, P-230
