@@ -111,7 +111,7 @@ Goal: one command brings the parent into a feature branch, clean or conflicting;
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Question 1:** The word: `aapp group merge <gid>` (says what it does: a merge, not a rebase), or another (`update`, `sync`)? Default: `merge`.
+* [x] **Question 1:** The word: `aapp group merge <gid>`.
 
 ---
 
