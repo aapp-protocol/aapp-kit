@@ -99,6 +99,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - aapp amend request: a committed request no longer holds its file against its own requester's next request (`#302`)
+- group done reads a stale .prev beside the active-plan buffer with buffer_value (`#306`)
+- a committed file request no longer holds its file: the next change to it is a new request (`#276`)
 - a group fix's mini plan keeps its Group field in its header (#294) (`#294`)
 - allow heading requests from a group checkout and point GroupDocs drift refusals to decision (`#281`)
 - clarify RFC counter-argument and plan-edit gate in rfc-template and aapp-review skill (`#289`)

@@ -2819,7 +2819,7 @@ sub _snap_buffer
     my ($buf) = @_;
     return undef if !defined $buf;
     my $val  = buffer_value($buf);
-    my $prev = -f "$buf.prev" ? AAPP::Util::slurp("$buf.prev") : undef;
+    my $prev = -f "$buf.prev" ? buffer_value("$buf.prev") : undef;
     return { buf => $buf, val => $val, prev => $prev };
 }
 
@@ -2834,7 +2834,7 @@ sub _restore_buffer
         unlink($buf);
     }
     if ( defined $snap->{prev} ) {
-        _write_raw( "$buf.prev", $snap->{prev} );
+        _write_raw( "$buf.prev", "$snap->{prev}\n" );
     } else {
         unlink("$buf.prev");
     }
