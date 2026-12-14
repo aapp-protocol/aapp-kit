@@ -94,7 +94,7 @@ Goal: one command brings the parent into a feature branch, clean or conflicting;
 - [x] Task 2.2: `ig_cleanup` from the main checkout, its two messages (2.4). Tests: `test_cleanup_from_inside_worktree`, `test_cleanup_unmerged_branch_message`.
 
 ### Phase 3: Documentation & verification
-- [ ] Task 3.1: `10-integration-and-rebase.md`, `02-cli-commands-and-verbs.md`, `CHEATSHEET.md`, the AGENTS seed (a group's member blocked on a fix; a feature branch takes its parent by `aapp group merge`), `ARCHITECTURE.md` and `CODEMAP.md` (the new word).
+- [x] Task 3.1: `10-integration-and-rebase.md`, `02-cli-commands-and-verbs.md`, `CHEATSHEET.md`, the AGENTS seed (a group's member blocked on a fix; a feature branch takes its parent by `aapp group merge`), `ARCHITECTURE.md` and `CODEMAP.md` (the new word).
 - [ ] Task 3.2: Full suite (`aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
