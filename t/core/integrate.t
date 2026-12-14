@@ -1007,6 +1007,7 @@ act(
         require AAPP::Paths;
         my $buf = AAPP::Paths::buffer_path( Cwd::getcwd() );
         AAPP::Tests::write_text( $buf, "$GROUP\n" );
+        AAPP::Tests::write_text( "$buf.prev", "P-1\n" );
         my $r = done( $self, $GROUP );
         return with_facts(
             $r,
