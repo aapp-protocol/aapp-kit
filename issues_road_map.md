@@ -14,4 +14,5 @@
 ### 🔺 Urgent
 ### Normal
 - [ ] #307 -> Group done offers no way to merge the parent into a conflicting feature branch, and reuses an existing .workspace/P<n> without the kit links, so its test gate fails there. (queued 2026-12-14)
+- [ ] #305 -> Perl warnings bypass print_msg: Runner's __WARN__ handler prints and logs by hand (no command name), and hooks never install it, so a warning in a hook prints raw and unlogged. (queued 2026-12-14)
 ### Low
