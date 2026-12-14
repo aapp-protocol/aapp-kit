@@ -95,7 +95,7 @@ Goal: one command brings the parent into a feature branch, clean or conflicting;
 
 ### Phase 3: Documentation & verification
 - [x] Task 3.1: `10-integration-and-rebase.md`, `02-cli-commands-and-verbs.md`, `CHEATSHEET.md`, the AGENTS seed (a group's member blocked on a fix; a feature branch takes its parent by `aapp group merge`), `ARCHITECTURE.md` and `CODEMAP.md` (the new word).
-- [ ] Task 3.2: Full suite (`aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
+- [x] Task 3.2: Full suite (`aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
 
