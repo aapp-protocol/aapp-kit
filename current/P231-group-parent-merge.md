@@ -76,9 +76,9 @@ Goal: one command brings the parent into a feature branch, clean or conflicting;
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
-- [ ] `t/verb/group.t::test_merge_clean_brings_parent` -> the feature branch holds the parent after `group merge`; `.workspace/P<n>` has the kit links; the members in development are named; a second run says nothing to merge
-- [ ] `t/verb/group.t::test_merge_conflict_kept_then_finished` -> a conflict leaves the merge in `.workspace/P<n>` and names its files; a run with files still unmerged is refused naming them; after `git add`, a run commits the merge
-- [ ] `t/verb/group.t::test_merge_refusals` -> not a group, not in development, a `parent` group, uncommitted changes in the worktree: refused, nothing changed
+- [x] `t/verb/group.t::test_merge_clean_brings_parent` -> the feature branch holds the parent after `group merge`; `.workspace/P<n>` has the kit links; the members in development are named; a second run says nothing to merge
+- [x] `t/verb/group.t::test_merge_conflict_kept_then_finished` -> a conflict leaves the merge in `.workspace/P<n>` and names its files; a run with files still unmerged is refused naming them; after `git add`, a run commits the merge
+- [x] `t/verb/group.t::test_merge_refusals` -> not a group, not in development, a `parent` group, uncommitted changes in the worktree: refused, nothing changed
 - [ ] `t/verb/plan/rebase.t::test_rebase_group_names_group_merge` -> `aapp plan rebase <group>` is refused naming `aapp group merge <gid>`
 - [ ] `t/core/integrate.t::test_group_done_conflict_names_merge` -> a conflicting parent: `done` refuses naming the conflicted files and `aapp group merge <gid>`
 - [x] `t/core/integrate.t::test_group_done_links_existing_worktree` -> a `.workspace/P<n>` made without the kit links gets them; the gate runs there
@@ -87,7 +87,7 @@ Goal: one command brings the parent into a feature branch, clean or conflicting;
 
 ### Phase 1: The command
 - [x] Task 1.1: `Tree::merge` `keep`; the group worktree helper (create or relink) shared by `group_done_prepare` and `group merge`; `group_merge_parent` passes `keep` (2.1, 2.3). Tests: `test_group_done_links_existing_worktree`.
-- [ ] Task 1.2: `aapp group merge <gid>` (2.1). Tests: `test_merge_clean_brings_parent`, `test_merge_conflict_kept_then_finished`, `test_merge_refusals`. Docs: `group.md` (verb).
+- [x] Task 1.2: `aapp group merge <gid>` (2.1). Tests: `test_merge_clean_brings_parent`, `test_merge_conflict_kept_then_finished`, `test_merge_refusals`. Docs: `group.md` (verb).
 
 ### Phase 2: Pointers and cleanup
 - [ ] Task 2.1: `plan rebase <group>`, `group done`'s and `issue close`'s conflict lines name `aapp group merge <gid>` (2.2). Tests: `test_rebase_group_names_group_merge`, `test_group_done_conflict_names_merge`. Docs: `plan.md` (verb), `integrate.md` (core).
