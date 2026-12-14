@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #305 | `Medium` | `CORE` | 2026-12-14 | `lib/AAPP/Runner.pm`, `lib/AAPP/Logger.pm` | Perl warnings bypass print_msg: Runner's __WARN__ handler prints and logs by hand (no command name), and hooks never install it, so a warning in a hook prints raw and unlogged. |  | 🟡 `Incubated` |  |
 | #304 | `Low` | `CORE` | 2026-12-13 | `lib/AAPP/Hooks/WriteGuard.pm`, `lib/AAPP/Hooks/PreCommit.pm` | The designated-plan refusals point to 'aapp plan-clear' and 'aapp plan <id>'; the words are 'aapp plan active clear' and 'aapp plan active <id>'. |  | 🟡 `Incubated` |  |
 | #303 | `Medium` | `CORE` | 2026-12-13 | `lib/AAPP/CommitEngine.pm` | A failed plans commit rolls the file back but leaves it staged in .plans |  | 🟡 `Incubated` |  |
 | #301 | `Medium` | `CORE` | 2026-12-12 | `lib/AAPP/Runner/Amend.pm` | 'aapp amend request <pid> heading' records a heading that names no section of the group plan (one without its path suffix); only 'decision' refuses it, after approval. |  | 🟡 `Incubated` |  |
