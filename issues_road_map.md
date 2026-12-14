@@ -9,6 +9,7 @@
 ---
 
 ## 🧱 Plan Blockers
+- [ ] #306 -> Group done dies: _snap_buffer calls AAPP::Util::slurp, which does not exist, when a worktree's active-plan buffer has a .prev file. (blocks P-204)
 
 ## 📋 Queued
 ### 🔺 Urgent
