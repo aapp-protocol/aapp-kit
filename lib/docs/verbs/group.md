@@ -1,4 +1,4 @@
-# group [ info ] <gid> [ verbose ] | group next <gid> | group check <gid> | group spec <gid> | group list [ all ] | group add <gid> <pid> ( top | last | before <id> | after <id> ) "<text>" | group order <gid> <pid> ( top | last | before <id> | after <id> ) | group remove <gid> <pid> | group landing <gid> ( feature | parent ) | group draft <slug> | group start <gid> [ base <branch> ] | group done <gid>
+# group [ info ] <gid> [ verbose ] | group next <gid> | group check <gid> | group spec <gid> | group list [ all ] | group add <gid> <pid> ( top | last | before <id> | after <id> ) "<text>" | group order <gid> <pid> ( top | last | before <id> | after <id> ) | group remove <gid> <pid> | group landing <gid> ( feature | parent ) | group merge <gid> | group draft <slug> | group start <gid> [ base <branch> ] | group done <gid>
 
 ## Ingress
 - `<gid>`: a group plan in `.plans/current/` (`P-204`, `204`, slug or file name); a group id given first runs `info`
@@ -11,6 +11,7 @@
 - `order <gid> <pid> <position>`: a member moves to a new position
 - `remove <gid> <pid>`: a member not started leaves the group
 - `landing <gid> ( feature | parent )`: where the group's members start and land, its `* **Landing:**` field: `feature` (the template's default) its feature branch, `parent` the group's parent, no feature branch cut; a group without the field reads `feature`
+- `merge <gid>`: brings the parent into a `feature` group's feature branch, in `.workspace/P<n>` (made when missing, the kit linked into it); a conflict waits there; run again once the files are resolved and staged, it concludes the merge
 - `draft <slug>`: a new group plan from the kit's group template
 - `start <gid> [ base <branch> ]`: cuts the feature branch from the parent branch (the current branch, or `base`); no worktree; a `parent` group cuts no branch and records the parent only
 - `done <gid>`: every member archived, the requests returned to their plans, the gate on the feature branch, the sections applied, the feature branch merged into the parent
@@ -20,6 +21,7 @@
 - Inside a Git repository with the planning worktree mounted
 - `add`, `order`, `remove`: the group not archived; `add` and `remove`: the plan not started
 - `landing`: the group 🟣 Under Review or 📝 Refining (by name)
+- `merge`: the group ⚡ In Development (by name), landing `feature`, its feature branch and parent found, the feature branch checked out nowhere but `.workspace/P<n>`, no uncommitted change there
 
 ## Failure modes
 Every refusal comes before any change (exit 1):
@@ -27,13 +29,15 @@ Every refusal comes before any change (exit 1):
 - an unknown argument, a missing `<gid>`, `<pid>` or position, a missing or empty text -> names the argument and `aapp help group`
 - `<gid>` names no plan, or a plan that is no group plan -> `start` and `done` name `aapp plan start <pid>` / `aapp plan done <pid>`
 - `landing`: no value, more than one, or another value -> names `feature` and `parent`; the group frozen or later -> names the way back (its Status to 📝 Refining, then `landing` again)
+- `merge`: a group not in development, a `parent` group, the feature branch or parent missing, the feature branch checked out elsewhere (naming the `git switch` there), uncommitted changes in `.workspace/P<n>` -> nothing changed; a conflict -> the merge stays in `.workspace/P<n>`, the files named with the next steps; a run while files are still unmerged -> names them
 - a vetoing `pre-group` handler (the words without events of their own)
 
 ## Effects (happy path)
-- The words without events of their own (`info`, `next`, `check`, `spec`, `list`, `add`, `order`, `remove`, `landing`) run between `pre-group` (a gate) and `post-group` (an observer), payload `{ command: "group", event: <word>, args }`, and a `group` log event (event: the word); `post-group` for `add` also carries `group`, `plan_id`, `position`, `r_num` (empty unless recorded) and `text`; for `landing`, `group` and `landing`
+- The words without events of their own (`info`, `next`, `check`, `spec`, `list`, `add`, `order`, `remove`, `landing`, `merge`) run between `pre-group` (a gate) and `post-group` (an observer), payload `{ command: "group", event: <word>, args }`, and a `group` log event (event: the word); `post-group` for `add` also carries `group`, `plan_id`, `position`, `r_num` (empty unless recorded) and `text`; for `landing`, `group` and `landing`; for `merge`, `group`, `parent` and `feature`
 - `landing` writes the field under the plan's lock (inserted after `Feature Branch` when missing) and commits the group plan alone; the value already set changes nothing and says so
 - `draft`, `start` and `done` keep their own events (`post-refine` kind `draft`; `pre-start`, `on-start`, `post-start`; `pre-done`, `post-done`)
 - Output: steps print at level 1 as they run; `info`, `list` and `spec` return their board, rows and specification as the result's view, `check` its findings (`  [<kind>] <text>`), the renderer printing the view and then the final message; under `json`, the document. `check` with findings ends with `RETURN_WARN`, exit 0
+- `merge` merges with no hooks and git's own message; the parent already there changes nothing and says so; a step names each member in development with its `aapp plan rebase <id>`; the message names the feature branch's new tip
 - Commit subjects: `group(draft): scaffold P-<n> <slug>`, `group(start): <gid> on <branch>`, `group(done): archive <gid> to done/`, `group(add): <pid> to <gid>`, `group(remove): <pid> from <gid>`, `group(order): <pid> in <gid>`, `group(landing): <gid> <value>`
 
 ## Exit
@@ -102,3 +106,6 @@ Run: `aapp test verb group`
 - `t/verb/group.t::test_parent_group_start_refuses_missing_parent` -> a missing parent branch is refused, as for `feature` (P-206)
 - `t/verb/group.t::test_group_starts_beside_parent_group` -> with a `parent` group in development on a branch, another group starts from it (P-206)
 - `t/verb/group.t::test_short_start_parent_group` -> `aapp start <gid>` on a `parent` group cuts no branch, as `group start` does (P-206)
+- `t/verb/group.t::test_merge_clean_brings_parent` -> the feature branch holds the parent after `group merge`; `.workspace/P<n>` has the kit links; the members in development are named; a second run says nothing to merge
+- `t/verb/group.t::test_merge_conflict_kept_then_finished` -> a conflict leaves the merge in `.workspace/P<n>` and names its files; a run with files still unmerged is refused naming them; after `git add`, a run commits the merge
+- `t/verb/group.t::test_merge_refusals` -> not a group, not in development, a `parent` group, uncommitted changes in the worktree: refused, nothing changed

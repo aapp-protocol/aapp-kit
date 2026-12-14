@@ -116,6 +116,16 @@ sub test_rebase_refuses_dirty_plan
     return 1;
 }
 
+sub test_rebase_group_names_group_merge
+{
+    my ($self) = @_;
+    my ($gid) = $self->group_drafted('rbgroup');
+    my $r = $self->verb_call( 'plan', 'rebase', $gid );
+    $self->true_or_die( $r->{exit} != 0, 'a group is refused', $r->{out} . $r->{err} );
+    $self->true_or_die( index( $r->{out} . $r->{err}, "aapp group merge $gid" ) >= 0, 'naming aapp group merge', $r->{out} . $r->{err} );
+    return 1;
+}
+
 sub test_post_rewrite_dirty_plan_warns_and_logs
 {
     my ($self) = @_;

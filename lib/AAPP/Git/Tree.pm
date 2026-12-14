@@ -10,9 +10,10 @@ use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 use AAPP::Git ();
 
 # Moving a work tree: stash, merge, squash, rebase. A merge, squash or rebase that conflicts is undone,
-# so no operation is left in progress. Contract: lib/docs/core/git.md.
+# so no operation is left in progress; only a merge asked to 'keep' its conflict stays, to be resolved
+# and concluded with merge_continue. Contract: lib/docs/core/git.md.
 
-our @EXPORT_OK = qw(stash_push stash_apply stash_drop merge squash rebase checkout reset_hard reset_soft conflicted_paths);
+our @EXPORT_OK = qw(stash_push stash_apply stash_drop merge merging merge_continue squash rebase checkout reset_hard reset_soft conflicted_paths);
 
 # Usage     : my @entries = stash_entries($opt)
 # Purpose   : The stash list: each entry's position, commit id and subject.
@@ -129,9 +130,10 @@ sub stash_drop
     return ( $code == 0 ? RETURN_OK : RETURN_FAIL, '' );
 }
 
-# Usage     : my ($rc, $conflicts) = merge('develop', { ff_only => 1, hooks => 0, env => {...}, show => 1, dir => $wt })
+# Usage     : my ($rc, $conflicts) = merge('develop', { ff_only => 1, keep => 1, hooks => 0, env => {...}, show => 1, dir => $wt })
 # Purpose   : Merges a branch into the checked-out one ('ff_only': only a fast-forward); a conflict is
-#             aborted. 'env' goes to git and its hooks; 'show' lets git write to the terminal.
+#             aborted, or with 'keep' left in progress to resolve. 'env' goes to git and its hooks;
+#             'show' lets git write to the terminal.
 # Returns   : ($rc, array ref of the conflicting paths; [] on success or when no fast-forward is possible).
 sub merge
 {
@@ -144,11 +146,41 @@ sub merge
     }
     my $error     = AAPP::Git::last_error();
     my $conflicts = conflicted($opt);
-    my ( $in_merge, $git_dir ) = ( 0, AAPP::Git::repo_paths($opt) );
-    $in_merge = -e "$git_dir->{git_dir}/MERGE_HEAD" if $git_dir;
-    AAPP::Git::run_git( { dir => $opt->{dir} }, 'merge', '--abort' ) if $in_merge;
+    AAPP::Git::run_git( { dir => $opt->{dir} }, 'merge', '--abort' ) if _in_merge($opt) && !( $opt->{keep} && @{$conflicts} );
     AAPP::Git::set_error($error);
     return ( RETURN_FAIL, $conflicts );
+}
+
+# Usage     : my $yes = _in_merge($opt)
+# Purpose   : Whether a merge is in progress in the work tree (git's MERGE_HEAD is there).
+# Returns   : 1 or 0.
+sub _in_merge
+{
+    my ($opt) = @_;
+    my $paths = AAPP::Git::repo_paths($opt);
+    return $paths && -e "$paths->{git_dir}/MERGE_HEAD" ? 1 : 0;
+}
+
+# Usage     : my ($rc, $yes) = merging({ dir => $wt })
+# Purpose   : Whether a merge is in progress in the work tree, left by merge's 'keep'.
+# Returns   : (RETURN_OK, 1 or 0).
+sub merging
+{
+    AAPP::Git::list_only();
+    my ($opt) = @_;
+    return ( RETURN_OK, _in_merge($opt) );
+}
+
+# Usage     : my ($rc) = merge_continue({ hooks => 0, dir => $wt })
+# Purpose   : Concludes a merge in progress whose conflicts are resolved and staged, with git's own
+#             message, no editor.
+# Returns   : ($rc, '').
+sub merge_continue
+{
+    AAPP::Git::list_only();
+    my ($opt) = @_;
+    my ($code) = AAPP::Git::run_git( { dir => $opt->{dir}, hooks => $opt->{hooks}, env => { GIT_EDITOR => 'true' } }, 'merge', '--continue' );
+    return ( $code == 0 ? RETURN_OK : RETURN_FAIL, '' );
 }
 
 # Usage     : my ($rc, $sha) = squash('fix/212', 'fix: the change (#212)', { hooks => 0, dir => $wt })

@@ -24,11 +24,15 @@ Run: `aapp test integrate`
 - `t/core/integrate.t::test_group_done_gates_merges_and_writes_docs` -> a group's `done` merges the moved parent in, runs the gate on the feature branch, commits the group's ARCHITECTURE.md and CODEMAP.md sections after it, merges into the parent, writes the umbrella changelog entry and cleans up last
 - `t/core/integrate.t::test_group_done_keeps_version_line` -> a group's `done` passes without a protocol marker pair and archives the group with its `<!-- AAPP-PROTOCOL v<version> -->` line
 - `t/core/integrate.t::test_group_done_conflict_refuses_unchanged` -> a section changed in the file meanwhile refuses the group's `done`, changing nothing
+- `t/core/integrate.t::test_group_done_conflict_names_merge` -> a conflicting parent: `done` refuses naming the conflicted files and `aapp group merge <gid>`
 - `t/core/integrate.t::test_group_done_commits_nothing_before_every_check_passed` -> a gate veto or a refused docs commit leaves no commit and a clean worktree; the next run lands it
 - `t/core/integrate.t::test_group_done_refuses_feature_branch_checked_out` -> the feature branch checked out in the main checkout refuses the group's `done`, naming it and the `git switch` there, changing nothing
 - `t/core/integrate.t::test_group_done_releases_buffer_and_writes_utf8` -> a group's `done` releases the main checkout's buffer holding the group (`.prev` keeps it, a notice names it) and lands; the parent's non-ASCII ARCHITECTURE.md text stays byte-equal, no `Wide character` warning
+- `t/core/integrate.t::test_group_done_links_existing_worktree` -> a `.workspace/P<n>` made without the kit links gets them; the gate runs there
 - `t/core/integrate.t::test_group_done_checks_before_merge` -> `tdd_gate`, `commits_gate`, and governance refusals happen before releasing buffers, creating `.workspace/P<n>`, or merging the parent into the feature branch
 - `t/core/integrate.t::test_group_done_veto_rolls_back_parent_merge` -> with parent commits ahead of the feature branch, a `pre-done` veto resets the feature branch to its pre-merge commit, removes a newly created worktree, restores `Worktree` and released buffers, and a subsequent run lands the group
+- `t/core/integrate.t::test_cleanup_from_inside_worktree` -> `done` run from inside `.workspace/P<n>` removes the worktree and the merged branch, no warning
+- `t/core/integrate.t::test_cleanup_unmerged_branch_message` -> an unmerged branch is kept with the commit count, the `git log` and `git branch -D` lines; a check that cannot run says so
 - `t/core/integrate.t::test_parent_member_integrates_into_parent` -> a member of a `parent` group lands on the parent with no merge; the next member starts with it (P-206)
 - `t/core/integrate.t::test_parent_group_done_writes_docs_on_parent` -> a `parent` group's `done`: the parent gains one ARCHITECTURE.md and changelog commit, CODEMAP.md lands in `.agents`, the group is archived; no feature-branch merge (P-206)
 - `t/core/integrate.t::test_parent_group_done_leaves_no_worktree` -> no temporary worktree or branch remains, after a refusal and after success (P-206)

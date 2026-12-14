@@ -57,12 +57,13 @@
 ## AAPP::Git::Tree
 - `stash_push($message, \%opt)` -> string: the stash commit id, the newest entry when it carries the message; `''` when there was nothing to set aside, even if an older entry carries the message. `paths` limits it; untracked files go too.
 - `stash_apply($commit, \%opt)` (`index` restores the index) -> `''`; `stash_drop($commit, \%opt)` -> `''`: the entry is found by its commit id, never by position; no such entry fails, unless `missing_ok`.
-- `merge($branch, \%opt)` (`ff_only`, `env`, `show`) -> array ref of the conflicting paths (`[]` on success).
+- `merge($branch, \%opt)` (`ff_only`, `env`, `show`, `keep`) -> array ref of the conflicting paths (`[]` on success); `keep` leaves a conflicted merge in progress, to be resolved there.
+- `merging(\%opt)` -> `1`/`0`: a merge is in progress; `merge_continue(\%opt)` -> `''`: concludes it with its prepared message (`hooks`).
 - `checkout($rev, \%opt)` (`force`; `show`) -> `''`: a branch or commit checked out; undef with `force` puts the work tree back as `HEAD` holds it.
 - `squash($branch, $message, \%opt)` -> string: the one commit holding `$branch`'s changes on the current branch.
 - `rebase($onto, \%opt)` -> hash ref `{ conflicts => [paths], stopped => '<short id> <subject>' }` of the commit it stopped at; both empty on success.
 - `reset_hard($rev, \%opt)`, `reset_soft($rev, \%opt)` -> `''`; `conflicted_paths(\%opt)` -> array ref of the paths left in conflict.
-- A merge, squash or rebase that conflicts fails and leaves no operation in progress: it is aborted and the branch is where it was; `last_error` keeps git's message of the failed step. `hooks => 0` runs them with no hook.
+- A merge (without `keep`), squash or rebase that conflicts fails and leaves no operation in progress: it is aborted and the branch is where it was; `last_error` keeps git's message of the failed step. `hooks => 0` runs them with no hook.
 
 ## AAPP::Git::Worktree
 Two kinds of worktree, never mixed:

@@ -29,6 +29,10 @@ The integration mode determines how `aapp done` merges code from the plan's bran
 | `ff` | `aapp done <id> ff` | Fast-forwards the parent branch, preserving individual microcommits. Deletes branch and worktree upon success. |
 | `hook` | `aapp done <id> hook` | Delegates merge execution to a registered `on-integrate` hook. |
 
+A group's feature branch takes its parent by merge, never by rebase: `aapp group merge <gid>` merges the parent into it in `.workspace/P<n>`, and the group's `done` makes the same merge first. A conflict waits in `.workspace/P<n>`; once its files are resolved and staged, `aapp group merge <gid>` again commits the merge. The members in development then rebase onto the feature branch (`aapp plan rebase <id>`). `aapp plan rebase <gid>` is refused, naming `aapp group merge`.
+
+After a landing, the cleanup removes the plan's worktree and its branch, from the main checkout whatever directory `done` ran in. A branch with commits the parent lacks is kept, and the warning says how many, with `git log --oneline <parent>..<branch>` to see them and `git branch -D <branch>` to drop them; a check git could not make says so, with git's message.
+
 `aapp done <id> no-integrate` archives only and keeps the branch and worktree; `aapp done <id>` on the archived plan lands it later. A plan in no group whose parent branch is gone lands with `target <branch>` (its branch must contain `<branch>`); a group lands in its parent and a member on its group's landing branch (its feature branch, or its parent under `parent`), and `target` is refused for both.
 
 ### Recorded Commits & Amendments (`squash` vs. `ff`)

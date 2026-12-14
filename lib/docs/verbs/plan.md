@@ -36,7 +36,7 @@
 - `block <id> <num>` / `unblock <id> <num>` (P-119): the plan waits for active issue `#<num>`, or stops waiting for a closed one
 - `closes <id> ( add | remove ) <num>` (P-119): the plan's `* **Also Closes:**` list
 - `queue <id> [ top | normal | low | before <id> | remove ]` (P-119): the plans queue `.plans/plans_road_map.md`, a person's decision; Normal by default; one of the five at most
-- `rebase <id>` (P-119): a plan in development onto its parent branch, in its worktree
+- `rebase <id>` (P-119): a plan in development onto its parent branch, in its worktree; a group's feature branch takes its parent by `aapp group merge <gid>`
 - reads: the switchboard nothing; the audits each plan's Status and §4 Target Files, and a group's `* **Members:**`
 - `abort` reads: the plan's header (`Worktree`, `Commits`, `Target Issue`, `Group`, `Blocked On`, a group's `Members` and `Feature Branch`), `ISSUES.md`, the worktree's `git status`
 - `abort` reads config: `aapp.quarantineIgnored`; the lifecycle hook registry for `post-abort`
@@ -85,7 +85,7 @@
 - `unblock`: `#<num>` is still open, or the plan is not blocked on it
 - `closes … remove`: the plan does not list `#<num>`
 - `queue`: two of `top`, `normal`, `low`, `before`, `remove`, `remove` of a plan not queued, `before` a plan not queued or itself, a plan already at that level; the queue cannot be written or seeded
-- `rebase`: the plan is not ⚡ In Development, has no plan worktree, or names no parent branch; a conflicting rebase or put-back stops with the commands to finish (exit 1)
+- `rebase`: the plan is a group (names `aapp group merge <gid>`), is not ⚡ In Development, has no plan worktree, or names no parent branch; a conflicting rebase or put-back stops with the commands to finish (exit 1)
 
 ## Effects (happy path)
 - `draft`: creates `.plans/current/P<N>-<slug>.md` with literal title, today's date, `P-<N>`, `Changed: <Title>`, and configured modes; advances `aapp.planId`; bare draft copies pickup note text and `.plans/pickup/` paths; `issue <num>` sets Target Issue and marks row `🔵 Planned`; one commit `plan(draft): scaffold P-<N> <slug>` through the refine hooks: `pre-refine`, `on-refine` (it may edit the new plan; its edits land in the draft's commit) and `post-refine`, kind `draft`, `args` the draft's arguments as given, `files` every path committed, `r_num` and `why` `""`; the `draft` log event carries no `group`, `r_num` or `why`; the result (`plan_id`, `file`, `title`, `slug`, `kind`, `issue`) is the message `🚀 Blueprint scaffolded: …` with the yield notice; writes the refine checklist (`templates/checklists/refine-checklist.md`) into `.plans/pickup/scratch/<id>.md` before its commit (`aapp group draft` too: a group keeps it until its `done`); a draft that fails after writing it removes it with the plan (an offline draft writes none: its id is temporary)
@@ -217,6 +217,7 @@ Run: `aapp test verb plan`
 - `t/verb/plan/rebase.t::test_rebase_refusals` -> non-in-development, missing worktree, missing `Base`, and unknown plans exit non-zero
 - `t/verb/plan/rebase.t::test_rebase_stashes_rebases_and_resolves_conflict` -> stashes uncommitted work, rebases onto `Base`, pauses on conflict, and finishes on re-run
 - `t/verb/plan/rebase.t::test_rebase_refuses_dirty_plan` -> `rebase` of a plan with uncommitted edits refuses before rebasing, naming `aapp plan commit`; the plan as it was
+- `t/verb/plan/rebase.t::test_rebase_group_names_group_merge` -> `aapp plan rebase <group>` is refused naming `aapp group merge <gid>`
 - `t/verb/plan/rebase.t::test_post_rewrite_dirty_plan_warns_and_logs` -> the post-rewrite record of a plan with uncommitted edits leaves the plan as it was, warns naming `aapp plan commit`, and logs a refused `commits.record` event (plan, reason `uncommitted`, the hashes)
 - `t/verb/plan/draft.t::test_named_draft_scaffolds_and_commits` -> the named-path effects: file, ID, date, one commit
 - `t/verb/plan/draft.t::test_title_with_slash` -> a `/` in the title yields a correct plan, never a half-written one (D1)

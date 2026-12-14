@@ -2947,12 +2947,13 @@ sub issue_bring_fix_to_groups
         if ( !$landed || $there ) {
             next;
         }
-        if ( AAPP::Plan::group_merge_parent($gf) == RETURN_OK ) {
-            my $gid = AAPP::State::plan_field( $gf, 'Plan ID' ) // File::Basename::basename( $gf, '.md' );
+        my ($merged) = AAPP::Plan::group_merge_parent($gf);
+        my $gid = AAPP::State::plan_field( $gf, 'Plan ID' ) // File::Basename::basename( $gf, '.md' );
+        if ( $merged == RETURN_OK ) {
             AAPP::Logger::print_msg( RETURN_OK, "Merged '$gparent' into '$parent': #${n}'s fix is there for the members of $gid.", 1 );
         } else {
             AAPP::Logger::print_msg( RETURN_WARN, "'$gparent' does not merge cleanly into '$parent': #${n}'s fix is not there yet. "
-                . "Resolve the merge on '$parent'; 'aapp status' then unblocks the plans that wait for it.", 1 );
+                . "Merge it with 'aapp group merge $gid' and resolve the conflict there; 'aapp status' then unblocks the plans that wait for it.", 1 );
         }
     }
     return RETURN_OK;

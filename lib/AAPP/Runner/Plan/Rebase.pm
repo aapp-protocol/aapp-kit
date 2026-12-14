@@ -61,6 +61,9 @@ sub rebase
         return ( RETURN_FAIL, $u_why );
     }
     my $pid = AAPP::Plan::id_of($pf);
+    if ( AAPP::State::is_group_plan($pf) ) {
+        return ( RETURN_FAIL, "[Plan] $pid is a group: its feature branch takes its parent by merge, not by rebase. Run: aapp group merge $pid" );
+    }
     if ( ( AAPP::Config::plan_status_slug($pf) // '' ) ne 'in-development' ) {
         return ( RETURN_FAIL, "[Plan] $pid is not ⚡ In Development (current status: " . AAPP::Config::plan_status_text($pf) . '); only a plan in development is rebased.' );
     }

@@ -1103,6 +1103,114 @@ sub test_groups_do_not_nest
     return 1;
 }
 
+# Usage     : my $g = merging_group($self, 'mg')
+# Purpose   : A feature group started from the branch the repository is on, with a member P-90 in
+#             development (listed in the Members field).
+# Returns   : { gid, file, parent, feature, wt }; dies when a step fails.
+sub merging_group
+{
+    my ( $self, $slug ) = @_;
+    my ( $gid, $file, $parent ) = $self->group_drafted($slug);
+    my $s = group( $self, 'start', $gid, 'base', $parent );
+    die AAPP::Tests::where() . ": start $gid exited $s->{exit}\n$s->{all}" if $s->{exit} != 0;
+    AAPP::Tests::plan_write( '.plans/current/P90-member.md',
+        AAPP::Tests::plan_fixture( 'Plan P-90: Member', [ 'Plan ID' => 'P-90', Status => '⚡ In Development', Group => $gid ], [ 'Technical Blueprint', 'Text.' ] ) );
+    AAPP::Tests::plan_hand_edit( $file, AAPP::Tests::read_text($file) =~ s/^(\* \*\*Members:\*\*).*$/$1 P-90/mr );
+    $self->ok_cmd( 'git', '-C', '.plans', 'add', '-A' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'fixture: member P-90 in development' );
+    my ($n) = $gid =~ /([0-9]+)/;
+    return { gid => $gid, file => $file, parent => $parent, feature => "feature/$slug", wt => Cwd::getcwd() . "/.workspace/P$n" };
+}
+
+# Usage     : commit_on($self, $branch, $path, $text)
+# Purpose   : One commit on a branch, made in the main checkout, which returns to the branch it was on.
+# Returns   : 1
+sub commit_on
+{
+    my ( $self, $branch, $path, $text ) = @_;
+    my $here = branch_here($self);
+    $self->ok_cmd( 'git', 'switch', '-q', $branch ) if $branch ne $here;
+    AAPP::Tests::write_text( $path, $text );
+    $self->ok_cmd( 'git', 'add', $path );
+    $self->ok_cmd( 'git', 'commit', '-qm', "fixture: $path on $branch" );
+    $self->ok_cmd( 'git', 'switch', '-q', $here ) if $branch ne $here;
+    return 1;
+}
+
+sub holds { my ( $self, $ancestor, $branch ) = @_; return $self->run_cmd( 'git', 'merge-base', '--is-ancestor', $ancestor, $branch )->{exit} == 0 ? 1 : 0; }
+
+sub test_merge_clean_brings_parent
+{
+    my ($self) = @_;
+    my $g = merging_group( $self, 'mclean' );
+    commit_on( $self, $g->{parent}, 'parent.txt', "p\n" );
+    my $r = group( $self, 'merge', $g->{gid} );
+    $self->eq_or_die( $r->{exit}, 0, 'merged', $r->{all} );
+    $self->match_or_die( $r->{all}, qr/Merged '\Q$g->{parent}\E' into '\Q$g->{feature}\E'/, 'the message names both branches' );
+    $self->eq_or_die( holds( $self, $g->{parent}, $g->{feature} ), 1, 'the feature branch holds its parent' );
+    $self->match_or_die( $r->{all}, qr/aapp plan rebase P-90/, 'the member in development is named' );
+    foreach my $l ( grep { -e $_ } qw(.githooks .agents .plans .claude) ) {
+        $self->true_or_die( -l "$g->{wt}/$l", "$l linked into the group worktree" );
+    }
+    my $again = group( $self, 'merge', $g->{gid} );
+    $self->eq_or_die( $again->{exit}, 0, 'a second run passes', $again->{all} );
+    $self->match_or_die( $again->{all}, qr/nothing to merge/, 'and says nothing to merge' );
+    return 1;
+}
+
+sub test_merge_conflict_kept_then_finished
+{
+    my ($self) = @_;
+    my $g = merging_group( $self, 'mconf' );
+    commit_on( $self, $g->{feature}, 'c.txt', "feature\n" );
+    commit_on( $self, $g->{parent},  'c.txt', "parent\n" );
+    my $r = group( $self, 'merge', $g->{gid} );
+    $self->true_or_die( $r->{exit} != 0, 'a conflict is refused', $r->{all} );
+    $self->match_or_die( $r->{all}, qr/^\s+c\.txt$/m, 'the conflicted file is named' );
+    $self->eq_or_die( $self->run_cmd( 'git', '-C', $g->{wt}, 'rev-parse', '-q', '--verify', 'MERGE_HEAD' )->{exit}, 0, 'the merge waits in the group worktree' );
+    my $still = group( $self, 'merge', $g->{gid} );
+    $self->true_or_die( $still->{exit} != 0, 'unmerged files are refused', $still->{all} );
+    $self->match_or_die( $still->{all}, qr/still has unmerged files:\n\s+c\.txt$/m, 'naming them' );
+    AAPP::Tests::write_text( "$g->{wt}/c.txt", "both\n" );
+    $self->ok_cmd( 'git', '-C', $g->{wt}, 'add', 'c.txt' );
+    my $done = group( $self, 'merge', $g->{gid} );
+    $self->eq_or_die( $done->{exit}, 0, 'resolved: the merge is committed', $done->{all} );
+    $self->eq_or_die( holds( $self, $g->{parent}, $g->{feature} ), 1, 'the feature branch holds its parent' );
+    $self->true_or_die( $self->run_cmd( 'git', '-C', $g->{wt}, 'rev-parse', '-q', '--verify', 'MERGE_HEAD' )->{exit} != 0, 'no merge left in progress' );
+    return 1;
+}
+
+sub test_merge_refusals
+{
+    my ($self) = @_;
+    my $plain = $self->verb_call( 'plan', 'draft', 'plain' );
+    die AAPP::Tests::where() . ": draft exited $plain->{exit}\n" if $plain->{exit} != 0;
+    my ($pn) = glob('.plans/current/P*-plain.md') =~ m{/P([0-9]+)-};
+    my $r = group( $self, 'merge', "P-$pn" );
+    $self->true_or_die( $r->{exit} != 0, 'a plan that is no group: refused', $r->{all} );
+    my ($frozen) = $self->group_drafted('mfrozen');
+    $r = group( $self, 'merge', $frozen );
+    $self->true_or_die( $r->{exit} != 0, 'a group not in development: refused', $r->{all} );
+    $self->match_or_die( $r->{all}, qr/only a group in development/, 'naming why' );
+    my ($pg) = parent_frozen( $self, 'mparent' );
+    my $s = group( $self, 'start', $pg, 'base', branch_here($self) );
+    die AAPP::Tests::where() . ": start $pg exited $s->{exit}\n$s->{all}" if $s->{exit} != 0;
+    $r = group( $self, 'merge', $pg );
+    $self->true_or_die( $r->{exit} != 0, 'a parent group: refused', $r->{all} );
+    $self->match_or_die( $r->{all}, qr/no feature branch/, 'naming why' );
+    my $g = merging_group( $self, 'mdirty' );
+    $self->eq_or_die( group( $self, 'merge', $g->{gid} )->{exit}, 0, 'the group worktree made' );
+    my ($tracked) = split( /\n/, $self->ok_cmd( 'git', '-C', $g->{wt}, 'ls-files' )->{out} );
+    AAPP::Tests::write_text( "$g->{wt}/$tracked", "changed\n" );
+    commit_on( $self, $g->{parent}, 'parent.txt', "p\n" );
+    my $before = $self->ok_cmd( 'git', 'rev-parse', $g->{feature} )->{out};
+    $r = group( $self, 'merge', $g->{gid} );
+    $self->true_or_die( $r->{exit} != 0, 'uncommitted changes in the worktree: refused', $r->{all} );
+    $self->match_or_die( $r->{all}, qr/uncommitted changes/, 'naming them' );
+    $self->eq_or_die( $self->ok_cmd( 'git', 'rev-parse', $g->{feature} )->{out}, $before, 'the feature branch unchanged' );
+    return 1;
+}
+
 
 AAPP::Tests::run_file(__FILE__) unless caller;
 

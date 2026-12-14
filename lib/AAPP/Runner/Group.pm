@@ -14,8 +14,8 @@ use AAPP::Util ();
 
 # The group words, and those without lifecycle events of their own: the noun fires pre-group and
 # post-group around them. draft, start and done keep their own events.
-our @WORDS       = qw(info next check spec list add order remove landing draft start done);
-our @NOUN_EVENTS = qw(info next check spec list add order remove landing);
+our @WORDS       = qw(info next check spec list add order remove landing merge draft start done);
+our @NOUN_EVENTS = qw(info next check spec list add order remove landing merge);
 
 # Usage     : AAPP::Runner::Group->run(@args)
 # Purpose   : The group noun: reads its first parameter only. A group id first runs 'info'; a word

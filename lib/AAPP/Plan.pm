@@ -2716,9 +2716,7 @@ sub group_done_check
     if ( $fb eq '' || !( AAPP::Git::Refs::ref_exists("refs/heads/$fb") )[1] || !defined $pref ) {
         return ( RETURN_FAIL, "[Done Refusal] Group $gid: feature branch '$fb' or parent '" . ( $parent // '?' ) . "' not found." );
     }
-    my $prim      = AAPP::Paths::resolve()->{primary_root};
-    my $wt_rel    = '.workspace/P' . ( $gid =~ s/^P-//r );
-    my $wt        = "$prim/$wt_rel";
+    my ( $wt, $wt_rel ) = group_worktree_path($gid);
     my @worktrees = _worktrees();
     my ($elsewhere) = grep { $_->{branch} eq $fb && $_->{path} ne $wt } @worktrees;
     if ( defined $elsewhere ) {
@@ -2748,8 +2746,8 @@ sub _parent_group_done_check
         return ( RETURN_FAIL, "[Done Refusal] Group $gid: parent '" . ( $parent // '?' ) . "' not found." );
     }
     my $br     = group_docs_branch( $gf, $gid );
-    my $wt_rel = '.workspace/P' . ( $gid =~ s/^P-//r );
-    if ( ( AAPP::Git::Refs::ref_exists("refs/heads/$br") )[1] || -e AAPP::Paths::resolve()->{primary_root} . "/$wt_rel" ) {
+    my ( $wt, $wt_rel ) = group_worktree_path($gid);
+    if ( ( AAPP::Git::Refs::ref_exists("refs/heads/$br") )[1] || -e $wt ) {
         return ( RETURN_FAIL,
             "[Done Refusal] Group $gid: '$br' or $wt_rel already exists; remove it ('git worktree remove $wt_rel', 'git branch -D $br'), then run 'aapp group done $gid' again." );
     }
@@ -2853,9 +2851,7 @@ sub group_done_prepare
     my $fb     = AAPP::State::plan_field( $gf, 'Feature Branch' ) // '';
     my $parent = AAPP::State::integrate_target($gf);
     my $pref   = defined $parent ? AAPP::State::branch_ref($parent) : undef;
-    my $prim   = AAPP::Paths::resolve()->{primary_root};
-    my $wt_rel = '.workspace/P' . ( $gid =~ s/^P-//r );
-    my $wt     = "$prim/$wt_rel";
+    my ( $wt, $wt_rel ) = group_worktree_path($gid);
     %{$prep} = (
         wt            => $wt,
         fb            => $fb,
@@ -2889,21 +2885,21 @@ sub group_done_prepare
         if ( $l_rc != RETURN_OK ) {
             return ( $l_rc, $l_why );
         }
-    } elsif ( !-d $wt ) {
-        if ( ( AAPP::Git::Worktree::worktree_add( $wt, $fb ) )[0] != RETURN_OK ) {
-            return ( RETURN_FAIL, "[Done Refusal] git worktree add failed for '$wt_rel': " . AAPP::Git::last_error() );
-        }
-        $prep->{created_wt} = 1;
-        my ( $l_rc, $l_why ) = link_kit( $wt, 'Done Refusal', $fb );
-        if ( $l_rc != RETURN_OK ) {
-            return ( $l_rc, $l_why );
+    } else {
+        my ( $g_rc, $g_why, $created ) = group_worktree( $gid, $fb, 'Done Refusal' );
+        $prep->{created_wt} = $created;
+        if ( $g_rc != RETURN_OK ) {
+            return ( $g_rc, $g_why );
         }
     }
     $prep->{pre_merge_sha} = full_sha("refs/heads/$fb");
     if ( !( AAPP::Git::History::is_ancestor( $pref, $fb ) )[1] ) {
-        if ( _merge_in( $wt, $pref ) != RETURN_OK ) {
+        my ( $merged, $conflicts ) = _merge_in( $wt, $pref );
+        if ( $merged != RETURN_OK ) {
             return ( RETURN_FAIL,
-                "[Done Refusal] '$parent' does not merge cleanly into '$fb'; resolve it on the feature branch (a group-caused fix), then run 'aapp group done $gid' again." );
+                      "[Done Refusal] '$parent' does not merge cleanly into '$fb'"
+                    . ( @{$conflicts} ? ":\n" . join( '', map {"   $_\n"} @{$conflicts} ) : ".\n" )
+                    . "   Merge it with 'aapp group merge $gid' and resolve the conflict there, then run 'aapp group done $gid' again." );
         }
         AAPP::Logger::print_msg( RETURN_OK, "[Done] Merged '$parent' into '$fb'.", 1 );
     }
@@ -2976,8 +2972,7 @@ sub group_done_docs
 {
     my ( $gf, $gid ) = @_;
     require AAPP::GroupDocs;
-    my $wt_rel = '.workspace/P' . ( $gid =~ s/^P-//r );
-    my $wt     = AAPP::Paths::resolve()->{primary_root} . "/$wt_rel";
+    my ( $wt, $wt_rel ) = group_worktree_path($gid);
     my ( $rc, $report ) = AAPP::GroupDocs::group_docs_apply( $gf, 'ARCHITECTURE.md', "$wt/ARCHITECTURE.md" );
     my $ok = $rc == RETURN_OK;
     if ( !$ok ) {
@@ -3205,7 +3200,7 @@ sub ig_preflight
     if ( $is_group && !defined $br ) {
         $cut_later = AAPP::State::group_landing($pf) eq 'parent' ? 1 : 0;
         $br = $cut_later ? group_docs_branch( $pf, $pid ) : AAPP::State::plan_field( $pf, 'Feature Branch' );
-        $wt = AAPP::Paths::resolve()->{primary_root} . '/.workspace/P' . ( $pid =~ s/^P-//r );
+        ($wt) = group_worktree_path($pid);
     }
     @{$ig}{qw(wt plan_br already auto_rebased)} = ( $wt, $br, 0, 0 );
     # A 'parent' group's docs branch is cut from the target by group_done_prepare, after these checks.
@@ -3572,7 +3567,12 @@ sub ig_cleanup
 {
     my ( $pid, $ig ) = @_;
     my ( $wt, $br, $t ) = @{$ig}{qw(wt plan_br target_br)};
-    my $rel = AAPP::Paths::rel_path( AAPP::Paths::resolve()->{primary_root}, $wt );
+    my $prim = AAPP::Paths::resolve()->{primary_root};
+    my $rel  = AAPP::Paths::rel_path( $prim, $wt );
+    my %at   = ( dir => $prim );
+    # 'done' run inside the worktree it removes: the run leaves it first, for its later steps.
+    my $cwd = Cwd::getcwd() // '';
+    chdir($prim) if index( "$cwd/", "$wt/" ) == 0;
     if ( -d $wt ) {
         my @files = ignored_files($wt);
         if (@files) {
@@ -3590,19 +3590,29 @@ sub ig_cleanup
                 return RETURN_OK;
             }
         }
-        my ($removed) = AAPP::Git::Worktree::worktree_remove($wt);
-        ($removed) = AAPP::Git::Worktree::worktree_remove( $wt, { force => 1 } ) if $removed != RETURN_OK && @files;
+        my ($removed) = AAPP::Git::Worktree::worktree_remove( $wt, \%at );
+        ($removed) = AAPP::Git::Worktree::worktree_remove( $wt, { %at, force => 1 } ) if $removed != RETURN_OK && @files;
         if ( $removed != RETURN_OK ) {
             AAPP::Logger::print_msg( RETURN_WARN, "[Cleanup] 'git worktree remove $rel' failed; the worktree is kept.", 1 );
             return RETURN_OK;
         }
     }
     # `git branch -d` checks against the current HEAD, not the target: checked here.
-    if ( !_is_ancestor( $br, $t ) ) {
-        AAPP::Logger::print_msg( RETURN_WARN, "[Cleanup] '$br' is not in '$t'; the branch is kept.", 1 );
+    my ( $a_rc, $in ) = AAPP::Git::History::is_ancestor( $br, $t, \%at );
+    if ( $a_rc != RETURN_OK ) {
+        AAPP::Logger::print_msg( RETURN_WARN, "[Cleanup] Could not check whether '$br' is in '$t': " . AAPP::Git::last_error() . '; the branch is kept.', 1 );
         return RETURN_OK;
     }
-    if ( ( AAPP::Git::Refs::branch_delete($br) )[0] != RETURN_OK ) {
+    if ( !$in ) {
+        my ( undef, $ahead ) = AAPP::Git::History::revs( "$t..$br", \%at );
+        my $n = scalar( @{$ahead} );
+        AAPP::Logger::print_msg( RETURN_WARN,
+                  "[Cleanup] '$br' has $n commit" . ( $n == 1 ? '' : 's' ) . " not in '$t'; the branch is kept so they are not lost.\n"
+                . "   See them:  git log --oneline $t..$br\n"
+                . "   Drop them: git branch -D $br", 1 );
+        return RETURN_OK;
+    }
+    if ( ( AAPP::Git::Refs::branch_delete( $br, \%at ) )[0] != RETURN_OK ) {
         AAPP::Logger::print_msg( RETURN_WARN, "[Cleanup] Could not delete '$br'.", 1 );
         return RETURN_OK;
     }
@@ -3672,7 +3682,8 @@ sub write_active_buffer
 
 # Usage     : my ( $rc, $message ) = link_kit($worktree, 'Issue', $branch)
 # Purpose   : Links .githooks, .agents, .plans and .claude from the primary checkout into a worktree
-#             (relative links), each and the worktree's top folder listed in info/exclude.
+#             (relative links), each and the worktree's top folder listed in info/exclude; a link that
+#             is already there is kept.
 # Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message).
 sub link_kit
 {
@@ -3698,13 +3709,14 @@ sub link_kit
         close($out);
     }
     foreach my $l (@KIT_LINKS) {
-        if ( !-e "$prim/$l" ) {
+        my $target = AAPP::Paths::rel_path( $wt, "$prim/$l" );
+        if ( !-e "$prim/$l" || ( -l "$wt/$l" && readlink("$wt/$l") eq $target ) ) {
             next;
         }
         if ( -e "$wt/$l" || -l "$wt/$l" ) {
             return ( RETURN_FAIL, "[$label] Cannot link $l into the plan worktree: '$branch' already has $l there." );
         }
-        if ( !symlink( AAPP::Paths::rel_path( $wt, "$prim/$l" ), "$wt/$l" ) ) {
+        if ( !symlink( $target, "$wt/$l" ) ) {
             return ( RETURN_FAIL, "[$label] Cannot link $l into the plan worktree." );
         }
     }
@@ -3737,44 +3749,74 @@ sub carry_notes
     return RETURN_OK;
 }
 
-# Usage     : my $rc = group_merge_parent($group_plan_file)
-# Purpose   : Merges a group's parent branch into its feature branch, before the group's `done`, when a
-#             fix its members wait for has landed on the parent. Works in the worktree that has the
-#             feature branch checked out (only when it is clean), or in a temporary one.
-# Returns   : RETURN_OK when the feature branch holds its parent; RETURN_FAIL with nothing changed.
+# Usage     : my ( $wt, $wt_rel ) = group_worktree_path('P-9')
+# Purpose   : A group's worktree: .workspace/P<n> in the primary checkout.
+# Returns   : (absolute path, path relative to the primary checkout).
+sub group_worktree_path
+{
+    my ($gid) = @_;
+    my $rel = '.workspace/P' . ( $gid =~ s/^P-//r );
+    return ( AAPP::Paths::resolve()->{primary_root} . "/$rel", $rel );
+}
+
+# Usage     : my ( $rc, $message, $created ) = group_worktree('P-9', 'feature/x', 'Done Refusal')
+# Purpose   : The group's worktree on its feature branch: added when missing, the kit linked into it
+#             either way (a worktree made by hand gets the links it lacks).
+# Returns   : (RETURN_OK, '', created 0|1), or (RETURN_FAIL, message, created 0|1).
+sub group_worktree
+{
+    my ( $gid, $fb, $label ) = @_;
+    my ( $wt, $wt_rel ) = group_worktree_path($gid);
+    my $created = 0;
+    if ( !-d $wt ) {
+        if ( ( AAPP::Git::Worktree::worktree_add( $wt, $fb ) )[0] != RETURN_OK ) {
+            return ( RETURN_FAIL, "[$label] git worktree add failed for '$wt_rel': " . AAPP::Git::last_error(), 0 );
+        }
+        $created = 1;
+    }
+    my ( $l_rc, $l_why ) = link_kit( $wt, $label, $fb );
+    return ( $l_rc, $l_why, $created );
+}
+
+# Usage     : my ( $rc, $conflicts ) = group_merge_parent($group_plan_file, { keep => 1 })
+# Purpose   : Merges a group's parent branch into its feature branch. Works in the worktree that has the
+#             feature branch checked out (only when it is clean), or in a temporary one. A conflict is
+#             aborted; with 'keep', one in the worktree holding the branch is left there to resolve.
+# Returns   : (RETURN_OK, []) when the feature branch holds its parent; (RETURN_FAIL, the conflicting
+#             paths) otherwise, nothing changed unless kept.
 sub group_merge_parent
 {
-    my ($gf) = @_;
+    my ( $gf, $opt ) = @_;
     my $fb     = AAPP::State::plan_field( $gf, 'Feature Branch' ) // '';
     my $parent = AAPP::State::plan_base_branch($gf);
     my $has    = $fb ne '' ? _ref_exists("refs/heads/$fb") : 0;
     my $pref   = defined $parent ? AAPP::State::branch_ref($parent) : undef;
     if ( !$has || !defined $pref ) {
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, [] );
     }
     if ( _is_ancestor( $pref, $fb ) ) {
-        return RETURN_OK;
+        return ( RETURN_OK, [] );
     }
     my $holder = branch_worktree($fb);
     if ( defined $holder ) {
         my ( $ok, $dirty ) = AAPP::Git::Index::has_changes( { dir => $holder, untracked => 0 } );
         if ( $ok != RETURN_OK || $dirty ) {
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, [] );
         }
-        return _merge_in( $holder, $pref );
+        return _merge_in( $holder, $pref, $opt );
     }
     my $tmp = File::Temp::tempdir( 'aapp-group-XXXXXX', TMPDIR => 1 );
     rmdir($tmp);
     my ($added) = AAPP::Git::Worktree::worktree_add( $tmp, $fb );
     if ( $added != RETURN_OK ) {
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, [] );
     }
-    my $rc = _merge_in( $tmp, $pref );
+    my ( $rc, $conflicts ) = _merge_in( $tmp, $pref );
     my ($removed) = AAPP::Git::Worktree::worktree_remove( $tmp, { force => 1 } );
     if ( $removed != RETURN_OK ) {
         AAPP::Logger::print_msg( RETURN_WARN, "Could not remove '$tmp'; remove it with 'git worktree remove --force $tmp'.", 1 );
     }
-    return $rc;
+    return ( $rc, $conflicts );
 }
 
 # Usage     : my $path = branch_worktree('feature/x')
@@ -3950,14 +3992,13 @@ sub _aborted_ledger_drop
     return @keep == @{$lines} ? RETURN_OK : write_lines( $led, \@keep );
 }
 
-# Usage     : my $rc = _merge_in($worktree, $ref)
-# Purpose   : Merges a ref in a worktree, no hooks, no editor; a conflict is aborted.
-# Returns   : RETURN_OK, or RETURN_FAIL with nothing changed.
+# Usage     : my ( $rc, $conflicts ) = _merge_in($worktree, $ref, { keep => 1 })
+# Purpose   : Merges a ref in a worktree, no hooks, no editor; a conflict is aborted, or kept with 'keep'.
+# Returns   : (RETURN_OK, []), or (RETURN_FAIL, the conflicting paths).
 sub _merge_in
 {
-    my ( $wt, $ref ) = @_;
-    my ($merged) = AAPP::Git::Tree::merge( $ref, { hooks => 0, dir => $wt } );
-    return $merged;
+    my ( $wt, $ref, $opt ) = @_;
+    return AAPP::Git::Tree::merge( $ref, { hooks => 0, dir => $wt, keep => $opt->{keep} } );
 }
 
 1;

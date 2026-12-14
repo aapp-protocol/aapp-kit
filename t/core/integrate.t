@@ -23,7 +23,7 @@ use AAPP::TestRepo ();
 #   SQ4 no-integrate (P-55)     A520-A522    RB  target rescue (P-55)  A523-A524
 #   NW  no worktree (P-60)      A525
 #   HK  hook strategy (P-61)    A530-A534    FF  ff and rebase (P-52)  A535-A542
-#   G   group P-56 (members P-57, P-59) on module/auth  A545-A559
+#   G   group P-56 (members P-57, P-59) on module/auth  A545-A561    CL  cleanup  A562-A563
 
 our $HOOKS    = '.agents/skills/aapp-hooks';
 our $REGISTRY = "$HOOKS/registry.tsv";
@@ -32,9 +32,9 @@ our $MODULE   = 'module/auth';
 
 # A test that runs alone replays its whole chain first: the ff and group chains run up to fourteen verbs.
 our %TIMEOUT = map { ( $_ => 240 ) } qw(test_ff_keeps_microcommits_and_deletes_branch test_group_done_gates_merges_and_writes_docs
-    test_group_done_commits_nothing_before_every_check_passed test_group_done_conflict_refuses_unchanged
+    test_group_done_commits_nothing_before_every_check_passed test_group_done_conflict_refuses_unchanged test_group_done_conflict_names_merge
     test_group_done_refuses_open_member test_group_done_refuses_feature_branch_checked_out test_group_done_releases_buffer_and_writes_utf8
-    test_group_done_checks_before_merge test_group_done_veto_rolls_back_parent_merge
+    test_group_done_links_existing_worktree test_group_done_checks_before_merge test_group_done_veto_rolls_back_parent_merge
     test_auto_rebase_setting_refuses_or_rebases test_auto_rebase_conflict_aborts_cleanly
     test_concurrent_integrations_different_parents_proceed test_parent_lock_contended_wait_and_integration
     test_archive_failure_rolls_back_cas_and_preserves_active_buffer test_hook_strategy_refuses_without_handler_then_delegates
@@ -821,6 +821,7 @@ ch="\$(printf '%s' "\$p" | sed -nE 's/.*"commit_hash": *"([^"]*)".*/\\1/p' | hea
   grep -q 'Seed K 56 Architecture' "\$wt/ARCHITECTURE.md" 2>/dev/null && echo arch=yes || echo arch=no
   grep -q 'Seed K 56 Codemap' "$root/.agents/CODEMAP.md" && echo map=yes || echo map=no
   [ -f "\$wt/src/moved.sh" ] && echo moved=yes || echo moved=no
+  [ -L "\$wt/.agents" ] && echo links=yes || echo links=no
   echo "ch=\$ch"; echo "head=\$(git -C "\$wt" rev-parse HEAD 2>/dev/null)"; } > "$flags/gi-gate"
 [ ! -f "$flags/gi-veto" ]
 EOF
@@ -1012,6 +1013,14 @@ act(
         require AAPP::Paths;
         my $buf = AAPP::Paths::buffer_path( Cwd::getcwd() );
         AAPP::Tests::write_text( $buf, "$GROUP\n" );
+        AAPP::Tests::write_text( "$buf.prev", "P-1\n" );
+        # A group worktree made by hand: on the feature branch, without the kit links.
+        my $wt = wt_of($GROUP);
+        if ( -d $wt ) {
+            unlink( map {"$wt/$_"} grep { -l "$wt/$_" } qw(.githooks .agents .plans .claude) );
+        } else {
+            $self->ok_cmd( 'git', 'worktree', 'add', '-q', $wt, feature_of($GROUP) );
+        }
         my $r = group_done( $self, $GROUP );
         return with_facts(
             $r,
@@ -1378,6 +1387,17 @@ sub test_group_done_conflict_refuses_unchanged
     return 1;
 }
 
+sub test_group_done_conflict_names_merge
+{
+    my ($self) = @_;
+    repo($self);
+    my $r = $self->action('A555');
+    $self->true_or_die( $r->{exit} != 0, 'the group is refused', all($r) );
+    $self->match_or_die( all($r), qr/^\s+\Q${\ target_of('P-57')}\E$/m, 'the conflicted file is named', all($r) );
+    $self->true_or_die( index( all($r), "aapp group merge $GROUP" ) >= 0, 'and aapp group merge', all($r) );
+    return 1;
+}
+
 sub test_group_done_commits_nothing_before_every_check_passed
 {
     my ($self) = @_;
@@ -1427,6 +1447,16 @@ sub test_group_done_releases_buffer_and_writes_utf8
     $self->true_or_die( index( all($r), 'Wide character' ) < 0, 'no Wide character warning', all($r) );
     $self->true_or_die( index( $f->{arch}, "# Architecture 🧭\n\nPréambule.\n" ) == 0, "the parent's non-ASCII text is kept as it was", $f->{arch} );
     $self->match_or_die( $f->{arch}, qr/^## Seed K 56 Architecture$/m, 'the section is added' );
+    return 1;
+}
+
+sub test_group_done_links_existing_worktree
+{
+    my ($self) = @_;
+    repo($self);
+    my $r = $self->action('A559');
+    $self->eq_or_die( $r->{exit}, 0, 'the group is done from a worktree made by hand', all($r) );
+    $self->match_or_die( $r->{facts}{gate}, qr/^links=yes$/m, 'the gate ran with the kit linked into it', $r->{facts}{gate} );
     return 1;
 }
 
@@ -1514,6 +1544,83 @@ sub test_group_done_veto_rolls_back_parent_merge
     $self->eq_or_die( $f->{buffer},  "$GROUP\n", 'released buffer restored on veto' );
     my $ok = $self->action('A559');
     $self->eq_or_die( $ok->{facts}{where}, 'done', 'subsequent run archives group', all($ok) );
+    return 1;
+}
+
+# Usage     : my $text = cleanup_said($ig [, $dir])
+# Purpose   : Runs AAPP::Plan::ig_cleanup on its own (from $dir when given), its output caught.
+# Returns   : What it printed, stdout and stderr together.
+sub cleanup_said
+{
+    my ( $ig, $dir ) = @_;
+    require AAPP::Plan;
+    my $root    = Cwd::getcwd();
+    my $caught  = "$root/.git/cleanup-said.$$";
+    open( my $out, '>&', \*STDOUT ) or die "cannot keep stdout: $!\n";
+    open( my $err, '>&', \*STDERR ) or die "cannot keep stderr: $!\n";
+    open( STDOUT, '>', $caught ) or die "cannot catch stdout: $!\n";
+    open( STDERR, '>&', \*STDOUT ) or die "cannot catch stderr: $!\n";
+    chdir($dir) if defined $dir;
+    eval { AAPP::Plan::ig_cleanup( 'P-0', { mode => 'ff', %{$ig} } ); 1 } or print STDERR "died: $@";
+    open( STDOUT, '>&', $out ) or die "cannot restore stdout: $!\n";
+    open( STDERR, '>&', $err ) or die "cannot restore stderr: $!\n";
+    chdir($root) or die "cannot return to $root: $!\n";
+    my $text = AAPP::Tests::read_text($caught);
+    unlink($caught);
+    return $text;
+}
+
+# CL: the cleanup after an integration, on branches of its own: run from inside the worktree it removes,
+# a branch with commits the target lacks, and a check git cannot make.
+act(
+    'A562',
+    [],
+    sub {
+        my ($self) = @_;
+        my $wt = Cwd::getcwd() . '/.workspace/Pcl';
+        $self->ok_cmd( 'git', 'worktree', 'add', '-q', '-b', 'cleanup/inside', $wt, 'develop' );
+        my $said = cleanup_said( { wt => $wt, plan_br => 'cleanup/inside', target_br => 'develop' }, $wt );
+        return with_facts( { exit => 0 }, said => $said, wt => -d $wt ? 1 : 0, branch => rev( $self, 'refs/heads/cleanup/inside' ) );
+    }
+);
+act(
+    'A563',
+    [],
+    sub {
+        my ($self) = @_;
+        $self->ok_cmd( 'git', 'branch', 'cleanup/ahead', 'develop' );
+        on_branch( $self, 'cleanup/ahead', 'ahead.txt', "a\n", 'ahead one' );
+        on_branch( $self, 'cleanup/ahead', 'ahead.txt', "b\n", 'ahead two' );
+        my $none   = Cwd::getcwd() . '/.workspace/Pnone';
+        my $ahead  = cleanup_said( { wt => $none, plan_br => 'cleanup/ahead', target_br => 'develop' } );
+        my $failed = cleanup_said( { wt => $none, plan_br => 'cleanup/ahead', target_br => 'no-such-branch' } );
+        my $kept   = rev( $self, 'refs/heads/cleanup/ahead' );
+        $self->ok_cmd( 'git', 'branch', '-D', 'cleanup/ahead' );
+        return with_facts( { exit => 0 }, ahead => $ahead, failed => $failed, kept => $kept );
+    }
+);
+
+sub test_cleanup_from_inside_worktree
+{
+    my ($self) = @_;
+    repo($self);
+    my $f = $self->action('A562')->{facts};
+    $self->eq_or_die( $f->{wt},     0,  'the worktree is removed', $f->{said} );
+    $self->eq_or_die( $f->{branch}, '', 'the merged branch is deleted', $f->{said} );
+    $self->true_or_die( $f->{said} !~ /WARN|ERROR/, 'no warning', $f->{said} );
+    return 1;
+}
+
+sub test_cleanup_unmerged_branch_message
+{
+    my ($self) = @_;
+    repo($self);
+    my $f = $self->action('A563')->{facts};
+    $self->true_or_die( $f->{kept} ne '', 'the unmerged branch is kept' );
+    $self->match_or_die( $f->{ahead}, qr/'cleanup\/ahead' has 2 commits not in 'develop'; the branch is kept so they are not lost\./, 'the commits are counted', $f->{ahead} );
+    $self->match_or_die( $f->{ahead}, qr/^\s+See them:\s+git log --oneline develop\.\.cleanup\/ahead$/m,  'how to see them',  $f->{ahead} );
+    $self->match_or_die( $f->{ahead}, qr/^\s+Drop them:\s+git branch -D cleanup\/ahead$/m,               'how to drop them', $f->{ahead} );
+    $self->match_or_die( $f->{failed}, qr/Could not check whether 'cleanup\/ahead' is in 'no-such-branch': .+; the branch is kept\./, 'a check git cannot make says so', $f->{failed} );
     return 1;
 }
 
