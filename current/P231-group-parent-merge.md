@@ -82,8 +82,8 @@ Goal: one command brings the parent into a feature branch, clean or conflicting;
 - [x] `t/verb/plan/rebase.t::test_rebase_group_names_group_merge` -> `aapp plan rebase <group>` is refused naming `aapp group merge <gid>`
 - [x] `t/core/integrate.t::test_group_done_conflict_names_merge` -> a conflicting parent: `done` refuses naming the conflicted files and `aapp group merge <gid>`
 - [x] `t/core/integrate.t::test_group_done_links_existing_worktree` -> a `.workspace/P<n>` made without the kit links gets them; the gate runs there
-- [ ] `t/core/integrate.t::test_cleanup_from_inside_worktree` -> `done` run from inside `.workspace/P<n>` removes the worktree and the merged branch, no warning
-- [ ] `t/core/integrate.t::test_cleanup_unmerged_branch_message` -> an unmerged branch is kept with the commit count, the `git log` and `git branch -D` lines; a check that cannot run says so
+- [x] `t/core/integrate.t::test_cleanup_from_inside_worktree` -> `done` run from inside `.workspace/P<n>` removes the worktree and the merged branch, no warning
+- [x] `t/core/integrate.t::test_cleanup_unmerged_branch_message` -> an unmerged branch is kept with the commit count, the `git log` and `git branch -D` lines; a check that cannot run says so
 
 ### Phase 1: The command
 - [x] Task 1.1: `Tree::merge` `keep`; the group worktree helper (create or relink) shared by `group_done_prepare` and `group merge`; `group_merge_parent` passes `keep` (2.1, 2.3). Tests: `test_group_done_links_existing_worktree`.
@@ -91,7 +91,7 @@ Goal: one command brings the parent into a feature branch, clean or conflicting;
 
 ### Phase 2: Pointers and cleanup
 - [x] Task 2.1: `plan rebase <group>`, `group done`'s and `issue close`'s conflict lines name `aapp group merge <gid>` (2.2). Tests: `test_rebase_group_names_group_merge`, `test_group_done_conflict_names_merge`. Docs: `plan.md` (verb), `integrate.md` (core).
-- [ ] Task 2.2: `ig_cleanup` from the main checkout, its two messages (2.4). Tests: `test_cleanup_from_inside_worktree`, `test_cleanup_unmerged_branch_message`.
+- [x] Task 2.2: `ig_cleanup` from the main checkout, its two messages (2.4). Tests: `test_cleanup_from_inside_worktree`, `test_cleanup_unmerged_branch_message`.
 
 ### Phase 3: Documentation & verification
 - [ ] Task 3.1: `10-integration-and-rebase.md`, `02-cli-commands-and-verbs.md`, `CHEATSHEET.md`, the AGENTS seed (a group's member blocked on a fix; a feature branch takes its parent by `aapp group merge`), `ARCHITECTURE.md` and `CODEMAP.md` (the new word).
