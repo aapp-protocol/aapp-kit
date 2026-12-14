@@ -4,7 +4,7 @@
 * **Changelog:** Changed: one command grammar, action before target and free text last; `aapp amend` for every plan's ledger; an `aapp group` noun
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Emergency Hotfixes:** #306
 * **Base:** `066fdcf0` (develop)
 * **Worktree:** .workspace/P204 (feature/cli-grammar-standardization)
@@ -404,6 +404,7 @@ An issue fix is small by measure, held to a bounded scope checked mechanically a
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-14:** Plan implementation completed and archived to done/.
 * **2026-11-25:** Group started: `feature/cli-grammar-standardization` from `develop`.
 * **2026-11-25:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-25:** §2: a member adding a `daily` verb adds its row to `templates/seeds/AGENTS.md`'s CLI Reference table (P-205 `amend`, P-153 `group`); the rest of the seed stays P-220's.
