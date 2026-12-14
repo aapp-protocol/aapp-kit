@@ -7,9 +7,10 @@
 * **Status:** ⚡ In Development
 * **Emergency Hotfixes:** #306
 * **Base:** `066fdcf0` (develop)
+* **Worktree:** .workspace/P204 (feature/cli-grammar-standardization)
 * **Feature Branch:** feature/cli-grammar-standardization
 * **Members:** P-156, P-205, P-208, P-153, P-206, P-210, P-211, P-212, P-213, P-214, P-217, P-218, P-219, P-220, P-230
-* **Commits:** none
+* **Commits:** `f9e3fd3a`
 <!-- A group plan writes no code. `aapp start <group> [base <branch>]` cuts `feature/<slug>` from the parent
      branch; members are planned with `aapp draft <slug> group P-204` (or `aapp plan join <id> P-204`) and
      start from the feature branch. `aapp done <group>` refuses while a member is open, applies the sections
