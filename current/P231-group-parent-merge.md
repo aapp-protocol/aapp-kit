@@ -81,12 +81,12 @@ Goal: one command brings the parent into a feature branch, clean or conflicting;
 - [ ] `t/verb/group.t::test_merge_refusals` -> not a group, not in development, a `parent` group, uncommitted changes in the worktree: refused, nothing changed
 - [ ] `t/verb/plan/rebase.t::test_rebase_group_names_group_merge` -> `aapp plan rebase <group>` is refused naming `aapp group merge <gid>`
 - [ ] `t/core/integrate.t::test_group_done_conflict_names_merge` -> a conflicting parent: `done` refuses naming the conflicted files and `aapp group merge <gid>`
-- [ ] `t/core/integrate.t::test_group_done_links_existing_worktree` -> a `.workspace/P<n>` made without the kit links gets them; the gate runs there
+- [x] `t/core/integrate.t::test_group_done_links_existing_worktree` -> a `.workspace/P<n>` made without the kit links gets them; the gate runs there
 - [ ] `t/core/integrate.t::test_cleanup_from_inside_worktree` -> `done` run from inside `.workspace/P<n>` removes the worktree and the merged branch, no warning
 - [ ] `t/core/integrate.t::test_cleanup_unmerged_branch_message` -> an unmerged branch is kept with the commit count, the `git log` and `git branch -D` lines; a check that cannot run says so
 
 ### Phase 1: The command
-- [ ] Task 1.1: `Tree::merge` `keep`; the group worktree helper (create or relink) shared by `group_done_prepare` and `group merge`; `group_merge_parent` passes `keep` (2.1, 2.3). Tests: `test_group_done_links_existing_worktree`.
+- [x] Task 1.1: `Tree::merge` `keep`; the group worktree helper (create or relink) shared by `group_done_prepare` and `group merge`; `group_merge_parent` passes `keep` (2.1, 2.3). Tests: `test_group_done_links_existing_worktree`.
 - [ ] Task 1.2: `aapp group merge <gid>` (2.1). Tests: `test_merge_clean_brings_parent`, `test_merge_conflict_kept_then_finished`, `test_merge_refusals`. Docs: `group.md` (verb).
 
 ### Phase 2: Pointers and cleanup
