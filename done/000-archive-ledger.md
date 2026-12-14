@@ -98,3 +98,4 @@
 | 2026-12-12 | `P-211` | [`P211-commit-grammar.md`](P211-commit-grammar.md) | none | `ded110a3` | Commit Grammar (tdd (30/30)) |
 | 2026-12-12 | `P-218` | [`P218-setup-and-hook-commands.md`](P218-setup-and-hook-commands.md) | none | `59945ae9` | Setup And Hook Commands (tdd (21/21)) |
 | 2026-12-12 | `P-220` | [`P220-cli-grammar-cleanup.md`](P220-cli-grammar-cleanup.md) | none | `72f1a478` | CLI Grammar Cleanup (tdd (25/25)) |
+| 2026-12-14 | `P-230` | [`P230-call-with-message-removal.md`](P230-call-with-message-removal.md) | none | `be617d7c` | Call With Message Removal |

@@ -5,27 +5,12 @@
 * **Changelog:** Changed: every function returns its message to its caller; one `print_msg` prints and logs it, its tag from the return code and the command named, by `aapp.verbosity`
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `06743aa9` (feature/cli-grammar-standardization)
 * **Worktree:** .workspace/P230 (plan/P230-call-with-message-removal)
 * **Group:** P-204
-* **Commits:** `038823a2`, `681a5fc3`, `75c051fa`, `24abdc08`, `84a74130`, `2f334c06`, `b98ede0e`, `d148929c`, `12b82d0e`, `3b5becfc`, `fe6f2986`, `d6d3acb6`, `0394abc8`, `88a44533`, `02963abd`, `10b5f611`, `2705c2ff`, `ca5178c6`, `1cdda5ed`, `b04cf330`, `782a3013`, `fa63e914`, `ab94c900`, `b2b02b47`, `72168418`, `501323b2`, `b870f671`, `29b1546d`, `da7b4362`, `a3e73821`, `b4d44075`, `0fb207a0`, `6122a88a`, `bb0ea684`
+* **Commits:** `be617d7c`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
-<!-- AAPP-INVARIANTS v0.9.0 -->
-> ### ⚡ Critical Execution Invariants (Read Before Writing Code)
-> 1. **Blast Radius Lock**: You are strictly confined to the files listed under `### 📂 Target Files`. If write-guard refuses an edit, **do NOT bypass it** with shell scripts or sed — ask the user to add the file to Target Files first.
-> 2. **Changelog Requirement**: Every commit touching source code **must** update `CHANGELOG.md` (or `.plans/CHANGELOG.md`). Run syntax checks and automated tests *before* updating the changelog.
-> 3. **Attribution Trailer**: Respect configured repo attribution (`git config aapp.aiAttribution`: `none | lax | strict | notes`). When operating in `lax` or `strict` mode, AI commits must carry standard emailless semantic trailers (`AI-Agent:`, `AI-Vendor:`, `AI-Model:`). Synthetic emails are forbidden.
-> 4. **Plan-Bound Commits**: Commit implementation with `aapp commit [ note "<text>" ] [ agent <Agent> vendor <Vendor> model <Model> ] "<msg>"` (or set `AAPP_AGENT_*`) so the plan records its commits. Never stage or commit the plan file yourself — the helper commits it alone. `aapp done` archives only recorded work.
-> 5. **Mid-Execution Bugs**:
->    - *Non-blocking* (a bug, gap or stale text, including outside your Target Files): do not fix it; log it as an issue (`aapp issue log <sev> <type> file <path> [ file <path> ]... "<symptom>"`) and continue your plan.
->    - *Blocking and unrelated to this plan's change* (even in one of your own Target Files): run `aapp issue hotfix file <path> [ file <path> ]... "<symptom>"` (`plan` after `hotfix` when it clearly needs its own plan) and stop; it logs the issue, queues it and blocks this plan (in a single checkout it also stashes your uncommitted work in those files). The fix runs in the main checkout (`aapp issue fix next-blocker`).
->    - *Caused by this plan's change, or in code it must rewrite anyway*: that is plan work; fix it here.
-> 6. **User Documentation Sync**: If your implementation introduces or alters user-facing behavior, CLI commands/options, configuration flags, or operational workflows, you **must** update documentation in accordance with the locations and conventions defined in `.agents/PROJECT.MD` (e.g. `MANUAL.md`, `README.md`, or `docs/`). End users and adopters must never be left guessing about new or changed system behavior. Documentation files and `.agents/PROJECT.MD` are always-allowed workspace invariants.
-> 7. **Architecture & Codemap Sync**: If your implementation introduces new files, functions, CLI verbs, or alters architectural boundaries, you **must** update `ARCHITECTURE.md` and `.agents/CODEMAP.md` (or repo-root `CODEMAP.md`). Both files are always-allowed workspace invariants. A group member (`* **Group:**`) leaves both to its group plan's `## Architecture & Codemap` section, which the group's `done` applies.
-> 8. **Fail-Closed Invariant**: Silent fallbacks (`|| true`, `|| pwd`, unchecked defaults, empty catch blocks) are strictly prohibited. Every operation must fail closed with a clear diagnostic unless a fallback is explicitly justified in code comments and registered under §2's Fallback Inventory.
-> 9. **Execution Scratchpad (Optional Helper)**: Use `.plans/pickup/scratch/<plan-id>.md` as a shared working board when a task benefits from it—jotting notes, edge cases, or breaking a large §3 task into micro-tasks to resume across sessions or delegate to subagents (tick the §3 task only once its micro-tasks are verified). Check it when resuming if non-empty, and update its `Handoff State` before yielding. Out-of-scope findings still follow Invariant 5 at once, and anything that must last goes into the plan or a commit before done/abort removes the file; never cite the scratch file in a plan, a commit or the changelog.
-> 10. **Project Rules**: Apply every rule in `.agents/PROJECT.MD` while implementing: its conventions, checks and documentation targets bind this plan as much as the invariants above.
 <!-- AAPP-PROTOCOL:END -->
 
 ---
@@ -300,6 +285,33 @@ Checked unchanged: the message and data checks of `t/verb/` (each command's fina
 - [ ] `docs/reference/03-configuration-matrix.md` -> `aapp.verbosity`; the log line (Task 1.1).
 - [ ] `docs/reference/08-output-json.md` -> `state` in place of `notices`, version `2.0` (Task 1.1).
 - [ ] `docs/reference/10-integration-and-rebase.md` -> Its sample refusal lines name the command (Task 3.1).
+- [x] `t/core/doc.t` -> R55 (by P-230)
+- [x] `lib/AAPP/Runner/Pickup/Add.pm` -> R56 (by P-230)
+- [x] `lib/AAPP/Runner/Pickup/Commit.pm` -> R57 (by P-230)
+- [x] `lib/AAPP/Runner/Pickup/Edit.pm` -> R58 (by P-230)
+- [x] `t/core/output.t` -> R59 (by P-230)
+- [x] `t/core/integrate.t` -> R60 (by P-230)
+- [x] `lib/AAPP/Doc/Plan.pm` -> R61 (by P-230)
+- [x] `lib/AAPP/Runner/Group/List.pm` -> R62 (by P-230)
+- [x] `t/verb/plan_restore.t` -> R63 (by P-230)
+- [x] `t/verb/group.t` -> R64 (by P-230)
+- [x] `t/verb/plan/rename.t` -> R65 (by P-230)
+- [x] `t/core/test_repo.t` -> R66 (by P-230)
+- [x] `t/verb/review.t` -> R67 (by P-230)
+- [x] `t/core/ai_attribution.t` -> R68 (by P-230)
+- [x] `t/core/issue_id.t` -> R69 (by P-230)
+- [x] `t/core/doc.t` -> R70 (by P-230)
+- [x] `t/core/hooks.t` -> R71 (by P-230)
+- [x] `t/core/miniplan.t` -> R72 (by P-230)
+- [x] `t/core/doc.t` -> R73 (by P-230)
+- [x] `t/core/hooks.t` -> R74 (by P-230)
+- [x] `lib/AAPP/Runner/Group/List.pm` -> R75 (by P-230)
+- [x] `lib/AAPP/Runner/Commit/Adopt.pm` -> R76 (by P-230)
+- [x] `lib/AAPP/Runner/Commit/Record.pm` -> R77 (by P-230)
+- [x] `t/verb/pause.t` -> R78 (by P-230)
+- [x] `lib/docs/verbs/offline.md` -> R79 (by P-230)
+- [x] `docs/recipes/troubleshooting/blast-radius-recovery.md` -> R80 (by P-230)
+- [x] `docs/reference/15-configuration-hierarchy.md` -> R81 (by P-230)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `.agents/` -> The installed copies follow the templates through `aapp init`.
@@ -310,6 +322,33 @@ Checked unchanged: the message and data checks of `t/verb/` (each command's fina
 - **DEV-2** 2026-12-13 · Task 1.1's print_msg also reads a tag string until the last task removes it; each task converts its own files, and test_one_printer_scan lists the files not yet converted, the list emptied by the last task
 - **DEV-3** 2026-12-13 · As DEV-2 for notices: until Task 3.8 the renderer still reads a result's notices, printing them as level 1 step lines (stderr under json); the JSON envelope drops notices and gains state in Task 1.1
 - **DEV-4** 2026-12-13 · §2.2: an unreadable plan fails at the start. The plan resolver (AAPP::State::resolve_plan_path) reads the plan it found once into State's view and refuses with Doc's message when it cannot be read; later lookups read the view. Missing fields stay each caller's own case.
+- R55 2026-12-14 · `t/core/doc.t` · AAPP::Logger::quiet leaves the kit (aapp.verbosity, P-230 Task 1.1): two tests set it locally; they set $AAPP::Logger::verbosity to 0 instead (by P-230, landed `be617d7c`)
+- R56 2026-12-14 · `lib/AAPP/Runner/Pickup/Add.pm` · Calls AAPP::Pickup::pickup_title_max in scalar context; with get_int returning (rc, message) it must read the pair and refuse with the returned message (Task 2.1). (by P-230, landed `be617d7c`)
+- R57 2026-12-14 · `lib/AAPP/Runner/Pickup/Commit.pm` · Calls AAPP::Pickup::pickup_title_max in scalar context; with get_int returning (rc, message) it must read the pair and refuse with the returned message (Task 2.1). (by P-230, landed `be617d7c`)
+- R58 2026-12-14 · `lib/AAPP/Runner/Pickup/Edit.pm` · Calls AAPP::Pickup::pickup_title_max in scalar context; with get_int returning (rc, message) it must read the pair and refuse with the returned message (Task 2.1). (by P-230, landed `be617d7c`)
+- R59 2026-12-14 · `t/core/output.t` · test_width_setting reads out_width's refusal on stderr; out_width now returns it as (RETURN_FAIL, message), so the check reads ret[1] (Task 2.1). (by P-230, landed `be617d7c`)
+- R60 2026-12-14 · `t/core/integrate.t` · The named-lock tests compare lock_acquire's return in scalar context; it now returns (rc, message), so they read its first value (Task 2.1). (by P-230, landed `be617d7c`)
+- R61 2026-12-14 · `lib/AAPP/Doc/Plan.pm` · AAPP::Doc->doc_read (and plan_read) now returns (RETURN_OK, $doc) or (RETURN_FAIL, message) instead of printing; this file reads its document from the pair (Task 2.1). (by P-230, landed `be617d7c`)
+- R62 2026-12-14 · `lib/AAPP/Runner/Group/List.pm` · AAPP::Doc->doc_read (and plan_read) now returns (RETURN_OK, $doc) or (RETURN_FAIL, message) instead of printing; this file reads its document from the pair (Task 2.1). (by P-230, landed `be617d7c`)
+- R63 2026-12-14 · `t/verb/plan_restore.t` · AAPP::Doc->doc_read (and plan_read) now returns (RETURN_OK, $doc) or (RETURN_FAIL, message) instead of printing; this file reads its document from the pair (Task 2.1). (by P-230, landed `be617d7c`)
+- R64 2026-12-14 · `t/verb/group.t` · AAPP::Doc->doc_read (and plan_read) now returns (RETURN_OK, $doc) or (RETURN_FAIL, message) instead of printing; this file reads its document from the pair (Task 2.1). (by P-230, landed `be617d7c`)
+- R65 2026-12-14 · `t/verb/plan/rename.t` · AAPP::Doc->doc_read (and plan_read) now returns (RETURN_OK, $doc) or (RETURN_FAIL, message) instead of printing; this file reads its document from the pair (Task 2.1). (by P-230, landed `be617d7c`)
+- R66 2026-12-14 · `t/core/test_repo.t` · AAPP::Doc->doc_read (and plan_read) now returns (RETURN_OK, $doc) or (RETURN_FAIL, message) instead of printing; this file reads its document from the pair (Task 2.1). (by P-230, landed `be617d7c`)
+- R67 2026-12-14 · `t/verb/review.t` · AAPP::Doc->doc_read (and plan_read) now returns (RETURN_OK, $doc) or (RETURN_FAIL, message) instead of printing; this file reads its document from the pair (Task 2.1). (by P-230, landed `be617d7c`)
+- R68 2026-12-14 · `t/core/ai_attribution.t` · Task 2.1: attribution_decorate and attribution_note return (rc, message); the test's helper reads the rc pair and the message. (by P-230, landed `be617d7c`)
+- R69 2026-12-14 · `t/core/issue_id.t` · Task 2.1: issue_id_body and issue_id_normalize return (rc, value or message); the test reads the pair and the returned message. (by P-230, landed `be617d7c`)
+- R70 2026-12-14 · `t/core/doc.t` · Task 2.1: doc_read, save and move return (rc, message); the tests read the pair and the returned message. (by P-230, landed `be617d7c`)
+- R71 2026-12-14 · `t/core/hooks.t` · Task 2.2: plans_commit returns (rc, message); the lease tests read its rc from the pair (by P-230, landed `be617d7c`)
+- R72 2026-12-14 · `t/core/miniplan.t` · Task 2.2: MiniPlan's worktree and open_plan return (rc, path); the tests read the path from the pair (by P-230, landed `be617d7c`)
+- R73 2026-12-14 · `t/core/doc.t` · plan_create and plan_move return (rc, message) (Task 2.3): test_hash_recorded_and_moved reads their rc (by P-230, landed `be617d7c`)
+- R74 2026-12-14 · `t/core/hooks.t` · plan_edit returns (rc, message) (Task 2.3): the lent-lease and on-refine tests read its rc, and print its message where they check it (by P-230, landed `be617d7c`)
+- R75 2026-12-14 · `lib/AAPP/Runner/Group/List.pm` · Task 3.4: 'group list' prints its rows itself; they become the result's view, and the file leaves %UNCONVERTED (by P-230, landed `be617d7c`)
+- R76 2026-12-14 · `lib/AAPP/Runner/Commit/Adopt.pm` · kit and notice leave Runner::Commit (Task 3.5); adopt's warning prints as a step (by P-230, landed `be617d7c`)
+- R77 2026-12-14 · `lib/AAPP/Runner/Commit/Record.pm` · kit leaves Runner::Commit (Task 3.5); record refuses when the Commits field is not written (by P-230, landed `be617d7c`)
+- R78 2026-12-14 · `t/verb/pause.t` · pause resume's drift is a warning step on stderr (Task 3.7); the test reads both streams (by P-230, landed `be617d7c`)
+- R79 2026-12-14 · `lib/docs/verbs/offline.md` · offline sync names an issue that stays staged in a warning step on stderr now, not on stdout (by P-230, landed `be617d7c`)
+- R80 2026-12-14 · `docs/recipes/troubleshooting/blast-radius-recovery.md` · Its diagnostic table quotes the guard and pre-commit banners; they now print without the emoji, so quote them as printed (by P-230, landed `be617d7c`)
+- R81 2026-12-14 · `docs/reference/15-configuration-hierarchy.md` · Its Config Refusal sample line now prints as an ERROR line without the emoji (by P-230, landed `be617d7c`)
 
 ---
 
@@ -319,6 +358,7 @@ None open.
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-14:** Plan implementation completed and archived to done/.
 * **2026-12-12:** Plan activated into ⚡ In Development via start.
 * **2026-12-12:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-12-12:** Drafted as a P-204 member: `call_with_message` (P-220's Task 4.1) and `outcome` (P-220's Task 4.7) moved here from P-220; `AAPP::Runner::Issue::outcome` added.
