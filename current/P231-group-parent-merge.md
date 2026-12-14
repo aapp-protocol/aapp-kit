@@ -8,7 +8,7 @@
 * **Status:** ⚡ In Development
 * **Base:** `f9e3fd3a` (develop)
 * **Worktree:** .workspace/P231 (plan/P231-group-parent-merge)
-* **Commits:** `2388e9bd`
+* **Commits:** `2388e9bd`, `588a913e`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
