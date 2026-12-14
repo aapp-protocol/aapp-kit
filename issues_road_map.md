@@ -13,4 +13,5 @@
 ## 📋 Queued
 ### 🔺 Urgent
 ### Normal
+- [ ] #307 -> Group done offers no way to merge the parent into a conflicting feature branch, and reuses an existing .workspace/P<n> without the kit links, so its test gate fails there. (queued 2026-12-14)
 ### Low
