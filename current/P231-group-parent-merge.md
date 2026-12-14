@@ -124,6 +124,9 @@ Goal: one command brings the parent into a feature branch, clean or conflicting;
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Rebase.pm` -> Members keep rebasing onto the feature branch as they do.
 
+### Amendments
+- **R1** 2026-12-14 · P-231 · `lib/docs/core/git.md` · Git::Tree::merge gains 'keep' (a conflict left in progress) and the merge in progress is read and concluded through Tree (merging, merge_continue): its contract line and the 'no operation in progress' rule change — pending
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
