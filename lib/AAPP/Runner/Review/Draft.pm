@@ -40,12 +40,16 @@ sub run
         return AAPP::Runner::refusal($parsed);
     }
     my %data;
-    return AAPP::Runner::Plan::outcome( sub { return draft( $parsed->{targets}[0], \%data ) }, 'No RFC was written.', sub { return \%data } );
+    ( $rc, my $message ) = draft( $parsed->{targets}[0], \%data );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal( $message, $rc );
+    }
+    return AAPP::Runner::Plan::result( $message, \%data );
 }
 
-# Usage     : my $rc = draft($target, \%data)
+# Usage     : my ($rc, $message) = draft($target, \%data)
 # Purpose   : The RFC of a plan in design or of a topic; %data gets target and rfc.
-# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line; RETURN_NOT_FOUND for an unknown plan.
+# Returns   : (RETURN_OK, $message); (RETURN_FAIL or RETURN_ERROR, $message); RETURN_NOT_FOUND for an unknown plan.
 sub draft
 {
     my ( $target, $data ) = @_;
@@ -53,23 +57,21 @@ sub draft
     if ( _names_a_plan($target) ) {
         my ( $prc, $plan ) = AAPP::Review::plan($target);
         if ( $prc != RETURN_OK ) {
-            return $prc;
+            return ( $prc, $plan );
         }
         if ( !AAPP::Review::status_is( $plan, @AAPP::Review::DESIGN_STATUSES ) ) {
-            AAPP::Logger::print_msg( 'ERROR', "$plan->{id} is $plan->{status}: an RFC is for a plan in design (Under Review or Refining)." );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, "$plan->{id} is $plan->{status}: an RFC is for a plan in design (Under Review or Refining)." );
         }
         ( $rc, $rel ) = _for_plan($plan);
     } else {
         ( $rc, $rel ) = _for_topic($target);
     }
     if ( $rc != RETURN_OK ) {
-        return $rc;
+        return ( $rc, $rel );
     }
     AAPP::Logger::log_event( 'review', 'draft', { target => "$target", file => "$rel" } );
     %{$data} = ( target => $target, rfc => $rel );
-    AAPP::Logger::print_msg( 'INFO', "RFC written: $rel (local, not committed)." );
-    return RETURN_OK;
+    return ( RETURN_OK, "RFC written: $rel (local, not committed)." );
 }
 
 # Usage     : my $yes = _names_a_plan($target)
@@ -92,7 +94,7 @@ sub _names_a_plan
 
 # Usage     : my ($rc, $rel) = _for_plan($plan)
 # Purpose   : The RFC of a plan in design: <plans>/pickup/p<n>-<slug>-rfc.md, titled with the plan's heading.
-# Returns   : (RETURN_OK, path relative to the checkout); (RETURN_FAIL) or (RETURN_ERROR) after an [ ERROR ] line.
+# Returns   : (RETURN_OK, path relative to the checkout); (RETURN_FAIL or RETURN_ERROR, $message).
 sub _for_plan
 {
     my ($plan) = @_;
@@ -111,14 +113,13 @@ sub _for_plan
 # Usage     : my ($rc, $rel) = _for_topic('Review Topic')
 # Purpose   : The RFC of a topic with no plan yet: <plans>/pickup/<slug>-rfc.md, its §1 quoting the open
 #             pickup line whose title normalises to the slug.
-# Returns   : (RETURN_OK, path relative to the checkout); (RETURN_FAIL) or (RETURN_ERROR) after an [ ERROR ] line.
+# Returns   : (RETURN_OK, path relative to the checkout); (RETURN_FAIL or RETURN_ERROR, $message).
 sub _for_topic
 {
     my ($raw) = @_;
     my $slug = _slug($raw);
     if ( $slug eq '' ) {
-        AAPP::Logger::print_msg( 'ERROR', "'$raw' leaves an empty slug: name the topic with letters or digits." );
-        return (RETURN_FAIL);
+        return ( RETURN_FAIL, "'$raw' leaves an empty slug: name the topic with letters or digits." );
     }
     my ( $title, $text ) = _pickup_topic($slug);
     my $scope = defined $title ? "From the pickup idea **$title**: $text" : "Topic `$slug`: the question this RFC settles.";
@@ -165,30 +166,27 @@ sub _pickup_topic
 # Usage     : my ($rc, $rel) = _write_rfc($name, \%fields)
 # Purpose   : Writes <plans>/pickup/<name> from the kit's RFC template, its {{FIELD}}s filled; refuses an
 #             existing file.
-# Returns   : (RETURN_OK, path relative to the checkout); (RETURN_FAIL) or (RETURN_ERROR) after an [ ERROR ] line.
+# Returns   : (RETURN_OK, path relative to the checkout); (RETURN_FAIL or RETURN_ERROR, $message).
 sub _write_rfc
 {
     my ( $name, $fields ) = @_;
     my $plans = AAPP::State::plans_root();
     if ( !defined $plans || !-d $plans ) {
-        AAPP::Logger::print_msg( 'ERROR', 'The .plans worktree was not found.' );
-        return (RETURN_ERROR);
+        return ( RETURN_ERROR, 'The .plans worktree was not found.' );
     }
-    my $template = AAPP::Paths::template_path($TEMPLATE);
-    if ( !defined $template ) {
-        return (RETURN_ERROR);
+    my ( $t_rc, $template ) = AAPP::Paths::template_path($TEMPLATE);
+    if ( $t_rc != RETURN_OK ) {
+        return ( RETURN_ERROR, $template );
     }
     my $dir  = AAPP::Paths::review_rfc_dir($plans);
     my $file = "$dir/$name";
     my $rel  = AAPP::Paths::rel_path( AAPP::Paths::resolve()->{root}, $file );
     if ( -e $file ) {
-        AAPP::Logger::print_msg( 'ERROR', "$rel exists: an RFC is drafted once; edit it, or delete it to start again." );
-        return (RETURN_FAIL);
+        return ( RETURN_FAIL, "$rel exists: an RFC is drafted once; edit it, or delete it to start again." );
     }
     my $in;
     if ( !open( $in, '<:encoding(UTF-8)', $template ) ) {
-        AAPP::Logger::print_msg( 'ERROR', "Cannot read $template: $!" );
-        return (RETURN_ERROR);
+        return ( RETURN_ERROR, "Cannot read $template: $!" );
     }
     my $text = do { local $/; <$in> };
     close($in);
@@ -197,8 +195,7 @@ sub _write_rfc
     File::Path::make_path($dir);
     my $out;
     if ( !open( $out, '>:encoding(UTF-8)', $file ) ) {
-        AAPP::Logger::print_msg( 'ERROR', "Cannot write $rel: $!" );
-        return (RETURN_ERROR);
+        return ( RETURN_ERROR, "Cannot write $rel: $!" );
     }
     print {$out} $text;
     close($out);

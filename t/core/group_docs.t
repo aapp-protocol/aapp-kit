@@ -126,8 +126,8 @@ sub test_changed_section_refuses
     my ( $rc, undef, $r ) = apply( $self, 'ARCHITECTURE.md', 'ARCH.md' );
     $self->true_or_die( $rc != RETURN_OK, 'a section changed since its base line is refused' );
     $self->eq_or_die( AAPP::Tests::read_text('ARCH.md'), $before, 'the file is left as it was' );
-    $self->match_or_die( $r->{err}, qr/## Modules/, 'the refusal names the section' );
-    $self->match_or_die( $r->{err}, qr/'aapp amend decision \S* *<n> "<reason>"'/, 'the refusal names aapp amend decision (the fixture group has no id)' );
+    $self->match_or_die( $r->{ret}[1], qr/## Modules/, 'the refusal names the section' );
+    $self->match_or_die( $r->{ret}[1], qr/'aapp amend decision \S* *<n> "<reason>"'/, 'the refusal names aapp amend decision (the fixture group has no id)' );
 
     files($self);
     stamp( $self, 'ARCHITECTURE.md', 'ARCH.md' );
@@ -136,7 +136,7 @@ sub test_changed_section_refuses
     ( $rc, undef, $r ) = apply( $self, 'ARCHITECTURE.md', 'ARCH.md' );
     $self->true_or_die( $rc != RETURN_OK, 'an added heading someone else wrote is refused' );
     $self->eq_or_die( AAPP::Tests::read_text('ARCH.md'), $before, 'the file is left as it was' );
-    $self->match_or_die( $r->{err}, qr/## Brand New/, 'the refusal names the heading' );
+    $self->match_or_die( $r->{ret}[1], qr/## Brand New/, 'the refusal names the heading' );
     return 1;
 }
 

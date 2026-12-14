@@ -41,48 +41,47 @@ sub run
         return AAPP::Runner::refusal("'@words': give one of urgent, low or remove; see 'aapp help issue'");
     }
     my %data;
-    return AAPP::Runner::Issue::outcome( sub { return queue( $parsed->{targets}[0], $words[0] // 'normal', \%data ) }, 'Nothing was queued.', sub { return \%data } );
+    ( $rc, my $message ) = queue( $parsed->{targets}[0], $words[0] // 'normal', \%data );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal( $message, $rc );
+    }
+    return AAPP::Runner::Issue::result( $message, \%data );
 }
 
-# Usage     : my $answer = queue($num, $word, \%data)
-# Purpose   : The checks, the work queue line and its commit.
-# Returns   : The result; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+# Usage     : my ($rc, $message) = queue($num, $word, \%data)
+# Purpose   : The checks, the work queue line and its commit; %data gets id and level.
+# Returns   : (RETURN_OK, $message); (RETURN_FAIL or RETURN_ERROR, $message).
 sub queue
 {
     my ( $num, $word, $data ) = @_;
-    my $n = AAPP::State::issue_id_body($num);
-    if ( !defined $n ) {
-        return RETURN_FAIL;
+    my ( $b_rc, $n ) = AAPP::State::issue_id_body($num);
+    if ( $b_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $n );
     }
     my ( $remove, $lv ) = $word eq 'remove' ? ( 1, 'normal' ) : ( 0, $word );
     if ( AAPP::Issue::enter_offline($n) != RETURN_OK ) {
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, "#$n is staged offline and the offline ledgers were not found; nothing was queued." );
     }
     my $row = AAPP::State::ledger_row($n);
     if ( !defined $row ) {
-        AAPP::Logger::print_msg( 'ERROR', "#$n is not an active issue in ISSUES.md." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "#$n is not an active issue in ISSUES.md." );
     }
     if ( $row !~ /Incubated|Planned/ ) {
-        AAPP::Logger::print_msg( 'ERROR', "#$n is neither Incubated nor Planned; it cannot be queued." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "#$n is neither Incubated nor Planned; it cannot be queued." );
     }
     my ( $step, $subject );
     if ($remove) {
         if ( !grep { $_ eq $n } AAPP::State::roadmap_queued() ) {
-            AAPP::Logger::print_msg( 'ERROR', "#$n is not queued." );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, "#$n is not queued." );
         }
         ( $step, $subject ) = ( 'unqueue', "issue(queue): #$n unqueued" );
     } else {
         my $cur = AAPP::State::roadmap_queue_level($n);
         if ( defined $cur && $cur eq $lv ) {
-            AAPP::Logger::print_msg( 'ERROR', "#$n is already queued ($lv)." );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, "#$n is already queued ($lv)." );
         }
         if ( grep { $_ eq $n } AAPP::State::roadmap_blockers() ) {
-            AAPP::Logger::print_msg( 'ERROR', "#$n is a plan blocker already; 'aapp issue fix next-blocker' takes it." );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, "#$n is a plan blocker already; 'aapp issue fix next-blocker' takes it." );
         }
         $step    = 'queue';
         $subject = defined $cur ? "issue(queue): #$n moved to $lv" : "issue(queue): #$n queued ($lv)";
@@ -96,38 +95,39 @@ sub queue
         my $rc = AAPP::Issue::issue_provider( $step, $issue, AAPP_ISSUE_ID => "#$n" );
         if ( $rc != RETURN_OK || ( $AAPP::Issue::LAST{status} // '' ) ne 'ok' ) {
             my $why = $AAPP::Issue::LAST{message} || $AAPP::Issue::LAST{status} || 'no answer';
-            AAPP::Logger::print_msg( 'ERROR', "The tracker keeps the record and did not take '$step' for #$n ($why); nothing changed." );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, "The tracker keeps the record and did not take '$step' for #$n ($why); nothing changed." );
         }
     }
     if ($remove) {
-        if ( AAPP::Issue::roadmap_prune($n) != RETURN_OK ) {
-            return RETURN_ERROR;
+        my ( $p_rc, $p_why ) = AAPP::Issue::roadmap_prune($n);
+        if ( $p_rc != RETURN_OK ) {
+            return ( RETURN_ERROR, $p_why );
         }
     } else {
         my ($cells) = grep { $_->[0] eq "#$n" } AAPP::State::ledger_rows();
-        if ( AAPP::Issue::roadmap_queue_add( $n, $cells->[5], $lv ) != RETURN_OK ) {
-            AAPP::Logger::print_msg( 'ERROR', 'Could not write 📋 Queued in issues_road_map.md.' );
-            return RETURN_ERROR;
+        my ( $q_rc, $q_why ) = AAPP::Issue::roadmap_queue_add( $n, $cells->[5], $lv );
+        if ( $q_rc != RETURN_OK ) {
+            return ( RETURN_ERROR, "Could not write 📋 Queued in issues_road_map.md.\n   $q_why" );
         }
     }
     if ( $ENV{AAPP_LEDGER_OFFLINE} ) {
         AAPP::Issue::offline_commit("$subject, offline");
     } elsif ( !$external ) {
         my @paths = AAPP::State::ledger_commit_paths('roadmap');
-        if ( @paths && AAPP::CommitEngine::plans_commit( $subject, @paths ) != RETURN_OK ) {
-            return RETURN_ERROR;
+        my ( $c_rc, $c_why ) = @paths ? AAPP::CommitEngine::plans_commit( $subject, @paths ) : ( RETURN_OK, '' );
+        if ( $c_rc != RETURN_OK ) {
+            return ( RETURN_ERROR, $c_why );
         }
         AAPP::Issue::issue_step( $step, $n, $issue );
     }
     %{$data} = ( id => "#$n", level => $remove ? '' : $lv );
     if ($remove) {
         AAPP::HookDispatcher::dispatch_hook( 'post-issue', '{"command": "issue", "event": "unqueue", "issue_id": ' . AAPP::JSON::json_str("#$n") . '}' );
-        return AAPP::Runner::Issue::result( "#$n is off the work queue.", $data );
+        return ( RETURN_OK, "#$n is off the work queue." );
     }
     AAPP::HookDispatcher::dispatch_hook( 'post-issue', '{"command": "issue", "event": "queue", "issue_id": ' . AAPP::JSON::json_str("#$n")
         . ', "level": ' . AAPP::JSON::json_str($lv) . '}' );
-    return AAPP::Runner::Issue::result( "#$n is queued for work ($lv): 'aapp issue fix $n' (or 'next-blocker') may take it.", $data );
+    return ( RETURN_OK, "#$n is queued for work ($lv): 'aapp issue fix $n' (or 'next-blocker') may take it." );
 }
 
 1;

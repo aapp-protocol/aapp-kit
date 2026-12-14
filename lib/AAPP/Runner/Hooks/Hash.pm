@@ -5,8 +5,9 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL);
 use AAPP::Hook   ();
+use AAPP::Logger ();
 use AAPP::Runner ();
 use AAPP::Util   ();
 
@@ -19,11 +20,10 @@ our %SPEC = (
 );
 
 # Usage     : AAPP::Runner::Hooks::Hash->run(<path> [event <e>] [timeout <s>] [mode <m>])
-# Purpose   : 'aapp hooks hash': the five-column registry line of a handler, alone on stdout (its title
-#             on stderr), so '>> registry.tsv' appends it; a handler that is not executable is a
-#             warning notice.
-# Returns   : The result: event, path, sha256, timeout, mode, executable, line; a refusal for an argument
-#             or a file that is missing.
+# Purpose   : 'aapp hooks hash': the five-column registry line of a handler, its view alone on stdout, so
+#             '>> registry.tsv' appends it; a handler that is not executable is a warning step (stderr).
+# Returns   : The result (RETURN_WARN for a handler not executable): event, path, sha256, timeout, mode,
+#             executable, line; a refusal for an argument or a file that is missing.
 sub run
 {
     my ( $class, @args ) = @_;
@@ -50,15 +50,12 @@ sub run
     if ( $h_rc != RETURN_OK ) {
         return AAPP::Runner::refusal($data);
     }
-    my @notices;
+    my $answer = RETURN_OK;
     if ( !$data->{executable} ) {
-        push @notices, [ 'warning', 'Hooks', "File '$path' is not executable. Run 'chmod +x $path'." ];
+        AAPP::Logger::print_msg( RETURN_WARN, "[Hooks] File '$path' is not executable. Run 'chmod +x $path'.", 1 );
+        $answer = RETURN_WARN;
     }
-    if ( !$AAPP::Runner::global_json ) {
-        print STDERR "📋 Generated 5-column line for $AAPP::Hook::REGISTRY:\n";
-        print "$data->{line}\n";
-    }
-    return { rc => RETURN_OK, message => '', data => $data, notices => \@notices };
+    return { rc => $answer, message => '', data => $data, view => [ $data->{line} ] };
 }
 
 1;

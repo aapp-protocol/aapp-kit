@@ -61,17 +61,19 @@ sub run
         return AAPP::Runner::refusal("$pid is already started; its group can no longer change.");
     }
     my %edit = ( kind => 'group', sub => 'remove', pid => $pid, args => [ 'remove', $gid ] );
-    my ( $e_rc, $e_why ) = AAPP::Util::call_with_message( sub { return AAPP::Plan::edit_event( 'pre-refine', \%edit ) } );
+    my ( $e_rc, $e_why ) = AAPP::Plan::edit_event( 'pre-refine', \%edit );
     if ( $e_rc != RETURN_OK ) {
-        return AAPP::Runner::refusal( $e_why ne '' ? $e_why : 'The pre-refine hook refused.' );
+        return AAPP::Runner::refusal($e_why);
     }
-    if ( AAPP::Plan::write_plan_field( $pf, 'Group', '' ) != RETURN_OK || AAPP::Plan::set_member( $gf, $pid, 'remove' ) != RETURN_OK ) {
-        return AAPP::Runner::refusal("$pid or $gid could not be written.");
+    my ( $w_rc, $w_why ) = AAPP::Plan::write_plan_field( $pf, 'Group', '' );
+    ( $w_rc, $w_why ) = AAPP::Plan::set_member( $gf, $pid, 'remove' ) if $w_rc == RETURN_OK;
+    if ( $w_rc != RETURN_OK ) {
+        return AAPP::Runner::refusal("$w_why\n$pid or $gid could not be written.");
     }
     my @paths = map { 'current/' . File::Basename::basename($_) } $pf, $gf;
-    my ( $c_rc, $c_why ) = AAPP::Util::call_with_message( sub { return ( AAPP::Plan::edit_commit( "group(remove): $pid from $gid", \%edit, @paths ) )[0] } );
+    my ( $c_rc, $c_why ) = AAPP::Plan::edit_commit( "group(remove): $pid from $gid", \%edit, @paths );
     if ( $c_rc != RETURN_OK ) {
-        return AAPP::Runner::refusal( $c_why ne '' ? $c_why : 'The plans commit failed.' );
+        return AAPP::Runner::refusal($c_why);
     }
     my ( undef, undef, $after ) = AAPP::Runner::Group::group_doc($gid);
     my $data = AAPP::Runner::Group::Add::fields( $gid, $pid, '', '', '', $after );

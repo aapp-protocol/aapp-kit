@@ -38,8 +38,8 @@ sub run
     return AAPP::Runner::refusal("Companion '$name' not found.") if $path eq '';
     if ( $mode eq 'checkout' ) {
         AAPP::Runner::Companion::unregister( $name, $path );
-        AAPP::Runner::Companion::observed( 'remove', $name, $mode, $path );
-        return removed( "🔓 [Companion] Unregistered '$name' (checkout preserved at $path).", $name, $mode, $path, 1 );
+        my $answer = AAPP::Runner::Companion::observed( 'remove', $name, $mode, $path );
+        return removed( $answer, "🔓 [Companion] Unregistered '$name' (checkout preserved at $path).", $name, $mode, $path, 1 );
     }
     my $m = { dirty => 0, ahead => 0, behind => 0 };
     if ( -d $path ) {
@@ -55,17 +55,17 @@ sub run
         }
     }
     AAPP::Runner::Companion::unregister( $name, $path );
-    AAPP::Runner::Companion::observed( 'remove', $name, $mode, $path, $m );
-    return removed( "🗑️  [Companion] Removed companion '$name' ($mode at $path).", $name, $mode, $path, 0 );
+    my $answer = AAPP::Runner::Companion::observed( 'remove', $name, $mode, $path, $m );
+    return removed( $answer, "🗑️  [Companion] Removed companion '$name' ($mode at $path).", $name, $mode, $path, 0 );
 }
 
-# Usage     : return removed($message, $name, $mode, $path, $kept)
-# Purpose   : The result of a removal.
+# Usage     : return removed($rc, $message, $name, $mode, $path, $kept)
+# Purpose   : The result of a removal (RETURN_WARN when its hook failed).
 # Returns   : The result: name, mode, path, kept.
 sub removed
 {
-    my ( $message, $name, $mode, $path, $kept ) = @_;
-    return { rc => RETURN_OK, message => $message, data => { name => $name, mode => $mode, path => $path, kept => $kept }, notices => [] };
+    my ( $rc, $message, $name, $mode, $path, $kept ) = @_;
+    return { rc => $rc, message => $message, data => { name => $name, mode => $mode, path => $path, kept => $kept } };
 }
 
 1;

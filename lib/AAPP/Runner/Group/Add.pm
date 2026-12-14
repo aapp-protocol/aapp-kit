@@ -81,29 +81,30 @@ sub run
     }
     my $shown = join( ' ', grep { defined } $where, $anchor );
     my %edit  = ( kind => 'group', sub => 'add', pid => $pid, args => [ 'add', $gid, $shown ] );
-    my ( $e_rc, $e_why ) = AAPP::Util::call_with_message( sub { return AAPP::Plan::edit_event( 'pre-refine', \%edit ) } );
+    my ( $e_rc, $e_why ) = AAPP::Plan::edit_event( 'pre-refine', \%edit );
     if ( $e_rc != RETURN_OK ) {
-        return AAPP::Runner::refusal( $e_why ne '' ? $e_why : 'The pre-refine hook refused.' );
+        return AAPP::Runner::refusal($e_why);
     }
-    my ( $r_rc, $r_why, $n );
-    ( $r_rc, $r_why ) = AAPP::Util::call_with_message( sub { my @r = AAPP::Plan::member_record( $gf, $pid, AAPP::Plan::title_of($pf), $text ); $n = $r[1]; return $r[0] } );
+    my ( $r_rc, $n ) = AAPP::Plan::member_record( $gf, $pid, AAPP::Plan::title_of($pf), $text );
     if ( $r_rc != RETURN_OK ) {
-        return AAPP::Runner::refusal($r_why);
+        return AAPP::Runner::refusal($n);
     }
     @edit{qw(r_num why)} = ( $n, $text );
     my @paths = ( "current/$file", 'current/' . File::Basename::basename($gf) );
     if ( $cur ne '' && $cur ne 'none' && $cur ne $gid ) {
         my $old = AAPP::Plan::member_file($cur);
         if ( defined $old ) {
-            return AAPP::Runner::refusal("$cur could not be updated.") if AAPP::Plan::set_member( $old, $pid, 'remove' ) != RETURN_OK;
+            my ( $s_rc, $s_why ) = AAPP::Plan::set_member( $old, $pid, 'remove' );
+            return AAPP::Runner::refusal("$s_why\n$cur could not be updated.") if $s_rc != RETURN_OK;
             push @paths, 'current/' . File::Basename::basename($old);
         }
     }
-    if ( AAPP::Plan::write_plan_field( $pf, 'Group', $gid ) != RETURN_OK ) {
-        return AAPP::Runner::refusal("$pid could not be written.");
+    my ( $f_rc, $f_why ) = AAPP::Plan::write_plan_field( $pf, 'Group', $gid );
+    if ( $f_rc != RETURN_OK ) {
+        return AAPP::Runner::refusal("$f_why\n$pid could not be written.");
     }
     my $doc_after;
-    my $w_rc = AAPP::Plan::plan_edit(
+    my ( $w_rc, $w_why ) = AAPP::Plan::plan_edit(
         $gf,
         sub {
             my ($doc) = @_;
@@ -113,11 +114,11 @@ sub run
         }
     );
     if ( $w_rc != RETURN_OK ) {
-        return AAPP::Runner::refusal("$gid could not be written.");
+        return AAPP::Runner::refusal("$w_why\n$gid could not be written.");
     }
-    my ( $c_rc, $c_why ) = AAPP::Util::call_with_message( sub { return ( AAPP::Plan::edit_commit( "group(add): $pid to $gid", \%edit, @paths ) )[0] } );
+    my ( $c_rc, $c_why ) = AAPP::Plan::edit_commit( "group(add): $pid to $gid", \%edit, @paths );
     if ( $c_rc != RETURN_OK ) {
-        return AAPP::Runner::refusal( $c_why ne '' ? $c_why : 'The plans commit failed.' );
+        return AAPP::Runner::refusal($c_why);
     }
     return AAPP::Runner::Group::result( "📝 [Group] $pid added to $gid ($shown).", fields( $gid, $pid, $shown, defined $n ? "R$n" : '', $text, $doc_after // $gdoc ) );
 }

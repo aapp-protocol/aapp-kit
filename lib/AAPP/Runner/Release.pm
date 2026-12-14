@@ -7,13 +7,15 @@ use 5.026;
 
 use File::Basename ();
 use File::Path     ();
+use IO::Handle     ();
 use POSIX          ();
 use AAPP::CommitEngine ();
 use AAPP::Config       ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL DEFAULT_PROTECTED_BRANCHES);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR DEFAULT_PROTECTED_BRANCHES);
 use AAPP::Doc::Plan    ();
 use AAPP::HookDispatcher ();
 use AAPP::JSON           ();
+use AAPP::Logger         ();
 use AAPP::Paths          ();
 use AAPP::Plan           ();
 use AAPP::Runner         ();
@@ -63,7 +65,8 @@ our $UNRELEASED_HEADING = '## ⚡ Current Unreleased Cycle';
 #             changelog, the reachability of the done plans' commits and branch parity, then prints the
 #             simulation; Phase B, after confirmation, runs the on-release hook, rolls up the changelog,
 #             bundles the done plans and issue archive into .plans/release/<tag>/, rolls the master
-#             ledger, merges into the release branch and tags; a failure there rolls all back.
+#             ledger, merges into the release branch and tags; a failure there rolls all back. Prints
+#             its steps; the simulation is the view, shown before the confirmation prompt.
 # Returns   : The result: the release document (tag, version, bump, ...) with its outcome (simulated,
 #             not-confirmed, released) and whether it was pushed; a refusal when refused or a step fails.
 sub run
@@ -79,14 +82,17 @@ sub run
     my $r = _context( \%opt, $parsed->{targets}[0] ) // return AAPP::Runner::refusal($REFUSAL);
     phase_a($r) or return AAPP::Runner::refusal($REFUSAL);
     if ( $opt{check} ) {
-        _say( $r, '✅ [Check Contract] Pre-flight simulation completed successfully. Zero mutations applied.' );
-        return _result( $r, 'simulated', 1 );
+        return _result( $r, 'simulated', 1, '✅ [Check Contract] Pre-flight simulation completed successfully. Zero mutations applied.' );
     }
     if ( !$opt{yes} ) {
         if ( !-t STDIN ) {
-            return _result( $r, 'not-confirmed', 1, "ℹ️  Non-interactive session: pass 'yes' bare token to proceed with mutations." );
+            return _result( $r, 'not-confirmed', 1, "Non-interactive session: pass 'yes' bare token to proceed with mutations." );
         }
-        print "Proceed with release $r->{tag}? [y/N]: ";
+        my $out = \*STDOUT;
+        print {$out} map {"$_\n"} @{ $r->{view} };
+        print {$out} "Proceed with release $r->{tag}? [y/N]: ";
+        $out->flush();
+        $r->{view} = [];
         my $reply = <STDIN> // '';
         if ( $reply !~ /^\s*y(?:es)?\s*$/i ) {
             return _result( $r, 'not-confirmed', 1, 'Release cancelled by user.' );
@@ -95,14 +101,14 @@ sub run
     my $snap = _snapshot($r);
     my $ok   = eval { phase_b($r) };
     if ( !$ok ) {
-        print STDERR "❌ [Release Error] $@" if $@;
+        AAPP::Logger::print_msg( RETURN_ERROR, "[Release] $@" =~ s/\n+\z//r, 1 ) if $@;
         rollback( $r, $snap );
         return AAPP::Runner::refusal("Release $r->{tag} aborted; the repository is restored.");
     }
-    publish($r);
+    my $message = publish($r);
     my $post = _payload( $r, 'post-release', commitSha => $r->{head} );
     AAPP::HookDispatcher::dispatch_hook( 'post-release', $post, $r->{root} );
-    return _result( $r, 'released', 0 );
+    return _result( $r, 'released', 0, $message );
 }
 
 # Usage     : my $ok = version_or_bump('1.2.0')
@@ -116,15 +122,16 @@ sub version_or_bump
 }
 
 # Usage     : return _result($r, 'simulated', $in_flight [, $message])
-# Purpose   : The result of a release run: the release document, its outcome and whether it was pushed.
-# Returns   : { rc => RETURN_OK, message, data, notices }.
+# Purpose   : The result of a release run: the release document, its outcome and whether it was pushed;
+#             the view not yet shown; RETURN_WARN when a step warned.
+# Returns   : { rc, message, data, view }.
 sub _result
 {
     my ( $r, $outcome, $in_flight, $message ) = @_;
     my $data = document( $r, $in_flight );
     AAPP::JSON::set_key( $data, 'outcome', $outcome );
     AAPP::JSON::set_key( $data, 'pushed', $outcome eq 'released' && $r->{opt}{push} ? $AAPP::JSON::true : $AAPP::JSON::false );
-    return { rc => RETURN_OK, message => $message // '', data => $data, notices => [] };
+    return { rc => $r->{warned} ? RETURN_WARN : RETURN_OK, message => $message // '', data => $data, view => $r->{view} // [] };
 }
 
 # Usage     : my $r = _context(\%opt, $version_arg)
@@ -155,7 +162,9 @@ sub _context
                 _refuse("No previous release tag found. Specify an explicit version or set 'git config aapp.initialVersion <ver>'.");
                 return;
             }
-            print "Enter initial release version [default: $INITIAL_VERSION]: ";
+            my $out = \*STDOUT;
+            print {$out} "Enter initial release version [default: $INITIAL_VERSION]: ";
+            $out->flush();
             my $given = <STDIN> // '';
             $given =~ s/^\s+|\s+$//g;
             $raw  = ( $given eq '' ? $INITIAL_VERSION : $given ) =~ s/^v//r;
@@ -172,7 +181,7 @@ sub _context
     my @protected = split( ' ', AAPP::Config::get('aapp.protectedBranches') // DEFAULT_PROTECTED_BRANCHES );
     my ( undef, $found ) = AAPP::Git::Refs::refs_present( [ "refs/tags/$tag", map { ( "refs/heads/$_", "refs/remotes/origin/$_" ) } @protected ] );
     if ( $found->{"refs/tags/$tag"} ) {
-        print STDERR "❌ [Release Refusal] Tag '$tag' already exists in the repository.\n";
+        _refuse("Tag '$tag' already exists in the repository.");
         return;
     }
     my $current = ( AAPP::Git::Refs::current_branch() )[1] || 'HEAD';
@@ -182,7 +191,12 @@ sub _context
         ($release) = grep { $found->{"refs/heads/$_"} || $found->{"refs/remotes/origin/$_"} } @protected;
         $release //= 'main';
     }
-    my ( undef, $gpg_on ) = AAPP::Config::get_bool( 'tag.gpgSign', 0 );
+    my $warned = 0;
+    my ( $gpg_rc, $gpg_on ) = AAPP::Config::get_bool( 'tag.gpgSign', 0 );
+    if ( $gpg_rc != RETURN_OK ) {
+        AAPP::Logger::print_msg( RETURN_WARN, $gpg_on, 1 );
+        ( $gpg_on, $warned ) = ( 0, 1 );
+    }
     my $key = AAPP::Config::get('user.signingkey') // '';
     my $head = ( AAPP::Git::Refs::short('HEAD') )[1] || '0000000';
     my $plans = AAPP::Paths::resolve()->{plans_dir} // "$root/.plans";
@@ -207,6 +221,8 @@ sub _context
         issues    => [],
         inflight  => [],
         unmerged  => [],
+        warned    => $warned,
+        view      => [],
     };
 }
 
@@ -227,8 +243,8 @@ sub bump
 # Usage     : my $ok = phase_a($r)
 # Purpose   : The read-only pre-flight: clean trees, the test command, the pre-release gate, the
 #             changelog, reachability of each done plan's first commit (by ancestry, else by a Plan-ID
-#             trailer; 'unverified' lifts it), fast-forward parity; then the simulation or its JSON.
-# Returns   : 1, or 0 after the refusal lines.
+#             trailer; 'unverified' lifts it), fast-forward parity; the simulation becomes the view.
+# Returns   : 1, or 0 with the refusal kept for the result.
 sub phase_a
 {
     my ($r) = @_;
@@ -242,24 +258,23 @@ sub phase_a
         my ( undef, $status ) = AAPP::Git::Index::status( { dir => $dir, untracked => 0 } );
         my @dirty = map {"$_->{xy} $_->{path}"} @{$status};
         next if !@dirty;
-        print STDERR "❌ [Release Refusal] Uncommitted changes detected in $name. Aborting release to preserve uncommitted work.\n";
-        print STDERR map {"   $_\n"} @dirty if $list && !$opt->{json};
+        _refuse( join( "\n   ", "Uncommitted changes detected in $name. Aborting release to preserve uncommitted work.", $list ? @dirty : () ) );
         return 0;
     }
     my $test = AAPP::Config::get('aapp.testCommand') // '';
     if ( $test ne '' ) {
         _say( $r, "🧪 [Test Gate] Executing configured test command: $test" );
         if ( system($test) != 0 ) {
-            print STDERR "❌ [Release Refusal] Test suite failed. Releases require all test suites to pass 100%.\n";
+            _refuse('Test suite failed. Releases require all test suites to pass 100%.');
             return 0;
         }
     }
     if ( AAPP::HookDispatcher::dispatch_hook( 'pre-release', _payload( $r, 'pre-release' ), $r->{root} ) != 0 ) {
-        print STDERR "❌ [pre-release Refusal] Pre-release hook rejected release.\n";
+        _refuse('The pre-release hook rejected the release.');
         return 0;
     }
     if ( !$opt->{'no-changelog'} && !-f "$r->{root}/CHANGELOG.md" ) {
-        print STDERR "❌ [Release Refusal] Repository root CHANGELOG.md missing. Add CHANGELOG.md or pass 'no-changelog' token.\n";
+        _refuse("Repository root CHANGELOG.md missing. Add CHANGELOG.md or pass 'no-changelog' token.");
         return 0;
     }
     my $branch = $r->{multi} ? $r->{dev} : $r->{current};
@@ -276,15 +291,16 @@ sub phase_a
             }
             next if reachable( $sha, $id, $branch );
             if ( !$opt->{unverified} ) {
-                print STDERR "❌ [Release Refusal] Plan $id commit '$sha' is not reachable in $branch (Tier 1 ancestry and Tier 2 trailer checks failed).\n",
-                    "   Run with 'unverified' token to override reachability verification.\n";
+                _refuse( "Plan $id commit '$sha' is not reachable in $branch (Tier 1 ancestry and Tier 2 trailer checks failed).\n"
+                        . "   Run with 'unverified' token to override reachability verification." );
                 return 0;
             }
-            _say( $r, "⚠️  [Reachability Warning] Plan $id commit '$sha' not reachable in $branch; bypassing via 'unverified' token." );
+            AAPP::Logger::print_msg( RETURN_WARN, "[Reachability] Plan $id commit '$sha' not reachable in $branch; bypassing via 'unverified' token.", 1 );
+            $r->{warned} = 1;
         }
     }
     if ( $r->{multi} && _ref_exists("refs/heads/$r->{release}") && !( AAPP::Git::History::is_ancestor( $r->{release}, $r->{dev} ) )[1] ) {
-        print STDERR "❌ [Release Refusal] Development branch '$r->{dev}' cannot be fast-forward merged into release branch '$r->{release}'.\n";
+        _refuse("Development branch '$r->{dev}' cannot be fast-forward merged into release branch '$r->{release}'.");
         return 0;
     }
     my ( undef, $unmerged ) = AAPP::Git::Refs::unmerged_branches($branch);
@@ -292,9 +308,7 @@ sub phase_a
     my $archive = "$r->{plans}/done/000-issues-archive.md";
     $r->{issues} = [ AAPP::State::ledger_ids( 'archive', $archive ) ] if !$opt->{'no-archive'} && -f $archive;
     $r->{inflight} = [ grep { !/^(?:000-|fix-)/ } map { File::Basename::basename($_) } sort glob("$r->{plans}/current/*.md") ];
-    if ( !$opt->{json} ) {
-        simulation($r);
-    }
+    $r->{view} = simulation_view($r);
     return 1;
 }
 
@@ -309,27 +323,26 @@ sub reachable
     return join( "\n", @{$trailers} ) =~ /(?<![\w])\Q$id\E(?![\w])/ ? 1 : 0;
 }
 
-# Usage     : simulation($r)
-# Purpose   : Prints what the release will do: tag, reachability, bundled and in-flight plans, defects
-#             and unmerged plan or feature branches.
-# Returns   : 1
-sub simulation
+# Usage     : my $lines = simulation_view($r)
+# Purpose   : What the release will do: tag, reachability, bundled and in-flight plans, defects and
+#             unmerged plan or feature branches.
+# Returns   : An array ref of lines.
+sub simulation_view
 {
     my ($r) = @_;
     my @plans = @{ $r->{plans_out} };
-    print "$RULE\n📋 Release Simulation: $r->{prev_tag} ➔ $r->{tag} ($r->{bump})\n$RULE\n";
-    print "  • Tag:              $r->{tag} (" . ( $r->{signed} ? 'cryptographically signed' : 'annotated' ) . ")\n";
-    print "  • Reachability:     " . ( $r->{opt}{unverified} ? '⚠️  unverified override' : '✅ verified ancestry' ) . "\n";
-    print "  • Bundled Plans:    " . scalar(@plans) . " completed blueprints moving to release bundle\n";
-    print "      - $_->{name}\n" foreach @plans;
-    print "  • In-Flight Plans:  " . scalar( @{ $r->{inflight} } ) . " active blueprints carrying over to next cycle\n";
-    print "  • Bundled Defects:  " . scalar( @{ $r->{issues} } ) . " defects in 000-issues-archive.md\n";
+    my @lines = ( $RULE, "📋 Release Simulation: $r->{prev_tag} ➔ $r->{tag} ($r->{bump})", $RULE );
+    push @lines, "  • Tag:              $r->{tag} (" . ( $r->{signed} ? 'cryptographically signed' : 'annotated' ) . ')';
+    push @lines, '  • Reachability:     ' . ( $r->{opt}{unverified} ? '⚠️  unverified override' : '✅ verified ancestry' );
+    push @lines, '  • Bundled Plans:    ' . scalar(@plans) . ' completed blueprints moving to release bundle';
+    push @lines, map {"      - $_->{name}"} @plans;
+    push @lines, '  • In-Flight Plans:  ' . scalar( @{ $r->{inflight} } ) . ' active blueprints carrying over to next cycle';
+    push @lines, '  • Bundled Defects:  ' . scalar( @{ $r->{issues} } ) . ' defects in 000-issues-archive.md';
     if ( @{ $r->{unmerged} } ) {
-        print "  • Unmerged Branches (Advisory):\n";
-        print "      - $_\n" foreach @{ $r->{unmerged} };
+        push @lines, '  • Unmerged Branches (Advisory):', map {"      - $_"} @{ $r->{unmerged} };
     }
-    print "$RULE\n";
-    return 1;
+    push @lines, $RULE;
+    return \@lines;
 }
 
 # Usage     : my $data = document($r [, $with_inflight])
@@ -398,14 +411,18 @@ sub phase_b
     if (@paths) {
         my %seen;
         my @commit = grep { !$seen{$_}++ && ( -e "$r->{plans}/$_" || _tracked( $r->{plans}, $_ ) ) } @paths;
-        if ( @commit && AAPP::CommitEngine::plans_commit( "release(plans): bundle $r->{tag} milestone and roll ledgers", @commit ) != RETURN_OK ) {
-            die "Failed to commit .plans milestone bundle.\n";
+        my ( $c_rc, $c_why ) = @commit ? AAPP::CommitEngine::plans_commit( "release(plans): bundle $r->{tag} milestone and roll ledgers", @commit ) : ( RETURN_OK, '' );
+        if ( $c_rc != RETURN_OK ) {
+            die "Failed to commit .plans milestone bundle.\n" . ( $c_why ne '' ? "   $c_why\n" : '' );
         }
     }
     if ( ( AAPP::Git::Index::has_changes( { untracked => 0 } ) )[1] ) {
         ( AAPP::Git::Index::stage( [], { update => 1 } ) )[0] == RETURN_OK or die 'Cannot stage the version bump: ' . AAPP::Git::last_error() . "\n";
         my ($bumped) = AAPP::Git::Index::commit( "chore(release): bump version to $r->{tag}", { show => 1, id => 0 } );
-        print STDERR "⚠️  [Release] The version bump commit failed; the release goes on from HEAD.\n" if $bumped != RETURN_OK;
+        if ( $bumped != RETURN_OK ) {
+            AAPP::Logger::print_msg( RETURN_WARN, '[Release] The version bump commit failed; the release goes on from HEAD.', 1 );
+            $r->{warned} = 1;
+        }
     }
     if ( $r->{multi} ) {
         my $source = $r->{dev} ne '' ? $r->{dev} : $r->{current};
@@ -436,7 +453,8 @@ sub bundle
     File::Path::make_path("$dir/plans");
     my @paths;
     foreach my $p (@plans) {
-        AAPP::Plan::plan_move( $p->{file}, "$dir/plans/$p->{name}" ) == RETURN_OK or die "Cannot move $p->{file}.\n";
+        my ( $m_rc, $m_why ) = AAPP::Plan::plan_move( $p->{file}, "$dir/plans/$p->{name}" );
+        $m_rc == RETURN_OK or die "Cannot move $p->{file}: $m_why\n";
         push @paths, "$rel/plans/$p->{name}", "done/$p->{name}";
     }
     my $archive = "$r->{plans}/done/000-issues-archive.md";
@@ -514,9 +532,10 @@ sub roll_ledgers
     return @paths;
 }
 
-# Usage     : publish($r)
-# Purpose   : Pushes the release branch, the tag and the plans branch with 'push', else says how to.
-# Returns   : 1
+# Usage     : my $message = publish($r)
+# Purpose   : Pushes the release branch, the tag and the plans branch with 'push' (a failed push is a
+#             warning step), else adds how to the view.
+# Returns   : The closing message.
 sub publish
 {
     my ($r) = @_;
@@ -525,14 +544,16 @@ sub publish
         foreach my $push ( [ $r->{release}, undef ], [ $r->{tag}, undef ], ( -e "$r->{plans}/.git" ? ( [ 'plans', $r->{plans} ] ) : () ) ) {
             my ( $ref, $dir ) = @{$push};
             my ($pushed) = AAPP::Git::Remote::push_refs( 'origin', [$ref], { show => 1, ( defined $dir ? ( dir => $dir ) : () ) } );
-            print STDERR "⚠️  [Release] Pushing $ref to origin failed; push it with 'git push origin $ref'.\n" if $pushed != RETURN_OK;
+            if ( $pushed != RETURN_OK ) {
+                AAPP::Logger::print_msg( RETURN_WARN, "[Release] Pushing $ref to origin failed; push it with 'git push origin $ref'.", 1 );
+                $r->{warned} = 1;
+            }
         }
-        return 1;
+        return "🚀 Release $r->{tag} created and pushed.";
     }
-    return 1 if $r->{opt}{json};
-    print "\n$RULE\n🚀 Release $r->{tag} successfully created locally!\nTo publish release commits and tags to remote, run:\n",
-        "  git push origin $r->{release} && git push origin $r->{tag} && git push origin plans\n$RULE\n";
-    return 1;
+    push @{ $r->{view} }, 'To publish release commits and tags to remote, run:',
+        "  git push origin $r->{release} && git push origin $r->{tag} && git push origin plans";
+    return "🚀 Release $r->{tag} successfully created locally!";
 }
 
 # Usage     : my $snap = _snapshot($r)
@@ -556,9 +577,9 @@ sub _snapshot
 sub rollback
 {
     my ( $r, $snap ) = @_;
-    print STDERR "🚨 [Release Failure] Release aborted during Phase B. Rolling back transaction...\n";
+    AAPP::Logger::print_msg( RETURN_WARN, '[Release] Release aborted during Phase B. Rolling back transaction...', 1 );
     if ( _ref_exists("refs/tags/$r->{tag}") && ( AAPP::Git::Refs::tag_delete( $r->{tag} ) )[0] != RETURN_OK ) {
-        print STDERR "⚠️  Failed to delete partial tag $r->{tag}\n";
+        AAPP::Logger::print_msg( RETURN_WARN, "Failed to delete partial tag $r->{tag}", 1 );
     }
     my @steps;
     push @steps, [ "reset $r->{dev}", sub { AAPP::Git::Refs::update_ref( "refs/heads/$r->{dev}", $snap->{dev} ) } ] if $snap->{dev} ne '';
@@ -571,10 +592,10 @@ sub rollback
     foreach my $step (@steps) {
         my ( $what, $do ) = @{$step};
         my ($done) = $do->();
-        print STDERR "⚠️  Rollback could not $what: " . AAPP::Git::last_error() . "\n" if $done != RETURN_OK;
+        AAPP::Logger::print_msg( RETURN_WARN, "Rollback could not $what: " . AAPP::Git::last_error(), 1 ) if $done != RETURN_OK;
     }
     File::Path::remove_tree( $r->{bundle} ) if defined $r->{bundle} && -d $r->{bundle};
-    print STDERR "✅ [Release Rollback] Repository restored cleanly to pre-release state.\n";
+    AAPP::Logger::print_msg( RETURN_OK, '[Release Rollback] Repository restored cleanly to pre-release state.', 1 );
     return 1;
 }
 
@@ -610,12 +631,12 @@ sub _tracked { my ( $dir, $path ) = @_; return ( AAPP::Git::Index::is_tracked( $
 sub _ref_exists { return ( AAPP::Git::Refs::ref_exists( $_[0] ) )[1]; }
 
 # Usage     : _say($r, $line)
-# Purpose   : Prints a progress line, except for a JSON run.
+# Purpose   : Prints a progress step.
 # Returns   : 1
 sub _say
 {
-    my ( $r, $line ) = @_;
-    print "$line\n" if !$r->{opt}{json};
+    my ( undef, $line ) = @_;
+    AAPP::Logger::print_msg( RETURN_OK, $line, 1 );
     return 1;
 }
 

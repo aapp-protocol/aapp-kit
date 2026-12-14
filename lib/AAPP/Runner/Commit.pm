@@ -10,7 +10,7 @@ use File::Temp     ();
 use AAPP::Attribution ();
 use AAPP::CommitEngine ();
 use AAPP::Config      ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR DEFAULT_CHANGELOG_MAX_LEN);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR DEFAULT_CHANGELOG_MAX_LEN);
 use AAPP::JSON     ();
 use AAPP::Logger   ();
 use AAPP::MiniPlan ();
@@ -92,7 +92,7 @@ sub begin
         msg       => $parsed->{texts}[0] // '',
         targets   => $parsed->{targets},
         amendment => '',
-        notices   => [],
+        warned    => 0,
         map { ( $_ => $kw{$_} // '' ) } qw(changelog note agent vendor model),
     );
     $c{msg_given} = exists $kw{msg} ? 1 : 0;
@@ -110,7 +110,7 @@ sub begin
         return ( RETURN_FAIL, answer( \%c, RETURN_FAIL, "Plan '$pid' is already bound in worktree '$held'." ) );
     }
     # Before the code commit: a plan with uncommitted edits would refuse its record afterwards.
-    my ( $u_rc, $u_why ) = kit( \%c, sub { return AAPP::Plan::refuse_uncommitted( $pf, 'Commit' ) } );
+    my ( $u_rc, $u_why ) = AAPP::Plan::refuse_uncommitted( $pf, 'Commit' );
     if ( $u_rc != RETURN_OK ) {
         return ( RETURN_FAIL, answer( \%c, RETURN_FAIL, $u_why ) );
     }
@@ -118,34 +118,24 @@ sub begin
 }
 
 # Usage     : return answer(\%c, RETURN_OK, 'Committed …', \%data)
-# Purpose   : A form's result, with the notices its run gathered.
-# Returns   : { rc, message, data, notices }.
+# Purpose   : A form's result; a success after a warned step is a warning.
+# Returns   : { rc, message, data }.
 sub answer
 {
     my ( $c, $rc, $message, $data ) = @_;
-    return { rc => $rc, message => $message // '', data => $data // {}, notices => $c->{notices} };
+    $rc = RETURN_WARN if $rc == RETURN_OK && $c->{warned};
+    return { rc => $rc, message => $message // '', data => $data // {} };
 }
 
-# Usage     : notice(\%c, 'R5 rebased onto develop.' [, 'warning'])
-# Purpose   : A line the result shows after its message.
+# Usage     : warned(\%c, 'R5 was not rebased: …')
+# Purpose   : Prints a warning step; the form's success then returns RETURN_WARN.
 # Returns   : 1
-sub notice
+sub warned
 {
-    my ( $c, $text, $level ) = @_;
-    push @{ $c->{notices} }, [ $level // 'info', 'commit', $text ];
+    my ( $c, $text ) = @_;
+    AAPP::Logger::print_msg( RETURN_WARN, $text, 1 );
+    $c->{warned} = 1;
     return 1;
-}
-
-# Usage     : my ($value, $why) = kit(\%c, sub { AAPP::Plan::… })
-# Purpose   : Calls a kit function that prints its own lines (P-220 Task 4.1 retires this): its other
-#             lines become the result's notices, its [ ERROR ] text the reason it gives.
-# Returns   : The function's first value and its error text ('' when none).
-sub kit
-{
-    my ( $c, $code ) = @_;
-    my ( $value, $why, $lines ) = AAPP::Util::call_with_message($code);
-    notice( $c, $_ ) foreach @{ $lines // [] };
-    return ( $value, $why );
 }
 
 # Usage     : my ($rc, $plan_file, $plan_id) = bound_plan()
@@ -204,7 +194,7 @@ sub changelog_token
         return $text eq '' ? ( RETURN_OK, '' ) : ( RETURN_FAIL, "$pid already has its changelog entry; reword its '* **Changelog:**' line with 'aapp plan commit'." );
     }
     if ( $text ne '' ) {
-        my ( $rc, $why ) = kit( $c, sub { return AAPP::Plan::write_plan_field( $pf, 'Changelog', "Fixed: $text" ) } );
+        my ( $rc, $why ) = AAPP::Plan::write_plan_field( $pf, 'Changelog', "Fixed: $text" );
         return $rc == RETURN_OK ? ( RETURN_OK, '' ) : ( RETURN_FAIL, $why ne '' ? $why : "Could not write ${pid}'s changelog entry." );
     }
     return ( RETURN_FAIL,
@@ -218,8 +208,7 @@ sub changelog_token
 sub identity
 {
     my ($c) = @_;
-    my ($id) = kit( $c, sub { return AAPP::Attribution::resolve_ai_identity( @{$c}{qw(agent vendor model)} ) } );
-    $c->{identity} = $id // '';
+    $c->{identity} = AAPP::Attribution::resolve_ai_identity( @{$c}{qw(agent vendor model)} ) // '';
     foreach my $k (qw(Agent Vendor Model)) {
         my ($v) = $c->{identity} =~ /^AI-$k:\s*(.*)$/m;
         $c->{ 'id_' . lc($k) } = $v // '';
@@ -240,7 +229,7 @@ sub record_plan
     local $ENV{AAPP_AGENT_NAME}   = $c->{id_agent};
     local $ENV{AAPP_AGENT_VENDOR} = $c->{id_vendor};
     local $ENV{AAPP_AGENT_MODEL}  = $c->{id_model};
-    my ( $rc, $why ) = kit( $c, sub { return AAPP::CommitEngine::plans_commit( $subject, 'current/' . File::Basename::basename( $c->{pf} ) ) } );
+    my ( $rc, $why ) = AAPP::CommitEngine::plans_commit( $subject, 'current/' . File::Basename::basename( $c->{pf} ) );
     return $rc == RETURN_OK ? ( RETURN_OK, '' ) : ( RETURN_ERROR, $why );
 }
 
@@ -305,23 +294,25 @@ sub code_commit
     } elsif ( !( AAPP::Git::Index::has_staged() )[1] ) {
         return answer( $c, RETURN_FAIL, 'Nothing staged to commit.' );
     }
-    my ( $rc, $why, $written ) = synced_changelog($c);
+    my ( $rc, $written ) = changelog_sync( $c->{pf}, $c->{pid} );
     if ( $rc != RETURN_OK ) {
-        return answer( $c, RETURN_FAIL, $why );
+        return answer( $c, RETURN_FAIL, $written );
     }
+    my $why;
     my $tmp = message_file( $c->{msg} );
-    my ($d_rc) = kit( $c, sub { return AAPP::Attribution::attribution_decorate( $tmp, $c->{identity} ) } );
-    if ( ( $d_rc // 1 ) != 0 ) {
+    my ( $d_rc, $d_why ) = AAPP::Attribution::attribution_decorate( $tmp, $c->{identity} );
+    if ( $d_rc != RETURN_OK ) {
         unlink($tmp);
-        return answer( $c, RETURN_FAIL, 'Attribution decoration failed.' );
+        return answer( $c, $d_rc, $d_why );
     }
     my ( $ok, $new ) = AAPP::Git::Index::commit( read_text($tmp), { amend => $c->{amend}, show => 1, short => 1, env => { AAPP_COMMIT_HELPER => 1 } } );
     unlink($tmp);
     if ( $ok != RETURN_OK ) {
         return answer( $c, RETURN_ERROR, 'The commit was not made; git and its hooks said why above.' );
     }
-    if ( attach_note( $c, $new ) != RETURN_OK ) {
-        return answer( $c, RETURN_FAIL, "Note attachment failed for $new." );
+    my ( $n_rc, $n_why ) = attach_note( $c, $new );
+    if ( $n_rc != RETURN_OK ) {
+        return answer( $c, $n_rc, $n_why );
     }
     my @shas     = AAPP::State::plan_commits( $c->{pf} );
     my $replaced = 0;
@@ -329,10 +320,11 @@ sub code_commit
         @shas = map { $_ eq $old ? do { $replaced = 1; $new } : $_ } @shas;
     }
     push @shas, $new if !$replaced;
-    kit( $c, sub { return AAPP::Plan::write_plan_commits( $c->{pf}, @shas ) } );
-    my ($s_rc) = kit( $c, sub { return AAPP::Plan::stamp_modes( $c->{pf}, $new ) } );
-    if ( ( $s_rc // RETURN_FAIL ) != RETURN_OK ) {
-        notice( $c, "Could not record the commit and changelog modes in $c->{pid}.", 'warning' );
+    my ( $w_rc, $w_why ) = AAPP::Plan::write_plan_commits( $c->{pf}, @shas );
+    warned( $c, $w_why ) if $w_rc != RETURN_OK;
+    my ( $s_rc, $s_why ) = AAPP::Plan::stamp_modes( $c->{pf}, $new );
+    if ( $s_rc != RETURN_OK ) {
+        warned( $c, "Could not record the commit and changelog modes in $c->{pid}." . ( $s_why ne '' ? "\n   $s_why" : '' ) );
     }
     ( $rc, $why ) = record_plan( $c, "plan(record): record $new for $c->{pid}" );
     if ( $rc != RETURN_OK ) {
@@ -357,32 +349,17 @@ sub code_commit
     return answer( $c, RETURN_OK, "$did on $branch; recorded in $c->{pid}.", { plan_id => $c->{pid}, sha => $new, branch => $branch } );
 }
 
-# Usage     : my ($rc, $why, $written) = synced_changelog(\%c)
-# Purpose   : changelog_sync for the commit's plan, its lines taken as notices.
-# Returns   : (RETURN_OK, '', 1 when the entry was written), or (RETURN_FAIL, $message, 0).
-sub synced_changelog
-{
-    my ($c) = @_;
-    my @sync;
-    my ( undef, $why ) = kit( $c, sub { @sync = changelog_sync( $c->{pf}, $c->{pid} ); return $sync[0] } );
-    if ( ( $sync[0] // RETURN_FAIL ) != RETURN_OK ) {
-        return ( RETURN_FAIL, $why ne '' ? $why : "$c->{pid}'s changelog entry was not written.", 0 );
-    }
-    return ( RETURN_OK, '', $sync[1] ? 1 : 0 );
-}
-
-# Usage     : my $rc = attach_note(\%c, $sha)
+# Usage     : my ($rc, $message) = attach_note(\%c, $sha)
 # Purpose   : The note of a commit: the text given, or the AI identity in notes mode or with aapp.aiNotes.
-# Returns   : RETURN_OK; RETURN_FAIL when the note cannot be attached.
+# Returns   : (RETURN_OK, ''), or Attribution's (rc, $message) when the note cannot be attached.
 sub attach_note
 {
     my ( $c, $sha ) = @_;
     my $notes = ( AAPP::Config::get('aapp.aiNotes') // 'false' ) eq 'true';
     if ( $c->{note} eq '' && !( $c->{identity} ne '' && ( $c->{mode} eq 'notes' || $notes ) ) ) {
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
-    my ($rc) = kit( $c, sub { return AAPP::Attribution::attribution_note( $sha, $c->{identity}, $c->{note} ) } );
-    return ( $rc // 1 ) == 0 ? RETURN_OK : RETURN_FAIL;
+    return AAPP::Attribution::attribution_note( $sha, $c->{identity}, $c->{note} );
 }
 
 # Usage     : observed($event, \%c, $sha, $branch, $changelog_written, %extra)
@@ -436,9 +413,9 @@ sub read_text
 # Purpose   : In plan mode (aapp.changelogMode, default) CHANGELOG.md carries the plan's declared entry once
 #             under '## [Unreleased]', staged with the commit: absent, it becomes the first bullet of its
 #             section; worded differently, that one line is replaced; current, it is left alone. The
-#             CHANGELOG.md is the one at $root, else at the checkout's top level. Prints its lines (a
-#             group's done calls it too; P-220 §2.4 makes it return them).
-# Returns   : (RETURN_OK, 1 when written); (RETURN_FAIL) after an [ ERROR ] line.
+#             CHANGELOG.md is the one at $root, else at the checkout's top level. Prints its steps (a
+#             group's done calls it too).
+# Returns   : (RETURN_OK, 1 when written), or (RETURN_FAIL, $message).
 sub changelog_sync
 {
     my ( $pf, $pid, $root ) = @_;
@@ -448,19 +425,21 @@ sub changelog_sync
     my $cl = ( $root // AAPP::Paths::resolve()->{root} // '.' ) . '/CHANGELOG.md';
     my ( $section, $text ) = AAPP::State::plan_changelog_decl($pf);
     if ( !defined $section ) {
-        AAPP::Logger::print_msg( 'INFO', "[Commit] $pid declares no '**Changelog:**' entry; CHANGELOG.md is left to you (declare it with 'aapp plan commit')." );
+        AAPP::Logger::print_msg( RETURN_OK, "[Commit] $pid declares no '**Changelog:**' entry; CHANGELOG.md is left to you (declare it with 'aapp plan commit').", 1 );
         return ( RETURN_OK, 0 );
     }
     if ( !-f $cl ) {
-        AAPP::Logger::print_msg( 'INFO', "[Commit] No CHANGELOG.md at the repository root; ${pid}'s entry was not written." );
+        AAPP::Logger::print_msg( RETURN_OK, "[Commit] No CHANGELOG.md at the repository root; ${pid}'s entry was not written.", 1 );
         return ( RETURN_OK, 0 );
     }
     my $bullet = AAPP::Plan::changelog_bullet( $text, $pid );
-    my ( undef, $max ) = AAPP::Config::get_int( 'aapp.changelogMaxLen', DEFAULT_CHANGELOG_MAX_LEN );
-    $max //= DEFAULT_CHANGELOG_MAX_LEN;
+    my ( $m_rc, $max ) = AAPP::Config::get_int( 'aapp.changelogMaxLen', DEFAULT_CHANGELOG_MAX_LEN );
+    if ( $m_rc != RETURN_OK ) {
+        AAPP::Logger::print_msg( RETURN_WARN, $max, 1 );
+        $max = DEFAULT_CHANGELOG_MAX_LEN;
+    }
     if ( length($bullet) > $max ) {
-        AAPP::Logger::print_msg( 'ERROR', "${pid}'s changelog entry is " . length($bullet) . " characters; the limit is $max." );
-        return (RETURN_FAIL);
+        return ( RETURN_FAIL, "${pid}'s changelog entry is " . length($bullet) . " characters; the limit is $max." );
     }
     my $lines = AAPP::Plan::read_lines($cl) // [];
     my ( $in, $current ) = ( 0, '' );
@@ -479,11 +458,10 @@ sub changelog_sync
     }
     my ( $rc, $why ) = changelog_put( $cl, $section, $bullet, $current, "${pid}'s entry" );
     if ( $rc != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'ERROR', $why );
-        return (RETURN_FAIL);
+        return ( RETURN_FAIL, $why );
     }
-    AAPP::Logger::print_msg( 'INFO',
-        $current ne '' ? "📜 [Commit] Updated ${pid}'s entry in CHANGELOG.md to the plan's declaration." : "📜 [Commit] Wrote ${pid}'s declared entry to CHANGELOG.md." );
+    AAPP::Logger::print_msg( RETURN_OK,
+        $current ne '' ? "📜 [Commit] Updated ${pid}'s entry in CHANGELOG.md to the plan's declaration." : "📜 [Commit] Wrote ${pid}'s declared entry to CHANGELOG.md.", 1 );
     return ( RETURN_OK, 1 );
 }
 

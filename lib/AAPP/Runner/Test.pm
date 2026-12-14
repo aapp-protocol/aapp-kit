@@ -63,14 +63,14 @@ sub run
         $opt{select} = $names;
     }
     my ( $run_rc, $summary ) = do {
-        local $AAPP::Logger::quiet = 0;
+        local $AAPP::Logger::verbosity = 1;
         AAPP::Tests->new( kit => $kit )->run_cli( \%opt );
     };
     if ( ref($summary) ne 'HASH' ) {
         return AAPP::Runner::refusal($summary);
     }
     my $message = delete( $summary->{message} ) // '';
-    return { rc => $run_rc, message => $message, data => $summary, notices => [] };
+    return { rc => $run_rc, message => $message, data => $summary };
 }
 
 1;

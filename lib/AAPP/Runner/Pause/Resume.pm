@@ -5,7 +5,8 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Constants qw(RETURN_OK);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN);
+use AAPP::Logger ();
 use AAPP::Pause  ();
 use AAPP::Runner ();
 use AAPP::Util   ();
@@ -34,35 +35,36 @@ sub run
         return AAPP::Runner::refusal($data);
     }
     if ( !$data->{resumed} ) {
-        return { rc => RETURN_OK, message => 'ℹ️  Project is already active (not paused).', data => $data, notices => [] };
+        return { rc => RETURN_OK, message => 'ℹ️  Project is already active (not paused).', data => $data };
     }
-    my @notices = $data->{health_violations} ? ( [ 'warning', 'pause', 'Planning health check reported integrity warnings.' ] ) : ();
-    if ( !$AAPP::Runner::global_json ) {
-        print_resume($data);
-    }
-    return { rc => RETURN_OK, message => '', data => $data, notices => \@notices };
-}
-
-# Usage     : print_resume($data)
-# Purpose   : The resume as text: each worktree that moved while paused, the files that were staged, the
-#             entries put back.
-# Returns   : 1
-sub print_resume
-{
-    my ($data) = @_;
+    my $answer = RETURN_OK;
     foreach my $d ( @{ $data->{drift} } ) {
-        print "⚠️  [Forensic Drift Notice] Worktree '$d->{worktree}' moved while project was paused:\n     Expected : "
-            . substr( $d->{expected}, 0, 8 ) . "\n     Current  : " . substr( $d->{current}, 0, 8 ) . "\n";
+        AAPP::Logger::print_msg( RETURN_WARN, "[Forensic Drift Notice] Worktree '$d->{worktree}' moved while project was paused:\n     Expected : "
+                . substr( $d->{expected}, 0, 8 ) . "\n     Current  : " . substr( $d->{current}, 0, 8 ), 1 );
+        $answer = RETURN_WARN;
     }
     foreach my $s ( @{ $data->{staged} } ) {
-        print "   ℹ️  Note: The following files were staged in '$s->{worktree}' prior to pause:\n", ( map {"     • $_\n"} @{ $s->{files} } ), "     (Restored as unstaged for review)\n";
+        AAPP::Logger::print_msg( RETURN_OK, join( "\n", "ℹ️  Note: The following files were staged in '$s->{worktree}' prior to pause:", ( map {"     • $_"} @{ $s->{files} } ), '     (Restored as unstaged for review)' ), 1 );
     }
+    if ( $data->{health_violations} ) {
+        AAPP::Logger::print_msg( RETURN_WARN, '[pause] Planning health check reported integrity warnings.', 1 );
+        $answer = RETURN_WARN;
+    }
+    return { rc => $answer, message => resume_message($data), data => $data };
+}
+
+# Usage     : my $message = resume_message($data)
+# Purpose   : The resume as the final message: the entries put back, no drift, the status.
+# Returns   : The message, its lines after the first indented.
+sub resume_message
+{
+    my ($data) = @_;
     my $restored = scalar( @{ $data->{restored} } );
-    print "\n✨ [Project Resumed] Emergency brake disengaged. Full velocity restored.\n";
-    print "   Restored : $restored worktree stash(es)\n" if $restored;
-    print "   Drift    : 0 foreign changes detected while paused\n" if !@{ $data->{drift} };
-    print "   Status   : Active\n";
-    return 1;
+    return join( "\n",
+        '✨ [Project Resumed] Emergency brake disengaged. Full velocity restored.',
+        ( $restored ? "   Restored : $restored worktree stash(es)" : () ),
+        ( @{ $data->{drift} } ? () : '   Drift    : 0 foreign changes detected while paused' ),
+        '   Status   : Active' );
 }
 
 1;

@@ -26,18 +26,17 @@ our $OUTSIDE_MARK = ' (outside targets: needs an amendment)';
 # Usage     : my ($rc, $plan) = AAPP::Review::plan($query)
 # Purpose   : Resolves a plan for a review form: its file (absolute and relative to the plans worktree),
 #             Plan ID, number, slug and Status name.
-# Returns   : (RETURN_OK, hashref); (RETURN_NOT_FOUND) or (RETURN_FAIL) after an [ ERROR ] line.
+# Returns   : (RETURN_OK, hashref); (RETURN_NOT_FOUND or RETURN_FAIL, $message).
 sub plan
 {
     my ($query) = @_;
     if ( !defined $query || $query eq '' ) {
-        AAPP::Logger::print_msg( 'ERROR', 'No plan given.' );
-        return (RETURN_FAIL);
+        return ( RETURN_FAIL, 'No plan given.' );
     }
     my $root = AAPP::Paths::resolve()->{root};
     my ( $rc, $rel ) = AAPP::State::resolve_plan_path( $query, 'review', 'current', $root );
     if ( $rc != RETURN_OK ) {
-        return ($rc);
+        return ( $rc, $rel );
     }
     my $file = "$root/$rel";
     my $id   = AAPP::State::plan_id($file) // '';
@@ -62,21 +61,19 @@ sub status_is
     return 0;
 }
 
-# Usage     : my $rc = AAPP::Review::implementing($plan)
+# Usage     : my ($rc, $message) = AAPP::Review::implementing($plan)
 # Purpose   : The Status check of flag and fix: a design plan names its RFC, any other Status is named.
-# Returns   : RETURN_OK when the plan is in development; RETURN_FAIL after an [ ERROR ] line.
+# Returns   : (RETURN_OK, '') when the plan is in development; else (RETURN_FAIL, $message).
 sub implementing
 {
     my ($plan) = @_;
     if ( status_is( $plan, @IMPLEMENTING_STATUSES ) ) {
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
     if ( status_is( $plan, @DESIGN_STATUSES ) ) {
-        AAPP::Logger::print_msg( 'ERROR', "$plan->{id} is $plan->{status}: design findings go in the plan's RFC: aapp review draft $plan->{id}" );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "$plan->{id} is $plan->{status}: design findings go in the plan's RFC: aapp review draft $plan->{id}" );
     }
-    AAPP::Logger::print_msg( 'ERROR', "$plan->{id} is $plan->{status}: implementation review needs a plan in development." );
-    return RETURN_FAIL;
+    return ( RETURN_FAIL, "$plan->{id} is $plan->{status}: implementation review needs a plan in development." );
 }
 
 # Usage     : my ($ok, $owner) = AAPP::Review::owner($plan)
@@ -311,7 +308,7 @@ sub _append_to
     my ( $file, $key, $line ) = @_;
     require AAPP::Plan;
     my $done = 0;
-    my $rc   = AAPP::Plan::plan_edit(
+    my ( $rc, $why ) = AAPP::Plan::plan_edit(
         $file,
         sub {
             my ($doc) = @_;
@@ -321,6 +318,7 @@ sub _append_to
             return $done = 1;
         }
     );
+    AAPP::Logger::print_msg( $rc, $why, 1 ) if $rc != RETURN_OK;
     return $rc == RETURN_OK && $done ? 1 : 0;
 }
 
@@ -332,7 +330,8 @@ sub _replace
     my ( $file, $old, $new ) = @_;
     require AAPP::Plan;
     my $done = 0;
-    my $rc   = AAPP::Plan::plan_edit( $file, sub { return $done = $_[0]->replace_line( $old, $new ) ? 1 : 0 } );
+    my ( $rc, $why ) = AAPP::Plan::plan_edit( $file, sub { return $done = $_[0]->replace_line( $old, $new ) ? 1 : 0 } );
+    AAPP::Logger::print_msg( $rc, $why, 1 ) if $rc != RETURN_OK;
     return $rc == RETURN_OK && $done ? 1 : 0;
 }
 

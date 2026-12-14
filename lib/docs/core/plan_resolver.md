@@ -8,6 +8,7 @@ Run: `aapp test plan_resolver`
 - `t/core/plan_resolver.t::test_resolve_slug_substring` -> a slug substring resolves to its plan
 - `t/core/plan_resolver.t::test_resolve_refuses_issue_reference` -> `#13` is refused as an issue reference, suggesting `P-13`
 - `t/core/plan_resolver.t::test_resolve_refuses_empty_query_on_transitions` -> an empty query is refused for `freeze` and `done`
+- `t/core/plan_resolver.t::test_resolve_refuses_unreadable_plan` -> a plan that cannot be read is refused with Doc's message, before anything else reads it
 - `t/core/plan_resolver.t::test_get_plan_id` -> `get_plan_id` reads a plan's id
 - `t/core/plan_resolver.t::test_mini_plans_are_not_plans` -> a `fix-<num>.md` mini plan is neither resolved as a plan nor checked by pair 4
 - `t/core/plan_resolver.t::test_plan_counter_peek_and_allocate` -> `get_next_plan_id` peeks without changing `aapp.planId` (P-1 when unset); `allocate_plan_id` hands it out and advances it; a corrupt counter is refused and left as it is

@@ -40,12 +40,9 @@ sub run
     }
     my $data = { companions => \@companions };
     if ( !@companions ) {
-        return { rc => RETURN_OK, message => 'No companion repositories registered.', data => $data, notices => [] };
+        return { rc => RETURN_OK, message => 'No companion repositories registered.', data => $data };
     }
-    if ( !$AAPP::Runner::global_json ) {
-        printf( "%-14s [%-8s] (%s) %s\n", @{$_}{qw(name mode branch path)} ) foreach @companions;
-    }
-    return { rc => RETURN_OK, message => '', data => $data, notices => [] };
+    return { rc => RETURN_OK, message => '', data => $data, view => [ map { sprintf( '%-14s [%-8s] (%s) %s', @{$_}{qw(name mode branch path)} ) } @companions ] };
 }
 
 1;

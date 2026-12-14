@@ -8,7 +8,7 @@ use 5.026;
 use Cwd ();
 use File::Path ();
 use POSIX ();
-use AAPP::Constants qw(RETURN_OK);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN %EXIT_FOR JSON_FORMAT_VERSION);
 use AAPP::Doc::Plan ();
 use AAPP::JSON ();
 use AAPP::Tests ();
@@ -18,7 +18,7 @@ use AAPP::Tests ();
 
 our $SYM    = 'Says "hi" with `code`, a \back\slash and … done.';
 our $REMOTE = 'https://someone:s3cret@example.com/acme/app.git';
-our %TIMEOUT = ( test_error_codes => 120, test_sync_warning_in_notices => 120 );
+our %TIMEOUT = ( test_error_codes => 120, test_sync_warning_on_stderr => 120 );
 
 # Usage     : fixture($self)
 # Purpose   : A project with a changelog entry, three issues (two queued, one with tracker names and two
@@ -106,8 +106,8 @@ sub pickup_documents
 }
 
 # Usage     : my $r = save($self, $file, @verb_args)
-# Purpose   : Runs a verb and keeps its stdout in $file, its exit in $file.exit and the events it logged
-#             in $file.events.
+# Purpose   : Runs a verb and keeps its stdout in $file, its stderr in $file.err, its exit in $file.exit
+#             and the events it logged in $file.events.
 # Returns   : { exit, out, err, events }.
 sub save
 {
@@ -115,6 +115,7 @@ sub save
     $self->enable_log( Cwd::getcwd() ) if !@{ $self->{logs} // [] };
     my $r = $self->verb_call(@args);
     AAPP::Tests::write_text( $file,          $r->{out} );
+    AAPP::Tests::write_text( "$file.err",    $r->{err} );
     AAPP::Tests::write_text( "$file.exit",   "$r->{exit}\n" );
     AAPP::Tests::write_text( "$file.events", AAPP::JSON::encode( $r->{events} // [] ) );
     return $r;
@@ -218,10 +219,6 @@ sub test_fields_match_reference
         @seen{ 'envelope', $t } = ( 1, 1 );
         $check->( 'repository',        $d->{repository},           "$t.repository" );
         $check->( 'repository.remote', $d->{repository}{remote},   "$t.repository.remote" );
-        $check->( 'notices',           $d->{notices},              "$t.notices" );
-        foreach my $level (qw(warning info)) {
-            $check->( 'notices.*[]', $_, "$t.notices.$level\[]" ) for @{ $d->{notices}{$level} };
-        }
     }
     my $issue = sub {
         my ( $i, $where ) = @_;
@@ -262,8 +259,7 @@ sub test_fields_match_reference
     push @errors, 'error document: envelope differs' if join( ',', @keys[ 0 .. $#env ] ) ne join( ',', @env );
     push @errors, "error document: [@keys[ @env .. $#keys ]] differs" if join( ',', @keys[ @env .. $#keys ] ) ne join( ',', @{ $tables{'error document'} // [] } );
     $seen{'error document'} = 1;
-    $check->( 'error',   $e->{error},   'error' );
-    $check->( 'notices', $e->{notices}, 'error.notices' );
+    $check->( 'error', $e->{error}, 'error' );
     my @unseen = grep { !$seen{$_} && $_ ne 'status.offline' && $_ ne 'status.templates.drifted[]' } sort keys %tables;
     push @errors, "tables with no object in the fixture: @unseen" if @unseen;
     $self->true_or_die( !@errors, 'every object matches its reference table', join( "\n", @errors ) );
@@ -358,8 +354,7 @@ sub test_pickup_objects
     $self->eq_or_die( join( '|', AAPP::JSON::key_order($p) ), 'title|text|files', 'the item keys' );
     $self->eq_or_die( $p->{text}, 'see `.plans/pickup/kept.md` and `.plans/pickup/gone.md`.', 'its text' );
     $self->eq_or_die( join( ',', @{ $p->{files} } ), '.plans/pickup/kept.md', 'existing files only' );
-    my @notices = map { $_->{text} } @{ $st->{notices}{warning} }, @{ $st->{notices}{info} };
-    $self->true_or_die( grep( { index( $_, '.plans/pickup/gone.md' ) >= 0 } @notices ), 'the missing file is a notice' );
+    $self->match_or_die( AAPP::Tests::read_text('status.json.err'), qr/\Q.plans\/pickup\/gone.md\E/, 'the missing file is a line on stderr' );
     return 1;
 }
 
@@ -392,19 +387,18 @@ sub test_failure_is_error_document
     return 1;
 }
 
-sub test_notices_grouped_by_level
+sub test_state_from_rc
 {
     my ($self) = @_;
-    my $st = doc( $self, 'status.json' );
-    $self->eq_or_die( join( ',', AAPP::JSON::key_order( $st->{notices} ) ), 'warning,info', 'warning then info' );
-    my $ln = doc( $self, 'list.json' )->{notices};
-    $self->eq_or_die( scalar( @{ $ln->{warning} } ) + scalar( @{ $ln->{info} } ), 0, 'issue list: both empty' );
-    my @all = ( @{ $st->{notices}{warning} }, @{ $st->{notices}{info} } );
-    $self->true_or_die( scalar(@all), 'status has notices' );
-    foreach my $n (@all) {
-        $self->eq_or_die( join( ',', AAPP::JSON::key_order($n) ), 'section,text', 'a notice is {section, text}' );
-        $self->match_or_die( $n->{text}, qr/^[\[A-Za-z0-9(#`.]/, 'a notice starts with its text, no emoji' );
-    }
+    my $ls = doc( $self, 'list.json' );
+    $self->eq_or_die( $ls->{state},   'notice',            'a clean success is notice' );
+    $self->eq_or_die( $ls->{version}, JSON_FORMAT_VERSION, 'the version' );
+    $self->eq_or_die( JSON_FORMAT_VERSION, '2.0', 'raised to 2.0' );
+    $self->eq_or_die( doc( $self, 'error.json' )->{state}, 'error', 'the error document is error' );
+    $self->true_or_die( !exists $ls->{notices} && !exists doc( $self, 'error.json' )->{notices}, 'no notices in either' );
+    my ( $rc, $warned ) = AAPP::JSON::decode( AAPP::JSON::result_document( 'demo', { rc => RETURN_WARN, message => 'Done, with a warning.', data => {} } ) );
+    $self->eq_or_die( $warned->{state}, 'warning', 'RETURN_WARN is warning' );
+    $self->eq_or_die( $EXIT_FOR{ RETURN_WARN() }, 0, 'and exits 0' );
     return 1;
 }
 
@@ -440,16 +434,15 @@ EOF
     return $t;
 }
 
-sub test_sync_warning_in_notices
+sub test_sync_warning_on_stderr
 {
     my ($self) = @_;
     my $t = tracker_project($self);
     AAPP::Tests::write_text( "$t/fail.list", '' );
     my $r = save( $self, 'sync.json', 'issue', 'list', 'json' );
-    $self->eq_or_die( $r->{exit}, 0,  'a failing tracker listing does not fail the run' );
-    $self->eq_or_die( $r->{err},  '', 'nothing on stderr' );
-    my @w = @{ doc( $self, 'sync.json' )->{notices}{warning} };
-    $self->true_or_die( grep( { $_->{section} eq 'issues' && index( $_->{text}, 'aapp-issue-tracker' ) >= 0 } @w ), 'a warning in notices', AAPP::Tests::read_text('sync.json') );
+    $self->eq_or_die( $r->{exit}, 0, 'a failing tracker listing does not fail the run' );
+    $self->eq_or_die( doc( $self, 'sync.json' )->{command}, 'issue list', 'stdout holds the one document' );
+    $self->match_or_die( $r->{err}, qr/^\[ WARN\s*\] \[ issue:list \] .*aapp-issue-tracker/m, 'the warning on stderr' );
     return 1;
 }
 

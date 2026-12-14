@@ -7,7 +7,7 @@ use 5.026;
 
 use File::Basename ();
 use AAPP::Config ();
-use AAPP::Constants qw(RETURN_OK DEFAULT_SUBJECT_MAX_LEN);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN DEFAULT_SUBJECT_MAX_LEN);
 use AAPP::Logger     ();
 use AAPP::Paths      ();
 use AAPP::Runner     ();
@@ -31,28 +31,29 @@ sub run
     my $refused = AAPP::Runner::Ai::no_arguments( 'ai status', @args );
     return $refused if defined $refused;
     my $data = AAPP::Runner::Ai::settings();
-    my ( undef, $max ) = AAPP::Config::get_int( 'aapp.subjectMaxLen', DEFAULT_SUBJECT_MAX_LEN );
-    $data->{subject_max_len} = $max // DEFAULT_SUBJECT_MAX_LEN;
+    my ( $m_rc, $max ) = AAPP::Config::get_int( 'aapp.subjectMaxLen', DEFAULT_SUBJECT_MAX_LEN );
+    if ( $m_rc != RETURN_OK ) {
+        AAPP::Logger::print_msg( RETURN_WARN, $max, 1 );
+        $max = DEFAULT_SUBJECT_MAX_LEN;
+    }
+    $data->{subject_max_len} = $max;
     $data->{pending} = [];
     my $dir = AAPP::Paths::resolve()->{git_dir};
     foreach my $pn ( defined $dir && -d $dir ? sort glob("$dir/aapp_pending_note.*") : () ) {
         my $mtime = ( stat($pn) )[9];
         push @{ $data->{pending} }, { hash => File::Basename::basename($pn) =~ s/^aapp_pending_note\.//r, age_minutes => defined $mtime && $mtime > 0 ? int( ( time() - $mtime ) / 60 ) : -1 };
     }
-    if ( !$AAPP::Runner::global_json ) {
-        print_status($data);
-    }
     AAPP::Logger::log_event( 'ai', 'status', { mode => $data->{mode}, ai_notes => $data->{ai_notes}, credits_updated => 0 } );
-    return { rc => RETURN_OK, message => '', data => $data, notices => [] };
+    return { rc => $m_rc == RETURN_OK ? RETURN_OK : RETURN_WARN, message => '', data => $data, view => [ status_view($data) ] };
 }
 
-# Usage     : print_status($data)
+# Usage     : my @lines = status_view($data)
 # Purpose   : The status block as text.
-# Returns   : 1
-sub print_status
+# Returns   : The view's lines.
+sub status_view
 {
     my ($data) = @_;
-    print map {"$_\n"} (
+    return (
         '🤖 AAPP AI Attribution Policy Status',
         '============================================================',
         "  Commit Trailers   : $data->{mode} (aapp.aiAttribution)",
@@ -65,7 +66,6 @@ sub print_status
         ( @{ $data->{pending} } ? () : '  (no pending note buffers)' ),
         map { "  • Hash: $_->{hash} (" . ( $_->{age_minutes} >= 0 ? "$_->{age_minutes}m ago" : 'unknown' ) . ')' } @{ $data->{pending} }
     );
-    return 1;
 }
 
 1;

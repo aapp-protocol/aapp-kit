@@ -66,17 +66,17 @@ sub run
         return AAPP::Runner::Group::result( "$gid already lands on $value; nothing changed.", \%data );
     }
     my %edit = ( kind => 'group', sub => 'landing', pid => $gid, args => [ 'landing', $gid, $value ] );
-    my ( $e_rc, $e_why ) = AAPP::Util::call_with_message( sub { return AAPP::Plan::edit_event( 'pre-refine', \%edit ) } );
+    my ( $e_rc, $e_why ) = AAPP::Plan::edit_event( 'pre-refine', \%edit );
     if ( $e_rc != RETURN_OK ) {
-        return AAPP::Runner::refusal( $e_why ne '' ? $e_why : 'The pre-refine hook refused.' );
+        return AAPP::Runner::refusal($e_why);
     }
-    my $w_rc = AAPP::Plan::plan_edit( $gf, sub { my ($doc) = @_; return $doc->set_field( 'Landing', $value ) } );
+    my ( $w_rc, $w_why ) = AAPP::Plan::plan_edit( $gf, sub { my ($doc) = @_; return $doc->set_field( 'Landing', $value ) } );
     if ( $w_rc != RETURN_OK ) {
-        return AAPP::Runner::refusal("$gid could not be written.");
+        return AAPP::Runner::refusal("$w_why\n$gid could not be written.");
     }
-    my ( $c_rc, $c_why ) = AAPP::Util::call_with_message( sub { return ( AAPP::Plan::edit_commit( "group(landing): $gid $value", \%edit, 'current/' . File::Basename::basename($gf) ) )[0] } );
+    my ( $c_rc, $c_why ) = AAPP::Plan::edit_commit( "group(landing): $gid $value", \%edit, 'current/' . File::Basename::basename($gf) );
     if ( $c_rc != RETURN_OK ) {
-        return AAPP::Runner::refusal( $c_why ne '' ? $c_why : 'The plans commit failed.' );
+        return AAPP::Runner::refusal($c_why);
     }
     return AAPP::Runner::Group::result( "📝 [Group] $gid lands on $value.", \%data );
 }

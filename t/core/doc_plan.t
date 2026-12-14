@@ -446,8 +446,8 @@ sub test_standard_plan_round_trip
     my ($self) = @_;
     my $file = "$self->{scratch}/P7-fixture.md";
     AAPP::Tests::write_text( $file, $PLAN );
-    my $doc = AAPP::Doc::Plan->plan_read($file);
-    $self->eq_or_die( $doc->save(), RETURN_OK, 'save' );
+    my ( undef, $doc ) = AAPP::Doc::Plan->plan_read($file);
+    $self->eq_or_die( ( $doc->save() )[0], RETURN_OK, 'save' );
     $self->eq_or_die( AAPP::Tests::read_text($file), $PLAN, 'byte-identical' );
     return 1;
 }
@@ -527,7 +527,7 @@ sub lock_lines
 sub set_field
 {
     my ( $field, $value ) = @_;
-    return "AAPP::Plan::plan_edit('$LEASE_FILE', sub { \$_[0]->set_field('$field', '$value'); 1 }) == RETURN_OK or die \"edit failed\\n\";";
+    return "(AAPP::Plan::plan_edit('$LEASE_FILE', sub { \$_[0]->set_field('$field', '$value'); 1 }))[0] == RETURN_OK or die \"edit failed\\n\";";
 }
 
 sub test_save_outside_lease_dies
@@ -536,12 +536,12 @@ sub test_save_outside_lease_dies
     project($self);
     require AAPP::Plan;
     local %AAPP::Paths::paths = ();
-    my $died = eval { AAPP::Doc::Plan->plan_read($LEASE_FILE)->save(); 1 } ? '' : $@;
+    my $died = eval { ( AAPP::Doc::Plan->plan_read($LEASE_FILE) )[1]->save(); 1 } ? '' : $@;
     $self->true_or_die( index( $died, 'written only under its lock' ) >= 0, 'AAPP::Doc::Plan save of a plan file without a lease dies', $died );
-    $died = eval { AAPP::Doc->doc_read($LEASE_FILE)->save(); 1 } ? '' : $@;
+    $died = eval { ( AAPP::Doc->doc_read($LEASE_FILE) )[1]->save(); 1 } ? '' : $@;
     $self->true_or_die( index( $died, 'written only under its lock' ) >= 0, 'so does the base class save', $died );
     AAPP::Tests::write_text( '.plans/note.md', "# Note\n" );
-    $self->eq_or_die( AAPP::Doc->doc_read('.plans/note.md')->save(), RETURN_OK, 'a file outside the plan folders saves' );
+    $self->eq_or_die( ( ( AAPP::Doc->doc_read('.plans/note.md') )[1]->save() )[0], RETURN_OK, 'a file outside the plan folders saves' );
     $self->eq_or_die( AAPP::Tests::read_text($LEASE_FILE), $PLAN, 'the plan is untouched' );
     return 1;
 }
@@ -552,7 +552,7 @@ sub test_plan_edit_stale_precondition_writes_nothing
     project($self);
     AAPP::Tests::plan_hand_edit( $LEASE_FILE, $PLAN =~ s/- goal/- goal changed meanwhile/r );
     my $before = AAPP::Tests::read_text($LEASE_FILE);
-    my $r = run_command( $self, "my \$seen = ''; my \$rc = AAPP::Plan::plan_edit('$LEASE_FILE', sub { \$seen = \$_[0]->text() =~ /changed meanwhile/ ? 'fresh' : 'stale'; return 0 }); print \"\$rc \$seen\\n\";" );
+    my $r = run_command( $self, "my \$seen = ''; my (\$rc) = AAPP::Plan::plan_edit('$LEASE_FILE', sub { \$seen = \$_[0]->text() =~ /changed meanwhile/ ? 'fresh' : 'stale'; return 0 }); print \"\$rc \$seen\\n\";" );
     $self->eq_or_die( $r->{out}, "1 fresh\n", 'the code reads the plan fresh and writes nothing (OK)', $r->{all} );
     $self->eq_or_die( AAPP::Tests::read_text($LEASE_FILE), $before, 'the plan is as it was' );
     $self->eq_or_die( scalar( lock_lines() ), 0, 'and no lock is left' );
@@ -564,8 +564,8 @@ sub test_two_writers_land_in_separate_commits
     my ($self) = @_;
     project($self);
     my $ready = "$self->{scratch}/first-ready-$$";
-    my $first = start_command( $self, set_field( 'Base', 'first' ) . " open(my \$f, '>', '$ready'); close(\$f); sleep 2; AAPP::CommitEngine::plans_commit('test: first', 'current/P7-fixture.md') == RETURN_OK or die \"commit failed\\n\";", $ready );
-    my $second = run_command( $self, set_field( 'Commits', 'second' ) . " AAPP::CommitEngine::plans_commit('test: second', 'current/P7-fixture.md') == RETURN_OK or die \"commit failed\\n\";" );
+    my $first = start_command( $self, set_field( 'Base', 'first' ) . " open(my \$f, '>', '$ready'); close(\$f); sleep 2; (AAPP::CommitEngine::plans_commit('test: first', 'current/P7-fixture.md'))[0] == RETURN_OK or die \"commit failed\\n\";", $ready );
+    my $second = run_command( $self, set_field( 'Commits', 'second' ) . " (AAPP::CommitEngine::plans_commit('test: second', 'current/P7-fixture.md'))[0] == RETURN_OK or die \"commit failed\\n\";" );
     waitpid( $first, 0 );
     $self->eq_or_die( $? >> 8, 0, 'the first writer commits', AAPP::Tests::read_text("$ready.out") );
     $self->eq_or_die( $second->{exit}, 0, 'the second writer commits after it', $second->{all} );
@@ -584,15 +584,26 @@ sub test_hand_edit_commit_waits_for_holder
     project($self);
     AAPP::Tests::plan_hand_edit( $LEASE_FILE, $PLAN =~ s/- goal/- goal edited by hand/r );
     my $ready  = "$self->{scratch}/holder-ready-$$";
-    my $holder = start_command( $self, "AAPP::Plan::lease('$LEASE_FILE') or die \"no lease\\n\"; open(my \$f, '>', '$ready'); close(\$f); sleep 2;", $ready );
+    my $holder = start_command( $self, "(AAPP::Plan::lease('$LEASE_FILE'))[0] == RETURN_OK or die \"no lease\\n\"; open(my \$f, '>', '$ready'); close(\$f); sleep 2;", $ready );
     my $t0 = time();
-    my $r  = run_command( $self, "AAPP::CommitEngine::plans_commit('test: hand edit', { approved => 1 }, 'current/P7-fixture.md') == RETURN_OK or die \"commit failed\\n\";" );
+    my $r  = run_command( $self, "(AAPP::CommitEngine::plans_commit('test: hand edit', { approved => 1 }, 'current/P7-fixture.md'))[0] == RETURN_OK or die \"commit failed\\n\";" );
     my $took = time() - $t0;
     waitpid( $holder, 0 );
     $self->eq_or_die( $r->{exit}, 0, 'the hand edit is committed', $r->{all} );
     $self->true_or_die( index( $r->{all}, 'is held by PID' ) >= 0 && $took >= 1, 'once the holder let go', "${took}s: $r->{all}" );
     $self->true_or_die( index( $self->ok_cmd( 'git', '-C', '.plans', 'show', 'HEAD' )->{out}, '+- goal edited by hand' ) >= 0, 'as it was found' );
     return 1;
+}
+
+# Usage     : my $code = commit_or_exit('test: kit', 'current/P7-fixture.md')
+# Purpose   : Perl code that commits the paths in the plans worktree and prints the commit's message;
+#             a refused commit exits 4.
+# Returns   : The code.
+sub commit_or_exit
+{
+    my ( $subject, @paths ) = @_;
+    my $list = join( ', ', map {"'$_'"} @paths );
+    return "my (\$c_rc, \$c_why) = AAPP::CommitEngine::plans_commit('$subject', $list); print \"\$c_why\\n\"; \$c_rc == RETURN_OK or exit 4;";
 }
 
 # Usage     : my $head = plans_head($self)
@@ -606,7 +617,7 @@ sub test_kit_commit_refuses_hand_edit
     project($self);
     AAPP::Tests::plan_hand_edit( $LEASE_FILE, $PLAN =~ s/- goal/- goal edited by hand/r );
     my $head = plans_head($self);
-    my $r    = run_command( $self, set_field( 'Base', 'kit' ) . " AAPP::CommitEngine::plans_commit('test: kit', 'current/P7-fixture.md') == RETURN_OK or exit 4;" );
+    my $r    = run_command( $self, set_field( 'Base', 'kit' ) . ' ' . commit_or_exit( 'test: kit', 'current/P7-fixture.md' ) );
     $self->true_or_die( $r->{exit} != 0, 'the kit commit is refused', $r->{all} );
     $self->true_or_die( index( $r->{all}, "current/P7-fixture.md has uncommitted edits; commit them with 'aapp plan commit P-7" ) >= 0, 'naming the file and aapp plan commit', $r->{all} );
     $self->eq_or_die( plans_head($self), $head, 'nothing committed' );
@@ -622,7 +633,7 @@ sub test_moved_plan_checked_at_origin
     File::Path::make_path('.plans/done');
     my $head = plans_head($self);
     my $r    = run_command( $self,
-        "AAPP::Plan::plan_move('$LEASE_FILE', '.plans/done/P7-fixture.md') == RETURN_OK or exit 3; AAPP::CommitEngine::plans_commit('test: move', 'current/P7-fixture.md', 'done/P7-fixture.md') == RETURN_OK or exit 4;" );
+        "(AAPP::Plan::plan_move('$LEASE_FILE', '.plans/done/P7-fixture.md'))[0] == RETURN_OK or exit 3; " . commit_or_exit( 'test: move', 'current/P7-fixture.md', 'done/P7-fixture.md' ) );
     $self->eq_or_die( $r->{exit}, 4, 'the move commit is refused', $r->{all} );
     $self->true_or_die( index( $r->{all}, 'done/P7-fixture.md has uncommitted edits' ) >= 0, 'checked against its origin', $r->{all} );
     $self->eq_or_die( plans_head($self), $head, 'nothing committed' );
@@ -636,7 +647,7 @@ sub test_hand_edit_during_command_refused
     my $head = plans_head($self);
     my $swap = "my \@st = Time::HiRes::stat('$LEASE_FILE'); my \$t = do { local(\@ARGV, \$/) = '$LEASE_FILE'; <> }; \$t =~ s/\\* \\*\\*Base:\\*\\* kit/* **Base:** kiT/ or exit 5;"
         . " open(my \$o, '>', '$LEASE_FILE') or exit 6; print {\$o} \$t; close(\$o); Time::HiRes::utime(\$st[8], \$st[9], '$LEASE_FILE');";
-    my $r = run_command( $self, "require Time::HiRes; " . set_field( 'Base', 'kit' ) . " $swap AAPP::CommitEngine::plans_commit('test: kit', 'current/P7-fixture.md') == RETURN_OK or exit 4;" );
+    my $r = run_command( $self, "require Time::HiRes; " . set_field( 'Base', 'kit' ) . " $swap " . commit_or_exit( 'test: kit', 'current/P7-fixture.md' ) );
     $self->eq_or_die( $r->{exit}, 4, 'the commit is refused', $r->{all} );
     $self->true_or_die( index( $r->{all}, 'changed outside its lock' ) >= 0, 'a same-size, same-mtime edit after the kit wrote is caught', $r->{all} );
     $self->eq_or_die( plans_head($self), $head, 'nothing committed' );
@@ -648,7 +659,7 @@ sub test_foreign_write_inside_lease_refused
     my ($self) = @_;
     project($self);
     my $r = run_command( $self,
-        set_field( 'Base', 'mine' ) . " open(my \$f, '>>', '$LEASE_FILE'); print {\$f} \"by someone else\\n\"; close(\$f); my \$rc = AAPP::Plan::plan_edit('$LEASE_FILE', sub { \$_[0]->set_field('Commits', 'more'); 1 }); print \"rc=\$rc\\n\";" );
+        set_field( 'Base', 'mine' ) . " open(my \$f, '>>', '$LEASE_FILE'); print {\$f} \"by someone else\\n\"; close(\$f); my (\$rc, \$why) = AAPP::Plan::plan_edit('$LEASE_FILE', sub { \$_[0]->set_field('Commits', 'more'); 1 }); print \"rc=\$rc \$why\\n\";" );
     $self->true_or_die( index( $r->{out}, 'rc=' . AAPP::Constants::RETURN_FAIL() ) >= 0, 'the holder\'s next write is refused', $r->{all} );
     $self->true_or_die( index( $r->{all}, 'P7-fixture.md was changed outside its lock' ) >= 0, 'naming the file', $r->{all} );
     return 1;
@@ -698,11 +709,11 @@ sub test_killed_create_recovered_by_unlink
     project($self);
     my $made   = '.plans/current/P8-made.md';
     my $ready  = "$self->{scratch}/made-ready-$$";
-    my $holder = start_command( $self, "AAPP::Plan::plan_create('$made', \"# Plan P-8: Made\\n\") == RETURN_OK or die \"create failed\\n\"; open(my \$f, '>', '$ready'); close(\$f); sleep 60;", $ready );
+    my $holder = start_command( $self, "(AAPP::Plan::plan_create('$made', \"# Plan P-8: Made\\n\"))[0] == RETURN_OK or die \"create failed\\n\"; open(my \$f, '>', '$ready'); close(\$f); sleep 60;", $ready );
     kill( 'KILL', $holder );
     waitpid( $holder, 0 );
     $self->true_or_die( -e $made, 'the killed holder left the file it made' );
-    my $r = run_command( $self, "my \$e = AAPP::Plan::lease('$made'); print defined \$e ? \"leased\\n\" : \"refused\\n\";" );
+    my $r = run_command( $self, "my (\$e) = AAPP::Plan::lease('$made'); print \$e == RETURN_OK ? \"leased\\n\" : \"refused\\n\";" );
     $self->eq_or_die( $r->{out}, "refused\n", 'the next lock finds it abandoned', $r->{all} );
     $self->true_or_die( index( $r->{all}, 'never committed; removed' ) >= 0, 'and removes it, never committed', $r->{all} );
     $self->true_or_die( !-e $made, 'the file is gone, not restored from git' );

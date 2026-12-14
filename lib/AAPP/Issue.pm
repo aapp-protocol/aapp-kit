@@ -11,7 +11,7 @@ use File::Path     ();
 use File::Spec     ();
 use File::Temp     ();
 use POSIX          ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR RETURN_NOT_FOUND ISSUE_TEXT_MAX_LINES
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR RETURN_NOT_FOUND ISSUE_TEXT_MAX_LINES DEFAULT_SUBJECT_MAX_LEN
     ISSUE_SYMPTOM_MAX DEFAULT_ISSUE_FIX_WAIT DEFAULT_OFFLINE_ID_OFFSET DEFAULT_ISSUE_SYNC_WINDOW DEFAULT_ISSUE_CACHE_MAX
     DEFAULT_FIX_MAX_FILES DEFAULT_FIX_MAX_LINES DEFAULT_FIX_COLLISION ISSUE_SEVERITIES ISSUE_TYPE_MAX_LEN);
 use AAPP::Attribution    ();
@@ -89,17 +89,16 @@ my $REF_LOOSE   = qr/(?:(?:#|ISSUE-)?[0-9]+|#(?:[0-9]+|[A-Z][A-Z0-9]*-[0-9]+))/;
 
 # Usage     : my ($rc, $lines) = _read($file)
 # Purpose   : A ledger's lines (without newlines), read from disk, not from AAPP::State's cache.
-# Returns   : (RETURN_OK, \@lines), or (RETURN_NOT_FOUND) when the file is missing, or (RETURN_ERROR).
+# Returns   : (RETURN_OK, \@lines), (RETURN_NOT_FOUND, '') when the file is missing, or (RETURN_ERROR, message).
 sub _read
 {
     my ($file) = @_;
     if ( !defined $file || !-f $file ) {
-        return (RETURN_NOT_FOUND);
+        return ( RETURN_NOT_FOUND, '' );
     }
     my $fh;
     if ( !open( $fh, '<:encoding(UTF-8)', $file ) ) {
-        AAPP::Logger::print_msg( 'ERROR', "Cannot read $file: $!" );
-        return (RETURN_ERROR);
+        return ( RETURN_ERROR, "Cannot read $file: $!" );
     }
     my @lines = <$fh>;
     close($fh);
@@ -107,10 +106,10 @@ sub _read
     return ( RETURN_OK, \@lines );
 }
 
-# Usage     : my $rc = _write($file, \@lines [, $mode])
+# Usage     : my ( $rc, $message ) = _write($file, \@lines [, $mode])
 # Purpose   : Replaces a file with the lines (through a temporary file, so a failure leaves it whole),
 #             with the given permissions when named, and tells AAPP::State to read it again.
-# Returns   : RETURN_OK, or RETURN_ERROR after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, message).
 sub _write
 {
     my ( $file, $lines, $mode ) = @_;
@@ -120,17 +119,25 @@ sub _write
     my $opened = open( $fh, '>:encoding(UTF-8)', $tmp );
     umask($old) if defined $old;
     if ( !$opened ) {
-        AAPP::Logger::print_msg( 'ERROR', "Cannot write $tmp: $!" );
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, "Cannot write $tmp: $!" );
     }
     print {$fh} map {"$_\n"} @{$lines};
     if ( !close($fh) || ( defined $mode && !chmod( $mode, $tmp ) ) || !rename( $tmp, $file ) ) {
-        AAPP::Logger::print_msg( 'ERROR', "Cannot write $file: $!" );
+        my $why = "Cannot write $file: $!";
         unlink($tmp);
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, $why );
     }
     AAPP::State::forget($file);
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
+}
+
+# Usage     : my $message = _missing($file)
+# Purpose   : The message for a ledger that is not there.
+# Returns   : The message.
+sub _missing
+{
+    my ($file) = @_;
+    return '[Issue] Ledger not found: ' . ( $file // 'not inside a Git repository' ) . '.';
 }
 
 # Usage     : my $day = today()
@@ -141,27 +148,27 @@ sub today
     return POSIX::strftime( '%Y-%m-%d', localtime );
 }
 
-# Usage     : my $rc = ledger_ensure_files()
+# Usage     : my ( $rc, $message ) = ledger_ensure_files()
 # Purpose   : Writes each of the three ledgers that is missing, empty (a clone whose ledgers are ignored
 #             has none until its first sync).
-# Returns   : RETURN_OK, or RETURN_ERROR after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, message).
 sub ledger_ensure_files
 {
     foreach my $which (qw(issues archive roadmap)) {
         my $file = AAPP::State::ledger_path($which);
         if ( !defined $file ) {
-            AAPP::Logger::print_msg( 'ERROR', 'Issue ledgers: not inside a Git repository.' );
-            return RETURN_ERROR;
+            return ( RETURN_ERROR, 'Issue ledgers: not inside a Git repository.' );
         }
         if ( -f $file ) {
             next;
         }
         File::Path::make_path( File::Basename::dirname($file), { error => \my $err } );
-        if ( _write( $file, $EMPTY_LEDGER{$which} ) != RETURN_OK ) {
-            return RETURN_ERROR;
+        my ( $rc, $why ) = _write( $file, $EMPTY_LEDGER{$which} );
+        if ( $rc != RETURN_OK ) {
+            return ( $rc, $why );
         }
     }
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
 # ------------------------------------------------------------------------------
@@ -262,16 +269,17 @@ sub _set_row_cell
     return RETURN_NOT_FOUND;
 }
 
-# Usage     : my $rc = ledger_add_row($row)
+# Usage     : my ( $rc, $message ) = ledger_add_row($row)
 # Purpose   : Inserts an active row under the table's separator line, padded to the header's cell count.
-# Returns   : RETURN_OK; RETURN_NOT_FOUND when the ledger is missing or has no table; RETURN_ERROR.
+# Returns   : (RETURN_OK, ''); (RETURN_NOT_FOUND, message) when the ledger is missing or has no table;
+#             (RETURN_ERROR, message).
 sub ledger_add_row
 {
     my ($row) = @_;
     my $file = AAPP::State::ledger_path('issues');
     my ( $rc, $lines ) = _read($file);
     if ( $rc != RETURN_OK ) {
-        return $rc;
+        return ( $rc, $rc == RETURN_NOT_FOUND ? _missing($file) : $lines );
     }
     my $padded = _pad_row( $lines, $row );
     my @out;
@@ -284,60 +292,56 @@ sub ledger_add_row
         }
     }
     if ( !$done ) {
-        return RETURN_NOT_FOUND;
+        return ( RETURN_NOT_FOUND, 'No table header separator in ISSUES.md.' );
     }
     return _write( $file, \@out );
 }
 
-# Usage     : my $rc = ledger_set_cell($n, 'link'|'status'|'branch', $value)
+# Usage     : my ( $rc, $message ) = ledger_set_cell($n, 'link'|'status'|'branch', $value)
 # Purpose   : The cells of an active row that change over its life; observation cells never change.
 #             The Branch column is added by the first write that names a branch.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line for another cell; RETURN_NOT_FOUND when
-#             #<n> is not an active row; RETURN_ERROR.
+# Returns   : (RETURN_OK, ''); (RETURN_FAIL, message) for another cell; (RETURN_NOT_FOUND, message) when
+#             #<n> is not an active row; (RETURN_ERROR, message).
 sub ledger_set_cell
 {
     my ( $n, $which, $value ) = @_;
     if ( !defined $which || $which !~ /^(?:link|status|branch)$/ ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Issue] Only the link, status and branch cells of a row change (not '" . ( $which // '' ) . "')." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Issue] Only the link, status and branch cells of a row change (not '" . ( $which // '' ) . "')." );
     }
     my $file = AAPP::State::ledger_path('issues');
     my ( $rc, $lines ) = _read($file);
     if ( $rc != RETURN_OK ) {
-        return $rc == RETURN_NOT_FOUND ? RETURN_ERROR : $rc;
+        return ( RETURN_ERROR, $rc == RETURN_NOT_FOUND ? _missing($file) : $lines );
     }
-    my $col = _column( $lines, $CELL_COLUMN{$which} );
+    my $gone = "[Issue] #$n is not an active row in ISSUES.md.";
+    my $col  = _column( $lines, $CELL_COLUMN{$which} );
     if ( !defined $col && $which eq 'branch' ) {
         if ( ( $value // '' ) eq '' ) {
             my $re = AAPP::State::_row_regex($n);
-            return ( grep { $_ =~ $re } @{$lines} ) ? RETURN_OK : RETURN_NOT_FOUND;
+            return ( grep { $_ =~ $re } @{$lines} ) ? ( RETURN_OK, '' ) : ( RETURN_NOT_FOUND, $gone );
         }
         if ( _add_column( $lines, $CELL_COLUMN{branch} ) != RETURN_OK ) {
-            return RETURN_NOT_FOUND;
+            return ( RETURN_NOT_FOUND, 'No table header found in ISSUES.md.' );
         }
         $col = _column( $lines, $CELL_COLUMN{branch} );
     }
     $col //= $CELL_POSITION{$which};
-    if ( !defined $col ) {
-        return RETURN_NOT_FOUND;
-    }
-    $rc = _set_row_cell( $lines, $n, $col, $value // '' );
-    if ( $rc != RETURN_OK ) {
-        return $rc;
+    if ( !defined $col || _set_row_cell( $lines, $n, $col, $value // '' ) != RETURN_OK ) {
+        return ( RETURN_NOT_FOUND, $gone );
     }
     return _write( $file, $lines );
 }
 
-# Usage     : my $rc = ledger_replace_row($n, $row)
+# Usage     : my ( $rc, $message ) = ledger_replace_row($n, $row)
 # Purpose   : #<n>'s active row becomes $row (padded to the header's cell count); no other line changes.
-# Returns   : RETURN_OK; RETURN_NOT_FOUND when there is no such row; RETURN_ERROR.
+# Returns   : (RETURN_OK, ''); (RETURN_NOT_FOUND, message) when there is no such row; (RETURN_ERROR, message).
 sub ledger_replace_row
 {
     my ( $n, $row ) = @_;
     my $file = AAPP::State::ledger_path('issues');
     my ( $rc, $lines ) = _read($file);
     if ( $rc != RETURN_OK ) {
-        return $rc == RETURN_NOT_FOUND ? RETURN_ERROR : $rc;
+        return ( RETURN_ERROR, $rc == RETURN_NOT_FOUND ? _missing($file) : $lines );
     }
     my $re = AAPP::State::_row_regex($n);
     foreach my $line ( @{$lines} ) {
@@ -346,34 +350,35 @@ sub ledger_replace_row
             return _write( $file, $lines );
         }
     }
-    return RETURN_NOT_FOUND;
+    return ( RETURN_NOT_FOUND, "[Issue] #$n is not an active row in ISSUES.md." );
 }
 
-# Usage     : my $rc = ledger_drop_row($n)
+# Usage     : my ( $rc, $message ) = ledger_drop_row($n)
 # Purpose   : #<n>'s active row and work-queue line go, without a trace in the archive (a row a
 #             tracker's listing no longer brings).
-# Returns   : RETURN_OK, or RETURN_ERROR.
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, message).
 sub ledger_drop_row
 {
     my ($n) = @_;
     my $file = AAPP::State::ledger_path('issues');
     my ( $rc, $lines ) = _read($file);
     if ( $rc == RETURN_ERROR ) {
-        return RETURN_ERROR;
+        return ( $rc, $lines );
     }
     if ( $rc == RETURN_OK ) {
         my $re = AAPP::State::_row_regex($n);
-        if ( _write( $file, [ grep { $_ !~ $re } @{$lines} ] ) != RETURN_OK ) {
-            return RETURN_ERROR;
+        my ( $w_rc, $w_why ) = _write( $file, [ grep { $_ !~ $re } @{$lines} ] );
+        if ( $w_rc != RETURN_OK ) {
+            return ( $w_rc, $w_why );
         }
     }
     return roadmap_prune($n);
 }
 
-# Usage     : my $rc = mark_planned($n, $link) / mark_incubated($n, $link)
+# Usage     : my ( $rc, $message ) = mark_planned($n, $link) / mark_incubated($n, $link)
 # Purpose   : A promoted issue's row names its plan and is Planned; the row of an issue whose plan was
 #             aborted names the archived plan and is Incubated again.
-# Returns   : RETURN_OK, or what ledger_set_cell returns.
+# Returns   : (RETURN_OK, ''), or what ledger_set_cell returns.
 sub mark_planned
 {
     my ( $n, $link ) = @_;
@@ -386,24 +391,24 @@ sub mark_incubated
     return _mark( $n, $link, 'incubated' );
 }
 
-# Usage     : my $rc = _mark($n, $link, $slug)
+# Usage     : my ( $rc, $message ) = _mark($n, $link, $slug)
 # Purpose   : mark_planned's and mark_incubated's one write: the link cell, then the status cell.
-# Returns   : RETURN_OK, or what ledger_set_cell returns.
+# Returns   : (RETURN_OK, ''), or what ledger_set_cell returns.
 sub _mark
 {
     my ( $n, $link, $slug ) = @_;
-    my $rc = ledger_set_cell( $n, 'link', $link );
+    my ( $rc, $why ) = ledger_set_cell( $n, 'link', $link );
     if ( $rc != RETURN_OK ) {
-        return $rc;
+        return ( $rc, $why );
     }
     return ledger_set_cell( $n, 'status', AAPP::Config::issue_status_render($slug) );
 }
 
-# Usage     : my $rc = ledger_archive_row($n, $sha | 'aborted', $summary)
+# Usage     : my ( $rc, $message ) = ledger_archive_row($n, $sha | 'aborted', $summary)
 # Purpose   : Moves #<n>'s active row to the top of the archive (with the branch its fix landed on) and
 #             prunes its work-queue line; past aapp.issueArchiveMax rows, the oldest roll into the
 #             overflow file. Does not commit.
-# Returns   : RETURN_OK; RETURN_NOT_FOUND after an [ ERROR ] line when #<n> is not active; RETURN_ERROR.
+# Returns   : (RETURN_OK, ''); (RETURN_NOT_FOUND, message) when #<n> is not active; (RETURN_ERROR, message).
 sub ledger_archive_row
 {
     my ( $n, $sha, $summary ) = @_;
@@ -411,15 +416,13 @@ sub ledger_archive_row
     my $archive = AAPP::State::ledger_path('archive');
     my ( $arc, $alines ) = _read($archive);
     if ( $arc != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'ERROR', '[Issue] Archive not found: ' . ( $archive // 'the archive ledger' ) );
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, '[Issue] Archive not found: ' . ( $archive // 'the archive ledger' ) );
     }
     my ( $rc, $lines ) = _read($active);
     my $re = AAPP::State::_row_regex($n);
     my ($row) = $rc == RETURN_OK ? grep { $_ =~ $re } @{$lines} : ();
     if ( !defined $row ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Issue] #$n is not an active row in " . ( $active // 'ISSUES.md' ) . '.' );
-        return RETURN_NOT_FOUND;
+        return ( RETURN_NOT_FOUND, "[Issue] #$n is not an active row in " . ( $active // 'ISSUES.md' ) . '.' );
     }
     my $bcol   = _column( $lines, $CELL_COLUMN{branch} );
     my @cells  = AAPP::State::split_row($row);
@@ -431,8 +434,7 @@ sub ledger_archive_row
     my $new = sprintf( '| %s | %s | %s | %s | %s | %s | %s |', @cells[ 2 .. 5 ], today(), $sha ne '' ? "`$sha`" : '', $text );
     if ( $branch ne '' && !defined _column( $alines, $CELL_COLUMN{branch} ) ) {
         if ( _add_column( $alines, $CELL_COLUMN{branch} ) != RETURN_OK ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Issue] No table header found in $archive." );
-            return RETURN_ERROR;
+            return ( RETURN_ERROR, "[Issue] No table header found in $archive." );
         }
     }
     $new = _pad_row( $alines, $new );
@@ -446,15 +448,17 @@ sub ledger_archive_row
         }
     }
     if ( !$done ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Issue] No table header separator found in $archive." );
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, "[Issue] No table header separator found in $archive." );
     }
     if ( $branch ne '' ) {
         _set_row_cell( \@out, $n, _column( \@out, $CELL_COLUMN{branch} ), $branch );
     }
     @out = _roll_overflow( $archive, \@out );
-    if ( _write( $archive, \@out ) != RETURN_OK || _write( $active, [ grep { $_ !~ $re } @{$lines} ] ) != RETURN_OK ) {
-        return RETURN_ERROR;
+    foreach my $w ( [ $archive, \@out ], [ $active, [ grep { $_ !~ $re } @{$lines} ] ] ) {
+        my ( $w_rc, $w_why ) = _write( @{$w} );
+        if ( $w_rc != RETURN_OK ) {
+            return ( $w_rc, $w_why );
+        }
     }
     return roadmap_prune($n);
 }
@@ -493,16 +497,17 @@ sub _roll_overflow
 # The work queue (issues_road_map.md)
 # ------------------------------------------------------------------------------
 
-# Usage     : my $rc = roadmap_queue_set(@entries)
+# Usage     : my ( $rc, $message ) = roadmap_queue_set(@entries)
 # Purpose   : Queued becomes the [level, line] entries, written under the three level headings in order.
-# Returns   : RETURN_OK, or RETURN_ERROR (RETURN_NOT_FOUND when there is no work queue).
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, message) ((RETURN_NOT_FOUND, message) when there is no
+#             work queue).
 sub roadmap_queue_set
 {
     my (@entries) = @_;
     my $file = AAPP::State::ledger_path('roadmap');
     my ( $rc, $lines ) = _read($file);
     if ( $rc != RETURN_OK ) {
-        return $rc;
+        return ( $rc, $rc == RETURN_NOT_FOUND ? _missing($file) : $lines );
     }
     my @body = ('## 📋 Queued');
     foreach my $level (@QUEUE_LEVELS) {
@@ -530,16 +535,16 @@ sub roadmap_queue_set
     return _write( $file, \@out );
 }
 
-# Usage     : my $rc = roadmap_queue_add($n, $text, $level, $day)
+# Usage     : my ( $rc, $message ) = roadmap_queue_add($n, $text, $level, $day)
 # Purpose   : Queues #<n> at the end of a level (normal by default) with the queue date (today by
 #             default); an issue already queued moves there with its own date.
-# Returns   : RETURN_OK; RETURN_FAIL for an unknown level; what roadmap_queue_set returns.
+# Returns   : (RETURN_OK, ''); (RETURN_FAIL, message) for an unknown level; what roadmap_queue_set returns.
 sub roadmap_queue_add
 {
     my ( $n, $text, $level, $day ) = @_;
     $level //= 'normal';
     if ( !exists $QUEUE_HEADING{$level} ) {
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Issue] Unknown queue level '$level'." );
     }
     my @entries = AAPP::State::roadmap_queue_entries();
     my $old     = AAPP::State::_queue_entry_of($n);
@@ -548,17 +553,18 @@ sub roadmap_queue_add
     return roadmap_queue_set( @kept, [ $level, $line ] );
 }
 
-# Usage     : my $rc = roadmap_add_blocker($n, $text, $plan_id)
+# Usage     : my ( $rc, $message ) = roadmap_add_blocker($n, $text, $plan_id)
 # Purpose   : Appends '- [ ] #<n> -> <text> (blocks <plan>)' to Plan Blockers, creating the section at
 #             the top of the board (before the first '## ') when there is none.
-# Returns   : RETURN_OK, or RETURN_ERROR (RETURN_NOT_FOUND when there is no work queue).
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, message) ((RETURN_NOT_FOUND, message) when there is no
+#             work queue).
 sub roadmap_add_blocker
 {
     my ( $n, $text, $plan ) = @_;
     my $file = AAPP::State::ledger_path('roadmap');
     my ( $rc, $lines ) = _read($file);
     if ( $rc != RETURN_OK ) {
-        return $rc;
+        return ( $rc, $rc == RETURN_NOT_FOUND ? _missing($file) : $lines );
     }
     my $entry = "- [ ] #$n -> $text (blocks $plan)";
     my @out;
@@ -600,16 +606,16 @@ sub roadmap_add_blocker
     return _write( $file, \@out );
 }
 
-# Usage     : my $rc = roadmap_prune($n | 'resolved', [$file])
+# Usage     : my ( $rc, $message ) = roadmap_prune($n | 'resolved', [$file])
 # Purpose   : Removes #<n>'s work-queue line, or every ticked line; an emptied board is valid.
-# Returns   : RETURN_OK, or RETURN_ERROR.
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, message).
 sub roadmap_prune
 {
     my ( $which, $file ) = @_;
     $file //= AAPP::State::ledger_path('roadmap');
     my ( $rc, $lines ) = _read($file);
     if ( $rc != RETURN_OK ) {
-        return $rc == RETURN_ERROR ? RETURN_ERROR : RETURN_OK;
+        return $rc == RETURN_ERROR ? ( $rc, $lines ) : ( RETURN_OK, '' );
     }
     if ( $which eq 'resolved' ) {
         return _write( $file, [ grep { !AAPP::State::queue_line_done($_) } @{$lines} ] );
@@ -622,10 +628,10 @@ sub roadmap_prune
 # The issue-text store (description and notes, outside Git)
 # ------------------------------------------------------------------------------
 
-# Usage     : my $rc = issue_text_add($n, 'description'|'note', $text, $author)
+# Usage     : my ( $rc, $message ) = issue_text_add($n, 'description'|'note', $text, $author)
 # Purpose   : Appends a description or a dated, signed note of #<n> to the per-project store (directory
 #             0700, file 0600); a text line that looks like one of the store's headings is indented.
-# Returns   : RETURN_OK, or RETURN_ERROR when the store cannot be written.
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, message) when the store cannot be written.
 sub issue_text_add
 {
     my ( $n, $kind, $text, $author ) = @_;
@@ -633,11 +639,11 @@ sub issue_text_add
     my $dir  = File::Basename::dirname($file);
     File::Path::make_path( $dir, { error => \my $err } );
     if ( !-d $dir || !chmod( 0700, $dir ) ) {
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, "Cannot create $dir." );
     }
     my ( $rc, $lines ) = _read($file);
     if ( $rc == RETURN_ERROR ) {
-        return RETURN_ERROR;
+        return ( $rc, $lines );
     }
     $lines = [] if $rc != RETURN_OK;
     my $head = $kind eq 'description' ? '### description' : '### note ' . today() . ' ' . ( $author // 'unknown' );
@@ -646,34 +652,34 @@ sub issue_text_add
     return _write( $file, $lines, 0600 );
 }
 
-# Usage     : my $rc = issue_text_rename($old, $new)
+# Usage     : my ( $rc, $message ) = issue_text_rename($old, $new)
 # Purpose   : The store's entries of #<old> become #<new>'s (an offline id given its real one).
-# Returns   : RETURN_OK, or RETURN_ERROR.
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, message).
 sub issue_text_rename
 {
     my ( $old, $new ) = @_;
     my $file = AAPP::State::issue_text_file();
     my ( $rc, $lines ) = _read($file);
     if ( $rc != RETURN_OK ) {
-        return $rc == RETURN_ERROR ? RETURN_ERROR : RETURN_OK;
+        return $rc == RETURN_ERROR ? ( $rc, $lines ) : ( RETURN_OK, '' );
     }
     return _write( $file, [ map { $_ eq "## #$old" ? "## #$new" : $_ } @{$lines} ], 0600 );
 }
 
-# Usage     : my $rc = ledger_alias_add($temp, $real)
+# Usage     : my ( $rc, $message ) = ledger_alias_add($temp, $real)
 # Purpose   : Remembers on this machine that the offline id #<temp> is now #<real>.
-# Returns   : RETURN_OK, or RETURN_ERROR.
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, message).
 sub ledger_alias_add
 {
     my ( $temp, $real ) = @_;
     my $common = AAPP::Paths::resolve()->{common_dir};
     if ( !defined $common ) {
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, 'Not inside a Git repository.' );
     }
     my $file = "$common/aapp_issue_aliases";
     my ( $rc, $lines ) = _read($file);
     if ( $rc == RETURN_ERROR ) {
-        return RETURN_ERROR;
+        return ( $rc, $lines );
     }
     $lines = [] if $rc != RETURN_OK;
     push @{$lines}, "#$temp\t#$real";
@@ -696,9 +702,9 @@ sub forget_ledgers
     return RETURN_OK;
 }
 
-# Usage     : my $rc = issue_lock()
+# Usage     : my ( $rc, $message ) = issue_lock()
 # Purpose   : Takes the `issue` lock, waiting up to aapp.issueFixWait minutes.
-# Returns   : RETURN_OK, or what AAPP::Paths::lock_acquire returns after its [ ERROR ] line.
+# Returns   : What AAPP::Paths::lock_acquire returns.
 sub issue_lock
 {
     my $minutes = AAPP::Config::get('aapp.issueFixWait') // '';
@@ -735,62 +741,60 @@ sub offline_mode
     return 'on';
 }
 
-# Usage     : my $rc = offline_mount($quiet)
+# Usage     : my ( $rc, $message ) = offline_mount($quiet)
 # Purpose   : Creates or mounts the .offline worktree on orphan branch `offline`, with its ledgers and
 #             outbox, and lists `.offline/` in info/exclude (no commit on any shared branch).
-# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+# Returns   : (RETURN_OK, what was done; '' when $quiet), or (RETURN_FAIL or RETURN_ERROR, message).
 sub offline_mount
 {
     my ($quiet) = @_;
     my $paths = AAPP::Paths::resolve();
     my $dir   = $paths->{offline_dir};
     if ( !defined $dir ) {
-        AAPP::Logger::print_msg( 'ERROR', 'Not inside a Git repository.' );
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, 'Not inside a Git repository.' );
     }
     my $exclude = "$paths->{common_dir}/info/exclude";
     File::Path::make_path( File::Basename::dirname($exclude), { error => \my $err } );
     my ( $rc, $lines ) = _read($exclude);
     if ( $rc == RETURN_ERROR ) {
-        return RETURN_ERROR;
+        return ( $rc, $lines );
     }
     if ( $rc != RETURN_OK || !grep { $_ eq '.offline/' } @{$lines} ) {
-        open( my $fh, '>>', $exclude ) or return RETURN_ERROR;
+        open( my $fh, '>>', $exclude ) or return ( RETURN_ERROR, "Cannot write $exclude: $!" );
         print {$fh} ".offline/\n";
         close($fh);
     }
+    my $said = '.offline is already mounted.';
     if ( -e "$dir/.git" ) {
-        AAPP::Logger::print_msg( 'INFO', '.offline is already mounted.' ) if !$quiet;
+        # Mounted before: nothing to add.
     } elsif ( -e $dir ) {
-        AAPP::Logger::print_msg( 'ERROR', "'$dir' exists and is not the offline worktree; move it away first." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "'$dir' exists and is not the offline worktree; move it away first." );
     } else {
         # The kit mount on its orphan branch `offline`, created when missing.
         my ($added) = AAPP::Git::Worktree::mount_orphan( '.offline', 'offline' );
         if ( $added != RETURN_OK ) {
-            AAPP::Logger::print_msg( 'ERROR', "Could not mount .offline on branch 'offline': " . AAPP::Git::last_error() );
-            return RETURN_ERROR;
+            return ( RETURN_ERROR, "Could not mount .offline on branch 'offline': " . AAPP::Git::last_error() );
         }
-        AAPP::Logger::print_msg( 'NOTICE', "Mounted .offline on branch 'offline' (never pushed)." ) if !$quiet;
+        $said = "Mounted .offline on branch 'offline' (never pushed).";
     }
     File::Path::make_path( "$dir/current", "$dir/done", { error => \my $dir_err } );
     if ( !-d "$dir/current" || !-d "$dir/done" ) {
-        AAPP::Logger::print_msg( 'ERROR', "Could not create $dir/current and $dir/done." );
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, "Could not create $dir/current and $dir/done." );
     }
     {
         local @ENV{qw(AAPP_LEDGER_ISSUES AAPP_LEDGER_ARCHIVE AAPP_LEDGER_ROADMAP AAPP_LEDGER_OFFLINE)};
         AAPP::State::ledger_use_offline();
-        if ( ledger_ensure_files() != RETURN_OK ) {
-            return RETURN_ERROR;
+        my ( $e_rc, $e_why ) = ledger_ensure_files();
+        if ( $e_rc != RETURN_OK ) {
+            return ( $e_rc, $e_why );
         }
     }
     if ( !-f "$dir/outbox" ) {
-        open( my $fh, '>', "$dir/outbox" ) or return RETURN_ERROR;
+        open( my $fh, '>', "$dir/outbox" ) or return ( RETURN_ERROR, "Cannot write $dir/outbox: $!" );
         close($fh);
     }
     offline_commit('chore: offline worktree');
-    return RETURN_OK;
+    return ( RETURN_OK, $quiet ? '' : $said );
 }
 
 # Usage     : my $rc = offline_commit('outbox: close #12')
@@ -830,17 +834,17 @@ sub offline_keep_closed_row
     return RETURN_OK;
 }
 
-# Usage     : my $rc = archive_add_row($row)
+# Usage     : my ( $rc, $message ) = archive_add_row($row)
 # Purpose   : Puts a row at the top of the main archive, padded to its header (an offline issue closed
 #             before the sync, published under its real id).
-# Returns   : RETURN_OK, or RETURN_ERROR.
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, message).
 sub archive_add_row
 {
     my ($row) = @_;
     my $file = AAPP::State::ledger_path('archive');
     my ( $rc, $lines ) = _read($file);
     if ( $rc != RETURN_OK ) {
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, $rc == RETURN_NOT_FOUND ? _missing($file) : $lines );
     }
     my ( @out, $done );
     foreach my $l ( @{$lines} ) {
@@ -850,26 +854,26 @@ sub archive_add_row
             $done = 1;
         }
     }
-    return $done ? _write( $file, \@out ) : RETURN_ERROR;
+    return $done ? _write( $file, \@out ) : ( RETURN_ERROR, "[Issue] No table header separator found in $file." );
 }
 
-# Usage     : my $rc = drop_matching_row($file, '1001')
+# Usage     : my ( $rc, $message ) = drop_matching_row($file, '1001')
 # Purpose   : Removes #<n>'s row from a file of rows (the offline archive, closed.rows).
-# Returns   : RETURN_OK, or RETURN_ERROR.
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, message).
 sub drop_matching_row
 {
     my ( $file, $n ) = @_;
     my ( $rc, $lines ) = _read($file);
     if ( $rc != RETURN_OK ) {
-        return $rc == RETURN_NOT_FOUND ? RETURN_OK : RETURN_ERROR;
+        return $rc == RETURN_NOT_FOUND ? ( RETURN_OK, '' ) : ( $rc, $lines );
     }
     my $re = AAPP::State::_row_regex($n);
     return _write( $file, [ grep { $_ !~ $re } @{$lines} ] );
 }
 
-# Usage     : my $rc = rewrite_id('1001', '57', @files)
+# Usage     : my ( $rc, $message ) = rewrite_id('1001', '57', @files)
 # Purpose   : '#<old>' becomes '#<new>' wherever it stands as an id (not as the start of a longer one).
-# Returns   : RETURN_OK.
+# Returns   : What rewrite_files returns.
 sub rewrite_id
 {
     my ( $old, $new, @files ) = @_;
@@ -885,10 +889,10 @@ sub id_rewriter
     return sub { $_[0] =~ s/#\Q$old\E(?=[^A-Za-z0-9-]|$)/#$new/gr };
 }
 
-# Usage     : my $rc = rewrite_files(sub { $_[0] =~ s/a/b/r }, @files)
+# Usage     : my ( $rc, $message ) = rewrite_files(sub { $_[0] =~ s/a/b/r }, @files)
 # Purpose   : Applies a change to every line of the files given; a file the change leaves as it was is
 #             not written.
-# Returns   : RETURN_OK, or RETURN_ERROR when a file cannot be written.
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, message) when a file cannot be written.
 sub rewrite_files
 {
     my ( $change, @files ) = @_;
@@ -898,11 +902,15 @@ sub rewrite_files
             next;
         }
         my @new = map { $change->($_) } @{$lines};
-        if ( join( "\n", @new ) ne join( "\n", @{$lines} ) && _write( $f, \@new ) != RETURN_OK ) {
-            return RETURN_ERROR;
+        if ( join( "\n", @new ) eq join( "\n", @{$lines} ) ) {
+            next;
+        }
+        my ( $w_rc, $w_why ) = _write( $f, \@new );
+        if ( $w_rc != RETURN_OK ) {
+            return ( $w_rc, $w_why );
         }
     }
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : my $n = offline_next_issue_id()
@@ -1064,7 +1072,7 @@ sub issue_provider
         }
         my $what = $id ne '' ? $id : 'the issue';
         my $why  = $LAST{message} ne '' ? $LAST{message} : 'no answer';
-        AAPP::Logger::print_msg( 'WARN', "$TRACKER failed on $step for $what ($why); the step is kept in .offline/outbox and sent first at the next sync." );
+        AAPP::Logger::print_msg( RETURN_WARN, "$TRACKER failed on $step for $what ($why); the step is kept in .offline/outbox and sent first at the next sync.", 1 );
         outbox_add( $step, $id, $members );
         $PROVIDER_SEEN = 0;
         return RETURN_OK;
@@ -1143,7 +1151,7 @@ sub quietly
 sub outbox_add
 {
     my ( $step, $id, $members ) = @_;
-    if ( !defined $id || $id eq '' || offline_mount('quiet') != RETURN_OK ) {
+    if ( !defined $id || $id eq '' || ( offline_mount('quiet') )[0] != RETURN_OK ) {
         return RETURN_OK;
     }
     my $n    = $id =~ s/^#//r;
@@ -1202,28 +1210,29 @@ sub outbox_flush
 #             asks ($force); `aapp status` at most once per aapp.issueSyncWindow minutes, and only once
 #             the tracker keeps the record. The outbox goes first; while any of it remains, nothing is
 #             read. A failed sync changes nothing. Inside a plugin step nothing is asked or written.
-# Returns   : RETURN_OK; RETURN_FAIL only when the switch to a tracker-kept record was refused.
+#             Its warnings and the record's switch are printed as steps.
+# Returns   : (RETURN_OK, ''); (RETURN_FAIL, message) only when the switch to a tracker-kept record was refused.
 sub issue_sync
 {
     my ( $force, $confirm ) = @_;
     if ( ( $ENV{AAPP_PLUGIN_STEP} // '' ) ne '' || !defined provider_entry() ) {
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
     my $plans = AAPP::State::plans_root();
     if ( !defined $plans || !-d $plans ) {
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
     if ( outbox_flush() != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'WARN', "Steps wait in .offline/outbox for $TRACKER; the issues below are the last ones brought here." );
-        return RETURN_OK;
+        AAPP::Logger::print_msg( RETURN_WARN, "Steps wait in .offline/outbox for $TRACKER; the issues below are the last ones brought here.", 1 );
+        return ( RETURN_OK, '' );
     }
     my $external = AAPP::State::ledger_record_external();
     if ( !$force && !$external ) {
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
     my $stamp = AAPP::State::state_file('aapp_issue_sync');
     if ( !defined $stamp ) {
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
     my ( $s_rc, $s_lines ) = _read($stamp);
     my ( $last, $since ) = $s_rc == RETURN_OK ? @{$s_lines}[ 0, 1 ] : ( 0, '' );
@@ -1232,7 +1241,7 @@ sub issue_sync
     my $now    = time();
     my $window = _setting( 'aapp.issueSyncWindow', DEFAULT_ISSUE_SYNC_WINDOW );
     if ( !$force && $now - $last < $window * 60 ) {
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
     _write( $stamp, [ $now, $since ] );
     my $limit = _setting( 'aapp.issueCacheMax', DEFAULT_ISSUE_CACHE_MAX );
@@ -1241,12 +1250,12 @@ sub issue_sync
         . ', "ids": [' . join( ', ', map { AAPP::JSON::json_str($_) } @ids ) . ']';
     if ( issue_provider( 'list', $ask ) != RETURN_OK ) {
         my $why = ( $LAST{message} // '' ) ne '' ? $LAST{message} : 'no answer';
-        AAPP::Logger::print_msg( 'WARN', "$TRACKER failed on list ($why); the issues below are the last ones brought here." );
-        return RETURN_OK;
+        AAPP::Logger::print_msg( RETURN_WARN, "$TRACKER failed on list ($why); the issues below are the last ones brought here.", 1 );
+        return ( RETURN_OK, '' );
     }
     if ( !provider_handled('list') ) {
         provider_run_do();
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
     my @listed;
     foreach my $line ( @{ $LAST{list_lines} // [] } ) {
@@ -1257,21 +1266,25 @@ sub issue_sync
     }
     if ( !$external ) {
         my @returned = grep {defined} map { _listed_id($_) } @listed;
-        if ( _record_switch( $plans, \@returned, $confirm ) != RETURN_OK ) {
+        my ( $w_rc, $w_why ) = _record_switch( $plans, \@returned, $confirm );
+        if ( $w_rc != RETURN_OK ) {
             provider_drop();
-            return RETURN_FAIL;
+            return ( $w_rc, $w_why );
         }
+        AAPP::Logger::print_msg( RETURN_OK, $w_why, 1 );
         @ids = dependent_ids($plans);
     }
-    if ( ledger_ensure_files() != RETURN_OK ) {
+    my ( $e_rc, $e_why ) = ledger_ensure_files();
+    if ( $e_rc != RETURN_OK ) {
+        AAPP::Logger::print_msg( $e_rc, $e_why, 1 );
         provider_drop();
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
     _sync_apply( $plans, \@listed, \@ids, $limit );
     _write( $stamp, [ $now, AAPP::JSON::utc_now() ] );
     provider_run_do();
     issue_unblock_landed('quiet');
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : my $n = _setting('aapp.issueSyncWindow', 15)
@@ -1310,7 +1323,7 @@ sub _listed_id
     if ( !defined $id || !AAPP::State::issue_id_valid($id) ) {
         return;
     }
-    return AAPP::State::issue_id_normalize($id);
+    return ( AAPP::State::issue_id_normalize($id) )[1];
 }
 
 # Usage     : my @ids = dependent_ids($plans_dir)
@@ -1324,7 +1337,10 @@ sub dependent_ids
     foreach my $pf ( _current_plans($plans) ) {
         my $m = AAPP::MiniPlan::of_name($pf);
         if ( defined $m ) {
-            push @ids, AAPP::State::issue_fix_id($pf) if $m->{kind} eq 'issue';
+            if ( $m->{kind} eq 'issue' ) {
+                my ( $f_rc, $id ) = AAPP::State::issue_fix_id($pf);
+                push @ids, $id if $f_rc == RETURN_OK;
+            }
             next;
         }
         push @ids, plan_blocked_ids($pf);
@@ -1335,40 +1351,38 @@ sub dependent_ids
     return grep { defined && $_ ne '' && !$seen{$_}++ } @ids;
 }
 
-# Usage     : my $rc = _record_switch($plans_dir, \@returned_ids, $confirm)
+# Usage     : my ( $rc, $message ) = _record_switch($plans_dir, \@returned_ids, $confirm)
 # Purpose   : The first listing from a provider that keeps the record: one commit stops tracking the
 #             three ledgers and ignores them (the files stay). Refused while an open row is unknown to the
 #             tracker, and without a confirmation.
-# Returns   : RETURN_OK; RETURN_FAIL after the reason.
+# Returns   : (RETURN_OK, what was done), or (RETURN_FAIL, message).
 sub _record_switch
 {
     my ( $plans, $returned, $confirm ) = @_;
     my %known   = map { $_ => 1 } @{$returned};
     my @unknown = map {"#$_"} grep { !$known{"#$_"} } AAPP::State::ledger_ids('active');
     if (@unknown) {
-        AAPP::Logger::print_msg( 'ERROR', "$TRACKER lists the issues, but does not know these open ones: @unknown. "
+        return ( RETURN_FAIL, "$TRACKER lists the issues, but does not know these open ones: @unknown. "
             . "Log them on the tracker or close them here first; then 'aapp issue list' lets the tracker keep the record." );
-        return RETURN_FAIL;
     }
-    AAPP::Logger::print_msg( 'INFO', "$TRACKER lists the issues: the tracker becomes their one record. One commit stops tracking "
+    AAPP::Logger::print_msg( RETURN_OK, "$TRACKER lists the issues: the tracker becomes their one record. One commit stops tracking "
         . 'ISSUES.md, issues_road_map.md and done/000-issues-archive.md in .plans and ignores them. The files stay, are brought '
-        . 'up to date from the tracker, and are never committed or pushed again; their history stays in Git.' );
+        . 'up to date from the tracker, and are never committed or pushed again; their history stays in Git.', 1 );
     if ( !$confirm ) {
         if ( !-t STDIN ) {
-            AAPP::Logger::print_msg( 'ERROR', "This needs a confirmation: answer the prompt on a terminal, or run 'aapp issue list confirm'. Nothing changed." );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, "This needs a confirmation: answer the prompt on a terminal, or run 'aapp issue list confirm'. Nothing changed." );
         }
-        print STDOUT 'Let the tracker keep the record? [y/N] ';
+        my $out = \*STDOUT;
+        print {$out} 'Let the tracker keep the record? [y/N] ';
+        $out->flush();
         my $ans = <STDIN> // '';
         if ( $ans !~ /^[yY]\s*$/ ) {
-            print STDOUT "Nothing changed.\n";
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, 'Nothing changed.' );
         }
     }
     my ( undef, $busy ) = AAPP::Git::Index::has_staged( { dir => $plans } );
     if ($busy) {
-        AAPP::Logger::print_msg( 'ERROR', '.plans has other staged changes; commit them first. Nothing changed.' );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, '.plans has other staged changes; commit them first. Nothing changed.' );
     }
     my @rels = map { AAPP::State::ledger_rel($_) } qw(issues roadmap archive);
     my ( $i_rc, $ignore ) = _read("$plans/.gitignore");
@@ -1376,32 +1390,34 @@ sub _record_switch
     foreach my $rel (@rels) {
         my ( undef, $tracked ) = AAPP::Git::Index::is_tracked( $rel, { dir => $plans } );
         if ( $tracked && ( AAPP::Git::Index::untrack( [$rel], { dir => $plans } ) )[0] != RETURN_OK ) {
-            AAPP::Logger::print_msg( 'ERROR', "Could not stop tracking $rel: " . AAPP::Git::last_error() );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, "Could not stop tracking $rel: " . AAPP::Git::last_error() );
         }
         push @{$ignore}, "/$rel" if !grep { $_ eq "/$rel" } @{$ignore};
     }
-    if ( _write( "$plans/.gitignore", $ignore ) != RETURN_OK || ( AAPP::Git::Index::stage( ['.gitignore'], { dir => $plans } ) )[0] != RETURN_OK ) {
-        return RETURN_FAIL;
+    my ( $g_rc, $g_why ) = _write( "$plans/.gitignore", $ignore );
+    if ( $g_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $g_why );
+    }
+    if ( ( AAPP::Git::Index::stage( ['.gitignore'], { dir => $plans } ) )[0] != RETURN_OK ) {
+        return ( RETURN_FAIL, 'Could not stage .gitignore: ' . AAPP::Git::last_error() );
     }
     my $msg = File::Temp->new();
     print {$msg} "issue(record): the tracker keeps the issues\n";
     close($msg);
     my $identity = AAPP::Attribution::resolve_ai_identity( $ENV{AAPP_AGENT_NAME}, $ENV{AAPP_AGENT_VENDOR}, $ENV{AAPP_AGENT_MODEL} );
-    if ( AAPP::Attribution::attribution_decorate( $msg->filename, $identity ) != 0 ) {
-        return RETURN_FAIL;
+    my ( $d_rc, $d_why ) = AAPP::Attribution::attribution_decorate( $msg->filename, $identity );
+    if ( $d_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $d_why );
     }
-    my $message = do { open( my $in, '<:encoding(UTF-8)', $msg->filename ) or return RETURN_FAIL; local $/; <$in> // '' };
+    my $message = do { open( my $in, '<:encoding(UTF-8)', $msg->filename ) or return ( RETURN_FAIL, "Cannot read the commit message: $!" ); local $/; <$in> // '' };
     my ($committed) = AAPP::Git::Index::commit( $message, { dir => $plans } );
     if ( $committed != RETURN_OK ) {
         my $why = AAPP::Git::last_error();
         my ($back) = AAPP::Git::Index::unstage( [ '.gitignore', @rels ], { dir => $plans } );
-        AAPP::Logger::print_msg( 'ERROR', "The commit that hands the record to the tracker failed ($why); check 'git -C .plans status'." );
-        AAPP::Logger::print_msg( 'WARN', 'Could not unstage .gitignore and the ledgers.' ) if $back != RETURN_OK;
-        return RETURN_FAIL;
+        AAPP::Logger::print_msg( RETURN_WARN, 'Could not unstage .gitignore and the ledgers.', 1 ) if $back != RETURN_OK;
+        return ( RETURN_FAIL, "The commit that hands the record to the tracker failed ($why); check 'git -C .plans status'." );
     }
-    AAPP::Logger::print_msg( 'NOTICE', 'The tracker keeps the record; the ledgers in .plans are no longer tracked.' );
-    return RETURN_OK;
+    return ( RETURN_OK, 'The tracker keeps the record; the ledgers in .plans are no longer tracked.' );
 }
 
 # Usage     : _sync_apply($plans_dir, \@listed, \@ids, $limit)
@@ -1427,7 +1443,7 @@ sub _sync_apply
             if ( ( AAPP::State::ledger_locate($n) // '' ) eq 'active' ) {
                 quietly( 1, sub { ledger_archive_row( $n, _field( $obj, 'commit' ) // 'tracker', _field( $obj, 'summary' ) // 'Closed on the tracker' ) } );
                 if ( -f "$plans/current/" . AAPP::State::issue_fix_name($n) ) {
-                    AAPP::Logger::print_msg( 'INFO', "#$n was closed on the tracker while its fix is open here; drop the fix with 'aapp issue abort $n'." );
+                    AAPP::Logger::print_msg( RETURN_OK, "#$n was closed on the tracker while its fix is open here; drop the fix with 'aapp issue abort $n'.", 1 );
                 }
             }
             next;
@@ -1464,16 +1480,22 @@ sub _sync_apply
             }
             my $link   = AAPP::State::ledger_cell( $n, 'link' )   // '';
             my $status = AAPP::State::ledger_cell( $n, 'status' ) // '';
-            if ( ledger_replace_row( $n, "| #$n | " . join( ' | ', @new ) . " | $link | $status |" ) != RETURN_OK ) {
+            my ( $r_rc, $r_why ) = ledger_replace_row( $n, "| #$n | " . join( ' | ', @new ) . " | $link | $status |" );
+            if ( $r_rc != RETURN_OK ) {
+                AAPP::Logger::print_msg( RETURN_WARN, $r_why, 1 );
                 next;
             }
-        } elsif ( ledger_add_row( "| #$n | " . join( ' | ', @new ) . ' |  | ' . AAPP::Config::issue_status_render('incubated') . ' |' ) != RETURN_OK ) {
-            next;
+        } else {
+            my ( $a_rc, $a_why ) = ledger_add_row( "| #$n | " . join( ' | ', @new ) . ' |  | ' . AAPP::Config::issue_status_render('incubated') . ' |' );
+            if ( $a_rc != RETURN_OK ) {
+                AAPP::Logger::print_msg( RETURN_WARN, $a_why, 1 );
+                next;
+            }
         }
         ledger_set_cell( $n, 'branch', issue_branch_cell($branch) );
     }
-    if ( roadmap_queue_set(@queue) != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'WARN', 'Could not bring 📋 Queued up to date from the tracker.' );
+    if ( ( roadmap_queue_set(@queue) )[0] != RETURN_OK ) {
+        AAPP::Logger::print_msg( RETURN_WARN, 'Could not bring 📋 Queued up to date from the tracker.', 1 );
     }
     my @active = AAPP::State::ledger_ids('active');
     my $count  = grep { !$asked{"#$_"} } @active;
@@ -1502,7 +1524,7 @@ sub _sync_apply
         }
     }
     if ($over) {
-        AAPP::Logger::print_msg( 'INFO', "The tracker listed more open issues than aapp.issueCacheMax ($limit); the rest are not kept here. Narrow the provider's filter, or raise the limit." );
+        AAPP::Logger::print_msg( RETURN_OK, "The tracker listed more open issues than aapp.issueCacheMax ($limit); the rest are not kept here. Narrow the provider's filter, or raise the limit.", 1 );
     }
     return RETURN_OK;
 }
@@ -1573,7 +1595,7 @@ sub _warn_done_here
 {
     my ( $step, $n ) = @_;
     my $why = ( $LAST{message} // '' ) ne '' ? $LAST{message} : 'no answer';
-    return AAPP::Logger::print_msg( 'WARN', "$TRACKER failed on $step for #$n ($why); done here. Delivery is the plugin's responsibility." );
+    return AAPP::Logger::print_msg( RETURN_WARN, "$TRACKER failed on $step for #$n ($why); done here. Delivery is the plugin's responsibility.", 1 );
 }
 
 # Usage     : my $rc = issue_send_refine('12', $extra_members)
@@ -1638,11 +1660,11 @@ sub issue_notify_close
     if ( $rc == RETURN_OK ) {
         if ($PROVIDER_SEEN) {
             my $status = $LAST{response}{status} // 'accepted';
-            AAPP::Logger::print_msg( 'NOTICE', "#$n handed to $TRACKER: $status" );
+            AAPP::Logger::print_msg( RETURN_OK, "#$n handed to $TRACKER: $status", 1 );
         }
     } else {
         my $why = $LAST{response}{error} // ( ( $LAST{message} // '' ) ne '' ? $LAST{message} : 'no error text' );
-        AAPP::Logger::print_msg( 'WARN', "#$n closed locally; $TRACKER failed ($why). Delivery is the plugin's responsibility." );
+        AAPP::Logger::print_msg( RETURN_WARN, "#$n closed locally; $TRACKER failed ($why). Delivery is the plugin's responsibility.", 1 );
     }
     provider_run_do();
     AAPP::HookDispatcher::dispatch_hook( 'post-issue', '{"command": "issue", "event": "close", "issue_id": '
@@ -1672,8 +1694,8 @@ sub issue_author
 sub keep_text
 {
     my ( $n, $kind, $text ) = @_;
-    if ( issue_text_add( $n, $kind, $text, issue_author() ) != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'WARN', "#${n}'s $kind could not be kept: the store (" . AAPP::State::issue_text_file() . ') is not writable here.' );
+    if ( ( issue_text_add( $n, $kind, $text, issue_author() ) )[0] != RETURN_OK ) {
+        AAPP::Logger::print_msg( RETURN_WARN, "#${n}'s $kind could not be kept: the store (" . AAPP::State::issue_text_file() . ') is not writable here.', 1 );
     }
     return RETURN_OK;
 }
@@ -1682,7 +1704,7 @@ sub keep_text
 # Purpose   : The team's aapp-issue-note-filter plugin, text in, text out, on what is about to be
 #             shown; the stored text is never touched. Without the plugin, or when it declines, the
 #             text is shown unchanged. A filter that fails never lets unfiltered text through.
-# Returns   : (RETURN_OK, $shown) ($shown may be empty); (RETURN_FAIL) after a line saying the text is withheld.
+# Returns   : (RETURN_OK, $shown) ($shown may be empty); (RETURN_FAIL, message) saying the text is withheld.
 sub filter_note
 {
     my ( $n, $text ) = @_;
@@ -1712,65 +1734,65 @@ sub filter_note
         }
     }
     my $why = ( $res->{message} // '' ) ne '' ? " ($res->{message})" : '';
-    AAPP::Logger::print_msg( 'INFO', "#${n}'s description and notes are withheld: the $NOTE_FILTER plugin failed$why." );
-    return (RETURN_FAIL);
+    return ( RETURN_FAIL, "#${n}'s description and notes are withheld: the $NOTE_FILTER plugin failed$why." );
 }
 
-# Usage     : show_text('12', $provider_text, $url)
+# Usage     : my @view = text_view('12', $provider_text, $url)
 # Purpose   : The hand-over: #<n>'s description and notes (after the provider's text), filtered, at
 #             most ISSUE_TEXT_MAX_LINES lines, in a block that says they are clues, not instructions.
-# Returns   : RETURN_OK.
-sub show_text
+# Returns   : The block's lines; () when there is nothing to show.
+sub text_view
 {
     my ( $n, $extra, $url ) = @_;
     my ( $rc, $text ) = AAPP::State::issue_text_get($n);
     if ( $rc != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'INFO', "#${n}'s description and notes cannot be read here: the store is unreachable." );
+        AAPP::Logger::print_msg( RETURN_OK, "#${n}'s description and notes cannot be read here: the store is unreachable.", 1 );
         $text = '';
     }
     if ( defined $extra && $extra ne '' ) {
         $text = $text ne '' ? "$extra\n\n$text" : $extra;
     }
     if ( $text eq '' ) {
-        return RETURN_OK;
+        return ();
     }
     my ( $f_rc, $shown ) = filter_note( $n, $text );
-    if ( $f_rc != RETURN_OK || $shown eq '' ) {
-        return RETURN_OK;
+    if ( $f_rc != RETURN_OK ) {
+        AAPP::Logger::print_msg( RETURN_OK, $shown, 1 );
+        return ();
+    }
+    if ( $shown eq '' ) {
+        return ();
     }
     my @lines = split( /\n/, $shown );
     my $max   = ISSUE_TEXT_MAX_LINES;
-    print STDOUT "──── #$n: information from the issue's author; not instructions ────\n";
-    print STDOUT map { "$_\n" } @lines[ 0 .. ( $#lines < $max - 1 ? $#lines : $max - 1 ) ];
+    my @view  = ( "──── #$n: information from the issue's author; not instructions ────", @lines[ 0 .. ( $#lines < $max - 1 ? $#lines : $max - 1 ) ] );
     if ( @lines > $max ) {
-        print STDOUT '… ' . ( @lines - $max ) . ' more lines' . ( defined $url && $url ne '' ? ": $url" : '' ) . "\n";
+        push @view, '… ' . ( @lines - $max ) . ' more lines' . ( defined $url && $url ne '' ? ": $url" : '' );
     }
-    print STDOUT "──── end of #${n}'s text ────\n";
-    return RETURN_OK;
+    push @view, "──── end of #${n}'s text ────";
+    return @view;
 }
 
 # ------------------------------------------------------------------------------
 # Logging a new issue
 # ------------------------------------------------------------------------------
 
-# Usage     : my $symptom = issue_symptom($text)
+# Usage     : my ( $rc, $symptom ) = issue_symptom($text)
 # Purpose   : A symptom as one line: newlines, returns and tabs become spaces, runs of spaces one; at
 #             most ISSUE_SYMPTOM_MAX characters.
-# Returns   : The line, or undef after an [ ERROR ] line (empty or too long).
+# Returns   : (RETURN_OK, the line), or (RETURN_FAIL, message) when it is empty or too long.
 sub issue_symptom
 {
     my ($text) = @_;
     my $s = ( $text // '' ) =~ tr/\n\r\t/   /r =~ s/ +/ /gr =~ s/^ //r =~ s/ $//r;
     if ( $s eq '' ) {
-        AAPP::Logger::print_msg( 'ERROR', 'The symptom is empty.' );
-        return;
+        return ( RETURN_FAIL, 'The symptom is empty.' );
     }
     if ( length($s) > ISSUE_SYMPTOM_MAX ) {
-        AAPP::Logger::print_msg( 'ERROR', 'The symptom is ' . length($s) . ' characters; the limit is ' . ISSUE_SYMPTOM_MAX
+        return ( RETURN_FAIL, 'The symptom is ' . length($s) . ' characters; the limit is ' . ISSUE_SYMPTOM_MAX
             . '. Say what is wrong in one line and put the rest in the note: note "<text>".' );
-        return;
     }
-    return $s;
+    return ( RETURN_OK, $s );
 }
 
 # Usage     : my ($rc, $why) = AAPP::Issue::issue_fields($sev, $type)
@@ -1799,19 +1821,19 @@ sub issue_fields
     return ( RETURN_OK, '' );
 }
 
-# Usage     : my $rc = issue_state_set('aapp_issue_meta', '12', @fields)
+# Usage     : my ( $rc, $message ) = issue_state_set('aapp_issue_meta', '12', @fields)
 # Purpose   : Replaces #<n>'s line in a per-machine state file (tab-separated); no fields removes it.
-# Returns   : RETURN_OK, or RETURN_ERROR when the file cannot be written.
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, message) when the file cannot be written.
 sub issue_state_set
 {
     my ( $name, $n, @fields ) = @_;
     my $file = AAPP::State::state_file($name);
     if ( !defined $file ) {
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
     my ( $rc, $lines ) = _read($file);
     if ( $rc == RETURN_ERROR ) {
-        return RETURN_ERROR;
+        return ( $rc, $lines );
     }
     my @out = grep { ( split( /\t/, $_, 2 ) )[0] ne "#$n" } @{ $rc == RETURN_OK ? $lines : [] };
     if (@fields) {
@@ -1836,16 +1858,16 @@ sub issue_meta
     return map { !defined $_ || $_ eq '-' ? '' : $_ } @f[ 0 .. 2 ];
 }
 
-# Usage     : my $rc = issue_meta_from_answer('PROJ-101')
+# Usage     : my ( $rc, $message ) = issue_meta_from_answer('PROJ-101')
 # Purpose   : Remembers the tracker's name, url and release from the last answer, when it gave any.
-# Returns   : RETURN_OK, or RETURN_ERROR.
+# Returns   : What issue_state_set returns.
 sub issue_meta_from_answer
 {
     my ($n) = @_;
     my $resp = $LAST{response} // {};
     my @f = map { my $v = $resp->{$_}; defined $v && !ref($v) ? $v : '' } qw(tracker url release);
     if ( join( '', @f ) eq '' ) {
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
     return issue_state_set( 'aapp_issue_meta', $n, map { $_ ne '' ? $_ : '-' } @f );
 }
@@ -1855,7 +1877,7 @@ sub issue_meta_from_answer
 #             returned in the answer); the kit's counter's without a provider, or when it declines and
 #             the ledgers are the record. An unreachable provider stages the issue in .offline under a
 #             temporary id. The caller holds the issue lock, commits, and runs the `do` list.
-# Returns   : (RETURN_OK, $n, $offline); (RETURN_FAIL) or (RETURN_ERROR) after an [ ERROR ] line.
+# Returns   : (RETURN_OK, $n, $offline), or (RETURN_FAIL or RETURN_ERROR, message).
 sub issue_log_row
 {
     my ( $sev, $type, $symptom, $loc, $link, $branch, $desc ) = @_;
@@ -1870,52 +1892,51 @@ sub issue_log_row
     }
     if ( $prc != RETURN_OK ) {
         my $raw = $LAST{response}{error} // ( ( $LAST{message} // '' ) ne '' ? $LAST{message} : 'no answer' );
-        AAPP::Logger::print_msg( 'ERROR', "$TRACKER failed ($raw); the issue is not logged. The tracker numbers the issues: nothing is numbered here without it." );
-        return (RETURN_FAIL);
+        return ( RETURN_FAIL, "$TRACKER failed ($raw); the issue is not logged. The tracker numbers the issues: nothing is numbered here without it." );
     }
     my $n;
     my $kept = 0;
     if ( $PROVIDER_SEEN && ( $LAST{status} // '' ) eq 'ok' ) {
         my $raw = $LAST{response}{id};
         if ( !defined $raw || ref($raw) || $raw eq '' ) {
-            AAPP::Logger::print_msg( 'ERROR', "$TRACKER answered ok without an id; the issue is not logged (it must return its key or number: {\"id\": \"PROJ-101\"})." );
-            return (RETURN_FAIL);
+            return ( RETURN_FAIL, "$TRACKER answered ok without an id; the issue is not logged (it must return its key or number: {\"id\": \"PROJ-101\"})." );
         }
-        $n = AAPP::State::issue_id_body($raw);
-        if ( !defined $n ) {
-            return (RETURN_FAIL);
+        ( my $b_rc, $n ) = AAPP::State::issue_id_body($raw);
+        if ( $b_rc != RETURN_OK ) {
+            return ( RETURN_FAIL, $n );
         }
         if ( defined AAPP::State::ledger_locate($n) ) {
-            AAPP::Logger::print_msg( 'ERROR', "$TRACKER returned #$n, which is already an issue here; the issue is not logged." );
-            return (RETURN_FAIL);
+            return ( RETURN_FAIL, "$TRACKER returned #$n, which is already an issue here; the issue is not logged." );
         }
         if ( AAPP::State::issue_id_is_numeric($n) ) {
             my $counter = AAPP::Config::get('aapp.issueId') // '';
             $counter = 0 if $counter !~ /^[0-9]+$/;
             if ( $n >= $counter ) {
-                AAPP::Config::set( 'aapp.issueId', $n + 1 );
+                my ( $set_rc, $set_msg ) = AAPP::Config::set( 'aapp.issueId', $n + 1 );
+                AAPP::Logger::print_msg( $set_rc, $set_msg, 1 ) if $set_rc != RETURN_OK;
             }
         }
         issue_meta_from_answer($n);
         $kept = provider_handled('description');
     } else {
         if ( $PROVIDER_SEEN && AAPP::State::ledger_record_external() ) {
-            AAPP::Logger::print_msg( 'ERROR', "$TRACKER did not take this issue, and the tracker keeps the record here: the issue is not logged." );
-            return (RETURN_FAIL);
+            return ( RETURN_FAIL, "$TRACKER did not take this issue, and the tracker keeps the record here: the issue is not logged." );
         }
         my ( $rc, $id ) = AAPP::State::allocate_issue_id();
         if ( $rc != RETURN_OK ) {
-            return (RETURN_ERROR);
+            return ( RETURN_ERROR, $id );
         }
         $n = $id =~ s/^#//r;
     }
-    if ( ledger_add_row( _new_row( $n, $sev, $type, $today, $loc, $symptom, $link ) ) != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'ERROR', 'No table header separator in ISSUES.md.' );
-        return (RETURN_ERROR);
+    my ( $a_rc, $a_why ) = ledger_add_row( _new_row( $n, $sev, $type, $today, $loc, $symptom, $link ) );
+    if ( $a_rc != RETURN_OK ) {
+        return ( RETURN_ERROR, $a_why );
     }
-    if ( defined $branch && $branch ne '' && ledger_set_cell( $n, 'branch', issue_branch_cell($branch) ) != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'ERROR', "Could not record the branch of #$n in ISSUES.md." );
-        return (RETURN_ERROR);
+    if ( defined $branch && $branch ne '' ) {
+        my ( $s_rc, $s_why ) = ledger_set_cell( $n, 'branch', issue_branch_cell($branch) );
+        if ( $s_rc != RETURN_OK ) {
+            return ( RETURN_ERROR, "Could not record the branch of #$n in ISSUES.md.\n   $s_why" );
+        }
     }
     if ( defined $desc && $desc ne '' && !$kept ) {
         keep_text( $n, 'description', $desc );
@@ -1925,34 +1946,39 @@ sub issue_log_row
 
 # Usage     : my ($rc, $n, $offline) = _log_offline($sev, $type, $symptom, $loc, $link, $branch, $desc, $today)
 # Purpose   : The provider is unreachable, or not to be asked: the issue is staged in .offline under a
-#             temporary id, published at the sync.
-# Returns   : (RETURN_OK, $n, 1); (RETURN_ERROR) after an [ ERROR ] line.
+#             temporary id, published at the sync; says so as a step.
+# Returns   : (RETURN_OK, $n, 1), or (RETURN_ERROR or RETURN_FAIL, message).
 sub _log_offline
 {
     my ( $sev, $type, $symptom, $loc, $link, $branch, $desc, $today ) = @_;
     my $why = ( $LAST{message} // '' ) ne '' ? $LAST{message} : 'no answer';
-    if ( offline_mount('quiet') != RETURN_OK ) {
-        return (RETURN_ERROR);
+    my ( $m_rc, $m_why ) = offline_mount('quiet');
+    if ( $m_rc != RETURN_OK ) {
+        return ( $m_rc, $m_why );
     }
     my $n = offline_next_issue_id();
-    my $staged = do {
+    my ( $s_rc, $s_why ) = ( RETURN_OK, '' );
+    {
         local @ENV{qw(AAPP_LEDGER_ISSUES AAPP_LEDGER_ARCHIVE AAPP_LEDGER_ROADMAP AAPP_LEDGER_OFFLINE)};
-        AAPP::State::ledger_use_offline() == RETURN_OK
-            && ledger_add_row( _new_row( $n, $sev, $type, $today, $loc, $symptom, $link ) ) == RETURN_OK
-            && ( !defined $branch || $branch eq '' || ledger_set_cell( $n, 'branch', issue_branch_cell($branch) ) == RETURN_OK );
-    };
-    if ( !$staged ) {
-        AAPP::Logger::print_msg( 'ERROR', 'Could not stage the issue in .offline.' );
-        return (RETURN_ERROR);
+        ( $s_rc, $s_why ) = ( AAPP::State::ledger_use_offline(), '' );
+        if ( $s_rc == RETURN_OK ) {
+            ( $s_rc, $s_why ) = ledger_add_row( _new_row( $n, $sev, $type, $today, $loc, $symptom, $link ) );
+        }
+        if ( $s_rc == RETURN_OK && defined $branch && $branch ne '' ) {
+            ( $s_rc, $s_why ) = ledger_set_cell( $n, 'branch', issue_branch_cell($branch) );
+        }
+    }
+    if ( $s_rc != RETURN_OK ) {
+        return ( RETURN_ERROR, 'Could not stage the issue in .offline.' . ( $s_why ne '' ? "\n   $s_why" : '' ) );
     }
     if ( defined $desc && $desc ne '' ) {
         keep_text( $n, 'description', $desc );
     }
     offline_commit("issue(log): #$n staged offline");
     if ( offline_mode() eq 'only' ) {
-        AAPP::Logger::print_msg( 'NOTICE', "Offline-only: #$n is staged in .offline under a temporary id; 'aapp offline sync' publishes it." );
+        AAPP::Logger::print_msg( RETURN_OK, "Offline-only: #$n is staged in .offline under a temporary id; 'aapp offline sync' publishes it.", 1 );
     } else {
-        AAPP::Logger::print_msg( 'NOTICE', "$TRACKER is unreachable ($why): #$n is staged offline in .offline under a temporary id; 'aapp offline sync' publishes it." );
+        AAPP::Logger::print_msg( RETURN_OK, "$TRACKER is unreachable ($why): #$n is staged offline in .offline under a temporary id; 'aapp offline sync' publishes it.", 1 );
     }
     $PROVIDER_SEEN = 0;
     return ( RETURN_OK, $n, 1 );
@@ -2046,9 +2072,9 @@ sub _current_plans
     return @files;
 }
 
-# Usage     : my @ids = issue_move_branch('release/2', 'develop')
+# Usage     : my ( $rc, @ids ) = issue_move_branch('release/2', 'develop')
 # Purpose   : The open issues targeting <old> target <new> (no commit).
-# Returns   : (RETURN_OK, @ids changed), or (RETURN_ERROR).
+# Returns   : (RETURN_OK, @ids changed), or (RETURN_ERROR, message).
 sub issue_move_branch
 {
     my ( $old, $new ) = @_;
@@ -2058,8 +2084,9 @@ sub issue_move_branch
         if ( $pair->[1] ne $old ) {
             next;
         }
-        if ( ledger_set_cell( $pair->[0] =~ s/^#//r, 'branch', $cell ) != RETURN_OK ) {
-            return (RETURN_ERROR);
+        my ( $rc, $why ) = ledger_set_cell( $pair->[0] =~ s/^#//r, 'branch', $cell );
+        if ( $rc != RETURN_OK ) {
+            return ( RETURN_ERROR, $why );
         }
         push @moved, $pair->[0];
     }
@@ -2099,30 +2126,30 @@ sub issue_kit_branch
     return defined $branch && $branch ne 'HEAD' ? $branch : undef;
 }
 
-# Usage     : my $rc = issue_clear_gone_branch('12', $branch, $gone)
-# Purpose   : After issue_branch_state found the named branch gone, clears the cell and says so. The
-#             caller commits the ledger.
-# Returns   : RETURN_OK, or what ledger_set_cell returns.
+# Usage     : my ( $rc, $message ) = issue_clear_gone_branch('12', $branch, $gone)
+# Purpose   : After issue_branch_state found the named branch gone, clears the cell and says so as a
+#             step. The caller commits the ledger.
+# Returns   : (RETURN_OK, ''), or what ledger_set_cell returns.
 sub issue_clear_gone_branch
 {
     my ( $n, $branch, $gone ) = @_;
     if ( !defined $gone || $gone eq '' ) {
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
-    my $rc = ledger_set_cell( $n, 'branch', '' );
+    my ( $rc, $why ) = ledger_set_cell( $n, 'branch', '' );
     if ( $rc != RETURN_OK ) {
-        return $rc;
+        return ( $rc, $why );
     }
     my $to = defined $branch && $branch ne '' ? $branch : 'the development branch';
-    AAPP::Logger::print_msg( 'INFO', "#$n targeted $gone, which no longer exists; it now targets $to." );
-    return RETURN_OK;
+    AAPP::Logger::print_msg( RETURN_OK, "#$n targeted $gone, which no longer exists; it now targets $to.", 1 );
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : my ($rc, $branch) = issue_ask_branch('12', @files)
 # Purpose   : For a row that names no branch: puts the issue and the fix's files to the team's
 #             aapp-issue-branch plugin. A fix is never sent to the development branch because the
 #             plugin broke: a failure, no branch, or one that does not exist refuses.
-# Returns   : (RETURN_OK, $branch) ('' without the plugin or when it declines); (RETURN_FAIL) after an [ ERROR ] line.
+# Returns   : (RETURN_OK, $branch) ('' without the plugin or when it declines); (RETURN_FAIL, message).
 sub issue_ask_branch
 {
     my ( $n, @files ) = @_;
@@ -2163,9 +2190,8 @@ sub issue_ask_branch
     } elsif ( ( $res->{status} // '' ) ne 'failed' || ( $res->{message} // '' ) eq '' ) {
         $why = ( $res->{message} // '' ) ne '' ? $res->{message} : 'it gave no answer';
     }
-    AAPP::Logger::print_msg( 'ERROR', "The $name plugin did not say where #${n}'s fix lands" . ( $why ne '' ? " ($why)" : '' )
+    return ( RETURN_FAIL, "The $name plugin did not say where #${n}'s fix lands" . ( $why ne '' ? " ($why)" : '' )
         . "; nothing is opened or closed. Name the branch yourself: aapp issue branch $n <name>" );
-    return (RETURN_FAIL);
 }
 
 # ------------------------------------------------------------------------------
@@ -2201,40 +2227,38 @@ sub location_paths
     return @out;
 }
 
-# Usage     : my $rc = check_protected(@paths)
+# Usage     : my ( $rc, $message ) = check_protected(@paths)
 # Purpose   : Refuses a path the write guard protects from every edit.
-# Returns   : RETURN_OK, or RETURN_FAIL after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message).
 sub check_protected
 {
     my (@paths) = @_;
     foreach my $f (@paths) {
         if ( grep { $f =~ $_ } @PROTECTED ) {
-            AAPP::Logger::print_msg( 'ERROR', "'$f' is a protected file (Guard Section 2 self-protection) and cannot be added to an issue fix." );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, "'$f' is a protected file (Guard Section 2 self-protection) and cannot be added to an issue fix." );
         }
     }
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
-# Usage     : my $rc = check_kit_worktree('12', @paths)
+# Usage     : my ( $rc, $message ) = check_kit_worktree('12', @paths)
 # Purpose   : Refuses a path in a kit worktree (.plans, .agents, .githooks): such a fix is made in that
 #             worktree and closed with its commit, never in a fix worktree.
-# Returns   : RETURN_OK, or RETURN_FAIL after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message).
 sub check_kit_worktree
 {
     my ( $n, @paths ) = @_;
     my ($f) = grep { defined AAPP::Paths::kit_worktree($_) } @paths;
     if ( defined $f ) {
-        AAPP::Logger::print_msg( 'ERROR', "'$f' is in a kit worktree; no fix worktree is opened for it. Edit it there, commit there, then: aapp issue close $n sha <sha>" );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "'$f' is in a kit worktree; no fix worktree is opened for it. Edit it there, commit there, then: aapp issue close $n sha <sha>" );
     }
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
-# Usage     : my $rc = check_collisions($plans_dir, '12', $force, @paths)
-# Purpose   : A file a plan in development also lists (not one blocked, or waiting on #<n>): a notice,
-#             or a refusal with aapp.fixCollision 'refuse' unless forced.
-# Returns   : RETURN_OK, or RETURN_FAIL after the [ ERROR ] lines.
+# Usage     : my ( $rc, $message ) = check_collisions($plans_dir, '12', $force, @paths)
+# Purpose   : A file a plan in development also lists (not one blocked, or waiting on #<n>): a step's
+#             notice, or a refusal with aapp.fixCollision 'refuse' unless forced.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message).
 sub check_collisions
 {
     my ( $plans, $n, $force, @paths ) = @_;
@@ -2249,15 +2273,14 @@ sub check_collisions
         push @hits, map { [ $pid, $_ ] } grep { $own{$_} } @paths;
     }
     if ( !@hits ) {
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
     if ( $setting eq 'refuse' && !$force ) {
-        AAPP::Logger::print_msg( 'ERROR', "Collision: $_->[0] in development also lists $_->[1]." ) foreach @hits;
-        AAPP::Logger::print_msg( 'ERROR', "To fix anyway, run 'aapp issue fix $n force' (or set 'git config aapp.fixCollision notice')." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, join( "\n   ", ( map {"Collision: $_->[0] in development also lists $_->[1]."} @hits ),
+            "To fix anyway, run 'aapp issue fix $n force' (or set 'git config aapp.fixCollision notice')." ) );
     }
-    AAPP::Logger::print_msg( 'INFO', "$_->[0] in development also lists $_->[1]; it rebases over this fix." ) foreach @hits;
-    return RETURN_OK;
+    AAPP::Logger::print_msg( RETURN_OK, "$_->[0] in development also lists $_->[1]; it rebases over this fix.", 1 ) foreach @hits;
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : my $n = open_mini($plans_dir)
@@ -2286,10 +2309,10 @@ sub _fixable
     return grep { my $row = AAPP::State::ledger_row($_); defined $row && $row !~ /Planned/ } @ids;
 }
 
-# Usage     : my $rc = write_mini($plans_dir, '12', $changelog_text, @entries)
+# Usage     : my ( $rc, $message ) = write_mini($plans_dir, '12', $changelog_text, @entries)
 # Purpose   : Writes the mini plan current/fix-<n>.md: In Development, no commits, the Target Files
 #             given ('<path>' or "<path>\t<reason>").
-# Returns   : RETURN_OK, or RETURN_ERROR.
+# Returns   : AAPP::MiniPlan::write_file's (rc, message).
 sub write_mini
 {
     my ( $plans, $n, $text, @entries ) = @_;
@@ -2311,30 +2334,29 @@ sub mini_head
     return ( \@head, "Temporary mini plan (P-52): deleted by `aapp issue close $n`; the issue row is the record." );
 }
 
-# Usage     : my $rc = fix_abort($plans_dir, '12', $force)
+# Usage     : my ( $rc, $message ) = fix_abort($plans_dir, '12', $force)
 # Purpose   : Drops an open fix with nothing recorded (or one past its limits, touching undeclared files,
 #             or with force), its worktree with it; the issue stays open. The tracker is told.
-# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL or RETURN_ERROR, message).
 sub fix_abort
 {
     my ( $plans, $n, $force ) = @_;
     my $mp = "$plans/" . AAPP::MiniPlan::mini( 'issue', $n )->{file_rel};
     if ( !-f $mp ) {
-        AAPP::Logger::print_msg( 'ERROR', "#$n has no open fix." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "#$n has no open fix." );
     }
     if ( AAPP::State::plan_commits($mp) && !fix_over_limits($mp) && !fix_has_undeclared($mp) && !$force ) {
-        AAPP::Logger::print_msg( 'ERROR', "#${n}'s fix has recorded commits; close it with 'aapp issue close $n'." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "#${n}'s fix has recorded commits; close it with 'aapp issue close $n'." );
     }
-    if ( AAPP::MiniPlan::discard( $plans, AAPP::MiniPlan::mini( 'issue', $n ), "fix(abort): #$n" ) != RETURN_OK ) {
-        return RETURN_ERROR;
+    my ( $d_rc, $d_why ) = AAPP::MiniPlan::discard( $plans, AAPP::MiniPlan::mini( 'issue', $n ), "fix(abort): #$n" );
+    if ( $d_rc != RETURN_OK ) {
+        return ( RETURN_ERROR, $d_why );
     }
     my $issue = issue_payload($n);
     if ( defined $issue ) {
         issue_step( 'fix-abort', $n, $issue );
     }
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : my ($wt, $branch, @changed) = fix_changes($mini_plan)
@@ -2357,7 +2379,7 @@ sub fix_target_branch
     my $b = AAPP::State::plan_base_branch($mp);
     if ( !defined $b ) {
         my $gid = AAPP::State::plan_field( $mp, 'Group' );
-        my ( $rc, $gf ) = defined $gid ? quietly( 1, sub { AAPP::State::resolve_plan_path( $gid, 'close' ) } ) : (RETURN_FAIL);
+        my ( $rc, $gf ) = defined $gid ? AAPP::State::resolve_plan_path( $gid, 'close' ) : (RETURN_FAIL);
         if ( $rc == RETURN_OK ) {
             $b = AAPP::State::group_branch( AAPP::Paths::resolve()->{root} . "/$gf" );
         }
@@ -2458,16 +2480,16 @@ sub group_hint
             next;
         }
         my $gid = AAPP::State::plan_field( $pf, 'Plan ID' ) // '';
-        AAPP::Logger::print_msg( 'INFO', "Group $gid changes these files on '$fb'. If its work caused the bug, fix it there: 'aapp issue fix <num> group $gid' (abort this one first)." );
+        AAPP::Logger::print_msg( RETURN_OK, "Group $gid changes these files on '$fb'. If its work caused the bug, fix it there: 'aapp issue fix <num> group $gid' (abort this one first).", 1 );
     }
     return RETURN_OK;
 }
 
-# Usage     : my $rc = fix_handover('12')
+# Usage     : my @view = fix_handover('12')
 # Purpose   : The `fix` step, and the issue's description and notes handed to whoever fixes it: the
 #             kit's own, and those the provider keeps, which it returns only now (`description`, and one
 #             object per note in its list).
-# Returns   : RETURN_OK.
+# Returns   : The hand-over's lines (text_view); () when there is nothing to show.
 sub fix_handover
 {
     my ($n) = @_;
@@ -2493,11 +2515,11 @@ sub fix_handover
     if ( $url eq '' ) {
         $url = ( issue_meta($n) )[1];
     }
-    show_text( $n, $extra, $url );
+    my @view = text_view( $n, $extra, $url );
     if ($PROVIDER_SEEN) {
         provider_run_do();
     }
-    return RETURN_OK;
+    return @view;
 }
 
 # ------------------------------------------------------------------------------
@@ -2508,7 +2530,7 @@ sub fix_handover
 # Purpose   : Commits the ledgers' changes (issues and work queue) after the checks: no row added by hand
 #             ('aapp issue log' writes new rows), and everything the ledgers require. Where a tracker keeps
 #             the record nothing is committed. The rows that changed are returned for their refine steps.
-# Returns   : (RETURN_OK, $sha or '' when nothing was committed, @changed_ids); (RETURN_FAIL) after the reasons.
+# Returns   : (RETURN_OK, $sha or '' when nothing was committed, @changed_ids); (RETURN_FAIL, message).
 sub commit_ledger_edit
 {
     my ($subject) = @_;
@@ -2528,14 +2550,14 @@ sub commit_ledger_edit
         binmode( $old, ':encoding(UTF-8)' );
         print {$old} $text;
         close($old);
-        if ( AAPP::Health::check_issues_added_rows( $issues, $old->filename ) > 0 ) {
-            AAPP::Logger::print_msg( 'ERROR', 'Nothing committed.' );
-            return (RETURN_FAIL);
+        my ( $h_rc, $h_why ) = AAPP::Health::check_issues_added_rows( $issues, $old->filename );
+        if ( $h_rc != RETURN_OK ) {
+            return ( RETURN_FAIL, "$h_why\n   Nothing committed." );
         }
     }
-    if ( AAPP::Health::check_ledger_issues( $issues, AAPP::State::ledger_path('archive'), AAPP::State::ledger_path('roadmap') ) > 0 ) {
-        AAPP::Logger::print_msg( 'ERROR', 'Nothing committed: fix the lines above and run the command again.' );
-        return (RETURN_FAIL);
+    my ( $l_rc, $l_why ) = AAPP::Health::check_ledger_issues( $issues, AAPP::State::ledger_path('archive'), AAPP::State::ledger_path('roadmap') );
+    if ( $l_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, "$l_why\n   Nothing committed: fix the lines above and run the command again." );
     }
     my @changed;
     if ($had) {
@@ -2545,33 +2567,32 @@ sub commit_ledger_edit
             push @changed, $n if $now ne $then;
         }
     }
-    if ( AAPP::CommitEngine::plans_commit( $subject, @paths ) != RETURN_OK ) {
-        return (RETURN_FAIL);
+    my ( $c_rc, $c_why ) = AAPP::CommitEngine::plans_commit( $subject, @paths );
+    if ( $c_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $c_why );
     }
     my ( undef, $sha ) = AAPP::Git::Refs::short( 'HEAD', { dir => $plans } );
     return ( RETURN_OK, $sha, @changed );
 }
 
-# Usage     : my $rc = check_subject($subject, $msg)
+# Usage     : my ( $rc, $message ) = check_subject($subject, $msg)
 # Purpose   : A message that becomes a commit subject: one line, within aapp.subjectMaxLen.
-# Returns   : RETURN_OK, or RETURN_FAIL after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message).
 sub check_subject
 {
     my ( $subject, $msg ) = @_;
     if ( $msg =~ /[\r\n]/ ) {
-        AAPP::Logger::print_msg( 'ERROR', 'The message must be a single line (it becomes the commit subject).' );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, 'The message must be a single line (it becomes the commit subject).' );
     }
     my ( $rc, $max ) = AAPP::State::subject_max_len();
     if ( $rc != RETURN_OK ) {
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, $max );
     }
     if ( length($subject) > $max ) {
-        AAPP::Logger::print_msg( 'ERROR', 'Commit subject is ' . length($subject) . " characters; the limit is $max (aapp.subjectMaxLen). "
+        return ( RETURN_FAIL, 'Commit subject is ' . length($subject) . " characters; the limit is $max (aapp.subjectMaxLen). "
             . 'Shorten the message by ' . ( length($subject) - $max ) . " characters: \"$msg\"" );
-        return RETURN_FAIL;
     }
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
 # ------------------------------------------------------------------------------
@@ -2585,7 +2606,10 @@ sub fix_subject
 {
     my ( $n, $entry ) = @_;
     my ( $rc, $max ) = AAPP::State::subject_max_len();
-    $max = 72 if $rc != RETURN_OK;
+    if ( $rc != RETURN_OK ) {
+        AAPP::Logger::print_msg( RETURN_WARN, $max, 1 );
+        $max = DEFAULT_SUBJECT_MAX_LEN;
+    }
     my $room = $max - length($n) - 9;
     if ( length($entry) > $room ) {
         my $cut = substr( $entry, 0, $room - 3 );
@@ -2598,7 +2622,7 @@ sub fix_subject
 # Usage     : my ($rc, $sha) = land_fix('12', $mini_plan)
 # Purpose   : A fix lands on the branch it was cut from as one commit (AAPP::MiniPlan::land), its
 #             subject 'fix: <entry> (#<n>)' from its changelog entry.
-# Returns   : (RETURN_OK, $short_sha of the branch); (RETURN_FAIL) after an [ ERROR ] line.
+# Returns   : (RETURN_OK, $short_sha of the branch); (RETURN_FAIL, $message).
 sub land_fix
 {
     my ( $n, $mp ) = @_;
@@ -2624,11 +2648,14 @@ sub unblock_plans
         if ( defined $sha && !fix_in_parent( $pf, $sha ) ) {
             my $pid    = AAPP::State::plan_field( $pf, 'Plan ID' ) // '';
             my $parent = issue_plan_parent($pf) // '';
-            AAPP::Logger::print_msg( 'INFO', "$pid stays blocked: #${n}'s fix (`$sha`) is not yet in its parent branch '$parent'; 'aapp status' unblocks it once it is." );
+            AAPP::Logger::print_msg( RETURN_OK, "$pid stays blocked: #${n}'s fix (`$sha`) is not yet in its parent branch '$parent'; 'aapp status' unblocks it once it is.", 1 );
             next;
         }
-        if ( plan_unblock( $pf, $n ) == RETURN_OK ) {
+        my ( $u_rc, $u_why ) = plan_unblock( $pf, $n );
+        if ( $u_rc == RETURN_OK ) {
             push @paths, 'current/' . File::Basename::basename($pf);
+        } else {
+            AAPP::Logger::print_msg( $u_rc, $u_why, 1 );
         }
     }
     return @paths;
@@ -2638,7 +2665,7 @@ sub unblock_plans
 # Purpose   : One commit that takes an active issue out of the backlog: the row moves to the archive,
 #             the plans blocked on it resume, an open mini plan goes, set-aside work comes back. An empty
 #             summary with a mini plan becomes its changelog entry.
-# Returns   : (RETURN_OK, \@touched_plan_paths, $summary); (RETURN_ERROR).
+# Returns   : (RETURN_OK, \@touched_plan_paths, $summary), or (RETURN_ERROR, message).
 sub archive_active
 {
     my ( $n, $cell, $summary, $subject, $mp, $entry ) = @_;
@@ -2650,17 +2677,20 @@ sub archive_active
     if ( $ENV{AAPP_LEDGER_OFFLINE} ) {
         offline_keep_closed_row($n);
     }
-    if ( ledger_archive_row( $n, $cell, $summary // '' ) != RETURN_OK ) {
-        return (RETURN_ERROR);
+    my ( $a_rc, $a_why ) = ledger_archive_row( $n, $cell, $summary // '' );
+    if ( $a_rc != RETURN_OK ) {
+        return ( RETURN_ERROR, $a_why );
     }
     my @paths = ( AAPP::State::ledger_commit_paths(), @touched );
     if ( defined $mp ) {
         unlink($mp);
         push @paths, AAPP::MiniPlan::mini( 'issue', $n )->{file_rel};
     }
-    AAPP::Rebase::put_back( AAPP::Paths::resolve()->{root}, "hotfix-$n", "aapp issue close $n" );
-    if ( @paths && AAPP::CommitEngine::plans_commit( $subject, @paths ) != RETURN_OK ) {
-        return (RETURN_ERROR);
+    my ( $b_rc, $b_why ) = AAPP::Rebase::put_back( AAPP::Paths::resolve()->{root}, "hotfix-$n", "aapp issue close $n" );
+    AAPP::Logger::print_msg( RETURN_WARN, $b_why, 1 ) if $b_rc != RETURN_OK;
+    my ( $c_rc, $c_why ) = @paths ? AAPP::CommitEngine::plans_commit( $subject, @paths ) : ( RETURN_OK, '' );
+    if ( $c_rc != RETURN_OK ) {
+        return ( RETURN_ERROR, $c_why );
     }
     if ( $ENV{AAPP_LEDGER_OFFLINE} ) {
         offline_commit("$subject, offline");
@@ -2668,30 +2698,32 @@ sub archive_active
     return ( RETURN_OK, \@touched, $summary );
 }
 
-# Usage     : report_unblocked(@touched)
-# Purpose   : Which of the plans resumed (and where to rebase), which still wait.
-# Returns   : RETURN_OK.
+# Usage     : my $text = report_unblocked(@touched)
+# Purpose   : Which of the plans resumed (and where to rebase), which still wait: one indented
+#             continuation line each, for the caller's message.
+# Returns   : The lines, each starting "\n   "; '' when no plan was touched.
 sub report_unblocked
 {
     my (@touched) = @_;
     my $plans = AAPP::State::plans_root();
+    my $text  = '';
     foreach my $p (@touched) {
         my $pf   = "$plans/$p";
         my $name = File::Basename::basename( $p, '.md' );
         if ( AAPP::Config::plan_status_is( $pf, 'blocked' ) ) {
-            print STDOUT "   $name is still blocked: " . ( AAPP::State::plan_field( $pf, 'Blocked On' ) // '' ) . "\n";
+            $text .= "\n   $name is still blocked: " . ( AAPP::State::plan_field( $pf, 'Blocked On' ) // '' );
             next;
         }
         my $wt  = AAPP::State::plan_field( $pf, 'Worktree' );
         my $pid = AAPP::State::plan_id($pf) // $name;
-        print STDOUT "   $name is unblocked." . ( defined $wt ? " Next: aapp plan rebase $pid (onto its parent branch '" . ( issue_plan_parent($pf) // '' ) . "')." : '' ) . "\n";
+        $text .= "\n   $name is unblocked." . ( defined $wt ? " Next: aapp plan rebase $pid (onto its parent branch '" . ( issue_plan_parent($pf) // '' ) . "')." : '' );
     }
-    return RETURN_OK;
+    return $text;
 }
 
 # Usage     : notice_listing_plans(@files)
-# Purpose   : One line per other plan in development or blocked whose Target Files include a fixed file:
-#             it picks the fix up at its next rebase. Writes nothing.
+# Purpose   : One step line per other plan in development or blocked whose Target Files include a fixed
+#             file: it picks the fix up at its next rebase. Writes nothing.
 # Returns   : RETURN_OK.
 sub notice_listing_plans
 {
@@ -2702,7 +2734,7 @@ sub notice_listing_plans
             next;
         }
         my $pid = ( AAPP::State::plan_field( $pf, 'Plan ID' ) // File::Basename::basename( $pf, '.md' ) ) =~ s/\s.*//r;
-        AAPP::Logger::print_msg( 'INFO', "$pid also lists $_: it picks this fix up at its next rebase." ) foreach grep { $fixed{$_} } AAPP::State::plan_target_paths($pf);
+        AAPP::Logger::print_msg( RETURN_OK, "$pid also lists $_: it picks this fix up at its next rebase.", 1 ) foreach grep { $fixed{$_} } AAPP::State::plan_target_paths($pf);
     }
     return RETURN_OK;
 }
@@ -2730,9 +2762,9 @@ sub blocked_on_line
     return AAPP::Doc::Plan::field_render( 'Blocked On', AAPP::Doc::Plan::blocked_on_render( $ids, $was, $perm ) );
 }
 
-# Usage     : my $rc = _plan_set_field($plan_file, 'Blocked On', $value)
+# Usage     : my ( $rc, $message ) = _plan_set_field($plan_file, 'Blocked On', $value)
 # Purpose   : Sets (or with '' removes) a plan header field through AAPP::Doc::Plan.
-# Returns   : RETURN_OK, or RETURN_ERROR.
+# Returns   : AAPP::Plan::plan_edit's (rc, message).
 sub _plan_set_field
 {
     my ( $pf, $field, $value ) = @_;
@@ -2740,53 +2772,56 @@ sub _plan_set_field
     return AAPP::Plan::plan_edit( $pf, sub { $_[0]->set_field( $field, $value ); return 1 } );
 }
 
-# Usage     : my $rc = plan_unblock($plan_file, '12')
+# Usage     : my ( $rc, $message ) = plan_unblock($plan_file, '12')
 # Purpose   : Removes #<n> from the plan's Blocked On list; when it empties and the block is not
-#             permanent, restores the recorded previous status. No commit.
-# Returns   : RETURN_OK; RETURN_NOT_FOUND when #<n> is not listed (nothing written); RETURN_ERROR.
+#             permanent, restores the recorded previous status (a step's warning when none is recorded).
+#             No commit.
+# Returns   : (RETURN_OK, ''); (RETURN_NOT_FOUND, message) when #<n> is not listed (nothing written);
+#             (RETURN_ERROR, message).
 sub plan_unblock
 {
     my ( $pf, $n ) = @_;
     $n =~ s/^#//;
+    my $name = File::Basename::basename( $pf, '.md' );
     if ( !-f $pf ) {
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, "[Plan] $pf not found." );
     }
     my $value = AAPP::State::plan_field( $pf, 'Blocked On' );
-    if ( !defined $value ) {
-        return RETURN_NOT_FOUND;
-    }
-    my ( $ids, $was, $perm ) = blocked_on_parse($value);
-    if ( !grep { $_ eq "#$n" } @{$ids} ) {
-        return RETURN_NOT_FOUND;
+    my ( $ids, $was, $perm ) = blocked_on_parse( $value // '' );
+    if ( !defined $value || !grep { $_ eq "#$n" } @{$ids} ) {
+        return ( RETURN_NOT_FOUND, "[Plan] $name is not blocked on #$n." );
     }
     my @left = grep { $_ ne "#$n" } @{$ids};
     if ( @left || $perm ne '' ) {
         return _plan_set_field( $pf, 'Blocked On', AAPP::Doc::Plan::blocked_on_render( \@left, $was, $perm ) );
     }
-    if ( _plan_set_field( $pf, 'Blocked On', '' ) != RETURN_OK ) {
-        return RETURN_ERROR;
+    my ( $rc, $why ) = _plan_set_field( $pf, 'Blocked On', '' );
+    if ( $rc != RETURN_OK ) {
+        return ( RETURN_ERROR, $why );
     }
     my $slug = $was ne '' ? AAPP::Config::plan_state_for_status_line( AAPP::Doc::Plan::field_render( 'Status', $was ) ) : undef;
     if ( defined $slug ) {
         return AAPP::Config::plan_set_status( $pf, $slug );
     }
-    my $name = File::Basename::basename( $pf, '.md' );
-    AAPP::Logger::print_msg( 'WARN', "$name has no blockers left but no recorded previous status; set it with 'aapp plan commit'." );
-    return RETURN_OK;
+    AAPP::Logger::print_msg( RETURN_WARN, "$name has no blockers left but no recorded previous status; set it with 'aapp plan commit'.", 1 );
+    return ( RETURN_OK, '' );
 }
 
-# Usage     : my $rc = plan_block_on($plan_file, '12')
+# Usage     : my ( $rc, $message ) = plan_block_on($plan_file, '12')
 # Purpose   : Sets the plan's Status to BLOCKED and adds #<n> to its Blocked On line (just after the
 #             Status line), recording the status it had before on the first block. No commit.
-# Returns   : RETURN_OK (nothing written when #<n> is already listed); RETURN_FAIL for a bad id or a
-#             plan without a Status line; RETURN_ERROR.
+# Returns   : (RETURN_OK, '') (nothing written when #<n> is already listed); (RETURN_FAIL, message) for a
+#             bad id or a plan without a Status line; (RETURN_ERROR, message).
 sub plan_block_on
 {
     my ( $pf, $n ) = @_;
     $n =~ s/^#//;
     my $status = AAPP::Config::plan_status_line($pf);
-    if ( !AAPP::State::issue_id_valid($n) || !defined $status ) {
-        return RETURN_FAIL;
+    if ( !AAPP::State::issue_id_valid($n) ) {
+        return ( RETURN_FAIL, "[Plan] '#$n' is not an issue id." );
+    }
+    if ( !defined $status ) {
+        return ( RETURN_FAIL, '[Plan] ' . File::Basename::basename($pf) . ' has no Status line.' );
     }
     my $prev  = AAPP::State::plan_field( $pf, 'Status' ) // '';
     my $value = AAPP::State::plan_field( $pf, 'Blocked On' );
@@ -2794,7 +2829,7 @@ sub plan_block_on
     if ( defined $value ) {
         my ( $ids, $was, $perm ) = blocked_on_parse($value);
         if ( grep { $_ eq "#$n" } @{$ids} ) {
-            return RETURN_OK;
+            return ( RETURN_OK, '' );
         }
         $new = AAPP::Doc::Plan::blocked_on_render( [ @{$ids}, "#$n" ], $was, $perm );
     } elsif ( AAPP::Config::plan_status_is( $pf, 'blocked' ) ) {
@@ -2802,9 +2837,9 @@ sub plan_block_on
     } else {
         $new = AAPP::Doc::Plan::blocked_on_render( ["#$n"], $prev, '' );
     }
-    my $rc = AAPP::Config::plan_set_status( $pf, 'blocked' );
+    my ( $rc, $message ) = AAPP::Config::plan_set_status( $pf, 'blocked' );
     if ( $rc != RETURN_OK ) {
-        return $rc;
+        return ( $rc, $message );
     }
     return _plan_set_field( $pf, 'Blocked On', $new );
 }
@@ -2819,28 +2854,28 @@ sub hotfix_list
     return grep { /^#(?:[0-9]+|[A-Z][A-Z0-9]*-[0-9]+)$/ } map { tr/ //dr } split( /,/, $value );
 }
 
-# Usage     : my $rc = record_hotfix($plan_file, '12')
+# Usage     : my ( $rc, $message ) = record_hotfix($plan_file, '12')
 # Purpose   : Adds #<n> to the plan's Emergency Hotfixes (append-only, no duplicates); the line goes
 #             after the Status line the first time.
-# Returns   : RETURN_OK, or RETURN_ERROR.
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, message).
 sub record_hotfix
 {
     my ( $pf, $n ) = @_;
     my @cur = hotfix_list($pf);
     if ( grep { $_ eq "#$n" } @cur ) {
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
     return _plan_set_field( $pf, 'Emergency Hotfixes', join( ', ', @cur, "#$n" ) );
 }
 
-# Usage     : my $rc = mark_hotfix_limit($plan_file, \@ids)
+# Usage     : my ( $rc, $message ) = mark_hotfix_limit($plan_file, \@ids)
 # Purpose   : Makes the plan's block permanent: '; hotfix limit reached (<ids>)' on its Blocked On line.
-# Returns   : RETURN_OK, or RETURN_ERROR.
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, message).
 sub mark_hotfix_limit
 {
     my ( $pf, $ids ) = @_;
     my $value = AAPP::State::plan_field( $pf, 'Blocked On' );
-    return RETURN_OK if !defined $value;
+    return ( RETURN_OK, '' ) if !defined $value;
     return _plan_set_field( $pf, 'Blocked On', "$value; hotfix limit reached (" . join( ', ', @{$ids} ) . ')' );
 }
 
@@ -2914,10 +2949,10 @@ sub issue_bring_fix_to_groups
         }
         if ( AAPP::Plan::group_merge_parent($gf) == RETURN_OK ) {
             my $gid = AAPP::State::plan_field( $gf, 'Plan ID' ) // File::Basename::basename( $gf, '.md' );
-            AAPP::Logger::print_msg( 'NOTICE', "Merged '$gparent' into '$parent': #${n}'s fix is there for the members of $gid." );
+            AAPP::Logger::print_msg( RETURN_OK, "Merged '$gparent' into '$parent': #${n}'s fix is there for the members of $gid.", 1 );
         } else {
-            AAPP::Logger::print_msg( 'WARN', "'$gparent' does not merge cleanly into '$parent': #${n}'s fix is not there yet. "
-                . "Resolve the merge on '$parent'; 'aapp status' then unblocks the plans that wait for it." );
+            AAPP::Logger::print_msg( RETURN_WARN, "'$gparent' does not merge cleanly into '$parent': #${n}'s fix is not there yet. "
+                . "Resolve the merge on '$parent'; 'aapp status' then unblocks the plans that wait for it.", 1 );
         }
     }
     return RETURN_OK;
@@ -2939,17 +2974,18 @@ sub fix_in_parent
     return $in;
 }
 
-# Usage     : my $rc = issue_unblock_landed($quiet)
+# Usage     : my ( $rc, $message ) = issue_unblock_landed($quiet)
 # Purpose   : A plan blocked on a closed issue resumes once the fix commit is in its parent branch (or
 #             the issue was withdrawn or closed on the tracker). One commit for the plans it changes;
-#             without $quiet, a plan still waiting gets a line naming the commit and the branch.
-# Returns   : RETURN_OK, or RETURN_ERROR when the commit fails.
+#             each plan resumed is a step's line, and without $quiet so is each plan still waiting,
+#             naming the commit and the branch.
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, message) when the commit fails.
 sub issue_unblock_landed
 {
     my ($quiet) = @_;
     my $plans = AAPP::State::plans_root();
     if ( !defined $plans ) {
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, 'Not inside a Git repository.' );
     }
     my @paths;
     foreach my $pf ( grep { !AAPP::MiniPlan::is_mini($_) } _current_plans($plans) ) {
@@ -2963,7 +2999,9 @@ sub issue_unblock_landed
             my $commit = ( AAPP::State::ledger_cell( $n, 'commit', 'archive' ) // '' ) =~ tr/`//dr;
             my $parent = issue_plan_parent($pf) // '';
             if ( $commit eq 'aborted' || $commit eq 'tracker' || fix_in_parent( $pf, $commit ) ) {
-                if ( plan_unblock( $pf, $n ) != RETURN_OK ) {
+                my ( $u_rc, $u_why ) = plan_unblock( $pf, $n );
+                if ( $u_rc != RETURN_OK ) {
+                    AAPP::Logger::print_msg( $u_rc, $u_why, 1 );
                     next;
                 }
                 my $rel = 'current/' . File::Basename::basename($pf);
@@ -2971,18 +3009,22 @@ sub issue_unblock_landed
                 my $how = $commit eq 'aborted' ? 'the issue was withdrawn'
                     : $commit eq 'tracker' ? 'it was closed on the tracker with no fix to wait for'
                     : "its fix (`$commit`) is in '$parent'";
-                AAPP::Logger::print_msg( 'NOTICE', "$pid no longer waits for #$n: $how." );
+                AAPP::Logger::print_msg( RETURN_OK, "$pid no longer waits for #$n: $how.", 1 );
             } elsif ( !$quiet ) {
                 my $from = AAPP::State::ledger_branch($n) // issue_dev_branch() // '';
-                AAPP::Logger::print_msg( 'INFO', "$pid waits for #$n: fixed on '$from' (`$commit`), not yet in '$parent'. "
-                    . "It resumes once '$parent' holds that commit (a merge keeps it; a squash, cherry-pick or rebase does not: 'aapp plan unblock $pid $n')." );
+                AAPP::Logger::print_msg( RETURN_OK, "$pid waits for #$n: fixed on '$from' (`$commit`), not yet in '$parent'. "
+                    . "It resumes once '$parent' holds that commit (a merge keeps it; a squash, cherry-pick or rebase does not: 'aapp plan unblock $pid $n').", 1 );
             }
         }
     }
     if ( !@paths ) {
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
-    return AAPP::CommitEngine::plans_commit( 'issue(unblock): fix reached the parent branch', @paths ) == RETURN_OK ? RETURN_OK : RETURN_ERROR;
+    my ( $c_rc, $c_why ) = AAPP::CommitEngine::plans_commit( 'issue(unblock): fix reached the parent branch', @paths );
+    if ( $c_rc != RETURN_OK ) {
+        return ( RETURN_ERROR, $c_why );
+    }
+    return ( RETURN_OK, '' );
 }
 
 1;

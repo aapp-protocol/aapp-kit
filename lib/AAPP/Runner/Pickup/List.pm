@@ -86,13 +86,9 @@ sub run
         );
         push @items, $idea;
     }
-    if ( !$AAPP::Runner::global_json ) {
-        print_items( \@items, $total );
-    }
-
     AAPP::HookDispatcher::dispatch_hook( 'post-pickup', '{"command": "pickup", "event": "list", "shown": ' . scalar(@shown) . ', "total": ' . $total . '}' );
     my $data = AAPP::Runner::Pickup::fields( total => 0 + @filtered, shown => 0 + @shown, fingerprint => $fingerprint, items => \@items );
-    return AAPP::Runner::Pickup::result( '', $data );
+    return AAPP::Runner::Pickup::result( '', $data, items_view( \@items, $total ) );
 }
 
 # Usage     : my $sha = record_fingerprint($pickup_file)
@@ -119,28 +115,27 @@ sub record_fingerprint
     return $sha;
 }
 
-# Usage     : print_items(\@items, $total)
+# Usage     : my $lines = items_view(\@items, $total)
 # Purpose   : The terminal list: index, title, category, file and age, then the description.
-# Returns   : 1
-sub print_items
+# Returns   : An array ref of lines.
+sub items_view
 {
     my ( $items, $total ) = @_;
     if ( !@{$items} ) {
-        print STDOUT "No open pickup ideas found.\n";
-        return 1;
+        return ['No open pickup ideas found.'];
     }
+    my @lines;
     foreach my $it ( @{$items} ) {
         my $age  = $it->{age} ne ''      ? " ($it->{age})"      : '';
         my $cat  = $it->{category} ne '' ? " [$it->{category}]" : '';
         my $file = $it->{file} ne ''     ? " ($it->{file})"     : '';
-        print STDOUT sprintf( "  %2d. %s%s%s%s\n", $it->{index}, $it->{title}, $cat, $file, $age );
-        print STDOUT sprintf( "      %s\n", $it->{description} );
+        push @lines, sprintf( '  %2d. %s%s%s%s', $it->{index}, $it->{title}, $cat, $file, $age ), "      $it->{description}";
     }
     if ( $total > @{$items} ) {
         my $rest = $total - scalar( @{$items} );
-        print STDOUT "  ... and $rest more ideas (use 'aapp pickup list all' to see all)\n";
+        push @lines, "  ... and $rest more ideas (use 'aapp pickup list all' to see all)";
     }
-    return 1;
+    return \@lines;
 }
 
 1;

@@ -41,36 +41,43 @@ sub run
         return AAPP::Runner::refusal($parsed);
     }
     my %data;
-    return AAPP::Runner::Plan::outcome( sub { return declare( $parsed->{targets}[0], \%data ) }, 'No test sections were declared.', sub { return \%data } );
+    my ( $d_rc, $message ) = declare( $parsed->{targets}[0], \%data );
+    if ( $d_rc != RETURN_OK ) {
+        return AAPP::Runner::refusal( $message, $d_rc );
+    }
+    return AAPP::Runner::Plan::result( $message, \%data );
 }
 
-# Usage     : my $rc = declare($id_or_slug, \%data)
+# Usage     : my ( $rc, $message ) = declare($id_or_slug, \%data)
 # Purpose   : The sections added and committed; %data gets the plan's id and file.
-# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+# Returns   : (RETURN_OK, message), or (RETURN_FAIL or RETURN_ERROR, message).
 sub declare
 {
     my ( $query, $data ) = @_;
-    my $pf = AAPP::Plan::plan_file_quiet( $query, 'tdd' );
-    if ( !defined $pf ) {
+    my ( $q_rc, $pf ) = AAPP::Plan::plan_file( $query, 'tdd' );
+    if ( $q_rc != RETURN_OK ) {
         if ( $query =~ /^[0-9]+$|^P-?[0-9]+$|^P[0-9]+-|\.md$|^#/ ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Plan Switchboard] Plan '$query' not found in " . AAPP::State::plans_root() . '/current/.' );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, "[Plan Switchboard] Plan '$query' not found in " . AAPP::State::plans_root() . '/current/.' );
         }
         require AAPP::Runner;
         require AAPP::Runner::Plan::Draft;
-        if ( AAPP::Runner::render( 'plan draft', AAPP::Runner::Plan::Draft->run($query) ) != RETURN_OK ) {
-            return RETURN_FAIL;
+        my $drafted = AAPP::Runner::Plan::Draft->run($query);
+        if ( $drafted->{rc} != RETURN_OK ) {
+            return ( RETURN_FAIL, $drafted->{message} );
         }
-        $pf = AAPP::Plan::plan_file( $query, 'tdd' );
-        if ( !defined $pf ) {
-            return RETURN_FAIL;
+        AAPP::Runner::render( 'plan draft', $drafted );
+        my $p_rc;
+        ( $p_rc, $pf ) = AAPP::Plan::plan_file( $query, 'tdd' );
+        if ( $p_rc != RETURN_OK ) {
+            return ( RETURN_FAIL, $pf );
         }
     }
-    if ( AAPP::Plan::refuse_unless_incubator( $pf, 'TDD' ) != RETURN_OK ) {
-        return RETURN_FAIL;
+    my ( $i_rc, $i_why ) = AAPP::Plan::refuse_unless_incubator( $pf, 'TDD' );
+    if ( $i_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $i_why );
     }
     my $declared = 0;
-    my $rc       = AAPP::Plan::plan_edit(
+    my ( $rc, $why ) = AAPP::Plan::plan_edit(
         $pf,
         sub {
             my ($doc) = @_;
@@ -83,23 +90,22 @@ sub declare
         }
     );
     if ($declared) {
-        AAPP::Logger::print_msg( 'ERROR', '[TDD Refusal] Plan already has TDD failure test sections declared.' );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, '[TDD Refusal] Plan already has TDD failure test sections declared.' );
     }
     if ( $rc != RETURN_OK ) {
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, $why );
     }
     my $pid = AAPP::Plan::id_of($pf);
     my $rel = 'current/' . File::Basename::basename($pf);
-    if ( AAPP::CommitEngine::plans_commit( "plan(refine): declare failure tests for $pid", $rel ) != RETURN_OK ) {
-        return RETURN_ERROR;
+    my ( $c_rc, $c_why ) = AAPP::CommitEngine::plans_commit( "plan(refine): declare failure tests for $pid", $rel );
+    if ( $c_rc != RETURN_OK ) {
+        return ( RETURN_ERROR, $c_why );
     }
     AAPP::Plan::hook( 'post-tdd', AAPP::Plan::hook_data( command => '"plan"', event => '"tdd"', plan_id => AAPP::JSON::json_str($pid), plan_file => AAPP::JSON::json_str($rel) ) );
     AAPP::Logger::log_event( 'tdd', 'tdd', { id => $pid, file => $rel } );
     @{$data}{qw(plan_id file)} = ( $pid, $rel );
-    AAPP::Logger::print_msg( 'NOTICE', '🧪 [TDD] Declared failure test sections in ' . File::Basename::basename($pf) . '.' );
-    AAPP::Plan::say_line("   Next: Enumerate failure assertions in §3 and declared test files in §4 (via '/aapp-tdd' or manual edit).");
-    return RETURN_OK;
+    return ( RETURN_OK,
+        '🧪 [TDD] Declared failure test sections in ' . File::Basename::basename($pf) . ".\n   Next: Enumerate failure assertions in §3 and declared test files in §4 (via '/aapp-tdd' or manual edit)." );
 }
 
 # Usage     : inject($doc)

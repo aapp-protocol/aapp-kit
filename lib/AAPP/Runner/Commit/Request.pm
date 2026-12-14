@@ -10,8 +10,9 @@ use File::Spec ();
 use AAPP::Attribution ();
 use AAPP::CommitEngine ();
 use AAPP::Config      ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR);
 use AAPP::Doc::Plan      ();
+use AAPP::Logger         ();
 use AAPP::MiniPlan       ();
 use AAPP::Paths          ();
 use AAPP::Plan           ();
@@ -55,7 +56,7 @@ sub run
 }
 
 # Usage     : my $answer = fail(\%c, $message [, $rc])
-# Purpose   : A refusal of this form, with the notices gathered so far.
+# Purpose   : A refusal of this form.
 # Returns   : The result.
 sub fail
 {
@@ -72,7 +73,7 @@ sub with_done
     my ($c) = @_;
     my $lf = AAPP::State::ledger_file( $c->{pf} );
     if ( defined $lf && $lf ne $c->{pf} ) {
-        my ( $u_rc, $u_why ) = AAPP::Runner::Commit::kit( $c, sub { return AAPP::Plan::refuse_uncommitted( $lf, 'Commit' ) } );
+        my ( $u_rc, $u_why ) = AAPP::Plan::refuse_uncommitted( $lf, 'Commit' );
         return fail( $c, $u_why ) if $u_rc != RETURN_OK;
     }
     my ( $r_rc, $r ) = request_of( $c, $lf );
@@ -86,21 +87,15 @@ sub with_done
     }
     my ( $s_rc, $s_why ) = staged_only( $r, 1 );
     return fail( $c, $s_why ) if $s_rc != RETURN_OK;
-    my ( $c_rc, $c_why, $written ) = AAPP::Runner::Commit::synced_changelog($c);
-    return fail( $c, $c_why ) if $c_rc != RETURN_OK;
+    my ( $c_rc, $written ) = AAPP::Runner::Commit::changelog_sync( $c->{pf}, $c->{pid} );
+    return fail( $c, $written ) if $c_rc != RETURN_OK;
     my ( $a_rc, $sha ) = amendment_commit( $c, "R$r->{n}" );
     return fail( $c, $sha, $a_rc ) if $a_rc != RETURN_OK;
     my $rel = File::Spec->abs2rel( $lf, AAPP::State::plans_root() );
-    my ($p_rc) = AAPP::Runner::Commit::kit(
-        $c,
-        sub {
-            return AAPP::Plan::request_set_state( $lf, $r->{n}, 'committed' ) == RETURN_OK
-                ? AAPP::CommitEngine::plans_commit( "plan(record): R$r->{n} committed for $c->{pid}", $rel )
-                : RETURN_FAIL;
-        }
-    );
-    if ( ( $p_rc // RETURN_FAIL ) != RETURN_OK ) {
-        return fail( $c, "R$r->{n}'s commit $sha is made, but the request was not marked; its 'done' still finds it by the trailer.", RETURN_ERROR );
+    my ( $p_rc, $p_why ) = AAPP::Plan::request_set_state( $lf, $r->{n}, 'committed' );
+    ( $p_rc, $p_why ) = AAPP::CommitEngine::plans_commit( "plan(record): R$r->{n} committed for $c->{pid}", $rel ) if $p_rc == RETURN_OK;
+    if ( $p_rc != RETURN_OK ) {
+        return fail( $c, ( $p_why ne '' ? "$p_why\n   " : '' ) . "R$r->{n}'s commit $sha is made, but the request was not marked; its 'done' still finds it by the trailer.", RETURN_ERROR );
     }
     my $branch = AAPP::Runner::Commit::branch_name();
     AAPP::Runner::Commit::observed( 'amendment', $c, $sha, $branch, $written, owner => $r->{requester} );
@@ -154,18 +149,23 @@ sub amendment_commit
     my ( $i_rc, $i_why ) = AAPP::Runner::Commit::identity($c);
     return ( $i_rc, $i_why ) if $i_rc != RETURN_OK;
     my $tmp = AAPP::Runner::Commit::message_file( $c->{msg} );
-    my ($d_rc) = AAPP::Runner::Commit::kit( $c, sub { return AAPP::Attribution::attribution_decorate( $tmp, $c->{identity} ) } );
-    if ( ( $d_rc // 1 ) != 0 || add_trailer( $tmp, "Amendment: $record" ) != RETURN_OK ) {
+    my ( $d_rc, $d_why ) = AAPP::Attribution::attribution_decorate( $tmp, $c->{identity} );
+    if ( $d_rc != RETURN_OK ) {
         unlink($tmp);
-        return ( RETURN_FAIL, 'Could not write the commit message (attribution or the Amendment trailer).' );
+        return ( $d_rc, $d_why );
+    }
+    if ( add_trailer( $tmp, "Amendment: $record" ) != RETURN_OK ) {
+        unlink($tmp);
+        return ( RETURN_FAIL, 'Could not write the Amendment trailer into the commit message.' );
     }
     my ( $ok, $sha ) = AAPP::Git::Index::commit( AAPP::Runner::Commit::read_text($tmp), { show => 1, short => 1, env => { AAPP_COMMIT_HELPER => 1, AAPP_AMENDMENT => $record } } );
     unlink($tmp);
     if ( $ok != RETURN_OK ) {
         return ( RETURN_ERROR, "$record\'s commit was not made; git and its hooks said why above." );
     }
-    if ( AAPP::Runner::Commit::attach_note( $c, $sha ) != RETURN_OK ) {
-        return ( RETURN_FAIL, "Note attachment failed for $sha." );
+    my ( $n_rc, $n_why ) = AAPP::Runner::Commit::attach_note( $c, $sha );
+    if ( $n_rc != RETURN_OK ) {
+        return ( $n_rc, $n_why );
     }
     return ( RETURN_OK, $sha );
 }
@@ -281,13 +281,12 @@ sub leave_worktree
 sub landed
 {
     my ( $c, $m, $mp, $parent, $subject, $sha0 ) = @_;
-    my @land;
-    my ( undef, $why ) = AAPP::Runner::Commit::kit( $c, sub { @land = AAPP::MiniPlan::land( $m, $mp, $parent, $c->{msg}, $subject ); return $land[0] } );
-    if ( ( $land[0] // RETURN_FAIL ) != RETURN_OK ) {
+    my ( $rc, $sha ) = AAPP::MiniPlan::land( $m, $mp, $parent, $c->{msg}, $subject );
+    if ( $rc != RETURN_OK ) {
         my $record = ( split( /:/, $subject ) )[0];
-        return ( RETURN_FAIL, ( $why ne '' ? "$why\n   " : '' ) . "$record\'s commit $sha0 stays in $m->{wt_rel}; fix what is named, then land it with 'aapp commit amend' there." );
+        return ( RETURN_FAIL, ( ( $sha // '' ) ne '' ? "$sha\n   " : '' ) . "$record\'s commit $sha0 stays in $m->{wt_rel}; fix what is named, then land it with 'aapp commit amend' there." );
     }
-    return ( RETURN_OK, $land[1] );
+    return ( RETURN_OK, $sha );
 }
 
 # Usage     : my $answer = land_request(\%c, $m, $ledger_file, $r, $sha0)
@@ -311,28 +310,19 @@ sub land_request
     my @rels = ( File::Spec->abs2rel( $lf, $plans ), $m->{file_rel} );
     push @rels, File::Spec->abs2rel( $of, $plans ) if defined $of && !AAPP::Plan::same_file( $of, $lf );
     unlink($mp);
-    my ($p_rc) = AAPP::Runner::Commit::kit(
-        $c,
-        sub {
-            return RETURN_FAIL if AAPP::Plan::request_set_state( $lf, $r->{n}, "closed · landed `$sha`" ) != RETURN_OK || !defined $of;
-            return RETURN_FAIL if AAPP::Plan::record_in_owner( $of, $r, $sha ) != RETURN_OK;
-            return AAPP::CommitEngine::plans_commit( "plan(record): R$r->{n} landed on $parent", @rels );
-        }
-    );
-    if ( ( $p_rc // RETURN_FAIL ) != RETURN_OK ) {
-        return fail( $c, "R$r->{n} landed on $parent ($sha), but its records were not committed; record it by hand: R$r->{n} closed · landed `$sha`.", RETURN_ERROR );
+    my ( $p_rc, $p_why ) = AAPP::Plan::request_set_state( $lf, $r->{n}, "closed · landed `$sha`" );
+    ( $p_rc, $p_why ) = defined $of ? AAPP::Plan::record_in_owner( $of, $r, $sha ) : ( RETURN_FAIL, "$r->{requester} is in neither current/ nor the archive." )
+        if $p_rc == RETURN_OK;
+    ( $p_rc, $p_why ) = AAPP::CommitEngine::plans_commit( "plan(record): R$r->{n} landed on $parent", @rels ) if $p_rc == RETURN_OK;
+    if ( $p_rc != RETURN_OK ) {
+        return fail( $c, ( $p_why ne '' ? "$p_why\n   " : '' ) . "R$r->{n} landed on $parent ($sha), but its records were not committed; record it by hand: R$r->{n} closed · landed `$sha`.", RETURN_ERROR );
     }
     require AAPP::Runner::Amend;
-    AAPP::Runner::Commit::kit(
-        $c,
-        sub {
-            return AAPP::Runner::Amend::report( { action => 'land', id => $r->{requester}, ledger => AAPP::Plan::id_of($lf) },
-                { record => 'request', record_id => "R$r->{n}", by => $r->{requester}, reason => $r->{summary}, file => $r->{path}, branch => $parent, landed => $sha } );
-        }
-    );
+    AAPP::Runner::Amend::report( { action => 'land', id => $r->{requester}, ledger => AAPP::Plan::id_of($lf) },
+        { record => 'request', record_id => "R$r->{n}", by => $r->{requester}, reason => $r->{summary}, file => $r->{path}, branch => $parent, landed => $sha } );
     AAPP::Runner::Commit::observed( 'land', $c, $sha, $parent, 0, owner => $r->{requester}, landed_on => $parent );
     rebase_after_landing( $c, $r->{requester}, $parent );
-    AAPP::Runner::Commit::kit( $c, sub { return AAPP::Plan::freed_notice( $r->{path} ) } );
+    AAPP::Plan::freed_notice( $r->{path} );
     return AAPP::Runner::Commit::answer( $c, RETURN_OK, "R$r->{n} landed on $parent ($sha); it is closed and recorded in $r->{requester}.",
         { plan_id => $c->{pid}, sha => $sha, branch => $parent, record => "R$r->{n}", landed_on => $parent } );
 }
@@ -370,7 +360,7 @@ sub correction_commit
     if ( !grep { $_ eq $bullet } @{ AAPP::Plan::read_lines("$root/CHANGELOG.md") // [] } ) {
         my ( $p_rc, $p_why ) = AAPP::Runner::Commit::changelog_put( "$root/CHANGELOG.md", 'Fixed', $bullet, '', "C$k\'s line" );
         return fail( $c, $p_why ) if $p_rc != RETURN_OK;
-        AAPP::Runner::Commit::notice( $c, "📜 Wrote C$k\'s line to CHANGELOG.md." );
+        AAPP::Logger::print_msg( RETURN_OK, "📜 Wrote C$k\'s line to CHANGELOG.md.", 1 );
     }
     my ( $a_rc, $sha0 ) = amendment_commit( $c, "C$k" );
     return fail( $c, $sha0, $a_rc ) if $a_rc != RETURN_OK;
@@ -398,39 +388,32 @@ sub land_correction
         my $old = $cl->{line};
         my $new = AAPP::Doc::Plan::correction_render( { %{$cl}, state => $state } );
         my $ok  = 0;
-        return AAPP::Plan::plan_edit( $af, sub { return $ok = $_[0]->replace_line( $old, $new ) ? 1 : 0 } ) == RETURN_OK && $ok ? RETURN_OK : RETURN_FAIL;
+        my ( $e_rc, $e_why ) = AAPP::Plan::plan_edit( $af, sub { return $ok = $_[0]->replace_line( $old, $new ) ? 1 : 0 } );
+        return $e_rc != RETURN_OK ? ( RETURN_FAIL, $e_why ) : $ok ? ( RETURN_OK, '' ) : ( RETURN_FAIL, "C${k}'s line is no longer in $af_rel." );
     };
     my ( $l_rc, $sha ) = landed( $c, $m, $mp, $dev, "C$k: $cl->{reason}", $sha0 );
     if ( $l_rc != RETURN_OK ) {
         if ( $cl->{state} ne 'committed' ) {
-            my ($m_rc) = AAPP::Runner::Commit::kit( $c, sub { return $set->('committed') == RETURN_OK ? AAPP::CommitEngine::plans_commit( "plan(record): C$k committed for $pid", $af_rel ) : RETURN_FAIL } );
-            AAPP::Runner::Commit::notice( $c, "C${k}'s line could not be marked committed.", 'warning' ) if ( $m_rc // RETURN_FAIL ) != RETURN_OK;
+            my ( $m_rc, $m_why ) = $set->('committed');
+            ( $m_rc, $m_why ) = AAPP::CommitEngine::plans_commit( "plan(record): C$k committed for $pid", $af_rel ) if $m_rc == RETURN_OK;
+            AAPP::Logger::print_msg( RETURN_WARN, "C${k}'s line could not be marked committed." . ( $m_why ne '' ? "\n   $m_why" : '' ), 1 ) if $m_rc != RETURN_OK;
         }
         return fail( $c, $sha );
     }
     unlink($mp);
     my @open = grep { !( $_->{plan_id} eq $pid && $_->{correction} == $k ) } AAPP::Plan::corrections();
-    my ($p_rc) = AAPP::Runner::Commit::kit(
-        $c,
-        sub {
-            return RETURN_FAIL if $set->("landed `$sha`") != RETURN_OK || AAPP::Plan::correction_set(@open) != RETURN_OK;
-            return AAPP::CommitEngine::plans_commit( "plan(record): C$k landed on $dev", $af_rel, $AAPP::Plan::QUEUE_FILE, $m->{file_rel} );
-        }
-    );
-    if ( ( $p_rc // RETURN_FAIL ) != RETURN_OK ) {
-        return fail( $c, "C$k landed on $dev ($sha), but its records were not committed; record it by hand: C$k landed `$sha`.", RETURN_ERROR );
+    my ( $p_rc, $p_why ) = $set->("landed `$sha`");
+    ( $p_rc, $p_why ) = ( RETURN_FAIL, "Could not write $AAPP::Plan::QUEUE_FILE." ) if $p_rc == RETURN_OK && AAPP::Plan::correction_set(@open) != RETURN_OK;
+    ( $p_rc, $p_why ) = AAPP::CommitEngine::plans_commit( "plan(record): C$k landed on $dev", $af_rel, $AAPP::Plan::QUEUE_FILE, $m->{file_rel} ) if $p_rc == RETURN_OK;
+    if ( $p_rc != RETURN_OK ) {
+        return fail( $c, ( $p_why ne '' ? "$p_why\n   " : '' ) . "C$k landed on $dev ($sha), but its records were not committed; record it by hand: C$k landed `$sha`.", RETURN_ERROR );
     }
     require AAPP::Runner::Amend;
-    AAPP::Runner::Commit::kit(
-        $c,
-        sub {
-            return AAPP::Runner::Amend::report( { action => 'land', id => $pid, ledger => $pid },
-                { record => 'correction', record_id => "C$k", by => $cl->{requester}, reason => $cl->{reason}, file => join( ', ', @{ $cl->{files} } ), branch => $dev, landed => $sha } );
-        }
-    );
+    AAPP::Runner::Amend::report( { action => 'land', id => $pid, ledger => $pid },
+        { record => 'correction', record_id => "C$k", by => $cl->{requester}, reason => $cl->{reason}, file => join( ', ', @{ $cl->{files} } ), branch => $dev, landed => $sha } );
     AAPP::Runner::Commit::observed( 'land', $c, $sha, $dev, 0, owner => $pid, landed_on => $dev );
     rebase_after_landing( $c, $cl->{requester}, $dev );
-    AAPP::Runner::Commit::kit( $c, sub { return AAPP::Plan::freed_notice( @{ $cl->{files} } ) } );
+    AAPP::Plan::freed_notice( @{ $cl->{files} } );
     return AAPP::Runner::Commit::answer( $c, RETURN_OK, "C$k landed on $dev ($sha); it is recorded in $pid.",
         { plan_id => $c->{pid}, sha => $sha, branch => $dev, record => "C$k", landed_on => $dev } );
 }
@@ -453,15 +436,16 @@ sub rebase_after_landing
         my ( $wt, $br ) = AAPP::Plan::worktree_abs($pf);
         next if !defined $wt || !defined $br || ( AAPP::Git::History::is_ancestor( $ref, $br ) )[1];
         if ( $id eq $requester && -d $wt ) {
-            my ($rb) = AAPP::Runner::Commit::kit( $c, sub { return AAPP::Rebase::rebase_onto( $wt, $ref, $id, "aapp plan rebase $id" ) } );
-            if ( ( $rb // RETURN_FAIL ) == RETURN_OK ) {
-                AAPP::Runner::Commit::notice( $c, "🔁 $id rebased onto $parent." );
+            my ( $rb, $rb_why ) = AAPP::Rebase::rebase_onto( $wt, $ref, $id, "aapp plan rebase $id" );
+            AAPP::Runner::Commit::warned( $c, $rb_why ) if $rb != RETURN_OK;
+            if ( $rb == RETURN_OK ) {
+                AAPP::Logger::print_msg( RETURN_OK, "🔁 $id rebased onto $parent.", 1 );
                 next;
             }
         }
         push @behind, $id;
     }
-    AAPP::Runner::Commit::notice( $c, "Rebase onto $parent: " . join( ', ', map {"aapp plan rebase $_"} @behind ) ) if @behind;
+    AAPP::Logger::print_msg( RETURN_OK, "Rebase onto $parent: " . join( ', ', map {"aapp plan rebase $_"} @behind ), 1 ) if @behind;
     return 1;
 }
 

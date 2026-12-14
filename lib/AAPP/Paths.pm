@@ -11,7 +11,7 @@ BEGIN {
 
 use Cwd ();
 use POSIX ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR DEFAULT_LOCK_WAIT LOCK_STALE_SECONDS LOCK_FIRST_STEP
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR DEFAULT_LOCK_WAIT LOCK_STALE_SECONDS LOCK_FIRST_STEP
     LOCK_MAX_AGE LOCK_AGE_MARGIN DEFAULT_ISSUE_FIX_WAIT REVIEW_RFC_DIR
     KIT_DIR_NAME DATA_HOME_DEFAULT BIN_HOME_DEFAULT SYS_CONF_DIR_DEFAULT USER_CONF_DIR_DEFAULT);
 use AAPP::Logger ();
@@ -198,10 +198,10 @@ sub kit_dir
     return Cwd::realpath($kit);
 }
 
-# Usage     : my $path = template_path('documents/plan-template.md')
+# Usage     : my ($rc, $path) = template_path('documents/plan-template.md')
 # Purpose   : The one template resolver: <home>/<relative>, the home being $AAPP_TEMPLATES when set,
 #             else the kit's templates/ (kit_dir). Nothing else is looked at.
-# Returns   : The path; undef after an [ ERROR ] line naming the path and 'aapp install'.
+# Returns   : (RETURN_OK, $path), or (RETURN_FAIL, $message) naming the path and 'aapp install'.
 sub template_path
 {
     my ($relative) = @_;
@@ -214,11 +214,10 @@ sub template_path
         $home = "$kit/templates" if defined $kit;
     }
     if ( defined $home && -f "$home/$relative" ) {
-        return "$home/$relative";
+        return ( RETURN_OK, "$home/$relative" );
     }
     my $where = defined $home ? "$home/$relative" : "templates/$relative (no kit found)";
-    AAPP::Logger::print_msg( 'ERROR', "[Template] $where not found. Run 'aapp install' to restore the kit's templates." );
-    return;
+    return ( RETURN_FAIL, "[Template] $where not found. Run 'aapp install' to restore the kit's templates." );
 }
 
 # Usage     : my $home = home_dir()
@@ -555,11 +554,13 @@ sub holder_alive
     return $!{EPERM} ? 1 : 0;
 }
 
-# Usage     : my $rc = lock_acquire('integrate/develop', undef, 'develop integration' [, 'aapp.issueFixWait'])
-# Purpose   : Takes a named lock, waiting up to $limit seconds (default lock_wait) with growing steps; a
-#             lock whose holder is gone is taken over. Re-entrant within one process. A refusal names
-#             the setting that raises the limit ($key, default aapp.lockWait).
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line when still held at the limit; RETURN_ERROR outside a repository.
+# Usage     : my ($rc, $message) = lock_acquire('integrate/develop', undef, 'develop integration' [, 'aapp.issueFixWait'])
+# Purpose   : Takes a named lock, waiting up to $limit seconds (default lock_wait) with growing steps,
+#             each wait and each take-over of a lock whose holder is gone printed as a step's warning.
+#             Re-entrant within one process. A refusal names the setting that raises the limit ($key,
+#             default aapp.lockWait).
+# Returns   : (RETURN_OK, ''); (RETURN_FAIL, $message) when still held at the limit; (RETURN_ERROR,
+#             $message) outside a repository or when the lock cannot be written.
 sub lock_acquire
 {
     my ( $name, $limit, $label, $key ) = @_;
@@ -568,11 +569,10 @@ sub lock_acquire
     $key   //= 'aapp.lockWait';
     my $lock = lock_path($name);
     if ( !defined $lock ) {
-        AAPP::Logger::print_msg( 'ERROR', "Cannot place the $label lock: not in a git repository." );
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, "Cannot place the $label lock: not in a git repository." );
     }
     if ( defined $held_locks{$lock} && $held_locks{$lock} == $$ ) {
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
     my $waited = 0;
     my $step   = LOCK_FIRST_STEP;
@@ -581,37 +581,36 @@ sub lock_acquire
         if ( !defined $pid ) {
             my $mtime = ( stat($lock) )[9] // time();
             if ( time() - $mtime >= LOCK_STALE_SECONDS ) {
-                AAPP::Logger::print_msg( 'WARN', "Taking over the stale $label lock (no holder PID)." );
+                AAPP::Logger::print_msg( RETURN_WARN, "Taking over the stale $label lock (no holder PID).", 1 );
                 _remove_lock($lock);
                 next;
             }
         } elsif ( !holder_alive($pid) ) {
-            AAPP::Logger::print_msg( 'WARN', "Taking over the stale $label lock (holder PID $pid is gone)." );
+            AAPP::Logger::print_msg( RETURN_WARN, "Taking over the stale $label lock (holder PID $pid is gone).", 1 );
             _remove_lock($lock);
             next;
         }
         if ( $waited >= $limit ) {
             my $by   = defined $pid ? " by process $pid" : '';
             my $info = _lock_info($lock);
-            AAPP::Logger::print_msg( 'ERROR', "The $label lock is still held$by$info; waited ${waited}s (limit ${limit}s). Retry when the holder finishes, or raise the limit with 'git config $key <" . ( $key eq 'aapp.lockWait' ? 'seconds' : 'minutes' ) . ">'." );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, "The $label lock is still held$by$info; waited ${waited}s (limit ${limit}s). Retry when the holder finishes, or raise the limit with 'git config $key <" . ( $key eq 'aapp.lockWait' ? 'seconds' : 'minutes' ) . ">'." );
         }
         my $by = defined $pid ? " by PID $pid" : '';
-        AAPP::Logger::print_msg( 'WARN', "The $label lock is held$by; waiting ${step}s (elapsed ${waited}s)." );
+        AAPP::Logger::print_msg( RETURN_WARN, "The $label lock is held$by; waiting ${step}s (elapsed ${waited}s).", 1 );
         sleep($step);
         $waited += $step;
         $step   += 1;
     }
     my $fh;
     if ( !open( $fh, '>', "$lock/pid" ) ) {
-        AAPP::Logger::print_msg( 'ERROR', "Cannot write $lock/pid: $!" );
+        my $why = $!;
         _remove_lock($lock);
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, "Cannot write $lock/pid: $why" );
     }
     print {$fh} "$$\n";
     close($fh);
     $held_locks{$lock} = $$;
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : lock_release('integrate/develop')

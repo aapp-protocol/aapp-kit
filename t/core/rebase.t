@@ -198,7 +198,7 @@ sub test_kept_id_refuses_set_aside
             AAPP::Tests::write_text( "$p->{wt}/$p->{file}", "mine\n" );
             my $r = $self->lib_call( 'rebase', 'set_aside', $p->{wt}, $p->{id} );
             $self->eq_or_die( $r->{ret}[0], 0, 'a second set-aside for a kept id refuses' );
-            $self->match_or_die( $r->{out} . $r->{err}, qr{still kept as refs/aapp/stash/rb-kept}, 'the refusal names the ref' );
+            $self->match_or_die( $r->{ret}[1], qr{still kept as refs/aapp/stash/rb-kept}, 'the refusal names the ref' );
             $self->eq_or_die( AAPP::Tests::read_text("$p->{wt}/$p->{file}"), "mine\n", 'the work stays in the worktree' );
             $self->ok_cmd( 'git', 'update-ref', '-d', "refs/aapp/stash/$p->{id}" );
             $self->ok_cmd( 'git', '-C', $p->{wt}, 'checkout', '-q', '--', $p->{file} );
@@ -219,7 +219,7 @@ sub test_rebase_conflict_leaves_branch_and_work
             my $tip = head_of( $self, $p->{wt} );
             my $r   = rebase( $self, $p );
             $self->eq_or_die( $r->{ret}[0], 0, 'a rebase that stops fails' );
-            $self->match_or_die( $r->{out} . $r->{err}, qr{stops at \S+ branch work for stop with conflicts in rb-stop\.txt; it was undone}, 'the commit and the files are named' );
+            $self->match_or_die( $r->{ret}[1], qr{stops at \S+ branch work for stop with conflicts in rb-stop\.txt; it was undone}, 'the commit and the files are named' );
             $self->eq_or_die( head_of( $self, $p->{wt} ), $tip, 'the branch is at its tip' );
             $self->eq_or_die( AAPP::Tests::read_text("$p->{wt}/rb-stop-local.txt"), "local\n", 'the work is back' );
             $self->eq_or_die( $self->lib_call( 'rebase', 'in_progress', $p->{wt} )->{ret}[0], 0, 'no rebase is left in progress' );
@@ -242,7 +242,7 @@ sub test_unfinished_rebase_refused
             $self->eq_or_die( $self->lib_call( 'rebase', 'in_progress', $p->{wt} )->{ret}[0], 1, 'a stopped rebase is seen' );
             my $r = rebase( $self, $p );
             $self->eq_or_die( $r->{ret}[0], 0, 'rebase_onto refuses' );
-            $self->match_or_die( $r->{out} . $r->{err}, qr{An unfinished rebase is in}, 'the refusal says why' );
+            $self->match_or_die( $r->{ret}[1], qr{An unfinished rebase is in}, 'the refusal says why' );
             $self->ok_cmd( 'git', '-C', $p->{wt}, 'rebase', '--abort' );
         }
     );
@@ -286,7 +286,7 @@ sub test_apply_conflict_keeps_markers_and_ref
             my $r = rebase( $self, $p );
             $self->eq_or_die( $r->{ret}[0], 0, 'a conflicting put-back fails' );
             on_parent( $self, $p );
-            $self->match_or_die( $r->{out} . $r->{err}, qr{conflicts in rb-apply-shared\.txt.*kept as refs/aapp/stash/rb-apply.*'again rb-apply' again}s, 'the files, the ref and the command are named' );
+            $self->match_or_die( $r->{ret}[1], qr{conflicts in rb-apply-shared\.txt.*kept as refs/aapp/stash/rb-apply.*'again rb-apply' again}s, 'the files, the ref and the command are named' );
             $self->match_or_die( AAPP::Tests::read_text("$p->{wt}/rb-apply-shared.txt"), qr/^<{7}/m, 'the conflict markers are on disk' );
             $self->true_or_die( ( grep { $_ eq 'refs/aapp/stash/rb-apply' } kit_refs( $self, $p->{id} ) ) ? 1 : 0, 'the ref is kept' );
             AAPP::Tests::write_text( "$p->{wt}/rb-apply-shared.txt", "resolved\n" );
@@ -309,7 +309,7 @@ sub test_put_back_after_resolving_finishes
             rebase( $self, $p );
             my $r = $self->lib_call( 'rebase', 'put_back', $p->{wt}, $p->{id}, "again $p->{id}" );
             $self->eq_or_die( $r->{ret}[0], 0, 'a put-back with markers left refuses' );
-            $self->match_or_die( $r->{out} . $r->{err}, qr{Conflict markers remain in rb-finish-shared\.txt}, 'the file is named' );
+            $self->match_or_die( $r->{ret}[1], qr{Conflict markers remain in rb-finish-shared\.txt}, 'the file is named' );
             AAPP::Tests::write_text( "$p->{wt}/rb-finish-shared.txt", "resolved\n" );
             $self->eq_or_die( $self->lib_call( 'rebase', 'put_back', $p->{wt}, $p->{id} )->{ret}[0], 1, 'once resolved, put_back finishes' );
             $self->eq_or_die( AAPP::Tests::read_text("$p->{wt}/rb-finish-shared.txt"), "resolved\n", 'the resolution is kept' );

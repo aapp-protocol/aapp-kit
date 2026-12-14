@@ -2,7 +2,7 @@
 
 ## Ingress
 - the modifiers (tokens, after the names, in any order): `list` (show the tests, run nothing), `strict` (export `AAPP_TEST_SANDBOX_STRICT=1`), `bail` (no test starts after the first failure; running ones finish), `jobs <n>` (up to `<n>` workers at once); the trailing flags `quiet` (one line per file) and `json` (the result as one document; the run's lines on stderr)
-- reads: `aapp.testMode` (`parallel` default or `linear` for 1 worker) and `aapp.testWorkers` (2+ in parallel mode), else `getconf _NPROCESSORS_ONLN` rounded down to a multiple of 4 (`10` -> `8`, `12` -> `12`, below `4` -> CPU count, `1` with a notice when unreadable)
+- reads: `aapp.testMode` (`parallel` default or `linear` for 1 worker) and `aapp.testWorkers` (2+ in parallel mode), else `getconf _NPROCESSORS_ONLN` rounded down to a multiple of 4 (`10` -> `8`, `12` -> `12`, below `4` -> CPU count, `1` with a warning step when unreadable)
 - `verb` (its word): select contract-derived verb suites in `t/verb/` (and core suites)
     `verb <name>…`: run `t/verb/<name>.t` or `t/verb/<name>/*.t`
     `verb` alone: run every `t/verb/*.t` and `t/verb/*/*.t`

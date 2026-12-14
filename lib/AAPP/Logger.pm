@@ -7,11 +7,13 @@ use 5.026;
 
 use POSIX ();
 use Fcntl qw(:flock);
-use AAPP::Constants qw(DEBUG_LEVEL LOG_KEY);
+use AAPP::Constants qw(LOG_KEY VERBOSITY_KEY DEFAULT_VERBOSITY RETURN_OK RETURN_WARN RETURN_FAIL %EXIT_FOR);
 use AAPP::Config ();
 use AAPP::Paths ();
 
-our $quiet     = 0;
+our $verbosity = DEFAULT_VERBOSITY;
+our $to_stderr = 0;
+our $command   = '';
 our @EVENTS    = ();
 our $SEQ       = 0;
 our $HAVE_JSON;
@@ -71,22 +73,99 @@ sub clear_events
     return 1;
 }
 
-# Usage     : AAPP::Logger::print_msg('NOTICE', $message)
-# Purpose   : Prints one line for the agent in the standard format, and logs it.
-#             NOTICE and INFO go to STDOUT (not with $quiet); WARN, ERROR and FATAL to STDERR.
+# Usage     : AAPP::Logger::print_msg($rc, $message, $level)
+# Purpose   : The one printer of a message: [ TAG ] [ <command> ] <message>, the tag from the rc, printed
+#             and logged when $level (0 the final message, 1 a step) is within $verbosity. ERROR and WARN go
+#             to STDERR, NOTICE and INFO to STDOUT; every line to STDERR under json ($to_stderr).
 # Returns   : 1
 sub print_msg
 {
-    my ( $tag, $message ) = @_;
-    my $to_err = $tag =~ /^(?:WARN|ERROR|FATAL)$/;
-    if ($to_err) {
-        utf8_layer( \*STDERR );
-        printf STDERR "[ %-6s ] %s\n", $tag, $message;
-    } elsif ( !$quiet ) {
-        utf8_layer( \*STDOUT );
-        printf STDOUT "[ %-6s ] %s\n", $tag, $message;
+    my ( $rc, $message, $level ) = @_;
+    my $tag = tag_of( $rc, $level );
+    if ( !defined $message || $message eq '' || $level > $verbosity ) {
+        return 1;
     }
-    log_output( 0, $tag, $message );
+    my $line = message_line( $tag, $message );
+    my $fh   = ( $to_stderr || $tag eq 'ERROR' || $tag eq 'WARN' ) ? \*STDERR : \*STDOUT;
+    utf8_layer($fh);
+    print {$fh} "$line\n";
+    log_output($line);
+    return 1;
+}
+
+# Usage     : my $tag = tag_of($rc, $level)
+# Purpose   : The tag a return number prints with: ERROR for a failure, WARN for RETURN_WARN, NOTICE at
+#             level 0 and INFO at level 1 for RETURN_OK. An undeclared rc or level is a defect: it dies.
+# Returns   : The tag.
+sub tag_of
+{
+    my ( $rc, $level ) = @_;
+    if ( !defined $rc || !exists $EXIT_FOR{$rc} ) {
+        die( "AAPP: print_msg was given the undeclared rc '" . ( $rc // 'undef' ) . "'" );
+    }
+    if ( !defined $level || ( $level ne '0' && $level ne '1' ) ) {
+        die( "AAPP: print_msg was given the level '" . ( $level // 'undef' ) . "'; it takes 0 or 1" );
+    }
+    if ( $rc == RETURN_OK ) {
+        return $level == 0 ? 'NOTICE' : 'INFO';
+    }
+    if ( $rc == RETURN_WARN ) {
+        return 'WARN';
+    }
+    return 'ERROR';
+}
+
+# Usage     : my $line = message_line('NOTICE', 'Plan P-7 frozen.')
+# Purpose   : The printed line: the tag, then the command running ($command, when one is), then the text.
+# Returns   : The line.
+sub message_line
+{
+    my ( $tag, $message ) = @_;
+    my $where = $command ne '' ? "[ $command ] " : '';
+    return sprintf( "[ %-6s ] %s%s", $tag, $where, $message );
+}
+
+# Usage     : my ($rc, $level) = AAPP::Logger::verbosity_setting()
+# Purpose   : Reads aapp.verbosity: 0 prints and logs the final message only, 1 every step too.
+# Returns   : (RETURN_OK, 0 or 1), DEFAULT_VERBOSITY when unset; (RETURN_FAIL, $message) for another value.
+sub verbosity_setting
+{
+    my $v = AAPP::Config::get(VERBOSITY_KEY);
+    if ( !defined $v ) {
+        return ( RETURN_OK, DEFAULT_VERBOSITY );
+    }
+    if ( $v ne '0' && $v ne '1' ) {
+        return ( RETURN_FAIL, VERBOSITY_KEY . " is '$v'; it takes 0 or 1." );
+    }
+    return ( RETURN_OK, $v );
+}
+
+# Usage     : AAPP::Logger::hook_start('pre-commit')
+# Purpose   : A hook's run begins: its lines name the hook, aapp.verbosity sets what prints (a value it
+#             cannot take is a warning step and the default stands), and what is wrong with the settings
+#             (AAPP::Config::check) is said once, as a step's line.
+# Returns   : 1
+sub hook_start
+{
+    my ($name) = @_;
+    $command = $name;
+    my ( $rc, $level ) = verbosity_setting();
+    if ( $rc != RETURN_OK ) {
+        print_msg( RETURN_WARN, $level, 1 );
+    } else {
+        $verbosity = $level;
+    }
+    print_msg( AAPP::Config::check(), 1 );
+    return 1;
+}
+
+# Usage     : return AAPP::Logger::hook_refuse('[Pre-Commit] …', @lines)
+# Purpose   : A hook's refusal as its final message: the first line, then the others indented under it.
+# Returns   : 1, the hook's exit code.
+sub hook_refuse
+{
+    my ( $first, @rest ) = @_;
+    print_msg( RETURN_FAIL, join( "\n", $first, map {"   $_"} @rest ), 0 );
     return 1;
 }
 
@@ -103,20 +182,18 @@ sub utf8_layer
     return 1;
 }
 
-# Usage     : AAPP::Logger::log_output($min_debug, $tag, $message)
-# Purpose   : Appends a timestamped line to the log file when aapp.logFile is set and DEBUG_LEVEL >= $min_debug.
+# Usage     : AAPP::Logger::log_output($line)
+# Purpose   : Appends the time, then the printed line, to the log file when aapp.logFile is set.
 #             The log holds no emoji: symbols and their joiners are dropped, letters of every language kept.
 # Returns   : 1, or 0 when the log file cannot be written.
 sub log_output
 {
-    my ( $min_debug, $tag, $message ) = @_;
-    return 1 if DEBUG_LEVEL < $min_debug;
+    my ($line) = @_;
     my $file = log_file() // return 1;
-    my $text = $message =~ s/[\p{So}\x{200D}\x{20E3}\x{FE0E}\x{FE0F}]//gr;
+    my $text = $line =~ s/[\p{So}\x{200D}\x{20E3}\x{FE0E}\x{FE0F}]//gr;
     $text =~ s/ {2,}/ /g;
-    $text =~ s/^ +//;
     open( my $fh, '>>:encoding(UTF-8)', $file ) or return 0;
-    printf {$fh} "%s [%s] %s\n", POSIX::strftime( '%Y-%m-%d %H:%M:%S', localtime ), $tag, $text;
+    printf {$fh} "%s %s\n", POSIX::strftime( '%Y-%m-%d %H:%M:%S', localtime ), $text;
     close($fh) or return 0;
     return 1;
 }

@@ -169,7 +169,10 @@ sub test_template_path_reads_kit_only
     AAPP::Tests::write_text( "$kit/lib/AAPP/JSON.pm",                     "1;\n" );
     AAPP::Tests::write_text( "$kit/templates/documents/plan-template.md", "kit\n" );
     AAPP::Tests::write_text( 'templates/documents/rfc-template.md',       "checkout\n" );
-    my $at = sub { return $self->lib_call( { env => $_[0] }, 'paths', 'template_path', $_[1] )->{ret}[0] };
+    my $at = sub {
+        my ( $rc, $path ) = @{ $self->lib_call( { env => $_[0] }, 'paths', 'template_path', $_[1] )->{ret} };
+        return $rc == AAPP::Constants::RETURN_OK ? $path : undef;
+    };
     $self->eq_or_die( $at->( { AAPP_TEMPLATES => $home }, 'documents/plan-template.md' ), "$home/documents/plan-template.md", 'AAPP_TEMPLATES is the home when set' );
     $self->eq_or_die( $at->( { AAPP_TEMPLATES => '', AAPP_LIB => "$kit/lib" }, 'documents/plan-template.md' ),
         Cwd::realpath($kit) . '/templates/documents/plan-template.md', 'else the kit\'s templates/' );
@@ -184,8 +187,9 @@ sub test_template_path_missing_refuses
     my $home = "$self->{scratch}/tpl-empty";
     File::Path::make_path($home);
     my $r = $self->lib_call( { env => { AAPP_TEMPLATES => $home } }, 'paths', 'template_path', 'documents/none.md' );
-    $self->true_or_die( !defined $r->{ret}[0], 'a missing template gives no path' );
-    $self->match_or_die( $r->{out} . $r->{err}, qr{\Q$home/documents/none.md\E not found.*aapp install}, 'the refusal names the path and aapp install' );
+    $self->eq_or_die( $r->{ret}[0], AAPP::Constants::RETURN_FAIL, 'a missing template gives no path' );
+    $self->match_or_die( $r->{ret}[1], qr{\Q$home/documents/none.md\E not found.*aapp install}, 'the refusal names the path and aapp install' );
+    $self->eq_or_die( $r->{out} . $r->{err}, '', 'nothing printed' );
     return 1;
 }
 
@@ -259,8 +263,8 @@ sub test_lock_refusal_names_lock_wait
     my $r = $self->lib_call( { config => { 'aapp.lockWait' => '0' } }, 'paths', 'lock_acquire', 'test/held', undef, 'Test' );
     File::Path::remove_tree($lock);
     $self->eq_or_die( $r->{ret}[0], AAPP::Constants::RETURN_FAIL, 'a held lock is refused at the limit' );
-    $self->true_or_die( index( $r->{out} . $r->{err}, "raise the limit with 'git config aapp.lockWait <seconds>'" ) >= 0, 'naming aapp.lockWait', $r->{out} . $r->{err} );
-    $self->true_or_die( index( $r->{out} . $r->{err}, 'limit 0s' ) >= 0, 'with the wait it read', $r->{out} . $r->{err} );
+    $self->true_or_die( index( $r->{ret}[1], "raise the limit with 'git config aapp.lockWait <seconds>'" ) >= 0, 'naming aapp.lockWait', $r->{ret}[1] );
+    $self->true_or_die( index( $r->{ret}[1], 'limit 0s' ) >= 0, 'with the wait it read', $r->{ret}[1] );
     return 1;
 }
 

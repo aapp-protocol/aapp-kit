@@ -6,7 +6,7 @@ use utf8;
 use 5.026;
 
 use File::Basename ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR);
 use AAPP::CommitEngine ();
 use AAPP::Config       ();
 use AAPP::Doc::Plan    ();
@@ -33,7 +33,7 @@ our %WORDS = (
 # Usage     : AAPP::Runner::Offline->run(mount | unmount [force] | on | off | status | sync)
 # Purpose   : 'aapp offline': the .offline worktree (orphan branch `offline`, never pushed) where issues and
 #             draft plans are staged while the team's provider is unreachable, and their publishing. A bare
-#             'offline' answers the advisory. Each word prints its own lines.
+#             'offline' answers the advisory. Each word answers its message; status its view.
 # Returns   : The result: the word and, for status, what is staged; a refusal for an unknown word.
 sub run
 {
@@ -52,8 +52,8 @@ sub run
         return AAPP::Runner::refusal($parsed);
     }
     my %data = ( word => $word );
-    my $answer = $handler->( ( $parsed->{tokens}{force} ? 1 : 0 ), \%data );
-    return { rc => $answer, message => '', data => \%data, notices => [] };
+    my ( $answer, $message, $view ) = $handler->( ( $parsed->{tokens}{force} ? 1 : 0 ), \%data );
+    return { rc => $answer, message => $message, data => \%data, ( $view ? ( view => $view ) : () ) };
 }
 
 # Usage     : my $dir = _dir()
@@ -61,28 +61,27 @@ sub run
 # Returns   : The path.
 sub _dir { return AAPP::Paths::resolve()->{offline_dir}; }
 
-# Usage     : my $rc = _mount()
+# Usage     : my ($rc, $message) = _mount()
 # Purpose   : Creates or mounts .offline.
-# Returns   : What AAPP::Issue::offline_mount returns.
+# Returns   : The rc and message of AAPP::Issue::offline_mount.
 sub _mount { return AAPP::Issue::offline_mount(); }
 
-# Usage     : my $rc = _on()   /   my $rc = _off()
+# Usage     : my ($rc, $message) = _on()   /   my ($rc, $message) = _off()
 # Purpose   : Offline-only on (the provider is not asked) or off (it is asked again).
-# Returns   : RETURN_OK, or what AAPP::Config::set returns.
+# Returns   : RETURN_OK and what it means, or the rc and message of AAPP::Config::set.
 sub _on
 {
-    my $rc = AAPP::Config::set( 'aapp.offlineOnly', 'true' );
-    if ( $rc == RETURN_OK ) {
-        AAPP::Logger::print_msg( 'NOTICE', "Offline-only: the provider is not asked; issues and plans are staged in .offline. 'aapp offline off' ends it." );
+    my ( $rc, $message ) = AAPP::Config::set( 'aapp.offlineOnly', 'true' );
+    if ( $rc != RETURN_OK ) {
+        return ( $rc, $message );
     }
-    return $rc;
+    return ( RETURN_OK, "Offline-only: the provider is not asked; issues and plans are staged in .offline. 'aapp offline off' ends it." );
 }
 
 sub _off
 {
     AAPP::Config::unset('aapp.offlineOnly');
-    AAPP::Logger::print_msg( 'NOTICE', "The provider is asked again. Publish what is staged with 'aapp offline sync'." );
-    return RETURN_OK;
+    return ( RETURN_OK, "The provider is asked again. Publish what is staged with 'aapp offline sync'." );
 }
 
 # Usage     : my @lines = staged()
@@ -118,39 +117,35 @@ sub _drafts
     return @names;
 }
 
-# Usage     : my $rc = _unmount($force)
+# Usage     : my ($rc, $message) = _unmount($force)
 # Purpose   : Removes .offline; refused while anything is staged, unless forced (the branch keeps it).
-# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+# Returns   : RETURN_OK, RETURN_FAIL or RETURN_ERROR; the message.
 sub _unmount
 {
     my ($force) = @_;
     my $d = _dir();
     if ( !-e "$d/.git" ) {
-        AAPP::Logger::print_msg( 'INFO', '.offline is not mounted.' );
-        return RETURN_OK;
+        return ( RETURN_OK, '.offline is not mounted.' );
     }
     my @staged = staged();
     if ( @staged && !$force ) {
-        AAPP::Logger::print_msg( 'ERROR', '.offline still holds what was not published: ' . join( ', ', @staged )
+        return ( RETURN_FAIL, '.offline still holds what was not published: ' . join( ', ', @staged )
             . ". Publish it with 'aapp offline sync', or unmount anyway with 'aapp offline unmount force' (the branch 'offline' keeps it)." );
-        return RETURN_FAIL;
     }
     AAPP::Issue::offline_commit('chore: before unmount');
     require AAPP::Git;
     require AAPP::Git::Worktree;
     my ($unmounted) = AAPP::Git::Worktree::unmount_orphan( '.offline', { force => 1 } );
     if ( $unmounted != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'ERROR', 'Could not remove .offline: ' . AAPP::Git::last_error() );
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, 'Could not remove .offline: ' . AAPP::Git::last_error() );
     }
-    AAPP::Logger::print_msg( 'NOTICE', '.offline unmounted' . ( @staged ? "; branch 'offline' keeps what was staged." : '.' ) );
-    return RETURN_OK;
+    return ( RETURN_OK, '.offline unmounted' . ( @staged ? "; branch 'offline' keeps what was staged." : '.' ) );
 }
 
-# Usage     : my $rc = _status(undef, \%data)
+# Usage     : my ($rc, $message, $view) = _status(undef, \%data)
 # Purpose   : Whether .offline is mounted, the mode, and what is staged; %data gets mounted, mode and
-#             staged. Under json nothing is printed: the renderer prints the document.
-# Returns   : RETURN_OK.
+#             staged; the view says it as text.
+# Returns   : RETURN_OK, '', the view's lines.
 sub _status
 {
     my ( undef, $data ) = @_;
@@ -158,49 +153,42 @@ sub _status
     my $mounted = AAPP::State::offline_mounted() ? 1 : 0;
     my @staged  = $mounted ? staged() : ();
     %{$data} = ( %{$data}, mounted => $mounted, mode => $mode, staged => \@staged );
-    if ($AAPP::Runner::global_json) {
-        return RETURN_OK;
-    }
     if ( !$mounted ) {
-        print STDOUT "📡 [Offline] .offline is not mounted. Mode: $mode.\n";
-        return RETURN_OK;
+        return ( RETURN_OK, '', ["📡 [Offline] .offline is not mounted. Mode: $mode."] );
     }
-    print STDOUT "📡 [Offline] .offline is mounted. Mode: $mode.\n";
+    my @lines = ("📡 [Offline] .offline is mounted. Mode: $mode.");
     if ( !@staged ) {
-        print STDOUT "   Nothing is staged.\n";
-        return RETURN_OK;
+        return ( RETURN_OK, '', [ @lines, '   Nothing is staged.' ] );
     }
     my @rows = do {
         local @ENV{qw(AAPP_LEDGER_ISSUES AAPP_LEDGER_ARCHIVE AAPP_LEDGER_ROADMAP AAPP_LEDGER_OFFLINE)};
         AAPP::State::ledger_use_offline();
         AAPP::State::ledger_row_lines();
     };
-    print STDOUT map {"   $_\n"} @rows, grep { !/^issue / } @staged;
-    print STDOUT "   Publish with 'aapp offline sync' when the provider answers.\n";
-    return RETURN_OK;
+    push @lines, ( map {"   $_"} @rows, grep { !/^issue / } @staged ), "   Publish with 'aapp offline sync' when the provider answers.";
+    return ( RETURN_OK, '', \@lines );
 }
 
-# Usage     : my $rc = _sync()
+# Usage     : my ($rc, $message) = _sync()
 # Purpose   : Publishes what is staged: the outbox first, then the staged issues (each gets its real id,
-#             its references follow), then the draft plans; one plans commit.
-# Returns   : RETURN_OK (what could not be sent stays staged and is named); RETURN_FAIL or RETURN_ERROR.
+#             its references follow), then the draft plans; one plans commit. Prints its steps.
+# Returns   : RETURN_OK, or RETURN_WARN when something stays staged (named in the message); RETURN_FAIL
+#             or RETURN_ERROR; the message.
 sub _sync
 {
     if ( !AAPP::State::offline_mounted() ) {
-        AAPP::Logger::print_msg( 'INFO', 'Nothing is staged: .offline is not mounted.' );
-        return RETURN_OK;
+        return ( RETURN_OK, 'Nothing is staged: .offline is not mounted.' );
     }
     if ( AAPP::Issue::offline_mode() eq 'only' ) {
-        AAPP::Logger::print_msg( 'ERROR', "Offline-only mode is on: the provider is not asked. Run 'aapp offline off' first." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "Offline-only mode is on: the provider is not asked. Run 'aapp offline off' first." );
     }
     my $plans = AAPP::State::plans_root();
     my $d     = _dir();
     my $left  = 0;
-    print STDOUT "📡 [Offline] Publishing what is staged in .offline…\n";
+    AAPP::Logger::print_msg( RETURN_OK, '📡 [Offline] Publishing what is staged in .offline…', 1 );
     if ( AAPP::Issue::outbox_flush() != RETURN_OK ) {
         $left = 1;
-        AAPP::Logger::print_msg( 'WARN', 'Steps remain in the outbox; they are sent first at the next sync.' );
+        AAPP::Logger::print_msg( RETURN_WARN, 'Steps remain in the outbox; they are sent first at the next sync.', 1 );
     }
     my @ids = sort { $a->[0] <=> $b->[0] || $a->[0] cmp $b->[0] }
         ( ( map { [ $_, 'active' ] } AAPP::State::ledger_offline_ids('active') ), ( map { [ $_, 'archive' ] } AAPP::State::ledger_offline_ids('archive') ) );
@@ -213,17 +201,16 @@ sub _sync
     require AAPP::Git::Index;
     my ( undef, $st ) = AAPP::Git::Index::status( { dir => $plans, untracked => 'all', paths => [ 'current', AAPP::State::ledger_commit_paths() ] } );
     my @paths = map { $_->{path} } @{$st};
-    if ( @paths && AAPP::CommitEngine::plans_commit( 'offline(sync): publish what was staged offline', @paths ) != RETURN_OK ) {
-        return RETURN_ERROR;
+    my ( $c_rc, $c_why ) = @paths ? AAPP::CommitEngine::plans_commit( 'offline(sync): publish what was staged offline', @paths ) : ( RETURN_OK, '' );
+    if ( $c_rc != RETURN_OK ) {
+        return ( RETURN_ERROR, $c_why );
     }
     AAPP::Issue::offline_commit('offline(sync): published');
     my @still = staged();
     if ( !$left && !@still ) {
-        AAPP::Logger::print_msg( 'NOTICE', "Everything staged is published. Unmount with 'aapp offline unmount'." );
-    } else {
-        print STDOUT "ℹ️  [Offline] Still staged:\n", map {"   $_\n"} @still;
+        return ( RETURN_OK, "Everything staged is published. Unmount with 'aapp offline unmount'." );
     }
-    return RETURN_OK;
+    return ( $left ? RETURN_WARN : RETURN_OK, join( "\n   ", '[Offline] Still staged:', @still ) );
 }
 
 # Usage     : my $rc = _sync_issue($plans, $n, 'active'|'archive')
@@ -259,40 +246,49 @@ sub _sync_issue
     my $rc = AAPP::Issue::issue_provider( 'log', $members );
     if ( $rc != RETURN_OK ) {
         my $why = ( $AAPP::Issue::LAST{message} // '' ) ne '' ? $AAPP::Issue::LAST{message} : 'no answer';
-        AAPP::Logger::print_msg( 'WARN', "#$n stays staged: aapp-issue-tracker failed on it ($why)." );
+        AAPP::Logger::print_msg( RETURN_WARN, "#$n stays staged: aapp-issue-tracker failed on it ($why).", 1 );
         return RETURN_FAIL;
     }
     my $real;
     if ( $AAPP::Issue::PROVIDER_SEEN && ( $AAPP::Issue::LAST{status} // '' ) eq 'ok' ) {
         my $raw = $AAPP::Issue::LAST{response}{id};
         if ( !defined $raw || ref($raw) || $raw eq '' ) {
-            AAPP::Logger::print_msg( 'WARN', "#$n stays staged: aapp-issue-tracker answered without an id." );
+            AAPP::Logger::print_msg( RETURN_WARN, "#$n stays staged: aapp-issue-tracker answered without an id.", 1 );
             return RETURN_FAIL;
         }
-        $real = AAPP::State::issue_id_body($raw) // return RETURN_FAIL;
+        ( my $b_rc, $real ) = AAPP::State::issue_id_body($raw);
+        if ( $b_rc != RETURN_OK ) {
+            AAPP::Logger::print_msg( RETURN_WARN, "#$n stays staged: $real", 1 );
+            return RETURN_FAIL;
+        }
         if ( defined AAPP::State::ledger_locate($real) ) {
-            AAPP::Logger::print_msg( 'WARN', "#$n stays staged: #$real is already an issue here." );
+            AAPP::Logger::print_msg( RETURN_WARN, "#$n stays staged: #$real is already an issue here.", 1 );
             return RETURN_FAIL;
         }
         AAPP::Issue::issue_meta_from_answer($real);
         AAPP::Issue::provider_drop();
     } else {
         if ( $AAPP::Issue::PROVIDER_SEEN && AAPP::State::ledger_record_external() ) {
-            AAPP::Logger::print_msg( 'WARN', "#$n stays staged: aapp-issue-tracker did not take it, and the tracker keeps the record." );
+            AAPP::Logger::print_msg( RETURN_WARN, "#$n stays staged: aapp-issue-tracker did not take it, and the tracker keeps the record.", 1 );
             return RETURN_FAIL;
         }
         my ( $a_rc, $id ) = AAPP::State::allocate_issue_id();
         if ( $a_rc != RETURN_OK ) {
+            AAPP::Logger::print_msg( RETURN_WARN, "#$n stays staged: $id", 1 );
             return RETURN_FAIL;
         }
         $real = $id =~ s/^#//r;
     }
-    if ( AAPP::Issue::ledger_ensure_files() != RETURN_OK ) {
+    my ( $e_rc, $e_why ) = AAPP::Issue::ledger_ensure_files();
+    if ( $e_rc != RETURN_OK ) {
+        AAPP::Logger::print_msg( RETURN_WARN, "#$n stays staged: $e_why", 1 );
         return RETURN_FAIL;
     }
     if ( $where eq 'active' ) {
         my $line = _row_in( $oi, $n ) =~ s/^(\s*\|\s*`?)#\Q$n\E(`?\s*\|)/$1#$real$2/r;
-        if ( AAPP::Issue::ledger_add_row($line) != RETURN_OK ) {
+        my ( $a_rc, $a_why ) = AAPP::Issue::ledger_add_row($line);
+        if ( $a_rc != RETURN_OK ) {
+            AAPP::Logger::print_msg( RETURN_WARN, "#$n stays staged: $a_why", 1 );
             return RETURN_FAIL;
         }
         my ( $lv, $day ) = do {
@@ -322,7 +318,7 @@ sub _sync_issue
     AAPP::Issue::rewrite_id( $n, $real, AAPP::State::ledger_path('roadmap') );
     AAPP::Issue::issue_text_rename( $n, $real );
     AAPP::Issue::ledger_alias_add( $n, $real );
-    print STDOUT "   #$n is now #$real.\n";
+    AAPP::Logger::print_msg( RETURN_OK, "#$n is now #$real.", 1 );
     return RETURN_OK;
 }
 
@@ -393,12 +389,19 @@ sub _rewrite_plans
 {
     my ( $change, @files ) = @_;
     foreach my $f ( grep { -f } @files ) {
-        my $doc = AAPP::Doc::Plan->plan_read($f) // next;
+        my ( $d_rc, $doc ) = AAPP::Doc::Plan->plan_read($f);
+        if ( $d_rc != RETURN_OK ) {
+            AAPP::Logger::print_msg( $d_rc, $doc, 1 );
+            next;
+        }
         my $old = $doc->text();
         my $new = join( '', map { $change->($_) } $doc->lines() );
         next if $new eq $old;
-        my $rc = AAPP::Doc::is_plan_file($f) ? AAPP::Plan::plan_edit( $f, sub { %{ $_[0] } = %{ AAPP::Doc::Plan->from_text( $new, $f ) }; return 1 } ) : AAPP::Doc::Plan->from_text( $new, $f )->save();
-        return RETURN_ERROR if $rc != RETURN_OK;
+        my ( $rc, $message ) = AAPP::Doc::is_plan_file($f) ? AAPP::Plan::plan_edit( $f, sub { %{ $_[0] } = %{ AAPP::Doc::Plan->from_text( $new, $f ) }; return 1 } ) : AAPP::Doc::Plan->from_text( $new, $f )->save();
+        if ( $rc != RETURN_OK ) {
+            AAPP::Logger::print_msg( $rc, $message, 1 );
+            return RETURN_ERROR;
+        }
     }
     return RETURN_OK;
 }
@@ -416,13 +419,13 @@ sub _sync_plan
     my ( $temp, $slug ) = $b =~ /^P([0-9]+)-(.*)$/;
     my ( $rc, $pid ) = AAPP::State::allocate_plan_id();
     if ( $rc != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'WARN', "$b stays staged: no plan id could be had." );
+        AAPP::Logger::print_msg( RETURN_WARN, "$b stays staged: no plan id could be had. $pid", 1 );
         return RETURN_FAIL;
     }
     my $num = $pid =~ s/^P-//r;
     my $new = "P$num-$slug.md";
     if ( -e "$plans/current/$new" ) {
-        AAPP::Logger::print_msg( 'WARN', "$b stays staged: current/$new exists." );
+        AAPP::Logger::print_msg( RETURN_WARN, "$b stays staged: current/$new exists.", 1 );
         return RETURN_FAIL;
     }
     my $change = sub { $_[0] =~ s/P-\Q$temp\E(?=[^0-9]|$)/P-$num/gr =~ s/P\Q$temp\E-\Q$slug\E/P$num-$slug/gr };
@@ -432,14 +435,17 @@ sub _sync_plan
         $doc->change_log_add( AAPP::Issue::today(), "Plan drafted offline as P-$temp." );
         return 1;
     };
-    if ( AAPP::Plan::plan_edit( $f, $edit ) != RETURN_OK || AAPP::Plan::plan_move( $f, "$plans/current/$new" ) != RETURN_OK ) {
+    my ( $e_rc, $e_why ) = AAPP::Plan::plan_edit( $f, $edit );
+    ( $e_rc, $e_why ) = AAPP::Plan::plan_move( $f, "$plans/current/$new" ) if $e_rc == RETURN_OK;
+    if ( $e_rc != RETURN_OK ) {
+        AAPP::Logger::print_msg( RETURN_WARN, "$b stays staged: $e_why", 1 );
         return RETURN_FAIL;
     }
     _rewrite_plans( $change, grep { $_ ne "$plans/current/$new" } _plan_files( $plans, $d ) );
     AAPP::Issue::rewrite_files( $change, AAPP::State::ledger_path('issues'), AAPP::State::ledger_path('roadmap') );
     require AAPP::Runner::Plan::Commit;
     AAPP::Runner::Plan::Commit::checklist_after( "$plans/current/$new", $pid, 0 );
-    print STDOUT "   P-$temp is now P-$num (current/$new).\n";
+    AAPP::Logger::print_msg( RETURN_OK, "P-$temp is now P-$num (current/$new).", 1 );
     return RETURN_OK;
 }
 

@@ -13,7 +13,7 @@ use File::Basename ();
 use POSIX qw(:sys_wait_h);
 use Time::HiRes qw(sleep);
 
-use AAPP::Constants qw(RETURN_OK RETURN_ERROR RETURN_FAIL RETURN_NOT_FOUND DEFAULT_HOOK_TIMEOUT);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_ERROR RETURN_FAIL RETURN_NOT_FOUND DEFAULT_HOOK_TIMEOUT);
 use AAPP::Paths ();
 use AAPP::Config ();
 use AAPP::JSON ();
@@ -237,10 +237,10 @@ sub dispatch_single_handler
 
     if ( !-f $handler_path || !-x $handler_path ) {
         if ( $mode eq 'gate' ) {
-            print STDERR "❌ [Hook Refusal] Handler '$handler_rel' for event '$event' does not exist or is not executable.\n";
+            AAPP::Logger::print_msg( RETURN_FAIL, "[Hook Refusal] Handler '$handler_rel' for event '$event' does not exist or is not executable.", 1 );
             return ( 1, 'failed' );
         } else {
-            print STDERR "⚠️  [Hook Warning] Handler '$handler_rel' for event '$event' is missing or not executable (skipping).\n";
+            AAPP::Logger::print_msg( RETURN_WARN, "[Hook Warning] Handler '$handler_rel' for event '$event' is missing or not executable (skipping).", 1 );
             return ( 0, 'failed' );
         }
     }
@@ -249,14 +249,13 @@ sub dispatch_single_handler
         my $clean_expected = $expected_hash =~ s/^sha256://r;
         my $actual_hash    = compute_file_sha256($handler_path);
         if ( !defined $actual_hash ) {
-            print STDERR "❌ [Hook Integrity Violation] Failed to compute SHA256 for handler '$handler_rel'.\n";
+            AAPP::Logger::print_msg( RETURN_FAIL, "[Hook Integrity Violation] Failed to compute SHA256 for handler '$handler_rel'.", 1 );
             return ( 1, 'failed' );
         }
         if ( lc($clean_expected) ne lc($actual_hash) ) {
-            print STDERR "❌ [Hook Integrity Violation] SHA256 mismatch for handler '$handler_rel' (event: $event)!\n";
-            print STDERR "   Expected : sha256:$clean_expected\n";
-            print STDERR "   Computed : sha256:$actual_hash\n";
-            print STDERR "   Tamper-evident gate: Handler script cannot be altered without updating registry.tsv.\n";
+            AAPP::Logger::print_msg( RETURN_FAIL, join( "\n   ", "[Hook Integrity Violation] SHA256 mismatch for handler '$handler_rel' (event: $event)!",
+                "Expected : sha256:$clean_expected", "Computed : sha256:$actual_hash",
+                'Tamper-evident gate: Handler script cannot be altered without updating registry.tsv.' ), 1 );
             return ( 1, 'failed' );
         }
     }
@@ -291,36 +290,46 @@ sub dispatch_single_handler
     $err = Encode::decode( 'UTF-8', $err ) if grep { $_ eq 'utf8' } PerlIO::get_layers(*STDERR);
 
     if ( $rc == 0 ) {
-        print STDERR $err if defined $err && $err ne '';
-        print STDOUT $out if defined $out && $out ne '';
+        _relay( $out, $err );
         return ( 0, 'ok' );
     } elsif ( $rc == 2 ) {
-        print STDERR "⚠️  [Hook Notice] Handler '$handler_rel' emitted advisory warning (exit 2):\n";
-        print STDERR $err if defined $err && $err ne '';
-        print STDOUT $out if defined $out && $out ne '';
+        AAPP::Logger::print_msg( RETURN_WARN, "[Hook Notice] Handler '$handler_rel' emitted advisory warning (exit 2):", 1 );
+        _relay( $out, $err );
         return ( 0, 'ok' );
     } elsif ( $rc == 124 ) {
         if ( $mode eq 'gate' ) {
-            print STDERR "❌ [Hook Timeout Gate] Handler '$handler_rel' exceeded timeout (${timeout}s) during '$event'.\n";
-            print STDERR $err if defined $err && $err ne '';
+            AAPP::Logger::print_msg( RETURN_FAIL, "[Hook Timeout Gate] Handler '$handler_rel' exceeded timeout (${timeout}s) during '$event'.", 1 );
+            _relay( '', $err );
             return ( 1, 'timeout' );
         } else {
-            print STDERR "⚠️  [Hook Timeout Warning] Handler '$handler_rel' exceeded timeout (${timeout}s) during '$event' (notify mode).\n";
-            print STDERR $err if defined $err && $err ne '';
+            AAPP::Logger::print_msg( RETURN_WARN, "[Hook Timeout Warning] Handler '$handler_rel' exceeded timeout (${timeout}s) during '$event' (notify mode).", 1 );
+            _relay( '', $err );
             return ( 0, 'timeout' );
         }
     } else {
         if ( $mode eq 'gate' ) {
-            print STDERR "❌ [Hook Gate Refusal] Handler '$handler_rel' rejected event '$event' (exit $rc):\n";
-            print STDERR $err if defined $err && $err ne '';
+            AAPP::Logger::print_msg( RETURN_FAIL, "[Hook Gate Refusal] Handler '$handler_rel' rejected event '$event' (exit $rc):", 1 );
+            _relay( '', $err );
             # A pre-* handler refuses the step; an on-* handler did the step and failed.
             return ( 1, $event =~ /^pre-/ ? 'veto' : 'failed' );
         } else {
-            print STDERR "⚠️  [Hook Warning] Handler '$handler_rel' failed for event '$event' (exit $rc, notify mode):\n";
-            print STDERR $err if defined $err && $err ne '';
+            AAPP::Logger::print_msg( RETURN_WARN, "[Hook Warning] Handler '$handler_rel' failed for event '$event' (exit $rc, notify mode):", 1 );
+            _relay( '', $err );
             return ( 0, 'failed' );
         }
     }
+}
+
+# Usage     : _relay($out, $err)
+# Purpose   : A handler's own output, passed through as it printed it: its stderr, then its stdout.
+# Returns   : 1
+sub _relay
+{
+    my ( $out, $err ) = @_;
+    my %to = ( out => \*STDOUT, err => \*STDERR );
+    print { $to{err} } $err if defined $err && $err ne '';
+    print { $to{out} } $out if defined $out && $out ne '';
+    return 1;
 }
 
 # Usage     : my $rc = dispatch_hook($event, $data_json, $root [, \@report])
@@ -353,7 +362,7 @@ sub dispatch_hook
                 next if $line =~ /^\s*$/ || $line =~ /^\s*#/;
                 my @cols = split( /\t/, $line, -1 );
                 if ( scalar(@cols) > 5 ) {
-                    print STDERR "❌ Malformed registry line in $reg_file: unexpected 6th field\n";
+                    AAPP::Logger::print_msg( RETURN_FAIL, "Malformed registry line in $reg_file: unexpected 6th field", 1 );
                     close($fh);
                     AAPP::Logger::log_event( 'hook', 'dispatch', {
                         kind         => 'hook',
@@ -522,16 +531,14 @@ sub plugin_step
         if ( ( $v[0] // 0 ) > ( $p[0] // 0 ) || ( ( $v[0] // 0 ) == ( $p[0] // 0 ) && ( $v[1] // 0 ) > ( $p[1] // 0 ) ) ) {
             unlink( $list_f, $do_f );
             my $v_err = "answer is protocol version $ver; this kit speaks $PROTOCOL_VERSION";
-            print STDERR "❌ [Plugin] The plugin's $v_err.\n";
+            AAPP::Logger::print_msg( RETURN_FAIL, "[Plugin] The plugin's $v_err.", 1 );
             return ( 1, { status => 'failed', message => $v_err, out => $stdout } );
         }
     }
 
     my $status  = $out_obj->{status} // 'ok';
     my $message = $out_obj->{message} // '';
-    if ( $message ne '' ) {
-        print STDOUT "💬 [Plugin] $message\n";
-    }
+    AAPP::Logger::print_msg( RETURN_OK, "💬 [Plugin] $message", 1 ) if $message ne '';
 
     my @list_lines;
     if ( -f $list_f ) {
@@ -665,26 +672,26 @@ sub plugin_run_do
         }
 
         if ( !$is_allowed ) {
-            print STDERR "⛔ [Plugin] do: '$line' is not an accepted $subject command; skipped.\n";
+            AAPP::Logger::print_msg( RETURN_WARN, "[Plugin] do: '$line' is not an accepted $subject command; skipped.", 1 );
             next;
         }
 
         # Tokenize line without shell injection
         my @args = do_words($line);
         if ( !@args ) {
-            print STDERR "⛔ [Plugin] do: '$line' cannot be read as a command; skipped.\n";
+            AAPP::Logger::print_msg( RETURN_WARN, "[Plugin] do: '$line' cannot be read as a command; skipped.", 1 );
             next;
         }
 
-        print STDOUT "▶️  [Plugin] do: $line\n";
+        AAPP::Logger::print_msg( RETURN_OK, "▶️  [Plugin] do: $line", 1 );
         local $ENV{AAPP_PLUGIN_MUTED} = $name;
         # Execute plugin action directly via array exec without invoking shell
         my $rc = system( aapp_command(), @args );
         if ( $rc == -1 ) {
-            print STDERR "⚠️  [Plugin] do: '$line' could not be run ($!).\n";
+            AAPP::Logger::print_msg( RETURN_WARN, "[Plugin] do: '$line' could not be run ($!).", 1 );
         } elsif ( $rc != 0 ) {
             my $code = $rc >> 8;
-            print STDERR "⚠️  [Plugin] do: '$line' was refused (exit $code).\n";
+            AAPP::Logger::print_msg( RETURN_WARN, "[Plugin] do: '$line' was refused (exit $code).", 1 );
         }
     }
 }

@@ -6,7 +6,7 @@ use utf8;
 use 5.026;
 
 use File::Path ();
-use AAPP::Constants qw(RETURN_OK RETURN_ERROR);
+use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 use AAPP::Tests ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/config.md. Run alone: prove -l t/core/config.t
@@ -178,9 +178,9 @@ sub test_disallowed_key_refusal
     local $ENV{AAPP_USER_CONF_DIR} = $user_dir;
 
     my $r = $self->lib_call( 'config', 'load' );
-    $self->eq_or_die( $r->{ret}[0], RETURN_ERROR, 'refuses disallowed key in upper-level config' );
-    $self->match_or_die( $r->{err}, qr/Config Refusal.*aapp\.planid.*not allowed/i, 'diagnostic names refusal and key' );
-    $self->match_or_die( $r->{err}, qr/line 2/i, 'diagnostic names line number' );
+    $self->eq_or_die( $r->{ret}[0], RETURN_FAIL, 'refuses disallowed key in upper-level config' );
+    $self->match_or_die( $r->{ret}[1], qr/Config Refusal.*aapp\.planid.*not allowed/i, 'diagnostic names refusal and key' );
+    $self->match_or_die( $r->{ret}[1], qr/line 2/i, 'diagnostic names line number' );
     return 1;
 }
 
@@ -196,8 +196,8 @@ sub test_malformed_syntax_refusal
     local $ENV{AAPP_USER_CONF_DIR} = $user_dir;
 
     my $r = $self->lib_call( 'config', 'load' );
-    $self->eq_or_die( $r->{ret}[0], RETURN_ERROR, 'refuses malformed syntax' );
-    $self->match_or_die( $r->{err}, qr/line 1: malformed section header/i, 'diagnostic names line 1 malformed header' );
+    $self->eq_or_die( $r->{ret}[0], RETURN_FAIL, 'refuses malformed syntax' );
+    $self->match_or_die( $r->{ret}[1], qr/line 1: malformed section header/i, 'diagnostic names line 1 malformed header' );
     return 1;
 }
 

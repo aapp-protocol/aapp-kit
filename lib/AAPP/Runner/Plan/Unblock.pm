@@ -8,7 +8,6 @@ use 5.026;
 use File::Basename ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_NOT_FOUND);
 use AAPP::Issue  ();
-use AAPP::Logger ();
 use AAPP::Plan   ();
 use AAPP::Runner ();
 use AAPP::Runner::Plan ();
@@ -34,49 +33,52 @@ sub run
         return AAPP::Runner::refusal($parsed);
     }
     my %data;
-    return AAPP::Runner::Plan::outcome( sub { return unblock( @{ $parsed->{targets} }, \%data ) }, 'The plan was not unblocked.', sub { return \%data } );
+    my ( $u_rc, $message ) = unblock( @{ $parsed->{targets} }, \%data );
+    if ( $u_rc != RETURN_OK ) {
+        return AAPP::Runner::refusal( $message, $u_rc );
+    }
+    return AAPP::Runner::Plan::result( $message, \%data );
 }
 
-# Usage     : my $rc = unblock($id, $num, \%data)
+# Usage     : my ( $rc, $message ) = unblock($id, $num, \%data)
 # Purpose   : The checks, the Blocked On line and its commit; %data gets plan_id, issue, commit, blocked_on.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+# Returns   : (RETURN_OK, message), or (RETURN_FAIL, message).
 sub unblock
 {
     my ( $query, $raw, $data ) = @_;
-    my $num = AAPP::State::issue_id_body($raw);
-    my $pf  = AAPP::Plan::plan_file( $query, 'unblock' );
-    if ( !defined $pf ) {
-        return RETURN_FAIL;
+    my ( $b_rc, $num ) = AAPP::State::issue_id_body($raw);
+    if ( $b_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $num );
+    }
+    my ( $p_rc, $pf ) = AAPP::Plan::plan_file( $query, 'unblock' );
+    if ( $p_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $pf );
     }
     my $pid  = AAPP::Plan::id_of($pf);
     my $rel  = 'current/' . File::Basename::basename($pf);
     my %edit = ( kind => 'unblocked', sub => 'unblocked', pid => $pid, args => [ 'unblocked', $raw ] );
-    if ( AAPP::Plan::edit_event( 'pre-refine', \%edit ) != RETURN_OK ) {
-        return RETURN_FAIL;
+    my ( $e_rc, $e_why ) = AAPP::Plan::edit_event( 'pre-refine', \%edit );
+    if ( $e_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $e_why );
     }
     if ( defined AAPP::State::ledger_row($num) ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Plan] #$num is still open; a plan is unblocked once its issue is closed ('aapp issue close $num')." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Plan] #$num is still open; a plan is unblocked once its issue is closed ('aapp issue close $num')." );
     }
-    my $rc = AAPP::Issue::plan_unblock( $pf, $num );
+    my ( $rc, $why ) = AAPP::Issue::plan_unblock( $pf, $num );
     if ( $rc == RETURN_NOT_FOUND ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Plan] $pid is not blocked on #$num." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Plan] $pid is not blocked on #$num." );
     }
     if ( $rc != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Plan] Could not update $rel." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Plan] Could not update $rel.\n   $why" );
     }
     AAPP::State::forget($pf);
     my ( $ok, $sha ) = AAPP::Plan::edit_commit( "plan(unblock): $pid from #$num", \%edit, $rel );
     if ( $ok != RETURN_OK ) {
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, $sha );
     }
-    AAPP::Logger::print_msg( 'NOTICE', "📝 [Plan] $pid committed ($sha): unblocked from #$num" );
     my $still = AAPP::State::plan_field( $pf, 'Blocked On' );
-    AAPP::Plan::say_line("   Still blocked: $still") if defined $still;
     %{$data} = ( plan_id => $pid, issue => "#$num", commit => $sha, blocked_on => $still // '' );
-    return RETURN_OK;
+    return ( RETURN_OK, "📝 [Plan] $pid committed ($sha): unblocked from #$num" . ( defined $still ? "\n   Still blocked: $still" : '' ) );
 }
 
 1;

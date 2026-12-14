@@ -5,7 +5,7 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR DEFAULT_GOVERNANCE_MODE DEFAULT_GOVERNANCE_TIMEOUT);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR DEFAULT_GOVERNANCE_MODE DEFAULT_GOVERNANCE_TIMEOUT);
 use AAPP::Config ();
 use AAPP::HookDispatcher ();
 use AAPP::JSON ();
@@ -40,15 +40,23 @@ sub governance_handler
 }
 
 # Usage     : my $seconds = governance_timeout()
-# Purpose   : Returns execution timeout in seconds for external governance handler.
+# Purpose   : The execution timeout in seconds for the external governance handler; a wrong
+#             aapp.governanceTimeout is said as a step's warning and the default taken.
+# Returns   : The seconds.
 sub governance_timeout
 {
-    return AAPP::Config::get_int( 'aapp.governanceTimeout', DEFAULT_GOVERNANCE_TIMEOUT, 1 );
+    my ( $rc, $seconds ) = AAPP::Config::get_int( 'aapp.governanceTimeout', DEFAULT_GOVERNANCE_TIMEOUT, 1 );
+    if ( $rc != RETURN_OK ) {
+        AAPP::Logger::print_msg( RETURN_WARN, "$seconds Using " . DEFAULT_GOVERNANCE_TIMEOUT . '.', 1 );
+        return DEFAULT_GOVERNANCE_TIMEOUT;
+    }
+    return $seconds;
 }
 
-# Usage     : my $rc = check_gate($action, $plan_id, $plan_file, %extra)
+# Usage     : my ($rc, $message) = check_gate($action, $plan_id, $plan_file, %extra)
 # Purpose   : Evaluates lifecycle transition gates ('freeze', 'start', 'done', 'abort') against governance policy.
-# Returns   : RETURN_OK (allow), or RETURN_FAIL after refusal diagnostic.
+# Returns   : (RETURN_OK, '') to allow; (RETURN_WARN, $message) when a lax-mode handler objects and the
+#             step goes on; (RETURN_FAIL, $message) when refused.
 sub check_gate
 {
     my ( $action, $pid, $pf, %extra ) = @_;
@@ -68,7 +76,7 @@ sub check_gate
             id       => $pid,
             reason   => 'autonomous_mode',
         } );
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
 
     my $handler = governance_handler();
@@ -121,7 +129,7 @@ sub check_gate
                 id       => $pid,
                 reason   => 'handler_approved',
             } );
-            return RETURN_OK;
+            return ( RETURN_OK, '' );
         }
 
         # Process refusal payload from stdout/stderr
@@ -135,7 +143,6 @@ sub check_gate
         }
 
         if ( $mode eq 'lax' ) {
-            AAPP::Output::gate_warning_banner( $action, $pid, $mode, $reason, $review_url, $prompt_instruction );
             AAPP::Logger::log_event( 'governance', 'check', {
                 action   => $action,
                 mode     => 'lax',
@@ -143,10 +150,9 @@ sub check_gate
                 id       => $pid,
                 reason   => $reason,
             } );
-            return RETURN_OK;
+            return ( RETURN_WARN, AAPP::Output::gate_warning_message( $action, $pid, $mode, $reason, $review_url, $prompt_instruction ) );
         }
 
-        AAPP::Output::gate_refusal_banner( $action, $pid, $mode, $reason, $review_url, $prompt_instruction );
         AAPP::Logger::log_event( 'governance', 'check', {
             action   => $action,
             mode     => $mode,
@@ -154,12 +160,11 @@ sub check_gate
             id       => $pid,
             reason   => $reason,
         } );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, AAPP::Output::gate_refusal_message( $action, $pid, $mode, $reason, $review_url, $prompt_instruction ) );
     }
 
     # Handler unset
     if ( $mode eq 'strict' ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Governance Refusal] Strict governance mode requires a configured 'aapp.governanceHandler'." );
         AAPP::Logger::log_event( 'governance', 'check', {
             action   => $action,
             mode     => 'strict',
@@ -167,7 +172,7 @@ sub check_gate
             id       => $pid,
             reason   => 'missing_handler',
         } );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Governance Refusal] Strict governance mode requires a configured 'aapp.governanceHandler'." );
     }
 
     if ( $mode eq 'lax' ) {
@@ -178,7 +183,7 @@ sub check_gate
             id       => $pid,
             reason   => 'unconfigured_handler',
         } );
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
 
     # Internal hitl mode
@@ -189,12 +194,12 @@ sub check_gate
         id       => $pid,
         reason   => 'hitl_internal',
     } );
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
-# Usage     : my $rc = verify_amendment($group_id, $decision_num, $token, $heading)
+# Usage     : my ($rc, $message) = verify_amendment($group_id, $decision_num, $token, $heading)
 # Purpose   : Pre-commit verification for group plan amendment decisions touching locked sections.
-# Returns   : RETURN_OK (verified), or RETURN_FAIL.
+# Returns   : (RETURN_OK, '') when verified, or (RETURN_FAIL, $message).
 sub verify_amendment
 {
     my ( $group_id, $decision_num, $token, $heading ) = @_;
@@ -237,7 +242,7 @@ sub verify_amendment
                 id       => $group_id,
                 reason   => 'token_verified',
             } );
-            return RETURN_OK;
+            return ( RETURN_OK, '' );
         }
 
         AAPP::Logger::log_event( 'governance', 'check', {
@@ -247,7 +252,7 @@ sub verify_amendment
             id       => $group_id,
             reason   => 'token_rejected',
         } );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Governance Refusal] The governance handler (aapp.governanceHandler) rejected the amendment of $group_id." );
     }
 
     # Manual fallback: verified via ledger approval
@@ -258,7 +263,7 @@ sub verify_amendment
         id       => $group_id,
         reason   => 'ledger_approved',
     } );
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
 1;

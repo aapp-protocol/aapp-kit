@@ -282,8 +282,8 @@ sub test_resume_names_drift
     $self->ok_cmd( 'git', '-C', $wt, 'commit', '-qm', 'while paused', '--no-verify' );
     my $r = $self->verb_call( 'pause', 'resume' );
     $self->eq_or_die( $r->{exit}, 0, 'resume exits 0: ' . ( $r->{err} // '' ) );
-    $self->match_or_die( $r->{out}, qr/wt2/,             'the moved worktree is named' );
-    $self->match_or_die( $r->{out}, qr/drift|moved/i,    'as drift' );
+    $self->match_or_die( $r->{err}, qr/wt2/,             'the moved worktree is named, a warning step' );
+    $self->match_or_die( $r->{err}, qr/drift|moved/i,    'as drift' );
     $self->event_or_die( $r, 'resume', 'resume', drift_detected => '1' );
     return 1;
 }

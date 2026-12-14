@@ -37,27 +37,26 @@ sub run
     if ( $data->{already_paused} ) {
         my $since = $data->{paused_at} // 'unknown';
         my $why   = $data->{reason}    // 'unspecified';
-        return { rc => RETURN_OK, message => "ℹ️  Already paused since $since: $why. Details: $AAPP::Pause::STATUS", data => $data, notices => [] };
+        return { rc => RETURN_OK, message => "ℹ️  Already paused since $since: $why. Details: $AAPP::Pause::STATUS", data => $data };
     }
-    if ( !$AAPP::Runner::global_json ) {
-        print_hold($data);
-    }
-    return { rc => RETURN_OK, message => '', data => $data, notices => [] };
+    return { rc => RETURN_OK, message => hold_message($data), data => $data };
 }
 
-# Usage     : print_hold($data)
-# Purpose   : The pause as text: reason, scope, each entry set aside, how to resume.
-# Returns   : 1
-sub print_hold
+# Usage     : my $message = hold_message($data)
+# Purpose   : The pause as the final message: reason, scope, each entry set aside, how to resume.
+# Returns   : The message, its lines after the first indented.
+sub hold_message
 {
     my ($data) = @_;
     my @stashes = @{ $data->{stashes} };
-    print "🛑 [Project Circuit Breaker] Project is now PAUSED.\n   Reason  : $data->{reason}\n",
-        '   Scope   : ' . ( $data->{shared} ? 'Team-Wide (shared via .plans/PAUSED.md)' : 'Repo-Wide (this clone)' ) . "\n",
-        '   Stashes : ' . scalar(@stashes) . " worktree(s) quarantined into SHA-addressed stashes\n",
-        ( map { "     • $_->{worktree}: $_->{tag} (" . substr( $_->{sha}, 0, 8 ) . ")\n" } @stashes ),
-        "   All codebase modifications and commits are strictly refused.\n   To resume: $AAPP::Pause::AGAIN\n";
-    return 1;
+    return join( "\n",
+        '🛑 [Project Circuit Breaker] Project is now PAUSED.',
+        "   Reason  : $data->{reason}",
+        '   Scope   : ' . ( $data->{shared} ? 'Team-Wide (shared via .plans/PAUSED.md)' : 'Repo-Wide (this clone)' ),
+        '   Stashes : ' . scalar(@stashes) . ' worktree(s) quarantined into SHA-addressed stashes',
+        ( map { "     • $_->{worktree}: $_->{tag} (" . substr( $_->{sha}, 0, 8 ) . ')' } @stashes ),
+        '   All codebase modifications and commits are strictly refused.',
+        "   To resume: $AAPP::Pause::AGAIN" );
 }
 
 1;

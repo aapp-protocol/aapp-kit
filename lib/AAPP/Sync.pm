@@ -7,7 +7,7 @@ use 5.026;
 
 use File::Basename ();
 use AAPP::Config ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL DEFAULT_REMOTE DEFAULT_SYNC_WORKTREES DEFAULT_PULL_STRATEGY);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL DEFAULT_REMOTE DEFAULT_SYNC_WORKTREES DEFAULT_PULL_STRATEGY);
 use AAPP::HookDispatcher ();
 use AAPP::JSON           ();
 use AAPP::Logger         ();
@@ -62,7 +62,7 @@ sub command
         return AAPP::Runner::refusal("'builtin' and 'hook' are one choice: give one; see 'aapp help $action'");
     }
     my ( $code, $message, $data ) = run( $action, $parsed->{targets}[0] // '', $strategy[0] // '' );
-    return { rc => $code, message => $message, data => $data, notices => [] };
+    return { rc => $code, message => $message, data => $data };
 }
 
 # Usage     : my ($code, $message, $data) = AAPP::Sync::run($action, $remote, $strategy)
@@ -114,7 +114,7 @@ sub _run
     }
     $s->{worktrees} = [ grep {defined} map { -d "$s->{root}/.$_" ? ".$_" : -d "$s->{root}/$_" ? $_ : undef } @tokens ];
     if ( !@{ $s->{worktrees} } ) {
-        print "⚠️  No active AAPP worktrees found on disk from '$wanted'.\n";
+        AAPP::Logger::print_msg( RETURN_WARN, "No active AAPP worktrees found on disk from '$wanted'.", 1 );
         return ( RETURN_OK, '' );
     }
     $s->{strategy} = resolve_strategy( $s->{root}, $s->{strategy} );
@@ -206,7 +206,7 @@ sub on_sync_handler
 sub _through_hook
 {
     my ( $s, $handler ) = @_;
-    print "🚀 Delegating '$s->{action}' transport to on-sync hook ($handler)...\n";
+    AAPP::Logger::print_msg( RETURN_OK, "Delegating '$s->{action}' transport to on-sync hook ($handler)...", 1 );
     local $ENV{AAPP_EVENT}     = 'on-sync';
     local $ENV{AAPP_ACTION}    = $s->{action};
     local $ENV{AAPP_REMOTE}    = $s->{remote};
@@ -217,7 +217,7 @@ sub _through_hook
         return ( RETURN_FAIL, "Hook transport failed during $s->{action}." );
     }
     $s->{outcomes}{$_} = 'through the hook' foreach @{ $s->{worktrees} };
-    print "✨ All AAPP worktrees synchronized successfully via hook.\n";
+    AAPP::Logger::print_msg( RETURN_OK, 'All AAPP worktrees synchronized successfully via hook.', 1 );
     return ( RETURN_OK, '' );
 }
 
@@ -229,27 +229,27 @@ sub _builtin
     my ($s)      = @_;
     my $strategy = AAPP::Config::get('aapp.pullStrategy') // DEFAULT_PULL_STRATEGY;
     my %start    = (
-        pull => "🚀 Pulling AAPP worktrees from '$s->{remote}' (--$strategy)...",
-        push => "🚀 Pushing AAPP worktrees to '$s->{remote}'...",
-        sync => "🚀 Syncing AAPP worktrees with '$s->{remote}'...",
+        pull => "Pulling AAPP worktrees from '$s->{remote}' (--$strategy)...",
+        push => "Pushing AAPP worktrees to '$s->{remote}'...",
+        sync => "Syncing AAPP worktrees with '$s->{remote}'...",
     );
     my %done = ( pull => 'pulled', push => 'pushed', sync => 'synchronized' );
-    print "$start{$s->{action}}\n";
+    AAPP::Logger::print_msg( RETURN_OK, $start{ $s->{action} }, 1 );
     if ( $s->{action} ne 'push' ) {
-        print "  📥 Pulling updates (--$strategy)...\n" if $s->{action} eq 'sync';
+        AAPP::Logger::print_msg( RETURN_OK, "Pulling updates (--$strategy)...", 1 ) if $s->{action} eq 'sync';
         foreach my $wt ( @{ $s->{worktrees} } ) {
             pull_worktree( $s, $wt, $strategy ) or return ( RETURN_FAIL, "Error pulling $wt from $s->{remote}. Fast-forward or network failure." );
         }
         _notes( 'pull', \&AAPP::Runner::Note::pull_notes );
     }
     if ( $s->{action} ne 'pull' ) {
-        print "  📤 Pushing worktrees...\n" if $s->{action} eq 'sync';
+        AAPP::Logger::print_msg( RETURN_OK, 'Pushing worktrees...', 1 ) if $s->{action} eq 'sync';
         foreach my $wt ( @{ $s->{worktrees} } ) {
             push_worktree( $s, $wt ) or return ( RETURN_FAIL, "Error pushing $wt to $s->{remote}." );
         }
         _notes( 'push', \&AAPP::Runner::Note::push_notes );
     }
-    print "✨ All AAPP worktrees $done{$s->{action}} successfully.\n";
+    AAPP::Logger::print_msg( RETURN_OK, "All AAPP worktrees $done{$s->{action}} successfully.", 1 );
     return ( RETURN_OK, '' );
 }
 
@@ -264,12 +264,12 @@ sub pull_worktree
     my $before = _head($dir);
     # Quiet: git's own error lines reach stderr as they are.
     if ( ( AAPP::Git::Remote::pull( $s->{remote}, $branch, { mode => $strategy, dir => $dir, show => 1, quiet => 1 } ) )[0] != RETURN_OK ) {
-        print STDERR "    • $wt/    --> ❌ pull failed\n";
+        AAPP::Logger::print_msg( RETURN_FAIL, "$wt/ --> pull failed", 1 );
         $s->{outcomes}{$wt} = 'failed';
         return 0;
     }
     $s->{outcomes}{$wt} = _head($dir) eq $before ? 'up to date' : 'updated';
-    print( $s->{outcomes}{$wt} eq 'up to date' ? "    • $wt/    --> up to date\n" : "    • $wt/    --> updated from $s->{remote}/$branch\n" );
+    AAPP::Logger::print_msg( RETURN_OK, $s->{outcomes}{$wt} eq 'up to date' ? "$wt/ --> up to date" : "$wt/ --> updated from $s->{remote}/$branch", 1 );
     return 1;
 }
 
@@ -283,12 +283,12 @@ sub push_worktree
     my $branch = _branch( $s, $wt ) // return 1;
     my ( undef, $tracked ) = AAPP::Git::Refs::upstream( { dir => $dir } );
     if ( ( AAPP::Git::Remote::push_refs( $s->{remote}, [$branch], { upstream => $tracked eq '' ? 1 : 0, dir => $dir, show => 1, quiet => 1 } ) )[0] != RETURN_OK ) {
-        print STDERR "    • $wt/    --> ❌ push failed\n";
+        AAPP::Logger::print_msg( RETURN_FAIL, "$wt/ --> push failed", 1 );
         $s->{outcomes}{$wt} = 'failed';
         return 0;
     }
     $s->{outcomes}{$wt} = $s->{action} eq 'sync' ? 'synced' : 'pushed';
-    print "    • $wt/    --> $s->{remote}/$branch (synced)\n";
+    AAPP::Logger::print_msg( RETURN_OK, "$wt/ --> $s->{remote}/$branch (synced)", 1 );
     return 1;
 }
 
@@ -311,19 +311,25 @@ sub _branch
     my $branch = AAPP::Paths::branch_of("$s->{root}/$wt") // '';
     return $branch if $branch ne '';
     $s->{outcomes}{$wt} = 'skipped: no active branch';
-    print "    • $wt/    --> (skip: no active branch)\n";
+    AAPP::Logger::print_msg( RETURN_WARN, "$wt/ --> (skip: no active branch)", 1 );
     return;
 }
 
 # Usage     : _notes($verb, $code)
-# Purpose   : Pushes or pulls the notes refs with aapp.notesRemote when it is set; a failure warns.
+# Purpose   : Pushes or pulls the notes refs with aapp.notesRemote when it is set; its message is a
+#             step, a failure a warning step.
 # Returns   : 1
 sub _notes
 {
     my ( $verb, $code ) = @_;
     my $remote = AAPP::Config::get('aapp.notesRemote') // '';
     return 1 if $remote eq '';
-    print STDERR "⚠️  [Warning] Failed to $verb notes with '$remote'.\n" if ( $code->($remote) )[0] != RETURN_OK;
+    my ( $rc, $msg ) = $code->($remote);
+    if ( $rc == RETURN_OK || $rc == RETURN_WARN ) {
+        AAPP::Logger::print_msg( RETURN_OK, $msg, 1 ) if $msg ne '';
+        return 1;
+    }
+    AAPP::Logger::print_msg( RETURN_WARN, "Failed to $verb notes with '$remote': $msg", 1 );
     return 1;
 }
 

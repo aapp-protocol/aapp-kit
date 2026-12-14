@@ -44,7 +44,7 @@ sub plan
 {
     my ($n) = @_;
     my ($seed) = grep { $_->[0] == $n } @AAPP::TestRepo::PLANS;
-    return AAPP::Doc::Plan->plan_read( 'repo/.plans/current/' . AAPP::TestRepo::plan_file( $n, $seed->[1] ) );
+    return ( AAPP::Doc::Plan->plan_read( 'repo/.plans/current/' . AAPP::TestRepo::plan_file( $n, $seed->[1] ) ) )[1];
 }
 
 # Usage     : my @lines = sub_lines($doc, 'Blast Radius', 'Target Files')

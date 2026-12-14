@@ -66,7 +66,7 @@ sub test_rename_refusals
         $self->true_or_die( $r->{exit} != 0, "$label refused" );
     }
 
-    AAPP::Tests::plan_hand_edit( '.plans/current/P1-old-name.md', AAPP::Doc::Plan->plan_read('.plans/current/P1-old-name.md')->text() . "\n" );
+    AAPP::Tests::plan_hand_edit( '.plans/current/P1-old-name.md', ( AAPP::Doc::Plan->plan_read('.plans/current/P1-old-name.md') )[1]->text() . "\n" );
     my $dirty = $self->verb_call( 'plan', 'rename', 'P-1', 'clean-slug' );
     $self->true_or_die( $dirty->{exit} != 0, 'dirty uncommitted plan refused' );
     $self->true_or_die( -f '.plans/current/P1-old-name.md', 'plan file did not move on refusal' );

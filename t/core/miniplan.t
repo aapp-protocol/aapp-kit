@@ -44,7 +44,7 @@ sub open_mini
     my ( $self, $kind, $key ) = @_;
     my ($m)   = call( $self, 'mini', $kind, $key );
     my $from  = $self->ok_cmd( 'git', 'rev-parse', '--abbrev-ref', 'HEAD' )->{out} =~ s/\s+\z//r;
-    my ($wt)  = call( $self, 'worktree', $m, $from, 'Test' );
+    my ( undef, $wt ) = call( $self, 'worktree', $m, $from, 'Test' );
     $self->true_or_die( defined $wt && -d $wt, "$m->{wt_rel} is cut", "worktree() gave " . ( $wt // 'undef' ) );
     my $plans = plans_dir($self);
     my @head  = ( "# Mini $m->{label}", AAPP::Tests::field_line( 'Plan ID', $m->{label} ), AAPP::Tests::field_line( 'Worktree', "$m->{wt_rel} ($m->{branch})" ) );
@@ -133,7 +133,7 @@ sub test_open_plan_writes_and_binds
     my ($m)    = call( $self, 'amendment', 'P-7', 3 );
     my $from   = $self->ok_cmd( 'git', 'rev-parse', '--abbrev-ref', 'HEAD' )->{out} =~ s/\s+\z//r;
     my $plans  = plans_dir($self);
-    my ($wt)   = call( $self, 'open_plan', $plans, $m, $from, 'Test', [ "# Mini $m->{label}", AAPP::Tests::field_line( 'Plan ID', $m->{binding} ) ], 'A test mini plan.', "src/x.txt\tR3" );
+    my ( undef, $wt ) = call( $self, 'open_plan', $plans, $m, $from, 'Test', [ "# Mini $m->{label}", AAPP::Tests::field_line( 'Plan ID', $m->{binding} ) ], 'A test mini plan.', "src/x.txt\tR3" );
     $self->true_or_die( defined $wt && -d $wt, "$m->{wt_rel} is cut", 'open_plan gave ' . ( $wt // 'undef' ) );
     my $file = "$plans/$m->{file_rel}";
     my $base = AAPP::Doc::Plan::base_parse( AAPP::Tests::plan_value( $file, 'Base' ) // '' );

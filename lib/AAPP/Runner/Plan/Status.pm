@@ -38,10 +38,7 @@ sub run
     if ( $r_rc != RETURN_OK ) {
         return AAPP::Runner::refusal($out);
     }
-    if ( !$AAPP::Runner::global_json ) {
-        AAPP::Plan::say_line( @{$out} );
-    }
-    return { rc => RETURN_OK, message => '', data => $data, notices => [] };
+    return { rc => RETURN_OK, message => '', data => $data, view => $out };
 }
 
 # Usage     : my ($rc, \@lines, \%data) = plan_report('P-12')
@@ -50,9 +47,9 @@ sub run
 sub plan_report
 {
     my ($query) = @_;
-    my ( $pf, $why ) = AAPP::Util::call_with_message( sub { return AAPP::Plan::plan_file( $query, 'status' ) } );
-    if ( !defined $pf ) {
-        return ( RETURN_FAIL, $why ne '' ? $why : "No plan '$query' in .plans/current/." );
+    my ( $p_rc, $pf ) = AAPP::Plan::plan_file( $query, 'status' );
+    if ( $p_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $pf );
     }
     my $pid   = AAPP::Plan::id_of($pf);
     my $title = AAPP::Plan::heading_of($pf);

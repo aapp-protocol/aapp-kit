@@ -27,6 +27,8 @@ aapp <noun> <action> <target> [ <keyword> <value> ]... [ <token> ]... "<text>" [
 4. The texts, last.
 5. The flags `json` and `quiet`, at the very end.
 
+**Messages.** Every line a command says is `[ TAG ] [ <command>:<word> ] <message>`: each step's as it returns (`INFO`, `WARN`, `ERROR`), then the command's final message (`NOTICE`, `WARN` or `ERROR`). `ERROR` and `WARN` go to standard error, the others to standard output; under `json` every line goes to standard error. `quiet` is [`aapp.verbosity`](03-configuration-matrix.md#aappverbosity) `0` for that run: the final message alone. A command's view (the status board, a list, a help page) prints as it is, without a tag.
+
 **The notation.** Each command's form in `aapp help <verb>` and on this page uses one notation:
 
 | Written | Means | Example |

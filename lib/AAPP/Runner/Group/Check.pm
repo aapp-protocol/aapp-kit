@@ -5,7 +5,7 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Constants qw(RETURN_OK);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN);
 use AAPP::JSON ();
 use AAPP::Plan ();
 use AAPP::Runner ();
@@ -27,8 +27,9 @@ our @OPEN_STATES = qw(pending approved committed);
 # Purpose   : The group's integrity: '* **Members:**' against §3, plans naming the group outside its roster
 #             and members not naming it back, open file requests of archived members, and readiness for
 #             'done' (members not done, sections the landing branch changed), and a 'feature' group in
-#             development without its feature branch. Each finding is a warning.
-# Returns   : The result: group and findings ({ kind, text }); a refusal on error.
+#             development without its feature branch. Each finding is a warning, a line of the view.
+# Returns   : The result: group and findings ({ kind, text }), RETURN_WARN when there are findings; a
+#             refusal on error.
 sub run
 {
     my ( $class, @args ) = @_;
@@ -87,10 +88,11 @@ sub run
     my %data;
     AAPP::JSON::set_key( \%data, 'group',    $gid );
     AAPP::JSON::set_key( \%data, 'findings', \@findings );
-    my $message = @findings ? "Group $gid: " . scalar(@findings) . ' finding(s).' : "Group $gid: no findings.";
-    my $result  = AAPP::Runner::Group::result( $message, \%data );
-    $result->{notices} = [ map { [ 'warning', 'group', "[$_->{kind}] $_->{text}" ] } @findings ];
-    return $result;
+    if ( !@findings ) {
+        return AAPP::Runner::Group::result( "Group $gid: no findings.", \%data );
+    }
+    my $result = AAPP::Runner::Group::result( "Group $gid: " . scalar(@findings) . ' finding(s).', \%data );
+    return { %{$result}, rc => RETURN_WARN, view => [ map {"  [$_->{kind}] $_->{text}"} @findings ] };
 }
 
 1;

@@ -6,7 +6,7 @@ use utf8;
 use 5.026;
 
 use File::Basename ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR DEFAULT_MAX_EMERGENCY_HOTFIXES);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR DEFAULT_MAX_EMERGENCY_HOTFIXES);
 use AAPP::CommitEngine   ();
 use AAPP::Config         ();
 use AAPP::HookDispatcher ();
@@ -49,32 +49,34 @@ sub run
         plan   => $parsed->{tokens}{plan} ? 1 : 0,
     );
     my %data;
-    return AAPP::Runner::Issue::outcome( sub { return hotfix( $parsed->{texts}[0], \%opt, \%data ) }, 'No hotfix was logged.', sub { return \%data } );
+    ( $rc, my $message ) = hotfix( $parsed->{texts}[0], \%opt, \%data );
+    if ( $rc != RETURN_OK && $rc != RETURN_WARN ) {
+        return AAPP::Runner::refusal( $message, $rc );
+    }
+    return { %{ AAPP::Runner::Issue::result( $message, \%data ) }, rc => $rc };
 }
 
-# Usage     : my $answer = hotfix($text, \%opt, \%data)
+# Usage     : my ($rc, $message) = hotfix($text, \%opt, \%data)
 # Purpose   : The checks, the row, the block and their one commit; %data gets the issue and the plan.
-# Returns   : The result; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+# Returns   : (RETURN_OK, $message); (RETURN_WARN, $message) past the hotfix limit; (RETURN_FAIL or
+#             RETURN_ERROR, $message).
 sub hotfix
 {
     my ( $text, $opt, $data ) = @_;
     if ( $opt->{branch} ne '' && !defined AAPP::State::branch_ref( $opt->{branch} ) ) {
-        AAPP::Logger::print_msg( 'ERROR', "Branch '$opt->{branch}' does not exist, here or on a remote." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "Branch '$opt->{branch}' does not exist, here or on a remote." );
     }
-    $text = AAPP::Issue::issue_symptom($text);
-    if ( !defined $text ) {
-        return RETURN_FAIL;
+    ( my $s_rc, $text ) = AAPP::Issue::issue_symptom($text);
+    if ( $s_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $text );
     }
     my $plans = AAPP::State::plans_root();
     if ( !defined $plans || !-d $plans ) {
-        AAPP::Logger::print_msg( 'ERROR', ".plans directory not found. Run 'aapp init'." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, ".plans directory not found. Run 'aapp init'." );
     }
     my $bound = AAPP::State::active_plan_id() // '';
     if ( $bound eq '' ) {
-        AAPP::Logger::print_msg( 'ERROR', "No plan is bound in this worktree; a hotfix is raised from the plan it blocks ('aapp active <id>')." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "No plan is bound in this worktree; a hotfix is raised from the plan it blocks ('aapp active <id>')." );
     }
     my $mini;
     if ( $bound =~ /^#/ ) {
@@ -83,13 +85,11 @@ sub hotfix
         $mini = AAPP::MiniPlan::of_name($bound)->{label};
     }
     if ( defined $mini ) {
-        AAPP::Logger::print_msg( 'ERROR', "A mini plan ($mini) is bound here; raise the hotfix from the plan it blocks." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "A mini plan ($mini) is bound here; raise the hotfix from the plan it blocks." );
     }
     my $pf = AAPP::Issue::plan_file_for( $plans, $bound );
     if ( !defined $pf ) {
-        AAPP::Logger::print_msg( 'ERROR', "The bound plan '$bound' is not in .plans/current/." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "The bound plan '$bound' is not in .plans/current/." );
     }
     my $prel = 'current/' . File::Basename::basename($pf);
     my $pid  = ( AAPP::State::plan_field( $pf, 'Plan ID' ) // $bound ) =~ s/\s.*//r;
@@ -105,17 +105,21 @@ sub hotfix
         }
     }
 
-    if ( AAPP::Issue::issue_lock() != RETURN_OK ) {
-        return RETURN_FAIL;
+    my ( $k_rc, $k_why ) = AAPP::Issue::issue_lock();
+    if ( $k_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $k_why );
     }
     my ( $l_rc, $n, $offline ) = AAPP::Issue::issue_log_row( 'High', 'CORE', $text, $loc, "blocks [$pid]($prel)", $target, $opt->{note} );
     if ( $l_rc != RETURN_OK ) {
         AAPP::Issue::issue_unlock();
-        return $l_rc;
+        return ( $l_rc, $n );
     }
-    if ( @files && !defined AAPP::State::plan_field( $pf, 'Worktree' ) && _set_aside( $pid, $n, @files ) != RETURN_OK ) {
-        AAPP::Issue::issue_unlock();
-        return RETURN_ERROR;
+    if ( @files && !defined AAPP::State::plan_field( $pf, 'Worktree' ) ) {
+        my ( $a_rc, $a_why ) = _set_aside( $pid, $n, @files );
+        if ( $a_rc != RETURN_OK ) {
+            AAPP::Issue::issue_unlock();
+            return ( RETURN_ERROR, $a_why );
+        }
     }
     if ($offline) {
         if ( !$opt->{plan} ) {
@@ -127,16 +131,20 @@ sub hotfix
     } elsif ( !$opt->{plan} ) {
         AAPP::Issue::roadmap_add_blocker( $n, $text, $pid );
     }
-    if ( AAPP::Issue::record_hotfix( $pf, $n ) != RETURN_OK || AAPP::Issue::plan_block_on( $pf, $n ) != RETURN_OK ) {
-        AAPP::Issue::issue_unlock();
-        AAPP::Logger::print_msg( 'ERROR', "Could not block $pid on #$n." );
-        return RETURN_ERROR;
+    my ( $h_rc, $h_why ) = AAPP::Issue::record_hotfix( $pf, $n );
+    if ( $h_rc == RETURN_OK ) {
+        ( $h_rc, $h_why ) = AAPP::Issue::plan_block_on( $pf, $n );
     }
-    _check_limit( $pf, $pid );
-    my @paths = ( $prel, AAPP::State::ledger_commit_paths(qw(issues roadmap)) );
-    if ( AAPP::CommitEngine::plans_commit( "issue(hotfix): #$n blocks $pid", @paths ) != RETURN_OK ) {
+    if ( $h_rc != RETURN_OK ) {
         AAPP::Issue::issue_unlock();
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, "Could not block $pid on #$n.\n   $h_why" );
+    }
+    my $rc = _check_limit( $pf, $pid );
+    my @paths = ( $prel, AAPP::State::ledger_commit_paths(qw(issues roadmap)) );
+    my ( $c_rc, $c_why ) = AAPP::CommitEngine::plans_commit( "issue(hotfix): #$n blocks $pid", @paths );
+    if ( $c_rc != RETURN_OK ) {
+        AAPP::Issue::issue_unlock();
+        return ( RETURN_ERROR, $c_why );
     }
     AAPP::Issue::issue_unlock();
     if ($AAPP::Issue::PROVIDER_SEEN) {
@@ -149,34 +157,35 @@ sub hotfix
     if ( $opt->{plan} ) {
         my $draft = _draft( $text, $n );
         if ( $draft->{rc} != RETURN_OK ) {
-            return $draft;
+            return ( $draft->{rc}, $draft->{message} );
         }
         $data->{plan} = $draft->{data};
-        return AAPP::Runner::Issue::result( "$message $draft->{message}", $data, map { $_->[2] } @{ $draft->{notices} } );
+        return ( $rc, "$message $draft->{message}" );
     }
-    return AAPP::Runner::Issue::result( $message, $data );
+    return ( $rc, $message );
 }
 
-# Usage     : my $rc = _set_aside($pid, $n, @files)
+# Usage     : my ($rc, $message) = _set_aside($pid, $n, @files)
 # Purpose   : Single checkout: the fix will share this working copy, so the plan's uncommitted work in
 #             the files named (only those) is set aside as hotfix-<n>, which 'aapp issue close' puts back.
-# Returns   : RETURN_OK (also when there is nothing to set aside); RETURN_ERROR after an [ ERROR ] line.
+# Returns   : (RETURN_OK, '') (also when there is nothing to set aside); (RETURN_ERROR, $message).
 sub _set_aside
 {
     my ( $pid, $n, @files ) = @_;
     my ( $rc, $sha ) = AAPP::Rebase::set_aside( AAPP::Paths::resolve()->{root}, "hotfix-$n", @files );
     if ( $rc != RETURN_OK ) {
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, $sha );
     }
     if ( defined $sha ) {
-        AAPP::Logger::print_msg( 'NOTICE', "Set aside ${pid}'s uncommitted work in @files; 'aapp issue close $n' puts it back." );
+        AAPP::Logger::print_msg( RETURN_OK, "Set aside ${pid}'s uncommitted work in @files; 'aapp issue close $n' puts it back.", 1 );
     }
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
-# Usage     : _check_limit($plan_file, $pid)
-# Purpose   : Past aapp.maxEmergencyHotfixes, the plan's block becomes permanent until it is re-scoped.
-# Returns   : RETURN_OK.
+# Usage     : my $rc = _check_limit($plan_file, $pid)
+# Purpose   : Past aapp.maxEmergencyHotfixes, the plan's block becomes permanent until it is re-scoped;
+#             a warning step says so.
+# Returns   : RETURN_OK; RETURN_WARN past the limit.
 sub _check_limit
 {
     my ( $pf, $pid ) = @_;
@@ -189,8 +198,8 @@ sub _check_limit
         return RETURN_OK;
     }
     AAPP::Issue::mark_hotfix_limit( $pf, \@ids );
-    AAPP::Logger::print_msg( 'WARN', "$pid has had " . scalar(@ids) . " emergency hotfixes (limit $max): it stays BLOCKED until you re-scope it." );
-    return RETURN_OK;
+    AAPP::Logger::print_msg( RETURN_WARN, "$pid has had " . scalar(@ids) . " emergency hotfixes (limit $max): it stays BLOCKED until you re-scope it.", 1 );
+    return RETURN_WARN;
 }
 
 # Usage     : my $result = _draft($text, $n)

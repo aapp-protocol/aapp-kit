@@ -46,7 +46,8 @@ sub fixture
 
 # Usage     : my $r = attribution($self, $function, @args)
 # Purpose   : Calls an AAPP::Attribution function; its return value is the identity text of
-#             resolve_ai_identity (as out) and the exit of any other function.
+#             resolve_ai_identity (as out); any other function's rc becomes the exit and its message
+#             the message.
 # Returns   : The call result.
 sub attribution
 {
@@ -56,7 +57,8 @@ sub attribution
     if ( $function eq 'resolve_ai_identity' ) {
         $r->{out} = $value // '';
     } else {
-        $r->{exit} = $value;
+        $r->{exit}    = $AAPP::Constants::EXIT_FOR{$value};
+        $r->{message} = $r->{ret}[1] // '';
     }
     return $r;
 }
@@ -424,7 +426,7 @@ sub test_coauthor_converted_with_warning
     my ($self) = @_;
     my $co = msg( 'coauthor', "feat: test subject\n\nCo-authored-by: Claude <noreply.anthropic.com>" );
     my $r  = attribution( $self, 'resolve_ai_identity', '', '', '', $co );
-    $self->match_or_die( $r->{err}, qr/warning/i, 'a warning' );
+    $self->match_or_die( $r->{err}, qr/\[ WARN +\] .*Converted synthetic Co-authored-by/, 'a warning' );
     $self->match_or_die( $r->{out}, qr/Claude/,   'the co-author becomes the identity' );
     return 1;
 }
@@ -447,7 +449,7 @@ sub test_note_text_without_identity_refused
     my $head = $self->ok_cmd( 'git', 'rev-parse', 'HEAD' )->{out} =~ s/\s+\z//r;
     my $r    = attribution( $self, 'attribution_note', $head, '', 'some text' );
     $self->true_or_die( $r->{exit} != 0, 'note text without an identity fails' );
-    $self->true_or_die( $r->{err} ne '', 'and says why' );
+    $self->match_or_die( $r->{message}, qr/without a resolved AI identity/, 'and says why' );
     $self->no_event_or_die( $r, 'notes', 'attach' );
     return 1;
 }

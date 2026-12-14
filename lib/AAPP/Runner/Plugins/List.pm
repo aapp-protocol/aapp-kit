@@ -38,39 +38,36 @@ sub run
     if ( $p_rc != RETURN_OK ) {
         return AAPP::Runner::refusal($data);
     }
-    if ( !$AAPP::Runner::global_json ) {
-        print_list($data);
-    }
-    return { rc => RETURN_OK, message => '', data => $data, notices => [] };
+    return { rc => RETURN_OK, message => '', data => $data, view => [ list_view($data) ] };
 }
 
-# Usage     : print_list($data)
+# Usage     : my @lines = list_view($data)
 # Purpose   : 'plugins list' as text: the kit plugins (a counter's fallback setting under one that is not
 #             active or reserved), the project's own plugins (a reserved aapp- prefix warned), the samples.
-# Returns   : 1
-sub print_list
+# Returns   : The view's lines.
+sub list_view
 {
     my ($data) = @_;
-    print "🔌 AAPP Action Plugins & Extension Points (.agents/skills/)\n\n  Kit Plugins (reserved names, from the kit registry):\n";
+    my @lines = ( '🔌 AAPP Action Plugins & Extension Points (.agents/skills/)', '', '  Kit Plugins (reserved names, from the kit registry):' );
     foreach my $plugin ( @{ $data->{kit} } ) {
         my $note = ( $plugin->{planned} ne '' && $plugin->{installed} ) ? " — reserved for $plugin->{planned}; may be replaced" : '';
-        printf( "    • %-18s %-24s -> %s%s\n", $plugin->{name}, "[$plugin->{role}]", $STATUS{ $plugin->{state} }->($plugin), $note );
+        push @lines, sprintf( '    • %-18s %-24s -> %s%s', $plugin->{name}, "[$plugin->{role}]", $STATUS{ $plugin->{state} }->($plugin), $note );
         if ( $plugin->{state} ne 'active' && $plugin->{state} ne 'reserved' && $plugin->{counter} ne '' ) {
-            printf( "      %-18s (Fallback Active: local git config %s = %s)\n", '', $plugin->{counter}, $plugin->{counter_value} );
+            push @lines, sprintf( '      %-18s (Fallback Active: local git config %s = %s)', '', $plugin->{counter}, $plugin->{counter_value} );
         }
     }
-    print "\n==========================\n\n  Your Plugins (installed in .agents/skills/, not managed by the kit):\n";
+    push @lines, '', '==========================', '', '  Your Plugins (installed in .agents/skills/, not managed by the kit):';
     foreach my $plugin ( @{ $data->{own} } ) {
-        printf( "    • %-18s -> %s (executable via 'aapp %s')\n", $plugin->{name}, $plugin->{path}, $plugin->{name} );
+        push @lines, sprintf( "    • %-18s -> %s (executable via 'aapp %s')", $plugin->{name}, $plugin->{path}, $plugin->{name} );
         if ( $plugin->{reserved_prefix} ) {
-            print "      ⚠️ $plugin->{name} uses the reserved aapp- prefix but is not a kit plugin.\n",
-                "         A future kit release may claim this name and replace or shadow it; rename it.\n";
+            push @lines, "      ⚠️ $plugin->{name} uses the reserved aapp- prefix but is not a kit plugin.",
+                '         A future kit release may claim this name and replace or shadow it; rename it.';
         }
     }
-    print "    ℹ️  No plugins of your own installed.\n" if !@{ $data->{own} };
-    print "\n";
-    AAPP::Runner::Hooks::print_samples( $data->{samples}, 'Plugin', "cp -r \"$data->{samples}{dir}/<name>\" \"$data->{skills}/\"" );
-    return 1;
+    push @lines, '    ℹ️  No plugins of your own installed.' if !@{ $data->{own} };
+    push @lines, '';
+    push @lines, AAPP::Runner::Hooks::samples_view( $data->{samples}, 'Plugin', "cp -r \"$data->{samples}{dir}/<name>\" \"$data->{skills}/\"" );
+    return @lines;
 }
 
 1;

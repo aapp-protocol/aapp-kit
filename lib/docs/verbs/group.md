@@ -33,10 +33,11 @@ Every refusal comes before any change (exit 1):
 - The words without events of their own (`info`, `next`, `check`, `spec`, `list`, `add`, `order`, `remove`, `landing`) run between `pre-group` (a gate) and `post-group` (an observer), payload `{ command: "group", event: <word>, args }`, and a `group` log event (event: the word); `post-group` for `add` also carries `group`, `plan_id`, `position`, `r_num` (empty unless recorded) and `text`; for `landing`, `group` and `landing`
 - `landing` writes the field under the plan's lock (inserted after `Feature Branch` when missing) and commits the group plan alone; the value already set changes nothing and says so
 - `draft`, `start` and `done` keep their own events (`post-refine` kind `draft`; `pre-start`, `on-start`, `post-start`; `pre-done`, `post-done`)
+- Output: steps print at level 1 as they run; `info`, `list` and `spec` return their board, rows and specification as the result's view, `check` its findings (`  [<kind>] <text>`), the renderer printing the view and then the final message; under `json`, the document. `check` with findings ends with `RETURN_WARN`, exit 0
 - Commit subjects: `group(draft): scaffold P-<n> <slug>`, `group(start): <gid> on <branch>`, `group(done): archive <gid> to done/`, `group(add): <pid> to <gid>`, `group(remove): <pid> from <gid>`, `group(order): <pid> in <gid>`, `group(landing): <gid> <value>`
 
 ## Exit
-- 0 on success; 1 on a refusal
+- 0 on success (a warning included); 1 on a refusal
 
 ## Tests
 Run: `aapp test verb group`

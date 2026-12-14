@@ -35,13 +35,10 @@ sub run
     AAPP::Runner::Note::ensure_setup();
     my $data = notes_state();
     if ( @{ $data->{findings} } && $data->{guard} eq 'enforce' ) {
-        return { rc => RETURN_FAIL, message => 'Audit Guard: ENFORCE Violation: ' . join( ' ', @{ $data->{findings} } ), data => $data, notices => [] };
+        return { rc => RETURN_FAIL, message => 'Audit Guard: ENFORCE Violation: ' . join( ' ', @{ $data->{findings} } ), data => $data };
     }
-    if ( !$AAPP::Runner::global_json ) {
-        print_state($data);
-    }
-    AAPP::Runner::Note::observed( 'status', remote => $data->{remote} );
-    return { rc => RETURN_OK, message => '', data => $data, notices => [] };
+    my $rc = AAPP::Runner::Note::observed( 'status', remote => $data->{remote} );
+    return { rc => $rc, message => '', data => $data, view => state_view($data) };
 }
 
 # Usage     : my $data = notes_state()
@@ -81,15 +78,15 @@ sub notes_state
     };
 }
 
-# Usage     : print_state($data)
+# Usage     : my $lines = state_view($data)
 # Purpose   : The status block as text: remote, guard, refs and their merge strategies, rewrite
 #             settings, the guard's advisory findings, the staged buffers.
-# Returns   : 1
-sub print_state
+# Returns   : An array ref of lines.
+sub state_view
 {
     my ($data) = @_;
     my @refs = @{ $data->{rewrite_refs} };
-    AAPP::Runner::Note::say_lines(
+    my @lines = (
         '📋 AAPP Git Notes Subsystem Status',
         '============================================================',
         '  🌐 Notes Remote   : ' . ( $data->{remote} ne '' ? $data->{remote} : '(unset / local-first)' ),
@@ -106,12 +103,12 @@ sub print_state
         "     • rewriteMode  : $data->{rewrite_mode}"
     );
     if ( @{ $data->{findings} } ) {
-        AAPP::Runner::Note::say_lines( '', '⚠️  [Audit Guard: Advisory Warning]', map {"   • $_"} @{ $data->{findings} } );
+        push @lines, '', '⚠️  [Audit Guard: Advisory Warning]', map {"   • $_"} @{ $data->{findings} };
     }
-    AAPP::Runner::Note::say_lines( '', '  📝 Staged Note Buffers: ' . scalar( @{ $data->{pending} } ) . ' pending',
+    push @lines, '', '  📝 Staged Note Buffers: ' . scalar( @{ $data->{pending} } ) . ' pending',
         ( map {"     • SHA256: $_->{hash} ($_->{kind})"} @{ $data->{pending} } ),
-        '============================================================' );
-    return 1;
+        '============================================================';
+    return \@lines;
 }
 
 1;

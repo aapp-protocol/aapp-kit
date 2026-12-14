@@ -5,10 +5,9 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Constants qw(RETURN_OK);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL);
 use AAPP::Config ();
 use AAPP::Git ();
-use AAPP::Logger ();
 use AAPP::MiniPlan ();
 use AAPP::Paths ();
 use AAPP::State ();
@@ -29,21 +28,32 @@ our @SELF_PROTECTED = (
     [ qr{(?:^|/)\.cursor/rules/}, 'Tampering with agent rule files (.cursor/rules/) is strictly prohibited. Move it to Out of Bounds.' ],
 );
 
-# Usage     : my $root = repo_root($explicit)
+# Usage     : my ($rc, $root) = repo_root($explicit)
 # Purpose   : The repository the checks look at: the one given, else this checkout.
-# Returns   : The path, or undef after an [ ERROR ] line outside a repository.
+# Returns   : (RETURN_OK, the path), or (RETURN_FAIL, $message) outside a repository.
 sub repo_root
 {
     my ($explicit) = @_;
     if ( defined $explicit && $explicit ne '' ) {
-        return $explicit;
+        return ( RETURN_OK, $explicit );
     }
     my $root = AAPP::Paths::resolve()->{root};
     if ( !defined $root ) {
-        AAPP::Logger::print_msg( 'ERROR', '[Planning Health] Not inside a Git repository.' );
-        return;
+        return ( RETURN_FAIL, '[Planning Health] Not inside a Git repository.' );
     }
-    return $root;
+    return ( RETURN_OK, $root );
+}
+
+# Usage     : return _answer(\@errors, \@warnings, \@notes)
+# Purpose   : A check's lists as its answer: errors refuse, warnings warn, notes only inform; one line each.
+# Returns   : (RETURN_FAIL | RETURN_WARN | RETURN_OK, the lines joined, errors first).
+sub _answer
+{
+    my ( $errors, $warnings, $notes ) = @_;
+    my $text = join( "\n   ", @{$errors}, @{ $warnings // [] }, @{ $notes // [] } );
+    return ( RETURN_FAIL, $text ) if @{$errors};
+    return ( RETURN_WARN, $text ) if @{ $warnings // [] };
+    return ( RETURN_OK, $text );
 }
 
 # Usage     : my $file = find_file('pickup', $root)
@@ -107,67 +117,68 @@ sub _archive_files
     return @files;
 }
 
-# Usage     : my $n = check_pair1_disjointness($issues_file, $archive_file)
+# Usage     : my ($rc, $message) = check_pair1_disjointness($issues_file, $archive_file)
 # Purpose   : Pair 1: no resolved row left in the active ledger, and no id in both the active ledger and an archive.
-# Returns   : The number of violations.
-sub check_pair1_disjointness
+# Returns   : As _answer: one line per violation.
+sub check_pair1_disjointness { return _answer( _pair1(@_) ) }
+
+sub _pair1
 {
     my ( $issues_file, $archive_file ) = @_;
-    my $errors = 0;
-    if ( defined $issues_file && -f $issues_file ) {
+    my @errors;
+    if ( !defined $issues_file || !-f $issues_file ) {
+        return ( \@errors );
+    }
+    {
         local $ENV{AAPP_LEDGER_ISSUES} = $issues_file;
         if ( AAPP::State::ledger_resolved_rows() ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Pair 1 Invariant Violation] Found resolved issue in active $issues_file. The Relocation Invariant requires resolved rows to be moved to .plans/done/000-issues-archive.md: a physical row relocation, never an in-place status badge." );
-            $errors++;
+            push @errors, "[Pair 1 Invariant Violation] Found resolved issue in active $issues_file. The Relocation Invariant requires resolved rows to be moved to .plans/done/000-issues-archive.md: a physical row relocation, never an in-place status badge.";
         }
-    }
-    if ( !defined $issues_file || !-f $issues_file ) {
-        return $errors;
     }
     my %active = map { ( $_ => 1 ) } AAPP::State::ledger_ids( 'active', $issues_file );
     foreach my $archive ( _archive_files( $archive_file, $issues_file ) ) {
         my %seen;
         my @shared = sort grep { $active{$_} && !$seen{$_}++ } AAPP::State::ledger_ids( 'archive', $archive );
-        foreach my $id (@shared) {
-            AAPP::Logger::print_msg( 'ERROR', "[Pair 1 Collision] Issue #$id exists in both active $issues_file and $archive!" );
-            $errors++;
-        }
+        push @errors, map {"[Pair 1 Collision] Issue #$_ exists in both active $issues_file and $archive!"} @shared;
     }
-    return $errors;
+    return ( \@errors );
 }
 
-# Usage     : my $n = check_pair2_referential_integrity($roadmap_file, $issues_file)
+# Usage     : my ($rc, $message) = check_pair2_referential_integrity($roadmap_file, $issues_file)
 # Purpose   : Pair 2: every issue on the work queue is in the active ledger.
-# Returns   : The number of drifted entries.
-sub check_pair2_referential_integrity
+# Returns   : As _answer: one line per drifted entry.
+sub check_pair2_referential_integrity { return _answer( _pair2(@_) ) }
+
+sub _pair2
 {
     my ( $roadmap_file, $issues_file ) = @_;
+    my @errors;
     if ( !defined $roadmap_file || !-f $roadmap_file || !defined $issues_file || !-f $issues_file ) {
-        return 0;
+        return ( \@errors );
     }
     my %active = map { ( $_ => 1 ) } AAPP::State::ledger_ids( 'active', $issues_file );
-    my $errors = 0;
     foreach my $id ( AAPP::State::issue_id_sort( AAPP::State::ledger_ids( 'roadmap', $roadmap_file ) ) ) {
         if ( !$active{$id} ) {
-            AAPP::Logger::print_msg( 'WARN', "[Roadmap Drift] #$id is on the work queue but missing from $issues_file." );
-            $errors++;
+            push @errors, "[Roadmap Drift] #$id is on the work queue but missing from $issues_file.";
         }
     }
-    return $errors;
+    return ( \@errors );
 }
 
-# Usage     : my $n = check_roadmap_sections($roadmap_file)
+# Usage     : my ($rc, $message) = check_roadmap_sections($roadmap_file)
 # Purpose   : The work queue holds only 'Plan Blockers' and 'Queued' with its levels Urgent, Normal and Low;
 #             headings are compared by name, emoji decorative.
-# Returns   : The number of foreign headings.
-sub check_roadmap_sections
+# Returns   : As _answer: one line per foreign heading.
+sub check_roadmap_sections { return _answer( _roadmap_sections(@_) ) }
+
+sub _roadmap_sections
 {
     my ($roadmap_file) = @_;
+    my @errors;
     if ( !defined $roadmap_file || !-f $roadmap_file ) {
-        return 0;
+        return ( \@errors );
     }
-    my $name   = $roadmap_file =~ s{.*/}{}r;
-    my $errors = 0;
+    my $name = $roadmap_file =~ s{.*/}{}r;
     local $ENV{AAPP_LEDGER_ROADMAP} = $roadmap_file;
     foreach my $heading ( AAPP::State::roadmap_sections() ) {
         my ( $level, $text ) = AAPP::Text::heading_name($heading);
@@ -177,21 +188,23 @@ sub check_roadmap_sections
         my $allowed  = ( $level == 2 && $text =~ /^(?:\Q$blockers\E|\Q$queued\E)\b/ ) || ( $level == 3 && grep { $text eq $_ } @levels );
         if ( !$allowed ) {
             my $level_list = join( ', ', map {"'$_'"} @levels );
-            AAPP::Logger::print_msg( 'ERROR', "[Work Queue] '$heading' is not a section of $name: it holds only '$blockers' and '$queued' with its levels $level_list. Issues stay in ISSUES.md; queue one with 'aapp issue queue <num> [urgent | low]'." );
-            $errors++;
+            push @errors, "[Work Queue] '$heading' is not a section of $name: it holds only '$blockers' and '$queued' with its levels $level_list. Issues stay in ISSUES.md; queue one with 'aapp issue queue <num> [urgent | low]'.";
         }
     }
-    return $errors;
+    return ( \@errors );
 }
 
-# Usage     : check_pair3_pickup_routing($pickup_file, $issues_file, $archive_file)
+# Usage     : my ($rc, $message) = check_pair3_pickup_routing($pickup_file, $issues_file, $archive_file)
 # Purpose   : Pair 3: warns about a pickup entry whose title names an issue already logged or archived.
-# Returns   : 0 (warnings only).
-sub check_pair3_pickup_routing
+# Returns   : As _answer: warnings only.
+sub check_pair3_pickup_routing { return _answer( _pair3(@_) ) }
+
+sub _pair3
 {
     my ( $pickup_file, $issues_file, $archive_file ) = @_;
+    my @warnings;
     if ( !defined $pickup_file || !-f $pickup_file ) {
-        return 0;
+        return ( [], \@warnings );
     }
     my %known;
     if ( defined $issues_file && -f $issues_file ) {
@@ -210,22 +223,25 @@ sub check_pair3_pickup_routing
             my $raw  = $1 =~ s/ //gr;
             my $body = AAPP::State::_id_body($raw);
             if ( defined $body && $known{$body} ) {
-                AAPP::Logger::print_msg( 'WARN', "[Pickup Routing] Issue #$body is already logged in ISSUES.md or archive, but still drafted as an unworked note in $pickup_file." );
+                push @warnings, "[Pickup Routing] Issue #$body is already logged in ISSUES.md or archive, but still drafted as an unworked note in $pickup_file.";
             }
         }
     }
-    return 0;
+    return ( [], \@warnings );
 }
 
-# Usage     : my $n = check_taxonomy_and_schema($issues_file)
+# Usage     : my ($rc, $message) = check_taxonomy_and_schema($issues_file)
 # Purpose   : Each active row's Severity and Type through AAPP::Issue::issue_fields: a row off the lists (a
 #             tracker's, an old row, a type removed from the list) is a warning, never an error.
-# Returns   : 0, the number of errors.
-sub check_taxonomy_and_schema
+# Returns   : As _answer: warnings only.
+sub check_taxonomy_and_schema { return _answer( _taxonomy(@_) ) }
+
+sub _taxonomy
 {
     my ($issues_file) = @_;
+    my @warnings;
     if ( !defined $issues_file || !-f $issues_file ) {
-        return 0;
+        return ( [], \@warnings );
     }
     require AAPP::Issue;
     local $ENV{AAPP_LEDGER_ISSUES} = $issues_file;
@@ -239,10 +255,10 @@ sub check_taxonomy_and_schema
         }
         my ( $rc, $why ) = AAPP::Issue::issue_fields( $sev, $type );
         if ( $rc != RETURN_OK ) {
-            AAPP::Logger::print_msg( 'WARN', "[Schema Warning] Issue $id: $why" );
+            push @warnings, "[Schema Warning] Issue $id: $why";
         }
     }
-    return 0;
+    return ( [], \@warnings );
 }
 
 # Usage     : my @plans = _plans_in($dir, $skip_fix)
@@ -255,18 +271,21 @@ sub _plans_in
     return @plans;
 }
 
-# Usage     : my $n = check_pair4_plan_id_integrity($root)
+# Usage     : my ($rc, $message) = check_pair4_plan_id_integrity($root)
 # Purpose   : Pair 4: in current/, a header Plan ID agrees with the file name's P<n>, and no two plans share an id.
-# Returns   : The number of violations.
-sub check_pair4_plan_id_integrity
+# Returns   : As _answer: one line per violation.
+sub check_pair4_plan_id_integrity { return _answer( _pair4(@_) ) }
+
+sub _pair4
 {
     my ($root) = @_;
-    $root = repo_root($root) // return 1;
-    my $dir = "$root/.plans/current";
+    my ( $r_rc, $r ) = repo_root($root);
+    return ( [$r] ) if $r_rc != RETURN_OK;
+    my $dir = "$r/.plans/current";
+    my @errors;
     if ( !-d $dir ) {
-        return 0;
+        return ( \@errors );
     }
-    my $errors = 0;
     my %seen;
     my $norm = sub { my ($id) = @_; return $id =~ s/^[pP]-?0*//r };
     foreach my $plan ( _plans_in( $dir, 1 ) ) {
@@ -278,61 +297,57 @@ sub check_pair4_plan_id_integrity
             next;
         }
         if ( defined $header && $header ne '' && defined $from_name && $norm->($header) ne $norm->($from_name) ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Pair 4 Violation] Plan '$name' header ID ($header) does not match filename prefix ($from_name)!" );
-            $errors++;
+            push @errors, "[Pair 4 Violation] Plan '$name' header ID ($header) does not match filename prefix ($from_name)!";
         }
         my $key = $norm->($id);
         if ( exists $seen{$key} ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Pair 4 Violation] Duplicate Plan ID '$id' detected in '$name' and '$seen{$key}'!" );
-            $errors++;
+            push @errors, "[Pair 4 Violation] Duplicate Plan ID '$id' detected in '$name' and '$seen{$key}'!";
             next;
         }
         $seen{$key} = $name;
     }
-    return $errors;
+    return ( \@errors );
 }
 
-# Usage     : my $n = check_plan_block_order($plan_file, 'Freeze Refusal')
+# Usage     : my ($rc, $message) = check_plan_block_order($plan_file, 'Freeze Refusal')
 # Purpose   : The block order check of one plan (order_check of AAPP::Doc::Plan, or of AAPP::Doc::Group for
-#             a group plan): each problem an [ ERROR ] line naming the plan, its line and what is wrong.
-# Returns   : The number of problems.
+#             a group plan): each problem a line naming the plan, its line and what is wrong.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, $message).
 sub check_plan_block_order
 {
     my ( $pf, $label ) = @_;
     require AAPP::Doc::Plan;
     require AAPP::Doc::Group;
     my $class = AAPP::State::is_group_plan($pf) ? 'AAPP::Doc::Group' : 'AAPP::Doc::Plan';
-    my $doc   = -f $pf ? $class->plan_read($pf) : undef;
-    return 1 if !$doc;
-    my @problems = $doc->order_check();
-    my $name     = $pf =~ s{.*/}{}r;
-    AAPP::Logger::print_msg( 'ERROR', "[$label] $name $_" ) foreach @problems;
-    if (@problems) {
-        AAPP::Logger::print_msg( 'ERROR', '   A plan keeps its header fields, protocol block and default sections in the template\'s order; fix the lines named.' );
+    return ( RETURN_FAIL, "[$label] No plan file $pf." ) if !-f $pf;
+    my ( $d_rc, $doc ) = $class->plan_read($pf);
+    if ( $d_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $doc );
     }
-    return scalar(@problems);
+    my @problems = $doc->order_check();
+    if ( !@problems ) {
+        return ( RETURN_OK, '' );
+    }
+    my $name = $pf =~ s{.*/}{}r;
+    return ( RETURN_FAIL, join( "\n", ( map {"[$label] $name $_"} @problems ), '   A plan keeps its header fields, protocol block and default sections in the template\'s order; fix the lines named.' ) );
 }
 
-# Usage     : my $n = check_pair8_issue_id_integrity($issues_file, $archive_file)
+# Usage     : my ($rc, $message) = check_pair8_issue_id_integrity($issues_file, $archive_file)
 # Purpose   : Pair 8: no id appears twice within the active ledger, nor within one archive file.
-# Returns   : The number of repeated ids.
-sub check_pair8_issue_id_integrity
+# Returns   : As _answer: one line per repeated id.
+sub check_pair8_issue_id_integrity { return _answer( _pair8(@_) ) }
+
+sub _pair8
 {
     my ( $issues_file, $archive_file ) = @_;
-    my $errors = 0;
+    my @errors;
     if ( defined $issues_file && -f $issues_file ) {
-        foreach my $id ( _repeated( AAPP::State::ledger_ids( 'active', $issues_file ) ) ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Pair 8 Violation] Issue #$id appears more than once in active $issues_file!" );
-            $errors++;
-        }
+        push @errors, map {"[Pair 8 Violation] Issue #$_ appears more than once in active $issues_file!"} _repeated( AAPP::State::ledger_ids( 'active', $issues_file ) );
     }
     foreach my $archive ( _archive_files( $archive_file, $issues_file ) ) {
-        foreach my $id ( _repeated( AAPP::State::ledger_ids( 'archive', $archive ) ) ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Pair 8 Violation] Issue #$id appears more than once in archive $archive!" );
-            $errors++;
-        }
+        push @errors, map {"[Pair 8 Violation] Issue #$_ appears more than once in archive $archive!"} _repeated( AAPP::State::ledger_ids( 'archive', $archive ) );
     }
-    return $errors;
+    return ( \@errors );
 }
 
 # Usage     : my @ids = _repeated(@ids)
@@ -346,32 +361,34 @@ sub _repeated
     return AAPP::State::issue_id_sort( grep { $count{$_} > 1 } keys %count );
 }
 
-# Usage     : my $n = check_pair5_target_files_self_protection($root)
+# Usage     : my ($rc, $message) = check_pair5_target_files_self_protection($root)
 # Purpose   : Pair 5: no plan in current/ lists a file the write guard protects (kit settings, skills,
 #             hooks, agent rules) under a Target Files heading.
-# Returns   : The number of violations.
-sub check_pair5_target_files_self_protection
+# Returns   : As _answer: one line per violation.
+sub check_pair5_target_files_self_protection { return _answer( _pair5(@_) ) }
+
+sub _pair5
 {
     my ($root) = @_;
-    $root = repo_root($root) // return 1;
-    my $dir = "$root/.plans/current";
+    my ( $r_rc, $r ) = repo_root($root);
+    return ( [$r] ) if $r_rc != RETURN_OK;
+    my $dir = "$r/.plans/current";
+    my @errors;
     if ( !-d $dir ) {
-        return 0;
+        return ( \@errors );
     }
-    my $errors = 0;
     foreach my $plan ( _plans_in( $dir, 0 ) ) {
         my $name = $plan =~ s{.*/}{}r;
         foreach my $target ( AAPP::State::plan_target_paths($plan) ) {
             foreach my $rule (@SELF_PROTECTED) {
                 if ( $target =~ $rule->[0] ) {
-                    AAPP::Logger::print_msg( 'ERROR', "[Pair 5 Violation] Plan '$name' declares Target File '$target' which violates Guard Section 2 self-protection! $rule->[1]" );
-                    $errors++;
+                    push @errors, "[Pair 5 Violation] Plan '$name' declares Target File '$target' which violates Guard Section 2 self-protection! $rule->[1]";
                     last;
                 }
             }
         }
     }
-    return $errors;
+    return ( \@errors );
 }
 
 # Usage     : my @shas = file_commit_shas($file)
@@ -414,17 +431,21 @@ sub _missing_commits
     return $rc == RETURN_OK ? @{$missing} : @shas;
 }
 
-# Usage     : my $n = check_pair6_recorded_sha_integrity($root)
+# Usage     : my ($rc, $message) = check_pair6_recorded_sha_integrity($root)
 # Purpose   : Pair 6: every commit hash the archive ledgers, release ledgers, issue ledgers and changelogs
 #             record exists in git.
-# Returns   : The number of unresolved hashes.
-sub check_pair6_recorded_sha_integrity
+# Returns   : As _answer: one line per unresolved hash.
+sub check_pair6_recorded_sha_integrity { return _answer( _pair6(@_) ) }
+
+sub _pair6
 {
-    my ($root) = @_;
-    $root = repo_root($root) // return 1;
+    my ($given) = @_;
+    my ( $r_rc, $root ) = repo_root($given);
+    return ( [$root] ) if $r_rc != RETURN_OK;
+    my @errors;
     my ($is_repo) = AAPP::Git::git_dir( { dir => $root } );
     if ( $is_repo != RETURN_OK ) {
-        return 0;
+        return ( \@errors );
     }
     my @scan = (
         find_file( 'ledger', $root ),
@@ -437,37 +458,38 @@ sub check_pair6_recorded_sha_integrity
     );
     my %seen;
     my @files = grep { defined $_ && -f $_ && !$seen{$_}++ } @scan;
-    my $errors = 0;
     foreach my $file (@files) {
         my $name = $file =~ s{.*/}{}r;
         foreach my $sha ( _missing_commits( $root, file_commit_shas($file) ) ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Pair 6 Violation] Recorded commit SHA '$sha' in $name cannot be resolved in git! File: $file. Every commit hash recorded in archival ledgers, issues, and changelogs must exist in git." );
-            $errors++;
+            push @errors, "[Pair 6 Violation] Recorded commit SHA '$sha' in $name cannot be resolved in git! File: $file. Every commit hash recorded in archival ledgers, issues, and changelogs must exist in git.";
         }
     }
-    return $errors;
+    return ( \@errors );
 }
 
-# Usage     : my $n = check_pair7_inflight_boundary_collision($root)
+# Usage     : my ($rc, $message) = check_pair7_inflight_boundary_collision($root)
 # Purpose   : Pair 7: plans In Development share no Target File (shared documents excepted, noted only).
-# Returns   : The number of collisions.
-sub check_pair7_inflight_boundary_collision
+# Returns   : As _answer: one line per collision, the shared documents as notes.
+sub check_pair7_inflight_boundary_collision { return _answer( _pair7(@_) ) }
+
+sub _pair7
 {
-    my ($root) = @_;
-    $root = repo_root($root) // return 1;
+    my ($given) = @_;
+    my ( $r_rc, $root ) = repo_root($given);
+    return ( [$root] ) if $r_rc != RETURN_OK;
+    my ( @errors, @notes );
     my $dir = "$root/.plans/current";
     if ( !-d $dir && -d "$root/current" ) {
         $dir = "$root/current";
     }
     if ( !-d $dir ) {
-        return 0;
+        return ( \@errors );
     }
     my @dev = grep { AAPP::Config::plan_status_is( $_, 'in-development' ) } _plans_in( $dir, 0 );
     if ( @dev < 2 ) {
-        return 0;
+        return ( \@errors );
     }
-    my $errors = 0;
-    my $id_of  = sub {
+    my $id_of = sub {
         my ($plan) = @_;
         foreach my $line ( @{ AAPP::State::file_lines($plan) // [] } ) {
             if ( $line =~ /^\s*\*\s*\*\*Plan ID:\*\*\s*(\S+)/ ) {
@@ -488,37 +510,38 @@ sub check_pair7_inflight_boundary_collision
                         next;
                     }
                     if ( AAPP::State::is_shared_doc($ta) ) {
-                        AAPP::Logger::print_msg( 'INFO', "[Shared Doc] Plans '$ia' and '$ib' both update '$ta' (shared docs never block; see union merge)." );
+                        push @notes, "[Shared Doc] Plans '$ia' and '$ib' both update '$ta' (shared docs never block; see union merge).";
                         next;
                     }
                     my ( $na, $nb ) = map { $_ =~ s{.*/}{}r } ( $dev[$i], $dev[$j] );
-                    AAPP::Logger::print_msg( 'ERROR', "[Pair 7 Violation] In-Flight Blueprint Collision! Plan '$ia' ($na) and plan '$ib' ($nb) both target '$ta'. In-flight plans in the same workspace cannot share target files: isolate them on separate worktrees/branches, or finish $ia first." );
-                    $errors++;
+                    push @errors, "[Pair 7 Violation] In-Flight Blueprint Collision! Plan '$ia' ($na) and plan '$ib' ($nb) both target '$ta'. In-flight plans in the same workspace cannot share target files: isolate them on separate worktrees/branches, or finish $ia first.";
                 }
             }
         }
     }
-    return $errors;
+    return ( \@errors, [], \@notes );
 }
 
-# Usage     : my $n = check_issues_table_shape($issues_file)
+# Usage     : my ($rc, $message) = check_issues_table_shape($issues_file)
 # Purpose   : The issues table is one unbroken table, every row with as many cells as the header (8 at least).
-# Returns   : The number of problems.
-sub check_issues_table_shape
+# Returns   : As _answer: one line per problem.
+sub check_issues_table_shape { return _answer( _table_shape(@_) ) }
+
+sub _table_shape
 {
     my ($issues_file) = @_;
+    my @errors;
     if ( !defined $issues_file || !-f $issues_file ) {
-        return 0;
+        return ( \@errors );
     }
     local $ENV{AAPP_LEDGER_ISSUES} = $issues_file;
-    my ( $started, $gap, $want, $bad ) = ( 0, 0, 0, 0 );
+    my ( $started, $gap, $want ) = ( 0, 0, 0 );
     my $n = 0;
     foreach my $line ( AAPP::State::ledger_table('issues') ) {
         $n++;
         if ( $line =~ /^\s*\|/ ) {
             if ( $started && $gap ) {
-                AAPP::Logger::print_msg( 'ERROR', "[Issues Table] Line $n: an empty line splits the table (line $gap); remove it." );
-                $bad++;
+                push @errors, "[Issues Table] Line $n: an empty line splits the table (line $gap); remove it.";
             }
             ( $started, $gap ) = ( 1, 0 );
             my $cells = ( () = ( $line =~ s/\\\|//gr ) =~ /\|/g ) - 1;
@@ -526,8 +549,7 @@ sub check_issues_table_shape
                 $want = $cells > 8 ? $cells : 8;
             }
             if ( $cells != $want ) {
-                AAPP::Logger::print_msg( 'ERROR', "[Issues Table] Line $n has $cells cells; every row needs $want." );
-                $bad++;
+                push @errors, "[Issues Table] Line $n has $cells cells; every row needs $want.";
             }
             next;
         }
@@ -541,172 +563,131 @@ sub check_issues_table_shape
             ( $started, $gap ) = ( 0, 0 );
         }
     }
-    return $bad;
+    return ( \@errors );
 }
 
-# Usage     : my $n = check_pickup_entries($pickup_file)
-# Purpose   : Every pickup list entry is a '- [ ] ' line; an unworked one is '- [ ] <title>: <text>' with a
-#             title within aapp.pickupTitleMax, a text, and (for new or changed entries) the .plans/pickup/ files it names present.
-# Returns   : The number of problems (1 when the title limit setting is invalid).
-sub check_pickup_entries
-{
-    my ($pickup_file) = @_;
-    if ( !defined $pickup_file || !-f $pickup_file ) {
-        return 0;
-    }
-    my ( $rc, $max ) = AAPP::Text::pickup_title_max();
-    if ( $rc != RETURN_OK ) {
-        return 1;
-    }
-    my $dir  = $pickup_file =~ m{^(.*)/[^/]*$} ? $1 : '.';
-    my $base = $pickup_file =~ s{.*/}{}r;
-    require AAPP::Git::History;
-    my ( undef, $blobs ) = AAPP::Git::History::show_many( ["HEAD:./$base"], { dir => $dir } );
-    my $committed = $blobs->{"HEAD:./$base"};
-    my %old  = defined $committed ? map { ( $_ => 1 ) } split( /\n/, $committed ) : ();
-    my $form = '"- [ ] <title>: <text>"';
-    my $bad  = 0;
-    my $n    = 0;
-    foreach my $line ( @{ AAPP::State::file_lines($pickup_file) // [] } ) {
-        $n++;
-        if ( $line !~ /^(?:[*+-]|[0-9]+\.)\s/ ) {
-            next;
-        }
-        if ( $line !~ /^- \[[ xX]\] / ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Pickup] Line $n is not a \"- [ ] \" entry: $line" );
-            $bad++;
-            next;
-        }
-        if ( $line !~ /^- \[ \] / ) {
-            next;
-        }
-        require AAPP::Pickup;
-        my $p = AAPP::Pickup::parse_line($line, "$dir/pickup");
-        my ( $title, $text );
-        if ($p) {
-            $title = $p->{title};
-            $text  = $p->{description};
-        } else {
-            ( $title, $text ) = AAPP::Text::pickup_entry_split($line);
-        }
-        if ( $title eq '' ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Pickup] Line $n has no title; write it as $form: $line" );
-            $bad++;
-            next;
-        }
-        my $len = AAPP::Text::char_len($title);
-        if ( $len > $max ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Pickup] Line $n: title is $len characters; at most $max (aapp.pickupTitleMax): $title" );
-            $bad++;
-        }
-        if ( $text eq '' ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Pickup] Line $n: no text after the title; write it as $form" );
-            $bad++;
-        }
-        if ( $old{$line} ) {
-            next;
-        }
-        foreach my $path ( AAPP::Text::pickup_entry_files($text) ) {
-            my $rel = $path =~ s{^\.plans/}{}r;
-            if ( !-e "$dir/$rel" ) {
-                AAPP::Logger::print_msg( 'ERROR', "[Pickup] Line $n names $path, which does not exist" );
-                $bad++;
-            }
-        }
-    }
-    return $bad;
-}
-
-# Usage     : my $n = check_issues_added_rows($issues_file, $committed_issues_file)
+# Usage     : my ($rc, $message) = check_issues_added_rows($issues_file, $committed_issues_file)
 # Purpose   : No row is added by hand: every id in the ledger was already in the committed one ('aapp issue log' writes new rows).
-# Returns   : The number of hand-added rows.
-sub check_issues_added_rows
+# Returns   : As _answer: one line per hand-added row.
+sub check_issues_added_rows { return _answer( _added_rows(@_) ) }
+
+sub _added_rows
 {
     my ( $issues_file, $old_file ) = @_;
+    my @errors;
     if ( !defined $issues_file || !-f $issues_file || !defined $old_file || !-f $old_file ) {
-        return 0;
+        return ( \@errors );
     }
     my %known = map { ( $_ => 1 ) } AAPP::State::ledger_ids( 'active', $old_file );
-    my $bad   = 0;
     foreach my $id ( AAPP::State::issue_id_sort( AAPP::State::ledger_ids( 'active', $issues_file ) ) ) {
         if ( $known{$id} ) {
             next;
         }
-        AAPP::Logger::print_msg( 'ERROR', "[Issue Row] #$id was added by hand; log an issue with 'aapp issue log <sev> <type> [ file <path> [ file <path> ]... ] \"<symptom>\"', which numbers it and writes the row." );
-        $bad++;
+        push @errors, "[Issue Row] #$id was added by hand; log an issue with 'aapp issue log <sev> <type> [ file <path> [ file <path> ]... ] \"<symptom>\"', which numbers it and writes the row.";
     }
-    return $bad;
+    return ( \@errors );
 }
 
-# Usage     : my $n = check_fix_cells($issues_file)
+# Usage     : my ($rc, $message) = check_fix_cells($issues_file)
 # Purpose   : A row's Target Plan / Fix cell is empty or a plan link a verb wrote ('[P-n](…)', 'blocks [P-n](…)').
-# Returns   : The number of cells holding anything else.
-sub check_fix_cells
+# Returns   : As _answer: one line per cell holding anything else.
+sub check_fix_cells { return _answer( _fix_cells(@_) ) }
+
+sub _fix_cells
 {
     my ($issues_file) = @_;
+    my @errors;
     if ( !defined $issues_file || !-f $issues_file ) {
-        return 0;
+        return ( \@errors );
     }
     local $ENV{AAPP_LEDGER_ISSUES} = $issues_file;
-    my $bad = 0;
     foreach my $line ( AAPP::State::ledger_row_lines() ) {
         my @parts = split( /\|/, $line =~ s/\\\|//gr, -1 );
         my $cell  = ( $parts[7] // '' ) =~ s/^\s+|\s+$//gr;
         my $id    = ( $parts[1] // '' ) =~ s/[\s`]//gr;
         if ( $cell ne '' && $cell !~ /^(?:blocks )?\[P-[0-9]+\]\([^)]*\)$/ ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Fix Cell] $id: the Target Plan / Fix cell holds \"$cell\"; leave it empty (the fix writes its changelog entry) or a plan link written by a verb." );
-            $bad++;
+            push @errors, "[Fix Cell] $id: the Target Plan / Fix cell holds \"$cell\"; leave it empty (the fix writes its changelog entry) or a plan link written by a verb.";
         }
     }
-    return $bad;
+    return ( \@errors );
 }
 
-# Usage     : my $n = check_ledger_issues($issues_file, $archive_file, $roadmap_file)
+# Usage     : my ($rc, $message) = check_ledger_issues($issues_file, $archive_file, $roadmap_file)
 # Purpose   : Everything 'aapp issue commit' requires before it commits a hand-made ledger edit.
-# Returns   : The number of checks that found problems.
+# Returns   : As _answer: every problem of every check, one line each.
 sub check_ledger_issues
 {
     my ( $issues_file, $archive_file, $roadmap_file ) = @_;
-    my $failed = 0;
-    $failed++ if check_issues_table_shape($issues_file);
-    $failed++ if check_fix_cells($issues_file);
-    $failed++ if check_pair1_disjointness( $issues_file, $archive_file );
-    $failed++ if check_pair8_issue_id_integrity( $issues_file, $archive_file );
-    $failed++ if check_pair2_referential_integrity( $roadmap_file, $issues_file );
-    $failed++ if check_roadmap_sections($roadmap_file);
-    return $failed;
+    my @errors = map { @{ ( $_->() )[0] } } (
+        sub { _table_shape($issues_file) },
+        sub { _fix_cells($issues_file) },
+        sub { _pair1( $issues_file, $archive_file ) },
+        sub { _pair8( $issues_file, $archive_file ) },
+        sub { _pair2( $roadmap_file, $issues_file ) },
+        sub { _roadmap_sections($roadmap_file) },
+    );
+    return _answer( \@errors );
 }
 
-# Usage     : my $n = check_planning_health($root)
+# Usage     : my ($rc, $total) = planning_violations($root)
+# Purpose   : The number of planning violations check_planning_health finds, without its message.
+# Returns   : (RETURN_OK, the total), or (RETURN_FAIL, $message) outside a repository.
+sub planning_violations
+{
+    my ($given) = @_;
+    my ( $r_rc, $root ) = repo_root($given);
+    return ( $r_rc, $root ) if $r_rc != RETURN_OK;
+    my ($errors) = _planning($root);
+    return ( RETURN_OK, scalar @{$errors} );
+}
+
+# Usage     : my ($rc, $message) = check_planning_health($root)
 # Purpose   : Runs every planning check (Pairs 1-8, fix cells, schema) over a repository and says the result.
-# Returns   : The total number of violations.
+# Returns   : (RETURN_OK, the result) or (RETURN_WARN, …) with warnings only; (RETURN_FAIL, every problem and
+#             the number of violations).
 sub check_planning_health
 {
+    my ($given) = @_;
+    my ( $r_rc, $root ) = repo_root($given);
+    return ( $r_rc, $root ) if $r_rc != RETURN_OK;
+    my ( $errors, $others ) = _planning($root);
+    my $total = scalar @{$errors};
+    my $result = $total == 0 ? 'Planning health: all integrity checks passed.' : "Planning health: found $total integrity violation(s).";
+    my $rc = $total ? RETURN_FAIL : ( grep { $_->[0] eq 'warning' } @{$others} ) ? RETURN_WARN : RETURN_OK;
+    return ( $rc, join( "\n   ", "Checking planning health of $root.", @{$errors}, ( map { $_->[1] } @{$others} ), $result ) );
+}
+
+# Usage     : my (\@errors, \@others) = _planning($root)
+# Purpose   : Every planning check over the repository: the violations, and the warnings and notes as
+#             ['warning' | 'note', $line].
+# Returns   : The two lists.
+sub _planning
+{
     my ($root) = @_;
-    $root = repo_root($root) // return 1;
     my $issues  = find_file( 'issues',  $root );
     my $archive = find_file( 'archive', $root );
     my $roadmap = find_file( 'roadmap', $root );
     my $pickup  = find_file( 'pickup',  $root );
-    AAPP::Logger::print_msg( 'INFO', "Checking planning health of $root." );
-    my $total = 0;
-    $total += check_pair1_disjointness( $issues, $archive );
-    $total += check_pair2_referential_integrity( $roadmap, $issues );
-    $total += check_roadmap_sections($roadmap);
-    check_pair3_pickup_routing( $pickup, $issues, $archive );
-    $total += check_pair4_plan_id_integrity($root);
-    $total += check_pair5_target_files_self_protection($root);
-    $total += check_pair6_recorded_sha_integrity($root);
-    $total += check_pair7_inflight_boundary_collision($root);
-    $total += check_pair8_issue_id_integrity( $issues, $archive );
-    $total += check_fix_cells($issues) ? 1 : 0;
-    $total += check_taxonomy_and_schema($issues);
-    if ( $total == 0 ) {
-        AAPP::Logger::print_msg( 'INFO', 'Planning health: all integrity checks passed.' );
-    } else {
-        AAPP::Logger::print_msg( 'ERROR', "Planning health: found $total integrity violation(s)." );
+    my ( @errors, @others );
+    foreach my $found (
+        [ _pair1( $issues, $archive ) ],
+        [ _pair2( $roadmap, $issues ) ],
+        [ _roadmap_sections($roadmap) ],
+        [ _pair3( $pickup, $issues, $archive ) ],
+        [ _pair4($root) ],
+        [ _pair5($root) ],
+        [ _pair6($root) ],
+        [ _pair7($root) ],
+        [ _pair8( $issues, $archive ) ],
+        [ _fix_cells($issues) ],
+        [ _taxonomy($issues) ],
+        )
+    {
+        my ( $e, $w, $n ) = @{$found};
+        push @errors, @{$e};
+        push @others, ( map { [ 'warning', $_ ] } @{ $w // [] } ), ( map { [ 'note', $_ ] } @{ $n // [] } );
     }
-    return $total;
+    return ( \@errors, \@others );
 }
 
 1;

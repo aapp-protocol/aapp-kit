@@ -8,8 +8,9 @@ use 5.026;
 use File::Basename ();
 use File::Copy     ();
 use File::Path     ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL);
 use AAPP::JSON            ();
+use AAPP::Logger          ();
 use AAPP::Paths           ();
 use AAPP::Runner          ();
 use AAPP::Runner::Install ();
@@ -50,22 +51,19 @@ sub run
     if ( !defined $share || !defined $bin ) {
         return AAPP::Runner::refusal('No home folder is known (HOME is not set); nothing was linked.');
     }
-    print "🛠️  Linking AAPP Development Environment (v" . ( $ENV{AAPP_VERSION} // '' ) . ")...\n📍 Source Repository: $src\n";
+    AAPP::Logger::print_msg( RETURN_OK, '🛠️  Linking AAPP Development Environment (v' . ( $ENV{AAPP_VERSION} // '' ) . ")...\n   📍 Source Repository: $src", 1 );
     my $bin_created = -d $bin ? 0 : 1;
     File::Path::make_path( $bin, File::Basename::dirname($share) );
-    print "🔗 Symlinking shared data to $share...\n";
+    AAPP::Logger::print_msg( RETURN_OK, "🔗 Symlinking shared data to $share...", 1 );
     if ( -l $share ) { unlink($share); } elsif ( -e $share ) { File::Path::remove_tree($share); }
-    print "🔧 Symlinking global binary to $bin/aapp...\n";
+    AAPP::Logger::print_msg( RETURN_OK, "🔧 Symlinking global binary to $bin/aapp...", 1 );
     unlink("$bin/aapp") if -e "$bin/aapp" || -l "$bin/aapp";
     if ( !symlink( $src, $share ) || !symlink( "$src/aapp", "$bin/aapp" ) ) {
         return AAPP::Runner::refusal("Cannot link the clone into $share and $bin: $!");
     }
     chmod( 0755, "$src/aapp" );
-    AAPP::Runner::Install::path_advice( $bin, $bin_created );
-    _seed_develop_hook($src);
-    print "\n✨ AAPP Development Environment Successfully Linked!\n";
-    print "➡️  Binary Symlink:  $bin/aapp -> $src/aapp\n➡️  Share Symlink:   $share -> $src\n\n";
-    print "Live development mode active — all local edits are immediately testable globally.\n";
+    my $answer = AAPP::Runner::Install::path_advice( $bin, $bin_created );
+    $answer = RETURN_WARN if _seed_develop_hook($src) != RETURN_OK;
     my @links;
     foreach my $pair ( [ "$bin/aapp", "$src/aapp" ], [ $share, $src ] ) {
         my %link;
@@ -75,43 +73,48 @@ sub run
     }
     my %data;
     AAPP::JSON::set_key( \%data, 'links', \@links );
-    return { rc => RETURN_OK, message => '', data => \%data, notices => [] };
+    my $message = "✨ AAPP Development Environment Successfully Linked!\n   ➡️  Binary Symlink:  $bin/aapp -> $src/aapp\n   ➡️  Share Symlink:   $share -> $src\n"
+        . '   Live development mode active — all local edits are immediately testable globally.';
+    return { rc => $answer, message => $message, data => \%data };
 }
 
-# Usage     : _seed_develop_hook($src)
+# Usage     : my $rc = _seed_develop_hook($src)
 # Purpose   : Copies the develop-only engine into the clone's .githooks and, when its pre-commit wrapper
 #             lacks the develop block, appends the block as templates/pre-commit holds it. Both steps
-#             may run again.
-# Returns   : 1
+#             may run again; each prints its step.
+# Returns   : RETURN_OK, or RETURN_WARN after a warning step.
 sub _seed_develop_hook
 {
     my ($src) = @_;
     require AAPP::Git;
     my ( $ok, $root ) = AAPP::Git::toplevel( { dir => $src } );
     if ( $ok != RETURN_OK || !-d "$root/.githooks" ) {
-        print STDERR "ℹ️  No .githooks/ in '$src': develop-only hook not seeded. Run 'aapp init' there, then 'aapp develop' again.\n";
-        return 1;
+        AAPP::Logger::print_msg( RETURN_OK, "ℹ️  No .githooks/ in '$src': develop-only hook not seeded. Run 'aapp init' there, then 'aapp develop' again.", 1 );
+        return RETURN_OK;
     }
     my $engine = "$root/.githooks/aapp-pre-commit-develop";
     if ( !File::Copy::copy( "$src/templates/aapp-pre-commit-develop", $engine ) || !chmod( 0755, $engine ) ) {
-        print STDERR "⚠️  Cannot seed $engine: $!\n";
-        return 1;
+        AAPP::Logger::print_msg( RETURN_WARN, "Cannot seed $engine: $!", 1 );
+        return RETURN_WARN;
     }
+    my $answer  = RETURN_OK;
     my $wrapper = "$root/.githooks/pre-commit";
     my $text    = _read("$wrapper") // '';
     if ( -f $wrapper && index( $text, $DEV_BEGIN ) < 0 ) {
         my $block = develop_block("$src/templates/pre-commit");
         if ( !defined $block ) {
-            print STDERR "⚠️  templates/pre-commit holds no develop block; $wrapper is left as it was.\n";
+            AAPP::Logger::print_msg( RETURN_WARN, "templates/pre-commit holds no develop block; $wrapper is left as it was.", 1 );
+            $answer = RETURN_WARN;
         } elsif ( open( my $fh, '>>:encoding(UTF-8)', $wrapper ) ) {
             print {$fh} "\n$block";
             close($fh);
         } else {
-            print STDERR "⚠️  Cannot append the develop block to $wrapper: $!\n";
+            AAPP::Logger::print_msg( RETURN_WARN, "Cannot append the develop block to $wrapper: $!", 1 );
+            $answer = RETURN_WARN;
         }
     }
-    print "🧪 Develop-only hook seeded: .githooks/aapp-pre-commit-develop (verb contract correspondence).\n";
-    return 1;
+    AAPP::Logger::print_msg( RETURN_OK, '🧪 Develop-only hook seeded: .githooks/aapp-pre-commit-develop (verb contract correspondence).', 1 );
+    return $answer;
 }
 
 # Usage     : my $block = develop_block($template)

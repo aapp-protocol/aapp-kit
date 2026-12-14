@@ -45,10 +45,7 @@ sub run
         AAPP::JSON::set_key( \%data, $key, $spec->{$key} );
     }
     AAPP::JSON::set_key( \%data, 'decisions', [ map { decision_data($_) } @{ $spec->{decisions} } ] );
-    if ( !$AAPP::Runner::global_json ) {
-        print $text;
-    }
-    return AAPP::Runner::Group::result( '', \%data );
+    return { %{ AAPP::Runner::Group::result( '', \%data ) }, view => [ split( /\n/, $text ) ] };
 }
 
 # Usage     : my $d = decision_data(\%decision)

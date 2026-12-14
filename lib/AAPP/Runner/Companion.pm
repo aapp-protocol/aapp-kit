@@ -7,7 +7,7 @@ use 5.026;
 
 use POSIX ();
 use AAPP::Config ();
-use AAPP::Constants qw(RETURN_OK);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN);
 use AAPP::JSON   ();
 use AAPP::Logger ();
 use AAPP::Paths  ();
@@ -91,8 +91,8 @@ sub git_config
 }
 
 # Usage     : observed($action, $name, $mode, $path [, $metrics])
-# Purpose   : The companion event and its post-companion-<action> hook.
-# Returns   : RETURN_OK
+# Purpose   : The companion event and its post-companion-<action> hook; a failed hook is a warning step.
+# Returns   : RETURN_OK, or RETURN_WARN when the hook failed.
 sub observed
 {
     my ( $action, $name, $mode, $path, $m ) = @_;
@@ -106,7 +106,8 @@ sub observed
         ( map { $_ => AAPP::JSON::json_num( $data{$_} ) } qw(dirty ahead behind) ),
     );
     if ( AAPP::Plan::hook( "post-companion-$action", $json ) != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'WARN', "[Companion] A post-companion-$action hook failed; the $action stands." );
+        AAPP::Logger::print_msg( RETURN_WARN, "[Companion] A post-companion-$action hook failed; the $action stands.", 1 );
+        return RETURN_WARN;
     }
     return RETURN_OK;
 }
@@ -119,7 +120,10 @@ sub unregister
     my ( $name, $path ) = @_;
     my @keep = grep { $_ ne '' && $_ ne $path } AAPP::Config::git_get_all('aapp.allowPath');
     AAPP::Config::unset('aapp.allowPath');
-    AAPP::Config::add( 'aapp.allowPath', $_ ) foreach @keep;
+    foreach my $path_kept (@keep) {
+        my ( $rc, $message ) = AAPP::Config::add( 'aapp.allowPath', $path_kept );
+        AAPP::Logger::print_msg( $rc, $message, 1 ) if $rc != RETURN_OK;
+    }
     AAPP::Config::unset("aapp.companion.$name.$_") foreach qw(path mode);
     return 1;
 }

@@ -9,17 +9,30 @@ renderer.
   `$global_json`; `quiet` sets `$global_quiet`, which `AAPP::Util::args_read` refuses for a command whose
   spec does not take it. Help is only `aapp help <command>`, `aapp -h` and `aapp --help`: a last `help` is
   an argument like any other, refused by a command that does not take it.
-- **The result:** a command's `run` returns `{ rc, message, data, notices }`: `rc` a return number of
-  `AAPP::Constants`, `message` the one line a person reads, `data` the command's own fields (a hash,
-  ordered through `AAPP::JSON::set_key`), `notices` `[ level, section, text ]` items. A refusal is a
-  result with its `rc` and `message`.
+- **The run's settings** (`set_flags`): the verbosity, `aapp.verbosity` (`0` or `1`, default `1`; any
+  other value refuses the command naming it), or `0` under `quiet`; under `json` every message line goes
+  to stderr. The dispatcher names the command running in each line, its words joined by `:`
+  (`plan:freeze`, `aapp` before a word is read).
+- **The one message line** (`AAPP::Logger::print_msg($rc, $message, $level)`): the only function that
+  prints and logs a message, `[ TAG ] [ <command> ] <message>`. The tag comes from the rc: `ERROR` for
+  `RETURN_FAIL`, `RETURN_ERROR`, `RETURN_DENY` and `RETURN_NOT_FOUND`, `WARN` for `RETURN_WARN` (exit 0:
+  the step went on, with a warning), `NOTICE` at level 0 and `INFO` at level 1 for `RETURN_OK`. Level 0
+  is a command's final message, level 1 a step's; at verbosity 0 only level 0 is printed and logged.
+  `ERROR` and `WARN` go to stderr, `NOTICE` and `INFO` to stdout. The log line (`aapp.logFile`) is the
+  time, then the printed line, without emoji, written once. An undeclared rc or level is a defect: it
+  dies.
+- **The result:** a command's `run` returns `{ rc, message, data, view }`: `rc` a return number of
+  `AAPP::Constants`, `message` the final message a person reads, `data` the command's own fields (a hash,
+  ordered through `AAPP::JSON::set_key`), `view` the lines of what it shows (a board, a table, a help
+  page), when it shows one. A refusal is a result with its `rc` and `message`. A command that went on
+  after a step's warning returns `RETURN_WARN`.
 - **The renderer** (`render($command, $result)`), after the command returns:
-  - text: the message (`NOTICE` on success, `ERROR` on failure) and each notice (`WARN` for a warning,
-    `INFO` otherwise) through `AAPP::Logger::print_msg`; under `quiet` the info lines are left out;
-  - JSON: one document on stdout (`AAPP::JSON::result_document`): the envelope with the command's
-    fields at the top level, or `message` for a command without fields of its own; on failure the error
-    document (`AAPP::JSON::error_document`), with the message also on stderr. A refusal ending
-    `see 'aapp help <verb>'` has the error code `usage`.
+  - text: the view as it is, no tag, then the message at level 0 through `print_msg`;
+  - JSON: one document on stdout (`AAPP::JSON::result_document`): the envelope, its `state` from the rc
+    (`notice`, or `warning` for `RETURN_WARN`), with the command's fields at the top level, or `message`
+    for a command without fields of its own; on failure the error document
+    (`AAPP::JSON::error_document`, `state` `error`), with the message also on stderr. The view is left
+    out. A refusal ending `see 'aapp help <verb>'` has the error code `usage`.
 - **The dispatcher** (`delegate($namespace, $label, \@words, @args)`): reads one word, loads its module
   and calls its `run`. A noun given without a word answers the one advisory (`advisory($noun, @words)`),
   `aapp <noun> <word>: <its words>; see 'aapp help <noun>'`, exit 0; an unknown word is refused as a
@@ -43,7 +56,15 @@ Run: `aapp test runner`
 - `t/core/runner.t::test_flags_from_the_end` -> `json`, `quiet`, `json quiet` and `quiet json` at the end set the flags
 - `t/core/runner.t::test_flag_not_last_is_an_argument` -> `json` or `quiet` before another argument reaches the command as an argument
 - `t/core/runner.t::test_flag_twice_refused` -> `json json` is refused
-- `t/core/runner.t::test_render_text` -> a result prints its message and its notices; under `quiet` the info lines are left out
+- `t/core/runner.t::test_render_text` -> a result prints its view, then its message at level 0, at either verbosity; a refusal on stderr
+- `t/core/runner.t::test_tag_from_rc` -> `print_msg` prints `ERROR` for `RETURN_FAIL`, `RETURN_ERROR`, `RETURN_DENY` and `RETURN_NOT_FOUND`, `WARN` for `RETURN_WARN`, `NOTICE` for `RETURN_OK` at level 0 and `INFO` at level 1; `RETURN_WARN` exits 0
+- `t/core/runner.t::test_line_names_command` -> a line reads `[ NOTICE ] [ demo:freeze ] <text>` while `demo freeze` runs, and a hook's refusal names the hook
+- `t/core/runner.t::test_log_line_time_then_line` -> with `aapp.logFile` set the log line is the time, then the printed line; a message is logged once
+- `t/core/runner.t::test_verbosity_levels` -> at `aapp.verbosity` 0 only level 0 is printed and logged, at 1 both levels; unset is 1; another value is refused
+- `t/core/runner.t::test_quiet_is_verbosity_zero` -> a trailing `quiet` prints the final message and no step line, whatever `aapp.verbosity` says
+- `t/core/runner.t::test_json_step_lines_to_stderr` -> under `json` the step lines, a warning among them, are on stderr and stdout holds one document
+- `t/core/runner.t::test_render_prints_view` -> a result's `view` is printed as it is in text mode and left out under `json`
+- `t/core/runner.t::test_one_printer_scan` -> no print to STDOUT or STDERR and no tag string in a `print_msg` call in `lib/` or `aapp` outside `AAPP::Logger`, `AAPP::Runner` and `AAPP::Tests`
 - `t/core/runner.t::test_render_json_fields_top_level` -> under `json` the envelope holds the command's fields at the top level, or `message`
 - `t/core/runner.t::test_render_failure_error_document` -> a failed result prints the error document on stdout and its message on stderr; a failed result with fields of its own adds them after `error`
 - `t/core/runner.t::test_unknown_word_json_error_document` -> `aapp bogus json` prints the error document
@@ -53,4 +74,4 @@ Run: `aapp test runner`
 - `t/core/runner.t::test_alias_table_lines_need_reason` -> a line without a reason, or naming an unknown canonical name, fails the table check; the kit's own table passes
 - `t/core/runner.t::test_declared_stream_to_stderr_under_json` -> a command that declares a stream prints it to stderr under `json`, and stdout holds one object
 - `t/core/runner.t::test_bare_number_refused` -> a command returning a bare number is refused naming it, exit 1
-- `t/core/runner.t::test_print_msg_non_ascii_no_warning` -> an `[ ERROR ]` line with an emoji and accented letters prints without a warning
+- `t/core/runner.t::test_print_msg_non_ascii_no_warning` -> `print_msg(RETURN_FAIL, $message, 0)` with an emoji and accented letters prints without a warning

@@ -23,15 +23,15 @@ my $BASE_OPEN  = '<!-- aapp-base: ';
 my $BASE_CLOSE = ' -->';
 my $FENCE      = '````';
 
-# Usage     : my $rc = group_docs_stamp($group_plan, 'ARCHITECTURE.md', $doc)
+# Usage     : my ($rc, $message) = group_docs_stamp($group_plan, 'ARCHITECTURE.md', $doc)
 # Purpose   : Gives each section under '### <key>' without a base line one, from $doc as it is now
 #             (its checksum, or 'new' when $doc lacks the heading). Existing base lines are kept.
-# Returns   : RETURN_OK; RETURN_ERROR after an [ ERROR ] line when a file cannot be read or written.
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, $message) when a file cannot be read or written.
 sub group_docs_stamp
 {
     my ( $plan, $key, $doc ) = @_;
-    my $pdoc = -f $plan ? AAPP::Doc::Plan->plan_read($plan) : undef;
-    return _cannot( 'read', $plan ) if !$pdoc;
+    my ( $p_rc, $pdoc ) = -f $plan ? AAPP::Doc::Plan->plan_read($plan) : (RETURN_FAIL);
+    return _cannot( 'read', $plan ) if $p_rc != RETURN_OK;
     my $text = -e $doc ? ( _read_text($doc) // return _cannot( 'read', $doc ) ) : '';
     my @sections = _split( $pdoc, $key );
     my %insert;
@@ -45,11 +45,11 @@ sub group_docs_stamp
     }
     AAPP::Logger::log_event( 'group', 'docs', { group_id => _group_id($plan), action => 'stamp', files => [$key], sections => [ map { $_->{heading} } @sections ] } );
     if ( !%insert ) {
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
     require AAPP::Plan;
     my $wrote = 0;
-    my $rc    = AAPP::Plan::plan_edit(
+    my ( $rc, $why ) = AAPP::Plan::plan_edit(
         $plan,
         sub {
             my ($fresh) = @_;
@@ -62,34 +62,37 @@ sub group_docs_stamp
             return $wrote = 1;
         }
     );
-    return $rc == RETURN_OK && $wrote ? RETURN_OK : _cannot( 'write', $plan );
+    return ( $rc, $why ) if $rc != RETURN_OK;
+    return $wrote ? ( RETURN_OK, '' ) : _cannot( 'write', $plan );
 }
 
-# Usage     : my $rc = group_docs_check($group_plan, 'ARCHITECTURE.md', $doc)
+# Usage     : my ($rc, $message) = group_docs_check($group_plan, 'ARCHITECTURE.md', $doc)
 # Purpose   : The checks of group_docs_apply alone: $doc is not written and no section counts as applied.
-# Returns   : RETURN_OK; RETURN_FAIL after the [ ERROR ] lines; RETURN_ERROR when a file cannot be read.
+# Returns   : (RETURN_OK, ''); (RETURN_FAIL, $message) naming each drift, one per line; (RETURN_ERROR,
+#             $message) when a file cannot be read.
 sub group_docs_check
 {
     my ( $plan, $key, $doc ) = @_;
-    my ($rc) = group_docs_apply( $plan, $key, $doc, 1 );
-    return $rc;
+    my ( $rc, $answer ) = group_docs_apply( $plan, $key, $doc, 1 );
+    return $rc == RETURN_OK ? ( RETURN_OK, '' ) : ( $rc, $answer );
 }
 
 # Usage     : my ($rc, \@report) = group_docs_apply($group_plan, '.agents/CODEMAP.md', $doc)
 # Purpose   : Checks every section under '### <key>' against its base line, then applies them all to
 #             $doc (created when absent). Any mismatch refuses, each named, with $doc unchanged.
 # Returns   : (RETURN_OK, ['replaced: <heading>' | 'added: <heading>' | 'unchanged: <heading>', ...]);
-#             (RETURN_FAIL, []) after the [ ERROR ] lines; (RETURN_ERROR, []) when a file cannot be read or written.
+#             (RETURN_FAIL, $message) naming each drift, one per line; (RETURN_ERROR, $message) when a
+#             file cannot be read or written.
 sub group_docs_apply
 {
     my ( $plan, $key, $doc, $check_only ) = @_;
-    my $pdoc = -f $plan ? AAPP::Doc::Plan->plan_read($plan) : undef;
-    return ( _cannot( 'read', $plan ), [] ) if !$pdoc;
+    my ( $p_rc, $pdoc ) = -f $plan ? AAPP::Doc::Plan->plan_read($plan) : (RETURN_FAIL);
+    return _cannot( 'read', $plan ) if $p_rc != RETURN_OK;
     my @sections = _split( $pdoc, $key );
     if ( !@sections ) {
         return ( RETURN_OK, [] );
     }
-    my $text = -e $doc ? ( _read_text($doc) // return ( _cannot( 'read', $doc ), [] ) ) : '';
+    my $text = -e $doc ? ( _read_text($doc) // return _cannot( 'read', $doc ) ) : '';
     my $gid  = _group_id($plan);
     my @bad;
     foreach my $s (@sections) {
@@ -111,9 +114,8 @@ sub group_docs_apply
         }
     }
     if (@bad) {
-        AAPP::Logger::print_msg( 'ERROR', $_ ) foreach @bad;
         AAPP::Logger::log_event( 'group', 'docs', { group_id => $gid, action => 'drift_refused', files => [$key], sections => [ map { $_->{heading} } @sections ] } );
-        return ( RETURN_FAIL, [] );
+        return ( RETURN_FAIL, join( "\n", @bad ) );
     }
     if ($check_only) {
         return ( RETURN_OK, [] );
@@ -131,8 +133,9 @@ sub group_docs_apply
             push @report, "added: $s->{heading}";
         }
     }
-    if ( _write_text( $doc, $text ) != RETURN_OK ) {
-        return ( RETURN_ERROR, [] );
+    my ( $w_rc, $w_why ) = _write_text( $doc, $text );
+    if ( $w_rc != RETURN_OK ) {
+        return ( $w_rc, $w_why );
     }
     AAPP::Logger::log_event( 'group', 'docs', { group_id => $gid, action => 'apply', files => [$key], sections => [ map { $_->{heading} } @sections ] } );
     return ( RETURN_OK, \@report );
@@ -295,9 +298,9 @@ sub _read_text
     return $text;
 }
 
-# Usage     : my $rc = _write_text($file, $text)
+# Usage     : my ($rc, $message) = _write_text($file, $text)
 # Purpose   : Replaces the file through a temporary file next to it, so a failed write leaves it as it was.
-# Returns   : RETURN_OK; RETURN_ERROR after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, $message).
 sub _write_text
 {
     my ( $file, $text ) = @_;
@@ -311,17 +314,16 @@ sub _write_text
             return _cannot( 'write', $file );
         }
     }
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : return _cannot('read', $file)
 # Purpose   : The one message for a file the module cannot read or write.
-# Returns   : RETURN_ERROR.
+# Returns   : (RETURN_ERROR, $message).
 sub _cannot
 {
     my ( $what, $file ) = @_;
-    AAPP::Logger::print_msg( 'ERROR', "Cannot $what $file." );
-    return RETURN_ERROR;
+    return ( RETURN_ERROR, "Cannot $what $file." );
 }
 
 1;

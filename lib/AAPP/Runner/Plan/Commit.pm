@@ -7,7 +7,7 @@ use 5.026;
 
 use File::Basename ();
 use AAPP::Config ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL);
 use AAPP::Doc::Plan ();
 use AAPP::Logger ();
 use AAPP::Paths  ();
@@ -40,58 +40,69 @@ sub run
         return AAPP::Runner::refusal($parsed);
     }
     my %data;
-    return AAPP::Runner::Plan::outcome( sub { return commit_edit( $parsed->{targets}[0], $parsed->{texts}[0], \%data ) }, 'Nothing was committed.', sub { return \%data } );
+    my ( $c_rc, $message ) = commit_edit( $parsed->{targets}[0], $parsed->{texts}[0], \%data );
+    if ( $c_rc != RETURN_OK ) {
+        return AAPP::Runner::refusal( $message, $c_rc );
+    }
+    return AAPP::Runner::Plan::result( $message, \%data );
 }
 
-# Usage     : my $rc = commit_edit($id, "<what changed>", \%data)
+# Usage     : my ( $rc, $message ) = commit_edit($id, "<what changed>", \%data)
 # Purpose   : The checks and the plans commit; %data gets plan_id and commit.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+# Returns   : (RETURN_OK, message), or (RETURN_FAIL, message).
 sub commit_edit
 {
     my ( $query, $msg, $data ) = @_;
-    my $pf = AAPP::Plan::plan_file( $query, 'commit' );
-    if ( !defined $pf ) {
-        return RETURN_FAIL;
+    my ( $p_rc, $pf ) = AAPP::Plan::plan_file( $query, 'commit' );
+    if ( $p_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $pf );
     }
     my $pid  = AAPP::Plan::id_of($pf);
     my %edit = ( kind => 'message', sub => 'edit', pid => $pid, args => [$msg], approved => 1 );
-    if ( AAPP::Plan::owner_check( $pf, $pid ) != RETURN_OK || AAPP::Plan::edit_event( 'pre-refine', \%edit ) != RETURN_OK ) {
-        return RETURN_FAIL;
+    my ( $w_rc, $w_why ) = AAPP::Plan::owner_check( $pf, $pid );
+    if ( $w_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $w_why );
+    }
+    my ( $e_rc, $e_why ) = AAPP::Plan::edit_event( 'pre-refine', \%edit );
+    if ( $e_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $e_why );
     }
     require AAPP::Health;
-    if ( AAPP::Health::check_plan_block_order( $pf, 'Plan' ) ) {
-        return RETURN_FAIL;
+    my ( $o_rc, $o_why ) = AAPP::Health::check_plan_block_order( $pf, 'Plan' );
+    if ( $o_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $o_why );
     }
     my $subject = "plan(refine): $pid $msg";
-    if ( AAPP::Plan::check_subject( $subject, $msg ) != RETURN_OK ) {
-        return RETURN_FAIL;
+    my ( $s_rc, $s_why ) = AAPP::Plan::check_subject( $subject, $msg );
+    if ( $s_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $s_why );
     }
     my $rel   = 'current/' . File::Basename::basename($pf);
     my $plans = AAPP::State::plans_root();
     my ( undef, $changed ) = AAPP::Git::Index::has_changes( { dir => $plans, paths => [$rel] } );
     if ( !$changed ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Plan] Nothing to commit: $rel has no changes." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Plan] Nothing to commit: $rel has no changes." );
     }
     my $eff = AAPP::State::effective_status($pf);
     if ( $eff eq 'frozen' || $eff eq 'in-development' ) {
         my $section = locked_change( $plans, $rel, $pf );
         if ( defined $section ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Plan] $pid is " . AAPP::Config::plan_status_text($pf) . ": only task ticks and Change Log lines change; '$section' changed." );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, "[Plan] $pid is " . AAPP::Config::plan_status_text($pf) . ": only task ticks and Change Log lines change; '$section' changed." );
         }
     }
-    if ( AAPP::State::is_group_plan($pf) && AAPP::Plan::group_stamp($pf) != RETURN_OK ) {
-        return RETURN_FAIL;
+    if ( AAPP::State::is_group_plan($pf) ) {
+        my ( $g_rc, $g_why ) = AAPP::Plan::group_stamp($pf);
+        if ( $g_rc != RETURN_OK ) {
+            return ( RETURN_FAIL, $g_why );
+        }
     }
     my ( $rc, $sha ) = AAPP::Plan::edit_commit( $subject, \%edit, $rel );
     if ( $rc != RETURN_OK ) {
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, $sha );
     }
     checklist_after( $pf, $pid );
     %{$data} = ( plan_id => $pid, commit => $sha );
-    AAPP::Logger::print_msg( 'NOTICE', "📝 [Plan] $pid committed ($sha): $msg" );
-    return RETURN_OK;
+    return ( RETURN_OK, "📝 [Plan] $pid committed ($sha): $msg" );
 }
 
 # Usage     : my $section = locked_change($plans_dir, 'current/P1-x.md', $plan_file)
@@ -102,7 +113,8 @@ sub commit_edit
 sub locked_change
 {
     my ( $plans, $rel, $pf ) = @_;
-    my $doc = AAPP::Doc::Plan->plan_read($pf) // return 'header';
+    my ( $d_rc, $doc ) = AAPP::Doc::Plan->plan_read($pf);
+    return 'header' if $d_rc != RETURN_OK;
     my $group = ( $doc->kind() // '' ) eq 'group' ? 1 : 0;
     my ( @minus, @plus, $at );
     my $check = sub {
@@ -153,7 +165,11 @@ sub checklist_after
         return 1;
     }
     require AAPP::Runner::Plan::Draft;
-    my $text = AAPP::Runner::Plan::Start::template_text($AAPP::Runner::Plan::Draft::CHECKLIST) // return 1;
+    my ( $t_rc, $text ) = AAPP::Runner::Plan::Start::template_text($AAPP::Runner::Plan::Draft::CHECKLIST);
+    if ( $t_rc != RETURN_OK ) {
+        AAPP::Logger::print_msg( RETURN_WARN, $text, 1 );
+        return 1;
+    }
     AAPP::Runner::Plan::Start::scratch_write( $scratch, $text );
     return 1;
 }

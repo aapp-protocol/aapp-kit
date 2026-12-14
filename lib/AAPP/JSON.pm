@@ -8,7 +8,7 @@ use 5.026;
 use B ();
 use POSIX ();
 use Scalar::Util ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR DEFAULT_REMOTE JSON_FORMAT_VERSION);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR DEFAULT_REMOTE JSON_FORMAT_VERSION);
 use AAPP::Config ();
 use AAPP::Logger ();
 use AAPP::Paths ();
@@ -581,7 +581,7 @@ sub plain
 
 # Usage     : my ($rc, $on) = json_local_path()
 # Purpose   : Whether JSON output names the checkout's path: aapp.jsonLocalPath, true unless false.
-# Returns   : (RETURN_OK, 1 or 0), or (RETURN_ERROR, undef) after an [ ERROR ] line for any other value.
+# Returns   : (RETURN_OK, 1 or 0), or (RETURN_ERROR, $message) for any other value.
 sub json_local_path
 {
     my $v = AAPP::Config::get('aapp.jsonLocalPath');
@@ -591,8 +591,7 @@ sub json_local_path
     if ( $v eq 'false' ) {
         return ( RETURN_OK, 0 );
     }
-    AAPP::Logger::print_msg( 'ERROR', "aapp.jsonLocalPath is '$v'; it must be true or false." );
-    return ( RETURN_ERROR, undef );
+    return ( RETURN_ERROR, "aapp.jsonLocalPath is '$v'; it must be true or false." );
 }
 
 # Usage     : my $j = remote_json()
@@ -615,12 +614,12 @@ sub remote_json
 
 # Usage     : my ($rc, $j) = repository_json()
 # Purpose   : The envelope's repository object: remote, branch, and the checkout's path unless aapp.jsonLocalPath is false.
-# Returns   : (RETURN_OK, $json), or (RETURN_ERROR, undef) when aapp.jsonLocalPath is invalid.
+# Returns   : (RETURN_OK, $json), or (RETURN_ERROR, $message) when aapp.jsonLocalPath is invalid.
 sub repository_json
 {
     my ( $rc, $local ) = json_local_path();
     if ( $rc != RETURN_OK ) {
-        return ( RETURN_ERROR, undef );
+        return ( $rc, $local );
     }
     my $root   = AAPP::Paths::resolve()->{root};
     my $branch = AAPP::Paths::current_branch() // '';
@@ -637,15 +636,15 @@ sub utc_now
     return POSIX::strftime( '%Y-%m-%dT%H:%M:%SZ', gmtime() );
 }
 
-# Usage     : my ($rc, @pairs) = envelope_pairs('status', $notices_json)
-# Purpose   : The envelope's members (version, command, generated_at, repository, notices), as json_obj pairs.
-# Returns   : (RETURN_OK, @pairs), or (RETURN_ERROR) when the repository object cannot be built.
+# Usage     : my ($rc, @pairs) = envelope_pairs('status', 'notice')
+# Purpose   : The envelope's members (version, command, generated_at, repository, state), as json_obj pairs.
+# Returns   : (RETURN_OK, @pairs), or (RETURN_ERROR, $message) when the repository object cannot be built.
 sub envelope_pairs
 {
-    my ( $command, $notices ) = @_;
+    my ( $command, $state ) = @_;
     my ( $rc, $repo ) = repository_json();
     if ( $rc != RETURN_OK ) {
-        return (RETURN_ERROR);
+        return ( $rc, $repo );
     }
     return (
         RETURN_OK,
@@ -653,52 +652,24 @@ sub envelope_pairs
         command      => json_str($command),
         generated_at => json_str( utc_now() ),
         repository   => $repo,
-        notices      => $notices,
+        state        => json_str($state),
     );
 }
 
-# Usage     : my $j = notices_json([ 'warning', 'Plans', 'text' ], ...)
-# Purpose   : The notices object: { warning: [...], info: [...] }, each item { section, text }, the text plain.
-# Returns   : The JSON text.
-sub notices_json
+# Usage     : my $state = state_of($rc)
+# Purpose   : How a run ended, as the envelope's state says it: notice for RETURN_OK, warning for
+#             RETURN_WARN (a step warned and the command went on), error for any failure.
+# Returns   : The state.
+sub state_of
 {
-    my (@items) = @_;
-    my @warning;
-    my @info;
-    foreach my $item (@items) {
-        my ( $level, $section, $text ) = @{$item};
-        my $obj = json_obj( section => json_str($section), text => json_str( plain($text) ) );
-        if ( $level eq 'warning' ) {
-            push @warning, $obj;
-        } else {
-            push @info, $obj;
-        }
+    my ($rc) = @_;
+    if ( $rc == RETURN_OK ) {
+        return 'notice';
     }
-    return json_obj( warning => json_list(@warning), info => json_list(@info) );
-}
-
-# Usage     : my @items = remarks('Plans', $printed)
-# Purpose   : Turns what a command printed into notice items: a line marked ⚠ or ❌ (or tagged WARN,
-#             ERROR, FATAL) is a warning, any other info; an indented line continues the one before.
-# Returns   : List of [level, section, text].
-sub remarks
-{
-    my ( $section, $printed ) = @_;
-    my @items;
-    foreach my $line ( split( /\n/, $printed ) ) {
-        if ( $line =~ /^\s*$/ ) {
-            next;
-        }
-        if ( $line =~ /^\s/ && @items ) {
-            my $more = $line =~ s/^\s+//r;
-            $items[-1][2] .= " $more";
-            next;
-        }
-        my $text  = $line =~ s/^\s+//r;
-        my $level = $text =~ /^(?:⚠|❌|\[ (?:WARN|ERROR|FATAL)\s*\])/ ? 'warning' : 'info';
-        push @items, [ $level, $section, $text ];
+    if ( $rc == RETURN_WARN ) {
+        return 'warning';
     }
-    return @items;
+    return 'error';
 }
 
 # Usage     : my $doc = error_document('status', $message [, $data])
@@ -732,21 +703,21 @@ sub error_document
         $code = 'invalid-setting';
         $key  = $1;
     }
-    my $empty    = json_obj( warning => '[]', info => '[]' );
-    my @envelope = envelope_or_bare( $command, $empty );
+    my @envelope = envelope_or_bare( $command, 'error' );
     my $error    = json_obj( code => json_str($code), message => json_str($text), aapp_config => json_strn($key) );
     my @fields = map { ( $_ => encode( $data->{$_} ) ) } key_order( $data // {} );
     return pretty( json_obj( @envelope, error => $error, @fields ) );
 }
 
-# Usage     : my $doc = result_document('plan freeze', { rc, message, data, notices })
-# Purpose   : The JSON document of a command's result: the envelope, then the command's own fields
-#             (data, in its key order) at the top level, or message for a command without fields of its own.
+# Usage     : my $doc = result_document('plan freeze', { rc, message, data })
+# Purpose   : The JSON document of a command's result: the envelope with the state of its rc, then the
+#             command's own fields (data, in its key order) at the top level, or message for a command
+#             without fields of its own.
 # Returns   : The pretty-printed document.
 sub result_document
 {
     my ( $command, $result ) = @_;
-    my @envelope = envelope_or_bare( $command, notices_json( @{ $result->{notices} // [] } ) );
+    my @envelope = envelope_or_bare( $command, state_of( $result->{rc} ) );
     my $data     = $result->{data} // {};
     my @fields   = map { ( $_ => encode( $data->{$_} ) ) } key_order($data);
     if ( !@fields ) {
@@ -755,23 +726,24 @@ sub result_document
     return pretty( json_obj( @envelope, @fields ) );
 }
 
-# Usage     : my @pairs = envelope_or_bare('status', $notices_json)
+# Usage     : my @pairs = envelope_or_bare('status', 'notice')
 # Purpose   : The envelope's members; without a repository object (outside a repository, or an invalid
-#             aapp.jsonLocalPath) the same members with repository null.
+#             aapp.jsonLocalPath, said as a step's warning) the same members with repository null.
 # Returns   : The pairs.
 sub envelope_or_bare
 {
-    my ( $command, $notices ) = @_;
-    my ( $rc, @envelope ) = envelope_pairs( $command, $notices );
+    my ( $command, $state ) = @_;
+    my ( $rc, @envelope ) = envelope_pairs( $command, $state );
     if ( $rc == RETURN_OK ) {
         return @envelope;
     }
+    AAPP::Logger::print_msg( RETURN_WARN, $envelope[0] // '', 1 );
     return (
         version      => json_str(JSON_FORMAT_VERSION),
         command      => json_str($command),
         generated_at => json_str( utc_now() ),
         repository   => 'null',
-        notices      => $notices,
+        state        => json_str($state),
     );
 }
 

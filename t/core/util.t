@@ -264,34 +264,6 @@ sub test_plan_number_bare
     return 1;
 }
 
-sub test_call_with_message
-{
-    my ($self) = @_;
-    require AAPP::Logger;
-    my $helper = sub {
-        AAPP::Logger::print_msg( 'NOTICE', 'looked at P-2' );
-        open( my $saved, '>&', \*STDERR ) or die "cannot keep stderr: $!\n";
-        open( STDERR, '>', File::Spec->devnull() ) or die "cannot silence stderr: $!\n";
-        print STDERR "dropped\n";
-        open( STDERR, '>&', $saved ) or die "cannot restore stderr: $!\n";
-        AAPP::Logger::print_msg( 'ERROR', '[Plan] P-2 is in development; only its worktree amends it — ✋' );
-        AAPP::Logger::print_msg( 'ERROR', '   Do not change it from here.' );
-        AAPP::Logger::print_msg( 'WARN', 'a warning after' );
-        return 0;
-    };
-    my $r = $self->perl_call( {}, 'AAPP::Util', 'call_with_message', $helper );
-    my ( $value, $message, $notices ) = @{ $r->{ret} };
-    $self->eq_or_die( $value, 0, "the helper's value" );
-    $self->eq_or_die( $message, "[Plan] P-2 is in development; only its worktree amends it — ✋\n      Do not change it from here.", 'its error lines, one message, even after a helper swapped stderr' );
-    $self->eq_or_die( join( ' | ', @{$notices} ), 'a warning after | looked at P-2', 'its other lines, notices without tags, stderr before stdout' );
-    $self->eq_or_die( $r->{out} . $r->{err}, '', 'nothing printed' );
-    my $quiet = $self->perl_call( {}, 'AAPP::Util', 'call_with_message', sub { return 'ok' } );
-    $self->eq_or_die( join( '|', $quiet->{ret}[0], $quiet->{ret}[1], scalar( @{ $quiet->{ret}[2] } ) ), 'ok||0', 'a silent helper: its value, no message, no notices' );
-    my $died = eval { $self->perl_call( {}, 'AAPP::Util', 'call_with_message', sub { die "boom\n" } ); 1 } ? '' : $@;
-    $self->match_or_die( $died, qr/boom/, "a helper's die passes through" );
-    return 1;
-}
-
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

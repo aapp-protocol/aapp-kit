@@ -7,7 +7,7 @@ use 5.026;
 
 use File::Basename ();
 use File::Spec     ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL DEFAULT_AMENDMENT_APPROVAL DEFAULT_CHANGELOG_MAX_LEN);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL DEFAULT_AMENDMENT_APPROVAL DEFAULT_CHANGELOG_MAX_LEN);
 use AAPP::CommitEngine ();
 use AAPP::Config       ();
 use AAPP::Doc::Plan    ();
@@ -73,7 +73,7 @@ sub approval_required
 # Usage     : AAPP::Runner::Amend->run($action, $pid, @args)
 # Purpose   : 'aapp amend': every plan's amendments. The ledger follows the plan named (its group's,
 #             or its own); each change is one plans commit, and every refusal comes before any change.
-# Returns   : The result { rc, message, data, notices }; the advisory without an action.
+# Returns   : The result { rc, message, data [, view] }; the advisory without an action.
 sub run
 {
     my ( $class, $action, @args ) = @_;
@@ -100,11 +100,11 @@ sub run
         return $c->{archived} ? correction_status($c) : status($c);
     }
     if ( $action ne 'decision' ) {
-        my ( $clean, $msg ) = _helper( sub { return AAPP::Plan::refuse_uncommitted( $c->{lf}, 'Amend' ) } );
+        my ( $clean, $msg ) = AAPP::Plan::refuse_uncommitted( $c->{lf}, 'Amend' );
         return _fail($msg) if $clean != RETURN_OK;
     }
     my $lock = "$LOCK_PREFIX/" . File::Basename::basename( $c->{lf}, '.md' );
-    my ( $locked, $msg ) = _helper( sub { return AAPP::Paths::lock_acquire( $lock, undef, "$c->{ledger}'s amendments" ) } );
+    my ( $locked, $msg ) = AAPP::Paths::lock_acquire( $lock, undef, "$c->{ledger}'s amendments" );
     if ( $locked != RETURN_OK ) {
         return _fail($msg);
     }
@@ -140,9 +140,9 @@ sub _context
         };
         return ( $c, '' );
     }
-    my ( $pf, $msg ) = _helper( sub { return AAPP::Plan::plan_file( $parsed->{targets}[0], 'amend' ) } );
-    if ( !defined $pf ) {
-        return ( undef, $msg );
+    my ( $p_rc, $pf ) = AAPP::Plan::plan_file( $parsed->{targets}[0], 'amend' );
+    if ( $p_rc != RETURN_OK ) {
+        return ( undef, $pf );
     }
     my $id = AAPP::Plan::id_of($pf);
     my $lf = $action eq 'deviation' ? $pf : AAPP::State::ledger_file($pf);
@@ -170,33 +170,23 @@ sub _context
     return ( $c, '' );
 }
 
-# Usage     : my ($value, $message) = _helper(sub { ... })
-# Purpose   : Calls a shared helper that prints its own refusal; its [ ERROR ] text becomes the message
-#             (AAPP::Util::call_with_message, P-205 DEV-1); its other lines are left out.
-# Returns   : The helper's value and its error text (a general one when it printed none).
-sub _helper
-{
-    my ($code) = @_;
-    my ( $value, $message ) = AAPP::Util::call_with_message($code);
-    return ( $value, $message ne '' ? $message : 'The command was refused.' );
-}
-
 # Usage     : return _fail($message)
 # Purpose   : A refusal as a result.
-# Returns   : { rc => RETURN_FAIL, message, data => {}, notices => [] }.
+# Returns   : { rc => RETURN_FAIL, message, data => {} }.
 sub _fail
 {
     my ($message) = @_;
     return AAPP::Runner::refusal($message);
 }
 
-# Usage     : return _done($message, [\%data], @notices)
-# Purpose   : A success as a result; each notice a text, shown as an info line.
-# Returns   : { rc => RETURN_OK, message, data, notices }.
+# Usage     : return _done($message, [\%data], @steps)
+# Purpose   : A success as a result; each step a text, printed first as a step line.
+# Returns   : { rc => RETURN_OK, message, data }.
 sub _done
 {
-    my ( $message, $data, @notices ) = @_;
-    return { rc => RETURN_OK, message => $message, data => $data // {}, notices => [ map { [ 'info', 'amend', $_ ] } @notices ] };
+    my ( $message, $data, @steps ) = @_;
+    AAPP::Logger::print_msg( RETURN_OK, $_, 1 ) foreach @steps;
+    return { rc => RETURN_OK, message => $message, data => $data // {} };
 }
 
 # Usage     : _restore($plans, 'current/P12-x.md')
@@ -207,8 +197,9 @@ sub _restore
 {
     my ( $plans, $rel ) = @_;
     my $entry = AAPP::Plan::lease_of("$plans/$rel") // return 1;
-    if ( AAPP::Plan::plan_rollback( "$plans/$rel", $entry->{snapshot} ) != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'WARN', "Could not restore $rel." );
+    my ( $r_rc, $r_why ) = AAPP::Plan::plan_rollback( "$plans/$rel", $entry->{snapshot} );
+    if ( $r_rc != RETURN_OK ) {
+        AAPP::Logger::print_msg( RETURN_WARN, "Could not restore $rel: $r_why", 1 );
     }
     return 1;
 }
@@ -235,11 +226,11 @@ sub _commit
 {
     my ( $c, $subject, $ev, @extra ) = @_;
     my $plans = AAPP::State::plans_root();
-    my ( $rc, $msg ) = _helper( sub { return AAPP::CommitEngine::plans_commit( $subject, $c->{rel}, @extra ) } );
+    my ( $rc, $why ) = AAPP::CommitEngine::plans_commit( $subject, $c->{rel}, @extra );
     if ( $rc != RETURN_OK ) {
         _restore( $plans, $c->{rel} );
         AAPP::State::forget( $c->{lf} );
-        return ( undef, "$msg\n   Nothing committed; $c->{rel} is as it was." );
+        return ( undef, ( $why ne '' ? $why : 'The plans commit was refused.' ) . "\n   Nothing committed; $c->{rel} is as it was." );
     }
     return ( report( $c, $ev ), '' );
 }
@@ -260,7 +251,7 @@ sub report
     my $data = AAPP::Plan::hook_data( command => '"amend"', event => AAPP::JSON::json_str( $c->{action} ), ( map { $_ => AAPP::JSON::json_str( $f{$_} ) } @keys ),
         commit => AAPP::JSON::json_str($sha) );
     if ( AAPP::Plan::hook( 'post-amend', $data ) != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'WARN', '[Amend] A post-amend hook failed; the change stands.' );
+        AAPP::Logger::print_msg( RETURN_WARN, '[Amend] A post-amend hook failed; the change stands.', 1 );
     }
     AAPP::Logger::log_event( 'amend', $c->{action}, { map { $_ => $f{$_} } @keys } );
     return $sha;
@@ -274,13 +265,12 @@ sub report
 sub _verify
 {
     my ( $c, $n, $token, $heading, $label ) = @_;
-    my ($rc) = AAPP::Util::call_with_message(
-        sub { return AAPP::Governance::check_gate( 'verify_amendment', $c->{ledger}, $c->{lf}, decision_num => $n, token => $token, heading => $heading ) } );
+    my ( $rc, $why ) = AAPP::Governance::check_gate( 'verify_amendment', $c->{ledger}, $c->{lf}, decision_num => $n, token => $token, heading => $heading );
     if ( $rc == RETURN_OK ) {
         return ( RETURN_OK, '' );
     }
     $label //= $n ? "R$n" : '';
-    return ( RETURN_FAIL, "The governance handler (aapp.governanceHandler) refused $c->{action}" . ( $label ne '' ? " $label" : '' ) . '; nothing changed.' );
+    return ( RETURN_FAIL, "$why Refused: $c->{action}" . ( $label ne '' ? " $label" : '' ) . '; nothing changed.' );
 }
 
 # ------------------------------------------------------------------------------
@@ -304,7 +294,7 @@ sub deviation
     if ( $path ne '' && !grep { $_ eq $path } AAPP::State::plan_target_paths( $c->{pf} ) ) {
         return _fail("`$path` is not one of $c->{id}'s Target Files; a deviation names its own files only.");
     }
-    my ( $own, $msg ) = _helper( sub { return AAPP::Plan::owner_check( $c->{pf}, $c->{id} ) } );
+    my ( $own, $msg ) = AAPP::Plan::owner_check( $c->{pf}, $c->{id} );
     return _fail($msg) if $own != RETURN_OK;
     if ( AAPP::Governance::governance_mode() eq 'strict' ) {
         my ( $passed, $why ) = _verify( $c, 0, 'deviation', '' );
@@ -312,8 +302,9 @@ sub deviation
     }
     my $k    = AAPP::Plan::ledger_next( $c->{lf}, 'DEV' );
     my $line = AAPP::Doc::Plan::deviation_render( { n => $k, date => AAPP::Plan::today(), path => $path, why => $reason } );
-    if ( AAPP::Plan::ledger_append( $c->{lf}, 'amends', $line ) != RETURN_OK ) {
-        return _fail("Could not write $c->{rel}.");
+    my ( $a_rc, $a_why ) = AAPP::Plan::ledger_append( $c->{lf}, 'amends', $line );
+    if ( $a_rc != RETURN_OK ) {
+        return _fail("$a_why\nCould not write $c->{rel}.");
     }
     my ( $sha, $why ) = _commit( $c, "amend(deviation): $c->{id} DEV-$k", { record => 'deviation', record_id => "DEV-$k", reason => $reason, file => $path } );
     return _fail($why) if !defined $sha;
@@ -362,7 +353,7 @@ sub request
     }
     my ( $ok, $reason ) = _one_line( $c->{texts}[0], 'reason' );
     return _fail($reason) if $ok != RETURN_OK;
-    my ( $own, $msg ) = _helper( sub { return AAPP::Plan::owner_check( $c->{pf}, $c->{id} ) } );
+    my ( $own, $msg ) = AAPP::Plan::owner_check( $c->{pf}, $c->{id} );
     return _fail($msg) if $own != RETURN_OK;
     my ( $read, $required ) = approval_required();
     return _fail($required) if $read != RETURN_OK;
@@ -390,8 +381,9 @@ sub request
     my @held = AAPP::State::request_holders( AAPP::State::parse_request( AAPP::Doc::Plan::request_render( \%r ) ) );
     my $auto = defined $file && !$required && !$land && !@held;
     $r{state} = $auto ? 'approved (auto)' : 'pending';
-    if ( AAPP::Plan::ledger_append( $c->{lf}, $c->{in_group} ? 'requests' : 'amends', AAPP::Doc::Plan::request_render( \%r ) ) != RETURN_OK ) {
-        return _fail("Could not write $c->{rel}.");
+    my ( $a_rc, $a_why ) = AAPP::Plan::ledger_append( $c->{lf}, $c->{in_group} ? 'requests' : 'amends', AAPP::Doc::Plan::request_render( \%r ) );
+    if ( $a_rc != RETURN_OK ) {
+        return _fail("$a_why\nCould not write $c->{rel}.");
     }
     my ( $sha, $why ) = _commit( $c, "amend(request): $c->{ledger} R$n from $requester", { record => 'request', record_id => "R$n", reason => $reason, file => $file // '' } );
     return _fail($why) if !defined $sha;
@@ -487,10 +479,10 @@ sub approve
             return _fail("Could not write $c->{rel}.");
         }
         if ($now) {
-            my ( $wt, $msg ) = _helper( sub { return _open_land_now( $c, $r, $parent ) } );
-            if ( !defined $wt ) {
+            my ( $o_rc, $wt ) = _open_land_now( $c, $r, $parent );
+            if ( $o_rc != RETURN_OK ) {
                 _rollback( $c, @extra );
-                return _fail($msg);
+                return _fail( $wt ne '' ? $wt : 'The command was refused.' );
             }
             push @extra, AAPP::MiniPlan::amendment( $c->{ledger}, $r->{n} )->{file_rel};
             push @opened, [ $r, $wt ];
@@ -515,7 +507,7 @@ sub approve
             push @lines, "📝 [Amend] R$r->{n} approved: $r->{requester} makes it" . ( defined $rel ? " in $rel" : '' ) . ", in one commit: aapp commit request $r->{n} \"<msg>\"";
         }
     }
-    return _done( join( "\n", @lines ), {}, @told );
+    return _done( join( "\n   ", @lines ), {}, @told );
 }
 
 # Usage     : my $text = _ranges(73, 74, 75, 80)
@@ -549,10 +541,10 @@ sub _parent
     return ( $br, '' );
 }
 
-# Usage     : my $wt = _open_land_now($c, $r, $parent)
+# Usage     : my ($rc, $wt) = _open_land_now($c, $r, $parent)
 # Purpose   : R<n>'s amendment mini plan: its worktree cut from the parent's tip, R<n>'s file its only
 #             declared file; the caller commits its file with the ledger.
-# Returns   : The worktree path, or undef after an [ ERROR ] line.
+# Returns   : (RETURN_OK, the worktree path), or (RETURN_FAIL, $message).
 sub _open_land_now
 {
     my ( $c, $r, $parent ) = @_;
@@ -577,7 +569,8 @@ sub _rollback
         my $mp = "$plans/$rel";
         my ( $wt_rel, $br ) = AAPP::State::plan_worktree($mp);
         AAPP::MiniPlan::drop_worktree( AAPP::Paths::abs_path( $wt_rel, AAPP::Paths::resolve()->{primary_root} ), $br ) if defined $wt_rel;
-        AAPP::Plan::plan_remove($mp);
+        my ( $r_rc, $r_why ) = AAPP::Plan::plan_remove($mp);
+        AAPP::Logger::print_msg( RETURN_WARN, $r_why, 1 ) if $r_rc != RETURN_OK;
     }
     _restore( $plans, $c->{rel} );
     AAPP::State::forget( $c->{lf} );
@@ -591,7 +584,7 @@ sub _set_line
 {
     my ( $lf, $old, $new ) = @_;
     my $done = 0;
-    my $rc   = -f $lf ? AAPP::Plan::plan_edit( $lf, sub { return $done = $_[0]->replace_line( $old, $new ) ? 1 : 0 } ) : RETURN_FAIL;
+    my ($rc) = -f $lf ? AAPP::Plan::plan_edit( $lf, sub { return $done = $_[0]->replace_line( $old, $new ) ? 1 : 0 } ) : (RETURN_FAIL);
     return $rc == RETURN_OK && $done ? RETURN_OK : RETURN_FAIL;
 }
 
@@ -627,8 +620,9 @@ sub refuse
     my $reason;
     ( $ok, $reason ) = _one_line( $c->{texts}[0], 'reason' );
     return _fail($reason) if $ok != RETURN_OK;
-    if ( AAPP::Plan::request_set_state( $c->{lf}, $r->{n}, "refused: $reason" ) != RETURN_OK ) {
-        return _fail("Could not write $c->{rel}.");
+    my ( $s_rc, $s_why ) = AAPP::Plan::request_set_state( $c->{lf}, $r->{n}, "refused: $reason" );
+    if ( $s_rc != RETURN_OK ) {
+        return _fail("$s_why\nCould not write $c->{rel}.");
     }
     my ( $sha, $why ) = _commit( $c, "amend(refuse): $c->{ledger} R$r->{n}", { record => 'request', record_id => "R$r->{n}", by => AAPP::Issue::issue_author(), reason => $reason, file => $r->{path} } );
     return _fail($why) if !defined $sha;
@@ -660,13 +654,14 @@ sub withdraw
         my ( $passed, $why ) = _verify( $c, $n, 'withdraw', $r->{heading} );
         return _fail($why) if $passed != RETURN_OK;
     } elsif ( !$c->{in_group} ) {
-        my ( $own, $msg ) = _helper( sub { return AAPP::Plan::owner_check( $c->{lf}, $c->{ledger} ) } );
+        my ( $own, $msg ) = AAPP::Plan::owner_check( $c->{lf}, $c->{ledger} );
         return _fail($msg) if $own != RETURN_OK;
     } elsif ( AAPP::Plan::buffer_value( AAPP::State::active_buffer_file() ) ne $r->{requester} ) {
         return _fail("R$n is $r->{requester}'s request; $r->{requester} withdraws it from its own checkout.");
     }
-    if ( AAPP::Plan::request_set_state( $c->{lf}, $n, "closed · withdrawn: $reason" ) != RETURN_OK ) {
-        return _fail("Could not write $c->{rel}.");
+    my ( $s_rc, $s_why ) = AAPP::Plan::request_set_state( $c->{lf}, $n, "closed · withdrawn: $reason" );
+    if ( $s_rc != RETURN_OK ) {
+        return _fail("$s_why\nCould not write $c->{rel}.");
     }
     my @extra;
     if ( $r->{land_now} ) {
@@ -679,8 +674,8 @@ sub withdraw
         $why .= "\n   R${n}'s amendment worktree is removed; 'aapp amend withdraw $c->{id} $n \"<reason>\"' again closes it." if @extra;
         return _fail($why);
     }
-    my ( undef, undef, $freed ) = $r->{path} ne '' ? AAPP::Util::call_with_message( sub { return AAPP::Plan::freed_notice( $r->{path} ) } ) : ( 1, '', [] );
-    return _done( "📝 [Amend] R$n withdrawn ($sha): $reason", {}, @{$freed} );
+    AAPP::Plan::freed_notice( $r->{path} ) if $r->{path} ne '';
+    return _done("📝 [Amend] R$n withdrawn ($sha): $reason");
 }
 
 # ------------------------------------------------------------------------------
@@ -698,7 +693,7 @@ sub _requester
     if ( !defined $bpf || ( AAPP::Config::plan_status_slug($bpf) // '' ) ne 'in-development' ) {
         return ( '—', '' );
     }
-    my ( $own, $msg ) = _helper( sub { return AAPP::Plan::owner_check( $bpf, $bound ) } );
+    my ( $own, $msg ) = AAPP::Plan::owner_check( $bpf, $bound );
     return $own == RETURN_OK ? ( $bound, '' ) : ( undef, $msg );
 }
 
@@ -712,7 +707,7 @@ sub _queue_keep
     my $had = defined $qf && -f $qf;
     my $old = $had ? AAPP::Plan::read_lines($qf) : undef;
     require AAPP::Runner::Plan::Queue;
-    my ( $seeded, $msg ) = _helper( sub { return AAPP::Runner::Plan::Queue::seed() } );
+    my ( $seeded, $msg ) = AAPP::Runner::Plan::Queue::seed();
     if ( $seeded != RETURN_OK ) {
         return ( RETURN_FAIL, $msg );
     }
@@ -741,8 +736,8 @@ sub archived
     my ( $requester, $msg ) = _requester();
     return _fail($msg) if !defined $requester;
     my $k = AAPP::Plan::ledger_next( $c->{lf}, 'C' );
-    my ( $max, $bad ) = _helper( sub { my ( $rc, $v ) = AAPP::Config::get_int( 'aapp.changelogMaxLen', DEFAULT_CHANGELOG_MAX_LEN, 1 ); return $rc == RETURN_OK ? $v : undef } );
-    return _fail($bad) if !defined $max;
+    my ( $max_rc, $max ) = AAPP::Config::get_int( 'aapp.changelogMaxLen', DEFAULT_CHANGELOG_MAX_LEN, 1 );
+    return _fail($max) if $max_rc != RETURN_OK;
     my $bullet = AAPP::Plan::correction_bullet( $reason, $k, $c->{id} );
     if ( length($bullet) > $max ) {
         return _fail( "C${k}'s changelog line would be " . length($bullet) . " characters; the limit is $max (aapp.changelogMaxLen). Shorten the reason." );
@@ -751,9 +746,10 @@ sub archived
     ( $ok, $restore ) = _queue_keep();
     return _fail($restore) if $ok != RETURN_OK;
     my $line = AAPP::Doc::Plan::correction_render( { n => $k, date => AAPP::Plan::today(), requester => $requester, files => \@files, reason => $reason, state => 'requested' } );
-    if ( AAPP::Plan::ledger_append( $c->{lf}, 'amends', $line ) != RETURN_OK ) {
+    my ( $a_rc, $a_why ) = AAPP::Plan::ledger_append( $c->{lf}, 'amends', $line );
+    if ( $a_rc != RETURN_OK ) {
         $restore->();
-        return _fail("Could not write $c->{rel}.");
+        return _fail("$a_why\nCould not write $c->{rel}.");
     }
     if ( AAPP::Plan::correction_set( AAPP::Plan::corrections(), { plan_id => $c->{id}, correction => $k, by => $requester } ) != RETURN_OK ) {
         _restore( AAPP::State::plans_root(), $c->{rel} );
@@ -830,10 +826,10 @@ sub correction_approve
         AAPP::Doc::Plan::field_render( 'Amendment', "C$k of $c->{id} (by $cl->{requester})" ),
     );
     my $note = "Temporary mini plan (P-208): deleted when C$k lands on $dev; $c->{id}'s C$k line is the record.";
-    my ( $wt, $msg ) = _helper( sub { return AAPP::MiniPlan::open_plan( AAPP::State::plans_root(), $m, $dev, 'Amendment', \@head, $note, map {"$_\tC$k"} @{ $cl->{files} } ) } );
-    if ( !defined $wt ) {
+    my ( $o_rc, $wt ) = AAPP::MiniPlan::open_plan( AAPP::State::plans_root(), $m, $dev, 'Amendment', \@head, $note, map {"$_\tC$k"} @{ $cl->{files} } );
+    if ( $o_rc != RETURN_OK ) {
         _rollback($c);
-        return _fail($msg);
+        return _fail( $wt ne '' ? $wt : 'The command was refused.' );
     }
     my $approver = AAPP::Issue::issue_author();
     my $sha;
@@ -870,7 +866,8 @@ sub _correction_close
     if ( -f $mp ) {
         my ( $wt_rel, $br ) = AAPP::State::plan_worktree($mp);
         AAPP::MiniPlan::drop_worktree( AAPP::Paths::abs_path( $wt_rel, AAPP::Paths::resolve()->{primary_root} ), $br ) if defined $wt_rel;
-        AAPP::Plan::plan_remove($mp);
+        my ( $r_rc, $r_why ) = AAPP::Plan::plan_remove($mp);
+        AAPP::Logger::print_msg( RETURN_WARN, $r_why, 1 ) if $r_rc != RETURN_OK;
         push @extra, $m->{file_rel};
     }
     my ( $sha, $why ) = _commit( $c, "amend($action): $c->{id} C$k", { record => 'correction', record_id => "C$k", by => $by, reason => $reason, file => join( ', ', @{ $cl->{files} } ) }, @extra );
@@ -929,8 +926,8 @@ sub correction_withdraw
     }
     my ( $sha, $why ) = _correction_close( $c, $cl, 'withdraw', "withdrawn · $reason", $cl->{requester}, $reason );
     return _fail($why) if !defined $sha;
-    my ( undef, undef, $freed ) = AAPP::Util::call_with_message( sub { return AAPP::Plan::freed_notice( @{ $cl->{files} } ) } );
-    return _done( "📝 [Amend] C$k withdrawn ($sha): $reason", {}, @{ $freed // [] } );
+    AAPP::Plan::freed_notice( @{ $cl->{files} } );
+    return _done("📝 [Amend] C$k withdrawn ($sha): $reason");
 }
 
 # Usage     : correction_status($c)   # aapp amend status <pid> [ json ], <pid> archived
@@ -945,14 +942,10 @@ sub correction_status
         _ordered( n => $cl->{n} + 0, ( map { $_ => $cl->{$_} } qw(date requester) ), files => [ @{ $cl->{files} } ], reason => $cl->{reason}, state => $cl->{state} )
     } @cs;
     my $data = _ordered( id => $c->{id}, corrections => \@cj );
-    if ($AAPP::Runner::global_json) {
-        return _done( '', $data );
-    }
     my @lines = ( "🧩 Corrections of $c->{id}", '--------------------------------------------------' );
     push @lines, '  none' if !@cs;
     push @lines, map { "  C$_->{n} $_->{date} · $_->{requester} · " . join( ', ', map {"`$_`"} @{ $_->{files} } ) . " · $_->{reason} — $_->{state}" } @cs;
-    AAPP::Plan::say_line(@lines);
-    return _done( '', $data );
+    return { %{ _done( '', $data ) }, view => \@lines };
 }
 
 # ------------------------------------------------------------------------------
@@ -997,7 +990,7 @@ sub decision
         $r = { heading => $heading, requester => '', n => '' };
     }
     my $n = $r->{n};
-    my ( $own, $msg ) = _helper( sub { return AAPP::Plan::owner_check( $c->{lf}, $c->{ledger} ) } );
+    my ( $own, $msg ) = AAPP::Plan::owner_check( $c->{lf}, $c->{ledger} );
     return _fail($msg) if $own != RETURN_OK;
     my $plans = AAPP::State::plans_root();
     my ( undef, $changed ) = AAPP::Git::Index::has_changes( { dir => $plans, paths => [ $c->{rel} ] } );
@@ -1011,21 +1004,20 @@ sub decision
     my $k      = AAPP::Plan::ledger_next( $c->{lf}, 'D' );
     my $rn     = $n ne '' ? "R$n" : '';
     my $line   = AAPP::Doc::Plan::decision_render( { k => $k, date => AAPP::Plan::today(), heading => $r->{heading}, r => $n, reason => $reason } );
-    my $wrote  = AAPP::Plan::ledger_append( $c->{lf}, 'decisions', $line ) == RETURN_OK;
-    $wrote &&= AAPP::Plan::request_set_state( $c->{lf}, $n, 'applied' ) == RETURN_OK if $rn ne '';
-    $wrote &&= AAPP::Plan::group_stamp( $c->{lf} ) == RETURN_OK;
-    if ( !$wrote ) {
+    my ( $w_rc, $w_why ) = AAPP::Plan::ledger_append( $c->{lf}, 'decisions', $line );
+    ( $w_rc, $w_why ) = AAPP::Plan::request_set_state( $c->{lf}, $n, 'applied' ) if $w_rc == RETURN_OK && $rn ne '';
+    ( $w_rc, $w_why ) = AAPP::Plan::group_stamp( $c->{lf} ) if $w_rc == RETURN_OK;
+    if ( $w_rc != RETURN_OK ) {
         AAPP::Plan::plan_rollback( $c->{lf}, $edited );
-        return _fail("Could not write $c->{rel}.");
+        return _fail( ( $w_why ne '' ? "$w_why\n" : '' ) . "Could not write $c->{rel}." );
     }
-    my ($committed) = AAPP::Util::call_with_message(
-        sub { return AAPP::CommitEngine::plans_commit( "amend(decision): $c->{ledger} D$k" . ( $rn ne '' ? " ($rn)" : '' ), { approved => 1 }, $c->{rel} ) } );
+    my ( $committed, $c_why ) = AAPP::CommitEngine::plans_commit( "amend(decision): $c->{ledger} D$k" . ( $rn ne '' ? " ($rn)" : '' ), { approved => 1 }, $c->{rel} );
     if ( $committed != RETURN_OK ) {
         my ($unstaged) = AAPP::Git::Index::unstage( [ $c->{rel} ], { dir => $plans } );
-        AAPP::Logger::print_msg( 'WARN', "Could not unstage $c->{rel}: " . AAPP::Git::last_error() ) if $unstaged != RETURN_OK;
+        AAPP::Logger::print_msg( RETURN_WARN, "Could not unstage $c->{rel}: " . AAPP::Git::last_error(), 1 ) if $unstaged != RETURN_OK;
         AAPP::Plan::plan_rollback( $c->{lf}, $edited );
         my $expect = $r->{heading} =~ /Architecture & Codemap/i ? "each changed fenced section heading under '$r->{heading}'" : "the section named '$r->{heading}'";
-        return _fail("Nothing committed; $c->{rel} keeps your edit. The lock accepts a change to $expect only.");
+        return _fail( ( $c_why ne '' ? "$c_why\n   " : '' ) . "Nothing committed; $c->{rel} keeps your edit. The lock accepts a change to $expect only." );
     }
     my $sha = report( $c, { record => 'decision', record_id => "D$k", answers => $rn, by => $c->{id}, reason => $reason } );
     return _done("📝 [Amend] D$k ($sha): group $c->{ledger}'s section '$r->{heading}' corrected; members re-read it at their next start or session start.");
@@ -1066,16 +1058,18 @@ sub return_requests
         if ( defined $rf ) {
             my $rel = File::Spec->abs2rel( $rf, $plans );
             $before_write->($rel) if !$rels{$rel};
-            if ( AAPP::Plan::ledger_append( $rf, 'amends', AAPP::Doc::Plan::request_render($r) ) != RETURN_OK ) {
-                return ( RETURN_FAIL, [], ["R$r->{n} could not be written to $rel."] );
+            my ( $a_rc, $a_why ) = AAPP::Plan::ledger_append( $rf, 'amends', AAPP::Doc::Plan::request_render($r) );
+            if ( $a_rc != RETURN_OK ) {
+                return ( RETURN_FAIL, [], [ $a_why, "R$r->{n} could not be written to $rel." ] );
             }
             $rels{$rel} = 1;
         }
         $before_write->($group_rel) if !$rels{$group_rel};
         $rels{$group_rel} = 1;
         my $gone = 0;
-        if ( AAPP::Plan::plan_edit( $gf, sub { return $gone = $_[0]->remove_line( $r->{line} ) ? 1 : 0 } ) != RETURN_OK || !$gone ) {
-            return ( RETURN_FAIL, [], ["R$r->{n} could not be taken off $group_rel."] );
+        my ( $e_rc, $e_why ) = AAPP::Plan::plan_edit( $gf, sub { return $gone = $_[0]->remove_line( $r->{line} ) ? 1 : 0 } );
+        if ( $e_rc != RETURN_OK || !$gone ) {
+            return ( RETURN_FAIL, [], [ ( $e_rc != RETURN_OK ? $e_why : () ), "R$r->{n} could not be taken off $group_rel." ] );
         }
     }
     AAPP::State::forget($gf);
@@ -1114,9 +1108,6 @@ sub status
     } @reqs;
     my @dj = map { my $d = $_; _ordered( k => $d->{k} + 0, map { $_ => $d->{$_} } qw(date heading r reason) ) } @decs;
     my $data = _ordered( id => $c->{ledger}, requests => \@rj, decisions => \@dj );
-    if ($AAPP::Runner::global_json) {
-        return _done( '', $data );
-    }
     my @lines = ( "🧩 Amendments of $c->{ledger}", '--------------------------------------------------', 'Requests:' );
     push @lines, '  none' if !@reqs;
     foreach my $r (@reqs) {
@@ -1130,8 +1121,7 @@ sub status
         push @lines, '  none' if !@decs;
         push @lines, map { "  D$_->{k} $_->{date} · § $_->{heading} · " . ( $_->{r} ne '' ? "R$_->{r} · " : '' ) . $_->{reason} } @decs;
     }
-    AAPP::Plan::say_line(@lines);
-    return _done( '', $data );
+    return { %{ _done( '', $data ) }, view => \@lines };
 }
 
 1;

@@ -20,7 +20,7 @@
 - `mount` when `.offline` exists and is not the worktree -> exit 1; nothing changed
 - `unmount` while anything is staged (an issue, an issue closed or withdrawn offline, a draft plan, a step in the outbox) -> exit 1, each item listed, naming `aapp offline sync` and `unmount force`; the worktree stays
 - `sync` while `aapp.offlineOnly` is on -> exit 1, naming `aapp offline off`
-- `sync`, a staged issue the provider fails on, answers without an id, or declines where the tracker keeps the record -> no failure: that issue stays staged, the others are published, stdout names it
+- `sync`, a staged issue the provider fails on, answers without an id, or declines where the tracker keeps the record -> no failure: that issue stays staged, the others are published, a warning step on stderr names it
 - `sync`, a draft plan for which no plan id can be had -> no failure: it stays in `.offline/current/`
 - `sync`, a step of the outbox the provider does not accept -> no failure: it and the steps after it stay, in order
 - `aapp push` / `aapp sync` with `offline` named in `aapp.syncWorktrees` -> exit 1 before anything is pushed or pulled; the `.offline` worktree is never pushed

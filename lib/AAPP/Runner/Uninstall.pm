@@ -6,7 +6,7 @@ use utf8;
 use 5.026;
 
 use File::Path ();
-use AAPP::Constants qw(RETURN_OK);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN);
 use AAPP::Paths  ();
 use AAPP::Runner ();
 use AAPP::Util   ();
@@ -44,35 +44,31 @@ sub run
     if ( !defined $share || !defined $bin ) {
         return AAPP::Runner::refusal('No home folder is known (HOME is not set); nothing was removed.');
     }
-    print "🗑️  Uninstalling AAPP global tools...\n";
+    AAPP::Logger::print_msg( RETURN_OK, '🗑️  Uninstalling AAPP global tools...', 1 );
     my @removed;
     foreach my $path ( map {"$bin/$_"} @BINARIES ) {
         next if !-e $path && !-l $path;
         unlink($path);
-        print "   • Removed $path\n";
+        AAPP::Logger::print_msg( RETURN_OK, "   • Removed $path", 1 );
         push @removed, $path;
     }
     if ( -l $share ) {
         unlink($share);
-        print "   • Removed $share\n";
+        AAPP::Logger::print_msg( RETURN_OK, "   • Removed $share", 1 );
         push @removed, $share;
     } elsif ( -e $share ) {
         File::Path::remove_tree($share);
-        print "   • Removed $share\n";
+        AAPP::Logger::print_msg( RETURN_OK, "   • Removed $share", 1 );
         push @removed, $share;
     }
-    my $hook    = _remove_develop_hook();
-    my $removed = @removed || $hook;
-    if ($removed) {
-        print "✨ Uninstallation complete.\n";
-        print "ℹ️  Note: Any PATH export lines added to your shell rc file were left untouched.\n";
-    } else {
-        print "ℹ️  No AAPP installation found in $bin or $share.\n";
-    }
+    my ( $answer, $hook ) = _remove_develop_hook();
+    my $message = ( @removed || $hook )
+        ? "✨ Uninstallation complete.\n   ℹ️  Note: Any PATH export lines added to your shell rc file were left untouched."
+        : "ℹ️  No AAPP installation found in $bin or $share.";
     my %data;
     AAPP::JSON::set_key( \%data, 'removed',      \@removed );
     AAPP::JSON::set_key( \%data, 'develop_hook', $hook ? $AAPP::JSON::true : $AAPP::JSON::false );
-    return { rc => RETURN_OK, message => '', data => \%data, notices => [] };
+    return { rc => $answer, message => $message, data => \%data };
 }
 
 # Usage     : if ( AAPP::Runner::Uninstall->stream() ) { ... }
@@ -80,32 +76,33 @@ sub run
 # Returns   : 1
 sub stream { return 1; }
 
-# Usage     : my $removed = _remove_develop_hook()
+# Usage     : my ($rc, $removed) = _remove_develop_hook()
 # Purpose   : Inside a repository, removes the develop-only pre-commit engine and the wrapper's develop
-#             block. The uninstaller keeps no record of other repositories, so only this one is cleaned.
-# Returns   : 1 when something was removed, else 0.
+#             block, each removal a step. The uninstaller keeps no record of other repositories, so only
+#             this one is cleaned.
+# Returns   : (RETURN_OK or RETURN_WARN after a warning step, 1 when something was removed else 0).
 sub _remove_develop_hook
 {
     my ( $ok, $common ) = AAPP::Git::common_dir();
-    return 0 if $ok != RETURN_OK;
+    return ( RETURN_OK, 0 ) if $ok != RETURN_OK;
     my $root    = $common =~ s{/[^/]+/*$}{}r;
     my $dev     = "$root/.githooks/aapp-pre-commit-develop";
     my $wrapper = "$root/.githooks/pre-commit";
     my $removed = 0;
     if ( -f $dev ) {
         unlink($dev);
-        print "   • Removed $dev\n";
+        AAPP::Logger::print_msg( RETURN_OK, "   • Removed $dev", 1 );
         $removed = 1;
     }
-    return $removed if !-f $wrapper;
+    return ( RETURN_OK, $removed ) if !-f $wrapper;
     my $in;
     if ( !open( $in, '<:encoding(UTF-8)', $wrapper ) ) {
-        print STDERR "⚠️  Cannot read $wrapper ($!); its develop-only block, if any, is left.\n";
-        return $removed;
+        AAPP::Logger::print_msg( RETURN_WARN, "Cannot read $wrapper ($!); its develop-only block, if any, is left.", 1 );
+        return ( RETURN_WARN, $removed );
     }
     my @lines = <$in>;
     close($in);
-    return $removed if !grep { $_ eq "$DEV_BEGIN\n" } @lines;
+    return ( RETURN_OK, $removed ) if !grep { $_ eq "$DEV_BEGIN\n" } @lines;
     my ( $skip, @keep ) = (0);
     foreach my $line (@lines) {
         if ( $line eq "$DEV_BEGIN\n" ) { $skip = 1; next; }
@@ -115,11 +112,11 @@ sub _remove_develop_hook
     # Written in place, so the wrapper keeps its mode.
     my $out;
     if ( !open( $out, '>:encoding(UTF-8)', $wrapper ) || !print( {$out} @keep ) || !close($out) ) {
-        print STDERR "⚠️  Cannot write $wrapper ($!); remove its develop-only block by hand.\n";
-        return $removed;
+        AAPP::Logger::print_msg( RETURN_WARN, "Cannot write $wrapper ($!); remove its develop-only block by hand.", 1 );
+        return ( RETURN_WARN, $removed );
     }
-    print "   • Removed develop-only block from $wrapper\n";
-    return 1;
+    AAPP::Logger::print_msg( RETURN_OK, "   • Removed develop-only block from $wrapper", 1 );
+    return ( RETURN_OK, 1 );
 }
 
 1;

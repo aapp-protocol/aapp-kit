@@ -6,9 +6,7 @@ use utf8;
 use 5.026;
 
 use File::Spec ();
-use File::Temp ();
-use IO::Handle ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL ISSUE_LIST_DEFAULT_CAP);
+use AAPP::Constants qw(RETURN_OK ISSUE_LIST_DEFAULT_CAP);
 use AAPP::Issue  ();
 use AAPP::JSON   ();
 use AAPP::Output ();
@@ -49,7 +47,11 @@ sub run
         return AAPP::Runner::refusal(".plans directory not found. Run 'aapp init'.");
     }
     if ($is_note) {
-        return _show_note( AAPP::State::issue_id_body( $parsed->{targets}[1] ) );
+        my ( $b_rc, $n ) = AAPP::State::issue_id_body( $parsed->{targets}[1] );
+        if ( $b_rc != RETURN_OK ) {
+            return AAPP::Runner::refusal($n);
+        }
+        return _show_note($n);
     }
     my $given = $parsed->{targets}[0];
     my $cap   = !defined $given ? ISSUE_LIST_DEFAULT_CAP : $given eq 'all' ? 0 : $given;
@@ -59,40 +61,40 @@ sub run
     }
     my ( $w_rc, $width ) = AAPP::Output::out_width();
     if ( $w_rc != RETURN_OK ) {
-        return { rc => RETURN_FAIL, message => '', data => {}, notices => [] };
+        return AAPP::Runner::refusal($width);
     }
-    if ( AAPP::Issue::issue_sync( 1, $confirm ) != RETURN_OK ) {
-        return { rc => RETURN_FAIL, message => '', data => {}, notices => [] };
+    my ( $s_rc, $s_why ) = AAPP::Issue::issue_sync( 1, $confirm );
+    if ( $s_rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($s_why);
     }
     my @recs  = _records(1);
     my $total = @recs;
     if ( !@recs ) {
-        print STDOUT "  (No open issues in ISSUES.md)\n";
-        return _listed( [], 0 );
+        return _listed( [], 0, ['  (No open issues in ISSUES.md)'] );
     }
     if ( $cap && $total > $cap ) {
         splice( @recs, $cap );
     }
-    print STDOUT map {"$_\n"} AAPP::Output::issue_render_terminal( \@recs, $width, 0 );
+    my @view = AAPP::Output::issue_render_terminal( \@recs, $width, 0 );
     if ( $cap && $total > $cap ) {
-        print STDOUT '  … ' . ( $total - $cap ) . " more (aapp issue list all)\n";
+        push @view, '  … ' . ( $total - $cap ) . ' more (aapp issue list all)';
     }
-    return _listed( \@recs, $total );
+    return _listed( \@recs, $total, \@view );
 }
 
-# Usage     : my $result = _listed(\@recs, $total [, @notices])
+# Usage     : my $result = _listed(\@recs, $total, \@view)
 # Purpose   : The listing as a result: issues (the records as docs/reference/08-output-json.md has them),
-#             shown and total, in that order.
+#             shown and total, in that order; the view, the listing as text.
 # Returns   : The result.
 sub _listed
 {
-    my ( $recs, $total, @notices ) = @_;
+    my ( $recs, $total, $view ) = @_;
     my ( undef, $issues ) = AAPP::JSON::decode( AAPP::Output::issue_render_json($recs) );
     my %data;
     AAPP::JSON::set_key( \%data, issues => $issues // [] );
     AAPP::JSON::set_key( \%data, shown  => scalar( @{$recs} ) );
     AAPP::JSON::set_key( \%data, total  => $total );
-    return { rc => RETURN_OK, message => '', data => \%data, notices => \@notices };
+    return { rc => RETURN_OK, message => '', data => \%data, view => $view // [] };
 }
 
 # Usage     : my @recs = _records($fill)
@@ -117,64 +119,32 @@ sub _show_note
     }
     my ( $name, $url, $release ) = AAPP::Issue::issue_meta($n);
     my $named = join( ' ', grep { $_ ne '' } $name, $url, $release ne '' ? "($release)" : '' );
-    print STDOUT $row . ( $named ne '' ? "  · $named" : '' ) . "\n";
-    AAPP::Issue::show_text( $n, '', $url );
-    return { rc => RETURN_OK, message => '', data => { id => "#$n" }, notices => [] };
+    my @view  = ( $row . ( $named ne '' ? "  · $named" : '' ), AAPP::Issue::text_view( $n, '', $url ) );
+    return { rc => RETURN_OK, message => '', data => { id => "#$n" }, view => \@view };
 }
 
 # Usage     : my $result = _json($cap, $confirm)
-# Purpose   : The listing for the JSON document: what the sync said as notices, the issues, shown and
-#             total. The sync never waits for an answer; its refusal is the error document's message.
+# Purpose   : The listing for the JSON document: the issues, shown and total. The sync never waits for an
+#             answer (its step lines go to stderr); its refusal is the error document's message.
 # Returns   : The result, or a refusal.
 sub _json
 {
     my ( $cap, $confirm ) = @_;
-    my $said = '';
-    my $rc;
+    my ( $rc, $why );
     {
         open( my $null_in, '<', File::Spec->devnull );
         local *STDIN = $null_in;
-        $rc = _capture( \$said, sub { AAPP::Issue::issue_sync( 1, $confirm ) } );
+        ( $rc, $why ) = AAPP::Issue::issue_sync( 1, $confirm );
     }
     if ( $rc != RETURN_OK ) {
-        return AAPP::Runner::refusal($said);
+        return AAPP::Runner::refusal($why);
     }
     my @recs  = _records(0);
     my $total = @recs;
     if ( $cap && $total > $cap ) {
         splice( @recs, $cap );
     }
-    return _listed( \@recs, $total, AAPP::JSON::remarks( 'issues', $said ) );
-}
-
-# Usage     : my @r = _capture(\$text, sub { ... })
-# Purpose   : Runs the code with what it and its child processes print (stdout and stderr) kept in $text
-#             instead; the handles and their layers are put back afterwards.
-# Returns   : What the code returns.
-sub _capture
-{
-    my ( $text, $code ) = @_;
-    my $tmp = File::Temp->new();
-    my @saved;
-    foreach my $h ( \*STDOUT, \*STDERR ) {
-        my $utf8 = grep { $_ eq 'utf8' } PerlIO::get_layers($h);
-        open( my $copy, '>&', $h ) or return $code->();
-        push @saved, [ $h, $copy, $utf8 ];
-        open( $h, '>>:encoding(UTF-8)', $tmp->filename );
-        $h->autoflush(1);
-    }
-    my @r = eval { $code->() };
-    my $err = $@;
-    foreach my $s (@saved) {
-        my ( $h, $copy, $utf8 ) = @{$s};
-        open( $h, '>&', $copy );
-        binmode( $h, ':utf8' ) if $utf8;
-    }
-    die $err if $err;
-    open( my $fh, '<:encoding(UTF-8)', $tmp->filename );
-    ${$text} = do { local $/; <$fh> } // '';
-    close($fh);
-    return wantarray ? @r : $r[0];
+    return _listed( \@recs, $total );
 }
 
 1;

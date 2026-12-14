@@ -25,10 +25,7 @@ sub run
         return AAPP::Runner::refusal($parsed);
     }
     my @groups = AAPP::Hook::catalog();
-    if ( !$AAPP::Runner::global_json ) {
-        AAPP::Runner::Hooks::print_catalog( \@groups );
-    }
-    return { rc => RETURN_OK, message => '', data => { groups => \@groups }, notices => [] };
+    return { rc => RETURN_OK, message => '', data => { groups => \@groups }, view => [ AAPP::Runner::Hooks::catalog_view( \@groups ) ] };
 }
 
 1;

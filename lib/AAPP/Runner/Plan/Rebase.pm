@@ -39,73 +39,92 @@ sub run
         return AAPP::Runner::refusal($parsed);
     }
     my %data;
-    return AAPP::Runner::Plan::outcome( sub { return rebase( $parsed->{targets}[0], \%data ) }, 'The plan was not rebased.', sub { return \%data } );
+    my ( $r_rc, $message ) = rebase( $parsed->{targets}[0], \%data );
+    if ( $r_rc != RETURN_OK ) {
+        return AAPP::Runner::refusal( $message, $r_rc );
+    }
+    return AAPP::Runner::Plan::result( $message, \%data );
 }
 
-# Usage     : my $rc = rebase($id, \%data)
+# Usage     : my ( $rc, $message ) = rebase($id, \%data)
 # Purpose   : The checks and the rebase (or the put-back's finish); %data gets the plan's branch fields.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] or [ WARN ] line.
+# Returns   : (RETURN_OK, message), or (RETURN_FAIL, message).
 sub rebase
 {
     my ( $query, $data ) = @_;
-    my $pf = AAPP::Plan::plan_file( $query, 'rebase' );
-    if ( !defined $pf || AAPP::Plan::refuse_uncommitted( $pf, 'Rebase' ) != RETURN_OK ) {
-        return RETURN_FAIL;
+    my ( $p_rc, $pf ) = AAPP::Plan::plan_file( $query, 'rebase' );
+    if ( $p_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $pf );
+    }
+    my ( $u_rc, $u_why ) = AAPP::Plan::refuse_uncommitted( $pf, 'Rebase' );
+    if ( $u_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $u_why );
     }
     my $pid = AAPP::Plan::id_of($pf);
     if ( ( AAPP::Config::plan_status_slug($pf) // '' ) ne 'in-development' ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Plan] $pid is not ⚡ In Development (current status: " . AAPP::Config::plan_status_text($pf) . '); only a plan in development is rebased.' );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Plan] $pid is not ⚡ In Development (current status: " . AAPP::Config::plan_status_text($pf) . '); only a plan in development is rebased.' );
     }
     my ( $wt, $br, $rel ) = AAPP::Plan::worktree_abs($pf);
     if ( !defined $wt || !-d $wt ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Plan] $pid has no plan worktree: its commits are on the branch it was started on, which is rebased like any branch." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Plan] $pid has no plan worktree: its commits are on the branch it was started on, which is rebased like any branch." );
     }
     my $parent = AAPP::State::plan_base_branch($pf);
     my $ref    = defined $parent ? AAPP::State::branch_ref($parent) : undef;
     if ( !defined $ref ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Plan] $pid has no parent branch to rebase onto (its * **Base:** names " . ( $parent // 'none' ) . ').' );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Plan] $pid has no parent branch to rebase onto (its * **Base:** names " . ( $parent // 'none' ) . ').' );
     }
     my $again = "aapp plan rebase $pid";
     my $plans_head = AAPP::Plan::full_sha( 'HEAD', AAPP::State::plans_root() ) // '';
     my $fill = sub {
         my $now = AAPP::Plan::full_sha( 'HEAD', AAPP::State::plans_root() ) // '';
         %{$data} = ( plan_id => $pid, branch => $br, parent => $parent, head => AAPP::Plan::full_sha( 'HEAD', $wt ) // '', commit => $now ne $plans_head ? $now : '' );
-        return RETURN_OK;
+        return;
     };
     if ( defined AAPP::Plan::full_sha( STASH_REF_PREFIX . $pid, $wt ) ) {
         # A kept put-back: finish it.
-        if ( AAPP::Rebase::put_back( $wt, $pid, $again ) != RETURN_OK ) {
-            return RETURN_FAIL;
+        my ( $b_rc, $b_why ) = AAPP::Rebase::put_back( $wt, $pid, $again );
+        if ( $b_rc != RETURN_OK ) {
+            return ( RETURN_FAIL, $b_why );
         }
-        return RETURN_FAIL if _sync_base( $pf, $pid, $parent, $ref ) != RETURN_OK;
-        AAPP::Logger::print_msg( 'NOTICE', "🔄 [Plan] The work set aside for $pid is back in $rel." );
-        return $fill->();
+        my ( $s_rc, $s_why ) = _sync_base( $pf, $pid, $parent, $ref );
+        if ( $s_rc != RETURN_OK ) {
+            return ( RETURN_FAIL, $s_why );
+        }
+        $fill->();
+        return ( RETURN_OK, "🔄 [Plan] The work set aside for $pid is back in $rel." );
     }
     my $before = AAPP::Plan::full_sha( 'HEAD', $wt );
-    if ( AAPP::Rebase::rebase_onto( $wt, $ref, $pid, $again ) != RETURN_OK ) {
-        return RETURN_FAIL;
+    my ( $rb_rc, $rb_why ) = AAPP::Rebase::rebase_onto( $wt, $ref, $pid, $again );
+    if ( $rb_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $rb_why );
     }
-    return RETURN_FAIL if _sync_base( $pf, $pid, $parent, $ref ) != RETURN_OK;
+    my ( $s_rc, $s_why ) = _sync_base( $pf, $pid, $parent, $ref );
+    if ( $s_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $s_why );
+    }
     my $after = AAPP::Plan::full_sha( 'HEAD', $wt );
     AAPP::Logger::log_event( 'plan', 'rebase', { id => $pid, parent => $parent, moved => ( $before // '' ) ne ( $after // '' ) ? 1 : 0 } );
+    $fill->();
     if ( ( $before // '' ) eq ( $after // '' ) ) {
-        AAPP::Logger::print_msg( 'INFO', "[Plan] $br already holds $parent; nothing to rebase." );
-    } else {
-        AAPP::Logger::print_msg( 'NOTICE', "🔄 [Plan] $br rebased onto $parent (" . AAPP::Plan::short_sha( $ref ) . ').' );
+        return ( RETURN_OK, "[Plan] $br already holds $parent; nothing to rebase." );
     }
-    return $fill->();
+    return ( RETURN_OK, "🔄 [Plan] $br rebased onto $parent (" . AAPP::Plan::short_sha($ref) . ').' );
 }
 
+# Usage     : my ( $rc, $message ) = _sync_base($plan_file, 'P-12', $parent, $ref)
+# Purpose   : The plan's Base line set to the parent's commit and committed, when it names another.
+# Returns   : (RETURN_OK, ''), or (rc, message).
 sub _sync_base
 {
     my ( $pf, $pid, $parent, $ref ) = @_;
     my $sha = AAPP::Plan::short_sha($ref) // '';
-    return RETURN_OK if $sha eq '' || ( AAPP::State::plan_field( $pf, 'Base' ) // '' ) eq AAPP::Doc::Plan::base_render( $sha, $parent );
-    return RETURN_FAIL if AAPP::Plan::write_plan_base( $pf, $sha, $parent, 1 ) != RETURN_OK;
-    return AAPP::CommitEngine::plans_commit( "plan(rebase): $pid base to $sha", 'current/' . File::Basename::basename($pf) );
+    return ( RETURN_OK, '' ) if $sha eq '' || ( AAPP::State::plan_field( $pf, 'Base' ) // '' ) eq AAPP::Doc::Plan::base_render( $sha, $parent );
+    my ( $w_rc, $w_why ) = AAPP::Plan::write_plan_base( $pf, $sha, $parent, 1 );
+    if ( $w_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $w_why );
+    }
+    my ( $c_rc, $c_why ) = AAPP::CommitEngine::plans_commit( "plan(rebase): $pid base to $sha", 'current/' . File::Basename::basename($pf) );
+    return $c_rc == RETURN_OK ? ( RETURN_OK, '' ) : ( $c_rc, $c_why );
 }
 
 1;

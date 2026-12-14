@@ -15,7 +15,7 @@ our @ISSUE_FIELDS = qw(id severity type status logged location symptom plan bloc
 
 # Usage     : my ($rc, $width) = out_width()
 # Purpose   : The most characters on an output line: aapp.statusOutputWidth (default and minimum in Constants).
-# Returns   : (RETURN_OK, $width), or (RETURN_ERROR, undef) after an [ ERROR ] line naming the key.
+# Returns   : (RETURN_OK, $width), or (RETURN_FAIL, $message) naming the key.
 sub out_width
 {
     return AAPP::Config::get_int( 'aapp.statusOutputWidth', DEFAULT_OUTPUT_WIDTH, MIN_OUTPUT_WIDTH );
@@ -138,51 +138,32 @@ sub issue_render_json
     return AAPP::JSON::json_list(@items);
 }
 
-# Usage     : yield_notice($mode)
-# Purpose   : Prints dynamic turn yield guidance based on active governance mode.
-sub yield_notice
-{
-    my ($mode) = @_;
-    $mode //= 'hitl';
-    if ( $mode eq 'autonomous' ) {
-        print STDOUT "   (Autonomous Mode: Proceeding to open question verification and freeze checks.)\n";
-    } else {
-        print STDOUT "\n🛑 YIELD NOTICE (Human-In-The-Loop):\n";
-        print STDOUT "   Your turn is OVER. Present the blueprint summary, target files, and open questions\n";
-        print STDOUT "   to the user. You are strictly forbidden from calling 'aapp freeze' or 'aapp start'\n";
-        print STDOUT "   until the human explicitly instructs you to do so.\n\n";
-    }
-}
-
-# Usage     : gate_refusal_banner($action, $pid, $mode, $reason, $review_url, $prompt_instruction)
-# Purpose   : Prints authoritative lifecycle gate refusal banner with external guidance.
-sub gate_refusal_banner
+# Usage     : my $message = gate_refusal_message($action, $pid, $mode, $reason, $review_url, $prompt_instruction)
+# Purpose   : The lifecycle gate's refusal, with the handler's reason, review link and directive.
+# Returns   : The message.
+sub gate_refusal_message
 {
     my ( $action, $pid, $mode, $reason, $review_url, $prompt_instruction ) = @_;
-    print STDERR "\n🛑 [Governance Gate Refusal] Action '$action' for $pid refused by governance policy ($mode)\n";
-    print STDERR "   Reason: $reason\n" if defined $reason && $reason ne '';
-    print STDERR "   Review: $review_url\n" if defined $review_url && $review_url ne '';
+    my @lines = ("[Governance Gate Refusal] Action '$action' for $pid refused by governance policy ($mode)");
+    push @lines, "   Reason: $reason"     if defined $reason     && $reason ne '';
+    push @lines, "   Review: $review_url" if defined $review_url && $review_url ne '';
     if ( defined $prompt_instruction && $prompt_instruction ne '' ) {
-        print STDERR "\n   👉 Directive:\n";
-        foreach my $line ( split( /\r?\n/, $prompt_instruction ) ) {
-            print STDERR "      $line\n";
-        }
+        push @lines, '   Directive:', map {"      $_"} split( /\r?\n/, $prompt_instruction );
     }
-    print STDERR "\n";
+    return join( "\n", @lines );
 }
 
-# Usage     : gate_warning_banner($action, $pid, $mode, $reason, $review_url, $prompt_instruction)
-# Purpose   : Prints advisory lifecycle gate warning in lax mode.
-sub gate_warning_banner
+# Usage     : my $message = gate_warning_message($action, $pid, $mode, $reason, $review_url, $prompt_instruction)
+# Purpose   : The lifecycle gate's advisory warning in lax mode.
+# Returns   : The message.
+sub gate_warning_message
 {
     my ( $action, $pid, $mode, $reason, $review_url, $prompt_instruction ) = @_;
-    print STDERR "\n⚠️  [Governance Gate Warning] Action '$action' for $pid advisory check ($mode)\n";
-    print STDERR "   Reason: $reason\n" if defined $reason && $reason ne '';
-    print STDERR "   Review: $review_url\n" if defined $review_url && $review_url ne '';
-    if ( defined $prompt_instruction && $prompt_instruction ne '' ) {
-        print STDERR "   Note  : $prompt_instruction\n";
-    }
-    print STDERR "\n";
+    my @lines = ("[Governance Gate Warning] Action '$action' for $pid advisory check ($mode)");
+    push @lines, "   Reason: $reason"     if defined $reason     && $reason ne '';
+    push @lines, "   Review: $review_url" if defined $review_url && $review_url ne '';
+    push @lines, "   Note  : $prompt_instruction" if defined $prompt_instruction && $prompt_instruction ne '';
+    return join( "\n", @lines );
 }
 
 1;

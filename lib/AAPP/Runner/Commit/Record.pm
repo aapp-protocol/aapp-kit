@@ -49,7 +49,10 @@ sub run
     if ( $i_rc != RETURN_OK ) {
         return AAPP::Runner::Commit::answer( $c, $i_rc, $why );
     }
-    AAPP::Runner::Commit::kit( $c, sub { return AAPP::Plan::write_plan_commits( $c->{pf}, @short ) } );
+    my ( $w_rc, $w_why ) = AAPP::Plan::write_plan_commits( $c->{pf}, @short );
+    if ( $w_rc != RETURN_OK ) {
+        return AAPP::Runner::Commit::answer( $c, $w_rc, $w_why );
+    }
     my $what = @short ? scalar(@short) . ' commit(s)' : 'none';
     my ( $p_rc, $p_why ) = AAPP::Runner::Commit::record_plan( $c, "plan(record): record $what for $c->{pid}" );
     if ( $p_rc != RETURN_OK ) {

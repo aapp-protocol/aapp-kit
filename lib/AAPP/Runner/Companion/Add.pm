@@ -8,6 +8,7 @@ use 5.026;
 use File::Path ();
 use AAPP::Config ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::Logger            ();
 use AAPP::Paths             ();
 use AAPP::Runner            ();
 use AAPP::Runner::Companion ();
@@ -50,11 +51,11 @@ sub run
     if ( $p_rc != RETURN_OK ) {
         return AAPP::Runner::refusal($path);
     }
-    AAPP::Config::set( "aapp.companion.$name.path", $path );
-    AAPP::Config::set( "aapp.companion.$name.mode", $mode );
-    AAPP::Config::add( 'aapp.allowPath', $path );
-    AAPP::Runner::Companion::observed( 'add', $name, $mode, $path );
-    return { rc => RETURN_OK, message => sprintf( $SAID{$mode}, $name, $path ), data => { name => $name, mode => $mode, path => $path }, notices => [] };
+    foreach my $said ( [ AAPP::Config::set( "aapp.companion.$name.path", $path ) ], [ AAPP::Config::set( "aapp.companion.$name.mode", $mode ) ], [ AAPP::Config::add( 'aapp.allowPath', $path ) ] ) {
+        AAPP::Logger::print_msg( @{$said}, 1 ) if $said->[0] != RETURN_OK;
+    }
+    my $answer = AAPP::Runner::Companion::observed( 'add', $name, $mode, $path );
+    return { rc => $answer, message => sprintf( $SAID{$mode}, $name, $path ), data => { name => $name, mode => $mode, path => $path } };
 }
 
 # Usage     : my ($rc, $path_or_refusal) = place($name, $source, $mode)

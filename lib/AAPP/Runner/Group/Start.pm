@@ -40,9 +40,9 @@ sub run
         return AAPP::Runner::refusal($gf);
     }
     my @base = defined $parsed->{keywords}{base} ? ( 'base', $parsed->{keywords}{base} ) : ();
-    my ( $s_rc, $why, $notes ) = AAPP::Util::call_with_message( sub { return AAPP::Plan::group_start( $gf, @base ) } );
+    my ( $s_rc, $message ) = AAPP::Plan::group_start( $gf, @base );
     if ( $s_rc != RETURN_OK ) {
-        return AAPP::Runner::refusal( $why ne '' ? $why : 'The group was not started.' );
+        return AAPP::Runner::refusal($message);
     }
     AAPP::State::forget($gf);
     my %data = (
@@ -51,8 +51,7 @@ sub run
         parent   => AAPP::State::plan_base_branch($gf) // '',
         base_sha => AAPP::State::plan_base($gf) // '',
     );
-    my ( $message, @rest ) = @{ $notes // [] };
-    return AAPP::Runner::Group::result( $message // "Group $data{group} started.", \%data, @rest );
+    return AAPP::Runner::Group::result( $message, \%data );
 }
 
 # Usage     : my ($rc, $file_or_message) = group_or_refusal('P-12', 'start')

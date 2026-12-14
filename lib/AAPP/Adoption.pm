@@ -13,7 +13,7 @@ use Cwd ();
 use File::Basename ();
 use File::Copy ();
 use File::Spec ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR DEFAULT_PROTECTED_BRANCHES DEFAULT_SYNC_WORKTREES);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR DEFAULT_PROTECTED_BRANCHES DEFAULT_SYNC_WORKTREES);
 use AAPP::Logger ();
 use AAPP::Paths ();
 use AAPP::Config ();
@@ -286,8 +286,8 @@ sub _map_is_seed
     my ($root) = @_;
     foreach my $pair ( [ '.agents/CODEMAP.md', 'seeds/codemap.md' ], [ 'ARCHITECTURE.md', 'seeds/architecture.md' ] ) {
         next if !-f "$root/$pair->[0]";
-        my $seed = AAPP::Paths::template_path( $pair->[1] );
-        return 1 if defined $seed && _files_identical( "$root/$pair->[0]", $seed );
+        my ( $s_rc, $seed ) = AAPP::Paths::template_path( $pair->[1] );
+        return 1 if $s_rc == RETURN_OK && _files_identical( "$root/$pair->[0]", $seed );
     }
     return 0;
 }
@@ -635,10 +635,11 @@ sub sync_adoption_checklist
 
     # Ensure adoption.md exists
     if ( !-f $adoption_file ) {
-        my $starter = AAPP::Paths::template_path('seeds/adoption.md');
-        if ( defined $starter ) {
+        my ( $s_rc, $starter ) = AAPP::Paths::template_path('seeds/adoption.md');
+        if ( $s_rc == RETURN_OK ) {
             File::Copy::copy( $starter, $adoption_file );
         } else {
+            AAPP::Logger::print_msg( RETURN_WARN, $starter, 1 );
             open my $fh, '>:encoding(UTF-8)', $adoption_file or return RETURN_ERROR;
             print {$fh} <<'EOF';
 # 📋 Adoption Checklist

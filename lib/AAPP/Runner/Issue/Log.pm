@@ -47,47 +47,51 @@ sub run
         note   => $parsed->{keywords}{note} // '',
     );
     my %data;
-    return AAPP::Runner::Issue::outcome( sub { return log_issue( $sev, $type, $parsed->{texts}[0], \%opt, \%data ) }, 'The issue was not logged.', sub { return \%data } );
+    ( $rc, my $message ) = log_issue( $sev, $type, $parsed->{texts}[0], \%opt, \%data );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal( $message, $rc );
+    }
+    return AAPP::Runner::Issue::result( $message, \%data );
 }
 
-# Usage     : my $rc = log_issue($sev, $type, $symptom, \%opt, \%data)
+# Usage     : my ($rc, $message) = log_issue($sev, $type, $symptom, \%opt, \%data)
 # Purpose   : The symptom and branch checks, the row and its commit; %data gets the issue's fields.
-# Returns   : The result; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+# Returns   : (RETURN_OK, $message); (RETURN_FAIL or RETURN_ERROR, $message).
 sub log_issue
 {
     my ( $sev, $type, $text, $opt, $data ) = @_;
-    my $symptom = AAPP::Issue::issue_symptom($text);
-    if ( !defined $symptom ) {
-        return RETURN_FAIL;
+    my ( $s_rc, $symptom ) = AAPP::Issue::issue_symptom($text);
+    if ( $s_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $symptom );
     }
     if ( $opt->{branch} ne '' && !defined AAPP::State::branch_ref( $opt->{branch} ) ) {
-        AAPP::Logger::print_msg( 'ERROR', "Branch '$opt->{branch}' does not exist, here or on a remote." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "Branch '$opt->{branch}' does not exist, here or on a remote." );
     }
     my $plans = AAPP::State::plans_root();
     if ( !defined $plans || !-d $plans ) {
-        AAPP::Logger::print_msg( 'ERROR', ".plans directory not found. Run 'aapp init'." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, ".plans directory not found. Run 'aapp init'." );
     }
     my $loc = @{ $opt->{files} } ? join( ', ', map {"`$_`"} @{ $opt->{files} } ) : '—';
 
-    if ( AAPP::Issue::issue_lock() != RETURN_OK ) {
-        return RETURN_FAIL;
+    my ( $k_rc, $k_why ) = AAPP::Issue::issue_lock();
+    if ( $k_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $k_why );
     }
     my ( $l_rc, $n, $offline ) = AAPP::Issue::issue_log_row( $sev, $type, $symptom, $loc, '', $opt->{branch}, $opt->{note} );
     if ( $l_rc != RETURN_OK ) {
         AAPP::Issue::issue_unlock();
-        return $l_rc;
+        return ( $l_rc, $n );
     }
     %{$data} = ( id => "#$n", sev => $sev, type => $type, symptom => $symptom, files => $opt->{files}, branch => $opt->{branch}, offline => $offline ? 1 : 0 );
     if ($offline) {
         AAPP::Issue::issue_unlock();
-        return AAPP::Runner::Issue::result( "#$n logged (offline): $symptom", $data );
+        return ( RETURN_OK, "#$n logged (offline): $symptom" );
     }
     my @paths = AAPP::State::ledger_commit_paths(qw(issues roadmap));
-    if ( @paths && AAPP::CommitEngine::plans_commit( "issue(log): #$n", @paths ) != RETURN_OK ) {
+    my ( $c_rc, $c_why ) = @paths ? AAPP::CommitEngine::plans_commit( "issue(log): #$n", @paths ) : ( RETURN_OK, '' );
+    if ( $c_rc != RETURN_OK ) {
         AAPP::Issue::issue_unlock();
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, $c_why );
     }
     AAPP::Issue::issue_unlock();
     AAPP::HookDispatcher::dispatch_hook( 'post-issue', '{"command": "issue", "event": "log", "issue_id": ' . AAPP::JSON::json_str("#$n")
@@ -97,7 +101,7 @@ sub log_issue
     if ($AAPP::Issue::PROVIDER_SEEN) {
         AAPP::Issue::provider_run_do();
     }
-    return AAPP::Runner::Issue::result( "#$n logged: $symptom", $data );
+    return ( RETURN_OK, "#$n logged: $symptom" );
 }
 
 1;

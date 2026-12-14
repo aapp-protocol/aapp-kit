@@ -110,7 +110,7 @@ sub roster
 sub said
 {
     my ( $message, $roster, $updated ) = @_;
-    return { rc => RETURN_OK, message => $message, data => { %{ AAPP::Runner::Ai::settings() }, roster => $roster, updated => $updated }, notices => [] };
+    return { rc => RETURN_OK, message => $message, data => { %{ AAPP::Runner::Ai::settings() }, roster => $roster, updated => $updated } };
 }
 
 # Usage     : return failed($message)
@@ -119,7 +119,7 @@ sub said
 sub failed
 {
     my ($message) = @_;
-    return { rc => RETURN_ERROR, message => $message, data => AAPP::Runner::Ai::settings(), notices => [] };
+    return { rc => RETURN_ERROR, message => $message, data => AAPP::Runner::Ai::settings() };
 }
 
 1;

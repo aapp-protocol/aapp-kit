@@ -7,7 +7,6 @@ use 5.026;
 
 use File::Basename ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
-use AAPP::Logger ();
 use AAPP::Plan   ();
 use AAPP::Runner ();
 use AAPP::Runner::Plan ();
@@ -33,61 +32,65 @@ sub run
         return AAPP::Runner::refusal($parsed);
     }
     my %data;
-    return AAPP::Runner::Plan::outcome( sub { return closes( @{ $parsed->{targets} }, \%data ) }, 'The Also Closes list was not changed.', sub { return \%data } );
+    my ( $c_rc, $message ) = closes( @{ $parsed->{targets} }, \%data );
+    if ( $c_rc != RETURN_OK ) {
+        return AAPP::Runner::refusal( $message, $c_rc );
+    }
+    return AAPP::Runner::Plan::result( $message, \%data );
 }
 
-# Usage     : my $rc = closes($id, 'add' | 'remove', $num, \%data)
+# Usage     : my ( $rc, $message ) = closes($id, 'add' | 'remove', $num, \%data)
 # Purpose   : The checks, the Also Closes line and its commit; %data gets plan_id, also_closes and commit.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+# Returns   : (RETURN_OK, message), or (RETURN_FAIL, message).
 sub closes
 {
     my ( $query, $how, $raw, $data ) = @_;
-    my $num = AAPP::State::issue_id_body($raw);
-    my $pf  = AAPP::Plan::plan_file( $query, 'closes' );
-    if ( !defined $pf ) {
-        return RETURN_FAIL;
+    my ( $b_rc, $num ) = AAPP::State::issue_id_body($raw);
+    if ( $b_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $num );
+    }
+    my ( $p_rc, $pf ) = AAPP::Plan::plan_file( $query, 'closes' );
+    if ( $p_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $pf );
     }
     my $pid  = AAPP::Plan::id_of($pf);
     my %edit = ( kind => 'closes', sub => 'closes', pid => $pid, args => [ 'closes', $raw, $how eq 'remove' ? ('remove') : () ] );
-    if ( AAPP::Plan::edit_event( 'pre-refine', \%edit ) != RETURN_OK ) {
-        return RETURN_FAIL;
+    my ( $e_rc, $e_why ) = AAPP::Plan::edit_event( 'pre-refine', \%edit );
+    if ( $e_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $e_why );
     }
     my @list = map { s/^#//r } AAPP::State::plan_also_closes($pf);
     %{$data} = ( plan_id => $pid, also_closes => [ map {"#$_"} @list ], commit => '' );
     my $what;
     if ( $how eq 'remove' ) {
         if ( !grep { $_ eq $num } @list ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Plan] $pid does not list #$num in its Also Closes." );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, "[Plan] $pid does not list #$num in its Also Closes." );
         }
         @list = grep { $_ ne $num } @list;
         $what = "no longer closes #$num";
     } else {
         if ( grep { $_ eq $num } @list ) {
-            AAPP::Logger::print_msg( 'INFO', "[Plan] $pid already closes #$num; nothing changed." );
-            return RETURN_OK;
+            return ( RETURN_OK, "[Plan] $pid already closes #$num; nothing changed." );
         }
         if ( !defined AAPP::State::ledger_row($num) ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Plan] #$num is not an active issue in ISSUES.md." );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, "[Plan] #$num is not an active issue in ISSUES.md." );
         }
         if ( ( AAPP::Plan::target_issue($pf) // '' ) eq $num ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Plan] #$num is ${pid}'s own Target Issue: 'aapp plan done' closes it already." );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, "[Plan] #$num is ${pid}'s own Target Issue: 'aapp plan done' closes it already." );
         }
         push @list, $num;
         $what = "closes #$num";
     }
-    if ( AAPP::Plan::write_plan_field( $pf, 'Also Closes', join( ', ', map {"#$_"} @list ), 'Target Issue / Milestone' ) != RETURN_OK ) {
-        return RETURN_FAIL;
+    my ( $w_rc, $w_why ) = AAPP::Plan::write_plan_field( $pf, 'Also Closes', join( ', ', map {"#$_"} @list ) );
+    if ( $w_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $w_why );
     }
     my ( $rc, $sha ) = AAPP::Plan::edit_commit( "plan(refine): $pid $what", \%edit, 'current/' . File::Basename::basename($pf) );
     if ( $rc != RETURN_OK ) {
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, $sha );
     }
     %{$data} = ( plan_id => $pid, also_closes => [ map {"#$_"} @list ], commit => $sha );
-    AAPP::Logger::print_msg( 'NOTICE', "📝 [Plan] $pid committed ($sha): $what" );
-    return RETURN_OK;
+    return ( RETURN_OK, "📝 [Plan] $pid committed ($sha): $what" );
 }
 
 1;

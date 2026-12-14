@@ -60,8 +60,7 @@ sub main
     if ( !grep { $_ eq $name } @OUTSIDE_REPO ) {
         my $root = repo_root();
         if ( !defined $root ) {
-            print STDERR "❌ Error: 'aapp $cmd' must be run inside a Git repository.\n";
-            return 1;
+            return refuse( $name, "'aapp $cmd' must be run inside a Git repository." );
         }
         $ENV{REPO_ROOT} = $ENV{AAPP_REPO_ROOT} = $root;
     }
@@ -70,15 +69,26 @@ sub main
         my $line = $name . ' ' . ( $args[0] // '' );
         if ( !grep { $line =~ $_ } @PLUGIN_STEP_READS ) {
             my $shown = $cmd . ( @args ? " $args[0]" : '' );
-            print STDERR "❌ [Plugin] 'aapp $shown' changes the project and cannot run during a plugin step ($ENV{AAPP_PLUGIN_STEP}).\n";
-            print STDERR "   Write the command to the do list instead; the kit runs it after the step:\n";
-            print STDERR "     echo '$shown …' >> \"\$AAPP_PLUGIN_DO\"\n";
-            return 1;
+            return refuse( $name, "[Plugin] 'aapp $shown' changes the project and cannot run during a plugin step ($ENV{AAPP_PLUGIN_STEP}).\n"
+                    . "   Write the command to the do list instead; the kit runs it after the step:\n"
+                    . "     echo '$shown …' >> \"\$AAPP_PLUGIN_DO\"" );
         }
     }
 
     return run_perl( @words, @args ) if @words;
     return run_plugin( $cmd, @args );
+}
+
+# Usage     : return refuse('plan freeze', $message)
+# Purpose   : The entry's own refusal, before a command runs: one line naming the command.
+# Returns   : 1, the exit code.
+sub refuse
+{
+    my ( $name, $message ) = @_;
+    no warnings 'once';    # AAPP::Logger is loaded at run time
+    $AAPP::Logger::command = join( ':', split( / /, $name ) );
+    AAPP::Logger::print_msg( AAPP::Constants::RETURN_FAIL(), $message, 0 );
+    return 1;
 }
 
 # Usage     : my @words = command_words($cmd)
@@ -146,25 +156,28 @@ sub is_kit
 }
 
 # Usage     : return no_kit($version, $cmd)
-# Purpose   : Without a kit only the version and a pointer to the installer can be printed.
+# Purpose   : Without a kit only the version and a pointer to the installer can be printed; there is no
+#             AAPP::Logger to print through, so the lines are written to the handle as they are.
 # Returns   : 0 for version and help, else 1 after the error lines.
 sub no_kit
 {
     my ( $version, $cmd ) = @_;
+    my $out = \*STDOUT;
     if ( grep { $_ eq $cmd } qw(version -v --version) ) {
-        print "aapp version $version\n";
+        print {$out} "aapp version $version\n";
         return 0;
     }
     if ( grep { $_ eq $cmd } @HELP_WORDS ) {
-        print "AAPP v$version (templates not found locally).\n";
-        print "Run 'git clone https://github.com/aapp-protocol/aapp-kit.git && ./aapp-kit/aapp install'\n";
+        print {$out} "AAPP v$version (templates not found locally).\n",
+            "Run 'git clone https://github.com/aapp-protocol/aapp-kit.git && ./aapp-kit/aapp install'\n";
         return 0;
     }
     my $data = ( $ENV{XDG_DATA_HOME} // '' ) ne '' ? $ENV{XDG_DATA_HOME} : ( $ENV{HOME} // '' ) . '/.local/share';
-    print "❌ Error: AAPP shared libraries not found.\n   Looked in:\n";
-    print '     • ' . script_dir() . "/lib\n     • $data/aapp-kit/lib\n\n";
-    print "   To install AAPP globally on this system, run:\n";
-    print "     git clone https://github.com/aapp-protocol/aapp-kit.git\n     ./aapp-kit/aapp install\n\n";
+    my $err  = \*STDERR;
+    print {$err} "[ ERROR  ] AAPP shared libraries not found.\n   Looked in:\n",
+        '     • ' . script_dir() . "/lib\n     • $data/aapp-kit/lib\n",
+        "   To install AAPP globally on this system, run:\n",
+        "     git clone https://github.com/aapp-protocol/aapp-kit.git\n     ./aapp-kit/aapp install\n";
     return 1;
 }
 
@@ -204,8 +217,7 @@ sub run_plugin
         my $entry = AAPP::HookDispatcher::resolve_plugin_entrypoint( "$root/.agents/skills/$cmd", $cmd );
         if ( defined $entry && $entry ne '' && -x $entry ) {
             $ENV{REPO_ROOT} = $ENV{AAPP_REPO_ROOT} = $root;
-            exec( $entry, @args ) or print STDERR "❌ Error: cannot start '$entry': $!\n";
-            return 1;
+            exec( $entry, @args ) or return refuse( $cmd, "Cannot start '$entry': $!" );
         }
     }
     return run_perl( $cmd, @args );

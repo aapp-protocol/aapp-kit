@@ -8,7 +8,7 @@ use 5.026;
 use File::Basename ();
 use File::Spec ();
 
-use AAPP::Constants qw(RETURN_OK RETURN_ERROR RETURN_FAIL);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_ERROR RETURN_FAIL);
 use AAPP::Paths ();
 use AAPP::Config ();
 use AAPP::Doc::Plan ();
@@ -30,6 +30,7 @@ sub run
     $mode = 'rebase' if $mode eq __PACKAGE__ || $mode eq '';
 
     return 0 if defined $ENV{AAPP_COMMIT_HELPER} && $ENV{AAPP_COMMIT_HELPER} eq '1';
+    AAPP::Logger::hook_start('post-rewrite');
 
     # Slurp rewrite mapping from STDIN (old-sha new-sha extra...)
     my @map_lines = <STDIN>;
@@ -92,7 +93,11 @@ sub run
     my $orig = $mode eq 'rebase' ? ( AAPP::Git::Refs::rev('ORIG_HEAD') )[1] : '';
 
     # The plan's recorded commits (AAPP::Doc::Plan's Commits field)
-    my $doc = AAPP::Doc::Plan->plan_read($plan_file) // return 0;
+    my ( $d_rc, $doc ) = AAPP::Doc::Plan->plan_read($plan_file);
+    if ( $d_rc != RETURN_OK ) {
+        AAPP::Logger::print_msg( $d_rc, $doc, 0 );
+        return 0;
+    }
     my @entries = grep { $_->{quoted} && $_->{sha} ne '' && $_->{sha} !~ /[^0-9a-fA-F]/ } AAPP::Doc::Plan::commits_parse( $doc->field('Commits') );
     return 0 if !@entries;
 
@@ -121,7 +126,7 @@ sub run
             my ( $rc_was, $was ) = AAPP::Git::History::is_ancestor( $sha, $orig );
             my ( $rc_now, $now ) = AAPP::Git::History::is_ancestor( $sha, 'HEAD' );
             if ( $rc_was == RETURN_OK && $was && $rc_now == RETURN_OK && !$now ) {
-                print STDERR "ℹ️  [AAPP Post-Rewrite] $sha left ${bound}'s Commits: the $mode dropped it (already upstream).\n";
+                AAPP::Logger::print_msg( RETURN_OK, "$sha left ${bound}'s Commits: the $mode dropped it (already upstream).", 1 );
                 $changed = 1;
                 next;
             }
@@ -144,13 +149,17 @@ sub run
     # record it could not make is said and logged, for a person or a log watcher to repair.
     my ( undef, $dirty ) = AAPP::Git::Index::has_changes( { dir => AAPP::State::plans_root(), untracked => 0, paths => [$rel] } );
     if ($dirty) {
-        print STDERR "⚠️  [AAPP Post-Rewrite] ${bound} has uncommitted edits; its Commits were not rewritten after the $mode (now: $val).\n";
-        print STDERR "   Commit the edits with 'aapp plan commit $bound \"<what changed>\"', then run 'aapp commit record $rec'.\n";
+        AAPP::Logger::print_msg( RETURN_WARN, "${bound} has uncommitted edits; its Commits were not rewritten after the $mode (now: $val).\n"
+                . "   Commit the edits with 'aapp plan commit $bound \"<what changed>\"', then run 'aapp commit record $rec'.", 0 );
         AAPP::Logger::log_event( 'commits', 'record', { status => 'refused', reason => 'uncommitted', plan_id => $bound, plan_file => $rel, mode => $mode, commits => [@shas] } );
         return 0;
     }
     require AAPP::Plan;
-    return 0 if AAPP::Plan::plan_edit( $plan_file, sub { $_[0]->set_field( 'Commits', $val ); return 1 } ) != RETURN_OK;
+    my ( $e_rc, $e_why ) = AAPP::Plan::plan_edit( $plan_file, sub { $_[0]->set_field( 'Commits', $val ); return 1 } );
+    if ( $e_rc != RETURN_OK ) {
+        AAPP::Logger::print_msg( RETURN_WARN, $e_why, 0 );
+        return 0;
+    }
 
     {
         delete local $ENV{GIT_DIR};
@@ -158,15 +167,15 @@ sub run
         delete local $ENV{GIT_INDEX_FILE};
         delete local $ENV{GIT_PREFIX};
 
-        my $prc = AAPP::CommitEngine::plans_commit( "plan(record): ${bound} commits after $mode", $rel );
+        my ( $prc, $pwhy ) = AAPP::CommitEngine::plans_commit( "plan(record): ${bound} commits after $mode", $rel );
         if ( $prc != RETURN_OK ) {
-            print STDERR "⚠️  [AAPP Post-Rewrite] Could not record ${bound}'s rewritten commits ($val).\n";
-            print STDERR "   Fix the record: run 'aapp commit record $rec'.\n";
+            AAPP::Logger::print_msg( RETURN_WARN, $pwhy, 1 );
+            AAPP::Logger::print_msg( RETURN_WARN, "Could not record ${bound}'s rewritten commits ($val).\n   Fix the record: run 'aapp commit record $rec'.", 0 );
             return 0;
         }
     }
 
-    print STDERR "📝 [AAPP Post-Rewrite] ${bound}'s Commits: now $val.\n";
+    AAPP::Logger::print_msg( RETURN_OK, "📝 ${bound}'s Commits: now $val.", 0 );
     return 0;
 }
 

@@ -71,16 +71,16 @@ sub run
     my $buffer = "$dir/aapp_pending_note.$hash";
     my $fh;
     if ( !open( $fh, '>:encoding(UTF-8)', $buffer ) ) {
-        return { rc => RETURN_ERROR, message => "Cannot write $buffer: $!", data => {}, notices => [] };
+        return { rc => RETURN_ERROR, message => "Cannot write $buffer: $!", data => {} };
     }
     print {$fh} "$body\n";
     if ( !close($fh) ) {
-        return { rc => RETURN_ERROR, message => "Cannot write $buffer: $!", data => {}, notices => [] };
+        return { rc => RETURN_ERROR, message => "Cannot write $buffer: $!", data => {} };
     }
-    AAPP::Runner::Note::observed( 'stage', msg_sha => $hash, buffer_path => $buffer, ref => $ref );
+    my $rc = AAPP::Runner::Note::observed( 'stage', msg_sha => $hash, buffer_path => $buffer, ref => $ref );
     my $said = join( "\n", "✅ Staged note buffer for message SHA-256 ($hash):", "   Target Ref : $ref", "   Buffer File: $buffer",
         '   Next commit matching this message will automatically attach this note.' );
-    return { rc => RETURN_OK, message => $said, data => { msg_sha => $hash, ref => $ref, buffer => $buffer }, notices => [] };
+    return { rc => $rc, message => $said, data => { msg_sha => $hash, ref => $ref, buffer => $buffer } };
 }
 
 # Usage     : my ($rc, $message) = message(\%keywords)

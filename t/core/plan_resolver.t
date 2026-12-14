@@ -7,7 +7,7 @@ use 5.026;
 
 use File::Copy ();
 use File::Path ();
-use AAPP::Constants qw(RETURN_OK RETURN_NOT_FOUND);
+use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_NOT_FOUND);
 use AAPP::Doc::Plan ();
 use AAPP::Tests     ();
 
@@ -88,12 +88,13 @@ sub resolve
 }
 
 # Usage     : my $n = violations($self, $check, @args)
-# Purpose   : The violation count of a planning health check (0: it passes).
+# Purpose   : The violation lines of a planning health check (0: it passes; warnings and notes pass).
 # Returns   : The count.
 sub violations
 {
     my ( $self, $check, @args ) = @_;
-    return health_call( $self, $check, @args )->{ret}[0];
+    my ( $rc, $message ) = @{ health_call( $self, $check, @args )->{ret} };
+    return $rc == RETURN_FAIL ? scalar( split( /\n/, $message ) ) : 0;
 }
 
 sub test_resolve_exact_path_and_filename
@@ -123,8 +124,8 @@ sub test_resolve_refuses_issue_reference
     my ($self) = @_;
     my $r = state_call( $self, 'resolve_plan_path', '#13', 'freeze', 'current', $self->{dir} );
     $self->true_or_die( $r->{ret}[0] != RETURN_OK, '#13 is refused' );
-    $self->match_or_die( $r->{err}, qr/'#13' is an issue reference/, 'as an issue reference' );
-    $self->match_or_die( $r->{err}, qr/Did you mean P-13\?/,         'suggesting P-13' );
+    $self->match_or_die( $r->{ret}[1], qr/'#13' is an issue reference/, 'as an issue reference' );
+    $self->match_or_die( $r->{ret}[1], qr/Did you mean P-13\?/,         'suggesting P-13' );
     return 1;
 }
 
@@ -134,8 +135,20 @@ sub test_resolve_refuses_empty_query_on_transitions
     foreach my $verb (qw(freeze done)) {
         my $r = state_call( $self, 'resolve_plan_path', '', $verb, 'current', $self->{dir} );
         $self->true_or_die( $r->{ret}[0] != RETURN_OK, "an empty query is refused for $verb" );
-        $self->match_or_die( $r->{err}, qr/name the plan for '$verb'/, "the refusal for $verb" );
+        $self->match_or_die( $r->{ret}[1], qr/name the plan for '$verb'/, "the refusal for $verb" );
     }
+    return 1;
+}
+
+sub test_resolve_refuses_unreadable_plan
+{
+    my ($self) = @_;
+    open( my $fh, '>:raw', $P13 ) or die "Cannot write $P13: $!";
+    print {$fh} "# Plan P-13\n\xff\xfe\n";
+    close($fh);
+    my $r = state_call( $self, 'resolve_plan_path', 'P-13', 'inspect', 'current', $self->{dir} );
+    $self->true_or_die( $r->{ret}[0] != RETURN_OK, 'an unreadable plan is refused' );
+    $self->match_or_die( $r->{ret}[1], qr/\Q$P13\E is not valid UTF-8/, "with Doc's message" );
     return 1;
 }
 
@@ -152,7 +165,7 @@ sub test_mini_plans_are_not_plans
     AAPP::Tests::plan_hand_edit( '.plans/current/fix-98.md', loose_plan( undef, [ 'Plan ID', '#98' ], [ 'Target Issue / Milestone', '#98' ], [ 'Status', '⚡ In Development' ] ) );
     $self->true_or_die( ( resolve( $self, 'fix' ) // '' ) ne '.plans/current/fix-98.md', 'the resolver does not pick fix-98.md' );
     my $r = health_call( $self, 'check_pair4_plan_id_integrity', $self->{dir} );
-    $self->true_or_die( ( $r->{out} . $r->{err} ) !~ /fix-98/, 'pair 4 does not name fix-98.md' );
+    $self->true_or_die( $r->{ret}[1] !~ /fix-98/, 'pair 4 does not name fix-98.md' );
     return 1;
 }
 
@@ -221,14 +234,14 @@ EOF
     chmod( 0755, "$prov_dir/run" );
     my $r_plain = state_call( $self, 'allocate_plan_id' );
     $self->true_or_die( $r_plain->{ret}[0] != RETURN_OK, 'plain-text response rejected' );
-    $self->match_or_die( $r_plain->{err}, qr/Provider must print \{"id": \.\.\.\}/, 'plain text diagnostic' );
+    $self->match_or_die( $r_plain->{ret}[1], qr/Provider must print \{"id": \.\.\.\}/, 'plain text diagnostic' );
 
     # 4. Error text shown on failure
     AAPP::Tests::write_text( "$prov_dir/run", "#!/bin/sh\necho '{\"error\": \"authority offline\"}'\nexit 1\n" );
     chmod( 0755, "$prov_dir/run" );
     my $r_err = state_call( $self, 'allocate_plan_id' );
     $self->true_or_die( $r_err->{ret}[0] != RETURN_OK, 'failing provider is fatal' );
-    $self->match_or_die( $r_err->{err}, qr/authority offline/, 'provider error text shown' );
+    $self->match_or_die( $r_err->{ret}[1], qr/authority offline/, 'provider error text shown' );
 
     # 5. Failing provider without error text: no local fallback
     AAPP::Tests::write_text( "$prov_dir/run", "#!/bin/sh\nexit 3\n" );
@@ -242,7 +255,7 @@ EOF
     chmod( 0755, "$prov_dir/run" );
     my $r_mal = state_call( $self, 'allocate_plan_id' );
     $self->true_or_die( $r_mal->{ret}[0] != RETURN_OK, 'malformed id rejected' );
-    $self->match_or_die( $r_mal->{err}, qr/must return an integer id/, 'malformed id diagnostic' );
+    $self->match_or_die( $r_mal->{ret}[1], qr/must return an integer id/, 'malformed id diagnostic' );
 
     File::Path::remove_tree('.agents');
     unlink('planid.stdin');
@@ -342,8 +355,8 @@ sub test_pair7_shared_docs_exempt
     $plan->( 90, 'lib/a.sh' );
     $plan->( 91, 'lib/b.sh' );
     my $r = health_call( $self, 'check_pair7_inflight_boundary_collision', $self->{dir} );
-    $self->eq_or_die( $r->{ret}[0], 0, 'plans sharing only shared docs pass' );
-    my $notices = () = ( $r->{out} . $r->{err} ) =~ /Shared Doc.*CHANGELOG\.md/g;
+    $self->eq_or_die( $r->{ret}[0], RETURN_OK, 'plans sharing only shared docs pass' );
+    my $notices = () = $r->{ret}[1] =~ /Shared Doc.*CHANGELOG\.md/g;
     $self->eq_or_die( $notices, 1, 'one shared-doc notice' );
     $self->eq_or_die( state_call( $self, 'is_shared_doc', '.agents/CODEMAP.md' )->{ret}[0], 1, 'a nested shared doc' );
     $self->eq_or_die( state_call( $self, 'is_shared_doc', 'lib/a.sh' )->{ret}[0],           0, 'a code file' );
@@ -361,13 +374,13 @@ sub test_pair8_issue_id_integrity
     $self->eq_or_die( violations( $self, 'check_pair8_issue_id_integrity', @ledgers ), 0, 'unique issue ids pass' );
     AAPP::Tests::write_text( $ledgers[0], AAPP::Tests::read_text( $ledgers[0] ) . "| #93 | `Low` | `CLI` | 2026-09-29 | `c` | reused id | fix | 🟡 `Incubated` |\n" );
     my $r = health_call( $self, 'check_pair8_issue_id_integrity', @ledgers );
-    $self->true_or_die( $r->{ret}[0] > 0, 'an id twice in the active ledger is refused' );
-    $self->match_or_die( $r->{out} . $r->{err}, qr/Issue #93 appears more than once in active/, 'naming it' );
+    $self->eq_or_die( $r->{ret}[0], RETURN_FAIL, 'an id twice in the active ledger is refused' );
+    $self->match_or_die( $r->{ret}[1], qr/Issue #93 appears more than once in active/, 'naming it' );
     issue_ledgers();
     AAPP::Tests::write_text( $ledgers[1], AAPP::Tests::read_text( $ledgers[1] ) . "| #91 | `Low` | `CORE` | 2026-09-29 | 2026-09-29 | `0000000` | reused archived id |\n" );
     $r = health_call( $self, 'check_pair8_issue_id_integrity', @ledgers );
-    $self->true_or_die( $r->{ret}[0] > 0, 'an id twice in the archive is refused' );
-    $self->match_or_die( $r->{out} . $r->{err}, qr/Issue #91 appears more than once in archive/, 'naming it' );
+    $self->eq_or_die( $r->{ret}[0], RETURN_FAIL, 'an id twice in the archive is refused' );
+    $self->match_or_die( $r->{ret}[1], qr/Issue #91 appears more than once in archive/, 'naming it' );
     return 1;
 }
 

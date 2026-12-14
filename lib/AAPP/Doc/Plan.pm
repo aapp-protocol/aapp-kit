@@ -72,9 +72,9 @@ our @TARGET_MARKERS = ( 'NEW FILE', 'MODIFY', 'DELETE', 'ADD', 'REPLACE' );
 # block: the title line, then field hashes ({ kind => 'field' | 'stray' }) and the protocol entry
 # ({ kind => 'protocol', lines }); %{ $doc->{head} } gives each field's position there.
 
-# Usage     : my $doc = AAPP::Doc::Plan->plan_read($file)
+# Usage     : my ($rc, $doc) = AAPP::Doc::Plan->plan_read($file)
 # Purpose   : Reads a plan document (any of the four kinds) and cuts it into its blocks.
-# Returns   : The document, or undef after an [ ERROR ] line.
+# Returns   : (RETURN_OK, $doc), or (RETURN_FAIL, $message).
 sub plan_read
 {
     my ( $class, $file ) = @_;

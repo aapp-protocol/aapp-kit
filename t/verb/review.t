@@ -409,7 +409,7 @@ sub test_flag_beside_own_numbered_section
     $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'own section', '--no-verify' );
     my $r = review( $self, 'flag', 'P-8', 'the reference is stale' );
     $self->eq_or_die( $r->{exit}, 0, 'flag exits 0: ' . $r->{all} );
-    my $after = AAPP::Doc::Plan->plan_read('.plans/current/P8-own.md');
+    my ( undef, $after ) = AAPP::Doc::Plan->plan_read('.plans/current/P8-own.md');
     $self->eq_or_die( join( '', $after->section_lines('Test Rewrite Reference') ), "- keep me\n\n", "the plan's own section is untouched" );
     my $f1 = finding( $after->text(), 1 );
     $self->eq_or_die( $f1->{state} // '', 'open', 'the finding goes under Implementation Review' );

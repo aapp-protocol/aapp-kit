@@ -309,7 +309,7 @@ sub test_subject_max_len
     $self->ok_cmd( 'git', 'config', 'aapp.subjectMaxLen', 'not-a-number' );
     my $r = $self->lib_call( 'state', 'subject_max_len' );
     $self->true_or_die( $r->{ret}[0] != RETURN_OK, 'a value that is not a number is refused' );
-    $self->match_or_die( $r->{err}, qr/aapp\.subjectMaxLen/, 'the refusal names the setting' );
+    $self->match_or_die( $r->{ret}[1], qr/aapp\.subjectMaxLen/, 'the refusal names the setting' );
     return 1;
 }
 

@@ -5,7 +5,7 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Constants qw(RETURN_OK RETURN_ERROR RETURN_FAIL DEFAULT_AI_ATTRIBUTION);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_ERROR RETURN_FAIL DEFAULT_AI_ATTRIBUTION);
 use AAPP::Paths ();
 use AAPP::Config ();
 use AAPP::Logger ();
@@ -136,7 +136,7 @@ sub resolve_ai_identity
                     my $coauthor = $1;
                     $coauthor =~ s/^\s+|\s+$//g;
                     if ( $coauthor =~ /Claude|Antigravity|GPT|Copilot|Codex|Cursor|Gemini|noreply\.anthropic\.com|antigravity\@google\.com/i ) {
-                        print STDERR "⚠️ [Warning] Converted synthetic Co-authored-by email trailer to emailless semantic attribution.\n";
+                        AAPP::Logger::print_msg( RETURN_WARN, '[Attribution] Converted synthetic Co-authored-by email trailer to emailless semantic attribution.', 1 );
                         my $cname = $coauthor;
                         if ( $coauthor =~ /^(.*?)\s*<([^>]+)>/ ) {
                             $cname = $1;
@@ -210,9 +210,10 @@ sub mode_setting
     return $mode ne '' ? $mode : DEFAULT_AI_ATTRIBUTION;
 }
 
-# Usage     : my $rc = attribution_decorate($msg_file, $identity)
+# Usage     : my ($rc, $message) = attribution_decorate($msg_file, $identity)
 # Purpose   : Decorates a commit message file with trailers according to configured attribution mode.
-# Returns   : 0 on success, 1 on strict attribution violation or failure.
+# Returns   : (RETURN_OK, ''); (RETURN_FAIL, $message) when strict mode has no identity, (RETURN_ERROR,
+#             $message) when the file cannot be written.
 sub attribution_decorate
 {
     my ( $msg_file, $identity ) = @_;
@@ -238,7 +239,6 @@ sub attribution_decorate
 
     if ( $mode eq 'strict' ) {
         if ( !defined $identity || $identity eq '' ) {
-            print STDERR "❌ [Error] Strict attribution mode requires an AI identity.\n";
             AAPP::Logger::log_event( 'commits', 'decorate', {
                 mode           => 'strict',
                 agent          => '',
@@ -247,7 +247,7 @@ sub attribution_decorate
                 trailers_added => 0,
                 status         => 'missing_identity',
             } );
-            return 1;
+            return ( RETURN_FAIL, '[Attribution] Strict attribution mode requires an AI identity.' );
         }
     } elsif ( $mode eq 'lax' ) {
         if ( !defined $identity || $identity eq '' ) {
@@ -259,14 +259,16 @@ sub attribution_decorate
                 trailers_added => 0,
                 status         => 'ok',
             } );
-            return 0;
+            return ( RETURN_OK, '' );
         }
     } else {
         # none or notes: leave message alone
-        return 0;
+        return ( RETURN_OK, '' );
     }
 
-    return 0 unless defined $msg_file && -f $msg_file;
+    if ( !defined $msg_file || !-f $msg_file ) {
+        return ( RETURN_OK, '' );
+    }
 
     # Do not duplicate if AI-Agent already present
     my $content = do { open( my $f, '<:encoding(UTF-8)', $msg_file ); local $/; my $c = <$f>; close($f); $c // '' };
@@ -279,12 +281,15 @@ sub attribution_decorate
             trailers_added => 0,
             status         => 'ok',
         } );
-        return 0;
+        return ( RETURN_OK, '' );
     }
 
     my $id_lines = format_identity_lines($identity);
     if ( $id_lines ne '' ) {
-        open( my $fh, '>>:encoding(UTF-8)', $msg_file ) or return 1;
+        my $fh;
+        if ( !open( $fh, '>>:encoding(UTF-8)', $msg_file ) ) {
+            return ( RETURN_ERROR, "[Attribution] Cannot write $msg_file: $!" );
+        }
         if ( $content ne '' && $content !~ /\n\z/ ) {
             print {$fh} "\n";
         }
@@ -301,26 +306,28 @@ sub attribution_decorate
         } );
     }
 
-    return 0;
+    return ( RETURN_OK, '' );
 }
 
-# Usage     : my $rc = attribution_note($sha, $identity, $text)
+# Usage     : my ($rc, $message) = attribution_note($sha, $identity, $text)
 # Purpose   : Attaches git note with identity and optional text.
-# Returns   : 0 on success, 1 on error or missing identity in notes mode.
+# Returns   : (RETURN_OK, ''); (RETURN_FAIL, $message) for note text without an identity in notes mode,
+#             (RETURN_ERROR, $message) when git cannot attach the note.
 sub attribution_note
 {
     my ( $sha, $identity, $text ) = @_;
     my $mode = mode_setting();
 
     if ( $mode eq 'notes' && ( !defined $identity || $identity eq '' ) && ( defined $text && $text ne '' ) ) {
-        print STDERR "❌ [Error] Note text provided without a resolved AI identity in 'notes' mode.\n";
-        print STDERR "   👉 Provide an identity via parameters, environment (AAPP_AGENT_*), or worktree config.\n";
-        return 1;
+        return ( RETURN_FAIL,
+            "[Attribution] Note text provided without a resolved AI identity in 'notes' mode.\n"
+                . '   Provide an identity via parameters, environment (AAPP_AGENT_*), or worktree config.' );
     }
 
     if ( ( !defined $identity || $identity eq '' ) && ( !defined $text || $text eq '' ) ) {
-        return 0;
+        return ( RETURN_OK, '' );
     }
+    my $failed = sub { return ( RETURN_ERROR, "[Attribution] Cannot attach the note to $sha in $_[0]: " . AAPP::Git::last_error() ) };
 
     my $id_lines = format_identity_lines($identity);
     $id_lines =~ s/\s+\z//;
@@ -334,13 +341,15 @@ sub attribution_note
         $note_content = $text;
     }
 
-    return 0 if $note_content eq '' || !defined $sha || $sha eq '';
+    if ( $note_content eq '' || !defined $sha || $sha eq '' ) {
+        return ( RETURN_OK, '' );
+    }
 
     if ( $mode eq 'notes' ) {
         # Git notes storage: append note content to refs/notes/commits for commit $sha
         require AAPP::Git::History;
         my ($rc) = AAPP::Git::History::notes_add( 'refs/notes/commits', $sha, $note_content, { append => 1 } );
-        return 1 if $rc != RETURN_OK;
+        return $failed->('refs/notes/commits') if $rc != RETURN_OK;
         AAPP::Logger::log_event( 'notes', 'attach', {
             sha    => "$sha",
             ref    => 'refs/notes/commits',
@@ -351,7 +360,7 @@ sub attribution_note
         if ( $id_lines ne '' ) {
             # Git notes storage: append AI identity trailers to refs/notes/ai for commit $sha
             my ($ai_rc) = AAPP::Git::History::notes_add( 'refs/notes/ai', $sha, $id_lines, { append => 1 } );
-            return 1 if $ai_rc != RETURN_OK;
+            return $failed->('refs/notes/ai') if $ai_rc != RETURN_OK;
             AAPP::Logger::log_event( 'notes', 'attach', {
                 sha    => "$sha",
                 ref    => 'refs/notes/ai',
@@ -364,7 +373,7 @@ sub attribution_note
             # Git notes storage: append AI identity to refs/notes/ai for commit $sha
             require AAPP::Git::History;
             my ($rc) = AAPP::Git::History::notes_add( 'refs/notes/ai', $sha, $note_content, { append => 1 } );
-            return 1 if $rc != RETURN_OK;
+            return $failed->('refs/notes/ai') if $rc != RETURN_OK;
             AAPP::Logger::log_event( 'notes', 'attach', {
                 sha    => "$sha",
                 ref    => 'refs/notes/ai',
@@ -375,7 +384,7 @@ sub attribution_note
             # Git notes storage: append review note to refs/notes/commits for commit $sha
             require AAPP::Git::History;
             my ($rc) = AAPP::Git::History::notes_add( 'refs/notes/commits', $sha, $note_content, { append => 1 } );
-            return 1 if $rc != RETURN_OK;
+            return $failed->('refs/notes/commits') if $rc != RETURN_OK;
             AAPP::Logger::log_event( 'notes', 'attach', {
                 sha    => "$sha",
                 ref    => 'refs/notes/commits',
@@ -388,7 +397,7 @@ sub attribution_note
     # A first note creates its ref: it joins notes.rewriteRef now, so an amend keeps it.
     require AAPP::Runner::Note;
     AAPP::Runner::Note::ensure_setup();
-    return 0;
+    return ( RETURN_OK, '' );
 }
 
 1;

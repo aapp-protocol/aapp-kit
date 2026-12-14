@@ -38,19 +38,13 @@ sub run
     my @cats = map { AAPP::Runner::Pickup::fields( category => $_->{category}, count => 0 + $_->{count} ) }
       AAPP::Pickup::scan_categories( $paths->{dir}, $items );
 
-    if ( !$AAPP::Runner::global_json ) {
-        if ( !@cats ) {
-            print STDOUT "No pickup categories discovered under sort/.\n";
-        } else {
-            print STDOUT "Discovered pickup categories (under .plans/pickup/sort/):\n";
-            foreach my $c (@cats) {
-                print STDOUT sprintf( "  - %-15s (%d %s)\n", $c->{category}, $c->{count}, $c->{count} == 1 ? 'idea' : 'ideas' );
-            }
-        }
-    }
+    my @view = @cats
+        ? ( 'Discovered pickup categories (under .plans/pickup/sort/):',
+        map { sprintf( '  - %-15s (%d %s)', $_->{category}, $_->{count}, $_->{count} == 1 ? 'idea' : 'ideas' ) } @cats )
+        : ('No pickup categories discovered under sort/.');
 
     AAPP::HookDispatcher::dispatch_hook( 'post-pickup', '{"command": "pickup", "event": "categories", "total_categories": ' . scalar(@cats) . '}' );
-    return AAPP::Runner::Pickup::result( '', AAPP::Runner::Pickup::fields( total => 0 + @cats, categories => \@cats ) );
+    return AAPP::Runner::Pickup::result( '', AAPP::Runner::Pickup::fields( total => 0 + @cats, categories => \@cats ), \@view );
 }
 
 1;

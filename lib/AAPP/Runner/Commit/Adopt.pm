@@ -41,7 +41,7 @@ sub run
     if ( $v_rc != RETURN_OK ) {
         return AAPP::Runner::Commit::answer( $c, RETURN_FAIL, $short[0] );
     }
-    AAPP::Runner::Commit::notice( $c, 'Adopted commits did not pass through the aapp commit helper; attribution was not completed.', 'warning' );
+    AAPP::Runner::Commit::warned( $c, 'Adopted commits did not pass through the aapp commit helper; attribution was not completed.' );
     my @have = AAPP::State::plan_commits( $c->{pf} );
     my %had  = map { ( $_ => 1 ) } @have;
     my @new  = grep { !$had{$_} } @short;
@@ -50,7 +50,10 @@ sub run
         return AAPP::Runner::Commit::answer( $c, RETURN_OK, "$c->{pid} already records every commit given.", { plan_id => $c->{pid}, commits => \@have } );
     }
     push @have, @new;
-    AAPP::Runner::Commit::kit( $c, sub { return AAPP::Plan::write_plan_commits( $c->{pf}, @have ) } );
+    my ( $w_rc, $w_why ) = AAPP::Plan::write_plan_commits( $c->{pf}, @have );
+    if ( $w_rc != RETURN_OK ) {
+        return AAPP::Runner::Commit::answer( $c, $w_rc, $w_why );
+    }
     my ( $p_rc, $p_why ) = AAPP::Runner::Commit::record_plan( $c, 'plan(record): adopt ' . scalar(@new) . " commit(s) for $c->{pid}" );
     if ( $p_rc != RETURN_OK ) {
         return AAPP::Runner::Commit::answer( $c, $p_rc, "Failed to commit the plan record in the .plans worktree.\n   $p_why" );

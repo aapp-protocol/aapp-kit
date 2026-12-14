@@ -34,29 +34,33 @@ sub run
         return AAPP::Runner::refusal($parsed);
     }
     my %data;
-    return AAPP::Runner::Issue::outcome( sub { return note( $parsed->{targets}[0], $parsed->{texts}[0], \%data ) }, 'No note was added.', sub { return \%data } );
+    ( $rc, my $message ) = note( $parsed->{targets}[0], $parsed->{texts}[0], \%data );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal( $message, $rc );
+    }
+    return AAPP::Runner::Issue::result( $message, \%data );
 }
 
-# Usage     : my $answer = note($num, $text, \%data)
-# Purpose   : The note on an active issue, its refine step and the post-issue hook.
-# Returns   : The result; RETURN_FAIL after an [ ERROR ] line.
+# Usage     : my ($rc, $message) = note($num, $text, \%data)
+# Purpose   : The note on an active issue, its refine step and the post-issue hook; %data gets id, author
+#             and date.
+# Returns   : (RETURN_OK, $message); (RETURN_FAIL, $message).
 sub note
 {
     my ( $num, $text, $data ) = @_;
-    my $n = AAPP::State::issue_id_body($num);
-    if ( !defined $n ) {
-        return RETURN_FAIL;
+    my ( $b_rc, $n ) = AAPP::State::issue_id_body($num);
+    if ( $b_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $n );
     }
     if ( !defined AAPP::State::ledger_row($n) ) {
-        AAPP::Logger::print_msg( 'ERROR', "#$n is not an active issue in ISSUES.md." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "#$n is not an active issue in ISSUES.md." );
     }
     AAPP::Issue::issue_refine_step( $n, $text );
     my ( $author, $date ) = ( AAPP::Issue::issue_author(), AAPP::Issue::today() );
     AAPP::HookDispatcher::dispatch_hook( 'post-issue', '{"command": "issue", "event": "note", "issue_id": ' . AAPP::JSON::json_str("#$n")
         . ', "author": ' . AAPP::JSON::json_str($author) . ', "date": ' . AAPP::JSON::json_str($date) . '}' );
     %{$data} = ( id => "#$n", author => $author, date => $date );
-    return AAPP::Runner::Issue::result( "#$n: note added.", $data );
+    return ( RETURN_OK, "#$n: note added." );
 }
 
 1;

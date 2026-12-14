@@ -89,13 +89,14 @@ sub to_issue
         $symptom = substr( $symptom, 0, ISSUE_SYMPTOM_MAX - 3 ) . '...';
     }
     my $loc = $item->{file} ne '' ? $item->{file} : '—';
-    if ( AAPP::Issue::issue_lock() != RETURN_OK ) {
-        return AAPP::Runner::refusal('The issue ledger is locked by another process.');
+    my ( $k_rc, $k_why ) = AAPP::Issue::issue_lock();
+    if ( $k_rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($k_why);
     }
     my ( $l_rc, $n ) = AAPP::Issue::issue_log_row( $sev, $type, $symptom, $loc, '', '', "Promoted from pickup idea: $item->{title}" );
     if ( $l_rc != RETURN_OK ) {
         AAPP::Issue::issue_unlock();
-        return AAPP::Runner::refusal("The issue could not be logged from '$item->{title}'.");
+        return AAPP::Runner::refusal("The issue could not be logged from '$item->{title}'.\n   $n");
     }
     my ( $w_rc, $why ) = AAPP::Runner::Pickup::remove_line( $item, $paths );
     if ( $w_rc != RETURN_OK ) {
@@ -134,14 +135,14 @@ sub to_plan
 
     my ( $a_rc, $plan_id ) = AAPP::State::allocate_plan_id();
     if ( $a_rc != RETURN_OK ) {
-        return AAPP::Runner::refusal('Failed to allocate a Plan ID.');
+        return AAPP::Runner::refusal($plan_id);
     }
     my $num      = $plan_id =~ s/^P-//r;
     my $plan_rel = "current/P${num}-${slug}.md";
 
-    my $tpl = AAPP::Paths::template_path('documents/plan-template.md');
-    if ( !defined $tpl ) {
-        return AAPP::Runner::refusal('Template templates/documents/plan-template.md not found.');
+    my ( $t_rc, $tpl ) = AAPP::Paths::template_path('documents/plan-template.md');
+    if ( $t_rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($tpl);
     }
     my $tfh;
     if ( !open( $tfh, '<:encoding(UTF-8)', $tpl ) ) {

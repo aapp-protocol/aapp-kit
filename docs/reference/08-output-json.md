@@ -16,8 +16,8 @@ aapp issue list all json      # every open issue
 
 ## The rules
 
-- **Stream.** Standard output always holds exactly one JSON object and nothing else: the document, or, when the run fails, the [error document](#error-document). The exit code says which: 0, or non-zero. The run never waits for input. A successful run prints nothing on standard error; a failed one prints its message there too, for a person at a terminal.
-- **Warnings.** Whatever a run says on the way, a tracker that did not answer, a drifted template, a file a pickup idea names that is not here, is in `notices`, grouped by level: `warning` first, then `info`.
+- **Stream.** Standard output always holds exactly one JSON object and nothing else: the document, or, when the run fails, the [error document](#error-document). The exit code says which: 0, or non-zero. The run never waits for input. A failed run prints its message on standard error too, for a person at a terminal.
+- **Warnings.** Whatever a run says on the way, a tracker that did not answer, a drifted template, a file a pickup idea names that is not here, is a line on standard error (`[ WARN ]` for a warning), as `aapp.verbosity` lets it print. A run that warned still exits 0: its `state` is `warning`, so a reader checks `state` every time.
 - **Shape.** UTF-8, indented by 2 spaces, the keys in the order of the tables below. Every field listed is always present: an unknown or absent value is `null`, an empty list `[]`.
 - **Values.** Field names are `snake_case`. Enumerations are lowercase slugs (`under-review`, `medium`, `urgent`). Dates are `YYYY-MM-DD`; times are UTC ISO 8601 (`2026-10-16T12:04:11Z`). Ids keep their prefix (`#155`, `P-88`). Text fields hold the source text verbatim: inline Markdown as written, never wrapped or cut, no emoji added by the kit.
 - **Paths.** Every path is relative to the repository root, except `repository.root`. Set `aapp.jsonLocalPath false` to write `repository.root` as `null`, so that a published document names no local path.
@@ -33,11 +33,11 @@ The top of both documents.
 
 | Field | Type | Holds |
 | :--- | :--- | :--- |
-| `version` | string | `"1.0"` |
+| `version` | string | `"2.0"` |
 | `command` | string | `"status"` or `"issue list"` |
 | `generated_at` | time | when the document was made |
 | `repository` | object | the project, below |
-| `notices` | object | the run's warnings and remarks, by level, below |
+| `state` | string | how the run ended: `notice` (a clean success), `warning` (a step warned and the command went on; exit 0) or `error` (the error document) |
 
 ### `repository`
 
@@ -54,22 +54,6 @@ What identifies the project on every machine.
 | :--- | :--- | :--- |
 | `name` | string | the remote's name |
 | `url` | string | its URL, any credentials removed |
-
-### `notices`
-Both keys are always present; a level with nothing to say is `[]`.
-
-| Field | Type | Holds |
-| :--- | :--- | :--- |
-| `warning` | list | what may make the document incomplete or stale, as items below |
-| `info` | list | the other remarks, as items below |
-
-### `notices.*[]`
-An item of `notices.warning` or `notices.info`.
-
-| Field | Type | Holds |
-| :--- | :--- | :--- |
-| `section` | string | where it belongs: `issues`, `plans`, `pickup`, or the command itself (`status`) |
-| `text` | string | the remark, without the terminal's emoji |
 
 ### `issue`
 One issue, the same in both documents.
@@ -454,7 +438,7 @@ The values of `error.code`:
 
 ```json
 {
-  "version": "1.0",
+  "version": "2.0",
   "command": "issue list",
   "generated_at": "2026-10-16T12:04:11Z",
   "repository": {
@@ -465,10 +449,7 @@ The values of `error.code`:
     "branch": "develop",
     "root": null
   },
-  "notices": {
-    "warning": [],
-    "info": []
-  },
+  "state": "notice",
   "issues": [
     {
       "id": "#155",
@@ -496,7 +477,7 @@ The values of `error.code`:
 
 ```json
 {
-  "version": "1.0",
+  "version": "2.0",
   "command": "status",
   "generated_at": "2026-10-16T17:40:02Z",
   "repository": {
@@ -504,10 +485,7 @@ The values of `error.code`:
     "branch": "develop",
     "root": null
   },
-  "notices": {
-    "warning": [],
-    "info": []
-  },
+  "state": "error",
   "error": {
     "code": "invalid-setting",
     "message": "[Status] aapp.statusItemsMax is 'none'; it must be a whole number of at least 1.",

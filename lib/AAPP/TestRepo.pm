@@ -193,7 +193,8 @@ sub seed_plans_and_issues
     AAPP::Tests::write_text( '.plans/done/000-issues-archive.md', archive_text( AAPP::Tests::read_text('.plans/done/000-issues-archive.md'), $day, $c0 ) );
     AAPP::Tests::write_text( '.plans/issues_road_map.md', roadmap_text( AAPP::Tests::read_text('.plans/issues_road_map.md'), $day, @issues ) );
     # The plans queue, holding no plan (the schema queues none).
-    my $queue = AAPP::Paths::template_path('seeds/plans_road_map.md') // die "seed: no plans queue seed\n";
+    my ( $q_rc, $queue ) = AAPP::Paths::template_path('seeds/plans_road_map.md');
+    die "seed: no plans queue seed: $queue\n" if $q_rc != AAPP::Constants::RETURN_OK;
     File::Copy::copy( $queue, '.plans/plans_road_map.md' ) or die "seed: cannot copy the plans queue: $!\n";
     $t->git_or_die( 'seed: stage plans', AAPP::Git::Index::stage( [], { all => 1, dir => '.plans' } ) );
     $t->git_or_die( 'seed: commit plans', AAPP::Git::Index::commit( 'seed: plans and issues of the prepared repository', { dir => '.plans', id => 0 } ) );
@@ -223,7 +224,8 @@ sub plan_text
     my $slug     = $STATUS{$status} // die "seed: P-$n has the unknown status '$status'\n";
     my $glyph    = AAPP::Config::plan_status_render($slug) // die "seed: the plan-state registry has no '$slug'\n";
     my $title    = "Seed $pool $n";
-    my $path     = AAPP::Paths::template_path($template) // die "seed: no template $template\n";
+    my ( $t_rc, $path ) = AAPP::Paths::template_path($template);
+    die "seed: no template $template: $path\n" if $t_rc != AAPP::Constants::RETURN_OK;
     my $text     = AAPP::Tests::read_text($path);
     # The template's placeholders, filled as 'aapp draft' fills them.
     $text =~ s/P-XX/P-$n/g;

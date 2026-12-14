@@ -264,8 +264,8 @@ sub test_pickup_records
     $self->true_or_die( defined $linked, 'the linked idea' );
     $self->eq_or_die( $linked->{title}, 'Linked Idea', 'its title' );
     $self->eq_or_die( join( ',', @{ $linked->{files} } ), '.plans/pickup/kept.md', 'only the file that exists' );
-    my @warn = grep { $_->{section} eq 'pickup' && $_->{text} =~ m{\.plans/pickup/gone\.md} } @{ $doc->{notices}{warning} };
-    $self->eq_or_die( scalar(@warn), 1, 'a warning names the missing file' );
+    my @warn = grep { m{^\[ WARN\s*\] .*\.plans/pickup/gone\.md} } split( /\n/, result( $self, 'A207', 'json' )->{err} // '' );
+    $self->eq_or_die( scalar(@warn), 1, 'a warning on stderr names the missing file' );
     return 1;
 }
 

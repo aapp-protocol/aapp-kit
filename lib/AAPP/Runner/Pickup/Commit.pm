@@ -95,7 +95,10 @@ sub check_lines
     my @lines = <$fh>;
     close($fh);
     my %seen;
-    my $max = AAPP::Pickup::pickup_title_max();
+    my ( $m_rc, $max ) = AAPP::Pickup::pickup_title_max();
+    if ( $m_rc != RETURN_OK ) {
+        return ( $m_rc, $max );
+    }
     foreach my $n ( 1 .. @lines ) {
         my $line = $lines[ $n - 1 ] =~ s/\n\z//r;
         next if $line !~ /^\s*-\s*\[[ xX]\]/;

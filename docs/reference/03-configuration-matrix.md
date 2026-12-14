@@ -406,7 +406,13 @@ Path and enum · read by `aapp companion`, the write guard
 ### `aapp.logFile`
 Path · default none · read by the kit · allowed in system and user files
 - Unset: no log file.
-- `<path>`: the kit appends its log lines there; a relative path is taken from the repository's common Git directory. Lines are plain text.
+- `<path>`: the kit appends its log lines there; a relative path is taken from the repository's common Git directory. Lines are plain text: the time, then the line as printed, `<YYYY-mm-dd HH:MM:SS> [ TAG ] [ <command>:<word> ] <message>`, without emoji. A line is logged once, as `aapp.verbosity` lets it print.
+
+### `aapp.verbosity`
+`0` or `1` · default `1` · read by the kit · allowed in system and user files
+- `1`: every step of a command prints its message as it returns (`[ INFO ]`, `[ WARN ]`, `[ ERROR ]`), and the command's final message ends the run; all are logged.
+- `0`: only the command's final message is printed and logged.
+- The trailing `quiet` is `0` for that run, whatever this says. Any other value refuses the command, naming the setting.
 
 ---
 

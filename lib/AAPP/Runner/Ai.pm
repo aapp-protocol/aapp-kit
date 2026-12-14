@@ -7,7 +7,7 @@ use 5.026;
 
 use AAPP::Attribution ();
 use AAPP::Config      ();
-use AAPP::Constants qw(RETURN_OK RETURN_ERROR);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_ERROR);
 use AAPP::JSON   ();
 use AAPP::Logger ();
 use AAPP::Runner ();
@@ -56,17 +56,19 @@ sub write_settings
 {
     my ( $pairs, $event, $said, $credits ) = @_;
     foreach my $pair ( @{$pairs} ) {
-        if ( AAPP::Config::set( @{$pair} ) != RETURN_OK ) {
-            return { rc => RETURN_ERROR, message => "Cannot write $pair->[0].", data => settings(), notices => [] };
+        my ( $rc, $message ) = AAPP::Config::set( @{$pair} );
+        if ( $rc != RETURN_OK ) {
+            return { rc => $rc, message => $message, data => settings() };
         }
     }
-    changed( $event, $credits );
-    return { rc => RETURN_OK, message => join( "\n", @{$said} ), data => settings(), notices => [] };
+    my $answer = changed( $event, $credits );
+    return { rc => $answer, message => join( "\n   ", @{$said} ), data => settings() };
 }
 
 # Usage     : my $rc = changed($event, $credits_updated)
-# Purpose   : The ai event and its post-ai-mode hook, with the settings as they now are.
-# Returns   : RETURN_OK.
+# Purpose   : The ai event and its post-ai-mode hook, with the settings as they now are; a failed hook
+#             is a warning step.
+# Returns   : RETURN_OK, or RETURN_WARN when the hook failed.
 sub changed
 {
     my ( $event, $credits ) = @_;
@@ -76,7 +78,8 @@ sub changed
     my $json = AAPP::Plan::hook_data( command => '"ai"', event => AAPP::JSON::json_str($event), mode => AAPP::JSON::json_str( $data{mode} ),
         ai_notes => AAPP::JSON::json_str( $data{ai_notes} ), credits_updated => $data{credits_updated} );
     if ( AAPP::Plan::hook( 'post-ai-mode', $json ) != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'WARN', '[AI] A post-ai-mode hook failed; the setting stands.' );
+        AAPP::Logger::print_msg( RETURN_WARN, '[AI] A post-ai-mode hook failed; the setting stands.', 1 );
+        return RETURN_WARN;
     }
     return RETURN_OK;
 }

@@ -5,7 +5,7 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL);
 use AAPP::Git::Refs ();
 use AAPP::Logger ();
 use AAPP::Plan ();
@@ -43,12 +43,11 @@ sub run
     if ( $g_rc != RETURN_OK ) {
         return AAPP::Runner::refusal($gf);
     }
-    my ( $d_rc, $why, $notes ) = AAPP::Util::call_with_message( sub { return AAPP::Runner::Plan::Done::done_flow( $query, [], kind() ) } );
-    if ( $d_rc != RETURN_OK ) {
-        return { rc => RETURN_FAIL, message => $why ne '' ? $why : 'The group was not archived.', data => {}, notices => [ map { [ 'info', 'group', $_ ] } @{ $notes // [] } ] };
+    my ( $d_rc, $message ) = AAPP::Runner::Plan::Done::done_flow( $query, [], kind() );
+    if ( $d_rc != RETURN_OK && $d_rc != RETURN_WARN ) {
+        return AAPP::Runner::refusal( $message, $d_rc );
     }
-    my ( $message, @rest ) = @{ $notes // [] };
-    return AAPP::Runner::Group::result( $message // 'Group archived.', { group => AAPP::Plan::id_of($gf) }, @rest );
+    return { %{ AAPP::Runner::Group::result( $message, { group => AAPP::Plan::id_of($gf) } ) }, rc => $d_rc };
 }
 
 # Usage     : my $kind = kind()
@@ -67,41 +66,61 @@ sub kind
         prepare  => \&prepare,
         rollback => sub { my ($d) = @_; AAPP::Plan::group_done_rollback( $d->{pf}, $d->{pid}, $d->{prep} ); return 1 },
         commits  => \&tip,
-        docs     => sub { my ($d) = @_; return RETURN_FAIL if AAPP::Plan::group_done_docs( $d->{pf}, $d->{pid} ) != RETURN_OK; AAPP::Runner::Plan::Done::read_commits($d); return RETURN_OK },
+        docs     => \&docs,
         requests => \&requests,
     };
 }
 
-# Usage     : my $rc = checks(\%d)
+# Usage     : my ( $rc, $message ) = checks(\%d)
 # Purpose   : No request open in the group's ledger, then group_done_check (members archived, branches,
 #             the feature branch not checked out elsewhere, the sections applying).
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message).
 sub checks
 {
     my ($d) = @_;
     my @open = AAPP::Plan::open_requests( $d->{pf} );
     if (@open) {
-        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Requests still open in $d->{pid}'s Amendments Ledger; refuse each, or let its requester's 'done' close it:" );
-        AAPP::Logger::print_msg( 'ERROR', "   $_" ) foreach @open;
-        return RETURN_FAIL;
+        return ( RETURN_FAIL,
+            join( "\n   ", "[Done Refusal] Requests still open in $d->{pid}'s Amendments Ledger; refuse each, or let its requester's 'done' close it:", @open ) );
     }
-    return AAPP::Plan::group_done_check( $d->{pf}, $d->{pid} );
+    my ( $rc, $why ) = AAPP::Plan::group_done_check( $d->{pf}, $d->{pid} );
+    if ( $rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $why );
+    }
+    return ( RETURN_OK, '' );
 }
 
-# Usage     : my $rc = prepare(\%d)
+# Usage     : my ( $rc, $message ) = prepare(\%d)
 # Purpose   : group_done_prepare (the worktree on the feature branch, the parent merged in), then the
 #             worktree and the commit read again.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line ($d->{prep} kept for the rollback).
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message) ($d->{prep} kept for the rollback).
 sub prepare
 {
     my ($d) = @_;
-    my $rc;
-    ( $rc, $d->{prep} ) = AAPP::Plan::group_done_prepare( $d->{pf}, $d->{pid} );
-    return RETURN_FAIL if $rc != RETURN_OK;
+    $d->{prep} = {};
+    my ( $rc, $why ) = AAPP::Plan::group_done_prepare( $d->{pf}, $d->{pid}, $d->{prep} );
+    if ( $rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $why );
+    }
     AAPP::State::forget( $d->{pf} );
     @{$d}{qw(wt wt_br wt_rel)} = AAPP::Plan::worktree_abs( $d->{pf} );
     AAPP::Runner::Plan::Done::read_commits($d);
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
+}
+
+# Usage     : my ( $rc, $message ) = docs(\%d)
+# Purpose   : group_done_docs (the group's sections and changelog entry committed in its worktree),
+#             then the commit read again.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message).
+sub docs
+{
+    my ($d) = @_;
+    my ( $rc, $why ) = AAPP::Plan::group_done_docs( $d->{pf}, $d->{pid} );
+    if ( $rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $why );
+    }
+    AAPP::Runner::Plan::Done::read_commits($d);
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : tip(\%d)
@@ -122,17 +141,16 @@ sub tip
 # Usage     : my ($rc, @rels) = requests($done_file, $keep)
 # Purpose   : The group's file requests return to their plans (AAPP::Runner::Amend::return_requests),
 #             each file kept by $keep for the archive's rollback.
-# Returns   : (RETURN_OK, the plans paths written); (RETURN_FAIL) after an [ ERROR ] line.
+# Returns   : (RETURN_OK, the plans paths written), or (RETURN_FAIL, message).
 sub requests
 {
     my ( $done, $keep ) = @_;
     require AAPP::Runner::Amend;
     my ( $rc, $rels, $told ) = AAPP::Runner::Amend::return_requests( $done, $keep );
     if ( $rc != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] $_" ) foreach @{$told};
-        return (RETURN_FAIL);
+        return ( RETURN_FAIL, join( "\n", map {"[Done Refusal] $_"} @{$told} ) );
     }
-    AAPP::Logger::print_msg( 'NOTICE', "🧩 [Done] $_" ) foreach @{$told};
+    AAPP::Logger::print_msg( RETURN_OK, "🧩 [Done] $_", 1 ) foreach @{$told};
     return ( RETURN_OK, @{$rels} );
 }
 

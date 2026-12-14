@@ -120,7 +120,8 @@ sub plans_root
 # Purpose   : What this process read of a plan, once (AAPP::Doc::Plan): its kind, header fields, head
 #             lines and sections (key, heading, lines), lines without their endings. The document itself
 #             is not kept; forget drops the view.
-# Returns   : The view; an empty one for a missing or unreadable file.
+# Returns   : The view; an empty one for a missing file, one carrying error (Doc's message) for an
+#             unreadable one.
 sub _view
 {
     my ($file) = @_;
@@ -130,8 +131,11 @@ sub _view
     my %view = ( kind => undef, fields => {}, head => [], sections => [] );
     if ( defined $file && -f $file ) {
         require AAPP::Doc::Plan;
-        my $doc = AAPP::Doc::Plan->plan_read($file);
-        if ($doc) {
+        my ( $d_rc, $doc ) = AAPP::Doc::Plan->plan_read($file);
+        if ( $d_rc != RETURN_OK ) {
+            $view{error} = $doc;
+        }
+        else {
             $view{kind}   = $doc->kind();
             $view{fields} = { map { ( $_ => $doc->field($_) ) } reverse $doc->field_names() };
             $view{head}   = [ map { AAPP::Doc::bare($_) } $doc->_flatten( $doc->{blocks}[0] ) ];
@@ -724,42 +728,38 @@ sub plan_required_tests
     return @tests;
 }
 
-# Usage     : my $rc = plan_tdd_correspondence($plan_file, 'Freeze')
+# Usage     : my ($rc, $message) = plan_tdd_correspondence($plan_file, 'Freeze')
 # Purpose   : For a plan that declares Required Test Files: §3's tests and §4's files must name the
 #             same files, both ways. A plan without the heading passes.
-# Returns   : RETURN_OK, or RETURN_FAIL after an [ ERROR ] line naming the first mismatch.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, $message) naming the first mismatch.
 sub plan_tdd_correspondence
 {
     my ( $file, $label ) = @_;
     $label //= 'TDD Verification';
     if ( !plan_has_required_test_files($file) ) {
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
     my @files = plan_required_test_files($file);
     my @tests = plan_required_tests($file);
     if ( !@files ) {
-        AAPP::Logger::print_msg( 'ERROR', "[$label] The plan carries 'Required Test Files' but declares no test files." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[$label] The plan carries 'Required Test Files' but declares no test files." );
     }
     if ( !@tests ) {
-        AAPP::Logger::print_msg( 'ERROR', "[$label] The plan carries 'Required Test Files' but §3 'Required Tests' names no test." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[$label] The plan carries 'Required Test Files' but §3 'Required Tests' names no test." );
     }
     my %file_set = map { $_ => 1 } @files;
     my %test_set = map { $_ => 1 } @tests;
     foreach my $test (@tests) {
         if ( !$file_set{$test} ) {
-            AAPP::Logger::print_msg( 'ERROR', "[$label] §3 names test file '$test', which §4 'Required Test Files' does not declare." );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, "[$label] §3 names test file '$test', which §4 'Required Test Files' does not declare." );
         }
     }
     foreach my $declared (@files) {
         if ( !$test_set{$declared} ) {
-            AAPP::Logger::print_msg( 'ERROR', "[$label] §4 declares test file '$declared', which no §3 'Required Tests' line names." );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, "[$label] §4 declares test file '$declared', which no §3 'Required Tests' line names." );
         }
     }
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : my @lines = plan_section($plan_file, 'Implementation Review')
@@ -868,7 +868,7 @@ sub changelog_mode
 
 # Usage     : my ($rc, $max) = subject_max_len()
 # Purpose   : The most characters a commit subject may have: aapp.subjectMaxLen, default 72, at least 1.
-# Returns   : (RETURN_OK, $max), or (RETURN_ERROR, undef) after an [ ERROR ] line naming the key.
+# Returns   : (RETURN_OK, $max), or (RETURN_FAIL, $message) naming the key.
 sub subject_max_len
 {
     return AAPP::Config::get_int( 'aapp.subjectMaxLen', DEFAULT_SUBJECT_MAX_LEN, MIN_SUBJECT_MAX_LEN );
@@ -1049,31 +1049,30 @@ sub _id_body
     return;
 }
 
-# Usage     : my $body = issue_id_body($text)
-# Purpose   : An id's body, as _id_body gives it; anything else is refused with an [ ERROR ] line naming the forms.
-# Returns   : The body, or undef.
+# Usage     : my ($rc, $body) = issue_id_body($text)
+# Purpose   : An id's body, as _id_body gives it; anything else is refused naming the forms.
+# Returns   : (RETURN_OK, $body), or (RETURN_FAIL, $message).
 sub issue_id_body
 {
     my ($raw) = @_;
     my $body = _id_body($raw);
     if ( !defined $body ) {
-        AAPP::Logger::print_msg( 'ERROR', "Not an issue ID: '$raw' (use a number or a tracker's key, e.g. 46 or PROJ-101)." );
-        return;
+        return ( RETURN_FAIL, "Not an issue ID: '" . ( $raw // '' ) . "' (use a number or a tracker's key, e.g. 46 or PROJ-101)." );
     }
-    return $body;
+    return ( RETURN_OK, $body );
 }
 
-# Usage     : my $id = issue_id_normalize($text)
+# Usage     : my ($rc, $id) = issue_id_normalize($text)
 # Purpose   : An id as it is written: '#<body>'.
-# Returns   : The id, or undef after an [ ERROR ] line.
+# Returns   : (RETURN_OK, $id), or (RETURN_FAIL, $message).
 sub issue_id_normalize
 {
     my ($raw) = @_;
-    my $body = issue_id_body($raw);
-    if ( !defined $body ) {
-        return;
+    my ( $rc, $body ) = issue_id_body($raw);
+    if ( $rc != RETURN_OK ) {
+        return ( $rc, $body );
     }
-    return "#$body";
+    return ( RETURN_OK, "#$body" );
 }
 
 # Usage     : if ( issue_id_valid($text) ) { ... }
@@ -1169,9 +1168,9 @@ sub issue_fix_name
     return AAPP::MiniPlan::mini( 'issue', $id =~ s/^#//r )->{name} . '.md';
 }
 
-# Usage     : my $id = issue_fix_id('current/fix-46.md')
+# Usage     : my ($rc, $id) = issue_fix_id('current/fix-46.md')
 # Purpose   : The id an issue's mini plan file name stands for.
-# Returns   : '#<body>', or undef after an [ ERROR ] line.
+# Returns   : (RETURN_OK, '#<body>'), or (RETURN_FAIL, $message).
 sub issue_fix_id
 {
     my ($name) = @_;
@@ -2261,18 +2260,17 @@ sub seed_issue_id
 
 # Usage     : my ($rc, $first) = _seed_issue_counter()
 # Purpose   : The first id for an unset aapp.issueId: the ledgers this clone brought down.
-# Returns   : (RETURN_OK, $first), or (RETURN_ERROR) after [ ERROR ] lines when there are no ledgers.
+# Returns   : (RETURN_OK, $first), or (RETURN_ERROR, $message) when there are no ledgers.
 sub _seed_issue_counter
 {
     my $root = AAPP::Paths::resolve()->{root};
     if ( !defined $root ) {
-        AAPP::Logger::print_msg( 'ERROR', 'Issue ID: not inside a Git repository.' );
-        return (RETURN_ERROR);
+        return ( RETURN_ERROR, 'Issue ID: not inside a Git repository.' );
     }
     my ( $rc, $next ) = seed_issue_id("$root/.plans");
     if ( $rc != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'ERROR', 'Issue ID: no issue ledgers in .plans/ and no aapp-issue-tracker provider installed. Issue IDs come from the team provider: install it at .agents/skills/aapp-issue-tracker/run.' );
-        return (RETURN_ERROR);
+        return ( RETURN_ERROR,
+            'Issue ID: no issue ledgers in .plans/ and no aapp-issue-tracker provider installed. Issue IDs come from the team provider: install it at .agents/skills/aapp-issue-tracker/run.' );
     }
     return ( RETURN_OK, $next );
 }
@@ -2291,7 +2289,7 @@ sub _counter_setting
 
 # Usage     : my ($rc, $current) = _counter($key, $label, $seeder)
 # Purpose   : A counter's current value: the setting, the seeder's answer when unset (1 without one).
-# Returns   : (RETURN_OK, $n), or (RETURN_ERROR) after an [ ERROR ] line when the setting is not a whole number.
+# Returns   : (RETURN_OK, $n), or (RETURN_ERROR, $message) when the setting is not a whole number.
 sub _counter
 {
     my ( $key, $label, $seeder ) = @_;
@@ -2304,8 +2302,7 @@ sub _counter
     }
     if ( $cur !~ /^[0-9]+$/ ) {
         my $hint = defined $seeder ? "Run 'git config --unset $key' to reseed from the ledgers." : "Run 'aapp init' to reseed.";
-        AAPP::Logger::print_msg( 'ERROR', "$label: $key is not an integer: '$cur'. $hint" );
-        return (RETURN_ERROR);
+        return ( RETURN_ERROR, "$label: $key is not an integer: '$cur'. $hint" );
     }
     return ( RETURN_OK, $cur );
 }
@@ -2313,14 +2310,13 @@ sub _counter
 # Usage     : my ($rc, $id) = _allocate_id($key, $prefix, $plugin, $label, $seeder, $event)
 # Purpose   : Claims the next id from a counter and stores the increment. An installed provider
 #             plugin takes precedence via the plugin protocol (action=allocate, event=$event).
-# Returns   : (RETURN_OK, $id), or (RETURN_ERROR) after an [ ERROR ] line.
+# Returns   : (RETURN_OK, $id), or (RETURN_ERROR, $message).
 sub _allocate_id
 {
     my ( $key, $prefix, $plugin, $label, $seeder, $event ) = @_;
     my $root = AAPP::Paths::resolve()->{root};
     if ( !defined $root ) {
-        AAPP::Logger::print_msg( 'ERROR', "$label: not inside a Git repository." );
-        return (RETURN_ERROR);
+        return ( RETURN_ERROR, "$label: not inside a Git repository." );
     }
     if ( defined $plugin && $plugin ne '' && -d "$root/.agents/skills/$plugin" ) {
         require AAPP::HookDispatcher;
@@ -2333,14 +2329,12 @@ sub _allocate_id
             if ( $rc != 0 ) {
                 my ( $p_ok, $d ) = AAPP::JSON::decode( $stdout // '' );
                 my $err_msg = ( $p_ok && ref($d) eq 'HASH' && defined $d->{error} && $d->{error} ne '' ) ? $d->{error} : 'no error text';
-                AAPP::Logger::print_msg( 'ERROR', "$label: Provider plugin failed ($err_msg); refusing to allocate locally." );
-                return (RETURN_ERROR);
+                return ( RETURN_ERROR, "$label: Provider plugin failed ($err_msg); refusing to allocate locally." );
             }
             my ( $j_ok, $res ) = AAPP::JSON::decode( $stdout // '' );
             if ( !$j_ok || ref($res) ne 'HASH' || !defined $res->{id} || $res->{id} eq '' ) {
                 my $clean_out = ( $stdout // '' ) =~ s/\r?\n\z//r;
-                AAPP::Logger::print_msg( 'ERROR', "$label: Provider must print {\"id\": ...} (got: '$clean_out')" );
-                return (RETURN_ERROR);
+                return ( RETURN_ERROR, "$label: Provider must print {\"id\": ...} (got: '$clean_out')" );
             }
             my ( $norm_rc, $norm_id );
             if ( $prefix eq 'P-' ) {
@@ -2349,7 +2343,7 @@ sub _allocate_id
                 ( $norm_rc, $norm_id ) = ( RETURN_OK, "$prefix$res->{id}" );
             }
             if ( $norm_rc != RETURN_OK ) {
-                return (RETURN_ERROR);
+                return ( RETURN_ERROR, $norm_id );
             }
             # Ratchet the local counter past the issued id so the fallback never regresses
             my $issued = $norm_id =~ s/^\Q$prefix\E//r;
@@ -2357,7 +2351,8 @@ sub _allocate_id
                 my $cur = _counter_setting($key);
                 $cur = 0 if !defined $cur || $cur !~ /^[0-9]+$/;
                 if ( $issued >= $cur ) {
-                    AAPP::Config::set( $key, $issued + 1 );
+                    my ( $set_rc, $set_msg ) = AAPP::Config::set( $key, $issued + 1 );
+                    AAPP::Logger::print_msg( $set_rc, $set_msg, 1 ) if $set_rc != RETURN_OK;
                 }
             }
             return ( RETURN_OK, $norm_id );
@@ -2365,29 +2360,30 @@ sub _allocate_id
     }
     my ( $rc, $cur ) = _counter( $key, $label, $seeder );
     if ( $rc != RETURN_OK ) {
-        return (RETURN_ERROR);
+        return ( RETURN_ERROR, $cur );
     }
-    if ( AAPP::Config::set( $key, $cur + 1 ) != RETURN_OK ) {
-        return (RETURN_ERROR);
+    my ( $set_rc, $set_msg ) = AAPP::Config::set( $key, $cur + 1 );
+    if ( $set_rc != RETURN_OK ) {
+        return ( RETURN_ERROR, $set_msg );
     }
     return ( RETURN_OK, "$prefix$cur" );
 }
 
 # Usage     : my ($rc, $id) = next_plan_id()
 # Purpose   : The next plan ID, read only (aapp.planId, 1 when unset).
-# Returns   : (RETURN_OK, 'P-<n>'), or (RETURN_ERROR) after an [ ERROR ] line.
+# Returns   : (RETURN_OK, 'P-<n>'), or (RETURN_ERROR, $message).
 sub next_plan_id
 {
     my ( $rc, $n ) = _counter( 'aapp.planId', 'Plan ID', undef );
     if ( $rc != RETURN_OK ) {
-        return (RETURN_ERROR);
+        return ( RETURN_ERROR, $n );
     }
     return ( RETURN_OK, "P-$n" );
 }
 
 # Usage     : my ($rc, $id) = allocate_plan_id()
 # Purpose   : Claims the next plan ID (aapp.planId).
-# Returns   : (RETURN_OK, 'P-<n>'), or (RETURN_ERROR) after an [ ERROR ] line.
+# Returns   : (RETURN_OK, 'P-<n>'), or (RETURN_ERROR, $message).
 sub allocate_plan_id
 {
     return _allocate_id( 'aapp.planId', 'P-', 'aapp-planid', 'Plan ID', undef, 'plan.allocate' );
@@ -2395,19 +2391,19 @@ sub allocate_plan_id
 
 # Usage     : my ($rc, $id) = next_issue_id()
 # Purpose   : The next issue ID, read only (aapp.issueId, seeded from the ledgers when unset).
-# Returns   : (RETURN_OK, '#<n>'), or (RETURN_ERROR) after an [ ERROR ] line.
+# Returns   : (RETURN_OK, '#<n>'), or (RETURN_ERROR, $message).
 sub next_issue_id
 {
     my ( $rc, $n ) = _counter( 'aapp.issueId', 'Issue ID', \&_seed_issue_counter );
     if ( $rc != RETURN_OK ) {
-        return (RETURN_ERROR);
+        return ( RETURN_ERROR, $n );
     }
     return ( RETURN_OK, "#$n" );
 }
 
 # Usage     : my ($rc, $id) = allocate_issue_id()
 # Purpose   : Claims the next issue ID from the kit's counter (a tracker numbers its own issues elsewhere).
-# Returns   : (RETURN_OK, '#<n>'), or (RETURN_ERROR) after an [ ERROR ] line.
+# Returns   : (RETURN_OK, '#<n>'), or (RETURN_ERROR, $message).
 sub allocate_issue_id
 {
     return _allocate_id( 'aapp.issueId', '#', undef, 'Issue ID', \&_seed_issue_counter );
@@ -2415,14 +2411,13 @@ sub allocate_issue_id
 
 # Usage     : my ($rc, $id) = normalize_plan_id('P-42')
 # Purpose   : A provider's plan id as 'P-<n>'; anything but an integer is refused.
-# Returns   : (RETURN_OK, 'P-<n>'), or (RETURN_FAIL) after an [ ERROR ] line.
+# Returns   : (RETURN_OK, 'P-<n>'), or (RETURN_FAIL, $message).
 sub normalize_plan_id
 {
     my ($raw) = @_;
     my $n = ( $raw // '' ) =~ s/^P-//r;
     if ( $n !~ /^[0-9]+$/ ) {
-        AAPP::Logger::print_msg( 'ERROR', "Plan ID: the provider must return an integer id (got: '" . ( $raw // '' ) . "')." );
-        return (RETURN_FAIL);
+        return ( RETURN_FAIL, "Plan ID: the provider must return an integer id (got: '" . ( $raw // '' ) . "')." );
     }
     return ( RETURN_OK, "P-$n" );
 }
@@ -2470,22 +2465,39 @@ sub _name_glob
 # Purpose   : Resolves a plan reference: a path, a file name, P-9 / p9 / 9, or a slug substring, in
 #             current/, done/ (with release bundles) or all. An empty query picks the only plan for
 #             read-only verbs; '#9' is refused as an issue.
-# Returns   : (RETURN_OK, path relative to the checkout); (RETURN_NOT_FOUND) or (RETURN_FAIL) after an [ ERROR ] line.
+#             The plan found is read once; an unreadable one is refused before anything else reads it.
+# Returns   : (RETURN_OK, path relative to the checkout), or (RETURN_NOT_FOUND or RETURN_FAIL, $message).
 sub resolve_plan_path
+{
+    my ( $query, $verb, $scope, $root ) = @_;
+    $root //= AAPP::Paths::resolve()->{root};
+    my ( $rc, $path ) = _find_plan_path( $query, $verb, $scope, $root );
+    if ( $rc != RETURN_OK ) {
+        return ( $rc, $path );
+    }
+    my $file = -f "$root/$path" ? "$root/$path" : $path;
+    my $error = _view($file)->{error};
+    if ( defined $error ) {
+        return ( RETURN_FAIL, $error );
+    }
+    return ( RETURN_OK, $path );
+}
+
+# Usage     : my ($rc, $path) = _find_plan_path($query, $verb, $scope, $root)
+# Purpose   : The plan file a reference names (see resolve_plan_path), without reading it.
+# Returns   : (RETURN_OK, path relative to the checkout), or (RETURN_NOT_FOUND or RETURN_FAIL, $message).
+sub _find_plan_path
 {
     my ( $query, $verb, $scope, $root ) = @_;
     $query //= '';
     $verb  //= 'inspect';
     $scope //= 'current';
-    $root  //= AAPP::Paths::resolve()->{root};
     if ( !defined $root ) {
-        AAPP::Logger::print_msg( 'ERROR', 'Plan resolver: not inside a Git repository.' );
-        return (RETURN_FAIL);
+        return ( RETURN_FAIL, 'Plan resolver: not inside a Git repository.' );
     }
     my $plans = "$root/.plans";
     if ( !-d $plans ) {
-        AAPP::Logger::print_msg( 'ERROR', "Plan resolver: .plans/ directory not found in '$root'." );
-        return (RETURN_FAIL);
+        return ( RETURN_FAIL, "Plan resolver: .plans/ directory not found in '$root'." );
     }
     my @releases = grep { -d } sort glob("\Q$plans\E/release/*/plans");
     my %dirs     = (
@@ -2494,8 +2506,7 @@ sub resolve_plan_path
         all     => [ "$plans/current", "$plans/done", @releases ],
     );
     if ( !exists $dirs{$scope} ) {
-        AAPP::Logger::print_msg( 'ERROR', "Plan resolver: invalid search scope '$scope' (must be current, done, or all)." );
-        return (RETURN_FAIL);
+        return ( RETURN_FAIL, "Plan resolver: invalid search scope '$scope' (must be current, done, or all)." );
     }
     my @search = grep { -d } @{ $dirs{$scope} };
     my $rel    = sub { my ($p) = @_; return index( $p, "$root/" ) == 0 ? substr( $p, length($root) + 1 ) : $p };
@@ -2523,27 +2534,23 @@ sub resolve_plan_path
 
     if ( $query eq '' ) {
         if ( $verb eq 'freeze' || $verb eq 'done' ) {
-            AAPP::Logger::print_msg( 'ERROR', "Plan resolver: name the plan for '$verb'. Plans in $scope/: " . $avail->() );
-            return (RETURN_FAIL);
+            return ( RETURN_FAIL, "Plan resolver: name the plan for '$verb'. Plans in $scope/: " . $avail->() );
         }
         my @files = _scope_files(@search);
         if ( @files == 1 ) {
             return ( RETURN_OK, $rel->( $files[0] ) );
         }
         if ( !@files ) {
-            AAPP::Logger::print_msg( 'ERROR', "Plan resolver: no blueprints found in $scope/." );
-            return (RETURN_NOT_FOUND);
+            return ( RETURN_NOT_FOUND, "Plan resolver: no blueprints found in $scope/." );
         }
-        AAPP::Logger::print_msg( 'ERROR', "Plan resolver: several blueprints in $scope/; name one: " . $avail->() );
-        return (RETURN_FAIL);
+        return ( RETURN_FAIL, "Plan resolver: several blueprints in $scope/; name one: " . $avail->() );
     }
 
     if ( $query =~ /^#/ ) {
         my $body = _id_body($query);
         if ( defined $body && "#$body" eq $query ) {
             my $hint = issue_id_is_numeric($query) ? ' Did you mean ' . ( 'P-' . substr( $query, 1 ) ) . '?' : '';
-            AAPP::Logger::print_msg( 'ERROR', "Plan resolver: '$query' is an issue reference, not a plan.$hint" );
-            return (RETURN_FAIL);
+            return ( RETURN_FAIL, "Plan resolver: '$query' is an issue reference, not a plan.$hint" );
         }
     }
 
@@ -2567,12 +2574,10 @@ sub resolve_plan_path
         @matches = grep { index( lc( $_ =~ s{.*/}{}r ), $lower ) >= 0 } _scope_files(@search);
     }
     if ( !@matches ) {
-        AAPP::Logger::print_msg( 'ERROR', "Plan resolver: plan '$query' not found. Plans in $scope/: " . $avail->() );
-        return (RETURN_NOT_FOUND);
+        return ( RETURN_NOT_FOUND, "Plan resolver: plan '$query' not found. Plans in $scope/: " . $avail->() );
     }
     if ( @matches > 1 ) {
-        AAPP::Logger::print_msg( 'ERROR', "Plan resolver: '$query' is ambiguous: " . join( ', ', map { $rel->($_) } @matches ) );
-        return (RETURN_FAIL);
+        return ( RETURN_FAIL, "Plan resolver: '$query' is ambiguous: " . join( ', ', map { $rel->($_) } @matches ) );
     }
     return ( RETURN_OK, $rel->( $matches[0] ) );
 }

@@ -9,6 +9,7 @@ use File::Find  ();
 use File::Path  ();
 use File::Temp  ();
 use Cwd             ();
+use AAPP::Constants qw(RETURN_WARN RETURN_FAIL);
 use AAPP::Doc::Plan ();
 use AAPP::Tests     ();
 
@@ -262,10 +263,10 @@ sub test_planning_health_validates_queue_format
     my ($self) = @_;
     sandbox($self);
     my $ok = $self->perl_call( {}, 'AAPP::Health', 'check_planning_health' );
-    $self->eq_or_die( $ok->{exit}, 0, 'two sections pass health' );
+    $self->true_or_die( $ok->{exit} == 0 && $ok->{ret}[1] !~ /\[Work Queue\]/, 'two sections pass health', $ok->{ret}[1] );
     AAPP::Tests::write_text( '.plans/issues_road_map.md', "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n\n## Extra\n" );
     my $bad = $self->perl_call( {}, 'AAPP::Health', 'check_planning_health' );
-    $self->true_or_die( $bad->{ret} > 0, 'extra ## section refused by health' );
+    $self->true_or_die( $bad->{ret}[0] == RETURN_FAIL && $bad->{ret}[1] =~ /\[Work Queue\] '## Extra'/, 'extra ## section refused by health', $bad->{ret}[1] );
     return 1;
 }
 
@@ -356,10 +357,10 @@ sub test_health_knows_the_levels
     my ($self) = @_;
     sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n\n### 🔺 Urgent\n\n### Normal\n\n### Low\n" );
     my $ok = $self->perl_call( {}, 'AAPP::Health', 'check_planning_health' );
-    $self->eq_or_die( $ok->{exit}, 0, 'three queue levels pass health' );
+    $self->true_or_die( $ok->{exit} == 0 && $ok->{ret}[1] !~ /\[Work Queue\]/, 'three queue levels pass health', $ok->{ret}[1] );
     AAPP::Tests::write_text( '.plans/issues_road_map.md', "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n\n### Bogus\n" );
     my $bad = $self->perl_call( {}, 'AAPP::Health', 'check_planning_health' );
-    $self->true_or_die( $bad->{ret} > 0, 'unknown ### heading refused' );
+    $self->true_or_die( $bad->{ret}[0] == RETURN_FAIL && $bad->{ret}[1] =~ /\[Work Queue\] '### Bogus'/, 'unknown ### heading refused', $bad->{ret}[1] );
     return 1;
 }
 
@@ -2346,13 +2347,13 @@ sub test_health_warns_type_off_list
     my ($self) = @_;
     sandbox( $self, rows => join( "\n", _row( 10, '`Low`', '`UI`' ), _row( 11, '`Low`', '`CORE`' ) ) );
     my $r = $self->lib_call( 'health', 'check_taxonomy_and_schema', '.plans/ISSUES.md' );
-    $self->eq_or_die( $r->{ret}[0], 0, 'a type off the list is no error' );
-    $self->match_or_die( $r->{out} . $r->{err}, qr/WARN.*#10.*Type 'UI'/, 'it is a warning naming the row' );
-    $self->true_or_die( ( $r->{out} . $r->{err} ) !~ /#11/, 'a row on the list passes' );
+    $self->eq_or_die( $r->{ret}[0], RETURN_WARN, 'a type off the list is no error' );
+    $self->match_or_die( $r->{ret}[1], qr/Schema Warning.*#10.*Type 'UI'/, 'it is a warning naming the row' );
+    $self->true_or_die( $r->{ret}[1] !~ /#11/, 'a row on the list passes' );
     AAPP::Tests::write_text( 'old-issues.md', AAPP::Tests::read_text('.plans/ISSUES.md') );
     AAPP::Tests::write_text( '.plans/ISSUES.md', AAPP::Tests::read_text('.plans/ISSUES.md') . _row(99) . "\n" );
     my $hint = $self->lib_call( 'health', 'check_issues_added_rows', '.plans/ISSUES.md', 'old-issues.md' );
-    $self->match_or_die( $hint->{out} . $hint->{err}, qr/\[Issue Row\][^\n]*issue log <sev> <type> \[ file <path>[^\n]*"<symptom>"/, 'the hint names the new form' );
+    $self->match_or_die( $hint->{ret}[1], qr/\[Issue Row\][^\n]*issue log <sev> <type> \[ file <path>[^\n]*"<symptom>"/, 'the hint names the new form' );
     return 1;
 }
 

@@ -1553,7 +1553,7 @@ sub test_named_lock_acquire_and_release
     repo($self);
     my $script = <<'EOF';
 my $lock = AAPP::Paths::lock_path('test/foo');
-AAPP::Paths::lock_acquire( 'test/foo', 2, 'Test Lock' ) == RETURN_OK or exit 1;
+( AAPP::Paths::lock_acquire( 'test/foo', 2, 'Test Lock' ) )[0] == RETURN_OK or exit 1;
 -d $lock or exit 2;
 open( my $fh, '<', "$lock/pid" ) or exit 3;
 chomp( my $holder = <$fh> // '' );
@@ -1570,8 +1570,8 @@ sub test_named_lock_reentrancy
 {
     my ($self) = @_;
     repo($self);
-    my $script = "AAPP::Paths::lock_acquire( 'test/reentrant', 2 ) == RETURN_OK or exit 1;\n"
-        . "AAPP::Paths::lock_acquire( 'test/reentrant', 2 ) == RETURN_OK or exit 2;\nAAPP::Paths::lock_release('test/reentrant');\n";
+    my $script = "( AAPP::Paths::lock_acquire( 'test/reentrant', 2 ) )[0] == RETURN_OK or exit 1;\n"
+        . "( AAPP::Paths::lock_acquire( 'test/reentrant', 2 ) )[0] == RETURN_OK or exit 2;\nAAPP::Paths::lock_release('test/reentrant');\n";
     $self->eq_or_die( lock_script( $self, $script )->{exit}, 0, 'the holder acquires its lock again' );
     return 1;
 }
@@ -1582,7 +1582,7 @@ sub test_named_lock_stale_pid_takeover
     repo($self);
     hold_lock( $self, 'test/stale', 999999 );
     my $r = lock_script( $self,
-        "my \$rc = AAPP::Paths::lock_acquire( 'test/stale', 2, 'Stale Lock' ); AAPP::Paths::lock_release('test/stale'); exit( \$rc == RETURN_OK ? 0 : 1 );" );
+        "my (\$rc) = AAPP::Paths::lock_acquire( 'test/stale', 2, 'Stale Lock' ); AAPP::Paths::lock_release('test/stale'); exit( \$rc == RETURN_OK ? 0 : 1 );" );
     $self->eq_or_die( $r->{exit}, 0, 'a dead holder is taken over' );
     $self->match_or_die( all($r), qr/Taking over the stale/, 'with a notice' );
     return 1;

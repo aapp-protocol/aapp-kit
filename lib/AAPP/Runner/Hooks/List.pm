@@ -26,10 +26,7 @@ sub run
         return AAPP::Runner::refusal($parsed);
     }
     my $data = AAPP::Hook::hook_list();
-    if ( !$AAPP::Runner::global_json ) {
-        AAPP::Runner::Hooks::print_list($data);
-    }
-    return { rc => RETURN_OK, message => '', data => $data, notices => [] };
+    return { rc => RETURN_OK, message => '', data => $data, view => [ AAPP::Runner::Hooks::list_view($data) ] };
 }
 
 1;

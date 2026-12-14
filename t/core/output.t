@@ -105,7 +105,7 @@ sub test_width_setting
         $self->ok_cmd( 'git', 'config', 'aapp.statusOutputWidth', $bad );
         $r = $self->lib_call( 'output', 'out_width' );
         $self->true_or_die( $r->{ret}[0] != RETURN_OK, "'$bad' is refused", 'ret=' . join( ',', map { $_ // 'undef' } @{ $r->{ret} } ) );
-        $self->match_or_die( $r->{err}, qr/aapp\.statusOutputWidth/, "the refusal of '$bad' names the setting" );
+        $self->match_or_die( $r->{ret}[1], qr/aapp\.statusOutputWidth/, "the refusal of '$bad' names the setting" );
     }
     return 1;
 }

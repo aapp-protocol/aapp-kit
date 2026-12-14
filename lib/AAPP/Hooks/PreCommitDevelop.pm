@@ -6,6 +6,7 @@ use utf8;
 use 5.026;
 
 use AAPP::Constants qw(RETURN_OK RETURN_ERROR RETURN_FAIL);
+use AAPP::Logger ();
 use AAPP::Paths ();
 
 # Usage     : my $rc = AAPP::Hooks::PreCommitDevelop->run()
@@ -15,6 +16,7 @@ use AAPP::Paths ();
 sub run
 {
     my ($class) = @_;
+    AAPP::Logger::hook_start('pre-commit-develop');
     my $root = AAPP::Paths::resolve()->{root};
     return 0 unless defined $root && -d $root;
 
@@ -43,7 +45,7 @@ sub run
         # External perl execution required for kit perl compilation syntax check
         my $rc = system(@cmd);
         if ( $rc != 0 ) {
-            print STDERR "❌ [AAPP Develop Error] Perl Compilation Error in staged kit file: $pf\n";
+            AAPP::Logger::print_msg( RETURN_FAIL, "Perl Compilation Error in staged kit file: $pf", 0 );
             return 1;
         }
     }
@@ -54,8 +56,8 @@ sub run
 
     my $check = "$root/t/core/verb_contracts.t";
     if ( !-f $check ) {
-        print STDERR "❌ [AAPP Develop] Contract check missing: $check\n";
-        print STDERR "   This engine belongs to the kit repository; remove .githooks/aapp-pre-commit-develop elsewhere.\n";
+        AAPP::Logger::print_msg( RETURN_FAIL, "Contract check missing: $check\n"
+                . '   This engine belongs to the kit repository; remove .githooks/aapp-pre-commit-develop elsewhere.', 0 );
         return 1;
     }
 
@@ -67,13 +69,9 @@ sub run
     my $out     = `$cmd_str 2>&1`;
     my $rc      = $? >> 8;
     if ( $rc != 0 ) {
-        print STDERR "\n❌ [AAPP Develop] Verb contract correspondence failed (lib/verbs.tsv <-> lib/docs/verbs/):\n";
-        foreach my $line ( split( /\n/, $out ) ) {
-            if ( $line =~ /^(?:not ok |#|FAIL |\[ ERROR)/ || $line =~ /Error:/ ) {
-                print STDERR "$line\n";
-            }
-        }
-        print STDERR "   Every daily verb needs a contract, and every test a contract names must exist.\n\n";
+        my @found = grep { /^(?:not ok |#|FAIL |\[ ERROR)/ || /Error:/ } split( /\n/, $out );
+        AAPP::Logger::print_msg( RETURN_FAIL, join( "\n   ", 'Verb contract correspondence failed (lib/verbs.tsv <-> lib/docs/verbs/):', @found,
+                'Every daily verb needs a contract, and every test a contract names must exist.' ), 0 );
         return 1;
     }
 

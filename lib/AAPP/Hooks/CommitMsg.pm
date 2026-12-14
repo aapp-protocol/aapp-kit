@@ -8,12 +8,26 @@ use 5.026;
 use File::Spec ();
 use File::Basename ();
 
-use AAPP::Constants qw(RETURN_OK RETURN_ERROR RETURN_FAIL DEFAULT_SUBJECT_MAX_LEN DEFAULT_COMMIT_LINE_MAX_LEN DEFAULT_BODY_MAX_LEN DEFAULT_MAX_BODY_LINES);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_ERROR RETURN_FAIL DEFAULT_SUBJECT_MAX_LEN DEFAULT_COMMIT_LINE_MAX_LEN DEFAULT_BODY_MAX_LEN DEFAULT_MAX_BODY_LINES);
 use AAPP::Paths ();
 use AAPP::Config ();
 use AAPP::Text ();
 use AAPP::Logger ();
 use AAPP::Attribution ();
+
+# Usage     : my $max = _limit('aapp.bodyMaxLen', DEFAULT_BODY_MAX_LEN)
+# Purpose   : One length limit of the message; a wrong value is said as a step's warning and the default taken.
+# Returns   : The limit.
+sub _limit
+{
+    my ( $key, $default ) = @_;
+    my ( $rc, $max ) = AAPP::Config::get_int( $key, $default );
+    if ( $rc != RETURN_OK ) {
+        AAPP::Logger::print_msg( RETURN_WARN, $max, 1 );
+        return $default;
+    }
+    return $max;
+}
 
 # Usage     : my $rc = AAPP::Hooks::CommitMsg->run($msg_file)
 # Purpose   : Master entrypoint for commit-msg hook enforcing subject and body limits,
@@ -23,6 +37,7 @@ sub run
 {
     my ( $class_or_file, $maybe_file ) = @_;
     my $msg_file = defined $maybe_file ? $maybe_file : $class_or_file;
+    AAPP::Logger::hook_start('commit-msg');
     return 0 unless defined $msg_file && -f $msg_file && -s $msg_file;
 
     # Revert Exemption: standard git reverts paste prior commit details
@@ -63,16 +78,14 @@ sub run
     }
 
     # Check 1: Subject Length & Shape
-    my ( undef, $subject_max_len ) = AAPP::Config::get_int( 'aapp.subjectMaxLen', DEFAULT_SUBJECT_MAX_LEN );
-    $subject_max_len //= DEFAULT_SUBJECT_MAX_LEN;
+    my $subject_max_len = _limit( 'aapp.subjectMaxLen', DEFAULT_SUBJECT_MAX_LEN );
     my $subject_len     = AAPP::Text::char_len($subject);
 
     if ( $subject_len > $subject_max_len ) {
-        print STDERR "\n❌ [Commit-Msg Violation] Commit subject exceeds maximum length ($subject_len > $subject_max_len chars)!\n";
-        print STDERR "   Subject: $subject\n\n";
-        print STDERR "   👉 The Commit Conciseness Invariant requires concise, imperative subject lines (<= $subject_max_len chars).\n";
-        print STDERR "   👉 Move detailed technical analysis and explanations into the commit body.\n\n";
-        return 1;
+        return AAPP::Logger::hook_refuse( "[Commit-Msg Violation] Commit subject exceeds maximum length ($subject_len > $subject_max_len chars)!",
+            "Subject: $subject",
+            "👉 The Commit Conciseness Invariant requires concise, imperative subject lines (<= $subject_max_len chars).",
+            '👉 Move detailed technical analysis and explanations into the commit body.' );
     }
 
     # Check 1b: Blank Separator Line Invariant
@@ -80,10 +93,8 @@ sub run
     if ( $next_line_idx <= $#non_comment ) {
         my $line2 = $non_comment[$next_line_idx];
         if ( $line2 =~ /\S/ ) {
-            print STDERR "\n❌ [Commit-Msg Violation] Missing blank separator line between subject and body!\n";
-            print STDERR "   Line 2: $line2\n\n";
-            print STDERR "   👉 Git conventions require an empty line separating the subject from the commit body.\n\n";
-            return 1;
+            return AAPP::Logger::hook_refuse( '[Commit-Msg Violation] Missing blank separator line between subject and body!',
+                "Line 2: $line2", '👉 Git conventions require an empty line separating the subject from the commit body.' );
         }
     }
 
@@ -109,26 +120,21 @@ sub run
     }
 
     # Check 1c.1: Individual line width
-    my ( undef, $max_line_len ) = AAPP::Config::get_int( 'aapp.commitLineMaxLen', DEFAULT_COMMIT_LINE_MAX_LEN );
-    $max_line_len //= DEFAULT_COMMIT_LINE_MAX_LEN;
+    my $max_line_len = _limit( 'aapp.commitLineMaxLen', DEFAULT_COMMIT_LINE_MAX_LEN );
     foreach my $bline (@body_raw) {
         my $blen = AAPP::Text::char_len($bline);
         if ( $blen > $max_line_len ) {
             if ( $bline !~ m{https?://} ) {
-                print STDERR "\n❌ [Commit-Msg Violation] Commit body line exceeds maximum width ($blen > $max_line_len chars)!\n";
-                print STDERR "   Line: $bline\n\n";
-                print STDERR "   👉 Wrap commit body lines at <= $max_line_len characters to preserve git log readability.\n";
-                print STDERR "   👉 (Lines containing URLs are automatically exempt).\n\n";
-                return 1;
+                return AAPP::Logger::hook_refuse( "[Commit-Msg Violation] Commit body line exceeds maximum width ($blen > $max_line_len chars)!",
+                    "Line: $bline", "👉 Wrap commit body lines at <= $max_line_len characters to preserve git log readability.",
+                    '👉 (Lines containing URLs are automatically exempt).' );
             }
         }
     }
 
     # Check 1c.2: Total volume and line count
-    my ( undef, $max_body_len ) = AAPP::Config::get_int( 'aapp.bodyMaxLen', DEFAULT_BODY_MAX_LEN );
-    $max_body_len //= DEFAULT_BODY_MAX_LEN;
-    my ( undef, $max_body_lines ) = AAPP::Config::get_int( 'aapp.maxBodyLines', DEFAULT_MAX_BODY_LINES );
-    $max_body_lines //= DEFAULT_MAX_BODY_LINES;
+    my $max_body_len   = _limit( 'aapp.bodyMaxLen',   DEFAULT_BODY_MAX_LEN );
+    my $max_body_lines = _limit( 'aapp.maxBodyLines', DEFAULT_MAX_BODY_LINES );
     my $body_line_cnt  = scalar(@body_raw);
     my $body_chars     = 0;
     foreach my $bline (@body_raw) {
@@ -136,10 +142,9 @@ sub run
     }
 
     if ( $body_chars > $max_body_len || $body_line_cnt > $max_body_lines ) {
-        print STDERR "\n❌ [Commit-Msg Violation] Commit message body exceeds conciseness limit ($body_chars > $max_body_len chars / $body_line_cnt > $max_body_lines lines)!\n\n";
-        print STDERR "   👉 Keep commit bodies focused on *why* and *what* concisely.\n";
-        print STDERR "   👉 Detailed technical architecture belongs in canonical blueprints (.plans/current/<plan>.md).\n\n";
-        return 1;
+        return AAPP::Logger::hook_refuse( "[Commit-Msg Violation] Commit message body exceeds conciseness limit ($body_chars > $max_body_len chars / $body_line_cnt > $max_body_lines lines)!",
+            '👉 Keep commit bodies focused on *why* and *what* concisely.',
+            '👉 Detailed technical architecture belongs in canonical blueprints (.plans/current/<plan>.md).' );
     }
 
     # Check 2: Attribution Policy
@@ -178,80 +183,51 @@ sub run
     }
 
     if ( $banned_coauthor ne '' ) {
-        print STDERR "\n❌ [Commit-Msg Violation] Prohibited AI co-author trailer detected: '$banned_coauthor'\n";
-        print STDERR "   Synthetic email addresses in Co-authored-by: trailers link commits to unvetted\n";
-        print STDERR "   or third-party GitHub accounts.\n\n";
-        print STDERR "   👉 Use email-free semantic trailers:\n";
-        print STDERR "      AI-Agent: <Agent Name>\n";
-        print STDERR "      AI-Vendor: <Vendor Name>\n";
-        print STDERR "      AI-Model: <Model ID>\n";
-        print STDERR "   👉 Or switch attribution mode via:\n";
-        print STDERR "      aapp ai lax      (validates trailers when present, human commits pass)\n";
-        print STDERR "      aapp ai strict   (requires trailers on every commit)\n";
-        print STDERR "      aapp ai notes    (enable local git notes)\n";
-        print STDERR "      aapp ai none     (disable AI attribution)\n\n";
-        return 1;
+        return AAPP::Logger::hook_refuse( "[Commit-Msg Violation] Prohibited AI co-author trailer detected: '$banned_coauthor'",
+            'Synthetic email addresses in Co-authored-by: trailers link commits to unvetted', 'or third-party GitHub accounts.',
+            '👉 Use email-free semantic trailers:', '   AI-Agent: <Agent Name>', '   AI-Vendor: <Vendor Name>', '   AI-Model: <Model ID>',
+            '👉 Or switch attribution mode via:', '   aapp ai lax      (validates trailers when present, human commits pass)',
+            '   aapp ai strict   (requires trailers on every commit)', '   aapp ai notes    (enable local git notes)',
+            '   aapp ai none     (disable AI attribution)' );
     }
 
     if ( $attr_mode eq 'lax' ) {
         if ( $has_ai_trailer && !$valid_trailers ) {
-            print STDERR "\n❌ [Commit-Msg Violation] Malformed or incomplete AI attribution trailers in 'lax' mode!\n";
-            print STDERR "   Trailers present must include all three emailless fields:\n";
-            print STDERR "      AI-Agent: <Agent Name>\n";
-            print STDERR "      AI-Vendor: <Vendor Name>\n";
-            print STDERR "      AI-Model: <Model ID>\n\n";
-            return 1;
+            return AAPP::Logger::hook_refuse( "[Commit-Msg Violation] Malformed or incomplete AI attribution trailers in 'lax' mode!",
+                'Trailers present must include all three emailless fields:', '   AI-Agent: <Agent Name>', '   AI-Vendor: <Vendor Name>',
+                '   AI-Model: <Model ID>' );
         }
     } elsif ( $attr_mode eq 'strict' ) {
         if ( !$valid_trailers ) {
-            print STDERR "\n❌ [Commit-Msg Violation] Missing or malformed AI attribution trailers in 'strict' mode!\n";
-            print STDERR "   Repository attribution mode is set to 'strict' (aapp.aiAttribution=strict).\n";
-            print STDERR "   Every commit must carry valid emailless trailers:\n";
-            print STDERR "      AI-Agent: <Agent Name>\n";
-            print STDERR "      AI-Vendor: <Vendor Name>\n";
-            print STDERR "      AI-Model: <Model ID>\n\n";
-            print STDERR "   👉 You can set environment variables for automated tooling:\n";
-            print STDERR "      AAPP_AGENT_NAME, AAPP_AGENT_VENDOR, AAPP_AGENT_MODEL\n";
-            print STDERR "   👉 If this is a purely human commit, switch mode:\n";
-            print STDERR "      aapp ai lax\n\n";
-            return 1;
+            return AAPP::Logger::hook_refuse( "[Commit-Msg Violation] Missing or malformed AI attribution trailers in 'strict' mode!",
+                "Repository attribution mode is set to 'strict' (aapp.aiAttribution=strict).", 'Every commit must carry valid emailless trailers:',
+                '   AI-Agent: <Agent Name>', '   AI-Vendor: <Vendor Name>', '   AI-Model: <Model ID>',
+                '👉 You can set environment variables for automated tooling:', '   AAPP_AGENT_NAME, AAPP_AGENT_VENDOR, AAPP_AGENT_MODEL',
+                '👉 If this is a purely human commit, switch mode:', '   aapp ai lax' );
         }
     } elsif ( $attr_mode eq 'commit' ) {
-        print STDERR "\n❌ [Commit-Msg Violation] 'aapp.aiAttribution=commit' is retired!\n";
-        print STDERR "   Repository attribution mode 'commit' has been replaced by 'lax' and 'strict'.\n\n";
-        print STDERR "   👉 Run one of the following commands to update your configuration:\n";
-        print STDERR "      aapp ai lax     (accepts human commits, validates AI trailers when present)\n";
-        print STDERR "      aapp ai strict  (enforces valid AI trailers on every commit)\n\n";
-        return 1;
+        return AAPP::Logger::hook_refuse( "[Commit-Msg Violation] 'aapp.aiAttribution=commit' is retired!",
+            "Repository attribution mode 'commit' has been replaced by 'lax' and 'strict'.",
+            '👉 Run one of the following commands to update your configuration:',
+            '   aapp ai lax     (accepts human commits, validates AI trailers when present)',
+            '   aapp ai strict  (enforces valid AI trailers on every commit)' );
     } elsif ( $attr_mode eq 'notes' ) {
         if ($has_ai_trailer) {
-            print STDERR "\n❌ [Commit-Msg Violation] AI attribution trailer detected in 'notes' mode!\n";
-            print STDERR "   Repository attribution mode is set to 'notes' (aapp.aiAttribution=notes).\n";
-            print STDERR "   Commit messages in 'notes' mode must remain human-only.\n\n";
-            print STDERR "   👉 Remove AI trailers from the commit message and stage notes via:\n";
-            print STDERR "      aapp note stage …; see 'aapp help note'\n";
-            print STDERR "   👉 To include public AI trailers alongside notes, switch mode:\n";
-            print STDERR "      aapp ai lax     (optional trailers + notes)\n";
-            print STDERR "      aapp ai strict  (mandatory trailers + notes)\n\n";
-            return 1;
+            return AAPP::Logger::hook_refuse( "[Commit-Msg Violation] AI attribution trailer detected in 'notes' mode!",
+                "Repository attribution mode is set to 'notes' (aapp.aiAttribution=notes).", "Commit messages in 'notes' mode must remain human-only.",
+                '👉 Remove AI trailers from the commit message and stage notes via:', "   aapp note stage …; see 'aapp help note'",
+                '👉 To include public AI trailers alongside notes, switch mode:', '   aapp ai lax     (optional trailers + notes)',
+                '   aapp ai strict  (mandatory trailers + notes)' );
         }
     } elsif ( $attr_mode eq 'none' ) {
         if ($has_ai_trailer) {
-            print STDERR "\n❌ [Commit-Msg Violation] AI attribution trailer detected in 'none' attribution mode!\n";
-            print STDERR "   Repository attribution mode is set to 'none' (aapp.aiAttribution=none).\n";
-            print STDERR "   👉 Remove the AI trailer, or enable attribution mode:\n";
-            print STDERR "      aapp ai lax\n\n";
-            return 1;
+            return AAPP::Logger::hook_refuse( "[Commit-Msg Violation] AI attribution trailer detected in 'none' attribution mode!",
+                "Repository attribution mode is set to 'none' (aapp.aiAttribution=none).", '👉 Remove the AI trailer, or enable attribution mode:',
+                '   aapp ai lax' );
         }
     } else {
-        print STDERR "\n❌ [Commit-Msg Violation] Unknown attribution mode '$attr_mode'!\n";
-        print STDERR "   Valid modes: none, lax, strict, notes.\n\n";
-        print STDERR "   👉 Run one of:\n";
-        print STDERR "      aapp ai lax\n";
-        print STDERR "      aapp ai strict\n";
-        print STDERR "      aapp ai notes\n";
-        print STDERR "      aapp ai none\n\n";
-        return 1;
+        return AAPP::Logger::hook_refuse( "[Commit-Msg Violation] Unknown attribution mode '$attr_mode'!", 'Valid modes: none, lax, strict, notes.',
+            '👉 Run one of:', '   aapp ai lax', '   aapp ai strict', '   aapp ai notes', '   aapp ai none' );
     }
 
     # Message-Hash Sync (G1)

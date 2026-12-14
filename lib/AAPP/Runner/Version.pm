@@ -26,10 +26,7 @@ sub run
     }
     my %data;
     AAPP::JSON::set_key( \%data, 'kit_version', version() );
-    if ( !$AAPP::Runner::global_json ) {
-        print "aapp version $data{kit_version}\n";
-    }
-    return { rc => RETURN_OK, message => '', data => \%data, notices => [] };
+    return { rc => RETURN_OK, message => '', data => \%data, view => ["aapp version $data{kit_version}"] };
 }
 
 # Usage     : my $v = AAPP::Runner::Version::version()

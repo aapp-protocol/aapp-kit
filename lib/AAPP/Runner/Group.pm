@@ -86,15 +86,16 @@ sub group_doc
     require AAPP::Plan;
     require AAPP::State;
     require AAPP::Doc::Group;
-    my ( $file, $message ) = AAPP::Util::call_with_message( sub { return AAPP::Plan::plan_file( $query, 'group' ) } );
-    if ( !defined $file ) {
-        return ( RETURN_FAIL, $message ne '' ? $message : "No plan '$query' in .plans/current/." );
+    my ( $f_rc, $file ) = AAPP::Plan::plan_file( $query, 'group' );
+    if ( $f_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $file );
     }
     if ( !AAPP::State::is_group_plan($file) ) {
         my $name = $file =~ s{.*/}{}r =~ s/\.md\z//r;
         return ( RETURN_FAIL, "$name is not a group plan." );
     }
-    my $doc = AAPP::Doc::Group->plan_read($file) // return ( RETURN_FAIL, "Cannot read $file." );
+    my ( $d_rc, $doc ) = AAPP::Doc::Group->plan_read($file);
+    return ( $d_rc, $doc ) if $d_rc != RETURN_OK;
     return ( RETURN_OK, $file, $doc );
 }
 
@@ -137,7 +138,7 @@ sub member_board
             id          => $m->{id},
             number      => $m->{number},
             slug        => $slug,
-            title       => defined $file ? AAPP::Doc::Plan->plan_read($file)->title_name() // '' : '',
+            title       => defined $file ? AAPP::Plan::title_of($file) // '' : '',
             status      => $status,
             status_name => $name,
             location    => $location,
@@ -183,13 +184,13 @@ sub next_member
     return $row;
 }
 
-# Usage     : return result($message, \%data, @notices)
-# Purpose   : A word's success as a result; each notice a text, shown as an info line.
-# Returns   : { rc => RETURN_OK, message, data, notices }.
+# Usage     : return result($message, \%data)
+# Purpose   : A word's success as a result.
+# Returns   : { rc => RETURN_OK, message, data }.
 sub result
 {
-    my ( $message, $data, @notices ) = @_;
-    return { rc => RETURN_OK, message => $message, data => $data // {}, notices => [ map { [ 'info', 'group', $_ ] } @notices ] };
+    my ( $message, $data ) = @_;
+    return { rc => RETURN_OK, message => $message, data => $data // {} };
 }
 
 1;

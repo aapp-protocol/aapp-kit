@@ -35,36 +35,40 @@ sub run
         return AAPP::Runner::refusal($parsed);
     }
     my %data;
-    return AAPP::Runner::Issue::outcome( sub { return triage( $parsed->{texts}[0], \%data ) }, 'Nothing was committed.', sub { return \%data } );
+    ( $rc, my $message ) = triage( $parsed->{texts}[0], \%data );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal( $message, $rc );
+    }
+    return AAPP::Runner::Issue::result( $message, \%data );
 }
 
-# Usage     : my $answer = triage($msg, \%data)
-# Purpose   : The subject check, the ledger checks and the commit, then the refine steps.
-# Returns   : The result; RETURN_FAIL after an [ ERROR ] line.
+# Usage     : my ($rc, $message) = triage($msg, \%data)
+# Purpose   : The subject check, the ledger checks and the commit, then the refine steps; %data gets
+#             commit and issues.
+# Returns   : (RETURN_OK, $message); (RETURN_FAIL, $message).
 sub triage
 {
     my ( $msg, $data ) = @_;
     my $subject = "issue(triage): $msg";
-    if ( AAPP::Issue::check_subject( $subject, $msg ) != RETURN_OK ) {
-        return RETURN_FAIL;
+    my ( $s_rc, $s_why ) = AAPP::Issue::check_subject( $subject, $msg );
+    if ( $s_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $s_why );
     }
     if ( AAPP::State::ledger_record_external() ) {
-        AAPP::Logger::print_msg( 'ERROR', "The tracker keeps the issues: change them there, or here with 'aapp issue branch <num> <name>' or 'aapp issue note <num> \"<text>\"'." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "The tracker keeps the issues: change them there, or here with 'aapp issue branch <num> <name>' or 'aapp issue note <num> \"<text>\"'." );
     }
     my ( $rc, $sha, @ids ) = AAPP::Issue::commit_ledger_edit($subject);
     if ( $rc != RETURN_OK ) {
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, $sha );
     }
     if ( $sha eq '' ) {
-        AAPP::Logger::print_msg( 'ERROR', 'Nothing to commit: ' . join( ' ', AAPP::State::ledger_commit_paths(qw(issues roadmap)) ) . ' unchanged.' );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, 'Nothing to commit: ' . join( ' ', AAPP::State::ledger_commit_paths(qw(issues roadmap)) ) . ' unchanged.' );
     }
     AAPP::Issue::issue_refine_step($_) foreach @ids;
     AAPP::HookDispatcher::dispatch_hook( 'post-issue', '{"command": "issue", "event": "commit", "issue_ids": ['
         . join( ', ', map { AAPP::JSON::json_str("#$_") } @ids ) . '], "commit_sha": ' . AAPP::JSON::json_str($sha) . '}' );
     %{$data} = ( commit => $sha, issues => [ map {"#$_"} @ids ] );
-    return AAPP::Runner::Issue::result( "issues committed ($sha): $msg", $data );
+    return ( RETURN_OK, "issues committed ($sha): $msg" );
 }
 
 1;

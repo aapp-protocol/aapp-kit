@@ -20,7 +20,7 @@ use Time::HiRes    ();
 
 use Fcntl qw(:flock SEEK_SET);
 
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR TEST_WATCHDOG_SECONDS TEST_STOP_GRACE_SECONDS
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR TEST_WATCHDOG_SECONDS TEST_STOP_GRACE_SECONDS
     TEST_JOBS_STEP TEST_SANDBOX_PREFIX TEST_GIT_NAME TEST_GIT_EMAIL TEST_DEFAULT_BRANCH TEST_RECAP_LINES LOG_KEY
     TEST_MODE_KEY TEST_WORKERS_KEY DEFAULT_TEST_MODE TEST_MIN_WORKERS KIT_DIR_NAME %EXIT_FOR);
 use AAPP::JSON        ();
@@ -152,9 +152,9 @@ sub run_file
         my @tests = map { +{ %{$_}, index => ++$n } } grep { Cwd::abs_path( $_->{file} ) eq $abs } @{ $self->{tests} };
         if (@tests) {
             $AAPP::Runner::return = $self->run_tests( { jobs => 1 }, @tests );
-            AAPP::Logger::print_msg( $AAPP::Runner::return == RETURN_OK ? 'INFO' : 'ERROR', $self->{summary}{message} ) if $self->{summary};
+            AAPP::Logger::print_msg( $AAPP::Runner::return == RETURN_OK ? RETURN_OK : RETURN_FAIL, $self->{summary}{message}, 0 ) if $self->{summary};
         } else {
-            AAPP::Logger::print_msg( 'ERROR', "No contract names a test of $file." );
+            AAPP::Logger::print_msg( RETURN_FAIL, "No contract names a test of $file.", 0 );
         }
     }
 
@@ -271,8 +271,8 @@ sub load_tests
     push @errors, $self->pool_errors( \%package_of );
     push @errors, needs_errors( \%package_of );
     if (@errors) {
-        AAPP::Logger::print_msg( 'ERROR', $_ ) for @errors;
-        AAPP::Logger::print_msg( 'ERROR', 'Contracts and test files disagree; nothing was run.' );
+        AAPP::Logger::print_msg( RETURN_FAIL, $_, 1 ) for @errors;
+        AAPP::Logger::print_msg( RETURN_FAIL, 'Contracts and test files disagree; nothing was run.', 1 );
         return 0;
     }
     my $n       = 0;
@@ -693,7 +693,7 @@ sub run_tests
             $modules_passed++;
         } elsif ( $opt->{bail} && !$stop ) {
             $stop = 1;
-            AAPP::Logger::print_msg( 'NOTICE', 'Bail: no further file starts after this failure; running ones finish.' );
+            AAPP::Logger::print_msg( RETURN_OK, 'Bail: no further file starts after this failure; running ones finish.', 1 );
         }
     } ## end while ( @{ $queue{core} }...)
 
@@ -773,7 +773,7 @@ sub build_prepared
     File::Path::make_path( $root, $scratch );
     my $r = $self->run_isolated( sub { $_[0]->setup_shared_repo( $root, @pools ); 1 }, $root, $scratch, TEST_WATCHDOG_SECONDS );
     if ( $r->{status} ne 'pass' ) {
-        AAPP::Logger::print_msg( 'ERROR', "The prepared repository (pools @pools) could not be built: " . ( $r->{error} // 'no result' ) );
+        AAPP::Logger::print_msg( RETURN_ERROR, "The prepared repository (pools @pools) could not be built: " . ( $r->{error} // 'no result' ), 1 );
         return 0;
     }
     $self->{prepared} = $root;
@@ -806,7 +806,7 @@ sub run_workers
     my $set  = $self->read_settings() // return (RETURN_FAIL);
     my $mode = $set->{mode}           // DEFAULT_TEST_MODE;
     if ( !grep { $_ eq $mode } @TEST_MODES ) {
-        AAPP::Logger::print_msg( 'ERROR', TEST_MODE_KEY . " is '$mode'; it must be one of: @TEST_MODES." );
+        AAPP::Logger::print_msg( RETURN_FAIL, TEST_MODE_KEY . " is '$mode'; it must be one of: @TEST_MODES.", 1 );
         return (RETURN_FAIL);
     }
     return ( RETURN_OK, 1,               $mode ) if $mode eq 'linear';
@@ -824,7 +824,7 @@ sub read_settings
     close($fh);
     my $pid = fork();
     if ( !defined $pid ) {
-        AAPP::Logger::print_msg( 'ERROR', "Cannot fork to read the test settings: $!" );
+        AAPP::Logger::print_msg( RETURN_ERROR, "Cannot fork to read the test settings: $!", 1 );
         return;
     }
     if ( $pid == 0 ) {
@@ -833,17 +833,18 @@ sub read_settings
             require AAPP::Config;
             $r{mode} = AAPP::Config::get(TEST_MODE_KEY);
             my ( $rc, $workers ) = AAPP::Config::get_int( TEST_WORKERS_KEY, undef, TEST_MIN_WORKERS );
-            $r{ok}      = $rc == RETURN_OK;
-            $r{workers} = $workers;
+            $r{ok} = $rc == RETURN_OK;
+            $r{ $r{ok} ? 'workers' : 'message' } = $workers;
             1;
         };
-        AAPP::Logger::print_msg( 'ERROR', "Cannot read the test settings: $@" ) if !$read;
+        AAPP::Logger::print_msg( RETURN_ERROR, "Cannot read the test settings: $@", 1 ) if !$read;
         Storable::nstore( \%r, $file );
         POSIX::_exit(0);
     }
     waitpid( $pid, 0 );
     my $r = eval { Storable::retrieve($file) } // {};
     unlink($file);
+    AAPP::Logger::print_msg( RETURN_FAIL, $r->{message}, 1 ) if defined $r->{message};
     return $r->{ok} ? $r : undef;
 } ## end sub read_settings
 
@@ -907,13 +908,14 @@ sub start_worker
     $module->{result_file} = $file;
     my $pid = fork();
     if ( !defined $pid ) {
-        AAPP::Logger::print_msg( 'ERROR', "Cannot start a worker for $module->{key}: $!" );
+        AAPP::Logger::print_msg( RETURN_ERROR, "Cannot start a worker for $module->{key}: $!", 1 );
         return;
     }
     if ( $pid == 0 ) {
         POSIX::setpgid( 0, 0 );
         @AAPP::Runner::cleanups = ( sub { $self->stop_live() } );
         $self->{live} = {};
+        fresh_process();
         my $result = $self->run_module( $module, $opt );
         Storable::nstore( $result, $file );
         POSIX::_exit(0);
@@ -937,13 +939,14 @@ sub start_actions
     File::Path::make_path("$self->{sandbox}/run");
     my $pid = fork();
     if ( !defined $pid ) {
-        AAPP::Logger::print_msg( 'ERROR', "Cannot start the action worker: $!" );
+        AAPP::Logger::print_msg( RETURN_ERROR, "Cannot start the action worker: $!", 1 );
         return;
     }
     if ( $pid == 0 ) {
         POSIX::setpgid( 0, 0 );
         @AAPP::Runner::cleanups = ( sub { $self->stop_live() } );
         $self->{live} = {};
+        fresh_process();
         Storable::nstore( $self->run_actions($ids), $file );
         POSIX::_exit(0);
     }
@@ -1222,7 +1225,7 @@ sub make_sandbox
     my $root = Cwd::abs_path( File::Temp::tempdir( TEST_SANDBOX_PREFIX . '-XXXXXX', TMPDIR => 1, CLEANUP => 0 ) );
     $self->{sandbox} = $root;
     if ( index( "$root/", "$self->{kit}/" ) == 0 ) {
-        AAPP::Logger::print_msg( 'ERROR', "The sandbox $root lies inside the kit checkout; set TMPDIR elsewhere." );
+        AAPP::Logger::print_msg( RETURN_FAIL, "The sandbox $root lies inside the kit checkout; set TMPDIR elsewhere.", 1 );
         return 0;
     }
     my $name   = git_global('user.name')          // TEST_GIT_NAME;
@@ -1241,7 +1244,7 @@ sub make_sandbox
         1;
     };
     if ( !$installed ) {
-        AAPP::Logger::print_msg( 'ERROR', "Cannot install the kit into the sandbox: $@" );
+        AAPP::Logger::print_msg( RETURN_ERROR, "Cannot install the kit into the sandbox: $@", 1 );
         return 0;
     }
     foreach my $key ( keys %ENV ) {
@@ -1263,7 +1266,7 @@ sub make_sandbox
     my $found = which('aapp') // '';
 
     if ( $found ne "$bin/aapp" ) {
-        AAPP::Logger::print_msg( 'ERROR', "aapp resolves to '$found', not the sandbox's $bin/aapp; nothing was run." );
+        AAPP::Logger::print_msg( RETURN_FAIL, "aapp resolves to '$found', not the sandbox's $bin/aapp; nothing was run.", 1 );
         return 0;
     }
     return 1;
@@ -1316,7 +1319,7 @@ sub default_jobs
     my ($self) = @_;
     my $n = $self->cpu_count();
     if ( !$n ) {
-        AAPP::Logger::print_msg( 'NOTICE', "CPU count unreadable; running files one at a time (set 'jobs <n>' to override)." );
+        AAPP::Logger::print_msg( RETURN_WARN, "CPU count unreadable; running files one at a time (set 'jobs <n>' to override).", 1 );
         return 1;
     }
     return $n >= TEST_JOBS_STEP ? int( $n / TEST_JOBS_STEP ) * TEST_JOBS_STEP : $n;
@@ -1498,12 +1501,13 @@ sub plan_write
     require AAPP::Plan;
     File::Path::make_path( File::Basename::dirname($file) );
     if ( !AAPP::Doc::is_plan_file($file) ) {
-        AAPP::Doc::Plan->from_text( $text, $file )->save() == RETURN_OK or die "cannot write $file\n";
+        my ( $rc, $message ) = AAPP::Doc::Plan->from_text( $text, $file )->save();
+        $rc == RETURN_OK or die "cannot write $file: $message\n";
         return $file;
     }
-    my $rc = -e $file ? AAPP::Plan::plan_edit( $file, sub { %{ $_[0] } = %{ AAPP::Doc::Plan->from_text( $text, $file ) }; return 1 } ) : AAPP::Plan::plan_create( $file, $text );
+    my ( $rc, $why ) = -e $file ? AAPP::Plan::plan_edit( $file, sub { %{ $_[0] } = %{ AAPP::Doc::Plan->from_text( $text, $file ) }; return 1 } ) : AAPP::Plan::plan_create( $file, $text );
     AAPP::Plan::lease_release($file);
-    $rc == RETURN_OK or die "cannot write $file\n";
+    $rc == RETURN_OK or die "cannot write $file: $why\n";
     return $file;
 }
 
@@ -1576,9 +1580,9 @@ sub plan_change
 {
     my ( $file, $code ) = @_;
     require AAPP::Plan;
-    my $rc = AAPP::Plan::plan_edit( $file, $code );
+    my ( $rc, $why ) = AAPP::Plan::plan_edit( $file, $code );
     AAPP::Plan::lease_release($file);
-    $rc == RETURN_OK or die "cannot edit $file\n";
+    $rc == RETURN_OK or die "cannot edit $file: $why\n";
     return $file;
 }
 
@@ -1609,7 +1613,8 @@ sub plan_value
     my ( $file, $name ) = @_;
     require AAPP::Doc::Plan;
     return if !-f $file;
-    my $doc = AAPP::Doc::Plan->plan_read($file) or return;
+    my ( $rc, $doc ) = AAPP::Doc::Plan->plan_read($file);
+    return if $rc != RETURN_OK;
     return $doc->field($name);
 }
 
@@ -1621,7 +1626,8 @@ sub plan_text
     my ($file) = @_;
     require AAPP::Doc::Plan;
     return '' if !defined $file || !-f $file;
-    my $doc = AAPP::Doc::Plan->plan_read($file) or return '';
+    my ( $rc, $doc ) = AAPP::Doc::Plan->plan_read($file);
+    return '' if $rc != RETURN_OK;
     return $doc->text();
 }
 
@@ -1645,7 +1651,8 @@ sub plan_entries
     require AAPP::Doc::Plan;
     return () if !-f $file;
     my $parse = AAPP::Doc::Plan->can("${kind}_parse") or die "no line kind '$kind'\n";
-    my $doc   = AAPP::Doc::Plan->plan_read($file) or return ();
+    my ( $rc, $doc ) = AAPP::Doc::Plan->plan_read($file);
+    return () if $rc != RETURN_OK;
     return grep {defined} map { $parse->($_) } $doc->lines();
 }
 
@@ -1962,13 +1969,13 @@ sub no_event_or_die
 
 # Usage     : $self->log_match_or_die($r, 'ERROR', qr/aapp\.pickupTitleMax/, 'the refusal is logged')
 # Purpose   : Dies naming the test line, the label and the call's log lines when no line it logged
-#             under that tag ('[ERROR] ...') has text matching the pattern.
+#             under that tag ('[ ERROR ] [ <command> ] ...') has text matching the pattern.
 # Returns   : 1
 sub log_match_or_die
 {
     my ( $self, $r, $tag, $re, $label ) = @_;
     my @lines = @{ $r->{log_lines} // [] };
-    return 1                                       if grep { /^.*? \[\Q$tag\E\] (.*)$/ && $1 =~ $re } @lines;
+    return 1                                       if grep { /^.*? \[ \Q$tag\E \] (?:\[ [^\]]+ \] )?(.*)$/ && $1 =~ $re } @lines;
     splice( @lines, 0, @lines - TEST_RECAP_LINES ) if @lines > TEST_RECAP_LINES;
     my $text = @lines ? join( '', map { "  $_\n" } @lines ) : "  (none)\n";
     die where() . ": $label: no [$tag] line matches $re\nlog lines:\n$text";
@@ -2257,6 +2264,30 @@ sub lib_call
     return $self->perl_call( $opt, $target, $function, @args );
 }
 
+# Usage     : fresh_process()
+# Purpose   : Starts a forked child as a new aapp process starts: the run settings at their defaults and no
+#             cache of what the parent read (paths, settings, files).
+# Returns   : 1
+sub fresh_process
+{
+    $AAPP::Logger::verbosity = AAPP::Constants::DEFAULT_VERBOSITY;
+    $AAPP::Logger::to_stderr = 0;
+    $AAPP::Logger::command   = '';
+    {
+        no warnings 'once';
+        $AAPP::Runner::global_json  = 0;
+        $AAPP::Runner::global_quiet = 0;
+    }
+    %AAPP::Paths::paths      = ();
+    %AAPP::Paths::held_locks = ();
+    AAPP::Git::forget()   if defined &AAPP::Git::forget;
+    AAPP::Config::reset() if defined &AAPP::Config::reset;
+    %AAPP::State::files                 = ();
+    %AAPP::State::plan_views            = ();
+    %AAPP::Adoption::init_files_changed = ();
+    return 1;
+}
+
 # Usage     : my $r = $self->perl_call({ stdin => $text, config => { 'aapp.docs' => 'false' } }, 'AAPP::Text', 'out_wrap', @args)
 # Purpose   : lib_call's Perl side: the function runs in a forked child with its output captured and
 #             its stdin read from the given text as UTF-8 (as 'perl -CSA' gives an aapp run); config
@@ -2281,21 +2312,7 @@ sub perl_call
         binmode( $_, ':encoding(UTF-8)' ) for \*STDOUT, \*STDERR;
         my %r;
         AAPP::Logger::clear_events();
-        $AAPP::Logger::quiet = 0;
-        {
-            no warnings 'once';
-            $AAPP::Runner::global_json  = 0;
-            $AAPP::Runner::global_quiet = 0;
-        }
-
-        # A new aapp run starts with no cache: what the calling process read (paths, settings, files) is dropped.
-        %AAPP::Paths::paths      = ();
-        %AAPP::Paths::held_locks = ();
-        AAPP::Git::forget()   if defined &AAPP::Git::forget;
-        AAPP::Config::reset() if defined &AAPP::Config::reset;
-        %AAPP::State::files                 = ();
-        %AAPP::State::plan_views            = ();
-        %AAPP::Adoption::init_files_changed = ();
+        fresh_process();
         my $done = eval {
             if ( $opt->{env} ) {
                 @ENV{ keys %{ $opt->{env} } } = values %{ $opt->{env} };

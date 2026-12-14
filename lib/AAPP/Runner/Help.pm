@@ -5,7 +5,7 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL DEFAULT_OUTPUT_WIDTH);
 use AAPP::JSON ();
 use AAPP::Logger ();
 use AAPP::Output ();
@@ -66,22 +66,16 @@ sub run
             return AAPP::Runner::refusal("'full' comes after a <verb>; see 'aapp help help'");
         }
         my $data = catalog_data($verbs_tsv);
-        if ( !$AAPP::Runner::global_json ) {
-            print_catalog($data);
-        }
         AAPP::Logger::log_event( 'help', 'help', { topic => '', status => 'ok' } );
-        return { rc => RETURN_OK, message => '', data => $data, notices => [] };
+        return { rc => RETURN_OK, message => '', data => $data, view => [ $AAPP::Runner::global_json ? () : catalog_view($data) ] };
     }
     my ( $v_rc, $data ) = verb_data( $verbs_tsv, $verb, $full );
     if ( $v_rc != RETURN_OK ) {
         AAPP::Logger::log_event( 'help', 'help', { topic => $verb, status => 'unknown_topic' } );
         return AAPP::Runner::refusal($data);
     }
-    if ( !$AAPP::Runner::global_json ) {
-        print_verb($data);
-    }
     AAPP::Logger::log_event( 'help', 'help', { topic => $verb, status => 'ok' } );
-    return { rc => RETURN_OK, message => '', data => $data, notices => [] };
+    return { rc => RETURN_OK, message => '', data => $data, view => [ $AAPP::Runner::global_json ? () : verb_view($data) ] };
 }
 
 # Usage     : my ($ok, $verb) = verb_check('pl')
@@ -132,31 +126,43 @@ sub catalog_data
     return \%data;
 }
 
-# Usage     : print_catalog($data)
+# Usage     : my $width = help_width()
+# Purpose   : The width help text wraps to; a wrong aapp.statusOutputWidth is said as a step's warning
+#             and the default taken, so help is always shown.
+# Returns   : The width.
+sub help_width
+{
+    my ( $rc, $width ) = AAPP::Output::out_width();
+    if ( $rc != RETURN_OK ) {
+        AAPP::Logger::print_msg( RETURN_WARN, "$width Using " . DEFAULT_OUTPUT_WIDTH . '.', 1 );
+        return DEFAULT_OUTPUT_WIDTH;
+    }
+    return $width;
+}
+
+# Usage     : my @lines = catalog_view($data)
 # Purpose   : The catalog as text: the usage line, the legend wrapped, each tier's verbs, examples.
-# Returns   : 1
-sub print_catalog
+# Returns   : The view's lines.
+sub catalog_view
 {
     my ($data) = @_;
-    my $width = AAPP::Output::out_width();
-    print "Usage: aapp <command> [arguments...]\n\n";
-    print map { "$_\n" } AAPP::Text::out_wrap( $data->{legend}, 0, 0, $width );
-    print "\nRun 'aapp help <command>' for command options (or 'full' for complete contract spec).\n\n";
+    my $width = help_width();
+    my @lines = ( 'Usage: aapp <command> [arguments...]', '' );
+    push @lines, AAPP::Text::out_wrap( $data->{legend}, 0, 0, $width );
+    push @lines, '', "Run 'aapp help <command>' for command options (or 'full' for complete contract spec).", '';
     foreach my $tier ( @{ $data->{tiers} } ) {
-        print "$tier->{title}:\n";
-        foreach my $item ( @{ $tier->{verbs} } ) {
-            printf "  %-14s %s\n", $item->{verb}, $item->{description};
-        }
-        print "\n";
+        push @lines, "$tier->{title}:";
+        push @lines, map { sprintf( '  %-14s %s', $_->{verb}, $_->{description} ) } @{ $tier->{verbs} };
+        push @lines, '';
     }
-    print "Examples:\n";
-    print "  aapp status                     # Quick context recovery and next recommended step\n";
-    print "  aapp issue log High CORE \"...\"  # Record an issue: severity, type, then the symptom\n";
-    print "  aapp plan draft my-feature      # Scaffold a new blueprint in .plans/current/\n";
-    print "  aapp plan freeze P-12           # Lock design and verify open questions\n";
-    print "  aapp plan start P-12            # Activate execution branch and worktree\n";
-    print "  aapp commit \"feat: ...\"         # Plan-bound commit with semantic attribution\n";
-    return 1;
+    push @lines, 'Examples:',
+        '  aapp status                     # Quick context recovery and next recommended step',
+        '  aapp issue log High CORE "..."  # Record an issue: severity, type, then the symptom',
+        '  aapp plan draft my-feature      # Scaffold a new blueprint in .plans/current/',
+        '  aapp plan freeze P-12           # Lock design and verify open questions',
+        '  aapp plan start P-12            # Activate execution branch and worktree',
+        '  aapp commit "feat: ..."         # Plan-bound commit with semantic attribution';
+    return @lines;
 }
 
 # Usage     : my ($rc, $data_or_message) = verb_data($verbs_tsv, 'issue', $full)
@@ -243,33 +249,25 @@ sub forms_of
     return @forms;
 }
 
-# Usage     : print_verb($data)
+# Usage     : my @lines = verb_view($data)
 # Purpose   : One verb's help as text: the kit's version for 'version', the synopsis whole, then the forms one per line when there are
 #             several, then the text wrapped to the output width; the short help names 'full' last.
-# Returns   : 1
-sub print_verb
+# Returns   : The view's lines.
+sub verb_view
 {
     my ($data) = @_;
-    my $width = AAPP::Output::out_width();
-    if ( exists $data->{kit_version} ) {
-        print "aapp version $data->{kit_version}\n";
-    }
-    print "$data->{synopsis}\n";
+    my $width = help_width();
+    my @lines;
+    push @lines, "aapp version $data->{kit_version}" if exists $data->{kit_version};
+    push @lines, $data->{synopsis};
     my @forms = @{ $data->{forms} };
-    if ( @forms > 1 ) {
-        print "\n";
-        print map { "  $_\n" } @forms;
-    }
+    push @lines, '', map {"  $_"} @forms if @forms > 1;
     if ( $data->{text} ne '' ) {
-        print "\n";
-        foreach my $line ( split( /\n/, $data->{text} ) ) {
-            print map { "$_\n" } wrapped( $line, $width );
-        }
+        push @lines, '';
+        push @lines, wrapped( $_, $width ) foreach split( /\n/, $data->{text} );
     }
-    if ( @forms && !$data->{full} ) {
-        print "\nRefusals, effects and tests: aapp help $data->{verb} full\n";
-    }
-    return 1;
+    push @lines, '', "Refusals, effects and tests: aapp help $data->{verb} full" if @forms && !$data->{full};
+    return @lines;
 }
 
 # Usage     : my @lines = wrapped('    - `log` …', 100)

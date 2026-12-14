@@ -480,7 +480,7 @@ sub test_add_updates_header_and_order
     $self->eq_or_die( $r->{exit}, 0, 'add succeeds', $r->{out} . $r->{err} );
     $self->eq_or_die( AAPP::Tests::plan_value( '.plans/current/P1-solo.md', 'Group' ), 'P-10', 'the plan names its group' );
     $self->eq_or_die( order_of( $self, 'P10-group.md' ), "1. **P-3** (`P3-three.md`): the third\n2. **P-4** (`P4-four.md`): the fourth\n3. **P-1** (`P1-solo.md`): needed in group\nMembers: P-3, P-4, P-1\n", 'header and §3 updated' );
-    my @ledger = AAPP::Doc::Plan->plan_read('.plans/current/P10-group.md')->section_lines('Amendments Ledger');
+    my @ledger = ( AAPP::Doc::Plan->plan_read('.plans/current/P10-group.md') )[1]->section_lines('Amendments Ledger');
     my ($line) = grep { index( $_, 'new member P-1' ) >= 0 } @ledger;
     $self->true_or_die( defined $line && ( AAPP::Doc::Plan::request_parse($line) // {} )->{state} eq 'applied', 'the strict record in the ledger', join( '', @ledger ) );
     $self->match_or_die( $line // '', qr/new member P-1 \(Solo\): needed in group — applied/, 'its text the description' );
@@ -498,8 +498,8 @@ sub test_strict_add_reports_r_num
     my $kept = register( $self, 'post-refine', 'notify' );
     my $r    = $self->verb_call( { config => { 'aapp.governance' => 'strict' } }, 'group', 'add', 'P-10', 'P-1', 'top', 'for the payload' );
     $self->eq_or_die( $r->{exit}, 0, 'add succeeds', $r->{out} . $r->{err} );
-    my ($line) = grep { index( $_, 'new member P-1' ) >= 0 } AAPP::Doc::Plan->plan_read('.plans/current/P10-group.md')->section_lines('Amendments Ledger');
-    my $n       = ( AAPP::Doc::Plan::request_parse( $line // '' ) // {} )->{n} // 0;
+    my ($line) = grep { index( $_, 'new member P-1' ) >= 0 } ( AAPP::Doc::Plan->plan_read('.plans/current/P10-group.md') )[1]->section_lines('Amendments Ledger');
+my $n       = ( AAPP::Doc::Plan::request_parse( $line // '' ) // {} )->{n} // 0;
     my $payload = AAPP::Tests::read_text($kept);
     $self->true_or_die( $n > 0, 'the addition wrote its R line' );
     $self->true_or_die( AAPP::Tests::json_holds( $payload, qq{"r_num": "R$n"} ),           'post-refine names the R line', $payload );

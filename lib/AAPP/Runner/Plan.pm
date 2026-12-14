@@ -5,7 +5,7 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::Constants qw(RETURN_OK);
 use AAPP::Plan   ();
 use AAPP::Runner ();
 use AAPP::Runner::Group ();
@@ -14,7 +14,7 @@ use AAPP::Util   ();
 # A plan target: its id (P-<n>, <n>), file name or slug, resolved by the command (AAPP::Plan::plan_file).
 our $PLAN = { name => 'id', count => 'one' };
 
-# An issue target: an issue's id without the '#', a number or a tracker's key (AAPP::State::issue_id_body).
+# An issue target: an issue's id without the '#', a number or a tracker's key (AAPP::State::issue_id_valid).
 our $ISSUE = { name => 'num', count => 'one', check => \&issue_check };
 
 # 'plan [ <id> ]'
@@ -54,8 +54,8 @@ sub run
     my $query = $parsed->{targets}[0];
     my $pid;
     if ( defined $query ) {
-        my $pf = AAPP::Plan::plan_file_quiet( $query, 'plan' );
-        if ( !defined $pf ) {
+        my ( $p_rc, $pf ) = AAPP::Plan::plan_file( $query, 'plan' );
+        if ( $p_rc != RETURN_OK ) {
             return AAPP::Runner::refusal("No plan '$query' in .plans/current/; see 'aapp help plan'");
         }
         $pid = AAPP::Plan::id_of($pf);
@@ -64,36 +64,13 @@ sub run
 }
 
 # Usage     : my $ok = issue_check('101')
-# Purpose   : The check of an issue target: an issue's id without the '#' (AAPP::State::issue_id_body).
+# Purpose   : The check of an issue target: an issue's id without the '#' (AAPP::State::issue_id_valid).
 # Returns   : 1 or 0.
 sub issue_check
 {
     my ($given) = @_;
     require AAPP::State;
-    return defined AAPP::State::issue_id_body($given) ? 1 : 0;
-}
-
-# Usage     : return outcome(sub { ... }, 'Nothing changed.' [, sub { \%data }])
-# Purpose   : A command's answer from engine steps that print their own lines (AAPP::Util::call_with_message):
-#             a result the code returns gains the caught lines as notices; a bare RETURN_OK takes the
-#             first caught line as its message and the data the third argument gives; any other number
-#             is a failure, its [ ERROR ] lines (else the fallback) the message, its number the rc.
-# Returns   : The result.
-sub outcome
-{
-    my ( $code, $fallback, $data ) = @_;
-    my ( $answer, $why, $notes ) = AAPP::Util::call_with_message($code);
-    my @notices = map { [ 'info', 'plan', $_ ] } @{ $notes // [] };
-    if ( ref($answer) eq 'HASH' ) {
-        unshift @{ $answer->{notices} }, @notices;
-        $answer->{data} //= {};
-        return $answer;
-    }
-    if ( defined $answer && $answer == RETURN_OK ) {
-        my $first = shift(@notices);
-        return { rc => RETURN_OK, message => $first ? $first->[2] : '', data => $data ? $data->() : {}, notices => \@notices };
-    }
-    return { rc => defined $answer ? $answer : RETURN_FAIL, message => $why ne '' ? $why : $fallback, data => {}, notices => \@notices };
+    return AAPP::State::issue_id_valid($given);
 }
 
 # Usage     : my $data = lifecycle_data($plan_file)
@@ -119,13 +96,13 @@ sub lifecycle_data
     };
 }
 
-# Usage     : return result($message, \%data [, @notices])
-# Purpose   : A plan command's result after a change: its message, its fields, its info lines.
+# Usage     : return result($message, \%data)
+# Purpose   : A plan command's result after a change: its message and its fields.
 # Returns   : The result.
 sub result
 {
-    my ( $message, $data, @notices ) = @_;
-    return { rc => RETURN_OK, message => $message, data => $data // {}, notices => [ map { [ 'info', 'plan', $_ ] } @notices ] };
+    my ( $message, $data ) = @_;
+    return { rc => RETURN_OK, message => $message, data => $data // {} };
 }
 
 # Usage     : my $answer = kind_switch('start', 'P-12', @rest)
@@ -148,9 +125,9 @@ sub kind_switch
     if ( !defined $num || $query =~ m{/} ) {
         return AAPP::Runner::refusal("'$query' is no plan id (P-<n>, <n> or its file name); see 'aapp help plan'");
     }
-    my $file = AAPP::Plan::plan_file_quiet( $query, $word );
-    if ( !defined $file ) {
-        if ( $word eq 'done' && defined AAPP::Plan::plan_file_quiet( $query, $word, 'done' ) ) {
+    my ( $f_rc, $file ) = AAPP::Plan::plan_file( $query, $word );
+    if ( $f_rc != RETURN_OK ) {
+        if ( $word eq 'done' && ( AAPP::Plan::plan_file( $query, $word, 'done' ) )[0] == RETURN_OK ) {
             return AAPP::Runner::delegate( 'AAPP::Runner::Plan', 'plan word', \@WORDS, $word, $query, @rest );
         }
         return AAPP::Runner::refusal("No plan P-$num in .plans/current/.");
@@ -179,7 +156,7 @@ sub is_word
 
 # Usage     : my $result = switchboard([$pid])
 # Purpose   : The planning switchboard: the commands that inspect, bind, plan and abandon plans; with a
-#             plan, the commands for it first. Printed unless json.
+#             plan, the commands for it first, as its view.
 # Returns   : The result: plan_id ('' without one).
 sub switchboard
 {
@@ -209,10 +186,7 @@ sub switchboard
         '',
         'To draft or execute blueprints:',
         "  Use '/plan <idea>' or '/aapp-plan <idea>' in your AI agent chat.";
-    if ( !$AAPP::Runner::global_json ) {
-        AAPP::Plan::say_line(@lines);
-    }
-    return { rc => RETURN_OK, message => '', data => { plan_id => $pid // '' }, notices => [] };
+    return { rc => RETURN_OK, message => '', data => { plan_id => $pid // '' }, view => \@lines };
 }
 
 1;

@@ -10,7 +10,7 @@ use File::Basename ();
 use File::Path     ();
 use AAPP::CommitEngine ();
 use AAPP::Config ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR STASH_REF_PREFIX);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR STASH_REF_PREFIX);
 use AAPP::Issue  ();
 use AAPP::JSON   ();
 use AAPP::Logger   ();
@@ -41,15 +41,15 @@ our %SPEC = (
     texts    => 0,
 );
 
-# The handle a group abort's summary and question go to while the rest of the output is caught: the
-# command's own standard output.
+# The handle a group abort's summary and question go to: the command's own standard output.
 our $ASK_OUT;
 
 # Usage     : AAPP::Runner::Plan::Abort->run($id, [keep-branch], [keep-review], [force], [force-cleanup], [confirm], [reason "<text>"])
 # Purpose   : 'aapp plan abort': `done` without the code. The plan (a group with its open members) moves
 #             to aborted/ with a ledger row, its issue back to Incubated, in one commit; then its worktree
 #             and branch go. Every refusal comes before any change.
-# Returns   : The result: plan_id, file, status, branch, commit; a refusal before any change on error.
+# Returns   : The result: plan_id, file, status, branch, commit (rc RETURN_WARN when a later step warned);
+#             a refusal before any change on error.
 sub run
 {
     my ( $class, @args ) = @_;
@@ -61,55 +61,58 @@ sub run
     if ( $ab{reason} =~ /\n/ ) {
         return AAPP::Runner::refusal('The reason must be a single line.');
     }
-    STDOUT->flush();
-    open( my $terminal, '>&', \*STDOUT ) or die "System: cannot keep stdout for the abort question: $!\n";
-    local $ASK_OUT = $terminal;
+    local $ASK_OUT = \*STDOUT;
     my %data;
-    return AAPP::Runner::Plan::outcome( sub { return abort_plan( $parsed->{targets}[0], \%ab, \%data ) }, 'Nothing was aborted.', sub { return \%data } );
+    my ( $a_rc, $message ) = abort_plan( $parsed->{targets}[0], \%ab, \%data );
+    if ( $a_rc != RETURN_OK && $a_rc != RETURN_WARN ) {
+        return AAPP::Runner::refusal( $message, $a_rc );
+    }
+    return { %{ AAPP::Runner::Plan::result( $message, \%data ) }, rc => $a_rc };
 }
 
-# Usage     : my $rc = abort_plan($id, \%ab, \%data)
+# Usage     : my ( $rc, $message ) = abort_plan($id, \%ab, \%data)
 # Purpose   : The checks and the abort; %data gets the aborted plan's fields (lifecycle_data).
-# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+# Returns   : (RETURN_OK or RETURN_WARN, message), or (RETURN_FAIL or RETURN_ERROR, message).
 sub abort_plan
 {
     my ( $query, $abref, $data ) = @_;
     my %ab = %{$abref};
     my $n = $query =~ s/\.md$//r;
     my $mini = AAPP::MiniPlan::of_name($n);
-    if ( defined $mini && $mini->{kind} eq 'issue' && defined AAPP::Plan::silently( sub { return AAPP::State::issue_fix_id($n) } ) ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Abort Refusal] $n is an issue's mini plan; drop it with 'aapp issue abort $mini->{key}'." );
-        return RETURN_FAIL;
+    if ( defined $mini && $mini->{kind} eq 'issue' && ( AAPP::State::issue_fix_id($n) )[0] == RETURN_OK ) {
+        return ( RETURN_FAIL, "[Abort Refusal] $n is an issue's mini plan; drop it with 'aapp issue abort $mini->{key}'." );
     }
     if ( defined $mini && $mini->{kind} ne 'issue' ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Abort Refusal] $n is the mini plan of $mini->{label}; a plan abort does not drop it." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Abort Refusal] $n is the mini plan of $mini->{label}; a plan abort does not drop it." );
     }
-    my $pf = AAPP::Plan::plan_file( $query, 'abort' );
-    if ( !defined $pf ) {
-        return RETURN_FAIL;
+    my ( $p_rc, $pf ) = AAPP::Plan::plan_file( $query, 'abort' );
+    if ( $p_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $pf );
     }
     $ab{pf}  = $pf;
     $ab{pid} = AAPP::Plan::id_of($pf);
-    if ( gather( \%ab ) != RETURN_OK ) {
-        return RETURN_FAIL;
+    my ( $c_rc, $c_why ) = gather( \%ab );
+    if ( $c_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $c_why );
     }
     require AAPP::Governance;
-    if ( AAPP::Governance::check_gate( 'abort', $ab{pid}, $pf ) != RETURN_OK ) {
-        return RETURN_FAIL;
+    my ( $g_rc, $g_why ) = AAPP::Governance::check_gate( 'abort', $ab{pid}, $pf );
+    if ( $g_rc == RETURN_FAIL ) {
+        return ( RETURN_FAIL, $g_why );
     }
-    my $rc = archive( \%ab );
-    if ( $rc == RETURN_OK ) {
+    AAPP::Logger::print_msg( $g_rc, $g_why, 1 );
+    my ( $rc, $message ) = archive( \%ab );
+    if ( $rc == RETURN_OK || $rc == RETURN_WARN ) {
         my $aborted = AAPP::State::plans_root() . '/aborted/' . File::Basename::basename($pf);
         %{$data} = %{ AAPP::Runner::Plan::lifecycle_data( -f $aborted ? $aborted : $pf ) };
     }
-    return $rc;
+    return ( $rc, $message );
 }
 
-# Usage     : my $rc = gather(\%ab)
+# Usage     : my ( $rc, $message ) = gather(\%ab)
 # Purpose   : A group's open and archived members and its feature branch; every worktree and issue check;
 #             a group abort's summary and confirmation.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line (nothing changed).
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message) with nothing changed.
 sub gather
 {
     my ($ab) = @_;
@@ -130,12 +133,14 @@ sub gather
         $ab->{fb_parent} = AAPP::State::plan_base_branch($pf) // '';
     }
     foreach my $mf ( @{ $ab->{open} }, $pf ) {
-        if ( check_worktree( $mf, AAPP::Plan::id_of($mf), $ab ) != RETURN_OK || check_issue($mf) != RETURN_OK ) {
-            return RETURN_FAIL;
+        foreach my $check ( [ check_worktree( $mf, AAPP::Plan::id_of($mf), $ab ) ], [ check_issue($mf) ] ) {
+            if ( $check->[0] != RETURN_OK ) {
+                return ( RETURN_FAIL, $check->[1] );
+            }
         }
     }
     if ( !$ab->{group} ) {
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
     my @out = ("⚠️  [Abort] Aborting group $ab->{pid} removes the whole group:");
     foreach my $mf ( @{ $ab->{open} } ) {
@@ -150,17 +155,14 @@ sub gather
         my $on = AAPP::State::group_landing($pf) eq 'parent' && $ab->{fb_parent} ne '' ? " (their code stays on '$ab->{fb_parent}')" : '';
         push @out, "   • archived members: $done$on";
     }
-    if ( $ab->{confirm} || !-t STDIN ) {
-        AAPP::Plan::say_line(@out);
-    }
     if ( $ab->{confirm} ) {
-        return RETURN_OK;
+        AAPP::Logger::print_msg( RETURN_OK, join( "\n", @out ), 1 );
+        return ( RETURN_OK, '' );
     }
     if ( !-t STDIN ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Abort Refusal] A group abort needs a confirmation: answer the prompt on a terminal, or add 'confirm'. Nothing changed." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, join( "\n", "[Abort Refusal] A group abort needs a confirmation: answer the prompt on a terminal, or add 'confirm'. Nothing changed.", @out ) );
     }
-    # The person reads the summary and answers on the terminal, while the rest of the output is caught.
+    # The person reads the summary and answers on the terminal.
     my $out = $ASK_OUT // \*STDOUT;
     print {$out} map {"$_\n"} @out;
     print {$out} "Abort group $ab->{pid}? [y/N] ";
@@ -168,10 +170,9 @@ sub gather
     my $answer = <STDIN> // '';
     chomp $answer;
     if ( $answer ne 'y' && $answer ne 'Y' ) {
-        AAPP::Logger::print_msg( 'ERROR', '[Abort Refusal] Nothing changed.' );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, '[Abort Refusal] Nothing changed.' );
     }
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : my $text = shas($plan_file)
@@ -183,56 +184,51 @@ sub shas
     return join( ', ', map {"`$_`"} AAPP::State::plan_commits($pf) );
 }
 
-# Usage     : my $rc = check_worktree($plan_file, 'P-12', \%ab)
+# Usage     : my ( $rc, $message ) = check_worktree($plan_file, 'P-12', \%ab)
 # Purpose   : The plan's worktree may be removed: not the one this runs in, clean (or 'force'), no
 #             sensitive ignored files (or quarantine on, or 'force-cleanup').
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message).
 sub check_worktree
 {
     my ( $pf, $pid, $ab ) = @_;
     my ( $wt, undef, $rel ) = AAPP::Plan::worktree_abs($pf);
     if ( !defined $wt || !-d $wt ) {
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
     my $here = Cwd::abs_path( AAPP::Paths::resolve()->{root} // '.' ) // '';
     if ( $here eq ( Cwd::abs_path($wt) // '' ) ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Abort Refusal] This is ${pid}'s own worktree, which the abort removes; run it from the main checkout: cd " . AAPP::Paths::resolve()->{primary_root} );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Abort Refusal] This is ${pid}'s own worktree, which the abort removes; run it from the main checkout: cd " . AAPP::Paths::resolve()->{primary_root} );
     }
     my ( undef, $dirty ) = AAPP::Git::Index::status( { dir => $wt } );
     if ( @{$dirty} && !$ab->{force} ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Abort Refusal] ${pid}'s worktree $rel has uncommitted changes:" );
-        AAPP::Logger::print_msg( 'ERROR', "     $_->{xy} $_->{path}" ) foreach @{$dirty};
-        AAPP::Logger::print_msg( 'ERROR', "   Commit or stash them, or discard them with: aapp plan abort $pid force" );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, join( "\n", "[Abort Refusal] ${pid}'s worktree $rel has uncommitted changes:", ( map {"     $_->{xy} $_->{path}"} @{$dirty} ),
+            "   Commit or stash them, or discard them with: aapp plan abort $pid force" ) );
     }
     my @files = AAPP::Plan::ignored_files($wt);
     if ( @files && ( AAPP::Config::get('aapp.quarantineIgnored') // 'false' ) ne 'true' && !$ab->{forceclean} ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Abort Refusal] Removing $rel would delete ignored files: @files" );
-        AAPP::Logger::print_msg( 'ERROR', '   Back them up, set aapp.quarantineIgnored true, or add: force-cleanup' );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Abort Refusal] Removing $rel would delete ignored files: @files\n   Back them up, set aapp.quarantineIgnored true, or add: force-cleanup" );
     }
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
-# Usage     : my $rc = check_issue($plan_file)
+# Usage     : my ( $rc, $message ) = check_issue($plan_file)
 # Purpose   : A named Target Issue must exist (as `done` requires).
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message).
 sub check_issue
 {
     my ($pf) = @_;
     my $n = AAPP::Plan::target_issue($pf);
     if ( defined $n && !defined AAPP::State::ledger_locate($n) ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Abort Refusal] Target issue #$n is in neither ISSUES.md nor done/000-issues-archive.md." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Abort Refusal] Target issue #$n is in neither ISSUES.md nor done/000-issues-archive.md." );
     }
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
-# Usage     : my $rc = archive(\%ab)
+# Usage     : my ( $rc, $message ) = archive(\%ab)
 # Purpose   : The archive commit (with a snapshot put back on failure), then the buffers, hotfix refs,
-#             worktrees, branches and the observers.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+#             worktrees, branches and the observers; their lines print as steps.
+# Returns   : (RETURN_OK, message), (RETURN_WARN, message) when a step after the commit warned, or
+#             (RETURN_FAIL, message) with nothing changed.
 sub archive
 {
     my ($ab)  = @_;
@@ -241,10 +237,10 @@ sub archive
     my @keep  = ( ( map { 'current/' . File::Basename::basename($_) } glob("$plans/current/*.md") ), $LEDGER, AAPP::State::ledger_commit_paths( 'issues', 'roadmap' ),
         $AAPP::Plan::QUEUE_FILE );
     my %snap = map { $_ => AAPP::Plan::snapshot("$plans/$_") } grep { -f "$plans/$_" } @keep;
-    @{$ab}{qw(paths new dests issues)} = ( [], [], [], [] );
+    @{$ab}{qw(paths new dests issues rc)} = ( [], [], [], [], RETURN_OK );
     my $undo = sub {
         my ($unstaged) = @{ $ab->{paths} } ? AAPP::Git::Index::unstage( $ab->{paths}, { dir => $plans } ) : (RETURN_OK);
-        AAPP::Logger::print_msg( 'WARN', "[Abort] Could not unstage @{ $ab->{paths} } in $plans: " . AAPP::Git::last_error() ) if $unstaged != RETURN_OK;
+        AAPP::Logger::print_msg( RETURN_WARN, "[Abort] Could not unstage @{ $ab->{paths} } in $plans: " . AAPP::Git::last_error(), 1 ) if $unstaged != RETURN_OK;
         AAPP::Plan::undo_new( @{ $ab->{new} } );
         AAPP::Plan::rollback_files( $plans, \%snap );
         return RETURN_FAIL;
@@ -256,21 +252,17 @@ sub archive
         my $rc;
         ( $rc, @amend_rels ) = AAPP::Plan::close_requests( $pf, $pid, 'abort' );
         if ( $rc != RETURN_OK ) {
-            return $undo->();
+            $undo->();
+            return ( RETURN_FAIL, $amend_rels[0] );
         }
         $ab->{withdrawn} = [ map {"R$_->{n}"} grep { $_->{requester} eq $pid && $_->{state} eq 'closed · withdrawn' } defined $own_ledger ? AAPP::State::amend_requests($own_ledger) : () ];
     }
-    foreach my $mf ( @{ $ab->{open} } ) {
-        if ( archive_one( $mf, "Group $pid aborted: $ab->{reason}", 1, $ab ) != RETURN_OK ) {
+    foreach my $one ( ( map { [ $_, "Group $pid aborted: $ab->{reason}", 1 ] } @{ $ab->{open} } ), [ $pf, $ab->{reason}, 0 ] ) {
+        my ( $o_rc, $o_why ) = archive_one( @{$one}, $ab );
+        if ( $o_rc != RETURN_OK ) {
             $undo->();
-            AAPP::Logger::print_msg( 'ERROR', '[Abort] Archiving failed; nothing changed.' );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, "[Abort] Archiving failed; nothing changed.\n   $o_why" );
         }
-    }
-    if ( archive_one( $pf, $ab->{reason}, 0, $ab ) != RETURN_OK ) {
-        $undo->();
-        AAPP::Logger::print_msg( 'ERROR', '[Abort] Archiving failed; nothing changed.' );
-        return RETURN_FAIL;
     }
     AAPP::Plan::queue_prune($_) foreach map { AAPP::Plan::id_of($_) } @{ $ab->{dests} };
     foreach my $f ( $LEDGER, AAPP::State::ledger_commit_paths( 'issues', 'roadmap' ), $AAPP::Plan::QUEUE_FILE ) {
@@ -281,17 +273,17 @@ sub archive
     my %seen;
     my @paths   = grep { !$seen{$_}++ } @{ $ab->{paths} };
     my $subject = $ab->{group} ? "plan(abort): archive group $pid to aborted/" : "plan(abort): archive $pid to aborted/";
-    if ( AAPP::CommitEngine::plans_commit( $subject, @paths ) != RETURN_OK ) {
+    my ( $c_rc, $c_why ) = AAPP::CommitEngine::plans_commit( $subject, @paths );
+    if ( $c_rc != RETURN_OK ) {
         $undo->();
-        AAPP::Logger::print_msg( 'ERROR', "[Abort] The archive commit failed; the plan and ledgers are restored and no worktree or branch was removed. Run 'aapp plan abort $pid' again." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL,
+            "[Abort] The archive commit failed; the plan and ledgers are restored and no worktree or branch was removed. Run 'aapp plan abort $pid' again.\n   $c_why" );
     }
     my $bname = File::Basename::basename($pf);
-    AAPP::Logger::print_msg( 'NOTICE', "🗑️  [Abort] Plan '$pid' archived to aborted/$bname." );
-    AAPP::Plan::say_line( "   Reason       : $ab->{reason}", "   Ledger       : $plans/$LEDGER" );
+    my @lines = ( "🗑️  [Abort] Plan '$pid' archived to aborted/$bname.", "   Reason       : $ab->{reason}", "   Ledger       : $plans/$LEDGER" );
     AAPP::Plan::freed_notice( @{ $ab->{freed} } );
     if ( @{ $ab->{issues} } ) {
-        AAPP::Plan::say_line( '   Issue        :' . join( '', map {" #$_"} @{ $ab->{issues} } ) . ' back to 🟡 Incubated (not closed)' );
+        push @lines, '   Issue        :' . join( '', map {" #$_"} @{ $ab->{issues} } ) . ' back to 🟡 Incubated (not closed)';
         AAPP::Issue::issue_send_refine($_) foreach @{ $ab->{issues} };
     }
     my @removed;
@@ -301,7 +293,7 @@ sub archive
         my $scratch = AAPP::Paths::scratch_path($did);
         unlink($scratch) if defined $scratch && -f $scratch;
         AAPP::Paths::remove_plan_rfcs($did) unless $ab->{keep_review};
-        drop_hotfix_refs($dest) if !AAPP::State::plan_worktree($dest);
+        drop_hotfix_refs( $dest, $ab ) if !AAPP::State::plan_worktree($dest);
         push @removed, $did if teardown( $dest, $did, $ab );
     }
     if ( $ab->{fb} ne '' ) {
@@ -309,19 +301,19 @@ sub archive
         drop_branch( $ab->{fb}, $done ne '' ? "Code of archived members went with it: $done." : '', $ab->{fb_parent}, $ab );
     }
     if ( @{ $ab->{done} } ) {
-        AAPP::Logger::print_msg( 'INFO', '[Abort] Archived members stay in done/ with their ledger rows and closed issues: ' . join( ', ', @{ $ab->{done} } ) . '.' );
+        AAPP::Logger::print_msg( RETURN_OK, '[Abort] Archived members stay in done/ with their ledger rows and closed issues: ' . join( ', ', @{ $ab->{done} } ) . '.', 1 );
     }
     foreach my $dest ( @{ $ab->{dests} } ) {
         my $why = $dest eq "$plans/aborted/$bname" ? $ab->{reason} : "Group $pid aborted: $ab->{reason}";
         observe( $dest, AAPP::Plan::id_of($dest), $why, $ab, \@removed );
     }
-    return RETURN_OK;
+    return ( $ab->{rc}, join( "\n", @lines ) );
 }
 
-# Usage     : my $rc = archive_one($plan_file, $reason, $in_group_abort, \%ab)
+# Usage     : my ( $rc, $message ) = archive_one($plan_file, $reason, $in_group_abort, \%ab)
 # Purpose   : Moves one plan to aborted/ with its header, Change Log line, ledger row, issue and group
 #             edits. No commit: the paths, the files it made and the issues it reopened go to %ab.
-# Returns   : RETURN_OK, or RETURN_ERROR.
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, message).
 sub archive_one
 {
     my ( $pf, $reason, $in_group, $ab ) = @_;
@@ -332,13 +324,14 @@ sub archive_one
     my $today = AAPP::Plan::today();
     my $empty = AAPP::Runner::Plan::Start::protocol_kind($pf);
     File::Path::make_path( "$plans/aborted", { error => \my $err } );
-    if ( AAPP::Plan::plan_move( $pf, $dest ) != RETURN_OK ) {
-        return RETURN_ERROR;
+    my ( $m_rc, $m_why ) = AAPP::Plan::plan_move( $pf, $dest );
+    if ( $m_rc != RETURN_OK ) {
+        return ( RETURN_ERROR, $m_why );
     }
     push @{ $ab->{new} }, $dest;
     push @{ $ab->{paths} }, "current/$bname", "aborted/$bname";
     push @{ $ab->{dests} }, $dest;
-    my $edited = AAPP::Plan::plan_edit(
+    my ( $edited, $e_why ) = AAPP::Plan::plan_edit(
         $dest,
         sub {
             my ($doc) = @_;
@@ -351,51 +344,64 @@ sub archive_one
         }
     );
     if ( $edited != RETURN_OK ) {
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, $e_why );
     }
     my $led = "$plans/$LEDGER";
     if ( !-f $led ) {
         my @head = ( '# 🗑️ Aborted Plans Ledger', '', 'Append-only ledger of plans abandoned with `aapp plan abort`.', '',
             '| Date Aborted | Plan ID | Plan File | Target Issue / Milestone | Reason | Commits |', '| :--- | :--- | :--- | :--- | :--- | :--- |' );
         if ( AAPP::Plan::write_lines( $led, \@head ) != RETURN_OK ) {
-            return RETURN_ERROR;
+            return ( RETURN_ERROR, "[Abort] Could not write $led." );
         }
         push @{ $ab->{new} }, $led;
     }
     my $row = "| $today | `$pid` | [`$bname`]($bname) | " . AAPP::Plan::target_cell($dest) . ' | ' . ( $reason =~ s/\|/\\|/gr ) . ' | ' . ( shas($dest) || 'none' ) . ' |';
     if ( AAPP::Plan::archive_ledger_add( $led, $row ) != RETURN_OK ) {
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, "[Abort] Could not add $pid to $led." );
     }
     my $issue = AAPP::Plan::target_issue($dest);
     if ( defined $issue && index( AAPP::State::ledger_row($issue) // '', "](current/$bname)" ) >= 0 ) {
-        if ( AAPP::Issue::mark_incubated( $issue, "[$pid](aborted/$bname)" ) != RETURN_OK ) {
-            return RETURN_ERROR;
+        my ( $i_rc, $i_why ) = AAPP::Issue::mark_incubated( $issue, "[$pid](aborted/$bname)" );
+        if ( $i_rc != RETURN_OK ) {
+            return ( RETURN_ERROR, $i_why );
         }
         push @{ $ab->{issues} }, $issue;
     }
     if ( !defined AAPP::Plan::ledger_relink( "current/$bname", "aborted/$bname" ) ) {
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, "[Abort] Could not write the issue links to aborted/$bname." );
     }
     my $grp = AAPP::State::plan_field( $dest, 'Group' ) // '';
     if ( !$in_group && $grp ne '' ) {
         my $gf = AAPP::Plan::member_file($grp);
         if ( defined $gf && AAPP::State::is_group_plan($gf) ) {
-            if ( AAPP::Plan::set_member( $gf, $pid, 'remove' ) != RETURN_OK ) {
-                return RETURN_ERROR;
+            my ( $s_rc, $s_why ) = AAPP::Plan::set_member( $gf, $pid, 'remove' );
+            if ( $s_rc != RETURN_OK ) {
+                return ( RETURN_ERROR, $s_why );
             }
             push @{ $ab->{paths} }, 'current/' . File::Basename::basename($gf);
         }
     }
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
-# Usage     : drop_hotfix_refs($archived_plan_file)
+# Usage     : warned(\%ab, $message)
+# Purpose   : A warning step after the abort's commit; the abort's rc becomes RETURN_WARN.
+# Returns   : RETURN_WARN.
+sub warned
+{
+    my ( $ab, $message ) = @_;
+    AAPP::Logger::print_msg( RETURN_WARN, $message, 1 );
+    $ab->{rc} = RETURN_WARN;
+    return RETURN_WARN;
+}
+
+# Usage     : drop_hotfix_refs($archived_plan_file, \%ab)
 # Purpose   : A blocked plan's work set aside by `hotfix` is never put back: the refs that keep it go,
 #             the stashes stay in the list.
 # Returns   : RETURN_OK.
 sub drop_hotfix_refs
 {
-    my ($dest) = @_;
+    my ( $dest, $ab ) = @_;
     my $line = AAPP::State::plan_field( $dest, 'Blocked On' );
     if ( !defined $line ) {
         return RETURN_OK;
@@ -410,10 +416,10 @@ sub drop_hotfix_refs
         }
         my ($deleted) = AAPP::Git::Refs::delete_ref( $ref, { dir => $root } );
         if ( $deleted != RETURN_OK ) {
-            AAPP::Logger::print_msg( 'WARN', "[Abort] Could not delete $ref; delete it with 'git update-ref -d $ref'." );
+            warned( $ab, "[Abort] Could not delete $ref; delete it with 'git update-ref -d $ref'." );
             next;
         }
-        AAPP::Logger::print_msg( 'NOTICE', "📦 [Abort] The work set aside for #$n stays in the stash list as commit $sha; 'aapp issue close $n' no longer puts it back." );
+        AAPP::Logger::print_msg( RETURN_OK, "📦 [Abort] The work set aside for #$n stays in the stash list as commit $sha; 'aapp issue close $n' no longer puts it back.", 1 );
     }
     return RETURN_OK;
 }
@@ -428,8 +434,8 @@ sub teardown
     if ( !defined $wt ) {
         my $shas = shas($dest);
         if ( $shas ne '' && !AAPP::State::is_group_plan($dest) ) {
-            AAPP::Logger::print_msg( 'INFO', "[Abort] $pid has no plan worktree: its commits stay on the branch they were made on, nothing is reverted: $shas" );
-            AAPP::Plan::say_line('   Its CHANGELOG.md entry stays too.');
+            AAPP::Logger::print_msg( RETURN_OK,
+                "[Abort] $pid has no plan worktree: its commits stay on the branch they were made on, nothing is reverted: $shas\n   Its CHANGELOG.md entry stays too.", 1 );
         }
         return 0;
     }
@@ -439,13 +445,13 @@ sub teardown
         if ( @files && ( AAPP::Config::get('aapp.quarantineIgnored') // '' ) eq 'true' ) {
             my ( $rc, $failed ) = AAPP::Plan::quarantine( $wt, $pid, @files );
             if ( $rc != RETURN_OK ) {
-                AAPP::Logger::print_msg( 'WARN', "[Abort] Could not quarantine $failed; the worktree $rel is kept. Remove it with 'git worktree remove --force $rel'." );
+                warned( $ab, "[Abort] Could not quarantine $failed; the worktree $rel is kept. Remove it with 'git worktree remove --force $rel'." );
                 return 0;
             }
         }
         AAPP::Plan::drop_worktree($wt);
         if ( !-d $wt ) {
-            AAPP::Logger::print_msg( 'NOTICE', "🧹 [Abort] Removed worktree $rel." );
+            AAPP::Logger::print_msg( RETURN_OK, "🧹 [Abort] Removed worktree $rel.", 1 );
             $removed = 1;
         }
     }
@@ -464,16 +470,16 @@ sub drop_branch
         return RETURN_OK;
     }
     if ( $ab->{keep} ) {
-        AAPP::Logger::print_msg( 'INFO', "Branch '$br' preserved." );
+        AAPP::Logger::print_msg( RETURN_OK, "[Abort] Branch '$br' preserved.", 1 );
         return RETURN_OK;
     }
     my $sha = AAPP::Plan::short_sha($br);
     my ($deleted) = AAPP::Git::Refs::branch_delete($br);
     if ( $deleted == RETURN_OK ) {
-        AAPP::Logger::print_msg( 'WARN', "[Abort] Deleted branch '$br' (was $sha) with its commits." . ( $note ne '' ? " $note" : '' ) );
+        warned( $ab, "[Abort] Deleted branch '$br' (was $sha) with its commits." . ( $note ne '' ? " $note" : '' ) );
         AAPP::Plan::issues_follow_branch( $br, $parent );
     } else {
-        AAPP::Logger::print_msg( 'WARN', "[Abort] Could not delete branch '$br'; delete it with 'git branch -D $br'." );
+        warned( $ab, "[Abort] Could not delete branch '$br'; delete it with 'git branch -D $br'." );
     }
     return RETURN_OK;
 }
@@ -489,7 +495,7 @@ sub observe
         plan_file => AAPP::JSON::json_str( 'aborted/' . File::Basename::basename($dest) ), reason => AAPP::JSON::json_str($reason),
         worktree => AAPP::JSON::json_str( $wt // '' ), branch => AAPP::JSON::json_str( $br // '' ), commits => AAPP::Plan::hook_list( AAPP::State::plan_commits($dest) ) );
     if ( AAPP::Plan::hook( 'post-abort', $data ) != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'WARN', '[Abort] A post-abort hook failed; the abort stands.' );
+        warned( $ab, '[Abort] A post-abort hook failed; the abort stands.' );
     }
     my $n = AAPP::Plan::target_issue($dest);
     AAPP::Logger::log_event( 'plan', 'abort', {

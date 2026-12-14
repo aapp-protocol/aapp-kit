@@ -6,7 +6,6 @@ use utf8;
 use 5.026;
 
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
-use AAPP::Logger ();
 use AAPP::Review ();
 use AAPP::Runner ();
 use AAPP::Util   ();
@@ -29,18 +28,17 @@ sub run
     if ( $rc != RETURN_OK ) {
         return AAPP::Runner::refusal($parsed);
     }
-    my ( $p_rc, $why, $notes ) = AAPP::Util::call_with_message( sub { my @r = AAPP::Review::plan( $parsed->{targets}[0] ); return \@r } );
-    my ( $found, $plan ) = @{$p_rc};
+    my ( $found, $plan ) = AAPP::Review::plan( $parsed->{targets}[0] );
     if ( $found != RETURN_OK ) {
-        return { rc => $found, message => $why ne '' ? $why : "No plan '$parsed->{targets}[0]'.", data => {}, notices => [] };
+        return AAPP::Runner::refusal( $plan, $found );
     }
     my @open = AAPP::Review::gate( $plan->{file} );
     my %data = ( plan_id => "$plan->{id}", open => \@open );
     if ( !@open ) {
-        return { rc => RETURN_OK, message => "review check: $plan->{id} clear.", data => \%data, notices => [] };
+        return { rc => RETURN_OK, message => "review check: $plan->{id} clear.", data => \%data };
     }
     my $message = join( "\n   ", "review check: $plan->{id} has " . scalar(@open) . ' open item(s):', map {"  $_"} @open );
-    return { rc => RETURN_FAIL, message => $message, data => \%data, notices => [] };
+    return { rc => RETURN_FAIL, message => $message, data => \%data };
 }
 
 1;

@@ -76,8 +76,10 @@ sub deny_action
     } );
 
     if ( defined $tool_name && $tool_name ne '' ) {
-        my $r = AAPP::JSON::json_str($reason);
-        print STDOUT AAPP::JSON::json_obj(
+        # The agent's hook protocol: one decision document on stdout, a declared stream.
+        my $r   = AAPP::JSON::json_str($reason);
+        my $out = \*STDOUT;
+        print {$out} AAPP::JSON::json_obj(
             decision           => AAPP::JSON::json_str('deny'),
             reason             => $r,
             hookSpecificOutput => AAPP::JSON::json_obj(
@@ -87,7 +89,7 @@ sub deny_action
             ),
         ), "\n";
     }
-    print STDERR "❌ [Blast Radius Guard Violation] $reason\n";
+    AAPP::Logger::print_msg( RETURN_FAIL, "[Blast Radius Guard Violation] $reason", 0 );
     exit 2;
 }
 
@@ -175,6 +177,7 @@ sub run
     if ( defined $ENV{SKIP_BLAST_RADIUS} && $ENV{SKIP_BLAST_RADIUS} eq '1' ) {
         exit 0;
     }
+    AAPP::Logger::hook_start('write-guard');
 
     my $target_file = '';
     my $tool_name   = '';

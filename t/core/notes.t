@@ -8,6 +8,7 @@ use 5.026;
 use Cwd ();
 use File::Path ();
 use AAPP::Attribution ();
+use AAPP::Constants qw(%EXIT_FOR);
 use AAPP::Tests ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/notes.md. Run alone: prove -l t/core/notes.t
@@ -69,13 +70,13 @@ sub ai_commit
 }
 
 # Usage     : my $r = note($self, $sha, $identity, $text)
-# Purpose   : AAPP::Attribution::attribution_note on a commit; its return value becomes the exit.
+# Purpose   : AAPP::Attribution::attribution_note on a commit; its rc becomes the exit.
 # Returns   : The call result, exit set.
 sub note
 {
     my ( $self, @args ) = @_;
     my $r = $self->lib_call( 'attribution', 'attribution_note', @args );
-    $r->{exit} = $r->{ret}[0];
+    $r->{exit} = $EXIT_FOR{ $r->{ret}[0] };
     return $r;
 }
 

@@ -5,7 +5,7 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Constants qw(RETURN_OK);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN);
 use AAPP::Tests ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/plan_states.md. Run alone: prove -l t/core/plan_states.t
@@ -122,8 +122,10 @@ sub test_malformed_entries_skipped
     set( $self, 'bad2', '🔵|Name|Heading|not-a-number' );
     set( $self, 'bad3', '||Heading|5' );
     my $r = $self->lib_call( 'config', 'plan_states_load' );
-    my $warnings = () = $r->{err} =~ /^\[ WARN\s*\] Plan state '[^']+' skipped/mg;
-    $self->eq_or_die( $warnings, 3, 'one warning per malformed entry' );
+    $self->eq_or_die( $r->{ret}[0], RETURN_WARN, 'a skipped entry is a warning' );
+    my $warnings = () = $r->{ret}[1] =~ /^Plan state '[^']+' skipped/mg;
+    $self->eq_or_die( $warnings, 3, 'one line per malformed entry' );
+    $self->eq_or_die( $r->{err}, '', 'nothing printed' );
     $self->eq_or_die( status_line( $self, '🔷 Frozen' ), 'frozen', 'the registry still resolves' );
     $self->true_or_die( !defined status_line( $self, '🔵 Name' ), 'a skipped entry resolves to nothing' );
     return 1;

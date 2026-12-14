@@ -6,11 +6,10 @@ use utf8;
 use 5.026;
 
 use File::Basename ();
-use File::Spec     ();
 use POSIX          ();
 use AAPP::CommitEngine ();
 use AAPP::Config       ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL DEFAULT_PAUSE_REASON);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL DEFAULT_PAUSE_REASON);
 use AAPP::Health ();
 use AAPP::JSON   ();
 use AAPP::Logger ();
@@ -82,7 +81,7 @@ sub hold
         my ( $rc, $sha ) = AAPP::Rebase::set_aside( $wt, $id );
         if ( $rc != RETURN_OK ) {
             _roll_back( \@stashes );
-            return ( RETURN_FAIL, "Failed to set the work in worktree '$wt' aside; the work already set aside is back." );
+            return ( RETURN_FAIL, "$sha\n   Failed to set the work in worktree '$wt' aside; the work already set aside is back." );
         }
         push @stashes, { worktree => $wt, branch => $branch, sha => $sha, tag => $id } if defined $sha;
     }
@@ -94,8 +93,10 @@ sub hold
             "# 🛑 PROJECT PAUSED (Circuit Breaker Active)\n* **Status:** PAUSED\n* **Timestamp:** $now\n* **Initiator:** $user\n* **Reason:** $reason\n\n"
                 . "All codebase modifications and commits are frozen across all worktrees.\nTo resume normal operations, run:\n```bash\n$AGAIN\n```\n" )
             or return _undo( \@stashes, "Cannot write .plans/$MARKER_NAME; nothing is paused." );
-        if ( AAPP::CommitEngine::plans_commit( "chore(pause): project paused - $reason", $MARKER_NAME ) != RETURN_OK ) {
-            AAPP::Logger::print_msg( 'WARN', "[Pause] Could not commit .plans/$MARKER_NAME; the team does not see the pause until it is committed." );
+        my ( $c_rc, $c_why ) = AAPP::CommitEngine::plans_commit( "chore(pause): project paused - $reason", $MARKER_NAME );
+        if ( $c_rc != RETURN_OK ) {
+            AAPP::Logger::print_msg( RETURN_WARN, $c_why, 1 );
+            AAPP::Logger::print_msg( RETURN_WARN, "[Pause] Could not commit .plans/$MARKER_NAME; the team does not see the pause until it is committed.", 1 );
         }
     }
     my $doc = AAPP::JSON::json_obj(
@@ -164,8 +165,9 @@ sub resume
     foreach my $s (@stashes) {
         my $wt = $s->{worktree} // '';
         next if !-d $wt;
-        if ( AAPP::Rebase::put_back( $wt, $s->{tag} // '', $AGAIN ) != RETURN_OK ) {
-            return ( RETURN_FAIL, "The work set aside for worktree '$wt' could not be put back (stash " . ( $s->{sha} // '' ) . ', ' . ( $s->{tag} // '' )
+        my ( $b_rc, $b_why ) = AAPP::Rebase::put_back( $wt, $s->{tag} // '', $AGAIN );
+        if ( $b_rc != RETURN_OK ) {
+            return ( RETURN_FAIL, "$b_why\n   The work set aside for worktree '$wt' could not be put back (stash " . ( $s->{sha} // '' ) . ', ' . ( $s->{tag} // '' )
                     . "). The entry is kept and the project stays paused; resolve the conflicts in '$wt', then run '$AGAIN' again." );
         }
         push @restored, stash_data( $p, $s );
@@ -179,8 +181,10 @@ sub resume
     unlink( $p->{snapshot} ) if -f $p->{snapshot};
     if ( defined $p->{plans} && -f "$p->{plans}/$MARKER_NAME" ) {
         unlink("$p->{plans}/$MARKER_NAME");
-        if ( AAPP::CommitEngine::plans_commit( 'chore(resume): project resumed', $MARKER_NAME ) != RETURN_OK ) {
-            AAPP::Logger::print_msg( 'WARN', "[Resume] Could not commit the removal of .plans/$MARKER_NAME; commit it by hand." );
+        my ( $c_rc, $c_why ) = AAPP::CommitEngine::plans_commit( 'chore(resume): project resumed', $MARKER_NAME );
+        if ( $c_rc != RETURN_OK ) {
+            AAPP::Logger::print_msg( RETURN_WARN, $c_why, 1 );
+            AAPP::Logger::print_msg( RETURN_WARN, "[Resume] Could not commit the removal of .plans/$MARKER_NAME; commit it by hand.", 1 );
         }
     }
     my $drift = @drift ? 1 : 0;
@@ -373,8 +377,9 @@ sub _roll_back
 {
     my ($stashes) = @_;
     foreach my $s (@$stashes) {
-        AAPP::Logger::print_msg( 'WARN', "[Pause] Putting back $s->{sha} in '$s->{worktree}'." );
-        AAPP::Rebase::put_back( $s->{worktree}, $s->{tag}, $AGAIN );
+        AAPP::Logger::print_msg( RETURN_WARN, "[Pause] Putting back $s->{sha} in '$s->{worktree}'.", 1 );
+        my ( $b_rc, $b_why ) = AAPP::Rebase::put_back( $s->{worktree}, $s->{tag}, $AGAIN );
+        AAPP::Logger::print_msg( RETURN_WARN, $b_why, 1 ) if $b_rc != RETURN_OK;
     }
     return 1;
 }
@@ -390,19 +395,13 @@ sub _undo
 }
 
 # Usage     : my $n = _quiet_health($root)
-# Purpose   : Runs the planning health checks without their output.
+# Purpose   : The number of planning violations (AAPP::Health::planning_violations); 1 when it cannot count.
 # Returns   : The number of violations.
 sub _quiet_health
 {
     my ($root) = @_;
-    open( my $out, '>&', \*STDOUT ) or return 0;
-    open( my $err, '>&', \*STDERR ) or return 0;
-    open( STDOUT, '>', File::Spec->devnull() );
-    open( STDERR, '>', File::Spec->devnull() );
-    my $n = eval { AAPP::Health::check_planning_health($root) } // 1;
-    open( STDOUT, '>&', $out );
-    open( STDERR, '>&', $err );
-    return $n;
+    my ( $rc, $n ) = eval { AAPP::Health::planning_violations($root) };
+    return ( $rc // RETURN_FAIL ) == RETURN_OK ? $n : 1;
 }
 
 # Usage     : _observe($event, %data)
@@ -412,7 +411,7 @@ sub _observe
 {
     my ( $event, %data ) = @_;
     my $json = AAPP::Plan::hook_data( command => AAPP::JSON::json_str('pause'), map { $_ => $data{$_} } grep { exists $data{$_} } qw(event reason shared restored_count drift_found) );
-    AAPP::Logger::print_msg( 'WARN', "[Pause] A $event hook failed; the step stands." ) if AAPP::Plan::hook( $event, $json ) != RETURN_OK;
+    AAPP::Logger::print_msg( RETURN_WARN, "[Pause] A $event hook failed; the step stands.", 1 ) if AAPP::Plan::hook( $event, $json ) != RETURN_OK;
     return 1;
 }
 

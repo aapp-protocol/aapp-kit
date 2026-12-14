@@ -139,7 +139,10 @@ sub validate_idea
     if ( $title =~ /:/ ) {
         return ( RETURN_FAIL, "Title '$title' cannot contain colons." );
     }
-    my $max_len = AAPP::Pickup::pickup_title_max();
+    my ( $m_rc, $max_len ) = AAPP::Pickup::pickup_title_max();
+    if ( $m_rc != RETURN_OK ) {
+        return ( $m_rc, $max_len );
+    }
     if ( length($title) > $max_len ) {
         return ( RETURN_FAIL, "Title '$title' is " . length($title) . " characters; at most $max_len (aapp.pickupTitleMax)." );
     }

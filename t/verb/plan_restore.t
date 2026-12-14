@@ -74,7 +74,7 @@ sub test_restore_returns_plan_to_incubator
     my $r = $self->verb_call( 'plan', 'restore', $id, 'reason', 'needed after all' );
     exits_ok( $self, $r, 'restore exits 0' );
     $self->true_or_die( -f ".plans/current/$name" && !-e ".plans/aborted/$name", 'the plan moves back to current/' );
-    my $doc = AAPP::Doc::Plan->plan_read(".plans/current/$name");
+    my ( undef, $doc ) = AAPP::Doc::Plan->plan_read(".plans/current/$name");
     $self->eq_or_die( $doc->field('Status'), '🟣 Under Review', 'its status is Under Review' );
     $self->true_or_die( !defined $doc->field('Aborted'), 'its Aborted line is gone' );
     my @log = map { [ AAPP::Doc::Plan::field_parse($_) ] } $doc->section_lines('Change Log');
@@ -196,7 +196,7 @@ sub test_restore_resets_start_fields
     $self->true_or_die( defined AAPP::Tests::plan_value( ".plans/$rel", 'Worktree' ), 'the first start records a worktree' );
     aborted( $self, $id, 'reason', 'redraft' );
     exits_ok( $self, $self->verb_call( 'plan', 'restore', $id ), 'restore exits 0' );
-    my $doc = AAPP::Doc::Plan->plan_read(".plans/current/$name");
+    my ( undef, $doc ) = AAPP::Doc::Plan->plan_read(".plans/current/$name");
     $self->eq_or_die( $doc->field('Status'),  '🟣 Under Review', 'Status is Under Review' );
     $self->eq_or_die( $doc->field('Base'),    'none',            'Base is none' );
     $self->eq_or_die( $doc->field('Commits'), 'none',            'Commits is none' );
@@ -217,7 +217,7 @@ sub test_restore_walks_the_whole_header
     aborted_header( $self, $name, "* **Emergency Hotfixes:** #5\n* **Blocked On:** #7\n* **Also Closes:** #8\n* **Owner:** someone\n" );
     my $r = $self->verb_call( 'plan', 'restore', $id );
     exits_ok( $self, $r, 'restore exits 0' );
-    my $doc = AAPP::Doc::Plan->plan_read(".plans/current/$name");
+    my ( undef, $doc ) = AAPP::Doc::Plan->plan_read(".plans/current/$name");
     $self->true_or_die( !defined $doc->field('Emergency Hotfixes'), 'the run\'s hotfixes are removed' );
     $self->eq_or_die( $doc->field('Blocked On'),  '#7', 'Blocked On is kept' );
     $self->eq_or_die( $doc->field('Also Closes'), '#8', 'Also Closes is kept' );
@@ -237,7 +237,7 @@ sub test_restore_names_earlier_commits
     AAPP::Tests::write_text( $file, AAPP::Tests::read_text($file) =~ s/^\* \*\*Commits:\*\* .*$/* **Commits:** `abc1234`, `def5678`/mr );
     $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'fixture: recorded commits' );
     exits_ok( $self, $self->verb_call( 'plan', 'restore', $id, 'reason', 'back' ), 'restore exits 0' );
-    my $doc = AAPP::Doc::Plan->plan_read(".plans/current/$name");
+    my ( undef, $doc ) = AAPP::Doc::Plan->plan_read(".plans/current/$name");
     my @log = map { [ AAPP::Doc::Plan::field_parse($_) ] } $doc->section_lines('Change Log');
     $self->true_or_die( ( grep { ( $_->[1] // '' ) eq 'Plan restored: back; earlier commits: `abc1234`, `def5678`' } @log ), 'the change log names the earlier commits',
         join( "\n", map { $_->[1] // '' } @log ) );

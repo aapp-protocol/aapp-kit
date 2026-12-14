@@ -14,9 +14,9 @@ Run: `aapp test output_json`
 - `t/core/output_json.t::test_group_nests_members` -> a group lists its members and counts its ledger's requests, and members are not listed again at the top
 - `t/core/output_json.t::test_json_group_landing` -> a group carries `landing` (`feature` or `parent`); `feature_branch` is `null` for a `parent` group (P-206)
 - `t/core/output_json.t::test_json_open_corrections` -> `status json` carries `corrections`, after `plans`: an empty list without any; each open correction `plan_id`, `correction`, `by`, `in_work` (P-208)
-- `t/core/output_json.t::test_pickup_objects` -> a pickup item is `{title, text, files}` with existing files only; a missing one is a notice
+- `t/core/output_json.t::test_pickup_objects` -> a pickup item is `{title, text, files}` with existing files only; a missing one is a line on stderr
 - `t/core/output_json.t::test_same_items_as_terminal` -> the queue, plans and pickup items are those of the terminal briefing, in its order
 - `t/core/output_json.t::test_failure_is_error_document` -> a failing run prints the error document, its message also on stderr
-- `t/core/output_json.t::test_notices_grouped_by_level` -> `notices` holds `warning` then `info`, each item `{section, text}`
-- `t/core/output_json.t::test_sync_warning_in_notices` -> a failing tracker listing is a warning in `notices`, with nothing on stderr
+- `t/core/output_json.t::test_state_from_rc` -> the envelope's `state` is `notice` for `RETURN_OK`, `warning` for `RETURN_WARN` (exit 0), `error` in the error document; the envelope has no `notices`; `version` is `2.0`
+- `t/core/output_json.t::test_sync_warning_on_stderr` -> a failing tracker listing is a `WARN` line on stderr, and stdout holds the one document
 - `t/core/output_json.t::test_error_codes` -> usage errors are `usage`, a bad setting `invalid-setting` naming it, a failure `failed`, and a needed answer `confirm-needed`

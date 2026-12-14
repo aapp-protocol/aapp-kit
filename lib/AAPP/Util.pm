@@ -8,7 +8,7 @@ use 5.026;
 use Exporter 'import';
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 
-our @EXPORT_OK = qw(plan_number plan_sort args_read snake_word allow_list call_with_message);
+our @EXPORT_OK = qw(plan_number plan_sort args_read snake_word allow_list);
 
 # The counts a spec gives its targets and keywords, each with how many values it takes at least and at most.
 our %COUNTS = ( 'one' => [ 1, 1 ], 'optional' => [ 0, 1 ], 'one-plus' => [ 1, 0 ], 'optional-plus' => [ 0, 0 ] );
@@ -214,54 +214,6 @@ sub silent_check
         return ( 0, '' );
     }
     return ( 1, @answer > 1 && defined $answer[1] ? $answer[1] : $given );
-}
-
-# Usage     : my ($value, $message, \@notices) = call_with_message(sub { ... })
-# Purpose   : Calls a helper that prints its own refusal with its output caught at the descriptor level
-#             (P-205 DEV-1): its [ ERROR ] lines (and their indented follow-ups) become one message, its
-#             other lines notices without their tags (stderr's before stdout's). Prints nothing; a
-#             helper's die passes through.
-# Returns   : The helper's first value, the error text ('' when none), the notice texts.
-sub call_with_message
-{
-    my ($code) = @_;
-    require File::Temp;
-    require Encode;
-    my %caught = ( out => File::Temp->new(), err => File::Temp->new() );
-    STDOUT->flush();
-    STDERR->flush();
-    open( my $kept_out, '>&', \*STDOUT ) or die "System: cannot keep stdout for a helper: $!\n";
-    open( my $kept_err, '>&', \*STDERR ) or die "System: cannot keep stderr for a helper: $!\n";
-    open( STDOUT, '>&', $caught{out} ) or die "System: cannot catch a helper's output: $!\n";
-    open( STDERR, '>&', $caught{err} ) or die "System: cannot catch a helper's errors: $!\n";
-    my @answer = eval { $code->() };
-    my $error  = $@;
-    STDOUT->flush();
-    STDERR->flush();
-    open( STDOUT, '>&', $kept_out ) or die "System: cannot restore stdout after a helper: $!\n";
-    open( STDERR, '>&', $kept_err ) or die "System: cannot restore stderr after a helper: $!\n";
-    die $error if $error;
-    my $text = '';
-    foreach my $key (qw(err out)) {
-        seek( $caught{$key}, 0, 0 );
-        local $/;
-        my $part = readline( $caught{$key} );
-        $text .= defined $part ? $part : '';
-    }
-    $text = Encode::decode( 'UTF-8', $text );
-    my ( @message, @notices );
-    foreach my $line ( split( /\n/, $text ) ) {
-        if ( $line =~ /^\[ ERROR *\] (.*)\z/ ) {
-            push @message, $1;
-        } elsif ( @message && $line =~ /^\s+\S/ && !@notices ) {
-            $message[-1] .= "\n$line";
-        } elsif ( $line =~ /^\[ [A-Z]+ *\] (.*)\z/ ) {
-            push @notices, $1;
-        } elsif ( $line ne '' ) {
-            push @notices, $line;
-        }
-    }
-    return ( $answer[0], join( "\n   ", @message ), \@notices );
 }
 
 # Usage     : my @sorted = plan_sort(@files_or_ids)

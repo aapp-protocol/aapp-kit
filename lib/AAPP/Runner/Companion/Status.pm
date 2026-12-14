@@ -36,13 +36,10 @@ sub run
         @names = ($target);
     }
     if ( !@names ) {
-        return { rc => RETURN_OK, message => "No companion repositories registered. Run 'aapp companion add' to register one.", data => { companions => [] }, notices => [] };
+        return { rc => RETURN_OK, message => "No companion repositories registered. Run 'aapp companion add' to register one.", data => { companions => [] } };
     }
     my @companions = map { companion_state($_) } @names;
-    if ( !$AAPP::Runner::global_json ) {
-        print_line($_) foreach @companions;
-    }
-    return { rc => RETURN_OK, message => '', data => { companions => \@companions }, notices => [] };
+    return { rc => RETURN_OK, message => '', data => { companions => \@companions }, view => [ map { line_view($_) } @companions ] };
 }
 
 # Usage     : my $c = companion_state($name)
@@ -71,19 +68,17 @@ sub companion_state
     };
 }
 
-# Usage     : print_line($c)
+# Usage     : my $line = line_view($c)
 # Purpose   : One companion's state as a line: missing, or branch, ahead, behind, dirty, last fetch.
-# Returns   : 1
-sub print_line
+# Returns   : The line.
+sub line_view
 {
     my ($c) = @_;
     if ( $c->{missing} ) {
-        printf( "  • %-14s [%s] missing at %s\n", $c->{name}, $c->{mode}, $c->{path} );
-        return 1;
+        return sprintf( '  • %-14s [%s] missing at %s', $c->{name}, $c->{mode}, $c->{path} );
     }
-    printf( "  • %-14s [%s] (%s) -> ahead: %d, behind: %d, dirty: %d%s\n",
+    return sprintf( '  • %-14s [%s] (%s) -> ahead: %d, behind: %d, dirty: %d%s',
         $c->{name}, $c->{mode}, $c->{branch}, $c->{ahead}, $c->{behind}, $c->{dirty}, $c->{fetched} eq '' ? '' : " (fetched: $c->{fetched})" );
-    return 1;
 }
 
 1;

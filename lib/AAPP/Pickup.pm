@@ -37,6 +37,7 @@ our @EXPORT_OK = qw(
 
 # Usage     : my ($rc, $max) = pickup_title_max()
 # Purpose   : Maximum characters for a pickup title (aapp.pickupTitleMax).
+# Returns   : (RETURN_OK, $max), or (RETURN_FAIL, $message) naming the key.
 sub pickup_title_max {
     return AAPP::Config::get_int( 'aapp.pickupTitleMax', DEFAULT_PICKUP_TITLE_MAX, MIN_PICKUP_TITLE_MAX );
 }

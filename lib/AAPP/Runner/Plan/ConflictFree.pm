@@ -24,7 +24,7 @@ our %SPEC = (
 # Usage     : AAPP::Runner::Plan::ConflictFree->run([$id | $group])
 # Purpose   : 'aapp plan conflict-free': without an id, every pending plan against the ⚡ plans; with a
 #             plan id, every other plan against that plan; with a group id, the group's members in waves.
-#             Informational; printed unless json.
+#             Informational; its view printed unless json.
 # Returns   : The result: conflict_free and conflicting, or the group's waves; a refusal for an unknown plan.
 sub run
 {
@@ -33,14 +33,13 @@ sub run
     if ( $rc != RETURN_OK ) {
         return AAPP::Runner::refusal($parsed);
     }
-    my $q    = $parsed->{targets}[0];
-    my $json = $AAPP::Runner::global_json;
+    my $q = $parsed->{targets}[0];
     if ( defined $q ) {
-        my ( $f, $why ) = AAPP::Util::call_with_message( sub { return AAPP::Plan::plan_file( $q, 'conflict-free' ) } );
-        if ( !defined $f ) {
-            return AAPP::Runner::refusal( $why ne '' ? $why : "No plan '$q' in .plans/current/." );
+        my ( $f_rc, $f ) = AAPP::Plan::plan_file( $q, 'conflict-free' );
+        if ( $f_rc != RETURN_OK ) {
+            return AAPP::Runner::refusal($f);
         }
-        return AAPP::State::is_group_plan($f) ? waves( $f, $json ) : against( $f, $json );
+        return AAPP::State::is_group_plan($f) ? waves($f) : against($f);
     }
     my @fly = AAPP::Plan::inflight();
     my ( @free, @hit );
@@ -64,7 +63,7 @@ sub run
             push @free, $label;
         }
     }
-    return report( 'Conflict-Free (can start now)', 'Conflicting (blocked by in-flight work)', \@free, \@hit, $json );
+    return report( 'Conflict-Free (can start now)', 'Conflicting (blocked by in-flight work)', \@free, \@hit );
 }
 
 # Usage     : my @files = _plans()
@@ -84,12 +83,12 @@ sub _id
     return AAPP::State::plan_field( $f, 'Plan ID' ) // '';
 }
 
-# Usage     : my $result = against($plan_file, $json)
+# Usage     : my $result = against($plan_file)
 # Purpose   : The other plans compatible with one plan.
 # Returns   : The result (report).
 sub against
 {
-    my ( $ref, $json ) = @_;
+    my ($ref) = @_;
     my ( @free, @hit );
     foreach my $p ( grep { !AAPP::Plan::same_file( $_, $ref ) } _plans() ) {
         my @c = AAPP::Plan::compare_targets( $ref, $p );
@@ -99,31 +98,29 @@ sub against
             push @free, _id($p);
         }
     }
-    return report( 'Compatible with ' . _id($ref), 'Incompatible with ' . _id($ref), \@free, \@hit, $json );
+    return report( 'Compatible with ' . _id($ref), 'Incompatible with ' . _id($ref), \@free, \@hit );
 }
 
-# Usage     : my $result = report($free_title, $hit_title, \@free, \@hit, $json)
-# Purpose   : The free plans and the colliding ones ([plan, other, target]), printed unless json.
+# Usage     : my $result = report($free_title, $hit_title, \@free, \@hit)
+# Purpose   : The free plans and the colliding ones ([plan, other, target]), as data and view.
 # Returns   : The result: conflict_free, conflicting.
 sub report
 {
-    my ( $free_title, $hit_title, $free, $hit, $json ) = @_;
+    my ( $free_title, $hit_title, $free, $hit ) = @_;
     my %data;
     AAPP::JSON::set_key( \%data, 'conflict_free', $free );
     AAPP::JSON::set_key( \%data, 'conflicting', [ map { +{ plan => $_->[0], collides_with => $_->[1], target => $_->[2] } } @{$hit} ] );
-    if ( !$json ) {
-        AAPP::Plan::say_line( "✔ $free_title:", @{$free} ? map {"    $_"} @{$free} : '    (none)' );
-        AAPP::Plan::say_line( "✘ $hit_title:", @{$hit} ? map {"    $_->[0]: $_->[2] with $_->[1]"} @{$hit} : '    (none)' );
-    }
-    return { rc => RETURN_OK, message => '', data => \%data, notices => [] };
+    my @view = ( "✔ $free_title:", @{$free} ? map {"    $_"} @{$free} : '    (none)' );
+    push @view, ( "✘ $hit_title:", @{$hit} ? map {"    $_->[0]: $_->[2] with $_->[1]"} @{$hit} : '    (none)' );
+    return { rc => RETURN_OK, message => '', data => \%data, view => \@view };
 }
 
-# Usage     : my $result = waves($group_file, $json)
-# Purpose   : The group's pending members in waves, with the members held back and why; printed unless json.
+# Usage     : my $result = waves($group_file)
+# Purpose   : The group's pending members in waves, with the members held back and why, as data and view.
 # Returns   : The result: group, in_flight, waves ({ wave, plans, held_back }).
 sub waves
 {
-    my ( $gf, $json ) = @_;
+    my ($gf) = @_;
     my $gid = _id($gf);
     my ( $fly, $waves, $held ) = AAPP::Plan::waves($gf);
     my @fly = map { _id($_) } @{$fly};
@@ -140,23 +137,15 @@ sub waves
     AAPP::JSON::set_key( \%data, 'group',     $gid );
     AAPP::JSON::set_key( \%data, 'in_flight', \@fly );
     AAPP::JSON::set_key( \%data, 'waves',     \@wd );
-    my $result = { rc => RETURN_OK, message => '', data => \%data, notices => [] };
-    if ($json) {
-        return $result;
-    }
     my @out = ("🧭 Group $gid: implementation order");
     push @out, "  In flight: @fly" if @fly;
-    if ( !@{$waves} ) {
-        AAPP::Plan::say_line( @out, '  (no pending members)' );
-        return $result;
-    }
+    push @out, '  (no pending members)' if !@{$waves};
     foreach my $w ( 1 .. scalar( @{$waves} ) ) {
         my $line = "  Wave $w: " . join( ', ', map { _id($_) } @{ $waves->[ $w - 1 ] } );
         $line .= "  ($_->[0] held back: $_->[2] with $_->[3])" foreach grep { $_->[1] == $w } @{$held};
         push @out, $line;
     }
-    AAPP::Plan::say_line(@out);
-    return $result;
+    return { rc => RETURN_OK, message => '', data => \%data, view => \@out };
 }
 
 1;

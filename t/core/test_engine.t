@@ -10,7 +10,7 @@ use Encode      ();
 use File::Path  ();
 use POSIX       ();
 use Time::HiRes ();
-use AAPP::Constants qw(RETURN_OK);
+use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 use AAPP::JSON  ();
 use AAPP::Tests ();
 
@@ -194,10 +194,10 @@ sub test_log_match_or_die
 {
     my ($self) = @_;
     $self->enable_log('.');
-    my $r = $self->perl_call( {}, 'AAPP::Logger', 'print_msg', 'ERROR', 'aapp.pickupTitleMax is not a number' );
+    my $r = $self->perl_call( {}, 'AAPP::Logger', 'print_msg', RETURN_FAIL, 'aapp.pickupTitleMax is not a number', 0 );
     $self->log_match_or_die( $r, 'ERROR', qr/aapp\.pickupTitleMax/, 'the refusal is logged' );
     my $error = dies_with( sub { $self->log_match_or_die( $r, 'WARN', qr/pickupTitleMax/, 'a warning' ) } );
-    $self->match_or_die( $error, qr/a warning: no \[WARN\] line matches .*\nlog lines:\n  .*\[ERROR\] aapp\.pickupTitleMax/s, 'a miss lists the lines' );
+    $self->match_or_die( $error, qr/a warning: no \[WARN\] line matches .*\nlog lines:\n  .*\[ ERROR \] aapp\.pickupTitleMax/s, 'a miss lists the lines' );
     return 1;
 }
 

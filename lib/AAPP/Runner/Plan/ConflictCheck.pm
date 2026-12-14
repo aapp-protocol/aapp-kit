@@ -35,9 +35,9 @@ sub run
     }
     my @files;
     foreach my $q ( @{ $parsed->{targets}[0] } ) {
-        my ( $f, $why ) = AAPP::Util::call_with_message( sub { return AAPP::Plan::plan_file( $q, 'conflict-check' ) } );
-        if ( !defined $f ) {
-            return AAPP::Runner::refusal( $why ne '' ? $why : "No plan '$q' in .plans/current/." );
+        my ( $f_rc, $f ) = AAPP::Plan::plan_file( $q, 'conflict-check' );
+        if ( $f_rc != RETURN_OK ) {
+            return AAPP::Runner::refusal($f);
         }
         push @files, AAPP::State::is_group_plan($f) ? AAPP::Plan::member_files($f) : $f;
     }
@@ -63,11 +63,11 @@ sub run
     AAPP::JSON::set_key( \%data, 'collisions',  [ map { +{ plan_a => $_->[0], plan_b => $_->[1], target => $_->[2] } } @cols ] );
     AAPP::JSON::set_key( \%data, 'shared_docs', \@shared );
     if ( !@cols ) {
-        AAPP::Plan::say_line( "✔ Plans @ids are disjoint and can run concurrently.", map {"  ℹ️  [Shared Doc] $_ (exempt; union merge)"} @shared ) if !$AAPP::Runner::global_json;
-        return { rc => RETURN_OK, message => '', data => \%data, notices => [] };
+        return { rc => RETURN_OK, message => '', data => \%data,
+            view => [ "✔ Plans @ids are disjoint and can run concurrently.", map {"  ℹ️  [Shared Doc] $_ (exempt; union merge)"} @shared ] };
     }
-    AAPP::Plan::say_line( map {"✘ Collision between $_->[0] and $_->[1]: $_->[2]"} @cols ) if !$AAPP::Runner::global_json;
-    return { rc => RETURN_FAIL, message => 'These plans cannot be in development at the same time.', data => \%data, notices => [] };
+    return { rc => RETURN_FAIL, message => 'These plans cannot be in development at the same time.', data => \%data,
+        view => [ map {"✘ Collision between $_->[0] and $_->[1]: $_->[2]"} @cols ] };
 }
 
 1;

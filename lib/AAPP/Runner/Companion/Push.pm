@@ -37,10 +37,10 @@ sub run
     my $mode = AAPP::Runner::Companion::git_config("aapp.companion.$name.mode");
     my $data = { name => $name, mode => $mode, path => $path };
     if ( ( AAPP::Git::Remote::push_refs( undef, [], { dir => $path, show => 1 } ) )[0] != RETURN_OK ) {
-        return { rc => RETURN_FAIL, message => "Pushing '$name' failed.", data => $data, notices => [] };
+        return { rc => RETURN_FAIL, message => "Pushing '$name' failed.", data => $data };
     }
-    AAPP::Runner::Companion::observed( 'push', $name, $mode, $path, $m );
-    return { rc => RETURN_OK, message => "📤 [Companion] Pushed '$name' to its upstream.", data => $data, notices => [] };
+    my $answer = AAPP::Runner::Companion::observed( 'push', $name, $mode, $path, $m );
+    return { rc => $answer, message => "📤 [Companion] Pushed '$name' to its upstream.", data => $data };
 }
 
 1;

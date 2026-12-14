@@ -44,7 +44,8 @@ sub run
     foreach my $dir (@dirs) {
         foreach my $pf ( AAPP::Util::plan_sort( glob("\Q$plans\E/$dir/P*.md") ) ) {
             next if !AAPP::State::is_group_plan($pf);
-            my $doc   = AAPP::Doc::Group->plan_read($pf) // next;
+            my ( $d_rc, $doc ) = AAPP::Doc::Group->plan_read($pf);
+            next if $d_rc != RETURN_OK;
             my @board = AAPP::Runner::Group::member_board($doc);
             my %g;
             AAPP::JSON::set_key( \%g, 'id',       $doc->field('Plan ID') // '' );
@@ -58,14 +59,13 @@ sub run
             push @groups, \%g;
         }
     }
-    if ( !$AAPP::Runner::global_json ) {
-        foreach my $g (@groups) {
-            printf( "%-6s %-15s %-7s %s/%s  %s%s\n", $g->{id}, $g->{status}, $g->{landing}, $g->{done}, $g->{total}, $g->{title}, $g->{release} ne '' ? " [$g->{release}]" : $g->{location} ne 'current' ? " [$g->{location}]" : '' );
-        }
-    }
+    my @view = map {
+        sprintf( '%-6s %-15s %-7s %s/%s  %s%s', $_->{id}, $_->{status}, $_->{landing}, $_->{done}, $_->{total}, $_->{title},
+            $_->{release} ne '' ? " [$_->{release}]" : $_->{location} ne 'current' ? " [$_->{location}]" : '' )
+    } @groups;
     my %data;
     AAPP::JSON::set_key( \%data, 'groups', \@groups );
-    return AAPP::Runner::Group::result( @groups ? '' : 'No group plans found.', \%data );
+    return { %{ AAPP::Runner::Group::result( @groups ? '' : 'No group plans found.', \%data ) }, view => \@view };
 }
 
 1;

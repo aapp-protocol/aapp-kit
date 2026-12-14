@@ -82,14 +82,15 @@ sub commit
     my ( $event, $text, @paths ) = @_;
     my ( $m_rc, $max ) = AAPP::State::subject_max_len();
     if ( $m_rc != RETURN_OK ) {
-        return ( RETURN_FAIL, 'aapp.subjectMaxLen is not a valid number.' );
+        return ( $m_rc, $max );
     }
     my $subject = "pickup($event): $text";
     if ( length($subject) > $max ) {
         $subject = substr( $subject, 0, $max - 3 ) . '...';
     }
-    if ( AAPP::CommitEngine::plans_commit( $subject, @paths ) != RETURN_OK ) {
-        return ( RETURN_FAIL, "The plans commit '$subject' failed." );
+    my ( $c_rc, $c_why ) = AAPP::CommitEngine::plans_commit( $subject, @paths );
+    if ( $c_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $c_why ne '' ? $c_why : "The plans commit '$subject' failed." );
     }
     return ( RETURN_OK, AAPP::Pickup::last_commit_sha() );
 }
@@ -120,13 +121,13 @@ sub fields
     return \%data;
 }
 
-# Usage     : return AAPP::Runner::Pickup::result($message, $data)
-# Purpose   : A pickup command's successful result.
-# Returns   : { rc => RETURN_OK, message, data, notices => [] }.
+# Usage     : return AAPP::Runner::Pickup::result($message, $data [, $view])
+# Purpose   : A pickup command's successful result, with the lines its text view prints.
+# Returns   : { rc => RETURN_OK, message, data [, view] }.
 sub result
 {
-    my ( $message, $data ) = @_;
-    return { rc => RETURN_OK, message => $message, data => $data // {}, notices => [] };
+    my ( $message, $data, $view ) = @_;
+    return { rc => RETURN_OK, message => $message, data => $data // {}, ( $view ? ( view => $view ) : () ) };
 }
 
 1;

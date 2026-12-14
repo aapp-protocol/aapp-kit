@@ -5,7 +5,7 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Constants qw(DEBUG_LEVEL RETURN_OK RETURN_ERROR RETURN_FAIL %EXIT_FOR DEFAULT_VERB);
+use AAPP::Constants qw(DEBUG_LEVEL RETURN_OK RETURN_WARN RETURN_ERROR RETURN_FAIL %EXIT_FOR DEFAULT_VERB);
 use AAPP::Logger ();
 
 our $return = RETURN_OK;
@@ -26,7 +26,7 @@ sub init_signals
     {
         my $msg = shift;
         chomp($msg);
-        AAPP::Logger::log_output( 0, 'WARN', "[Perl::Warning] " . $msg );
+        AAPP::Logger::log_output( sprintf( "[ %-6s ] [Perl::Warning] %s", 'WARN', $msg ) );
         printf STDERR "[ %-6s ] %s\n", 'WARN', $msg;
     };
 
@@ -121,7 +121,7 @@ sub print_error_msg
     my ( $message, $file, $line, $stack ) = @_;
     my $text = sprintf( "%s (file: %s line: %s)", $message, $file, $line );
     printf STDERR "[ %-6s ] %s\n%s", 'FATAL', $text, $stack;
-    unopened_log_file($!) if !AAPP::Logger::log_output( 0, 'FATAL', $text . ( $stack ? "\n$stack" : '' ) );
+    unopened_log_file($!) if !AAPP::Logger::log_output( sprintf( "[ %-6s ] %s", 'FATAL', $text . ( $stack ? "\n$stack" : '' ) ) );
     return_on_error();
     return;
 }
@@ -162,11 +162,14 @@ sub call
 {
     my (@run_args) = @_;
     @words = ();
+    $AAPP::Logger::command = 'aapp';
     my ( $rc, $flags ) = read_flags(@run_args);
+    if ( $rc == RETURN_OK ) {
+        ( $rc, $flags ) = set_flags($flags);
+    }
     if ( $rc != RETURN_OK ) {
         return render( 'aapp', refusal($flags) );
     }
-    set_flags($flags);
     @args = @{ $flags->{args} };
     if ( !@args ) {
         push @args, DEFAULT_VERB;
@@ -183,11 +186,14 @@ sub call_module
     my ( $module, @run_args ) = @_;
     require( ( $module =~ s{::}{/}gr ) . '.pm' );
     @words = split( / /, name_of($module) );
+    $AAPP::Logger::command = join( ':', @words );
     my ( $rc, $flags ) = read_flags(@run_args);
+    if ( $rc == RETURN_OK ) {
+        ( $rc, $flags ) = set_flags($flags);
+    }
     if ( $rc != RETURN_OK ) {
         return render( name_of($module), refusal($flags) );
     }
-    set_flags($flags);
     return finish( run_module( $module, @{ $flags->{args} } ) );
 }
 
@@ -208,25 +214,33 @@ sub read_flags
     return ( RETURN_OK, { %flags, args => \@given } );
 }
 
-# Usage     : set_flags($flags)
-# Purpose   : Sets the global flags read_flags found; quiet reaches AAPP::Logger.
-# Returns   : 1
+# Usage     : my ($rc, $flags) = set_flags($flags)
+# Purpose   : Sets the global flags read_flags found and the run's verbosity in AAPP::Logger: 0 under
+#             quiet, else aapp.verbosity; under json every message line goes to stderr. What is wrong
+#             with the settings (AAPP::Config::check) is said once, as a step's line.
+# Returns   : (RETURN_OK, $flags), or (RETURN_FAIL, $message) for an aapp.verbosity it cannot take.
 sub set_flags
 {
     my ($flags) = @_;
-    $global_json         = $flags->{json};
-    $global_quiet        = $flags->{quiet};
-    $AAPP::Logger::quiet = $global_quiet;
-    return 1;
+    $global_json                = $flags->{json};
+    $global_quiet               = $flags->{quiet};
+    $AAPP::Logger::to_stderr    = $global_json;
+    my ( $rc, $level ) = AAPP::Logger::verbosity_setting();
+    if ( $rc != RETURN_OK ) {
+        return ( $rc, $level );
+    }
+    $AAPP::Logger::verbosity = $global_quiet ? 0 : $level;
+    AAPP::Logger::print_msg( AAPP::Config::check(), 1 );
+    return ( RETURN_OK, $flags );
 }
 
-# Usage     : return refusal($message)
-# Purpose   : The result of a refusal.
-# Returns   : { rc => RETURN_FAIL, message, data => {}, notices => [] }.
+# Usage     : return refusal($message [, $rc])
+# Purpose   : The result of a refusal: RETURN_FAIL unless the failing step's rc is given.
+# Returns   : { rc, message, data => {} }.
 sub refusal
 {
-    my ($message) = @_;
-    return { rc => RETURN_FAIL, message => $message, data => {}, notices => [] };
+    my ( $message, $rc ) = @_;
+    return { rc => $rc // RETURN_FAIL, message => $message, data => {} };
 }
 
 # Usage     : my $rc = finish($answer)
@@ -238,25 +252,24 @@ sub finish
     my ($answer) = @_;
     my $command = join( ' ', @words ) || 'aapp';
     if ( ref($answer) ne 'HASH' ) {
-        return render( $command, { rc => RETURN_ERROR, message => "'$command' returned no result; it is a defect of the command", data => {}, notices => [] } );
+        return render( $command, { rc => RETURN_ERROR, message => "'$command' returned no result; it is a defect of the command", data => {} } );
     }
     return render( $command, $answer );
 }
 
 # Usage     : return AAPP::Runner::advisory('issue', qw(log list))
 # Purpose   : The one answer of a bare noun: its words and its help, one line.
-# Returns   : { rc => RETURN_OK, message, data => {}, notices => [] }.
+# Returns   : { rc => RETURN_OK, message, data => {} }.
 sub advisory
 {
     my ( $noun, @known ) = @_;
-    return { rc => RETURN_OK, message => "aapp $noun <word>: " . join( ', ', @known ) . "; see 'aapp help $noun'", data => {}, notices => [] };
+    return { rc => RETURN_OK, message => "aapp $noun <word>: " . join( ', ', @known ) . "; see 'aapp help $noun'", data => {} };
 }
 
 # Usage     : my $rc = AAPP::Runner::render('plan freeze', $result)
-# Purpose   : Renders a command's result: as text, the message and the notices through
-#             AAPP::Logger::print_msg (info lines left out under quiet); under json, one document on stdout,
-#             the error document on failure (the result's own fields after error) with the message also on
-#             stderr.
+# Purpose   : Renders a command's result: as text, its view as it is, then its message at level 0 through
+#             AAPP::Logger::print_msg; under json, one document on stdout with its state, the error document
+#             on failure (the result's own fields after error) with the message also on stderr.
 # Returns   : The result's return number.
 sub render
 {
@@ -268,21 +281,19 @@ sub render
     }
     if ($global_json) {
         require AAPP::JSON;
-        if ( $rc == RETURN_OK ) {
+        if ( $rc == RETURN_OK || $rc == RETURN_WARN ) {
             print STDOUT AAPP::JSON::result_document( $command, $result );
         } else {
             print STDOUT AAPP::JSON::error_document( $command, $message, $result->{data} );
-            AAPP::Logger::print_msg( 'ERROR', $message );
+            AAPP::Logger::print_msg( $rc, $message, 0 );
         }
         return $rc;
     }
-    if ( $message ne '' ) {
-        AAPP::Logger::print_msg( $rc == RETURN_OK ? 'NOTICE' : 'ERROR', $message );
+    if ( @{ $result->{view} // [] } ) {
+        AAPP::Logger::utf8_layer( \*STDOUT );
+        print STDOUT map { "$_\n" } @{ $result->{view} };
     }
-    foreach my $notice ( @{ $result->{notices} // [] } ) {
-        my ( $level, undef, $text ) = @{$notice};
-        AAPP::Logger::print_msg( $level eq 'warning' ? 'WARN' : 'INFO', $text );
-    }
+    AAPP::Logger::print_msg( $rc, $message, 0 );
     return $rc;
 }
 
@@ -299,7 +310,8 @@ sub delegate
         return advisory( noun_of($namespace), @{$known_words} ? @{$known_words} : layer_words($namespace) );
     }
     push @words, $word;
-    my $module = $word =~ /^[a-z][a-z0-9-]*$/ ? join( '', map { ucfirst } split( /-/, $word ) ) : '';
+    $AAPP::Logger::command = join( ':', @words );
+    my $module =$word =~ /^[a-z][a-z0-9-]*$/ ? join( '', map { ucfirst } split( /-/, $word ) ) : '';
     my $file   = ( $namespace =~ s{::}{/}gr ) . "/$module.pm";
     my $found  = $module ne '' && eval { require $file; 1 };
     if ($found) {

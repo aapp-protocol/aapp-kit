@@ -1317,25 +1317,26 @@ sub test_governance_modes_and_gates
     $self->ok_cmd( 'git', 'config', 'aapp.governance', 'autonomous' );
     $self->run_cmd( 'git', 'config', '--unset', 'aapp.governanceHandler' );
     AAPP::Config::reset();
-    my $rc = AAPP::Governance::check_gate( 'freeze', 'P-99', undef );
+    my ( $rc, $why ) = AAPP::Governance::check_gate( 'freeze', 'P-99', undef );
     $self->eq_or_die( $rc, AAPP::Constants::RETURN_OK, 'autonomous mode allows freeze without handler' );
 
     # 4. Strict mode fails closed without handler
     $self->ok_cmd( 'git', 'config', 'aapp.governance', 'strict' );
     AAPP::Config::reset();
-    $rc = AAPP::Governance::check_gate( 'freeze', 'P-99', undef );
+    ( $rc, $why ) = AAPP::Governance::check_gate( 'freeze', 'P-99', undef );
     $self->eq_or_die( $rc, AAPP::Constants::RETURN_FAIL, 'strict mode fails closed without handler' );
+    $self->match_or_die( $why, qr/requires a configured 'aapp\.governanceHandler'/, 'naming the missing handler' );
 
     # 5. Lax mode allows without handler
     $self->ok_cmd( 'git', 'config', 'aapp.governance', 'lax' );
     AAPP::Config::reset();
-    $rc = AAPP::Governance::check_gate( 'freeze', 'P-99', undef );
+    ( $rc, $why ) = AAPP::Governance::check_gate( 'freeze', 'P-99', undef );
     $self->eq_or_die( $rc, AAPP::Constants::RETURN_OK, 'lax mode allows without handler' );
 
     # 6. HITL mode allows without handler (collaborative internal)
     $self->ok_cmd( 'git', 'config', 'aapp.governance', 'hitl' );
     AAPP::Config::reset();
-    $rc = AAPP::Governance::check_gate( 'freeze', 'P-99', undef );
+    ( $rc, $why ) = AAPP::Governance::check_gate( 'freeze', 'P-99', undef );
     $self->eq_or_die( $rc, AAPP::Constants::RETURN_OK, 'hitl mode allows without handler' );
 
     # 7. Mock handler execution (approving handler)
@@ -1345,7 +1346,7 @@ sub test_governance_modes_and_gates
     $self->ok_cmd( 'git', 'config', 'aapp.governance', 'strict' );
     $self->ok_cmd( 'git', 'config', 'aapp.governanceHandler', $approve_script );
     AAPP::Config::reset();
-    $rc = AAPP::Governance::check_gate( 'freeze', 'P-99', undef );
+    ( $rc, $why ) = AAPP::Governance::check_gate( 'freeze', 'P-99', undef );
     $self->eq_or_die( $rc, AAPP::Constants::RETURN_OK, 'handler exit 0 approved in strict mode' );
 
     # 8. Mock handler execution (refusing handler with JSON payload)
@@ -1354,24 +1355,26 @@ sub test_governance_modes_and_gates
     chmod( 0755, $refuse_script );
     $self->ok_cmd( 'git', 'config', 'aapp.governanceHandler', $refuse_script );
     AAPP::Config::reset();
-    $rc = AAPP::Governance::check_gate( 'freeze', 'P-99', undef );
+    ( $rc, $why ) = AAPP::Governance::check_gate( 'freeze', 'P-99', undef );
     $self->eq_or_die( $rc, AAPP::Constants::RETURN_FAIL, 'handler exit 1 refused in strict mode' );
+    $self->match_or_die( $why, qr/Governance Gate Refusal.*\n.*pending_human_review(?s:.*)STOP/, 'the refusal carries the reason and the directive' );
 
     # 9. In lax mode, refusing handler emits warning but allows
     $self->ok_cmd( 'git', 'config', 'aapp.governance', 'lax' );
     AAPP::Config::reset();
-    $rc = AAPP::Governance::check_gate( 'freeze', 'P-99', undef );
-    $self->eq_or_die( $rc, AAPP::Constants::RETURN_OK, 'handler exit 1 warned and allowed in lax mode' );
+    ( $rc, $why ) = AAPP::Governance::check_gate( 'freeze', 'P-99', undef );
+    $self->eq_or_die( $rc, AAPP::Constants::RETURN_WARN, 'handler exit 1 warned and allowed in lax mode' );
+    $self->match_or_die( $why, qr/Governance Gate Warning/, 'with the warning' );
 
     # 10. Amendment verification with handler
     $self->ok_cmd( 'git', 'config', 'aapp.governanceHandler', $approve_script );
     AAPP::Config::reset();
-    my $v_rc = AAPP::Governance::verify_amendment( 'P-111', 8, 'valid_token', '## 2. Shared Decisions' );
+    my ($v_rc) = AAPP::Governance::verify_amendment( 'P-111', 8, 'valid_token', '## 2. Shared Decisions' );
     $self->eq_or_die( $v_rc, AAPP::Constants::RETURN_OK, 'verify_amendment passes with approving handler' );
 
     $self->ok_cmd( 'git', 'config', 'aapp.governanceHandler', $refuse_script );
     AAPP::Config::reset();
-    my $v_rc_bad = AAPP::Governance::verify_amendment( 'P-111', 8, 'bad_token', '## 2. Shared Decisions' );
+    my ($v_rc_bad) = AAPP::Governance::verify_amendment( 'P-111', 8, 'bad_token', '## 2. Shared Decisions' );
     $self->eq_or_die( $v_rc_bad, AAPP::Constants::RETURN_FAIL, 'verify_amendment fails with refusing handler' );
 
     # Clean up mock handlers

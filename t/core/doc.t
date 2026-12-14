@@ -112,7 +112,7 @@ sub test_read_keeps_no_raw_list
 {
     my ($self) = @_;
     my $path = scratch_file( $self, 'keep.md', "# T\nline\n" );
-    my $doc  = AAPP::Doc->doc_read($path);
+    my ( undef, $doc ) = AAPP::Doc->doc_read($path);
     $self->eq_or_die( join( ' ', sort keys %{$doc} ), 'blocks eol file', 'the document holds file, eol and blocks only' );
     $self->eq_or_die( join( '', $doc->lines() ), "# T\nline\n", 'its lines are the file lines' );
     return 1;
@@ -125,8 +125,8 @@ sub test_round_trip_byte_identical
     foreach my $name ( sort keys %cases ) {
         my $bytes = Encode::encode( 'UTF-8', $cases{$name} );
         my $path  = scratch_file( $self, $name, $bytes );
-        my $doc   = AAPP::Doc->doc_read($path);
-        $self->eq_or_die( $doc->save(), RETURN_OK, "$name saves" );
+        my ( undef, $doc ) = AAPP::Doc->doc_read($path);
+        $self->eq_or_die( ( $doc->save() )[0], RETURN_OK, "$name saves" );
         $self->eq_or_die( raw($path),   $bytes,    "$name is byte-identical" );
     }
     return 1;
@@ -138,7 +138,7 @@ sub test_save_writes_in_place
     my $path   = scratch_file( $self, 'inplace.md', "# T\nlonger text that the save cuts away\n" );
     my $before = ( stat($path) )[1];
     my $short  = AAPP::Doc->from_text( "# T\nshort\n", $path );
-    $self->eq_or_die( $short->save(), RETURN_OK, 'save' );
+    $self->eq_or_die( ( $short->save() )[0], RETURN_OK, 'save' );
     $self->eq_or_die( raw($path), "# T\nshort\n", 'the new text is written and the old tail cut away' );
     $self->eq_or_die( ( stat($path) )[1], $before, 'the file keeps its inode' );
     my @left = glob("\Q$self->{scratch}\E/inplace.md.*");
@@ -152,7 +152,7 @@ sub test_move_keeps_inode
     my $path   = scratch_file( $self, 'moving.md', "# M\n" );
     my $before = ( stat($path) )[1];
     my $to     = "$self->{scratch}/moved/moving.md";
-    $self->eq_or_die( AAPP::Doc::move( $path, $to ), RETURN_OK, 'move' );
+    $self->eq_or_die( ( AAPP::Doc::move( $path, $to ) )[0], RETURN_OK, 'move' );
     $self->eq_or_die( ( stat($to) )[1], $before, 'the moved file is the same file (its inode)' );
     $self->true_or_die( !-e $path, 'and is gone from its old path' );
     return 1;
@@ -169,8 +169,7 @@ sub test_move_across_filesystems_refused
         return 1;
     }
     my $to = "$other/aapp-doc-move-$$/far.md";
-    local $AAPP::Logger::quiet = 1;
-    my $rc = AAPP::Doc::move( $path, $to );
+    my ($rc) = AAPP::Doc::move( $path, $to );
     my $copied = -e $to;
     File::Path::remove_tree("$other/aapp-doc-move-$$");
     $self->true_or_die( $rc != RETURN_OK, 'a move across file systems is refused' );
@@ -183,9 +182,9 @@ sub test_malformed_utf8_refused
 {
     my ($self) = @_;
     my $path = scratch_file( $self, 'bad.md', "# T\n\xff\xfe broken\n" );
-    local $AAPP::Logger::quiet = 1;
-    my $doc = AAPP::Doc->doc_read($path);
-    $self->true_or_die( !defined $doc, 'a malformed file is refused' );
+    my ( $rc, $message ) = AAPP::Doc->doc_read($path);
+    $self->true_or_die( $rc != RETURN_OK, 'a malformed file is refused' );
+    $self->match_or_die( $message, qr/is not valid UTF-8/, 'with its message' );
     return 1;
 }
 
@@ -235,14 +234,14 @@ sub test_hash_recorded_and_moved
             File::Path::make_path( "$plans/current", "$plans/done" );
             local $AAPP::State::plans_dir = $plans;
             my $path = "$plans/current/P1-x.md";
-            $self->eq_or_die( AAPP::Plan::plan_create( $path, "# P\n" ), RETURN_OK, 'plan_create' );
+            $self->eq_or_die( ( AAPP::Plan::plan_create( $path, "# P\n" ) )[0], RETURN_OK, 'plan_create' );
             my $store = AAPP::Paths::doc_hash_dir($plans);
             $self->file_exists_or_die("$store/current/P1-x.md.sha256");
             my $outside = scratch_file( $self, 'outside.md', "# O\n" );
-            AAPP::Doc->doc_read($outside)->save();
+            ( AAPP::Doc->doc_read($outside) )[1]->save();
             $self->eq_or_die( scalar( () = glob("\Q$store\E/*/outside.md.sha256") ), 0, 'no record outside the plans root' );
             my $inode = ( stat($path) )[1];
-            $self->eq_or_die( AAPP::Plan::plan_move( $path, "$plans/done/P1-x.md" ), RETURN_OK, 'plan_move' );
+            $self->eq_or_die( ( AAPP::Plan::plan_move( $path, "$plans/done/P1-x.md" ) )[0], RETURN_OK, 'plan_move' );
             $self->eq_or_die( ( stat("$plans/done/P1-x.md") )[1], $inode, 'the moved plan keeps its inode' );
             $self->file_exists_or_die("$store/done/P1-x.md.sha256");
             $self->true_or_die( !-e "$store/current/P1-x.md.sha256", 'the old record is gone' );

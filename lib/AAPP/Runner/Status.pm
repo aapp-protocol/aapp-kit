@@ -8,7 +8,7 @@ use 5.026;
 use File::Basename ();
 use POSIX ();
 use Time::Local ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR);
 use AAPP::Config ();
 use AAPP::Logger ();
 use AAPP::Paths ();
@@ -34,8 +34,8 @@ our %SPEC = (
 # Purpose   : Context Recovery briefing across all 4 pillars (Shipped, Issues, Plans, Pickup):
 #             'short' the one-line overview, 'plans' the plan board alone; under json the document of
 #             docs/reference/08-output-json.md.
-# Returns   : The result: the briefing's document as data (the text printed when not json); a refusal
-#             for a usage error or an invalid setting.
+# Returns   : The result: the briefing's document as data, the board as the view (under json its
+#             notices are step lines); a refusal for a usage error or an invalid setting.
 sub run
 {
     my ( $class, @args ) = @_;
@@ -73,8 +73,7 @@ sub run
         } else {
             my ( $w_rc, $w_val ) = AAPP::Output::out_width();
             if ( $w_rc != RETURN_OK ) {
-                my $v = AAPP::Config::get('aapp.statusOutputWidth') // '';
-                return AAPP::Runner::refusal("aapp.statusOutputWidth is '$v'; it must be a whole number of at least 40.");
+                return AAPP::Runner::refusal($w_val);
             }
             $width = $w_val;
 
@@ -206,18 +205,18 @@ sub run
     };
 
     my $data = _briefing_data( $overview, $templates, $pause, $shipped, $issues, $plans, $pickup, $adoption, $offline, $next_action );
-    my @notice_items;
+    my $view;
     if ($is_json) {
-        @notice_items = map { [ $_->{level}, $_->{section}, $_->{text} ] } @notices;
+        AAPP::Logger::print_msg( $_->{level} eq 'warning' ? RETURN_WARN : RETURN_OK, $_->{text}, 1 ) foreach @notices;
     } elsif ($is_short) {
-        print _render_overview_line($overview), "\n";
+        $view = [ _render_overview_line($overview) ];
     } elsif ($is_plans) {
-        _render_plans_board( $ctx, $plans, \@notices );
+        $view = _plans_board_view( $ctx, $plans, \@notices );
     } else {
-        _render_terminal( $ctx, $overview, $templates, $pause, $shipped, $issues, $plans, $pickup, $adoption, $offline, $next_action, \@notices );
+        $view = _terminal_view( $ctx, $overview, $templates, $pause, $shipped, $issues, $plans, $pickup, $adoption, $offline, $next_action, \@notices );
     }
     AAPP::Logger::log_event( $COMMAND, $event_name, $telemetry_data );
-    return { rc => RETURN_OK, message => '', data => $data, notices => \@notice_items };
+    return { rc => RETURN_OK, message => '', data => $data, ( $view ? ( view => $view ) : () ) };
 }
 
 sub _render_overview_line
@@ -845,86 +844,73 @@ sub _determine_next_action
     };
 }
 
-sub _render_terminal
+# Usage     : my $lines = _terminal_view($ctx, $overview, ..., $next_action, \@notices)
+# Purpose   : The full briefing board: header, pause banner, the four pillars with their notices in
+#             place, adoption, staged offline work and the next action.
+# Returns   : An array ref of lines.
+sub _terminal_view
 {
     my ( $ctx, $ov, $templates, $pause, $shipped, $issues, $plans, $pickup, $adoption, $offline, $next_action, $notices ) = @_;
     my $width = $ctx->{width};
     my $frame = '=' x $width;
+    my @out;
+    my $wrap = sub { push @out, AAPP::Text::out_wrap( $_[0], $_[1], $_[2], $width ); };
 
-    print "$frame\n";
-    foreach my $l ( AAPP::Text::out_wrap( "🧭 AAPP Context Recovery Briefing", 2, 4, $width ) ) {
-        print "$l\n";
-    }
-    foreach my $l ( AAPP::Text::out_wrap( "📍 Repo: $ctx->{root}", 2, 4, $width ) ) {
-        print "$l\n";
-    }
-    foreach my $l ( AAPP::Text::out_wrap( _render_overview_line($ov), 2, 4, $width ) ) {
-        print "$l\n";
-    }
+    push @out, $frame;
+    $wrap->( "🧭 AAPP Context Recovery Briefing", 2, 4 );
+    $wrap->( "📍 Repo: $ctx->{root}",             2, 4 );
+    $wrap->( _render_overview_line($ov),          2, 4 );
 
     my $t_count = scalar( @{ $templates->{drifted} } );
     if ( $t_count == 0 ) {
-        foreach my $l ( AAPP::Text::out_wrap( "📑 Templates:  All worktree templates synced (v$templates->{version})", 2, 4, $width ) ) {
-            print "$l\n";
-        }
+        $wrap->( "📑 Templates:  All worktree templates synced (v$templates->{version})", 2, 4 );
     } elsif ( $t_count == 1 ) {
         my $d = $templates->{drifted}[0];
-        foreach my $l ( AAPP::Text::out_wrap( "📑 Templates:  1 template drifted -> run 'aapp init' ($d->{file} $d->{reason})", 2, 4, $width ) ) {
-            print "$l\n";
-        }
+        $wrap->( "📑 Templates:  1 template drifted -> run 'aapp init' ($d->{file} $d->{reason})", 2, 4 );
     } else {
         my $d = $templates->{drifted}[0];
-        foreach my $l ( AAPP::Text::out_wrap( "📑 Templates:  $t_count templates drifted -> run 'aapp init' ($d->{file} $d->{reason}, ...)", 2, 4, $width ) ) {
-            print "$l\n";
-        }
+        $wrap->( "📑 Templates:  $t_count templates drifted -> run 'aapp init' ($d->{file} $d->{reason}, ...)", 2, 4 );
     }
-    print "$frame\n";
+    push @out, $frame;
 
     # Emergency Pause Banner
     if ( defined $pause ) {
-        print "\n🛑 PROJECT STATUS: PAUSED\n";
+        push @out, '', '🛑 PROJECT STATUS: PAUSED';
         if ( $pause->{scope} eq 'team' ) {
-            print "   Scope  : Team-Wide (.plans/PAUSED.md)\n";
-            print "   Reason : $pause->{reason}\n" if defined $pause->{reason};
-            print "   Timestamp : $pause->{paused_at}\n" if defined $pause->{paused_at};
-            print "   Initiator : $pause->{initiator}\n" if defined $pause->{initiator};
+            push @out, '   Scope  : Team-Wide (.plans/PAUSED.md)';
+            push @out, "   Reason : $pause->{reason}"       if defined $pause->{reason};
+            push @out, "   Timestamp : $pause->{paused_at}" if defined $pause->{paused_at};
+            push @out, "   Initiator : $pause->{initiator}" if defined $pause->{initiator};
         } else {
-            print "   Reason : $pause->{reason}\n";
-            print "   Paused : $pause->{label}\n";
+            push @out, "   Reason : $pause->{reason}", "   Paused : $pause->{label}";
             my $cnt = scalar( @{ $pause->{stashes} } );
             if ($cnt) {
                 my $names = join( ', ', map { $_->{worktree} . ( $_->{branch} ? " ($_->{branch})" : '' ) } @{ $pause->{stashes} } );
-                print "   Stashes: $cnt worktree(s) quarantined ($names)\n";
+                push @out, "   Stashes: $cnt worktree(s) quarantined ($names)";
             } else {
-                print "   Stashes: 0 worktrees quarantined (clean on pause)\n";
+                push @out, '   Stashes: 0 worktrees quarantined (clean on pause)';
             }
         }
-        print "   Notice : All codebase modifications and commits are strictly refused.\n";
-        print "   To resume: aapp pause resume\n";
+        push @out, '   Notice : All codebase modifications and commits are strictly refused.', '   To resume: aapp pause resume';
     }
 
     # Pillar 1: Shipped
-    print "\n📦 [1/4] SHIPPED (Recently Landed / Unreleased)\n";
+    push @out, '', '📦 [1/4] SHIPPED (Recently Landed / Unreleased)';
     if ( !defined $shipped->{source} ) {
-        print "  (CHANGELOG.md not found)\n";
+        push @out, '  (CHANGELOG.md not found)';
     } elsif ( !@{ $shipped->{entries} } ) {
-        print "  (No unreleased changelog entries yet)\n";
+        push @out, '  (No unreleased changelog entries yet)';
     } else {
         foreach my $e ( @{ $shipped->{entries} } ) {
-            my $text = AAPP::Text::out_cut( $e->{text}, $ctx->{text_max} );
-            foreach my $l ( AAPP::Text::out_wrap( "- $text", 2, 4, $width ) ) {
-                print "$l\n";
-            }
+            $wrap->( '- ' . AAPP::Text::out_cut( $e->{text}, $ctx->{text_max} ), 2, 4 );
         }
         if ( $shipped->{more} > 0 ) {
-            foreach my $l ( AAPP::Text::out_wrap( "(more in $shipped->{source})", 2, 3, $width ) ) {
-                print "$l\n";
-            }
+            $wrap->( "(more in $shipped->{source})", 2, 3 );
         }
     }
 
     # Pillar 2: Issues
-    print "\n🐛 [2/4] ISSUES (Work Queue & Ledger)\n";
+    push @out, '', '🐛 [2/4] ISSUES (Work Queue & Ledger)';
     if ( @{ $issues->{queue} } ) {
         my @queue = @{ $issues->{queue} };
         if ( AAPP::State::ledger_branch_map() ) {
@@ -933,100 +919,71 @@ sub _render_terminal
             my $dev_branch  = eval { AAPP::Issue::issue_dev_branch() };
             @queue = AAPP::State::records_by_branch( \@queue, $view_branch, $dev_branch, 1 );
         }
-        my @lines = AAPP::Output::issue_render_terminal( \@queue, $width, $ctx->{text_max} );
-        foreach my $line (@lines) {
-            print "$line\n";
-        }
+        push @out, AAPP::Output::issue_render_terminal( \@queue, $width, $ctx->{text_max} );
     }
     if ( !@{ $issues->{queue} } && $issues->{unqueued} == 0 ) {
-        foreach my $l ( AAPP::Text::out_wrap( "(No open issues)", 2, 3, $width ) ) {
-            print "$l\n";
-        }
+        $wrap->( "(No open issues)", 2, 3 );
     } elsif ( !@{ $issues->{queue} } ) {
-        foreach my $l ( AAPP::Text::out_wrap( "(Nothing queued for work: a person queues an issue with 'aapp issue queue <num>')", 2, 3, $width ) ) {
-            print "$l\n";
-        }
+        $wrap->( "(Nothing queued for work: a person queues an issue with 'aapp issue queue <num>')", 2, 3 );
     }
     if ( $issues->{unqueued} > 0 ) {
-        foreach my $l ( AAPP::Text::out_wrap( "ℹ️  $issues->{unqueued} more issue(s) logged, not queued for work: aapp issue list", 2, 4, $width ) ) {
-            print "$l\n";
-        }
+        $wrap->( "ℹ️  $issues->{unqueued} more issue(s) logged, not queued for work: aapp issue list", 2, 4 );
     }
-    _print_notices( 'issues', 'after', $notices, $width );
+    push @out, _notice_lines( 'issues', 'after', $notices, $width );
 
     # Pillar 3: Plans
-    print "\n🗺️  [3/4] PLANS (Active Blueprints)\n";
-    _print_notices( 'plans', 'before', $notices, $width );
+    push @out, '', '🗺️  [3/4] PLANS (Active Blueprints)';
+    push @out, _notice_lines( 'plans', 'before', $notices, $width );
     if ( -d "$ctx->{plans_dir}/current" ) {
         if ( !@{ $plans->{items} } ) {
-            foreach my $l ( AAPP::Text::out_wrap( "(No active plans in .plans/current/)", 2, 3, $width ) ) {
-                print "$l\n";
-            }
+            $wrap->( "(No active plans in .plans/current/)", 2, 3 );
         } else {
-            _render_plan_board_lines( $ctx, $plans );
+            push @out, _plan_board_lines( $ctx, $plans );
         }
-        _print_notices( 'plans', 'after', $notices, $width );
+        push @out, _notice_lines( 'plans', 'after', $notices, $width );
     } else {
-        foreach my $l ( AAPP::Text::out_wrap( "(.plans/ worktree not mounted. Run 'aapp init' to mount)", 2, 3, $width ) ) {
-            print "$l\n";
-        }
+        $wrap->( "(.plans/ worktree not mounted. Run 'aapp init' to mount)", 2, 3 );
     }
 
     # Pillar 4: Pickup
-    print "\n💡 [4/4] PICKUP QUEUE (Unprocessed Ideas)\n";
+    push @out, '', '💡 [4/4] PICKUP QUEUE (Unprocessed Ideas)';
     if ( -f "$ctx->{plans_dir}/pickup.md" ) {
         if ( $pickup->{total} > 0 ) {
-            print "  ($pickup->{total} unworked ideas found in pickup.md):\n";
+            push @out, "  ($pickup->{total} unworked ideas found in pickup.md):";
             foreach my $item ( @{ $pickup->{items} } ) {
                 if ( defined $item->{title} && $item->{title} ne '' ) {
-                    foreach my $l ( AAPP::Text::out_wrap( "- [ ] $item->{title}", 2, 8, $width ) ) {
-                        print "$l\n";
-                    }
+                    $wrap->( "- [ ] $item->{title}", 2, 8 );
                     if ( defined $item->{text} && $item->{text} ne '' ) {
-                        my $cut_txt = AAPP::Text::out_cut( $item->{text}, $ctx->{text_max} );
-                        foreach my $l ( AAPP::Text::out_wrap( $cut_txt, 8, 8, $width ) ) {
-                            print "$l\n";
-                        }
+                        $wrap->( AAPP::Text::out_cut( $item->{text}, $ctx->{text_max} ), 8, 8 );
                     }
                 } else {
-                    my $cut_txt = AAPP::Text::out_cut( $item->{text}, $ctx->{text_max} );
-                    foreach my $l ( AAPP::Text::out_wrap( "- [ ] $cut_txt", 2, 8, $width ) ) {
-                        print "$l\n";
-                    }
+                    $wrap->( '- [ ] ' . AAPP::Text::out_cut( $item->{text}, $ctx->{text_max} ), 2, 8 );
                 }
                 if ( defined $item->{age} && $item->{age} ne "" ) {
-                    print "        age: $item->{age}\n";
+                    push @out, "        age: $item->{age}";
                 }
-                foreach my $f ( @{ $item->{files} } ) {
-                    print "        files: $f\n";
-                }
+                push @out, map {"        files: $_"} @{ $item->{files} };
             }
             if ( $pickup->{total} > @{ $pickup->{items} } ) {
                 my $rem = $pickup->{total} - scalar( @{ $pickup->{items} } );
-                print "  ... and $rem more (see $pickup->{source})\n";
+                push @out, "  ... and $rem more (see $pickup->{source})";
             }
         } else {
-            foreach my $l ( AAPP::Text::out_wrap( "Pickup: empty (All ideas digested!)", 2, 4, $width ) ) {
-                print "$l\n";
-            }
+            $wrap->( "Pickup: empty (All ideas digested!)", 2, 4 );
         }
-        _print_notices( 'pickup', 'after', $notices, $width );
+        push @out, _notice_lines( 'pickup', 'after', $notices, $width );
     } else {
-        foreach my $l ( AAPP::Text::out_wrap( "Pickup: empty (.plans/pickup.md not found)", 2, 4, $width ) ) {
-            print "$l\n";
-        }
+        $wrap->( "Pickup: empty (.plans/pickup.md not found)", 2, 4 );
     }
 
     if ( $adoption->{open} > 0 ) {
-        print "\n";
-        foreach my $l ( AAPP::Text::out_wrap( "📋 Adoption: $adoption->{open} open task(s) in $adoption->{source}", 0, 4, $width ) ) {
-            print "$l\n";
-        }
+        push @out, '';
+        $wrap->( "📋 Adoption: $adoption->{open} open task(s) in $adoption->{source}", 0, 4 );
     }
 
-    print "\n$frame\n";
+    push @out, '', $frame;
     if ( defined $offline ) {
-        print "\n📡 Staged Offline Work (.offline):\n";
+        push @out, '', '📡 Staged Offline Work (.offline):';
         my @active   = @{ $offline->{issues} // [] };
         my @archived = @{ $offline->{archived} // [] };
         my @oplans   = @{ $offline->{plans} // [] };
@@ -1037,44 +994,39 @@ sub _render_terminal
             if (@archived) {
                 $line .= " | " . scalar(@archived) . " staged in the local archive (" . join(', ', @archived) . ")";
             }
-            foreach my $l ( AAPP::Text::out_wrap( $line, 3, 5, $width ) ) {
-                print "$l\n";
-            }
+            $wrap->( $line, 3, 5 );
         }
         if (@oplans) {
-            my $line = "- Draft Plans: " . scalar(@oplans) . " offline blueprint(s) (" . join(', ', @oplans) . ")";
-            foreach my $l ( AAPP::Text::out_wrap( $line, 3, 5, $width ) ) {
-                print "$l\n";
-            }
+            $wrap->( "- Draft Plans: " . scalar(@oplans) . " offline blueprint(s) (" . join(', ', @oplans) . ")", 3, 5 );
         }
         if ($steps > 0) {
-            foreach my $l ( AAPP::Text::out_wrap( "- Outbox: $steps step(s) not yet sent to the provider", 3, 5, $width ) ) {
-                print "$l\n";
-            }
+            $wrap->( "- Outbox: $steps step(s) not yet sent to the provider", 3, 5 );
         }
-        foreach my $l ( AAPP::Text::out_wrap( "Action: Run 'aapp offline sync' when online to publish.", 3, 5, $width ) ) {
-            print "$l\n";
-        }
+        $wrap->( "Action: Run 'aapp offline sync' when online to publish.", 3, 5 );
     }
-    foreach my $l ( AAPP::Text::out_wrap( "➡️  Next Action: $next_action->{text}", 0, 4, $width ) ) {
-        print "$l\n";
-    }
-    return;
+    $wrap->( "➡️  Next Action: $next_action->{text}", 0, 4 );
+    return \@out;
 }
 
-sub _render_plans_board
+# Usage     : my $lines = _plans_board_view($ctx, $plans, \@notices)
+# Purpose   : The plans board alone ('status plans'), with the plans notices around it.
+# Returns   : An array ref of lines.
+sub _plans_board_view
 {
     my ( $ctx, $plans, $notices ) = @_;
-    _print_notices( 'plans', 'before', $notices, $ctx->{width} );
-    _render_plan_board_lines( $ctx, $plans );
-    _print_notices( 'plans', 'after', $notices, $ctx->{width} );
-    return;
+    return [ _notice_lines( 'plans', 'before', $notices, $ctx->{width} ), _plan_board_lines( $ctx, $plans ),
+        _notice_lines( 'plans', 'after', $notices, $ctx->{width} ) ];
 }
 
-sub _render_plan_board_lines
+# Usage     : my @lines = _plan_board_lines($ctx, $plans)
+# Purpose   : One line per plan (members indented), its pending requests and waits, then the corrections
+#             to archived plans.
+# Returns   : List of lines.
+sub _plan_board_lines
 {
     my ( $ctx, $plans ) = @_;
     my $width = $ctx->{width};
+    my @out;
     foreach my $p ( @{ $plans->{items} } ) {
         my $lbl = $p->{status_label};
         $lbl .= " → $p->{worktree}" if defined $p->{worktree} && $p->{worktree} ne '';
@@ -1087,47 +1039,37 @@ sub _render_plan_board_lines
         my $line = "$p->{file}  ($lbl)";
         $line = "$p->{id}: $line" if defined $p->{id} && $p->{id} ne '';
         if ( $p->{depth} == 1 ) {
-            foreach my $l ( AAPP::Text::out_wrap( "↳ $line", 6, 8, $width ) ) {
-                print "$l\n";
-            }
+            push @out, AAPP::Text::out_wrap( "↳ $line", 6, 8, $width );
         } else {
-            foreach my $l ( AAPP::Text::out_wrap( "• $line", 2, 4, $width ) ) {
-                print "$l\n";
-            }
+            push @out, AAPP::Text::out_wrap( "• $line", 2, 4, $width );
         }
 
         if ( defined $p->{requests} ) {
             my $req = $p->{requests};
             if ( ( $req->{pending} // 0 ) > 0 ) {
-                foreach my $l ( AAPP::Text::out_wrap( "$req->{pending} request(s) wait for approval: aapp amend status $p->{id}", 10, 12, $width ) ) {
-                    print "$l\n";
-                }
+                push @out, AAPP::Text::out_wrap( "$req->{pending} request(s) wait for approval: aapp amend status $p->{id}", 10, 12, $width );
             }
             foreach my $w ( @{ $p->{waits} // [] } ) {
-                print "$_\n" foreach AAPP::Text::out_wrap( $w, 10, 12, $width );
+                push @out, AAPP::Text::out_wrap( $w, 10, 12, $width );
             }
         }
     }
     my @corrections = @{ $plans->{corrections} // [] };
-    print "  🔧 Corrections to archived plans:\n" if @corrections;
+    push @out, '  🔧 Corrections to archived plans:' if @corrections;
     foreach my $c (@corrections) {
         my $state = $c->{in_work} ? "in work in $c->{worktree}" : "waits for approval: aapp amend approve $c->{plan_id} $c->{correction}";
-        print "$_\n" foreach AAPP::Text::out_wrap( "• $c->{plan_id} C$c->{correction} (by $c->{by}): $state", 4, 6, $width );
+        push @out, AAPP::Text::out_wrap( "• $c->{plan_id} C$c->{correction} (by $c->{by}): $state", 4, 6, $width );
     }
-    return;
+    return @out;
 }
 
-sub _print_notices
+# Usage     : my @lines = _notice_lines($section, $place, \@notices, $width)
+# Purpose   : The board notices of one section, before or after it, wrapped.
+# Returns   : List of lines.
+sub _notice_lines
 {
     my ( $section, $place, $notices, $width ) = @_;
-    foreach my $n ( @{$notices} ) {
-        if ( $n->{section} eq $section && $n->{place} eq $place ) {
-            foreach my $l ( AAPP::Text::out_wrap( $n->{text}, 2, 4, $width ) ) {
-                print "$l\n";
-            }
-        }
-    }
-    return;
+    return map { AAPP::Text::out_wrap( $_->{text}, 2, 4, $width ) } grep { $_->{section} eq $section && $_->{place} eq $place } @{$notices};
 }
 
 # Usage     : my $data = _briefing_data($overview, $templates, $pause, $shipped, $issues, $plans, $pickup, $adoption, $offline, $next_action)

@@ -8,7 +8,7 @@ use 5.026;
 use Digest::SHA ();
 use Encode      ();
 use AAPP::Config ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR);
 use AAPP::JSON   ();
 use AAPP::Logger ();
 use AAPP::Runner ();
@@ -29,10 +29,10 @@ sub run
     return AAPP::Runner::delegate( 'AAPP::Runner::Note', 'note word', \@WORDS, @args );
 }
 
-# Usage     : say_lines(@lines)
-# Purpose   : Prints lines on stdout.
+# Usage     : step('🚀 Pushing notes …')
+# Purpose   : One step of a transfer, printed as it happens.
 # Returns   : 1
-sub say_lines { print map {"$_\n"} @_; return 1; }
+sub step { AAPP::Logger::print_msg( RETURN_OK, $_[0], 1 ); return 1; }
 
 # Usage     : my @values = git_config_all('notes.rewriteRef')
 # Purpose   : Every value of a git setting (the notes.* keys are git's own, read as git reads them).
@@ -86,24 +86,28 @@ sub notes_remote
 sub ensure_setup
 {
     my %rewrite = map { $_ => 1 } git_config_all('notes.rewriteRef');
+    my @said;
     foreach my $ref ( local_refs() ) {
-        AAPP::Config::add( 'notes.rewriteRef', $ref ) if !$rewrite{$ref};
+        push @said, [ AAPP::Config::add( 'notes.rewriteRef', $ref ) ] if !$rewrite{$ref};
     }
     if ( !grep { $_ eq 'refs/notes/ai' } git_config_all('notes.displayRef') ) {
-        AAPP::Config::add( 'notes.displayRef', 'refs/notes/ai' );
+        push @said, [ AAPP::Config::add( 'notes.displayRef', 'refs/notes/ai' ) ];
     }
     if ( !defined git_config('notes.ai.mergeStrategy') ) {
-        AAPP::Config::set( 'notes.ai.mergeStrategy', 'union' );
+        push @said, [ AAPP::Config::set( 'notes.ai.mergeStrategy', 'union' ) ];
     }
     if ( guard() eq 'enforce' && ( git_config('notes.rewriteMode') // '' ) ne 'concatenate' ) {
-        AAPP::Config::set( 'notes.rewriteMode', 'concatenate' );
+        push @said, [ AAPP::Config::set( 'notes.rewriteMode', 'concatenate' ) ];
+    }
+    foreach my $said ( grep { $_->[0] != RETURN_OK } @said ) {
+        AAPP::Logger::print_msg( @{$said}, 1 );
     }
     return 1;
 }
 
 # Usage     : observed('stage', msg_sha => $hash, buffer_path => $path, ref => $ref, remote => '')
-# Purpose   : The note event and its post-note-<action> hook.
-# Returns   : RETURN_OK.
+# Purpose   : The note event and its post-note-<action> hook; a failed hook is a warning step.
+# Returns   : RETURN_OK, or RETURN_WARN when the hook failed.
 sub observed
 {
     my ( $action, %data ) = @_;
@@ -112,7 +116,8 @@ sub observed
     require AAPP::Plan;
     my $json = AAPP::Plan::hook_data( command => '"note"', event => AAPP::JSON::json_str($action), map { $_ => AAPP::JSON::json_str( $data{$_} ) } qw(msg_sha buffer_path ref remote) );
     if ( AAPP::Plan::hook( "post-note-$action", $json ) != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'WARN', "[Note] A post-note-$action hook failed; the $action stands." );
+        AAPP::Logger::print_msg( RETURN_WARN, "[Note] A post-note-$action hook failed; the $action stands.", 1 );
+        return RETURN_WARN;
     }
     return RETURN_OK;
 }
@@ -174,9 +179,9 @@ sub local_refs
 }
 
 # Usage     : my ($rc, $message, $data) = push_notes([remote])
-# Purpose   : Pushes the notes refs to the notes remote, never forced; prints its progress.
-# Returns   : RETURN_OK, RETURN_FAIL without a remote, or RETURN_ERROR when the push fails; the message
-#             ('' on a push); the data: remote, refs pushed.
+# Purpose   : Pushes the notes refs to the notes remote, never forced; prints its progress as steps.
+# Returns   : RETURN_OK (RETURN_WARN when its hook failed), RETURN_FAIL without a remote, or RETURN_ERROR
+#             when the push fails; the message; the data: remote, refs pushed.
 sub push_notes
 {
     my ($given) = @_;
@@ -189,22 +194,22 @@ sub push_notes
     if ( !@refs ) {
         return ( RETURN_OK, 'ℹ️  No local notes refs (refs/notes/commits or refs/notes/ai) exist to push.', { remote => $remote, refs => [] } );
     }
-    say_lines("🚀 Pushing notes to '$remote' (@refs)...");
+    step("🚀 Pushing notes to '$remote' (@refs)...");
     require AAPP::Git::Remote;
     if ( ( AAPP::Git::Remote::push_refs( $remote, \@refs, { show => 1 } ) )[0] != RETURN_OK ) {
         return ( RETURN_ERROR, "Pushing the notes to '$remote' failed.", { remote => $remote, refs => [] } );
     }
-    say_lines('✨ Notes pushed successfully.');
-    observed( 'push', ref => join( ' ', @refs ), remote => $remote );
-    return ( RETURN_OK, '', { remote => $remote, refs => \@refs } );
+    my $answer = observed( 'push', ref => join( ' ', @refs ), remote => $remote );
+    return ( $answer, '✨ Notes pushed successfully.', { remote => $remote, refs => \@refs } );
 }
 
 # Usage     : my ($rc, $message, $data) = pull_notes([remote])
 # Purpose   : Fetches the remote's notes into refs/notes/remote/<remote>/ and merges each into its
 #             local ref by its merge strategy; a missing local ref starts from the remote one. Prints
-#             its progress.
-# Returns   : RETURN_OK, RETURN_FAIL without a remote or on a manual merge conflict, or RETURN_ERROR when
-#             a merge fails; the message ('' on a pull); the data: remote, refs merged.
+#             its progress as steps.
+# Returns   : RETURN_OK (RETURN_WARN after a failed fetch or hook), RETURN_FAIL without a remote or on a
+#             manual merge conflict, or RETURN_ERROR when a merge fails; the message; the data: remote,
+#             refs merged.
 sub pull_notes
 {
     my ($given) = @_;
@@ -213,13 +218,17 @@ sub pull_notes
     if ( $remote eq '' ) {
         return ( RETURN_FAIL, no_remote(), { remote => '', refs => [] } );
     }
-    say_lines("📥 Fetching notes from '$remote'...");
+    step("📥 Fetching notes from '$remote'...");
     require AAPP::Git::Refs;
     require AAPP::Git::History;
     require AAPP::Git::Remote;
     # A remote without one of the notes refs is no failure: what it has is merged below.
+    my $answer = RETURN_OK;
     my ($fetched) = AAPP::Git::Remote::fetch( $remote, [ "+refs/notes/commits:refs/notes/remote/$remote/commits", "+refs/notes/ai:refs/notes/remote/$remote/ai" ] );
-    AAPP::Logger::print_msg( 'WARN', "Fetching notes from '$remote': " . AAPP::Git::last_error() ) if $fetched != RETURN_OK;
+    if ( $fetched != RETURN_OK ) {
+        AAPP::Logger::print_msg( RETURN_WARN, "Fetching notes from '$remote': " . AAPP::Git::last_error(), 1 );
+        $answer = RETURN_WARN;
+    }
     my @merged;
     foreach my $name (qw(commits ai)) {
         my $theirs = "refs/notes/remote/$remote/$name";
@@ -227,13 +236,13 @@ sub pull_notes
         next if $has != RETURN_OK;
         my $ours     = "refs/notes/$name";
         my $strategy = merge_strategy( $name, 'union' );
-        say_lines("  🔄 Merging $name (strategy: $strategy)...");
+        step("🔄 Merging $name (strategy: $strategy)...");
         push @merged, $ours;
         if ( !( AAPP::Git::Refs::ref_exists($ours) )[1] ) {
             if ( ( AAPP::Git::Refs::update_ref( $ours, $sha ) )[0] != RETURN_OK ) {
                 return ( RETURN_ERROR, "Could not start $ours from $theirs: " . AAPP::Git::last_error(), { remote => $remote, refs => \@merged } );
             }
-            say_lines("     • Initialized $ours from $theirs");
+            step("   • Initialized $ours from $theirs");
             next;
         }
         if ( $strategy eq 'manual' ) {
@@ -246,9 +255,8 @@ sub pull_notes
         }
     }
     ensure_setup();
-    say_lines('✨ Notes pulled and merged successfully.');
-    observed( 'pull', ref => join( ' ', @merged ), remote => $remote );
-    return ( RETURN_OK, '', { remote => $remote, refs => \@merged } );
+    $answer = RETURN_WARN if observed( 'pull', ref => join( ' ', @merged ), remote => $remote ) != RETURN_OK;
+    return ( $answer, '✨ Notes pulled and merged successfully.', { remote => $remote, refs => \@merged } );
 }
 
 # Usage     : my $message = no_remote()
@@ -281,7 +289,7 @@ sub transfer
         return AAPP::Runner::refusal($parsed);
     }
     my ( $t_rc, $message, $data ) = $code->( $parsed->{targets}[0] );
-    return { rc => $t_rc, message => $message, data => $data, notices => [] };
+    return { rc => $t_rc, message => $message, data => $data };
 }
 
 1;

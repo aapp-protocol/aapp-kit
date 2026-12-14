@@ -10,7 +10,7 @@ use Digest::SHA ();
 use Encode ();
 use File::Basename ();
 use File::Path ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR);
 use AAPP::Logger ();
 use AAPP::Paths ();
 use AAPP::Text ();
@@ -22,18 +22,21 @@ our $FENCE_MIN  = 3;
 # A document is held as blocks, each block its own list; a kind (AAPP::Doc::Plan, …) says where to cut
 # and how a non-line item renders. Nothing here knows what the lines say.
 
-# Usage     : my $doc = AAPP::Doc->doc_read($file)
+# Usage     : my ($rc, $doc) = AAPP::Doc->doc_read($file)
 # Purpose   : Reads a UTF-8 file into a raw list local to doc_read (lines keep their endings) and lets
 #             the kind cut it into blocks; the raw list ends empty. Malformed UTF-8 refuses.
-# Returns   : The document, or undef after an [ ERROR ] line.
+# Returns   : (RETURN_OK, $doc), or (RETURN_FAIL, $message) when the file cannot be read.
 sub doc_read
 {
     my ( $class, $file ) = @_;
-    my $text = _slurp($file) // return;
-    my @raw  = lines_of($text);
-    my $doc  = bless( { file => $file, eol => _eol( $raw[0] ), blocks => [] }, $class );
+    my ( $rc, $text ) = _slurp($file);
+    if ( $rc != RETURN_OK ) {
+        return ( $rc, $text );
+    }
+    my @raw = lines_of($text);
+    my $doc = bless( { file => $file, eol => _eol( $raw[0] ), blocks => [] }, $class );
     $doc->cut( \@raw );
-    return $doc;
+    return ( RETURN_OK, $doc );
 }
 
 # Usage     : my @lines = lines_of($text)
@@ -70,25 +73,23 @@ sub from_text
     return $doc;
 }
 
-# Usage     : my $text = _slurp($file)
+# Usage     : my ($rc, $text) = _slurp($file)
 # Purpose   : The decoded text of a file; malformed UTF-8 is refused, never replaced.
-# Returns   : The text, or undef after an [ ERROR ] line.
+# Returns   : (RETURN_OK, $text), or (RETURN_FAIL, $message).
 sub _slurp
 {
     my ($file) = @_;
     my $fh;
     if ( !open( $fh, '<:raw', $file ) ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Doc] Cannot read $file: $!" );
-        return;
+        return ( RETURN_FAIL, "[Doc] Cannot read $file: $!" );
     }
     my $bytes = do { local $/; <$fh> };
     close($fh);
     my $text = eval { Encode::decode( 'UTF-8', $bytes // '', Encode::FB_CROAK ) };
     if ( !defined $text ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Doc] $file is not valid UTF-8." );
-        return;
+        return ( RETURN_FAIL, "[Doc] $file is not valid UTF-8." );
     }
-    return $text;
+    return ( RETURN_OK, $text );
 }
 
 # Usage     : my $eol = _eol($first_line)
@@ -362,7 +363,7 @@ sub fenced
 #             to length: the file keeps its inode); records the written text's hash for a file under the plans root.
 #             A plan file (current/, done/, aborted/ of a plans root) is refused, by a die, unless this
 #             process holds its lease (AAPP::Plan::plan_edit and the other operations).
-# Returns   : RETURN_OK; RETURN_ERROR after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, $message) when the file cannot be written.
 sub save
 {
     my ($self) = @_;
@@ -374,16 +375,14 @@ sub save
     my $fh;
     # In place: the file keeps its identity (device and inode), which its lock is keyed on.
     if ( !open( $fh, -e $file ? '+<:raw' : '>:raw', $file ) ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Doc] Cannot write $file: $!" );
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, "[Doc] Cannot write $file: $!" );
     }
     if ( !( print {$fh} $bytes ) || !truncate( $fh, length($bytes) ) || !close($fh) ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Doc] Cannot write $file: $!" );
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, "[Doc] Cannot write $file: $!" );
     }
     _record_hash( $file, Digest::SHA::sha256_hex($bytes) );
     _saved($file);
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : _saved($file)
@@ -398,10 +397,10 @@ sub _saved
     return;
 }
 
-# Usage     : my $rc = AAPP::Doc::move($from, $to)
+# Usage     : my ($rc, $message) = AAPP::Doc::move($from, $to)
 # Purpose   : Renames a document to a new path (the same inode) and carries its recorded hash with it.
 #             A move across file systems is refused, never copied.
-# Returns   : RETURN_OK; RETURN_ERROR after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, $message).
 sub move
 {
     my ( $from, $to ) = @_;
@@ -411,8 +410,7 @@ sub move
     }
     if ( !rename( $from, $to ) ) {
         my $why = $!{EXDEV} ? 'they are on different file systems, and a document is moved by rename only' : $!;
-        AAPP::Logger::print_msg( 'ERROR', "[Doc] Cannot move $from to $to: $why" );
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, "[Doc] Cannot move $from to $to: $why" );
     }
     my $old = _hash_file($from);
     if ( defined $old && -f $old ) {
@@ -422,7 +420,7 @@ sub move
     }
     _saved($from);
     _saved($to);
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
 # ------------------------------------------------------------------------------
@@ -602,7 +600,7 @@ sub write_check_report
         $line .= " (plan $o->{plan})" if ( $o->{plan} // '' ) ne '';
         $line .= " [test $o->{test}]" if ( $o->{test} // '' ) ne '';
         push @lines, $line;
-        print STDERR "⚠️  [Doc Write Check] $line\n" if !$o->{quiet};
+        AAPP::Logger::print_msg( RETURN_WARN, "[Doc Write Check] $line", 1 ) if !$o->{quiet};
         _write_hash( $warned, $now );
     }
     return () if !@lines;

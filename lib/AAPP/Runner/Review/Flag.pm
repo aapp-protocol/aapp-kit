@@ -38,41 +38,44 @@ sub run
         return AAPP::Runner::refusal($parsed);
     }
     my %data;
-    return AAPP::Runner::Plan::outcome( sub { return flag( $parsed->{targets}[0], $parsed->{texts}[0], $parsed->{keywords}{file}, \%data ) }, 'Nothing was flagged.', sub { return \%data } );
+    ( $rc, my $message ) = flag( $parsed->{targets}[0], $parsed->{texts}[0], $parsed->{keywords}{file}, \%data );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal( $message, $rc );
+    }
+    return AAPP::Runner::Plan::result( $message, \%data );
 }
 
-# Usage     : my $rc = flag($id, $finding, $path, \%data)
+# Usage     : my ($rc, $message) = flag($id, $finding, $path, \%data)
 # Purpose   : The finding written and committed; %data gets plan_id, finding, file and outside_targets.
-# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line; RETURN_NOT_FOUND for an unknown plan.
+# Returns   : (RETURN_OK, $message); (RETURN_FAIL or RETURN_ERROR, $message); RETURN_NOT_FOUND for an unknown plan.
 sub flag
 {
     my ( $id, $text, $path, $data ) = @_;
     my ( $rc, $plan ) = AAPP::Review::plan($id);
     if ( $rc != RETURN_OK ) {
-        return $rc;
+        return ( $rc, $plan );
     }
-    if ( AAPP::Review::implementing($plan) != RETURN_OK ) {
-        return RETURN_FAIL;
+    my ( $i_rc, $i_why ) = AAPP::Review::implementing($plan);
+    if ( $i_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $i_why );
     }
     $text = ( $text // '' ) =~ s/\s+/ /gr =~ s/^ | $//gr;
     if ( $text eq '' ) {
-        AAPP::Logger::print_msg( 'ERROR', 'A finding needs its text: aapp review flag <id> [ file <path> ] "<finding>"' );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, 'A finding needs its text: aapp review flag <id> [ file <path> ] "<finding>"' );
     }
     my $n = AAPP::Review::add_finding( $plan, $text, $path );
     if ( !defined $n ) {
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, 'Nothing was flagged.' );
     }
-    $rc = AAPP::CommitEngine::plans_commit( "plan(review): $plan->{id} F$n flagged", $plan->{rel} );
+    ( $rc, my $c_why ) = AAPP::CommitEngine::plans_commit( "plan(review): $plan->{id} F$n flagged", $plan->{rel} );
     if ( $rc != RETURN_OK ) {
-        return $rc;
+        return ( $rc, $c_why );
     }
     my $outside = defined $path && !AAPP::Review::is_target( $plan, $path );
     AAPP::Logger::log_event( 'review', 'flag',
         { plan_id => "$plan->{id}", finding => "F$n", file => $path // '', outside_targets => $outside ? $AAPP::JSON::true : $AAPP::JSON::false } );
     %{$data} = ( plan_id => "$plan->{id}", finding => "F$n", file => $path // '', outside_targets => $outside ? $AAPP::JSON::true : $AAPP::JSON::false );
-    AAPP::Logger::print_msg( 'INFO', "F$n flagged on $plan->{id}" . ( $outside ? ": `$path` is outside its Target Files; the fix needs an amendment request." : '.' ) );
-    return RETURN_OK;
+    return ( RETURN_OK, "F$n flagged on $plan->{id}" . ( $outside ? ": `$path` is outside its Target Files; the fix needs an amendment request." : '.' ) );
 }
 
 1;

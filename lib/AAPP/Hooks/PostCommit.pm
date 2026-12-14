@@ -9,7 +9,7 @@ use Digest::SHA ();
 use File::Spec ();
 use File::Basename ();
 
-use AAPP::Constants qw(RETURN_OK RETURN_ERROR RETURN_FAIL DEFAULT_NOTE_TTL);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_ERROR RETURN_FAIL DEFAULT_NOTE_TTL);
 use AAPP::Paths ();
 use AAPP::Config ();
 use AAPP::Logger ();
@@ -22,6 +22,7 @@ use AAPP::Git::History ();
 sub run
 {
     my ($class) = @_;
+    AAPP::Logger::hook_start('post-commit');
     my $git_dir = AAPP::Paths::resolve()->{git_dir};
     return 0 unless defined $git_dir && -d $git_dir;
 
@@ -71,15 +72,18 @@ sub run
                 text   => $note_content,
             } );
         } else {
-            print STDERR "⚠️  [Post-Commit Warning] Failed to attach git note to HEAD from $note_file: " . AAPP::Git::last_error() . "\n";
+            AAPP::Logger::print_msg( RETURN_WARN, "Failed to attach git note to HEAD from $note_file: " . AAPP::Git::last_error(), 0 );
         }
     } else {
-        print STDERR "⚠️  [Post-Commit Warning] Found $pending_count pending AI note buffer(s) in $git_dir, but none matched commit message hash ($head_hash).\n";
+        AAPP::Logger::print_msg( RETURN_WARN, "Found $pending_count pending AI note buffer(s) in $git_dir, but none matched commit message hash ($head_hash).", 0 );
     }
 
     # Reaping sweep for expired notes (B5)
-    my ( undef, $ttl_mins ) = AAPP::Config::get_int( 'aapp.noteTTL', DEFAULT_NOTE_TTL );
-    $ttl_mins //= DEFAULT_NOTE_TTL;
+    my ( $ttl_rc, $ttl_mins ) = AAPP::Config::get_int( 'aapp.noteTTL', DEFAULT_NOTE_TTL );
+    if ( $ttl_rc != RETURN_OK ) {
+        AAPP::Logger::print_msg( RETURN_WARN, $ttl_mins, 1 );
+        $ttl_mins = DEFAULT_NOTE_TTL;
+    }
     my $now = time();
     foreach my $f (@pending) {
         next unless -f $f;

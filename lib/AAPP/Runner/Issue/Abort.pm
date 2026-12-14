@@ -5,7 +5,7 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR);
 use AAPP::HookDispatcher ();
 use AAPP::Issue          ();
 use AAPP::JSON           ();
@@ -47,23 +47,30 @@ sub run
     }
     my $raw = $parsed->{targets}[0];
     my %data;
-    return AAPP::Runner::Issue::outcome( sub { return abort( $raw, $parsed, \%data ) }, 'Nothing was aborted.', sub { return \%data } );
+    ( $rc, my $message ) = abort( $raw, $parsed, \%data );
+    if ( $rc != RETURN_OK && $rc != RETURN_WARN ) {
+        return AAPP::Runner::refusal( $message, $rc );
+    }
+    return { %{ AAPP::Runner::Issue::result( $message, \%data ) }, rc => $rc };
 }
 
-# Usage     : my $answer = abort($raw, $parsed, \%data)
+# Usage     : my ($rc, $message) = abort($raw, $parsed, \%data)
 # Purpose   : Ends the open fix, or withdraws the issue when none is open.
-# Returns   : The result; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+# Returns   : (RETURN_OK, $message); (RETURN_WARN, $message) after a plan abort that warned; (RETURN_FAIL
+#             or RETURN_ERROR, $message).
 sub abort
 {
     my ( $raw, $parsed, $data ) = @_;
-    my $n = AAPP::State::issue_id_body($raw);
-    if ( !defined $n || AAPP::Issue::enter_offline($n) != RETURN_OK ) {
-        return RETURN_FAIL;
+    my ( $b_rc, $n ) = AAPP::State::issue_id_body($raw);
+    if ( $b_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $n );
+    }
+    if ( AAPP::Issue::enter_offline($n) != RETURN_OK ) {
+        return ( RETURN_FAIL, "#$n is staged offline and the offline ledgers were not found; nothing was aborted." );
     }
     my $where = AAPP::State::ledger_locate($n) // '';
     if ( $where ne 'active' ) {
-        AAPP::Logger::print_msg( 'ERROR', $where eq 'archive' ? "#$n is already archived." : "#$n not found in ISSUES.md or done/000-issues-archive.md." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, $where eq 'archive' ? "#$n is already archived." : "#$n not found in ISSUES.md or done/000-issues-archive.md." );
     }
     my $plans = AAPP::State::plans_root();
     if ( -f "$plans/" . AAPP::MiniPlan::mini( 'issue', $n )->{file_rel} ) {
@@ -72,9 +79,9 @@ sub abort
     return withdraw( $plans, $n, $parsed, $data );
 }
 
-# Usage     : my $answer = end_fix($plans, $n, $parsed, \%data)
+# Usage     : my ($rc, $message) = end_fix($plans, $n, $parsed, \%data)
 # Purpose   : An open fix ends, through AAPP::Issue::fix_abort; the issue stays queued.
-# Returns   : The result; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+# Returns   : (RETURN_OK, $message); (RETURN_FAIL or RETURN_ERROR, $message).
 sub end_fix
 {
     my ( $plans, $n, $parsed, $data ) = @_;
@@ -82,41 +89,43 @@ sub end_fix
     if (@given) {
         my $made = AAPP::State::plan_commits( "$plans/" . AAPP::MiniPlan::mini( 'issue', $n )->{file_rel} )
           ? " A fix with recorded commits is made: close it with 'aapp issue close $n'." : '';
-        AAPP::Logger::print_msg( 'ERROR', "#$n has an open fix: end it first with 'aapp issue abort $n [ force ]'; '@given' withdraws the issue, which a second 'aapp issue abort $n' then does.$made" );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "#$n has an open fix: end it first with 'aapp issue abort $n [ force ]'; '@given' withdraws the issue, which a second 'aapp issue abort $n' then does.$made" );
     }
-    my $rc = AAPP::Issue::fix_abort( $plans, $n, $parsed->{tokens}{force} ? 1 : 0 );
+    my ( $rc, $why ) = AAPP::Issue::fix_abort( $plans, $n, $parsed->{tokens}{force} ? 1 : 0 );
     if ( $rc != RETURN_OK ) {
-        return $rc;
+        return ( $rc, $why );
     }
     %{$data} = ( id => "#$n", ended => 'fix', withdrawn => 0 );
-    return AAPP::Runner::Issue::result( "#${n}'s fix ended; the issue stays queued. A second 'aapp issue abort $n' withdraws it.", $data );
+    return ( RETURN_OK, "#${n}'s fix ended; the issue stays queued. A second 'aapp issue abort $n' withdraws it." );
 }
 
-# Usage     : my $answer = withdraw($plans, $n, $parsed, \%data)
-# Purpose   : Withdraws an active issue without an open fix, with its promoted plan.
-# Returns   : The result; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+# Usage     : my ($rc, $message) = withdraw($plans, $n, $parsed, \%data)
+# Purpose   : Withdraws an active issue without an open fix, with its promoted plan; the plan's abort
+#             message is a step line.
+# Returns   : (RETURN_OK, $message); (RETURN_WARN, $message) when the plan's abort warned; (RETURN_FAIL or
+#             RETURN_ERROR, $message).
 sub withdraw
 {
     my ( $plans, $n, $parsed, $data ) = @_;
     my $reason = $parsed->{keywords}{reason} // 'Withdrawn';
     if ( $reason =~ /\n/ ) {
-        AAPP::Logger::print_msg( 'ERROR', 'The reason must be a single line.' );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, 'The reason must be a single line.' );
     }
     my @pass = grep { $parsed->{tokens}{$_} } @PLAN_TOKENS;
 
     # What was opened for it goes first, through its own code and commit; a refusal leaves all as it was.
     my @went;
+    my $final = RETURN_OK;
     if ( ( AAPP::State::ledger_cell( $n, 'link' ) // '' ) =~ m{^\[(P-[0-9]+)\]\(current/([^)]+)\)$} && -f "$plans/current/$2" ) {
         my $pid = $1;
         require AAPP::Runner::Plan::Abort;
         my $result = AAPP::Runner::Plan::Abort->run( $pid, @pass, 'reason', "Issue #$n aborted: $reason" );
         AAPP::Issue::forget_ledgers();
-        if ( $result->{rc} != RETURN_OK ) {
-            AAPP::Logger::print_msg( 'ERROR', $_ ) foreach split( /\n/, $result->{message} );
-            return RETURN_FAIL;
+        if ( $result->{rc} != RETURN_OK && $result->{rc} != RETURN_WARN ) {
+            return ( RETURN_FAIL, $result->{message} );
         }
+        AAPP::Logger::print_msg( RETURN_OK, $result->{message}, 1 );
+        $final = $result->{rc};
         push @went, "plan $pid";
     }
 
@@ -126,14 +135,14 @@ sub withdraw
     my $issue   = AAPP::Issue::issue_payload($n) // '"id": ' . AAPP::JSON::json_str("#$n");
     my ( $rc, $touched ) = AAPP::Issue::archive_active( $n, 'aborted', $summary, "issue(abort): withdraw #$n" );
     if ( $rc != RETURN_OK ) {
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, $touched );
     }
-    AAPP::Issue::report_unblocked( @{$touched} );
+    my $unblocked = AAPP::Issue::report_unblocked( @{$touched} );
     AAPP::Issue::issue_step( 'abort', $n, "$issue, \"reason\": " . AAPP::JSON::json_str($reason) );
     AAPP::HookDispatcher::dispatch_hook( 'post-issue', '{"command": "issue", "event": "abort", "issue_id": ' . AAPP::JSON::json_str("#$n")
         . ', "reason": ' . AAPP::JSON::json_str($reason) . '}' );
     %{$data} = ( id => "#$n", ended => 'issue', withdrawn => 1, reason => $reason, removed => \@went );
-    return AAPP::Runner::Issue::result( "#$n withdrawn to done/000-issues-archive.md: $reason" . ( @went ? '. Removed with it: ' . join( ', ', @went ) . '.' : '' ), $data );
+    return ( $final, "#$n withdrawn to done/000-issues-archive.md: $reason" . ( @went ? '. Removed with it: ' . join( ', ', @went ) . '.' : '' ) . $unblocked );
 }
 
 1;

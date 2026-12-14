@@ -5,11 +5,18 @@ use warnings;
 use utf8;
 use 5.026;
 
+use File::Find ();
 use File::Path ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_NOT_FOUND);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR RETURN_DENY RETURN_NOT_FOUND LOG_KEY VERBOSITY_KEY %EXIT_FOR);
+use AAPP::Config ();
 use AAPP::JSON ();
+use AAPP::Logger ();
 use AAPP::Runner ();
 use AAPP::Tests ();
+
+# The modules that print for every command: the one printer, the renderer with its crash report, and
+# the test engine's TAP stream.
+our %PRINTERS = map { ( $_ => 1 ) } qw(lib/AAPP/Logger.pm lib/AAPP/Runner.pm lib/AAPP/Tests.pm);
 
 # Each test_<name> sub is described by its line in lib/docs/core/runner.md. Run alone: prove -l t/core/runner.t
 # The run step and the renderer run in process on arguments and result hashes; only the entry's refusal
@@ -73,6 +80,110 @@ sub fixture_command
     return $self->in_dir( $dir, sub { $self->run_cmd( $^X, "-I$lib", "-I$self->{kit}/lib", '-MAAPP::Runner', '-e', 'AAPP::Runner::run(@ARGV)', $name, @args ) } );
 }
 
+# Usage     : my $r = demo_run($self, $verbosity, @args)
+# Purpose   : Runs 'aapp demo freeze' through AAPP::Runner::run in a process, in a repository with
+#             aapp.verbosity set (undef leaves it unset). Its word prints a step line at level 1, and with
+#             'warn' a warning, returning RETURN_WARN.
+# Returns   : { exit, out, err }.
+sub demo_run
+{
+    my ( $self, $verbosity, @args ) = @_;
+    my $lib = "$self->{scratch}/demo-lib.$$";
+    if ( !-d "$lib/AAPP/Runner/Demo" ) {
+        File::Path::make_path("$lib/AAPP/Runner/Demo");
+        AAPP::Tests::write_text( "$lib/AAPP/Runner/Demo.pm", <<'END' );
+package AAPP::Runner::Demo;
+use strict;
+use warnings;
+use AAPP::Runner ();
+sub run { my ( $class, @args ) = @_; return AAPP::Runner::delegate( 'AAPP::Runner::Demo', 'demo word', [], @args ); }
+1;
+END
+        AAPP::Tests::write_text( "$lib/AAPP/Runner/Demo/Freeze.pm", <<'END' );
+package AAPP::Runner::Demo::Freeze;
+use strict;
+use warnings;
+use AAPP::Constants qw(RETURN_OK RETURN_WARN);
+use AAPP::Logger ();
+sub run
+{
+    my ( $class, @args ) = @_;
+    AAPP::Logger::print_msg( RETURN_OK, 'step one done', 1 );
+    if ( @args && $args[0] eq 'warn' ) {
+        AAPP::Logger::print_msg( RETURN_WARN, 'step two warned', 1 );
+        return { rc => RETURN_WARN, message => 'Frozen, with a warning.', data => {} };
+    }
+    return { rc => RETURN_OK, message => 'Frozen.', data => {} };
+}
+1;
+END
+    }
+    my $dir = empty_dir( $self, 'demo' );
+    return $self->in_dir(
+        $dir,
+        sub {
+            $self->init_repo() if !-d '.git';
+            if ( defined $verbosity ) {
+                $self->ok_cmd( 'git', 'config', VERBOSITY_KEY, $verbosity );
+            } else {
+                $self->run_cmd( 'git', 'config', '--unset', VERBOSITY_KEY );
+            }
+            return $self->run_cmd( $^X, "-I$lib", "-I$self->{kit}/lib", '-MAAPP::Runner', '-e', 'AAPP::Runner::run(@ARGV)', 'demo', 'freeze', @args );
+        }
+    );
+}
+
+# Usage     : my $r = printed(sub { ... }, verbosity => 1, command => 'demo:freeze')
+# Purpose   : Runs code in process with AAPP::Logger's run settings given (verbosity 1, no command, lines
+#             by their tag's stream by default) and its output caught.
+# Returns   : { ret, out, err }.
+sub printed
+{
+    my ( $code, %set ) = @_;
+    local $AAPP::Logger::verbosity = $set{verbosity} // 1;
+    local $AAPP::Logger::command   = $set{command}   // '';
+    local $AAPP::Logger::to_stderr = $set{to_stderr} // 0;
+    return captured($code);
+}
+
+# Usage     : my @hits = printing_lines($path)
+# Purpose   : The lines of a module that print to STDOUT or STDERR (print, printf, say not given a file
+#             handle variable) or name a tag in a print_msg call; comments, POD, __END__ and the words of
+#             double-quoted text left out.
+# Returns   : "<line>: <text>" per hit.
+sub printing_lines
+{
+    my ($path) = @_;
+    my @hits;
+    my ( $pod, $n ) = ( 0, 0 );
+    foreach my $line ( split( /\n/, AAPP::Tests::read_text($path) ) ) {
+        $n++;
+        if ( $line =~ /^__(?:END|DATA)__/ ) {
+            last;
+        }
+        if ( $line =~ /^=(\w+)/ ) {
+            $pod = $1 ne 'cut';
+            next;
+        }
+        if ( $pod || $line =~ /^\s*#/ ) {
+            next;
+        }
+        if ( $line =~ /print_msg\(\s*['"](?:ERROR|WARN|NOTICE|INFO|FATAL)['"]/ ) {
+            push @hits, "$n: $line";
+            next;
+        }
+        my $code = $line =~ s/"(?:[^"\\]|\\.)*"/""/gr;
+        while ( $code =~ /(?<![\w:>\$&"'-])(?:print|printf|say)\b\s*\(?\s*(.{0,40})/g ) {
+            my $rest = $1;
+            if ( $rest =~ /^\{\s*\$/ || $rest =~ /^\$\w+\s+(?![-+*\/.,;?:=x<>|&]|eq\b|ne\b)\S/ ) {
+                next;
+            }
+            push @hits, "$n: $line";
+        }
+    }
+    return @hits;
+}
+
 sub test_flags_from_the_end
 {
     my ($self) = @_;
@@ -117,15 +228,131 @@ sub test_flag_twice_refused
 sub test_render_text
 {
     my ($self) = @_;
-    my $result = { rc => RETURN_OK, message => 'Plan P-7 frozen.', data => {}, notices => [ [ 'info', 'Plans', 'P-8 waits for P-7.' ], [ 'warning', 'Plans', 'P-9 has no tests.' ] ] };
-    my $r = captured( sub { local $AAPP::Runner::global_json = 0; local $AAPP::Logger::quiet = 0; AAPP::Runner::render( 'demo', $result ) } );
-    $self->eq_or_die( $r->{ret}, RETURN_OK, 'the result rc' );
-    $self->match_or_die( $r->{out}, qr/Plan P-7 frozen\./,  'the message' );
-    $self->match_or_die( $r->{out}, qr/P-8 waits for P-7\./, 'an info notice' );
-    $self->match_or_die( $r->{err}, qr/P-9 has no tests\./,  'a warning notice on stderr' );
-    $r = captured( sub { local $AAPP::Runner::global_json = 0; local $AAPP::Logger::quiet = 1; AAPP::Runner::render( 'demo', $result ) } );
-    $self->true_or_die( $r->{out} !~ /P-8 waits/ && $r->{out} !~ /frozen/, 'quiet leaves the info lines out', $r->{out} );
-    $self->match_or_die( $r->{err}, qr/P-9 has no tests\./, 'quiet keeps the warning' );
+    my $result = { rc => RETURN_OK, message => 'Plan P-7 frozen.', data => {}, view => ['Plan P-7'] };
+    foreach my $level ( 0, 1 ) {
+        my $r = printed( sub { local $AAPP::Runner::global_json = 0; AAPP::Runner::render( 'demo', $result ) }, verbosity => $level );
+        $self->eq_or_die( $r->{ret}, RETURN_OK, 'the result rc' );
+        $self->eq_or_die( $r->{out}, "Plan P-7\n[ NOTICE ] Plan P-7 frozen.\n", "at verbosity $level: the view, then the message at level 0" );
+    }
+    my $r = printed( sub { local $AAPP::Runner::global_json = 0; AAPP::Runner::render( 'demo', { rc => RETURN_FAIL, message => 'Refused.', data => {} } ) }, verbosity => 0 );
+    $self->eq_or_die( $r->{err}, "[ ERROR  ] Refused.\n", 'a refusal on stderr' );
+    return 1;
+}
+
+sub test_tag_from_rc
+{
+    my ($self) = @_;
+    my @cases = ( [ RETURN_FAIL, 0, 'ERROR', 'err' ], [ RETURN_ERROR, 1, 'ERROR', 'err' ], [ RETURN_DENY, 0, 'ERROR', 'err' ], [ RETURN_NOT_FOUND, 1, 'ERROR', 'err' ],
+        [ RETURN_WARN, 1, 'WARN', 'err' ], [ RETURN_OK, 0, 'NOTICE', 'out' ], [ RETURN_OK, 1, 'INFO', 'out' ] );
+    foreach my $case (@cases) {
+        my ( $rc, $level, $tag, $stream ) = @{$case};
+        my $r = printed( sub { AAPP::Logger::print_msg( $rc, 'said', $level ) } );
+        $self->eq_or_die( $r->{$stream}, sprintf( "[ %-6s ] said\n", $tag ), "rc $rc at level $level prints $tag on std$stream" );
+    }
+    $self->eq_or_die( $EXIT_FOR{ RETURN_WARN() }, 0, 'RETURN_WARN exits 0' );
+    my $died = !eval { AAPP::Logger::print_msg( 7, 'said', 0 ); 1 };
+    $self->true_or_die( $died, 'an undeclared rc is a defect' );
+    return 1;
+}
+
+sub test_line_names_command
+{
+    my ($self) = @_;
+    my $r = demo_run( $self, undef );
+    $self->eq_or_die( $r->{exit}, 0, 'demo freeze runs', $r->{err} );
+    $self->eq_or_die( $r->{out}, "[ INFO   ] [ demo:freeze ] step one done\n[ NOTICE ] [ demo:freeze ] Frozen.\n", 'its step and its final message name the command' );
+    $r = printed( sub { AAPP::Logger::hook_start('commit-msg'); AAPP::Logger::hook_refuse( '[Commit-Msg Violation] Subject too long.', 'Shorten it.' ) } );
+    $self->eq_or_die( $r->{err}, "[ ERROR  ] [ commit-msg ] [Commit-Msg Violation] Subject too long.\n   Shorten it.\n", 'a hook\'s refusal names the hook', $r->{err} );
+    return 1;
+}
+
+sub test_log_line_time_then_line
+{
+    my ($self) = @_;
+    my $log = "$self->{scratch}/runner-log.$$";
+    AAPP::Config::override( LOG_KEY() => $log );
+    my $r = printed( sub { AAPP::Logger::print_msg( RETURN_OK, "\x{2705} Plan P-7 frozen.", 0 ) }, command => 'plan:freeze' );
+    AAPP::Config::reset();
+    my @lines = split( /\n/, AAPP::Tests::read_text($log) );
+    $self->eq_or_die( scalar(@lines), 1, 'a message is logged once', join( "\n", @lines ) );
+    $self->match_or_die( $lines[0] // '', qr/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d \[ NOTICE \] \[ plan:freeze \] Plan P-7 frozen\.$/, 'the time, then the printed line, without emoji' );
+    return 1;
+}
+
+sub test_verbosity_levels
+{
+    my ($self) = @_;
+    my $log = "$self->{scratch}/verbosity-log.$$";
+    AAPP::Config::override( LOG_KEY() => $log );
+    foreach my $verbosity ( 0, 1 ) {
+        my $r = printed( sub { AAPP::Logger::print_msg( RETURN_OK, "a step at $verbosity", 1 ); AAPP::Logger::print_msg( RETURN_OK, "the end at $verbosity", 0 ) }, verbosity => $verbosity );
+        my $want = ( $verbosity ? "[ INFO   ] a step at 1\n" : '' ) . "[ NOTICE ] the end at $verbosity\n";
+        $self->eq_or_die( $r->{out}, $want, "verbosity $verbosity prints" . ( $verbosity ? ' both levels' : ' level 0 only' ) );
+    }
+    my $logged = AAPP::Tests::read_text($log);
+    $self->true_or_die( $logged !~ /a step at 0/ && $logged =~ /a step at 1/ && $logged =~ /the end at 0/, 'and logs the same', $logged );
+    AAPP::Config::reset();
+    my ( $rc, $level ) = AAPP::Logger::verbosity_setting();
+    $self->eq_or_die( "$rc $level", RETURN_OK . ' 1', 'unset is 1' );
+    AAPP::Config::override( VERBOSITY_KEY() => '2' );
+    ( $rc, $level ) = AAPP::Logger::verbosity_setting();
+    AAPP::Config::reset();
+    $self->eq_or_die( $rc, RETURN_FAIL, 'another value is refused' );
+    $self->match_or_die( $level, qr/aapp\.verbosity is '2'/, 'naming the setting' );
+    return 1;
+}
+
+sub test_quiet_is_verbosity_zero
+{
+    my ($self) = @_;
+    my $r = demo_run( $self, '1', 'quiet' );
+    $self->eq_or_die( $r->{exit}, 0, 'demo freeze quiet runs', $r->{err} );
+    $self->eq_or_die( $r->{out}, "[ NOTICE ] [ demo:freeze ] Frozen.\n", 'the final message and no step line, under aapp.verbosity 1' );
+    return 1;
+}
+
+sub test_json_step_lines_to_stderr
+{
+    my ($self) = @_;
+    my $r = demo_run( $self, undef, 'warn', 'json' );
+    $self->eq_or_die( $r->{exit}, 0, 'a run that warned exits 0', $r->{err} );
+    my ( $rc, $doc ) = AAPP::JSON::decode( $r->{out} );
+    $self->eq_or_die( $rc, RETURN_OK, 'stdout holds one document', $r->{out} );
+    $self->eq_or_die( $doc->{state}, 'warning', 'its state says it warned' );
+    $self->eq_or_die( $r->{err}, "[ INFO   ] [ demo:freeze ] step one done\n[ WARN   ] [ demo:freeze ] step two warned\n", 'the step lines, the warning among them, on stderr' );
+    return 1;
+}
+
+sub test_render_prints_view
+{
+    my ($self) = @_;
+    my $result = { rc => RETURN_OK, message => '', data => {}, view => [ 'Board', '  • P-7' ] };
+    my $r = printed( sub { local $AAPP::Runner::global_json = 0; AAPP::Runner::render( 'demo', $result ) } );
+    $self->eq_or_die( $r->{out}, "Board\n  • P-7\n", 'the view as it is, no tag' );
+    $r = printed( sub { local $AAPP::Runner::global_json = 1; AAPP::Runner::render( 'demo', $result ) }, to_stderr => 1 );
+    my ( $rc, $doc ) = AAPP::JSON::decode( $r->{out} );
+    $self->eq_or_die( $rc, RETURN_OK, 'under json one document', $r->{out} );
+    $self->true_or_die( !exists $doc->{view} && index( $r->{out} . $r->{err}, 'Board' ) < 0, 'the view left out' );
+    return 1;
+}
+
+sub test_one_printer_scan
+{
+    my ($self) = @_;
+    my $kit = $self->{kit};
+    my @files = ('aapp');
+    File::Find::find( { no_chdir => 1, wanted => sub { push @files, substr( $File::Find::name, length($kit) + 1 ) if /\.pm$/ } }, "$kit/lib" );
+    my @errors;
+    foreach my $file ( sort @files ) {
+        if ( $PRINTERS{$file} ) {
+            next;
+        }
+        my @hits = printing_lines("$kit/$file");
+        if (@hits) {
+            push @errors, "$file prints for itself:\n  " . join( "\n  ", @hits );
+        }
+    }
+    $self->true_or_die( !@errors, 'only AAPP::Logger, AAPP::Runner and AAPP::Tests print', join( "\n", @errors ) );
     return 1;
 }
 
@@ -135,13 +362,13 @@ sub test_render_json_fields_top_level
     my %data;
     AAPP::JSON::set_key( \%data, 'plan_id', 'P-7' );
     AAPP::JSON::set_key( \%data, 'status',  'frozen' );
-    my $r = captured( sub { local $AAPP::Runner::global_json = 1; AAPP::Runner::render( 'plan freeze', { rc => RETURN_OK, message => 'frozen', data => \%data, notices => [] } ) } );
+    my $r = captured( sub { local $AAPP::Runner::global_json = 1; AAPP::Runner::render( 'plan freeze', { rc => RETURN_OK, message => 'frozen', data => \%data } ) } );
     my ( $rc, $doc ) = AAPP::JSON::decode( $r->{out} );
     $self->eq_or_die( $rc, RETURN_OK, 'one JSON document on stdout', $r->{out} );
     $self->eq_or_die( $doc->{command}, 'plan freeze', 'the envelope names the command' );
     $self->eq_or_die( $doc->{plan_id}, 'P-7',         "the command's fields at the top level" );
     $self->true_or_die( !exists $doc->{message}, 'no message beside fields of its own' );
-    $r = captured( sub { local $AAPP::Runner::global_json = 1; AAPP::Runner::render( 'plan rebase', { rc => RETURN_OK, message => 'Rebased.', data => {}, notices => [] } ) } );
+    $r = captured( sub { local $AAPP::Runner::global_json = 1; AAPP::Runner::render( 'plan rebase', { rc => RETURN_OK, message => 'Rebased.', data => {} } ) } );
     ( $rc, $doc ) = AAPP::JSON::decode( $r->{out} );
     $self->eq_or_die( $doc->{message} // '', 'Rebased.', 'message for a command without fields of its own' );
     return 1;
@@ -150,17 +377,17 @@ sub test_render_json_fields_top_level
 sub test_render_failure_error_document
 {
     my ($self) = @_;
-    my $r = captured( sub { local $AAPP::Runner::global_json = 1; AAPP::Runner::render( 'demo run', { rc => RETURN_FAIL, message => "Unknown argument 'x'; see 'aapp help demo'", data => {}, notices => [] } ) } );
+    my $r = captured( sub { local $AAPP::Runner::global_json = 1; AAPP::Runner::render( 'demo run', { rc => RETURN_FAIL, message => "Unknown argument 'x'; see 'aapp help demo'", data => {} } ) } );
     $self->eq_or_die( $r->{ret}, RETURN_FAIL, 'the result rc' );
     my ( $rc, $doc ) = AAPP::JSON::decode( $r->{out} );
     $self->eq_or_die( $rc, RETURN_OK, 'the error document on stdout', $r->{out} );
     $self->eq_or_die( $doc->{error}{code}, 'usage', "a refusal pointing to aapp help is a usage error" );
     $self->match_or_die( $r->{err}, qr/Unknown argument 'x'/, 'the message on stderr' );
-    $self->eq_or_die( join( ' ', AAPP::JSON::key_order($doc) ), 'version command generated_at repository notices error', 'nothing after error for a refusal' );
+    $self->eq_or_die( join( ' ', AAPP::JSON::key_order($doc) ), 'version command generated_at repository state error', 'nothing after error for a refusal' );
     my %data;
     AAPP::JSON::set_key( \%data, 'failed', 2 );
     AAPP::JSON::set_key( \%data, 'failed_tests', ['t/core/a.t'] );
-    $r = captured( sub { local $AAPP::Runner::global_json = 1; AAPP::Runner::render( 'test', { rc => RETURN_FAIL, message => '2 test(s) failed in 1 file(s).', data => \%data, notices => [] } ) } );
+    $r = captured( sub { local $AAPP::Runner::global_json = 1; AAPP::Runner::render( 'test', { rc => RETURN_FAIL, message => '2 test(s) failed in 1 file(s).', data => \%data } ) } );
     ( $rc, $doc ) = AAPP::JSON::decode( $r->{out} );
     $self->eq_or_die( join( ' ', ( AAPP::JSON::key_order($doc) )[ 5 .. 7 ] ), 'error failed failed_tests', "a failed result's own fields follow error" );
     $self->eq_or_die( $doc->{failed}, 2, 'their values' );
@@ -247,7 +474,7 @@ sub test_declared_stream_to_stderr_under_json
     my $code = <<'END';
 use AAPP::Constants qw(RETURN_OK);
 sub stream { return 1; }
-sub run { print "ok 1 - streamed\n"; return { rc => RETURN_OK, message => 'done', data => { passed => 1 }, notices => [] }; }
+sub run { print "ok 1 - streamed\n"; return { rc => RETURN_OK, message => 'done', data => { passed => 1 } }; }
 END
     my $r = fixture_command( $self, 'streamer', $code, 'json' );
     $self->eq_or_die( $r->{exit}, 0, 'exit', $r->{err} );
@@ -274,7 +501,7 @@ END
 sub test_print_msg_non_ascii_no_warning
 {
     my ($self) = @_;
-    my $r = $self->run_cmd( $^X, "-I$self->{kit}/lib", '-MAAPP::Logger', '-e', 'AAPP::Logger::print_msg("ERROR", "\x{274C} Caf\x{e9} na\x{ef}ve r\x{e9}sum\x{e9}")' );
+    my $r = $self->run_cmd( $^X, "-I$self->{kit}/lib", '-MAAPP::Logger', '-e', 'AAPP::Logger::print_msg(0, "\x{274C} Caf\x{e9} na\x{ef}ve r\x{e9}sum\x{e9}", 0)' );
     $self->true_or_die( $r->{err} !~ /Wide character/, 'no Wide character warning', $r->{err} );
     $self->match_or_die( $r->{err}, qr/Café naïve résumé/, 'the text printed as UTF-8' );
     return 1;

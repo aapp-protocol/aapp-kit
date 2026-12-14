@@ -42,43 +42,44 @@ sub run
         return AAPP::Runner::refusal($parsed);
     }
     my %data;
-    return AAPP::Runner::Plan::outcome( sub { return answer( $action, @{ $parsed->{targets} }, $parsed->{texts}[0], \%data ) }, 'The finding was not answered.', sub { return \%data } );
+    ( $rc, my $message ) = answer( $action, @{ $parsed->{targets} }, $parsed->{texts}[0], \%data );
+    if ( $rc != RETURN_OK ) {
+        return AAPP::Runner::refusal( $message, $rc );
+    }
+    return AAPP::Runner::Plan::result( $message, \%data );
 }
 
-# Usage     : my $rc = answer('task' | 'done' | 'decline', $id, 'F<n>', $text, \%data)
+# Usage     : my ($rc, $message) = answer('task' | 'done' | 'decline', $id, 'F<n>', $text, \%data)
 # Purpose   : The answer written and committed; %data gets plan_id, finding and state.
-# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line; RETURN_NOT_FOUND for an unknown plan.
+# Returns   : (RETURN_OK, $message); (RETURN_FAIL or RETURN_ERROR, $message); RETURN_NOT_FOUND for an unknown plan.
 sub answer
 {
     my ( $action, $id, $label, $text, $data ) = @_;
     my $wants_text = $action ne 'done';
     my ( $rc, $plan ) = AAPP::Review::plan($id);
     if ( $rc != RETURN_OK ) {
-        return $rc;
+        return ( $rc, $plan );
     }
-    if ( AAPP::Review::implementing($plan) != RETURN_OK ) {
-        return RETURN_FAIL;
+    my ( $i_rc, $i_why ) = AAPP::Review::implementing($plan);
+    if ( $i_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $i_why );
     }
     my ( $own, $owner ) = AAPP::Review::owner($plan);
     if ( !$own ) {
-        AAPP::Logger::print_msg( 'ERROR', "$plan->{id} is in development; only $owner answers its review." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "$plan->{id} is in development; only $owner answers its review." );
     }
     my $finding = AAPP::Review::finding( $plan->{file}, $label );
     if ( !defined $finding ) {
-        AAPP::Logger::print_msg( 'ERROR', "$label is not a finding of $plan->{id}." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "$label is not a finding of $plan->{id}." );
     }
     my $n = $finding->{n};
     if ( !grep { $finding->{state} eq $_ } @{ $NEEDS{$action} } ) {
-        AAPP::Logger::print_msg( 'ERROR', "F$n is $finding->{state}: 'fix" . ( $action eq 'task' ? '' : " $action" ) . "' needs a finding that is " . join( ' or ', @{ $NEEDS{$action} } ) . '.' );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "F$n is $finding->{state}: 'fix" . ( $action eq 'task' ? '' : " $action" ) . "' needs a finding that is " . join( ' or ', @{ $NEEDS{$action} } ) . '.' );
     }
     if ($wants_text) {
         $text = $text =~ s/\s+/ /gr =~ s/^ | $//gr;
         if ( $text eq '' ) {
-            AAPP::Logger::print_msg( 'ERROR', $action eq 'task' ? 'A fix needs its task.' : 'Declining a finding needs its reason.' );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, $action eq 'task' ? 'A fix needs its task.' : 'Declining a finding needs its reason.' );
         }
     }
     my ( $ok, $state );
@@ -89,8 +90,7 @@ sub answer
         my ($task) = grep { $_->{n} == $n } AAPP::Review::tasks( $plan->{file} );
         my ( $landed, $why ) = AAPP::Review::amendment_landed( $plan, $finding, $task ? $task->{task} : '' );
         if ( !$landed ) {
-            AAPP::Logger::print_msg( 'ERROR', "F$n cannot be done yet: $why." );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, "F$n cannot be done yet: $why." );
         }
         $ok    = AAPP::Review::tick( $plan, $n ) && AAPP::Review::set_state( $plan, $n, 'done' );
         $state = 'done';
@@ -99,16 +99,15 @@ sub answer
         $state = 'declined';
     }
     if ( !$ok ) {
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, 'The finding was not answered.' );
     }
-    $rc = AAPP::CommitEngine::plans_commit( "plan(review): $plan->{id} F$n $state", $plan->{rel} );
+    ( $rc, my $c_why ) = AAPP::CommitEngine::plans_commit( "plan(review): $plan->{id} F$n $state", $plan->{rel} );
     if ( $rc != RETURN_OK ) {
-        return $rc;
+        return ( $rc, $c_why );
     }
     AAPP::Logger::log_event( 'review', 'fix', { plan_id => "$plan->{id}", finding => "F$n", action => $action } );
     %{$data} = ( plan_id => "$plan->{id}", finding => "F$n", state => $state );
-    AAPP::Logger::print_msg( 'INFO', "F$n on $plan->{id} is $state." );
-    return RETURN_OK;
+    return ( RETURN_OK, "F$n on $plan->{id} is $state." );
 }
 
 1;

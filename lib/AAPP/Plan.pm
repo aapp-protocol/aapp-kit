@@ -16,7 +16,7 @@ use POSIX          ();
 use AAPP::Config ();
 use AAPP::LockBroker ();
 use AAPP::Doc::Plan ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR RETURN_NOT_FOUND LOCK_AGE_MARGIN
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR RETURN_NOT_FOUND LOCK_AGE_MARGIN
     DEFAULT_CHANGELOG_MAX_LEN DEFAULT_MAX_EMERGENCY_HOTFIXES DEFAULT_INTEGRATE DEFAULT_PLAN_BRANCH
     DEFAULT_PLAN_WORKTREE DEFAULT_SUBJECT_MAX_LEN);
 use AAPP::JSON   ();
@@ -65,62 +65,31 @@ our %RESTORE_RESET = (
 # Plan files
 # ------------------------------------------------------------------------------
 
-# Usage     : my $file = plan_file('P-12', 'freeze')
+# Usage     : my ( $rc, $file ) = plan_file('P-12', 'freeze')
 # Purpose   : The plan a word names, in .plans/current/ (P-12, 12, a file name or a slug part).
-# Returns   : The absolute path; undef after an [ ERROR ] line.
+# Returns   : (RETURN_OK, the absolute path), or (rc, message).
 sub plan_file
 {
     my ( $query, $verb, $scope ) = @_;
     $scope //= 'current';
     if ( !defined $query || $query eq '' ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Plan Switchboard] You must specify a target plan for '$verb'." );
-        return;
+        return ( RETURN_FAIL, "[Plan Switchboard] You must specify a target plan for '$verb'." );
     }
     my $root = AAPP::Paths::resolve()->{primary_root};
     if ( !defined $root ) {
-        AAPP::Logger::print_msg( 'ERROR', '[Plan Switchboard] Not inside a Git repository.' );
-        return;
+        return ( RETURN_FAIL, '[Plan Switchboard] Not inside a Git repository.' );
     }
     my ( $rc, $rel ) = AAPP::State::resolve_plan_path( $query, $verb, $scope, $root );
     if ( $rc != RETURN_OK ) {
-        return;
+        return ( $rc, $rel );
     }
     if ( File::Spec->file_name_is_absolute($rel) ) {
-        return $rel;
+        return ( RETURN_OK, $rel );
     }
     if ( -f "$root/$rel" ) {
-        return "$root/$rel";
+        return ( RETURN_OK, "$root/$rel" );
     }
-    return Cwd::abs_path($rel);
-}
-
-# Usage     : my $file = plan_file_quiet('P-12', 'done', 'done')
-# Purpose   : plan_file without its [ ERROR ] line, for a lookup that tries another place next.
-# Returns   : The absolute path, or undef.
-sub plan_file_quiet
-{
-    my @args = @_;
-    my ($file) = silently( sub { return plan_file(@args) } );
-    return $file;
-}
-
-# Usage     : my @r = silently(sub { ... })
-# Purpose   : Runs code with its standard error going nowhere.
-# Returns   : What the code returns; in scalar context its first value.
-sub silently
-{
-    my ($code) = @_;
-    my @r;
-    if ( open( my $saved, '>&', \*STDERR ) ) {
-        open( STDERR, '>', File::Spec->devnull );
-        @r = eval { $code->() };
-        my $err = $@;
-        open( STDERR, '>&', $saved );
-        die $err if $err;
-    } else {
-        @r = $code->();
-    }
-    return wantarray ? @r : $r[0];
+    return ( RETURN_OK, Cwd::abs_path($rel) );
 }
 
 # Usage     : my $id = id_of($plan_file)
@@ -142,8 +111,8 @@ sub id_of
 sub title_of
 {
     my ($pf) = @_;
-    my $doc = -f $pf ? AAPP::Doc::Plan->plan_read($pf) : undef;
-    return $doc ? $doc->title_name() : '';
+    my ( $rc, $doc ) = -f $pf ? AAPP::Doc::Plan->plan_read($pf) : (RETURN_FAIL);
+    return $rc == RETURN_OK ? $doc->title_name() : '';
 }
 
 # Usage     : my $heading = heading_of($plan_file)
@@ -152,8 +121,8 @@ sub title_of
 sub heading_of
 {
     my ($pf) = @_;
-    my $doc = -f $pf ? AAPP::Doc::Plan->plan_read($pf) : undef;
-    return $doc ? $doc->title() : '';
+    my ( $rc, $doc ) = -f $pf ? AAPP::Doc::Plan->plan_read($pf) : (RETURN_FAIL);
+    return $rc == RETURN_OK ? $doc->title() : '';
 }
 
 # ------------------------------------------------------------------------------
@@ -185,14 +154,14 @@ sub is_plan_path
     return AAPP::Doc::is_plan_rel($rel);
 }
 
-# Usage     : my $rc = commit_leases($plans_root, { approved => 1 }, @paths)
+# Usage     : my ( $rc, $message ) = commit_leases($plans_root, { approved => 1 }, @paths)
 # Purpose   : Before a plans commit, the gate: every plan file among the paths is held by this process,
 #             unchanged since its holder's last write (content included); a file not leased yet is
 #             leased first, waiting while another command holds it. Unless approved (aapp plan commit,
 #             amend decision: hand edits their own checks let through), the file was clean when its
 #             lease was taken: its start hash is its committed version's (at its origin, for a moved
 #             plan; a file never committed passes). A removed file needs its lease only.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message).
 sub commit_leases
 {
     my ( $plans, $opt, @paths ) = @_;
@@ -202,16 +171,20 @@ sub commit_leases
         if ( !-e $file ) {
             next;
         }
-        $entry //= lease($file) // return RETURN_FAIL;
-        if ( lease_check($entry) != RETURN_OK ) {
-            return RETURN_FAIL;
+        if ( !$entry ) {
+            my $l_rc;
+            ( $l_rc, $entry ) = lease($file);
+            return ( $l_rc, $entry ) if $l_rc != RETURN_OK;
+        }
+        my ( $c_rc, $c_why ) = lease_check($entry);
+        if ( $c_rc != RETURN_OK ) {
+            return ( $c_rc, $c_why );
         }
         if ( !$opt->{approved} && !started_clean( $plans, $entry ) ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Plan] $rel has uncommitted edits; commit them with 'aapp plan commit " . id_of($file) . " \"<what changed>\"' first." );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, "[Plan] $rel has uncommitted edits; commit them with 'aapp plan commit " . id_of($file) . " \"<what changed>\"' first." );
         }
     }
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : if ( started_clean($plans_root, $lease_entry) ) { ... }
@@ -260,25 +233,28 @@ sub lease_held
     return defined lease_of($file) ? 1 : 0;
 }
 
-# Usage     : my $entry = lease($file)
+# Usage     : my ( $rc, $entry ) = lease($file)
 # Purpose   : Leases a plan file to this process (or returns the lease it holds), waiting up to
 #             AAPP::Paths::lock_wait for another holder; a stale holder's file is recovered from git first.
-# Returns   : The lease entry; undef after an [ ERROR ] line.
+# Returns   : (RETURN_OK, the lease entry), or (RETURN_FAIL, message).
 sub lease
 {
     my ($file) = @_;
     if ( !AAPP::Doc::is_plan_file($file) ) {
         # Not a plan file (outside a plans root's plan folders): no lock list guards it.
-        return { free => 1, file => $file, origin => $file, snapshot => _bytes($file) };
+        return ( RETURN_OK, { free => 1, file => $file, origin => $file, snapshot => _bytes($file) } );
     }
     my $entry = lease_of($file);
     if ($entry) {
-        return $entry->{lent} && !lent_alive($entry) ? undef : $entry;
+        if ( $entry->{lent} ) {
+            my ( $a_rc, $a_why ) = lent_alive($entry);
+            return ( $a_rc, $a_why ) if $a_rc != RETURN_OK;
+        }
+        return ( RETURN_OK, $entry );
     }
     my $list = lease_list();
     if ( !defined $list ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Lock] Cannot lock $file: not in a git repository." );
-        return;
+        return ( RETURN_FAIL, "[Lock] Cannot lock $file: not in a git repository." );
     }
     my ( $answer, $value ) = AAPP::LockBroker::lock(
         $list, $file,
@@ -286,35 +262,32 @@ sub lease
         {   command => lease_command(),
             max_age => AAPP::Paths::lock_max_age(),
             recover => \&lease_recover,
-            notice  => sub { AAPP::Logger::print_msg( 'WARN', "[Lock] $_[0]" ) },
+            notice  => sub { AAPP::Logger::print_msg( RETURN_WARN, "[Lock] $_[0]", 1 ) },
         }
     );
     if ( $answer eq 'timeout' ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Lock] $file is held by $value; waited " . AAPP::Paths::lock_wait() . "s. Retry when it finishes, or raise the limit with 'git config aapp.lockWait <seconds>'." );
-        return;
+        return ( RETURN_FAIL, "[Lock] $file is held by $value; waited " . AAPP::Paths::lock_wait() . "s. Retry when it finishes, or raise the limit with 'git config aapp.lockWait <seconds>'." );
     }
     if ( $answer ne 'token' ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Lock] Cannot lock $file: $value" );
-        return;
+        return ( RETURN_FAIL, "[Lock] Cannot lock $file: $value" );
     }
     my $id = AAPP::LockBroker::identity($file);
     $LEASES{$id} = { id => $id, token => $value, file => $file, origin => $file, snapshot => _bytes($file), owner => $$, lent => 0 };
-    return $LEASES{$id};
+    return ( RETURN_OK, $LEASES{$id} );
 }
 
-# Usage     : if ( lent_alive($entry) ) { ... }
+# Usage     : my ( $rc, $message ) = lent_alive($entry)
 # Purpose   : A lease lent to this process (a hook's aapp) still stands: its token is on the file's line
 #             and the lender lives. A lent lease that ended is refused, never replaced by a lock.
-# Returns   : 1; 0 after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message).
 sub lent_alive
 {
     my ($entry) = @_;
     my $line = AAPP::LockBroker::line_of( lease_list(), $entry->{id} );
     if ( !$line || $line->{token} ne $entry->{token} || !AAPP::LockBroker::alive( $entry->{lender} ) ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Lock] The lease on $entry->{file} lent by PID $entry->{lender} has ended; nothing was written." );
-        return 0;
+        return ( RETURN_FAIL, "[Lock] The lease on $entry->{file} lent by PID $entry->{lender} has ended; nothing was written." );
     }
-    return 1;
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : my $text = lease_command()
@@ -336,30 +309,42 @@ sub lease_recover
     my $name = File::Basename::basename($file);
     my ($tracked) = AAPP::Git::run_git( { dir => $dir }, 'ls-files', '--error-unmatch', '--', $name );
     if ( $tracked == 0 ) {
-        AAPP::Logger::print_msg( 'WARN', "[Lock] $file was left by a command that is gone; restored from its last commit." );
+        AAPP::Logger::print_msg( RETURN_WARN, "[Lock] $file was left by a command that is gone; restored from its last commit.", 1 );
         AAPP::Git::run_git( { dir => $dir }, 'restore', '--staged', '--worktree', '--', $name );
     } else {
-        AAPP::Logger::print_msg( 'WARN', "[Lock] $file was left by a command that is gone and was never committed; removed." );
+        AAPP::Logger::print_msg( RETURN_WARN, "[Lock] $file was left by a command that is gone and was never committed; removed.", 1 );
         unlink($file);
     }
     AAPP::State::forget($file);
     return;
 }
 
-# Usage     : my $rc = lease_check($entry)
+# Usage     : my ( $rc, $message ) = lease_check($entry)
 # Purpose   : The entry's token still holds its file, unchanged since its last stamp (a lent lease skips
 #             the state test: every change to it while lent is the hook's).
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message).
 sub lease_check
 {
     my ($entry) = @_;
-    return RETURN_OK if $entry->{free};
+    return ( RETURN_OK, '' ) if $entry->{free};
     my ( $ok, $why ) = AAPP::LockBroker::check( lease_list(), $entry->{file}, $entry->{token}, { state => $entry->{lent} ? 0 : 1 } );
     if ( !$ok ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Lock] $why." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Lock] $why." );
     }
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
+}
+
+# Usage     : my ( $rc, $entry ) = lease_checked($file)
+# Purpose   : The lease on a file, taken or held, its token checked (lease, then lease_check).
+# Returns   : (RETURN_OK, the lease entry), or (RETURN_FAIL, message).
+sub lease_checked
+{
+    my ($file) = @_;
+    my ( $rc, $entry ) = lease($file);
+    return ( $rc, $entry ) if $rc != RETURN_OK;
+    my ( $c_rc, $c_why ) = lease_check($entry);
+    return ( $c_rc, $c_why ) if $c_rc != RETURN_OK;
+    return ( RETURN_OK, $entry );
 }
 
 # Usage     : lease_stamp($entry)
@@ -397,142 +382,144 @@ sub lease_files
     return map { $_->{file} } grep { !$_->{lent} && $_->{owner} == $$ } values %LEASES;
 }
 
-# Usage     : my $rc = plan_edit($plan_file, sub { my ($doc) = @_; ...; return 1 })
+# Usage     : my ( $rc, $message ) = plan_edit($plan_file, sub { my ($doc) = @_; ...; return 1 })
 # Purpose   : Leases the plan, reads it fresh (AAPP::Doc::Group for a group plan, else AAPP::Doc::Plan),
 #             lets the code change it, and saves it when the code returns true (false: nothing to write;
 #             the code re-checks its preconditions on the fresh document).
-# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL | RETURN_ERROR, message).
 sub plan_edit
 {
     my ( $pf, $code ) = @_;
     if ( !-f $pf ) {
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, "[Plan] No plan file $pf." );
     }
-    my $entry = lease($pf) // return RETURN_FAIL;
-    if ( lease_check($entry) != RETURN_OK ) {
-        return RETURN_FAIL;
-    }
+    my ( $l_rc, $entry ) = lease_checked($pf);
+    return ( $l_rc, $entry ) if $l_rc != RETURN_OK;
     AAPP::State::forget($pf);
     require AAPP::Doc::Group;
     my $class = AAPP::State::is_group_plan($pf) ? 'AAPP::Doc::Group' : 'AAPP::Doc::Plan';
-    my $doc   = $class->plan_read($pf) // return RETURN_ERROR;
-    if ( !$code->($doc) ) {
-        return RETURN_OK;
+    my ( $r_rc, $doc ) = $class->plan_read($pf);
+    if ( $r_rc != RETURN_OK ) {
+        return ( RETURN_ERROR, $doc );
     }
-    my $rc = $doc->save();
+    if ( !$code->($doc) ) {
+        return ( RETURN_OK, '' );
+    }
+    my ( $rc, $message ) = $doc->save();
     lease_stamp($entry);
-    return $rc;
+    return ( $rc, $rc == RETURN_OK ? '' : $message );
 }
 
-# Usage     : my $rc = plan_create($plan_file, $text)
+# Usage     : my ( $rc, $message ) = plan_create($plan_file, $text)
 # Purpose   : Creates a plan file that does not exist (exclusively), leases it and writes the text.
-# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line (an existing file refuses).
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL | RETURN_ERROR, message) (an existing file refuses).
 sub plan_create
 {
     my ( $pf, $text ) = @_;
     File::Path::make_path( File::Basename::dirname($pf), { error => \my $err } );
     my $fh;
     if ( !sysopen( $fh, $pf, Fcntl::O_WRONLY() | Fcntl::O_CREAT() | Fcntl::O_EXCL() ) ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Plan] Cannot create $pf: $!" );
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, "[Plan] Cannot create $pf: $!" );
     }
     close($fh);
-    my $entry = lease($pf);
-    if ( !$entry ) {
+    my ( $l_rc, $entry ) = lease($pf);
+    if ( $l_rc != RETURN_OK ) {
         unlink($pf);
-        return RETURN_FAIL;
+        return ( $l_rc, $entry );
     }
     $entry->{snapshot} = undef;
-    my $rc = AAPP::Doc::Plan->from_text( $text, $pf )->save();
+    my ( $rc, $message ) = AAPP::Doc::Plan->from_text( $text, $pf )->save();
     lease_stamp($entry);
     AAPP::State::forget($pf);
-    return $rc;
+    return ( $rc, $rc == RETURN_OK ? '' : $message );
 }
 
-# Usage     : my $rc = plan_move($from, $to)
+# Usage     : my ( $rc, $message ) = plan_move($from, $to)
 # Purpose   : Leases a plan file and renames it (the identity and the lease go with the file).
-# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL | RETURN_ERROR, message).
 sub plan_move
 {
     my ( $from, $to ) = @_;
-    my $entry = lease($from) // return RETURN_FAIL;
-    if ( lease_check($entry) != RETURN_OK ) {
-        return RETURN_FAIL;
-    }
-    if ( AAPP::Doc::move( $from, $to ) != RETURN_OK ) {
-        return RETURN_ERROR;
+    my ( $l_rc, $entry ) = lease_checked($from);
+    return ( $l_rc, $entry ) if $l_rc != RETURN_OK;
+    my ( $m_rc, $m_msg ) = AAPP::Doc::move( $from, $to );
+    if ( $m_rc != RETURN_OK ) {
+        return ( RETURN_ERROR, $m_msg );
     }
     $entry->{file} = $to;
     lease_stamp($entry);
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
-# Usage     : my $rc = plan_remove($plan_file)
+# Usage     : my ( $rc, $message ) = plan_remove($plan_file)
 # Purpose   : Leases a plan file and removes it; the lease stays until the commit records the removal.
-# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL | RETURN_ERROR, message).
 sub plan_remove
 {
     my ($pf) = @_;
-    my $entry = lease($pf) // return RETURN_FAIL;
-    if ( lease_check($entry) != RETURN_OK ) {
-        return RETURN_FAIL;
-    }
+    my ( $l_rc, $entry ) = lease_checked($pf);
+    return ( $l_rc, $entry ) if $l_rc != RETURN_OK;
     if ( !unlink($pf) ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Plan] Cannot remove $pf: $!" );
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, "[Plan] Cannot remove $pf: $!" );
     }
     AAPP::State::forget($pf);
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
-# Usage     : my $rc = plan_rollback($plan_file, $bytes)
+# Usage     : my ( $rc, $message ) = plan_rollback($plan_file, $bytes)
 # Purpose   : A rollback: writes the snapshot back in place under the lease (or removes the file when
 #             the snapshot is undef: it did not exist). A file this process removed is written anew and
 #             leased under its new identity.
-# Returns   : RETURN_OK; RETURN_FAIL or RETURN_ERROR after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL | RETURN_ERROR, message).
 sub plan_rollback
 {
     my ( $pf, $bytes ) = @_;
     my $entry = lease_of($pf);
     if ( -e $pf ) {
-        $entry //= lease($pf) // return RETURN_FAIL;
+        if ( !$entry ) {
+            my $l_rc;
+            ( $l_rc, $entry ) = lease($pf);
+            return ( $l_rc, $entry ) if $l_rc != RETURN_OK;
+        }
         if ( !defined $bytes ) {
             unlink($pf);
             AAPP::State::forget($pf);
-            return RETURN_OK;
+            return ( RETURN_OK, '' );
         }
-        return _write_bytes( $pf, $bytes ) == RETURN_OK ? lease_stamp($entry) : RETURN_ERROR;
+        my ( $w_rc, $w_why ) = _write_bytes( $pf, $bytes );
+        return ( $w_rc, $w_why ) if $w_rc != RETURN_OK;
+        lease_stamp($entry);
+        return ( RETURN_OK, '' );
     }
     if ( !defined $bytes ) {
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
     File::Path::make_path( File::Basename::dirname($pf), { error => \my $err } );
-    if ( _write_bytes( $pf, $bytes ) != RETURN_OK ) {
-        return RETURN_ERROR;
-    }
+    my ( $w_rc, $w_why ) = _write_bytes( $pf, $bytes );
+    return ( $w_rc, $w_why ) if $w_rc != RETURN_OK;
     my $snapshot = $entry ? $entry->{snapshot} : $bytes;
     if ($entry) {
         AAPP::LockBroker::release( lease_list(), $entry->{id}, $entry->{token} );
         delete $LEASES{ $entry->{id} };
     }
-    my $fresh = lease($pf) // return RETURN_FAIL;
+    my ( $f_rc, $fresh ) = lease($pf);
+    return ( $f_rc, $fresh ) if $f_rc != RETURN_OK;
     $fresh->{snapshot} = $snapshot;
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
-# Usage     : my $rc = _write_bytes($file, $bytes)
+# Usage     : my ( $rc, $message ) = _write_bytes($file, $bytes)
 # Purpose   : Writes bytes into a file in place (the inode kept), cutting it to their length.
-# Returns   : RETURN_OK, or RETURN_ERROR after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, message).
 sub _write_bytes
 {
     my ( $file, $bytes ) = @_;
     my $fh;
     if ( !open( $fh, -e $file ? '+<:raw' : '>:raw', $file ) || !( print {$fh} $bytes ) || !truncate( $fh, length($bytes) ) || !close($fh) ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Plan] Cannot write $file: $!" );
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, "[Plan] Cannot write $file: $!" );
     }
     AAPP::State::forget($file);
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : my $bytes = _bytes($file)
@@ -622,7 +609,7 @@ sub leases_lend
     AAPP::LockBroker::refresh( $list, $_->{id}, $_->{token} ) foreach grep { !$_->{lent} } values %LEASES;
     my $cap = AAPP::Paths::lock_max_age() - LOCK_AGE_MARGIN;
     if ( $timeout =~ /^[0-9]+$/ && $timeout > $cap ) {
-        AAPP::Logger::print_msg( 'NOTICE', "[Lock] The hook's timeout is lowered from ${timeout}s to ${cap}s while it holds the verb's locks." );
+        AAPP::Logger::print_msg( RETURN_OK, "[Lock] The hook's timeout is lowered from ${timeout}s to ${cap}s while it holds the verb's locks.", 1 );
         $timeout = $cap;
     }
     return ( lease_records_json(@records), $timeout );
@@ -716,57 +703,56 @@ sub today
     return POSIX::strftime( '%Y-%m-%d', localtime() );
 }
 
-# Usage     : my $rc = change_log_add($plan_file, 'Plan frozen.')
+# Usage     : my ( $rc, $message ) = change_log_add($plan_file, 'Plan frozen.')
 # Purpose   : Adds '* **<today>:** <text>' under the plan's '## 📦 6. Change Log' heading.
-# Returns   : RETURN_OK (also for a plan without that heading), or RETURN_ERROR.
+# Returns   : plan_edit's (rc, message); RETURN_OK also for a plan without that heading.
 sub change_log_add
 {
     my ( $pf, $text ) = @_;
     return plan_edit( $pf, sub { $_[0]->change_log_add( today(), $text ) } );
 }
 
-# Usage     : my $rc = lock_marked($plan_file)
+# Usage     : my ( $rc, $message ) = lock_marked($plan_file)
 # Purpose   : A '*(Marked: **PROPOSED** …)' note becomes '*(Marked: **LOCKED** — Greenlit for implementation)*'.
-# Returns   : RETURN_OK, or RETURN_ERROR.
+# Returns   : plan_edit's (rc, message).
 sub lock_marked
 {
     my ($pf) = @_;
     return plan_edit( $pf, sub { $_[0]->lock_marked() } );
 }
 
-# Usage     : my $rc = set_status($plan_file, 'frozen')
+# Usage     : my ( $rc, $message ) = set_status($plan_file, 'frozen')
 # Purpose   : Writes the plan's Status line from the registry and forgets the file's cached lines.
-# Returns   : What AAPP::Config::plan_set_status returns.
+# Returns   : AAPP::Config::plan_set_status's (rc, message).
 sub set_status
 {
     my ( $pf, $slug ) = @_;
-    my $rc = AAPP::Config::plan_set_status( $pf, $slug );
+    my ( $rc, $message ) = AAPP::Config::plan_set_status( $pf, $slug );
     AAPP::State::forget($pf);
-    return $rc;
+    return ( $rc, $message );
 }
 
-# Usage     : my $rc = refuse_unless_incubator($plan_file, 'Freeze')
+# Usage     : my ( $rc, $message ) = refuse_unless_incubator($plan_file, 'Freeze')
 # Purpose   : Freezing and declaring tests start from the incubator: frozen, in-development, blocked and
 #             unrecognised plans are refused, naming the verb that refused; custom statuses count as
 #             incubator.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message).
 sub refuse_unless_incubator
 {
     my ( $pf, $label ) = @_;
     my $slug = AAPP::State::effective_status($pf);
     if ( $slug eq '' || $slug eq 'frozen' || $slug eq 'in-development' || $slug eq 'blocked' ) {
-        AAPP::Logger::print_msg( 'ERROR', "[$label Refusal] Plan is not in the incubator (current status: " . AAPP::Config::plan_status_text($pf) . ').' );
-        AAPP::Logger::print_msg( 'ERROR', "   Only 🟣 Under Review or 📝 Refining plans take '" . lc($label) . "'." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL,
+            "[$label Refusal] Plan is not in the incubator (current status: " . AAPP::Config::plan_status_text($pf) . ").\n   Only 🟣 Under Review or 📝 Refining plans take '" . lc($label) . "'." );
     }
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
-# Usage     : my $rc = refuse_uncommitted($plan_file, 'Freeze')
+# Usage     : my ( $rc, $message ) = refuse_uncommitted($plan_file, 'Freeze')
 # Purpose   : A verb refuses, before any change, a plan holding edits that did not come through the kit:
 #             they would be refused at its plans commit after the change (the gate in commit_leases).
 #             A file this process holds is judged by its lease's start; a never-committed plan passes.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message).
 sub refuse_uncommitted
 {
     my ( $pf, $label ) = @_;
@@ -781,38 +767,36 @@ sub refuse_uncommitted
         ( undef, $edited ) = AAPP::Git::Index::has_changes( { dir => $plans, untracked => 0, paths => ["current/$name"] } );
     }
     if ($edited) {
-        AAPP::Logger::print_msg( 'ERROR', "[$label Refusal] $name has uncommitted edits; commit them with 'aapp plan commit " . id_of($pf) . " \"<what changed>\"' first." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[$label Refusal] $name has uncommitted edits; commit them with 'aapp plan commit " . id_of($pf) . " \"<what changed>\"' first." );
     }
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
-# Usage     : my $rc = refuse_planning_worktree('Start')
+# Usage     : my ( $rc, $message ) = refuse_planning_worktree('Start')
 # Purpose   : A plan is started from a code checkout, never from the kit's .plans, .agents or .githooks.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message).
 sub refuse_planning_worktree
 {
     my ($label) = @_;
     my $top = AAPP::Paths::resolve()->{root} // '';
     if ( $top =~ $KIT_WORKTREE_RE ) {
         my $verb = lc( $label =~ s/ Refusal$//r );
-        AAPP::Logger::print_msg( 'ERROR', "[$label] Cannot $verb plan from planning worktree '" . File::Basename::basename($top) . "'." );
-        AAPP::Logger::print_msg( 'ERROR', "   Run $verb from a code worktree." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[$label] Cannot $verb plan from planning worktree '" . File::Basename::basename($top) . "'.\n   Run $verb from a code worktree." );
     }
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
-# Usage     : my $rc = activation_gate($plan_file)
+# Usage     : my ( $rc, $message ) = activation_gate($plan_file)
 # Purpose   : A plan does not start on a Target File another plan or an open request holds (shared docs
-#             only noted), nor, on a first start, on a file a queued plan blocker is about to change.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+#             only noted, as a step line), nor, on a first start, on a file a queued plan blocker is
+#             about to change.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message).
 sub activation_gate
 {
     my ($pf) = @_;
     my @mine = AAPP::State::plan_target_paths($pf);
     if ( !@mine ) {
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
     my $me    = File::Basename::basename( $pf, '.md' );
     my $me_id = AAPP::State::plan_field( $pf, 'Plan ID' ) // $me;
@@ -820,30 +804,26 @@ sub activation_gate
         foreach my $c ( grep { $_->{plan} ne $me_id } AAPP::State::claims_for_path($t) ) {
             my $holder = $c->{via} eq 'request' ? "R$c->{n} of $c->{plan}" : "in-flight plan '$c->{plan}'";
             if ( AAPP::State::is_shared_doc($t) ) {
-                AAPP::Logger::print_msg( 'INFO', "ℹ️  [Shared Doc] $me and $c->{plan} both update '$t' (shared docs never block; see union merge)." );
+                AAPP::Logger::print_msg( RETURN_OK, "[Shared Doc] $me and $c->{plan} both update '$t' (shared docs never block; see union merge).", 1 );
                 next;
             }
-            AAPP::Logger::print_msg( 'ERROR', "[Activation Gate] Cannot activate $me:" );
-            AAPP::Logger::print_msg( 'ERROR', "   Shares Target File '$t' with $holder!" );
-            AAPP::Logger::print_msg( 'ERROR', "   Finish $c->{plan} first or isolate on a separate git worktree/branch." );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, "[Activation Gate] Cannot activate $me:\n   Shares Target File '$t' with $holder!\n   Finish $c->{plan} first or isolate on a separate git worktree/branch." );
         }
     }
     my $ledger = AAPP::State::ledger_path('issues');
     if ( !defined $ledger || !-f $ledger || defined AAPP::State::plan_base($pf) ) {
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
     require AAPP::Issue;
     my %mine = map { $_ => 1 } @mine;
     foreach my $qid ( AAPP::Issue::queued_blockers() ) {
         foreach my $qf ( AAPP::Issue::location_paths( AAPP::State::ledger_row($qid) ) ) {
             if ( !AAPP::State::is_shared_doc($qf) && $mine{$qf} ) {
-                AAPP::Logger::print_msg( 'ERROR', "[Activation Gate] $qf has a pending fix (#$qid); fix it first ('aapp issue fix next-blocker') or start another plan." );
-                return RETURN_FAIL;
+                return ( RETURN_FAIL, "[Activation Gate] $qf has a pending fix (#$qid); fix it first ('aapp issue fix next-blocker') or start another plan." );
             }
         }
     }
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : my @lines = open_questions($plan_file)
@@ -852,35 +832,35 @@ sub activation_gate
 sub open_questions
 {
     my ($pf) = @_;
-    my $doc = -f $pf ? AAPP::Doc::Plan->plan_read($pf) : undef;
-    return $doc ? $doc->open_questions() : ();
+    my ( $rc, $doc ) = -f $pf ? AAPP::Doc::Plan->plan_read($pf) : (RETURN_FAIL);
+    return $rc == RETURN_OK ? $doc->open_questions() : ();
 }
 
-# Usage     : my $rc = write_plan_base($plan_file, 'abc1234', 'develop')
+# Usage     : my ( $rc, $message ) = write_plan_base($plan_file, 'abc1234', 'develop')
 # Purpose   : Records the Base field once: a recorded base (not 'none') is never overwritten.
-# Returns   : RETURN_OK, or RETURN_ERROR.
+# Returns   : plan_edit's (rc, message).
 sub write_plan_base
 {
     my ( $pf, $sha, $branch, $force ) = @_;
     my $cur = ( AAPP::State::plan_field( $pf, 'Base' ) // '' ) =~ tr/ \t//dr;
     if ( !$force && $cur ne '' && $cur ne 'none' ) {
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
     return write_plan_field( $pf, 'Base', AAPP::Doc::Plan::base_render( $sha, $branch ) );
 }
 
-# Usage     : my $rc = write_plan_commits($plan_file, @shas)
+# Usage     : my ( $rc, $message ) = write_plan_commits($plan_file, @shas)
 # Purpose   : Sets the Commits field to the hashes given ('none' for none).
-# Returns   : RETURN_OK, or RETURN_ERROR.
+# Returns   : plan_edit's (rc, message).
 sub write_plan_commits
 {
     my ( $pf, @shas ) = @_;
     return write_plan_field( $pf, 'Commits', AAPP::Doc::Plan::commits_render(@shas) );
 }
 
-# Usage     : my $rc = write_plan_worktree($plan_file, '.workspace/P1 (plan/P1-x)')
+# Usage     : my ( $rc, $message ) = write_plan_worktree($plan_file, '.workspace/P1 (plan/P1-x)')
 # Purpose   : Sets the Worktree field.
-# Returns   : RETURN_OK, or RETURN_ERROR.
+# Returns   : plan_edit's (rc, message).
 sub write_plan_worktree
 {
     my ( $pf, $value ) = @_;
@@ -900,29 +880,27 @@ sub worktree_abs
     return ( AAPP::Paths::abs_path( $rel, AAPP::Paths::resolve()->{primary_root} ), $branch, $rel );
 }
 
-# Usage     : my ($section, $text) = changelog_check($plan_file, 'Freeze Refusal')
+# Usage     : my ( $rc, $message ) = changelog_check($plan_file, 'Freeze Refusal')
 # Purpose   : The plan's single CHANGELOG.md entry ('* **Changelog:** <Added|Changed|Fixed>: <text>'), its
 #             bullet within aapp.changelogMaxLen.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (rc, message).
 sub changelog_check
 {
     my ( $pf, $label ) = @_;
     my ( $section, $text ) = AAPP::State::plan_changelog_decl($pf);
     if ( !defined $section ) {
-        AAPP::Logger::print_msg( 'ERROR', "[$label] Plan has no valid '* **Changelog:** <Added|Changed|Fixed>: <text>' header line." );
-        AAPP::Logger::print_msg( 'ERROR', "   Declare the plan's single CHANGELOG.md entry, then commit it with 'aapp plan commit'." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL,
+            "[$label] Plan has no valid '* **Changelog:** <Added|Changed|Fixed>: <text>' header line.\n   Declare the plan's single CHANGELOG.md entry, then commit it with 'aapp plan commit'." );
     }
     my $bullet = changelog_bullet( $text, AAPP::State::plan_id($pf) // 'P-?' );
     my ( $rc, $max ) = AAPP::Config::get_int( 'aapp.changelogMaxLen', DEFAULT_CHANGELOG_MAX_LEN, 1 );
     if ( $rc != RETURN_OK ) {
-        return RETURN_FAIL;
+        return ( $rc, $max );
     }
     if ( length($bullet) > $max ) {
-        AAPP::Logger::print_msg( 'ERROR', "[$label] Changelog entry is " . length($bullet) . " characters; the limit is $max (aapp.changelogMaxLen)." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[$label] Changelog entry is " . length($bullet) . " characters; the limit is $max (aapp.changelogMaxLen)." );
     }
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : my $line = changelog_bullet($text, 'P-12')
@@ -958,17 +936,16 @@ sub render_template
     return $tpl;
 }
 
-# Usage     : my $rc = render_plan($template, $target, 12, $today, $title, $text)
+# Usage     : my ( $rc, $message ) = render_plan($template, $target, 12, $today, $title, $text)
 # Purpose   : The plan file from its template: the date, the ID, the title (spliced last, as plain
 #             text), the changelog line and the summary paragraph; then the modes it is built under.
-# Returns   : RETURN_OK; RETURN_ERROR after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, message).
 sub render_plan
 {
     my ( $tpl, $target, $num, $day, $title, $text ) = @_;
     my $lines = read_lines($tpl);
     if ( !defined $lines ) {
-        AAPP::Logger::print_msg( 'ERROR', '[Draft Refusal] Failed to render the plan template.' );
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, '[Draft Refusal] Failed to render the plan template.' );
     }
     my @out;
     foreach my $orig ( @{$lines} ) {
@@ -982,15 +959,15 @@ sub render_plan
         }
         push @out, $line;
     }
-    if ( plan_create( $target, join( '', map {"$_\n"} @out ) ) != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'ERROR', '[Draft Refusal] Failed to render the plan template.' );
-        return RETURN_ERROR;
+    my ( $c_rc, $c_why ) = plan_create( $target, join( '', map {"$_\n"} @out ) );
+    if ( $c_rc != RETURN_OK ) {
+        return ( RETURN_ERROR, "$c_why\n[Draft Refusal] Failed to render the plan template." );
     }
-    if ( stamp_modes($target) != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'ERROR', '[Draft Refusal] Could not record the commit and changelog modes.' );
-        return RETURN_ERROR;
+    my ( $s_rc, $s_why ) = stamp_modes($target);
+    if ( $s_rc != RETURN_OK ) {
+        return ( RETURN_ERROR, "$s_why\n[Draft Refusal] Could not record the commit and changelog modes." );
     }
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : my $s = _replace_all($text, $pattern, $replacement)
@@ -1007,10 +984,10 @@ sub _replace_all
     return $out . $s;
 }
 
-# Usage     : my $rc = stamp_modes($plan_file, [$sha])
+# Usage     : my ( $rc, $message ) = stamp_modes($plan_file, [$sha])
 # Purpose   : Records the modes in effect (the Commit Mode and Changelog Mode fields). With <sha>, a
 #             changed value adds a dated '<Field> switched to <value> (config) for <sha>.' Change Log line.
-# Returns   : RETURN_OK, or RETURN_ERROR.
+# Returns   : plan_edit's (rc, message).
 sub stamp_modes
 {
     my ( $pf, $sha ) = @_;
@@ -1170,7 +1147,7 @@ sub ignored_files
 
 # Usage     : my ($rc, $failed) = quarantine($worktree, 'P-12', @files)
 # Purpose   : Copies a worktree's sensitive ignored files into <common-dir>/aapp_quarantine/<id> before
-#             the worktree goes.
+#             the worktree goes; the copy is a step line.
 # Returns   : (RETURN_OK), or (RETURN_FAIL, $file) for the file that could not be copied.
 sub quarantine
 {
@@ -1184,13 +1161,14 @@ sub quarantine
         my @st = stat("$wt/$f");
         chmod( $st[2] & oct(7777), "$qdir/$f" ) if @st;
     }
-    say_line("📦 [Cleanup] Quarantined ignored files into $qdir: @files");
+    AAPP::Logger::print_msg( RETURN_OK, "[Cleanup] Quarantined ignored files into $qdir: @files", 1 );
     return (RETURN_OK);
 }
 
 # Usage     : my $rc = drop_worktree($worktree)
-# Purpose   : Removes a worktree and its kit links; a failure warns with the command to finish.
-# Returns   : RETURN_OK, or RETURN_FAIL after a [ WARN ] line.
+# Purpose   : Removes a worktree and its kit links; a failure is a warning step naming the command to
+#             finish.
+# Returns   : RETURN_OK, or RETURN_FAIL after the warning step.
 sub drop_worktree
 {
     my ($wt) = @_;
@@ -1199,25 +1177,10 @@ sub drop_worktree
     }
     my ($ok) = AAPP::Git::Worktree::worktree_remove( $wt, { force => 1 } );
     if ( $ok != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'WARN', "Could not remove '$wt'; remove it with 'git worktree remove --force $wt'." );
+        AAPP::Logger::print_msg( RETURN_WARN, "Could not remove '$wt'; remove it with 'git worktree remove --force $wt'.", 1 );
         return RETURN_FAIL;
     }
     return RETURN_OK;
-}
-
-# Usage     : say_line('   Worktree     : x')
-# Purpose   : One line of a word's report on standard output (none in quiet mode), kept in the log.
-# Returns   : 1.
-sub say_line
-{
-    my (@lines) = @_;
-    foreach my $line (@lines) {
-        if ( !$AAPP::Logger::quiet ) {
-            print STDOUT "$line\n";
-        }
-        AAPP::Logger::log_output( 0, 'INFO', $line );
-    }
-    return 1;
 }
 
 # Usage     : my $n = made_for_issue($plan_file)
@@ -1268,23 +1231,6 @@ sub target_cell
 # ------------------------------------------------------------------------------
 # Groups
 # ------------------------------------------------------------------------------
-
-# Usage     : my $gf = group_file('P-9', 'Draft Refusal')
-# Purpose   : A group plan in current/; any other plan is refused.
-# Returns   : The path; undef after an [ ERROR ] line.
-sub group_file
-{
-    my ( $query, $label ) = @_;
-    my $gf = plan_file( $query, 'group' );
-    if ( !defined $gf ) {
-        return;
-    }
-    if ( !AAPP::State::is_group_plan($gf) ) {
-        AAPP::Logger::print_msg( 'ERROR', "[$label] " . File::Basename::basename( $gf, '.md' ) . ' is not a group plan.' );
-        return;
-    }
-    return $gf;
-}
 
 # Usage     : my $name = group_owning_branch('feature/x')
 # Purpose   : The group plan whose feature branch is <branch>.
@@ -1354,35 +1300,40 @@ sub _ledger_ready
     return $doc->add_sub( 'Blast Radius', $AAPP::State::AMENDS_HEADING ) ? 'Blast Radius' : undef;
 }
 
-# Usage     : my $rc = ledger_ensure($ledger_file, ['amends'])
+# Usage     : my ( $rc, $message ) = ledger_ensure($ledger_file, ['amends'])
 # Purpose   : A ledger has its sections (see _ledger_ready); nothing changes when they are there.
-# Returns   : RETURN_OK, or RETURN_ERROR.
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, message).
 sub ledger_ensure
 {
     my ( $lf, $which ) = @_;
-    my $before = -f $lf ? AAPP::Doc::Plan->plan_read($lf) : undef;
-    return RETURN_ERROR if !$before;
+    my $name = File::Basename::basename($lf);
+    return ( RETURN_ERROR, "[Plan] No ledger file $lf." ) if !-f $lf;
+    my ( $b_rc, $before ) = AAPP::Doc::Plan->plan_read($lf);
+    if ( $b_rc != RETURN_OK ) {
+        return ( RETURN_ERROR, $before );
+    }
     my $text = $before->text();
     if ( !defined _ledger_ready( $before, $which ) ) {
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, "[Plan] $name has no place for its ledger sections." );
     }
     if ( $before->text() eq $text ) {
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
     my $ready;
-    my $rc = plan_edit( $lf, sub { my ($doc) = @_; my $t = $doc->text(); $ready = _ledger_ready( $doc, $which ); return defined $ready && $doc->text() ne $t } );
-    return $rc == RETURN_OK && defined $ready ? RETURN_OK : RETURN_ERROR;
+    my ( $rc, $why ) = plan_edit( $lf, sub { my ($doc) = @_; my $t = $doc->text(); $ready = _ledger_ready( $doc, $which ); return defined $ready && $doc->text() ne $t } );
+    return ( RETURN_ERROR, $why ) if $rc != RETURN_OK;
+    return defined $ready ? ( RETURN_OK, '' ) : ( RETURN_ERROR, "[Plan] $name has no place for its ledger sections." );
 }
 
-# Usage     : my $rc = ledger_append($ledger_file, 'requests' | 'decisions' | 'amends', $line)
+# Usage     : my ( $rc, $message ) = ledger_append($ledger_file, 'requests' | 'decisions' | 'amends', $line)
 # Purpose   : Adds a line at the end of a ledger section, the section made first when missing.
-# Returns   : RETURN_OK, or RETURN_ERROR.
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, message).
 sub ledger_append
 {
     my ( $lf, $which, $line ) = @_;
     my %h3 = ( requests => $AAPP::State::REQUESTS_HEADING, decisions => $AAPP::State::DECISIONS_HEADING, amends => $AAPP::State::AMENDS_HEADING );
     my $ok;
-    my $rc = plan_edit(
+    my ( $rc, $why ) = plan_edit(
         $lf,
         sub {
             my ($doc) = @_;
@@ -1391,7 +1342,8 @@ sub ledger_append
             return $ok;
         }
     );
-    return $rc == RETURN_OK && $ok ? RETURN_OK : RETURN_ERROR;
+    return ( RETURN_ERROR, $why ) if $rc != RETURN_OK;
+    return $ok ? ( RETURN_OK, '' ) : ( RETURN_ERROR, "[Plan] Cannot add the line to the $which of " . File::Basename::basename($lf) . '.' );
 }
 
 # Usage     : my $n = ledger_next($ledger_file, 'R' | 'D' | 'DEV' | 'C')
@@ -1409,43 +1361,47 @@ sub ledger_next
     return ( $max // 0 ) + 1;
 }
 
-# Usage     : my $rc = request_set_state($ledger_file, 125, 'committed')
+# Usage     : my ( $rc, $message ) = request_set_state($ledger_file, 125, 'committed')
 # Purpose   : Rewrites R<n>'s state, the text after its last ' — '.
-# Returns   : RETURN_OK, or RETURN_ERROR when R<n> is not in the ledger.
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, message) (also when R<n> is not in the ledger).
 sub request_set_state
 {
     my ( $lf, $n, $state ) = @_;
+    my $name = File::Basename::basename($lf);
     my ($r) = grep { $_->{n} == $n } AAPP::State::amend_requests($lf);
     if ( !defined $r ) {
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, "[Plan] R$n is not in $name." );
     }
     my $new = substr( $r->{line}, 0, rindex( $r->{line}, ' — ' ) ) . " — $state";
     my $ok;
-    my $rc = plan_edit( $lf, sub { $ok = $_[0]->replace_line( $r->{line}, $new ) } );
-    return $rc == RETURN_OK && $ok ? RETURN_OK : RETURN_ERROR;
+    my ( $rc, $why ) = plan_edit( $lf, sub { $ok = $_[0]->replace_line( $r->{line}, $new ) } );
+    return ( RETURN_ERROR, $why ) if $rc != RETURN_OK;
+    return $ok ? ( RETURN_OK, '' ) : ( RETURN_ERROR, "[Plan] R$n could not be set $state in $name." );
 }
 
-# Usage     : my $rc = target_line_add($plan_file, '- [x] `a.pm` -> R3 (by P-12)')
+# Usage     : my ( $rc, $message ) = target_line_add($plan_file, '- [x] `a.pm` -> R3 (by P-12)')
 # Purpose   : Adds a line to §4's '### 📂 Target Files', after its last entry.
-# Returns   : RETURN_OK; RETURN_ERROR when the plan has no such list.
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, message) (also when the plan has no such list).
 sub target_line_add
 {
     my ( $pf, $entry ) = @_;
     my $ok;
-    my $rc = plan_edit( $pf, sub { $ok = $_[0]->sub_append( 'Blast Radius', 'Target Files', $entry ) } );
-    return $rc == RETURN_OK && $ok ? RETURN_OK : RETURN_ERROR;
+    my ( $rc, $why ) = plan_edit( $pf, sub { $ok = $_[0]->sub_append( 'Blast Radius', 'Target Files', $entry ) } );
+    return ( RETURN_ERROR, $why ) if $rc != RETURN_OK;
+    return $ok ? ( RETURN_OK, '' ) : ( RETURN_ERROR, '[Plan] ' . File::Basename::basename($pf) . ' has no Target Files list.' );
 }
 
-# Usage     : my $rc = record_in_owner($requester_file, $r, $sha)
+# Usage     : my ( $rc, $message ) = record_in_owner($requester_file, $r, $sha)
 # Purpose   : The requester's record of a landed amendment (its owner): '- [x] `<path>` -> R<n> (by
 #             <requester>)' in its Target Files, and '- R<n> <date> · `<path>` · <summary> (by <requester>,
 #             landed `<sha>`)' under its '### Amendments'. An archived requester is written the same way.
-# Returns   : RETURN_OK, or RETURN_ERROR.
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, message).
 sub record_in_owner
 {
     my ( $of, $r, $sha ) = @_;
-    if ( target_line_add( $of, "- [x] `$r->{path}` -> R$r->{n} (by $r->{requester})" ) != RETURN_OK ) {
-        return RETURN_ERROR;
+    my ( $t_rc, $t_why ) = target_line_add( $of, "- [x] `$r->{path}` -> R$r->{n} (by $r->{requester})" );
+    if ( $t_rc != RETURN_OK ) {
+        return ( RETURN_ERROR, $t_why );
     }
     return ledger_append( $of, 'amends', "- R$r->{n} " . today() . " · `$r->{path}` · $r->{summary} (by $r->{requester}, landed `$sha`)" );
 }
@@ -1464,7 +1420,8 @@ sub drop_land_now
     }
     my ( $wt, $mbr ) = worktree_abs($mp);
     AAPP::MiniPlan::drop_worktree( $wt, $mbr ) if defined $wt;
-    plan_remove($mp);
+    my ( $r_rc, $r_why ) = plan_remove($mp);
+    AAPP::Logger::print_msg( $r_rc, $r_why, 1 ) if $r_rc != RETURN_OK;
     return $m->{file_rel};
 }
 
@@ -1474,7 +1431,7 @@ sub drop_land_now
 #             'land now' mini plan removed; at done a committed one is found by its 'Amendment: R<n>'
 #             trailer on $branch since the plan's Base (or is $squash_sha) and recorded in the plan itself,
 #             its requester.
-# Returns   : (RETURN_OK, the plans paths changed besides $plan_file); (RETURN_FAIL) after an [ ERROR ] line.
+# Returns   : (RETURN_OK, the plans paths changed besides $plan_file), or (RETURN_FAIL, message).
 sub close_requests
 {
     my ( $pf, $pid, $how, $sq, $br ) = @_;
@@ -1508,20 +1465,19 @@ sub close_requests
                 $sha = $found->[0];
             }
             if ( ( $sha // '' ) eq '' ) {
-                AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] R$r->{n} is committed, but no commit with 'Amendment: R$r->{n}' is on '$br'." );
-                return (RETURN_FAIL);
+                return ( RETURN_FAIL, "[Done Refusal] R$r->{n} is committed, but no commit with 'Amendment: R$r->{n}' is on '$br'." );
             }
-            if ( record_in_owner( $pf, $r, $sha ) != RETURN_OK ) {
-                AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] R$r->{n} could not be recorded in its requester $pid." );
-                return (RETURN_FAIL);
+            my ( $o_rc, $o_why ) = record_in_owner( $pf, $r, $sha );
+            if ( $o_rc != RETURN_OK ) {
+                return ( RETURN_FAIL, "$o_why\n[Done Refusal] R$r->{n} could not be recorded in its requester $pid." );
             }
             $new = "closed · landed `$sha`";
         } else {
             next;
         }
-        if ( request_set_state( $lf, $r->{n}, $new ) != RETURN_OK ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Plan] R$r->{n} could not be closed in " . File::Basename::basename($lf) . '.' );
-            return (RETURN_FAIL);
+        my ( $s_rc, $s_why ) = request_set_state( $lf, $r->{n}, $new );
+        if ( $s_rc != RETURN_OK ) {
+            return ( RETURN_FAIL, "$s_why\n[Plan] R$r->{n} could not be closed in " . File::Basename::basename($lf) . '.' );
         }
         $rels{ File::Spec->abs2rel( $lf, $plans ) } = 1 if !same_file( $lf, $pf );
     }
@@ -1559,7 +1515,7 @@ sub member_desc_check
 #             passes verify_amendment and the group's ledger gains
 #             '- **R<n>** <date> · <group> · — · new member <id> (<title>): <text> — applied'. Under any
 #             other mode, or for a group not started, nothing is written.
-# Returns   : (RETURN_OK, R number or undef); (RETURN_FAIL) after an [ ERROR ] line.
+# Returns   : (RETURN_OK, R number or undef), or (RETURN_FAIL, message).
 sub member_record
 {
     my ( $gf, $pid, $title, $text ) = @_;
@@ -1568,14 +1524,14 @@ sub member_record
     }
     my $gid = id_of($gf);
     my $n   = ledger_next( $gf, 'R' );
-    if ( AAPP::Governance::check_gate( 'verify_amendment', $gid, $gf, decision_num => $n, token => 'join', heading => '' ) != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Group] The governance handler refused adding $pid to $gid; nothing changed." );
-        return (RETURN_FAIL);
+    my ( $g_rc, $g_why ) = AAPP::Governance::check_gate( 'verify_amendment', $gid, $gf, decision_num => $n, token => 'join', heading => '' );
+    if ( $g_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, "$g_why Adding $pid to $gid: nothing changed." );
     }
     my $line = "- **R$n** " . today() . " · $gid · — · new member $pid ($title): " . ( $text =~ s/^\s+|\s+$//gr ) . ' — applied';
-    if ( ledger_append( $gf, 'requests', $line ) != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Group] Could not write ${gid}'s Amendments Ledger." );
-        return (RETURN_FAIL);
+    my ( $a_rc, $a_why ) = ledger_append( $gf, 'requests', $line );
+    if ( $a_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, "$a_why\n[Group] Could not write ${gid}'s Amendments Ledger." );
     }
     return ( RETURN_OK, $n );
 }
@@ -1594,7 +1550,7 @@ sub freed_notice
             my ($w) = sort { $a->{n} <=> $b->{n} } grep { $_->{path} eq $path && $_->{state} eq 'pending' } AAPP::State::amend_requests($lf);
             next if !defined $w;
             my $id = id_of($lf);
-            AAPP::Logger::print_msg( 'NOTICE', "🔓 [Amend] `$path` is free: R$w->{n} ($w->{requester}) can be approved now: aapp amend approve $id $w->{n}" );
+            AAPP::Logger::print_msg( RETURN_OK, "[Amend] `$path` is free: R$w->{n} ($w->{requester}) can be approved now: aapp amend approve $id $w->{n}", 1 );
             last;
         }
     }
@@ -1610,15 +1566,15 @@ sub open_requests
     return map { $_->{line} } grep { $_->{state} eq 'pending' || $_->{state} eq 'committed' || $_->{state} =~ /^approved\b/ } AAPP::State::amend_requests($lf);
 }
 
-# Usage     : my $rc = set_member($group_file, 'P-12', 'remove')
+# Usage     : my ( $rc, $message ) = set_member($group_file, 'P-12', 'remove')
 # Purpose   : Takes a plan off the group: its line off '## 3. Members & Order' and its entry off
 #             '* **Members:**' (AAPP::Doc::Group). A plan enters a group only through 'aapp group add'.
-# Returns   : RETURN_OK, or RETURN_ERROR (also for any other $how).
+# Returns   : plan_edit's (rc, message); (RETURN_ERROR, message) for any other $how.
 sub set_member
 {
     my ( $gf, $id, $how ) = @_;
     if ( ( $how // '' ) ne 'remove' ) {
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, "[Group] set_member does not know '" . ( $how // '' ) . "'." );
     }
     return plan_edit(
         $gf,
@@ -1753,12 +1709,12 @@ sub archive_ledger_swap
 # Plan text edits: the owner check, the refine hooks and the one commit of each edit
 # ------------------------------------------------------------------------------
 
-# Usage     : my $rc = owner_check($plan_file, 'P-12')
+# Usage     : my ( $rc, $message ) = owner_check($plan_file, 'P-12')
 # Purpose   : A plan in development, or a group plan in development, is changed only from its
 #             owning checkout: its recorded worktree, else the checkout whose buffer holds it; for a
 #             group plan, a checkout bound to the group or one of its members. Unstarted members
 #             of an in-development group may be refined from any checkout.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line saying what to do instead.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message saying what to do instead).
 sub owner_check
 {
     my ( $pf, $pid ) = @_;
@@ -1769,63 +1725,63 @@ sub owner_check
         ( $grp, $gf ) = ( $pid, $pf );
     } else {
         $grp = AAPP::State::plan_field( $pf, 'Group' ) // '';
-        $gf  = plan_file_quiet( $grp, 'refine' ) if $grp ne '';
+        if ( $grp ne '' ) {
+            my ( $g_rc, $g_file ) = plan_file( $grp, 'refine' );
+            $gf = $g_file if $g_rc == RETURN_OK;
+        }
     }
     my $owner;
     if ( ( AAPP::Config::plan_status_slug($pf) // '' ) eq 'in-development' && !( defined $gf && same_file( $gf, $pf ) ) ) {
         my ( $wt, undef, $rel ) = worktree_abs($pf);
         if ( defined $wt ) {
             if ( $here eq ( Cwd::abs_path($wt) // '' ) ) {
-                return RETURN_OK;
+                return ( RETURN_OK, '' );
             }
             $owner = "its worktree $rel";
         } else {
             if ( $bound eq $pid ) {
-                return RETURN_OK;
+                return ( RETURN_OK, '' );
             }
             $owner = "the checkout whose active plan is $pid";
         }
     } elsif ( defined $gf && same_file( $gf, $pf ) && ( AAPP::Config::plan_status_slug($gf) // '' ) eq 'in-development' ) {
         if ( $bound ne '' && ( $bound eq $grp || grep { $_ eq $bound } AAPP::State::group_members($gf) ) ) {
-            return RETURN_OK;
+            return ( RETURN_OK, '' );
         }
         $owner = "a checkout bound to a plan of group $grp (a member's worktree, or 'aapp plan active $grp')";
     } else {
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
-    AAPP::Logger::print_msg( 'ERROR', "[Plan] $pid is in development; only $owner amends it." );
-    AAPP::Logger::print_msg( 'ERROR', "   Do not change it from here: tell the developer, log what you found ('aapp issue log'), or add a line to pickup.md ('aapp pickup commit')." );
-    return RETURN_FAIL;
+    return ( RETURN_FAIL,
+        "[Plan] $pid is in development; only $owner amends it.\n   Do not change it from here: tell the developer, log what you found ('aapp issue log'), or add a line to pickup.md ('aapp pickup commit')." );
 }
 
-# Usage     : my $rc = check_subject($subject, $msg)
+# Usage     : my ( $rc, $message ) = check_subject($subject, $msg)
 # Purpose   : A plan edit's message is one line, and the commit subject it makes fits aapp.subjectMaxLen.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (rc, message).
 sub check_subject
 {
     my ( $subject, $msg ) = @_;
     if ( $msg =~ /[\n\r]/ ) {
-        AAPP::Logger::print_msg( 'ERROR', '[Plan] The message must be a single line (it becomes the commit subject).' );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, '[Plan] The message must be a single line (it becomes the commit subject).' );
     }
     my ( $rc, $max ) = AAPP::State::subject_max_len();
     if ( $rc != RETURN_OK ) {
-        return RETURN_FAIL;
+        return ( $rc, $max );
     }
     if ( length($subject) > $max ) {
-        AAPP::Logger::print_msg( 'ERROR', '[Plan] Commit subject is ' . length($subject) . " characters; the limit is $max (aapp.subjectMaxLen)." );
-        AAPP::Logger::print_msg( 'ERROR', '   Shorten the message by ' . ( length($subject) - $max ) . " characters: \"$msg\"" );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL,
+            '[Plan] Commit subject is ' . length($subject) . " characters; the limit is $max (aapp.subjectMaxLen).\n   Shorten the message by " . ( length($subject) - $max ) . " characters: \"$msg\"" );
     }
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
-# Usage     : my $rc = edit_event('pre-refine', \%edit, \@files, $commit)
+# Usage     : my ( $rc, $message ) = edit_event('pre-refine', \%edit, \@files, $commit)
 # Purpose   : The pre-refine (gate), on-refine (in the transaction) and post-refine (observer) hooks of a
 #             plan edit; %edit names its kind, plan and arguments, and the R-line a strict-mode join wrote
 #             (r_num, why). One payload for every kind: plan_id, kind, args, files, r_num, why ('' when
 #             none), and commit for post-refine.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line when a gate or an in-transaction hook refused.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message) when a gate or an in-transaction hook refused.
 sub edit_event
 {
     my ( $ev, $edit, $files, $commit ) = @_;
@@ -1836,25 +1792,26 @@ sub edit_event
     push @pairs, commit => AAPP::JSON::json_str( $commit // '' ) if $ev eq 'post-refine';
     my $rc = hook( $ev, hook_data(@pairs) );
     if ( $ev eq 'post-refine' || $rc == RETURN_OK ) {
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
-    AAPP::Logger::print_msg( 'ERROR', "[Plan] The $ev hook refused; nothing committed." );
-    return RETURN_FAIL;
+    return ( RETURN_FAIL, "[Plan] The $ev hook refused; nothing committed." );
 }
 
 # Usage     : my ($rc, $sha) = edit_commit($subject, \%edit, @paths)
 # Purpose   : The plans commit of a plan edit, between on-refine and post-refine, with its event;
 #             $edit->{approved} (aapp plan commit) lets the plan's checked hand edits through the gate.
-# Returns   : (RETURN_OK, short sha); (RETURN_FAIL) after an [ ERROR ] line.
+# Returns   : (RETURN_OK, short sha), or (rc, message).
 sub edit_commit
 {
     my ( $subject, $edit, @paths ) = @_;
-    if ( edit_event( 'on-refine', $edit, \@paths ) != RETURN_OK ) {
-        return (RETURN_FAIL);
+    my ( $e_rc, $e_why ) = edit_event( 'on-refine', $edit, \@paths );
+    if ( $e_rc != RETURN_OK ) {
+        return ( $e_rc, $e_why );
     }
     require AAPP::CommitEngine;
-    if ( AAPP::CommitEngine::plans_commit( $subject, { approved => $edit->{approved} ? 1 : 0 }, @paths ) != RETURN_OK ) {
-        return (RETURN_FAIL);
+    my ( $c_rc, $c_why ) = AAPP::CommitEngine::plans_commit( $subject, { approved => $edit->{approved} ? 1 : 0 }, @paths );
+    if ( $c_rc != RETURN_OK ) {
+        return ( $c_rc, $c_why );
     }
     my $sha = short_sha( 'HEAD', AAPP::State::plans_root() ) // '';
     edit_event( 'post-refine', $edit, \@paths, $sha );
@@ -2202,7 +2159,7 @@ sub gate_data
 # Usage     : my ($rc, $wt) = wt_request('Start Refusal', $path, $branch)
 # Purpose   : The 'worktree <path>' and 'branch <name>' a start was given (either may be undef); a plan
 #             worktree is made when a path is given or aapp.planWorktrees is on.
-# Returns   : (RETURN_OK, {req_path, req_branch, mode}); (RETURN_FAIL) after an [ ERROR ] line.
+# Returns   : (RETURN_OK, {req_path, req_branch, mode}), or (RETURN_FAIL, message).
 sub wt_request
 {
     my ( $label, $path, $branch ) = @_;
@@ -2210,17 +2167,16 @@ sub wt_request
     if ( $wt{req_path} ne '' || ( AAPP::Config::get('aapp.planWorktrees') // '' ) eq 'on' ) {
         $wt{mode} = 1;
     } elsif ( $wt{req_branch} ne '' ) {
-        AAPP::Logger::print_msg( 'ERROR', "[$label] 'branch' needs a plan worktree: set aapp.planWorktrees on, or add 'worktree <path>'." );
-        return (RETURN_FAIL);
+        return ( RETURN_FAIL, "[$label] 'branch' needs a plan worktree: set aapp.planWorktrees on, or add 'worktree <path>'." );
     }
     return ( RETURN_OK, \%wt );
 }
 
-# Usage     : my $rc = wt_prepare($plan_file, 'P-12', 'Start', $wt)
+# Usage     : my ( $rc, $message ) = wt_prepare($plan_file, 'P-12', 'Start', $wt)
 # Purpose   : The branch and path from aapp.planBranch / aapp.planWorktreePath (or the tokens), and the
 #             base: a member's group feature branch, else the development branch, else the default
 #             branch. Refuses an existing branch or path. Fills branch, path, base_name, base_ref, base_sha.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (rc, message).
 sub wt_prepare
 {
     my ( $pf, $pid, $label, $wt ) = @_;
@@ -2234,23 +2190,20 @@ sub wt_prepare
     $wt->{path} = AAPP::Paths::abs_path( $wt->{req_path} ne '' ? $wt->{req_path} : render_template( $tpl_p, $pid, $slug, $repo ), $prim );
     my ( undef, $valid ) = AAPP::Git::Refs::valid_branch_name( $wt->{branch} );
     if ( !$valid ) {
-        AAPP::Logger::print_msg( 'ERROR', "[$label] '$wt->{branch}' is not a valid branch name (aapp.planBranch or 'branch')." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[$label] '$wt->{branch}' is not a valid branch name (aapp.planBranch or 'branch')." );
     }
     if ( ( AAPP::Git::Refs::ref_exists("refs/heads/$wt->{branch}") )[1] ) {
-        AAPP::Logger::print_msg( 'ERROR', "[$label] Branch '$wt->{branch}' already exists; a plan worktree never reuses a branch." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[$label] Branch '$wt->{branch}' already exists; a plan worktree never reuses a branch." );
     }
     if ( -e $wt->{path} ) {
-        AAPP::Logger::print_msg( 'ERROR', "[$label] Path '$wt->{path}' already exists; a plan worktree never reuses a path." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[$label] Path '$wt->{path}' already exists; a plan worktree never reuses a path." );
     }
     my $grp  = AAPP::State::plan_field( $pf, 'Group' ) // '';
     my $base = '';
     if ( $grp ne '' ) {
-        my $gf = plan_file( $grp, 'start' );
-        if ( !defined $gf ) {
-            return RETURN_FAIL;
+        my ( $g_rc, $gf ) = plan_file( $grp, 'start' );
+        if ( $g_rc != RETURN_OK ) {
+            return ( $g_rc, $gf );
         }
         $base = AAPP::State::group_branch($gf) // '';
     } else {
@@ -2261,11 +2214,13 @@ sub wt_prepare
     $wt->{base_ref}  = $base ne '' ? AAPP::State::branch_ref($base) : undef;
     if ( !defined $wt->{base_ref} ) {
         my $cands = AAPP::Config::get('aapp.devBranch') // 'develop dev development';
-        AAPP::Logger::print_msg( 'ERROR', "[$label] No base branch: none of aapp.devBranch ($cands) exists, and no default branch (origin/HEAD, main, master)." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[$label] No base branch: none of aapp.devBranch ($cands) exists, and no default branch (origin/HEAD, main, master)." );
     }
     $wt->{base_sha} = short_sha( $wt->{base_ref} );
-    return defined $wt->{base_sha} ? RETURN_OK : RETURN_FAIL;
+    if ( !defined $wt->{base_sha} ) {
+        return ( RETURN_FAIL, "[$label] Base branch '$base' does not resolve to a commit." );
+    }
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : my $sha = short_sha('develop')
@@ -2318,26 +2273,26 @@ sub _is_ancestor
     return $yes;
 }
 
-# Usage     : my $rc = wt_create('P-12', 'Start', $wt)
+# Usage     : my ( $rc, $message ) = wt_create('P-12', 'Start', $wt)
 # Purpose   : The worktree (no upstream), the kit links, and the plan bound in its buffer.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (rc, message).
 sub wt_create
 {
     my ( $pid, $label, $wt ) = @_;
     my ($added) = AAPP::Git::Worktree::worktree_add( $wt->{path}, $wt->{branch}, { base => $wt->{base_ref} } );
     if ( $added != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'ERROR', "[$label] git worktree add failed for '$wt->{path}': " . AAPP::Git::last_error() );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[$label] git worktree add failed for '$wt->{path}': " . AAPP::Git::last_error() );
     }
     $wt->{created} = 1;
-    if ( link_kit( $wt->{path}, $label, $wt->{base_name} ) != RETURN_OK ) {
-        return RETURN_FAIL;
+    my ( $l_rc, $l_why ) = link_kit( $wt->{path}, $label, $wt->{base_name} );
+    if ( $l_rc != RETURN_OK ) {
+        return ( $l_rc, $l_why );
     }
     my $buf = buffer_of( $wt->{path} );
-    if ( !defined $buf ) {
-        return RETURN_FAIL;
+    if ( !defined $buf || write_active_buffer( $pid, $buf ) != RETURN_OK ) {
+        return ( RETURN_ERROR, "[$label] Cannot bind $pid in the active-plan buffer of '$wt->{path}'." );
     }
-    return write_active_buffer( $pid, $buf );
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : my $rc = wt_locate('P-12', $wt)
@@ -2358,31 +2313,33 @@ sub wt_locate
     return RETURN_OK;
 }
 
-# Usage     : my $rc = wt_fail('Start', 'an on-start hook refused', $wt)
-# Purpose   : Removes what this start made (worktree, links, branch, buffer) and puts the plan file back.
-# Returns   : RETURN_FAIL, after the [ ERROR ] line.
+# Usage     : return wt_fail('Start', 'an on-start hook refused', $wt, $why)
+# Purpose   : Removes what this start made (worktree, links, branch, buffer) and puts the plan file back;
+#             what could not be undone is a warning step. $why, when given, is the failed step's message.
+# Returns   : (RETURN_FAIL, message).
 sub wt_fail
 {
-    my ( $label, $what, $wt ) = @_;
-    AAPP::Logger::print_msg( 'ERROR', "[$label] $what; rolled back: no worktree, branch or plan change is left." );
+    my ( $label, $what, $wt, $why ) = @_;
     if ( $wt->{created} ) {
         wt_locate( $wt->{id}, $wt );
         my ($removed) = AAPP::Git::Worktree::worktree_remove( $wt->{path}, { force => 1 } );
         if ( $removed != RETURN_OK ) {
-            AAPP::Logger::print_msg( 'WARN', "Could not remove the worktree '$wt->{path}'; remove it with 'git worktree remove --force $wt->{path}'." );
+            AAPP::Logger::print_msg( RETURN_WARN, "Could not remove the worktree '$wt->{path}'; remove it with 'git worktree remove --force $wt->{path}'.", 1 );
         }
         my ($deleted) = AAPP::Git::Refs::branch_delete( $wt->{branch} );
         if ( $deleted != RETURN_OK ) {
-            AAPP::Logger::print_msg( 'WARN', "Could not delete branch '$wt->{branch}'; delete it with 'git branch -D $wt->{branch}'." );
+            AAPP::Logger::print_msg( RETURN_WARN, "Could not delete branch '$wt->{branch}'; delete it with 'git branch -D $wt->{branch}'.", 1 );
         }
     }
     my $plans = AAPP::State::plans_root();
     my ($unstaged) = AAPP::Git::Index::unstage( [ 'current/' . File::Basename::basename( $wt->{plan_file} ) ], { dir => $plans } );
     if ( $unstaged != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'WARN', "Could not unstage the plan in .plans; check 'git -C .plans status'." );
+        AAPP::Logger::print_msg( RETURN_WARN, "Could not unstage the plan in .plans; check 'git -C .plans status'.", 1 );
     }
-    plan_rollback( $wt->{plan_file}, $wt->{snap} );
-    return RETURN_FAIL;
+    my ( $r_rc, $r_why ) = plan_rollback( $wt->{plan_file}, $wt->{snap} );
+    AAPP::Logger::print_msg( RETURN_WARN, $r_why, 1 ) if $r_rc != RETURN_OK;
+    my $cause = ( $why // '' ) ne '' ? "\n   $why" : '';
+    return ( RETURN_FAIL, "[$label] $what; rolled back: no worktree, branch or plan change is left.$cause" );
 }
 
 # Usage     : my $bytes = snapshot($file)
@@ -2400,65 +2357,71 @@ sub snapshot
 # Usage     : undo_new(@paths)
 # Purpose   : Undoes files a failed step put in place: a plan file this process moved goes back to
 #             where its lease began; a plan file it made is removed under its lease; any other is removed.
+#             A file that cannot be undone is a warning step.
 # Returns   : RETURN_OK.
 sub undo_new
 {
     my (@paths) = @_;
     foreach my $path ( grep { -e $_ } @paths ) {
         my $entry = lease_of($path);
+        my ( $rc, $why ) = ( RETURN_OK, '' );
         if ( $entry && $entry->{origin} ne $path ) {
-            plan_move( $path, $entry->{origin} );
+            ( $rc, $why ) = plan_move( $path, $entry->{origin} );
         } elsif ( $entry || AAPP::Doc::is_plan_file($path) ) {
-            plan_rollback( $path, undef );
+            ( $rc, $why ) = plan_rollback( $path, undef );
         } else {
             unlink($path);
         }
+        AAPP::Logger::print_msg( RETURN_WARN, $why, 1 ) if $rc != RETURN_OK;
     }
     return RETURN_OK;
 }
 
 # Usage     : rollback_files($plans_root, { 'current/P12-x.md' => $bytes, … })
 # Purpose   : Writes snapshots back: a plan file through plan_rollback (under its lease), a ledger as bytes.
+#             A file that cannot be written back is a warning step.
 # Returns   : RETURN_OK, or RETURN_ERROR when one could not be written back.
 sub rollback_files
 {
     my ( $plans, $snap ) = @_;
     my $rc = RETURN_OK;
     foreach my $rel ( sort keys %{$snap} ) {
-        my $done = is_plan_path($rel) ? plan_rollback( "$plans/$rel", $snap->{$rel} ) : restore_file( "$plans/$rel", $snap->{$rel} );
-        $rc = RETURN_ERROR if $done != RETURN_OK;
+        my ( $done, $why ) = is_plan_path($rel) ? plan_rollback( "$plans/$rel", $snap->{$rel} ) : restore_file( "$plans/$rel", $snap->{$rel} );
+        if ( $done != RETURN_OK ) {
+            AAPP::Logger::print_msg( RETURN_WARN, $why, 1 );
+            $rc = RETURN_ERROR;
+        }
     }
     return $rc;
 }
 
-# Usage     : my $rc = restore_file($file, $bytes)
+# Usage     : my ( $rc, $message ) = restore_file($file, $bytes)
 # Purpose   : Writes a snapshot back.
-# Returns   : RETURN_OK, or RETURN_ERROR.
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, message).
 sub restore_file
 {
     my ( $file, $bytes ) = @_;
     if ( !defined $bytes ) {
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, "[Plan] No snapshot of $file to write back." );
     }
     File::Path::make_path( File::Basename::dirname($file), { error => \my $err } );
-    open( my $out, '>:raw', $file ) or return RETURN_ERROR;
+    open( my $out, '>:raw', $file ) or return ( RETURN_ERROR, "[Plan] Cannot write $file back: $!" );
     print {$out} $bytes;
     close($out);
     AAPP::State::forget($file);
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
-# Usage     : session($plan_file, 'P-12', $worktree, $branch)
+# Usage     : my ( $rc, $message ) = session($plan_file, 'P-12', $worktree, $branch)
 # Purpose   : aapp.planSession, run detached in the worktree and never waited on (placeholders
 #             shell-quoted); without it, the 'cd' to go on. A launch failure only warns.
-# Returns   : RETURN_OK.
+# Returns   : (RETURN_OK, the line saying where to go on), or (RETURN_WARN, message).
 sub session
 {
     my ( $pf, $pid, $wt, $branch ) = @_;
     my $tpl = AAPP::Config::get('aapp.planSession') // '';
     if ( $tpl eq '' ) {
-        say_line("   Next         : cd $wt");
-        return RETURN_OK;
+        return ( RETURN_OK, "   Next         : cd $wt" );
     }
     my $b    = File::Basename::basename($pf);
     my $num  = $pid =~ s/^P-//r;
@@ -2467,14 +2430,12 @@ sub session
     my $cmd  = $tpl =~ s/\{(path|id|branch|slug|plan_file)\}/_shell_quote($val{$1})/ger;
     my ($first) = $tpl =~ /^([^\s;]*)/;
     if ( system( 'sh', '-c', 'command -v "$1" >/dev/null 2>&1', 'sh', $first ) != 0 ) {
-        AAPP::Logger::print_msg( 'WARN', "[Session] aapp.planSession: '$first' not found; the plan has started. Next: cd $wt" );
-        return RETURN_OK;
+        return ( RETURN_WARN, "[Session] aapp.planSession: '$first' not found; the plan has started. Next: cd $wt" );
     }
     my ( undef, $log ) = AAPP::Git::git_path( 'aapp_session.log', { dir => $wt } );
     my $child = fork();
     if ( !defined $child ) {
-        AAPP::Logger::print_msg( 'WARN', "[Session] aapp.planSession could not be launched; the plan has started. Next: cd $wt" );
-        return RETURN_OK;
+        return ( RETURN_WARN, "[Session] aapp.planSession could not be launched; the plan has started. Next: cd $wt" );
     }
     if ( $child == 0 ) {
         # A grandchild runs the session, so nothing waits on it and no zombie is left.
@@ -2488,8 +2449,7 @@ sub session
         exec( 'bash', '-c', $cmd ) or POSIX::_exit(127);
     }
     waitpid( $child, 0 );
-    AAPP::Logger::print_msg( 'NOTICE', "🖥️  [Session] Opened via aapp.planSession in $wt (log: $log)." );
-    return RETURN_OK;
+    return ( RETURN_OK, "   Session      : opened via aapp.planSession in $wt (log: $log)" );
 }
 
 # Usage     : my $q = _shell_quote($text)
@@ -2504,42 +2464,44 @@ sub _shell_quote
     return "'" . ( $s =~ s/'/'\\''/gr ) . "'";
 }
 
-# Usage     : member_guide($plan_file)
+# Usage     : my $line = member_guide($plan_file)
 # Purpose   : A group member's start points its agent at the whole group plan.
-# Returns   : 1.
+# Returns   : The guide line, or '' for a plan in no group.
 sub member_guide
 {
     my ($pf) = @_;
     my $grp = AAPP::State::plan_field( $pf, 'Group' ) // '';
     my $gf  = $grp ne '' ? member_file($grp) : undef;
-    if ( defined $gf ) {
-        say_line( "   Guide        : member of group $grp: read its specification before coding: 'aapp group spec $grp', or .plans/current/"
-                . File::Basename::basename($gf) . ' up to <!-- AAPP-GROUP-SPEC:END -->.' );
+    if ( !defined $gf ) {
+        return '';
     }
-    return 1;
+    return "   Guide        : member of group $grp: read its specification before coding: 'aapp group spec $grp', or .plans/current/"
+        . File::Basename::basename($gf) . ' up to <!-- AAPP-GROUP-SPEC:END -->.';
 }
 
-# Usage     : my $rc = start_in_worktree($plan_file, 'P-12', 'Start', $log_line, $subject, $freeze, $wt)
+# Usage     : my ( $rc, $message ) = start_in_worktree($plan_file, 'P-12', 'Start', $log_line, $subject, $freeze, $wt)
 # Purpose   : The worktree path of `start` / `freeze-start`: worktree, on-start, the recorded Base,
 #             Worktree and Status, the commit, the observers. Any failure from the worktree on rolls
-#             everything back.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+#             everything back. A session that could not be opened is a warning step.
+# Returns   : (RETURN_OK, the activation message with its worktree lines), or (rc, message).
 sub start_in_worktree
 {
     my ( $pf, $pid, $label, $log_line, $subject, $freeze, $wt ) = @_;
-    if ( wt_prepare( $pf, $pid, $label, $wt ) != RETURN_OK ) {
-        return RETURN_FAIL;
+    my ( $p_rc, $p_why ) = wt_prepare( $pf, $pid, $label, $wt );
+    if ( $p_rc != RETURN_OK ) {
+        return ( $p_rc, $p_why );
     }
     my $prim = AAPP::Paths::resolve()->{primary_root};
     if ( ( AAPP::Git::Index::has_changes( { dir => $prim } ) )[1] ) {
-        AAPP::Logger::print_msg( 'INFO', "[$label] Uncommitted changes stay in the primary checkout; the plan worktree starts from $wt->{base_name}." );
+        AAPP::Logger::print_msg( RETURN_OK, "[$label] Uncommitted changes stay in the primary checkout; the plan worktree starts from $wt->{base_name}.", 1 );
     }
     @{$wt}{qw(plan_file id created snap)} = ( $pf, $pid, 0, snapshot($pf) );
     if ( !defined $wt->{snap} ) {
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, "[$label] Cannot read $pf." );
     }
-    if ( wt_create( $pid, $label, $wt ) != RETURN_OK ) {
-        return wt_fail( $label, 'the plan worktree could not be set up', $wt );
+    my ( $c_rc, $c_why ) = wt_create( $pid, $label, $wt );
+    if ( $c_rc != RETURN_OK ) {
+        return wt_fail( $label, 'the plan worktree could not be set up', $wt, $c_why );
     }
     my $data = gate_data( $pf, $pid, worktree => AAPP::JSON::json_str( $wt->{path} ), branch => AAPP::JSON::json_str( $wt->{branch} ) );
     if ( hook( 'on-start', $data ) != RETURN_OK ) {
@@ -2554,20 +2516,25 @@ sub start_in_worktree
         return wt_fail( $label, 'the plan worktree path could not be resolved', $wt );
     }
     my $rel = AAPP::Paths::rel_path( $prim_p, $wt_p );
-    if ( write_plan_base( $pf, $wt->{base_sha}, $wt->{base_name} ) != RETURN_OK ) {
-        return wt_fail( $label, 'Base could not be recorded', $wt );
+    my ( $b_rc, $b_why ) = write_plan_base( $pf, $wt->{base_sha}, $wt->{base_name} );
+    if ( $b_rc != RETURN_OK ) {
+        return wt_fail( $label, 'Base could not be recorded', $wt, $b_why );
     }
-    if ( write_plan_worktree( $pf, "$rel ($wt->{branch})" ) != RETURN_OK ) {
-        return wt_fail( $label, 'Worktree could not be recorded', $wt );
+    my ( $w_rc, $w_why ) = write_plan_worktree( $pf, "$rel ($wt->{branch})" );
+    if ( $w_rc != RETURN_OK ) {
+        return wt_fail( $label, 'Worktree could not be recorded', $wt, $w_why );
     }
-    if ( set_status( $pf, 'in-development' ) != RETURN_OK ) {
-        return wt_fail( $label, 'Status could not be recorded', $wt );
+    my ( $t_rc, $t_why ) = set_status( $pf, 'in-development' );
+    if ( $t_rc != RETURN_OK ) {
+        return wt_fail( $label, 'Status could not be recorded', $wt, $t_why );
     }
-    lock_marked($pf);
-    change_log_add( $pf, $log_line );
+    foreach my $step ( [ lock_marked($pf) ], [ change_log_add( $pf, $log_line ) ] ) {
+        AAPP::Logger::print_msg( RETURN_WARN, $step->[1], 1 ) if $step->[0] != RETURN_OK;
+    }
     require AAPP::CommitEngine;
-    if ( AAPP::CommitEngine::plans_commit( $subject, 'current/' . File::Basename::basename($pf) ) != RETURN_OK ) {
-        return wt_fail( $label, 'the start commit failed', $wt );
+    my ( $s_rc, $s_why ) = AAPP::CommitEngine::plans_commit( $subject, 'current/' . File::Basename::basename($pf) );
+    if ( $s_rc != RETURN_OK ) {
+        return wt_fail( $label, 'the start commit failed', $wt, $s_why );
     }
     my $rel_pf = 'current/' . File::Basename::basename($pf);
     if ($freeze) {
@@ -2580,22 +2547,30 @@ sub start_in_worktree
     AAPP::Logger::log_event( 'start', 'start', {
         id => $pid, kind => 'plan', worktree => $rel, branch => $wt->{branch}, base_sha => $wt->{base_sha}, base_branch => $wt->{base_name},
         group => AAPP::State::plan_field( $pf, 'Group' ) // '', restarted => 0 } );
-    AAPP::Logger::print_msg( 'NOTICE', "⚡ [$label] Plan '$pid' activated into ⚡ In Development in its own worktree." );
-    say_line( "   Worktree     : $wt_p", "   Branch       : $wt->{branch} (from $wt->{base_name} `$wt->{base_sha}`, no upstream)" );
-    member_guide($pf);
-    session( $pf, $pid, $wt_p, $wt->{branch} );
-    return RETURN_OK;
+    my @lines = (
+        "[$label] Plan '$pid' activated into ⚡ In Development in its own worktree.",
+        "   Worktree     : $wt_p",
+        "   Branch       : $wt->{branch} (from $wt->{base_name} `$wt->{base_sha}`, no upstream)",
+        member_guide($pf)
+    );
+    my ( $n_rc, $n_why ) = session( $pf, $pid, $wt_p, $wt->{branch} );
+    if ( $n_rc == RETURN_OK ) {
+        push @lines, $n_why;
+    } else {
+        AAPP::Logger::print_msg( $n_rc, $n_why, 1 );
+    }
+    return ( RETURN_OK, join( "\n", grep { $_ ne '' } @lines ) );
 }
 
 # ------------------------------------------------------------------------------
 # Groups: start and done
 # ------------------------------------------------------------------------------
 
-# Usage     : my $rc = group_start($group_file, @args)
+# Usage     : my ( $rc, $message ) = group_start($group_file, @args)
 # Purpose   : Cuts 'feature/<slug>' from the parent (default: the development branch), records Base and
 #             Feature Branch; under '* **Landing:** parent' it cuts no branch (_group_start_on_parent). A
 #             group writes no code: no worktree, no buffer. Groups do not nest.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+# Returns   : (RETURN_OK, the start message), or (rc, message).
 sub group_start
 {
     my ( $gf, @args ) = @_;
@@ -2603,30 +2578,25 @@ sub group_start
     while (@args) {
         my $t = shift(@args);
         if ( $t ne 'base' ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Start Refusal] Unknown token '$t'. Usage: <group> [base <branch>]" );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, "[Start Refusal] Unknown token '$t'. Usage: <group> [base <branch>]" );
         }
         if ( !@args ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Start Refusal] 'base' needs a branch." );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, "[Start Refusal] 'base' needs a branch." );
         }
         $parent = shift(@args);
     }
     my $gid = id_of($gf);
     if ( ( AAPP::Config::plan_status_slug($gf) // '' ) ne 'frozen' ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Start Refusal] Group $gid is not 🔷 Frozen; freeze it first." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Start Refusal] Group $gid is not 🔷 Frozen; freeze it first." );
     }
     $parent = AAPP::State::dev_branch() // '' if $parent eq '';
     my $ref = $parent ne '' ? AAPP::State::branch_ref($parent) : undef;
     if ( !defined $ref ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Start Refusal] No branch '" . ( $parent ne '' ? $parent : '<development branch>' ) . "' to start group $gid from." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Start Refusal] No branch '" . ( $parent ne '' ? $parent : '<development branch>' ) . "' to start group $gid from." );
     }
     my $owner = group_owning_branch($parent);
     if ( defined $owner ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Start Refusal] '$parent' is the feature branch of group $owner; groups do not nest." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Start Refusal] '$parent' is the feature branch of group $owner; groups do not nest." );
     }
     if ( AAPP::State::group_landing($gf) eq 'parent' ) {
         return _group_start_on_parent( $gf, $gid, $parent, $ref );
@@ -2635,72 +2605,74 @@ sub group_start
     my $slug = File::Basename::basename( $gf, '.md' ) =~ s/^P\Q$num\E-//r;
     my $fb   = "feature/$slug";
     if ( ( AAPP::Git::Refs::ref_exists("refs/heads/$fb") )[1] ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Start Refusal] Branch '$fb' already exists; a group never reuses a branch." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Start Refusal] Branch '$fb' already exists; a group never reuses a branch." );
     }
     my $sha = short_sha($ref);
     if ( !defined $sha || ( AAPP::Git::Refs::branch_create( $fb, $ref ) )[0] != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Start Refusal] Could not create '$fb' from $ref: " . AAPP::Git::last_error() );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Start Refusal] Could not create '$fb' from $ref: " . AAPP::Git::last_error() );
     }
-    write_plan_base( $gf, $sha, $parent );
-    write_plan_field( $gf, 'Feature Branch', $fb, 'Base' );
-    if ( set_status( $gf, 'in-development' ) != RETURN_OK ) {
-        return RETURN_FAIL;
+    foreach my $step ( [ write_plan_base( $gf, $sha, $parent ) ], [ write_plan_field( $gf, 'Feature Branch', $fb, 'Base' ) ] ) {
+        AAPP::Logger::print_msg( RETURN_WARN, $step->[1], 1 ) if $step->[0] != RETURN_OK;
     }
-    change_log_add( $gf, "Group started: `$fb` from `$parent`." );
-    if ( ledger_ensure($gf) != RETURN_OK ) {
-        return RETURN_FAIL;
-    }
-    my @paths = ( 'current/' . File::Basename::basename($gf) );
-    require AAPP::CommitEngine;
-    if ( AAPP::CommitEngine::plans_commit( "group(start): $gid on $fb", @paths ) != RETURN_OK ) {
+    my ( $c_rc, $c_why ) = _group_start_commit( $gf, $gid, "group(start): $gid on $fb", "Group started: `$fb` from `$parent`." );
+    if ( $c_rc != RETURN_OK ) {
         my ($deleted) = AAPP::Git::Refs::branch_delete($fb);
-        AAPP::Logger::print_msg( 'WARN', "Could not delete '$fb'; delete it with 'git branch -D $fb'." ) if $deleted != RETURN_OK;
-        return RETURN_FAIL;
+        AAPP::Logger::print_msg( RETURN_WARN, "Could not delete '$fb'; delete it with 'git branch -D $fb'.", 1 ) if $deleted != RETURN_OK;
+        return ( $c_rc, $c_why );
     }
-    AAPP::Logger::print_msg( 'NOTICE', "🧩 [Start] Group $gid started: $fb from $parent ($sha)." );
-    say_line("Members start from $fb; 'aapp group done $gid' merges it into $parent.");
     AAPP::Logger::log_event( 'start', 'start', { id => $gid, kind => 'group', worktree => '', branch => $fb, base_sha => $sha, base_branch => $parent,
         group => '', restarted => 0 } );
-    return RETURN_OK;
+    return ( RETURN_OK, "[Start] Group $gid started: $fb from $parent ($sha).\n   Members start from $fb; 'aapp group done $gid' merges it into $parent." );
 }
 
-# Usage     : my $rc = _group_start_on_parent($group_file, 'P-9', 'develop', $ref)
+# Usage     : my ( $rc, $message ) = _group_start_on_parent($group_file, 'P-9', 'develop', $ref)
 # Purpose   : group_start under '* **Landing:** parent': records Base and goes ⚡ In Development in one
 #             commit; no branch is cut, Feature Branch stays none, members start from the parent.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+# Returns   : (RETURN_OK, the start message), or (rc, message).
 sub _group_start_on_parent
 {
     my ( $gf, $gid, $parent, $ref ) = @_;
     my $sha = short_sha($ref);
     if ( !defined $sha ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Start Refusal] Could not read '$parent': " . AAPP::Git::last_error() );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Start Refusal] Could not read '$parent': " . AAPP::Git::last_error() );
     }
-    write_plan_base( $gf, $sha, $parent );
-    if ( set_status( $gf, 'in-development' ) != RETURN_OK ) {
-        return RETURN_FAIL;
+    my ( $b_rc, $b_why ) = write_plan_base( $gf, $sha, $parent );
+    AAPP::Logger::print_msg( RETURN_WARN, $b_why, 1 ) if $b_rc != RETURN_OK;
+    my ( $c_rc, $c_why ) = _group_start_commit( $gf, $gid, "group(start): $gid on $parent", "Group started on `$parent`: its members land there." );
+    if ( $c_rc != RETURN_OK ) {
+        return ( $c_rc, $c_why );
     }
-    change_log_add( $gf, "Group started on `$parent`: its members land there." );
-    if ( ledger_ensure($gf) != RETURN_OK ) {
-        return RETURN_FAIL;
-    }
-    require AAPP::CommitEngine;
-    if ( AAPP::CommitEngine::plans_commit( "group(start): $gid on $parent", 'current/' . File::Basename::basename($gf) ) != RETURN_OK ) {
-        return RETURN_FAIL;
-    }
-    AAPP::Logger::print_msg( 'NOTICE', "🧩 [Start] Group $gid started on $parent ($sha); no feature branch." );
-    say_line("Members start from $parent and land there one by one; 'aapp group done $gid' writes the group's sections on $parent.");
     AAPP::Logger::log_event( 'start', 'start', { id => $gid, kind => 'group', worktree => '', branch => $parent, base_sha => $sha, base_branch => $parent,
         group => '', restarted => 0 } );
-    return RETURN_OK;
+    return ( RETURN_OK,
+        "[Start] Group $gid started on $parent ($sha); no feature branch.\n   Members start from $parent and land there one by one; 'aapp group done $gid' writes the group's sections on $parent." );
 }
 
-# Usage     : my $rc = group_stamp($group_file)
+# Usage     : my ( $rc, $message ) = _group_start_commit($group_file, 'P-9', $subject, $log_line)
+# Purpose   : A group start's last steps: ⚡ In Development, the Change Log line (a warning step when it
+#             cannot be written), the Amendments Ledger, and the one plans commit.
+# Returns   : (RETURN_OK, ''), or (rc, message).
+sub _group_start_commit
+{
+    my ( $gf, $gid, $subject, $log_line ) = @_;
+    my ( $t_rc, $t_why ) = set_status( $gf, 'in-development' );
+    if ( $t_rc != RETURN_OK ) {
+        return ( $t_rc, $t_why );
+    }
+    my ( $l_rc, $l_why ) = change_log_add( $gf, $log_line );
+    AAPP::Logger::print_msg( RETURN_WARN, $l_why, 1 ) if $l_rc != RETURN_OK;
+    my ( $e_rc, $e_why ) = ledger_ensure($gf);
+    if ( $e_rc != RETURN_OK ) {
+        return ( $e_rc, $e_why );
+    }
+    require AAPP::CommitEngine;
+    return AAPP::CommitEngine::plans_commit( $subject, 'current/' . File::Basename::basename($gf) );
+}
+
+# Usage     : my ( $rc, $message ) = group_stamp($group_file)
 # Purpose   : Base lines for the group's sections without one, from ARCHITECTURE.md on the group's
 #             parent branch (the development branch before start) and from .agents/CODEMAP.md as it is now.
-# Returns   : RETURN_OK, or RETURN_FAIL.
+# Returns   : AAPP::GroupDocs::group_docs_stamp's (rc, message).
 sub group_stamp
 {
     my ($gf) = @_;
@@ -2714,27 +2686,26 @@ sub group_stamp
         print {$fh} $blobs->{"$ref:ARCHITECTURE.md"} // '';
     }
     close($fh);
-    my $rc = AAPP::GroupDocs::group_docs_stamp( $gf, 'ARCHITECTURE.md', $arch );
+    my ( $rc, $why ) = AAPP::GroupDocs::group_docs_stamp( $gf, 'ARCHITECTURE.md', $arch );
     unlink($arch);
-    if ( $rc != RETURN_OK ) {
-        return RETURN_FAIL;
+    if ( $rc == RETURN_OK ) {
+        my $map = AAPP::Paths::resolve()->{primary_root} . '/.agents/CODEMAP.md';
+        ( $rc, $why ) = AAPP::GroupDocs::group_docs_stamp( $gf, '.agents/CODEMAP.md', -f $map ? $map : File::Spec->devnull );
     }
-    my $map = AAPP::Paths::resolve()->{primary_root} . '/.agents/CODEMAP.md';
-    return AAPP::GroupDocs::group_docs_stamp( $gf, '.agents/CODEMAP.md', -f $map ? $map : File::Spec->devnull ) == RETURN_OK ? RETURN_OK : RETURN_FAIL;
+    return ( $rc, $why );
 }
 
-# Usage     : my $rc = group_done_check($group_file, 'P-9')
+# Usage     : my ( $rc, $message ) = group_done_check($group_file, 'P-9')
 # Purpose   : Read-only checks before a group's `done`: members archived, branches valid, feature
 #             branch not checked out elsewhere, existing worktree clean on it, and sections applying.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line, nothing changed.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message), nothing changed.
 sub group_done_check
 {
     my ( $gf, $gid ) = @_;
     require AAPP::GroupDocs;
     my @open = grep { defined member_file($_) } AAPP::State::group_members($gf);
     if (@open) {
-        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Group $gid has members not archived: @open. Archive them first ('aapp plan done <id>')." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Done Refusal] Group $gid has members not archived: @open. Archive them first ('aapp plan done <id>')." );
     }
     my $parent = AAPP::State::integrate_target($gf);
     my $pref   = defined $parent ? AAPP::State::branch_ref($parent) : undef;
@@ -2743,8 +2714,7 @@ sub group_done_check
     }
     my $fb = AAPP::State::plan_field( $gf, 'Feature Branch' ) // '';
     if ( $fb eq '' || !( AAPP::Git::Refs::ref_exists("refs/heads/$fb") )[1] || !defined $pref ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Group $gid: feature branch '$fb' or parent '" . ( $parent // '?' ) . "' not found." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Done Refusal] Group $gid: feature branch '$fb' or parent '" . ( $parent // '?' ) . "' not found." );
     }
     my $prim      = AAPP::Paths::resolve()->{primary_root};
     my $wt_rel    = '.workspace/P' . ( $gid =~ s/^P-//r );
@@ -2752,53 +2722,55 @@ sub group_done_check
     my @worktrees = _worktrees();
     my ($elsewhere) = grep { $_->{branch} eq $fb && $_->{path} ne $wt } @worktrees;
     if ( defined $elsewhere ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Group $gid: '$fb' is checked out in " . _worktree_name( $elsewhere->{path} )
+        return ( RETURN_FAIL,
+                  "[Done Refusal] Group $gid: '$fb' is checked out in " . _worktree_name( $elsewhere->{path} )
                 . "; switch it to another branch there ('git -C $elsewhere->{path} switch $parent'), then run 'aapp group done $gid' again." );
-        return RETURN_FAIL;
     }
     if ( -d $wt ) {
         if ( ( AAPP::Paths::branch_of($wt) // '' ) ne $fb ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] $wt_rel exists and is not on '$fb'." );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, "[Done Refusal] $wt_rel exists and is not on '$fb'." );
         }
         if ( ( AAPP::Git::Index::has_changes( { dir => $wt } ) )[1] ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] The plan's worktree $wt_rel has uncommitted changes; commit or discard them first." );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, "[Done Refusal] The plan's worktree $wt_rel has uncommitted changes; commit or discard them first." );
         }
     }
-    my ( $d_rc, $drift ) = group_docs_drift( $gf, $pref );
-    if ( $d_rc != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Group $gid: $drift" );
-        return RETURN_FAIL;
-    }
-    AAPP::Logger::print_msg( 'ERROR', $_ ) foreach @{$drift};
-    return @{$drift} ? RETURN_FAIL : RETURN_OK;
+    return _group_drift_check( $gf, $gid, $pref );
 }
 
-# Usage     : my $rc = _parent_group_done_check($group_file, 'P-9', 'develop', $ref)
+# Usage     : my ( $rc, $message ) = _parent_group_done_check($group_file, 'P-9', 'develop', $ref)
 # Purpose   : group_done_check under '* **Landing:** parent': the parent found, the temporary docs branch
 #             and .workspace/P<n> not there yet, and the sections applying on the parent.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line, nothing changed.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message), nothing changed.
 sub _parent_group_done_check
 {
     my ( $gf, $gid, $parent, $pref ) = @_;
     if ( !defined $pref ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Group $gid: parent '" . ( $parent // '?' ) . "' not found." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Done Refusal] Group $gid: parent '" . ( $parent // '?' ) . "' not found." );
     }
     my $br     = group_docs_branch( $gf, $gid );
     my $wt_rel = '.workspace/P' . ( $gid =~ s/^P-//r );
     if ( ( AAPP::Git::Refs::ref_exists("refs/heads/$br") )[1] || -e AAPP::Paths::resolve()->{primary_root} . "/$wt_rel" ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Group $gid: '$br' or $wt_rel already exists; remove it ('git worktree remove $wt_rel', 'git branch -D $br'), then run 'aapp group done $gid' again." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL,
+            "[Done Refusal] Group $gid: '$br' or $wt_rel already exists; remove it ('git worktree remove $wt_rel', 'git branch -D $br'), then run 'aapp group done $gid' again." );
     }
+    return _group_drift_check( $gf, $gid, $pref );
+}
+
+# Usage     : my ( $rc, $message ) = _group_drift_check($group_file, 'P-9', $ref)
+# Purpose   : The group's sections apply at the ref given (group_docs_drift); each one that does not
+#             is a line of the refusal.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message).
+sub _group_drift_check
+{
+    my ( $gf, $gid, $pref ) = @_;
     my ( $d_rc, $drift ) = group_docs_drift( $gf, $pref );
     if ( $d_rc != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Group $gid: $drift" );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Done Refusal] Group $gid: $drift" );
     }
-    AAPP::Logger::print_msg( 'ERROR', $_ ) foreach @{$drift};
-    return @{$drift} ? RETURN_FAIL : RETURN_OK;
+    if ( @{$drift} ) {
+        return ( RETURN_FAIL, join( "\n", @{$drift} ) );
+    }
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : my $branch = group_docs_branch($group_file, 'P-9')
@@ -2835,7 +2807,7 @@ sub group_docs_drift
     }
     my @drift;
     foreach my $pair ( [ 'ARCHITECTURE.md', "$tmp/arch" ], [ '.agents/CODEMAP.md', "$tmp/map" ] ) {
-        my ( undef, $message ) = AAPP::Util::call_with_message( sub { return AAPP::GroupDocs::group_docs_check( $gf, @{$pair} ) } );
+        my ( undef, $message ) = AAPP::GroupDocs::group_docs_check( $gf, @{$pair} );
         push @drift, grep { $_ ne '' } split( /\n\s*/, $message );
     }
     File::Path::remove_tree($tmp);
@@ -2869,21 +2841,22 @@ sub _restore_buffer
     return;
 }
 
-# Usage     : my ($rc, $prep) = group_done_prepare($group_file, 'P-9')
+# Usage     : my ( $rc, $message ) = group_done_prepare($group_file, 'P-9', \%prep)
 # Purpose   : Releases other buffers holding the group, ensures .workspace/P<n>, merges the parent
-#             in, and writes Worktree and the worktree's buffer. Captures state for rollback. A 'parent'
-#             group's worktree is new, on a temporary branch cut from the parent (group_docs_branch).
-# Returns   : (RETURN_OK, \%prep); (RETURN_FAIL, \%prep) after an [ ERROR ] line.
+#             in, and writes Worktree and the worktree's buffer; each done is a step line. Fills %prep
+#             with the state the rollback needs. A 'parent' group's worktree is new, on a temporary
+#             branch cut from the parent (group_docs_branch).
+# Returns   : (RETURN_OK, ''), or (rc, message) with %prep kept for the rollback.
 sub group_done_prepare
 {
-    my ( $gf, $gid ) = @_;
+    my ( $gf, $gid, $prep ) = @_;
     my $fb     = AAPP::State::plan_field( $gf, 'Feature Branch' ) // '';
     my $parent = AAPP::State::integrate_target($gf);
     my $pref   = defined $parent ? AAPP::State::branch_ref($parent) : undef;
     my $prim   = AAPP::Paths::resolve()->{primary_root};
     my $wt_rel = '.workspace/P' . ( $gid =~ s/^P-//r );
     my $wt     = "$prim/$wt_rel";
-    my %prep   = (
+    %{$prep} = (
         wt            => $wt,
         fb            => $fb,
         created_wt    => 0,
@@ -2900,48 +2873,50 @@ sub group_done_prepare
         if ( buffer_holds( buffer_value($buf), $gid ) ) {
             my $snap = _snap_buffer($buf);
             if ( release_buffer($buf) != RETURN_OK ) {
-                AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Group $gid: could not release the active-plan buffer of " . _worktree_name( $entry->{path} ) . ": $!" );
-                return ( RETURN_FAIL, \%prep );
+                return ( RETURN_FAIL, "[Done Refusal] Group $gid: could not release the active-plan buffer of " . _worktree_name( $entry->{path} ) . ": $!" );
             }
-            push @{ $prep{released} }, $snap;
-            AAPP::Logger::print_msg( 'NOTICE', "🧹 [Done] Released group $gid from the active-plan buffer of " . _worktree_name( $entry->{path} ) . '.' );
+            push @{ $prep->{released} }, $snap;
+            AAPP::Logger::print_msg( RETURN_OK, "[Done] Released group $gid from the active-plan buffer of " . _worktree_name( $entry->{path} ) . '.', 1 );
         }
     }
     if ( AAPP::State::group_landing($gf) eq 'parent' ) {
-        $fb = $prep{fb} = group_docs_branch( $gf, $gid );
+        $fb = $prep->{fb} = group_docs_branch( $gf, $gid );
         if ( ( AAPP::Git::Worktree::worktree_add( $wt, $fb, { base => $pref } ) )[0] != RETURN_OK ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] git worktree add failed for '$wt_rel' ($fb from $parent): " . AAPP::Git::last_error() );
-            return ( RETURN_FAIL, \%prep );
+            return ( RETURN_FAIL, "[Done Refusal] git worktree add failed for '$wt_rel' ($fb from $parent): " . AAPP::Git::last_error() );
         }
-        @prep{qw(created_wt created_branch)} = ( 1, 1 );
-        if ( link_kit( $wt, 'Done Refusal', $fb ) != RETURN_OK ) {
-            return ( RETURN_FAIL, \%prep );
+        @{$prep}{qw(created_wt created_branch)} = ( 1, 1 );
+        my ( $l_rc, $l_why ) = link_kit( $wt, 'Done Refusal', $fb );
+        if ( $l_rc != RETURN_OK ) {
+            return ( $l_rc, $l_why );
         }
     } elsif ( !-d $wt ) {
         if ( ( AAPP::Git::Worktree::worktree_add( $wt, $fb ) )[0] != RETURN_OK ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] git worktree add failed for '$wt_rel': " . AAPP::Git::last_error() );
-            return ( RETURN_FAIL, \%prep );
+            return ( RETURN_FAIL, "[Done Refusal] git worktree add failed for '$wt_rel': " . AAPP::Git::last_error() );
         }
-        $prep{created_wt} = 1;
-        if ( link_kit( $wt, 'Done Refusal', $fb ) != RETURN_OK ) {
-            return ( RETURN_FAIL, \%prep );
+        $prep->{created_wt} = 1;
+        my ( $l_rc, $l_why ) = link_kit( $wt, 'Done Refusal', $fb );
+        if ( $l_rc != RETURN_OK ) {
+            return ( $l_rc, $l_why );
         }
     }
-    $prep{pre_merge_sha} = full_sha("refs/heads/$fb");
+    $prep->{pre_merge_sha} = full_sha("refs/heads/$fb");
     if ( !( AAPP::Git::History::is_ancestor( $pref, $fb ) )[1] ) {
         if ( _merge_in( $wt, $pref ) != RETURN_OK ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] '$parent' does not merge cleanly into '$fb'; resolve it on the feature branch (a group-caused fix), then run 'aapp group done $gid' again." );
-            return ( RETURN_FAIL, \%prep );
+            return ( RETURN_FAIL,
+                "[Done Refusal] '$parent' does not merge cleanly into '$fb'; resolve it on the feature branch (a group-caused fix), then run 'aapp group done $gid' again." );
         }
-        AAPP::Logger::print_msg( 'NOTICE', "🔀 [Done] Merged '$parent' into '$fb'." );
+        AAPP::Logger::print_msg( RETURN_OK, "[Done] Merged '$parent' into '$fb'.", 1 );
     }
-    if ( write_plan_field( $gf, 'Worktree', "$wt_rel ($fb)", 'Feature Branch' ) != RETURN_OK ) {
-        return ( RETURN_FAIL, \%prep );
+    my ( $w_rc, $w_why ) = write_plan_field( $gf, 'Worktree', "$wt_rel ($fb)", 'Feature Branch' );
+    if ( $w_rc != RETURN_OK ) {
+        return ( $w_rc, $w_why );
     }
     my $buf = buffer_of($wt);
-    $prep{wt_buf} = _snap_buffer($buf) if !$prep{created_wt};
-    my $rc = defined $buf ? write_active_buffer( $gid, $buf ) : RETURN_FAIL;
-    return ( $rc, \%prep );
+    $prep->{wt_buf} = _snap_buffer($buf) if !$prep->{created_wt};
+    if ( !defined $buf || write_active_buffer( $gid, $buf ) != RETURN_OK ) {
+        return ( RETURN_ERROR, "[Done Refusal] Cannot bind $gid in the active-plan buffer of $wt_rel." );
+    }
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : group_done_rollback($group_file, 'P-9', \%prep)
@@ -2970,10 +2945,11 @@ sub group_done_rollback
         _restore_buffer( $prep->{wt_buf} );
     }
     if ( $prep->{created_branch} && ( AAPP::Git::Refs::branch_delete($fb) )[0] != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'WARN', "[Done] Could not delete the temporary branch '$fb'; delete it with 'git branch -D $fb'." );
+        AAPP::Logger::print_msg( RETURN_WARN, "[Done] Could not delete the temporary branch '$fb'; delete it with 'git branch -D $fb'.", 1 );
     }
     if ( -f $gf && ( AAPP::State::plan_field( $gf, 'Worktree' ) // '' ) ne ( $prep->{prev_worktree} // '' ) ) {
-        write_plan_field( $gf, 'Worktree', $prep->{prev_worktree} // '' );
+        my ( $w_rc, $w_why ) = write_plan_field( $gf, 'Worktree', $prep->{prev_worktree} // '' );
+        AAPP::Logger::print_msg( RETURN_WARN, $w_why, 1 ) if $w_rc != RETURN_OK;
     }
     _restore_buffer($_) for @{ $prep->{released} // [] };
     AAPP::State::forget($gf);
@@ -2991,10 +2967,11 @@ sub _write_raw
     return close($out) ? 1 : 0;
 }
 
-# Usage     : my $rc = group_done_docs($group_file, 'P-9')
+# Usage     : my ( $rc, $message ) = group_done_docs($group_file, 'P-9')
 # Purpose   : After the gate: the group's ARCHITECTURE.md sections and its changelog entry, committed in
-#             its worktree as the group's recorded commit. A refusal restores the worktree.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line, nothing archived.
+#             its worktree as the group's recorded commit; each section and the commit are step lines.
+#             A refusal restores the worktree.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message), nothing archived.
 sub group_done_docs
 {
     my ( $gf, $gid ) = @_;
@@ -3003,40 +2980,44 @@ sub group_done_docs
     my $wt     = AAPP::Paths::resolve()->{primary_root} . "/$wt_rel";
     my ( $rc, $report ) = AAPP::GroupDocs::group_docs_apply( $gf, 'ARCHITECTURE.md', "$wt/ARCHITECTURE.md" );
     my $ok = $rc == RETURN_OK;
-    if ($ok) {
-        say_line( map {"   ARCHITECTURE.md $_"} @{$report} );
+    if ( !$ok ) {
+        AAPP::Logger::print_msg( $rc, $report, 1 );
+    } else {
+        AAPP::Logger::print_msg( RETURN_OK, "[Done] ARCHITECTURE.md $_", 1 ) foreach @{$report};
         my $here = Cwd::getcwd();
         chdir($wt);
         local %AAPP::Paths::paths = ();    # the commit binds the group worktree's buffer, as a run there would
         require AAPP::Runner::Commit;
-        my ($synced) = AAPP::Runner::Commit::changelog_sync( $gf, $gid, $wt );
+        my ( $synced, $s_why ) = AAPP::Runner::Commit::changelog_sync( $gf, $gid, $wt );
         $ok = $synced == RETURN_OK;
+        AAPP::Logger::print_msg( RETURN_FAIL, $s_why, 1 ) if !$ok;
         if ($ok) {
             my @docs = grep { -f $_ } ( 'ARCHITECTURE.md', 'CHANGELOG.md' );
             my ($staged) = @docs ? AAPP::Git::Index::stage( \@docs ) : (RETURN_OK);
             $ok = $staged == RETURN_OK;
             if ( $ok && ( AAPP::Git::Index::has_staged() )[1] ) {
                 my $commit = AAPP::Runner::Commit->run("docs: group $gid architecture and changelog");
-                $ok = $commit->{rc} == RETURN_OK;
-                AAPP::Logger::print_msg( $ok ? 'INFO' : 'ERROR', $_ ) foreach grep { $_ ne '' } ( $commit->{message}, map { $_->[2] } @{ $commit->{notices} } );
+                $ok = $commit->{rc} == RETURN_OK || $commit->{rc} == RETURN_WARN;
+                AAPP::Logger::print_msg( $commit->{rc}, $commit->{message}, 1 ) if $commit->{message} ne '';
             }
         }
         chdir($here);
     }
     if ( !$ok ) {
         if ( ( AAPP::Git::Tree::reset_hard( 'HEAD', { dir => $wt } ) )[0] != RETURN_OK ) {
-            AAPP::Logger::print_msg( 'WARN', "[Done] Could not restore $wt_rel; run 'git -C $wt_rel reset --hard HEAD'." );
+            AAPP::Logger::print_msg( RETURN_WARN, "[Done] Could not restore $wt_rel; run 'git -C $wt_rel reset --hard HEAD'.", 1 );
         }
-        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Could not commit the group's ARCHITECTURE.md and changelog in $wt_rel; nothing archived. Run 'aapp group done $gid' again once the cause is fixed." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL,
+            "[Done Refusal] Could not commit the group's ARCHITECTURE.md and changelog in $wt_rel; nothing archived. Run 'aapp group done $gid' again once the cause is fixed." );
     }
     AAPP::State::forget($gf);
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
-# Usage     : my $rc = group_done_codemap($group_file, 'P-9')
-# Purpose   : After the merge, the group's CODEMAP.md sections land in .agents in one commit.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+# Usage     : my ( $rc, $message ) = group_done_codemap($group_file, 'P-9')
+# Purpose   : After the merge, the group's CODEMAP.md sections land in .agents in one commit; each
+#             section is a step line.
+# Returns   : (RETURN_OK, ''), or (rc, message).
 sub group_done_codemap
 {
     my ( $gf, $gid ) = @_;
@@ -3044,45 +3025,41 @@ sub group_done_codemap
     my $agents = AAPP::Paths::resolve()->{primary_root} . '/.agents';
     my ( $rc, $report ) = AAPP::GroupDocs::group_docs_apply( $gf, '.agents/CODEMAP.md', "$agents/CODEMAP.md" );
     if ( $rc != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Done] $gid is merged, but its CODEMAP.md sections did not apply; update .agents/CODEMAP.md by hand." );
-        return RETURN_FAIL;
+        return ( $rc, "$report\n   [Done] $gid is merged, but its CODEMAP.md sections did not apply; update .agents/CODEMAP.md by hand." );
     }
     if ( !@{$report} ) {
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
-    say_line( map {"   .agents/CODEMAP.md $_"} @{$report} );
+    AAPP::Logger::print_msg( RETURN_OK, "[Done] .agents/CODEMAP.md $_", 1 ) foreach @{$report};
     my ($staged) = AAPP::Git::Index::stage( ['CODEMAP.md'], { dir => $agents } );
     my ($committed) = $staged == RETURN_OK ? AAPP::Git::Index::commit( "rules(agents): codemap sections of group $gid", { dir => $agents } ) : (RETURN_FAIL);
     if ( $committed != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Done] Could not commit .agents/CODEMAP.md for $gid; commit it by hand." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Done] Could not commit .agents/CODEMAP.md for $gid; commit it by hand." );
     }
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
-# Usage     : my $rc = member_group_check($plan_file, 'Start Refusal', $in_worktree)
+# Usage     : my ( $rc, $message ) = member_group_check($plan_file, 'Start Refusal', $in_worktree)
 # Purpose   : A group member starts only in a plan worktree, once its group is ⚡ In Development.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (rc, message).
 sub member_group_check
 {
     my ( $pf, $label, $wt_mode ) = @_;
     my $grp = AAPP::State::plan_field( $pf, 'Group' ) // '';
     if ( $grp eq '' ) {
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
-    my $gf = plan_file( $grp, 'start' );
-    if ( !defined $gf ) {
-        return RETURN_FAIL;
+    my ( $g_rc, $gf ) = plan_file( $grp, 'start' );
+    if ( $g_rc != RETURN_OK ) {
+        return ( $g_rc, $gf );
     }
     if ( ( AAPP::Config::plan_status_slug($gf) // '' ) ne 'in-development' ) {
-        AAPP::Logger::print_msg( 'ERROR', "[$label] Its group $grp is not ⚡ In Development; start the group first ('aapp plan start $grp')." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[$label] Its group $grp is not ⚡ In Development; start the group first ('aapp plan start $grp')." );
     }
     if ( !$wt_mode ) {
-        AAPP::Logger::print_msg( 'ERROR', "[$label] A member of group $grp needs a plan worktree: set aapp.planWorktrees on, or add 'worktree <path>'." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[$label] A member of group $grp needs a plan worktree: set aapp.planWorktrees on, or add 'worktree <path>'." );
     }
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
 # ------------------------------------------------------------------------------
@@ -3120,71 +3097,68 @@ sub ig_new
     return ( RETURN_OK, \%ig );
 }
 
-# Usage     : my $rc = ig_decide($plan_file, $ig)
+# Usage     : my ( $rc, $message ) = ig_decide($plan_file, $ig)
 # Purpose   : Whether this `done` integrates, and how, decided before any other check: 'target' only
 #             for a plan in no group; a strategy word, else aapp.integrate; under manual a terminal is
 #             asked and anything else refused. Only a plan with its own worktree integrates; a group's
 #             landing is set by its own `done`.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message).
 sub ig_decide
 {
     my ( $pf, $ig ) = @_;
     @{$ig}{qw(do mode)} = ( 0, '' );
     my $cfg = AAPP::Config::get('aapp.integrate') // DEFAULT_INTEGRATE;
     if ( !$INTEGRATE_MODES{$cfg} ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] aapp.integrate is '$cfg'; use squash, ff, hook or manual." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Done Refusal] aapp.integrate is '$cfg'; use squash, ff, hook or manual." );
     }
     my $group = AAPP::State::is_group_plan($pf);
     if ( $ig->{target} ne '' ) {
         if ($group) {
-            AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] A group lands in its parent from its Base; 'target' is for a plan in no group." );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, "[Done Refusal] A group lands in its parent from its Base; 'target' is for a plan in no group." );
         }
         if ( ( AAPP::State::plan_field( $pf, 'Group' ) // '' ) ne '' ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] A member lands on its group's feature branch; 'target' is for a plan in no group." );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, "[Done Refusal] A member lands on its group's feature branch; 'target' is for a plan in no group." );
         }
     }
     if ( $ig->{no} || $group ) {
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
     if ( !AAPP::State::plan_worktree($pf) ) {
         if ( $ig->{req} ) {
-            AAPP::Logger::print_msg( 'ERROR', '[Done Refusal] ' . File::Basename::basename( $pf, '.md' ) . ' has no plan worktree: its commits are on the development branch already.' );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, '[Done Refusal] ' . File::Basename::basename( $pf, '.md' ) . ' has no plan worktree: its commits are on the development branch already.' );
         }
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
     my $mode = $ig->{strategy} ne '' ? $ig->{strategy} : $cfg;
     if ( $mode eq 'manual' ) {
-        $mode = ig_ask( id_of($pf) );
-        if ( !defined $mode ) {
-            return RETURN_FAIL;
+        my ( $a_rc, $answer ) = ig_ask( id_of($pf) );
+        if ( $a_rc != RETURN_OK ) {
+            return ( $a_rc, $answer );
         }
-        if ( $mode eq 'none' ) {
+        if ( $answer eq 'none' ) {
             $ig->{no} = 1;
-            return RETURN_OK;
+            return ( RETURN_OK, '' );
         }
+        $mode = $answer;
     }
     @{$ig}{qw(mode do)} = ( $mode, 1 );
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
 # The handle the landing question goes to: the command's own standard output, kept by a command whose
 # output is caught (AAPP::Runner::Plan::Done), else STDOUT.
 our $ASK_OUT;
 
-# Usage     : my $mode = ig_ask('P-12')
+# Usage     : my ( $rc, $mode ) = ig_ask('P-12')
 # Purpose   : Under aapp.integrate = manual: asks a terminal how to land the plan; without one, refuses
 #             naming the words that say it.
-# Returns   : 'squash', 'ff', 'hook' or 'none'; undef after an [ ERROR ] line.
+# Returns   : (RETURN_OK, 'squash', 'ff', 'hook' or 'none'), or (RETURN_FAIL, message).
 sub ig_ask
 {
     my ($pid) = @_;
     if ( !ig_terminal() ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] aapp.integrate is manual: name how to land: 'aapp done $pid squash | ff | hook', or 'aapp done $pid no-integrate' to archive only." );
-        return;
+        return ( RETURN_FAIL,
+            "[Done Refusal] aapp.integrate is manual: name how to land: 'aapp done $pid squash | ff | hook', or 'aapp done $pid no-integrate' to archive only." );
     }
     my $out = $ASK_OUT // \*STDOUT;
     print {$out} "Land $pid with: squash / ff / hook / none (archive only)? ";
@@ -3192,10 +3166,9 @@ sub ig_ask
     my $answer = <STDIN> // '';
     $answer =~ s/^\s+|\s+$//g;
     if ( $answer ne 'none' && !( $INTEGRATE_MODES{$answer} && $answer ne 'manual' ) ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] '$answer' is not one of squash, ff, hook or none. Nothing changed." );
-        return;
+        return ( RETURN_FAIL, "[Done Refusal] '$answer' is not one of squash, ff, hook or none. Nothing changed." );
     }
-    return $answer;
+    return ( RETURN_OK, $answer );
 }
 
 # Usage     : if ( ig_terminal() ) { ... }
@@ -3218,11 +3191,11 @@ sub ig_hook_registered
     return ( grep { $_ ne '' } AAPP::Config::git_get_all('aapp.hook.on-integrate') ) ? 1 : 0;
 }
 
-# Usage     : my $rc = ig_preflight($plan_file, 'P-12', $ig)
+# Usage     : my ( $rc, $message ) = ig_preflight($plan_file, 'P-12', $ig)
 # Purpose   : Every integration check before any change: the branches, the parent's integration lock
 #             (taken here), the hotfix cap, a clean worktree, a registered handler, and a plan branch
-#             holding its parent (rebased through AAPP::Rebase with aapp.autoRebase true).
-# Returns   : RETURN_OK with the lock held; RETURN_FAIL after an [ ERROR ] line, the lock released.
+#             holding its parent (rebased through AAPP::Rebase with aapp.autoRebase true, as steps).
+# Returns   : (RETURN_OK, '') with the lock held; (RETURN_FAIL, message), the lock released.
 sub ig_preflight
 {
     my ( $pf, $pid, $ig ) = @_;
@@ -3237,23 +3210,21 @@ sub ig_preflight
     @{$ig}{qw(wt plan_br already auto_rebased)} = ( $wt, $br, 0, 0 );
     # A 'parent' group's docs branch is cut from the target by group_done_prepare, after these checks.
     if ( !$cut_later && !_ref_exists("refs/heads/$br") ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Plan branch '$br' not found; integrate it by hand or archive with 'no-integrate'." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Done Refusal] Plan branch '$br' not found; integrate it by hand or archive with 'no-integrate'." );
     }
     my $t = $ig->{target} ne '' ? $ig->{target} : AAPP::State::integrate_target($pf);
     if ( !defined $t ) {
         my $hint = AAPP::State::is_group_plan($pf) || ( AAPP::State::plan_field( $pf, 'Group' ) // '' ) ne '' ? '' : "; name one with 'target <branch>'";
-        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] No integration target: the plan's Base names no branch$hint." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Done Refusal] No integration target: the plan's Base names no branch$hint." );
     }
     $ig->{target_br} = $t;
     if ( !_ref_exists("refs/heads/$t") ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Integration target '$t' is not a local branch; create or fetch it first." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Done Refusal] Integration target '$t' is not a local branch; create or fetch it first." );
     }
     # The parent's lock comes before any ancestry check, rebase or change.
-    if ( AAPP::Paths::lock_acquire( "integrate/$t", undef, "Parent branch '$t'" ) != RETURN_OK ) {
-        return RETURN_FAIL;
+    my ( $l_rc, $l_msg ) = AAPP::Paths::lock_acquire( "integrate/$t", undef, "Parent branch '$t'" );
+    if ( $l_rc != RETURN_OK ) {
+        return ( $l_rc, $l_msg );
     }
     $ig->{locked} = 1;
     _write_raw( AAPP::Paths::lock_path("integrate/$t") . '/info', "Plan $pid (PID $$)\n" );
@@ -3261,61 +3232,58 @@ sub ig_preflight
     $max = DEFAULT_MAX_EMERGENCY_HOTFIXES if $max !~ /^[0-9]+$/;
     my $count = AAPP::State::plan_emergency_hotfix_count($pf);
     if ( $count > $max && !$ig->{override_cap} ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Integration Block] Plan '$pid' accumulated $count emergency fixes (limit $max)." );
-        AAPP::Logger::print_msg( 'ERROR', '   Daisy-chaining hotfixes is prohibited without formal re-scoping.' );
-        AAPP::Logger::print_msg( 'ERROR', "   Requires human sign-off: run 'aapp plan done $pid $ig->{mode} override-hotfix-cap'." );
         AAPP::Logger::log_event( 'health', 'veto', { pair => 'hotfix_cap', file => $pf, reason => "$count emergency fixes, limit $max" } );
-        return ig_release( $ig, RETURN_FAIL );
+        return ig_release( $ig, RETURN_FAIL,
+                  "[Integration Block] Plan '$pid' accumulated $count emergency fixes (limit $max).\n"
+                . "   Daisy-chaining hotfixes is prohibited without formal re-scoping.\n"
+                . "   Requires human sign-off: run 'aapp plan done $pid $ig->{mode} override-hotfix-cap'." );
     }
     if ( -d $wt && ( AAPP::Git::Index::has_changes( { dir => $wt } ) )[1] ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] The plan's worktree has uncommitted changes; commit or discard them first." );
-        return ig_release( $ig, RETURN_FAIL );
+        return ig_release( $ig, RETURN_FAIL, "[Done Refusal] The plan's worktree has uncommitted changes; commit or discard them first." );
     }
     if ( $ig->{mode} eq 'hook' ) {
         if ( !ig_hook_registered() ) {
-            AAPP::Logger::print_msg( 'ERROR', '[Done Refusal] aapp.integrate = hook, but no on-integrate handler is registered.' );
-            return ig_release( $ig, RETURN_FAIL );
+            return ig_release( $ig, RETURN_FAIL, '[Done Refusal] aapp.integrate = hook, but no on-integrate handler is registered.' );
         }
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
     if ( _is_ancestor( $br, $t ) || ( AAPP::Git::History::same_tree( $t, $br ) )[1] ) {
         # Integrated already (a retry after a refused cleanup): nothing to merge.
         $ig->{already} = 1;
     } elsif ( !$is_group && !_is_ancestor( $t, $br ) ) {
         if ( ( AAPP::Config::get('aapp.autoRebase') // 'false' ) ne 'true' || !-d $wt ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] '$br' does not contain '$t'; rebase it first: aapp plan rebase $pid" );
-            return ig_release( $ig, RETURN_FAIL );
+            return ig_release( $ig, RETURN_FAIL, "[Done Refusal] '$br' does not contain '$t'; rebase it first: aapp plan rebase $pid" );
         }
-        AAPP::Logger::print_msg( 'NOTICE', "🔄 [Integrate] '$br' diverged from '$t'; attempting automated clean rebase..." );
+        AAPP::Logger::print_msg( RETURN_OK, "[Integrate] '$br' diverged from '$t'; attempting automated clean rebase...", 1 );
         require AAPP::Rebase;
-        if ( AAPP::Rebase::rebase_onto( $wt, $t, $pid, "aapp plan rebase $pid" ) != RETURN_OK ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] Automated rebase encountered merge conflicts; rebase it first: aapp plan rebase $pid" );
-            return ig_release( $ig, RETURN_FAIL );
+        my ( $rb_rc, $rb_why ) = AAPP::Rebase::rebase_onto( $wt, $t, $pid, "aapp plan rebase $pid" );
+        if ( $rb_rc != RETURN_OK ) {
+            AAPP::Logger::print_msg( $rb_rc, $rb_why, 1 );
+            return ig_release( $ig, RETURN_FAIL, "[Done Refusal] Automated rebase encountered merge conflicts; rebase it first: aapp plan rebase $pid" );
         }
         AAPP::State::forget($pf);
-        AAPP::Logger::print_msg( 'NOTICE', "✨ [Integrate] Successfully rebased '$br' onto '$t' (0 conflicts)." );
+        AAPP::Logger::print_msg( RETURN_OK, "[Integrate] Successfully rebased '$br' onto '$t' (0 conflicts).", 1 );
         $ig->{auto_rebased} = 1;
     }
     $ig->{parent_old} = full_sha("refs/heads/$t");
     my $holder = branch_worktree($t);
     if ( defined $holder && ( AAPP::Git::Index::has_changes( { dir => $holder, untracked => 0 } ) )[1] ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] The checkout in $holder has uncommitted changes; integration fast-forwards '$t' there." );
-        return ig_release( $ig, RETURN_FAIL );
+        return ig_release( $ig, RETURN_FAIL, "[Done Refusal] The checkout in $holder has uncommitted changes; integration fast-forwards '$t' there." );
     }
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
-# Usage     : return ig_release($ig, RETURN_FAIL)
+# Usage     : return ig_release($ig, RETURN_FAIL, $message)
 # Purpose   : Releases the parent's integration lock when this run holds it.
-# Returns   : The return number given.
+# Returns   : The values given after $ig, as given.
 sub ig_release
 {
-    my ( $ig, $rc ) = @_;
+    my ( $ig, @result ) = @_;
     if ( $ig->{locked} ) {
         AAPP::Paths::lock_release("integrate/$ig->{target_br}");
         $ig->{locked} = 0;
     }
-    return $rc;
+    return wantarray ? @result : $result[0];
 }
 
 # Usage     : my $text = ig_message($plan_file, 'P-12', $target, $last_commit)
@@ -3326,8 +3294,11 @@ sub ig_message
 {
     my ( $pf, $pid, $target, $last ) = @_;
     my $title = title_of($pf);
-    my ( undef, $max ) = AAPP::State::subject_max_len();
-    $max //= DEFAULT_SUBJECT_MAX_LEN;
+    my ( $m_rc, $max ) = AAPP::State::subject_max_len();
+    if ( $m_rc != RETURN_OK ) {
+        AAPP::Logger::print_msg( RETURN_WARN, $max, 1 );
+        $max = DEFAULT_SUBJECT_MAX_LEN;
+    }
     my $subject = "feat: $title ($pid)";
     if ( length($subject) > $max ) {
         $subject = 'feat: ' . substr( $title, 0, $max - length($pid) - 13 ) . "... ($pid)";
@@ -3396,78 +3367,86 @@ sub sq_move
     return $moved;
 }
 
-# Usage     : my $rc = sq_run($plan_file, 'P-12', $sq)
+# Usage     : my ( $rc, $message ) = sq_run($plan_file, 'P-12', $sq)
 # Purpose   : Makes the one commit (the plan's tree on its base, the squash message) and moves the
-#             branch to it; the notes follow. Sets old and new. A failure leaves the branch as it was.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+#             branch to it; the notes follow; the squash is a step line. Sets old and new. A failure
+#             leaves the branch as it was.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message).
 sub sq_run
 {
     my ( $pf, $pid, $sq ) = @_;
     $sq->{old} = full_sha("refs/heads/$sq->{br}");
     if ( !defined $sq->{old} ) {
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Done Refusal] '$sq->{br}' does not resolve to a commit; nothing is archived." );
     }
-    my ( undef, $sign ) = AAPP::Config::get_bool( 'commit.gpgsign', 0 );
+    my ( $s_rc, $sign ) = AAPP::Config::get_bool( 'commit.gpgsign', 0 );
+    if ( $s_rc != RETURN_OK ) {
+        AAPP::Logger::print_msg( RETURN_WARN, $sign, 1 );
+        $sign = 0;
+    }
     my ( $ok, $new ) = AAPP::Git::Index::commit_tree( "$sq->{old}^{tree}", [ $sq->{base} ], ig_message( $pf, $pid, $sq->{target}, $sq->{old} ), { sign => $sign } );
     if ( $ok != RETURN_OK || sq_move( $sq, $new ) != RETURN_OK ) {
         my $why = AAPP::Git::last_error();
-        AAPP::Logger::print_msg( 'WARN', "[Done] '$sq->{br}' could not be put back to $sq->{old}." ) if sq_move( $sq, $sq->{old} ) != RETURN_OK;
-        AAPP::Logger::print_msg( 'ERROR', "[Done] git: $why" ) if $why ne '';
-        AAPP::Logger::print_msg( 'ERROR', "[Done Refusal] The plan's commits could not be squashed into one on '$sq->{br}'; the branch is as it was and nothing is archived." );
-        return RETURN_FAIL;
+        AAPP::Logger::print_msg( RETURN_WARN, "[Done] '$sq->{br}' could not be put back to $sq->{old}.", 1 ) if sq_move( $sq, $sq->{old} ) != RETURN_OK;
+        return ( RETURN_FAIL,
+            "[Done Refusal] The plan's commits could not be squashed into one on '$sq->{br}'; the branch is as it was and nothing is archived."
+                . ( $why ne '' ? "\n   git: $why" : '' ) );
     }
     $sq->{new} = short_sha($new);
     carry_notes( $sq->{old}, $sq->{base}, $new );
-    AAPP::Logger::print_msg( 'NOTICE', "🗜️  [Squash] $sq->{br} is one commit now ($sq->{new}, on " . short_sha( $sq->{base} ) . ').' );
-    return RETURN_OK;
+    AAPP::Logger::print_msg( RETURN_OK, "[Squash] $sq->{br} is one commit now ($sq->{new}, on " . short_sha( $sq->{base} ) . ').', 1 );
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : sq_restore($sq)
-# Purpose   : The plan branch back at its former tip (the archive failed).
+# Purpose   : The plan branch back at its former tip (the archive failed); a branch it cannot move back
+#             is a warning step.
 # Returns   : RETURN_OK.
 sub sq_restore
 {
     my ($sq) = @_;
     if ( defined $sq->{old} && sq_move( $sq, $sq->{old} ) != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'WARN', "[Done] Could not put '$sq->{br}' back at $sq->{old}; do it with 'git branch -f $sq->{br} $sq->{old}'." );
+        AAPP::Logger::print_msg( RETURN_WARN, "[Done] Could not put '$sq->{br}' back at $sq->{old}; do it with 'git branch -f $sq->{br} $sq->{old}'.", 1 );
     }
     return RETURN_OK;
 }
 
-# Usage     : my $rc = sq_correct_records($done_file, 'P-12', $sq)
+# Usage     : my ( $rc, $message ) = sq_correct_records($done_file, 'P-12', $sq)
 # Purpose   : An archived plan squashed later names its new commit: its Commits, its archive ledger line
-#             and its closed issue's archived row, in one plans commit.
-# Returns   : RETURN_OK; RETURN_FAIL.
+#             and its closed issue's archived row, in one plans commit; the records are a step line.
+# Returns   : (RETURN_OK, ''), or (rc, message).
 sub sq_correct_records
 {
     my ( $pf, $pid, $sq ) = @_;
     my $plans = AAPP::State::plans_root();
     my $bname = File::Basename::basename($pf);
     my $old   = ( AAPP::State::plan_commits($pf) )[-1];
-    if ( write_plan_commits( $pf, $sq->{new} ) != RETURN_OK ) {
-        return RETURN_FAIL;
+    my ( $w_rc, $w_why ) = write_plan_commits( $pf, $sq->{new} );
+    if ( $w_rc != RETURN_OK ) {
+        return ( $w_rc, $w_why );
     }
     my @paths  = ("done/$bname");
     my $ledger = "$plans/done/000-archive-ledger.md";
     if ( defined $old && -f $ledger ) {
         if ( archive_ledger_swap( $ledger, $pid, $old, $sq->{new} ) != RETURN_OK ) {
-            return RETURN_FAIL;
+            return ( RETURN_ERROR, "[Done] Could not name $sq->{new} for $pid in done/000-archive-ledger.md." );
         }
         push @paths, 'done/000-archive-ledger.md';
     }
     my $n = target_issue($pf);
     if ( defined $n && defined $old && index( AAPP::State::ledger_cell( $n, 'commit', 'archive' ) // '', $old ) >= 0 ) {
         if ( archive_commit_cell( $n, $sq->{new} ) != RETURN_OK ) {
-            return RETURN_FAIL;
+            return ( RETURN_ERROR, "[Done] Could not name $sq->{new} in the archived row of #$n." );
         }
         push @paths, AAPP::State::ledger_commit_paths('archive');
     }
     require AAPP::CommitEngine;
-    if ( AAPP::CommitEngine::plans_commit( "plan(record): record $sq->{new} for $pid", @paths ) != RETURN_OK ) {
-        return RETURN_FAIL;
+    my ( $c_rc, $c_why ) = AAPP::CommitEngine::plans_commit( "plan(record): record $sq->{new} for $pid", @paths );
+    if ( $c_rc != RETURN_OK ) {
+        return ( $c_rc, $c_why );
     }
-    say_line("   Records      : $pid and its issue name $sq->{new}.");
-    return RETURN_OK;
+    AAPP::Logger::print_msg( RETURN_OK, "[Done] Records: $pid and its issue name $sq->{new}.", 1 );
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : my $rc = archive_commit_cell('12', $sha)
@@ -3499,35 +3478,34 @@ sub archive_commit_cell
     return $hit ? write_lines( $file, $lines ) : RETURN_NOT_FOUND;
 }
 
-# Usage     : my $rc = ig_land_ref($ig)
+# Usage     : my ( $rc, $message ) = ig_land_ref($ig)
 # Purpose   : Fast-forwards the parent to the plan branch as a compare-and-swap: in the checkout that
 #             holds it, else on the ref alone; a parent that moved meanwhile is refused.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message).
 sub ig_land_ref
 {
     my ($ig) = @_;
     my ( $t, $br ) = @{$ig}{qw(target_br plan_br)};
     my $new    = full_sha("refs/heads/$br");
     my $holder = branch_worktree($t);
+    my $moved  = "[Integrate] Target branch '$t' moved concurrently (CAS mismatch); aborting integration.";
     if ( defined $holder ) {
         if ( ( full_sha( 'HEAD', $holder ) // '' ) ne $ig->{parent_old} ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Integrate] Target branch '$t' moved concurrently (CAS mismatch); aborting integration." );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, $moved );
         }
         if ( ( AAPP::Git::Tree::merge( $br, { ff_only => 1, dir => $holder } ) )[0] != RETURN_OK ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Integrate] Could not fast-forward '$t' to '$br' in $holder; aborting integration: " . AAPP::Git::last_error() );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, "[Integrate] Could not fast-forward '$t' to '$br' in $holder; aborting integration: " . AAPP::Git::last_error() );
         }
     } elsif ( ( AAPP::Git::Refs::update_ref( "refs/heads/$t", $new, { old => $ig->{parent_old} } ) )[0] != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Integrate] Target branch '$t' moved concurrently (CAS mismatch); aborting integration." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, $moved );
     }
     $ig->{already} = 1;
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : ig_rollback_ref($ig)
-# Purpose   : The parent back at the tip it had before the fast-forward.
+# Purpose   : The parent back at the tip it had before the fast-forward; a parent it cannot move back is
+#             a warning step.
 # Returns   : RETURN_OK.
 sub ig_rollback_ref
 {
@@ -3544,14 +3522,15 @@ sub ig_rollback_ref
         my $cur = full_sha("refs/heads/$t");
         ($back) = AAPP::Git::Refs::update_ref( "refs/heads/$t", $old, { old => $cur } ) if defined $cur;
     }
-    AAPP::Logger::print_msg( 'WARN', "[Integrate] Could not put '$t' back to $old: " . AAPP::Git::last_error() ) if $back != RETURN_OK;
+    AAPP::Logger::print_msg( RETURN_WARN, "[Integrate] Could not put '$t' back to $old: " . AAPP::Git::last_error(), 1 ) if $back != RETURN_OK;
     return RETURN_OK;
 }
 
-# Usage     : my $rc = ig_run($plan_file, 'P-12', $ig)
+# Usage     : my ( $rc, $message ) = ig_run($plan_file, 'P-12', $ig)
 # Purpose   : After the archive: hands the branch to on-integrate, or reports the fast-forward (made
-#             before the archive, or now on a retry); a group's CODEMAP sections; then the cleanup.
-# Returns   : RETURN_OK; RETURN_FAIL after an [ ERROR ] line.
+#             before the archive, or now on a retry); a group's CODEMAP sections; then the cleanup. Each
+#             is a step line; CODEMAP sections that did not apply set codemap_failed and codemap_why.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message).
 sub ig_run
 {
     my ( $pf, $pid, $ig ) = @_;
@@ -3560,33 +3539,35 @@ sub ig_run
         my $data = hook_data( plan_id => AAPP::JSON::json_str($pid), plan_file => AAPP::JSON::json_str($pf), plan_branch => AAPP::JSON::json_str($br),
             target_branch => AAPP::JSON::json_str($t), worktree => AAPP::JSON::json_str( $ig->{wt} ) );
         if ( hook( 'on-integrate', $data ) != RETURN_OK ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Integrate] The on-integrate handler refused; $pid stays archived. Retry: aapp plan done $pid hook" );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, "[Integrate] The on-integrate handler refused; $pid stays archived. Retry: aapp plan done $pid hook" );
         }
-        AAPP::Logger::print_msg( 'NOTICE', "🔀 [Integrate] $br handed to the on-integrate handler (target $t); the branch and worktree are its to manage." );
-        return RETURN_OK;
+        AAPP::Logger::print_msg( RETURN_OK, "[Integrate] $br handed to the on-integrate handler (target $t); the branch and worktree are its to manage.", 1 );
+        return ( RETURN_OK, '' );
     }
-    if ( !$ig->{already} && !_is_ancestor( $br, $t ) && ig_land_ref($ig) != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Integrate] The $ig->{mode} into '$t' failed; $pid stays archived. Retry: aapp plan done $pid $ig->{mode}" );
-        return RETURN_FAIL;
+    if ( !$ig->{already} && !_is_ancestor( $br, $t ) ) {
+        my ( $l_rc, $l_why ) = ig_land_ref($ig);
+        if ( $l_rc != RETURN_OK ) {
+            return ( RETURN_FAIL, "[Integrate] The $ig->{mode} into '$t' failed; $pid stays archived. Retry: aapp plan done $pid $ig->{mode}\n   $l_why" );
+        }
     }
-    AAPP::Logger::print_msg( 'NOTICE', "🔀 [Integrate] $br integrated into $t ($ig->{mode}, " . short_sha($t) . ').' );
-    $ig->{codemap_failed} = 0;
-    if ( AAPP::State::is_group_plan($pf) && group_done_codemap( $pf, $pid ) != RETURN_OK ) {
-        $ig->{codemap_failed} = 1;
+    AAPP::Logger::print_msg( RETURN_OK, "[Integrate] $br integrated into $t ($ig->{mode}, " . short_sha($t) . ').', 1 );
+    @{$ig}{qw(codemap_failed codemap_why)} = ( 0, '' );
+    if ( AAPP::State::is_group_plan($pf) ) {
+        my ( $m_rc, $m_why ) = group_done_codemap( $pf, $pid );
+        @{$ig}{qw(codemap_failed codemap_why)} = ( 1, $m_why ) if $m_rc != RETURN_OK;
     }
     if ( $ig->{noclean} || ( AAPP::Config::get('aapp.integrateCleanup') // '' ) eq 'false' ) {
-        say_line('   Worktree and branch kept (cleanup off).');
-        return RETURN_OK;
+        AAPP::Logger::print_msg( RETURN_OK, '[Cleanup] Worktree and branch kept (cleanup off).', 1 );
+        return ( RETURN_OK, '' );
     }
     ig_cleanup( $pid, $ig );
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : ig_cleanup('P-12', $ig)
 # Purpose   : Removes the plan worktree and branch; sensitive ignored files refuse it (the integration
-#             stands) unless quarantined or forced.
-# Returns   : RETURN_OK; a cleanup that cannot run only warns.
+#             stands) unless quarantined or forced. Each outcome is a step line.
+# Returns   : RETURN_OK; a cleanup that cannot run is a warning step.
 sub ig_cleanup
 {
     my ( $pid, $ig ) = @_;
@@ -3598,39 +3579,42 @@ sub ig_cleanup
             if ( ( AAPP::Config::get('aapp.quarantineIgnored') // 'false' ) eq 'true' ) {
                 my ( $rc, $failed ) = quarantine( $wt, $pid, @files );
                 if ( $rc != RETURN_OK ) {
-                    AAPP::Logger::print_msg( 'WARN', "[Cleanup Refused] Could not quarantine $failed; the worktree is kept." );
+                    AAPP::Logger::print_msg( RETURN_WARN, "[Cleanup Refused] Could not quarantine $failed; the worktree is kept.", 1 );
                     return RETURN_OK;
                 }
             } elsif ( !$ig->{forceclean} ) {
-                AAPP::Logger::print_msg( 'WARN', "[Cleanup Refused] Removing $rel would delete ignored files: @files" );
-                say_line( '   The integration stands. Back them up, set aapp.quarantineIgnored true, or run:', "      aapp plan done $pid $ig->{mode} force-cleanup" );
+                AAPP::Logger::print_msg( RETURN_WARN,
+                          "[Cleanup Refused] Removing $rel would delete ignored files: @files\n"
+                        . "   The integration stands. Back them up, set aapp.quarantineIgnored true, or run:\n"
+                        . "      aapp plan done $pid $ig->{mode} force-cleanup", 1 );
                 return RETURN_OK;
             }
         }
         my ($removed) = AAPP::Git::Worktree::worktree_remove($wt);
         ($removed) = AAPP::Git::Worktree::worktree_remove( $wt, { force => 1 } ) if $removed != RETURN_OK && @files;
         if ( $removed != RETURN_OK ) {
-            AAPP::Logger::print_msg( 'WARN', "[Cleanup] 'git worktree remove $rel' failed; the worktree is kept." );
+            AAPP::Logger::print_msg( RETURN_WARN, "[Cleanup] 'git worktree remove $rel' failed; the worktree is kept.", 1 );
             return RETURN_OK;
         }
     }
     # `git branch -d` checks against the current HEAD, not the target: checked here.
     if ( !_is_ancestor( $br, $t ) ) {
-        AAPP::Logger::print_msg( 'WARN', "[Cleanup] '$br' is not in '$t'; the branch is kept." );
+        AAPP::Logger::print_msg( RETURN_WARN, "[Cleanup] '$br' is not in '$t'; the branch is kept.", 1 );
         return RETURN_OK;
     }
     if ( ( AAPP::Git::Refs::branch_delete($br) )[0] != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'WARN', "[Cleanup] Could not delete '$br'." );
+        AAPP::Logger::print_msg( RETURN_WARN, "[Cleanup] Could not delete '$br'.", 1 );
         return RETURN_OK;
     }
-    AAPP::Logger::print_msg( 'NOTICE', "🧹 [Cleanup] Removed worktree $rel and branch $br." );
+    AAPP::Logger::print_msg( RETURN_OK, "[Cleanup] Removed worktree $rel and branch $br.", 1 );
     issues_follow_branch( $br, $t );
     return RETURN_OK;
 }
 
 # Usage     : issues_follow_branch('plan/P1-x', 'develop')
-# Purpose   : The open issues that targeted a branch the kit has just removed target its parent, in one commit.
-# Returns   : RETURN_OK; a failure only warns.
+# Purpose   : The open issues that targeted a branch the kit has just removed target its parent, in one
+#             commit; the outcome is a step line.
+# Returns   : RETURN_OK; a failure is a warning step.
 sub issues_follow_branch
 {
     my ( $old, $parent ) = @_;
@@ -3641,7 +3625,7 @@ sub issues_follow_branch
     require AAPP::CommitEngine;
     my ( $rc, @ids ) = AAPP::Issue::issue_move_branch( $old, $parent );
     if ( $rc != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'WARN', "[Issues] Could not retarget the issues of '$old'; set them with 'aapp issue branch <num> $parent'." );
+        AAPP::Logger::print_msg( RETURN_WARN, "[Issues] Could not retarget the issues of '$old'; set them with 'aapp issue branch <num> $parent'.\n   $ids[0]", 1 );
         return RETURN_OK;
     }
     if ( !@ids ) {
@@ -3649,18 +3633,20 @@ sub issues_follow_branch
     }
     my $moved = join( ' ', map {"#$_"} @ids );
     my @paths = AAPP::State::ledger_commit_paths('issues');
-    if ( @paths && AAPP::CommitEngine::plans_commit( 'issue(branch): retarget issues of a removed branch', @paths ) != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'WARN', "[Issues] $moved now target '$parent' in ISSUES.md, uncommitted; commit with 'aapp issue commit \"<msg>\"'." );
+    my ( $c_rc, $c_why ) = @paths ? AAPP::CommitEngine::plans_commit( 'issue(branch): retarget issues of a removed branch', @paths ) : ( RETURN_OK, '' );
+    if ( $c_rc != RETURN_OK ) {
+        AAPP::Logger::print_msg( RETURN_WARN,
+            "[Issues] $moved now target '$parent' in ISSUES.md, uncommitted; commit with 'aapp issue commit \"<msg>\"'.\n   $c_why", 1 );
         return RETURN_OK;
     }
-    AAPP::Logger::print_msg( 'NOTICE', "🐛 [Issues] $moved targeted '$old', which is removed; now '$parent'." );
+    AAPP::Logger::print_msg( RETURN_OK, "[Issues] $moved targeted '$old', which is removed; now '$parent'.", 1 );
     return RETURN_OK;
 }
 
-# Usage     : my $rc = write_plan_field($plan_file, 'Base', $value)
+# Usage     : my ( $rc, $message ) = write_plan_field($plan_file, 'Base', $value)
 # Purpose   : Sets a header field (AAPP::Doc::Plan::set_field): replaced, else inserted at its place in the
 #             kind's order; an empty value removes it.
-# Returns   : RETURN_OK, or RETURN_ERROR when the file cannot be read or written.
+# Returns   : plan_edit's (rc, message).
 sub write_plan_field
 {
     my ( $pf, $field, $value ) = @_;
@@ -3684,10 +3670,10 @@ sub write_active_buffer
     return RETURN_OK;
 }
 
-# Usage     : my $rc = link_kit($worktree, 'Issue', $branch)
+# Usage     : my ( $rc, $message ) = link_kit($worktree, 'Issue', $branch)
 # Purpose   : Links .githooks, .agents, .plans and .claude from the primary checkout into a worktree
 #             (relative links), each and the worktree's top folder listed in info/exclude.
-# Returns   : RETURN_OK, or RETURN_FAIL after an [ ERROR ] line.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message).
 sub link_kit
 {
     my ( $wt, $label, $branch ) = @_;
@@ -3707,10 +3693,7 @@ sub link_kit
         close($in);
     }
     if ( my @add = grep { !$have{$_} } @want ) {
-        open( my $out, '>>', $exclude ) or do {
-            AAPP::Logger::print_msg( 'ERROR', "Cannot write $exclude." );
-            return RETURN_FAIL;
-        };
+        open( my $out, '>>', $exclude ) or return ( RETURN_FAIL, "[$label] Cannot write $exclude." );
         print {$out} map {"$_\n"} @add;
         close($out);
     }
@@ -3719,15 +3702,13 @@ sub link_kit
             next;
         }
         if ( -e "$wt/$l" || -l "$wt/$l" ) {
-            AAPP::Logger::print_msg( 'ERROR', "[$label] Cannot link $l into the plan worktree: '$branch' already has $l there." );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, "[$label] Cannot link $l into the plan worktree: '$branch' already has $l there." );
         }
         if ( !symlink( AAPP::Paths::rel_path( $wt, "$prim/$l" ), "$wt/$l" ) ) {
-            AAPP::Logger::print_msg( 'ERROR', "[$label] Cannot link $l into the plan worktree." );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, "[$label] Cannot link $l into the plan worktree." );
         }
     }
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : carry_notes($old_tip, $base, $new)
@@ -3740,7 +3721,7 @@ sub carry_notes
     my ($copied) = AAPP::Git::History::notes_copy( 'refs/notes/ai', $old, $new, { force => 1 } );
     # A commit with no attribution note fails the copy; only a note that did not follow is reported.
     if ( $copied != RETURN_OK && ( AAPP::Git::History::notes_show( 'refs/notes/ai', $old ) )[1] ne '' ) {
-        AAPP::Logger::print_msg( 'WARN', 'Could not carry the attribution note of ' . substr( $old, 0, 7 ) . ' onto ' . substr( $new, 0, 7 ) . '.' );
+        AAPP::Logger::print_msg( RETURN_WARN, 'Could not carry the attribution note of ' . substr( $old, 0, 7 ) . ' onto ' . substr( $new, 0, 7 ) . '.', 1 );
     }
     my ( undef, $list ) = AAPP::Git::History::revs("$base..$old");
     foreach my $c ( @{$list} ) {
@@ -3750,7 +3731,7 @@ sub carry_notes
         }
         my ($appended) = AAPP::Git::History::notes_add( 'refs/notes/commits', $new, $text, { append => 1 } );
         if ( $appended != RETURN_OK ) {
-            AAPP::Logger::print_msg( 'WARN', 'Could not carry the note of ' . substr( $c, 0, 7 ) . ' onto ' . substr( $new, 0, 7 ) . '.' );
+            AAPP::Logger::print_msg( RETURN_WARN, 'Could not carry the note of ' . substr( $c, 0, 7 ) . ' onto ' . substr( $new, 0, 7 ) . '.', 1 );
         }
     }
     return RETURN_OK;
@@ -3791,7 +3772,7 @@ sub group_merge_parent
     my $rc = _merge_in( $tmp, $pref );
     my ($removed) = AAPP::Git::Worktree::worktree_remove( $tmp, { force => 1 } );
     if ( $removed != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'WARN', "Could not remove '$tmp'; remove it with 'git worktree remove --force $tmp'." );
+        AAPP::Logger::print_msg( RETURN_WARN, "Could not remove '$tmp'; remove it with 'git worktree remove --force $tmp'.", 1 );
     }
     return $rc;
 }
@@ -3812,10 +3793,10 @@ sub branch_worktree
 
 our $ABORTED_LEDGER = 'aborted/000-aborted-ledger.md';
 
-# Usage     : my $file = aborted_file('P-12')
+# Usage     : my ( $rc, $file ) = aborted_file('P-12')
 # Purpose   : The plan in aborted/ a query names: its id (P-12 or 12), its file name, or a slug part
 #             matching one file.
-# Returns   : The path; undef after an [ ERROR ] line.
+# Returns   : (RETURN_OK, path), or (RETURN_FAIL, message).
 sub aborted_file
 {
     my ($query) = @_;
@@ -3829,25 +3810,24 @@ sub aborted_file
         @hit = grep { index( File::Basename::basename( $_, '.md' ), $q ) >= 0 } glob("$dir/P*.md") if !@hit;
     }
     if ( @hit == 1 ) {
-        return $hit[0];
+        return ( RETURN_OK, $hit[0] );
     }
     my $why = @hit ? 'matches ' . join( ', ', map { File::Basename::basename($_) } @hit ) . '; name one by its id' : 'not found in aborted/';
-    AAPP::Logger::print_msg( 'ERROR', "[Restore Refusal] '$query' $why." );
-    return;
+    return ( RETURN_FAIL, "[Restore Refusal] '$query' $why." );
 }
 
 # Usage     : my ($rc, $r) = plan_restore('P-12', 'needed after all')
 # Purpose   : Moves an aborted plan back to current/ as Under Review, in no group (it rejoins one with
 #             'aapp group add'), relinks its issue and drops its aborted ledger row, in one plans commit;
 #             every refusal comes first.
-# Returns   : (RETURN_OK, {id, file, from, issue}); (RETURN_FAIL) after an [ ERROR ] line.
+# Returns   : (RETURN_OK, {id, file, from, issue}), or (RETURN_FAIL, message).
 sub plan_restore
 {
     my ( $query, $reason ) = @_;
     my $plans = AAPP::State::plans_root();
-    my $af    = aborted_file($query);
-    if ( !defined $af ) {
-        return (RETURN_FAIL);
+    my ( $a_rc, $af ) = aborted_file($query);
+    if ( $a_rc != RETURN_OK ) {
+        return ( $a_rc, $af );
     }
     my $bname = File::Basename::basename($af);
     my $pid   = id_of($af);
@@ -3855,12 +3835,10 @@ sub plan_restore
     $slug //= $bname;
     my @busy = grep { id_of($_) eq $pid || File::Basename::basename($_) =~ /^P[0-9]+-\Q$slug\E\.md$/ } current_files();
     if (@busy) {
-        AAPP::Logger::print_msg( 'ERROR', "[Restore Refusal] $pid cannot come back: current/" . File::Basename::basename( $busy[0] ) . ' has its id or slug.' );
-        return (RETURN_FAIL);
+        return ( RETURN_FAIL, "[Restore Refusal] $pid cannot come back: current/" . File::Basename::basename( $busy[0] ) . ' has its id or slug.' );
     }
     if ( AAPP::State::is_group_plan($af) ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Restore Refusal] $pid is a group plan; its members were aborted with it. Restore them one by one." );
-        return (RETURN_FAIL);
+        return ( RETURN_FAIL, "[Restore Refusal] $pid is a group plan; its members were aborted with it. Restore them one by one." );
     }
     require AAPP::Issue;
     my $issue = target_issue($af);
@@ -3869,56 +3847,66 @@ sub plan_restore
     push @paths, AAPP::State::ledger_commit_paths( 'issues', 'roadmap' ) if defined $issue;
     my ( undef, $dirty ) = AAPP::Git::Index::status( { dir => $plans, paths => \@paths } );
     if ( @{$dirty} ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Restore Refusal] Uncommitted changes in files the restore writes:\n" . join( "\n", map {"$_->{xy} $_->{path}"} @{$dirty} ) );
-        return (RETURN_FAIL);
+        return ( RETURN_FAIL, "[Restore Refusal] Uncommitted changes in files the restore writes:\n" . join( "\n", map {"   $_->{xy} $_->{path}"} @{$dirty} ) );
     }
     my %snap = map { $_ => snapshot("$plans/$_") } grep { -f "$plans/$_" } @paths;
     my $undo = sub {
-        plan_move( "$plans/current/$bname", $af ) if -e "$plans/current/$bname" && !-e $af;
+        my ($why) = @_;
+        if ( -e "$plans/current/$bname" && !-e $af ) {
+            my ( $m_rc, $m_why ) = plan_move( "$plans/current/$bname", $af );
+            AAPP::Logger::print_msg( RETURN_WARN, $m_why, 1 ) if $m_rc != RETURN_OK;
+        }
         rollback_files( $plans, \%snap );
         my ($unstaged) = AAPP::Git::Index::unstage( \@paths, { dir => $plans } );
-        AAPP::Logger::print_msg( 'WARN', "[Restore] Could not unstage @paths: " . AAPP::Git::last_error() ) if $unstaged != RETURN_OK;
-        return (RETURN_FAIL);
+        AAPP::Logger::print_msg( RETURN_WARN, "[Restore] Could not unstage @paths: " . AAPP::Git::last_error(), 1 ) if $unstaged != RETURN_OK;
+        return ( RETURN_FAIL, $why );
     };
     my $cf = "$plans/current/$bname";
-    if ( plan_move( $af, $cf ) != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Restore] Cannot move aborted/$bname to current/." );
-        return (RETURN_FAIL);
+    my ( $m_rc, $m_why ) = plan_move( $af, $cf );
+    if ( $m_rc != RETURN_OK ) {
+        return ( $m_rc, "[Restore] Cannot move aborted/$bname to current/.\n   $m_why" );
     }
-    if ( _restore_edits( $cf, $reason ) != RETURN_OK
-        || _aborted_ledger_drop( "$plans/$ABORTED_LEDGER", $pid ) != RETURN_OK
-        || ( defined $issue && ( !defined ledger_relink( "aborted/$bname", "current/$bname" ) || AAPP::Issue::mark_planned( $issue, "[$pid](current/$bname)" ) != RETURN_OK ) ) )
+    my ( $e_rc, $e_why ) = _restore_edits( $cf, $reason );
+    if ( $e_rc == RETURN_OK
+        && ( _aborted_ledger_drop( "$plans/$ABORTED_LEDGER", $pid ) != RETURN_OK
+            || ( defined $issue && !defined ledger_relink( "aborted/$bname", "current/$bname" ) ) ) )
     {
-        AAPP::Logger::print_msg( 'ERROR', '[Restore] Writing the restore failed; nothing changed.' );
-        return $undo->();
+        ( $e_rc, $e_why ) = ( RETURN_ERROR, '' );
+    }
+    if ( $e_rc == RETURN_OK && defined $issue ) {
+        ( $e_rc, $e_why ) = AAPP::Issue::mark_planned( $issue, "[$pid](current/$bname)" );
+    }
+    if ( $e_rc != RETURN_OK ) {
+        return $undo->( '[Restore] Writing the restore failed; nothing changed.' . ( $e_why ne '' ? "\n   $e_why" : '' ) );
     }
     my ( undef, $states ) = AAPP::Git::Index::status( { dir => $plans, paths => \@paths } );
     my %touched = map { ( $_->{path} => 1, ( $_->{orig} ne '' ? ( $_->{orig} => 1 ) : () ) ) } @{$states};
     my @changed = grep { $touched{$_} } @paths;
     require AAPP::CommitEngine;
-    if ( AAPP::CommitEngine::plans_commit( "plan(restore): restore $pid from aborted/", @changed ) != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Restore] The restore commit failed; the plan is back in aborted/. Run 'aapp plan restore $pid' again." );
-        return $undo->();
+    my ( $c_rc, $c_why ) = AAPP::CommitEngine::plans_commit( "plan(restore): restore $pid from aborted/", @changed );
+    if ( $c_rc != RETURN_OK ) {
+        return $undo->("[Restore] The restore commit failed; the plan is back in aborted/. Run 'aapp plan restore $pid' again.\n   $c_why");
     }
     return ( RETURN_OK, { id => $pid, file => "current/$bname", from => "aborted/$bname", issue => $issue } );
 }
 
-# Usage     : my $rc = _restore_edits($plan_file, $reason)
+# Usage     : my ( $rc, $message ) = _restore_edits($plan_file, $reason)
 # Purpose   : The restored plan's header as a draft's (every field reset, kept, or kept and named when
-#             unknown) without its Group field, and its change log naming the aborted run's commits.
-# Returns   : RETURN_OK, or RETURN_ERROR.
+#             unknown, a step line each) without its Group field, and its change log naming the aborted
+#             run's commits.
+# Returns   : (RETURN_OK, ''), or (rc, message).
 sub _restore_edits
 {
     my ( $cf, $reason ) = @_;
     my $status = AAPP::Config::plan_status_render('under-review');
     if ( !defined $status ) {
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, "[Restore] No status renders as 'under-review'." );
     }
     my $today = today();
     my %keep  = map { ( $_ => 1 ) } @RESTORE_KEEP;
     my %value = ( %RESTORE_RESET, 'Status' => $status, 'Last Refined' => $today );
     my @unknown;
-    my $rc = plan_edit(
+    my ( $rc, $why ) = plan_edit(
         $cf,
         sub {
             my ($doc) = @_;
@@ -3939,10 +3927,10 @@ sub _restore_edits
         }
     );
     if ( $rc != RETURN_OK ) {
-        return RETURN_ERROR;
+        return ( $rc, $why );
     }
-    AAPP::Logger::print_msg( 'NOTICE', "[Restore] Header field '$_' is not one the kit knows; it is kept under '$AAPP::Doc::Plan::CUSTOM_HEADING'." ) foreach @unknown;
-    return RETURN_OK;
+    AAPP::Logger::print_msg( RETURN_OK, "[Restore] Header field '$_' is not one the kit knows; it is kept under '$AAPP::Doc::Plan::CUSTOM_HEADING'.", 1 ) foreach @unknown;
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : my $rc = _aborted_ledger_drop($ledger_file, 'P-12')

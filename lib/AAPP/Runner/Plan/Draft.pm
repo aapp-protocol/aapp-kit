@@ -7,7 +7,7 @@ use 5.026;
 
 use File::Basename ();
 use File::Path     ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR PLAN_SLUG_MAX);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR PLAN_SLUG_MAX);
 use AAPP::HookDispatcher ();
 use AAPP::Issue          ();
 use AAPP::JSON           ();
@@ -48,9 +48,9 @@ sub run
     }
     my %d = ( tpl => 'documents/plan-template.md', noun => 'plan', args => \@args );
     if ( defined $parsed->{keywords}{issue} ) {
-        my ( $n, $why ) = AAPP::Util::call_with_message( sub { return AAPP::State::issue_id_body( $parsed->{keywords}{issue} ) } );
-        if ( !defined $n ) {
-            return AAPP::Runner::refusal( $why ne '' ? $why : "'$parsed->{keywords}{issue}' names no issue." );
+        my ( $b_rc, $n ) = AAPP::State::issue_id_body( $parsed->{keywords}{issue} );
+        if ( $b_rc != RETURN_OK ) {
+            return AAPP::Runner::refusal($n);
         }
         if ( ( AAPP::State::ledger_locate($n) // '' ) ne 'active' ) {
             return AAPP::Runner::refusal("#$n is not an active issue in ISSUES.md (archived or unknown).");
@@ -88,20 +88,19 @@ sub draft_result
     if ( AAPP::Runner::Plan::is_word( $d->{slug} ) ) {
         return AAPP::Runner::refusal("'$d->{slug}' is a plan word ('aapp plan $d->{slug}'); name the plan otherwise.");
     }
-    my $info;
-    my ( $s_rc, $s_why, $notes ) = AAPP::Util::call_with_message( sub { my @r = scaffold( $plans, $d ); $info = $r[1]; return $r[0] } );
+    my ( $s_rc, $info ) = scaffold( $plans, $d );
     if ( $s_rc != RETURN_OK ) {
-        return AAPP::Runner::refusal( $s_why ne '' ? $s_why : 'Nothing was drafted.' );
+        return AAPP::Runner::refusal( $info, $s_rc );
     }
     editor( $info->{file} ) if !$info->{offline};
     my %data;
     AAPP::JSON::set_key( \%data, $_, $info->{$_} ) foreach qw(plan_id file title slug kind issue);
     require AAPP::Governance;
-    my $staged  = $info->{offline} ? ' (temporary)' : '';
-    my $status  = $info->{offline} ? '🟣 Under Review (staged offline)' : '🟣 Under Review (Incubator)';
-    my $message = "🚀 Blueprint scaffolded: .$info->{where}/$info->{rel}\n   Plan ID: $info->{plan_id}$staged\n   Status : $status";
-    my @notices = ( @{ $notes // [] }, $info->{offline} ? () : yield_lines( AAPP::Governance::governance_mode() ) );
-    return { rc => RETURN_OK, message => $message, data => \%data, notices => [ map { [ 'info', 'draft', $_ ] } @notices ] };
+    my $staged = $info->{offline} ? ' (temporary)' : '';
+    my $status = $info->{offline} ? '🟣 Under Review (staged offline)' : '🟣 Under Review (Incubator)';
+    my @lines  = ( "🚀 Blueprint scaffolded: .$info->{where}/$info->{rel}", "   Plan ID: $info->{plan_id}$staged", "   Status : $status" );
+    push @lines, map {"   $_"} yield_lines( AAPP::Governance::governance_mode() ) if !$info->{offline};
+    return { rc => RETURN_OK, message => join( "\n", @lines ), data => \%data };
 }
 
 # Usage     : my @lines = yield_lines($mode)
@@ -134,7 +133,7 @@ sub slug_of
 # Usage     : my ($rc, $why) = choose($plans, \%d)
 # Purpose   : A bare draft: the first pickup notes (a terminal picks one or types a title; otherwise the
 #             first is taken), else the Incubated issues (a terminal picks one), else a typed title.
-# Returns   : (RETURN_OK) with title, slug and text set; (RETURN_FAIL, $message) without a terminal to ask.
+# Returns   : (RETURN_OK, '') with title, slug and text set; (RETURN_FAIL, $message) without a terminal to ask.
 sub choose
 {
     my ( $plans, $d ) = @_;
@@ -154,7 +153,7 @@ sub choose
             push @out, "  $i) $t";
         }
         push @out, '  ... and ' . ( @notes - $OFFER_MAX ) . ' more unprocessed notes' if @notes > $OFFER_MAX;
-        AAPP::Plan::say_line( @out, '' );
+        AAPP::Logger::print_msg( RETURN_OK, join( "\n", @out ), 1 );
         my $chosen;
         if ($tty) {
             my $answer = _ask("Select a note [1-$limit], enter a custom title/slug, or Ctrl+C to abort: ");
@@ -181,9 +180,9 @@ sub choose
                 $text .= "\n\nNotes from pickup:" . join( '', map {"\n- `$_`"} @files ) if @files;
             }
             @{$d}{qw(title text source)} = ( $t, $text // '', 'pickup' );
-            AAPP::Logger::print_msg( 'INFO', "Non-interactive terminal: auto-selected first note: $t" ) if !$tty;
+            AAPP::Logger::print_msg( RETURN_OK, "Non-interactive terminal: auto-selected first note: $t", 1 ) if !$tty;
         }
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
     if (@issues) {
         $limit = @issues < $OFFER_MAX ? scalar(@issues) : $OFFER_MAX;
@@ -191,21 +190,21 @@ sub choose
         my @offer = map { _issue_offer($_) } @issues[ 0 .. $limit - 1 ];
         push @out, map { "  $_) $offer[ $_ - 1 ]" } 1 .. $limit;
         push @out, '  ... and ' . ( @issues - $OFFER_MAX ) . ' more open issues' if @issues > $OFFER_MAX;
-        AAPP::Plan::say_line( @out, '' );
+        AAPP::Logger::print_msg( RETURN_OK, join( "\n", @out ), 1 );
         if ( !$tty ) {
             return ( RETURN_FAIL, 'Please name the plan: aapp plan draft <slug>' );
         }
         my $answer = _ask("Select an issue [1-$limit], enter a custom title/slug, or Ctrl+C to abort: ");
         my $title  = $answer =~ /^[0-9]+$/ && $answer >= 1 && $answer <= $limit ? $offer[ $answer - 1 ] =~ s/^(#\S+): /$1 /r : $answer;
         @{$d}{qw(title slug)} = ( $title, slug_of($title) ) if $answer ne '';
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
     if ( !$tty ) {
         return ( RETURN_FAIL, 'Please name the plan: aapp plan draft <slug>' );
     }
     my $answer = _ask('Enter plan title or slug: ');
     @{$d}{qw(title slug)} = ( $answer, slug_of($answer) ) if $answer ne '';
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : my $text = _bare_note($line)
@@ -235,7 +234,9 @@ sub _issue_offer
 sub _ask
 {
     my ($prompt) = @_;
-    print STDOUT $prompt;
+    my $out = \*STDOUT;
+    print {$out} $prompt;
+    $out->flush();
     my $answer = <STDIN> // '';
     chomp $answer;
     return $answer;
@@ -245,15 +246,14 @@ sub _ask
 # Purpose   : Allocates the ID (offline when the plan-id provider cannot answer), renders the plan or group
 #             plan, links its issue, and commits through the refine hooks (kind draft) under
 #             '<noun>(draft):'; a refused hook puts back what the draft wrote.
-# Returns   : (RETURN_OK, { plan_id, file, rel, where, title, slug, kind, issue, offline }); RETURN_FAIL or
-#             RETURN_ERROR after an [ ERROR ] line.
+# Returns   : (RETURN_OK, { plan_id, file, rel, where, title, slug, kind, issue, offline }), or
+#             (RETURN_FAIL or RETURN_ERROR, message).
 sub scaffold
 {
     my ( $plans, $d ) = @_;
-    my $checklist = AAPP::Runner::Plan::Start::template_text($CHECKLIST);
-    if ( !defined $checklist ) {
-        AAPP::Logger::print_msg( 'ERROR', "[Draft Refusal] The refine checklist ($CHECKLIST) cannot be read; nothing was drafted." );
-        return RETURN_FAIL;
+    my ( $k_rc, $checklist ) = AAPP::Runner::Plan::Start::template_text($CHECKLIST);
+    if ( $k_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, "[Draft Refusal] The refine checklist ($CHECKLIST) cannot be read; nothing was drafted.\n   $checklist" );
     }
     my $root    = AAPP::Paths::resolve()->{root};
     my $pmode   = 'off';
@@ -266,12 +266,11 @@ sub scaffold
     if ( $pmode eq 'only' ) {
         $offline = 1;
     } else {
-        my ( $rc, $id ) = $pmode eq 'on' ? AAPP::Issue::quietly( 0, sub { return AAPP::State::allocate_plan_id() } ) : AAPP::State::allocate_plan_id();
+        my ( $rc, $id ) = AAPP::State::allocate_plan_id();
         if ( $rc == RETURN_OK ) {
             $pid = $id;
         } elsif ( $pmode ne 'on' ) {
-            AAPP::Logger::print_msg( 'ERROR', '[Draft Refusal] Failed to allocate Plan ID.' );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL, "[Draft Refusal] $id" );
         } else {
             $offline = 1;
         }
@@ -279,20 +278,21 @@ sub scaffold
     my $dir = $plans;
     if ($offline) {
         if ( $d->{issue} ne '' ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Draft Refusal] The plan-id provider is unreachable: a plan drafted offline cannot be linked to an issue until 'aapp offline sync' has published it." );
-            return RETURN_FAIL;
+            return ( RETURN_FAIL,
+                "[Draft Refusal] The plan-id provider is unreachable: a plan drafted offline cannot be linked to an issue until 'aapp offline sync' has published it." );
         }
-        if ( AAPP::Issue::offline_mount(1) != RETURN_OK ) {
-            return RETURN_FAIL;
+        my ( $m_rc, $m_why ) = AAPP::Issue::offline_mount(1);
+        if ( $m_rc != RETURN_OK ) {
+            return ( RETURN_FAIL, $m_why );
         }
         $pid = 'P-' . AAPP::Issue::offline_next_plan_id();
         $dir = AAPP::Paths::resolve()->{offline_dir};
-        AAPP::Logger::print_msg( 'NOTICE', "📡 [Draft] The plan-id provider is unreachable: $pid is a temporary id, drafted in .offline/current/; 'aapp offline sync' publishes it." );
+        AAPP::Logger::print_msg( RETURN_OK, "📡 [Draft] The plan-id provider is unreachable: $pid is a temporary id, drafted in .offline/current/; 'aapp offline sync' publishes it.", 1 );
     }
     my $num = $pid =~ s/^P-//r;
-    my $tpl = AAPP::Paths::template_path( $d->{tpl} );
-    if ( !defined $tpl ) {
-        return RETURN_FAIL;
+    my ( $t_rc, $tpl ) = AAPP::Paths::template_path( $d->{tpl} );
+    if ( $t_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $tpl );
     }
     my $slug  = $d->{slug};
     my $rel   = "current/P$num-$slug.md";
@@ -302,21 +302,24 @@ sub scaffold
     push @paths, AAPP::State::ledger_commit_paths('issues') if $d->{issue} ne '';
     my %snap;
     if ( !$offline ) {
-        if ( AAPP::Plan::edit_event( 'pre-refine', \%edit ) != RETURN_OK ) {
-            return RETURN_FAIL;
+        my ( $e_rc, $e_why ) = AAPP::Plan::edit_event( 'pre-refine', \%edit );
+        if ( $e_rc != RETURN_OK ) {
+            return ( RETURN_FAIL, $e_why );
         }
         %snap = map { ( $_ => $_ eq $rel ? undef : AAPP::Plan::snapshot("$plans/$_") ) } @paths;
     }
     my $today = AAPP::Plan::today();
     my $title = $d->{title} ne '' ? $d->{title} : join( ' ', map { ucfirst( lc($_) ) } split( /-/, $slug ) );
     File::Path::make_path( "$dir/current", { error => \my $err } );
-    if ( AAPP::Plan::render_plan( $tpl, $file, $num, $today, $title, $d->{text} ) != RETURN_OK ) {
-        return RETURN_ERROR;
+    my ( $r_rc, $r_why ) = AAPP::Plan::render_plan( $tpl, $file, $num, $today, $title, $d->{text} );
+    if ( $r_rc != RETURN_OK ) {
+        return ( RETURN_ERROR, $r_why );
     }
     if ( $d->{issue} ne '' ) {
-        if ( AAPP::Plan::write_plan_field( $file, 'Target Issue / Milestone', "#$d->{issue}" ) != RETURN_OK || AAPP::Issue::mark_planned( $d->{issue}, "[P-$num]($rel)" ) != RETURN_OK ) {
-            AAPP::Logger::print_msg( 'ERROR', "[Draft Refusal] Could not mark #$d->{issue} Planned in ISSUES.md." );
-            return RETURN_ERROR;
+        my ( $w_rc, $w_why ) = AAPP::Plan::write_plan_field( $file, 'Target Issue / Milestone', "#$d->{issue}" );
+        my ( $p_rc, $p_why ) = $w_rc == RETURN_OK ? AAPP::Issue::mark_planned( $d->{issue}, "[P-$num]($rel)" ) : ( $w_rc, $w_why );
+        if ( $p_rc != RETURN_OK ) {
+            return ( RETURN_ERROR, "[Draft Refusal] Could not mark #$d->{issue} Planned in ISSUES.md." . ( $p_why ne '' ? "\n   $p_why" : '' ) );
         }
     }
     my %info = ( plan_id => $pid, file => $file, rel => $rel, where => 'plans', title => $title, slug => $slug, kind => $d->{noun}, issue => $d->{issue} ne '' ? "#$d->{issue}" : '', offline => 0 );
@@ -330,14 +333,13 @@ sub scaffold
     }
     if ( !defined $scratch || !-f $scratch ) {
         AAPP::Plan::rollback_files( $plans, \%snap );
-        AAPP::Logger::print_msg( 'ERROR', "[Draft Refusal] The refine checklist cannot be written into the scratch file of $pid; nothing was drafted." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "[Draft Refusal] The refine checklist cannot be written into the scratch file of $pid; nothing was drafted." );
     }
-    my ($crc) = AAPP::Plan::edit_commit( subject( $num, $slug, $d->{noun} ), \%edit, @paths );
+    my ( $crc, $c_why ) = AAPP::Plan::edit_commit( subject( $num, $slug, $d->{noun} ), \%edit, @paths );
     if ( $crc != RETURN_OK ) {
         AAPP::Plan::rollback_files( $plans, \%snap );
         unlink($scratch);
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, $c_why );
     }
     AAPP::Issue::issue_send_refine( $d->{issue} ) if $d->{issue} ne '';
     my ( undef, $cl ) = AAPP::State::plan_changelog_decl($file);
@@ -362,7 +364,11 @@ sub scaffold
 sub subject
 {
     my ( $num, $slug, $noun ) = @_;
-    my ( undef, $max ) = AAPP::State::subject_max_len();
+    my ( $m_rc, $max ) = AAPP::State::subject_max_len();
+    if ( $m_rc != RETURN_OK ) {
+        AAPP::Logger::print_msg( RETURN_WARN, $max, 1 );
+        $max = undef;
+    }
     my $prefix  = ( $noun // 'plan' ) . "(draft): scaffold P-$num ";
     my $subject = $prefix . $slug;
     if ( defined $max && length($subject) > $max && $max - length($prefix) > 0 ) {

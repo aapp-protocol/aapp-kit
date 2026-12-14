@@ -10,8 +10,7 @@ BEGIN {
 }
 
 use Cwd ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR CONFIG_FILE_NAME DEFAULT_ISSUE_TYPES ISSUE_TYPE_MAX_LEN);
-use AAPP::Logger ();
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR CONFIG_FILE_NAME DEFAULT_ISSUE_TYPES ISSUE_TYPE_MAX_LEN);
 use AAPP::Paths ();
 use AAPP::Util ();
 
@@ -90,20 +89,18 @@ sub canonical_key
     return lc($section) . '.' . $subsection . '.' . lc($name);
 }
 
-# Usage     : my $res = _parse_ini_file($file, $primary_root)
+# Usage     : my ($rc, $res) = _parse_ini_file($file, $primary_root)
 # Purpose   : Parses a system or user main.conf INI file. Supports comments, [section],
 #             [section "subsection"], [aapp "repo:<path>"], and dotted keys.
 #             Enforces Upper-Level Policy Allowlist.
-# Returns   : Hash ref { global => { key => \@vals }, repo => { key => \@vals } }, or undef on error.
+# Returns   : (RETURN_OK, { global => { key => \@vals }, repo => { key => \@vals } }), or
+#             (RETURN_FAIL, $message) naming the file and line.
 sub _parse_ini_file
 {
     my ( $file, $primary_root ) = @_;
-    return if !-f $file;
-
     my $fh;
     if ( !open( $fh, '<:encoding(UTF-8)', $file ) ) {
-        printf STDERR "[ %-6s ] Cannot open configuration file '%s': %s\n", 'ERROR', $file, $!;
-        return;
+        return ( RETURN_FAIL, "Cannot open configuration file '$file': $!" );
     }
 
     my %global;
@@ -149,9 +146,8 @@ sub _parse_ini_file
             next;
         }
         elsif ( $clean =~ /^\[/ ) {
-            printf STDERR "[ %-6s ] %s: line %d: malformed section header '%s'\n", 'ERROR', $file, $line_num, $clean;
             close($fh);
-            return;
+            return ( RETURN_FAIL, "$file: line $line_num: malformed section header '$clean'" );
         }
 
         # Key = Value
@@ -160,9 +156,8 @@ sub _parse_ini_file
             my $v     = $2;
 
             if ( $cur_section eq '' ) {
-                printf STDERR "[ %-6s ] %s: line %d: key '%s' defined before any section\n", 'ERROR', $file, $line_num, $raw_k;
                 close($fh);
-                return;
+                return ( RETURN_FAIL, "$file: line $line_num: key '$raw_k' defined before any section" );
             }
 
             # Trim and unquote value
@@ -203,11 +198,8 @@ sub _parse_ini_file
 
             # Enforce Upper-Level Policy Allowlist
             if ( !is_allowed_upper_key($full_key) ) {
-                binmode( STDERR, ':encoding(UTF-8)' );
-                printf STDERR "❌ [Config Refusal] %s: line %d: '%s' is not allowed in upper-level configuration.\n",
-                    $file, $line_num, $full_key;
                 close($fh);
-                return;
+                return ( RETURN_FAIL, "[Config Refusal] $file: line $line_num: '$full_key' is not allowed in upper-level configuration." );
             }
 
             if ($is_repo_scope) {
@@ -218,30 +210,34 @@ sub _parse_ini_file
             }
         }
         else {
-            printf STDERR "[ %-6s ] %s: line %d: malformed syntax '%s'\n", 'ERROR', $file, $line_num, $clean;
             close($fh);
-            return;
+            return ( RETURN_FAIL, "$file: line $line_num: malformed syntax '$clean'" );
         }
     }
 
     close($fh);
-    return { global => \%global, repo => \%repo };
+    return ( RETURN_OK, { global => \%global, repo => \%repo } );
 }
 
 our $in_load = 0;
+our $load_error;
 
-# Usage     : AAPP::Config::load()
+# Usage     : my ($rc, $message) = AAPP::Config::load()
 # Purpose   : Reads configuration cascading with inverted precedence:
 #             System (repo > global) > User (repo > global) > Repository (.git/config).
-#             Tracks authoritative origin in %config_source.
-# Returns   : RETURN_OK, or RETURN_ERROR on failure.
+#             Tracks authoritative origin in %config_source. A main.conf that cannot be read leaves no
+#             setting loaded; every later call answers its message again.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, $message) naming the file and line.
 sub load
 {
     if ( $loaded == 1 ) {
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
-    if ( $loaded == -1 || $in_load ) {
-        return RETURN_ERROR;
+    if ( $loaded == -1 ) {
+        return ( RETURN_FAIL, $load_error );
+    }
+    if ($in_load) {
+        return ( RETURN_FAIL, 'The settings are being read.' );
     }
 
     local $in_load = 1;
@@ -250,29 +246,22 @@ sub load
     my $paths = eval { AAPP::Paths::resolve() };
     my $primary_root = ( $paths && $paths->{primary_root} ) ? $paths->{primary_root} : eval { Cwd::getcwd() };
 
-    # 2. Read System main.conf
-    my $sys_dir  = AAPP::Paths::sys_conf_dir();
-    my $sys_file = ( defined $sys_dir && $sys_dir ne '' ) ? "$sys_dir/" . AAPP::Constants::CONFIG_FILE_NAME() : '';
-    my $sys_data;
-    if ( $sys_file ne '' && -f $sys_file ) {
-        $sys_data = _parse_ini_file( $sys_file, $primary_root );
-        if ( !defined $sys_data ) {
-            $loaded = -1;
-            return RETURN_ERROR;
+    # 2. Read System main.conf, then User main.conf
+    my %data;
+    foreach my $level ( [ sys => AAPP::Paths::sys_conf_dir() ], [ user => AAPP::Paths::user_conf_dir() ] ) {
+        my ( $name, $dir ) = @{$level};
+        my $file = ( defined $dir && $dir ne '' ) ? "$dir/" . AAPP::Constants::CONFIG_FILE_NAME() : '';
+        if ( $file eq '' || !-f $file ) {
+            next;
         }
-    }
-
-    # 3. Read User main.conf
-    my $user_dir  = AAPP::Paths::user_conf_dir();
-    my $user_file = ( defined $user_dir && $user_dir ne '' ) ? "$user_dir/" . AAPP::Constants::CONFIG_FILE_NAME() : '';
-    my $user_data;
-    if ( $user_file ne '' && -f $user_file ) {
-        $user_data = _parse_ini_file( $user_file, $primary_root );
-        if ( !defined $user_data ) {
-            $loaded = -1;
-            return RETURN_ERROR;
+        my ( $rc, $parsed ) = _parse_ini_file( $file, $primary_root );
+        if ( $rc != RETURN_OK ) {
+            ( $loaded, $load_error ) = ( -1, $parsed );
+            return ( RETURN_FAIL, $parsed );
         }
+        $data{$name} = $parsed;
     }
+    my ( $sys_data, $user_data ) = @data{qw(sys user)};
 
     # 4. Read Repository Git config (git config --list -z)
     my %repo_git;
@@ -327,7 +316,21 @@ sub load
     }
 
     $loaded = 1;
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
+}
+
+# Usage     : my ($rc, $message) = AAPP::Config::check()
+# Purpose   : Reads the settings and the plan status registry once, at the start of a run, so what is
+#             wrong with them is said once: a main.conf that cannot be read fails, an adopter status
+#             tuple that is skipped warns.
+# Returns   : (RETURN_OK, ''), (RETURN_WARN, $message) or (RETURN_FAIL, $message).
+sub check
+{
+    my ( $rc, $message ) = load();
+    if ( $rc != RETURN_OK ) {
+        return ( $rc, $message );
+    }
+    return plan_states_load();
 }
 
 # Usage     : my $src = AAPP::Config::source('aapp.governance')
@@ -387,7 +390,7 @@ sub get_all
 
 # Usage     : my ($rc, $n) = AAPP::Config::get_int('aapp.statusOutputWidth', 85, 40)
 # Purpose   : Returns a whole-number setting, its default when unset; a value below $min or not a number is an error.
-# Returns   : (RETURN_OK, $value), or (RETURN_ERROR, undef) after an [ ERROR ] line naming the key.
+# Returns   : (RETURN_OK, $value), or (RETURN_FAIL, $message) naming the key.
 sub get_int
 {
     my ( $key, $default, $min ) = @_;
@@ -397,8 +400,7 @@ sub get_int
     }
     if ( $v !~ /^\d+$/ || ( defined $min && $v < $min ) ) {
         my $limit = defined $min ? " of at least $min" : '';
-        AAPP::Logger::print_msg( 'ERROR', "$key is '$v'; it must be a whole number$limit." );
-        return ( RETURN_ERROR, undef );
+        return ( RETURN_FAIL, "$key is '$v'; it must be a whole number$limit." );
     }
     return ( RETURN_OK, $v );
 }
@@ -406,7 +408,7 @@ sub get_int
 # Usage     : my ($rc, $on) = AAPP::Config::get_bool('aapp.docs', 1)
 # Purpose   : Returns a boolean setting as git reads it (true/yes/on/non-zero, false/no/off/0/empty),
 #             its default when unset; any other value is an error.
-# Returns   : (RETURN_OK, 1 or 0), or (RETURN_ERROR, undef) after an [ ERROR ] line naming the key.
+# Returns   : (RETURN_OK, 1 or 0), or (RETURN_FAIL, $message) naming the key.
 sub get_bool
 {
     my ( $key, $default ) = @_;
@@ -429,8 +431,7 @@ sub get_bool
     if ( $word =~ /^-?\d+$/ ) {
         return ( RETURN_OK, $word != 0 ? 1 : 0 );
     }
-    AAPP::Logger::print_msg( 'ERROR', "$key is '$v'; it must be true or false." );
-    return ( RETURN_ERROR, undef );
+    return ( RETURN_FAIL, "$key is '$v'; it must be true or false." );
 }
 
 # Usage     : my ($rc, $types) = AAPP::Config::issue_types()
@@ -453,29 +454,28 @@ sub issue_types
     return ( RETURN_OK, \@types );
 }
 
-# Usage     : my $rc = AAPP::Config::set('aapp.planId', 128)
+# Usage     : my ($rc, $message) = AAPP::Config::set('aapp.planId', 128)
 # Purpose   : Writes a repository setting into the repository's own config (--local, never a user or
 #             system level) and updates the values read by load.
-# Returns   : RETURN_OK, or RETURN_ERROR after an [ ERROR ] line when git config refuses.
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, $message) when git config refuses.
 sub set
 {
     my ( $key, $value ) = @_;
     require AAPP::Git::Config;
     my ($rc) = AAPP::Git::Config::config_set( $key, $value );
     if ( $rc != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'ERROR', "Cannot write $key with git config." );
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, "Cannot write $key with git config." );
     }
     load();
     my $ckey = canonical_key($key);
     $git_config{$ckey} = [$value];
     $config{$ckey}     = [$value];
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
-# Usage     : my $rc = AAPP::Config::add('notes.rewriteRef', 'refs/notes/ai')
+# Usage     : my ($rc, $message) = AAPP::Config::add('notes.rewriteRef', 'refs/notes/ai')
 # Purpose   : Adds one more value to a multi-valued repository setting (--local) and to the values read by load.
-# Returns   : RETURN_OK, or RETURN_ERROR after an [ ERROR ] line when git config refuses.
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, $message) when git config refuses.
 sub add
 {
     my ( $key, $value ) = @_;
@@ -483,13 +483,12 @@ sub add
     require AAPP::Git::Config;
     my ($rc) = AAPP::Git::Config::config_set( $key, $value, { add => 1 } );
     if ( $rc != RETURN_OK ) {
-        AAPP::Logger::print_msg( 'ERROR', "Cannot add to $key with git config." );
-        return RETURN_ERROR;
+        return ( RETURN_ERROR, "Cannot add to $key with git config." );
     }
     my $ckey = canonical_key($key);
     push @{ $git_config{$ckey} }, $value;
     $config{$ckey} = [ @{ $git_config{$ckey} } ] if ( $config_source{$ckey} // 'repository' ) eq 'repository';
-    return RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : my $rc = AAPP::Config::unset('aapp.offlineOnly')
@@ -595,15 +594,17 @@ sub keys_with_prefix
     return @keys;
 }
 
-# Usage     : plan_states_load()
+# Usage     : my ($rc, $message) = plan_states_load()
 # Purpose   : Builds the plan status registry once: the kit's five states, then aapp.planState.<slug>
-#             tuples (<emoji>|<name>|<heading>|<rank>); a known slug is replaced in place, a new one appended.
-# Returns   : RETURN_OK
+#             tuples (<emoji>|<name>|<heading>|<rank>); a known slug is replaced in place, a new one
+#             appended, a malformed one skipped.
+# Returns   : (RETURN_OK, ''), or (RETURN_WARN, $message) naming each skipped tuple, on the call that builds it.
 sub plan_states_load
 {
     if ($states_loaded) {
-        return RETURN_OK;
+        return ( RETURN_OK, '' );
     }
+    my @skipped;
     @PLAN_STATES = ();
     foreach my $d (@DEFAULT_STATES) {
         push @PLAN_STATES, { slug => $d->[0], emoji => $d->[1], name => $d->[2], heading => $d->[3], rank => $d->[4] };
@@ -611,8 +612,9 @@ sub plan_states_load
     foreach my $key ( keys_with_prefix('aapp.planState.') ) {
         my $slug = substr( $key, rindex( $key, '.' ) + 1 );
         foreach my $tuple ( get_all($key) ) {
-            my $state = _plan_state_from_tuple( $key, $slug, $tuple );
-            if ( !defined $state ) {
+            my ( $rc, $state ) = _plan_state_from_tuple( $key, $slug, $tuple );
+            if ( $rc != RETURN_OK ) {
+                push @skipped, $state;
                 next;
             }
             my ($known) = grep { $_->{slug} eq $slug } @PLAN_STATES;
@@ -624,30 +626,30 @@ sub plan_states_load
         }
     }
     $states_loaded = 1;
-    return RETURN_OK;
+    if (@skipped) {
+        return ( RETURN_WARN, join( "\n", @skipped ) );
+    }
+    return ( RETURN_OK, '' );
 }
 
-# Usage     : my $state = _plan_state_from_tuple($key, $slug, $tuple)
-# Purpose   : Checks one adopter tuple; a malformed one is skipped with a [ WARN ] line, never fatal.
-# Returns   : Hash ref {slug, emoji, name, heading, rank}, or undef when malformed.
+# Usage     : my ($rc, $state) = _plan_state_from_tuple($key, $slug, $tuple)
+# Purpose   : Checks one adopter tuple; a malformed one is skipped, never fatal.
+# Returns   : (RETURN_OK, {slug, emoji, name, heading, rank}), or (RETURN_WARN, $message) when malformed.
 sub _plan_state_from_tuple
 {
     my ( $key, $slug, $tuple ) = @_;
     my @fields = split( /\|/, $tuple, -1 );
     if ( @fields != 4 ) {
-        AAPP::Logger::print_msg( 'WARN', "Plan state '$key' skipped: expected 4 fields (<emoji>|<name>|<heading>|<rank>), got " . scalar(@fields) . '.' );
-        return;
+        return ( RETURN_WARN, "Plan state '$key' skipped: expected 4 fields (<emoji>|<name>|<heading>|<rank>), got " . scalar(@fields) . '.' );
     }
     my ( $emoji, $name, $heading, $rank ) = @fields;
     if ( $emoji eq '' || $name eq '' || $heading eq '' ) {
-        AAPP::Logger::print_msg( 'WARN', "Plan state '$key' skipped: emoji, name and heading must all be non-empty." );
-        return;
+        return ( RETURN_WARN, "Plan state '$key' skipped: emoji, name and heading must all be non-empty." );
     }
     if ( $rank !~ /^\d+$/ ) {
-        AAPP::Logger::print_msg( 'WARN', "Plan state '$key' skipped: rank '$rank' is not a whole number." );
-        return;
+        return ( RETURN_WARN, "Plan state '$key' skipped: rank '$rank' is not a whole number." );
     }
-    return { slug => $slug, emoji => $emoji, name => $name, heading => $heading, rank => $rank };
+    return ( RETURN_OK, { slug => $slug, emoji => $emoji, name => $name, heading => $heading, rank => $rank } );
 }
 
 # Usage     : my $value = plan_state_field('frozen', 'emoji')
@@ -699,7 +701,7 @@ sub status_line_of_lines
 
 # Usage     : my @lines = _read_lines($file)
 # Purpose   : Reads a text file as UTF-8 ('-' reads STDIN).
-# Returns   : (RETURN_OK, @lines), or (RETURN_ERROR) after an [ ERROR ] line when the file cannot be read.
+# Returns   : (RETURN_OK, @lines), or (RETURN_ERROR, $message) when the file cannot be read.
 sub _read_lines
 {
     my ($file) = @_;
@@ -709,8 +711,7 @@ sub _read_lines
     }
     my $fh;
     if ( !open( $fh, '<:encoding(UTF-8)', $file ) ) {
-        AAPP::Logger::print_msg( 'ERROR', "Cannot read $file: $!" );
-        return (RETURN_ERROR);
+        return ( RETURN_ERROR, "Cannot read $file: $!" );
     }
     my @lines = <$fh>;
     close($fh);
@@ -820,21 +821,21 @@ sub issue_state_for_cell
     return;
 }
 
-# Usage     : my $rc = plan_set_status($file, 'in-development')
+# Usage     : my ($rc, $message) = plan_set_status($file, 'in-development')
 # Purpose   : The one writer of a plan's Status line, from the registry. An unknown slug or a plan
 #             without a Status line is refused and nothing is written.
-# Returns   : RETURN_OK; RETURN_FAIL when refused; RETURN_ERROR when the file cannot be read or written.
+# Returns   : (RETURN_OK, ''); (RETURN_FAIL, $message) when refused; (RETURN_ERROR, $message) when the
+#             file cannot be read or written.
 sub plan_set_status
 {
     my ( $file, $slug ) = @_;
     my $text = plan_status_render($slug);
     if ( !defined $text ) {
-        AAPP::Logger::print_msg( 'ERROR', "Unknown status '$slug'." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "Unknown status '$slug'." );
     }
     require AAPP::Plan;
     my $missing = 0;
-    my $rc      = AAPP::Plan::plan_edit(
+    my ( $rc, $message ) = AAPP::Plan::plan_edit(
         $file,
         sub {
             my ($doc) = @_;
@@ -848,10 +849,9 @@ sub plan_set_status
     );
     if ($missing) {
         my $name = $file =~ s{.*/}{}r;
-        AAPP::Logger::print_msg( 'ERROR', "$name has no Status line." );
-        return RETURN_FAIL;
+        return ( RETURN_FAIL, "$name has no Status line." );
     }
-    return $rc;
+    return ( $rc, $message // '' );
 }
 
 # Usage     : my @headings = plan_state_sections()

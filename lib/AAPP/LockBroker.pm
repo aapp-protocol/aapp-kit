@@ -9,6 +9,7 @@ use Digest::SHA ();
 use Errno ();
 use File::Path ();
 use Time::HiRes ();
+use AAPP::Constants qw(RETURN_WARN);
 
 # A gatekeeper for files: it leases a file to one process, from its first write to its commit, and
 # knows nothing else. It never writes the files it guards; it reads them only to hash them. Core Perl
@@ -141,13 +142,14 @@ sub _on_lines
 # Usage     : my ($answer, $value) = lock($list, $file, $wait, { command => 'aapp plan commit', max_age => 3600, recover => sub { my ($file) = @_; ... }, notice => sub { my ($text) = @_; ... } })
 # Purpose   : Leases a file to this process. A line of this process returns its token at once; a stale
 #             line (holder gone, PID reused, older than max_age) runs recover on the file and goes; a
-#             live holder is waited for up to $wait seconds, in growing steps, each with a notice.
+#             live holder is waited for up to $wait seconds, in growing steps, each with a notice (by
+#             default a step's warning through AAPP::Logger::print_msg).
 # Returns   : ('token', $token); ('timeout', 'PID <pid> (<command>)'); ('denied', $why).
 sub lock
 {
     my ( $list, $file, $wait, $opt ) = @_;
     $opt //= {};
-    my $notice = $opt->{notice} // sub { print STDERR "$_[0]\n" };
+    my $notice = $opt->{notice} // sub { require AAPP::Logger; AAPP::Logger::print_msg( RETURN_WARN, $_[0], 1 ) };
     my ( $waited, $step ) = ( 0, $FIRST_STEP );
     while (1) {
         my $id = identity($file);
