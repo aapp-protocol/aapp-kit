@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #309 | `Low` | `CORE` | 2026-12-15 | `lib/AAPP` | Messages repeat the Logger tag with an icon and a [Noun] prefix: '[ amend ] 📝 [Amend] ...', '[ plan:commit ] 📝 [Plan] ...' |  | 🟡 `Incubated` |  |
 | #308 | `Medium` | `CORE` | 2026-12-15 | `lib/AAPP/Runner/Amend.pm`, `lib/docs/verbs/amend.md` | amend: log tag lacks the step ([ amend ], not [ amend:approve ]); approve hints do not name the request's file and read 'P-231 makes it' |  | 🟡 `Incubated` |  |
 | #305 | `Medium` | `CORE` | 2026-12-14 | `lib/AAPP/Runner.pm`, `lib/AAPP/Logger.pm` | Perl warnings bypass print_msg: Runner's __WARN__ handler prints and logs by hand (no command name), and hooks never install it, so a warning in a hook prints raw and unlogged. |  | 🟡 `Incubated` |  |
 | #304 | `Low` | `CORE` | 2026-12-13 | `lib/AAPP/Hooks/WriteGuard.pm`, `lib/AAPP/Hooks/PreCommit.pm` | The designated-plan refusals point to 'aapp plan-clear' and 'aapp plan <id>'; the words are 'aapp plan active clear' and 'aapp plan active <id>'. |  | 🟡 `Incubated` |  |
