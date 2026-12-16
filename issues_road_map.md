@@ -14,4 +14,5 @@
 ### 🔺 Urgent
 ### Normal
 - [ ] #305 -> Perl warnings bypass print_msg: Runner's __WARN__ handler prints and logs by hand (no command name), and hooks never install it, so a warning in a hook prints raw and unlogged. (queued 2026-12-14)
+- [ ] #304 -> The designated-plan refusals point to 'aapp plan-clear' and 'aapp plan <id>'; the words are 'aapp plan active clear' and 'aapp plan active <id>'. (queued 2026-12-16)
 ### Low
