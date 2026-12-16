@@ -2,7 +2,7 @@
 * **Created:** 2026-12-16 | **Last Refined:** 2026-12-16
 * **Target Issue / Milestone:** #308
 * **Plan ID:** P-232
-* **Changelog:** Changed: Amend Step Tag And File Hints
+* **Changelog:** Changed: amend's lines are tagged with their step ([ amend:approve ]), and the approve hints name the request's file
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -14,12 +14,13 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+`aapp amend` adds its action word itself (`push @AAPP::Runner::words`) without the Logger tag, so its lines read `[ amend ]`, never `[ amend:approve ]`. Its approve hints name the requester ("P-231 makes it") and not the request's file, though the commit holds that file alone. Over the fix limits (4 files, 37 lines), #308 is a plan.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+1. **One word adder:** `AAPP::Runner::word_add($word)` pushes the word and sets `$AAPP::Logger::command`; `delegate` and `Runner::Amend::run` both call it.
+2. **Approve hints:** each names the file and where its one commit is made: "R<n> approved: its one commit holds `<path>` alone, made in <worktree> (or: from <requester>'s worktree): aapp commit request <n> "<msg>"". The same for the auto-approved request, `land-now`, and a correction's approval (its files).
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
@@ -31,20 +32,11 @@
 ## 🔨 3. Implementation Steps & Execution Checklist
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Tag and hints
+- [ ] Task 1.1: `word_add` in `Runner.pm`, used by `delegate` and `Amend.pm`; the four approve hints name the file. Test: `t/verb/amend.t::test_approve_names_step_and_file`.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
-
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 2: Verification
+- [ ] Task 2.1: Full suite (`aapp test strict quiet`); log every finding outside the Target Files as an issue.
 
 ---
 
@@ -55,19 +47,20 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/Runner.pm` -> `word_add`.
+- [ ] `lib/AAPP/Runner/Amend.pm` -> `word_add`; the approve hints.
+- [ ] `t/verb/amend.t` -> `test_approve_names_step_and_file`.
+- [ ] `lib/docs/verbs/amend.md` -> The test's line.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/Logger.pm` -> The tag format stays.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
