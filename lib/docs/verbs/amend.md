@@ -82,6 +82,7 @@ Run: `aapp test verb amend`
 - `t/verb/amend.t::test_for_and_group_tokens_refused` -> `for P-<n>` and the `group` token are unknown words: exit 1, nothing written
 - `t/verb/amend.t::test_free_text_last` -> the reason before `file` is refused
 - `t/verb/amend.t::test_approve_by_member_or_group_id` -> approve through a member id and through the group id act on the same ledger
+- `t/verb/amend.t::test_approve_names_step_and_file` -> the line's tag is `[ amend:approve ]`; the hint names the request's file, where its one commit is made, and `aapp commit request <n> "<msg>"`
 - `t/verb/amend.t::test_status_any_plan_any_status` -> `status` answers for a plan in any status
 - `t/verb/amend.t::test_number_forms` -> `73`, `R73` and `r73` act on the same request
 - `t/verb/amend.t::test_land_now_branch_from_ledger_plan` -> `land-now` on a group ledger lands on its feature branch

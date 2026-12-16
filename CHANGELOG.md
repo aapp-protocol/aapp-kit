@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- amend's lines are tagged with their step ([ amend:approve ]), and the approve hints name the request's file (`P-232`)
 - one command grammar, action before target and free text last; `aapp amend` for every plan's ledger; an `aapp group` noun (`P-204`)
 - every function returns its message to its caller; one `print_msg` prints and logs it, its tag from the return code and the command named, by `aapp.verbosity` (`P-230`)
 - every command answers through the result renderer; a bare noun answers a short advisory and a last `help` is an argument like any other; the seeds, skills and checklists name the new command forms; every help form follows the notation (`P-220`)

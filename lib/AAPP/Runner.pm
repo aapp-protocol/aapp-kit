@@ -309,8 +309,7 @@ sub delegate
     if ( !defined $word ) {
         return advisory( noun_of($namespace), @{$known_words} ? @{$known_words} : layer_words($namespace) );
     }
-    push @words, $word;
-    $AAPP::Logger::command = join( ':', @words );
+    word_add($word);
     my $module =$word =~ /^[a-z][a-z0-9-]*$/ ? join( '', map { ucfirst } split( /-/, $word ) ) : '';
     my $file   = ( $namespace =~ s{::}{/}gr ) . "/$module.pm";
     my $found  = $module ne '' && eval { require $file; 1 };
@@ -325,6 +324,17 @@ sub delegate
     }
     my @known = @{$known_words} ? @{$known_words} : layer_words($namespace);
     return refusal( "Unknown $label '$word'. Known: " . join( ', ', @known ) . "; see 'aapp help " . noun_of($namespace) . "'" );
+}
+
+# Usage     : AAPP::Runner::word_add('approve')
+# Purpose   : Adds one command word: the words read so far and the Logger's tag ('amend:approve').
+# Returns   : 1.
+sub word_add
+{
+    my ($word) = @_;
+    push @words, $word;
+    $AAPP::Logger::command = join( ':', @words );
+    return 1;
 }
 
 # Usage     : my $answer = run_module('AAPP::Runner::Test', @args)

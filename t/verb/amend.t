@@ -458,6 +458,18 @@ sub test_approve_by_member_or_group_id
     return 1;
 }
 
+sub test_approve_names_step_and_file
+{
+    my ($self) = @_;
+    seed_solo_and_group($self);
+    ok_call( $self, amend_in( $self, '.workspace/P2', 'request', 'P-2', 'file', 'src/x.py', 'need x' ), 'R1' );
+    my $r = ok_call( $self, amend_in( $self, '.', 'approve', 'P-2', '1' ), 'approve' );
+    $self->match_or_die( $r->{all}, qr/\[ amend:approve \]/,                                                'the tag names the step' );
+    $self->match_or_die( $r->{all}, qr/its one commit holds `src\/x\.py` alone, made from P-2's worktree/, 'the hint names the file' );
+    $self->match_or_die( $r->{all}, qr/aapp commit request 1 "<msg>"/,                                     'the hint names the command' );
+    return 1;
+}
+
 sub test_status_any_plan_any_status
 {
     my ($self) = @_;
