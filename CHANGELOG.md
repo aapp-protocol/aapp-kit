@@ -100,6 +100,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Perl 5.26+ foundation modules (`AAPP::Constants`, `AAPP::Paths`, `AAPP::Config`, `AAPP::Logger`, `AAPP::Runner`) with declared return numbers, signal and crash handling, and an optional log file (`aapp.perlLogFile`) (P-127) (`P-127`)
 
 ### Fixed
+- The hooks' hints name 'aapp plan active clear' and 'aapp plan active <id>'. (`#304`)
 - aapp amend request: a committed request no longer holds its file against its own requester's next request (`#302`)
 - group done reads a stale .prev beside the active-plan buffer with buffer_value (`#306`)
 - a committed file request no longer holds its file: the next change to it is a new request (`#276`)

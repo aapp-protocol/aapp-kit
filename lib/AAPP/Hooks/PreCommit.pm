@@ -447,7 +447,7 @@ sub run
         }
         if ( $active_plan_path eq '' ) {
             return AAPP::Logger::hook_refuse( "[Pre-Commit Error] Designated active plan '$designated_id' not found in $plans_dir/current/.",
-                "Run 'aapp plan-clear' to clear pointer, or 'aapp plan <id>' to switch context." );
+                "Run 'aapp plan active clear' to clear the pointer, or 'aapp plan active <id>' to switch context." );
         }
     } elsif ( $plans_dir ne '' ) {
         # Query plans held across other worktrees (fail closed on failure, no eval swallow)
@@ -489,7 +489,7 @@ sub run
             if ( $non_bypass_count > 0 ) {
                 my $list = join( ',', map { File::Basename::basename( $_, '.md' ) } @dev_plans );
                 return AAPP::Logger::hook_refuse( "[Pre-Commit Blast Radius Violation] Multiple plans are currently in development [$list]!",
-                    "Run 'aapp plan <id>' to designate the active commit context." );
+                    "Run 'aapp plan active <id>' to designate the active commit context." );
             }
         }
     }

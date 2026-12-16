@@ -473,7 +473,7 @@ sub run
             }
         }
         if ( $active_plan_path eq '' ) {
-            deny_action( "Designated active plan '$mini_id' not found in $plans_dir/current/. Run 'aapp plan-clear' or 'aapp plan <id>'.", $tool_name, 'not_found', $target_file );
+            deny_action( "Designated active plan '$mini_id' not found in $plans_dir/current/. Run 'aapp plan active clear' or 'aapp plan active <id>'.", $tool_name, 'not_found', $target_file );
         }
     } else {
         # Unbound context: check held plans across other worktrees (fail closed)
@@ -504,7 +504,7 @@ sub run
             $active_id        = AAPP::State::plan_id($active_plan_path) // File::Basename::basename($active_plan_path, '.md');
         } elsif ( scalar(@dev_plans) > 1 ) {
             my $list = join( ',', map { File::Basename::basename($_, '.md') } @dev_plans );
-            deny_action( "Multiple plans in development [$list]. Run 'aapp plan <id>' to select context.", $tool_name, 'multiple_dev', $target_file );
+            deny_action( "Multiple plans in development [$list]. Run 'aapp plan active <id>' to select context.", $tool_name, 'multiple_dev', $target_file );
         } else {
             # Zero plans in development: protect halted (was ⚡ In Development) blocked plans from unbound writes
             foreach my $pf (@plan_files) {
