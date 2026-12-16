@@ -49,7 +49,7 @@
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
 ### Phase 1: Tag and hints
-- [ ] Task 1.1: `word_add` in `Runner.pm`, used by `delegate` and `Amend.pm`; the four approve hints name the file. Test: `t/verb/amend.t::test_approve_names_step_and_file`.
+- [x] Task 1.1: `word_add` in `Runner.pm`, used by `delegate` and `Amend.pm`; the four approve hints name the file. Test: `t/verb/amend.t::test_approve_names_step_and_file`.
 
 ### Phase 2: Verification
 - [ ] Task 2.1: Full suite (`aapp test strict quiet`); log every finding outside the Target Files as an issue.
