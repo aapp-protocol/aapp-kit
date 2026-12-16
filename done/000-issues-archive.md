@@ -2,6 +2,7 @@
 
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #304 | `Low` | `CORE` | 2026-12-13 | 2026-12-16 | `c717daa3` | The hooks' hints name 'aapp plan active clear' and 'aapp plan active <id>'. |  |
 | #307 | `Medium` | `CORE` | 2026-12-14 | 2026-12-14 | `99efe520` | [P-231](P231-group-parent-merge.md) - Group Parent Merge |  |
 | #306 | `High` | `CORE` | 2026-12-14 | 2026-12-14 | `c8d3ebea` | group done reads a stale .prev beside the active-plan buffer with buffer_value; unblocks P-204 |  |
 | #302 | `Medium` | `CORE` | 2026-12-13 | 2026-12-13 | `06743aa9` | aapp amend request: a committed request no longer holds its file against its own requester's next request | `feature/cli-grammar-standardization` |
