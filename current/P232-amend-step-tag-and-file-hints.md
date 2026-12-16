@@ -8,7 +8,7 @@
 * **Status:** ⚡ In Development
 * **Base:** `c717daa3` (develop)
 * **Worktree:** .workspace/P232 (plan/P232-amend-step-tag-and-file-hints)
-* **Commits:** none
+* **Commits:** `e335b246`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
