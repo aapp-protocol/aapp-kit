@@ -52,7 +52,7 @@
 - [x] Task 1.1: `word_add` in `Runner.pm`, used by `delegate` and `Amend.pm`; the four approve hints name the file. Test: `t/verb/amend.t::test_approve_names_step_and_file`.
 
 ### Phase 2: Verification
-- [ ] Task 2.1: Full suite (`aapp test strict quiet`); log every finding outside the Target Files as an issue.
+- [x] Task 2.1: Full suite (`aapp test strict quiet`); log every finding outside the Target Files as an issue.
 
 ---
 
