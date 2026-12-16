@@ -101,3 +101,4 @@
 | 2026-12-14 | `P-230` | [`P230-call-with-message-removal.md`](P230-call-with-message-removal.md) | none | `be617d7c` | Call With Message Removal |
 | 2026-12-14 | `P-204` | [`P204-cli-grammar-standardization.md`](P204-cli-grammar-standardization.md) | None | `f9e3fd3` | CLI Grammar Standardization |
 | 2026-12-14 | `P-231` | [`P231-group-parent-merge.md`](P231-group-parent-merge.md) | #307 | `99efe520` | Group Parent Merge |
+| 2026-12-16 | `P-232` | [`P232-amend-step-tag-and-file-hints.md`](P232-amend-step-tag-and-file-hints.md) | #308 | `b527f92b` | Amend Step Tag And File Hints |
