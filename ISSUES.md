@@ -6,7 +6,7 @@
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | #310 | `Medium` | `CORE` | 2026-12-15 | `lib/AAPP/Runner/Plan/Done.pm` | done archives a plan with no §3 task ticked: only Required Tests boxes and review tasks are checked |  | 🟡 `Incubated` |  |
 | #309 | `Low` | `CORE` | 2026-12-15 | `lib/AAPP` | Messages repeat the Logger tag with an icon and a [Noun] prefix: '[ amend ] 📝 [Amend] ...', '[ plan:commit ] 📝 [Plan] ...' |  | 🟡 `Incubated` |  |
-| #305 | `Medium` | `CORE` | 2026-12-14 | `lib/AAPP/Runner.pm`, `lib/AAPP/Logger.pm` | Perl warnings bypass print_msg: Runner's __WARN__ handler prints and logs by hand (no command name), and hooks never install it, so a warning in a hook prints raw and unlogged. |  | 🟡 `Incubated` |  |
+| #305 | `Medium` | `CORE` | 2026-12-14 | `lib/AAPP/Runner.pm`, `lib/AAPP/Logger.pm` | Perl warnings bypass print_msg: Runner's __WARN__ handler prints and logs by hand (no command name), and hooks never install it, so a warning in a hook prints raw and unlogged. | [P-233](current/P233-signals-module-and-ask.md) | 🔵 `Planned` |  |
 | #303 | `Medium` | `CORE` | 2026-12-13 | `lib/AAPP/CommitEngine.pm` | A failed plans commit rolls the file back but leaves it staged in .plans |  | 🟡 `Incubated` |  |
 | #301 | `Medium` | `CORE` | 2026-12-12 | `lib/AAPP/Runner/Amend.pm` | 'aapp amend request <pid> heading' records a heading that names no section of the group plan (one without its path suffix); only 'decision' refuses it, after approval. |  | 🟡 `Incubated` |  |
 | #300 | `Low` | `CORE` | 2026-12-12 | `docs/reference/14-agent-skills-and-slash-commands.md` | The /aapp-pause row gives the old 'aapp pause [shared] [reason]' form; the command is 'aapp pause hold [ shared ] [ reason "<text>" ]'. |  | 🟡 `Incubated` |  |
