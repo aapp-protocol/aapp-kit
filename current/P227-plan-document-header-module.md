@@ -302,7 +302,7 @@ Moved with their functions, names unchanged: from `t/core/doc_plan.t` to `t/core
 - **R2** 2026-12-18 · P-227 · `t/core/aapp_lib.t` · fixtures need a typed title and protocol marker — committed
 - **R3** 2026-12-18 · P-227 · `t/core/plan_states.t` · fixtures need a typed title and protocol marker — committed
 - **R4** 2026-12-18 · P-227 · `t/core/group_docs.t` · group fixture needs its protocol version line — committed
-- **R5** 2026-12-18 · P-227 · `t/core/template_sync.t` · every document template holds its protocol marker — approved (Lorand Veres)
+- **R5** 2026-12-18 · P-227 · `t/core/template_sync.t` · every document template holds its protocol marker — committed
 - **R6** 2026-12-18 · P-227 · `lib/docs/verbs/issue.md` · pre-done payload type for an issue fix is miniplan — approved (Lorand Veres)
 - **R7** 2026-12-18 · P-227 · `lib/docs/core/template_sync.md` · contract line: every document template holds its protocol lines — approved (Lorand Veres)
 - **DEV-1** 2026-12-18 · `lib/AAPP/Doc/Plan.pm` · order_check drops its head rules (stray line, item order, missing item): the reader orders the doc header; a document of no type read as a plan is checked too
