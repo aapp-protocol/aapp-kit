@@ -173,7 +173,7 @@ Each task applies §2.2 and §2.3 to its modules: string literals, messages buil
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Q1 — the prefix table (§2.3).** The table sorts every prefix in `lib/` today. Are the *Trimmed* and *Stay* rows as you want them, in particular `[AAPP Guard]` going, and `[Integration Block]` and `[Issues Table]` staying? (`[Project Resumed]` goes: `pause:resume` already says it; `[Active Buffer]` goes and its text names the buffer.)
+* [ ] **Q1 — the prefix table (§2.3).** The table sorts every prefix in `lib/` today. Are the *Trimmed* and *Stay* rows as you want them, in particular `[Integration Block]` staying? (`[Issues Table]` and the other status subjects stay; `[AAPP Guard]` goes: the hook line says where we are; `[Project Resumed]` goes: `pause:resume` already says it; `[Active Buffer]` goes and its text names the buffer.)
 
 ---
 
