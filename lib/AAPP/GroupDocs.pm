@@ -21,7 +21,6 @@ use AAPP::State  ();
 my $ARCH_KEY   = 'Architecture & Codemap';
 my $BASE_OPEN  = '<!-- aapp-base: ';
 my $BASE_CLOSE = ' -->';
-my $FENCE      = '````';
 
 # Usage     : my ($rc, $message) = group_docs_stamp($group_plan, 'ARCHITECTURE.md', $doc)
 # Purpose   : Gives each section under '### <key>' without a base line one, from $doc as it is now
@@ -40,7 +39,7 @@ sub group_docs_stamp
         if ( $s->{base} ne '' ) {
             next;
         }
-        my $cur = _section( $text, $s->{heading} );
+        my $cur = _joined( AAPP::Doc::heading_section( [ _lines($text) ], $s->{heading} ) );
         $insert{ $s->{fence} } = $BASE_OPEN . ( defined $cur ? checksum($cur) : 'new' ) . $BASE_CLOSE;
     }
     AAPP::Logger::log_event( 'group', 'docs', { group_id => _group_id($plan), action => 'stamp', files => [$key], sections => [ map { $_->{heading} } @sections ] } );
@@ -97,7 +96,7 @@ sub group_docs_apply
     my @bad;
     foreach my $s (@sections) {
         my ( $h, $base ) = @{$s}{qw(heading base)};
-        my $cur = _section( $text, $h );
+        my $cur = _joined( AAPP::Doc::heading_section( [ _lines($text) ], $h ) );
         if ( defined $cur ) {
             # Already applied (a 'done' retried after a refused gate): nothing to check.
             if ( _trim($cur) eq _trim( $s->{body} ) ) {
@@ -122,11 +121,13 @@ sub group_docs_apply
     }
     my @report;
     foreach my $s (@sections) {
-        my $cur = _section( $text, $s->{heading} );
+        my @lines = _lines($text);
+        my $cur   = _joined( AAPP::Doc::heading_section( \@lines, $s->{heading} ) );
         if ( defined $cur && _trim($cur) eq _trim( $s->{body} ) ) {
             push @report, "unchanged: $s->{heading}";
         } elsif ( defined $cur ) {
-            $text = _replace( $text, $s->{heading}, $s->{body} );
+            AAPP::Doc::heading_replace( \@lines, $s->{heading}, [ _lines( $s->{body} ) ] );
+            $text = _joined( \@lines );
             push @report, "replaced: $s->{heading}";
         } else {
             $text .= $s->{body};
@@ -154,39 +155,32 @@ sub checksum
 
 # Usage     : my @sections = _split($plan_doc, $key)
 # Purpose   : The fenced sections under '### <key>' in the plan's Architecture & Codemap section (AAPP::Doc::Plan).
-# Returns   : ({ heading, body, base, fence }, ...): body is the fence's lines, each ended by a newline;
-#             base the base line's value ('' when none); fence the opening fence line's position in the
-#             section's list.
+# Returns   : ({ heading, body, base, fence }, ...): body is the fence item's lines inside its markers,
+#             each ended by a newline; base the base line's value ('' when none); fence the fence item's
+#             position in the section's list.
 sub _split
 {
     my ( $pdoc, $key ) = @_;
     my $list = $pdoc->section_list($ARCH_KEY) or return ();
-    my @lines = map { AAPP::Doc::bare($_) } @{$list};
-    my ( $in_fence, $mine, $cur_key, $pending ) = ( 0, 0, '', '' );
+    my ( $cur_key, $pending ) = ( '', '' );
     my @sections;
-    foreach my $i ( 1 .. $#lines ) {
-        my $l = $lines[$i];
-        if ($in_fence) {
-            if ( substr( $l, 0, length($FENCE) ) eq $FENCE ) {
-                $in_fence = 0;
-            } elsif ($mine) {
-                $sections[-1]{body} .= "$l\n";
+    foreach my $i ( 1 .. $#{$list} ) {
+        my $item = $list->[$i];
+        if ( ref($item) eq 'HASH' && $item->{kind} eq 'fence' ) {
+            my @lines = map { AAPP::Doc::bare($_) . "\n" } @{ $item->{lines} };
+            if ( $cur_key eq $key ) {
+                push @sections, { body => join( '', @lines[ 1 .. $#lines - 1 ] ), base => $pending, fence => $i };
             }
+            $pending = '';
             next;
         }
+        my $l = AAPP::Doc::bare($item);
         my ( $level, $name ) = AAPP::Doc::heading($l);
         my $trimmed = $l =~ s/\s+\z//r;
         if ( defined $level && $level == 3 ) {
             ( $cur_key, $pending ) = ( $name, '' );
         } elsif ( index( $trimmed, $BASE_OPEN ) == 0 && substr( $trimmed, -length($BASE_CLOSE) ) eq $BASE_CLOSE ) {
             $pending = substr( $trimmed, length($BASE_OPEN), -length($BASE_CLOSE) );
-        } elsif ( substr( $l, 0, length($FENCE) ) eq $FENCE ) {
-            $in_fence = 1;
-            $mine     = $cur_key eq $key;
-            if ($mine) {
-                push @sections, { body => '', base => $pending, fence => $i };
-            }
-            $pending = '';
         }
     }
     foreach my $s (@sections) {
@@ -195,62 +189,14 @@ sub _split
     return @sections;
 }
 
-# Usage     : my $text = _section($doc_text, '## Modules')
-# Purpose   : The doc's section under that exact heading (outside ``` fences), up to the next heading of
-#             the same or a higher level.
-# Returns   : The section's lines, each ended by a newline; undef when the heading is absent.
-sub _section
+# Usage     : my $text = _joined(\@lines)
+# Purpose   : Lines without their newlines as one text, each ended by a newline.
+# Returns   : The text; undef for undef (an absent section).
+sub _joined
 {
-    my ( $text, $h ) = @_;
-    my ($lvl) = map {length} $h =~ /^(#+)/;
-    $lvl //= 0;
-    my ( $fence, $on, $out ) = ( 0, 0, undef );
-    foreach my $l ( _lines($text) ) {
-        if ( $l =~ /^\s*```/ ) {
-            $fence = !$fence;
-        }
-        if ( !$fence && $l =~ /^(#+) / ) {
-            if ( $on && length($1) <= $lvl ) {
-                last;
-            }
-            if ( $l eq $h ) {
-                ( $on, $out ) = ( 1, '' );
-            }
-        }
-        if ($on) {
-            $out .= "$l\n";
-        }
-    }
-    return $out;
-}
-
-# Usage     : my $text = _replace($doc_text, '## Modules', $body)
-# Purpose   : The doc with the first section under that heading replaced by $body.
-# Returns   : The new text.
-sub _replace
-{
-    my ( $text, $h, $body ) = @_;
-    my ($lvl) = map {length} $h =~ /^(#+)/;
-    $lvl //= 0;
-    my ( $fence, $on, $done, $out ) = ( 0, 0, 0, '' );
-    foreach my $l ( _lines($text) ) {
-        if ( !$on && $l =~ /^\s*```/ ) {
-            $fence = !$fence;
-        }
-        if ( !$fence && $l =~ /^(#+) / ) {
-            if ( $on && length($1) <= $lvl ) {
-                $on = 0;
-            } elsif ( !$done && $l eq $h ) {
-                $out .= $body;
-                ( $on, $done ) = ( 1, 1 );
-                next;
-            }
-        }
-        if ( !$on ) {
-            $out .= "$l\n";
-        }
-    }
-    return $out;
+    my ($lines) = @_;
+    return if !$lines;
+    return join( '', map {"$_\n"} @{$lines} );
 }
 
 # Usage     : my $gid = _group_id($group_plan)

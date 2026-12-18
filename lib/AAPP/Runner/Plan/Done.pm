@@ -228,7 +228,7 @@ sub tdd_gate
 }
 
 # Usage     : my ($open, $ticked) = required_ticks($plan_file)
-# Purpose   : The boxes of §3's '### 🧪 Required Tests' (fenced blocks skipped).
+# Purpose   : The boxes of §3's '### 🧪 Required Tests' (fence items skipped).
 # Returns   : (\@unticked_lines, $ticked_count).
 sub required_ticks
 {
@@ -236,15 +236,13 @@ sub required_ticks
     my $ticked = 0;
     my @open;
     my ( $d_rc, $doc ) = -f $pf ? AAPP::Doc::Plan->plan_read($pf) : (RETURN_FAIL);
-    my $sub = $d_rc == RETURN_OK ? $doc->sub_block( 'Implementation Steps', 'Required Tests' ) : undef;
-    my @lines  = $sub ? map { AAPP::Doc::bare($_) } $doc->_flatten($sub) : ();
-    my @inside = AAPP::Doc::fenced( \@lines );
-    foreach my $i ( 1 .. $#lines ) {
-        next if $inside[$i];
-        my $item = $lines[$i] =~ s/^\s+//r;
+    my $sub   = $d_rc == RETURN_OK ? $doc->sub_block( 'Implementation Steps', 'Required Tests' ) : undef;
+    my @lines = $sub ? map { AAPP::Doc::bare($_) } grep { !ref($_) } @{$sub}[ 1 .. $#{$sub} ] : ();
+    foreach my $line (@lines) {
+        my $item = $line =~ s/^\s+//r;
         next if substr( $item, 0, 3 ) ne '- [' || substr( $item, 4, 1 ) ne ']';
         my $tick = substr( $item, 3, 1 );
-        push @open, $lines[$i] if $tick eq ' ';
+        push @open, $line if $tick eq ' ';
         $ticked++ if $tick eq 'x' || $tick eq 'X';
     }
     return ( \@open, $ticked );

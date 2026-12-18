@@ -197,8 +197,166 @@ sub test_selectors_skip_fences
     $self->true_or_die( !defined AAPP::Doc::heading_number("## Architecture & Codemap\n"), 'no number' );
     $self->eq_or_die( scalar( () = AAPP::Doc::heading("##tight\n") ), 0, 'no space: no heading' );
     $self->eq_or_die( AAPP::Doc::is_list_line("- item\n") . AAPP::Doc::is_list_line("* item\n") . AAPP::Doc::is_list_line("text\n"), '110', 'list lines' );
-    my @lines = ( "## A\n", "```perl\n", "## in a fence\n", "```\n", "## B\n" );
-    $self->eq_or_die( join( '', AAPP::Doc::fenced( \@lines ) ), '01110', 'fence lines and their contents are fenced' );
+    my ($doc) = cut_doc("## A\n```perl\n## in a fence\n```\n## B\n");
+    $self->eq_or_die( index_text( $doc->{headers} ), 'A=1 B=2', 'a heading inside a fence starts no block' );
+    $self->eq_or_die( shape( $doc->{blocks}[1] ), 'L F3', 'the fence is one item, its lines no selector sees' );
+    return 1;
+}
+
+# Usage     : my ($doc, $stop_order, $left) = cut_doc($text, $stop)
+# Purpose   : A parent document cut by cut_sections from text, with an optional stop line.
+# Returns   : The document, what cut_sections returned, and how many lines the raw list kept.
+sub cut_doc
+{
+    my ( $text, $stop ) = @_;
+    my @raw = AAPP::Doc::lines_of($text);
+    my $doc = bless( { file => '', eol => "\n", blocks => [] }, 'AAPP::Doc' );
+    my $at  = $doc->cut_sections( \@raw, $stop );
+    return ( $doc, $at, scalar(@raw) );
+}
+
+# Usage     : my $shape = shape(\@list)
+# Purpose   : A list's items as text: 'L' a line, 'F<n>' a fence item of n lines, '[...]' a sub-block.
+# Returns   : The text.
+sub shape
+{
+    my ($list) = @_;
+    return join( ' ', map { ref($_) eq 'ARRAY' ? '[' . shape($_) . ']' : ref($_) ? ( $_->{kind} eq 'fence' ? 'F' . scalar( @{ $_->{lines} } ) : '?' ) : 'L' } @{$list} );
+}
+
+sub test_fence_closes_only_on_its_own_marker
+{
+    my ($self) = @_;
+    my $text = "# T\n## A\n````markdown\n```perl\n## not a heading\n```\n````\n" . "~~~\n```\n## x\n```\n~~~\n" . "```\n~~~\n## y\n~~~\n```\n## B\n";
+    my ( $doc, undef, $left ) = cut_doc($text);
+    $self->eq_or_die( index_text( $doc->{headers} ), 'A=1 B=2', 'only the two headings outside fences start blocks' );
+    $self->eq_or_die( shape( $doc->{blocks}[1] ), 'L F5 F5 F5', 'each fence holds the other marker and the shorter run as text' );
+    $self->eq_or_die( $left, 0, 'the raw list ends empty' );
+    $self->eq_or_die( join( '', $doc->lines() ), $text, 'the lines read back as written' );
+    my ($indented) = cut_doc("## A\n   ```\n## in\n  ```  \n## B\n    ```\n## C\n");
+    $self->eq_or_die( index_text( $indented->{headers} ), 'A=1 B=2 C=3', 'up to three spaces open and close; four open nothing' );
+    return 1;
+}
+
+sub test_heading_inside_inner_block_cuts_nothing
+{
+    my ($self) = @_;
+    require AAPP::Doc::Plan;
+    my $doc = AAPP::Doc::Plan->from_text( "# T\n## Notes\n````\n```\n## inner\n### inner sub\n```\n````\n### Real\nline\n", '' );
+    $self->eq_or_die( join( ' ', $doc->sections() ), 'Notes', 'no block from the inner heading' );
+    my ( $list, $index ) = $doc->sub_blocks('Notes');
+    $self->eq_or_die( index_text($index), 'Real=2', 'no sub-block from the inner heading' );
+    $self->eq_or_die( shape($list), 'L F6 [L L]', 'the fence stays one item before the sub-block' );
+    return 1;
+}
+
+sub test_unclosed_fence_runs_to_end
+{
+    my ($self) = @_;
+    my ( $doc, undef, $left ) = cut_doc("# T\n## A\n```\n## B\ntext\n");
+    $self->eq_or_die( index_text( $doc->{headers} ), 'A=1', 'no heading after an unclosed opener' );
+    $self->eq_or_die( shape( $doc->{blocks}[1] ), 'L F3', 'the fence runs to the end' );
+    $self->eq_or_die( $left, 0, 'every line taken' );
+    return 1;
+}
+
+sub test_fence_is_one_item_round_trip
+{
+    my ($self) = @_;
+    require AAPP::Doc::Plan;
+    my %cases = (
+        'fence-lf.md'   => "# T\n\n## A\n```perl\n## x\n```\ntext ✓\n~~~\n```\n~~~\n## B\n````\n```\n````",
+        'fence-crlf.md' => "# T\r\n## A\r\n```\r\n## x\r\n```\r\n## B\r\n",
+    );
+    foreach my $name ( sort keys %cases ) {
+        my $bytes = Encode::encode( 'UTF-8', $cases{$name} );
+        my $path  = scratch_file( $self, $name, $bytes );
+        my ( undef, $doc ) = AAPP::Doc::Plan->doc_read($path);
+        my @fences = grep { ref($_) eq 'HASH' && $_->{kind} eq 'fence' } map { @{$_} } @{ $doc->{blocks} }[ 1 .. $#{ $doc->{blocks} } ];
+        $self->eq_or_die( scalar(@fences), $name eq 'fence-lf.md' ? 3 : 1, "$name: each fence one item" );
+        $self->eq_or_die( ( $doc->save() )[0], RETURN_OK, "$name saves" );
+        $self->eq_or_die( raw($path), $bytes, "$name is byte-identical" );
+    }
+    return 1;
+}
+
+sub test_cut_stops_at_stop_line
+{
+    my ($self) = @_;
+    my $stop = '<!-- STOP -->';
+    my ( $doc, $at, $left ) = cut_doc( "# T\n## A\n```\n$stop\n```\n## B\n$stop\n## C\nx\n", $stop );
+    $self->eq_or_die( index_text( $doc->{headers} ), 'A=1 B=2', 'a heading after the stop line cuts nothing' );
+    $self->eq_or_die( shape( $doc->{blocks}[1] ), 'L F3', 'a stop line inside a fence stops nothing' );
+    $self->eq_or_die( $at, 3, 'the stop block order' );
+    $self->eq_or_die( join( '', @{ $doc->{blocks}[3] } ), "$stop\n## C\nx\n", 'from the stop line to the end, one block' );
+    $self->eq_or_die( $left, 0, 'every line taken' );
+    my ( undef, $none ) = cut_doc( "# T\n## A\n", $stop );
+    $self->true_or_die( !defined $none, 'no stop line: no stop block' );
+    return 1;
+}
+
+sub test_default_section_key
+{
+    my ($self) = @_;
+    my ($doc) = cut_doc("# T\n## 📦 6. Change Log & Refinement History\n## Plain\n");
+    $self->eq_or_die( index_text( $doc->{headers} ), 'Change Log & Refinement History=1 Plain=2', 'each key is the heading name, glyph and number removed' );
+    $self->eq_or_die( $doc->section_key("## 💥 4. Blast Radius\n"), 'Blast Radius', 'the parent key' );
+    return 1;
+}
+
+sub test_line_number_counts_items
+{
+    my ($self) = @_;
+    require AAPP::Doc::Plan;
+    my $doc = AAPP::Doc::Plan->from_text( "# T\n## Notes\n```\nx\n```\n### Sub\n- [ ] line\n## Next\n", '' );
+    $doc->sub_blocks('Notes');
+    $self->eq_or_die( $doc->line_number( 1, 1 ),    3, 'the fence item' );
+    $self->eq_or_die( $doc->line_number( 1, 2 ),    6, 'the item after a fence item' );
+    $self->eq_or_die( $doc->line_number( 1, 2, 1 ), 7, 'a line inside a sub-block' );
+    $self->eq_or_die( $doc->line_number( 2, 0 ),    8, 'the next block' );
+    return 1;
+}
+
+# The markdown file the heading_section tests read: headings from '#' to '####', fences between them.
+our @MARKDOWN = ( '# Title', '## Modules', '### Doc', 'doc text', '#### Detail', 'detail text', '### Plan', 'plan text', '## Flows', 'flow text' );
+
+sub test_heading_section_any_level
+{
+    my ($self) = @_;
+    my $sec = AAPP::Doc::heading_section( \@MARKDOWN, '### Doc' );
+    $self->eq_or_die( join( '|', @{$sec} ), '### Doc|doc text|#### Detail|detail text', 'a level-3 section ends at the next level-3 heading' );
+    $sec = AAPP::Doc::heading_section( \@MARKDOWN, '#### Detail' );
+    $self->eq_or_die( join( '|', @{$sec} ), '#### Detail|detail text', 'a level-4 section ends at a higher heading' );
+    $sec = AAPP::Doc::heading_section( \@MARKDOWN, '## Flows' );
+    $self->eq_or_die( join( '|', @{$sec} ), '## Flows|flow text', 'the last section runs to the end' );
+    $self->true_or_die( !defined AAPP::Doc::heading_section( \@MARKDOWN, '### Absent' ), 'an absent heading gives undef' );
+    $self->true_or_die( !defined AAPP::Doc::heading_section( \@MARKDOWN, '## Doc' ), 'the same name at another level is another heading' );
+    return 1;
+}
+
+sub test_heading_section_skips_fences
+{
+    my ($self) = @_;
+    my @lines = ( '## Modules', '````markdown', '## Modules', '```', '## Flows', '```', '````', 'after', '~~~', '## Flows', '~~~', '## Flows', 'flow text' );
+    my $sec = AAPP::Doc::heading_section( \@lines, '## Modules' );
+    $self->eq_or_die( scalar( @{$sec} ), 11, 'headings inside the fences neither end nor start the section' );
+    $sec = AAPP::Doc::heading_section( \@lines, '## Flows' );
+    $self->eq_or_die( join( '|', @{$sec} ), '## Flows|flow text', 'the heading outside the fences is found' );
+    return 1;
+}
+
+sub test_heading_replace_in_place
+{
+    my ($self) = @_;
+    my @lines = @MARKDOWN;
+    $self->eq_or_die( AAPP::Doc::heading_replace( \@lines, '### Doc', [ '### Doc', 'new text' ] ), 1, 'replaced' );
+    $self->eq_or_die( join( '|', @lines ), '# Title|## Modules|### Doc|new text|### Plan|plan text|## Flows|flow text', 'the section and its sub-sections replaced, the lines around unchanged' );
+    my @twice = ( '## A', 'one', '## A', 'two' );
+    AAPP::Doc::heading_replace( \@twice, '## A', ['## A', 'new'] );
+    $self->eq_or_die( join( '|', @twice ), '## A|new|## A|two', 'the first section only' );
+    my @same = @MARKDOWN;
+    $self->eq_or_die( AAPP::Doc::heading_replace( \@same, '### Absent', ['x'] ), 0, 'an absent heading gives 0' );
+    $self->eq_or_die( join( '|', @same ), join( '|', @MARKDOWN ), 'and changes nothing' );
     return 1;
 }
 

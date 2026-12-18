@@ -279,6 +279,23 @@ sub test_block_order_rules
     return 1;
 }
 
+sub test_nested_fences
+{
+    my ($self) = @_;
+    my $fence = "````markdown\n## Modules\n```perl\n## not a section\n### nor a sub-block\n```\n````\n";
+    my $text  = $GROUP =~ s/(### ARCHITECTURE\.md\n)No changes\.\n/$1$fence/r;
+    my $doc   = group_doc($text);
+    $self->eq_or_die( join( ' / ', $doc->sections() ), join( ' / ', group_doc($GROUP)->sections() ), 'no section from inside the fence' );
+    my $list = $doc->section_list('Architecture & Codemap');
+    my @fences = grep { ref($_) eq 'HASH' && $_->{kind} eq 'fence' } @{$list};
+    $self->eq_or_die( scalar(@fences) . ' ' . scalar( @{ $fences[0]{lines} } ), '1 7', 'the four-backtick fence is one item, the inner block inside it' );
+    $self->eq_or_die( join( ' | ', $doc->order_check() ), '', 'the group still passes its order check' );
+    my ( undef, $spec ) = $doc->render_spec();
+    $self->true_or_die( index( $spec, $fence ) > 0 && index( $spec, 'AAPP-GROUP-SPEC:END' ) < 0, 'the spec holds the fence and stops at the delimiter', $spec );
+    $self->eq_or_die( $doc->text(), $text, 'read back as written' );
+    return 1;
+}
+
 sub test_render_spec_stops_at_delimiter
 {
     my ($self) = @_;

@@ -53,8 +53,7 @@ our @LANDINGS = ( 'feature', 'parent' );
 sub section_key
 {
     my ( $self, $line ) = @_;
-    my ( undef, $name ) = AAPP::Doc::heading($line);
-    $name //= '';
+    my $name = AAPP::Doc::section_key( $self, $line );
     foreach my $s (@SECTIONS) {
         my $key = $s->[1];
         return $key if $name eq $key || index( $name, "$key " ) == 0;
@@ -267,17 +266,16 @@ sub remove_member
 # ------------------------------------------------------------------------------
 
 # Usage     : my @lines = $doc->_spec_lines()
-# Purpose   : The lines from the title up to the specification delimiter (outside code fences), the
-#             delimiter left out.
+# Purpose   : The lines from the title up to the specification delimiter (a line of a block, never inside
+#             a fence item), the delimiter left out.
 # Returns   : The lines, or undef when the document has no delimiter.
 sub _spec_lines
 {
     my ($self) = @_;
-    my @lines  = $self->lines();
-    my @inside = AAPP::Doc::fenced( \@lines );
-    foreach my $i ( 0 .. $#lines ) {
-        next if $inside[$i];
-        return [ @lines[ 0 .. $i - 1 ] ] if AAPP::Doc::bare( $lines[$i] ) eq $SPEC_END;
+    my @before;
+    foreach my $item ( map { ref($_) eq 'ARRAY' ? @{$_} : $_ } map { @{$_} } @{ $self->{blocks} } ) {
+        return \@before if !ref($item) && AAPP::Doc::bare($item) eq $SPEC_END;
+        push @before, $self->_flatten($item);
     }
     return;
 }

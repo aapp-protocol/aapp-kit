@@ -88,36 +88,10 @@ sub plan_read
 sub cut
 {
     my ( $self, $raw ) = @_;
-    my @inside = AAPP::Doc::fenced($raw);
-    my @starts;
-    my $custom;
-    foreach my $i ( 0 .. $#{$raw} ) {
-        next if $inside[$i];
-        my $first = substr( $raw->[$i], 0, 1 );
-        if ( $first eq '<' && AAPP::Doc::bare( $raw->[$i] ) eq $CUSTOM_MARKER ) {
-            $custom = $i;
-            last;
-        }
-        push @starts, $i if $first eq '#' && substr( $raw->[$i], 0, 3 ) eq '## ';
-    }
-    my @bounds = ( @starts, $custom // scalar( @{$raw} ) );
-    my $taken  = 0;
-    my @head   = splice( @{$raw}, 0, $bounds[0] );
-    $taken += @head;
-    $self->{head}    = {};
-    $self->{headers} = {};
-    $self->{blocks}  = [ $self->_cut_head( \@head ) ];
-    foreach my $k ( 0 .. $#starts ) {
-        my @section = splice( @{$raw}, 0, $bounds[ $k + 1 ] - $taken );
-        $taken += @section;
-        push @{ $self->{blocks} }, \@section;
-        my $key = $self->section_key( $section[0] );
-        $self->{headers}{$key} //= $#{ $self->{blocks} };
-    }
-    if ( @{$raw} ) {
-        push @{ $self->{blocks} }, [ splice( @{$raw}, 0 ) ];
-        $self->{custom} = $#{ $self->{blocks} };
-    }
+    my $custom = $self->cut_sections( $raw, $CUSTOM_MARKER );
+    $self->{custom} = $custom if defined $custom;
+    $self->{head}   = {};
+    $self->{blocks}[0] = $self->_cut_head( $self->{blocks}[0] );
     return 1;
 }
 
@@ -234,6 +208,9 @@ sub render_item
 {
     my ( $self, $item ) = @_;
     my $kind = $item->{kind};
+    if ( $kind eq 'fence' ) {
+        return $self->SUPER::render_item($item);
+    }
     if ( $kind eq 'stray' ) {
         return ( $item->{line} );
     }
@@ -501,14 +478,14 @@ sub change_log_add
 }
 
 # Usage     : my @lines = $doc->open_questions()
-# Purpose   : The unchecked questions ('* [ ]') of the Open Questions section, outside code fences.
+# Purpose   : The unchecked questions ('* [ ]') of the Open Questions section, fence items skipped.
 # Returns   : The lines, without their endings.
 sub open_questions
 {
     my ($self) = @_;
-    my @lines  = $self->section_lines('Open Questions');
-    my @inside = AAPP::Doc::fenced( \@lines );
-    return map { AAPP::Doc::bare( $lines[$_] ) } grep { !$inside[$_] && ( $lines[$_] =~ s/^\s+//r ) =~ /^\*\s*\[\s\]/ } 0 .. $#lines;
+    my $list = $self->section_list('Open Questions') // return ();
+    my @lines = grep { !ref($_) } map { ref($_) eq 'ARRAY' ? @{$_} : $_ } @{$list}[ 1 .. $#{$list} ];
+    return map { AAPP::Doc::bare($_) } grep { ( $_ =~ s/^\s+//r ) =~ /^\*\s*\[\s\]/ } @lines;
 }
 
 # Usage     : my $n = $doc->lock_marked()
@@ -538,8 +515,7 @@ sub lock_marked
 sub section_key
 {
     my ( $self, $line ) = @_;
-    my ( undef, $name ) = AAPP::Doc::heading($line);
-    $name //= '';
+    my $name = AAPP::Doc::section_key( $self, $line );
     foreach my $h (@HEADERS) {
         my $key = $h->[1];
         return $key if $name eq $key || index( $name, "$key " ) == 0;
@@ -667,8 +643,9 @@ sub remove_section
 
 # Usage     : my ($list, $index) = $doc->sub_blocks('Blast Radius')
 # Purpose   : Cuts a section into its level-3 sub-blocks (once): the section's list keeps its heading and
-#             the lines before the first '### ', then one list per level-3 heading outside a fence; the
-#             index gives each sub-block's name (glyph removed) its position.
+#             the items before the first '### ', then one list per level-3 heading line (a fence item
+#             stays in the sub-block it sits in); the index gives each sub-block's name (glyph removed)
+#             its position.
 # Returns   : (the section's list, its index hash), or () when the section is not there.
 sub sub_blocks
 {
@@ -678,22 +655,16 @@ sub sub_blocks
     if ( $self->{subs}{$list} ) {
         return ( $list, $self->{subs}{$list} );
     }
-    my @lines  = @{$list};
-    my @inside = AAPP::Doc::fenced( \@lines );
     my ( @out, %index, $cur );
-    foreach my $i ( 0 .. $#lines ) {
-        my ( $level, $name ) = $inside[$i] ? () : AAPP::Doc::heading( $lines[$i] );
+    foreach my $item ( @{$list} ) {
+        my ( $level, $name ) = ref($item) ? () : AAPP::Doc::heading($item);
         if ( defined $level && $level == 3 ) {
-            $cur = [ $lines[$i] ];
+            $cur = [$item];
             push @out, $cur;
             $index{$name} //= $#out;
             next;
         }
-        if ($cur) {
-            push @{$cur}, $lines[$i];
-        } else {
-            push @out, $lines[$i];
-        }
+        push @{ $cur // \@out }, $item;
     }
     @{$list} = @out;
     $self->{subs}{$list} = \%index;
@@ -907,30 +878,24 @@ sub order_check
     my @defs = @{ $FIELDS{plan} };
     my %rank = map { $defs[$_][0] => $_ } 0 .. $#defs;
     my $last = -1;
-    my $pos  = 0;
     foreach my $i ( 0 .. $#{$head} ) {
         my $item = $head->[$i];
-        if ( !ref($item) ) {
-            $pos++;
-            next;
-        }
+        next if !ref($item);
         if ( $item->{kind} eq 'stray' ) {
-            $note->( 0, $pos, 'a stray line among the header fields' );
+            $note->( 0, $i, 'a stray line among the header fields' );
         } elsif ( $item->{kind} eq 'protocol' ) {
             if ( index( $item->{lines}[0], $PROTOCOL_START ) != 0 ) {
-                $note->( 0, $pos, "a stray line before the protocol block's start marker" );
+                $note->( 0, $i, "a stray line before the protocol block's start marker" );
             }
         } elsif ( defined $rank{ $item->{name} } ) {
             if ( $rank{ $item->{name} } < $last ) {
-                $note->( 0, $pos, "the field '$item->{name}' is out of order" );
+                $note->( 0, $i, "the field '$item->{name}' is out of order" );
             }
             $last = $rank{ $item->{name} } if $rank{ $item->{name} } > $last;
         }
-        my @rendered = $self->render_item($item);
-        $pos += @rendered;
     }
     if ( !grep { ref($_) && $_->{kind} eq 'protocol' } @{$head} ) {
-        $note->( 0, $pos ? $pos - 1 : 0, 'the plan has no protocol block' );
+        $note->( 0, @{$head} ? $#{$head} : 0, 'the plan has no protocol block' );
     }
     foreach my $d ( grep { $_->[1] eq 'default' } @defs ) {
         if ( !defined $self->{head}{ $d->[0] } ) {
@@ -982,13 +947,17 @@ sub _lines_check
     foreach my $c (@checks) {
         my ( $key, $is, $ok, $what ) = @{$c};
         my $order = $self->section($key) // next;
-        my @lines  = $self->_flatten( $self->{blocks}[$order] );
-        my @inside = AAPP::Doc::fenced( \@lines );
-        foreach my $i ( 0 .. $#lines ) {
-            next if $inside[$i];
-            my $bare = AAPP::Doc::bare( $lines[$i] );
-            if ( $is->($bare) && !$ok->($bare) ) {
-                push @problems, 'line ' . $self->line_number( $order, $i ) . ": $what";
+        my $list  = $self->{blocks}[$order];
+        foreach my $i ( 0 .. $#{$list} ) {
+            my $item = $list->[$i];
+            my @at   = ref($item) eq 'ARRAY' ? map { [ $i, $_ ] } 0 .. $#{$item} : ( [$i] );
+            foreach my $path (@at) {
+                my $line = @{$path} > 1 ? $item->[ $path->[1] ] : $item;
+                next if ref($line);
+                my $bare = AAPP::Doc::bare($line);
+                if ( $is->($bare) && !$ok->($bare) ) {
+                    push @problems, 'line ' . $self->line_number( $order, @{$path} ) . ": $what";
+                }
             }
         }
     }

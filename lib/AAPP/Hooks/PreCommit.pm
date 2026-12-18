@@ -136,26 +136,35 @@ sub _changelog_plan_matches
     return 0;
 }
 
-# Usage     : my ($rest, @amends) = _split_amendments($section_text)
-# Purpose   : A §4 text apart from its '### Amendments' subsection (up to the next heading or rule).
-# Returns   : (the other lines joined, the subsection's lines).
+# Usage     : my ($rest, @amends) = _split_amendments($doc)
+# Purpose   : A plan's §4 apart from its '### Amendments' sub-block (its lines up to its trailing blank
+#             lines and rule; a fence item in it stays with the rest).
+# Returns   : (the other lines joined, the sub-block's lines), without their endings.
 sub _split_amendments
 {
-    my ($text) = @_;
-    my $amends = ( AAPP::Doc::heading($AAPP::State::AMENDS_HEADING) )[1];
-    my ( $in, @rest, @am ) = (0);
-    foreach my $line ( split( /\n/, $text ) ) {
-        my ( $level, $name ) = AAPP::Doc::heading($line);
-        if ( ( defined $level && $level <= 3 ) || $line =~ s/\s+$//r eq '---' ) {
-            $in = defined $level && $level == 3 && $name eq $amends ? 1 : 0;
-            next if $in;
+    my ($doc) = @_;
+    my ($list) = $doc->sub_blocks('Blast Radius');
+    return ('') if !$list;
+    my $sub = $doc->sub_block( 'Blast Radius', ( AAPP::Doc::heading($AAPP::State::AMENDS_HEADING) )[1] );
+    my ( @rest, @am );
+    foreach my $item ( @{$list} ) {
+        if ( !$sub || !ref($item) || $item != $sub ) {
+            push @rest, $doc->_flatten($item);
+            next;
         }
-        push @{ $in ? \@am : \@rest }, $line;
+        my $end = AAPP::Doc::Plan::_content_end($sub);
+        foreach my $i ( 1 .. $#{$sub} ) {
+            if ( $i < $end && !ref( $sub->[$i] ) ) {
+                push @am, $sub->[$i];
+            } else {
+                push @rest, $doc->_flatten( $sub->[$i] );
+            }
+        }
     }
-    return ( join( "\n", @rest ), @am );
+    return ( join( "\n", map { AAPP::Doc::bare($_) } @rest ), map { AAPP::Doc::bare($_) } @am );
 }
 
-# Usage     : my $valid = _lock_amendments_only($head_sec4, $idx_sec4)
+# Usage     : my $valid = _lock_amendments_only($head_doc, $idx_doc)
 # Purpose   : §4 changed by amendment records only (P-130): entries under '### Amendments' (deviations,
 #             a plan's own requests and their states, an owner's landed records), and Target Files lines
 #             '- [x] `<path>` -> R<n> (by P-<id>)' whose record is there too. No deviation or record is
@@ -163,9 +172,9 @@ sub _split_amendments
 # Returns   : 1 or 0.
 sub _lock_amendments_only
 {
-    my ( $head_sec4, $idx_sec4 ) = @_;
-    my ( $h_rest, @h_am ) = _split_amendments($head_sec4);
-    my ( $i_rest, @i_am ) = _split_amendments($idx_sec4);
+    my ( $head_doc, $idx_doc ) = @_;
+    my ( $h_rest, @h_am ) = _split_amendments($head_doc);
+    my ( $i_rest, @i_am ) = _split_amendments($idx_doc);
     my @h = split( /\n/, $h_rest );
     my ( $hi, @added ) = (0);
     foreach my $line ( split( /\n/, $i_rest ) ) {
@@ -191,41 +200,27 @@ sub _lock_amendments_only
     return 1;
 }
 
-# Usage     : my ($fences, $outside) = _lock_group_fences($group_plan_text)
-# Purpose   : Parses Architecture & Codemap four-backtick code fences and non-fenced content.
-# Returns   : List of (hash ref of heading => body, string of content outside code fences).
+# Usage     : my ($fences, $outside) = _lock_group_fences($group_doc)
+# Purpose   : A group plan's Architecture & Codemap: each fence item's body by its first non-blank line,
+#             and the non-blank lines outside fence items (base lines and the spec delimiter left out).
+# Returns   : (hash ref of heading => body, string of content outside fence items).
 sub _lock_group_fences
 {
-    my ($text) = @_;
+    my ($doc) = @_;
     my %fences;
     my $outside = '';
-    my $infence = 0;
-    my $cur_heading = '';
-    my @cur_body;
-
-    my @lines = map { AAPP::Doc::bare($_) } AAPP::Doc::Plan->from_text( $text, '' )->section_lines('Architecture & Codemap');
-    foreach my $line (@lines) {
-        next if !$infence && index( $line, '<!--' ) == 0 && index( $line =~ s/^<!--\s*//r, 'aapp-base:' ) == 0;
-        next if !$infence && $line eq $AAPP::Doc::Group::SPEC_END;
-
-        if ( substr( $line, 0, 4 ) eq '````' ) {
-            if ($infence) {
-                $fences{$cur_heading} = join( "\n", @cur_body );
-                $infence = 0;
-                $cur_heading = '';
-                @cur_body = ();
-            } else {
-                $infence = 1;
-            }
+    my $list    = $doc->section_list('Architecture & Codemap') or return ( {}, '' );
+    foreach my $item ( @{$list}[ 1 .. $#{$list} ] ) {
+        if ( ref($item) eq 'HASH' && $item->{kind} eq 'fence' ) {
+            my @lines = map { AAPP::Doc::bare($_) } @{ $item->{lines} };
+            my @body  = @lines[ 1 .. $#lines - 1 ];
+            my ($heading) = grep {/\S/} @body;
+            $fences{ $heading // '' } = join( "\n", @body );
             next;
         }
-
-        if ($infence) {
-            if ( $cur_heading eq '' && $line =~ /\S/ ) {
-                $cur_heading = $line;
-            }
-            push @cur_body, $line;
-        } else {
+        foreach my $line ( map { AAPP::Doc::bare($_) } $doc->_flatten($item) ) {
+            next if index( $line, '<!--' ) == 0 && index( $line =~ s/^<!--\s*//r, 'aapp-base:' ) == 0;
+            next if $line eq $AAPP::Doc::Group::SPEC_END;
             $outside .= "\n$line" if $line =~ /\S/;
         }
     }
@@ -764,14 +759,14 @@ sub run
         }
 
         # Amendment records are not design (P-130)
-        if ( $head_sec4 ne $idx_sec4 && $sec2_ok && _lock_amendments_only( $head_sec4, $idx_sec4 ) ) {
+        if ( $head_sec4 ne $idx_sec4 && $sec2_ok && _lock_amendments_only( $head_doc, $idx_doc ) ) {
             $design_violation = '';
         }
 
         # Group plan Architecture & Codemap check
         if ($is_group) {
-            my ( $h_fences, $h_out ) = _lock_group_fences($head_content);
-            my ( $i_fences, $i_out ) = _lock_group_fences($idx_content);
+            my ( $h_fences, $h_out ) = _lock_group_fences($head_doc);
+            my ( $i_fences, $i_out ) = _lock_group_fences($idx_doc);
             if ( $h_out ne $i_out ) {
                 $design_violation = ( $design_violation ne '' ? "$design_violation and " : '' ) . "the group's ## Architecture & Codemap (text outside its sections)";
             } else {

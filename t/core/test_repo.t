@@ -54,7 +54,7 @@ sub sub_lines
 {
     my ( $doc, $key, $name ) = @_;
     my $sub = $doc->sub_block( $key, $name ) or return ();
-    return map { AAPP::Doc::bare($_) } @{$sub}[ 1 .. $#{$sub} ];
+    return map { AAPP::Doc::bare($_) } map { $doc->_flatten($_) } @{$sub}[ 1 .. $#{$sub} ];
 }
 
 sub test_branches_and_remotes

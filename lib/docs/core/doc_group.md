@@ -40,6 +40,7 @@ Run: `aapp test doc_group`
 - `t/core/doc_group.t::test_sync_members_header` -> `* **Members:**` follows §3
 - `t/core/doc_group.t::test_fixed_forms_without_regex` -> member lines, the Members field and decision lines parse on their separators; a member line renders back unchanged; other lines are no member line
 - `t/core/doc_group.t::test_block_order_rules` -> a standard group passes; out of order, twice, a wrong number, a number on an unnumbered default section, a numbered own section and a missing section are refused; a heading inside a fence is text
+- `t/core/doc_group.t::test_nested_fences` -> a four-backtick fence holding a three-backtick block stays one fence in a group's Architecture & Codemap
 - `t/core/doc_group.t::test_render_spec_stops_at_delimiter` -> `render_spec` holds nothing after `<!-- AAPP-GROUP-SPEC:END -->`; a plan without it is refused, the delimiter named
 - `t/core/doc_group.t::test_render_spec_appends_decisions` -> the D lines follow the spec; R lines and the change log never; `spec_data` gives the same
 - `t/core/doc_group.t::test_plan_kind` -> `AAPP::State::plan_kind` gives `group` for a group title, `mini` for a mini plan file name (issue fix, amendment), `plan` otherwise; a direct call on fixture files

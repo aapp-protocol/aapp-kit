@@ -139,16 +139,28 @@ sub _view
             $view{kind}   = $doc->kind();
             $view{fields} = { map { ( $_ => $doc->field($_) ) } reverse $doc->field_names() };
             $view{head}   = [ map { AAPP::Doc::bare($_) } $doc->_flatten( $doc->{blocks}[0] ) ];
-            my $last = defined $doc->{custom} ? $doc->{custom} - 1 : $#{ $doc->{blocks} };
-            foreach my $b ( 1 .. $last ) {
-                my @lines = map { AAPP::Doc::bare($_) } $doc->_flatten( $doc->{blocks}[$b] );
-                my $heading = shift @lines;
-                push @{ $view{sections} }, { key => $doc->section_key($heading), heading => $heading, lines => \@lines };
-            }
+            $view{sections} = _section_views($doc);
         }
     }
     $plan_views{$file} = \%view;
     return \%view;
+}
+
+# Usage     : my $sections = _section_views($doc)
+# Purpose   : A plan document's sections before its custom block, each { key, heading, lines }: its lines
+#             without their endings, each fence item kept as the item.
+# Returns   : Array ref of the sections, in order.
+sub _section_views
+{
+    my ($doc) = @_;
+    my @sections;
+    my $last = defined $doc->{custom} ? $doc->{custom} - 1 : $#{ $doc->{blocks} };
+    foreach my $b ( 1 .. $last ) {
+        my @lines = map { ref($_) ? $_ : AAPP::Doc::bare($_) } @{ $doc->{blocks}[$b] };
+        my $heading = shift @lines;
+        push @sections, { key => $doc->section_key($heading), heading => $heading, lines => \@lines };
+    }
+    return \@sections;
 }
 
 # Usage     : my @lines = header_lines($plan_file)
@@ -413,21 +425,19 @@ sub _subsection_lines
 
 # Usage     : my @lines = _sub_lines(\@section_lines, 'Scope Requests' [, $with_note])
 # Purpose   : The lines under the level-3 heading of that name (glyph removed; with $with_note also the name
-#             followed by ' (…)') in a section's lines, up to the next heading; fenced lines are left out.
+#             followed by ' (…)') in a section's lines, up to the next heading; fence items are left out.
 # Returns   : List of lines.
 sub _sub_lines
 {
     my ( $lines, $name, $with_note ) = @_;
-    my @inside = AAPP::Doc::fenced($lines);
     my ( $in, @out );
-    foreach my $i ( 0 .. $#{$lines} ) {
-        next if $inside[$i];
-        my ( $level, $text ) = AAPP::Doc::heading( $lines->[$i] );
+    foreach my $line ( grep { !ref($_) } @{$lines} ) {
+        my ( $level, $text ) = AAPP::Doc::heading($line);
         if ( defined $level ) {
             $in = $level == 3 && ( $text eq $name || ( $with_note && ( index( $text, "$name (" ) == 0 || index( $text, "$name(" ) == 0 ) ) ) ? 1 : 0;
             next;
         }
-        push @out, $lines->[$i] if $in;
+        push @out, $line if $in;
     }
     return @out;
 }
@@ -534,7 +544,7 @@ sub claims_for_path
         if ( is_group_plan($pf) || ( AAPP::Config::plan_status_slug($pf) // '' ) ne 'in-development' ) {
             next;
         }
-        my $landed = grep { my $e = AAPP::Doc::Plan::target_parse($_); $e && $e->{done} && $e->{path} eq $path && $e->{why} =~ /^R[0-9]+ \(by / } map { @{ $_->{lines} } } @{ _view($pf)->{sections} };
+        my $landed = grep { my $e = AAPP::Doc::Plan::target_parse($_); $e && $e->{done} && $e->{path} eq $path && $e->{why} =~ /^R[0-9]+ \(by / } grep { !ref($_) } map { @{ $_->{lines} } } @{ _view($pf)->{sections} };
         if ( grep { $_ eq $path } plan_target_paths($pf) and !$landed ) {
             my $id = plan_field( $pf, 'Plan ID' ) // File::Basename::basename( $pf, '.md' );
             push @claims, { plan => $id, via => 'target', n => '', state => '', ledger => '' };
@@ -607,14 +617,7 @@ sub text_section_paths
 {
     my ( $text, $mode ) = @_;
     my $doc = AAPP::Doc::Plan->from_text( $text // '', '' );
-    my @sections;
-    my $last = defined $doc->{custom} ? $doc->{custom} - 1 : $#{ $doc->{blocks} };
-    foreach my $b ( 1 .. $last ) {
-        my @lines = map { AAPP::Doc::bare($_) } $doc->_flatten( $doc->{blocks}[$b] );
-        my $heading = shift @lines;
-        push @sections, { key => $doc->section_key($heading), heading => $heading, lines => \@lines };
-    }
-    return _paths_in( \@sections, $mode );
+    return _paths_in( _section_views($doc), $mode );
 }
 
 # Usage     : my @paths = _paths_in(\@sections, 'targets')
@@ -689,10 +692,8 @@ sub plan_has_required_test_files
 {
     my ($file) = @_;
     foreach my $s ( grep { $_->{key} eq 'Blast Radius' } @{ _view($file)->{sections} } ) {
-        my @inside = AAPP::Doc::fenced( $s->{lines} );
-        foreach my $i ( 0 .. $#{ $s->{lines} } ) {
-            next if $inside[$i];
-            my ( $level, $name ) = AAPP::Doc::heading( $s->{lines}[$i] );
+        foreach my $line ( grep { !ref($_) } @{ $s->{lines} } ) {
+            my ( $level, $name ) = AAPP::Doc::heading($line);
             if ( defined $level && $level == 3 && ( $name eq $REQUIRED_FILES_HEADING || index( $name, "$REQUIRED_FILES_HEADING (" ) == 0 ) ) {
                 return 1;
             }
@@ -769,7 +770,7 @@ sub plan_section
 {
     my ( $file, $key ) = @_;
     my ($s) = grep { $_->{key} eq $key } @{ _view($file)->{sections} };
-    return $s ? ( $s->{heading}, @{ $s->{lines} } ) : ();
+    return $s ? ( $s->{heading}, map { ref($_) ? map { AAPP::Doc::bare($_) } @{ $_->{lines} } : $_ } @{ $s->{lines} } ) : ();
 }
 
 # Usage     : my ($done, $total, $unit) = plan_progress($plan_file)
@@ -805,10 +806,8 @@ sub plan_progress
     my $total = 0;
     my $done  = 0;
     foreach my $s ( grep { $_->{key} eq 'Implementation Steps' } @{ _view($file)->{sections} } ) {
-        my @inside = AAPP::Doc::fenced( $s->{lines} );
-        foreach my $i ( 0 .. $#{ $s->{lines} } ) {
-            next if $inside[$i];
-            my $item = $s->{lines}[$i] =~ s/^\s+//r;
+        foreach my $line ( grep { !ref($_) } @{ $s->{lines} } ) {
+            my $item = $line =~ s/^\s+//r;
             next if substr( $item, 0, 3 ) ne '- [' || substr( $item, 4, 1 ) ne ']';
             my $tick = substr( $item, 3, 1 );
             next if index( ' xX', $tick ) < 0;

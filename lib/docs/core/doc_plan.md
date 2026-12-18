@@ -25,6 +25,8 @@ Run: `aapp test doc_plan`
 
 - `t/core/doc_plan.t::test_headings_by_name` -> a section is found by name whatever its number; a plan's own `## 7.` stays apart from `Implementation Review`
 - `t/core/doc_plan.t::test_level3_inside_their_section` -> level-3 names are found inside their section; the same name in two sections is two sub-blocks
+- `t/core/doc_plan.t::test_sub_blocks_keep_fence_items` -> a fence item stays inside its sub-block; a heading in it opens none
+- `t/core/doc_plan.t::test_open_questions_skip_fences` -> an unchecked question inside a fence is not listed
 - `t/core/doc_plan.t::test_missing_section_placed_by_headers` -> a missing default section is placed by `@HEADERS`, before the custom block; the index equals a fresh read
 - `t/core/doc_plan.t::test_sections_added_and_removed_keep_sub_blocks` -> `default_heading` names a default section's heading; a sub-block cut earlier stays found after a section is added or removed; the index and the custom block equal a fresh read
 - `t/core/doc_plan.t::test_head_block_fields` -> fields in their order, Created / Last Refined and Aborted / Reason cut and joined at ` | `, a new field placed by the kind's order, a removed field gone; the protocol version read

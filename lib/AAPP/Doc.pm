@@ -15,9 +15,9 @@ use AAPP::Logger ();
 use AAPP::Paths ();
 use AAPP::Text ();
 
-# The character a code fence is made of, and how many open one.
-our $FENCE_CHAR = '`';
-our $FENCE_MIN  = 3;
+# The characters a code fence is made of, and how many of one open it.
+our @FENCE_CHARS = ( '`', '~' );
+our $FENCE_MIN   = 3;
 
 # A document is held as blocks, each block its own list; a kind (AAPP::Doc::Plan, …) says where to cut
 # and how a non-line item renders. Nothing here knows what the lines say.
@@ -114,13 +114,98 @@ sub cut
     return 1;
 }
 
+# Usage     : my $stop_order = $doc->cut_sections(\@raw, $stop)
+# Purpose   : Moves the raw list's lines into blocks: the head lines up to the first '## ' outside a
+#             fence, one block per such heading (each fence in it one item), and from the stop line
+#             (outside a fence) to the end one block, uncut. Keys come from section_key.
+# Returns   : The stop block's order, or undef when no stop line was met.
+sub cut_sections
+{
+    my ( $self, $raw, $stop ) = @_;
+    my @head;
+    my $block = \@head;
+    my ( $marker, $item, $stop_order );
+    $self->{blocks}  = [ \@head ];
+    $self->{headers} = {};
+    while ( @{$raw} ) {
+        my $line = shift( @{$raw} );
+        if ( defined $marker ) {
+            push @{ $item ? $item->{lines} : $block }, $line;
+            if ( _fence_closes( $marker, $line ) ) {
+                undef $marker;
+                undef $item;
+            }
+            next;
+        }
+        if ( defined $stop && bare($line) eq $stop ) {
+            push @{ $self->{blocks} }, [ $line, splice( @{$raw}, 0 ) ];
+            $stop_order = $#{ $self->{blocks} };
+            last;
+        }
+        if ( substr( $line, 0, 3 ) eq '## ' ) {
+            $block = [$line];
+            push @{ $self->{blocks} }, $block;
+            $self->{headers}{ $self->section_key($line) } //= $#{ $self->{blocks} };
+            next;
+        }
+        $marker = _fence_open($line);
+        if ( defined $marker && $block != \@head ) {
+            $item = { kind => 'fence', lines => [$line] };
+            push @{$block}, $item;
+            next;
+        }
+        push @{$block}, $line;
+    }
+    return $stop_order;
+}
+
+# Usage     : my $marker = _fence_open($line)
+# Purpose   : Whether a line opens a code fence: up to three spaces, then $FENCE_MIN or more of one
+#             fence character; the rest of the line is the opener's.
+# Returns   : The run of fence characters, or undef.
+sub _fence_open
+{
+    my ($line) = @_;
+    foreach my $c (@FENCE_CHARS) {
+        my $q = quotemeta($c);
+        return $1 if $line =~ /\A {0,3}((?:$q){$FENCE_MIN,})/;
+    }
+    return;
+}
+
+# Usage     : if ( _fence_closes($marker, $line) ) { ... }
+# Purpose   : Whether a line closes the fence its opener's run started: up to three spaces, the same
+#             character at least as many times, then only spaces.
+# Returns   : 1 or 0.
+sub _fence_closes
+{
+    my ( $marker, $line ) = @_;
+    my $q = quotemeta( substr( $marker, 0, 1 ) );
+    my $n = length($marker);
+    return bare($line) =~ /\A {0,3}(?:$q){$n,} *\z/ ? 1 : 0;
+}
+
+# Usage     : my $key = $doc->section_key('## 📦 6. Change Log & Refinement History')
+# Purpose   : The name a block is found by: the heading's own name (glyph and number removed). A type
+#             with default sections overrides it.
+# Returns   : The key ('' for a line that is no heading).
+sub section_key
+{
+    my ( $self, $line ) = @_;
+    my ( undef, $name ) = heading($line);
+    return $name // '';
+}
+
 # Usage     : my @lines = $doc->render_item($hash)
-# Purpose   : The lines a non-line item of a block stands for. The parent holds lines only; a kind
-#             that keeps hashes in a block overrides it.
-# Returns   : The lines; dies on an item the kind does not render.
+# Purpose   : The lines a non-line item of a block stands for: a fence item's lines as read. A kind
+#             that keeps other hashes in a block overrides it and passes fence items here.
+# Returns   : The lines; dies on an item it does not render.
 sub render_item
 {
     my ( $self, $item ) = @_;
+    if ( $item->{kind} eq 'fence' ) {
+        return @{ $item->{lines} };
+    }
     die "AAPP: " . ref($self) . " holds an item it cannot render\n";
 }
 
@@ -233,19 +318,27 @@ sub remove
     return replace( $list, $index, $at, $n );
 }
 
-# Usage     : my $n = $doc->line_number($order, $i)
-# Purpose   : A line's number in the file, counted when needed: its position in block $order plus the
-#             lengths of the blocks before it.
+# Usage     : my $n = $doc->line_number($order, $i, $j, ...)
+# Purpose   : The file line an item starts on, counted when needed: the lines of the blocks before
+#             $order, of the first $i items of the block, and, inside its sub-block $i, of its first $j.
 # Returns   : The 1-based number.
 sub line_number
 {
-    my ( $self, $order, $i ) = @_;
+    my ( $self, $order, @at ) = @_;
     my $n = 0;
     foreach my $b ( 0 .. $order - 1 ) {
         my @lines = $self->_flatten( $self->{blocks}[$b] );
         $n += @lines;
     }
-    return $n + $i + 1;
+    my $list = $self->{blocks}[$order];
+    foreach my $i (@at) {
+        foreach my $k ( 0 .. $i - 1 ) {
+            my @lines = $self->_flatten( $list->[$k] );
+            $n += @lines;
+        }
+        $list = $list->[$i];
+    }
+    return $n + 1;
 }
 
 # ------------------------------------------------------------------------------
@@ -316,42 +409,58 @@ sub is_list_line
     return ( $two eq '- ' || $two eq '* ' ) ? 1 : 0;
 }
 
-# Usage     : if ( is_fence($line) ) { ... }
-# Purpose   : Whether a line opens or closes a code fence: at least $FENCE_MIN fence characters after
-#             optional spaces.
-# Returns   : 1 or 0.
-sub is_fence
+# Usage     : my $lines = heading_section(\@lines, '### Doc')
+# Purpose   : The section of any markdown file under that exact heading (outside fences): its heading line
+#             up to the next heading of the same or a higher level.
+# Returns   : Array ref of the lines as given, or undef when the heading is absent.
+sub heading_section
 {
-    my ($line) = @_;
-    my $at = 0;
-    while ( $at < length($line) && substr( $line, $at, 1 ) eq ' ' ) {
-        $at++;
-    }
-    return substr( $line, $at, $FENCE_MIN ) eq ( $FENCE_CHAR x $FENCE_MIN ) ? 1 : 0;
+    my ( $lines, $heading ) = @_;
+    my ( $start, $end ) = _heading_range( $lines, $heading );
+    return if !defined $start;
+    return [ @{$lines}[ $start .. $end - 1 ] ];
 }
 
-# Usage     : my @inside = fenced(\@lines)
-# Purpose   : For each line, whether it is part of a code fence (the fence lines included), so no
-#             selector matches it.
-# Returns   : A list of 1 or 0, one per line.
-sub fenced
+# Usage     : my $done = heading_replace(\@lines, '### Doc', \@body)
+# Purpose   : Splices @body in place of the first section under that heading (its heading line included).
+# Returns   : 1, or 0 when the heading is absent (the lines unchanged).
+sub heading_replace
 {
-    my ($lines) = @_;
-    my $open = 0;
-    my @inside;
-    foreach my $line ( @{$lines} ) {
-        if ( ref($line) ) {
-            push @inside, 0;
+    my ( $lines, $heading, $body ) = @_;
+    my ( $start, $end ) = _heading_range( $lines, $heading );
+    return 0 if !defined $start;
+    splice( @{$lines}, $start, $end - $start, @{$body} );
+    return 1;
+}
+
+# Usage     : my ($start, $end) = _heading_range(\@lines, '### Doc')
+# Purpose   : Where the first section under that exact heading lies, on the fence rule: headings inside a
+#             fence neither start nor end one.
+# Returns   : (its heading's position, the position after its last line), or () when the heading is absent.
+sub _heading_range
+{
+    my ( $lines, $heading ) = @_;
+    my $want = bare($heading);
+    my ($level) = heading($want);
+    return () if !defined $level;
+    my ( $marker, $start );
+    foreach my $i ( 0 .. $#{$lines} ) {
+        my $line = $lines->[$i];
+        if ( defined $marker ) {
+            undef $marker if _fence_closes( $marker, $line );
             next;
         }
-        if ( is_fence($line) ) {
-            push @inside, 1;
-            $open = !$open;
+        $marker = _fence_open($line);
+        next if defined $marker;
+        my ($l) = heading($line);
+        next if !defined $l;
+        if ( defined $start ) {
+            return ( $start, $i ) if $l <= $level;
             next;
         }
-        push @inside, $open ? 1 : 0;
+        $start = $i if bare($line) eq $want;
     }
-    return @inside;
+    return defined $start ? ( $start, scalar( @{$lines} ) ) : ();
 }
 
 # ------------------------------------------------------------------------------

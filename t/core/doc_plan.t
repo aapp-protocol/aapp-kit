@@ -96,11 +96,35 @@ sub test_level3_inside_their_section
     my $doc = plan_doc($PLAN);
     my $a   = $doc->sub_block( 'Technical Blueprint',  'Phase 1' );
     my $b   = $doc->sub_block( 'Implementation Steps', 'Phase 1' );
-    $self->eq_or_die( $a->[1], "```\n",          "the blueprint's Phase 1" );
+    $self->eq_or_die( $a->[1]{lines}[0], "```\n", "the blueprint's Phase 1, its fence one item" );
     $self->eq_or_die( $b->[1], "- [ ] Task 1.1\n", "the steps' Phase 1" );
     my $t = $doc->sub_block( 'Blast Radius', 'Target Files' );
     $self->eq_or_die( scalar( grep { defined AAPP::Doc::Plan::target_parse($_) } @{$t} ), 2, 'Target Files by the start of its name' );
     $self->eq_or_die( $doc->text(), $PLAN, 'cutting sub-blocks changes no text' );
+    return 1;
+}
+
+sub test_sub_blocks_keep_fence_items
+{
+    my ($self) = @_;
+    my $fence = "```text\n### 🛑 Out of Bounds (Do Not Touch)\n- [ ] `lib/x.pm` -> inside a fence.\n```\n";
+    my $text  = $PLAN =~ s/(- \[ \] `lib\/AAPP\/State\.pm` -> Accessors\.\n)/$1$fence/r;
+    my $doc   = plan_doc($text);
+    my ( $list, $index ) = $doc->sub_blocks('Blast Radius');
+    $self->eq_or_die( join( ' ', map {"$_=$index->{$_}"} sort keys %{$index} ), 'Out of Bounds (Do Not Touch)=2 Target Files (Modifications & Additions)=1', 'the heading in the fence opens no sub-block' );
+    my $t = $doc->sub_block( 'Blast Radius', 'Target Files' );
+    $self->eq_or_die( scalar( grep { ref($_) eq 'HASH' && $_->{kind} eq 'fence' } @{$t} ), 1, 'the fence item stays inside its sub-block' );
+    $self->eq_or_die( scalar( grep { !ref($_) && defined AAPP::Doc::Plan::target_parse($_) } @{$t} ), 2, 'its entries are the two outside the fence' );
+    $self->eq_or_die( $doc->text(), $text, 'cutting sub-blocks changes no text' );
+    return 1;
+}
+
+sub test_open_questions_skip_fences
+{
+    my ($self) = @_;
+    my $open = "## ❓ 5. Open Questions (Optional / Gate)\n* [ ] **Question 1:** open.\n```markdown\n* [ ] **Question 2:** an example.\n```\n* [x] **Question 3:** settled.\n\n";
+    my $doc  = plan_doc( $PLAN =~ s/(## 📊 Test Rewrite Reference)/$open$1/r );
+    $self->eq_or_die( join( ' | ', $doc->open_questions() ), '* [ ] **Question 1:** open.', 'only the unchecked question outside the fence' );
     return 1;
 }
 
