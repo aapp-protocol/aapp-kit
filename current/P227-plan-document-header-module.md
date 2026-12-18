@@ -298,12 +298,12 @@ Moved with their functions, names unchanged: from `t/core/doc_plan.t` to `t/core
 - [ ] `lib/AAPP/Ledger.pm` -> Ledger files (P-167) have no `Doc` layer.
 
 ### Amendments
-- **R1** 2026-12-18 · P-227 · `lib/AAPP/Runner/Plan.pm` · kind_switch passes on the resolver's unreadable-plan lines (reader errors) — pending
-- **R2** 2026-12-18 · P-227 · `t/core/aapp_lib.t` · fixtures need a typed title and protocol marker — pending
-- **R3** 2026-12-18 · P-227 · `t/core/plan_states.t` · fixtures need a typed title and protocol marker — pending
-- **R4** 2026-12-18 · P-227 · `t/core/group_docs.t` · group fixture needs its protocol version line — pending
-- **R5** 2026-12-18 · P-227 · `t/core/template_sync.t` · every document template holds its protocol marker — pending
-- **R6** 2026-12-18 · P-227 · `lib/docs/verbs/issue.md` · pre-done payload type for an issue fix is miniplan — pending
+- **R1** 2026-12-18 · P-227 · `lib/AAPP/Runner/Plan.pm` · kind_switch passes on the resolver's unreadable-plan lines (reader errors) — approved (Lorand Veres)
+- **R2** 2026-12-18 · P-227 · `t/core/aapp_lib.t` · fixtures need a typed title and protocol marker — approved (Lorand Veres)
+- **R3** 2026-12-18 · P-227 · `t/core/plan_states.t` · fixtures need a typed title and protocol marker — approved (Lorand Veres)
+- **R4** 2026-12-18 · P-227 · `t/core/group_docs.t` · group fixture needs its protocol version line — approved (Lorand Veres)
+- **R5** 2026-12-18 · P-227 · `t/core/template_sync.t` · every document template holds its protocol marker — approved (Lorand Veres)
+- **R6** 2026-12-18 · P-227 · `lib/docs/verbs/issue.md` · pre-done payload type for an issue fix is miniplan — approved (Lorand Veres)
 
 ---
 
