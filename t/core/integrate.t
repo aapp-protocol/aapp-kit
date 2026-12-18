@@ -171,15 +171,15 @@ sub done { my ( $self, @args ) = @_; return $self->verb_call( 'done', @args ); }
 sub group_done { my ( $self, @args ) = @_; return $self->verb_call( 'group', 'done', @args ); }
 
 # Usage     : my $r = done_asked($self, "ff\n", @args)
-# Purpose   : Runs aapp done as on a terminal (AAPP::Plan::ig_terminal answers yes in the forked call),
+# Purpose   : Runs aapp done as on a terminal (AAPP::Logger::terminal answers yes in the forked call),
 #             the text given as the person's answer.
 # Returns   : The call result.
 sub done_asked
 {
     my ( $self, $answer, @args ) = @_;
-    require AAPP::Plan;
+    require AAPP::Logger;
     no warnings 'redefine';
-    local *AAPP::Plan::ig_terminal = sub { return 1 };
+    local *AAPP::Logger::terminal = sub { return 1 };
     return $self->verb_call( { stdin => $answer }, 'done', @args );
 }
 

@@ -1369,14 +1369,11 @@ sub _record_switch
         . 'ISSUES.md, issues_road_map.md and done/000-issues-archive.md in .plans and ignores them. The files stay, are brought '
         . 'up to date from the tracker, and are never committed or pushed again; their history stays in Git.', 1 );
     if ( !$confirm ) {
-        if ( !-t STDIN ) {
+        my ( $c_rc, $yes ) = AAPP::Logger::confirm( 'Let the tracker keep the record?', 0 );
+        if ( $c_rc != RETURN_OK ) {
             return ( RETURN_FAIL, "This needs a confirmation: answer the prompt on a terminal, or run 'aapp issue list confirm'. Nothing changed." );
         }
-        my $out = \*STDOUT;
-        print {$out} 'Let the tracker keep the record? [y/N] ';
-        $out->flush();
-        my $ans = <STDIN> // '';
-        if ( $ans !~ /^[yY]\s*$/ ) {
+        if ( !$yes ) {
             return ( RETURN_FAIL, 'Nothing changed.' );
         }
     }

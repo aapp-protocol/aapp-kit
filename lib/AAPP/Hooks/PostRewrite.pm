@@ -13,6 +13,7 @@ use AAPP::Paths ();
 use AAPP::Config ();
 use AAPP::Doc::Plan ();
 use AAPP::Logger ();
+use AAPP::Signals ();
 use AAPP::MiniPlan ();
 use AAPP::State ();
 use AAPP::CommitEngine ();
@@ -31,6 +32,7 @@ sub run
 
     return 0 if defined $ENV{AAPP_COMMIT_HELPER} && $ENV{AAPP_COMMIT_HELPER} eq '1';
     AAPP::Logger::hook_start('post-rewrite');
+    AAPP::Signals::install();
 
     # Slurp rewrite mapping from STDIN (old-sha new-sha extra...)
     my @map_lines = <STDIN>;

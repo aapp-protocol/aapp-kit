@@ -34,8 +34,9 @@
 │   └── AAPP/              # Core Perl 5.26+ runtime & verb modules (hooks load them from the installed kit; never copied)
 │       ├── Constants.pm   # Every default, return numbers & their exit codes
 │       ├── Util.pm        # Central reused helpers (plan_number, plan_sort, args_read: the one argument reader); one implementation each
-│       ├── Logger.pm      # The one agent output line, structured event emitter (`log_event`) & log file (`aapp.logFile`, no emoji)
-│       ├── Runner.pm      # CLI entry, signals, crash handling, exit codes
+│       ├── Logger.pm      # The one agent output line, the one way to ask a person (`terminal`, `ask`, `confirm`), structured event emitter (`log_event`) & log file (`aapp.logFile`, no emoji)
+│       ├── Signals.pm     # Signal, Perl warning & crash handling, the cleanup list; installed by every entry (commands, tests, hooks)
+│       ├── Runner.pm      # CLI entry, dispatch, rendering, exit codes
 │       ├── Config.pm      # Multi-level INI (`main.conf`) & single-pass git config reader, plan status registry (`aapp.planState.*`)
 │       ├── Paths.pm       # Single-pass repository/worktree path resolver, kit locator (kit_dir), template resolver (template_path), scratch file (scratch_path), globs, OS & named locks
 │       ├── Git.pm         # The one git runner (fork, pipes, non-blocking stdin), caches & repository paths

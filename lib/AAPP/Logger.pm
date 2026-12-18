@@ -169,6 +169,51 @@ sub hook_refuse
     return 1;
 }
 
+# Usage     : if ( AAPP::Logger::terminal() ) { ... }
+# Purpose   : Tells whether a person can answer on standard input.
+# Returns   : 1 or 0.
+sub terminal
+{
+    return -t STDIN ? 1 : 0;
+}
+
+# Usage     : my ( $rc, $answer ) = AAPP::Logger::ask('Enter plan title or slug: ', @view)
+# Purpose   : Asks a person: the view lines, then the question as given, untagged on STDOUT (STDERR
+#             under json) at any verbosity, then one line read. Nothing is logged.
+# Returns   : (RETURN_OK, the answer trimmed, '' at end of input); (RETURN_FAIL, '') without a terminal.
+sub ask
+{
+    my ( $question, @view ) = @_;
+    if ( !terminal() ) {
+        return ( RETURN_FAIL, '' );
+    }
+    my $fh = $to_stderr ? \*STDERR : \*STDOUT;
+    utf8_layer($fh);
+    print {$fh} map {"$_\n"} @view;
+    print {$fh} $question;
+    $fh->flush();
+    my $answer = <STDIN> // '';
+    $answer =~ s/^\s+|\s+$//g;
+    return ( RETURN_OK, $answer );
+}
+
+# Usage     : my ( $rc, $yes ) = AAPP::Logger::confirm('Abort group P-9?', 0, @view)
+# Purpose   : A yes/no question: the hint after it shows the default's letter capitalised ([Y/n] for
+#             yes, [y/N] for no). y or Y is yes, n or N no, a bare Enter the default, anything else no.
+# Returns   : (RETURN_OK, 1 or 0); (RETURN_FAIL, '') without a terminal.
+sub confirm
+{
+    my ( $question, $default, @view ) = @_;
+    my ( $rc, $answer ) = ask( $question . ( $default ? ' [Y/n] ' : ' [y/N] ' ), @view );
+    if ( $rc != RETURN_OK ) {
+        return ( $rc, '' );
+    }
+    if ( $answer eq '' ) {
+        return ( RETURN_OK, $default ? 1 : 0 );
+    }
+    return ( RETURN_OK, $answer =~ /^y$/i ? 1 : 0 );
+}
+
 # Usage     : utf8_layer(\*STDERR)
 # Purpose   : Gives an output handle a UTF-8 layer when it has none, so a non-ASCII message prints
 #             without a 'Wide character' warning in a library call as in a command (#280).

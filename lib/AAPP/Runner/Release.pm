@@ -85,16 +85,12 @@ sub run
         return _result( $r, 'simulated', 1, '✅ [Check Contract] Pre-flight simulation completed successfully. Zero mutations applied.' );
     }
     if ( !$opt{yes} ) {
-        if ( !-t STDIN ) {
+        my ( $c_rc, $yes ) = AAPP::Logger::confirm( "Proceed with release $r->{tag}?", 0, @{ $r->{view} } );
+        if ( $c_rc != RETURN_OK ) {
             return _result( $r, 'not-confirmed', 1, "Non-interactive session: pass 'yes' bare token to proceed with mutations." );
         }
-        my $out = \*STDOUT;
-        print {$out} map {"$_\n"} @{ $r->{view} };
-        print {$out} "Proceed with release $r->{tag}? [y/N]: ";
-        $out->flush();
         $r->{view} = [];
-        my $reply = <STDIN> // '';
-        if ( $reply !~ /^\s*y(?:es)?\s*$/i ) {
+        if ( !$yes ) {
             return _result( $r, 'not-confirmed', 1, 'Release cancelled by user.' );
         }
     }
@@ -158,15 +154,11 @@ sub _context
     my ( $raw, $bump );
     if ( grep { $_ eq $version_arg } @BUMPS ) {
         if ( $prev eq '' ) {
-            if ( !-t STDIN ) {
+            my ( $a_rc, $given ) = AAPP::Logger::ask("Enter initial release version [default: $INITIAL_VERSION]: ");
+            if ( $a_rc != RETURN_OK ) {
                 _refuse("No previous release tag found. Specify an explicit version or set 'git config aapp.initialVersion <ver>'.");
                 return;
             }
-            my $out = \*STDOUT;
-            print {$out} "Enter initial release version [default: $INITIAL_VERSION]: ";
-            $out->flush();
-            my $given = <STDIN> // '';
-            $given =~ s/^\s+|\s+$//g;
             $raw  = ( $given eq '' ? $INITIAL_VERSION : $given ) =~ s/^v//r;
             $bump = $version_arg;
         } else {

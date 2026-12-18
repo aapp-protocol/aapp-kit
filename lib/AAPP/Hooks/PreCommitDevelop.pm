@@ -7,6 +7,7 @@ use 5.026;
 
 use AAPP::Constants qw(RETURN_OK RETURN_ERROR RETURN_FAIL);
 use AAPP::Logger ();
+use AAPP::Signals ();
 use AAPP::Paths ();
 
 # Usage     : my $rc = AAPP::Hooks::PreCommitDevelop->run()
@@ -17,6 +18,7 @@ sub run
 {
     my ($class) = @_;
     AAPP::Logger::hook_start('pre-commit-develop');
+    AAPP::Signals::install();
     my $root = AAPP::Paths::resolve()->{root};
     return 0 unless defined $root && -d $root;
 

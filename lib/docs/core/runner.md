@@ -49,6 +49,13 @@ renderer.
   table, which forwards; else `(RETURN_FAIL, "Unknown command '<word>'…")`.
 - **#280:** `AAPP::Logger::print_msg` writes through a UTF-8 layer on STDOUT and STDERR, so a message with
   non-ASCII text prints without a `Wide character` warning, in a library call as in a command.
+- **A question to a person** (`AAPP::Logger`): `terminal()` is the one check whether a person can answer
+  on standard input (1 or 0). `ask($question, @view)` prints the view lines, then the question as given,
+  untagged, on stdout (stderr under `json`), at any verbosity, and reads one line: `(RETURN_OK, $answer)`
+  trimmed, `''` at end of input; without a terminal `(RETURN_FAIL, '')`, nothing printed or read. Nothing
+  is logged: the question supplies a parameter, and the command logs its outcome. `confirm($question,
+  $default, @view)` appends the hint, the default's letter capitalised (` [y/N] `, ` [Y/n] `), and answers
+  `(RETURN_OK, 1 | 0)`: `y`/`Y` is 1, `n`/`N` is 0, a bare Enter the default, anything else 0.
 
 ## Tests
 Run: `aapp test runner`
@@ -64,7 +71,7 @@ Run: `aapp test runner`
 - `t/core/runner.t::test_quiet_is_verbosity_zero` -> a trailing `quiet` prints the final message and no step line, whatever `aapp.verbosity` says
 - `t/core/runner.t::test_json_step_lines_to_stderr` -> under `json` the step lines, a warning among them, are on stderr and stdout holds one document
 - `t/core/runner.t::test_render_prints_view` -> a result's `view` is printed as it is in text mode and left out under `json`
-- `t/core/runner.t::test_one_printer_scan` -> no print to STDOUT or STDERR and no tag string in a `print_msg` call in `lib/` or `aapp` outside `AAPP::Logger`, `AAPP::Runner` and `AAPP::Tests`
+- `t/core/runner.t::test_one_printer_scan` -> no print to STDOUT or STDERR and no tag string in a `print_msg` call in `lib/` or `aapp` outside `AAPP::Logger`, `AAPP::Runner`, `AAPP::Signals` and `AAPP::Tests`
 - `t/core/runner.t::test_render_json_fields_top_level` -> under `json` the envelope holds the command's fields at the top level, or `message`
 - `t/core/runner.t::test_render_failure_error_document` -> a failed result prints the error document on stdout and its message on stderr; a failed result with fields of its own adds them after `error`
 - `t/core/runner.t::test_unknown_word_json_error_document` -> `aapp bogus json` prints the error document
@@ -75,3 +82,9 @@ Run: `aapp test runner`
 - `t/core/runner.t::test_declared_stream_to_stderr_under_json` -> a command that declares a stream prints it to stderr under `json`, and stdout holds one object
 - `t/core/runner.t::test_bare_number_refused` -> a command returning a bare number is refused naming it, exit 1
 - `t/core/runner.t::test_print_msg_non_ascii_no_warning` -> `print_msg(RETURN_FAIL, $message, 0)` with an emoji and accented letters prints without a warning
+- `t/core/runner.t::test_ask_prints_view_and_question` -> on a terminal `ask` prints the view lines, then the question, untagged on stdout, logs none of them, and returns the trimmed answer
+- `t/core/runner.t::test_ask_without_terminal` -> without a terminal `ask` and `confirm` return `RETURN_FAIL`, print nothing and read nothing
+- `t/core/runner.t::test_ask_under_json_to_stderr` -> under `json` the view and the question go to stderr and stdout holds no prompt
+- `t/core/runner.t::test_ask_at_verbosity_zero` -> at verbosity 0 the view and question still print
+- `t/core/runner.t::test_confirm_letters_and_default` -> the question ends ` [y/N] ` for default no and ` [Y/n] ` for default yes; `y`, `Y` and ` y ` are yes, `n` and `N` are no; a bare Enter takes the default; `yes` and `x` are no
+- `t/core/runner.t::test_one_terminal_check` -> no `-t STDIN` in `lib/` or `aapp` outside `AAPP::Logger`

@@ -54,7 +54,6 @@ sub run
         return AAPP::Runner::refusal("$ig See 'aapp help plan'");
     }
     my $query = $parsed->{targets}[0];
-    local $AAPP::Plan::ASK_OUT = \*STDOUT;
     my %data;
     my ( $d_rc, $message ) = done_steps( $query, $ig, {}, \%data );
     if ( $d_rc != RETURN_OK ) {

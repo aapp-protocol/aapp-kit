@@ -8,6 +8,7 @@ use 5.026;
 use File::Path ();
 use AAPP::Attribution ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
+use AAPP::Logger       ();
 use AAPP::Paths        ();
 use AAPP::Runner       ();
 use AAPP::Runner::Note ();
@@ -55,7 +56,7 @@ sub run
     AAPP::Runner::Note::ensure_setup();
     my $hash = AAPP::Runner::Note::strip_hash($message);
     my $text = $kw{text} // '';
-    if ( $text eq '' && !-t STDIN ) {
+    if ( $text eq '' && !AAPP::Logger::terminal() ) {
         $text = do { local $/; <STDIN> } // '';
         $text =~ s/\n+\z//;
     }

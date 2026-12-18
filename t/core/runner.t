@@ -14,9 +14,9 @@ use AAPP::Logger ();
 use AAPP::Runner ();
 use AAPP::Tests ();
 
-# The modules that print for every command: the one printer, the renderer with its crash report, and
-# the test engine's TAP stream.
-our %PRINTERS = map { ( $_ => 1 ) } qw(lib/AAPP/Logger.pm lib/AAPP/Runner.pm lib/AAPP/Tests.pm);
+# The modules that print for every command: the one printer, the renderer, the crash report, and the
+# test engine's TAP stream.
+our %PRINTERS = map { ( $_ => 1 ) } qw(lib/AAPP/Logger.pm lib/AAPP/Runner.pm lib/AAPP/Signals.pm lib/AAPP/Tests.pm);
 
 # Each test_<name> sub is described by its line in lib/docs/core/runner.md. Run alone: prove -l t/core/runner.t
 # The run step and the renderer run in process on arguments and result hashes; only the entry's refusal
@@ -144,6 +144,29 @@ sub printed
     local $AAPP::Logger::command   = $set{command}   // '';
     local $AAPP::Logger::to_stderr = $set{to_stderr} // 0;
     return captured($code);
+}
+
+# Usage     : my $r = asked($self, $terminal, $typed, sub { AAPP::Logger::ask(...) }, verbosity => 0)
+# Purpose   : Runs a question in process as on a terminal (or not), the typed text on standard input,
+#             with the log file set and Logger's run settings as printed() takes them.
+# Returns   : { ret => [ what the code returned ], out, err, log, rest => the input left unread }.
+sub asked
+{
+    my ( $self, $terminal, $typed, $code, %set ) = @_;
+    my $log = "$self->{scratch}/ask-log.$$." . ++$self->{asked};
+    AAPP::Config::override( LOG_KEY() => $log );
+    my ( @ret, $rest );
+    my $r = do {
+        no warnings 'redefine';
+        local *AAPP::Logger::terminal = sub { return $terminal };
+        local *STDIN;
+        open( STDIN, '<', \$typed ) or die "cannot give standard input: $!\n";
+        my $p = printed( sub { @ret = $code->(); return 1 }, %set );
+        $rest = do { local $/; <STDIN> } // '';
+        $p;
+    };
+    AAPP::Config::reset();
+    return { %{$r}, ret => \@ret, log => -f $log ? AAPP::Tests::read_text($log) : '', rest => $rest };
 }
 
 # Usage     : my @hits = printing_lines($path)
@@ -352,7 +375,7 @@ sub test_one_printer_scan
             push @errors, "$file prints for itself:\n  " . join( "\n  ", @hits );
         }
     }
-    $self->true_or_die( !@errors, 'only AAPP::Logger, AAPP::Runner and AAPP::Tests print', join( "\n", @errors ) );
+    $self->true_or_die( !@errors, 'only AAPP::Logger, AAPP::Runner, AAPP::Signals and AAPP::Tests print', join( "\n", @errors ) );
     return 1;
 }
 
@@ -504,6 +527,79 @@ sub test_print_msg_non_ascii_no_warning
     my $r = $self->run_cmd( $^X, "-I$self->{kit}/lib", '-MAAPP::Logger', '-e', 'AAPP::Logger::print_msg(0, "\x{274C} Caf\x{e9} na\x{ef}ve r\x{e9}sum\x{e9}", 0)' );
     $self->true_or_die( $r->{err} !~ /Wide character/, 'no Wide character warning', $r->{err} );
     $self->match_or_die( $r->{err}, qr/Café naïve résumé/, 'the text printed as UTF-8' );
+    return 1;
+}
+
+sub test_ask_prints_view_and_question
+{
+    my ($self) = @_;
+    my $r = asked( $self, 1, "  ff \n", sub { AAPP::Logger::ask( 'Land P-7 with: squash / ff? ', 'line one', 'line two' ) } );
+    $self->eq_or_die( $r->{out}, "line one\nline two\nLand P-7 with: squash / ff? ", 'the view, then the question, untagged on stdout', $r->{err} );
+    $self->eq_or_die( join( ' ', @{ $r->{ret} } ), RETURN_OK . ' ff', 'the answer, trimmed' );
+    $self->eq_or_die( $r->{log}, '', 'nothing is logged' );
+    return 1;
+}
+
+sub test_ask_without_terminal
+{
+    my ($self) = @_;
+    foreach my $call ( [ 'ask', sub { AAPP::Logger::ask( 'Name? ', 'a view' ) } ], [ 'confirm', sub { AAPP::Logger::confirm( 'Go?', 0, 'a view' ) } ] ) {
+        my $r = asked( $self, 0, "y\n", $call->[1] );
+        $self->eq_or_die( join( ' ', @{ $r->{ret} } ), RETURN_FAIL . ' ', "$call->[0] refuses without a terminal" );
+        $self->eq_or_die( $r->{out} . $r->{err}, '', 'printing nothing' );
+        $self->eq_or_die( $r->{rest}, "y\n", 'and reading nothing' );
+    }
+    return 1;
+}
+
+sub test_ask_under_json_to_stderr
+{
+    my ($self) = @_;
+    my $r = asked( $self, 1, "n\n", sub { AAPP::Logger::confirm( 'Go?', 0, 'a view' ) }, to_stderr => 1 );
+    $self->eq_or_die( $r->{out}, '', 'stdout holds no prompt' );
+    $self->eq_or_die( $r->{err}, "a view\nGo? [y/N] ", 'the view and the question on stderr' );
+    return 1;
+}
+
+sub test_ask_at_verbosity_zero
+{
+    my ($self) = @_;
+    my $r = asked( $self, 1, "x\n", sub { AAPP::Logger::ask( 'Name? ', 'a view' ) }, verbosity => 0 );
+    $self->eq_or_die( $r->{out}, "a view\nName? ", 'the view and the question print at verbosity 0' );
+    return 1;
+}
+
+sub test_confirm_letters_and_default
+{
+    my ($self) = @_;
+    my %hint = ( 0 => 'Go? [y/N] ', 1 => 'Go? [Y/n] ' );
+    foreach my $default ( 0, 1 ) {
+        my %want = ( "y\n" => 1, "Y\n" => 1, " y \n" => 1, "n\n" => 0, "N\n" => 0, "\n" => $default, '' => $default, "yes\n" => 0, "x\n" => 0 );
+        foreach my $typed ( sort keys %want ) {
+            my $r = asked( $self, 1, $typed, sub { AAPP::Logger::confirm( 'Go?', $default ) } );
+            $self->eq_or_die( $r->{out}, $hint{$default}, "default $default shows its hint" );
+            $self->eq_or_die( join( ' ', @{ $r->{ret} } ), RETURN_OK . " $want{$typed}", "default $default: '" . ( $typed =~ s/\n/\\n/r ) . "' answers $want{$typed}" );
+        }
+    }
+    return 1;
+}
+
+sub test_one_terminal_check
+{
+    my ($self) = @_;
+    my $kit = $self->{kit};
+    my @files = ('aapp');
+    File::Find::find( { no_chdir => 1, wanted => sub { push @files, substr( $File::Find::name, length($kit) + 1 ) if /\.pm$/ } }, "$kit/lib" );
+    my @hits;
+    foreach my $file ( sort @files ) {
+        next if $file eq 'lib/AAPP/Logger.pm';
+        my $n = 0;
+        foreach my $line ( split( /\n/, AAPP::Tests::read_text("$kit/$file") ) ) {
+            $n++;
+            push @hits, "$file:$n: $line" if $line !~ /^\s*#/ && $line =~ /-t\s+\*?STDIN\b/;
+        }
+    }
+    $self->eq_or_die( join( "\n", @hits ), '', 'only AAPP::Logger::terminal asks whether a person can answer' );
     return 1;
 }
 

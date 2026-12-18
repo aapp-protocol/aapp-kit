@@ -41,9 +41,6 @@ our %SPEC = (
     texts    => 0,
 );
 
-# The handle a group abort's summary and question go to: the command's own standard output.
-our $ASK_OUT;
-
 # Usage     : AAPP::Runner::Plan::Abort->run($id, [keep-branch], [keep-review], [force], [force-cleanup], [confirm], [reason "<text>"])
 # Purpose   : 'aapp plan abort': `done` without the code. The plan (a group with its open members) moves
 #             to aborted/ with a ledger row, its issue back to Incubated, in one commit; then its worktree
@@ -61,7 +58,6 @@ sub run
     if ( $ab{reason} =~ /\n/ ) {
         return AAPP::Runner::refusal('The reason must be a single line.');
     }
-    local $ASK_OUT = \*STDOUT;
     my %data;
     my ( $a_rc, $message ) = abort_plan( $parsed->{targets}[0], \%ab, \%data );
     if ( $a_rc != RETURN_OK && $a_rc != RETURN_WARN ) {
@@ -159,17 +155,12 @@ sub gather
         AAPP::Logger::print_msg( RETURN_OK, join( "\n", @out ), 1 );
         return ( RETURN_OK, '' );
     }
-    if ( !-t STDIN ) {
+    # The person reads the summary and answers on the terminal.
+    my ( $c_rc, $yes ) = AAPP::Logger::confirm( "Abort group $ab->{pid}?", 0, @out );
+    if ( $c_rc != RETURN_OK ) {
         return ( RETURN_FAIL, join( "\n", "[Abort Refusal] A group abort needs a confirmation: answer the prompt on a terminal, or add 'confirm'. Nothing changed.", @out ) );
     }
-    # The person reads the summary and answers on the terminal.
-    my $out = $ASK_OUT // \*STDOUT;
-    print {$out} map {"$_\n"} @out;
-    print {$out} "Abort group $ab->{pid}? [y/N] ";
-    $out->flush();
-    my $answer = <STDIN> // '';
-    chomp $answer;
-    if ( $answer ne 'y' && $answer ne 'Y' ) {
+    if ( !$yes ) {
         return ( RETURN_FAIL, '[Abort Refusal] Nothing changed.' );
     }
     return ( RETURN_OK, '' );

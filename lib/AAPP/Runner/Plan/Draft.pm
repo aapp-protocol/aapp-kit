@@ -137,7 +137,7 @@ sub slug_of
 sub choose
 {
     my ( $plans, $d ) = @_;
-    my $tty = -t STDIN;
+    my $tty = AAPP::Logger::terminal();
     my @notes;
     if ( -f "$plans/pickup.md" ) {
         @notes = grep { /^[0-9]+\.|^[*-] / && index( $_, '[Feature or Problem Title]' ) < 0 && !/\[[xX]\]/ } @{ AAPP::Plan::read_lines("$plans/pickup.md") // [] };
@@ -156,7 +156,7 @@ sub choose
         AAPP::Logger::print_msg( RETURN_OK, join( "\n", @out ), 1 );
         my $chosen;
         if ($tty) {
-            my $answer = _ask("Select a note [1-$limit], enter a custom title/slug, or Ctrl+C to abort: ");
+            my ( undef, $answer ) = AAPP::Logger::ask("Select a note [1-$limit], enter a custom title/slug, or Ctrl+C to abort: ");
             if ( $answer =~ /^[0-9]+$/ && $answer >= 1 && $answer <= $limit ) {
                 $chosen = $notes[ $answer - 1 ];
             } elsif ( $answer ne '' ) {
@@ -194,7 +194,7 @@ sub choose
         if ( !$tty ) {
             return ( RETURN_FAIL, 'Please name the plan: aapp plan draft <slug>' );
         }
-        my $answer = _ask("Select an issue [1-$limit], enter a custom title/slug, or Ctrl+C to abort: ");
+        my ( undef, $answer ) = AAPP::Logger::ask("Select an issue [1-$limit], enter a custom title/slug, or Ctrl+C to abort: ");
         my $title  = $answer =~ /^[0-9]+$/ && $answer >= 1 && $answer <= $limit ? $offer[ $answer - 1 ] =~ s/^(#\S+): /$1 /r : $answer;
         @{$d}{qw(title slug)} = ( $title, slug_of($title) ) if $answer ne '';
         return ( RETURN_OK, '' );
@@ -202,7 +202,7 @@ sub choose
     if ( !$tty ) {
         return ( RETURN_FAIL, 'Please name the plan: aapp plan draft <slug>' );
     }
-    my $answer = _ask('Enter plan title or slug: ');
+    my ( undef, $answer ) = AAPP::Logger::ask('Enter plan title or slug: ');
     @{$d}{qw(title slug)} = ( $answer, slug_of($answer) ) if $answer ne '';
     return ( RETURN_OK, '' );
 }
@@ -226,20 +226,6 @@ sub _issue_offer
     my $id    = ( $cells[1] // '' ) =~ s/\s//gr;
     my $sym   = ( $cells[6] // '' ) =~ s/^\s+|\s+$//gr;
     return "$id: $sym";
-}
-
-# Usage     : my $answer = _ask($prompt)
-# Purpose   : One line typed on the terminal.
-# Returns   : The line without its newline ('' at end of input).
-sub _ask
-{
-    my ($prompt) = @_;
-    my $out = \*STDOUT;
-    print {$out} $prompt;
-    $out->flush();
-    my $answer = <STDIN> // '';
-    chomp $answer;
-    return $answer;
 }
 
 # Usage     : my ($rc, $info) = scaffold($plans, \%d)
@@ -385,11 +371,11 @@ sub subject
 sub editor
 {
     my ($file) = @_;
-    if ( !-t STDIN || ( $ENV{EDITOR} // '' ) eq '' ) {
+    if ( ( $ENV{EDITOR} // '' ) eq '' ) {
         return 1;
     }
-    my $answer = _ask("Open in \$EDITOR ($ENV{EDITOR})? [Y/n] ");
-    if ( $answer !~ /^[nN]/ ) {
+    my ( $rc, $yes ) = AAPP::Logger::confirm( "Open in \$EDITOR ($ENV{EDITOR})?", 1 );
+    if ( $rc == RETURN_OK && $yes ) {
         system( $ENV{EDITOR}, $file );
     }
     return 1;

@@ -13,6 +13,7 @@ use AAPP::Paths ();
 use AAPP::Config ();
 use AAPP::Text ();
 use AAPP::Logger ();
+use AAPP::Signals ();
 use AAPP::Attribution ();
 
 # Usage     : my $max = _limit('aapp.bodyMaxLen', DEFAULT_BODY_MAX_LEN)
@@ -38,6 +39,7 @@ sub run
     my ( $class_or_file, $maybe_file ) = @_;
     my $msg_file = defined $maybe_file ? $maybe_file : $class_or_file;
     AAPP::Logger::hook_start('commit-msg');
+    AAPP::Signals::install();
     return 0 unless defined $msg_file && -f $msg_file && -s $msg_file;
 
     # Revert Exemption: standard git reverts paste prior commit details

@@ -15,6 +15,7 @@ use AAPP::Paths ();
 use AAPP::Config ();
 use AAPP::JSON ();
 use AAPP::Logger ();
+use AAPP::Signals ();
 use AAPP::MiniPlan ();
 use AAPP::State ();
 
@@ -178,6 +179,7 @@ sub run
         exit 0;
     }
     AAPP::Logger::hook_start('write-guard');
+    AAPP::Signals::install();
 
     my $target_file = '';
     my $tool_name   = '';
@@ -185,7 +187,7 @@ sub run
 
     if ( @args ) {
         $target_file = $args[0];
-    } elsif ( !-t STDIN ) {
+    } elsif ( !AAPP::Logger::terminal() ) {
         $raw_input = do { local $/; <STDIN> };
         if ( defined $raw_input && $raw_input ne '' ) {
             my ( $rc, $d ) = AAPP::JSON::decode($raw_input);

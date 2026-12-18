@@ -13,6 +13,7 @@ use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_ERROR RETURN_FAIL DEFAULT_NO
 use AAPP::Paths ();
 use AAPP::Config ();
 use AAPP::Logger ();
+use AAPP::Signals ();
 use AAPP::Git::Refs ();
 use AAPP::Git::History ();
 
@@ -23,6 +24,7 @@ sub run
 {
     my ($class) = @_;
     AAPP::Logger::hook_start('post-commit');
+    AAPP::Signals::install();
     my $git_dir = AAPP::Paths::resolve()->{git_dir};
     return 0 unless defined $git_dir && -d $git_dir;
 

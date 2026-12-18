@@ -152,14 +152,11 @@ sub path_advice
     if ( $shell eq 'fish' ) {
         return $say->("ℹ️  To add to PATH in fish shell, run:\n     fish_add_path ~/.local/bin");
     }
-    if ( !-t STDIN ) {
+    my ( $c_rc, $yes ) = AAPP::Logger::confirm( "❓ Add '$bin' to PATH in $rc?", 0 );
+    if ( $c_rc != RETURN_OK ) {
         return $say->("ℹ️  To use 'aapp' globally, ensure '$bin' is in your PATH:\n     $export");
     }
-    my $out = \*STDOUT;
-    print {$out} "❓ Add '$bin' to PATH in $rc? [y/N] ";
-    $out->flush();
-    my $reply = <STDIN> // '';
-    if ( $reply !~ /^\s*y(?:es)?\s*$/i ) {
+    if ( !$yes ) {
         return $say->("ℹ️  Skipped rc edit. You can add it manually:\n     $export");
     }
     if ( open( my $fh, '>>', $rc ) ) {

@@ -18,6 +18,7 @@ use AAPP::Doc::Group ();
 use AAPP::Text ();
 use AAPP::JSON ();
 use AAPP::Logger ();
+use AAPP::Signals ();
 use AAPP::MiniPlan ();
 use AAPP::State ();
 use AAPP::Health ();
@@ -277,6 +278,7 @@ sub run
     binmode( STDOUT, ':utf8' );
     binmode( STDERR, ':utf8' );
     AAPP::Logger::hook_start('pre-commit');
+    AAPP::Signals::install();
 
     # 0. Pre-Flight: Runtime Reachability
     my $aapp_bin = '';

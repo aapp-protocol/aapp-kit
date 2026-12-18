@@ -3140,10 +3140,6 @@ sub ig_decide
     return ( RETURN_OK, '' );
 }
 
-# The handle the landing question goes to: the command's own standard output, kept by a command whose
-# output is caught (AAPP::Runner::Plan::Done), else STDOUT.
-our $ASK_OUT;
-
 # Usage     : my ( $rc, $mode ) = ig_ask('P-12')
 # Purpose   : Under aapp.integrate = manual: asks a terminal how to land the plan; without one, refuses
 #             naming the words that say it.
@@ -3151,27 +3147,15 @@ our $ASK_OUT;
 sub ig_ask
 {
     my ($pid) = @_;
-    if ( !ig_terminal() ) {
+    my ( $rc, $answer ) = AAPP::Logger::ask("Land $pid with: squash / ff / hook / none (archive only)? ");
+    if ( $rc != RETURN_OK ) {
         return ( RETURN_FAIL,
             "[Done Refusal] aapp.integrate is manual: name how to land: 'aapp done $pid squash | ff | hook', or 'aapp done $pid no-integrate' to archive only." );
     }
-    my $out = $ASK_OUT // \*STDOUT;
-    print {$out} "Land $pid with: squash / ff / hook / none (archive only)? ";
-    $out->flush();
-    my $answer = <STDIN> // '';
-    $answer =~ s/^\s+|\s+$//g;
     if ( $answer ne 'none' && !( $INTEGRATE_MODES{$answer} && $answer ne 'manual' ) ) {
         return ( RETURN_FAIL, "[Done Refusal] '$answer' is not one of squash, ff, hook or none. Nothing changed." );
     }
     return ( RETURN_OK, $answer );
-}
-
-# Usage     : if ( ig_terminal() ) { ... }
-# Purpose   : Tells whether a person can answer on standard input.
-# Returns   : 1 or 0.
-sub ig_terminal
-{
-    return -t STDIN ? 1 : 0;
 }
 
 # Usage     : if ( ig_hook_registered() ) { ... }

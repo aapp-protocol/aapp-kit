@@ -27,6 +27,7 @@ use AAPP::JSON        ();
 use AAPP::Logger      ();
 use AAPP::Paths       ();
 use AAPP::Runner      ();
+use AAPP::Signals     ();
 use AAPP::Git         ();
 use AAPP::Git::Config ();
 use AAPP::Git::Index  ();
@@ -133,7 +134,7 @@ my $RULE = '=' x 60;
 sub run_file
 {
     my ($file) = @_;
-    AAPP::Runner::init_signals();
+    AAPP::Signals::install();
     binmode( $_, ':encoding(UTF-8)' ) for \*STDOUT, \*STDERR;
     STDOUT->autoflush(1);
     STDERR->autoflush(1);
@@ -607,7 +608,7 @@ sub run_tests
     # Read before the sandbox replaces HOME: the developer's own settings choose the workers.
     my ( $rc, $jobs, $mode ) = $self->run_workers($opt);
     return RETURN_FAIL if $rc != RETURN_OK;
-    push @AAPP::Runner::cleanups, sub { $self->stop_live(); $self->remove_sandbox(); };
+    AAPP::Signals::add_cleanup( sub { $self->stop_live(); $self->remove_sandbox(); } );
     $self->make_sandbox() or return RETURN_ERROR;
     if ( $opt->{strict} ) {
         $ENV{AAPP_TEST_SANDBOX_STRICT} = 1;
@@ -913,7 +914,8 @@ sub start_worker
     }
     if ( $pid == 0 ) {
         POSIX::setpgid( 0, 0 );
-        @AAPP::Runner::cleanups = ( sub { $self->stop_live() } );
+        AAPP::Signals::clear_cleanups();
+        AAPP::Signals::add_cleanup( sub { $self->stop_live() } );
         $self->{live} = {};
         fresh_process();
         my $result = $self->run_module( $module, $opt );
@@ -944,7 +946,8 @@ sub start_actions
     }
     if ( $pid == 0 ) {
         POSIX::setpgid( 0, 0 );
-        @AAPP::Runner::cleanups = ( sub { $self->stop_live() } );
+        AAPP::Signals::clear_cleanups();
+        AAPP::Signals::add_cleanup( sub { $self->stop_live() } );
         $self->{live} = {};
         fresh_process();
         Storable::nstore( $self->run_actions($ids), $file );
@@ -1133,7 +1136,7 @@ sub run_isolated
     }
     if ( $pid == 0 ) {
         POSIX::setpgid( 0, 0 );
-        @AAPP::Runner::cleanups = ();
+        AAPP::Signals::clear_cleanups();
         $SIG{$_} = 'DEFAULT' for qw(INT TERM HUP ALRM);
         open( STDIN,  '<',  File::Spec->devnull() ) or POSIX::_exit(126);
         open( STDOUT, '>',  $output_file )          or POSIX::_exit(126);
