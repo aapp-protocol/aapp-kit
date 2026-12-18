@@ -303,6 +303,7 @@ Moved with their functions, names unchanged: from `t/core/doc_plan.t` to `t/core
 - **R3** 2026-12-18 · P-227 · `t/core/plan_states.t` · fixtures need a typed title and protocol marker — pending
 - **R4** 2026-12-18 · P-227 · `t/core/group_docs.t` · group fixture needs its protocol version line — pending
 - **R5** 2026-12-18 · P-227 · `t/core/template_sync.t` · every document template holds its protocol marker — pending
+- **R6** 2026-12-18 · P-227 · `lib/docs/verbs/issue.md` · pre-done payload type for an issue fix is miniplan — pending
 
 ---
 
