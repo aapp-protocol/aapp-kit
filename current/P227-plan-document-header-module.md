@@ -131,47 +131,47 @@ Adjusted at implementation, as the design above says: parent `Doc::Head`; its `s
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
 
 Task 1.1
-- [ ] `t/core/miniplan.t::test_writer_writes_protocol_line` -> a miniplan and an amendment written by `write_file` carry `<!-- AAPP-PROTOCOL v<version> -->` after their doc header
+- [x] `t/core/miniplan.t::test_writer_writes_protocol_line` -> a miniplan and an amendment written by `write_file` carry `<!-- AAPP-PROTOCOL v<version> -->` after their doc header
 
 Task 2.1
-- [ ] `t/core/doc_head.t::test_reader_blesses_by_type` -> a plan, miniplan and amendment read as `AAPP::Doc::Plan`, a group as `AAPP::Doc::Group`, an unknown title as `AAPP::Doc::Head`
-- [ ] `t/core/doc_head.t::test_group_read_loads_no_plan_body` -> after reading a group in a fresh process, `AAPP/Doc/Plan.pm` is not in `%INC`
-- [ ] `t/core/doc_head.t::test_missing_marker_is_malformed` -> a document without a protocol marker after its doc header is refused with an `[ ERROR ]` line
-- [ ] `t/core/doc_head.t::test_stray_lines_go_to_custom` -> unknown doc-header lines and lines before the marker go first into the custom section, in order; empty lines there are dropped
+- [x] `t/core/doc_head.t::test_reader_blesses_by_type` -> a plan, miniplan and amendment read as `AAPP::Doc::Plan`, a group as `AAPP::Doc::Group`, an unknown title as `AAPP::Doc::Head`
+- [x] `t/core/doc_head.t::test_group_read_loads_no_plan_body` -> after reading a group in a fresh process, `AAPP/Doc/Plan.pm` is not in `%INC`
+- [x] `t/core/doc_head.t::test_missing_marker_is_malformed` -> a document without a protocol marker after its doc header is refused with an `[ ERROR ]` line
+- [x] `t/core/doc_head.t::test_stray_lines_go_to_custom` -> unknown doc-header lines and lines before the marker go first into the custom section, in order; empty lines there are dropped
 
 Task 2.2
-- [ ] `t/core/doc_head.t::test_header_getter_and_setter` -> `header($name)` gives a value, `header()` the names present in declared order, `set_header` sets a value
-- [ ] `t/core/doc_head.t::test_doc_header_lines_write_rule` -> a mandatory item without a value is written empty, an optional one is left out, one line per item, in declared order
-- [ ] `t/core/doc_head.t::test_save_writes_only` -> a standard plan, group, miniplan and amendment save byte-identical after a read
+- [x] `t/core/doc_head.t::test_header_getter_and_setter` -> `header($name)` gives a value, `header()` the names present in declared order, `set_header` sets a value
+- [x] `t/core/doc_head.t::test_doc_header_lines_write_rule` -> a mandatory item without a value is written empty, an optional one is left out, one line per item, in declared order
+- [x] `t/core/doc_head.t::test_save_writes_only` -> a standard plan, group, miniplan and amendment save byte-identical after a read
 
 Task 2.3
-- [ ] `t/core/doc.t::test_title_getter_and_setter` -> `title()` gives line 1's text, `set_title` rewrites it
+- [x] `t/core/doc.t::test_title_getter_and_setter` -> `title()` gives line 1's text, `set_title` rewrites it
 
 Task 3.1
-- [ ] `t/core/doc_targets.t::test_target_lines_round_trip` -> through `AAPP::Doc::Targets`, Target Files and Out of Bounds lines parse and render back unchanged, and an owner's landed target line parses
+- [x] `t/core/doc_targets.t::test_target_lines_round_trip` -> through `AAPP::Doc::Targets`, Target Files and Out of Bounds lines parse and render back unchanged, and an owner's landed target line parses
 
 Task 3.2
-- [ ] `t/core/doc_ledger.t::test_amendment_lines_round_trip` -> through `AAPP::Doc::Ledger`, request, decision, deviation and correction lines parse and render back unchanged, and an owner record line parses
+- [x] `t/core/doc_ledger.t::test_amendment_lines_round_trip` -> through `AAPP::Doc::Ledger`, request, decision, deviation and correction lines parse and render back unchanged, and an owner record line parses
 
 Moved with their functions, names unchanged: from `t/core/doc_plan.t` to `t/core/doc_head.t`: `test_headings_by_name`, `test_level3_inside_their_section`, `test_sections_added_and_removed_keep_sub_blocks`, `test_custom_block`, `test_protocol_fill_replaces_exactly`, `test_protocol_fill_writes_version_line`, `test_protocol_fill_is_idempotent`, `test_protocol_refuses_missing_duplicate_or_misordered_markers`, `test_protocol_empty_keeps_markers`; to `t/core/doc_ledger.t`: `test_ledger_number_forms`, `test_request_line_has_no_owner_part` and P-208's correction tests. Altered: `test_head_block_fields` and `test_kind_from_the_title` (to `t/core/doc_head.t`, one line per item, the type); `test_line_kinds_round_trip` is cut into one per module (`doc_head.t` header values, `doc_targets.t` Target Files lines, `doc_ledger.t` amendment lines, `doc_plan.t` findings and fixes); the output field `type` in `t/core/output_json.t::test_group_nests_members` and `test_json_group_landing`, `t/verb/plan/start.t::test_plan_start_switches_group`, `t/verb/plan/done.t::test_plan_done_switches_group`, `t/verb/group.t::test_short_done_resolves_group`. Checked unchanged: the other tests of `t/core/doc_plan.t` and `t/core/doc_group.t`, `t/core/doc.t`, and every test file whose change is a package prefix or a renamed header item (the full suite).
 
 ### Phase 1: The marker and the templates
-- [ ] Task 1.1: `AAPP::MiniPlan::write_file` writes the version line after the doc header; `templates/documents/miniplan-template.md` and `amendment-template.md`; `plan-template.md` and `group-template.md` one line per item. Tests: Required Tests, Task 1.1; contract `lib/docs/core/miniplan.md`.
+- [x] Task 1.1: `AAPP::MiniPlan::write_file` writes the version line after the doc header; `templates/documents/miniplan-template.md` and `amendment-template.md`; `plan-template.md` and `group-template.md` one line per item. Tests: Required Tests, Task 1.1; contract `lib/docs/core/miniplan.md`.
 ### Phase 2: `AAPP::Doc::Head`
-- [ ] Task 2.1: The reader and the types (§2.3) in `lib/AAPP/Doc/Head.pm` and `lib/AAPP/Doc.pm`; `Doc::Plan` and `Doc::Group` take `Doc::Head` as parent; every reader call to `AAPP::Doc::Head`. Tests: Required Tests, Task 2.1; contract `lib/docs/core/doc_head.md`.
-- [ ] Task 2.2: The doc header (§2.4): `@DOC_HEADER`, `header`, `set_header`, `doc_header_lines`; the protocol block, the custom section and sections by name moved from `Doc::Plan`; `kind` and field names to `type` and `header` (§2.5) in every caller. Tests: Required Tests, Task 2.2; contract `lib/docs/core/doc_head.md`.
-- [ ] Task 2.3: The title getter and setter and `content_end` in `AAPP::Doc`; `Rename.pm`, `Doc::Group` and the tests through them. Tests: Required Tests, Task 2.3; contract `lib/docs/core/doc.md`.
-- [ ] Task 2.4: The writers outside `Doc::Head` (§2.5) through `header` / `set_header` and the templates; the renamed items in every caller; `AAPP::MiniPlan`'s `type`; the output field `type`. Suite green.
+- [x] Task 2.1: The reader and the types (§2.3) in `lib/AAPP/Doc/Head.pm` and `lib/AAPP/Doc.pm`; `Doc::Plan` and `Doc::Group` take `Doc::Head` as parent; every reader call to `AAPP::Doc::Head`. Tests: Required Tests, Task 2.1; contract `lib/docs/core/doc_head.md`.
+- [x] Task 2.2: The doc header (§2.4): `@DOC_HEADER`, `header`, `set_header`, `doc_header_lines`; the protocol block, the custom section and sections by name moved from `Doc::Plan`; `kind` and field names to `type` and `header` (§2.5) in every caller. Tests: Required Tests, Task 2.2; contract `lib/docs/core/doc_head.md`.
+- [x] Task 2.3: The title getter and setter and `content_end` in `AAPP::Doc`; `Rename.pm`, `Doc::Group` and the tests through them. Tests: Required Tests, Task 2.3; contract `lib/docs/core/doc.md`.
+- [x] Task 2.4: The writers outside `Doc::Head` (§2.5) through `header` / `set_header` and the templates; the renamed items in every caller; `AAPP::MiniPlan`'s `type`; the output field `type`. Suite green.
 
 ### Phase 3: `AAPP::Doc::Targets` and `AAPP::Doc::Ledger`
-- [ ] Task 3.1: Move the Blast Radius lines; every caller's prefix. Tests: `t/core/doc_targets.t`, contract `lib/docs/core/doc_targets.md`. Suite green.
-- [ ] Task 3.2: Move the amendment lines (P-208's included); every caller's prefix. Tests: `t/core/doc_ledger.t`, contract `lib/docs/core/doc_ledger.md`. Suite green.
+- [x] Task 3.1: Move the Blast Radius lines; every caller's prefix. Tests: `t/core/doc_targets.t`, contract `lib/docs/core/doc_targets.md`. Suite green.
+- [x] Task 3.2: Move the amendment lines (P-208's included); every caller's prefix. Tests: `t/core/doc_ledger.t`, contract `lib/docs/core/doc_ledger.md`. Suite green.
 
 ### Phase 4: Removal, verification and documentation
-- [ ] Task 4.1: Remove the PROPOSED/LOCKED note (§2.6).
-- [ ] Task 4.2: `lib/docs/core/doc_plan.md`, `lib/docs/core/doc_group.md` and `lib/docs/core/doc.md` follow the moved tests; `lib/docs/verbs/plan.md`, `lib/docs/verbs/amend.md` and `lib/docs/verbs/group.md` their names; the pre-done payload's `type` in `lib/docs/core/hooks.md` and `docs/reference/04-plugin-and-hook-engine.md`; the output field `type` in `docs/reference/08-output-json.md`.
-- [ ] Task 4.3: `ARCHITECTURE.md` (structure tree, the plan text owner) and `.agents/CODEMAP.md` (`Doc`, `Doc::Head`, `Doc::Targets`, `Doc::Ledger`, `Doc::Plan`, `Doc::Group` lines).
-- [ ] Task 4.4: Full suite (`./aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
+- [x] Task 4.1: Remove the PROPOSED/LOCKED note (§2.6).
+- [x] Task 4.2: `lib/docs/core/doc_plan.md`, `lib/docs/core/doc_group.md` and `lib/docs/core/doc.md` follow the moved tests; `lib/docs/verbs/plan.md`, `lib/docs/verbs/amend.md` and `lib/docs/verbs/group.md` their names; the pre-done payload's `type` in `lib/docs/core/hooks.md` and `docs/reference/04-plugin-and-hook-engine.md`; the output field `type` in `docs/reference/08-output-json.md`.
+- [x] Task 4.3: `ARCHITECTURE.md` (structure tree, the plan text owner) and `.agents/CODEMAP.md` (`Doc`, `Doc::Head`, `Doc::Targets`, `Doc::Ledger`, `Doc::Plan`, `Doc::Group` lines).
+- [x] Task 4.4: Full suite (`./aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
 
