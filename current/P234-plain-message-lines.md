@@ -34,14 +34,15 @@ The goal: a message is plain text after the line's own tag and command. Icons an
   - hook names: `pre-commit`, `commit-msg`, `post-commit`, `post-rewrite`, `pre-commit-develop`, `write-guard`;
   - outcome words: `Refusal`, `Refused`, `Error`, `Violation`, `Notice`, `Warning`, `Reminder` (the tag already says them).
 - **A prefix naming a step stays,** without its outcome word and without the printing command's own word: the table in §2.3 lists every prefix in `lib/` today.
-- Text after a removed prefix keeps its first letter as written; a message is not reworded otherwise.
+- Text after a removed prefix keeps its first letter as written; a message is not reworded otherwise, except where §2.3 says its text names the subject instead.
 
 ### 2.3 The prefixes in `lib/` today
 | Decision | Prefixes |
 | :--- | :--- |
 | **Go** (command, hook or outcome words only) | `[AI]`, `[Abort]`, `[Abort Refusal]`, `[Active Refusal]`, `[Amend]`, `[Commit]`, `[Commit-Msg Violation]`, `[Companion]`, `[Done]`, `[Done Refusal]`, `[Draft]`, `[Draft Refusal]`, `[Freeze]`, `[Freeze Refusal]`, `[Freeze-Start Refusal]`, `[Group]`, `[Hooks]`, `[Init]`, `[Issue]`, `[Issues]`, `[Note]`, `[Notice]`, `[Offline]`, `[Pause]`, `[Plan]`, `[Plugins]`, `[Pre-Commit]`, `[Pre-Commit Error]`, `[Pre-Commit Notice]`, `[Pre-Commit Reminder]`, `[Pre-Commit Violation]`, `[Release]`, `[Restore]`, `[Restore Refusal]`, `[Resume]`, `[Start]`, `[Start Refusal]`, `[TDD]`, `[TDD Refusal]` |
 | **Go** (names the command or hook in other words) | `[AAPP Guard]` (pre-commit), `[Plan Switchboard]` (`aapp plan`), `[Project Resumed]` (`pause:resume`) |
-| **Trimmed** to the step | `[Release Pre-Flight]` → `[Pre-Flight]`, `[Release Rollback]` → `[Rollback]`, `[Pre-Commit Quarantine]` → `[Quarantine]`, `[Active Buffer]` → `[Buffer]`, `[Cleanup Refused]` → `[Cleanup]`, `[Config Refusal]` → `[Config]`, `[Governance Refusal]` → `[Governance]`, `[Hook Refusal]`, `[Hook Warning]`, `[Hook Notice]` → `[Hook]`, `[Land Refusal]` → `[Land]`, `[Schema Warning]` → `[Schema]` |
+| **Go, the text names the subject** | `[Active Buffer]`: `Could not write the active plan buffer <buf> or <buf>.prev.`, `Active plan set to '<pid>'.`, `Active plan swapped back to '<was>' (previous: '<cur>').`, `Could not write the previous active plan buffer <prev>: <err>`, `Active plan buffer cleared; plans are found by auto-discovery again.` |
+| **Trimmed** to the step | `[Release Pre-Flight]` → `[Pre-Flight]`, `[Release Rollback]` → `[Rollback]`, `[Pre-Commit Quarantine]` → `[Quarantine]`, `[Cleanup Refused]` → `[Cleanup]`, `[Config Refusal]` → `[Config]`, `[Governance Refusal]` → `[Governance]`, `[Hook Refusal]`, `[Hook Warning]`, `[Hook Notice]` → `[Hook]`, `[Land Refusal]` → `[Land]`, `[Schema Warning]` → `[Schema]` |
 | **Stay** (a step or a subject) | `[Activation Gate]`, `[Attribution]`, `[Check Contract]`, `[Cleanup]`, `[Doc]`, `[Fix Cell]`, `[Integrate]`, `[Integration Block]`, `[Issue Row]`, `[Issues Table]`, `[Lock]`, `[Phase B]`, `[Pickup Routing]`, `[Planning Health]`, `[Plugin]`, `[Reachability]`, `[Roadmap Drift]`, `[Scratch]`, `[Session]`, `[Shared Doc]`, `[Squash]`, `[Template]`, `[Test Gate]`, `[Test Runner]`, `[Work Queue]` |
 | **Not a message** | `[EVENT]` (the log file's event line) |
 
@@ -172,7 +173,7 @@ Each task applies §2.2 and §2.3 to its modules: string literals, messages buil
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Q1 — the prefix table (§2.3).** The table sorts every prefix in `lib/` today. Are the *Trimmed* and *Stay* rows as you want them, in particular `[Active Buffer]` → `[Buffer]`, `[AAPP Guard]` going, and `[Integration Block]` and `[Issues Table]` staying? (`[Project Resumed]` goes: `pause:resume` already says it.)
+* [ ] **Q1 — the prefix table (§2.3).** The table sorts every prefix in `lib/` today. Are the *Trimmed* and *Stay* rows as you want them, in particular `[AAPP Guard]` going, and `[Integration Block]` and `[Issues Table]` staying? (`[Project Resumed]` goes: `pause:resume` already says it; `[Active Buffer]` goes and its text names the buffer.)
 
 ---
 
