@@ -304,7 +304,7 @@ Moved with their functions, names unchanged: from `t/core/doc_plan.t` to `t/core
 - **R4** 2026-12-18 · P-227 · `t/core/group_docs.t` · group fixture needs its protocol version line — committed
 - **R5** 2026-12-18 · P-227 · `t/core/template_sync.t` · every document template holds its protocol marker — committed
 - **R6** 2026-12-18 · P-227 · `lib/docs/verbs/issue.md` · pre-done payload type for an issue fix is miniplan — committed
-- **R7** 2026-12-18 · P-227 · `lib/docs/core/template_sync.md` · contract line: every document template holds its protocol lines — approved (Lorand Veres)
+- **R7** 2026-12-18 · P-227 · `lib/docs/core/template_sync.md` · contract line: every document template holds its protocol lines — committed
 - **DEV-1** 2026-12-18 · `lib/AAPP/Doc/Plan.pm` · order_check drops its head rules (stray line, item order, missing item): the reader orders the doc header; a document of no type read as a plan is checked too
 - **DEV-2** 2026-12-18 · `t/core/doc_group.t` · tests renamed: test_type_from_title, test_landing_missing_written_empty (Landing is mandatory: written empty)
 - **DEV-3** 2026-12-18 · `t/core/doc_head.t` · test_type_from_the_title moved here from doc_plan.t (was test_kind_from_the_title)
