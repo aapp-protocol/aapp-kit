@@ -113,8 +113,8 @@ Altered: `t/core/doc.t::test_selectors_skip_fences` (the selectors see fence ite
 - [x] Task 2.2: `AAPP::State`'s view keeps items and its readers skip fence items; `required_ticks` in `lib/AAPP/Runner/Plan/Done.pm`; the design lock in `lib/AAPP/Hooks/PreCommit.pm` and `lib/AAPP/GroupDocs.pm` on the one fence reader. Suite green.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: `ARCHITECTURE.md` and `.agents/CODEMAP.md`: `AAPP::Doc`'s cutter and fence items, no public fence function.
-- [ ] Task 3.2: Full suite (`./aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
+- [x] Task 3.1: `ARCHITECTURE.md` and `.agents/CODEMAP.md`: `AAPP::Doc`'s cutter and fence items, no public fence function.
+- [x] Task 3.2: Full suite (`./aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
 
