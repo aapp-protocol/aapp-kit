@@ -1,5 +1,5 @@
 # 🗺️ Plan P-227: Plan Document Header Module
-* **Created:** 2026-11-25 | **Last Refined:** 2026-11-26
+* **Created:** 2026-11-25 | **Last Refined:** 2026-12-18
 * **Target Issue / Milestone:** none
 * **Plan ID:** P-227
 * **Changelog:** Changed: plan documents are read by one reader that takes the type from the title; the doc header is owned by Doc::Head with one getter and one setter; Blast Radius and ledger lines get shared modules; each type has its body module
@@ -100,7 +100,7 @@ Adjusted at implementation, as the design above says: parent `Doc::Head`; its `s
 
 ### 2.8 Out of scope
 - `AAPP::State`'s plan readers: P-229.
-- The doc-header updater (missing protocol markers and doc-header lines across `current/`, `done/`, `aborted/`; the one-line-per-item split; the renames in existing documents) is the first plan of the `aapp-adm` companion, an administrative tool outside the kit; it runs before this plan's strict reader lands.
+- The doc-header updater is the first plan of the `aapp-adm` companion, an administrative tool outside the kit. Over every plan document of the repository (`current/`, `done/`, `aborted/`, `release/*/plans/`) it brings the doc header to this standard: splits `Created | Last Refined`, `Aborted | Reason` and `Target Issue / Milestone` into one line per item (`Reason` -> `Abort Reason`), puts the lines in the declared order (§2.4), and adds missing protocol markers and mandatory doc-header lines. It runs before this plan's strict reader lands (Task 1.2).
 - `AAPP::Ledger` (P-167, ledger files) is unrelated: no `Doc` layer.
 
 ### 🔄 Migration & Compatibility Strategy
@@ -135,6 +135,7 @@ Moved with their functions, names unchanged: from `t/core/doc_plan.t` to `t/core
 
 ### Phase 1: The marker and the templates
 - [ ] Task 1.1: `AAPP::MiniPlan::write_file` writes the version line after the doc header; `templates/documents/miniplan-template.md` and `amendment-template.md`; `plan-template.md` and `group-template.md` one line per item. Tests: Required Tests, Task 1.1; contract `lib/docs/core/miniplan.md`.
+- [ ] Task 1.2 (gate before Phase 2): the `aapp-adm` updater (§2.8) has run over the repository and its commit is on the development branch, merged into this plan's branch; until then the work stops here.
 
 ### Phase 2: `AAPP::Doc::Head`
 - [ ] Task 2.1: The reader and the types (§2.3) in `lib/AAPP/Doc/Head.pm` and `lib/AAPP/Doc.pm`; `Doc::Plan` and `Doc::Group` take `Doc::Head` as parent; every reader call to `AAPP::Doc::Head`. Tests: Required Tests, Task 2.1; contract `lib/docs/core/doc_head.md`.
@@ -282,11 +283,12 @@ Moved with their functions, names unchanged: from `t/core/doc_plan.t` to `t/core
 ## ❓ 5. Open Questions (Optional / Gate)
 * [x] **Caller scan (gate, before freeze):** redone on develop after P-234; Target Files follow it. P-204's members added `correction_parse` / `correction_render` (to `Doc::Ledger`), the group's Landing and the miniplan's Group (§2.4). P-165, P-172 and P-168 carry a gate to come to these names when they are prepared for freeze.
 * [x] **Ledger columns (before freeze):** the archive and aborted ledgers keep their `Target Issue / Milestone` column; its writers (`Runner/Plan/Abort.pm`, `Runner/Release.pm`) fill it from `header('Target Issue')`. The ledger documents plans alter the column and rewrite the old rows to be parsable.
-* [ ] **The updater (gate, before the strict reader lands):** the `aapp-adm` updater has brought every document in `current/`, `done/` and `aborted/` to the standard (§2.8).
+* [x] **The updater:** the `aapp-adm` updater (§2.8) brings every plan document to the standard; P-227 waits for it at Task 1.2, before the strict reader.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-18:** Refined after the caller scan: Landing and the miniplan's Group in the doc header; `AAPP::MiniPlan` and the output fields say `type`; the ledger column stays for the ledger plans; the updater's job spelled out, waited for at Task 1.2.
 * **2026-11-26:** Refined: one reader by type, the doc header owned by `Doc::Head` (one declared list, one getter, one setter, `doc_header_lines`), one line per item, the protocol marker as the header's hard stop for every type, miniplan and amendment templates, the PROPOSED note removed; `AAPP::State` only as a caller (P-229).
 * **2026-11-25:** Runs after P-228 (fence items in the cut).
 * **2026-11-25:** Drafted while P-153 builds `AAPP::Doc::Group` on `AAPP::Doc::Plan`: the header to `AAPP::Doc::Head`, the Blast Radius lines to `AAPP::Doc::Targets`, the amendment lines to `AAPP::Doc::Ledger`, the bodies in their kind modules.
