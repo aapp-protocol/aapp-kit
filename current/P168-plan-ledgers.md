@@ -109,7 +109,7 @@ While today's code exists, each row kind is checked against it on the same ledge
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*(None — design is fully specified; #240's lane is the group's Question 1)*
+* [ ] **Target Issue column (gate, before freeze):** P-227 splits the plan header's `Target Issue / Milestone` into Target Issue and Milestone; the archive and aborted ledgers kept their `Target Issue / Milestone` column for this plan. Decide the column (`Target Issue`, or both), rewrite the existing rows of `done/`, `aborted/` and `release/*/` ledgers so they parse, and redo the caller scan on the code as it then is (P-227's `AAPP::Doc::Head` names). #240's lane stays the group's Question 1.
 
 ---
 
