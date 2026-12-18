@@ -41,9 +41,9 @@ The goal: a message is plain text after the line's own tag and command. Icons an
 | :--- | :--- |
 | **Go** (command, hook or outcome words only) | `[AI]`, `[Abort]`, `[Abort Refusal]`, `[Active Refusal]`, `[Amend]`, `[Commit]`, `[Commit-Msg Violation]`, `[Companion]`, `[Done]`, `[Done Refusal]`, `[Draft]`, `[Draft Refusal]`, `[Freeze]`, `[Freeze Refusal]`, `[Freeze-Start Refusal]`, `[Group]`, `[Hooks]`, `[Init]`, `[Issue]`, `[Issues]`, `[Note]`, `[Notice]`, `[Offline]`, `[Pause]`, `[Plan]`, `[Plugins]`, `[Pre-Commit]`, `[Pre-Commit Error]`, `[Pre-Commit Notice]`, `[Pre-Commit Reminder]`, `[Pre-Commit Violation]`, `[Release]`, `[Restore]`, `[Restore Refusal]`, `[Resume]`, `[Start]`, `[Start Refusal]`, `[TDD]`, `[TDD Refusal]` |
 | **Go** (names the command or hook in other words) | `[AAPP Guard]` (pre-commit), `[Plan Switchboard]` (`aapp plan`), `[Project Resumed]` (`pause:resume`) |
-| **Go, the text names the subject** | `[Active Buffer]`: `Could not write the active plan buffer <buf> or <buf>.prev.`, `Active plan set to '<pid>'.`, `Active plan swapped back to '<was>' (previous: '<cur>').`, `Could not write the previous active plan buffer <prev>: <err>`, `Active plan buffer cleared; plans are found by auto-discovery again.` |
+| **Go, the text names the subject** | `[Active Buffer]`: `Could not write the active plan buffer <buf> or <buf>.prev.`, `Active plan set to '<pid>'.`, `Active plan swapped back to '<was>' (previous: '<cur>').`, `Could not write the previous active plan buffer <prev>: <err>`, `Active plan buffer cleared; plans are found by auto-discovery again.`; `[Integration Block]`: `Integration blocked: plan '<pid>' accumulated <count> emergency fixes (limit <max>).` |
 | **Trimmed** to the step | `[Release Pre-Flight]` → `[Pre-Flight]`, `[Release Rollback]` → `[Rollback]`, `[Pre-Commit Quarantine]` → `[Quarantine]`, `[Cleanup Refused]` → `[Cleanup]`, `[Config Refusal]` → `[Config]`, `[Governance Refusal]` → `[Governance]`, `[Hook Refusal]`, `[Hook Warning]`, `[Hook Notice]` → `[Hook]`, `[Land Refusal]` → `[Land]`, `[Schema Warning]` → `[Schema]` |
-| **Stay** (a step or a subject) | `[Activation Gate]`, `[Attribution]`, `[Check Contract]`, `[Cleanup]`, `[Doc]`, `[Fix Cell]`, `[Integrate]`, `[Integration Block]`, `[Issue Row]`, `[Issues Table]`, `[Lock]`, `[Phase B]`, `[Pickup Routing]`, `[Planning Health]`, `[Plugin]`, `[Reachability]`, `[Roadmap Drift]`, `[Scratch]`, `[Session]`, `[Shared Doc]`, `[Squash]`, `[Template]`, `[Test Gate]`, `[Test Runner]`, `[Work Queue]` |
+| **Stay** (a step or a subject) | `[Activation Gate]`, `[Attribution]`, `[Check Contract]`, `[Cleanup]`, `[Doc]`, `[Fix Cell]`, `[Integrate]`, `[Issue Row]`, `[Issues Table]`, `[Lock]`, `[Phase B]`, `[Pickup Routing]`, `[Planning Health]`, `[Plugin]`, `[Reachability]`, `[Roadmap Drift]`, `[Scratch]`, `[Session]`, `[Shared Doc]`, `[Squash]`, `[Template]`, `[Test Gate]`, `[Test Runner]`, `[Work Queue]` |
 | **Not a message** | `[EVENT]` (the log file's event line) |
 
 ### 2.4 The guard (`t/core/runner.t`)
@@ -173,7 +173,7 @@ Each task applies §2.2 and §2.3 to its modules: string literals, messages buil
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Q1 — the prefix table (§2.3).** The table sorts every prefix in `lib/` today. Are the *Trimmed* and *Stay* rows as you want them, in particular `[Integration Block]` staying? (`[Issues Table]` and the other status subjects stay; `[AAPP Guard]` goes: the hook line says where we are; `[Project Resumed]` goes: `pause:resume` already says it; `[Active Buffer]` goes and its text names the buffer.)
+* [x] **Q1 — the prefix table (§2.3).** Settled: the table stands as written. Status findings keep their subject prefix; `[AAPP Guard]` and `[Project Resumed]` go; `[Active Buffer]` and `[Integration Block]` go and their text names the subject.
 
 ---
 
