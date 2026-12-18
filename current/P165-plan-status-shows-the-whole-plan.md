@@ -147,6 +147,7 @@ Every reader exists: `AAPP::State` (`plan_field`, `plan_commits`, `amend_request
 * [x] **Question 1:** Targets: a count and the overlaps in the summary; `targets` lists them (§2.2).
 * [x] **Question 2:** `json` now, every section or one, for a later web interface (§2.2).
 * [ ] **Question 3:** #239 (blank title and Status for an unreadable plan) is in the same reader: close it here (`aapp plan closes`), or leave it to the issue lane?
+* [ ] **P-227 names (gate, before freeze):** P-227 moves the doc header to `AAPP::Doc::Head` (`header` / `set_header`, `type`), Target Files lines to `AAPP::Doc::Targets`, amendment lines to `AAPP::Doc::Ledger`, and splits `Target Issue / Milestone` into Target Issue and Milestone. Bring §2–§4 to those names and redo the caller scan on the code as it then is.
 
 ---
 
