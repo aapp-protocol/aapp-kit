@@ -280,7 +280,7 @@ Moved with their functions, names unchanged: from `t/core/doc_plan.t` to `t/core
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Caller scan (gate, before freeze):** after P-204 lands, redo the scan on the development branch (every `AAPP::Doc::Plan::` call, every `AAPP::Doc::Plan->plan_read` / `from_text`, every `->kind`, `field*`, `Target Issue / Milestone`, `Reason`, `lock_marked`, `_content_end` and header block access, in `lib/`, `t/`, `docs/`, `templates/`, `aapp`); Target Files follow; add what P-204's members put into `Doc::Plan` to §2.2; refine P-165 and P-172 to the new module names if they are still open.
+* [x] **Caller scan (gate, before freeze):** redone on develop after P-234; Target Files follow it. P-204's members added `correction_parse` / `correction_render` (to `Doc::Ledger`), the group's Landing and the miniplan's Group (§2.4). P-165, P-172 and P-168 carry a gate to come to these names when they are prepared for freeze.
 * [x] **Ledger columns (before freeze):** the archive and aborted ledgers keep their `Target Issue / Milestone` column; its writers (`Runner/Plan/Abort.pm`, `Runner/Release.pm`) fill it from `header('Target Issue')`. The ledger documents plans alter the column and rewrite the old rows to be parsable.
 * [ ] **The updater (gate, before the strict reader lands):** the `aapp-adm` updater has brought every document in `current/`, `done/` and `aborted/` to the standard (§2.8).
 
