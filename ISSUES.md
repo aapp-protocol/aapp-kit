@@ -4,6 +4,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #311 | `Low` | `CORE` | 2026-12-18 | `lib/AAPP/Runner/Note/Stage.pm` | Note::Stage's run declares my $rc twice in one scope, so loading the module warns 'masks earlier declaration' on every aapp note stage. |  | 🟡 `Incubated` |  |
 | #310 | `Medium` | `CORE` | 2026-12-15 | `lib/AAPP/Runner/Plan/Done.pm` | done archives a plan with no §3 task ticked: only Required Tests boxes and review tasks are checked |  | 🟡 `Incubated` |  |
 | #309 | `Low` | `CORE` | 2026-12-15 | `lib/AAPP` | Messages repeat the Logger tag with an icon and a [Noun] prefix: '[ amend ] 📝 [Amend] ...', '[ plan:commit ] 📝 [Plan] ...' |  | 🟡 `Incubated` |  |
 | #305 | `Medium` | `CORE` | 2026-12-14 | `lib/AAPP/Runner.pm`, `lib/AAPP/Logger.pm` | Perl warnings bypass print_msg: Runner's __WARN__ handler prints and logs by hand (no command name), and hooks never install it, so a warning in a hook prints raw and unlogged. | [P-233](current/P233-signals-module-and-ask.md) | 🔵 `Planned` |  |
