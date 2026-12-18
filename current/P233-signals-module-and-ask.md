@@ -173,6 +173,9 @@ Today the release and PATH questions also take the word `yes`, and the editor qu
 - [ ] `lib/AAPP/HookDispatcher.pm` -> its child resets and timer stay (§2.1)
 - [ ] `lib/AAPP/Git.pm` -> its `local $SIG{PIPE}` stays (§2.1)
 
+### Amendments
+- **DEV-1** 2026-12-18 · `lib/AAPP/Signals.pm` · No local SIG{__WARN__} guard in the warn handler: Perl turns a __WARN__ handler off while it runs, so a warning raised inside it cannot loop; test_warn_handler_no_loop checks that
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
