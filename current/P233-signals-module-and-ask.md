@@ -47,7 +47,7 @@ Moves out of `lib/AAPP/Runner.pm` as it is, apart from the changes listed:
 
 ### 2.2 `AAPP::Logger::terminal`, `ask`, `confirm` (`lib/AAPP/Logger.pm`)
 - `terminal()` → `1` when a person can answer on standard input (`-t STDIN`), else `0`. The one terminal check: `AAPP::Plan::ig_terminal`, every `-t STDIN` at a prompt site, and the `-t STDIN` tests of `AAPP::Runner::Note::Stage` and `AAPP::Hooks::WriteGuard` (piped input or not) call it. It is also the test seam: a test makes it answer `1`, as `t/core/integrate.t` does with `ig_terminal` today.
-- `ask($question, @view)` → `(RETURN_OK, $answer)` with the line trimmed (`''` at end of input), or `(RETURN_FAIL, '')` without a terminal, nothing printed. It prints the view lines, then the question without a newline, untagged, flushes, and reads one line. They go to STDOUT, or to STDERR when `$to_stderr` is set (`json`), so stdout keeps its one document. They are printed at any verbosity (a person must see what they answer) and logged once through `log_output`, emoji stripped, as the printed lines.
+- `ask($question, @view)` → `(RETURN_OK, $answer)` with the line trimmed (`''` at end of input), or `(RETURN_FAIL, '')` without a terminal, nothing printed. It prints the view lines, then the question without a newline, untagged, flushes, and reads one line. They go to STDOUT, or to STDERR when `$to_stderr` is set (`json`), so stdout keeps its one document. They are printed at any verbosity (a person must see what they answer). `ask` logs nothing: a question supplies a parameter the command was not given, and the command logs its outcome with that parameter afterwards (its final message, its event).
 - `confirm($question, @view)` → `(RETURN_OK, 1 | 0)` from `ask`: `1` only for the one yes pattern `^y(?:es)?$`, case ignored; anything else, empty included, is `0`. `(RETURN_FAIL, '')` without a terminal.
 - **Callers keep their refusal text.** Without a terminal each site still returns its own message, which names the token to pass (`yes`, `confirm`, a strategy word, a slug).
 
@@ -106,7 +106,7 @@ The release and issue answers today also accept a padded `" y "`; `ask` trims, s
   - `test_cleanups_add_and_clear` -> `add_cleanup` appends, `clear_cleanups` empties; nothing outside `AAPP::Signals` names the list
   - `test_every_entry_installs` -> `AAPP::Runner::run`, `AAPP::Tests::run_file` and the six hook modules' `run` call `AAPP::Signals::install`; no `$SIG{__WARN__}` or `$SIG{__DIE__}` is set in `lib/` or `aapp` outside `AAPP::Signals`
 - **New** (`t/core/runner.t`, contract `lib/docs/core/runner.md`):
-  - `test_ask_prints_view_and_question` -> on a terminal `ask` prints the view lines, then the question, untagged on stdout, logs them once, and returns the trimmed answer
+  - `test_ask_prints_view_and_question` -> on a terminal `ask` prints the view lines, then the question, untagged on stdout, logs none of them, and returns the trimmed answer
   - `test_ask_without_terminal` -> without a terminal `ask` and `confirm` return `RETURN_FAIL`, print nothing and read nothing
   - `test_ask_under_json_to_stderr` -> under `json` the view and the question go to stderr and stdout holds no prompt
   - `test_ask_at_verbosity_zero` -> at verbosity 0 the view and question still print
@@ -159,8 +159,7 @@ The release and issue answers today also accept a padded `" y "`; `ask` trims, s
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Q1 — log the answer?** `ask` logs the view and the question. Should the typed answer be logged too (one line after the question), so the log shows what was chosen?
-* [ ] **Q2 — the editor prompt's default.** Draft's *Open in $EDITOR? [Y/n]* defaults to yes (anything but `n`). Keep it as `ask` with its own `n` test, or turn it into `confirm` (*[y/N]*, default no), so there is one yes pattern?
+* [ ] **Q1 — the editor prompt's default.** Draft's *Open in $EDITOR? [Y/n]* defaults to yes (anything but `n`). Keep it as `ask` with its own `n` test, or turn it into `confirm` (*[y/N]*, default no), so there is one yes pattern?
 
 ---
 
