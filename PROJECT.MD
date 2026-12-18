@@ -65,7 +65,9 @@ Try to keep each rule in one place only.
   in a code comment and the plan lists it in its Fallback Inventory.
 - **Messages:** Perl code prints through `AAPP::Logger::print_msg` (`[ TAG ] text`) and exits with
   the exit code of its return number (`RETURN_*` in `AAPP::Constants`); the log file
-  (`aapp.logFile`) is plain text, emoji stripped.
+  (`aapp.logFile`) is plain text, emoji stripped. A message carries no icon and no prefix repeating
+  the command, the hook or the outcome (the line's tag and command already say them); a step name
+  may lead it (`[Blast Radius] …`). Views (boards, tables, help) keep their icons.
 - **Perl fatal errors & stack traces:** Unrecoverable I/O or system errors use `die "System: <message>\n"`;
   internal protocol or state invariant violations use `die "AAPP: <message>\n"`. `AAPP::Signals`'
   `$SIG{__DIE__}` handler, which every command and hook installs, intercepts them, formats them as `[FATAL ERROR]:[System|AAPP] <message> (file: <file> line: <line>)`
