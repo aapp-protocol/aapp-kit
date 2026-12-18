@@ -82,7 +82,7 @@ sub run
     my $r = _context( \%opt, $parsed->{targets}[0] ) // return AAPP::Runner::refusal($REFUSAL);
     phase_a($r) or return AAPP::Runner::refusal($REFUSAL);
     if ( $opt{check} ) {
-        return _result( $r, 'simulated', 1, '✅ [Check Contract] Pre-flight simulation completed successfully. Zero mutations applied.' );
+        return _result( $r, 'simulated', 1, 'Pre-flight simulation completed successfully. Zero mutations applied.' );
     }
     if ( !$opt{yes} ) {
         my ( $c_rc, $yes ) = AAPP::Logger::confirm( "Proceed with release $r->{tag}?", 0, @{ $r->{view} } );
@@ -97,7 +97,7 @@ sub run
     my $snap = _snapshot($r);
     my $ok   = eval { phase_b($r) };
     if ( !$ok ) {
-        AAPP::Logger::print_msg( RETURN_ERROR, "[Release] $@" =~ s/\n+\z//r, 1 ) if $@;
+        AAPP::Logger::print_msg( RETURN_ERROR, "$@" =~ s/\n+\z//r, 1 ) if $@;
         rollback( $r, $snap );
         return AAPP::Runner::refusal("Release $r->{tag} aborted; the repository is restored.");
     }
@@ -241,7 +241,7 @@ sub phase_a
 {
     my ($r) = @_;
     my $opt = $r->{opt};
-    _say( $r, "🔍 [Release Pre-Flight] Initiating validation for $r->{tag}..." );
+    _say( $r, "[Pre-Flight] Initiating validation for $r->{tag}..." );
     my @trees = ( [ $r->{root}, 'primary working tree', 1 ] );
     push @trees, [ $r->{plans}, '.plans worktree', 1 ] if -d $r->{plans} && $r->{plans} ne $r->{root};
     push @trees, [ "$r->{root}/$_", "$_ worktree", 0 ] foreach grep { -e "$r->{root}/$_/.git" } qw(.agents .githooks);
@@ -255,7 +255,7 @@ sub phase_a
     }
     my $test = AAPP::Config::get('aapp.testCommand') // '';
     if ( $test ne '' ) {
-        _say( $r, "🧪 [Test Gate] Executing configured test command: $test" );
+        _say( $r, "[Test Gate] Executing configured test command: $test" );
         if ( system($test) != 0 ) {
             _refuse('Test suite failed. Releases require all test suites to pass 100%.');
             return 0;
@@ -278,7 +278,7 @@ sub phase_a
             my $sha = ( AAPP::State::plan_commits($file) )[0] // 'none';
             push @{ $r->{plans_out} }, { file => $file, name => $name, id => $id, sha => $sha, slug => $name =~ s/\.md$//r =~ s/^[pP]-?[0-9]+-//r };
             if ( $sha eq 'none' ) {
-                _say( $r, "ℹ️  [Reachability] Plan $id has no recorded code commits; skipping reachability check." );
+                _say( $r, "[Reachability] Plan $id has no recorded code commits; skipping reachability check." );
                 next;
             }
             next if reachable( $sha, $id, $branch );
@@ -383,7 +383,7 @@ sub phase_b
 {
     my ($r) = @_;
     my $opt = $r->{opt};
-    _say( $r, "🚀 [Phase B] Executing release mutations for $r->{tag}..." );
+    _say( $r, "[Phase B] Executing release mutations for $r->{tag}..." );
     local $ENV{AAPP_RELEASE_VERSION}  = $r->{tag};
     local $ENV{AAPP_RAW_VERSION}      = $r->{raw};
     local $ENV{AAPP_PREVIOUS_VERSION} = $r->{prev};
@@ -412,7 +412,7 @@ sub phase_b
         ( AAPP::Git::Index::stage( [], { update => 1 } ) )[0] == RETURN_OK or die 'Cannot stage the version bump: ' . AAPP::Git::last_error() . "\n";
         my ($bumped) = AAPP::Git::Index::commit( "chore(release): bump version to $r->{tag}", { show => 1, id => 0 } );
         if ( $bumped != RETURN_OK ) {
-            AAPP::Logger::print_msg( RETURN_WARN, '[Release] The version bump commit failed; the release goes on from HEAD.', 1 );
+            AAPP::Logger::print_msg( RETURN_WARN, 'The version bump commit failed; the release goes on from HEAD.', 1 );
             $r->{warned} = 1;
         }
     }
@@ -436,7 +436,7 @@ sub bundle
     my ($r)   = @_;
     my @plans = @{ $r->{plans_out} };
     if ( $r->{opt}{'no-archive'} || !@plans ) {
-        _say( $r, 'ℹ️  No unreleased plans or issues to bundle (skipping plan migration).' );
+        _say( $r, 'No unreleased plans or issues to bundle (skipping plan migration).' );
         return ();
     }
     my $rel = "release/$r->{tag}";
@@ -532,20 +532,20 @@ sub publish
 {
     my ($r) = @_;
     if ( $r->{opt}{push} ) {
-        _say( $r, '🚀 Pushing release branch, tag, and plans to remote...' );
+        _say( $r, 'Pushing release branch, tag, and plans to remote...' );
         foreach my $push ( [ $r->{release}, undef ], [ $r->{tag}, undef ], ( -e "$r->{plans}/.git" ? ( [ 'plans', $r->{plans} ] ) : () ) ) {
             my ( $ref, $dir ) = @{$push};
             my ($pushed) = AAPP::Git::Remote::push_refs( 'origin', [$ref], { show => 1, ( defined $dir ? ( dir => $dir ) : () ) } );
             if ( $pushed != RETURN_OK ) {
-                AAPP::Logger::print_msg( RETURN_WARN, "[Release] Pushing $ref to origin failed; push it with 'git push origin $ref'.", 1 );
+                AAPP::Logger::print_msg( RETURN_WARN, "Pushing $ref to origin failed; push it with 'git push origin $ref'.", 1 );
                 $r->{warned} = 1;
             }
         }
-        return "🚀 Release $r->{tag} created and pushed.";
+        return "Release $r->{tag} created and pushed.";
     }
     push @{ $r->{view} }, 'To publish release commits and tags to remote, run:',
         "  git push origin $r->{release} && git push origin $r->{tag} && git push origin plans";
-    return "🚀 Release $r->{tag} successfully created locally!";
+    return "Release $r->{tag} successfully created locally!";
 }
 
 # Usage     : my $snap = _snapshot($r)
@@ -569,7 +569,7 @@ sub _snapshot
 sub rollback
 {
     my ( $r, $snap ) = @_;
-    AAPP::Logger::print_msg( RETURN_WARN, '[Release] Release aborted during Phase B. Rolling back transaction...', 1 );
+    AAPP::Logger::print_msg( RETURN_WARN, 'Release aborted during Phase B. Rolling back transaction...', 1 );
     if ( _ref_exists("refs/tags/$r->{tag}") && ( AAPP::Git::Refs::tag_delete( $r->{tag} ) )[0] != RETURN_OK ) {
         AAPP::Logger::print_msg( RETURN_WARN, "Failed to delete partial tag $r->{tag}", 1 );
     }
@@ -587,7 +587,7 @@ sub rollback
         AAPP::Logger::print_msg( RETURN_WARN, "Rollback could not $what: " . AAPP::Git::last_error(), 1 ) if $done != RETURN_OK;
     }
     File::Path::remove_tree( $r->{bundle} ) if defined $r->{bundle} && -d $r->{bundle};
-    AAPP::Logger::print_msg( RETURN_OK, '[Release Rollback] Repository restored cleanly to pre-release state.', 1 );
+    AAPP::Logger::print_msg( RETURN_OK, '[Rollback] Repository restored cleanly to pre-release state.', 1 );
     return 1;
 }
 
@@ -638,7 +638,7 @@ sub _say
 sub _refuse
 {
     my ($message) = @_;
-    $REFUSAL = "[Release] $message";
+    $REFUSAL = $message;
     return RETURN_FAIL;
 }
 

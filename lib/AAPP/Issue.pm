@@ -137,7 +137,7 @@ sub _write
 sub _missing
 {
     my ($file) = @_;
-    return '[Issue] Ledger not found: ' . ( $file // 'not inside a Git repository' ) . '.';
+    return 'Ledger not found: ' . ( $file // 'not inside a Git repository' ) . '.';
 }
 
 # Usage     : my $day = today()
@@ -306,14 +306,14 @@ sub ledger_set_cell
 {
     my ( $n, $which, $value ) = @_;
     if ( !defined $which || $which !~ /^(?:link|status|branch)$/ ) {
-        return ( RETURN_FAIL, "[Issue] Only the link, status and branch cells of a row change (not '" . ( $which // '' ) . "')." );
+        return ( RETURN_FAIL, "Only the link, status and branch cells of a row change (not '" . ( $which // '' ) . "')." );
     }
     my $file = AAPP::State::ledger_path('issues');
     my ( $rc, $lines ) = _read($file);
     if ( $rc != RETURN_OK ) {
         return ( RETURN_ERROR, $rc == RETURN_NOT_FOUND ? _missing($file) : $lines );
     }
-    my $gone = "[Issue] #$n is not an active row in ISSUES.md.";
+    my $gone = "#$n is not an active row in ISSUES.md.";
     my $col  = _column( $lines, $CELL_COLUMN{$which} );
     if ( !defined $col && $which eq 'branch' ) {
         if ( ( $value // '' ) eq '' ) {
@@ -350,7 +350,7 @@ sub ledger_replace_row
             return _write( $file, $lines );
         }
     }
-    return ( RETURN_NOT_FOUND, "[Issue] #$n is not an active row in ISSUES.md." );
+    return ( RETURN_NOT_FOUND, "#$n is not an active row in ISSUES.md." );
 }
 
 # Usage     : my ( $rc, $message ) = ledger_drop_row($n)
@@ -416,13 +416,13 @@ sub ledger_archive_row
     my $archive = AAPP::State::ledger_path('archive');
     my ( $arc, $alines ) = _read($archive);
     if ( $arc != RETURN_OK ) {
-        return ( RETURN_ERROR, '[Issue] Archive not found: ' . ( $archive // 'the archive ledger' ) );
+        return ( RETURN_ERROR, 'Archive not found: ' . ( $archive // 'the archive ledger' ) );
     }
     my ( $rc, $lines ) = _read($active);
     my $re = AAPP::State::_row_regex($n);
     my ($row) = $rc == RETURN_OK ? grep { $_ =~ $re } @{$lines} : ();
     if ( !defined $row ) {
-        return ( RETURN_NOT_FOUND, "[Issue] #$n is not an active row in " . ( $active // 'ISSUES.md' ) . '.' );
+        return ( RETURN_NOT_FOUND, "#$n is not an active row in " . ( $active // 'ISSUES.md' ) . '.' );
     }
     my $bcol   = _column( $lines, $CELL_COLUMN{branch} );
     my @cells  = AAPP::State::split_row($row);
@@ -434,7 +434,7 @@ sub ledger_archive_row
     my $new = sprintf( '| %s | %s | %s | %s | %s | %s | %s |', @cells[ 2 .. 5 ], today(), $sha ne '' ? "`$sha`" : '', $text );
     if ( $branch ne '' && !defined _column( $alines, $CELL_COLUMN{branch} ) ) {
         if ( _add_column( $alines, $CELL_COLUMN{branch} ) != RETURN_OK ) {
-            return ( RETURN_ERROR, "[Issue] No table header found in $archive." );
+            return ( RETURN_ERROR, "No table header found in $archive." );
         }
     }
     $new = _pad_row( $alines, $new );
@@ -448,7 +448,7 @@ sub ledger_archive_row
         }
     }
     if ( !$done ) {
-        return ( RETURN_ERROR, "[Issue] No table header separator found in $archive." );
+        return ( RETURN_ERROR, "No table header separator found in $archive." );
     }
     if ( $branch ne '' ) {
         _set_row_cell( \@out, $n, _column( \@out, $CELL_COLUMN{branch} ), $branch );
@@ -544,7 +544,7 @@ sub roadmap_queue_add
     my ( $n, $text, $level, $day ) = @_;
     $level //= 'normal';
     if ( !exists $QUEUE_HEADING{$level} ) {
-        return ( RETURN_FAIL, "[Issue] Unknown queue level '$level'." );
+        return ( RETURN_FAIL, "Unknown queue level '$level'." );
     }
     my @entries = AAPP::State::roadmap_queue_entries();
     my $old     = AAPP::State::_queue_entry_of($n);
@@ -854,7 +854,7 @@ sub archive_add_row
             $done = 1;
         }
     }
-    return $done ? _write( $file, \@out ) : ( RETURN_ERROR, "[Issue] No table header separator found in $file." );
+    return $done ? _write( $file, \@out ) : ( RETURN_ERROR, "No table header separator found in $file." );
 }
 
 # Usage     : my ( $rc, $message ) = drop_matching_row($file, '1001')
@@ -2781,12 +2781,12 @@ sub plan_unblock
     $n =~ s/^#//;
     my $name = File::Basename::basename( $pf, '.md' );
     if ( !-f $pf ) {
-        return ( RETURN_ERROR, "[Plan] $pf not found." );
+        return ( RETURN_ERROR, "$pf not found." );
     }
     my $value = AAPP::State::plan_field( $pf, 'Blocked On' );
     my ( $ids, $was, $perm ) = blocked_on_parse( $value // '' );
     if ( !defined $value || !grep { $_ eq "#$n" } @{$ids} ) {
-        return ( RETURN_NOT_FOUND, "[Plan] $name is not blocked on #$n." );
+        return ( RETURN_NOT_FOUND, "$name is not blocked on #$n." );
     }
     my @left = grep { $_ ne "#$n" } @{$ids};
     if ( @left || $perm ne '' ) {
@@ -2815,10 +2815,10 @@ sub plan_block_on
     $n =~ s/^#//;
     my $status = AAPP::Config::plan_status_line($pf);
     if ( !AAPP::State::issue_id_valid($n) ) {
-        return ( RETURN_FAIL, "[Plan] '#$n' is not an issue id." );
+        return ( RETURN_FAIL, "'#$n' is not an issue id." );
     }
     if ( !defined $status ) {
-        return ( RETURN_FAIL, '[Plan] ' . File::Basename::basename($pf) . ' has no Status line.' );
+        return ( RETURN_FAIL, File::Basename::basename($pf) . ' has no Status line.' );
     }
     my $prev  = AAPP::State::plan_field( $pf, 'Status' ) // '';
     my $value = AAPP::State::plan_field( $pf, 'Blocked On' );

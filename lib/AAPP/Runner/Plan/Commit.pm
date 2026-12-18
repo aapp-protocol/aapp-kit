@@ -68,7 +68,7 @@ sub commit_edit
         return ( RETURN_FAIL, $e_why );
     }
     require AAPP::Health;
-    my ( $o_rc, $o_why ) = AAPP::Health::check_plan_block_order( $pf, 'Plan' );
+    my ( $o_rc, $o_why ) = AAPP::Health::check_plan_block_order($pf);
     if ( $o_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $o_why );
     }
@@ -81,13 +81,13 @@ sub commit_edit
     my $plans = AAPP::State::plans_root();
     my ( undef, $changed ) = AAPP::Git::Index::has_changes( { dir => $plans, paths => [$rel] } );
     if ( !$changed ) {
-        return ( RETURN_FAIL, "[Plan] Nothing to commit: $rel has no changes." );
+        return ( RETURN_FAIL, "Nothing to commit: $rel has no changes." );
     }
     my $eff = AAPP::State::effective_status($pf);
     if ( $eff eq 'frozen' || $eff eq 'in-development' ) {
         my $section = locked_change( $plans, $rel, $pf );
         if ( defined $section ) {
-            return ( RETURN_FAIL, "[Plan] $pid is " . AAPP::Config::plan_status_text($pf) . ": only task ticks and Change Log lines change; '$section' changed." );
+            return ( RETURN_FAIL, "$pid is " . AAPP::Config::plan_status_text($pf) . ": only task ticks and Change Log lines change; '$section' changed." );
         }
     }
     if ( AAPP::State::is_group_plan($pf) ) {
@@ -102,7 +102,7 @@ sub commit_edit
     }
     checklist_after( $pf, $pid );
     %{$data} = ( plan_id => $pid, commit => $sha );
-    return ( RETURN_OK, "📝 [Plan] $pid committed ($sha): $msg" );
+    return ( RETURN_OK, "$pid committed ($sha): $msg" );
 }
 
 # Usage     : my $section = locked_change($plans_dir, 'current/P1-x.md', $plan_file)

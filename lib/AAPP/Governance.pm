@@ -172,7 +172,7 @@ sub check_gate
             id       => $pid,
             reason   => 'missing_handler',
         } );
-        return ( RETURN_FAIL, "[Governance Refusal] Strict governance mode requires a configured 'aapp.governanceHandler'." );
+        return ( RETURN_FAIL, "[Governance] Strict governance mode requires a configured 'aapp.governanceHandler'." );
     }
 
     if ( $mode eq 'lax' ) {
@@ -252,7 +252,7 @@ sub verify_amendment
             id       => $group_id,
             reason   => 'token_rejected',
         } );
-        return ( RETURN_FAIL, "[Governance Refusal] The governance handler (aapp.governanceHandler) rejected the amendment of $group_id." );
+        return ( RETURN_FAIL, "[Governance] The governance handler (aapp.governanceHandler) rejected the amendment of $group_id." );
     }
 
     # Manual fallback: verified via ledger approval

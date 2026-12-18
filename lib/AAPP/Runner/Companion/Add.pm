@@ -26,7 +26,7 @@ our %SPEC = (
 );
 
 # What add says for each topology.
-our %SAID = ( checkout => "🔗 [Companion] Registered '%s' (checkout) at %s.", worktree => "🌳 [Companion] Created worktree for '%s' at %s.", clone => "📦 [Companion] Cloned '%s' into %s." );
+our %SAID = ( checkout => "Registered '%s' (checkout) at %s.", worktree => "Created worktree for '%s' at %s.", clone => "Cloned '%s' into %s." );
 
 # Usage     : AAPP::Runner::Companion::Add->run( $name, $path_or_url, [ 'worktree' ] )
 # Purpose   : 'aapp companion add': registers an existing checkout where it is, makes a worktree of a

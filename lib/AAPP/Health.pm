@@ -132,7 +132,7 @@ sub _pair1
     {
         local $ENV{AAPP_LEDGER_ISSUES} = $issues_file;
         if ( AAPP::State::ledger_resolved_rows() ) {
-            push @errors, "[Pair 1 Invariant Violation] Found resolved issue in active $issues_file. The Relocation Invariant requires resolved rows to be moved to .plans/done/000-issues-archive.md: a physical row relocation, never an in-place status badge.";
+            push @errors, "[Pair 1 Invariant] Found resolved issue in active $issues_file. The Relocation Invariant requires resolved rows to be moved to .plans/done/000-issues-archive.md: a physical row relocation, never an in-place status badge.";
         }
     }
     my %active = map { ( $_ => 1 ) } AAPP::State::ledger_ids( 'active', $issues_file );
@@ -255,7 +255,7 @@ sub _taxonomy
         }
         my ( $rc, $why ) = AAPP::Issue::issue_fields( $sev, $type );
         if ( $rc != RETURN_OK ) {
-            push @warnings, "[Schema Warning] Issue $id: $why";
+            push @warnings, "[Schema] Issue $id: $why";
         }
     }
     return ( [], \@warnings );
@@ -297,11 +297,11 @@ sub _pair4
             next;
         }
         if ( defined $header && $header ne '' && defined $from_name && $norm->($header) ne $norm->($from_name) ) {
-            push @errors, "[Pair 4 Violation] Plan '$name' header ID ($header) does not match filename prefix ($from_name)!";
+            push @errors, "[Pair 4] Plan '$name' header ID ($header) does not match filename prefix ($from_name)!";
         }
         my $key = $norm->($id);
         if ( exists $seen{$key} ) {
-            push @errors, "[Pair 4 Violation] Duplicate Plan ID '$id' detected in '$name' and '$seen{$key}'!";
+            push @errors, "[Pair 4] Duplicate Plan ID '$id' detected in '$name' and '$seen{$key}'!";
             next;
         }
         $seen{$key} = $name;
@@ -309,17 +309,17 @@ sub _pair4
     return ( \@errors );
 }
 
-# Usage     : my ($rc, $message) = check_plan_block_order($plan_file, 'Freeze Refusal')
+# Usage     : my ($rc, $message) = check_plan_block_order($plan_file)
 # Purpose   : The block order check of one plan (order_check of AAPP::Doc::Plan, or of AAPP::Doc::Group for
 #             a group plan): each problem a line naming the plan, its line and what is wrong.
 # Returns   : (RETURN_OK, ''), or (RETURN_FAIL, $message).
 sub check_plan_block_order
 {
-    my ( $pf, $label ) = @_;
+    my ($pf) = @_;
     require AAPP::Doc::Plan;
     require AAPP::Doc::Group;
     my $class = AAPP::State::is_group_plan($pf) ? 'AAPP::Doc::Group' : 'AAPP::Doc::Plan';
-    return ( RETURN_FAIL, "[$label] No plan file $pf." ) if !-f $pf;
+    return ( RETURN_FAIL, "No plan file $pf." ) if !-f $pf;
     my ( $d_rc, $doc ) = $class->plan_read($pf);
     if ( $d_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $doc );
@@ -329,7 +329,7 @@ sub check_plan_block_order
         return ( RETURN_OK, '' );
     }
     my $name = $pf =~ s{.*/}{}r;
-    return ( RETURN_FAIL, join( "\n", ( map {"[$label] $name $_"} @problems ), '   A plan keeps its header fields, protocol block and default sections in the template\'s order; fix the lines named.' ) );
+    return ( RETURN_FAIL, join( "\n", ( map {"$name $_"} @problems ), '   A plan keeps its header fields, protocol block and default sections in the template\'s order; fix the lines named.' ) );
 }
 
 # Usage     : my ($rc, $message) = check_pair8_issue_id_integrity($issues_file, $archive_file)
@@ -342,10 +342,10 @@ sub _pair8
     my ( $issues_file, $archive_file ) = @_;
     my @errors;
     if ( defined $issues_file && -f $issues_file ) {
-        push @errors, map {"[Pair 8 Violation] Issue #$_ appears more than once in active $issues_file!"} _repeated( AAPP::State::ledger_ids( 'active', $issues_file ) );
+        push @errors, map {"[Pair 8] Issue #$_ appears more than once in active $issues_file!"} _repeated( AAPP::State::ledger_ids( 'active', $issues_file ) );
     }
     foreach my $archive ( _archive_files( $archive_file, $issues_file ) ) {
-        push @errors, map {"[Pair 8 Violation] Issue #$_ appears more than once in archive $archive!"} _repeated( AAPP::State::ledger_ids( 'archive', $archive ) );
+        push @errors, map {"[Pair 8] Issue #$_ appears more than once in archive $archive!"} _repeated( AAPP::State::ledger_ids( 'archive', $archive ) );
     }
     return ( \@errors );
 }
@@ -382,7 +382,7 @@ sub _pair5
         foreach my $target ( AAPP::State::plan_target_paths($plan) ) {
             foreach my $rule (@SELF_PROTECTED) {
                 if ( $target =~ $rule->[0] ) {
-                    push @errors, "[Pair 5 Violation] Plan '$name' declares Target File '$target' which violates Guard Section 2 self-protection! $rule->[1]";
+                    push @errors, "[Pair 5] Plan '$name' declares Target File '$target' which violates Guard Section 2 self-protection! $rule->[1]";
                     last;
                 }
             }
@@ -461,7 +461,7 @@ sub _pair6
     foreach my $file (@files) {
         my $name = $file =~ s{.*/}{}r;
         foreach my $sha ( _missing_commits( $root, file_commit_shas($file) ) ) {
-            push @errors, "[Pair 6 Violation] Recorded commit SHA '$sha' in $name cannot be resolved in git! File: $file. Every commit hash recorded in archival ledgers, issues, and changelogs must exist in git.";
+            push @errors, "[Pair 6] Recorded commit SHA '$sha' in $name cannot be resolved in git! File: $file. Every commit hash recorded in archival ledgers, issues, and changelogs must exist in git.";
         }
     }
     return ( \@errors );
@@ -514,7 +514,7 @@ sub _pair7
                         next;
                     }
                     my ( $na, $nb ) = map { $_ =~ s{.*/}{}r } ( $dev[$i], $dev[$j] );
-                    push @errors, "[Pair 7 Violation] In-Flight Blueprint Collision! Plan '$ia' ($na) and plan '$ib' ($nb) both target '$ta'. In-flight plans in the same workspace cannot share target files: isolate them on separate worktrees/branches, or finish $ia first.";
+                    push @errors, "[Pair 7] In-Flight Blueprint Collision! Plan '$ia' ($na) and plan '$ib' ($nb) both target '$ta'. In-flight plans in the same workspace cannot share target files: isolate them on separate worktrees/branches, or finish $ia first.";
                 }
             }
         }

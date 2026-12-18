@@ -144,7 +144,7 @@ sub issue_render_json
 sub gate_refusal_message
 {
     my ( $action, $pid, $mode, $reason, $review_url, $prompt_instruction ) = @_;
-    my @lines = ("[Governance Gate Refusal] Action '$action' for $pid refused by governance policy ($mode)");
+    my @lines = ("[Governance Gate] Action '$action' for $pid refused by governance policy ($mode)");
     push @lines, "   Reason: $reason"     if defined $reason     && $reason ne '';
     push @lines, "   Review: $review_url" if defined $review_url && $review_url ne '';
     if ( defined $prompt_instruction && $prompt_instruction ne '' ) {
@@ -159,7 +159,7 @@ sub gate_refusal_message
 sub gate_warning_message
 {
     my ( $action, $pid, $mode, $reason, $review_url, $prompt_instruction ) = @_;
-    my @lines = ("[Governance Gate Warning] Action '$action' for $pid advisory check ($mode)");
+    my @lines = ("[Governance Gate] Action '$action' for $pid advisory check ($mode)");
     push @lines, "   Reason: $reason"     if defined $reason     && $reason ne '';
     push @lines, "   Review: $review_url" if defined $review_url && $review_url ne '';
     push @lines, "   Note  : $prompt_instruction" if defined $prompt_instruction && $prompt_instruction ne '';

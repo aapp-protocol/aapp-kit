@@ -40,7 +40,7 @@ sub run
         return { rc => RETURN_FAIL, message => "Pushing '$name' failed.", data => $data };
     }
     my $answer = AAPP::Runner::Companion::observed( 'push', $name, $mode, $path, $m );
-    return { rc => $answer, message => "📤 [Companion] Pushed '$name' to its upstream.", data => $data };
+    return { rc => $answer, message => "Pushed '$name' to its upstream.", data => $data };
 }
 
 1;

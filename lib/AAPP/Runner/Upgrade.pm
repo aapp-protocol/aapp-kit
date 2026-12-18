@@ -37,7 +37,7 @@ sub run
     }
     my $url = ( $ENV{AAPP_UPSTREAM_URL} // '' ) ne '' ? $ENV{AAPP_UPSTREAM_URL} : DEFAULT_UPSTREAM_URL;
     my $tmp = File::Temp::tempdir( 'aapp-upgrade-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
-    AAPP::Logger::print_msg( RETURN_OK, "🌐 Fetching latest AAPP release from $url...", 1 );
+    AAPP::Logger::print_msg( RETURN_OK, "Fetching latest AAPP release from $url...", 1 );
     require AAPP::Git::Remote;
     if ( ( AAPP::Git::Remote::clone( $url, $tmp, { depth => 1 } ) )[0] != RETURN_OK ) {
         return AAPP::Runner::refusal("Failed to clone upstream repository ($url). Check your network connection and try again.");
@@ -45,7 +45,7 @@ sub run
     if ( !-f "$tmp/aapp" || !-d "$tmp/templates" ) {
         return AAPP::Runner::refusal('Upstream repository does not contain valid AAPP files.');
     }
-    AAPP::Logger::print_msg( RETURN_OK, '🔄 Applying upgrade...', 1 );
+    AAPP::Logger::print_msg( RETURN_OK, 'Applying upgrade...', 1 );
     my $rc;
     {
         local $ENV{AAPP_IS_UPGRADE} = 1;
@@ -60,7 +60,7 @@ sub run
     my %data;
     AAPP::JSON::set_key( \%data, 'url',     $url );
     AAPP::JSON::set_key( \%data, 'kit_version', $version =~ s/^aapp version //r );
-    my $message = '✨ AAPP global tools successfully upgraded' . ( $version ne '' ? " ($version)" : '' ) . "!\n   ➡️  Run 'aapp init' inside any project to sync it to the latest protocol.";
+    my $message = 'AAPP global tools successfully upgraded' . ( $version ne '' ? " ($version)" : '' ) . "!\n   Run 'aapp init' inside any project to sync it to the latest protocol.";
     return { rc => RETURN_OK, message => $message, data => \%data };
 }
 

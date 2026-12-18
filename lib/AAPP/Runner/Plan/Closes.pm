@@ -64,19 +64,19 @@ sub closes
     my $what;
     if ( $how eq 'remove' ) {
         if ( !grep { $_ eq $num } @list ) {
-            return ( RETURN_FAIL, "[Plan] $pid does not list #$num in its Also Closes." );
+            return ( RETURN_FAIL, "$pid does not list #$num in its Also Closes." );
         }
         @list = grep { $_ ne $num } @list;
         $what = "no longer closes #$num";
     } else {
         if ( grep { $_ eq $num } @list ) {
-            return ( RETURN_OK, "[Plan] $pid already closes #$num; nothing changed." );
+            return ( RETURN_OK, "$pid already closes #$num; nothing changed." );
         }
         if ( !defined AAPP::State::ledger_row($num) ) {
-            return ( RETURN_FAIL, "[Plan] #$num is not an active issue in ISSUES.md." );
+            return ( RETURN_FAIL, "#$num is not an active issue in ISSUES.md." );
         }
         if ( ( AAPP::Plan::target_issue($pf) // '' ) eq $num ) {
-            return ( RETURN_FAIL, "[Plan] #$num is ${pid}'s own Target Issue: 'aapp plan done' closes it already." );
+            return ( RETURN_FAIL, "#$num is ${pid}'s own Target Issue: 'aapp plan done' closes it already." );
         }
         push @list, $num;
         $what = "closes #$num";
@@ -90,7 +90,7 @@ sub closes
         return ( RETURN_FAIL, $sha );
     }
     %{$data} = ( plan_id => $pid, also_closes => [ map {"#$_"} @list ], commit => $sha );
-    return ( RETURN_OK, "📝 [Plan] $pid committed ($sha): $what" );
+    return ( RETURN_OK, "$pid committed ($sha): $what" );
 }
 
 1;

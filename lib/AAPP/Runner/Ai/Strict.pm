@@ -18,7 +18,7 @@ sub run
     return AAPP::Runner::Ai::write_settings(
         [ [ 'aapp.aiAttribution', 'strict' ] ],
         'mode',
-        [ "✅ Switched AI attribution to 'strict' mode.", '   Every commit will require valid semantic emailless trailers:',
+        [ "Switched AI attribution to 'strict' mode.", '   Every commit will require valid semantic emailless trailers:',
             @AAPP::Runner::Ai::TRAILERS, '   Synthetic email addresses in Co-authored-by: are prohibited.' ]
     );
 }

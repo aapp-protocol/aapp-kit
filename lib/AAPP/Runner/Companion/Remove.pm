@@ -39,7 +39,7 @@ sub run
     if ( $mode eq 'checkout' ) {
         AAPP::Runner::Companion::unregister( $name, $path );
         my $answer = AAPP::Runner::Companion::observed( 'remove', $name, $mode, $path );
-        return removed( $answer, "🔓 [Companion] Unregistered '$name' (checkout preserved at $path).", $name, $mode, $path, 1 );
+        return removed( $answer, "Unregistered '$name' (checkout preserved at $path).", $name, $mode, $path, 1 );
     }
     my $m = { dirty => 0, ahead => 0, behind => 0 };
     if ( -d $path ) {
@@ -56,7 +56,7 @@ sub run
     }
     AAPP::Runner::Companion::unregister( $name, $path );
     my $answer = AAPP::Runner::Companion::observed( 'remove', $name, $mode, $path, $m );
-    return removed( $answer, "🗑️  [Companion] Removed companion '$name' ($mode at $path).", $name, $mode, $path, 0 );
+    return removed( $answer, "Removed companion '$name' ($mode at $path).", $name, $mode, $path, 0 );
 }
 
 # Usage     : return removed($rc, $message, $name, $mode, $path, $kept)

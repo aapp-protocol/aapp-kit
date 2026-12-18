@@ -357,7 +357,7 @@ sub test_deny_payload_schema
     $self->eq_or_die( $hso->{hookEventName}            // '', 'PreToolUse', 'the event name' );
     $self->eq_or_die( $hso->{permissionDecision}       // '', 'deny',       'the permission decision' );
     $self->eq_or_die( $hso->{permissionDecisionReason} // '', $d->{reason}, 'the same reason' );
-    $self->match_or_die( $r->{err}, qr/Blast Radius Guard Violation/, 'stderr names the violation' );
+    $self->match_or_die( $r->{err}, qr/\[ write-guard \] \[Blast Radius\] /, 'stderr names the hook and the blast radius' );
     return 1;
 }
 

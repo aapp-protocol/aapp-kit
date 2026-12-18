@@ -60,7 +60,7 @@ sub freeze
             return ( RETURN_FAIL, $g_why );
         }
     }
-    foreach my $check ( [ checks( $pf, 'Freeze' ) ], [ group_check( $pf, 'Freeze Refusal' ) ] ) {
+    foreach my $check ( [ checks( $pf, 'Freeze' ) ], [ group_check($pf) ] ) {
         if ( $check->[0] != RETURN_OK ) {
             return ( RETURN_FAIL, $check->[1] );
         }
@@ -72,7 +72,7 @@ sub freeze
     }
     AAPP::Logger::print_msg( $g_rc, $g_why, 1 );
     if ( AAPP::Plan::hook( 'pre-freeze', AAPP::Plan::gate_data( $pf, $pid ) ) != RETURN_OK ) {
-        return ( RETURN_FAIL, "[Freeze Refusal] pre-freeze hook vetoed freezing of plan '$pid'." );
+        return ( RETURN_FAIL, "pre-freeze hook vetoed freezing of plan '$pid'." );
     }
     my $was_blocked = AAPP::Config::plan_status_is( $pf, 'blocked' );
     if ($was_blocked) {
@@ -103,8 +103,8 @@ sub freeze
     observe( $pf, $pid );
     %{$data} = %{ AAPP::Runner::Plan::lifecycle_data($pf) };
     my $notice = $was_blocked
-        ? "🔷 [Freeze] Plan '$pid' locked and frozen (stays 🟥 BLOCKED with (was 🔷 Frozen))."
-        : "🔷 [Freeze] Plan '$pid' locked and transitioned to 🔷 Frozen.";
+        ? "Plan '$pid' locked and frozen (stays 🟥 BLOCKED with (was 🔷 Frozen))."
+        : "Plan '$pid' locked and transitioned to 🔷 Frozen.";
     return ( RETURN_OK, "$notice\n   Blueprint    : $pf" );
 }
 
@@ -119,22 +119,22 @@ sub checks
     my @open = AAPP::Plan::open_questions($pf);
     if (@open) {
         return ( RETURN_FAIL,
-            join( "\n", "[$label Refusal] Plan has unresolved open questions in ## ❓ 5. Open Questions:", ( map {"     $_"} @open ), "   All open questions must be resolved and checked off ([x]) before $verb." ) );
+            join( "\n", "Plan has unresolved open questions in '5. Open Questions':", ( map {"     $_"} @open ), "   All open questions must be resolved and checked off ([x]) before $verb." ) );
     }
     if ( !AAPP::State::plan_target_paths($pf) ) {
-        return ( RETURN_FAIL, "[$label Refusal] Plan declares no Target Files under '### 📂 Target Files'." );
+        return ( RETURN_FAIL, "Plan declares no Target Files." );
     }
     my @covered = AAPP::State::oob_covered( $pf, AAPP::State::plan_target_paths($pf) );
     if (@covered) {
         return ( RETURN_FAIL, join( "\n   ",
-            map {"[$label Refusal] Target File '$_->[0]' is under Out of Bounds '$_->[1]'; the write guard would refuse it. Narrow the Out of Bounds entry or drop the Target File."} @covered ) );
+            map {"Target File '$_->[0]' is under Out of Bounds '$_->[1]'; the write guard would refuse it. Narrow the Out of Bounds entry or drop the Target File."} @covered ) );
     }
-    my ( $t_rc, $t_why ) = AAPP::State::plan_tdd_correspondence( $pf, "$label Refusal" );
+    my ( $t_rc, $t_why ) = AAPP::State::plan_tdd_correspondence($pf);
     if ( $t_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $t_why );
     }
     require AAPP::Health;
-    my ( $o_rc, $o_why ) = AAPP::Health::check_plan_block_order( $pf, "$label Refusal" );
+    my ( $o_rc, $o_why ) = AAPP::Health::check_plan_block_order($pf);
     if ( $o_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $o_why );
     }
@@ -145,16 +145,16 @@ sub checks
     return ( RETURN_OK, '' );
 }
 
-# Usage     : my ( $rc, $message ) = group_check($plan_file, 'Freeze Refusal')
+# Usage     : my ( $rc, $message ) = group_check($plan_file)
 # Purpose   : A group plan keeps its '## Architecture & Codemap' section.
 # Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message).
 sub group_check
 {
-    my ( $pf, $label ) = @_;
+    my ($pf) = @_;
     if ( !AAPP::State::is_group_plan($pf) || AAPP::State::plan_section( $pf, 'Architecture & Codemap' ) ) {
         return ( RETURN_OK, '' );
     }
-    return ( RETURN_FAIL, "[$label] Group plan " . File::Basename::basename( $pf, '.md' )
+    return ( RETURN_FAIL, "Group plan " . File::Basename::basename( $pf, '.md' )
             . " has no '## Architecture & Codemap' section; write the changed sections, or 'No changes.' under each file." );
 }
 

@@ -116,7 +116,7 @@ sub observed
     require AAPP::Plan;
     my $json = AAPP::Plan::hook_data( command => '"note"', event => AAPP::JSON::json_str($action), map { $_ => AAPP::JSON::json_str( $data{$_} ) } qw(msg_sha buffer_path ref remote) );
     if ( AAPP::Plan::hook( "post-note-$action", $json ) != RETURN_OK ) {
-        AAPP::Logger::print_msg( RETURN_WARN, "[Note] A post-note-$action hook failed; the $action stands.", 1 );
+        AAPP::Logger::print_msg( RETURN_WARN, "A post-note-$action hook failed; the $action stands.", 1 );
         return RETURN_WARN;
     }
     return RETURN_OK;
@@ -192,15 +192,15 @@ sub push_notes
     }
     my @refs = local_refs();
     if ( !@refs ) {
-        return ( RETURN_OK, 'ℹ️  No local notes refs (refs/notes/commits or refs/notes/ai) exist to push.', { remote => $remote, refs => [] } );
+        return ( RETURN_OK, 'No local notes refs (refs/notes/commits or refs/notes/ai) exist to push.', { remote => $remote, refs => [] } );
     }
-    step("🚀 Pushing notes to '$remote' (@refs)...");
+    step("Pushing notes to '$remote' (@refs)...");
     require AAPP::Git::Remote;
     if ( ( AAPP::Git::Remote::push_refs( $remote, \@refs, { show => 1 } ) )[0] != RETURN_OK ) {
         return ( RETURN_ERROR, "Pushing the notes to '$remote' failed.", { remote => $remote, refs => [] } );
     }
     my $answer = observed( 'push', ref => join( ' ', @refs ), remote => $remote );
-    return ( $answer, '✨ Notes pushed successfully.', { remote => $remote, refs => \@refs } );
+    return ( $answer, 'Notes pushed successfully.', { remote => $remote, refs => \@refs } );
 }
 
 # Usage     : my ($rc, $message, $data) = pull_notes([remote])
@@ -218,7 +218,7 @@ sub pull_notes
     if ( $remote eq '' ) {
         return ( RETURN_FAIL, no_remote(), { remote => '', refs => [] } );
     }
-    step("📥 Fetching notes from '$remote'...");
+    step("Fetching notes from '$remote'...");
     require AAPP::Git::Refs;
     require AAPP::Git::History;
     require AAPP::Git::Remote;
@@ -236,7 +236,7 @@ sub pull_notes
         next if $has != RETURN_OK;
         my $ours     = "refs/notes/$name";
         my $strategy = merge_strategy( $name, 'union' );
-        step("🔄 Merging $name (strategy: $strategy)...");
+        step("Merging $name (strategy: $strategy)...");
         push @merged, $ours;
         if ( !( AAPP::Git::Refs::ref_exists($ours) )[1] ) {
             if ( ( AAPP::Git::Refs::update_ref( $ours, $sha ) )[0] != RETURN_OK ) {
@@ -256,7 +256,7 @@ sub pull_notes
     }
     ensure_setup();
     $answer = RETURN_WARN if observed( 'pull', ref => join( ' ', @merged ), remote => $remote ) != RETURN_OK;
-    return ( $answer, '✨ Notes pulled and merged successfully.', { remote => $remote, refs => \@merged } );
+    return ( $answer, 'Notes pulled and merged successfully.', { remote => $remote, refs => \@merged } );
 }
 
 # Usage     : my $message = no_remote()

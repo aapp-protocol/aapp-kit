@@ -123,7 +123,7 @@ sub _run
     }
     my $handler = $s->{strategy} eq 'hook' ? on_sync_handler( $s->{root} ) : undef;
     if ( $s->{strategy} eq 'hook' && !defined $handler ) {
-        return ( RETURN_FAIL, '❌ aapp.syncStrategy=hook but no executable handler is registered for on-sync in .agents/skills/aapp-hooks/registry.tsv or git config.' );
+        return ( RETURN_FAIL, 'aapp.syncStrategy=hook but no executable handler is registered for on-sync in .agents/skills/aapp-hooks/registry.tsv or git config.' );
     }
     if ( $s->{action} ne 'push' ) {
         foreach my $wt ( @{ $s->{worktrees} } ) {

@@ -40,13 +40,13 @@ sub run
         return AAPP::Runner::refusal($parsed);
     }
     my ( $event, $plan_id ) = @{ $parsed->{targets} };
-    AAPP::Logger::print_msg( RETURN_OK, "🧪 Testing lifecycle event '$event' (dry run)...", 1 );
+    AAPP::Logger::print_msg( RETURN_OK, "Testing lifecycle event '$event' (dry run)...", 1 );
     my ( $t_rc, $data ) = AAPP::Hook::test_hook( $event, $plan_id );
-    AAPP::Logger::print_msg( RETURN_WARN, '[Hooks] Handlers ran with dry_run set; a handler that ignores it acts for real.', 1 );
+    AAPP::Logger::print_msg( RETURN_WARN, 'Handlers ran with dry_run set; a handler that ignores it acts for real.', 1 );
     if ( $t_rc != RETURN_OK ) {
         return { rc => RETURN_FAIL, message => "Hook execution failed or rejected '$event'.", data => $data };
     }
-    return { rc => RETURN_WARN, message => "✅ Hook execution succeeded for '$event'.", data => $data };
+    return { rc => RETURN_WARN, message => "Hook execution succeeded for '$event'.", data => $data };
 }
 
 1;

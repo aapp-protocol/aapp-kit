@@ -129,7 +129,7 @@ sub _merged
     if (@rebase) {
         AAPP::Logger::print_msg( RETURN_OK, "Rebase the members in development onto '$fb':\n" . join( "\n", map {"   aapp plan rebase $_"} @rebase ), 1 );
     }
-    return AAPP::Runner::Group::result( "🔀 [Group] Merged '$parent' into '$fb' (" . ( AAPP::Plan::short_sha($fb) // '' ) . ').', $data );
+    return AAPP::Runner::Group::result( "Merged '$parent' into '$fb' (" . ( AAPP::Plan::short_sha($fb) // '' ) . ').', $data );
 }
 
 1;

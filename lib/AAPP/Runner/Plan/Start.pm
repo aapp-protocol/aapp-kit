@@ -66,7 +66,7 @@ sub start
     }
     my $before = AAPP::Plan::snapshot($pf);
     if ( !defined $before ) {
-        return ( RETURN_ERROR, "[Start Refusal] Cannot read $pf." );
+        return ( RETURN_ERROR, "Cannot read $pf." );
     }
     my ( $b_rc, $unblocked ) = unblock_closed($pf);
     if ( $b_rc != RETURN_OK ) {
@@ -102,11 +102,11 @@ sub unblock_closed
     foreach my $id ( @{$ids} ) {
         my ( $u_rc, $u_why ) = AAPP::Issue::plan_unblock( $pf, $id );
         if ( $u_rc != RETURN_OK ) {
-            return ( RETURN_FAIL, '[Start Refusal] Could not unblock ' . File::Basename::basename($pf) . " from $id.\n   $u_why" );
+            return ( RETURN_FAIL, 'Could not unblock ' . File::Basename::basename($pf) . " from $id.\n   $u_why" );
         }
     }
     AAPP::State::forget($pf);
-    AAPP::Logger::print_msg( RETURN_OK, '[Start] ' . AAPP::Plan::id_of($pf) . ' unblocked: ' . join( ', ', @{$ids} ) . ( @{$ids} == 1 ? ' is' : ' are' ) . ' closed.', 1 );
+    AAPP::Logger::print_msg( RETURN_OK, AAPP::Plan::id_of($pf) . ' unblocked: ' . join( ', ', @{$ids} ) . ( @{$ids} == 1 ? ' is' : ' are' ) . ' closed.', 1 );
     return ( RETURN_OK, 1 );
 }
 
@@ -125,7 +125,7 @@ sub start_checked
         return ( RETURN_FAIL, $w_why );
     }
     if ( !AAPP::Config::plan_status_is( $pf, 'frozen', 'in-development' ) ) {
-        return ( RETURN_FAIL, '[Start Refusal] Plan is not frozen (current status: ' . AAPP::Config::plan_status_text($pf) . ").\n"
+        return ( RETURN_FAIL, 'Plan is not frozen (current status: ' . AAPP::Config::plan_status_text($pf) . ").\n"
                 . "   Freeze the plan first with 'aapp plan freeze $query' or run 'aapp plan freeze-start $query'." );
     }
     if ( !defined AAPP::State::plan_base($pf) ) {
@@ -151,7 +151,7 @@ sub start_checked
     AAPP::Logger::print_msg( $g_rc, $g_why, 1 );
     my $data = AAPP::Plan::gate_data( $pf, $pid );
     if ( AAPP::Plan::hook( 'pre-start', $data ) != RETURN_OK ) {
-        return ( RETURN_FAIL, "[Start Refusal] pre-start hook vetoed activation of plan '$pid'." );
+        return ( RETURN_FAIL, "pre-start hook vetoed activation of plan '$pid'." );
     }
     my ( $h_rc, $h_why ) = where( $pf, $pid, 'Start Refusal', $wt );
     if ( $h_rc != RETURN_OK ) {
@@ -183,7 +183,7 @@ sub activate
     }
     my $before = AAPP::Plan::snapshot($pf);
     if ( !defined $before ) {
-        return ( RETURN_ERROR, "[$label Refusal] Cannot read $pf." );
+        return ( RETURN_ERROR, "Cannot read $pf." );
     }
     my ( $i_rc, $i_why ) = invariants_fill( $pf, $label );
     if ( $i_rc != RETURN_OK ) {
@@ -191,7 +191,7 @@ sub activate
     }
     my $filled = AAPP::Plan::snapshot($pf);
     if ( !defined $filled ) {
-        return ( RETURN_ERROR, "[$label Refusal] Cannot read $pf." );
+        return ( RETURN_ERROR, "Cannot read $pf." );
     }
     my ( $rc, $message );
     if ( $wt->{mode} ) {
@@ -233,7 +233,7 @@ sub invariants_fill
             return !@faults;
         } );
     if (@faults) {
-        return ( RETURN_FAIL, join( "\n", ( map {"[$label Refusal] The execution invariants cannot be filled in: $_."} @faults ),
+        return ( RETURN_FAIL, join( "\n", ( map {"The execution invariants cannot be filled in: $_."} @faults ),
             '   Keep one <!-- AAPP-PROTOCOL:START … --> line and one <!-- AAPP-PROTOCOL:END --> line, in that order, under the header fields.' ) );
     }
     return $rc == RETURN_OK ? ( RETURN_OK, '' ) : ( $rc, $why );
@@ -307,7 +307,7 @@ sub held_elsewhere
     if ( !defined $holder ) {
         return '';
     }
-    return "[$label] Plan '$pid' is already bound in worktree '$holder'.\n   Resume it there: cd $holder && aapp plan $word $pid";
+    return "Plan '$pid' is already bound in worktree '$holder'.\n   Resume it there: cd $holder && aapp plan $word $pid";
 }
 
 # Usage     : my ( $rc, $message ) = where($plan_file, 'P-12', 'Start Refusal', $wt)
@@ -322,7 +322,7 @@ sub where
     }
     if ( $wt->{mode} && defined AAPP::State::plan_base($pf) ) {
         if ( $wt->{req_path} ne '' ) {
-            return ( RETURN_FAIL, "[$label] $pid was started before; its worktree is chosen at its first start." );
+            return ( RETURN_FAIL, "$pid was started before; its worktree is chosen at its first start." );
         }
         $wt->{mode} = 0;
     }
@@ -340,7 +340,7 @@ sub resume
     AAPP::Plan::write_active_buffer( $pid, $buf );
     AAPP::Logger::log_event( 'start', 'start', { id => $pid, kind => 'plan', worktree => '', branch => '', base_sha => AAPP::State::plan_base($pf) // '', base_branch => '',
         group => AAPP::State::plan_field( $pf, 'Group' ) // '', restarted => 1 } );
-    return join( "\n", "⚡ [$label] Plan '$pid' is already ⚡ In Development: continue its work.", "   Active Buffer: $buf", grep { $_ ne '' } AAPP::Plan::member_guide($pf) );
+    return join( "\n", "Plan '$pid' is already ⚡ In Development: continue its work.", "   Active Buffer: $buf", grep { $_ ne '' } AAPP::Plan::member_guide($pf) );
 }
 
 # Usage     : my ( $rc, $message ) = in_place($plan_file, 'P-12', 'Start', $log_line, $subject, $freeze, $gate_json)
@@ -352,7 +352,7 @@ sub in_place
     my ( $pf, $pid, $label, $log_line, $subject, $freeze, $data ) = @_;
     my $snap = AAPP::Plan::snapshot($pf);
     if ( !defined $snap ) {
-        return ( RETURN_ERROR, "[$label Refusal] Cannot read $pf." );
+        return ( RETURN_ERROR, "Cannot read $pf." );
     }
     my $sha = AAPP::Plan::short_sha('HEAD') // 'none';
     my $br  = AAPP::Paths::current_branch() // '';
@@ -371,7 +371,7 @@ sub in_place
     if ( AAPP::Plan::hook( 'on-start', $data ) != RETURN_OK ) {
         rollback( $pf, $snap );
         unlink($buf);
-        return ( RETURN_FAIL, "[$label Refusal] on-start action delegate failed for '$pid'." );
+        return ( RETURN_FAIL, "on-start action delegate failed for '$pid'." );
     }
     my $rel = 'current/' . File::Basename::basename($pf);
     my ( $c_rc, $c_why ) = AAPP::CommitEngine::plans_commit( $subject, $rel );
@@ -387,8 +387,8 @@ sub in_place
     AAPP::Logger::log_event( 'start', 'start', { id => $pid, kind => 'plan', worktree => '', branch => $br, base_sha => $sha, base_branch => $br,
         group => AAPP::State::plan_field( $pf, 'Group' ) // '', restarted => 0 } );
     my @lines = $freeze
-        ? ( "⚡ [$label] Plan '$pid' frozen and activated into ⚡ In Development.", "   Blueprint    : $pf" )
-        : ("⚡ [$label] Plan '$pid' activated into ⚡ In Development.");
+        ? ( "Plan '$pid' frozen and activated into ⚡ In Development.", "   Blueprint    : $pf" )
+        : ("Plan '$pid' activated into ⚡ In Development.");
     return ( RETURN_OK, join( "\n", @lines, "   Active Buffer: $buf", grep { $_ ne '' } AAPP::Plan::member_guide($pf) ) );
 }
 

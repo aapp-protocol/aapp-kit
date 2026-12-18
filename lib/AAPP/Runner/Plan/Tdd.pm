@@ -57,7 +57,7 @@ sub declare
     my ( $q_rc, $pf ) = AAPP::Plan::plan_file( $query, 'tdd' );
     if ( $q_rc != RETURN_OK ) {
         if ( $query =~ /^[0-9]+$|^P-?[0-9]+$|^P[0-9]+-|\.md$|^#/ ) {
-            return ( RETURN_FAIL, "[Plan Switchboard] Plan '$query' not found in " . AAPP::State::plans_root() . '/current/.' );
+            return ( RETURN_FAIL, "Plan '$query' not found in " . AAPP::State::plans_root() . '/current/.' );
         }
         require AAPP::Runner;
         require AAPP::Runner::Plan::Draft;
@@ -90,7 +90,7 @@ sub declare
         }
     );
     if ($declared) {
-        return ( RETURN_FAIL, '[TDD Refusal] Plan already has TDD failure test sections declared.' );
+        return ( RETURN_FAIL, 'Plan already has TDD failure test sections declared.' );
     }
     if ( $rc != RETURN_OK ) {
         return ( RETURN_ERROR, $why );
@@ -105,7 +105,7 @@ sub declare
     AAPP::Logger::log_event( 'tdd', 'tdd', { id => $pid, file => $rel } );
     @{$data}{qw(plan_id file)} = ( $pid, $rel );
     return ( RETURN_OK,
-        '🧪 [TDD] Declared failure test sections in ' . File::Basename::basename($pf) . ".\n   Next: Enumerate failure assertions in §3 and declared test files in §4 (via '/aapp-tdd' or manual edit)." );
+        'Declared failure test sections in ' . File::Basename::basename($pf) . ".\n   Next: Enumerate failure assertions in §3 and declared test files in §4 (via '/aapp-tdd' or manual edit)." );
 }
 
 # Usage     : inject($doc)

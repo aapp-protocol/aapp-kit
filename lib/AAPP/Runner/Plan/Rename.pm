@@ -76,28 +76,28 @@ sub rename_plan
     my $old  = File::Basename::basename($pf);
     my $slug = AAPP::Runner::Plan::Draft::slug_of($raw);
     if ( $slug eq '' ) {
-        return ( RETURN_FAIL, "[Plan] The new slug is empty after normalisation: '$raw'." );
+        return ( RETURN_FAIL, "The new slug is empty after normalisation: '$raw'." );
     }
     require AAPP::Runner::Plan;
     if ( AAPP::Runner::Plan::is_word($slug) ) {
-        return ( RETURN_FAIL, "[Plan] '$slug' is a plan word ('aapp plan $slug'); name the plan otherwise." );
+        return ( RETURN_FAIL, "'$slug' is a plan word ('aapp plan $slug'); name the plan otherwise." );
     }
     my $new   = ( $old =~ s/-.*//r ) . "-$slug.md";
     my $plans = AAPP::State::plans_root();
     if ( $new eq $old ) {
-        return ( RETURN_FAIL, "[Plan] $old already has that name." );
+        return ( RETURN_FAIL, "$old already has that name." );
     }
     if ( -e "$plans/current/$new" ) {
-        return ( RETURN_FAIL, "[Plan] current/$new already exists." );
+        return ( RETURN_FAIL, "current/$new already exists." );
     }
     my ( undef, $changed ) = AAPP::Git::Index::has_changes( { dir => $plans, paths => ["current/$old"] } );
     if ($changed) {
-        return ( RETURN_FAIL, "[Plan] current/$old has uncommitted edits; commit them with 'aapp plan commit $query \"<what changed>\"' first." );
+        return ( RETURN_FAIL, "current/$old has uncommitted edits; commit them with 'aapp plan commit $query \"<what changed>\"' first." );
     }
     my $subject = subject( $pid, $new );
     my ( $m_rc, $m_why ) = AAPP::Plan::plan_move( "$plans/current/$old", "$plans/current/$new" );
     if ( $m_rc != RETURN_OK ) {
-        return ( RETURN_FAIL, "[Plan] Could not rename current/$old: $m_why" );
+        return ( RETURN_FAIL, "Could not rename current/$old: $m_why" );
     }
     my $title = join( ' ', map { ucfirst( lc($_) ) } split( /-/, $slug ) );
     my @steps = (
@@ -115,7 +115,7 @@ sub rename_plan
     }
     my $count = AAPP::Plan::ledger_relink( "current/$old", "current/$new" );
     if ( !defined $count ) {
-        return ( RETURN_FAIL, "[Plan] Could not write the issue links to current/$new." );
+        return ( RETURN_FAIL, "Could not write the issue links to current/$new." );
     }
     my $buf = AAPP::State::active_buffer_file();
     my $act = AAPP::Plan::buffer_value($buf);
@@ -130,7 +130,7 @@ sub rename_plan
         return ( RETURN_FAIL, $sha );
     }
     %{$data} = ( plan_id => $pid, file => "current/$new", commit => $sha, links => $count );
-    return ( RETURN_OK, "📝 [Plan] $pid renamed to $new ($sha); $count issue " . ( $count == 1 ? 'link' : 'links' ) . ' repaired' );
+    return ( RETURN_OK, "$pid renamed to $new ($sha); $count issue " . ( $count == 1 ? 'link' : 'links' ) . ' repaired' );
 }
 
 1;

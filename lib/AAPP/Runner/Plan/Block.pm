@@ -66,16 +66,16 @@ sub block
         return ( RETURN_FAIL, $s_why );
     }
     if ( !defined AAPP::State::ledger_row($num) ) {
-        return ( RETURN_FAIL, "[Plan] #$num is not an active issue in ISSUES.md." );
+        return ( RETURN_FAIL, "#$num is not an active issue in ISSUES.md." );
     }
     %{$data} = ( plan_id => $pid, issue => "#$num", commit => '' );
     my ($ids) = AAPP::Issue::blocked_on_parse( AAPP::State::plan_field( $pf, 'Blocked On' ) // '' );
     if ( grep { $_ eq "#$num" } @{$ids} ) {
-        return ( RETURN_OK, "[Plan] $pid is already blocked on #$num; nothing changed." );
+        return ( RETURN_OK, "$pid is already blocked on #$num; nothing changed." );
     }
     ( $s_rc, $s_why ) = AAPP::Issue::plan_block_on( $pf, $num );
     if ( $s_rc != RETURN_OK ) {
-        return ( RETURN_FAIL, '[Plan] Could not write the BLOCKED status into current/' . File::Basename::basename($pf) . ".\n   $s_why" );
+        return ( RETURN_FAIL, 'Could not write the BLOCKED status into current/' . File::Basename::basename($pf) . ".\n   $s_why" );
     }
     AAPP::State::forget($pf);
     my ( $rc, $sha ) = AAPP::Plan::edit_commit( $subject, \%edit, 'current/' . File::Basename::basename($pf) );
@@ -83,7 +83,7 @@ sub block
         return ( RETURN_FAIL, $sha );
     }
     $data->{commit} = $sha;
-    return ( RETURN_OK, "📝 [Plan] $pid committed ($sha): blocked on #$num" );
+    return ( RETURN_OK, "$pid committed ($sha): blocked on #$num" );
 }
 
 1;

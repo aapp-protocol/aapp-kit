@@ -37,7 +37,7 @@ sub run
     if ( $data->{already_paused} ) {
         my $since = $data->{paused_at} // 'unknown';
         my $why   = $data->{reason}    // 'unspecified';
-        return { rc => RETURN_OK, message => "ℹ️  Already paused since $since: $why. Details: $AAPP::Pause::STATUS", data => $data };
+        return { rc => RETURN_OK, message => "Already paused since $since: $why. Details: $AAPP::Pause::STATUS", data => $data };
     }
     return { rc => RETURN_OK, message => hold_message($data), data => $data };
 }
@@ -50,7 +50,7 @@ sub hold_message
     my ($data) = @_;
     my @stashes = @{ $data->{stashes} };
     return join( "\n",
-        '🛑 [Project Circuit Breaker] Project is now PAUSED.',
+        '[Project Circuit Breaker] Project is now PAUSED.',
         "   Reason  : $data->{reason}",
         '   Scope   : ' . ( $data->{shared} ? 'Team-Wide (shared via .plans/PAUSED.md)' : 'Repo-Wide (this clone)' ),
         '   Stashes : ' . scalar(@stashes) . ' worktree(s) quarantined into SHA-addressed stashes',

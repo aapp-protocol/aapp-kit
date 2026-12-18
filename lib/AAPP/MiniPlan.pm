@@ -413,7 +413,7 @@ sub _land_locked
         dir         => $wt,
     );
     if ( AAPP::Plan::hook( 'pre-done', $data ) != RETURN_OK ) {
-        return ( RETURN_FAIL, "[Land Refusal] pre-done hook vetoed landing of $m->{label}." );
+        return ( RETURN_FAIL, "[Land] pre-done hook vetoed landing of $m->{label}." );
     }
     my ( $s_rc, $old ) = squash( $m, $mp, $wt, $br, $ref, $subject, $entry );
     if ( $s_rc != RETURN_OK ) {

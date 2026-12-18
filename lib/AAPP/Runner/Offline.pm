@@ -154,9 +154,9 @@ sub _status
     my @staged  = $mounted ? staged() : ();
     %{$data} = ( %{$data}, mounted => $mounted, mode => $mode, staged => \@staged );
     if ( !$mounted ) {
-        return ( RETURN_OK, '', ["📡 [Offline] .offline is not mounted. Mode: $mode."] );
+        return ( RETURN_OK, '', ["📡 .offline is not mounted. Mode: $mode."] );
     }
-    my @lines = ("📡 [Offline] .offline is mounted. Mode: $mode.");
+    my @lines = ("📡 .offline is mounted. Mode: $mode.");
     if ( !@staged ) {
         return ( RETURN_OK, '', [ @lines, '   Nothing is staged.' ] );
     }
@@ -185,7 +185,7 @@ sub _sync
     my $plans = AAPP::State::plans_root();
     my $d     = _dir();
     my $left  = 0;
-    AAPP::Logger::print_msg( RETURN_OK, '📡 [Offline] Publishing what is staged in .offline…', 1 );
+    AAPP::Logger::print_msg( RETURN_OK, 'Publishing what is staged in .offline…', 1 );
     if ( AAPP::Issue::outbox_flush() != RETURN_OK ) {
         $left = 1;
         AAPP::Logger::print_msg( RETURN_WARN, 'Steps remain in the outbox; they are sent first at the next sync.', 1 );
@@ -210,7 +210,7 @@ sub _sync
     if ( !$left && !@still ) {
         return ( RETURN_OK, "Everything staged is published. Unmount with 'aapp offline unmount'." );
     }
-    return ( $left ? RETURN_WARN : RETURN_OK, join( "\n   ", '[Offline] Still staged:', @still ) );
+    return ( $left ? RETURN_WARN : RETURN_OK, join( "\n   ", 'Still staged:', @still ) );
 }
 
 # Usage     : my $rc = _sync_issue($plans, $n, 'active'|'archive')

@@ -18,7 +18,7 @@ sub run
     return AAPP::Runner::Ai::write_settings(
         [ [ 'aapp.aiAttribution', 'lax' ] ],
         'mode',
-        [ "✅ Switched AI attribution to 'lax' mode.", '   Commits with AI trailers will be validated; human commits pass freely.',
+        [ "Switched AI attribution to 'lax' mode.", '   Commits with AI trailers will be validated; human commits pass freely.',
             '   Semantic emailless trailers:', @AAPP::Runner::Ai::TRAILERS, '   Synthetic email addresses in Co-authored-by: are prohibited.' ]
     );
 }

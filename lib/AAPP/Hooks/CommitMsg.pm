@@ -84,10 +84,10 @@ sub run
     my $subject_len     = AAPP::Text::char_len($subject);
 
     if ( $subject_len > $subject_max_len ) {
-        return AAPP::Logger::hook_refuse( "[Commit-Msg Violation] Commit subject exceeds maximum length ($subject_len > $subject_max_len chars)!",
+        return AAPP::Logger::hook_refuse( "Commit subject exceeds maximum length ($subject_len > $subject_max_len chars)!",
             "Subject: $subject",
-            "👉 The Commit Conciseness Invariant requires concise, imperative subject lines (<= $subject_max_len chars).",
-            '👉 Move detailed technical analysis and explanations into the commit body.' );
+            "The Commit Conciseness Invariant requires concise, imperative subject lines (<= $subject_max_len chars).",
+            'Move detailed technical analysis and explanations into the commit body.' );
     }
 
     # Check 1b: Blank Separator Line Invariant
@@ -95,8 +95,8 @@ sub run
     if ( $next_line_idx <= $#non_comment ) {
         my $line2 = $non_comment[$next_line_idx];
         if ( $line2 =~ /\S/ ) {
-            return AAPP::Logger::hook_refuse( '[Commit-Msg Violation] Missing blank separator line between subject and body!',
-                "Line 2: $line2", '👉 Git conventions require an empty line separating the subject from the commit body.' );
+            return AAPP::Logger::hook_refuse( 'Missing blank separator line between subject and body!',
+                "Line 2: $line2", 'Git conventions require an empty line separating the subject from the commit body.' );
         }
     }
 
@@ -127,9 +127,9 @@ sub run
         my $blen = AAPP::Text::char_len($bline);
         if ( $blen > $max_line_len ) {
             if ( $bline !~ m{https?://} ) {
-                return AAPP::Logger::hook_refuse( "[Commit-Msg Violation] Commit body line exceeds maximum width ($blen > $max_line_len chars)!",
-                    "Line: $bline", "👉 Wrap commit body lines at <= $max_line_len characters to preserve git log readability.",
-                    '👉 (Lines containing URLs are automatically exempt).' );
+                return AAPP::Logger::hook_refuse( "Commit body line exceeds maximum width ($blen > $max_line_len chars)!",
+                    "Line: $bline", "Wrap commit body lines at <= $max_line_len characters to preserve git log readability.",
+                    '(Lines containing URLs are automatically exempt).' );
             }
         }
     }
@@ -144,9 +144,9 @@ sub run
     }
 
     if ( $body_chars > $max_body_len || $body_line_cnt > $max_body_lines ) {
-        return AAPP::Logger::hook_refuse( "[Commit-Msg Violation] Commit message body exceeds conciseness limit ($body_chars > $max_body_len chars / $body_line_cnt > $max_body_lines lines)!",
-            '👉 Keep commit bodies focused on *why* and *what* concisely.',
-            '👉 Detailed technical architecture belongs in canonical blueprints (.plans/current/<plan>.md).' );
+        return AAPP::Logger::hook_refuse( "Commit message body exceeds conciseness limit ($body_chars > $max_body_len chars / $body_line_cnt > $max_body_lines lines)!",
+            'Keep commit bodies focused on *why* and *what* concisely.',
+            'Detailed technical architecture belongs in canonical blueprints (.plans/current/<plan>.md).' );
     }
 
     # Check 2: Attribution Policy
@@ -185,51 +185,51 @@ sub run
     }
 
     if ( $banned_coauthor ne '' ) {
-        return AAPP::Logger::hook_refuse( "[Commit-Msg Violation] Prohibited AI co-author trailer detected: '$banned_coauthor'",
+        return AAPP::Logger::hook_refuse( "Prohibited AI co-author trailer detected: '$banned_coauthor'",
             'Synthetic email addresses in Co-authored-by: trailers link commits to unvetted', 'or third-party GitHub accounts.',
-            '👉 Use email-free semantic trailers:', '   AI-Agent: <Agent Name>', '   AI-Vendor: <Vendor Name>', '   AI-Model: <Model ID>',
-            '👉 Or switch attribution mode via:', '   aapp ai lax      (validates trailers when present, human commits pass)',
+            'Use email-free semantic trailers:', '   AI-Agent: <Agent Name>', '   AI-Vendor: <Vendor Name>', '   AI-Model: <Model ID>',
+            'Or switch attribution mode via:', '   aapp ai lax      (validates trailers when present, human commits pass)',
             '   aapp ai strict   (requires trailers on every commit)', '   aapp ai notes    (enable local git notes)',
             '   aapp ai none     (disable AI attribution)' );
     }
 
     if ( $attr_mode eq 'lax' ) {
         if ( $has_ai_trailer && !$valid_trailers ) {
-            return AAPP::Logger::hook_refuse( "[Commit-Msg Violation] Malformed or incomplete AI attribution trailers in 'lax' mode!",
+            return AAPP::Logger::hook_refuse( "Malformed or incomplete AI attribution trailers in 'lax' mode!",
                 'Trailers present must include all three emailless fields:', '   AI-Agent: <Agent Name>', '   AI-Vendor: <Vendor Name>',
                 '   AI-Model: <Model ID>' );
         }
     } elsif ( $attr_mode eq 'strict' ) {
         if ( !$valid_trailers ) {
-            return AAPP::Logger::hook_refuse( "[Commit-Msg Violation] Missing or malformed AI attribution trailers in 'strict' mode!",
+            return AAPP::Logger::hook_refuse( "Missing or malformed AI attribution trailers in 'strict' mode!",
                 "Repository attribution mode is set to 'strict' (aapp.aiAttribution=strict).", 'Every commit must carry valid emailless trailers:',
                 '   AI-Agent: <Agent Name>', '   AI-Vendor: <Vendor Name>', '   AI-Model: <Model ID>',
-                '👉 You can set environment variables for automated tooling:', '   AAPP_AGENT_NAME, AAPP_AGENT_VENDOR, AAPP_AGENT_MODEL',
-                '👉 If this is a purely human commit, switch mode:', '   aapp ai lax' );
+                'You can set environment variables for automated tooling:', '   AAPP_AGENT_NAME, AAPP_AGENT_VENDOR, AAPP_AGENT_MODEL',
+                'If this is a purely human commit, switch mode:', '   aapp ai lax' );
         }
     } elsif ( $attr_mode eq 'commit' ) {
-        return AAPP::Logger::hook_refuse( "[Commit-Msg Violation] 'aapp.aiAttribution=commit' is retired!",
+        return AAPP::Logger::hook_refuse( "'aapp.aiAttribution=commit' is retired!",
             "Repository attribution mode 'commit' has been replaced by 'lax' and 'strict'.",
-            '👉 Run one of the following commands to update your configuration:',
+            'Run one of the following commands to update your configuration:',
             '   aapp ai lax     (accepts human commits, validates AI trailers when present)',
             '   aapp ai strict  (enforces valid AI trailers on every commit)' );
     } elsif ( $attr_mode eq 'notes' ) {
         if ($has_ai_trailer) {
-            return AAPP::Logger::hook_refuse( "[Commit-Msg Violation] AI attribution trailer detected in 'notes' mode!",
+            return AAPP::Logger::hook_refuse( "AI attribution trailer detected in 'notes' mode!",
                 "Repository attribution mode is set to 'notes' (aapp.aiAttribution=notes).", "Commit messages in 'notes' mode must remain human-only.",
-                '👉 Remove AI trailers from the commit message and stage notes via:', "   aapp note stage …; see 'aapp help note'",
-                '👉 To include public AI trailers alongside notes, switch mode:', '   aapp ai lax     (optional trailers + notes)',
+                'Remove AI trailers from the commit message and stage notes via:', "   aapp note stage …; see 'aapp help note'",
+                'To include public AI trailers alongside notes, switch mode:', '   aapp ai lax     (optional trailers + notes)',
                 '   aapp ai strict  (mandatory trailers + notes)' );
         }
     } elsif ( $attr_mode eq 'none' ) {
         if ($has_ai_trailer) {
-            return AAPP::Logger::hook_refuse( "[Commit-Msg Violation] AI attribution trailer detected in 'none' attribution mode!",
-                "Repository attribution mode is set to 'none' (aapp.aiAttribution=none).", '👉 Remove the AI trailer, or enable attribution mode:',
+            return AAPP::Logger::hook_refuse( "AI attribution trailer detected in 'none' attribution mode!",
+                "Repository attribution mode is set to 'none' (aapp.aiAttribution=none).", 'Remove the AI trailer, or enable attribution mode:',
                 '   aapp ai lax' );
         }
     } else {
-        return AAPP::Logger::hook_refuse( "[Commit-Msg Violation] Unknown attribution mode '$attr_mode'!", 'Valid modes: none, lax, strict, notes.',
-            '👉 Run one of:', '   aapp ai lax', '   aapp ai strict', '   aapp ai notes', '   aapp ai none' );
+        return AAPP::Logger::hook_refuse( "Unknown attribution mode '$attr_mode'!", 'Valid modes: none, lax, strict, notes.',
+            'Run one of:', '   aapp ai lax', '   aapp ai strict', '   aapp ai notes', '   aapp ai none' );
     }
 
     # Message-Hash Sync (G1)

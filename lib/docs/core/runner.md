@@ -21,6 +21,10 @@ renderer.
   `ERROR` and `WARN` go to stderr, `NOTICE` and `INFO` to stdout. The log line (`aapp.logFile`) is the
   time, then the printed line, without emoji, written once. An undeclared rc or level is a defect: it
   dies.
+- **A message's text** is plain after the line's tag and command: it holds no icon, and it does not
+  start with a prefix repeating the command, the hook or the outcome (`[Done Refusal]`, `[Plan]`); a
+  prefix naming a step inside the command may lead it (`[Integrate]`, `[Test Gate]`). Views keep their
+  icons.
 - **The result:** a command's `run` returns `{ rc, message, data, view }`: `rc` a return number of
   `AAPP::Constants`, `message` the final message a person reads, `data` the command's own fields (a hash,
   ordered through `AAPP::JSON::set_key`), `view` the lines of what it shows (a board, a table, a help
@@ -88,3 +92,5 @@ Run: `aapp test runner`
 - `t/core/runner.t::test_ask_at_verbosity_zero` -> at verbosity 0 the view and question still print
 - `t/core/runner.t::test_confirm_letters_and_default` -> the question ends ` [y/N] ` for default no and ` [Y/n] ` for default yes; `y`, `Y` and ` y ` are yes, `n` and `N` are no; a bare Enter takes the default; `yes` and `x` are no
 - `t/core/runner.t::test_one_terminal_check` -> no `-t STDIN` in `lib/` or `aapp` outside `AAPP::Logger`
+- `t/core/runner.t::test_messages_without_icons` -> no message literal in `lib/` or `aapp` (after `print_msg`'s rc, `hook_refuse`, `refusal`, `message =>` or a return number) holds an icon; a glyph before a status name or a road map heading name (`AAPP::Issue`'s template) is data
+- `t/core/runner.t::test_messages_without_repeated_prefix` -> no string literal in `lib/` or `aapp` starts with a prefix made only of command words, hook names and outcome words, ending in an outcome word, starting with a hook name or `AAPP`, or naming a command, a hook or a subject the text names itself

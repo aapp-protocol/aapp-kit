@@ -35,19 +35,19 @@ sub run
         return AAPP::Runner::refusal($data);
     }
     if ( !$data->{resumed} ) {
-        return { rc => RETURN_OK, message => 'ℹ️  Project is already active (not paused).', data => $data };
+        return { rc => RETURN_OK, message => 'Project is already active (not paused).', data => $data };
     }
     my $answer = RETURN_OK;
     foreach my $d ( @{ $data->{drift} } ) {
-        AAPP::Logger::print_msg( RETURN_WARN, "[Forensic Drift Notice] Worktree '$d->{worktree}' moved while project was paused:\n     Expected : "
+        AAPP::Logger::print_msg( RETURN_WARN, "[Forensic Drift] Worktree '$d->{worktree}' moved while project was paused:\n     Expected : "
                 . substr( $d->{expected}, 0, 8 ) . "\n     Current  : " . substr( $d->{current}, 0, 8 ), 1 );
         $answer = RETURN_WARN;
     }
     foreach my $s ( @{ $data->{staged} } ) {
-        AAPP::Logger::print_msg( RETURN_OK, join( "\n", "ℹ️  Note: The following files were staged in '$s->{worktree}' prior to pause:", ( map {"     • $_"} @{ $s->{files} } ), '     (Restored as unstaged for review)' ), 1 );
+        AAPP::Logger::print_msg( RETURN_OK, join( "\n", "Note: The following files were staged in '$s->{worktree}' prior to pause:", ( map {"     • $_"} @{ $s->{files} } ), '     (Restored as unstaged for review)' ), 1 );
     }
     if ( $data->{health_violations} ) {
-        AAPP::Logger::print_msg( RETURN_WARN, '[pause] Planning health check reported integrity warnings.', 1 );
+        AAPP::Logger::print_msg( RETURN_WARN, 'Planning health check reported integrity warnings.', 1 );
         $answer = RETURN_WARN;
     }
     return { rc => $answer, message => resume_message($data), data => $data };
@@ -61,7 +61,7 @@ sub resume_message
     my ($data) = @_;
     my $restored = scalar( @{ $data->{restored} } );
     return join( "\n",
-        '✨ [Project Resumed] Emergency brake disengaged. Full velocity restored.',
+        'Emergency brake disengaged. Full velocity restored.',
         ( $restored ? "   Restored : $restored worktree stash(es)" : () ),
         ( @{ $data->{drift} } ? () : '   Drift    : 0 foreign changes detected while paused' ),
         '   Status   : Active' );

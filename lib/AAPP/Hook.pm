@@ -178,7 +178,7 @@ sub plugin_list
     my $registry = "$base/lib/plugins.tsv";
     my $fh;
     if ( !open( $fh, '<:encoding(UTF-8)', $registry ) ) {
-        return ( RETURN_FAIL, "[Plugins] Kit plugin registry missing: $registry. Reinstall the kit: 'aapp install' (or 'aapp upgrade')." );
+        return ( RETURN_FAIL, "Kit plugin registry missing: $registry. Reinstall the kit: 'aapp install' (or 'aapp upgrade')." );
     }
     my ( %reserved, @kit );
     while ( my $line = <$fh> ) {

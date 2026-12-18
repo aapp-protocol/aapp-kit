@@ -51,12 +51,12 @@ sub run
     if ( !defined $share || !defined $bin ) {
         return AAPP::Runner::refusal('No home folder is known (HOME is not set); nothing was linked.');
     }
-    AAPP::Logger::print_msg( RETURN_OK, '🛠️  Linking AAPP Development Environment (v' . ( $ENV{AAPP_VERSION} // '' ) . ")...\n   📍 Source Repository: $src", 1 );
+    AAPP::Logger::print_msg( RETURN_OK, 'Linking AAPP Development Environment (v' . ( $ENV{AAPP_VERSION} // '' ) . ")...\n   Source Repository: $src", 1 );
     my $bin_created = -d $bin ? 0 : 1;
     File::Path::make_path( $bin, File::Basename::dirname($share) );
-    AAPP::Logger::print_msg( RETURN_OK, "🔗 Symlinking shared data to $share...", 1 );
+    AAPP::Logger::print_msg( RETURN_OK, "Symlinking shared data to $share...", 1 );
     if ( -l $share ) { unlink($share); } elsif ( -e $share ) { File::Path::remove_tree($share); }
-    AAPP::Logger::print_msg( RETURN_OK, "🔧 Symlinking global binary to $bin/aapp...", 1 );
+    AAPP::Logger::print_msg( RETURN_OK, "Symlinking global binary to $bin/aapp...", 1 );
     unlink("$bin/aapp") if -e "$bin/aapp" || -l "$bin/aapp";
     if ( !symlink( $src, $share ) || !symlink( "$src/aapp", "$bin/aapp" ) ) {
         return AAPP::Runner::refusal("Cannot link the clone into $share and $bin: $!");
@@ -73,7 +73,7 @@ sub run
     }
     my %data;
     AAPP::JSON::set_key( \%data, 'links', \@links );
-    my $message = "✨ AAPP Development Environment Successfully Linked!\n   ➡️  Binary Symlink:  $bin/aapp -> $src/aapp\n   ➡️  Share Symlink:   $share -> $src\n"
+    my $message = "AAPP Development Environment Successfully Linked!\n   Binary Symlink:  $bin/aapp -> $src/aapp\n   Share Symlink:   $share -> $src\n"
         . '   Live development mode active — all local edits are immediately testable globally.';
     return { rc => $answer, message => $message, data => \%data };
 }
@@ -89,7 +89,7 @@ sub _seed_develop_hook
     require AAPP::Git;
     my ( $ok, $root ) = AAPP::Git::toplevel( { dir => $src } );
     if ( $ok != RETURN_OK || !-d "$root/.githooks" ) {
-        AAPP::Logger::print_msg( RETURN_OK, "ℹ️  No .githooks/ in '$src': develop-only hook not seeded. Run 'aapp init' there, then 'aapp develop' again.", 1 );
+        AAPP::Logger::print_msg( RETURN_OK, "No .githooks/ in '$src': develop-only hook not seeded. Run 'aapp init' there, then 'aapp develop' again.", 1 );
         return RETURN_OK;
     }
     my $engine = "$root/.githooks/aapp-pre-commit-develop";
@@ -113,7 +113,7 @@ sub _seed_develop_hook
             $answer = RETURN_WARN;
         }
     }
-    AAPP::Logger::print_msg( RETURN_OK, '🧪 Develop-only hook seeded: .githooks/aapp-pre-commit-develop (verb contract correspondence).', 1 );
+    AAPP::Logger::print_msg( RETURN_OK, 'Develop-only hook seeded: .githooks/aapp-pre-commit-develop (verb contract correspondence).', 1 );
     return $answer;
 }
 

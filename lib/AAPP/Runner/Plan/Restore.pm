@@ -54,7 +54,7 @@ sub run
 sub report
 {
     my ( $r, $reason ) = @_;
-    my @lines = ( "♻️  [Restore] Plan '$r->{id}' restored to $r->{file} as Under Review.", "   Reason: $reason" );
+    my @lines = ( "Plan '$r->{id}' restored to $r->{file} as Under Review.", "   Reason: $reason" );
     push @lines, "   Issue: #$r->{issue} back to 🔵 Planned" if defined $r->{issue};
     push @lines, "   Next: refine it, then 'aapp plan freeze $r->{id}'; to rejoin a group, 'aapp group add <gid> $r->{id} <position> \"<text>\"'; queueing it is a person's decision";
     AAPP::Issue::issue_send_refine( $r->{issue} ) if defined $r->{issue};
@@ -63,7 +63,7 @@ sub report
     my $rc = RETURN_OK;
     if ( AAPP::Plan::hook( 'post-restore', $data ) != RETURN_OK ) {
         $rc = RETURN_WARN;
-        AAPP::Logger::print_msg( $rc, '[Restore] A post-restore hook failed; the restore stands.', 1 );
+        AAPP::Logger::print_msg( $rc, 'A post-restore hook failed; the restore stands.', 1 );
     }
     my ($slug) = $r->{file} =~ m{/P[0-9]+-(.+)\.md$};
     AAPP::Logger::log_event( 'plan', 'restore', { id => $r->{id}, slug => $slug // '', restored_from => $r->{from}, reason => $reason } );

@@ -35,17 +35,17 @@ sub run
     }
     if ( $t{on} ) {
         return AAPP::Runner::Ai::write_settings( [ [ 'aapp.aiNotes', 'true' ] ],
-            'notes', [ '✅ AI Git Notes enabled (aapp.aiNotes=true).', '   AI commits will record audit traces to refs/notes/ai in parallel with commit attribution.' ] );
+            'notes', [ 'AI Git Notesenabled (aapp.aiNotes=true).', '   AI commits will record audit traces to refs/notes/ai in parallel with commit attribution.' ] );
     }
     if ( $t{off} ) {
         return AAPP::Runner::Ai::write_settings( [ [ 'aapp.aiNotes', 'false' ] ],
-            'notes', [ '✅ AI Git Notes disabled (aapp.aiNotes=false).', "   Notes will only be attached when explicitly requested via 'aapp commit note \"<text>\" \"<msg>\"'." ] );
+            'notes', [ 'AI Git Notesdisabled (aapp.aiNotes=false).', "   Notes will only be attached when explicitly requested via 'aapp commit note \"<text>\" \"<msg>\"'." ] );
     }
     return AAPP::Runner::Ai::write_settings(
         [ [ 'aapp.aiAttribution', 'notes' ], [ 'aapp.aiNotes', 'true' ] ],
         'notes',
-        [ "✅ Switched AI attribution to 'notes' mode.", '   Commit messages will remain pristine and human-only (private-first).',
-            '   Attribution metadata will be attached via Git Notes (refs/notes/ai).', '   👉 To enable commit trailers alongside notes, run: aapp ai lax OR aapp ai strict' ]
+        [ "Switched AI attribution to 'notes' mode.", '   Commit messages will remain pristine and human-only (private-first).',
+            '   Attribution metadata will be attached via Git Notes (refs/notes/ai).', '   To enable commit trailers alongside notes, run: aapp ai lax OR aapp ai strict' ]
     );
 }
 

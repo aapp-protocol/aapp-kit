@@ -153,7 +153,7 @@ sub test_hook_strategy_and_precedence
     remotes($self);
     $self->true_or_die(
         index( aapp_all( $self, 0, 'push', 'hook' ),
-            '❌ aapp.syncStrategy=hook but no executable handler is registered for on-sync in .agents/skills/aapp-hooks/registry.tsv or git config.' ) >= 0,
+            'aapp.syncStrategy=hook but no executable handler is registered for on-sync in .agents/skills/aapp-hooks/registry.tsv or git config.' ) >= 0,
         'the hook strategy without a handler is refused'
     );
     my $hook = on_sync_hook($self);

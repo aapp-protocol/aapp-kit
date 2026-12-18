@@ -96,7 +96,7 @@ sub hold
         my ( $c_rc, $c_why ) = AAPP::CommitEngine::plans_commit( "chore(pause): project paused - $reason", $MARKER_NAME );
         if ( $c_rc != RETURN_OK ) {
             AAPP::Logger::print_msg( RETURN_WARN, $c_why, 1 );
-            AAPP::Logger::print_msg( RETURN_WARN, "[Pause] Could not commit .plans/$MARKER_NAME; the team does not see the pause until it is committed.", 1 );
+            AAPP::Logger::print_msg( RETURN_WARN, "Could not commit .plans/$MARKER_NAME; the team does not see the pause until it is committed.", 1 );
         }
     }
     my $doc = AAPP::JSON::json_obj(
@@ -184,7 +184,7 @@ sub resume
         my ( $c_rc, $c_why ) = AAPP::CommitEngine::plans_commit( 'chore(resume): project resumed', $MARKER_NAME );
         if ( $c_rc != RETURN_OK ) {
             AAPP::Logger::print_msg( RETURN_WARN, $c_why, 1 );
-            AAPP::Logger::print_msg( RETURN_WARN, "[Resume] Could not commit the removal of .plans/$MARKER_NAME; commit it by hand.", 1 );
+            AAPP::Logger::print_msg( RETURN_WARN, "Could not commit the removal of .plans/$MARKER_NAME; commit it by hand.", 1 );
         }
     }
     my $drift = @drift ? 1 : 0;
@@ -377,7 +377,7 @@ sub _roll_back
 {
     my ($stashes) = @_;
     foreach my $s (@$stashes) {
-        AAPP::Logger::print_msg( RETURN_WARN, "[Pause] Putting back $s->{sha} in '$s->{worktree}'.", 1 );
+        AAPP::Logger::print_msg( RETURN_WARN, "Putting back $s->{sha} in '$s->{worktree}'.", 1 );
         my ( $b_rc, $b_why ) = AAPP::Rebase::put_back( $s->{worktree}, $s->{tag}, $AGAIN );
         AAPP::Logger::print_msg( RETURN_WARN, $b_why, 1 ) if $b_rc != RETURN_OK;
     }
@@ -411,7 +411,7 @@ sub _observe
 {
     my ( $event, %data ) = @_;
     my $json = AAPP::Plan::hook_data( command => AAPP::JSON::json_str('pause'), map { $_ => $data{$_} } grep { exists $data{$_} } qw(event reason shared restored_count drift_found) );
-    AAPP::Logger::print_msg( RETURN_WARN, "[Pause] A $event hook failed; the step stands.", 1 ) if AAPP::Plan::hook( $event, $json ) != RETURN_OK;
+    AAPP::Logger::print_msg( RETURN_WARN, "A $event hook failed; the step stands.", 1 ) if AAPP::Plan::hook( $event, $json ) != RETURN_OK;
     return 1;
 }
 

@@ -58,7 +58,7 @@ If the parent branch moved forward while the plan was in development, the branch
 2. **Opt-In Check**:
    - If `aapp.autoRebase` is `false` (default): Integration halts with a refusal that names the command to run:
      ```text
-     [ ERROR  ] [ plan:done ] [Done Refusal] 'plan/P-B' does not contain 'develop'; rebase it first: aapp plan rebase P-B
+     [ ERROR  ] [ plan:done ] 'plan/P-B' does not contain 'develop'; rebase it first: aapp plan rebase P-B
      ```
    - If `aapp.autoRebase` is `true`: `done` rebases the branch itself, as `aapp plan rebase` does (`AAPP::Rebase`): the worktree's uncommitted work is set aside as a named stash pinned by `refs/aapp/stash/<id>` and put back by id after.
 3. **Success Path (0 Conflicts)**:
@@ -70,7 +70,7 @@ If the parent branch moved forward while the plan was in development, the branch
    - The worktree is restored to its exact pre-integration state without leaving detached heads, unmerged files, or index conflicts.
    - Integration halts with a diagnostic refusal message:
      ```text
-     [ ERROR  ] [ plan:done ] [Done Refusal] Automated rebase encountered merge conflicts; rebase it first: aapp plan rebase P-B
+     [ ERROR  ] [ plan:done ] Automated rebase encountered merge conflicts; rebase it first: aapp plan rebase P-B
      ```
    - `aapp plan rebase P-B` rebases in the plan's worktree; when putting the uncommitted work back conflicts, the markers stay and the work is kept; once they are resolved, `aapp plan rebase P-B` again finishes and drops the kept work.
 
@@ -86,7 +86,7 @@ The AAPP protocol emphasizes strict documentation synchronization (`README.md`, 
 - **Opt-Out**: `git config aapp.docs false`
 
 ### Governance Behavior:
-- **Pre-Commit Hook**: When `aapp.docs=false`, the pre-commit reminder (`[Pre-Commit Reminder] Documentation … was not updated`) is suppressed.
+- **Pre-Commit Hook**: When `aapp.docs=false`, the pre-commit reminder (`Documentation … was not updated`) is suppressed.
 - **Adoption Checklist**: When `aapp.docs=false`, onboarding rules requiring manual template headings (`[PROJECT-RULES]`, `[PROJECT-MAP]`) do not trigger in `.plans/adoption.md`.
 
 ---

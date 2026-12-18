@@ -13,7 +13,7 @@ Diagnose why an edit or commit was refused by AAPP's two-layer Blast Radius engi
 
 ## 📋 Prerequisites
 - A plan in development (`⚡ In Development`) or frozen (`🔷 Frozen`).
-- A terminal or AI chat reporting `[Blast Radius Refusal]` or `[Pre-Commit Design Lock Violation]`.
+- A terminal or AI chat reporting `[Blast Radius]` or `[Design Lock]`.
 
 ## 🛠️ Step-by-Step Instructions
 
@@ -22,10 +22,10 @@ Check the error output in your terminal or AI IDE:
 
 | Diagnostic Pattern | Layer | Root Cause |
 | :--- | :--- | :--- |
-| `[ ERROR  ] [ write-guard ] [Blast Radius Guard Violation] File '<path>' …` | **Layer 1 (PreToolUse)** | The AI tool attempted to edit a file not listed under `### 📂 Target Files`. |
-| `[ ERROR  ] [ pre-commit ] [Pre-Commit Blast Radius Violation] File '<path>' is outside declared Target Files …` | **Layer 2 (pre-commit)** | Files staged for `git commit` are not declared in the active plan. |
-| `[ ERROR  ] [ pre-commit ] [Pre-Commit Design Lock Violation] Cannot edit locked design sections of a frozen plan!` | **Design Lock** | Modifying Section 2 or Section 4 while status is `🔷 Frozen`. |
-| `[ ERROR  ] [ write-guard ] [Blast Radius Guard Violation] Tampering with … is strictly prohibited.` | **Infrastructure Protection** | Attempting to edit `.githooks/*` or `.agents/skills/aapp-*`. |
+| `[ ERROR  ] [ write-guard ] [Blast Radius] File '<path>' …` | **Layer 1 (PreToolUse)** | The AI tool attempted to edit a file not listed under `### 📂 Target Files`. |
+| `[ ERROR  ] [ pre-commit ] [Blast Radius] File '<path>' is outside declared Target Files …` | **Layer 2 (pre-commit)** | Files staged for `git commit` are not declared in the active plan. |
+| `[ ERROR  ] [ pre-commit ] [Design Lock] Cannot edit locked design sections of a frozen plan!` | **Design Lock** | Modifying Section 2 or Section 4 while status is `🔷 Frozen`. |
+| `[ ERROR  ] [ write-guard ] [Blast Radius] Tampering with … is strictly prohibited.` | **Infrastructure Protection** | Attempting to edit `.githooks/*` or `.agents/skills/aapp-*`. |
 
 ### 2. Determine the Appropriate Action
 

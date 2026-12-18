@@ -108,7 +108,7 @@ sub run
         return AAPP::Runner::refusal($c);
     }
     chdir( $c->{root} ) or return AAPP::Runner::refusal("Cannot enter $c->{root}: $!");
-    _say("🚀 Initializing / Syncing Asymmetric Agent Planning Protocol (AAPP v$c->{version})...\n   📍 Repository root: $c->{root}");
+    _say("Initializing / Syncing Asymmetric Agent Planning Protocol (AAPP v$c->{version})...\n   Repository root: $c->{root}");
     _ignore_kit_folders();
     _plans_phase($c)    or return AAPP::Runner::refusal($failure);
     _agents_phase($c)   or return AAPP::Runner::refusal($failure);
@@ -119,8 +119,8 @@ sub run
         symlink( '../.githooks', "$wt/.githooks" ) and _touch("$wt/.githooks");
     }
     _seed_settings($c);
-    _sync_tier3( 'architecture.md', 'ARCHITECTURE.md', '🏛️  Created starter ARCHITECTURE.md at project root.' );
-    _sync_tier3( 'changelog.md',    'CHANGELOG.md',    '📜 Created starter CHANGELOG.md at project root.' );
+    _sync_tier3( 'architecture.md', 'ARCHITECTURE.md', 'Created starter ARCHITECTURE.md at project root.' );
+    _sync_tier3( 'changelog.md',    'CHANGELOG.md',    'Created starter CHANGELOG.md at project root.' );
     if ( -f '.githooks/blast-radius-guard' ) {
         _sync_claude_settings($c) or return AAPP::Runner::refusal($failure);
     }
@@ -326,7 +326,7 @@ sub _ignore_kit_folders
         my $text = -f '.gitignore' ? read_file('.gitignore') // '' : '';
         next if $text =~ /^\Q$entry\E$/m;
         _append_line( '.gitignore', $entry );
-        _say("📝 Added '$entry' to .gitignore on active code branch.");
+        _say("Added '$entry' to .gitignore on active code branch.");
     }
     return 1;
 }
@@ -358,7 +358,7 @@ sub mount_worktree
 {
     my ( $branch, $dir ) = @_;
     if ( -d $dir && -e "$dir/.git" ) {
-        _say("ℹ️  Worktree '$dir' already mounted.");
+        _say("Worktree '$dir' already mounted.");
         return 1;
     }
     if ( -d $dir ) {
@@ -369,9 +369,9 @@ sub mount_worktree
         return _fail( "Cannot mount '$branch' at '$dir': " . AAPP::Git::last_error() );
     }
     my %said = (
-        local  => "ℹ️  Local branch '$branch' exists. Mounted worktree at '$dir'.",
-        origin => "🌐 Remote branch 'origin/$branch' detected. Mounted and tracking at '$dir'.",
-        orphan => "📦 Created isolated '$branch' orphan branch, mounted at '$dir'.",
+        local  => "Local branch '$branch' exists. Mounted worktree at '$dir'.",
+        origin => "Remote branch 'origin/$branch' detected. Mounted and tracking at '$dir'.",
+        orphan => "Created isolated '$branch' orphan branch, mounted at '$dir'.",
     );
     _say( $said{$how} ) if $said{$how};
     return 1;
@@ -398,7 +398,7 @@ sub _commit_worktree
         ($ok) = AAPP::Git::Index::commit( $message, { dir => $dir, paths => \@paths, hooks => 0, nothing_ok => 1, id => 0 } );
     }
     if ( $ok != RETURN_OK ) {
-        _warn( "[Init] Could not commit '$dir' ($message); commit it by hand: " . AAPP::Git::last_error() );
+        _warn( "Could not commit '$dir' ($message); commit it by hand: " . AAPP::Git::last_error() );
     }
     return 1;
 }
@@ -478,7 +478,7 @@ sub sync_block
     } else {
         my $sep = ( $text ne '' && $text !~ /\n\z/ ) ? "\n" : '';
         _write( $dest, "$sep\n$block\n\n", 1 );
-        _say("➕ Appended AAPP protocol block to existing $dest (custom rules/content preserved).");
+        _say("Appended AAPP protocol block to existing $dest (custom rules/content preserved).");
     }
     return 1;
 }
@@ -495,10 +495,10 @@ sub _sync_tier2
         return _warn($src);
     }
     if ( !-f $dest ) {
-        _copy( $src, $dest ) and _say("📄 Initialized $dest from template.");
+        _copy( $src, $dest ) and _say("Initialized $dest from template.");
         return 1;
     }
-    return sync_block( $src, $dest, "🔄 Updated AAPP protocol block in $dest to v$c->{version} (custom rules preserved).", $c->{version} );
+    return sync_block( $src, $dest, "Updated AAPP protocol block in $dest to v$c->{version} (custom rules preserved).", $c->{version} );
 }
 
 # Usage     : _sync_tier3($seed, $dest [, $message])
@@ -530,7 +530,7 @@ sub _plans_phase
     mount_worktree( 'plans', '.plans' ) or return 0;
     File::Path::make_path( map {".plans/$_"} qw(current release done aborted) );
     if ( -f 'ISSUES.md' && !-f '.plans/ISSUES.md' ) {
-        rename( 'ISSUES.md', '.plans/ISSUES.md' ) and _touch( 'ISSUES.md', '.plans/ISSUES.md' ) and _say('📦 Migrated legacy project-root ISSUES.md to .plans/ISSUES.md.');
+        rename( 'ISSUES.md', '.plans/ISSUES.md' ) and _touch( 'ISSUES.md', '.plans/ISSUES.md' ) and _say('Migrated legacy project-root ISSUES.md to .plans/ISSUES.md.');
     }
     _sync_tier2( $c, 'pickup.md',            '.plans/pickup.md' );
     _sync_tier2( $c, 'release_checklist.md', '.plans/release/release_checklist.md' );
@@ -550,7 +550,7 @@ sub _plans_phase
             [ 'Adoption checklist (local setup guide)', 'adoption.md' ] );
     }
     if ( -f '.plans/ISSUES.md' && ( read_file('.plans/ISSUES.md') // '' ) !~ /\|[ \t]*(?:#|Issue ID)[ \t]*\|/ ) {
-        _say("ℹ️  Found existing custom .plans/ISSUES.md. Leaving untouched.\n   To adapt to the AAPP Flat Issue Ledger schema, see MANUAL.md and templates/seeds/issues.md.");
+        _say("Found existing custom .plans/ISSUES.md. Leaving untouched.\n   To adapt to the AAPP Flat Issue Ledger schema, see MANUAL.md and templates/seeds/issues.md.");
     }
     _commit_worktree( '.plans', 'chore: initialize planning state machine structures' );
     return 1;
@@ -566,7 +566,7 @@ sub _agents_phase
     mount_worktree( 'agents', '.agents' ) or return 0;
     foreach my $doc (qw(AGENTS.md CODEMAP.md)) {
         next if !-f $doc || -f ".agents/$doc";
-        rename( $doc, ".agents/$doc" ) and _touch( $doc, ".agents/$doc" ) and _say("📦 Migrated legacy project-root $doc to .agents/$doc.");
+        rename( $doc, ".agents/$doc" ) and _touch( $doc, ".agents/$doc" ) and _say("Migrated legacy project-root $doc to .agents/$doc.");
     }
     _sync_tier2( $c, 'AGENTS.md', '.agents/AGENTS.md' );
     _sync_tier3( 'PROJECT.MD', '.agents/PROJECT.MD' );
@@ -622,7 +622,7 @@ sub _install_wrapper
         return 1 if $new eq $text;
         _write( $dest, $new ) or return 0;
         chmod( 0755, $dest );
-        _say("🔄 Refreshed .githooks/$w->{name} from the kit's template.");
+        _say("Refreshed .githooks/$w->{name} from the kit's template.");
         return 1;
     }
     return 1 if index( $text, $w->{engine} ) >= 0;
@@ -630,7 +630,7 @@ sub _install_wrapper
         _append_line( $dest, '' );
         _write( $dest, "# Wire $w->{label}\n$HOOK_DIR_SH/$w->{engine}\"$w->{args}$w->{fail}\n", 1 ) or return 0;
         chmod( 0755, $dest );
-        _say("🛡️  Wired .githooks/$w->{engine} into existing .githooks/$w->{name}.");
+        _say("Wired .githooks/$w->{engine} into existing .githooks/$w->{name}.");
     } elsif ( $w->{notice} ) {
         $c->{non_shell} = 1;
     }
@@ -724,7 +724,7 @@ sub _seed_settings
     }
     if ( !-f '.gitattributes' || ( read_file('.gitattributes') // '' ) !~ /^CHANGELOG\.md merge=union$/m ) {
         _append_line( '.gitattributes', 'CHANGELOG.md merge=union' );
-        _say("ℹ️  Added 'CHANGELOG.md merge=union' to .gitattributes (keeps both sides of changelog merges).");
+        _say("Added 'CHANGELOG.md merge=union' to .gitattributes (keeps both sides of changelog merges).");
     }
     my $plan_id = _git_config('aapp.planId') // '';
     if ( $plan_id !~ /^[0-9]+$/ ) {
@@ -780,7 +780,7 @@ sub _sync_claude_settings
             rename( $bridge, $canon ) or return _fail("Cannot move $bridge to $canon: $!");
         } elsif ( !_same( $bridge, $canon ) ) {
             _copy( $bridge, "$canon.bak" ) or return 0;
-            _say("ℹ️  Merging diverged .claude/settings.json into canonical (backup: $canon.bak).");
+            _say("Merging diverged .claude/settings.json into canonical (backup: $canon.bak).");
             merge_guard( $canon, $bridge ) or return 0;
             unlink($bridge) and _touch($bridge);
         } else {
@@ -793,14 +793,14 @@ sub _sync_claude_settings
         } else {
             _write( $canon, AAPP::JSON::pretty( AAPP::JSON::encode( _guard_settings() ) ) ) or return 0;
         }
-        _say("🛡️  Wrote $canon (bridged to $bridge) - writes outside the Blast Radius are now refused.");
+        _say("Wrote $canon (bridged to $bridge) - writes outside the Blast Radius are now refused.");
     }
     merge_guard($canon) or return 0;
     if ( ( AAPP::Git::Index::is_tracked($bridge) )[1] ) {
         if ( ( AAPP::Git::Index::untrack( [$bridge] ) )[0] == RETURN_OK ) {
-            _say("ℹ️  Untracked $bridge from git index (migrated to $canon; ignored via .gitignore).");
+            _say("Untracked $bridge from git index (migrated to $canon; ignored via .gitignore).");
         } else {
-            _warn( "[Init] Could not untrack $bridge: " . AAPP::Git::last_error() );
+            _warn( "Could not untrack $bridge: " . AAPP::Git::last_error() );
         }
     }
     unlink($bridge) if -e $bridge || -l $bridge;
@@ -911,7 +911,7 @@ sub _sync_skills
         _remove($dest);
         _touch($dest);
         require AAPP::Runner::Install;
-        AAPP::Runner::Install::copy_tree( $dir, $dest ) or _warn("[Init] Could not copy the skill $name completely.");
+        AAPP::Runner::Install::copy_tree( $dir, $dest ) or _warn("Could not copy the skill $name completely.");
         _write( "$dest/registry.tsv", $saved ) if defined $saved;
         my $link = ".claude/skills/$name";
         _remove($link);
@@ -919,7 +919,7 @@ sub _sync_skills
         symlink( "../../.agents/skills/$name", $link ) and _touch($link);
         if ( !-e "$link/SKILL.md" ) {
             _remove($link);
-            AAPP::Runner::Install::copy_tree( $dest, $link ) or _warn("[Init] Could not copy the skill $name into .claude/skills/.");
+            AAPP::Runner::Install::copy_tree( $dest, $link ) or _warn("Could not copy the skill $name into .claude/skills/.");
         }
     }
     return 1;

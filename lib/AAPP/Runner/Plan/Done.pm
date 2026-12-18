@@ -73,7 +73,7 @@ sub done_flow
     my $ig = $parsed;
     ( $rc, $ig ) = AAPP::Plan::ig_new( $parsed->{tokens}, $parsed->{keywords}{target} ) if $rc == RETURN_OK;
     if ( $rc != RETURN_OK ) {
-        return ( RETURN_FAIL, "[Done Refusal] $ig" );
+        return ( RETURN_FAIL, $ig );
     }
     return done_steps( $query, $ig, $kind, {} );
 }
@@ -110,7 +110,7 @@ sub done_steps
         return ( RETURN_FAIL, $i_why );
     }
     if ( ( AAPP::Config::plan_status_slug($pf) // '' ) ne 'in-development' ) {
-        return ( RETURN_FAIL, '[Done Refusal] Plan is not ⚡ In Development (current status: ' . AAPP::Config::plan_status_text($pf) . ").\n"
+        return ( RETURN_FAIL, 'Plan is not ⚡ In Development (current status: ' . AAPP::Config::plan_status_text($pf) . ").\n"
                 . "   Start it with 'aapp plan start $query' and implement it before archiving." );
     }
     my %d = ( pf => $pf, pid => AAPP::Plan::id_of($pf), ig => $ig, group => $kind->{group} ? 1 : 0, kind => $kind );
@@ -126,7 +126,7 @@ sub done_steps
     }
     @d{qw(wt wt_br wt_rel)} = AAPP::Plan::worktree_abs($pf);
     if ( defined $d{wt} && -d $d{wt} && ( AAPP::Git::Index::has_changes( { dir => $d{wt} } ) )[1] ) {
-        return ( RETURN_FAIL, "[Done Refusal] The plan's worktree $d{wt_rel} has uncommitted changes; commit or discard them first." );
+        return ( RETURN_FAIL, "The plan's worktree $d{wt_rel} has uncommitted changes; commit or discard them first." );
     }
     foreach my $gate ( \&tdd_gate, \&commits_gate ) {
         my ( $t_rc, $t_why ) = $gate->( \%d );
@@ -189,7 +189,7 @@ sub protocol_check
     if ( !@faults ) {
         return ( RETURN_OK, '' );
     }
-    return ( RETURN_FAIL, join( "\n", ( map {"[Done Refusal] The protocol block cannot be emptied: $_."} @faults ),
+    return ( RETURN_FAIL, join( "\n", ( map {"The protocol block cannot be emptied: $_."} @faults ),
         '   Keep one <!-- AAPP-PROTOCOL:START … --> line and one <!-- AAPP-PROTOCOL:END --> line, in that order, under the header fields.' ) );
 }
 
@@ -207,20 +207,20 @@ sub tdd_gate
     }
     my ( $open, $ticked ) = required_ticks($pf);
     if ( @{$open} ) {
-        return ( RETURN_FAIL, join( "\n", "[Done Refusal] Plan has unticked test assertions under '### 🧪 Required Tests':", ( map {"     $_"} @{$open} ),
+        return ( RETURN_FAIL, join( "\n", "Plan has unticked test assertions under 'Required Tests':", ( map {"     $_"} @{$open} ),
             '   All required test assertions must be verified and checked off ([x]) before archiving.' ) );
     }
     if ( !$ticked ) {
-        return ( RETURN_FAIL, "[Done Refusal] Plan declares '### 🧪 Required Test Files' but has 0 completed test assertions under '### 🧪 Required Tests'." );
+        return ( RETURN_FAIL, "Plan declares 'Required Test Files' but has 0 completed test assertions under 'Required Tests'." );
     }
     my $paths = AAPP::Paths::resolve();
     my $root  = defined $d->{wt} && -d $d->{wt} ? $d->{wt} : $paths->{root};
     foreach my $f ( AAPP::State::plan_required_test_files($pf) ) {
         if ( !-f "$root/$f" && !-f "$paths->{primary_root}/$f" && !-f $f ) {
-            return ( RETURN_FAIL, "[Done Refusal] Required test file '$f' is missing from disk." );
+            return ( RETURN_FAIL, "Required test file '$f' is missing from disk." );
         }
         if ( !( AAPP::Git::Index::is_tracked( $f, { dir => $root } ) )[1] && !( AAPP::Git::Index::is_tracked( $f, { dir => $paths->{primary_root} } ) )[1] ) {
-            return ( RETURN_FAIL, "[Done Refusal] Required test file '$f' is not tracked in Git." );
+            return ( RETURN_FAIL, "Required test file '$f' is not tracked in Git." );
         }
     }
     $d->{badge} = "tdd ($ticked/$ticked)";
@@ -274,7 +274,7 @@ sub commits_gate
     read_commits($d);
     my @shas = AAPP::State::plan_commits( $d->{pf} );
     if ( !@shas && !$d->{group} ) {
-        my @lines = ("[Done Refusal] Plan '$d->{pid}' has no recorded commits under '* **Commits:**'.");
+        my @lines = ("Plan '$d->{pid}' has no recorded commits under '* **Commits:**'.");
         my @targets = AAPP::State::plan_target_paths( $d->{pf} );
         if (@targets) {
             my $base  = AAPP::State::plan_base( $d->{pf} );
@@ -289,11 +289,11 @@ sub commits_gate
     foreach my $sha (@shas) {
         my ($is_commit) = AAPP::Git::Refs::rev( "$sha^{commit}", { dir => $root } );
         if ( $is_commit != RETURN_OK ) {
-            return ( RETURN_FAIL, "[Done Refusal] Recorded commit '$sha' not found in repository." );
+            return ( RETURN_FAIL, "Recorded commit '$sha' not found in repository." );
         }
         my ( undef, $holders ) = AAPP::Git::Refs::refs_containing( $sha, [ 'refs/heads/', 'refs/tags/' ], { dir => $root } );
         if ( !@{$holders} ) {
-            return ( RETURN_FAIL, "[Done Refusal] Recorded commit '$sha' is not reachable from any branch or tag.\n   Ensure the commit belongs to a branch before archiving." );
+            return ( RETURN_FAIL, "Recorded commit '$sha' is not reachable from any branch or tag.\n   Ensure the commit belongs to a branch before archiving." );
         }
     }
     return ( RETURN_OK, '' );
@@ -326,7 +326,7 @@ sub archive
         dir         => ( defined $d->{wt} && -d $d->{wt} ? $d->{wt} : undef ),
     );
     if ( AAPP::Plan::hook( 'pre-done', $data ) != RETURN_OK ) {
-        return ( RETURN_FAIL, "[Done Refusal] pre-done hook vetoed archiving of plan '$pid'." );
+        return ( RETURN_FAIL, "pre-done hook vetoed archiving of plan '$pid'." );
     }
     if ( $d->{kind}{docs} ) {
         my ( $k_rc, $k_why ) = $d->{kind}{docs}->($d);
@@ -341,7 +341,7 @@ sub archive
     if ( defined $close ) {
         $where = AAPP::State::ledger_locate($close) // '';
         if ( $where eq '' ) {
-            return ( RETURN_FAIL, "[Done Refusal] Target issue #$close is in neither ISSUES.md nor done/000-issues-archive.md." );
+            return ( RETURN_FAIL, "Target issue #$close is in neither ISSUES.md nor done/000-issues-archive.md." );
         }
     }
     my $sq = AAPP::Plan::sq_decide( $pf, $pid, $d->{group}, defined AAPP::Plan::made_for_issue($pf) ? 1 : 0, $ig );
@@ -370,7 +370,7 @@ sub archive
     my $undo = sub {
         my ($why) = @_;
         my ($unstaged) = AAPP::Git::Index::unstage( [], { dir => $plans } );
-        AAPP::Logger::print_msg( RETURN_WARN, "[Done] Could not unstage the plans worktree: " . AAPP::Git::last_error(), 1 ) if $unstaged != RETURN_OK;
+        AAPP::Logger::print_msg( RETURN_WARN, "Could not unstage the plans worktree: " . AAPP::Git::last_error(), 1 ) if $unstaged != RETURN_OK;
         AAPP::Plan::undo_new($done);
         AAPP::Plan::rollback_files( $plans, \%snap );
         AAPP::Plan::sq_restore($sq)       if $sq->{do};
@@ -419,7 +419,7 @@ sub archive
         $summary =~ s/\|/\\|/g;
         my $row = '| ' . AAPP::Plan::today() . " | `$pid` | [`$bname`]($bname) | " . AAPP::Plan::target_cell($done) . " | `$d->{sha}` | $summary |";
         if ( AAPP::Plan::archive_ledger_add( $ledger, $row ) == RETURN_ERROR ) {
-            return $undo->("[Done] Could not add $pid to $ledger.");
+            return $undo->("Could not add $pid to $ledger.");
         }
     }
     my $summary = "[$pid]($bname) - $title";
@@ -456,7 +456,7 @@ sub archive
     }
     my $relinked = AAPP::Plan::ledger_relink( "current/$bname", "done/$bname" );
     if ( !defined $relinked ) {
-        return $undo->("[Done] Could not write the issue links to done/$bname.");
+        return $undo->("Could not write the issue links to done/$bname.");
     }
     my @paths = ( "current/$bname", "done/$bname" );
     push @paths, @amend_rels;
@@ -472,13 +472,13 @@ sub archive
     my $noun = $d->{kind}{noun} // 'plan';
     my ( $c_rc, $c_why ) = AAPP::CommitEngine::plans_commit( "$noun(done): archive $pid to done/", @paths );
     if ( $c_rc != RETURN_OK ) {
-        return $undo->("[Done] The archive commit failed; the plan and ledgers are restored. Run 'aapp $noun done $pid' again.\n   $c_why");
+        return $undo->("The archive commit failed; the plan and ledgers are restored. Run 'aapp $noun done $pid' again.\n   $c_why");
     }
     AAPP::Plan::clear_buffers( $pid, $bname );
     my $scratch = AAPP::Paths::scratch_path($pid);
     unlink($scratch) if defined $scratch && -f $scratch;
     AAPP::Paths::remove_plan_rfcs($pid);
-    my @lines = ( "🏛️  [Done] Plan '$pid' archived to done/$bname.", "   Commit SHA   : $d->{sha}", "   Ledger       : $ledger" );
+    my @lines = ( "Plan '$pid' archived to done/$bname.", "   Commit SHA   : $d->{sha}", "   Ledger       : $ledger" );
     if ( $where eq 'active' ) {
         AAPP::Issue::issue_notify_close( $close, $d->{sha}, $summary, $pid, $payload );
         push @lines, "   Issue closed : #$close -> done/000-issues-archive.md";
@@ -590,7 +590,7 @@ sub standalone
         recorded_sha => $sq->{do} ? $sq->{new} : '', parent_branch => $ig->{target_br},
         worktree_removed => ( defined $ig->{wt} && $ig->{wt} ne '' && !-d $ig->{wt} ) ? '1' : '0' } );
     my ( $cm_rc, $cm_why ) = codemap_outcome($ig);
-    return AAPP::Plan::ig_release( $ig, $cm_rc == RETURN_OK ? ( RETURN_OK, "🏛️  [Done] Plan '$pid' integrated ($ig->{mode})." ) : ( RETURN_FAIL, $cm_why ) );
+    return AAPP::Plan::ig_release( $ig, $cm_rc == RETURN_OK ? ( RETURN_OK, "Plan '$pid' integrated ($ig->{mode})." ) : ( RETURN_FAIL, $cm_why ) );
 }
 
 # Usage     : unblock_landed()
@@ -600,7 +600,7 @@ sub unblock_landed
 {
     my ( $rc, $why ) = AAPP::Issue::issue_unblock_landed(1);
     if ( $rc != RETURN_OK ) {
-        AAPP::Logger::print_msg( RETURN_WARN, "[Done] Could not check the plans waiting for a fix; 'aapp status' does it.\n   $why", 1 );
+        AAPP::Logger::print_msg( RETURN_WARN, "Could not check the plans waiting for a fix; 'aapp status' does it.\n   $why", 1 );
     }
     return RETURN_OK;
 }

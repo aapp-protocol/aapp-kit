@@ -177,7 +177,7 @@ sub run
         }
     }
 
-    AAPP::Logger::print_msg( RETURN_OK, "📝 ${bound}'s Commits: now $val.", 0 );
+    AAPP::Logger::print_msg( RETURN_OK, "${bound}'s Commits: now $val.", 0 );
     return 0;
 }
 

@@ -295,7 +295,7 @@ sub run
     }
 
     if ( $aapp_bin eq '' ) {
-        return AAPP::Logger::hook_refuse( "[AAPP Guard] 'aapp' command not found in PATH or ~/.local/bin.",
+        return AAPP::Logger::hook_refuse( "'aapp' command not found in PATH or ~/.local/bin.",
             'This repository is governed by the Asymmetric Agent Planning Protocol.',
             "Without the 'aapp' toolchain installed, this clone is in INSPECTION-ONLY mode.",
             'Commits are locked to prevent un-guarded code and plan desynchronization.',
@@ -304,7 +304,7 @@ sub run
     }
 
     if ( ( $ENV{SKIP_BLAST_RADIUS} // '0' ) eq '1' ) {
-        AAPP::Logger::print_msg( RETURN_OK, '⚡ [Pre-Commit Notice] Blast Radius and CHANGELOG verification skipped via SKIP_BLAST_RADIUS=1.', 0 );
+        AAPP::Logger::print_msg( RETURN_OK, 'Blast Radius and CHANGELOG verification skipped via SKIP_BLAST_RADIUS=1.', 0 );
         return 0;
     }
 
@@ -324,7 +324,7 @@ sub run
     if ( $cur_branch ne 'offline' ) {
         foreach my $f (@staged_files) {
             if ( $f =~ m{^\.offline/} ) {
-                return AAPP::Logger::hook_refuse( "[Pre-Commit] '$f' is staged from the offline worktree.",
+                return AAPP::Logger::hook_refuse( "'$f' is staged from the offline worktree.",
                     "Files under .offline/ are never committed here: publish them with 'aapp offline sync'.",
                     "Unstage it with: git restore --staged -- '$f'" );
             }
@@ -342,11 +342,11 @@ sub run
                 my ($dev_found) = grep { $found->{"refs/heads/$_"} || @{ $found->{"refs/remotes/*/$_"} // [] } } @dev_candidates;
                 $dev_found //= '';
                 if ( $dev_found ne '' ) {
-                    return AAPP::Logger::hook_refuse( "[AAPP Branch Protection] Direct commits to '$cur_branch' are prohibited!",
+                    return AAPP::Logger::hook_refuse( "[Branch Protection] Direct commits to '$cur_branch' are prohibited!",
                         "A development branch ('$dev_found') exists for active engineering.",
-                        '👉 Switch to your development branch before committing:', "   git checkout $dev_found",
-                        "💡 If this is an intentional release or hotfix commit on '$cur_branch':", '   ALLOW_MAIN_COMMIT=1 git commit -m "..."',
-                        "💡 To permanently allow commits on '$cur_branch':", '   git config aapp.protectStable false' );
+                        'Switch to your development branch before committing:', "   git checkout $dev_found",
+                        "If this is an intentional release or hotfix commit on '$cur_branch':", '   ALLOW_MAIN_COMMIT=1 git commit -m "..."',
+                        "To permanently allow commits on '$cur_branch':", '   git config aapp.protectStable false' );
                 }
             }
         }
@@ -364,16 +364,16 @@ sub run
                 close($fh);
             }
             my $by_pid = $holder_pid ne '' ? " by PID $holder_pid" : '';
-            return AAPP::Logger::hook_refuse( "[AAPP Guard] Branch '$cur_branch' is currently locked for integration$by_pid.",
+            return AAPP::Logger::hook_refuse( "Branch '$cur_branch' is currently locked for integration$by_pid.",
                 'Raw commits to a landing parent branch are prohibited during active integration.' );
         }
     }
 
     # Integration lock check (general)
     if ( AAPP::Paths::lock_held('integration') ) {
-        return AAPP::Logger::hook_refuse( '[Pre-Commit Concurrency Lock] Project integration lock is engaged!',
+        return AAPP::Logger::hook_refuse( '[Concurrency Lock] Project integration lock is engaged!',
             'Another autonomous worker or terminal is currently integrating or merging.',
-            '👉 Wait for the other process to finish, or inspect stale locks in .git/aapp_*.lock.' );
+            'Wait for the other process to finish, or inspect stale locks in .git/aapp_*.lock.' );
     }
 
     # Project pause circuit breaker
@@ -394,8 +394,8 @@ sub run
         }
         if ($disallowed_in_pause) {
             return AAPP::Logger::hook_refuse( '[Project Circuit Breaker] Commits are refused while the project is PAUSED.',
-                'All production code modifications are quarantined.', '👉 To inspect pause state: aapp pause status',
-                '👉 To resume work:        aapp pause resume' );
+                'All production code modifications are quarantined.', 'To inspect pause state: aapp pause status',
+                'To resume work:        aapp pause resume' );
         }
     }
 
@@ -407,7 +407,7 @@ sub run
     if ( $plans_dir eq '' || !-d "$plans_dir/current" ) {
         my $has_kit = -f "$repo_root/.githooks/blast-radius-guard" || -f "$repo_root/aapp" || -f "$repo_root/.agents/AGENTS.md";
         if ($has_kit) {
-            return AAPP::Logger::hook_refuse( '[Pre-Commit Quarantine] AAPP repository detected, but .plans/current is missing or unmounted.',
+            return AAPP::Logger::hook_refuse( '[Quarantine] AAPP repository detected, but .plans/current is missing or unmounted.',
                 "Commits are blocked until planning structure is restored. Run 'aapp init'." );
         }
     }
@@ -448,7 +448,7 @@ sub run
             }
         }
         if ( $active_plan_path eq '' ) {
-            return AAPP::Logger::hook_refuse( "[Pre-Commit Error] Designated active plan '$designated_id' not found in $plans_dir/current/.",
+            return AAPP::Logger::hook_refuse( "Designated active plan '$designated_id' not found in $plans_dir/current/.",
                 "Run 'aapp plan active clear' to clear the pointer, or 'aapp plan active <id>' to switch context." );
         }
     } elsif ( $plans_dir ne '' ) {
@@ -473,7 +473,7 @@ sub run
                         foreach my $staged (@staged_files) {
                             next if AAPP::State::is_shared_doc($staged);
                             if ( AAPP::Paths::match_pattern_list( $staged, @ht ) ) {
-                                return AAPP::Logger::hook_refuse( "[Pre-Commit Blast Radius Violation] Staged file '$staged' belongs to $b (in $holder).",
+                                return AAPP::Logger::hook_refuse( "[Blast Radius] Staged file '$staged' belongs to $b (in $holder).",
                                     'Commit it from that worktree, or make the fix inside that plan.' );
                             }
                         }
@@ -490,7 +490,7 @@ sub run
         } elsif ( scalar(@dev_plans) > 1 ) {
             if ( $non_bypass_count > 0 ) {
                 my $list = join( ',', map { File::Basename::basename( $_, '.md' ) } @dev_plans );
-                return AAPP::Logger::hook_refuse( "[Pre-Commit Blast Radius Violation] Multiple plans are currently in development [$list]!",
+                return AAPP::Logger::hook_refuse( "[Blast Radius] Multiple plans are currently in development [$list]!",
                     "Run 'aapp plan active <id>' to designate the active commit context." );
             }
         }
@@ -546,11 +546,11 @@ sub run
         }
 
         if ( !$changelog_updated ) {
-            return AAPP::Logger::hook_refuse( '[Pre-Commit Error] Core code files were modified, but CHANGELOG.md was not updated!',
+            return AAPP::Logger::hook_refuse( 'Core code files were modified, but CHANGELOG.md was not updated!',
                 $active_id ne ''
-                ? ( "👉 Plan $active_id has no entry under ## [Unreleased] yet. Commit with 'aapp commit',",
+                ? ( "Plan $active_id has no entry under ## [Unreleased] yet. Commit with 'aapp commit',",
                     "   which writes the plan's declared **Changelog:** entry, or declare it with 'aapp plan commit'." )
-                : ( '👉 Please document your changes in CHANGELOG.md (or .plans/CHANGELOG.md) and stage it:', '   git add CHANGELOG.md' ) );
+                : ( 'Please document your changes in CHANGELOG.md (or .plans/CHANGELOG.md) and stage it:', '   git add CHANGELOG.md' ) );
         }
     }
 
@@ -573,17 +573,17 @@ sub run
 
             # Rule 1: Shape Invariant
             if ( $line !~ /^\s*[-*]\s+/ ) {
-                return AAPP::Logger::hook_refuse( '[Pre-Commit Error] Changelog entry has unbulleted continuation line!', "File: $cl_name",
-                    "Line: $line", "👉 Changelog entries must be concise, single-line bullets starting with '- '.",
-                    '👉 Multi-line paragraphs or unbulleted continuation lines are prohibited.' );
+                return AAPP::Logger::hook_refuse( 'Changelog entry has unbulleted continuation line!', "File: $cl_name",
+                    "Line: $line", "Changelog entries must be concise, single-line bullets starting with '- '.",
+                    'Multi-line paragraphs or unbulleted continuation lines are prohibited.' );
             }
 
             # Rule 2: Bullet Length Ceiling
             my $line_len = AAPP::Text::char_len($line);
             if ( $line_len > $max_cl_len ) {
-                return AAPP::Logger::hook_refuse( "[Pre-Commit Error] Changelog bullet exceeds maximum length ($line_len > $max_cl_len chars)!",
-                    "File: $cl_name", "Line: $line", "👉 Keep a Changelog requires concise, single-line bullet points (<= $max_cl_len chars).",
-                    '👉 Move technical blueprints, file lists, and internal implementation mechanics to .plans/ blueprints.' );
+                return AAPP::Logger::hook_refuse( "Changelog bullet exceeds maximum length ($line_len > $max_cl_len chars)!",
+                    "File: $cl_name", "Line: $line", "Keep a Changelog requires concise, single-line bullet points (<= $max_cl_len chars).",
+                    'Move technical blueprints, file lists, and internal implementation mechanics to .plans/ blueprints.' );
             }
         }
     }
@@ -607,8 +607,8 @@ sub run
             }
         }
         if (@match_lines) {
-            return AAPP::Logger::hook_refuse( "[Pre-Commit Portability Violation] Machine-specific URI or absolute path in '$f'!",
-                'Violations found:', ( map {"  $_"} @match_lines ), '👉 Use repository-relative paths or markdown backticks for repo portability.' );
+            return AAPP::Logger::hook_refuse( "[Portability] Machine-specific URI or absolute path in '$f'!",
+                'Violations found:', ( map {"  $_"} @match_lines ), 'Use repository-relative paths or markdown backticks for repo portability.' );
         }
     }
 
@@ -646,7 +646,7 @@ sub run
                     }
                     if ( AAPP::Paths::match_pattern_list( $staged, @bt ) ) {
                         AAPP::Logger::log_event( 'guard', 'check', { decision => 'deny', path => $staged, reason => 'blocked' } );
-                        return AAPP::Logger::hook_refuse( "[Pre-Commit Blast Radius Violation] Plan '$pf' is BLOCKED! Staged file '$staged' belongs to a blocked plan.",
+                        return AAPP::Logger::hook_refuse( "[Blast Radius] Plan '$pf' is BLOCKED! Staged file '$staged' belongs to a blocked plan.",
                             'All commits against a BLOCKED plan are refused.' );
                     }
                 }
@@ -657,7 +657,7 @@ sub run
             my $active_bname = File::Basename::basename($active_plan_path);
             if ( AAPP::Config::plan_status_is( $active_plan_path, 'blocked' ) ) {
                 AAPP::Logger::log_event( 'guard', 'check', { decision => 'deny', path => '', active_plan => $active_id, reason => 'blocked' } );
-                return AAPP::Logger::hook_refuse( "[Pre-Commit Blast Radius Violation] Active plan '$active_bname' is BLOCKED!",
+                return AAPP::Logger::hook_refuse( "[Blast Radius] Active plan '$active_bname' is BLOCKED!",
                     'All commits are refused while a plan is marked 🟥 BLOCKED.' );
             }
 
@@ -665,7 +665,7 @@ sub run
             if ( AAPP::State::plan_has_required_test_files($active_plan_path) ) {
                 my $plan_st = AAPP::Config::plan_status_slug($active_plan_path) // '';
                 if ( $plan_st eq 'frozen' || $plan_st eq 'in-development' ) {
-                    my ( $rc, $why ) = AAPP::State::plan_tdd_correspondence( $active_plan_path, 'Pre-Commit TDD' );
+                    my ( $rc, $why ) = AAPP::State::plan_tdd_correspondence($active_plan_path);
                     if ( $rc != RETURN_OK ) {
                         AAPP::Logger::print_msg( $rc, $why, 0 );
                         AAPP::Logger::log_event( 'guard', 'check', { decision => 'deny', path => '', active_plan => $active_id, reason => 'tdd_correspondence' } );
@@ -678,7 +678,7 @@ sub run
                         foreach my $tf (@req_test_files) {
                             if ( !-f "$repo_root/$tf" && ( $primary_root eq '' || !-f "$primary_root/$tf" ) && !-f $tf ) {
                                 AAPP::Logger::log_event( 'guard', 'check', { decision => 'deny', path => $tf, active_plan => $active_id, reason => 'missing_test_file' } );
-                                return AAPP::Logger::hook_refuse( "[Pre-Commit TDD Violation] Required test file '$tf' is missing from disk!",
+                                return AAPP::Logger::hook_refuse( "Required test file '$tf' is missing from disk!",
                                     "Active plan : $active_bname", 'Status      : ⚡ In Development' );
                             }
                         }
@@ -700,10 +700,10 @@ sub run
                 AAPP::Logger::log_event( 'guard', 'check', { decision => $d->{decision}, path => $d->{path}, active_plan => $active_id, reason => $d->{reason} } );
                 next if $d->{decision} eq 'allow';
                 if ( $d->{reason} eq 'out_of_bounds' ) {
-                    return AAPP::Logger::hook_refuse( "[Pre-Commit Blast Radius Violation] File '$d->{path}' is explicitly OUT OF BOUNDS in active plan '$active_bname'.",
+                    return AAPP::Logger::hook_refuse( "[Blast Radius] File '$d->{path}' is explicitly OUT OF BOUNDS in active plan '$active_bname'.",
                         'All modifications to this path are strictly prohibited by protocol.' );
                 }
-                return AAPP::Logger::hook_refuse( "[Pre-Commit Blast Radius Violation] File '$d->{path}' is outside declared Target Files of active plan '$active_bname'.",
+                return AAPP::Logger::hook_refuse( "[Blast Radius] File '$d->{path}' is outside declared Target Files of active plan '$active_bname'.",
                     'Modify Section 4 (Blast Radius) of the active blueprint before touching this file.' );
             }
         }
@@ -801,9 +801,9 @@ sub run
 
         if ( $design_violation ne '' ) {
             AAPP::Logger::log_event( 'health', 'veto', { pair => 'pair1', file => $staged, reason => 'frozen_design_lock' } );
-            return AAPP::Logger::hook_refuse( '[Pre-Commit Design Lock Violation] Cannot edit locked design sections of a frozen plan!',
+            return AAPP::Logger::hook_refuse( '[Design Lock] Cannot edit locked design sections of a frozen plan!',
                 "Staged plan : $staged", "Violation   : Attempted modifications to $design_violation", 'Status      : 🔷 Frozen (Design Locked)',
-                '👉 To resolve this:', "   1. Revert changes to $design_violation.",
+                'To resolve this:', "   1. Revert changes to $design_violation.",
                 "   2. Or unfreeze the plan by changing status back to '📝 Refining' before amending the design." );
         }
     }
@@ -815,7 +815,7 @@ sub run
             foreach my $f (@staged_files) {
                 if ( $f eq 'ARCHITECTURE.md' ) {
                     my $b = File::Basename::basename( $active_plan_path, '.md' );
-                    return AAPP::Logger::hook_refuse( "[Pre-Commit Group Rule] $b is a member of group $member_group.",
+                    return AAPP::Logger::hook_refuse( "[Group Rule] $b is a member of group $member_group.",
                         "ARCHITECTURE.md changes go into ${member_group}'s '## Architecture & Codemap' section; its 'done' applies them." );
                 }
             }
@@ -838,9 +838,9 @@ sub run
     if ( $docs_gov ne 'false' ) {
         my $member_group = $active_plan_path ne '' ? AAPP::State::plan_field( $active_plan_path, 'Group' ) : undef;
         if ( $staged_core_count > 0 && defined $member_group && $member_group ne '' ) {
-            AAPP::Logger::print_msg( RETURN_OK, "[Pre-Commit Reminder] ARCHITECTURE.md and CODEMAP.md changes for this work go into ${member_group}'s '## Architecture & Codemap' section.", 1 );
+            AAPP::Logger::print_msg( RETURN_OK, "ARCHITECTURE.md and CODEMAP.md changes for this work go into ${member_group}'s '## Architecture & Codemap' section.", 1 );
         } elsif ( $staged_core_count > 0 && !$docs_updated ) {
-            AAPP::Logger::print_msg( RETURN_WARN, "[Pre-Commit Reminder] Documentation (README.md, ARCHITECTURE.md, or .agents/CODEMAP.md) was not updated.\n"
+            AAPP::Logger::print_msg( RETURN_WARN, "Documentation (README.md, ARCHITECTURE.md, or .agents/CODEMAP.md) was not updated.\n"
                     . '   If this commit introduces new interfaces, routes, or behaviors, ensure documentation stays in sync.', 1 );
         }
     }
@@ -855,8 +855,8 @@ sub run
             AAPP::Issue::roadmap_prune( 'resolved', $roadmap_file );
             # Re-stage the pruned roadmap file
             my ($staged_rc) = AAPP::Git::Index::stage( [$roadmap_file] );
-            AAPP::Logger::print_msg( RETURN_WARN, "[Pre-Commit Notice] Could not stage the pruned $roadmap_file: " . AAPP::Git::last_error(), 1 ) if $staged_rc != RETURN_OK;
-            AAPP::Logger::print_msg( RETURN_OK, '🧹 [Pre-Commit Notice] Auto-pruned resolved issues from ' . File::Basename::basename($roadmap_file), 1 );
+            AAPP::Logger::print_msg( RETURN_WARN, "Could not stage the pruned $roadmap_file: " . AAPP::Git::last_error(), 1 ) if $staged_rc != RETURN_OK;
+            AAPP::Logger::print_msg( RETURN_OK, 'Auto-pruned resolved issues from ' . File::Basename::basename($roadmap_file), 1 );
         }
     }
 
@@ -864,7 +864,7 @@ sub run
     if ( defined $issues_file && -f $issues_file ) {
         if ( AAPP::State::ledger_resolved_rows($issues_file) ) {
             AAPP::Logger::log_event( 'health', 'veto', { pair => 'pair8', file => $issues_file, reason => 'resolved_row_in_active_ledger' } );
-            return AAPP::Logger::hook_refuse( '[Pre-Commit Violation] Found resolved issue in active ' . File::Basename::basename($issues_file) . '.',
+            return AAPP::Logger::hook_refuse( 'Found resolved issue in active ' . File::Basename::basename($issues_file) . '.',
                 'The Relocation Invariant requires resolved rows to be moved to .plans/done/000-issues-archive.md.',
                 'Resolution is a physical row relocation, never an in-place status badge.' );
         }
@@ -888,12 +888,12 @@ sub run
                         last;
                     }
                     if ($touches_code) {
-                        return AAPP::Logger::hook_refuse( "[Pre-Commit Commit Mode] aapp.commitMode=atomic: $active_id already has commit $first_sha.",
+                        return AAPP::Logger::hook_refuse( "[Commit Mode] aapp.commitMode=atomic: $active_id already has commit $first_sha.",
                             "Fold changes in with 'aapp commit amend', or set aapp.commitMode=microcommits." );
                     }
                 }
             }
-            AAPP::Logger::print_msg( RETURN_OK, "💡 $active_id is active: record this commit with 'aapp commit adopt <sha>' (or commit through 'aapp commit').", 1 );
+            AAPP::Logger::print_msg( RETURN_OK, "$active_id is active: record this commit with 'aapp commit adopt <sha>' (or commit through 'aapp commit').", 1 );
         }
     }
 
@@ -913,7 +913,7 @@ sub run
             # External bash execution required for shell script syntax check
             my $rc = system( 'bash', '-n', $f );
             if ( $rc != 0 ) {
-                return AAPP::Logger::hook_refuse("[Pre-Commit Error] Bash Syntax Error in staged file: $f");
+                return AAPP::Logger::hook_refuse("Bash Syntax Error in staged file: $f");
             }
         }
 
@@ -922,7 +922,7 @@ sub run
                 # External python3 execution required for python script compilation syntax check
                 my $rc = system( 'python3', '-c', 'import sys; compile(open(sys.argv[1], "rb").read(), sys.argv[1], "exec")', $f );
                 if ( $rc != 0 ) {
-                    return AAPP::Logger::hook_refuse("[Pre-Commit Error] Python Syntax Error in staged file: $f");
+                    return AAPP::Logger::hook_refuse("Python Syntax Error in staged file: $f");
                 }
             }
         }
@@ -932,7 +932,7 @@ sub run
                 # External php execution required for PHP linting syntax check
                 my $rc = system( 'php', '-l', $f );
                 if ( $rc != 0 ) {
-                    return AAPP::Logger::hook_refuse("[Pre-Commit Error] PHP Syntax Error in staged file: $f");
+                    return AAPP::Logger::hook_refuse("PHP Syntax Error in staged file: $f");
                 }
             }
         }
@@ -942,12 +942,12 @@ sub run
             my $txt = _read_text($f);
             my ( $j_ok, undef ) = defined $txt ? AAPP::JSON::decode($txt) : ( 0, undef );
             if ( !$j_ok ) {
-                return AAPP::Logger::hook_refuse("[Pre-Commit Error] Invalid JSON syntax in schema file: $f");
+                return AAPP::Logger::hook_refuse("Invalid JSON syntax in schema file: $f");
             }
         }
     }
 
-    AAPP::Logger::print_msg( RETURN_OK, '✅ Pre-commit checks passed successfully!', 0 );
+    AAPP::Logger::print_msg( RETURN_OK, 'Pre-commit checks passed successfully!', 0 );
     return 0;
 }
 

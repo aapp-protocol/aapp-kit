@@ -26,15 +26,15 @@ sub run
     return $refused if defined $refused;
     my $mode = AAPP::Runner::Ai::mode();
     if ( $mode eq 'none' ) {
-        return said( 'ℹ️  AI attribution is disabled (mode: none). AI Contributors block is not generated.', [], 0 );
+        return said( 'AI attribution is disabled (mode: none). AI Contributors block is not generated.', [], 0 );
     }
     if ( $mode eq 'notes' ) {
-        return said( "ℹ️  Notes mode is private-first. AI Contributors block is commit-mode only.\n   See MANUAL.md for mode-boundary rationale. No changes made.", [], 0 );
+        return said( "Notes mode is private-first. AI Contributors block is commit-mode only.\n   See MANUAL.md for mode-boundary rationale. No changes made.", [], 0 );
     }
     my $root   = AAPP::Paths::resolve()->{root};
     my $readme = "$root/README.md";
     if ( !-f $readme ) {
-        return said( '⚠️  [Notice] README.md not found at project root; skipping credits block generation.', [], 0 );
+        return said( 'README.md not found at project root; skipping credits block generation.', [], 0 );
     }
     my $in;
     if ( !open( $in, '<:encoding(UTF-8)', $readme ) ) {
@@ -53,7 +53,7 @@ sub run
     }
     my @unique = roster( $root, @starts ? @lines[ $starts[0] .. $ends[0] ] : () );
     if ( !@unique ) {
-        return said( 'ℹ️  No AI contributors found in README or commit history. Block unchanged.', [], 0 );
+        return said( 'No AI contributors found in README or commit history. Block unchanged.', [], 0 );
     }
     my @block = (
         $CREDITS_START, '## AI Contributors', '',
@@ -65,10 +65,10 @@ sub run
     my ( $new, $message );
     if (@starts) {
         $new     = join( "\n", @lines[ 0 .. $starts[0] - 1 ], @block, @lines[ $ends[0] + 1 .. $#lines ] );
-        $message = $new eq $text ? '✅ AI Contributors block in README.md is up to date.' : '✅ Updated AI Contributors block in README.md.';
+        $message = $new eq $text ? 'AI Contributors block in README.md is up to date.' : 'Updated AI Contributors block in README.md.';
     } else {
         $new     = $text . ( $text ne '' && $text !~ /\n\z/ ? "\n" : '' ) . "\n" . join( "\n", @block ) . "\n";
-        $message = '✅ Generated AI Contributors block in README.md.';
+        $message = 'Generated AI Contributors block in README.md.';
     }
     my $updated = $new ne $text ? 1 : 0;
     if ($updated) {

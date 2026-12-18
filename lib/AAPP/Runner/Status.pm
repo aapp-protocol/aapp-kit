@@ -53,7 +53,7 @@ sub run
     my $paths = AAPP::Paths::resolve();
     my $root  = $paths->{root};
     if ( !defined $root || !-d $root ) {
-        return AAPP::Runner::refusal("Error: Not inside a git repository.");
+        return AAPP::Runner::refusal("Not inside a git repository.");
     }
 
     # Configuration limits
@@ -447,7 +447,8 @@ sub _collect_plans
                 level   => 'warning',
                 section => 'plans',
                 place   => 'before',
-                text    => "⚠️  Queued plan $qid is not in .plans/current/",
+                icon    => '⚠️',
+                text    => "Queued plan $qid is not in .plans/current/",
             };
         }
     }
@@ -522,7 +523,8 @@ sub _collect_plans
                 level   => 'info',
                 section => 'plans',
                 place   => 'after',
-                text    => "📖 Bound to $bound, member of group $bg: re-read the group's specification before continuing: 'aapp group spec $bg' (or $gfile up to <!-- AAPP-GROUP-SPEC:END -->).",
+                icon    => '📖',
+                text    => "Bound to $bound, member of group $bg: re-read the group's specification before continuing: 'aapp group spec $bg' (or $gfile up to <!-- AAPP-GROUP-SPEC:END -->).",
             };
         }
     }
@@ -678,7 +680,8 @@ sub _collect_pickup
                     level   => 'warning',
                     section => 'pickup',
                     place   => 'after',
-                    text    => "⚠️  " . ( $title // 'pickup entry' ) . ": names $p, which is not on this machine.",
+                    icon    => '⚠️',
+                    text    => ( $title // 'pickup entry' ) . ": names $p, which is not on this machine.",
                 };
             }
         }
@@ -1064,12 +1067,13 @@ sub _plan_board_lines
 }
 
 # Usage     : my @lines = _notice_lines($section, $place, \@notices, $width)
-# Purpose   : The board notices of one section, before or after it, wrapped.
+# Purpose   : The board notices of one section, before or after it, wrapped; a notice's icon leads its
+#             board line (the text, a step line under json, stays plain).
 # Returns   : List of lines.
 sub _notice_lines
 {
     my ( $section, $place, $notices, $width ) = @_;
-    return map { AAPP::Text::out_wrap( $_->{text}, 2, 4, $width ) } grep { $_->{section} eq $section && $_->{place} eq $place } @{$notices};
+    return map { AAPP::Text::out_wrap( ( defined $_->{icon} ? "$_->{icon}  " : '' ) . $_->{text}, 2, 4, $width ) } grep { $_->{section} eq $section && $_->{place} eq $place } @{$notices};
 }
 
 # Usage     : my $data = _briefing_data($overview, $templates, $pause, $shipped, $issues, $plans, $pickup, $adoption, $offline, $next_action)

@@ -78,7 +78,7 @@ sub run
     my ( undef, undef, $after ) = AAPP::Runner::Group::group_doc($gid);
     my $data = AAPP::Runner::Group::Add::fields( $gid, $pid, '', '', '', $after );
     delete @{$data}{qw(position r_num text)};
-    return AAPP::Runner::Group::result( "📝 [Group] $pid removed from $gid.", $data );
+    return AAPP::Runner::Group::result( "$pid removed from $gid.", $data );
 }
 
 1;

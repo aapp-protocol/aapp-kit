@@ -2348,7 +2348,7 @@ sub test_health_warns_type_off_list
     sandbox( $self, rows => join( "\n", _row( 10, '`Low`', '`UI`' ), _row( 11, '`Low`', '`CORE`' ) ) );
     my $r = $self->lib_call( 'health', 'check_taxonomy_and_schema', '.plans/ISSUES.md' );
     $self->eq_or_die( $r->{ret}[0], RETURN_WARN, 'a type off the list is no error' );
-    $self->match_or_die( $r->{ret}[1], qr/Schema Warning.*#10.*Type 'UI'/, 'it is a warning naming the row' );
+    $self->match_or_die( $r->{ret}[1], qr/\[Schema\] .*#10.*Type 'UI'/, 'it is a warning naming the row' );
     $self->true_or_die( $r->{ret}[1] !~ /#11/, 'a row on the list passes' );
     AAPP::Tests::write_text( 'old-issues.md', AAPP::Tests::read_text('.plans/ISSUES.md') );
     AAPP::Tests::write_text( '.plans/ISSUES.md', AAPP::Tests::read_text('.plans/ISSUES.md') . _row(99) . "\n" );

@@ -79,7 +79,7 @@ sub run
         return { rc => RETURN_ERROR, message => "Cannot write $buffer: $!", data => {} };
     }
     my $o_rc = AAPP::Runner::Note::observed( 'stage', msg_sha => $hash, buffer_path => $buffer, ref => $ref );
-    my $said = join( "\n", "✅ Staged note buffer for message SHA-256 ($hash):", "   Target Ref : $ref", "   Buffer File: $buffer",
+    my $said = join( "\n", "Staged note buffer for message SHA-256 ($hash):", "   Target Ref : $ref", "   Buffer File: $buffer",
         '   Next commit matching this message will automatically attach this note.' );
     return { rc => $o_rc, message => $said, data => { msg_sha => $hash, ref => $ref, buffer => $buffer } };
 }

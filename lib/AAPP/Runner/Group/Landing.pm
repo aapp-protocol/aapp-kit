@@ -78,7 +78,7 @@ sub run
     if ( $c_rc != RETURN_OK ) {
         return AAPP::Runner::refusal($c_why);
     }
-    return AAPP::Runner::Group::result( "📝 [Group] $gid lands on $value.", \%data );
+    return AAPP::Runner::Group::result( "$gid lands on $value.", \%data );
 }
 
 1;

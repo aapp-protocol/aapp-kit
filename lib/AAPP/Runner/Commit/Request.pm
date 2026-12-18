@@ -360,7 +360,7 @@ sub correction_commit
     if ( !grep { $_ eq $bullet } @{ AAPP::Plan::read_lines("$root/CHANGELOG.md") // [] } ) {
         my ( $p_rc, $p_why ) = AAPP::Runner::Commit::changelog_put( "$root/CHANGELOG.md", 'Fixed', $bullet, '', "C$k\'s line" );
         return fail( $c, $p_why ) if $p_rc != RETURN_OK;
-        AAPP::Logger::print_msg( RETURN_OK, "📜 Wrote C$k\'s line to CHANGELOG.md.", 1 );
+        AAPP::Logger::print_msg( RETURN_OK, "Wrote C$k\'s line to CHANGELOG.md.", 1 );
     }
     my ( $a_rc, $sha0 ) = amendment_commit( $c, "C$k" );
     return fail( $c, $sha0, $a_rc ) if $a_rc != RETURN_OK;
@@ -439,7 +439,7 @@ sub rebase_after_landing
             my ( $rb, $rb_why ) = AAPP::Rebase::rebase_onto( $wt, $ref, $id, "aapp plan rebase $id" );
             AAPP::Runner::Commit::warned( $c, $rb_why ) if $rb != RETURN_OK;
             if ( $rb == RETURN_OK ) {
-                AAPP::Logger::print_msg( RETURN_OK, "🔁 $id rebased onto $parent.", 1 );
+                AAPP::Logger::print_msg( RETURN_OK, "$id rebased onto $parent.", 1 );
                 next;
             }
         }

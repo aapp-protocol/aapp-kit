@@ -74,7 +74,7 @@ sub queue
     my ( $subject, $said );
     if ($remove) {
         if ( !defined $old ) {
-            return ( RETURN_FAIL, "[Plan] $pid is not queued." );
+            return ( RETURN_FAIL, "$pid is not queued." );
         }
         ( $subject, $said ) = ( "plan(queue): $pid removed", "$pid is off the plans queue." );
     } else {
@@ -87,24 +87,24 @@ sub queue
             my $bid = AAPP::Plan::id_of($bf);
             my ($at) = grep { $kept[$_][2] eq $bid } 0 .. $#kept;
             if ( !defined $at ) {
-                return ( RETURN_FAIL, "[Plan] $bid is not queued; queue it first, or name a level." );
+                return ( RETURN_FAIL, "$bid is not queued; queue it first, or name a level." );
             }
             if ( $bid eq $pid ) {
-                return ( RETURN_FAIL, "[Plan] $pid cannot be queued before itself." );
+                return ( RETURN_FAIL, "$pid cannot be queued before itself." );
             }
             $level = $kept[$at][0];
             splice( @kept, $at, 0, [ $level, $line, $pid ] );
             ( $subject, $said ) = ( "plan(queue): $pid before $bid", "$pid is queued before $bid ($level)." );
         } else {
             if ( defined $old && $old->[0] eq $level ) {
-                return ( RETURN_FAIL, "[Plan] $pid is already queued ($level)." );
+                return ( RETURN_FAIL, "$pid is already queued ($level)." );
             }
             push @kept, [ $level, $line, $pid ];
             ( $subject, $said ) = ( "plan(queue): $pid $level", defined $old ? "$pid moved to $level in the plans queue." : "$pid is queued ($level)." );
         }
     }
     if ( AAPP::Plan::queue_set(@kept) != RETURN_OK ) {
-        return ( RETURN_ERROR, "[Plan] Could not write $AAPP::Plan::QUEUE_FILE." );
+        return ( RETURN_ERROR, "Could not write $AAPP::Plan::QUEUE_FILE." );
     }
     my ( $c_rc, $c_why ) = AAPP::CommitEngine::plans_commit( $subject, $AAPP::Plan::QUEUE_FILE );
     if ( $c_rc != RETURN_OK ) {
@@ -113,7 +113,7 @@ sub queue
     AAPP::Logger::log_event( 'plan', 'queue', { id => $pid, level => $remove ? 'remove' : $level, before => $before // '' } );
     my ( undef, $sha ) = AAPP::Git::Refs::rev( 'HEAD', { dir => AAPP::State::plans_root() } );
     %{$data} = ( plan_id => $pid, level => $remove ? 'remove' : $level, before => $before // '', commit => $sha // '' );
-    return ( RETURN_OK, "🗺️  [Plan] $said" );
+    return ( RETURN_OK, $said );
 }
 
 # Usage     : my ( $rc, $message ) = seed()
@@ -128,7 +128,7 @@ sub seed
     my ( $t_rc, $tpl ) = AAPP::Paths::template_path("seeds/$AAPP::Plan::QUEUE_FILE");
     if ( $t_rc != RETURN_OK || !File::Copy::copy( $tpl, $file ) ) {
         my $why = $t_rc != RETURN_OK ? "\n   $tpl" : '';
-        return ( RETURN_ERROR, "[Plan] Could not create .plans/$AAPP::Plan::QUEUE_FILE from templates/seeds/$AAPP::Plan::QUEUE_FILE.$why" );
+        return ( RETURN_ERROR, "Could not create .plans/$AAPP::Plan::QUEUE_FILE from templates/seeds/$AAPP::Plan::QUEUE_FILE.$why" );
     }
     return ( RETURN_OK, '' );
 }

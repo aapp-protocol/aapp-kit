@@ -44,7 +44,7 @@ sub run
     if ( !defined $share || !defined $bin ) {
         return AAPP::Runner::refusal('No home folder is known (HOME is not set); nothing was removed.');
     }
-    AAPP::Logger::print_msg( RETURN_OK, '🗑️  Uninstalling AAPP global tools...', 1 );
+    AAPP::Logger::print_msg( RETURN_OK, 'Uninstalling AAPP global tools...', 1 );
     my @removed;
     foreach my $path ( map {"$bin/$_"} @BINARIES ) {
         next if !-e $path && !-l $path;
@@ -63,8 +63,8 @@ sub run
     }
     my ( $answer, $hook ) = _remove_develop_hook();
     my $message = ( @removed || $hook )
-        ? "✨ Uninstallation complete.\n   ℹ️  Note: Any PATH export lines added to your shell rc file were left untouched."
-        : "ℹ️  No AAPP installation found in $bin or $share.";
+        ? "Uninstallation complete.\n   Note: Any PATH export lines added to your shell rc file were left untouched."
+        : "No AAPP installation found in $bin or $share.";
     my %data;
     AAPP::JSON::set_key( \%data, 'removed',      \@removed );
     AAPP::JSON::set_key( \%data, 'develop_hook', $hook ? $AAPP::JSON::true : $AAPP::JSON::false );

@@ -55,7 +55,7 @@ sub run
     if ( !defined $share || !defined $bin ) {
         return AAPP::Runner::refusal('No home folder is known (HOME is not set); nothing was installed.');
     }
-    AAPP::Logger::print_msg( RETURN_OK, '🚀 Installing Asymmetric Agent Planning Protocol (AAPP v' . ( $ENV{AAPP_VERSION} // '' ) . ')...', 1 );
+    AAPP::Logger::print_msg( RETURN_OK, 'Installing Asymmetric Agent Planning Protocol (AAPP v' . ( $ENV{AAPP_VERSION} // '' ) . ')...', 1 );
     my $bin_created = -d $bin ? 0 : 1;
     unlink($share)      if -l $share;
     unlink("$bin/aapp") if -l "$bin/aapp";
@@ -66,7 +66,7 @@ sub run
             return AAPP::Runner::refusal("Cannot create $dir.");
         }
     }
-    AAPP::Logger::print_msg( RETURN_OK, "📦 Copying libraries and templates to $share...", 1 );
+    AAPP::Logger::print_msg( RETURN_OK, "Copying libraries and templates to $share...", 1 );
     File::Path::remove_tree("$share/$_") foreach ( @KIT_FOLDERS, 'tests' );
     foreach my $dir (@KIT_FOLDERS) {
         next if !-d "$src/$dir";
@@ -81,7 +81,7 @@ sub run
         }
     }
     chmod( 0755, grep {-f} glob("$share/templates/*") );
-    AAPP::Logger::print_msg( RETURN_OK, "🔧 Installing binary into $bin...", 1 );
+    AAPP::Logger::print_msg( RETURN_OK, "Installing binary into $bin...", 1 );
     if ( !File::Copy::copy( "$src/aapp", "$bin/aapp" ) || !chmod( 0755, "$bin/aapp" ) ) {
         return AAPP::Runner::refusal("Cannot install $bin/aapp: $!");
     }
@@ -93,7 +93,7 @@ sub run
     AAPP::JSON::set_key( \%data, 'kit_version', $ENV{AAPP_VERSION} // '' );
     AAPP::JSON::set_key( \%data, 'binary',  "$bin/aapp" );
     AAPP::JSON::set_key( \%data, 'share',   $share );
-    my $message = "✨ AAPP successfully installed!\n   ➡️  Binary:   $bin/aapp\n   ➡️  Share:    $share\n   To initialize any git project with AAPP, run from your project root: aapp init";
+    my $message = "AAPP successfully installed!\n   Binary:   $bin/aapp\n   Share:    $share\n   To initialize any git project with AAPP, run from your project root: aapp init";
     return { rc => $answer, message => $message, data => \%data };
 }
 
@@ -138,31 +138,31 @@ sub path_advice
     my $export = 'export PATH="$HOME/.local/bin:$PATH"';
     my $say    = sub { AAPP::Logger::print_msg( RETURN_OK, $_[0], 1 ); return RETURN_OK };
     if ( grep { $_ eq $bin } split( /:/, $ENV{PATH} // '' ) ) {
-        return $say->("✅ '$bin' is already in your PATH.");
+        return $say->("'$bin' is already in your PATH.");
     }
     if ($created) {
-        return $say->("ℹ️  Created '$bin'. On many systems (Debian/Ubuntu/macOS), logging out and\n   back in will automatically add it to your PATH.");
+        return $say->("Created '$bin'. On many systems (Debian/Ubuntu/macOS), logging out and\n   back in will automatically add it to your PATH.");
     }
     my $home  = AAPP::Paths::home_dir() // '';
     my $shell = File::Basename::basename( $ENV{SHELL} // 'bash' );
     my $rc = $shell eq 'zsh' ? "$home/.zshrc" : $shell eq 'fish' ? "$home/.config/fish/config.fish" : "$home/.bashrc";
     if ( _mentions_local_bin($rc) || _mentions_local_bin("$home/.profile") ) {
-        return $say->("ℹ️  '$bin' is referenced in your profile/rc file.\n   Restart your shell or run: source $rc");
+        return $say->("'$bin' is referenced in your profile/rc file.\n   Restart your shell or run: source $rc");
     }
     if ( $shell eq 'fish' ) {
-        return $say->("ℹ️  To add to PATH in fish shell, run:\n     fish_add_path ~/.local/bin");
+        return $say->("To add to PATH in fish shell, run:\n     fish_add_path ~/.local/bin");
     }
-    my ( $c_rc, $yes ) = AAPP::Logger::confirm( "❓ Add '$bin' to PATH in $rc?", 0 );
+    my ( $c_rc, $yes ) = AAPP::Logger::confirm( "Add '$bin' to PATH in $rc?", 0 );
     if ( $c_rc != RETURN_OK ) {
-        return $say->("ℹ️  To use 'aapp' globally, ensure '$bin' is in your PATH:\n     $export");
+        return $say->("To use 'aapp' globally, ensure '$bin' is in your PATH:\n     $export");
     }
     if ( !$yes ) {
-        return $say->("ℹ️  Skipped rc edit. You can add it manually:\n     $export");
+        return $say->("Skipped rc edit. You can add it manually:\n     $export");
     }
     if ( open( my $fh, '>>', $rc ) ) {
         print {$fh} "\n# Added by AAPP installer\n$export\n";
         close($fh);
-        return $say->("📝 Added export to $rc. Run: source $rc");
+        return $say->("Added export to $rc. Run: source $rc");
     }
     AAPP::Logger::print_msg( RETURN_WARN, "Cannot write $rc ($!). Add it manually:\n     $export", 1 );
     return RETURN_WARN;
@@ -196,9 +196,9 @@ sub _consume
             AAPP::Logger::print_msg( RETURN_WARN, "Could not remove the installer directory '$src' ($path: $why); remove it by hand.", 1 );
             return RETURN_WARN;
         }
-        AAPP::Logger::print_msg( RETURN_OK, "🧹 Consumed installer directory '$src'.", 1 );
+        AAPP::Logger::print_msg( RETURN_OK, "Consumed installer directory '$src'.", 1 );
     } elsif ( !_is_develop_folder($src) && !-f "$src/.git" ) {
-        AAPP::Logger::print_msg( RETURN_OK, "ℹ️  Preserved installer directory '$src' (contains files or modifications beyond kit signature).", 1 );
+        AAPP::Logger::print_msg( RETURN_OK, "Preserved installer directory '$src' (contains files or modifications beyond kit signature).", 1 );
     }
     return RETURN_OK;
 }

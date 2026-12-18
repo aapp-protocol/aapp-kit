@@ -728,35 +728,34 @@ sub plan_required_tests
     return @tests;
 }
 
-# Usage     : my ($rc, $message) = plan_tdd_correspondence($plan_file, 'Freeze')
+# Usage     : my ($rc, $message) = plan_tdd_correspondence($plan_file)
 # Purpose   : For a plan that declares Required Test Files: §3's tests and §4's files must name the
 #             same files, both ways. A plan without the heading passes.
 # Returns   : (RETURN_OK, ''), or (RETURN_FAIL, $message) naming the first mismatch.
 sub plan_tdd_correspondence
 {
-    my ( $file, $label ) = @_;
-    $label //= 'TDD Verification';
+    my ($file) = @_;
     if ( !plan_has_required_test_files($file) ) {
         return ( RETURN_OK, '' );
     }
     my @files = plan_required_test_files($file);
     my @tests = plan_required_tests($file);
     if ( !@files ) {
-        return ( RETURN_FAIL, "[$label] The plan carries 'Required Test Files' but declares no test files." );
+        return ( RETURN_FAIL, "The plan carries 'Required Test Files' but declares no test files." );
     }
     if ( !@tests ) {
-        return ( RETURN_FAIL, "[$label] The plan carries 'Required Test Files' but §3 'Required Tests' names no test." );
+        return ( RETURN_FAIL, "The plan carries 'Required Test Files' but §3 'Required Tests' names no test." );
     }
     my %file_set = map { $_ => 1 } @files;
     my %test_set = map { $_ => 1 } @tests;
     foreach my $test (@tests) {
         if ( !$file_set{$test} ) {
-            return ( RETURN_FAIL, "[$label] §3 names test file '$test', which §4 'Required Test Files' does not declare." );
+            return ( RETURN_FAIL, "§3 names test file '$test', which §4 'Required Test Files' does not declare." );
         }
     }
     foreach my $declared (@files) {
         if ( !$test_set{$declared} ) {
-            return ( RETURN_FAIL, "[$label] §4 declares test file '$declared', which no §3 'Required Tests' line names." );
+            return ( RETURN_FAIL, "§4 declares test file '$declared', which no §3 'Required Tests' line names." );
         }
     }
     return ( RETURN_OK, '' );

@@ -207,6 +207,123 @@ sub printing_lines
     return @hits;
 }
 
+# Usage     : my @files = kit_files($kit)
+# Purpose   : The kit's Perl code: the aapp entry and every module under lib/, as paths from the kit.
+# Returns   : The paths, sorted.
+sub kit_files
+{
+    my ($kit) = @_;
+    my @files = ('aapp');
+    File::Find::find( { no_chdir => 1, wanted => sub { push @files, substr( $File::Find::name, length($kit) + 1 ) if /\.pm$/ } }, "$kit/lib" );
+    return sort @files;
+}
+
+# Usage     : my @lines = code_lines($path)
+# Purpose   : The numbered code lines of a file: comments, POD and what follows __END__ left out.
+# Returns   : [ $n, $line ] per code line.
+sub code_lines
+{
+    my ($path) = @_;
+    my @lines;
+    my ( $pod, $n ) = ( 0, 0 );
+    foreach my $line ( split( /\n/, AAPP::Tests::read_text($path) ) ) {
+        $n++;
+        last if $line =~ /^__(?:END|DATA)__/;
+        if ( $line =~ /^=(\w+)/ ) {
+            $pod = $1 ne 'cut';
+            next;
+        }
+        next if $pod || $line =~ /^\s*#/;
+        push @lines, [ $n, $line ];
+    }
+    return @lines;
+}
+
+# The characters a message may not hold: emoji and pictographs, and the variation selector after them.
+our $ICON = qr/[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{2B00}-\x{2BFF}\x{2300}-\x{23FF}\x{2139}\x{FE0F}]/;
+
+# A string literal given as a message: the text after print_msg's rc, hook_refuse, refusal, message =>
+# or a return number and its comma, a first argument of join included.
+our $MESSAGE_LITERAL = qr/(?:print_msg\(\s*[^,]+,|hook_refuse\(|refusal\(|message\s*=>|RETURN_\w+(?:\(\s*\))?\s*,)\s*(?:join\(\s*"\\n"\s*,\s*)?(["'])((?:(?!\1)[^\\]|\\.)*)\1/;
+
+# The hook names and the outcome words a message prefix may not repeat (the line's command and tag say
+# them), and the prefixes naming a command, a hook or a subject the message text names itself.
+our %HOOK_NAMES    = map { ( $_ => 1 ) } qw(pre-commit commit-msg post-commit post-rewrite pre-commit-develop write-guard);
+our %OUTCOME_WORDS = map { ( $_ => 1 ) } qw(refusal refused error violation notice warning reminder);
+our %NAMED_PREFIXES = map { ( $_ => 1 ) } ( 'AAPP Guard', 'Plan Switchboard', 'Project Resumed', 'Active Buffer', 'Integration Block', 'Release Pre-Flight', 'Release Rollback', 'Pre-Commit Quarantine' );
+
+# Usage     : my %words = command_words($kit)
+# Purpose   : The command words: the verbs of lib/verbs.tsv and the word runners' file names
+#             (FreezeStart read as freeze-start), lower case.
+# Returns   : A set of words.
+sub command_words
+{
+    my ($kit) = @_;
+    my %words;
+    foreach my $line ( split( /\n/, AAPP::Tests::read_text("$kit/lib/verbs.tsv") ) ) {
+        $words{$1} = 1 if $line =~ /^([a-z][\w-]*)\t/;
+    }
+    File::Find::find( { no_chdir => 1, wanted => sub { $words{ lc( $1 =~ s/(?<=[a-z])(?=[A-Z])/-/gr ) } = 1 if m{/Runner/\w+/(\w+)\.pm$} } }, "$kit/lib/AAPP/Runner" );
+    return %words;
+}
+
+# Usage     : my $repeats = prefix_repeats(\%commands, $prefix)
+# Purpose   : Whether a message prefix only repeats the line: all its words command words (a plural
+#             included), hook names or outcome words, its last word an outcome word, its first word a
+#             hook name or aapp, or a prefix naming a command, a hook or a subject in other words.
+# Returns   : 1 or 0.
+sub prefix_repeats
+{
+    my ( $commands, $prefix ) = @_;
+    return 1 if $NAMED_PREFIXES{$prefix};
+    my @words = map { lc } split( / /, $prefix );
+    return 1 if $OUTCOME_WORDS{ $words[-1] } || $HOOK_NAMES{ $words[0] } || $words[0] eq 'aapp';
+    my @own = grep { !( $commands->{$_} || $commands->{ s/s$//r } || $HOOK_NAMES{$_} || $OUTCOME_WORDS{$_} ) } @words;
+    return @own ? 0 : 1;
+}
+
+sub test_messages_without_icons
+{
+    my ($self) = @_;
+    my $kit = $self->{kit};
+    my $config = AAPP::Tests::read_text("$kit/lib/AAPP/Config.pm");
+    my @labels = $config =~ /^\s*\[\s*'[a-z-]+',\s*'[^']+',\s*'([^']+)'/mg;
+    my ($roadmap) = AAPP::Tests::read_text("$kit/lib/AAPP/Issue.pm") =~ /^\s*roadmap\s*=>\s*\[(.*)\]/m;
+    push @labels, ( $roadmap // '' ) =~ /'#+ $ICON+\s*([^']+)'/g;
+    my $status = join( '|', map { quotemeta } @labels );
+    my @hits;
+    foreach my $file ( kit_files($kit) ) {
+        foreach my $code ( code_lines("$kit/$file") ) {
+            my ( $n, $line ) = @$code;
+            while ( $line =~ /$MESSAGE_LITERAL/g ) {
+                my $text = $2 =~ s/$ICON+\s*(?=$status)//gr;
+                push @hits, "$file:$n: $line" if $text =~ $ICON;
+            }
+        }
+    }
+    $self->eq_or_die( join( "\n", @hits ), '', 'no message literal holds an icon (a glyph before a status or road map heading name is data)' );
+    return 1;
+}
+
+sub test_messages_without_repeated_prefix
+{
+    my ($self) = @_;
+    my $kit = $self->{kit};
+    my %commands = command_words($kit);
+    my @hits;
+    foreach my $file ( kit_files($kit) ) {
+        foreach my $code ( code_lines("$kit/$file") ) {
+            my ( $n, $line ) = @$code;
+            while ( $line =~ /(["'])(?:\\n|\s|$ICON)*\[([A-Z][\w-]*(?: [\w-]+)*)\] /g ) {
+                push @hits, "$file:$n: [$2]" if prefix_repeats( \%commands, $2 );
+            }
+            push @hits, "$file:$n: [\$label]" if $line =~ /["']\[\$label\b[^\]]*\] /;
+        }
+    }
+    $self->eq_or_die( join( "\n", @hits ), '', 'no message starts with a prefix repeating the command, the hook or the outcome' );
+    return 1;
+}
+
 sub test_flags_from_the_end
 {
     my ($self) = @_;
@@ -284,8 +401,8 @@ sub test_line_names_command
     my $r = demo_run( $self, undef );
     $self->eq_or_die( $r->{exit}, 0, 'demo freeze runs', $r->{err} );
     $self->eq_or_die( $r->{out}, "[ INFO   ] [ demo:freeze ] step one done\n[ NOTICE ] [ demo:freeze ] Frozen.\n", 'its step and its final message name the command' );
-    $r = printed( sub { AAPP::Logger::hook_start('commit-msg'); AAPP::Logger::hook_refuse( '[Commit-Msg Violation] Subject too long.', 'Shorten it.' ) } );
-    $self->eq_or_die( $r->{err}, "[ ERROR  ] [ commit-msg ] [Commit-Msg Violation] Subject too long.\n   Shorten it.\n", 'a hook\'s refusal names the hook', $r->{err} );
+    $r = printed( sub { AAPP::Logger::hook_start('commit-msg'); AAPP::Logger::hook_refuse( 'Subject too long.', 'Shorten it.' ) } );
+    $self->eq_or_die( $r->{err}, "[ ERROR  ] [ commit-msg ] Subject too long.\n   Shorten it.\n", 'a hook\'s refusal names the hook', $r->{err} );
     return 1;
 }
 
@@ -363,10 +480,8 @@ sub test_one_printer_scan
 {
     my ($self) = @_;
     my $kit = $self->{kit};
-    my @files = ('aapp');
-    File::Find::find( { no_chdir => 1, wanted => sub { push @files, substr( $File::Find::name, length($kit) + 1 ) if /\.pm$/ } }, "$kit/lib" );
     my @errors;
-    foreach my $file ( sort @files ) {
+    foreach my $file ( kit_files($kit) ) {
         if ( $PRINTERS{$file} ) {
             next;
         }
@@ -588,10 +703,8 @@ sub test_one_terminal_check
 {
     my ($self) = @_;
     my $kit = $self->{kit};
-    my @files = ('aapp');
-    File::Find::find( { no_chdir => 1, wanted => sub { push @files, substr( $File::Find::name, length($kit) + 1 ) if /\.pm$/ } }, "$kit/lib" );
     my @hits;
-    foreach my $file ( sort @files ) {
+    foreach my $file ( kit_files($kit) ) {
         next if $file eq 'lib/AAPP/Logger.pm';
         my $n = 0;
         foreach my $line ( split( /\n/, AAPP::Tests::read_text("$kit/$file") ) ) {

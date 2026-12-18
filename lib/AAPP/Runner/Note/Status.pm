@@ -37,8 +37,8 @@ sub run
     if ( @{ $data->{findings} } && $data->{guard} eq 'enforce' ) {
         return { rc => RETURN_FAIL, message => 'Audit Guard: ENFORCE Violation: ' . join( ' ', @{ $data->{findings} } ), data => $data };
     }
-    my $rc = AAPP::Runner::Note::observed( 'status', remote => $data->{remote} );
-    return { rc => $rc, message => '', data => $data, view => state_view($data) };
+    my $o_rc = AAPP::Runner::Note::observed( 'status', remote => $data->{remote} );
+    return { rc => $o_rc, message => '', data => $data, view => state_view($data) };
 }
 
 # Usage     : my $data = notes_state()

@@ -425,11 +425,11 @@ sub changelog_sync
     my $cl = ( $root // AAPP::Paths::resolve()->{root} // '.' ) . '/CHANGELOG.md';
     my ( $section, $text ) = AAPP::State::plan_changelog_decl($pf);
     if ( !defined $section ) {
-        AAPP::Logger::print_msg( RETURN_OK, "[Commit] $pid declares no '**Changelog:**' entry; CHANGELOG.md is left to you (declare it with 'aapp plan commit').", 1 );
+        AAPP::Logger::print_msg( RETURN_OK, "$pid declares no '**Changelog:**' entry; CHANGELOG.md is left to you (declare it with 'aapp plan commit').", 1 );
         return ( RETURN_OK, 0 );
     }
     if ( !-f $cl ) {
-        AAPP::Logger::print_msg( RETURN_OK, "[Commit] No CHANGELOG.md at the repository root; ${pid}'s entry was not written.", 1 );
+        AAPP::Logger::print_msg( RETURN_OK, "No CHANGELOG.md at the repository root; ${pid}'s entry was not written.", 1 );
         return ( RETURN_OK, 0 );
     }
     my $bullet = AAPP::Plan::changelog_bullet( $text, $pid );
@@ -461,7 +461,7 @@ sub changelog_sync
         return ( RETURN_FAIL, $why );
     }
     AAPP::Logger::print_msg( RETURN_OK,
-        $current ne '' ? "📜 [Commit] Updated ${pid}'s entry in CHANGELOG.md to the plan's declaration." : "📜 [Commit] Wrote ${pid}'s declared entry to CHANGELOG.md.", 1 );
+        $current ne '' ? "Updated ${pid}'s entry in CHANGELOG.md to the plan's declaration." : "Wrote ${pid}'s declared entry to CHANGELOG.md.", 1 );
     return ( RETURN_OK, 1 );
 }
 

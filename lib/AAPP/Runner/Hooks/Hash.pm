@@ -52,7 +52,7 @@ sub run
     }
     my $answer = RETURN_OK;
     if ( !$data->{executable} ) {
-        AAPP::Logger::print_msg( RETURN_WARN, "[Hooks] File '$path' is not executable. Run 'chmod +x $path'.", 1 );
+        AAPP::Logger::print_msg( RETURN_WARN, "File '$path' is not executable. Run 'chmod +x $path'.", 1 );
         $answer = RETURN_WARN;
     }
     return { rc => $answer, message => '', data => $data, view => [ $data->{line} ] };

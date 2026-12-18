@@ -56,7 +56,7 @@ Only policy and safety limits; counters and repository state (`aapp.planId`, `aa
 - **Governance:** `aapp.governance`, `aapp.governanceHandler`, `aapp.governanceTimeout` (lifecycle transition gates and external authority IPC)
 
 Any other key in a `main.conf` stops the kit with the file, line and key:
-`[ ERROR  ] [ <command> ] [Config Refusal] /etc/aapp/main.conf: line 6: 'aapp.planId' is not allowed in upper-level configuration.`
+`[ ERROR  ] [ <command> ] [Config] /etc/aapp/main.conf: line 6: 'aapp.planId' is not allowed in upper-level configuration.`
 A malformed line stops it the same way, with the file and line.
 
 ### Example

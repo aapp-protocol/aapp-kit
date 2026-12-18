@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- message lines carry no icon and no prefix repeating the command or the tag; step names stay, and views keep their icons (`P-234`)
 - a Perl warning prints and logs through print_msg in commands and hooks alike, hooks report crashes and interrupts as commands do, and every question the kit asks goes through one Logger::ask (`P-233`)
 - amend's lines are tagged with their step ([ amend:approve ]), and the approve hints name the request's file (`P-232`)
 - one command grammar, action before target and free text last; `aapp amend` for every plan's ledger; an `aapp group` noun (`P-204`)

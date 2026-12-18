@@ -51,7 +51,7 @@ sub freeze_start
         my $pid = AAPP::Plan::id_of($pf);
         my $bon = AAPP::State::plan_field( $pf, 'Blocked On' ) // '';
         my $why = $bon ne '' ? " (Blocked On: $bon)" : '';
-        return ( RETURN_FAIL, "[Freeze-Start Refusal] Plan $pid is 🟥 BLOCKED$why and cannot start yet; run 'aapp plan freeze $pid' to lock it while waiting." );
+        return ( RETURN_FAIL, "Plan $pid is 🟥 BLOCKED$why and cannot start yet; run 'aapp plan freeze $pid' to lock it while waiting." );
     }
     foreach my $gate ( \&AAPP::Plan::refuse_unless_incubator, \&AAPP::Plan::refuse_uncommitted ) {
         my ( $g_rc, $g_why ) = $gate->( $pf, 'Freeze-Start' );
@@ -69,17 +69,17 @@ sub freeze_start
     }
     my @open = AAPP::Plan::open_questions($pf);
     if (@open) {
-        return ( RETURN_FAIL, join( "\n", '[Freeze-Start Refusal] Plan has unresolved open questions in ## ❓ 5. Open Questions:', ( map {"     $_"} @open ),
+        return ( RETURN_FAIL, join( "\n", "Plan has unresolved open questions in '5. Open Questions':", ( map {"     $_"} @open ),
             '   All open questions must be resolved and checked off ([x]) before freeze-start.' ) );
     }
     if ( !AAPP::State::plan_target_paths($pf) ) {
-        return ( RETURN_FAIL, "[Freeze-Start Refusal] Plan declares no Target Files under '### 📂 Target Files'." );
+        return ( RETURN_FAIL, "Plan declares no Target Files." );
     }
     my ( $a_rc, $a_why ) = AAPP::Plan::activation_gate($pf);
     if ( $a_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $a_why );
     }
-    my ( $t_rc, $t_why ) = AAPP::State::plan_tdd_correspondence( $pf, 'Freeze-Start Refusal' );
+    my ( $t_rc, $t_why ) = AAPP::State::plan_tdd_correspondence($pf);
     if ( $t_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $t_why );
     }
@@ -98,10 +98,10 @@ sub freeze_start
     }
     my $data = AAPP::Plan::gate_data( $pf, $pid );
     if ( AAPP::Plan::hook( 'pre-freeze', $data ) != RETURN_OK ) {
-        return ( RETURN_FAIL, "[Freeze-Start Refusal] pre-freeze hook vetoed freezing of plan '$pid'." );
+        return ( RETURN_FAIL, "pre-freeze hook vetoed freezing of plan '$pid'." );
     }
     if ( AAPP::Plan::hook( 'pre-start', $data ) != RETURN_OK ) {
-        return ( RETURN_FAIL, "[Freeze-Start Refusal] pre-start hook vetoed activation of plan '$pid'." );
+        return ( RETURN_FAIL, "pre-start hook vetoed activation of plan '$pid'." );
     }
     my ( $h_rc, $h_why ) = AAPP::Runner::Plan::Start::where( $pf, $pid, 'Freeze-Start Refusal', $wt );
     if ( $h_rc != RETURN_OK ) {

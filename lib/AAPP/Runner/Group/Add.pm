@@ -120,7 +120,7 @@ sub run
     if ( $c_rc != RETURN_OK ) {
         return AAPP::Runner::refusal($c_why);
     }
-    return AAPP::Runner::Group::result( "📝 [Group] $pid added to $gid ($shown).", fields( $gid, $pid, $shown, defined $n ? "R$n" : '', $text, $doc_after // $gdoc ) );
+    return AAPP::Runner::Group::result( "$pid added to $gid ($shown).", fields( $gid, $pid, $shown, defined $n ? "R$n" : '', $text, $doc_after // $gdoc ) );
 }
 
 # Usage     : my ($where, $anchor, $why) = position(\%keywords, \%tokens)

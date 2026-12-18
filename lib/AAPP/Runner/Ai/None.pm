@@ -16,7 +16,7 @@ sub run
     my $refused = AAPP::Runner::Ai::no_arguments( 'ai none', @args );
     return $refused if defined $refused;
     return AAPP::Runner::Ai::write_settings( [ [ 'aapp.aiAttribution', 'none' ], [ 'aapp.aiCredits', 'false' ] ],
-        'mode', [ '✅ AI attribution disabled (mode: none).', '   Pure human commit authoring; no AI trailers or git notes required.' ] );
+        'mode', [ 'AI attribution disabled (mode: none).', '   Pure human commit authoring; no AI trailers or git notes required.' ] );
 }
 
 1;

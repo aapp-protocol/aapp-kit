@@ -62,19 +62,19 @@ sub rebase
     }
     my $pid = AAPP::Plan::id_of($pf);
     if ( AAPP::State::is_group_plan($pf) ) {
-        return ( RETURN_FAIL, "[Plan] $pid is a group: its feature branch takes its parent by merge, not by rebase. Run: aapp group merge $pid" );
+        return ( RETURN_FAIL, "$pid is a group: its feature branch takes its parent by merge, not by rebase. Run: aapp group merge $pid" );
     }
     if ( ( AAPP::Config::plan_status_slug($pf) // '' ) ne 'in-development' ) {
-        return ( RETURN_FAIL, "[Plan] $pid is not ⚡ In Development (current status: " . AAPP::Config::plan_status_text($pf) . '); only a plan in development is rebased.' );
+        return ( RETURN_FAIL, "$pid is not ⚡ In Development (current status: " . AAPP::Config::plan_status_text($pf) . '); only a plan in development is rebased.' );
     }
     my ( $wt, $br, $rel ) = AAPP::Plan::worktree_abs($pf);
     if ( !defined $wt || !-d $wt ) {
-        return ( RETURN_FAIL, "[Plan] $pid has no plan worktree: its commits are on the branch it was started on, which is rebased like any branch." );
+        return ( RETURN_FAIL, "$pid has no plan worktree: its commits are on the branch it was started on, which is rebased like any branch." );
     }
     my $parent = AAPP::State::plan_base_branch($pf);
     my $ref    = defined $parent ? AAPP::State::branch_ref($parent) : undef;
     if ( !defined $ref ) {
-        return ( RETURN_FAIL, "[Plan] $pid has no parent branch to rebase onto (its * **Base:** names " . ( $parent // 'none' ) . ').' );
+        return ( RETURN_FAIL, "$pid has no parent branch to rebase onto (its * **Base:** names " . ( $parent // 'none' ) . ').' );
     }
     my $again = "aapp plan rebase $pid";
     my $plans_head = AAPP::Plan::full_sha( 'HEAD', AAPP::State::plans_root() ) // '';
@@ -94,7 +94,7 @@ sub rebase
             return ( RETURN_FAIL, $s_why );
         }
         $fill->();
-        return ( RETURN_OK, "🔄 [Plan] The work set aside for $pid is back in $rel." );
+        return ( RETURN_OK, "The work set aside for $pid is back in $rel." );
     }
     my $before = AAPP::Plan::full_sha( 'HEAD', $wt );
     my ( $rb_rc, $rb_why ) = AAPP::Rebase::rebase_onto( $wt, $ref, $pid, $again );
@@ -109,9 +109,9 @@ sub rebase
     AAPP::Logger::log_event( 'plan', 'rebase', { id => $pid, parent => $parent, moved => ( $before // '' ) ne ( $after // '' ) ? 1 : 0 } );
     $fill->();
     if ( ( $before // '' ) eq ( $after // '' ) ) {
-        return ( RETURN_OK, "[Plan] $br already holds $parent; nothing to rebase." );
+        return ( RETURN_OK, "$br already holds $parent; nothing to rebase." );
     }
-    return ( RETURN_OK, "🔄 [Plan] $br rebased onto $parent (" . AAPP::Plan::short_sha($ref) . ').' );
+    return ( RETURN_OK, "$br rebased onto $parent (" . AAPP::Plan::short_sha($ref) . ').' );
 }
 
 # Usage     : my ( $rc, $message ) = _sync_base($plan_file, 'P-12', $parent, $ref)

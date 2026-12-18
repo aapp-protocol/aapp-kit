@@ -62,14 +62,14 @@ sub unblock
         return ( RETURN_FAIL, $e_why );
     }
     if ( defined AAPP::State::ledger_row($num) ) {
-        return ( RETURN_FAIL, "[Plan] #$num is still open; a plan is unblocked once its issue is closed ('aapp issue close $num')." );
+        return ( RETURN_FAIL, "#$num is still open; a plan is unblocked once its issue is closed ('aapp issue close $num')." );
     }
     my ( $rc, $why ) = AAPP::Issue::plan_unblock( $pf, $num );
     if ( $rc == RETURN_NOT_FOUND ) {
-        return ( RETURN_FAIL, "[Plan] $pid is not blocked on #$num." );
+        return ( RETURN_FAIL, "$pid is not blocked on #$num." );
     }
     if ( $rc != RETURN_OK ) {
-        return ( RETURN_FAIL, "[Plan] Could not update $rel.\n   $why" );
+        return ( RETURN_FAIL, "Could not update $rel.\n   $why" );
     }
     AAPP::State::forget($pf);
     my ( $ok, $sha ) = AAPP::Plan::edit_commit( "plan(unblock): $pid from #$num", \%edit, $rel );
@@ -78,7 +78,7 @@ sub unblock
     }
     my $still = AAPP::State::plan_field( $pf, 'Blocked On' );
     %{$data} = ( plan_id => $pid, issue => "#$num", commit => $sha, blocked_on => $still // '' );
-    return ( RETURN_OK, "📝 [Plan] $pid committed ($sha): unblocked from #$num" . ( defined $still ? "\n   Still blocked: $still" : '' ) );
+    return ( RETURN_OK, "$pid committed ($sha): unblocked from #$num" . ( defined $still ? "\n   Still blocked: $still" : '' ) );
 }
 
 1;

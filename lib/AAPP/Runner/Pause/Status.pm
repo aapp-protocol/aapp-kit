@@ -37,7 +37,7 @@ sub run
         $answer = RETURN_WARN;
     }
     if ( !$state->{paused} ) {
-        return { rc => $answer, message => 'ℹ️  Project is active (not paused).', data => $state };
+        return { rc => $answer, message => 'Project is active (not paused).', data => $state };
     }
     return { rc => $answer, message => '', data => $state, view => [ state_view($state) ] };
 }

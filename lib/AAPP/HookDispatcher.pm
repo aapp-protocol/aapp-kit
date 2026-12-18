@@ -237,10 +237,10 @@ sub dispatch_single_handler
 
     if ( !-f $handler_path || !-x $handler_path ) {
         if ( $mode eq 'gate' ) {
-            AAPP::Logger::print_msg( RETURN_FAIL, "[Hook Refusal] Handler '$handler_rel' for event '$event' does not exist or is not executable.", 1 );
+            AAPP::Logger::print_msg( RETURN_FAIL, "[Hook] Handler '$handler_rel' for event '$event' does not exist or is not executable.", 1 );
             return ( 1, 'failed' );
         } else {
-            AAPP::Logger::print_msg( RETURN_WARN, "[Hook Warning] Handler '$handler_rel' for event '$event' is missing or not executable (skipping).", 1 );
+            AAPP::Logger::print_msg( RETURN_WARN, "[Hook] Handler '$handler_rel' for event '$event' is missing or not executable (skipping).", 1 );
             return ( 0, 'failed' );
         }
     }
@@ -249,11 +249,11 @@ sub dispatch_single_handler
         my $clean_expected = $expected_hash =~ s/^sha256://r;
         my $actual_hash    = compute_file_sha256($handler_path);
         if ( !defined $actual_hash ) {
-            AAPP::Logger::print_msg( RETURN_FAIL, "[Hook Integrity Violation] Failed to compute SHA256 for handler '$handler_rel'.", 1 );
+            AAPP::Logger::print_msg( RETURN_FAIL, "[Hook Integrity] Failed to compute SHA256 for handler '$handler_rel'.", 1 );
             return ( 1, 'failed' );
         }
         if ( lc($clean_expected) ne lc($actual_hash) ) {
-            AAPP::Logger::print_msg( RETURN_FAIL, join( "\n   ", "[Hook Integrity Violation] SHA256 mismatch for handler '$handler_rel' (event: $event)!",
+            AAPP::Logger::print_msg( RETURN_FAIL, join( "\n   ", "[Hook Integrity] SHA256 mismatch for handler '$handler_rel' (event: $event)!",
                 "Expected : sha256:$clean_expected", "Computed : sha256:$actual_hash",
                 'Tamper-evident gate: Handler script cannot be altered without updating registry.tsv.' ), 1 );
             return ( 1, 'failed' );
@@ -293,7 +293,7 @@ sub dispatch_single_handler
         _relay( $out, $err );
         return ( 0, 'ok' );
     } elsif ( $rc == 2 ) {
-        AAPP::Logger::print_msg( RETURN_WARN, "[Hook Notice] Handler '$handler_rel' emitted advisory warning (exit 2):", 1 );
+        AAPP::Logger::print_msg( RETURN_WARN, "[Hook] Handler '$handler_rel' emitted advisory warning (exit 2):", 1 );
         _relay( $out, $err );
         return ( 0, 'ok' );
     } elsif ( $rc == 124 ) {
@@ -302,18 +302,18 @@ sub dispatch_single_handler
             _relay( '', $err );
             return ( 1, 'timeout' );
         } else {
-            AAPP::Logger::print_msg( RETURN_WARN, "[Hook Timeout Warning] Handler '$handler_rel' exceeded timeout (${timeout}s) during '$event' (notify mode).", 1 );
+            AAPP::Logger::print_msg( RETURN_WARN, "[Hook Timeout] Handler '$handler_rel' exceeded timeout (${timeout}s) during '$event' (notify mode).", 1 );
             _relay( '', $err );
             return ( 0, 'timeout' );
         }
     } else {
         if ( $mode eq 'gate' ) {
-            AAPP::Logger::print_msg( RETURN_FAIL, "[Hook Gate Refusal] Handler '$handler_rel' rejected event '$event' (exit $rc):", 1 );
+            AAPP::Logger::print_msg( RETURN_FAIL, "[Hook Gate] Handler '$handler_rel' rejected event '$event' (exit $rc):", 1 );
             _relay( '', $err );
             # A pre-* handler refuses the step; an on-* handler did the step and failed.
             return ( 1, $event =~ /^pre-/ ? 'veto' : 'failed' );
         } else {
-            AAPP::Logger::print_msg( RETURN_WARN, "[Hook Warning] Handler '$handler_rel' failed for event '$event' (exit $rc, notify mode):", 1 );
+            AAPP::Logger::print_msg( RETURN_WARN, "[Hook] Handler '$handler_rel' failed for event '$event' (exit $rc, notify mode):", 1 );
             _relay( '', $err );
             return ( 0, 'failed' );
         }
@@ -538,7 +538,7 @@ sub plugin_step
 
     my $status  = $out_obj->{status} // 'ok';
     my $message = $out_obj->{message} // '';
-    AAPP::Logger::print_msg( RETURN_OK, "💬 [Plugin] $message", 1 ) if $message ne '';
+    AAPP::Logger::print_msg( RETURN_OK, "[Plugin] $message", 1 ) if $message ne '';
 
     my @list_lines;
     if ( -f $list_f ) {
@@ -683,7 +683,7 @@ sub plugin_run_do
             next;
         }
 
-        AAPP::Logger::print_msg( RETURN_OK, "▶️  [Plugin] do: $line", 1 );
+        AAPP::Logger::print_msg( RETURN_OK, "[Plugin] do: $line", 1 );
         local $ENV{AAPP_PLUGIN_MUTED} = $name;
         # Execute plugin action directly via array exec without invoking shell
         my $rc = system( aapp_command(), @args );

@@ -78,7 +78,7 @@ sub changed
     my $json = AAPP::Plan::hook_data( command => '"ai"', event => AAPP::JSON::json_str($event), mode => AAPP::JSON::json_str( $data{mode} ),
         ai_notes => AAPP::JSON::json_str( $data{ai_notes} ), credits_updated => $data{credits_updated} );
     if ( AAPP::Plan::hook( 'post-ai-mode', $json ) != RETURN_OK ) {
-        AAPP::Logger::print_msg( RETURN_WARN, '[AI] A post-ai-mode hook failed; the setting stands.', 1 );
+        AAPP::Logger::print_msg( RETURN_WARN, 'A post-ai-mode hook failed; the setting stands.', 1 );
         return RETURN_WARN;
     }
     return RETURN_OK;

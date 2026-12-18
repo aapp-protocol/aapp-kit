@@ -90,7 +90,7 @@ sub deny_action
             ),
         ), "\n";
     }
-    AAPP::Logger::print_msg( RETURN_FAIL, "[Blast Radius Guard Violation] $reason", 0 );
+    AAPP::Logger::print_msg( RETURN_FAIL, "[Blast Radius] $reason", 0 );
     exit 2;
 }
 
@@ -400,7 +400,7 @@ sub run
         }
         $pause_reason = 'developer paused project' if $pause_reason eq '';
 
-        deny_action( "🛑 [Project Circuit Breaker] The project is currently PAUSED.\n" .
+        deny_action( "[Project Circuit Breaker] The project is currently PAUSED.\n" .
                      "   Reason : $pause_reason\n" .
                      "   Stashes: In-flight changes quarantined across worktrees\n" .
                      "   Only .plans/ (pickup, issues, current) reflections may be modified while paused.\n" .

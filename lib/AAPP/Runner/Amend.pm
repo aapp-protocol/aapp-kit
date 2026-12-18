@@ -251,7 +251,7 @@ sub report
     my $data = AAPP::Plan::hook_data( command => '"amend"', event => AAPP::JSON::json_str( $c->{action} ), ( map { $_ => AAPP::JSON::json_str( $f{$_} ) } @keys ),
         commit => AAPP::JSON::json_str($sha) );
     if ( AAPP::Plan::hook( 'post-amend', $data ) != RETURN_OK ) {
-        AAPP::Logger::print_msg( RETURN_WARN, '[Amend] A post-amend hook failed; the change stands.', 1 );
+        AAPP::Logger::print_msg( RETURN_WARN, 'A post-amend hook failed; the change stands.', 1 );
     }
     AAPP::Logger::log_event( 'amend', $c->{action}, { map { $_ => $f{$_} } @keys } );
     return $sha;
@@ -308,7 +308,7 @@ sub deviation
     }
     my ( $sha, $why ) = _commit( $c, "amend(deviation): $c->{id} DEV-$k", { record => 'deviation', record_id => "DEV-$k", reason => $reason, file => $path } );
     return _fail($why) if !defined $sha;
-    return _done("📝 [Amend] DEV-$k logged in $c->{id} ($sha).");
+    return _done("DEV-$k logged in $c->{id} ($sha).");
 }
 
 # ------------------------------------------------------------------------------
@@ -388,9 +388,9 @@ sub request
     my ( $sha, $why ) = _commit( $c, "amend(request): $c->{ledger} R$n from $requester", { record => 'request', record_id => "R$n", reason => $reason, file => $file // '' } );
     return _fail($why) if !defined $sha;
     if ($auto) {
-        return _done("📝 [Amend] R$n recorded in $c->{ledger} and approved ($sha): its one commit holds `$file` alone, made from your worktree: aapp commit request $n \"<msg>\"");
+        return _done("R$n recorded in $c->{ledger} and approved ($sha): its one commit holds `$file` alone, made from your worktree: aapp commit request $n \"<msg>\"");
     }
-    return _done( "📝 [Amend] R$n recorded in $c->{ledger} ($sha), waiting for approval" . ( @held ? '; it waits for ' . join( ', ', @held ) . ', which holds the file' : '' ) . '.',
+    return _done( "R$n recorded in $c->{ledger} ($sha), waiting for approval" . ( @held ? '; it waits for ' . join( ', ', @held ) . ', which holds the file' : '' ) . '.',
         {}, 'Do not implement ' . ( $file // $heading ) . " yet; continue with your own Target Files, or stop. Check: aapp amend status $requester" );
 }
 
@@ -498,13 +498,13 @@ sub approve
     my @lines;
     foreach my $r (@reqs) {
         if ( $r->{path} eq '' ) {
-            push @lines, "📝 [Amend] R$r->{n} approved; write the section into $c->{ledger}, then apply it: aapp amend decision $c->{ledger} $r->{n} \"<reason>\"";
+            push @lines, "R$r->{n} approved; write the section into $c->{ledger}, then apply it: aapp amend decision $c->{ledger} $r->{n} \"<reason>\"";
         } elsif ( defined $wt_of{ $r->{n} } ) {
             my $m = AAPP::MiniPlan::amendment( $c->{ledger}, $r->{n} );
-            push @lines, "📝 [Amend] R$r->{n} approved to land now: its one commit holds `$r->{path}` alone, made in $m->{wt_rel} ($m->{branch} from $parent): aapp commit request $r->{n} \"<msg>\"";
+            push @lines, "R$r->{n} approved to land now: its one commit holds `$r->{path}` alone, made in $m->{wt_rel} ($m->{branch} from $parent): aapp commit request $r->{n} \"<msg>\"";
         } else {
             my ( undef, undef, $rel ) = AAPP::Plan::worktree_abs( AAPP::Plan::member_file( $r->{requester} ) // '' );
-            push @lines, "📝 [Amend] R$r->{n} approved: its one commit holds `$r->{path}` alone, made " . ( defined $rel ? "in $rel" : "from $r->{requester}'s worktree" ) . ": aapp commit request $r->{n} \"<msg>\"";
+            push @lines, "R$r->{n} approved: its one commit holds `$r->{path}` alone, made " . ( defined $rel ? "in $rel" : "from $r->{requester}'s worktree" ) . ": aapp commit request $r->{n} \"<msg>\"";
         }
     }
     return _done( join( "\n   ", @lines ), {}, @told );
@@ -626,7 +626,7 @@ sub refuse
     }
     my ( $sha, $why ) = _commit( $c, "amend(refuse): $c->{ledger} R$r->{n}", { record => 'request', record_id => "R$r->{n}", by => AAPP::Issue::issue_author(), reason => $reason, file => $r->{path} } );
     return _fail($why) if !defined $sha;
-    return _done("📝 [Amend] R$r->{n} refused ($sha): $reason");
+    return _done("R$r->{n} refused ($sha): $reason");
 }
 
 # Usage     : withdraw($c)   # aapp amend withdraw <pid> <n> "<reason>"
@@ -675,7 +675,7 @@ sub withdraw
         return _fail($why);
     }
     AAPP::Plan::freed_notice( $r->{path} ) if $r->{path} ne '';
-    return _done("📝 [Amend] R$n withdrawn ($sha): $reason");
+    return _done("R$n withdrawn ($sha): $reason");
 }
 
 # ------------------------------------------------------------------------------
@@ -762,7 +762,7 @@ sub archived
         $restore->();
         return _fail($why);
     }
-    return _done( "📝 [Amend] C$k recorded in $c->{id} ($sha), waiting for approval: aapp amend approve $c->{id} $k", {},
+    return _done( "C$k recorded in $c->{id} ($sha), waiting for approval: aapp amend approve $c->{id} $k", {},
         'Do not change ' . join( ', ', @files ) . " yet; approval opens the correction's mini plan. Check: aapp amend status $c->{id}" );
 }
 
@@ -838,7 +838,7 @@ sub correction_approve
         _rollback( $c, $m->{file_rel} );
         return _fail($why);
     }
-    return _done("📝 [Amend] C$k approved ($sha): its one commit holds " . join( ', ', map {"`$_`"} @{ $cl->{files} } ) . " alone, made in $m->{wt_rel} ($m->{branch} from $dev): aapp commit request $k \"<msg>\"");
+    return _done("C$k approved ($sha): its one commit holds " . join( ', ', map {"`$_`"} @{ $cl->{files} } ) . " alone, made in $m->{wt_rel} ($m->{branch} from $dev): aapp commit request $k \"<msg>\"");
 }
 
 # Usage     : my ($sha, $message) = _correction_close($c, $correction, 'refuse' | 'withdraw', $state, $by, $reason)
@@ -895,7 +895,7 @@ sub correction_refuse
     return _fail($reason) if $ok != RETURN_OK;
     my ( $sha, $why ) = _correction_close( $c, $cl, 'refuse', "refused · $reason", AAPP::Issue::issue_author(), $reason );
     return _fail($why) if !defined $sha;
-    return _done("📝 [Amend] C$cl->{n} refused ($sha): $reason");
+    return _done("C$cl->{n} refused ($sha): $reason");
 }
 
 # Usage     : correction_withdraw($c)   # aapp amend withdraw <pid> <n> "<reason>", <pid> archived
@@ -927,7 +927,7 @@ sub correction_withdraw
     my ( $sha, $why ) = _correction_close( $c, $cl, 'withdraw', "withdrawn · $reason", $cl->{requester}, $reason );
     return _fail($why) if !defined $sha;
     AAPP::Plan::freed_notice( @{ $cl->{files} } );
-    return _done("📝 [Amend] C$k withdrawn ($sha): $reason");
+    return _done("C$k withdrawn ($sha): $reason");
 }
 
 # Usage     : correction_status($c)   # aapp amend status <pid> [ json ], <pid> archived
@@ -1020,7 +1020,7 @@ sub decision
         return _fail( ( $c_why ne '' ? "$c_why\n   " : '' ) . "Nothing committed; $c->{rel} keeps your edit. The lock accepts a change to $expect only." );
     }
     my $sha = report( $c, { record => 'decision', record_id => "D$k", answers => $rn, by => $c->{id}, reason => $reason } );
-    return _done("📝 [Amend] D$k ($sha): group $c->{ledger}'s section '$r->{heading}' corrected; members re-read it at their next start or session start.");
+    return _done("D$k ($sha): group $c->{ledger}'s section '$r->{heading}' corrected; members re-read it at their next start or session start.");
 }
 
 # ------------------------------------------------------------------------------

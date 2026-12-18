@@ -179,7 +179,7 @@ sub test_disallowed_key_refusal
 
     my $r = $self->lib_call( 'config', 'load' );
     $self->eq_or_die( $r->{ret}[0], RETURN_FAIL, 'refuses disallowed key in upper-level config' );
-    $self->match_or_die( $r->{ret}[1], qr/Config Refusal.*aapp\.planid.*not allowed/i, 'diagnostic names refusal and key' );
+    $self->match_or_die( $r->{ret}[1], qr/^\[Config\] .*aapp\.planid.*not allowed/i, 'diagnostic names the configuration and key' );
     $self->match_or_die( $r->{ret}[1], qr/line 2/i, 'diagnostic names line number' );
     return 1;
 }

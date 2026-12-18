@@ -81,7 +81,7 @@ sub checks
     my @open = AAPP::Plan::open_requests( $d->{pf} );
     if (@open) {
         return ( RETURN_FAIL,
-            join( "\n   ", "[Done Refusal] Requests still open in $d->{pid}'s Amendments Ledger; refuse each, or let its requester's 'done' close it:", @open ) );
+            join( "\n   ", "Requests still open in $d->{pid}'s Amendments Ledger; refuse each, or let its requester's 'done' close it:", @open ) );
     }
     my ( $rc, $why ) = AAPP::Plan::group_done_check( $d->{pf}, $d->{pid} );
     if ( $rc != RETURN_OK ) {
@@ -148,9 +148,9 @@ sub requests
     require AAPP::Runner::Amend;
     my ( $rc, $rels, $told ) = AAPP::Runner::Amend::return_requests( $done, $keep );
     if ( $rc != RETURN_OK ) {
-        return ( RETURN_FAIL, join( "\n", map {"[Done Refusal] $_"} @{$told} ) );
+        return ( RETURN_FAIL, join( "\n", @{$told} ) );
     }
-    AAPP::Logger::print_msg( RETURN_OK, "🧩 [Done] $_", 1 ) foreach @{$told};
+    AAPP::Logger::print_msg( RETURN_OK, $_, 1 ) foreach @{$told};
     return ( RETURN_OK, @{$rels} );
 }
 

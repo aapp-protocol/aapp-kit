@@ -106,7 +106,7 @@ sub observed
         ( map { $_ => AAPP::JSON::json_num( $data{$_} ) } qw(dirty ahead behind) ),
     );
     if ( AAPP::Plan::hook( "post-companion-$action", $json ) != RETURN_OK ) {
-        AAPP::Logger::print_msg( RETURN_WARN, "[Companion] A post-companion-$action hook failed; the $action stands.", 1 );
+        AAPP::Logger::print_msg( RETURN_WARN, "A post-companion-$action hook failed; the $action stands.", 1 );
         return RETURN_WARN;
     }
     return RETURN_OK;

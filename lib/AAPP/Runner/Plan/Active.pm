@@ -71,14 +71,14 @@ sub bind_plan
     my $pid    = AAPP::Plan::id_of($pf);
     my $holder = AAPP::Plan::holding_worktree($pid);
     if ( defined $holder ) {
-        return ( RETURN_FAIL, "[Active Refusal] Plan '$pid' is already bound in worktree '$holder'." );
+        return ( RETURN_FAIL, "Plan '$pid' is already bound in worktree '$holder'." );
     }
     my $was = AAPP::Plan::buffer_value($buf);
     if ( AAPP::Plan::write_active_buffer( $pid, $buf ) != RETURN_OK ) {
-        return ( RETURN_ERROR, "[Active Buffer] Could not write $buf or $buf.prev." );
+        return ( RETURN_ERROR, "Could not write the active plan buffer $buf or $buf.prev." );
     }
     observe( 'set', 'bind', $pid, 'none', $was );
-    return ( RETURN_OK, join( "\n", "🎯 [Active Buffer] Active execution plan set to '$pid'.", "   Blueprint: $pf", "   Buffer   : $buf", '   Declared Targets:',
+    return ( RETURN_OK, join( "\n", "Active plan set to '$pid'.", "   Blueprint: $pf", "   Buffer   : $buf", '   Declared Targets:',
         map {"     • $_"} AAPP::State::plan_target_paths($pf) ) );
 }
 
@@ -115,7 +115,7 @@ sub swap
     }
     _write( $buf, $was );
     observe( 'swap', 'swap', $was, $cur ne '' ? $cur : 'none', $cur );
-    return ( RETURN_OK, "🔄 [Active Buffer] Swapped active execution plan to '$was' (previous: '" . ( $cur ne '' ? $cur : 'none' ) . "')." );
+    return ( RETURN_OK, "Active plan swapped back to '$was' (previous: '" . ( $cur ne '' ? $cur : 'none' ) . "')." );
 }
 
 # Usage     : my ( $rc, $message ) = clear($buffer, $prev)
@@ -129,10 +129,10 @@ sub clear
     }
     my $cur = AAPP::Plan::buffer_value($buf);
     if ( AAPP::Plan::release_buffer($buf) != RETURN_OK ) {
-        return ( RETURN_FAIL, "[Active Buffer] Could not write $prev: $!" );
+        return ( RETURN_FAIL, "Could not write the previous active plan buffer $prev: $!" );
     }
     observe( 'clear', 'clear', 'none', $cur ne '' ? $cur : 'none', $cur );
-    return ( RETURN_OK, '🧹 [Active Buffer] Active plan buffer cleared. Reverted to auto-discovery mode.' );
+    return ( RETURN_OK, 'Active plan buffer cleared; plans are found by auto-discovery again.' );
 }
 
 # Usage     : my ( \@view, $message ) = show($buffer)

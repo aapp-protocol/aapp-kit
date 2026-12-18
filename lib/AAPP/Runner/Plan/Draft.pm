@@ -98,7 +98,7 @@ sub draft_result
     require AAPP::Governance;
     my $staged = $info->{offline} ? ' (temporary)' : '';
     my $status = $info->{offline} ? '🟣 Under Review (staged offline)' : '🟣 Under Review (Incubator)';
-    my @lines  = ( "🚀 Blueprint scaffolded: .$info->{where}/$info->{rel}", "   Plan ID: $info->{plan_id}$staged", "   Status : $status" );
+    my @lines  = ( "Blueprint scaffolded: .$info->{where}/$info->{rel}", "   Plan ID: $info->{plan_id}$staged", "   Status : $status" );
     push @lines, map {"   $_"} yield_lines( AAPP::Governance::governance_mode() ) if !$info->{offline};
     return { rc => RETURN_OK, message => join( "\n", @lines ), data => \%data };
 }
@@ -112,7 +112,7 @@ sub yield_lines
     if ( ( $mode // 'hitl' ) eq 'autonomous' ) {
         return ('Autonomous Mode: proceeding to open question verification and freeze checks.');
     }
-    return ( "🛑 YIELD NOTICE (Human-In-The-Loop): your turn is OVER. Present the blueprint summary, target files and open questions to the user; do not call 'aapp freeze' or 'aapp start' until the human explicitly says so." );
+    return ( "YIELD NOTICE (Human-In-The-Loop): your turn is OVER. Present the blueprint summary, target files and open questions to the user; do not call 'aapp freeze' or 'aapp start' until the human explicitly says so." );
 }
 
 # Usage     : my $slug = slug_of('My New_Plan')
@@ -239,7 +239,7 @@ sub scaffold
     my ( $plans, $d ) = @_;
     my ( $k_rc, $checklist ) = AAPP::Runner::Plan::Start::template_text($CHECKLIST);
     if ( $k_rc != RETURN_OK ) {
-        return ( RETURN_FAIL, "[Draft Refusal] The refine checklist ($CHECKLIST) cannot be read; nothing was drafted.\n   $checklist" );
+        return ( RETURN_FAIL, "The refine checklist ($CHECKLIST) cannot be read; nothing was drafted.\n   $checklist" );
     }
     my $root    = AAPP::Paths::resolve()->{root};
     my $pmode   = 'off';
@@ -256,7 +256,7 @@ sub scaffold
         if ( $rc == RETURN_OK ) {
             $pid = $id;
         } elsif ( $pmode ne 'on' ) {
-            return ( RETURN_FAIL, "[Draft Refusal] $id" );
+            return ( RETURN_FAIL, $id );
         } else {
             $offline = 1;
         }
@@ -265,7 +265,7 @@ sub scaffold
     if ($offline) {
         if ( $d->{issue} ne '' ) {
             return ( RETURN_FAIL,
-                "[Draft Refusal] The plan-id provider is unreachable: a plan drafted offline cannot be linked to an issue until 'aapp offline sync' has published it." );
+                "The plan-id provider is unreachable: a plan drafted offline cannot be linked to an issue until 'aapp offline sync' has published it." );
         }
         my ( $m_rc, $m_why ) = AAPP::Issue::offline_mount(1);
         if ( $m_rc != RETURN_OK ) {
@@ -273,7 +273,7 @@ sub scaffold
         }
         $pid = 'P-' . AAPP::Issue::offline_next_plan_id();
         $dir = AAPP::Paths::resolve()->{offline_dir};
-        AAPP::Logger::print_msg( RETURN_OK, "📡 [Draft] The plan-id provider is unreachable: $pid is a temporary id, drafted in .offline/current/; 'aapp offline sync' publishes it.", 1 );
+        AAPP::Logger::print_msg( RETURN_OK, "The plan-id provider is unreachable: $pid is a temporary id, drafted in .offline/current/; 'aapp offline sync' publishes it.", 1 );
     }
     my $num = $pid =~ s/^P-//r;
     my ( $t_rc, $tpl ) = AAPP::Paths::template_path( $d->{tpl} );
@@ -305,7 +305,7 @@ sub scaffold
         my ( $w_rc, $w_why ) = AAPP::Plan::write_plan_field( $file, 'Target Issue / Milestone', "#$d->{issue}" );
         my ( $p_rc, $p_why ) = $w_rc == RETURN_OK ? AAPP::Issue::mark_planned( $d->{issue}, "[P-$num]($rel)" ) : ( $w_rc, $w_why );
         if ( $p_rc != RETURN_OK ) {
-            return ( RETURN_ERROR, "[Draft Refusal] Could not mark #$d->{issue} Planned in ISSUES.md." . ( $p_why ne '' ? "\n   $p_why" : '' ) );
+            return ( RETURN_ERROR, "Could not mark #$d->{issue} Planned in ISSUES.md." . ( $p_why ne '' ? "\n   $p_why" : '' ) );
         }
     }
     my %info = ( plan_id => $pid, file => $file, rel => $rel, where => 'plans', title => $title, slug => $slug, kind => $d->{noun}, issue => $d->{issue} ne '' ? "#$d->{issue}" : '', offline => 0 );
@@ -319,7 +319,7 @@ sub scaffold
     }
     if ( !defined $scratch || !-f $scratch ) {
         AAPP::Plan::rollback_files( $plans, \%snap );
-        return ( RETURN_FAIL, "[Draft Refusal] The refine checklist cannot be written into the scratch file of $pid; nothing was drafted." );
+        return ( RETURN_FAIL, "The refine checklist cannot be written into the scratch file of $pid; nothing was drafted." );
     }
     my ( $crc, $c_why ) = AAPP::Plan::edit_commit( subject( $num, $slug, $d->{noun} ), \%edit, @paths );
     if ( $crc != RETURN_OK ) {

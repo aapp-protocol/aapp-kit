@@ -199,7 +199,7 @@ sub _parse_ini_file
             # Enforce Upper-Level Policy Allowlist
             if ( !is_allowed_upper_key($full_key) ) {
                 close($fh);
-                return ( RETURN_FAIL, "[Config Refusal] $file: line $line_num: '$full_key' is not allowed in upper-level configuration." );
+                return ( RETURN_FAIL, "[Config] $file: line $line_num: '$full_key' is not allowed in upper-level configuration." );
             }
 
             if ($is_repo_scope) {

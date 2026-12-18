@@ -78,7 +78,7 @@ sub run
     }
     my $data = AAPP::Runner::Group::Add::fields( $gid, $pid, $shown, '', '', $doc_after );
     delete @{$data}{qw(r_num text)};
-    return AAPP::Runner::Group::result( "📝 [Group] $pid moved in $gid ($shown).", $data );
+    return AAPP::Runner::Group::result( "$pid moved in $gid ($shown).", $data );
 }
 
 1;

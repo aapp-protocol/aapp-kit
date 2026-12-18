@@ -492,7 +492,7 @@ sub test_hook_runs_without_exec_bit
     my $r = $self->run_cmd( 'git', 'commit', '-m', 'commit untracked' );
     my $all = $r->{out} . $r->{err};
     $self->true_or_die( $r->{exit} != 0, 'a violation without the exec bit: want BLOCK', "got PASS\n$all" );
-    $self->match_or_die( $all, qr/Pre-Commit Blast Radius Violation/i, 'a violation without the exec bit: the output' );
+    $self->match_or_die( $all, qr/\[Blast Radius\] /, 'a violation without the exec bit: the output' );
     return 1;
 }
 
@@ -1357,14 +1357,14 @@ sub test_governance_modes_and_gates
     AAPP::Config::reset();
     ( $rc, $why ) = AAPP::Governance::check_gate( 'freeze', 'P-99', undef );
     $self->eq_or_die( $rc, AAPP::Constants::RETURN_FAIL, 'handler exit 1 refused in strict mode' );
-    $self->match_or_die( $why, qr/Governance Gate Refusal.*\n.*pending_human_review(?s:.*)STOP/, 'the refusal carries the reason and the directive' );
+    $self->match_or_die( $why, qr/\[Governance Gate\] .*refused.*\n.*pending_human_review(?s:.*)STOP/, 'the refusal carries the reason and the directive' );
 
     # 9. In lax mode, refusing handler emits warning but allows
     $self->ok_cmd( 'git', 'config', 'aapp.governance', 'lax' );
     AAPP::Config::reset();
     ( $rc, $why ) = AAPP::Governance::check_gate( 'freeze', 'P-99', undef );
     $self->eq_or_die( $rc, AAPP::Constants::RETURN_WARN, 'handler exit 1 warned and allowed in lax mode' );
-    $self->match_or_die( $why, qr/Governance Gate Warning/, 'with the warning' );
+    $self->match_or_die( $why, qr/\[Governance Gate\] .*advisory/, 'with the warning' );
 
     # 10. Amendment verification with handler
     $self->ok_cmd( 'git', 'config', 'aapp.governanceHandler', $approve_script );
