@@ -172,7 +172,7 @@ Replace the silent `// ''` fallback in `bundle` with `AAPP::Doc::Plan->plan_read
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*(None — design is fully specified)*
+* [ ] **P-227 names (gate, before freeze):** P-227 reads every plan document through `AAPP::Doc::Head->plan_read` and the doc header through `header()` (`->field` leaves), and splits `Target Issue / Milestone` into Target Issue and Milestone; the archive ledger column stays until the ledger plans alter it. Bring §2–§4 (the `bundle` sketch included) to those names and redo the caller scan on the code as it then is.
 
 ---
 
