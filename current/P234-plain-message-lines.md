@@ -188,6 +188,7 @@ Each task applies §2.2 and §2.3 to its modules: string literals, messages buil
 
 ### Amendments
 - **R1** 2026-12-18 · P-234 · `lib/AAPP/Output.pm` · Governance Gate Refusal/Warning prefixes repeat the outcome; the prefix scan flags them — pending
+- **R2** 2026-12-18 · P-234 · `lib/AAPP/State.pm` · plan_tdd_correspondence prints a caller-given [$label] prefix the prefix scan flags; messages go plain, $label dropped — pending
 
 ---
 
