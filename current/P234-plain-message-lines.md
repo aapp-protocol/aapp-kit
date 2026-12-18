@@ -187,8 +187,8 @@ Each task applies §2.2 and §2.3 to its modules: string literals, messages buil
 - [ ] `lib/AAPP/Doc/Plan.pm` -> plan document fields hold status glyphs (data)
 
 ### Amendments
-- **R1** 2026-12-18 · P-234 · `lib/AAPP/Output.pm` · Governance Gate Refusal/Warning prefixes repeat the outcome; the prefix scan flags them — pending
-- **R2** 2026-12-18 · P-234 · `lib/AAPP/State.pm` · plan_tdd_correspondence prints a caller-given [$label] prefix the prefix scan flags; messages go plain, $label dropped — pending
+- **R1** 2026-12-18 · P-234 · `lib/AAPP/Output.pm` · Governance Gate Refusal/Warning prefixes repeat the outcome; the prefix scan flags them — approved (Lorand Veres)
+- **R2** 2026-12-18 · P-234 · `lib/AAPP/State.pm` · plan_tdd_correspondence prints a caller-given [$label] prefix the prefix scan flags; messages go plain, $label dropped — approved (Lorand Veres)
 
 ---
 
