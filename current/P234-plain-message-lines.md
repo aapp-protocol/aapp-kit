@@ -186,6 +186,9 @@ Each task applies §2.2 and §2.3 to its modules: string literals, messages buil
 - [ ] `lib/AAPP/Text.pm` -> its emoji helpers read plan documents, not messages
 - [ ] `lib/AAPP/Doc/Plan.pm` -> plan document fields hold status glyphs (data)
 
+### Amendments
+- **R1** 2026-12-18 · P-234 · `lib/AAPP/Output.pm` · Governance Gate Refusal/Warning prefixes repeat the outcome; the prefix scan flags them — pending
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
