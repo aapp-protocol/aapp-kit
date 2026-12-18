@@ -89,6 +89,7 @@ In the order of the file:
 - **The title:** `title()` / `set_title()` in `AAPP::Doc`: `Runner/Plan/Rename.pm`, `Doc::Group::chapter('header')` and two tests stop touching block 0.
 - **Type values:** `kind()` -> `type()`, `{kind}` -> `{type}`, `@KINDS` -> `@TYPES`, `kind_of_title` -> `type_of_title`; the type value `fix` -> `miniplan` (the header list key, `Runner/Plan/Start.pm`, the pre-done payload's `type` in `AAPP::Plan`).
 - **`AAPP::MiniPlan`'s names** follow the same words: its `%KINDS` (issue, amendment) -> `%TYPES`, a mini plan's `{kind}` -> `{type}`, the `$kind` parameters -> `$type`; its readers (`State.pm`, `Issue.pm`, `Runner/Commit/Amend.pm`, `Runner/Commit/Request.pm`, `Runner/Plan/Abort.pm`, `t/core/miniplan.t`) read `{type}`.
+- **Output fields, a clean break:** the field naming a document's type is `type` in every output: the status JSON's plan items (`Runner/Status.pm`, its own `{kind}` reads included), the `draft` JSON (`Runner/Plan/Draft.pm`), and the `freeze`, `start`, `done` and `abort` events (`Runner/Plan/Freeze.pm`, `AAPP::Plan`'s freeze event, `Runner/Plan/Start.pm`, `Runner/Plan/Done.pm`, `Runner/Plan/Abort.pm`). Fields that name something else keep `kind`: a refine's edit (`post-refine`), the next action, a group check's findings, a note's pending entry.
 - **`AAPP::State`** changes only as a caller (the reader, prefixes, `header()`, `type()`); its per-process copy and its plan readers leave in P-229.
 
 ### 2.6 Removed
@@ -130,7 +131,7 @@ Task 2.2
 Task 2.3
 - [ ] `t/core/doc.t::test_title_getter_and_setter` -> `title()` gives line 1's text, `set_title` rewrites it
 
-Moved with their functions, names unchanged: from `t/core/doc_plan.t` to `t/core/doc_head.t`: `test_headings_by_name`, `test_level3_inside_their_section`, `test_sections_added_and_removed_keep_sub_blocks`, `test_custom_block`, `test_protocol_fill_replaces_exactly`, `test_protocol_fill_writes_version_line`, `test_protocol_fill_is_idempotent`, `test_protocol_refuses_missing_duplicate_or_misordered_markers`, `test_protocol_empty_keeps_markers`; to `t/core/doc_ledger.t`: `test_ledger_number_forms`, `test_request_line_has_no_owner_part` and P-208's correction tests. Altered: `test_head_block_fields` and `test_kind_from_the_title` (to `t/core/doc_head.t`, one line per item, the type); `test_line_kinds_round_trip` is cut into one per module (`doc_head.t` header values, `doc_targets.t` Target Files lines, `doc_ledger.t` amendment lines, `doc_plan.t` findings and fixes). Checked unchanged: the other tests of `t/core/doc_plan.t` and `t/core/doc_group.t`, `t/core/doc.t`, and every test file whose change is a package prefix or a renamed header item (the full suite).
+Moved with their functions, names unchanged: from `t/core/doc_plan.t` to `t/core/doc_head.t`: `test_headings_by_name`, `test_level3_inside_their_section`, `test_sections_added_and_removed_keep_sub_blocks`, `test_custom_block`, `test_protocol_fill_replaces_exactly`, `test_protocol_fill_writes_version_line`, `test_protocol_fill_is_idempotent`, `test_protocol_refuses_missing_duplicate_or_misordered_markers`, `test_protocol_empty_keeps_markers`; to `t/core/doc_ledger.t`: `test_ledger_number_forms`, `test_request_line_has_no_owner_part` and P-208's correction tests. Altered: `test_head_block_fields` and `test_kind_from_the_title` (to `t/core/doc_head.t`, one line per item, the type); `test_line_kinds_round_trip` is cut into one per module (`doc_head.t` header values, `doc_targets.t` Target Files lines, `doc_ledger.t` amendment lines, `doc_plan.t` findings and fixes); the output field `type` in `t/core/output_json.t::test_group_nests_members` and `test_json_group_landing`, `t/verb/plan/start.t::test_plan_start_switches_group`, `t/verb/plan/done.t::test_plan_done_switches_group`, `t/verb/group.t::test_short_done_resolves_group`. Checked unchanged: the other tests of `t/core/doc_plan.t` and `t/core/doc_group.t`, `t/core/doc.t`, and every test file whose change is a package prefix or a renamed header item (the full suite).
 
 ### Phase 1: The marker and the templates
 - [ ] Task 1.1: `AAPP::MiniPlan::write_file` writes the version line after the doc header; `templates/documents/miniplan-template.md` and `amendment-template.md`; `plan-template.md` and `group-template.md` one line per item. Tests: Required Tests, Task 1.1; contract `lib/docs/core/miniplan.md`.
@@ -139,7 +140,7 @@ Moved with their functions, names unchanged: from `t/core/doc_plan.t` to `t/core
 - [ ] Task 2.1: The reader and the types (§2.3) in `lib/AAPP/Doc/Head.pm` and `lib/AAPP/Doc.pm`; `Doc::Plan` and `Doc::Group` take `Doc::Head` as parent; every reader call to `AAPP::Doc::Head`. Tests: Required Tests, Task 2.1; contract `lib/docs/core/doc_head.md`.
 - [ ] Task 2.2: The doc header (§2.4): `@DOC_HEADER`, `header`, `set_header`, `doc_header_lines`; the protocol block, the custom section and sections by name moved from `Doc::Plan`; `kind` and field names to `type` and `header` (§2.5) in every caller. Tests: Required Tests, Task 2.2; contract `lib/docs/core/doc_head.md`.
 - [ ] Task 2.3: The title getter and setter and `content_end` in `AAPP::Doc`; `Rename.pm`, `Doc::Group` and the tests through them. Tests: Required Tests, Task 2.3; contract `lib/docs/core/doc.md`.
-- [ ] Task 2.4: The writers outside `Doc::Head` (§2.5) through `header` / `set_header` and the templates; the renamed items in every caller. Suite green.
+- [ ] Task 2.4: The writers outside `Doc::Head` (§2.5) through `header` / `set_header` and the templates; the renamed items in every caller; `AAPP::MiniPlan`'s `type`; the output field `type`. Suite green.
 
 ### Phase 3: `AAPP::Doc::Targets` and `AAPP::Doc::Ledger`
 - [ ] Task 3.1: Move the Blast Radius lines; every caller's prefix. Tests: `t/core/doc_targets.t`, contract `lib/docs/core/doc_targets.md`. Suite green.
@@ -147,7 +148,7 @@ Moved with their functions, names unchanged: from `t/core/doc_plan.t` to `t/core
 
 ### Phase 4: Removal, verification and documentation
 - [ ] Task 4.1: Remove the PROPOSED/LOCKED note (§2.6).
-- [ ] Task 4.2: `lib/docs/core/doc_plan.md`, `lib/docs/core/doc_group.md` and `lib/docs/core/doc.md` follow the moved tests; `lib/docs/verbs/plan.md` and `lib/docs/verbs/amend.md` their names; the pre-done payload's `type` in `lib/docs/core/hooks.md` and `docs/reference/04-plugin-and-hook-engine.md`.
+- [ ] Task 4.2: `lib/docs/core/doc_plan.md`, `lib/docs/core/doc_group.md` and `lib/docs/core/doc.md` follow the moved tests; `lib/docs/verbs/plan.md`, `lib/docs/verbs/amend.md` and `lib/docs/verbs/group.md` their names; the pre-done payload's `type` in `lib/docs/core/hooks.md` and `docs/reference/04-plugin-and-hook-engine.md`; the output field `type` in `docs/reference/08-output-json.md`.
 - [ ] Task 4.3: `ARCHITECTURE.md` (structure tree, the plan text owner) and `.agents/CODEMAP.md` (`Doc`, `Doc::Head`, `Doc::Targets`, `Doc::Ledger`, `Doc::Plan`, `Doc::Group` lines).
 - [ ] Task 4.4: Full suite (`./aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
 
@@ -217,6 +218,8 @@ Moved with their functions, names unchanged: from `t/core/doc_plan.t` to `t/core
 - [ ] `lib/docs/verbs/plan.md` -> Renamed items; the PROPOSED note leaves.
 - [ ] `lib/docs/verbs/amend.md` -> Module name.
 - [ ] `docs/reference/04-plugin-and-hook-engine.md` -> The pre-done payload's `type`.
+- [ ] `docs/reference/08-output-json.md` -> The plan item's and the `draft` JSON's `type`.
+- [ ] `lib/docs/verbs/group.md` -> The done event's `type`.
 - [ ] `docs/concepts/03-two-lane-governance.md` -> Target Issue.
 - [ ] `t/core/doc.t` -> The title.
 - [ ] `t/core/doc_plan.t` -> Tests moved out.
