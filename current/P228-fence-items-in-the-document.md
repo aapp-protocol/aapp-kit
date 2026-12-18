@@ -84,33 +84,33 @@ The document is also held as flat lines per section, so every walk scans its lin
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
 
 Task 1.1
-- [ ] `t/core/doc.t::test_fence_closes_only_on_its_own_marker` -> a four-backtick fence holding a three-backtick block, a tilde fence holding backticks and a backtick fence holding tildes each stay one fence
-- [ ] `t/core/doc.t::test_heading_inside_inner_block_cuts_nothing` -> a `## ` and a `### ` line inside an inner block of a longer fence start no block and no sub-block
-- [ ] `t/core/doc.t::test_unclosed_fence_runs_to_end` -> no heading after an unclosed opener is read
-- [ ] `t/core/doc.t::test_fence_is_one_item_round_trip` -> each fence is one item of its block; read and save is byte-identical
-- [ ] `t/core/doc.t::test_cut_stops_at_stop_line` -> from the stop line (outside a fence) to the end is one block; a `## ` after it cuts nothing; a stop line inside a fence stops nothing
-- [ ] `t/core/doc.t::test_default_section_key` -> without a type's override, a block's key is the heading's own name
-- [ ] `t/core/doc.t::test_line_number_counts_items` -> a line after a fence item and inside a sub-block gets its file line number
+- [x] `t/core/doc.t::test_fence_closes_only_on_its_own_marker` -> a four-backtick fence holding a three-backtick block, a tilde fence holding backticks and a backtick fence holding tildes each stay one fence
+- [x] `t/core/doc.t::test_heading_inside_inner_block_cuts_nothing` -> a `## ` and a `### ` line inside an inner block of a longer fence start no block and no sub-block
+- [x] `t/core/doc.t::test_unclosed_fence_runs_to_end` -> no heading after an unclosed opener is read
+- [x] `t/core/doc.t::test_fence_is_one_item_round_trip` -> each fence is one item of its block; read and save is byte-identical
+- [x] `t/core/doc.t::test_cut_stops_at_stop_line` -> from the stop line (outside a fence) to the end is one block; a `## ` after it cuts nothing; a stop line inside a fence stops nothing
+- [x] `t/core/doc.t::test_default_section_key` -> without a type's override, a block's key is the heading's own name
+- [x] `t/core/doc.t::test_line_number_counts_items` -> a line after a fence item and inside a sub-block gets its file line number
 
 Task 1.2
-- [ ] `t/core/doc.t::test_heading_section_any_level` -> a `###` and a `####` section end at the next heading of the same or a higher level; an absent heading gives undef
-- [ ] `t/core/doc.t::test_heading_section_skips_fences` -> a heading line inside a fence (a four-backtick fence holding a three-backtick block included) neither starts nor ends a section
-- [ ] `t/core/doc.t::test_heading_replace_in_place` -> the first section under the heading is replaced, the lines around it unchanged; an absent heading changes nothing and gives 0
+- [x] `t/core/doc.t::test_heading_section_any_level` -> a `###` and a `####` section end at the next heading of the same or a higher level; an absent heading gives undef
+- [x] `t/core/doc.t::test_heading_section_skips_fences` -> a heading line inside a fence (a four-backtick fence holding a three-backtick block included) neither starts nor ends a section
+- [x] `t/core/doc.t::test_heading_replace_in_place` -> the first section under the heading is replaced, the lines around it unchanged; an absent heading changes nothing and gives 0
 
 Task 2.1
-- [ ] `t/core/doc_plan.t::test_sub_blocks_keep_fence_items` -> a fence item stays inside its sub-block; a heading in it opens none
-- [ ] `t/core/doc_plan.t::test_open_questions_skip_fences` -> an unchecked question inside a fence is not listed
-- [ ] `t/core/doc_group.t::test_nested_fences` -> a four-backtick fence holding a three-backtick block stays one fence in a group's Architecture & Codemap
+- [x] `t/core/doc_plan.t::test_sub_blocks_keep_fence_items` -> a fence item stays inside its sub-block; a heading in it opens none
+- [x] `t/core/doc_plan.t::test_open_questions_skip_fences` -> an unchecked question inside a fence is not listed
+- [x] `t/core/doc_group.t::test_nested_fences` -> a four-backtick fence holding a three-backtick block stays one fence in a group's Architecture & Codemap
 
 Altered: `t/core/doc.t::test_selectors_skip_fences` (the selectors see fence items, not `fenced`). Checked unchanged: the other tests of `t/core/doc.t`, `t/core/doc_plan.t` and `t/core/doc_group.t`; `t/core/pre-commit.t::test_spec_delimiter_passes_fence_lock` and the other design-lock tests; `t/core/group_docs.t` (base hashes unchanged, stamping and writing through `heading_section` / `heading_replace`); `t/core/aapp_lib.t::test_fenced_example_not_parsed` and `test_extract_plan_section` (`plan_section` through `State`); the full suite for `State`'s readers, `required_ticks` and every round trip.
 
 ### Phase 1: The fence rule and the cutter
-- [ ] Task 1.1: The fence rule (§2.1), `cut_sections` with fence items, the stop line, the default `section_key` and `line_number` (§2.2) in `lib/AAPP/Doc.pm`; `Doc::Plan::cut` calls `cut_sections`. Tests: Required Tests, Task 1.1; contract `lib/docs/core/doc.md`.
-- [ ] Task 1.2: `heading_section` and `heading_replace` (§2.4) in `lib/AAPP/Doc.pm`; `lib/AAPP/GroupDocs.pm` calls them, its `_section` and `_replace` leave. Tests: Required Tests, Task 1.2; contract `lib/docs/core/doc.md`.
+- [x] Task 1.1: The fence rule (§2.1), `cut_sections` with fence items, the stop line, the default `section_key` and `line_number` (§2.2) in `lib/AAPP/Doc.pm`; `Doc::Plan::cut` calls `cut_sections`. Tests: Required Tests, Task 1.1; contract `lib/docs/core/doc.md`.
+- [x] Task 1.2: `heading_section` and `heading_replace` (§2.4) in `lib/AAPP/Doc.pm`; `lib/AAPP/GroupDocs.pm` calls them, its `_section` and `_replace` leave. Tests: Required Tests, Task 1.2; contract `lib/docs/core/doc.md`.
 
 ### Phase 2: The walks
-- [ ] Task 2.1: `Doc::Plan`'s and `Doc::Group`'s walks over `section_list`, skipping fence items (§2.3). Tests: Required Tests, Task 2.1; contracts `lib/docs/core/doc_plan.md`, `lib/docs/core/doc_group.md`.
-- [ ] Task 2.2: `AAPP::State`'s view keeps items and its readers skip fence items; `required_ticks` in `lib/AAPP/Runner/Plan/Done.pm`; the design lock in `lib/AAPP/Hooks/PreCommit.pm` and `lib/AAPP/GroupDocs.pm` on the one fence reader. Suite green.
+- [x] Task 2.1: `Doc::Plan`'s and `Doc::Group`'s walks over `section_list`, skipping fence items (§2.3). Tests: Required Tests, Task 2.1; contracts `lib/docs/core/doc_plan.md`, `lib/docs/core/doc_group.md`.
+- [x] Task 2.2: `AAPP::State`'s view keeps items and its readers skip fence items; `required_ticks` in `lib/AAPP/Runner/Plan/Done.pm`; the design lock in `lib/AAPP/Hooks/PreCommit.pm` and `lib/AAPP/GroupDocs.pm` on the one fence reader. Suite green.
 
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: `ARCHITECTURE.md` and `.agents/CODEMAP.md`: `AAPP::Doc`'s cutter and fence items, no public fence function.
