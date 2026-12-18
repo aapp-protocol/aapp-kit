@@ -48,20 +48,20 @@ Moves out of `lib/AAPP/Runner.pm` as it is, apart from the changes listed:
 ### 2.2 `AAPP::Logger::terminal`, `ask`, `confirm` (`lib/AAPP/Logger.pm`)
 - `terminal()` → `1` when a person can answer on standard input (`-t STDIN`), else `0`. The one terminal check: `AAPP::Plan::ig_terminal`, every `-t STDIN` at a prompt site, and the `-t STDIN` tests of `AAPP::Runner::Note::Stage` and `AAPP::Hooks::WriteGuard` (piped input or not) call it. It is also the test seam: a test makes it answer `1`, as `t/core/integrate.t` does with `ig_terminal` today.
 - `ask($question, @view)` → `(RETURN_OK, $answer)` with the line trimmed (`''` at end of input), or `(RETURN_FAIL, '')` without a terminal, nothing printed. It prints the view lines, then the question without a newline, untagged, flushes, and reads one line. They go to STDOUT, or to STDERR when `$to_stderr` is set (`json`), so stdout keeps its one document. They are printed at any verbosity (a person must see what they answer). `ask` logs nothing: a question supplies a parameter the command was not given, and the command logs its outcome with that parameter afterwards (its final message, its event).
-- `confirm($question, @view)` → `(RETURN_OK, 1 | 0)` from `ask`: `1` only for the one yes pattern `^y(?:es)?$`, case ignored; anything else, empty included, is `0`. `(RETURN_FAIL, '')` without a terminal.
+- `confirm($question, $default, @view)` → `(RETURN_OK, 1 | 0)` from `ask`, or `(RETURN_FAIL, '')` without a terminal. `$default` is `1` (yes) or `0` (no). `confirm` appends the hint to the question, the default's letter capitalised: ` [Y/n] ` or ` [y/N] `; callers write no hint. The answer is one of the two letters, case ignored: `y`/`Y` is `1`, `n`/`N` is `0`; a bare Enter (`''`) takes the default; anything else is `0`, so unclear input is never consent.
 - **Callers keep their refusal text.** Without a terminal each site still returns its own message, which names the token to pass (`yes`, `confirm`, a strategy word, a slug).
 
 ### 2.3 The prompt sites
 | Site | Today | With the helpers |
 | :--- | :--- | :--- |
-| `AAPP::Runner::Release` (line 87) | prints `view`, asks *Proceed with release …? [y/N]* | `confirm` with the view |
-| `AAPP::Issue` (line 1371) | *Let the tracker keep the record? [y/N]* | `confirm` |
-| `AAPP::Runner::Install` (line 155) | *Add … to PATH in …? [y/N]* | `confirm` |
-| `AAPP::Runner::Plan::Abort` (line 162) | prints the summary, *Abort group …? [y/N]* | `confirm` with the summary; `$ASK_OUT` goes |
+| `AAPP::Runner::Release` (line 87) | prints `view`, asks *Proceed with release …? [y/N]* | `confirm`, default no, with the view |
+| `AAPP::Issue` (line 1371) | *Let the tracker keep the record? [y/N]* | `confirm`, default no |
+| `AAPP::Runner::Install` (line 155) | *Add … to PATH in …? [y/N]* | `confirm`, default no |
+| `AAPP::Runner::Plan::Abort` (line 162) | prints the summary, *Abort group …? [y/N]* | `confirm`, default no, with the summary; `$ASK_OUT` goes |
 | `AAPP::Plan::ig_ask` (line 3151) | *Land P-x with: squash / ff / hook / none (archive only)?* | `ask`; `ig_terminal` and `$ASK_OUT` go, `AAPP::Runner::Plan::Done`'s `local $AAPP::Plan::ASK_OUT` goes |
-| `AAPP::Runner::Plan::Draft` (`_ask`, `choose`, `editor`) | its own `_ask`; `-t STDIN` twice | `ask` and `terminal`; `_ask` goes; the offer list stays a `print_msg` step line before the question |
+| `AAPP::Runner::Plan::Draft` (`_ask`, `choose`, `editor`) | its own `_ask`; `-t STDIN` twice; *Open in $EDITOR (…)? [Y/n]* opens on anything but `n` | `ask` for the choices and `terminal`; the editor question is `confirm`, default yes; `_ask` goes; the offer list stays a `print_msg` step line before the question |
 
-The release and issue answers today also accept a padded `" y "`; `ask` trims, so the yes pattern is unchanged in effect. The group abort accepted only `y`/`Y`, the PATH question `y`/`yes`: all four now take `y` or `yes`, case ignored.
+Today the release and PATH questions also take the word `yes`, and the editor question opens on any answer but `n`. All five yes/no questions now take the letters of their hint and a bare Enter, as in §2.2.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break`
@@ -79,7 +79,7 @@ The release and issue answers today also accept a padded `" y "`; `ask` trims, s
 - [ ] Task 1.5: `t/core/runner.t`'s `%PRINTERS` adds `lib/AAPP/Signals.pm`; `test_one_printer_scan`'s line in `lib/docs/core/runner.md` names it.
 
 ### Phase 2: `terminal`, `ask`, `confirm`
-- [ ] Task 2.1: Write the failure-first tests in `t/core/runner.t` with their lines in `lib/docs/core/runner.md` (Logger's contract): `test_ask_prints_view_and_question`, `test_ask_without_terminal`, `test_ask_under_json_to_stderr`, `test_ask_at_verbosity_zero`, `test_confirm_yes_pattern`, `test_one_terminal_check`.
+- [ ] Task 2.1: Write the failure-first tests in `t/core/runner.t` with their lines in `lib/docs/core/runner.md` (Logger's contract): `test_ask_prints_view_and_question`, `test_ask_without_terminal`, `test_ask_under_json_to_stderr`, `test_ask_at_verbosity_zero`, `test_confirm_letters_and_default`, `test_one_terminal_check`.
 - [ ] Task 2.2: Add `terminal`, `ask` and `confirm` to `lib/AAPP/Logger.pm` (§2.2).
 
 ### Phase 3: The prompt sites
@@ -110,7 +110,7 @@ The release and issue answers today also accept a padded `" y "`; `ask` trims, s
   - `test_ask_without_terminal` -> without a terminal `ask` and `confirm` return `RETURN_FAIL`, print nothing and read nothing
   - `test_ask_under_json_to_stderr` -> under `json` the view and the question go to stderr and stdout holds no prompt
   - `test_ask_at_verbosity_zero` -> at verbosity 0 the view and question still print
-  - `test_confirm_yes_pattern` -> `y`, `yes`, `Y`, `YES` and ` y ` are yes; `n`, `''`, `yeah` are no
+  - `test_confirm_letters_and_default` -> the question ends ` [y/N] ` for default no and ` [Y/n] ` for default yes; `y`, `Y` and ` y ` are yes, `n` and `N` are no; a bare Enter takes the default; `yes` and `x` are no
   - `test_one_terminal_check` -> no `-t STDIN` in `lib/` or `aapp` outside `AAPP::Logger`
 - **Altered:** `t/core/runner.t::test_one_printer_scan` (Signals among the printers); `t/core/integrate.t` helper `done_asked` (the seam is `AAPP::Logger::terminal`).
 - **Checked, unchanged:** `t/core/integrate.t::test_manual_asks_in_a_terminal`, `test_manual_default_archives_without_integrating`, `test_manual_refuses_without_a_strategy`; `t/verb/plan/abort.t::test_abort_group_needs_confirm`; `t/verb/issue.t::test_switch_untracks_ledgers`; `t/core/runner.t::test_print_msg_non_ascii_no_warning`; the draft actions in `t/actions/E1.pm` (no terminal); the write-guard and note-stage suites (piped input).
@@ -159,7 +159,7 @@ The release and issue answers today also accept a padded `" y "`; `ask` trims, s
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Q1 — the editor prompt's default.** Draft's *Open in $EDITOR? [Y/n]* defaults to yes (anything but `n`). Keep it as `ask` with its own `n` test, or turn it into `confirm` (*[y/N]*, default no), so there is one yes pattern?
+*(None — design is fully specified)*
 
 ---
 
