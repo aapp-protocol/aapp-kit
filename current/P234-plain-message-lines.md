@@ -82,33 +82,33 @@ The goal: a message is plain text after the line's own tag and command. Icons an
 Each task applies §2.2 and §2.3 to its modules: string literals, messages built in variables or `sprintf`, and local message helpers (`$say->(…)`); it updates the tests that match the changed text in the same commit, so the suite is green after each task. Views in the same modules stay as they are.
 
 ### Phase 1: The guard
-- [ ] Task 1.1: Write `test_messages_without_icons` and `test_messages_without_repeated_prefix` in `t/core/runner.t` with their lines in `lib/docs/core/runner.md`; watch both fail, listing the sites.
+- [x] Task 1.1: Write `test_messages_without_icons` and `test_messages_without_repeated_prefix` in `t/core/runner.t` with their lines in `lib/docs/core/runner.md`; watch both fail, listing the sites.
 
 ### Phase 2: Shared library modules
-- [ ] Task 2.1: `lib/AAPP/Plan.pm` (about 120 prefixes: the plan lifecycle's refusals and steps).
-- [ ] Task 2.2: `lib/AAPP/Issue.pm`, `lib/AAPP/MiniPlan.pm`.
-- [ ] Task 2.3: `lib/AAPP/Health.pm`, `lib/AAPP/Doc.pm`, `lib/AAPP/Attribution.pm`, `lib/AAPP/Governance.pm`, `lib/AAPP/Config.pm` (its messages; the registry's glyphs and headings stay).
-- [ ] Task 2.4: `lib/AAPP/Hook.pm`, `lib/AAPP/HookDispatcher.pm`, `lib/AAPP/Paths.pm`, `lib/AAPP/Pause.pm`, `lib/AAPP/Sync.pm`, `lib/AAPP/Adoption.pm` (its messages; the checklist headings stay).
+- [x] Task 2.1: `lib/AAPP/Plan.pm` (about 120 prefixes: the plan lifecycle's refusals and steps).
+- [x] Task 2.2: `lib/AAPP/Issue.pm`, `lib/AAPP/MiniPlan.pm`.
+- [x] Task 2.3: `lib/AAPP/Health.pm`, `lib/AAPP/Doc.pm`, `lib/AAPP/Attribution.pm`, `lib/AAPP/Governance.pm`, `lib/AAPP/Config.pm` (its messages; the registry's glyphs and headings stay).
+- [x] Task 2.4: `lib/AAPP/Hook.pm`, `lib/AAPP/HookDispatcher.pm`, `lib/AAPP/Paths.pm`, `lib/AAPP/Pause.pm`, `lib/AAPP/Sync.pm`, `lib/AAPP/Adoption.pm` (its messages; the checklist headings stay).
 
 ### Phase 3: Hooks
-- [ ] Task 3.1: `lib/AAPP/Hooks/PreCommit.pm`, `lib/AAPP/Hooks/CommitMsg.pm`, `lib/AAPP/Hooks/PostRewrite.pm`, `lib/AAPP/Hooks/WriteGuard.pm` (its message text; the JSON decision document is a protocol, its `reason` a message).
+- [x] Task 3.1: `lib/AAPP/Hooks/PreCommit.pm`, `lib/AAPP/Hooks/CommitMsg.pm`, `lib/AAPP/Hooks/PostRewrite.pm`, `lib/AAPP/Hooks/WriteGuard.pm` (its message text; the JSON decision document is a protocol, its `reason` a message).
 
 ### Phase 4: Commands, one task per noun
-- [ ] Task 4.1: `plan`: `lib/AAPP/Runner/Plan.pm` and `lib/AAPP/Runner/Plan/*.pm` (`Abort`, `Active`, `Block`, `Closes`, `Commit`, `ConflictCheck`, `ConflictFree`, `Done`, `Draft`, `Freeze`, `FreezeStart`, `Queue`, `Rebase`, `Rename`, `Restore`, `Start`, `Status` (its final message only), `Tdd`, `Unblock`).
-- [ ] Task 4.2: `group`: `lib/AAPP/Runner/Group.pm` and `Group/Add`, `Done`, `Info` (its final message only), `Landing`, `Merge`, `Order`, `Remove`.
-- [ ] Task 4.3: `amend`: `lib/AAPP/Runner/Amend.pm`.
-- [ ] Task 4.4: `commit`, `note`, `ai`: `lib/AAPP/Runner/Commit.pm`, `Commit/Request.pm`, `Note.pm`, `Note/Stage.pm`, `Note/Status.pm`, `Ai.pm`, `Ai/Credits.pm`, `Ai/Lax.pm`, `Ai/None.pm`, `Ai/Notes.pm`, `Ai/Status.pm`, `Ai/Strict.pm`.
-- [ ] Task 4.5: `hooks`, `plugins`, `test`: `lib/AAPP/Runner/Hooks.pm` (its messages; the hooks list states stay), `Hooks/Hash.pm`, `Hooks/Test.pm`, `Plugins/List.pm` (its final message only), `Test.pm`.
-- [ ] Task 4.6: setup: `lib/AAPP/Runner/Init.pm`, `Install.pm`, `Upgrade.pm`, `Uninstall.pm`, `Develop.pm`.
-- [ ] Task 4.7: `release`, `offline`, `pause`, `companion`: `lib/AAPP/Runner/Release.pm`, `Offline.pm`, `Pause/Hold.pm`, `Pause/Resume.pm`, `Pause/Status.pm`, `Companion.pm`, `Companion/Add.pm`, `Companion/Push.pm`, `Companion/Remove.pm`.
-- [ ] Task 4.8: `status`: `lib/AAPP/Runner/Status.pm` (its messages and notices only; the board is a view).
+- [x] Task 4.1: `plan`: `lib/AAPP/Runner/Plan.pm` and `lib/AAPP/Runner/Plan/*.pm` (`Abort`, `Active`, `Block`, `Closes`, `Commit`, `ConflictCheck`, `ConflictFree`, `Done`, `Draft`, `Freeze`, `FreezeStart`, `Queue`, `Rebase`, `Rename`, `Restore`, `Start`, `Status` (its final message only), `Tdd`, `Unblock`).
+- [x] Task 4.2: `group`: `lib/AAPP/Runner/Group.pm` and `Group/Add`, `Done`, `Info` (its final message only), `Landing`, `Merge`, `Order`, `Remove`.
+- [x] Task 4.3: `amend`: `lib/AAPP/Runner/Amend.pm`.
+- [x] Task 4.4: `commit`, `note`, `ai`: `lib/AAPP/Runner/Commit.pm`, `Commit/Request.pm`, `Note.pm`, `Note/Stage.pm`, `Note/Status.pm`, `Ai.pm`, `Ai/Credits.pm`, `Ai/Lax.pm`, `Ai/None.pm`, `Ai/Notes.pm`, `Ai/Status.pm`, `Ai/Strict.pm`.
+- [x] Task 4.5: `hooks`, `plugins`, `test`: `lib/AAPP/Runner/Hooks.pm` (its messages; the hooks list states stay), `Hooks/Hash.pm`, `Hooks/Test.pm`, `Plugins/List.pm` (its final message only), `Test.pm`.
+- [x] Task 4.6: setup: `lib/AAPP/Runner/Init.pm`, `Install.pm`, `Upgrade.pm`, `Uninstall.pm`, `Develop.pm`.
+- [x] Task 4.7: `release`, `offline`, `pause`, `companion`: `lib/AAPP/Runner/Release.pm`, `Offline.pm`, `Pause/Hold.pm`, `Pause/Resume.pm`, `Pause/Status.pm`, `Companion.pm`, `Companion/Add.pm`, `Companion/Push.pm`, `Companion/Remove.pm`.
+- [x] Task 4.8: `status`: `lib/AAPP/Runner/Status.pm` (its messages and notices only; the board is a view).
 
 ### Phase 5: Verification & Documentation
-- [ ] Task 5.1: Both scans pass; `aapp test` (all suites) and the syntax checks are green.
-- [ ] Task 5.2: `docs/reference/10-integration-and-rebase.md` quotes the done refusal and the pre-commit reminder as they now print.
-- [ ] Task 5.3: `.agents/PROJECT.MD` §4 *Messages*: a message carries no icon and no prefix repeating the command, the hook or the outcome; a step name may lead it.
-- [ ] Task 5.4: `.agents/CODEMAP.md`: the Logger entry states the same rule next to `print_msg`.
-- [ ] Task 5.5: Every finding outside the Target Files is logged (`aapp issue log`); a trivial one inside them is fixed here.
+- [x] Task 5.1: Both scans pass; `aapp test` (all suites) and the syntax checks are green.
+- [x] Task 5.2: `docs/reference/10-integration-and-rebase.md` quotes the done refusal and the pre-commit reminder as they now print.
+- [x] Task 5.3: `.agents/PROJECT.MD` §4 *Messages*: a message carries no icon and no prefix repeating the command, the hook or the outcome; a step name may lead it.
+- [x] Task 5.4: `.agents/CODEMAP.md`: the Logger entry states the same rule next to `print_msg`.
+- [x] Task 5.5: Every finding outside the Target Files is logged (`aapp issue log`); a trivial one inside them is fixed here.
 
 ### 3.6 Test inventory
 - **New** (`t/core/runner.t`, contract `lib/docs/core/runner.md`):
