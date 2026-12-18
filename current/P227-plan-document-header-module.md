@@ -131,6 +131,12 @@ Task 2.2
 Task 2.3
 - [ ] `t/core/doc.t::test_title_getter_and_setter` -> `title()` gives line 1's text, `set_title` rewrites it
 
+Task 3.1
+- [ ] `t/core/doc_targets.t::test_target_lines_round_trip` -> through `AAPP::Doc::Targets`, Target Files and Out of Bounds lines parse and render back unchanged, and an owner's landed target line parses
+
+Task 3.2
+- [ ] `t/core/doc_ledger.t::test_amendment_lines_round_trip` -> through `AAPP::Doc::Ledger`, request, decision, deviation and correction lines parse and render back unchanged, and an owner record line parses
+
 Moved with their functions, names unchanged: from `t/core/doc_plan.t` to `t/core/doc_head.t`: `test_headings_by_name`, `test_level3_inside_their_section`, `test_sections_added_and_removed_keep_sub_blocks`, `test_custom_block`, `test_protocol_fill_replaces_exactly`, `test_protocol_fill_writes_version_line`, `test_protocol_fill_is_idempotent`, `test_protocol_refuses_missing_duplicate_or_misordered_markers`, `test_protocol_empty_keeps_markers`; to `t/core/doc_ledger.t`: `test_ledger_number_forms`, `test_request_line_has_no_owner_part` and P-208's correction tests. Altered: `test_head_block_fields` and `test_kind_from_the_title` (to `t/core/doc_head.t`, one line per item, the type); `test_line_kinds_round_trip` is cut into one per module (`doc_head.t` header values, `doc_targets.t` Target Files lines, `doc_ledger.t` amendment lines, `doc_plan.t` findings and fixes); the output field `type` in `t/core/output_json.t::test_group_nests_members` and `test_json_group_landing`, `t/verb/plan/start.t::test_plan_start_switches_group`, `t/verb/plan/done.t::test_plan_done_switches_group`, `t/verb/group.t::test_short_done_resolves_group`. Checked unchanged: the other tests of `t/core/doc_plan.t` and `t/core/doc_group.t`, `t/core/doc.t`, and every test file whose change is a package prefix or a renamed header item (the full suite).
 
 ### Phase 1: The marker and the templates
@@ -269,7 +275,6 @@ Moved with their functions, names unchanged: from `t/core/doc_plan.t` to `t/core
 - [ ] `t/core/doc_head.t` -> The reader, the types, the doc header.
 - [ ] `t/core/doc_targets.t` -> The Blast Radius lines.
 - [ ] `t/core/doc_ledger.t` -> The amendment lines.
-- [ ] `t/core/doc_plan.t` -> The plan body.
 - [ ] `t/core/doc.t` -> The title.
 - [ ] `t/core/miniplan.t` -> The version line.
 
