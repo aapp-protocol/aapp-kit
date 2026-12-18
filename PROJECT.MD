@@ -67,10 +67,10 @@ Try to keep each rule in one place only.
   the exit code of its return number (`RETURN_*` in `AAPP::Constants`); the log file
   (`aapp.logFile`) is plain text, emoji stripped.
 - **Perl fatal errors & stack traces:** Unrecoverable I/O or system errors use `die "System: <message>\n"`;
-  internal protocol or state invariant violations use `die "AAPP: <message>\n"`. `AAPP::Runner`'s
-  `$SIG{__DIE__}` handler intercepts them, formats them as `[FATAL ERROR]:[System|AAPP] <message> (file: <file> line: <line>)`
+  internal protocol or state invariant violations use `die "AAPP: <message>\n"`. `AAPP::Signals`'
+  `$SIG{__DIE__}` handler, which every command and hook installs, intercepts them, formats them as `[FATAL ERROR]:[System|AAPP] <message> (file: <file> line: <line>)`
   with caller location and full call stack trace (under `DEBUG_LEVEL >= 1`), logs to the configured log file,
-  and exits with `return_on_error()`. Never use untraced string warnings (`warn "..."`) or silent `return 0`
+  and exits with the exit code of `RETURN_ERROR`. Never use untraced string warnings (`warn "..."`) or silent `return 0`
   fallbacks for unrecoverable errors.
 - **Repository check:** the `aapp` dispatcher asserts a git repository once; commands rely on
   `REPO_ROOT` instead of re-deriving it.
