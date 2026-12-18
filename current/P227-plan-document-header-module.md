@@ -299,6 +299,7 @@ Moved with their functions, names unchanged: from `t/core/doc_plan.t` to `t/core
 
 ### Amendments
 - **R1** 2026-12-18 · P-227 · `lib/AAPP/Runner/Plan.pm` · kind_switch passes on the resolver's unreadable-plan lines (reader errors) — pending
+- **R2** 2026-12-18 · P-227 · `t/core/aapp_lib.t` · fixtures need a typed title and protocol marker — pending
 
 ---
 
