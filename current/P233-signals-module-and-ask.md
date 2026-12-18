@@ -40,7 +40,7 @@ Moves out of `lib/AAPP/Runner.pm` as it is, apart from the changes listed:
 
 - **The `__WARN__` handler (#305):** `chomp`, then `AAPP::Logger::print_msg(RETURN_WARN, "[Perl::Warning] $msg", 0)` under `local $SIG{__WARN__}` (default handling), so a warning raised while printing a warning cannot loop. Level 0: quiet never hides a Perl warning. The hand-written `log_output` and `printf STDERR` lines go.
 - **Dependencies:** `AAPP::Constants` (`DEBUG_LEVEL`, `RETURN_WARN`, `RETURN_ERROR`, `%EXIT_FOR`) and `AAPP::Logger`. Nothing from Runner.
-- **Callers of `install`:** `AAPP::Runner::run` and `AAPP::Tests::run_file` (where they call `init_signals` now), and the `run` of each hook module, right after `AAPP::Logger::hook_start`: `AAPP::Hooks::PreCommit`, `CommitMsg`, `PostCommit`, `PostRewrite`, `PreCommitDevelop`, `WriteGuard`. A hook thus gets the full set: a warning, a crash (`[FATAL ERROR]`, logged, exit code of `RETURN_ERROR`) and an interrupt are handled as in a command, and its lines carry the hook's name.
+- **Callers of `install`:** `AAPP::Runner::run` and `AAPP::Tests::run_file` (where they call `init_signals` now), and the `run` of each hook module, right after `AAPP::Logger::hook_start`: `AAPP::Hooks::PreCommit`, `CommitMsg`, `PostCommit`, `PostRewrite`, `PreCommitDevelop`, `WriteGuard`. A hook thus gets the full set: a warning, a crash (`[FATAL ERROR]`, logged, exit code of `RETURN_ERROR`) and an interrupt are handled as in a command, and its lines carry the hook's name. A crashing hook exits 1 instead of Perl's 255; git refuses on any non-zero exit and the write guard blocks only on 2, so what a crash does is unchanged.
 - **Cleanup list users:** `AAPP::Tests` changes `@AAPP::Runner::cleanups` in 4 places (lines 610, 916, 947, 1136); each becomes `add_cleanup`, or `clear_cleanups` then `add_cleanup`.
 - **Stays where it is:** the child processes' own resets and timers in `AAPP::Tests` (`$SIG{…} = 'DEFAULT'`, `local $SIG{ALRM}`), `AAPP::HookDispatcher` and `AAPP::Git`'s `local $SIG{PIPE}`: process control of one call, not the kit's handler set.
 - **Printer scan:** `t/core/runner.t`'s `%PRINTERS` lists `lib/AAPP/Signals.pm` (the FATAL path) and keeps `lib/AAPP/Runner.pm` (the renderer prints the view and the JSON document).
@@ -55,6 +55,7 @@ Moves out of `lib/AAPP/Runner.pm` as it is, apart from the changes listed:
 | Site | Today | With the helpers |
 | :--- | :--- | :--- |
 | `AAPP::Runner::Release` (line 87) | prints `view`, asks *Proceed with release …? [y/N]* | `confirm`, default no, with the view |
+| `AAPP::Runner::Release` (line 161) | *Enter initial release version [default: <v>]:*; empty takes the default | `ask`; the question keeps its `[default: <v>]` and the caller still takes it on an empty answer |
 | `AAPP::Issue` (line 1371) | *Let the tracker keep the record? [y/N]* | `confirm`, default no |
 | `AAPP::Runner::Install` (line 155) | *Add … to PATH in …? [y/N]* | `confirm`, default no |
 | `AAPP::Runner::Plan::Abort` (line 162) | prints the summary, *Abort group …? [y/N]* | `confirm`, default no, with the summary; `$ASK_OUT` goes |
@@ -83,7 +84,7 @@ Today the release and PATH questions also take the word `yes`, and the editor qu
 - [ ] Task 2.2: Add `terminal`, `ask` and `confirm` to `lib/AAPP/Logger.pm` (§2.2).
 
 ### Phase 3: The prompt sites
-- [ ] Task 3.1: `lib/AAPP/Runner/Release.pm`, `lib/AAPP/Issue.pm`, `lib/AAPP/Runner/Install.pm` use `confirm` (§2.3).
+- [ ] Task 3.1: `lib/AAPP/Runner/Release.pm` uses `confirm` for the release question and `ask` for the initial version; `lib/AAPP/Issue.pm` and `lib/AAPP/Runner/Install.pm` use `confirm` (§2.3).
 - [ ] Task 3.2: `lib/AAPP/Runner/Plan/Abort.pm` uses `confirm`; its `$ASK_OUT` goes.
 - [ ] Task 3.3: `lib/AAPP/Plan.pm`'s `ig_ask` uses `ask`; `ig_terminal` and `$ASK_OUT` go; `lib/AAPP/Runner/Plan/Done.pm` drops its `local $AAPP::Plan::ASK_OUT`; `t/core/integrate.t`'s `done_asked` makes `AAPP::Logger::terminal` answer `1`.
 - [ ] Task 3.4: `lib/AAPP/Runner/Plan/Draft.pm` uses `ask` and `terminal`; `_ask` goes.
@@ -113,7 +114,7 @@ Today the release and PATH questions also take the word `yes`, and the editor qu
   - `test_confirm_letters_and_default` -> the question ends ` [y/N] ` for default no and ` [Y/n] ` for default yes; `y`, `Y` and ` y ` are yes, `n` and `N` are no; a bare Enter takes the default; `yes` and `x` are no
   - `test_one_terminal_check` -> no `-t STDIN` in `lib/` or `aapp` outside `AAPP::Logger`
 - **Altered:** `t/core/runner.t::test_one_printer_scan` (Signals among the printers); `t/core/integrate.t` helper `done_asked` (the seam is `AAPP::Logger::terminal`).
-- **Checked, unchanged:** `t/core/integrate.t::test_manual_asks_in_a_terminal`, `test_manual_default_archives_without_integrating`, `test_manual_refuses_without_a_strategy`; `t/verb/plan/abort.t::test_abort_group_needs_confirm`; `t/verb/issue.t::test_switch_untracks_ledgers`; `t/core/runner.t::test_print_msg_non_ascii_no_warning`; the draft actions in `t/actions/E1.pm` (no terminal); the write-guard and note-stage suites (piped input).
+- **Checked, unchanged:** `t/core/integrate.t::test_manual_asks_in_a_terminal`, `test_manual_default_archives_without_integrating`, `test_manual_refuses_without_a_strategy`; `t/verb/plan/abort.t::test_abort_group_needs_confirm`; `t/verb/issue.t::test_switch_untracks_ledgers`; `t/core/runner.t::test_print_msg_non_ascii_no_warning`; the draft actions in `t/actions/E1.pm` (no terminal); `t/core/release.t::test_phase_a_gates` (no terminal without `yes`); the write-guard and note-stage suites (piped input); the suites that run hook modules in process (`t/core/write-guard.t`, `t/core/pre-commit.t`, `t/verb/commit.t`, `t/verb/plan/rebase.t`, `t/verb/companion.t`), which now install the handlers (an `eval` still catches a `die`: the handler returns under `$^S`).
 
 ---
 
@@ -138,7 +139,7 @@ Today the release and PATH questions also take the word `yes`, and the editor qu
 - [ ] `t/core/runner.t` -> printer scan; ask tests (Tasks 1.5, 2.1)
 - [ ] `lib/docs/core/runner.md` -> scan line; ask test lines (Tasks 1.5, 2.1)
 - [ ] `lib/AAPP/Logger.pm` -> `terminal`, `ask`, `confirm` (Task 2.2)
-- [ ] `lib/AAPP/Runner/Release.pm` -> `confirm` (Task 3.1)
+- [ ] `lib/AAPP/Runner/Release.pm` -> `confirm`, `ask` (Task 3.1)
 - [ ] `lib/AAPP/Issue.pm` -> `confirm` (Task 3.1)
 - [ ] `lib/AAPP/Runner/Install.pm` -> `confirm` (Task 3.1)
 - [ ] `lib/AAPP/Runner/Plan/Abort.pm` -> `confirm`; `$ASK_OUT` goes (Task 3.2)
