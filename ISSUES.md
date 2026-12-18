@@ -4,7 +4,6 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| #311 | `Low` | `CORE` | 2026-12-18 | `lib/AAPP/Runner/Note/Stage.pm` | Note::Stage's run declares my $rc twice in one scope, so loading the module warns 'masks earlier declaration' on every aapp note stage. |  | 🟡 `Incubated` |  |
 | #310 | `Medium` | `CORE` | 2026-12-15 | `lib/AAPP/Runner/Plan/Done.pm` | done archives a plan with no §3 task ticked: only Required Tests boxes and review tasks are checked |  | 🟡 `Incubated` |  |
 | #309 | `Low` | `CORE` | 2026-12-15 | `lib/AAPP` | Messages repeat the Logger tag with an icon and a [Noun] prefix: '[ amend ] 📝 [Amend] ...', '[ plan:commit ] 📝 [Plan] ...' |  | 🟡 `Incubated` |  |
 | #303 | `Medium` | `CORE` | 2026-12-13 | `lib/AAPP/CommitEngine.pm` | A failed plans commit rolls the file back but leaves it staged in .plans |  | 🟡 `Incubated` |  |

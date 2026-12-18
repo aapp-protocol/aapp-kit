@@ -13,5 +13,4 @@
 ## 📋 Queued
 ### 🔺 Urgent
 ### Normal
-- [ ] #311 -> Note::Stage's run declares my $rc twice in one scope, so loading the module warns 'masks earlier declaration' on every aapp note stage. (queued 2026-12-18)
 ### Low
