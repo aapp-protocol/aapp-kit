@@ -89,29 +89,29 @@ Today the release and PATH questions also take the word `yes`, and the editor qu
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: `AAPP::Signals` (#305)
-- [ ] Task 1.1: Write the failure-first tests in `t/core/signals.t` with their contract `lib/docs/core/signals.md`: `test_warn_through_print_msg`, `test_warn_handler_no_loop`, `test_hook_warning_names_hook`, `test_die_prints_fatal_line`, `test_interrupt_runs_cleanups`, `test_cleanups_add_and_clear`, `test_every_entry_installs`.
-- [ ] Task 1.2: Create `lib/AAPP/Signals.pm` (§2.1) and remove the moved subs and `@cleanups` from `lib/AAPP/Runner.pm`; `run` calls `AAPP::Signals::install()`.
-- [ ] Task 1.3: `AAPP::Tests::run_file` calls `install`; its four cleanup-list changes use `add_cleanup` / `clear_cleanups`.
-- [ ] Task 1.4: Each of the six hook modules calls `AAPP::Signals::install()` after `hook_start`.
-- [ ] Task 1.5: `t/core/runner.t`'s `%PRINTERS` adds `lib/AAPP/Signals.pm`; `test_one_printer_scan`'s line in `lib/docs/core/runner.md` names it.
+- [x] Task 1.1: Write the failure-first tests in `t/core/signals.t` with their contract `lib/docs/core/signals.md`: `test_warn_through_print_msg`, `test_warn_handler_no_loop`, `test_hook_warning_names_hook`, `test_die_prints_fatal_line`, `test_interrupt_runs_cleanups`, `test_cleanups_add_and_clear`, `test_every_entry_installs`.
+- [x] Task 1.2: Create `lib/AAPP/Signals.pm` (§2.1) and remove the moved subs and `@cleanups` from `lib/AAPP/Runner.pm`; `run` calls `AAPP::Signals::install()`.
+- [x] Task 1.3: `AAPP::Tests::run_file` calls `install`; its four cleanup-list changes use `add_cleanup` / `clear_cleanups`.
+- [x] Task 1.4: Each of the six hook modules calls `AAPP::Signals::install()` after `hook_start`.
+- [x] Task 1.5: `t/core/runner.t`'s `%PRINTERS` adds `lib/AAPP/Signals.pm`; `test_one_printer_scan`'s line in `lib/docs/core/runner.md` names it.
 
 ### Phase 2: `terminal`, `ask`, `confirm`
-- [ ] Task 2.1: Write the failure-first tests in `t/core/runner.t` with their lines in `lib/docs/core/runner.md` (Logger's contract): `test_ask_prints_view_and_question`, `test_ask_without_terminal`, `test_ask_under_json_to_stderr`, `test_ask_at_verbosity_zero`, `test_confirm_letters_and_default`, `test_one_terminal_check`.
-- [ ] Task 2.2: Add `terminal`, `ask` and `confirm` to `lib/AAPP/Logger.pm` (§2.2).
+- [x] Task 2.1: Write the failure-first tests in `t/core/runner.t` with their lines in `lib/docs/core/runner.md` (Logger's contract): `test_ask_prints_view_and_question`, `test_ask_without_terminal`, `test_ask_under_json_to_stderr`, `test_ask_at_verbosity_zero`, `test_confirm_letters_and_default`, `test_one_terminal_check`.
+- [x] Task 2.2: Add `terminal`, `ask` and `confirm` to `lib/AAPP/Logger.pm` (§2.2).
 
 ### Phase 3: The prompt sites
-- [ ] Task 3.1: `lib/AAPP/Runner/Release.pm` uses `confirm` for the release question and `ask` for the initial version; `lib/AAPP/Issue.pm` and `lib/AAPP/Runner/Install.pm` use `confirm` (§2.3).
-- [ ] Task 3.2: `lib/AAPP/Runner/Plan/Abort.pm` uses `confirm`; its `$ASK_OUT` goes.
-- [ ] Task 3.3: `lib/AAPP/Plan.pm`'s `ig_ask` uses `ask`; `ig_terminal` and `$ASK_OUT` go; `lib/AAPP/Runner/Plan/Done.pm` drops its `local $AAPP::Plan::ASK_OUT`; `t/core/integrate.t`'s `done_asked` makes `AAPP::Logger::terminal` answer `1`.
-- [ ] Task 3.4: `lib/AAPP/Runner/Plan/Draft.pm` uses `ask` and `terminal`; `_ask` goes.
-- [ ] Task 3.5: `lib/AAPP/Runner/Note/Stage.pm` and `lib/AAPP/Hooks/WriteGuard.pm` use `terminal` for their piped-input check.
+- [x] Task 3.1: `lib/AAPP/Runner/Release.pm` uses `confirm` for the release question and `ask` for the initial version; `lib/AAPP/Issue.pm` and `lib/AAPP/Runner/Install.pm` use `confirm` (§2.3).
+- [x] Task 3.2: `lib/AAPP/Runner/Plan/Abort.pm` uses `confirm`; its `$ASK_OUT` goes.
+- [x] Task 3.3: `lib/AAPP/Plan.pm`'s `ig_ask` uses `ask`; `ig_terminal` and `$ASK_OUT` go; `lib/AAPP/Runner/Plan/Done.pm` drops its `local $AAPP::Plan::ASK_OUT`; `t/core/integrate.t`'s `done_asked` makes `AAPP::Logger::terminal` answer `1`.
+- [x] Task 3.4: `lib/AAPP/Runner/Plan/Draft.pm` uses `ask` and `terminal`; `_ask` goes.
+- [x] Task 3.5: `lib/AAPP/Runner/Note/Stage.pm` and `lib/AAPP/Hooks/WriteGuard.pm` use `terminal` for their piped-input check.
 
 ### Phase 4: Verification & Documentation
-- [ ] Task 4.1: Run `aapp test` (all suites) and the syntax checks; the checked tests in §3.6 pass unchanged.
-- [ ] Task 4.2: `ARCHITECTURE.md`: the tree line for `Signals.pm`; `Runner.pm`'s line loses "signals, crash handling"; `Logger.pm`'s line names the questions.
-- [ ] Task 4.3: `.agents/CODEMAP.md`: the `Logger.pm` & `Runner.pm` entry names `terminal`/`ask`/`confirm` and hands signal handling and crash reporting to a new `AAPP::Signals` entry (contract `lib/docs/core/signals.md`).
-- [ ] Task 4.4: `.agents/PROJECT.MD` §4: the fatal-error rule names `AAPP::Signals`' `__DIE__` handler and its exit, not `AAPP::Runner` and `return_on_error()`.
-- [ ] Task 4.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 4.1: Run `aapp test` (all suites) and the syntax checks; the checked tests in §3.6 pass unchanged.
+- [x] Task 4.2: `ARCHITECTURE.md`: the tree line for `Signals.pm`; `Runner.pm`'s line loses "signals, crash handling"; `Logger.pm`'s line names the questions.
+- [x] Task 4.3: `.agents/CODEMAP.md`: the `Logger.pm` & `Runner.pm` entry names `terminal`/`ask`/`confirm` and hands signal handling and crash reporting to a new `AAPP::Signals` entry (contract `lib/docs/core/signals.md`).
+- [x] Task 4.4: `.agents/PROJECT.MD` §4: the fatal-error rule names `AAPP::Signals`' `__DIE__` handler and its exit, not `AAPP::Runner` and `return_on_error()`.
+- [x] Task 4.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ### 3.6 Test inventory
 - **New** (`t/core/signals.t`, contract `lib/docs/core/signals.md`):
