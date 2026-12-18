@@ -2,6 +2,7 @@
 
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #292 | `High` | `CORE` | 2026-11-25 | 2026-12-18 | `080c1150` | [P-228](P228-fence-items-in-the-document.md) - Fence Items In The Document |  |
 | #309 | `Low` | `CORE` | 2026-12-15 | 2026-12-18 | `266091ae` | [P-234](P234-plain-message-lines.md) - Plain Message Lines |  |
 | #311 | `Low` | `CORE` | 2026-12-18 | 2026-12-18 | `ea887104` | note stage keeps its observed result in a variable of its own, so loading Note::Stage no longer warns |  |
 | #305 | `Medium` | `CORE` | 2026-12-14 | 2026-12-18 | `4cbc787e` | [P-233](P233-signals-module-and-ask.md) - Signals Module And Ask |  |
