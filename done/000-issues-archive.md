@@ -2,6 +2,7 @@
 
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #305 | `Medium` | `CORE` | 2026-12-14 | 2026-12-18 | `4cbc787e` | [P-233](P233-signals-module-and-ask.md) - Signals Module And Ask |  |
 | #308 | `Medium` | `CORE` | 2026-12-15 | 2026-12-16 | `b527f92b` | [P-232](P232-amend-step-tag-and-file-hints.md) - Amend Step Tag And File Hints |  |
 | #304 | `Low` | `CORE` | 2026-12-13 | 2026-12-16 | `c717daa3` | The hooks' hints name 'aapp plan active clear' and 'aapp plan active <id>'. |  |
 | #307 | `Medium` | `CORE` | 2026-12-14 | 2026-12-14 | `99efe520` | [P-231](P231-group-parent-merge.md) - Group Parent Merge |  |
