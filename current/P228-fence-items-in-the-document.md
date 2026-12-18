@@ -1,5 +1,5 @@
 # 🗺️ Plan P-228: Fence Items In The Document
-* **Created:** 2026-11-25 | **Last Refined:** 2026-11-26
+* **Created:** 2026-11-25 | **Last Refined:** 2026-12-18
 * **Target Issue / Milestone:** #292
 * **Plan ID:** P-228
 * **Changelog:** Fixed: a fence in a plan document ends only on its own closing marker and is held as one item, so no reader scans for fences again
@@ -16,7 +16,7 @@
 ## 1. Context & Architectural Goal
 `AAPP::Doc::fenced` flips between inside and outside on every line of three backticks or more (#292). An inner code block inside a longer fence (a group plan's ```` ```` ```` sections holding a ```` ``` ```` block) ends the outer fence, so its lines are read as body text: a line starting `## ` there cuts a section, and a `### ` there starts a sub-block. The lines inside a fence differ in every project, so the parse must never depend on them.
 
-The document is also held as flat lines per section, so every walk scans its lines for fences again: nine calls outside `AAPP::Doc` (`Doc::Plan` 4, `Doc::Group` 1, `State` 3, `Runner/Plan/Done.pm` 1), and two modules read fences by hand with their own rule (`Hooks/PreCommit.pm`, `GroupDocs.pm`: four backticks only).
+The document is also held as flat lines per section, so every walk scans its lines for fences again: nine calls outside `AAPP::Doc` (`Doc::Plan` 4, `Doc::Group` 1, `State` 3, `Runner/Plan/Done.pm` 1), and two modules read fences by hand with their own rule (`Hooks/PreCommit.pm`, `GroupDocs.pm`: four backticks only). `GroupDocs.pm` also reads and replaces sections of `ARCHITECTURE.md` and `.agents/CODEMAP.md` (`_section`, `_replace`) with the same flip on every line of three backticks.
 
 **Goal:** the document is cut once, by one section cutter in `AAPP::Doc` that holds the fence rule. From an opening marker to its own closing marker, a fence is pure text: one item of its section. Readers walk the document's own lists and skip fence items; writers splice into the same lists. No module outside `AAPP::Doc` calls a fence function. Runs after group P-204 lands and before P-227, which then moves the header and line kinds over a document already cut into sections and fence items.
 
@@ -46,7 +46,13 @@ The document is also held as flat lines per section, so every walk scans its lin
 - The hand-written fence readers outside `AAPP::Doc` use the one fence reader: `Hooks/PreCommit.pm` (`_lock_group_fences` reads the Architecture & Codemap fence items; `_split_amendments` reads `### Amendments` by `sub_block`; its two reads, HEAD and the index, each through the reader) and `GroupDocs.pm` (in place of its own `$FENCE` check; nothing else changes there, its redesign is P-175's).
 - `AAPP::State`: its view keeps each section's items (no flattening of fence items), and its readers that scan for fences today (`_sub_lines`, the Required Test Files reader, `plan_progress`) skip fence items. State stays a caller only: its plan readers leave in P-229.
 
-### 2.4 Writers work in the same lists
+### 2.4 Sections of any markdown file (`AAPP::Doc`)
+- A group stamps and writes sections of `ARCHITECTURE.md` and `.agents/CODEMAP.md`, whose headings sit at any level (`##` to `####`). `AAPP::Doc` reads them on the same fence rule:
+  - `heading_section(\@lines, $heading)`: the lines under that exact heading, outside fences, up to the next heading of the same or a higher level; undef when the heading is absent.
+  - `heading_replace(\@lines, $heading, \@body)`: splices `@body` in place of the first such section (its heading line included, as `_replace` does today); 1, or 0 when the heading is absent.
+- `GroupDocs.pm` calls them; its `_section` and `_replace` leave. Where those calls sit in GroupDocs is P-175's.
+
+### 2.5 Writers work in the same lists
 - A writer returns a list reference, which is spliced into the document's own list where it belongs (`AAPP::Doc::insert` / `append`); deleting a line takes its reference out of its list (`remove`). A writer passes the list's own index (a document's `{headers}`, a section's sub-block index), so positions stay true.
 - Everything stays in memory in file order: body sections and their lines keep the order of the file. No duplicate list of the document exists anywhere; save writes the one structure.
 
@@ -70,15 +76,21 @@ Task 1.1
 - [ ] `t/core/doc.t::test_default_section_key` -> without a type's override, a block's key is the heading's own name
 - [ ] `t/core/doc.t::test_line_number_counts_items` -> a line after a fence item and inside a sub-block gets its file line number
 
+Task 1.2
+- [ ] `t/core/doc.t::test_heading_section_any_level` -> a `###` and a `####` section end at the next heading of the same or a higher level; an absent heading gives undef
+- [ ] `t/core/doc.t::test_heading_section_skips_fences` -> a heading line inside a fence (a four-backtick fence holding a three-backtick block included) neither starts nor ends a section
+- [ ] `t/core/doc.t::test_heading_replace_in_place` -> the first section under the heading is replaced, the lines around it unchanged; an absent heading changes nothing and gives 0
+
 Task 2.1
 - [ ] `t/core/doc_plan.t::test_sub_blocks_keep_fence_items` -> a fence item stays inside its sub-block; a heading in it opens none
 - [ ] `t/core/doc_plan.t::test_open_questions_skip_fences` -> an unchecked question inside a fence is not listed
 - [ ] `t/core/doc_group.t::test_nested_fences` -> a four-backtick fence holding a three-backtick block stays one fence in a group's Architecture & Codemap
 
-Altered: `t/core/doc.t::test_selectors_skip_fences` (the selectors see fence items, not `fenced`). Checked unchanged: the other tests of `t/core/doc.t`, `t/core/doc_plan.t` and `t/core/doc_group.t`; `t/core/pre-commit.t::test_spec_delimiter_passes_fence_lock` and the other design-lock tests; `t/core/group_docs.t` (base hashes unchanged); the full suite for `State`'s readers, `required_ticks` and every round trip.
+Altered: `t/core/doc.t::test_selectors_skip_fences` (the selectors see fence items, not `fenced`). Checked unchanged: the other tests of `t/core/doc.t`, `t/core/doc_plan.t` and `t/core/doc_group.t`; `t/core/pre-commit.t::test_spec_delimiter_passes_fence_lock` and the other design-lock tests; `t/core/group_docs.t` (base hashes unchanged, stamping and writing through `heading_section` / `heading_replace`); `t/core/aapp_lib.t::test_fenced_example_not_parsed` and `test_extract_plan_section` (`plan_section` through `State`); the full suite for `State`'s readers, `required_ticks` and every round trip.
 
 ### Phase 1: The fence rule and the cutter
 - [ ] Task 1.1: The fence rule (§2.1), `cut_sections` with fence items, the stop line, the default `section_key` and `line_number` (§2.2) in `lib/AAPP/Doc.pm`; `Doc::Plan::cut` calls `cut_sections`. Tests: Required Tests, Task 1.1; contract `lib/docs/core/doc.md`.
+- [ ] Task 1.2: `heading_section` and `heading_replace` (§2.4) in `lib/AAPP/Doc.pm`; `lib/AAPP/GroupDocs.pm` calls them, its `_section` and `_replace` leave. Tests: Required Tests, Task 1.2; contract `lib/docs/core/doc.md`.
 
 ### Phase 2: The walks
 - [ ] Task 2.1: `Doc::Plan`'s and `Doc::Group`'s walks over `section_list`, skipping fence items (§2.3). Tests: Required Tests, Task 2.1; contracts `lib/docs/core/doc_plan.md`, `lib/docs/core/doc_group.md`.
@@ -93,14 +105,14 @@ Altered: `t/core/doc.t::test_selectors_skip_fences` (the selectors see fence ite
 ## 💥 4. Blast Radius & System Boundaries
 
 ### 📂 Target Files (Modifications & Additions)
-- [ ] `lib/AAPP/Doc.pm` -> The fence rule; `cut_sections`, fence items, the stop line, the default `section_key`, `line_number`; fence functions private.
+- [ ] `lib/AAPP/Doc.pm` -> The fence rule; `cut_sections`, fence items, the stop line, the default `section_key`, `line_number`, `heading_section`, `heading_replace`; fence functions private.
 - [ ] `lib/AAPP/Doc/Plan.pm` -> Its cut calls `cut_sections`; its walks skip fence items.
 - [ ] `lib/AAPP/Doc/Group.pm` -> `_spec_lines` skips fence items.
 - [ ] `lib/AAPP/State.pm` -> The view keeps items; its readers skip fence items.
 - [ ] `lib/AAPP/Runner/Plan/Done.pm` -> `required_ticks` skips fence items.
 - [ ] `lib/AAPP/Hooks/PreCommit.pm` -> The design lock reads fence items and `### Amendments` through the reader.
-- [ ] `lib/AAPP/GroupDocs.pm` -> The one fence reader in place of its own `$FENCE` check.
-- [ ] `lib/docs/core/doc.md` -> The fence and cutter tests.
+- [ ] `lib/AAPP/GroupDocs.pm` -> The one fence reader in place of its own `$FENCE` check (Task 2.2); `heading_section` / `heading_replace` in place of `_section` / `_replace` (Task 1.2).
+- [ ] `lib/docs/core/doc.md` -> The fence, cutter and markdown section tests.
 - [ ] `lib/docs/core/doc_plan.md` -> The walk tests.
 - [ ] `lib/docs/core/doc_group.md` -> The nested fence test.
 - [ ] `t/core/doc.t` -> The fence rule and the cutter.
@@ -120,10 +132,11 @@ Altered: `t/core/doc.t::test_selectors_skip_fences` (the selectors see fence ite
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Caller scan (gate, before freeze):** after P-204 lands, list every fence scan on the development branch (`fenced`, `is_fence`, `$FENCE_CHAR`, hand-written backtick checks) and every `line_number` caller in `lib/` and `t/`; Target Files follow.
+* [x] **Caller scan (gate, before freeze):** done on develop after P-234. `fenced` callers are the nine of §1; hand-written checks in `Hooks/PreCommit.pm` and `GroupDocs.pm` (`$FENCE`, and `_section` / `_replace`, now §2.4); `line_number` callers are `order_check` (`Doc::Plan`, `Doc::Group`) and `_lines_check`, none in `t/`; `t/core/doc.t`'s `fenced` use is in `test_selectors_skip_fences` (Altered). Target Files as listed.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-18:** Refined after the caller scan: `AAPP::Doc` gains `heading_section` / `heading_replace` for any markdown file, in place of `GroupDocs.pm`'s `_section` / `_replace` (Task 1.2); the gate is closed.
 * **2026-11-26:** Refined: the pre-commit design lock and `GroupDocs.pm` on the one fence reader; one by-reference section cutter in `AAPP::Doc` with a stop line and the default section key; readers walk `section_list`; writers splice into the same lists; `line_number` counts items.
 * **2026-11-25:** Drafted from #292: one fence rule (a fence ends only on its own closing marker, backticks or tildes), fences held as one item in the cut, every walk skipping them by kind; after P-204, before P-227.
