@@ -297,6 +297,9 @@ Moved with their functions, names unchanged: from `t/core/doc_plan.t` to `t/core
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Ledger.pm` -> Ledger files (P-167) have no `Doc` layer.
 
+### Amendments
+- **R1** 2026-12-18 · P-227 · `lib/AAPP/Runner/Plan.pm` · kind_switch passes on the resolver's unreadable-plan lines (reader errors) — pending
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
