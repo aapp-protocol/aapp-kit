@@ -146,7 +146,7 @@ Altered: `t/core/doc.t::test_selectors_skip_fences` (the selectors see fence ite
 - [ ] `lib/AAPP/Ledger.pm` -> Ledger files have no `Doc` layer.
 
 ### Amendments
-- **R1** 2026-12-18 · P-228 · `t/core/test_repo.t` · Its sub_lines helper reads a sub-block's raw items; a fence is now one item, so it renders items to lines. — pending
+- **R1** 2026-12-18 · P-228 · `t/core/test_repo.t` · Its sub_lines helper reads a sub-block's raw items; a fence is now one item, so it renders items to lines. — approved (Lorand Veres)
 
 ---
 
