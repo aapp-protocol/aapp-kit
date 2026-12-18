@@ -147,6 +147,7 @@ Altered: `t/core/doc.t::test_selectors_skip_fences` (the selectors see fence ite
 
 ### Amendments
 - **R1** 2026-12-18 · P-228 · `t/core/test_repo.t` · Its sub_lines helper reads a sub-block's raw items; a fence is now one item, so it renders items to lines. — committed
+- **DEV-1** 2026-12-18 · `t/core/doc_plan.t` · test_level3_inside_their_section checks its sub-block's fence item opener; the plan listed it as unchanged.
 
 ---
 
