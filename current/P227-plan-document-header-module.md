@@ -68,10 +68,11 @@ In the order of the file:
 | 15 | Also Closes | O | O | – | – |
 | 16 | Base | M | M | O | O |
 | 17 | Worktree | O | O | O | O |
-| 18 | Group | O | – | – | – |
+| 18 | Group | O | – | O | – |
 | 19 | Feature Branch | – | O | – | – |
-| 20 | Members | – | M | – | – |
-| 21 | Commits | M | M | M | M |
+| 20 | Landing | – | M | – | – |
+| 21 | Members | – | M | – | – |
+| 22 | Commits | M | M | M | M |
 
 (M: `set` 1, `part` 1; O: `set` 0, `part` 1; –: `part` 0.)
 - **Ownership:** the list and each document's header values (`{doc_header}`, name to value) stay inside `Doc::Head`; no other module imports, reads or writes them.
@@ -87,6 +88,7 @@ In the order of the file:
 - **Templates:** `templates/documents/miniplan-template.md` and `amendment-template.md` (`NEW`: title, doc header in declared order, the version line, the note line, the Blast Radius section with Target Files and Out of Bounds); `AAPP::MiniPlan::write_file` (the one writer of both) reads them and fills them with `set_title` / `set_header`. `plan-template.md` and `group-template.md` follow the one-line-per-item rule; the group template stops writing `Feature Branch: none` (the line comes when the branch is cut). The kit release hook bumps the two new version lines as it does the group template's.
 - **The title:** `title()` / `set_title()` in `AAPP::Doc`: `Runner/Plan/Rename.pm`, `Doc::Group::chapter('header')` and two tests stop touching block 0.
 - **Type values:** `kind()` -> `type()`, `{kind}` -> `{type}`, `@KINDS` -> `@TYPES`, `kind_of_title` -> `type_of_title`; the type value `fix` -> `miniplan` (the header list key, `Runner/Plan/Start.pm`, the pre-done payload's `type` in `AAPP::Plan`).
+- **`AAPP::MiniPlan`'s names** follow the same words: its `%KINDS` (issue, amendment) -> `%TYPES`, a mini plan's `{kind}` -> `{type}`, the `$kind` parameters -> `$type`; its readers (`State.pm`, `Issue.pm`, `Runner/Commit/Amend.pm`, `Runner/Commit/Request.pm`, `Runner/Plan/Abort.pm`, `t/core/miniplan.t`) read `{type}`.
 - **`AAPP::State`** changes only as a caller (the reader, prefixes, `header()`, `type()`); its per-process copy and its plan readers leave in P-229.
 
 ### 2.6 Removed
@@ -154,7 +156,7 @@ Moved with their functions, names unchanged: from `t/core/doc_plan.t` to `t/core
 ## 💥 4. Blast Radius & System Boundaries
 
 ### 📂 Target Files (Modifications & Additions)
-> Snapshot of 2026-11-26 (feature branch of P-204); the caller scan is redone on the development branch after P-204 lands (§5).
+> Caller scan of 2026-12-18 (develop, after P-234).
 - [ ] `NEW FILE` -> `lib/AAPP/Doc/Head.pm` -> The types, the reader, the doc header, the protocol block, the custom section, sections by name.
 - [ ] `NEW FILE` -> `lib/AAPP/Doc/Targets.pm` -> The Blast Radius lines.
 - [ ] `NEW FILE` -> `lib/AAPP/Doc/Ledger.pm` -> The amendment lines.
@@ -178,7 +180,7 @@ Moved with their functions, names unchanged: from `t/core/doc_plan.t` to `t/core
 - [ ] `lib/AAPP/Health.pm` -> Reader and prefixes.
 - [ ] `lib/AAPP/GroupDocs.pm` -> Reader.
 - [ ] `lib/AAPP/Issue.pm` -> The miniplan head through the template and `set_header`; prefixes.
-- [ ] `lib/AAPP/MiniPlan.pm` -> `write_file` reads the templates; the version line.
+- [ ] `lib/AAPP/MiniPlan.pm` -> `write_file` reads the templates; the version line; `%TYPES`, `{type}`.
 - [ ] `lib/AAPP/Review.pm` -> Prefixes.
 - [ ] `lib/AAPP/TestRepo.pm` -> Reader, prefixes, renamed items.
 - [ ] `lib/AAPP/Tests.pm` -> Reader, prefixes; the header line helper through `header`; `%LIBRARIES` gains `doc_head`, `doc_targets`, `doc_ledger`.
@@ -188,8 +190,18 @@ Moved with their functions, names unchanged: from `t/core/doc_plan.t` to `t/core
 - [ ] `lib/AAPP/Runner/Offline.pm` -> Reader.
 - [ ] `lib/AAPP/Runner/Release.pm` -> Reader, renamed items.
 - [ ] `lib/AAPP/Runner/Status.pm` -> Renamed items.
-- [ ] `lib/AAPP/Runner/Plan/Abort.pm` -> Aborted and Abort Reason through `set_header`.
-- [ ] `lib/AAPP/Runner/Plan/Closes.pm` -> Renamed items.
+- [ ] `lib/AAPP/Runner/Plan/Abort.pm` -> Aborted and Abort Reason through `set_header`; a mini plan's `{type}`.
+- [ ] `lib/AAPP/Runner/Commit/Amend.pm` -> A mini plan's `{type}`.
+- [ ] `lib/AAPP/Runner/Commit/Request.pm` -> Prefixes (`base_parse`, `correction_render`); a mini plan's `{type}`.
+- [ ] `lib/AAPP/Runner/Group.pm` -> Reader, prefixes.
+- [ ] `lib/AAPP/Runner/Group/List.pm` -> Reader.
+- [ ] `lib/AAPP/Runner/Group/Landing.pm` -> Landing through `set_header`.
+- [ ] `lib/AAPP/Runner/Group/Check.pm` -> `header()`.
+- [ ] `lib/AAPP/Runner/Group/Info.pm` -> `header()`.
+- [ ] `lib/AAPP/Runner/Group/Merge.pm` -> `header()`.
+- [ ] `lib/AAPP/Runner/Group/Next.pm` -> `header()`.
+- [ ] `lib/AAPP/Runner/Group/Spec.pm` -> `header()`.
+- [ ] `lib/AAPP/Runner/Plan/Tdd.pm` -> Prefixes.
 - [ ] `lib/AAPP/Runner/Plan/Commit.pm` -> Reader.
 - [ ] `lib/AAPP/Runner/Plan/Done.pm` -> Reader and prefixes.
 - [ ] `lib/AAPP/Runner/Plan/Draft.pm` -> Renamed items.
@@ -223,7 +235,11 @@ Moved with their functions, names unchanged: from `t/core/doc_plan.t` to `t/core
 - [ ] `t/core/release.t` -> Renamed items.
 - [ ] `t/actions/E0.pm` -> Prefixes.
 - [ ] `t/actions/E1.pm` -> Prefixes.
+- [ ] `t/actions/E2.pm` -> `set_header`, prefixes.
 - [ ] `t/actions/E6.pm` -> Prefixes, renamed items.
+- [ ] `t/core/integrate.t` -> Renamed items, prefixes.
+- [ ] `t/core/output_json.t` -> Renamed items, prefixes.
+- [ ] `t/verb/status.t` -> Renamed items, prefixes.
 - [ ] `t/verb/commit.t` -> Reader, prefixes, renamed items.
 - [ ] `t/verb/review.t` -> Reader and prefixes.
 - [ ] `t/verb/plan_restore.t` -> Reader and prefixes.
