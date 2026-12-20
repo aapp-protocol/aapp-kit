@@ -65,7 +65,7 @@ It starts after `P-180` (`AAPP::Paths::with_lock`, used by every ledger write) i
 5. **P-171** (`P171-ledger-switch.md`): every caller onto the ledger modules, the old ledger code removed, the source scan's allow-list empty.
 6. **P-172** (`P172-release-ledger-order-and-dates.md`): fixes `#241` in `Release.pm` (numeric completion-date ordering, `Date Completed` column, fail-closed `plan_read`) and holds the reference `substr`/`index` + fail-closed pattern.
 
-**Order:** `P-167` first. `P-168` and `P-169` run in parallel after it (their Target Files are disjoint new files). `P-170` after both. `P-171` last, after `P-170`. `P-172` touches `Release.pm` only: any time before `P-171`, after #240's fix.
+**Order:** `P-167` first. `P-168` and `P-169` run in parallel after it (their Target Files are disjoint new files). `P-170` after both. `P-171` last, after `P-170`. `P-172` touches `Release.pm` only: any time before `P-171`.
 
 ## Architecture & Codemap
 *Every changed section of `ARCHITECTURE.md` and `.agents/CODEMAP.md`, written out whole in a ```` fence, under the exact heading it has (or will have) in the file. Members do not edit these files; read the sections here as the target architecture. At the group's `done` a section replaces the file's section with the same heading, or is added at the end. `aapp plan commit` records a base line above each fence: `done` refuses a section the file changed meanwhile. Write `No changes.` under a file that keeps its content.*
@@ -95,7 +95,7 @@ No changes.
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Question 1:** #240 (archive rows under Shipped Releases) breaks the next `release`. Fix it now in the issue lane, with the misplaced rows moved, or leave it to `P-168`?
+* [x] **Question 1:** #240 (archive rows under Shipped Releases) breaks the next `release`. Fix it now in the issue lane, with the misplaced rows moved, or leave it to `P-168`? Fixed in the issue lane: `done` appends at the end of Current Unreleased Cycle, and the misplaced rows were moved.
 * [x] **Question 2:** The queues stay lists and come into the group: one reader and writer for them too (`::PlanQueue` in `P-168`, `::IssueQueue` in `P-169`). Decided 2026-11-19.
 * [ ] **Modern state (gate, before freeze):** bring this group plan to the forms of P-228, P-227 and P-175: its doc header as `AAPP::Doc::Head` declares it (one line per item, Landing), its Architecture & Codemap sections stamped with `<commit> <checksum>` base lines (`### Remove` where a section goes), refresh lines `U<n>` in its ledger; redo the caller scan of every member on the code as it then is.
 
