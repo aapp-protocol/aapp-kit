@@ -55,7 +55,7 @@ Under `## Architecture & Codemap`, after the file subsections and before `<!-- A
 
 **Refresh lines** are a series of the Amendments Ledger, `U<n>` (update), under `### Refreshes`: `` - **U<n>** <date> · `<file>` · § <heading> · changed by P-<id> (`<commit>`) — open `` (`removed by` when the section is gone).
 - Parser and renderer are `AAPP::Doc::Ledger`'s (`refresh_parse`, `refresh_render`; `%LEDGER_SERIES` gains `U`, no ranges). The file is read from the left, the state (last ` — `) and the cause (last ` · `) from the right: a heading may hold both signs.
-- They are written, numbered and closed by the kit's ledger functions (`AAPP::Plan::ledger_append`, `ledger_next`, `AAPP::State::amend_refreshes`), which make a missing ledger section.
+- They are written, numbered and closed by the kit's ledger functions (`AAPP::Plan::ledger_append`, `ledger_next`, `AAPP::State::amend_refreshes`), which make a missing ledger section. `### Refreshes` is made with the first refresh line only: no other ledger write adds it.
 
 **Notification at landing.** Once a group's `done` has landed (`AAPP::Plan::ig_run`, after `group_done_codemap`), every other group in development gets one `U<n>` line per held section that is stale now and whose text this landing changed:
 - Changed is read by comparing the section before and after: `ARCHITECTURE.md` at the parent's old tip (`parent_old`) and its new one, for the groups with the same parent branch only; `.agents/CODEMAP.md` at the tip of the `agents` branch before and after `group_done_codemap`, for every group. A section inside a replaced or removed one is found the same way; a CODEMAP landing that failed, an unchanged section and older drift give no line.
@@ -64,10 +64,10 @@ Under `## Architecture & Codemap`, after the file subsections and before `<!-- A
 - The lines of one group are one plans commit, under that group's ledger lock. A group plan with uncommitted changes, a held lock or a failed commit is a notice; the landed `done` never fails for it.
 
 **`aapp group refresh <gid>`** (`AAPP::Runner::Group::Refresh`, a word of the `group` noun between `pre-group` and `post-group`), for a group ⚡ In Development, from a checkout bound to the group or a member (`owner_check`, as `aapp amend decision`) and under the same ledger lock (`amend/<group plan>`). Before start it refuses, naming `aapp plan commit`.
-1. The stale sections are listed from the committed plan. An edited section or `### Remove` line that is not among them is refused before anything is written: it goes through `aapp amend decision`. Deleting a base line opens nothing.
+1. The stale sections are listed from the committed plan. Any change of the plan on disk against the committed one outside their entries (the section or `### Remove` line, its base line, `No changes.` under its file) is refused before anything is written, naming where it is: another section, the header, §1, §3, §5 or the ledger would otherwise slip into this commit. A design edit goes through `aapp amend decision`. Deleting a base line opens nothing.
 2. Each stale section is then read in the plan as it is on disk:
-   - **its base line is older than the parent:** a three-way merge (`git merge-file` through `AAPP::Git::Tree::merge_file`, `NEW`) of the text at its base line's commit, the parent's text and the plan's text. The result and the new base line go into the plan, with conflict markers when it does not merge;
-   - **conflict markers are left:** it waits for the person;
+   - **conflict markers are left:** it waits for the person, also when the parent moved meanwhile: nothing is merged on top of markers;
+   - **its base line is older than the parent, without markers:** a three-way merge (`git merge-file` through `AAPP::Git::Tree::merge_file`, `NEW`) of the text at its base line's commit, the parent's text and the plan's text. The result and the new base line go into the plan, with conflict markers when it does not merge;
    - **its base line is the parent's, without markers:** it is settled (a merge made by an earlier run);
    - **its base line, or the whole entry, was deleted by the person:** it is settled by hand; a section still there gets its new base (`new` when the file lacks the heading).
 3. **By hand** are the cases a merge cannot decide: the section is gone from the file, a `new` section is there now, the base commit is unreachable, or the section of a `### Remove` line changed (its new text would be deleted unread). `refresh` names each with what to do: update the section and delete its base line, or delete the entry; for a removal, deleting the base line confirms it.
@@ -116,7 +116,7 @@ Task 1.1
 
 Task 1.2
 - [ ] `t/core/doc_ledger.t::test_refresh_line_round_trip` -> a `U<n>` line, open, refreshed, `changed by` and `removed by`, a heading holding backticks, ` · ` and ` — `, parses and renders back unchanged
-- [ ] `t/verb/group.t::test_refresh_line_makes_missing_ledger` -> a refresh line written to a group plan without an Amendments Ledger makes the section and `### Refreshes`, numbered `U1`; the next is `U2`
+- [ ] `t/verb/group.t::test_refresh_line_makes_missing_ledger` -> a refresh line written to a group plan without an Amendments Ledger makes the section and `### Refreshes`, numbered `U1`; the next is `U2`; a request or a decision never adds `### Refreshes`
 
 Task 1.3
 - [ ] `t/core/git/tree.t::test_merge_file_clean_and_conflict` -> `merge_file` merges three texts, clean or with labelled conflict markers, and tells clean, conflict and a git error apart
@@ -159,11 +159,11 @@ Task 2.3
 - [ ] `t/verb/group.t::test_refresh_clean_merge` -> with the kit's hooks installed, `group refresh` merges a cleanly changed section, writes its new base line and Decisions line and closes the `U<n>` line, in one plans commit
 - [ ] `t/verb/group.t::test_refresh_without_line` -> a stale section no landing announced is refreshed the same way, its Decisions line naming the branch and commit
 - [ ] `t/verb/group.t::test_refresh_conflict_then_resolved` -> a conflict leaves its markers in the group plan, nothing committed, a clean section merged beside it; `refresh` refuses while markers are left, and commits both once they are resolved
-- [ ] `t/verb/group.t::test_refresh_parent_moves_meanwhile` -> the parent changing the section again between two runs is merged in, not skipped
+- [ ] `t/verb/group.t::test_refresh_parent_moves_meanwhile` -> the parent changing the section again between two runs is merged in, not skipped; with conflict markers still left, nothing is merged on top of them
 - [ ] `t/verb/group.t::test_refresh_removed_section` -> a section removed from the file is named, nothing committed; kept (its base line deleted) it is stamped `new`, deleted it leaves the plan with its Decisions line, and either way the `U<n>` line closes
 - [ ] `t/verb/group.t::test_refresh_stale_removal_confirmed` -> a `### Remove` line whose section changed is named and not stamped; its base line deleted confirms it, the line deleted keeps the section
 - [ ] `t/verb/group.t::test_refresh_unreachable_base_refused` -> a base commit git cannot find refuses, naming the section; with the base line deleted, `refresh` stamps and commits it
-- [ ] `t/verb/group.t::test_refresh_other_edit_refused` -> an edited section that is not stale in the committed plan is refused, also with its base line deleted; nothing written
+- [ ] `t/verb/group.t::test_refresh_other_edit_refused` -> an edited section that is not stale in the committed plan is refused, also with its base line deleted; so is an edit of the header, §1, §3 or §5; nothing written
 - [ ] `t/verb/group.t::test_refresh_closes_settled_lines` -> an open line whose section matches again, or is no longer held, is closed with nothing to merge
 - [ ] `t/verb/group.t::test_refresh_owner_and_lock` -> `refresh` refuses from a checkout not bound to the group, and while the group's ledger lock is held
 - [ ] `t/verb/group.t::test_refresh_before_start_refused` -> a group not in development is refused, naming `aapp plan commit`
@@ -259,11 +259,12 @@ Altered: the tests of `t/core/group_docs.t` and `t/verb/group.t` whose base line
 * [x] **Question 2 (two groups holding one section):** no gate at `start`: the landing group's `done` writes a refresh line into each group holding a heading it changed or removed, and that group resolves it with `aapp group refresh <gid>` (three-way merge, markers on conflict); its `done` waits for open lines (§2.2). Decided 2026-11-19.
 * [x] **Question 3 (order):** P-175 comes after P-228 and P-227 and builds on `AAPP::Doc::Group`, `AAPP::Doc::Ledger` and `heading_section` / `heading_replace`. Decided 2026-12-18.
 * [x] **Question 4 (refresh series):** refresh lines are `U<n>` (update); `F<n>` stays the review findings'. Decided 2026-12-18.
-* [ ] **Question 5 (how a refresh passes the design lock):** `aapp plan commit` refuses design edits of a group in development, so it cannot commit a resolved conflict. Proposed in §2.2: `aapp group refresh` is the only writer → it adds a Decisions line per changed section without an `R<n>` approval, for sections stale in the committed plan only; a conflict, and any case a merge cannot decide, waits uncommitted for the person.
+* [x] **Question 5 (how a refresh passes the design lock):** `aapp plan commit` refuses design edits of a group in development, so it cannot commit a resolved conflict. `aapp group refresh` is the only writer → it adds a Decisions line per changed section without an `R<n>` approval, for sections stale in the committed plan only; a conflict, and any case a merge cannot decide, waits uncommitted for the person (§2.2). Decided 2026-12-20.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-20:** Q5 decided; `refresh` looks for conflict markers before any merge and refuses every edit outside the stale sections; `### Refreshes` is made with its first line only.
 * **2026-12-20:** Second check, from a design audit: stale is read from the committed plan; stale removals are confirmed by hand; settled refresh lines always close; landings compare sections before and after; the design lock works per entry and joins the targets; headings written with `§`; CODEMAP read from the `agents` branch everywhere; locks, JSON fields and tests added.
 * **2026-12-20:** Checked against develop after P-227: refresh commits through Decisions lines and leaves a conflict uncommitted (Q5); refresh lines written after the landing; CODEMAP bases on the `agents` branch; `check` reads the parent; the plan commit module leaves the targets, the done skill joins them.
 * **2026-12-18:** Refined against develop after P-234 and the P-228 / P-227 designs: GroupDocs reads the plan through `Doc::Group` (`docs_sections`, `docs_removals`, `set_docs_base`); refresh lines `U<n>` in `Doc::Ledger`; `merge_file` in `AAPP::Git::Tree`; the done flow through `AAPP::Plan`; the template path; one task per command with its tests; the reference pages.
