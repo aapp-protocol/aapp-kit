@@ -105,3 +105,4 @@
 | 2026-12-18 | `P-233` | [`P233-signals-module-and-ask.md`](P233-signals-module-and-ask.md) | #305 | `4cbc787e` | Signals Module And Ask |
 | 2026-12-18 | `P-234` | [`P234-plain-message-lines.md`](P234-plain-message-lines.md) | #309 | `266091ae` | Plain Message Lines |
 | 2026-12-18 | `P-228` | [`P228-fence-items-in-the-document.md`](P228-fence-items-in-the-document.md) | #292 | `080c1150` | Fence Items In The Document (tdd (13/13)) |
+| 2026-12-20 | `P-227` | [`P227-plan-document-header-module.md`](P227-plan-document-header-module.md) | none | `4f74a7f1` | Plan Document Header Module (tdd (11/11)) |
