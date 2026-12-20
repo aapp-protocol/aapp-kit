@@ -144,7 +144,6 @@ Replace the silent `// ''` fallback in `bundle` with `AAPP::Doc::Plan->plan_read
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
 ### Phase 1: Core Implementation
-- [ ] Task 1.0: Move the unreleased plan rows currently under `## 🏷️ Shipped Releases` in `.plans/done/000-archive-ledger.md` into `## ⚡ Current Unreleased Cycle` in chronological append order.
 - [ ] Task 1.1: Add `_done_rows` in `lib/AAPP/Runner/Release.pm` using native `open`, `$heading < 3` / `$parse_line < $.`, `substr`/`index`, and `reverse` (no epoch conversion or sorting).
 - [ ] Task 1.2: Update `phase_a` in `lib/AAPP/Runner/Release.pm` to build `plans_out` in `_done_rows` order (failing closed on ledger/folder mismatch).
 - [ ] Task 1.3: Update `bundle` in `lib/AAPP/Runner/Release.pm` to read plans via `AAPP::Doc::Plan->plan_read` (failing closed) and write `$p->{done_date}` into `Date Completed`.
@@ -162,7 +161,6 @@ Replace the silent `// ''` fallback in `bundle` with `AAPP::Doc::Plan->plan_read
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `.plans/done/000-archive-ledger.md` -> Move unreleased plan rows from `## 🏷️ Shipped Releases` to `## ⚡ Current Unreleased Cycle` in append order.
 - [ ] `lib/AAPP/Runner/Release.pm` -> Add `_done_rows`, build `plans_out` in reversed append order, fail-closed `plan_read` and `Date Completed` in `bundle`.
 - [ ] `t/core/release.t` -> Verify completion-date order, `Date Completed` column, and fail-closed behaviour.
 - [ ] `lib/docs/core/release.md` -> Declare contract tests for release ledger ordering and dates.
