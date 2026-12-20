@@ -106,3 +106,4 @@
 | 2026-12-18 | `P-234` | [`P234-plain-message-lines.md`](P234-plain-message-lines.md) | #309 | `266091ae` | Plain Message Lines |
 | 2026-12-18 | `P-228` | [`P228-fence-items-in-the-document.md`](P228-fence-items-in-the-document.md) | #292 | `080c1150` | Fence Items In The Document (tdd (13/13)) |
 | 2026-12-20 | `P-227` | [`P227-plan-document-header-module.md`](P227-plan-document-header-module.md) | none | `4f74a7f1` | Plan Document Header Module (tdd (11/11)) |
+| 2026-12-20 | `P-175` | [`P175-group-docs-removals-and-overlap.md`](P175-group-docs-removals-and-overlap.md) | #248 | `717c4f8b` | Group Docs Removals And Overlap (tdd (47/47)) |
