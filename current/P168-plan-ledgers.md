@@ -20,7 +20,7 @@
 Member 2 of group `P-166` (*Ledger Documents*), after `P-167`, in parallel with `P-169`. New code only: today's code stays as the reference. Read the whole group plan first: §1 Goal, §2 Shared Decisions, `## Architecture & Codemap`.
 
 The plan ledgers are written and read by hand today:
-- **Archive ledger** (`done/000-archive-ledger.md`): `done` adds a plan row (`AAPP::Plan::archive_ledger_add`, after the first separator: #240), a squash's record correction swaps its commit (`AAPP::Plan::sq_correct_records` through `archive_ledger_swap` and `archive_commit_cell`), `release` adds a release row and empties the unreleased table (`AAPP::Runner::Release::roll_ledgers`), `init` scans every row for the highest plan id (`Init.pm` next plan id), `Health` finds the file by hand.
+- **Archive ledger** (`done/000-archive-ledger.md`): `done` adds a plan row (`AAPP::Plan::archive_ledger_add`, appended at the file's end, under Current Unreleased Cycle), a squash's record correction swaps its commit (`AAPP::Plan::sq_correct_records` through `archive_ledger_swap` and `archive_commit_cell`), `release` adds a release row and empties the unreleased table (`AAPP::Runner::Release::roll_ledgers`), `init` scans every row for the highest plan id (`Init.pm` next plan id), `Health` finds the file by hand.
 - **Release ledgers** (`release/<v>/000-archive-ledger.md`): written by `release`, read by `init` and `Health`.
 - **Aborted ledger** (`aborted/000-aborted-ledger.md`): `abort` adds a row (`Runner/Plan/Abort.pm`, through the same `archive_ledger_add`), `restore` drops it (`AAPP::Plan::_aborted_ledger_drop`).
 - **Plans queue** (`plans_road_map.md`), a list: `AAPP::Plan::queue_file`, `queue_entries`, `queue_set`, `queue_prune` (used by `plan queue`, `done`, `abort`); `Runner/Status.pm` reads the file by hand for the board order; `Health` checks its sections.
@@ -57,7 +57,7 @@ While today's code exists, each row kind is checked against it on the same ledge
 - `plan_commit_swap` changes the cell `AAPP::Plan::archive_ledger_swap` changes; `::Aborted::drop` drops the row `_aborted_ledger_drop` drops.
 - `plan_ids` gives the ids `Init.pm`'s next-id scan finds.
 - `::PlanQueue`'s `entries`, `set`, `prune` give and write what `AAPP::Plan::queue_entries`, `queue_set`, `queue_prune` give and write; `entries` gives the order `Runner/Status.pm` reads.
-- Rows added go to the end of their table, not the top; `plan_add` goes under Current Unreleased Cycle (#240, unless fixed before).
+- Rows added go to the end of their table, not the top; `plan_add` goes under Current Unreleased Cycle, as `done` does today.
 `P-171` removes these tests with the old code; the fixture tests stay.
 
 ### 🔄 Migration & Compatibility Strategy
@@ -111,8 +111,7 @@ While today's code exists, each row kind is checked against it on the same ledge
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Target Issue column (gate, before freeze):** P-227 splits the plan header's `Target Issue / Milestone` into Target Issue and Milestone; the archive and aborted ledgers kept their `Target Issue / Milestone` column for this plan. Decide the column (`Target Issue`, or both), rewrite the existing rows of `done/`, `aborted/` and `release/*/` ledgers so they parse, and redo the caller scan on the code as it then is (P-227's `AAPP::Doc::Head` names). #240's lane stays the group's Question 1.
-
+* [ ] **Target Issue column (gate, before freeze):** P-227 splits the plan header's `Target Issue / Milestone` into Target Issue and Milestone; the archive and aborted ledgers kept their `Target Issue / Milestone` column for this plan. Decide the column (`Target Issue`, or both), rewrite the existing rows of `done/`, `aborted/` and `release/*/` ledgers so they parse, and redo the caller scan on the code as it then is (P-227's `AAPP::Doc::Head` names).
 ---
 
 ## 📦 6. Change Log & Refinement History
