@@ -1,6 +1,7 @@
 # 🗺️ Plan P-230: Call With Message Removal
-* **Created:** 2026-12-12 | **Last Refined:** 2026-12-12
-* **Target Issue / Milestone:** none
+* **Created:** 2026-12-12
+* **Last Refined:** 2026-12-12
+* **Target Issue:** none
 * **Plan ID:** P-230
 * **Changelog:** Changed: every function returns its message to its caller; one `print_msg` prints and logs it, its tag from the return code and the command named, by `aapp.verbosity`
 * **Commit Mode:** microcommits

@@ -1,6 +1,7 @@
 # 🗺️ Plan P-233: Signals Module And Ask
-* **Created:** 2026-12-17 | **Last Refined:** 2026-12-17
-* **Target Issue / Milestone:** #305
+* **Created:** 2026-12-17
+* **Last Refined:** 2026-12-17
+* **Target Issue:** #305
 * **Plan ID:** P-233
 * **Changelog:** Changed: a Perl warning prints and logs through print_msg in commands and hooks alike, hooks report crashes and interrupts as commands do, and every question the kit asks goes through one Logger::ask
 * **Commit Mode:** microcommits

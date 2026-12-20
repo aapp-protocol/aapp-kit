@@ -1,6 +1,7 @@
 # 🗺️ Plan P-143: Restore Lost Docs
-* **Created:** 2026-10-27 | **Last Refined:** 2026-10-27
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-27
+* **Last Refined:** 2026-10-27
+* **Target Issue:** none
 * **Plan ID:** P-143
 * **Changelog:** Fixed: the user docs cover every verb form, every setting the kit reads and the sections lost when MANUAL.md was split; duplicate reference pages are merged and settings that do not exist removed
 * **Commit Mode:** microcommits

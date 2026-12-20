@@ -1,8 +1,16 @@
-# 🗺️ Plan: AAPP v1.0.1 Core Engine, Layer 1 Write-Guard & Parser Fixes
-
-* **Created:** 2026-09-09 | **Last Refined:** 2026-09-09
-* **Target Issue / Milestone:** ISSUE-001, ISSUE-002, ISSUE-003, ISSUE-004, ISSUE-005, ISSUE-006, ISSUE-008, ISSUE-035, ISSUE-036
+# 🗺️ Plan P--8: AAPP v1.0.1 Core Engine, Layer 1 Write-Guard & Parser Fixes
+* **Created:** 2026-09-09
+* **Last Refined:** 2026-09-09
+* **Target Issue:** #1, #2, #3, #4, #5, #6, #8, #35, #36
+* **Plan ID:** P--8
+* **Changelog:**
+* **Commit Mode:**
+* **Changelog Mode:**
 * **Status:** ✅ Done
+* **Base:**
+* **Commits:**
+<!-- AAPP-PROTOCOL:START v0.9.0 -->
+<!-- AAPP-PROTOCOL:END -->
 
 ---
 

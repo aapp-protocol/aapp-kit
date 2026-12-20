@@ -1,5 +1,6 @@
 # 🧩 Group Plan P-187: Post Port Docs Overhaul
-* **Created:** 2026-11-22 | **Last Refined:** 2026-11-22
+* **Created:** 2026-11-22
+* **Last Refined:** 2026-11-22
 * **Plan ID:** P-187
 * **Changelog:** Changed: overhaul user documentation, reference specs, guides, recipes, and manuals to match the pure Perl 5.26+ kit and noun-first CLI
 * **Commit Mode:** microcommits
@@ -8,14 +9,10 @@
 * **Base:** `e31d0aac` (develop)
 * **Worktree:** .workspace/P187 (feature/post-port-docs-overhaul)
 * **Feature Branch:** feature/post-port-docs-overhaul
+* **Landing:**
 * **Members:** P-137, P-189, P-190, P-191, P-192, P-193, P-195, P-196, P-197, P-198, P-199, P-200, P-201, P-202, P-203
 * **Commits:** `1e6e732b`
-<!-- A group plan writes no code. `aapp start <group> [base <branch>]` cuts `feature/<slug>` from the parent
-     branch; members are planned with `aapp draft <slug> group P-187` (or `aapp plan join <id> P-187`) and
-     start from the feature branch. `aapp done <group>` refuses while a member is open, applies the sections
-     below, runs the pre-done gate on the feature branch and merges it into the parent. -->
-
-> **Read this whole plan before starting or resuming any member.** §1 says why the group exists and how its success is measured; §2 holds the decisions every member keeps; `## Architecture & Codemap` is the target architecture. A member's own plan is read against them.
+<!-- AAPP-PROTOCOL v0.9.0 -->
 
 ---
 
@@ -94,3 +91,7 @@ No changes.
 * **2026-11-22:** Group started: `feature/post-port-docs-overhaul` from `develop`.
 * **2026-11-22:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-22:** Group drafted.
+
+<!-- AAPP-CUSTOM -->
+## Custom project additions
+> **Read this whole plan before starting or resuming any member.** §1 says why the group exists and how its success is measured; §2 holds the decisions every member keeps; `## Architecture & Codemap` is the target architecture. A member's own plan is read against them.

@@ -1,21 +1,19 @@
 # 🧩 Group Plan P-140: Noun First Plan Commands
-* **Created:** 2026-10-27 | **Last Refined:** 2026-10-27
+* **Created:** 2026-10-27
+* **Last Refined:** 2026-10-27
 * **Plan ID:** P-140
 * **Changelog:** Changed: plan commands move under `aapp plan` (`aapp plan draft`, `aapp plan refine`, `aapp plan freeze`, …) and issue-ledger edits under `aapp issue refine`; the old top-level verbs are removed
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** ❌ Aborted
-* **Aborted:** 2026-10-28 | **Reason:** Absorbed into group P-111
+* **Aborted:** 2026-10-28
+* **Abort Reason:** Absorbed into group P-111
 * **Base:** none
 * **Feature Branch:** none
+* **Landing:**
 * **Members:** P-139, P-142, P-144, P-141
 * **Commits:** none
-<!-- A group plan writes no code. `aapp start <group> [base <branch>]` cuts `feature/<slug>` from the parent
-     branch; members are planned with `aapp draft <slug> group P-140` (or `aapp refine <id> group P-140`) and
-     start from the feature branch. `aapp done <group>` refuses while a member is open, applies the sections
-     below, runs the pre-done gate on the feature branch and merges it into the parent. -->
-
-> **Read this whole plan before starting or resuming any member.** §1 says why the group exists and how its success is measured; §2 holds the decisions every member keeps; `## Architecture & Codemap` is the target architecture. A member's own plan is read against them.
+<!-- AAPP-PROTOCOL v0.9.0 -->
 
 ---
 
@@ -76,3 +74,7 @@ No changes.
 * **2026-10-27:** `pickup` becomes its own noun (P-142); `aapp refine pickup` becomes `aapp pickup commit`.
 * **2026-10-27:** The plan words moved to P-139 and the pickup words to P-142: the group keeps the shared rules; the issue words wait here for their member.
 * **2026-10-27:** The issue-ledger words moved to their member, P-144.
+
+<!-- AAPP-CUSTOM -->
+## Custom project additions
+> **Read this whole plan before starting or resuming any member.** §1 says why the group exists and how its success is measured; §2 holds the decisions every member keeps; `## Architecture & Codemap` is the target architecture. A member's own plan is read against them.

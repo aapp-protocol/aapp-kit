@@ -1,12 +1,14 @@
 # 🗺️ Plan P-70: Help
-* **Created:** 2026-10-11 | **Last Refined:** 2026-10-11
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(if this plan was promoted from `ISSUES.md`, put the issue ID here and link this file back in that issue's `Proposed Fix / Target Plan` cell — the issue stays open until the fix ships)*
+* **Created:** 2026-10-11
+* **Last Refined:** 2026-10-11
+* **Target Issue:** none
 * **Plan ID:** P-70
 * **Changelog:** Changed: Help
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** ❌ Aborted
-* **Aborted:** 2026-10-13 | **Reason:** drafted by mistake (#120)
+* **Aborted:** 2026-10-13
+* **Abort Reason:** drafted by mistake (#120)
 * **Base:** none
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v1.0.0 -->

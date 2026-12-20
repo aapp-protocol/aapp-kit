@@ -1,6 +1,7 @@
 # 🗺️ Plan P-217: Core Commands
-* **Created:** 2026-11-24 | **Last Refined:** 2026-11-24
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-24
+* **Last Refined:** 2026-11-24
+* **Target Issue:** none
 * **Plan ID:** P-217
 * **Changelog:** Changed: status, help, test, release and develop read the grammar and answer through the result renderer; aapp help shows how to read a command line; test streams its run
 * **Commit Mode:** microcommits

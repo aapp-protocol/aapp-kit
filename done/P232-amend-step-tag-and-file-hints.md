@@ -1,6 +1,7 @@
 # 🗺️ Plan P-232: Amend Step Tag And File Hints
-* **Created:** 2026-12-16 | **Last Refined:** 2026-12-16
-* **Target Issue / Milestone:** #308
+* **Created:** 2026-12-16
+* **Last Refined:** 2026-12-16
+* **Target Issue:** #308
 * **Plan ID:** P-232
 * **Changelog:** Changed: amend's lines are tagged with their step ([ amend:approve ]), and the approve hints name the request's file
 * **Commit Mode:** microcommits

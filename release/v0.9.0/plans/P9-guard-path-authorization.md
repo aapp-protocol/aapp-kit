@@ -1,24 +1,16 @@
 # 🗺️ Plan P-9: Guard Path Authorization — External Allowlist & Tool-Matcher Coverage
-* **Created:** 2026-09-15 | **Last Refined:** 2026-09-15
-* **Target Issue / Milestone:** `#65` (external-path false denial) — also closes the matcher half of `#53`
+* **Created:** 2026-09-15
+* **Last Refined:** 2026-09-15
+* **Target Issue:** `#65` (external-path false denial) — also closes the matcher half of `#53`
 * **Plan ID:** P-9
+* **Changelog:**
+* **Commit Mode:**
+* **Changelog Mode:**
 * **Status:** ✅ Done
-<!-- Status must be exactly ONE of: 🔴 Under Review | 🟡 Refining | 🟢 Ready for Execution | 🚫 BLOCKED -->
-
-> ### ⚡ Critical Execution Invariants (Read Before Writing Code)
-> 1. **Blast Radius Lock**: You are strictly confined to the files listed under `### 📂 Target Files`. If write-guard refuses an edit, **do NOT bypass it** with shell scripts or sed — ask the user to add the file to Target Files first.
-> 2. **Changelog Requirement**: Every commit touching source code **must** update `CHANGELOG.md` (or `.plans/CHANGELOG.md`). Run syntax checks and automated tests *before* updating the changelog.
-> 3. **Attribution Trailer**: Every commit you make must include your co-author trailer.
-> 4. **Mid-Execution Bugs**:
->    - *Non-blocking*: Log in `.plans/ISSUES.md` and continue your plan.
->    - *Blocking & small*: Add file under `### 🚨 Emergency Hotfix Extensions` with a 1-sentence justification.
->    - *Blocking & substantial*: Set status to `🚫 BLOCKED`, stop, and ask the user.
-
-> ### 🔒 Execution Note: engine copies are write-protected
-> `blast-radius-guard` Section 2 hard-blocks `.githooks/*` and `.agents/skills/aapp-*`. Never edit those directly. Edit `templates/blast-radius-guard.sh` and run `aapp init` to propagate. **This plan modifies the guard itself** — after every guard change, re-run `aapp init` and re-run `tests/write-guard_test.sh` before continuing.
-
-> ### 🚧 Do NOT introduce version numbers
-> This project has no git tag and no release. `AAPP_VERSION` is a placeholder. Do not add, bump, or infer a version anywhere in this plan's execution.
+* **Base:**
+* **Commits:**
+<!-- AAPP-PROTOCOL:START v0.9.0 -->
+<!-- AAPP-PROTOCOL:END -->
 
 ---
 
@@ -289,3 +281,10 @@ git config --add aapp.allowPath "$HOME/.local/state/myagent/"
 ## 📦 6. Change Log & Refinement History
 * **2026-09-15 (Refinement):** Refined blueprint based on architectural review: added Google Antigravity (`$HOME/.gemini/`) to §E.1 built-in defaults for multi-agent parity; formalized strict trailing-slash prefix normalization to eliminate prefix-aliasing vulnerabilities; updated Out of Bounds and Concurrent Alignment to reflect completed archival of `P-8` and `P-13`; fully resolved Open Questions 1–4; advanced status to `🟡 Refining`.
 * **2026-09-15 (Initial Draft):** Plan initialized. Scoped from an adoption defect surfaced live: a write to `~/.claude/projects/<slug>/memory/` was denied by Section 4, and probing showed every external absolute path (`~/.config`, `/tmp`, `~/notes.md`) denies identically — an all-agents defect, not a vendor quirk. Blueprint records the verified Section 2 absolute-path property that makes a user-editable allowlist safe, the traversal hazard that makes canonicalization mandatory, the configuration-location analysis rejecting `.agents/`, `.plans/`, and env vars, and the honest limits of Layer 1 given `Bash` is not interceptable.
+
+<!-- AAPP-CUSTOM -->
+## Custom project additions
+> ### 🔒 Execution Note: engine copies are write-protected
+> `blast-radius-guard` Section 2 hard-blocks `.githooks/*` and `.agents/skills/aapp-*`. Never edit those directly. Edit `templates/blast-radius-guard.sh` and run `aapp init` to propagate. **This plan modifies the guard itself** — after every guard change, re-run `aapp init` and re-run `tests/write-guard_test.sh` before continuing.
+> ### 🚧 Do NOT introduce version numbers
+> This project has no git tag and no release. `AAPP_VERSION` is a placeholder. Do not add, bump, or infer a version anywhere in this plan's execution.

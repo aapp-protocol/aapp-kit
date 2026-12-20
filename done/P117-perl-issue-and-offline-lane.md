@@ -1,6 +1,7 @@
 # 🗺️ Plan P-117: Perl Issue And Offline Lane
-* **Created:** 2026-10-19 | **Last Refined:** 2026-10-31
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-19
+* **Last Refined:** 2026-10-31
+* **Target Issue:** none
 * **Plan ID:** P-117
 * **Changelog:** Changed: port `aapp issue` and `aapp offline` to `lib/AAPP/Runner/Issue/` (absorbing P-144 ledger words commit, branch, note) and `lib/AAPP/Runner/Offline.pm` with structured log event telemetry
 * **Commit Mode:** microcommits

@@ -1,6 +1,7 @@
 # 🗺️ Plan P-134: Perl Lifecycle Verb Tests
-* **Created:** 2026-10-24 | **Last Refined:** 2026-10-28
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-24
+* **Last Refined:** 2026-10-28
+* **Target Issue:** none
 * **Plan ID:** P-134
 * **Changelog:** Changed: the read-only and plan lifecycle verbs are tested in Perl (`t/verb/*.t`) through their Perl functions on fixtures built once per file, verified via byte-offset event slicing and dual-channel assertions per test salvage RFC and matrix
 * **Commit Mode:** microcommits

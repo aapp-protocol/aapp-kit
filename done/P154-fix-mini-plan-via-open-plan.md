@@ -1,6 +1,7 @@
 # 🗺️ Plan P-154: Fix Mini Plan Via Open Plan
-* **Created:** 2026-11-11 | **Last Refined:** 2026-11-11
-* **Target Issue / Milestone:** #222
+* **Created:** 2026-11-11
+* **Last Refined:** 2026-11-11
+* **Target Issue:** #222
 * **Plan ID:** P-154
 * **Changelog:** Changed: issue fixes open their mini plan through AAPP::MiniPlan::open_plan
 * **Commit Mode:** microcommits

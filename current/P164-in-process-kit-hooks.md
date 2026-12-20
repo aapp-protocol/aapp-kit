@@ -1,6 +1,7 @@
 # 🗺️ Plan P-164: In Process Kit Hooks
-* **Created:** 2026-11-16 | **Last Refined:** 2026-11-16
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Created:** 2026-11-16
+* **Last Refined:** 2026-11-16
+* **Target Issue:** none
 * **Plan ID:** P-164
 * **Changelog:** Changed: the kit's own commits run its git hooks in-process, without starting a Perl process per hook
 * **Commit Mode:** microcommits

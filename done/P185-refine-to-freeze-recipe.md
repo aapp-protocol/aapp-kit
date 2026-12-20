@@ -1,6 +1,7 @@
 # 🗺️ Plan P-185: Refine To Freeze Recipe
-* **Created:** 2026-11-22 | **Last Refined:** 2026-11-22
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-22
+* **Last Refined:** 2026-11-22
+* **Target Issue:** none
 * **Plan ID:** P-185
 * **Changelog:** Added: cookbook recipe on refining a large plan until it is ready to freeze, with a worked example
 * **Commit Mode:** microcommits

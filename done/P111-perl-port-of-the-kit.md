@@ -1,5 +1,6 @@
 # 🧩 Group Plan P-111: Perl Port Of The Kit
-* **Created:** 2026-10-19 | **Last Refined:** 2026-11-03
+* **Created:** 2026-10-19
+* **Last Refined:** 2026-11-03
 * **Plan ID:** P-111
 * **Changelog:** Changed: port the kit runtime, hooks and test harness from bash to Perl 5.26+ with a single-pass workspace state model, decorative-only emojis and a built-in JSON engine
 * **Commit Mode:** microcommits
@@ -8,6 +9,7 @@
 * **Base:** `fa3a42e` (port/perl)
 * **Worktree:** .workspace/P111 (feature/perl-port-of-the-kit)
 * **Feature Branch:** feature/perl-port-of-the-kit
+* **Landing:**
 * **Members:** P-113, P-115, P-116, P-117, P-118, P-119, P-120, P-121, P-122, P-123, P-125, P-126, P-127, P-130, P-131, P-132, P-133, P-134, P-135, P-136, P-138, P-142, P-145, P-146, P-147, P-149, P-150, P-155, P-157, P-160, P-161, P-163
 * **Commits:** `53ce50aa`
 <!-- AAPP-PROTOCOL:START v1.0.0 -->

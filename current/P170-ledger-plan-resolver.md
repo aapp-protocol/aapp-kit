@@ -1,6 +1,8 @@
 # 🗺️ Plan P-170: Ledger Plan Resolver
-* **Created:** 2026-11-17 | **Last Refined:** 2026-11-17
-* **Target Issue / Milestone:** P-166 (Ledger Documents)
+* **Created:** 2026-11-17
+* **Last Refined:** 2026-11-17
+* **Target Issue:** none
+* **Milestone:** P-166 (Ledger Documents)
 * **Plan ID:** P-170
 * **Changelog:** Changed: archived plans are found through their ledgers, by id or by slug; the resolver gains the `aborted` and `release` scopes
 * **Commit Mode:** microcommits

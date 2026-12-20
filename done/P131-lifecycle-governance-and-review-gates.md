@@ -1,6 +1,8 @@
 # 🗺️ Plan P-131: Lifecycle Governance And Review Gates
-* **Created:** 2026-10-23 | **Last Refined:** 2026-10-28
-* **Target Issue / Milestone:** Milestone: v0.10.0
+* **Created:** 2026-10-23
+* **Last Refined:** 2026-10-28
+* **Target Issue:** none
+* **Milestone:** Milestone: v0.10.0
 * **Plan ID:** P-131
 * **Changelog:** Added: pluggable external governance protocol, configurable HITL lifecycle enforcement, and dynamic CLI prompt steering with structured telemetry
 * **Commit Mode:** microcommits

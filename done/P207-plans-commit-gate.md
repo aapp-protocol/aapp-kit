@@ -1,6 +1,7 @@
 # 🗺️ Plan P-207: Plans Commit Gate
-* **Created:** 2026-11-22 | **Last Refined:** 2026-11-23
-* **Target Issue / Milestone:** #277
+* **Created:** 2026-11-22
+* **Last Refined:** 2026-11-23
+* **Target Issue:** #277
 * **Plan ID:** P-207
 * **Changelog:** Fixed: a kit command commits a plan only when every change in it came through the kit; hand and agent edits go in through aapp plan commit alone, past its design lock
 * **Commit Mode:** microcommits

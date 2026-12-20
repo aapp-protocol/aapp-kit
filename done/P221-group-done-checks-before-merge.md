@@ -1,6 +1,7 @@
 # 🗺️ Plan P-221: Group Done Checks Before Merge
-* **Created:** 2026-11-24 | **Last Refined:** 2026-11-24
-* **Target Issue / Milestone:** #282
+* **Created:** 2026-11-24
+* **Last Refined:** 2026-11-24
+* **Target Issue:** #282
 * **Plan ID:** P-221
 * **Changelog:** Changed: Group Done Checks Before Merge
 * **Commit Mode:** microcommits

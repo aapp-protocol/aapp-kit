@@ -1,6 +1,8 @@
 # 🗺️ Plan P-132: Layered Configuration
-* **Created:** 2026-10-23 | **Last Refined:** 2026-10-24
-* **Target Issue / Milestone:** Group P-111 (Perl port)
+* **Created:** 2026-10-23
+* **Last Refined:** 2026-10-24
+* **Target Issue:** none
+* **Milestone:** Group P-111 (Perl port)
 * **Plan ID:** P-132
 * **Changelog:** Added: settings can be set in system and user config files above the repository; a higher level always wins
 * **Commit Mode:** microcommits

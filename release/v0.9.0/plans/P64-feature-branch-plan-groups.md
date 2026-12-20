@@ -1,13 +1,11 @@
 # 🗺️ Plan P-64: Feature Branch Plan Groups
-* **Created:** 2026-10-09 | **Last Refined:** 2026-10-09
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(if this plan was promoted from `ISSUES.md`, put the issue ID here and link this file back in that issue's `Proposed Fix / Target Plan` cell — the issue stays open until the fix ships)*
+* **Created:** 2026-10-09
+* **Last Refined:** 2026-10-09
+* **Target Issue:** none
 * **Plan ID:** P-64
 * **Changelog:** Added: group plans: a group cuts a feature branch from its parent branch, its members (`draft … group <id>`) start into it, the group's `done` merges it into the parent; group-caused fixes land on the feature branch
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `27ad4dd` (develop)
 * **Worktree:** .workspace/P64 (plan/P64-feature-branch-plan-groups)

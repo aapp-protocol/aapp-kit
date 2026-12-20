@@ -1,6 +1,8 @@
 # 🗺️ Plan P-159: Test Classes By Need
-* **Created:** 2026-11-13 | **Last Refined:** 2026-11-13
-* **Target Issue / Milestone:** After `P-134` (Group `P-111`, Perl port of the kit); before `P-158`
+* **Created:** 2026-11-13
+* **Last Refined:** 2026-11-13
+* **Target Issue:** none
+* **Milestone:** After `P-134` (Group `P-111`, Perl port of the kit); before `P-158`
 * **Plan ID:** P-159
 * **Changelog:** Changed: Kit tests sorted by what they need (text, git state, commit, git, plugin), each class run in its own environment
 * **Commit Mode:** microcommits

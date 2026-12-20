@@ -1,6 +1,7 @@
 # 🗺️ Plan P-193: Docs Ref Ids And Platform
-* **Created:** 2026-11-22 | **Last Refined:** 2026-11-22
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-22
+* **Last Refined:** 2026-11-22
+* **Target Issue:** none
 * **Plan ID:** P-193
 * **Changelog:** Changed: verify and update docs/reference/18-plan-id-allocation.md and 19-platform-verification.md against Perl runtime and test engine
 * **Commit Mode:** microcommits

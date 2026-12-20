@@ -1,13 +1,12 @@
 # 🗺️ Plan P-63: Adoption Advisories
-* **Created:** 2026-10-09 | **Last Refined:** 2026-10-10
-* **Target Issue / Milestone:** Milestone: Monorepo & Two-Context Architecture
+* **Created:** 2026-10-09
+* **Last Refined:** 2026-10-10
+* **Target Issue:** none
+* **Milestone:** Milestone: Monorepo & Two-Context Architecture
 * **Plan ID:** P-63
 * **Changelog:** Added: adoption checklist: `aapp init` writes a local setup guide of checkbox tasks to `.plans/adoption.md`; open tasks show in `aapp status`
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `20e4182` (develop)
 * **Worktree:** .workspace/P63 (plan/P63-adoption-advisories)

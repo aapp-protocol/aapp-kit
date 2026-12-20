@@ -1,13 +1,11 @@
 # 🗺️ Plan P-82: Issue Fix Safeguards
-* **Created:** 2026-10-12 | **Last Refined:** 2026-10-12
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-12
+* **Last Refined:** 2026-10-12
+* **Target Issue:** none
 * **Plan ID:** P-82
 * **Changelog:** Changed: an issue fix is held to 3 files and 25 lines (configurable) and to its declared files; plans in development are named (P-82)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `2947af4` (develop)
 * **Worktree:** .workspace/P82 (plan/P82-issue-fix-safeguards)

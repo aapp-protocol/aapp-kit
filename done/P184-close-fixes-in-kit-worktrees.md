@@ -1,6 +1,7 @@
 # 🗺️ Plan P-184: Close Fixes In Kit Worktrees
-* **Created:** 2026-11-21 | **Last Refined:** 2026-11-21
-* **Target Issue / Milestone:** #268
+* **Created:** 2026-11-21
+* **Last Refined:** 2026-11-21
+* **Target Issue:** #268
 * **Plan ID:** P-184
 * **Changelog:** Fixed: an issue whose files are in a kit worktree closes against that worktree's branch, and a close without a commit leaves the archive's commit empty
 * **Commit Mode:** microcommits

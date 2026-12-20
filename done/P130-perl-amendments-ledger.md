@@ -1,6 +1,7 @@
 # 🗺️ Plan P-130: Perl Amendments Ledger
-* **Created:** 2026-10-23 | **Last Refined:** 2026-11-06
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-23
+* **Last Refined:** 2026-11-06
+* **Target Issue:** none
 * **Plan ID:** P-130
 * **Changelog:** Changed: the amendments ledger enforces each request's owner plan and reason, checks every claim on a file across plans and ledgers, emits structured telemetry, and keeps no worktree of its own
 * **Commit Mode:** microcommits

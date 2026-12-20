@@ -1,6 +1,7 @@
 # 🗺️ Plan P-149: Ledger Status By Name
-* **Created:** 2026-11-05 | **Last Refined:** 2026-11-05
-* **Target Issue / Milestone:** #218
+* **Created:** 2026-11-05
+* **Last Refined:** 2026-11-05
+* **Target Issue:** #218
 * **Plan ID:** P-149
 * **Changelog:** Fixed: an issue row's status is read from its Status cell by name, and a queue line counts as done only when ticked
 * **Commit Mode:** microcommits

@@ -1,13 +1,11 @@
 # 🗺️ Plan P-85: One Commit Per Fix
-* **Created:** 2026-10-13 | **Last Refined:** 2026-10-13
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-13
+* **Last Refined:** 2026-10-13
+* **Target Issue:** none
 * **Plan ID:** P-85
 * **Changelog:** Changed: every issue fix is made in its own worktree and lands as one commit, the SHA its archive row names (P-85)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `a245881` (develop)
 * **Worktree:** .workspace/P85 (plan/P85-one-commit-per-fix)

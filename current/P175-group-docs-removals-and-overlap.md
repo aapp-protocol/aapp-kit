@@ -1,6 +1,7 @@
 # 🗺️ Plan P-175: Group Docs Removals And Overlap
-* **Created:** 2026-11-19 | **Last Refined:** 2026-12-18
-* **Target Issue / Milestone:** #248
+* **Created:** 2026-11-19
+* **Last Refined:** 2026-12-18
+* **Target Issue:** #248
 * **Plan ID:** P-175
 * **Changelog:** Changed: a group plan names the ARCHITECTURE.md and CODEMAP.md sections it removes, and a group whose sections another group's landing changed is told to refresh them
 * **Commit Mode:** microcommits

@@ -1,13 +1,11 @@
 # 🗺️ Plan P-89: Issue Work Queue
-* **Created:** 2026-10-15 | **Last Refined:** 2026-10-15
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-15
+* **Last Refined:** 2026-10-15
+* **Target Issue:** none
 * **Plan ID:** P-89
 * **Changelog:** Changed: the road map is a work queue in three levels; `aapp issue queue`; fixes only for queued issues; lists show severity and dates (P-89)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `6cf5dba` (develop)
 * **Worktree:** .workspace/P89 (plan/P89-issue-work-queue)

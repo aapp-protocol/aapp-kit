@@ -1,6 +1,8 @@
 # 🗺️ Plan P-158: Smart Test Selection
-* **Created:** 2026-11-13 | **Last Refined:** 2026-11-13
-* **Target Issue / Milestone:** Post-`P-111` (Perl port of the kit)
+* **Created:** 2026-11-13
+* **Last Refined:** 2026-11-13
+* **Target Issue:** none
+* **Milestone:** Post-`P-111` (Perl port of the kit)
 * **Plan ID:** P-158
 * **Changelog:** Added: Smart test selection (`staged`, `changed`, `plan`) using a pre-mapped file-to-test registry, `use` cross-check, and plan/git tracking
 * **Commit Mode:** microcommits

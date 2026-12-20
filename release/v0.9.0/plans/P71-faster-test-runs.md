@@ -1,21 +1,18 @@
 # 🧩 Group Plan P-71: Faster Test Runs
-* **Created:** 2026-10-11 | **Last Refined:** 2026-10-11
+* **Created:** 2026-10-11
+* **Last Refined:** 2026-10-11
 * **Plan ID:** P-71
 * **Changelog:** Changed: `aapp test` runs suites in parallel and splits the slowest verb suites; a full run takes about a minute instead of six
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The umbrella CHANGELOG.md entry for what the whole group delivers; members keep their own entries.
-     The group's `done` writes it with the ARCHITECTURE.md commit. -->
 * **Status:** ✅ Done
 * **Base:** `150cc2b` (develop)
-* **Feature Branch:** feature/faster-test-runs
 * **Worktree:** .workspace/P71 (feature/faster-test-runs)
+* **Feature Branch:** feature/faster-test-runs
+* **Landing:**
 * **Members:** P-67, P-68
 * **Commits:** `a5e6851` (feature/faster-test-runs)
-<!-- A group plan writes no code. `aapp start <group> [base <branch>]` cuts `feature/<slug>` from the parent
-     branch; members are planned with `aapp draft <slug> group P-71` (or `aapp refine <id> group P-71`) and
-     start from the feature branch. `aapp done <group>` refuses while a member is open, applies the sections
-     below, runs the pre-done gate on the feature branch and merges it into the parent. -->
+<!-- AAPP-PROTOCOL v0.9.0 -->
 
 ---
 

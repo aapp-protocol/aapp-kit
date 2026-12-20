@@ -1,13 +1,11 @@
 # 🗺️ Plan P-88: Status Recent And Bounded
-* **Created:** 2026-10-13 | **Last Refined:** 2026-10-15
-* **Target Issue / Milestone:** #147
+* **Created:** 2026-10-13
+* **Last Refined:** 2026-10-15
+* **Target Issue:** #147
 * **Plan ID:** P-88
 * **Changelog:** Changed: `aapp status` shows recently landed changelog entries and wrapped pickup ideas
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `9dc184e` (feature/readable-and-parsable-output)
 * **Worktree:** .workspace/P88 (plan/P88-status-recent-and-bounded)

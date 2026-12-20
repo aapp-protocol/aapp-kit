@@ -1,6 +1,7 @@
 # 🗺️ Plan P-209: Scratch In Pickup
-* **Created:** 2026-11-23 | **Last Refined:** 2026-11-23
-* **Target Issue / Milestone:** #285
+* **Created:** 2026-11-23
+* **Last Refined:** 2026-11-23
+* **Target Issue:** #285
 * **Plan ID:** P-209
 * **Changelog:** Changed: a plan's scratch file lives in .plans/pickup/scratch/, kept out of git by pickup/*; aapp init no longer adds a scratch/ ignore line
 * **Commit Mode:** microcommits

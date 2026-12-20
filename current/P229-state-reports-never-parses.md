@@ -1,6 +1,7 @@
 # 🗺️ Plan P-229: State Reports Never Parses
-* **Created:** 2026-11-26 | **Last Refined:** 2026-11-26
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-26
+* **Last Refined:** 2026-11-26
+* **Target Issue:** none
 * **Plan ID:** P-229
 * **Changelog:** Changed: AAPP::State reports repository facts only; plan documents are read through their type modules, with no State step between
 * **Commit Mode:** microcommits

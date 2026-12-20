@@ -1,6 +1,7 @@
 # 🗺️ Plan P-120: Perl Commit And Integration
-* **Created:** 2026-10-19 | **Last Refined:** 2026-11-03
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-19
+* **Last Refined:** 2026-11-03
+* **Target Issue:** none
 * **Plan ID:** P-120
 * **Changelog:** Changed: Port commit, branch integration, note, and AI attribution verbs (`commit`, `note`, `ai`) to `lib/AAPP/Runner/` (`Commit.pm`, `Note.pm`, `Ai.pm`) with structured telemetry per spec
 * **Commit Mode:** microcommits

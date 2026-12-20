@@ -1,19 +1,16 @@
-# 🗺️ Plan: Universal AAPP Skills & Slash Commands (`.agents/skills/` & `.claude/skills/`)
-* **Created:** 2026-09-10 | **Last Refined:** 2026-09-13
-* **Target Issue / Milestone:** `ISSUE-061`
+# 🗺️ Plan P--3: Universal AAPP Skills & Slash Commands (`.agents/skills/` & `.claude/skills/`)
+* **Created:** 2026-09-10
+* **Last Refined:** 2026-09-13
+* **Target Issue:** `#61`
+* **Plan ID:** P--3
+* **Changelog:**
+* **Commit Mode:**
+* **Changelog Mode:**
 * **Status:** ✅ Done
-
-> ### ⚡ Critical Execution Invariants (Read Before Writing Code)
-> 1. **Blast Radius Lock**: You are strictly confined to the files listed under `### 📂 Target Files`. If write-guard refuses an edit, **do NOT bypass it** with shell scripts or sed — ask the user to add the file to Target Files first.
-> 2. **Changelog Requirement**: Every commit touching source code **must** update `CHANGELOG.md` (or `.plans/CHANGELOG.md`). Run syntax checks and automated tests *before* updating the changelog.
-> 3. **Attribution Trailer**: Every commit you make must include your co-author trailer.
-> 4. **Mid-Execution Bugs**:
->    - *Non-blocking*: Log in `.plans/ISSUES.md` and continue your plan.
->    - *Blocking & small*: Add file under `### 🚨 Emergency Hotfix Extensions` with a 1-sentence justification.
->    - *Blocking & substantial*: Set status to `🚫 BLOCKED`, stop, and ask the user.
-
-> ### 🔒 Execution Note: `.githooks/` is write-protected
-> `blast-radius-guard` hard-blocks every write to `.githooks/*` (self-protection). The engine copy is therefore **never edited directly**. Edit `templates/blast-radius-guard.sh` and run `aapp init` to propagate it into `.githooks/blast-radius-guard`. The same applies to `.agents/AGENTS.md`, which is regenerated from `templates/AGENTS.md` by the delimited-block sync.
+* **Base:**
+* **Commits:**
+<!-- AAPP-PROTOCOL:START v0.9.0 -->
+<!-- AAPP-PROTOCOL:END -->
 
 ---
 
@@ -481,3 +478,8 @@ PYEOF
 * **2026-09-10:** Verified `!` injection semantics: execution is pre-render and non-discretionary, a non-zero exit aborts the whole invocation, and a non-`allow` permission check does the same. Hardened §2.3, Task 3.4 and Open Question 3 accordingly.
 * **2026-09-10:** Verified against the slash-command spec that no command-to-command delegation exists and that shadowing a built-in is total; recorded in Open Question 1.
 * **2026-09-10:** Plan initialized from `ISSUE-061` (2026-09-10 audit sweep). Namespace, engine-sync semantics, self-protection scope and drift-test strategy specified; three open questions raised for human decision.
+
+<!-- AAPP-CUSTOM -->
+## Custom project additions
+> ### 🔒 Execution Note: `.githooks/` is write-protected
+> `blast-radius-guard` hard-blocks every write to `.githooks/*` (self-protection). The engine copy is therefore **never edited directly**. Edit `templates/blast-radius-guard.sh` and run `aapp init` to propagate it into `.githooks/blast-radius-guard`. The same applies to `.agents/AGENTS.md`, which is regenerated from `templates/AGENTS.md` by the delimited-block sync.

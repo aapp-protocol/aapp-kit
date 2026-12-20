@@ -1,13 +1,11 @@
 # 🗺️ Plan P-66: Issue Fix Changelog From The Fix
-* **Created:** 2026-10-10 | **Last Refined:** 2026-10-10
-* **Target Issue / Milestone:** #117
+* **Created:** 2026-10-10
+* **Last Refined:** 2026-10-10
+* **Target Issue:** #117
 * **Plan ID:** P-66
 * **Changelog:** Fixed: an issue fix's changelog entry describes the change; the issue log's fix cell holds links only
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `c74d986` (develop)
 * **Worktree:** .workspace/P66 (plan/P66-issue-fix-changelog-from-the-fix)

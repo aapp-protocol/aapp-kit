@@ -1,6 +1,7 @@
 # 🗺️ Plan P-202: Docs Recipes Plugins And Hooks
-* **Created:** 2026-11-22 | **Last Refined:** 2026-11-22
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-22
+* **Last Refined:** 2026-11-22
+* **Target Issue:** none
 * **Plan ID:** P-202
 * **Changelog:** Changed: verify and update docs/recipes/plugins-and-hooks/*.md against Perl HookDispatcher and plugin protocol
 * **Commit Mode:** microcommits

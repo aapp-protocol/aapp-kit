@@ -1,13 +1,12 @@
 # 🗺️ Plan P-56: Modular Cookbook And Docs Architecture
-* **Created:** 2026-10-07 | **Last Refined:** 2026-10-07
-* **Target Issue / Milestone:** Milestone v1.1.0 (Documentation & Adopter UX Architecture)
+* **Created:** 2026-10-07
+* **Last Refined:** 2026-10-07
+* **Target Issue:** none
+* **Milestone:** Milestone v1.1.0 (Documentation & Adopter UX Architecture)
 * **Plan ID:** P-56
 * **Changelog:** Added: Modular Cookbook (`COOKBOOK.md`) and topic-based recipe architecture (`docs/recipes/`)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `65959e4` (develop)
 * **Worktree:** .workspace/P56 (plan/P56-modular-cookbook-and-docs-architecture)

@@ -1,22 +1,16 @@
 # 🗺️ Plan P-22: Config-Backed Monotonic Plan ID Allocation
-* **Created:** 2026-09-19 | **Last Refined:** 2026-09-19
-* **Target Issue / Milestone:** #69
+* **Created:** 2026-09-19
+* **Last Refined:** 2026-09-19
+* **Target Issue:** #69
 * **Plan ID:** P-22
+* **Changelog:**
+* **Commit Mode:**
+* **Changelog Mode:**
 * **Status:** ✅ Done
-<!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED
-     The pre-commit hook and write-guard read this line. A 🔷 Frozen plan is an approved backlog
-     specification. A ⚡ In Development plan enforces the locked blast radius during implementation.
-     A plan whose Status says BLOCKED grants no commit rights at all. -->
-
-> ### ⚡ Critical Execution Invariants (Read Before Writing Code)
-> 1. **Blast Radius Lock**: You are strictly confined to the files listed under `### 📂 Target Files`. If write-guard refuses an edit, **do NOT bypass it** with shell scripts or sed — ask the user to add the file to Target Files first.
-> 2. **Changelog Requirement**: Every commit touching source code **must** update `CHANGELOG.md` (or `.plans/CHANGELOG.md`). Run syntax checks and automated tests *before* updating the changelog.
-> 3. **Attribution Trailer**: Respect configured repo attribution (`git config aapp.aiAttribution`). When operating in `commit` mode, append standard semantic trailers (`AI-Agent:`, `AI-Vendor:`, `AI-Model:`). Synthetic emails are forbidden.
-> 4. **Mid-Execution Bugs**:
->    - *Non-blocking*: Log in `.plans/ISSUES.md` and continue your plan.
->    - *Blocking & small*: Add file under `### 🚨 Emergency Hotfix Extensions` with a 1-sentence justification.
->    - *Blocking & substantial*: Set status to `🟥 BLOCKED`, stop, and ask the user.
-> 5. **Architecture & Codemap Sync**: If your implementation introduces new files, functions, CLI verbs, or alters architectural boundaries, you **must** update `ARCHITECTURE.md` and `.agents/CODEMAP.md` (or repo-root `CODEMAP.md`). Both files are always-allowed workspace invariants.
+* **Base:**
+* **Commits:**
+<!-- AAPP-PROTOCOL:START v0.9.0 -->
+<!-- AAPP-PROTOCOL:END -->
 
 ---
 

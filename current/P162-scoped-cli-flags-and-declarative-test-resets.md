@@ -1,6 +1,8 @@
 # 🗺️ Plan P-162: Scoped Cli Flags And Declarative Test Resets
-* **Created:** 2026-11-15 | **Last Refined:** 2026-11-15
-* **Target Issue / Milestone:** Post-`P-111` (Perl port of the kit)
+* **Created:** 2026-11-15
+* **Last Refined:** 2026-11-15
+* **Target Issue:** none
+* **Milestone:** Post-`P-111` (Perl port of the kit)
 * **Plan ID:** P-162
 * **Changelog:** Changed: Scope CLI flags with local in Runner and add per-file declarative test resets in Tests
 * **Commit Mode:** microcommits

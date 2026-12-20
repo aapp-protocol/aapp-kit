@@ -1,6 +1,7 @@
 # 🗺️ Plan P-218: Setup And Hook Commands
-* **Created:** 2026-11-24 | **Last Refined:** 2026-11-25
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-24
+* **Last Refined:** 2026-11-25
+* **Target Issue:** none
 * **Plan ID:** P-218
 * **Changelog:** Changed: the setup commands read the grammar and answer through the result renderer; hooks and plugins are nouns (hooks list, events, test, hash; plugins list); hooks test sets dry_run and AAPP_DRY_RUN; aliases come from one table
 * **Commit Mode:** microcommits

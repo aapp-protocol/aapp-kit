@@ -1,6 +1,7 @@
 # 🗺️ Plan P-222: Commit Record After Rewrite
-* **Created:** 2026-11-24 | **Last Refined:** 2026-11-24
-* **Target Issue / Milestone:** #283
+* **Created:** 2026-11-24
+* **Last Refined:** 2026-11-24
+* **Target Issue:** #283
 * **Plan ID:** P-222
 * **Changelog:** Changed: Commit Record After Rewrite
 * **Commit Mode:** microcommits

@@ -1,6 +1,7 @@
 # 🗺️ Plan P-157: Remaining Git Calls Via Accessors
-* **Created:** 2026-11-12 | **Last Refined:** 2026-11-12
-* **Target Issue / Milestone:** #229
+* **Created:** 2026-11-12
+* **Last Refined:** 2026-11-12
+* **Target Issue:** #229
 * **Plan ID:** P-157
 * **Changelog:** Changed: the rest of the kit asks git through the kit's accessors: settings, refs, branches, remotes and worktree paths without a git call each
 * **Commit Mode:** microcommits

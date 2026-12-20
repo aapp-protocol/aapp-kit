@@ -1,13 +1,11 @@
 # 🗺️ Plan P-78: Issue Branch
-* **Created:** 2026-10-12 | **Last Refined:** 2026-10-12
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-12
+* **Last Refined:** 2026-10-12
+* **Target Issue:** none
 * **Plan ID:** P-78
 * **Changelog:** Added: an issue carries the branch its fix lands on; fixing, closing and unblocking follow that branch (P-78)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Emergency Hotfixes:** #134
 * **Base:** `5df988d` (feature/issue-tracker)

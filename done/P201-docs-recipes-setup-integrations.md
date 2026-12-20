@@ -1,6 +1,7 @@
 # 🗺️ Plan P-201: Docs Recipes Setup Integrations
-* **Created:** 2026-11-22 | **Last Refined:** 2026-11-22
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-22
+* **Last Refined:** 2026-11-22
+* **Target Issue:** none
 * **Plan ID:** P-201
 * **Changelog:** Changed: verify and update getting-started and integrations recipes against Perl install, init, and hook setup
 * **Commit Mode:** microcommits

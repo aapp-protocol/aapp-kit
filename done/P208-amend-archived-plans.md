@@ -1,6 +1,7 @@
 # 🗺️ Plan P-208: Amend Archived Plans
-* **Created:** 2026-11-23 | **Last Refined:** 2026-11-23
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-23
+* **Last Refined:** 2026-11-23
+* **Target Issue:** none
 * **Plan ID:** P-208
 * **Changelog:** Added: aapp amend archived, a small correction to an archived plan, landed on the development branch and recorded in that plan
 * **Commit Mode:** microcommits

@@ -1,6 +1,7 @@
 # 🗺️ Plan P-116: Perl Hooks And Write Guard
-* **Created:** 2026-10-19 | **Last Refined:** 2026-10-24
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-19
+* **Last Refined:** 2026-10-24
+* **Target Issue:** none
 * **Plan ID:** P-116
 * **Changelog:** Changed: port `aapp-pre-commit`, `aapp-commit-msg`, `aapp-post-commit`, `aapp-post-rewrite`, `blast-radius-guard` and `AAPP::HookDispatcher` to Perl 5.26+ over `AAPP::State` with structured log event telemetry
 * **Commit Mode:** microcommits

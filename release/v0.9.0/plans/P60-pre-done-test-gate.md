@@ -1,13 +1,12 @@
 # 🗺️ Plan P-60: Pre Done Test Gate
-* **Created:** 2026-10-08 | **Last Refined:** 2026-10-08
-* **Target Issue / Milestone:** First release (reliability: a plan cannot close on red tests)
+* **Created:** 2026-10-08
+* **Last Refined:** 2026-10-08
+* **Target Issue:** none
+* **Milestone:** First release (reliability: a plan cannot close on red tests)
 * **Plan ID:** P-60
 * **Changelog:** Added: `pre-done` test gate sample: `aapp done` refuses while the project's test command fails
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `948abe7` (develop)
 * **Worktree:** .workspace/P60 (plan/P60-pre-done-test-gate)

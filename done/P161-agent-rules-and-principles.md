@@ -1,6 +1,8 @@
 # 🗺️ Plan P-161: Agent Rules And Principles
-* **Created:** 2026-11-15 | **Last Refined:** 2026-11-15
-* **Target Issue / Milestone:** Group `P-111` (Perl port of the kit)
+* **Created:** 2026-11-15
+* **Last Refined:** 2026-11-15
+* **Target Issue:** none
+* **Milestone:** Group `P-111` (Perl port of the kit)
 * **Plan ID:** P-161
 * **Changelog:** Changed: document agent review, RFC, amendment, and kit design rules in `templates/AGENTS.md` and `.agents/PROJECT.MD`
 * **Commit Mode:** microcommits

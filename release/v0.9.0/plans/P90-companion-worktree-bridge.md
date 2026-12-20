@@ -1,13 +1,11 @@
 # 🗺️ Plan P-90: Companion Repository Bridge
-* **Created:** 2026-10-16 | **Last Refined:** 2026-10-16
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-16
+* **Last Refined:** 2026-10-16
+* **Target Issue:** none
 * **Plan ID:** P-90
 * **Changelog:** Added: `aapp companion` manages companion repositories for cross-repo co-development (P-90)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `bf8f505` (develop)
 * **Worktree:** .workspace/P90 (plan/P90-companion-worktree-bridge)

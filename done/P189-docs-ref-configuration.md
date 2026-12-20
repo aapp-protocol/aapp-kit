@@ -1,6 +1,7 @@
 # 🗺️ Plan P-189: Docs Ref Configuration
-* **Created:** 2026-11-22 | **Last Refined:** 2026-11-22
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-22
+* **Last Refined:** 2026-11-22
+* **Target Issue:** none
 * **Plan ID:** P-189
 * **Changelog:** Changed: verify and update docs/reference/03-configuration-matrix.md and 15-configuration-hierarchy.md against Perl AAPP::Config
 * **Commit Mode:** microcommits

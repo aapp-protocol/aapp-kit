@@ -1,6 +1,7 @@
 # 🗺️ Plan P-126: Perl Test Runner
-* **Created:** 2026-10-19 | **Last Refined:** 2026-10-19
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-19
+* **Last Refined:** 2026-10-19
+* **Target Issue:** none
 * **Plan ID:** P-126
 * **Changelog:** Added: Perl 5.26+ test engine (`AAPP::Tests`) for the `t/` test files, with per-test fixture copies, a process-group watchdog, parallel workers and an end-of-run failure recap, run through `t/test-run` or `prove -l t/`
 * **Commit Mode:** microcommits

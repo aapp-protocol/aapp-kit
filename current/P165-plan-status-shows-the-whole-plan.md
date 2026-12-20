@@ -1,6 +1,7 @@
 # 🗺️ Plan P-165: Plan Status Shows The Whole Plan
-* **Created:** 2026-11-17 | **Last Refined:** 2026-11-17
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-17
+* **Last Refined:** 2026-11-17
+* **Target Issue:** none
 * **Plan ID:** P-165
 * **Changelog:** Changed: `aapp plan status <id>` shows the plan's amendments, tasks, review, branch and issues; the switchboard hints name working commands only
 * **Commit Mode:** microcommits

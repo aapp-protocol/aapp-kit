@@ -1,6 +1,7 @@
 # 🗺️ Plan P-179: Done Landing Words
-* **Created:** 2026-11-19 | **Last Refined:** 2026-11-22
-* **Target Issue / Milestone:** #245
+* **Created:** 2026-11-19
+* **Last Refined:** 2026-11-22
+* **Target Issue:** #245
 * **Plan ID:** P-179
 * **Changelog:** Changed: aapp done lands per aapp.integrate or a strategy word (squash, ff, hook); the integrate word and aapp.integrateTarget are gone; plans, members and groups land in their Base's parent; target <branch> is for a plan in no group only
 * **Commit Mode:** microcommits

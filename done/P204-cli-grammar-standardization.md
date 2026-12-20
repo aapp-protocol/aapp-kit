@@ -1,5 +1,6 @@
 # 🧩 Group Plan P-204: CLI Grammar Standardization
-* **Created:** 2026-11-22 | **Last Refined:** 2026-11-25
+* **Created:** 2026-11-22
+* **Last Refined:** 2026-11-25
 * **Plan ID:** P-204
 * **Changelog:** Changed: one command grammar, action before target and free text last; `aapp amend` for every plan's ledger; an `aapp group` noun
 * **Commit Mode:** microcommits
@@ -9,14 +10,10 @@
 * **Base:** `066fdcf0` (develop)
 * **Worktree:** .workspace/P204 (feature/cli-grammar-standardization)
 * **Feature Branch:** feature/cli-grammar-standardization
+* **Landing:**
 * **Members:** P-156, P-205, P-208, P-153, P-206, P-210, P-211, P-212, P-213, P-214, P-217, P-218, P-219, P-220, P-230
 * **Commits:** `f9e3fd3a`
-<!-- A group plan writes no code. `aapp start <group> [base <branch>]` cuts `feature/<slug>` from the parent
-     branch; members are planned with `aapp draft <slug> group P-204` (or `aapp plan join <id> P-204`) and
-     start from the feature branch. `aapp done <group>` refuses while a member is open, applies the sections
-     below, runs the pre-done gate on the feature branch and merges it into the parent. -->
-
-> **Read this whole plan before starting or resuming any member.** §1 says why the group exists and how its success is measured; §2 holds the decisions every member keeps; `## Architecture & Codemap` is the target architecture. A member's own plan is read against them.
+<!-- AAPP-PROTOCOL v0.9.0 -->
 
 ---
 
@@ -422,3 +419,7 @@ An issue fix is small by measure, held to a bounded scope checked mechanically a
 * **2026-11-23:** P-208 joins, second in order: `aapp amend archived`; §2 names it as the second kit write into archived plans; its lines in the sections.
 * **2026-11-23:** Architecture & Codemap sections written for P-153, P-205 and P-206; the gate ticked; `* **Members:**` follows §3; the P-152 waits leave (archived).
 * **2026-11-22:** Group drafted: goal, shared decisions, member order.
+
+<!-- AAPP-CUSTOM -->
+## Custom project additions
+> **Read this whole plan before starting or resuming any member.** §1 says why the group exists and how its success is measured; §2 holds the decisions every member keeps; `## Architecture & Codemap` is the target architecture. A member's own plan is read against them.

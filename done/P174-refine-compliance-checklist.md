@@ -1,6 +1,7 @@
 # 🗺️ Plan P-174: Refine Compliance Checklist
-* **Created:** 2026-11-19 | **Last Refined:** 2026-11-22
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-19
+* **Last Refined:** 2026-11-22
+* **Target Issue:** none
 * **Plan ID:** P-174
 * **Changelog:** Added: a refine checklist, written once into a plan's scratch file at draft; the digest, review and freeze skills read it through
 * **Commit Mode:** microcommits

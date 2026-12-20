@@ -1,6 +1,7 @@
 # 🗺️ Plan P-136: Perl Test Engine And Mock Repository Builder
-* **Created:** 2026-10-24 | **Last Refined:** 2026-10-24
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-24
+* **Last Refined:** 2026-10-24
+* **Target Issue:** none
 * **Plan ID:** P-136
 * **Changelog:** Added: update test engine `AAPP::Tests` with event log byte-offset slicing, assertion helpers, and action execution; create `AAPP::TestRepo` to build the single prepared repository
 * **Commit Mode:** microcommits

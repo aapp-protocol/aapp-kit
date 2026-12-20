@@ -1,24 +1,17 @@
 # 🗺️ Plan P-13: Plan IDs, ADR-Style Filenames & Command Shorthand Resolution
-* **Created:** 2026-09-15 | **Last Refined:** 2026-09-15
-* **Target Issue / Milestone:** Ergonomic Enhancement (Plan Lane Identity & CLI/Skill Shorthand)
+* **Created:** 2026-09-15
+* **Last Refined:** 2026-09-15
+* **Target Issue:** none
+* **Milestone:** Ergonomic Enhancement (Plan Lane Identity & CLI/Skill Shorthand)
 * **Plan ID:** P-13
+* **Changelog:**
+* **Commit Mode:**
+* **Changelog Mode:**
 * **Status:** ✅ Done
-<!-- Status must be exactly ONE of: 🔴 Under Review | 🟡 Refining | 🟢 Ready for Execution | 🚫 BLOCKED -->
-
-> ### ⚡ Critical Execution Invariants (Read Before Writing Code)
-> 1. **Blast Radius Lock**: You are strictly confined to the files listed under `### 📂 Target Files`. If write-guard refuses an edit, **do NOT bypass it** with shell scripts or sed — ask the user to add the file to Target Files first.
-> 2. **Changelog Requirement**: Every commit touching source code **must** update `CHANGELOG.md` (or `.plans/CHANGELOG.md`). Run syntax checks and automated tests *before* updating the changelog.
-> 3. **Attribution Trailer**: Every commit you make must include your co-author trailer (e.g. `Co-authored-by: Antigravity <antigravity@google.com>`).
-> 4. **Mid-Execution Bugs**:
->    - *Non-blocking*: Log in `.plans/ISSUES.md` and continue your plan.
->    - *Blocking & small*: Add file under `### 🚨 Emergency Hotfix Extensions` with a 1-sentence justification.
->    - *Blocking & substantial*: Set status to `🚫 BLOCKED`, stop, and ask the user.
-
-> ### 🔒 Execution Note: engine copies are write-protected
-> `blast-radius-guard` Section 2 hard-blocks `.githooks/*` and `.agents/skills/aapp-*`. Never edit those directly. Edit `templates/` and run `aapp init` to propagate.
-
-> ### 🚧 Do NOT introduce version numbers
-> This project has no git tag and no release. `AAPP_VERSION` is a placeholder. Do not add, bump, or infer a version anywhere in this plan's execution.
+* **Base:**
+* **Commits:**
+<!-- AAPP-PROTOCOL:START v0.9.0 -->
+<!-- AAPP-PROTOCOL:END -->
 
 ---
 
@@ -216,3 +209,9 @@ Extend `planning_health.sh` with two new integrity checks:
   2. Preserved original filenames on disk in `.plans/done/` and added `Plan ID` field to `.plans/done/000-archive-ledger.md`.
 * **2026-09-15:** Plan frozen and greenlit for execution. Blast radius locked.
 
+<!-- AAPP-CUSTOM -->
+## Custom project additions
+> ### 🔒 Execution Note: engine copies are write-protected
+> `blast-radius-guard` Section 2 hard-blocks `.githooks/*` and `.agents/skills/aapp-*`. Never edit those directly. Edit `templates/` and run `aapp init` to propagate.
+> ### 🚧 Do NOT introduce version numbers
+> This project has no git tag and no release. `AAPP_VERSION` is a placeholder. Do not add, bump, or infer a version anywhere in this plan's execution.

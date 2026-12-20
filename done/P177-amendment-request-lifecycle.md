@@ -1,6 +1,7 @@
 # 🗺️ Plan P-177: Amendment Request Lifecycle
-* **Created:** 2026-11-19 | **Last Refined:** 2026-11-19
-* **Target Issue / Milestone:** #243
+* **Created:** 2026-11-19
+* **Last Refined:** 2026-11-19
+* **Target Issue:** #243
 * **Plan ID:** P-177
 * **Changelog:** Fixed: done and abort close heading requests; a requester withdraws its own unused request; one open file request per requester
 * **Commit Mode:** microcommits

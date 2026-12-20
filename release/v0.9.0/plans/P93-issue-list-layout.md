@@ -1,13 +1,11 @@
 # 🗺️ Plan P-93: Issue List Layout
-* **Created:** 2026-10-16 | **Last Refined:** 2026-10-16
-* **Target Issue / Milestone:** #155
+* **Created:** 2026-10-16
+* **Last Refined:** 2026-10-16
+* **Target Issue:** #155
 * **Plan ID:** P-93
 * **Changelog:** Changed: `aapp issue list` and the Issues pillar show each issue's facts on one line and its symptom wrapped below (P-93)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `2c165e6` (feature/readable-and-parsable-output)
 * **Worktree:** .workspace/P93 (plan/P93-issue-list-layout)

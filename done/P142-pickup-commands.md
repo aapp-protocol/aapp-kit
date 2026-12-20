@@ -1,6 +1,7 @@
 # 🗺️ Plan P-142: Pickup Commands
-* **Created:** 2026-10-27 | **Last Refined:** 2026-11-02
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-27
+* **Last Refined:** 2026-11-02
+* **Target Issue:** none
 * **Plan ID:** P-142
 * **Changelog:** Added: `aapp pickup` CLI suite with a 4-field ledger line (`Date : Title : file : description`), dynamic category discovery under `sort/`, flagless `stdin` JSON ingress, age sorting/triage, and atomic `draft` promotion bridge
 * **Commit Mode:** microcommits

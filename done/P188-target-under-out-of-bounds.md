@@ -1,6 +1,7 @@
 # 🗺️ Plan P-188: Target Under Out Of Bounds
-* **Created:** 2026-11-22 | **Last Refined:** 2026-11-22
-* **Target Issue / Milestone:** #216
+* **Created:** 2026-11-22
+* **Last Refined:** 2026-11-22
+* **Target Issue:** #216
 * **Plan ID:** P-188
 * **Changelog:** Fixed: freeze refuses a Target File that the plan's Out of Bounds covers, and an amendment request refuses such a file, naming the line (#216)
 * **Commit Mode:** microcommits

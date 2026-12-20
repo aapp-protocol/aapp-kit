@@ -1,13 +1,11 @@
 # 🗺️ Plan P-96: Pickup Entry Form
-* **Created:** 2026-10-16 | **Last Refined:** 2026-10-16
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-16
+* **Last Refined:** 2026-10-16
+* **Target Issue:** none
 * **Plan ID:** P-96
 * **Changelog:** Changed: a pickup entry is `- [ ] <title>: <text>`, its title no longer than `aapp.pickupTitleMax` (72); `aapp refine pickup` refuses any other form (P-96)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `751b9da` (feature/readable-and-parsable-output)
 * **Worktree:** .workspace/P96 (plan/P96-pickup-entry-form)

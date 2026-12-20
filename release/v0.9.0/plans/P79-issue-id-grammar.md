@@ -1,13 +1,11 @@
 # 🗺️ Plan P-79: Issue Id Grammar
-* **Created:** 2026-10-12 | **Last Refined:** 2026-10-12
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-12
+* **Last Refined:** 2026-10-12
+* **Target Issue:** none
 * **Plan ID:** P-79
 * **Changelog:** Added: an issue id is defined once, and a tracker's key (`#PROJ-101`) is a valid id (P-79)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `29e3138` (feature/issue-tracker)
 * **Worktree:** .workspace/P79 (plan/P79-issue-id-grammar)

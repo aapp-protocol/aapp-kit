@@ -1,13 +1,11 @@
 # 🗺️ Plan P-76: Issue Abort
-* **Created:** 2026-10-11 | **Last Refined:** 2026-10-11
-* **Target Issue / Milestone:** #123
+* **Created:** 2026-10-11
+* **Last Refined:** 2026-10-11
+* **Target Issue:** #123
 * **Plan ID:** P-76
 * **Changelog:** Added: `aapp issue abort <num>` withdraws an issue with its plan or mini plan
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `a1412c0` (develop)
 * **Worktree:** .workspace/P76 (plan/P76-issue-abort)

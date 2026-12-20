@@ -1,6 +1,7 @@
 # 🗺️ Plan P-119: Perl Plan Lifecycle
-* **Created:** 2026-10-19 | **Last Refined:** 2026-11-03
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-19
+* **Last Refined:** 2026-11-03
+* **Target Issue:** none
 * **Plan ID:** P-119
 * **Changelog:** Changed: Port plan lifecycle and query commands directly under noun-first 'aapp plan' (lib/AAPP/Runner/Plan/) with reserved words, one module per word, and structured log event telemetry, absorbing P-139
 * **Commit Mode:** microcommits

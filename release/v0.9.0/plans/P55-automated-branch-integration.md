@@ -1,6 +1,8 @@
 # 🗺️ Plan P-55: Automated Worktree Branch Integration, Parent Branch Lifecycle & Safe Cleanup
-* **Created:** 2026-10-04 | **Last Refined:** 2026-10-07
-* **Target Issue / Milestone:** Multi-Agent Worktree Integration Engine (Pickup #8)
+* **Created:** 2026-10-04
+* **Last Refined:** 2026-10-07
+* **Target Issue:** none
+* **Milestone:** Multi-Agent Worktree Integration Engine (Pickup #8)
 * **Plan ID:** P-55
 * **Changelog:** Added: Automated worktree branch integration, parent-branch targeting, and safe cleanup (`aapp done <id> integrate`)
 * **Commit Mode:** atomic
@@ -8,20 +10,8 @@
 * **Status:** ✅ Done
 * **Base:** `61d1f9b` (develop)
 * **Commits:** `f4469d8` (develop)
-<!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done -->
-
-> ### ⚡ Critical Execution Invariants (Read Before Writing Code)
-> 1. **Blast Radius Lock**: You are strictly confined to the files listed under `### 📂 Target Files`. If write-guard refuses an edit, **do NOT bypass it** with shell scripts or sed — ask the user to add the file to Target Files first.
-> 2. **Changelog Requirement**: Every commit touching source code **must** update `CHANGELOG.md` (or `.plans/CHANGELOG.md`). Run syntax checks and automated tests *before* updating the changelog.
-> 3. **Attribution Trailer**: Respect configured repo attribution (`git config aapp.aiAttribution`: `none | lax | strict | notes`). When operating in `lax` or `strict` mode, AI commits must carry standard emailless semantic trailers (`AI-Agent:`, `AI-Vendor:`, `AI-Model:`). Synthetic emails are forbidden.
-> 4. **Plan-Bound Commits**: Commit implementation with `aapp commit "<msg>" [agent <Agent> vendor <Vendor> model <Model>] [note "<text>"]` (or set `AAPP_AGENT_*`) so the plan records its commits. Never stage or commit the plan file yourself — the helper commits it alone. `aapp done` archives only recorded work.
-> 5. **Mid-Execution Bugs**:
->    - *Non-blocking*: Log in `.plans/ISSUES.md` and continue your plan.
->    - *Blocking & small*: Add file under `### 🚨 Emergency Hotfix Extensions` with a 1-sentence justification.
->    - *Blocking & substantial*: Set status to `🟥 BLOCKED`, stop, and ask the user.
-> 6. **User Documentation Sync**: Update `MANUAL.md`, `README.md`, and `CHEATSHEET.md` with new `aapp done integrate` commands and config options.
-> 7. **Architecture & Codemap Sync**: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` for integration verb ownership and helpers.
-> 8. **Fail-Closed Invariant**: Silent fallbacks are strictly prohibited. Refuse integration if working trees are dirty or branches are not rebased.
+<!-- AAPP-PROTOCOL:START v0.9.0 -->
+<!-- AAPP-PROTOCOL:END -->
 
 ---
 

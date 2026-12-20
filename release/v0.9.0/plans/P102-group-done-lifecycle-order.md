@@ -1,13 +1,11 @@
 # 🗺️ Plan P-102: Group Done Lifecycle Order
-* **Created:** 2026-10-16 | **Last Refined:** 2026-10-17
-* **Target Issue / Milestone:** #165
+* **Created:** 2026-10-16
+* **Last Refined:** 2026-10-17
+* **Target Issue:** #165
 * **Plan ID:** P-102
 * **Changelog:** Fixed: a group's `done` runs the gate before committing its docs, restores them when a hook refuses that commit, and cleans up last (P-102)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `4a7da2f` (feature/group-lifecycle-and-amendments)
 * **Worktree:** .workspace/P102 (plan/P102-group-done-lifecycle-order)

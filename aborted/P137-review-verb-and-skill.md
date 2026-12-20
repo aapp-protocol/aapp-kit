@@ -1,12 +1,14 @@
 # 🗺️ Plan P-137: Review Verb And Skill
-* **Created:** 2026-10-26 | **Last Refined:** 2026-10-26
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Created:** 2026-10-26
+* **Last Refined:** 2026-10-26
+* **Target Issue:** none
 * **Plan ID:** P-137
 * **Changelog:** Changed: Review Verb And Skill
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** ❌ Aborted
-* **Aborted:** 2026-10-26 | **Reason:** duplicate plan id
+* **Aborted:** 2026-10-26
+* **Abort Reason:** duplicate plan id
 * **Base:** none
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->

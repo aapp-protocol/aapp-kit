@@ -1,6 +1,7 @@
 # 🗺️ Plan P-196: Docs Ref Cli Verbs
-* **Created:** 2026-11-22 | **Last Refined:** 2026-11-22
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-22
+* **Last Refined:** 2026-11-22
+* **Target Issue:** none
 * **Plan ID:** P-196
 * **Changelog:** Changed: verify and update docs/reference/02-cli-commands-and-verbs.md against all lib/docs/verbs/*.md and lib/AAPP/Runner/
 * **Commit Mode:** microcommits

@@ -1,12 +1,14 @@
 # 🗺️ Plan P-139: Plan Noun
-* **Created:** 2026-10-27 | **Last Refined:** 2026-10-27
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-27
+* **Last Refined:** 2026-10-27
+* **Target Issue:** none
 * **Plan ID:** P-139
 * **Changelog:** Changed: every plan command moves under `aapp plan` (`plan draft`, `plan freeze`, `plan start`, `plan done`, `plan status`, …), and `refine`'s plan forms become one word per action (`plan commit`, `plan rename`, `plan block`, …)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** ❌ Aborted
-* **Aborted:** 2026-10-28 | **Reason:** Group P-140 aborted: Absorbed into group P-111
+* **Aborted:** 2026-10-28
+* **Abort Reason:** Group P-140 aborted: Absorbed into group P-111
 * **Base:** none
 * **Group:** P-140
 * **Commits:** none

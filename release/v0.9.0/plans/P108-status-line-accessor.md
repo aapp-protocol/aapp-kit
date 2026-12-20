@@ -1,13 +1,11 @@
 # 🗺️ Plan P-108: Status Line Accessor
-* **Created:** 2026-10-18 | **Last Refined:** 2026-10-18
-* **Target Issue / Milestone:** #85
+* **Created:** 2026-10-18
+* **Last Refined:** 2026-10-18
+* **Target Issue:** #85
 * **Plan ID:** P-108
 * **Changelog:** Changed: every verb and hook reads and writes a plan's Status line through one registry-backed accessor, recognising a status by its name, so the hooks honour adopter statuses as the verbs do
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `d7c2f38` (develop)
 * **Worktree:** .workspace/P108 (plan/P108-status-line-accessor)

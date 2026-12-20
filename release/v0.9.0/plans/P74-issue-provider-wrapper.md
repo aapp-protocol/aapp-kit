@@ -1,13 +1,11 @@
 # 🗺️ Plan P-74: Issue Provider Wrapper
-* **Created:** 2026-10-11 | **Last Refined:** 2026-10-11
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-11
+* **Last Refined:** 2026-10-11
+* **Target Issue:** none
 * **Plan ID:** P-74
 * **Changelog:** Added: `aapp issue log`; the `aapp-issue-tracker` provider gets the whole issue at every step and can keep the record; issue descriptions and notes outside the repository (P-74)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Emergency Hotfixes:** #137, #138
 * **Base:** `1d5e7aa` (feature/issue-tracker)

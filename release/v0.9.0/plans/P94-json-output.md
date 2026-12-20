@@ -1,13 +1,11 @@
 # 🗺️ Plan P-94: JSON Output
-* **Created:** 2026-10-16 | **Last Refined:** 2026-10-16
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-16
+* **Last Refined:** 2026-10-16
+* **Target Issue:** none
 * **Plan ID:** P-94
 * **Changelog:** Added: `aapp status json` and `aapp issue list json` print one JSON document, its fields documented in `docs/reference/08-output-json.md` (P-94)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `ca75504` (feature/readable-and-parsable-output)
 * **Worktree:** .workspace/P94 (plan/P94-json-output)

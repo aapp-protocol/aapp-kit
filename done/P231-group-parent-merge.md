@@ -1,6 +1,7 @@
 # 🗺️ Plan P-231: Group Parent Merge
-* **Created:** 2026-12-14 | **Last Refined:** 2026-12-14
-* **Target Issue / Milestone:** #307
+* **Created:** 2026-12-14
+* **Last Refined:** 2026-12-14
+* **Target Issue:** #307
 * **Plan ID:** P-231
 * **Changelog:** Added: `aapp group merge <gid>` brings the parent into a group's feature branch, conflicts included; `group done` names it on a conflict and cleans up from any checkout
 * **Commit Mode:** microcommits

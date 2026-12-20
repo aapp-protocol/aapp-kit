@@ -1,6 +1,8 @@
 # 🗺️ Plan P-171: Ledger Switch
-* **Created:** 2026-11-17 | **Last Refined:** 2026-11-17
-* **Target Issue / Milestone:** P-166 (Ledger Documents)
+* **Created:** 2026-11-17
+* **Last Refined:** 2026-11-17
+* **Target Issue:** none
+* **Milestone:** P-166 (Ledger Documents)
 * **Plan ID:** P-171
 * **Changelog:** Changed: every plan and issue ledger is read and written through the ledger modules; the hand-written ledger code is removed
 * **Commit Mode:** microcommits

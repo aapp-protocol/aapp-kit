@@ -1,6 +1,7 @@
 # 🗺️ Plan P-195: Docs Ref Lifecycle And Issues
-* **Created:** 2026-11-22 | **Last Refined:** 2026-11-22
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-22
+* **Last Refined:** 2026-11-22
+* **Target Issue:** none
 * **Plan ID:** P-195
 * **Changelog:** Changed: verify and update docs/reference/01-lifecycle-state-machine.md and 07-issue-protocol.md against Perl plan and issue modules
 * **Commit Mode:** microcommits

@@ -1,6 +1,7 @@
 # 🗺️ Plan P-213: Pickup Grammar
-* **Created:** 2026-11-23 | **Last Refined:** 2026-11-24
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-23
+* **Last Refined:** 2026-11-24
+* **Target Issue:** none
 * **Plan ID:** P-213
 * **Changelog:** Changed: every pickup command reads the grammar and answers through the result renderer: the file a keyword, title and description last; pickup commit subjects name their event
 * **Commit Mode:** microcommits

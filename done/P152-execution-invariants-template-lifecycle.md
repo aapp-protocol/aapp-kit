@@ -1,6 +1,7 @@
 # 🗺️ Plan P-152: Execution Invariants Template Lifecycle
-* **Created:** 2026-11-06 | **Last Refined:** 2026-11-22
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-06
+* **Last Refined:** 2026-11-22
+* **Target Issue:** none
 * **Plan ID:** P-152
 * **Changelog:** Added: execution invariants read from the kit's templates/checklists at start, filled into the plan, emptied at done; a scratchpad per plan
 * **Commit Mode:** microcommits

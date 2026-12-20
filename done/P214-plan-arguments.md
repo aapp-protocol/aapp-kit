@@ -1,6 +1,7 @@
 # 🗺️ Plan P-214: Plan Arguments
-* **Created:** 2026-11-23 | **Last Refined:** 2026-11-25
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-23
+* **Last Refined:** 2026-11-25
+* **Target Issue:** none
 * **Plan ID:** P-214
 * **Changelog:** Changed: every plan and review command reads the grammar and answers through the result renderer; plan closes names the plan first; review flag takes its finding last; plan block, unblock, rename and queue commits name their event
 * **Commit Mode:** microcommits

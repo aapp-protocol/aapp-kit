@@ -1,13 +1,12 @@
 # 🗺️ Plan P-65: Pre-Flight Concurrency & Conflict Audit CLI
-* **Created:** 2026-10-10 | **Last Refined:** 2026-10-10
-* **Target Issue / Milestone:** Milestone: Monorepo & Two-Context Architecture
+* **Created:** 2026-10-10
+* **Last Refined:** 2026-10-10
+* **Target Issue:** none
+* **Milestone:** Milestone: Monorepo & Two-Context Architecture
 * **Plan ID:** P-65
 * **Changelog:** Added: `aapp plan conflict-check` and `conflict-free` commands to audit plan concurrency and blast-radius overlap
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `8df5011` (develop)
 * **Worktree:** .workspace/P65 (plan/P65-plan-conflict-check)

@@ -1,12 +1,14 @@
 # 🗺️ Plan P-178: Plans Write Lock
-* **Created:** 2026-11-19 | **Last Refined:** 2026-11-19
-* **Target Issue / Milestone:** #251
+* **Created:** 2026-11-19
+* **Last Refined:** 2026-11-19
+* **Target Issue:** #251
 * **Plan ID:** P-178
 * **Changelog:** Fixed: one lock serialises the verbs that write in .plans, so no shared ledger change is lost
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** ❌ Aborted
-* **Aborted:** 2026-11-19 | **Reason:** Lock first for plan documents only; #251 waits for the ledger plans (P-166)
+* **Aborted:** 2026-11-19
+* **Abort Reason:** Lock first for plan documents only; #251 waits for the ledger plans (P-166)
 * **Base:** none
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->

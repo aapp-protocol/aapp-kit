@@ -1,13 +1,11 @@
 # 🗺️ Plan P-107: Integration Parent Lock And Queue
-* **Created:** 2026-10-18 | **Last Refined:** 2026-10-18
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-18
+* **Last Refined:** 2026-10-18
+* **Target Issue:** none
 * **Plan ID:** P-107
 * **Changelog:** Added: parent-branch integration lock, atomic landing CAS, and unified named locks (P-107)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `576d4b5` (develop)
 * **Worktree:** .workspace/P107 (plan/P107-integration-parent-lock-and-queue)

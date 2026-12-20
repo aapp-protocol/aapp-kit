@@ -1,6 +1,7 @@
 # 🗺️ Plan P-125: Perl Remaining Verb Tests And Switch
-* **Created:** 2026-10-19 | **Last Refined:** 2026-11-15
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-19
+* **Last Refined:** 2026-11-15
+* **Target Issue:** none
 * **Plan ID:** P-125
 * **Changelog:** Changed: the remaining tests move from bash to Perl, checking the kit's logic in-process; `aapp test` runs the Perl test engine; bash test suites and `tests/` removed
 * **Commit Mode:** microcommits

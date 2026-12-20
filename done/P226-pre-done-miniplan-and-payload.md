@@ -1,6 +1,7 @@
 # 🗺️ Plan P-226: Pre Done Miniplan And Payload
-* **Created:** 2026-11-25 | **Last Refined:** 2026-11-25
-* **Target Issue / Milestone:** #286
+* **Created:** 2026-11-25
+* **Last Refined:** 2026-11-25
+* **Target Issue:** #286
 * **Plan ID:** P-226
 * **Changelog:** Changed: Pre Done Miniplan And Payload
 * **Commit Mode:** microcommits

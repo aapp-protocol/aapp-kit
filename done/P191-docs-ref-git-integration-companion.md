@@ -1,6 +1,7 @@
 # 🗺️ Plan P-191: Docs Ref Git Integration Companion
-* **Created:** 2026-11-22 | **Last Refined:** 2026-11-22
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-22
+* **Last Refined:** 2026-11-22
+* **Target Issue:** none
 * **Plan ID:** P-191
 * **Changelog:** Changed: verify and update docs/reference/10-integration-and-rebase.md, 12-git-plumbing.md, and 17-companion-development.md (including F35)
 * **Commit Mode:** microcommits

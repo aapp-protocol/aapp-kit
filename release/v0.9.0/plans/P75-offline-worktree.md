@@ -1,13 +1,11 @@
 # 🗺️ Plan P-75: Offline Worktree & Local Lifecycle
-* **Created:** 2026-10-11 | **Last Refined:** 2026-10-11
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-11
+* **Last Refined:** 2026-10-11
+* **Target Issue:** none
 * **Plan ID:** P-75
 * **Changelog:** Added: on-demand .offline worktree for air-gapped issues, local archive, and draft plans (P-75)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Emergency Hotfixes:** #140, #141
 * **Base:** `b4f94e8` (feature/issue-tracker)

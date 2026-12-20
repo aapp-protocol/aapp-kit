@@ -1,6 +1,7 @@
 # 🗺️ Plan P-200: Docs Concepts And Guides
-* **Created:** 2026-11-22 | **Last Refined:** 2026-11-22
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-22
+* **Last Refined:** 2026-11-22
+* **Target Issue:** none
 * **Plan ID:** P-200
 * **Changelog:** Changed: verify and update docs/concepts/*.md and docs/guides/01-troubleshooting.md against verified reference docs and Perl code
 * **Commit Mode:** microcommits

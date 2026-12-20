@@ -1,13 +1,11 @@
 # 🗺️ Plan P-104: Lifecycle Event Logger Hook
-* **Created:** 2026-10-17 | **Last Refined:** 2026-10-17
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-17
+* **Last Refined:** 2026-10-17
+* **Target Issue:** none
 * **Plan ID:** P-104
 * **Changelog:** Added: sample observer event logger hook and post-* lifecycle telemetry (P-104)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `9def1ad` (develop)
 * **Worktree:** .workspace/P104 (plan/P104-lifecycle-event-logger-hook)

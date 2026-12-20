@@ -1,6 +1,7 @@
 # 🗺️ Plan P-151: Governance Path Scope Analysis
-* **Created:** 2026-11-06 | **Last Refined:** 2026-11-06
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-06
+* **Last Refined:** 2026-11-06
+* **Target Issue:** none
 * **Plan ID:** P-151
 * **Changelog:** Added: governance path scope analyzer and terminal lease reconciliation step in plan done
 * **Commit Mode:** microcommits

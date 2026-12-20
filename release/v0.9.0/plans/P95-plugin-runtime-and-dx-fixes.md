@@ -1,15 +1,13 @@
 # 🗺️ Plan P-95: Plugin Runtime And Dx Fixes
-* **Created:** 2026-10-16 | **Last Refined:** 2026-10-16
-* **Target Issue / Milestone:** #156
-* **Also Closes:** #157, #158
+* **Created:** 2026-10-16
+* **Last Refined:** 2026-10-16
+* **Target Issue:** #156
 * **Plan ID:** P-95
 * **Changelog:** Fixed: Action plugin help fallthrough, dispatcher AAPP_REPO_ROOT export, and sample plugin queue handling
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
+* **Also Closes:** #157, #158
 * **Base:** `ca752a1` (develop)
 * **Worktree:** .workspace/P95 (plan/P95-plugin-runtime-and-dx-fixes)
 * **Commits:** `751b9da` (plan/P95-plugin-runtime-and-dx-fixes)

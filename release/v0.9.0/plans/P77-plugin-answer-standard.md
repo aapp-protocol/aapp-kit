@@ -1,13 +1,11 @@
 # 🗺️ Plan P-77: Plugin Answer Standard
-* **Created:** 2026-10-12 | **Last Refined:** 2026-10-12
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-12
+* **Last Refined:** 2026-10-12
+* **Target Issue:** none
 * **Plan ID:** P-77
 * **Changelog:** Changed: one answer contract for the plugins the kit calls (P-77)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `d1b9e68` (feature/issue-tracker)
 * **Worktree:** .workspace/P77 (plan/P77-plugin-answer-standard)

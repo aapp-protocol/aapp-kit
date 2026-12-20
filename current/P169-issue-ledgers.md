@@ -1,6 +1,8 @@
 # 🗺️ Plan P-169: Issue Ledgers
-* **Created:** 2026-11-17 | **Last Refined:** 2026-11-17
-* **Target Issue / Milestone:** P-166 (Ledger Documents)
+* **Created:** 2026-11-17
+* **Last Refined:** 2026-11-17
+* **Target Issue:** none
+* **Milestone:** P-166 (Ledger Documents)
 * **Plan ID:** P-169
 * **Changelog:** Added: `AAPP::Ledger::Issues`, the active issue and issue archive row formats, defined once
 * **Commit Mode:** microcommits

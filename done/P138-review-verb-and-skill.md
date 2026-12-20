@@ -1,6 +1,7 @@
 # 🗺️ Plan P-138: Review Verb And Skill
-* **Created:** 2026-10-26 | **Last Refined:** 2026-10-26
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-26
+* **Last Refined:** 2026-10-26
+* **Target Issue:** none
 * **Plan ID:** P-138
 * **Changelog:** Added: `aapp review` verb and `/aapp-review` skill: an RFC drafted from a template, signed implementation findings in a plan's §7 and their follow-up fixes in §8
 * **Commit Mode:** microcommits

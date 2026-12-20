@@ -1,13 +1,11 @@
 # 🗺️ Plan P-80: Issue Note Filter
-* **Created:** 2026-10-12 | **Last Refined:** 2026-10-12
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-12
+* **Last Refined:** 2026-10-12
+* **Target Issue:** none
 * **Plan ID:** P-80
 * **Changelog:** Added: `aapp-issue-note-filter`, a team-written text filter the kit runs on a note before showing it (P-80)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `f0308a5` (feature/issue-tracker)
 * **Worktree:** .workspace/P80 (plan/P80-issue-note-filter)

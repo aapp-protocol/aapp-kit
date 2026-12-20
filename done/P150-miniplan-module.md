@@ -1,6 +1,7 @@
 # 🗺️ Plan P-150: Miniplan Module
-* **Created:** 2026-11-06 | **Last Refined:** 2026-11-06
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-06
+* **Last Refined:** 2026-11-06
+* **Target Issue:** none
 * **Plan ID:** P-150
 * **Changelog:** Changed: the issue lane's mini plan lives in `AAPP::MiniPlan`, one module for every mini plan and its worktree, several open at once
 * **Commit Mode:** microcommits

@@ -1,27 +1,16 @@
-# 🗺️ Plan: P-14 AI Attribution Suite, Safe-by-Default Protocol & Historical Scrubber
-* **Created:** 2026-09-15 | **Last Refined:** 2026-09-15
-* **Target Issue / Milestone:** #66
+# 🗺️ Plan P-14: AI Attribution Suite, Safe-by-Default Protocol & Historical Scrubber
+* **Created:** 2026-09-15
+* **Last Refined:** 2026-09-15
+* **Target Issue:** #66
+* **Plan ID:** P-14
+* **Changelog:**
+* **Commit Mode:**
+* **Changelog Mode:**
 * **Status:** ✅ Done
-<!-- Status must be exactly ONE of: 🔴 Under Review | 🟡 Refining | 🟢 Ready for Execution | 🚫 BLOCKED
-     The pre-commit hook reads this line. A plan whose Status says BLOCKED grants no
-     commit rights at all — its Blast Radius stops admitting files until you clear it. -->
-
-> ### ⚡ Critical Execution Invariants (Read Before Writing Code)
-> 1. **Blast Radius Lock**: You are strictly confined to the files listed under `### 📂 Target Files`. If write-guard refuses an edit, **do NOT bypass it** with shell scripts or sed — ask the user to add the file to Target Files first.
-> 2. **Changelog Requirement**: Every commit touching source code **must** update `CHANGELOG.md` (or `.plans/CHANGELOG.md`). Run syntax checks and automated tests *before* updating the changelog.
-> 3. **Attribution Engine Rule**: No email addresses in AI attribution in any mode. `Co-authored-by:` is permanently rejected. Attribution is configured via `git config aapp.aiAttribution` (`none` | `commit` | `notes`).
-> 4. **Pair 5 Invariant**: Target Files must never declare Section 2 protected files (`.githooks/*`, `.agents/skills/*`, `.claude/settings*`, `.cursor/rules/*`, `.git/config`).
-> 5. **Mid-Execution Bugs**:
->    - *Non-blocking*: Log in `.plans/ISSUES.md` and continue your plan.
->    - *Blocking & small*: Add file under `### 🚨 Emergency Hotfix Extensions` with a 1-sentence justification.
->    - *Blocking & substantial*: Set status to `🚫 BLOCKED`, stop, and ask the user.
-
-> ### ⏳ Partial Completion — This Plan Does Not Fully Close On Its Own
-> Every phase below can be implemented and verified independently, **except automatic reviewer
-> extraction** for the AI Contributors roster (§E.9). Until the adversarial-review plugin exists there
-> is no mechanical source for agents that reviewed but never committed, so that part of the roster is
-> seeded and maintained by hand. **Do not archive this plan as fully delivered without logging the
-> carried-forward item as an open issue** — see §E.9 and Task 5.5.
+* **Base:**
+* **Commits:**
+<!-- AAPP-PROTOCOL:START v0.9.0 -->
+<!-- AAPP-PROTOCOL:END -->
 
 ---
 
@@ -494,3 +483,12 @@ are not read again, and a deferred commitment recorded only there is a commitmen
   - Added subject length check (`aapp.subjectMaxLen`) and numeric Commit Conciseness Invariant (G4).
   - Settled on separate trailer keys and history conversion.
 * **2026-09-15:** Plan initialized from Issue #66 as a draft in the Incubator.
+
+<!-- AAPP-CUSTOM -->
+## Custom project additions
+> ### ⏳ Partial Completion — This Plan Does Not Fully Close On Its Own
+> Every phase below can be implemented and verified independently, **except automatic reviewer
+> extraction** for the AI Contributors roster (§E.9). Until the adversarial-review plugin exists there
+> is no mechanical source for agents that reviewed but never committed, so that part of the roster is
+> seeded and maintained by hand. **Do not archive this plan as fully delivered without logging the
+> carried-forward item as an open issue** — see §E.9 and Task 5.5.

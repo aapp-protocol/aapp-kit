@@ -1,12 +1,14 @@
 # 🗺️ Plan P-124: Perl Lifecycle Verb Test Modules
-* **Created:** 2026-10-19 | **Last Refined:** 2026-10-19
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-19
+* **Last Refined:** 2026-10-19
+* **Target Issue:** none
 * **Plan ID:** P-124
 * **Changelog:** Changed: the read-only and plan lifecycle verb suites run as Perl test files (`t/verb/*.t`) under `AAPP::Tests`
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** ❌ Aborted
-* **Aborted:** 2026-10-24 | **Reason:** redraft after the port: tests against Perl functions
+* **Aborted:** 2026-10-24
+* **Abort Reason:** redraft after the port: tests against Perl functions
 * **Base:** `e83d584` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P124 (plan/P124-perl-lifecycle-verb-test-modules)
 * **Group:** P-111

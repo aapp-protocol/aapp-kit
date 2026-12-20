@@ -1,18 +1,17 @@
-# 🗺️ Plan: Flat Issue Ledger, Universal Domain Taxonomy & Archival Protocol
-* **Created:** 2026-09-14 | **Last Refined:** 2026-09-14
-* **Target Issue / Milestone:** Flat Issue Ledger & Archival Protocol
+# 🗺️ Plan P--1: Flat Issue Ledger, Universal Domain Taxonomy & Archival Protocol
+* **Created:** 2026-09-14
+* **Last Refined:** 2026-09-14
+* **Target Issue:** none
+* **Milestone:** Flat Issue Ledger & Archival Protocol
+* **Plan ID:** P--1
+* **Changelog:**
+* **Commit Mode:**
+* **Changelog Mode:**
 * **Status:** ✅ Done
-<!-- Status must be exactly ONE of: 🔴 Under Review | 🟡 Refining | 🟢 Ready for Execution | 🚫 BLOCKED -->
-
-> ### ⚡ Critical Execution Invariants (Read Before Writing Code)
-> 1. **Blast Radius Lock**: You are strictly confined to the files listed under `### 📂 Target Files`. If write-guard refuses an edit, **do NOT bypass it** with shell scripts or sed — ask the user to add the file to Target Files first.
-> 2. **Engine Self-Protection Invariant**: Files under `.githooks/*` and `.agents/skills/aapp-*` are protected by write-guard Section 2 (exit 2). NEVER edit them directly in execution sessions; modify source templates under `templates/` and run `aapp init` to propagate.
-> 3. **Changelog Requirement**: Every commit touching source code **must** update `CHANGELOG.md` (or `.plans/CHANGELOG.md`). Run syntax checks and automated tests *before* updating the changelog.
-> 4. **Attribution Trailer**: Every commit you make must include your co-author trailer (`Co-authored-by: Antigravity <antigravity@google.com>`).
-> 5. **Mid-Execution Bugs**:
->    - *Non-blocking*: Log in `.plans/ISSUES.md` and continue your plan.
->    - *Blocking & small*: Add file under `### 🚨 Emergency Hotfix Extensions` with a 1-sentence justification.
->    - *Blocking & substantial*: Set status to `🚫 BLOCKED`, stop, and ask the user.
+* **Base:**
+* **Commits:**
+<!-- AAPP-PROTOCOL:START v0.9.0 -->
+<!-- AAPP-PROTOCOL:END -->
 
 ---
 

@@ -1,6 +1,7 @@
 # 🗺️ Plan P-129: Amendments Made By The Requesting Plan
-* **Created:** 2026-10-22 | **Last Refined:** 2026-10-22
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-22
+* **Last Refined:** 2026-10-22
+* **Target Issue:** none
 * **Plan ID:** P-129
 * **Changelog:** Changed: an approved amendment is made by the member that requested it, in one commit recorded in the plan that owns the logic, archived or not
 * **Commit Mode:** microcommits

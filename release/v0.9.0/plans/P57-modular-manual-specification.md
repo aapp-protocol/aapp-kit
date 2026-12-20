@@ -1,13 +1,12 @@
 # 🗺️ Plan P-57: Modular Manual Specification
-* **Created:** 2026-10-07 | **Last Refined:** 2026-10-07
-* **Target Issue / Milestone:** Milestone v1.1.0 (Documentation & Technical Reference Architecture)
+* **Created:** 2026-10-07
+* **Last Refined:** 2026-10-07
+* **Target Issue:** none
+* **Milestone:** Milestone v1.1.0 (Documentation & Technical Reference Architecture)
 * **Plan ID:** P-57
 * **Changelog:** Changed: Modular technical specification (`docs/`) and executive portal `MANUAL.md` architecture
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `18beeb6` (develop)
 * **Worktree:** .workspace/P57 (plan/P57-modular-manual-specification)

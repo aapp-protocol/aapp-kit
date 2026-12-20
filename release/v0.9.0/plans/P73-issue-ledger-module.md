@@ -1,13 +1,11 @@
 # 🗺️ Plan P-73: Issue Ledger Module
-* **Created:** 2026-10-11 | **Last Refined:** 2026-10-11
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-11
+* **Last Refined:** 2026-10-11
+* **Target Issue:** none
 * **Plan ID:** P-73
 * **Changelog:** Changed: every issue ledger read and write goes through one ledger section in `lib/aapp-lib.sh` (P-73)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `30a267a` (feature/issue-tracker)
 * **Worktree:** .workspace/P73 (plan/P73-issue-ledger-module)

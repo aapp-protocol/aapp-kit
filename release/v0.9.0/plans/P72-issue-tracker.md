@@ -1,21 +1,18 @@
 # 🧩 Group Plan P-72: Issue Tracker
-* **Created:** 2026-10-11 | **Last Refined:** 2026-10-11
+* **Created:** 2026-10-11
+* **Last Refined:** 2026-10-11
 * **Plan ID:** P-72
 * **Changelog:** Added: issue ledger behind one module, and the `aapp-issue-tracker` provider at every issue step (P-72)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The umbrella CHANGELOG.md entry for what the whole group delivers; members keep their own entries.
-     The group's `done` writes it with the ARCHITECTURE.md commit. -->
 * **Status:** ✅ Done
 * **Base:** `30a267a` (develop)
-* **Feature Branch:** feature/issue-tracker
 * **Worktree:** .workspace/P72 (feature/issue-tracker)
+* **Feature Branch:** feature/issue-tracker
+* **Landing:**
 * **Members:** P-73, P-74, P-75, P-77, P-78, P-79, P-80, P-83
 * **Commits:** `e07b01c` (feature/issue-tracker)
-<!-- A group plan writes no code. `aapp start <group> [base <branch>]` cuts `feature/<slug>` from the parent
-     branch; members are planned with `aapp draft <slug> group P-72` (or `aapp refine <id> group P-72`) and
-     start from the feature branch. `aapp done <group>` refuses while a member is open, applies the sections
-     below, runs the pre-done gate on the feature branch and merges it into the parent. -->
+<!-- AAPP-PROTOCOL v0.9.0 -->
 
 ---
 

@@ -1,6 +1,8 @@
 # 🗺️ Plan P-146: Rebase Onto Parent With A Named Stash
-* **Created:** 2026-11-01 | **Last Refined:** 2026-11-03
-* **Target Issue / Milestone:** P-111 (Perl port of the kit)
+* **Created:** 2026-11-01
+* **Last Refined:** 2026-11-03
+* **Target Issue:** none
+* **Milestone:** P-111 (Perl port of the kit)
 * **Plan ID:** P-146
 * **Changelog:** Changed: one module, `AAPP::Rebase`, sets uncommitted work aside as a named stash pinned by a kit ref and rebases plan and fix branches onto their parent; hints name the kit command, never `git rebase --autostash`
 * **Commit Mode:** microcommits

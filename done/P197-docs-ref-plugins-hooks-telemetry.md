@@ -1,6 +1,7 @@
 # 🗺️ Plan P-197: Docs Ref Plugins Hooks Telemetry
-* **Created:** 2026-11-22 | **Last Refined:** 2026-11-22
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-22
+* **Last Refined:** 2026-11-22
+* **Target Issue:** none
 * **Plan ID:** P-197
 * **Changelog:** Changed: verify and update docs/reference/04-plugin-and-hook-engine.md, 06-plugin-protocol.md, and 09-event-telemetry.md against Perl hook/plugin/logger modules
 * **Commit Mode:** microcommits

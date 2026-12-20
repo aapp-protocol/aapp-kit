@@ -1,13 +1,11 @@
 # 🗺️ Plan P-92: Output Records And Wrapping
-* **Created:** 2026-10-16 | **Last Refined:** 2026-10-16
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-16
+* **Last Refined:** 2026-10-16
+* **Target Issue:** none
 * **Plan ID:** P-92
 * **Changelog:** Changed: `aapp status` collects each section into records; every line of the briefing keeps to `aapp.statusOutputWidth` (P-92)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `13a2cae` (feature/readable-and-parsable-output)
 * **Worktree:** .workspace/P92 (plan/P92-output-records-and-wrapping)

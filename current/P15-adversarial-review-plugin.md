@@ -1,23 +1,17 @@
-# 🗺️ Plan: P-15 Adversarial Review Packet, Agent Egress Boundary & Review Plugin
-* **Created:** 2026-09-16 | **Last Refined:** 2026-09-16
-* **Target Issue / Milestone:** Cross-agent review workflow (Layer 6 + reference plugin)
+# 🗺️ Plan P-15: Adversarial Review Packet, Agent Egress Boundary & Review Plugin
+* **Created:** 2026-09-16
+* **Last Refined:** 2026-09-16
+* **Target Issue:** none
+* **Milestone:** Cross-agent review workflow (Layer 6 + reference plugin)
 * **Plan ID:** P-15
+* **Changelog:**
+* **Commit Mode:**
+* **Changelog Mode:**
 * **Status:** 🟣 Under Review
-<!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED -->
-
-> ### ✏️ THIS IS A SKETCH — NOT READY FOR REFINEMENT OR EXECUTION
-> It exists to capture decisions already settled so they are not re-derived or re-argued later. The
-> **logic is deliberately unspecified** — no algorithms, no file-level design, no task breakdown.
-> That work is deferred to a dedicated session, by explicit human decision, so it can be done with
-> full attention rather than alongside other work.
->
-> **Do not refine this plan, and do not begin implementation, until the human opens it.**
-> An agent encountering this file should read §2 for settled ground and §5 for what is still open,
-> then stop. Contributions of new *findings* to §5 are welcome; new *design* is not.
->
-> **The Blast Radius in §4 is intentionally empty.** Per `#64` a plan in `.plans/current/` grants
-> write access to every file it declares, regardless of status. A sketch must therefore declare
-> nothing. §4 is filled in at refinement time, not before.
+* **Base:**
+* **Commits:**
+<!-- AAPP-PROTOCOL:START v0.9.0 -->
+<!-- AAPP-PROTOCOL:END -->
 
 ---
 
@@ -461,3 +455,18 @@ active blueprints. Populate at refinement.)*
   counter-arguments. Findings only; steps 1–2 may warrant their own plan.
 * **2026-10-04:** Added F18 to §5 from the P-52/P-54 worktrees RFC: prompt framing governs review veracity (per-turn consequence probes over static preambles; empirical scratch testing over textual inference; neutral negative-space questions; 5-lens prompt sequencing; and structural decoupling of review findings from process telemetry). Findings only.
 
+<!-- AAPP-CUSTOM -->
+## Custom project additions
+> ### ✏️ THIS IS A SKETCH — NOT READY FOR REFINEMENT OR EXECUTION
+> It exists to capture decisions already settled so they are not re-derived or re-argued later. The
+> **logic is deliberately unspecified** — no algorithms, no file-level design, no task breakdown.
+> That work is deferred to a dedicated session, by explicit human decision, so it can be done with
+> full attention rather than alongside other work.
+>
+> **Do not refine this plan, and do not begin implementation, until the human opens it.**
+> An agent encountering this file should read §2 for settled ground and §5 for what is still open,
+> then stop. Contributions of new *findings* to §5 are welcome; new *design* is not.
+>
+> **The Blast Radius in §4 is intentionally empty.** Per `#64` a plan in `.plans/current/` grants
+> write access to every file it declares, regardless of status. A sketch must therefore declare
+> nothing. §4 is filled in at refinement time, not before.

@@ -1,6 +1,7 @@
 # 🗺️ Plan P-135: Perl Core Tests Redesign
-* **Created:** 2026-10-24 | **Last Refined:** 2026-10-28
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-24
+* **Last Refined:** 2026-10-28
+* **Target Issue:** none
 * **Plan ID:** P-135
 * **Changelog:** Changed: core test suites and `t/verb/review.t` run on the prepared repository with event checks; the test runner takes `aapp.testMode` and `aapp.testWorkers`, runs the core on its own worker and builds only the pools the selected files need
 * **Commit Mode:** microcommits

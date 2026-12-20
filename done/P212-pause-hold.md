@@ -1,6 +1,7 @@
 # 🗺️ Plan P-212: Pause Hold
-* **Created:** 2026-11-23 | **Last Refined:** 2026-11-24
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-23
+* **Last Refined:** 2026-11-24
+* **Target Issue:** none
 * **Plan ID:** P-212
 * **Changelog:** Changed: aapp pause hold [ shared ] [ reason "<text>" ] engages the brake; pause status and resume answer through the result renderer
 * **Commit Mode:** microcommits

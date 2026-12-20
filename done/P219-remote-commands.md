@@ -1,6 +1,7 @@
 # 🗺️ Plan P-219: Remote Commands
-* **Created:** 2026-11-24 | **Last Refined:** 2026-11-28
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-24
+* **Last Refined:** 2026-11-28
+* **Target Issue:** none
 * **Plan ID:** P-219
 * **Changelog:** Changed: sync, pull, push, companion, note and ai read the grammar and answer through the result renderer; note stage takes its text last
 * **Commit Mode:** microcommits

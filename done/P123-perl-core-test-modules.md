@@ -1,6 +1,7 @@
 # 🗺️ Plan P-123: Perl Core Test Modules
-* **Created:** 2026-10-19 | **Last Refined:** 2026-10-19
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-19
+* **Last Refined:** 2026-10-19
+* **Target Issue:** none
 * **Plan ID:** P-123
 * **Changelog:** Changed: the core test suites run as Perl test files (`t/core/*.t`) under `AAPP::Tests`
 * **Commit Mode:** microcommits

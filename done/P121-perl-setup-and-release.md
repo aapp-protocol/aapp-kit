@@ -1,12 +1,13 @@
 # 🗺️ Plan P-121: Perl Setup And Release
-* **Created:** 2026-10-19 | **Last Refined:** 2026-11-11
-* **Target Issue / Milestone:** none
-* **Also Closes:** #226
+* **Created:** 2026-10-19
+* **Last Refined:** 2026-11-11
+* **Target Issue:** none
 * **Plan ID:** P-121
 * **Changelog:** Changed: Port `init`, `install`, `upgrade`, `uninstall`, `develop`, `push`, `pull`, `sync`, `release`, `companion`, the hook and plugin verbs, `pause` and `test` to Perl; `pause` takes the words `status` and `resume`; the `resume` and `unpause` verbs go
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** ✅ Done
+* **Also Closes:** #226
 * **Base:** `964e0fb` (feature/perl-port-of-the-kit)
 * **Worktree:** .workspace/P121 (plan/P121-perl-setup-and-release)
 * **Group:** P-111

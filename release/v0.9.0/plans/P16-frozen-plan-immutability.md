@@ -1,16 +1,16 @@
-# 🗺️ Plan: P-16 Frozen Plan Immutability & Design-Lock Enforcement
-* **Created:** 2026-09-16 | **Last Refined:** 2026-09-17
-* **Target Issue / Milestone:** `#68`
+# 🗺️ Plan P-16: Frozen Plan Immutability & Design-Lock Enforcement
+* **Created:** 2026-09-16
+* **Last Refined:** 2026-09-17
+* **Target Issue:** `#68`
 * **Plan ID:** P-16
+* **Changelog:**
+* **Commit Mode:**
+* **Changelog Mode:**
 * **Status:** ✅ Done
-<!-- Status must be exactly ONE of: 🔴 Under Review | 🟡 Refining | 🟢 Ready for Execution | 🚫 BLOCKED -->
-
-> ### ⚡ Critical Execution Invariants (Read Before Writing Code)
-> 1. **Blast Radius Lock**: You are strictly confined to the files listed under `### 📂 Target Files`. If write-guard refuses an edit, **do NOT bypass it** — ask the user to add the file to Target Files first.
-> 2. **Changelog Requirement**: Every commit touching source code **must** update `CHANGELOG.md`. Run syntax checks and tests *before* updating the changelog.
-> 3. **Pair 5 Invariant**: Target Files must never declare Section 2 protected paths (`.githooks/*`, `.agents/skills/*`, `.claude/settings*`, `.cursor/rules/*`, `.git/config`).
-> 4. **Engine copies are write-protected**: edit `templates/aapp-pre-commit` and run `aapp init` to propagate. Never edit `.githooks/` directly.
-> 5. **Mid-Execution Bugs**: *non-blocking* → log in `.plans/ISSUES.md` and continue. *Blocking & small* → add under `### 🚨 Emergency Hotfix Extensions`. *Blocking & substantial* → set `🚫 BLOCKED`, stop, ask.
+* **Base:**
+* **Commits:**
+<!-- AAPP-PROTOCOL:START v0.9.0 -->
+<!-- AAPP-PROTOCOL:END -->
 
 ---
 

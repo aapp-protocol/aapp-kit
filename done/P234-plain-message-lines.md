@@ -1,6 +1,7 @@
 # 🗺️ Plan P-234: Plain Message Lines
-* **Created:** 2026-12-18 | **Last Refined:** 2026-12-18
-* **Target Issue / Milestone:** #309
+* **Created:** 2026-12-18
+* **Last Refined:** 2026-12-18
+* **Target Issue:** #309
 * **Plan ID:** P-234
 * **Changelog:** Changed: message lines carry no icon and no prefix repeating the command or the tag; step names stay, and views keep their icons
 * **Commit Mode:** microcommits

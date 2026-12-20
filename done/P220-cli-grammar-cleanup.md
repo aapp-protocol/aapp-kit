@@ -1,6 +1,7 @@
 # 🗺️ Plan P-220: CLI Grammar Cleanup
-* **Created:** 2026-11-24 | **Last Refined:** 2026-12-12
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-24
+* **Last Refined:** 2026-12-12
+* **Target Issue:** none
 * **Plan ID:** P-220
 * **Changelog:** Changed: every command answers through the result renderer; a bare noun answers a short advisory and a last `help` is an argument like any other; the seeds, skills and checklists name the new command forms; every help form follows the notation
 * **Commit Mode:** microcommits

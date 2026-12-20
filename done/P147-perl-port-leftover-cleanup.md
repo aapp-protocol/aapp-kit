@@ -1,6 +1,8 @@
 # 🗺️ Plan P-147: Perl Port Leftover Cleanup
-* **Created:** 2026-11-04 | **Last Refined:** 2026-11-16
-* **Target Issue / Milestone:** P-111 (Perl Port Of The Kit)
+* **Created:** 2026-11-04
+* **Last Refined:** 2026-11-16
+* **Target Issue:** none
+* **Milestone:** P-111 (Perl Port Of The Kit)
 * **Plan ID:** P-147
 * **Changelog:** Changed: the plan board leaves the code, and messages name the successor words of `refine`
 * **Commit Mode:** microcommits

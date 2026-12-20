@@ -1,22 +1,16 @@
 # 🗺️ Plan P-33: Centralized Git Root Assertion & Fail-Fast Dispatch
-* **Created:** 2026-09-22 | **Last Refined:** 2026-09-23
-* **Target Issue / Milestone:** #80 *(supersedes #80 upon completion)*
+* **Created:** 2026-09-22
+* **Last Refined:** 2026-09-23
+* **Target Issue:** #80 *(supersedes #80 upon completion)*
 * **Plan ID:** P-33
+* **Changelog:**
+* **Commit Mode:**
+* **Changelog Mode:**
 * **Status:** ✅ Done
-<!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done
-     The pre-commit hook and write-guard read this line. A 🔷 Frozen plan is an approved backlog
-     specification. A ⚡ In Development plan enforces the locked blast radius during implementation.
-     A plan whose Status says BLOCKED grants no commit rights at all. A ✅ Done plan is archived in
-     .plans/done/ and records terminal completion in the archive ledger. -->
-
-> ### ⚡ Critical Execution Invariants (Read Before Writing Code)
-> 1. **Blast Radius Lock**: You are strictly confined to the files listed under `### 📂 Target Files`. If write-guard refuses an edit, **do NOT bypass it** with shell scripts or sed — ask the user to add the file to Target Files first.
-> 2. **Changelog Requirement**: Every commit touching source code **must** update `CHANGELOG.md` (or `.plans/CHANGELOG.md`). Run syntax checks and automated tests *before* updating the changelog.
-> 3. **Attribution Trailer**: Respect configured repo attribution (`git config aapp.aiAttribution`). When operating in `commit` mode, append standard semantic trailers (`AI-Agent:`, `AI-Vendor:`, `AI-Model:`). Synthetic emails are forbidden.
-> 4. **Failure-First TDD Invariant**: When implementing code, you **must invert execution order**: write the negative/failure tests first (Phase 1), verify that they fail against current code (Red 🔴), implement the guard clauses to turn tests green (Phase 2), and only then clean up happy-path logic and subcommands (Phase 3). Never write production code before its corresponding failure test is in place.
-> 5. **Fail-Closed Invariant**: Never suppress an error to keep execution going. Silent fallbacks (`|| true`, `|| pwd`, unchecked default returns, and empty catch blocks) are strictly prohibited. A failure must exit non-zero with a stderr diagnostic. If an error is genuinely benign, state why in a code comment and register it under Section 2's *Fallback Inventory*.
-> 6. **User Documentation Sync**: If your implementation introduces or alters user-facing behavior, CLI commands/options, configuration flags, or operational workflows, you **must** update documentation in accordance with the locations and conventions defined in `.agents/PROJECT.MD` (e.g. `MANUAL.md`, `README.md`, or `docs/`). End users and adopters must never be left guessing about new or changed system behavior. Documentation files and `.agents/PROJECT.MD` are always-allowed workspace invariants.
-> 7. **Architecture & Codemap Sync**: If your implementation introduces new files, functions, CLI verbs, or alters architectural boundaries, you **must** update `ARCHITECTURE.md` and `.agents/CODEMAP.md` (or repo-root `CODEMAP.md`). Both files are always-allowed workspace invariants.
+* **Base:**
+* **Commits:**
+<!-- AAPP-PROTOCOL:START v0.9.0 -->
+<!-- AAPP-PROTOCOL:END -->
 
 ---
 

@@ -1,13 +1,11 @@
 # 🗺️ Plan P-106: Auto Rebase And Doc Governance
-* **Created:** 2026-10-17 | **Last Refined:** 2026-10-17
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-17
+* **Last Refined:** 2026-10-17
+* **Target Issue:** none
 * **Plan ID:** P-106
 * **Changelog:** Added: automated clean rebase on integrate ff and configurable documentation governance (P-106)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `0726230` (develop)
 * **Worktree:** .workspace/P106 (plan/P106-auto-rebase-and-doc-governance)

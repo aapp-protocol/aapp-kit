@@ -1,12 +1,14 @@
 # 🗺️ Plan P-141: Noun First Plan Commands Amendments
-* **Created:** 2026-10-27 | **Last Refined:** 2026-10-27
+* **Created:** 2026-10-27
+* **Last Refined:** 2026-10-27
+* **Target Issue:**
 * **Plan ID:** P-141
-* **Kind:** amendments
 * **Changelog:** Changed: Noun First Plan Commands Amendments
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** ❌ Aborted
-* **Aborted:** 2026-10-28 | **Reason:** Group P-140 aborted: Absorbed into group P-111
+* **Aborted:** 2026-10-28
+* **Abort Reason:** Group P-140 aborted: Absorbed into group P-111
 * **Base:** none
 * **Group:** P-140
 * **Commits:** none
@@ -82,3 +84,7 @@ Each approved file is changed by its requester in one commit and recorded in the
 ## Decisions
 
 ## Follow-ups
+
+<!-- AAPP-CUSTOM -->
+## Custom project additions
+* **Kind:** amendments

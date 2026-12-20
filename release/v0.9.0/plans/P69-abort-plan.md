@@ -1,13 +1,11 @@
 # 🗺️ Plan P-69: Lifecycle Plan Abort & Worktree Decommissioning
-* **Created:** 2026-10-11 | **Last Refined:** 2026-10-11
-* **Target Issue / Milestone:** #118
+* **Created:** 2026-10-11
+* **Last Refined:** 2026-10-11
+* **Target Issue:** #118
 * **Plan ID:** P-69
 * **Changelog:** Added: `aapp plan abort` command to safely decommission in-flight plans, clean worktrees/branches, and archive to .plans/aborted/
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `d55aa29` (develop)
 * **Worktree:** .workspace/P69 (plan/P69-abort-plan)

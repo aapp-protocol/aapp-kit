@@ -1,6 +1,7 @@
 # 🗺️ Plan P-227: Plan Document Header Module
-* **Created:** 2026-11-25 | **Last Refined:** 2026-12-18
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-25
+* **Last Refined:** 2026-12-18
+* **Target Issue:** none
 * **Plan ID:** P-227
 * **Changelog:** Changed: plan documents are read by one reader that takes the type from the title; the doc header is owned by Doc::Head with one getter and one setter; Blast Radius and ledger lines get shared modules; each type has its body module
 * **Commit Mode:** microcommits

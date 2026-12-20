@@ -1,13 +1,11 @@
 # 🗺️ Plan P-98: Status Plan Progress
-* **Created:** 2026-10-16 | **Last Refined:** 2026-10-16
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-16
+* **Last Refined:** 2026-10-16
+* **Target Issue:** none
 * **Plan ID:** P-98
 * **Changelog:** Added: the briefing and its JSON show a plan's task progress and a group's members done (P-98)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `14c321e` (develop)
 * **Worktree:** .workspace/P98 (plan/P98-status-plan-progress)

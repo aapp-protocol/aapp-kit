@@ -1,12 +1,14 @@
 # 🗺️ Plan P-114: Perl Test Harness
-* **Created:** 2026-10-19 | **Last Refined:** 2026-10-19
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Created:** 2026-10-19
+* **Last Refined:** 2026-10-19
+* **Target Issue:** none
 * **Plan ID:** P-114
 * **Changelog:** Added: modular Perl 5.26+ test harness (`AAPP::Tests`) with per-test fixture cloning, contract-driven discovery, parallel module workers and end-of-run failure recap (P-114)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** ❌ Aborted
-* **Aborted:** 2026-10-20 | **Reason:** split into P-127, P-126, P-123, P-124 and P-125
+* **Aborted:** 2026-10-20
+* **Abort Reason:** split into P-127, P-126, P-123, P-124 and P-125
 * **Base:** none
 * **Group:** P-111
 * **Commits:** none

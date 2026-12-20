@@ -1,6 +1,7 @@
 # 🗺️ Plan P-206: Group Landing Switch
-* **Created:** 2026-11-22 | **Last Refined:** 2026-11-23
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-22
+* **Last Refined:** 2026-11-23
+* **Target Issue:** none
 * **Plan ID:** P-206
 * **Changelog:** Added: a group's Landing field (feature or parent), set with aapp group landing before freeze; parent groups land each member on the group's parent and cut no feature branch
 * **Commit Mode:** microcommits

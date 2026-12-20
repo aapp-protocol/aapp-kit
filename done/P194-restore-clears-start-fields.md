@@ -1,6 +1,7 @@
 # 🗺️ Plan P-194: Restore Clears Start Fields
-* **Created:** 2026-11-22 | **Last Refined:** 2026-11-22
-* **Target Issue / Milestone:** #271
+* **Created:** 2026-11-22
+* **Last Refined:** 2026-11-22
+* **Target Issue:** #271
 * **Plan ID:** P-194
 * **Changelog:** Fixed: a restored plan's header comes back as a draft's: every field the aborted run wrote is reset or removed, so its next start makes a plan worktree again (#271)
 * **Commit Mode:** microcommits

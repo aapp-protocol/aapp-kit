@@ -1,13 +1,11 @@
 # 🗺️ Plan P-97: Draft From Pickup Title
-* **Created:** 2026-10-16 | **Last Refined:** 2026-10-16
-* **Target Issue / Milestone:** #160
+* **Created:** 2026-10-16
+* **Last Refined:** 2026-10-16
+* **Target Issue:** #160
 * **Plan ID:** P-97
 * **Changelog:** Fixed: a bare `aapp draft` names the plan after the pickup entry's title and writes its text into §1, with a bounded slug and a draft subject within `aapp.subjectMaxLen` (P-97)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `59e5399` (develop)
 * **Worktree:** .workspace/P97 (plan/P97-draft-from-pickup-title)

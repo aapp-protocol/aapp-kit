@@ -1,6 +1,7 @@
 # 🗺️ Plan P-223: Rfc Governance Guidance
-* **Created:** 2026-11-25 | **Last Refined:** 2026-11-25
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Created:** 2026-11-25
+* **Last Refined:** 2026-11-25
+* **Target Issue:** none
 * **Plan ID:** P-223
 * **Changelog:** Changed: Rfc Governance Guidance
 * **Commit Mode:** microcommits

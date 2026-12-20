@@ -1,5 +1,6 @@
 # 🧩 Group Plan P-173: Agent Lifecycle Checklists
-* **Created:** 2026-11-19 | **Last Refined:** 2026-11-22
+* **Created:** 2026-11-19
+* **Last Refined:** 2026-11-22
 * **Plan ID:** P-173
 * **Changelog:** Added: Agent Lifecycle Checklists
 * **Commit Mode:** microcommits
@@ -8,14 +9,10 @@
 * **Base:** `e31d0aac` (develop)
 * **Worktree:** .workspace/P173 (feature/agent-lifecycle-checklists)
 * **Feature Branch:** feature/agent-lifecycle-checklists
+* **Landing:**
 * **Members:** P-152, P-174, P-182
 * **Commits:** `765bd743`
-<!-- A group plan writes no code. `aapp start <group> [base <branch>]` cuts `feature/<slug>` from the parent
-     branch; members are planned with `aapp draft <slug> group P-173` (or `aapp plan join <id> P-173`) and
-     start from the feature branch. `aapp done <group>` refuses while a member is open, applies the sections
-     below, runs the pre-done gate on the feature branch and merges it into the parent. -->
-
-> **Read this whole plan before starting or resuming any member.** §1 says why the group exists and how its success is measured; §2 holds the decisions every member keeps; `## Architecture & Codemap` is the target architecture. A member's own plan is read against them.
+<!-- AAPP-PROTOCOL v0.9.0 -->
 
 ---
 
@@ -244,3 +241,7 @@ Every agent, in any project, gets the same standard checks at each phase, so a p
 * **2026-11-22:** `## Architecture & Codemap` written: the template tiers and the release hook (replaced), the agent lifecycle checklists (new section), CODEMAP §6 (new); §3: the group starts after P-180, and the sections P-180 rewrites are added after it lands.
 * **2026-11-22:** `## Architecture & Codemap`: `ARCHITECTURE.md` §3 (the tree with the template home) and CODEMAP's core section (`template_path`, `scratch_path`; `protocol_fill`, `protocol_empty`) as P-180 left them.
 * **2026-11-22:** The release checklist is a managed document in `templates/seeds/` (P-182 Q3): the tree, tier 2 and CODEMAP §6.
+
+<!-- AAPP-CUSTOM -->
+## Custom project additions
+> **Read this whole plan before starting or resuming any member.** §1 says why the group exists and how its success is measured; §2 holds the decisions every member keeps; `## Architecture & Codemap` is the target architecture. A member's own plan is read against them.

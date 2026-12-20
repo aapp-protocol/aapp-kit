@@ -1,6 +1,7 @@
 # 🗺️ Plan P-210: Issue Lane Grammar
-* **Created:** 2026-11-23 | **Last Refined:** 2026-11-27
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-23
+* **Last Refined:** 2026-11-27
+* **Target Issue:** none
 * **Plan ID:** P-210
 * **Changelog:** Changed: every issue command reads the grammar and answers through the result renderer; issue type from the project's list, in its own letters; one abort ends an open fix or withdraws the issue
 * **Commit Mode:** microcommits

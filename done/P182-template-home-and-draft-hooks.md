@@ -1,6 +1,7 @@
 # 🗺️ Plan P-182: Template Home And Draft Hooks
-* **Created:** 2026-11-21 | **Last Refined:** 2026-11-22
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Created:** 2026-11-21
+* **Last Refined:** 2026-11-22
+* **Target Issue:** none
 * **Plan ID:** P-182
 * **Changelog:** Changed: templates are read from the kit's templates folder only, through one resolver; aapp draft runs the refine hooks (kind draft) and post-draft leaves; the refine payload carries r_num and why; aapp.templateSync and .new copies removed
 * **Commit Mode:** microcommits

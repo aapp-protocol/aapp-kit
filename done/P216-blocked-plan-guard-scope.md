@@ -1,6 +1,7 @@
 # 🗺️ Plan P-216: Blocked Plan Guard Scope
-* **Created:** 2026-11-23 | **Last Refined:** 2026-11-24
-* **Target Issue / Milestone:** #288
+* **Created:** 2026-11-23
+* **Last Refined:** 2026-11-24
+* **Target Issue:** #288
 * **Plan ID:** P-216
 * **Changelog:** Changed: Align `BLOCKED` plan semantics across hooks, design locks, `inflight`, `check_collisions`, `freeze`, `freeze-start`, `join`, and `conflict-free`
 * **Commit Mode:** microcommits

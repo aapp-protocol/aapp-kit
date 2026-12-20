@@ -1,6 +1,7 @@
 # 🗺️ Plan P-156: Command Reader And Result
-* **Created:** 2026-11-12 | **Last Refined:** 2026-11-25
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-12
+* **Last Refined:** 2026-11-25
+* **Target Issue:** none
 * **Plan ID:** P-156
 * **Changelog:** Changed: one argument reader, trailing json and quiet flags, and one result renderer for every command
 * **Commit Mode:** microcommits

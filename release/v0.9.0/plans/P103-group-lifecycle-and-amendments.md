@@ -1,21 +1,18 @@
 # 🧩 Group Plan P-103: Group Lifecycle And Amendments
-* **Created:** 2026-10-16 | **Last Refined:** 2026-10-17
+* **Created:** 2026-10-16
+* **Last Refined:** 2026-10-17
 * **Plan ID:** P-103
 * **Changelog:** Added: groups take what development finds through an amendments member with approval, plans in development are amended only from their own checkout, and a group's `done` gates before its docs commit (P-103)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The umbrella CHANGELOG.md entry for what the whole group delivers; members keep their own entries.
-     The group's `done` writes it with the ARCHITECTURE.md commit. -->
 * **Status:** ✅ Done
 * **Base:** `4a7da2f` (develop)
-* **Feature Branch:** feature/group-lifecycle-and-amendments
 * **Worktree:** .workspace/P103 (feature/group-lifecycle-and-amendments)
+* **Feature Branch:** feature/group-lifecycle-and-amendments
+* **Landing:**
 * **Members:** P-101, P-102, P-99
 * **Commits:** `9def1ad` (feature/group-lifecycle-and-amendments)
-<!-- A group plan writes no code. `aapp start <group> [base <branch>]` cuts `feature/<slug>` from the parent
-     branch; members are planned with `aapp draft <slug> group P-103` (or `aapp refine <id> group P-103`) and
-     start from the feature branch. `aapp done <group>` refuses while a member is open, applies the sections
-     below, runs the pre-done gate on the feature branch and merges it into the parent. -->
+<!-- AAPP-PROTOCOL v0.9.0 -->
 
 ---
 

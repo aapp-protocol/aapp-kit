@@ -1,6 +1,7 @@
 # 🗺️ Plan P-228: Fence Items In The Document
-* **Created:** 2026-11-25 | **Last Refined:** 2026-12-18
-* **Target Issue / Milestone:** #292
+* **Created:** 2026-11-25
+* **Last Refined:** 2026-12-18
+* **Target Issue:** #292
 * **Plan ID:** P-228
 * **Changelog:** Fixed: a fence in a plan document ends only on its own closing marker and is held as one item, so no reader scans for fences again
 * **Commit Mode:** microcommits

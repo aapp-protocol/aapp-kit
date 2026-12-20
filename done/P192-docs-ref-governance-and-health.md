@@ -1,6 +1,7 @@
 # 🗺️ Plan P-192: Docs Ref Governance And Health
-* **Created:** 2026-11-22 | **Last Refined:** 2026-11-22
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-22
+* **Last Refined:** 2026-11-22
+* **Target Issue:** none
 * **Plan ID:** P-192
 * **Changelog:** Changed: verify and update docs/reference/11-document-governance.md and 13-planning-health-engine.md against Perl governance and health modules
 * **Commit Mode:** microcommits

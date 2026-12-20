@@ -1,6 +1,7 @@
 # 🗺️ Plan P-215: Move Review RFCs to Scratch Subfolder
-* **Created:** 2026-11-23 | **Last Refined:** 2026-11-23
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-23
+* **Last Refined:** 2026-11-23
+* **Target Issue:** none
 * **Plan ID:** P-215
 * **Changelog:** Changed: Store review RFCs under `.plans/pickup/scratch/review/` and remove plan-bound RFCs on `done` and `abort`
 * **Commit Mode:** microcommits

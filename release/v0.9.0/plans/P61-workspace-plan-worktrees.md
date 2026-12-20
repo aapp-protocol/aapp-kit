@@ -1,6 +1,7 @@
 # 🗺️ Plan P-61: Workspace Plan Worktrees & Cross-Worktree Guard Resolution
-* **Created:** 2026-10-09 | **Last Refined:** 2026-10-09
-* **Target Issue / Milestone:** #112
+* **Created:** 2026-10-09
+* **Last Refined:** 2026-10-09
+* **Target Issue:** #112
 * **Plan ID:** P-61
 * **Changelog:** Changed: default plan worktrees to .workspace/{id} and enable cross-worktree guard resolution (#112)
 * **Commit Mode:** microcommits

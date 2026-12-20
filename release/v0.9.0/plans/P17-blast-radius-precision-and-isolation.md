@@ -1,18 +1,16 @@
 # 🗺️ Plan P-17: Multi-Agent Lifecycle Switchboard & Worktree Isolation
-* **Created:** 2026-09-16 | **Last Refined:** 2026-09-17
-* **Target Issue / Milestone:** #57 *(Superseded: dissolved by Single-Active-Plan Architecture)*
+* **Created:** 2026-09-16
+* **Last Refined:** 2026-09-17
+* **Target Issue:** #57 *(Superseded: dissolved by Single-Active-Plan Architecture)*
 * **Plan ID:** P-17
+* **Changelog:**
+* **Commit Mode:**
+* **Changelog Mode:**
 * **Status:** ✅ Done
-<!-- Status must be exactly ONE of: 🔴 Under Review | 🟡 Refining | 🟢 Frozen | 🟠 In Development | 🚫 BLOCKED -->
-
-> ### ⚡ Critical Execution Invariants (Read Before Writing Code)
-> 1. **Blast Radius Lock**: You are strictly confined to the files listed under `### 📂 Target Files`. If write-guard refuses an edit, **do NOT bypass it** with shell scripts or sed — ask the user to add the file to Target Files first.
-> 2. **Changelog Requirement**: Every commit touching source code **must** update `CHANGELOG.md` (or `.plans/CHANGELOG.md`). Run syntax checks and automated tests *before* updating the changelog.
-> 3. **Attribution Trailer**: Respect configured repo attribution (`git config aapp.aiAttribution`). When operating in `commit` mode, append standard semantic trailers (`AI-Agent: Antigravity`, `AI-Vendor: Google`, `AI-Model: gemini-1.5-pro`). Synthetic or fake emails are strictly forbidden.
-> 4. **Mid-Execution Bugs**:
->    - *Non-blocking*: Log in `.plans/ISSUES.md` and continue your plan.
->    - *Blocking & small*: Add file under `### 🚨 Emergency Hotfix Extensions` with a 1-sentence justification.
->    - *Blocking & substantial*: Set status to `🚫 BLOCKED`, stop, and ask the user.
+* **Base:**
+* **Commits:**
+<!-- AAPP-PROTOCOL:START v0.9.0 -->
+<!-- AAPP-PROTOCOL:END -->
 
 ---
 

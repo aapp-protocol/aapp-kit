@@ -1,6 +1,7 @@
 # 🗺️ Plan P-203: Docs Recipes Workflows Troubleshooting
-* **Created:** 2026-11-22 | **Last Refined:** 2026-11-22
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-22
+* **Last Refined:** 2026-11-22
+* **Target Issue:** none
 * **Plan ID:** P-203
 * **Changelog:** Changed: verify and update workflow and troubleshooting recipes against noun-first Perl CLI
 * **Commit Mode:** microcommits

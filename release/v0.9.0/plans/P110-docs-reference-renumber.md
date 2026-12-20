@@ -1,6 +1,7 @@
 # 🗺️ Plan P-110: Docs Reference Renumber & Modular Adoption Links
-* **Created:** 2026-10-19 | **Last Refined:** 2026-10-19
-* **Target Issue / Milestone:** #172
+* **Created:** 2026-10-19
+* **Last Refined:** 2026-10-19
+* **Target Issue:** #172
 * **Plan ID:** P-110
 * **Changelog:** Changed: Reference documentation sequence renumbered and adoption links modernized
 * **Commit Mode:** microcommits

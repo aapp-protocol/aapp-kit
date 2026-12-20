@@ -1,6 +1,7 @@
 # 🗺️ Plan P-199: Docs Ref Agent Skills
-* **Created:** 2026-11-22 | **Last Refined:** 2026-11-22
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-22
+* **Last Refined:** 2026-11-22
+* **Target Issue:** none
 * **Plan ID:** P-199
 * **Changelog:** Changed: verify and update docs/reference/14-agent-skills-and-slash-commands.md against .agents/skills/ and Perl CLI
 * **Commit Mode:** microcommits

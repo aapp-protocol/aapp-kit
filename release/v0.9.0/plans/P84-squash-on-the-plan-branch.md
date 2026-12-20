@@ -1,13 +1,11 @@
 # 🗺️ Plan P-84: Squash On The Plan Branch
-* **Created:** 2026-10-13 | **Last Refined:** 2026-10-13
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-13
+* **Last Refined:** 2026-10-13
+* **Target Issue:** none
 * **Plan ID:** P-84
 * **Changelog:** Changed: `done` squashes on the plan branch before the archive (squash setup, and any plan made for an issue), so recorded commits are on the parent (P-84)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Emergency Hotfixes:** #148
 * **Base:** `13f174f` (develop)

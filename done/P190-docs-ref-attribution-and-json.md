@@ -1,6 +1,7 @@
 # 🗺️ Plan P-190: Docs Ref Attribution And Json
-* **Created:** 2026-11-22 | **Last Refined:** 2026-11-22
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-22
+* **Last Refined:** 2026-11-22
+* **Target Issue:** none
 * **Plan ID:** P-190
 * **Changelog:** Changed: verify and update docs/reference/05-ai-attribution-and-notes.md and 08-output-json.md against Perl AAPP::Attribution and AAPP::JSON
 * **Commit Mode:** microcommits

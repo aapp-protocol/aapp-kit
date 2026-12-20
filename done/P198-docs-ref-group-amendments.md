@@ -1,6 +1,7 @@
 # 🗺️ Plan P-198: Docs Ref Group Amendments
-* **Created:** 2026-11-22 | **Last Refined:** 2026-11-22
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-22
+* **Last Refined:** 2026-11-22
+* **Target Issue:** none
 * **Plan ID:** P-198
 * **Changelog:** Changed: verify and update docs/reference/16-group-amendments.md against aapp plan amend and AAPP::GroupDocs (including F34)
 * **Commit Mode:** microcommits

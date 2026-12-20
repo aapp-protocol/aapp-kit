@@ -1,6 +1,7 @@
 # 🗺️ Plan P-128: Bash Commits Record Bare Hashes
-* **Created:** 2026-10-21 | **Last Refined:** 2026-10-21
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-21
+* **Last Refined:** 2026-10-21
+* **Target Issue:** none
 * **Plan ID:** P-128
 * **Changelog:** Changed: a plan's `Commits:` line records bare commit hashes, without the branch
 * **Commit Mode:** microcommits

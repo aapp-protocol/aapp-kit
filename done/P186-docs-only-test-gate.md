@@ -1,6 +1,7 @@
 # 🗺️ Plan P-186: Docs Only Test Gate
-* **Created:** 2026-11-22 | **Last Refined:** 2026-11-22
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-22
+* **Last Refined:** 2026-11-22
+* **Target Issue:** none
 * **Plan ID:** P-186
 * **Changelog:** Added: the sample test gate runs a shorter test command when a plan changed documentation only (`DOCS_PATHS`, `DOCS_TEST_CMD`)
 * **Commit Mode:** microcommits

@@ -1,7 +1,8 @@
 # 🗺️ Plan P-112: Perl Port Of The Kit Amendments
-* **Created:** 2026-10-19 | **Last Refined:** 2026-10-24
+* **Created:** 2026-10-19
+* **Last Refined:** 2026-10-24
+* **Target Issue:**
 * **Plan ID:** P-112
-* **Kind:** amendments
 * **Changelog:** Changed: Perl Port Of The Kit Amendments
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
@@ -264,3 +265,7 @@ Each request is implemented as its approval describes; corrections of the group'
 - **D25** 2026-11-11 · § 📂 3. Global Structural Mapping · R144 · the amendments template is retired; the group plan carries its ledger (P-130)
 
 ## Follow-ups
+
+<!-- AAPP-CUSTOM -->
+## Custom project additions
+* **Kind:** amendments

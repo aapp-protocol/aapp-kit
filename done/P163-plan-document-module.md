@@ -1,6 +1,7 @@
 # 🗺️ Plan P-163: Plan Document Module
-* **Created:** 2026-11-15 | **Last Refined:** 2026-11-15
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-15
+* **Last Refined:** 2026-11-15
+* **Target Issue:** none
 * **Plan ID:** P-163
 * **Changelog:** Changed: one module reads, writes and edits plan documents; sections are found by name, every line format is defined once
 * **Commit Mode:** microcommits

@@ -1,6 +1,7 @@
 # 🗺️ Plan P-38: Milestone Release Bundling, Tag Ledgers & Hook-Based Versioning
-* **Created:** 2026-09-27 | **Last Refined:** 2026-10-09
-* **Target Issue / Milestone:** #63
+* **Created:** 2026-09-27
+* **Last Refined:** 2026-10-09
+* **Target Issue:** #63
 * **Plan ID:** P-38
 * **Changelog:** Added: Milestone release bundling, tag ledgers, and hook-based versioning
 * **Commit Mode:** microcommits
@@ -9,14 +10,8 @@
 * **Base:** `cebc887` (develop)
 * **Worktree:** .workspace/P38 (plan/P38-milestone-release-bundling-and-tag-ledgers)
 * **Commits:** `0b2ce8f` (plan/P38-milestone-release-bundling-and-tag-ledgers), `e55c552` (plan/P38-milestone-release-bundling-and-tag-ledgers)
-<!-- Status must be exactly ONE of: 🟣 Under Review | 📝 Refining | 🔷 Frozen | ⚡ In Development | 🟥 BLOCKED | ✅ Done -->
-
-> ### ⚡ Critical Execution Invariants (Read Before Writing Code)
-> 1. **Blast Radius Lock**: You are strictly confined to the files listed under `### 📂 Target Files`. If write-guard refuses an edit, **do NOT bypass it** with shell scripts or sed — ask the user to add the file to Target Files first.
-> 2. **Changelog Requirement**: Every commit touching source code **must** update `CHANGELOG.md` (or `.plans/CHANGELOG.md`). Run syntax checks and automated tests *before* updating the changelog.
-> 3. **Attribution Trailer**: Respect configured repo attribution (`git config aapp.aiAttribution`). When operating in `commit` mode, append standard semantic trailers (`AI-Agent:`, `AI-Vendor:`, `AI-Model:`). Synthetic emails are forbidden.
-> 4. **Portability & Relative Path Invariant**: Zero machine-specific `file://` URIs or home directory paths in tracked repository files. All links between ledgers and release folders must be relative.
-> 5. **User Documentation Sync**: Update `MANUAL.md`, `README.md`, `CHEATSHEET.md`, `ARCHITECTURE.md`, and `.agents/CODEMAP.md`.
+<!-- AAPP-PROTOCOL:START v0.9.0 -->
+<!-- AAPP-PROTOCOL:END -->
 
 ---
 

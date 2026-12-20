@@ -1,6 +1,7 @@
 # 🗺️ Plan P-181: Kit Real Path And Gates Test Their Own Code
-* **Created:** 2026-11-21 | **Last Refined:** 2026-11-21
-* **Target Issue / Milestone:** #259
+* **Created:** 2026-11-21
+* **Last Refined:** 2026-11-21
+* **Target Issue:** #259
 * **Plan ID:** P-181
 * **Changelog:** Fixed: aapp resolves the aapp-kit link to the kit's real path, so a test run through it loads each test file once; the hook docs say a gate runs the plan's own code in its worktree
 * **Commit Mode:** microcommits

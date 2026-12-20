@@ -1,13 +1,11 @@
 # 🗺️ Plan P-105: Architecture Rules As Headings
-* **Created:** 2026-10-17 | **Last Refined:** 2026-10-17
-* **Target Issue / Milestone:** #166
+* **Created:** 2026-10-17
+* **Last Refined:** 2026-10-17
+* **Target Issue:** #166
 * **Plan ID:** P-105
 * **Changelog:** Changed: `ARCHITECTURE.md`'s invariant rules are headings grouped by topic, without numbers; Plan Groups points to the group lifecycle; history wording removed (P-105)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `9def1ad` (develop)
 * **Worktree:** .workspace/P105 (plan/P105-architecture-rules-as-headings)

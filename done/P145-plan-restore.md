@@ -1,6 +1,7 @@
 # 🗺️ Plan P-145: Plan Restore
-* **Created:** 2026-10-28 | **Last Refined:** 2026-10-28
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-28
+* **Last Refined:** 2026-10-28
+* **Target Issue:** none
 * **Plan ID:** P-145
 * **Changelog:** Added: `aapp plan restore <id> [reason "<text>"] [group <group-id> | group none]` brings an aborted plan back to `.plans/current/` as Under Review, in its group, its issue Planned again
 * **Commit Mode:** microcommits

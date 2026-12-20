@@ -1,6 +1,7 @@
 # 🗺️ Plan P-133: Read The Whole Group Plan
-* **Created:** 2026-10-24 | **Last Refined:** 2026-10-24
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-24
+* **Last Refined:** 2026-10-24
+* **Target Issue:** none
 * **Plan ID:** P-133
 * **Changelog:** Changed: a group member's start, its status line, the rules and the group template point agents to the whole group plan (goal, shared decisions, architecture) before work on a member
 * **Commit Mode:** microcommits

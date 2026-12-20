@@ -1,13 +1,11 @@
 # 🗺️ Plan P-86: Plan Closes Further Issues
-* **Created:** 2026-10-13 | **Last Refined:** 2026-10-13
-* **Target Issue / Milestone:** #122
+* **Created:** 2026-10-13
+* **Last Refined:** 2026-10-13
+* **Target Issue:** #122
 * **Plan ID:** P-86
 * **Changelog:** Added: a plan lists the further issues it sorts (`aapp refine <plan> closes <num>`); `done` closes them with the plan's commit (P-86)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `53a254f` (develop)
 * **Worktree:** .workspace/P86 (plan/P86-plan-closes-further-issues)

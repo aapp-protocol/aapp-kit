@@ -1,6 +1,7 @@
 # 🗺️ Plan P-59: Kit Release Lifecycle Hook & Version Synchronizer
-* **Created:** 2026-10-07 | **Last Refined:** 2026-10-07
-* **Target Issue / Milestone:** #58
+* **Created:** 2026-10-07
+* **Last Refined:** 2026-10-07
+* **Target Issue:** #58
 * **Plan ID:** P-59
 * **Changelog:** Added: Kit release lifecycle hook and template version synchronizer
 * **Commit Mode:** microcommits

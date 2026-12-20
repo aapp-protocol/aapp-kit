@@ -1,6 +1,8 @@
 # 🗺️ Plan P-148: Gpg Signing Required
-* **Created:** 2026-11-05 | **Last Refined:** 2026-11-05
-* **Target Issue / Milestone:** Milestone: after the Perl port (P-111)
+* **Created:** 2026-11-05
+* **Last Refined:** 2026-11-05
+* **Target Issue:** none
+* **Milestone:** Milestone: after the Perl port (P-111)
 * **Plan ID:** P-148
 * **Changelog:** Added: `aapp.requireGpgSigning` refuses commits that would not be signed and reports unsigned ones
 * **Commit Mode:** microcommits

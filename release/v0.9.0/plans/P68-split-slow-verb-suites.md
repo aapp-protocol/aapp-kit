@@ -1,13 +1,11 @@
 # 🗺️ Plan P-68: Split Slow Verb Suites
-* **Created:** 2026-10-11 | **Last Refined:** 2026-10-11
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(if this plan was promoted from `ISSUES.md`, put the issue ID here and link this file back in that issue's `Proposed Fix / Target Plan` cell — the issue stays open until the fix ships)*
+* **Created:** 2026-10-11
+* **Last Refined:** 2026-10-11
+* **Target Issue:** none
 * **Plan ID:** P-68
 * **Changelog:** Changed: a verb suite may have parts (`tests/verbs/<verb>.<part>.sh`) that run in parallel; the slowest verb suites are split
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `2fea533` (feature/faster-test-runs)
 * **Worktree:** .workspace/P68 (plan/P68-split-slow-verb-suites)

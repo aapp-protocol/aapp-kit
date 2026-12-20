@@ -1,6 +1,7 @@
 # 🗺️ Plan P-211: Commit Grammar
-* **Created:** 2026-11-23 | **Last Refined:** 2026-12-12
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-23
+* **Last Refined:** 2026-12-12
+* **Target Issue:** none
 * **Plan ID:** P-211
 * **Changelog:** Changed: aapp commit takes its message last, after its options; a request commit is aapp commit request <n> "<msg>"; amend takes msg "<msg>"
 * **Commit Mode:** microcommits

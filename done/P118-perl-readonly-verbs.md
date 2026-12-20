@@ -1,6 +1,7 @@
 # 🗺️ Plan P-118: Perl Readonly Verbs
-* **Created:** 2026-10-19 | **Last Refined:** 2026-11-03
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-19
+* **Last Refined:** 2026-11-03
+* **Target Issue:** none
 * **Plan ID:** P-118
 * **Changelog:** Changed: Port workspace recovery and discovery verbs (`status`, `help`) and `AAPP::Adoption` to `lib/AAPP/Runner/` over `AAPP::State` with structured log event telemetry
 * **Commit Mode:** microcommits

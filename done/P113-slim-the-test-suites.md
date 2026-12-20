@@ -1,6 +1,7 @@
 # 🗺️ Plan P-113: Slim The Test Suites
-* **Created:** 2026-10-19 | **Last Refined:** 2026-10-19
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Created:** 2026-10-19
+* **Last Refined:** 2026-10-19
+* **Target Issue:** none
 * **Plan ID:** P-113
 * **Changelog:** Changed: slim the test suites to verb behaviour and core wrappers, fold `#nnn` regressions into behaviour tests, and add `lib/docs/core/` contracts (P-113)
 * **Commit Mode:** microcommits

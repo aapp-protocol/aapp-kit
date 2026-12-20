@@ -1,8 +1,17 @@
-# 🗺️ Plan: Architectural Layout Refinement & Dual-Location Worktree Flexibility
-
-* **Created:** 2026-09-09 | **Last Refined:** 2026-09-09
-* **Target Issue / Milestone:** Layout Optimization & Multi-Location Documentation Flexibility
+# 🗺️ Plan P--7: Architectural Layout Refinement & Dual-Location Worktree Flexibility
+* **Created:** 2026-09-09
+* **Last Refined:** 2026-09-09
+* **Target Issue:** none
+* **Milestone:** Layout Optimization & Multi-Location Documentation Flexibility
+* **Plan ID:** P--7
+* **Changelog:**
+* **Commit Mode:**
+* **Changelog Mode:**
 * **Status:** ✅ Done
+* **Base:**
+* **Commits:**
+<!-- AAPP-PROTOCOL:START v0.9.0 -->
+<!-- AAPP-PROTOCOL:END -->
 
 ---
 

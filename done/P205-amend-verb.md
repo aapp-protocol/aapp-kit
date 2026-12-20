@@ -1,6 +1,7 @@
 # 🗺️ Plan P-205: Amend Verb
-* **Created:** 2026-11-22 | **Last Refined:** 2026-11-25
-* **Target Issue / Milestone:** none
+* **Created:** 2026-11-22
+* **Last Refined:** 2026-11-25
+* **Target Issue:** none
 * **Plan ID:** P-205
 * **Changelog:** Changed: one `aapp amend` verb for every plan's amendments, its ledger found from the plan named; a request belongs to the plan that makes it; requests return to their plans at a group's done
 * **Commit Mode:** microcommits

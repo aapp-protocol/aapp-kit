@@ -1,13 +1,11 @@
 # 🗺️ Plan P-87: Rules On Demand
-* **Created:** 2026-10-13 | **Last Refined:** 2026-10-13
-* **Target Issue / Milestone:** #120
+* **Created:** 2026-10-13
+* **Last Refined:** 2026-10-13
+* **Target Issue:** #120
 * **Plan ID:** P-87
 * **Changelog:** Changed: `aapp help <verb>` is short and answers `aapp <verb> help`; `/aapp` start skill; the rules file drops its per-verb walkthroughs
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `6424d2f` (develop)
 * **Worktree:** .workspace/P87 (plan/P87-rules-on-demand)

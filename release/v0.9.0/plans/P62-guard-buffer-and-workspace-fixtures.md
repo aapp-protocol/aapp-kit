@@ -1,13 +1,11 @@
 # 🗺️ Plan P-62: Guard Buffer And Workspace Fixtures
-* **Created:** 2026-10-09 | **Last Refined:** 2026-10-09
-* **Target Issue / Milestone:** #114
+* **Created:** 2026-10-09
+* **Last Refined:** 2026-10-09
+* **Target Issue:** #114
 * **Plan ID:** P-62
 * **Changelog:** Fixed: write guard reads the active plan for files in subdirectories again; worktree tests follow `.workspace/{id}`
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The plan's single CHANGELOG.md entry: `<Added|Changed|Fixed>: <one line>`. `aapp draft` pre-fills it
-     from the title; reword it and pick the section while refining. `aapp commit` writes it into
-     CHANGELOG.md on the plan's first code commit; `aapp freeze` refuses a missing or malformed field. -->
 * **Status:** ✅ Done
 * **Base:** `16e57fe` (develop)
 * **Worktree:** .workspace/P62 (plan/P62-guard-buffer-and-workspace-fixtures)

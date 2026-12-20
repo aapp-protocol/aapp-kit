@@ -1,6 +1,7 @@
 # 🗺️ Plan P-172: Release Ledger Order And Dates
-* **Created:** 2026-11-18 | **Last Refined:** 2026-11-18
-* **Target Issue / Milestone:** #241
+* **Created:** 2026-11-18
+* **Last Refined:** 2026-11-18
+* **Target Issue:** #241
 * **Plan ID:** P-172
 * **Changelog:** Changed: Release Ledger Order And Dates
 * **Commit Mode:** microcommits

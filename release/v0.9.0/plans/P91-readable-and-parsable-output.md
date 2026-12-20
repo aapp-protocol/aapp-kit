@@ -1,21 +1,18 @@
 # 🧩 Group Plan P-91: Readable And Parsable Output
-* **Created:** 2026-10-16 | **Last Refined:** 2026-10-16
+* **Created:** 2026-10-16
+* **Last Refined:** 2026-10-16
 * **Plan ID:** P-91
 * **Changelog:** Added: `aapp status` and `aapp issue list` read cleanly in a narrow terminal, and print one JSON document with `json` (P-91)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-<!-- The umbrella CHANGELOG.md entry for what the whole group delivers; members keep their own entries.
-     The group's `done` writes it with the ARCHITECTURE.md commit. -->
 * **Status:** ✅ Done
 * **Base:** `751b9da` (develop)
-* **Feature Branch:** feature/readable-and-parsable-output
 * **Worktree:** .workspace/P91 (feature/readable-and-parsable-output)
+* **Feature Branch:** feature/readable-and-parsable-output
+* **Landing:**
 * **Members:** P-92, P-94, P-93, P-88, P-96, P-100
 * **Commits:** `59e5399` (feature/readable-and-parsable-output)
-<!-- A group plan writes no code. `aapp start <group> [base <branch>]` cuts `feature/<slug>` from the parent
-     branch; members are planned with `aapp draft <slug> group P-91` (or `aapp refine <id> group P-91`) and
-     start from the feature branch. `aapp done <group>` refuses while a member is open, applies the sections
-     below, runs the pre-done gate on the feature branch and merges it into the parent. -->
+<!-- AAPP-PROTOCOL v0.9.0 -->
 
 ---
 

@@ -1,6 +1,7 @@
 # 🗺️ Plan P-122: Remove Bash Clean Break
-* **Created:** 2026-10-19 | **Last Refined:** 2026-11-14
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-19
+* **Last Refined:** 2026-11-14
+* **Target Issue:** none
 * **Plan ID:** P-122
 * **Changelog:** Changed: the log key is `aapp.logFile`; the docs state the Perl 5.26+ runtime
 * **Commit Mode:** microcommits

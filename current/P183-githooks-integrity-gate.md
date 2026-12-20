@@ -1,6 +1,7 @@
 # 🗺️ Plan P-183: Githooks Integrity Gate
-* **Created:** 2026-11-21 | **Last Refined:** 2026-11-21
-* **Target Issue / Milestone:** #[Issue ID or Milestone] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Created:** 2026-11-21
+* **Last Refined:** 2026-11-21
+* **Target Issue:** none
 * **Plan ID:** P-183
 * **Changelog:** Added: .githooks integrity gate with read-only permissions, manifest SHA-256 verification, core.hooksPath check, and retired-file cleanup
 * **Commit Mode:** microcommits

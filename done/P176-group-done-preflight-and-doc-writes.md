@@ -1,6 +1,7 @@
 # 🗺️ Plan P-176: Group Done Preflight And Doc Writes
-* **Created:** 2026-11-19 | **Last Refined:** 2026-11-19
-* **Target Issue / Milestone:** #250
+* **Created:** 2026-11-19
+* **Last Refined:** 2026-11-19
+* **Target Issue:** #250
 * **Plan ID:** P-176
 * **Changelog:** Fixed: a group's done checks its checkout and binding up front; decisions stamp their sections; group docs are written as UTF-8
 * **Commit Mode:** microcommits

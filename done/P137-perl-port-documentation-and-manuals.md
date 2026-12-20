@@ -1,6 +1,7 @@
 # 🗺️ Plan P-137: Perl Port Documentation And Manuals Overhaul
-* **Created:** 2026-10-24 | **Last Refined:** 2026-11-17
-* **Target Issue / Milestone:** none
+* **Created:** 2026-10-24
+* **Last Refined:** 2026-11-17
+* **Target Issue:** none
 * **Plan ID:** P-137
 * **Changelog:** Changed: overhaul README.md, MANUAL.md and CHEATSHEET.md to document pure Perl 5.26+ runtime, noun-first CLI hierarchy, layered configuration, lifecycle governance, and group amendments
 * **Commit Mode:** microcommits
